@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { WebUiDrawer, WebUiEvent } from '@greypan/web-ui'
-import { lucideArrowRight, lucideExternalLink, lucideInfo } from '@greypan/web-ui/icons'
+import { hugeiconsNoInternet, lucideArrowRight, lucideExternalLink, lucideInfo } from '@greypan/web-ui/icons'
 import { computed, onBeforeUnmount } from 'vue'
 
 import ConvergeButton from '@/components/ConvergeButton.vue'
@@ -93,9 +93,11 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
             <web-ui-icon
               slot="icon"
               :icon="
-                !resource.available || state.reason === 'source-unavailable'
-                  ? unavailableResourceIcon(resource.kind, state.source)
-                  : resourceIcon(resource.kind)
+                state.reason === 'embed-blocked'
+                  ? hugeiconsNoInternet
+                  : !resource.available || state.reason === 'source-unavailable'
+                    ? unavailableResourceIcon(resource.kind, state.source)
+                    : resourceIcon(resource.kind)
               "
               :size="40"
             />

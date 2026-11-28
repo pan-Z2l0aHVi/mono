@@ -268,7 +268,7 @@ const meta = [
     { label: 'li', content: "Dragging updates the width in real time (transitions are disabled, and the width is limited to <code>[min, max]</code> and to the viewport)." },
     { label: 'li', content: "On release it fires the <code>sidebar-width-change</code> event carrying the final pixel width. After your app writes it back, the width is taken over by the <code>sidebar-width</code> attribute again. <code>pointercancel</code> restores the attribute-controlled width and fires no event." },
     { label: 'li', content: "Keyboard operation (WAI-ARIA splitter pattern): after focusing, use ←/→ to step by 16px (Shift accelerates to 64px) and Home/End to jump to min/max; each effective key press immediately dispatches <code>sidebar-width-change</code>. Keyboard focus is indicated only by the vertical line; no focus ring is drawn." },
-    { label: 'li', content: "The mobile Drawer always supports drag-to-close through its built-in <code>draggable</code> drawer, and enables <code>page-shift</code>. Opening it slides the page toward the Drawer's entry direction (to the right) by <code>16vw</code>, the page does not follow the drag, and closing restores it." }
+    { label: 'li', content: "The mobile Drawer always supports drag-to-close through its built-in <code>draggable</code> drawer, and enables <code>page-shift</code>. Opening it slides the page toward the Drawer's entry direction (to the right) by <code>10vw</code>, the page does not follow the drag, and closing restores it." }
     ]
   },
   { label: 'h3', id: 'section-16', content: "Behavior" },

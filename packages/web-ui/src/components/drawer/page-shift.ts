@@ -15,10 +15,11 @@
  * nested 层叠也是同一套独立属性。
  *
  * 让开量由内部公式给出，不暴露可调 token：1 个轴单位 a 在 left/right 上是 `1vw`、在
- * top/bottom 上是 `1vh`；按打开顺序，第 1 层让开 16a，之后每层减半（16a、8a、4a、2a……）。
+ * top/bottom 上是 `1vh`；按打开顺序，前 n 层同向总偏移服从对数曲线 `10 * log2(1 + n) · a`
+ * （第 1 层 10a、2 层 ~15.85a、3 层 20a、4 层 ~23.22a……），不设硬上限。每层贡献其边际
+ * 增量 `10 * log2((depth + 2) / (depth + 1)) · a` 并按各自轴向与符号累加。
  * 位移以 `vw` / `vh` 写进 documentElement，转屏或地址栏收起时由浏览器跟着重算，页面
- * 不必自己再跑一遍；关闭中间层后，剩余层按新的打开顺序重新分配系数。等比和收敛到 32a，
- * 不会超过。
+ * 不必自己再跑一遍；关闭中间层后，剩余层按新的打开顺序重新分配系数。
  *
  * 静止态与动效分家：
  * - 静止态 = documentElement 的内联 translate，drawer 打开期间一直保留，因此重挂载、
@@ -58,10 +59,8 @@ const EASE_PATTERN = /^(linear|ease(-in|-out)?|step-(start|end))$|^(cubic-bezier
 
 const PAGE_SHIFT_ANIMATION_ID = 'wui-drawer-page-shift'
 
-/** 第 1 层让开 16 个轴单位 a。 */
-const PAGE_SHIFT_BASE = 16
-/** 每多打开一层，这一层的让开量减半。 */
-const PAGE_SHIFT_DECAY = 0.5
+/** 第 1 层让开 10 个轴单位 a；前 n 层同向总偏移为 `PAGE_SHIFT_BASE * log2(1 + n) · a`。 */
+const PAGE_SHIFT_BASE = 10
 
 type PageShiftAxis = 'x' | 'y'
 /** `'enter'` 用进场时长，`'exit'` 用退场时长，`'instant'` 不动画（断连时页面归位）。 */
@@ -103,16 +102,20 @@ function readEase(host: HTMLElement): string {
 }
 
 /*
- * 总让开量：按打开顺序，第 n 层贡献 16a / 2^(n-1)，横轴累加到 vw、纵轴累加到 vh。
- * 关闭中间层后剩余层重新排名，系数随之重算；没有新的开合时页面不动。
- * 等比和收敛到 32a，单轴只取这个级数的一个子集，同样到不了 32a。
+ * 总让开量：按打开顺序，前 n 层同向总偏移为 `PAGE_SHIFT_BASE * log2(1 + n)`（不设上限），
+ * 第 depth 层（0 起）贡献边际增量 `PAGE_SHIFT_BASE * log2((depth + 2) / (depth + 1))`，
+ * 横轴累加到 vw、纵轴累加到 vh。关闭中间层后剩余层重新排名，系数随之重算；没有新的开合时页面不动。
  */
+function layerShiftAmount(depth: number): number {
+  return PAGE_SHIFT_BASE * Math.log2((depth + 2) / (depth + 1))
+}
+
 function restingTranslate(): string {
   let x = 0
   let y = 0
   for (let depth = 0; depth < stack.length; depth += 1) {
     const entry = stack[depth]
-    const shift = PAGE_SHIFT_BASE * PAGE_SHIFT_DECAY ** depth * entry.getSign()
+    const shift = layerShiftAmount(depth) * entry.getSign()
     if (entry.getAxis() === 'x') x += shift
     else y += shift
   }

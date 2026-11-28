@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { hugeiconsNoInternet } from '@greypan/web-ui/icons'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref, type App } from 'vue'
 
@@ -228,5 +229,23 @@ describe('PreviewDrawer', () => {
       { open: false }
     )
     expect(url.host.querySelector('iframe')).toBeNull()
+  })
+
+  it('网页不支持内嵌预览时显示 hugeicons:no-internet 图标', async () => {
+    const blocked = await mountDrawer(
+      resourceOf(
+        fileSource({
+          id: 'source-blocked',
+          type: 'url',
+          location: 'https://example.com/blocked',
+          mediaUrl: null,
+          metadata: { title: '', siteName: '', description: '', faviconUrl: '', embedBlocked: true }
+        }),
+        ResourceKind.ResourceKindWeb
+      )
+    )
+    expect(blocked.host.querySelector('web-ui-empty')?.getAttribute('title')).toBe('该网页不支持内嵌预览')
+    const iconEl = blocked.host.querySelector<HTMLElement & { icon?: unknown }>('web-ui-icon[slot="icon"]')
+    expect(iconEl?.icon).toBe(hugeiconsNoInternet)
   })
 })
