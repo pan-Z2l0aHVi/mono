@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
 import depsReload from '@greypan/deps-reload/vite'
 import { mdmThemePlugin } from '@greypan/md-to-meta'
@@ -14,6 +15,7 @@ import { defineConfig, searchForWorkspaceRoot } from 'vite-plus'
 import { playwright } from 'vite-plus/test/browser-playwright'
 import { VueRouterAutoImports } from 'vue-router/unplugin'
 import vueRouter from 'vue-router/vite'
+import { wuchale } from 'wuchale/vite'
 
 // 从本包 manifest 派生所有外部运行时依赖：排除 workspace 内部包（由源码/dist 直接解析）与
 // Wails runtime（自带虚拟模块插件），避免每次新增第三方依赖都在 CI 冷缓存的 browser test
@@ -54,7 +56,7 @@ export default defineConfig({
         test: {
           name: 'jsdom',
           environment: 'jsdom',
-          setupFiles: ['./test-helper.ts'],
+          setupFiles: ['./test-helper.ts', './src/i18n/__tests__/setup.ts'],
           include: ['src/**/*.spec.ts'],
           exclude: ['src/**/*.browser.spec.ts']
         }
@@ -71,7 +73,7 @@ export default defineConfig({
             'src/components/library/__tests__/resource-long-press.browser.spec.ts'
           ],
           // test-helper 补的是 jsdom 特有的 localStorage 漏洞，浏览器里有真实实现，不加载。
-          setupFiles: [],
+          setupFiles: ['./src/i18n/__tests__/setup.ts'],
           browser: {
             enabled: true,
             headless: true,
@@ -89,7 +91,7 @@ export default defineConfig({
             'src/components/__tests__/native-scrollbars.browser.spec.ts',
             'src/components/library/__tests__/resource-long-press.browser.spec.ts'
           ],
-          setupFiles: [],
+          setupFiles: ['./src/i18n/__tests__/setup.ts'],
           browser: {
             enabled: true,
             headless: true,
@@ -114,6 +116,7 @@ export default defineConfig({
     // 回 loopback 时测试服务器会跟着绑通配地址。分配表与偏移见 docs/agents/build.md「浏览器测试端口与本地 HTTPS」。
     testPorts({ project: 'interweave-frontend', testName: 'browser' }),
     testPorts({ project: 'interweave-frontend-touch', testName: 'browser-touch' }),
+    wuchale({ configPath: fileURLToPath(new URL('./wuchale.config.js', import.meta.url)) }),
     // 预览抽屉的 markdown/代码样式：与生成产物同一份 renderCss（构建期落地，不经运行时注入 head）。
     mdmThemePlugin({ darkSelector: "web-ui-theme[resolved-appearance='dark']" }),
     vueRouter({

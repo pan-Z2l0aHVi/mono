@@ -2,11 +2,20 @@
 
 import '@greypan/web-ui'
 
-import type { WebUiDialog, WebUiRadio, WebUiSegmented, WebUiSlider, WebUiSwitch, WebUiTooltip } from '@greypan/web-ui'
+import type {
+  WebUiDialog,
+  WebUiRadio,
+  WebUiSegmented,
+  WebUiSelect,
+  WebUiSlider,
+  WebUiSwitch,
+  WebUiTooltip
+} from '@greypan/web-ui'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref } from 'vue'
 
+import { applyLocale } from '@/i18n'
 import { useSettingsStore } from '@/stores/settings'
 
 import SettingsDialog from '../SettingsDialog.vue'
@@ -80,6 +89,10 @@ function selectTrigger(segmented: WebUiSegmented, value: string) {
 describe('SettingsDialog', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+  })
+
+  afterEach(async () => {
+    await applyLocale('zh-CN')
   })
 
   it('重新打开设置时回到常规分区', async () => {
@@ -333,6 +346,60 @@ describe('SettingsDialog', () => {
 
       expect(onUpdateOpen).toHaveBeenCalledWith(false)
       expect(dialog.open).toBe(true)
+    } finally {
+      mounted.close()
+    }
+  })
+
+  it('界面语言位于常规分区第一项，提供系统默认/简体中文/English 并在 change 时回写 store', async () => {
+    const mounted = mountDialog(() => {})
+    const settings = useSettingsStore()
+    const setLocale = vi.spyOn(settings, 'setLocale').mockResolvedValue()
+
+    try {
+      await nextTick()
+      const dialog = dialogElement(mounted.host)
+      const generalTab = dialog.querySelector(':scope > div:not([slot]) > div')
+      const firstRow = generalTab?.firstElementChild
+      expect(firstRow?.textContent).toContain('界面语言')
+
+      const select = firstRow?.querySelector<WebUiSelect>('web-ui-select[aria-label="界面语言"]')
+      if (!select) throw new Error('界面语言 select 未渲染')
+      expect(select.value).toBe('system')
+
+      const options = [...select.querySelectorAll('web-ui-option')].map(opt => ({
+        value: opt.getAttribute('value'),
+        label: opt.textContent?.trim()
+      }))
+      expect(options).toEqual([
+        { value: 'system', label: '系统默认' },
+        { value: 'zh-CN', label: '简体中文' },
+        { value: 'en', label: 'English' }
+      ])
+
+      select.value = 'en'
+      select.dispatchEvent(new Event('change', { bubbles: true, composed: true }))
+      expect(setLocale).toHaveBeenCalledWith('en')
+    } finally {
+      mounted.close()
+    }
+  })
+
+  it('热切换语种为英文后弹窗文案即时更新，且语言端名保持原生拼写', async () => {
+    const mounted = mountDialog(() => {})
+
+    try {
+      await nextTick()
+      await applyLocale('en')
+      await nextTick()
+
+      expect(dialogElement(mounted.host).getAttribute('aria-dialog-label')).toBe('Settings')
+      expect(mounted.host.querySelector('h2')?.textContent).toBe('Settings')
+
+      const select = mounted.host.querySelector<WebUiSelect>('web-ui-select[aria-label="Interface Language"]')
+      if (!select) throw new Error('Interface language select 未渲染')
+      const labels = [...select.querySelectorAll('web-ui-option')].map(opt => opt.textContent?.trim())
+      expect(labels).toEqual(['System Default', '简体中文', 'English'])
     } finally {
       mounted.close()
     }

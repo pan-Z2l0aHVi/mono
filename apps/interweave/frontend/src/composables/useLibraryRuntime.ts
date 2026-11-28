@@ -11,7 +11,9 @@ import { SourceType } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/int
 /** 页面提供的统一错误出口：composable 只保留领域状态，呈现交给 toast。 */
 export type LibraryErrorReporter = (cause: unknown, fallback: string) => void
 
-const DEFAULT_ERROR_FALLBACK = '操作失败，请稍后重试'
+function defaultErrorFallback() {
+  return '操作失败，请稍后重试'
+}
 
 export function useLibraryRuntime(injectedRuntime?: LibraryRuntime, reportError?: LibraryErrorReporter) {
   const store = useLibraryStore()
@@ -21,7 +23,7 @@ export function useLibraryRuntime(injectedRuntime?: LibraryRuntime, reportError?
   const refreshingSourceIds = ref<string[]>([])
   const replacingSourceIds = ref<string[]>([])
 
-  function report(cause: unknown, fallback = DEFAULT_ERROR_FALLBACK) {
+  function report(cause: unknown, fallback = defaultErrorFallback()) {
     reportError?.(cause, fallback)
   }
 

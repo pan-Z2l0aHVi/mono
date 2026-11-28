@@ -54,12 +54,40 @@ export enum Appearance {
 };
 
 /**
+ * Locale 是用户在设置中选择的界面语言闭集。
+ */
+export enum Locale {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    LocaleSystem = "system",
+    LocaleZhCN = "zh-CN",
+    LocaleEn = "en",
+};
+
+/**
+ * ResolvedLocale 是 Go 侧按系统语言解析后的实际生效语种。
+ */
+export enum ResolvedLocale {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    ResolvedLocaleZhCN = "zh-CN",
+    ResolvedLocaleEn = "en",
+};
+
+/**
  * SettingsPatch 是 UpdateSettings 的入参：只有非 nil 字段参与合并。
  * 
  * 用指针而不是零值判据，是因为 setReducedMotion(false) 与「没提这个字段」必须区分开——
  * 布尔零值与不传值无法用值本身表达。
  */
 export class SettingsPatch {
+    "locale": Locale | null;
     "appearance": Appearance | null;
     "accent": string | null;
     "reducedMotion": boolean | null;
@@ -68,6 +96,9 @@ export class SettingsPatch {
 
     /** Creates a new SettingsPatch instance. */
     constructor($$source: Partial<SettingsPatch> = {}) {
+        if (!("locale" in $$source)) {
+            this["locale"] = null;
+        }
         if (!("appearance" in $$source)) {
             this["appearance"] = null;
         }
@@ -101,6 +132,8 @@ export class SettingsPatch {
  * AccentPresets 与 ZoomPresets 一并下发，前端只渲染不校验；新增色板或档位不必改前端。
  */
 export class Snapshot {
+    "locale": Locale;
+    "resolvedLocale": ResolvedLocale;
     "appearance": Appearance;
     "accent": string;
     "reducedMotion": boolean;
@@ -118,6 +151,7 @@ export class Snapshot {
     "warnings": string[];
     "presets": AccentPreset[];
     "appearances": Appearance[];
+    "locales": Locale[];
 
     /**
      * ZoomPresets 是缩放的档位白名单，顺序即 slider 刻度顺序。
@@ -126,6 +160,12 @@ export class Snapshot {
 
     /** Creates a new Snapshot instance. */
     constructor($$source: Partial<Snapshot> = {}) {
+        if (!("locale" in $$source)) {
+            this["locale"] = Locale.$zero;
+        }
+        if (!("resolvedLocale" in $$source)) {
+            this["resolvedLocale"] = ResolvedLocale.$zero;
+        }
         if (!("appearance" in $$source)) {
             this["appearance"] = Appearance.$zero;
         }
@@ -150,6 +190,9 @@ export class Snapshot {
         if (!("appearances" in $$source)) {
             this["appearances"] = [];
         }
+        if (!("locales" in $$source)) {
+            this["locales"] = [];
+        }
         if (!("zoomPresets" in $$source)) {
             this["zoomPresets"] = [];
         }
@@ -161,22 +204,26 @@ export class Snapshot {
      * Creates a new Snapshot instance from a string or object.
      */
     static createFrom($$source: any = {}): Snapshot {
-        const $$createField5_0 = $$createType0;
-        const $$createField6_0 = $$createType2;
-        const $$createField7_0 = $$createType3;
-        const $$createField8_0 = $$createType5;
+        const $$createField7_0 = $$createType0;
+        const $$createField8_0 = $$createType2;
+        const $$createField9_0 = $$createType3;
+        const $$createField10_0 = $$createType4;
+        const $$createField11_0 = $$createType6;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("warnings" in $$parsedSource) {
-            $$parsedSource["warnings"] = $$createField5_0($$parsedSource["warnings"]);
+            $$parsedSource["warnings"] = $$createField7_0($$parsedSource["warnings"]);
         }
         if ("presets" in $$parsedSource) {
-            $$parsedSource["presets"] = $$createField6_0($$parsedSource["presets"]);
+            $$parsedSource["presets"] = $$createField8_0($$parsedSource["presets"]);
         }
         if ("appearances" in $$parsedSource) {
-            $$parsedSource["appearances"] = $$createField7_0($$parsedSource["appearances"]);
+            $$parsedSource["appearances"] = $$createField9_0($$parsedSource["appearances"]);
+        }
+        if ("locales" in $$parsedSource) {
+            $$parsedSource["locales"] = $$createField10_0($$parsedSource["locales"]);
         }
         if ("zoomPresets" in $$parsedSource) {
-            $$parsedSource["zoomPresets"] = $$createField8_0($$parsedSource["zoomPresets"]);
+            $$parsedSource["zoomPresets"] = $$createField11_0($$parsedSource["zoomPresets"]);
         }
         return new Snapshot($$parsedSource as Partial<Snapshot>);
     }
@@ -216,5 +263,6 @@ const $$createType0 = $Create.Array($Create.Any);
 const $$createType1 = AccentPreset.createFrom;
 const $$createType2 = $Create.Array($$createType1);
 const $$createType3 = $Create.Array($Create.Any);
-const $$createType4 = ZoomPreset.createFrom;
-const $$createType5 = $Create.Array($$createType4);
+const $$createType4 = $Create.Array($Create.Any);
+const $$createType5 = ZoomPreset.createFrom;
+const $$createType6 = $Create.Array($$createType5);

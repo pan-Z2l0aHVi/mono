@@ -128,6 +128,11 @@ apps/dev-kit-demo/src/locales/.wuchale/
 apps/dev-kit-demo/src/locales/*.loader.js
 apps/dev-kit-demo/src/locales/data.js
 apps/dev-kit-demo/src/locales/plural.js
+apps/interweave/frontend/src/locales/.wuchale/
+apps/interweave/frontend/src/locales/main.loader.js
+apps/interweave/frontend/src/locales/ts.loader.server.js
+apps/interweave/frontend/src/locales/data.js
+apps/interweave/frontend/src/locales/plural.js
 # 仓库根不应存在 src/，偶被外部工具误建
 /src
 

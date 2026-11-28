@@ -8,6 +8,8 @@ import (
 	"sync"
 
 	"github.com/wailsapp/wails/v3/pkg/services/kvstore"
+
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/i18n"
 )
 
 // settingsKey 是 kvstore 里的唯一 key：整份 typed 设置作为它的值，一次变更就是一次整体替换。
@@ -61,8 +63,9 @@ func (s *Store) Load() (Settings, []string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	fallbackLocale := i18n.Resolve(i18n.PreferenceSystem)
 	if err := s.kvs.Load(); err != nil {
-		return Defaults(), []string{fmt.Sprintf("读取设置失败，已回落到默认设置：%v", err)}
+		return Defaults(), []string{i18n.Tf(fallbackLocale, i18n.KeySettingsWarnReadFailed, err)}
 	}
 	value := s.kvs.Get(settingsKey)
 	if value == nil {
@@ -70,11 +73,11 @@ func (s *Store) Load() (Settings, []string) {
 	}
 	raw, err := json.Marshal(value)
 	if err != nil {
-		return Defaults(), []string{fmt.Sprintf("设置内容无法解析，已回落到默认设置：%v", err)}
+		return Defaults(), []string{i18n.Tf(fallbackLocale, i18n.KeySettingsWarnParseError, err)}
 	}
 	var loaded Settings
 	if err := json.Unmarshal(raw, &loaded); err != nil {
-		return Defaults(), []string{fmt.Sprintf("设置内容无法解析，已回落到默认设置：%v", err)}
+		return Defaults(), []string{i18n.Tf(fallbackLocale, i18n.KeySettingsWarnParseError, err)}
 	}
 	if loaded == (Settings{}) {
 		// 文件在但不是一份真设置（空对象）：等同从未保存，不报字段修正警告。

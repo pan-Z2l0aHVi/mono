@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/i18n"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/core"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/media"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
@@ -10,14 +11,15 @@ import (
 
 // 作为 Wails 外观呈现 Source 能力，产品规则与写后完整视图回读由 core 承载。
 type SourceService struct {
-	core *core.Library
-	urls media.URLBuilder
+	core   *core.Library
+	urls   media.URLBuilder
+	locale func() i18n.Locale
 }
 
 // 保持外观与产品规则解耦。
 func NewSourceService(c *core.Library, opts ...ServiceOption) *SourceService {
 	cfg := resolveServiceConfig(opts...)
-	return &SourceService{core: c, urls: cfg.urls}
+	return &SourceService{core: c, urls: cfg.urls, locale: cfg.locale}
 }
 
 // AddSource 补充备用入口，不改变用户当前的首选入口，也不覆盖已维护的资源语义。
@@ -75,9 +77,13 @@ func (s *SourceService) ProbeURLSourceOnOpen(ctx context.Context, sourceID strin
 		return nil, err
 	}
 	if result.Outcome == core.ProbeOutcomeInconclusive {
+		locale := i18n.ZhCN
+		if s.locale != nil {
+			locale = s.locale()
+		}
 		return &SourceProbeResultDTO{
 			Outcome: SourceProbeOutcomeInconclusive,
-			Message: core.ErrURLProbeInconclusive.Error(),
+			Message: i18n.T(locale, i18n.KeyLibraryErrURLProbeInconclusive),
 		}, nil
 	}
 	dto := sourceToDTOWithURLs(result.Source, s.urls)

@@ -15,20 +15,36 @@ import { hasWailsRuntime } from '../runtime'
  * 浏览器预览没有 Wails runtime，读取直接回一份与 Go 默认值一致的快照，
  * 让界面在 dev 下照常可渲染。
  *
- * 对外用的是字面量联合类型而不是生成的 enum：appearance 在组件里走 attribute 与
+ * 对外用的是字面量联合类型而不是生成的 enum：appearance 与 locale 在组件里走 attribute 与
  * compare 的都是字符串，enum 会让每个使用点都得多一次类型断言，收益为零。
  */
 export type Appearance = 'light' | 'dark' | 'system'
+
+export type LocalePreference = 'system' | 'zh-CN' | 'en'
+
+export type ResolvedLocale = 'zh-CN' | 'en'
 
 export type AccentPreset = AccentPresetDTO
 
 /** 界面缩放的档位：`value` 是百分比，`label` 是设置里的刻度文案。 */
 export type ZoomPreset = ZoomPresetDTO
 
-/** 与 Go 侧 settings.Snapshot 对齐；appearance 收窄成字面量联合。 */
-export interface Snapshot extends Omit<SnapshotDTO, 'appearance' | 'appearances'> {
+/** 与 Go 侧 settings.Snapshot 对齐；appearance 与 locale 收窄成字面量联合。 */
+export interface Snapshot extends Omit<
+  SnapshotDTO,
+  'locale' | 'resolvedLocale' | 'locales' | 'appearance' | 'appearances'
+> {
+  locale: LocalePreference
+  resolvedLocale: ResolvedLocale
+  locales: LocalePreference[]
   appearance: Appearance
   appearances: Appearance[]
+}
+
+function resolveBrowserPreviewLocale(pref: LocalePreference): ResolvedLocale {
+  if (pref === 'zh-CN' || pref === 'en') return pref
+  const lang = typeof navigator !== 'undefined' ? navigator.language || '' : 'zh-CN'
+  return lang.toLowerCase().startsWith('zh') ? 'zh-CN' : 'en'
 }
 
 /**
@@ -39,6 +55,9 @@ export interface Snapshot extends Omit<SnapshotDTO, 'appearance' | 'appearances'
  * 与默认值仍由 Go 拥有（backend/settings），新增色板或档位只需改 Go。
  */
 export const PLACEHOLDER_SNAPSHOT: Snapshot = {
+  locale: 'system',
+  resolvedLocale: 'zh-CN',
+  locales: ['system', 'zh-CN', 'en'],
   appearance: 'system',
   accent: '#0071e3',
   reducedMotion: false,
@@ -65,6 +84,7 @@ export const PLACEHOLDER_SNAPSHOT: Snapshot = {
 }
 
 export interface SettingsPatchInput {
+  locale?: LocalePreference
   appearance?: Appearance
   accent?: string
   reducedMotion?: boolean
@@ -87,7 +107,15 @@ export interface SettingsRuntime {
  * 让外部（事件推送、Service 返回值）进来的值都经过同一个收窄点。
  */
 function toSnapshot(value: SnapshotDTO): Snapshot {
+  const locale = asLocalePreference(value.locale) ?? 'system'
+  const resolvedLocale = asResolvedLocale(value.resolvedLocale) ?? resolveBrowserPreviewLocale(locale)
+  const locales = (value.locales ?? [])
+    .map(asLocalePreference)
+    .filter((item): item is LocalePreference => item !== null)
   return {
+    locale,
+    resolvedLocale,
+    locales: locales.length > 0 ? locales : ['system', 'zh-CN', 'en'],
     appearance: asAppearance(value.appearance) ?? 'system',
     accent: value.accent,
     reducedMotion: value.reducedMotion,
@@ -104,6 +132,14 @@ function asAppearance(value: unknown): Appearance | null {
   return value === 'light' || value === 'dark' || value === 'system' ? value : null
 }
 
+function asLocalePreference(value: unknown): LocalePreference | null {
+  return value === 'system' || value === 'zh-CN' || value === 'en' ? value : null
+}
+
+function asResolvedLocale(value: unknown): ResolvedLocale | null {
+  return value === 'zh-CN' || value === 'en' ? value : null
+}
+
 class WailsSettingsRuntime implements SettingsRuntime {
   readonly isAvailable = true
 
@@ -112,9 +148,10 @@ class WailsSettingsRuntime implements SettingsRuntime {
   }
 
   async update(patch: SettingsPatchInput): Promise<Snapshot> {
-    // 生成类型要求五个字段都在，缺省显式写 null：Go 侧把 null 解释为「不改这一项」。
+    // 生成类型要求全部字段都在，缺省显式写 null：Go 侧把 null 解释为「不改这一项」。
     return toSnapshot(
       await SettingsService.UpdateSettings({
+        locale: (patch.locale ?? null) as SnapshotDTO['locale'] | null,
         appearance: (patch.appearance ?? null) as SnapshotDTO['appearance'] | null,
         accent: patch.accent ?? null,
         reducedMotion: patch.reducedMotion ?? null,
@@ -141,8 +178,12 @@ class PreviewSettingsRuntime implements SettingsRuntime {
   }
 
   async update(patch: SettingsPatchInput): Promise<Snapshot> {
+    const nextLocale = patch.locale ?? this.snapshot.locale
     this.snapshot = {
       ...this.snapshot,
+      ...(patch.locale === undefined
+        ? {}
+        : { locale: nextLocale, resolvedLocale: resolveBrowserPreviewLocale(nextLocale) }),
       ...(patch.appearance === undefined ? {} : { appearance: patch.appearance }),
       ...(patch.accent === undefined ? {} : { accent: patch.accent }),
       ...(patch.reducedMotion === undefined ? {} : { reducedMotion: patch.reducedMotion }),
@@ -163,6 +204,8 @@ class PreviewSettingsRuntime implements SettingsRuntime {
 export function isSnapshot(value: unknown): value is Snapshot {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
   const snapshot = value as Record<string, unknown>
+  if (snapshot.locale !== undefined && typeof snapshot.locale !== 'string') return false
+  if (snapshot.resolvedLocale !== undefined && typeof snapshot.resolvedLocale !== 'string') return false
   if (typeof snapshot.appearance !== 'string') return false
   if (typeof snapshot.accent !== 'string') return false
   if (typeof snapshot.reducedMotion !== 'boolean') return false

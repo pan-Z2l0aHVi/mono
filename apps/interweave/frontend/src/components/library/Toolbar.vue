@@ -21,6 +21,7 @@ import { computed, nextTick, ref } from 'vue'
 
 import { focusLitControl } from '@/composables/useEditorFocusRestore'
 import { useExpandingField } from '@/composables/useExpandingField'
+import { webUiClearLabel } from '@/i18n'
 import type { AvailabilityFilter, ResourceKind, SortDirection, SortOption, SourceType } from '@/stores/library'
 
 const props = defineProps<{
@@ -260,6 +261,7 @@ const filterLabelClass = 'flex items-center gap-1.5 text-[#8a8a94] dark:text-(--
           ref="searchInputRef"
           :value="searchQuery"
           clearable
+          :aria-clear-label="webUiClearLabel()"
           placeholder="搜索资源"
           aria-label="搜索资源"
           class="min-w-0 w-60 [--wui-input-width:100%]"

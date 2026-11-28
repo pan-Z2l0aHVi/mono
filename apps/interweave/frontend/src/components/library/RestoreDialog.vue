@@ -11,6 +11,7 @@ import { Virtualizer } from 'virtua/vue'
 import { computed, onBeforeUnmount, watch } from 'vue'
 
 import { useLingering } from '@/composables/useLingering'
+import { formatLocalizedNumber } from '@/i18n'
 import { formatBatchTimeEstimate } from '@/pages/library/libraryWorkflow'
 
 import { doubleArrowRight } from './icons'
@@ -239,7 +240,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
         >
           <span class="grid gap-0.5 whitespace-nowrap"
             ><strong class="font-mono text-sm tabular-nums text-(--wui-color-text)">{{
-              (scanProgress?.checked ?? 0).toLocaleString()
+              formatLocalizedNumber(scanProgress?.checked ?? 0)
             }}</strong
             >已检查</span
           >

@@ -3,6 +3,7 @@ package service
 import (
 	"encoding/json"
 
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/i18n"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/core"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/media"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
@@ -12,13 +13,21 @@ import (
 type ServiceOption func(*serviceConfig)
 
 type serviceConfig struct {
-	urls media.URLBuilder
+	urls   media.URLBuilder
+	locale func() i18n.Locale
 }
 
 // WithMediaURLBuilder 注入媒体与缩略图 URL 构造器（Windows LocalServer 或默认 AssetServer）。
 func WithMediaURLBuilder(urls media.URLBuilder) ServiceOption {
 	return func(cfg *serviceConfig) {
 		cfg.urls = urls
+	}
+}
+
+// WithLocaleProvider 注入当前生效语种读取器，用于本地化外观层返回的用户可见提示。
+func WithLocaleProvider(locale func() i18n.Locale) ServiceOption {
+	return func(cfg *serviceConfig) {
+		cfg.locale = locale
 	}
 }
 
