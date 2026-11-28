@@ -4,7 +4,10 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
 	"encoding/binary"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"image"
@@ -19,6 +22,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -26,6 +30,7 @@ import (
 	_ "golang.org/x/image/bmp" // 注册 bmp 解码器
 	"golang.org/x/image/draw"
 	_ "golang.org/x/image/tiff" // 注册 tiff 解码器
+	_ "golang.org/x/image/webp" // 注册 webp 解码器
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/internal/atomicfile"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/core"
@@ -34,6 +39,9 @@ import (
 
 // ThumbnailPathPrefix 是 Source 缩略图的 AssetServer 路由前缀：GET/HEAD 读取，POST 回填。
 const ThumbnailPathPrefix = "/resource-thumbnail/"
+
+// PendingThumbnailPathPrefix 是尚未持久化待添加文件缩略图的只读路由前缀：仅 GET/HEAD。
+const PendingThumbnailPathPrefix = "/pending-resource-thumbnail/"
 
 // thumbnailMaxEdge 是缩略图的最长边。列表行内的缩略图盒为 40px，3x 屏 120px 已够用，
 // 取 320 同时覆盖 drawer 的中图场景；生成一次后常驻磁盘，不必吝啬。
@@ -45,44 +53,68 @@ const thumbnailJPEGQuality = 82
 // maxThumbnailUploadBytes 限制前端回填载荷；320px JPEG q82 常规在 40KB 内，上限留足余量。
 const maxThumbnailUploadBytes = 512 << 10
 
-// ErrUnsupportedThumbnail 表示 Go 侧没有该格式的解码器（HEIC/AVIF/RAW/webp 等）。
-// 调用方据此对请求返回 404，前端回退到「加载原图 + 回填」的捕获路径。
-var ErrUnsupportedThumbnail = errors.New("thumbnail: unsupported image format")
+const (
+	defaultVideoTaskTimeout  = 8 * time.Second
+	defaultNegativeCacheTTL  = 60 * time.Second
+	defaultCloseDrainTimeout = 1500 * time.Millisecond
+	defaultPendingMaxFiles   = 512
+	defaultPendingMaxBytes   = 64 << 20
+)
+
+// ErrUnsupportedThumbnail 表示后端（含 Go 解码器与 OS 原生能力）无法生成该文件的缩略图。
+// 调用方据此对请求返回 404，前端按资源类型回退到占位图标或纯 <img> 展示。
+var ErrUnsupportedThumbnail = errors.New("thumbnail: unsupported media format")
 
 // errThumbnailClosed 表示存储已关闭，不能再发起新的缩略图构建。调用方按服务端内部
 // 错误处理（客户端仍活跃时回 5xx），不用 404 掩盖关停期的真实状态。
 var errThumbnailClosed = errors.New("thumbnail: store closed")
 
-// buildConcurrency 限制同时在途的缩略图构建数量：12MP 解码单张瞬时堆可达数十 MB，
+// buildConcurrency 限制同时在途的 Go 图片缩略图构建数量：12MP 解码单张瞬时堆可达数十 MB，
 // 无界并发会把多图同屏放大成内存尖峰；下限 2 保证双核机器也有基本吞吐。
 func buildConcurrency() int {
 	return max(2, min(runtime.GOMAXPROCS(0), 4))
 }
 
-// ThumbnailStore 管理按 Source 派生的缩略图文件缓存。
+// defaultVideoBuildConcurrency 是原生视频抽帧的高上限并发度，便于在真机环境下压测与调优。
+func defaultVideoBuildConcurrency() int {
+	return max(16, runtime.GOMAXPROCS(0)*2)
+}
+
+// ThumbnailStore 管理按 Source 派生的正式缩略图缓存与待添加文件的临时缩略图缓存。
 //
-// 文件名 = <sourceID>.<mtime 纳秒 hex>-<字节长 hex>.jpg：版本由原文件的 mtime+size 派生，
-// 用户在外部改写原文件后版本自动失效，不需要任何元数据登记。sourceID（UUID）与版本
-// （hex+连字符）都不含点，首个点即是二者分界，清理时可以无歧义地还原归属。
-// 缩略图是应用内部派生数据，存放在 library.db 同级目录，不触碰用户的原始文件。
+// 正式缓存文件名：
+//   - file Source: <sourceID>.<mtime 纳秒 hex>-<字节长 hex>.jpg
+//   - url Source:  <sourceID>.url-<sha256(location)[:16]>.jpg
 //
-// 并发模型：同版本（同 key）的构建按引用计数去重（singleflight），构建绑定独立上下文，
-// 只在最后一个等待者离开时才取消；全部后台构建与 Prune 都纳入 wg，由 Close 排空。
-// 离线读取按 sourceID 维护「最新缓存文件」索引：首次离线查询时按目录真实内容一次性
-// 建立（真实 ModTime 定序），此后命中 O(1)、未命中直接 os.ErrNotExist，不再重复扫描目录。
-// 字段允许零值可用（&ThumbnailStore{dir: dir}），并发状态经 ensureInit 惰性建立。
+// sourceID（UUID）与版本都不含点，首个点即是二者分界，清理时可无歧义还原归属。
+// 临时缓存存放在与 dir 同级的 pending-thumbnails/ 目录，按规范化文件指纹命名，
+// 在启动与 Close 排空后自动清理；正式读取命中同指纹 pending 缓存时通过硬链/原子拷贝无锁转交。
 type ThumbnailStore struct {
-	dir string
+	dir        string
+	pendingDir string
+
+	// 可选测试/调优覆盖参数，零值使用默认常量。
+	videoBuildConcurrency int
+	taskTimeout           time.Duration
+	negativeCacheTTL      time.Duration
+	closeDrainTimeout     time.Duration
+	pendingMaxFiles       int
+	pendingMaxBytes       int64
 
 	mu          sync.Mutex
 	inflight    map[string]*thumbCall
+	negCache    map[string]time.Time
 	buildSem    chan struct{}
+	videoSem    chan struct{}
 	initOnce    sync.Once
 	closed      bool
 	closeCh     chan struct{}
-	closeCtx    context.Context    // ensureInit 派生：启动期 Prune 随 Close 取消
+	closeCtx    context.Context    // ensureInit 派生：启动期 Prune 与任务随 Close 取消
 	closeCancel context.CancelFunc // 由 Close 调用，取消 closeCtx 派生的全部工作
 	wg          sync.WaitGroup
+
+	pendingCapMu sync.Mutex
+	urlSaveMu    sync.Mutex
 
 	// 离线索引，由 indexMu 保护。indexed 为 false 时 latestBySource 只是零散登记，
 	// 不可作为查询依据；ensureOfflineIndex 建立后才是权威。
@@ -98,13 +130,13 @@ type cachedThumb struct {
 	modTime  time.Time
 }
 
-// thumbCall 是同 key 构建的共享状态。done 关闭即构建终结（err 已定），等待者据此取结果；
-// waiters 由 mu 保护，减到零说明再无人需要结果，立即取消构建并从 inflight 摘除，
-// 使后续新请求不会挂载到已取消的调用上。
+// thumbCall 是同文件指纹构建的共享状态。done 关闭即构建终结（data/err 已定），
+// waiters 由 mu 保护，减到零说明再无人需要结果，立即取消构建并从 inflight 摘除。
 type thumbCall struct {
 	done    chan struct{}
 	cancel  context.CancelFunc
 	waiters int
+	data    []byte
 	err     error
 }
 
@@ -112,23 +144,78 @@ type thumbCall struct {
 func (t *ThumbnailStore) ensureInit() {
 	t.initOnce.Do(func() {
 		t.inflight = make(map[string]*thumbCall)
+		t.negCache = make(map[string]time.Time)
 		t.buildSem = make(chan struct{}, buildConcurrency())
+		videoCap := t.videoBuildConcurrency
+		if videoCap <= 0 {
+			videoCap = defaultVideoBuildConcurrency()
+		}
+		t.videoSem = make(chan struct{}, videoCap)
 		t.closeCh = make(chan struct{})
 		t.closeCtx, t.closeCancel = context.WithCancel(context.Background())
 	})
 }
 
-// NewThumbnailStore 建立缓存目录；目录创建失败只影响缩略图能力，由调用方决定降级方式。
+func (t *ThumbnailStore) pendingDirPath() string {
+	if t.pendingDir != "" {
+		return t.pendingDir
+	}
+	if t.dir == "" {
+		return ""
+	}
+	return filepath.Join(filepath.Dir(filepath.Clean(t.dir)), "pending-thumbnails")
+}
+
+func (t *ThumbnailStore) effectiveTaskTimeout() time.Duration {
+	if t.taskTimeout > 0 {
+		return t.taskTimeout
+	}
+	return defaultVideoTaskTimeout
+}
+
+func (t *ThumbnailStore) effectiveNegTTL() time.Duration {
+	if t.negativeCacheTTL > 0 {
+		return t.negativeCacheTTL
+	}
+	return defaultNegativeCacheTTL
+}
+
+func (t *ThumbnailStore) effectiveCloseDrainTimeout() time.Duration {
+	if t.closeDrainTimeout > 0 {
+		return t.closeDrainTimeout
+	}
+	return defaultCloseDrainTimeout
+}
+
+func (t *ThumbnailStore) effectivePendingMaxFiles() int {
+	if t.pendingMaxFiles > 0 {
+		return t.pendingMaxFiles
+	}
+	return defaultPendingMaxFiles
+}
+
+func (t *ThumbnailStore) effectivePendingMaxBytes() int64 {
+	if t.pendingMaxBytes > 0 {
+		return t.pendingMaxBytes
+	}
+	return defaultPendingMaxBytes
+}
+
+// NewThumbnailStore 建立缓存目录并清理同级 pending-thumbnails 遗留文件；
+// 目录创建失败只影响缩略图能力，由调用方决定降级方式。
 func NewThumbnailStore(dir string) (*ThumbnailStore, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, fmt.Errorf("create thumbnail dir: %w", err)
 	}
-	return &ThumbnailStore{dir: dir}, nil
+	store := &ThumbnailStore{dir: dir}
+	if pendingDir := store.pendingDirPath(); pendingDir != "" {
+		cleanDirContents(pendingDir)
+	}
+	return store, nil
 }
 
-// Close 幂等关停：拒绝新构建，取消全部在途构建并等待其与在途 Prune 结束。
-// 不等待请求侧等待者——它们监听 closeCh 自行返回；也不会死锁，构建协程的
-// 阻塞点全部监听 closeCh 或 buildCtx 取消，启动期 Prune 的每一轮检查 closeCtx。
+// Close 幂等关停：拒绝新构建，取消全部在途构建与启动期 Prune，在有界时长（默认 1.5s）内
+// 排空在途任务与原生工作池，排空后再清理 pending-thumbnails 目录。
 func (t *ThumbnailStore) Close() {
 	t.ensureInit()
 	t.mu.Lock()
@@ -143,10 +230,34 @@ func (t *ThumbnailStore) Close() {
 	}
 	t.inflight = make(map[string]*thumbCall)
 	t.mu.Unlock()
-	// 先取消关停上下文再排空：启动期 Prune 的当前轮立即收尾，与在途构建一起
-	// 被 wg.Wait 排空，mediaHandler.Close() 因此严格先于 db.Close() 完成。
+
 	t.closeCancel()
-	t.wg.Wait()
+
+	budget := t.effectiveCloseDrainTimeout()
+	deadline := time.Now().Add(budget)
+
+	done := make(chan struct{})
+	go func() {
+		t.wg.Wait()
+		close(done)
+	}()
+
+	timer := time.NewTimer(budget)
+	select {
+	case <-done:
+		timer.Stop()
+	case <-timer.C:
+	}
+
+	remaining := time.Until(deadline)
+	if remaining < 0 {
+		remaining = 0
+	}
+	closeNativeThumbnailResourcesFn(remaining)
+
+	if pendingDir := t.pendingDirPath(); pendingDir != "" {
+		cleanDirContents(pendingDir)
+	}
 }
 
 // thumbnailVersion 由原文件的修改时间与字节数派生缩略图版本。
@@ -154,15 +265,106 @@ func thumbnailVersion(info os.FileInfo) string {
 	return fmt.Sprintf("%x-%x", info.ModTime().UnixNano(), info.Size())
 }
 
+// urlThumbnailVersion 由远程 URL 完整位置派生 16 位十六进制指纹版本。
+func urlThumbnailVersion(location string) string {
+	sum := sha256.Sum256([]byte(location))
+	return "url-" + hex.EncodeToString(sum[:8])
+}
+
+// fileFingerprintKey 生成跨 pending 与正式请求的统一文件指纹键，避免同文件重复抽帧。
+func fileFingerprintKey(originalPath string, info os.FileInfo) string {
+	norm := filepath.Clean(originalPath)
+	if runtime.GOOS == "windows" {
+		norm = strings.ToLower(norm)
+	}
+	raw := fmt.Sprintf("%s\x00%d\x00%d", norm, info.ModTime().UnixNano(), info.Size())
+	sum := sha256.Sum256([]byte(raw))
+	return hex.EncodeToString(sum[:])
+}
+
 func (t *ThumbnailStore) path(sourceID string, info os.FileInfo) string {
 	return filepath.Join(t.dir, sourceID+"."+thumbnailVersion(info)+".jpg")
 }
 
-// ServeThumbnail 处理一次缩略图读取：命中缓存直接回源；未命中时按「sourceID.版本」
-// 去重并发构建，等待同一份结果落盘后回源。构建绑定独立上下文而非首个请求的
-// r.Context()，只在最后一个等待者离开时才取消；Go 侧解不了的格式返回
-// ErrUnsupportedThumbnail，由 handler 决定 404。
-// 响应带 ETag（= 版本），If-None-Match 协商由 http.ServeContent 承担。
+func (t *ThumbnailStore) urlPath(sourceID string, location string) string {
+	return filepath.Join(t.dir, sourceID+"."+urlThumbnailVersion(location)+".jpg")
+}
+
+func (t *ThumbnailStore) pendingPath(fingerprint string) string {
+	return filepath.Join(t.pendingDirPath(), fingerprint+".jpg")
+}
+
+// HeadFileThumbnail 仅检查正式缓存是否已落盘，绝不触发构建或原生抽帧。
+func (t *ThumbnailStore) HeadFileThumbnail(w http.ResponseWriter, r *http.Request, sourceID string, info os.FileInfo) error {
+	target := t.path(sourceID, info)
+	etag := `"` + thumbnailVersion(info) + `"`
+	return t.serveFile(w, r, target, etag)
+}
+
+// HeadURLThumbnail 仅检查当前 URL 版本缓存是否已落盘。
+func (t *ThumbnailStore) HeadURLThumbnail(w http.ResponseWriter, r *http.Request, sourceID string, location string) error {
+	target := t.urlPath(sourceID, location)
+	etag := `"` + urlThumbnailVersion(location) + `"`
+	return t.serveFile(w, r, target, etag)
+}
+
+// HeadPendingThumbnail 仅检查待添加文件临时缓存是否已落盘，绝不触发构建。
+func (t *ThumbnailStore) HeadPendingThumbnail(w http.ResponseWriter, r *http.Request, originalPath string, info os.FileInfo) error {
+	fingerprint := fileFingerprintKey(originalPath, info)
+	target := t.pendingPath(fingerprint)
+	etag := `"` + thumbnailVersion(info) + `"`
+	return t.serveFile(w, r, target, etag)
+}
+
+// ServeURLThumbnail 严格按当前 URL 指纹版本读取已回填缓存；未命中直接返回 os.ErrNotExist，
+// 不回退到 latestBySource，避免 ReplaceSource 后错显旧 URL 的缩略图。
+func (t *ThumbnailStore) ServeURLThumbnail(w http.ResponseWriter, r *http.Request, sourceID string, location string) error {
+	target := t.urlPath(sourceID, location)
+	etag := `"` + urlThumbnailVersion(location) + `"`
+	return t.serveFile(w, r, target, etag)
+}
+
+// ServePendingThumbnail 为待添加文件提供缩略图：命中 pending 缓存直接回源，未命中则走
+// 统一文件指纹 singleflight 构建并落盘到 pending-thumbnails/（受文件数与字节上限约束）。
+func (t *ThumbnailStore) ServePendingThumbnail(w http.ResponseWriter, r *http.Request, originalPath string, info os.FileInfo) error {
+	fingerprint := fileFingerprintKey(originalPath, info)
+	pendingTarget := t.pendingPath(fingerprint)
+	etag := `"` + thumbnailVersion(info) + `"`
+
+	err := t.serveFile(w, r, pendingTarget, etag)
+	if err == nil {
+		return nil
+	}
+	if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+
+	if t.isNegativeCached(fingerprint) {
+		return ErrUnsupportedThumbnail
+	}
+
+	data, err := t.awaitBuild(r.Context(), fingerprint, originalPath)
+	if err != nil {
+		return err
+	}
+
+	if pendingDir := t.pendingDirPath(); pendingDir != "" {
+		if mkErr := os.MkdirAll(pendingDir, 0o755); mkErr != nil {
+			return mkErr
+		}
+		if writeErr := writeAtomically(pendingTarget, data); writeErr != nil {
+			return writeErr
+		}
+		t.enforcePendingCap()
+	}
+
+	return t.serveFile(w, r, pendingTarget, etag)
+}
+
+// ServeThumbnail 处理一次正式缩略图读取：
+//  1. 命中正式缓存直接回源；
+//  2. 未命中时若同文件指纹已存在 pending 缓存，通过硬链/原子拷贝无锁转交到正式目录；
+//  3. 仍未命中则按文件指纹 singleflight 去重并发构建并落盘。
 func (t *ThumbnailStore) ServeThumbnail(w http.ResponseWriter, r *http.Request, sourceID string, originalPath string, info os.FileInfo) error {
 	target := t.path(sourceID, info)
 	etag := `"` + thumbnailVersion(info) + `"`
@@ -174,47 +376,109 @@ func (t *ThumbnailStore) ServeThumbnail(w http.ResponseWriter, r *http.Request, 
 	if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	if err := t.awaitBuild(r.Context(), sourceID+"."+thumbnailVersion(info), originalPath, target); err != nil {
+
+	fingerprint := fileFingerprintKey(originalPath, info)
+	if pendingDir := t.pendingDirPath(); pendingDir != "" {
+		pendingTarget := t.pendingPath(fingerprint)
+		if handoffErr := handoffPendingToFormal(pendingTarget, target); handoffErr == nil {
+			if serveErr := t.serveFile(w, r, target, etag); serveErr == nil {
+				t.recordThumbFile(target)
+				return nil
+			}
+		}
+	}
+
+	if t.isNegativeCached(fingerprint) {
+		return ErrUnsupportedThumbnail
+	}
+
+	data, err := t.awaitBuild(r.Context(), fingerprint, originalPath)
+	if err != nil {
 		return err
 	}
-	if err := t.serveFile(w, r, target, etag); err != nil {
+	if err := writeAtomically(target, data); err != nil {
 		return err
 	}
 	t.recordThumbFile(target)
-	return nil
+	return t.serveFile(w, r, target, etag)
 }
 
-// awaitBuild 以引用计数 singleflight 等待（或发起）一次同版本构建。
-// key 与落盘文件名的去 .jpg 词干一致，保证去重键与缓存版本严格对应。
-func (t *ThumbnailStore) awaitBuild(ctx context.Context, key, originalPath, target string) error {
+// handoffPendingToFormal 将 pending 缓存无锁转交到正式缓存路径：
+// 优先 os.Link 到正式目录临时文件再原子 Rename；跨卷或锁冲突时回退到读字节原子写入。
+// 绝不直接 os.Rename(pendingPath, formalTarget)，防止并发读触发共享违例或 ENOENT。
+func handoffPendingToFormal(pendingPath, formalTarget string) error {
+	if _, err := os.Stat(pendingPath); err != nil {
+		return err
+	}
+	var rnd [6]byte
+	_, _ = rand.Read(rnd[:])
+	formalTmp := formalTarget + ".handoff-" + hex.EncodeToString(rnd[:])
+	if err := os.Link(pendingPath, formalTmp); err == nil {
+		if renameErr := os.Rename(formalTmp, formalTarget); renameErr == nil {
+			return nil
+		}
+		_ = os.Remove(formalTmp)
+	}
+	data, err := os.ReadFile(pendingPath)
+	if err != nil {
+		return err
+	}
+	return writeAtomically(formalTarget, data)
+}
+
+func (t *ThumbnailStore) isNegativeCached(fingerprint string) bool {
+	t.ensureInit()
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	expiry, ok := t.negCache[fingerprint]
+	if !ok {
+		return false
+	}
+	if time.Now().After(expiry) {
+		delete(t.negCache, fingerprint)
+		return false
+	}
+	return true
+}
+
+func (t *ThumbnailStore) recordNegativeCache(fingerprint string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if !t.closed {
+		t.negCache[fingerprint] = time.Now().Add(t.effectiveNegTTL())
+	}
+}
+
+// awaitBuild 以引用计数 singleflight 等待（或发起）一次同文件指纹构建。
+func (t *ThumbnailStore) awaitBuild(ctx context.Context, key, originalPath string) ([]byte, error) {
 	t.ensureInit()
 
 	t.mu.Lock()
 	if t.closed {
 		t.mu.Unlock()
-		return errThumbnailClosed
+		return nil, errThumbnailClosed
 	}
 	call, joined := t.inflight[key]
 	if joined {
 		call.waiters++
 	} else {
-		buildCtx, cancel := context.WithCancel(context.Background())
+		buildCtx, cancel := context.WithTimeout(t.closeCtx, t.effectiveTaskTimeout())
 		call = &thumbCall{done: make(chan struct{}), cancel: cancel, waiters: 1}
 		t.inflight[key] = call
 		// wg.Add 必须在锁内且确认未关闭后执行，杜绝与 Close 的 wg.Wait 并发 Add。
 		t.wg.Add(1)
-		go t.runBuild(buildCtx, call, key, originalPath, target)
+		go t.runBuild(buildCtx, call, key, originalPath)
 	}
 	t.mu.Unlock()
 
 	select {
 	case <-call.done:
-		return call.err
+		return call.data, call.err
 	case <-ctx.Done():
 		t.abandonCall(key, call)
-		return ctx.Err()
+		return nil, ctx.Err()
 	case <-t.closeCh:
-		return errThumbnailClosed
+		return nil, errThumbnailClosed
 	}
 }
 
@@ -233,62 +497,154 @@ func (t *ThumbnailStore) abandonCall(key string, call *thumbCall) {
 	}
 }
 
-// runBuild 是去重后的唯一构建协程：先竞争并发令牌（构建数上限），拿到后二次检查
-// 目标文件（可能已被并行版本或早前构建写入），再解码缩放并原子落盘。
-// 取消检查点在拿令牌前后与落盘前，已无人等待的构建不会产生无谓的磁盘写入。
-func (t *ThumbnailStore) runBuild(buildCtx context.Context, call *thumbCall, key, originalPath, target string) {
+// runBuild 是去重后的唯一构建协程：按视频/图片分派到独立并发信号量，执行解码或原生抽帧，
+// 仅对稳定不可提取的 ErrUnsupportedThumbnail 写入短负缓存。
+func (t *ThumbnailStore) runBuild(buildCtx context.Context, call *thumbCall, key, originalPath string) {
 	defer t.wg.Done()
+	defer call.cancel()
+
+	kind := core.ResourceKindForFile(originalPath)
+	sem := t.buildSem
+	if kind == storage.ResourceKindVideo {
+		sem = t.videoSem
+	}
 
 	select {
-	case t.buildSem <- struct{}{}:
-		// 释放必须绑定在成功获取之后：未拿到令牌就提前返回的路径若执行无条件
-		// 释放，会在满槽信号量上偷走其他构建的令牌，缺口最终把某个释放者
-		// 永久卡死在空信号量上，Close 的 wg.Wait 随之死锁。
-		defer func() { <-t.buildSem }()
+	case sem <- struct{}{}:
+		defer func() { <-sem }()
 	case <-buildCtx.Done():
-		t.finishCall(key, call, buildCtx.Err())
+		t.finishCall(key, call, nil, buildCtx.Err())
 		return
 	case <-t.closeCh:
-		t.finishCall(key, call, errThumbnailClosed)
+		t.finishCall(key, call, nil, errThumbnailClosed)
 		return
 	}
 
-	_, err := os.Stat(target)
-	switch {
-	case err == nil:
-		t.finishCall(key, call, nil)
-		return
-	case !errors.Is(err, os.ErrNotExist):
-		t.finishCall(key, call, err)
-		return
-	}
-
-	thumb, err := buildThumbnailFn(originalPath)
+	thumb, err := buildFileThumbnail(buildCtx, originalPath, kind)
 	if err == nil && buildCtx.Err() != nil {
-		// 构建期间所有等待者离开：结果再无人消费，不落盘。
-		t.finishCall(key, call, buildCtx.Err())
+		t.finishCall(key, call, nil, buildCtx.Err())
 		return
 	}
-	if err == nil {
-		err = writeAtomically(target, thumb)
+	if errors.Is(err, ErrUnsupportedThumbnail) && buildCtx.Err() == nil {
+		t.recordNegativeCache(key)
 	}
-	if err == nil {
-		// 已落盘即是离线可服务的最新缓存，无论这次构建还有没有等待者。
-		t.recordThumbFile(target)
-	}
-	t.finishCall(key, call, err)
+	t.finishCall(key, call, thumb, err)
 }
 
-// finishCall 终结一次构建：按指针身份摘除 inflight（可能已被摘除或被新调用替换），
-// 定格结果并关闭 done 唤醒全部等待者。
-func (t *ThumbnailStore) finishCall(key string, call *thumbCall, err error) {
+// buildFileThumbnail 根据资源类型路由到 OS 原生视频抽帧或 Go 图片解码 + OS 原生图片回退。
+func buildFileThumbnail(ctx context.Context, originalPath string, kind storage.ResourceKind) ([]byte, error) {
+	if kind == storage.ResourceKindVideo {
+		data, err := extractNativeThumbnailFn(ctx, originalPath, true, thumbnailMaxEdge)
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			return nil, ErrUnsupportedThumbnail
+		}
+		return data, nil
+	}
+
+	data, err := buildThumbnailFn(originalPath)
+	if err == nil {
+		return data, nil
+	}
+	if errors.Is(err, ErrUnsupportedThumbnail) && kind == storage.ResourceKindImage {
+		nativeData, nativeErr := extractNativeThumbnailFn(ctx, originalPath, false, thumbnailMaxEdge)
+		if nativeErr == nil {
+			return nativeData, nil
+		}
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, ErrUnsupportedThumbnail
+	}
+	return nil, err
+}
+
+// finishCall 终结一次构建：按指针身份摘除 inflight，定格结果并关闭 done 唤醒全部等待者。
+func (t *ThumbnailStore) finishCall(key string, call *thumbCall, data []byte, err error) {
 	t.mu.Lock()
 	if t.inflight[key] == call {
 		delete(t.inflight, key)
 	}
+	call.data = data
 	call.err = err
 	t.mu.Unlock()
 	close(call.done)
+}
+
+// enforcePendingCap 约束 pending-thumbnails 目录的文件数与总字节数，超限时按 ModTime 淘汰最旧条目。
+func (t *ThumbnailStore) enforcePendingCap() {
+	pendingDir := t.pendingDirPath()
+	if pendingDir == "" {
+		return
+	}
+	t.pendingCapMu.Lock()
+	defer t.pendingCapMu.Unlock()
+
+	entries, err := os.ReadDir(pendingDir)
+	if err != nil {
+		return
+	}
+	type item struct {
+		name    string
+		size    int64
+		modTime time.Time
+	}
+	items := make([]item, 0, len(entries))
+	var totalBytes int64
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".jpg") {
+			continue
+		}
+		info, infoErr := entry.Info()
+		if infoErr != nil {
+			continue
+		}
+		items = append(items, item{
+			name:    entry.Name(),
+			size:    info.Size(),
+			modTime: info.ModTime(),
+		})
+		totalBytes += info.Size()
+	}
+
+	maxFiles := t.effectivePendingMaxFiles()
+	maxBytes := t.effectivePendingMaxBytes()
+	if len(items) <= maxFiles && totalBytes <= maxBytes {
+		return
+	}
+
+	sort.Slice(items, func(i, j int) bool {
+		if !items[i].modTime.Equal(items[j].modTime) {
+			return items[i].modTime.Before(items[j].modTime)
+		}
+		return items[i].name < items[j].name
+	})
+
+	remaining := len(items)
+	for _, it := range items {
+		if remaining <= maxFiles && totalBytes <= maxBytes {
+			break
+		}
+		if os.Remove(filepath.Join(pendingDir, it.name)) == nil {
+			remaining--
+			totalBytes -= it.size
+		}
+	}
+}
+
+func cleanDirContents(dir string) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		_ = os.Remove(filepath.Join(dir, entry.Name()))
+	}
 }
 
 // ServeCachedThumbnail 在原文件不可用时读取该 Source 最近写入的缓存，不访问原文件。
@@ -308,10 +664,6 @@ func (t *ThumbnailStore) ServeCachedThumbnail(w http.ResponseWriter, r *http.Req
 }
 
 // ensureOfflineIndex 在首次离线查询时按目录真实内容一次性建立全量索引。
-// 建立后离线查询不再扫描目录：2000 文件目录下每次 0.70ms 的重复遍历与
-// 非图片源的负缓存风暴都由此消除。目录读取失败时不标记已建立：下一次离线查询会
-// 重试扫描，瞬时读失败可自愈，失败期间已存在的条目也不会被空索引冻结；代价仅是
-// 目录持续不可读的异常状态下每次查询各付一次重扫，正常路径仍是一次性建索引。
 func (t *ThumbnailStore) ensureOfflineIndex() {
 	t.indexMu.RLock()
 	indexed := t.indexed
@@ -340,7 +692,6 @@ func (t *ThumbnailStore) ensureOfflineIndex() {
 		}
 		info, err := entry.Info()
 		if err != nil {
-			// 条目刚被并发删除：跳过单个条目，不影响索引其余部分。
 			continue
 		}
 		sourceID := stem[:dot]
@@ -354,8 +705,6 @@ func (t *ThumbnailStore) ensureOfflineIndex() {
 	t.indexed = true
 }
 
-// latestCached 返回离线索引里该 Source 的最新缓存条目。索引已建立而未登记时
-// 返回 false（即 os.ErrNotExist 语义），绝不回退到目录重扫。
 func (t *ThumbnailStore) latestCached(sourceID string) (cachedThumb, bool) {
 	t.ensureOfflineIndex()
 	t.indexMu.RLock()
@@ -364,9 +713,6 @@ func (t *ThumbnailStore) latestCached(sourceID string) (cachedThumb, bool) {
 	return entry, ok
 }
 
-// recordThumbFile 把一个成功落盘的缓存文件登记进离线索引：文件名按「sourceID.版本」
-// 解析归属（sourceID 不含点，首个点即分界），stat 取真实 ModTime 后经
-// recordCachedThumb 写入。ServeThumbnail 命中/落盘与 Save 回填都经它同步更新。
 func (t *ThumbnailStore) recordThumbFile(target string) {
 	name := filepath.Base(target)
 	dot := strings.IndexByte(name, '.')
@@ -380,10 +726,6 @@ func (t *ThumbnailStore) recordThumbFile(target string) {
 	t.recordCachedThumb(name[:dot], name, info.ModTime())
 }
 
-// recordCachedThumb 把 sourceID 当前最新的缓存文件登记进离线索引：
-// 先走 RLock 判等快路径（同文件零写入），仅在缺失或变化时升级写锁，且只接受
-// 比已登记条目更新的文件，避免并发的旧构建回写覆盖新版本。索引尚未建立时跳过：
-// 离线首查会按目录真实内容整体重建，此时登记的条目只会被覆盖（文件已在盘上，不会丢）。
 func (t *ThumbnailStore) recordCachedThumb(sourceID, filename string, modTime time.Time) {
 	t.indexMu.RLock()
 	indexed := t.indexed
@@ -397,7 +739,6 @@ func (t *ThumbnailStore) recordCachedThumb(sourceID, filename string, modTime ti
 	}
 	t.indexMu.Lock()
 	defer t.indexMu.Unlock()
-	// 双检：拿写锁期间条目可能已被并发更新。
 	current, ok = t.latestBySource[sourceID]
 	if ok && current.filename == filename {
 		return
@@ -407,10 +748,6 @@ func (t *ThumbnailStore) recordCachedThumb(sourceID, filename string, modTime ti
 	}
 }
 
-// forgetCachedThumbCAS 自愈移除索引条目：仅当条目仍指向 targetName 时才删除。
-// 外部手动清理缓存目录与 pruneStale 都经它收尾；并发登记的更新文件因文件名不同
-// 而不会被误删。自愈只移除条目、不定向重扫：文件若被后续成功落盘重新登记则自然
-// 恢复，负查询因此保持 O(1)，不重新引入目录遍历。
 func (t *ThumbnailStore) forgetCachedThumbCAS(sourceID, targetName string) {
 	t.indexMu.Lock()
 	defer t.indexMu.Unlock()
@@ -419,21 +756,32 @@ func (t *ThumbnailStore) forgetCachedThumbCAS(sourceID, targetName string) {
 	}
 }
 
-// Save 接收前端回填的缩略图（前端 WebKit 能解码 Go 解不了的格式，如 HEIC）：
-// 校验为尺寸合理的 JPEG 后按当前原文件版本落盘，后续读取即可命中。原文件信息或载荷
-// 不合法时返回 false，调用方给 4xx。落盘成功即同步登记进离线索引：之后原文件失效，
-// 离线查询也能直接命中这次回填。
-func (t *ThumbnailStore) Save(sourceID string, info os.FileInfo, data []byte) bool {
+// validateThumbnailJPEG 严格校验前端回填载荷：
+// 1. 字节大小在 (0, 512KB]；
+// 2. 先用 jpeg.DecodeConfig 校验合法宽高 <= 4*thumbnailMaxEdge，拦截超大尺寸炸弹；
+// 3. 再用 jpeg.Decode 完整解码，拦截截断或伪造头部的损坏载荷。
+func validateThumbnailJPEG(data []byte) bool {
 	if len(data) == 0 || len(data) > maxThumbnailUploadBytes {
 		return false
 	}
-	config, format, err := image.DecodeConfig(bytes.NewReader(data))
-	if err != nil || format != "jpeg" {
+	config, err := jpeg.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
 		return false
 	}
-	// 前端按 thumbnailMaxEdge 截图，这里只拦明显异常的尺寸，不重编码。
 	if config.Width <= 0 || config.Height <= 0 ||
 		config.Width > 4*thumbnailMaxEdge || config.Height > 4*thumbnailMaxEdge {
+		return false
+	}
+	if _, err := jpeg.Decode(bytes.NewReader(data)); err != nil {
+		return false
+	}
+	return true
+}
+
+// Save 接收前端回填的本地文件缩略图（如 PreviewDrawer 机会性捕获）：
+// 严格校验为完整合法 JPEG 后按当前原文件版本落盘，并同步登记进离线索引。
+func (t *ThumbnailStore) Save(sourceID string, info os.FileInfo, data []byte) bool {
+	if !validateThumbnailJPEG(data) {
 		return false
 	}
 	target := t.path(sourceID, info)
@@ -444,21 +792,54 @@ func (t *ThumbnailStore) Save(sourceID string, info os.FileInfo, data []byte) bo
 	return true
 }
 
-// thumbnailPruneEntry 描述一个文件 Source 在清理时的身份与当前版本。
+// SaveURL 接收前端回填的远程 URL 缩略图：
+// 校验合法 JPEG 后按 <sourceID>.url-<hash16>.jpg 落盘，在锁内尽力清理同 Source 的旧 URL 版本文件
+// （删除失败非致命，由启动期 Prune 兜底），并同步更新离线索引。
+func (t *ThumbnailStore) SaveURL(sourceID string, location string, data []byte) bool {
+	if !validateThumbnailJPEG(data) {
+		return false
+	}
+	t.urlSaveMu.Lock()
+	defer t.urlSaveMu.Unlock()
+
+	target := t.urlPath(sourceID, location)
+	if writeAtomically(target, data) != nil {
+		return false
+	}
+
+	keepName := filepath.Base(target)
+	prefix := sourceID + ".url-"
+	if entries, err := os.ReadDir(t.dir); err == nil {
+		for _, entry := range entries {
+			if entry.IsDir() {
+				continue
+			}
+			name := entry.Name()
+			if name == keepName || !strings.HasPrefix(name, prefix) || !strings.HasSuffix(name, ".jpg") {
+				continue
+			}
+			if os.Remove(filepath.Join(t.dir, name)) == nil {
+				t.forgetCachedThumbCAS(sourceID, name)
+			}
+		}
+	}
+
+	t.recordThumbFile(target)
+	return true
+}
+
+// thumbnailPruneEntry 描述一个 Source 在清理时的身份与当前版本。
 type thumbnailPruneEntry struct {
 	SourceID string
-	// Version 是按当前 mtime+size 派生的版本；原文件暂不可 stat（如离线归档盘）时为空，
-	// 该 Source 的现存缩略图全部保留，等下次可用时再清。
+	// Version 是按当前 mtime+size（file）或 url-<hash16>（url）派生的版本；
+	// file 原文件暂不可 stat（如离线归档盘）时为空，该 Source 的现存缩略图全部保留。
 	Version string
 }
 
-// FileSourceLister 列出库内全部文件 Source；由装配层绑定到具体存储，使 media 不依赖查询句柄。
+// FileSourceLister 列出库内全部 Source（含 file 与 url）；由装配层绑定到具体存储，使 media 不依赖查询句柄。
 type FileSourceLister func(ctx context.Context) ([]storage.SourceModel, error)
 
-// Prune 按库内现行文件 Source 名单清一次过期缩略图，启动时跑一次即可。
-// 原文件暂不可 stat 的 Source（离线归档盘）Version 为空，其缩略图全部保留，等可用后再清。
-// 名单读取失败时整次跳过，只留垃圾不留错误。
-// 纳入 wg 计量使 Close 等待在途 Prune 结束；ctx 取消在每轮清理前检查，立即收尾。
+// Prune 按库内现行 Source 名单清一次过期缩略图，启动时跑一次即可。
 func (t *ThumbnailStore) Prune(ctx context.Context, list FileSourceLister) {
 	t.ensureInit()
 	t.mu.Lock()
@@ -473,9 +854,7 @@ func (t *ThumbnailStore) Prune(ctx context.Context, list FileSourceLister) {
 	t.prune(ctx, list)
 }
 
-// StartPrune 在后台跑一次启动期清理，调用方不再自带 goroutine：协程纳入 wg 计量
-// （锁内确认未关闭后才 Add），上下文用 closeCtx——Close 取消它并经 wg.Wait 排空，
-// 关停链路里 mediaHandler.Close() 因此一并等完启动期清理。
+// StartPrune 在后台跑一次启动期清理，协程纳入 wg 计量，上下文用 closeCtx。
 func (t *ThumbnailStore) StartPrune(list FileSourceLister) {
 	t.ensureInit()
 	t.mu.Lock()
@@ -502,13 +881,13 @@ func (t *ThumbnailStore) prune(ctx context.Context, list FileSourceLister) {
 	}
 	entries := make([]thumbnailPruneEntry, 0, len(models))
 	for _, source := range models {
-		// 逐条检查取消：Source 可在外部/归档盘上，逐个 os.Stat 在慢盘上可能很慢；
-		// 取消后立即收尾，把 Close 对启动期清理的最坏等待从 O(N) 次 stat 压到 1 次。
 		if ctx.Err() != nil {
 			return
 		}
 		entry := thumbnailPruneEntry{SourceID: source.ID}
-		if info, err := os.Stat(source.Location); core.ClassifyFileStat(err, info) == core.FileServable {
+		if source.Type == storage.SourceTypeURL {
+			entry.Version = urlThumbnailVersion(source.Location)
+		} else if info, err := os.Stat(source.Location); core.ClassifyFileStat(err, info) == core.FileServable {
 			entry.Version = thumbnailVersion(info)
 		}
 		entries = append(entries, entry)
@@ -516,11 +895,6 @@ func (t *ThumbnailStore) prune(ctx context.Context, list FileSourceLister) {
 	t.pruneStale(ctx, entries)
 }
 
-// pruneStale 删除不再匹配当前版本的缩略图文件：运行期的版本失效
-// 靠文件名天然错开，不产生需要即时回收的垃圾。无点分隔、无法归属的文件不动，
-// 避免误删并行写入的临时产物；已删除 Source 的遗留文件归属明确，属于清理目标。
-// ctx 在每一轮删除前检查，取消后立即收尾；被删除的文件若是离线索引登记的当前
-// 条目，按 CAS 同步移除，保证索引与磁盘一致。
 func (t *ThumbnailStore) pruneStale(ctx context.Context, entries []thumbnailPruneEntry) {
 	byID := make(map[string]thumbnailPruneEntry, len(entries))
 	for _, entry := range entries {
@@ -560,8 +934,6 @@ func (t *ThumbnailStore) serveFile(w http.ResponseWriter, r *http.Request, path 
 	w.Header().Set("Content-Type", "image/jpeg")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("ETag", etag)
-	// ModTime 传零值：新鲜度协商完全交给 ETag，避免「缩略图文件比原文件新」这类
-	// 无意义的 If-Modified-Since 语义。
 	http.ServeContent(w, r, filepath.Base(path), time.Time{}, f)
 	return nil
 }
@@ -569,8 +941,6 @@ func (t *ThumbnailStore) serveFile(w http.ResponseWriter, r *http.Request, path 
 // writeAtomically 先写同目录临时文件再 rename：并发生成同一版本时最后写入者胜出，
 // 读侧永远见到完整的 JPEG。
 func writeAtomically(target string, data []byte) error {
-	// 0o600：缩略图是用户图片的派生数据，数据目录可能对其他账号可遍历；
-	// 沿用临时文件的 owner-only 默认权限，不给组与其他用户读权限。
 	return atomicfile.WriteFile(target, data, 0o600)
 }
 
@@ -590,8 +960,6 @@ func buildThumbnail(originalPath string) ([]byte, error) {
 	}
 	defer file.Close()
 
-	// 先只读头部判断格式：HEIC/RAW/视频等 Go 解不了的输入在常数内存内返回 404，
-	// 不再把整个文件读进内存后才失败。
 	config, format, err := image.DecodeConfig(file)
 	if err != nil {
 		if errors.Is(err, image.ErrFormat) {
@@ -603,8 +971,6 @@ func buildThumbnail(originalPath string) ([]byte, error) {
 		return nil, errors.New("thumbnail: empty image")
 	}
 
-	// EXIF 方向只从 JPEG 读：它是磁盘照片里唯一携带该标记的主流格式；解码器不应用
-	// 方向，旋转/翻转会在此处补齐，保证缩略图与用户在访达里看到的朝向一致。
 	orientation := uint16(1)
 	if format == "jpeg" {
 		if _, err := file.Seek(0, io.SeekStart); err == nil {
@@ -634,7 +1000,6 @@ func buildThumbnail(originalPath string) ([]byte, error) {
 }
 
 // fitThumbnail 等比缩到最长边不超过 thumbnailMaxEdge，只缩小不放大。
-// 旋转不改变最长边，因此先缩后旋的顺序不引入额外失真。
 func fitThumbnail(src image.Image) *image.RGBA {
 	bounds := src.Bounds()
 	width, height := bounds.Dx(), bounds.Dy()
@@ -645,16 +1010,11 @@ func fitThumbnail(src image.Image) *image.RGBA {
 	targetW := max(1, int(math.Round(float64(width)*scale)))
 	targetH := max(1, int(math.Round(float64(height)*scale)))
 	dst := image.NewRGBA(image.Rect(0, 0, targetW, targetH))
-	// BiLinear 相比 CatmullRom 大幅降低缩放分配与 CPU，是 12MP 图构建耗时里仅次于
-	// JPEG 解码的第二大头寸。320px 输出经人工并排抽检确认无可见差异（10 类样本：
-	// 细线、文字截图、棋盘、圆环、条纹、渐变、风景、人像、噪点、UI 虚线，
-	// CatmullRom 与 BiLinear 各自渲染真实 320px 输出后对比）。
 	draw.BiLinear.Scale(dst, dst.Bounds(), src, bounds, draw.Over, nil)
 	return dst
 }
 
-// applyOrientation 按 EXIF 方向变换缩放后的小图。方向 5/7（镜像变体）按对应旋转档处理：
-// 它们来自镜像传感器，实拍照片几乎不出现，为它们引入翻转分支不值得。
+// applyOrientation 按 EXIF 方向变换缩放后的小图。
 func applyOrientation(src *image.RGBA, orientation uint16) image.Image {
 	if orientation <= 1 || orientation > 8 {
 		return src
@@ -670,19 +1030,19 @@ func applyOrientation(src *image.RGBA, orientation uint16) image.Image {
 	for y := 0; y < outH; y++ {
 		for x := 0; x < outW; x++ {
 			switch orientation {
-			case 2: // 水平镜像
+			case 2:
 				dst.SetRGBA(x, y, at(width-1-x, y))
-			case 3: // 旋转 180°
+			case 3:
 				dst.SetRGBA(x, y, at(width-1-x, height-1-y))
-			case 4: // 垂直镜像
+			case 4:
 				dst.SetRGBA(x, y, at(x, height-1-y))
-			case 5: // 转置（主对角线镜像）
+			case 5:
 				dst.SetRGBA(x, y, at(y, x))
-			case 6: // 旋转 90° 顺时针
+			case 6:
 				dst.SetRGBA(x, y, at(y, height-1-x))
-			case 7: // 反转置（反对角线镜像）
+			case 7:
 				dst.SetRGBA(x, y, at(width-1-y, height-1-x))
-			case 8: // 旋转 90° 逆时针
+			case 8:
 				dst.SetRGBA(x, y, at(width-1-y, x))
 			}
 		}
@@ -690,8 +1050,6 @@ func applyOrientation(src *image.RGBA, orientation uint16) image.Image {
 	return dst
 }
 
-// jpegOrientationFromReader 从 JPEG 头部流里解析 EXIF 方向标签（0x0112）；缺失、越界或
-// 解析失败一律返回 1。只读到 SOS 之前，不读取熵编码数据，也不把整张图留在内存里。
 func jpegOrientationFromReader(r io.Reader) uint16 {
 	reader := bufio.NewReader(r)
 	var soi [2]byte
@@ -703,11 +1061,10 @@ func jpegOrientationFromReader(r io.Reader) uint16 {
 		if err != nil {
 			return 1
 		}
-		// 无长度载荷的标记：RSTn/TEM 跳过即可。
 		if marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7) {
 			continue
 		}
-		if marker == 0xD9 || marker == 0xDA { // EOI / SOS：EXIF 不可能再出现
+		if marker == 0xD9 || marker == 0xDA {
 			return 1
 		}
 		var lengthBytes [2]byte
@@ -735,7 +1092,6 @@ func jpegOrientationFromReader(r io.Reader) uint16 {
 	}
 }
 
-// nextJPEGMarker 读到下一个标记码，跳过 0xFF 填充字节。
 func nextJPEGMarker(reader *bufio.Reader) (byte, error) {
 	b, err := reader.ReadByte()
 	if err != nil {
@@ -755,7 +1111,6 @@ func nextJPEGMarker(reader *bufio.Reader) (byte, error) {
 	}
 }
 
-// exifOrientation 在 TIFF 载荷的 IFD0 里读方向标签。任何异常形状都按无方向处理。
 func exifOrientation(tiff []byte) uint16 {
 	if len(tiff) < 8 {
 		return 1
@@ -781,13 +1136,12 @@ func exifOrientation(tiff []byte) uint16 {
 		if entry+12 > len(tiff) {
 			return 1
 		}
-		if order.Uint16(tiff[entry:entry+2]) != 0x0112 { // Orientation
+		if order.Uint16(tiff[entry:entry+2]) != 0x0112 {
 			continue
 		}
-		if order.Uint16(tiff[entry+2:entry+4]) != 3 { // SHORT
+		if order.Uint16(tiff[entry+2:entry+4]) != 3 {
 			return 1
 		}
-		// count=1 的 SHORT 内联在 4 字节值字段的前两字节里。
 		value := order.Uint16(tiff[entry+8 : entry+10])
 		if value >= 1 && value <= 8 {
 			return value

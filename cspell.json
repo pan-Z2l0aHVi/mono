@@ -161,6 +161,16 @@
     "NCHITTEST",
     "Lanczos",
     "unsharp",
-    "upserts"
+    "upserts",
+    "bgra",
+    "bgrx",
+    "premul",
+    "luma",
+    "uchar",
+    "coinit",
+    "siigbf",
+    "biggersizeok",
+    "vtbl",
+    "hbitmap"
   ]
 }

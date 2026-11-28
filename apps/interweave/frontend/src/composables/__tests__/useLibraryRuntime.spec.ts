@@ -187,8 +187,6 @@ describe('useLibraryRuntime', () => {
     expect(list).not.toHaveBeenCalled()
   })
 
-  const CAPTURE_URL =
-    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
   const THUMBNAIL_URL = '/resource-thumbnail/source-inline'
 
   it('缩略图回填：同一地址的并发捕获只在第一个在途请求里上传，dataURL 转 Blob 交给 runtime', async () => {
@@ -201,29 +199,31 @@ describe('useLibraryRuntime', () => {
     })
     const controller = useTestController(createRuntime({ media: { saveThumbnail } }))
 
-    const first = controller.saveSourceThumbnail(THUMBNAIL_URL, CAPTURE_URL)
-    const second = controller.saveSourceThumbnail(THUMBNAIL_URL, CAPTURE_URL)
+    const blob = new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: 'image/jpeg' })
+    const first = controller.saveSourceThumbnail(THUMBNAIL_URL, blob)
+    const second = controller.saveSourceThumbnail(THUMBNAIL_URL, blob)
     expect(second).toBe(first)
 
     release()
-    await Promise.all([first, second])
-    expect(saveThumbnail).toHaveBeenCalledExactlyOnceWith(THUMBNAIL_URL, expect.any(Blob))
+    await expect(Promise.all([first, second])).resolves.toEqual([true, true])
+    expect(saveThumbnail).toHaveBeenCalledExactlyOnceWith(THUMBNAIL_URL, blob)
 
     // 在途槽已释放：新的捕获可以再次上传。
-    await controller.saveSourceThumbnail(THUMBNAIL_URL, CAPTURE_URL)
+    await expect(controller.saveSourceThumbnail(THUMBNAIL_URL, blob)).resolves.toBe(true)
     expect(saveThumbnail).toHaveBeenCalledTimes(2)
   })
 
-  it('缩略图回填失败被吞掉并释放去重槽，不触发错误上报', async () => {
+  it('缩略图回填失败返回 false 并释放去重槽，不触发错误上报', async () => {
+    const blob = new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: 'image/jpeg' })
     const saveThumbnail = vi.fn<LibraryRuntime['media']['saveThumbnail']>(async () => {
       throw new Error('network down')
     })
     const controller = useTestController(createRuntime({ media: { saveThumbnail } }))
 
-    await expect(controller.saveSourceThumbnail(THUMBNAIL_URL, CAPTURE_URL)).resolves.toBeUndefined()
+    await expect(controller.saveSourceThumbnail(THUMBNAIL_URL, blob)).resolves.toBe(false)
     expect(controller.reportError).not.toHaveBeenCalled()
 
-    await controller.saveSourceThumbnail(THUMBNAIL_URL, CAPTURE_URL)
+    await expect(controller.saveSourceThumbnail(THUMBNAIL_URL, blob)).resolves.toBe(false)
     expect(saveThumbnail).toHaveBeenCalledTimes(2)
   })
 

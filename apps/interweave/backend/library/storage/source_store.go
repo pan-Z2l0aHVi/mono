@@ -77,11 +77,25 @@ func (SourceStore) ListFileSourceLocations(ctx context.Context, q Queryer) ([]st
 	return collectRows(rows, scanString)
 }
 
-// 返回库内全部文件 Source 的完整模型；派生数据（缩略图缓存）的归属清理以此为名单。
+// 返回库内全部文件 Source 的完整模型；指纹回填等仅面向本地文件的后台任务以此为名单。
 func (SourceStore) ListFileSources(ctx context.Context, q Queryer) ([]SourceModel, error) {
 	rows, err := q.QueryContext(ctx, `
 		SELECT id, resource_id, type, location, available, is_preferred, order_index, metadata_json, created_at, updated_at
 		FROM sources WHERE type = 'file'
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return collectRows(rows, scanSource)
+}
+
+// 返回库内全部 Source（含 file 与 url）；派生缩略图缓存的归属清理以此为全量名单，
+// 避免远程 URL 缩略图在启动清理时被误删。
+func (SourceStore) ListAllSources(ctx context.Context, q Queryer) ([]SourceModel, error) {
+	rows, err := q.QueryContext(ctx, `
+		SELECT id, resource_id, type, location, available, is_preferred, order_index, metadata_json, created_at, updated_at
+		FROM sources
 	`)
 	if err != nil {
 		return nil, err

@@ -71,16 +71,17 @@ func (s *ResourceService) emitEvent(name string, data any) {
 	}
 }
 
-// 准备待添加文件的展示分类与短期媒体读取授权（由 core 决定授权类型）。
+// 准备待添加文件的展示分类与短期媒体/缩略图读取授权（由 core 决定授权类型）。
 func (s *ResourceService) PrepareFilePreview(_ context.Context, inputPath string) (*FilePreviewDTO, error) {
 	prepared, err := s.core.PrepareFilePreview(inputPath)
 	if err != nil {
 		return nil, err
 	}
 	return &FilePreviewDTO{
-		Kind:     prepared.Kind,
-		Token:    prepared.Token,
-		MediaURL: prepared.MediaURL,
+		Kind:         prepared.Kind,
+		Token:        prepared.Token,
+		MediaURL:     prepared.MediaURL,
+		ThumbnailURL: prepared.ThumbnailURL,
 	}, nil
 }
 
@@ -99,6 +100,13 @@ func (s *ResourceService) ExpandImportPaths(ctx context.Context, paths []string)
 func (s *ResourceService) ReleaseFilePreview(_ context.Context, token string) {
 	if token != "" {
 		s.core.ReleaseFilePreview(token)
+	}
+}
+
+// ReleaseFilePreviews 批量撤销一批不再需要的 pending media 授权。
+func (s *ResourceService) ReleaseFilePreviews(_ context.Context, tokens []string) {
+	if len(tokens) > 0 {
+		s.core.ReleaseFilePreviews(tokens)
 	}
 }
 

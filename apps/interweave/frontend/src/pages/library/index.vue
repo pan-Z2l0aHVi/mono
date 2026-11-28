@@ -665,7 +665,6 @@ onMounted(() => {
         :loading="isLoading"
         :runtime-available="runtime.isAvailable"
         :empty-description="emptyDescription"
-        :save-thumbnail-for="saveSourceThumbnail"
         :resolve-default-open-with="resolveDefaultOpenWith"
         @open-default="openResource"
         @show-in-file-manager="showInFileManager"
@@ -712,6 +711,7 @@ onMounted(() => {
       :resource="selectedResource"
       :mobile="mobile"
       :open-external="openExternal"
+      :save-thumbnail="saveSourceThumbnail"
       @recover="handleRecoverSource"
     />
   </div>
