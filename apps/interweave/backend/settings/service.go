@@ -145,7 +145,7 @@ func (s *Service) update(apply func(Settings) Settings) (Snapshot, error) {
 
 	next := apply(s.settings)
 
-	normalized, warnings := next.normalize()
+	normalized, nextResolved, warnings := next.normalize()
 	for _, warning := range warnings {
 		log.Printf("interweave: settings rejected part of an update: %s", warning)
 	}
@@ -156,7 +156,6 @@ func (s *Service) update(apply func(Settings) Settings) (Snapshot, error) {
 		return snapshot, i18n.Errorf(resolved, i18n.KeySettingsErrSaveFailed, err)
 	}
 
-	nextResolved := ResolveLocale(normalized.Locale)
 	changed := normalized != s.settings || nextResolved != s.resolvedLocale
 	s.settings = normalized
 	s.resolvedLocale = nextResolved

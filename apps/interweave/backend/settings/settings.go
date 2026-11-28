@@ -305,7 +305,7 @@ func Defaults() Settings {
 
 // normalize 把任意来源的取值收敛进白名单，返回被修正的字段说明。
 // 逐字段修正是有意的：一个字段被手改成非法值，不该连带清掉其他有效设置。
-func (s Settings) normalize() (Settings, []string) {
+func (s Settings) normalize() (Settings, i18n.Locale, []string) {
 	var warnings []string
 	var invalidLocale string
 	// 空字符串是旧版设置文件缺少 locale 键时的零值：静默补齐为 system，不报警告。
@@ -334,5 +334,5 @@ func (s Settings) normalize() (Settings, []string) {
 		warnings = append(warnings, i18n.Tf(resolved, i18n.KeySettingsWarnZoom, s.Zoom, defaultZoom))
 		s.Zoom = defaultZoom
 	}
-	return s, warnings
+	return s, resolved, warnings
 }

@@ -83,7 +83,7 @@ func (s *Store) Load() (Settings, []string) {
 		// 文件在但不是一份真设置（空对象）：等同从未保存，不报字段修正警告。
 		return Defaults(), nil
 	}
-	normalized, warnings := loaded.normalize()
+	normalized, _, warnings := loaded.normalize()
 	return normalized, warnings
 }
 

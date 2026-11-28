@@ -23,10 +23,12 @@ onScopeDispose(stopSettingsChanges)
 // 跟随 Go 下发的生效语种加载并提交 catalog、同步 document.documentElement.lang。
 // 启动期等首个快照到达并完成对应 catalog 提交后，启动层才退场，避免首屏先闪中文再切英文。
 watch(
-  () => [settings.loaded, settings.resolvedLocale] as const,
-  ([loaded, resolvedLocale]) => {
-    if (!loaded && settings.error === '') return
-    void applyLocale(resolvedLocale)
+  () => [settings.loaded, settings.error, settings.resolvedLocale] as const,
+  ([loaded, error, resolvedLocale]) => {
+    if (!loaded && error === '') return
+    void applyLocale(resolvedLocale).catch(cause => {
+      console.error('[i18n] failed to apply locale:', cause)
+    })
   },
   { immediate: true }
 )

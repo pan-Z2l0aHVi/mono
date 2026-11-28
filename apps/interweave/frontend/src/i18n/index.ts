@@ -27,6 +27,7 @@ function syncDocumentLang(locale: ResolvedLocale) {
 /**
  * 串行切换并提交目标语种的 wuchale catalog，同时同步 document.documentElement.lang。
  * 并发多次调用会自动合并到最新目标，避免旧请求晚到覆盖新语种。
+ * 若目标语种 catalog 加载失败，记录日志并保证 localeReady 仍会置位，避免启动层永久卡住。
  */
 export async function applyLocale(locale: ResolvedLocale): Promise<void> {
   if (ready.value && activeLocale.value === locale && pendingLocale === null) {
@@ -39,11 +40,16 @@ export async function applyLocale(locale: ResolvedLocale): Promise<void> {
       while (pendingLocale !== null) {
         const target = pendingLocale
         pendingLocale = null
-        await loadLocale(target, false)
-        commitLocale(target)
-        activeLocale.value = target
-        syncDocumentLang(target)
-        ready.value = true
+        try {
+          await loadLocale(target, false)
+          commitLocale(target)
+          activeLocale.value = target
+          syncDocumentLang(target)
+        } catch (cause) {
+          console.error('[i18n] failed to load locale catalog:', target, cause)
+        } finally {
+          ready.value = true
+        }
       }
     })().finally(() => {
       inflight = null

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { afterEach, describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import {
   applyLocale,
@@ -14,6 +14,7 @@ import {
 
 describe('i18n runtime', () => {
   afterEach(async () => {
+    vi.restoreAllMocks()
     await applyLocale('zh-CN')
   })
 
@@ -40,10 +41,15 @@ describe('i18n runtime', () => {
     expect(document.documentElement.lang).toBe('en')
   })
 
-  it('formatLocalizedNumber 按当前语种格式化数字', async () => {
+  it('formatLocalizedNumber 按当前生效语种调用 toLocaleString', async () => {
+    const spy = vi.spyOn(Number.prototype, 'toLocaleString')
+
     await applyLocale('en')
     expect(formatLocalizedNumber(12345)).toBe('12,345')
+    expect(spy).toHaveBeenLastCalledWith('en')
+
     await applyLocale('zh-CN')
     expect(formatLocalizedNumber(12345)).toBe('12,345')
+    expect(spy).toHaveBeenLastCalledWith('zh-CN')
   })
 })
