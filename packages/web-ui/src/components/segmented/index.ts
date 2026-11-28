@@ -55,8 +55,8 @@ export class WebUiSegmented extends FormAssociated(LitElement) {
   // .wui-glass 提供且全状态同值；indicator 恒挂同一配方，静止态由 surface-segmented 实色
   // 盖住玻璃输出，按压与拖拽态才透出玻璃。
   // variant="raised" 切回经典形态：flat 灰 track（surface-segmented-track、无环无投影）+
-  // 实体 indicator（surface-selected + 柔投影；浅色这枚取 page 色，深色取 control 面也就是 button 同档，
-  // 深色 track 仍沉到 page 之下），
+  // 实体 indicator（surface-selected + 柔投影；两档都与凹变体 track 同面——浅色即 page 色，
+  // 深色即 surface、反而比 track 低一档），
   // 按压/拖拽态两变体同为透明玻璃；
   // 视觉差异全部由 :host([variant=...]) 规则承载，见 style.css。
   static override styles = [unsafeCSS(glass), unsafeCSS(style)]

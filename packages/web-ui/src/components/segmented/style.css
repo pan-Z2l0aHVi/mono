@@ -53,8 +53,9 @@
 }
 
 /* raised 变体（「凸」）：经典形态的 flat 灰 track——surface-segmented-track 实色，无描边环、无投影
-   （.wui-glass 的 box-shadow 与 ::before 环整体关掉），三种状态下保持同值。浅色它是 page（#fff）之下
-   的 #eeeef3，深色让 track 沉到 page 之下（#17171b），两种都是给 indicator 留出「与 page 同色」那一档。 */
+   （.wui-glass 的 box-shadow 与 ::before 环整体关掉），三种状态下保持同值。track 与凹变体的 indicator
+   同面对换（浅深两档同律）：浅色 #eeeef3（=control 档）、深色 #3a3a3c（浮到 page 之上），给 indicator
+   留出与凹 track 同色的那一档；亮暗方向随主题反转，对换等式本身不变。 */
 :host([variant='raised']) .wui-segmented {
   background-color: var(--wui-color-surface-segmented-track, #eeeef3);
   box-shadow: none;
@@ -133,8 +134,9 @@
     box-shadow var(--wui-duration-press, 80ms) ease;
 }
 
-/* raised 变体静止态：实体 indicator + 柔投影（经典形态；浅色 surface-selected 取 page 色 #fff，
-   深色取 control 面 #3a3a3c——与 neutral button 同档，深色 track 仍沉到 page 之下保住凸起方向）。仅换底与投影，
+/* raised 变体静止态：实体 indicator + 柔投影（经典形态）。chip 与凹变体的 track 同面对换
+   （surface-selected：浅色 #fff = page 色，深色 #2c2c2e = surface；深色下 chip 反而比 track 低一档，
+   亮暗方向随主题反转、对换等式不变）。仅换底与投影，
    几何与过渡和 inset 变体同源。
    注意源顺序：本规则与下方按压/拖拽规则特异性相同（(0,3,0)），按压态必须排在更后面，
    才能把实体底/柔投影覆盖成透明玻璃配方。 */

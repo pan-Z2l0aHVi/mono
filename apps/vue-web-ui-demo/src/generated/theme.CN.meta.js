@@ -741,16 +741,16 @@ const meta = [
       { label: 'td', content: "<code>--wui-color-surface-segmented-track</code>" },
       { label: 'td', content: "Segmented 凸变种轨道表面" },
       { label: 'td', content: "<code>#eeeef3</code>" },
-      { label: 'td', content: "<code>#17171b</code>" }
+      { label: 'td', content: "<code>#3a3a3c</code>" }
       ]
     },
     {
       label: 'tr',
       children: [
       { label: 'td', content: "<code>--wui-color-surface-selected</code>" },
-      { label: 'td', content: "选中面（凸变种 indicator；浅色与页面同色，深色与控件同档）" },
+      { label: 'td', content: "选中面（凸变种 indicator；与凹变种 track 同色）" },
       { label: 'td', content: "<code>#fff</code>" },
-      { label: 'td', content: "<code>#3a3a3c</code>" }
+      { label: 'td', content: "<code>#2c2c2e</code>" }
       ]
     },
     {

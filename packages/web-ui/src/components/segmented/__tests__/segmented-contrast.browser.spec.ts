@@ -11,14 +11,16 @@ import type { WebUiTheme } from '@/components/theme'
 import { queryA11y, waitForUpdate } from '@/shared/test-utils'
 
 /**
- * segmented 的五条可辨度守卫：未选中 label 文字对 track 底、选中 label 文字对真实 indicator
- * 的正文级对比度，凸变种 indicator 对 track 底的亮度差与方向，以及两个变体各自的静止
- * indicator 是否与它该同色的那一档同色。
+ * segmented 的五组可辨度守卫：未选中 label 文字对 track 底、选中 label 文字对真实 indicator
+ * 的正文级对比度，凸变种 indicator 对 track 底的亮度断层与随主题反转的方向，凹变种静止
+ * indicator 与 control 面的同色等式，以及凸/凹两变体 bg 的对换等式（凸 track = 凹 indicator、
+ * 凸 indicator = 凹 track，浅深两档同律）。
  *
  * 这里断言的是**关系**而非色值：两条文字守卫都要求 WCAG 正文级 4.5:1。两侧颜色都由主题
  * token 决定，断言里不含任何颜色字面量——主题怎么调色板（连同 media 块与双语文档一起改，
  * 那是一次完全正常的编辑）它都应成立，而只要 label 与实际承载面的明暗关系被破坏，它就会红。
- * 同色那两条拿同一主题里的 page / control 当参照物，判据是两个 calc 出来的色相等。
+ * 同色/对换那几条拿同一主题里的 control 或另一变体的计算值当参照物，判据是两个 calc 出来的
+ * 色相等。
  *
  * 只钉「文字色等于某个 token」不够：README parity 守卫管的是文档与定义同步，管不了
  * 换一组同样合法的色值之后两者是否还看得清。
@@ -34,7 +36,6 @@ async function mount(
 ): Promise<{
   track: HTMLElement
   indicator: HTMLElement
-  page: HTMLElement
   control: HTMLElement
   triggers: WebUiSegmentedTrigger[]
 }> {
@@ -50,13 +51,11 @@ async function mount(
     return trigger
   })
   segmented.append(...triggers)
-  // 参照物：theme 宿主不画盒，所以接住 page / control 色的活儿交给作用域内的子元素，
+  // 参照物：theme 宿主不画盒，所以接住 control 色的活儿交给作用域内的子元素，
   // 让它和 indicator 走同一条 calc 路径，两边拿到的都是可比的计算值。
-  const page = document.createElement('div')
-  page.style.backgroundColor = 'var(--wui-color-page)'
   const control = document.createElement('div')
   control.style.backgroundColor = 'var(--wui-color-surface-control)'
-  theme.append(segmented, page, control)
+  theme.append(segmented, control)
   document.body.append(theme)
 
   await waitForUpdate(segmented)
@@ -65,7 +64,7 @@ async function mount(
   if (!(track instanceof HTMLElement)) throw new Error('未找到 role="listbox" 的 track surface')
   const indicator = queryA11y(segmented, '.wui-segmented-indicator')
   if (!(indicator instanceof HTMLElement)) throw new Error('未找到静止态 indicator')
-  return { track, indicator, page, control, triggers }
+  return { track, indicator, control, triggers }
 }
 
 function textColorOf(trigger: WebUiSegmentedTrigger): string {
@@ -166,23 +165,26 @@ describe('WebUiSegmented 可辨度（浏览器）', () => {
   }
 
   /*
-   * 凸变种的静止 indicator 靠投影与几何读出「浮起」，同时要和 track 有一档可测的亮度断层。
-   * 浅色是 #fff on #eeeef3（≈1.16），深色是 control #3a3a3c on #17171b（≈1.58）：深色 chip 取
-   * control 面（与 neutral button 同档），断层比浅色更大是刻意的——page 色 chip 在深色里读成
-   * 「按下去」，和旁边的按钮并排也明显偏暗。
+   * 凸变种的静止 indicator 靠投影与几何读出「浮起」，与 track 之间要有一档可测的亮度断层；
+   * 断层的亮暗方向随主题反转——浅色 chip 取 page 色、比 track 亮（#fff on #eeeef3 ≈1.16:1），
+   * 深色按对换等式取凹 track 面、反而比 track 暗（#2c2c2e on #3a3a3c ≈1.23:1）。
    *
-   * 断言拿两档各自量出的比值，不写色值字面量：调色板整体重排它仍然成立。上限 2.0 兜住
-   * 「chip 被抬成一整条高亮」的失效模式——投影还在，选中块仍是浮起的面而不是一条亮条。
+   * 断言拿两档各自量出的比值，不写色值字面量：调色板整体重排它仍然成立。下限 1.05 兜住
+   * 「对换等式退化成同色」，上限 2.0 兜住「chip 被抬成一整条高亮」——投影还在，选中块仍是
+   * 浮起的面而不是一条亮条。方向由这里钉住，等式由下面那条对换用例钉住。
    */
-  it('raised 变体两档下 indicator 相对 track 更亮，且断层不越过高亮档', async () => {
+  it('raised 变体两档下 indicator 与 track 有一档断层，亮暗方向随主题反转', async () => {
     for (const appearance of ['light', 'dark'] as const) {
       const { track, indicator } = await mount(appearance, 'raised')
       const indicatorBg = getComputedStyle(indicator).backgroundColor
       const trackBg = getComputedStyle(track).backgroundColor
       const ratio = contrastRatio(indicatorBg, trackBg)
 
-      // 两档都得有断层：深色 chip 取 control 面（≈1.58:1），浅色取 page 色（≈1.16:1）。
-      expect(relativeLuminance(indicatorBg)).toBeGreaterThan(relativeLuminance(trackBg))
+      // 方向随主题反转：浅色 chip 比 track 亮（sign +1），深色 chip 比 track 暗（sign -1）。
+      expect(
+        Math.sign(relativeLuminance(indicatorBg) - relativeLuminance(trackBg)),
+        `${appearance}: chip 相对 track 的亮暗方向应为${appearance === 'light' ? '更亮' : '更暗'}`
+      ).toBe(appearance === 'light' ? 1 : -1)
       expect(ratio).toBeGreaterThan(1.05)
       // 断层过大时 chip 会读成一条高亮，而不是浮起的面。
       expect(ratio).toBeLessThan(2)
@@ -190,23 +192,29 @@ describe('WebUiSegmented 可辨度（浏览器）', () => {
   })
 
   /*
-   * 「凸变种这颗 indicator 该跟谁同色」的可执行版本：浅色取 page、深色取 control（neutral button
-   * 同档）。用真实计算值当参照而不是色值字面量，是为了让失效模式自己说话——深色把 chip 压回
-   * page 色（读成按下）、或浅色把 chip 挪到 control 面（与 track 同色、断层归零）都会红。
+   * 凸/凹两变体 bg 的对换等式，浅深两档同律：凸 track 与凹 indicator 同面、凸 chip 与凹 track
+   * 同面。参照物是另一变体挂载后的真实计算值而不是色值字面量，失效模式自己说话——单方面把
+   * 凸 track 挪离凹 indicator 的面、或把凸 chip 挪离凹 track 的面，任何一档都会红。
    *
    * 这条只管「与谁同色」，不管方向；方向由上面那条亮度断言兜住。
    */
-  it('raised 的 indicator 浅色与 page 同色、深色与 control 面同色', async () => {
-    for (const appearance of ['light', 'dark'] as const) {
-      const { indicator, page, control } = await mount(appearance, 'raised')
-      const indicatorBg = getComputedStyle(indicator).backgroundColor
-      const reference = appearance === 'light' ? page : control
-      const referenceBg = getComputedStyle(reference).backgroundColor
+  for (const appearance of ['light', 'dark'] as const) {
+    it(`${appearance} 下凸 track = 凹 indicator、凸 indicator = 凹 track`, async () => {
+      const inset = await mount(appearance, 'inset')
+      const raised = await mount(appearance, 'raised')
+      const insetTrackBg = getComputedStyle(inset.track).backgroundColor
+      const insetIndicatorBg = getComputedStyle(inset.indicator).backgroundColor
+      const raisedTrackBg = getComputedStyle(raised.track).backgroundColor
+      const raisedIndicatorBg = getComputedStyle(raised.indicator).backgroundColor
 
-      // 参照面随主题切换：浅色取 page、深色取 control（neutral button 同档）。
-      expect(indicatorBg).toBe(referenceBg)
-    }
-  })
+      expect(raisedTrackBg, `${appearance}: 凸 track ${raisedTrackBg} 应等于凹 indicator ${insetIndicatorBg}`).toBe(
+        insetIndicatorBg
+      )
+      expect(raisedIndicatorBg, `${appearance}: 凸 indicator ${raisedIndicatorBg} 应等于凹 track ${insetTrackBg}`).toBe(
+        insetTrackBg
+      )
+    })
+  }
 
   /*
    * 凹变种那颗走的是另一条等式：静止 indicator 与同主题的 control 面同色（浅色 #eeeef3、深色
