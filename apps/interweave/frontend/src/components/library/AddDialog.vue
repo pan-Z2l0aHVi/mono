@@ -319,7 +319,9 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
     footer-orientation="horizontal"
     :style="{
       '--wui-dialog-footer-justify': mobile ? undefined : 'flex-end',
-      '--wui-dialog-max-height': mobile ? 'calc(min(90vh, 700px) - 142px)' : 'calc(min(82vh, 560px) - 142px)'
+      '--wui-dialog-max-height': mobile ? 'calc(min(90vh, 700px) - 128px)' : 'calc(min(82vh, 560px) - 128px)',
+      '--wui-dialog-padding': '14px 24px 24px',
+      '--wui-dialog-title-gap': '8px'
     }"
     class="[--wui-dialog-width:min(90vw,880px)]"
     @open-change="handleOpenChange"
@@ -336,25 +338,28 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
       当内层高度，固定高度这个性质才成立（两个 drop zone 恒等高）。
       token 声明在外层 web-ui-dialog 上，内层作为后代继承得到，两个数不会走散。
 
-      token 里减掉的 142 是本 dialog 的 chrome 实测值（Chrome/Chromium，1017×503）：
-        卡片上 padding        20（上）+ 24（下）
-        .header 带外高         37.59（标题 21.59 + 带下 margin 16）
+      token 里减掉的 128 是本 dialog 的 chrome 实测值（Chromium，1280×800）：
+        卡片上 padding        14（上，--wui-dialog-padding 收紧后）+ 24（下）
+        .header 带外高         29.59（标题 21.59 + 带下 margin 8，--wui-dialog-title-gap 收紧后）
         .desc margin-top       −6（focus-ring 上余量的成对负 margin，扣回 title 下方间距）
         .desc padding-block   12（focus-ring 余量）
         .desc margin-bottom   18
         .wui-dialog-footer    36（--wui-control-size，两枚 button）
         ------------------------------------------
-        chrome                 141.59 → 142（向上取整，留亚像素余量）
+        chrome                 127.59 → 128（向上取整，留亚像素余量）
+
+      142 → 128 的收紧（卡片上 padding 20→14、title-gap 16→8）与找回弹窗共用：
+      两个双栏工作区 dialog 的栏标题（待导入 / 已找到）要贴近弹窗顶部，
+      省出的 14px 留给内容区——列表多看约一行，卡片外框预算不变。
 
       触摸端 `@media (pointer: coarse)` 把 --wui-control-size 抬到 40，footer 随之长到
-      40、chrome 变 145.59。这 4px 由**卡片**吸收：内容区仍等于 token 本身，一像素不缩
-      （实测 36 → 40 时内容区恒为 270），长高的是卡片本身（412 → 416）。它没有把卡片顶出
-      dialog 盒子——那正是本轮修掉的 bug。
+      40、chrome 变 131.59。这 4px 由**卡片**吸收：内容区仍等于 token 本身，一像素不缩，
+      长高的是卡片本身。它没有把卡片顶出 dialog 盒子——那正是当年修掉的 bug。
 
-      所以 token 减掉的那 142 是**内容区预算**，不是整卡定值：整卡高度仍随
-      --wui-control-size 一起长。视口矮到 82vh 生效时（本例 503px 视口下 82vh = 412），
-      卡片会越出自己声明的那个数 4px。这是有意的——内容区不动、卡片跟着 chrome 走，
-      正是「chrome 由内容撑开」要的结果。
+      所以 token 减掉的 128 是**内容区预算**，不是整卡定值：整卡高度仍随
+      --wui-control-size 一起长。视口矮到 82vh 生效时，卡片会越出自己声明的那个数
+      4px。这是有意的——内容区不动、卡片跟着 chrome 走，正是「chrome 由内容撑开」
+      要的结果。
     -->
     <div
       class="grid h-(--wui-dialog-max-height) min-h-0"
@@ -591,13 +596,13 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
                       {{ queueItemTitle(item) }}
                     </span>
                     <span class="flex shrink-0 items-center gap-1">
-                      <span v-if="editingItemId === item.id" class="size-7" aria-hidden="true" />
+                      <span v-if="editingItemId === item.id" class="size-6" aria-hidden="true" />
                       <web-ui-tooltip v-else portal content="重命名" :placement="itemIndex < 5 ? 'bottom' : 'top'">
                         <web-ui-button
                           :ref="setRenameButtonRef(item.id)"
                           icon
                           variant="ghost"
-                          size="28"
+                          size="24"
                           aria-label="重命名"
                           @click="startRename(item)"
                         >
@@ -608,7 +613,7 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
                         <web-ui-button
                           icon
                           variant="ghost"
-                          size="28"
+                          size="24"
                           aria-label="编辑标签"
                           @click="emit('editTags', item)"
                         >
@@ -620,7 +625,7 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
                           class="[--wui-button-color:var(--wui-color-danger,#dc2626)]"
                           icon
                           variant="ghost"
-                          size="28"
+                          size="24"
                           aria-label="移除待导入资源"
                           @click="emit('remove', item.id)"
                         >

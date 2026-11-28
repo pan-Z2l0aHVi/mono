@@ -1,6 +1,7 @@
 package media
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -124,5 +125,35 @@ func TestPendingPreviewRegistryRejectsMissingAndNonRegularFiles(t *testing.T) {
 	}
 	if _, err := registry.Register(directory); err == nil {
 		t.Fatal("expected directory registration to fail")
+	}
+}
+
+// 批量导入的峰值队列（历史批次实测 145 项）必须完整落在默认容量内：
+// 任何一条被容量淘汰都会经 previews-revoked 撤销授权，对应队列项的
+// 缩略图永久回落 fallback。默认值只收容量语义（防泄漏），不收批次规模。
+func TestDefaultPendingPreviewCapacityHoldsRealisticBatch(t *testing.T) {
+	const batchSize = 200
+	directory := t.TempDir()
+	registry := NewPendingPreviewRegistry()
+	var evicted []string
+	registry.SetEvictHandler(func(token string) {
+		evicted = append(evicted, token)
+	})
+
+	tokens := make([]string, 0, batchSize)
+	for i := range batchSize {
+		token, err := registry.Register(writePreviewFixture(t, directory, fmt.Sprintf("batch-%03d.png", i)))
+		if err != nil {
+			t.Fatalf("register preview %d: %v", i, err)
+		}
+		tokens = append(tokens, token)
+	}
+	if len(evicted) != 0 {
+		t.Fatalf("expected no eviction within a realistic batch, got %d evicted", len(evicted))
+	}
+	for i, token := range tokens {
+		if _, ok := registry.Get(token); !ok {
+			t.Fatalf("expected token %d to stay registered", i)
+		}
 	}
 }
