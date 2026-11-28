@@ -11,7 +11,7 @@ defineProps<{
   item: LibraryRestoreQueueItem
   pending: boolean
   location: string
-  preview?: { kind: ResourceKind; mediaUrl: string | null }
+  preview?: { kind: ResourceKind; mediaUrl: string | null; thumbnailUrl?: string | null }
   source: ResourceSourceView | null
   locked: boolean
   active: boolean
@@ -29,7 +29,7 @@ const emit = defineEmits<{ prepare: []; cancelPrepare: []; chooseCandidates: [] 
       :kind="!pending && preview ? preview.kind : item.resourceKind"
       :source="pending || item.kind === 'url' ? (item.source ?? null) : source"
       :media-url="pending ? null : (preview?.mediaUrl ?? null)"
-      :thumbnail-url="pending ? (item.source?.thumbnailUrl ?? null) : null"
+      :thumbnail-url="pending ? (item.source?.thumbnailUrl ?? null) : (preview?.thumbnailUrl ?? null)"
     />
     <div class="grid min-w-0 flex-[1_1_auto] grid-cols-[minmax(0,1fr)] content-between gap-0.5 self-stretch">
       <span

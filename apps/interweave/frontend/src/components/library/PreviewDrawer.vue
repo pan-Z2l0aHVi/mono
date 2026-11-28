@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { WebUiDrawer, WebUiEvent } from '@greypan/web-ui'
 import { hugeiconsNoInternet, lucideArrowRight, lucideExternalLink, lucideInfo } from '@greypan/web-ui/icons'
-import { computed, onBeforeUnmount } from 'vue'
+import { computed, onBeforeUnmount, watch } from 'vue'
 
 import ConvergeButton from '@/components/ConvergeButton.vue'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
@@ -11,6 +11,23 @@ import PreviewCode from './PreviewCode.vue'
 import PreviewImage from './PreviewImage.vue'
 import PreviewMarkdown from './PreviewMarkdown.vue'
 import { createPreviewSession } from './previewSession'
+import {
+  SAMPLE_CANVAS_EDGE,
+  THUMBNAIL_JPEG_QUALITY,
+  THUMBNAIL_MAX_EDGE,
+  canvasToJpegBlob,
+  isBlackFrame
+} from './thumbnail'
+import {
+  bumpThumbnailVersion,
+  isThumbnailBackfillAttempted,
+  isThumbnailKnownCached,
+  markThumbnailBackfillAttempted,
+  markThumbnailKnownCached
+} from './thumbnailState'
+
+const VIDEO_CAPTURE_MAX_ATTEMPTS = 4
+const VIDEO_CAPTURE_RETRY_INTERVAL_MS = 1000
 
 const props = defineProps<{
   open: boolean
@@ -18,6 +35,8 @@ const props = defineProps<{
   mobile: boolean
   /** markdown 链接点击的出口：交系统浏览器打开（WebView 不自行导航）。 */
   openExternal: (target: string) => Promise<void>
+  /** 视频播放首帧机会性回填出口；缺省时回退直接 POST。 */
+  saveThumbnail?: ((thumbnailUrl: string, jpeg: Blob) => Promise<boolean | void>) | null
 }>()
 
 const emit = defineEmits<{ 'update:open': [value: boolean]; recover: [source: ResourceSourceView] }>()
@@ -37,7 +56,204 @@ const isDocumentMode = computed(
   () => state.value.kind === 'text' || state.value.kind === 'markdown' || state.value.kind === 'code'
 )
 
-onBeforeUnmount(() => session.dispose())
+interface VideoBackfillContext {
+  mediaKey: string
+  sourceId: string
+  location: string
+  thumbnailUrl: string
+  expectedSrc: string
+  headChecked: boolean
+  needsBackfill: boolean
+  videoLoaded: boolean
+  videoEl: HTMLVideoElement | null
+  attempts: number
+  lastAttemptAt: number
+  uploading: boolean
+  terminal: boolean
+  abortController: AbortController
+}
+
+let unmounted = false
+let activeBackfill: VideoBackfillContext | null = null
+
+function resetActiveBackfill() {
+  if (activeBackfill) {
+    activeBackfill.abortController.abort()
+    activeBackfill = null
+  }
+}
+
+watch(
+  [() => state.value.kind, () => (state.value.kind === 'video' ? state.value.mediaKey : '')] as const,
+  ([kind, mediaKey]) => {
+    resetActiveBackfill()
+    if (kind !== 'video' || !mediaKey) return
+    const source = session.source.value
+    if (!source?.id || !source.thumbnailUrl) return
+    if (
+      isThumbnailKnownCached(source.id, source.location) ||
+      isThumbnailBackfillAttempted(source.id, source.location)
+    ) {
+      return
+    }
+    const ctx: VideoBackfillContext = {
+      mediaKey,
+      sourceId: source.id,
+      location: source.location,
+      thumbnailUrl: source.thumbnailUrl,
+      expectedSrc: state.value.kind === 'video' ? state.value.src : '',
+      headChecked: false,
+      needsBackfill: false,
+      videoLoaded: false,
+      videoEl: null,
+      attempts: 0,
+      lastAttemptAt: 0,
+      uploading: false,
+      terminal: false,
+      abortController: new AbortController()
+    }
+    activeBackfill = ctx
+    void checkThumbnailCacheHead(ctx)
+  },
+  { immediate: true }
+)
+
+async function checkThumbnailCacheHead(ctx: VideoBackfillContext) {
+  try {
+    const response = await fetch(ctx.thumbnailUrl, {
+      method: 'HEAD',
+      signal: ctx.abortController.signal
+    })
+    if (unmounted || activeBackfill !== ctx || ctx.terminal) return
+    ctx.headChecked = true
+    if (response.ok) {
+      ctx.needsBackfill = false
+      ctx.terminal = true
+      markThumbnailKnownCached(ctx.sourceId, ctx.location)
+      return
+    }
+    if (response.status === 404) {
+      ctx.needsBackfill = true
+      if (ctx.videoLoaded && ctx.videoEl) {
+        void tryCaptureVideoFrame(ctx, ctx.videoEl)
+      }
+    }
+  } catch {
+    // 网络抖动或主动中止：不标记 attemptedBackfillKeys，允许后续重新打开时再探测。
+  }
+}
+
+function isSameActiveVideo(ctx: VideoBackfillContext, video: HTMLVideoElement): boolean {
+  if (unmounted || activeBackfill !== ctx || ctx.terminal) return false
+  if (state.value.kind !== 'video' || state.value.mediaKey !== ctx.mediaKey) return false
+  if (session.source.value?.id !== ctx.sourceId) return false
+  if (!video.isConnected) return false
+  if (ctx.expectedSrc && video.getAttribute('src') !== ctx.expectedSrc && video.currentSrc !== ctx.expectedSrc) {
+    return false
+  }
+  return true
+}
+
+function sampleVideoIsBlack(video: HTMLVideoElement): boolean | 'tainted' {
+  if (typeof document === 'undefined') return 'tainted'
+  const sampleCanvas = document.createElement('canvas')
+  sampleCanvas.width = SAMPLE_CANVAS_EDGE
+  sampleCanvas.height = SAMPLE_CANVAS_EDGE
+  const context = sampleCanvas.getContext('2d', { willReadFrequently: true })
+  if (!context) return false
+  try {
+    context.drawImage(video, 0, 0, SAMPLE_CANVAS_EDGE, SAMPLE_CANVAS_EDGE)
+    const { data } = context.getImageData(0, 0, SAMPLE_CANVAS_EDGE, SAMPLE_CANVAS_EDGE)
+    return isBlackFrame(data)
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'SecurityError') {
+      return 'tainted'
+    }
+    return 'tainted'
+  }
+}
+
+async function uploadCapturedBlob(thumbnailUrl: string, blob: Blob): Promise<boolean> {
+  if (props.saveThumbnail) {
+    const result = await props.saveThumbnail(thumbnailUrl, blob)
+    return result !== false
+  }
+  try {
+    const response = await fetch(thumbnailUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'image/jpeg' },
+      body: blob
+    })
+    return response.ok
+  } catch {
+    return false
+  }
+}
+
+async function tryCaptureVideoFrame(ctx: VideoBackfillContext, video: HTMLVideoElement) {
+  if (!ctx.headChecked || !ctx.needsBackfill || ctx.uploading || ctx.terminal) return
+  if (!isSameActiveVideo(ctx, video)) return
+  if (video.readyState < 2 || video.videoWidth <= 0 || video.videoHeight <= 0) return
+
+  const now = Date.now()
+  if (ctx.attempts > 0 && now - ctx.lastAttemptAt < VIDEO_CAPTURE_RETRY_INTERVAL_MS) return
+  ctx.attempts += 1
+  ctx.lastAttemptAt = now
+
+  const blackCheck = sampleVideoIsBlack(video)
+  if (blackCheck === 'tainted') {
+    // 跨域视频无 CORS 头触发 canvas 污染：静默放弃并记终态，绝不破坏播放。
+    ctx.terminal = true
+    markThumbnailBackfillAttempted(ctx.sourceId, ctx.location)
+    return
+  }
+
+  if (blackCheck && ctx.attempts < VIDEO_CAPTURE_MAX_ATTEMPTS) {
+    // 片头黑帧：等待后续 timeupdate 节流重试。
+    return
+  }
+
+  if (typeof document === 'undefined') return
+  const canvas = document.createElement('canvas')
+  const scale = Math.min(1, THUMBNAIL_MAX_EDGE / Math.max(video.videoWidth, video.videoHeight))
+  canvas.width = Math.max(1, Math.round(video.videoWidth * scale))
+  canvas.height = Math.max(1, Math.round(video.videoHeight * scale))
+  const context = canvas.getContext('2d')
+  if (!context) return
+
+  try {
+    context.drawImage(video, 0, 0, canvas.width, canvas.height)
+  } catch {
+    ctx.terminal = true
+    markThumbnailBackfillAttempted(ctx.sourceId, ctx.location)
+    return
+  }
+
+  ctx.uploading = true
+  try {
+    const blob = await canvasToJpegBlob(canvas, THUMBNAIL_JPEG_QUALITY)
+    if (!blob || !isSameActiveVideo(ctx, video)) return
+    const saved = await uploadCapturedBlob(ctx.thumbnailUrl, blob)
+    if (unmounted || activeBackfill !== ctx) return
+    if (saved) {
+      ctx.terminal = true
+      markThumbnailKnownCached(ctx.sourceId, ctx.location)
+      markThumbnailBackfillAttempted(ctx.sourceId, ctx.location)
+      bumpThumbnailVersion(ctx.sourceId)
+    } else if (ctx.attempts >= VIDEO_CAPTURE_MAX_ATTEMPTS) {
+      ctx.terminal = true
+      markThumbnailBackfillAttempted(ctx.sourceId, ctx.location)
+    }
+  } finally {
+    ctx.uploading = false
+  }
+}
+
+onBeforeUnmount(() => {
+  unmounted = true
+  resetActiveBackfill()
+  session.dispose()
+})
 
 function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
   emit('update:open', event.detail.open)
@@ -47,7 +263,24 @@ function handleMediaLoaded(mediaKey: string, event: Event) {
   session.onMediaLoaded(mediaKey)
   const element = event.target
   if (element instanceof HTMLMediaElement && element.paused) {
-    void element.play?.().catch(() => {})
+    void Promise.resolve(element.play?.()).catch(() => {})
+  }
+  if (element instanceof HTMLVideoElement && activeBackfill && activeBackfill.mediaKey === mediaKey) {
+    activeBackfill.videoLoaded = true
+    activeBackfill.videoEl = element
+    if (activeBackfill.headChecked && activeBackfill.needsBackfill) {
+      void tryCaptureVideoFrame(activeBackfill, element)
+    }
+  }
+}
+
+function handleVideoTimeUpdate(mediaKey: string, event: Event) {
+  const video = event.target
+  if (!(video instanceof HTMLVideoElement)) return
+  if (!activeBackfill || activeBackfill.mediaKey !== mediaKey) return
+  if (activeBackfill.headChecked && activeBackfill.needsBackfill && !activeBackfill.terminal) {
+    activeBackfill.videoEl = video
+    void tryCaptureVideoFrame(activeBackfill, video)
   }
 }
 
@@ -177,6 +410,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
             preload="auto"
             @loadedmetadata="handleVideoMetadata(state.mediaKey, $event)"
             @loadeddata="handleMediaLoaded(state.mediaKey, $event)"
+            @timeupdate="handleVideoTimeUpdate(state.mediaKey, $event)"
             @error="session.onMediaError(state.mediaKey)"
           ></video>
           <div
@@ -281,13 +515,6 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
         </template>
       </div>
 
-      <!--
-        allow-same-origin 是刻意保留的：去掉后 iframe 落在 opaque origin 上，大量真实站点
-        （读自身 cookie/localStorage、按同源规则发请求）会直接失效，与「预览网页」的目的相悖。
-        已知残余风险：与 app 同源的已存 URL 会在同源权限下运行，行为与跨源页面不同；
-        本仓无 CSP/frame 限制，被 X-Frame-Options 拦截的站点只能由用户在浏览器里另开地址。
-        该取舍经 Manager checkpoint 批准后留档于此。
-      -->
       <div v-else-if="state.kind === 'url'" class="relative size-full">
         <div class="pointer-events-none absolute top-3 right-3 z-10 flex justify-end">
           <web-ui-button

@@ -64,6 +64,7 @@ export interface LibraryResourceCapabilities {
   /** 本地文件预览；DTO.media_url 是可直接渲染的临时地址。 */
   prepareFilePreview(inputPath: string): Promise<FilePreviewDTO>
   releaseFilePreview(token: string): Promise<void>
+  releaseFilePreviews?(tokens: string[]): Promise<void>
 }
 
 /**
@@ -182,6 +183,7 @@ export interface LibraryQueueItem {
   tags: string[]
   previewToken: string | null
   mediaUrl: string | null
+  thumbnailUrl?: string | null
   /** 提交后的结算状态；入队时为 pending。 */
   status?: LibraryQueueItemStatus
   /** 失败原因（用户可见文案）；仅 status='failed' 时有值。 */

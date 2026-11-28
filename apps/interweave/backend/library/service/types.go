@@ -36,12 +36,13 @@ type SourceMetadataDTO struct {
 	EmbedBlocked bool   `json:"embed_blocked,omitempty"`
 }
 
-// FilePreviewDTO 为待添加文件提供权威 kind 与可选的本地媒体读取授权。
-// MediaURL 由后端按 token 生成，前端不再自行拼接 pending 预览路由。
+// FilePreviewDTO 为待添加文件提供权威 kind 与可选的本地媒体/缩略图读取授权。
+// MediaURL 与 ThumbnailURL 由后端按 token 生成，前端不再自行拼接 pending 预览路由。
 type FilePreviewDTO struct {
-	Kind     ResourceKind `json:"kind"`
-	Token    string       `json:"token,omitempty"`
-	MediaURL string       `json:"media_url,omitempty"`
+	Kind         ResourceKind `json:"kind"`
+	Token        string       `json:"token,omitempty"`
+	MediaURL     string       `json:"media_url,omitempty"`
+	ThumbnailURL string       `json:"thumbnail_url,omitempty"`
 }
 
 // ResourceLocationMatchDTO 是「库内已有同一入口」的命中项，供添加前的重复确认框列出。

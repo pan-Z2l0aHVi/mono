@@ -311,14 +311,18 @@ type testPendingPreviewStore struct {
 	registry *libraryMedia.PendingPreviewRegistry
 }
 
-func (s testPendingPreviewStore) Register(location string) (string, string, error) {
+func (s testPendingPreviewStore) Register(location string) (string, string, string, error) {
 	token, err := s.registry.Register(location)
 	if err != nil {
-		return "", "", err
+		return "", "", "", err
 	}
-	return token, libraryMedia.PendingMediaURL(token), nil
+	return token, libraryMedia.PendingMediaURL(token), libraryMedia.PendingThumbnailURL(token), nil
 }
 
 func (s testPendingPreviewStore) Release(token string) bool {
 	return s.registry.Release(token)
+}
+
+func (s testPendingPreviewStore) ReleaseMany(tokens []string) {
+	s.registry.ReleaseMany(tokens)
 }

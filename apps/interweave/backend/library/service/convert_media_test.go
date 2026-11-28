@@ -21,10 +21,28 @@ func TestSourceDTOMediaURLsMatchHandlerRoutes(t *testing.T) {
 	}
 }
 
-// url Source 没有本地字节可读，不应暴露会被 404 的媒体地址。
-func TestSourceDTOOmitsMediaURLsForURLSources(t *testing.T) {
-	dto := sourceToDTO(core.Source{ID: "source-uuid", Type: storage.SourceTypeURL})
+// 普通网页 url Source 没有本地字节可读，不应暴露会被 404 的媒体或缩略图地址。
+func TestSourceDTOOmitsMediaURLsForWebURLSources(t *testing.T) {
+	dto := sourceToDTO(core.Source{ID: "source-uuid", Type: storage.SourceTypeURL, Location: "https://example.com/article"})
 	if dto.MediaURL != "" || dto.ThumbnailURL != "" {
 		t.Errorf("expected no local media urls, got %q / %q", dto.MediaURL, dto.ThumbnailURL)
+	}
+}
+
+// 图片与视频直链 url Source 暴露 ThumbnailURL 供回填缓存读取，仍不暴露 MediaURL。
+func TestSourceDTOExposesThumbnailURLForMediaURLSources(t *testing.T) {
+	cases := []core.Source{
+		{ID: "url-img", Type: storage.SourceTypeURL, Location: "https://example.com/photo.webp"},
+		{ID: "url-vid", Type: storage.SourceTypeURL, Location: "https://example.com/clip.mp4"},
+		{ID: "url-vid-ct", Type: storage.SourceTypeURL, Location: "https://example.com/stream", MetadataJSON: `{"content_type":"video/mp4"}`},
+	}
+	for _, src := range cases {
+		dto := sourceToDTO(src)
+		if dto.MediaURL != "" {
+			t.Errorf("%s: expected empty media url, got %q", src.ID, dto.MediaURL)
+		}
+		if dto.ThumbnailURL != media.SourceThumbnailURL(src.ID) {
+			t.Errorf("%s: expected thumbnail url %q, got %q", src.ID, media.SourceThumbnailURL(src.ID), dto.ThumbnailURL)
+		}
 	}
 }

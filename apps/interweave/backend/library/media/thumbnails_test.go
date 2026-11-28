@@ -1044,7 +1044,7 @@ func TestCancelledSlotStarvedBuildDoesNotDeadlockClose(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	waiterKey := waiterID + "." + thumbnailVersion(waiterInfo)
+	waiterKey := fileFingerprintKey(waiterFile, waiterInfo)
 	waiterCtx, cancelWaiter := context.WithCancel(context.Background())
 	defer cancelWaiter()
 	waiterRequest := httptest.NewRequest(http.MethodGet, ThumbnailPathPrefix+waiterID, nil).WithContext(waiterCtx)

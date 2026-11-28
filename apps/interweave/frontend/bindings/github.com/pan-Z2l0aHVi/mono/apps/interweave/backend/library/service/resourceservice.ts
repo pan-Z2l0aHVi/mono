@@ -91,7 +91,7 @@ export function ListResources(): $CancellablePromise<$models.ResourceDTO[]> {
 }
 
 /**
- * 准备待添加文件的展示分类与短期媒体读取授权（由 core 决定授权类型）。
+ * 准备待添加文件的展示分类与短期媒体/缩略图读取授权（由 core 决定授权类型）。
  */
 export function PrepareFilePreview(inputPath: string): $CancellablePromise<$models.FilePreviewDTO | null> {
     return $Call.ByID(965214835, inputPath).then(($result: any) => {
@@ -104,6 +104,13 @@ export function PrepareFilePreview(inputPath: string): $CancellablePromise<$mode
  */
 export function ReleaseFilePreview(token: string): $CancellablePromise<void> {
     return $Call.ByID(3916279537, token);
+}
+
+/**
+ * ReleaseFilePreviews 批量撤销一批不再需要的 pending media 授权。
+ */
+export function ReleaseFilePreviews(tokens: string[]): $CancellablePromise<void> {
+    return $Call.ByID(4188649126, tokens);
 }
 
 /**

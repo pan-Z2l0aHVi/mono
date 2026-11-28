@@ -83,6 +83,11 @@ func sourceToDTOWithURLs(src core.Source, urls media.URLBuilder) SourceDTO {
 	if src.Type == storage.SourceTypeFile {
 		dto.MediaURL = urls.SourceMediaURL(src.ID)
 		dto.ThumbnailURL = urls.SourceThumbnailURL(src.ID)
+	} else if src.Type == storage.SourceTypeURL {
+		kind := core.ResourceKindForSource(src)
+		if kind == storage.ResourceKindImage || kind == storage.ResourceKindVideo {
+			dto.ThumbnailURL = urls.SourceThumbnailURL(src.ID)
+		}
 	}
 	return dto
 }

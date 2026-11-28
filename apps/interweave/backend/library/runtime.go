@@ -20,16 +20,20 @@ type pendingPreviewAdapter struct {
 	urls     media.URLBuilder
 }
 
-func (a pendingPreviewAdapter) Register(location string) (string, string, error) {
+func (a pendingPreviewAdapter) Register(location string) (string, string, string, error) {
 	token, err := a.registry.Register(location)
 	if err != nil {
-		return "", "", err
+		return "", "", "", err
 	}
-	return token, a.urls.PendingMediaURL(token), nil
+	return token, a.urls.PendingMediaURL(token), a.urls.PendingThumbnailURL(token), nil
 }
 
 func (a pendingPreviewAdapter) Release(token string) bool {
 	return a.registry.Release(token)
+}
+
+func (a pendingPreviewAdapter) ReleaseMany(tokens []string) {
+	a.registry.ReleaseMany(tokens)
 }
 
 // RuntimeOptions 描述构建 library.Runtime 所需的路径与可选依赖。
@@ -196,7 +200,7 @@ func (r *Runtime) Start(ctx context.Context) {
 
 	if r.thumbs != nil {
 		r.thumbs.StartPrune(func(pruneCtx context.Context) ([]storage.SourceModel, error) {
-			return storage.SourceStore{}.ListFileSources(pruneCtx, r.db.SqlDB())
+			return storage.SourceStore{}.ListAllSources(pruneCtx, r.db.SqlDB())
 		})
 	}
 	// 指纹回填是启动期后台补账，不在构造函数里隐藏调度。

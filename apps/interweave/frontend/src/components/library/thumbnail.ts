@@ -1,23 +1,10 @@
 // 缩略图的最长边与 JPEG 质量。与 Go 侧 media 包的 thumbnailMaxEdge / thumbnailJPEGQuality
-// 保持同一档：前端回填的捕获图和后端生成的缩略图在视觉上应当一致。
+// 保持同一档：前端机会性回填的捕获图和后端生成的缩略图在视觉上应当一致。
 export const THUMBNAIL_MAX_EDGE = 320
 export const THUMBNAIL_JPEG_QUALITY = 0.82
 
 /** 黑帧采样画布边长：32×32 足以判定平均亮度，避免在原尺寸画布上频繁 getImageData。 */
 export const SAMPLE_CANVAS_EDGE = 32
-
-export const videoFrameRatio = 0.25
-
-/**
- * 为视频封面捕获生成精简候选时间点（最多 5 个），优先 25% 处，再按 50% / 10% / 75% / 0s
- * 回退。duration 不可用或 ≤ 0 时只返回 [0]，避免对未知时长视频盲目 seek。
- */
-export function videoFrameCandidates(duration: number) {
-  if (!Number.isFinite(duration) || duration <= 0) return [0]
-
-  const candidates = [duration * videoFrameRatio, duration * 0.5, duration * 0.1, duration * 0.75, 0]
-  return [...new Set(candidates.map(time => Number(Math.max(0, time).toFixed(3))))]
-}
 
 export function isBlackFrame(pixels: Uint8ClampedArray, threshold = 2) {
   if (pixels.length < 4) return true
@@ -33,6 +20,33 @@ export function isBlackFrame(pixels: Uint8ClampedArray, threshold = 2) {
     luminance += pixels[offset] * 0.2126 + pixels[offset + 1] * 0.7152 + pixels[offset + 2] * 0.0722
   }
   return samples === 0 || luminance / samples <= threshold
+}
+
+/** 将画布异步编码为 JPEG Blob；受限环境（如 jsdom）下安全返回 null。 */
+export function canvasToJpegBlob(canvas: HTMLCanvasElement, quality = THUMBNAIL_JPEG_QUALITY): Promise<Blob | null> {
+  if (typeof canvas.toBlob !== 'function') return Promise.resolve(null)
+  return new Promise(resolve => {
+    try {
+      canvas.toBlob(blob => resolve(blob), 'image/jpeg', quality)
+    } catch {
+      resolve(null)
+    }
+  })
+}
+
+/**
+ * 为相对路径或绝对 URL 安全附加/覆盖查询参数，保留已有参数与 hash。
+ * 用于回填成功后给缩略图地址附加 `?v=<version>` 以穿透浏览器缓存。
+ */
+export function appendQueryParam(url: string, key: string, value: string): string {
+  const hashIndex = url.indexOf('#')
+  const base = hashIndex >= 0 ? url.slice(0, hashIndex) : url
+  const hash = hashIndex >= 0 ? url.slice(hashIndex) : ''
+  const queryIndex = base.indexOf('?')
+  const path = queryIndex >= 0 ? base.slice(0, queryIndex) : base
+  const params = new URLSearchParams(queryIndex >= 0 ? base.slice(queryIndex + 1) : '')
+  params.set(key, value)
+  return `${path}?${params.toString()}${hash}`
 }
 
 /**

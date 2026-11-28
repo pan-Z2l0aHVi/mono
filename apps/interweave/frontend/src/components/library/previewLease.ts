@@ -14,6 +14,7 @@ export interface PreviewLeaseEntry {
   kind: ResourceKind
   token: string | null
   mediaUrl: string | null
+  thumbnailUrl?: string | null
   path: string
 }
 
@@ -139,6 +140,7 @@ export function createPreviewLease(runtime: LeaseRuntime, options: { maxConcurre
         kind: preview.kind,
         token,
         mediaUrl: preview.media_url || null,
+        thumbnailUrl: preview.thumbnail_url || null,
         path: task.path
       }
       const previous = entries.value[task.key]
@@ -196,7 +198,16 @@ export function createPreviewLease(runtime: LeaseRuntime, options: { maxConcurre
     // 在途 prepare 看到代次变化会自行释放晚到的 token；等它们结算后上一轮 entries 的 token 也已释放完毕。
     await Promise.allSettled(pending)
     revokedTokens.clear()
-    await Promise.allSettled(previous.map(entry => releaseToken(entry?.token ?? null)))
+    const tokens = previous.map(entry => entry?.token).filter((token): token is string => Boolean(token))
+    if (tokens.length > 0 && runtime.isAvailable && runtime.resources.releaseFilePreviews) {
+      try {
+        await runtime.resources.releaseFilePreviews(tokens)
+      } catch (cause) {
+        console.error('批量释放文件预览授权失败', cause)
+      }
+    } else {
+      await Promise.allSettled(tokens.map(token => releaseToken(token)))
+    }
   }
 
   function awaitSettled(key: string) {
