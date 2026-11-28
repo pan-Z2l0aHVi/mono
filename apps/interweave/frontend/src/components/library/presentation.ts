@@ -32,15 +32,17 @@ const KIND_ICONS: Partial<Record<string, typeof lucideFile>> = {
   unknown: lucideFile
 }
 
-const KIND_LABELS: Partial<Record<string, string>> = {
-  image: '图片',
-  video: '视频',
-  audio: '音频',
-  document: '文档',
-  web: '网页',
-  json: '源代码',
-  file: '文件',
-  unknown: '其他'
+function getKindLabels(): Partial<Record<string, string>> {
+  return {
+    image: '图片',
+    video: '视频',
+    audio: '音频',
+    document: '文档',
+    web: '网页',
+    json: '源代码',
+    file: '文件',
+    unknown: '其他'
+  }
 }
 
 const KIND_CONTAINERS: Partial<Record<string, string>> = {
@@ -154,7 +156,8 @@ export function unavailableResourceIcon(kind: ResourceKind, source?: ResourceSou
 }
 
 export function resourceKindLabel(kind: ResourceKind) {
-  return KIND_LABELS[kind] ?? KIND_LABELS.unknown!
+  const labels = getKindLabels()
+  return labels[kind] ?? labels.unknown!
 }
 
 export function resourceKindClass(kind: ResourceKind) {

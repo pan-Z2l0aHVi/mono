@@ -7,14 +7,13 @@ import type { PreviewLease, PreviewLeaseEntry } from './previewLease'
 import { createRecoveryScanController, type RecoveryScanTimers } from './recoveryScan'
 import type { LibraryRestoreQueueItem, RecoveryCandidate, RecoveryScanUpdate } from './restore'
 
-const MATCH_REASON_LABELS: Record<string, string> = {
-  identity: '可能是原文件',
-  hash: '内容一致',
-  name: '文件名一致'
-}
-
 export function formatMatchReason(reason: string): string {
-  return MATCH_REASON_LABELS[reason] ?? '可能匹配'
+  const labels: Record<string, string> = {
+    identity: '可能是原文件',
+    hash: '内容一致',
+    name: '文件名一致'
+  }
+  return labels[reason] ?? '可能匹配'
 }
 
 /** 候选自动预选优先级：原文件（identity）> 内容一致（hash）> 文件名一致（name）。 */

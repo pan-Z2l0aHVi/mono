@@ -6,6 +6,8 @@ import (
 	"image/png"
 	"testing"
 
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/i18n"
+
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -72,12 +74,12 @@ func TestTrayIconsForPlatform(t *testing.T) {
 }
 
 func TestTrayLightModeCheckbox(t *testing.T) {
-	menu, item := buildTrayMenu(false, nil, nil, nil)
+	menu, item := buildTrayMenu(i18n.ZhCN, false, nil, nil, nil)
 	if item == nil || !item.IsCheckbox() {
 		t.Fatal("light mode must be a checkbox menu item")
 	}
-	if got := item.Label(); got != trayMenuLightMode {
-		t.Fatalf("expected fixed label %q, got %q", trayMenuLightMode, got)
+	if got := item.Label(); got != i18n.T(i18n.ZhCN, i18n.KeyTrayLightMode) {
+		t.Fatalf("expected fixed label %q, got %q", i18n.T(i18n.ZhCN, i18n.KeyTrayLightMode), got)
 	}
 	if item.Checked() {
 		t.Fatal("light mode must start unchecked in normal mode")
@@ -89,7 +91,7 @@ func TestTrayLightModeCheckbox(t *testing.T) {
 		t.Fatal("expected light mode checkbox to reflect the authoritative state")
 	}
 
-	_, checkedItem := buildTrayMenu(true, nil, nil, nil)
+	_, checkedItem := buildTrayMenu(i18n.ZhCN, true, nil, nil, nil)
 	if !checkedItem.Checked() {
 		t.Fatal("light mode must start checked when already in light mode")
 	}
@@ -156,6 +158,8 @@ func TestMainWindowCloseHookReleasesWebView(t *testing.T) {
 type stubTrayHandle struct {
 	destroyed int
 }
+
+func (h *stubTrayHandle) RefreshLocale(i18n.Locale) {}
 
 func (h *stubTrayHandle) Destroy() {
 	h.destroyed++

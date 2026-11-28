@@ -142,13 +142,19 @@ static IWUpdaterPanelController *gUpdaterPanelController = nil;
 
 - (void)applyState:(NSString *)state
          sessionID:(uint64_t)sessionID
+       windowTitle:(NSString *)windowTitle
              title:(NSString *)title
            message:(NSString *)message
              notes:(NSString *)notes
+      primaryLabel:(NSString *)primaryLabel
+    secondaryLabel:(NSString *)secondaryLabel
    progressPercent:(int)progressPercent
      indeterminate:(BOOL)indeterminate
   canOpenDownloads:(BOOL)canOpenDownloads {
     self.sessionID = sessionID;
+    if (windowTitle.length > 0) {
+        self.panel.title = windowTitle;
+    }
     self.iconView.image = [NSApp applicationIconImage];
     self.titleLabel.stringValue = title ?: @"";
     self.messageLabel.stringValue = message ?: @"";
@@ -202,37 +208,37 @@ static IWUpdaterPanelController *gUpdaterPanelController = nil;
     self.primaryButton.hidden = NO;
 
     if ([state isEqualToString:@"checking"] || [state isEqualToString:@"downloading"] || [state isEqualToString:@"installing"]) {
-        self.primaryButton.title = @"取消";
+        self.primaryButton.title = primaryLabel.length > 0 ? primaryLabel : @"取消";
         self.primaryAction = @"cancel";
         self.primaryButton.frame = NSMakeRect(344, 14, 96, 30);
     } else if ([state isEqualToString:@"up-to-date"]) {
-        self.primaryButton.title = @"好";
+        self.primaryButton.title = primaryLabel.length > 0 ? primaryLabel : @"好";
         self.primaryAction = @"close";
         self.primaryButton.frame = NSMakeRect(344, 14, 96, 30);
     } else if ([state isEqualToString:@"available"]) {
-        self.primaryButton.title = @"安装更新";
+        self.primaryButton.title = primaryLabel.length > 0 ? primaryLabel : @"安装更新";
         self.primaryAction = @"install-update";
-        self.primaryButton.frame = NSMakeRect(336, 14, 104, 30);
-        self.secondaryButton.title = @"稍后";
+        self.primaryButton.frame = NSMakeRect(312, 14, 128, 30);
+        self.secondaryButton.title = secondaryLabel.length > 0 ? secondaryLabel : @"稍后";
         self.secondaryAction = @"later";
-        self.secondaryButton.frame = NSMakeRect(228, 14, 96, 30);
+        self.secondaryButton.frame = NSMakeRect(204, 14, 96, 30);
         self.secondaryButton.hidden = NO;
     } else if ([state isEqualToString:@"ready-to-install"]) {
-        self.primaryButton.title = @"安装并重启";
+        self.primaryButton.title = primaryLabel.length > 0 ? primaryLabel : @"安装并重启";
         self.primaryAction = @"restart-and-install";
-        self.primaryButton.frame = NSMakeRect(328, 14, 112, 30);
-        self.secondaryButton.title = @"稍后";
+        self.primaryButton.frame = NSMakeRect(300, 14, 140, 30);
+        self.secondaryButton.title = secondaryLabel.length > 0 ? secondaryLabel : @"稍后";
         self.secondaryAction = @"later";
-        self.secondaryButton.frame = NSMakeRect(220, 14, 96, 30);
+        self.secondaryButton.frame = NSMakeRect(192, 14, 96, 30);
         self.secondaryButton.hidden = NO;
     } else {
-        self.primaryButton.title = @"关闭";
+        self.primaryButton.title = primaryLabel.length > 0 ? primaryLabel : @"关闭";
         self.primaryAction = @"close";
         self.primaryButton.frame = NSMakeRect(344, 14, 96, 30);
         if (canOpenDownloads) {
-            self.secondaryButton.title = @"打开下载页";
+            self.secondaryButton.title = secondaryLabel.length > 0 ? secondaryLabel : @"打开下载页";
             self.secondaryAction = @"open-releases";
-            self.secondaryButton.frame = NSMakeRect(224, 14, 108, 30);
+            self.secondaryButton.frame = NSMakeRect(196, 14, 136, 30);
             self.secondaryButton.hidden = NO;
         }
     }
@@ -246,23 +252,32 @@ static IWUpdaterPanelController *gUpdaterPanelController = nil;
 void iw_updater_panel_render(
     uint64_t sessionID,
     const char *state,
+    const char *windowTitle,
     const char *title,
     const char *message,
     const char *notes,
+    const char *primaryLabel,
+    const char *secondaryLabel,
     int progressPercent,
     int indeterminate,
     int canOpenDownloads
 ) {
     NSString *nsState = state ? [NSString stringWithUTF8String:state] : @"";
+    NSString *nsWindowTitle = windowTitle ? [NSString stringWithUTF8String:windowTitle] : @"";
     NSString *nsTitle = title ? [NSString stringWithUTF8String:title] : @"";
     NSString *nsMsg = message ? [NSString stringWithUTF8String:message] : @"";
     NSString *nsNotes = notes ? [NSString stringWithUTF8String:notes] : @"";
+    NSString *nsPrimary = primaryLabel ? [NSString stringWithUTF8String:primaryLabel] : @"";
+    NSString *nsSecondary = secondaryLabel ? [NSString stringWithUTF8String:secondaryLabel] : @"";
     dispatch_async(dispatch_get_main_queue(), ^{
         [[IWUpdaterPanelController shared] applyState:nsState
                                             sessionID:sessionID
+                                          windowTitle:nsWindowTitle
                                                 title:nsTitle
                                               message:nsMsg
                                                 notes:nsNotes
+                                         primaryLabel:nsPrimary
+                                       secondaryLabel:nsSecondary
                                       progressPercent:progressPercent
                                         indeterminate:(indeterminate != 0)
                                      canOpenDownloads:(canOpenDownloads != 0)];

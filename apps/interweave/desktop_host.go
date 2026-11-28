@@ -9,6 +9,7 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/i18n"
 	libraryService "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service"
 	menucontract "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/menu"
 	nativeMenu "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/menu"
@@ -24,6 +25,7 @@ type wailsDesktopHost struct {
 	app       *application.App
 	windows   *mainWindowController
 	osService *nativeService.OSService
+	locale    func() i18n.Locale
 	// quit 由宿主注入，退出前先排空 Dock 调用；缺省时保持直接退出。
 	quit func()
 	// presence 只在 macOS 上切换 Dock 可见性：隐藏窗口进托盘时隐藏 Dock，
@@ -154,8 +156,13 @@ func (h *wailsDesktopHost) OpenExternal(ctx context.Context, targetURL string) e
 // - Windows 使用 Frameless 一体化顶栏，不挂 Win32 菜单条，改向前端推送最新菜单快照；
 // - macOS / Linux 挂原生应用菜单（macOS 上 window.SetMenu 是 no-op，app.Menu.Set 才是生效点）。
 func (h *wailsDesktopHost) InstallMenu(state shell.MenuState, sink func(menucontract.Command)) {
+	locale := i18n.ZhCN
+	if h.locale != nil {
+		locale = h.locale()
+	}
 	nativeState := nativeMenu.State{
 		Disabled: state.IsDisabled,
+		Locale:   locale,
 	}
 	window := h.currentWindow()
 	if runtime.GOOS == "windows" {

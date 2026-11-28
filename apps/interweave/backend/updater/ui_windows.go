@@ -323,36 +323,42 @@ func (u *windowsTaskDialogUI) buildPackedConfig(snap UISnapshot) ([taskDialogCon
 		}
 	}
 
+	labelOr := func(v, fallback string) string {
+		if v != "" {
+			return v
+		}
+		return fallback
+	}
 	var btnSpecs []taskDialogButtonSpec
 	var defaultBtn int32 = idCancel
 	switch snap.State {
 	case StateChecking, StateDownloading, StateInstalling:
 		btnSpecs = []taskDialogButtonSpec{
-			{ButtonID: idCancel, ButtonText: pinStr("取消")},
+			{ButtonID: idCancel, ButtonText: pinStr(labelOr(snap.PrimaryButtonLabel, "取消"))},
 		}
 		defaultBtn = idCancel
 	case StateUpToDate:
 		btnSpecs = []taskDialogButtonSpec{
-			{ButtonID: btnOK, ButtonText: pinStr("好")},
+			{ButtonID: btnOK, ButtonText: pinStr(labelOr(snap.PrimaryButtonLabel, "好"))},
 		}
 		defaultBtn = btnOK
 	case StateAvailable:
 		btnSpecs = []taskDialogButtonSpec{
-			{ButtonID: btnInstallUpdate, ButtonText: pinStr("安装更新")},
-			{ButtonID: btnLater, ButtonText: pinStr("稍后")},
+			{ButtonID: btnInstallUpdate, ButtonText: pinStr(labelOr(snap.PrimaryButtonLabel, "安装更新"))},
+			{ButtonID: btnLater, ButtonText: pinStr(labelOr(snap.SecondaryButtonLabel, "稍后"))},
 		}
 		defaultBtn = btnInstallUpdate
 	case StateReadyToInstall:
 		btnSpecs = []taskDialogButtonSpec{
-			{ButtonID: btnRestartNow, ButtonText: pinStr("安装并重启")},
-			{ButtonID: btnLater, ButtonText: pinStr("稍后")},
+			{ButtonID: btnRestartNow, ButtonText: pinStr(labelOr(snap.PrimaryButtonLabel, "安装并重启"))},
+			{ButtonID: btnLater, ButtonText: pinStr(labelOr(snap.SecondaryButtonLabel, "稍后"))},
 		}
 		defaultBtn = btnRestartNow
 	case StateError:
 		if snap.CanOpenDownloads {
-			btnSpecs = append(btnSpecs, taskDialogButtonSpec{ButtonID: btnOpenReleases, ButtonText: pinStr("打开下载页")})
+			btnSpecs = append(btnSpecs, taskDialogButtonSpec{ButtonID: btnOpenReleases, ButtonText: pinStr(labelOr(snap.SecondaryButtonLabel, "打开下载页"))})
 		}
-		btnSpecs = append(btnSpecs, taskDialogButtonSpec{ButtonID: btnOK, ButtonText: pinStr("关闭")})
+		btnSpecs = append(btnSpecs, taskDialogButtonSpec{ButtonID: btnOK, ButtonText: pinStr(labelOr(snap.PrimaryButtonLabel, "关闭"))})
 		defaultBtn = btnOK
 	}
 
@@ -364,7 +370,7 @@ func (u *windowsTaskDialogUI) buildPackedConfig(snap UISnapshot) ([taskDialogCon
 
 	spec := taskDialogConfigSpec{
 		Flags:           flags,
-		WindowTitle:     pinStr("软件更新"),
+		WindowTitle:     pinStr(labelOr(snap.WindowTitle, "软件更新")),
 		MainInstruction: pinStr(snap.Title),
 		Content:         pinStr(buildWindowsContent(snap)),
 		ButtonCount:     uint32(len(btnSpecs)),
@@ -382,7 +388,11 @@ func buildWindowsContent(snap UISnapshot) string {
 	}
 	trunc, _ := TruncateReleaseNotes(snap.ReleaseNotes, 6, 300)
 	if snap.ReleaseURL != "" {
-		return fmt.Sprintf("%s\n\n%s\n\n<a href=\"%s\">查看完整更新日志</a>", snap.Message, trunc, snap.ReleaseURL)
+		linkLabel := snap.ReleaseNotesLinkLabel
+		if linkLabel == "" {
+			linkLabel = "查看完整更新日志"
+		}
+		return fmt.Sprintf("%s\n\n%s\n\n<a href=\"%s\">%s</a>", snap.Message, trunc, snap.ReleaseURL, linkLabel)
 	}
 	return fmt.Sprintf("%s\n\n%s", snap.Message, trunc)
 }

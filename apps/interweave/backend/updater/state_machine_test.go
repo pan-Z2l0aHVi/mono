@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/i18n"
 	"time"
 )
 
@@ -306,5 +308,45 @@ func TestControllerDevBuildBlocksInstallAndReadOnlyFallsBack(t *testing.T) {
 	}
 	if roInstaller.openedPkg == "" {
 		t.Fatal("expected OpenDownloadedPackage to be called on read-only fallback")
+	}
+}
+
+func TestController_LocaleSnapshot(t *testing.T) {
+	ui := newFakeUI()
+	fetcher := &fakeFetcher{
+		release: &ReleaseInfo{
+			Version:   SemVer{0, 4, 0},
+			TagName:   "interweave-v0.4.0",
+			AssetName: "interweave-0.4.0-windows-x64.exe",
+			AssetSize: 8,
+		},
+		payload: []byte("12345678"),
+	}
+
+	ctrl := NewController(ControllerConfig{
+		CurrentVersion: "0.3.0",
+		IsProduction:   true,
+		ReleasesURL:    "https://github.com/pan-Z2l0aHVi/mono/releases",
+		CacheDir:       t.TempDir(),
+		Fetcher:        fetcher,
+		UI:             ui,
+		Installer:      &fakeInstaller{status: TargetWritable},
+		Locale:         func() i18n.Locale { return i18n.En },
+	})
+	defer ctrl.Shutdown()
+
+	ctrl.TriggerCheck()
+	avail := ui.waitState(t, StateAvailable)
+	if avail.WindowTitle != "Software Update" {
+		t.Fatalf("expected English WindowTitle, got %q", avail.WindowTitle)
+	}
+	if avail.PrimaryButtonLabel != "Install Update" {
+		t.Fatalf("expected English PrimaryButton, got %q", avail.PrimaryButtonLabel)
+	}
+	if avail.SecondaryButtonLabel != "Later" {
+		t.Fatalf("expected English SecondaryButton, got %q", avail.SecondaryButtonLabel)
+	}
+	if avail.ReleaseNotesLinkLabel != "View Full Release Notes" {
+		t.Fatalf("expected English FooterLinkLabel, got %q", avail.ReleaseNotesLinkLabel)
 	}
 }

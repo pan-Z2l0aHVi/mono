@@ -28,13 +28,15 @@
     "pinia": "catalog:",
     "virtua": "catalog:",
     "vue": "catalog:",
-    "vue-router": "catalog:"
+    "vue-router": "catalog:",
+    "wuchale": "catalog:"
   },
   "devDependencies": {
     "@greypan/deps-reload": "workspace:*",
     "@greypan/monorepo-kit": "workspace:*",
     "@greypan/tsconfig": "workspace:*",
     "@greypan/unplugin-web-components": "workspace:*",
+    "@greypan/wuchale-vue": "workspace:*",
     "@tailwindcss/vite": "catalog:",
     "@vitejs/plugin-legacy": "catalog:",
     "@vitejs/plugin-vue": "catalog:",

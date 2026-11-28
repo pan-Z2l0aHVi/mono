@@ -19,6 +19,7 @@ import { hasEditableFocus, insertTextAtFocus, readSelectionText } from '@/compos
 import { canGoBack, canGoForward } from '@/composables/useHistoryNav'
 import { useLayoutMobileProvider } from '@/composables/useLayoutMobile'
 import { queueWindowFileDrop, queueWindowURLDrop } from '@/composables/windowFileDrop'
+import { webUiLayoutAriaLabels } from '@/i18n'
 import { createLibraryRuntime } from '@/services/library'
 import { onMenuCommand } from '@/services/menu'
 import { createMenuStateReporter, createMenuStateRuntime } from '@/services/menu/state'
@@ -269,6 +270,7 @@ watch(
     不压在灯上，其余平台与行首内边距对齐用 12px——两条同时存在就只能靠样式表顺序决胜。
   -->
   <web-ui-layout
+    .ariaLabels="webUiLayoutAriaLabels()"
     header-glow
     sidebar-collapsible
     sidebarResizable

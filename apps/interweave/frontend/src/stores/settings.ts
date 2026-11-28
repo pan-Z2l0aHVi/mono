@@ -14,6 +14,8 @@ import {
   PLACEHOLDER_SNAPSHOT,
   type AccentPreset,
   type Appearance,
+  type LocalePreference,
+  type ResolvedLocale,
   type SettingsPatchInput,
   type SettingsRuntime,
   type Snapshot,
@@ -21,7 +23,7 @@ import {
 } from '@/services/settings'
 
 export type ThemeAppearance = Appearance
-export type { AccentPreset, ZoomPreset }
+export type { AccentPreset, LocalePreference, ResolvedLocale, ZoomPreset }
 
 /**
  * 强调色上的前景色。Go 在快照里一并下发，前端只查表：
@@ -40,6 +42,9 @@ export const useSettingsStore = defineStore('settings', {
     error: ''
   }),
   getters: {
+    locale: state => state.snapshot.locale,
+    resolvedLocale: state => state.snapshot.resolvedLocale,
+    locales: state => state.snapshot.locales,
     appearance: state => state.snapshot.appearance,
     accent: state => state.snapshot.accent,
     reducedMotion: state => state.snapshot.reducedMotion,
@@ -76,6 +81,9 @@ export const useSettingsStore = defineStore('settings', {
         // 读不到就按本地兜底继续启动：界面上以默认外观呈现，原因记在 error 里。
         this.error = describeError(cause, '读取设置失败')
       }
+    },
+    async setLocale(locale: LocalePreference, runtime?: SettingsRuntime) {
+      await this.patch({ locale }, runtime)
     },
     async setAppearance(appearance: ThemeAppearance, runtime?: SettingsRuntime) {
       await this.patch({ appearance }, runtime)

@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import type { WebUiDialog, WebUiEvent, WebUiSegmented, WebUiSlider, WebUiSwitch } from '@greypan/web-ui'
+import type { WebUiDialog, WebUiEvent, WebUiSegmented, WebUiSelect, WebUiSlider, WebUiSwitch } from '@greypan/web-ui'
 import { lucideInfo } from '@greypan/web-ui/icons'
 import { storeToRefs } from 'pinia'
 import { computed, ref, watch } from 'vue'
 
 import { metadataLabelClass } from '@/components/library/presentation'
-import { useSettingsStore, type ThemeAppearance } from '@/stores/settings'
+import { webUiCloseLabel } from '@/i18n'
+import { useSettingsStore, type LocalePreference, type ThemeAppearance } from '@/stores/settings'
 
 const props = defineProps<{
   open: boolean
@@ -16,7 +17,8 @@ const emit = defineEmits<{
 }>()
 
 const settings = useSettingsStore()
-const { appearance, accent, reducedMotion, minimizeToTrayOnClose, presets, zoom, zoomPresets } = storeToRefs(settings)
+const { locale, appearance, accent, reducedMotion, minimizeToTrayOnClose, presets, zoom, zoomPresets } =
+  storeToRefs(settings)
 const settingsRowClass = 'flex min-w-0 items-center justify-between gap-4 py-2'
 
 type SettingsTab = 'general' | 'appearance' | 'library'
@@ -32,24 +34,34 @@ watch(
   { flush: 'sync' }
 )
 
-const THEME_APPEARANCES: readonly { value: ThemeAppearance; label: string }[] = [
+const LOCALE_OPTIONS = computed((): readonly { value: LocalePreference; label: string }[] => [
+  { value: 'system', label: '系统默认' },
+  { value: 'zh-CN', label: '简体中文' },
+  { value: 'en', label: 'English' }
+])
+
+const THEME_APPEARANCES = computed((): readonly { value: ThemeAppearance; label: string }[] => [
   { value: 'light', label: '浅色' },
   { value: 'dark', label: '深色' },
   { value: 'system', label: '跟随系统' }
-]
+])
 
-const TABS: readonly { value: SettingsTab; label: string }[] = [
+const TABS = computed((): readonly { value: SettingsTab; label: string }[] => [
   { value: 'general', label: '常规' },
   { value: 'appearance', label: '外观' },
   { value: 'library', label: '资源库' }
-]
+])
+
+function isLocalePreference(value: string): value is LocalePreference {
+  return value === 'system' || value === 'zh-CN' || value === 'en'
+}
 
 function isSettingsTab(value: string): value is SettingsTab {
-  return TABS.some(tab => tab.value === value)
+  return value === 'general' || value === 'appearance' || value === 'library'
 }
 
 function isThemeAppearance(value: string): value is ThemeAppearance {
-  return THEME_APPEARANCES.some(item => item.value === value)
+  return value === 'light' || value === 'dark' || value === 'system'
 }
 
 function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
@@ -65,6 +77,11 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
 function handleTabChange(event: WebUiEvent<WebUiSegmented, 'change'>) {
   const next = event.currentTarget.value
   if (isSettingsTab(next)) activeTab.value = next
+}
+
+function handleLocaleChange(event: WebUiEvent<WebUiSelect, 'change'>) {
+  const next = event.currentTarget.value
+  if (isLocalePreference(next)) void settings.setLocale(next)
 }
 
 function handleAppearanceChange(event: WebUiEvent<WebUiSegmented, 'change'>) {
@@ -122,6 +139,7 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
     controlled
     closable
     aria-dialog-label="设置"
+    :aria-close-label="webUiCloseLabel()"
     class="[--wui-dialog-width:min(90vw,480px)] [--wui-dialog-inline-padding:20px] [--wui-dialog-desc-focus-padding:24px] [--wui-dialog-max-height:max(0px,calc(min(90vh,408px)_-_160px))]"
     @open-change="handleOpenChange"
   >
@@ -136,10 +154,24 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
 
     <div class="flex min-h-(--wui-dialog-max-height) flex-col">
       <!--
-        通用：「启用 MCP 服务」switch 是纯静态占位。disabled 而非隐藏，是为了让「这一栏存在但还没做」在
-        界面上可见；文案承担解释，控件本身不假装可用。
+        通用：「界面语言」放在首位；「启用 MCP 服务」switch 是纯静态占位。disabled 而非隐藏，
+        是为了让「这一栏存在但还没做」在界面上可见；文案承担解释，控件本身不假装可用。
       -->
       <div v-if="activeTab === 'general'" class="flex flex-col">
+        <div :class="settingsRowClass">
+          <span class="text-sm text-(--wui-color-text)">界面语言</span>
+          <web-ui-select
+            portal
+            :value="locale"
+            aria-label="界面语言"
+            class="[--wui-input-width:152px]"
+            @change="handleLocaleChange"
+          >
+            <web-ui-option v-for="item in LOCALE_OPTIONS" :key="item.value" :value="item.value">
+              {{ item.label }}
+            </web-ui-option>
+          </web-ui-select>
+        </div>
         <div :class="settingsRowClass">
           <div class="flex min-w-0 flex-col gap-0.5">
             <div class="flex items-center gap-1">

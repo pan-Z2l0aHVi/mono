@@ -14,9 +14,12 @@ package updater
 void iw_updater_panel_render(
     uint64_t sessionID,
     const char *state,
+    const char *windowTitle,
     const char *title,
     const char *message,
     const char *notes,
+    const char *primaryLabel,
+    const char *secondaryLabel,
     int progressPercent,
     int indeterminate,
     int canOpenDownloads
@@ -63,9 +66,12 @@ func (u *darwinPanelUI) SetEventHandler(handler func(UIEvent)) {
 
 func (u *darwinPanelUI) Render(snap UISnapshot) {
 	cState := C.CString(string(snap.State))
+	cWindowTitle := C.CString(snap.WindowTitle)
 	cTitle := C.CString(snap.Title)
 	cMsg := C.CString(snap.Message)
 	cNotes := C.CString(snap.ReleaseNotes)
+	cPrimary := C.CString(snap.PrimaryButtonLabel)
+	cSecondary := C.CString(snap.SecondaryButtonLabel)
 	indeterminate := C.int(0)
 	if snap.Indeterminate {
 		indeterminate = 1
@@ -78,17 +84,23 @@ func (u *darwinPanelUI) Render(snap UISnapshot) {
 	C.iw_updater_panel_render(
 		C.uint64_t(snap.SessionID),
 		cState,
+		cWindowTitle,
 		cTitle,
 		cMsg,
 		cNotes,
+		cPrimary,
+		cSecondary,
 		C.int(snap.ProgressPercent),
 		indeterminate,
 		canOpen,
 	)
 	C.free(unsafe.Pointer(cState))
+	C.free(unsafe.Pointer(cWindowTitle))
 	C.free(unsafe.Pointer(cTitle))
 	C.free(unsafe.Pointer(cMsg))
 	C.free(unsafe.Pointer(cNotes))
+	C.free(unsafe.Pointer(cPrimary))
+	C.free(unsafe.Pointer(cSecondary))
 }
 
 func (u *darwinPanelUI) Focus() {

@@ -1,9 +1,10 @@
 package settings
 
 import (
-	"fmt"
 	"math"
 	"runtime"
+
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/i18n"
 )
 
 // Appearance 是主题外观的闭集。system 由 web-ui-theme 自己按 prefers-color-scheme 解析，
@@ -16,6 +17,36 @@ const (
 	AppearanceSystem Appearance = "system"
 )
 
+// Locale 是用户在设置中选择的界面语言闭集。
+type Locale string
+
+const (
+	LocaleSystem Locale = "system"
+	LocaleZhCN   Locale = "zh-CN"
+	LocaleEn     Locale = "en"
+)
+
+// ResolvedLocale 是 Go 侧按系统语言解析后的实际生效语种。
+type ResolvedLocale string
+
+const (
+	ResolvedLocaleZhCN ResolvedLocale = "zh-CN"
+	ResolvedLocaleEn   ResolvedLocale = "en"
+)
+
+func isLocale(value Locale) bool {
+	switch value {
+	case LocaleSystem, LocaleZhCN, LocaleEn:
+		return true
+	}
+	return false
+}
+
+// ResolveLocale 将设置里的语言偏好解析为 Go 侧生效语种。
+func ResolveLocale(pref Locale) i18n.Locale {
+	return i18n.Resolve(i18n.Preference(pref))
+}
+
 // AccentPreset 是一个可选强调色。Value 是写进 --wui-color-accent 的字面量，也是持久化的值；
 // OnAccent 是压在强调色上的前景色（白或黑），由对比度规则在 Go 侧算定，前端只渲染。
 type AccentPreset struct {
@@ -24,17 +55,22 @@ type AccentPreset struct {
 	OnAccent string `json:"onAccent"`
 }
 
+type accentPresetDef struct {
+	value    string
+	labelKey i18n.Key
+}
+
 // accentPresets 是强调色白名单。值最终会进 CSS 变量，认不出的字面量一律回落默认色，
 // 免得旧版本遗留或手改过的设置文件把任意外部字符串带进内联样式。
-var accentPresets = []AccentPreset{
-	{Value: "#0071e3", Label: "蓝"},
-	{Value: "#a54ca4", Label: "紫"},
-	{Value: "#f54096", Label: "粉"},
-	{Value: "#ff4b53", Label: "红"},
-	{Value: "#ff8616", Label: "橙"},
-	{Value: "#ffbe00", Label: "黄"},
-	{Value: "#61bf45", Label: "绿"},
-	{Value: "#8c8c8c", Label: "灰"},
+var accentPresets = []accentPresetDef{
+	{value: "#0071e3", labelKey: i18n.KeySettingsAccentBlue},
+	{value: "#a54ca4", labelKey: i18n.KeySettingsAccentPurple},
+	{value: "#f54096", labelKey: i18n.KeySettingsAccentPink},
+	{value: "#ff4b53", labelKey: i18n.KeySettingsAccentRed},
+	{value: "#ff8616", labelKey: i18n.KeySettingsAccentOrange},
+	{value: "#ffbe00", labelKey: i18n.KeySettingsAccentYellow},
+	{value: "#61bf45", labelKey: i18n.KeySettingsAccentGreen},
+	{value: "#8c8c8c", labelKey: i18n.KeySettingsAccentGray},
 }
 
 const (
@@ -45,14 +81,22 @@ const (
 )
 
 // defaultAccent 是白名单首项：缺省与非法值都回落到它。
-var defaultAccent = accentPresets[0].Value
+var defaultAccent = accentPresets[0].value
 
-// AccentPresets 返回强调色白名单的副本，调用方改写返回值不影响包内状态。
+// AccentPresets 返回默认中文标签的强调色白名单副本，保持兼容。
 func AccentPresets() []AccentPreset {
+	return AccentPresetsForLocale(i18n.ZhCN)
+}
+
+// AccentPresetsForLocale 返回按指定语种本地化后的强调色白名单副本。
+func AccentPresetsForLocale(locale i18n.Locale) []AccentPreset {
 	presets := make([]AccentPreset, len(accentPresets))
-	copy(presets, accentPresets)
-	for i := range presets {
-		presets[i].OnAccent = onAccentFor(presets[i].Value)
+	for i, def := range accentPresets {
+		presets[i] = AccentPreset{
+			Value:    def.value,
+			Label:    i18n.T(locale, def.labelKey),
+			OnAccent: onAccentFor(def.value),
+		}
 	}
 	return presets
 }
@@ -62,8 +106,8 @@ func AccentPresets() []AccentPreset {
 func onAccentFor(accent string) string {
 	color := defaultAccent
 	for _, preset := range accentPresets {
-		if preset.Value == accent {
-			color = preset.Value
+		if preset.value == accent {
+			color = preset.value
 			break
 		}
 	}
@@ -109,7 +153,7 @@ func parseHexByte(pair string) int {
 
 func isAccentPreset(value string) bool {
 	for _, preset := range accentPresets {
-		if preset.Value == value {
+		if preset.value == value {
 			return true
 		}
 	}
@@ -123,12 +167,17 @@ type ZoomPreset struct {
 	Label string `json:"label"`
 }
 
+type zoomPresetDef struct {
+	value    int
+	labelKey i18n.Key
+}
+
 // zoomPresets 是 macOS / Linux 的缩放档位白名单（90% / 100% / 110% / 120%）。
-var zoomPresets = []ZoomPreset{
-	{Value: 90, Label: "高效"},
-	{Value: 100, Label: "标准"},
-	{Value: 110, Label: "舒适"},
-	{Value: 120, Label: "关怀"},
+var zoomPresets = []zoomPresetDef{
+	{value: 90, labelKey: i18n.KeySettingsZoom90},
+	{value: 100, labelKey: i18n.KeySettingsZoom100},
+	{value: 110, labelKey: i18n.KeySettingsZoom110},
+	{value: 120, labelKey: i18n.KeySettingsZoom120},
 }
 
 // windowsZoomPresets 是 Windows 端的缩放档位白名单（移除 90%，仅保留 100% / 110% / 120%）。
@@ -139,31 +188,45 @@ var zoomPresets = []ZoomPreset{
 //     （上游议题 wailsapp/wails#4590，WebView2 原生 PutZoomFactor(< 1.0) 会破坏 Win32 WM_NCHITTEST 边缘缩放热区）；
 //   - 若前端改用根元素 CSS zoom 绕行，又会导致 @greypan/web-ui 的 select/tooltip 等浮层坐标二次缩放错位与 100dvh 底部留白。
 //   - 因此产品决策在 Windows 端移除 90% 档位，仅提供原生完全支持的 100% / 110% / 120%；macOS 与 Linux 保持 4 档不变。
-var windowsZoomPresets = []ZoomPreset{
-	{Value: 100, Label: "标准"},
-	{Value: 110, Label: "舒适"},
-	{Value: 120, Label: "关怀"},
+var windowsZoomPresets = []zoomPresetDef{
+	{value: 100, labelKey: i18n.KeySettingsZoom100},
+	{value: 110, labelKey: i18n.KeySettingsZoom110},
+	{value: 120, labelKey: i18n.KeySettingsZoom120},
 }
 
 // defaultZoom 是标准档：缺省、非法值与「默认缩放」命令都落到它。
 const defaultZoom = 100
 
-func zoomPresetsSliceForOS(goos string) []ZoomPreset {
+func zoomPresetsSliceForOS(goos string) []zoomPresetDef {
 	if goos == "windows" {
 		return windowsZoomPresets
 	}
 	return zoomPresets
 }
 
-// ZoomPresets 返回当前平台缩放档位的副本，调用方改写返回值不影响包内状态。
+// ZoomPresets 返回默认中文标签的当前平台缩放档位副本，保持兼容。
 func ZoomPresets() []ZoomPreset {
 	return zoomPresetsForOS(runtime.GOOS)
 }
 
+// ZoomPresetsForLocale 返回按指定语种本地化后的当前平台缩放档位副本。
+func ZoomPresetsForLocale(locale i18n.Locale) []ZoomPreset {
+	return zoomPresetsForOSAndLocale(runtime.GOOS, locale)
+}
+
 func zoomPresetsForOS(goos string) []ZoomPreset {
+	return zoomPresetsForOSAndLocale(goos, i18n.ZhCN)
+}
+
+func zoomPresetsForOSAndLocale(goos string, locale i18n.Locale) []ZoomPreset {
 	src := zoomPresetsSliceForOS(goos)
 	presets := make([]ZoomPreset, len(src))
-	copy(presets, src)
+	for i, def := range src {
+		presets[i] = ZoomPreset{
+			Value: def.value,
+			Label: i18n.T(locale, def.labelKey),
+		}
+	}
 	return presets
 }
 
@@ -173,7 +236,7 @@ func isZoomPreset(value int) bool {
 
 func isZoomPresetForOS(value int, goos string) bool {
 	for _, preset := range zoomPresetsSliceForOS(goos) {
-		if preset.Value == value {
+		if preset.value == value {
 			return true
 		}
 	}
@@ -198,13 +261,13 @@ func nextZoomForOS(current int, delta int, goos string) int {
 	if index >= len(list) {
 		index = len(list) - 1
 	}
-	return list[index].Value
+	return list[index].value
 }
 
 // zoomPresetIndexForOS 返回档位在给定白名单里的下标，不在白名单内时返回 -1。
-func zoomPresetIndexForOS(value int, list []ZoomPreset) int {
+func zoomPresetIndexForOS(value int, list []zoomPresetDef) int {
 	for i, preset := range list {
-		if preset.Value == value {
+		if preset.value == value {
 			return i
 		}
 	}
@@ -221,6 +284,7 @@ func isAppearance(value Appearance) bool {
 
 // Settings 是应用设置的持久化形态。字段名即设置文件的 key，改名等于换 schema。
 type Settings struct {
+	Locale                Locale     `json:"locale"`
 	Appearance            Appearance `json:"appearance"`
 	Accent                string     `json:"accent"`
 	ReducedMotion         bool       `json:"reducedMotion"`
@@ -232,6 +296,7 @@ type Settings struct {
 // Defaults 返回首次启动（或设置损坏）时的取值。
 func Defaults() Settings {
 	return Settings{
+		Locale:     LocaleSystem,
 		Appearance: AppearanceSystem,
 		Accent:     defaultAccent,
 		Zoom:       defaultZoom,
@@ -240,22 +305,34 @@ func Defaults() Settings {
 
 // normalize 把任意来源的取值收敛进白名单，返回被修正的字段说明。
 // 逐字段修正是有意的：一个字段被手改成非法值，不该连带清掉其他有效设置。
-func (s Settings) normalize() (Settings, []string) {
+func (s Settings) normalize() (Settings, i18n.Locale, []string) {
 	var warnings []string
+	var invalidLocale string
+	// 空字符串是旧版设置文件缺少 locale 键时的零值：静默补齐为 system，不报警告。
+	if s.Locale == "" {
+		s.Locale = LocaleSystem
+	} else if !isLocale(s.Locale) {
+		invalidLocale = string(s.Locale)
+		s.Locale = LocaleSystem
+	}
+	resolved := ResolveLocale(s.Locale)
+	if invalidLocale != "" {
+		warnings = append(warnings, i18n.Tf(resolved, i18n.KeySettingsWarnLocale, invalidLocale, LocaleSystem))
+	}
 	if !isAppearance(s.Appearance) {
-		warnings = append(warnings, fmt.Sprintf("外观设置 %q 不在允许范围内，已回落到 %s", s.Appearance, AppearanceSystem))
+		warnings = append(warnings, i18n.Tf(resolved, i18n.KeySettingsWarnAppearance, s.Appearance, AppearanceSystem))
 		s.Appearance = AppearanceSystem
 	}
 	if !isAccentPreset(s.Accent) {
-		warnings = append(warnings, fmt.Sprintf("强调色 %q 不在色板内，已回落到默认色", s.Accent))
+		warnings = append(warnings, i18n.Tf(resolved, i18n.KeySettingsWarnAccent, s.Accent))
 		s.Accent = defaultAccent
 	}
 	// 0 是设置文件里没有 zoom 键时的零值：按缺省档补齐，不当成用户改坏的值报警告。
 	if s.Zoom == 0 {
 		s.Zoom = defaultZoom
 	} else if !isZoomPreset(s.Zoom) {
-		warnings = append(warnings, fmt.Sprintf("界面缩放 %d%% 不在档位内，已回落到 %d%%", s.Zoom, defaultZoom))
+		warnings = append(warnings, i18n.Tf(resolved, i18n.KeySettingsWarnZoom, s.Zoom, defaultZoom))
 		s.Zoom = defaultZoom
 	}
-	return s, warnings
+	return s, resolved, warnings
 }

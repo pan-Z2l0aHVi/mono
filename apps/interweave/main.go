@@ -16,6 +16,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/events"
 	"github.com/wailsapp/wails/v3/pkg/services/dock"
 
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/i18n"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library"
 	coreLibrary "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/core"
 	libraryService "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service"
@@ -106,7 +107,11 @@ func windowsSnapLayoutsDisabled() bool {
 // appDescription 是原生关于面板里 Description 一栏。原生面板只显示 Name / Description / Icon，
 // 版本号没有自己的字段，只能拼进 Description。
 func appDescription(version string) string {
-	return fmt.Sprintf("Interweave %s 桌面应用", version)
+	return appDescriptionForLocale(version, i18n.ZhCN)
+}
+
+func appDescriptionForLocale(version string, locale i18n.Locale) string {
+	return i18n.Tf(locale, i18n.KeyAppDescription, version)
 }
 
 // dataDir 返回应用数据目录，并在需要时创建。
@@ -288,7 +293,7 @@ func run() error {
 			},
 		),
 	)
-	sourceService := libraryService.NewSourceService(coreLib, mediaURLs)
+	sourceService := libraryService.NewSourceService(coreLib, mediaURLs, libraryService.WithLocaleProvider(settingsService.ResolvedLocale))
 	tagService := libraryService.NewTagService(coreLib, mediaURLs)
 	mapService := libraryService.NewMapService(coreLib, mediaURLs)
 	osService := nativeService.NewOSService(
@@ -318,7 +323,7 @@ func run() error {
 	app := application.New(application.Options{
 		Name: "Interweave",
 		// 原生关于面板没有版本字段，版本拼进 Description。
-		Description: appDescription(version),
+		Description: appDescriptionForLocale(version, settingsService.ResolvedLocale()),
 		Services:    services,
 		Assets: application.AssetOptions{
 			Handler:    application.AssetFileServerFS(assets),
@@ -343,7 +348,7 @@ func run() error {
 	windows := newMainWindowController(app, mainWindowOptions())
 	windowController.Store(windows)
 	quitApp := func() { dockPresence.quitAfterDrain(app.Quit) }
-	host := &wailsDesktopHost{app: app, windows: windows, osService: osService, presence: dockPresence, quit: quitApp}
+	host := &wailsDesktopHost{app: app, windows: windows, osService: osService, locale: settingsService.ResolvedLocale, presence: dockPresence, quit: quitApp}
 
 	updaterCacheDir, err := updater.DefaultCacheDir()
 	if err != nil {
@@ -365,6 +370,7 @@ func run() error {
 		Installer:    updater.NewPlatformInstaller(),
 		OpenExternal: osService.OpenExternal,
 		QuitApp:      quitApp,
+		Locale:       settingsService.ResolvedLocale,
 	})
 	go updaterCtrl.CleanupStaleCache()
 
@@ -434,7 +440,9 @@ func run() error {
 	// 避免后台线程持有 trayController.mu 等待主线程而主线程反向等待同一把锁的死锁。
 	trayController := newSystemTrayController(
 		settingsService.MinimizeToTrayOnCloseEnabled,
-		func() trayHandle { return setupSystemTray(app, windows, desktopShell.PresentWindow, quitApp) },
+		func() trayHandle {
+			return setupSystemTray(app, windows, settingsService.ResolvedLocale, desktopShell.PresentWindow, quitApp)
+		},
 		func(handle trayHandle) { application.InvokeSync(handle.Destroy) },
 	)
 	trayController.Sync()
@@ -451,6 +459,7 @@ func run() error {
 	menuService.SetTreeProvider(func() []menucontract.MenuItem {
 		return nativeMenu.Snapshot(nativeMenu.State{
 			Disabled: menuService.IsDisabled,
+			Locale:   settingsService.ResolvedLocale(),
 		}, runtime.GOOS)
 	})
 	menuService.SetInvokeHandler(func(command menucontract.Command, role string) {
@@ -475,9 +484,16 @@ func run() error {
 	})
 
 	desktopShell.SyncMenu()
+	lastMenuLocale := settingsService.ResolvedLocale()
 	settingsService.OnChange(func(settings.Settings) {
 		application.InvokeAsync(func() {
 			trayController.Sync()
+			currentLocale := settingsService.ResolvedLocale()
+			if currentLocale != lastMenuLocale {
+				lastMenuLocale = currentLocale
+				trayController.RefreshLocale(currentLocale)
+				desktopShell.ReinstallMenu()
+			}
 			// 无窗口状态都靠托盘恢复；用户关掉托盘开关时不能再留一个无入口的空壳。
 			if !settingsService.MinimizeToTrayOnCloseEnabled() {
 				if windows.IsLightMode() {

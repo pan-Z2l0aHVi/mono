@@ -6,6 +6,7 @@ import { computed, onMounted, onScopeDispose, watch } from 'vue'
 
 import AppLayout from '@/components/AppLayout.vue'
 import { useStartupRevealSuppression } from '@/composables/useStartupRevealSuppression'
+import { applyLocale, localeReady } from '@/i18n'
 import { hasWailsRuntime } from '@/services/runtime'
 import { createSettingsRuntime } from '@/services/settings'
 import { onAccentFor, useSettingsStore } from '@/stores/settings'
@@ -19,9 +20,24 @@ void settings.load(settingsRuntime)
 const stopSettingsChanges = settingsRuntime.onChanged(snapshot => settings.applySnapshot(snapshot))
 onScopeDispose(stopSettingsChanges)
 
+// 跟随 Go 下发的生效语种加载并提交 catalog、同步 document.documentElement.lang。
+// 启动期等首个快照到达并完成对应 catalog 提交后，启动层才退场，避免首屏先闪中文再切英文。
+watch(
+  () => [settings.loaded, settings.error, settings.resolvedLocale] as const,
+  ([loaded, error, resolvedLocale]) => {
+    if (!loaded && error === '') return
+    void applyLocale(resolvedLocale).catch(cause => {
+      console.error('[i18n] failed to apply locale:', cause)
+    })
+  },
+  { immediate: true }
+)
+
 // 启动层退场与启动期揭示压制都由 useStartupRevealSuppression 编排；绑定的
 // 「存在/移除」契约与摘除条件见它的 docblock。
-const { suppressed } = useStartupRevealSuppression(() => settings.loaded)
+const { suppressed } = useStartupRevealSuppression(
+  () => (settings.loaded || settings.error !== '') && localeReady.value
+)
 
 // 整页 scrollbar 接管的是 document 的滚动元素，不是某个 DOM 容器，所以没有可渲染的宿主元素，
 // 只能直接初始化 body。资源库列表的 virtua WindowVirtualizer 读的是 document.scrollingElement

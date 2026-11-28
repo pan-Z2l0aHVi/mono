@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/i18n"
 	"sync/atomic"
 )
 
@@ -44,20 +46,24 @@ type UIEvent struct {
 
 // UISnapshot 是传给原生弹窗（macOS NSPanel / Windows TaskDialogIndirect）的不可变渲染快照。
 type UISnapshot struct {
-	SessionID        uint64
-	State            State
-	Title            string
-	Message          string
-	CurrentVersion   string
-	TargetVersion    string
-	ReleaseNotes     string
-	ReleaseURL       string
-	DownloadedBytes  int64
-	TotalBytes       int64
-	ProgressPercent  int // 0..100
-	Indeterminate    bool
-	ErrorMessage     string
-	CanOpenDownloads bool
+	SessionID             uint64
+	State                 State
+	Title                 string
+	Message               string
+	CurrentVersion        string
+	TargetVersion         string
+	ReleaseNotes          string
+	ReleaseURL            string
+	DownloadedBytes       int64
+	TotalBytes            int64
+	ProgressPercent       int // 0..100
+	Indeterminate         bool
+	ErrorMessage          string
+	CanOpenDownloads      bool
+	WindowTitle           string
+	PrimaryButtonLabel    string
+	SecondaryButtonLabel  string
+	ReleaseNotesLinkLabel string
 }
 
 // UIAdapter 抽象平台原生更新弹窗。所有渲染调用都由状态机通过不可变快照驱动，
@@ -124,6 +130,7 @@ type ControllerConfig struct {
 	Installer      Installer
 	OpenExternal   func(ctx context.Context, targetURL string) error
 	QuitApp        func()
+	Locale         func() i18n.Locale
 }
 
 type stagedPackage struct {
@@ -146,6 +153,7 @@ type Controller struct {
 	installer      Installer
 	openExternal   func(ctx context.Context, targetURL string) error
 	quitApp        func()
+	localeFn       func() i18n.Locale
 
 	mu                 sync.Mutex
 	state              State
@@ -179,6 +187,7 @@ func NewController(cfg ControllerConfig) *Controller {
 		installer:      cfg.Installer,
 		openExternal:   cfg.OpenExternal,
 		quitApp:        cfg.QuitApp,
+		localeFn:       cfg.Locale,
 		state:          StateIdle,
 		eventCh:        make(chan UIEvent, 32),
 		stopCh:         make(chan struct{}),
@@ -254,8 +263,8 @@ func (c *Controller) TriggerCheck() {
 	snap := UISnapshot{
 		SessionID:      sid,
 		State:          StateChecking,
-		Title:          "正在检查更新…",
-		Message:        fmt.Sprintf("当前版本 v%s", c.currentVersion.String()),
+		Title:          i18n.T(c.locale(), i18n.KeyUpdaterCheckingTitle),
+		Message:        i18n.Tf(c.locale(), i18n.KeyUpdaterCheckingMessage, c.currentVersion.String()),
 		CurrentVersion: c.currentVersion.String(),
 		Indeterminate:  true,
 	}
@@ -267,7 +276,7 @@ func (c *Controller) TriggerCheck() {
 
 func (c *Controller) runCheck(ctx context.Context, sid uint64) {
 	if c.fetcher == nil {
-		c.failSession(sid, "更新服务未初始化", c.releasesURL)
+		c.failSession(sid, i18n.T(c.locale(), i18n.KeyUpdaterErrNotInitialized), c.releasesURL)
 		return
 	}
 	info, err := c.fetcher.FetchLatestStable(ctx)
@@ -275,7 +284,7 @@ func (c *Controller) runCheck(ctx context.Context, sid uint64) {
 		if errors.Is(err, context.Canceled) {
 			return
 		}
-		c.failSession(sid, err.Error(), c.releasesURL)
+		c.failSession(sid, c.localizeError(err), c.releasesURL)
 		return
 	}
 
@@ -292,8 +301,8 @@ func (c *Controller) runCheck(ctx context.Context, sid uint64) {
 		snap := UISnapshot{
 			SessionID:      sid,
 			State:          StateUpToDate,
-			Title:          "Interweave 已是最新版本",
-			Message:        fmt.Sprintf("当前版本 v%s 已是最新正式版。", c.currentVersion.String()),
+			Title:          i18n.T(c.locale(), i18n.KeyUpdaterUpToDateTitle),
+			Message:        i18n.Tf(c.locale(), i18n.KeyUpdaterUpToDateMessage, c.currentVersion.String()),
 			CurrentVersion: c.currentVersion.String(),
 			TargetVersion:  info.Version.String(),
 			ReleaseURL:     c.releasePageURL(info),
@@ -307,13 +316,13 @@ func (c *Controller) runCheck(ctx context.Context, sid uint64) {
 	c.activeRelease = info
 	notes := CleanReleaseNotes(info.Body)
 	if notes == "" {
-		notes = "本次更新包含稳定性改进与问题修复。"
+		notes = i18n.T(c.locale(), i18n.KeyUpdaterDefaultNotes)
 	}
 	snap := UISnapshot{
 		SessionID:      sid,
 		State:          StateAvailable,
-		Title:          fmt.Sprintf("发现新版本 Interweave v%s", info.Version.String()),
-		Message:        fmt.Sprintf("当前版本 v%s，新版本 v%s 已可供安装。", c.currentVersion.String(), info.Version.String()),
+		Title:          i18n.Tf(c.locale(), i18n.KeyUpdaterAvailableTitle, info.Version.String()),
+		Message:        c.availableMessage(info.Version.String()),
 		CurrentVersion: c.currentVersion.String(),
 		TargetVersion:  info.Version.String(),
 		ReleaseNotes:   notes,
@@ -354,7 +363,7 @@ func (c *Controller) handleUIEvent(ev UIEvent) {
 			return
 		}
 		if !c.isProduction {
-			c.failSession(sid, "当前为开发态构建，不支持原地替换更新，请通过源码重新构建。", c.releasePageURL(release))
+			c.failSession(sid, i18n.T(c.locale(), i18n.KeyUpdaterErrDevBuild), c.releasePageURL(release))
 			return
 		}
 		c.startDownload(sid, release)
@@ -403,8 +412,8 @@ func (c *Controller) startDownload(sid uint64, release *ReleaseInfo) {
 	snap := UISnapshot{
 		SessionID:      sid,
 		State:          StateDownloading,
-		Title:          fmt.Sprintf("正在下载 Interweave v%s…", release.Version.String()),
-		Message:        formatDownloadProgress(0, release.AssetSize),
+		Title:          i18n.Tf(c.locale(), i18n.KeyUpdaterDownloadingTitle, release.Version.String()),
+		Message:        formatDownloadProgressForLocale(c.locale(), 0, release.AssetSize),
 		CurrentVersion: c.currentVersion.String(),
 		TargetVersion:  release.Version.String(),
 		ReleaseURL:     c.releasePageURL(release),
@@ -433,8 +442,8 @@ func (c *Controller) startDownload(sid uint64, release *ReleaseInfo) {
 			progressSnap := UISnapshot{
 				SessionID:       sid,
 				State:           StateDownloading,
-				Title:           fmt.Sprintf("正在下载 Interweave v%s…", release.Version.String()),
-				Message:         formatDownloadProgress(p.Downloaded, p.Total),
+				Title:           i18n.Tf(c.locale(), i18n.KeyUpdaterDownloadingTitle, release.Version.String()),
+				Message:         formatDownloadProgressForLocale(c.locale(), p.Downloaded, p.Total),
 				CurrentVersion:  c.currentVersion.String(),
 				TargetVersion:   release.Version.String(),
 				ReleaseURL:      c.releasePageURL(release),
@@ -450,7 +459,7 @@ func (c *Controller) startDownload(sid uint64, release *ReleaseInfo) {
 			if errors.Is(err, context.Canceled) {
 				return
 			}
-			c.failSession(sid, err.Error(), c.releasePageURL(release))
+			c.failSession(sid, c.localizeError(err), c.releasePageURL(release))
 			return
 		}
 
@@ -460,7 +469,7 @@ func (c *Controller) startDownload(sid uint64, release *ReleaseInfo) {
 				if errors.Is(err, context.Canceled) {
 					return
 				}
-				c.failSession(sid, fmt.Sprintf("校验安装包内容失败: %v", err), c.releasePageURL(release))
+				c.failSession(sid, i18n.Tf(c.locale(), i18n.KeyUpdaterErrVerifyFailed, err), c.releasePageURL(release))
 				return
 			}
 		}
@@ -494,7 +503,7 @@ func (c *Controller) startInstall(sid uint64) {
 	if !c.isProduction {
 		rel := c.staged.release
 		c.mu.Unlock()
-		c.failSession(sid, "当前为开发态构建，不支持原地替换更新，请通过源码重新构建。", c.releasePageURL(rel))
+		c.failSession(sid, i18n.T(c.locale(), i18n.KeyUpdaterErrDevBuild), c.releasePageURL(rel))
 		return
 	}
 	staged := *c.staged
@@ -502,8 +511,8 @@ func (c *Controller) startInstall(sid uint64) {
 	snap := UISnapshot{
 		SessionID:      sid,
 		State:          StateInstalling,
-		Title:          "正在准备安装更新…",
-		Message:        "请稍候，如弹出系统管理员授权框请确认以完成替换。",
+		Title:          i18n.T(c.locale(), i18n.KeyUpdaterInstallingTitle),
+		Message:        i18n.T(c.locale(), i18n.KeyUpdaterInstallingMessage),
 		CurrentVersion: c.currentVersion.String(),
 		TargetVersion:  staged.release.Version.String(),
 		ReleaseURL:     c.releasePageURL(staged.release),
@@ -526,19 +535,19 @@ func (c *Controller) startInstall(sid uint64) {
 		}
 
 		if c.installer == nil {
-			c.failSession(sid, "当前平台不支持原地自动安装，请前往发布页手动下载。", c.releasePageURL(staged.release))
+			c.failSession(sid, i18n.T(c.locale(), i18n.KeyUpdaterErrUnsupportedPlatform), c.releasePageURL(staged.release))
 			return
 		}
 
 		// 先判物理只读，再判权限不足。
 		status, reason, err := c.installer.CheckTargetWritable()
 		if err != nil {
-			c.failSession(sid, fmt.Sprintf("检查安装目录权限失败: %v", err), c.releasePageURL(staged.release))
+			c.failSession(sid, i18n.Tf(c.locale(), i18n.KeyUpdaterErrCheckPermFailed, err), c.releasePageURL(staged.release))
 			return
 		}
 		if status == TargetReadOnly {
 			_ = c.installer.OpenDownloadedPackage(context.Background(), staged.filePath)
-			msg := "当前从只读卷或隔离路径运行，无法原地替换。已为您打开下载好的安装包，请手动完成安装。"
+			msg := i18n.T(c.locale(), i18n.KeyUpdaterErrReadOnlyTarget)
 			if reason != "" {
 				msg = fmt.Sprintf("%s（%s）", msg, reason)
 			}
@@ -573,7 +582,7 @@ func (c *Controller) startInstall(sid uint64) {
 				return
 			}
 			c.updatingInProgress.Store(false)
-			c.failSession(sid, fmt.Sprintf("安装更新失败: %v", err), c.releasePageURL(staged.release))
+			c.failSession(sid, i18n.Tf(c.locale(), i18n.KeyUpdaterErrInstallFailed, err), c.releasePageURL(staged.release))
 		}
 	}()
 }
@@ -589,7 +598,7 @@ func (c *Controller) failSession(sid uint64, msg string, releaseURL string) {
 	snap := UISnapshot{
 		SessionID:        sid,
 		State:            StateError,
-		Title:            "更新失败",
+		Title:            i18n.T(c.locale(), i18n.KeyUpdaterErrorTitle),
 		Message:          msg,
 		ErrorMessage:     msg,
 		CurrentVersion:   c.currentVersion.String(),
@@ -604,8 +613,8 @@ func (c *Controller) buildReadySnapshotLocked(sid uint64, release *ReleaseInfo) 
 	return UISnapshot{
 		SessionID:      sid,
 		State:          StateReadyToInstall,
-		Title:          fmt.Sprintf("Interweave v%s 已准备就绪", release.Version.String()),
-		Message:        "安装包已通过完整性校验，重启后即可使用新版本。",
+		Title:          i18n.Tf(c.locale(), i18n.KeyUpdaterReadyTitle, release.Version.String()),
+		Message:        i18n.T(c.locale(), i18n.KeyUpdaterReadyMessage),
 		CurrentVersion: c.currentVersion.String(),
 		TargetVersion:  release.Version.String(),
 		ReleaseURL:     c.releasePageURL(release),
@@ -619,9 +628,64 @@ func (c *Controller) releasePageURL(info *ReleaseInfo) string {
 	return c.releasesURL
 }
 
+func (c *Controller) locale() i18n.Locale {
+	if c.localeFn != nil {
+		if loc := c.localeFn(); loc != "" {
+			return loc
+		}
+	}
+	return i18n.ZhCN
+}
+
+func (c *Controller) localizeError(err error) string {
+	loc := c.locale()
+	switch {
+	case errors.Is(err, ErrRateLimited):
+		return i18n.T(loc, i18n.KeyUpdaterErrRateLimited)
+	case errors.Is(err, ErrNoReleaseFound):
+		return i18n.T(loc, i18n.KeyUpdaterErrNoReleaseFound)
+	case errors.Is(err, ErrIncompleteRelease):
+		return i18n.T(loc, i18n.KeyUpdaterErrIncompleteRelease)
+	case errors.Is(err, ErrInsufficientDiskSpace):
+		return i18n.T(loc, i18n.KeyUpdaterErrInsufficientDisk)
+	case errors.Is(err, ErrAuthCanceled):
+		return i18n.T(loc, i18n.KeyUpdaterErrAuthCanceled)
+	default:
+		return err.Error()
+	}
+}
+
+func (c *Controller) decorateSnapshot(snap UISnapshot) UISnapshot {
+	loc := c.locale()
+	if snap.WindowTitle == "" {
+		snap.WindowTitle = i18n.T(loc, i18n.KeyUpdaterWindowTitle)
+	}
+	if snap.ReleaseNotesLinkLabel == "" {
+		snap.ReleaseNotesLinkLabel = i18n.T(loc, i18n.KeyUpdaterLinkFullNotes)
+	}
+	switch snap.State {
+	case StateChecking, StateDownloading, StateInstalling:
+		snap.PrimaryButtonLabel = i18n.T(loc, i18n.KeyUpdaterBtnCancel)
+	case StateUpToDate:
+		snap.PrimaryButtonLabel = i18n.T(loc, i18n.KeyUpdaterBtnOK)
+	case StateAvailable:
+		snap.PrimaryButtonLabel = i18n.T(loc, i18n.KeyUpdaterBtnInstallUpdate)
+		snap.SecondaryButtonLabel = i18n.T(loc, i18n.KeyUpdaterBtnLater)
+	case StateReadyToInstall:
+		snap.PrimaryButtonLabel = i18n.T(loc, i18n.KeyUpdaterBtnRestartAndInstall)
+		snap.SecondaryButtonLabel = i18n.T(loc, i18n.KeyUpdaterBtnLater)
+	case StateError:
+		snap.PrimaryButtonLabel = i18n.T(loc, i18n.KeyUpdaterBtnClose)
+		if snap.CanOpenDownloads {
+			snap.SecondaryButtonLabel = i18n.T(loc, i18n.KeyUpdaterBtnOpenDownloads)
+		}
+	}
+	return snap
+}
+
 func (c *Controller) render(snap UISnapshot) {
 	if c.ui != nil {
-		c.ui.Render(snap)
+		c.ui.Render(c.decorateSnapshot(snap))
 	}
 }
 
@@ -680,15 +744,27 @@ func (c *Controller) State() State {
 	return c.state
 }
 
+func (c *Controller) availableMessage(targetVersion string) string {
+	loc := c.locale()
+	if loc == i18n.En {
+		return i18n.Tf(loc, i18n.KeyUpdaterAvailableMessage, targetVersion, c.currentVersion.String())
+	}
+	return i18n.Tf(loc, i18n.KeyUpdaterAvailableMessage, c.currentVersion.String(), targetVersion)
+}
+
 func formatDownloadProgress(downloaded, total int64) string {
+	return formatDownloadProgressForLocale(i18n.ZhCN, downloaded, total)
+}
+
+func formatDownloadProgressForLocale(locale i18n.Locale, downloaded, total int64) string {
 	if total <= 0 {
-		return fmt.Sprintf("已下载 %s…", formatBytes(downloaded))
+		return i18n.Tf(locale, i18n.KeyUpdaterDownloadProgressUnknown, formatBytes(downloaded))
 	}
 	pct := int((downloaded * 100) / total)
 	if pct > 100 {
 		pct = 100
 	}
-	return fmt.Sprintf("已下载 %s / %s（%d%%）", formatBytes(downloaded), formatBytes(total), pct)
+	return i18n.Tf(locale, i18n.KeyUpdaterDownloadProgressKnown, formatBytes(downloaded), formatBytes(total), pct)
 }
 
 func formatBytes(n int64) string {

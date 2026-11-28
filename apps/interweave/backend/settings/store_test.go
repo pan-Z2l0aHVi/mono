@@ -33,6 +33,7 @@ func TestLoadWithoutFileReturnsDefaults(t *testing.T) {
 func TestSaveThenLoadRoundTrips(t *testing.T) {
 	store, path := newTestStore(t)
 	want := Settings{
+		Locale:                LocaleSystem,
 		Appearance:            AppearanceDark,
 		Accent:                "#f54096",
 		ReducedMotion:         true,

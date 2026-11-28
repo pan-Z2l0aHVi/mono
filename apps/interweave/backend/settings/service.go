@@ -2,9 +2,10 @@ package settings
 
 import (
 	"context"
-	"fmt"
 	"log"
 	"sync"
+
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/i18n"
 )
 
 // SettingsChangedEventName 是设置变更的推送事件。载荷是变更后的全量快照：
@@ -16,6 +17,7 @@ const SettingsChangedEventName = "settings:changed"
 // 用指针而不是零值判据，是因为 setReducedMotion(false) 与「没提这个字段」必须区分开——
 // 布尔零值与不传值无法用值本身表达。
 type SettingsPatch struct {
+	Locale                *Locale     `json:"locale"`
 	Appearance            *Appearance `json:"appearance"`
 	Accent                *string     `json:"accent"`
 	ReducedMotion         *bool       `json:"reducedMotion"`
@@ -26,10 +28,12 @@ type SettingsPatch struct {
 // Snapshot 是发给前端的全量设置视图：用户选项加上渲染所需的派生事实。
 // AccentPresets 与 ZoomPresets 一并下发，前端只渲染不校验；新增色板或档位不必改前端。
 type Snapshot struct {
-	Appearance            Appearance `json:"appearance"`
-	Accent                string     `json:"accent"`
-	ReducedMotion         bool       `json:"reducedMotion"`
-	MinimizeToTrayOnClose bool       `json:"minimizeToTrayOnClose"`
+	Locale                Locale         `json:"locale"`
+	ResolvedLocale        ResolvedLocale `json:"resolvedLocale"`
+	Appearance            Appearance     `json:"appearance"`
+	Accent                string         `json:"accent"`
+	ReducedMotion         bool           `json:"reducedMotion"`
+	MinimizeToTrayOnClose bool           `json:"minimizeToTrayOnClose"`
 	// Zoom 是界面缩放百分比，取值来自 ZoomPresets。
 	Zoom int `json:"zoom"`
 	// Warnings 是启动期累积、尚未送达界面的一次性提示（设置文件损坏、字段被修正等）。
@@ -37,6 +41,7 @@ type Snapshot struct {
 	Warnings    []string       `json:"warnings"`
 	Presets     []AccentPreset `json:"presets"`
 	Appearances []Appearance   `json:"appearances"`
+	Locales     []Locale       `json:"locales"`
 	// ZoomPresets 是缩放的档位白名单，顺序即 slider 刻度顺序。
 	ZoomPresets []ZoomPreset `json:"zoomPresets"`
 }
@@ -48,23 +53,28 @@ type ChangeListener func(Settings)
 // Service 是设置的 Wails 外观：读快照、合并写入、成功后推送快照。
 // 它是 settings 模块里唯一注册为 Wails Service 的类型。
 type Service struct {
-	mu        sync.Mutex
-	settings  Settings
-	pending   []string
-	store     *Store
-	listeners map[uint]ChangeListener
-	nextID    uint
+	mu             sync.Mutex
+	settings       Settings
+	resolvedLocale i18n.Locale
+	pending        []string
+	store          *Store
+	listeners      map[uint]ChangeListener
+	nextID         uint
 	// emit 是事件出口，晚绑定：main.go 在 window 就绪后接线。
 	emit func(Snapshot)
 }
 
 // NewService 用已加载的设置组装外观。pending 是启动期累积的一次性警告。
 func NewService(store *Store, initial Settings, pending []string) *Service {
+	if initial.Locale == "" || !isLocale(initial.Locale) {
+		initial.Locale = LocaleSystem
+	}
 	return &Service{
-		settings:  initial,
-		pending:   pending,
-		store:     store,
-		listeners: make(map[uint]ChangeListener),
+		settings:       initial,
+		resolvedLocale: ResolveLocale(initial.Locale),
+		pending:        pending,
+		store:          store,
+		listeners:      make(map[uint]ChangeListener),
 	}
 }
 
@@ -106,6 +116,9 @@ func (s *Service) GetSettings(ctx context.Context) Snapshot {
 // 保存失败时内存状态回滚到保存前的值，并把原因返回给调用方。
 func (s *Service) UpdateSettings(ctx context.Context, patch SettingsPatch) (Snapshot, error) {
 	return s.update(func(current Settings) Settings {
+		if patch.Locale != nil {
+			current.Locale = *patch.Locale
+		}
 		if patch.Appearance != nil {
 			current.Appearance = *patch.Appearance
 		}
@@ -132,18 +145,20 @@ func (s *Service) update(apply func(Settings) Settings) (Snapshot, error) {
 
 	next := apply(s.settings)
 
-	normalized, warnings := next.normalize()
+	normalized, nextResolved, warnings := next.normalize()
 	for _, warning := range warnings {
 		log.Printf("interweave: settings rejected part of an update: %s", warning)
 	}
 	if err := s.store.Save(normalized); err != nil {
+		resolved := s.resolvedLocale
 		snapshot := s.snapshotLocked(false)
 		s.mu.Unlock()
-		return snapshot, fmt.Errorf("保存设置失败：%w", err)
+		return snapshot, i18n.Errorf(resolved, i18n.KeySettingsErrSaveFailed, err)
 	}
 
-	changed := normalized != s.settings
+	changed := normalized != s.settings || nextResolved != s.resolvedLocale
 	s.settings = normalized
+	s.resolvedLocale = nextResolved
 	if !changed {
 		snapshot := s.snapshotLocked(false)
 		s.mu.Unlock()
@@ -176,6 +191,15 @@ func (s *Service) MinimizeToTrayOnCloseEnabled() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.settings.MinimizeToTrayOnClose
+}
+
+// ResolvedLocale 返回当前生效语种，供原生菜单、托盘、更新器与后端错误边界读取。
+//
+//wails:ignore
+func (s *Service) ResolvedLocale() i18n.Locale {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.resolvedLocale
 }
 
 // ZoomIn 把界面缩放调大一档并落盘；已在最大档时不变。
@@ -215,15 +239,19 @@ func (s *Service) snapshotLocked(consumeWarnings bool) Snapshot {
 	if warnings == nil {
 		warnings = []string{}
 	}
+	resolved := s.resolvedLocale
 	return Snapshot{
+		Locale:                s.settings.Locale,
+		ResolvedLocale:        ResolvedLocale(resolved),
 		Appearance:            s.settings.Appearance,
 		Accent:                s.settings.Accent,
 		ReducedMotion:         s.settings.ReducedMotion,
 		MinimizeToTrayOnClose: s.settings.MinimizeToTrayOnClose,
 		Zoom:                  s.settings.Zoom,
 		Warnings:              warnings,
-		Presets:               AccentPresets(),
+		Presets:               AccentPresetsForLocale(resolved),
 		Appearances:           []Appearance{AppearanceLight, AppearanceDark, AppearanceSystem},
-		ZoomPresets:           ZoomPresets(),
+		Locales:               []Locale{LocaleSystem, LocaleZhCN, LocaleEn},
+		ZoomPresets:           ZoomPresetsForLocale(resolved),
 	}
 }

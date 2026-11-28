@@ -29,6 +29,7 @@ on:
       - 'packages/monorepo-kit/**'
       - 'packages/tsconfig/**'
       - 'packages/unplugin-web-components/**'
+      - 'packages/wuchale-vue/**'
   workflow_dispatch:
 
 permissions:

@@ -93,16 +93,19 @@ export interface PreviewSession {
 const DEFAULT_HIGHLIGHT_BYTE_LIMIT = 128 * 1024
 const DEFAULT_HIGHLIGHT_LINE_LIMIT = 5000
 
-const EMPTY_COPY: Record<PreviewEmptyReason, { title: string; description: string }> = {
-  'no-source': { title: '没有可预览的入口', description: '这个资源没有可用的来源。' },
-  'empty-location': { title: '链接地址为空', description: '刷新这个链接来源后才能预览。' },
-  'source-unavailable': { title: '文件已失效', description: '原路径已经不存在，找回文件后即可预览。' },
-  'media-unavailable': { title: '暂时无法预览', description: '请稍后重试，或用其他应用打开文件。' },
-  'unsupported-kind': { title: '暂不支持预览', description: '可以在系统默认应用中打开这个文件。' },
-  'embed-blocked': {
-    title: '该网页不支持内嵌预览',
-    description: '目标网站限制了在应用内嵌入显示，可在默认浏览器中直接打开。'
+function getEmptyCopy(reason: PreviewEmptyReason): { title: string; description: string } {
+  const map: Record<PreviewEmptyReason, { title: string; description: string }> = {
+    'no-source': { title: '没有可预览的入口', description: '这个资源没有可用的来源。' },
+    'empty-location': { title: '链接地址为空', description: '刷新这个链接来源后才能预览。' },
+    'source-unavailable': { title: '文件已失效', description: '原路径已经不存在，找回文件后即可预览。' },
+    'media-unavailable': { title: '暂时无法预览', description: '请稍后重试，或用其他应用打开文件。' },
+    'unsupported-kind': { title: '暂不支持预览', description: '可以在系统默认应用中打开这个文件。' },
+    'embed-blocked': {
+      title: '该网页不支持内嵌预览',
+      description: '目标网站限制了在应用内嵌入显示，可在默认浏览器中直接打开。'
+    }
   }
+  return map[reason]
 }
 
 function noticeFor(mode: 'text' | 'markdown' | 'code', truncated: boolean): string {
@@ -325,7 +328,7 @@ export function createPreviewSession(
         }
         const resolved = target.value
         if (resolved.mode === 'empty' && resolved.emptyReason) {
-          const copy = EMPTY_COPY[resolved.emptyReason]
+          const copy = getEmptyCopy(resolved.emptyReason)
           currentState.value = {
             kind: 'empty',
             reason: resolved.emptyReason,

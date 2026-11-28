@@ -9,6 +9,8 @@ export {
 export {
     AccentPreset,
     Appearance,
+    Locale,
+    ResolvedLocale,
     SettingsPatch,
     Snapshot,
     ZoomPreset
