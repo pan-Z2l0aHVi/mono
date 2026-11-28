@@ -11,7 +11,7 @@ import pageShiftSource from '../page-shift.ts?raw'
 /*
  * 整页让开（page-shift，浏览器）。
  *
- * 判据全是**关系**：四个 placement 的轴向、符号与轴单位、按打开顺序 16a → 8a → 4a 的衰减、
+ * 判据全是**关系**：四个 placement 的轴向、符号与轴单位、按打开顺序的对数曲线边际衰减、
  * 关闭中间层后剩余层重排。期望值按 `window` 现算，不锁像素也不锁视口尺寸。
  *
  * 观察面只有两样：页面上 marker 的 `getBoundingClientRect()`（几何结果）与
@@ -67,16 +67,14 @@ function axisUnit(axis: 'x' | 'y'): number {
 }
 
 /*
- * 层常量从 page-shift.ts 源码解析（`PAGE_SHIFT_BASE` / `PAGE_SHIFT_DECAY` 是模块私有的），
- * 不在测试里复述 16 与 0.5 的字面量；衰减的「叠乘」形状仍在这里表达，让「每层减半」的
- * 关系判据保持具体期望值（16a/8a/4a 的区分力依赖它）。
+ * 层常量从 page-shift.ts 源码解析（`PAGE_SHIFT_BASE` 是模块私有的），不在测试里复述字面量；
+ * 对数曲线 `base * log2(1 + n)` 的边际增量形状仍在这里表达，让各层偏移的关系判据保持具体期望值。
  */
 const PAGE_SHIFT_BASE = Number(/PAGE_SHIFT_BASE = (\d+)/.exec(pageShiftSource)![1])
-const PAGE_SHIFT_DECAY = Number(/PAGE_SHIFT_DECAY = (0\.\d+)/.exec(pageShiftSource)![1])
 
-/** 第 `depth` 层（0 起）的让开量：base·a、base/2·a…… */
+/** 第 `depth` 层（0 起）的让开量：`base * log2((depth + 2) / (depth + 1)) · a`。 */
 function layerShift(axis: 'x' | 'y', depth: number): number {
-  return PAGE_SHIFT_BASE * axisUnit(axis) * PAGE_SHIFT_DECAY ** depth
+  return PAGE_SHIFT_BASE * Math.log2((depth + 2) / (depth + 1)) * axisUnit(axis)
 }
 
 /** 前 `count` 层按打开顺序叠加的让开量。 */
@@ -236,7 +234,7 @@ describe('WebUiDrawer 整页让开（浏览器）', () => {
     { placement: 'right', axis: 'x', sign: -1 },
     { placement: 'top', axis: 'y', sign: 1 }
   ] as const)(
-    '打开后视口改变：placement=$placement 的让开量按 16a 跟随新 $axis 轴尺寸',
+    '打开后视口改变：placement=$placement 的让开量按第 1 层系数跟随新 $axis 轴尺寸',
     { timeout: HEAVY_TEST_TIMEOUT_MS },
     async ({ placement, axis, sign }) => {
       const initial = { width: window.innerWidth, height: window.innerHeight }
@@ -272,14 +270,14 @@ describe('WebUiDrawer 整页让开（浏览器）', () => {
     }
   )
 
-  it('同级两层按打开先后衰减：第 2 层让开第 1 层的一半', { timeout: HEAVY_TEST_TIMEOUT_MS }, async () => {
+  it('同级两层按打开先后对数递增：合计 10 * log2(3) · a', { timeout: HEAVY_TEST_TIMEOUT_MS }, async () => {
     const inFlow = marker('margin-left:120px')
     await pollUntil(() => inFlow.getBoundingClientRect().width > 0, 'Expected the marker to lay out')
     const rest = resting(inFlow)
 
     /*
-     * 两个同级 drawer 都开 page-shift：第 1 层 16a、第 2 层 8a，合计 24a。
-     * 若退回「每层同样多」读到 -32a，若只看栈顶读到 -8a，若沿用上一份总和读到 -16a。
+     * 两个同级 drawer 都开 page-shift：第 1 层 10a、第 2 层 ~5.85a，合计 ~15.85a。
+     * 若退回「每层同样多」读到 -20a，若只看栈顶读到 -5.85a，若沿用上一份总和读到 -10a。
      */
     const first = createDrawer('first')
     first.pageShift = true
@@ -304,10 +302,10 @@ describe('WebUiDrawer 整页让开（浏览器）', () => {
 
   /*
    * 用户实际遇到的组合：声明式嵌套 + 两层都开 page-shift。层级管理与整页让开是两套
-   * 独立机制——父层面板会被子层缩放偏移，页面则按打开顺序 16a → 8a 叠加。
+   * 独立机制——父层面板会被子层缩放偏移，页面则按打开顺序对数叠加。
    */
   it(
-    '嵌套两层都开启 page-shift：子层让开父层的一半，关闭子层回落到父层',
+    '嵌套两层都开启 page-shift：子层按对数曲线继续让开，关闭子层回落到父层',
     { timeout: HEAVY_TEST_TIMEOUT_MS },
     async () => {
       const inFlow = marker('margin-left:120px')
@@ -337,9 +335,9 @@ describe('WebUiDrawer 整页让开（浏览器）', () => {
   )
 
   /*
-   * 四层按 16a、8a、4a、2a 叠加：每多一层只补上一层的一半。合计 30a，低于收敛上限 32a。
+   * 四层按 10 * log2(1 + n) 逐层叠加：10a → ~15.85a → 20a → ~23.22a。
    */
-  it('四层按 16a、8a、4a、2a 逐层叠加', { timeout: HEAVY_TEST_TIMEOUT_MS }, async () => {
+  it('四层按 10 * log2(1 + n) 对数曲线逐层叠加', { timeout: HEAVY_TEST_TIMEOUT_MS }, async () => {
     const inFlow = marker('margin-left:120px')
     await pollUntil(() => inFlow.getBoundingClientRect().width > 0, 'Expected the marker to lay out')
     const rest = resting(inFlow)
@@ -358,8 +356,8 @@ describe('WebUiDrawer 整页让开（浏览器）', () => {
   })
 
   /*
-   * 关闭中间层后剩余层按新的打开顺序重排：第 3 层关闭前的系数是 4a，关闭后它前面的
-   * 两层不变、它自己退出，合计从 28a 落回 24a；再关第 1 层则原第 2 层顶成第 1 层（16a）。
+   * 关闭中间层后剩余层按新的打开顺序重排：3 层合计 20a，关闭中间层后剩余两层按 2 层重算（~15.85a）；
+   * 再关第 1 层则原第 3 层顶成第 1 层（10a）。
    */
   it('关闭中间层后剩余层重排：关掉的层退出，后面的层各补上一档', { timeout: HEAVY_TEST_TIMEOUT_MS }, async () => {
     const inFlow = marker('margin-left:120px')

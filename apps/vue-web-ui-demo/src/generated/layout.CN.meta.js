@@ -268,7 +268,7 @@ const meta = [
     { label: 'li', content: "拖拽时实时更新宽度（禁止过渡动画，限制在 <code>[min, max]</code> 和视口范围内）。" },
     { label: 'li', content: "释放时触发 <code>sidebar-width-change</code> 事件并携带最终像素宽度，调用方回写后宽度重新由 <code>sidebar-width</code> 属性接管。<code>pointercancel</code> 会恢复属性控制的宽度，且不触发事件。" },
     { label: 'li', content: "键盘操作（WAI-ARIA splitter 模式）：聚焦后用 ←/→ 以 16px 步进调整（Shift 加速到 64px），Home/End 跳到 min/max，每次有效按键立即以 <code>sidebar-width-change</code> 请求提交。键盘焦点只用那条垂直线标示，不画焦点环。" },
-    { label: 'li', content: "移动端抽屉始终通过其内置 <code>draggable</code> 抽屉支持拖拽关闭，并启用 <code>page-shift</code>。打开时整页朝抽屉的进场方向（向右）移动 <code>16vw</code>，拖拽期间页面不跟手，关闭后归位。" }
+    { label: 'li', content: "移动端抽屉始终通过其内置 <code>draggable</code> 抽屉支持拖拽关闭，并启用 <code>page-shift</code>。打开时整页朝抽屉的进场方向（向右）移动 <code>10vw</code>，拖拽期间页面不跟手，关闭后归位。" }
     ]
   },
   { label: 'h3', id: 'section-16', content: "行为说明" },

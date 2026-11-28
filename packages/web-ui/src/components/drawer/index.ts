@@ -205,7 +205,7 @@ export class WebUiDrawer extends LitElement {
 
   /**
    * 打开时整页朝 drawer 进场方向让开一段距离：横向 1 个轴单位 a 是 `1vw`、纵向是 `1vh`，
-   * 第 1 层让开 16a，之后每层减半，等比和收敛到 32a、不会超过。
+   * 前 n 层同向总偏移按对数曲线 `10 * log2(1 + n) · a` 递增（第 1 层 10a），不设硬上限。
    * 位移写在 `documentElement` 上：页面里的 fixed 内容会一起走，top layer 中的
    * `<dialog>`（含本 drawer 自己）不受影响。位移以 `vw` / `vh` 写在根元素上，视口宽高
    * 变化时跟着重算，不需要重新打开。

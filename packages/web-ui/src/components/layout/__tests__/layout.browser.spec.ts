@@ -395,7 +395,7 @@ describe('WebUiLayout 组件（浏览器）', () => {
       await pollUntil(() => !drawer.hasAttribute('open'), 'Expected drawer to close')
     })
 
-    // 移动端侧栏打开时整页朝右让开 16vw（placement="left" 的进场方向）；关闭后归位。
+    // 移动端侧栏打开时整页朝右让开 10vw（placement="left" 的进场方向）；关闭后归位。
     it('打开移动端 drawer 时整页让开，关闭后回到原位', { timeout: 20_000 }, async () => {
       await setViewport(MOBILE_VIEWPORT.width, MOBILE_VIEWPORT.height)
       const layout = createLayout()
@@ -412,7 +412,7 @@ describe('WebUiLayout 组件（浏览器）', () => {
       await pollUntil(() => drawer.hasAttribute('open'), 'Expected drawer to open')
       await waitForAnimationsToFinish([document.documentElement, drawer], 8_000)
 
-      const expectedShift = 16 * (window.innerWidth / 100)
+      const expectedShift = 10 * (window.innerWidth / 100)
       expect(marker.getBoundingClientRect().left - rest).toBeCloseTo(expectedShift, 1)
 
       const dialog = drawer.shadowRoot?.querySelector('dialog') as HTMLDialogElement

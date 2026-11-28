@@ -104,7 +104,7 @@ function pageMarker(): HTMLElement {
 
 /*
  * 让开量常量从 page-shift.ts 源码解析（`PAGE_SHIFT_BASE` 是模块私有的），与
- * page-shift.browser.spec.ts 同一模式：不在测试里复述 16 的字面量。本文件只需要
+ * page-shift.browser.spec.ts 同一模式：不在测试里复述字面量。本文件只需要
  * 第 1 层（depth 0 → base·a，无衰减）的让开量。
  */
 const PAGE_SHIFT_BASE = Number(/PAGE_SHIFT_BASE = (\d+)/.exec(pageShiftSource)![1])
