@@ -741,16 +741,16 @@ const meta = [
       { label: 'td', content: "<code>--wui-color-surface-segmented-track</code>" },
       { label: 'td', content: "Segmented convex variant track surface" },
       { label: 'td', content: "<code>#eeeef3</code>" },
-      { label: 'td', content: "<code>#17171b</code>" }
+      { label: 'td', content: "<code>#3a3a3c</code>" }
       ]
     },
     {
       label: 'tr',
       children: [
       { label: 'td', content: "<code>--wui-color-surface-selected</code>" },
-      { label: 'td', content: "Selected surface (convex variant indicator; light matches page, dark matches controls)" },
+      { label: 'td', content: "Selected surface (convex variant indicator; equals the inset variant track color)" },
       { label: 'td', content: "<code>#fff</code>" },
-      { label: 'td', content: "<code>#3a3a3c</code>" }
+      { label: 'td', content: "<code>#2c2c2e</code>" }
       ]
     },
     {
