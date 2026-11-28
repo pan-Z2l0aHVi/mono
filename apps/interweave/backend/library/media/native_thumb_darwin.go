@@ -3,7 +3,6 @@
 package media
 
 /*
-#cgo CFLAGS: -fobjc-exceptions
 #cgo LDFLAGS: -framework AVFoundation -framework CoreMedia -framework CoreGraphics -framework ImageIO -framework Foundation
 #include <stdlib.h>
 
