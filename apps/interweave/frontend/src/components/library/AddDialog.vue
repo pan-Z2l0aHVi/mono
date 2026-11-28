@@ -353,14 +353,13 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
       省出的 14px 留给内容区——列表多看约一行，卡片外框预算不变。
 
       触摸端 `@media (pointer: coarse)` 把 --wui-control-size 抬到 40，footer 随之长到
-      40、chrome 变 145.59。这 4px 由**卡片**吸收：内容区仍等于 token 本身，一像素不缩
-      （实测 36 → 40 时内容区恒为 270），长高的是卡片本身（412 → 416）。它没有把卡片顶出
-      dialog 盒子——那正是本轮修掉的 bug。
+      40、chrome 变 131.59。这 4px 由**卡片**吸收：内容区仍等于 token 本身，一像素不缩，
+      长高的是卡片本身。它没有把卡片顶出 dialog 盒子——那正是当年修掉的 bug。
 
-      所以 token 减掉的那 142 是**内容区预算**，不是整卡定值：整卡高度仍随
-      --wui-control-size 一起长。视口矮到 82vh 生效时（本例 503px 视口下 82vh = 412），
-      卡片会越出自己声明的那个数 4px。这是有意的——内容区不动、卡片跟着 chrome 走，
-      正是「chrome 由内容撑开」要的结果。
+      所以 token 减掉的 128 是**内容区预算**，不是整卡定值：整卡高度仍随
+      --wui-control-size 一起长。视口矮到 82vh 生效时，卡片会越出自己声明的那个数
+      4px。这是有意的——内容区不动、卡片跟着 chrome 走，正是「chrome 由内容撑开」
+      要的结果。
     -->
     <div
       class="grid h-(--wui-dialog-max-height) min-h-0"

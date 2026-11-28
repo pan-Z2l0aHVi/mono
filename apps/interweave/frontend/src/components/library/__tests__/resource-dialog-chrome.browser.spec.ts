@@ -1,7 +1,7 @@
 import '../../../assets/global.css'
 import '@greypan/web-ui'
 
-import { describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { page } from 'vite-plus/test/browser'
 import { createApp, h, nextTick } from 'vue'
 
@@ -28,6 +28,11 @@ function queueItem(overrides: Partial<LibraryQueueItem> = {}): LibraryQueueItem 
 
 const hosts: HTMLElement[] = []
 const apps: { unmount: () => void }[] = []
+
+afterEach(() => {
+  for (const app of apps.splice(0)) app.unmount()
+  for (const host of hosts.splice(0)) host.remove()
+})
 
 /**
  * 双栏工作区 dialog（导入 / 找回）的 chrome 收紧回归：
