@@ -62,6 +62,9 @@ class WailsLibraryRuntime implements LibraryRuntime {
       requireFilePreviewDTO(await ResourceService.PrepareFilePreview(inputPath), '准备文件预览'),
     releaseFilePreview: async (token: string) => {
       await ResourceService.ReleaseFilePreview(token)
+    },
+    releaseFilePreviews: async (tokens: string[]) => {
+      if (tokens.length > 0) await ResourceService.ReleaseFilePreviews(tokens)
     }
   }
 

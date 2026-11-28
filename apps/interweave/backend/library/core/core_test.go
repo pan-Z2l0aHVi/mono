@@ -651,14 +651,14 @@ type stubPendingPreviewStore struct {
 	seq    int
 }
 
-func (s *stubPendingPreviewStore) Register(path string) (string, string, error) {
+func (s *stubPendingPreviewStore) Register(path string) (string, string, string, error) {
 	if s.tokens == nil {
 		s.tokens = make(map[string]string)
 	}
 	s.seq++
 	token := filepath.Base(path) + "-tok"
 	s.tokens[token] = path
-	return token, "/pending/" + token, nil
+	return token, "/pending/" + token, "/pending-thumb/" + token, nil
 }
 
 func (s *stubPendingPreviewStore) Release(token string) bool {
@@ -667,6 +667,12 @@ func (s *stubPendingPreviewStore) Release(token string) bool {
 	}
 	delete(s.tokens, token)
 	return true
+}
+
+func (s *stubPendingPreviewStore) ReleaseMany(tokens []string) {
+	for _, tok := range tokens {
+		s.Release(tok)
+	}
 }
 
 func TestPrepareAndReleaseFilePreviewKindGating(t *testing.T) {

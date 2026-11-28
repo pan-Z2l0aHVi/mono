@@ -98,12 +98,13 @@ func (h *Handler) drainUnavailable() {
 	}
 }
 
-// Middleware 拦截媒体前缀，其余请求继续交给 Wails 前端 AssetServer。
+// Middleware 拦截媒体与缩略图前缀，其余请求继续交给 Wails 前端 AssetServer。
 func (h *Handler) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasPrefix(r.URL.Path, PathPrefix) &&
 			!strings.HasPrefix(r.URL.Path, PendingPathPrefix) &&
-			!strings.HasPrefix(r.URL.Path, ThumbnailPathPrefix) {
+			!strings.HasPrefix(r.URL.Path, ThumbnailPathPrefix) &&
+			!strings.HasPrefix(r.URL.Path, PendingThumbnailPathPrefix) {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -111,12 +112,13 @@ func (h *Handler) Middleware(next http.Handler) http.Handler {
 	})
 }
 
-// ServeHTTP 只按 Source 身份或 pending token 读取本地文件，不接受调用方路径。
+// ServeHTTP 只按 Source 身份或 pending token 读取本地文件/缩略图，不接受调用方路径。
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	// POST 只属于缩略图回填；媒体与 pending 是纯读路由，其余方法保持 405。
+	// POST 只属于正式缩略图回填；媒体与 pending 均为纯读路由，其余方法保持 405。
 	thumbnailRoute := strings.HasPrefix(r.URL.Path, ThumbnailPathPrefix)
-	if thumbnailRoute {
-		// 缩略图错误响应（404/415/500）不能被缓存：前端回填成功后，下一次 GET 必须
+	pendingThumbRoute := strings.HasPrefix(r.URL.Path, PendingThumbnailPathPrefix)
+	if thumbnailRoute || pendingThumbRoute {
+		// 缩略图错误响应（404/415/500）不能被缓存：回填成功后，下一次 GET 必须
 		// 立即看到新缩略图，而不是命中被缓存的旧 404。成功响应由 serveFile 改回 no-cache。
 		w.Header().Set("Cache-Control", "no-store")
 	}
@@ -136,7 +138,11 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.servePendingPreview(w, r)
 		return
 	}
-	if strings.HasPrefix(r.URL.Path, ThumbnailPathPrefix) {
+	if pendingThumbRoute {
+		h.servePendingThumbnail(w, r)
+		return
+	}
+	if thumbnailRoute {
 		h.serveThumbnailRoute(w, r)
 		return
 	}
@@ -160,8 +166,47 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.serveLocalFileForSource(w, r, sourceID, source.Location)
 }
 
-// serveThumbnailRoute 处理缩略图读取与前端回填。回填走同一路由的 POST：缩略图是
-// 按 Source 派生的缓存，身份就是 Source 本身，不需要独立的 Wails Service 方法。
+func isThumbnailMediaKind(kind storage.ResourceKind) bool {
+	return kind == storage.ResourceKindImage || kind == storage.ResourceKindVideo
+}
+
+// servePendingThumbnail 为尚未入库的待添加文件提供后端缩略图（仅限 image/video，纯读 GET/HEAD）。
+func (h *Handler) servePendingThumbnail(w http.ResponseWriter, r *http.Request) {
+	token := strings.TrimPrefix(r.URL.Path, PendingThumbnailPathPrefix)
+	if token == "" || strings.ContainsAny(token, `/\\`) || h.previews == nil || h.thumbs == nil {
+		http.NotFound(w, r)
+		return
+	}
+	location, exists := h.previews.Get(token)
+	if !exists {
+		http.NotFound(w, r)
+		return
+	}
+	if !isThumbnailMediaKind(core.ResourceKindForFile(location)) {
+		http.NotFound(w, r)
+		return
+	}
+	info, ok := h.statAvailableOriginal(w, r, "", location)
+	if !ok {
+		return
+	}
+	if r.Method == http.MethodHead {
+		if err := h.thumbs.HeadPendingThumbnail(w, r, location, info); err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				http.NotFound(w, r)
+			} else {
+				http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+			}
+		}
+		return
+	}
+	if err := h.thumbs.ServePendingThumbnail(w, r, location, info); err != nil {
+		h.writeThumbnailError(w, r, err)
+	}
+}
+
+// serveThumbnailRoute 处理缩略图读取、纯缓存 HEAD 与前端回填。
+// 同时支持本地 file Source 与远程 url Source（仅限 image / video）。
 func (h *Handler) serveThumbnailRoute(w http.ResponseWriter, r *http.Request) {
 	sourceID := strings.TrimPrefix(r.URL.Path, ThumbnailPathPrefix)
 	if sourceID == "" || strings.ContainsAny(sourceID, `/\\`) || h.thumbs == nil {
@@ -169,7 +214,16 @@ func (h *Handler) serveThumbnailRoute(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	source, err := h.sources.Get(r.Context(), h.query, sourceID)
-	if err != nil || source.Type != storage.SourceTypeFile {
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	if source.Type == storage.SourceTypeURL {
+		h.serveURLThumbnailRoute(w, r, source)
+		return
+	}
+	if source.Type != storage.SourceTypeFile {
 		http.NotFound(w, r)
 		return
 	}
@@ -194,31 +248,86 @@ func (h *Handler) serveThumbnailRoute(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == http.MethodPost {
-		h.saveThumbnail(w, r, sourceID, source.Location, info)
-		return
-	}
-	if err := h.thumbs.ServeThumbnail(w, r, sourceID, source.Location, info); err != nil {
-		if r.Context().Err() != nil {
-			// 客户端已断连：响应体写不出去，任何状态码都会被丢弃。静默返回，
-			// 绝不往断连连接上伪造一个 0 字节的 200 OK 破图。
-			return
-		}
-		if errors.Is(err, ErrUnsupportedThumbnail) {
-			// Go 解不了的格式（HEIC 等）交给前端回填路径：前端按 404 回退到原图捕获。
+		if !isThumbnailMediaKind(core.ResourceKindForFile(source.Location)) {
 			http.NotFound(w, r)
 			return
 		}
-		// 服务端内部错误/取消而客户端仍活跃：明确回 500，不吞错误。
-		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+		h.saveFileThumbnail(w, r, sourceID, info)
+		return
+	}
+	if r.Method == http.MethodHead {
+		if err := h.thumbs.HeadFileThumbnail(w, r, sourceID, info); err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				http.NotFound(w, r)
+			} else {
+				http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+			}
+		}
+		return
+	}
+	if err := h.thumbs.ServeThumbnail(w, r, sourceID, source.Location, info); err != nil {
+		h.writeThumbnailError(w, r, err)
 	}
 }
 
-// saveThumbnail 接收前端捕获的缩略图并落盘。成功回 204；载荷无效回 415，
-// 让前端保持「本次会话直接用捕获结果」的现状，下次挂载再试。
-func (h *Handler) saveThumbnail(w http.ResponseWriter, r *http.Request, sourceID string, location string, info os.FileInfo) {
+func (h *Handler) serveURLThumbnailRoute(w http.ResponseWriter, r *http.Request, source storage.SourceModel) {
+	if !isThumbnailMediaKind(core.ResourceKindForSource(source)) {
+		http.NotFound(w, r)
+		return
+	}
+	if r.Method == http.MethodPost {
+		data, ok := readThumbnailUploadBody(w, r)
+		if !ok {
+			return
+		}
+		if !h.thumbs.SaveURL(source.ID, source.Location, data) {
+			http.Error(w, http.StatusText(http.StatusUnsupportedMediaType), http.StatusUnsupportedMediaType)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	var err error
+	if r.Method == http.MethodHead {
+		err = h.thumbs.HeadURLThumbnail(w, r, source.ID, source.Location)
+	} else {
+		err = h.thumbs.ServeURLThumbnail(w, r, source.ID, source.Location)
+	}
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			http.NotFound(w, r)
+		} else {
+			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+		}
+	}
+}
+
+func (h *Handler) writeThumbnailError(w http.ResponseWriter, r *http.Request, err error) {
+	if r.Context().Err() != nil {
+		// 客户端已断连：响应体写不出去，任何状态码都会被丢弃。静默返回，
+		// 绝不往断连连接上伪造一个 0 字节的 200 OK 破图。
+		return
+	}
+	if errors.Is(err, ErrUnsupportedThumbnail) {
+		http.NotFound(w, r)
+		return
+	}
+	http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+}
+
+func readThumbnailUploadBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxThumbnailUploadBytes))
 	if err != nil {
 		http.Error(w, http.StatusText(http.StatusRequestEntityTooLarge), http.StatusRequestEntityTooLarge)
+		return nil, false
+	}
+	return data, true
+}
+
+// saveFileThumbnail 接收前端捕获的本地文件缩略图并落盘。成功回 204；载荷无效回 415。
+func (h *Handler) saveFileThumbnail(w http.ResponseWriter, r *http.Request, sourceID string, info os.FileInfo) {
+	data, ok := readThumbnailUploadBody(w, r)
+	if !ok {
 		return
 	}
 	if !h.thumbs.Save(sourceID, info, data) {

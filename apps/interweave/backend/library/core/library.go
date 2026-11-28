@@ -6,11 +6,12 @@ import (
 )
 
 // PendingPreviewStore 是待添加文件短期媒体预览授权的窄 port。
-// 由 library.NewRuntime 注入包装 *media.PendingPreviewRegistry 与 media.PendingMediaURL 的 adapter，
+// 由 library.NewRuntime 注入包装 *media.PendingPreviewRegistry 与 media.URLBuilder 的 adapter，
 // 保证 core 零 media 导入、零循环依赖。
 type PendingPreviewStore interface {
-	Register(location string) (token string, mediaURL string, err error)
+	Register(location string) (token string, mediaURL string, thumbnailURL string, err error)
 	Release(token string) bool
+	ReleaseMany(tokens []string)
 }
 
 // Library 聚合资源库核心领域规则（Resource、Source、Tag、Map 与找回扫描）。
