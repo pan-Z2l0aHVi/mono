@@ -12,7 +12,13 @@ import (
 )
 
 const (
-	defaultPendingPreviewCapacity = 64
+	// 默认容量须覆盖一个批量导入会话的峰值：批量入队链按 FIFO 预备预览，
+	// 队列规模（如 145 项）超过容量时，先入队项的 token 会被 LRU 挤掉并经
+	// previews-revoked 事件撤销授权，对应行永久回落 fallback 图标（prepare
+	// 只在入队时跑一次，无重试）。单条授权只是 token+路径两个小字符串，
+	// 1024 的上限既是防泄漏护栏，也覆盖现实中一整批文件夹导入的规模；
+	// 超过它的批次仍按设计降级为 fallback。
+	defaultPendingPreviewCapacity = 1024
 	pendingPreviewTokenBytes      = 32
 )
 

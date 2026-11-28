@@ -119,7 +119,9 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
     footer-orientation="horizontal"
     :style="{
       '--wui-dialog-footer-justify': mobile ? undefined : 'flex-end',
-      '--wui-dialog-max-height': mobile ? 'calc(min(90vh, 700px) - 142px)' : 'calc(min(82vh, 560px) - 142px)'
+      '--wui-dialog-max-height': mobile ? 'calc(min(90vh, 700px) - 128px)' : 'calc(min(82vh, 560px) - 128px)',
+      '--wui-dialog-padding': '14px 24px 24px',
+      '--wui-dialog-title-gap': '8px'
     }"
     class="[--wui-dialog-width:min(90vw,880px)]"
     @open-change="handleOpenChange"
