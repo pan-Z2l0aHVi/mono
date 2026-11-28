@@ -173,6 +173,7 @@ describe('preview lease', () => {
       kind: ResourceKind.ResourceKindJSON,
       token: null,
       mediaUrl: null,
+      thumbnailUrl: null,
       path: '/tmp/config.json'
     })
     expect(lease.entries.value.row).toEqual(entry)

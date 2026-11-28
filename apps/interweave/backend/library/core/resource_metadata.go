@@ -104,7 +104,7 @@ func resourceViewMetadata(sources []Source) (storage.ResourceKind, *int64) {
 		return storage.ResourceKindFile, nil
 	}
 	if preferred.Type == storage.SourceTypeURL {
-		// URL 来源按展示分类：直链图片（扩展名优先，探测到的 Content-Type 兑底）归 image，
+		// URL 来源按展示分类：直链图片（扩展名优先，探测到的 Content-Type 兜底）归 image，
 		// 驱动缩略图、预览形态与壁纸菜单；其余保持 web。见 interweave AGENTS.md「资源（Resource）」。
 		if kind := resourceKindForURL(preferred); kind != storage.ResourceKindWeb {
 			return kind, nil
@@ -128,6 +128,19 @@ func resourceViewMetadata(sources []Source) (storage.ResourceKind, *int64) {
 	}
 	_ = file.Close()
 	return kind, size
+}
+
+// ResourceKindForFile 返回本地文件路径的权威展示分类，供 media 与 service 复用单一扩展名词表。
+func ResourceKindForFile(location string) storage.ResourceKind {
+	return resourceKindForFile(location)
+}
+
+// ResourceKindForSource 返回单个 Source 的权威展示分类（file 按扩展名，url 按扩展名 + Content-Type）。
+func ResourceKindForSource(source storage.SourceModel) storage.ResourceKind {
+	if source.Type == storage.SourceTypeURL {
+		return resourceKindForURL(&source)
+	}
+	return resourceKindForFile(source.Location)
 }
 
 func resourceKindForFile(location string) storage.ResourceKind {

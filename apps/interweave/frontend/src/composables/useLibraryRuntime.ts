@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 
-import { videoThumbnailCoordinator, type ThumbnailPayload } from '@/components/library/videoThumbnailQueue'
+import { clearThumbnailStateForSource } from '@/components/library/thumbnailState'
 import { createLibraryRuntime, type LibraryQueueItem, type LibraryRuntime } from '@/services/library'
 import { useLibraryStore, type ResourceSourceView } from '@/stores/library'
 
@@ -67,16 +67,6 @@ export function useLibraryRuntime(injectedRuntime?: LibraryRuntime, reportError?
         title: item.title,
         tags: item.tags
       })
-      // 在 upsertResource 触发主列表挂载前同步交接弹窗已捕获的视频封面，避免主列表二次解码。
-      const preferred = saved.sources.find(source => source.is_preferred) ?? saved.sources[0]
-      if (item.previewToken && preferred) {
-        videoThumbnailCoordinator.handoffPendingThumbnail(
-          item.previewToken,
-          preferred.id,
-          preferred.thumbnail_url,
-          (url, blob) => runtime.media.saveThumbnail(url, blob)
-        )
-      }
       if (!options?.deferUpsert) store.upsertResource(saved)
       return saved
     } catch (cause) {
@@ -181,6 +171,7 @@ export function useLibraryRuntime(injectedRuntime?: LibraryRuntime, reportError?
     replacingSourceIds.value = [...new Set([...replacingSourceIds.value, sourceId])]
     try {
       const updated = await runtime.sources.replaceSource(sourceId, input)
+      clearThumbnailStateForSource(sourceId)
       if (!options?.deferUpsert) store.upsertResource(updated)
       return updated
     } catch (cause) {
@@ -239,23 +230,15 @@ export function useLibraryRuntime(injectedRuntime?: LibraryRuntime, reportError?
    * 缩略图回填是尽力而为的缓存预热：同一地址的并发捕获只在第一个在途请求里真正上传，
    * 失败静默吞掉——列表下一次挂载还有机会补上，不值得为此打断用户或弹错误。
    */
-  const thumbnailSaves = new Map<string, Promise<void>>()
+  const thumbnailSaves = new Map<string, Promise<boolean>>()
 
-  function saveSourceThumbnail(thumbnailUrl: string, payload: ThumbnailPayload) {
-    const sourceIdMatch = /\/resource-thumbnail\/([^/?#]+)/.exec(thumbnailUrl)
-    const sourceId = sourceIdMatch ? decodeURIComponent(sourceIdMatch[1]!) : undefined
-    if (sourceId && payload instanceof Blob) {
-      return videoThumbnailCoordinator.uploadThumbnail(sourceId, thumbnailUrl, payload, (url, blob) =>
-        runtime.media.saveThumbnail(url, blob)
-      )
-    }
+  function saveSourceThumbnail(thumbnailUrl: string, jpeg: Blob): Promise<boolean> {
     const inFlight = thumbnailSaves.get(thumbnailUrl)
     if (inFlight) return inFlight
-    const save = (async () => {
-      const blob = payload instanceof Blob ? payload : await (await fetch(payload)).blob()
-      await runtime.media.saveThumbnail(thumbnailUrl, blob)
-    })()
-      .catch(() => {})
+    const save = runtime.media
+      .saveThumbnail(thumbnailUrl, jpeg)
+      .then(() => true)
+      .catch(() => false)
       .finally(() => {
         thumbnailSaves.delete(thumbnailUrl)
       })

@@ -94,13 +94,14 @@ export class CreateResourceInputDTO {
 }
 
 /**
- * FilePreviewDTO 为待添加文件提供权威 kind 与可选的本地媒体读取授权。
- * MediaURL 由后端按 token 生成，前端不再自行拼接 pending 预览路由。
+ * FilePreviewDTO 为待添加文件提供权威 kind 与可选的本地媒体/缩略图读取授权。
+ * MediaURL 与 ThumbnailURL 由后端按 token 生成，前端不再自行拼接 pending 预览路由。
  */
 export class FilePreviewDTO {
     "kind": ResourceKind;
     "token"?: string;
     "media_url"?: string;
+    "thumbnail_url"?: string;
 
     /** Creates a new FilePreviewDTO instance. */
     constructor($$source: Partial<FilePreviewDTO> = {}) {

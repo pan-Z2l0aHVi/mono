@@ -19,7 +19,6 @@ import {
 import type { NameEditorRef } from './rename'
 import ResourceTag from './ResourceTag.vue'
 import ResourceThumbnail from './ResourceThumbnail.vue'
-import type { ThumbnailPayload } from './videoThumbnailQueue'
 
 const props = defineProps<{
   resource: ResourceView
@@ -33,8 +32,6 @@ const props = defineProps<{
   mediaUrl: string | null
   /** 服务端缩略图地址；缺省时回退原图/视频捕获（测试与浏览器预览）。 */
   thumbnailUrl?: string | null
-  /** 捕获成功后的回填回调；缺省表示本表面不回填。 */
-  saveThumbnail?: ((payload: ThumbnailPayload) => void) | null
   active: boolean
   checked: boolean
   checkedAbove: boolean
@@ -167,7 +164,6 @@ function handleNameChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
         :source="source"
         :media-url="mediaUrl"
         :thumbnail-url="thumbnailUrl"
-        :save-thumbnail="saveThumbnail"
         :unavailable="!resource.available"
       />
     </span>

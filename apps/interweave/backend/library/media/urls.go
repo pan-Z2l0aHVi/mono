@@ -31,6 +31,11 @@ func (b URLBuilder) PendingMediaURL(token string) string {
 	return b.baseURL + PendingMediaURL(token)
 }
 
+// PendingThumbnailURL 返回尚未持久化媒体授权（pending preview token）的缩略图读取地址。
+func (b URLBuilder) PendingThumbnailURL(token string) string {
+	return b.baseURL + PendingThumbnailURL(token)
+}
+
 // SourceMediaURL 是 file Source 原始字节的 AssetServer 地址；身份经路径转义，
 // 调用方不再自行拼接路由前缀。
 func SourceMediaURL(sourceID string) string {
@@ -45,4 +50,9 @@ func SourceThumbnailURL(sourceID string) string {
 // PendingMediaURL 是尚未持久化媒体授权（pending preview token）的读取地址。
 func PendingMediaURL(token string) string {
 	return PendingPathPrefix + url.PathEscape(token)
+}
+
+// PendingThumbnailURL 是尚未持久化媒体授权（pending preview token）的缩略图读取地址。
+func PendingThumbnailURL(token string) string {
+	return PendingThumbnailPathPrefix + url.PathEscape(token)
 }

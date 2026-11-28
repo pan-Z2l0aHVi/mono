@@ -13,10 +13,11 @@ import (
 
 // PreparedFilePreview 是待添加文件的稳定位置、权威展示分类与短期媒体预览授权。
 type PreparedFilePreview struct {
-	Location string
-	Kind     storage.ResourceKind
-	Token    string
-	MediaURL string
+	Location     string
+	Kind         storage.ResourceKind
+	Token        string
+	MediaURL     string
+	ThumbnailURL string
 }
 
 // ResourceLocationMatch 是「库内已有同一入口」的命中项，只带确认框需要的字段。
@@ -35,12 +36,13 @@ func (s *Library) PrepareFilePreview(inputPath string) (PreparedFilePreview, err
 	kind := resourceKindForFile(location)
 	prepared := PreparedFilePreview{Location: location, Kind: kind}
 	if (kind == storage.ResourceKindImage || kind == storage.ResourceKindVideo) && s.previews != nil {
-		token, mediaURL, err := s.previews.Register(location)
+		token, mediaURL, thumbnailURL, err := s.previews.Register(location)
 		if err != nil {
 			return PreparedFilePreview{}, err
 		}
 		prepared.Token = token
 		prepared.MediaURL = mediaURL
+		prepared.ThumbnailURL = thumbnailURL
 	}
 	return prepared, nil
 }
@@ -51,6 +53,14 @@ func (s *Library) ReleaseFilePreview(token string) bool {
 		return false
 	}
 	return s.previews.Release(token)
+}
+
+// ReleaseFilePreviews 批量撤销一批待添加文件短期媒体预览授权。
+func (s *Library) ReleaseFilePreviews(tokens []string) {
+	if len(tokens) == 0 || s.previews == nil {
+		return
+	}
+	s.previews.ReleaseMany(tokens)
 }
 
 // 按归一化位置反查库内已有该入口的 Resource，供添加前的重复提示使用。

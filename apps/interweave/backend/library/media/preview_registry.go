@@ -130,6 +130,24 @@ func (r *PendingPreviewRegistry) Release(token string) bool {
 	return true
 }
 
+// ReleaseMany 在单次加锁内批量撤销多个 token，供导入对话框提交或关闭时一次回收。
+func (r *PendingPreviewRegistry) ReleaseMany(tokens []string) {
+	if len(tokens) == 0 {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, token := range tokens {
+		if token == "" {
+			continue
+		}
+		if element, exists := r.entries[token]; exists {
+			delete(r.entries, token)
+			r.recent.Remove(element)
+		}
+	}
+}
+
 // Clear 撤销全部 pending media 授权。
 func (r *PendingPreviewRegistry) Clear() {
 	r.mu.Lock()
