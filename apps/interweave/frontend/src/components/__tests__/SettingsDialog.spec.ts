@@ -3,8 +3,9 @@
 import '@greypan/web-ui'
 
 import type {
+  WebUiCollapse,
   WebUiDialog,
-  WebUiInput,
+  WebUiInputNumber,
   WebUiRadio,
   WebUiSegmented,
   WebUiSelect,
@@ -194,7 +195,7 @@ describe('SettingsDialog', () => {
     }
   })
 
-  it('默认落在通用分区，启用 MCP 服务开关可交互并展示运行态与说明 tooltip', async () => {
+  it('默认落在通用分区，MCP 详细设置折叠在 web-ui-collapse 中，仅开启开关后展开', async () => {
     const mounted = mountDialog(() => {})
     const settings = useSettingsStore()
     const setMCPEnabled = vi.spyOn(settings, 'setMCPEnabled').mockResolvedValue()
@@ -211,8 +212,12 @@ describe('SettingsDialog', () => {
       expect(toggle.disabled).toBe(false)
       expect(toggle.checked).toBe(false)
       expect(mounted.host.textContent).toContain('启用 MCP 服务')
-      expect(mounted.host.textContent).toContain('已停止')
       expect(mounted.host.textContent).not.toContain('开发者选项')
+
+      const collapse = mounted.host.querySelector<WebUiCollapse>('web-ui-collapse')
+      if (!collapse) throw new Error('MCP 折叠面板未渲染')
+      expect(collapse.open).toBe(false)
+      expect(collapse.querySelector('web-ui-input-number[aria-label="MCP 端口"]')).toBeTruthy()
 
       const tooltip = mounted.host.querySelector<WebUiTooltip>('web-ui-tooltip')
       expect(tooltip?.content).toBe('允许外部 AI 客户端通过本地 MCP 协议连接本 APP。仅建议在受信任的环境开启')
@@ -221,32 +226,39 @@ describe('SettingsDialog', () => {
       toggle.checked = true
       toggle.dispatchEvent(new Event('change', { bubbles: true, composed: true }))
       expect(setMCPEnabled).toHaveBeenCalledWith(true)
+
+      settings.applySnapshot({ ...settings.snapshot, mcpEnabled: true })
+      await nextTick()
+      expect(collapse.open).toBe(true)
     } finally {
       mounted.close()
     }
   })
 
-  it('MCP 端口经 change 提交到 store，并在校验失败时回落到持久化端口', async () => {
+  it('MCP 端口使用 web-ui-input-number 经 change 提交到 store，并在校验失败时回落到持久化端口', async () => {
     const mounted = mountDialog(() => {})
     const settings = useSettingsStore()
+    settings.applySnapshot({ ...settings.snapshot, mcpEnabled: true })
     const setMCPPort = vi.spyOn(settings, 'setMCPPort').mockResolvedValue()
 
     try {
       await nextTick()
 
-      const input = mounted.host.querySelector<WebUiInput>('web-ui-input[aria-label="MCP 端口"]')
-      if (!input) throw new Error('MCP 端口输入框未渲染')
-      expect(input.value).toBe('38416')
+      const input = mounted.host.querySelector<WebUiInputNumber>('web-ui-input-number[aria-label="MCP 端口"]')
+      if (!input) throw new Error('MCP 端口数字输入框未渲染')
+      expect(input.value).toBe(38416)
+      expect(input.min).toBe(1024)
+      expect(input.max).toBe(65535)
+      expect(input.step).toBe(1)
 
-      input.value = '39000'
-      input.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
+      input.value = 39000
       input.dispatchEvent(new Event('change', { bubbles: true, composed: true }))
       await Promise.resolve()
       await nextTick()
 
       expect(setMCPPort).toHaveBeenCalledWith(39000)
-      // mock 未改写 snapshot.mcpPort，提交后草稿应回落到 store 的真实端口 38416。
-      expect(input.value).toBe('38416')
+      // mock 未改写 snapshot.mcpPort，提交后数字输入应回落到 store 的真实端口 38416。
+      expect(input.value).toBe(38416)
     } finally {
       mounted.close()
     }
@@ -509,7 +521,8 @@ describe('SettingsDialog', () => {
       expect(dialogElement(mounted.host).getAttribute('aria-dialog-label')).toBe('Settings')
       expect(mounted.host.querySelector('h2')?.textContent).toBe('Settings')
       expect(mounted.host.textContent).toContain('Enable MCP Server')
-      expect(mounted.host.textContent).toContain('MCP Port')
+      expect(mounted.host.textContent).toContain('Status')
+      expect(mounted.host.textContent).toContain('Port')
       expect(mounted.host.textContent).toContain('Stopped')
 
       const select = mounted.host.querySelector<WebUiSelect>('web-ui-select[aria-label="Interface Language"]')

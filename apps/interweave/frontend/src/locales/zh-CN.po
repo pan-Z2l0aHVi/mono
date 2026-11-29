@@ -1625,7 +1625,6 @@ msgid "已停止"
 msgstr "已停止"
 
 #: src/components/SettingsDialog.vue
-#: src/components/SettingsDialog.vue
 msgid "MCP 端口"
 msgstr "MCP 端口"
 
@@ -1648,3 +1647,15 @@ msgstr "重试启动 MCP 服务"
 #: src/components/SettingsDialog.vue
 msgid "重试"
 msgstr "重试"
+
+#: src/components/SettingsDialog.vue
+msgid "服务状态"
+msgstr "服务状态"
+
+#: src/components/SettingsDialog.vue
+msgid "监听端口"
+msgstr "监听端口"
+
+#: src/components/SettingsDialog.vue
+msgid "服务地址"
+msgstr "服务地址"

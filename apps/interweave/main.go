@@ -487,7 +487,22 @@ func run() error {
 	trayController := newSystemTrayController(
 		settingsService.MinimizeToTrayOnCloseEnabled,
 		func() trayHandle {
-			return setupSystemTray(app, windows, settingsService.ResolvedLocale, desktopShell.PresentWindow, quitApp)
+			return setupSystemTray(
+				app,
+				windows,
+				settingsService.ResolvedLocale,
+				func() bool { return settingsService.CurrentSettings().MCPEnabled },
+				func() {
+					next := !settingsService.CurrentSettings().MCPEnabled
+					if _, err := settingsService.UpdateSettings(context.Background(), settings.SettingsPatch{
+						MCPEnabled: &next,
+					}); err != nil {
+						log.Printf("interweave: failed to toggle MCP from tray: %v", err)
+					}
+				},
+				desktopShell.PresentWindow,
+				quitApp,
+			)
 		},
 		func(handle trayHandle) { application.InvokeSync(handle.Destroy) },
 	)
@@ -538,6 +553,7 @@ func run() error {
 		}
 		application.InvokeAsync(func() {
 			trayController.Sync()
+			trayController.SyncMCPChecked(settingsService.CurrentSettings().MCPEnabled)
 			if next.Locale != lastLocalePref {
 				lastLocalePref = next.Locale
 				i18n.SyncPlatformAppLocale(i18n.Preference(next.Locale))

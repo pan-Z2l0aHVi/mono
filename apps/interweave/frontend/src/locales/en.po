@@ -1625,7 +1625,6 @@ msgid "已停止"
 msgstr "Stopped"
 
 #: src/components/SettingsDialog.vue
-#: src/components/SettingsDialog.vue
 msgid "MCP 端口"
 msgstr "MCP Port"
 
@@ -1648,3 +1647,15 @@ msgstr "Retry starting MCP server"
 #: src/components/SettingsDialog.vue
 msgid "重试"
 msgstr "Retry"
+
+#: src/components/SettingsDialog.vue
+msgid "服务状态"
+msgstr "Status"
+
+#: src/components/SettingsDialog.vue
+msgid "监听端口"
+msgstr "Port"
+
+#: src/components/SettingsDialog.vue
+msgid "服务地址"
+msgstr "Endpoint"

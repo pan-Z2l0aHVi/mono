@@ -12,6 +12,7 @@ const (
 	// Tray
 	KeyTrayMainWindow Key = "tray.mainWindow"
 	KeyTrayLightMode  Key = "tray.lightMode"
+	KeyTrayEnableMCP  Key = "tray.enableMCP"
 	KeyTrayQuit       Key = "tray.quit"
 
 	// Menu
@@ -142,6 +143,7 @@ var catalog = map[Key]entry{
 	// Tray
 	KeyTrayMainWindow: {zhCN: "主界面", en: "Main Window"},
 	KeyTrayLightMode:  {zhCN: "轻量模式", en: "Light Mode"},
+	KeyTrayEnableMCP:  {zhCN: "启用 MCP 服务", en: "Enable MCP Server"},
 	KeyTrayQuit:       {zhCN: "退出 Interweave", en: "Quit Interweave"},
 
 	// Menu
