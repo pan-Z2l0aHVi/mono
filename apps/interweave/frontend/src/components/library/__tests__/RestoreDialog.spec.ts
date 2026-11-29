@@ -151,7 +151,8 @@ describe('RestoreDialog', () => {
       const complete = [...host.querySelectorAll<HTMLElement>('web-ui-button')].find(
         button => button.textContent?.trim() === '更新链接'
       )!
-      const input = host.querySelector('web-ui-input[aria-label="新链接"]') as HTMLElement & { value: string }
+      const input = host.querySelector('web-ui-textarea[aria-label="新链接"]') as HTMLElement & { value: string }
+      expect(input.querySelector('[slot="suffix"] web-ui-button[aria-label="粘贴链接"]')).not.toBeNull()
       expect(input.value).toBe('')
       input.value = 'https://new.example/'
       input.dispatchEvent(new Event('input', { bubbles: true }))

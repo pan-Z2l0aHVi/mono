@@ -5,6 +5,7 @@ import { createApp, h, nextTick } from 'vue'
 import type { ResourceSourceView } from '@/stores/library'
 
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import { unavailableResourceIcon } from '../presentation'
 import ResourceThumbnail from '../ResourceThumbnail.vue'
 import { bumpThumbnailVersion, isThumbnailKnownCached, resetThumbnailState } from '../thumbnailState'
 
@@ -157,6 +158,47 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
       expect(img?.getAttribute('crossorigin')).toBe('anonymous')
     } finally {
       mounted.unmount()
+    }
+  })
+
+  it('所有资源类型与来源在失效时（列表缩略图与详情抽屉）均展示 no-* 不可用回退图标', () => {
+    const allKinds: ResourceKind[] = [
+      ResourceKind.ResourceKindImage,
+      ResourceKind.ResourceKindVideo,
+      ResourceKind.ResourceKindAudio,
+      ResourceKind.ResourceKindDocument,
+      ResourceKind.ResourceKindWeb,
+      ResourceKind.ResourceKindJSON,
+      ResourceKind.ResourceKindFile
+    ]
+    for (const kind of allKinds) {
+      for (const sourceType of ['file', 'url'] as const) {
+        for (const detail of [false, true]) {
+          const source = fileSource({
+            id: `${kind}-${sourceType}-${detail}`,
+            type: sourceType,
+            location: sourceType === 'url' ? 'https://example.com/missing' : '/missing/item',
+            available: false,
+            mediaUrl: null,
+            thumbnailUrl: null
+          })
+          const mounted = mountThumbnail({
+            kind,
+            detail,
+            unavailable: true,
+            source,
+            mediaUrl: null,
+            thumbnailUrl: null
+          })
+          try {
+            const iconEl = mounted.host.querySelector('web-ui-icon') as (HTMLElement & { icon?: unknown }) | null
+            expect(iconEl).not.toBeNull()
+            expect(iconEl?.icon).toBe(unavailableResourceIcon(kind, source))
+          } finally {
+            mounted.unmount()
+          }
+        }
+      }
     }
   })
 })

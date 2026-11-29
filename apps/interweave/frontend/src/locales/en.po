@@ -525,7 +525,6 @@ msgstr "Import Links"
 
 #: src/components/library/AddDialog.vue
 #: src/components/library/ResourceLinkDialog.vue
-#: src/components/library/ResourceLinkDialog.vue
 msgid "从剪切板导入"
 msgstr "Import from Clipboard"
 
@@ -866,11 +865,9 @@ msgid "粘贴一段文字即可提取其中的全部链接，每行一条也可�
 msgstr "Paste any text to extract all links, or enter one URL per line"
 
 #: src/components/library/ResourceLinkDialog.vue
-#: src/components/library/ResourceLinkDialog.vue
 msgid "粘贴链接"
 msgstr "Paste Links"
 
-#: src/components/library/ResourceLinkDialog.vue
 #: src/components/library/ResourceLinkDialog.vue
 msgid "新链接"
 msgstr "New Link"
@@ -885,7 +882,7 @@ msgstr "Remove {0}"
 msgid "无法识别：{0}"
 msgstr "Unrecognized: {0}"
 
-#. 0: `${(candidates.length)}`
+#. 0: `${(candidates.value.length)}`
 #: src/components/library/ResourceLinkDialog.vue
 msgid "添加 {0} 条链接"
 msgstr "Add {0} Links"
@@ -1388,3 +1385,7 @@ msgstr "Found {0} links"
 #: src/components/library/ResourceLinkDialog.vue
 msgid " · 已去重 1 条"
 msgstr " · 1 duplicate removed"
+
+#: src/components/library/ResourceLinkDialog.vue
+msgid "输入或粘贴新的网页链接以替换失效来源"
+msgstr "Enter or paste a new web link to replace the unavailable source"

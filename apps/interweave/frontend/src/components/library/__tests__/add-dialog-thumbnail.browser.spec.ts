@@ -193,9 +193,10 @@ describe('AddDialog 队列缩略图（真实浏览器）', () => {
     expect(path.scrollWidth).toBeGreaterThan(path.clientWidth)
     host.querySelector<HTMLElement>('web-ui-button[aria-label^="手动选择"]')!.click()
     await nextTick()
-    const input = host.querySelector<HTMLElement>('web-ui-input')!
+    const input = host.querySelector<HTMLElement>('web-ui-textarea')!
     await waitFor(() => input.getBoundingClientRect().height > 0, '找回输入框已渲染')
-    input.shadowRoot!.querySelector('input')!.focus()
+    expect(input.querySelector('[slot="suffix"] web-ui-button[aria-label="粘贴链接"]')).not.toBeNull()
+    input.shadowRoot!.querySelector('textarea')!.focus()
     expectFocusRingFits(input)
   })
 
@@ -434,5 +435,78 @@ describe('AddDialog 队列缩略图（真实浏览器）', () => {
       expect(thumbnailsAfter[index]?.querySelector('img'), `第 ${index + 1} 项的 img 仍在`).toBe(images[index])
       expect(thumbnailsAfter[index]?.querySelector('web-ui-icon'), `第 ${index + 1} 项 fallback 不叠加`).toBeNull()
     }
+  })
+
+  it('扫描范围弹窗为底部开关保留足够按压阴影空间，不被内容区裁切', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    hosts.push(host)
+    const app = createApp({
+      render: () =>
+        h(RestoreDialog, {
+          open: true,
+          queue: [
+            {
+              id: 's1',
+              sourceId: 's1',
+              resourceId: 'r1',
+              resourceTitle: '缺失文件',
+              resourceKind: ResourceKind.ResourceKindImage,
+              kind: 'file',
+              location: '/missing/a.png',
+              replacementLocation: ''
+            }
+          ],
+          allUnavailableFiles: [
+            {
+              id: 's2',
+              sourceId: 's2',
+              resourceId: 'r2',
+              resourceTitle: '其他缺失文件',
+              resourceKind: ResourceKind.ResourceKindImage,
+              kind: 'file',
+              location: '/missing/b.png',
+              replacementLocation: ''
+            }
+          ],
+          busy: false,
+          mobile: false,
+          activeItemId: null,
+          failedIds: [],
+          chooseDirectory: async () => null,
+          startScan: async () => 'scan',
+          pollScan: async () => ({
+            candidates: [],
+            checked: 0,
+            currentDirectory: '',
+            skipped: 0,
+            done: true,
+            cancelled: false,
+            error: ''
+          }),
+          cancelScan: async () => undefined,
+          discardScan: async () => undefined,
+          chooseFilePath: async () => null,
+          lease: createLease(
+            async () => ({ kind: ResourceKind.ResourceKindFile }),
+            async () => undefined
+          )
+        })
+    })
+    apps.push(app)
+    app.mount(host)
+    await nextTick()
+    const scanButton = [...host.querySelectorAll<HTMLElement>('web-ui-button')].find(btn =>
+      btn.textContent?.includes('一键扫描')
+    )!
+    scanButton.click()
+    await nextTick()
+    const scanDialog = host.querySelectorAll<HTMLElement>('web-ui-dialog')[1]!
+    const switchEl = scanDialog.querySelector<HTMLElement>('web-ui-switch')!
+    await waitFor(() => switchEl.getBoundingClientRect().height > 0, '扫描范围开关已渲染')
+    const desc = scanDialog.shadowRoot!.querySelector<HTMLElement>('.desc')!
+    const descRect = desc.getBoundingClientRect()
+    const switchRect = switchEl.getBoundingClientRect()
+    expect(descRect.bottom - switchRect.bottom).toBeGreaterThanOrEqual(18)
   })
 })

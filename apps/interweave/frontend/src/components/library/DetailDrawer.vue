@@ -227,12 +227,15 @@ onScopeDispose(() => clearTimeout(copiedRevertTimer))
               class="detail-quick-button grid h-16 w-full flex-1 cursor-pointer box-border content-center justify-items-center gap-[3px] rounded-[18px] border-0 bg-(--wui-color-surface,#fff) p-2 text-(--wui-color-accent) [font:inherit] disabled:cursor-default disabled:opacity-40 enabled:hover:bg-[color-mix(in_srgb,var(--wui-color-text,#1c1c1e)_5%,var(--wui-color-surface,#fff))] enabled:active:bg-[color-mix(in_srgb,var(--wui-color-text,#1c1c1e)_10%,var(--wui-color-surface,#fff))]"
               @click="emit('preview', renderedResource)"
             >
-              <web-ui-icon
-                :icon="
-                  renderedResource.kind === 'audio' || renderedResource.kind === 'video' ? akarIconsPlay : codiconEye
-                "
-                :size="18"
-              />预览
+              <span class="grid size-[22px] place-items-center" aria-hidden="true">
+                <web-ui-icon
+                  :icon="
+                    renderedResource.kind === 'audio' || renderedResource.kind === 'video' ? akarIconsPlay : codiconEye
+                  "
+                  :size="renderedResource.kind === 'audio' || renderedResource.kind === 'video' ? 19 : 22"
+                />
+              </span>
+              <span>预览</span>
             </button>
             <web-ui-dropdown class="detail-quick-dropdown min-w-0" placement="bottom-start">
               <button
@@ -240,7 +243,10 @@ onScopeDispose(() => clearTimeout(copiedRevertTimer))
                 type="button"
                 class="detail-quick-button grid h-16 w-full flex-1 cursor-pointer box-border content-center justify-items-center gap-[3px] rounded-[18px] border-0 bg-(--wui-color-surface,#fff) p-2 text-(--wui-color-accent) [font:inherit] disabled:cursor-default disabled:opacity-40 enabled:hover:bg-[color-mix(in_srgb,var(--wui-color-text,#1c1c1e)_5%,var(--wui-color-surface,#fff))] enabled:active:bg-[color-mix(in_srgb,var(--wui-color-text,#1c1c1e)_10%,var(--wui-color-surface,#fff))]"
               >
-                <web-ui-icon :icon="arrowUpRight" :size="18" />打开
+                <span class="grid size-[22px] place-items-center" aria-hidden="true">
+                  <web-ui-icon :icon="arrowUpRight" :size="22" />
+                </span>
+                <span>打开</span>
               </button>
               <web-ui-dropdown-item @click="emit('openDefault', renderedResource)">
                 <web-ui-icon slot="prefix" :icon="lucideExternalLink" :size="14" />{{
@@ -259,7 +265,10 @@ onScopeDispose(() => clearTimeout(copiedRevertTimer))
               class="detail-quick-button grid h-16 w-full flex-1 cursor-pointer box-border content-center justify-items-center gap-[3px] rounded-[18px] border-0 bg-(--wui-color-surface,#fff) p-2 text-(--wui-color-accent) [font:inherit] disabled:cursor-default disabled:opacity-40 enabled:hover:bg-[color-mix(in_srgb,var(--wui-color-text,#1c1c1e)_5%,var(--wui-color-surface,#fff))] enabled:active:bg-[color-mix(in_srgb,var(--wui-color-text,#1c1c1e)_10%,var(--wui-color-surface,#fff))]"
               @click="emit('copy', renderedResource)"
             >
-              <web-ui-icon :icon="lucideCopy" :size="18" />拷贝
+              <span class="grid size-[22px] place-items-center" aria-hidden="true">
+                <web-ui-icon :icon="lucideCopy" :size="17" />
+              </span>
+              <span>拷贝</span>
             </button>
           </template>
           <button
@@ -269,7 +278,10 @@ onScopeDispose(() => clearTimeout(copiedRevertTimer))
             :disabled="!unavailableSource || replacingSourceIds.includes(unavailableSource?.id ?? '')"
             @click="restoreResource"
           >
-            <web-ui-icon :icon="lucideRefreshCw" :size="18" />找回资源
+            <span class="grid size-[22px] place-items-center" aria-hidden="true">
+              <web-ui-icon :icon="lucideRefreshCw" :size="18" />
+            </span>
+            <span>找回资源</span>
           </button>
         </div>
         <p class="detail-caption mx-3.5 mt-4 mb-1.5 text-xs text-[#777780]">来源</p>
