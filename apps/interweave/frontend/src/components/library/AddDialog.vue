@@ -23,6 +23,7 @@ import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { Virtualizer } from 'virtua/vue'
 import { computed, nextTick, onMounted, onScopeDispose, ref, watch, type ComponentPublicInstance } from 'vue'
 
+import { MonoDigits } from '@/components/mono-digits'
 import { selectLitEditor, useEditorFocusRestore } from '@/composables/useEditorFocusRestore'
 import type { LibraryQueueItem } from '@/services/library'
 import { wailsPlatformOS } from '@/services/runtime'
@@ -128,6 +129,8 @@ const queueNameClass =
  * 加载中的确认按钮直接给「已导入数 / 总数」：长流程的反馈就落在按钮上，
  * 不必另开进度条。空闲时保留原按钮文案。
  */
+const queueCountLabel = computed(() => `${props.queue.length} 项`)
+
 const submitLabel = computed(() => {
   if (props.busy && props.progress.total > 0) return `${props.progress.done} / ${props.progress.total}`
   return '确认导入'
@@ -492,9 +495,7 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
           <span
             class="inline-flex h-7 items-center text-xs leading-none text-[#6a6a70] dark:text-(--wui-color-text-secondary)"
           >
-            <span
-              ><span class="font-mono tabular-nums">{{ queue.length }}</span> 项</span
-            >
+            <span><MonoDigits :text="queueCountLabel" /></span>
           </span>
         </div>
 
@@ -677,7 +678,7 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
       @click="emit('submit')"
     >
       <web-ui-icon slot="prefix" :icon="akarIconsCircleCheck" />
-      <span v-if="busy && progress.total > 0" class="font-mono tabular-nums">{{ submitLabel }}</span>
+      <MonoDigits v-if="busy && progress.total > 0" :text="submitLabel" whole />
       <template v-else>{{ submitLabel }}</template>
     </web-ui-button>
   </web-ui-dialog>

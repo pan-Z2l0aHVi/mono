@@ -2,9 +2,10 @@
 import { lucideFolderOpen, lucideLink, radixIconsReset } from '@greypan/web-ui/icons'
 import { computed } from 'vue'
 
+import { MonoDigits } from '@/components/mono-digits'
 import type { ResourceKind, ResourceSourceView } from '@/stores/library'
 
-import { formatListJoin, monoDigitsClass, splitNumericSegments } from './presentation'
+import { formatListJoin } from './presentation'
 import { resourceDialogRowClass } from './resourceDialogStyles'
 import ResourceThumbnail from './ResourceThumbnail.vue'
 import type { LibraryRestoreQueueItem } from './restore'
@@ -69,10 +70,7 @@ const actionAriaLabel = computed(() =>
         class="w-fit rounded-sm text-xs text-(--wui-color-accent) underline"
         @click="emit('chooseCandidates')"
       >
-        <template v-for="(segment, segIndex) in splitNumericSegments(candidateButtonText)" :key="segIndex"
-          ><span v-if="segment.numeric" :class="monoDigitsClass">{{ segment.text }}</span
-          ><template v-else>{{ segment.text }}</template></template
-        >
+        <MonoDigits :text="candidateButtonText" />
       </button>
       <span v-if="active" class="text-xs text-(--wui-color-text-secondary)">处理中</span>
     </div>

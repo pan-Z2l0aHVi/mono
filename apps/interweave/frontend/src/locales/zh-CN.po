@@ -559,12 +559,8 @@ msgstr "选择文件夹"
 msgid "待导入"
 msgstr "待导入"
 
-#. 0: queue.length
-#. 0: (column === 'pending' ? pendingItems \\: readyItems).length
-#: src/components/library/AddDialog.vue
-#: src/components/library/RestoreDialog.vue
-msgid "<0>{0}</0> 项"
-msgstr "<0>{0}</0> 项"
+#~ msgid "<0>{0}</0> 项"
+#~ msgstr "<0>{0}</0> 项"
 
 #. 0: `${(item.title)}`
 #: src/components/library/AddDialog.vue
@@ -967,20 +963,14 @@ msgstr "扫描完成"
 msgid "正在检查 {0}"
 msgstr "正在检查 {0}"
 
-#. 0: formatLocalizedNumber(scanProgress?.checked ?? 0)
-#: src/components/library/RestoreDialog.vue
-msgid "<0>{0}</0>已检查"
-msgstr "<0>{0}</0>已检查"
+#~ msgid "<0>{0}</0>已检查"
+#~ msgstr "<0>{0}</0>已检查"
 
-#. 0: scanProgress?.skipped ?? 0
-#: src/components/library/RestoreDialog.vue
-msgid "<0>{0}</0>已跳过"
-msgstr "<0>{0}</0>已跳过"
+#~ msgid "<0>{0}</0>已跳过"
+#~ msgstr "<0>{0}</0>已跳过"
 
-#. 0: Object.values(candidates).filter(items => items.length).length
-#: src/components/library/RestoreDialog.vue
-msgid "<0>{0}</0>已找到"
-msgstr "<0>{0}</0>已找到"
+#~ msgid "<0>{0}</0>已找到"
+#~ msgstr "<0>{0}</0>已找到"
 
 #: src/components/library/RestoreDialog.vue
 msgid "一键扫描"
@@ -994,10 +984,8 @@ msgstr "确认找回"
 msgid "扫描范围"
 msgstr "扫描范围"
 
-#. 0: otherUnavailableFiles.length
-#: src/components/library/RestoreDialog.vue
-msgid "同时查找其他 <0>{0}</0> 条失效文件"
-msgstr "同时查找其他 <0>{0}</0> 条失效文件"
+#~ msgid "同时查找其他 <0>{0}</0> 条失效文件"
+#~ msgstr "同时查找其他 <0>{0}</0> 条失效文件"
 
 #: src/components/library/RestoreDialog.vue
 msgid "同时查找其他失效文件"
@@ -1385,6 +1373,18 @@ msgstr "识别到 {0} 条链接"
 #: src/components/library/ResourceLinkDialog.vue
 msgid " · 已去重 1 条"
 msgstr " · 已去重 1 条"
+
+#. 0: `${(props.queue.length)}`
+#. 0: `${(count)}`
+#: src/components/library/AddDialog.vue
+#: src/components/library/RestoreDialog.vue
+msgid "{0} 项"
+msgstr "{0} 项"
+
+#. 0: `${(otherUnavailableFiles.value.length)}`
+#: src/components/library/RestoreDialog.vue
+msgid "同时查找其他 {0} 条失效文件"
+msgstr "同时查找其他 {0} 条失效文件"
 
 #: src/components/library/ResourceLinkDialog.vue
 msgid "输入或粘贴新的网页链接以替换失效来源"
