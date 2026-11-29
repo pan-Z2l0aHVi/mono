@@ -2,7 +2,6 @@
 import { copyToClipboard } from '@greypan/browser-kit'
 import type { WebUiDrawer, WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
 import {
-  akarIconsCircleCheck,
   akarIconsPlay,
   codiconEye,
   lucideCopy,
