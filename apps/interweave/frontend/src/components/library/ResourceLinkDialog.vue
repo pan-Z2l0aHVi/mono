@@ -136,8 +136,17 @@ function submit() {
           <template v-for="(segment, segIndex) in splitNumericSegments(recognizedSummary)" :key="segIndex"
             ><span v-if="segment.numeric" :class="monoDigitsClass">{{ segment.text }}</span
             ><template v-else>{{ segment.text }}</template></template
-          ><span v-if="duplicates">{{ dedupedSummary }}</span
-          ><span v-if="invalid.length" class="text-(--wui-color-danger,#dc2626)">{{ invalidSummary }}</span>
+          ><span v-if="duplicates"
+            ><template v-for="(segment, segIndex) in splitNumericSegments(dedupedSummary)" :key="segIndex"
+              ><span v-if="segment.numeric" :class="monoDigitsClass">{{ segment.text }}</span
+              ><template v-else>{{ segment.text }}</template></template
+            ></span
+          ><span v-if="invalid.length" class="text-(--wui-color-danger,#dc2626)"
+            ><template v-for="(segment, segIndex) in splitNumericSegments(invalidSummary)" :key="segIndex"
+              ><span v-if="segment.numeric" :class="monoDigitsClass">{{ segment.text }}</span
+              ><template v-else>{{ segment.text }}</template></template
+            ></span
+          >
         </p>
         <div
           v-if="candidates.length"
