@@ -394,23 +394,33 @@ function statusSummary(folder: SyncFolderDTO): string {
   if (folder.status === 'degraded') return '已降级为定期同步'
   return `已同步 ${folder.synced_count} 项`
 }
+
+function statusDotClass(folder: SyncFolderDTO): string {
+  const progress = progressByFolderId.value[folder.id]
+  if (progress?.syncing) return 'bg-(--wui-color-accent,#0071e3)'
+  if (!folder.enabled) return 'bg-(--wui-color-text-tertiary,#9c9ca6)'
+  if (folder.status === 'paused_root_missing' || folder.status === 'paused_mass_delete') {
+    return 'bg-(--wui-color-danger,#e43535)'
+  }
+  if (folder.status === 'degraded') return 'bg-(--wui-color-warning,#e69500)'
+  return 'bg-(--wui-color-success,#18895e)'
+}
 </script>
 
 <template>
-  <div class="flex flex-1 flex-col gap-3">
-    <div class="flex items-center justify-between gap-3 pt-1">
+  <div class="flex flex-1 flex-col gap-3.5">
+    <div class="flex items-center justify-between gap-3 py-1">
       <div class="flex min-w-0 flex-col gap-0.5">
         <span class="text-sm font-medium text-(--wui-color-text)">自动同步文件夹</span>
         <span :class="metadataLabelClass">单向监听本地目录变化，不会修改本地文件</span>
       </div>
       <web-ui-button
-        size="sm"
         variant="secondary"
         :disabled="!rt.isAvailable || busy"
         aria-label="添加同步文件夹"
         @click="handleAddFolderClick"
       >
-        <web-ui-icon slot="prefix" :icon="lucidePlus" :size="14" />
+        <web-ui-icon slot="prefix" :icon="lucidePlus" />
         添加文件夹
       </web-ui-button>
     </div>
@@ -418,9 +428,9 @@ function statusSummary(folder: SyncFolderDTO): string {
     <div
       v-if="errorMessage"
       role="alert"
-      class="flex items-start gap-2 rounded-lg border border-(--wui-color-danger)/30 bg-(--wui-color-danger)/10 px-3 py-2 text-xs text-(--wui-color-danger)"
+      class="flex items-start gap-2 rounded-(--wui-radius-menu,18px) bg-(--wui-color-danger)/10 px-3.5 py-2.5 text-xs text-(--wui-color-danger)"
     >
-      <web-ui-icon :icon="lucideTriangleAlert" :size="14" class="mt-0.5 shrink-0" />
+      <web-ui-icon :icon="lucideTriangleAlert" class="mt-0.5 shrink-0" />
       <span class="min-w-0 break-words">{{ errorMessage }}</span>
     </div>
 
@@ -428,20 +438,24 @@ function statusSummary(folder: SyncFolderDTO): string {
       v-if="!loading && folders.length === 0"
       title="尚未添加同步文件夹"
       description="点击「添加文件夹」选择本地目录，目录内的新增、重命名或移除将自动同步到资源库。"
-      :size="56"
       class="my-auto [--wui-empty-min-height:0] [--wui-empty-padding:0]"
     />
 
-    <div v-else class="flex flex-col gap-2">
+    <div v-else class="flex flex-col gap-2.5">
       <div
         v-for="folder in folders"
         :key="folder.id"
-        class="flex flex-col gap-2 rounded-lg border border-(--wui-color-border) bg-(--wui-color-surface) p-3"
+        class="flex flex-col gap-2.5 rounded-(--wui-radius-menu,18px) bg-[#1b1b20]/[0.03] px-4 py-3 dark:bg-white/[0.04]"
       >
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex min-w-0 items-center gap-2">
-            <web-ui-icon :icon="lucideFolder" :size="16" class="shrink-0 text-(--wui-color-text-secondary)" />
-            <div class="flex min-w-0 flex-col">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex min-w-0 items-center gap-3">
+            <div
+              class="flex size-9 shrink-0 items-center justify-center rounded-full bg-black/[0.04] text-(--wui-color-text-secondary) dark:bg-white/[0.08]"
+              aria-hidden="true"
+            >
+              <web-ui-icon :icon="lucideFolder" />
+            </div>
+            <div class="flex min-w-0 flex-col gap-0.5">
               <span class="truncate text-sm font-medium text-(--wui-color-text)">
                 {{ folderDisplayName(folder.root_path) }}
               </span>
@@ -451,66 +465,75 @@ function statusSummary(folder: SyncFolderDTO): string {
             </div>
           </div>
 
-          <div class="flex shrink-0 items-center gap-1.5">
-            <web-ui-button
-              icon
-              size="sm"
-              variant="ghost"
-              :aria-label="`管理 ${folderDisplayName(folder.root_path)} 过滤规则`"
-              @click="openExclusionsDialog(folder)"
-            >
-              <web-ui-icon :icon="lucideListFilter" :size="14" />
-            </web-ui-button>
-            <web-ui-button
-              icon
-              size="sm"
-              variant="ghost"
-              :aria-label="`移除同步文件夹 ${folderDisplayName(folder.root_path)}`"
-              @click="openRemoveDialog(folder)"
-            >
-              <web-ui-icon :icon="lucideTrash2" :size="14" />
-            </web-ui-button>
-            <web-ui-switch
-              :checked="folder.enabled"
-              :aria-label="`启用同步 ${folderDisplayName(folder.root_path)}`"
-              @change="handleToggleEnabled(folder, $event)"
-            />
-          </div>
+          <web-ui-switch
+            class="shrink-0"
+            :checked="folder.enabled"
+            :aria-label="`启用同步 ${folderDisplayName(folder.root_path)}`"
+            @change="handleToggleEnabled(folder, $event)"
+          />
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-2">
+        <div
+          class="flex flex-wrap items-center justify-between gap-2 border-t border-[#1b1b20]/6 pt-2.5 dark:border-white/8"
+        >
           <span
-            class="text-xs tabular-nums"
+            class="inline-flex min-w-0 items-center gap-1.5 text-xs tabular-nums"
             :class="
               folder.status === 'paused_root_missing' || folder.status === 'paused_mass_delete'
                 ? 'text-(--wui-color-danger)'
                 : 'text-(--wui-color-text-secondary)'
             "
           >
-            {{ statusSummary(folder) }}
+            <span
+              class="inline-block size-1.5 shrink-0 rounded-full"
+              :class="statusDotClass(folder)"
+              aria-hidden="true"
+            />
+            <span class="truncate">{{ statusSummary(folder) }}</span>
           </span>
 
-          <web-ui-button
-            v-if="folder.status === 'paused_root_missing'"
-            size="sm"
-            variant="secondary"
-            :disabled="busy"
-            @click="handleRetryFolder(folder)"
-          >
-            重新检测目录
-          </web-ui-button>
-          <web-ui-button
-            v-else-if="folder.status === 'paused_mass_delete'"
-            size="sm"
-            variant="danger"
-            :disabled="busy"
-            @click="handleConfirmMassDelete(folder)"
-          >
-            确认变更并继续
-          </web-ui-button>
+          <div class="flex shrink-0 items-center gap-1">
+            <web-ui-button
+              v-if="folder.status === 'paused_root_missing'"
+              variant="secondary"
+              :disabled="busy"
+              @click="handleRetryFolder(folder)"
+            >
+              重新检测目录
+            </web-ui-button>
+            <web-ui-button
+              v-else-if="folder.status === 'paused_mass_delete'"
+              variant="danger"
+              :disabled="busy"
+              @click="handleConfirmMassDelete(folder)"
+            >
+              确认变更并继续
+            </web-ui-button>
+
+            <web-ui-tooltip portal content="过滤规则">
+              <web-ui-button
+                icon
+                variant="ghost"
+                :aria-label="`管理 ${folderDisplayName(folder.root_path)} 过滤规则`"
+                @click="openExclusionsDialog(folder)"
+              >
+                <web-ui-icon :icon="lucideListFilter" />
+              </web-ui-button>
+            </web-ui-tooltip>
+            <web-ui-tooltip portal content="移除同步文件夹">
+              <web-ui-button
+                icon
+                variant="ghost"
+                :aria-label="`移除同步文件夹 ${folderDisplayName(folder.root_path)}`"
+                @click="openRemoveDialog(folder)"
+              >
+                <web-ui-icon :icon="lucideTrash2" />
+              </web-ui-button>
+            </web-ui-tooltip>
+          </div>
         </div>
 
-        <p v-if="folder.last_error && folder.status !== 'active'" class="m-0 text-xs text-(--wui-color-text-secondary)">
+        <p v-if="folder.last_error && folder.status !== 'active'" class="m-0 text-xs text-(--wui-color-danger)">
           {{ folder.last_error }}
         </p>
       </div>
@@ -528,11 +551,11 @@ function statusSummary(folder: SyncFolderDTO): string {
     >
       <h3 slot="header" class="m-0 text-base font-semibold text-(--wui-color-text)">确认添加同步文件夹</h3>
 
-      <div v-if="pendingPrescan" class="flex flex-col gap-3">
+      <div v-if="pendingPrescan" class="flex flex-col gap-3.5">
         <div
           v-if="preAddError"
           role="alert"
-          class="rounded-md bg-(--wui-color-danger)/10 px-3 py-2 text-xs text-(--wui-color-danger)"
+          class="rounded-(--wui-radius-menu,18px) bg-(--wui-color-danger)/10 px-3.5 py-2.5 text-xs text-(--wui-color-danger)"
         >
           {{ preAddError }}
         </div>
@@ -542,9 +565,11 @@ function statusSummary(folder: SyncFolderDTO): string {
           个文件。你可以在开始前先排除不需要的子目录或文件规则。
         </p>
 
-        <div v-if="pendingPrescan.subdirs.length > 0" class="flex flex-col gap-1.5">
+        <div v-if="pendingPrescan.subdirs.length > 0" class="flex flex-col gap-2">
           <span class="text-xs font-medium text-(--wui-color-text)">勾选需要同步的子目录</span>
-          <div class="flex max-h-40 flex-col gap-1 overflow-y-auto rounded-md border border-(--wui-color-border) p-2">
+          <div
+            class="flex max-h-40 flex-col gap-1.5 overflow-y-auto rounded-(--wui-radius-menu,18px) bg-[#1b1b20]/[0.03] px-3.5 py-2.5 dark:bg-white/[0.04]"
+          >
             <label
               v-for="sub in pendingPrescan.subdirs"
               :key="sub.rel_path"
@@ -561,9 +586,10 @@ function statusSummary(folder: SyncFolderDTO): string {
           </div>
         </div>
 
-        <div class="flex flex-col gap-1">
+        <div class="flex flex-col gap-1.5">
           <span class="text-xs font-medium text-(--wui-color-text)">排除规则（可选，逗号分隔）</span>
           <web-ui-input
+            class="[--wui-input-width:100%]"
             :value="preAddGlobText"
             placeholder="例如：*.tmp, build/**"
             aria-label="添加前排除规则"
@@ -594,29 +620,28 @@ function statusSummary(folder: SyncFolderDTO): string {
         <div
           v-if="exclusionError"
           role="alert"
-          class="rounded-md bg-(--wui-color-danger)/10 px-3 py-2 text-xs text-(--wui-color-danger)"
+          class="rounded-(--wui-radius-menu,18px) bg-(--wui-color-danger)/10 px-3.5 py-2.5 text-xs text-(--wui-color-danger)"
         >
           {{ exclusionError }}
         </div>
 
-        <div class="flex flex-col gap-2">
+        <div class="flex flex-col gap-2.5">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-medium text-(--wui-color-text)">排除的子目录与规则</span>
-            <web-ui-button size="sm" variant="secondary" :disabled="busy" @click="handleAddExcludedSubdir">
+            <web-ui-button variant="secondary" :disabled="busy" @click="handleAddExcludedSubdir">
               添加排除子目录
             </web-ui-button>
           </div>
 
           <div class="flex items-center gap-2">
             <web-ui-input
-              class="flex-1"
+              class="min-w-0 flex-1 [--wui-input-width:100%]"
               :value="newGlobPattern"
               placeholder="输入通配规则，如 *.tmp 或 dist/**"
               aria-label="新增通配排除规则"
               @input="handleNewGlobInput"
             />
             <web-ui-button
-              size="sm"
               variant="secondary"
               :disabled="busy || !newGlobPattern.trim()"
               @click="handleAddGlobExclusion"
@@ -626,37 +651,38 @@ function statusSummary(folder: SyncFolderDTO): string {
           </div>
 
           <div v-if="manualExclusions.length === 0" :class="metadataLabelClass">暂无自定义排除规则</div>
-          <div v-else class="flex max-h-36 flex-col gap-1 overflow-y-auto">
+          <div
+            v-else
+            class="flex max-h-36 flex-col divide-y divide-[#1b1b20]/6 overflow-y-auto rounded-(--wui-radius-menu,18px) bg-[#1b1b20]/[0.03] px-3.5 py-1 dark:divide-white/8 dark:bg-white/[0.04]"
+          >
             <div
               v-for="item in manualExclusions"
               :key="item.id"
-              class="flex items-center justify-between gap-2 rounded-md border border-(--wui-color-border) px-2.5 py-1.5 text-xs"
+              class="flex items-center justify-between gap-2 py-1.5 text-xs"
             >
               <span class="min-w-0 truncate text-(--wui-color-text)">
                 {{ item.kind === 'dir' ? `目录：${item.pattern}` : `规则：${item.pattern}` }}
               </span>
               <web-ui-button
                 icon
-                size="sm"
                 variant="ghost"
                 :aria-label="`删除排除规则 ${item.pattern}`"
                 :disabled="busy"
                 @click="handleRemoveExclusion(item.id)"
               >
-                <web-ui-icon :icon="lucideX" :size="12" />
+                <web-ui-icon :icon="lucideX" />
               </web-ui-button>
             </div>
           </div>
         </div>
 
-        <div class="flex flex-col gap-2">
+        <div class="flex flex-col gap-2.5">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-medium text-(--wui-color-text)">
               已在资源库中移除的文件（{{ deletedFileExclusions.length }}）
             </span>
             <web-ui-button
               v-if="deletedFileExclusions.length > 0"
-              size="sm"
               variant="ghost"
               :disabled="busy"
               @click="handleClearDeletedFiles"
@@ -666,14 +692,17 @@ function statusSummary(folder: SyncFolderDTO): string {
           </div>
 
           <div v-if="deletedFileExclusions.length === 0" :class="metadataLabelClass">暂无已排除的移除文件</div>
-          <div v-else class="flex max-h-36 flex-col gap-1 overflow-y-auto">
+          <div
+            v-else
+            class="flex max-h-36 flex-col divide-y divide-[#1b1b20]/6 overflow-y-auto rounded-(--wui-radius-menu,18px) bg-[#1b1b20]/[0.03] px-3.5 py-1 dark:divide-white/8 dark:bg-white/[0.04]"
+          >
             <div
               v-for="item in deletedFileExclusions"
               :key="item.id"
-              class="flex items-center justify-between gap-2 rounded-md border border-(--wui-color-border) px-2.5 py-1.5 text-xs"
+              class="flex items-center justify-between gap-2 py-1.5 text-xs"
             >
               <span class="min-w-0 truncate text-(--wui-color-text)" :title="item.pattern">{{ item.pattern }}</span>
-              <web-ui-button size="sm" variant="ghost" :disabled="busy" @click="handleRemoveExclusion(item.id)">
+              <web-ui-button variant="ghost" :disabled="busy" @click="handleRemoveExclusion(item.id)">
                 恢复同步
               </web-ui-button>
             </div>
@@ -694,11 +723,11 @@ function statusSummary(folder: SyncFolderDTO): string {
     >
       <h3 slot="header" class="m-0 text-base font-semibold text-(--wui-color-text)">移除同步文件夹</h3>
 
-      <div v-if="removingFolder" class="flex flex-col gap-3">
+      <div v-if="removingFolder" class="flex flex-col gap-3.5">
         <div
           v-if="removeError"
           role="alert"
-          class="rounded-md bg-(--wui-color-danger)/10 px-3 py-2 text-xs text-(--wui-color-danger)"
+          class="rounded-(--wui-radius-menu,18px) bg-(--wui-color-danger)/10 px-3.5 py-2.5 text-xs text-(--wui-color-danger)"
         >
           {{ removeError }}
         </div>

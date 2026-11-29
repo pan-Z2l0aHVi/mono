@@ -282,10 +282,10 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
     closable
     aria-dialog-label="设置"
     :aria-close-label="webUiCloseLabel()"
-    class="[--wui-dialog-width:min(90vw,480px)] [--wui-dialog-inline-padding:20px] [--wui-dialog-desc-focus-padding:24px] [--wui-dialog-max-height:max(0px,calc(min(90vh,408px)_-_160px))]"
+    class="[--wui-dialog-width:min(90vw,480px)] [--wui-dialog-inline-padding:20px] [--wui-dialog-desc-focus-padding:24px] [--wui-dialog-max-height:max(0px,calc(min(90vh,528px)_-_160px))]"
     @open-change="handleOpenChange"
   >
-    <div slot="header" class="-mr-[38px] flex w-[calc(100%+38px)] flex-col gap-4 font-normal">
+    <div slot="header" class="relative z-1 -mr-[38px] flex w-[calc(100%+38px)] flex-col gap-4 font-normal">
       <h2 class="m-0 font-semibold text-(--wui-color-text)">设置</h2>
       <web-ui-segmented :value="activeTab" aria-label="设置分区" @change="handleTabChange">
         <web-ui-segmented-trigger v-for="tab in TABS" :key="tab.value" :value="tab.value">
@@ -336,14 +336,14 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
         <web-ui-collapse :open="mcpEnabled">
           <div
             slot="content"
-            class="mt-1 mb-2 rounded-xl border border-[#1b1b20]/8 bg-[#1b1b20]/[0.025] px-3.5 py-1 dark:border-white/10 dark:bg-white/[0.04]"
+            class="mt-1 mb-2 rounded-(--wui-radius-menu,18px) bg-[#1b1b20]/[0.03] px-3.5 py-1 text-[12px] dark:bg-white/[0.04]"
           >
             <div class="divide-y divide-[#1b1b20]/6 dark:divide-white/8">
               <div class="flex min-w-0 flex-col gap-1.5 py-2.5">
                 <div class="flex min-w-0 items-center justify-between gap-3">
-                  <span class="text-xs text-(--wui-color-text-secondary)">服务状态</span>
+                  <span class="text-[12px] text-(--wui-color-text-secondary)">服务状态</span>
                   <div class="flex min-w-0 items-center gap-2">
-                    <span class="inline-flex items-center gap-1.5 text-xs font-medium text-(--wui-color-text)">
+                    <span class="inline-flex items-center gap-1.5 text-[12px] font-medium text-(--wui-color-text)">
                       <span
                         class="inline-block size-1.5 shrink-0 rounded-full"
                         :class="mcpStatusDotClass"
@@ -355,6 +355,7 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
                       v-if="mcpStatus.lastError"
                       variant="ghost"
                       size="24"
+                      class="[--wui-font-size:12px]"
                       :loading="mcpRetrying"
                       aria-label="重试启动 MCP 服务"
                       @click="handleRetryMCP"
@@ -366,7 +367,7 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
                 </div>
                 <p
                   v-if="mcpStatus.lastError"
-                  class="m-0 min-w-0 break-all text-xs leading-4 text-(--wui-color-danger,#e43535)"
+                  class="m-0 min-w-0 break-all text-[12px] leading-4 text-(--wui-color-danger,#e43535)"
                   :title="mcpStatus.lastError"
                 >
                   {{ mcpStatus.lastError }}
@@ -374,7 +375,7 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
               </div>
 
               <div class="flex min-w-0 items-center justify-between gap-3 py-2.5">
-                <span class="text-xs text-(--wui-color-text-secondary)">监听端口</span>
+                <span class="text-[12px] text-(--wui-color-text-secondary)">监听端口</span>
                 <web-ui-input-number
                   :value="mcpPortDraft"
                   :min="1024"
@@ -388,10 +389,10 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
               </div>
 
               <div v-if="mcpEndpointUrl" class="flex min-w-0 items-center justify-between gap-3 py-2.5">
-                <span class="shrink-0 text-xs text-(--wui-color-text-secondary)">服务地址</span>
+                <span class="shrink-0 text-[12px] text-(--wui-color-text-secondary)">服务地址</span>
                 <div class="flex min-w-0 items-center gap-1">
                   <code
-                    class="min-w-0 truncate rounded-md bg-black/5 px-2 py-0.5 font-mono text-xs text-(--wui-color-text) dark:bg-white/8"
+                    class="min-w-0 truncate rounded-md bg-black/5 px-2 py-0.5 font-mono text-[12px] text-(--wui-color-text) dark:bg-white/8"
                     >{{ mcpEndpointUrl }}</code
                   >
                   <web-ui-tooltip portal :content="mcpEndpointCopied ? '已复制' : '复制地址'">

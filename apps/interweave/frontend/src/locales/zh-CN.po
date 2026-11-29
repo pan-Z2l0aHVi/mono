@@ -690,6 +690,7 @@ msgstr "开始同步"
 
 #: src/components/SyncFoldersSettings.vue
 #: src/components/SyncFoldersSettings.vue
+#: src/components/SyncFoldersSettings.vue
 msgid "过滤规则"
 msgstr "过滤规则"
 
@@ -749,6 +750,7 @@ msgstr "暂无已排除的移除文件"
 msgid "恢复同步"
 msgstr "恢复同步"
 
+#: src/components/SyncFoldersSettings.vue
 #: src/components/SyncFoldersSettings.vue
 #: src/components/SyncFoldersSettings.vue
 msgid "移除同步文件夹"
