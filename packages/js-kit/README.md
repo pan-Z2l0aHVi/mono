@@ -91,7 +91,7 @@ import { debounce, defineControllableInterval } from '@greypan/js-kit/timer'
 import { parseUrl, stringifyUrl } from '@greypan/js-kit/url'
 ```
 
-All module directories (`plugin-system`, `url`, `number`, `string`, `timer`, `paradigm`, `shortcut`, `utility-types`) are exposed via `@greypan/js-kit/<module>`.
+All module directories (`plugin-system`, `url`, `date`, `number`, `string`, `timer`, `paradigm`, `shortcut`, `utility-types`) are exposed via `@greypan/js-kit/<module>`.
 
 ## Modules
 
@@ -100,6 +100,7 @@ All module directories (`plugin-system`, `url`, `number`, `string`, `timer`, `pa
 | [`plugin-system`](./docs/plugin-system.md) | `@greypan/js-kit/plugin-system` | Composable plugin builder, batching emitter, fire-and-forget & ack queues   | `definePlugin`, `defineBatchEmitter`, `defineQueue`, `defineAckQueue`, `Plugin`, `PluginMade`, `QueueOptions`, `QueueController` |
 | [`paradigm`](./docs/paradigm.md)           | `@greypan/js-kit/paradigm`      | Rust-style `Result<T, E>` error handling (also available at `/rust`)        | `rust` (`ok`, `err`, `isOk`, `isErr`, `to`, `andThen`, `unwrap`, `Ok`, `Err`, `Result`)                                          |
 | [`url`](./docs/url.md)                     | `@greypan/js-kit/url`           | Parsing and serializing absolute, root-relative, and protocol-relative URLs | `parseUrl`, `stringifyUrl`                                                                                                       |
+| [`date`](./docs/date.md)                   | `@greypan/js-kit/date`          | Unix second/millisecond normalization and 12-hour relative time formatting  | `formatRelativeTime`, `timestampMilliseconds`, `FormatRelativeTimeOptions`, `RelativeTimeLocale`                                 |
 | [`timer`](./docs/timer.md)                 | `@greypan/js-kit/timer`         | Debouncer with cancel/flush control and pauseable interval plugin           | `debounce`, `defineControllableInterval`                                                                                         |
 | [`shortcut`](./docs/shortcut.md)           | `@greypan/js-kit/shortcut`      | Fire-and-forget execution that absorbs sync throws and async rejections     | `safeCall`, `SafeCallOptions`                                                                                                    |
 | [`number`](./docs/number.md)               | `@greypan/js-kit/number`        | Numeric range clamping and human-readable byte formatting                   | `clamp`, `formatFileSize`                                                                                                        |

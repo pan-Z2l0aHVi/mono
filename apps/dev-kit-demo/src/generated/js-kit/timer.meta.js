@@ -25,7 +25,7 @@ const meta = [
       label: 'tr',
       children: [
       { label: 'td', content: "<code>debounce(func, options)</code>" },
-      { label: 'td', content: "Returns a debouncer with <code>.call()</code>, <code>.cancel()</code>, <code>.flush()</code>, <code>.isPending</code>, and <code>.cachedValue</code>." }
+      { label: 'td', content: "Returns a debouncer with <code>.call()</code>, <code>.cancel()</code>, <code>.flush()</code>, <code>.isPending</code>, and <code>.cachedValue</code>. <code>options</code> accepts <code>waitMs</code>, <code>maxWaitMs</code> (throws if <code>&lt; waitMs</code>; disallowed when <code>timing: 'leading'</code>), and <code>timing</code> (<code>'trailing' | 'leading' | 'both'</code>, default <code>'trailing'</code>)." }
       ]
     },
     {

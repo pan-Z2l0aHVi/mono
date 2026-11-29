@@ -91,20 +91,21 @@ import { debounce, defineControllableInterval } from '@greypan/js-kit/timer'
 import { parseUrl, stringifyUrl } from '@greypan/js-kit/url'
 ```
 
-全部模块目录（`plugin-system`、`url`、`number`、`string`、`timer`、`paradigm`、`shortcut`、`utility-types`）均可通过 `@greypan/js-kit/<module>` 导入。
+全部模块目录（`plugin-system`、`url`、`date`、`number`、`string`、`timer`、`paradigm`、`shortcut`、`utility-types`）均可通过 `@greypan/js-kit/<module>` 导入。
 
 ## 模块总览
 
-| 模块                                          | 子路径                          | 解决什么问题                                        | 核心导出                                                                                                                         |
-| --------------------------------------------- | ------------------------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| [`plugin-system`](./docs/plugin-system.CN.md) | `@greypan/js-kit/plugin-system` | 可组合插件构建器、批量发射器、待消费队列与确认队列  | `definePlugin`、`defineBatchEmitter`、`defineQueue`、`defineAckQueue`、`Plugin`、`PluginMade`、`QueueOptions`、`QueueController` |
-| [`paradigm`](./docs/paradigm.CN.md)           | `@greypan/js-kit/paradigm`      | Rust 风格 `Result<T, E>` 错误处理（另提供 `/rust`） | `rust`（`ok`、`err`、`isOk`、`isErr`、`to`、`andThen`、`unwrap`、`Ok`、`Err`、`Result`）                                         |
-| [`url`](./docs/url.CN.md)                     | `@greypan/js-kit/url`           | 解析与序列化完整 URL、站内相对路径及协议相对地址    | `parseUrl`、`stringifyUrl`                                                                                                       |
-| [`timer`](./docs/timer.CN.md)                 | `@greypan/js-kit/timer`         | 带取消/冲刷控制的防抖器与可暂停定时器插件           | `debounce`、`defineControllableInterval`                                                                                         |
-| [`shortcut`](./docs/shortcut.CN.md)           | `@greypan/js-kit/shortcut`      | 吞掉同步异常与异步 rejection 的兜底调用             | `safeCall`、`SafeCallOptions`                                                                                                    |
-| [`number`](./docs/number.CN.md)               | `@greypan/js-kit/number`        | 数值区间钳制与可读文件大小格式化                    | `clamp`、`formatFileSize`                                                                                                        |
-| [`string`](./docs/string.CN.md)               | `@greypan/js-kit/string`        | 带边界校验的小写文件扩展名提取                      | `getFileExtension`                                                                                                               |
-| [`utility-types`](./docs/utility-types.CN.md) | `@greypan/js-kit/utility-types` | 零运行时开销的 TypeScript 工具类型                  | `DeepPartial`、`DeepRequired`、`ValueOf`、`ArrayItem`、`ArgumentType`、`Equal`、`ClassPropertyTypes`                             |
+| 模块                                          | 子路径                          | 解决什么问题                                             | 核心导出                                                                                                                         |
+| --------------------------------------------- | ------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| [`plugin-system`](./docs/plugin-system.CN.md) | `@greypan/js-kit/plugin-system` | 可组合插件构建器、批量发射器、待消费队列与确认队列       | `definePlugin`、`defineBatchEmitter`、`defineQueue`、`defineAckQueue`、`Plugin`、`PluginMade`、`QueueOptions`、`QueueController` |
+| [`paradigm`](./docs/paradigm.CN.md)           | `@greypan/js-kit/paradigm`      | Rust 风格 `Result<T, E>` 错误处理（另提供 `/rust`）      | `rust`（`ok`、`err`、`isOk`、`isErr`、`to`、`andThen`、`unwrap`、`Ok`、`Err`、`Result`）                                         |
+| [`url`](./docs/url.CN.md)                     | `@greypan/js-kit/url`           | 解析与序列化完整 URL、站内相对路径及协议相对地址         | `parseUrl`、`stringifyUrl`                                                                                                       |
+| [`date`](./docs/date.CN.md)                   | `@greypan/js-kit/date`          | Unix 秒/毫秒时间戳归一化与中英文 12 小时制相对时间格式化 | `formatRelativeTime`、`timestampMilliseconds`、`FormatRelativeTimeOptions`、`RelativeTimeLocale`                                 |
+| [`timer`](./docs/timer.CN.md)                 | `@greypan/js-kit/timer`         | 带取消/冲刷控制的防抖器与可暂停定时器插件                | `debounce`、`defineControllableInterval`                                                                                         |
+| [`shortcut`](./docs/shortcut.CN.md)           | `@greypan/js-kit/shortcut`      | 吞掉同步异常与异步 rejection 的兜底调用                  | `safeCall`、`SafeCallOptions`                                                                                                    |
+| [`number`](./docs/number.CN.md)               | `@greypan/js-kit/number`        | 数值区间钳制与可读文件大小格式化                         | `clamp`、`formatFileSize`                                                                                                        |
+| [`string`](./docs/string.CN.md)               | `@greypan/js-kit/string`        | 带边界校验的小写文件扩展名提取                           | `getFileExtension`                                                                                                               |
+| [`utility-types`](./docs/utility-types.CN.md) | `@greypan/js-kit/utility-types` | 零运行时开销的 TypeScript 工具类型                       | `DeepPartial`、`DeepRequired`、`ValueOf`、`ArrayItem`、`ArgumentType`、`Equal`、`ClassPropertyTypes`                             |
 
 ## 关键行为说明
 

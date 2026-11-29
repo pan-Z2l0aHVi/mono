@@ -54,7 +54,7 @@ timer.stop()
 
 ## API
 
-| 导出                                                 | 说明                                                                                       |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `debounce(func, options)`                            | 返回包含 `.call()`、`.cancel()`、`.flush()`、`.isPending` 与 `.cachedValue` 的防抖控制器。 |
-| `defineControllableInterval({ callback, interval })` | 可组合定时器插件，提供 `start()`、`pause()`、`resume()`、`stop()` 与 `tick(delay)`。       |
+| 导出                                                 | 说明                                                                                                                                                                                                                                                      |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `debounce(func, options)`                            | 返回包含 `.call()`、`.cancel()`、`.flush()`、`.isPending` 与 `.cachedValue` 的防抖控制器。`options` 支持 `waitMs`、`maxWaitMs`（小于 `waitMs` 时抛错；`timing: 'leading'` 不可传）与 `timing`（`'trailing' \| 'leading' \| 'both'`，默认 `'trailing'`）。 |
+| `defineControllableInterval({ callback, interval })` | 可组合定时器插件，提供 `start()`、`pause()`、`resume()`、`stop()` 与 `tick(delay)`。                                                                                                                                                                      |

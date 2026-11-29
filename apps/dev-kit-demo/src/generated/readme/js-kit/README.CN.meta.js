@@ -36,7 +36,7 @@ const meta = [
   { label: 'h2', id: 'section-6', content: "子路径导入" },
   { label: 'p', content: "可以直接从根入口 <code>@greypan/js-kit</code> 导入全部能力，或按子路径按需引入以缩小打包体积：" },
   { label: 'codeblock', content: "<pre class=\"shiki shiki-themes github-light github-dark mdm-code\" style=\"--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e\" tabindex=\"0\"><code><span class=\"line\"><span class=\"line-number\">1</span><span style=\"--shiki-light:#6A737D;--shiki-dark:#6A737D\">// 根入口：全部模块 + `rust` 命名空间</span></span>\n<span class=\"line\"><span class=\"line-number\">2</span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">import</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\"> { definePlugin, parseUrl, rust } </span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">from</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> '@greypan/js-kit'</span></span>\n<span class=\"line\"><span class=\"line-number\">3</span><span style=\"--shiki-light:#6A737D;--shiki-dark:#6A737D\">// 顶层 `Result` 工具函数，无需 `rust.` 前缀</span></span>\n<span class=\"line\"><span class=\"line-number\">4</span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">import</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\"> { andThen, err, ok, to } </span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">from</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> '@greypan/js-kit/rust'</span></span>\n<span class=\"line\"><span class=\"line-number\">5</span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">import</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\"> { debounce, defineControllableInterval } </span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">from</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> '@greypan/js-kit/timer'</span></span>\n<span class=\"line\"><span class=\"line-number\">6</span><span style=\"--shiki-light:#6A737D;--shiki-dark:#6A737D\">// 按模块子路径导入</span></span>\n<span class=\"line\"><span class=\"line-number\">7</span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">import</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\"> { parseUrl, stringifyUrl } </span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">from</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> '@greypan/js-kit/url'</span></span></code></pre>", lang: "ts", path: './codeblock/3ab665634b5b.ts' },
-  { label: 'p', content: "全部模块目录（<code>plugin-system</code>、<code>url</code>、<code>number</code>、<code>string</code>、<code>timer</code>、<code>paradigm</code>、<code>shortcut</code>、<code>utility-types</code>）均可通过 <code>@greypan/js-kit/&lt;module></code> 导入。" },
+  { label: 'p', content: "全部模块目录（<code>plugin-system</code>、<code>url</code>、<code>date</code>、<code>number</code>、<code>string</code>、<code>timer</code>、<code>paradigm</code>、<code>shortcut</code>、<code>utility-types</code>）均可通过 <code>@greypan/js-kit/&lt;module></code> 导入。" },
   { label: 'h2', id: 'section-7', content: "模块总览" },
   {
     label: 'table',
@@ -75,6 +75,15 @@ const meta = [
       { label: 'td', content: "<code>@greypan/js-kit/url</code>" },
       { label: 'td', content: "解析与序列化完整 URL、站内相对路径及协议相对地址" },
       { label: 'td', content: "<code>parseUrl</code>、<code>stringifyUrl</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<a href=\"./docs/date.CN.md\"><code>date</code></a>" },
+      { label: 'td', content: "<code>@greypan/js-kit/date</code>" },
+      { label: 'td', content: "Unix 秒/毫秒时间戳归一化与中英文 12 小时制相对时间格式化" },
+      { label: 'td', content: "<code>formatRelativeTime</code>、<code>timestampMilliseconds</code>、<code>FormatRelativeTimeOptions</code>、<code>RelativeTimeLocale</code>" }
       ]
     },
     {

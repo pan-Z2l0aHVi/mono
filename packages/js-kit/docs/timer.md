@@ -54,7 +54,7 @@ timer.stop()
 
 ## API
 
-| Export                                               | Description                                                                                    |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `debounce(func, options)`                            | Returns a debouncer with `.call()`, `.cancel()`, `.flush()`, `.isPending`, and `.cachedValue`. |
-| `defineControllableInterval({ callback, interval })` | Composable plugin providing `start()`, `pause()`, `resume()`, `stop()`, and `tick(delay)`.     |
+| Export                                               | Description                                                                                                                                                                                                                                                                   |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `debounce(func, options)`                            | Returns a debouncer with `.call()`, `.cancel()`, `.flush()`, `.isPending`, and `.cachedValue`. `options` accepts `waitMs`, `maxWaitMs` (throws if `< waitMs`; disallowed when `timing: 'leading'`), and `timing` (`'trailing' \| 'leading' \| 'both'`, default `'trailing'`). |
+| `defineControllableInterval({ callback, interval })` | Composable plugin providing `start()`, `pause()`, `resume()`, `stop()`, and `tick(delay)`.                                                                                                                                                                                    |
