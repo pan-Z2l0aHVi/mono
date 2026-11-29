@@ -4,6 +4,7 @@ import { toast } from '@greypan/web-ui'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, type App as VueApp } from 'vue'
 
+import { MONO_DIGITS_CLASS, MonoDigits, splitNumericSegments } from '@/components/mono-digits'
 import type { LibraryQueueItem, LibraryRuntime } from '@/services/library'
 import type { ResourceView } from '@/stores/library'
 
@@ -12,8 +13,8 @@ import { stubLayout } from '../components/library/__tests__/virtualLayout'
 import AddDialog from '../components/library/AddDialog.vue'
 import ConfirmDialog from '../components/library/ConfirmDialog.vue'
 import DetailDrawer from '../components/library/DetailDrawer.vue'
-import { monoDigitsClass, splitNumericSegments } from '../components/library/presentation'
 import { createPreviewLease } from '../components/library/previewLease'
+import ResourceLinkDialog from '../components/library/ResourceLinkDialog.vue'
 import ResourceRow from '../components/library/ResourceRow.vue'
 import type { LibraryRestoreQueueItem } from '../components/library/restore'
 import RestoreDialog from '../components/library/RestoreDialog.vue'
@@ -95,7 +96,7 @@ afterEach(() => {
 
 describe('全局等宽数字字体（mono-digits）', () => {
   it('splitNumericSegments 正确切分纯文本、独立比值、千分位小数及混合文案', () => {
-    expect(monoDigitsClass).toBe('font-mono tabular-nums')
+    expect(MONO_DIGITS_CLASS).toBe('font-mono tabular-nums')
     expect(splitNumericSegments('')).toEqual([])
     expect(splitNumericSegments('确认导入')).toEqual([{ text: '确认导入', numeric: false }])
     expect(splitNumericSegments('3 / 20')).toEqual([{ text: '3 / 20', numeric: true }])
@@ -326,6 +327,32 @@ describe('全局等宽数字字体（mono-digits）', () => {
     } finally {
       notification.mockRestore()
     }
+  })
+
+  it('MonoDigits：默认仅包数字片段，whole 模式整段包单个等宽节点，空值不渲染节点', async () => {
+    const mixedHost = mountComponent(() => h(MonoDigits, { text: '今天下午 3:31（共 12 项）' }))
+    const wholeHost = mountComponent(() => h(MonoDigits, { text: '2 MB', whole: true }))
+    const emptyHost = mountComponent(() => h(MonoDigits, { text: null }))
+    await nextTick()
+
+    expect(mixedHost.textContent).toBe('今天下午 3:31（共 12 项）')
+    expect(monoDigitTexts(mixedHost)).toEqual(['3:31', '12'])
+    expect(wholeHost.children).toHaveLength(1)
+    expect(monoDigitTexts(wholeHost)).toEqual(['2 MB'])
+    expect(emptyHost.textContent).toBe('')
+    expect(emptyHost.querySelectorAll('.font-mono.tabular-nums')).toHaveLength(0)
+  })
+
+  it('ResourceLinkDialog：识别、去重与无效链接计数使用等宽数字', async () => {
+    const host = mountComponent(() =>
+      h(ResourceLinkDialog, {
+        open: true,
+        initialValue: 'https://a.example.com\nhttps://A.example.com:443/\nhttps://b.example.com\nhttps://[bad',
+        mode: 'add'
+      })
+    )
+    await nextTick()
+    expect(monoDigitTexts(host)).toEqual(['2', '1', '1'])
   })
 
   it('ConfirmDialog：动态文案中的数字片段使用等宽数字', async () => {

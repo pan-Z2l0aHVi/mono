@@ -10,12 +10,13 @@ import {
 import { Virtualizer } from 'virtua/vue'
 import { computed, onBeforeUnmount, watch } from 'vue'
 
+import { MONO_DIGITS_CLASS, MonoDigits } from '@/components/mono-digits'
 import { useLingering } from '@/composables/useLingering'
 import { currentLocale, formatLocalizedNumber } from '@/i18n'
 import { formatBatchTimeEstimate } from '@/pages/library/libraryWorkflow'
 
 import { doubleArrowRight } from './icons'
-import { formatDate, formatListJoin, formatSize, monoDigitsClass, splitNumericSegments } from './presentation'
+import { formatDate, formatListJoin, formatSize } from './presentation'
 import type { PreviewLease } from './previewLease'
 import { resourceDialogColumnClass, resourceDialogQueueClass } from './resourceDialogStyles'
 import ResourceLinkDialog from './ResourceLinkDialog.vue'
@@ -96,6 +97,10 @@ const scanTimeEstimate = computed(() => formatBatchTimeEstimate(scanTargetCount.
 const stopScanButtonLabel = computed(() => (stopping.value ? '正在停止' : '停止扫描'))
 const scanScopeDescription = computed(() => '选择要查找的位置，包含其中所有子文件夹')
 const scanScopeEstimateSeparator = computed(() => (currentLocale.value === 'en' ? '. ' : '，'))
+const otherUnavailableFilesLabel = computed(() => `同时查找其他 ${otherUnavailableFiles.value.length} 条失效文件`)
+function columnItemCountLabel(count: number) {
+  return `${count} 项`
+}
 const renderedCandidateItem = useLingering(candidateItem)
 watch(
   () => props.open,
@@ -147,11 +152,8 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
                 {{ column === 'pending' ? '待找回' : '已找到' }}
               </h3>
               <span class="text-xs text-[#6a6a70] dark:text-(--wui-color-text-secondary)"
-                ><span class="font-mono tabular-nums">{{
-                  (column === 'pending' ? pendingItems : readyItems).length
-                }}</span>
-                项</span
-              >
+                ><MonoDigits :text="columnItemCountLabel((column === 'pending' ? pendingItems : readyItems).length)"
+              /></span>
             </div>
             <div
               v-if="!(column === 'pending' ? pendingItems : readyItems).length"
@@ -242,19 +244,19 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
           :class="{ 'mt-2': mobile }"
         >
           <span class="grid gap-0.5 whitespace-nowrap"
-            ><strong class="font-mono text-sm tabular-nums text-(--wui-color-text)">{{
+            ><strong class="text-sm text-(--wui-color-text)" :class="MONO_DIGITS_CLASS">{{
               formatLocalizedNumber(scanProgress?.checked ?? 0)
             }}</strong
             >已检查</span
           >
           <span class="grid gap-0.5 whitespace-nowrap"
-            ><strong class="font-mono text-sm tabular-nums text-(--wui-color-text)">{{
+            ><strong class="text-sm text-(--wui-color-text)" :class="MONO_DIGITS_CLASS">{{
               scanProgress?.skipped ?? 0
             }}</strong
             >已跳过</span
           >
           <span class="grid gap-0.5 whitespace-nowrap"
-            ><strong class="font-mono text-sm tabular-nums text-(--wui-color-accent)">{{
+            ><strong class="text-sm text-(--wui-color-accent)" :class="MONO_DIGITS_CLASS">{{
               Object.values(candidates).filter(items => items.length).length
             }}</strong
             >已找到</span
@@ -308,17 +310,11 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
     <p class="m-0">
       {{ scanScopeDescription
       }}<template v-if="scanTimeEstimate"
-        >{{ scanScopeEstimateSeparator
-        }}<template v-for="(segment, segIndex) in splitNumericSegments(scanTimeEstimate)" :key="segIndex"
-          ><span v-if="segment.numeric" :class="monoDigitsClass">{{ segment.text }}</span
-          ><template v-else>{{ segment.text }}</template></template
-        ></template
-      >
+        >{{ scanScopeEstimateSeparator }}<MonoDigits :text="scanTimeEstimate"
+      /></template>
     </p>
     <div v-if="otherUnavailableFiles.length" class="mt-4 flex items-center justify-between gap-3">
-      <span class="text-sm text-(--wui-color-text)"
-        >同时查找其他 <span class="font-mono tabular-nums">{{ otherUnavailableFiles.length }}</span> 条失效文件</span
-      >
+      <span class="text-sm text-(--wui-color-text)"><MonoDigits :text="otherUnavailableFilesLabel" /></span>
       <web-ui-switch
         :checked="includeOtherUnavailable"
         aria-label="同时查找其他失效文件"
@@ -363,15 +359,8 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
             </strong>
             <span class="block wrap-anywhere text-xs text-(--wui-color-text-secondary)">{{ candidate.path }}</span>
             <span class="block text-xs text-(--wui-color-text-secondary)"
-              ><span class="font-mono tabular-nums">{{ formatSize(candidate.size) }}</span> ·
-              <span
-                ><template
-                  v-for="(segment, segIndex) in splitNumericSegments(formatDate(candidate.modifiedAt))"
-                  :key="segIndex"
-                  ><span v-if="segment.numeric" :class="monoDigitsClass">{{ segment.text }}</span
-                  ><template v-else>{{ segment.text }}</template></template
-                ></span
-              >
+              ><MonoDigits :text="formatSize(candidate.size)" whole /> ·
+              <span><MonoDigits :text="formatDate(candidate.modifiedAt)" /></span>
               · {{ formatListJoin(candidate.matchReasons.map(formatMatchReason)) }}</span
             >
           </span>

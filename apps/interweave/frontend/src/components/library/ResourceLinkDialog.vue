@@ -4,10 +4,10 @@ import { lucideClipboardPaste, lucideX } from '@greypan/web-ui/icons'
 import { Virtualizer } from 'virtua/vue'
 import { computed, ref, watch } from 'vue'
 
+import { MonoDigits } from '@/components/mono-digits'
 import { createLibraryRuntime } from '@/services/library'
 
 import { extractImportLinks } from './linkImport'
-import { monoDigitsClass, splitNumericSegments } from './presentation'
 import { normalizeLibraryURL } from './restore'
 
 const props = defineProps<{ open: boolean; initialValue: string; mode: 'add' | 'restore' }>()
@@ -133,20 +133,10 @@ function submit() {
       />
       <div v-if="candidates.length || invalid.length" class="grid gap-1.5">
         <p class="m-0 text-xs leading-4 text-[#6a6a70] dark:text-(--wui-color-text-secondary)">
-          <template v-for="(segment, segIndex) in splitNumericSegments(recognizedSummary)" :key="segIndex"
-            ><span v-if="segment.numeric" :class="monoDigitsClass">{{ segment.text }}</span
-            ><template v-else>{{ segment.text }}</template></template
-          ><span v-if="duplicates"
-            ><template v-for="(segment, segIndex) in splitNumericSegments(dedupedSummary)" :key="segIndex"
-              ><span v-if="segment.numeric" :class="monoDigitsClass">{{ segment.text }}</span
-              ><template v-else>{{ segment.text }}</template></template
-            ></span
+          <MonoDigits :text="recognizedSummary" /><span v-if="duplicates"><MonoDigits :text="dedupedSummary" /></span
           ><span v-if="invalid.length" class="text-(--wui-color-danger,#dc2626)"
-            ><template v-for="(segment, segIndex) in splitNumericSegments(invalidSummary)" :key="segIndex"
-              ><span v-if="segment.numeric" :class="monoDigitsClass">{{ segment.text }}</span
-              ><template v-else>{{ segment.text }}</template></template
-            ></span
-          >
+            ><MonoDigits :text="invalidSummary"
+          /></span>
         </p>
         <div
           v-if="candidates.length"
