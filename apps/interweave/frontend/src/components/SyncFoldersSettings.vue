@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import type { WebUiCheckbox, WebUiDialog, WebUiEvent, WebUiInput, WebUiSwitch } from '@greypan/web-ui'
 import {
+  lucideCircleQuestionMark,
   lucideFolder,
   lucideListFilter,
+  lucideMinus,
   lucidePlus,
-  lucideTrash2,
   lucideTriangleAlert,
   lucideX
 } from '@greypan/web-ui/icons'
-import { computed, onMounted, onScopeDispose, ref } from 'vue'
+import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
 
 import { metadataLabelClass } from '@/components/library/presentation'
 import { webUiCloseLabel } from '@/i18n'
@@ -31,6 +32,7 @@ const props = defineProps<{
 const rt = props.runtime ?? createLibraryRuntime()
 
 const folders = ref<SyncFolderDTO[]>([])
+const selectedFolderId = ref<string | null>(null)
 const loading = ref(false)
 const busy = ref(false)
 const choosingDir = ref(false)
@@ -53,8 +55,15 @@ const removingFolderId = ref<string | null>(null)
 const removeUneditedChecked = ref(false)
 const removeError = ref<string | null>(null)
 
+const selectedFolder = computed(() => folders.value.find(folder => folder.id === selectedFolderId.value) ?? null)
 const exclusionsFolder = computed(() => folders.value.find(folder => folder.id === exclusionsFolderId.value) ?? null)
 const removingFolder = computed(() => folders.value.find(folder => folder.id === removingFolderId.value) ?? null)
+
+watch(folders, list => {
+  if (selectedFolderId.value && !list.some(folder => folder.id === selectedFolderId.value)) {
+    selectedFolderId.value = null
+  }
+})
 
 const manualExclusions = computed((): SyncExclusionDTO[] =>
   (exclusionsFolder.value?.exclusions ?? []).filter(item => item.kind !== 'deleted_file')
@@ -130,6 +139,31 @@ onScopeDispose(() => {
   stopSyncFolderChanged()
 })
 
+function selectFolder(folderId: string) {
+  selectedFolderId.value = folderId
+}
+
+function handleFolderRowKeydown(index: number, event: KeyboardEvent) {
+  if (event.target !== event.currentTarget) return
+  const list = folders.value
+  if (!list.length) return
+
+  let nextIndex = -1
+  if (event.key === 'ArrowDown') nextIndex = Math.min(index + 1, list.length - 1)
+  else if (event.key === 'ArrowUp') nextIndex = Math.max(index - 1, 0)
+  else if (event.key === 'Home') nextIndex = 0
+  else if (event.key === 'End') nextIndex = list.length - 1
+
+  if (nextIndex >= 0 && nextIndex !== index) {
+    event.preventDefault()
+    const nextFolder = list[nextIndex]
+    if (!nextFolder) return
+    selectedFolderId.value = nextFolder.id
+    const listbox = (event.currentTarget as HTMLElement).parentElement
+    listbox?.querySelectorAll<HTMLElement>('[role="option"]')[nextIndex]?.focus()
+  }
+}
+
 async function handleAddFolderClick() {
   if (!rt.isAvailable || busy.value || choosingDir.value) return
   errorMessage.value = null
@@ -153,6 +187,7 @@ async function handleAddFolderClick() {
     }
     const created = await rt.sync.addFolder({ root_path: prescan.root_path })
     upsertFolder(created)
+    selectedFolderId.value = created.id
   } catch (err) {
     errorMessage.value = formatError(err)
   } finally {
@@ -205,6 +240,7 @@ async function confirmAddFolder() {
       exclusions
     })
     upsertFolder(created)
+    selectedFolderId.value = created.id
     closePreAddDialog()
   } catch (err) {
     preAddError.value = formatError(err)
@@ -255,6 +291,7 @@ async function handleConfirmMassDelete(folder: SyncFolderDTO) {
 }
 
 function openExclusionsDialog(folder: SyncFolderDTO) {
+  selectedFolderId.value = folder.id
   exclusionsFolderId.value = folder.id
   newGlobPattern.value = ''
   exclusionError.value = null
@@ -372,6 +409,7 @@ async function confirmRemoveFolder() {
   try {
     await rt.sync.removeFolder(folder.id, removeUneditedChecked.value)
     folders.value = folders.value.filter(item => item.id !== folder.id)
+    if (selectedFolderId.value === folder.id) selectedFolderId.value = null
     closeRemoveDialog()
   } catch (err) {
     removeError.value = formatError(err)
@@ -405,94 +443,119 @@ function statusDotClass(folder: SyncFolderDTO): string {
   if (folder.status === 'degraded') return 'bg-(--wui-color-warning,#e69500)'
   return 'bg-(--wui-color-success,#18895e)'
 }
+
+function hasRecoverySection(folder: SyncFolderDTO): boolean {
+  return (
+    folder.status === 'paused_root_missing' ||
+    folder.status === 'paused_mass_delete' ||
+    Boolean(folder.last_error && folder.status !== 'active')
+  )
+}
 </script>
 
 <template>
-  <div class="flex flex-1 flex-col gap-3.5">
-    <div class="flex items-center justify-between gap-3 py-1">
-      <div class="flex min-w-0 flex-col gap-0.5">
-        <span class="text-sm font-medium text-(--wui-color-text)">自动同步文件夹</span>
-        <span :class="metadataLabelClass">单向监听本地目录变化，不会修改本地文件</span>
-      </div>
-      <web-ui-button
-        variant="secondary"
-        :disabled="!rt.isAvailable || busy"
-        aria-label="添加同步文件夹"
-        @click="handleAddFolderClick"
-      >
-        <web-ui-icon slot="prefix" :icon="lucidePlus" />
-        添加文件夹
-      </web-ui-button>
+  <div class="flex flex-1 flex-col">
+    <div class="mx-3.5 mt-1 mb-1.5 flex items-center gap-1">
+      <span class="text-xs text-(--wui-color-text-secondary)">自动同步文件夹</span>
+      <web-ui-tooltip portal content="单向监听本地目录变化，不会修改本地文件">
+        <web-ui-button icon variant="ghost" size="22" aria-label="自动同步文件夹说明">
+          <web-ui-icon :icon="lucideCircleQuestionMark" :size="14" class="text-(--wui-color-text-tertiary,#a0a0a6)" />
+        </web-ui-button>
+      </web-ui-tooltip>
     </div>
 
     <div
       v-if="errorMessage"
       role="alert"
-      class="flex items-start gap-2 rounded-(--wui-radius-menu,18px) bg-(--wui-color-danger)/10 px-3.5 py-2.5 text-xs text-(--wui-color-danger)"
+      class="mb-2.5 flex items-start gap-2 rounded-(--wui-radius-menu,18px) bg-(--wui-color-danger)/10 px-3.5 py-2.5 text-xs text-(--wui-color-danger)"
     >
       <web-ui-icon :icon="lucideTriangleAlert" class="mt-0.5 shrink-0" />
       <span class="min-w-0 break-words">{{ errorMessage }}</span>
     </div>
 
-    <web-ui-empty
-      v-if="!loading && folders.length === 0"
-      title="尚未添加同步文件夹"
-      description="点击「添加文件夹」选择本地目录，目录内的新增、重命名或移除将自动同步到资源库。"
-      class="my-auto [--wui-empty-min-height:0] [--wui-empty-padding:0]"
-    />
+    <div class="rounded-[18px] bg-(--wui-color-surface,#fff)">
+      <div v-if="!loading && folders.length === 0" class="px-[15px] py-6">
+        <web-ui-empty
+          title="尚未添加同步文件夹"
+          description="点击左下角「+」选择本地目录，目录内的新增、重命名或移除将自动同步到资源库。"
+          class="my-auto [--wui-empty-min-height:0] [--wui-empty-padding:0]"
+        />
+      </div>
 
-    <div v-else class="flex flex-col gap-2.5">
-      <div
-        v-for="folder in folders"
-        :key="folder.id"
-        class="flex flex-col gap-2.5 rounded-[18px] bg-(--wui-color-surface,#fff) px-[15px] py-3"
-      >
-        <div class="flex items-center justify-between gap-3">
-          <div class="flex min-w-0 items-center gap-3">
-            <div
-              class="flex size-9 shrink-0 items-center justify-center rounded-full bg-black/[0.04] text-(--wui-color-text-secondary) dark:bg-white/[0.08]"
-              aria-hidden="true"
-            >
-              <web-ui-icon :icon="lucideFolder" />
+      <div v-else role="listbox" aria-label="自动同步文件夹列表" class="flex flex-col">
+        <div
+          v-for="(folder, index) in folders"
+          :key="folder.id"
+          role="option"
+          tabindex="0"
+          :aria-selected="selectedFolderId === folder.id"
+          class="sync-folder-row relative box-border flex cursor-default flex-col gap-2 px-[15px] py-2.5 transition-colors first:rounded-t-[18px] last:rounded-b-[18px] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--wui-color-accent)"
+          :class="selectedFolderId === folder.id ? 'bg-(--wui-color-accent)/10' : ''"
+          @click="selectFolder(folder.id)"
+          @focus="selectFolder(folder.id)"
+          @keydown="handleFolderRowKeydown(index, $event)"
+        >
+          <div class="flex min-w-0 items-center justify-between gap-3">
+            <div class="flex min-w-0 items-center gap-2.5">
+              <web-ui-icon :icon="lucideFolder" class="shrink-0 text-(--wui-color-text-secondary)" />
+              <div class="flex min-w-0 flex-col gap-0.5">
+                <span class="truncate text-sm text-(--wui-color-text)">
+                  {{ folderDisplayName(folder.root_path) }}
+                </span>
+                <div class="flex min-w-0 items-center gap-1.5 text-xs text-(--wui-color-text-secondary)">
+                  <span
+                    class="inline-flex shrink-0 items-center gap-1.5 tabular-nums"
+                    :class="
+                      folder.status === 'paused_root_missing' || folder.status === 'paused_mass_delete'
+                        ? 'text-(--wui-color-danger)'
+                        : ''
+                    "
+                  >
+                    <span
+                      class="inline-block size-1.5 shrink-0 rounded-full"
+                      :class="statusDotClass(folder)"
+                      aria-hidden="true"
+                    />
+                    <span>{{ statusSummary(folder) }}</span>
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span :title="folder.root_path" class="min-w-0 truncate">{{ folder.root_path }}</span>
+                </div>
+              </div>
             </div>
-            <div class="flex min-w-0 flex-col gap-0.5">
-              <span class="truncate text-sm font-medium text-(--wui-color-text)">
-                {{ folderDisplayName(folder.root_path) }}
-              </span>
-              <span :title="folder.root_path" :class="[metadataLabelClass, 'truncate']">
-                {{ folder.root_path }}
-              </span>
+
+            <div class="flex shrink-0 items-center gap-1.5">
+              <web-ui-tooltip portal content="过滤规则">
+                <web-ui-button
+                  icon
+                  variant="ghost"
+                  :aria-label="`管理 ${folderDisplayName(folder.root_path)} 过滤规则`"
+                  @click.stop="openExclusionsDialog(folder)"
+                >
+                  <web-ui-icon :icon="lucideListFilter" />
+                </web-ui-button>
+              </web-ui-tooltip>
+              <web-ui-switch
+                class="shrink-0"
+                :checked="folder.enabled"
+                :aria-label="`启用同步 ${folderDisplayName(folder.root_path)}`"
+                @click.stop
+                @change="handleToggleEnabled(folder, $event)"
+              />
             </div>
           </div>
 
-          <web-ui-switch
-            class="shrink-0"
-            :checked="folder.enabled"
-            :aria-label="`启用同步 ${folderDisplayName(folder.root_path)}`"
-            @change="handleToggleEnabled(folder, $event)"
-          />
-        </div>
-
-        <div
-          class="flex flex-wrap items-center justify-between gap-2 border-t border-(--wui-color-border,rgba(0,0,0,0.08)) pt-2.5"
-        >
-          <span
-            class="inline-flex min-w-0 items-center gap-1.5 text-xs tabular-nums"
-            :class="
-              folder.status === 'paused_root_missing' || folder.status === 'paused_mass_delete'
-                ? 'text-(--wui-color-danger)'
-                : 'text-(--wui-color-text-secondary)'
-            "
+          <div
+            v-if="hasRecoverySection(folder)"
+            class="flex flex-wrap items-center justify-between gap-2 pl-[26px]"
+            @click.stop
           >
-            <span
-              class="inline-block size-1.5 shrink-0 rounded-full"
-              :class="statusDotClass(folder)"
-              aria-hidden="true"
-            />
-            <span class="truncate">{{ statusSummary(folder) }}</span>
-          </span>
-
-          <div class="flex shrink-0 items-center gap-1">
+            <p
+              v-if="folder.last_error && folder.status !== 'active'"
+              class="m-0 min-w-0 flex-1 text-xs text-(--wui-color-danger)"
+            >
+              {{ folder.last_error }}
+            </p>
             <web-ui-button
               v-if="folder.status === 'paused_root_missing'"
               variant="secondary"
@@ -509,34 +572,36 @@ function statusDotClass(folder: SyncFolderDTO): string {
             >
               确认变更并继续
             </web-ui-button>
-
-            <web-ui-tooltip portal content="过滤规则">
-              <web-ui-button
-                icon
-                variant="ghost"
-                :aria-label="`管理 ${folderDisplayName(folder.root_path)} 过滤规则`"
-                @click="openExclusionsDialog(folder)"
-              >
-                <web-ui-icon :icon="lucideListFilter" />
-              </web-ui-button>
-            </web-ui-tooltip>
-            <web-ui-tooltip portal content="移除同步文件夹">
-              <web-ui-button
-                icon
-                variant="ghost"
-                :aria-label="`移除同步文件夹 ${folderDisplayName(folder.root_path)}`"
-                @click="openRemoveDialog(folder)"
-              >
-                <web-ui-icon :icon="lucideTrash2" />
-              </web-ui-button>
-            </web-ui-tooltip>
           </div>
         </div>
-
-        <p v-if="folder.last_error && folder.status !== 'active'" class="m-0 text-xs text-(--wui-color-danger)">
-          {{ folder.last_error }}
-        </p>
       </div>
+    </div>
+
+    <div class="mt-2.5 flex items-center">
+      <web-ui-button-group aria-label="同步文件夹操作">
+        <web-ui-tooltip portal content="移除同步文件夹">
+          <web-ui-button
+            icon
+            variant="ghost"
+            :disabled="!selectedFolder || busy"
+            aria-label="移除同步文件夹"
+            @click="selectedFolder && openRemoveDialog(selectedFolder)"
+          >
+            <web-ui-icon :icon="lucideMinus" />
+          </web-ui-button>
+        </web-ui-tooltip>
+        <web-ui-tooltip portal content="添加同步文件夹">
+          <web-ui-button
+            icon
+            variant="ghost"
+            :disabled="!rt.isAvailable || busy"
+            aria-label="添加同步文件夹"
+            @click="handleAddFolderClick"
+          >
+            <web-ui-icon :icon="lucidePlus" />
+          </web-ui-button>
+        </web-ui-tooltip>
+      </web-ui-button-group>
     </div>
 
     <!-- 首次添加大目录确认弹窗（>20 个文件） -->
@@ -748,3 +813,18 @@ function statusDotClass(folder: SyncFolderDTO): string {
     </web-ui-dialog>
   </div>
 </template>
+
+<style scoped>
+.sync-folder-row + .sync-folder-row::before {
+  content: '';
+
+  position: absolute;
+  top: 0;
+  right: 15px;
+  left: 15px;
+
+  height: 1px;
+
+  background: var(--wui-color-border, rgb(0 0 0 / 0.08));
+}
+</style>

@@ -530,11 +530,6 @@ msgstr "强调色 {0}"
 msgid "界面缩放"
 msgstr "界面缩放"
 
-#: src/components/SettingsDialog.vue
-#: src/components/SettingsDialog.vue
-msgid "削弱动画效果"
-msgstr "削弱动画效果"
-
 #: src/components/WindowsTitleBar.vue
 msgid "顶部菜单"
 msgstr "顶部菜单"
@@ -603,30 +598,18 @@ msgid "单向监听本地目录变化，不会修改本地文件"
 msgstr "单向监听本地目录变化，不会修改本地文件"
 
 #: src/components/SyncFoldersSettings.vue
+#: src/components/SyncFoldersSettings.vue
 msgid "添加同步文件夹"
 msgstr "添加同步文件夹"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "添加文件夹"
-msgstr "添加文件夹"
 
 #: src/components/SyncFoldersSettings.vue
 msgid "尚未添加同步文件夹"
 msgstr "尚未添加同步文件夹"
 
-#: src/components/SyncFoldersSettings.vue
-msgid "点击「添加文件夹」选择本地目录，目录内的新增、重命名或移除将自动同步到资源库。"
-msgstr "点击「添加文件夹」选择本地目录，目录内的新增、重命名或移除将自动同步到资源库。"
-
 #. 0: `${(folderDisplayName(folder.root_path))}`
 #: src/components/SyncFoldersSettings.vue
 msgid "管理 {0} 过滤规则"
 msgstr "管理 {0} 过滤规则"
-
-#. 0: `${(folderDisplayName(folder.root_path))}`
-#: src/components/SyncFoldersSettings.vue
-msgid "移除同步文件夹 {0}"
-msgstr "移除同步文件夹 {0}"
 
 #. 0: `${(folderDisplayName(folder.root_path))}`
 #: src/components/SyncFoldersSettings.vue
@@ -750,6 +733,7 @@ msgstr "暂无已排除的移除文件"
 msgid "恢复同步"
 msgstr "恢复同步"
 
+#: src/components/SyncFoldersSettings.vue
 #: src/components/SyncFoldersSettings.vue
 #: src/components/SyncFoldersSettings.vue
 #: src/components/SyncFoldersSettings.vue
@@ -1665,3 +1649,32 @@ msgstr "服务地址"
 #: src/components/SettingsDialog.vue
 msgid "MCP 服务"
 msgstr "MCP 服务"
+
+#: src/components/SettingsDialog.vue
+msgid "显示"
+msgstr "显示"
+
+#: src/components/SettingsDialog.vue
+msgid "无障碍"
+msgstr "无障碍"
+
+#: src/components/SettingsDialog.vue
+#: src/components/SettingsDialog.vue
+msgid "减少动画"
+msgstr "减少动画"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "自动同步文件夹说明"
+msgstr "自动同步文件夹说明"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "点击左下角「+」选择本地目录，目录内的新增、重命名或移除将自动同步到资源库。"
+msgstr "点击左下角「+」选择本地目录，目录内的新增、重命名或移除将自动同步到资源库。"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "自动同步文件夹列表"
+msgstr "自动同步文件夹列表"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "同步文件夹操作"
+msgstr "同步文件夹操作"

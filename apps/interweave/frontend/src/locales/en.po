@@ -530,11 +530,6 @@ msgstr "Accent color {0}"
 msgid "界面缩放"
 msgstr "Interface Zoom"
 
-#: src/components/SettingsDialog.vue
-#: src/components/SettingsDialog.vue
-msgid "削弱动画效果"
-msgstr "Reduce Motion"
-
 #: src/components/WindowsTitleBar.vue
 msgid "顶部菜单"
 msgstr "Top Menu"
@@ -603,30 +598,18 @@ msgid "单向监听本地目录变化，不会修改本地文件"
 msgstr "One-way watch of local folders; never modifies files on disk"
 
 #: src/components/SyncFoldersSettings.vue
+#: src/components/SyncFoldersSettings.vue
 msgid "添加同步文件夹"
 msgstr "Add sync folder"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "添加文件夹"
-msgstr "Add folder"
 
 #: src/components/SyncFoldersSettings.vue
 msgid "尚未添加同步文件夹"
 msgstr "No sync folders yet"
 
-#: src/components/SyncFoldersSettings.vue
-msgid "点击「添加文件夹」选择本地目录，目录内的新增、重命名或移除将自动同步到资源库。"
-msgstr "Click \"Add folder\" to choose a local directory. Added, renamed, or removed files will sync to your library automatically."
-
 #. 0: `${(folderDisplayName(folder.root_path))}`
 #: src/components/SyncFoldersSettings.vue
 msgid "管理 {0} 过滤规则"
 msgstr "Manage filter rules for {0}"
-
-#. 0: `${(folderDisplayName(folder.root_path))}`
-#: src/components/SyncFoldersSettings.vue
-msgid "移除同步文件夹 {0}"
-msgstr "Remove sync folder {0}"
 
 #. 0: `${(folderDisplayName(folder.root_path))}`
 #: src/components/SyncFoldersSettings.vue
@@ -750,6 +733,7 @@ msgstr "No excluded removed files"
 msgid "恢复同步"
 msgstr "Resume sync"
 
+#: src/components/SyncFoldersSettings.vue
 #: src/components/SyncFoldersSettings.vue
 #: src/components/SyncFoldersSettings.vue
 #: src/components/SyncFoldersSettings.vue
@@ -1665,3 +1649,32 @@ msgstr "Endpoint"
 #: src/components/SettingsDialog.vue
 msgid "MCP 服务"
 msgstr "MCP Server"
+
+#: src/components/SettingsDialog.vue
+msgid "显示"
+msgstr "Display"
+
+#: src/components/SettingsDialog.vue
+msgid "无障碍"
+msgstr "Accessibility"
+
+#: src/components/SettingsDialog.vue
+#: src/components/SettingsDialog.vue
+msgid "减少动画"
+msgstr "Reduce Motion"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "自动同步文件夹说明"
+msgstr "About auto-sync folders"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "点击左下角「+」选择本地目录，目录内的新增、重命名或移除将自动同步到资源库。"
+msgstr "Click \"+\" at the bottom left to choose a local directory. Added, renamed, or removed files will sync to your library automatically."
+
+#: src/components/SyncFoldersSettings.vue
+msgid "自动同步文件夹列表"
+msgstr "Auto-sync folders list"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "同步文件夹操作"
+msgstr "Sync folder actions"

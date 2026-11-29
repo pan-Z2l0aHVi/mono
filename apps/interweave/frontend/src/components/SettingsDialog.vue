@@ -9,7 +9,7 @@ import type {
   WebUiSwitch
 } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui'
-import { lucideInfo, lucideRefreshCw } from '@greypan/web-ui/icons'
+import { lucideCircleQuestionMark, lucideRefreshCw } from '@greypan/web-ui/icons'
 import { storeToRefs } from 'pinia'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 
@@ -333,7 +333,11 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
               <span class="text-sm text-(--wui-color-text)">启用 MCP 服务</span>
               <web-ui-tooltip portal content="允许外部 AI 客户端通过本地 MCP 协议连接本 APP。仅建议在受信任的环境开启">
                 <web-ui-button icon variant="ghost" size="22" aria-label="启用 MCP 服务说明">
-                  <web-ui-icon :icon="lucideInfo" :size="14" class="text-(--wui-color-text-tertiary,#a0a0a6)" />
+                  <web-ui-icon
+                    :icon="lucideCircleQuestionMark"
+                    :size="14"
+                    class="text-(--wui-color-text-tertiary,#a0a0a6)"
+                  />
                 </web-ui-button>
               </web-ui-tooltip>
             </div>
@@ -344,7 +348,7 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
             <div slot="content" class="text-[12px]">
               <div class="settings-card-row relative box-border flex min-w-0 flex-col gap-1.5 px-[15px] py-2.5">
                 <div class="flex min-w-0 items-center justify-between gap-3">
-                  <span class="text-[12px] text-(--wui-color-text-secondary)">服务状态</span>
+                  <span class="text-sm text-(--wui-color-text)">服务状态</span>
                   <div class="flex min-w-0 items-center gap-2">
                     <span class="inline-flex items-center gap-1.5 text-[12px] font-medium text-(--wui-color-text)">
                       <span
@@ -379,7 +383,7 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
               <div
                 class="settings-card-row relative box-border flex min-w-0 items-center justify-between gap-3 px-[15px] py-2"
               >
-                <span class="text-[12px] text-(--wui-color-text-secondary)">监听端口</span>
+                <span class="text-sm text-(--wui-color-text)">监听端口</span>
                 <web-ui-input-number
                   :value="mcpPortDraft"
                   :min="1024"
@@ -396,7 +400,7 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
                 v-if="mcpEndpointUrl"
                 class="settings-card-row relative box-border flex min-w-0 items-center justify-between gap-3 px-[15px] py-2.5"
               >
-                <span class="shrink-0 text-[12px] text-(--wui-color-text-secondary)">服务地址</span>
+                <span class="shrink-0 text-sm text-(--wui-color-text)">服务地址</span>
                 <div class="flex min-w-0 items-center gap-1">
                   <code
                     class="min-w-0 truncate rounded-md bg-black/5 px-2 py-0.5 font-mono text-[12px] text-(--wui-color-text) dark:bg-white/8"
@@ -420,6 +424,7 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
           主题三态切到 system 时 web-ui-theme 走自己的圆形揭示过渡：那个动画跟着
           resolved appearance 的变化跑，宿主只改 appearance attribute，不绕过它。
         -->
+        <p :class="settingsCaptionClass">显示</p>
         <div :class="settingsGroupClass">
           <div :class="settingsRowClass">
             <span class="text-sm text-(--wui-color-text)">主题</span>
@@ -499,10 +504,13 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
               </div>
             </div>
           </div>
+        </div>
 
+        <p :class="settingsCaptionClass">无障碍</p>
+        <div :class="settingsGroupClass">
           <div :class="settingsRowClass">
-            <span class="text-sm text-(--wui-color-text)">削弱动画效果</span>
-            <web-ui-switch :checked="reducedMotion" aria-label="削弱动画效果" @change="handleReducedMotionChange" />
+            <span class="text-sm text-(--wui-color-text)">减少动画</span>
+            <web-ui-switch :checked="reducedMotion" aria-label="减少动画" @change="handleReducedMotionChange" />
           </div>
         </div>
       </div>

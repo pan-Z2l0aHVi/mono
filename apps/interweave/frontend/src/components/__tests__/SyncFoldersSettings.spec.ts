@@ -203,4 +203,55 @@ describe('SyncFoldersSettings', () => {
       host.remove()
     }
   })
+
+  it('未选中时底部「-」禁用；选中文件夹后启用并点击弹出移除确认框', async () => {
+    const removeFolder = vi.fn<LibraryRuntime['sync']['removeFolder']>(async () => [])
+    const runtime = makeRuntime({
+      sync: {
+        listFolders: vi.fn<LibraryRuntime['sync']['listFolders']>(async () => [
+          makeFolder({ id: 'f-1', root_path: '/Users/demo/Docs' }),
+          makeFolder({ id: 'f-2', root_path: '/Users/demo/Photos' })
+        ]),
+        removeFolder
+      }
+    })
+
+    const host = document.createElement('div')
+    document.body.append(host)
+    const app = createApp({ render: () => h(SyncFoldersSettings, { runtime }) })
+    app.mount(host)
+    try {
+      await flushPromises()
+      const removeBtn = host.querySelector<HTMLElement & { disabled?: boolean }>(
+        'web-ui-button[aria-label="移除同步文件夹"]'
+      )!
+      expect(removeBtn).toBeTruthy()
+      expect(removeBtn.hasAttribute('disabled') || removeBtn.disabled).toBe(true)
+
+      const options = [...host.querySelectorAll<HTMLElement>('[role="option"]')]
+      expect(options).toHaveLength(2)
+      options[1]!.click()
+      await nextTick()
+
+      expect(options[1]!.getAttribute('aria-selected')).toBe('true')
+      expect(removeBtn.hasAttribute('disabled')).toBe(false)
+
+      removeBtn.click()
+      await nextTick()
+
+      expect(host.textContent).toContain('移除后将停止监听「Photos」')
+      const confirmBtn = [...host.querySelectorAll<HTMLElement>('web-ui-button')].find(
+        btn => btn.textContent?.trim() === '移除'
+      )!
+      confirmBtn.click()
+      await flushPromises()
+
+      expect(removeFolder).toHaveBeenCalledWith('f-2', false)
+      expect(host.querySelectorAll('[role="option"]')).toHaveLength(1)
+      expect(removeBtn.hasAttribute('disabled') || removeBtn.disabled).toBe(true)
+    } finally {
+      app.unmount()
+      host.remove()
+    }
+  })
 })

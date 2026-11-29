@@ -339,7 +339,7 @@ describe('SettingsDialog', () => {
 
   // 持久化归 Go：这里只验证「change 到达后调了 store 的方法」，落盘与重启保持由
   // backend/settings 的 Go 测试覆盖。
-  it('削弱动画效果开关经 change 回写到 store', async () => {
+  it('减少动画开关经 change 回写到 store', async () => {
     const mounted = mountDialog(() => {})
     const settings = useSettingsStore()
     const setReducedMotion = vi.spyOn(settings, 'setReducedMotion').mockResolvedValue()
@@ -348,8 +348,8 @@ describe('SettingsDialog', () => {
       await nextTick()
       selectTrigger(segmentedByLabel(mounted.host, '设置分区'), 'appearance')
       await nextTick()
-      const toggle = mounted.host.querySelector<WebUiSwitch>('web-ui-switch[aria-label="削弱动画效果"]')
-      if (!toggle) throw new Error('削弱动画效果开关未渲染')
+      const toggle = mounted.host.querySelector<WebUiSwitch>('web-ui-switch[aria-label="减少动画"]')
+      if (!toggle) throw new Error('减少动画开关未渲染')
       expect(toggle.checked).toBe(false)
       toggle.checked = true
       toggle.dispatchEvent(new Event('change', { bubbles: true, composed: true }))
@@ -543,7 +543,7 @@ describe('SettingsDialog', () => {
       await nextTick()
       const empty = mounted.host.querySelector('web-ui-empty')
       expect(empty?.getAttribute('title')).toBe('尚未添加同步文件夹')
-      expect(empty?.getAttribute('description')).toContain('点击「添加文件夹」')
+      expect(empty?.getAttribute('description')).toContain('点击左下角「+」')
       expect(buttonByLabel(mounted.host, '添加同步文件夹')).toBeTruthy()
     } finally {
       mounted.close()
