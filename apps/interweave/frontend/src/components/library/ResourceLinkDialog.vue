@@ -7,6 +7,7 @@ import { computed, ref, watch } from 'vue'
 import { createLibraryRuntime } from '@/services/library'
 
 import { extractImportLinks } from './linkImport'
+import { monoDigitsClass, splitNumericSegments } from './presentation'
 import { normalizeLibraryURL } from './restore'
 
 const props = defineProps<{ open: boolean; initialValue: string; mode: 'add' | 'restore' }>()
@@ -50,9 +51,10 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
   if (event.target === event.currentTarget && !event.detail.open) emit('update:open', false)
 }
 const linkInputPlaceholder = computed(() => 'https://example.com/page 或其他包含链接的文字')
-const recognizedPrefix = computed(() => '识别到 ')
-const recognizedSuffix = computed(() => ' 条链接')
-const dedupedSummary = computed(() => ` · 已去重 ${duplicates.value} 条`)
+const recognizedSummary = computed(() =>
+  candidates.value.length === 1 ? '识别到 1 条链接' : `识别到 ${candidates.value.length} 条链接`
+)
+const dedupedSummary = computed(() => (duplicates.value === 1 ? ' · 已去重 1 条' : ` · 已去重 ${duplicates.value} 条`))
 const invalidSummary = computed(() => ` · ${invalid.value.length} 条无法识别`)
 
 function handleInput(event: WebUiEvent<WebUiInput | WebUiTextarea, 'input'>) {
@@ -131,8 +133,10 @@ function submit() {
       />
       <div v-if="candidates.length || invalid.length" class="grid gap-1.5">
         <p class="m-0 text-xs leading-4 text-[#6a6a70] dark:text-(--wui-color-text-secondary)">
-          {{ recognizedPrefix }}<span class="font-mono tabular-nums">{{ candidates.length }}</span
-          >{{ recognizedSuffix }}<span v-if="duplicates">{{ dedupedSummary }}</span
+          <template v-for="(segment, segIndex) in splitNumericSegments(recognizedSummary)" :key="segIndex"
+            ><span v-if="segment.numeric" :class="monoDigitsClass">{{ segment.text }}</span
+            ><template v-else>{{ segment.text }}</template></template
+          ><span v-if="duplicates">{{ dedupedSummary }}</span
           ><span v-if="invalid.length" class="text-(--wui-color-danger,#dc2626)">{{ invalidSummary }}</span>
         </p>
         <div

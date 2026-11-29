@@ -1270,13 +1270,11 @@ msgstr "系统默认应用"
 msgid "https://example.com/page 或其他包含链接的文字"
 msgstr "https://example.com/page 或其他包含链接的文字"
 
-#: src/components/library/ResourceLinkDialog.vue
-msgid "识别到 "
-msgstr "识别到 "
+#~ msgid "识别到 "
+#~ msgstr "识别到 "
 
-#: src/components/library/ResourceLinkDialog.vue
-msgid " 条链接"
-msgstr " 条链接"
+#~ msgid " 条链接"
+#~ msgstr " 条链接"
 
 #. 0: `${(duplicates.value)}`
 #: src/components/library/ResourceLinkDialog.vue
@@ -1377,3 +1375,16 @@ msgstr "共 {0} 个候选，选择文件"
 #: src/components/library/RestoreRow.vue
 msgid "共 {0} 个候选，切换文件"
 msgstr "共 {0} 个候选，切换文件"
+
+#: src/components/library/ResourceLinkDialog.vue
+msgid "识别到 1 条链接"
+msgstr "识别到 1 条链接"
+
+#. 0: `${(candidates.value.length)}`
+#: src/components/library/ResourceLinkDialog.vue
+msgid "识别到 {0} 条链接"
+msgstr "识别到 {0} 条链接"
+
+#: src/components/library/ResourceLinkDialog.vue
+msgid " · 已去重 1 条"
+msgstr " · 已去重 1 条"

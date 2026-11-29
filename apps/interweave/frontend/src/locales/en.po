@@ -1270,13 +1270,11 @@ msgstr "System Default App"
 msgid "https://example.com/page 或其他包含链接的文字"
 msgstr "https://example.com/page or any text containing links"
 
-#: src/components/library/ResourceLinkDialog.vue
-msgid "识别到 "
-msgstr "Found "
+#~ msgid "识别到 "
+#~ msgstr "Found "
 
-#: src/components/library/ResourceLinkDialog.vue
-msgid " 条链接"
-msgstr " links"
+#~ msgid " 条链接"
+#~ msgstr " links"
 
 #. 0: `${(duplicates.value)}`
 #: src/components/library/ResourceLinkDialog.vue
@@ -1377,3 +1375,16 @@ msgstr "{0} candidates, choose file"
 #: src/components/library/RestoreRow.vue
 msgid "共 {0} 个候选，切换文件"
 msgstr "{0} candidates, switch file"
+
+#: src/components/library/ResourceLinkDialog.vue
+msgid "识别到 1 条链接"
+msgstr "Found 1 link"
+
+#. 0: `${(candidates.value.length)}`
+#: src/components/library/ResourceLinkDialog.vue
+msgid "识别到 {0} 条链接"
+msgstr "Found {0} links"
+
+#: src/components/library/ResourceLinkDialog.vue
+msgid " · 已去重 1 条"
+msgstr " · 1 duplicate removed"
