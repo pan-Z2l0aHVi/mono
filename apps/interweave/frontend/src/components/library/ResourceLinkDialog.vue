@@ -7,6 +7,7 @@ import { computed, ref, watch } from 'vue'
 import { createLibraryRuntime } from '@/services/library'
 
 import { extractImportLinks } from './linkImport'
+import { monoDigitsClass, splitNumericSegments } from './presentation'
 import { normalizeLibraryURL } from './restore'
 
 const props = defineProps<{ open: boolean; initialValue: string; mode: 'add' | 'restore' }>()
@@ -49,6 +50,13 @@ const submitDisabled = computed(() => (props.mode === 'add' ? candidates.value.l
 function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
   if (event.target === event.currentTarget && !event.detail.open) emit('update:open', false)
 }
+const linkInputPlaceholder = computed(() => 'https://example.com/page 或其他包含链接的文字')
+const recognizedSummary = computed(() =>
+  candidates.value.length === 1 ? '识别到 1 条链接' : `识别到 ${candidates.value.length} 条链接`
+)
+const dedupedSummary = computed(() => (duplicates.value === 1 ? ' · 已去重 1 条' : ` · 已去重 ${duplicates.value} 条`))
+const invalidSummary = computed(() => ` · ${invalid.value.length} 条无法识别`)
+
 function handleInput(event: WebUiEvent<WebUiInput | WebUiTextarea, 'input'>) {
   draft.value = event.target.value
   // 手动编辑后文本成为唯一事实来源，旧的剪贴板 HTML 与已删除项都作废。
@@ -120,16 +128,25 @@ function submit() {
         :rows="1"
         :max-height="105"
         aria-label="新链接"
-        placeholder="https://example.com/page 或其他包含链接的文字"
+        :placeholder="linkInputPlaceholder"
         @input="handleInput"
       />
       <div v-if="candidates.length || invalid.length" class="grid gap-1.5">
         <p class="m-0 text-xs leading-4 text-[#6a6a70] dark:text-(--wui-color-text-secondary)">
-          识别到 <span class="font-mono tabular-nums">{{ candidates.length }}</span> 条链接
-          <span v-if="duplicates"> · 已去重 {{ duplicates }} 条</span>
-          <span v-if="invalid.length" class="text-(--wui-color-danger,#dc2626)">
-            · {{ invalid.length }} 条无法识别
-          </span>
+          <template v-for="(segment, segIndex) in splitNumericSegments(recognizedSummary)" :key="segIndex"
+            ><span v-if="segment.numeric" :class="monoDigitsClass">{{ segment.text }}</span
+            ><template v-else>{{ segment.text }}</template></template
+          ><span v-if="duplicates"
+            ><template v-for="(segment, segIndex) in splitNumericSegments(dedupedSummary)" :key="segIndex"
+              ><span v-if="segment.numeric" :class="monoDigitsClass">{{ segment.text }}</span
+              ><template v-else>{{ segment.text }}</template></template
+            ></span
+          ><span v-if="invalid.length" class="text-(--wui-color-danger,#dc2626)"
+            ><template v-for="(segment, segIndex) in splitNumericSegments(invalidSummary)" :key="segIndex"
+              ><span v-if="segment.numeric" :class="monoDigitsClass">{{ segment.text }}</span
+              ><template v-else>{{ segment.text }}</template></template
+            ></span
+          >
         </p>
         <div
           v-if="candidates.length"

@@ -11,11 +11,11 @@ import { Virtualizer } from 'virtua/vue'
 import { computed, onBeforeUnmount, watch } from 'vue'
 
 import { useLingering } from '@/composables/useLingering'
-import { formatLocalizedNumber } from '@/i18n'
+import { currentLocale, formatLocalizedNumber } from '@/i18n'
 import { formatBatchTimeEstimate } from '@/pages/library/libraryWorkflow'
 
 import { doubleArrowRight } from './icons'
-import { formatDate, formatSize, monoDigitsClass, splitNumericSegments } from './presentation'
+import { formatDate, formatListJoin, formatSize, monoDigitsClass, splitNumericSegments } from './presentation'
 import type { PreviewLease } from './previewLease'
 import { resourceDialogColumnClass, resourceDialogQueueClass } from './resourceDialogStyles'
 import ResourceLinkDialog from './ResourceLinkDialog.vue'
@@ -93,6 +93,9 @@ const scanTargetCount = computed(
     (includeOtherUnavailable.value ? otherUnavailableFiles.value.length : 0)
 )
 const scanTimeEstimate = computed(() => formatBatchTimeEstimate(scanTargetCount.value))
+const stopScanButtonLabel = computed(() => (stopping.value ? '正在停止' : '停止扫描'))
+const scanScopeDescription = computed(() => '选择要查找的位置，包含其中所有子文件夹')
+const scanScopeEstimateSeparator = computed(() => (currentLocale.value === 'en' ? '. ' : '，'))
 const renderedCandidateItem = useLingering(candidateItem)
 watch(
   () => props.open,
@@ -277,7 +280,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
       :disabled="stopping"
       @click="session.requestStopScan()"
       ><web-ui-icon slot="prefix" :icon="emojioneMonotoneStopButton" :size="16" />{{
-        stopping ? '正在停止' : '停止扫描'
+        stopScanButtonLabel
       }}</web-ui-button
     >
     <web-ui-button
@@ -303,8 +306,10 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
   <web-ui-dialog :open="scanChoiceOpen" controlled no-backdrop-close @open-change="scanChoiceOpen = $event.detail.open">
     <span slot="header">扫描范围</span>
     <p class="m-0">
-      选择要查找的位置，包含其中所有子文件夹<template v-if="scanTimeEstimate"
-        >，<template v-for="(segment, segIndex) in splitNumericSegments(scanTimeEstimate)" :key="segIndex"
+      {{ scanScopeDescription
+      }}<template v-if="scanTimeEstimate"
+        >{{ scanScopeEstimateSeparator
+        }}<template v-for="(segment, segIndex) in splitNumericSegments(scanTimeEstimate)" :key="segIndex"
           ><span v-if="segment.numeric" :class="monoDigitsClass">{{ segment.text }}</span
           ><template v-else>{{ segment.text }}</template></template
         ></template
@@ -367,7 +372,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
                   ><template v-else>{{ segment.text }}</template></template
                 ></span
               >
-              · {{ candidate.matchReasons.map(formatMatchReason).join('、') }}</span
+              · {{ formatListJoin(candidate.matchReasons.map(formatMatchReason)) }}</span
             >
           </span>
           <web-ui-icon :icon="lucideChevronRight" :size="16" class="shrink-0 text-(--wui-color-text-secondary)" />

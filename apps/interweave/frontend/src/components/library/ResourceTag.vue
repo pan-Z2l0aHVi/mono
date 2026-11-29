@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { heroiconsXMark16Solid } from '@greypan/web-ui/icons'
+import { computed } from 'vue'
 
 import type { TagColor } from '@/stores/library'
 
 import { tagClass } from './presentation'
 
-defineProps<{
+const props = defineProps<{
   name: string
   color?: TagColor | string | null
   closable?: boolean
@@ -13,6 +14,7 @@ defineProps<{
 }>()
 
 const emit = defineEmits<{ close: [] }>()
+const removeAriaLabel = computed(() => `移除标签 ${props.name}`)
 </script>
 
 <template>
@@ -28,7 +30,7 @@ const emit = defineEmits<{ close: [] }>()
       variant="ghost"
       size="18"
       :disabled="disabled"
-      :aria-label="`移除标签 ${name}`"
+      :aria-label="removeAriaLabel"
       @click="emit('close')"
     >
       <web-ui-icon :icon="heroiconsXMark16Solid" :size="10" />
