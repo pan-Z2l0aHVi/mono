@@ -5,8 +5,46 @@ import path from 'node:path'
 
 import { createGitHubApi, run } from './lib/github.mjs'
 
+const DEFAULT_CHANGELOG_PATH = 'apps/interweave/CHANGELOG.md'
+
 function expectedAssets(version) {
   return [`interweave-${version}-macos-arm64.dmg`, `interweave-${version}-windows-x64.exe`, 'checksums.txt']
+}
+
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+export function extractChangelogSection(markdown, version) {
+  if (typeof markdown !== 'string' || !version) return null
+  const lines = markdown.replace(/\r\n/g, '\n').split('\n')
+  const headingPattern = new RegExp(`^##\\s+${escapeRegExp(version)}\\s*$`)
+  const startIndex = lines.findIndex(line => headingPattern.test(line))
+  if (startIndex === -1) return null
+
+  const bodyLines = []
+  for (let i = startIndex + 1; i < lines.length; i++) {
+    if (/^##\s+/.test(lines[i])) break
+    bodyLines.push(lines[i])
+  }
+  const section = bodyLines.join('\n').trim()
+  return section.length > 0 ? section : null
+}
+
+export function buildReleaseNotes({
+  repository,
+  version,
+  mergeSha,
+  changelogContent,
+  changelogPath = DEFAULT_CHANGELOG_PATH
+}) {
+  const normalizedPath = changelogPath.replace(/\\/g, '/').replace(/^\.\//, '')
+  const changelogUrl = `https://github.com/${repository}/blob/${mergeSha}/${normalizedPath}`
+  const section = extractChangelogSection(changelogContent, version)
+  if (!section) {
+    return `See [${normalizedPath}](${changelogUrl}) for release notes.`
+  }
+  return `${section}\n\nFull changelog: [${normalizedPath}](${changelogUrl})`
 }
 
 async function sha256(file) {
@@ -86,7 +124,8 @@ export function createGhWailsAdapter({
     run('git', ['push', 'origin', `refs/tags/${tag}:refs/tags/${tag}`], { spawn, cwd, env })
   }
 
-  const createRelease = ({ tag, title, assetsDirectory, names }) => {
+  const createRelease = ({ tag, title, notes, assetsDirectory, names }) => {
+    const noteArgs = typeof notes === 'string' && notes.trim().length > 0 ? ['--notes', notes] : ['--generate-notes']
     gh([
       'release',
       'create',
@@ -99,7 +138,7 @@ export function createGhWailsAdapter({
       '--verify-tag',
       '--title',
       title,
-      '--generate-notes'
+      ...noteArgs
     ])
   }
 
@@ -153,7 +192,23 @@ export async function inspectExistingWailsRelease({ repository, version, mergeSh
   return { tag }
 }
 
-export async function publishWailsRelease({ repository, version, mergeSha, assetsDirectory, adapter }) {
+async function readChangelogIfPresent(changelogPath) {
+  try {
+    return await readFile(changelogPath, 'utf8')
+  } catch (error) {
+    if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') return null
+    throw error
+  }
+}
+
+export async function publishWailsRelease({
+  repository,
+  version,
+  mergeSha,
+  assetsDirectory,
+  changelogPath = DEFAULT_CHANGELOG_PATH,
+  adapter
+}) {
   validateReleaseIdentity({ repository, version, mergeSha })
   const localAssets = await inspectReleaseDirectory(assetsDirectory, version)
   const { tag } = await inspectExistingWailsRelease({ repository, version, mergeSha, adapter })
@@ -167,9 +222,19 @@ export async function publishWailsRelease({ repository, version, mergeSha, asset
     throw new Error(`annotated tag ${tag} does not point to ${mergeSha}`)
   }
 
+  const changelogContent = await readChangelogIfPresent(changelogPath)
+  const notes = buildReleaseNotes({
+    repository,
+    version,
+    mergeSha,
+    changelogContent,
+    changelogPath: path.isAbsolute(changelogPath) ? DEFAULT_CHANGELOG_PATH : changelogPath
+  })
+
   await adapter.createRelease({
     tag,
     title: `Interweave v${version}`,
+    notes,
     assetsDirectory,
     names: expectedAssets(version)
   })
@@ -195,6 +260,7 @@ async function main() {
   const version = process.env.VERSION
   const mergeSha = process.env.MERGE_SHA
   const assetsDirectory = process.env.ASSETS_DIRECTORY ?? 'release-assets/publish'
+  const changelogPath = process.env.CHANGELOG_PATH ?? DEFAULT_CHANGELOG_PATH
   if (!repository || !version || !mergeSha) {
     throw new Error('GITHUB_REPOSITORY, VERSION, and MERGE_SHA are required')
   }
@@ -205,7 +271,7 @@ async function main() {
     return
   }
   if (command !== 'publish') throw new Error('usage: node publish-wails-release.mjs <inspect|publish>')
-  const result = await publishWailsRelease({ repository, version, mergeSha, assetsDirectory, adapter })
+  const result = await publishWailsRelease({ repository, version, mergeSha, assetsDirectory, changelogPath, adapter })
   console.log(`Published ${result.tag} at ${mergeSha}`)
 }
 

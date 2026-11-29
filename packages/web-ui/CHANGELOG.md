@@ -18,11 +18,11 @@
   Theme the scrollbar of every scrollable container: the native scrollports of `web-ui-textarea` and the `web-ui-editable-text` editor, the toast container created inside an explicit `options.container`, and the `web-ui-popover` panel now adopt the shared scrollbar styles. Popover panels scroll when `--wui-popover-max-height` is set; the panel stays unconstrained by default, matching the previous behavior.
   
   Adjust empty-state spacing: the gap between the icon and the title grows to 16px, and the gap between the title and the description shrinks to 4px.
-- 7922e8b: In the empty state, a description without a title now keeps the icon-to-first-segment gap (`--wui-empty-title-margin-top`, 16px) instead of the 4px title-to-description gap. Demo docs cover all eight title/description/action slot combinations, no longer crush the action gap to 4px, and state that the component carries no outward margin; the variable table now reflects the shipped defaults (16px title margin, 0.72 icon opacity).
 - 31ecd4e: Add `.wui-no-select` and `.wui-selectable` utilities to `@greypan/web-ui/classes.css` as the shared selection policy, and apply non-selectable chrome to the layout resize handle and drawer drag surfaces.
 
 ### Patch Changes
 
+- 7922e8b: Keep the icon-to-first-segment gap (`--wui-empty-title-margin-top`, 16px) when `<web-ui-empty>` renders a description without a title instead of collapsing to the 4px title-to-description gap.
 - e454d58: The dark-mode raised `<web-ui-segmented>` now mirrors the same bg swap equation as light mode: the track takes the concave variant's indicator surface (`#3a3a3c`) and the selected indicator takes the concave variant's track surface (`#2c2c2e`), so the indicator sits one step darker than the track — the light/dark direction is inverted while the cross-variant equation stays identical.
 - 8539e7f: Adjust `<web-ui-drawer>` `page-shift` from geometric decay (`16vw`/`16vh` base) to an uncapped logarithmic curve `10 * log2(1 + n)` (`10vw`/`10vh` for the first layer, steeper tail increments for stacked layers), updating `<web-ui-layout>` mobile drawer docs and tests accordingly.
 - d13b67a: The dark-mode raised `<web-ui-segmented>` indicator now uses the control surface (`#3a3a3c`, the same light gray as the secondary button) instead of the page color. `<web-ui-select>` defaults back to `bottom-start`, so the panel again opens below the trigger aligned to its left edge; pass `placement="bottom"` to center it.
