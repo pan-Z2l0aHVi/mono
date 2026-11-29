@@ -2,6 +2,7 @@
 import type { WebUiCheckbox, WebUiEditableText, WebUiEvent } from '@greypan/web-ui'
 import { computed } from 'vue'
 
+import { MonoDigits } from '@/components/mono-digits'
 import { wailsPlatformOS } from '@/services/runtime'
 import type { ResourceView } from '@/stores/library'
 
@@ -9,8 +10,6 @@ import {
   fileExtension,
   formatSize,
   formatDate,
-  monoDigitsClass,
-  splitNumericSegments,
   timestampMilliseconds,
   primarySource,
   sourceTypeIcon,
@@ -221,15 +220,12 @@ function handleNameChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
         </template>
         <template v-if="size">
           <span aria-hidden="true" class="text-[#d8d8de] dark:text-(--wui-color-text-tertiary)">·</span>
-          <span class="font-mono tabular-nums">{{ size }}</span>
+          <MonoDigits :text="size" whole />
         </template>
         <span aria-hidden="true" class="text-[#d8d8de] dark:text-(--wui-color-text-tertiary)">·</span>
         <time :datetime="new Date(timestampMilliseconds(resource.createdAt)).toISOString()"
-          ><template v-for="(segment, segIndex) in splitNumericSegments(formatDate(resource.createdAt))" :key="segIndex"
-            ><span v-if="segment.numeric" :class="monoDigitsClass">{{ segment.text }}</span
-            ><template v-else>{{ segment.text }}</template></template
-          ></time
-        >
+          ><MonoDigits :text="formatDate(resource.createdAt)"
+        /></time>
         <span
           v-if="resource.sources.length > 1"
           aria-hidden="true"
@@ -238,8 +234,7 @@ function handleNameChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
           ·
         </span>
         <span v-if="resource.sources.length > 1"
-          ><span class="font-mono tabular-nums">{{ resource.sources.length }}</span
-          >{{ sourcesCountSuffix }}</span
+          ><MonoDigits :text="resource.sources.length" whole />{{ sourcesCountSuffix }}</span
         >
       </div>
     </div>

@@ -12,6 +12,7 @@ import {
 } from '@greypan/web-ui/icons'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 
+import { MONO_DIGITS_CLASS, MonoDigits } from '@/components/mono-digits'
 import { useEditorFocusRestore } from '@/composables/useEditorFocusRestore'
 import { useLingering } from '@/composables/useLingering'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
@@ -25,10 +26,8 @@ import {
   fileManagerLabel,
   formatSize,
   formatDate,
-  monoDigitsClass,
   resourceKindLabel,
-  sourceTypeDisplayLabel,
-  splitNumericSegments
+  sourceTypeDisplayLabel
 } from './presentation'
 import { DRAWER_TITLE_EDITOR_KEY, type NameEditorRef } from './rename'
 import ResourceTag from './ResourceTag.vue'
@@ -345,31 +344,21 @@ onScopeDispose(() => clearTimeout(copiedRevertTimer))
             class="detail-row relative box-border flex min-h-9 items-center gap-2.5 px-[15px] py-[7px] text-xs"
           >
             <span class="flex-1 text-sm">大小</span
-            ><small class="text-right font-mono tabular-nums text-[#8a8a94] [font-size:inherit]">{{
+            ><small :class="['text-right text-[#8a8a94] [font-size:inherit]', MONO_DIGITS_CLASS]">{{
               formatSize(renderedResource.sizeBytes)
             }}</small>
           </div>
           <div class="detail-row relative box-border flex min-h-9 items-center gap-2.5 px-[15px] py-[7px] text-xs">
             <span class="flex-1 text-sm">创建于</span
             ><small class="text-right text-[#8a8a94] [font-size:inherit]"
-              ><template
-                v-for="(segment, segIndex) in splitNumericSegments(formatDate(renderedResource.createdAt))"
-                :key="segIndex"
-                ><span v-if="segment.numeric" :class="monoDigitsClass">{{ segment.text }}</span
-                ><template v-else>{{ segment.text }}</template></template
-              ></small
-            >
+              ><MonoDigits :text="formatDate(renderedResource.createdAt)"
+            /></small>
           </div>
           <div class="detail-row relative box-border flex min-h-9 items-center gap-2.5 px-[15px] py-[7px] text-xs">
             <span class="flex-1 text-sm">最后修改于</span
             ><small class="text-right text-[#8a8a94] [font-size:inherit]"
-              ><template
-                v-for="(segment, segIndex) in splitNumericSegments(formatDate(renderedResource.updatedAt))"
-                :key="segIndex"
-                ><span v-if="segment.numeric" :class="monoDigitsClass">{{ segment.text }}</span
-                ><template v-else>{{ segment.text }}</template></template
-              ></small
-            >
+              ><MonoDigits :text="formatDate(renderedResource.updatedAt)"
+            /></small>
           </div>
         </div>
         <p class="detail-caption mx-3.5 mt-4 mb-1.5 text-xs text-[#777780]">标签</p>

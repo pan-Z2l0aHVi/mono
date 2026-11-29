@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { WebUiDialog, WebUiEvent } from '@greypan/web-ui'
 
-import { monoDigitsClass, splitNumericSegments } from './presentation'
+import { MonoDigits } from '@/components/mono-digits'
 
 const props = defineProps<{
   open: boolean
@@ -47,20 +47,14 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
   >
     <div slot="header">{{ busy && busyTitle ? busyTitle : title }}</div>
     <p class="m-0 text-[14px] leading-6 text-[#5b5b66] dark:text-(--wui-color-text-secondary)">
-      <template v-for="(segment, index) in splitNumericSegments(message)" :key="index">
-        <span v-if="segment.numeric" :class="monoDigitsClass">{{ segment.text }}</span>
-        <template v-else>{{ segment.text }}</template>
-      </template>
+      <MonoDigits :text="message" />
     </p>
     <div slot="footer" class="flex gap-3">
       <web-ui-button full variant="secondary" :disabled="busy && !busyCancelLabel" @click="emit('cancel')">
         {{ busy && busyCancelLabel ? busyCancelLabel : '取消' }}
       </web-ui-button>
       <web-ui-button full :variant="danger ? 'danger' : 'primary'" :loading="busy" @click="emit('confirm')">
-        <template v-for="(segment, index) in splitNumericSegments(confirmLabel)" :key="index">
-          <span v-if="segment.numeric" :class="monoDigitsClass">{{ segment.text }}</span>
-          <template v-else>{{ segment.text }}</template>
-        </template>
+        <MonoDigits :text="confirmLabel" />
       </web-ui-button>
     </div>
   </web-ui-dialog>
