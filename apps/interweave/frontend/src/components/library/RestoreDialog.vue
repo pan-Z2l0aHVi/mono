@@ -251,6 +251,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
                     @choose-candidates="session.openCandidates(item)"
                     :candidate-count="candidates[item.id]?.length ?? 0"
                     :match-reasons="session.matchReasonsFor(item.id)"
+                    @preview-thumbnail="openRowImagePreview(item)"
                   />
                 </template>
               </Virtualizer>

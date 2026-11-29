@@ -39,12 +39,14 @@ static const NSInteger copy_icon_edge = 128;
 
 // 把一张 NSImage 重绘进 copy_icon_edge² 位图并编码为 PNG data URL；调用方负责 free。
 // 离屏位图上下文不依赖主线程，Wails 服务调用线程即可安全执行。
+// 未启用 ARC 的手动引用计数：bitmap rep 交给 autorelease（外层 autoreleasepool 负责回收），
+// 绘制前记录并还原线程原有的 current context，避免把临时上下文留在调用线程上。
 static char *copy_png_data_url_for_icon(NSImage *icon) {
 	@autoreleasepool {
 		if (icon == nil) {
 			return NULL;
 		}
-		NSBitmapImageRep *rep = [[NSBitmapImageRep alloc]
+		NSBitmapImageRep *rep = [[[NSBitmapImageRep alloc]
 			initWithBitmapDataPlanes:nil
 						  pixelsWide:(int)copy_icon_edge
 						  pixelsHigh:(int)copy_icon_edge
@@ -54,7 +56,7 @@ static char *copy_png_data_url_for_icon(NSImage *icon) {
 							isPlanar:NO
 					  colorSpaceName:NSCalibratedRGBColorSpace
 						 bytesPerRow:0
-						bitsPerPixel:0];
+						bitsPerPixel:0] autorelease];
 		if (rep == nil) {
 			return NULL;
 		}
@@ -62,7 +64,7 @@ static char *copy_png_data_url_for_icon(NSImage *icon) {
 		if (context == nil) {
 			return NULL;
 		}
-		[NSGraphicsContext saveGraphicsState];
+		NSGraphicsContext *previous = [NSGraphicsContext currentContext];
 		[NSGraphicsContext setCurrentContext:context];
 		// 高质量重采样：应用图标有 16→1024 的多档表示，超采样到 128 再缩到槽位才锐利。
 		[context setImageInterpolation:NSImageInterpolationHigh];
@@ -70,7 +72,7 @@ static char *copy_png_data_url_for_icon(NSImage *icon) {
 				 fromRect:NSZeroRect
 			   operation:NSCompositingOperationSourceOver
 				fraction:1.0];
-		[NSGraphicsContext restoreGraphicsState];
+		[NSGraphicsContext setCurrentContext:previous];
 
 		NSData *png = [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
 		if (png == nil || png.length == 0) {

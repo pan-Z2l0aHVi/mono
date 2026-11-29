@@ -58,7 +58,9 @@ function fileDialogTitle(kind: 'importAny' | 'importFiles' | 'importFolders' | '
  * 「打开方式」前缀的真实图标是进程内常量（同一 target 的默认应用在一次会话里不会变），
  * data URL 也不小：按 target 缓存失败降级后的结果，右键多行时不再反复过 CGO。
  * 负结果（null）同样缓存：平台未实现时每次查询都注定失败，没必要重复尝试。
+ * 缓存有上界并做插入序淘汰：不同文件路径的 target 数量没有天然上限，不能让它随会话无限增长。
  */
+const OPEN_WITH_ICON_CACHE_LIMIT = 32
 const openWithIconCache = new Map<string, Promise<string | null>>()
 let fileManagerIconPromise: Promise<string | null> | null = null
 
@@ -271,15 +273,23 @@ class WailsLibraryRuntime implements LibraryRuntime {
     },
     defaultOpenWith: (target: string) => OSService.DefaultOpenWith(target),
     defaultOpenWithIcon: (target: string) => {
-      let cached = openWithIconCache.get(target)
-      if (!cached) {
-        cached = OSService.DefaultOpenWithIcon(target).then(
-          icon => (icon ? icon : null),
-          () => null
-        )
-        openWithIconCache.set(target, cached)
+      const hit = openWithIconCache.get(target)
+      if (hit) {
+        // 命中即刷新插入顺序，长时间会话里保留最近用到的图标。
+        openWithIconCache.delete(target)
+        openWithIconCache.set(target, hit)
+        return hit
       }
-      return cached
+      const pending = OSService.DefaultOpenWithIcon(target).then(
+        icon => (icon ? icon : null),
+        () => null
+      )
+      openWithIconCache.set(target, pending)
+      if (openWithIconCache.size > OPEN_WITH_ICON_CACHE_LIMIT) {
+        const oldest = openWithIconCache.keys().next().value
+        if (oldest !== undefined) openWithIconCache.delete(oldest)
+      }
+      return pending
     },
     fileManagerIcon: () => {
       fileManagerIconPromise ??= OSService.FileManagerIcon().then(

@@ -3,6 +3,17 @@ import { toast } from '@greypan/web-ui'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
+// 缩略图高清预览走 web-ui 的顶层 imagePreview：用例只验接线，替换成可观察的句柄。
+const imagePreviewMock = vi.hoisted(() =>
+  vi.fn<
+    (options: { images: { src: string; alt: string }[]; index: number }) => { close: () => void; closed: Promise<void> }
+  >()
+)
+vi.mock('@greypan/web-ui', async importOriginal => ({
+  ...(await importOriginal<object>()),
+  imagePreview: imagePreviewMock
+}))
+
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import type { LibraryRuntime } from '../../../services/library'
 import { createPreviewLease } from '../previewLease'
@@ -442,6 +453,74 @@ describe('RestoreDialog', () => {
       expect(status?.textContent).toContain('找回中')
     } finally {
       app.unmount()
+      host.remove()
+    }
+  })
+
+  it('已找到的图像资源点击缩略图打开高清预览，卸载时收起预览', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const chooseFilePath = vi
+      .fn<() => Promise<string | null>>()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce('/new/file')
+    const close = vi.fn<() => void>()
+    imagePreviewMock.mockReturnValue({ close, closed: new Promise<void>(() => {}) })
+    const prepareFilePreview = vi.fn<
+      (path: string) => Promise<{ kind: ResourceKind; token?: string; media_url?: string }>
+    >(async () => ({
+      kind: ResourceKind.ResourceKindImage,
+      token: 'preview-token',
+      media_url: '/preview'
+    }))
+    const app = createApp({
+      render: () =>
+        h(RestoreDialog, {
+          open: true,
+          queue: items,
+          busy: false,
+          mobile: false,
+          activeItemId: null,
+          chooseFilePath,
+          allUnavailableFiles: [{ ...items[0], id: 'other', sourceId: 'other' }],
+          failedIds: [],
+          chooseDirectory: async () => null,
+          startScan: async () => 'scan',
+          pollScan: async () => ({
+            candidates: [],
+            checked: 0,
+            currentDirectory: '',
+            skipped: 0,
+            done: true,
+            cancelled: false,
+            error: ''
+          }),
+          cancelScan: async () => undefined,
+          discardScan: async () => undefined,
+          lease: createLease(prepareFilePreview, async () => undefined),
+          onSubmit: () => undefined
+        })
+    })
+    app.mount(host)
+    try {
+      const find = (label: string) => host.querySelector<HTMLElement>(`web-ui-button[aria-label="${label}"]`)
+      find('手动选择 文件')!.click()
+      await vi.waitFor(() => expect(chooseFilePath).toHaveBeenCalledTimes(1))
+      await nextTick()
+      find('手动选择 文件')!.click()
+      await vi.waitFor(() => expect(host.querySelector('img')?.getAttribute('src')).toBe('/preview'))
+
+      const thumbnail = host.querySelector<HTMLButtonElement>('button[data-queue-thumbnail]')
+      if (!thumbnail) throw new Error('缺少可点开的缩略图')
+      thumbnail.click()
+      await nextTick()
+
+      expect(imagePreviewMock).toHaveBeenCalledTimes(1)
+      expect(imagePreviewMock.mock.calls[0]![0].images[0]!.src).toBe('/preview')
+
+      app.unmount()
+      expect(close).toHaveBeenCalledTimes(1)
+    } finally {
       host.remove()
     }
   })

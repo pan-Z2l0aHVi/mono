@@ -545,7 +545,6 @@ function handleShowInFileManager(resource: ResourceView | null) {
 }
 
 function handleCopy(resource: ResourceView | null) {
-  console.log('PROBE-COPY', resource?.id)
   if (resource) emit('copy', resource)
   closeContextMenu()
 }
