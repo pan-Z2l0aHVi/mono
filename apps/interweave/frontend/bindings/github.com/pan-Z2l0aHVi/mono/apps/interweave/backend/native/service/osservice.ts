@@ -25,6 +25,25 @@ export function DefaultOpenWith(target: string): $CancellablePromise<string> {
 }
 
 /**
+ * DefaultOpenWithIcon 返回操作系统为 target 选定的默认应用图标的 PNG data URL。
+ * 
+ * 与 DefaultOpenWith 同源解析（同一套系统关联），供「打开方式」菜单项展示真实应用图标；
+ * 未实现图标能力的平台返回错误，由前端回落抽象图标。只读取系统关联，不启动任何进程。
+ */
+export function DefaultOpenWithIcon(target: string): $CancellablePromise<string> {
+    return $Call.ByID(3882016910, target);
+}
+
+/**
+ * FileManagerIcon 返回系统文件管理器（macOS 为访达）的应用图标 PNG data URL。
+ * 
+ * 供「在访达中打开」菜单项展示真实图标；未实现图标能力的平台返回错误，由前端回落抽象图标。
+ */
+export function FileManagerIcon(): $CancellablePromise<string> {
+    return $Call.ByID(3905918990);
+}
+
+/**
  * GetClipboardFilePaths 返回剪贴板中当前存在的文件与文件夹绝对路径，不读取内容。
  * 目录原样交给调用方的导入链递归展开（隐藏项与符号链接在那里统一过滤）。
  */

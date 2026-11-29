@@ -18,7 +18,7 @@ defineProps<{
     <div
       v-if="overHighlightLimit"
       role="status"
-      class="mx-4 mt-4 flex items-center gap-2 rounded-xl border border-black/6 bg-[#1b1b20]/[0.035] px-3.5 py-2.5 text-xs leading-5 text-(--wui-color-text-secondary) dark:border-white/8 dark:bg-white/[0.06]"
+      class="mx-4 mt-4 flex items-center gap-2 rounded-full border border-black/6 bg-[#1b1b20]/[0.035] px-4 py-2.5 text-xs leading-5 text-(--wui-color-text-secondary) dark:border-white/8 dark:bg-white/[0.06]"
     >
       <web-ui-icon :icon="lucideInfo" :size="15" class="shrink-0 text-(--wui-color-text-tertiary)" />
       <span class="min-w-0">文件过大，按纯文本显示开头部分，不着色。</span>

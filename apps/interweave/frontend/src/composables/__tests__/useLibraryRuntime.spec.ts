@@ -152,6 +152,8 @@ function createRuntime(overrides: RuntimeOverrides = {}): LibraryRuntime {
       readClipboardContent: async () => ({ text: '' }),
       writeClipboardText: async () => {},
       defaultOpenWith: async () => '',
+      defaultOpenWithIcon: async () => null,
+      fileManagerIcon: async () => null,
       showInFileManager: async () => {},
       openExternal: async () => {},
       setWallpaper: async () => {},
@@ -406,7 +408,9 @@ describe('useLibraryRuntime', () => {
         system: {
           defaultOpenWith: async () => {
             throw new Error('no association found')
-          }
+          },
+          defaultOpenWithIcon: async () => null,
+          fileManagerIcon: async () => null
         }
       })
     )

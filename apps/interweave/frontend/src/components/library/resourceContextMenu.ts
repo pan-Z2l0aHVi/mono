@@ -19,6 +19,8 @@ export interface ResourceContextMenuHost {
   resolveForRow(row: HTMLElement): ResourceView | null
   activate(resource: ResourceView): void
   resolveDefaultOpenWith(resource: ResourceView | null): Promise<string>
+  /** 「打开方式」默认应用的真实图标（PNG data URL）；查不到或平台未实现返回 null。 */
+  resolveDefaultOpenWithIcon(resource: ResourceView | null): Promise<string | null>
   anchor(): WebUiContextMenu | null
   rowAnchor(index: number): HTMLElement | null
   navigateToIndex(index: number): Promise<void>
@@ -34,6 +36,7 @@ export interface ResourceContextMenuHost {
 export interface ResourceContextMenuController {
   contextResource: Ref<ResourceView | null>
   defaultOpenWithName: Ref<string>
+  defaultOpenWithIconUrl: Ref<string | null>
   onRowsFocusin(event: FocusEvent): void
   onTouchPointerDown(event: PointerEvent): void
   /** 行上的原生 contextmenu：定位并打开菜单。 */
@@ -65,6 +68,7 @@ export function createResourceContextMenu(
   const timers = ports.timers ?? defaultTimers
   const contextResource = ref<ResourceView | null>(null)
   const defaultOpenWithName = ref('')
+  const defaultOpenWithIconUrl = ref<string | null>(null)
   let openVersion = 0
   let defaultOpenWithRequest = 0
   let containerSpaceTimer: ReturnType<typeof setTimeout> | undefined
@@ -73,13 +77,19 @@ export function createResourceContextMenu(
   /*
    * 「打开方式」的名字是异步查出来的，而右键可以连续落到不同行上：用请求序号作废旧结果，
    * 否则慢的那次查询会把后一行的名字盖回去。名字只影响文案，查不到时回落系统默认应用。
+   * 前缀图标与名字同源：同一序号一起作废，查不到回落抽象图标。
    */
   watch(contextResource, resource => {
     const request = ++defaultOpenWithRequest
     defaultOpenWithName.value = ''
+    defaultOpenWithIconUrl.value = null
     void host.resolveDefaultOpenWith(resource).then(name => {
       if (request !== defaultOpenWithRequest) return
       defaultOpenWithName.value = name
+    })
+    void host.resolveDefaultOpenWithIcon(resource).then(icon => {
+      if (request !== defaultOpenWithRequest) return
+      defaultOpenWithIconUrl.value = icon
     })
   })
 
@@ -229,6 +239,7 @@ export function createResourceContextMenu(
   return {
     contextResource,
     defaultOpenWithName,
+    defaultOpenWithIconUrl,
     onRowsFocusin,
     onTouchPointerDown,
     openFromRow,

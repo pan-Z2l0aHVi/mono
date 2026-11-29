@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { toast, type WebUiEditableText, type WebUiEvent, type WebUiTextarea } from '@greypan/web-ui'
+import {
+  toast,
+  imagePreview,
+  type ImagePreviewHandle,
+  type WebUiEditableText,
+  type WebUiEvent,
+  type WebUiTextarea
+} from '@greypan/web-ui'
 import { useElementSize } from '@vueuse/core'
 import {
   computed,
@@ -133,6 +140,8 @@ const {
   saveTags,
   replaceSource,
   defaultOpenWith,
+  defaultOpenWithIcon,
+  fileManagerIcon,
   openExternal,
   saveSourceThumbnail,
   probeURLSourceOnOpen
@@ -267,6 +276,7 @@ onScopeDispose(() => {
   void addQueue.close()
   void previewLease.clear()
   previewLease.dispose()
+  closeRowImagePreview()
 })
 
 const visibleResources = computed(() => store.filteredResources)
@@ -361,6 +371,34 @@ function previewResource(resource: ResourceView) {
 }
 
 /*
+ * 列表行缩略图的高清预览：web-ui imagePreview 顶层模态，单图开合（多图画廊属导入弹窗的
+ * 队列语义，资源库行与它无关）。页面卸载随手收掉，避免孤儿浮层。
+ */
+let rowImagePreview: ImagePreviewHandle | null = null
+
+function closeRowImagePreview() {
+  const handle = rowImagePreview
+  rowImagePreview = null
+  handle?.close()
+}
+
+function openRowImagePreview(resource: ResourceView) {
+  const src = resource.preferred?.mediaUrl ?? null
+  if (resource.kind !== 'image' || !src) return
+  closeRowImagePreview()
+  const handle = imagePreview({
+    images: [{ src, alt: resource.title }],
+    index: 0,
+    toolbar: !mobile.value,
+    swipe: mobile.value
+  })
+  rowImagePreview = handle
+  void handle.closed.then(() => {
+    if (rowImagePreview === handle) rowImagePreview = null
+  })
+}
+
+/*
  * 「打开方式」只呈现系统默认应用的真实名字，不枚举候选应用：名字仅用于文案，打开动作仍交给
  * openExternal，由操作系统按默认关联执行。查不到名字（或不可用资源没有可信位置）时回落到
  * 空串，由调用方显示通用文案。
@@ -370,6 +408,22 @@ function resolveDefaultOpenWith(resource: ResourceView) {
   if (!preferred?.location) return Promise.resolve('')
   if (preferred.type !== 'url' && !resource.available) return Promise.resolve('')
   return defaultOpenWith(preferred.location)
+}
+
+/*
+ * 「打开方式」前缀的真实图标：与名字同一可用性口径（不可用资源没有可信位置，直接回落）。
+ * 图标按 target 缓存在 wails 运行时里；文件管理器图标进程内不变，页面解析一次共享。
+ */
+/** 文件管理器真实图标进程内不变：页面解析一次共享给两个菜单入口。 */
+const fileManagerIconUrl = ref<string | null>(null)
+void fileManagerIcon().then(icon => {
+  fileManagerIconUrl.value = icon
+})
+
+function resolveDefaultOpenWithIcon(resource: ResourceView | null) {
+  const preferred = resource?.preferred
+  if (!preferred?.location || (preferred.type !== 'url' && !resource?.available)) return Promise.resolve(null)
+  return defaultOpenWithIcon(preferred.location)
 }
 
 async function openResource(resource: ResourceView) {
@@ -684,11 +738,14 @@ onMounted(() => {
         :empty-title="emptyTitle"
         :empty-description="emptyDescription"
         :resolve-default-open-with="resolveDefaultOpenWith"
+        :resolve-default-open-with-icon="resolveDefaultOpenWithIcon"
+        :file-manager-icon-url="fileManagerIconUrl"
         @open-default="openResource"
         @show-in-file-manager="showInFileManager"
         @copy="copyResource"
         @set-wallpaper="setWallpaperFor"
         @select="selectResource"
+        @thumbnail-preview="openRowImagePreview"
         @modifier-select="enterSelectionWith($event.id)"
         @detail="openResourceDetail"
         @start-rename="renameResourceFromMenu"
@@ -711,6 +768,8 @@ onMounted(() => {
       :editor-ref="setNameEditorRef(DRAWER_TITLE_EDITOR_KEY)"
       :replacing-source-ids="replacingSourceIds"
       :resolve-default-open-with="resolveDefaultOpenWith"
+      :resolve-default-open-with-icon="resolveDefaultOpenWithIcon"
+      :file-manager-icon-url="fileManagerIconUrl"
       @update:open="setDetailOpen"
       @open-default="openResource"
       @show-in-file-manager="showInFileManager"

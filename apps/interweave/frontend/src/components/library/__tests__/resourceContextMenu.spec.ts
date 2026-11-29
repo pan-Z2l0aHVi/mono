@@ -117,6 +117,7 @@ function createController(overrides: Partial<ResourceContextMenuHost> = {}) {
     resolveForRow: row => resources.find(item => item.id === row.dataset.resourceId) ?? null,
     activate: vi.fn<(resource: ResourceView) => void>(),
     resolveDefaultOpenWith: vi.fn<(resource: ResourceView | null) => Promise<string>>(async () => ''),
+    resolveDefaultOpenWithIcon: () => Promise.resolve(null),
     anchor: () => anchor as unknown as WebUiContextMenu,
     rowAnchor: vi.fn<(index: number) => HTMLElement | null>(() => rows),
     navigateToIndex: vi.fn<(index: number) => Promise<void>>(async () => {}),
@@ -278,7 +279,8 @@ describe('resource context menu controller', () => {
     const { controller } = createController({
       resolveDefaultOpenWith: vi.fn<(resource: ResourceView | null) => Promise<string>>(async item =>
         item?.id === 'second' ? second.promise : first.promise
-      )
+      ),
+      resolveDefaultOpenWithIcon: () => Promise.resolve(null)
     })
 
     controller.contextResource.value = resources[0]!

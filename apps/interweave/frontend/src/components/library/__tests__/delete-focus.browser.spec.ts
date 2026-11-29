@@ -57,7 +57,9 @@ describe('删除确认后的焦点恢复', () => {
             loading: false,
             runtimeAvailable: true,
             emptyDescription: '',
-            resolveDefaultOpenWith: async () => ''
+            resolveDefaultOpenWith: async () => '',
+            resolveDefaultOpenWithIcon: () => Promise.resolve(null),
+            fileManagerIconUrl: null
           }),
           h(ConfirmDialog, {
             open: open.value,

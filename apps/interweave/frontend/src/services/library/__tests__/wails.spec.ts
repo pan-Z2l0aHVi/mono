@@ -46,6 +46,8 @@ const { dialogsOpenFile, eventsOn, resourceService, sourceService, tagService, o
       ReadClipboardText: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
       WriteClipboardText: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
       DefaultOpenWith: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+      DefaultOpenWithIcon: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+      FileManagerIcon: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
       ShowInFileManager: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
       OpenExternal: vi.fn<(...args: unknown[]) => Promise<unknown>>()
     },
@@ -286,5 +288,30 @@ describe('桌面剪贴板传输路径（D1）', () => {
     expect(osService.WriteClipboardFilePath).toHaveBeenCalledWith('/clip.png')
     expect(osService.ReadClipboardText).toHaveBeenCalledTimes(1)
     expect(osService.WriteClipboardText).toHaveBeenCalledWith('text')
+  })
+})
+
+describe('「打开方式」图标缓存', () => {
+  it('命中缓存不重复请求，超过上界后淘汰最旧 target', async () => {
+    const rt = runtime()
+    osService.DefaultOpenWithIcon.mockResolvedValue('data:image/png;base64,icon')
+    const oldest = '/cache-bound/oldest.png'
+    const limit = 32
+
+    await expect(rt.system.defaultOpenWithIcon(oldest)).resolves.toBe('data:image/png;base64,icon')
+    expect(osService.DefaultOpenWithIcon).toHaveBeenCalledTimes(1)
+
+    for (let index = 0; index < limit; index += 1) {
+      await rt.system.defaultOpenWithIcon(`/cache-bound/target-${index}.png`)
+    }
+    expect(osService.DefaultOpenWithIcon).toHaveBeenCalledTimes(limit + 1)
+
+    // 命中缓存不重复过桥接。
+    await rt.system.defaultOpenWithIcon(`/cache-bound/target-${limit - 1}.png`)
+    expect(osService.DefaultOpenWithIcon).toHaveBeenCalledTimes(limit + 1)
+
+    // 最旧 target 已被淘汰，再取必须重新请求。
+    await rt.system.defaultOpenWithIcon(oldest)
+    expect(osService.DefaultOpenWithIcon).toHaveBeenCalledTimes(limit + 2)
   })
 })

@@ -5,13 +5,29 @@ defineProps<{ src: string; alt: string }>()
 const emit = defineEmits<{ error: []; load: [] }>()
 const stage = ref<HTMLElement | null>(null)
 const image = ref<HTMLImageElement | null>(null)
-const portrait = ref(false)
+const natural = ref<{ width: number; height: number } | null>(null)
+const rotate = ref(0)
 const scale = ref(1)
 const x = ref(0)
 const y = ref(0)
 const pointers = new Map<number, { x: number; y: number }>()
 let gesture: { x: number; y: number; distance: number; scale: number; offsetX: number; offsetY: number } | null = null
-const transform = computed(() => `translate(-50%, -50%) translate(${x.value}px, ${y.value}px) scale(${scale.value})`)
+
+/** 缩放边界与手势路径共用同一常量，按钮与双指捏合不会出现两套上限。 */
+const MAX_SCALE = 5
+
+/*
+ * 90°/270° 旋转把图块的视觉宽高对调：竖图转成横图后应改按宽度适配，
+ * 否则旋转后的图会溢出舞台（overflow 只裁不缩，观感是「转完缺一角」）。
+ */
+const rotatedQuarter = computed(() => ((rotate.value % 180) + 180) % 180 !== 0)
+const portrait = computed(
+  () => natural.value !== null && natural.value.height > natural.value.width !== rotatedQuarter.value
+)
+const transform = computed(
+  () => `translate(-50%, -50%) translate(${x.value}px, ${y.value}px) rotate(${rotate.value}deg) scale(${scale.value})`
+)
+const pristine = computed(() => scale.value === 1 && rotate.value % 360 === 0 && x.value === 0 && y.value === 0)
 
 function setOffset(nextX: number, nextY: number, nextScale: number) {
   if (!stage.value || !image.value) return
@@ -29,7 +45,7 @@ function origin() {
   return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
 }
 function zoomAt(next: number, anchorX: number, anchorY: number) {
-  const value = Math.max(1, Math.min(5, next))
+  const value = Math.max(1, Math.min(MAX_SCALE, next))
   const ratio = value / scale.value
   setOffset(
     value === 1 ? 0 : anchorX - (anchorX - x.value) * ratio,
@@ -92,9 +108,42 @@ function wheel(event: WheelEvent) {
   const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY
   zoomAt(scale.value * Math.exp(-delta * 0.002), event.clientX - center.x, event.clientY - center.y)
 }
+
+/*
+ * 玻璃按钮的控制出口：与手势共用 zoomAt / 偏移夹取，按钮触发的缩放以舞台中心为锚点。
+ * 复原把视图变换整体归零（缩放、平移、旋转），与 1x 时的手势归零路径一致。
+ */
+function zoomIn() {
+  zoomAt(scale.value * 1.25, 0, 0)
+}
+function zoomOut() {
+  zoomAt(scale.value / 1.25, 0, 0)
+}
+function rotateBy(delta: number) {
+  rotate.value += delta
+}
+function reset() {
+  rotate.value = 0
+  setOffset(0, 0, 1)
+  scale.value = 1
+}
+
+defineExpose({
+  /** 已到缩放下限（1x），玻璃「缩小」按钮据此禁用。 */
+  canZoomOut: computed(() => scale.value > 1),
+  /** 已到缩放上限（MAX_SCALE），玻璃「放大」按钮据此禁用。 */
+  canZoomIn: computed(() => scale.value < MAX_SCALE),
+  /** 视图未做过任何变换（缩放/平移/旋转都归零），玻璃「复原」按钮据此禁用。 */
+  pristine,
+  zoomIn,
+  zoomOut,
+  rotateBy,
+  reset
+})
+
 function loaded(event: Event) {
   const image = event.target as HTMLImageElement
-  portrait.value = image.naturalHeight > image.naturalWidth
+  natural.value = { width: image.naturalWidth, height: image.naturalHeight }
   emit('load')
 }
 </script>

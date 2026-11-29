@@ -37,11 +37,17 @@ const props = defineProps<{
   emptyTitle?: string
   emptyDescription: string
   resolveDefaultOpenWith: (resource: ResourceView) => Promise<string>
+  /** 「打开方式」默认应用的真实图标（PNG data URL）；null 时回落抽象图标。 */
+  resolveDefaultOpenWithIcon: (resource: ResourceView | null) => Promise<string | null>
+  /** 系统文件管理器的真实图标（PNG data URL）；null 时回落抽象图标。 */
+  fileManagerIconUrl: string | null
 }>()
 
 const emit = defineEmits<{
   select: [resource: ResourceView]
   modifierSelect: [resource: ResourceView]
+  /** 行缩略图点击图像资源的高清预览；由父级开 web-ui imagePreview。 */
+  thumbnailPreview: [resource: ResourceView]
   detail: [resource: ResourceView]
   startRename: [resource: ResourceView]
   editTags: [resource: ResourceView]
@@ -448,6 +454,8 @@ const contextMenu = createResourceContextMenu({
   resolveForRow: resourceForRow,
   activate: resource => emit('activate', resource),
   resolveDefaultOpenWith: resource => (resource ? props.resolveDefaultOpenWith(resource) : Promise.resolve('')),
+  resolveDefaultOpenWithIcon: resource =>
+    resource ? props.resolveDefaultOpenWithIcon(resource) : Promise.resolve(null),
   anchor: () => contextMenuRef.value ?? null,
   rowAnchor: index => rowElementAt(index),
   navigateToIndex: index => navigator.navigateToIndex(index),
@@ -460,6 +468,7 @@ const contextMenu = createResourceContextMenu({
 })
 const contextResource = contextMenu.contextResource
 const defaultOpenWithName = contextMenu.defaultOpenWithName
+const defaultOpenWithIconUrl = contextMenu.defaultOpenWithIconUrl
 const openContextMenu = contextMenu.openFromRow
 const closeContextMenu = contextMenu.close
 const handleRowsFocusin = contextMenu.onRowsFocusin
@@ -727,6 +736,7 @@ function handleRenameChange(resource: ResourceView, event: WebUiEvent<WebUiEdita
                 :tabbable="index === activeIndex"
                 @select="onRowSelect"
                 @contextmenu="openContextMenu"
+                @thumbnail-preview="emit('thumbnailPreview', $event)"
                 @toggle="emit('toggle', $event)"
                 @rename-change="handleRenameChange"
                 @cancel-rename="emit('cancelRename')"
@@ -769,14 +779,36 @@ function handleRenameChange(resource: ResourceView, event: WebUiEvent<WebUiEdita
         <web-ui-icon slot="prefix" :icon="arrowUpRight" :size="14" />
         {{ openWithMenuLabel }}
         <web-ui-dropdown-item @click="handleOpenDefault(contextResource)">
-          <web-ui-icon slot="prefix" :icon="lucideExternalLink" :size="14" />
+          <img
+            v-if="defaultOpenWithIconUrl"
+            slot="prefix"
+            :src="defaultOpenWithIconUrl"
+            alt=""
+            width="18"
+            height="18"
+            style="width: 18px; height: 18px"
+            class="shrink-0 rounded object-contain [-webkit-user-drag:none]"
+            draggable="false"
+          />
+          <web-ui-icon v-else slot="prefix" :icon="lucideExternalLink" :size="14" />
           {{ defaultOpenWithName || defaultOpenWithAppLabel }}
         </web-ui-dropdown-item>
         <web-ui-dropdown-item
           v-if="availableFileSource(contextResource)"
           @click="handleShowInFileManager(contextResource)"
         >
-          <web-ui-icon slot="prefix" :icon="fileManagerIcon()" :size="14" />
+          <img
+            v-if="fileManagerIconUrl"
+            slot="prefix"
+            :src="fileManagerIconUrl"
+            alt=""
+            width="18"
+            height="18"
+            style="width: 18px; height: 18px"
+            class="shrink-0 rounded object-contain [-webkit-user-drag:none]"
+            draggable="false"
+          />
+          <web-ui-icon v-else slot="prefix" :icon="fileManagerIcon()" :size="14" />
           {{ fileManagerLabel() }}
         </web-ui-dropdown-item>
       </web-ui-dropdown-item>

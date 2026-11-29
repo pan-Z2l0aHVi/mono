@@ -13,6 +13,12 @@ func TestDefaultOpenWithRejectsBlankTarget(t *testing.T) {
 	}
 }
 
+func TestDefaultOpenWithIconRejectsBlankTarget(t *testing.T) {
+	if _, err := NewOSService().DefaultOpenWithIcon(context.Background(), " "); err == nil {
+		t.Fatal("expected blank target to be rejected")
+	}
+}
+
 func TestIsHTTPURLCoversLinksAndFilePaths(t *testing.T) {
 	cases := map[string]bool{
 		"https://example.com":        true,

@@ -194,6 +194,20 @@ export function useLibraryRuntime(injectedRuntime?: LibraryRuntime, reportError?
     }
   }
 
+  /*
+   * 「打开方式」前缀的真实图标与名字同源同失败语义：查不到就回落 null（调用方画抽象图标），
+   * 不报错不打断。缓存（按 target、含负结果）在 wails 运行时里，这里只做 isAvailable 门。
+   */
+  async function defaultOpenWithIcon(target: string) {
+    if (!runtime.isAvailable) return null
+    return await runtime.system.defaultOpenWithIcon(target)
+  }
+
+  async function fileManagerIcon() {
+    if (!runtime.isAvailable) return null
+    return await runtime.system.fileManagerIcon()
+  }
+
   async function openExternal(target: string) {
     try {
       await runtime.system.openExternal(target)
@@ -266,6 +280,8 @@ export function useLibraryRuntime(injectedRuntime?: LibraryRuntime, reportError?
     refreshSource,
     replaceSource,
     defaultOpenWith,
+    defaultOpenWithIcon,
+    fileManagerIcon,
     openExternal,
     saveSourceThumbnail,
     probeURLSourceOnOpen

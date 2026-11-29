@@ -83,6 +83,8 @@ async function mountList(
         runtimeAvailable: true,
         emptyDescription: '没有符合条件的资源',
         resolveDefaultOpenWith: () => Promise.resolve(''),
+        resolveDefaultOpenWithIcon: () => Promise.resolve(null),
+        fileManagerIconUrl: null,
         onActivate: (resource: ResourceView) => {
           activeResourceId.value = resource.id
         },
@@ -204,7 +206,9 @@ describe('ResourceList', () => {
           loading: false,
           runtimeAvailable: false,
           emptyDescription: '资源库还是空的',
-          resolveDefaultOpenWith: () => Promise.resolve('')
+          resolveDefaultOpenWith: () => Promise.resolve(''),
+          resolveDefaultOpenWithIcon: () => Promise.resolve(null),
+          fileManagerIconUrl: null
         })
     })
 
@@ -281,6 +285,56 @@ describe('ResourceList', () => {
       expect(menu.isOpen).toBe(false)
     } finally {
       vi.useRealTimers()
+      mounted.unmount()
+    }
+  })
+
+  it('图片行点击缩略图发出 thumbnailPreview（进入高清预览，而非行激活）', async () => {
+    const preferred: ResourceSourceView = {
+      id: 's1',
+      type: 'file',
+      location: '/tmp/a.png',
+      available: true,
+      isPreferred: true,
+      orderIndex: 0,
+      mediaUrl: 'file:///tmp/a.png',
+      thumbnailUrl: null,
+      metadata: null
+    }
+    const onThumbnailPreview = vi.fn<(resource: ResourceView) => void>()
+    const onActivate = vi.fn<(resource: ResourceView) => void>()
+    const mounted = await mountList([resource({ preferred })], [], {}, { onThumbnailPreview, onActivate })
+    try {
+      const thumb = mounted.host.querySelector<HTMLButtonElement>('[data-resource-row] button[aria-haspopup="dialog"]')
+      expect(thumb).not.toBeNull()
+      thumb!.click()
+      expect(onThumbnailPreview).toHaveBeenCalledTimes(1)
+      expect(onThumbnailPreview.mock.calls[0][0].id).toBe('r1')
+      // 缩略图按钮必须阻止冒泡：否则行激活与高清预览会同时触发，两套浮层叠开。
+      expect(onActivate).not.toHaveBeenCalled()
+    } finally {
+      mounted.unmount()
+    }
+  })
+
+  it('失效图片资源不渲染缩略图预览按钮（mediaUrl 仍在也不能点开）', async () => {
+    const preferred: ResourceSourceView = {
+      id: 's1',
+      type: 'file',
+      location: '/tmp/a.png',
+      available: false,
+      isPreferred: true,
+      orderIndex: 0,
+      mediaUrl: 'file:///tmp/a.png',
+      thumbnailUrl: null,
+      metadata: null
+    }
+    const mounted = await mountList([resource({ preferred, available: false })])
+    try {
+      const thumb = mounted.host.querySelector('[data-resource-row] button[aria-haspopup="dialog"]')
+      expect(thumb).toBeNull()
+      expect(mounted.host.querySelector('[data-resource-row]')).not.toBeNull()
+    } finally {
       mounted.unmount()
     }
   })
@@ -1976,7 +2030,9 @@ describe('ResourceList：编辑态与虚拟窗口的关系', () => {
           loading: false,
           runtimeAvailable: true,
           emptyDescription: '',
-          resolveDefaultOpenWith: () => Promise.resolve('')
+          resolveDefaultOpenWith: () => Promise.resolve(''),
+          resolveDefaultOpenWithIcon: () => Promise.resolve(null),
+          fileManagerIconUrl: null
         })
     })
     app.mount(host)
@@ -2029,7 +2085,9 @@ describe('ResourceList：顺序变化后的行位', () => {
           loading: false,
           runtimeAvailable: true,
           emptyDescription: '',
-          resolveDefaultOpenWith: () => Promise.resolve('')
+          resolveDefaultOpenWith: () => Promise.resolve(''),
+          resolveDefaultOpenWithIcon: () => Promise.resolve(null),
+          fileManagerIconUrl: null
         })
     })
     app.mount(host)

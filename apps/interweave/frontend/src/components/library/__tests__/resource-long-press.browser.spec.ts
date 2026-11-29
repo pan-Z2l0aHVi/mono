@@ -113,6 +113,8 @@ function mountList(resources: ResourceView[]): Mounted {
           runtimeAvailable: true,
           emptyDescription: '',
           resolveDefaultOpenWith: () => Promise.resolve(''),
+          resolveDefaultOpenWithIcon: () => Promise.resolve(null),
+          fileManagerIconUrl: null,
           onSelect: (resource: ResourceView) => {
             selected.push(resource.id)
             previewResource.value = resource
