@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { toast, type WebUiDialog, type WebUiEvent, type WebUiInput, type WebUiTextarea } from '@greypan/web-ui'
+import { toast, type WebUiDialog, type WebUiEvent, type WebUiTextarea } from '@greypan/web-ui'
 import { lucideClipboardPaste, lucideX } from '@greypan/web-ui/icons'
 import { Virtualizer } from 'virtua/vue'
 import { computed, ref, watch } from 'vue'
@@ -50,14 +50,24 @@ const submitDisabled = computed(() => (props.mode === 'add' ? candidates.value.l
 function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
   if (event.target === event.currentTarget && !event.detail.open) emit('update:open', false)
 }
-const linkInputPlaceholder = computed(() => 'https://example.com/page 或其他包含链接的文字')
+
+const dialogTitle = computed(() => (props.mode === 'add' ? '导入链接' : '新资源链接'))
+const dialogDescription = computed(() =>
+  props.mode === 'add' ? '粘贴一段文字即可提取其中的全部链接，每行一条也可以' : '输入或粘贴新的网页链接以替换失效来源'
+)
+const linkInputPlaceholder = computed(() =>
+  props.mode === 'add' ? 'https://example.com/page 或其他包含链接的文字' : 'https://example.com/page'
+)
+const submitButtonLabel = computed(() =>
+  props.mode === 'add' ? (candidates.value.length ? `添加 ${candidates.value.length} 条链接` : '添加链接') : '更新链接'
+)
 const recognizedSummary = computed(() =>
   candidates.value.length === 1 ? '识别到 1 条链接' : `识别到 ${candidates.value.length} 条链接`
 )
 const dedupedSummary = computed(() => (duplicates.value === 1 ? ' · 已去重 1 条' : ` · 已去重 ${duplicates.value} 条`))
 const invalidSummary = computed(() => ` · ${invalid.value.length} 条无法识别`)
 
-function handleInput(event: WebUiEvent<WebUiInput | WebUiTextarea, 'input'>) {
+function handleInput(event: WebUiEvent<WebUiTextarea, 'input'>) {
   draft.value = event.target.value
   // 手动编辑后文本成为唯一事实来源，旧的剪贴板 HTML 与已删除项都作废。
   clipboardHTML.value = ''
@@ -101,26 +111,12 @@ function submit() {
 
 <template>
   <web-ui-dialog :open="open" controlled no-backdrop-close @open-change="handleOpenChange">
-    <span slot="header">{{ mode === 'add' ? '导入链接' : '新资源链接' }}</span>
+    <span slot="header">{{ dialogTitle }}</span>
 
-    <div v-if="mode === 'add'" class="grid gap-2">
-      <div class="flex min-w-0 items-center justify-between gap-2">
-        <span class="min-w-0 truncate text-xs leading-4 text-[#6a6a70] dark:text-(--wui-color-text-secondary)">
-          粘贴一段文字即可提取其中的全部链接，每行一条也可以
-        </span>
-        <web-ui-tooltip portal content="从剪切板导入">
-          <web-ui-button
-            class="-mr-1 shrink-0"
-            icon
-            variant="ghost"
-            size="28"
-            aria-label="粘贴链接"
-            @click="pasteClipboard"
-          >
-            <web-ui-icon :icon="lucideClipboardPaste" :size="16" />
-          </web-ui-button>
-        </web-ui-tooltip>
-      </div>
+    <div class="grid gap-2">
+      <p class="m-0 text-xs leading-4 text-[#6a6a70] dark:text-(--wui-color-text-secondary)">
+        {{ dialogDescription }}
+      </p>
       <web-ui-textarea
         :value="draft"
         full
@@ -130,8 +126,21 @@ function submit() {
         aria-label="新链接"
         :placeholder="linkInputPlaceholder"
         @input="handleInput"
-      />
-      <div v-if="candidates.length || invalid.length" class="grid gap-1.5">
+      >
+        <web-ui-tooltip slot="suffix" portal content="从剪切板导入">
+          <web-ui-button
+            class="-my-1 -mr-1.5 shrink-0"
+            icon
+            variant="ghost"
+            size="28"
+            aria-label="粘贴链接"
+            @click.stop="pasteClipboard"
+          >
+            <web-ui-icon :icon="lucideClipboardPaste" :size="16" />
+          </web-ui-button>
+        </web-ui-tooltip>
+      </web-ui-textarea>
+      <div v-if="mode === 'add' && (candidates.length || invalid.length)" class="grid gap-1.5">
         <p class="m-0 text-xs leading-4 text-[#6a6a70] dark:text-(--wui-color-text-secondary)">
           <MonoDigits :text="recognizedSummary" /><span v-if="duplicates"><MonoDigits :text="dedupedSummary" /></span
           ><span v-if="invalid.length" class="text-(--wui-color-danger,#dc2626)"
@@ -189,24 +198,8 @@ function submit() {
       </div>
     </div>
 
-    <web-ui-input
-      v-else
-      :value="draft"
-      type="url"
-      full
-      aria-label="新链接"
-      placeholder="https://example.com/page"
-      @input="handleInput"
-    >
-      <web-ui-tooltip slot="suffix" portal content="从剪切板导入">
-        <web-ui-button class="-mr-2" icon variant="ghost" size="28" aria-label="粘贴链接" @click="pasteClipboard">
-          <web-ui-icon :icon="lucideClipboardPaste" :size="16" />
-        </web-ui-button>
-      </web-ui-tooltip>
-    </web-ui-input>
-
     <web-ui-button slot="footer" variant="primary" full :disabled="submitDisabled" @click="submit">
-      {{ mode === 'add' ? (candidates.length ? `添加 ${candidates.length} 条链接` : '添加链接') : '更新链接' }}
+      {{ submitButtonLabel }}
     </web-ui-button>
     <web-ui-button slot="footer" variant="secondary" full @click="emit('update:open', false)">取消</web-ui-button>
   </web-ui-dialog>

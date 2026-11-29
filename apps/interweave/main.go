@@ -257,6 +257,8 @@ func run() error {
 	for _, warning := range settingsWarnings {
 		log.Printf("interweave: %s", warning)
 	}
+	// 在初始化原生应用与菜单前同步平台级语言覆盖，使 macOS AppKit 自动注入的顶栏菜单项与设置语种一致。
+	i18n.SyncPlatformAppLocale(i18n.Preference(initialSettings.Locale))
 	settingsService := settings.NewService(settingsStore, initialSettings, settingsWarnings)
 	// 菜单可用性上报不属于设置：它不落盘、不跨会话，只描述菜单当下的呈现状态。
 	menuService := menucontract.NewService()
@@ -485,9 +487,14 @@ func run() error {
 
 	desktopShell.SyncMenu()
 	lastMenuLocale := settingsService.ResolvedLocale()
-	settingsService.OnChange(func(settings.Settings) {
+	lastLocalePref := initialSettings.Locale
+	settingsService.OnChange(func(next settings.Settings) {
 		application.InvokeAsync(func() {
 			trayController.Sync()
+			if next.Locale != lastLocalePref {
+				lastLocalePref = next.Locale
+				i18n.SyncPlatformAppLocale(i18n.Preference(next.Locale))
+			}
 			currentLocale := settingsService.ResolvedLocale()
 			if currentLocale != lastMenuLocale {
 				lastMenuLocale = currentLocale
