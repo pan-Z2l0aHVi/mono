@@ -4,6 +4,7 @@ import type { IconifyIcon } from '@iconify/types'
 import akarIconsCheck from './akar-icons-check'
 import akarIconsCircleCheck from './akar-icons-circle-check'
 import akarIconsPlay from './akar-icons-play'
+import andrsrxnCheckBadge from './andrsrxn-check-badge'
 import andrsrxnInbox from './andrsrxn-inbox'
 import antDesignSyncOutlined from './ant-design-sync-outlined'
 import biCheck from './bi-check'
@@ -86,6 +87,8 @@ import lucidePlus from './lucide-plus'
 import lucidePrinter from './lucide-printer'
 import lucideRedo2 from './lucide-redo-2'
 import lucideRefreshCw from './lucide-refresh-cw'
+import lucideRotateCcw from './lucide-rotate-ccw'
+import lucideRotateCw from './lucide-rotate-cw'
 import lucideRotateCwClock from './lucide-rotate-cw-clock'
 import lucideScissors from './lucide-scissors'
 import lucideSearch from './lucide-search'
@@ -104,6 +107,8 @@ import lucideUpload from './lucide-upload'
 import lucideUser from './lucide-user'
 import lucideWrench from './lucide-wrench'
 import lucideX from './lucide-x'
+import lucideZoomIn from './lucide-zoom-in'
+import lucideZoomOut from './lucide-zoom-out'
 import mdiTagSearchOutline from './mdi-tag-search-outline'
 import oouiClose from './ooui-close'
 import radixIconsPanelLeftMinimized from './radix-icons-panel-left-minimized'
@@ -131,6 +136,7 @@ export const iconGallery: Record<string, IconifyIcon> = {
   emojioneMonotoneStopButton,
   ixCircleStop,
   andrsrxnInbox,
+  andrsrxnCheckBadge,
   lucideInbox,
   lucideLoaderCircle,
   lucideArrowUpToLine,
@@ -155,6 +161,10 @@ export const iconGallery: Record<string, IconifyIcon> = {
   lucideDownload,
   lucideUpload,
   lucideUndo2,
+  lucideZoomIn,
+  lucideZoomOut,
+  lucideRotateCcw,
+  lucideRotateCw,
   lucideRedo2,
   lucideScissors,
   jamCloseCircleF,

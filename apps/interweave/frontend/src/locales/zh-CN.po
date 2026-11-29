@@ -18,12 +18,6 @@ msgstr "操作失败，请稍后重试"
 msgid "暂时无法检测该链接，请检查网络后重试"
 msgstr "暂时无法检测该链接，请检查网络后重试"
 
-#: src/components/library/addQueue.ts
-#: src/components/library/addQueue.ts
-#: src/pages/library/libraryWorkflow.ts
-msgid "导入失败"
-msgstr "导入失败"
-
 #: src/stores/settings.ts
 msgid "读取设置失败"
 msgstr "读取设置失败"
@@ -31,6 +25,12 @@ msgstr "读取设置失败"
 #: src/stores/settings.ts
 msgid "保存设置失败"
 msgstr "保存设置失败"
+
+#: src/components/library/addQueue.ts
+#: src/components/library/addQueue.ts
+#: src/pages/library/libraryWorkflow.ts
+msgid "导入失败"
+msgstr "导入失败"
 
 #: src/components/library/Toolbar.vue
 #: src/components/library/Toolbar.vue
@@ -105,12 +105,52 @@ msgid "在文件管理器中打开"
 msgstr "在文件管理器中打开"
 
 #: src/components/library/previewSession.ts
+msgid "暂无可用来源"
+msgstr "暂无可用来源"
+
+#: src/components/library/previewSession.ts
+msgid "该资源未关联有效文件或链接，请在详情中检查或删除此条目。"
+msgstr "该资源未关联有效文件或链接，请在详情中检查或删除此条目。"
+
+#: src/components/library/previewSession.ts
 msgid "链接地址为空"
 msgstr "链接地址为空"
 
 #: src/components/library/previewSession.ts
+msgid "该链接来源缺少有效地址，请在详情中更新链接后再试。"
+msgstr "该链接来源缺少有效地址，请在详情中更新链接后再试。"
+
+#: src/components/library/previewSession.ts
+msgid "原文件已失效"
+msgstr "原文件已失效"
+
+#: src/components/library/previewSession.ts
+msgid "文件可能已被移动或重命名，点击下方「找回资源」重新定位。"
+msgstr "文件可能已被移动或重命名，点击下方「找回资源」重新定位。"
+
+#: src/components/library/previewSession.ts
+msgid "暂时无法加载预览"
+msgstr "暂时无法加载预览"
+
+#: src/components/library/previewSession.ts
+msgid "请稍后重试，或使用系统默认应用直接打开文件。"
+msgstr "请稍后重试，或使用系统默认应用直接打开文件。"
+
+#: src/components/library/previewSession.ts
+msgid "暂不支持应用内预览"
+msgstr "暂不支持应用内预览"
+
+#: src/components/library/previewSession.ts
+msgid "当前文件格式无法直接预览，可在系统默认应用中打开查看。"
+msgstr "当前文件格式无法直接预览，可在系统默认应用中打开查看。"
+
+#: src/components/library/previewSession.ts
 msgid "该网页不支持内嵌预览"
 msgstr "该网页不支持内嵌预览"
+
+#: src/components/library/previewSession.ts
+msgid "目标网站限制了应用内嵌入显示，点击下方按钮在默认浏览器中打开。"
+msgstr "目标网站限制了应用内嵌入显示，点击下方按钮在默认浏览器中打开。"
 
 #: src/components/library/previewSession.ts
 msgid "部分文件的文字可能无法正常显示。"
@@ -123,6 +163,10 @@ msgstr "文件过大，仅显示开头部分。部分文件的文字可能无法
 #: src/components/library/previewSession.ts
 msgid "文件过大，仅显示开头部分。"
 msgstr "文件过大，仅显示开头部分。"
+
+#: src/components/library/previewSession.ts
+msgid "请检查文件是否仍在原位置，或尝试找回文件后重新预览。"
+msgstr "请检查文件是否仍在原位置，或尝试找回文件后重新预览。"
 
 #: src/components/library/previewSession.ts
 msgid "无法按文档渲染，请改用纯文本预览。"
@@ -169,54 +213,6 @@ msgstr "选择文件夹失败，请重试"
 msgid "选择文件失败，请重试"
 msgstr "选择文件失败，请重试"
 
-#: src/services/settings/index.ts
-msgid "蓝"
-msgstr "蓝"
-
-#: src/services/settings/index.ts
-msgid "紫"
-msgstr "紫"
-
-#: src/services/settings/index.ts
-msgid "粉"
-msgstr "粉"
-
-#: src/services/settings/index.ts
-msgid "红"
-msgstr "红"
-
-#: src/services/settings/index.ts
-msgid "橙"
-msgstr "橙"
-
-#: src/services/settings/index.ts
-msgid "黄"
-msgstr "黄"
-
-#: src/services/settings/index.ts
-msgid "绿"
-msgstr "绿"
-
-#: src/services/settings/index.ts
-msgid "灰"
-msgstr "灰"
-
-#: src/services/settings/index.ts
-msgid "高效"
-msgstr "高效"
-
-#: src/services/settings/index.ts
-msgid "标准"
-msgstr "标准"
-
-#: src/services/settings/index.ts
-msgid "舒适"
-msgstr "舒适"
-
-#: src/services/settings/index.ts
-msgid "关怀"
-msgstr "关怀"
-
 #. 0: rounded
 #: src/pages/library/libraryWorkflow.ts
 msgid "预计需要约 {0} 秒"
@@ -240,6 +236,11 @@ msgstr "正在导入当前批次，请等它完成再继续添加"
 #: src/pages/library/libraryWorkflow.ts
 msgid "所选内容里没有可导入的文件"
 msgstr "所选内容里没有可导入的文件"
+
+#. 0: expansion.folders
+#: src/pages/library/libraryWorkflow.ts
+msgid "（{0} 个文件夹已递归展开）"
+msgstr "（{0} 个文件夹已递归展开）"
 
 #: src/pages/library/libraryWorkflow.ts
 msgid "批量导入"
@@ -314,6 +315,74 @@ msgstr "文件已不存在或无法访问，请重新查找"
 msgid "资源状态已改变，请重新查找"
 msgstr "资源状态已改变，请重新查找"
 
+#: src/services/settings/index.ts
+msgid "蓝"
+msgstr "蓝"
+
+#: src/services/settings/index.ts
+msgid "紫"
+msgstr "紫"
+
+#: src/services/settings/index.ts
+msgid "粉"
+msgstr "粉"
+
+#: src/services/settings/index.ts
+msgid "红"
+msgstr "红"
+
+#: src/services/settings/index.ts
+msgid "橙"
+msgstr "橙"
+
+#: src/services/settings/index.ts
+msgid "黄"
+msgstr "黄"
+
+#: src/services/settings/index.ts
+msgid "绿"
+msgstr "绿"
+
+#: src/services/settings/index.ts
+msgid "灰"
+msgstr "灰"
+
+#: src/services/settings/index.ts
+msgid "高效"
+msgstr "高效"
+
+#: src/services/settings/index.ts
+msgid "标准"
+msgstr "标准"
+
+#: src/services/settings/index.ts
+msgid "舒适"
+msgstr "舒适"
+
+#: src/services/settings/index.ts
+msgid "关怀"
+msgstr "关怀"
+
+#: src/services/library/wails.ts
+msgid "选择要导入的文件或文件夹"
+msgstr "选择要导入的文件或文件夹"
+
+#: src/services/library/wails.ts
+msgid "选择要导入的文件"
+msgstr "选择要导入的文件"
+
+#: src/services/library/wails.ts
+msgid "选择要导入的文件夹"
+msgstr "选择要导入的文件夹"
+
+#: src/services/library/wails.ts
+msgid "选择替换后的文件"
+msgstr "选择替换后的文件"
+
+#: src/services/library/wails.ts
+msgid "选择扫描文件夹"
+msgstr "选择扫描文件夹"
+
 #: src/components/AppLayout.vue
 msgid "无法打开文档链接"
 msgstr "无法打开文档链接"
@@ -347,6 +416,14 @@ msgid "设置已回退到默认值"
 msgstr "设置已回退到默认值"
 
 #: src/components/AppNav.vue
+msgid "资料库"
+msgstr "资料库"
+
+#: src/components/AppNav.vue
+msgid "关系图谱"
+msgstr "关系图谱"
+
+#: src/components/AppNav.vue
 msgid "应用导航"
 msgstr "应用导航"
 
@@ -371,8 +448,45 @@ msgid "页面加载进度"
 msgstr "页面加载进度"
 
 #: src/components/SettingsDialog.vue
+msgid "系统默认"
+msgstr "系统默认"
+
+#: src/components/SettingsDialog.vue
+msgid "简体中文"
+msgstr "简体中文"
+
+#: src/components/SettingsDialog.vue
+msgid "浅色"
+msgstr "浅色"
+
+#: src/components/SettingsDialog.vue
+msgid "深色"
+msgstr "深色"
+
+#: src/components/SettingsDialog.vue
+msgid "跟随系统"
+msgstr "跟随系统"
+
+#: src/components/SettingsDialog.vue
+msgid "常规"
+msgstr "常规"
+
+#: src/components/SettingsDialog.vue
+msgid "外观"
+msgstr "外观"
+
+#: src/components/SettingsDialog.vue
+msgid "资源库"
+msgstr "资源库"
+
+#: src/components/SettingsDialog.vue
 msgid "设置分区"
 msgstr "设置分区"
+
+#: src/components/SettingsDialog.vue
+#: src/components/SettingsDialog.vue
+msgid "界面语言"
+msgstr "界面语言"
 
 #: src/components/SettingsDialog.vue
 msgid "启用 MCP 服务"
@@ -454,927 +568,6 @@ msgstr "最大化"
 #: src/components/WindowsTitleBar.vue
 msgid "关闭"
 msgstr "关闭"
-
-#: src/components/library/AddDialog.vue
-msgid "确认导入"
-msgstr "确认导入"
-
-#: src/components/library/AddDialog.vue
-#: src/components/library/Toolbar.vue
-#: src/components/library/Toolbar.vue
-msgid "导入资源"
-msgstr "导入资源"
-
-#: src/components/library/AddDialog.vue
-msgid "支持本地文件与远程链接，支持拖入或粘贴"
-msgstr "支持本地文件与远程链接，支持拖入或粘贴"
-
-#: src/components/library/AddDialog.vue
-#: src/components/library/AddDialog.vue
-#: src/components/library/ResourceLinkDialog.vue
-msgid "导入链接"
-msgstr "导入链接"
-
-#: src/components/library/AddDialog.vue
-#: src/components/library/ResourceLinkDialog.vue
-msgid "从剪切板导入"
-msgstr "从剪切板导入"
-
-#: src/components/library/AddDialog.vue
-msgid "粘贴复制的文件"
-msgstr "粘贴复制的文件"
-
-#: src/components/library/AddDialog.vue
-#: src/components/library/AddDialog.vue
-msgid "拖入文件或文件夹，或点按选择"
-msgstr "拖入文件或文件夹，或点按选择"
-
-#: src/components/library/AddDialog.vue
-msgid "选择文件"
-msgstr "选择文件"
-
-#: src/components/library/AddDialog.vue
-msgid "选择文件夹"
-msgstr "选择文件夹"
-
-#: src/components/library/AddDialog.vue
-msgid "待导入"
-msgstr "待导入"
-
-#. 0: `${(item.title)}`
-#: src/components/library/AddDialog.vue
-msgid "预览 {0}"
-msgstr "预览 {0}"
-
-#. 0: `${(queueItemTitle(item))}`
-#: src/components/library/AddDialog.vue
-msgid "修改 {0} 的名称"
-msgstr "修改 {0} 的名称"
-
-#: src/components/library/AddDialog.vue
-#: src/components/library/AddDialog.vue
-#: src/components/library/DetailDrawer.vue
-#: src/components/library/DetailDrawer.vue
-#: src/components/library/ResourceList.vue
-msgid "重命名"
-msgstr "重命名"
-
-#: src/components/library/AddDialog.vue
-#: src/components/library/AddDialog.vue
-#: src/components/library/DetailDrawer.vue
-msgid "编辑标签"
-msgstr "编辑标签"
-
-#: src/components/library/AddDialog.vue
-#: src/components/library/AddDialog.vue
-msgid "移除待导入资源"
-msgstr "移除待导入资源"
-
-#. 0: item.error ? `：${item.error}` \\: ''
-#: src/components/library/AddDialog.vue
-msgid "导入失败{0}"
-msgstr "导入失败{0}"
-
-#: src/components/library/AddDialog.vue
-msgid "暂无待导入资源"
-msgstr "暂无待导入资源"
-
-#: src/components/SyncFoldersSettings.vue
-#: src/components/SyncFoldersSettings.vue
-#: src/components/library/AddDialog.vue
-#: src/components/library/ConfirmDialog.vue
-#: src/components/library/EditTagsDialog.vue
-#: src/components/library/ResourceLinkDialog.vue
-#: src/components/library/RestoreDialog.vue
-#: src/components/library/RestoreDialog.vue
-#: src/components/library/RestoreDialog.vue
-msgid "取消"
-msgstr "取消"
-
-#: src/components/library/DetailDrawer.vue
-#: src/components/library/DetailDrawer.vue
-msgid "资源详情"
-msgstr "资源详情"
-
-#. 0: `${(renderedResource.title)}`
-#. 0: `${(resource.title)}`
-#: src/components/library/DetailDrawer.vue
-#: src/components/library/ResourceRow.vue
-msgid "修改 {0} 的标题"
-msgstr "修改 {0} 的标题"
-
-#: src/components/library/DetailDrawer.vue
-msgid "预览"
-msgstr "预览"
-
-#: src/components/library/DetailDrawer.vue
-msgid "打开"
-msgstr "打开"
-
-#: src/components/library/DetailDrawer.vue
-#: src/components/library/ResourceList.vue
-msgid "拷贝"
-msgstr "拷贝"
-
-#: src/components/library/DetailDrawer.vue
-#: src/components/library/PreviewDrawer.vue
-#: src/components/library/ResourceList.vue
-#: src/components/library/RestoreDialog.vue
-msgid "找回资源"
-msgstr "找回资源"
-
-#: src/components/library/DetailDrawer.vue
-msgid "来源"
-msgstr "来源"
-
-#: src/components/library/DetailDrawer.vue
-#: src/components/library/Toolbar.vue
-#: src/components/library/Toolbar.vue
-msgid "正常"
-msgstr "正常"
-
-#: src/components/library/DetailDrawer.vue
-#: src/components/library/Toolbar.vue
-#: src/components/library/Toolbar.vue
-msgid "已失效"
-msgstr "已失效"
-
-#: src/components/library/DetailDrawer.vue
-#: src/components/library/DuplicateConfirmDialog.vue
-msgid "已复制"
-msgstr "已复制"
-
-#: src/components/library/DetailDrawer.vue
-#: src/components/library/DuplicateConfirmDialog.vue
-msgid "复制路径"
-msgstr "复制路径"
-
-#. 0: `${(itemSource.location)}`
-#. 0: `${(match.location)}`
-#: src/components/library/DetailDrawer.vue
-#: src/components/library/DuplicateConfirmDialog.vue
-msgid "已复制 {0}"
-msgstr "已复制 {0}"
-
-#. 0: `${(itemSource.location)}`
-#. 0: `${(match.location)}`
-#: src/components/library/DetailDrawer.vue
-#: src/components/library/DuplicateConfirmDialog.vue
-msgid "复制 {0}"
-msgstr "复制 {0}"
-
-#: src/components/library/DetailDrawer.vue
-msgid "详细信息"
-msgstr "详细信息"
-
-#: src/components/library/DetailDrawer.vue
-msgid "类型"
-msgstr "类型"
-
-#: src/components/library/DetailDrawer.vue
-msgid "大小"
-msgstr "大小"
-
-#: src/components/library/DetailDrawer.vue
-msgid "创建于"
-msgstr "创建于"
-
-#: src/components/library/DetailDrawer.vue
-msgid "最后修改于"
-msgstr "最后修改于"
-
-#: src/components/library/DetailDrawer.vue
-#: src/components/library/EditTagsDialog.vue
-#: src/components/library/ResourceList.vue
-#: src/components/library/Toolbar.vue
-#: src/components/library/Toolbar.vue
-msgid "标签"
-msgstr "标签"
-
-#: src/components/library/DetailDrawer.vue
-msgid "暂未添加标签"
-msgstr "暂未添加标签"
-
-#: src/components/library/DetailDrawer.vue
-msgid "编辑"
-msgstr "编辑"
-
-#: src/components/library/DetailDrawer.vue
-#: src/components/library/DetailDrawer.vue
-msgid "备注"
-msgstr "备注"
-
-#: src/components/library/DetailDrawer.vue
-msgid "暂无备注"
-msgstr "暂无备注"
-
-#: src/components/library/DetailDrawer.vue
-#: src/pages/library/index.vue
-#: src/pages/library/index.vue
-msgid "删除资源"
-msgstr "删除资源"
-
-#: src/components/library/DuplicateConfirmDialog.vue
-msgid "继续导入会创建一条新的资源记录，库中将存在多个指向同一位置的条目。"
-msgstr "继续导入会创建一条新的资源记录，库中将存在多个指向同一位置的条目。"
-
-#: src/components/library/DuplicateConfirmDialog.vue
-msgid "仍要导入"
-msgstr "仍要导入"
-
-#: src/components/library/DuplicateConfirmDialog.vue
-msgid "跳过"
-msgstr "跳过"
-
-#: src/components/library/PreviewCode.vue
-msgid "文件过大，按纯文本显示开头部分，不着色。"
-msgstr "文件过大，按纯文本显示开头部分，不着色。"
-
-#: src/components/library/EditTagsDialog.vue
-#: src/components/library/EditTagsDialog.vue
-#: src/components/library/EditTagsDialog.vue
-msgid "添加标签"
-msgstr "添加标签"
-
-#: src/components/library/EditTagsDialog.vue
-#: src/components/library/EditTagsDialog.vue
-msgid "请输入标签"
-msgstr "请输入标签"
-
-#: src/components/library/EditTagsDialog.vue
-msgid "确认添加标签"
-msgstr "确认添加标签"
-
-#: src/components/library/EditTagsDialog.vue
-msgid "未保存标签"
-msgstr "未保存标签"
-
-#: src/components/library/EditTagsDialog.vue
-msgid "当前标签"
-msgstr "当前标签"
-
-#: src/components/library/EditTagsDialog.vue
-msgid "暂无标签"
-msgstr "暂无标签"
-
-#: src/components/library/EditTagsDialog.vue
-msgid "更新标签"
-msgstr "更新标签"
-
-#: src/components/library/PreviewDrawer.vue
-msgid "资源预览"
-msgstr "资源预览"
-
-#: src/components/library/PreviewDrawer.vue
-msgid "无法显示这张图片"
-msgstr "无法显示这张图片"
-
-#: src/components/library/PreviewDrawer.vue
-#: src/components/library/PreviewDrawer.vue
-#: src/components/library/PreviewDrawer.vue
-#: src/components/library/PreviewDrawer.vue
-#: src/components/library/PreviewDrawer.vue
-msgid "正在加载预览"
-msgstr "正在加载预览"
-
-#: src/components/library/PreviewDrawer.vue
-msgid "无法播放这个视频"
-msgstr "无法播放这个视频"
-
-#: src/components/library/PreviewDrawer.vue
-msgid "无法播放这个音频"
-msgstr "无法播放这个音频"
-
-#: src/components/library/PreviewDrawer.vue
-msgid "无法读取这个文件"
-msgstr "无法读取这个文件"
-
-#: src/components/library/PreviewDrawer.vue
-#: src/components/library/PreviewDrawer.vue
-msgid "在浏览器中打开"
-msgstr "在浏览器中打开"
-
-#. 0: `${(resource.title)}`
-#: src/components/library/PreviewDrawer.vue
-msgid "{0} 网页预览"
-msgstr "{0} 网页预览"
-
-#: src/components/library/ResourceLinkDialog.vue
-msgid "无法读取剪贴板"
-msgstr "无法读取剪贴板"
-
-#: src/components/library/ResourceLinkDialog.vue
-msgid "请手动粘贴链接"
-msgstr "请手动粘贴链接"
-
-#: src/components/library/ResourceLinkDialog.vue
-msgid "请输入有效的网页链接"
-msgstr "请输入有效的网页链接"
-
-#: src/components/library/ResourceLinkDialog.vue
-msgid "新资源链接"
-msgstr "新资源链接"
-
-#: src/components/library/ResourceLinkDialog.vue
-msgid "粘贴一段文字即可提取其中的全部链接，每行一条也可以"
-msgstr "粘贴一段文字即可提取其中的全部链接，每行一条也可以"
-
-#: src/components/library/ResourceLinkDialog.vue
-msgid "粘贴链接"
-msgstr "粘贴链接"
-
-#: src/components/library/ResourceLinkDialog.vue
-msgid "新链接"
-msgstr "新链接"
-
-#. 0: `${(item.url)}`
-#: src/components/library/ResourceLinkDialog.vue
-msgid "移除 {0}"
-msgstr "移除 {0}"
-
-#. 0: raw
-#: src/components/library/ResourceLinkDialog.vue
-msgid "无法识别：{0}"
-msgstr "无法识别：{0}"
-
-#. 0: `${(candidates.value.length)}`
-#: src/components/library/ResourceLinkDialog.vue
-msgid "添加 {0} 条链接"
-msgstr "添加 {0} 条链接"
-
-#: src/components/library/ResourceLinkDialog.vue
-msgid "添加链接"
-msgstr "添加链接"
-
-#: src/components/library/ResourceLinkDialog.vue
-msgid "更新链接"
-msgstr "更新链接"
-
-#: src/components/library/ResourceList.vue
-#: src/pages/library/index.vue
-msgid "暂时无法打开资源库"
-msgstr "暂时无法打开资源库"
-
-#: src/components/library/ResourceList.vue
-msgid "正在载入资源库"
-msgstr "正在载入资源库"
-
-#: src/components/library/ResourceList.vue
-msgid "详情"
-msgstr "详情"
-
-#: src/components/library/ResourceList.vue
-msgid "设为桌面壁纸"
-msgstr "设为桌面壁纸"
-
-#: src/components/library/ResourceList.vue
-#: src/components/library/Toolbar.vue
-#: src/components/library/Toolbar.vue
-#: src/pages/library/index.vue
-#: src/pages/library/index.vue
-msgid "删除"
-msgstr "删除"
-
-#. 0: `${(resource.title)}`
-#: src/components/library/ResourceRow.vue
-msgid "选择「{0}」"
-msgstr "选择「{0}」"
-
-#: src/components/library/RestoreDialog.vue
-#: src/components/library/RestoreDialog.vue
-msgid "待找回"
-msgstr "待找回"
-
-#: src/components/library/RestoreDialog.vue
-#: src/components/library/RestoreDialog.vue
-msgid "已找到"
-msgstr "已找到"
-
-#: src/components/library/RestoreDialog.vue
-msgid "正在扫描文件"
-msgstr "正在扫描文件"
-
-#: src/components/library/RestoreDialog.vue
-msgid "扫描未完成"
-msgstr "扫描未完成"
-
-#: src/components/library/RestoreDialog.vue
-msgid "扫描完成"
-msgstr "扫描完成"
-
-#. 0: scanProgress.currentDirectory
-#: src/components/library/RestoreDialog.vue
-msgid "正在检查 {0}"
-msgstr "正在检查 {0}"
-
-#: src/components/library/RestoreDialog.vue
-msgid "一键扫描"
-msgstr "一键扫描"
-
-#: src/components/library/RestoreDialog.vue
-msgid "确认找回"
-msgstr "确认找回"
-
-#: src/components/library/RestoreDialog.vue
-msgid "扫描范围"
-msgstr "扫描范围"
-
-#: src/components/library/RestoreDialog.vue
-msgid "同时查找其他失效文件"
-msgstr "同时查找其他失效文件"
-
-#: src/components/library/RestoreDialog.vue
-msgid "扫描选定文件夹"
-msgstr "扫描选定文件夹"
-
-#: src/components/library/RestoreDialog.vue
-msgid "扫描全盘"
-msgstr "扫描全盘"
-
-#: src/components/library/RestoreDialog.vue
-msgid "选择找回的文件"
-msgstr "选择找回的文件"
-
-#. 0: renderedCandidateItem.resourceTitle
-#: src/components/library/RestoreDialog.vue
-msgid "为「{0}」选择匹配的文件"
-msgstr "为「{0}」选择匹配的文件"
-
-#: src/components/library/RestoreDialog.vue
-msgid "当前"
-msgstr "当前"
-
-#. 0: formattedMatchReasons
-#: src/components/library/RestoreRow.vue
-msgid "匹配依据：{0}"
-msgstr "匹配依据：{0}"
-
-#: src/components/library/RestoreRow.vue
-msgid "手动选取"
-msgstr "手动选取"
-
-#: src/components/library/RestoreRow.vue
-msgid "撤回"
-msgstr "撤回"
-
-#: src/components/library/Toolbar.vue
-msgid "页面导航"
-msgstr "页面导航"
-
-#: src/components/library/Toolbar.vue
-msgid "后退"
-msgstr "后退"
-
-#: src/components/library/Toolbar.vue
-msgid "前进"
-msgstr "前进"
-
-#: src/components/library/Toolbar.vue
-msgid "选择"
-msgstr "选择"
-
-#: src/components/library/Toolbar.vue
-#: src/components/library/Toolbar.vue
-msgid "筛选和排序"
-msgstr "筛选和排序"
-
-#: src/components/library/Toolbar.vue
-#: src/components/library/Toolbar.vue
-msgid "搜索"
-msgstr "搜索"
-
-#: src/components/library/Toolbar.vue
-msgid "取消全选"
-msgstr "取消全选"
-
-#: src/components/library/Toolbar.vue
-msgid "全选"
-msgstr "全选"
-
-#: src/components/library/Toolbar.vue
-msgid "批量操作"
-msgstr "批量操作"
-
-#: src/components/library/Toolbar.vue
-#: src/components/library/Toolbar.vue
-msgid "找回"
-msgstr "找回"
-
-#: src/components/library/Toolbar.vue
-#: src/components/library/Toolbar.vue
-msgid "搜索资源"
-msgstr "搜索资源"
-
-#: src/components/library/Toolbar.vue
-#: src/components/library/Toolbar.vue
-msgid "全部来源"
-msgstr "全部来源"
-
-#: src/components/library/Toolbar.vue
-#: src/components/library/Toolbar.vue
-msgid "链接"
-msgstr "链接"
-
-#: src/components/library/Toolbar.vue
-#: src/components/library/Toolbar.vue
-msgid "全部类型"
-msgstr "全部类型"
-
-#: src/components/library/Toolbar.vue
-#: src/components/library/Toolbar.vue
-msgid "全部状态"
-msgstr "全部状态"
-
-#: src/components/library/Toolbar.vue
-#: src/components/library/Toolbar.vue
-msgid "按标签筛选"
-msgstr "按标签筛选"
-
-#: src/components/library/Toolbar.vue
-msgid "排序"
-msgstr "排序"
-
-#: src/components/library/Toolbar.vue
-#: src/components/library/Toolbar.vue
-msgid "导入时间"
-msgstr "导入时间"
-
-#: src/components/library/Toolbar.vue
-#: src/components/library/Toolbar.vue
-msgid "更新时间"
-msgstr "更新时间"
-
-#: src/components/library/Toolbar.vue
-#: src/components/library/Toolbar.vue
-msgid "名称"
-msgstr "名称"
-
-#: src/components/library/Toolbar.vue
-msgid "排序方向"
-msgstr "排序方向"
-
-#: src/components/library/Toolbar.vue
-#: src/components/library/Toolbar.vue
-msgid "降序"
-msgstr "降序"
-
-#: src/components/library/Toolbar.vue
-#: src/components/library/Toolbar.vue
-msgid "升序"
-msgstr "升序"
-
-#: src/components/library/Toolbar.vue
-msgid "重置筛选"
-msgstr "重置筛选"
-
-#: src/components/AppNav.vue
-msgid "关系图谱"
-msgstr "关系图谱"
-
-#: src/pages/library/index.vue
-msgid "无法打开文件位置"
-msgstr "无法打开文件位置"
-
-#: src/pages/library/index.vue
-msgid "请检查文件是否还在原处"
-msgstr "请检查文件是否还在原处"
-
-#: src/pages/library/index.vue
-msgid "已复制到剪贴板"
-msgstr "已复制到剪贴板"
-
-#: src/pages/library/index.vue
-msgid "无法复制到剪贴板，请稍后重试"
-msgstr "无法复制到剪贴板，请稍后重试"
-
-#: src/pages/library/index.vue
-msgid "已设为桌面壁纸"
-msgstr "已设为桌面壁纸"
-
-#: src/pages/library/index.vue
-msgid "无法设置桌面壁纸，请稍后重试"
-msgstr "无法设置桌面壁纸，请稍后重试"
-
-#. 0: `${(resource.title)}`
-#: src/pages/library/index.vue
-msgid "删除「{0}」后无法恢复。"
-msgstr "删除「{0}」后无法恢复。"
-
-#. 0: `${(ids.length)}`
-#: src/pages/library/index.vue
-msgid "删除选中的 {0} 个资源后无法恢复。"
-msgstr "删除选中的 {0} 个资源后无法恢复。"
-
-#: src/components/AppNav.vue
-msgid "资料库"
-msgstr "资料库"
-
-#: src/components/SettingsDialog.vue
-msgid "系统默认"
-msgstr "系统默认"
-
-#: src/components/SettingsDialog.vue
-msgid "简体中文"
-msgstr "简体中文"
-
-#: src/components/SettingsDialog.vue
-msgid "浅色"
-msgstr "浅色"
-
-#: src/components/SettingsDialog.vue
-msgid "深色"
-msgstr "深色"
-
-#: src/components/SettingsDialog.vue
-msgid "跟随系统"
-msgstr "跟随系统"
-
-#: src/components/SettingsDialog.vue
-msgid "常规"
-msgstr "常规"
-
-#: src/components/SettingsDialog.vue
-msgid "外观"
-msgstr "外观"
-
-#: src/components/SettingsDialog.vue
-msgid "资源库"
-msgstr "资源库"
-
-#: src/components/SettingsDialog.vue
-#: src/components/SettingsDialog.vue
-msgid "界面语言"
-msgstr "界面语言"
-
-#. 0: expansion.folders
-#: src/pages/library/libraryWorkflow.ts
-msgid "（{0} 个文件夹已递归展开）"
-msgstr "（{0} 个文件夹已递归展开）"
-
-#: src/components/library/ResourceList.vue
-msgid "打开方式"
-msgstr "打开方式"
-
-#: src/components/library/DetailDrawer.vue
-#: src/components/library/ResourceList.vue
-msgid "系统默认应用"
-msgstr "系统默认应用"
-
-#: src/components/library/ResourceLinkDialog.vue
-msgid "https://example.com/page 或其他包含链接的文字"
-msgstr "https://example.com/page 或其他包含链接的文字"
-
-#. 0: `${(duplicates.value)}`
-#: src/components/library/ResourceLinkDialog.vue
-msgid " · 已去重 {0} 条"
-msgstr " · 已去重 {0} 条"
-
-#. 0: `${(invalid.value.length)}`
-#: src/components/library/ResourceLinkDialog.vue
-msgid " · {0} 条无法识别"
-msgstr " · {0} 条无法识别"
-
-#. 0: `${(props.name)}`
-#: src/components/library/ResourceTag.vue
-msgid "移除标签 {0}"
-msgstr "移除标签 {0}"
-
-#: src/components/library/RestoreRow.vue
-msgid "新位置："
-msgstr "新位置："
-
-#: src/components/library/RestoreRow.vue
-msgid "原链接："
-msgstr "原链接："
-
-#: src/components/library/RestoreRow.vue
-msgid "原位置："
-msgstr "原位置："
-
-#. 0: `${(props.item.resourceTitle)}`
-#: src/components/library/RestoreRow.vue
-msgid "手动选择 {0}"
-msgstr "手动选择 {0}"
-
-#. 0: `${(props.item.resourceTitle)}`
-#: src/components/library/RestoreRow.vue
-msgid "撤回 {0}"
-msgstr "撤回 {0}"
-
-#: src/components/library/DuplicateConfirmDialog.vue
-msgid "资源库中已有这个链接"
-msgstr "资源库中已有这个链接"
-
-#: src/components/library/DuplicateConfirmDialog.vue
-msgid "资源库中已有这个文件"
-msgstr "资源库中已有这个文件"
-
-#: src/components/library/ResourceRow.vue
-msgid " 个来源"
-msgstr " 个来源"
-
-#: src/components/library/RestoreDialog.vue
-msgid "正在停止"
-msgstr "正在停止"
-
-#: src/components/library/RestoreDialog.vue
-msgid "停止扫描"
-msgstr "停止扫描"
-
-#: src/components/library/RestoreDialog.vue
-msgid "选择要查找的位置，包含其中所有子文件夹"
-msgstr "选择要查找的位置，包含其中所有子文件夹"
-
-#: src/services/library/wails.ts
-msgid "选择要导入的文件或文件夹"
-msgstr "选择要导入的文件或文件夹"
-
-#: src/services/library/wails.ts
-msgid "选择要导入的文件"
-msgstr "选择要导入的文件"
-
-#: src/services/library/wails.ts
-msgid "选择要导入的文件夹"
-msgstr "选择要导入的文件夹"
-
-#: src/services/library/wails.ts
-msgid "选择替换后的文件"
-msgstr "选择替换后的文件"
-
-#: src/services/library/wails.ts
-msgid "选择扫描文件夹"
-msgstr "选择扫描文件夹"
-
-#. 0: `${(props.candidateCount)}`
-#: src/components/library/RestoreRow.vue
-msgid "共 {0} 个候选，选择文件"
-msgstr "共 {0} 个候选，选择文件"
-
-#. 0: `${(props.candidateCount)}`
-#: src/components/library/RestoreRow.vue
-msgid "共 {0} 个候选，切换文件"
-msgstr "共 {0} 个候选，切换文件"
-
-#: src/components/library/ResourceLinkDialog.vue
-msgid "识别到 1 条链接"
-msgstr "识别到 1 条链接"
-
-#. 0: `${(candidates.value.length)}`
-#: src/components/library/ResourceLinkDialog.vue
-msgid "识别到 {0} 条链接"
-msgstr "识别到 {0} 条链接"
-
-#: src/components/library/ResourceLinkDialog.vue
-msgid " · 已去重 1 条"
-msgstr " · 已去重 1 条"
-
-#. 0: `${(props.queue.length)}`
-#. 0: `${(count)}`
-#: src/components/library/AddDialog.vue
-#: src/components/library/RestoreDialog.vue
-msgid "{0} 项"
-msgstr "{0} 项"
-
-#. 0: `${(otherUnavailableFiles.value.length)}`
-#: src/components/library/RestoreDialog.vue
-msgid "同时查找其他 {0} 条失效文件"
-msgstr "同时查找其他 {0} 条失效文件"
-
-#: src/components/library/ResourceLinkDialog.vue
-msgid "输入或粘贴新的网页链接以替换失效来源"
-msgstr "输入或粘贴新的网页链接以替换失效来源"
-
-#: src/components/library/previewSession.ts
-msgid "暂无可用来源"
-msgstr "暂无可用来源"
-
-#: src/components/library/previewSession.ts
-msgid "该资源未关联有效文件或链接，请在详情中检查或删除此条目。"
-msgstr "该资源未关联有效文件或链接，请在详情中检查或删除此条目。"
-
-#: src/components/library/previewSession.ts
-msgid "该链接来源缺少有效地址，请在详情中更新链接后再试。"
-msgstr "该链接来源缺少有效地址，请在详情中更新链接后再试。"
-
-#: src/components/library/previewSession.ts
-msgid "原文件已失效"
-msgstr "原文件已失效"
-
-#: src/components/library/previewSession.ts
-msgid "文件可能已被移动或重命名，点击下方「找回资源」重新定位。"
-msgstr "文件可能已被移动或重命名，点击下方「找回资源」重新定位。"
-
-#: src/components/library/previewSession.ts
-msgid "暂时无法加载预览"
-msgstr "暂时无法加载预览"
-
-#: src/components/library/previewSession.ts
-msgid "请稍后重试，或使用系统默认应用直接打开文件。"
-msgstr "请稍后重试，或使用系统默认应用直接打开文件。"
-
-#: src/components/library/previewSession.ts
-msgid "暂不支持应用内预览"
-msgstr "暂不支持应用内预览"
-
-#: src/components/library/previewSession.ts
-msgid "当前文件格式无法直接预览，可在系统默认应用中打开查看。"
-msgstr "当前文件格式无法直接预览，可在系统默认应用中打开查看。"
-
-#: src/components/library/previewSession.ts
-msgid "目标网站限制了应用内嵌入显示，点击下方按钮在默认浏览器中打开。"
-msgstr "目标网站限制了应用内嵌入显示，点击下方按钮在默认浏览器中打开。"
-
-#: src/components/library/previewSession.ts
-msgid "请检查文件是否仍在原位置，或尝试找回文件后重新预览。"
-msgstr "请检查文件是否仍在原位置，或尝试找回文件后重新预览。"
-
-#: src/components/library/AddDialog.vue
-#: src/components/library/AddDialog.vue
-msgid "支持图片、视频、音频、文档、网页与代码"
-msgstr "支持图片、视频、音频、文档、网页与代码"
-
-#: src/components/library/AddDialog.vue
-#: src/components/library/AddDialog.vue
-msgid "可批量导入，文件夹将自动展开"
-msgstr "可批量导入，文件夹将自动展开"
-
-#: src/components/library/AddDialog.vue
-msgid "导入中"
-msgstr "导入中"
-
-#: src/components/library/AddDialog.vue
-msgid "从左侧选择、粘贴或拖入后将列在这里"
-msgstr "从左侧选择、粘贴或拖入后将列在这里"
-
-#: src/components/library/AddDialog.vue
-msgid "确认前可随时修改名称与标签"
-msgstr "确认前可随时修改名称与标签"
-
-#: src/components/library/PreviewDrawer.vue
-msgid "文件可能已被移动、损坏或格式不受支持，可尝试找回或在默认应用中打开。"
-msgstr "文件可能已被移动、损坏或格式不受支持，可尝试找回或在默认应用中打开。"
-
-#: src/components/library/PreviewDrawer.vue
-#: src/components/library/PreviewDrawer.vue
-msgid "文件可能已被移动或编码不受支持，可尝试找回或在默认应用中播放。"
-msgstr "文件可能已被移动或编码不受支持，可尝试找回或在默认应用中播放。"
-
-#: src/components/library/ResourceList.vue
-#: src/pages/library/index.vue
-msgid "还没有收藏任何资源"
-msgstr "还没有收藏任何资源"
-
-#: src/components/library/RestoreRow.vue
-msgid "找回中"
-msgstr "找回中"
-
-#: src/components/library/RestoreDialog.vue
-msgid "待找回资源已全部匹配"
-msgstr "待找回资源已全部匹配"
-
-#: src/components/library/RestoreDialog.vue
-msgid "暂无失效资源"
-msgstr "暂无失效资源"
-
-#: src/components/library/RestoreDialog.vue
-msgid "尚未匹配到新位置"
-msgstr "尚未匹配到新位置"
-
-#: src/components/library/RestoreDialog.vue
-msgid "请在右侧核对新位置，点击「确认找回」完成更新。"
-msgstr "请在右侧核对新位置，点击「确认找回」完成更新。"
-
-#: src/components/library/RestoreDialog.vue
-msgid "当前所有资源均可正常访问，关闭窗口即可返回资源库。"
-msgstr "当前所有资源均可正常访问，关闭窗口即可返回资源库。"
-
-#: src/components/library/RestoreDialog.vue
-msgid "点击左侧条目手动找回，或使用左下角「一键扫描」批量查找。"
-msgstr "点击左侧条目手动找回，或使用左下角「一键扫描」批量查找。"
-
-#: src/pages/library/index.vue
-msgid "没有找到匹配的资源"
-msgstr "没有找到匹配的资源"
-
-#: src/pages/library/index.vue
-msgid "请在桌面应用中打开 Interweave 以访问本地资源。"
-msgstr "请在桌面应用中打开 Interweave 以访问本地资源。"
-
-#: src/pages/library/index.vue
-msgid "尝试调整搜索关键词，或重置筛选条件查看全部资源。"
-msgstr "尝试调整搜索关键词，或重置筛选条件查看全部资源。"
-
-#: src/pages/library/index.vue
-msgid "点击右上角导入文件或链接，也可以直接将文件拖入窗口。"
-msgstr "点击右上角导入文件或链接，也可以直接将文件拖入窗口。"
-
-#: src/pages/map/index.vue
-msgid "关系图谱即将推出"
-msgstr "关系图谱即将推出"
-
-#: src/pages/map/index.vue
-msgid "上线后可按标签探索资源之间的关联，目前请先在资料库中浏览与管理。"
-msgstr "上线后可按标签探索资源之间的关联，目前请先在资料库中浏览与管理。"
 
 #. 0: `${(progress.done)}`; 1: `${(progress.total)}`
 #: src/components/SyncFoldersSettings.vue
@@ -1486,6 +679,18 @@ msgid "添加前排除规则"
 msgstr "添加前排除规则"
 
 #: src/components/SyncFoldersSettings.vue
+#: src/components/SyncFoldersSettings.vue
+#: src/components/library/AddDialog.vue
+#: src/components/library/ConfirmDialog.vue
+#: src/components/library/EditTagsDialog.vue
+#: src/components/library/ResourceLinkDialog.vue
+#: src/components/library/RestoreDialog.vue
+#: src/components/library/RestoreDialog.vue
+#: src/components/library/RestoreDialog.vue
+msgid "取消"
+msgstr "取消"
+
+#: src/components/SyncFoldersSettings.vue
 msgid "开始同步"
 msgstr "开始同步"
 
@@ -1567,3 +772,839 @@ msgstr "同时移除此目录自动导入且未编辑的资源"
 #: src/components/SyncFoldersSettings.vue
 msgid "移除"
 msgstr "移除"
+
+#. 0: `${(props.queue.length)}`
+#. 0: `${(count)}`
+#: src/components/library/AddDialog.vue
+#: src/components/library/RestoreDialog.vue
+msgid "{0} 项"
+msgstr "{0} 项"
+
+#: src/components/library/AddDialog.vue
+msgid "确认导入"
+msgstr "确认导入"
+
+#: src/components/library/AddDialog.vue
+#: src/components/library/Toolbar.vue
+#: src/components/library/Toolbar.vue
+msgid "导入资源"
+msgstr "导入资源"
+
+#: src/components/library/AddDialog.vue
+msgid "支持本地文件与远程链接，支持拖入或粘贴"
+msgstr "支持本地文件与远程链接，支持拖入或粘贴"
+
+#: src/components/library/AddDialog.vue
+#: src/components/library/AddDialog.vue
+#: src/components/library/ResourceLinkDialog.vue
+msgid "导入链接"
+msgstr "导入链接"
+
+#: src/components/library/AddDialog.vue
+#: src/components/library/ResourceLinkDialog.vue
+msgid "从剪切板导入"
+msgstr "从剪切板导入"
+
+#: src/components/library/AddDialog.vue
+msgid "粘贴复制的文件"
+msgstr "粘贴复制的文件"
+
+#: src/components/library/AddDialog.vue
+#: src/components/library/AddDialog.vue
+msgid "拖入文件或文件夹，或点按选择"
+msgstr "拖入文件或文件夹，或点按选择"
+
+#: src/components/library/AddDialog.vue
+#: src/components/library/AddDialog.vue
+msgid "支持图片、视频、音频、文档、网页与代码"
+msgstr "支持图片、视频、音频、文档、网页与代码"
+
+#: src/components/library/AddDialog.vue
+#: src/components/library/AddDialog.vue
+msgid "可批量导入，文件夹将自动展开"
+msgstr "可批量导入，文件夹将自动展开"
+
+#: src/components/library/AddDialog.vue
+msgid "选择文件"
+msgstr "选择文件"
+
+#: src/components/library/AddDialog.vue
+msgid "选择文件夹"
+msgstr "选择文件夹"
+
+#: src/components/library/AddDialog.vue
+msgid "待导入"
+msgstr "待导入"
+
+#. 0: `${(item.title)}`
+#. 0: `${(resource.title)}`
+#. 0: `${(item.resourceTitle)}`
+#: src/components/library/AddDialog.vue
+#: src/components/library/ResourceRow.vue
+#: src/components/library/RestoreRow.vue
+msgid "预览 {0}"
+msgstr "预览 {0}"
+
+#. 0: `${(queueItemTitle(item))}`
+#: src/components/library/AddDialog.vue
+msgid "修改 {0} 的名称"
+msgstr "修改 {0} 的名称"
+
+#: src/components/library/AddDialog.vue
+#: src/components/library/AddDialog.vue
+#: src/components/library/DetailDrawer.vue
+#: src/components/library/DetailDrawer.vue
+#: src/components/library/ResourceList.vue
+msgid "重命名"
+msgstr "重命名"
+
+#: src/components/library/AddDialog.vue
+#: src/components/library/AddDialog.vue
+#: src/components/library/DetailDrawer.vue
+msgid "编辑标签"
+msgstr "编辑标签"
+
+#: src/components/library/AddDialog.vue
+#: src/components/library/AddDialog.vue
+msgid "移除待导入资源"
+msgstr "移除待导入资源"
+
+#: src/components/library/AddDialog.vue
+msgid "导入中"
+msgstr "导入中"
+
+#. 0: item.error ? `：${item.error}` \\: ''
+#: src/components/library/AddDialog.vue
+msgid "导入失败{0}"
+msgstr "导入失败{0}"
+
+#: src/components/library/AddDialog.vue
+msgid "暂无待导入资源"
+msgstr "暂无待导入资源"
+
+#: src/components/library/AddDialog.vue
+msgid "从左侧选择、粘贴或拖入后将列在这里"
+msgstr "从左侧选择、粘贴或拖入后将列在这里"
+
+#: src/components/library/AddDialog.vue
+msgid "确认前可随时修改名称与标签"
+msgstr "确认前可随时修改名称与标签"
+
+#: src/components/library/PreviewCode.vue
+msgid "文件过大，按纯文本显示开头部分，不着色。"
+msgstr "文件过大，按纯文本显示开头部分，不着色。"
+
+#: src/components/library/DuplicateConfirmDialog.vue
+msgid "资源库中已有这个链接"
+msgstr "资源库中已有这个链接"
+
+#: src/components/library/DuplicateConfirmDialog.vue
+msgid "资源库中已有这个文件"
+msgstr "资源库中已有这个文件"
+
+#: src/components/library/DuplicateConfirmDialog.vue
+msgid "继续导入会创建一条新的资源记录，库中将存在多个指向同一位置的条目。"
+msgstr "继续导入会创建一条新的资源记录，库中将存在多个指向同一位置的条目。"
+
+#: src/components/library/DetailDrawer.vue
+#: src/components/library/DuplicateConfirmDialog.vue
+msgid "已复制"
+msgstr "已复制"
+
+#: src/components/library/DetailDrawer.vue
+#: src/components/library/DuplicateConfirmDialog.vue
+msgid "复制路径"
+msgstr "复制路径"
+
+#. 0: `${(itemSource.location)}`
+#. 0: `${(match.location)}`
+#: src/components/library/DetailDrawer.vue
+#: src/components/library/DuplicateConfirmDialog.vue
+msgid "已复制 {0}"
+msgstr "已复制 {0}"
+
+#. 0: `${(itemSource.location)}`
+#. 0: `${(match.location)}`
+#: src/components/library/DetailDrawer.vue
+#: src/components/library/DuplicateConfirmDialog.vue
+msgid "复制 {0}"
+msgstr "复制 {0}"
+
+#: src/components/library/DuplicateConfirmDialog.vue
+msgid "仍要导入"
+msgstr "仍要导入"
+
+#: src/components/library/DuplicateConfirmDialog.vue
+msgid "跳过"
+msgstr "跳过"
+
+#: src/components/library/DetailDrawer.vue
+#: src/components/library/EditTagsDialog.vue
+#: src/components/library/ResourceList.vue
+#: src/components/library/Toolbar.vue
+#: src/components/library/Toolbar.vue
+msgid "标签"
+msgstr "标签"
+
+#: src/components/library/EditTagsDialog.vue
+#: src/components/library/EditTagsDialog.vue
+#: src/components/library/EditTagsDialog.vue
+msgid "添加标签"
+msgstr "添加标签"
+
+#: src/components/library/EditTagsDialog.vue
+#: src/components/library/EditTagsDialog.vue
+msgid "请输入标签"
+msgstr "请输入标签"
+
+#: src/components/library/EditTagsDialog.vue
+msgid "确认添加标签"
+msgstr "确认添加标签"
+
+#: src/components/library/EditTagsDialog.vue
+msgid "未保存标签"
+msgstr "未保存标签"
+
+#: src/components/library/EditTagsDialog.vue
+msgid "当前标签"
+msgstr "当前标签"
+
+#: src/components/library/EditTagsDialog.vue
+msgid "暂无标签"
+msgstr "暂无标签"
+
+#: src/components/library/EditTagsDialog.vue
+msgid "更新标签"
+msgstr "更新标签"
+
+#: src/components/library/DetailDrawer.vue
+#: src/components/library/ResourceList.vue
+msgid "系统默认应用"
+msgstr "系统默认应用"
+
+#: src/components/library/DetailDrawer.vue
+#: src/components/library/DetailDrawer.vue
+msgid "资源详情"
+msgstr "资源详情"
+
+#. 0: `${(renderedResource.title)}`
+#. 0: `${(resource.title)}`
+#: src/components/library/DetailDrawer.vue
+#: src/components/library/ResourceRow.vue
+msgid "修改 {0} 的标题"
+msgstr "修改 {0} 的标题"
+
+#: src/components/library/DetailDrawer.vue
+msgid "预览"
+msgstr "预览"
+
+#: src/components/library/DetailDrawer.vue
+msgid "打开"
+msgstr "打开"
+
+#: src/components/library/DetailDrawer.vue
+#: src/components/library/ResourceList.vue
+msgid "拷贝"
+msgstr "拷贝"
+
+#: src/components/library/DetailDrawer.vue
+#: src/components/library/PreviewDrawer.vue
+#: src/components/library/ResourceList.vue
+#: src/components/library/RestoreDialog.vue
+msgid "找回资源"
+msgstr "找回资源"
+
+#: src/components/library/DetailDrawer.vue
+msgid "来源"
+msgstr "来源"
+
+#: src/components/library/DetailDrawer.vue
+#: src/components/library/Toolbar.vue
+#: src/components/library/Toolbar.vue
+msgid "正常"
+msgstr "正常"
+
+#: src/components/library/DetailDrawer.vue
+#: src/components/library/Toolbar.vue
+#: src/components/library/Toolbar.vue
+msgid "已失效"
+msgstr "已失效"
+
+#: src/components/library/DetailDrawer.vue
+msgid "详细信息"
+msgstr "详细信息"
+
+#: src/components/library/DetailDrawer.vue
+msgid "类型"
+msgstr "类型"
+
+#: src/components/library/DetailDrawer.vue
+msgid "大小"
+msgstr "大小"
+
+#: src/components/library/DetailDrawer.vue
+msgid "创建于"
+msgstr "创建于"
+
+#: src/components/library/DetailDrawer.vue
+msgid "最后修改于"
+msgstr "最后修改于"
+
+#: src/components/library/DetailDrawer.vue
+msgid "暂未添加标签"
+msgstr "暂未添加标签"
+
+#: src/components/library/DetailDrawer.vue
+msgid "编辑"
+msgstr "编辑"
+
+#: src/components/library/DetailDrawer.vue
+#: src/components/library/DetailDrawer.vue
+msgid "备注"
+msgstr "备注"
+
+#: src/components/library/DetailDrawer.vue
+msgid "添加备注"
+msgstr "添加备注"
+
+#: src/components/library/DetailDrawer.vue
+#: src/pages/library/index.vue
+#: src/pages/library/index.vue
+msgid "删除资源"
+msgstr "删除资源"
+
+#: src/components/library/PreviewDrawer.vue
+#: src/components/library/PreviewDrawer.vue
+msgid "在浏览器中打开"
+msgstr "在浏览器中打开"
+
+#: src/components/library/PreviewDrawer.vue
+msgid "资源预览"
+msgstr "资源预览"
+
+#: src/components/library/PreviewDrawer.vue
+msgid "无法显示这张图片"
+msgstr "无法显示这张图片"
+
+#: src/components/library/PreviewDrawer.vue
+msgid "文件可能已被移动、损坏或格式不受支持，可尝试找回或在默认应用中打开。"
+msgstr "文件可能已被移动、损坏或格式不受支持，可尝试找回或在默认应用中打开。"
+
+#: src/components/library/PreviewDrawer.vue
+msgid "缩放图像"
+msgstr "缩放图像"
+
+#: src/components/library/PreviewDrawer.vue
+#: src/components/library/PreviewDrawer.vue
+msgid "缩小"
+msgstr "缩小"
+
+#: src/components/library/PreviewDrawer.vue
+#: src/components/library/PreviewDrawer.vue
+msgid "放大"
+msgstr "放大"
+
+#: src/components/library/PreviewDrawer.vue
+msgid "旋转图像"
+msgstr "旋转图像"
+
+#: src/components/library/PreviewDrawer.vue
+#: src/components/library/PreviewDrawer.vue
+msgid "逆时针旋转"
+msgstr "逆时针旋转"
+
+#: src/components/library/PreviewDrawer.vue
+#: src/components/library/PreviewDrawer.vue
+msgid "顺时针旋转"
+msgstr "顺时针旋转"
+
+#: src/components/library/PreviewDrawer.vue
+msgid "复原视图"
+msgstr "复原视图"
+
+#: src/components/library/PreviewDrawer.vue
+#: src/components/library/PreviewDrawer.vue
+msgid "复原"
+msgstr "复原"
+
+#: src/components/library/PreviewDrawer.vue
+#: src/components/library/PreviewDrawer.vue
+#: src/components/library/PreviewDrawer.vue
+#: src/components/library/PreviewDrawer.vue
+#: src/components/library/PreviewDrawer.vue
+msgid "正在加载预览"
+msgstr "正在加载预览"
+
+#: src/components/library/PreviewDrawer.vue
+msgid "无法播放这个视频"
+msgstr "无法播放这个视频"
+
+#: src/components/library/PreviewDrawer.vue
+#: src/components/library/PreviewDrawer.vue
+msgid "文件可能已被移动或编码不受支持，可尝试找回或在默认应用中播放。"
+msgstr "文件可能已被移动或编码不受支持，可尝试找回或在默认应用中播放。"
+
+#: src/components/library/PreviewDrawer.vue
+msgid "无法播放这个音频"
+msgstr "无法播放这个音频"
+
+#: src/components/library/PreviewDrawer.vue
+msgid "无法读取这个文件"
+msgstr "无法读取这个文件"
+
+#. 0: `${(resource.title)}`
+#: src/components/library/PreviewDrawer.vue
+msgid "{0} 网页预览"
+msgstr "{0} 网页预览"
+
+#: src/components/library/ResourceList.vue
+#: src/pages/library/index.vue
+msgid "还没有收藏任何资源"
+msgstr "还没有收藏任何资源"
+
+#: src/components/library/ResourceList.vue
+#: src/pages/library/index.vue
+msgid "暂时无法打开资源库"
+msgstr "暂时无法打开资源库"
+
+#: src/components/library/ResourceList.vue
+msgid "打开方式"
+msgstr "打开方式"
+
+#: src/components/library/ResourceList.vue
+msgid "正在载入资源库"
+msgstr "正在载入资源库"
+
+#: src/components/library/ResourceList.vue
+msgid "详情"
+msgstr "详情"
+
+#: src/components/library/ResourceList.vue
+msgid "设为桌面壁纸"
+msgstr "设为桌面壁纸"
+
+#: src/components/library/ResourceList.vue
+#: src/components/library/Toolbar.vue
+#: src/components/library/Toolbar.vue
+#: src/pages/library/index.vue
+#: src/pages/library/index.vue
+msgid "删除"
+msgstr "删除"
+
+#: src/components/library/ResourceRow.vue
+msgid " 个来源"
+msgstr " 个来源"
+
+#. 0: `${(resource.title)}`
+#: src/components/library/ResourceRow.vue
+msgid "选择「{0}」"
+msgstr "选择「{0}」"
+
+#. 0: `${(props.name)}`
+#: src/components/library/ResourceTag.vue
+msgid "移除标签 {0}"
+msgstr "移除标签 {0}"
+
+#: src/components/library/ResourceLinkDialog.vue
+msgid "新资源链接"
+msgstr "新资源链接"
+
+#: src/components/library/ResourceLinkDialog.vue
+msgid "粘贴一段文字即可提取其中的全部链接，每行一条也可以"
+msgstr "粘贴一段文字即可提取其中的全部链接，每行一条也可以"
+
+#: src/components/library/ResourceLinkDialog.vue
+msgid "输入或粘贴新的网页链接以替换失效来源"
+msgstr "输入或粘贴新的网页链接以替换失效来源"
+
+#: src/components/library/ResourceLinkDialog.vue
+msgid "https://example.com/page 或其他包含链接的文字"
+msgstr "https://example.com/page 或其他包含链接的文字"
+
+#. 0: `${(candidates.value.length)}`
+#: src/components/library/ResourceLinkDialog.vue
+msgid "添加 {0} 条链接"
+msgstr "添加 {0} 条链接"
+
+#: src/components/library/ResourceLinkDialog.vue
+msgid "添加链接"
+msgstr "添加链接"
+
+#: src/components/library/ResourceLinkDialog.vue
+msgid "更新链接"
+msgstr "更新链接"
+
+#: src/components/library/ResourceLinkDialog.vue
+msgid "识别到 1 条链接"
+msgstr "识别到 1 条链接"
+
+#. 0: `${(candidates.value.length)}`
+#: src/components/library/ResourceLinkDialog.vue
+msgid "识别到 {0} 条链接"
+msgstr "识别到 {0} 条链接"
+
+#: src/components/library/ResourceLinkDialog.vue
+msgid " · 已去重 1 条"
+msgstr " · 已去重 1 条"
+
+#. 0: `${(duplicates.value)}`
+#: src/components/library/ResourceLinkDialog.vue
+msgid " · 已去重 {0} 条"
+msgstr " · 已去重 {0} 条"
+
+#. 0: `${(invalid.value.length)}`
+#: src/components/library/ResourceLinkDialog.vue
+msgid " · {0} 条无法识别"
+msgstr " · {0} 条无法识别"
+
+#: src/components/library/ResourceLinkDialog.vue
+msgid "无法读取剪贴板"
+msgstr "无法读取剪贴板"
+
+#: src/components/library/ResourceLinkDialog.vue
+msgid "请手动粘贴链接"
+msgstr "请手动粘贴链接"
+
+#: src/components/library/ResourceLinkDialog.vue
+msgid "请输入有效的网页链接"
+msgstr "请输入有效的网页链接"
+
+#: src/components/library/ResourceLinkDialog.vue
+msgid "新链接"
+msgstr "新链接"
+
+#: src/components/library/ResourceLinkDialog.vue
+msgid "粘贴链接"
+msgstr "粘贴链接"
+
+#. 0: `${(item.url)}`
+#: src/components/library/ResourceLinkDialog.vue
+msgid "移除 {0}"
+msgstr "移除 {0}"
+
+#. 0: raw
+#: src/components/library/ResourceLinkDialog.vue
+msgid "无法识别：{0}"
+msgstr "无法识别：{0}"
+
+#: src/components/library/RestoreRow.vue
+msgid "新位置："
+msgstr "新位置："
+
+#: src/components/library/RestoreRow.vue
+msgid "原链接："
+msgstr "原链接："
+
+#: src/components/library/RestoreRow.vue
+msgid "原位置："
+msgstr "原位置："
+
+#. 0: `${(props.candidateCount)}`
+#: src/components/library/RestoreRow.vue
+msgid "共 {0} 个候选，选择文件"
+msgstr "共 {0} 个候选，选择文件"
+
+#. 0: `${(props.candidateCount)}`
+#: src/components/library/RestoreRow.vue
+msgid "共 {0} 个候选，切换文件"
+msgstr "共 {0} 个候选，切换文件"
+
+#: src/components/library/RestoreRow.vue
+msgid "手动选取"
+msgstr "手动选取"
+
+#: src/components/library/RestoreRow.vue
+msgid "撤回"
+msgstr "撤回"
+
+#. 0: `${(props.item.resourceTitle)}`
+#: src/components/library/RestoreRow.vue
+msgid "手动选择 {0}"
+msgstr "手动选择 {0}"
+
+#. 0: `${(props.item.resourceTitle)}`
+#: src/components/library/RestoreRow.vue
+msgid "撤回 {0}"
+msgstr "撤回 {0}"
+
+#. 0: formattedMatchReasons
+#: src/components/library/RestoreRow.vue
+msgid "匹配依据：{0}"
+msgstr "匹配依据：{0}"
+
+#: src/components/library/RestoreRow.vue
+msgid "找回中"
+msgstr "找回中"
+
+#: src/components/library/RestoreDialog.vue
+msgid "正在停止"
+msgstr "正在停止"
+
+#: src/components/library/RestoreDialog.vue
+msgid "停止扫描"
+msgstr "停止扫描"
+
+#: src/components/library/RestoreDialog.vue
+msgid "选择要查找的位置，包含其中所有子文件夹"
+msgstr "选择要查找的位置，包含其中所有子文件夹"
+
+#. 0: `${(otherUnavailableFiles.value.length)}`
+#: src/components/library/RestoreDialog.vue
+msgid "同时查找其他 {0} 条失效文件"
+msgstr "同时查找其他 {0} 条失效文件"
+
+#: src/components/library/RestoreDialog.vue
+#: src/components/library/RestoreDialog.vue
+msgid "待找回"
+msgstr "待找回"
+
+#: src/components/library/RestoreDialog.vue
+#: src/components/library/RestoreDialog.vue
+msgid "已找到"
+msgstr "已找到"
+
+#: src/components/library/RestoreDialog.vue
+msgid "待找回资源已全部匹配"
+msgstr "待找回资源已全部匹配"
+
+#: src/components/library/RestoreDialog.vue
+msgid "暂无失效资源"
+msgstr "暂无失效资源"
+
+#: src/components/library/RestoreDialog.vue
+msgid "尚未匹配到新位置"
+msgstr "尚未匹配到新位置"
+
+#: src/components/library/RestoreDialog.vue
+msgid "请在右侧核对新位置，点击「确认找回」完成更新。"
+msgstr "请在右侧核对新位置，点击「确认找回」完成更新。"
+
+#: src/components/library/RestoreDialog.vue
+msgid "当前所有资源均可正常访问，关闭窗口即可返回资源库。"
+msgstr "当前所有资源均可正常访问，关闭窗口即可返回资源库。"
+
+#: src/components/library/RestoreDialog.vue
+msgid "点击左侧条目手动找回，或使用左下角「一键扫描」批量查找。"
+msgstr "点击左侧条目手动找回，或使用左下角「一键扫描」批量查找。"
+
+#: src/components/library/RestoreDialog.vue
+msgid "正在扫描文件"
+msgstr "正在扫描文件"
+
+#: src/components/library/RestoreDialog.vue
+msgid "扫描未完成"
+msgstr "扫描未完成"
+
+#: src/components/library/RestoreDialog.vue
+msgid "扫描完成"
+msgstr "扫描完成"
+
+#. 0: scanProgress.currentDirectory
+#: src/components/library/RestoreDialog.vue
+msgid "正在检查 {0}"
+msgstr "正在检查 {0}"
+
+#: src/components/library/RestoreDialog.vue
+msgid "一键扫描"
+msgstr "一键扫描"
+
+#: src/components/library/RestoreDialog.vue
+msgid "确认找回"
+msgstr "确认找回"
+
+#: src/components/library/RestoreDialog.vue
+msgid "扫描范围"
+msgstr "扫描范围"
+
+#: src/components/library/RestoreDialog.vue
+msgid "同时查找其他失效文件"
+msgstr "同时查找其他失效文件"
+
+#: src/components/library/RestoreDialog.vue
+msgid "扫描选定文件夹"
+msgstr "扫描选定文件夹"
+
+#: src/components/library/RestoreDialog.vue
+msgid "扫描全盘"
+msgstr "扫描全盘"
+
+#: src/components/library/RestoreDialog.vue
+msgid "选择找回的文件"
+msgstr "选择找回的文件"
+
+#. 0: renderedCandidateItem.resourceTitle
+#: src/components/library/RestoreDialog.vue
+msgid "为「{0}」选择匹配的文件"
+msgstr "为「{0}」选择匹配的文件"
+
+#: src/components/library/RestoreDialog.vue
+msgid "当前"
+msgstr "当前"
+
+#: src/pages/map/index.vue
+msgid "关系图谱即将推出"
+msgstr "关系图谱即将推出"
+
+#: src/pages/map/index.vue
+msgid "上线后可按标签探索资源之间的关联，目前请先在资料库中浏览与管理。"
+msgstr "上线后可按标签探索资源之间的关联，目前请先在资料库中浏览与管理。"
+
+#: src/pages/library/index.vue
+msgid "没有找到匹配的资源"
+msgstr "没有找到匹配的资源"
+
+#: src/pages/library/index.vue
+msgid "请在桌面应用中打开 Interweave 以访问本地资源。"
+msgstr "请在桌面应用中打开 Interweave 以访问本地资源。"
+
+#: src/pages/library/index.vue
+msgid "尝试调整搜索关键词，或重置筛选条件查看全部资源。"
+msgstr "尝试调整搜索关键词，或重置筛选条件查看全部资源。"
+
+#: src/pages/library/index.vue
+msgid "点击右上角导入文件或链接，也可以直接将文件拖入窗口。"
+msgstr "点击右上角导入文件或链接，也可以直接将文件拖入窗口。"
+
+#: src/pages/library/index.vue
+msgid "无法打开文件位置"
+msgstr "无法打开文件位置"
+
+#: src/pages/library/index.vue
+msgid "请检查文件是否还在原处"
+msgstr "请检查文件是否还在原处"
+
+#: src/pages/library/index.vue
+msgid "已复制到剪贴板"
+msgstr "已复制到剪贴板"
+
+#: src/pages/library/index.vue
+msgid "无法复制到剪贴板，请稍后重试"
+msgstr "无法复制到剪贴板，请稍后重试"
+
+#: src/pages/library/index.vue
+msgid "已设为桌面壁纸"
+msgstr "已设为桌面壁纸"
+
+#: src/pages/library/index.vue
+msgid "无法设置桌面壁纸，请稍后重试"
+msgstr "无法设置桌面壁纸，请稍后重试"
+
+#. 0: `${(resource.title)}`
+#: src/pages/library/index.vue
+msgid "删除「{0}」后无法恢复。"
+msgstr "删除「{0}」后无法恢复。"
+
+#. 0: `${(ids.length)}`
+#: src/pages/library/index.vue
+msgid "删除选中的 {0} 个资源后无法恢复。"
+msgstr "删除选中的 {0} 个资源后无法恢复。"
+
+#: src/components/library/Toolbar.vue
+msgid "页面导航"
+msgstr "页面导航"
+
+#: src/components/library/Toolbar.vue
+msgid "后退"
+msgstr "后退"
+
+#: src/components/library/Toolbar.vue
+msgid "前进"
+msgstr "前进"
+
+#: src/components/library/Toolbar.vue
+msgid "选择"
+msgstr "选择"
+
+#: src/components/library/Toolbar.vue
+#: src/components/library/Toolbar.vue
+msgid "筛选和排序"
+msgstr "筛选和排序"
+
+#: src/components/library/Toolbar.vue
+#: src/components/library/Toolbar.vue
+msgid "搜索"
+msgstr "搜索"
+
+#: src/components/library/Toolbar.vue
+msgid "取消全选"
+msgstr "取消全选"
+
+#: src/components/library/Toolbar.vue
+msgid "全选"
+msgstr "全选"
+
+#: src/components/library/Toolbar.vue
+msgid "批量操作"
+msgstr "批量操作"
+
+#: src/components/library/Toolbar.vue
+#: src/components/library/Toolbar.vue
+msgid "找回"
+msgstr "找回"
+
+#: src/components/library/Toolbar.vue
+#: src/components/library/Toolbar.vue
+msgid "搜索资源"
+msgstr "搜索资源"
+
+#: src/components/library/Toolbar.vue
+#: src/components/library/Toolbar.vue
+msgid "全部来源"
+msgstr "全部来源"
+
+#: src/components/library/Toolbar.vue
+#: src/components/library/Toolbar.vue
+msgid "链接"
+msgstr "链接"
+
+#: src/components/library/Toolbar.vue
+#: src/components/library/Toolbar.vue
+msgid "全部类型"
+msgstr "全部类型"
+
+#: src/components/library/Toolbar.vue
+#: src/components/library/Toolbar.vue
+msgid "全部状态"
+msgstr "全部状态"
+
+#: src/components/library/Toolbar.vue
+#: src/components/library/Toolbar.vue
+msgid "按标签筛选"
+msgstr "按标签筛选"
+
+#: src/components/library/Toolbar.vue
+msgid "排序"
+msgstr "排序"
+
+#: src/components/library/Toolbar.vue
+#: src/components/library/Toolbar.vue
+msgid "导入时间"
+msgstr "导入时间"
+
+#: src/components/library/Toolbar.vue
+#: src/components/library/Toolbar.vue
+msgid "更新时间"
+msgstr "更新时间"
+
+#: src/components/library/Toolbar.vue
+#: src/components/library/Toolbar.vue
+msgid "名称"
+msgstr "名称"
+
+#: src/components/library/Toolbar.vue
+msgid "排序方向"
+msgstr "排序方向"
+
+#: src/components/library/Toolbar.vue
+#: src/components/library/Toolbar.vue
+msgid "降序"
+msgstr "降序"
+
+#: src/components/library/Toolbar.vue
+#: src/components/library/Toolbar.vue
+msgid "升序"
+msgstr "升序"
+
+#: src/components/library/Toolbar.vue
+msgid "重置筛选"
+msgstr "重置筛选"

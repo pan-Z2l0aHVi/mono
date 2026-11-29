@@ -79,6 +79,8 @@ async function mountList(
         runtimeAvailable: true,
         emptyDescription: '没有符合条件的资源',
         resolveDefaultOpenWith: () => Promise.resolve(''),
+        resolveDefaultOpenWithIcon: () => Promise.resolve(null),
+        fileManagerIconUrl: null,
         onActivate: (r: ResourceView) => {
           activeId.value = r.id
         }

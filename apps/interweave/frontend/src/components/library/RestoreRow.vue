@@ -22,7 +22,7 @@ const props = defineProps<{
   matchReasons: string[]
   isLast?: boolean
 }>()
-const emit = defineEmits<{ prepare: []; cancelPrepare: []; chooseCandidates: [] }>()
+const emit = defineEmits<{ prepare: []; cancelPrepare: []; chooseCandidates: []; previewThumbnail: [] }>()
 
 const locationPrefix = computed(() => {
   if (!props.pending) return '新位置：'
@@ -36,6 +36,11 @@ const actionTooltip = computed(() => (props.pending ? '手动选取' : '撤回')
 const actionAriaLabel = computed(() =>
   props.pending ? `手动选择 ${props.item.resourceTitle}` : `撤回 ${props.item.resourceTitle}`
 )
+/** 已找到的图像资源拿得到高清 mediaUrl：缩略图升级为可点开的预览入口，与导入弹窗同一交互。 */
+const previewedImage = computed(() => {
+  if (props.pending || props.preview?.kind !== 'image') return null
+  return props.preview.mediaUrl ? props.preview : null
+})
 </script>
 
 <template>
@@ -48,7 +53,24 @@ const actionAriaLabel = computed(() =>
       active ? 'bg-[color-mix(in_srgb,var(--wui-color-accent,#08f)_6%,transparent)]' : ''
     ]"
   >
+    <button
+      v-if="previewedImage"
+      data-queue-thumbnail
+      type="button"
+      class="grid size-10 shrink-0 cursor-zoom-in place-items-center overflow-hidden rounded-[10px] p-0 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-focus-ring,rgb(0_136_255/0.4))"
+      :aria-label="`预览 ${item.resourceTitle}`"
+      aria-haspopup="dialog"
+      @click="emit('previewThumbnail')"
+    >
+      <ResourceThumbnail
+        :kind="previewedImage.kind"
+        :source="source"
+        :media-url="previewedImage.mediaUrl"
+        :thumbnail-url="previewedImage.thumbnailUrl ?? null"
+      />
+    </button>
     <ResourceThumbnail
+      v-else
       data-queue-thumbnail
       :kind="!pending && preview ? preview.kind : item.resourceKind"
       :source="pending || item.kind === 'url' ? (item.source ?? null) : source"
@@ -95,6 +117,7 @@ const actionAriaLabel = computed(() =>
             <web-ui-icon
               :icon="pending ? (item.kind === 'file' ? lucideFolderOpen : lucideLink) : radixIconsReset"
               :size="16"
+              :class="pending ? '' : 'text-(--wui-color-danger,#e43535)'"
             />
           </web-ui-button>
         </web-ui-tooltip>

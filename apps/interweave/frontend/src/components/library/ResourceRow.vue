@@ -56,9 +56,18 @@ const emit = defineEmits<{
   select: [resource: ResourceView, event?: MouseEvent]
   contextmenu: [resource: ResourceView, event: MouseEvent]
   toggle: [resourceId: string]
+  /**
+   * 点击图片缩略图请求高清预览。行本身的点击走 select（打开预览抽屉），缩略图是更精确的
+   * 意图：在顶层 imagePreview 浮层里看原图，不进入抽屉。非图片或缺媒体地址时缩略图不可点。
+   */
+  thumbnailPreview: [resource: ResourceView]
   renameChange: [resource: ResourceView, event: WebUiEvent<WebUiEditableText, 'change'>]
   cancelRename: []
 }>()
+
+const thumbnailPreviewable = computed(
+  () => props.resource.kind === 'image' && props.resource.available && !!props.mediaUrl
+)
 
 const source = computed(() => primarySource(props.resource))
 const size = computed(() => formatSize(props.resource.sizeBytes))
@@ -159,7 +168,23 @@ function handleNameChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
       @change="handleChange"
     />
 
-    <span class="shrink-0">
+    <button
+      v-if="thumbnailPreviewable"
+      type="button"
+      class="grid size-10 shrink-0 cursor-zoom-in place-items-center overflow-hidden rounded-[10px] p-0 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-focus-ring,rgb(0_136_255/0.4))"
+      :aria-label="`预览 ${resource.title}`"
+      aria-haspopup="dialog"
+      @click.stop="emit('thumbnailPreview', resource)"
+    >
+      <ResourceThumbnail
+        :kind="resource.kind"
+        :source="source"
+        :media-url="mediaUrl"
+        :thumbnail-url="thumbnailUrl"
+        :unavailable="!resource.available"
+      />
+    </button>
+    <span v-else class="shrink-0">
       <ResourceThumbnail
         :kind="resource.kind"
         :source="source"
