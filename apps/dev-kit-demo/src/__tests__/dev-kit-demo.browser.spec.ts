@@ -201,6 +201,14 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
       const utilDoc = await waitFor(() => host.querySelector('[data-example-doc="js-kit/utility-types"]'))
       const utilBlock = await waitFor(() => utilDoc.querySelector('[data-codeblock="ts"]'))
       expect(utilBlock.querySelectorAll('web-ui-segmented-trigger').length).toBe(0)
+
+      // 导航至动态路由模块 date（由 pages/js-kit/[module].vue 承接）：应渲染文档内容与 ts/js 切换器
+      await router.push('/js-kit/date')
+      const dateDoc = await waitFor(() => host.querySelector('[data-example-doc="js-kit/date"]'))
+      expect(dateDoc.textContent).toContain('formatRelativeTime')
+      expect(dateDoc.textContent).toContain('timestampMilliseconds')
+      const dateBlock = await waitFor(() => dateDoc.querySelector('[data-codeblock]'))
+      expect(dateBlock.querySelectorAll('web-ui-segmented-trigger').length).toBe(2)
     } finally {
       cleanup()
     }
