@@ -6,7 +6,7 @@ import type { WebUiCheckbox } from '@greypan/web-ui'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
-import { SyncFolderStatus, type LibraryRuntime, type SyncFolderDTO } from '@/services/library'
+import { SyncExclusionKind, SyncFolderStatus, type LibraryRuntime, type SyncFolderDTO } from '@/services/library'
 
 import SyncFoldersSettings from '../SyncFoldersSettings.vue'
 
@@ -249,6 +249,57 @@ describe('SyncFoldersSettings', () => {
       expect(removeFolder).toHaveBeenCalledWith('f-2', false)
       expect(host.querySelectorAll('[role="option"]')).toHaveLength(1)
       expect(removeBtn.hasAttribute('disabled') || removeBtn.disabled).toBe(true)
+    } finally {
+      app.unmount()
+      host.remove()
+    }
+  })
+
+  it('帮助问号 tooltip 支持 hover 与 focus 触发，且过滤规则关闭动画期间保留内容防高度跳变', async () => {
+    const runtime = makeRuntime({
+      sync: {
+        listFolders: vi.fn<LibraryRuntime['sync']['listFolders']>(async () => [
+          makeFolder({
+            id: 'f-1',
+            root_path: '/Users/demo/Docs',
+            exclusions: [
+              {
+                id: 'ex-1',
+                folder_id: 'f-1',
+                kind: SyncExclusionKind.SyncExclusionKindDeletedFile,
+                pattern: 'clip.mp4',
+                created_at: 1000
+              }
+            ]
+          })
+        ])
+      }
+    })
+
+    const host = document.createElement('div')
+    document.body.append(host)
+    const app = createApp({ render: () => h(SyncFoldersSettings, { runtime }) })
+    app.mount(host)
+    try {
+      await flushPromises()
+      const helpBtn = host.querySelector<HTMLElement>('web-ui-button[aria-label="自动同步文件夹说明"]')
+      expect(helpBtn?.closest('web-ui-tooltip')?.getAttribute('trigger')).toBe('hover,focus')
+
+      const filterBtn = host.querySelector<HTMLElement>('web-ui-button[aria-label="管理 Docs 过滤规则"]')!
+      filterBtn.click()
+      await nextTick()
+
+      const filterDialog = host.querySelector<HTMLElement & { open?: boolean }>(
+        'web-ui-dialog[aria-dialog-label="过滤规则"]'
+      )!
+      expect(filterDialog.open).toBe(true)
+      expect(filterDialog.textContent).toContain('clip.mp4')
+
+      // 关闭弹窗后，退场期间仍保留渲染内容，不瞬间塌陷
+      filterDialog.dispatchEvent(new CustomEvent('open-change', { detail: { open: false } }))
+      await nextTick()
+      expect(filterDialog.open).toBe(false)
+      expect(filterDialog.textContent).toContain('clip.mp4')
     } finally {
       app.unmount()
       host.remove()

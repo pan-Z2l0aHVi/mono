@@ -485,7 +485,8 @@ describe('SettingsDialog', () => {
       await nextTick()
       const dialog = dialogElement(mounted.host)
       const generalTab = dialog.querySelector(':scope > div:not([slot]) > div')
-      const firstRow = generalTab?.firstElementChild
+      expect(generalTab?.firstElementChild?.textContent?.trim()).toBe('通用')
+      const firstRow = generalTab?.querySelector(':scope > div')
       expect(firstRow?.textContent).toContain('界面语言')
 
       const select = firstRow?.querySelector<WebUiSelect>('web-ui-select[aria-label="界面语言"]')

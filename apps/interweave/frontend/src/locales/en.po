@@ -740,7 +740,7 @@ msgstr "Resume sync"
 msgid "移除同步文件夹"
 msgstr "Remove Sync Folder"
 
-#. 0: folderDisplayName(removingFolder.root_path)
+#. 0: folderDisplayName(renderedRemovingFolder.root_path)
 #: src/components/SyncFoldersSettings.vue
 msgid "移除后将停止监听「{0}」。默认保留已同步的资源，且不会删除本地文件。"
 msgstr "Removing stops watching \"{0}\". Synced resources stay in your library by default, and local files are never deleted."
@@ -1678,3 +1678,7 @@ msgstr "Auto-sync folders list"
 #: src/components/SyncFoldersSettings.vue
 msgid "同步文件夹操作"
 msgstr "Sync folder actions"
+
+#: src/components/SettingsDialog.vue
+msgid "通用"
+msgstr "General"

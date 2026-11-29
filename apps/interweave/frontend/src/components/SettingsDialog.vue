@@ -9,11 +9,12 @@ import type {
   WebUiSwitch
 } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui'
-import { lucideCircleQuestionMark, lucideRefreshCw } from '@greypan/web-ui/icons'
+import { lucideRefreshCw } from '@greypan/web-ui/icons'
 import { storeToRefs } from 'pinia'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 
 import CopyIconButton from '@/components/CopyIconButton.vue'
+import HelpTooltip from '@/components/HelpTooltip.vue'
 import SyncFoldersSettings from '@/components/SyncFoldersSettings.vue'
 import { webUiCloseLabel } from '@/i18n'
 import { createLibraryRuntime } from '@/services/library'
@@ -300,6 +301,7 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
     <div class="flex min-h-(--wui-dialog-max-height) flex-col">
       <!-- 通用：「界面语言」放在首位，其下为托盘行为与可折叠的本地 MCP 服务配置。 -->
       <div v-if="activeTab === 'general'" class="flex flex-col">
+        <p :class="settingsCaptionClass">通用</p>
         <div :class="settingsGroupClass">
           <div :class="settingsRowClass">
             <span class="text-sm text-(--wui-color-text)">界面语言</span>
@@ -331,15 +333,10 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
           <div :class="settingsRowClass">
             <div class="flex min-w-0 items-center gap-1">
               <span class="text-sm text-(--wui-color-text)">启用 MCP 服务</span>
-              <web-ui-tooltip portal content="允许外部 AI 客户端通过本地 MCP 协议连接本 APP。仅建议在受信任的环境开启">
-                <web-ui-button icon variant="ghost" size="22" aria-label="启用 MCP 服务说明">
-                  <web-ui-icon
-                    :icon="lucideCircleQuestionMark"
-                    :size="14"
-                    class="text-(--wui-color-text-tertiary,#a0a0a6)"
-                  />
-                </web-ui-button>
-              </web-ui-tooltip>
+              <HelpTooltip
+                content="允许外部 AI 客户端通过本地 MCP 协议连接本 APP。仅建议在受信任的环境开启"
+                label="启用 MCP 服务说明"
+              />
             </div>
             <web-ui-switch :checked="mcpEnabled" aria-label="启用 MCP 服务" @change="handleMCPEnabledChange" />
           </div>
