@@ -3,6 +3,7 @@ import { computed, ref, type ComputedRef, type Ref } from 'vue'
 import type { LibraryAddQueueController, LibraryBatchSettlement, LibraryBatchTask } from '@/components/library/addQueue'
 import { extractImportLinks } from '@/components/library/linkImport'
 import { restoreLibraryQueue, type LibraryRestoreQueueItem } from '@/components/library/restore'
+import { currentLocale } from '@/i18n'
 import type { LibraryQueueItem } from '@/services/library'
 
 import type {
@@ -280,7 +281,7 @@ export function createLibraryWorkflow(ports: LibraryWorkflowPorts): LibraryWorkf
     if (paths.length > IMPORT_CONFIRM_THRESHOLD) {
       const expanded = expansion.folders > 0 ? `（${expansion.folders} 个文件夹已递归展开）` : ''
       const estimate = formatBatchTimeEstimate(paths.length)
-      const estimateSuffix = estimate ? `，${estimate}` : ''
+      const estimateSuffix = estimate ? `${currentLocale.value === 'en' ? ', ' : '，'}${estimate}` : ''
       openConfirmDialog({
         title: '批量导入',
         busyTitle: '正在扫描',

@@ -29,6 +29,21 @@ import {
   type SourceAvailabilityEventDTO
 } from './types'
 
+function fileDialogTitle(kind: 'importAny' | 'importFiles' | 'importFolders' | 'replaceFile' | 'scanFolder'): string {
+  switch (kind) {
+    case 'importAny':
+      return '选择要导入的文件或文件夹'
+    case 'importFiles':
+      return '选择要导入的文件'
+    case 'importFolders':
+      return '选择要导入的文件夹'
+    case 'replaceFile':
+      return '选择替换后的文件'
+    case 'scanFolder':
+      return '选择扫描文件夹'
+  }
+}
+
 class WailsLibraryRuntime implements LibraryRuntime {
   readonly isAvailable = hasWailsRuntime()
 
@@ -147,7 +162,7 @@ class WailsLibraryRuntime implements LibraryRuntime {
       // Windows 端因 IFileOpenDialog 优先走目录模式，在 AddDialog 中拆为独立的文件/文件夹入口；
       // 无论返回文件还是目录，页面都经 ExpandImportPaths 统一展开，不依赖面板行为。
       const selected = await Dialogs.OpenFile({
-        Title: '选择要导入的文件或文件夹',
+        Title: fileDialogTitle('importAny'),
         CanChooseFiles: true,
         CanChooseDirectories: true,
         AllowsMultipleSelection: true
@@ -157,7 +172,7 @@ class WailsLibraryRuntime implements LibraryRuntime {
     },
     chooseFilesOnly: async () => {
       const selected = await Dialogs.OpenFile({
-        Title: '选择要导入的文件',
+        Title: fileDialogTitle('importFiles'),
         CanChooseFiles: true,
         CanChooseDirectories: false,
         AllowsMultipleSelection: true
@@ -167,7 +182,7 @@ class WailsLibraryRuntime implements LibraryRuntime {
     },
     chooseDirectories: async () => {
       const selected = await Dialogs.OpenFile({
-        Title: '选择要导入的文件夹',
+        Title: fileDialogTitle('importFolders'),
         CanChooseFiles: false,
         CanChooseDirectories: true,
         AllowsMultipleSelection: true
@@ -177,7 +192,7 @@ class WailsLibraryRuntime implements LibraryRuntime {
     },
     chooseFilePath: async () => {
       const selected = await Dialogs.OpenFile({
-        Title: '选择替换后的文件',
+        Title: fileDialogTitle('replaceFile'),
         CanChooseFiles: true,
         CanChooseDirectories: false,
         AllowsMultipleSelection: false
@@ -187,7 +202,7 @@ class WailsLibraryRuntime implements LibraryRuntime {
     },
     chooseDirectory: async () => {
       const selected = await Dialogs.OpenFile({
-        Title: '选择扫描文件夹',
+        Title: fileDialogTitle('scanFolder'),
         CanChooseFiles: false,
         CanChooseDirectories: true,
         AllowsMultipleSelection: false

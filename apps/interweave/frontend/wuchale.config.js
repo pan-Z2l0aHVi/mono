@@ -1,10 +1,19 @@
 import { adapter as vueAdapter } from '@greypan/wuchale-vue'
-import { defaultHeuristic, defineConfig } from 'wuchale'
+import { defineConfig } from 'wuchale'
 import { adapter as vanillaAdapter } from 'wuchale/adapter-vanilla'
 
-// 源码文案以简体中文为主，只抽取含汉字的文本，避免把 Interweave、English、CSS class、
-// MIME 类型或事件名等固定英文标识当成待翻译条目。
-const hanHeuristic = (text, file) => (/\p{Script=Han}/u.test(text.body) ? defaultHeuristic(text, file) : false)
+// 源码文案以简体中文为主：只要包含汉字且不是 console.* 调试日志，就一律视为待翻译文案，
+// 避免 defaultHeuristic 面向英文源码的规则误跳过「（…）」「https://... 或…」或原生弹窗标题等中文文案，
+// 同时过滤掉 Interweave、English、CSS class、MIME 类型、事件名等固定英文标识。
+const hanHeuristic = text => {
+  if (!/\p{Script=Han}/u.test(text.body)) return false
+  if (
+    text.path?.some(step => step?.type === 'call' && typeof step.name === 'string' && step.name.startsWith('console.'))
+  ) {
+    return false
+  }
+  return 'message'
+}
 
 export default defineConfig({
   locales: ['zh-CN', 'en'],

@@ -518,6 +518,9 @@ function onBeforeUnmountHooks() {
 
 onBeforeUnmount(onBeforeUnmountHooks)
 
+const openWithMenuLabel = computed(() => '打开方式')
+const defaultOpenWithAppLabel = computed(() => '系统默认应用')
+
 function handleOpenDefault(resource: ResourceView | null) {
   if (resource) emit('openDefault', resource)
   closeContextMenu()
@@ -761,10 +764,10 @@ function handleRenameChange(resource: ResourceView, event: WebUiEvent<WebUiEdita
       </web-ui-dropdown-item>
       <web-ui-dropdown-item v-if="contextResource?.available" submenu>
         <web-ui-icon slot="prefix" :icon="arrowUpRight" :size="14" />
-        打开方式
+        {{ openWithMenuLabel }}
         <web-ui-dropdown-item @click="handleOpenDefault(contextResource)">
           <web-ui-icon slot="prefix" :icon="lucideExternalLink" :size="14" />
-          {{ defaultOpenWithName || '系统默认应用' }}
+          {{ defaultOpenWithName || defaultOpenWithAppLabel }}
         </web-ui-dropdown-item>
         <web-ui-dropdown-item
           v-if="availableFileSource(contextResource)"
