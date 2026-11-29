@@ -1,3 +1,5 @@
+// cspell:ignore opdownload crdownload
+
 package core
 
 import (
@@ -261,20 +263,20 @@ func MatchDeletedFileExclusions(exclusions []storage.SyncExclusionModel, relPath
 
 // MatchGlob 支持 POSIX '/' 路径上的 '*', '?', '**' 通配符匹配。
 func MatchGlob(pattern, target string) bool {
-	patSegs := strings.Split(pattern, "/")
-	tgtSegs := strings.Split(target, "/")
-	return matchGlobSegments(patSegs, tgtSegs)
+	patSegments := strings.Split(pattern, "/")
+	tgtSegments := strings.Split(target, "/")
+	return matchGlobSegments(patSegments, tgtSegments)
 }
 
-func matchGlobSegments(patSegs, tgtSegs []string) bool {
+func matchGlobSegments(patSegments, tgtSegments []string) bool {
 	pi, ti := 0, 0
 	starPat, starTgt := -1, -1
-	for ti < len(tgtSegs) {
-		if pi < len(patSegs) && patSegs[pi] == "**" {
+	for ti < len(tgtSegments) {
+		if pi < len(patSegments) && patSegments[pi] == "**" {
 			starPat = pi
 			starTgt = ti
 			pi++
-		} else if pi < len(patSegs) && matchGlobSegment(patSegs[pi], tgtSegs[ti]) {
+		} else if pi < len(patSegments) && matchGlobSegment(patSegments[pi], tgtSegments[ti]) {
 			pi++
 			ti++
 		} else if starPat != -1 {
@@ -285,10 +287,10 @@ func matchGlobSegments(patSegs, tgtSegs []string) bool {
 			return false
 		}
 	}
-	for pi < len(patSegs) && patSegs[pi] == "**" {
+	for pi < len(patSegments) && patSegments[pi] == "**" {
 		pi++
 	}
-	return pi == len(patSegs)
+	return pi == len(patSegments)
 }
 
 func matchGlobSegment(pattern, segment string) bool {
