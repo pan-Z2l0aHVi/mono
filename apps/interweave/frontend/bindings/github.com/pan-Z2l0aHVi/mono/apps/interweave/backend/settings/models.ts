@@ -68,6 +68,60 @@ export enum Locale {
 };
 
 /**
+ * MCPState 是 MCP 服务运行态的封闭枚举。
+ */
+export enum MCPState {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    MCPStateStopped = "stopped",
+    MCPStateRunning = "running",
+    MCPStateError = "error",
+};
+
+/**
+ * MCPStatus 是面向前端与事件的 MCP 易失运行态只读快照（与持久化 Settings 解耦）。
+ */
+export class MCPStatus {
+    "state": MCPState;
+    "listenAddr": string;
+    "desiredPort": number;
+    "lastError": string;
+    "updatedAt": string;
+
+    /** Creates a new MCPStatus instance. */
+    constructor($$source: Partial<MCPStatus> = {}) {
+        if (!("state" in $$source)) {
+            this["state"] = MCPState.$zero;
+        }
+        if (!("listenAddr" in $$source)) {
+            this["listenAddr"] = "";
+        }
+        if (!("desiredPort" in $$source)) {
+            this["desiredPort"] = 0;
+        }
+        if (!("lastError" in $$source)) {
+            this["lastError"] = "";
+        }
+        if (!("updatedAt" in $$source)) {
+            this["updatedAt"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new MCPStatus instance from a string or object.
+     */
+    static createFrom($$source: any = {}): MCPStatus {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new MCPStatus($$parsedSource as Partial<MCPStatus>);
+    }
+}
+
+/**
  * ResolvedLocale 是 Go 侧按系统语言解析后的实际生效语种。
  */
 export enum ResolvedLocale {
@@ -93,6 +147,8 @@ export class SettingsPatch {
     "reducedMotion": boolean | null;
     "minimizeToTrayOnClose": boolean | null;
     "zoom": number | null;
+    "mcpEnabled": boolean | null;
+    "mcpPort": number | null;
 
     /** Creates a new SettingsPatch instance. */
     constructor($$source: Partial<SettingsPatch> = {}) {
@@ -113,6 +169,12 @@ export class SettingsPatch {
         }
         if (!("zoom" in $$source)) {
             this["zoom"] = null;
+        }
+        if (!("mcpEnabled" in $$source)) {
+            this["mcpEnabled"] = null;
+        }
+        if (!("mcpPort" in $$source)) {
+            this["mcpPort"] = null;
         }
 
         Object.assign(this, $$source);
@@ -143,6 +205,12 @@ export class Snapshot {
      * Zoom 是界面缩放百分比，取值来自 ZoomPresets。
      */
     "zoom": number;
+
+    /**
+     * MCPEnabled 与 MCPPort 是 MCP 服务的持久化配置（运行态由 GetMCPStatus 独立暴露）。
+     */
+    "mcpEnabled": boolean;
+    "mcpPort": number;
 
     /**
      * Warnings 是启动期累积、尚未送达界面的一次性提示（设置文件损坏、字段被修正等）。
@@ -181,6 +249,12 @@ export class Snapshot {
         if (!("zoom" in $$source)) {
             this["zoom"] = 0;
         }
+        if (!("mcpEnabled" in $$source)) {
+            this["mcpEnabled"] = false;
+        }
+        if (!("mcpPort" in $$source)) {
+            this["mcpPort"] = 0;
+        }
         if (!("warnings" in $$source)) {
             this["warnings"] = [];
         }
@@ -204,26 +278,26 @@ export class Snapshot {
      * Creates a new Snapshot instance from a string or object.
      */
     static createFrom($$source: any = {}): Snapshot {
-        const $$createField7_0 = $$createType0;
-        const $$createField8_0 = $$createType2;
-        const $$createField9_0 = $$createType3;
-        const $$createField10_0 = $$createType4;
-        const $$createField11_0 = $$createType6;
+        const $$createField9_0 = $$createType0;
+        const $$createField10_0 = $$createType2;
+        const $$createField11_0 = $$createType3;
+        const $$createField12_0 = $$createType4;
+        const $$createField13_0 = $$createType6;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("warnings" in $$parsedSource) {
-            $$parsedSource["warnings"] = $$createField7_0($$parsedSource["warnings"]);
+            $$parsedSource["warnings"] = $$createField9_0($$parsedSource["warnings"]);
         }
         if ("presets" in $$parsedSource) {
-            $$parsedSource["presets"] = $$createField8_0($$parsedSource["presets"]);
+            $$parsedSource["presets"] = $$createField10_0($$parsedSource["presets"]);
         }
         if ("appearances" in $$parsedSource) {
-            $$parsedSource["appearances"] = $$createField9_0($$parsedSource["appearances"]);
+            $$parsedSource["appearances"] = $$createField11_0($$parsedSource["appearances"]);
         }
         if ("locales" in $$parsedSource) {
-            $$parsedSource["locales"] = $$createField10_0($$parsedSource["locales"]);
+            $$parsedSource["locales"] = $$createField12_0($$parsedSource["locales"]);
         }
         if ("zoomPresets" in $$parsedSource) {
-            $$parsedSource["zoomPresets"] = $$createField11_0($$parsedSource["zoomPresets"]);
+            $$parsedSource["zoomPresets"] = $$createField13_0($$parsedSource["zoomPresets"]);
         }
         return new Snapshot($$parsedSource as Partial<Snapshot>);
     }

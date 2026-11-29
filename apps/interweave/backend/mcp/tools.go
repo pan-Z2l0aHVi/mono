@@ -1,0 +1,401 @@
+package mcp
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/url"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/core"
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
+)
+
+const (
+	toolCallTimeout        = 10 * time.Second
+	maxNotePreviewRunes    = 200
+	maxDetailNoteBytes     = 32 << 10 // 32 KiB
+	maxLocationMatchResult = 100
+)
+
+type toolErrorPayload struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+func boolPtr(v bool) *bool { return &v }
+
+func readOnlyAnnotations(title string) *sdkmcp.ToolAnnotations {
+	return &sdkmcp.ToolAnnotations{
+		Title:          title,
+		ReadOnlyHint:   true,
+		IdempotentHint: true,
+		OpenWorldHint:  boolPtr(false),
+	}
+}
+
+func registerLibraryReadTools(srv *sdkmcp.Server, lib LibraryReader, logf func(format string, args ...any)) {
+	sdkmcp.AddTool(srv, &sdkmcp.Tool{
+		Name:        "library_search_resources",
+		Description: "Search and filter resources in the local Interweave library with pagination. Returns lightweight summaries; call library_get_resource for full sources and notes.",
+		Annotations: readOnlyAnnotations("Search Library Resources"),
+	}, func(ctx context.Context, _ *sdkmcp.CallToolRequest, in SearchResourcesInput) (*sdkmcp.CallToolResult, SearchResourcesOutput, error) {
+		callCtx, cancel := context.WithTimeout(ctx, toolCallTimeout)
+		defer cancel()
+
+		res, err := lib.SearchResources(callCtx, core.SearchResourcesQuery{
+			Query:      in.Query,
+			Tags:       in.Tags,
+			SourceType: storage.SourceType(strings.TrimSpace(in.SourceType)),
+			Available:  in.Available,
+			SortBy:     in.SortBy,
+			SortOrder:  in.SortOrder,
+			Limit:      in.Limit,
+			Offset:     in.Offset,
+		})
+		if err != nil {
+			return mapToolError[SearchResourcesOutput](err, logf)
+		}
+
+		items := make([]ResourceSummaryDTO, len(res.Items))
+		for i, v := range res.Items {
+			items[i] = toResourceSummaryDTO(v)
+		}
+		return nil, SearchResourcesOutput{Items: items, Total: res.Total}, nil
+	})
+
+	sdkmcp.AddTool(srv, &sdkmcp.Tool{
+		Name:        "library_get_resource",
+		Description: "Get full metadata, sources, and semantic tags of a single resource by ID. Does not read external file or webpage contents.",
+		Annotations: readOnlyAnnotations("Get Resource Detail"),
+	}, func(ctx context.Context, _ *sdkmcp.CallToolRequest, in GetResourceInput) (*sdkmcp.CallToolResult, ResourceDetailDTO, error) {
+		if strings.TrimSpace(in.ID) == "" {
+			return toolErrorResult[ResourceDetailDTO]("invalid_argument", "id is required"), ResourceDetailDTO{}, nil
+		}
+		callCtx, cancel := context.WithTimeout(ctx, toolCallTimeout)
+		defer cancel()
+
+		view, err := lib.GetResource(callCtx, strings.TrimSpace(in.ID))
+		if err != nil {
+			return mapToolError[ResourceDetailDTO](err, logf)
+		}
+		return nil, toResourceDetailDTO(*view), nil
+	})
+
+	sdkmcp.AddTool(srv, &sdkmcp.Tool{
+		Name:        "library_find_by_location",
+		Description: "Find existing resources matching an exact local file path or http/https URL using Interweave's cross-platform normalization.",
+		Annotations: readOnlyAnnotations("Find Resource by Location"),
+	}, func(ctx context.Context, _ *sdkmcp.CallToolRequest, in FindByLocationInput) (*sdkmcp.CallToolResult, FindByLocationOutput, error) {
+		srcType := storage.SourceType(strings.TrimSpace(in.SourceType))
+		if srcType != storage.SourceTypeFile && srcType != storage.SourceTypeURL {
+			return toolErrorResult[FindByLocationOutput]("invalid_argument", "sourceType must be 'file' or 'url'"), FindByLocationOutput{}, nil
+		}
+		if strings.TrimSpace(in.Location) == "" {
+			return toolErrorResult[FindByLocationOutput]("invalid_argument", "location is required"), FindByLocationOutput{}, nil
+		}
+		callCtx, cancel := context.WithTimeout(ctx, toolCallTimeout)
+		defer cancel()
+
+		matches, err := lib.FindResourceLocationMatches(callCtx, in.Location, srcType)
+		if err != nil {
+			return mapToolError[FindByLocationOutput](err, logf)
+		}
+		truncated := false
+		if len(matches) > maxLocationMatchResult {
+			truncated = true
+			matches = matches[:maxLocationMatchResult]
+		}
+		out := make([]LocationMatchDTO, len(matches))
+		for i, m := range matches {
+			loc := m.Location
+			if srcType == storage.SourceTypeURL {
+				loc = redactURLUserinfo(loc)
+			}
+			out[i] = LocationMatchDTO{
+				ResourceID: m.ResourceID,
+				Title:      m.Title,
+				Location:   loc,
+			}
+		}
+		return nil, FindByLocationOutput{Matches: out, Truncated: truncated}, nil
+	})
+
+	sdkmcp.AddTool(srv, &sdkmcp.Tool{
+		Name:        "library_list_tags",
+		Description: "List semantic tags with associated resource counts, ordered by usage descending, with optional prefix filter and pagination.",
+		Annotations: readOnlyAnnotations("List Semantic Tags"),
+	}, func(ctx context.Context, _ *sdkmcp.CallToolRequest, in ListTagsInput) (*sdkmcp.CallToolResult, ListTagsOutput, error) {
+		callCtx, cancel := context.WithTimeout(ctx, toolCallTimeout)
+		defer cancel()
+
+		res, err := lib.ListTags(callCtx, core.ListTagsQuery{
+			Prefix: in.Prefix,
+			Limit:  in.Limit,
+			Offset: in.Offset,
+		})
+		if err != nil {
+			return mapToolError[ListTagsOutput](err, logf)
+		}
+		items := make([]TagWithCountDTO, len(res.Items))
+		for i, item := range res.Items {
+			items[i] = TagWithCountDTO{
+				ID:            item.Tag.ID,
+				Name:          item.Tag.Name,
+				Color:         string(item.Tag.Color),
+				ResourceCount: item.ResourceCount,
+				CreatedAt:     item.Tag.CreatedAt,
+			}
+		}
+		return nil, ListTagsOutput{Items: items, Total: res.Total}, nil
+	})
+
+	sdkmcp.AddTool(srv, &sdkmcp.Tool{
+		Name:        "library_get_global_map",
+		Description: "Get a bounded global semantic tag co-occurrence graph (nodes, edges, and unconnected resource count). Guarantees zero dangling edges.",
+		Annotations: readOnlyAnnotations("Get Global Semantic Map"),
+	}, func(ctx context.Context, _ *sdkmcp.CallToolRequest, in GetGlobalMapInput) (*sdkmcp.CallToolResult, GetGlobalMapOutput, error) {
+		callCtx, cancel := context.WithTimeout(ctx, toolCallTimeout)
+		defer cancel()
+
+		gm, err := lib.GetGlobalMapBounded(callCtx, core.GlobalMapOptions{
+			MaxNodes: in.MaxNodes,
+			MaxEdges: in.MaxEdges,
+		})
+		if err != nil {
+			return mapToolError[GetGlobalMapOutput](err, logf)
+		}
+		nodes := make([]MapNodeDTO, len(gm.TagNodes))
+		for i, n := range gm.TagNodes {
+			nodes[i] = MapNodeDTO{
+				TagID:         n.TagID,
+				Name:          n.Name,
+				ResourceCount: n.ResourceCount,
+			}
+		}
+		edges := make([]MapEdgeDTO, len(gm.TagEdges))
+		for i, e := range gm.TagEdges {
+			edges[i] = MapEdgeDTO{
+				SourceTagID: e.SourceTagID,
+				TargetTagID: e.TargetTagID,
+				Weight:      e.Weight,
+			}
+		}
+		return nil, GetGlobalMapOutput{
+			TagNodes:           nodes,
+			TagEdges:           edges,
+			UnconnectedCount:   gm.UnconnectedCount,
+			TotalResourceCount: gm.TotalResourceCount,
+			Truncated:          gm.Truncated,
+		}, nil
+	})
+
+	sdkmcp.AddTool(srv, &sdkmcp.Tool{
+		Name:        "library_get_local_map",
+		Description: "Get a bounded local neighborhood graph around a single semantic tag, including co-occurring tags and associated resource summaries.",
+		Annotations: readOnlyAnnotations("Get Local Semantic Map"),
+	}, func(ctx context.Context, _ *sdkmcp.CallToolRequest, in GetLocalMapInput) (*sdkmcp.CallToolResult, GetLocalMapOutput, error) {
+		if strings.TrimSpace(in.TagID) == "" {
+			return toolErrorResult[GetLocalMapOutput]("invalid_argument", "tagId is required"), GetLocalMapOutput{}, nil
+		}
+		callCtx, cancel := context.WithTimeout(ctx, toolCallTimeout)
+		defer cancel()
+
+		lm, err := lib.GetLocalMapBounded(callCtx, strings.TrimSpace(in.TagID), core.LocalMapOptions{
+			MaxNodes:     in.MaxNodes,
+			MaxResources: in.MaxResources,
+		})
+		if err != nil {
+			return mapToolError[GetLocalMapOutput](err, logf)
+		}
+		resources := make([]ResourceSummaryDTO, len(lm.Resources))
+		for i, v := range lm.Resources {
+			resources[i] = toResourceSummaryDTO(v)
+		}
+		cooccurring := make([]MapNodeDTO, len(lm.CooccurringTags))
+		for i, n := range lm.CooccurringTags {
+			cooccurring[i] = MapNodeDTO{
+				TagID:         n.TagID,
+				Name:          n.Name,
+				ResourceCount: n.ResourceCount,
+			}
+		}
+		return nil, GetLocalMapOutput{
+			FocusedTag: TagDTO{
+				ID:        lm.FocusedTag.ID,
+				Name:      lm.FocusedTag.Name,
+				Color:     string(lm.FocusedTag.Color),
+				CreatedAt: lm.FocusedTag.CreatedAt,
+			},
+			Resources:       resources,
+			CooccurringTags: cooccurring,
+			Truncated:       lm.Truncated,
+		}, nil
+	})
+}
+
+func registerSettingsReadTools(srv *sdkmcp.Server, readSettings SettingsReader) {
+	if readSettings == nil {
+		return
+	}
+	sdkmcp.AddTool(srv, &sdkmcp.Tool{
+		Name:        "settings_get",
+		Description: "Get non-sensitive UI preference settings of the running Interweave application (locale, appearance, accent, reducedMotion, zoom).",
+		Annotations: readOnlyAnnotations("Get UI Settings"),
+	}, func(_ context.Context, _ *sdkmcp.CallToolRequest, _ SettingsGetInput) (*sdkmcp.CallToolResult, SettingsSnapshot, error) {
+		snap := readSettings()
+		return nil, SettingsSnapshot{
+			Locale:        snap.Locale,
+			Appearance:    snap.Appearance,
+			Accent:        snap.Accent,
+			ReducedMotion: snap.ReducedMotion,
+			Zoom:          snap.Zoom,
+		}, nil
+	})
+}
+
+func toResourceSummaryDTO(view core.ResourceView) ResourceSummaryDTO {
+	tags := make([]string, len(view.Tags))
+	for i, t := range view.Tags {
+		tags[i] = t.Name
+	}
+	prefType := ""
+	prefLoc := ""
+	avail := false
+	for _, s := range view.Sources {
+		if s.IsPreferred {
+			prefType = string(s.Type)
+			prefLoc = s.Location
+			if s.Type == storage.SourceTypeURL {
+				prefLoc = redactURLUserinfo(prefLoc)
+			}
+			avail = s.Available
+			break
+		}
+	}
+	return ResourceSummaryDTO{
+		ID:                  view.Resource.ID,
+		Title:               view.Resource.Title,
+		NotePreview:         truncateRunes(view.Resource.Note, maxNotePreviewRunes),
+		Kind:                string(view.Kind),
+		SourceCount:         len(view.Sources),
+		PreferredSourceType: prefType,
+		PreferredLocation:   prefLoc,
+		Available:           avail,
+		Tags:                tags,
+		CreatedAt:           view.Resource.CreatedAt,
+		UpdatedAt:           view.Resource.UpdatedAt,
+	}
+}
+
+func toResourceDetailDTO(view core.ResourceView) ResourceDetailDTO {
+	sources := make([]SourceDTO, len(view.Sources))
+	for i, s := range view.Sources {
+		loc := s.Location
+		if s.Type == storage.SourceTypeURL {
+			loc = redactURLUserinfo(loc)
+		}
+		sources[i] = SourceDTO{
+			ID:          s.ID,
+			Type:        string(s.Type),
+			Location:    loc,
+			Available:   s.Available,
+			IsPreferred: s.IsPreferred,
+			OrderIndex:  s.OrderIndex,
+			CreatedAt:   s.CreatedAt,
+			UpdatedAt:   s.UpdatedAt,
+		}
+	}
+	tags := make([]TagDTO, len(view.Tags))
+	for i, t := range view.Tags {
+		tags[i] = TagDTO{
+			ID:        t.ID,
+			Name:      t.Name,
+			Color:     string(t.Color),
+			CreatedAt: t.CreatedAt,
+		}
+	}
+	note, truncated := truncateUTF8Bytes(view.Resource.Note, maxDetailNoteBytes)
+	return ResourceDetailDTO{
+		ID:            view.Resource.ID,
+		Title:         view.Resource.Title,
+		Note:          note,
+		NoteTruncated: truncated,
+		Kind:          string(view.Kind),
+		SizeBytes:     view.SizeBytes,
+		Sources:       sources,
+		Tags:          tags,
+		CreatedAt:     view.Resource.CreatedAt,
+		UpdatedAt:     view.Resource.UpdatedAt,
+	}
+}
+
+func truncateRunes(s string, maxRunes int) string {
+	if utf8.RuneCountInString(s) <= maxRunes {
+		return s
+	}
+	runes := []rune(s)
+	return string(runes[:maxRunes]) + "…"
+}
+
+func truncateUTF8Bytes(s string, maxBytes int) (string, bool) {
+	if len(s) <= maxBytes {
+		return s, false
+	}
+	end := maxBytes
+	for end > 0 && !utf8.RuneStart(s[end]) {
+		end--
+	}
+	return s[:end], true
+}
+
+// redactURLUserinfo 剥离 URL 中可能嵌入的 user:pass@ 凭据，防止通过 MCP 泄露。
+func redactURLUserinfo(raw string) string {
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed.User == nil {
+		return raw
+	}
+	parsed.User = nil
+	return parsed.String()
+}
+
+func mapToolError[Out any](err error, logf func(format string, args ...any)) (*sdkmcp.CallToolResult, Out, error) {
+	var zero Out
+	switch {
+	case errors.Is(err, core.ErrResourceNotFound), errors.Is(err, core.ErrTagNotFound), errors.Is(err, core.ErrSourceNotFound):
+		return toolErrorResult[Out]("not_found", "requested entity not found"), zero, nil
+	case errors.Is(err, core.ErrInvalidQuery):
+		return toolErrorResult[Out]("invalid_argument", err.Error()), zero, nil
+	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, context.Canceled):
+		return toolErrorResult[Out]("timeout", "request timed out or was cancelled"), zero, nil
+	case isSQLiteBusyError(err):
+		return toolErrorResult[Out]("overloaded", "database is temporarily busy; retry shortly"), zero, nil
+	default:
+		if logf != nil {
+			logf("interweave: mcp tool internal error: %v", err)
+		}
+		return toolErrorResult[Out]("internal_error", "internal error"), zero, nil
+	}
+}
+
+func isSQLiteBusyError(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := strings.ToUpper(err.Error())
+	return strings.Contains(msg, "SQLITE_BUSY") || strings.Contains(msg, "DATABASE IS LOCKED")
+}
+
+func toolErrorResult[Out any](code string, message string) *sdkmcp.CallToolResult {
+	encoded, _ := json.Marshal(toolErrorPayload{Code: code, Message: message})
+	return &sdkmcp.CallToolResult{
+		IsError: true,
+		Content: []sdkmcp.Content{
+			&sdkmcp.TextContent{Text: string(encoded)},
+		},
+	}
+}

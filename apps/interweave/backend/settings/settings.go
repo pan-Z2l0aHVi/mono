@@ -291,6 +291,10 @@ type Settings struct {
 	MinimizeToTrayOnClose bool       `json:"minimizeToTrayOnClose"`
 	// Zoom 是界面缩放的百分比，只能取 zoomPresets 里的值。
 	Zoom int `json:"zoom"`
+	// MCPEnabled 控制是否启用本机内嵌 MCP Streamable HTTP 服务，默认关闭。
+	MCPEnabled bool `json:"mcpEnabled"`
+	// MCPPort 是本机 MCP 服务监听端口（1024–65535），dev 与 prod 默认端口错开。
+	MCPPort int `json:"mcpPort"`
 }
 
 // Defaults 返回首次启动（或设置损坏）时的取值。
@@ -300,6 +304,8 @@ func Defaults() Settings {
 		Appearance: AppearanceSystem,
 		Accent:     defaultAccent,
 		Zoom:       defaultZoom,
+		MCPEnabled: false,
+		MCPPort:    defaultMCPPort,
 	}
 }
 
@@ -333,6 +339,13 @@ func (s Settings) normalize() (Settings, i18n.Locale, []string) {
 	} else if !isZoomPreset(s.Zoom) {
 		warnings = append(warnings, i18n.Tf(resolved, i18n.KeySettingsWarnZoom, s.Zoom, defaultZoom))
 		s.Zoom = defaultZoom
+	}
+	// 0 是旧版设置文件缺少 mcpPort 键时的零值：静默补齐为当前构建默认端口，不报警告。
+	if s.MCPPort == 0 {
+		s.MCPPort = defaultMCPPort
+	} else if !IsValidMCPPort(s.MCPPort) {
+		warnings = append(warnings, i18n.Tf(resolved, i18n.KeySettingsWarnMCPPort, s.MCPPort, defaultMCPPort))
+		s.MCPPort = defaultMCPPort
 	}
 	return s, resolved, warnings
 }

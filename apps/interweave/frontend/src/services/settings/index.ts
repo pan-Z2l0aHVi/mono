@@ -3,6 +3,7 @@ import { Events } from '@wailsio/runtime'
 import { SettingsChanged } from '../../../bindings/events'
 import type {
   AccentPreset as AccentPresetDTO,
+  MCPStatus as MCPStatusDTO,
   Snapshot as SnapshotDTO,
   ZoomPreset as ZoomPresetDTO
 } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/settings'
@@ -28,6 +29,14 @@ export type AccentPreset = AccentPresetDTO
 
 /** 界面缩放的档位：`value` 是百分比，`label` 是设置里的刻度文案。 */
 export type ZoomPreset = ZoomPresetDTO
+
+export type MCPState = 'stopped' | 'running' | 'error'
+
+export interface MCPStatus extends Omit<MCPStatusDTO, 'state'> {
+  state: MCPState
+}
+
+const MCP_STATUS_CHANGED_EVENT = 'mcp:status-changed'
 
 /** 与 Go 侧 settings.Snapshot 对齐；appearance 与 locale 收窄成字面量联合。 */
 export interface Snapshot extends Omit<
@@ -63,6 +72,8 @@ export const PLACEHOLDER_SNAPSHOT: Snapshot = {
   reducedMotion: false,
   minimizeToTrayOnClose: false,
   zoom: 100,
+  mcpEnabled: false,
+  mcpPort: 38416,
   warnings: [],
   presets: [
     { value: '#0071e3', label: '蓝', onAccent: '#ffffff' },
@@ -90,6 +101,8 @@ export interface SettingsPatchInput {
   reducedMotion?: boolean
   minimizeToTrayOnClose?: boolean
   zoom?: number
+  mcpEnabled?: boolean
+  mcpPort?: number
 }
 
 export interface SettingsRuntime {
@@ -98,6 +111,9 @@ export interface SettingsRuntime {
   update(patch: SettingsPatchInput): Promise<Snapshot>
   /** 订阅变更推送；返回 unsubscribe。 */
   onChanged(listener: (snapshot: Snapshot) => void): () => void
+  getMCPStatus(): Promise<MCPStatus>
+  retryMCP(): Promise<void>
+  onMCPStatusChanged(listener: (status: MCPStatus) => void): () => void
 }
 
 /**
@@ -121,6 +137,8 @@ function toSnapshot(value: SnapshotDTO): Snapshot {
     reducedMotion: value.reducedMotion,
     minimizeToTrayOnClose: value.minimizeToTrayOnClose,
     zoom: value.zoom,
+    mcpEnabled: value.mcpEnabled ?? false,
+    mcpPort: value.mcpPort ?? 38416,
     warnings: value.warnings ?? [],
     presets: value.presets,
     appearances: (value.appearances ?? []).map(asAppearance).filter((item): item is Appearance => item !== null),
@@ -156,7 +174,9 @@ class WailsSettingsRuntime implements SettingsRuntime {
         accent: patch.accent ?? null,
         reducedMotion: patch.reducedMotion ?? null,
         minimizeToTrayOnClose: patch.minimizeToTrayOnClose ?? null,
-        zoom: patch.zoom ?? null
+        zoom: patch.zoom ?? null,
+        mcpEnabled: patch.mcpEnabled ?? null,
+        mcpPort: patch.mcpPort ?? null
       })
     )
   }
@@ -164,6 +184,20 @@ class WailsSettingsRuntime implements SettingsRuntime {
   onChanged(listener: (snapshot: Snapshot) => void): () => void {
     return Events.On(SettingsChanged, event => {
       if (isSnapshot(event.data)) listener(toSnapshot(event.data))
+    })
+  }
+
+  async getMCPStatus(): Promise<MCPStatus> {
+    return toMCPStatus(await SettingsService.GetMCPStatus())
+  }
+
+  async retryMCP(): Promise<void> {
+    await SettingsService.RetryMCP()
+  }
+
+  onMCPStatusChanged(listener: (status: MCPStatus) => void): () => void {
+    return Events.On(MCP_STATUS_CHANGED_EVENT, event => {
+      if (isMCPStatus(event.data)) listener(toMCPStatus(event.data))
     })
   }
 }
@@ -188,7 +222,9 @@ class PreviewSettingsRuntime implements SettingsRuntime {
       ...(patch.accent === undefined ? {} : { accent: patch.accent }),
       ...(patch.reducedMotion === undefined ? {} : { reducedMotion: patch.reducedMotion }),
       ...(patch.minimizeToTrayOnClose === undefined ? {} : { minimizeToTrayOnClose: patch.minimizeToTrayOnClose }),
-      ...(patch.zoom === undefined ? {} : { zoom: patch.zoom })
+      ...(patch.zoom === undefined ? {} : { zoom: patch.zoom }),
+      ...(patch.mcpEnabled === undefined ? {} : { mcpEnabled: patch.mcpEnabled }),
+      ...(patch.mcpPort === undefined ? {} : { mcpPort: patch.mcpPort })
     }
     for (const listener of this.listeners) listener(this.snapshot)
     return this.snapshot
@@ -198,6 +234,42 @@ class PreviewSettingsRuntime implements SettingsRuntime {
     this.listeners.add(listener)
     return () => this.listeners.delete(listener)
   }
+
+  async getMCPStatus(): Promise<MCPStatus> {
+    return {
+      state: 'stopped',
+      listenAddr: '',
+      desiredPort: this.snapshot.mcpPort,
+      lastError: '',
+      updatedAt: ''
+    }
+  }
+
+  async retryMCP(): Promise<void> {}
+
+  onMCPStatusChanged(_listener: (status: MCPStatus) => void): () => void {
+    return () => {}
+  }
+}
+
+function asMCPState(value: unknown): MCPState {
+  return value === 'running' || value === 'error' ? value : 'stopped'
+}
+
+function toMCPStatus(value: MCPStatusDTO): MCPStatus {
+  return {
+    state: asMCPState(value.state),
+    listenAddr: value.listenAddr ?? '',
+    desiredPort: value.desiredPort ?? 0,
+    lastError: value.lastError ?? '',
+    updatedAt: value.updatedAt ?? ''
+  }
+}
+
+function isMCPStatus(value: unknown): value is MCPStatusDTO {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
+  const status = value as Record<string, unknown>
+  return typeof status.state === 'string'
 }
 
 /** 快照守卫：推送载荷不可信，字段类型不对就整条丢弃。 */

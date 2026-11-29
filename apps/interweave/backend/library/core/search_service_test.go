@@ -1,0 +1,205 @@
+package core_test
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/core"
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/remote"
+)
+
+func TestSearchResourcesFiltersPaginationAndLikeEscape(t *testing.T) {
+	ctx := context.Background()
+	db, cleanup := setupTestDB(t)
+	defer cleanup()
+	lib := core.NewLibrary(db, remote.NewFetcher())
+
+	tmpDir := t.TempDir()
+	f1 := filepath.Join(tmpDir, "100%_report.txt")
+	f2 := filepath.Join(tmpDir, "notes_alpha.txt")
+	if err := os.WriteFile(f1, []byte("hello"), 0o644); err != nil {
+		t.Fatalf("write f1: %v", err)
+	}
+	if err := os.WriteFile(f2, []byte("world"), 0o644); err != nil {
+		t.Fatalf("write f2: %v", err)
+	}
+
+	r1, err := lib.CreateResource(ctx, core.CreateResourceInput{
+		InitialTitle: "100% Architecture",
+		Kind:         storage.SourceTypeFile,
+		Location:     f1,
+		Tags:         []string{"go", "mcp"},
+	})
+	if err != nil {
+		t.Fatalf("create r1: %v", err)
+	}
+	if _, err := lib.UpdateResourceNote(ctx, r1.Resource.ID, "core design note"); err != nil {
+		t.Fatalf("update r1 note: %v", err)
+	}
+
+	r2, err := lib.CreateResource(ctx, core.CreateResourceInput{
+		InitialTitle: "Notes Beta",
+		Kind:         storage.SourceTypeFile,
+		Location:     f2,
+		Tags:         []string{"go"},
+	})
+	if err != nil {
+		t.Fatalf("create r2: %v", err)
+	}
+	if _, err := lib.UpdateResourceNote(ctx, r2.Resource.ID, "another memo"); err != nil {
+		t.Fatalf("update r2 note: %v", err)
+	}
+	if err := os.Remove(f2); err != nil {
+		t.Fatalf("remove f2: %v", err)
+	}
+	if _, err := lib.ApplyFileAvailability(ctx, r2.Sources[0].ID, false); err != nil {
+		t.Fatalf("mark r2 unavailable: %v", err)
+	}
+
+	// 1. LIKE 通配符转义：查询 "100%" 只命中 r1，不误命中全部资源
+	res, err := lib.SearchResources(ctx, core.SearchResourcesQuery{Query: "100%"})
+	if err != nil {
+		t.Fatalf("search 100%%: %v", err)
+	}
+	if res.Total != 1 || len(res.Items) != 1 || res.Items[0].Resource.ID != r1.Resource.ID {
+		t.Fatalf("expected only r1 for 100%%, got total=%d items=%d", res.Total, len(res.Items))
+	}
+
+	// 2. 多标签 AND 过滤
+	res, err = lib.SearchResources(ctx, core.SearchResourcesQuery{Tags: []string{"  go ", "mcp"}})
+	if err != nil {
+		t.Fatalf("search tags: %v", err)
+	}
+	if res.Total != 1 || res.Items[0].Resource.ID != r1.Resource.ID {
+		t.Fatalf("expected only r1 for [go, mcp], got total=%d", res.Total)
+	}
+
+	// 3. 可用性过滤
+	availFalse := false
+	res, err = lib.SearchResources(ctx, core.SearchResourcesQuery{Available: &availFalse})
+	if err != nil {
+		t.Fatalf("search available=false: %v", err)
+	}
+	if res.Total != 1 || res.Items[0].Resource.ID != r2.Resource.ID {
+		t.Fatalf("expected only r2 for available=false, got total=%d", res.Total)
+	}
+
+	// 4. 分页 + title 升序
+	res, err = lib.SearchResources(ctx, core.SearchResourcesQuery{
+		SortBy:    "title",
+		SortOrder: "asc",
+		Limit:     1,
+		Offset:    1,
+	})
+	if err != nil {
+		t.Fatalf("search paged: %v", err)
+	}
+	if res.Total != 2 || len(res.Items) != 1 || res.Items[0].Resource.ID != r2.Resource.ID {
+		t.Fatalf("expected r2 on page 2, got total=%d items=%v", res.Total, res.Items)
+	}
+
+	// 5. 非法参数拒绝
+	if _, err := lib.SearchResources(ctx, core.SearchResourcesQuery{Limit: -1}); !errors.Is(err, core.ErrInvalidQuery) {
+		t.Fatalf("expected ErrInvalidQuery for negative limit, got %v", err)
+	}
+	if _, err := lib.SearchResources(ctx, core.SearchResourcesQuery{Query: strings.Repeat("a", core.MaxQueryTextRunes+1)}); !errors.Is(err, core.ErrInvalidQuery) {
+		t.Fatalf("expected ErrInvalidQuery for overlong query, got %v", err)
+	}
+}
+
+func TestListTagsAndBoundedMapsZeroDanglingEdges(t *testing.T) {
+	ctx := context.Background()
+	db, cleanup := setupTestDB(t)
+	defer cleanup()
+	lib := core.NewLibrary(db, remote.NewFetcher())
+
+	tmpDir := t.TempDir()
+	makeFile := func(name string) string {
+		p := filepath.Join(tmpDir, name)
+		if err := os.WriteFile(p, []byte(name), 0o644); err != nil {
+			t.Fatalf("write %s: %v", name, err)
+		}
+		return p
+	}
+
+	// 构造 3 个标签：alpha(3), beta(2), gamma(1)，形成三角形共现边
+	_, err := lib.CreateResource(ctx, core.CreateResourceInput{
+		InitialTitle: "R1", Kind: storage.SourceTypeFile, Location: makeFile("1.txt"),
+		Tags: []string{"alpha", "beta", "gamma"},
+	})
+	if err != nil {
+		t.Fatalf("create R1: %v", err)
+	}
+	_, err = lib.CreateResource(ctx, core.CreateResourceInput{
+		InitialTitle: "R2", Kind: storage.SourceTypeFile, Location: makeFile("2.txt"),
+		Tags: []string{"alpha", "beta"},
+	})
+	if err != nil {
+		t.Fatalf("create R2: %v", err)
+	}
+	_, err = lib.CreateResource(ctx, core.CreateResourceInput{
+		InitialTitle: "R3", Kind: storage.SourceTypeFile, Location: makeFile("3.txt"),
+		Tags: []string{"alpha"},
+	})
+	if err != nil {
+		t.Fatalf("create R3: %v", err)
+	}
+
+	// ListTags: 按引用数降序排列
+	tagsRes, err := lib.ListTags(ctx, core.ListTagsQuery{Limit: 10})
+	if err != nil {
+		t.Fatalf("ListTags: %v", err)
+	}
+	if tagsRes.Total != 3 || len(tagsRes.Items) != 3 {
+		t.Fatalf("expected 3 tags, got total=%d len=%d", tagsRes.Total, len(tagsRes.Items))
+	}
+	if tagsRes.Items[0].Tag.Name != "alpha" || tagsRes.Items[0].ResourceCount != 3 {
+		t.Fatalf("expected alpha(3) first, got %+v", tagsRes.Items[0])
+	}
+	if tagsRes.Items[1].Tag.Name != "beta" || tagsRes.Items[1].ResourceCount != 2 {
+		t.Fatalf("expected beta(2) second, got %+v", tagsRes.Items[1])
+	}
+
+	alphaID := tagsRes.Items[0].Tag.ID
+
+	// GetGlobalMapBounded: maxNodes=2 只保留 alpha, beta -> gamma 被裁，必须零悬空边
+	gm, err := lib.GetGlobalMapBounded(ctx, core.GlobalMapOptions{MaxNodes: 2, MaxEdges: 10})
+	if err != nil {
+		t.Fatalf("GetGlobalMapBounded: %v", err)
+	}
+	if !gm.Truncated {
+		t.Fatalf("expected Truncated=true when 3 nodes capped to 2")
+	}
+	if len(gm.TagNodes) != 2 {
+		t.Fatalf("expected 2 nodes, got %d", len(gm.TagNodes))
+	}
+	kept := map[string]bool{}
+	for _, n := range gm.TagNodes {
+		kept[n.TagID] = true
+	}
+	if len(gm.TagEdges) != 1 {
+		t.Fatalf("expected exactly 1 edge between alpha & beta, got %d", len(gm.TagEdges))
+	}
+	for _, e := range gm.TagEdges {
+		if !kept[e.SourceTagID] || !kept[e.TargetTagID] {
+			t.Fatalf("dangling edge detected: %+v not in %+v", e, kept)
+		}
+	}
+
+	// GetLocalMapBounded: 限制 maxResources=1, maxNodes=1
+	lm, err := lib.GetLocalMapBounded(ctx, alphaID, core.LocalMapOptions{MaxNodes: 1, MaxResources: 1})
+	if err != nil {
+		t.Fatalf("GetLocalMapBounded: %v", err)
+	}
+	if !lm.Truncated {
+		t.Fatalf("expected local map Truncated=true")
+	}
+	if len(lm.Resources) != 1 || len(lm.CooccurringTags) != 1 || lm.CooccurringTags[0].Name != "beta" {
+		t.Fatalf("unexpected bounded local map: resources=%d cooccurring=%+v", len(lm.Resources), lm.CooccurringTags)
+	}
+}

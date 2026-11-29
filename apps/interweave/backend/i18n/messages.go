@@ -75,13 +75,15 @@ const (
 	KeySettingsZoom110 Key = "settings.zoom.110"
 	KeySettingsZoom120 Key = "settings.zoom.120"
 
-	KeySettingsWarnAppearance Key = "settings.warn.appearance"
-	KeySettingsWarnAccent     Key = "settings.warn.accent"
-	KeySettingsWarnZoom       Key = "settings.warn.zoom"
-	KeySettingsWarnLocale     Key = "settings.warn.locale"
-	KeySettingsWarnReadFailed Key = "settings.warn.readFailed"
-	KeySettingsWarnParseError Key = "settings.warn.parseError"
-	KeySettingsErrSaveFailed  Key = "settings.err.saveFailed"
+	KeySettingsWarnAppearance    Key = "settings.warn.appearance"
+	KeySettingsWarnAccent        Key = "settings.warn.accent"
+	KeySettingsWarnZoom          Key = "settings.warn.zoom"
+	KeySettingsWarnLocale        Key = "settings.warn.locale"
+	KeySettingsWarnMCPPort       Key = "settings.warn.mcpPort"
+	KeySettingsWarnReadFailed    Key = "settings.warn.readFailed"
+	KeySettingsWarnParseError    Key = "settings.warn.parseError"
+	KeySettingsErrSaveFailed     Key = "settings.err.saveFailed"
+	KeySettingsErrInvalidMCPPort Key = "settings.err.invalidMCPPort"
 
 	// Library errors
 	KeyLibraryErrURLProbeInconclusive Key = "library.err.urlProbeInconclusive"
@@ -227,9 +229,17 @@ var catalog = map[Key]entry{
 		zhCN: "设置内容无法解析，已回落到默认设置：%v",
 		en:   "Failed to parse settings, reverted to defaults: %v",
 	},
+	KeySettingsWarnMCPPort: {
+		zhCN: "MCP 端口 %d 不在允许范围内（1024–65535），已回落到默认端口 %d",
+		en:   "MCP port %d is out of range (1024-65535) and has been reset to %d",
+	},
 	KeySettingsErrSaveFailed: {
 		zhCN: "保存设置失败：%w",
 		en:   "Failed to save settings: %w",
+	},
+	KeySettingsErrInvalidMCPPort: {
+		zhCN: "MCP 端口必须在 1024 到 65535 之间（收到 %d）",
+		en:   "MCP port must be between 1024 and 65535 (got %d)",
 	},
 
 	// Library errors

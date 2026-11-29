@@ -45,7 +45,10 @@ function fakeRuntime(initial: Snapshot) {
     onChanged: listener => {
       listeners.add(listener)
       return () => listeners.delete(listener)
-    }
+    },
+    getMCPStatus: async () => ({ state: 'stopped', listenAddr: '', desiredPort: 38416, lastError: '', updatedAt: '' }),
+    retryMCP: async () => {},
+    onMCPStatusChanged: () => () => {}
   }
   return { runtime, updates }
 }
@@ -128,7 +131,16 @@ describe('settings store', () => {
         }
         return snapshot({ appearance: 'dark' })
       },
-      onChanged: () => () => {}
+      onChanged: () => () => {},
+      getMCPStatus: async () => ({
+        state: 'stopped',
+        listenAddr: '',
+        desiredPort: 38416,
+        lastError: '',
+        updatedAt: ''
+      }),
+      retryMCP: async () => {},
+      onMCPStatusChanged: () => () => {}
     }
     const store = useSettingsStore()
 
@@ -145,7 +157,16 @@ describe('settings store', () => {
         throw new Error('读取失败')
       },
       update: async () => snapshot(),
-      onChanged: () => () => {}
+      onChanged: () => () => {},
+      getMCPStatus: async () => ({
+        state: 'stopped',
+        listenAddr: '',
+        desiredPort: 38416,
+        lastError: '',
+        updatedAt: ''
+      }),
+      retryMCP: async () => {},
+      onMCPStatusChanged: () => () => {}
     }
     const store = useSettingsStore()
 
