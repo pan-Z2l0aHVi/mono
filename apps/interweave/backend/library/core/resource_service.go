@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/internal/id"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
 )
 
@@ -169,7 +170,10 @@ func (s *Library) UpdateResourceTitle(ctx context.Context, resourceID string, ne
 
 	now := time.Now().UnixMilli()
 	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
-		return mapNotFound(s.resources.UpdateTitle(ctx, tx, resourceID, trimmed, now))
+		if err := mapNotFound(s.resources.UpdateTitle(ctx, tx, resourceID, trimmed, now)); err != nil {
+			return err
+		}
+		return s.sync.MarkTitleEditedIfSynced(ctx, tx, resourceID)
 	})
 	if err != nil {
 		return nil, err
@@ -192,8 +196,28 @@ func (s *Library) UpdateResourceNote(ctx context.Context, resourceID string, not
 }
 
 // 从资源库移除记录，不触及任何外部内容。
+// 若被删资源为自动同步导入（存在 sync_source_links），先于 CASCADE 删除将相对路径写入
+// 对应目录的 deleted_file 排除列表，防止下次对账重新导回。
 func (s *Library) DeleteResource(ctx context.Context, resourceID string) error {
+	now := time.Now().UnixMilli()
+	affectedFolders := make([]string, 0)
 	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
+		links, err := s.sync.ListSourceLinksByResource(ctx, tx, resourceID)
+		if err != nil {
+			return err
+		}
+		seenFolder := make(map[string]bool, len(links))
+		for _, link := range links {
+			if rel, ok := SyncRelativePath(link.RootPath, link.Location); ok {
+				if err := s.insertDeletedFileExclusionTx(ctx, tx, link.FolderID, rel, now); err != nil {
+					return err
+				}
+				if !seenFolder[link.FolderID] {
+					seenFolder[link.FolderID] = true
+					affectedFolders = append(affectedFolders, link.FolderID)
+				}
+			}
+		}
 		return mapNotFound(s.resources.Delete(ctx, tx, resourceID))
 	})
 	if err != nil {
@@ -202,7 +226,51 @@ func (s *Library) DeleteResource(ctx context.Context, resourceID string) error {
 
 	// 外键 ON DELETE CASCADE 已连带删除该 Resource 的 Source，监听集合需要跟着收敛。
 	s.resyncIndex()
+	for _, folderID := range affectedFolders {
+		s.notifySyncFolderChanged(folderID)
+	}
 	return nil
+}
+
+// DeleteAutoSyncedResource 供同步引擎自动清理未编辑资源与移除同步目录勾选清理使用：
+// 不写入 deleted_file，避免本地删除后日后还原同名文件被永久拉黑。
+func (s *Library) DeleteAutoSyncedResource(ctx context.Context, resourceID string) error {
+	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
+		return mapNotFound(s.resources.Delete(ctx, tx, resourceID))
+	})
+	if err != nil {
+		return err
+	}
+	s.resyncIndex()
+	return nil
+}
+
+// insertDeletedFileExclusionTx 在事务内幂等写入 deleted_file 排除规则（大小写不敏感平台按归一化 key 去重）。
+func (s *Library) insertDeletedFileExclusionTx(ctx context.Context, tx *sql.Tx, folderID, relPath string, now int64) error {
+	normPat := NormalizeExclusionPattern(relPath)
+	if normPat == "" {
+		return nil
+	}
+	existing, err := s.sync.ListExclusionsByFolder(ctx, tx, folderID)
+	if err != nil {
+		return err
+	}
+	if _, matched := MatchDeletedFileExclusions(existing, normPat); matched {
+		return nil
+	}
+	return s.sync.InsertExclusionOrIgnore(ctx, tx, storage.SyncExclusionModel{
+		ID:        id.NewID(),
+		FolderID:  folderID,
+		Pattern:   normPat,
+		Kind:      storage.SyncExclusionKindDeletedFile,
+		CreatedAt: now,
+	})
+}
+
+// GetResourcesByIDs 按调用方给定顺序批量读取 Resource 视图，供前端消费同步增量事件时按需拉取，
+// 避免触发全量 ListResources 的 O(N) os.Open 风暴。
+func (s *Library) GetResourcesByIDs(ctx context.Context, resourceIDs []string) ([]ResourceView, error) {
+	return s.views.assembleByIDs(ctx, s.db.SqlDB(), resourceIDs)
 }
 
 // 以稳定身份读取资源详情。

@@ -1,6 +1,8 @@
 package core
 
 import (
+	"context"
+
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/remote"
 )
@@ -25,11 +27,16 @@ type Library struct {
 	tags       storage.TagStore
 	taggings   storage.TaggingStore
 	mapQueries storage.MapStore
-	// indexSync 与 previews 只在装配期注入一次（runtime.go），运行期只读，无需加锁。
-	indexSync SourceIndexSync
-	previews  PendingPreviewStore
+	sync       storage.SyncStore
+	// indexSync、previews 与 onSyncFolderChanged 只在装配期注入一次（runtime.go），运行期只读。
+	indexSync           SourceIndexSync
+	previews            PendingPreviewStore
+	onSyncFolderChanged func(folderID string)
 	// recovery 拥有找回扫描的会话状态机；扫描算法是本服务的 ScanRecovery。
 	recovery *RecoveryScanRunner
+	// hashBackfill 是独立可取消的低优先级增量哈希回填协程。
+	hashBackfill *HashBackfillRunner
+	syncState    *syncState
 }
 
 // NewLibrary 构造核心资源库领域服务，保持领域规则与持久化实现解耦。
@@ -45,6 +52,8 @@ func NewLibrary(db *storage.DB, fetcher *remote.Fetcher) *Library {
 		mapQueries: storage.MapStore{},
 	}
 	lib.recovery = NewRecoveryScanRunner(lib.ScanRecovery)
+	lib.hashBackfill = NewHashBackfillRunner(lib.ingest.fingerprints.BackfillMissingHashes)
+	lib.syncState = newSyncState()
 	return lib
 }
 
@@ -89,4 +98,36 @@ func (s *Library) resyncIndex() {
 		return
 	}
 	s.indexSync.RequestSync()
+}
+
+// SetSyncFolderChangedHandler 注入同步目录配置/排除规则变更通知钩子，由装配层接向前端事件。
+func (s *Library) SetSyncFolderChangedHandler(fn func(folderID string)) {
+	s.onSyncFolderChanged = fn
+}
+
+func (s *Library) notifySyncFolderChanged(folderID string) {
+	if s.onSyncFolderChanged != nil && folderID != "" {
+		s.onSyncFolderChanged(folderID)
+	}
+}
+
+// StartHashBackfill 启动独立的增量哈希回填协程并立即触发一次启动期补齐。
+func (s *Library) StartHashBackfill() {
+	s.hashBackfill.Start()
+	s.hashBackfill.Trigger()
+}
+
+// TriggerHashBackfill 非阻塞请求一轮增量哈希回填（仅处理 hash=” 的文件 Source）。
+func (s *Library) TriggerHashBackfill() {
+	s.hashBackfill.Trigger()
+}
+
+// StopHashBackfill 取消并等待增量哈希回填协程退出，由 Runtime.Close 在 db.Close 前调用。
+func (s *Library) StopHashBackfill() {
+	s.hashBackfill.Stop()
+}
+
+// BackfillMissingHashes 同步执行一次增量哈希回填（仅处理缺哈希子集），供测试与独立协程调用。
+func (s *Library) BackfillMissingHashes(ctx context.Context) {
+	s.ingest.fingerprints.BackfillMissingHashes(ctx)
 }

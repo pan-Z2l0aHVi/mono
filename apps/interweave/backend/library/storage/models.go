@@ -76,10 +76,13 @@ const (
 )
 
 // 持久化 Resource 自身的库内上下文。
+// Manual 不在 resources 表里：由 sync_resource_meta 伴生表左连接派生（无记录即 true），
+// 与 tag_colors 同构，保证存量库零迁移。
 type ResourceModel struct {
 	ID        string `json:"id"`
 	Title     string `json:"title"`
 	Note      string `json:"note"`
+	Manual    bool   `json:"manual"`
 	CreatedAt int64  `json:"created_at"`
 	UpdatedAt int64  `json:"updated_at"`
 }

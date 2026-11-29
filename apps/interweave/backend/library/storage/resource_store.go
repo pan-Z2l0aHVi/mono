@@ -21,8 +21,10 @@ func (ResourceStore) Insert(ctx context.Context, q Queryer, res ResourceModel) e
 // 以稳定身份读取单个 Resource。
 func (ResourceStore) Get(ctx context.Context, q Queryer, id string) (ResourceModel, error) {
 	row := q.QueryRowContext(ctx, `
-		SELECT id, title, note, created_at, updated_at
-		FROM resources WHERE id = ?
+		SELECT r.id, r.title, r.note, CASE WHEN m.resource_id IS NULL THEN 1 ELSE 0 END, r.created_at, r.updated_at
+		FROM resources r
+		LEFT JOIN sync_resource_meta m ON m.resource_id = r.id
+		WHERE r.id = ?
 	`, id)
 	res, err := scanResource(row)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -42,8 +44,10 @@ func (ResourceStore) GetByIDs(ctx context.Context, q Queryer, ids []string) ([]R
 		args[i] = id
 	}
 	rows, err := q.QueryContext(ctx, `
-		SELECT id, title, note, created_at, updated_at
-		FROM resources WHERE id IN (`+placeholders(len(ids))+`)
+		SELECT r.id, r.title, r.note, CASE WHEN m.resource_id IS NULL THEN 1 ELSE 0 END, r.created_at, r.updated_at
+		FROM resources r
+		LEFT JOIN sync_resource_meta m ON m.resource_id = r.id
+		WHERE r.id IN (`+placeholders(len(ids))+`)
 	`, args...)
 	if err != nil {
 		return nil, err
@@ -55,8 +59,10 @@ func (ResourceStore) GetByIDs(ctx context.Context, q Queryer, ids []string) ([]R
 // 以最近纳入优先的顺序读取全部 Resource。
 func (ResourceStore) List(ctx context.Context, q Queryer) ([]ResourceModel, error) {
 	rows, err := q.QueryContext(ctx, `
-		SELECT id, title, note, created_at, updated_at
-		FROM resources ORDER BY created_at DESC
+		SELECT r.id, r.title, r.note, CASE WHEN m.resource_id IS NULL THEN 1 ELSE 0 END, r.created_at, r.updated_at
+		FROM resources r
+		LEFT JOIN sync_resource_meta m ON m.resource_id = r.id
+		ORDER BY r.created_at DESC
 	`)
 	if err != nil {
 		return nil, err
@@ -100,6 +106,11 @@ func (ResourceStore) Count(ctx context.Context, q Queryer) (int, error) {
 
 func scanResource(sc rowScanner) (ResourceModel, error) {
 	var res ResourceModel
-	err := sc.Scan(&res.ID, &res.Title, &res.Note, &res.CreatedAt, &res.UpdatedAt)
-	return res, err
+	var manualInt int
+	err := sc.Scan(&res.ID, &res.Title, &res.Note, &manualInt, &res.CreatedAt, &res.UpdatedAt)
+	if err != nil {
+		return ResourceModel{}, err
+	}
+	res.Manual = manualInt != 0
+	return res, nil
 }

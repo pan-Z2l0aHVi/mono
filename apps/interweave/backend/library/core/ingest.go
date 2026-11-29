@@ -139,6 +139,7 @@ type ingestWrite struct {
 	probe        probeOutcome
 	// tagNames 仅 ingestNewResource 使用：随 Resource 一次建齐的初始标签名（原始输入，事务内归一化）。
 	tagNames []string
+	afterTx  func(tx *sql.Tx, now int64) error
 }
 
 // ingestResult 返回事务写入确定的稳定身份，供调用方回读视图。
@@ -228,7 +229,13 @@ func (ing *ingestion) write(ctx context.Context, w ingestWrite) (ingestResult, e
 			return nil
 		case ingestReplaceSource:
 			// Replace 不触碰 order_index 与 is_preferred，顺位与首选角色原样保留。
-			return mapNotFound(ing.sources.Replace(ctx, tx, w.sourceID, w.srcType, w.location, w.probe.available, w.probe.metadataJSON, now))
+			if err := mapNotFound(ing.sources.Replace(ctx, tx, w.sourceID, w.srcType, w.location, w.probe.available, w.probe.metadataJSON, now)); err != nil {
+				return err
+			}
+			if w.afterTx != nil {
+				return w.afterTx(tx, now)
+			}
+			return nil
 		case ingestRefreshSource:
 			return mapNotFound(ing.sources.UpdateAvailability(ctx, tx, w.sourceID, w.probe.available, w.probe.metadataJSON, now))
 		default:

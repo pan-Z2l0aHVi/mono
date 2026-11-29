@@ -291,3 +291,187 @@ func (r *FingerprintRecorder) Get(ctx context.Context, sourceID string) (fileFin
 	}
 	return state, nil
 }
+
+// BackfillMissingHashes 仅对库内尚无内容哈希（无指纹行、hash=” 或 location 失配）的可用文件
+// 执行低并发攒批 SHA-256 回填，不扫描已有哈希的存量文件，避免 Windows 上重复触发 CreateFile 风暴。
+func (r *FingerprintRecorder) BackfillMissingHashes(ctx context.Context) {
+	candidates, err := r.store.ListMissingHashes(ctx, r.db.SqlDB())
+	if err != nil {
+		log.Printf("interweave: incremental fingerprint backfill: %v", err)
+		return
+	}
+	if len(candidates) == 0 {
+		return
+	}
+
+	var tasks []backfillTask
+	for _, c := range candidates {
+		if ctx.Err() != nil {
+			return
+		}
+		info, err := os.Stat(c.Location)
+		if ClassifyFileStat(err, info) != FileServable {
+			continue
+		}
+		state := fingerprintInfo(c.Location, info)
+		tasks = append(tasks, backfillTask{
+			sourceID:  c.SourceID,
+			location:  c.Location,
+			state:     state,
+			hadRecord: c.HadRecord,
+			old:       c.Old,
+		})
+	}
+	if len(tasks) == 0 {
+		return
+	}
+	r.runBackfillTasks(ctx, tasks)
+}
+
+func (r *FingerprintRecorder) runBackfillTasks(ctx context.Context, tasks []backfillTask) {
+	hashWorkers := min(2, max(1, runtime.GOMAXPROCS(0)/2))
+	taskCh := make(chan backfillTask)
+	resultCh := make(chan backfillResult)
+	var workerWg sync.WaitGroup
+	for range hashWorkers {
+		workerWg.Add(1)
+		go func() {
+			defer workerWg.Done()
+			for task := range taskCh {
+				if ctx.Err() != nil {
+					continue
+				}
+				hash, err := hashFile(ctx, task.location)
+				if err != nil {
+					if ctx.Err() != nil {
+						continue
+					}
+					log.Printf("interweave: fingerprint hash %s: %v", task.location, err)
+					sendBackfillResult(ctx, resultCh, backfillResult{task: task, attrsOnly: true})
+					continue
+				}
+				after, statErr := os.Stat(task.location)
+				if ClassifyFileStat(statErr, after) != FileServable || !sameFileState(task.state, fingerprintInfo(task.location, after)) {
+					sendBackfillResult(ctx, resultCh, backfillResult{task: task, attrsOnly: true})
+					continue
+				}
+				sendBackfillResult(ctx, resultCh, backfillResult{task: task, hash: hash})
+			}
+		}()
+	}
+	go func() {
+		defer close(taskCh)
+		for _, task := range tasks {
+			select {
+			case taskCh <- task:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	go func() {
+		workerWg.Wait()
+		close(resultCh)
+	}()
+
+	batch := make([]storage.FingerprintBackfill, 0, backfillBatchSize)
+	for res := range resultCh {
+		state := res.task.state
+		if !res.attrsOnly {
+			state = withHash(state, res.hash)
+		}
+		batch = append(batch, storage.FingerprintBackfill{
+			SourceID:  res.task.sourceID,
+			Location:  res.task.location,
+			State:     state,
+			HadRecord: res.task.hadRecord,
+			Old:       res.task.old,
+		})
+		if len(batch) >= backfillBatchSize {
+			r.flushBackfill(ctx, batch)
+			batch = batch[:0]
+		}
+	}
+	r.flushBackfill(ctx, batch)
+}
+
+// HashBackfillRunner 以独立可取消的低优先级后台协程串行运行增量哈希回填：
+// 既不阻塞同步目录对账，也不占用 storage.DB 单协程 ScheduleBackground。
+type HashBackfillRunner struct {
+	runFn   func(context.Context)
+	mu      sync.Mutex
+	started bool
+	stopped bool
+	wake    chan struct{}
+	cancel  context.CancelFunc
+	done    chan struct{}
+}
+
+func NewHashBackfillRunner(runFn func(context.Context)) *HashBackfillRunner {
+	return &HashBackfillRunner{
+		runFn: runFn,
+		wake:  make(chan struct{}, 1),
+	}
+}
+
+func (r *HashBackfillRunner) Start() {
+	r.mu.Lock()
+	if r.started || r.stopped {
+		r.mu.Unlock()
+		return
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	r.started = true
+	r.cancel = cancel
+	r.done = make(chan struct{})
+	done := r.done
+	r.mu.Unlock()
+
+	go func() {
+		defer close(done)
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-r.wake:
+			}
+			if ctx.Err() != nil {
+				return
+			}
+			r.runFn(ctx)
+		}
+	}()
+}
+
+// Trigger 非阻塞请求一轮增量哈希回填；多次并发触发自动合并。
+func (r *HashBackfillRunner) Trigger() {
+	r.mu.Lock()
+	active := r.started && !r.stopped
+	r.mu.Unlock()
+	if !active {
+		return
+	}
+	select {
+	case r.wake <- struct{}{}:
+	default:
+	}
+}
+
+// Stop 取消在途哈希并等待后台协程完全退出（由 Runtime.Close 在 db.Close 前调用）。
+func (r *HashBackfillRunner) Stop() {
+	r.mu.Lock()
+	if r.stopped {
+		r.mu.Unlock()
+		return
+	}
+	r.stopped = true
+	cancel := r.cancel
+	done := r.done
+	r.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+	if done != nil {
+		<-done
+	}
+}
