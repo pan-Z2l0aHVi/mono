@@ -97,17 +97,20 @@ func TestTranslate(t *testing.T) {
 
 func TestAppleLanguageOverride(t *testing.T) {
 	cases := []struct {
-		pref Preference
-		want string
+		pref      Preference
+		systemTag string
+		want      string
 	}{
-		{PreferenceSystem, ""},
-		{PreferenceZhCN, "zh-Hans"},
-		{PreferenceEn, "en"},
-		{Preference("unknown"), ""},
+		{PreferenceZhCN, "en-US", "zh-Hans"},
+		{PreferenceEn, "zh-CN", "en"},
+		{PreferenceSystem, "zh-TW", "zh-Hans"},
+		{PreferenceSystem, "ja-JP", "en"},
+		{Preference("unknown"), "fr-FR", "en"},
 	}
 	for _, tc := range cases {
-		if got := appleLanguageOverride(tc.pref); got != tc.want {
-			t.Errorf("appleLanguageOverride(%q) = %q, want %q", tc.pref, got, tc.want)
+		resolved := ResolveWithSystem(tc.pref, tc.systemTag)
+		if got := appleLanguageOverride(resolved); got != tc.want {
+			t.Errorf("appleLanguageOverride(ResolveWithSystem(%q, %q)) = %q, want %q", tc.pref, tc.systemTag, got, tc.want)
 		}
 	}
 }

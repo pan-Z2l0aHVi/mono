@@ -2,4 +2,4 @@
 
 package i18n
 
-func syncPlatformAppLocale(Preference) {}
+func syncPlatformAppLocale(Locale) {}
