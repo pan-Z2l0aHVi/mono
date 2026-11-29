@@ -278,12 +278,16 @@ const {
   filterOpen,
   stopResourceRename
 })
-// 标题由 runtimeAvailable 决定（资源库为空 / 桌面服务未连接），描述必须跟着同一判据走：
-// 未连接时给出「为什么是空的」的说明，正常使用为空时才讲资源库本身，否则会出现
-// 「桌面服务未连接」配「资源库还是空的」这种自相矛盾的组合。
+// 标题与描述遵循同一判据，避免筛选无结果或服务未连接时出现自相矛盾的空态文案。
+const emptyTitle = computed(() => {
+  if (!runtime.isAvailable) return '暂时无法打开资源库'
+  return store.hasActiveFilter ? '没有找到匹配的资源' : '还没有收藏任何资源'
+})
 const emptyDescription = computed(() => {
-  if (!runtime.isAvailable) return '请在桌面应用中打开资源库。'
-  return store.hasActiveFilter ? '没有符合条件的资源' : '资源库还是空的'
+  if (!runtime.isAvailable) return '请在桌面应用中打开 Interweave 以访问本地资源。'
+  return store.hasActiveFilter
+    ? '尝试调整搜索关键词，或重置筛选条件查看全部资源。'
+    : '点击右上角导入文件或链接，也可以直接将文件拖入窗口。'
 })
 const allTagNames = computed(() =>
   [...new Set([...store.allTagNames, ...queue.value.flatMap(item => item.tags)])].sort()
@@ -664,6 +668,7 @@ onMounted(() => {
         :editor-ref="setNameEditorRef"
         :loading="isLoading"
         :runtime-available="runtime.isAvailable"
+        :empty-title="emptyTitle"
         :empty-description="emptyDescription"
         :resolve-default-open-with="resolveDefaultOpenWith"
         @open-default="openResource"

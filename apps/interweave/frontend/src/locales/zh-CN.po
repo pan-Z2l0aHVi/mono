@@ -104,52 +104,12 @@ msgid "在文件管理器中打开"
 msgstr "在文件管理器中打开"
 
 #: src/components/library/previewSession.ts
-msgid "没有可预览的入口"
-msgstr "没有可预览的入口"
-
-#: src/components/library/previewSession.ts
-msgid "这个资源没有可用的来源。"
-msgstr "这个资源没有可用的来源。"
-
-#: src/components/library/previewSession.ts
 msgid "链接地址为空"
 msgstr "链接地址为空"
 
 #: src/components/library/previewSession.ts
-msgid "刷新这个链接来源后才能预览。"
-msgstr "刷新这个链接来源后才能预览。"
-
-#: src/components/library/previewSession.ts
-msgid "文件已失效"
-msgstr "文件已失效"
-
-#: src/components/library/previewSession.ts
-msgid "原路径已经不存在，找回文件后即可预览。"
-msgstr "原路径已经不存在，找回文件后即可预览。"
-
-#: src/components/library/previewSession.ts
-msgid "暂时无法预览"
-msgstr "暂时无法预览"
-
-#: src/components/library/previewSession.ts
-msgid "请稍后重试，或用其他应用打开文件。"
-msgstr "请稍后重试，或用其他应用打开文件。"
-
-#: src/components/library/previewSession.ts
-msgid "暂不支持预览"
-msgstr "暂不支持预览"
-
-#: src/components/library/previewSession.ts
-msgid "可以在系统默认应用中打开这个文件。"
-msgstr "可以在系统默认应用中打开这个文件。"
-
-#: src/components/library/previewSession.ts
 msgid "该网页不支持内嵌预览"
 msgstr "该网页不支持内嵌预览"
-
-#: src/components/library/previewSession.ts
-msgid "目标网站限制了在应用内嵌入显示，可在默认浏览器中直接打开。"
-msgstr "目标网站限制了在应用内嵌入显示，可在默认浏览器中直接打开。"
 
 #: src/components/library/previewSession.ts
 msgid "部分文件的文字可能无法正常显示。"
@@ -162,10 +122,6 @@ msgstr "文件过大，仅显示开头部分。部分文件的文字可能无法
 #: src/components/library/previewSession.ts
 msgid "文件过大，仅显示开头部分。"
 msgstr "文件过大，仅显示开头部分。"
-
-#: src/components/library/previewSession.ts
-msgid "无法读取文件，请检查文件是否还在原处"
-msgstr "无法读取文件，请检查文件是否还在原处"
 
 #: src/components/library/previewSession.ts
 msgid "无法按文档渲染，请改用纯文本预览。"
@@ -402,7 +358,6 @@ msgstr "主导航"
 #: src/components/AppNav.vue
 #: src/components/SettingsDialog.vue
 #: src/components/SettingsDialog.vue
-#: src/pages/settings/index.vue
 msgid "设置"
 msgstr "设置"
 
@@ -471,10 +426,6 @@ msgstr "界面缩放"
 msgid "削弱动画效果"
 msgstr "削弱动画效果"
 
-#: src/components/SettingsDialog.vue
-msgid "资源库设置尚未实现"
-msgstr "资源库设置尚未实现"
-
 #: src/components/WindowsTitleBar.vue
 msgid "顶部菜单"
 msgstr "顶部菜单"
@@ -538,16 +489,6 @@ msgid "拖入文件或文件夹，或点按选择"
 msgstr "拖入文件或文件夹，或点按选择"
 
 #: src/components/library/AddDialog.vue
-#: src/components/library/AddDialog.vue
-msgid "支持图片、视频、音频、文档、网页、代码等文件"
-msgstr "支持图片、视频、音频、文档、网页、代码等文件"
-
-#: src/components/library/AddDialog.vue
-#: src/components/library/AddDialog.vue
-msgid "可批量导入，文件夹递归展开"
-msgstr "可批量导入，文件夹递归展开"
-
-#: src/components/library/AddDialog.vue
 msgid "选择文件"
 msgstr "选择文件"
 
@@ -558,9 +499,6 @@ msgstr "选择文件夹"
 #: src/components/library/AddDialog.vue
 msgid "待导入"
 msgstr "待导入"
-
-#~ msgid "<0>{0}</0> 项"
-#~ msgstr "<0>{0}</0> 项"
 
 #. 0: `${(item.title)}`
 #: src/components/library/AddDialog.vue
@@ -591,10 +529,6 @@ msgstr "编辑标签"
 msgid "移除待导入资源"
 msgstr "移除待导入资源"
 
-#: src/components/library/AddDialog.vue
-msgid "导入中…"
-msgstr "导入中…"
-
 #. 0: item.error ? `：${item.error}` \\: ''
 #: src/components/library/AddDialog.vue
 msgid "导入失败{0}"
@@ -603,14 +537,6 @@ msgstr "导入失败{0}"
 #: src/components/library/AddDialog.vue
 msgid "暂无待导入资源"
 msgstr "暂无待导入资源"
-
-#: src/components/library/AddDialog.vue
-msgid "导入的资源将显示在此处"
-msgstr "导入的资源将显示在此处"
-
-#: src/components/library/AddDialog.vue
-msgid "名称和标签可修改"
-msgstr "名称和标签可修改"
 
 #: src/components/library/AddDialog.vue
 #: src/components/library/ConfirmDialog.vue
@@ -719,7 +645,6 @@ msgstr "最后修改于"
 #: src/components/library/ResourceList.vue
 #: src/components/library/Toolbar.vue
 #: src/components/library/Toolbar.vue
-#: src/pages/tags/index.vue
 msgid "标签"
 msgstr "标签"
 
@@ -802,10 +727,6 @@ msgid "无法显示这张图片"
 msgstr "无法显示这张图片"
 
 #: src/components/library/PreviewDrawer.vue
-msgid "文件可能已被移动或删除。"
-msgstr "文件可能已被移动或删除。"
-
-#: src/components/library/PreviewDrawer.vue
 #: src/components/library/PreviewDrawer.vue
 #: src/components/library/PreviewDrawer.vue
 #: src/components/library/PreviewDrawer.vue
@@ -816,11 +737,6 @@ msgstr "正在加载预览"
 #: src/components/library/PreviewDrawer.vue
 msgid "无法播放这个视频"
 msgstr "无法播放这个视频"
-
-#: src/components/library/PreviewDrawer.vue
-#: src/components/library/PreviewDrawer.vue
-msgid "文件可能已被移动，或暂时无法显示。"
-msgstr "文件可能已被移动，或暂时无法显示。"
 
 #: src/components/library/PreviewDrawer.vue
 msgid "无法播放这个音频"
@@ -892,10 +808,7 @@ msgid "更新链接"
 msgstr "更新链接"
 
 #: src/components/library/ResourceList.vue
-msgid "资源库为空"
-msgstr "资源库为空"
-
-#: src/components/library/ResourceList.vue
+#: src/pages/library/index.vue
 msgid "暂时无法打开资源库"
 msgstr "暂时无法打开资源库"
 
@@ -935,18 +848,6 @@ msgid "已找到"
 msgstr "已找到"
 
 #: src/components/library/RestoreDialog.vue
-msgid "已选好新位置，请确认找回"
-msgstr "已选好新位置，请确认找回"
-
-#: src/components/library/RestoreDialog.vue
-msgid "暂无失效资源，请关闭弹窗"
-msgstr "暂无失效资源，请关闭弹窗"
-
-#: src/components/library/RestoreDialog.vue
-msgid "手动找回失效资源，或一键扫描找回"
-msgstr "手动找回失效资源，或一键扫描找回"
-
-#: src/components/library/RestoreDialog.vue
 msgid "正在扫描文件"
 msgstr "正在扫描文件"
 
@@ -963,15 +864,6 @@ msgstr "扫描完成"
 msgid "正在检查 {0}"
 msgstr "正在检查 {0}"
 
-#~ msgid "<0>{0}</0>已检查"
-#~ msgstr "<0>{0}</0>已检查"
-
-#~ msgid "<0>{0}</0>已跳过"
-#~ msgstr "<0>{0}</0>已跳过"
-
-#~ msgid "<0>{0}</0>已找到"
-#~ msgstr "<0>{0}</0>已找到"
-
 #: src/components/library/RestoreDialog.vue
 msgid "一键扫描"
 msgstr "一键扫描"
@@ -983,9 +875,6 @@ msgstr "确认找回"
 #: src/components/library/RestoreDialog.vue
 msgid "扫描范围"
 msgstr "扫描范围"
-
-#~ msgid "同时查找其他 <0>{0}</0> 条失效文件"
-#~ msgstr "同时查找其他 <0>{0}</0> 条失效文件"
 
 #: src/components/library/RestoreDialog.vue
 msgid "同时查找其他失效文件"
@@ -1016,10 +905,6 @@ msgstr "当前"
 #: src/components/library/RestoreRow.vue
 msgid "匹配依据：{0}"
 msgstr "匹配依据：{0}"
-
-#: src/components/library/RestoreRow.vue
-msgid "处理中"
-msgstr "处理中"
 
 #: src/components/library/RestoreRow.vue
 msgid "手动选取"
@@ -1140,27 +1025,8 @@ msgid "重置筛选"
 msgstr "重置筛选"
 
 #: src/components/AppNav.vue
-#: src/pages/map/index.vue
 msgid "关系图谱"
 msgstr "关系图谱"
-
-#: src/pages/map/index.vue
-#: src/pages/settings/index.vue
-#: src/pages/tags/index.vue
-msgid "尚未实现"
-msgstr "尚未实现"
-
-#: src/pages/library/index.vue
-msgid "请在桌面应用中打开资源库。"
-msgstr "请在桌面应用中打开资源库。"
-
-#: src/pages/library/index.vue
-msgid "没有符合条件的资源"
-msgstr "没有符合条件的资源"
-
-#: src/pages/library/index.vue
-msgid "资源库还是空的"
-msgstr "资源库还是空的"
 
 #: src/pages/library/index.vue
 msgid "无法打开文件位置"
@@ -1255,12 +1121,6 @@ msgstr "系统默认应用"
 msgid "https://example.com/page 或其他包含链接的文字"
 msgstr "https://example.com/page 或其他包含链接的文字"
 
-#~ msgid "识别到 "
-#~ msgstr "识别到 "
-
-#~ msgid " 条链接"
-#~ msgstr " 条链接"
-
 #. 0: `${(duplicates.value)}`
 #: src/components/library/ResourceLinkDialog.vue
 msgid " · 已去重 {0} 条"
@@ -1287,15 +1147,6 @@ msgstr "原链接："
 #: src/components/library/RestoreRow.vue
 msgid "原位置："
 msgstr "原位置："
-
-#~ msgid "共 "
-#~ msgstr "共 "
-
-#~ msgid " 个候选，选择文件"
-#~ msgstr " 个候选，选择文件"
-
-#~ msgid " 个候选，切换文件"
-#~ msgstr " 个候选，切换文件"
 
 #. 0: `${(props.item.resourceTitle)}`
 #: src/components/library/RestoreRow.vue
@@ -1389,3 +1240,143 @@ msgstr "同时查找其他 {0} 条失效文件"
 #: src/components/library/ResourceLinkDialog.vue
 msgid "输入或粘贴新的网页链接以替换失效来源"
 msgstr "输入或粘贴新的网页链接以替换失效来源"
+
+#: src/components/library/previewSession.ts
+msgid "暂无可用来源"
+msgstr "暂无可用来源"
+
+#: src/components/library/previewSession.ts
+msgid "该资源未关联有效文件或链接，请在详情中检查或删除此条目。"
+msgstr "该资源未关联有效文件或链接，请在详情中检查或删除此条目。"
+
+#: src/components/library/previewSession.ts
+msgid "该链接来源缺少有效地址，请在详情中更新链接后再试。"
+msgstr "该链接来源缺少有效地址，请在详情中更新链接后再试。"
+
+#: src/components/library/previewSession.ts
+msgid "原文件已失效"
+msgstr "原文件已失效"
+
+#: src/components/library/previewSession.ts
+msgid "文件可能已被移动或重命名，点击下方「找回资源」重新定位。"
+msgstr "文件可能已被移动或重命名，点击下方「找回资源」重新定位。"
+
+#: src/components/library/previewSession.ts
+msgid "暂时无法加载预览"
+msgstr "暂时无法加载预览"
+
+#: src/components/library/previewSession.ts
+msgid "请稍后重试，或使用系统默认应用直接打开文件。"
+msgstr "请稍后重试，或使用系统默认应用直接打开文件。"
+
+#: src/components/library/previewSession.ts
+msgid "暂不支持应用内预览"
+msgstr "暂不支持应用内预览"
+
+#: src/components/library/previewSession.ts
+msgid "当前文件格式无法直接预览，可在系统默认应用中打开查看。"
+msgstr "当前文件格式无法直接预览，可在系统默认应用中打开查看。"
+
+#: src/components/library/previewSession.ts
+msgid "目标网站限制了应用内嵌入显示，点击下方按钮在默认浏览器中打开。"
+msgstr "目标网站限制了应用内嵌入显示，点击下方按钮在默认浏览器中打开。"
+
+#: src/components/library/previewSession.ts
+msgid "请检查文件是否仍在原位置，或尝试找回文件后重新预览。"
+msgstr "请检查文件是否仍在原位置，或尝试找回文件后重新预览。"
+
+#: src/components/SettingsDialog.vue
+msgid "资源库设置即将推出"
+msgstr "资源库设置即将推出"
+
+#: src/components/SettingsDialog.vue
+msgid "敬请期待后续版本更新，目前可先在「常规」与「外观」中调整偏好。"
+msgstr "敬请期待后续版本更新，目前可先在「常规」与「外观」中调整偏好。"
+
+#: src/components/library/AddDialog.vue
+#: src/components/library/AddDialog.vue
+msgid "支持图片、视频、音频、文档、网页与代码"
+msgstr "支持图片、视频、音频、文档、网页与代码"
+
+#: src/components/library/AddDialog.vue
+#: src/components/library/AddDialog.vue
+msgid "可批量导入，文件夹将自动展开"
+msgstr "可批量导入，文件夹将自动展开"
+
+#: src/components/library/AddDialog.vue
+msgid "导入中"
+msgstr "导入中"
+
+#: src/components/library/AddDialog.vue
+msgid "从左侧选择、粘贴或拖入后将列在这里"
+msgstr "从左侧选择、粘贴或拖入后将列在这里"
+
+#: src/components/library/AddDialog.vue
+msgid "确认前可随时修改名称与标签"
+msgstr "确认前可随时修改名称与标签"
+
+#: src/components/library/PreviewDrawer.vue
+msgid "文件可能已被移动、损坏或格式不受支持，可尝试找回或在默认应用中打开。"
+msgstr "文件可能已被移动、损坏或格式不受支持，可尝试找回或在默认应用中打开。"
+
+#: src/components/library/PreviewDrawer.vue
+#: src/components/library/PreviewDrawer.vue
+msgid "文件可能已被移动或编码不受支持，可尝试找回或在默认应用中播放。"
+msgstr "文件可能已被移动或编码不受支持，可尝试找回或在默认应用中播放。"
+
+#: src/components/library/ResourceList.vue
+#: src/pages/library/index.vue
+msgid "还没有收藏任何资源"
+msgstr "还没有收藏任何资源"
+
+#: src/components/library/RestoreRow.vue
+msgid "找回中"
+msgstr "找回中"
+
+#: src/components/library/RestoreDialog.vue
+msgid "待找回资源已全部匹配"
+msgstr "待找回资源已全部匹配"
+
+#: src/components/library/RestoreDialog.vue
+msgid "暂无失效资源"
+msgstr "暂无失效资源"
+
+#: src/components/library/RestoreDialog.vue
+msgid "尚未匹配到新位置"
+msgstr "尚未匹配到新位置"
+
+#: src/components/library/RestoreDialog.vue
+msgid "请在右侧核对新位置，点击「确认找回」完成更新。"
+msgstr "请在右侧核对新位置，点击「确认找回」完成更新。"
+
+#: src/components/library/RestoreDialog.vue
+msgid "当前所有资源均可正常访问，关闭窗口即可返回资源库。"
+msgstr "当前所有资源均可正常访问，关闭窗口即可返回资源库。"
+
+#: src/components/library/RestoreDialog.vue
+msgid "点击左侧条目手动找回，或使用左下角「一键扫描」批量查找。"
+msgstr "点击左侧条目手动找回，或使用左下角「一键扫描」批量查找。"
+
+#: src/pages/library/index.vue
+msgid "没有找到匹配的资源"
+msgstr "没有找到匹配的资源"
+
+#: src/pages/library/index.vue
+msgid "请在桌面应用中打开 Interweave 以访问本地资源。"
+msgstr "请在桌面应用中打开 Interweave 以访问本地资源。"
+
+#: src/pages/library/index.vue
+msgid "尝试调整搜索关键词，或重置筛选条件查看全部资源。"
+msgstr "尝试调整搜索关键词，或重置筛选条件查看全部资源。"
+
+#: src/pages/library/index.vue
+msgid "点击右上角导入文件或链接，也可以直接将文件拖入窗口。"
+msgstr "点击右上角导入文件或链接，也可以直接将文件拖入窗口。"
+
+#: src/pages/map/index.vue
+msgid "关系图谱即将推出"
+msgstr "关系图谱即将推出"
+
+#: src/pages/map/index.vue
+msgid "上线后可按标签探索资源之间的关联，目前请先在资料库中浏览与管理。"
+msgstr "上线后可按标签探索资源之间的关联，目前请先在资料库中浏览与管理。"

@@ -12,8 +12,7 @@ const Page = defineComponent({ template: '<div />' })
 function setup(
   routes: RouteRecordRaw[] = [
     { path: '/library', component: Page },
-    { path: '/map', component: Page },
-    { path: '/tags', component: Page }
+    { path: '/map', component: Page }
   ]
 ) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })

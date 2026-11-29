@@ -39,7 +39,15 @@ const actionAriaLabel = computed(() =>
 </script>
 
 <template>
-  <div data-dialog-row :class="[resourceDialogRowClass, isLast ? 'after:hidden' : '']">
+  <div
+    data-dialog-row
+    :data-restoring="active ? 'true' : undefined"
+    :class="[
+      resourceDialogRowClass,
+      isLast ? 'after:hidden' : '',
+      active ? 'bg-[color-mix(in_srgb,var(--wui-color-accent,#08f)_6%,transparent)]' : ''
+    ]"
+  >
     <ResourceThumbnail
       data-queue-thumbnail
       :kind="!pending && preview ? preview.kind : item.resourceKind"
@@ -72,22 +80,33 @@ const actionAriaLabel = computed(() =>
       >
         <MonoDigits :text="candidateButtonText" />
       </button>
-      <span v-if="active" class="text-xs text-(--wui-color-text-secondary)">处理中</span>
     </div>
-    <web-ui-tooltip portal :content="actionTooltip" placement="bottom">
-      <web-ui-button
-        icon
-        variant="ghost"
-        size="24"
-        :disabled="locked"
-        :aria-label="actionAriaLabel"
-        @click="pending ? emit('prepare') : emit('cancelPrepare')"
+    <span class="relative flex shrink-0 items-center">
+      <span :class="{ 'invisible pointer-events-none': active }" :aria-hidden="active ? 'true' : undefined">
+        <web-ui-tooltip portal :content="actionTooltip" placement="bottom">
+          <web-ui-button
+            icon
+            variant="ghost"
+            size="24"
+            :disabled="locked || active"
+            :aria-label="actionAriaLabel"
+            @click="pending ? emit('prepare') : emit('cancelPrepare')"
+          >
+            <web-ui-icon
+              :icon="pending ? (item.kind === 'file' ? lucideFolderOpen : lucideLink) : radixIconsReset"
+              :size="16"
+            />
+          </web-ui-button>
+        </web-ui-tooltip>
+      </span>
+      <span
+        v-if="active"
+        role="status"
+        class="absolute inset-y-0 right-0 inline-flex items-center gap-1.5 whitespace-nowrap rounded-md bg-[color-mix(in_srgb,var(--wui-color-accent,#08f)_10%,var(--wui-color-surface-raised,white))] px-2 text-xs font-medium text-(--wui-color-accent)"
       >
-        <web-ui-icon
-          :icon="pending ? (item.kind === 'file' ? lucideFolderOpen : lucideLink) : radixIconsReset"
-          :size="16"
-        />
-      </web-ui-button>
-    </web-ui-tooltip>
+        <web-ui-spinner :size="12" />
+        <span>找回中</span>
+      </span>
+    </span>
   </div>
 </template>

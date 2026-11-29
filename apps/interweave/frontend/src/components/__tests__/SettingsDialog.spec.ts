@@ -405,6 +405,21 @@ describe('SettingsDialog', () => {
     }
   })
 
+  it('资源库占位空态带有标题（heading）', async () => {
+    const mounted = mountDialog(() => {})
+
+    try {
+      await nextTick()
+      selectTrigger(segmentedByLabel(mounted.host, '设置分区'), 'library')
+      await nextTick()
+      const empty = mounted.host.querySelector('web-ui-empty')
+      expect(empty?.getAttribute('title')).toBe('资源库设置即将推出')
+      expect(empty?.getAttribute('description')).toBe('敬请期待后续版本更新，目前可先在「常规」与「外观」中调整偏好。')
+    } finally {
+      mounted.close()
+    }
+  })
+
   // 高度契约（--wui-dialog-max-height 语义）不在 jsdom 里钉 CSS 值：具体高度由浏览器
   // 验证与 packages/web-ui 的 dialog-content-height.browser.spec.ts 覆盖（test-authoring §4）。
 })

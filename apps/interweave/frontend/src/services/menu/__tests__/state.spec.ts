@@ -12,7 +12,7 @@ describe('菜单可用性', () => {
   })
 
   it('离开资源库页后把两条页面命令全部置灰', () => {
-    const disabled = computeDisabledCommands({ path: '/tags', canGoBack: true, canGoForward: true })
+    const disabled = computeDisabledCommands({ path: '/map', canGoBack: true, canGoForward: true })
     expect(disabled).toEqual(libraryCommands)
   })
 
@@ -21,7 +21,7 @@ describe('菜单可用性', () => {
       Command.CommandNavigateBack,
       Command.CommandNavigateForward
     ])
-    expect(computeDisabledCommands({ path: '/tags', canGoBack: false, canGoForward: false })).toEqual([
+    expect(computeDisabledCommands({ path: '/map', canGoBack: false, canGoForward: false })).toEqual([
       ...libraryCommands,
       Command.CommandNavigateBack,
       Command.CommandNavigateForward
@@ -45,7 +45,7 @@ describe('上报去重', () => {
     expect(report).toHaveBeenCalledTimes(2)
     expect(report).toHaveBeenLastCalledWith([Command.CommandNavigateBack])
 
-    await sync({ path: '/tags', canGoBack: false, canGoForward: true })
+    await sync({ path: '/map', canGoBack: false, canGoForward: true })
     expect(report).toHaveBeenCalledTimes(3)
     expect(report).toHaveBeenLastCalledWith([...libraryCommands, Command.CommandNavigateBack])
   })

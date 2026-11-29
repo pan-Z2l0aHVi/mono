@@ -398,4 +398,51 @@ describe('RestoreDialog', () => {
       host.remove()
     }
   })
+
+  it('找回弹窗空态均带有标题（heading），且找回中状态在右侧覆盖显示', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const app = createApp({
+      render: () =>
+        h(RestoreDialog, {
+          open: true,
+          queue: [items[0]],
+          busy: true,
+          mobile: false,
+          activeItemId: items[0].id,
+          allUnavailableFiles: [],
+          failedIds: [],
+          chooseFilePath: async () => null,
+          chooseDirectory: async () => null,
+          startScan: async () => 'scan',
+          pollScan: async () => ({
+            candidates: [],
+            checked: 0,
+            currentDirectory: '',
+            skipped: 0,
+            done: true,
+            cancelled: false,
+            error: ''
+          }),
+          cancelScan: async () => undefined,
+          discardScan: async () => undefined,
+          lease: createLease(
+            async () => ({ kind: ResourceKind.ResourceKindImage }),
+            async () => undefined
+          )
+        })
+    })
+    app.mount(host)
+    try {
+      await nextTick()
+      const empties = [...host.querySelectorAll('web-ui-empty')]
+      expect(empties.length).toBeGreaterThan(0)
+      expect(empties.every(empty => Boolean(empty.getAttribute('title')?.trim()))).toBe(true)
+      const status = host.querySelector('[data-dialog-row][data-restoring="true"] [role="status"]')
+      expect(status?.textContent).toContain('找回中')
+    } finally {
+      app.unmount()
+      host.remove()
+    }
+  })
 })
