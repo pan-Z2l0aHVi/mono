@@ -1,12 +1,23 @@
 <script setup lang="ts">
-import type { WebUiDialog, WebUiEvent, WebUiSegmented, WebUiSelect, WebUiSlider, WebUiSwitch } from '@greypan/web-ui'
-import { lucideInfo } from '@greypan/web-ui/icons'
+import type {
+  WebUiDialog,
+  WebUiEvent,
+  WebUiInput,
+  WebUiSegmented,
+  WebUiSelect,
+  WebUiSlider,
+  WebUiSwitch
+} from '@greypan/web-ui'
+import { toast } from '@greypan/web-ui'
+import { akarIconsCircleCheck, lucideCopy, lucideInfo, lucideRefreshCw } from '@greypan/web-ui/icons'
 import { storeToRefs } from 'pinia'
-import { computed, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 
 import { metadataLabelClass } from '@/components/library/presentation'
+import PressDrawIcon from '@/components/PressDrawIcon.vue'
 import SyncFoldersSettings from '@/components/SyncFoldersSettings.vue'
 import { webUiCloseLabel } from '@/i18n'
+import { createLibraryRuntime } from '@/services/library'
 import { useSettingsStore, type LocalePreference, type ThemeAppearance } from '@/stores/settings'
 
 const props = defineProps<{
@@ -18,8 +29,20 @@ const emit = defineEmits<{
 }>()
 
 const settings = useSettingsStore()
-const { locale, appearance, accent, reducedMotion, minimizeToTrayOnClose, presets, zoom, zoomPresets } =
-  storeToRefs(settings)
+const libraryRuntime = createLibraryRuntime()
+const {
+  locale,
+  appearance,
+  accent,
+  reducedMotion,
+  minimizeToTrayOnClose,
+  mcpEnabled,
+  mcpPort,
+  mcpStatus,
+  presets,
+  zoom,
+  zoomPresets
+} = storeToRefs(settings)
 const settingsRowClass = 'flex min-w-0 items-center justify-between gap-4 py-2'
 
 type SettingsTab = 'general' | 'appearance' | 'library'
@@ -27,10 +50,36 @@ type SettingsTab = 'general' | 'appearance' | 'library'
 /** panel 选择在会话内保持，不入存储：重开设置回到「常规」才是预期的落点。 */
 const activeTab = ref<SettingsTab>('general')
 
+/** MCP 端口输入框的编辑草稿；持久化与合法性校验统一归 Go，提交后回落到真实值。 */
+const mcpPortDraft = ref(String(mcpPort.value))
+const mcpEndpointCopied = ref(false)
+const mcpRetrying = ref(false)
+let copyResetTimer: ReturnType<typeof setTimeout> | null = null
+
+function clearCopyTimer() {
+  if (copyResetTimer !== null) {
+    clearTimeout(copyResetTimer)
+    copyResetTimer = null
+  }
+}
+
+onScopeDispose(clearCopyTimer)
+
+watch(mcpPort, port => {
+  mcpPortDraft.value = String(port)
+})
+
 watch(
   () => props.open,
   open => {
-    if (open) activeTab.value = 'general'
+    if (open) {
+      activeTab.value = 'general'
+      mcpPortDraft.value = String(mcpPort.value)
+      void settings.loadMCPStatus()
+    } else {
+      clearCopyTimer()
+      mcpEndpointCopied.value = false
+    }
   },
   { flush: 'sync' }
 )
@@ -52,6 +101,28 @@ const TABS = computed((): readonly { value: SettingsTab; label: string }[] => [
   { value: 'appearance', label: '外观' },
   { value: 'library', label: '资源库' }
 ])
+
+/** 始终展示 127.0.0.1 地址，避免客户端把 localhost 解析为 IPv6 ::1 导致连接失败（ADR-0027）。 */
+const mcpEndpointUrl = computed(() => {
+  if (mcpStatus.value.state !== 'running' || !mcpStatus.value.listenAddr) return ''
+  return `http://${mcpStatus.value.listenAddr}/mcp`
+})
+
+const mcpStatusLabel = computed(() => {
+  if (mcpStatus.value.state === 'running') {
+    return mcpStatus.value.lastError ? '运行中（端口切换失败）' : '运行中'
+  }
+  if (mcpStatus.value.state === 'error') return '启动失败'
+  return '已停止'
+})
+
+const mcpStatusDotClass = computed(() => {
+  if (mcpStatus.value.state === 'running') {
+    return mcpStatus.value.lastError ? 'bg-(--wui-color-warning,#e69500)' : 'bg-(--wui-color-success,#18895e)'
+  }
+  if (mcpStatus.value.state === 'error') return 'bg-(--wui-color-danger,#e43535)'
+  return 'bg-(--wui-color-text-tertiary,#9c9ca6)'
+})
 
 function isLocalePreference(value: string): value is LocalePreference {
   return value === 'system' || value === 'zh-CN' || value === 'en'
@@ -96,6 +167,60 @@ function handleReducedMotionChange(event: Event) {
 
 function handleMinimizeToTrayOnCloseChange(event: Event) {
   void settings.setMinimizeToTrayOnClose((event.currentTarget as WebUiSwitch).checked)
+}
+
+function handleMCPEnabledChange(event: Event) {
+  void settings.setMCPEnabled((event.currentTarget as WebUiSwitch).checked)
+}
+
+function handleMCPPortInput(event: Event) {
+  mcpPortDraft.value = (event.currentTarget as WebUiInput).value
+}
+
+async function commitMCPPort(rawValue: string) {
+  const trimmed = rawValue.trim()
+  if (trimmed === String(mcpPort.value)) {
+    mcpPortDraft.value = String(mcpPort.value)
+    return
+  }
+  const parsed = /^\d+$/.test(trimmed) ? Number.parseInt(trimmed, 10) : 0
+  await settings.setMCPPort(parsed)
+  mcpPortDraft.value = String(mcpPort.value)
+}
+
+function handleMCPPortChange(event: Event) {
+  void commitMCPPort((event.currentTarget as WebUiInput).value)
+}
+
+function handleMCPPortKeydown(event: KeyboardEvent) {
+  if (event.key !== 'Enter') return
+  void commitMCPPort((event.currentTarget as WebUiInput).value)
+}
+
+async function copyMCPEndpoint() {
+  const url = mcpEndpointUrl.value
+  if (!url) return
+  try {
+    await libraryRuntime.system.writeClipboardText(url)
+    mcpEndpointCopied.value = true
+    clearCopyTimer()
+    copyResetTimer = setTimeout(() => {
+      mcpEndpointCopied.value = false
+      copyResetTimer = null
+    }, 2000)
+  } catch {
+    toast.warning('无法写入剪贴板，请重试')
+  }
+}
+
+async function handleRetryMCP() {
+  if (mcpRetrying.value) return
+  mcpRetrying.value = true
+  try {
+    await settings.retryMCP()
+  } finally {
+    mcpRetrying.value = false
+  }
 }
 
 function pickAccent(value: string) {
@@ -154,10 +279,7 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
     </div>
 
     <div class="flex min-h-(--wui-dialog-max-height) flex-col">
-      <!--
-        通用：「界面语言」放在首位；「启用 MCP 服务」switch 是纯静态占位。disabled 而非隐藏，
-        是为了让「这一栏存在但还没做」在界面上可见；文案承担解释，控件本身不假装可用。
-      -->
+      <!-- 通用：「界面语言」放在首位，其下为本地 MCP 服务配置与托盘行为。 -->
       <div v-if="activeTab === 'general'" class="flex flex-col">
         <div :class="settingsRowClass">
           <span class="text-sm text-(--wui-color-text)">界面语言</span>
@@ -173,6 +295,7 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
             </web-ui-option>
           </web-ui-select>
         </div>
+
         <div :class="settingsRowClass">
           <div class="flex min-w-0 flex-col gap-0.5">
             <div class="flex items-center gap-1">
@@ -183,10 +306,71 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
                 </web-ui-button>
               </web-ui-tooltip>
             </div>
-            <span :class="metadataLabelClass">即将推出</span>
+            <div class="flex items-center gap-1.5">
+              <span class="inline-block size-1.5 shrink-0 rounded-full" :class="mcpStatusDotClass" aria-hidden="true" />
+              <span :class="metadataLabelClass">{{ mcpStatusLabel }}</span>
+            </div>
           </div>
-          <web-ui-switch disabled aria-label="启用 MCP 服务（即将推出）" />
+          <web-ui-switch :checked="mcpEnabled" aria-label="启用 MCP 服务" @change="handleMCPEnabledChange" />
         </div>
+
+        <div :class="settingsRowClass">
+          <span class="text-sm text-(--wui-color-text)">MCP 端口</span>
+          <web-ui-input
+            :value="mcpPortDraft"
+            inputmode="numeric"
+            placeholder="1024–65535"
+            aria-label="MCP 端口"
+            class="[--wui-input-width:104px]"
+            @input="handleMCPPortInput"
+            @change="handleMCPPortChange"
+            @keydown="handleMCPPortKeydown"
+          />
+        </div>
+
+        <div v-if="mcpEndpointUrl" class="flex min-w-0 items-center justify-between gap-2 pb-1.5">
+          <code
+            class="min-w-0 truncate rounded bg-black/5 px-1.5 py-0.5 font-mono text-xs text-(--wui-color-text-secondary) dark:bg-white/8"
+            >{{ mcpEndpointUrl }}</code
+          >
+          <web-ui-tooltip portal :content="mcpEndpointCopied ? '已复制' : '复制地址'">
+            <web-ui-button
+              icon
+              variant="ghost"
+              size="24"
+              :aria-label="mcpEndpointCopied ? '已复制 MCP 服务地址' : '复制 MCP 服务地址'"
+              @click="copyMCPEndpoint"
+            >
+              <PressDrawIcon>
+                <web-ui-icon
+                  v-if="mcpEndpointCopied"
+                  :icon="akarIconsCircleCheck"
+                  :size="14"
+                  class="text-(--wui-color-success)"
+                />
+                <web-ui-icon v-else :icon="lucideCopy" :size="14" />
+              </PressDrawIcon>
+            </web-ui-button>
+          </web-ui-tooltip>
+        </div>
+
+        <div
+          v-if="mcpStatus.lastError"
+          class="flex min-w-0 items-center justify-between gap-2 pb-1.5 text-xs text-(--wui-color-danger,#e43535)"
+        >
+          <span class="min-w-0 truncate" :title="mcpStatus.lastError">{{ mcpStatus.lastError }}</span>
+          <web-ui-button
+            variant="ghost"
+            size="24"
+            :loading="mcpRetrying"
+            aria-label="重试启动 MCP 服务"
+            @click="handleRetryMCP"
+          >
+            <web-ui-icon slot="prefix" :icon="lucideRefreshCw" :size="12" />
+            重试
+          </web-ui-button>
+        </div>
+
         <div :class="settingsRowClass">
           <span class="text-sm text-(--wui-color-text)">关闭时最小化到托盘</span>
           <web-ui-switch

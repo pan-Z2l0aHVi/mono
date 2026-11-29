@@ -392,6 +392,7 @@ msgid "没有可复制的选中文本"
 msgstr "没有可复制的选中文本"
 
 #: src/components/AppLayout.vue
+#: src/components/SettingsDialog.vue
 msgid "无法写入剪贴板，请重试"
 msgstr "无法写入剪贴板，请重试"
 
@@ -489,6 +490,7 @@ msgid "界面语言"
 msgstr "界面语言"
 
 #: src/components/SettingsDialog.vue
+#: src/components/SettingsDialog.vue
 msgid "启用 MCP 服务"
 msgstr "启用 MCP 服务"
 
@@ -499,14 +501,6 @@ msgstr "允许外部 AI 客户端通过本地 MCP 协议连接本 APP。仅建�
 #: src/components/SettingsDialog.vue
 msgid "启用 MCP 服务说明"
 msgstr "启用 MCP 服务说明"
-
-#: src/components/SettingsDialog.vue
-msgid "即将推出"
-msgstr "即将推出"
-
-#: src/components/SettingsDialog.vue
-msgid "启用 MCP 服务（即将推出）"
-msgstr "启用 MCP 服务（即将推出）"
 
 #: src/components/SettingsDialog.vue
 #: src/components/SettingsDialog.vue
@@ -906,6 +900,7 @@ msgstr "资源库中已有这个文件"
 msgid "继续导入会创建一条新的资源记录，库中将存在多个指向同一位置的条目。"
 msgstr "继续导入会创建一条新的资源记录，库中将存在多个指向同一位置的条目。"
 
+#: src/components/SettingsDialog.vue
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/DuplicateConfirmDialog.vue
 msgid "已复制"
@@ -1608,3 +1603,48 @@ msgstr "升序"
 #: src/components/library/Toolbar.vue
 msgid "重置筛选"
 msgstr "重置筛选"
+
+#: src/stores/settings.ts
+msgid "重试 MCP 服务失败"
+msgstr "重试 MCP 服务失败"
+
+#: src/components/SettingsDialog.vue
+msgid "运行中（端口切换失败）"
+msgstr "运行中（端口切换失败）"
+
+#: src/components/SettingsDialog.vue
+msgid "运行中"
+msgstr "运行中"
+
+#: src/components/SettingsDialog.vue
+msgid "启动失败"
+msgstr "启动失败"
+
+#: src/components/SettingsDialog.vue
+msgid "已停止"
+msgstr "已停止"
+
+#: src/components/SettingsDialog.vue
+#: src/components/SettingsDialog.vue
+msgid "MCP 端口"
+msgstr "MCP 端口"
+
+#: src/components/SettingsDialog.vue
+msgid "复制地址"
+msgstr "复制地址"
+
+#: src/components/SettingsDialog.vue
+msgid "已复制 MCP 服务地址"
+msgstr "已复制 MCP 服务地址"
+
+#: src/components/SettingsDialog.vue
+msgid "复制 MCP 服务地址"
+msgstr "复制 MCP 服务地址"
+
+#: src/components/SettingsDialog.vue
+msgid "重试启动 MCP 服务"
+msgstr "重试启动 MCP 服务"
+
+#: src/components/SettingsDialog.vue
+msgid "重试"
+msgstr "重试"
