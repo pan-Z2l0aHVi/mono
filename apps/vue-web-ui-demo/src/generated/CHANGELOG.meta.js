@@ -43,7 +43,6 @@ const meta = [
       { label: 'p', content: "Adjust empty-state spacing: the gap between the icon and the title grows to 16px, and the gap between the title and the description shrinks to 4px." }
       ]
     },
-    { label: 'li', content: "7922e8b: In the empty state, a description without a title now keeps the icon-to-first-segment gap (<code>--wui-empty-title-margin-top</code>, 16px) instead of the 4px title-to-description gap. Demo docs cover all eight title/description/action slot combinations, no longer crush the action gap to 4px, and state that the component carries no outward margin; the variable table now reflects the shipped defaults (16px title margin, 0.72 icon opacity)." },
     { label: 'li', content: "31ecd4e: Add <code>.wui-no-select</code> and <code>.wui-selectable</code> utilities to <code>@greypan/web-ui/classes.css</code> as the shared selection policy, and apply non-selectable chrome to the layout resize handle and drawer drag surfaces." }
     ]
   },
@@ -51,6 +50,7 @@ const meta = [
   {
     label: 'ul',
     children: [
+    { label: 'li', content: "7922e8b: Keep the icon-to-first-segment gap (<code>--wui-empty-title-margin-top</code>, 16px) when <code>&lt;web-ui-empty></code> renders a description without a title instead of collapsing to the 4px title-to-description gap." },
     { label: 'li', content: "e454d58: The dark-mode raised <code>&lt;web-ui-segmented></code> now mirrors the same bg swap equation as light mode: the track takes the concave variant's indicator surface (<code>#3a3a3c</code>) and the selected indicator takes the concave variant's track surface (<code>#2c2c2e</code>), so the indicator sits one step darker than the track — the light/dark direction is inverted while the cross-variant equation stays identical." },
     { label: 'li', content: "8539e7f: Adjust <code>&lt;web-ui-drawer></code> <code>page-shift</code> from geometric decay (<code>16vw</code>/<code>16vh</code> base) to an uncapped logarithmic curve <code>10 * log2(1 + n)</code> (<code>10vw</code>/<code>10vh</code> for the first layer, steeper tail increments for stacked layers), updating <code>&lt;web-ui-layout></code> mobile drawer docs and tests accordingly." },
     { label: 'li', content: "d13b67a: The dark-mode raised <code>&lt;web-ui-segmented></code> indicator now uses the control surface (<code>#3a3a3c</code>, the same light gray as the secondary button) instead of the page color. <code>&lt;web-ui-select></code> defaults back to <code>bottom-start</code>, so the panel again opens below the trigger aligned to its left edge; pass <code>placement=\"bottom\"</code> to center it." },

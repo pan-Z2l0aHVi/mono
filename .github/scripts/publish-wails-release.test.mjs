@@ -5,7 +5,9 @@ import os from 'node:os'
 import path from 'node:path'
 
 import {
+  buildReleaseNotes,
   createGhWailsAdapter,
+  extractChangelogSection,
   inspectExistingWailsRelease,
   inspectReleaseDirectory,
   publishWailsRelease
@@ -275,6 +277,83 @@ try {
     assert.equal(args.includes('--draft'), false)
     assert.equal(args.includes('--clobber'), false)
     assert.deepEqual(Object.keys(adapter).sort(), ['createAnnotatedTag', 'createRelease', 'getRelease', 'resolveTag'])
+  }
+
+  // Changelog extraction isolates only the target Interweave version section and falls back cleanly.
+  {
+    const sampleChangelog = [
+      '# @greypan/interweave',
+      '',
+      '## 1.2.3',
+      '',
+      '### Minor Changes',
+      '',
+      '- abc1234: Add native thumbnails.',
+      '',
+      '## 1.2.2',
+      '',
+      '### Patch Changes',
+      '',
+      '- def5678: Fix tray icon.'
+    ].join('\r\n')
+    assert.equal(
+      extractChangelogSection(sampleChangelog, '1.2.3'),
+      '### Minor Changes\n\n- abc1234: Add native thumbnails.'
+    )
+    assert.equal(extractChangelogSection(sampleChangelog, '1.2.2'), '### Patch Changes\n\n- def5678: Fix tray icon.')
+    assert.equal(extractChangelogSection(sampleChangelog, '9.9.9'), null)
+
+    const notes = buildReleaseNotes({ repository, version, mergeSha, changelogContent: sampleChangelog })
+    assert.match(notes, /Add native thumbnails/)
+    assert.doesNotMatch(notes, /Fix tray icon/)
+    assert.match(
+      notes,
+      new RegExp(`https://github\\.com/${repository}/blob/${mergeSha}/apps/interweave/CHANGELOG\\.md`)
+    )
+
+    const fallbackNotes = buildReleaseNotes({
+      repository,
+      version: '9.9.9',
+      mergeSha,
+      changelogContent: sampleChangelog
+    })
+    assert.equal(
+      fallbackNotes,
+      `See [apps/interweave/CHANGELOG.md](https://github.com/${repository}/blob/${mergeSha}/apps/interweave/CHANGELOG.md) for release notes.`
+    )
+
+    const changelogFile = path.join(root, 'INTERWEAVE_CHANGELOG.md')
+    fs.writeFileSync(changelogFile, sampleChangelog)
+    const gh = fakeAdapter()
+    await publishWailsRelease({ ...releaseOptions(localAssets, gh), changelogPath: changelogFile })
+    const createCall = gh.calls.find(([name]) => name === 'createRelease')
+    assert.ok(createCall)
+    assert.match(createCall[1].notes, /Add native thumbnails/)
+    assert.doesNotMatch(createCall[1].notes, /Fix tray icon/)
+  }
+
+  // Adapter passes explicit --notes when provided instead of --generate-notes.
+  {
+    const calls = []
+    const adapter = createGhWailsAdapter({
+      repository,
+      mergeSha,
+      spawn: (command, args) => {
+        calls.push([command, args])
+        return { status: 0, stdout: '', stderr: '' }
+      }
+    })
+    adapter.createRelease({
+      tag,
+      title: `Interweave v${version}`,
+      notes: '### Minor Changes\n\n- Native thumbnails',
+      assetsDirectory: localAssets,
+      names: expectedNames
+    })
+    const [, args] = calls[0]
+    assert.ok(args.includes('--notes'))
+    assert.ok(args.includes('### Minor Changes\n\n- Native thumbnails'))
+    assert.equal(args.includes('--generate-notes'), false)
   }
 
   console.log('.github/scripts/publish-wails-release.test.mjs: all assertions passed')
