@@ -55,6 +55,8 @@ const emit = defineEmits<{
   recover: [source: ResourceSourceView]
   toggle: [resourceId: string]
   setChecked: [resourceId: string, checked: boolean]
+  selectAll: []
+  exitSelection: []
   renameChange: [resource: ResourceView, event: WebUiEvent<WebUiEditableText, 'change'>]
   cancelRename: []
   /** 用系统默认应用打开该资源；由父级经由 runtime 交给操作系统。 */
@@ -265,14 +267,35 @@ const ENTER_LIST_KEYS = new Set(['Enter', ' ', 'ArrowDown', 'ContextMenu'])
  * 「鼠标恰好悬在某一行」这个隐藏判据触发——预览能力留着，触发判据不是悬停。
  */
 function handleRowsKeydown(event: KeyboardEvent) {
-  if (event.ctrlKey || event.metaKey || event.altKey) return
   const target = event.target
   if (!(target instanceof HTMLElement)) return
+  const isListOrRow = target === rowsRef.value || target.closest('[data-resource-row]') === target
+  if (!isListOrRow) return
+
+  if (
+    event.key.toLowerCase() === 'a' &&
+    !event.shiftKey &&
+    isPrimarySelectionModifier(event) &&
+    props.resources.length > 0
+  ) {
+    event.preventDefault()
+    emit('selectAll')
+    return
+  }
+
+  if (event.ctrlKey || event.metaKey || event.altKey) return
+
+  if (event.key === 'Escape' && props.selectionMode) {
+    event.preventDefault()
+    event.stopPropagation()
+    emit('exitSelection')
+    return
+  }
+
   if (target === rowsRef.value) {
     enterList(event)
     return
   }
-  if (target.closest('[data-resource-row]') !== target) return
   handleRowKeydown(event, target)
 }
 
@@ -505,7 +528,7 @@ function handleBlankContextMenu(event: MouseEvent) {
   }
 }
 
-function isPrimarySelectionModifier(event: MouseEvent): boolean {
+function isPrimarySelectionModifier(event: MouseEvent | KeyboardEvent): boolean {
   const os = wailsPlatformOS()
   const isMac = os === 'darwin' || (!os && /Macintosh|Mac OS X/.test(window.navigator.userAgent))
   return isMac ? event.metaKey && !event.ctrlKey && !event.altKey : event.ctrlKey && !event.metaKey && !event.altKey

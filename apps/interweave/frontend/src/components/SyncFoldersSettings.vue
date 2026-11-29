@@ -445,7 +445,7 @@ function statusDotClass(folder: SyncFolderDTO): string {
       <div
         v-for="folder in folders"
         :key="folder.id"
-        class="flex flex-col gap-2.5 rounded-(--wui-radius-menu,18px) bg-[#1b1b20]/[0.03] px-4 py-3 dark:bg-white/[0.04]"
+        class="flex flex-col gap-2.5 rounded-[18px] bg-(--wui-color-surface,#fff) px-[15px] py-3"
       >
         <div class="flex items-center justify-between gap-3">
           <div class="flex min-w-0 items-center gap-3">
@@ -474,7 +474,7 @@ function statusDotClass(folder: SyncFolderDTO): string {
         </div>
 
         <div
-          class="flex flex-wrap items-center justify-between gap-2 border-t border-[#1b1b20]/6 pt-2.5 dark:border-white/8"
+          class="flex flex-wrap items-center justify-between gap-2 border-t border-(--wui-color-border,rgba(0,0,0,0.08)) pt-2.5"
         >
           <span
             class="inline-flex min-w-0 items-center gap-1.5 text-xs tabular-nums"

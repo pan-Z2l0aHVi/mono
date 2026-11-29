@@ -1661,3 +1661,7 @@ msgstr "监听端口"
 #: src/components/SettingsDialog.vue
 msgid "服务地址"
 msgstr "服务地址"
+
+#: src/components/SettingsDialog.vue
+msgid "MCP 服务"
+msgstr "MCP 服务"

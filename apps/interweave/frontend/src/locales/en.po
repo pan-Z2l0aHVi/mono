@@ -1661,3 +1661,7 @@ msgstr "Port"
 #: src/components/SettingsDialog.vue
 msgid "服务地址"
 msgstr "Endpoint"
+
+#: src/components/SettingsDialog.vue
+msgid "MCP 服务"
+msgstr "MCP Server"

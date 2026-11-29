@@ -87,6 +87,24 @@ export function useLibrarySelection(dependencies: LibrarySelectionDependencies) 
     checkedIds.value = [...new Set([...checkedIds.value, ...visibleIds])]
   }
 
+  function exitSelectionMode() {
+    if (!selectionMode.value) return
+    selectionMode.value = false
+    checkedIds.value = []
+  }
+
+  function selectAll() {
+    const visibleIds = visibleResources.value.map(resource => resource.id)
+    if (!visibleIds.length) return
+    if (!selectionMode.value) {
+      selectionMode.value = true
+      stopResourceRename()
+      detailOpen.value = false
+      filterOpen.value = false
+    }
+    checkedIds.value = [...new Set([...checkedIds.value, ...visibleIds])]
+  }
+
   return {
     selectionMode,
     checkedIds,
@@ -94,9 +112,11 @@ export function useLibrarySelection(dependencies: LibrarySelectionDependencies) 
     selectedResources,
     canRestore,
     toggleSelectionMode,
+    exitSelectionMode,
     enterSelectionWith,
     toggleChecked,
     setResourceChecked,
-    toggleCheckAll
+    toggleCheckAll,
+    selectAll
   }
 }

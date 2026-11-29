@@ -8,7 +8,7 @@ import { computed, onScopeDispose, ref, watch } from 'vue'
 
 import { useLingering } from '@/composables/useLingering'
 
-import PressDrawIcon from '../PressDrawIcon.vue'
+import CopyIconButton from '../CopyIconButton.vue'
 
 import type { LibraryDuplicatePrompt } from './addQueue'
 
@@ -104,31 +104,15 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
             class="flex min-w-0 items-center gap-1 text-xs leading-5 text-[#6a6a70] dark:text-(--wui-color-text-secondary)"
             :title="match.location"
           >
-            <web-ui-tooltip
-              portal
+            <CopyIconButton
               class="shrink-0"
-              :content="copiedResourceId === match.resource_id ? '已复制' : '复制路径'"
-            >
-              <web-ui-button
-                icon
-                variant="ghost"
-                size="20"
-                :aria-label="
-                  copiedResourceId === match.resource_id ? `已复制 ${match.location}` : `复制 ${match.location}`
-                "
-                @click="copyLocation(match.resource_id, match.location)"
-              >
-                <PressDrawIcon>
-                  <web-ui-icon
-                    v-if="copiedResourceId === match.resource_id"
-                    :icon="akarIconsCircleCheck"
-                    :size="12"
-                    class="text-(--wui-color-success)"
-                  />
-                  <web-ui-icon v-else :icon="lucideCopy" :size="12" />
-                </PressDrawIcon>
-              </web-ui-button>
-            </web-ui-tooltip>
+              :copied="copiedResourceId === match.resource_id"
+              :tooltip="copiedResourceId === match.resource_id ? '已复制' : '复制路径'"
+              :label="copiedResourceId === match.resource_id ? `已复制 ${match.location}` : `复制 ${match.location}`"
+              :size="20"
+              :icon-size="12"
+              @copy="copyLocation(match.resource_id, match.location)"
+            />
             <span class="min-w-0 truncate">{{ match.location }}</span>
           </span>
         </li>
