@@ -161,12 +161,19 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
             >
               <web-ui-empty
                 :size="40"
+                :title="
+                  column === 'pending'
+                    ? readyItems.length
+                      ? '待找回资源已全部匹配'
+                      : '暂无失效资源'
+                    : '尚未匹配到新位置'
+                "
                 :description="
                   column === 'pending'
                     ? readyItems.length
-                      ? '已选好新位置，请确认找回'
-                      : '暂无失效资源，请关闭弹窗'
-                    : '手动找回失效资源，或一键扫描找回'
+                      ? '请在右侧核对新位置，点击「确认找回」完成更新。'
+                      : '当前所有资源均可正常访问，关闭窗口即可返回资源库。'
+                    : '点击左侧条目手动找回，或使用左下角「一键扫描」批量查找。'
                 "
                 class="[--wui-empty-min-height:0] [--wui-empty-padding:0]"
               >

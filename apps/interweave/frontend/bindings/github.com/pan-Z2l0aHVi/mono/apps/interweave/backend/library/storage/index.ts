@@ -4,5 +4,7 @@
 export {
     ResourceKind,
     SourceType,
+    SyncExclusionKind,
+    SyncFolderStatus,
     TagColor
 } from "./models.js";

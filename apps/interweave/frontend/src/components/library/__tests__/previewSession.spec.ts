@@ -304,7 +304,7 @@ describe('createPreviewSession', () => {
       expect(notFoundSession.state.value).toEqual({
         kind: 'text',
         status: 'failed',
-        error: '无法读取文件，请检查文件是否还在原处'
+        error: '请检查文件是否仍在原位置，或尝试找回文件后重新预览。'
       })
     } finally {
       notFoundSession.dispose()
@@ -320,7 +320,7 @@ describe('createPreviewSession', () => {
       expect(networkErrSession.state.value).toEqual({
         kind: 'text',
         status: 'failed',
-        error: '无法读取文件，请检查文件是否还在原处'
+        error: '请检查文件是否仍在原位置，或尝试找回文件后重新预览。'
       })
     } finally {
       networkErrSession.dispose()

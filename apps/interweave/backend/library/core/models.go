@@ -23,6 +23,8 @@ type ResourceView struct {
 	// Kind 与 SizeBytes 是从首选 Source 派生的展示元数据，不改变持久化模型。
 	Kind      storage.ResourceKind
 	SizeBytes *int64
+	// Manual 为 true 表示手动导入或存量资源，false 表示自动同步导入的资源。
+	Manual bool
 }
 
 // GlobalMap 是全局主题地形的聚合视图。

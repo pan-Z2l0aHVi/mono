@@ -412,8 +412,8 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
                 slot="description"
                 class="grid gap-0.5 text-xs leading-[1.4] text-[#6a6a70] dark:text-(--wui-color-text-secondary) mobile:text-[11px]"
               >
-                <span>支持图片、视频、音频、文档、网页、代码等文件</span>
-                <span>可批量导入，文件夹递归展开</span>
+                <span>支持图片、视频、音频、文档、网页与代码</span>
+                <span>可批量导入，文件夹将自动展开</span>
               </span>
             </web-ui-empty>
           </button>
@@ -470,8 +470,8 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
               slot="description"
               class="grid gap-0.5 text-xs leading-[1.4] text-[#6a6a70] dark:text-(--wui-color-text-secondary) mobile:text-[11px]"
             >
-              <span>支持图片、视频、音频、文档、网页、代码等文件</span>
-              <span>可批量导入，文件夹递归展开</span>
+              <span>支持图片、视频、音频、文档、网页与代码</span>
+              <span>可批量导入，文件夹将自动展开</span>
             </span>
           </web-ui-empty>
         </button>
@@ -528,7 +528,14 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
               <div
                 :key="item.id"
                 data-dialog-row
-                :class="[resourceDialogRowClass, itemIndex === queue.length - 1 ? 'after:hidden' : '']"
+                :data-importing="item.status === 'importing' ? 'true' : undefined"
+                :class="[
+                  resourceDialogRowClass,
+                  itemIndex === queue.length - 1 ? 'after:hidden' : '',
+                  item.status === 'importing'
+                    ? 'bg-[color-mix(in_srgb,var(--wui-color-accent,#08f)_6%,transparent)]'
+                    : ''
+                ]"
               >
                 <button
                   v-if="isImagePreviewItem(item)"
@@ -570,43 +577,60 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
                     <span v-else :class="[queueNameClass, 'whitespace-pre-wrap']">
                       {{ queueItemTitle(item) }}
                     </span>
-                    <span class="flex shrink-0 items-center gap-1">
-                      <span v-if="editingItemId === item.id" class="size-6" aria-hidden="true" />
-                      <web-ui-tooltip v-else portal content="重命名" :placement="itemIndex < 5 ? 'bottom' : 'top'">
-                        <web-ui-button
-                          :ref="setRenameButtonRef(item.id)"
-                          icon
-                          variant="ghost"
-                          size="24"
-                          aria-label="重命名"
-                          @click="startRename(item)"
-                        >
-                          <web-ui-icon :icon="lucidePenLine" :size="14" />
-                        </web-ui-button>
-                      </web-ui-tooltip>
-                      <web-ui-tooltip portal content="编辑标签" :placement="itemIndex < 5 ? 'bottom' : 'top'">
-                        <web-ui-button
-                          icon
-                          variant="ghost"
-                          size="24"
-                          aria-label="编辑标签"
-                          @click="emit('editTags', item)"
-                        >
-                          <web-ui-icon :icon="lucideTags" :size="14" />
-                        </web-ui-button>
-                      </web-ui-tooltip>
-                      <web-ui-tooltip portal content="移除待导入资源" :placement="itemIndex < 5 ? 'bottom' : 'top'">
-                        <web-ui-button
-                          class="[--wui-button-color:var(--wui-color-danger,#dc2626)]"
-                          icon
-                          variant="ghost"
-                          size="24"
-                          aria-label="移除待导入资源"
-                          @click="emit('remove', item.id)"
-                        >
-                          <web-ui-icon :icon="lucideTrash2" :size="14" />
-                        </web-ui-button>
-                      </web-ui-tooltip>
+                    <span class="relative flex shrink-0 items-center gap-1">
+                      <span
+                        class="flex shrink-0 items-center gap-1"
+                        :class="{ 'invisible pointer-events-none': item.status === 'importing' }"
+                        :aria-hidden="item.status === 'importing' ? 'true' : undefined"
+                      >
+                        <span v-if="editingItemId === item.id" class="size-6" aria-hidden="true" />
+                        <web-ui-tooltip v-else portal content="重命名" :placement="itemIndex < 5 ? 'bottom' : 'top'">
+                          <web-ui-button
+                            :ref="setRenameButtonRef(item.id)"
+                            icon
+                            variant="ghost"
+                            size="24"
+                            :disabled="item.status === 'importing'"
+                            aria-label="重命名"
+                            @click="startRename(item)"
+                          >
+                            <web-ui-icon :icon="lucidePenLine" :size="14" />
+                          </web-ui-button>
+                        </web-ui-tooltip>
+                        <web-ui-tooltip portal content="编辑标签" :placement="itemIndex < 5 ? 'bottom' : 'top'">
+                          <web-ui-button
+                            icon
+                            variant="ghost"
+                            size="24"
+                            :disabled="item.status === 'importing'"
+                            aria-label="编辑标签"
+                            @click="emit('editTags', item)"
+                          >
+                            <web-ui-icon :icon="lucideTags" :size="14" />
+                          </web-ui-button>
+                        </web-ui-tooltip>
+                        <web-ui-tooltip portal content="移除待导入资源" :placement="itemIndex < 5 ? 'bottom' : 'top'">
+                          <web-ui-button
+                            class="[--wui-button-color:var(--wui-color-danger,#dc2626)]"
+                            icon
+                            variant="ghost"
+                            size="24"
+                            :disabled="item.status === 'importing'"
+                            aria-label="移除待导入资源"
+                            @click="emit('remove', item.id)"
+                          >
+                            <web-ui-icon :icon="lucideTrash2" :size="14" />
+                          </web-ui-button>
+                        </web-ui-tooltip>
+                      </span>
+                      <span
+                        v-if="item.status === 'importing'"
+                        role="status"
+                        class="absolute inset-y-0 right-0 inline-flex items-center gap-1.5 whitespace-nowrap rounded-md bg-[color-mix(in_srgb,var(--wui-color-accent,#08f)_10%,var(--wui-color-surface-raised,white))] px-2 text-xs font-medium text-(--wui-color-accent)"
+                      >
+                        <web-ui-spinner :size="12" />
+                        <span>导入中</span>
+                      </span>
                     </span>
                   </div>
                   <div class="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -616,12 +640,6 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
                       :class="item.kind === 'url' ? 'text-(--wui-color-accent) underline' : ''"
                     >
                       {{ item.location }}
-                    </span>
-                    <span
-                      v-if="item.status === 'importing'"
-                      class="min-w-0 flex-[0_0_100%] text-xs leading-4 text-[#6a6a70] dark:text-(--wui-color-text-secondary)"
-                    >
-                      导入中…
                     </span>
                     <span
                       v-if="item.status === 'failed'"
@@ -651,8 +669,8 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
               slot="description"
               class="grid gap-0.5 text-xs leading-[1.4] text-[#6a6a70] dark:text-(--wui-color-text-secondary) mobile:text-[11px]"
             >
-              <span>导入的资源将显示在此处</span>
-              <span>名称和标签可修改</span>
+              <span>从左侧选择、粘贴或拖入后将列在这里</span>
+              <span>确认前可随时修改名称与标签</span>
             </span>
           </web-ui-empty>
         </div>

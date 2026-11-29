@@ -4,15 +4,18 @@
 import * as MapService from "./mapservice.js";
 import * as ResourceService from "./resourceservice.js";
 import * as SourceService from "./sourceservice.js";
+import * as SyncService from "./syncservice.js";
 import * as TagService from "./tagservice.js";
 export {
     MapService,
     ResourceService,
     SourceService,
+    SyncService,
     TagService
 };
 
 export {
+    AddSyncFolderInputDTO,
     CreateResourceBatchResultDTO,
     CreateResourceInputDTO,
     FilePreviewDTO,
@@ -30,11 +33,21 @@ export {
     SourceMetadataDTO,
     SourceProbeOutcome,
     SourceProbeResultDTO,
+    SyncBatchEventDTO,
+    SyncExclusionDTO,
+    SyncExclusionInputDTO,
+    SyncFolderDTO,
+    SyncFolderEventDTO,
+    SyncPrescanResultDTO,
+    SyncReconcileResultDTO,
+    SyncSubdirCountDTO,
     TagDTO,
     TagEdgeDTO,
     TagNodeDTO
 } from "./models.js";
 
 export type {
-    ResourceKind
+    ResourceKind,
+    SyncExclusionKind,
+    SyncFolderStatus
 } from "./models.js";

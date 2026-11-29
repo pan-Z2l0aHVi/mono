@@ -95,14 +95,20 @@ const DEFAULT_HIGHLIGHT_LINE_LIMIT = 5000
 
 function getEmptyCopy(reason: PreviewEmptyReason): { title: string; description: string } {
   const map: Record<PreviewEmptyReason, { title: string; description: string }> = {
-    'no-source': { title: '没有可预览的入口', description: '这个资源没有可用的来源。' },
-    'empty-location': { title: '链接地址为空', description: '刷新这个链接来源后才能预览。' },
-    'source-unavailable': { title: '文件已失效', description: '原路径已经不存在，找回文件后即可预览。' },
-    'media-unavailable': { title: '暂时无法预览', description: '请稍后重试，或用其他应用打开文件。' },
-    'unsupported-kind': { title: '暂不支持预览', description: '可以在系统默认应用中打开这个文件。' },
+    'no-source': { title: '暂无可用来源', description: '该资源未关联有效文件或链接，请在详情中检查或删除此条目。' },
+    'empty-location': { title: '链接地址为空', description: '该链接来源缺少有效地址，请在详情中更新链接后再试。' },
+    'source-unavailable': {
+      title: '原文件已失效',
+      description: '文件可能已被移动或重命名，点击下方「找回资源」重新定位。'
+    },
+    'media-unavailable': { title: '暂时无法加载预览', description: '请稍后重试，或使用系统默认应用直接打开文件。' },
+    'unsupported-kind': {
+      title: '暂不支持应用内预览',
+      description: '当前文件格式无法直接预览，可在系统默认应用中打开查看。'
+    },
     'embed-blocked': {
       title: '该网页不支持内嵌预览',
-      description: '目标网站限制了在应用内嵌入显示，可在默认浏览器中直接打开。'
+      description: '目标网站限制了应用内嵌入显示，点击下方按钮在默认浏览器中打开。'
     }
   }
   return map[reason]
@@ -237,7 +243,7 @@ export function createPreviewSession(
       currentState.value = {
         kind: mode,
         status: 'failed',
-        error: '无法读取文件，请检查文件是否还在原处'
+        error: '请检查文件是否仍在原位置，或尝试找回文件后重新预览。'
       }
       return
     }

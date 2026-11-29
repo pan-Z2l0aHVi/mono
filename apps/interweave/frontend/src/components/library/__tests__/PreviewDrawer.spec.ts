@@ -248,4 +248,91 @@ describe('PreviewDrawer', () => {
     const iconEl = blocked.host.querySelector<HTMLElement & { icon?: unknown }>('web-ui-icon[slot="icon"]')
     expect(iconEl?.icon).toBe(hugeiconsNoInternet)
   })
+
+  it('视频预览打开后聚焦视频，并支持快捷键控制播放暂停与进度跳转', async () => {
+    const { host, setOpen } = await mountDrawer(
+      resourceOf(fileSource({ location: '/tmp/clip.mp4' }), ResourceKind.ResourceKindVideo)
+    )
+    const video = host.querySelector('video')!
+    expect(video.getAttribute('tabindex')).toBe('0')
+    expect(video.getAttribute('aria-label')).toBe('预览目标')
+    expect(video.getAttribute('aria-keyshortcuts')).toContain('Space')
+
+    let paused = false
+    let currentTime = 20
+    const play = vi.fn<() => Promise<void>>(() => {
+      paused = false
+      return Promise.resolve()
+    })
+    const pause = vi.fn<() => void>(() => {
+      paused = true
+    })
+    Object.defineProperties(video, {
+      paused: { get: () => paused, configurable: true },
+      ended: { get: () => false, configurable: true },
+      duration: { get: () => 100, configurable: true },
+      currentTime: {
+        get: () => currentTime,
+        set: (value: number) => {
+          currentTime = value
+        },
+        configurable: true
+      },
+      play: { value: play, configurable: true },
+      pause: { value: pause, configurable: true }
+    })
+
+    const focusSpy = vi.spyOn(video, 'focus')
+    video.dispatchEvent(new Event('loadeddata'))
+    await nextTick()
+    await nextTick()
+    expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true })
+
+    // Space 暂停，长按 repeat 不反复切换，k 恢复播放
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true }))
+    expect(pause).toHaveBeenCalledTimes(1)
+    window.dispatchEvent(
+      new KeyboardEvent('keydown', { key: ' ', code: 'Space', repeat: true, bubbles: true, cancelable: true })
+    )
+    expect(play).not.toHaveBeenCalled()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', bubbles: true, cancelable: true }))
+    expect(play).toHaveBeenCalledTimes(1)
+
+    // 左右方向键 ±5s，j/l ±10s，Home/End 跳到首尾且自动钳位
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+    expect(currentTime).toBe(25)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }))
+    expect(currentTime).toBe(20)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'l', bubbles: true, cancelable: true }))
+    expect(currentTime).toBe(30)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true, cancelable: true }))
+    expect(currentTime).toBe(20)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }))
+    expect(currentTime).toBe(0)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }))
+    expect(currentTime).toBe(0)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }))
+    expect(currentTime).toBe(100)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+    expect(currentTime).toBe(100)
+
+    // 组合键不拦截
+    window.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowLeft', ctrlKey: true, bubbles: true, cancelable: true })
+    )
+    expect(currentTime).toBe(100)
+
+    // 焦点在按钮上时不拦截 Space
+    const btn = document.createElement('button')
+    host.append(btn)
+    btn.focus()
+    btn.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true }))
+    expect(pause).toHaveBeenCalledTimes(1)
+    btn.remove()
+
+    // 关闭 drawer 后不再响应
+    await setOpen(false)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', bubbles: true, cancelable: true }))
+    expect(pause).toHaveBeenCalledTimes(1)
+  })
 })

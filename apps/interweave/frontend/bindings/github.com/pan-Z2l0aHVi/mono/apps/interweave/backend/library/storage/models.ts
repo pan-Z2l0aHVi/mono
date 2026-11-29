@@ -38,6 +38,35 @@ export enum SourceType {
 };
 
 /**
+ * SyncExclusionKind 区分用户手动排除的子目录、通配符与 App 内删除自动同步资源产生的防回流记录。
+ */
+export enum SyncExclusionKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    SyncExclusionKindDir = "dir",
+    SyncExclusionKindGlob = "glob",
+    SyncExclusionKindDeletedFile = "deleted_file",
+};
+
+/**
+ * SyncFolderStatus 是同步文件夹的结构化运行状态，与人类可读诊断文本 last_error 解耦。
+ */
+export enum SyncFolderStatus {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    SyncFolderStatusActive = "active",
+    SyncFolderStatusPausedRootMissing = "paused_root_missing",
+    SyncFolderStatusPausedMassDelete = "paused_mass_delete",
+    SyncFolderStatusDegraded = "degraded",
+};
+
+/**
  * TagColor 是标签展示色的闭集词汇，按标签名唯一确定并持久化到 tag_colors。
  * 库里只存 key：浅色/深色两套 chip 样式由前端按 key 映射，
  * 因此调对比度或换主题不必迁移已落库的颜色。

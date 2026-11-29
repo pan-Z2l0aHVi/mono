@@ -22,6 +22,8 @@ declare module "@wailsio/runtime" {
             "library:previews-revoked": string[];
             "library:resource-batch-progress": service$0.ResourceBatchProgressDTO;
             "library:source-availability-changed": service$0.SourceAvailabilityEventDTO;
+            "library:sync-batch-applied": service$0.SyncBatchEventDTO;
+            "library:sync-folder-changed": service$0.SyncFolderEventDTO;
             "library:urls-dropped": string[];
             "menu:command": menu$0.MenuCommand;
             "menu:tree-changed": menu$0.MenuItem[];

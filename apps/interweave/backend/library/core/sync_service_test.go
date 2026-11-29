@@ -1,0 +1,415 @@
+package core
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
+)
+
+func newTestLibrary(t *testing.T) *Library {
+	t.Helper()
+	db := openTestDB(t)
+	return NewLibrary(db, nil)
+}
+
+func writeTestFile(t *testing.T, path string, content string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatalf("mkdir %s: %v", path, err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatalf("write %s: %v", path, err)
+	}
+}
+
+func TestSyncPrescanAndOverlapValidation(t *testing.T) {
+	lib := newTestLibrary(t)
+	ctx := context.Background()
+
+	root := t.TempDir()
+	writeTestFile(t, filepath.Join(root, "a.png"), "img-a")
+	writeTestFile(t, filepath.Join(root, "sub", "b.png"), "img-b")
+	writeTestFile(t, filepath.Join(root, "sub", "nested", "c.txt"), "txt-c")
+	writeTestFile(t, filepath.Join(root, ".hidden.png"), "hidden")
+	writeTestFile(t, filepath.Join(root, ".git", "config"), "git")
+	writeTestFile(t, filepath.Join(root, "node_modules", "pkg", "index.js"), "nm")
+	writeTestFile(t, filepath.Join(root, "Thumbs.db"), "thumbs")
+	writeTestFile(t, filepath.Join(root, "draft.tmp"), "tmp")
+	writeTestFile(t, filepath.Join(root, "~$doc.docx"), "office-tmp")
+
+	// 手动导入 a.png：预扫应跳过已有手动资源。
+	if _, err := lib.CreateResource(ctx, CreateResourceInput{
+		Kind:     storage.SourceTypeFile,
+		Location: filepath.Join(root, "a.png"),
+	}); err != nil {
+		t.Fatalf("CreateResource: %v", err)
+	}
+
+	prescan, err := lib.PrescanSyncFolder(ctx, root, nil)
+	if err != nil {
+		t.Fatalf("PrescanSyncFolder: %v", err)
+	}
+	if prescan.TotalFiles != 2 {
+		t.Fatalf("expected 2 prescan files (b.png + c.txt), got %d", prescan.TotalFiles)
+	}
+	if len(prescan.Subdirs) != 1 || prescan.Subdirs[0].RelPath != "sub" || prescan.Subdirs[0].FileCount != 2 {
+		t.Fatalf("unexpected subdirs: %+v", prescan.Subdirs)
+	}
+
+	// 添加根目录后，重复或父子嵌套目录必须被拦截。
+	folder, err := lib.AddSyncFolder(ctx, AddSyncFolderInput{RootPath: root})
+	if err != nil {
+		t.Fatalf("AddSyncFolder: %v", err)
+	}
+	if _, err := lib.AddSyncFolder(ctx, AddSyncFolderInput{RootPath: root}); err != ErrSyncRootOverlapsExisting {
+		t.Fatalf("expected duplicate overlap error, got %v", err)
+	}
+	if _, err := lib.AddSyncFolder(ctx, AddSyncFolderInput{RootPath: filepath.Join(root, "sub")}); err != ErrSyncRootOverlapsExisting {
+		t.Fatalf("expected nested child overlap error, got %v", err)
+	}
+	if folder.Status != storage.SyncFolderStatusActive {
+		t.Fatalf("expected active status, got %s", folder.Status)
+	}
+}
+
+func TestSyncReconcileMoveDeleteGradingAndDeletedFileLoop(t *testing.T) {
+	lib := newTestLibrary(t)
+	ctx := context.Background()
+
+	root := t.TempDir()
+	fUnedited := filepath.Join(root, "unedited.txt")
+	fEdited := filepath.Join(root, "edited.txt")
+	fMove := filepath.Join(root, "move-me.txt")
+	fManual := filepath.Join(root, "manual.txt")
+	writeTestFile(t, fUnedited, "u1")
+	writeTestFile(t, fEdited, "e1")
+	writeTestFile(t, fMove, "m1-unique-content")
+	writeTestFile(t, fManual, "man1")
+
+	manualRes, err := lib.CreateResource(ctx, CreateResourceInput{
+		Kind:     storage.SourceTypeFile,
+		Location: fManual,
+	})
+	if err != nil {
+		t.Fatalf("CreateResource manual: %v", err)
+	}
+	if !manualRes.Manual {
+		t.Fatalf("expected manual resource to have Manual=true")
+	}
+
+	folder, err := lib.AddSyncFolder(ctx, AddSyncFolderInput{RootPath: root})
+	if err != nil {
+		t.Fatalf("AddSyncFolder: %v", err)
+	}
+	rec, err := lib.ReconcileSyncFolder(ctx, folder.ID, ReconcileOptions{IsInitialScan: true})
+	if err != nil {
+		t.Fatalf("ReconcileSyncFolder initial: %v", err)
+	}
+	if len(rec.AddedIDs) != 3 {
+		t.Fatalf("expected 3 auto-synced resources, got %d", len(rec.AddedIDs))
+	}
+
+	// 校验 GetResourcesByIDs 与 Manual=false 投影。
+	views, err := lib.GetResourcesByIDs(ctx, rec.AddedIDs)
+	if err != nil {
+		t.Fatalf("GetResourcesByIDs: %v", err)
+	}
+	byTitle := make(map[string]ResourceView)
+	for _, v := range views {
+		if v.Manual {
+			t.Errorf("expected auto-synced resource %s to have Manual=false", v.Resource.Title)
+		}
+		byTitle[v.Resource.Title] = v
+	}
+
+	// 给 fEdited 打标签；把 fMove 在目录内重命名移动；把 fUnedited 与 fEdited 从磁盘删除。
+	editedID := byTitle["edited.txt"].Resource.ID
+	if _, err := lib.SetResourceTags(ctx, editedID, []string{"重要"}); err != nil {
+		t.Fatalf("SetResourceTags: %v", err)
+	}
+	movedPath := filepath.Join(root, "sub", "renamed.txt")
+	if err := os.MkdirAll(filepath.Dir(movedPath), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	if err := os.Rename(fMove, movedPath); err != nil {
+		t.Fatalf("rename: %v", err)
+	}
+	_ = os.Remove(fUnedited)
+	_ = os.Remove(fEdited)
+	_ = os.Remove(fManual)
+
+	rec2, err := lib.ReconcileSyncFolder(ctx, folder.ID, ReconcileOptions{IncludeManualHealth: true})
+	if err != nil {
+		t.Fatalf("ReconcileSyncFolder 2: %v", err)
+	}
+	if len(rec2.AddedIDs) != 0 {
+		t.Fatalf("expected 0 newly added after in-place move, got %d", len(rec2.AddedIDs))
+	}
+	if len(rec2.RemovedIDs) != 1 || rec2.RemovedIDs[0] != byTitle["unedited.txt"].Resource.ID {
+		t.Fatalf("expected unedited.txt to be removed, got %+v", rec2.RemovedIDs)
+	}
+
+	// 验证 fEdited 保留并转为不可用。
+	editedView, err := lib.GetResource(ctx, editedID)
+	if err != nil {
+		t.Fatalf("expected edited resource to survive delete: %v", err)
+	}
+	if editedView.Sources[0].Available {
+		t.Fatalf("expected edited resource source to be marked unavailable")
+	}
+
+	// 验证 fManual 保留（只读自愈标为不可用，不被自动删除）。
+	manualView, err := lib.GetResource(ctx, manualRes.Resource.ID)
+	if err != nil {
+		t.Fatalf("expected manual resource to survive: %v", err)
+	}
+	if manualView.Sources[0].Available {
+		t.Fatalf("expected manual resource to be marked unavailable by read-only health check")
+	}
+
+	// 验证 fMove 原位更新了 location 与未编辑标题。
+	movedID := byTitle["move-me.txt"].Resource.ID
+	movedView, err := lib.GetResource(ctx, movedID)
+	if err != nil {
+		t.Fatalf("GetResource moved: %v", err)
+	}
+	if movedView.Resource.Title != "renamed.txt" {
+		t.Fatalf("expected unedited title to update to renamed.txt, got %q", movedView.Resource.Title)
+	}
+	if movedView.Sources[0].Location != movedPath {
+		t.Fatalf("expected location %q, got %q", movedPath, movedView.Sources[0].Location)
+	}
+
+	// 验证本地删除未编辑文件不写 deleted_file：放回同名文件可重新同步。
+	writeTestFile(t, fUnedited, "u1-restored")
+	rec3, err := lib.ReconcileSyncFolder(ctx, folder.ID, ReconcileOptions{})
+	if err != nil {
+		t.Fatalf("ReconcileSyncFolder 3: %v", err)
+	}
+	if len(rec3.AddedIDs) != 1 {
+		t.Fatalf("expected locally restored file to re-import, got %d", len(rec3.AddedIDs))
+	}
+
+	// 验证用户在 App 内显式 DeleteResource 会写入 deleted_file，防止下次对账回流。
+	if err := lib.DeleteResource(ctx, movedID); err != nil {
+		t.Fatalf("DeleteResource: %v", err)
+	}
+	rec4, err := lib.ReconcileSyncFolder(ctx, folder.ID, ReconcileOptions{})
+	if err != nil {
+		t.Fatalf("ReconcileSyncFolder 4: %v", err)
+	}
+	if len(rec4.AddedIDs) != 0 {
+		t.Fatalf("expected deleted_file exclusion to prevent re-import, got %+v", rec4.AddedIDs)
+	}
+	folderView, err := lib.GetSyncFolder(ctx, folder.ID)
+	if err != nil {
+		t.Fatalf("GetSyncFolder: %v", err)
+	}
+	if len(folderView.Exclusions) != 1 || folderView.Exclusions[0].Kind != storage.SyncExclusionKindDeletedFile || folderView.Exclusions[0].Pattern != "sub/renamed.txt" {
+		t.Fatalf("unexpected exclusions after user delete: %+v", folderView.Exclusions)
+	}
+
+	// 删除该 deleted_file 排除规则后，单路径补扫立即恢复。
+	if _, err := lib.RemoveSyncExclusion(ctx, folderView.Exclusions[0].ID); err != nil {
+		t.Fatalf("RemoveSyncExclusion: %v", err)
+	}
+	rec5, err := lib.ReconcileSinglePath(ctx, folder.ID, "sub/renamed.txt")
+	if err != nil {
+		t.Fatalf("ReconcileSinglePath: %v", err)
+	}
+	if len(rec5.AddedIDs) != 1 {
+		t.Fatalf("expected deleted_file recovery to re-import 1 item, got %d", len(rec5.AddedIDs))
+	}
+}
+
+func TestSyncExclusionDetachAndRemoveFolderInvariant(t *testing.T) {
+	lib := newTestLibrary(t)
+	ctx := context.Background()
+
+	root := t.TempDir()
+	for i := range 3 {
+		writeTestFile(t, filepath.Join(root, "keep", fmt.Sprintf("k%d.txt", i)), "keep")
+		writeTestFile(t, filepath.Join(root, "drop", fmt.Sprintf("d%d.txt", i)), "drop")
+	}
+
+	folder, err := lib.AddSyncFolder(ctx, AddSyncFolderInput{RootPath: root})
+	if err != nil {
+		t.Fatalf("AddSyncFolder: %v", err)
+	}
+	if _, err := lib.ReconcileSyncFolder(ctx, folder.ID, ReconcileOptions{IsInitialScan: true}); err != nil {
+		t.Fatalf("ReconcileSyncFolder: %v", err)
+	}
+
+	// 新增 dir 排除 drop：同事务解绑 sync_source_links 并转为 manual=true 保留。
+	if _, err := lib.AddSyncExclusion(ctx, folder.ID, storage.SyncExclusionKindDir, "drop"); err != nil {
+		t.Fatalf("AddSyncExclusion: %v", err)
+	}
+	// 再次对账不应误删或误熔断。
+	rec, err := lib.ReconcileSyncFolder(ctx, folder.ID, ReconcileOptions{})
+	if err != nil {
+		t.Fatalf("ReconcileSyncFolder after excl: %v", err)
+	}
+	if rec.TrippedState != "" || len(rec.RemovedIDs) != 0 {
+		t.Fatalf("expected no trip and no removal after adding dir exclusion, got %+v", rec)
+	}
+	all, err := lib.ListResources(ctx)
+	if err != nil {
+		t.Fatalf("ListResources: %v", err)
+	}
+	manualCount, autoCount := 0, 0
+	for _, v := range all {
+		if v.Manual {
+			manualCount++
+		} else {
+			autoCount++
+		}
+	}
+	if manualCount != 3 || autoCount != 3 {
+		t.Fatalf("expected 3 manual (detached drop) + 3 auto (keep), got manual=%d auto=%d", manualCount, autoCount)
+	}
+
+	// 移除同步目录默认保留资源并全部转为 manual=true，重加目录不会重复建库。
+	if _, err := lib.RemoveSyncFolder(ctx, folder.ID, false); err != nil {
+		t.Fatalf("RemoveSyncFolder: %v", err)
+	}
+	folder2, err := lib.AddSyncFolder(ctx, AddSyncFolderInput{RootPath: root})
+	if err != nil {
+		t.Fatalf("AddSyncFolder again: %v", err)
+	}
+	recAgain, err := lib.ReconcileSyncFolder(ctx, folder2.ID, ReconcileOptions{IsInitialScan: true})
+	if err != nil {
+		t.Fatalf("ReconcileSyncFolder again: %v", err)
+	}
+	if len(recAgain.AddedIDs) != 0 {
+		t.Fatalf("expected 0 duplicates when re-adding folder, got %d", len(recAgain.AddedIDs))
+	}
+}
+
+func TestSyncMassDeleteCircuitBreakerAndRecovery(t *testing.T) {
+	lib := newTestLibrary(t)
+	ctx := context.Background()
+
+	root := t.TempDir()
+	for i := range 22 {
+		writeTestFile(t, filepath.Join(root, fmt.Sprintf("f%02d.txt", i)), fmt.Sprintf("body-%d", i))
+	}
+	folder, err := lib.AddSyncFolder(ctx, AddSyncFolderInput{RootPath: root})
+	if err != nil {
+		t.Fatalf("AddSyncFolder: %v", err)
+	}
+	if _, err := lib.ReconcileSyncFolder(ctx, folder.ID, ReconcileOptions{IsInitialScan: true}); err != nil {
+		t.Fatalf("ReconcileSyncFolder initial: %v", err)
+	}
+
+	// 删除 20 个文件（≥20 且 ≥50%），应触发 paused_mass_delete 熔断，不删任何资源。
+	for i := range 20 {
+		_ = os.Remove(filepath.Join(root, fmt.Sprintf("f%02d.txt", i)))
+	}
+	rec, err := lib.ReconcileSyncFolder(ctx, folder.ID, ReconcileOptions{})
+	if err != nil {
+		t.Fatalf("ReconcileSyncFolder breaker: %v", err)
+	}
+	if rec.TrippedState != storage.SyncFolderStatusPausedMassDelete {
+		t.Fatalf("expected paused_mass_delete, got %s", rec.TrippedState)
+	}
+	all, _ := lib.ListResources(ctx)
+	if len(all) != 22 {
+		t.Fatalf("expected all 22 resources protected during breaker, got %d", len(all))
+	}
+
+	// 错误代际号被拒绝，并刷新最新熔断代际快照。
+	view, _ := lib.GetSyncFolder(ctx, folder.ID)
+	if _, err := lib.ConfirmSyncFolderMassDelete(ctx, folder.ID, view.BreakerGeneration+999); err != ErrSyncRecoveryGenerationStale {
+		t.Fatalf("expected stale generation error, got %v", err)
+	}
+
+	// 读取刷新后的正确代际号放行并清理 20 条未编辑资源。
+	view, _ = lib.GetSyncFolder(ctx, folder.ID)
+	recConfirm, err := lib.ConfirmSyncFolderMassDelete(ctx, folder.ID, view.BreakerGeneration)
+	if err != nil {
+		t.Fatalf("ConfirmSyncFolderMassDelete: %v", err)
+	}
+	if len(recConfirm.RemovedIDs) != 20 {
+		t.Fatalf("expected 20 removed after confirm, got %d", len(recConfirm.RemovedIDs))
+	}
+	allAfter, _ := lib.ListResources(ctx)
+	if len(allAfter) != 2 {
+		t.Fatalf("expected 2 remaining resources, got %d", len(allAfter))
+	}
+}
+
+func TestSyncReviewRegressions(t *testing.T) {
+	ctx := context.Background()
+	lib := newTestLibrary(t)
+	parent := t.TempDir()
+	root := filepath.Join(parent, "syncroot")
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		t.Fatalf("mkdir root: %v", err)
+	}
+	outsideFile := filepath.Join(parent, "outside.txt")
+	if err := os.WriteFile(outsideFile, []byte("secret"), 0o644); err != nil {
+		t.Fatalf("write outside: %v", err)
+	}
+
+	// P0-3: 路径穿越拦截（AddSyncExclusion 与 ReconcileSinglePath）
+	folder, err := lib.AddSyncFolder(ctx, AddSyncFolderInput{RootPath: root})
+	if err != nil {
+		t.Fatalf("AddSyncFolder: %v", err)
+	}
+	if _, err := lib.AddSyncExclusion(ctx, folder.ID, storage.SyncExclusionKindDir, "../outside"); err != ErrSyncExclusionOutsideRoot {
+		t.Fatalf("expected ErrSyncExclusionOutsideRoot for .. dir exclusion, got %v", err)
+	}
+	if _, err := lib.ReconcileSinglePath(ctx, folder.ID, "../outside.txt"); err != ErrSyncExclusionOutsideRoot {
+		t.Fatalf("expected ErrSyncExclusionOutsideRoot for .. single path, got %v", err)
+	}
+
+	// P0-2 & P1-2: 20 个已编辑资源被删后经模拟重启确认，后续对账不再无限复熔。
+	for i := range 22 {
+		p := filepath.Join(root, fmt.Sprintf("e%02d.txt", i))
+		if err := os.WriteFile(p, []byte(fmt.Sprintf("edited-%d", i)), 0o644); err != nil {
+			t.Fatalf("write file: %v", err)
+		}
+	}
+	if _, err := lib.ReconcileSyncFolder(ctx, folder.ID, ReconcileOptions{IsInitialScan: true}); err != nil {
+		t.Fatalf("initial reconcile: %v", err)
+	}
+	resources, _ := lib.ListResources(ctx)
+	for _, r := range resources {
+		if _, err := lib.UpdateResourceNote(ctx, r.Resource.ID, "keep-me"); err != nil {
+			t.Fatalf("UpdateResourceNote: %v", err)
+		}
+	}
+	for i := range 20 {
+		_ = os.Remove(filepath.Join(root, fmt.Sprintf("e%02d.txt", i)))
+	}
+	rec, err := lib.ReconcileSyncFolder(ctx, folder.ID, ReconcileOptions{})
+	if err != nil || rec.TrippedState != storage.SyncFolderStatusPausedMassDelete {
+		t.Fatalf("expected paused_mass_delete, got state=%s err=%v", rec.TrippedState, err)
+	}
+
+	// 模拟应用重启清空内存熔断快照：首次以 generation=0 确认会刷新快照，二次确认即可放行。
+	lib.syncState.clearBreaker(folder.ID)
+	if _, err := lib.ConfirmSyncFolderMassDelete(ctx, folder.ID, 0); err != ErrSyncRecoveryGenerationStale {
+		t.Fatalf("expected stale generation on post-restart first confirm, got %v", err)
+	}
+	refreshed, _ := lib.GetSyncFolder(ctx, folder.ID)
+	if refreshed.BreakerGeneration == 0 || refreshed.BreakerMissingCount != 20 {
+		t.Fatalf("expected refreshed breaker snapshot (20, gen>0), got count=%d gen=%d", refreshed.BreakerMissingCount, refreshed.BreakerGeneration)
+	}
+	if _, err := lib.ConfirmSyncFolderMassDelete(ctx, folder.ID, refreshed.BreakerGeneration); err != nil {
+		t.Fatalf("confirm with refreshed generation failed: %v", err)
+	}
+
+	// 20 个已编辑资源现已标 available=false；再次对账不得再次触发 paused_mass_delete。
+	recAgain, err := lib.ReconcileSyncFolder(ctx, folder.ID, ReconcileOptions{})
+	if err != nil {
+		t.Fatalf("reconcile after edited unavailable: %v", err)
+	}
+	if recAgain.TrippedState != "" {
+		t.Fatalf("expected no re-trip for already unavailable edited resources, got %s", recAgain.TrippedState)
+	}
+}

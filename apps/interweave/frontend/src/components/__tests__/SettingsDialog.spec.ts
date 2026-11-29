@@ -405,6 +405,22 @@ describe('SettingsDialog', () => {
     }
   })
 
+  it('资源库分区渲染自动同步文件夹空态与添加入口', async () => {
+    const mounted = mountDialog(() => {})
+
+    try {
+      await nextTick()
+      selectTrigger(segmentedByLabel(mounted.host, '设置分区'), 'library')
+      await nextTick()
+      const empty = mounted.host.querySelector('web-ui-empty')
+      expect(empty?.getAttribute('title')).toBe('尚未添加同步文件夹')
+      expect(empty?.getAttribute('description')).toContain('点击「添加文件夹」')
+      expect(buttonByLabel(mounted.host, '添加同步文件夹')).toBeTruthy()
+    } finally {
+      mounted.close()
+    }
+  })
+
   // 高度契约（--wui-dialog-max-height 语义）不在 jsdom 里钉 CSS 值：具体高度由浏览器
   // 验证与 packages/web-ui 的 dialog-content-height.browser.spec.ts 覆盖（test-authoring §4）。
 })

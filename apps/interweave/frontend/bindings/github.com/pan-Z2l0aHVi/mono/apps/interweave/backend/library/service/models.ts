@@ -13,6 +13,35 @@ import * as core$0 from "../core/models.js";
 import * as storage$0 from "../storage/models.js";
 
 /**
+ * AddSyncFolderInputDTO 描述新增同步文件夹的输入与前置排除规则。
+ */
+export class AddSyncFolderInputDTO {
+    "root_path": string;
+    "exclusions"?: SyncExclusionInputDTO[];
+
+    /** Creates a new AddSyncFolderInputDTO instance. */
+    constructor($$source: Partial<AddSyncFolderInputDTO> = {}) {
+        if (!("root_path" in $$source)) {
+            this["root_path"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new AddSyncFolderInputDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): AddSyncFolderInputDTO {
+        const $$createField1_0 = $$createType1;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("exclusions" in $$parsedSource) {
+            $$parsedSource["exclusions"] = $$createField1_0($$parsedSource["exclusions"]);
+        }
+        return new AddSyncFolderInputDTO($$parsedSource as Partial<AddSyncFolderInputDTO>);
+    }
+}
+
+/**
  * CreateResourceBatchResultDTO 是批量纳入的单项最终结果，按输入下标对齐。
  * 失败不返回 RPC 错误：一批里混有坏链接是常态，调用方要的是逐项明细。
  */
@@ -35,7 +64,7 @@ export class CreateResourceBatchResultDTO {
      * Creates a new CreateResourceBatchResultDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): CreateResourceBatchResultDTO {
-        const $$createField1_0 = $$createType1;
+        const $$createField1_0 = $$createType3;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("resource" in $$parsedSource) {
             $$parsedSource["resource"] = $$createField1_0($$parsedSource["resource"]);
@@ -84,7 +113,7 @@ export class CreateResourceInputDTO {
      * Creates a new CreateResourceInputDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): CreateResourceInputDTO {
-        const $$createField3_0 = $$createType2;
+        const $$createField3_0 = $$createType4;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("tags" in $$parsedSource) {
             $$parsedSource["tags"] = $$createField3_0($$parsedSource["tags"]);
@@ -152,8 +181,8 @@ export class GlobalMapDTO {
      * Creates a new GlobalMapDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): GlobalMapDTO {
-        const $$createField0_0 = $$createType4;
-        const $$createField1_0 = $$createType6;
+        const $$createField0_0 = $$createType6;
+        const $$createField1_0 = $$createType8;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("tag_nodes" in $$parsedSource) {
             $$parsedSource["tag_nodes"] = $$createField0_0($$parsedSource["tag_nodes"]);
@@ -189,7 +218,7 @@ export class ImportExpansionDTO {
      * Creates a new ImportExpansionDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): ImportExpansionDTO {
-        const $$createField0_0 = $$createType2;
+        const $$createField0_0 = $$createType4;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("files" in $$parsedSource) {
             $$parsedSource["files"] = $$createField0_0($$parsedSource["files"]);
@@ -225,9 +254,9 @@ export class LocalMapDTO {
      * Creates a new LocalMapDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): LocalMapDTO {
-        const $$createField0_0 = $$createType7;
-        const $$createField1_0 = $$createType8;
-        const $$createField2_0 = $$createType4;
+        const $$createField0_0 = $$createType9;
+        const $$createField1_0 = $$createType10;
+        const $$createField2_0 = $$createType6;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("focused_tag" in $$parsedSource) {
             $$parsedSource["focused_tag"] = $$createField0_0($$parsedSource["focused_tag"]);
@@ -285,7 +314,7 @@ export class RecoveryScanUpdateDTO {
      * Creates a new RecoveryScanUpdateDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): RecoveryScanUpdateDTO {
-        const $$createField0_0 = $$createType10;
+        const $$createField0_0 = $$createType12;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("candidates" in $$parsedSource) {
             $$parsedSource["candidates"] = $$createField0_0($$parsedSource["candidates"]);
@@ -331,7 +360,7 @@ export class ResourceBatchProgressDTO {
      * Creates a new ResourceBatchProgressDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): ResourceBatchProgressDTO {
-        const $$createField5_0 = $$createType1;
+        const $$createField5_0 = $$createType3;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("resource" in $$parsedSource) {
             $$parsedSource["resource"] = $$createField5_0($$parsedSource["resource"]);
@@ -370,6 +399,11 @@ export class ResourceDTO {
      * SizeBytes 是首选文件 Source 的当前字节数；URL、失效或不可读文件不提供该字段。
      */
     "size_bytes"?: number | null;
+
+    /**
+     * Manual 区分用户手动导入（true）与目录自动同步导入（false）。
+     */
+    "manual": boolean;
     "note": string;
     "created_at": number;
     "updated_at": number;
@@ -383,6 +417,9 @@ export class ResourceDTO {
         }
         if (!("title" in $$source)) {
             this["title"] = "";
+        }
+        if (!("manual" in $$source)) {
+            this["manual"] = false;
         }
         if (!("note" in $$source)) {
             this["note"] = "";
@@ -407,14 +444,14 @@ export class ResourceDTO {
      * Creates a new ResourceDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): ResourceDTO {
-        const $$createField7_0 = $$createType12;
-        const $$createField8_0 = $$createType13;
+        const $$createField8_0 = $$createType14;
+        const $$createField9_0 = $$createType15;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("sources" in $$parsedSource) {
-            $$parsedSource["sources"] = $$createField7_0($$parsedSource["sources"]);
+            $$parsedSource["sources"] = $$createField8_0($$parsedSource["sources"]);
         }
         if ("tags" in $$parsedSource) {
-            $$parsedSource["tags"] = $$createField8_0($$parsedSource["tags"]);
+            $$parsedSource["tags"] = $$createField9_0($$parsedSource["tags"]);
         }
         return new ResourceDTO($$parsedSource as Partial<ResourceDTO>);
     }
@@ -574,7 +611,7 @@ export class SourceDTO {
      * Creates a new SourceDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): SourceDTO {
-        const $$createField9_0 = $$createType15;
+        const $$createField9_0 = $$createType17;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("metadata" in $$parsedSource) {
             $$parsedSource["metadata"] = $$createField9_0($$parsedSource["metadata"]);
@@ -671,8 +708,8 @@ export class SourceProbeResultDTO {
      * Creates a new SourceProbeResultDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): SourceProbeResultDTO {
-        const $$createField0_0 = $$createType16;
-        const $$createField1_0 = $$createType1;
+        const $$createField0_0 = $$createType18;
+        const $$createField1_0 = $$createType3;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("source" in $$parsedSource) {
             $$parsedSource["source"] = $$createField0_0($$parsedSource["source"]);
@@ -681,6 +718,357 @@ export class SourceProbeResultDTO {
             $$parsedSource["resource"] = $$createField1_0($$parsedSource["resource"]);
         }
         return new SourceProbeResultDTO($$parsedSource as Partial<SourceProbeResultDTO>);
+    }
+}
+
+/**
+ * SyncBatchEventDTO 是节流聚合后的资源库增量变更事件载荷。
+ */
+export class SyncBatchEventDTO {
+    "folder_id": string;
+    "added_ids": string[];
+    "updated_ids": string[];
+    "removed_ids": string[];
+    "full_reload": boolean;
+
+    /** Creates a new SyncBatchEventDTO instance. */
+    constructor($$source: Partial<SyncBatchEventDTO> = {}) {
+        if (!("folder_id" in $$source)) {
+            this["folder_id"] = "";
+        }
+        if (!("added_ids" in $$source)) {
+            this["added_ids"] = [];
+        }
+        if (!("updated_ids" in $$source)) {
+            this["updated_ids"] = [];
+        }
+        if (!("removed_ids" in $$source)) {
+            this["removed_ids"] = [];
+        }
+        if (!("full_reload" in $$source)) {
+            this["full_reload"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SyncBatchEventDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SyncBatchEventDTO {
+        const $$createField1_0 = $$createType4;
+        const $$createField2_0 = $$createType4;
+        const $$createField3_0 = $$createType4;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("added_ids" in $$parsedSource) {
+            $$parsedSource["added_ids"] = $$createField1_0($$parsedSource["added_ids"]);
+        }
+        if ("updated_ids" in $$parsedSource) {
+            $$parsedSource["updated_ids"] = $$createField2_0($$parsedSource["updated_ids"]);
+        }
+        if ("removed_ids" in $$parsedSource) {
+            $$parsedSource["removed_ids"] = $$createField3_0($$parsedSource["removed_ids"]);
+        }
+        return new SyncBatchEventDTO($$parsedSource as Partial<SyncBatchEventDTO>);
+    }
+}
+
+/**
+ * SyncExclusionDTO 表示单条同步排除规则。
+ */
+export class SyncExclusionDTO {
+    "id": string;
+    "folder_id": string;
+    "kind": SyncExclusionKind;
+    "pattern": string;
+    "created_at": number;
+
+    /** Creates a new SyncExclusionDTO instance. */
+    constructor($$source: Partial<SyncExclusionDTO> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("folder_id" in $$source)) {
+            this["folder_id"] = "";
+        }
+        if (!("kind" in $$source)) {
+            this["kind"] = storage$0.SyncExclusionKind.$zero;
+        }
+        if (!("pattern" in $$source)) {
+            this["pattern"] = "";
+        }
+        if (!("created_at" in $$source)) {
+            this["created_at"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SyncExclusionDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SyncExclusionDTO {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new SyncExclusionDTO($$parsedSource as Partial<SyncExclusionDTO>);
+    }
+}
+
+/**
+ * SyncExclusionInputDTO 描述待添加的排除规则输入。
+ */
+export class SyncExclusionInputDTO {
+    "kind": SyncExclusionKind;
+    "pattern": string;
+
+    /** Creates a new SyncExclusionInputDTO instance. */
+    constructor($$source: Partial<SyncExclusionInputDTO> = {}) {
+        if (!("kind" in $$source)) {
+            this["kind"] = storage$0.SyncExclusionKind.$zero;
+        }
+        if (!("pattern" in $$source)) {
+            this["pattern"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SyncExclusionInputDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SyncExclusionInputDTO {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new SyncExclusionInputDTO($$parsedSource as Partial<SyncExclusionInputDTO>);
+    }
+}
+
+/**
+ * SyncExclusionKind 是同步排除规则类型闭集。
+ */
+export type SyncExclusionKind = storage$0.SyncExclusionKind;
+
+/**
+ * SyncFolderDTO 表示同步文件夹及其健康状态、排除规则与熔断上下文。
+ */
+export class SyncFolderDTO {
+    "id": string;
+    "root_path": string;
+    "enabled": boolean;
+    "status": SyncFolderStatus;
+    "last_error": string;
+    "last_synced_at": number;
+    "created_at": number;
+    "synced_count": number;
+    "exclusions": SyncExclusionDTO[];
+    "breaker_missing_count": number;
+    "breaker_generation": number;
+
+    /** Creates a new SyncFolderDTO instance. */
+    constructor($$source: Partial<SyncFolderDTO> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("root_path" in $$source)) {
+            this["root_path"] = "";
+        }
+        if (!("enabled" in $$source)) {
+            this["enabled"] = false;
+        }
+        if (!("status" in $$source)) {
+            this["status"] = storage$0.SyncFolderStatus.$zero;
+        }
+        if (!("last_error" in $$source)) {
+            this["last_error"] = "";
+        }
+        if (!("last_synced_at" in $$source)) {
+            this["last_synced_at"] = 0;
+        }
+        if (!("created_at" in $$source)) {
+            this["created_at"] = 0;
+        }
+        if (!("synced_count" in $$source)) {
+            this["synced_count"] = 0;
+        }
+        if (!("exclusions" in $$source)) {
+            this["exclusions"] = [];
+        }
+        if (!("breaker_missing_count" in $$source)) {
+            this["breaker_missing_count"] = 0;
+        }
+        if (!("breaker_generation" in $$source)) {
+            this["breaker_generation"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SyncFolderDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SyncFolderDTO {
+        const $$createField8_0 = $$createType20;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("exclusions" in $$parsedSource) {
+            $$parsedSource["exclusions"] = $$createField8_0($$parsedSource["exclusions"]);
+        }
+        return new SyncFolderDTO($$parsedSource as Partial<SyncFolderDTO>);
+    }
+}
+
+/**
+ * SyncFolderEventDTO 推送同步文件夹状态与扫描进度变更。
+ */
+export class SyncFolderEventDTO {
+    "folder": SyncFolderDTO;
+    "syncing": boolean;
+    "progress_done": number;
+    "progress_total": number;
+
+    /** Creates a new SyncFolderEventDTO instance. */
+    constructor($$source: Partial<SyncFolderEventDTO> = {}) {
+        if (!("folder" in $$source)) {
+            this["folder"] = (new SyncFolderDTO());
+        }
+        if (!("syncing" in $$source)) {
+            this["syncing"] = false;
+        }
+        if (!("progress_done" in $$source)) {
+            this["progress_done"] = 0;
+        }
+        if (!("progress_total" in $$source)) {
+            this["progress_total"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SyncFolderEventDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SyncFolderEventDTO {
+        const $$createField0_0 = $$createType21;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("folder" in $$parsedSource) {
+            $$parsedSource["folder"] = $$createField0_0($$parsedSource["folder"]);
+        }
+        return new SyncFolderEventDTO($$parsedSource as Partial<SyncFolderEventDTO>);
+    }
+}
+
+/**
+ * SyncFolderStatus 是同步文件夹的健康/熔断状态闭集。
+ */
+export type SyncFolderStatus = storage$0.SyncFolderStatus;
+
+/**
+ * SyncPrescanResultDTO 表示添加同步文件夹前的无状态预扫结果。
+ */
+export class SyncPrescanResultDTO {
+    "root_path": string;
+    "total_files": number;
+    "subdirs": SyncSubdirCountDTO[];
+
+    /** Creates a new SyncPrescanResultDTO instance. */
+    constructor($$source: Partial<SyncPrescanResultDTO> = {}) {
+        if (!("root_path" in $$source)) {
+            this["root_path"] = "";
+        }
+        if (!("total_files" in $$source)) {
+            this["total_files"] = 0;
+        }
+        if (!("subdirs" in $$source)) {
+            this["subdirs"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SyncPrescanResultDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SyncPrescanResultDTO {
+        const $$createField2_0 = $$createType23;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("subdirs" in $$parsedSource) {
+            $$parsedSource["subdirs"] = $$createField2_0($$parsedSource["subdirs"]);
+        }
+        return new SyncPrescanResultDTO($$parsedSource as Partial<SyncPrescanResultDTO>);
+    }
+}
+
+/**
+ * SyncReconcileResultDTO 汇报一次显式对账/恢复的变更摘要与熔断结果。
+ */
+export class SyncReconcileResultDTO {
+    "added_ids": string[];
+    "updated_ids": string[];
+    "removed_ids": string[];
+    "tripped_state"?: SyncFolderStatus;
+
+    /** Creates a new SyncReconcileResultDTO instance. */
+    constructor($$source: Partial<SyncReconcileResultDTO> = {}) {
+        if (!("added_ids" in $$source)) {
+            this["added_ids"] = [];
+        }
+        if (!("updated_ids" in $$source)) {
+            this["updated_ids"] = [];
+        }
+        if (!("removed_ids" in $$source)) {
+            this["removed_ids"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SyncReconcileResultDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SyncReconcileResultDTO {
+        const $$createField0_0 = $$createType4;
+        const $$createField1_0 = $$createType4;
+        const $$createField2_0 = $$createType4;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("added_ids" in $$parsedSource) {
+            $$parsedSource["added_ids"] = $$createField0_0($$parsedSource["added_ids"]);
+        }
+        if ("updated_ids" in $$parsedSource) {
+            $$parsedSource["updated_ids"] = $$createField1_0($$parsedSource["updated_ids"]);
+        }
+        if ("removed_ids" in $$parsedSource) {
+            $$parsedSource["removed_ids"] = $$createField2_0($$parsedSource["removed_ids"]);
+        }
+        return new SyncReconcileResultDTO($$parsedSource as Partial<SyncReconcileResultDTO>);
+    }
+}
+
+/**
+ * SyncSubdirCountDTO 表示无状态预扫返回的单条子目录文件计数。
+ */
+export class SyncSubdirCountDTO {
+    "rel_path": string;
+    "name": string;
+    "file_count": number;
+
+    /** Creates a new SyncSubdirCountDTO instance. */
+    constructor($$source: Partial<SyncSubdirCountDTO> = {}) {
+        if (!("rel_path" in $$source)) {
+            this["rel_path"] = "";
+        }
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("file_count" in $$source)) {
+            this["file_count"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SyncSubdirCountDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SyncSubdirCountDTO {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new SyncSubdirCountDTO($$parsedSource as Partial<SyncSubdirCountDTO>);
     }
 }
 
@@ -793,20 +1181,27 @@ export class TagNodeDTO {
 }
 
 // Private type creation functions
-const $$createType0 = ResourceDTO.createFrom;
-const $$createType1 = $Create.Nullable($$createType0);
-const $$createType2 = $Create.Array($Create.Any);
-const $$createType3 = TagNodeDTO.createFrom;
-const $$createType4 = $Create.Array($$createType3);
-const $$createType5 = TagEdgeDTO.createFrom;
+const $$createType0 = SyncExclusionInputDTO.createFrom;
+const $$createType1 = $Create.Array($$createType0);
+const $$createType2 = ResourceDTO.createFrom;
+const $$createType3 = $Create.Nullable($$createType2);
+const $$createType4 = $Create.Array($Create.Any);
+const $$createType5 = TagNodeDTO.createFrom;
 const $$createType6 = $Create.Array($$createType5);
-const $$createType7 = TagDTO.createFrom;
-const $$createType8 = $Create.Array($$createType0);
-const $$createType9 = core$0.RecoveryCandidate.createFrom;
-const $$createType10 = $Create.Array($$createType9);
-const $$createType11 = SourceDTO.createFrom;
+const $$createType7 = TagEdgeDTO.createFrom;
+const $$createType8 = $Create.Array($$createType7);
+const $$createType9 = TagDTO.createFrom;
+const $$createType10 = $Create.Array($$createType2);
+const $$createType11 = core$0.RecoveryCandidate.createFrom;
 const $$createType12 = $Create.Array($$createType11);
-const $$createType13 = $Create.Array($$createType7);
-const $$createType14 = SourceMetadataDTO.createFrom;
-const $$createType15 = $Create.Nullable($$createType14);
-const $$createType16 = $Create.Nullable($$createType11);
+const $$createType13 = SourceDTO.createFrom;
+const $$createType14 = $Create.Array($$createType13);
+const $$createType15 = $Create.Array($$createType9);
+const $$createType16 = SourceMetadataDTO.createFrom;
+const $$createType17 = $Create.Nullable($$createType16);
+const $$createType18 = $Create.Nullable($$createType13);
+const $$createType19 = SyncExclusionDTO.createFrom;
+const $$createType20 = $Create.Array($$createType19);
+const $$createType21 = SyncFolderDTO.createFrom;
+const $$createType22 = SyncSubdirCountDTO.createFrom;
+const $$createType23 = $Create.Array($$createType22);

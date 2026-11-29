@@ -148,6 +148,7 @@ function createRuntime(overrides: RuntimeOverrides = {}): LibraryRuntime {
     resources: {
       list: async () => [resource()],
       get: async resourceId => resource({ id: resourceId }),
+      getByIds: async ids => ids.map(id => resource({ id })),
       create: async () => resource(),
       // 批量纳入默认逐项成功：URL 项提交走 createMany，单条 create 只服务文件项。
       createMany: async (_batchId, inputs) => inputs.map((_input, index) => ({ index, resource: resource() })),
@@ -188,6 +189,28 @@ function createRuntime(overrides: RuntimeOverrides = {}): LibraryRuntime {
       }),
       ...overrides.sources
     },
+    sync: {
+      listFolders: async () => [],
+      prescanFolder: async rawPath => ({ root_path: rawPath, total_files: 0, subdirs: [] }),
+      addFolder: async () => {
+        throw new Error('未使用')
+      },
+      removeFolder: async () => [],
+      setFolderEnabled: async () => {
+        throw new Error('未使用')
+      },
+      addExclusion: async () => {
+        throw new Error('未使用')
+      },
+      removeExclusion: async () => {
+        throw new Error('未使用')
+      },
+      clearDeletedFileExclusions: async () => {
+        throw new Error('未使用')
+      },
+      retryFolder: async () => ({ added_ids: [], updated_ids: [], removed_ids: [] }),
+      confirmMassDelete: async () => ({ added_ids: [], updated_ids: [], removed_ids: [] })
+    },
     media: {
       saveThumbnail: async () => {},
       ...overrides.media
@@ -209,6 +232,8 @@ function createRuntime(overrides: RuntimeOverrides = {}): LibraryRuntime {
       },
       onPreviewRevoked: () => () => {},
       onResourceBatchProgress: () => () => {},
+      onSyncBatchApplied: () => () => {},
+      onSyncFolderChanged: () => () => {},
       ...overrides.events
     },
     system: {

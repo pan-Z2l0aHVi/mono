@@ -12,6 +12,7 @@ import type { LibraryQueueItem, LibraryRuntime } from '../../../services/library
 import AddDialog from '../AddDialog.vue'
 import EditTagsDialog from '../EditTagsDialog.vue'
 import { createPreviewLease, type PreviewLeaseEntry } from '../previewLease'
+import type { LibraryRestoreQueueItem } from '../restore'
 import RestoreDialog from '../RestoreDialog.vue'
 
 const PIXEL =
@@ -508,5 +509,155 @@ describe('AddDialog 队列缩略图（真实浏览器）', () => {
     const descRect = desc.getBoundingClientRect()
     const switchRect = switchEl.getBoundingClientRect()
     expect(descRect.bottom - switchRect.bottom).toBeGreaterThanOrEqual(18)
+  })
+
+  it('导入资源列表进入「导入中」状态时列表项高度不发生变化（无抖动）', async () => {
+    const original = { width: window.innerWidth, height: window.innerHeight }
+    try {
+      await page.viewport(1280, 800)
+      await waitFor(() => window.innerWidth === 1280, '桌面视口生效')
+      const queue = ref<LibraryQueueItem[]>([
+        queueItem({
+          id: 'import-row-1',
+          title: '一段较长的待导入文件名称用于验证多行折行时不会因为状态切换而跳动.png',
+          location: '/Users/demo/Pictures/long-folder-name/photo-1.png'
+        }),
+        queueItem({
+          id: 'import-row-2',
+          title: '第二张',
+          location: '/tmp/photo-2.png',
+          previewToken: 'token-2',
+          mediaUrl: PIXEL
+        })
+      ])
+      const host = document.createElement('div')
+      document.body.append(host)
+      hosts.push(host)
+      const app = createApp({
+        render: () =>
+          h(AddDialog, {
+            open: true,
+            queue: queue.value,
+            busy: queue.value.some(item => item.status === 'importing'),
+            mobile: false,
+            tagColors: {},
+            previews: previewsFor(queue.value),
+            progress: { done: 0, total: queue.value.length }
+          })
+      })
+      apps.push(app)
+      app.mount(host)
+
+      await waitFor(
+        () =>
+          Boolean(host.querySelector('[data-overlayscrollbars-viewport]')) &&
+          host.querySelectorAll('[data-dialog-row]').length === 2,
+        '待导入行已渲染'
+      )
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(null))))
+      const beforeHeights = [...host.querySelectorAll<HTMLElement>('[data-dialog-row]')].map(
+        row => row.getBoundingClientRect().height
+      )
+
+      queue.value = [{ ...queue.value[0]!, status: 'importing' }, queue.value[1]!]
+      await nextTick()
+      await waitFor(
+        () => host.querySelector('[data-dialog-row][data-importing="true"] [role="status"]') !== null,
+        '导入中提示已显示'
+      )
+
+      const afterHeights = [...host.querySelectorAll<HTMLElement>('[data-dialog-row]')].map(
+        row => row.getBoundingClientRect().height
+      )
+      expect(Math.abs(afterHeights[0]! - beforeHeights[0]!)).toBeLessThan(0.5)
+      expect(Math.abs(afterHeights[1]! - beforeHeights[1]!)).toBeLessThan(0.5)
+    } finally {
+      await page.viewport(original.width, original.height)
+    }
+  })
+
+  it('找回资源列表进入「找回中」状态时列表项高度不发生变化（无抖动）', async () => {
+    const activeItemId = ref<string | null>(null)
+    const busy = ref(false)
+    const restoreItems: LibraryRestoreQueueItem[] = [
+      {
+        id: 'restore-1',
+        sourceId: 'restore-1',
+        resourceId: 'res-1',
+        resourceTitle: '损坏的视频资源',
+        resourceKind: ResourceKind.ResourceKindVideo,
+        kind: 'file',
+        location: '/Users/demo/Videos/clip.mp4',
+        replacementLocation: ''
+      },
+      {
+        id: 'restore-2',
+        sourceId: 'restore-2',
+        resourceId: 'res-2',
+        resourceTitle: '另一条资源',
+        resourceKind: ResourceKind.ResourceKindDocument,
+        kind: 'file',
+        location: '/Users/demo/Docs/readme.md',
+        replacementLocation: ''
+      }
+    ]
+    const host = document.createElement('div')
+    document.body.append(host)
+    hosts.push(host)
+    const app = createApp({
+      render: () =>
+        h(RestoreDialog, {
+          open: true,
+          queue: restoreItems,
+          busy: busy.value,
+          mobile: false,
+          activeItemId: activeItemId.value,
+          allUnavailableFiles: [],
+          failedIds: [],
+          chooseFilePath: async () => null,
+          chooseDirectory: async () => null,
+          startScan: async () => 'scan',
+          pollScan: async () => ({
+            candidates: [],
+            checked: 0,
+            currentDirectory: '',
+            skipped: 0,
+            done: true,
+            cancelled: false,
+            error: ''
+          }),
+          cancelScan: async () => undefined,
+          discardScan: async () => undefined,
+          lease: createPreviewLease({
+            isAvailable: true,
+            resources: {
+              prepareFilePreview: async () => ({ kind: ResourceKind.ResourceKindVideo }),
+              releaseFilePreview: async () => undefined
+            },
+            events: { onPreviewRevoked: () => () => {} }
+          } as unknown as LibraryRuntime)
+        })
+    })
+    apps.push(app)
+    app.mount(host)
+
+    await waitFor(() => host.querySelectorAll('[data-dialog-row]').length === 2, '找回列表行已渲染')
+    const beforeHeights = [...host.querySelectorAll<HTMLElement>('[data-dialog-row]')].map(
+      row => row.getBoundingClientRect().height
+    )
+
+    busy.value = true
+    activeItemId.value = 'restore-1'
+    await nextTick()
+    await waitFor(
+      () => host.querySelector('[data-dialog-row][data-restoring="true"] [role="status"]') !== null,
+      '找回中提示已显示'
+    )
+
+    const afterHeights = [...host.querySelectorAll<HTMLElement>('[data-dialog-row]')].map(
+      row => row.getBoundingClientRect().height
+    )
+    expect(Math.abs(afterHeights[0]! - beforeHeights[0]!)).toBeLessThan(0.5)
+    expect(Math.abs(afterHeights[1]! - beforeHeights[1]!)).toBeLessThan(0.5)
   })
 })

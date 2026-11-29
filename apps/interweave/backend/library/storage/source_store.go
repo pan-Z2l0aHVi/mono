@@ -150,6 +150,15 @@ func (SourceStore) Replace(ctx context.Context, q Queryer, id string, srcType So
 	`, srcType, location, boolToInt(available), metadataJSON, now, id)
 }
 
+// UpdateLocation 在目录内重命名/移动时原位更新文件 Source 的路径，保留顺位、首选角色与原 available（可用性翻转统一走 AvailabilityGate）。
+func (SourceStore) UpdateLocation(ctx context.Context, q Queryer, id string, location string, now int64) error {
+	return execAffected(ctx, q, ErrSourceNotFound, `
+		UPDATE sources
+		SET location = ?, updated_at = ?
+		WHERE id = ?
+	`, location, now, id)
+}
+
 // 仅在用户明确刷新时更新入口可用状态与展示元数据。
 func (SourceStore) UpdateAvailability(ctx context.Context, q Queryer, id string, available bool, metadataJSON string, now int64) error {
 	return execAffected(ctx, q, ErrSourceNotFound, `

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { WebUiDrawer, WebUiEvent } from '@greypan/web-ui'
 import { hugeiconsNoInternet, lucideArrowRight, lucideExternalLink, lucideInfo } from '@greypan/web-ui/icons'
-import { computed, onBeforeUnmount, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import ConvergeButton from '@/components/ConvergeButton.vue'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
@@ -28,6 +28,10 @@ import {
 
 const VIDEO_CAPTURE_MAX_ATTEMPTS = 4
 const VIDEO_CAPTURE_RETRY_INTERVAL_MS = 1000
+const VIDEO_SEEK_STEP_SECONDS = 5
+const VIDEO_SEEK_LARGE_STEP_SECONDS = 10
+const INTERACTIVE_SHORTCUT_SELECTOR =
+  'button, a[href], input, textarea, select, [contenteditable="true"], web-ui-button'
 
 const props = defineProps<{
   open: boolean
@@ -45,6 +49,8 @@ const openInBrowserLabel = computed(() => '在浏览器中打开')
 const emit = defineEmits<{ 'update:open': [value: boolean]; recover: [source: ResourceSourceView] }>()
 
 const placement = computed(() => (props.mobile ? 'bottom' : 'right'))
+const drawerRef = ref<WebUiDrawer | null>(null)
+const videoRef = ref<HTMLVideoElement | null>(null)
 const session = createPreviewSession(
   {
     open: () => props.open,
@@ -252,7 +258,102 @@ async function tryCaptureVideoFrame(ctx: VideoBackfillContext, video: HTMLVideoE
   }
 }
 
+function isInteractiveEventTarget(event: Event): boolean {
+  return event
+    .composedPath()
+    .some(
+      node => node instanceof HTMLElement && (node.isContentEditable || node.matches(INTERACTIVE_SHORTCUT_SELECTOR))
+    )
+}
+
+function seekVideo(video: HTMLVideoElement, deltaSeconds: number) {
+  const nextTime = video.currentTime + deltaSeconds
+  const maxTime = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : Infinity
+  video.currentTime = Math.min(Math.max(0, nextTime), maxTime)
+}
+
+function toggleVideoPlayback(video: HTMLVideoElement) {
+  if (video.paused || video.ended) {
+    void Promise.resolve(video.play?.()).catch(() => {})
+  } else {
+    video.pause()
+  }
+}
+
+function handleVideoShortcutKeydown(event: KeyboardEvent) {
+  if (!props.open || state.value.kind !== 'video' || state.value.status === 'failed') return
+  const video = videoRef.value
+  if (!video || !video.isConnected) return
+  if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
+
+  const drawer = drawerRef.value
+  const active = document.activeElement
+  if (drawer && active && active !== document.body && active !== document.documentElement && !drawer.contains(active)) {
+    return
+  }
+  if (isInteractiveEventTarget(event)) return
+
+  const key = event.key
+  if (key === ' ' || event.code === 'Space' || key === 'k' || key === 'K') {
+    event.preventDefault()
+    if (!event.repeat) toggleVideoPlayback(video)
+    return
+  }
+  if (key === 'ArrowLeft') {
+    event.preventDefault()
+    seekVideo(video, -VIDEO_SEEK_STEP_SECONDS)
+    return
+  }
+  if (key === 'ArrowRight') {
+    event.preventDefault()
+    seekVideo(video, VIDEO_SEEK_STEP_SECONDS)
+    return
+  }
+  if (key === 'j' || key === 'J') {
+    event.preventDefault()
+    seekVideo(video, -VIDEO_SEEK_LARGE_STEP_SECONDS)
+    return
+  }
+  if (key === 'l' || key === 'L') {
+    event.preventDefault()
+    seekVideo(video, VIDEO_SEEK_LARGE_STEP_SECONDS)
+    return
+  }
+  if (key === 'Home') {
+    event.preventDefault()
+    video.currentTime = 0
+    return
+  }
+  if (key === 'End' && Number.isFinite(video.duration) && video.duration > 0) {
+    event.preventDefault()
+    video.currentTime = video.duration
+  }
+}
+
+watch(
+  [
+    () => props.open,
+    () => state.value.kind,
+    () => (state.value.kind === 'video' ? state.value.status : ''),
+    () => (state.value.kind === 'video' ? state.value.mediaKey : '')
+  ] as const,
+  ([open, kind, status]) => {
+    if (!open || kind !== 'video' || status !== 'ready') return
+    void nextTick(() => {
+      const video = videoRef.value
+      if (!video || !video.isConnected || !props.open) return
+      video.focus({ preventScroll: true })
+    })
+  },
+  { immediate: true }
+)
+
+onMounted(() => {
+  window.addEventListener('keydown', handleVideoShortcutKeydown)
+})
+
 onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handleVideoShortcutKeydown)
   unmounted = true
   resetActiveBackfill()
   session.dispose()
@@ -299,6 +400,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
     「consumer 可覆回 32px+」的口子）。20px 在 720px 宽的 panel 边缘上太窄，拖拽命中率低。
   -->
   <web-ui-drawer
+    ref="drawerRef"
     page-shift
     :open="open"
     :placement="placement"
@@ -368,7 +470,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           v-if="state.status === 'failed'"
           :size="72"
           title="无法显示这张图片"
-          description="文件可能已被移动或删除。"
+          description="文件可能已被移动、损坏或格式不受支持，可尝试找回或在默认应用中打开。"
         >
           <web-ui-icon slot="icon" :icon="unavailableResourceIcon(resource.kind, session.source.value)" :size="40" />
         </web-ui-empty>
@@ -397,16 +499,20 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
             v-if="state.status === 'failed'"
             :size="72"
             title="无法播放这个视频"
-            description="文件可能已被移动，或暂时无法显示。"
+            description="文件可能已被移动或编码不受支持，可尝试找回或在默认应用中播放。"
           >
             <web-ui-icon slot="icon" :icon="unavailableResourceIcon(resource.kind, session.source.value)" :size="40" />
           </web-ui-empty>
           <video
             v-else
+            ref="videoRef"
             :key="state.mediaKey"
             :src="state.src || undefined"
+            :aria-label="resource.title"
+            aria-keyshortcuts="Space k ArrowLeft ArrowRight j l Home End"
+            tabindex="0"
             :class="[state.portrait ? 'h-full w-auto' : 'h-auto w-full', { invisible: state.status === 'loading' }]"
-            class="absolute top-1/2 left-1/2 max-w-none -translate-x-1/2 -translate-y-1/2 bg-black"
+            class="absolute top-1/2 left-1/2 max-w-none -translate-x-1/2 -translate-y-1/2 bg-black focus-visible:outline-3 focus-visible:outline-offset-[-3px] focus-visible:outline-(--wui-color-focus-ring,rgb(0_136_255/0.4))"
             controls
             autoplay
             playsinline
@@ -432,7 +538,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           v-if="state.status === 'failed'"
           :size="72"
           title="无法播放这个音频"
-          description="文件可能已被移动，或暂时无法显示。"
+          description="文件可能已被移动或编码不受支持，可尝试找回或在默认应用中播放。"
         >
           <web-ui-icon slot="icon" :icon="unavailableResourceIcon(resource.kind, session.source.value)" :size="40" />
         </web-ui-empty>

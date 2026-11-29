@@ -137,6 +137,38 @@ func (d *DB) initSchema() error {
 	-- (type, location) 服务两类热路径：按位置反查 Source（watcher 事件解析、按路径去重
 	-- 添加）从全表扫描转为索引查找；文件 Source 位置全量列表转为覆盖索引扫描。
 	CREATE INDEX IF NOT EXISTS idx_sources_type_location ON sources(type, location);
+
+	-- 本地同步文件夹与伴生表：沿用独立建表约定，不修改 resources 既有列。
+	CREATE TABLE IF NOT EXISTS sync_folders (
+		id TEXT PRIMARY KEY,
+		root_path TEXT NOT NULL UNIQUE,
+		enabled INTEGER NOT NULL DEFAULT 1,
+		status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active', 'paused_root_missing', 'paused_mass_delete', 'degraded')),
+		created_at INTEGER NOT NULL,
+		last_synced_at INTEGER,
+		last_error TEXT
+	);
+
+	CREATE TABLE IF NOT EXISTS sync_folder_exclusions (
+		id TEXT PRIMARY KEY,
+		folder_id TEXT NOT NULL REFERENCES sync_folders(id) ON DELETE CASCADE,
+		pattern TEXT NOT NULL,
+		kind TEXT NOT NULL CHECK(kind IN ('dir', 'glob', 'deleted_file')),
+		created_at INTEGER NOT NULL,
+		UNIQUE(folder_id, kind, pattern)
+	);
+
+	CREATE TABLE IF NOT EXISTS sync_source_links (
+		source_id TEXT PRIMARY KEY REFERENCES sources(id) ON DELETE CASCADE,
+		folder_id TEXT NOT NULL REFERENCES sync_folders(id) ON DELETE CASCADE
+	);
+
+	CREATE TABLE IF NOT EXISTS sync_resource_meta (
+		resource_id TEXT PRIMARY KEY REFERENCES resources(id) ON DELETE CASCADE,
+		title_edited INTEGER NOT NULL DEFAULT 0
+	);
+
+	CREATE INDEX IF NOT EXISTS idx_sync_source_links_folder_id ON sync_source_links(folder_id);
 	`
 	_, err := d.db.Exec(schema)
 	if err != nil {

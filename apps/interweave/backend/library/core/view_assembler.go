@@ -87,7 +87,7 @@ func (a viewAssembler) assembleMany(ctx context.Context, q storage.Queryer, reso
 
 	views := make([]ResourceView, 0, len(resources))
 	for _, res := range resources {
-		view := ResourceView{Resource: res}
+		view := ResourceView{Resource: res, Manual: res.Manual}
 		view.Sources = sourcesByResource[res.ID]
 		if view.Sources == nil {
 			view.Sources = []Source{}

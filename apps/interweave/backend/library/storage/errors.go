@@ -12,4 +12,8 @@ var (
 	ErrTagNotFound = errors.New("tag not found")
 	// 目标 Tagging 归属不存在。
 	ErrTaggingNotFound = errors.New("tagging not found")
+	// 目标同步文件夹不存在。
+	ErrSyncFolderNotFound = errors.New("sync folder not found")
+	// 目标同步排除规则不存在。
+	ErrSyncExclusionNotFound = errors.New("sync exclusion not found")
 )

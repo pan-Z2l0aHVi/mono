@@ -11,6 +11,7 @@ import (
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/core"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/media"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/syncwatch"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/watch"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/remote"
 )
@@ -36,6 +37,120 @@ func (a pendingPreviewAdapter) ReleaseMany(tokens []string) {
 	a.registry.ReleaseMany(tokens)
 }
 
+// filteredAvailabilitySink 在装配层隔离 watch.Watcher 与同步引擎的目录级所有权：
+// watch.Watcher 内部保持零同步领域知识，只监听不由活跃同步目录非排除范围接管的路径。
+type filteredAvailabilitySink struct {
+	core *core.Library
+}
+
+func (s filteredAvailabilitySink) ApplyFileAvailability(ctx context.Context, sourceID string, available bool) (*core.AvailabilityChange, error) {
+	return s.core.ApplyFileAvailability(ctx, sourceID, available)
+}
+
+func (s filteredAvailabilitySink) ListFileSourceLocations(ctx context.Context) ([]string, error) {
+	locs, err := s.core.ListFileSourceLocations(ctx)
+	if err != nil || len(locs) == 0 {
+		return locs, err
+	}
+	owners, err := s.core.ActiveSyncOwnershipSnapshot(ctx)
+	if err != nil || len(owners) == 0 {
+		return locs, err
+	}
+	filtered := make([]string, 0, len(locs))
+	for _, loc := range locs {
+		if isLocationOwnedBySyncEngine(loc, owners) {
+			continue
+		}
+		filtered = append(filtered, loc)
+	}
+	return filtered, nil
+}
+
+func (s filteredAvailabilitySink) FileSourceIDsByLocations(ctx context.Context, locations []string) ([]core.SourceLocationRef, error) {
+	refs, err := s.core.FileSourceIDsByLocations(ctx, locations)
+	if err != nil || len(refs) == 0 {
+		return refs, err
+	}
+	owners, err := s.core.ActiveSyncOwnershipSnapshot(ctx)
+	if err != nil || len(owners) == 0 {
+		return refs, err
+	}
+	filtered := make([]core.SourceLocationRef, 0, len(refs))
+	for _, ref := range refs {
+		if isSyncedSourceOwnedBySyncEngine(ref.ID, ref.Location, owners) {
+			continue
+		}
+		filtered = append(filtered, ref)
+	}
+	return filtered, nil
+}
+
+func isLocationOwnedBySyncEngine(location string, owners []core.ActiveSyncFolderOwnership) bool {
+	for _, owner := range owners {
+		if owner.Status == storage.SyncFolderStatusPausedRootMissing || owner.Status == storage.SyncFolderStatusPausedMassDelete {
+			continue
+		}
+		rel, ok := core.SyncRelativePath(owner.RootPath, location)
+		if !ok {
+			continue
+		}
+		excluded := false
+		for _, dirExcl := range owner.DirExclusions {
+			if core.MatchExclusion(dirExcl, rel, false) {
+				excluded = true
+				break
+			}
+		}
+		if !excluded {
+			return true
+		}
+	}
+	return false
+}
+
+func isSyncedSourceOwnedBySyncEngine(sourceID string, location string, owners []core.ActiveSyncFolderOwnership) bool {
+	for _, owner := range owners {
+		if owner.Status == storage.SyncFolderStatusPausedRootMissing || owner.Status == storage.SyncFolderStatusPausedMassDelete {
+			continue
+		}
+		if !owner.LinkedSourceIDs[sourceID] {
+			continue
+		}
+		if isLocationOwnedBySyncEngine(location, []core.ActiveSyncFolderOwnership{owner}) {
+			return true
+		}
+	}
+	return false
+}
+
+// media404Router 将媒体 404 兜底按所有权分流：
+// 归属活跃同步目录的 manual=false Source 非阻塞路由至 syncwatch 快速复核（熔断态直接忽略），
+// 其余 Source 走 watch.AvailabilityGate 立即落库。
+type media404Router struct {
+	core    *core.Library
+	gate    *watch.AvailabilityGate
+	syncMgr *syncwatch.Manager
+}
+
+func (r media404Router) ReportFileUnavailable(ctx context.Context, sourceID string) (bool, error) {
+	if r.syncMgr != nil {
+		if owners, err := r.core.ActiveSyncOwnershipSnapshot(ctx); err == nil {
+			for _, owner := range owners {
+				if !owner.LinkedSourceIDs[sourceID] {
+					continue
+				}
+				if owner.Status == storage.SyncFolderStatusPausedRootMissing || owner.Status == storage.SyncFolderStatusPausedMassDelete {
+					// 熔断态禁止媒体 404 穿透保护。
+					return false, nil
+				}
+				r.syncMgr.NotifyFileUnavailable(owner.FolderID)
+				return false, nil
+			}
+		}
+	}
+	return r.gate.ReportFileUnavailable(ctx, sourceID)
+}
+
 // RuntimeOptions 描述构建 library.Runtime 所需的路径与可选依赖。
 type RuntimeOptions struct {
 	// DataDir 为应用数据目录；未显式指定 DBPath / ThumbnailDir 时自动派生其下的
@@ -55,18 +170,17 @@ type RuntimeOptions struct {
 }
 
 // Runtime 统一拥有资源库后端的装配与有序关停：
-// 依赖方向单向（library → core / media / watch / storage / remote），
-// 持有 DB、core 服务、PendingPreviewRegistry、AvailabilityGate、Watcher、media.Handler 与可选 LocalServer。
+// 依赖方向单向（library → core / media / watch / syncwatch / storage / remote）。
 //
-// 关停排空序固定为：
-// watcher → localServer → media/thumbs（含 PendingPreviewRegistry 清空）→ core.ShutdownRecoveryScans() → db.Close()。
-// ScheduleBackground 及其排空仍留在 storage.DB.Close() 内部，不外迁。
+// 关停排空序严格遵循 v4 规范：
+// localServer → media/thumbs → watcher & syncManager → hashBackfill → core.ShutdownRecoveryScans() → db.Close()。
 type Runtime struct {
 	db          *storage.DB
 	core        *core.Library
 	previews    *media.PendingPreviewRegistry
 	gate        *watch.AvailabilityGate
 	watcher     *watch.Watcher
+	syncManager *syncwatch.Manager
 	thumbs      *media.ThumbnailStore
 	media       *media.Handler
 	localServer *media.LocalServer
@@ -80,7 +194,7 @@ type Runtime struct {
 	closeErr  error
 }
 
-// NewRuntime 打开本地资源库并完成全部核心组件与媒体/监听管线的装配。
+// NewRuntime 打开本地资源库并完成全部核心组件与媒体/监听/同步管线的装配。
 // 文件监听或缩略图目录不可用时按降级处理并记日志，不阻塞应用启动。
 func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 	dbPath := opts.DBPath
@@ -109,21 +223,20 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 	coreLib := core.NewLibrary(db, fetcher)
 	previews := media.NewPendingPreviewRegistry()
 
-	// gate 恒存在：可用性写入口不依赖 fsnotify 是否可用，监听不可用时媒体 404 兜底照常
-	// 落库，只降级目录监听方向。事件出口要等 window 就绪才能确定，gate 未接线时只落库
-	// 不发事件；SetAvailabilityEmitter 必须在 Start 之前完成。
-	gate := watch.NewAvailabilityGate(coreLib)
+	// gate 恒存在：所有可用性写入统一经 AvailabilityGate。
+	sink := filteredAvailabilitySink{core: coreLib}
+	gate := watch.NewAvailabilityGate(sink)
+	coreLib.SetSyncAvailabilityReporter(gate)
+
+	syncManager := syncwatch.NewManager(coreLib)
+
 	watcher, watchErr := watch.NewWatcher(gate)
 	if watchErr != nil {
 		log.Printf("interweave: file watch unavailable, availability relies on manual refresh: %v", watchErr)
 	} else {
-		// core 写路径直接经 *watch.Watcher.RequestSync 非阻塞投递对账请求，
-		// 前台写入不被 os.ReadDir 阻塞。
 		coreLib.SetIndexSync(watcher)
 	}
 
-	// 缩略图缓存与库文件同级；目录建不出来只降级缩略图能力（读取一律 404，
-	// 前端回退原图），不影响媒体读取与库本身。
 	var thumbs *media.ThumbnailStore
 	if thumbDir != "" {
 		store, err := media.NewThumbnailStore(thumbDir)
@@ -134,7 +247,13 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 		}
 	}
 
-	mediaHandler := media.NewHandler(storage.SourceStore{}, db.SqlDB(), previews, thumbs, gate)
+	mediaHandler := media.NewHandler(
+		storage.SourceStore{},
+		db.SqlDB(),
+		previews,
+		thumbs,
+		media404Router{core: coreLib, gate: gate, syncMgr: syncManager},
+	)
 
 	var localServer *media.LocalServer
 	var urlBuilder media.URLBuilder
@@ -159,6 +278,7 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 		previews:    previews,
 		gate:        gate,
 		watcher:     watcher,
+		syncManager: syncManager,
 		thumbs:      thumbs,
 		media:       mediaHandler,
 		localServer: localServer,
@@ -168,6 +288,9 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 
 // Core 返回核心资源库领域服务，供 Wails 外观层装配。
 func (r *Runtime) Core() *core.Library { return r.core }
+
+// SyncManager 返回同步文件夹实时监听管理器，供 Wails 外观层驱动动态增删启停。
+func (r *Runtime) SyncManager() *syncwatch.Manager { return r.syncManager }
 
 // MediaHandler 返回挂接在 AssetServer 上的媒体路由处理器。
 func (r *Runtime) MediaHandler() *media.Handler { return r.media }
@@ -185,8 +308,22 @@ func (r *Runtime) SetAvailabilityEmitter(emit watch.Emitter) {
 	r.gate.SetEmitter(emit)
 }
 
-// Start 幂等启动后台任务：过期缩略图清理、指纹回填与目录监听。
-// 若 Runtime 已经启动或已关闭，则为空操作。
+// SetSyncEventHandlers 晚绑定同步批量变更与目录状态事件出口，须在 Start 之前调用。
+func (r *Runtime) SetSyncEventHandlers(onBatch func(core.SyncBatchEvent), onFolder func(core.SyncFolderEvent)) {
+	r.core.SetSyncEventHandlers(onBatch, onFolder)
+	r.core.SetSyncFolderChangedHandler(func(folderID string) {
+		if onFolder == nil {
+			return
+		}
+		view, err := r.core.GetSyncFolder(context.Background(), folderID)
+		if err != nil {
+			return
+		}
+		onFolder(core.SyncFolderEvent{Folder: view})
+	})
+}
+
+// Start 幂等启动后台任务：过期缩略图清理、独立增量哈希回填、同步目录监听与普通文件目录监听。
 func (r *Runtime) Start(ctx context.Context) {
 	r.stateMu.Lock()
 	if r.started || r.closed {
@@ -203,8 +340,11 @@ func (r *Runtime) Start(ctx context.Context) {
 			return storage.SourceStore{}.ListAllSources(pruneCtx, r.db.SqlDB())
 		})
 	}
-	// 指纹回填是启动期后台补账，不在构造函数里隐藏调度。
-	r.db.ScheduleBackground("fingerprint:backfill", r.core.BackfillFingerprints)
+	// 独立低优先级增量哈希回填协程（仅补齐 hash='' 的文件，不阻塞同步对账）。
+	r.core.StartHashBackfill()
+	if r.syncManager != nil {
+		r.syncManager.Start(ctx)
+	}
 	if r.watcher != nil {
 		if err := r.watcher.Start(ctx); err != nil {
 			log.Printf("interweave: failed to start file watch: %v", err)
@@ -213,30 +353,40 @@ func (r *Runtime) Start(ctx context.Context) {
 }
 
 // Close 幂等且有序地排空并释放资源库全部后台协程与数据库连接：
-// watcher → localServer → media/thumbs（含 PendingPreviewRegistry 清空）→ core.ShutdownRecoveryScans() → db.Close()。
+// localServer → media/thumbs → watcher & syncManager → hashBackfill → core.ShutdownRecoveryScans() → db.Close()。
 func (r *Runtime) Close() error {
 	r.closeOnce.Do(func() {
 		r.stateMu.Lock()
 		r.closed = true
 		r.stateMu.Unlock()
 
-		// 1. 先停 watcher（若 Start 正在初始对账也会立即取消），再等待在途 Start 退出。
+		// 先等待在途 Start 退出（若 Start 正在初始化），再按序排空。
 		if r.watcher != nil {
 			r.watcher.Stop()
 		}
+		if r.syncManager != nil {
+			r.syncManager.Stop()
+		}
 		r.startWg.Wait()
 
-		// 2. 先排空本地流式媒体服务连接，再排空媒体 404 回写与缩略图构建/清理，并撤销全部 pending 预览授权。
+		// 排空本地流式媒体服务连接、媒体 404 队列与缩略图构建/清理，并撤销全部 pending 预览授权。
 		if r.localServer != nil {
 			r.localServer.Close()
 		}
 		r.media.Close()
 		r.previews.Clear()
 
-		// 3. 取消并等待在途找回扫描退出。
+		// 再次确保 watcher 与 syncManager 已停止，随后排空独立哈希回填与找回扫描。
+		if r.watcher != nil {
+			r.watcher.Stop()
+		}
+		if r.syncManager != nil {
+			r.syncManager.Stop()
+		}
+		r.core.StopHashBackfill()
 		r.core.ShutdownRecoveryScans()
 
-		// 4. 最后关闭数据库（内部会排空 ScheduleBackground 协程）。
+		// 最后关闭数据库（内部排空 ScheduleBackground 协程）。
 		r.closeErr = r.db.Close()
 	})
 	return r.closeErr

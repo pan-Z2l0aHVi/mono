@@ -76,6 +76,7 @@ export interface ResourceView {
   tagNames: string[]
   /** 至少一个入口可用即为可用。 */
   available: boolean
+  manual?: boolean
   kind: ResourceKind
   sizeBytes: number | null
 }
@@ -132,6 +133,7 @@ export function toResourceView(dto: ResourceDTO): ResourceView {
     tags: dto.tags.map(toTagView),
     tagNames: dto.tags.map(tag => tag.name),
     available: sources.some(source => source.available),
+    manual: dto.manual ?? true,
     kind: dto.kind || 'unknown',
     sizeBytes: dto.size_bytes ?? null
   }

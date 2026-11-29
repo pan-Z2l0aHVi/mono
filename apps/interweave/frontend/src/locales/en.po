@@ -8,6 +8,7 @@ msgstr ""
 "Plural-Forms: nplurals=2\n"
 "X-Plurals-Order: one, other\n"
 
+#: src/components/SyncFoldersSettings.vue
 #: src/composables/useLibraryRuntime.ts
 #: src/pages/library/libraryWorkflow.ts
 msgid "操作失败，请稍后重试"
@@ -104,52 +105,12 @@ msgid "在文件管理器中打开"
 msgstr "Show in File Manager"
 
 #: src/components/library/previewSession.ts
-msgid "没有可预览的入口"
-msgstr "No Previewable Source"
-
-#: src/components/library/previewSession.ts
-msgid "这个资源没有可用的来源。"
-msgstr "This resource has no available sources."
-
-#: src/components/library/previewSession.ts
 msgid "链接地址为空"
 msgstr "Empty Link URL"
 
 #: src/components/library/previewSession.ts
-msgid "刷新这个链接来源后才能预览。"
-msgstr "Refresh this link source before previewing."
-
-#: src/components/library/previewSession.ts
-msgid "文件已失效"
-msgstr "File Unavailable"
-
-#: src/components/library/previewSession.ts
-msgid "原路径已经不存在，找回文件后即可预览。"
-msgstr "The original path no longer exists. Restore the file to preview it."
-
-#: src/components/library/previewSession.ts
-msgid "暂时无法预览"
-msgstr "Preview Unavailable"
-
-#: src/components/library/previewSession.ts
-msgid "请稍后重试，或用其他应用打开文件。"
-msgstr "Please try again later, or open the file in another app."
-
-#: src/components/library/previewSession.ts
-msgid "暂不支持预览"
-msgstr "Preview Not Supported"
-
-#: src/components/library/previewSession.ts
-msgid "可以在系统默认应用中打开这个文件。"
-msgstr "You can open this file in the system default app."
-
-#: src/components/library/previewSession.ts
 msgid "该网页不支持内嵌预览"
 msgstr "Embedded Preview Blocked"
-
-#: src/components/library/previewSession.ts
-msgid "目标网站限制了在应用内嵌入显示，可在默认浏览器中直接打开。"
-msgstr "This website restricts embedded display. You can open it directly in your default browser."
 
 #: src/components/library/previewSession.ts
 msgid "部分文件的文字可能无法正常显示。"
@@ -162,10 +123,6 @@ msgstr "File is too large; showing only the beginning. Text in some files may no
 #: src/components/library/previewSession.ts
 msgid "文件过大，仅显示开头部分。"
 msgstr "File is too large; showing only the beginning."
-
-#: src/components/library/previewSession.ts
-msgid "无法读取文件，请检查文件是否还在原处"
-msgstr "Unable to read file. Check whether it is still at its original location."
 
 #: src/components/library/previewSession.ts
 msgid "无法按文档渲染，请改用纯文本预览。"
@@ -402,7 +359,6 @@ msgstr "Main Navigation"
 #: src/components/AppNav.vue
 #: src/components/SettingsDialog.vue
 #: src/components/SettingsDialog.vue
-#: src/pages/settings/index.vue
 msgid "设置"
 msgstr "Settings"
 
@@ -471,10 +427,6 @@ msgstr "Interface Zoom"
 msgid "削弱动画效果"
 msgstr "Reduce Motion"
 
-#: src/components/SettingsDialog.vue
-msgid "资源库设置尚未实现"
-msgstr "Library settings are not implemented yet."
-
 #: src/components/WindowsTitleBar.vue
 msgid "顶部菜单"
 msgstr "Top Menu"
@@ -538,16 +490,6 @@ msgid "拖入文件或文件夹，或点按选择"
 msgstr "Drop files or folders here, or click to browse"
 
 #: src/components/library/AddDialog.vue
-#: src/components/library/AddDialog.vue
-msgid "支持图片、视频、音频、文档、网页、代码等文件"
-msgstr "Supports images, videos, audio, documents, webpages, code, and more"
-
-#: src/components/library/AddDialog.vue
-#: src/components/library/AddDialog.vue
-msgid "可批量导入，文件夹递归展开"
-msgstr "Supports batch import with recursive folder expansion"
-
-#: src/components/library/AddDialog.vue
 msgid "选择文件"
 msgstr "Select Files"
 
@@ -558,9 +500,6 @@ msgstr "Select Folder"
 #: src/components/library/AddDialog.vue
 msgid "待导入"
 msgstr "Import Queue"
-
-#~ msgid "<0>{0}</0> 项"
-#~ msgstr "<0>{0}</0> items"
 
 #. 0: `${(item.title)}`
 #: src/components/library/AddDialog.vue
@@ -591,10 +530,6 @@ msgstr "Edit Tags"
 msgid "移除待导入资源"
 msgstr "Remove from import queue"
 
-#: src/components/library/AddDialog.vue
-msgid "导入中…"
-msgstr "Importing…"
-
 #. 0: item.error ? `：${item.error}` \\: ''
 #: src/components/library/AddDialog.vue
 msgid "导入失败{0}"
@@ -604,14 +539,8 @@ msgstr "Import failed{0}"
 msgid "暂无待导入资源"
 msgstr "No items in queue"
 
-#: src/components/library/AddDialog.vue
-msgid "导入的资源将显示在此处"
-msgstr "Resources queued for import will appear here"
-
-#: src/components/library/AddDialog.vue
-msgid "名称和标签可修改"
-msgstr "Names and tags can be edited"
-
+#: src/components/SyncFoldersSettings.vue
+#: src/components/SyncFoldersSettings.vue
 #: src/components/library/AddDialog.vue
 #: src/components/library/ConfirmDialog.vue
 #: src/components/library/EditTagsDialog.vue
@@ -719,7 +648,6 @@ msgstr "Modified"
 #: src/components/library/ResourceList.vue
 #: src/components/library/Toolbar.vue
 #: src/components/library/Toolbar.vue
-#: src/pages/tags/index.vue
 msgid "标签"
 msgstr "Tags"
 
@@ -802,10 +730,6 @@ msgid "无法显示这张图片"
 msgstr "Unable to display this image"
 
 #: src/components/library/PreviewDrawer.vue
-msgid "文件可能已被移动或删除。"
-msgstr "The file may have been moved or deleted."
-
-#: src/components/library/PreviewDrawer.vue
 #: src/components/library/PreviewDrawer.vue
 #: src/components/library/PreviewDrawer.vue
 #: src/components/library/PreviewDrawer.vue
@@ -816,11 +740,6 @@ msgstr "Loading preview"
 #: src/components/library/PreviewDrawer.vue
 msgid "无法播放这个视频"
 msgstr "Unable to play this video"
-
-#: src/components/library/PreviewDrawer.vue
-#: src/components/library/PreviewDrawer.vue
-msgid "文件可能已被移动，或暂时无法显示。"
-msgstr "The file may have been moved or cannot be displayed right now."
 
 #: src/components/library/PreviewDrawer.vue
 msgid "无法播放这个音频"
@@ -892,10 +811,7 @@ msgid "更新链接"
 msgstr "Update Link"
 
 #: src/components/library/ResourceList.vue
-msgid "资源库为空"
-msgstr "Library is empty"
-
-#: src/components/library/ResourceList.vue
+#: src/pages/library/index.vue
 msgid "暂时无法打开资源库"
 msgstr "Unable to open library right now"
 
@@ -935,18 +851,6 @@ msgid "已找到"
 msgstr "Found"
 
 #: src/components/library/RestoreDialog.vue
-msgid "已选好新位置，请确认找回"
-msgstr "New location selected. Confirm to restore."
-
-#: src/components/library/RestoreDialog.vue
-msgid "暂无失效资源，请关闭弹窗"
-msgstr "No broken resources found. You can close this dialog."
-
-#: src/components/library/RestoreDialog.vue
-msgid "手动找回失效资源，或一键扫描找回"
-msgstr "Restore broken resources manually or scan automatically"
-
-#: src/components/library/RestoreDialog.vue
 msgid "正在扫描文件"
 msgstr "Scanning files"
 
@@ -963,15 +867,6 @@ msgstr "Scan complete"
 msgid "正在检查 {0}"
 msgstr "Checking {0}"
 
-#~ msgid "<0>{0}</0>已检查"
-#~ msgstr "<0>{0}</0> checked"
-
-#~ msgid "<0>{0}</0>已跳过"
-#~ msgstr "<0>{0}</0> skipped"
-
-#~ msgid "<0>{0}</0>已找到"
-#~ msgstr "<0>{0}</0> found"
-
 #: src/components/library/RestoreDialog.vue
 msgid "一键扫描"
 msgstr "Auto Scan"
@@ -983,9 +878,6 @@ msgstr "Confirm Restore"
 #: src/components/library/RestoreDialog.vue
 msgid "扫描范围"
 msgstr "Scan Scope"
-
-#~ msgid "同时查找其他 <0>{0}</0> 条失效文件"
-#~ msgstr "Also search for <0>{0}</0> other broken files"
 
 #: src/components/library/RestoreDialog.vue
 msgid "同时查找其他失效文件"
@@ -1016,10 +908,6 @@ msgstr "Current"
 #: src/components/library/RestoreRow.vue
 msgid "匹配依据：{0}"
 msgstr "Match reason: {0}"
-
-#: src/components/library/RestoreRow.vue
-msgid "处理中"
-msgstr "Processing"
 
 #: src/components/library/RestoreRow.vue
 msgid "手动选取"
@@ -1140,27 +1028,8 @@ msgid "重置筛选"
 msgstr "Reset Filters"
 
 #: src/components/AppNav.vue
-#: src/pages/map/index.vue
 msgid "关系图谱"
 msgstr "Graph"
-
-#: src/pages/map/index.vue
-#: src/pages/settings/index.vue
-#: src/pages/tags/index.vue
-msgid "尚未实现"
-msgstr "Not implemented yet"
-
-#: src/pages/library/index.vue
-msgid "请在桌面应用中打开资源库。"
-msgstr "Please open the library in the desktop app."
-
-#: src/pages/library/index.vue
-msgid "没有符合条件的资源"
-msgstr "No matching resources"
-
-#: src/pages/library/index.vue
-msgid "资源库还是空的"
-msgstr "Your library is empty"
 
 #: src/pages/library/index.vue
 msgid "无法打开文件位置"
@@ -1255,12 +1124,6 @@ msgstr "System Default App"
 msgid "https://example.com/page 或其他包含链接的文字"
 msgstr "https://example.com/page or any text containing links"
 
-#~ msgid "识别到 "
-#~ msgstr "Found "
-
-#~ msgid " 条链接"
-#~ msgstr " links"
-
 #. 0: `${(duplicates.value)}`
 #: src/components/library/ResourceLinkDialog.vue
 msgid " · 已去重 {0} 条"
@@ -1287,15 +1150,6 @@ msgstr "Original link: "
 #: src/components/library/RestoreRow.vue
 msgid "原位置："
 msgstr "Original path: "
-
-#~ msgid "共 "
-#~ msgstr ""
-
-#~ msgid " 个候选，选择文件"
-#~ msgstr ""
-
-#~ msgid " 个候选，切换文件"
-#~ msgstr ""
 
 #. 0: `${(props.item.resourceTitle)}`
 #: src/components/library/RestoreRow.vue
@@ -1389,3 +1243,327 @@ msgstr "Also search for {0} other broken files"
 #: src/components/library/ResourceLinkDialog.vue
 msgid "输入或粘贴新的网页链接以替换失效来源"
 msgstr "Enter or paste a new web link to replace the unavailable source"
+
+#: src/components/library/previewSession.ts
+msgid "暂无可用来源"
+msgstr "No available source"
+
+#: src/components/library/previewSession.ts
+msgid "该资源未关联有效文件或链接，请在详情中检查或删除此条目。"
+msgstr "This resource has no valid file or link attached. Inspect it in Details or remove the entry."
+
+#: src/components/library/previewSession.ts
+msgid "该链接来源缺少有效地址，请在详情中更新链接后再试。"
+msgstr "This link source has no valid URL. Update the link in Details and try again."
+
+#: src/components/library/previewSession.ts
+msgid "原文件已失效"
+msgstr "Original file unavailable"
+
+#: src/components/library/previewSession.ts
+msgid "文件可能已被移动或重命名，点击下方「找回资源」重新定位。"
+msgstr "The file may have been moved or renamed. Click \"Restore Resource\" below to relocate it."
+
+#: src/components/library/previewSession.ts
+msgid "暂时无法加载预览"
+msgstr "Unable to load preview"
+
+#: src/components/library/previewSession.ts
+msgid "请稍后重试，或使用系统默认应用直接打开文件。"
+msgstr "Try again later, or open the file directly in your default app."
+
+#: src/components/library/previewSession.ts
+msgid "暂不支持应用内预览"
+msgstr "In-app preview unavailable"
+
+#: src/components/library/previewSession.ts
+msgid "当前文件格式无法直接预览，可在系统默认应用中打开查看。"
+msgstr "This file format cannot be previewed here. Open it in your default app to view it."
+
+#: src/components/library/previewSession.ts
+msgid "目标网站限制了应用内嵌入显示，点击下方按钮在默认浏览器中打开。"
+msgstr "This site blocks embedded display. Click the button below to open it in your default browser."
+
+#: src/components/library/previewSession.ts
+msgid "请检查文件是否仍在原位置，或尝试找回文件后重新预览。"
+msgstr "Check that the file is still in its original location, or restore it and try previewing again."
+
+#: src/components/library/AddDialog.vue
+#: src/components/library/AddDialog.vue
+msgid "支持图片、视频、音频、文档、网页与代码"
+msgstr "Supports images, video, audio, documents, web pages, and code"
+
+#: src/components/library/AddDialog.vue
+#: src/components/library/AddDialog.vue
+msgid "可批量导入，文件夹将自动展开"
+msgstr "Batch import supported; folders expand automatically"
+
+#: src/components/library/AddDialog.vue
+msgid "导入中"
+msgstr "Importing"
+
+#: src/components/library/AddDialog.vue
+msgid "从左侧选择、粘贴或拖入后将列在这里"
+msgstr "Items selected, pasted, or dropped on the left will appear here"
+
+#: src/components/library/AddDialog.vue
+msgid "确认前可随时修改名称与标签"
+msgstr "Edit titles and tags anytime before confirming"
+
+#: src/components/library/PreviewDrawer.vue
+msgid "文件可能已被移动、损坏或格式不受支持，可尝试找回或在默认应用中打开。"
+msgstr "The file may have been moved, corrupted, or use an unsupported format. Try restoring it or opening it in your default app."
+
+#: src/components/library/PreviewDrawer.vue
+#: src/components/library/PreviewDrawer.vue
+msgid "文件可能已被移动或编码不受支持，可尝试找回或在默认应用中播放。"
+msgstr "The file may have been moved or use an unsupported codec. Try restoring it or playing it in your default app."
+
+#: src/components/library/ResourceList.vue
+#: src/pages/library/index.vue
+msgid "还没有收藏任何资源"
+msgstr "No resources yet"
+
+#: src/components/library/RestoreRow.vue
+msgid "找回中"
+msgstr "Restoring"
+
+#: src/components/library/RestoreDialog.vue
+msgid "待找回资源已全部匹配"
+msgstr "All missing resources matched"
+
+#: src/components/library/RestoreDialog.vue
+msgid "暂无失效资源"
+msgstr "No unavailable resources"
+
+#: src/components/library/RestoreDialog.vue
+msgid "尚未匹配到新位置"
+msgstr "No matches yet"
+
+#: src/components/library/RestoreDialog.vue
+msgid "请在右侧核对新位置，点击「确认找回」完成更新。"
+msgstr "Review the new locations on the right, then click \"Confirm Restore\" to apply."
+
+#: src/components/library/RestoreDialog.vue
+msgid "当前所有资源均可正常访问，关闭窗口即可返回资源库。"
+msgstr "All resources are currently accessible. Close this dialog to return to your library."
+
+#: src/components/library/RestoreDialog.vue
+msgid "点击左侧条目手动找回，或使用左下角「一键扫描」批量查找。"
+msgstr "Click an item on the left to restore it manually, or use \"One-Click Scan\" below to search in bulk."
+
+#: src/pages/library/index.vue
+msgid "没有找到匹配的资源"
+msgstr "No matching resources"
+
+#: src/pages/library/index.vue
+msgid "请在桌面应用中打开 Interweave 以访问本地资源。"
+msgstr "Open Interweave in the desktop app to access your local library."
+
+#: src/pages/library/index.vue
+msgid "尝试调整搜索关键词，或重置筛选条件查看全部资源。"
+msgstr "Try adjusting your search keywords, or reset filters to view all resources."
+
+#: src/pages/library/index.vue
+msgid "点击右上角导入文件或链接，也可以直接将文件拖入窗口。"
+msgstr "Click Import in the top right to add files or links, or drag and drop files directly into this window."
+
+#: src/pages/map/index.vue
+msgid "关系图谱即将推出"
+msgstr "Relationship Map coming soon"
+
+#: src/pages/map/index.vue
+msgid "上线后可按标签探索资源之间的关联，目前请先在资料库中浏览与管理。"
+msgstr "Once available, explore connections across resources by tag. For now, browse and manage them in Library."
+
+#. 0: `${(progress.done)}`; 1: `${(progress.total)}`
+#: src/components/SyncFoldersSettings.vue
+msgid "正在同步（{0}/{1}）"
+msgstr "Syncing ({0}/{1})"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "正在同步…"
+msgstr "Syncing…"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "已暂停同步"
+msgstr "Sync paused"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "目录暂不可用"
+msgstr "Folder unavailable"
+
+#. 0: `${(folder.breaker_missing_count)}`
+#: src/components/SyncFoldersSettings.vue
+msgid "检测到大量文件缺失（{0} 项）"
+msgstr "Mass deletion detected ({0} missing)"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "已降级为定期同步"
+msgstr "Degraded to periodic sync"
+
+#. 0: `${(folder.synced_count)}`
+#: src/components/SyncFoldersSettings.vue
+msgid "已同步 {0} 项"
+msgstr "{0} synced"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "自动同步文件夹"
+msgstr "Auto-Sync Folders"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "单向监听本地目录变化，不会修改本地文件"
+msgstr "One-way watch of local folders; never modifies files on disk"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "添加同步文件夹"
+msgstr "Add sync folder"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "添加文件夹"
+msgstr "Add folder"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "尚未添加同步文件夹"
+msgstr "No sync folders yet"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "点击「添加文件夹」选择本地目录，目录内的新增、重命名或移除将自动同步到资源库。"
+msgstr "Click \"Add folder\" to choose a local directory. Added, renamed, or removed files will sync to your library automatically."
+
+#. 0: `${(folderDisplayName(folder.root_path))}`
+#: src/components/SyncFoldersSettings.vue
+msgid "管理 {0} 过滤规则"
+msgstr "Manage filter rules for {0}"
+
+#. 0: `${(folderDisplayName(folder.root_path))}`
+#: src/components/SyncFoldersSettings.vue
+msgid "移除同步文件夹 {0}"
+msgstr "Remove sync folder {0}"
+
+#. 0: `${(folderDisplayName(folder.root_path))}`
+#: src/components/SyncFoldersSettings.vue
+msgid "启用同步 {0}"
+msgstr "Enable sync for {0}"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "重新检测目录"
+msgstr "Re-check folder"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "确认变更并继续"
+msgstr "Confirm changes & resume"
+
+#: src/components/SyncFoldersSettings.vue
+#: src/components/SyncFoldersSettings.vue
+msgid "确认添加同步文件夹"
+msgstr "Confirm Sync Folder"
+
+#. 0: estimatedImportCount
+#: src/components/SyncFoldersSettings.vue
+msgid "该目录包含较多文件，预计将同步 <0>{0}</0> 个文件。你可以在开始前先排除不需要的子目录或文件规则。"
+msgstr "This folder contains many files and will sync an estimated <0>{0}</0> files. You can exclude subdirectories or patterns before starting."
+
+#: src/components/SyncFoldersSettings.vue
+msgid "勾选需要同步的子目录"
+msgstr "Select subdirectories to sync"
+
+#. 0: sub.file_count
+#: src/components/SyncFoldersSettings.vue
+msgid "{0} 个文件"
+msgstr "{0} files"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "排除规则（可选，逗号分隔）"
+msgstr "Exclusion patterns (optional, comma-separated)"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "例如：*.tmp, build/**"
+msgstr "e.g. *.tmp, build/**"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "添加前排除规则"
+msgstr "Pre-add exclusion patterns"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "开始同步"
+msgstr "Start syncing"
+
+#: src/components/SyncFoldersSettings.vue
+#: src/components/SyncFoldersSettings.vue
+msgid "过滤规则"
+msgstr "Filter Rules"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "排除的子目录与规则"
+msgstr "Excluded subdirectories & patterns"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "添加排除子目录"
+msgstr "Exclude subfolder"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "输入通配规则，如 *.tmp 或 dist/**"
+msgstr "Enter a glob pattern, e.g. *.tmp or dist/**"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "新增通配排除规则"
+msgstr "New glob exclusion pattern"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "添加规则"
+msgstr "Add rule"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "暂无自定义排除规则"
+msgstr "No custom exclusion rules"
+
+#. 0: `${(item.pattern)}`
+#: src/components/SyncFoldersSettings.vue
+msgid "目录：{0}"
+msgstr "Folder: {0}"
+
+#. 0: `${(item.pattern)}`
+#: src/components/SyncFoldersSettings.vue
+msgid "规则：{0}"
+msgstr "Pattern: {0}"
+
+#. 0: `${(item.pattern)}`
+#: src/components/SyncFoldersSettings.vue
+msgid "删除排除规则 {0}"
+msgstr "Remove exclusion rule {0}"
+
+#. 0: deletedFileExclusions.length
+#: src/components/SyncFoldersSettings.vue
+msgid "已在资源库中移除的文件（{0}）"
+msgstr "Files removed from library ({0})"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "全部恢复"
+msgstr "Restore all"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "暂无已排除的移除文件"
+msgstr "No excluded removed files"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "恢复同步"
+msgstr "Resume sync"
+
+#: src/components/SyncFoldersSettings.vue
+#: src/components/SyncFoldersSettings.vue
+msgid "移除同步文件夹"
+msgstr "Remove Sync Folder"
+
+#. 0: folderDisplayName(removingFolder.root_path)
+#: src/components/SyncFoldersSettings.vue
+msgid "移除后将停止监听「{0}」。默认保留已同步的资源，且不会删除本地文件。"
+msgstr "Removing stops watching \"{0}\". Synced resources stay in your library by default, and local files are never deleted."
+
+#: src/components/SyncFoldersSettings.vue
+msgid "同时移除此目录自动导入且未编辑的资源"
+msgstr "Also remove unedited resources auto-imported from this folder"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "移除"
+msgstr "Remove"

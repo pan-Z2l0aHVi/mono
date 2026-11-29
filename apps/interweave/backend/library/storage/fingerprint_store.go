@@ -138,3 +138,64 @@ func (FingerprintStore) WriteBackfill(ctx context.Context, q Queryer, batch []Fi
 	}
 	return nil
 }
+
+// UpdateLocation 在目录内重命名/移动原位更新 Source 路径时同步更新指纹表的 location，
+// 保留既有属性与内容 hash，使 FingerprintStore.Get 的 s.location = f.location 校验持续成立。
+func (FingerprintStore) UpdateLocation(ctx context.Context, q Queryer, sourceID, newLocation string) error {
+	_, err := q.ExecContext(ctx, `UPDATE source_fingerprints SET location = ? WHERE source_id = ?`, newLocation, sourceID)
+	return err
+}
+
+// ListMissingHashes 返回全部已可用且尚无内容哈希（无指纹行或 hash=”）的文件 Source 及其既有快照，
+// 供增量哈希回填精准处理缺哈希子集，避免全库扫描触发 Windows CreateFile 风暴。
+type MissingHashCandidate struct {
+	SourceID  string
+	Location  string
+	HadRecord bool
+	Old       FingerprintRecord
+}
+
+func (FingerprintStore) ListMissingHashes(ctx context.Context, q Queryer) ([]MissingHashCandidate, error) {
+	rows, err := q.QueryContext(ctx, `
+		SELECT
+			s.id,
+			s.location,
+			CASE WHEN f.source_id IS NOT NULL THEN 1 ELSE 0 END,
+			COALESCE(f.location, ''),
+			COALESCE(f.size, 0),
+			COALESCE(f.modified, 0),
+			COALESCE(f.identity, ''),
+			COALESCE(f.changed, 0),
+			COALESCE(f.hash, '')
+		FROM sources s
+		LEFT JOIN source_fingerprints f ON f.source_id = s.id
+		WHERE s.type = 'file'
+		  AND s.available = 1
+		  AND (f.source_id IS NULL OR f.hash = '' OR f.location != s.location)
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return collectRows(rows, func(sc rowScanner) (MissingHashCandidate, error) {
+		var c MissingHashCandidate
+		var hadInt int
+		err := sc.Scan(
+			&c.SourceID,
+			&c.Location,
+			&hadInt,
+			&c.Old.Location,
+			&c.Old.State.Size,
+			&c.Old.State.Modified,
+			&c.Old.State.Identity,
+			&c.Old.State.Changed,
+			&c.Old.State.Hash,
+		)
+		if err != nil {
+			return MissingHashCandidate{}, err
+		}
+		c.HadRecord = hadInt != 0
+		c.Old.SourceID = c.SourceID
+		return c, nil
+	})
+}

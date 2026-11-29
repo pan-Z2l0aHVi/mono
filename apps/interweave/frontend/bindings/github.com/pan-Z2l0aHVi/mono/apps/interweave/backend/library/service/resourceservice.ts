@@ -82,6 +82,15 @@ export function GetResource(resourceID: string): $CancellablePromise<$models.Res
 }
 
 /**
+ * GetResourcesByIDs 按 ID 列表批量读取完整资源视图，供自动同步增量事件局部合并刷新。
+ */
+export function GetResourcesByIDs(resourceIDs: string[]): $CancellablePromise<$models.ResourceDTO[]> {
+    return $Call.ByID(4088702470, resourceIDs).then(($result: any) => {
+        return $$createType7($result);
+    });
+}
+
+/**
  * 以最近纳入优先的顺序支持资源库浏览。
  */
 export function ListResources(): $CancellablePromise<$models.ResourceDTO[]> {

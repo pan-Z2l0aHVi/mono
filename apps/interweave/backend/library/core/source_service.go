@@ -69,17 +69,50 @@ func (s *Library) ReplaceSource(ctx context.Context, sourceID string, input stri
 	}
 
 	outcome := s.ingest.probe(ctx, location, existing.Type)
+	// 若原 Source 为自动同步入口，用户显式 ReplaceSource 视为人工接管：
+	// 解除 sync_source_links（失去全部同步链接则删 sync_resource_meta 转 manual=true），
+	// 且仅当原路径在磁盘上仍可服务时才写 deleted_file 防回流（失效找回场景不写）。
+	origServable := false
+	if existing.Type == storage.SourceTypeFile {
+		if verdict, _ := ProbeFileServability(existing.Location); verdict == FileServable {
+			origServable = true
+		}
+	}
+	var detachedFolderID string
 	if _, err := s.ingest.write(ctx, ingestWrite{
 		mode:     ingestReplaceSource,
 		sourceID: sourceID,
 		srcType:  existing.Type,
 		location: location,
 		probe:    outcome,
+		afterTx: func(tx *sql.Tx, now int64) error {
+			link, ok, err := s.sync.GetSourceLink(ctx, tx, sourceID)
+			if err != nil || !ok {
+				return err
+			}
+			detachedFolderID = link.FolderID
+			if origServable {
+				if folder, fErr := s.sync.GetFolder(ctx, tx, link.FolderID); fErr == nil {
+					if rel, relOK := SyncRelativePath(folder.RootPath, existing.Location); relOK {
+						if err := s.insertDeletedFileExclusionTx(ctx, tx, link.FolderID, rel, now); err != nil {
+							return err
+						}
+					}
+				}
+			}
+			if err := s.sync.DeleteSourceLink(ctx, tx, sourceID); err != nil {
+				return err
+			}
+			return s.sync.CleanupOrphanResourceMeta(ctx, tx)
+		},
 	}); err != nil {
 		return nil, fmt.Errorf("failed to replace source: %w", err)
 	}
 
 	s.resyncIndex()
+	if detachedFolderID != "" {
+		s.notifySyncFolderChanged(detachedFolderID)
+	}
 	return s.GetResource(ctx, existing.ResourceID)
 }
 
@@ -137,6 +170,7 @@ func (s *Library) SetPreferredSource(ctx context.Context, resourceID string, sou
 // Resource 必须保留至少一个入口；失去首选入口时按既有顺位延续访问路径。
 func (s *Library) RemoveSource(ctx context.Context, sourceID string) (*ResourceView, error) {
 	var resourceID string
+	var affectedFolderID string
 	now := time.Now().UnixMilli()
 	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
 		src, err := s.sources.Get(ctx, tx, sourceID)
@@ -153,7 +187,24 @@ func (s *Library) RemoveSource(ctx context.Context, sourceID string) (*ResourceV
 			return ErrCannotRemoveOnlySource
 		}
 
+		// 若被删 Source 为自动同步入口，先记录 deleted_file 再删除，并在失去全部同步链接时清理 sync_resource_meta。
+		if link, ok, err := s.sync.GetSourceLink(ctx, tx, sourceID); err != nil {
+			return err
+		} else if ok {
+			affectedFolderID = link.FolderID
+			if folder, fErr := s.sync.GetFolder(ctx, tx, link.FolderID); fErr == nil {
+				if rel, relOK := SyncRelativePath(folder.RootPath, src.Location); relOK {
+					if err := s.insertDeletedFileExclusionTx(ctx, tx, link.FolderID, rel, now); err != nil {
+						return err
+					}
+				}
+			}
+		}
+
 		if err := s.sources.Delete(ctx, tx, sourceID); err != nil {
+			return err
+		}
+		if err := s.sync.CleanupOrphanResourceMeta(ctx, tx); err != nil {
 			return err
 		}
 
@@ -172,6 +223,9 @@ func (s *Library) RemoveSource(ctx context.Context, sourceID string) (*ResourceV
 	}
 
 	s.resyncIndex()
+	if affectedFolderID != "" {
+		s.notifySyncFolderChanged(affectedFolderID)
+	}
 	return s.GetResource(ctx, resourceID)
 }
 

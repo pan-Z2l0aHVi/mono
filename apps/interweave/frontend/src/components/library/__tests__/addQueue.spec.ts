@@ -22,6 +22,7 @@ function createRuntime(
       get: async () => {
         throw new Error('未使用')
       },
+      getByIds: async () => [],
       create: async () => {
         throw new Error('未使用')
       },
@@ -69,13 +70,37 @@ function createRuntime(
         throw new Error('未使用')
       }
     },
+    sync: {
+      listFolders: async () => [],
+      prescanFolder: async rawPath => ({ root_path: rawPath, total_files: 0, subdirs: [] }),
+      addFolder: async () => {
+        throw new Error('未使用')
+      },
+      removeFolder: async () => [],
+      setFolderEnabled: async () => {
+        throw new Error('未使用')
+      },
+      addExclusion: async () => {
+        throw new Error('未使用')
+      },
+      removeExclusion: async () => {
+        throw new Error('未使用')
+      },
+      clearDeletedFileExclusions: async () => {
+        throw new Error('未使用')
+      },
+      retryFolder: async () => ({ added_ids: [], updated_ids: [], removed_ids: [] }),
+      confirmMassDelete: async () => ({ added_ids: [], updated_ids: [], removed_ids: [] })
+    },
     media: { saveThumbnail: async () => {} },
     events: {
       onFilesDropped: () => () => {},
       onURLsDropped: () => () => {},
       onSourceAvailability: () => () => {},
       onPreviewRevoked: () => () => {},
-      onResourceBatchProgress: () => () => {}
+      onResourceBatchProgress: () => () => {},
+      onSyncBatchApplied: () => () => {},
+      onSyncFolderChanged: () => () => {}
     },
     system: {
       chooseDirectory: async () => null,

@@ -34,6 +34,7 @@ const props = defineProps<{
   editorRef: (id: string) => NameEditorRef
   loading: boolean
   runtimeAvailable: boolean
+  emptyTitle?: string
   emptyDescription: string
   resolveDefaultOpenWith: (resource: ResourceView) => Promise<string>
 }>()
@@ -69,7 +70,9 @@ function preventScrimContextMenu(event: MouseEvent) {
 }
 const contextMenuRef = ref<WebUiContextMenu>()
 const rowsRef = ref<HTMLElement | null>(null)
-const emptyTitle = computed(() => (props.runtimeAvailable ? '资源库为空' : '暂时无法打开资源库'))
+const emptyTitle = computed(
+  () => props.emptyTitle ?? (props.runtimeAvailable ? '还没有收藏任何资源' : '暂时无法打开资源库')
+)
 const checkedSet = computed(() => new Set(props.checkedIds))
 
 function focusNearest(index: number) {
