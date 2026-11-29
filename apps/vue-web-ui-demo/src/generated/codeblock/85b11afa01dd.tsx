@@ -4,6 +4,7 @@ export default function Demo() {
   const [rightOpen, setRightOpen] = useState(false)
   const [bottomOpen, setBottomOpen] = useState(false)
   const [fullOpen, setFullOpen] = useState(false)
+  const [handleOnlyOpen, setHandleOnlyOpen] = useState(false)
 
   return (
     <>
@@ -11,6 +12,7 @@ export default function Demo() {
         <web-ui-button onClick={() => setRightOpen(true)}>Drag-close on the right</web-ui-button>
         <web-ui-button onClick={() => setBottomOpen(true)}>Drag-close at the bottom</web-ui-button>
         <web-ui-button onClick={() => setFullOpen(true)}>Drag-to-full on the right</web-ui-button>
+        <web-ui-button onClick={() => setHandleOnlyOpen(true)}>Handle-only drag</web-ui-button>
       </div>
 
       <web-ui-drawer
@@ -43,6 +45,19 @@ export default function Demo() {
           Hold the gray pill on the left edge and drag it outward (to the left) past the travel threshold to snap full;
           pulling back past the restore threshold restores the original size and commits that gesture to leaving full.
           Release leaves it there; start another drag past the close threshold, or flick inward, to close.
+        </p>
+      </web-ui-drawer>
+
+      <web-ui-drawer
+        open={handleOnlyOpen}
+        draggable
+        drag-handle-only
+        heading="Drag from handle only"
+        onopen-change={event => setHandleOnlyOpen(event.detail.open)}
+      >
+        <p>
+          Only the area around the gray pill on the left edge starts dragging; the rest of the inner edge stays
+          unobstructed for edge-aligned controls.
         </p>
       </web-ui-drawer>
     </>

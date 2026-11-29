@@ -54,6 +54,7 @@ const moduleGroups: ModuleGroup[] = [
     links: [
       { path: '/js-kit/plugin-system', label: 'plugin-system', desc: () => '插件组合、批量聚合事件与 ACK 确认队列' },
       { path: '/js-kit/url', label: 'url', desc: () => '查询参数解析、拼接与 URL 规范化' },
+      { path: '/js-kit/date', label: 'date', desc: () => '时间戳归一化与中英文相对时间格式化' },
       { path: '/js-kit/number', label: 'number', desc: () => '范围裁剪、精度处理与数值格式化' },
       { path: '/js-kit/string', label: 'string', desc: () => '文件扩展名提取与常用字符串工具' },
       { path: '/js-kit/timer', label: 'timer', desc: () => '可取消防抖控制对象与可控定时器插件' },
@@ -128,7 +129,7 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
                   class="inline-flex items-center gap-1 rounded-full bg-(--wui-color-surface-control) px-2.5 py-0.5 text-xs text-(--wui-color-text-secondary)"
                 >
                   <web-ui-icon :icon="lucidePackage" :size="12"></web-ui-icon>
-                  8 个模块
+                  9 个模块
                 </span>
               </div>
               <p class="text-sm leading-relaxed text-(--wui-color-text-secondary)">

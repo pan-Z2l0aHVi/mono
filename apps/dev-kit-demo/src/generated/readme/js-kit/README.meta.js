@@ -36,7 +36,7 @@ const meta = [
   { label: 'h2', id: 'section-6', content: "Subpath exports" },
   { label: 'p', content: "Import from the root entry <code>@greypan/js-kit</code> for everything, or import individual modules by subpath to narrow your bundle surface:" },
   { label: 'codeblock', content: "<pre class=\"shiki shiki-themes github-light github-dark mdm-code\" style=\"--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e\" tabindex=\"0\"><code><span class=\"line\"><span class=\"line-number\">1</span><span style=\"--shiki-light:#6A737D;--shiki-dark:#6A737D\">// Root entry: all modules + `rust` namespace</span></span>\n<span class=\"line\"><span class=\"line-number\">2</span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">import</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\"> { definePlugin, parseUrl, rust } </span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">from</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> '@greypan/js-kit'</span></span>\n<span class=\"line\"><span class=\"line-number\">3</span><span style=\"--shiki-light:#6A737D;--shiki-dark:#6A737D\">// Top-level `Result` helpers without the `rust.` prefix</span></span>\n<span class=\"line\"><span class=\"line-number\">4</span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">import</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\"> { andThen, err, ok, to } </span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">from</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> '@greypan/js-kit/rust'</span></span>\n<span class=\"line\"><span class=\"line-number\">5</span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">import</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\"> { debounce, defineControllableInterval } </span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">from</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> '@greypan/js-kit/timer'</span></span>\n<span class=\"line\"><span class=\"line-number\">6</span><span style=\"--shiki-light:#6A737D;--shiki-dark:#6A737D\">// Individual module subpaths</span></span>\n<span class=\"line\"><span class=\"line-number\">7</span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">import</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\"> { parseUrl, stringifyUrl } </span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">from</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> '@greypan/js-kit/url'</span></span></code></pre>", lang: "ts", path: './codeblock/b2d82a20cc51.ts' },
-  { label: 'p', content: "All module directories (<code>plugin-system</code>, <code>url</code>, <code>number</code>, <code>string</code>, <code>timer</code>, <code>paradigm</code>, <code>shortcut</code>, <code>utility-types</code>) are exposed via <code>@greypan/js-kit/&lt;module></code>." },
+  { label: 'p', content: "All module directories (<code>plugin-system</code>, <code>url</code>, <code>date</code>, <code>number</code>, <code>string</code>, <code>timer</code>, <code>paradigm</code>, <code>shortcut</code>, <code>utility-types</code>) are exposed via <code>@greypan/js-kit/&lt;module></code>." },
   { label: 'h2', id: 'section-7', content: "Modules" },
   {
     label: 'table',
@@ -75,6 +75,15 @@ const meta = [
       { label: 'td', content: "<code>@greypan/js-kit/url</code>" },
       { label: 'td', content: "Parsing and serializing absolute, root-relative, and protocol-relative URLs" },
       { label: 'td', content: "<code>parseUrl</code>, <code>stringifyUrl</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<a href=\"./docs/date.md\"><code>date</code></a>" },
+      { label: 'td', content: "<code>@greypan/js-kit/date</code>" },
+      { label: 'td', content: "Unix second/millisecond normalization and 12-hour relative time formatting" },
+      { label: 'td', content: "<code>formatRelativeTime</code>, <code>timestampMilliseconds</code>, <code>FormatRelativeTimeOptions</code>, <code>RelativeTimeLocale</code>" }
       ]
     },
     {

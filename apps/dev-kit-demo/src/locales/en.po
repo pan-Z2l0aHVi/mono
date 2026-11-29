@@ -544,7 +544,6 @@ msgid "事件监听便捷绑定与解绑工具"
 msgstr "Ergonomic event listener attach and detach helpers"
 
 #: src/pages/home/index.vue
-#: src/pages/home/index.vue
 msgid "8 个模块"
 msgstr "8 modules"
 
@@ -594,3 +593,11 @@ msgstr "Failed to load the target language."
 #: src/app/index.vue
 msgid "已回退到默认语言"
 msgstr "Fell back to the default language."
+
+#: src/pages/home/index.vue
+msgid "时间戳归一化与中英文相对时间格式化"
+msgstr "Timestamp normalization and bilingual relative time formatting"
+
+#: src/pages/home/index.vue
+msgid "9 个模块"
+msgstr "9 modules"

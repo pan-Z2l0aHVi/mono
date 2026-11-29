@@ -141,6 +141,7 @@ export default function Demo() {
 
 | Name                            | Description                                | Default                                           |
 | ------------------------------- | ------------------------------------------ | ------------------------------------------------- |
+| `--wui-progress-gap`            | Gap between the track and value label.     | `var(--wui-space-2, 8px)`                         |
 | `--wui-progress-height`         | Track height.                              | `8px`                                             |
 | `--wui-progress-radius`         | Radius of the track and completed portion. | `var(--wui-radius-control, calc(infinity * 1px))` |
 | `--wui-progress-track-color`    | Track background.                          | `var(--wui-color-surface-track, #eeeef3)`         |

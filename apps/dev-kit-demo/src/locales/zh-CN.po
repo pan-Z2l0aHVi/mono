@@ -544,7 +544,6 @@ msgid "事件监听便捷绑定与解绑工具"
 msgstr "事件监听便捷绑定与解绑工具"
 
 #: src/pages/home/index.vue
-#: src/pages/home/index.vue
 msgid "8 个模块"
 msgstr "8 个模块"
 
@@ -594,3 +593,11 @@ msgstr "目标语种加载失败"
 #: src/app/index.vue
 msgid "已回退到默认语言"
 msgstr "已回退到默认语言"
+
+#: src/pages/home/index.vue
+msgid "时间戳归一化与中英文相对时间格式化"
+msgstr "时间戳归一化与中英文相对时间格式化"
+
+#: src/pages/home/index.vue
+msgid "9 个模块"
+msgstr "9 个模块"

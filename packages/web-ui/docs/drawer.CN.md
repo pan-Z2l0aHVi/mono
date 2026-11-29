@@ -891,6 +891,8 @@ const open = ref(false)
 
 开启 `draggable` 后，抽屉内缘显示灰色胶囊拖拽条。朝关闭方向拖动超过自身尺寸的 35%，或快速拖动后松开，抽屉就会关闭；没到阈值则回到打开位置。拖动方向随 `placement` 改变。
 
+同时开启 `drag-handle-only` 后，拖拽热区（以及悬停抓手光标与胶囊高亮）仅收敛在拖拽条胶囊附近，不再覆盖整条内缘或头部 / 页脚，避免遮挡贴边交互控件。示例中的第四个抽屉开启了 `drag-handle-only`。
+
 再开启 `fullable` 后，向外（背离关闭方向）拖拽越过行程阈值，抽屉就地吸附为占满视口的形态（减去四周留边，默认 8px；把 `--wui-drawer-inset` 设为 0 即铺满视口），不要求松手；快速向外甩动后松手同样触发。从 full 形态朝关闭方向回拉越过恢复阈值后，本次手势锁定为“取消全屏”：抽屉恢复原尺寸，继续内拉只按阻尼跟手，不会关闭，也不会在同一段手势里重新吸附全屏；松手停在原尺寸。要关闭或再次全屏，请松开后重新起手。也可以双击拖拽条在 full 形态与默认尺寸之间切换。full 形态下关闭按钮、Escape、点遮罩仍直接关闭；上层新开一层嵌套抽屉时，下层保持 full 形态并随层级深度向后退缩缩放，关闭上层后恢复完整 full 形态。示例中的第三个抽屉开启了 `fullable`。
 
 ```tsx
@@ -900,6 +902,7 @@ export default function Demo() {
   const [rightOpen, setRightOpen] = useState(false)
   const [bottomOpen, setBottomOpen] = useState(false)
   const [fullOpen, setFullOpen] = useState(false)
+  const [handleOnlyOpen, setHandleOnlyOpen] = useState(false)
 
   return (
     <>
@@ -907,6 +910,7 @@ export default function Demo() {
         <web-ui-button onClick={() => setRightOpen(true)}>右侧拖拽关闭</web-ui-button>
         <web-ui-button onClick={() => setBottomOpen(true)}>底部拖拽关闭</web-ui-button>
         <web-ui-button onClick={() => setFullOpen(true)}>右侧拖拽全屏</web-ui-button>
+        <web-ui-button onClick={() => setHandleOnlyOpen(true)}>仅拖拽条可拖</web-ui-button>
       </div>
 
       <web-ui-drawer
@@ -939,6 +943,16 @@ export default function Demo() {
           按住左缘的灰色胶囊向外（向左）拖过一段行程即吸附全屏；往回拉过恢复阈值会先恢复原尺寸，并让本次手势停在原尺寸。松手后重新拖过阈值或快速内甩才会关闭。
         </p>
       </web-ui-drawer>
+
+      <web-ui-drawer
+        open={handleOnlyOpen}
+        draggable
+        drag-handle-only
+        heading="仅拖拽条可拖"
+        onopen-change={event => setHandleOnlyOpen(event.detail.open)}
+      >
+        <p>仅左缘灰色胶囊附近响应拖拽，内缘其余位置保持透传，不会遮挡贴边控件。</p>
+      </web-ui-drawer>
     </>
   )
 }
@@ -950,6 +964,7 @@ export default function Demo() {
     <web-ui-button @click="rightOpen = true">右侧拖拽关闭</web-ui-button>
     <web-ui-button @click="bottomOpen = true">底部拖拽关闭</web-ui-button>
     <web-ui-button @click="fullOpen = true">右侧拖拽全屏</web-ui-button>
+    <web-ui-button @click="handleOnlyOpen = true">仅拖拽条可拖</web-ui-button>
   </div>
 
   <web-ui-drawer :open="rightOpen" draggable heading="向右拖拽关闭" @open-change="rightOpen = $event.detail.open">
@@ -977,6 +992,16 @@ export default function Demo() {
       按住左缘的灰色胶囊向外（向左）拖过一段行程即吸附全屏；往回拉过恢复阈值会先恢复原尺寸，并让本次手势停在原尺寸。松手后重新拖过阈值或快速内甩才会关闭。
     </p>
   </web-ui-drawer>
+
+  <web-ui-drawer
+    :open="handleOnlyOpen"
+    draggable
+    drag-handle-only
+    heading="仅拖拽条可拖"
+    @open-change="handleOnlyOpen = $event.detail.open"
+  >
+    <p>仅左缘灰色胶囊附近响应拖拽，内缘其余位置保持透传，不会遮挡贴边控件。</p>
+  </web-ui-drawer>
 </template>
 
 <script setup lang="ts">
@@ -985,6 +1010,7 @@ import { ref } from 'vue'
 const rightOpen = ref(false)
 const bottomOpen = ref(false)
 const fullOpen = ref(false)
+const handleOnlyOpen = ref(false)
 </script>
 ```
 
@@ -1348,6 +1374,7 @@ const open = ref(false)
 | `aria-dialog-label` | 原生 dialog 的可访问名称；`headless` 下必须提供。`dialog-label` 也可用。                                                                                       | `string`          | `''`      |
 | `aria-close-label`  | 内置关闭按钮的无障碍名称；未设置时回退内置英文文案（`Close`）。                                                                                                | `string`          | `''`      |
 | `draggable`         | 在抽屉内缘显示拖拽条，支持拖拽关闭手势。                                                                                                                       | `boolean`         | `false`   |
+| `drag-handle-only`  | 仅将拖拽热区（含悬停抓手光标与胶囊高亮）收敛到拖拽条胶囊附近，而非覆盖整条内缘（需配合 `draggable`）。                                                         | `boolean`         | `false`   |
 | `fullable`          | 拖拽全屏（需 `draggable`）：向外拖过行程阈值或快甩外拉松手，抽屉吸附为占满视口的形态；回拉越过恢复阈值后本次手势停在原尺寸，新起手势拖过关闭阈值或快甩才关闭。 | `boolean`         | `false`   |
 | `page-shift`        | 打开时背景页面朝抽屉的进场方向移动。按打开顺序决定层级和偏移，嵌套层与同级层规则相同；关闭任意层后其余层重新计算。减少动效模式下不生效。                       | `boolean`         | `false`   |
 
@@ -1404,6 +1431,8 @@ html {
 
 左右 placement 只有拖拽区；上下 placement 还可以从端头拖拽边缘或整个头部 / 页脚开始拖动。按下位置只要遇到可交互控件，这次按下就交给控件，不启动拖拽；自绘控件需要带 `role` 或 `tabindex` 才会被识别。与拖拽条区域重叠的控件，上半部分会被拖拽区域覆盖，可以调整 `--wui-drawer-drag-bar-length` 和 `--wui-drawer-drag-edge-size`。
 
+开启 `drag-handle-only` 后，拖拽区沿抽屉边缘的长度收敛为 `--wui-drawer-drag-bar-length` 加上两端各 `--wui-drawer-drag-handle-pad`，悬停抓手光标与胶囊高亮同步收敛到胶囊附近；上下 placement 也不再响应头部 / 页脚拖拽且不渲染端头拖拽边缘，避免遮挡贴边控件。
+
 点击遮罩关闭只响应轻点：从面板或遮罩按下、在别处松开的手势不会关闭。
 
 `fullable` 开启时还有向外方向的第二段手势：向外拖过行程阈值就地吸附全屏，不要求松手；快速向外甩动松手同样触发。吸附后往回拉越过恢复阈值，本次手势进入“取消全屏”阶段：抽屉尺寸回到原尺寸，继续朝关闭方向拉只按阻尼跟手，不再累计关闭距离，也不会重新吸附；松手停在原尺寸。要关闭或再次全屏，请松开后重新起手。先朝关闭方向拖动又反悔的快速回扫，甩动分支同样不吸附。吸附瞬间拖拽条随抽屉边缘一起移动，会离开手指。
@@ -1430,6 +1459,7 @@ html {
 | `--wui-drawer-drag-zone-inset`    | 拖拽区与它避让的那一节（`placement=bottom` 的头部 / `placement=top` 的页脚）之间的呼吸间距；该节不存在时为 0                                                        | `var(--wui-space-1, 4px)`                      |
 | `--wui-drawer-drag-bar-thickness` | 拖拽条胶囊厚度（短轴）                                                                                                                                              | `4px`                                          |
 | `--wui-drawer-drag-bar-length`    | 拖拽条胶囊长度（沿抽屉边缘）                                                                                                                                        | `56px`                                         |
+| `--wui-drawer-drag-handle-pad`    | 开启 `drag-handle-only` 时，拖拽条胶囊两端额外扩展的热区边距                                                                                                        | `8px`                                          |
 | `--wui-drawer-drag-edge-size`     | 可抓取边缘的厚度（仅上下 placement）。命中范围包含胶囊外沿，拖拽区域始终覆盖胶囊；默认值与 `--wui-drawer-drag-zone-size` 相同，因此拖拽条不会比旁边的拖拽区域更难按 | `20px`                                         |
 | `--wui-drawer-header-padding`     | 头部区域内边距                                                                                                                                                      | `16px 20px`                                    |
 | `--wui-drawer-close-top`          | 内置关闭按钮相对头部顶部的偏移                                                                                                                                      | `16px`                                         |

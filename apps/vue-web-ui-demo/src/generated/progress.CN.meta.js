@@ -92,6 +92,14 @@ const meta = [
     {
       label: 'tr',
       children: [
+      { label: 'td', content: "<code>--wui-progress-gap</code>" },
+      { label: 'td', content: "轨道与数值文本之间的间距。" },
+      { label: 'td', content: "<code>var(--wui-space-2, 8px)</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
       { label: 'td', content: "<code>--wui-progress-height</code>" },
       { label: 'td', content: "轨道高度。" },
       { label: 'td', content: "<code>8px</code>" }

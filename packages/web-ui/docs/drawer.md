@@ -927,6 +927,8 @@ const open = ref(false)
 
 With `draggable` enabled, a gray pill-shaped drag bar appears on the inner edge of the drawer. Drag past 35% of its own size toward the closing direction, or drag quickly and release, to close; below the threshold the drawer returns to its open position. The direction follows `placement`.
 
+With `drag-handle-only` also enabled, the drag hit area (along with the grab cursor and pill highlight) is restricted to the area around the handle pill instead of spanning the entire inner edge or header / footer, so controls placed near the edge remain directly interactive. The fourth drawer in the example below enables `drag-handle-only`.
+
 With `fullable` also enabled, dragging outward (away from the closing direction) past a travel threshold snaps the drawer to a viewport-filling form (minus the surrounding insets, 8px by default; set `--wui-drawer-inset` to 0 for edge-to-edge) without requiring a release; a quick outward flick on release triggers the same. Once a return drag crosses the restore threshold from the full form, that gesture is committed to cancelling full: the drawer returns to its original size, further dragging only follows with damping, and it cannot close or snap full again during the same gesture; releasing leaves it at the original size. To close or go full again, start a new gesture. You can also double-click the drag handle to toggle between the full form and the default size. In the full form the close button, Escape, and backdrop click all close directly; opening a nested drawer on top keeps the lower drawer in its full form while scaling and shifting it back by depth, and restores the full form when the upper drawer closes. The third drawer in the example below enables `fullable`.
 
 ```tsx
@@ -936,6 +938,7 @@ export default function Demo() {
   const [rightOpen, setRightOpen] = useState(false)
   const [bottomOpen, setBottomOpen] = useState(false)
   const [fullOpen, setFullOpen] = useState(false)
+  const [handleOnlyOpen, setHandleOnlyOpen] = useState(false)
 
   return (
     <>
@@ -943,6 +946,7 @@ export default function Demo() {
         <web-ui-button onClick={() => setRightOpen(true)}>Drag-close on the right</web-ui-button>
         <web-ui-button onClick={() => setBottomOpen(true)}>Drag-close at the bottom</web-ui-button>
         <web-ui-button onClick={() => setFullOpen(true)}>Drag-to-full on the right</web-ui-button>
+        <web-ui-button onClick={() => setHandleOnlyOpen(true)}>Handle-only drag</web-ui-button>
       </div>
 
       <web-ui-drawer
@@ -977,6 +981,19 @@ export default function Demo() {
           Release leaves it there; start another drag past the close threshold, or flick inward, to close.
         </p>
       </web-ui-drawer>
+
+      <web-ui-drawer
+        open={handleOnlyOpen}
+        draggable
+        drag-handle-only
+        heading="Drag from handle only"
+        onopen-change={event => setHandleOnlyOpen(event.detail.open)}
+      >
+        <p>
+          Only the area around the gray pill on the left edge starts dragging; the rest of the inner edge stays
+          unobstructed for edge-aligned controls.
+        </p>
+      </web-ui-drawer>
     </>
   )
 }
@@ -988,6 +1005,7 @@ export default function Demo() {
     <web-ui-button @click="rightOpen = true">Drag-close on the right</web-ui-button>
     <web-ui-button @click="bottomOpen = true">Drag-close at the bottom</web-ui-button>
     <web-ui-button @click="fullOpen = true">Drag-to-full on the right</web-ui-button>
+    <web-ui-button @click="handleOnlyOpen = true">Handle-only drag</web-ui-button>
   </div>
 
   <web-ui-drawer
@@ -1022,6 +1040,19 @@ export default function Demo() {
       Release leaves it there; start another drag past the close threshold, or flick inward, to close.
     </p>
   </web-ui-drawer>
+
+  <web-ui-drawer
+    :open="handleOnlyOpen"
+    draggable
+    drag-handle-only
+    heading="Drag from handle only"
+    @open-change="handleOnlyOpen = $event.detail.open"
+  >
+    <p>
+      Only the area around the gray pill on the left edge starts dragging; the rest of the inner edge stays unobstructed
+      for edge-aligned controls.
+    </p>
+  </web-ui-drawer>
 </template>
 
 <script setup lang="ts">
@@ -1030,6 +1061,7 @@ import { ref } from 'vue'
 const rightOpen = ref(false)
 const bottomOpen = ref(false)
 const fullOpen = ref(false)
+const handleOnlyOpen = ref(false)
 </script>
 ```
 
@@ -1410,6 +1442,7 @@ const open = ref(false)
 | `aria-dialog-label` | Accessible name of the native dialog; required under `headless`. `dialog-label` also works.                                                                                                                                                                                                    | `string`          | `''`      |
 | `aria-close-label`  | Accessible name of the built-in close button; falls back to the built-in English copy (`Close`).                                                                                                                                                                                               | `string`          | `''`      |
 | `draggable`         | Shows a drag bar on the inner edge of the drawer and enables the drag-to-close gesture.                                                                                                                                                                                                        | `boolean`         | `false`   |
+| `drag-handle-only`  | Restricts the drag hit area (along with the grab cursor and pill highlight) to the area around the handle pill instead of the full inner edge (requires `draggable`).                                                                                                                          | `boolean`         | `false`   |
 | `fullable`          | Drag-to-full (requires `draggable`): dragging outward past the travel threshold or a quick outward flick snaps the drawer to a viewport-filling form; a return drag past the restore threshold stops at the original size for that gesture, and only a new gesture can close or go full again. | `boolean`         | `false`   |
 | `page-shift`        | While open, the background page moves toward the drawer's entering direction. The opening order sets layer order and offset, with the same rule for nested and sibling layers; closing any layer recalculates the rest. Inert under reduced motion.                                            | `boolean`         | `false`   |
 
@@ -1466,6 +1499,8 @@ With `draggable` enabled, an open drawer shows a gray pill-shaped drag bar on it
 
 Left and right placements have only the drag zone; top and bottom placements can also start from an end drag edge or the whole header / footer. If a press lands on an interactive control, that control receives the press and no drag starts; custom controls need `role` or `tabindex` to be recognized. The upper part of a control that overlaps the drag bar area is covered by the drag area; adjust `--wui-drawer-drag-bar-length` and `--wui-drawer-drag-edge-size` to change it.
 
+With `drag-handle-only` enabled, the drag zone shrinks along the drawer edge to `--wui-drawer-drag-bar-length` plus `--wui-drawer-drag-handle-pad` on each end, narrowing the hover grab cursor and pill highlight to the handle area. On top and bottom placements it also disables dragging from the header / footer and omits the extra end drag edge, leaving controls along the inner edge directly clickable.
+
 A backdrop click closes only on a tap: a gesture that starts on the panel or the backdrop and releases elsewhere does not close.
 
 With `fullable` enabled there is a second gesture in the outward direction: dragging outward past the travel threshold snaps the drawer to full viewport size without requiring a release, and a quick outward flick on release triggers the same. Once a return drag crosses the restore threshold, that gesture enters the cancel-full phase: the drawer size returns to the original size, further dragging toward the closing direction follows with damping only, and the same gesture cannot close or snap full again; releasing leaves it at the original size. To close or go full again, start a new gesture. A fast outward sweep after an inward pull that reversed direction is treated as a change of mind and does not snap. At the snap moment the drag bar moves with the drawer edge and leaves the finger.
@@ -1492,6 +1527,7 @@ Drag-to-open is not supported; a closed drawer has no draggable content. Under `
 | `--wui-drawer-drag-zone-inset`    | Gap between the drag zone and the section it makes way for (the header when `placement=bottom` / the footer when `placement=top`); 0 when that section does not exist                                                                                                            | `var(--wui-space-1, 4px)`                           |
 | `--wui-drawer-drag-bar-thickness` | Drag bar pill thickness (short axis)                                                                                                                                                                                                                                             | `4px`                                               |
 | `--wui-drawer-drag-bar-length`    | Drag bar pill length (along the drawer edge)                                                                                                                                                                                                                                     | `56px`                                              |
+| `--wui-drawer-drag-handle-pad`    | Extra hit-area padding added to each end of the drag bar pill when `drag-handle-only` is enabled                                                                                                                                                                                 | `8px`                                               |
 | `--wui-drawer-drag-edge-size`     | Thickness of the grabbable edge (top and bottom placements only). The hit area includes the pill's outer edge, so the drag area always covers the pill; the default matches `--wui-drawer-drag-zone-size`, so the drag bar is never harder to press than the drag area beside it | `20px`                                              |
 | `--wui-drawer-header-padding`     | Header area padding                                                                                                                                                                                                                                                              | `16px 20px`                                         |
 | `--wui-drawer-close-top`          | Offset of the built-in close button from the top of the header                                                                                                                                                                                                                   | `16px`                                              |

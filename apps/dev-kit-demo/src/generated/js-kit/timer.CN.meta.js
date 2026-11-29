@@ -25,7 +25,7 @@ const meta = [
       label: 'tr',
       children: [
       { label: 'td', content: "<code>debounce(func, options)</code>" },
-      { label: 'td', content: "返回包含 <code>.call()</code>、<code>.cancel()</code>、<code>.flush()</code>、<code>.isPending</code> 与 <code>.cachedValue</code> 的防抖控制器。" }
+      { label: 'td', content: "返回包含 <code>.call()</code>、<code>.cancel()</code>、<code>.flush()</code>、<code>.isPending</code> 与 <code>.cachedValue</code> 的防抖控制器。<code>options</code> 支持 <code>waitMs</code>、<code>maxWaitMs</code>（小于 <code>waitMs</code> 时抛错；<code>timing: 'leading'</code> 不可传）与 <code>timing</code>（<code>'trailing' | 'leading' | 'both'</code>，默认 <code>'trailing'</code>）。" }
       ]
     },
     {

@@ -60,6 +60,7 @@ function makeSection(id: DevKitPkg, items: NavItem[]): NavSection<DevKitPkg> {
 export const JS_KIT_NAV_SECTION: NavSection<'js-kit'> = makeSection('js-kit', [
   { path: '/js-kit/plugin-system', label: 'plugin-system', zhName: '插件系统 批量发射 队列 AckQueue' },
   { path: '/js-kit/url', label: 'url', zhName: 'URL 解析 构建 query hash' },
+  { path: '/js-kit/date', label: 'date', zhName: '日期 时间戳 相对时间 formatRelativeTime' },
   { path: '/js-kit/number', label: 'number', zhName: '数字 clamp 文件大小 formatFileSize' },
   { path: '/js-kit/string', label: 'string', zhName: '字符串 扩展名' },
   { path: '/js-kit/timer', label: 'timer', zhName: '定时器 防抖 debounce 轮询' },
