@@ -9,7 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
+	mcpSDK "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/core"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
@@ -29,8 +29,8 @@ type toolErrorPayload struct {
 
 func boolPtr(v bool) *bool { return &v }
 
-func readOnlyAnnotations(title string) *sdkmcp.ToolAnnotations {
-	return &sdkmcp.ToolAnnotations{
+func readOnlyAnnotations(title string) *mcpSDK.ToolAnnotations {
+	return &mcpSDK.ToolAnnotations{
 		Title:          title,
 		ReadOnlyHint:   true,
 		IdempotentHint: true,
@@ -38,12 +38,12 @@ func readOnlyAnnotations(title string) *sdkmcp.ToolAnnotations {
 	}
 }
 
-func registerLibraryReadTools(srv *sdkmcp.Server, lib LibraryReader, logf func(format string, args ...any)) {
-	sdkmcp.AddTool(srv, &sdkmcp.Tool{
+func registerLibraryReadTools(srv *mcpSDK.Server, lib LibraryReader, logf func(format string, args ...any)) {
+	mcpSDK.AddTool(srv, &mcpSDK.Tool{
 		Name:        "library_search_resources",
 		Description: "Search and filter resources in the local Interweave library with pagination. Returns lightweight summaries; call library_get_resource for full sources and notes.",
 		Annotations: readOnlyAnnotations("Search Library Resources"),
-	}, func(ctx context.Context, _ *sdkmcp.CallToolRequest, in SearchResourcesInput) (*sdkmcp.CallToolResult, SearchResourcesOutput, error) {
+	}, func(ctx context.Context, _ *mcpSDK.CallToolRequest, in SearchResourcesInput) (*mcpSDK.CallToolResult, SearchResourcesOutput, error) {
 		callCtx, cancel := context.WithTimeout(ctx, toolCallTimeout)
 		defer cancel()
 
@@ -68,11 +68,11 @@ func registerLibraryReadTools(srv *sdkmcp.Server, lib LibraryReader, logf func(f
 		return nil, SearchResourcesOutput{Items: items, Total: res.Total}, nil
 	})
 
-	sdkmcp.AddTool(srv, &sdkmcp.Tool{
+	mcpSDK.AddTool(srv, &mcpSDK.Tool{
 		Name:        "library_get_resource",
 		Description: "Get full metadata, sources, and semantic tags of a single resource by ID. Does not read external file or webpage contents.",
 		Annotations: readOnlyAnnotations("Get Resource Detail"),
-	}, func(ctx context.Context, _ *sdkmcp.CallToolRequest, in GetResourceInput) (*sdkmcp.CallToolResult, ResourceDetailDTO, error) {
+	}, func(ctx context.Context, _ *mcpSDK.CallToolRequest, in GetResourceInput) (*mcpSDK.CallToolResult, ResourceDetailDTO, error) {
 		if strings.TrimSpace(in.ID) == "" {
 			return toolErrorResult[ResourceDetailDTO]("invalid_argument", "id is required"), ResourceDetailDTO{}, nil
 		}
@@ -86,11 +86,11 @@ func registerLibraryReadTools(srv *sdkmcp.Server, lib LibraryReader, logf func(f
 		return nil, toResourceDetailDTO(*view), nil
 	})
 
-	sdkmcp.AddTool(srv, &sdkmcp.Tool{
+	mcpSDK.AddTool(srv, &mcpSDK.Tool{
 		Name:        "library_find_by_location",
 		Description: "Find existing resources matching an exact local file path or http/https URL using Interweave's cross-platform normalization.",
 		Annotations: readOnlyAnnotations("Find Resource by Location"),
-	}, func(ctx context.Context, _ *sdkmcp.CallToolRequest, in FindByLocationInput) (*sdkmcp.CallToolResult, FindByLocationOutput, error) {
+	}, func(ctx context.Context, _ *mcpSDK.CallToolRequest, in FindByLocationInput) (*mcpSDK.CallToolResult, FindByLocationOutput, error) {
 		srcType := storage.SourceType(strings.TrimSpace(in.SourceType))
 		if srcType != storage.SourceTypeFile && srcType != storage.SourceTypeURL {
 			return toolErrorResult[FindByLocationOutput]("invalid_argument", "sourceType must be 'file' or 'url'"), FindByLocationOutput{}, nil
@@ -125,11 +125,11 @@ func registerLibraryReadTools(srv *sdkmcp.Server, lib LibraryReader, logf func(f
 		return nil, FindByLocationOutput{Matches: out, Truncated: truncated}, nil
 	})
 
-	sdkmcp.AddTool(srv, &sdkmcp.Tool{
+	mcpSDK.AddTool(srv, &mcpSDK.Tool{
 		Name:        "library_list_tags",
 		Description: "List semantic tags with associated resource counts, ordered by usage descending, with optional prefix filter and pagination.",
 		Annotations: readOnlyAnnotations("List Semantic Tags"),
-	}, func(ctx context.Context, _ *sdkmcp.CallToolRequest, in ListTagsInput) (*sdkmcp.CallToolResult, ListTagsOutput, error) {
+	}, func(ctx context.Context, _ *mcpSDK.CallToolRequest, in ListTagsInput) (*mcpSDK.CallToolResult, ListTagsOutput, error) {
 		callCtx, cancel := context.WithTimeout(ctx, toolCallTimeout)
 		defer cancel()
 
@@ -154,11 +154,11 @@ func registerLibraryReadTools(srv *sdkmcp.Server, lib LibraryReader, logf func(f
 		return nil, ListTagsOutput{Items: items, Total: res.Total}, nil
 	})
 
-	sdkmcp.AddTool(srv, &sdkmcp.Tool{
+	mcpSDK.AddTool(srv, &mcpSDK.Tool{
 		Name:        "library_get_global_map",
 		Description: "Get a bounded global semantic tag co-occurrence graph (nodes, edges, and unconnected resource count). Guarantees zero dangling edges.",
 		Annotations: readOnlyAnnotations("Get Global Semantic Map"),
-	}, func(ctx context.Context, _ *sdkmcp.CallToolRequest, in GetGlobalMapInput) (*sdkmcp.CallToolResult, GetGlobalMapOutput, error) {
+	}, func(ctx context.Context, _ *mcpSDK.CallToolRequest, in GetGlobalMapInput) (*mcpSDK.CallToolResult, GetGlobalMapOutput, error) {
 		callCtx, cancel := context.WithTimeout(ctx, toolCallTimeout)
 		defer cancel()
 
@@ -194,11 +194,11 @@ func registerLibraryReadTools(srv *sdkmcp.Server, lib LibraryReader, logf func(f
 		}, nil
 	})
 
-	sdkmcp.AddTool(srv, &sdkmcp.Tool{
+	mcpSDK.AddTool(srv, &mcpSDK.Tool{
 		Name:        "library_get_local_map",
 		Description: "Get a bounded local neighborhood graph around a single semantic tag, including co-occurring tags and associated resource summaries.",
 		Annotations: readOnlyAnnotations("Get Local Semantic Map"),
-	}, func(ctx context.Context, _ *sdkmcp.CallToolRequest, in GetLocalMapInput) (*sdkmcp.CallToolResult, GetLocalMapOutput, error) {
+	}, func(ctx context.Context, _ *mcpSDK.CallToolRequest, in GetLocalMapInput) (*mcpSDK.CallToolResult, GetLocalMapOutput, error) {
 		if strings.TrimSpace(in.TagID) == "" {
 			return toolErrorResult[GetLocalMapOutput]("invalid_argument", "tagId is required"), GetLocalMapOutput{}, nil
 		}
@@ -238,15 +238,15 @@ func registerLibraryReadTools(srv *sdkmcp.Server, lib LibraryReader, logf func(f
 	})
 }
 
-func registerSettingsReadTools(srv *sdkmcp.Server, readSettings SettingsReader) {
+func registerSettingsReadTools(srv *mcpSDK.Server, readSettings SettingsReader) {
 	if readSettings == nil {
 		return
 	}
-	sdkmcp.AddTool(srv, &sdkmcp.Tool{
+	mcpSDK.AddTool(srv, &mcpSDK.Tool{
 		Name:        "settings_get",
 		Description: "Get non-sensitive UI preference settings of the running Interweave application (locale, appearance, accent, reducedMotion, zoom).",
 		Annotations: readOnlyAnnotations("Get UI Settings"),
-	}, func(_ context.Context, _ *sdkmcp.CallToolRequest, _ SettingsGetInput) (*sdkmcp.CallToolResult, SettingsSnapshot, error) {
+	}, func(_ context.Context, _ *mcpSDK.CallToolRequest, _ SettingsGetInput) (*mcpSDK.CallToolResult, SettingsSnapshot, error) {
 		snap := readSettings()
 		return nil, SettingsSnapshot{
 			Locale:        snap.Locale,
@@ -363,7 +363,7 @@ func redactURLUserinfo(raw string) string {
 	return parsed.String()
 }
 
-func mapToolError[Out any](err error, logf func(format string, args ...any)) (*sdkmcp.CallToolResult, Out, error) {
+func mapToolError[Out any](err error, logf func(format string, args ...any)) (*mcpSDK.CallToolResult, Out, error) {
 	var zero Out
 	switch {
 	case errors.Is(err, core.ErrResourceNotFound), errors.Is(err, core.ErrTagNotFound), errors.Is(err, core.ErrSourceNotFound):
@@ -390,12 +390,12 @@ func isSQLiteBusyError(err error) bool {
 	return strings.Contains(msg, "SQLITE_BUSY") || strings.Contains(msg, "DATABASE IS LOCKED")
 }
 
-func toolErrorResult[Out any](code string, message string) *sdkmcp.CallToolResult {
+func toolErrorResult[Out any](code string, message string) *mcpSDK.CallToolResult {
 	encoded, _ := json.Marshal(toolErrorPayload{Code: code, Message: message})
-	return &sdkmcp.CallToolResult{
+	return &mcpSDK.CallToolResult{
 		IsError: true,
-		Content: []sdkmcp.Content{
-			&sdkmcp.TextContent{Text: string(encoded)},
+		Content: []mcpSDK.Content{
+			&mcpSDK.TextContent{Text: string(encoded)},
 		},
 	}
 }

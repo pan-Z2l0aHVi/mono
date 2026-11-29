@@ -32,11 +32,11 @@ type TagCountModel struct {
 
 // Search 按组合条件分页查询 Resource，并返回符合条件的总记录数。
 func (ResourceStore) Search(ctx context.Context, q Queryer, filter ResourceSearchFilter) ([]ResourceModel, int, error) {
-	var conds []string
+	var conditions []string
 	var args []any
 
 	if filter.KeywordLike != "" {
-		conds = append(conds, `(
+		conditions = append(conditions, `(
 			LOWER(r.title) LIKE LOWER(?) ESCAPE '\'
 			OR LOWER(r.note) LIKE LOWER(?) ESCAPE '\'
 			OR EXISTS (
@@ -48,7 +48,7 @@ func (ResourceStore) Search(ctx context.Context, q Queryer, filter ResourceSearc
 	}
 
 	for _, tagName := range filter.TagNames {
-		conds = append(conds, `EXISTS (
+		conditions = append(conditions, `EXISTS (
 			SELECT 1 FROM taggings tg
 			INNER JOIN tags t ON t.id = tg.tag_id
 			WHERE tg.resource_id = r.id AND t.name = ?
@@ -57,7 +57,7 @@ func (ResourceStore) Search(ctx context.Context, q Queryer, filter ResourceSearc
 	}
 
 	if filter.SourceType != "" {
-		conds = append(conds, `EXISTS (
+		conditions = append(conditions, `EXISTS (
 			SELECT 1 FROM sources s
 			WHERE s.resource_id = r.id AND s.type = ?
 		)`)
@@ -69,7 +69,7 @@ func (ResourceStore) Search(ctx context.Context, q Queryer, filter ResourceSearc
 		if *filter.Available {
 			avail = 1
 		}
-		conds = append(conds, `EXISTS (
+		conditions = append(conditions, `EXISTS (
 			SELECT 1 FROM sources s
 			WHERE s.resource_id = r.id AND s.is_preferred = 1 AND s.available = ?
 		)`)
@@ -77,8 +77,8 @@ func (ResourceStore) Search(ctx context.Context, q Queryer, filter ResourceSearc
 	}
 
 	whereClause := ""
-	if len(conds) > 0 {
-		whereClause = " WHERE " + strings.Join(conds, " AND ")
+	if len(conditions) > 0 {
+		whereClause = " WHERE " + strings.Join(conditions, " AND ")
 	}
 
 	var total int

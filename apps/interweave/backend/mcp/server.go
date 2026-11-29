@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
+	mcpSDK "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 const (
@@ -53,7 +53,7 @@ type desiredState struct {
 // 所有 net.Listener 与 *http.Server 均由单一后台协调协程（runLoop）独占拥有，
 // 对外 Reconcile / Retry 均非阻塞，Close 为不可逆终态关停。
 type Server struct {
-	sdkServer      *sdkmcp.Server
+	sdkServer      *mcpSDK.Server
 	sdkHandler     http.Handler
 	sem            chan struct{}
 	activeHandlers sync.WaitGroup
@@ -86,16 +86,16 @@ func NewServer(opts Options) (*Server, error) {
 		version = "dev"
 	}
 
-	sdkSrv := sdkmcp.NewServer(&sdkmcp.Implementation{
+	sdkSrv := mcpSDK.NewServer(&mcpSDK.Implementation{
 		Name:    "interweave",
 		Version: version,
 	}, nil)
 	registerLibraryReadTools(sdkSrv, opts.Library, logf)
 	registerSettingsReadTools(sdkSrv, opts.ReadSettings)
 
-	sdkHandler := sdkmcp.NewStreamableHTTPHandler(func(*http.Request) *sdkmcp.Server {
+	sdkHandler := mcpSDK.NewStreamableHTTPHandler(func(*http.Request) *mcpSDK.Server {
 		return sdkSrv
-	}, &sdkmcp.StreamableHTTPOptions{
+	}, &mcpSDK.StreamableHTTPOptions{
 		Stateless:                    true,
 		JSONResponse:                 true,
 		MaxRequestBodyBytes:          maxRequestBodyBytes,

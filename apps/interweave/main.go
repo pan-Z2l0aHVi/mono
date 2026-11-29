@@ -20,7 +20,7 @@ import (
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library"
 	coreLibrary "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/core"
 	libraryService "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service"
-	interweavemcp "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/mcp"
+	interweaveMCP "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/mcp"
 	menucontract "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/menu"
 	nativeMenu "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/menu"
 	nativeService "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/service"
@@ -203,7 +203,7 @@ type menuRoleActions struct {
 }
 
 // dispatchMenuRole 将自定义顶栏上报的系统 role 映射到宿主应用/窗口动作，抽成纯路由便于单测。
-func toSettingsMCPStatus(st interweavemcp.Status) settings.MCPStatus {
+func toSettingsMCPStatus(st interweaveMCP.Status) settings.MCPStatus {
 	return settings.MCPStatus{
 		State:       settings.MCPState(st.State),
 		ListenAddr:  st.ListenAddr,
@@ -296,13 +296,13 @@ func run() error {
 	var windowController atomic.Pointer[mainWindowController]
 
 	// 内嵌本机只读 MCP 服务（ADR-0027）：不注册 Wails Service，仅通过 settings 窄闭包暴露运行态与重试。
-	mcpServer, mcpErr := interweavemcp.NewServer(interweavemcp.Options{
+	mcpServer, mcpErr := interweaveMCP.NewServer(interweaveMCP.Options{
 		Version:        version,
 		Library:        coreLib,
 		DBMaxOpenConns: rt.DBMaxOpenConns(),
-		ReadSettings: func() interweavemcp.SettingsSnapshot {
+		ReadSettings: func() interweaveMCP.SettingsSnapshot {
 			cur := settingsService.CurrentSettings()
-			return interweavemcp.SettingsSnapshot{
+			return interweaveMCP.SettingsSnapshot{
 				Locale:        string(cur.Locale),
 				Appearance:    string(cur.Appearance),
 				Accent:        cur.Accent,
@@ -310,7 +310,7 @@ func run() error {
 				Zoom:          cur.Zoom,
 			}
 		},
-		OnStatusChange: func(st interweavemcp.Status) {
+		OnStatusChange: func(st interweaveMCP.Status) {
 			if controller := windowController.Load(); controller != nil {
 				emitToCurrentWindow(controller, settings.MCPStatusChangedEventName, toSettingsMCPStatus(st))
 			}

@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
+	mcpSDK "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/core"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
-	interweavemcp "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/mcp"
+	interweaveMCP "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/mcp"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/remote"
 )
 
@@ -32,7 +32,7 @@ func reserveFreePort(t *testing.T) int {
 	return port
 }
 
-func waitForStatus(t *testing.T, srv *interweavemcp.Server, cond func(interweavemcp.Status) bool) interweavemcp.Status {
+func waitForStatus(t *testing.T, srv *interweaveMCP.Server, cond func(interweaveMCP.Status) bool) interweaveMCP.Status {
 	t.Helper()
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
@@ -87,12 +87,12 @@ func TestEndToEndMCPToolsAndSecurityMiddleware(t *testing.T) {
 		t.Fatalf("add url source: %v", err)
 	}
 
-	srv, err := interweavemcp.NewServer(interweavemcp.Options{
+	srv, err := interweaveMCP.NewServer(interweaveMCP.Options{
 		Version:        "0.1.0-test",
 		Library:        lib,
 		DBMaxOpenConns: 8,
-		ReadSettings: func() interweavemcp.SettingsSnapshot {
-			return interweavemcp.SettingsSnapshot{
+		ReadSettings: func() interweaveMCP.SettingsSnapshot {
+			return interweaveMCP.SettingsSnapshot{
 				Locale:        "zh-CN",
 				Appearance:    "dark",
 				Accent:        "#0071e3",
@@ -108,8 +108,8 @@ func TestEndToEndMCPToolsAndSecurityMiddleware(t *testing.T) {
 
 	port := reserveFreePort(t)
 	srv.Reconcile(true, port)
-	st := waitForStatus(t, srv, func(s interweavemcp.Status) bool {
-		return s.State == interweavemcp.StateRunning && s.ListenAddr == fmt.Sprintf("127.0.0.1:%d", port)
+	st := waitForStatus(t, srv, func(s interweaveMCP.Status) bool {
+		return s.State == interweaveMCP.StateRunning && s.ListenAddr == fmt.Sprintf("127.0.0.1:%d", port)
 	})
 	endpoint := "http://" + st.ListenAddr + "/mcp"
 
@@ -162,8 +162,8 @@ func TestEndToEndMCPToolsAndSecurityMiddleware(t *testing.T) {
 	checkStatus("non-json content-type blocked", req415, http.StatusUnsupportedMediaType)
 
 	// 2. 用官方 MCP Client 端到端验证 7 个只读工具
-	client := sdkmcp.NewClient(&sdkmcp.Implementation{Name: "test-client", Version: "1.0.0"}, nil)
-	session, err := client.Connect(ctx, &sdkmcp.StreamableClientTransport{Endpoint: endpoint}, nil)
+	client := mcpSDK.NewClient(&mcpSDK.Implementation{Name: "test-client", Version: "1.0.0"}, nil)
+	session, err := client.Connect(ctx, &mcpSDK.StreamableClientTransport{Endpoint: endpoint}, nil)
 	if err != nil {
 		t.Fatalf("client.Connect: %v", err)
 	}
@@ -183,28 +183,28 @@ func TestEndToEndMCPToolsAndSecurityMiddleware(t *testing.T) {
 	}
 
 	// 2a. library_search_resources
-	searchRes, err := session.CallTool(ctx, &sdkmcp.CallToolParams{
+	searchRes, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
 		Name:      "library_search_resources",
 		Arguments: map[string]any{"query": "MCP", "tags": []string{"go"}},
 	})
 	if err != nil || searchRes.IsError {
 		t.Fatalf("library_search_resources failed: err=%v res=%+v", err, searchRes)
 	}
-	var searchOut interweavemcp.SearchResourcesOutput
+	var searchOut interweaveMCP.SearchResourcesOutput
 	mustUnmarshalStructured(t, searchRes.StructuredContent, &searchOut)
 	if searchOut.Total != 1 || len(searchOut.Items) != 1 || searchOut.Items[0].ID != r1.Resource.ID {
 		t.Fatalf("unexpected search output: %+v", searchOut)
 	}
 
 	// 2b. library_get_resource（验证 noteTruncated 与 URL userinfo 脱敏）
-	detailRes, err := session.CallTool(ctx, &sdkmcp.CallToolParams{
+	detailRes, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
 		Name:      "library_get_resource",
 		Arguments: map[string]any{"id": r1.Resource.ID},
 	})
 	if err != nil || detailRes.IsError {
 		t.Fatalf("library_get_resource failed: err=%v res=%+v", err, detailRes)
 	}
-	var detailOut interweavemcp.ResourceDetailDTO
+	var detailOut interweaveMCP.ResourceDetailDTO
 	mustUnmarshalStructured(t, detailRes.StructuredContent, &detailOut)
 	if !detailOut.NoteTruncated {
 		t.Fatalf("expected NoteTruncated=true for 35KiB note")
@@ -216,7 +216,7 @@ func TestEndToEndMCPToolsAndSecurityMiddleware(t *testing.T) {
 	}
 
 	// 2c. not_found 业务错误映射
-	missingRes, err := session.CallTool(ctx, &sdkmcp.CallToolParams{
+	missingRes, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
 		Name:      "library_get_resource",
 		Arguments: map[string]any{"id": "non-existent-id"},
 	})
@@ -228,35 +228,35 @@ func TestEndToEndMCPToolsAndSecurityMiddleware(t *testing.T) {
 	}
 
 	// 2d. library_find_by_location
-	findRes, err := session.CallTool(ctx, &sdkmcp.CallToolParams{
+	findRes, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
 		Name:      "library_find_by_location",
 		Arguments: map[string]any{"sourceType": "file", "location": f1},
 	})
 	if err != nil || findRes.IsError {
 		t.Fatalf("library_find_by_location failed: err=%v res=%+v", err, findRes)
 	}
-	var findOut interweavemcp.FindByLocationOutput
+	var findOut interweaveMCP.FindByLocationOutput
 	mustUnmarshalStructured(t, findRes.StructuredContent, &findOut)
 	if len(findOut.Matches) != 1 || findOut.Matches[0].ResourceID != r1.Resource.ID {
 		t.Fatalf("unexpected find output: %+v", findOut)
 	}
 
 	// 2e. library_list_tags + library_get_global_map + library_get_local_map
-	tagsRes, err := session.CallTool(ctx, &sdkmcp.CallToolParams{Name: "library_list_tags", Arguments: map[string]any{}})
+	tagsRes, err := session.CallTool(ctx, &mcpSDK.CallToolParams{Name: "library_list_tags", Arguments: map[string]any{}})
 	if err != nil || tagsRes.IsError {
 		t.Fatalf("library_list_tags failed: err=%v res=%+v", err, tagsRes)
 	}
-	var tagsOut interweavemcp.ListTagsOutput
+	var tagsOut interweaveMCP.ListTagsOutput
 	mustUnmarshalStructured(t, tagsRes.StructuredContent, &tagsOut)
 	if tagsOut.Total != 2 {
 		t.Fatalf("expected 2 tags, got %+v", tagsOut)
 	}
 
-	gmRes, err := session.CallTool(ctx, &sdkmcp.CallToolParams{Name: "library_get_global_map", Arguments: map[string]any{}})
+	gmRes, err := session.CallTool(ctx, &mcpSDK.CallToolParams{Name: "library_get_global_map", Arguments: map[string]any{}})
 	if err != nil || gmRes.IsError {
 		t.Fatalf("library_get_global_map failed: err=%v res=%+v", err, gmRes)
 	}
-	lmRes, err := session.CallTool(ctx, &sdkmcp.CallToolParams{
+	lmRes, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
 		Name:      "library_get_local_map",
 		Arguments: map[string]any{"tagId": tagsOut.Items[0].ID},
 	})
@@ -265,11 +265,11 @@ func TestEndToEndMCPToolsAndSecurityMiddleware(t *testing.T) {
 	}
 
 	// 2f. settings_get 白名单投影
-	setRes, err := session.CallTool(ctx, &sdkmcp.CallToolParams{Name: "settings_get", Arguments: map[string]any{}})
+	setRes, err := session.CallTool(ctx, &mcpSDK.CallToolParams{Name: "settings_get", Arguments: map[string]any{}})
 	if err != nil || setRes.IsError {
 		t.Fatalf("settings_get failed: err=%v res=%+v", err, setRes)
 	}
-	var setOut interweavemcp.SettingsSnapshot
+	var setOut interweaveMCP.SettingsSnapshot
 	mustUnmarshalStructured(t, setRes.StructuredContent, &setOut)
 	if setOut.Locale != "zh-CN" || setOut.Appearance != "dark" || setOut.Zoom != 110 {
 		t.Fatalf("unexpected settings_get output: %+v", setOut)
@@ -281,11 +281,11 @@ func TestReconcileListenBeforeStopRetryAndPermanentClose(t *testing.T) {
 	defer cleanup()
 
 	var eventsMu sync.Mutex
-	var statusEvents []interweavemcp.Status
-	srv, err := interweavemcp.NewServer(interweavemcp.Options{
+	var statusEvents []interweaveMCP.Status
+	srv, err := interweaveMCP.NewServer(interweaveMCP.Options{
 		Library:        lib,
 		DBMaxOpenConns: 4,
-		OnStatusChange: func(st interweavemcp.Status) {
+		OnStatusChange: func(st interweaveMCP.Status) {
 			eventsMu.Lock()
 			statusEvents = append(statusEvents, st)
 			eventsMu.Unlock()
@@ -297,8 +297,8 @@ func TestReconcileListenBeforeStopRetryAndPermanentClose(t *testing.T) {
 
 	portA := reserveFreePort(t)
 	srv.Reconcile(true, portA)
-	waitForStatus(t, srv, func(s interweavemcp.Status) bool {
-		return s.State == interweavemcp.StateRunning && s.ListenAddr == fmt.Sprintf("127.0.0.1:%d", portA)
+	waitForStatus(t, srv, func(s interweaveMCP.Status) bool {
+		return s.State == interweaveMCP.StateRunning && s.ListenAddr == fmt.Sprintf("127.0.0.1:%d", portA)
 	})
 
 	// 占用 portB 模拟端口冲突
@@ -310,8 +310,8 @@ func TestReconcileListenBeforeStopRetryAndPermanentClose(t *testing.T) {
 
 	// 切换到被占用的 portB：旧服务必须在 portA 保持 running，且如实报告 DesiredPort=portB 与 LastError
 	srv.Reconcile(true, portB)
-	waitForStatus(t, srv, func(s interweavemcp.Status) bool {
-		return s.State == interweavemcp.StateRunning &&
+	waitForStatus(t, srv, func(s interweaveMCP.Status) bool {
+		return s.State == interweaveMCP.StateRunning &&
 			s.ListenAddr == fmt.Sprintf("127.0.0.1:%d", portA) &&
 			s.DesiredPort == portB &&
 			s.LastError != ""
@@ -320,20 +320,20 @@ func TestReconcileListenBeforeStopRetryAndPermanentClose(t *testing.T) {
 	// 释放 portB 并调用 Retry()，应自动切换至 portB 并清空 LastError
 	_ = blocker.Close()
 	srv.Retry()
-	waitForStatus(t, srv, func(s interweavemcp.Status) bool {
-		return s.State == interweavemcp.StateRunning &&
+	waitForStatus(t, srv, func(s interweaveMCP.Status) bool {
+		return s.State == interweaveMCP.StateRunning &&
 			s.ListenAddr == fmt.Sprintf("127.0.0.1:%d", portB) &&
 			s.LastError == ""
 	})
 
 	// 停用 → 再次启用（可重入验证）
 	srv.Reconcile(false, portB)
-	waitForStatus(t, srv, func(s interweavemcp.Status) bool {
-		return s.State == interweavemcp.StateStopped && s.ListenAddr == ""
+	waitForStatus(t, srv, func(s interweaveMCP.Status) bool {
+		return s.State == interweaveMCP.StateStopped && s.ListenAddr == ""
 	})
 	srv.Reconcile(true, portB)
-	waitForStatus(t, srv, func(s interweavemcp.Status) bool {
-		return s.State == interweavemcp.StateRunning && s.ListenAddr == fmt.Sprintf("127.0.0.1:%d", portB)
+	waitForStatus(t, srv, func(s interweaveMCP.Status) bool {
+		return s.State == interweaveMCP.StateRunning && s.ListenAddr == fmt.Sprintf("127.0.0.1:%d", portB)
 	})
 
 	// 终态关停：静默抑制前端事件推送，且后续 Reconcile 永久失效
@@ -342,7 +342,7 @@ func TestReconcileListenBeforeStopRetryAndPermanentClose(t *testing.T) {
 	eventsMu.Unlock()
 
 	srv.Close()
-	if st := srv.Status(); st.State != interweavemcp.StateStopped {
+	if st := srv.Status(); st.State != interweaveMCP.StateStopped {
 		t.Fatalf("expected stopped after Close, got %+v", st)
 	}
 	eventsMu.Lock()
@@ -354,7 +354,7 @@ func TestReconcileListenBeforeStopRetryAndPermanentClose(t *testing.T) {
 
 	srv.Reconcile(true, portA)
 	time.Sleep(50 * time.Millisecond)
-	if st := srv.Status(); st.State != interweavemcp.StateStopped {
+	if st := srv.Status(); st.State != interweaveMCP.StateStopped {
 		t.Fatalf("expected permanently closed server to ignore Reconcile, got %+v", st)
 	}
 }
