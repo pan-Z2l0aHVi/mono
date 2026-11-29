@@ -8,7 +8,7 @@ package syncwatch
 #include <dispatch/dispatch.h>
 #include <stdlib.h>
 
-extern void goFSEventsCallback(uintptr_t handle, size_t count, char **paths, const FSEventStreamEventFlags *flags);
+extern void goFSEventsCallback(uintptr_t handle, size_t count, char **paths, FSEventStreamEventFlags *flags);
 
 static void fsEventsBridge(
     ConstFSEventStreamRef streamRef,
@@ -20,7 +20,7 @@ static void fsEventsBridge(
 ) {
     (void)streamRef;
     (void)eventIds;
-    goFSEventsCallback((uintptr_t)clientCallBackInfo, numEvents, (char **)eventPaths, eventFlags);
+    goFSEventsCallback((uintptr_t)clientCallBackInfo, numEvents, (char **)eventPaths, (FSEventStreamEventFlags *)eventFlags);
 }
 
 typedef struct {
