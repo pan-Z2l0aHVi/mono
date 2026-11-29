@@ -51,6 +51,8 @@ const props = defineProps<{
   tabbable: boolean
 }>()
 
+const sourcesCountSuffix = computed(() => ' 个来源')
+
 const emit = defineEmits<{
   select: [resource: ResourceView, event?: MouseEvent]
   contextmenu: [resource: ResourceView, event: MouseEvent]
@@ -236,7 +238,8 @@ function handleNameChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
           ·
         </span>
         <span v-if="resource.sources.length > 1"
-          ><span class="font-mono tabular-nums">{{ resource.sources.length }}</span> 个来源</span
+          ><span class="font-mono tabular-nums">{{ resource.sources.length }}</span
+          >{{ sourcesCountSuffix }}</span
         >
       </div>
     </div>

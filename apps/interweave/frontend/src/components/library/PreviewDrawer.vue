@@ -39,6 +39,9 @@ const props = defineProps<{
   saveThumbnail?: ((thumbnailUrl: string, jpeg: Blob) => Promise<boolean | void>) | null
 }>()
 
+const recoverResourceLabel = computed(() => '找回资源')
+const openInBrowserLabel = computed(() => '在浏览器中打开')
+
 const emit = defineEmits<{ 'update:open': [value: boolean]; recover: [source: ResourceSourceView] }>()
 
 const placement = computed(() => (props.mobile ? 'bottom' : 'right'))
@@ -343,7 +346,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
               <template #suffix>
                 <web-ui-icon :icon="lucideArrowRight" :size="16" />
               </template>
-              找回资源
+              {{ recoverResourceLabel }}
             </ConvergeButton>
             <ConvergeButton
               v-else-if="state.canOpenExternal && state.externalTarget"
@@ -354,7 +357,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
               <template #suffix>
                 <web-ui-icon :icon="lucideArrowRight" :size="16" />
               </template>
-              在浏览器中打开
+              {{ openInBrowserLabel }}
             </ConvergeButton>
           </web-ui-empty>
         </div>

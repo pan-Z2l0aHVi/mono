@@ -4,7 +4,7 @@ import { copyToClipboard } from '@greypan/browser-kit'
 import type { WebUiDialog, WebUiEvent } from '@greypan/web-ui'
 import { akarIconsCircleCheck, lucideCopy, lucideTriangleAlert } from '@greypan/web-ui/icons'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
-import { onScopeDispose, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 
 import { useLingering } from '@/composables/useLingering'
 
@@ -23,6 +23,9 @@ const emit = defineEmits<{
 }>()
 
 const renderedPrompt = useLingering(() => props.prompt)
+const duplicateHeaderTitle = computed(() =>
+  renderedPrompt.value?.kind === 'url' ? '资源库中已有这个链接' : '资源库中已有这个文件'
+)
 const copiedResourceId = ref<string | null>(null)
 let copiedRevertTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -65,7 +68,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
   >
     <span slot="header" class="flex items-center gap-2">
       <web-ui-icon :icon="lucideTriangleAlert" class="text-[#b45309] dark:text-[#fcd34d]" />
-      {{ renderedPrompt?.kind === 'url' ? '资源库中已有这个链接' : '资源库中已有这个文件' }}
+      {{ duplicateHeaderTitle }}
     </span>
 
     <p class="m-0 text-[14px] leading-6 text-[#5b5b66] dark:text-(--wui-color-text-secondary)">

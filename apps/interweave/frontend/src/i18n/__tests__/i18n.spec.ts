@@ -2,6 +2,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
+import { formatDate, formatListJoin } from '@/components/library/presentation'
 import {
   applyLocale,
   currentLocale,
@@ -39,6 +40,17 @@ describe('i18n runtime', () => {
     await Promise.all([applyLocale('en'), applyLocale('zh-CN'), applyLocale('en')])
     expect(currentLocale.value).toBe('en')
     expect(document.documentElement.lang).toBe('en')
+  })
+
+  it('formatDate 与 formatListJoin 跟随当前生效语种输出中英文格式', async () => {
+    const now = Date.now()
+    await applyLocale('zh-CN')
+    expect(formatDate(now)).toContain('今天')
+    expect(formatListJoin(['甲', '乙'])).toBe('甲、乙')
+
+    await applyLocale('en')
+    expect(formatDate(now)).toContain('Today')
+    expect(formatListJoin(['Exact', 'Name'])).toBe('Exact, Name')
   })
 
   it('formatLocalizedNumber 按当前生效语种调用 toLocaleString', async () => {

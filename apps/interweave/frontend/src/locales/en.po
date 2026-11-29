@@ -653,6 +653,7 @@ msgid "拷贝"
 msgstr "Copy"
 
 #: src/components/library/DetailDrawer.vue
+#: src/components/library/PreviewDrawer.vue
 #: src/components/library/ResourceList.vue
 #: src/components/library/RestoreDialog.vue
 msgid "找回资源"
@@ -834,6 +835,7 @@ msgstr "Unable to play this audio"
 msgid "无法读取这个文件"
 msgstr "Unable to read this file"
 
+#: src/components/library/PreviewDrawer.vue
 #: src/components/library/PreviewDrawer.vue
 msgid "在浏览器中打开"
 msgstr "Open in Browser"
@@ -1025,7 +1027,7 @@ msgstr "Select a matching file for “{0}”"
 msgid "当前"
 msgstr "Current"
 
-#. 0: matchReasons.join('、')
+#. 0: formattedMatchReasons
 #: src/components/library/RestoreRow.vue
 msgid "匹配依据：{0}"
 msgstr "Match reason: {0}"
@@ -1250,3 +1252,128 @@ msgstr "Library"
 msgid "界面语言"
 msgstr "Interface Language"
 
+#. 0: expansion.folders
+#: src/pages/library/libraryWorkflow.ts
+msgid "（{0} 个文件夹已递归展开）"
+msgstr " ({0} folders expanded recursively)"
+
+#: src/components/library/ResourceList.vue
+msgid "打开方式"
+msgstr "Open With"
+
+#: src/components/library/DetailDrawer.vue
+#: src/components/library/ResourceList.vue
+msgid "系统默认应用"
+msgstr "System Default App"
+
+#: src/components/library/ResourceLinkDialog.vue
+msgid "https://example.com/page 或其他包含链接的文字"
+msgstr "https://example.com/page or any text containing links"
+
+#: src/components/library/ResourceLinkDialog.vue
+msgid "识别到 "
+msgstr "Found "
+
+#: src/components/library/ResourceLinkDialog.vue
+msgid " 条链接"
+msgstr " links"
+
+#. 0: `${(duplicates.value)}`
+#: src/components/library/ResourceLinkDialog.vue
+msgid " · 已去重 {0} 条"
+msgstr " · {0} duplicates removed"
+
+#. 0: `${(invalid.value.length)}`
+#: src/components/library/ResourceLinkDialog.vue
+msgid " · {0} 条无法识别"
+msgstr " · {0} unrecognized"
+
+#. 0: `${(props.name)}`
+#: src/components/library/ResourceTag.vue
+msgid "移除标签 {0}"
+msgstr "Remove tag {0}"
+
+#: src/components/library/RestoreRow.vue
+msgid "新位置："
+msgstr "New path: "
+
+#: src/components/library/RestoreRow.vue
+msgid "原链接："
+msgstr "Original link: "
+
+#: src/components/library/RestoreRow.vue
+msgid "原位置："
+msgstr "Original path: "
+
+#~ msgid "共 "
+#~ msgstr ""
+
+#~ msgid " 个候选，选择文件"
+#~ msgstr ""
+
+#~ msgid " 个候选，切换文件"
+#~ msgstr ""
+
+#. 0: `${(props.item.resourceTitle)}`
+#: src/components/library/RestoreRow.vue
+msgid "手动选择 {0}"
+msgstr "Select manually for {0}"
+
+#. 0: `${(props.item.resourceTitle)}`
+#: src/components/library/RestoreRow.vue
+msgid "撤回 {0}"
+msgstr "Undo {0}"
+
+#: src/components/library/DuplicateConfirmDialog.vue
+msgid "资源库中已有这个链接"
+msgstr "This link is already in your library"
+
+#: src/components/library/DuplicateConfirmDialog.vue
+msgid "资源库中已有这个文件"
+msgstr "This file is already in your library"
+
+#: src/components/library/ResourceRow.vue
+msgid " 个来源"
+msgstr " sources"
+
+#: src/components/library/RestoreDialog.vue
+msgid "正在停止"
+msgstr "Stopping…"
+
+#: src/components/library/RestoreDialog.vue
+msgid "停止扫描"
+msgstr "Stop Scan"
+
+#: src/components/library/RestoreDialog.vue
+msgid "选择要查找的位置，包含其中所有子文件夹"
+msgstr "Choose where to search, including all subfolders"
+
+#: src/services/library/wails.ts
+msgid "选择要导入的文件或文件夹"
+msgstr "Select files or folders to import"
+
+#: src/services/library/wails.ts
+msgid "选择要导入的文件"
+msgstr "Select files to import"
+
+#: src/services/library/wails.ts
+msgid "选择要导入的文件夹"
+msgstr "Select folders to import"
+
+#: src/services/library/wails.ts
+msgid "选择替换后的文件"
+msgstr "Select replacement file"
+
+#: src/services/library/wails.ts
+msgid "选择扫描文件夹"
+msgstr "Select folder to scan"
+
+#. 0: `${(props.candidateCount)}`
+#: src/components/library/RestoreRow.vue
+msgid "共 {0} 个候选，选择文件"
+msgstr "{0} candidates, choose file"
+
+#. 0: `${(props.candidateCount)}`
+#: src/components/library/RestoreRow.vue
+msgid "共 {0} 个候选，切换文件"
+msgstr "{0} candidates, switch file"

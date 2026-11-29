@@ -43,6 +43,8 @@ const props = defineProps<{
   replacingSourceIds: string[]
   resolveDefaultOpenWith: (resource: ResourceView) => Promise<string>
 }>()
+const defaultOpenWithAppLabel = computed(() => '系统默认应用')
+
 const emit = defineEmits<{
   'update:open': [value: boolean]
   startRename: [resource: ResourceView]
@@ -242,7 +244,7 @@ onScopeDispose(() => clearTimeout(copiedRevertTimer))
               </button>
               <web-ui-dropdown-item @click="emit('openDefault', renderedResource)">
                 <web-ui-icon slot="prefix" :icon="lucideExternalLink" :size="14" />{{
-                  defaultOpenWithName || '系统默认应用'
+                  defaultOpenWithName || defaultOpenWithAppLabel
                 }}
               </web-ui-dropdown-item>
               <web-ui-dropdown-item

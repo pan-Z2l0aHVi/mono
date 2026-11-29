@@ -19,6 +19,7 @@ import {
   lucideMusic
 } from '@greypan/web-ui/icons'
 
+import { currentLocale } from '@/i18n'
 import type { ResourceKind, ResourceSourceView, ResourceView, TagColor } from '@/stores/library'
 
 const KIND_ICONS: Partial<Record<string, typeof lucideFile>> = {
@@ -231,7 +232,11 @@ export { timestampMilliseconds }
 
 /** 接受 Unix 秒或毫秒，按本地日历输出 12 小时制相对时间（委托 @greypan/js-kit）。 */
 export function formatDate(timestamp: number): string {
-  return formatRelativeTime(timestamp, { locale: 'zh' })
+  return formatRelativeTime(timestamp, { locale: currentLocale.value === 'en' ? 'en' : 'zh' })
+}
+
+export function formatListJoin(items: readonly string[]): string {
+  return items.join(currentLocale.value === 'en' ? ', ' : '、')
 }
 
 export function formatSize(sizeBytes: number | null) {
