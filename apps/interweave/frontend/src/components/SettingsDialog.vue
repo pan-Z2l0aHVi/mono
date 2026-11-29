@@ -5,6 +5,7 @@ import { storeToRefs } from 'pinia'
 import { computed, ref, watch } from 'vue'
 
 import { metadataLabelClass } from '@/components/library/presentation'
+import SyncFoldersSettings from '@/components/SyncFoldersSettings.vue'
 import { webUiCloseLabel } from '@/i18n'
 import { useSettingsStore, type LocalePreference, type ThemeAppearance } from '@/stores/settings'
 
@@ -277,14 +278,7 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
         </div>
       </div>
 
-      <!-- 资源库设置尚未实现，先占位。 -->
-      <web-ui-empty
-        v-else
-        title="资源库设置即将推出"
-        description="敬请期待后续版本更新，目前可先在「常规」与「外观」中调整偏好。"
-        :size="64"
-        class="my-auto [--wui-empty-min-height:0] [--wui-empty-padding:0]"
-      />
+      <SyncFoldersSettings v-else />
     </div>
   </web-ui-dialog>
 </template>

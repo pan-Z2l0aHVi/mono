@@ -12,6 +12,7 @@ import type { LibraryQueueItem, LibraryRuntime } from '../../../services/library
 import AddDialog from '../AddDialog.vue'
 import EditTagsDialog from '../EditTagsDialog.vue'
 import { createPreviewLease, type PreviewLeaseEntry } from '../previewLease'
+import type { LibraryRestoreQueueItem } from '../restore'
 import RestoreDialog from '../RestoreDialog.vue'
 
 const PIXEL =

@@ -8,6 +8,7 @@ msgstr ""
 "Plural-Forms: nplurals=1\n"
 "X-Plurals-Order: other\n"
 
+#: src/components/SyncFoldersSettings.vue
 #: src/composables/useLibraryRuntime.ts
 #: src/pages/library/libraryWorkflow.ts
 msgid "操作失败，请稍后重试"
@@ -538,6 +539,8 @@ msgstr "导入失败{0}"
 msgid "暂无待导入资源"
 msgstr "暂无待导入资源"
 
+#: src/components/SyncFoldersSettings.vue
+#: src/components/SyncFoldersSettings.vue
 #: src/components/library/AddDialog.vue
 #: src/components/library/ConfirmDialog.vue
 #: src/components/library/EditTagsDialog.vue
@@ -1285,14 +1288,6 @@ msgstr "目标网站限制了应用内嵌入显示，点击下方按钮在默认
 msgid "请检查文件是否仍在原位置，或尝试找回文件后重新预览。"
 msgstr "请检查文件是否仍在原位置，或尝试找回文件后重新预览。"
 
-#: src/components/SettingsDialog.vue
-msgid "资源库设置即将推出"
-msgstr "资源库设置即将推出"
-
-#: src/components/SettingsDialog.vue
-msgid "敬请期待后续版本更新，目前可先在「常规」与「外观」中调整偏好。"
-msgstr "敬请期待后续版本更新，目前可先在「常规」与「外观」中调整偏好。"
-
 #: src/components/library/AddDialog.vue
 #: src/components/library/AddDialog.vue
 msgid "支持图片、视频、音频、文档、网页与代码"
@@ -1380,3 +1375,195 @@ msgstr "关系图谱即将推出"
 #: src/pages/map/index.vue
 msgid "上线后可按标签探索资源之间的关联，目前请先在资料库中浏览与管理。"
 msgstr "上线后可按标签探索资源之间的关联，目前请先在资料库中浏览与管理。"
+
+#. 0: `${(progress.done)}`; 1: `${(progress.total)}`
+#: src/components/SyncFoldersSettings.vue
+msgid "正在同步（{0}/{1}）"
+msgstr "正在同步（{0}/{1}）"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "正在同步…"
+msgstr "正在同步…"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "已暂停同步"
+msgstr "已暂停同步"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "目录暂不可用"
+msgstr "目录暂不可用"
+
+#. 0: `${(folder.breaker_missing_count)}`
+#: src/components/SyncFoldersSettings.vue
+msgid "检测到大量文件缺失（{0} 项）"
+msgstr "检测到大量文件缺失（{0} 项）"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "已降级为定期同步"
+msgstr "已降级为定期同步"
+
+#. 0: `${(folder.synced_count)}`
+#: src/components/SyncFoldersSettings.vue
+msgid "已同步 {0} 项"
+msgstr "已同步 {0} 项"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "自动同步文件夹"
+msgstr "自动同步文件夹"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "单向监听本地目录变化，不会修改本地文件"
+msgstr "单向监听本地目录变化，不会修改本地文件"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "添加同步文件夹"
+msgstr "添加同步文件夹"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "添加文件夹"
+msgstr "添加文件夹"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "尚未添加同步文件夹"
+msgstr "尚未添加同步文件夹"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "点击「添加文件夹」选择本地目录，目录内的新增、重命名或移除将自动同步到资源库。"
+msgstr "点击「添加文件夹」选择本地目录，目录内的新增、重命名或移除将自动同步到资源库。"
+
+#. 0: `${(folderDisplayName(folder.root_path))}`
+#: src/components/SyncFoldersSettings.vue
+msgid "管理 {0} 过滤规则"
+msgstr "管理 {0} 过滤规则"
+
+#. 0: `${(folderDisplayName(folder.root_path))}`
+#: src/components/SyncFoldersSettings.vue
+msgid "移除同步文件夹 {0}"
+msgstr "移除同步文件夹 {0}"
+
+#. 0: `${(folderDisplayName(folder.root_path))}`
+#: src/components/SyncFoldersSettings.vue
+msgid "启用同步 {0}"
+msgstr "启用同步 {0}"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "重新检测目录"
+msgstr "重新检测目录"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "确认变更并继续"
+msgstr "确认变更并继续"
+
+#: src/components/SyncFoldersSettings.vue
+#: src/components/SyncFoldersSettings.vue
+msgid "确认添加同步文件夹"
+msgstr "确认添加同步文件夹"
+
+#. 0: estimatedImportCount
+#: src/components/SyncFoldersSettings.vue
+msgid "该目录包含较多文件，预计将同步 <0>{0}</0> 个文件。你可以在开始前先排除不需要的子目录或文件规则。"
+msgstr "该目录包含较多文件，预计将同步 <0>{0}</0> 个文件。你可以在开始前先排除不需要的子目录或文件规则。"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "勾选需要同步的子目录"
+msgstr "勾选需要同步的子目录"
+
+#. 0: sub.file_count
+#: src/components/SyncFoldersSettings.vue
+msgid "{0} 个文件"
+msgstr "{0} 个文件"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "排除规则（可选，逗号分隔）"
+msgstr "排除规则（可选，逗号分隔）"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "例如：*.tmp, build/**"
+msgstr "例如：*.tmp, build/**"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "添加前排除规则"
+msgstr "添加前排除规则"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "开始同步"
+msgstr "开始同步"
+
+#: src/components/SyncFoldersSettings.vue
+#: src/components/SyncFoldersSettings.vue
+msgid "过滤规则"
+msgstr "过滤规则"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "排除的子目录与规则"
+msgstr "排除的子目录与规则"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "添加排除子目录"
+msgstr "添加排除子目录"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "输入通配规则，如 *.tmp 或 dist/**"
+msgstr "输入通配规则，如 *.tmp 或 dist/**"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "新增通配排除规则"
+msgstr "新增通配排除规则"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "添加规则"
+msgstr "添加规则"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "暂无自定义排除规则"
+msgstr "暂无自定义排除规则"
+
+#. 0: `${(item.pattern)}`
+#: src/components/SyncFoldersSettings.vue
+msgid "目录：{0}"
+msgstr "目录：{0}"
+
+#. 0: `${(item.pattern)}`
+#: src/components/SyncFoldersSettings.vue
+msgid "规则：{0}"
+msgstr "规则：{0}"
+
+#. 0: `${(item.pattern)}`
+#: src/components/SyncFoldersSettings.vue
+msgid "删除排除规则 {0}"
+msgstr "删除排除规则 {0}"
+
+#. 0: deletedFileExclusions.length
+#: src/components/SyncFoldersSettings.vue
+msgid "已在资源库中移除的文件（{0}）"
+msgstr "已在资源库中移除的文件（{0}）"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "全部恢复"
+msgstr "全部恢复"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "暂无已排除的移除文件"
+msgstr "暂无已排除的移除文件"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "恢复同步"
+msgstr "恢复同步"
+
+#: src/components/SyncFoldersSettings.vue
+#: src/components/SyncFoldersSettings.vue
+msgid "移除同步文件夹"
+msgstr "移除同步文件夹"
+
+#. 0: folderDisplayName(removingFolder.root_path)
+#: src/components/SyncFoldersSettings.vue
+msgid "移除后将停止监听「{0}」。默认保留已同步的资源，且不会删除本地文件。"
+msgstr "移除后将停止监听「{0}」。默认保留已同步的资源，且不会删除本地文件。"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "同时移除此目录自动导入且未编辑的资源"
+msgstr "同时移除此目录自动导入且未编辑的资源"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "移除"
+msgstr "移除"

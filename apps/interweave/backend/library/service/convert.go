@@ -63,6 +63,15 @@ func mapped[From any, To any](items []From, mapFn func(From) To) []To {
 	return result
 }
 
+func nonNilStrings(items []string) []string {
+	if items == nil {
+		return []string{}
+	}
+	out := make([]string, len(items))
+	copy(out, items)
+	return out
+}
+
 func sourceToDTO(src core.Source) SourceDTO {
 	return sourceToDTOWithURLs(src, media.URLBuilder{})
 }
@@ -147,6 +156,7 @@ func resourceViewToDTOWithURLs(view *core.ResourceView, urls media.URLBuilder) *
 		ID:        view.Resource.ID,
 		Title:     view.Resource.Title,
 		Kind:      view.Kind,
+		Manual:    view.Resource.Manual,
 		Note:      view.Resource.Note,
 		CreatedAt: view.Resource.CreatedAt,
 		UpdatedAt: view.Resource.UpdatedAt,
@@ -161,6 +171,76 @@ func resourceViewToDTOWithURLs(view *core.ResourceView, urls media.URLBuilder) *
 	dto.Sources = sources
 	dto.Tags = mapped(view.Tags, tagToDTO)
 	return dto
+}
+
+func syncExclusionToDTO(e storage.SyncExclusionModel) SyncExclusionDTO {
+	return SyncExclusionDTO{
+		ID:        e.ID,
+		FolderID:  e.FolderID,
+		Kind:      e.Kind,
+		Pattern:   e.Pattern,
+		CreatedAt: e.CreatedAt,
+	}
+}
+
+func syncFolderViewToDTO(view core.SyncFolderView) SyncFolderDTO {
+	return SyncFolderDTO{
+		ID:                  view.ID,
+		RootPath:            view.RootPath,
+		Enabled:             view.Enabled,
+		Status:              view.Status,
+		LastError:           view.LastError,
+		LastSyncedAt:        view.LastSyncedAt,
+		CreatedAt:           view.CreatedAt,
+		SyncedCount:         view.SyncedCount,
+		Exclusions:          mapped(view.Exclusions, syncExclusionToDTO),
+		BreakerMissingCount: view.BreakerMissingCount,
+		BreakerGeneration:   view.BreakerGeneration,
+	}
+}
+
+func syncPrescanToDTO(res core.SyncPrescanResult) SyncPrescanResultDTO {
+	return SyncPrescanResultDTO{
+		RootPath:   res.RootPath,
+		TotalFiles: res.TotalFiles,
+		Subdirs: mapped(res.Subdirs, func(s core.SyncSubdirCount) SyncSubdirCountDTO {
+			return SyncSubdirCountDTO{
+				RelPath:   s.RelPath,
+				Name:      s.Name,
+				FileCount: s.FileCount,
+			}
+		}),
+	}
+}
+
+func syncReconcileResultToDTO(res core.ReconcileResult) SyncReconcileResultDTO {
+	return SyncReconcileResultDTO{
+		AddedIDs:     nonNilStrings(res.AddedIDs),
+		UpdatedIDs:   nonNilStrings(res.UpdatedIDs),
+		RemovedIDs:   nonNilStrings(res.RemovedIDs),
+		TrippedState: res.TrippedState,
+	}
+}
+
+// NewSyncBatchEventDTO 将领域层的节流批量变更映射为前端事件载荷。
+func NewSyncBatchEventDTO(ev core.SyncBatchEvent) SyncBatchEventDTO {
+	return SyncBatchEventDTO{
+		FolderID:   ev.FolderID,
+		AddedIDs:   nonNilStrings(ev.AddedIDs),
+		UpdatedIDs: nonNilStrings(ev.UpdatedIDs),
+		RemovedIDs: nonNilStrings(ev.RemovedIDs),
+		FullReload: ev.FullReload,
+	}
+}
+
+// NewSyncFolderEventDTO 将领域层的目录状态与进度映射为前端事件载荷。
+func NewSyncFolderEventDTO(ev core.SyncFolderEvent) SyncFolderEventDTO {
+	return SyncFolderEventDTO{
+		Folder:        syncFolderViewToDTO(ev.Folder),
+		Syncing:       ev.Syncing,
+		ProgressDone:  ev.ProgressDone,
+		ProgressTotal: ev.ProgressTotal,
+	}
 }
 
 func toTagNodeDTO(n core.TagAggregate) TagNodeDTO {

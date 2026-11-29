@@ -35,6 +35,7 @@ import {
   MENU_IMPORT_FROM_LINK_EVENT,
   onMenuAction
 } from '@/composables/menuActions'
+import { createSyncBatchConsumer } from '@/composables/syncBatchConsumer'
 import { selectLitEditor } from '@/composables/useEditorFocusRestore'
 import { canGoBack, canGoForward } from '@/composables/useHistoryNav'
 import { useLayoutMobile } from '@/composables/useLayoutMobile'
@@ -231,6 +232,16 @@ watch(
 const stopSourceAvailability = runtime.events.onSourceAvailability(event => {
   store.applySourceAvailability(event.source_id, event.available, event.size_bytes)
 })
+const syncBatchConsumer = createSyncBatchConsumer({
+  fetchByIds: ids => runtime.resources.getByIds(ids),
+  fetchAll: () => runtime.resources.list(),
+  applyUpsert: resources => store.upsertResources(resources),
+  applyRemove: ids => store.removeResources(ids),
+  applyAll: resources => store.setResources(resources)
+})
+const stopSyncBatchApplied = runtime.events.onSyncBatchApplied(event => {
+  syncBatchConsumer.enqueue(event)
+})
 
 /*
  * 菜单里落在资源库页上的动作。壳层负责切路由，页面负责执行领域逻辑：
@@ -250,6 +261,8 @@ const stopMenuActions = [
 
 onScopeDispose(() => {
   stopSourceAvailability()
+  stopSyncBatchApplied()
+  syncBatchConsumer.dispose()
   stopMenuActions.forEach(stop => stop())
   void addQueue.close()
   void previewLease.clear()

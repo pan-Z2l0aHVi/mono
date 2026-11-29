@@ -1,6 +1,7 @@
 import type { RecoveryScanUpdate } from '@/components/library/restore'
 
 import type {
+  AddSyncFolderInputDTO,
   CreateResourceBatchResultDTO,
   CreateResourceInputDTO,
   FilePreviewDTO,
@@ -8,11 +9,21 @@ import type {
   ResourceDTO,
   ResourceLocationMatchDTO,
   SourceAvailabilityEventDTO,
-  SourceProbeResultDTO
+  SourceProbeResultDTO,
+  SyncBatchEventDTO,
+  SyncExclusionDTO,
+  SyncExclusionInputDTO,
+  SyncFolderDTO,
+  SyncFolderEventDTO,
+  SyncPrescanResultDTO,
+  SyncReconcileResultDTO,
+  SyncSubdirCountDTO
 } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
-import type {
-  ResourceKind,
-  SourceType
+import {
+  SyncExclusionKind,
+  SyncFolderStatus,
+  type ResourceKind,
+  type SourceType
 } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import type { ClipboardContentDTO } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/service'
 
@@ -28,6 +39,21 @@ export type { SourceAvailabilityEventDTO }
 /** 批量纳入的逐项结果与逐项进度；类型取生成绑定，前后端契约只有 Go 一份源。 */
 export type { CreateResourceBatchResultDTO, ResourceBatchProgressDTO }
 
+export { SyncExclusionKind, SyncFolderStatus }
+
+/** 本地文件夹自动同步 DTO 与事件载荷；类型取生成绑定。 */
+export type {
+  AddSyncFolderInputDTO,
+  SyncBatchEventDTO,
+  SyncExclusionDTO,
+  SyncExclusionInputDTO,
+  SyncFolderDTO,
+  SyncFolderEventDTO,
+  SyncPrescanResultDTO,
+  SyncReconcileResultDTO,
+  SyncSubdirCountDTO
+}
+
 /** 剪贴板一次读取的完整内容（纯文本 + 可选 HTML 与来源地址）。 */
 export type { ClipboardContentDTO }
 
@@ -41,6 +67,8 @@ export interface ImportExpansion {
 export interface LibraryResourceCapabilities {
   list(): Promise<ResourceDTO[]>
   get(resourceId: string): Promise<ResourceDTO>
+  /** 按 ID 列表局部拉取最新 Resource 视图，供自动同步增量事件合并刷新。 */
+  getByIds(resourceIds: string[]): Promise<ResourceDTO[]>
   /** 归一化、可用性探测与初始标签由后端单事务建齐。 */
   create(input: CreateResourceInputDTO): Promise<ResourceDTO>
   /**
@@ -83,6 +111,20 @@ export interface LibrarySourceCapabilities {
   probeOnOpen(sourceId: string): Promise<SourceProbeResultDTO>
 }
 
+/** 本地文件夹自动同步管理能力。 */
+export interface LibrarySyncCapabilities {
+  listFolders(): Promise<SyncFolderDTO[]>
+  prescanFolder(rawPath: string, exclusions?: SyncExclusionInputDTO[]): Promise<SyncPrescanResultDTO>
+  addFolder(input: AddSyncFolderInputDTO): Promise<SyncFolderDTO>
+  removeFolder(folderId: string, removeUnedited?: boolean): Promise<string[]>
+  setFolderEnabled(folderId: string, enabled: boolean): Promise<SyncFolderDTO>
+  addExclusion(folderId: string, kind: SyncExclusionKind, rawPattern: string): Promise<SyncFolderDTO>
+  removeExclusion(exclusionId: string): Promise<SyncFolderDTO>
+  clearDeletedFileExclusions(folderId: string): Promise<SyncFolderDTO>
+  retryFolder(folderId: string): Promise<SyncReconcileResultDTO>
+  confirmMassDelete(folderId: string, generation: number): Promise<SyncReconcileResultDTO>
+}
+
 export interface LibraryMediaCapabilities {
   /** 回填前端捕获的缩略图（JPEG）；地址来自 SourceDTO.thumbnail_url。 */
   saveThumbnail(thumbnailUrl: string, jpeg: Blob): Promise<void>
@@ -97,6 +139,10 @@ export interface LibraryEventCapabilities {
   onPreviewRevoked(listener: (tokens: string[]) => void): () => void
   /** 批量纳入的逐项结算进度；batch_id 用于把事件对齐到当前批次。 */
   onResourceBatchProgress(listener: (event: ResourceBatchProgressDTO) => void): () => void
+  /** 自动同步引擎节流聚合后的资源库增量变更事件。 */
+  onSyncBatchApplied(listener: (event: SyncBatchEventDTO) => void): () => void
+  /** 同步文件夹状态、进度与诊断信息变更事件。 */
+  onSyncFolderChanged(listener: (event: SyncFolderEventDTO) => void): () => void
 }
 
 /** 与操作系统交互：文件选择、文本剪贴板、默认应用与外链。 */
@@ -135,6 +181,7 @@ export interface LibraryRuntime {
   readonly isAvailable: boolean
   readonly resources: LibraryResourceCapabilities
   readonly sources: LibrarySourceCapabilities
+  readonly sync: LibrarySyncCapabilities
   readonly media: LibraryMediaCapabilities
   readonly events: LibraryEventCapabilities
   readonly system: LibrarySystemCapabilities
@@ -169,6 +216,33 @@ export function isResourceBatchProgressEvent(value: unknown): value is ResourceB
   if (typeof event.batch_id !== 'string' || !event.batch_id) return false
   if (typeof event.index !== 'number' || typeof event.done !== 'number' || typeof event.total !== 'number') return false
   return event.status === 'created' || event.status === 'failed' || event.status === 'cancelled'
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every(item => typeof item === 'string')
+}
+
+/** 同步增量批次事件载荷守卫。 */
+export function isSyncBatchEvent(value: unknown): value is SyncBatchEventDTO {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
+  const event = value as Record<string, unknown>
+  if (typeof event.folder_id !== 'string') return false
+  if (!isStringArray(event.added_ids) || !isStringArray(event.updated_ids) || !isStringArray(event.removed_ids)) {
+    return false
+  }
+  return typeof event.full_reload === 'boolean'
+}
+
+/** 同步文件夹状态事件载荷守卫。 */
+export function isSyncFolderEvent(value: unknown): value is SyncFolderEventDTO {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
+  const event = value as Record<string, unknown>
+  if (typeof event.folder !== 'object' || event.folder === null || Array.isArray(event.folder)) return false
+  const folder = event.folder as Record<string, unknown>
+  if (typeof folder.id !== 'string' || !folder.id) return false
+  if (typeof folder.root_path !== 'string') return false
+  if (typeof event.syncing !== 'boolean') return false
+  return typeof event.progress_done === 'number' && typeof event.progress_total === 'number'
 }
 
 /** 队列项在提交过程中的状态：失败项留在队列里可重试。 */

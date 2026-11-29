@@ -5,13 +5,19 @@ import {
   LibraryPreviewsRevoked,
   LibraryResourceBatchProgress,
   LibrarySourceAvailabilityChanged,
+  LibrarySyncBatchApplied,
+  LibrarySyncFolderChanged,
   LibraryUrlsDropped
 } from '../../../bindings/events'
 import {
   ResourceService,
   SourceService,
+  SyncService,
   TagService,
-  type CreateResourceInputDTO
+  type AddSyncFolderInputDTO,
+  type CreateResourceInputDTO,
+  type SyncExclusionInputDTO,
+  type SyncExclusionKind
 } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
 import type { SourceType } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import { OSService } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/service'
@@ -21,12 +27,16 @@ import {
   isPreviewRevokedEvent,
   isResourceBatchProgressEvent,
   isSourceAvailabilityEvent,
+  isSyncBatchEvent,
+  isSyncFolderEvent,
   requireFilePreviewDTO,
   requireResourceDTO,
   requireSourceProbeResultDTO,
   type LibraryRuntime,
   type ResourceBatchProgressDTO,
-  type SourceAvailabilityEventDTO
+  type SourceAvailabilityEventDTO,
+  type SyncBatchEventDTO,
+  type SyncFolderEventDTO
 } from './types'
 
 function fileDialogTitle(kind: 'importAny' | 'importFiles' | 'importFolders' | 'replaceFile' | 'scanFolder'): string {
@@ -50,6 +60,7 @@ class WailsLibraryRuntime implements LibraryRuntime {
   readonly resources = {
     list: () => ResourceService.ListResources(),
     get: async (resourceId: string) => requireResourceDTO(await ResourceService.GetResource(resourceId), '读取资源'),
+    getByIds: (resourceIds: string[]) => ResourceService.GetResourcesByIDs(resourceIds),
     create: async (input: CreateResourceInputDTO) =>
       requireResourceDTO(await ResourceService.CreateResource(input), '创建资源'),
     // 批量纳入的逐项失败是数据而不是异常：结果里带 index 与 error，调用方按项结算。
@@ -107,6 +118,22 @@ class WailsLibraryRuntime implements LibraryRuntime {
       requireSourceProbeResultDTO(await SourceService.ProbeURLSourceOnOpen(sourceId), '检查网页链接')
   }
 
+  readonly sync = {
+    listFolders: () => SyncService.ListSyncFolders(),
+    prescanFolder: (rawPath: string, exclusions: SyncExclusionInputDTO[] = []) =>
+      SyncService.PrescanSyncFolder(rawPath, exclusions),
+    addFolder: (input: AddSyncFolderInputDTO) => SyncService.AddSyncFolder(input),
+    removeFolder: (folderId: string, removeUnedited = false) => SyncService.RemoveSyncFolder(folderId, removeUnedited),
+    setFolderEnabled: (folderId: string, enabled: boolean) => SyncService.SetSyncFolderEnabled(folderId, enabled),
+    addExclusion: (folderId: string, kind: SyncExclusionKind, rawPattern: string) =>
+      SyncService.AddSyncExclusion(folderId, kind, rawPattern),
+    removeExclusion: (exclusionId: string) => SyncService.RemoveSyncExclusion(exclusionId),
+    clearDeletedFileExclusions: (folderId: string) => SyncService.ClearDeletedFileExclusions(folderId),
+    retryFolder: (folderId: string) => SyncService.RetrySyncFolder(folderId),
+    confirmMassDelete: (folderId: string, generation: number) =>
+      SyncService.ConfirmSyncFolderMassDelete(folderId, generation)
+  }
+
   readonly media = {
     saveThumbnail: async (thumbnailUrl: string, jpeg: Blob) => {
       const response = await fetch(thumbnailUrl, {
@@ -152,6 +179,18 @@ class WailsLibraryRuntime implements LibraryRuntime {
       if (!this.isAvailable) return () => {}
       return Events.On(LibraryResourceBatchProgress, event => {
         if (isResourceBatchProgressEvent(event.data)) listener(event.data)
+      })
+    },
+    onSyncBatchApplied: (listener: (event: SyncBatchEventDTO) => void) => {
+      if (!this.isAvailable) return () => {}
+      return Events.On(LibrarySyncBatchApplied, event => {
+        if (isSyncBatchEvent(event.data)) listener(event.data)
+      })
+    },
+    onSyncFolderChanged: (listener: (event: SyncFolderEventDTO) => void) => {
+      if (!this.isAvailable) return () => {}
+      return Events.On(LibrarySyncFolderChanged, event => {
+        if (isSyncFolderEvent(event.data)) listener(event.data)
       })
     }
   }

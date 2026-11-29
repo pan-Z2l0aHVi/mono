@@ -298,6 +298,7 @@ func run() error {
 	sourceService := libraryService.NewSourceService(coreLib, mediaURLs, libraryService.WithLocaleProvider(settingsService.ResolvedLocale))
 	tagService := libraryService.NewTagService(coreLib, mediaURLs)
 	mapService := libraryService.NewMapService(coreLib, mediaURLs)
+	syncService := libraryService.NewSyncService(coreLib, rt.SyncManager(), libraryService.WithLocaleProvider(settingsService.ResolvedLocale))
 	osService := nativeService.NewOSService(
 		nativeService.WithStreamFetcher(fetcher.GetStream),
 		nativeService.WithWallpaperCacheDir(filepath.Join(dir, "cache", "wallpapers")),
@@ -312,6 +313,7 @@ func run() error {
 		application.NewService(sourceService),
 		application.NewService(tagService),
 		application.NewService(mapService),
+		application.NewService(syncService),
 		application.NewService(osService),
 		application.NewService(settingsService),
 		application.NewService(menuService),
@@ -545,6 +547,22 @@ func run() error {
 			libraryService.NewSourceAvailabilityEventDTO(change),
 		)
 	})
+	rt.SetSyncEventHandlers(
+		func(ev coreLibrary.SyncBatchEvent) {
+			emitToCurrentWindow(
+				windows,
+				libraryService.SyncBatchAppliedEventName,
+				libraryService.NewSyncBatchEventDTO(ev),
+			)
+		},
+		func(ev coreLibrary.SyncFolderEvent) {
+			emitToCurrentWindow(
+				windows,
+				libraryService.SyncFolderChangedEventName,
+				libraryService.NewSyncFolderEventDTO(ev),
+			)
+		},
+	)
 	// 异步启动目录对账与 fsnotify 监听，避免 Windows NTFS 初始全量扫描阻塞主窗口启动与首帧。
 	go rt.Start(context.Background())
 	app.OnShutdown(func() {

@@ -405,7 +405,7 @@ describe('SettingsDialog', () => {
     }
   })
 
-  it('资源库占位空态带有标题（heading）', async () => {
+  it('资源库分区渲染自动同步文件夹空态与添加入口', async () => {
     const mounted = mountDialog(() => {})
 
     try {
@@ -413,8 +413,9 @@ describe('SettingsDialog', () => {
       selectTrigger(segmentedByLabel(mounted.host, '设置分区'), 'library')
       await nextTick()
       const empty = mounted.host.querySelector('web-ui-empty')
-      expect(empty?.getAttribute('title')).toBe('资源库设置即将推出')
-      expect(empty?.getAttribute('description')).toBe('敬请期待后续版本更新，目前可先在「常规」与「外观」中调整偏好。')
+      expect(empty?.getAttribute('title')).toBe('尚未添加同步文件夹')
+      expect(empty?.getAttribute('description')).toContain('点击「添加文件夹」')
+      expect(buttonByLabel(mounted.host, '添加同步文件夹')).toBeTruthy()
     } finally {
       mounted.close()
     }

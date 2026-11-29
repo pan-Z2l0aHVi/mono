@@ -29,6 +29,16 @@ export const LibraryResourceBatchProgress = "library:resource-batch-progress";
 export const LibrarySourceAvailabilityChanged = "library:source-availability-changed";
 
 /**
+ * Name of the custom event "library:sync-batch-applied".
+ */
+export const LibrarySyncBatchApplied = "library:sync-batch-applied";
+
+/**
+ * Name of the custom event "library:sync-folder-changed".
+ */
+export const LibrarySyncFolderChanged = "library:sync-folder-changed";
+
+/**
  * Name of the custom event "library:urls-dropped".
  */
 export const LibraryUrlsDropped = "library:urls-dropped";

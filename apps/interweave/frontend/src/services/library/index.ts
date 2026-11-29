@@ -9,6 +9,9 @@ export {
   isPreviewRevokedEvent,
   isResourceBatchProgressEvent,
   isSourceAvailabilityEvent,
+  isSyncBatchEvent,
+  isSyncFolderEvent,
+  type AddSyncFolderInputDTO,
   type ClipboardContentDTO,
   type CreateResourceBatchResultDTO,
   type ImportExpansion,
@@ -16,5 +19,15 @@ export {
   type LibraryQueueItemStatus,
   type LibraryRuntime,
   type ResourceBatchProgressDTO,
-  type SourceAvailabilityEventDTO
+  type SourceAvailabilityEventDTO,
+  type SyncBatchEventDTO,
+  type SyncExclusionDTO,
+  type SyncExclusionInputDTO,
+  SyncExclusionKind,
+  type SyncFolderDTO,
+  type SyncFolderEventDTO,
+  SyncFolderStatus,
+  type SyncPrescanResultDTO,
+  type SyncReconcileResultDTO,
+  type SyncSubdirCountDTO
 } from './types'

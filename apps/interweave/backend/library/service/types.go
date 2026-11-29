@@ -11,6 +11,10 @@ const (
 	// PreviewRevokedEventName 推送被容量淘汰的 pending media token；
 	// 持有方收到后卸载对应预览，避免把 404 误读为文件消失。
 	PreviewRevokedEventName = "library:previews-revoked"
+	// SyncBatchAppliedEventName 推送同步引擎节流聚合后的资源库增量变更，供前端按 ID 局部拉取。
+	SyncBatchAppliedEventName = "library:sync-batch-applied"
+	// SyncFolderChangedEventName 推送同步文件夹状态、进度与诊断信息变更。
+	SyncFolderChangedEventName = "library:sync-folder-changed"
 )
 
 // ResourceKind 是 Resource 展示分类的闭集；文件分类由 Go 侧维护，URL 固定为 web。
@@ -24,6 +28,25 @@ const (
 	ResourceKindWeb      = storage.ResourceKindWeb
 	ResourceKindJSON     = storage.ResourceKindJSON
 	ResourceKindFile     = storage.ResourceKindFile
+)
+
+// SyncFolderStatus 是同步文件夹的健康/熔断状态闭集。
+type SyncFolderStatus = storage.SyncFolderStatus
+
+const (
+	SyncFolderStatusActive            = storage.SyncFolderStatusActive
+	SyncFolderStatusPausedRootMissing = storage.SyncFolderStatusPausedRootMissing
+	SyncFolderStatusPausedMassDelete  = storage.SyncFolderStatusPausedMassDelete
+	SyncFolderStatusDegraded          = storage.SyncFolderStatusDegraded
+)
+
+// SyncExclusionKind 是同步排除规则类型闭集。
+type SyncExclusionKind = storage.SyncExclusionKind
+
+const (
+	SyncExclusionKindDir         = storage.SyncExclusionKindDir
+	SyncExclusionKindGlob        = storage.SyncExclusionKindGlob
+	SyncExclusionKindDeletedFile = storage.SyncExclusionKindDeletedFile
 )
 
 // Source 抓取到的展示元数据。结构对应 remote.URLMetadata 的序列化形态，
@@ -108,7 +131,9 @@ type ResourceDTO struct {
 	// Kind 由后端按首选 Source 派生；旧客户端可忽略此可选字段。
 	Kind ResourceKind `json:"kind,omitempty"`
 	// SizeBytes 是首选文件 Source 的当前字节数；URL、失效或不可读文件不提供该字段。
-	SizeBytes *int64      `json:"size_bytes,omitempty"`
+	SizeBytes *int64 `json:"size_bytes,omitempty"`
+	// Manual 区分用户手动导入（true）与目录自动同步导入（false）。
+	Manual    bool        `json:"manual"`
 	Note      string      `json:"note"`
 	CreatedAt int64       `json:"created_at"`
 	UpdatedAt int64       `json:"updated_at"`
@@ -148,6 +173,81 @@ type SourceProbeResultDTO struct {
 	Outcome  SourceProbeOutcome `json:"outcome"`
 	// Message 是用户可见文案，由后端出（沿用 core 哨兵文案口径），前端不自己拼领域文案。
 	Message string `json:"message,omitempty"`
+}
+
+// SyncExclusionDTO 表示单条同步排除规则。
+type SyncExclusionDTO struct {
+	ID        string            `json:"id"`
+	FolderID  string            `json:"folder_id"`
+	Kind      SyncExclusionKind `json:"kind"`
+	Pattern   string            `json:"pattern"`
+	CreatedAt int64             `json:"created_at"`
+}
+
+// SyncFolderDTO 表示同步文件夹及其健康状态、排除规则与熔断上下文。
+type SyncFolderDTO struct {
+	ID                  string             `json:"id"`
+	RootPath            string             `json:"root_path"`
+	Enabled             bool               `json:"enabled"`
+	Status              SyncFolderStatus   `json:"status"`
+	LastError           string             `json:"last_error"`
+	LastSyncedAt        int64              `json:"last_synced_at"`
+	CreatedAt           int64              `json:"created_at"`
+	SyncedCount         int                `json:"synced_count"`
+	Exclusions          []SyncExclusionDTO `json:"exclusions"`
+	BreakerMissingCount int                `json:"breaker_missing_count"`
+	BreakerGeneration   int64              `json:"breaker_generation"`
+}
+
+// SyncSubdirCountDTO 表示无状态预扫返回的单条子目录文件计数。
+type SyncSubdirCountDTO struct {
+	RelPath   string `json:"rel_path"`
+	Name      string `json:"name"`
+	FileCount int    `json:"file_count"`
+}
+
+// SyncPrescanResultDTO 表示添加同步文件夹前的无状态预扫结果。
+type SyncPrescanResultDTO struct {
+	RootPath   string               `json:"root_path"`
+	TotalFiles int                  `json:"total_files"`
+	Subdirs    []SyncSubdirCountDTO `json:"subdirs"`
+}
+
+// SyncExclusionInputDTO 描述待添加的排除规则输入。
+type SyncExclusionInputDTO struct {
+	Kind    SyncExclusionKind `json:"kind"`
+	Pattern string            `json:"pattern"`
+}
+
+// AddSyncFolderInputDTO 描述新增同步文件夹的输入与前置排除规则。
+type AddSyncFolderInputDTO struct {
+	RootPath   string                  `json:"root_path"`
+	Exclusions []SyncExclusionInputDTO `json:"exclusions,omitempty"`
+}
+
+// SyncReconcileResultDTO 汇报一次显式对账/恢复的变更摘要与熔断结果。
+type SyncReconcileResultDTO struct {
+	AddedIDs     []string         `json:"added_ids"`
+	UpdatedIDs   []string         `json:"updated_ids"`
+	RemovedIDs   []string         `json:"removed_ids"`
+	TrippedState SyncFolderStatus `json:"tripped_state,omitempty"`
+}
+
+// SyncBatchEventDTO 是节流聚合后的资源库增量变更事件载荷。
+type SyncBatchEventDTO struct {
+	FolderID   string   `json:"folder_id"`
+	AddedIDs   []string `json:"added_ids"`
+	UpdatedIDs []string `json:"updated_ids"`
+	RemovedIDs []string `json:"removed_ids"`
+	FullReload bool     `json:"full_reload"`
+}
+
+// SyncFolderEventDTO 推送同步文件夹状态与扫描进度变更。
+type SyncFolderEventDTO struct {
+	Folder        SyncFolderDTO `json:"folder"`
+	Syncing       bool          `json:"syncing"`
+	ProgressDone  int           `json:"progress_done"`
+	ProgressTotal int           `json:"progress_total"`
 }
 
 // 为 Map 提供主题聚合视图。

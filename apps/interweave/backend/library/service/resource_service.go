@@ -176,6 +176,17 @@ func (s *ResourceService) GetResource(ctx context.Context, resourceID string) (*
 	return resourceViewToDTOWithURLs(view, s.urls), nil
 }
 
+// GetResourcesByIDs 按 ID 列表批量读取完整资源视图，供自动同步增量事件局部合并刷新。
+func (s *ResourceService) GetResourcesByIDs(ctx context.Context, resourceIDs []string) ([]ResourceDTO, error) {
+	views, err := s.core.GetResourcesByIDs(ctx, resourceIDs)
+	if err != nil {
+		return nil, err
+	}
+	return mapped(views, func(view core.ResourceView) ResourceDTO {
+		return *resourceViewToDTOWithURLs(&view, s.urls)
+	}), nil
+}
+
 // 以最近纳入优先的顺序支持资源库浏览。
 func (s *ResourceService) ListResources(ctx context.Context) ([]ResourceDTO, error) {
 	views, err := s.core.ListResources(ctx)
