@@ -20,6 +20,7 @@ import (
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library"
 	coreLibrary "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/core"
 	libraryService "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service"
+	interweaveMCP "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/mcp"
 	menucontract "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/menu"
 	nativeMenu "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/menu"
 	nativeService "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/service"
@@ -202,6 +203,16 @@ type menuRoleActions struct {
 }
 
 // dispatchMenuRole 将自定义顶栏上报的系统 role 映射到宿主应用/窗口动作，抽成纯路由便于单测。
+func toSettingsMCPStatus(st interweaveMCP.Status) settings.MCPStatus {
+	return settings.MCPStatus{
+		State:       settings.MCPState(st.State),
+		ListenAddr:  st.ListenAddr,
+		DesiredPort: st.DesiredPort,
+		LastError:   st.LastError,
+		UpdatedAt:   st.UpdatedAt,
+	}
+}
+
 func dispatchMenuRole(role string, actions menuRoleActions) bool {
 	switch role {
 	case menucontract.RoleAbout:
@@ -283,6 +294,37 @@ func run() error {
 	coreLib := rt.Core()
 	// 批量进度的事件出口按「当前窗口」解析；窗口控制器在 app.Run 前才创建，用原子指针晚绑定。
 	var windowController atomic.Pointer[mainWindowController]
+
+	// 内嵌本机只读 MCP 服务（ADR-0027）：不注册 Wails Service，仅通过 settings 窄闭包暴露运行态与重试。
+	mcpServer, mcpErr := interweaveMCP.NewServer(interweaveMCP.Options{
+		Version:        version,
+		Library:        coreLib,
+		DBMaxOpenConns: rt.DBMaxOpenConns(),
+		ReadSettings: func() interweaveMCP.SettingsSnapshot {
+			cur := settingsService.CurrentSettings()
+			return interweaveMCP.SettingsSnapshot{
+				Locale:        string(cur.Locale),
+				Appearance:    string(cur.Appearance),
+				Accent:        cur.Accent,
+				ReducedMotion: cur.ReducedMotion,
+				Zoom:          cur.Zoom,
+			}
+		},
+		OnStatusChange: func(st interweaveMCP.Status) {
+			if controller := windowController.Load(); controller != nil {
+				emitToCurrentWindow(controller, settings.MCPStatusChangedEventName, toSettingsMCPStatus(st))
+			}
+		},
+	})
+	if mcpErr != nil {
+		log.Printf("interweave: failed to initialize mcp server: %v", mcpErr)
+	} else {
+		defer mcpServer.Close()
+		settingsService.SetMCPStatusProvider(func() settings.MCPStatus {
+			return toSettingsMCPStatus(mcpServer.Status())
+		})
+		settingsService.SetMCPRetry(mcpServer.Retry)
+	}
 	mediaURLs := libraryService.WithMediaURLBuilder(rt.MediaURLBuilder())
 	resourceService := libraryService.NewResourceService(
 		coreLib,
@@ -445,7 +487,22 @@ func run() error {
 	trayController := newSystemTrayController(
 		settingsService.MinimizeToTrayOnCloseEnabled,
 		func() trayHandle {
-			return setupSystemTray(app, windows, settingsService.ResolvedLocale, desktopShell.PresentWindow, quitApp)
+			return setupSystemTray(
+				app,
+				windows,
+				settingsService.ResolvedLocale,
+				func() bool { return settingsService.CurrentSettings().MCPEnabled },
+				func() {
+					next := !settingsService.CurrentSettings().MCPEnabled
+					if _, err := settingsService.UpdateSettings(context.Background(), settings.SettingsPatch{
+						MCPEnabled: &next,
+					}); err != nil {
+						log.Printf("interweave: failed to toggle MCP from tray: %v", err)
+					}
+				},
+				desktopShell.PresentWindow,
+				quitApp,
+			)
 		},
 		func(handle trayHandle) { application.InvokeSync(handle.Destroy) },
 	)
@@ -491,8 +548,12 @@ func run() error {
 	lastMenuLocale := settingsService.ResolvedLocale()
 	lastLocalePref := initialSettings.Locale
 	settingsService.OnChange(func(next settings.Settings) {
+		if mcpServer != nil {
+			mcpServer.Reconcile(next.MCPEnabled, next.MCPPort)
+		}
 		application.InvokeAsync(func() {
 			trayController.Sync()
+			trayController.SyncMCPChecked(settingsService.CurrentSettings().MCPEnabled)
 			if next.Locale != lastLocalePref {
 				lastLocalePref = next.Locale
 				i18n.SyncPlatformAppLocale(i18n.Preference(next.Locale))
@@ -565,8 +626,14 @@ func run() error {
 	)
 	// 异步启动目录对账与 fsnotify 监听，避免 Windows NTFS 初始全量扫描阻塞主窗口启动与首帧。
 	go rt.Start(context.Background())
+	if mcpServer != nil {
+		mcpServer.Reconcile(initialSettings.MCPEnabled, initialSettings.MCPPort)
+	}
 	app.OnShutdown(func() {
 		updaterCtrl.Shutdown()
+		if mcpServer != nil {
+			mcpServer.Close()
+		}
 		if err := rt.Close(); err != nil {
 			log.Printf("interweave: close library runtime failed: %v", err)
 		}

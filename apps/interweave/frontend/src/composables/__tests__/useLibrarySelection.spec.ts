@@ -91,6 +91,26 @@ describe('useLibrarySelection：进入与退出选择态', () => {
     selection.enterSelectionWith('r-1')
     expect(selection.checkedIds.value).toEqual(['r-2'])
   })
+
+  it('selectAll 进入选择态并全选可见项；exitSelectionMode 退出选择态并清空勾选', () => {
+    const { selection, detailOpen, filterOpen, stopResourceRename } = useSetup(
+      [resource('r-1'), resource('r-2'), resource('r-hidden')],
+      [resource('r-1'), resource('r-2')]
+    )
+    detailOpen.value = true
+    filterOpen.value = true
+
+    selection.selectAll()
+    expect(selection.selectionMode.value).toBe(true)
+    expect(selection.checkedIds.value).toEqual(['r-1', 'r-2'])
+    expect(detailOpen.value).toBe(false)
+    expect(filterOpen.value).toBe(false)
+    expect(stopResourceRename).toHaveBeenCalledOnce()
+
+    selection.exitSelectionMode()
+    expect(selection.selectionMode.value).toBe(false)
+    expect(selection.checkedIds.value).toEqual([])
+  })
 })
 
 describe('useLibrarySelection：勾选操作', () => {

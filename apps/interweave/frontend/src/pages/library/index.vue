@@ -290,10 +290,12 @@ const {
   selectedResources,
   canRestore,
   toggleSelectionMode,
+  exitSelectionMode,
   enterSelectionWith,
   toggleChecked,
   setResourceChecked,
-  toggleCheckAll
+  toggleCheckAll,
+  selectAll
 } = useLibrarySelection({
   visibleResources,
   resources: computed(() => store.resources),
@@ -754,6 +756,8 @@ onMounted(() => {
         @recover="handleRecoverSource"
         @toggle="toggleChecked"
         @set-checked="setResourceChecked"
+        @select-all="selectAll"
+        @exit-selection="exitSelectionMode"
         @rename-change="handleResourceNameChange"
         @cancel-rename="stopResourceRename"
         @activate="activeResourceId = $event.id"

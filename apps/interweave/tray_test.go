@@ -74,26 +74,53 @@ func TestTrayIconsForPlatform(t *testing.T) {
 }
 
 func TestTrayLightModeCheckbox(t *testing.T) {
-	menu, item := buildTrayMenu(i18n.ZhCN, false, nil, nil, nil)
-	if item == nil || !item.IsCheckbox() {
+	items := buildTrayMenu(i18n.ZhCN, false, false, nil, nil, nil, nil)
+	if items.lightModeItem == nil || !items.lightModeItem.IsCheckbox() {
 		t.Fatal("light mode must be a checkbox menu item")
 	}
-	if got := item.Label(); got != i18n.T(i18n.ZhCN, i18n.KeyTrayLightMode) {
+	if got := items.lightModeItem.Label(); got != i18n.T(i18n.ZhCN, i18n.KeyTrayLightMode) {
 		t.Fatalf("expected fixed label %q, got %q", i18n.T(i18n.ZhCN, i18n.KeyTrayLightMode), got)
 	}
-	if item.Checked() {
+	if items.lightModeItem.Checked() {
 		t.Fatal("light mode must start unchecked in normal mode")
 	}
 
-	item.SetChecked(true)
-	menu.Update()
-	if !item.Checked() {
+	items.lightModeItem.SetChecked(true)
+	items.menu.Update()
+	if !items.lightModeItem.Checked() {
 		t.Fatal("expected light mode checkbox to reflect the authoritative state")
 	}
 
-	_, checkedItem := buildTrayMenu(i18n.ZhCN, true, nil, nil, nil)
-	if !checkedItem.Checked() {
+	checkedItems := buildTrayMenu(i18n.ZhCN, true, false, nil, nil, nil, nil)
+	if !checkedItems.lightModeItem.Checked() {
 		t.Fatal("light mode must start checked when already in light mode")
+	}
+}
+
+func TestTrayMCPCheckbox(t *testing.T) {
+	items := buildTrayMenu(i18n.ZhCN, false, false, nil, nil, nil, nil)
+	if items.mcpItem == nil || !items.mcpItem.IsCheckbox() {
+		t.Fatal("enable MCP server must be a checkbox menu item")
+	}
+	if got := items.mcpItem.Label(); got != i18n.T(i18n.ZhCN, i18n.KeyTrayEnableMCP) {
+		t.Fatalf("expected label %q, got %q", i18n.T(i18n.ZhCN, i18n.KeyTrayEnableMCP), got)
+	}
+	if items.mcpItem.Checked() {
+		t.Fatal("enable MCP server must start unchecked when disabled")
+	}
+
+	items.mcpItem.SetChecked(true)
+	items.menu.Update()
+	if !items.mcpItem.Checked() {
+		t.Fatal("expected enable MCP server checkbox to reflect authoritative state")
+	}
+
+	checkedItems := buildTrayMenu(i18n.En, false, true, nil, nil, nil, nil)
+	if got := checkedItems.mcpItem.Label(); got != i18n.T(i18n.En, i18n.KeyTrayEnableMCP) {
+		t.Fatalf("expected English label %q, got %q", i18n.T(i18n.En, i18n.KeyTrayEnableMCP), got)
+	}
+	if !checkedItems.mcpItem.Checked() {
+		t.Fatal("enable MCP server must start checked when enabled")
 	}
 }
 
@@ -156,10 +183,15 @@ func TestMainWindowCloseHookReleasesWebView(t *testing.T) {
 }
 
 type stubTrayHandle struct {
-	destroyed int
+	destroyed  int
+	mcpChecked []bool
 }
 
 func (h *stubTrayHandle) RefreshLocale(i18n.Locale) {}
+
+func (h *stubTrayHandle) SyncMCPChecked(enabled bool) {
+	h.mcpChecked = append(h.mcpChecked, enabled)
+}
 
 func (h *stubTrayHandle) Destroy() {
 	h.destroyed++
@@ -181,8 +213,9 @@ func TestSystemTrayControllerSyncsWithSetting(t *testing.T) {
 		func(handle trayHandle) { handle.Destroy() },
 	)
 
-	// 初始关闭：不创建托盘。
+	// 初始关闭：不创建托盘；同步 MCP 勾选状态应安全空转。
 	controller.Sync()
+	controller.SyncMCPChecked(true)
 	if created != 0 {
 		t.Fatalf("expected no tray created when initially disabled, got %d", created)
 	}
@@ -196,6 +229,12 @@ func TestSystemTrayControllerSyncsWithSetting(t *testing.T) {
 	}
 	if handles[0].destroyed != 0 {
 		t.Fatalf("expected active tray not to be destroyed, got %d", handles[0].destroyed)
+	}
+
+	controller.SyncMCPChecked(true)
+	controller.SyncMCPChecked(false)
+	if len(handles[0].mcpChecked) != 2 || !handles[0].mcpChecked[0] || handles[0].mcpChecked[1] {
+		t.Fatalf("expected MCP checked updates forwarded to active tray handle, got %v", handles[0].mcpChecked)
 	}
 
 	// 关闭后立即移除已有托盘；重复关闭不重复销毁。

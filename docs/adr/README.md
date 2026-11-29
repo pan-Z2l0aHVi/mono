@@ -29,3 +29,4 @@ ADR 只记录技术选型、架构设计与工程化决策及其取舍；实现�
 | [0024](./0024-interweave-native-menu-and-go-owned-settings.md) | 已接受             | Interweave 原生顶部菜单与 Go 拥有设置           | 修改 Interweave 菜单形态或设置所有权                      |
 | [0025](./0025-apps-sparse-checkout.md)                         | 已接受             | App-only 稀疏检出与默认全树双轨策略             | 修改 `apps-sparse-checkout` 或稀疏检出边界                |
 | [0026](./0026-lean-agent-context-for-frontier-models.md)       | 已接受             | 面向前沿模型的精简 Agent Context 体系           | 修改 agent 指令分层、删留判据、作用域 rules 或 skill 治理 |
+| [0027](./0027-interweave-mcp-backend.md)                       | 已接受             | Interweave 内嵌 MCP 后端架构                    | 实现或修改 Interweave MCP 服务端、工具契约或本地安全边界  |

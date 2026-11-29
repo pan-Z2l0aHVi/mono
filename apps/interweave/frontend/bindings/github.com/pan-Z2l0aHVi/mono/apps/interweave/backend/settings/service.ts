@@ -16,12 +16,28 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
+ * GetMCPStatus 返回本机 MCP 服务的实时运行态快照（不混入持久化 Snapshot）。
+ */
+export function GetMCPStatus(): $CancellablePromise<$models.MCPStatus> {
+    return $Call.ByID(2934468860).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
  * GetSettings 返回当前设置快照。启动期累积的一次性警告在这个出口送达一次后清空。
  */
 export function GetSettings(): $CancellablePromise<$models.Snapshot> {
     return $Call.ByID(2811371379).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType1($result);
     });
+}
+
+/**
+ * RetryMCP 在用户释放冲突端口后显式触发一次 MCP 协调重试。
+ */
+export function RetryMCP(): $CancellablePromise<void> {
+    return $Call.ByID(3625893308);
 }
 
 /**
@@ -30,9 +46,10 @@ export function GetSettings(): $CancellablePromise<$models.Snapshot> {
  */
 export function UpdateSettings(patch: $models.SettingsPatch): $CancellablePromise<$models.Snapshot> {
     return $Call.ByID(1266969006, patch).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType1($result);
     });
 }
 
 // Private type creation functions
-const $$createType0 = $models.Snapshot.createFrom;
+const $$createType0 = $models.MCPStatus.createFrom;
+const $$createType1 = $models.Snapshot.createFrom;

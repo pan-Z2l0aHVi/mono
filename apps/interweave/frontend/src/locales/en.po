@@ -392,6 +392,7 @@ msgid "没有可复制的选中文本"
 msgstr "No selected text to copy"
 
 #: src/components/AppLayout.vue
+#: src/components/SettingsDialog.vue
 msgid "无法写入剪贴板，请重试"
 msgstr "Unable to write to clipboard. Please try again."
 
@@ -489,6 +490,7 @@ msgid "界面语言"
 msgstr "Interface Language"
 
 #: src/components/SettingsDialog.vue
+#: src/components/SettingsDialog.vue
 msgid "启用 MCP 服务"
 msgstr "Enable MCP Server"
 
@@ -499,14 +501,6 @@ msgstr "Allow external AI clients to connect to this app via local MCP protocol.
 #: src/components/SettingsDialog.vue
 msgid "启用 MCP 服务说明"
 msgstr "About MCP Server"
-
-#: src/components/SettingsDialog.vue
-msgid "即将推出"
-msgstr "Coming soon"
-
-#: src/components/SettingsDialog.vue
-msgid "启用 MCP 服务（即将推出）"
-msgstr "Enable MCP Server (Coming soon)"
 
 #: src/components/SettingsDialog.vue
 #: src/components/SettingsDialog.vue
@@ -535,11 +529,6 @@ msgstr "Accent color {0}"
 #: src/components/SettingsDialog.vue
 msgid "界面缩放"
 msgstr "Interface Zoom"
-
-#: src/components/SettingsDialog.vue
-#: src/components/SettingsDialog.vue
-msgid "削弱动画效果"
-msgstr "Reduce Motion"
 
 #: src/components/WindowsTitleBar.vue
 msgid "顶部菜单"
@@ -609,30 +598,18 @@ msgid "单向监听本地目录变化，不会修改本地文件"
 msgstr "One-way watch of local folders; never modifies files on disk"
 
 #: src/components/SyncFoldersSettings.vue
+#: src/components/SyncFoldersSettings.vue
 msgid "添加同步文件夹"
 msgstr "Add sync folder"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "添加文件夹"
-msgstr "Add folder"
 
 #: src/components/SyncFoldersSettings.vue
 msgid "尚未添加同步文件夹"
 msgstr "No sync folders yet"
 
-#: src/components/SyncFoldersSettings.vue
-msgid "点击「添加文件夹」选择本地目录，目录内的新增、重命名或移除将自动同步到资源库。"
-msgstr "Click \"Add folder\" to choose a local directory. Added, renamed, or removed files will sync to your library automatically."
-
 #. 0: `${(folderDisplayName(folder.root_path))}`
 #: src/components/SyncFoldersSettings.vue
 msgid "管理 {0} 过滤规则"
 msgstr "Manage filter rules for {0}"
-
-#. 0: `${(folderDisplayName(folder.root_path))}`
-#: src/components/SyncFoldersSettings.vue
-msgid "移除同步文件夹 {0}"
-msgstr "Remove sync folder {0}"
 
 #. 0: `${(folderDisplayName(folder.root_path))}`
 #: src/components/SyncFoldersSettings.vue
@@ -696,6 +673,7 @@ msgstr "Start syncing"
 
 #: src/components/SyncFoldersSettings.vue
 #: src/components/SyncFoldersSettings.vue
+#: src/components/SyncFoldersSettings.vue
 msgid "过滤规则"
 msgstr "Filter Rules"
 
@@ -757,10 +735,12 @@ msgstr "Resume sync"
 
 #: src/components/SyncFoldersSettings.vue
 #: src/components/SyncFoldersSettings.vue
+#: src/components/SyncFoldersSettings.vue
+#: src/components/SyncFoldersSettings.vue
 msgid "移除同步文件夹"
 msgstr "Remove Sync Folder"
 
-#. 0: folderDisplayName(removingFolder.root_path)
+#. 0: folderDisplayName(renderedRemovingFolder.root_path)
 #: src/components/SyncFoldersSettings.vue
 msgid "移除后将停止监听「{0}」。默认保留已同步的资源，且不会删除本地文件。"
 msgstr "Removing stops watching \"{0}\". Synced resources stay in your library by default, and local files are never deleted."
@@ -906,6 +886,7 @@ msgstr "This file is already in your library"
 msgid "继续导入会创建一条新的资源记录，库中将存在多个指向同一位置的条目。"
 msgstr "Continuing will create a new resource entry, resulting in multiple entries pointing to the same location."
 
+#: src/components/SettingsDialog.vue
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/DuplicateConfirmDialog.vue
 msgid "已复制"
@@ -1608,3 +1589,96 @@ msgstr "Ascending"
 #: src/components/library/Toolbar.vue
 msgid "重置筛选"
 msgstr "Reset Filters"
+
+#: src/stores/settings.ts
+msgid "重试 MCP 服务失败"
+msgstr "Failed to retry MCP server"
+
+#: src/components/SettingsDialog.vue
+msgid "运行中（端口切换失败）"
+msgstr "Running (port switch failed)"
+
+#: src/components/SettingsDialog.vue
+msgid "运行中"
+msgstr "Running"
+
+#: src/components/SettingsDialog.vue
+msgid "启动失败"
+msgstr "Failed to start"
+
+#: src/components/SettingsDialog.vue
+msgid "已停止"
+msgstr "Stopped"
+
+#: src/components/SettingsDialog.vue
+msgid "MCP 端口"
+msgstr "MCP Port"
+
+#: src/components/SettingsDialog.vue
+msgid "复制地址"
+msgstr "Copy address"
+
+#: src/components/SettingsDialog.vue
+msgid "已复制 MCP 服务地址"
+msgstr "Copied MCP server address"
+
+#: src/components/SettingsDialog.vue
+msgid "复制 MCP 服务地址"
+msgstr "Copy MCP server address"
+
+#: src/components/SettingsDialog.vue
+msgid "重试启动 MCP 服务"
+msgstr "Retry starting MCP server"
+
+#: src/components/SettingsDialog.vue
+msgid "重试"
+msgstr "Retry"
+
+#: src/components/SettingsDialog.vue
+msgid "服务状态"
+msgstr "Status"
+
+#: src/components/SettingsDialog.vue
+msgid "监听端口"
+msgstr "Port"
+
+#: src/components/SettingsDialog.vue
+msgid "服务地址"
+msgstr "Endpoint"
+
+#: src/components/SettingsDialog.vue
+msgid "MCP 服务"
+msgstr "MCP Server"
+
+#: src/components/SettingsDialog.vue
+msgid "显示"
+msgstr "Display"
+
+#: src/components/SettingsDialog.vue
+msgid "无障碍"
+msgstr "Accessibility"
+
+#: src/components/SettingsDialog.vue
+#: src/components/SettingsDialog.vue
+msgid "减少动画"
+msgstr "Reduce Motion"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "自动同步文件夹说明"
+msgstr "About auto-sync folders"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "点击左下角「+」选择本地目录，目录内的新增、重命名或移除将自动同步到资源库。"
+msgstr "Click \"+\" at the bottom left to choose a local directory. Added, renamed, or removed files will sync to your library automatically."
+
+#: src/components/SyncFoldersSettings.vue
+msgid "自动同步文件夹列表"
+msgstr "Auto-sync folders list"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "同步文件夹操作"
+msgstr "Sync folder actions"
+
+#: src/components/SettingsDialog.vue
+msgid "通用"
+msgstr "General"

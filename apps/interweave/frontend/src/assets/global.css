@@ -85,7 +85,11 @@ body {
  * 这条必须与上一条同层（@layer 外）且排在其后才能压过它——两者的 :focus-visible 权重相同
  * (0,1,0)，后出现者胜。
  */
-:where(#app) :where([data-resource-row][data-active]:not([data-selection-mode])):focus-visible {
+:where(#app)
+  :where(
+    [data-resource-row][data-active]:not([data-selection-mode]),
+    [data-sync-folder-row][data-active]
+  ):focus-visible {
   outline: none;
 }
 

@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it } from 'vite-plus/test'
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { isSnapshot, type SettingsRuntime, type Snapshot } from '@/services/settings'
+import { isSnapshot, type MCPStatus, type SettingsRuntime, type Snapshot } from '@/services/settings'
 
 import { onAccentFor, useSettingsStore } from '../settings'
 
@@ -12,6 +12,8 @@ function snapshot(overrides: Partial<Snapshot> = {}): Snapshot {
     reducedMotion: false,
     minimizeToTrayOnClose: false,
     zoom: 100,
+    mcpEnabled: false,
+    mcpPort: 38416,
     warnings: [],
     presets: [
       { value: '#0071e3', label: '蓝', onAccent: '#ffffff' },
@@ -28,11 +30,25 @@ function snapshot(overrides: Partial<Snapshot> = {}): Snapshot {
   } as Snapshot
 }
 
-/** 只实现 store 真正用到的三个方法，用来观察转发而不是启动 Wails runtime。 */
-function fakeRuntime(initial: Snapshot) {
+function mcpStatus(overrides: Partial<MCPStatus> = {}): MCPStatus {
+  return {
+    state: 'stopped',
+    listenAddr: '',
+    desiredPort: 38416,
+    lastError: '',
+    updatedAt: '',
+    ...overrides
+  }
+}
+
+/** 只实现 store 真正用到的方法，用来观察转发而不是启动 Wails runtime。 */
+function fakeRuntime(initial: Snapshot, initialMCPStatus: MCPStatus = mcpStatus()) {
   const updates: unknown[] = []
   let current = initial
+  let currentMCPStatus = initialMCPStatus
   const listeners = new Set<(next: Snapshot) => void>()
+  const mcpListeners = new Set<(next: MCPStatus) => void>()
+  const retryMCP = vi.fn<() => Promise<void>>(async () => {})
   const runtime: SettingsRuntime = {
     isAvailable: true,
     get: async () => current,
@@ -45,9 +61,19 @@ function fakeRuntime(initial: Snapshot) {
     onChanged: listener => {
       listeners.add(listener)
       return () => listeners.delete(listener)
+    },
+    getMCPStatus: async () => currentMCPStatus,
+    retryMCP,
+    onMCPStatusChanged: listener => {
+      mcpListeners.add(listener)
+      return () => mcpListeners.delete(listener)
     }
   }
-  return { runtime, updates }
+  const emitMCPStatus = (next: MCPStatus) => {
+    currentMCPStatus = next
+    for (const listener of mcpListeners) listener(next)
+  }
+  return { runtime, updates, retryMCP, emitMCPStatus }
 }
 
 describe('settings store', () => {
@@ -56,7 +82,9 @@ describe('settings store', () => {
   })
 
   it('从运行时拉取快照并标记已加载', async () => {
-    const { runtime } = fakeRuntime(snapshot({ appearance: 'dark', accent: '#ffbe00' }))
+    const { runtime } = fakeRuntime(
+      snapshot({ appearance: 'dark', accent: '#ffbe00', mcpEnabled: true, mcpPort: 38420 })
+    )
     const store = useSettingsStore()
 
     expect(store.loaded).toBe(false)
@@ -65,6 +93,8 @@ describe('settings store', () => {
     expect(store.loaded).toBe(true)
     expect(store.appearance).toBe('dark')
     expect(store.accent).toBe('#ffbe00')
+    expect(store.mcpEnabled).toBe(true)
+    expect(store.mcpPort).toBe(38420)
   })
 
   it('把组件的方法调用转发成 patch', async () => {
@@ -76,14 +106,44 @@ describe('settings store', () => {
     await store.setReducedMotion(true, runtime)
     await store.setMinimizeToTrayOnClose(true, runtime)
     await store.setZoom(110, runtime)
+    await store.setMCPEnabled(true, runtime)
+    await store.setMCPPort(39000, runtime)
 
     expect(updates).toEqual([
       { appearance: 'dark' },
       { accent: '#ffbe00' },
       { reducedMotion: true },
       { minimizeToTrayOnClose: true },
-      { zoom: 110 }
+      { zoom: 110 },
+      { mcpEnabled: true },
+      { mcpPort: 39000 }
     ])
+  })
+
+  it('拉取并同步 MCP 运行态，支持触发重试', async () => {
+    const running = mcpStatus({ state: 'running', listenAddr: '127.0.0.1:38416', desiredPort: 38416 })
+    const { runtime, retryMCP } = fakeRuntime(snapshot(), running)
+    const store = useSettingsStore()
+
+    await store.loadMCPStatus(runtime)
+    expect(store.mcpStatus).toEqual(running)
+
+    const failed = mcpStatus({ state: 'error', desiredPort: 38416, lastError: '端口已被占用' })
+    store.applyMCPStatus(failed)
+    expect(store.mcpStatus).toEqual(failed)
+
+    await store.retryMCP(runtime)
+    expect(retryMCP).toHaveBeenCalledTimes(1)
+    expect(store.error).toBe('')
+  })
+
+  it('重试 MCP 失败时记录错误原因', async () => {
+    const { runtime, retryMCP } = fakeRuntime(snapshot())
+    retryMCP.mockRejectedValueOnce(new Error('服务已关闭'))
+    const store = useSettingsStore()
+
+    await store.retryMCP(runtime)
+    expect(store.error).toBe('服务已关闭')
   })
 
   it('事件推送的快照整体覆盖本地缓存', () => {
@@ -128,7 +188,10 @@ describe('settings store', () => {
         }
         return snapshot({ appearance: 'dark' })
       },
-      onChanged: () => () => {}
+      onChanged: () => () => {},
+      getMCPStatus: async () => mcpStatus(),
+      retryMCP: async () => {},
+      onMCPStatusChanged: () => () => {}
     }
     const store = useSettingsStore()
 
@@ -145,7 +208,10 @@ describe('settings store', () => {
         throw new Error('读取失败')
       },
       update: async () => snapshot(),
-      onChanged: () => () => {}
+      onChanged: () => () => {},
+      getMCPStatus: async () => mcpStatus(),
+      retryMCP: async () => {},
+      onMCPStatusChanged: () => () => {}
     }
     const store = useSettingsStore()
 

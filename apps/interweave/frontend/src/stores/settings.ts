@@ -15,6 +15,8 @@ import {
   type AccentPreset,
   type Appearance,
   type LocalePreference,
+  type MCPState,
+  type MCPStatus,
   type ResolvedLocale,
   type SettingsPatchInput,
   type SettingsRuntime,
@@ -23,7 +25,15 @@ import {
 } from '@/services/settings'
 
 export type ThemeAppearance = Appearance
-export type { AccentPreset, LocalePreference, ResolvedLocale, ZoomPreset }
+export type { AccentPreset, LocalePreference, MCPState, MCPStatus, ResolvedLocale, ZoomPreset }
+
+const PLACEHOLDER_MCP_STATUS: MCPStatus = {
+  state: 'stopped',
+  listenAddr: '',
+  desiredPort: PLACEHOLDER_SNAPSHOT.mcpPort,
+  lastError: '',
+  updatedAt: ''
+}
 
 /**
  * 强调色上的前景色。Go 在快照里一并下发，前端只查表：
@@ -36,6 +46,8 @@ export function onAccentFor(accent: string, presets: readonly AccentPreset[] = [
 export const useSettingsStore = defineStore('settings', {
   state: () => ({
     snapshot: PLACEHOLDER_SNAPSHOT as Snapshot,
+    /** 内嵌 MCP 服务的实时运行态（非持久化，由 Go 经查询与事件推送同步）。 */
+    mcpStatus: PLACEHOLDER_MCP_STATUS as MCPStatus,
     /** 是否已经拿到过 Go 的快照。启动层的退场判据之一。 */
     loaded: false,
     /** 最近一次写入失败的原因；界面据此提示，成功后清空。 */
@@ -49,6 +61,8 @@ export const useSettingsStore = defineStore('settings', {
     accent: state => state.snapshot.accent,
     reducedMotion: state => state.snapshot.reducedMotion,
     minimizeToTrayOnClose: state => state.snapshot.minimizeToTrayOnClose,
+    mcpEnabled: state => state.snapshot.mcpEnabled,
+    mcpPort: state => state.snapshot.mcpPort,
     presets: state => state.snapshot.presets,
     zoom: state => state.snapshot.zoom,
     zoomPresets: state => state.snapshot.zoomPresets,
@@ -60,6 +74,10 @@ export const useSettingsStore = defineStore('settings', {
     applySnapshot(snapshot: Snapshot) {
       this.snapshot = snapshot
       this.loaded = true
+    },
+    /** 用 Go 推送或拉取的运行态覆盖本地缓存。 */
+    applyMCPStatus(status: MCPStatus) {
+      this.mcpStatus = status
     },
     /** 取走一次性警告并清空，避免重启提示在会话内重复弹出。 */
     takeWarnings(): string[] {
@@ -82,6 +100,13 @@ export const useSettingsStore = defineStore('settings', {
         this.error = describeError(cause, '读取设置失败')
       }
     },
+    async loadMCPStatus(runtime: SettingsRuntime = createSettingsRuntime()) {
+      try {
+        this.applyMCPStatus(await runtime.getMCPStatus())
+      } catch {
+        // 运行态查询失败不阻塞设置面板；保持现有缓存即可。
+      }
+    },
     async setLocale(locale: LocalePreference, runtime?: SettingsRuntime) {
       await this.patch({ locale }, runtime)
     },
@@ -96,6 +121,20 @@ export const useSettingsStore = defineStore('settings', {
     },
     async setMinimizeToTrayOnClose(enabled: boolean, runtime?: SettingsRuntime) {
       await this.patch({ minimizeToTrayOnClose: enabled }, runtime)
+    },
+    async setMCPEnabled(enabled: boolean, runtime?: SettingsRuntime) {
+      await this.patch({ mcpEnabled: enabled }, runtime)
+    },
+    async setMCPPort(port: number, runtime?: SettingsRuntime) {
+      await this.patch({ mcpPort: port }, runtime)
+    },
+    async retryMCP(runtime: SettingsRuntime = createSettingsRuntime()) {
+      this.error = ''
+      try {
+        await runtime.retryMCP()
+      } catch (cause) {
+        this.error = describeError(cause, '重试 MCP 服务失败')
+      }
     },
     async setZoom(zoom: number, runtime?: SettingsRuntime) {
       await this.patch({ zoom }, runtime)

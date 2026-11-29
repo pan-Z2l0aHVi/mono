@@ -39,6 +39,8 @@ func TestSaveThenLoadRoundTrips(t *testing.T) {
 		ReducedMotion:         true,
 		MinimizeToTrayOnClose: true,
 		Zoom:                  110,
+		MCPEnabled:            true,
+		MCPPort:               38420,
 	}
 
 	if err := store.Save(want); err != nil {

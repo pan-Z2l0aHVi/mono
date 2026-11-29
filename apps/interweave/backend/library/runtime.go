@@ -292,6 +292,9 @@ func (r *Runtime) Core() *core.Library { return r.core }
 // SyncManager 返回同步文件夹实时监听管理器，供 Wails 外观层驱动动态增删启停。
 func (r *Runtime) SyncManager() *syncwatch.Manager { return r.syncManager }
 
+// DBMaxOpenConns 返回底层 SQLite 连接池上限，供 MCP 服务按比例限制并发读。
+func (r *Runtime) DBMaxOpenConns() int { return r.db.MaxOpenConns() }
+
 // MediaHandler 返回挂接在 AssetServer 上的媒体路由处理器。
 func (r *Runtime) MediaHandler() *media.Handler { return r.media }
 

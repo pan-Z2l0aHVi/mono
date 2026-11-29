@@ -3,7 +3,9 @@
 import '@greypan/web-ui'
 
 import type {
+  WebUiCollapse,
   WebUiDialog,
+  WebUiInputNumber,
   WebUiRadio,
   WebUiSegmented,
   WebUiSelect,
@@ -16,9 +18,26 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref } from 'vue'
 
 import { applyLocale } from '@/i18n'
+import type * as LibraryModule from '@/services/library'
 import { useSettingsStore } from '@/stores/settings'
 
 import SettingsDialog from '../SettingsDialog.vue'
+
+const writeClipboardText = vi.hoisted(() => vi.fn<(text: string) => Promise<void>>(async () => {}))
+
+vi.mock('@/services/library', async importOriginal => {
+  const actual = await importOriginal<typeof LibraryModule>()
+  return {
+    ...actual,
+    createLibraryRuntime: () => ({
+      ...actual.createLibraryRuntime(),
+      system: {
+        ...actual.createLibraryRuntime().system,
+        writeClipboardText
+      }
+    })
+  }
+})
 
 function mountDialog(onUpdateOpen: (value: boolean) => void) {
   const host = document.createElement('div')
@@ -89,9 +108,22 @@ function selectTrigger(segmented: WebUiSegmented, value: string) {
 describe('SettingsDialog', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+    writeClipboardText.mockReset()
+    writeClipboardText.mockResolvedValue()
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      media: '',
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false
+    }))
   })
 
   afterEach(async () => {
+    vi.unstubAllGlobals()
     await applyLocale('zh-CN')
   })
 
@@ -163,8 +195,10 @@ describe('SettingsDialog', () => {
     }
   })
 
-  it('默认落在通用分区，启用 MCP 服务 switch 是 disabled 的占位并附带说明 tooltip', async () => {
+  it('默认落在通用分区，MCP 详细设置折叠在 web-ui-collapse 中，仅开启开关后展开', async () => {
     const mounted = mountDialog(() => {})
+    const settings = useSettingsStore()
+    const setMCPEnabled = vi.spyOn(settings, 'setMCPEnabled').mockResolvedValue()
 
     try {
       await nextTick()
@@ -173,18 +207,109 @@ describe('SettingsDialog', () => {
       expect(general.value).toBe('general')
       expect(triggerValues(general)).toEqual(['general', 'appearance', 'library'])
 
-      const toggle = mounted.host.querySelector<WebUiSwitch>('web-ui-switch[aria-label="启用 MCP 服务（即将推出）"]')
-      expect(toggle).toBeTruthy()
-      expect(toggle?.disabled).toBe(true)
+      const toggle = mounted.host.querySelector<WebUiSwitch>('web-ui-switch[aria-label="启用 MCP 服务"]')
+      if (!toggle) throw new Error('启用 MCP 服务开关未渲染')
+      expect(toggle.disabled).toBe(false)
+      expect(toggle.checked).toBe(false)
       expect(mounted.host.textContent).toContain('启用 MCP 服务')
-      expect(mounted.host.textContent).toContain('即将推出')
       expect(mounted.host.textContent).not.toContain('开发者选项')
-      // disabled 的 switch 不该带着 checked 一起出现，那会读成「已开启但不可用」。
-      expect(toggle?.checked).toBe(false)
+
+      const collapse = mounted.host.querySelector<WebUiCollapse>('web-ui-collapse')
+      if (!collapse) throw new Error('MCP 折叠面板未渲染')
+      expect(collapse.open).toBe(false)
+      expect(collapse.querySelector('web-ui-input-number[aria-label="MCP 端口"]')).toBeTruthy()
 
       const tooltip = mounted.host.querySelector<WebUiTooltip>('web-ui-tooltip')
       expect(tooltip?.content).toBe('允许外部 AI 客户端通过本地 MCP 协议连接本 APP。仅建议在受信任的环境开启')
       expect(buttonByLabel(mounted.host, '启用 MCP 服务说明')).toBeTruthy()
+
+      toggle.checked = true
+      toggle.dispatchEvent(new Event('change', { bubbles: true, composed: true }))
+      expect(setMCPEnabled).toHaveBeenCalledWith(true)
+
+      settings.applySnapshot({ ...settings.snapshot, mcpEnabled: true })
+      await nextTick()
+      expect(collapse.open).toBe(true)
+    } finally {
+      mounted.close()
+    }
+  })
+
+  it('MCP 端口使用 web-ui-input-number 经 change 提交到 store，并在校验失败时回落到持久化端口', async () => {
+    const mounted = mountDialog(() => {})
+    const settings = useSettingsStore()
+    settings.applySnapshot({ ...settings.snapshot, mcpEnabled: true })
+    const setMCPPort = vi.spyOn(settings, 'setMCPPort').mockResolvedValue()
+
+    try {
+      await nextTick()
+
+      const input = mounted.host.querySelector<WebUiInputNumber>('web-ui-input-number[aria-label="MCP 端口"]')
+      if (!input) throw new Error('MCP 端口数字输入框未渲染')
+      expect(input.value).toBe(38416)
+      expect(input.min).toBe(1024)
+      expect(input.max).toBe(65535)
+      expect(input.step).toBe(1)
+
+      input.value = 39000
+      input.dispatchEvent(new Event('change', { bubbles: true, composed: true }))
+      await Promise.resolve()
+      await nextTick()
+
+      expect(setMCPPort).toHaveBeenCalledWith(39000)
+      // mock 未改写 snapshot.mcpPort，提交后数字输入应回落到 store 的真实端口 38416。
+      expect(input.value).toBe(38416)
+    } finally {
+      mounted.close()
+    }
+  })
+
+  it('MCP 运行中时展示 127.0.0.1 端点地址并支持一键复制', async () => {
+    const mounted = mountDialog(() => {})
+    const settings = useSettingsStore()
+    settings.applyMCPStatus({
+      state: 'running',
+      listenAddr: '127.0.0.1:38416',
+      desiredPort: 38416,
+      lastError: '',
+      updatedAt: '2026-11-29T00:00:00Z'
+    })
+
+    try {
+      await nextTick()
+
+      expect(mounted.host.textContent).toContain('运行中')
+      expect(mounted.host.textContent).toContain('http://127.0.0.1:38416/mcp')
+
+      buttonByLabel(mounted.host, '复制 MCP 服务地址').click()
+      await nextTick()
+      expect(writeClipboardText).toHaveBeenCalledWith('http://127.0.0.1:38416/mcp')
+    } finally {
+      mounted.close()
+    }
+  })
+
+  it('MCP 启动失败时展示错误信息与重试按钮', async () => {
+    const mounted = mountDialog(() => {})
+    const settings = useSettingsStore()
+    const retryMCP = vi.spyOn(settings, 'retryMCP').mockResolvedValue()
+    settings.applyMCPStatus({
+      state: 'error',
+      listenAddr: '',
+      desiredPort: 38416,
+      lastError: '端口 38416 已被占用',
+      updatedAt: '2026-11-29T00:00:00Z'
+    })
+
+    try {
+      await nextTick()
+
+      expect(mounted.host.textContent).toContain('启动失败')
+      expect(mounted.host.textContent).toContain('端口 38416 已被占用')
+
+      buttonByLabel(mounted.host, '重试启动 MCP 服务').click()
+      await nextTick()
+      expect(retryMCP).toHaveBeenCalledTimes(1)
     } finally {
       mounted.close()
     }
@@ -214,7 +339,7 @@ describe('SettingsDialog', () => {
 
   // 持久化归 Go：这里只验证「change 到达后调了 store 的方法」，落盘与重启保持由
   // backend/settings 的 Go 测试覆盖。
-  it('削弱动画效果开关经 change 回写到 store', async () => {
+  it('减少动画开关经 change 回写到 store', async () => {
     const mounted = mountDialog(() => {})
     const settings = useSettingsStore()
     const setReducedMotion = vi.spyOn(settings, 'setReducedMotion').mockResolvedValue()
@@ -223,8 +348,8 @@ describe('SettingsDialog', () => {
       await nextTick()
       selectTrigger(segmentedByLabel(mounted.host, '设置分区'), 'appearance')
       await nextTick()
-      const toggle = mounted.host.querySelector<WebUiSwitch>('web-ui-switch[aria-label="削弱动画效果"]')
-      if (!toggle) throw new Error('削弱动画效果开关未渲染')
+      const toggle = mounted.host.querySelector<WebUiSwitch>('web-ui-switch[aria-label="减少动画"]')
+      if (!toggle) throw new Error('减少动画开关未渲染')
       expect(toggle.checked).toBe(false)
       toggle.checked = true
       toggle.dispatchEvent(new Event('change', { bubbles: true, composed: true }))
@@ -360,7 +485,8 @@ describe('SettingsDialog', () => {
       await nextTick()
       const dialog = dialogElement(mounted.host)
       const generalTab = dialog.querySelector(':scope > div:not([slot]) > div')
-      const firstRow = generalTab?.firstElementChild
+      expect(generalTab?.firstElementChild?.textContent?.trim()).toBe('通用')
+      const firstRow = generalTab?.querySelector(':scope > div')
       expect(firstRow?.textContent).toContain('界面语言')
 
       const select = firstRow?.querySelector<WebUiSelect>('web-ui-select[aria-label="界面语言"]')
@@ -395,6 +521,10 @@ describe('SettingsDialog', () => {
 
       expect(dialogElement(mounted.host).getAttribute('aria-dialog-label')).toBe('Settings')
       expect(mounted.host.querySelector('h2')?.textContent).toBe('Settings')
+      expect(mounted.host.textContent).toContain('Enable MCP Server')
+      expect(mounted.host.textContent).toContain('Status')
+      expect(mounted.host.textContent).toContain('Port')
+      expect(mounted.host.textContent).toContain('Stopped')
 
       const select = mounted.host.querySelector<WebUiSelect>('web-ui-select[aria-label="Interface Language"]')
       if (!select) throw new Error('Interface language select 未渲染')
@@ -414,7 +544,7 @@ describe('SettingsDialog', () => {
       await nextTick()
       const empty = mounted.host.querySelector('web-ui-empty')
       expect(empty?.getAttribute('title')).toBe('尚未添加同步文件夹')
-      expect(empty?.getAttribute('description')).toContain('点击「添加文件夹」')
+      expect(empty?.getAttribute('description')).toContain('点击左下角「+」')
       expect(buttonByLabel(mounted.host, '添加同步文件夹')).toBeTruthy()
     } finally {
       mounted.close()

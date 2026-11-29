@@ -21,13 +21,14 @@ type Queryer interface {
 
 // 为本地单库写入维持可预测的一致性边界。
 type DB struct {
-	db        *sql.DB
-	writeMu   sync.Mutex
-	jobsMu    sync.Mutex
-	jobs      map[string]func(context.Context)
-	jobWake   chan struct{}
-	jobCancel context.CancelFunc
-	jobDone   chan struct{}
+	db           *sql.DB
+	maxOpenConns int
+	writeMu      sync.Mutex
+	jobsMu       sync.Mutex
+	jobs         map[string]func(context.Context)
+	jobWake      chan struct{}
+	jobCancel    context.CancelFunc
+	jobDone      chan struct{}
 }
 
 // 以本地优先的可靠性配置打开资源库。
@@ -49,7 +50,7 @@ func Open(dsn string) (*DB, error) {
 		return nil, fmt.Errorf("failed to execute %q: %w", "PRAGMA journal_mode = WAL;", err)
 	}
 
-	sdb := &DB{db: db, jobs: make(map[string]func(context.Context)), jobWake: make(chan struct{}, 1), jobDone: make(chan struct{})}
+	sdb := &DB{db: db, maxOpenConns: maxConns, jobs: make(map[string]func(context.Context)), jobWake: make(chan struct{}, 1), jobDone: make(chan struct{})}
 	if err := sdb.initSchema(); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("failed to initialize schema: %w", err)
@@ -214,6 +215,11 @@ func (d *DB) WithTx(ctx context.Context, fn func(tx *sql.Tx) error) error {
 // 只向同一后端边界内暴露只读查询所需的连接。
 func (d *DB) SqlDB() *sql.DB {
 	return d.db
+}
+
+// MaxOpenConns 返回连接池上限，供上层计算受控并发度（如 MCP 并发信号量）。
+func (d *DB) MaxOpenConns() int {
+	return d.maxOpenConns
 }
 
 // ScheduleBackground coalesces work by key; pending jobs are discarded on database close.

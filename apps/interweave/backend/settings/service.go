@@ -23,6 +23,8 @@ type SettingsPatch struct {
 	ReducedMotion         *bool       `json:"reducedMotion"`
 	MinimizeToTrayOnClose *bool       `json:"minimizeToTrayOnClose"`
 	Zoom                  *int        `json:"zoom"`
+	MCPEnabled            *bool       `json:"mcpEnabled"`
+	MCPPort               *int        `json:"mcpPort"`
 }
 
 // Snapshot 是发给前端的全量设置视图：用户选项加上渲染所需的派生事实。
@@ -36,6 +38,9 @@ type Snapshot struct {
 	MinimizeToTrayOnClose bool           `json:"minimizeToTrayOnClose"`
 	// Zoom 是界面缩放百分比，取值来自 ZoomPresets。
 	Zoom int `json:"zoom"`
+	// MCPEnabled 与 MCPPort 是 MCP 服务的持久化配置（运行态由 GetMCPStatus 独立暴露）。
+	MCPEnabled bool `json:"mcpEnabled"`
+	MCPPort    int  `json:"mcpPort"`
 	// Warnings 是启动期累积、尚未送达界面的一次性提示（设置文件损坏、字段被修正等）。
 	// 首帧之后产生的警告走 SettingsChanged 事件，不在这里重复。
 	Warnings    []string       `json:"warnings"`
@@ -62,6 +67,10 @@ type Service struct {
 	nextID         uint
 	// emit 是事件出口，晚绑定：main.go 在 window 就绪后接线。
 	emit func(Snapshot)
+	// mcpStatusProvider 与 mcpRetry 由 main.go 注入，用于在 ADR-0008 allowlist 内
+	// 只读查询 MCP 运行态与触发端口冲突重试，不反向导入 backend/mcp。
+	mcpStatusProvider MCPStatusProvider
+	mcpRetry          MCPRetryFunc
 }
 
 // NewService 用已加载的设置组装外观。pending 是启动期累积的一次性警告。
@@ -86,6 +95,50 @@ func (s *Service) SetEmitter(emit func(Snapshot)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.emit = emit
+}
+
+// SetMCPStatusProvider 注入 MCP 运行态只读查询闭包，由 main.go 装配。
+//
+//wails:ignore
+func (s *Service) SetMCPStatusProvider(provider MCPStatusProvider) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.mcpStatusProvider = provider
+}
+
+// SetMCPRetry 注入 MCP 端口冲突后的显式重试闭包，由 main.go 装配。
+//
+//wails:ignore
+func (s *Service) SetMCPRetry(retry MCPRetryFunc) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.mcpRetry = retry
+}
+
+// GetMCPStatus 返回本机 MCP 服务的实时运行态快照（不混入持久化 Snapshot）。
+func (s *Service) GetMCPStatus(ctx context.Context) MCPStatus {
+	s.mu.Lock()
+	provider := s.mcpStatusProvider
+	desiredPort := s.settings.MCPPort
+	s.mu.Unlock()
+	if provider == nil {
+		return DefaultMCPStatus(desiredPort)
+	}
+	status := provider()
+	if status.State == "" {
+		status.State = MCPStateStopped
+	}
+	return status
+}
+
+// RetryMCP 在用户释放冲突端口后显式触发一次 MCP 协调重试。
+func (s *Service) RetryMCP(ctx context.Context) {
+	s.mu.Lock()
+	retry := s.mcpRetry
+	s.mu.Unlock()
+	if retry != nil {
+		retry()
+	}
 }
 
 // OnChange 登记变更监听；返回注销函数。监听在保存成功后同步调用，
@@ -115,6 +168,14 @@ func (s *Service) GetSettings(ctx context.Context) Snapshot {
 // UpdateSettings 按 patch 合并当前设置，校验后落盘；保存成功才算生效。
 // 保存失败时内存状态回滚到保存前的值，并把原因返回给调用方。
 func (s *Service) UpdateSettings(ctx context.Context, patch SettingsPatch) (Snapshot, error) {
+	// API 层严格校验端口范围：非法值（含 0 与特权端口）直接拒绝，不落盘、不静默回退。
+	if patch.MCPPort != nil && !IsValidMCPPort(*patch.MCPPort) {
+		s.mu.Lock()
+		resolved := s.resolvedLocale
+		snapshot := s.snapshotLocked(false)
+		s.mu.Unlock()
+		return snapshot, i18n.Errorf(resolved, i18n.KeySettingsErrInvalidMCPPort, *patch.MCPPort)
+	}
 	return s.update(func(current Settings) Settings {
 		if patch.Locale != nil {
 			current.Locale = *patch.Locale
@@ -133,6 +194,12 @@ func (s *Service) UpdateSettings(ctx context.Context, patch SettingsPatch) (Snap
 		}
 		if patch.Zoom != nil {
 			current.Zoom = *patch.Zoom
+		}
+		if patch.MCPEnabled != nil {
+			current.MCPEnabled = *patch.MCPEnabled
+		}
+		if patch.MCPPort != nil {
+			current.MCPPort = *patch.MCPPort
 		}
 		return current
 	})
@@ -193,6 +260,15 @@ func (s *Service) MinimizeToTrayOnCloseEnabled() bool {
 	return s.settings.MinimizeToTrayOnClose
 }
 
+// CurrentSettings 返回当前持久化设置副本而不消费启动期一次性警告，供后端只读消费者使用。
+//
+//wails:ignore
+func (s *Service) CurrentSettings() Settings {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.settings
+}
+
 // ResolvedLocale 返回当前生效语种，供原生菜单、托盘、更新器与后端错误边界读取。
 //
 //wails:ignore
@@ -248,6 +324,8 @@ func (s *Service) snapshotLocked(consumeWarnings bool) Snapshot {
 		ReducedMotion:         s.settings.ReducedMotion,
 		MinimizeToTrayOnClose: s.settings.MinimizeToTrayOnClose,
 		Zoom:                  s.settings.Zoom,
+		MCPEnabled:            s.settings.MCPEnabled,
+		MCPPort:               s.settings.MCPPort,
 		Warnings:              warnings,
 		Presets:               AccentPresetsForLocale(resolved),
 		Appearances:           []Appearance{AppearanceLight, AppearanceDark, AppearanceSystem},

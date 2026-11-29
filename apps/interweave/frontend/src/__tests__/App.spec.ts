@@ -98,7 +98,16 @@ function mountApp(host: HTMLElement, snapshot: Snapshot) {
     isAvailable: true,
     get: async () => snapshot,
     update: async () => snapshot,
-    onChanged: () => () => {}
+    onChanged: () => () => {},
+    getMCPStatus: async () => ({
+      state: 'stopped',
+      listenAddr: '',
+      desiredPort: snapshot.mcpPort,
+      lastError: '',
+      updatedAt: ''
+    }),
+    retryMCP: async () => {},
+    onMCPStatusChanged: () => () => {}
   }
   const app = createApp(App)
   app.use(createPinia())

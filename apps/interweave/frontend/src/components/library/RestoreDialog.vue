@@ -281,7 +281,6 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
             <div
               v-if="scanning && scanProgress?.currentDirectory"
               class="truncate text-xs text-(--wui-color-text-secondary)"
-              :title="scanProgress.currentDirectory"
             >
               正在检查 {{ scanProgress.currentDirectory }}
             </div>

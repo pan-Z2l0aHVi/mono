@@ -2,7 +2,6 @@
 import { copyToClipboard } from '@greypan/browser-kit'
 import type { WebUiDrawer, WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
 import {
-  akarIconsCircleCheck,
   akarIconsPlay,
   codiconEye,
   lucideCopy,
@@ -17,7 +16,7 @@ import { useEditorFocusRestore } from '@/composables/useEditorFocusRestore'
 import { useLingering } from '@/composables/useLingering'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 
-import PressDrawIcon from '../PressDrawIcon.vue'
+import CopyIconButton from '../CopyIconButton.vue'
 
 import { arrowUpRight } from './icons'
 import {
@@ -333,34 +332,19 @@ onScopeDispose(() => clearTimeout(copiedRevertTimer))
               :class="{ 'text-(--wui-color-accent)! underline': itemSource.type === 'url' }"
               >{{ itemSource.location }}</small
             >
-            <web-ui-tooltip
+            <CopyIconButton
               v-if="itemSource.location"
               class="justify-self-end"
-              :content="copiedLocation === itemSource.location ? '已复制' : '复制路径'"
-            >
-              <web-ui-button
-                class="detail-copy"
-                icon
-                variant="ghost"
-                size="24"
-                :aria-label="
-                  copiedLocation === itemSource.location
-                    ? `已复制 ${itemSource.location}`
-                    : `复制 ${itemSource.location}`
-                "
-                @click="copyLocation(itemSource.location)"
-              >
-                <PressDrawIcon>
-                  <web-ui-icon
-                    v-if="copiedLocation === itemSource.location"
-                    :icon="akarIconsCircleCheck"
-                    :size="15"
-                    class="text-(--wui-color-success)"
-                  />
-                  <web-ui-icon v-else :icon="lucideCopy" :size="15" />
-                </PressDrawIcon>
-              </web-ui-button>
-            </web-ui-tooltip>
+              button-class="detail-copy"
+              :copied="copiedLocation === itemSource.location"
+              :tooltip="copiedLocation === itemSource.location ? '已复制' : '复制路径'"
+              :label="
+                copiedLocation === itemSource.location ? `已复制 ${itemSource.location}` : `复制 ${itemSource.location}`
+              "
+              :icon-size="15"
+              :portal="false"
+              @copy="copyLocation(itemSource.location)"
+            />
           </div>
         </div>
         <p class="detail-caption mx-3.5 mt-4 mb-1.5 text-xs text-[#777780]">详细信息</p>

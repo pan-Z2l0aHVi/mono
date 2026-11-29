@@ -20,6 +20,11 @@ void settings.load(settingsRuntime)
 const stopSettingsChanges = settingsRuntime.onChanged(snapshot => settings.applySnapshot(snapshot))
 onScopeDispose(stopSettingsChanges)
 
+// 内嵌 MCP 服务的运行态同样由 Go 推送：启动拉一次当前态，之后订阅 mcp:status-changed。
+void settings.loadMCPStatus(settingsRuntime)
+const stopMCPStatusChanges = settingsRuntime.onMCPStatusChanged(status => settings.applyMCPStatus(status))
+onScopeDispose(stopMCPStatusChanges)
+
 // 跟随 Go 下发的生效语种加载并提交 catalog、同步 document.documentElement.lang。
 // 启动期等首个快照到达并完成对应 catalog 提交后，启动层才退场，避免首屏先闪中文再切英文。
 watch(

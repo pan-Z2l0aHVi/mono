@@ -10,6 +10,8 @@ export {
     AccentPreset,
     Appearance,
     Locale,
+    MCPState,
+    MCPStatus,
     ResolvedLocale,
     SettingsPatch,
     Snapshot,
