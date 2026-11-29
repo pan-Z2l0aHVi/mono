@@ -94,3 +94,20 @@ func TestTranslate(t *testing.T) {
 		t.Fatalf("Tf(En, KeyAppDescription) = %q", got)
 	}
 }
+
+func TestAppleLanguageOverride(t *testing.T) {
+	cases := []struct {
+		pref Preference
+		want string
+	}{
+		{PreferenceSystem, ""},
+		{PreferenceZhCN, "zh-Hans"},
+		{PreferenceEn, "en"},
+		{Preference("unknown"), ""},
+	}
+	for _, tc := range cases {
+		if got := appleLanguageOverride(tc.pref); got != tc.want {
+			t.Errorf("appleLanguageOverride(%q) = %q, want %q", tc.pref, got, tc.want)
+		}
+	}
+}

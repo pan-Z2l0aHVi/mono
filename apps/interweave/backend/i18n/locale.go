@@ -121,3 +121,22 @@ func parseAppleLanguagesOutput(raw string) string {
 	}
 	return ""
 }
+
+// appleLanguageOverride 返回应写入 macOS 应用域 AppleLanguages 的语言代码；
+// 跟随系统时返回空串，表示移除应用级覆盖。
+func appleLanguageOverride(pref Preference) string {
+	switch pref {
+	case PreferenceZhCN:
+		return "zh-Hans"
+	case PreferenceEn:
+		return "en"
+	default:
+		return ""
+	}
+}
+
+// SyncPlatformAppLocale 将语言偏好同步到宿主平台的原生框架本地化配置（macOS 下为应用域 AppleLanguages），
+// 应在创建原生应用/菜单前与语言偏好变更时调用。
+func SyncPlatformAppLocale(pref Preference) {
+	syncPlatformAppLocale(pref)
+}

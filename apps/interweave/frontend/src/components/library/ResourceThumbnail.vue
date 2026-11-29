@@ -230,7 +230,7 @@ function handleMediaError() {
       />
       <web-ui-icon
         v-if="showFallback"
-        :icon="detail && unavailable ? unavailableResourceIcon(kind, source) : resourceIcon(kind)"
+        :icon="unavailable || source?.available === false ? unavailableResourceIcon(kind, source) : resourceIcon(kind)"
         :size="detail ? 32 : 20"
         :class="showLoadingSpinner ? 'opacity-25 brightness-110 dark:brightness-75' : mediaFailed ? 'opacity-60' : ''"
       />

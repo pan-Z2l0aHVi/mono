@@ -489,7 +489,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           title="无法读取这个文件"
           :description="state.error"
         >
-          <web-ui-icon slot="icon" :icon="resourceIcon(resource.kind)" :size="40" />
+          <web-ui-icon slot="icon" :icon="unavailableResourceIcon(resource.kind, session.source.value)" :size="40" />
         </web-ui-empty>
         <template v-else>
           <div

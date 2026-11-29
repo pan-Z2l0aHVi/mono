@@ -303,7 +303,13 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
       <web-ui-icon slot="prefix" :icon="akarIconsCircleCheck" />确认找回
     </web-ui-button>
   </web-ui-dialog>
-  <web-ui-dialog :open="scanChoiceOpen" controlled no-backdrop-close @open-change="scanChoiceOpen = $event.detail.open">
+  <web-ui-dialog
+    :open="scanChoiceOpen"
+    controlled
+    no-backdrop-close
+    class="[--wui-dialog-desc-focus-padding:20px]"
+    @open-change="scanChoiceOpen = $event.detail.open"
+  >
     <span slot="header">扫描范围</span>
     <p class="m-0">
       {{ scanScopeDescription
