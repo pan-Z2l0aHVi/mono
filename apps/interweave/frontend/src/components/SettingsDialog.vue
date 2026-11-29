@@ -179,7 +179,7 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
               <span class="text-sm text-(--wui-color-text)">启用 MCP 服务</span>
               <web-ui-tooltip portal content="允许外部 AI 客户端通过本地 MCP 协议连接本 APP。仅建议在受信任的环境开启">
                 <web-ui-button icon variant="ghost" size="22" aria-label="启用 MCP 服务说明">
-                  <web-ui-icon :icon="lucideInfo" :size="14" />
+                  <web-ui-icon :icon="lucideInfo" :size="14" class="text-(--wui-color-text-tertiary,#a0a0a6)" />
                 </web-ui-button>
               </web-ui-tooltip>
             </div>

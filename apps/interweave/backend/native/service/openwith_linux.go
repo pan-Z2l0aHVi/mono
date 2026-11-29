@@ -54,3 +54,12 @@ func defaultDesktopID(ctx context.Context, target string, isURL bool) (string, e
 	}
 	return desktopID, nil
 }
+
+// 应用图标读取依赖平台的图标 API，Linux 侧尚未实现：前端回落抽象图标。
+func defaultOpenWithIcon(_ context.Context, _ string, _ bool) (string, error) {
+	return "", fmt.Errorf("application icons are not supported on linux")
+}
+
+func fileManagerIcon(_ context.Context) (string, error) {
+	return "", fmt.Errorf("file manager icon is not supported on linux")
+}

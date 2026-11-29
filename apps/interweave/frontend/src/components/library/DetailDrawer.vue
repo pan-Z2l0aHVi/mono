@@ -41,6 +41,10 @@ const props = defineProps<{
   editorRef: NameEditorRef
   replacingSourceIds: string[]
   resolveDefaultOpenWith: (resource: ResourceView) => Promise<string>
+  /** 「打开方式」菜单项的真实应用图标（PNG data URL）；null 时回落抽象图标。 */
+  resolveDefaultOpenWithIcon: (resource: ResourceView) => Promise<string | null>
+  /** 系统文件管理器的真实图标（PNG data URL）；null 时回落抽象图标。 */
+  fileManagerIconUrl: string | null
 }>()
 const defaultOpenWithAppLabel = computed(() => '系统默认应用')
 
@@ -78,6 +82,7 @@ useEditorFocusRestore(() => (editingTitle.value ? DRAWER_TITLE_EDITOR_KEY : null
  * 名字只影响文案，查不到时回落通用文案，打开动作仍由父级交给系统默认关联。
  */
 const defaultOpenWithName = ref('')
+const defaultOpenWithIconUrl = ref<string | null>(null)
 let defaultOpenWithRequest = 0
 
 watch(
@@ -87,9 +92,14 @@ watch(
     const resource = props.resource
     if (!open || !resource) return
     defaultOpenWithName.value = ''
+    defaultOpenWithIconUrl.value = null
     void props.resolveDefaultOpenWith(resource).then(name => {
       if (request !== defaultOpenWithRequest) return
       defaultOpenWithName.value = name
+    })
+    void props.resolveDefaultOpenWithIcon(resource).then(icon => {
+      if (request !== defaultOpenWithRequest) return
+      defaultOpenWithIconUrl.value = icon
     })
   },
   { immediate: true }
@@ -231,7 +241,7 @@ onScopeDispose(() => clearTimeout(copiedRevertTimer))
                   :icon="
                     renderedResource.kind === 'audio' || renderedResource.kind === 'video' ? akarIconsPlay : codiconEye
                   "
-                  :size="renderedResource.kind === 'audio' || renderedResource.kind === 'video' ? 19 : 22"
+                  :size="renderedResource.kind === 'audio' || renderedResource.kind === 'video' ? 19 : 25"
                 />
               </span>
               <span>预览</span>
@@ -243,12 +253,23 @@ onScopeDispose(() => clearTimeout(copiedRevertTimer))
                 class="detail-quick-button grid h-16 w-full flex-1 cursor-pointer box-border content-center justify-items-center gap-[3px] rounded-[18px] border-0 bg-(--wui-color-surface,#fff) p-2 text-(--wui-color-accent) [font:inherit] disabled:cursor-default disabled:opacity-40 enabled:hover:bg-[color-mix(in_srgb,var(--wui-color-text,#1c1c1e)_5%,var(--wui-color-surface,#fff))] enabled:active:bg-[color-mix(in_srgb,var(--wui-color-text,#1c1c1e)_10%,var(--wui-color-surface,#fff))]"
               >
                 <span class="grid size-[22px] place-items-center" aria-hidden="true">
-                  <web-ui-icon :icon="arrowUpRight" :size="22" />
+                  <web-ui-icon :icon="arrowUpRight" :size="17" />
                 </span>
                 <span>打开</span>
               </button>
               <web-ui-dropdown-item @click="emit('openDefault', renderedResource)">
-                <web-ui-icon slot="prefix" :icon="lucideExternalLink" :size="14" />{{
+                <img
+                  v-if="defaultOpenWithIconUrl"
+                  slot="prefix"
+                  :src="defaultOpenWithIconUrl"
+                  alt=""
+                  width="18"
+                  height="18"
+                  style="width: 18px; height: 18px"
+                  class="shrink-0 rounded object-contain [-webkit-user-drag:none]"
+                  draggable="false"
+                />
+                <web-ui-icon v-else slot="prefix" :icon="lucideExternalLink" :size="14" />{{
                   defaultOpenWithName || defaultOpenWithAppLabel
                 }}
               </web-ui-dropdown-item>
@@ -256,7 +277,18 @@ onScopeDispose(() => clearTimeout(copiedRevertTimer))
                 v-if="availableFileSource(renderedResource)"
                 @click="emit('showInFileManager', availableFileSource(renderedResource)!)"
               >
-                <web-ui-icon slot="prefix" :icon="fileManagerIcon()" :size="14" />{{ fileManagerLabel() }}
+                <img
+                  v-if="fileManagerIconUrl"
+                  slot="prefix"
+                  :src="fileManagerIconUrl"
+                  alt=""
+                  width="18"
+                  height="18"
+                  style="width: 18px; height: 18px"
+                  class="shrink-0 rounded object-contain [-webkit-user-drag:none]"
+                  draggable="false"
+                />
+                <web-ui-icon v-else slot="prefix" :icon="fileManagerIcon()" :size="14" />{{ fileManagerLabel() }}
               </web-ui-dropdown-item>
             </web-ui-dropdown>
             <button
@@ -382,13 +414,13 @@ onScopeDispose(() => clearTimeout(copiedRevertTimer))
         </div>
         <p class="detail-caption mx-3.5 mt-4 mb-1.5 text-xs text-[#777780]">备注</p>
         <web-ui-textarea
-          class="mb-3 rounded-[18px] bg-(--wui-color-surface,#fff) caret-(--detail-accent) [--wui-shadow-glass:0_0_0_transparent] [--wui-color-accent:transparent] [--wui-color-focus-ring:transparent] [--wui-color-glass-ring:transparent] [--wui-color-glass-ring-shade:transparent] [--wui-color-glass-ring-sheen:transparent] [--wui-color-glass-highlight:transparent]"
+          class="mb-3 rounded-[18px] bg-(--wui-color-surface,#fff) caret-(--detail-accent) [--wui-space-3:15px] [--wui-shadow-glass:0_0_0_transparent] [--wui-color-accent:transparent] [--wui-color-focus-ring:transparent] [--wui-color-glass-ring:transparent] [--wui-color-glass-ring-shade:transparent] [--wui-color-glass-ring-sheen:transparent] [--wui-color-glass-highlight:transparent]"
           borderless
           :value="renderedResource.note"
           :rows="2"
           autosize
           full
-          placeholder="暂无备注"
+          placeholder="添加备注"
           aria-label="备注"
           @input="handleNoteInput($event)"
           @change="handleNoteChange($event)"

@@ -112,7 +112,9 @@ function mountList(resources: ResourceView[], activeResourceId: string | null) {
         loading: false,
         runtimeAvailable: true,
         emptyDescription: '',
-        resolveDefaultOpenWith: () => Promise.resolve('')
+        resolveDefaultOpenWith: () => Promise.resolve(''),
+        resolveDefaultOpenWithIcon: () => Promise.resolve(null),
+        fileManagerIconUrl: null
       })
   })
   apps.push(app)
@@ -154,6 +156,8 @@ function mountReactiveList(
         runtimeAvailable: true,
         emptyDescription: '',
         resolveDefaultOpenWith: () => Promise.resolve(''),
+        resolveDefaultOpenWithIcon: () => Promise.resolve(null),
+        fileManagerIconUrl: null,
         onRenameChange
       })
   })

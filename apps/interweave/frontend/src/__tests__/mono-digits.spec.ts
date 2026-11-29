@@ -164,7 +164,9 @@ describe('全局等宽数字字体（mono-digits）', () => {
         editingNameKey: null,
         editorRef: () => () => {},
         replacingSourceIds: [],
-        resolveDefaultOpenWith: () => Promise.resolve('')
+        resolveDefaultOpenWith: () => Promise.resolve(''),
+        resolveDefaultOpenWithIcon: () => Promise.resolve(null),
+        fileManagerIconUrl: null
       })
     )
     await nextTick()

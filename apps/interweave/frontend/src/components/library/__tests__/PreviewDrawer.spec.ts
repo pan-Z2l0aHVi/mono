@@ -11,6 +11,7 @@ import PreviewDrawer from '../PreviewDrawer.vue'
 
 interface MountOptions {
   open?: boolean
+  mobile?: boolean
   onRecover?: (source: ResourceSourceView) => void
 }
 
@@ -66,7 +67,7 @@ async function mountDrawer(initial: ResourceView | null, options: MountOptions =
         h(PreviewDrawer, {
           open: open.value,
           resource: current.value,
-          mobile: false,
+          mobile: options.mobile ?? false,
           openExternal: async () => {},
           onRecover: options.onRecover
         })
@@ -189,6 +190,7 @@ describe('PreviewDrawer', () => {
 
     const video = await mountDrawer(resourceOf(fileSource({ location: '/tmp/a.mp4' }), ResourceKind.ResourceKindVideo))
     expect(video.host.querySelector('video')?.hasAttribute('controls')).toBe(true)
+    expect(video.host.querySelector('video')?.getAttribute('controlslist')).toBe('nodownload')
 
     const audio = await mountDrawer(resourceOf(fileSource({ location: '/tmp/a.mp3' }), ResourceKind.ResourceKindAudio))
     audio.host.querySelector('audio')?.dispatchEvent(new Event('error'))
@@ -212,6 +214,24 @@ describe('PreviewDrawer', () => {
     expect(frame?.getAttribute('sandbox')).toBe(
       'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox'
     )
+    // 外跳按钮与图像控制组共用放置逻辑：玻璃按钮（默认 variant）浮在右下角。
+    const linkControls = url.host.querySelector<HTMLElement>('[data-preview-link]')
+    expect(linkControls?.className).toContain('right-4')
+    expect(linkControls?.querySelector('web-ui-button')?.getAttribute('variant') ?? 'glass').toBe('glass')
+  })
+
+  it('移动端网页预览的外跳按钮改为水平居中', async () => {
+    const url = await mountDrawer(
+      resourceOf(
+        fileSource({ id: 'source-url', type: 'url', location: 'https://example.com/x', mediaUrl: null }),
+        ResourceKind.ResourceKindWeb
+      ),
+      { mobile: true }
+    )
+    const linkControls = url.host.querySelector<HTMLElement>('[data-preview-link]')
+    expect(linkControls?.className).toContain('left-1/2')
+    expect(linkControls?.className).toContain('-translate-x-1/2')
+    expect(linkControls?.className).not.toContain('right-4')
   })
 
   it('预览未打开时不挂载媒体节点与 iframe', async () => {

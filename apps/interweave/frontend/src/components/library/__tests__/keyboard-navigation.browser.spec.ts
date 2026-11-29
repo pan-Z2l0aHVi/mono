@@ -136,6 +136,8 @@ describe('Interweave 纯键盘全路径交互（真实浏览器）', () => {
             runtimeAvailable: true,
             emptyDescription: '',
             resolveDefaultOpenWith: () => Promise.resolve('预览'),
+            resolveDefaultOpenWithIcon: () => Promise.resolve(null),
+            fileManagerIconUrl: null,
             onActivate: (r: ResourceView) => {
               activeId.value = r.id
             },
@@ -300,6 +302,8 @@ describe('Interweave 纯键盘全路径交互（真实浏览器）', () => {
           editorRef,
           replacingSourceIds: [],
           resolveDefaultOpenWith: () => Promise.resolve('预览'),
+          resolveDefaultOpenWithIcon: () => Promise.resolve(null),
+          fileManagerIconUrl: null,
           onStartRename: () => {
             editingNameKey.value = DRAWER_TITLE_EDITOR_KEY
             void nextTick(async () => {

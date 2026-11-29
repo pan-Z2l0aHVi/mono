@@ -31,6 +31,8 @@ describe('资源详情抽屉', () => {
           editorRef: () => () => {},
           replacingSourceIds: [],
           resolveDefaultOpenWith: async () => '',
+          resolveDefaultOpenWithIcon: () => Promise.resolve(null),
+          fileManagerIconUrl: null,
           resource: {
             id: 'r',
             title: '图片',

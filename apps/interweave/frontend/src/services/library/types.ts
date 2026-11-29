@@ -167,6 +167,13 @@ export interface LibrarySystemCapabilities {
   /** 纯文本写入；失败必须抛出，界面据此提示而不是假装复制成功。 */
   writeClipboardText(text: string): Promise<void>
   defaultOpenWith(target: string): Promise<string>
+  /**
+   * 默认应用的真实图标（PNG data URL），供「打开方式」菜单项前缀展示；
+   * 平台未实现或查询失败时返回 null，调用方回落抽象图标。
+   */
+  defaultOpenWithIcon(target: string): Promise<string | null>
+  /** 系统文件管理器（macOS 为访达）的真实图标（PNG data URL）；未实现平台返回 null。 */
+  fileManagerIcon(): Promise<string | null>
   openExternal(target: string): Promise<void>
   showInFileManager(path: string): Promise<void>
   /** 设为桌面壁纸：location 为原始路径或链接；remote=true 时后端先下载到缓存再设置。 */

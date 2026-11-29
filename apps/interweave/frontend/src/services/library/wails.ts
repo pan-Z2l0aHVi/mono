@@ -54,6 +54,14 @@ function fileDialogTitle(kind: 'importAny' | 'importFiles' | 'importFolders' | '
   }
 }
 
+/*
+ * 「打开方式」前缀的真实图标是进程内常量（同一 target 的默认应用在一次会话里不会变），
+ * data URL 也不小：按 target 缓存失败降级后的结果，右键多行时不再反复过 CGO。
+ * 负结果（null）同样缓存：平台未实现时每次查询都注定失败，没必要重复尝试。
+ */
+const openWithIconCache = new Map<string, Promise<string | null>>()
+let fileManagerIconPromise: Promise<string | null> | null = null
+
 class WailsLibraryRuntime implements LibraryRuntime {
   readonly isAvailable = hasWailsRuntime()
 
@@ -262,6 +270,24 @@ class WailsLibraryRuntime implements LibraryRuntime {
       await OSService.WriteClipboardText(text)
     },
     defaultOpenWith: (target: string) => OSService.DefaultOpenWith(target),
+    defaultOpenWithIcon: (target: string) => {
+      let cached = openWithIconCache.get(target)
+      if (!cached) {
+        cached = OSService.DefaultOpenWithIcon(target).then(
+          icon => (icon ? icon : null),
+          () => null
+        )
+        openWithIconCache.set(target, cached)
+      }
+      return cached
+    },
+    fileManagerIcon: () => {
+      fileManagerIconPromise ??= OSService.FileManagerIcon().then(
+        icon => (icon ? icon : null),
+        () => null
+      )
+      return fileManagerIconPromise
+    },
     showInFileManager: async (path: string) => {
       await OSService.ShowInFileManager(path)
     },

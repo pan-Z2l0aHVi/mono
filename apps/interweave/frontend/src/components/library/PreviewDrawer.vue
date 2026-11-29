@@ -1,6 +1,16 @@
 <script setup lang="ts">
 import type { WebUiDrawer, WebUiEvent } from '@greypan/web-ui'
-import { hugeiconsNoInternet, lucideArrowRight, lucideExternalLink, lucideInfo } from '@greypan/web-ui/icons'
+import {
+  hugeiconsNoInternet,
+  lucideArrowRight,
+  lucideExternalLink,
+  lucideInfo,
+  lucideRotateCcw,
+  lucideRotateCw,
+  lucideUndo2,
+  lucideZoomIn,
+  lucideZoomOut
+} from '@greypan/web-ui/icons'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import ConvergeButton from '@/components/ConvergeButton.vue'
@@ -64,6 +74,15 @@ const state = session.state
 const isDocumentMode = computed(
   () => state.value.kind === 'text' || state.value.kind === 'markdown' || state.value.kind === 'code'
 )
+
+/*
+ * 图像预览的玻璃控制组（缩小/放大、逆/顺时针旋转、复原）。控制状态读 PreviewImage
+ * 暴露的响应式布尔：mediaKey 换图时组件重建，变换与禁用态随之自然归零。
+ */
+const previewImageRef = ref<InstanceType<typeof PreviewImage> | null>(null)
+const imageCanZoomOut = computed(() => previewImageRef.value?.canZoomOut ?? false)
+const imageCanZoomIn = computed(() => previewImageRef.value?.canZoomIn ?? false)
+const imagePristine = computed(() => previewImageRef.value?.pristine ?? true)
 
 interface VideoBackfillContext {
   mediaKey: string
@@ -359,7 +378,13 @@ onBeforeUnmount(() => {
   session.dispose()
 })
 
+/*
+ * web-ui 的 `open-change` 是 bubbles + composed 契约：抽屉内部的 tooltip / popover / dropdown
+ * 收起时也会派发同名事件并冒泡经过宿主。只认抽屉自己派发的那一份，否则鼠标悬停控制组按钮后
+ * 移开（tooltip 收起）会被当成「关闭抽屉」的请求——表现为点一下按钮抽屉就关。
+ */
 function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
+  if (event.target !== event.currentTarget) return
   emit('update:open', event.detail.open)
 }
 
@@ -476,6 +501,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
         </web-ui-empty>
         <PreviewImage
           v-else
+          ref="previewImageRef"
           :key="state.mediaKey"
           :src="state.src"
           :alt="resource.title"
@@ -483,6 +509,50 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           @load="session.onMediaLoaded(state.mediaKey)"
           @error="session.onMediaError(state.mediaKey)"
         />
+        <!--
+          图像资源的玻璃控制组：布局为 [缩小/放大] [逆时针/顺时针] [复原] 三段，均带 tooltip。
+          缩放/旋转是视图变换，不落库不改变原文件；按钮与手势（滚轮/双指/双击）共用同一变换状态。
+          pointer-events-none 外框让空隙透传给舞台手势，pointer-events-auto 只给按钮组。
+          桌面贴右下角；移动端是底部抽屉，控制组水平居中贴底。
+        -->
+        <div
+          v-if="state.status !== 'failed'"
+          data-preview-controls
+          class="pointer-events-none absolute bottom-4 z-10 flex items-center gap-2"
+          :class="mobile ? 'left-1/2 -translate-x-1/2' : 'right-4'"
+        >
+          <web-ui-button-group aria-label="缩放图像" class="pointer-events-auto">
+            <web-ui-tooltip portal content="缩小">
+              <web-ui-button icon aria-label="缩小" :disabled="!imageCanZoomOut" @click="previewImageRef?.zoomOut()">
+                <web-ui-icon :icon="lucideZoomOut" :size="15" />
+              </web-ui-button>
+            </web-ui-tooltip>
+            <web-ui-tooltip portal content="放大">
+              <web-ui-button icon aria-label="放大" :disabled="!imageCanZoomIn" @click="previewImageRef?.zoomIn()">
+                <web-ui-icon :icon="lucideZoomIn" :size="15" />
+              </web-ui-button>
+            </web-ui-tooltip>
+          </web-ui-button-group>
+          <web-ui-button-group aria-label="旋转图像" class="pointer-events-auto">
+            <web-ui-tooltip portal content="逆时针旋转">
+              <web-ui-button icon aria-label="逆时针旋转" @click="previewImageRef?.rotateBy(-90)">
+                <web-ui-icon :icon="lucideRotateCcw" :size="15" />
+              </web-ui-button>
+            </web-ui-tooltip>
+            <web-ui-tooltip portal content="顺时针旋转">
+              <web-ui-button icon aria-label="顺时针旋转" @click="previewImageRef?.rotateBy(90)">
+                <web-ui-icon :icon="lucideRotateCw" :size="15" />
+              </web-ui-button>
+            </web-ui-tooltip>
+          </web-ui-button-group>
+          <web-ui-button-group aria-label="复原视图" class="pointer-events-auto">
+            <web-ui-tooltip portal content="复原">
+              <web-ui-button icon aria-label="复原" :disabled="imagePristine" @click="previewImageRef?.reset()">
+                <web-ui-icon :icon="lucideUndo2" :size="15" />
+              </web-ui-button>
+            </web-ui-tooltip>
+          </web-ui-button-group>
+        </div>
         <div
           v-if="state.status === 'loading'"
           class="absolute inset-0 grid place-items-center"
@@ -514,6 +584,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
             :class="[state.portrait ? 'h-full w-auto' : 'h-auto w-full', { invisible: state.status === 'loading' }]"
             class="absolute top-1/2 left-1/2 max-w-none -translate-x-1/2 -translate-y-1/2 bg-black focus-visible:outline-3 focus-visible:outline-offset-[-3px] focus-visible:outline-(--wui-color-focus-ring,rgb(0_136_255/0.4))"
             controls
+            controlslist="nodownload"
             autoplay
             playsinline
             preload="auto"
@@ -601,7 +672,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           <div
             v-if="state.notice"
             role="status"
-            class="mx-4 mt-4 flex items-center gap-2 rounded-xl border border-black/6 bg-[#1b1b20]/[0.035] px-3.5 py-2.5 text-xs leading-5 text-(--wui-color-text-secondary) dark:border-white/8 dark:bg-white/[0.06]"
+            class="mx-4 mt-4 flex items-center gap-2 rounded-full border border-black/6 bg-[#1b1b20]/[0.035] px-4 py-2.5 text-xs leading-5 text-(--wui-color-text-secondary) dark:border-white/8 dark:bg-white/[0.06]"
           >
             <web-ui-icon :icon="lucideInfo" :size="15" class="shrink-0 text-(--wui-color-text-tertiary)" />
             <span class="min-w-0">{{ state.notice }}</span>
@@ -625,13 +696,16 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
       </div>
 
       <div v-else-if="state.kind === 'url'" class="relative size-full">
-        <div class="pointer-events-none absolute top-3 right-3 z-10 flex justify-end">
-          <web-ui-button
-            class="pointer-events-auto shadow-sm"
-            size="28"
-            variant="secondary"
-            @click="openExternal(state.src)"
-          >
+        <!--
+          外跳入口与图像控制组同一套放置逻辑：玻璃按钮浮在内容上，桌面右下、移动端水平居中贴底。
+          容器 pointer-events-none，只有按钮接收点击，其余区域照常交给 iframe。
+        -->
+        <div
+          data-preview-link
+          class="pointer-events-none absolute bottom-4 z-10 flex items-center"
+          :class="mobile ? 'left-1/2 -translate-x-1/2' : 'right-4'"
+        >
+          <web-ui-button class="pointer-events-auto" @click="openExternal(state.src)">
             <web-ui-icon slot="prefix" :icon="lucideExternalLink" :size="14" />
             在浏览器中打开
           </web-ui-button>

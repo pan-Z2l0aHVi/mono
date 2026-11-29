@@ -116,6 +116,8 @@ function createRuntime(
       defaultOpenWith: async () => {
         throw new Error('未使用')
       },
+      defaultOpenWithIcon: async () => null,
+      fileManagerIcon: async () => null,
       showInFileManager: async () => {},
       openExternal: async () => {
         throw new Error('未使用')

@@ -1,7 +1,15 @@
 <script setup lang="ts">
-import { toast, type WebUiDialog, type WebUiEvent, type WebUiSwitch } from '@greypan/web-ui'
+import {
+  toast,
+  imagePreview,
+  type ImagePreviewHandle,
+  type WebUiDialog,
+  type WebUiEvent,
+  type WebUiSwitch
+} from '@greypan/web-ui'
 import {
   akarIconsCircleCheck,
+  andrsrxnCheckBadge,
   emojioneMonotoneStopButton,
   lucideChevronRight,
   lucideFile,
@@ -102,15 +110,47 @@ function columnItemCountLabel(count: number) {
   return `${count} 项`
 }
 const renderedCandidateItem = useLingering(candidateItem)
+
+/*
+ * 已找到的图像资源行：缩略图点开 web-ui imagePreview 看高清图（与导入弹窗同一组件）。
+ * 预览是顶层模态，弹窗关闭/组件卸载时必须随手收掉，避免孤儿浮层留在页面上。
+ * 声明要放在下方 props.open 的 immediate watch 之前——watch 首跑就会引用 closeRowImagePreview。
+ */
+let rowImagePreview: ImagePreviewHandle | null = null
+
+function closeRowImagePreview() {
+  const handle = rowImagePreview
+  rowImagePreview = null
+  handle?.close()
+}
+
+function openRowImagePreview(item: LibraryRestoreQueueItem) {
+  const preview = previews.value[item.id]
+  if (!preview || preview.kind !== 'image' || !preview.mediaUrl) return
+  closeRowImagePreview()
+  const handle = imagePreview({
+    images: [{ src: preview.mediaUrl, alt: item.resourceTitle }],
+    index: 0,
+    toolbar: !props.mobile,
+    swipe: props.mobile
+  })
+  rowImagePreview = handle
+  void handle.closed.then(() => {
+    if (rowImagePreview === handle) rowImagePreview = null
+  })
+}
+
 watch(
   () => props.open,
   open => {
     if (open) renderedCandidateItem.value = null
+    else closeRowImagePreview()
   },
   { immediate: true }
 )
 
 onBeforeUnmount(() => {
+  closeRowImagePreview()
   session.dispose()
 })
 
@@ -180,7 +220,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
                 <web-ui-icon
                   v-if="column === 'pending' && readyItems.length"
                   slot="icon"
-                  :icon="akarIconsCircleCheck"
+                  :icon="andrsrxnCheckBadge"
                   :size="40"
                 />
               </web-ui-empty>
