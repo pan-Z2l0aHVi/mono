@@ -1,11 +1,18 @@
 // @vitest-environment jsdom
+import {
+  carbonNoImage,
+  fluentMusicNoteOff220Regular,
+  hugeiconsFileNotFound,
+  hugeiconsLicenseNo,
+  hugeiconsNoInternet,
+  tablerMovieOff
+} from '@greypan/web-ui/icons'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
 import type { ResourceSourceView } from '@/stores/library'
 
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import { unavailableResourceIcon } from '../presentation'
 import ResourceThumbnail from '../ResourceThumbnail.vue'
 import { bumpThumbnailVersion, isThumbnailKnownCached, resetThumbnailState } from '../thumbnailState'
 
@@ -161,18 +168,19 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
     }
   })
 
-  it('所有资源类型与来源在失效时（列表缩略图与详情抽屉）均展示 no-* 不可用回退图标', () => {
-    const allKinds: ResourceKind[] = [
-      ResourceKind.ResourceKindImage,
-      ResourceKind.ResourceKindVideo,
-      ResourceKind.ResourceKindAudio,
-      ResourceKind.ResourceKindDocument,
-      ResourceKind.ResourceKindWeb,
-      ResourceKind.ResourceKindJSON,
-      ResourceKind.ResourceKindFile
-    ]
-    for (const kind of allKinds) {
+  it('所有资源类型与来源在失效时（列表缩略图与详情抽屉）均展示显式 no-* 不可用回退图标', () => {
+    const expectedFileIcons: Partial<Record<ResourceKind, unknown>> = {
+      [ResourceKind.ResourceKindImage]: carbonNoImage,
+      [ResourceKind.ResourceKindVideo]: tablerMovieOff,
+      [ResourceKind.ResourceKindAudio]: fluentMusicNoteOff220Regular,
+      [ResourceKind.ResourceKindDocument]: hugeiconsLicenseNo,
+      [ResourceKind.ResourceKindWeb]: hugeiconsNoInternet,
+      [ResourceKind.ResourceKindJSON]: hugeiconsFileNotFound,
+      [ResourceKind.ResourceKindFile]: hugeiconsFileNotFound
+    }
+    for (const [kind, fileIcon] of Object.entries(expectedFileIcons) as [ResourceKind, unknown][]) {
       for (const sourceType of ['file', 'url'] as const) {
+        const expected = sourceType === 'url' ? hugeiconsNoInternet : fileIcon
         for (const detail of [false, true]) {
           const source = fileSource({
             id: `${kind}-${sourceType}-${detail}`,
@@ -193,11 +201,39 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
           try {
             const iconEl = mounted.host.querySelector('web-ui-icon') as (HTMLElement & { icon?: unknown }) | null
             expect(iconEl).not.toBeNull()
-            expect(iconEl?.icon).toBe(unavailableResourceIcon(kind, source))
+            expect(iconEl?.icon).toBe(expected)
           } finally {
             mounted.unmount()
           }
         }
+      }
+    }
+  })
+
+  it('仅 source.available 为 false 且未传 unavailable 时，列表与详情仍展示 no-* 不可用回退图标', () => {
+    for (const detail of [false, true]) {
+      const source = fileSource({
+        id: `source-only-unavailable-${detail}`,
+        type: 'file',
+        location: '/missing/image.png',
+        available: false,
+        mediaUrl: null,
+        thumbnailUrl: null
+      })
+      const mounted = mountThumbnail({
+        kind: ResourceKind.ResourceKindImage,
+        detail,
+        unavailable: false,
+        source,
+        mediaUrl: null,
+        thumbnailUrl: null
+      })
+      try {
+        const iconEl = mounted.host.querySelector('web-ui-icon') as (HTMLElement & { icon?: unknown }) | null
+        expect(iconEl).not.toBeNull()
+        expect(iconEl?.icon).toBe(carbonNoImage)
+      } finally {
+        mounted.unmount()
       }
     }
   })
