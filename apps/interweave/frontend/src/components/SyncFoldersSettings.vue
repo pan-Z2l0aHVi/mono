@@ -780,6 +780,17 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
             确认变更并继续
           </web-ui-button>
         </div>
+
+        <div v-if="isMissingRoot(folder)" class="flex justify-end" @click.stop>
+          <web-ui-button
+            variant="danger"
+            :disabled="busy"
+            :aria-label="`移除不可用的同步文件夹 ${folderDisplayName(folder.root_path)}`"
+            @click="openRemoveDialog(folder)"
+          >
+            移除此文件夹
+          </web-ui-button>
+        </div>
       </div>
     </div>
 

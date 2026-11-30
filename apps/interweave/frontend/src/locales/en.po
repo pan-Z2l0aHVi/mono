@@ -2001,3 +2001,12 @@ msgstr ""
 #: src/components/map/MapResourceDrawer.vue
 msgid "关联资源"
 msgstr ""
+
+#. 0: `${(folderDisplayName(folder.root_path))}`
+#: src/components/SyncFoldersSettings.vue
+msgid "移除不可用的同步文件夹 {0}"
+msgstr ""
+
+#: src/components/SyncFoldersSettings.vue
+msgid "移除此文件夹"
+msgstr ""

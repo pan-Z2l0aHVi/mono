@@ -228,6 +228,15 @@ describe('SyncFoldersSettings', () => {
       )!
       expect(removeBtn.hasAttribute('disabled') || removeBtn.disabled).toBe(true)
 
+      // 目录不可用的卡片仍保留行内「移除此文件夹」入口，点击后弹出移除确认框
+      const inlineRemoveBtn = [...missingOption.querySelectorAll<HTMLElement>('web-ui-button')].find(
+        btn => btn.textContent?.trim() === '移除此文件夹'
+      )
+      expect(inlineRemoveBtn).toBeTruthy()
+      inlineRemoveBtn!.click()
+      await flushPromises()
+      expect(document.body.textContent).toContain('移除同步文件夹')
+
       confirmBtn!.click()
       await flushPromises()
       expect(confirmMassDelete).toHaveBeenCalledWith('f-mass', 7)
