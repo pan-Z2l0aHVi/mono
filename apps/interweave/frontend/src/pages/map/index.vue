@@ -399,7 +399,7 @@ async function handleSaveTags(resourceId: string, tagNames: string[]) {
 }
 
 async function handleRenameChange(resource: ResourceView, event: WebUiEvent<WebUiEditableText, 'change'>) {
-  const nextTitle = event.detail.value.trim()
+  const nextTitle = event.target.value.trim()
   detailEditingKey.value = null
   if (!nextTitle || nextTitle === resource.title) return
   try {
