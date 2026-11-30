@@ -267,6 +267,9 @@ func TestRuntimeMedia404RouterFailClosedAndRouting(t *testing.T) {
 	if err := rt.Core().SetSyncFolderStatus(ctx, folder.ID, storage.SyncFolderStatusActive, ""); err != nil {
 		t.Fatalf("SetSyncFolderStatus active: %v", err)
 	}
+	if rt.syncManager == nil {
+		t.Fatal("expected non-nil rt.syncManager")
+	}
 	routerWithSync := media404Router{core: rt.core, gate: rt.gate, syncMgr: rt.syncManager}
 	flipped, err = routerWithSync.ReportFileUnavailable(ctx, sourceID)
 	if err != nil || flipped {
