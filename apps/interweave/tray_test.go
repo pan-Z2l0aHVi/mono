@@ -6,7 +6,10 @@ import (
 	"image/png"
 	"testing"
 
+	"github.com/wailsapp/wails/v3/pkg/application"
+
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/i18n"
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/internal/shell"
 )
 
 func TestTrayIconsEmbedded(t *testing.T) {
@@ -138,5 +141,87 @@ func TestWindowSlotGenerationTrackingAndDetach(t *testing.T) {
 	slot.Detach(2)
 	if slot.isCurrent(2) {
 		t.Fatal("expected matching Detach to clear current window ID")
+	}
+}
+
+type stubTrayInstance struct {
+	setMenuCalls int
+	destroyed    int
+	lastMenu     *application.Menu
+}
+
+func (s *stubTrayInstance) SetMenu(menu *application.Menu) {
+	s.setMenuCalls++
+	s.lastMenu = menu
+}
+
+func (s *stubTrayInstance) Destroy() {
+	s.destroyed++
+}
+
+func TestWailsTrayAdapterLifecycleAndSync(t *testing.T) {
+	var created []*stubTrayInstance
+	adapter := &wailsTrayAdapter{
+		createTray: func(_ func()) trayInstance {
+			inst := &stubTrayInstance{}
+			created = append(created, inst)
+			return inst
+		},
+	}
+
+	// 1. 初始未启用：不创建托盘。
+	adapter.Sync(shell.TrayState{Enabled: false, Locale: string(i18n.ZhCN)}, shell.TrayActions{})
+	if len(created) != 0 {
+		t.Fatalf("expected no tray created when disabled, got %d", len(created))
+	}
+
+	// 2. 启用后仅创建一次并安装初始菜单。
+	adapter.Sync(shell.TrayState{Enabled: true, LightMode: false, MCPEnabled: false, Locale: string(i18n.ZhCN)}, shell.TrayActions{})
+	if len(created) != 1 || created[0].setMenuCalls != 1 {
+		t.Fatalf("expected 1 tray created & 1 SetMenu call, got created=%d setMenu=%d", len(created), created[0].setMenuCalls)
+	}
+	if adapter.lightModeItem.Checked() || adapter.mcpItem.Checked() {
+		t.Fatal("expected checkboxes to start unchecked")
+	}
+
+	// 3. 重复启用且 Locale 未变：不重建托盘也不重装菜单，仅原地更新勾选态（且不做二次去重以纠偏 OS 翻转）。
+	adapter.Sync(shell.TrayState{Enabled: true, LightMode: true, MCPEnabled: true, Locale: string(i18n.ZhCN)}, shell.TrayActions{})
+	if len(created) != 1 || created[0].setMenuCalls != 1 {
+		t.Fatalf("expected in-place checkbox update without recreating tray/menu, got created=%d setMenu=%d", len(created), created[0].setMenuCalls)
+	}
+	if !adapter.lightModeItem.Checked() || !adapter.mcpItem.Checked() {
+		t.Fatal("expected checkboxes updated to true in-place")
+	}
+
+	// 模拟 OS 自动翻转后强制同态 Sync：必须纠回真实勾选态。
+	adapter.mcpItem.SetChecked(false)
+	adapter.Sync(shell.TrayState{Enabled: true, LightMode: true, MCPEnabled: true, Locale: string(i18n.ZhCN)}, shell.TrayActions{})
+	if !adapter.mcpItem.Checked() {
+		t.Fatal("expected same-state Sync to snap OS-flipped checkbox back to authoritative state")
+	}
+
+	// 4. Locale 变更：不重建托盘，但重装新语言菜单。
+	adapter.Sync(shell.TrayState{Enabled: true, LightMode: true, MCPEnabled: true, Locale: string(i18n.En)}, shell.TrayActions{})
+	if len(created) != 1 || created[0].setMenuCalls != 2 {
+		t.Fatalf("expected menu rebuilt on locale change without recreating tray, got created=%d setMenu=%d", len(created), created[0].setMenuCalls)
+	}
+	if got := adapter.mcpItem.Label(); got != i18n.T(i18n.En, i18n.KeyTrayEnableMCP) {
+		t.Fatalf("expected English menu label %q, got %q", i18n.T(i18n.En, i18n.KeyTrayEnableMCP), got)
+	}
+
+	// 5. 禁用后销毁一次并清空所有内部句柄；重复禁用不重复销毁。
+	adapter.Sync(shell.TrayState{Enabled: false, Locale: string(i18n.En)}, shell.TrayActions{})
+	adapter.Sync(shell.TrayState{Enabled: false, Locale: string(i18n.En)}, shell.TrayActions{})
+	if created[0].destroyed != 1 {
+		t.Fatalf("expected tray destroyed exactly once, got %d", created[0].destroyed)
+	}
+	if adapter.tray != nil || adapter.menu != nil || adapter.lightModeItem != nil || adapter.mcpItem != nil || adapter.locale != "" {
+		t.Fatal("expected adapter handles and locale cleared on destroy")
+	}
+
+	// 6. 再次启用可重新创建新托盘。
+	adapter.Sync(shell.TrayState{Enabled: true, LightMode: false, MCPEnabled: false, Locale: string(i18n.ZhCN)}, shell.TrayActions{})
+	if len(created) != 2 || created[1].setMenuCalls != 1 {
+		t.Fatalf("expected 2nd tray created on re-enable, got created=%d setMenu=%d", len(created), created[1].setMenuCalls)
 	}
 }
