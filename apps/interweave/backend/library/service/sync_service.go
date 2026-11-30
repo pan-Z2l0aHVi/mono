@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"os"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/i18n"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library"
@@ -12,16 +13,18 @@ import (
 
 // SyncService 作为 Wails 外观呈现本地文件夹自动同步能力，所有编排统一委托给零 Wails 依赖的 SyncCoordinator。
 type SyncService struct {
-	coord  *library.SyncCoordinator
-	locale func() i18n.Locale
+	coord           *library.SyncCoordinator
+	locale          func() i18n.Locale
+	exclusionPicker ExclusionPathPicker
 }
 
 // NewSyncService 构造同步文件夹外观服务，委托给定 SyncCoordinator 保证 GUI 与 MCP 行为与串行化锁一致。
 func NewSyncService(coord *library.SyncCoordinator, options ...ServiceOption) *SyncService {
 	cfg := resolveServiceConfig(options...)
 	return &SyncService{
-		coord:  coord,
-		locale: cfg.locale,
+		coord:           coord,
+		locale:          cfg.locale,
+		exclusionPicker: cfg.exclusionPicker,
 	}
 }
 
@@ -150,7 +153,7 @@ func (s *SyncService) SetSyncFolderEnabled(ctx context.Context, folderID string,
 	return syncFolderViewToDTO(view), nil
 }
 
-// AddSyncExclusion 为同步文件夹新增排除规则（dir 或 glob），同事务将命中资源脱钩为手动资源。
+// AddSyncExclusion 为同步文件夹新增排除规则（dir、file 或 glob），同事务将命中资源脱钩为手动资源。
 func (s *SyncService) AddSyncExclusion(
 	ctx context.Context,
 	folderID string,
@@ -162,6 +165,91 @@ func (s *SyncService) AddSyncExclusion(
 		return SyncFolderDTO{}, s.mapError(err)
 	}
 	return syncFolderViewToDTO(view), nil
+}
+
+// AddSyncExclusionPaths 批量按本地路径添加手动排除项，自动区分文件与子目录并跳过根目录外路径。
+func (s *SyncService) AddSyncExclusionPaths(
+	ctx context.Context,
+	folderID string,
+	rawPaths []string,
+) (AddSyncExclusionPathsResultDTO, error) {
+	res, err := s.coord.AddSyncExclusionPaths(ctx, folderID, rawPaths)
+	if err != nil {
+		return AddSyncExclusionPathsResultDTO{}, s.mapError(err)
+	}
+	return AddSyncExclusionPathsResultDTO{
+		Folder:              syncFolderViewToDTO(res.Folder),
+		AddedCount:          res.AddedCount,
+		SkippedOutsideCount: res.SkippedOutsideCount,
+		SkippedMissingCount: res.SkippedMissingCount,
+	}, nil
+}
+
+// ChooseSyncExclusionPaths 在目标同步文件夹根目录内弹出原生文件/子目录选择器。
+func (s *SyncService) ChooseSyncExclusionPaths(
+	ctx context.Context,
+	folderID string,
+	mode string,
+) ([]string, error) {
+	if s.exclusionPicker == nil {
+		return []string{}, nil
+	}
+	views, err := s.coord.ListSyncFolders(ctx)
+	if err != nil {
+		return nil, s.mapError(err)
+	}
+	var target *core.SyncFolderView
+	for i := range views {
+		if views[i].ID == folderID {
+			target = &views[i]
+			break
+		}
+	}
+	if target == nil {
+		return nil, s.mapError(core.ErrSyncFolderNotFound)
+	}
+	info, err := os.Stat(target.RootPath)
+	if err != nil || !info.IsDir() {
+		return nil, s.mapError(core.ErrSyncRootInvalid)
+	}
+
+	normalizedMode := "any"
+	switch mode {
+	case "dir", "file":
+		normalizedMode = mode
+	}
+	en := s.currentLocale() == i18n.En
+	title, invalidMessage := exclusionPickerCopy(normalizedMode, en)
+	paths, err := s.exclusionPicker(ctx, ExclusionPickerRequest{
+		RootPath:       target.RootPath,
+		Title:          title,
+		InvalidMessage: invalidMessage,
+		Mode:           normalizedMode,
+	})
+	if err != nil {
+		return nil, s.mapError(err)
+	}
+	return nonNilStrings(paths), nil
+}
+
+func exclusionPickerCopy(mode string, en bool) (title string, invalidMessage string) {
+	switch mode {
+	case "dir":
+		if en {
+			return "Choose subfolders to exclude", "Please choose a subfolder inside this sync folder"
+		}
+		return "选择要排除的子文件夹", "请选择当前同步文件夹内的子文件夹"
+	case "file":
+		if en {
+			return "Choose files to exclude", "Please choose a file inside this sync folder"
+		}
+		return "选择要排除的文件", "请选择当前同步文件夹内的文件"
+	default:
+		if en {
+			return "Choose files or subfolders to exclude", "Please choose a file or subfolder inside this sync folder"
+		}
+		return "选择要排除的文件或子文件夹", "请选择当前同步文件夹内的文件或子文件夹"
+	}
 }
 
 // RemoveSyncExclusion 删除单条排除规则；若为 deleted_file 则立即单路径补扫，若为 dir/glob 则重载监听并补扫。

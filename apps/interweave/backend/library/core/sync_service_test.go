@@ -416,6 +416,63 @@ func TestSyncReviewRegressions(t *testing.T) {
 	}
 }
 
+func TestAddSyncExclusionPathsBatchAndExactFileMatch(t *testing.T) {
+	lib := newTestLibrary(t)
+	ctx := context.Background()
+
+	root := t.TempDir()
+	outside := t.TempDir()
+	writeTestFile(t, filepath.Join(root, "dup.txt"), "root")
+	writeTestFile(t, filepath.Join(root, "sub", "dup.txt"), "sub")
+	writeTestFile(t, filepath.Join(root, "ignored-dir", "item.txt"), "dir")
+	writeTestFile(t, filepath.Join(outside, "external.txt"), "ext")
+
+	folder, err := lib.AddSyncFolder(ctx, AddSyncFolderInput{RootPath: root})
+	if err != nil {
+		t.Fatalf("AddSyncFolder: %v", err)
+	}
+	if _, err := lib.ReconcileSyncFolder(ctx, folder.ID, ReconcileOptions{IsInitialScan: true}); err != nil {
+		t.Fatalf("initial reconcile: %v", err)
+	}
+
+	res, err := lib.AddSyncExclusionPaths(ctx, folder.ID, []string{
+		filepath.Join(root, "dup.txt"),
+		filepath.Join(root, "ignored-dir"),
+		filepath.Join(outside, "external.txt"),
+		filepath.Join(root, "vanished.txt"),
+	})
+	if err != nil {
+		t.Fatalf("AddSyncExclusionPaths: %v", err)
+	}
+	if res.AddedCount != 2 || res.SkippedOutsideCount != 1 || res.SkippedMissingCount != 1 {
+		t.Fatalf(
+			"expected added=2 skippedOutside=1 skippedMissing=1, got added=%d skippedOutside=%d skippedMissing=%d",
+			res.AddedCount,
+			res.SkippedOutsideCount,
+			res.SkippedMissingCount,
+		)
+	}
+
+	// 根目录 dup.txt（file）与 ignored-dir（dir）应已解绑为 manual=true；sub/dup.txt 不应被根目录同名文件误伤。
+	all, err := lib.ListResources(ctx)
+	if err != nil {
+		t.Fatalf("ListResources: %v", err)
+	}
+	byTitle := make(map[string]bool)
+	for _, r := range all {
+		byTitle[r.Resource.Title+":"+r.Sources[0].Location] = r.Manual
+	}
+	if !byTitle["dup.txt:"+filepath.Join(folder.RootPath, "dup.txt")] {
+		t.Fatalf("expected root dup.txt detached to manual, got %+v", byTitle)
+	}
+	if !byTitle["item.txt:"+filepath.Join(folder.RootPath, "ignored-dir", "item.txt")] {
+		t.Fatalf("expected ignored-dir/item.txt detached to manual, got %+v", byTitle)
+	}
+	if byTitle["dup.txt:"+filepath.Join(folder.RootPath, "sub", "dup.txt")] {
+		t.Fatalf("expected sub/dup.txt to stay auto-synced, got %+v", byTitle)
+	}
+}
+
 func TestSyncOwnershipRoutingAndCircuitBreaker(t *testing.T) {
 	lib := newTestLibrary(t)
 	ctx := context.Background()

@@ -237,7 +237,7 @@ describe('WebUiButton 组件（浏览器）', () => {
     return `rgb(${values.join(', ')})`
   }
 
-  it('secondary 在浅色与深色都从当前继承的 control 面派生，作用域覆盖依然生效', async () => {
+  it('secondary 在浅色与深色都从当前继承的 secondary 面派生，作用域覆盖依然生效', async () => {
     const theme = document.createElement('web-ui-theme')
     theme.setAttribute('appearance', 'light')
     theme.setAttribute('motion', 'reduced')
@@ -254,25 +254,25 @@ describe('WebUiButton 组件（浏览器）', () => {
     const inner = button.shadowRoot?.querySelector('button')
     expect(inner).toBeTruthy()
     const readBg = () => normalizedRgb(getComputedStyle(inner!).backgroundColor)
-    const controlProbe = document.createElement('span')
-    controlProbe.style.color = 'var(--wui-color-surface-control)'
-    scope.append(controlProbe)
-    const readControl = () => normalizedRgb(getComputedStyle(controlProbe).color)
+    const secondaryProbe = document.createElement('span')
+    secondaryProbe.style.color = 'var(--wui-color-surface-secondary)'
+    scope.append(secondaryProbe)
+    const readSecondary = () => normalizedRgb(getComputedStyle(secondaryProbe).color)
 
-    const lightControl = readControl()
     const lightBg = readBg()
-    expect(lightBg).not.toBe(lightControl)
-    expect(contrastRatio(lightControl, lightBg)).toBeGreaterThan(1)
+    expect(lightBg).toBe(readSecondary())
+    expect(lightBg).toBe('rgb(238, 238, 244)')
 
     const override = 'rgb(12, 34, 56)'
-    scope.style.setProperty('--wui-color-surface-control', override)
-    expect(readControl()).toBe(override)
-    expect(readBg()).not.toBe(lightBg)
+    scope.style.setProperty('--wui-color-surface-secondary', override)
+    expect(readSecondary()).toBe(override)
+    expect(readBg()).toBe(override)
 
     theme.setAttribute('appearance', 'dark')
     await waitForUpdate(theme)
-    expect(readBg()).toBe(readControl())
-    controlProbe.remove()
+    scope.style.removeProperty('--wui-color-surface-secondary')
+    expect(readBg()).toBe(readSecondary())
+    secondaryProbe.remove()
   })
 
   it('组内分割线是取 border token 的 1px 视觉线；末位与离组后不渲染', async () => {

@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import type { WebUiDrawer, WebUiEvent } from '@greypan/web-ui'
+import type { WebUiDrawer, WebUiDropdown, WebUiEvent } from '@greypan/web-ui'
 import {
+  akarIconsMoreHorizontal,
   hugeiconsNoInternet,
+  icOutlineContentCopy,
   lucideArrowRight,
   lucideExternalLink,
   lucideInfo,
@@ -16,7 +18,17 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import ConvergeButton from '@/components/ConvergeButton.vue'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 
-import { resourceIcon, unavailableResourceIcon } from './presentation'
+import { arrowUpRight } from './icons'
+import { useDefaultOpenWith } from './openWith'
+import {
+  availableFileSource,
+  copyableSource,
+  copyLocationLabel,
+  fileManagerIcon,
+  fileManagerLabel,
+  resourceIcon,
+  unavailableResourceIcon
+} from './presentation'
 import PreviewCode from './PreviewCode.vue'
 import PreviewImage from './PreviewImage.vue'
 import PreviewMarkdown from './PreviewMarkdown.vue'
@@ -51,12 +63,34 @@ const props = defineProps<{
   openExternal: (target: string) => Promise<void>
   /** 视频播放首帧机会性回填出口；缺省时回退直接 POST。 */
   saveThumbnail?: ((thumbnailUrl: string, jpeg: Blob) => Promise<boolean | void>) | null
+  /** 解析「打开方式」默认应用显示名；缺省时回落通用文案。 */
+  resolveDefaultOpenWith?: (resource: ResourceView) => Promise<string>
+  /** 「打开方式」默认应用的真实图标（PNG data URL）；null 时回落抽象图标。 */
+  resolveDefaultOpenWithIcon?: (resource: ResourceView) => Promise<string | null>
+  /** 系统文件管理器的真实图标（PNG data URL）；null 时回落抽象图标。 */
+  fileManagerIconUrl?: string | null
 }>()
 
 const recoverResourceLabel = computed(() => '找回资源')
 const openInBrowserLabel = computed(() => '在浏览器中打开')
+const openWithMenuLabel = computed(() => '打开方式')
+const defaultOpenWithAppLabel = computed(() => '系统默认应用')
 
-const emit = defineEmits<{ 'update:open': [value: boolean]; recover: [source: ResourceSourceView] }>()
+const emit = defineEmits<{
+  'update:open': [value: boolean]
+  recover: [source: ResourceSourceView]
+  detail: [resource: ResourceView]
+  showInFileManager: [source: ResourceSourceView]
+  copy: [resource: ResourceView]
+  copyLocation: [source: ResourceSourceView]
+}>()
+
+const { defaultOpenWithName, defaultOpenWithIconUrl } = useDefaultOpenWith(
+  () => props.open,
+  () => props.resource,
+  res => props.resolveDefaultOpenWith?.(res) ?? Promise.resolve(''),
+  res => props.resolveDefaultOpenWithIcon?.(res) ?? Promise.resolve(null)
+)
 
 const placement = computed(() => (props.mobile ? 'bottom' : 'right'))
 const drawerRef = ref<WebUiDrawer | null>(null)
@@ -74,6 +108,62 @@ const state = session.state
 const isDocumentMode = computed(
   () => state.value.kind === 'text' || state.value.kind === 'markdown' || state.value.kind === 'code'
 )
+const openInDefaultAppLabel = computed(() =>
+  defaultOpenWithName.value ? `使用 ${defaultOpenWithName.value} 打开` : '在系统默认应用中打开'
+)
+const emptyExternalActionLabel = computed(() =>
+  state.value.kind === 'empty' && state.value.reason === 'embed-blocked'
+    ? openInBrowserLabel.value
+    : openInDefaultAppLabel.value
+)
+const moreDropdownRef = ref<WebUiDropdown | null>(null)
+const moreMenuSource = computed(() => {
+  if (!props.resource || state.value.kind === 'closed') return null
+  if (state.value.kind === 'empty' && !state.value.canOpenExternal) return null
+  return copyableSource(props.resource)
+})
+const failedPreviewAction = computed(() => {
+  const resource = props.resource
+  const source = session.source.value
+  if (!resource || !source) return null
+  if (!resource.available && source.type === 'file') {
+    return {
+      label: recoverResourceLabel.value,
+      run: () => emit('recover', source)
+    }
+  }
+  if (!source.location) return null
+  return {
+    label: openInDefaultAppLabel.value,
+    run: () => props.openExternal(source.location)
+  }
+})
+
+function handleMoreDetail() {
+  moreDropdownRef.value?.hide?.({ instant: true })
+  if (props.resource) emit('detail', props.resource)
+}
+
+function handleMoreOpenExternal() {
+  moreDropdownRef.value?.hide?.()
+  if (moreMenuSource.value?.location) void props.openExternal(moreMenuSource.value.location)
+}
+
+function handleMoreShowInFileManager() {
+  moreDropdownRef.value?.hide?.()
+  const source = availableFileSource(props.resource)
+  if (source) emit('showInFileManager', source)
+}
+
+function handleMoreCopy() {
+  moreDropdownRef.value?.hide?.()
+  if (props.resource) emit('copy', props.resource)
+}
+
+function handleMoreCopyLocation() {
+  moreDropdownRef.value?.hide?.()
+  if (moreMenuSource.value) emit('copyLocation', moreMenuSource.value)
+}
 
 /*
  * 图像预览的玻璃控制组（缩小/放大、逆/顺时针旋转、复原）。控制状态读 PreviewImage
@@ -484,7 +574,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
               <template #suffix>
                 <web-ui-icon :icon="lucideArrowRight" :size="16" />
               </template>
-              {{ openInBrowserLabel }}
+              {{ emptyExternalActionLabel }}
             </ConvergeButton>
           </web-ui-empty>
         </div>
@@ -494,10 +584,16 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
         <web-ui-empty
           v-if="state.status === 'failed'"
           :size="72"
-          title="无法显示这张图片"
+          title="无法显示这张图像"
           description="文件可能已被移动、损坏或格式不受支持，可尝试找回或在默认应用中打开。"
         >
           <web-ui-icon slot="icon" :icon="unavailableResourceIcon(resource.kind, session.source.value)" :size="40" />
+          <ConvergeButton v-if="failedPreviewAction" slot="action" variant="primary" @click="failedPreviewAction.run()">
+            <template #suffix>
+              <web-ui-icon :icon="lucideArrowRight" :size="16" />
+            </template>
+            {{ failedPreviewAction.label }}
+          </ConvergeButton>
         </web-ui-empty>
         <PreviewImage
           v-else
@@ -519,7 +615,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           v-if="state.status !== 'failed'"
           data-preview-controls
           class="pointer-events-none absolute bottom-4 z-10 flex items-center gap-2"
-          :class="mobile ? 'left-1/2 -translate-x-1/2' : 'right-4'"
+          :class="mobile ? 'left-1/2 -translate-x-1/2' : 'right-15'"
         >
           <web-ui-button-group aria-label="缩放图像" class="pointer-events-auto">
             <web-ui-tooltip portal content="缩小">
@@ -572,6 +668,17 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
             description="文件可能已被移动或编码不受支持，可尝试找回或在默认应用中播放。"
           >
             <web-ui-icon slot="icon" :icon="unavailableResourceIcon(resource.kind, session.source.value)" :size="40" />
+            <ConvergeButton
+              v-if="failedPreviewAction"
+              slot="action"
+              variant="primary"
+              @click="failedPreviewAction.run()"
+            >
+              <template #suffix>
+                <web-ui-icon :icon="lucideArrowRight" :size="16" />
+              </template>
+              {{ failedPreviewAction.label }}
+            </ConvergeButton>
           </web-ui-empty>
           <video
             v-else
@@ -608,10 +715,16 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
         <web-ui-empty
           v-if="state.status === 'failed'"
           :size="72"
-          title="无法播放这个音频"
+          title="无法播放这个音乐"
           description="文件可能已被移动或编码不受支持，可尝试找回或在默认应用中播放。"
         >
           <web-ui-icon slot="icon" :icon="unavailableResourceIcon(resource.kind, session.source.value)" :size="40" />
+          <ConvergeButton v-if="failedPreviewAction" slot="action" variant="primary" @click="failedPreviewAction.run()">
+            <template #suffix>
+              <web-ui-icon :icon="lucideArrowRight" :size="16" />
+            </template>
+            {{ failedPreviewAction.label }}
+          </ConvergeButton>
         </web-ui-empty>
         <div v-else class="grid w-full max-w-md justify-items-center gap-5">
           <div
@@ -620,9 +733,12 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           >
             <web-ui-icon :icon="resourceIcon(resource.kind)" :size="40" />
           </div>
-          <p class="m-0 max-w-full truncate text-base font-medium text-(--wui-color-text)">
-            {{ resource.title }}
-          </p>
+          <web-ui-middle-ellipsis
+            class="w-full max-w-full text-center text-base font-medium text-(--wui-color-text)"
+            :text="resource.title"
+            :aria-label="resource.title"
+            role="text"
+          />
           <audio
             :key="state.mediaKey"
             :src="state.src || undefined"
@@ -667,6 +783,12 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           :description="state.error"
         >
           <web-ui-icon slot="icon" :icon="unavailableResourceIcon(resource.kind, session.source.value)" :size="40" />
+          <ConvergeButton v-if="failedPreviewAction" slot="action" variant="primary" @click="failedPreviewAction.run()">
+            <template #suffix>
+              <web-ui-icon :icon="lucideArrowRight" :size="16" />
+            </template>
+            {{ failedPreviewAction.label }}
+          </ConvergeButton>
         </web-ui-empty>
         <template v-else>
           <div
@@ -703,7 +825,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
         <div
           data-preview-link
           class="pointer-events-none absolute bottom-4 z-10 flex items-center"
-          :class="mobile ? 'left-1/2 -translate-x-1/2' : 'right-4'"
+          :class="mobile ? 'left-1/2 -translate-x-1/2' : 'right-15'"
         >
           <web-ui-button class="pointer-events-auto" @click="openExternal(state.src)">
             <web-ui-icon slot="prefix" :icon="lucideExternalLink" :size="14" />
@@ -728,6 +850,60 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
         >
           <web-ui-spinner :size="28" />
         </div>
+      </div>
+
+      <div v-if="moreMenuSource" data-preview-more class="fixed right-4 bottom-4 z-20">
+        <web-ui-dropdown ref="moreDropdownRef" placement="top-end">
+          <web-ui-button slot="trigger" icon aria-label="更多操作">
+            <web-ui-icon :icon="akarIconsMoreHorizontal" />
+          </web-ui-button>
+          <web-ui-dropdown-item @click="handleMoreDetail">
+            <web-ui-icon slot="prefix" :icon="lucideInfo" :size="14" />
+            详情
+          </web-ui-dropdown-item>
+          <web-ui-dropdown-item submenu>
+            <web-ui-icon slot="prefix" :icon="arrowUpRight" :size="14" />
+            {{ openWithMenuLabel }}
+            <web-ui-dropdown-item @click="handleMoreOpenExternal">
+              <img
+                v-if="defaultOpenWithIconUrl"
+                slot="prefix"
+                :src="defaultOpenWithIconUrl"
+                alt=""
+                width="18"
+                height="18"
+                style="width: 18px; height: 18px"
+                class="shrink-0 rounded object-contain [-webkit-user-drag:none]"
+                draggable="false"
+              />
+              <web-ui-icon v-else slot="prefix" :icon="lucideExternalLink" :size="14" />
+              {{ defaultOpenWithName || defaultOpenWithAppLabel }}
+            </web-ui-dropdown-item>
+            <web-ui-dropdown-item v-if="availableFileSource(resource)" @click="handleMoreShowInFileManager">
+              <img
+                v-if="fileManagerIconUrl"
+                slot="prefix"
+                :src="fileManagerIconUrl"
+                alt=""
+                width="18"
+                height="18"
+                style="width: 18px; height: 18px"
+                class="shrink-0 rounded object-contain [-webkit-user-drag:none]"
+                draggable="false"
+              />
+              <web-ui-icon v-else slot="prefix" :icon="fileManagerIcon()" :size="14" />
+              {{ fileManagerLabel() }}
+            </web-ui-dropdown-item>
+          </web-ui-dropdown-item>
+          <web-ui-dropdown-item @click="handleMoreCopy">
+            <web-ui-icon slot="prefix" :icon="icOutlineContentCopy" :size="14" />
+            拷贝
+          </web-ui-dropdown-item>
+          <web-ui-dropdown-item @click="handleMoreCopyLocation">
+            <web-ui-icon slot="prefix" :icon="icOutlineContentCopy" :size="14" />
+            {{ copyLocationLabel(moreMenuSource) }}
+          </web-ui-dropdown-item>
+        </web-ui-dropdown>
       </div>
     </div>
   </web-ui-drawer>

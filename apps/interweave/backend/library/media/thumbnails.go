@@ -531,7 +531,7 @@ func (t *ThumbnailStore) runBuild(buildCtx context.Context, call *thumbCall, key
 	t.finishCall(key, call, thumb, err)
 }
 
-// buildFileThumbnail 根据资源类型路由到 OS 原生视频抽帧或 Go 图片解码 + OS 原生图片回退。
+// buildFileThumbnail 根据资源类型路由到 OS 原生视频抽帧、音频内嵌封面提取，或 Go 图片解码 + OS 原生图片回退。
 func buildFileThumbnail(ctx context.Context, originalPath string, kind storage.ResourceKind) ([]byte, error) {
 	if kind == storage.ResourceKindVideo {
 		data, err := extractNativeThumbnailFn(ctx, originalPath, true, thumbnailMaxEdge)
@@ -542,6 +542,16 @@ func buildFileThumbnail(ctx context.Context, originalPath string, kind storage.R
 			return nil, ErrUnsupportedThumbnail
 		}
 		return data, nil
+	}
+	if kind == storage.ResourceKindAudio {
+		nativeData, nativeErr := extractNativeThumbnailFn(ctx, originalPath, false, thumbnailMaxEdge)
+		if nativeErr == nil {
+			return nativeData, nil
+		}
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, ErrUnsupportedThumbnail
 	}
 
 	data, err := buildThumbnailFn(originalPath)

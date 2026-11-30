@@ -3,6 +3,7 @@ package syncwatch
 import (
 	"context"
 	"log"
+	"os"
 	"runtime"
 	"sync"
 	"time"
@@ -13,10 +14,11 @@ import (
 
 var (
 	// 可在测试中缩短以加速验证，生产代码不改写。
-	debounceWindow        = 300 * time.Millisecond
-	degradedPollInterval  = 60 * time.Second
-	wakeHeartbeatInterval = 30 * time.Second
-	wakeJumpThreshold     = 30 * time.Second
+	debounceWindow          = 300 * time.Millisecond
+	degradedPollInterval    = 60 * time.Second
+	rootMissingPollInterval = 5 * time.Second
+	wakeHeartbeatInterval   = 30 * time.Second
+	wakeJumpThreshold       = 30 * time.Second
 )
 
 type folderCmdKind int
@@ -85,8 +87,9 @@ func (m *Manager) Start(parentCtx context.Context) {
 		}
 	}
 
-	m.wg.Add(1)
+	m.wg.Add(2)
 	go m.wakeLoop(ctx)
+	go m.rootMissingLoop(ctx)
 }
 
 // Stop 取消并等待全部目录协调器、底层 OS 监听器与唤醒心跳退出；关停后所有外部通知安全降级为 no-op。
@@ -271,6 +274,44 @@ func (m *Manager) wakeLoop(ctx context.Context) {
 				m.triggerAllActiveReconcile()
 			}
 		}
+	}
+}
+
+// rootMissingLoop 定期探测处于 paused_root_missing 的已启用目录；一旦原路径重新出现且为目录，立即自动恢复同步。
+func (m *Manager) rootMissingLoop(ctx context.Context) {
+	defer m.wg.Done()
+	m.recoverAvailableMissingRoots(ctx)
+
+	ticker := time.NewTicker(rootMissingPollInterval)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			m.recoverAvailableMissingRoots(ctx)
+		}
+	}
+}
+
+func (m *Manager) recoverAvailableMissingRoots(ctx context.Context) {
+	folders, err := m.lib.ListSyncFolders(ctx)
+	if err != nil {
+		return
+	}
+	for _, f := range folders {
+		if ctx.Err() != nil {
+			return
+		}
+		if !f.Enabled || f.Status != storage.SyncFolderStatusPausedRootMissing {
+			continue
+		}
+		info, statErr := os.Stat(f.RootPath)
+		if statErr != nil || !info.IsDir() {
+			continue
+		}
+		_, _ = m.RetryFolder(ctx, f.ID)
 	}
 }
 

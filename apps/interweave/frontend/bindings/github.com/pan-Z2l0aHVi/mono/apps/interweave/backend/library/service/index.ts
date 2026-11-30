@@ -15,6 +15,7 @@ export {
 };
 
 export {
+    AddSyncExclusionPathsResultDTO,
     AddSyncFolderInputDTO,
     BridgeResourcesDTO,
     CreateResourceBatchResultDTO,

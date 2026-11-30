@@ -154,3 +154,51 @@ func TestLocationQueriesPlanThroughSourcesTypeLocationIndex(t *testing.T) {
 		})
 	}
 }
+
+func TestOpenMigratesLegacySyncExclusionsCheckConstraint(t *testing.T) {
+	ctx := context.Background()
+	tmpDir := t.TempDir()
+	dbPath := filepath.Join(tmpDir, "legacy.db")
+
+	// 预先打开一次并降级重建成旧版不含 'file' 的 CHECK 约束，写入存量数据后重开，验证无损迁移。
+	db1, err := storage.Open(dbPath)
+	if err != nil {
+		t.Fatalf("open initial db: %v", err)
+	}
+	if _, err := db1.SqlDB().ExecContext(ctx, `
+		INSERT INTO sync_folders (id, root_path, enabled, status, created_at) VALUES ('f1', '/tmp/sync', 1, 'active', 1);
+		DROP TABLE sync_folder_exclusions;
+		CREATE TABLE sync_folder_exclusions (
+			id TEXT PRIMARY KEY,
+			folder_id TEXT NOT NULL REFERENCES sync_folders(id) ON DELETE CASCADE,
+			pattern TEXT NOT NULL,
+			kind TEXT NOT NULL CHECK(kind IN ('dir', 'glob', 'deleted_file')),
+			created_at INTEGER NOT NULL,
+			UNIQUE(folder_id, kind, pattern)
+		);
+		INSERT INTO sync_folder_exclusions (id, folder_id, pattern, kind, created_at) VALUES ('e1', 'f1', 'keep-dir', 'dir', 1);
+	`); err != nil {
+		db1.Close()
+		t.Fatalf("seed legacy schema: %v", err)
+	}
+	db1.Close()
+
+	db2, err := storage.Open(dbPath)
+	if err != nil {
+		t.Fatalf("reopen db after migration: %v", err)
+	}
+	defer db2.Close()
+
+	if err := (storage.SyncStore{}).InsertExclusionOrIgnore(ctx, db2.SqlDB(), storage.SyncExclusionModel{
+		ID: "e2", FolderID: "f1", Pattern: "clip.mp4", Kind: storage.SyncExclusionKindFile, CreatedAt: 2,
+	}); err != nil {
+		t.Fatalf("insert file exclusion after migration: %v", err)
+	}
+	list, err := (storage.SyncStore{}).ListExclusionsByFolder(ctx, db2.SqlDB(), "f1")
+	if err != nil {
+		t.Fatalf("list exclusions: %v", err)
+	}
+	if len(list) != 2 {
+		t.Fatalf("expected 2 exclusions after migration, got %d", len(list))
+	}
+}

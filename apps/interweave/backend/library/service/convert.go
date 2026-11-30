@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"encoding/json"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/i18n"
@@ -9,12 +10,24 @@ import (
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
 )
 
+// ExclusionPickerRequest 描述打开受限本地排除项选择器的参数。
+type ExclusionPickerRequest struct {
+	RootPath       string
+	Title          string
+	InvalidMessage string
+	Mode           string
+}
+
+// ExclusionPathPicker 打开限定根目录范围的本地排除项选择器，返回所选绝对路径列表。
+type ExclusionPathPicker func(ctx context.Context, req ExclusionPickerRequest) ([]string, error)
+
 // ServiceOption 配置 library 外观服务的可选依赖。
 type ServiceOption func(*serviceConfig)
 
 type serviceConfig struct {
-	urls   media.URLBuilder
-	locale func() i18n.Locale
+	urls            media.URLBuilder
+	locale          func() i18n.Locale
+	exclusionPicker ExclusionPathPicker
 }
 
 // WithMediaURLBuilder 注入媒体与缩略图 URL 构造器（Windows LocalServer 或默认 AssetServer）。
@@ -28,6 +41,13 @@ func WithMediaURLBuilder(urls media.URLBuilder) ServiceOption {
 func WithLocaleProvider(locale func() i18n.Locale) ServiceOption {
 	return func(cfg *serviceConfig) {
 		cfg.locale = locale
+	}
+}
+
+// WithExclusionPathPicker 注入按同步根目录受限的原生文件/文件夹选择器。
+func WithExclusionPathPicker(picker ExclusionPathPicker) ServiceOption {
+	return func(cfg *serviceConfig) {
+		cfg.exclusionPicker = picker
 	}
 }
 

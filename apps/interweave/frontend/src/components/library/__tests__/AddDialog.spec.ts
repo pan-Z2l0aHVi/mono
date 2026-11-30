@@ -327,7 +327,9 @@ describe('AddDialog', () => {
       if (!imageThumbnail || !documentThumbnail || !image) throw new Error('queue thumbnails were not rendered')
 
       expect(image.getAttribute('src')).toBe('/pending-resource-media/opaque-token')
-      expect(imageThumbnail.querySelector('web-ui-icon')).not.toBeNull()
+      // 防闪烁：加载初期（<250ms）不先渲染 fallback icon 与 spinner
+      expect(imageThumbnail.querySelector('web-ui-icon')).toBeNull()
+      expect(imageThumbnail.querySelector('[data-thumbnail-spinner]')).toBeNull()
       image.dispatchEvent(new Event('load'))
       await nextTick()
       expect(imageThumbnail.querySelector('img')).toBe(image)

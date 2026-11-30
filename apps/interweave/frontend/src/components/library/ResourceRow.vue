@@ -73,9 +73,7 @@ const source = computed(() => primarySource(props.resource))
 const size = computed(() => formatSize(props.resource.sizeBytes))
 const resourceNameClass = computed(() => [
   'min-w-0 flex-1 text-sm font-medium leading-snug',
-  props.resource.available
-    ? 'text-[#22212a] dark:text-(--wui-color-text)'
-    : 'text-[#b0b0b8] line-through dark:text-(--wui-color-text-disabled)'
+  props.resource.available ? 'text-(--wui-color-text)' : 'text-(--wui-color-text-disabled) line-through'
 ])
 
 // 相邻选中行连成一片：谁挨着同样选中的邻居，就交出那一侧的两个直角。四条分支都写成
@@ -228,36 +226,24 @@ function handleNameChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
         />
       </div>
 
-      <div
-        class="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[#9a9aa4] dark:text-(--wui-color-text-secondary)"
-      >
+      <div class="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-(--wui-color-text-secondary)">
         <span v-if="source" class="inline-flex min-w-0 items-center gap-1">
-          <web-ui-icon
-            :icon="sourceTypeIcon(source)"
-            :size="12"
-            class="shrink-0 text-[#bdbdc6] dark:text-(--wui-color-text-tertiary)"
-          />
+          <web-ui-icon :icon="sourceTypeIcon(source)" :size="12" class="shrink-0 text-(--interweave-text-tertiary)" />
           <span>{{ sourceTypeLabel(source) }}</span>
         </span>
         <template v-if="source && fileExtension(source.location)">
-          <span aria-hidden="true" class="text-[#d8d8de] dark:text-(--wui-color-text-tertiary)">·</span>
+          <span aria-hidden="true" class="text-(--interweave-text-tertiary)">·</span>
           <span>{{ fileExtension(source.location) }}</span>
         </template>
         <template v-if="size">
-          <span aria-hidden="true" class="text-[#d8d8de] dark:text-(--wui-color-text-tertiary)">·</span>
+          <span aria-hidden="true" class="text-(--interweave-text-tertiary)">·</span>
           <MonoDigits :text="size" whole />
         </template>
-        <span aria-hidden="true" class="text-[#d8d8de] dark:text-(--wui-color-text-tertiary)">·</span>
+        <span aria-hidden="true" class="text-(--interweave-text-tertiary)">·</span>
         <time :datetime="new Date(timestampMilliseconds(resource.createdAt)).toISOString()"
           ><MonoDigits :text="formatDate(resource.createdAt)"
         /></time>
-        <span
-          v-if="resource.sources.length > 1"
-          aria-hidden="true"
-          class="text-[#d8d8de] dark:text-(--wui-color-text-tertiary)"
-        >
-          ·
-        </span>
+        <span v-if="resource.sources.length > 1" aria-hidden="true" class="text-(--interweave-text-tertiary)"> · </span>
         <span v-if="resource.sources.length > 1"
           ><MonoDigits :text="resource.sources.length" whole />{{ sourcesCountSuffix }}</span
         >

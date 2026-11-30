@@ -336,7 +336,8 @@ const last = ref('—')
 
 ### CSS 自定义属性
 
-| 名称                      | 说明         | 默认值  |
-| ------------------------- | ------------ | ------- |
-| `--wui-tooltip-max-width` | 提示最大宽度 | `240px` |
-| `--wui-tooltip-font-size` | 提示字号     | `13px`  |
+| 名称                      | 说明         | 默认值                            |
+| ------------------------- | ------------ | --------------------------------- |
+| `--wui-tooltip-max-width` | 提示最大宽度 | `240px`                           |
+| `--wui-tooltip-font-size` | 提示字号     | `13px`                            |
+| `--wui-tooltip-color`     | 提示文字颜色 | `var(--wui-color-text-secondary)` |

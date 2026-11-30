@@ -666,6 +666,15 @@ const meta = [
     {
       label: 'tr',
       children: [
+      { label: 'td', content: "<code>--wui-color-surface-secondary</code>" },
+      { label: 'td', content: "Secondary 变体控件表面" },
+      { label: 'td', content: "<code>#eeeef4</code>" },
+      { label: 'td', content: "<code>#3a3a3c</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
       { label: 'td', content: "<code>--wui-color-surface-track</code>" },
       { label: 'td', content: "Slider/Switch 轨道表面" },
       { label: 'td', content: "<code>#eeeef3</code>" },
@@ -787,6 +796,15 @@ const meta = [
       { label: 'td', content: "禁用态前景文本" },
       { label: 'td', content: "<code>color-mix(in srgb, var(--wui-color-text) 32%, transparent)</code>" },
       { label: 'td', content: "<code>color-mix(in srgb, var(--wui-color-text) 38%, transparent)</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-color-text-placeholder</code>" },
+      { label: 'td', content: "输入类与选择器占位提示文本" },
+      { label: 'td', content: "<code>#8e8e93</code>" },
+      { label: 'td', content: "<code>#76767d</code>" }
       ]
     },
     {
@@ -990,8 +1008,8 @@ const meta = [
       children: [
       { label: 'td', content: "<code>--wui-shadow-glass</code>" },
       { label: 'td', content: "液态玻璃基础阴影" },
-      { label: 'td', content: "<code>0 0 1px rgb(0 0 0 / 0.009), 0 0 6px rgb(0 0 0 / 0.011), 0 2px 12px rgb(0 0 0 / 0.009), 0 6px 24px rgb(0 0 0 / 0.006)</code>" },
-      { label: 'td', content: "<code>0 8px 24px rgb(0 0 0 / 0.08)</code>" }
+      { label: 'td', content: "<code>0 0.5px 1px rgb(0 0 0 / 0.009), 0 3px 6px -1px rgb(0 0 0 / 0.011), 0 5px 12px -2px rgb(0 0 0 / 0.009), 0 10px 24px -3px rgb(0 0 0 / 0.006)</code>" },
+      { label: 'td', content: "<code>0 12px 24px -4px rgb(0 0 0 / 0.08)</code>" }
       ]
     }
     ]
@@ -1002,7 +1020,7 @@ const meta = [
   { label: 'p', content: "胶囊控件是例外：光影渐变需要物理尺寸，所以继续使用由控件实际尺寸推导出的有限圆角值。" },
   { label: 'h3', id: 'section-30', content: "内部自定义属性（wui-internal）" },
   { label: 'p', content: "以 <code>--wui-internal-*</code> 为前缀的变量不属于公共 token API，调用方不应覆盖。" },
-  { label: 'p', content: "其中少数按主题分档，让 handle 与 indicator 在浅色下用更轻的浮起强度，而不必在组件里写死：<code>--wui-internal-switch-thumb-shadow</code>、<code>--wui-internal-switch-thumb-shadow-pressed</code>、<code>--wui-internal-segmented-indicator-shadow</code>、<code>--wui-internal-segmented-indicator-shadow-pressed</code>。<code>--wui-internal-secondary-shade-weight</code> 也在这一层：它决定 secondary button 与表单控件（<code>input</code>、<code>textarea</code>、<code>autocomplete</code>、<code>select</code>、<code>input-number</code>）混入多少 control shade（浅色 6%、深色 0%），控件底色仍从继承的 control token 派生，作用域内覆盖依然生效。" }
+  { label: 'p', content: "其中少数按主题分档，让 handle 与 indicator 在浅色下用更轻的浮起强度，而不必在组件里写死：<code>--wui-internal-switch-thumb-shadow</code>、<code>--wui-internal-switch-thumb-shadow-pressed</code>、<code>--wui-internal-segmented-indicator-shadow</code>、<code>--wui-internal-segmented-indicator-shadow-pressed</code>。" }
 ]
 
 export default meta

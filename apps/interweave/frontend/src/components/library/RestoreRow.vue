@@ -78,20 +78,21 @@ const previewedImage = computed(() => {
       :thumbnail-url="pending ? (item.source?.thumbnailUrl ?? null) : (preview?.thumbnailUrl ?? null)"
     />
     <div class="grid min-w-0 flex-[1_1_auto] grid-cols-[minmax(0,1fr)] content-between gap-0.5 self-stretch">
+      <web-ui-middle-ellipsis
+        class="min-w-0 text-[14px] font-medium leading-[1.35] text-(--wui-color-text)"
+        :text="item.resourceTitle"
+        :aria-label="item.resourceTitle"
+        role="text"
+      />
       <span
-        class="min-w-0 truncate text-[14px] font-medium leading-[1.35] text-[#22212a] dark:text-(--wui-color-text)"
-        :title="item.resourceTitle"
-        >{{ item.resourceTitle }}</span
-      >
-      <span
-        class="block min-w-0 truncate text-xs leading-4 text-[#6a6a70] dark:text-(--wui-color-text-secondary)"
+        class="block min-w-0 truncate text-xs leading-4 text-(--wui-color-text-secondary)"
         :title="pending ? item.location : location"
         >{{ locationPrefix
         }}<span :class="item.kind === 'url' ? 'text-(--wui-color-accent) underline' : ''">{{
           pending ? item.location : location
         }}</span></span
       >
-      <span v-if="!pending && matchReasons.length" class="text-xs text-(--wui-color-text-secondary)"
+      <span v-if="!pending && matchReasons.length" class="text-xs text-(--interweave-text-tertiary)"
         >匹配依据：{{ formattedMatchReasons }}</span
       >
       <button

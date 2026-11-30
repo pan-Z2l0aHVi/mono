@@ -12,8 +12,8 @@ import {
   lucideRotateCwClock,
   lucideSearch,
   lucideTag,
-  lucideTrash2,
   lucideUndo2,
+  radixIconsTrash,
   tablerClockPlus,
   tablerSortAscendingLetters
 } from '@greypan/web-ui/icons'
@@ -143,7 +143,7 @@ function handleSortDirectionChange(event: WebUiEvent<WebUiSelect, 'change'>) {
   emit('update:sortDirection', event.target.value as SortDirection)
 }
 
-const filterLabelClass = 'flex items-center gap-1.5 text-[#8a8a94] dark:text-(--wui-color-text-secondary)'
+const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secondary)'
 </script>
 
 <template>
@@ -227,7 +227,7 @@ const filterLabelClass = 'flex items-center gap-1.5 text-[#8a8a94] dark:text-(--
             <web-ui-tooltip portal>
               <span slot="content" class="text-(--wui-color-danger)">删除</span>
               <web-ui-button icon aria-label="删除" :disabled="selectedCount === 0" @click="emit('deleteSelected')">
-                <web-ui-icon class="[--wui-icon-color:var(--wui-color-danger)]" :icon="lucideTrash2" />
+                <web-ui-icon class="[--wui-icon-color:var(--wui-color-danger)]" :icon="radixIconsTrash" :size="16" />
               </web-ui-button>
             </web-ui-tooltip>
             <web-ui-tooltip content="找回" portal>
@@ -284,7 +284,7 @@ const filterLabelClass = 'flex items-center gap-1.5 text-[#8a8a94] dark:text-(--
       <div
         id="library-filter-panel"
         slot="content"
-        class="flex flex-wrap gap-3 items-center px-8 mobile:px-3 text-sm text-[#5b5b66] dark:text-(--wui-color-text-secondary)"
+        class="flex flex-wrap gap-3 items-center px-8 mobile:px-3 text-sm text-(--wui-color-text-secondary)"
       >
         <label :class="filterLabelClass">
           <web-ui-select portal :value="filterSource" class="[--wui-input-width:128px]" @change="handleSourceChange">
@@ -297,11 +297,12 @@ const filterLabelClass = 'flex items-center gap-1.5 text-[#8a8a94] dark:text-(--
         <label :class="filterLabelClass">
           <web-ui-select portal :value="filterKind" class="[--wui-input-width:128px]" @change="handleKindChange">
             <web-ui-option value="all" label="全部类型">全部类型</web-ui-option>
-            <web-ui-option value="image" label="图片">图片</web-ui-option>
+            <web-ui-option value="image" label="图像">图像</web-ui-option>
             <web-ui-option value="video" label="视频">视频</web-ui-option>
-            <web-ui-option value="audio" label="音频">音频</web-ui-option>
+            <web-ui-option value="audio" label="音乐">音乐</web-ui-option>
             <web-ui-option value="document" label="文档">文档</web-ui-option>
             <web-ui-option value="json" label="源代码">源代码</web-ui-option>
+            <web-ui-option value="archive" label="压缩包">压缩包</web-ui-option>
             <web-ui-option value="web" label="网页">网页</web-ui-option>
             <web-ui-option value="file" label="文件">文件</web-ui-option>
             <web-ui-option value="unknown" label="其他">其他</web-ui-option>

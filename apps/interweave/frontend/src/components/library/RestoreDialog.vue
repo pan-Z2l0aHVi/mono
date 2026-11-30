@@ -109,6 +109,9 @@ const otherUnavailableFilesLabel = computed(() => `同时查找其他 ${otherUna
 function columnItemCountLabel(count: number) {
   return `${count} 项`
 }
+function candidateFilename(path: string) {
+  return path.split(/[\\/]/).pop() || path
+}
 const renderedCandidateItem = useLingering(candidateItem)
 
 /*
@@ -168,8 +171,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
     footer-orientation="horizontal"
     :style="{
       '--wui-dialog-footer-justify': mobile ? undefined : 'flex-end',
-      '--wui-dialog-max-height': mobile ? 'calc(min(90vh, 700px) - 128px)' : 'calc(min(82vh, 560px) - 128px)',
-      '--wui-dialog-padding': '14px 24px 24px',
+      '--wui-dialog-max-height': mobile ? 'calc(min(90vh, 700px) - 130px)' : 'calc(min(82vh, 560px) - 130px)',
       '--wui-dialog-title-gap': '8px'
     }"
     class="[--wui-dialog-width:min(90vw,880px)]"
@@ -188,10 +190,10 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
         <template v-for="column in ['pending', 'ready']" :key="column">
           <section :class="resourceDialogColumnClass" :aria-label="column === 'pending' ? '待找回' : '已找到'">
             <div class="flex h-7 min-w-0 items-center justify-between gap-2">
-              <h3 class="m-0 text-[14px] font-semibold text-[#22212a] dark:text-(--wui-color-text)">
+              <h3 class="m-0 text-[14px] font-semibold text-(--wui-color-text)">
                 {{ column === 'pending' ? '待找回' : '已找到' }}
               </h3>
-              <span class="text-xs text-[#6a6a70] dark:text-(--wui-color-text-secondary)"
+              <span class="text-xs text-(--wui-color-text-secondary)"
                 ><MonoDigits :text="columnItemCountLabel((column === 'pending' ? pendingItems : readyItems).length)"
               /></span>
             </div>
@@ -402,16 +404,21 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
             ><web-ui-icon :icon="lucideFile" :size="18"
           /></span>
           <span class="min-w-0 flex-1">
-            <strong class="flex items-center gap-1.5 text-sm">
-              <span class="truncate">{{ candidate.path.split('/').pop() || candidate.path }}</span>
+            <strong class="flex min-w-0 items-center gap-1.5 text-sm">
+              <web-ui-middle-ellipsis
+                class="min-w-0"
+                :text="candidateFilename(candidate.path)"
+                :aria-label="candidateFilename(candidate.path)"
+                role="text"
+              />
               <span
                 v-if="prepared[renderedCandidateItem.id] === candidate.path"
-                class="shrink-0 rounded-full bg-[color-mix(in_srgb,var(--wui-color-accent)_14%,transparent)] px-1.5 py-0.5 text-[11px] font-medium text-(--wui-color-accent)"
+                class="shrink-0 rounded-full bg-[color-mix(in_srgb,var(--wui-color-accent)_14%,transparent)] px-1.5 py-0.5 text-xs font-medium text-(--wui-color-accent)"
                 >当前</span
               >
             </strong>
             <span class="block wrap-anywhere text-xs text-(--wui-color-text-secondary)">{{ candidate.path }}</span>
-            <span class="block text-xs text-(--wui-color-text-secondary)"
+            <span class="block text-xs text-(--interweave-text-tertiary)"
               ><MonoDigits :text="formatSize(candidate.size)" whole /> ·
               <span><MonoDigits :text="formatDate(candidate.modifiedAt)" /></span>
               · {{ formatListJoin(candidate.matchReasons.map(formatMatchReason)) }}</span

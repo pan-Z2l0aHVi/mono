@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { WebUiContextMenu, WebUiDialog, WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
 import { shake, toast } from '@greypan/web-ui'
-import { codiconEye, lucideExternalLink, lucideInfo, lucideTags, lucideTrash2 } from '@greypan/web-ui/icons'
+import { codiconEye, lucideExternalLink, lucideInfo, lucideTags, radixIconsTrash } from '@greypan/web-ui/icons'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 
@@ -413,12 +413,20 @@ function handleOpenInLibrary(tagName: string) {
 function openPreview(resource: ResourceView) {
   selectedResourceId.value = resource.id
   previewResource.value = resource
+  if (previewOpen.value && detailOpen.value) {
+    detailOpen.value = false
+    return
+  }
   previewOpen.value = true
 }
 
 function openDetail(resource: ResourceView) {
   detailResource.value = resource
   detailEditingKey.value = null
+  if (detailOpen.value && previewOpen.value) {
+    previewOpen.value = false
+    return
+  }
   detailOpen.value = true
 }
 
@@ -540,6 +548,16 @@ async function handleCopyResource(resource: ResourceView) {
   try {
     await rt.system.writeClipboardText(src.location)
     toast.success('已复制位置')
+  } catch {
+    toast.warning('无法写入剪贴板，请重试')
+  }
+}
+
+async function handleCopyLocation(source: ResourceSourceView) {
+  if (!source.location) return
+  try {
+    await rt.system.writeClipboardText(source.location)
+    toast.success('已复制到剪贴板')
   } catch {
     toast.warning('无法写入剪贴板，请重试')
   }
@@ -840,6 +858,13 @@ const noopEditorRef = () => {}
       :mobile="mobile"
       :open-external="target => rt.system.openExternal(target)"
       :save-thumbnail="(url, jpeg) => rt.media.saveThumbnail(url, jpeg)"
+      :resolve-default-open-with="resolveDefaultOpenWith"
+      :resolve-default-open-with-icon="resolveDefaultOpenWithIcon"
+      :file-manager-icon-url="fileManagerIconUrl"
+      @detail="openDetail"
+      @show-in-file-manager="handleShowInFileManager"
+      @copy="handleCopyResource"
+      @copy-location="handleCopyLocation"
     />
 
     <!-- 叠层详情抽屉 -->
@@ -919,8 +944,17 @@ const noopEditorRef = () => {}
           <web-ui-icon slot="prefix" :icon="fileManagerIcon()" :size="14" />
           {{ fileManagerLabel() }}
         </web-ui-dropdown-item>
-        <web-ui-dropdown-item v-if="contextResource" danger @click="openDeleteConfirm(contextResource)">
-          <web-ui-icon slot="prefix" :icon="lucideTrash2" :size="14" />
+        <web-ui-dropdown-item
+          v-if="contextResource"
+          style="color: var(--wui-color-danger, #dc2626); --wui-icon-color: var(--wui-color-danger, #dc2626)"
+          @click="openDeleteConfirm(contextResource)"
+        >
+          <web-ui-icon
+            slot="prefix"
+            class="[--wui-icon-color:var(--wui-color-danger)]"
+            :icon="radixIconsTrash"
+            :size="16"
+          />
           删除
         </web-ui-dropdown-item>
       </div>
@@ -936,7 +970,7 @@ const noopEditorRef = () => {}
       @open-change="handleLeaveDialogOpenChange"
     >
       <div slot="header">离开关系图谱？</div>
-      <p class="m-0 text-[14px] leading-6 text-[#5b5b66] dark:text-(--wui-color-text-secondary)">
+      <p class="m-0 text-sm leading-6 text-(--wui-color-text-secondary)">
         您刚手动调整了节点位置，离开页面后临时排布会恢复默认布局。
       </p>
       <div slot="footer" class="flex gap-3">

@@ -8,7 +8,7 @@ import { resourceIcon, resourceKindClass, unavailableResourceIcon } from './pres
 import { appendQueryParam, isCrossOriginMediaUrl } from './thumbnail'
 import { getThumbnailVersion, markThumbnailKnownCached } from './thumbnailState'
 
-const LOADING_SPINNER_DELAY_MS = 250
+const LOADING_REVEAL_DELAY_MS = 250
 
 const props = defineProps<{
   kind: ResourceKind
@@ -23,24 +23,22 @@ const props = defineProps<{
   thumbnailUrl?: string | null
 }>()
 
+const faviconRef = ref<HTMLImageElement | null>(null)
+const serverThumbRef = ref<HTMLImageElement | null>(null)
 const imageRef = ref<HTMLImageElement | null>(null)
 const faviconReady = ref(false)
 const faviconFailed = ref(false)
 const favicon = computed(() => (props.source?.type === 'url' ? props.source.metadata?.faviconUrl || '' : ''))
-watch(favicon, () => {
-  faviconReady.value = false
-  faviconFailed.value = false
-})
 
 const imageReady = ref(false)
 const mediaFailed = ref(false)
 const serverThumbFailed = ref(false)
 const serverThumbReady = ref(false)
-const showLoadingSpinner = ref(false)
+const showPendingIndicators = ref(false)
 const mediaKey = ref(0)
 
 let unmounted = false
-let loadingSpinnerTimer: ReturnType<typeof setTimeout> | null = null
+let pendingRevealTimer: ReturnType<typeof setTimeout> | null = null
 
 const thumbVersion = computed(() => getThumbnailVersion(props.source?.id))
 
@@ -51,7 +49,7 @@ const resolvedThumbnailUrl = computed(() => {
     : props.thumbnailUrl
 })
 
-// 图片兜底地址：仅在图片且服务端缩略图缺席/404 时启用纯 <img> 展示（如 SVG 或尚未回填的远端直链图片）。
+// 图像兜底地址：仅在图像且服务端缩略图缺席/404 时启用纯 <img> 展示（如 SVG 或尚未回填的远端直链图像）。
 const displayImageFallbackUrl = computed(() => {
   if (props.kind !== 'image') return null
   if (props.mediaUrl) {
@@ -63,12 +61,12 @@ const displayImageFallbackUrl = computed(() => {
   return null
 })
 
-// 正式与待添加的图片/视频来源均优先走后端缩略图；失效 file 来源仍可命中离线缩略图缓存。
+// 正式与待添加的图像/视频/音乐来源均优先走后端缩略图（音乐提取内嵌封面）；失效 file 来源仍可命中离线缩略图缓存。
 const serverThumbActive = computed(
   () =>
     Boolean(resolvedThumbnailUrl.value) &&
     !serverThumbFailed.value &&
-    (props.kind === 'image' || props.kind === 'video')
+    (props.kind === 'image' || props.kind === 'video' || props.kind === 'audio')
 )
 
 const serverThumbCrossOrigin = computed(() =>
@@ -80,43 +78,68 @@ const imageFallbackActive = computed(
     props.kind === 'image' && !serverThumbActive.value && Boolean(displayImageFallbackUrl.value) && !mediaFailed.value
 )
 
-const showFallback = computed(() => {
-  if (favicon.value && faviconReady.value && !faviconFailed.value) return false
-  if (serverThumbActive.value && serverThumbReady.value) return false
-  if (!imageFallbackActive.value) return true
-  const imageMatchesSource = imageRef.value?.getAttribute('src') === displayImageFallbackUrl.value
-  return !imageReady.value && !(imageMatchesSource && imageRef.value?.complete)
-})
+const faviconActive = computed(
+  () => Boolean(favicon.value) && !faviconFailed.value && !serverThumbActive.value && !imageFallbackActive.value
+)
+
+function isImageElementComplete(el: HTMLImageElement | null, expectedSrc: string | null): boolean {
+  if (!el || !expectedSrc) return false
+  return el.getAttribute('src') === expectedSrc && el.complete && el.naturalWidth > 0
+}
+
+const serverThumbIsReady = computed(
+  () =>
+    serverThumbActive.value &&
+    (serverThumbReady.value || isImageElementComplete(serverThumbRef.value, resolvedThumbnailUrl.value))
+)
+
+const imageFallbackIsReady = computed(
+  () =>
+    imageFallbackActive.value &&
+    (imageReady.value || isImageElementComplete(imageRef.value, displayImageFallbackUrl.value))
+)
+
+const faviconIsReady = computed(
+  () => faviconActive.value && (faviconReady.value || isImageElementComplete(faviconRef.value, favicon.value))
+)
 
 const isMediaLoading = computed(() => {
-  if (serverThumbActive.value) return !serverThumbReady.value
-  if (imageFallbackActive.value) {
-    const imageMatchesSource = imageRef.value?.getAttribute('src') === displayImageFallbackUrl.value
-    return !imageReady.value && !(imageMatchesSource && imageRef.value?.complete)
-  }
+  if (serverThumbActive.value) return !serverThumbIsReady.value
+  if (imageFallbackActive.value) return !imageFallbackIsReady.value
+  if (faviconActive.value) return !faviconIsReady.value
   return false
 })
 
-function clearLoadingSpinner() {
-  if (loadingSpinnerTimer !== null) {
-    clearTimeout(loadingSpinnerTimer)
-    loadingSpinnerTimer = null
+const showLoadingSpinner = computed(() => isMediaLoading.value && showPendingIndicators.value)
+
+// 通用防闪烁：图片/favicon 在 250ms 内加载期间不展示 fallback icon 与 loading，避免命中缓存或本地快速加载时一闪而过；
+// 仅在无媒体源、加载失败或超过 250ms 仍未就绪时展示占位图标。
+const showFallback = computed(() => {
+  if (serverThumbIsReady.value || imageFallbackIsReady.value || faviconIsReady.value) return false
+  if (isMediaLoading.value) return showPendingIndicators.value
+  return true
+})
+
+function clearPendingIndicators() {
+  if (pendingRevealTimer !== null) {
+    clearTimeout(pendingRevealTimer)
+    pendingRevealTimer = null
   }
-  showLoadingSpinner.value = false
+  showPendingIndicators.value = false
 }
 
-function scheduleLoadingSpinner() {
+function schedulePendingIndicators() {
   if (!isMediaLoading.value) {
-    clearLoadingSpinner()
+    clearPendingIndicators()
     return
   }
-  if (showLoadingSpinner.value || loadingSpinnerTimer !== null) return
-  loadingSpinnerTimer = setTimeout(() => {
-    loadingSpinnerTimer = null
+  if (showPendingIndicators.value || pendingRevealTimer !== null) return
+  pendingRevealTimer = setTimeout(() => {
+    pendingRevealTimer = null
     if (!unmounted && isMediaLoading.value) {
-      showLoadingSpinner.value = true
+      showPendingIndicators.value = true
     }
-  }, LOADING_SPINNER_DELAY_MS)
+  }, LOADING_REVEAL_DELAY_MS)
 }
 
 watch(
@@ -127,7 +150,8 @@ watch(
       props.source?.location,
       props.mediaUrl,
       props.source?.available,
-      resolvedThumbnailUrl.value
+      resolvedThumbnailUrl.value,
+      favicon.value
     ] as const,
   (next, previous) => {
     if (
@@ -137,7 +161,8 @@ watch(
       next[2] === previous[2] &&
       next[3] === previous[3] &&
       next[4] === previous[4] &&
-      next[5] === previous[5]
+      next[5] === previous[5] &&
+      next[6] === previous[6]
     ) {
       return
     }
@@ -148,17 +173,19 @@ watch(
     mediaFailed.value = false
     serverThumbFailed.value = false
     serverThumbReady.value = false
-    clearLoadingSpinner()
-    scheduleLoadingSpinner()
+    faviconReady.value = false
+    faviconFailed.value = false
+    clearPendingIndicators()
+    schedulePendingIndicators()
   },
   { immediate: true }
 )
 
-watch(isMediaLoading, scheduleLoadingSpinner, { immediate: true })
+watch(isMediaLoading, schedulePendingIndicators, { immediate: true })
 
 onBeforeUnmount(() => {
   unmounted = true
-  clearLoadingSpinner()
+  clearPendingIndicators()
 })
 
 function handleServerThumbLoad() {
@@ -191,7 +218,9 @@ function handleMediaError() {
       :class="[resourceKindClass(kind), unavailable && !detail ? 'opacity-60' : '']"
     >
       <img
-        v-if="favicon && !faviconFailed"
+        v-if="faviconActive"
+        v-show="faviconIsReady"
+        ref="faviconRef"
         :src="favicon"
         referrerpolicy="no-referrer"
         class="absolute size-5 object-contain [-webkit-user-drag:none]"
@@ -202,7 +231,8 @@ function handleMediaError() {
       />
       <img
         v-if="serverThumbActive"
-        v-show="serverThumbReady"
+        v-show="serverThumbIsReady"
+        ref="serverThumbRef"
         :key="`server-thumb-${mediaKey}`"
         :src="resolvedThumbnailUrl ?? undefined"
         :crossorigin="serverThumbCrossOrigin"
@@ -216,6 +246,7 @@ function handleMediaError() {
       />
       <img
         v-if="imageFallbackActive"
+        v-show="imageFallbackIsReady"
         :key="`image-${mediaKey}`"
         ref="imageRef"
         :src="displayImageFallbackUrl ?? undefined"

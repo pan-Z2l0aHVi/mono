@@ -174,3 +174,36 @@ web-ui-theme[motion='reduced'] {
   place-items: center;
   min-height: 120px;
 }
+
+/*
+ * 分割线统一走一个 iOS 风格 token：卡片内行间线、dropdown 分割线、标题栏下沿共用，
+ * 亮色取 rgb(60 60 67 / 0.12)、暗色取 rgb(255 255 255 / 0.14)，贴近 iOS 系统分割线质感。
+ * 写在 web-ui-theme 宿主上，所有后代（含 top layer 里的 dialog）经继承取得。
+ */
+web-ui-theme {
+  --interweave-divider: rgb(60 60 67 / 0.12);
+
+  /* 第三层浅灰文案：比 --wui-color-text-secondary (#6a6a70 / #a1a1a6) 再轻一档，兼顾辅助元信息可读性。 */
+  --interweave-text-tertiary: #8e8e93;
+}
+
+web-ui-theme[resolved-appearance='dark'] {
+  --interweave-divider: rgb(255 255 255 / 0.14);
+  --interweave-text-tertiary: #76767d;
+}
+
+web-ui-dropdown-divider {
+  --wui-color-border: var(--interweave-divider);
+}
+
+/*
+ * dialog 标题留白统一：卡片左缘 20px，顶部 16px。
+ * 标题 18px/1.2 的行盒在字形上方还有约 4px 半行距，16 + 4 在视觉上与左侧 20px 等距。
+ * 关闭 button 顶偏移跟随顶部留白，保持与标题行的垂直居中关系。
+ * 与 drawer header（16px 20px）同一组数。
+ */
+web-ui-dialog {
+  --wui-dialog-inline-padding: 20px;
+  --wui-dialog-padding: 16px 20px 24px;
+  --wui-dialog-close-top: 16px;
+}

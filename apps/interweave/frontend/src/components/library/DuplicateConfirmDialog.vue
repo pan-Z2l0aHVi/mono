@@ -71,7 +71,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
       {{ duplicateHeaderTitle }}
     </span>
 
-    <p class="m-0 text-[14px] leading-6 text-[#5b5b66] dark:text-(--wui-color-text-secondary)">
+    <p class="m-0 text-[14px] leading-6 text-(--wui-color-text-secondary)">
       继续导入会创建一条新的资源记录，库中将存在多个指向同一位置的条目。
     </p>
 
@@ -95,13 +95,16 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
         <li
           v-for="match in renderedPrompt.matches"
           :key="match.resource_id"
-          class="grid min-w-0 gap-0.5 px-3 py-2 not-last:border-b not-last:border-black/6 not-last:dark:border-white/8"
+          class="grid min-w-0 gap-0.5 px-3 py-2 not-last:border-b not-last:border-(--interweave-divider)"
         >
-          <span class="min-w-0 truncate text-[14px] leading-5 font-medium text-[#22212a] dark:text-(--wui-color-text)">
-            {{ match.title }}
-          </span>
+          <web-ui-middle-ellipsis
+            class="min-w-0 text-[14px] leading-5 font-medium text-(--wui-color-text)"
+            :text="match.title"
+            :aria-label="match.title"
+            role="text"
+          />
           <span
-            class="flex min-w-0 items-center gap-1 text-xs leading-5 text-[#6a6a70] dark:text-(--wui-color-text-secondary)"
+            class="flex min-w-0 items-center gap-1 text-xs leading-5 text-(--interweave-text-tertiary)"
             :title="match.location"
           >
             <CopyIconButton

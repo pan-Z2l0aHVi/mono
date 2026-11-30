@@ -37,6 +37,7 @@ import {
   requireResourceDTO,
   requireSourceProbeResultDTO,
   type LibraryRuntime,
+  type FilePickerOptions,
   type ResourceBatchProgressDTO,
   type SourceAvailabilityEventDTO,
   type LibraryChangedEventDTO,
@@ -142,6 +143,9 @@ class WailsLibraryRuntime implements LibraryRuntime {
     setFolderEnabled: (folderId: string, enabled: boolean) => SyncService.SetSyncFolderEnabled(folderId, enabled),
     addExclusion: (folderId: string, kind: SyncExclusionKind, rawPattern: string) =>
       SyncService.AddSyncExclusion(folderId, kind, rawPattern),
+    chooseExclusionPaths: (folderId: string, mode: 'any' | 'dir' | 'file' = 'any') =>
+      SyncService.ChooseSyncExclusionPaths(folderId, mode),
+    addExclusionPaths: (folderId: string, rawPaths: string[]) => SyncService.AddSyncExclusionPaths(folderId, rawPaths),
     removeExclusion: (exclusionId: string) => SyncService.RemoveSyncExclusion(exclusionId),
     clearDeletedFileExclusions: (folderId: string) => SyncService.ClearDeletedFileExclusions(folderId),
     retryFolder: (folderId: string) => SyncService.RetrySyncFolder(folderId),
@@ -227,35 +231,38 @@ class WailsLibraryRuntime implements LibraryRuntime {
   }
 
   readonly system = {
-    chooseFilePaths: async () => {
+    chooseFilePaths: async (options?: FilePickerOptions) => {
       // 文件与文件夹统一从这一个面板进入（macOS NSOpenPanel 原生支持混合多选）。
       // Windows 端因 IFileOpenDialog 优先走目录模式，在 AddDialog 中拆为独立的文件/文件夹入口；
       // 无论返回文件还是目录，页面都经 ExpandImportPaths 统一展开，不依赖面板行为。
       const selected = await Dialogs.OpenFile({
-        Title: fileDialogTitle('importAny'),
+        Title: options?.title ?? fileDialogTitle('importAny'),
         CanChooseFiles: true,
         CanChooseDirectories: true,
-        AllowsMultipleSelection: true
+        AllowsMultipleSelection: true,
+        ...(options?.defaultDirectory ? { Directory: options.defaultDirectory } : {})
       })
       if (Array.isArray(selected)) return selected
       return selected ? [selected] : []
     },
-    chooseFilesOnly: async () => {
+    chooseFilesOnly: async (options?: FilePickerOptions) => {
       const selected = await Dialogs.OpenFile({
-        Title: fileDialogTitle('importFiles'),
+        Title: options?.title ?? fileDialogTitle('importFiles'),
         CanChooseFiles: true,
         CanChooseDirectories: false,
-        AllowsMultipleSelection: true
+        AllowsMultipleSelection: true,
+        ...(options?.defaultDirectory ? { Directory: options.defaultDirectory } : {})
       })
       if (Array.isArray(selected)) return selected
       return selected ? [selected] : []
     },
-    chooseDirectories: async () => {
+    chooseDirectories: async (options?: FilePickerOptions) => {
       const selected = await Dialogs.OpenFile({
-        Title: fileDialogTitle('importFolders'),
+        Title: options?.title ?? fileDialogTitle('importFolders'),
         CanChooseFiles: false,
         CanChooseDirectories: true,
-        AllowsMultipleSelection: true
+        AllowsMultipleSelection: true,
+        ...(options?.defaultDirectory ? { Directory: options.defaultDirectory } : {})
       })
       if (Array.isArray(selected)) return selected
       return selected ? [selected] : []

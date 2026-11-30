@@ -1,17 +1,30 @@
 <script setup lang="ts">
 import {
   toast,
+  type WebUiButton,
   type WebUiCheckbox,
   type WebUiDialog,
+  type WebUiDropdown,
   type WebUiEvent,
   type WebUiInput,
+  type WebUiSegmented,
   type WebUiSwitch
 } from '@greypan/web-ui'
-import { lucideFolder, lucideListFilter, lucideMinus, lucidePlus, lucideX } from '@greypan/web-ui/icons'
+import {
+  lucideFile,
+  lucideFolder,
+  lucideListFilter,
+  lucideMinus,
+  lucidePlus,
+  radixIconsTrash
+} from '@greypan/web-ui/icons'
 import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
 
+import FolderTileIcon from '@/components/FolderTileIcon.vue'
 import HelpTooltip from '@/components/HelpTooltip.vue'
-import { metadataLabelClass } from '@/components/library/presentation'
+import { inferResourceKindFromPath, metadataLabelClass } from '@/components/library/presentation'
+import { createPreviewLease } from '@/components/library/previewLease'
+import ResourceThumbnail from '@/components/library/ResourceThumbnail.vue'
 import { useLingering } from '@/composables/useLingering'
 import { webUiCloseLabel } from '@/i18n'
 import {
@@ -23,6 +36,7 @@ import {
   type SyncFolderDTO,
   type SyncPrescanResultDTO
 } from '@/services/library'
+import { wailsPlatformOS } from '@/services/runtime'
 
 const SYNC_IMPORT_CONFIRM_THRESHOLD = 20
 
@@ -31,6 +45,14 @@ const props = defineProps<{
 }>()
 
 const rt = props.runtime ?? createLibraryRuntime()
+const previewLease = createPreviewLease(rt)
+
+function joinSyncPath(rootPath: string, relPath: string): string {
+  const normalizedRoot = rootPath.replace(/[\\/]+$/, '')
+  const sep = normalizedRoot.includes('\\') && !normalizedRoot.includes('/') ? '\\' : '/'
+  const rel = sep === '\\' ? relPath.replace(/\//g, '\\') : relPath
+  return `${normalizedRoot}${sep}${rel}`
+}
 
 const folders = ref<SyncFolderDTO[]>([])
 const selectedFolderId = ref<string | null>(null)
@@ -45,14 +67,19 @@ const excludedSubdirPaths = ref<Set<string>>(new Set())
 const preAddGlobText = ref('')
 
 // Exclusions dialog state
+type ExclusionsTab = 'manual' | 'deleted'
 const exclusionsFolderId = ref<string | null>(null)
-const newGlobPattern = ref('')
+const exclusionsTab = ref<ExclusionsTab>('manual')
+const exclusionPickerDropdownRef = ref<WebUiDropdown | null>(null)
+const isWindows = computed(() => wailsPlatformOS() === 'windows')
 
 // Remove folder dialog state
 const removingFolderId = ref<string | null>(null)
 const removeUneditedChecked = ref(false)
 
-const selectedFolder = computed(() => folders.value.find(folder => folder.id === selectedFolderId.value) ?? null)
+const selectedFolder = computed(
+  () => folders.value.find(folder => folder.id === selectedFolderId.value && !isMissingRoot(folder)) ?? null
+)
 const exclusionsFolder = computed(() => folders.value.find(folder => folder.id === exclusionsFolderId.value) ?? null)
 const removingFolder = computed(() => folders.value.find(folder => folder.id === removingFolderId.value) ?? null)
 
@@ -62,7 +89,7 @@ const renderedExclusionsFolder = useLingering(exclusionsFolder)
 const renderedRemovingFolder = useLingering(removingFolder)
 
 watch(folders, list => {
-  if (selectedFolderId.value && !list.some(folder => folder.id === selectedFolderId.value)) {
+  if (selectedFolderId.value && !list.some(folder => folder.id === selectedFolderId.value && !isMissingRoot(folder))) {
     selectedFolderId.value = null
   }
 })
@@ -73,6 +100,12 @@ const manualExclusions = computed((): SyncExclusionDTO[] =>
 const deletedFileExclusions = computed((): SyncExclusionDTO[] =>
   (renderedExclusionsFolder.value?.exclusions ?? []).filter(item => item.kind === 'deleted_file')
 )
+
+const removingExclusionId = ref<string | null>(null)
+const removingExclusion = computed(
+  () => manualExclusions.value.find(item => item.id === removingExclusionId.value) ?? null
+)
+const renderedRemovingExclusion = useLingering(removingExclusion)
 
 const estimatedImportCount = computed(() => {
   if (!renderedPendingPrescan.value) return 0
@@ -142,22 +175,151 @@ onMounted(() => {
 
 onScopeDispose(() => {
   stopSyncFolderChanged()
+  previewLease.dispose()
+  void previewLease.clear()
 })
 
-function selectFolder(folderId: string) {
-  selectedFolderId.value = folderId
+const rootRef = ref<HTMLElement | null>(null)
+const dialogTeleportTarget = ref<HTMLElement | null>(null)
+const listboxRef = ref<HTMLElement | null>(null)
+const removeButtonRef = ref<WebUiButton | null>(null)
+let pointerTargetingRemove = false
+
+function isTargetInside(target: EventTarget | null, container: HTMLElement | null): boolean {
+  if (!container || !(target instanceof Node)) return false
+  let current: Node | null = target
+  while (current) {
+    if (current === container) return true
+    const root = current.getRootNode()
+    if (root instanceof ShadowRoot) current = root.host
+    else current = current.parentNode
+  }
+  return false
+}
+
+function getRemoveButtonHost(): WebUiButton | null {
+  const el = removeButtonRef.value as unknown
+  if (el instanceof HTMLElement) return el as WebUiButton
+  return (el as { $el?: WebUiButton } | null)?.$el ?? null
+}
+
+function syncDisableRemoveButtonForTab() {
+  const host = getRemoveButtonHost()
+  if (!host) return
+  host.disabled = true
+  host.setAttribute('disabled', '')
+  const nativeButton = host.shadowRoot?.querySelector('button')
+  if (nativeButton) nativeButton.disabled = true
+}
+
+/*
+ * 选中态与焦点同生共灭：焦点或点击离开同步文件夹列表即清空 selectedFolderId，避免失焦后残留选中态、
+ * 且让底部「-」按钮同步进入 disabled（Tab 不会误聚焦到「-」）。
+ * 唯独指针直接按在「-」按钮上时保留选中态到本次 click 完成，否则指针按下触发列表失焦会提前禁用「-」。
+ */
+function handleListboxFocusOut(event: FocusEvent) {
+  if (pointerTargetingRemove) return
+  if (event.relatedTarget && isTargetInside(event.relatedTarget, listboxRef.value)) return
+  selectedFolderId.value = null
+}
+
+function handleListboxKeydown(event: KeyboardEvent) {
+  if (event.key !== 'Tab' || !listboxRef.value || selectedFolderId.value === null) return
+  const tabStops = [
+    ...listboxRef.value.querySelectorAll<HTMLElement>('[role="option"], web-ui-button, web-ui-switch')
+  ].filter(
+    el =>
+      !el.hasAttribute('disabled') &&
+      !(el as { disabled?: boolean }).disabled &&
+      !el.hasAttribute('data-disabled') &&
+      el.getAttribute('aria-disabled') !== 'true'
+  )
+  if (tabStops.length === 0) return
+
+  const active = document.activeElement
+  let currentIdx = tabStops.indexOf(active as HTMLElement)
+  if (currentIdx === -1 && active instanceof Node) {
+    currentIdx = tabStops.findIndex(el => el.contains(active))
+  }
+  if (currentIdx === -1) return
+
+  const leavingForward = !event.shiftKey && currentIdx === tabStops.length - 1
+  const leavingBackward = event.shiftKey && currentIdx === 0
+  if (leavingForward || leavingBackward) {
+    selectedFolderId.value = null
+    syncDisableRemoveButtonForTab()
+  }
+}
+
+function handleDocumentPointerDown(event: PointerEvent) {
+  const path = event.composedPath()
+  const removeHost = getRemoveButtonHost()
+  if (removeHost && path.includes(removeHost)) {
+    pointerTargetingRemove = true
+    return
+  }
+  pointerTargetingRemove = false
+  if (!listboxRef.value || !path.includes(listboxRef.value)) {
+    selectedFolderId.value = null
+  }
+}
+
+function handleDocumentPointerEnd() {
+  pointerTargetingRemove = false
+}
+
+onMounted(() => {
+  dialogTeleportTarget.value = rootRef.value?.closest('web-ui-dialog')?.parentElement ?? null
+  document.addEventListener('pointerdown', handleDocumentPointerDown, true)
+  document.addEventListener('pointerup', handleDocumentPointerEnd, true)
+  document.addEventListener('pointercancel', handleDocumentPointerEnd, true)
+})
+onScopeDispose(() => {
+  document.removeEventListener('pointerdown', handleDocumentPointerDown, true)
+  document.removeEventListener('pointerup', handleDocumentPointerEnd, true)
+  document.removeEventListener('pointercancel', handleDocumentPointerEnd, true)
+})
+
+function selectFolder(folder: SyncFolderDTO) {
+  if (isMissingRoot(folder)) {
+    selectedFolderId.value = null
+    return
+  }
+  selectedFolderId.value = folder.id
 }
 
 function handleFolderRowKeydown(index: number, event: KeyboardEvent) {
   if (event.target !== event.currentTarget) return
   const list = folders.value
-  if (!list.length) return
+  const currentFolder = list[index]
+  if (!list.length || !currentFolder || isMissingRoot(currentFolder)) return
+
+  if (event.key === 'Delete' || event.key === 'Backspace') {
+    event.preventDefault()
+    openRemoveDialog(currentFolder)
+    return
+  }
 
   let nextIndex = -1
-  if (event.key === 'ArrowDown') nextIndex = Math.min(index + 1, list.length - 1)
-  else if (event.key === 'ArrowUp') nextIndex = Math.max(index - 1, 0)
-  else if (event.key === 'Home') nextIndex = 0
-  else if (event.key === 'End') nextIndex = list.length - 1
+  if (event.key === 'ArrowDown') {
+    nextIndex = list.findIndex((item, i) => i > index && !isMissingRoot(item))
+  } else if (event.key === 'ArrowUp') {
+    for (let i = index - 1; i >= 0; i--) {
+      if (!isMissingRoot(list[i]!)) {
+        nextIndex = i
+        break
+      }
+    }
+  } else if (event.key === 'Home') {
+    nextIndex = list.findIndex(item => !isMissingRoot(item))
+  } else if (event.key === 'End') {
+    for (let i = list.length - 1; i >= 0; i--) {
+      if (!isMissingRoot(list[i]!)) {
+        nextIndex = i
+        break
+      }
+    }
+  }
 
   if (nextIndex >= 0 && nextIndex !== index) {
     event.preventDefault()
@@ -263,18 +425,24 @@ async function handleToggleEnabled(folder: SyncFolderDTO, event: Event) {
   }
 }
 
-async function handleRetryFolder(folder: SyncFolderDTO) {
-  if (busy.value) return
-  busy.value = true
-  try {
-    await rt.sync.retryFolder(folder.id)
-    await loadFolders()
-  } catch (err) {
-    notifyError(err)
-  } finally {
-    busy.value = false
-  }
-}
+watch(
+  [exclusionsFolder, exclusionsTab, manualExclusions, deletedFileExclusions],
+  ([folder, tab, manualList, deletedList]) => {
+    void previewLease.clear()
+    if (!folder || !rt.isAvailable || typeof rt.resources?.prepareFilePreview !== 'function') return
+    const targetFolderId = folder.id
+    const items = tab === 'manual' ? manualList.filter(item => item.kind === 'file') : deletedList
+    for (const item of items) {
+      const absPath = joinSyncPath(folder.root_path, item.pattern)
+      void previewLease.prepare(
+        item.id,
+        absPath,
+        () => exclusionsFolderId.value === targetFolderId && exclusionsTab.value === tab
+      )
+    }
+  },
+  { immediate: true }
+)
 
 async function handleConfirmMassDelete(folder: SyncFolderDTO) {
   if (busy.value) return
@@ -292,68 +460,136 @@ async function handleConfirmMassDelete(folder: SyncFolderDTO) {
 function openExclusionsDialog(folder: SyncFolderDTO) {
   selectedFolderId.value = folder.id
   exclusionsFolderId.value = folder.id
-  newGlobPattern.value = ''
+  exclusionsTab.value = 'manual'
 }
 
 function handleExclusionsOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
   if (event.target !== event.currentTarget) return
   if (!event.detail.open) {
     exclusionsFolderId.value = null
-    newGlobPattern.value = ''
   }
 }
 
-async function handleAddExcludedSubdir() {
+function isExclusionsTab(value: string): value is ExclusionsTab {
+  return value === 'manual' || value === 'deleted'
+}
+
+function handleExclusionsTabChange(event: WebUiEvent<WebUiSegmented, 'change'>) {
+  const next = event.currentTarget.value
+  if (isExclusionsTab(next)) exclusionsTab.value = next
+}
+
+function closeExclusionPickerDropdown() {
+  if (exclusionPickerDropdownRef.value) exclusionPickerDropdownRef.value.open = false
+}
+
+async function addExclusionPaths(folder: SyncFolderDTO, paths: string[]) {
+  if (paths.length === 0) return
+  busy.value = true
+  try {
+    const res = await rt.sync.addExclusionPaths(folder.id, paths)
+    upsertFolder(res.folder)
+    if (res.skipped_outside_count > 0) {
+      toast.warning(`已跳过 ${res.skipped_outside_count} 项不在当前同步文件夹内的路径`, {
+        position: 'top-center'
+      })
+    }
+    if (res.skipped_missing_count > 0) {
+      toast.warning(`已跳过 ${res.skipped_missing_count} 项不存在或无法读取的路径`, {
+        position: 'top-center'
+      })
+    }
+  } catch (err) {
+    notifyError(err)
+  } finally {
+    busy.value = false
+  }
+}
+
+async function pickExclusionsWith(picker: () => Promise<string[]>) {
   const folder = exclusionsFolder.value
   if (!folder || busy.value || choosingDir.value) return
   choosingDir.value = true
-  let chosen: string | null = null
+  let chosen: string[] = []
   try {
-    chosen = await rt.system.chooseDirectory()
+    chosen = await picker()
   } finally {
     choosingDir.value = false
   }
-  if (!chosen) return
-  busy.value = true
-  try {
-    // 路径归属与跨平台规范化统一交由后端校验（支持 macOS symlink / NFD 与 Windows 盘符大小写）。
-    const updated = await rt.sync.addExclusion(folder.id, SyncExclusionKind.SyncExclusionKindDir, chosen)
-    upsertFolder(updated)
-  } catch (err) {
-    notifyError(err)
-  } finally {
-    busy.value = false
-  }
+  await addExclusionPaths(folder, chosen)
 }
 
-function handleNewGlobInput(event: Event) {
-  newGlobPattern.value = (event.currentTarget as WebUiInput).value ?? ''
-}
-
-async function handleAddGlobExclusion() {
+function handlePickExclusionsAny() {
   const folder = exclusionsFolder.value
-  const pattern = newGlobPattern.value.trim()
-  if (!folder || !pattern || busy.value) return
-  busy.value = true
-  try {
-    const updated = await rt.sync.addExclusion(folder.id, SyncExclusionKind.SyncExclusionKindGlob, pattern)
-    upsertFolder(updated)
-    newGlobPattern.value = ''
-  } catch (err) {
-    notifyError(err)
-  } finally {
-    busy.value = false
-  }
+  if (!folder) return
+  void pickExclusionsWith(() =>
+    rt.sync.chooseExclusionPaths
+      ? rt.sync.chooseExclusionPaths(folder.id, 'any')
+      : rt.system.chooseFilePaths({
+          title: '选择要排除的文件或文件夹',
+          defaultDirectory: folder.root_path
+        })
+  )
 }
 
-async function handleRemoveExclusion(exclusionId: string) {
-  if (busy.value) return
+function handlePickExclusionDirectories() {
+  closeExclusionPickerDropdown()
+  const folder = exclusionsFolder.value
+  if (!folder) return
+  void pickExclusionsWith(() =>
+    rt.sync.chooseExclusionPaths
+      ? rt.sync.chooseExclusionPaths(folder.id, 'dir')
+      : rt.system.chooseDirectories({
+          title: '选择要排除的文件夹',
+          defaultDirectory: folder.root_path
+        })
+  )
+}
+
+function handlePickExclusionFiles() {
+  closeExclusionPickerDropdown()
+  const folder = exclusionsFolder.value
+  if (!folder) return
+  void pickExclusionsWith(() =>
+    rt.sync.chooseExclusionPaths
+      ? rt.sync.chooseExclusionPaths(folder.id, 'file')
+      : rt.system.chooseFilesOnly({
+          title: '选择要排除的文件',
+          defaultDirectory: folder.root_path
+        })
+  )
+}
+
+function openRemoveExclusionDialog(item: SyncExclusionDTO) {
+  removingExclusionId.value = item.id
+}
+
+function closeRemoveExclusionDialog() {
+  removingExclusionId.value = null
+}
+
+function handleRemoveExclusionOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
+  if (event.target !== event.currentTarget) return
+  if (!event.detail.open) closeRemoveExclusionDialog()
+}
+
+async function confirmRemoveExclusion() {
+  const target = removingExclusion.value
+  if (!target || busy.value) return
+  const ok = await handleRemoveExclusion(target.id)
+  if (ok) closeRemoveExclusionDialog()
+}
+
+async function handleRemoveExclusion(exclusionId: string): Promise<boolean> {
+  if (busy.value) return false
   busy.value = true
   try {
     const updated = await rt.sync.removeExclusion(exclusionId)
     upsertFolder(updated)
+    return true
   } catch (err) {
     notifyError(err)
+    return false
   } finally {
     busy.value = false
   }
@@ -408,14 +644,18 @@ async function confirmRemoveFolder() {
   }
 }
 
+function isMissingRoot(folder: SyncFolderDTO): boolean {
+  return folder.status === 'paused_root_missing'
+}
+
 function statusSummary(folder: SyncFolderDTO): string {
   const progress = progressByFolderId.value[folder.id]
   if (progress?.syncing) {
     if (progress.total > 0) return `正在同步（${progress.done}/${progress.total}）`
     return '正在同步…'
   }
+  if (isMissingRoot(folder)) return '目录不可用'
   if (!folder.enabled) return '已暂停同步'
-  if (folder.status === 'paused_root_missing') return '目录暂不可用'
   if (folder.status === 'paused_mass_delete') {
     return `检测到大量文件缺失（${folder.breaker_missing_count} 项）`
   }
@@ -426,136 +666,130 @@ function statusSummary(folder: SyncFolderDTO): string {
 function statusDotClass(folder: SyncFolderDTO): string {
   const progress = progressByFolderId.value[folder.id]
   if (progress?.syncing) return 'bg-(--wui-color-accent,#0071e3)'
-  if (!folder.enabled) return 'bg-(--wui-color-text-tertiary,#9c9ca6)'
-  if (folder.status === 'paused_root_missing' || folder.status === 'paused_mass_delete') {
+  if (isMissingRoot(folder) || folder.status === 'paused_mass_delete') {
     return 'bg-(--wui-color-danger,#e43535)'
   }
+  if (!folder.enabled) return 'bg-(--interweave-text-tertiary)'
   if (folder.status === 'degraded') return 'bg-(--wui-color-warning,#e69500)'
   return 'bg-(--wui-color-success,#18895e)'
 }
 
 function hasRecoverySection(folder: SyncFolderDTO): boolean {
-  return (
-    folder.status === 'paused_root_missing' ||
-    folder.status === 'paused_mass_delete' ||
-    Boolean(folder.last_error && folder.status !== 'active')
-  )
+  return folder.status === 'paused_mass_delete'
 }
 </script>
 
 <template>
-  <div class="flex flex-1 flex-col">
+  <div ref="rootRef" class="flex flex-1 flex-col">
     <div class="mx-3.5 mt-1 mb-1.5 flex items-center gap-1">
       <span class="text-xs text-(--wui-color-text-secondary)">自动同步文件夹</span>
-      <HelpTooltip content="单向监听本地目录变化，不会修改本地文件" label="自动同步文件夹说明" />
+      <HelpTooltip
+        content="单向监听本地目录变化，不会修改本地文件；目录不可用时会自动暂停，原路径恢复后自动继续同步。"
+        label="自动同步文件夹说明"
+      />
     </div>
 
-    <div class="rounded-[18px] bg-(--wui-color-surface,#fff)">
-      <div v-if="!loading && folders.length === 0" class="px-[15px] py-6">
-        <web-ui-empty
-          title="尚未添加同步文件夹"
-          description="点击左下角「+」选择本地目录，目录内的新增、重命名或移除将自动同步到资源库。"
-          class="my-auto [--wui-empty-min-height:0] [--wui-empty-padding:0]"
-        />
-      </div>
+    <div v-if="!loading && folders.length === 0" class="rounded-[18px] bg-(--wui-color-surface,#fff) px-[15px] py-6">
+      <web-ui-empty
+        title="尚未添加同步文件夹"
+        description="点击左下角「+」选择本地目录，目录内的新增、重命名或移除将自动同步到资源库。"
+        class="my-auto [--wui-empty-min-height:0] [--wui-empty-padding:0]"
+      />
+    </div>
 
-      <div v-else role="listbox" aria-label="自动同步文件夹列表" class="flex flex-col">
-        <div
-          v-for="(folder, index) in folders"
-          :key="folder.id"
-          role="option"
-          tabindex="0"
-          data-sync-folder-row
-          :data-active="selectedFolderId === folder.id ? '' : undefined"
-          :aria-selected="selectedFolderId === folder.id"
-          class="sync-folder-row relative box-border flex cursor-default flex-col gap-2 px-[15px] py-2.5 transition-[background-color] duration-(--wui-duration-press) first:rounded-t-[18px] last:rounded-b-[18px]"
-          :class="
-            selectedFolderId === folder.id
-              ? 'bg-[#1b1b20]/8 dark:bg-white/12'
-              : 'hover:bg-[#1b1b20]/[3.5%] dark:hover:bg-white/5'
-          "
-          @click="selectFolder(folder.id)"
-          @focus="selectFolder(folder.id)"
-          @keydown="handleFolderRowKeydown(index, $event)"
-        >
-          <div class="flex min-w-0 items-center justify-between gap-3">
-            <div class="flex min-w-0 items-center gap-2.5">
-              <web-ui-icon :icon="lucideFolder" class="shrink-0 text-(--wui-color-text-secondary)" />
-              <div class="flex min-w-0 flex-col gap-0.5">
-                <span class="truncate text-sm text-(--wui-color-text)">
-                  {{ folderDisplayName(folder.root_path) }}
-                </span>
-                <div class="flex min-w-0 items-center gap-1.5 text-xs text-(--wui-color-text-secondary)">
-                  <span
-                    class="inline-flex shrink-0 items-center gap-1.5 tabular-nums"
-                    :class="
-                      folder.status === 'paused_root_missing' || folder.status === 'paused_mass_delete'
-                        ? 'text-(--wui-color-danger)'
-                        : ''
-                    "
-                  >
-                    <span
-                      class="inline-block size-1.5 shrink-0 rounded-full"
-                      :class="statusDotClass(folder)"
-                      aria-hidden="true"
-                    />
-                    <span>{{ statusSummary(folder) }}</span>
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span :title="folder.root_path" class="min-w-0 truncate">{{ folder.root_path }}</span>
-                </div>
-              </div>
-            </div>
-
-            <div class="flex shrink-0 items-center gap-1.5">
-              <web-ui-tooltip portal content="过滤规则">
-                <web-ui-button
-                  icon
-                  variant="ghost"
-                  :aria-label="`管理 ${folderDisplayName(folder.root_path)} 过滤规则`"
-                  @click.stop="openExclusionsDialog(folder)"
-                >
-                  <web-ui-icon :icon="lucideListFilter" />
-                </web-ui-button>
-              </web-ui-tooltip>
-              <web-ui-switch
-                class="shrink-0"
-                :checked="folder.enabled"
-                :aria-label="`启用同步 ${folderDisplayName(folder.root_path)}`"
-                @click.stop
-                @change="handleToggleEnabled(folder, $event)"
-              />
-            </div>
-          </div>
-
-          <div
-            v-if="hasRecoverySection(folder)"
-            class="flex flex-wrap items-center justify-between gap-2 pl-[26px]"
+    <div
+      v-else
+      ref="listboxRef"
+      role="listbox"
+      aria-label="自动同步文件夹列表"
+      class="flex flex-col gap-2"
+      @focusout="handleListboxFocusOut"
+      @keydown="handleListboxKeydown"
+    >
+      <div
+        v-for="(folder, index) in folders"
+        :key="folder.id"
+        role="option"
+        :tabindex="isMissingRoot(folder) ? undefined : 0"
+        data-sync-folder-row
+        :data-active="!isMissingRoot(folder) && selectedFolderId === folder.id ? '' : undefined"
+        :data-disabled="isMissingRoot(folder) ? '' : undefined"
+        :aria-disabled="isMissingRoot(folder) ? 'true' : undefined"
+        :aria-selected="!isMissingRoot(folder) && selectedFolderId === folder.id"
+        class="box-border flex cursor-default flex-col gap-1.5 rounded-[18px] bg-(--wui-color-surface,#fff) p-3 ring-2 ring-transparent transition-[box-shadow] duration-(--wui-duration-press)"
+        :class="isMissingRoot(folder) ? '' : 'focus-within:ring-(--wui-color-accent)/45'"
+        @click="selectFolder(folder)"
+        @focusin="selectFolder(folder)"
+        @keydown="handleFolderRowKeydown(index, $event)"
+      >
+        <div class="flex min-w-0 items-center gap-2.5" :class="isMissingRoot(folder) ? 'opacity-50' : ''">
+          <FolderTileIcon :disabled="!folder.enabled || isMissingRoot(folder)" />
+          <web-ui-middle-ellipsis
+            class="min-w-0 flex-1 text-sm font-semibold text-(--wui-color-text)"
+            :text="folderDisplayName(folder.root_path)"
+            :aria-label="folderDisplayName(folder.root_path)"
+            role="text"
+          />
+          <web-ui-tooltip portal content="过滤规则">
+            <web-ui-button
+              icon
+              size="28"
+              variant="ghost"
+              :disabled="isMissingRoot(folder)"
+              :aria-label="`管理 ${folderDisplayName(folder.root_path)} 过滤规则`"
+              @click.stop="!isMissingRoot(folder) && openExclusionsDialog(folder)"
+            >
+              <web-ui-icon :icon="lucideListFilter" />
+            </web-ui-button>
+          </web-ui-tooltip>
+          <web-ui-switch
+            class="shrink-0"
+            :checked="folder.enabled && !isMissingRoot(folder)"
+            :disabled="isMissingRoot(folder)"
+            :aria-label="`启用同步 ${folderDisplayName(folder.root_path)}`"
             @click.stop
+            @change="handleToggleEnabled(folder, $event)"
+          />
+        </div>
+
+        <div class="flex min-w-0 items-center justify-between gap-2">
+          <span
+            class="min-w-0 text-left font-mono text-xs leading-4 break-all text-(--interweave-text-tertiary)"
+            :class="isMissingRoot(folder) ? 'opacity-50' : ''"
+            >{{ folder.root_path }}</span
           >
-            <p
-              v-if="folder.last_error && folder.status !== 'active'"
-              class="m-0 min-w-0 flex-1 text-xs text-(--wui-color-danger)"
-            >
-              {{ folder.last_error }}
-            </p>
-            <web-ui-button
-              v-if="folder.status === 'paused_root_missing'"
-              variant="secondary"
-              :disabled="busy"
-              @click="handleRetryFolder(folder)"
-            >
-              重新检测目录
-            </web-ui-button>
-            <web-ui-button
-              v-else-if="folder.status === 'paused_mass_delete'"
-              variant="danger"
-              :disabled="busy"
-              @click="handleConfirmMassDelete(folder)"
-            >
-              确认变更并继续
-            </web-ui-button>
-          </div>
+          <span
+            class="inline-flex shrink-0 items-center gap-1.5 text-xs leading-4 tabular-nums"
+            :class="
+              folder.status === 'paused_mass_delete' ? 'text-(--wui-color-danger)' : 'text-(--interweave-text-tertiary)'
+            "
+          >
+            <span class="inline-block size-1.5 rounded-full" :class="statusDotClass(folder)" aria-hidden="true" />
+            {{ statusSummary(folder) }}
+          </span>
+        </div>
+
+        <div v-if="hasRecoverySection(folder)" class="flex flex-wrap items-center justify-between gap-2" @click.stop>
+          <p
+            v-if="folder.last_error && folder.status !== 'active'"
+            class="m-0 min-w-0 flex-1 text-xs text-(--wui-color-danger)"
+          >
+            {{ folder.last_error }}
+          </p>
+          <web-ui-button variant="danger" :disabled="busy" @click="handleConfirmMassDelete(folder)">
+            确认变更并继续
+          </web-ui-button>
+        </div>
+
+        <div v-if="isMissingRoot(folder)" class="flex justify-end" @click.stop>
+          <web-ui-button
+            variant="danger"
+            :disabled="busy"
+            :aria-label="`移除不可用的同步文件夹 ${folderDisplayName(folder.root_path)}`"
+            @click="openRemoveDialog(folder)"
+          >
+            移除此文件夹
+          </web-ui-button>
         </div>
       </div>
     </div>
@@ -564,6 +798,7 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
       <web-ui-button-group aria-label="同步文件夹操作">
         <web-ui-tooltip portal content="移除同步文件夹">
           <web-ui-button
+            ref="removeButtonRef"
             icon
             variant="ghost"
             :disabled="!selectedFolder || busy"
@@ -587,212 +822,306 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
       </web-ui-button-group>
     </div>
 
-    <!-- 首次添加大目录确认弹窗（>20 个文件） -->
-    <web-ui-dialog
-      :open="Boolean(pendingPrescan)"
-      controlled
-      aria-dialog-label="确认添加同步文件夹"
-      class="[--wui-dialog-desc-focus-padding:6px] [--wui-dialog-inline-padding:24px] [--wui-dialog-max-height:min(90vh,90dvh)] [--wui-dialog-width:min(90vw,440px)]"
-      @open-change="handlePreAddOpenChange"
-    >
-      <span slot="header">确认添加同步文件夹</span>
+    <Teleport :to="dialogTeleportTarget ?? 'body'" :disabled="!dialogTeleportTarget">
+      <!-- 首次添加大目录确认弹窗（>20 个文件） -->
+      <web-ui-dialog
+        :open="Boolean(pendingPrescan)"
+        controlled
+        aria-dialog-label="确认添加同步文件夹"
+        class="[--wui-dialog-desc-focus-padding:6px] [--wui-dialog-max-height:min(90vh,90dvh)] [--wui-dialog-width:min(90vw,440px)]"
+        @open-change="handlePreAddOpenChange"
+      >
+        <span slot="header">确认添加同步文件夹</span>
 
-      <div v-if="renderedPendingPrescan" class="flex flex-col gap-3.5">
-        <p class="m-0 text-sm text-(--wui-color-text-secondary)">
-          该目录包含较多文件，预计将同步
-          <strong class="font-semibold text-(--wui-color-text) tabular-nums">{{ estimatedImportCount }}</strong>
-          个文件。你可以在开始前先排除不需要的子目录或文件规则。
-        </p>
+        <div v-if="renderedPendingPrescan" class="flex flex-col gap-3.5">
+          <p class="m-0 text-sm text-(--wui-color-text-secondary)">
+            该目录包含较多文件，预计将同步
+            <strong class="font-semibold text-(--wui-color-text) tabular-nums">{{ estimatedImportCount }}</strong>
+            个文件。你可以在开始前先排除不需要的子目录或文件规则。
+          </p>
 
-        <div v-if="renderedPendingPrescan.subdirs.length > 0" class="flex flex-col gap-2">
-          <span class="text-xs font-medium text-(--wui-color-text)">勾选需要同步的子目录</span>
-          <div
-            class="flex max-h-40 flex-col gap-1.5 overflow-y-auto rounded-(--wui-radius-menu,18px) bg-[#1b1b20]/[0.03] px-3.5 py-2.5 dark:bg-white/[0.04]"
-          >
-            <label
-              v-for="sub in renderedPendingPrescan.subdirs"
-              :key="sub.rel_path"
-              class="flex items-center justify-between gap-2 py-0.5 text-sm"
-            >
-              <web-ui-checkbox
-                :checked="!excludedSubdirPaths.has(sub.rel_path)"
-                @change="togglePreAddSubdir(sub.rel_path, $event)"
-              >
-                {{ sub.name }}
-              </web-ui-checkbox>
-              <span :class="[metadataLabelClass, 'tabular-nums']">{{ sub.file_count }} 个文件</span>
-            </label>
-          </div>
-        </div>
-
-        <div class="flex flex-col gap-1.5">
-          <span class="text-xs font-medium text-(--wui-color-text)">排除规则（可选，逗号分隔）</span>
-          <web-ui-input
-            class="[--wui-input-width:100%]"
-            :value="preAddGlobText"
-            placeholder="例如：*.tmp, build/**"
-            aria-label="添加前排除规则"
-            @input="handlePreAddGlobInput"
-          />
-        </div>
-      </div>
-
-      <div slot="footer" class="flex gap-3">
-        <web-ui-button full variant="secondary" @click="closePreAddDialog">取消</web-ui-button>
-        <web-ui-button full variant="primary" :disabled="busy" @click="confirmAddFolder">开始同步</web-ui-button>
-      </div>
-    </web-ui-dialog>
-
-    <!-- 过滤规则与已排除文件管理弹窗 -->
-    <web-ui-dialog
-      :open="Boolean(exclusionsFolder)"
-      controlled
-      closable
-      aria-dialog-label="过滤规则"
-      :aria-close-label="webUiCloseLabel()"
-      class="[--wui-dialog-desc-focus-padding:6px] [--wui-dialog-inline-padding:24px] [--wui-dialog-max-height:min(90vh,90dvh)] [--wui-dialog-width:min(90vw,460px)]"
-      @open-change="handleExclusionsOpenChange"
-    >
-      <span slot="header">过滤规则</span>
-
-      <div v-if="renderedExclusionsFolder" class="flex flex-col gap-4 text-[12px]">
-        <div class="flex flex-col gap-2.5">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-[12px] font-medium text-(--wui-color-text)">排除的子目录与规则</span>
-            <web-ui-button
-              variant="secondary"
-              class="[--wui-font-size:12px]"
-              :disabled="busy"
-              @click="handleAddExcludedSubdir"
-            >
-              添加排除子目录
-            </web-ui-button>
-          </div>
-
-          <web-ui-input
-            class="w-full min-w-0 [--wui-input-width:100%]"
-            :value="newGlobPattern"
-            placeholder="输入通配规则，如 *.tmp 或 dist/**"
-            aria-label="新增通配排除规则"
-            @input="handleNewGlobInput"
-            @keydown.enter="handleAddGlobExclusion"
-          >
-            <web-ui-button
-              slot="suffix"
-              class="-mr-2 shrink-0 [--wui-font-size:12px]"
-              variant="secondary"
-              size="28"
-              :disabled="busy || !newGlobPattern.trim()"
-              @click="handleAddGlobExclusion"
-            >
-              添加规则
-            </web-ui-button>
-          </web-ui-input>
-
-          <div v-if="manualExclusions.length === 0" class="text-[12px] text-(--wui-color-text-secondary)">
-            暂无自定义排除规则
-          </div>
-          <div
-            v-else
-            class="flex max-h-36 flex-col divide-y divide-[#1b1b20]/6 overflow-y-auto rounded-(--wui-radius-menu,18px) bg-[#1b1b20]/[0.03] px-3.5 py-1 dark:divide-white/8 dark:bg-white/[0.04]"
-          >
+          <div v-if="renderedPendingPrescan.subdirs.length > 0" class="flex flex-col gap-2">
+            <span class="text-xs font-medium text-(--wui-color-text)">勾选需要同步的子目录</span>
             <div
-              v-for="item in manualExclusions"
-              :key="item.id"
-              class="flex items-center justify-between gap-2 py-1.5 text-[12px]"
+              class="flex max-h-40 flex-col gap-1.5 overflow-y-auto rounded-(--wui-radius-menu,18px) bg-[#1b1b20]/[0.03] px-3.5 py-2.5 dark:bg-white/[0.04]"
             >
-              <span class="min-w-0 truncate text-[12px] text-(--wui-color-text)">
-                {{ item.kind === 'dir' ? `目录：${item.pattern}` : `规则：${item.pattern}` }}
-              </span>
-              <web-ui-button
-                icon
-                variant="ghost"
-                :aria-label="`删除排除规则 ${item.pattern}`"
-                :disabled="busy"
-                @click="handleRemoveExclusion(item.id)"
+              <label
+                v-for="sub in renderedPendingPrescan.subdirs"
+                :key="sub.rel_path"
+                class="flex items-center justify-between gap-2 py-0.5 text-sm"
               >
-                <web-ui-icon :icon="lucideX" />
-              </web-ui-button>
+                <web-ui-checkbox
+                  :checked="!excludedSubdirPaths.has(sub.rel_path)"
+                  @change="togglePreAddSubdir(sub.rel_path, $event)"
+                >
+                  {{ sub.name }}
+                </web-ui-checkbox>
+                <span :class="[metadataLabelClass, 'tabular-nums']">{{ sub.file_count }} 个文件</span>
+              </label>
             </div>
           </div>
+
+          <div class="flex flex-col gap-1.5">
+            <span class="text-xs font-medium text-(--wui-color-text)">排除规则（可选，逗号分隔）</span>
+            <web-ui-input
+              class="[--wui-input-width:100%]"
+              :value="preAddGlobText"
+              placeholder="例如：*.tmp, build/**"
+              aria-label="添加前排除规则"
+              @input="handlePreAddGlobInput"
+            />
+          </div>
         </div>
 
-        <div class="flex flex-col gap-2.5">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-[12px] font-medium text-(--wui-color-text)">
-              已在资源库中移除的文件（{{ deletedFileExclusions.length }}）
-            </span>
-            <web-ui-button
-              v-if="deletedFileExclusions.length > 0"
-              variant="ghost"
-              class="[--wui-button-color:var(--wui-color-accent)] [--wui-font-size:12px]"
-              :disabled="busy"
-              @click="handleClearDeletedFiles"
-            >
-              全部恢复
-            </web-ui-button>
-          </div>
+        <div slot="footer" class="flex gap-3">
+          <web-ui-button full variant="secondary" @click="closePreAddDialog">取消</web-ui-button>
+          <web-ui-button full variant="primary" :disabled="busy" @click="confirmAddFolder">开始同步</web-ui-button>
+        </div>
+      </web-ui-dialog>
 
-          <div v-if="deletedFileExclusions.length === 0" class="text-[12px] text-(--wui-color-text-secondary)">
-            暂无已排除的移除文件
+      <!-- 过滤规则管理弹窗 -->
+      <web-ui-dialog
+        :open="Boolean(exclusionsFolder)"
+        controlled
+        closable
+        aria-dialog-label="过滤规则"
+        :aria-close-label="webUiCloseLabel()"
+        class="[--wui-dialog-width:min(90vw,480px)] [--wui-dialog-inline-padding:20px] [--wui-dialog-desc-focus-padding:24px] [--wui-dialog-title-gap:8px] [--wui-dialog-max-height:max(0px,calc(min(90vh,520px)_-_152px_-_var(--wui-control-size,36px)))]"
+        @open-change="handleExclusionsOpenChange"
+      >
+        <div slot="header" class="relative z-1 -mr-[38px] flex w-[calc(100%+38px)] flex-col gap-4 font-normal">
+          <div class="flex min-w-0 items-baseline gap-2 pr-10">
+            <h2 class="m-0 shrink-0 font-semibold text-(--wui-color-text)">过滤规则</h2>
+            <web-ui-middle-ellipsis
+              v-if="renderedExclusionsFolder"
+              class="min-w-0 flex-1 text-xs font-normal text-(--interweave-text-tertiary)"
+              :text="folderDisplayName(renderedExclusionsFolder.root_path)"
+              :aria-label="folderDisplayName(renderedExclusionsFolder.root_path)"
+              role="text"
+            />
           </div>
-          <div
-            v-else
-            class="flex max-h-36 flex-col divide-y divide-[#1b1b20]/6 overflow-y-auto rounded-(--wui-radius-menu,18px) bg-[#1b1b20]/[0.03] px-3.5 py-1 dark:divide-white/8 dark:bg-white/[0.04]"
-          >
-            <div
-              v-for="item in deletedFileExclusions"
-              :key="item.id"
-              class="flex items-center justify-between gap-2 py-1.5 text-[12px]"
-            >
-              <span class="min-w-0 truncate text-[12px] text-(--wui-color-text)" :title="item.pattern">{{
-                item.pattern
+          <web-ui-segmented :value="exclusionsTab" aria-label="过滤规则分区" @change="handleExclusionsTabChange">
+            <web-ui-segmented-trigger value="manual">
+              <span class="inline-block w-[calc((min(90vw,480px)_-_96px)/2)] text-center">手动排除</span>
+            </web-ui-segmented-trigger>
+            <web-ui-segmented-trigger value="deleted">
+              <span class="inline-block w-[calc((min(90vw,480px)_-_96px)/2)] text-center">{{
+                deletedFileExclusions.length > 0 ? `已删忽略（${deletedFileExclusions.length}）` : '已删忽略'
               }}</span>
-              <web-ui-button
-                variant="ghost"
-                class="[--wui-button-color:var(--wui-color-accent)] [--wui-font-size:12px]"
-                :disabled="busy"
-                @click="handleRemoveExclusion(item.id)"
+            </web-ui-segmented-trigger>
+          </web-ui-segmented>
+        </div>
+
+        <div v-if="renderedExclusionsFolder" class="flex h-(--wui-dialog-max-height) min-h-0 flex-col">
+          <div v-if="exclusionsTab === 'manual'" class="flex min-h-0 flex-1 flex-col">
+            <div class="mx-3.5 mb-1.5 flex shrink-0 items-center gap-1">
+              <span class="text-xs text-(--wui-color-text-secondary)">已排除的文件与文件夹</span>
+              <HelpTooltip
+                content="选中的文件或文件夹将跳过自动同步，不会删除本地文件；已导入资源将保留在库中。隐藏文件与临时文件默认自动忽略。"
+                label="手动排除说明"
+              />
+            </div>
+
+            <div
+              v-if="manualExclusions.length === 0"
+              class="flex min-h-0 flex-1 items-center justify-center rounded-[18px] bg-(--wui-color-surface,#fff) px-[15px] py-6"
+            >
+              <web-ui-empty
+                title="暂无手动排除项"
+                description="点击下方「添加排除项」，选择不需要自动同步的文件或文件夹。"
+                class="my-auto [--wui-empty-min-height:0] [--wui-empty-padding:0]"
+              />
+            </div>
+            <div v-else class="min-h-0 flex-1 overflow-y-auto rounded-[18px] bg-(--wui-color-surface,#fff)">
+              <div
+                v-for="item in manualExclusions"
+                :key="item.id"
+                class="exclusion-card-row relative box-border flex min-h-11 items-center justify-between gap-2.5 px-[15px] py-1.5"
               >
-                恢复同步
-              </web-ui-button>
+                <div class="flex min-w-0 flex-1 items-center gap-2.5">
+                  <FolderTileIcon v-if="item.kind === 'dir'" />
+                  <ResourceThumbnail
+                    v-else-if="item.kind === 'file'"
+                    class="!size-8 !rounded-[8px]"
+                    :kind="previewLease.entries.value[item.id]?.kind ?? inferResourceKindFromPath(item.pattern)"
+                    :source="null"
+                    :media-url="previewLease.entries.value[item.id]?.mediaUrl ?? null"
+                    :thumbnail-url="previewLease.entries.value[item.id]?.thumbnailUrl ?? null"
+                  />
+                  <span
+                    v-else
+                    class="grid size-8 shrink-0 place-items-center rounded-[8px] bg-[#1b1b20]/[0.05] text-(--interweave-text-tertiary) dark:bg-white/8"
+                  >
+                    <web-ui-icon :icon="lucideListFilter" :size="15" />
+                  </span>
+                  <web-ui-middle-ellipsis
+                    class="min-w-0 flex-1 text-sm text-(--wui-color-text)"
+                    :text="item.kind === 'glob' ? `规则：${item.pattern}` : item.pattern"
+                    :aria-label="item.kind === 'glob' ? `规则：${item.pattern}` : item.pattern"
+                    role="text"
+                  />
+                </div>
+                <web-ui-button
+                  icon
+                  size="28"
+                  variant="ghost"
+                  class="[--wui-button-color:var(--wui-color-danger)]"
+                  :aria-label="`移除排除项 ${item.pattern}`"
+                  :disabled="busy"
+                  @click="openRemoveExclusionDialog(item)"
+                >
+                  <web-ui-icon :icon="radixIconsTrash" :size="16" />
+                </web-ui-button>
+              </div>
+            </div>
+          </div>
+
+          <div v-else class="flex min-h-0 flex-1 flex-col">
+            <div class="mx-3.5 mb-1.5 flex shrink-0 items-center gap-1">
+              <span class="text-xs text-(--wui-color-text-secondary)">已在资源库删除、不再自动同步的文件</span>
+              <HelpTooltip
+                content="在资源库中删除自动同步导入的文件后，系统会记录在此以防下次自动重新导入；点击「恢复同步」可重新纳入。"
+                label="已删忽略说明"
+              />
+            </div>
+
+            <div
+              v-if="deletedFileExclusions.length === 0"
+              class="flex min-h-0 flex-1 items-center justify-center rounded-[18px] bg-(--wui-color-surface,#fff) px-[15px] py-6"
+            >
+              <web-ui-empty
+                title="暂无已删忽略文件"
+                description="在资源库中删除自动同步导入的文件后，将自动记录于此，避免再次导回。"
+                class="my-auto [--wui-empty-min-height:0] [--wui-empty-padding:0]"
+              />
+            </div>
+            <div v-else class="min-h-0 flex-1 overflow-y-auto rounded-[18px] bg-(--wui-color-surface,#fff)">
+              <div
+                v-for="item in deletedFileExclusions"
+                :key="item.id"
+                class="exclusion-card-row relative box-border flex min-h-11 items-center justify-between gap-2.5 px-[15px] py-1.5"
+              >
+                <div class="flex min-w-0 flex-1 items-center gap-2.5">
+                  <ResourceThumbnail
+                    class="!size-8 !rounded-[8px]"
+                    :kind="previewLease.entries.value[item.id]?.kind ?? inferResourceKindFromPath(item.pattern)"
+                    :source="null"
+                    :media-url="previewLease.entries.value[item.id]?.mediaUrl ?? null"
+                    :thumbnail-url="previewLease.entries.value[item.id]?.thumbnailUrl ?? null"
+                  />
+                  <web-ui-middle-ellipsis
+                    class="min-w-0 flex-1 text-sm text-(--wui-color-text)"
+                    :text="item.pattern"
+                    :aria-label="item.pattern"
+                    role="text"
+                  />
+                </div>
+                <web-ui-button
+                  variant="ghost"
+                  size="28"
+                  class="shrink-0 [--wui-button-color:var(--wui-color-accent)] [--wui-font-size:12px]"
+                  :disabled="busy"
+                  @click="handleRemoveExclusion(item.id)"
+                >
+                  恢复同步
+                </web-ui-button>
+              </div>
             </div>
           </div>
         </div>
-      </div>
-    </web-ui-dialog>
 
-    <!-- 移除同步文件夹确认弹窗 -->
-    <web-ui-dialog
-      :open="Boolean(removingFolder)"
-      controlled
-      aria-dialog-label="移除同步文件夹"
-      class="[--wui-dialog-desc-focus-padding:6px] [--wui-dialog-inline-padding:24px] [--wui-dialog-max-height:min(90vh,90dvh)] [--wui-dialog-width:min(90vw,420px)]"
-      @open-change="handleRemoveOpenChange"
-    >
-      <span slot="header">移除同步文件夹</span>
+        <div v-if="renderedExclusionsFolder && exclusionsTab === 'manual'" slot="footer" class="flex w-full">
+          <web-ui-dropdown
+            v-if="isWindows"
+            ref="exclusionPickerDropdownRef"
+            placement="top"
+            match-width
+            class="block w-full"
+          >
+            <web-ui-button slot="trigger" full variant="primary" :disabled="busy || choosingDir">
+              <web-ui-icon slot="prefix" :icon="lucidePlus" />添加排除项
+            </web-ui-button>
+            <web-ui-dropdown-item @click="handlePickExclusionDirectories">
+              <web-ui-icon slot="prefix" :icon="lucideFolder" :size="15" />
+              排除文件夹
+            </web-ui-dropdown-item>
+            <web-ui-dropdown-item @click="handlePickExclusionFiles">
+              <web-ui-icon slot="prefix" :icon="lucideFile" :size="15" />
+              排除文件
+            </web-ui-dropdown-item>
+          </web-ui-dropdown>
+          <web-ui-button v-else full variant="primary" :disabled="busy || choosingDir" @click="handlePickExclusionsAny">
+            <web-ui-icon slot="prefix" :icon="lucidePlus" />添加排除项
+          </web-ui-button>
+        </div>
+        <div v-else-if="renderedExclusionsFolder" slot="footer" class="flex w-full">
+          <web-ui-button
+            full
+            variant="secondary"
+            :disabled="busy || deletedFileExclusions.length === 0"
+            @click="handleClearDeletedFiles"
+          >
+            全部恢复
+          </web-ui-button>
+        </div>
+      </web-ui-dialog>
 
-      <div v-if="renderedRemovingFolder" class="flex flex-col gap-3.5">
-        <p class="m-0 text-sm text-(--wui-color-text-secondary)">
-          移除后将停止监听「{{
-            folderDisplayName(renderedRemovingFolder.root_path)
-          }}」。默认保留已同步的资源，且不会删除本地文件。
+      <!-- 移除同步文件夹确认弹窗 -->
+      <web-ui-dialog
+        :open="Boolean(removingFolder)"
+        controlled
+        aria-dialog-label="移除同步文件夹"
+        class="[--wui-dialog-desc-focus-padding:6px] [--wui-dialog-max-height:min(90vh,90dvh)] [--wui-dialog-width:min(90vw,420px)]"
+        @open-change="handleRemoveOpenChange"
+      >
+        <span slot="header">移除同步文件夹</span>
+
+        <div v-if="renderedRemovingFolder" class="flex flex-col gap-3.5">
+          <p class="m-0 text-sm text-(--wui-color-text-secondary)">
+            移除后将停止监听「{{
+              folderDisplayName(renderedRemovingFolder.root_path)
+            }}」。默认保留已同步的资源，且不会删除本地文件。
+          </p>
+          <web-ui-checkbox :checked="removeUneditedChecked" @change="handleRemoveUneditedChange">
+            同时移除此目录自动导入且未编辑的资源
+          </web-ui-checkbox>
+        </div>
+
+        <div slot="footer" class="flex gap-3">
+          <web-ui-button full variant="secondary" @click="closeRemoveDialog">取消</web-ui-button>
+          <web-ui-button full variant="danger" :disabled="busy" @click="confirmRemoveFolder">移除</web-ui-button>
+        </div>
+      </web-ui-dialog>
+
+      <!-- 移除单条手动排除项确认弹窗 -->
+      <web-ui-dialog
+        :open="Boolean(removingExclusion)"
+        controlled
+        aria-dialog-label="确认移除排除项"
+        class="[--wui-dialog-desc-focus-padding:6px] [--wui-dialog-max-height:min(90vh,90dvh)] [--wui-dialog-width:min(90vw,420px)]"
+        @open-change="handleRemoveExclusionOpenChange"
+      >
+        <span slot="header">移除排除项</span>
+
+        <p v-if="renderedRemovingExclusion" class="m-0 text-sm text-(--wui-color-text-secondary)">
+          移除后，「{{
+            renderedRemovingExclusion.kind === 'glob'
+              ? `规则：${renderedRemovingExclusion.pattern}`
+              : renderedRemovingExclusion.pattern
+          }}」将重新参与自动同步。
         </p>
-        <web-ui-checkbox :checked="removeUneditedChecked" @change="handleRemoveUneditedChange">
-          同时移除此目录自动导入且未编辑的资源
-        </web-ui-checkbox>
-      </div>
 
-      <div slot="footer" class="flex gap-3">
-        <web-ui-button full variant="secondary" @click="closeRemoveDialog">取消</web-ui-button>
-        <web-ui-button full variant="danger" :disabled="busy" @click="confirmRemoveFolder">移除</web-ui-button>
-      </div>
-    </web-ui-dialog>
+        <div slot="footer" class="flex gap-3">
+          <web-ui-button full variant="secondary" @click="closeRemoveExclusionDialog">取消</web-ui-button>
+          <web-ui-button full variant="danger" :disabled="busy" @click="confirmRemoveExclusion">移除</web-ui-button>
+        </div>
+      </web-ui-dialog>
+    </Teleport>
   </div>
 </template>
 
 <style scoped>
-.sync-folder-row + .sync-folder-row::before {
+.exclusion-card-row + .exclusion-card-row::before {
   content: '';
 
   position: absolute;
@@ -802,6 +1131,6 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
 
   height: 1px;
 
-  background: var(--wui-color-border, rgb(0 0 0 / 0.08));
+  background: var(--interweave-divider);
 }
 </style>

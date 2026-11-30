@@ -47,7 +47,7 @@ const captionButtonClass =
   <header
     ref="headerRef"
     data-windows-titlebar
-    class="sticky top-0 z-[700] flex h-9 w-full shrink-0 items-center justify-between border-b border-[#1b1b20]/6 bg-white select-none dark:border-white/8 dark:bg-(--wui-color-page)"
+    class="sticky top-0 z-[700] flex h-9 w-full shrink-0 items-center justify-between border-b border-(--interweave-divider) bg-white select-none dark:bg-(--wui-color-page)"
   >
     <!--
       与控件同级的透明拖动底：遵循 AGENTS.md 规则，避免 --wails-draggable 继承到菜单与窗口按钮。

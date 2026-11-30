@@ -208,6 +208,7 @@
   --wui-color-surface-raised: #f2f2f7;
   --wui-color-surface-control: #eeeef3;
   --wui-color-surface-control-shade: #1b1b30;
+  --wui-color-surface-secondary: #eeeef4;
   --wui-color-surface-track: #eeeef3;
   --wui-color-surface-menu: rgb(250 250 253 / 0.76);
   --wui-color-surface-glass: rgb(250 250 253 / 0.34);
@@ -230,6 +231,7 @@
   --wui-color-text-secondary: #6a6a70;
   --wui-color-text-tertiary: color-mix(in srgb, var(--wui-color-text) 35%, transparent);
   --wui-color-text-disabled: color-mix(in srgb, var(--wui-color-text) 32%, transparent);
+  --wui-color-text-placeholder: #8e8e93;
   --wui-color-state-layer-hover: color-mix(in srgb, var(--wui-color-text) 6%, transparent);
   --wui-color-state-layer-active: color-mix(in srgb, var(--wui-color-text) 15%, transparent);
   --wui-color-border: rgb(0 0 0 / 0.1);
@@ -262,16 +264,14 @@
   --wui-shadow-overlay: 2px 16px 40px rgb(0 0 0 / 0.4);
   --wui-shadow-panel: 0 3px 9px rgb(0 0 0 / 0.27);
   --wui-shadow-glass:
-    0 0 1px rgb(0 0 0 / 0.009), 0 0 6px rgb(0 0 0 / 0.011), 0 2px 12px rgb(0 0 0 / 0.009), 0 6px 24px rgb(0 0 0 / 0.006);
+    0 0.5px 1px rgb(0 0 0 / 0.009), 0 3px 6px -1px rgb(0 0 0 / 0.011), 0 5px 12px -2px rgb(0 0 0 / 0.009),
+    0 10px 24px -3px rgb(0 0 0 / 0.006);
 
   /* handle / indicator 的外投影由主题分档给值，组件侧不再写死字面量；dark 档保留原强度。 */
   --wui-internal-switch-thumb-shadow: 1px 2px 6px rgb(0 0 0 / 0.1);
   --wui-internal-switch-thumb-shadow-pressed: 0 2px 16px rgb(0 0 0 / 0.1);
   --wui-internal-segmented-indicator-shadow: 0 1px 3px rgb(0 0 0 / 0.06), 0 1px 2px rgb(0 0 0 / 0.04);
   --wui-internal-segmented-indicator-shadow-pressed: 0 2px 16px rgb(0 0 0 / 0.1);
-
-  /* secondary button 与表单控件在浅色朝 control shade 混入 6%；深色把权重降为 0，直接取 control 原面。 */
-  --wui-internal-secondary-shade-weight: 6%;
   --wui-color-focus-ring: color-mix(in srgb, var(--wui-color-accent, #0071e3) 40%, transparent);
   --wui-scrollbar-handle: rgb(0 0 0 / 0.39);
   color-scheme: light;
@@ -283,6 +283,7 @@
   --wui-color-surface-raised: #2c2c2e;
   --wui-color-surface-control: #3a3a3c;
   --wui-color-surface-control-shade: #000;
+  --wui-color-surface-secondary: #3a3a3c;
   --wui-color-surface-track: #444446;
   --wui-color-surface-menu: rgb(49 49 53 / 0.74);
   --wui-color-surface-glass: rgb(44 44 46 / 0.42);
@@ -313,6 +314,7 @@
   --wui-color-text-secondary: #a1a1a6;
   --wui-color-text-tertiary: color-mix(in srgb, var(--wui-color-text) 42%, transparent);
   --wui-color-text-disabled: color-mix(in srgb, var(--wui-color-text) 38%, transparent);
+  --wui-color-text-placeholder: #76767d;
   --wui-color-state-layer-hover: color-mix(in srgb, var(--wui-color-text) 6%, transparent);
   --wui-color-state-layer-active: color-mix(in srgb, var(--wui-color-text) 15%, transparent);
   --wui-color-border: rgb(255 255 255 / 0.14);
@@ -332,12 +334,11 @@
   --wui-color-backdrop: rgb(0 0 0 / 0.48);
   --wui-shadow-overlay: 0 18px 48px rgb(0 0 0 / 0.48);
   --wui-shadow-panel: 0 4px 16px rgb(0 0 0 / 0.32);
-  --wui-shadow-glass: 0 8px 24px rgb(0 0 0 / 0.08);
+  --wui-shadow-glass: 0 12px 24px -4px rgb(0 0 0 / 0.08);
   --wui-internal-switch-thumb-shadow: 1px 2px 6px rgb(0 0 0 / 0.2);
   --wui-internal-switch-thumb-shadow-pressed: 0 2px 20px rgb(0 0 0 / 0.2);
   --wui-internal-segmented-indicator-shadow: 0 1px 3px rgb(0 0 0 / 0.12), 0 1px 2px rgb(0 0 0 / 0.08);
   --wui-internal-segmented-indicator-shadow-pressed: 0 2px 20px rgb(0 0 0 / 0.2);
-  --wui-internal-secondary-shade-weight: 0%;
   --wui-color-focus-ring: color-mix(in srgb, var(--wui-color-accent, #0a84ff) 62%, var(--wui-color-text) 38%);
   --wui-scrollbar-handle: rgb(255 255 255 / 0.5);
   color-scheme: dark;
@@ -350,6 +351,7 @@
     --wui-color-surface-raised: #2c2c2e;
     --wui-color-surface-control: #3a3a3c;
     --wui-color-surface-control-shade: #000;
+    --wui-color-surface-secondary: #3a3a3c;
     --wui-color-surface-track: #444446;
     --wui-color-surface-menu: rgb(49 49 53 / 0.74);
     --wui-color-surface-glass: rgb(44 44 46 / 0.42);
@@ -364,6 +366,7 @@
     --wui-color-text-secondary: #a1a1a6;
     --wui-color-text-tertiary: color-mix(in srgb, var(--wui-color-text) 42%, transparent);
     --wui-color-text-disabled: color-mix(in srgb, var(--wui-color-text) 38%, transparent);
+    --wui-color-text-placeholder: #76767d;
     --wui-color-state-layer-hover: color-mix(in srgb, var(--wui-color-text) 6%, transparent);
     --wui-color-state-layer-active: color-mix(in srgb, var(--wui-color-text) 15%, transparent);
     --wui-color-border: rgb(255 255 255 / 0.14);
@@ -383,12 +386,11 @@
     --wui-color-backdrop: rgb(0 0 0 / 0.48);
     --wui-shadow-overlay: 0 18px 48px rgb(0 0 0 / 0.48);
     --wui-shadow-panel: 0 4px 16px rgb(0 0 0 / 0.32);
-    --wui-shadow-glass: 0 8px 24px rgb(0 0 0 / 0.08);
+    --wui-shadow-glass: 0 12px 24px -4px rgb(0 0 0 / 0.08);
     --wui-internal-switch-thumb-shadow: 1px 2px 6px rgb(0 0 0 / 0.2);
     --wui-internal-switch-thumb-shadow-pressed: 0 2px 20px rgb(0 0 0 / 0.2);
     --wui-internal-segmented-indicator-shadow: 0 1px 3px rgb(0 0 0 / 0.12), 0 1px 2px rgb(0 0 0 / 0.08);
     --wui-internal-segmented-indicator-shadow-pressed: 0 2px 20px rgb(0 0 0 / 0.2);
-    --wui-internal-secondary-shade-weight: 0%;
     --wui-color-focus-ring: color-mix(in srgb, var(--wui-color-accent, #0a84ff) 62%, var(--wui-color-text) 38%);
     --wui-scrollbar-handle: rgb(255 255 255 / 0.5);
     color-scheme: dark;

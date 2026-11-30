@@ -202,6 +202,9 @@ function createRuntime(overrides: RuntimeOverrides = {}): LibraryRuntime {
       addExclusion: async () => {
         throw new Error('未使用')
       },
+      addExclusionPaths: async () => {
+        throw new Error('未使用')
+      },
       removeExclusion: async () => {
         throw new Error('未使用')
       },
@@ -1704,6 +1707,74 @@ describe('LibraryPage：拷贝资源与滚动位置记忆', () => {
       await vi.waitFor(() => expect(window.scrollY).toBe(360))
     } finally {
       await second.close()
+    }
+  })
+
+  it('详情与预览抽屉循环跳转时回到已打开的底层抽屉而不重复叠加', async () => {
+    const fileRes = resource({
+      id: 'res-cycle',
+      title: '循环测试资源',
+      kind: ResourceKind.ResourceKindImage,
+      sources: [
+        source({
+          id: 'src-cycle',
+          resource_id: 'res-cycle',
+          type: SourceType.SourceTypeFile,
+          location: '/tmp/cycle.png',
+          available: true,
+          media_url: '/resource-media/src-cycle'
+        })
+      ]
+    })
+    runtimeStub.current = createRuntime({ resources: { list: async () => [fileRes] } })
+    const mounted = await mountPage()
+    try {
+      await openContextMenuAction(mounted.host, 'res-cycle', '详情')
+      expect(drawerOpen(mounted.host, '资源详情')).toBe(true)
+      expect(drawerOpen(mounted.host, '资源预览')).toBe(false)
+
+      const previewQuickBtn = [...mounted.host.querySelectorAll<HTMLButtonElement>('.detail-quick button')].find(
+        el => el.textContent?.trim() === '预览'
+      )
+      previewQuickBtn!.click()
+      await nextTick()
+      expect(drawerOpen(mounted.host, '资源详情')).toBe(true)
+      expect(drawerOpen(mounted.host, '资源预览')).toBe(true)
+
+      const moreDetailItem = [
+        ...mounted.host.querySelectorAll<HTMLElement>('[data-preview-more] web-ui-dropdown-item')
+      ].find(el => el.textContent?.trim() === '详情')
+      moreDetailItem!.click()
+      await nextTick()
+      expect(drawerOpen(mounted.host, '资源预览')).toBe(false)
+      expect(drawerOpen(mounted.host, '资源详情')).toBe(true)
+
+      const closeDetailDrawer = mounted.host.querySelector<HTMLElement>('web-ui-drawer[aria-dialog-label="资源详情"]')
+      closeDetailDrawer?.dispatchEvent(new CustomEvent('open-change', { detail: { open: false } }))
+      await nextTick()
+      expect(drawerOpen(mounted.host, '资源详情')).toBe(false)
+
+      row(mounted.host, 'res-cycle').click()
+      await nextTick()
+      expect(drawerOpen(mounted.host, '资源预览')).toBe(true)
+
+      const reopenedDetail = [
+        ...mounted.host.querySelectorAll<HTMLElement>('[data-preview-more] web-ui-dropdown-item')
+      ].find(el => el.textContent?.trim() === '详情')
+      reopenedDetail!.click()
+      await nextTick()
+      expect(drawerOpen(mounted.host, '资源详情')).toBe(true)
+      expect(drawerOpen(mounted.host, '资源预览')).toBe(true)
+
+      const backPreviewBtn = [...mounted.host.querySelectorAll<HTMLButtonElement>('.detail-quick button')].find(
+        el => el.textContent?.trim() === '预览'
+      )
+      backPreviewBtn!.click()
+      await nextTick()
+      expect(drawerOpen(mounted.host, '资源详情')).toBe(false)
+      expect(drawerOpen(mounted.host, '资源预览')).toBe(true)
+    } finally {
+      await mounted.close()
     }
   })
 })

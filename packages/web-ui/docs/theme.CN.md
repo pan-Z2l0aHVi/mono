@@ -909,6 +909,7 @@ duration 默认值：
 | `--wui-color-surface-raised`          | 抬升表面                                        | `#f2f2f7`                                                               | `#2c2c2e`                                                                             |
 | `--wui-color-surface-control`         | 中性可交互控件表面                              | `#eeeef3`                                                               | `#3a3a3c`                                                                             |
 | `--wui-color-surface-control-shade`   | 中性控件交互态混色基准                          | `#1b1b30`                                                               | `#000`                                                                                |
+| `--wui-color-surface-secondary`       | Secondary 变体控件表面                          | `#eeeef4`                                                               | `#3a3a3c`                                                                             |
 | `--wui-color-surface-track`           | Slider/Switch 轨道表面                          | `#eeeef3`                                                               | `#444446`                                                                             |
 | `--wui-color-surface-menu`            | 菜单和浮动面板表面                              | `rgb(250 250 253 / 0.76)`                                               | `rgb(49 49 53 / 0.74)`                                                                |
 | `--wui-color-surface-glass`           | 液态玻璃表面                                    | `rgb(250 250 253 / 0.34)`                                               | `rgb(44 44 46 / 0.42)`                                                                |
@@ -923,6 +924,7 @@ duration 默认值：
 | `--wui-color-text-secondary`          | 次要文本                                        | `#6a6a70`                                                               | `#a1a1a6`                                                                             |
 | `--wui-color-text-tertiary`           | 三级文本和弱意图图标                            | `color-mix(in srgb, var(--wui-color-text) 35%, transparent)`            | `color-mix(in srgb, var(--wui-color-text) 42%, transparent)`                          |
 | `--wui-color-text-disabled`           | 禁用态前景文本                                  | `color-mix(in srgb, var(--wui-color-text) 32%, transparent)`            | `color-mix(in srgb, var(--wui-color-text) 38%, transparent)`                          |
+| `--wui-color-text-placeholder`        | 输入类与选择器占位提示文本                      | `#8e8e93`                                                               | `#76767d`                                                                             |
 | `--wui-color-state-layer-hover`       | 透明悬停层                                      | `color-mix(in srgb, var(--wui-color-text) 6%, transparent)`             | `color-mix(in srgb, var(--wui-color-text) 6%, transparent)`                           |
 | `--wui-color-state-layer-active`      | 透明按下层                                      | `color-mix(in srgb, var(--wui-color-text) 15%, transparent)`            | `color-mix(in srgb, var(--wui-color-text) 15%, transparent)`                          |
 | `--wui-color-border`                  | 常规边框和分隔线                                | `rgb(0 0 0 / 0.1)`                                                      | `rgb(255 255 255 / 0.14)`                                                             |
@@ -946,11 +948,11 @@ duration 默认值：
 
 ### 阴影 token
 
-| 名称                   | 说明             | 浅色默认值                                                                                                             | 深色默认值                      |
-| ---------------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| `--wui-shadow-overlay` | 模态 / 抽屉阴影  | `2px 16px 40px rgb(0 0 0 / 0.4)`                                                                                       | `0 18px 48px rgb(0 0 0 / 0.48)` |
-| `--wui-shadow-panel`   | 小型浮动面板阴影 | `0 3px 9px rgb(0 0 0 / 0.27)`                                                                                          | `0 4px 16px rgb(0 0 0 / 0.32)`  |
-| `--wui-shadow-glass`   | 液态玻璃基础阴影 | `0 0 1px rgb(0 0 0 / 0.009), 0 0 6px rgb(0 0 0 / 0.011), 0 2px 12px rgb(0 0 0 / 0.009), 0 6px 24px rgb(0 0 0 / 0.006)` | `0 8px 24px rgb(0 0 0 / 0.08)`  |
+| 名称                   | 说明             | 浅色默认值                                                                                                                                   | 深色默认值                           |
+| ---------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `--wui-shadow-overlay` | 模态 / 抽屉阴影  | `2px 16px 40px rgb(0 0 0 / 0.4)`                                                                                                             | `0 18px 48px rgb(0 0 0 / 0.48)`      |
+| `--wui-shadow-panel`   | 小型浮动面板阴影 | `0 3px 9px rgb(0 0 0 / 0.27)`                                                                                                                | `0 4px 16px rgb(0 0 0 / 0.32)`       |
+| `--wui-shadow-glass`   | 液态玻璃基础阴影 | `0 0.5px 1px rgb(0 0 0 / 0.009), 0 3px 6px -1px rgb(0 0 0 / 0.011), 0 5px 12px -2px rgb(0 0 0 / 0.009), 0 10px 24px -3px rgb(0 0 0 / 0.006)` | `0 12px 24px -4px rgb(0 0 0 / 0.08)` |
 
 ### 玻璃效果 token
 
@@ -964,4 +966,4 @@ duration 默认值：
 
 以 `--wui-internal-*` 为前缀的变量不属于公共 token API，调用方不应覆盖。
 
-其中少数按主题分档，让 handle 与 indicator 在浅色下用更轻的浮起强度，而不必在组件里写死：`--wui-internal-switch-thumb-shadow`、`--wui-internal-switch-thumb-shadow-pressed`、`--wui-internal-segmented-indicator-shadow`、`--wui-internal-segmented-indicator-shadow-pressed`。`--wui-internal-secondary-shade-weight` 也在这一层：它决定 secondary button 与表单控件（`input`、`textarea`、`autocomplete`、`select`、`input-number`）混入多少 control shade（浅色 6%、深色 0%），控件底色仍从继承的 control token 派生，作用域内覆盖依然生效。
+其中少数按主题分档，让 handle 与 indicator 在浅色下用更轻的浮起强度，而不必在组件里写死：`--wui-internal-switch-thumb-shadow`、`--wui-internal-switch-thumb-shadow-pressed`、`--wui-internal-segmented-indicator-shadow`、`--wui-internal-segmented-indicator-shadow-pressed`。
