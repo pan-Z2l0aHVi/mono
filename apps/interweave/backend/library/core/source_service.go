@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
@@ -20,6 +19,14 @@ type URLProbeResult struct {
 	Resource *ResourceView
 }
 
+// RefreshSourceResult 描述来源刷新后的完整资源视图与探测明细。
+type RefreshSourceResult struct {
+	Resource   *ResourceView
+	SourceType storage.SourceType
+	Available  bool
+	Reason     string
+}
+
 // BackfillFingerprints 为库内已可用的文件 Source 补齐指纹。构造函数不再隐藏调度：
 // 由装配层（main.go）决定何时在后台启动它。
 func (s *Library) BackfillFingerprints(ctx context.Context) {
@@ -28,10 +35,15 @@ func (s *Library) BackfillFingerprints(ctx context.Context) {
 
 // AddSource 为既有 Resource 补充备用入口；补充入口不应意外改变用户当前的首选入口，
 // 也不应覆盖用户已维护的资源语义。
-//
-// 三个变更方法共享同一编排：归一化 → 存在性检查 → 探测 → 写入 → 对账监听 → 回读完整资源视图。
-// 存在性检查必须先于探测：URL 探测最多阻塞 10 秒，不能在不存在的目标上白等。
-func (s *Library) AddSource(ctx context.Context, resourceID string, srcType storage.SourceType, input string) (*ResourceView, error) {
+// 传入 WithUniqueLocation() 时在写事务内校验归一化位置唯一性（冲突返回 *LocationConflictError）。
+func (s *Library) AddSource(
+	ctx context.Context,
+	resourceID string,
+	srcType storage.SourceType,
+	input string,
+	opts ...CreateOption,
+) (*ResourceView, error) {
+	cfg := resolveCreateConfig(opts)
 	location, err := s.ingest.normalizeInput(input, srcType)
 	if err != nil {
 		return nil, err
@@ -41,24 +53,52 @@ func (s *Library) AddSource(ctx context.Context, resourceID string, srcType stor
 		return nil, err
 	}
 
-	outcome := s.ingest.probe(ctx, location, srcType)
+	outcome, probeErr := s.probeForOrigin(ctx, location, srcType, cfg.origin)
+	if probeErr != nil {
+		return nil, probeErr
+	}
+
+	var beforeTx func(tx *sql.Tx) error
+	if cfg.enforceUniqueLocation {
+		beforeTx = func(tx *sql.Tx) error {
+			existing, err := s.sources.ListSourcesByLocations(ctx, tx, srcType, []string{location})
+			if err != nil {
+				return err
+			}
+			if len(existing) > 0 {
+				return &LocationConflictError{
+					ExistingResourceID: existing[0].ResourceID,
+					Location:           location,
+				}
+			}
+			return nil
+		}
+	}
+
 	if _, err := s.ingest.write(ctx, ingestWrite{
 		mode:       ingestAppendSource,
 		resourceID: resourceID,
 		srcType:    srcType,
 		location:   location,
 		probe:      outcome,
+		beforeTx:   beforeTx,
 	}); err != nil {
-		return nil, fmt.Errorf("failed to add %s source: %w", sourceTypeLabel(srcType), err)
+		return nil, err
 	}
 
 	s.resyncIndex()
+	s.notifyLibraryChanged(LibraryChangeEvent{
+		Scope:       LibraryChangeScopeResources,
+		ResourceIDs: []string{resourceID},
+		Origin:      cfg.origin,
+	})
 	return s.GetResource(ctx, resourceID)
 }
 
 // ReplaceSource 用新输入找回失效入口，保留其身份、顺位与首选角色；它不是同位置刷新。
 // 类型由存量行派生：行是类型的权威，替换不会把文件入口变成 URL 入口。
-func (s *Library) ReplaceSource(ctx context.Context, sourceID string, input string) (*ResourceView, error) {
+func (s *Library) ReplaceSource(ctx context.Context, sourceID string, input string, opts ...MutationOption) (*ResourceView, error) {
+	origin := resolveMutationOrigin(opts)
 	existing, err := s.getSource(ctx, sourceID)
 	if err != nil {
 		return nil, err
@@ -68,7 +108,11 @@ func (s *Library) ReplaceSource(ctx context.Context, sourceID string, input stri
 		return nil, err
 	}
 
-	outcome := s.ingest.probe(ctx, location, existing.Type)
+	outcome, probeErr := s.probeForOrigin(ctx, location, existing.Type, origin)
+	if probeErr != nil {
+		return nil, probeErr
+	}
+
 	// 若原 Source 为自动同步入口，用户显式 ReplaceSource 视为人工接管：
 	// 解除 sync_source_links（失去全部同步链接则删 sync_resource_meta 转 manual=true），
 	// 且仅当原路径在磁盘上仍可服务时才写 deleted_file 防回流（失效找回场景不写）。
@@ -106,49 +150,85 @@ func (s *Library) ReplaceSource(ctx context.Context, sourceID string, input stri
 			return s.sync.CleanupOrphanResourceMeta(ctx, tx)
 		},
 	}); err != nil {
-		return nil, fmt.Errorf("failed to replace source: %w", err)
+		return nil, err
 	}
 
 	s.resyncIndex()
 	if detachedFolderID != "" {
 		s.notifySyncFolderChanged(detachedFolderID)
 	}
+	s.notifyLibraryChanged(LibraryChangeEvent{
+		Scope:       LibraryChangeScopeResources,
+		ResourceIDs: []string{existing.ResourceID},
+		Origin:      origin,
+	})
 	return s.GetResource(ctx, existing.ResourceID)
 }
 
-// RefreshSource 仅在用户明确请求时重新检查同一位置的可用性与展示信息，不改变 location，
-// 不回写 Resource 标题（AGENTS.md「Resource 标题」）。类型由存量行派生；
-// 文件入口可用时同时记录指纹。
-func (s *Library) RefreshSource(ctx context.Context, sourceID string) (*ResourceView, error) {
+// RefreshSource 重新检查同一位置的可用性与展示信息，不改变 location，不回写 Resource 标题；
+// 锁外探测后在写事务内二次校验位置/类型未发生并发漂移（漂移返回 ErrSourceLocationDrifted）。
+func (s *Library) RefreshSource(ctx context.Context, sourceID string, opts ...MutationOption) (RefreshSourceResult, error) {
+	origin := resolveMutationOrigin(opts)
 	src, err := s.getSource(ctx, sourceID)
 	if err != nil {
-		return nil, err
+		return RefreshSourceResult{}, err
 	}
 
-	outcome := s.ingest.probe(ctx, src.Location, src.Type)
+	outcome, probeErr := s.probeForOrigin(ctx, src.Location, src.Type, origin)
+	if probeErr != nil {
+		return RefreshSourceResult{}, probeErr
+	}
+
 	if _, err := s.ingest.write(ctx, ingestWrite{
 		mode:     ingestRefreshSource,
 		sourceID: sourceID,
 		probe:    outcome,
+		beforeTx: func(tx *sql.Tx) error {
+			cur, err := s.sources.Get(ctx, tx, sourceID)
+			if err != nil {
+				return mapNotFound(err)
+			}
+			if cur.Location != src.Location || cur.Type != src.Type {
+				return ErrSourceLocationDrifted
+			}
+			return nil
+		},
 	}); err != nil {
-		return nil, err
+		return RefreshSourceResult{}, err
 	}
 
 	if src.Type == storage.SourceTypeFile && outcome.available {
 		s.ingest.fingerprints.Record(sourceID, src.Location)
 	}
-	return s.GetResource(ctx, src.ResourceID)
-}
 
-func sourceTypeLabel(srcType storage.SourceType) string {
-	if srcType == storage.SourceTypeURL {
-		return "URL"
+	s.notifyLibraryChanged(LibraryChangeEvent{
+		Scope:       LibraryChangeScopeResources,
+		ResourceIDs: []string{src.ResourceID},
+		Origin:      origin,
+	})
+
+	view, err := s.GetResource(ctx, src.ResourceID)
+	if err != nil {
+		return RefreshSourceResult{}, err
 	}
-	return string(srcType)
+	reason := ""
+	if !outcome.available {
+		if src.Type == storage.SourceTypeFile {
+			reason = "file_unavailable"
+		} else {
+			reason = "url_unreachable"
+		}
+	}
+	return RefreshSourceResult{
+		Resource:   view,
+		SourceType: src.Type,
+		Available:  outcome.available,
+		Reason:     reason,
+	}, nil
 }
 
-// 首选入口是用户的明确选择，不能出现多个候选。
-func (s *Library) SetPreferredSource(ctx context.Context, resourceID string, sourceID string) (*ResourceView, error) {
+// SetPreferredSource 设置首选入口：不能出现多个候选。
+func (s *Library) SetPreferredSource(ctx context.Context, resourceID string, sourceID string, opts ...MutationOption) (*ResourceView, error) {
 	now := time.Now().UnixMilli()
 	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
 		// 先清除旧选择，维持唯一首选的不变量。
@@ -164,11 +244,16 @@ func (s *Library) SetPreferredSource(ctx context.Context, resourceID string, sou
 	if err != nil {
 		return nil, err
 	}
+	s.notifyLibraryChanged(LibraryChangeEvent{
+		Scope:       LibraryChangeScopeResources,
+		ResourceIDs: []string{resourceID},
+		Origin:      resolveMutationOrigin(opts),
+	})
 	return s.GetResource(ctx, resourceID)
 }
 
-// Resource 必须保留至少一个入口；失去首选入口时按既有顺位延续访问路径。
-func (s *Library) RemoveSource(ctx context.Context, sourceID string) (*ResourceView, error) {
+// RemoveSource 移除来源：Resource 必须保留至少一个入口；失去首选入口时按既有顺位延续访问路径。
+func (s *Library) RemoveSource(ctx context.Context, sourceID string, opts ...MutationOption) (*ResourceView, error) {
 	var resourceID string
 	var affectedFolderID string
 	now := time.Now().UnixMilli()
@@ -226,6 +311,11 @@ func (s *Library) RemoveSource(ctx context.Context, sourceID string) (*ResourceV
 	if affectedFolderID != "" {
 		s.notifySyncFolderChanged(affectedFolderID)
 	}
+	s.notifyLibraryChanged(LibraryChangeEvent{
+		Scope:       LibraryChangeScopeResources,
+		ResourceIDs: []string{resourceID},
+		Origin:      resolveMutationOrigin(opts),
+	})
 	return s.GetResource(ctx, resourceID)
 }
 

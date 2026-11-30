@@ -401,38 +401,58 @@ func redactLocationIfURL(raw string) string {
 	return raw
 }
 
-// classifyBatchFailedItem 复用 mapToolError 规则分类批量创建单条错误，并对内部错误统一脱敏。
-func classifyBatchFailedItem(f core.BatchFailedItem, logf func(format string, args ...any)) (string, string) {
-	if f.Err != nil {
-		switch {
-		case errors.Is(f.Err, remote.ErrSSRFBlocked):
-			return "constraint_violation", f.Err.Error()
-		case errors.Is(f.Err, context.DeadlineExceeded), errors.Is(f.Err, context.Canceled):
-			return "timeout", "request timed out or was cancelled"
-		case isSQLiteBusyError(f.Err):
-			return "overloaded", "database is temporarily busy; retry shortly"
-		case errors.Is(f.Err, core.ErrInvalidQuery),
-			errors.Is(f.Err, core.ErrResourceTitleEmpty),
-			errors.Is(f.Err, core.ErrConflictingTagParams):
-			return "invalid_argument", f.Err.Error()
-		default:
-			msg := f.Err.Error()
-			if strings.Contains(msg, "invalid file path:") ||
-				strings.Contains(msg, "invalid URL:") ||
-				strings.Contains(msg, "invalid tag name:") ||
-				strings.Contains(msg, "unsupported source type:") {
-				return "invalid_argument", msg
-			}
-			if logf != nil {
-				logf("interweave: mcp batch item internal error: %v", f.Err)
-			}
-			return "internal_error", "internal error"
-		}
-	}
-	if f.Code == "internal_error" || f.Code == "" {
+// classifyDomainError 统一将领域与运行时错误映射为 MCP 协议错误码与脱敏文案，
+// 供单条 Tool（mapToolError）与批量失败项（classifyBatchFailedItem）共享同一真源。
+func classifyDomainError(err error, logf func(format string, args ...any), logLabel string) (string, string) {
+	if err == nil {
 		return "internal_error", "internal error"
 	}
-	return f.Code, f.Message
+	switch {
+	case errors.Is(err, core.ErrResourceNotFound),
+		errors.Is(err, core.ErrTagNotFound),
+		errors.Is(err, core.ErrSourceNotFound),
+		errors.Is(err, core.ErrSourceNotFoundOnResource),
+		errors.Is(err, core.ErrSyncFolderNotFound),
+		errors.Is(err, core.ErrSyncExclusionNotFound):
+		return "not_found", err.Error()
+	case errors.Is(err, core.ErrSourceLocationDrifted),
+		errors.Is(err, core.ErrSyncRecoveryGenerationStale):
+		return "conflict", err.Error()
+	case errors.Is(err, core.ErrCannotRemoveOnlySource),
+		errors.Is(err, core.ErrSyncRootIsFilesystemRoot),
+		errors.Is(err, core.ErrSyncRootOverlapsExisting),
+		errors.Is(err, core.ErrSyncRootOverlapsInternalDir),
+		errors.Is(err, remote.ErrSSRFBlocked):
+		return "constraint_violation", err.Error()
+	case errors.Is(err, core.ErrInvalidQuery),
+		errors.Is(err, core.ErrResourceTitleEmpty),
+		errors.Is(err, core.ErrConflictingTagParams),
+		errors.Is(err, core.ErrSyncRootInvalid),
+		errors.Is(err, core.ErrSyncExclusionOutsideRoot),
+		errors.Is(err, core.ErrSyncExclusionPatternEmpty):
+		return "invalid_argument", err.Error()
+	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, context.Canceled):
+		return "timeout", "request timed out or was cancelled"
+	case isSQLiteBusyError(err):
+		return "overloaded", "database is temporarily busy; retry shortly"
+	default:
+		msg := err.Error()
+		if strings.Contains(msg, "invalid file path:") ||
+			strings.Contains(msg, "invalid URL:") ||
+			strings.Contains(msg, "invalid tag name:") ||
+			strings.Contains(msg, "unsupported source type:") {
+			return "invalid_argument", msg
+		}
+		if logf != nil {
+			logf("interweave: %s internal error: %v", logLabel, err)
+		}
+		return "internal_error", "internal error"
+	}
+}
+
+// classifyBatchFailedItem 复用 classifyDomainError 分类批量创建单条错误，并对内部错误统一脱敏。
+func classifyBatchFailedItem(f core.BatchFailedItem, logf func(format string, args ...any)) (string, string) {
+	return classifyDomainError(f.Err, logf, "mcp batch item")
 }
 
 func mapToolError[Out any](err error, logf func(format string, args ...any)) (*mcpSDK.CallToolResult, Out, error) {
@@ -445,46 +465,8 @@ func mapToolError[Out any](err error, logf func(format string, args ...any)) (*m
 		}), zero, nil
 	}
 
-	switch {
-	case errors.Is(err, core.ErrResourceNotFound),
-		errors.Is(err, core.ErrTagNotFound),
-		errors.Is(err, core.ErrSourceNotFound),
-		errors.Is(err, core.ErrSourceNotFoundOnResource),
-		errors.Is(err, core.ErrSyncFolderNotFound),
-		errors.Is(err, core.ErrSyncExclusionNotFound):
-		return toolErrorResult("not_found", err.Error(), nil), zero, nil
-	case errors.Is(err, core.ErrSourceLocationDrifted),
-		errors.Is(err, core.ErrSyncRecoveryGenerationStale):
-		return toolErrorResult("conflict", err.Error(), nil), zero, nil
-	case errors.Is(err, core.ErrCannotRemoveOnlySource),
-		errors.Is(err, core.ErrSyncRootIsFilesystemRoot),
-		errors.Is(err, core.ErrSyncRootOverlapsExisting),
-		errors.Is(err, core.ErrSyncRootOverlapsInternalDir),
-		errors.Is(err, remote.ErrSSRFBlocked):
-		return toolErrorResult("constraint_violation", err.Error(), nil), zero, nil
-	case errors.Is(err, core.ErrInvalidQuery),
-		errors.Is(err, core.ErrResourceTitleEmpty),
-		errors.Is(err, core.ErrConflictingTagParams),
-		errors.Is(err, core.ErrSyncRootInvalid),
-		errors.Is(err, core.ErrSyncExclusionOutsideRoot),
-		errors.Is(err, core.ErrSyncExclusionPatternEmpty):
-		return toolErrorResult("invalid_argument", err.Error(), nil), zero, nil
-	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, context.Canceled):
-		return toolErrorResult("timeout", "request timed out or was cancelled", nil), zero, nil
-	case isSQLiteBusyError(err):
-		return toolErrorResult("overloaded", "database is temporarily busy; retry shortly", nil), zero, nil
-	default:
-		if strings.Contains(err.Error(), "invalid file path:") ||
-			strings.Contains(err.Error(), "invalid URL:") ||
-			strings.Contains(err.Error(), "invalid tag name:") ||
-			strings.Contains(err.Error(), "unsupported source type:") {
-			return toolErrorResult("invalid_argument", err.Error(), nil), zero, nil
-		}
-		if logf != nil {
-			logf("interweave: mcp tool internal error: %v", err)
-		}
-		return toolErrorResult("internal_error", "internal error", nil), zero, nil
-	}
+	code, msg := classifyDomainError(err, logf, "mcp tool")
+	return toolErrorResult(code, msg, nil), zero, nil
 }
 
 func isSQLiteBusyError(err error) bool {

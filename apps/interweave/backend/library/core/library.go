@@ -9,6 +9,102 @@ import (
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/remote"
 )
 
+// MutationOrigin 标明库内领域变更的发起方，供前端防抖合并与日志观测区分来源。
+type MutationOrigin string
+
+const (
+	MutationOriginGUI  MutationOrigin = "gui"
+	MutationOriginMCP  MutationOrigin = "mcp"
+	MutationOriginSync MutationOrigin = "sync"
+)
+
+// LibraryChangeScope 描述粗粒度 library:changed 事件的影响范围。
+type LibraryChangeScope string
+
+const (
+	LibraryChangeScopeResources LibraryChangeScope = "resources"
+	LibraryChangeScopeTags      LibraryChangeScope = "tags"
+	LibraryChangeScopeAll       LibraryChangeScope = "all"
+)
+
+// LibraryChangeEvent 是 core 写事务提交并在释放 writeMu 后向外非阻塞发射的领域变更事件。
+type LibraryChangeEvent struct {
+	Scope       LibraryChangeScope
+	ResourceIDs []string
+	Origin      MutationOrigin
+}
+
+type mutationConfig struct {
+	origin MutationOrigin
+}
+
+type createConfig struct {
+	origin                MutationOrigin
+	enforceUniqueLocation bool
+}
+
+// MutationOption 承载全写路径通用的变更选项（当前仅来源 Origin）。
+type MutationOption interface {
+	applyMutation(*mutationConfig)
+}
+
+// CreateOption 承载支持归一化位置唯一性校验的写入选项（CreateResource / AddSource）。
+// WithOrigin 同时满足 MutationOption 与 CreateOption，WithUniqueLocation 仅满足 CreateOption，
+// 从编译期杜绝对不支持唯一性校验的写方法误传该选项。
+type CreateOption interface {
+	applyCreate(*createConfig)
+}
+
+type originOption MutationOrigin
+
+func (o originOption) applyMutation(cfg *mutationConfig) { cfg.origin = MutationOrigin(o) }
+func (o originOption) applyCreate(cfg *createConfig)     { cfg.origin = MutationOrigin(o) }
+
+type uniqueLocationOption struct{}
+
+func (uniqueLocationOption) applyCreate(cfg *createConfig) { cfg.enforceUniqueLocation = true }
+
+// WithOrigin 指定写操作的发起方；省略时默认归为 MutationOriginGUI。
+func WithOrigin(origin MutationOrigin) interface {
+	MutationOption
+	CreateOption
+} {
+	return originOption(origin)
+}
+
+// WithUniqueLocation 要求在写事务内校验归一化位置唯一性，冲突时返回 *LocationConflictError。
+func WithUniqueLocation() CreateOption {
+	return uniqueLocationOption{}
+}
+
+func resolveMutationOrigin(opts []MutationOption) MutationOrigin {
+	var cfg mutationConfig
+	for _, opt := range opts {
+		if opt != nil {
+			opt.applyMutation(&cfg)
+		}
+	}
+	return defaultOrigin(cfg.origin)
+}
+
+func resolveCreateConfig(opts []CreateOption) createConfig {
+	var cfg createConfig
+	for _, opt := range opts {
+		if opt != nil {
+			opt.applyCreate(&cfg)
+		}
+	}
+	cfg.origin = defaultOrigin(cfg.origin)
+	return cfg
+}
+
+func defaultOrigin(origin MutationOrigin) MutationOrigin {
+	if origin == "" {
+		return MutationOriginGUI
+	}
+	return origin
+}
+
 // PendingPreviewStore 是待添加文件短期媒体预览授权的窄 port。
 // 由 library.NewRuntime 注入包装 *media.PendingPreviewRegistry 与 media.URLBuilder 的 adapter，
 // 保证 core 零 media 导入、零循环依赖。
@@ -125,6 +221,7 @@ func (s *Library) SetLibraryChangedHandler(fn func(LibraryChangeEvent)) {
 
 func (s *Library) notifyLibraryChanged(ev LibraryChangeEvent) {
 	if s.onLibraryChanged != nil {
+		ev.Origin = defaultOrigin(ev.Origin)
 		s.onLibraryChanged(ev)
 	}
 }
@@ -132,6 +229,22 @@ func (s *Library) notifyLibraryChanged(ev LibraryChangeEvent) {
 // SetSafeFetcher 注入受限 SSRF 安全 Fetcher，供 MCP 触发的 URL 探测使用。
 func (s *Library) SetSafeFetcher(fetcher *remote.Fetcher) {
 	s.safeFetcher = fetcher
+}
+
+func (s *Library) probeForOrigin(
+	ctx context.Context,
+	location string,
+	srcType storage.SourceType,
+	origin MutationOrigin,
+) (probeOutcome, error) {
+	if srcType == storage.SourceTypeURL && origin == MutationOriginMCP {
+		fetcher := s.safeFetcher
+		if fetcher == nil {
+			fetcher = remote.NewSSRFSafeFetcher(8 * time.Second)
+		}
+		return s.ingest.probe(ctx, location, srcType, fetcher, 8*time.Second)
+	}
+	return s.ingest.probe(ctx, location, srcType, nil, 0)
 }
 
 // SetInternalProtectedDirs 注入应用内部数据与缓存目录清单，供同步目录准入执行双向包含拒绝。

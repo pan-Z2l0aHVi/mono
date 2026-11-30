@@ -68,10 +68,17 @@ func (*ingestion) normalizeInput(input string, srcType storage.SourceType) (stri
 	}
 }
 
-// probe 在 AGENTS.md「Source 可用性」的 10 秒预算内判定入口可达性并整理展示上下文：文件只做轻量 stat，
-// URL 做一次限时基础元数据抓取；探测失败不是错误，只决定 available 的取值。
+// probe 在预算内判定入口可达性并整理展示上下文：文件只做轻量 stat，URL 做一次限时基础元数据抓取。
+// fetcher 为 nil 时使用默认 ing.fetcher；budget <= 0 时使用 ingestBudget。
+// 命中 remote.ErrSSRFBlocked 时显式返回错误；其余抓取失败只决定 available 取值。
 // 位置必须是 normalizeInput 的产物。
-func (ing *ingestion) probe(ctx context.Context, location string, srcType storage.SourceType) probeOutcome {
+func (ing *ingestion) probe(
+	ctx context.Context,
+	location string,
+	srcType storage.SourceType,
+	fetcher *remote.Fetcher,
+	budget time.Duration,
+) (probeOutcome, error) {
 	switch srcType {
 	case storage.SourceTypeFile:
 		outcome := probeOutcome{defaultTitle: fileDefaultTitle(location)}
@@ -79,67 +86,41 @@ func (ing *ingestion) probe(ctx context.Context, location string, srcType storag
 		if verdict, _ := ProbeFileServability(location); verdict == FileServable {
 			outcome.available = true
 		}
-		return outcome
+		return outcome, nil
 	case storage.SourceTypeURL:
 		// 依 AGENTS.md「Resource 标题」：无可用页面标题时，默认标题在创建时由 hostname 一次性确定。
 		parsed, _ := url.Parse(location)
 		outcome := probeOutcome{defaultTitle: parsed.Hostname()}
+		if fetcher == nil {
+			fetcher = ing.fetcher
+		}
+		if budget <= 0 {
+			budget = ingestBudget
+		}
 
-		// 重定向链与元数据抓取共享同一 10 秒预算。
-		fetchCtx, cancel := context.WithTimeout(ctx, ingestBudget)
+		// 重定向链与元数据抓取共享同一预算。
+		fetchCtx, cancel := context.WithTimeout(ctx, budget)
 		defer cancel()
 
-		meta, reachability, _ := ing.fetcher.FetchURL(fetchCtx, location)
+		meta, reachability, err := fetcher.FetchURL(fetchCtx, location)
+		if errors.Is(err, remote.ErrSSRFBlocked) {
+			return probeOutcome{}, err
+		}
 		if meta != nil {
 			if meta.Title != "" {
 				outcome.defaultTitle = meta.Title
 			}
-			if bytes, err := json.Marshal(meta); err == nil {
+			if bytes, mErr := json.Marshal(meta); mErr == nil {
 				outcome.metadataJSON = string(bytes)
 			}
 		}
 		// 纳入与手动刷新保持既有语义：无法判定与明确拒绝都记为不可用。
 		// 三态区分只用于打开时探测（ProbeURLSourceOnOpen）。
 		outcome.available = reachability == remote.ReachabilityAvailable
-		return outcome
+		return outcome, nil
 	default:
-		return probeOutcome{}
+		return probeOutcome{}, nil
 	}
-}
-
-// probeWithFetcher 使用指定 Fetcher 与独立预算执行探测；若命中 SSRF 拦截则显式返回错误。
-func (ing *ingestion) probeWithFetcher(
-	ctx context.Context,
-	location string,
-	srcType storage.SourceType,
-	fetcher *remote.Fetcher,
-	budget time.Duration,
-) (probeOutcome, error) {
-	if srcType != storage.SourceTypeURL {
-		return ing.probe(ctx, location, srcType), nil
-	}
-	parsed, _ := url.Parse(location)
-	outcome := probeOutcome{defaultTitle: parsed.Hostname()}
-	if budget <= 0 {
-		budget = ingestBudget
-	}
-	fetchCtx, cancel := context.WithTimeout(ctx, budget)
-	defer cancel()
-
-	meta, reachability, err := fetcher.FetchURL(fetchCtx, location)
-	if errors.Is(err, remote.ErrSSRFBlocked) {
-		return probeOutcome{}, err
-	}
-	if meta != nil {
-		if meta.Title != "" {
-			outcome.defaultTitle = meta.Title
-		}
-		if bytes, mErr := json.Marshal(meta); mErr == nil {
-			outcome.metadataJSON = string(bytes)
-		}
-	}
-	outcome.available = reachability == remote.ReachabilityAvailable
-	return outcome, nil
 }
 
 // 依 AGENTS.md「Resource 标题」：文件入口以文件名作为默认标题，异常路径名回退到清理后的完整路径。

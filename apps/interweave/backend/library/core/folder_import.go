@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -30,17 +31,31 @@ type ImportExpansion struct {
 // 展开先于确认完成：返回清单的长度就是阈值判据，因此这里不设遍历上限；超大目录的
 // 遍历与 IPC 清单一律由用户显式选中它的动作触发，页面在展开后展示批次大小再请求放行。
 func (s *Library) ExpandImportPaths(ctx context.Context, paths []string) (ImportExpansion, error) {
-	files := make([]string, 0, 64)
+	exp, _, err := s.expandImportPaths(ctx, paths, 0)
+	return exp, err
+}
+
+// expandImportPaths 是目录/文件导入展开的唯一底层实现。
+// maxCollect <= 0 表示无上限；maxCollect > 0 时收集满 maxCollect 条即早停并返回 exceeded=true。
+func (s *Library) expandImportPaths(ctx context.Context, paths []string, maxCollect int) (ImportExpansion, bool, error) {
+	initialCap := 64
+	if maxCollect > 0 && maxCollect < initialCap {
+		initialCap = maxCollect
+	}
+	files := make([]string, 0, initialCap)
 	seen := make(map[string]bool, len(paths))
 	// folders 只数顶层选中并成功展开的目录；目录内部的子目录不算，文案说的是「选了哪些文件夹」。
 	folders := 0
+	exceeded := false
+	errStopEarly := errors.New("import expansion limit reached")
+
 	for _, raw := range paths {
 		if err := ctx.Err(); err != nil {
-			return ImportExpansion{}, err
+			return ImportExpansion{}, false, err
 		}
 		root, err := normalize.FilePath(raw)
 		if err != nil {
-			return ImportExpansion{}, fmt.Errorf("invalid import path: %w", err)
+			return ImportExpansion{}, false, fmt.Errorf("invalid import path: %w", err)
 		}
 		// 顶层跟随符号链接到真实目标：显式选中的链接文件纳入其目标文件，链接目录按目标递归；
 		// 链接成环或选择到确认之间被删除的条目只影响自身，不拖垮整批。
@@ -58,10 +73,16 @@ func (s *Library) ExpandImportPaths(ctx context.Context, paths []string) (Import
 				continue
 			}
 			seen[resolved] = true
-			if err := collectImportFiles(ctx, resolved, seen, &files); err != nil {
-				return ImportExpansion{}, err
+			walkErr := collectImportFiles(ctx, resolved, seen, &files, maxCollect, errStopEarly)
+			if errors.Is(walkErr, errStopEarly) {
+				exceeded = true
+			} else if walkErr != nil {
+				return ImportExpansion{}, false, walkErr
 			}
 			folders++
+			if exceeded {
+				break
+			}
 			continue
 		}
 		if !info.Mode().IsRegular() {
@@ -70,14 +91,25 @@ func (s *Library) ExpandImportPaths(ctx context.Context, paths []string) (Import
 		if !seen[resolved] {
 			seen[resolved] = true
 			files = append(files, resolved)
+			if maxCollect > 0 && len(files) >= maxCollect {
+				exceeded = true
+				break
+			}
 		}
 	}
 	sort.Strings(files)
-	return ImportExpansion{Files: files, Folders: folders}, nil
+	return ImportExpansion{Files: files, Folders: folders}, exceeded, nil
 }
 
 // collectImportFiles 递归收集目录下可纳入的文件，跳过规则见 ExpandImportPaths。
-func collectImportFiles(ctx context.Context, root string, seen map[string]bool, files *[]string) error {
+func collectImportFiles(
+	ctx context.Context,
+	root string,
+	seen map[string]bool,
+	files *[]string,
+	maxCollect int,
+	errStopEarly error,
+) error {
 	return filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -114,6 +146,9 @@ func collectImportFiles(ctx context.Context, root string, seen map[string]bool, 
 		if !seen[clean] {
 			seen[clean] = true
 			*files = append(*files, clean)
+			if maxCollect > 0 && len(*files) >= maxCollect {
+				return errStopEarly
+			}
 		}
 		return nil
 	})

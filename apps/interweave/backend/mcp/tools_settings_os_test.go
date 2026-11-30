@@ -302,20 +302,20 @@ func TestPR2_OSToolsSecurityGuardsAndExecution(t *testing.T) {
 	_ = os.WriteFile(scriptFile, []byte("#!/bin/sh\necho hi"), 0o755)
 	_ = os.Symlink(scriptFile, symlinkToScript)
 
-	safeRes, err := lib.CreateResourceStrict(ctx, core.CreateResourceStrictInput{
-		Kind: storage.SourceTypeFile, Location: safeImg, Origin: core.MutationOriginGUI,
+	safeRes, err := lib.CreateResource(ctx, core.CreateResourceInput{
+		Kind: storage.SourceTypeFile, Location: safeImg,
 	})
 	if err != nil {
 		t.Fatalf("create safe resource: %v", err)
 	}
-	scriptRes, err := lib.CreateResourceStrict(ctx, core.CreateResourceStrictInput{
-		Kind: storage.SourceTypeFile, Location: scriptFile, Origin: core.MutationOriginGUI,
+	scriptRes, err := lib.CreateResource(ctx, core.CreateResourceInput{
+		Kind: storage.SourceTypeFile, Location: scriptFile,
 	})
 	if err != nil {
 		t.Fatalf("create script resource: %v", err)
 	}
-	symRes, err := lib.CreateResourceStrict(ctx, core.CreateResourceStrictInput{
-		Kind: storage.SourceTypeFile, Location: symlinkToScript, Origin: core.MutationOriginGUI,
+	symRes, err := lib.CreateResource(ctx, core.CreateResourceInput{
+		Kind: storage.SourceTypeFile, Location: symlinkToScript,
 	})
 	if err != nil {
 		t.Fatalf("create symlink resource: %v", err)
@@ -443,8 +443,8 @@ func TestPR2_ExtraSecurityGuards(t *testing.T) {
 	// SVG file is blocked by passive safe-extension allowlist
 	svgPath := filepath.Join(t.TempDir(), "vector.svg")
 	_ = os.WriteFile(svgPath, []byte("<svg onload=alert(1)/>"), 0o644)
-	svgRes, err := lib.CreateResourceStrict(ctx, core.CreateResourceStrictInput{
-		Kind: storage.SourceTypeFile, Location: svgPath, Origin: core.MutationOriginGUI,
+	svgRes, err := lib.CreateResource(ctx, core.CreateResourceInput{
+		Kind: storage.SourceTypeFile, Location: svgPath,
 	})
 	if err != nil {
 		t.Fatalf("create svg resource: %v", err)

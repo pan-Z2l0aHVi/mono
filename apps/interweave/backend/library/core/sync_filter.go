@@ -23,6 +23,7 @@ var (
 	ErrSyncRootInvalid             = errors.New("sync folder root path is invalid or not a directory")
 	ErrSyncRootIsFilesystemRoot    = errors.New("cannot sync filesystem root directory")
 	ErrSyncRootOverlapsExisting    = errors.New("sync folder overlaps with an existing sync folder")
+	ErrSyncRootOverlapsInternalDir = errors.New("cannot sync a directory that overlaps with Interweave internal data directory")
 	ErrSyncExclusionPatternEmpty   = errors.New("exclusion pattern cannot be empty")
 	ErrSyncExclusionOutsideRoot    = errors.New("excluded directory must be inside the sync folder")
 	ErrSyncRecoveryGenerationStale = errors.New("sync folder circuit breaker state has changed, please recheck")

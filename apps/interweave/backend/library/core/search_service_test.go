@@ -38,7 +38,8 @@ func TestSearchResourcesFiltersPaginationAndLikeEscape(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create r1: %v", err)
 	}
-	if _, err := lib.UpdateResourceNote(ctx, r1.Resource.ID, "core design note"); err != nil {
+	note1 := "core design note"
+	if _, err := lib.UpdateResource(ctx, r1.Resource.ID, core.UpdateResourceInput{Note: &note1}); err != nil {
 		t.Fatalf("update r1 note: %v", err)
 	}
 
@@ -51,7 +52,8 @@ func TestSearchResourcesFiltersPaginationAndLikeEscape(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create r2: %v", err)
 	}
-	if _, err := lib.UpdateResourceNote(ctx, r2.Resource.ID, "another memo"); err != nil {
+	note2 := "another memo"
+	if _, err := lib.UpdateResource(ctx, r2.Resource.ID, core.UpdateResourceInput{Note: &note2}); err != nil {
 		t.Fatalf("update r2 note: %v", err)
 	}
 	if err := os.Remove(f2); err != nil {

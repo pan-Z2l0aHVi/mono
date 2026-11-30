@@ -128,7 +128,8 @@ func TestSyncReconcileMoveDeleteGradingAndDeletedFileLoop(t *testing.T) {
 
 	// 给 fEdited 打标签；把 fMove 在目录内重命名移动；把 fUnedited 与 fEdited 从磁盘删除。
 	editedID := byTitle["edited.txt"].Resource.ID
-	if _, err := lib.SetResourceTags(ctx, editedID, []string{"重要"}); err != nil {
+	impTags := []string{"重要"}
+	if _, err := lib.UpdateResource(ctx, editedID, UpdateResourceInput{Tags: &impTags}); err != nil {
 		t.Fatalf("SetResourceTags: %v", err)
 	}
 	movedPath := filepath.Join(root, "sub", "renamed.txt")
@@ -379,7 +380,8 @@ func TestSyncReviewRegressions(t *testing.T) {
 	}
 	resources, _ := lib.ListResources(ctx)
 	for _, r := range resources {
-		if _, err := lib.UpdateResourceNote(ctx, r.Resource.ID, "keep-me"); err != nil {
+		keepNote := "keep-me"
+		if _, err := lib.UpdateResource(ctx, r.Resource.ID, UpdateResourceInput{Note: &keepNote}); err != nil {
 			t.Fatalf("UpdateResourceNote: %v", err)
 		}
 	}

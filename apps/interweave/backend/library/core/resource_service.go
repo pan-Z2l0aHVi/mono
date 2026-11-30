@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -119,7 +120,7 @@ func (s *Library) FindResourceLocationMatches(
 	return matches, nil
 }
 
-// CreateResourceInput 携带一次纳入的用户输入；Location 是原始输入，归一化由 core 完成。
+// CreateResourceInput 携带一次纳入的纯业务输入；Location 是原始输入，归一化由 core 完成。
 type CreateResourceInput struct {
 	// Kind 是入口类型，只接受 SourceTypeFile / SourceTypeURL。
 	Kind storage.SourceType
@@ -128,77 +129,251 @@ type CreateResourceInput struct {
 	// InitialTitle 是可选的初始标题；trim 后非空才生效，否则用 probe 的默认标题
 	//（AGENTS.md「Resource 标题」：只有首次纳入可从首个 Source 取得默认值）。
 	InitialTitle string
-	// Tags 是可选的初始标签名集合（原始输入），语义同 Library.SetResourceTags。
+	// Note 是可选的初始备注。
+	Note string
+	// Tags 是可选的初始标签名集合（原始输入），语义同 UpdateResource 的替换式集合。
 	Tags []string
 }
 
-// CreateResource 是纳入新 Resource 的唯一入口：归一化、可用性探测、Resource + 首选 Source
-// 与初始标签在单事务内一次建齐，失败不留半成品。
-func (s *Library) CreateResource(ctx context.Context, input CreateResourceInput) (*ResourceView, error) {
+// CreateResource 是纳入新 Resource 的唯一单条入口：归一化、可用性探测、Resource + 首选 Source
+// 与初始标签在单事务内一次建齐，失败不留半成品；提交后对账监听并发射 library:changed。
+func (s *Library) CreateResource(ctx context.Context, input CreateResourceInput, opts ...CreateOption) (*ResourceView, error) {
+	cfg := resolveCreateConfig(opts)
+	view, err := s.createResourceNoNotify(ctx, input, cfg)
+	if err != nil {
+		return nil, err
+	}
+
+	s.resyncIndex()
+	scope := LibraryChangeScopeResources
+	if len(input.Tags) > 0 {
+		scope = LibraryChangeScopeAll
+	}
+	s.notifyLibraryChanged(LibraryChangeEvent{
+		Scope:       scope,
+		ResourceIDs: []string{view.Resource.ID},
+		Origin:      cfg.origin,
+	})
+	return view, nil
+}
+
+func (s *Library) createResourceNoNotify(ctx context.Context, input CreateResourceInput, cfg createConfig) (*ResourceView, error) {
 	location, err := s.ingest.normalizeInput(input.Location, input.Kind)
 	if err != nil {
 		return nil, err
 	}
 
-	outcome := s.ingest.probe(ctx, location, input.Kind)
+	outcome, probeErr := s.probeForOrigin(ctx, location, input.Kind, cfg.origin)
+	if probeErr != nil {
+		return nil, probeErr
+	}
+
 	defaultTitle := outcome.defaultTitle
 	if trimmed := strings.TrimSpace(input.InitialTitle); trimmed != "" {
 		defaultTitle = trimmed
 	}
+
+	var beforeTx func(tx *sql.Tx) error
+	if cfg.enforceUniqueLocation {
+		beforeTx = func(tx *sql.Tx) error {
+			existing, err := s.sources.ListSourcesByLocations(ctx, tx, input.Kind, []string{location})
+			if err != nil {
+				return err
+			}
+			if len(existing) > 0 {
+				return &LocationConflictError{
+					ExistingResourceID: existing[0].ResourceID,
+					Location:           location,
+				}
+			}
+			return nil
+		}
+	}
+
 	result, err := s.ingest.write(ctx, ingestWrite{
 		mode:         ingestNewResource,
 		defaultTitle: defaultTitle,
+		note:         input.Note,
 		srcType:      input.Kind,
 		location:     location,
 		probe:        outcome,
 		tagNames:     input.Tags,
+		beforeTx:     beforeTx,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("failed to create resource: %w", err)
+		return nil, err
 	}
-
-	s.resyncIndex()
 	return s.GetResource(ctx, result.resourceID)
 }
 
-// 允许用户维护库内语义，不影响外部内容。
-func (s *Library) UpdateResourceTitle(ctx context.Context, resourceID string, newTitle string) (*ResourceView, error) {
-	trimmed := strings.TrimSpace(newTitle)
-	if trimmed == "" {
-		return nil, ErrResourceTitleEmpty
+// UpdateResourceInput 描述单事务原子更新资源的输入。
+// 指针字段区分「省略/nil = 不变」与「显式空串/空切片 = 清空」；Title 禁止清空为空串。
+// Tags（全量覆盖）与 AddTags/RemoveTags（增量增删）互斥。
+type UpdateResourceInput struct {
+	Title      *string
+	Note       *string
+	Tags       *[]string
+	AddTags    []string
+	RemoveTags []string
+}
+
+// UpdateResource 在单个 SQLite 事务内原子更新资源的标题、备注与标签，失败整体回滚且不发事件；
+// 提交成功后仅触发一次 library:changed。
+func (s *Library) UpdateResource(ctx context.Context, resourceID string, input UpdateResourceInput, opts ...MutationOption) (*ResourceView, error) {
+	if input.Tags != nil && (len(input.AddTags) > 0 || len(input.RemoveTags) > 0) {
+		return nil, fmt.Errorf("%w: cannot combine tags with addTags or removeTags", ErrConflictingTagParams)
 	}
+
+	var trimmedTitle string
+	if input.Title != nil {
+		trimmedTitle = strings.TrimSpace(*input.Title)
+		if trimmedTitle == "" {
+			return nil, ErrResourceTitleEmpty
+		}
+	}
+
+	var fullTags []string
+	if input.Tags != nil {
+		stdNames, err := normalizeTagNames(*input.Tags)
+		if err != nil {
+			return nil, err
+		}
+		fullTags = stdNames
+	}
+
+	var addTags []string
+	if len(input.AddTags) > 0 {
+		stdNames, err := normalizeTagNames(input.AddTags)
+		if err != nil {
+			return nil, err
+		}
+		addTags = stdNames
+	}
+
+	var removeTags []string
+	if len(input.RemoveTags) > 0 {
+		stdNames, err := normalizeTagNames(input.RemoveTags)
+		if err != nil {
+			return nil, err
+		}
+		removeTags = stdNames
+	}
+
+	// 检查规范化后的 addTags 与 removeTags 是否存在交集。
+	if len(addTags) > 0 && len(removeTags) > 0 {
+		removeSet := make(map[string]struct{}, len(removeTags))
+		for _, name := range removeTags {
+			removeSet[name] = struct{}{}
+		}
+		for _, name := range addTags {
+			if _, overlap := removeSet[name]; overlap {
+				return nil, fmt.Errorf("%w: tag %q appears in both addTags and removeTags", ErrConflictingTagParams, name)
+			}
+		}
+	}
+
+	resourceTouched := input.Title != nil || input.Note != nil
+	tagsTouched := input.Tags != nil || len(addTags) > 0 || len(removeTags) > 0
 
 	now := time.Now().UnixMilli()
 	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
-		if err := mapNotFound(s.resources.UpdateTitle(ctx, tx, resourceID, trimmed, now)); err != nil {
+		exists, err := s.resources.Exists(ctx, tx, resourceID)
+		if err != nil {
 			return err
 		}
-		return s.sync.MarkTitleEditedIfSynced(ctx, tx, resourceID)
+		if !exists {
+			return ErrResourceNotFound
+		}
+
+		if input.Title != nil {
+			if err := mapNotFound(s.resources.UpdateTitle(ctx, tx, resourceID, trimmedTitle, now)); err != nil {
+				return err
+			}
+			if err := s.sync.MarkTitleEditedIfSynced(ctx, tx, resourceID); err != nil {
+				return err
+			}
+		}
+
+		if input.Note != nil {
+			if err := mapNotFound(s.resources.UpdateNote(ctx, tx, resourceID, *input.Note, now)); err != nil {
+				return err
+			}
+		}
+
+		if input.Tags != nil {
+			keepIDs := make([]string, 0, len(fullTags))
+			for idx, stdName := range fullTags {
+				tag, err := resolveOrCreateTag(ctx, tx, s.tags, stdName, now)
+				if err != nil {
+					return err
+				}
+				keepIDs = append(keepIDs, tag.ID)
+				if err := s.taggings.Insert(ctx, tx, storage.TaggingModel{
+					ResourceID: resourceID,
+					TagID:      tag.ID,
+					CreatedAt:  now + int64(idx),
+				}); err != nil {
+					return err
+				}
+			}
+			if err := s.taggings.DeleteExcept(ctx, tx, resourceID, keepIDs); err != nil {
+				return err
+			}
+		} else {
+			for idx, stdName := range addTags {
+				tag, err := resolveOrCreateTag(ctx, tx, s.tags, stdName, now)
+				if err != nil {
+					return err
+				}
+				if err := s.taggings.Insert(ctx, tx, storage.TaggingModel{
+					ResourceID: resourceID,
+					TagID:      tag.ID,
+					CreatedAt:  now + int64(idx),
+				}); err != nil {
+					return err
+				}
+			}
+			for _, stdName := range removeTags {
+				tag, err := s.tags.GetByName(ctx, tx, stdName)
+				if errors.Is(err, storage.ErrTagNotFound) {
+					continue // 未绑定或不存在的标签幂等忽略
+				}
+				if err != nil {
+					return err
+				}
+				if err := s.taggings.Delete(ctx, tx, resourceID, tag.ID); err != nil && !errors.Is(err, storage.ErrTaggingNotFound) {
+					return err
+				}
+			}
+		}
+
+		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
 
-	return s.GetResource(ctx, resourceID)
-}
-
-// 仅保存简短个人上下文。
-func (s *Library) UpdateResourceNote(ctx context.Context, resourceID string, note string) (*ResourceView, error) {
-	now := time.Now().UnixMilli()
-	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
-		return mapNotFound(s.resources.UpdateNote(ctx, tx, resourceID, note, now))
-	})
-	if err != nil {
-		return nil, err
+	if resourceTouched || tagsTouched {
+		scope := LibraryChangeScopeResources
+		if resourceTouched && tagsTouched {
+			scope = LibraryChangeScopeAll
+		} else if tagsTouched {
+			scope = LibraryChangeScopeTags
+		}
+		s.notifyLibraryChanged(LibraryChangeEvent{
+			Scope:       scope,
+			ResourceIDs: []string{resourceID},
+			Origin:      resolveMutationOrigin(opts),
+		})
 	}
 
 	return s.GetResource(ctx, resourceID)
 }
 
-// 从资源库移除记录，不触及任何外部内容。
+// DeleteResource 从资源库移除记录，不触及任何外部内容。
 // 若被删资源为自动同步导入（存在 sync_source_links），先于 CASCADE 删除将相对路径写入
 // 对应目录的 deleted_file 排除列表，防止下次对账重新导回。
-func (s *Library) DeleteResource(ctx context.Context, resourceID string) error {
+func (s *Library) DeleteResource(ctx context.Context, resourceID string, opts ...MutationOption) error {
 	now := time.Now().UnixMilli()
 	affectedFolders := make([]string, 0)
 	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
@@ -229,11 +404,16 @@ func (s *Library) DeleteResource(ctx context.Context, resourceID string) error {
 	for _, folderID := range affectedFolders {
 		s.notifySyncFolderChanged(folderID)
 	}
+	s.notifyLibraryChanged(LibraryChangeEvent{
+		Scope:       LibraryChangeScopeAll,
+		ResourceIDs: []string{resourceID},
+		Origin:      resolveMutationOrigin(opts),
+	})
 	return nil
 }
 
 // DeleteAutoSyncedResource 供同步引擎自动清理未编辑资源与移除同步目录勾选清理使用：
-// 不写入 deleted_file，避免本地删除后日后还原同名文件被永久拉黑。
+// 不写入 deleted_file，避免本地删除后日后还原同名文件被永久拉黑；走专属 SyncBatchEvent，不发 library:changed。
 func (s *Library) DeleteAutoSyncedResource(ctx context.Context, resourceID string) error {
 	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
 		return mapNotFound(s.resources.Delete(ctx, tx, resourceID))

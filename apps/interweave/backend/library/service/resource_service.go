@@ -146,7 +146,7 @@ func (s *ResourceService) CreateResource(ctx context.Context, input CreateResour
 
 // 允许用户维护库内语义，不影响外部内容。
 func (s *ResourceService) UpdateResourceTitle(ctx context.Context, resourceID string, newTitle string) (*ResourceDTO, error) {
-	view, err := s.core.UpdateResourceTitle(ctx, resourceID, newTitle)
+	view, err := s.core.UpdateResource(ctx, resourceID, core.UpdateResourceInput{Title: &newTitle})
 	if err != nil {
 		return nil, err
 	}
@@ -155,7 +155,7 @@ func (s *ResourceService) UpdateResourceTitle(ctx context.Context, resourceID st
 
 // 仅保存简短个人上下文。
 func (s *ResourceService) UpdateResourceNote(ctx context.Context, resourceID string, note string) (*ResourceDTO, error) {
-	view, err := s.core.UpdateResourceNote(ctx, resourceID, note)
+	view, err := s.core.UpdateResource(ctx, resourceID, core.UpdateResourceInput{Note: &note})
 	if err != nil {
 		return nil, err
 	}
