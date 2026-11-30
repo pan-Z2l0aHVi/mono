@@ -14,24 +14,33 @@ import (
 )
 
 type fakeDesktopHost struct {
-	mu           sync.Mutex
-	width        int
-	height       int
-	fullscreen   bool
-	maximised    bool
-	unfullscreen int
-	unmaximised  int
-	presented    int
-	hidden       int
-	quits        int
-	reloaded     int
-	toggledMax   int
-	emittedCmds  []menucontract.Command
-	files        [][]string
-	urls         [][]string
-	openedURLs   []string
-	installed    []MenuState
-	onInstall    func(state MenuState)
+	mu            sync.Mutex
+	width         int
+	height        int
+	fullscreen    bool
+	maximised     bool
+	unfullscreen  int
+	unmaximised   int
+	createdIDs    []uint64
+	destroyedIDs  []uint64
+	detachedIDs   []uint64
+	activeWinID   uint64
+	windowHooks   map[uint64]WindowHooks
+	shown         int
+	hidden        int
+	dockVisible   []bool
+	trayStates    []TrayState
+	lastTrayActs  TrayActions
+	quits         int
+	reloaded      int
+	toggledMax    int
+	emittedCmds   []menucontract.Command
+	files         [][]string
+	urls          [][]string
+	openedURLs    []string
+	installed     []MenuState
+	onInstall     func(state MenuState)
+	onDestroyHook func(windowID uint64, hooks WindowHooks)
 }
 
 func (f *fakeDesktopHost) Size() (int, int) {
@@ -73,16 +82,66 @@ func (f *fakeDesktopHost) UnMaximise() {
 	f.unmaximised++
 }
 
-func (f *fakeDesktopHost) PresentWindow() {
+func (f *fakeDesktopHost) CreateWindow(windowID uint64, hooks WindowHooks) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.presented++
+	if f.windowHooks == nil {
+		f.windowHooks = make(map[uint64]WindowHooks)
+	}
+	f.windowHooks[windowID] = hooks
+	f.createdIDs = append(f.createdIDs, windowID)
+	f.activeWinID = windowID
+}
+
+func (f *fakeDesktopHost) ShowWindow() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.shown++
 }
 
 func (f *fakeDesktopHost) HideWindow() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.hidden++
+}
+
+func (f *fakeDesktopHost) DestroyWindow(windowID uint64) {
+	f.mu.Lock()
+	if windowID == 0 || f.activeWinID != windowID {
+		f.mu.Unlock()
+		return
+	}
+	f.activeWinID = 0
+	f.destroyedIDs = append(f.destroyedIDs, windowID)
+	hooks := f.windowHooks[windowID]
+	cb := f.onDestroyHook
+	f.mu.Unlock()
+	if cb != nil {
+		cb(windowID, hooks)
+	}
+}
+
+func (f *fakeDesktopHost) DetachWindow(windowID uint64) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if windowID == 0 || f.activeWinID != windowID {
+		return
+	}
+	f.activeWinID = 0
+	f.detachedIDs = append(f.detachedIDs, windowID)
+}
+
+func (f *fakeDesktopHost) SetDockVisible(visible bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.dockVisible = append(f.dockVisible, visible)
+}
+
+func (f *fakeDesktopHost) SyncTray(state TrayState, actions TrayActions) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.trayStates = append(f.trayStates, state)
+	f.lastTrayActs = actions
 }
 
 func (f *fakeDesktopHost) QuitApp() {
@@ -144,9 +203,17 @@ func (f *fakeDesktopHost) installedSnapshots() []MenuState {
 	return append([]MenuState(nil), f.installed...)
 }
 
+func (f *fakeDesktopHost) traySnapshots() []TrayState {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]TrayState(nil), f.trayStates...)
+}
+
 type fakeStateSource struct {
 	mu             sync.Mutex
 	minimizeToTray bool
+	mcpEnabled     bool
+	locale         string
 	disabled       []menucontract.Command
 	zoomInCalls    int
 	zoomOutCalls   int
@@ -157,6 +224,21 @@ func (s *fakeStateSource) MinimizeToTrayOnCloseEnabled() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.minimizeToTray
+}
+
+func (s *fakeStateSource) MCPEnabled() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.mcpEnabled
+}
+
+func (s *fakeStateSource) Locale() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.locale == "" {
+		return "zh-CN"
+	}
+	return s.locale
 }
 
 func (s *fakeStateSource) DisabledCommands() []menucontract.Command {
@@ -242,7 +324,7 @@ func TestSyncMenuSkipsUnrelatedSettingsChangesAndMapOrderJitter(t *testing.T) {
 	}
 }
 
-// 并发 S1 -> S2 状态变更时，独立串行安装锁回读最新快照并串行物化，
+// 并发 S1 -> S2 状态变更时，opMu 串行锁回读最新快照并串行物化，
 // 最终安装在宿主上的菜单必须等于最新状态 S2，绝不发生 S2 -> S1 乱序回退。
 func TestSyncMenuConcurrentUpdatesNeverOverwriteNewerStateWithStale(t *testing.T) {
 	firstEntered := make(chan struct{})
@@ -302,22 +384,328 @@ func TestDesktopShellWindowClosingMinimizeToTray(t *testing.T) {
 	host := &fakeDesktopHost{}
 	state := &fakeStateSource{minimizeToTray: true}
 	sh := NewDesktopShell(host, state, Config{})
+	sh.Init()
+	winID := sh.CurrentWindowID()
 
 	cancelled := false
-	if !sh.HandleWindowClosing(func() { cancelled = true }) {
+	if !sh.HandleWindowClosing(winID, func() { cancelled = true }) {
 		t.Fatal("expected HandleWindowClosing to intercept when minimizeToTray is enabled")
 	}
-	if !cancelled || host.hidden != 1 || host.quits != 0 {
-		t.Fatalf("expected cancel=true hidden=1 quits=0, got cancel=%v hidden=%d quits=%d", cancelled, host.hidden, host.quits)
+	if !cancelled || host.hidden != 1 || host.quits != 0 || sh.Presence() != PresenceHiddenToTray {
+		t.Fatalf("expected cancel=true hidden=1 quits=0 presence=HiddenToTray, got cancel=%v hidden=%d quits=%d presence=%v", cancelled, host.hidden, host.quits, sh.Presence())
+	}
+	if !reflect.DeepEqual(host.dockVisible, []bool{false}) {
+		t.Fatalf("expected Dock hidden on minimize to tray, got %v", host.dockVisible)
+	}
+
+	// 恢复可见后再次关闭且已关闭托盘开关：放行关闭并触发退出。
+	sh.PresentWindow()
+	if sh.Presence() != PresenceVisible || host.shown != 1 {
+		t.Fatalf("expected visible & shown=1, got presence=%v shown=%d", sh.Presence(), host.shown)
+	}
+	if !reflect.DeepEqual(host.dockVisible, []bool{false, true}) {
+		t.Fatalf("expected Dock restored on PresentWindow, got %v", host.dockVisible)
 	}
 
 	state.minimizeToTray = false
 	cancelled = false
-	if sh.HandleWindowClosing(func() { cancelled = true }) {
+	if sh.HandleWindowClosing(winID, func() { cancelled = true }) {
 		t.Fatal("expected HandleWindowClosing to allow exit when minimizeToTray is disabled")
 	}
-	if cancelled || host.hidden != 1 || host.quits != 1 {
-		t.Fatalf("expected cancel=false hidden=1 quits=1 when disabled, got cancel=%v hidden=%d quits=%d", cancelled, host.hidden, host.quits)
+	if cancelled || host.hidden != 1 || host.quits != 1 || sh.CurrentWindowID() != 0 {
+		t.Fatalf("expected cancel=false hidden=1 quits=1 currentID=0, got cancel=%v hidden=%d quits=%d id=%d", cancelled, host.hidden, host.quits, sh.CurrentWindowID())
+	}
+	if !reflect.DeepEqual(host.detachedIDs, []uint64{winID}) {
+		t.Fatalf("expected window %d detached on exit, got %v", winID, host.detachedIDs)
+	}
+}
+
+func TestLightModeRoundTripAndStaleWindowEventIsolation(t *testing.T) {
+	var staleClosingCancelled bool
+	host := &fakeDesktopHost{}
+	// 模拟 Wails 在 DestroyWindow 时同步触发旧窗口的 WindowClosing 回调：必须零死锁且不取消、不退出。
+	host.onDestroyHook = func(_ uint64, hooks WindowHooks) {
+		if hooks.OnClosing != nil {
+			hooks.OnClosing(func() { staleClosingCancelled = true })
+		}
+	}
+	state := &fakeStateSource{minimizeToTray: true, mcpEnabled: true, locale: "zh-CN"}
+	sh := NewDesktopShell(host, state, Config{})
+	sh.Init()
+	// Init 仅安装一次菜单，且幂等。
+	sh.Init()
+	if !reflect.DeepEqual(host.createdIDs, []uint64{1}) {
+		t.Fatalf("expected Init to create window 1 once, got %v", host.createdIDs)
+	}
+	if got := len(host.installedSnapshots()); got != 1 {
+		t.Fatalf("expected Init to install menu once, got %d", got)
+	}
+
+	// 进入轻量模式：同步触发的旧窗口关闭不得死锁、不得取消、不得退出。
+	if !sh.EnterLightMode() {
+		t.Fatal("expected EnterLightMode to succeed")
+	}
+	if staleClosingCancelled || host.quits != 0 || host.hidden != 0 {
+		t.Fatalf("stale window close must pass through cleanly: cancelled=%v quits=%d hidden=%d", staleClosingCancelled, host.quits, host.hidden)
+	}
+	if sh.Presence() != PresenceLightMode || sh.CurrentWindowID() != 0 {
+		t.Fatalf("expected PresenceLightMode & id=0, got presence=%v id=%d", sh.Presence(), sh.CurrentWindowID())
+	}
+	if !reflect.DeepEqual(host.destroyedIDs, []uint64{1}) {
+		t.Fatalf("expected window 1 destroyed, got %v", host.destroyedIDs)
+	}
+	if !reflect.DeepEqual(host.dockVisible, []bool{false}) {
+		t.Fatalf("expected Dock hidden in light mode, got %v", host.dockVisible)
+	}
+	// 重复进入保持幂等。
+	if sh.EnterLightMode() {
+		t.Fatal("expected repeated EnterLightMode to be idempotent false")
+	}
+
+	// 退出轻量模式：重建窗口 2，恢复 Dock，重装菜单，更新托盘。
+	if !sh.LeaveLightMode() {
+		t.Fatal("expected LeaveLightMode to return true")
+	}
+	if sh.Presence() != PresenceVisible || sh.CurrentWindowID() != 2 {
+		t.Fatalf("expected PresenceVisible & id=2, got presence=%v id=%d", sh.Presence(), sh.CurrentWindowID())
+	}
+	if !reflect.DeepEqual(host.createdIDs, []uint64{1, 2}) {
+		t.Fatalf("expected window 2 created, got %v", host.createdIDs)
+	}
+	if got := len(host.installedSnapshots()); got != 2 {
+		t.Fatalf("expected menu reinstalled on window recreation, got %d installs", got)
+	}
+
+	// 旧窗口 1 延迟到达的 MarkRuntimeReady 必须被忽略，不能提前冲刷缓冲事件。
+	sh.DeliverOpenedItems([]string{"/tmp/after-recreate.png"}, nil)
+	sh.MarkRuntimeReady(1)
+	if len(host.files) != 0 {
+		t.Fatalf("stale MarkRuntimeReady(1) must not flush drops, got %v", host.files)
+	}
+
+	// 新窗口 2 就绪后才冲刷缓冲。
+	sh.MarkRuntimeReady(2)
+	if !reflect.DeepEqual(host.files, [][]string{{"/tmp/after-recreate.png"}}) {
+		t.Fatalf("expected buffered drop flushed on window 2 ready, got %v", host.files)
+	}
+}
+
+func TestAntiOrphanGuardsAndRecovery(t *testing.T) {
+	host := &fakeDesktopHost{}
+	state := &fakeStateSource{minimizeToTray: false, locale: "zh-CN"}
+	sh := NewDesktopShell(host, state, Config{})
+	sh.Init()
+
+	// 未开启最小化到托盘时，拒绝进入轻量模式。
+	if sh.EnterLightMode() {
+		t.Fatal("expected EnterLightMode refused when minimizeToTray is disabled")
+	}
+	if sh.Presence() != PresenceVisible || len(host.destroyedIDs) != 0 {
+		t.Fatalf("window must stay visible when light mode refused: presence=%v destroyed=%v", sh.Presence(), host.destroyedIDs)
+	}
+
+	// ToggleLightMode 被拒时返回 false，且强制同步托盘（纠偏 OS 翻转的 Checkbox）。
+	beforeTray := len(host.traySnapshots())
+	if sh.ToggleLightMode() {
+		t.Fatal("expected ToggleLightMode to return false when refused")
+	}
+	if len(host.traySnapshots()) != beforeTray+1 {
+		t.Fatalf("expected ToggleLightMode to force SyncTray even when refused, before=%d after=%d", beforeTray, len(host.traySnapshots()))
+	}
+
+	// 开启托盘开关后进入轻量模式，再关掉托盘开关 → SyncSettings 必须自动反孤儿重建窗口并销毁托盘。
+	state.mu.Lock()
+	state.minimizeToTray = true
+	state.mu.Unlock()
+	sh.SyncSettings()
+	if !sh.EnterLightMode() {
+		t.Fatal("expected EnterLightMode to succeed when minimizeToTray enabled")
+	}
+
+	state.mu.Lock()
+	state.minimizeToTray = false
+	state.mu.Unlock()
+	sh.SyncSettings()
+	if sh.Presence() != PresenceVisible || sh.CurrentWindowID() != 2 {
+		t.Fatalf("expected anti-orphan recovery from light mode, got presence=%v id=%d", sh.Presence(), sh.CurrentWindowID())
+	}
+	lastTray := host.traySnapshots()[len(host.traySnapshots())-1]
+	if lastTray.Enabled || lastTray.LightMode {
+		t.Fatalf("expected tray disabled & lightMode=false after recovery, got %+v", lastTray)
+	}
+
+	// 再次开启托盘开关 → 关闭窗口进入 HiddenToTray → 关掉托盘开关 → SyncSettings 必须显窗并显示 Dock。
+	state.mu.Lock()
+	state.minimizeToTray = true
+	state.mu.Unlock()
+	sh.SyncSettings()
+	if !sh.HandleWindowClosing(2, func() {}) || sh.Presence() != PresenceHiddenToTray {
+		t.Fatalf("expected HiddenToTray, got presence=%v", sh.Presence())
+	}
+
+	shownBefore := host.shown
+	state.mu.Lock()
+	state.minimizeToTray = false
+	state.mu.Unlock()
+	sh.SyncSettings()
+	if sh.Presence() != PresenceVisible || host.shown != shownBefore+1 {
+		t.Fatalf("expected anti-orphan recovery from HiddenToTray, got presence=%v shown=%d", sh.Presence(), host.shown)
+	}
+	if !host.dockVisible[len(host.dockVisible)-1] {
+		t.Fatalf("expected Dock visible after HiddenToTray recovery, got %v", host.dockVisible)
+	}
+}
+
+func TestDeliverOpenedItemsWakesLightModeAndHiddenToTray(t *testing.T) {
+	host := &fakeDesktopHost{}
+	state := &fakeStateSource{minimizeToTray: true}
+	sh := NewDesktopShell(host, state, Config{})
+	sh.Init()
+	sh.MarkRuntimeReady(1)
+
+	// 1. HiddenToTray（已就绪）：立即派发并恢复可见与 Dock。
+	sh.HandleWindowClosing(1, func() {})
+	sh.DeliverOpenedItems([]string{"/tmp/a.png", " /tmp/a.png "}, []string{"https://example.com"})
+	if sh.Presence() != PresenceVisible {
+		t.Fatalf("expected PresenceVisible after drop in HiddenToTray, got %v", sh.Presence())
+	}
+	if !reflect.DeepEqual(host.files, [][]string{{"/tmp/a.png"}}) {
+		t.Fatalf("expected deduped immediate file emit, got %v", host.files)
+	}
+	if !reflect.DeepEqual(host.urls, [][]string{{"https://example.com"}}) {
+		t.Fatalf("expected immediate url emit, got %v", host.urls)
+	}
+
+	// 2. LightMode：自动重建窗口并缓冲，待新窗口 MarkRuntimeReady(2) 后冲刷。
+	if !sh.EnterLightMode() {
+		t.Fatal("expected EnterLightMode")
+	}
+	sh.DeliverOpenedItems([]string{"/tmp/b.png"}, nil)
+	if sh.Presence() != PresenceVisible || sh.CurrentWindowID() != 2 {
+		t.Fatalf("expected window 2 recreated on drop in light mode, got presence=%v id=%d", sh.Presence(), sh.CurrentWindowID())
+	}
+	if len(host.files) != 1 {
+		t.Fatalf("expected drop buffered until window 2 ready, got %v", host.files)
+	}
+	sh.MarkRuntimeReady(2)
+	if !reflect.DeepEqual(host.files, [][]string{{"/tmp/a.png"}, {"/tmp/b.png"}}) {
+		t.Fatalf("expected drop flushed after window 2 ready, got %v", host.files)
+	}
+}
+
+func TestQuitIsStrictAbsorbingState(t *testing.T) {
+	host := &fakeDesktopHost{}
+	state := &fakeStateSource{minimizeToTray: true}
+	sh := NewDesktopShell(host, state, Config{})
+	sh.Init()
+
+	sh.Quit()
+	if host.quits != 1 || sh.CurrentWindowID() != 0 {
+		t.Fatalf("expected quits=1 & id=0, got quits=%d id=%d", host.quits, sh.CurrentWindowID())
+	}
+
+	trayBefore := len(host.traySnapshots())
+	createdBefore := len(host.createdIDs)
+	shownBefore := host.shown
+	menuBefore := len(host.installedSnapshots())
+
+	// 退出排空期内所有后续操作必须幂等空转。
+	sh.Quit()
+	sh.PresentWindow()
+	sh.EnterLightMode()
+	sh.LeaveLightMode()
+	sh.ToggleLightMode()
+	sh.SyncSettings()
+	sh.SyncTrayForce()
+	sh.SyncMenu()
+	sh.ReinstallMenu()
+	sh.DeliverOpenedItems([]string{"/tmp/late.png"}, nil)
+	sh.MarkRuntimeReady(1)
+	sh.HandleWindowClosing(1, func() {})
+
+	if host.quits != 1 || len(host.traySnapshots()) != trayBefore || len(host.createdIDs) != createdBefore || host.shown != shownBefore || len(host.installedSnapshots()) != menuBefore {
+		t.Fatalf("quitting must be strict absorbing state: quits=%d tray=%d created=%d shown=%d menu=%d",
+			host.quits, len(host.traySnapshots()), len(host.createdIDs), host.shown, len(host.installedSnapshots()))
+	}
+}
+
+func TestSyncTrayDeduplicationAndForceRefresh(t *testing.T) {
+	host := &fakeDesktopHost{}
+	state := &fakeStateSource{minimizeToTray: true, mcpEnabled: false, locale: "zh-CN"}
+	sh := NewDesktopShell(host, state, Config{})
+	sh.Init()
+
+	if len(host.traySnapshots()) != 1 {
+		t.Fatalf("expected 1 initial tray sync, got %d", len(host.traySnapshots()))
+	}
+	// 无变化时去重跳过。
+	sh.SyncSettings()
+	if len(host.traySnapshots()) != 1 {
+		t.Fatalf("expected SyncSettings dedup, got %d", len(host.traySnapshots()))
+	}
+	// SyncTrayForce 绕过去重（用于 ToggleMCP 落盘失败后纠偏 Checkbox）。
+	sh.SyncTrayForce()
+	if len(host.traySnapshots()) != 2 {
+		t.Fatalf("expected SyncTrayForce to bypass dedup, got %d", len(host.traySnapshots()))
+	}
+	// Locale 与 MCPEnabled 变化触发刷新。
+	state.mu.Lock()
+	state.mcpEnabled = true
+	state.locale = "en"
+	state.mu.Unlock()
+	sh.SyncSettings()
+	snaps := host.traySnapshots()
+	if len(snaps) != 3 {
+		t.Fatalf("expected tray sync on state change, got %d", len(snaps))
+	}
+	want := TrayState{Enabled: true, LightMode: false, MCPEnabled: true, Locale: "en"}
+	if snaps[2] != want {
+		t.Fatalf("expected %+v, got %+v", want, snaps[2])
+	}
+}
+
+func TestConcurrentLifecycleOperationsPreserveInvariants(t *testing.T) {
+	host := &fakeDesktopHost{}
+	host.onDestroyHook = func(_ uint64, hooks WindowHooks) {
+		if hooks.OnClosing != nil {
+			hooks.OnClosing(func() {})
+		}
+	}
+	state := &fakeStateSource{minimizeToTray: true, locale: "zh-CN"}
+	sh := NewDesktopShell(host, state, Config{})
+	sh.Init()
+
+	var wg sync.WaitGroup
+	for i := 0; i < 4; i++ {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			for j := 0; j < 20; j++ {
+				switch (idx + j) % 6 {
+				case 0:
+					sh.ToggleLightMode()
+				case 1:
+					sh.PresentWindow()
+				case 2:
+					sh.SyncSettings()
+				case 3:
+					sh.SyncTrayForce()
+				case 4:
+					sh.MarkRuntimeReady(sh.CurrentWindowID())
+				case 5:
+					sh.DeliverOpenedItems([]string{"/tmp/race.png"}, nil)
+				}
+			}
+		}(i)
+	}
+	wg.Wait()
+
+	// 最终宿主活跃窗口 ID 必须与 DesktopShell.CurrentWindowID 严格一致。
+	host.mu.Lock()
+	activeID := host.activeWinID
+	host.mu.Unlock()
+	if got := sh.CurrentWindowID(); got != activeID {
+		t.Fatalf("state/host split detected: shell currentWindowID=%d, host activeWinID=%d", got, activeID)
 	}
 }
 
@@ -428,7 +816,7 @@ func TestWindowModeTogglerBehavior(t *testing.T) {
 	})
 }
 
-func TestDockDropDispatcherBuffersUntilReadyAndSplitsShortcuts(t *testing.T) {
+func TestParseOpenedPathsAndDeliverOpenedItemsBuffersUntilReady(t *testing.T) {
 	dir := t.TempDir()
 	webloc := filepath.Join(dir, "example.webloc")
 	if err := os.WriteFile(webloc, []byte(`<?xml version="1.0" encoding="UTF-8"?>
@@ -447,17 +835,24 @@ func TestDockDropDispatcherBuffersUntilReadyAndSplitsShortcuts(t *testing.T) {
 
 	host := &fakeDesktopHost{}
 	sh := NewDesktopShell(host, &fakeStateSource{}, Config{})
+	sh.Init()
 
-	sh.HandleOpenedFiles([]string{"/tmp/photo.png", webloc, "/tmp/photo.png", " "})
-	sh.HandleLaunchedURL("https://example.org/docs")
-	sh.HandleOpenedFiles([]string{urlShortcut})
-	sh.HandleLaunchedURL("javascript:alert(1)")
-
-	if len(host.files) != 0 || len(host.urls) != 0 || host.presented != 0 {
-		t.Fatalf("expected events to buffer until ready, got files=%v urls=%v presented=%d", host.files, host.urls, host.presented)
+	files1, urls1 := ParseOpenedPaths([]string{"/tmp/photo.png", webloc, "/tmp/photo.png", " "})
+	sh.DeliverOpenedItems(files1, urls1)
+	if u, ok := NormalizeHTTPURL("https://example.org/docs"); ok {
+		sh.DeliverOpenedItems(nil, []string{u})
+	}
+	files2, urls2 := ParseOpenedPaths([]string{urlShortcut})
+	sh.DeliverOpenedItems(files2, urls2)
+	if u, ok := NormalizeHTTPURL("javascript:alert(1)"); ok {
+		sh.DeliverOpenedItems(nil, []string{u})
 	}
 
-	sh.MarkRuntimeReady()
+	if len(host.files) != 0 || len(host.urls) != 0 || host.shown != 0 {
+		t.Fatalf("expected events to buffer until ready, got files=%v urls=%v shown=%d", host.files, host.urls, host.shown)
+	}
+
+	sh.MarkRuntimeReady(1)
 
 	wantFiles := [][]string{{"/tmp/photo.png"}}
 	wantURLs := [][]string{{"https://example.com/article", "https://example.org/docs"}}
@@ -467,12 +862,12 @@ func TestDockDropDispatcherBuffersUntilReadyAndSplitsShortcuts(t *testing.T) {
 	if !reflect.DeepEqual(host.urls, wantURLs) {
 		t.Fatalf("expected urls %v, got %v", wantURLs, host.urls)
 	}
-	if host.presented != 1 {
-		t.Fatalf("expected window presented once on flush, got %d", host.presented)
+	if host.shown != 1 {
+		t.Fatalf("expected window shown once on flush, got %d", host.shown)
 	}
 
-	sh.HandleOpenedFiles([]string{"/tmp/video.mp4"})
-	if len(host.files) != 2 || host.presented != 2 {
-		t.Fatalf("expected immediate dispatch after ready, got files=%v presented=%d", host.files, host.presented)
+	sh.DeliverOpenedItems([]string{"/tmp/video.mp4"}, nil)
+	if len(host.files) != 2 || host.shown != 2 {
+		t.Fatalf("expected immediate dispatch after ready, got files=%v shown=%d", host.files, host.shown)
 	}
 }

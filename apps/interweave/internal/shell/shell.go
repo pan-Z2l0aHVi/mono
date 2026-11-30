@@ -11,6 +11,45 @@ import (
 	menucontract "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/menu"
 )
 
+// Presence 表示桌面壳主窗口的存在态。
+// 单一状态枚举消除分散布尔标志可能产生的非法组合（如 lightMode && hiddenToTray）。
+type Presence int
+
+const (
+	// PresenceUninitialized 表示尚未完成 Init() 创建初始窗口。
+	PresenceUninitialized Presence = iota
+	// PresenceVisible 表示主窗口已创建且处于正常可见状态。
+	PresenceVisible
+	// PresenceHiddenToTray 表示用户关闭窗口后隐藏至系统托盘（WebView 仍驻留内存）。
+	PresenceHiddenToTray
+	// PresenceLightMode 表示轻量模式（WebView 已销毁，仅保留后端服务与系统托盘）。
+	PresenceLightMode
+)
+
+// TrayState 是系统托盘物化的不可变值快照。
+// Locale 使用不透明字符串标签，保持 internal/shell 零 CGO 依赖（不导入含 darwin CGO 的 backend/i18n）。
+type TrayState struct {
+	Enabled    bool
+	LightMode  bool
+	MCPEnabled bool
+	Locale     string
+}
+
+// WindowHooks 是创建窗口时由 DesktopShell 注入宿主的生命周期回调，
+// 避免宿主反向持有 DesktopShell 造成循环晚绑定。
+type WindowHooks struct {
+	OnClosing      func(cancel func())
+	OnRuntimeReady func()
+}
+
+// TrayActions 是同步托盘时由 DesktopShell 注入宿主的交互动作。
+type TrayActions struct {
+	OnShow            func()
+	OnToggleLightMode func()
+	OnSyncTrayForce   func()
+	OnQuit            func()
+}
+
 // MenuState 是原生菜单物化的不可变值快照。
 // DisabledCommands 始终按字典序去重排序，消除 map 迭代无序导致的误判抖动。
 type MenuState struct {
@@ -42,26 +81,55 @@ func (s MenuState) IsDisabled(command menucontract.Command) bool {
 	return found
 }
 
-// DesktopHost 是桌面壳依赖宿主窗口与原生菜单物化的最小接缝。
+// WindowLifecycleHost 是窗口创建、显隐与按代际号销毁/解绑的宿主原语。
+// 生产环境要求在启动主协程（app.Run 前）或 Wails main queue 调用。
+type WindowLifecycleHost interface {
+	CreateWindow(windowID uint64, hooks WindowHooks)
+	ShowWindow()
+	HideWindow()
+	// DestroyWindow 仅当宿主当前窗口 ID 与 windowID 匹配且 windowID != 0 时置空并关闭窗口（天然幂等）。
+	DestroyWindow(windowID uint64)
+	// DetachWindow 在应用退出放行时清理当前窗口槽位（不调用 Close），windowID == 0 或不匹配时为 no-op。
+	DetachWindow(windowID uint64)
+}
+
+// TrayHost 是系统托盘与 Dock 可见性的宿主原语。
+// 生产环境要求在启动主协程（app.Run 前）或 Wails main queue 调用。
+type TrayHost interface {
+	SetDockVisible(visible bool)
+	// SyncTray 幂等同步托盘存在态与菜单内容；Enabled=true 且 Locale 未变时不做二次去重，始终刷新 Checkbox 勾选态。
+	SyncTray(state TrayState, actions TrayActions)
+}
+
+// MenuHost 是原生菜单物化与菜单命令发射的宿主原语。
+type MenuHost interface {
+	InstallMenu(state MenuState, sink func(menucontract.Command))
+	EmitMenuCommand(command menucontract.Command)
+}
+
+// DesktopHost 是桌面壳依赖宿主窗口、托盘、Dock 与原生菜单物化的最小接缝。
 // 生产环境由 package main 的 wailsDesktopHost 实现，测试由 fakeDesktopHost 实现，
-// 使 internal/shell 零导入 Wails/native 包即可在任意平台运行 -race 测试。
+// 使 internal/shell 零导入 Wails/CGO 包即可在任意平台运行 -race 测试。
 type DesktopHost interface {
 	WindowSizeController
-	DockDropSink
+	WindowLifecycleHost
+	TrayHost
+	MenuHost
 
-	HideWindow()
+	EmitFiles(paths []string)
+	EmitURLs(urls []string)
 	QuitApp()
 	ReloadWindow()
 	ToggleMaximise()
-	EmitMenuCommand(command menucontract.Command)
 	OpenExternal(ctx context.Context, targetURL string) error
-	InstallMenu(state MenuState, sink func(menucontract.Command))
 }
 
 // StateSource 是桌面壳读取设置与菜单可用性快照的纯 Go 窄接缝，
 // 避免 internal/shell 间接依赖 Wails CGO 包。
 type StateSource interface {
 	MinimizeToTrayOnCloseEnabled() bool
+	MCPEnabled() bool
+	Locale() string
 	DisabledCommands() []menucontract.Command
 	ZoomIn(ctx context.Context) error
 	ZoomOut(ctx context.Context) error
@@ -77,22 +145,36 @@ type Config struct {
 }
 
 // DesktopShell 收敛 Interweave 桌面壳编排逻辑：
-// 窗口关闭最小化到托盘、窗口模式往返切换、冷启动 Dock/URL 拖放缓冲、
-// 菜单命令分发以及串行去重的原生菜单同步安装。
+// 窗口生命周期与代际号隔离、轻量模式、最小化到托盘与反孤儿恢复、Dock 可见性、
+// 系统托盘同步、冷启动/轻量模式 Dock/URL 拖放缓冲、窗口尺寸模式切换以及原生菜单串行去重安装。
 type DesktopShell struct {
 	host            DesktopHost
 	state           StateSource
 	releasesURL     string
 	checkForUpdates func()
 	windowMode      *WindowModeToggler
-	dockDrop        *DockDropDispatcher
 
-	// menuInstallMu 串行化原生菜单快照回读、比对与物化，防止并发变更时出现
-	// S2 → S1 乱序覆盖。该锁位于外层，只单向调用 state 的只读快照方法，不与
-	// settings/menu 内部锁交叉（遵守 ADR-0024 §3）。
-	menuInstallMu sync.Mutex
+	// opMu 串行化所有窗口生命周期、托盘与原生菜单物化操作，保证状态迁移与宿主副作用严格保序，
+	// 防止并发下 S2 → S1 乱序覆写或旧操作误杀新窗口。
+	opMu sync.Mutex
+
+	// mu 是内层叶子短锁，仅保护内存状态与过期窗口快速路径，绝不在持 mu 时调用任何 host.*。
+	// 锁序严格为 opMu → mu（单向 DAG），HandleWindowClosing 的过期窗口快速路径仅短持 mu，
+	// 因此即使 DestroyWindow 同步触发旧窗口的 WindowClosing 也零自死锁。
+	mu              sync.Mutex
+	presence        Presence
+	nextWindowID    uint64
+	currentWindowID uint64
+	quitting        bool
+	dropReady       bool
+	pendingFiles    []string
+	pendingURLs     []string
+
+	// 以下去重状态均由 opMu 保护。
 	menuInstalled bool
 	lastMenuState MenuState
+	traySynced    bool
+	lastTrayState TrayState
 }
 
 // NewDesktopShell 创建桌面壳控制器。
@@ -103,18 +185,66 @@ func NewDesktopShell(host DesktopHost, state StateSource, cfg Config) *DesktopSh
 		releasesURL:     cfg.ReleasesURL,
 		checkForUpdates: cfg.CheckForUpdates,
 		windowMode:      NewWindowModeToggler(cfg.MinSize, cfg.FallbackSize),
-		dockDrop:        NewDockDropDispatcher(host),
 	}
 }
 
-// SyncMenu 在独立串行安装锁内回读最新菜单快照并与上次安装快照比对；
+// Init 在应用启动阶段（app.Run 之前）创建首个主窗口并完成初始菜单与托盘同步。重复调用幂等。
+func (s *DesktopShell) Init() {
+	s.opMu.Lock()
+	defer s.opMu.Unlock()
+
+	s.mu.Lock()
+	if s.quitting || s.presence != PresenceUninitialized {
+		s.mu.Unlock()
+		return
+	}
+	s.nextWindowID++
+	id := s.nextWindowID
+	s.currentWindowID = id
+	s.presence = PresenceVisible
+	s.dropReady = false
+	s.mu.Unlock()
+
+	s.host.CreateWindow(id, s.windowHooks(id))
+	s.syncMenuLocked(false)
+	s.syncTrayLocked(true)
+}
+
+// Presence 返回当前窗口存在态。
+func (s *DesktopShell) Presence() Presence {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.presence
+}
+
+// CurrentWindowID 返回当前活跃主窗口代际号（轻量模式、未初始化或退出中返回 0）。
+func (s *DesktopShell) CurrentWindowID() uint64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.currentWindowID
+}
+
+// SyncMenu 在 opMu 串行锁内回读最新菜单快照并与上次安装快照比对；
 // 仅在首次安装或菜单相关状态真实变化时触发宿主物化，返回本次是否执行了物化。
 func (s *DesktopShell) SyncMenu() bool {
-	s.menuInstallMu.Lock()
-	defer s.menuInstallMu.Unlock()
+	s.opMu.Lock()
+	defer s.opMu.Unlock()
+	return s.syncMenuLocked(false)
+}
 
+// ReinstallMenu 强制重装一次原生菜单（语言变更或窗口重建后调用）。
+func (s *DesktopShell) ReinstallMenu() {
+	s.opMu.Lock()
+	defer s.opMu.Unlock()
+	s.syncMenuLocked(true)
+}
+
+func (s *DesktopShell) syncMenuLocked(force bool) bool {
+	if s.isQuitting() {
+		return false
+	}
 	next := NormalizeMenuState(s.state.DisabledCommands())
-	if s.menuInstalled && s.lastMenuState.Equal(next) {
+	if !force && s.menuInstalled && s.lastMenuState.Equal(next) {
 		return false
 	}
 	s.host.InstallMenu(next, s.HandleMenuCommand)
@@ -124,7 +254,7 @@ func (s *DesktopShell) SyncMenu() bool {
 }
 
 // HandleMenuCommand 分发原生菜单触发的命令：窗口/OS/缩放命令在 Go 侧执行，
-// 其余命令通过宿主事件转发给前端。
+// 其余命令通过宿主事件转发给前端。不获取 opMu，以免磁盘缩放写盘或外部链接打开阻塞生命周期锁。
 func (s *DesktopShell) HandleMenuCommand(command menucontract.Command) {
 	switch command {
 	case menucontract.CommandReloadWindow:
@@ -158,52 +288,349 @@ func (s *DesktopShell) applyZoom(change func(context.Context) error) {
 	}
 }
 
-// HandleWindowClosing 决定窗口关闭请求是隐藏到系统托盘还是显式退出。
-// 开启最小化到托盘时取消关闭事件并隐藏窗口，返回 true；否则放行关闭并触发宿主退出，返回 false。
-// macOS 上为避免 window.Hide() 误触发 ApplicationShouldTerminateAfterLastWindowClosed，
-// 该选项保持关闭，因此未开启最小化到托盘时的退出由这里显式驱动。
-func (s *DesktopShell) HandleWindowClosing(cancel func()) bool {
+// HandleWindowClosing 决定窗口关闭请求是放行旧窗口销毁、隐藏到系统托盘还是显式退出。
+// 非当前窗口（如轻量模式主动销毁的旧 WebView）走无 opMu 快速路径直接返回 false 且不取消、不退出；
+// 当前窗口在开启最小化到托盘时取消关闭并隐藏窗口与 Dock，返回 true；否则进入退出态并触发宿主退出，返回 false。
+func (s *DesktopShell) HandleWindowClosing(windowID uint64, cancel func()) bool {
+	s.mu.Lock()
+	isCurrent := windowID != 0 && windowID == s.currentWindowID && !s.quitting
+	s.mu.Unlock()
+	if !isCurrent {
+		return false
+	}
+
+	s.opMu.Lock()
+	defer s.opMu.Unlock()
+
+	s.mu.Lock()
+	if windowID == 0 || windowID != s.currentWindowID || s.quitting {
+		s.mu.Unlock()
+		return false
+	}
+	s.mu.Unlock()
+
 	if !s.state.MinimizeToTrayOnCloseEnabled() {
+		s.mu.Lock()
+		s.quitting = true
+		s.currentWindowID = 0
+		s.dropReady = false
+		s.mu.Unlock()
+
+		s.host.DetachWindow(windowID)
 		s.host.QuitApp()
 		return false
 	}
+
+	s.mu.Lock()
+	s.presence = PresenceHiddenToTray
+	s.mu.Unlock()
+
 	if cancel != nil {
 		cancel()
 	}
 	s.host.HideWindow()
+	s.host.SetDockVisible(false)
 	return true
 }
 
-// PresentWindow 将主窗口恢复并置前聚焦。
+// PresentWindow 确保主窗口可见并置前；若处于轻量模式则先重建窗口与菜单。
 func (s *DesktopShell) PresentWindow() {
-	s.host.PresentWindow()
+	s.opMu.Lock()
+	defer s.opMu.Unlock()
+
+	s.mu.Lock()
+	quitting := s.quitting
+	presence := s.presence
+	s.mu.Unlock()
+	if quitting || presence == PresenceUninitialized {
+		return
+	}
+	if presence == PresenceLightMode {
+		s.recreateWindowLocked()
+		s.syncTrayLocked(false)
+		return
+	}
+	s.presentVisibleLocked()
 }
 
-// MarkRuntimeReady 标记前端运行时就绪并冲刷冷启动期间缓冲的 Dock/URL 拖放事件。
-func (s *DesktopShell) MarkRuntimeReady() {
-	s.dockDrop.MarkReady()
+// EnterLightMode 销毁当前 WebView 窗口，仅保留后端服务与托盘。
+// 未开启「关闭时最小化到托盘」、尚未初始化、已处于轻量模式或正在退出时拒绝进入并返回 false。
+func (s *DesktopShell) EnterLightMode() bool {
+	s.opMu.Lock()
+	defer s.opMu.Unlock()
+
+	entered := s.enterLightModeLocked()
+	if entered {
+		s.syncTrayLocked(false)
+	}
+	return entered
 }
 
-// MarkWindowUnready 在轻量模式销毁 WebView 后退回缓冲态，等新窗口就绪再派发拖放事件。
-func (s *DesktopShell) MarkWindowUnready() {
-	s.dockDrop.ResetReady()
+// LeaveLightMode 从轻量模式重建窗口并置前，返回本次是否确实退出了轻量模式。
+// 非轻量模式下若已初始化且未退出，等价于将窗口置前恢复并返回 false。
+func (s *DesktopShell) LeaveLightMode() bool {
+	s.opMu.Lock()
+	defer s.opMu.Unlock()
+
+	s.mu.Lock()
+	quitting := s.quitting
+	presence := s.presence
+	s.mu.Unlock()
+	if quitting || presence == PresenceUninitialized {
+		return false
+	}
+	if presence == PresenceLightMode {
+		s.recreateWindowLocked()
+		s.syncTrayLocked(false)
+		return true
+	}
+	s.presentVisibleLocked()
+	return false
 }
 
-// ReinstallMenu 在新窗口创建后强制重装一次菜单：SyncMenu 的状态比对会认为菜单没变而跳过，
-// 但原生菜单条与 Windows 顶栏快照都挂在具体窗口上。
-func (s *DesktopShell) ReinstallMenu() {
-	s.menuInstallMu.Lock()
-	s.menuInstalled = false
-	s.menuInstallMu.Unlock()
-	s.SyncMenu()
+// ToggleLightMode 在正常模式与轻量模式之间切换，返回切换后是否处于轻量模式。
+// 无论切换是否被拒绝，均强制同步一次托盘以纠偏 OS 自动翻转的 Checkbox。
+func (s *DesktopShell) ToggleLightMode() bool {
+	s.opMu.Lock()
+	defer s.opMu.Unlock()
+
+	s.mu.Lock()
+	quitting := s.quitting
+	presence := s.presence
+	s.mu.Unlock()
+	if quitting || presence == PresenceUninitialized {
+		return false
+	}
+
+	if presence == PresenceLightMode {
+		s.recreateWindowLocked()
+		s.syncTrayLocked(true)
+		return false
+	}
+	entered := s.enterLightModeLocked()
+	s.syncTrayLocked(true)
+	return entered
 }
 
-// HandleOpenedFiles 处理经 Dock/系统打开传入的文件路径列表。
-func (s *DesktopShell) HandleOpenedFiles(paths []string) {
-	s.dockDrop.HandleOpenedFiles(paths)
+// SyncSettings 拉取最新已提交设置快照：关闭托盘开关时触发反孤儿恢复，随后同步系统托盘状态。
+func (s *DesktopShell) SyncSettings() {
+	s.opMu.Lock()
+	defer s.opMu.Unlock()
+
+	s.mu.Lock()
+	quitting := s.quitting
+	presence := s.presence
+	s.mu.Unlock()
+	if quitting {
+		return
+	}
+
+	if !s.state.MinimizeToTrayOnCloseEnabled() {
+		switch presence {
+		case PresenceLightMode:
+			s.recreateWindowLocked()
+		case PresenceHiddenToTray:
+			s.presentVisibleLocked()
+		}
+	}
+	s.syncTrayLocked(false)
 }
 
-// HandleLaunchedURL 处理经系统协议传入的启动 URL。
-func (s *DesktopShell) HandleLaunchedURL(raw string) {
-	s.dockDrop.HandleLaunchedURL(raw)
+// SyncTrayForce 绕过状态去重强制刷新系统托盘（供后台 ToggleMCP 完成后纠偏 OS 自动翻转的 Checkbox）。
+func (s *DesktopShell) SyncTrayForce() {
+	s.opMu.Lock()
+	defer s.opMu.Unlock()
+	s.syncTrayLocked(true)
+}
+
+// Quit 将桌面壳切换为严格吸收态 quitting，解绑当前窗口并触发宿主退出。重复调用幂等。
+func (s *DesktopShell) Quit() {
+	s.opMu.Lock()
+	defer s.opMu.Unlock()
+
+	s.mu.Lock()
+	if s.quitting {
+		s.mu.Unlock()
+		return
+	}
+	s.quitting = true
+	oldID := s.currentWindowID
+	s.currentWindowID = 0
+	s.dropReady = false
+	s.mu.Unlock()
+
+	s.host.DetachWindow(oldID)
+	s.host.QuitApp()
+}
+
+// MarkRuntimeReady 标记指定代际号窗口的前端运行时就绪，并一次性冲刷缓冲的 Dock/URL 拖放事件。
+// 旧窗口异步到达的 ready 事件直接忽略。
+func (s *DesktopShell) MarkRuntimeReady(windowID uint64) {
+	s.opMu.Lock()
+	defer s.opMu.Unlock()
+
+	s.mu.Lock()
+	if windowID == 0 || windowID != s.currentWindowID || s.quitting {
+		s.mu.Unlock()
+		return
+	}
+	s.dropReady = true
+	files := dedupeTrimmed(s.pendingFiles)
+	urls := dedupeTrimmed(s.pendingURLs)
+	s.pendingFiles = nil
+	s.pendingURLs = nil
+	s.mu.Unlock()
+
+	if len(files) > 0 {
+		s.host.EmitFiles(files)
+	}
+	if len(urls) > 0 {
+		s.host.EmitURLs(urls)
+	}
+	if len(files) > 0 || len(urls) > 0 {
+		s.presentVisibleLocked()
+	}
+}
+
+// DeliverOpenedItems 接收已解析的文件路径与 URL 列表：
+// - 轻量模式下入队并自动重建窗口，待新窗口 MarkRuntimeReady 后冲刷；
+// - 尚未就绪（冷启动或窗口重建中）时入队缓冲；
+// - 就绪态下立即去重派发并将窗口恢复至可见置前。
+func (s *DesktopShell) DeliverOpenedItems(files, urls []string) {
+	cleanFiles := dedupeTrimmed(files)
+	cleanURLs := dedupeTrimmed(urls)
+	if len(cleanFiles) == 0 && len(cleanURLs) == 0 {
+		return
+	}
+
+	s.opMu.Lock()
+	defer s.opMu.Unlock()
+
+	s.mu.Lock()
+	if s.quitting {
+		s.mu.Unlock()
+		return
+	}
+	if s.presence == PresenceLightMode {
+		s.pendingFiles = append(s.pendingFiles, cleanFiles...)
+		s.pendingURLs = append(s.pendingURLs, cleanURLs...)
+		s.mu.Unlock()
+
+		s.recreateWindowLocked()
+		s.syncTrayLocked(false)
+		return
+	}
+	if !s.dropReady {
+		s.pendingFiles = append(s.pendingFiles, cleanFiles...)
+		s.pendingURLs = append(s.pendingURLs, cleanURLs...)
+		s.mu.Unlock()
+		return
+	}
+	s.mu.Unlock()
+
+	if len(cleanFiles) > 0 {
+		s.host.EmitFiles(cleanFiles)
+	}
+	if len(cleanURLs) > 0 {
+		s.host.EmitURLs(cleanURLs)
+	}
+	s.presentVisibleLocked()
+}
+
+func (s *DesktopShell) isQuitting() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.quitting
+}
+
+func (s *DesktopShell) windowHooks(windowID uint64) WindowHooks {
+	return WindowHooks{
+		OnClosing: func(cancel func()) {
+			s.HandleWindowClosing(windowID, cancel)
+		},
+		OnRuntimeReady: func() {
+			s.MarkRuntimeReady(windowID)
+		},
+	}
+}
+
+func (s *DesktopShell) trayActions() TrayActions {
+	return TrayActions{
+		OnShow:            s.PresentWindow,
+		OnToggleLightMode: func() { s.ToggleLightMode() },
+		OnSyncTrayForce:   s.SyncTrayForce,
+		OnQuit:            s.Quit,
+	}
+}
+
+func (s *DesktopShell) enterLightModeLocked() bool {
+	s.mu.Lock()
+	canEnter := !s.quitting && s.currentWindowID != 0 && s.presence != PresenceLightMode && s.presence != PresenceUninitialized
+	s.mu.Unlock()
+	if !canEnter || !s.state.MinimizeToTrayOnCloseEnabled() {
+		return false
+	}
+
+	s.mu.Lock()
+	oldID := s.currentWindowID
+	s.currentWindowID = 0
+	s.presence = PresenceLightMode
+	s.dropReady = false
+	s.mu.Unlock()
+
+	s.host.DestroyWindow(oldID)
+	s.host.SetDockVisible(false)
+	return true
+}
+
+// recreateWindowLocked 是从轻量模式重建主窗口的单一内部原语：
+// 分配新代际号、重置就绪态、创建并展示窗口、恢复 Dock 并强制重装菜单。
+func (s *DesktopShell) recreateWindowLocked() {
+	s.mu.Lock()
+	s.nextWindowID++
+	id := s.nextWindowID
+	s.currentWindowID = id
+	s.presence = PresenceVisible
+	s.dropReady = false
+	s.mu.Unlock()
+
+	s.host.CreateWindow(id, s.windowHooks(id))
+	s.host.ShowWindow()
+	s.host.SetDockVisible(true)
+	s.syncMenuLocked(true)
+}
+
+func (s *DesktopShell) presentVisibleLocked() {
+	s.mu.Lock()
+	prev := s.presence
+	s.presence = PresenceVisible
+	s.mu.Unlock()
+
+	s.host.ShowWindow()
+	if prev == PresenceHiddenToTray || prev == PresenceLightMode {
+		s.host.SetDockVisible(true)
+	}
+}
+
+func (s *DesktopShell) syncTrayLocked(force bool) {
+	s.mu.Lock()
+	quitting := s.quitting
+	light := s.presence == PresenceLightMode
+	s.mu.Unlock()
+	if quitting {
+		return
+	}
+
+	next := TrayState{
+		Enabled:    s.state.MinimizeToTrayOnCloseEnabled(),
+		LightMode:  light,
+		MCPEnabled: s.state.MCPEnabled(),
+		Locale:     s.state.Locale(),
+	}
+	if !force && s.traySynced && s.lastTrayState == next {
+		return
+	}
+	s.host.SyncTray(next, s.trayActions())
+	s.lastTrayState = next
+	s.traySynced = true
 }

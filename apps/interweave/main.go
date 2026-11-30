@@ -295,7 +295,7 @@ func run() error {
 
 	coreLib := rt.Core()
 	// 批量进度的事件出口按「当前窗口」解析；窗口控制器在 app.Run 前才创建，用原子指针晚绑定。
-	var windowController atomic.Pointer[mainWindowController]
+	var windowController atomic.Pointer[windowSlot]
 
 	osService := nativeService.NewOSService(
 		nativeService.WithStreamFetcher(fetcher.GetStream),
@@ -425,10 +425,37 @@ func run() error {
 		Linux:   linuxOptions(),
 	})
 
-	windows := newMainWindowController(app, mainWindowOptions())
+	windows := newWindowSlot(app, mainWindowOptions())
 	windowController.Store(windows)
-	quitApp := func() { dockPresence.quitAfterDrain(app.Quit) }
-	host := &wailsDesktopHost{app: app, windows: windows, osService: osService, locale: settingsService.ResolvedLocale, presence: dockPresence, quit: quitApp}
+	drainAndQuit := func() { dockPresence.quitAfterDrain(app.Quit) }
+	tray := newWailsTrayAdapter(app, func() {
+		next := !settingsService.CurrentSettings().MCPEnabled
+		if _, err := settingsService.UpdateSettings(context.Background(), settings.SettingsPatch{
+			MCPEnabled: &next,
+		}); err != nil {
+			log.Printf("interweave: failed to toggle MCP from tray: %v", err)
+		}
+	})
+	host := &wailsDesktopHost{
+		app:       app,
+		windows:   windows,
+		tray:      tray,
+		osService: osService,
+		locale:    settingsService.ResolvedLocale,
+		presence:  dockPresence,
+		quit:      drainAndQuit,
+	}
+
+	// 所有应用级退出入口统一路由到 desktopShell.Quit()，保证退出排空期进入严格吸收态，
+	// 避免退出流程被最小化到托盘拦截或在排空窗口期内复活新窗口。
+	var requestQuit atomic.Pointer[func()]
+	requestAppQuit := func() {
+		if fn := requestQuit.Load(); fn != nil && *fn != nil {
+			(*fn)()
+			return
+		}
+		drainAndQuit()
+	}
 
 	updaterCacheDir, err := updater.DefaultCacheDir()
 	if err != nil {
@@ -449,7 +476,7 @@ func run() error {
 		UI:           updater.NewPlatformUI(),
 		Installer:    updater.NewPlatformInstaller(),
 		OpenExternal: osService.OpenExternal,
-		QuitApp:      quitApp,
+		QuitApp:      requestAppQuit,
 		Locale:       settingsService.ResolvedLocale,
 	})
 	go updaterCtrl.CleanupStaleCache()
@@ -464,86 +491,15 @@ func run() error {
 			CheckForUpdates: updaterCtrl.TriggerCheck,
 		},
 	)
-	presentExisting := desktopShell.PresentWindow
+	quitViaShell := func() { application.InvokeAsync(desktopShell.Quit) }
+	requestQuit.Store(&quitViaShell)
+	presentExisting := func() { application.InvokeAsync(desktopShell.PresentWindow) }
 	onSecondInstance.Store(&presentExisting)
 
-	// 轻量模式销毁 WebView 时绕过「最小化到托盘 / 退出」；其余关闭照旧交给 shell。
-	// 用户关闭事件由 Wails 在 goroutine 里派发，设置读取必须与设置变更的补偿逻辑同在 main
-	// queue：否则「读到开启托盘 → 设置关掉并销毁托盘 → 再隐藏窗口」会留下无窗口无入口状态。
-	windows.onClosing = func(event *application.WindowEvent) {
-		application.InvokeSync(func() { desktopShell.HandleWindowClosing(event.Cancel) })
-	}
-	windows.addStateListener(func(light bool) {
-		if light {
-			// 轻量模式同样没有窗口：缓冲无窗口期间到达的 Dock/URL 事件，并隐藏 Dock 图标，
-			// 只保留菜单栏托盘作为恢复入口。此时不算「藏进托盘」，关掉托盘不会靠这里恢复。
-			host.hiddenToTray.Store(false)
-			desktopShell.MarkWindowUnready()
-			dockPresence.hide()
-			return
-		}
-		dockPresence.show()
-	})
-	windows.onCreated = func(window *application.WebviewWindow) {
-		// 轻量模式快速往返时旧窗口的 ready 事件仍可能异步到达；只有当前窗口才有资格
-		// 把缓冲的 Dock/URL 拖放冲刷到前端，否则会在新 WebView 监听前把事件丢掉。
-		desktopShell.MarkWindowUnready()
-		window.OnWindowEvent(events.Common.WindowFilesDropped, func(event *application.WindowEvent) {
-			window.EmitEvent(libraryService.FileDropEventName, event.Context().DroppedFiles())
-		})
-		window.OnWindowEvent(events.Common.WindowShow, func(_ *application.WindowEvent) {
-			window.SetMinSize(minWindowWidth, minWindowHeight)
-		})
-		if runtime.GOOS == "darwin" {
-			// Wails v3.1.0 进入全屏前会把 NSWindow minSize 清零，退出全屏后未恢复；
-			// 在退出全屏时显式补回最小窗口尺寸限制。
-			window.OnWindowEvent(events.Mac.WindowDidExitFullScreen, func(_ *application.WindowEvent) {
-				window.SetMinSize(minWindowWidth, minWindowHeight)
-			})
-		}
-		window.OnWindowEvent(events.Common.WindowRuntimeReady, func(_ *application.WindowEvent) {
-			if windows.Window() != window {
-				return
-			}
-			window.SetMinSize(minWindowWidth, minWindowHeight)
-			desktopShell.MarkRuntimeReady()
-		})
-		// 原生菜单条与 Windows 顶栏快照都挂在具体窗口上，重建后必须重新安装。
-		desktopShell.ReinstallMenu()
-	}
-	windows.Create()
-
-	// Wails v3.1.0 中 SystemTray.New/SetIcon/SetTooltip/SetMenu 内部均已走 runOrDeferToAppRun
-	// 或 InvokeSync 跨线程安全执行；唯独 SystemTray.Destroy() 直接调 impl.destroy() 未包装
-	// InvokeSync，因此销毁路径显式经 application.InvokeSync 切回主线程。
-	// 运行期由 OnChange 经 application.InvokeAsync 派发到主线程串行执行 Sync，
-	// 避免后台线程持有 trayController.mu 等待主线程而主线程反向等待同一把锁的死锁。
-	trayController := newSystemTrayController(
-		settingsService.MinimizeToTrayOnCloseEnabled,
-		func() trayHandle {
-			return setupSystemTray(
-				app,
-				windows,
-				settingsService.ResolvedLocale,
-				func() bool { return settingsService.CurrentSettings().MCPEnabled },
-				func() {
-					next := !settingsService.CurrentSettings().MCPEnabled
-					if _, err := settingsService.UpdateSettings(context.Background(), settings.SettingsPatch{
-						MCPEnabled: &next,
-					}); err != nil {
-						log.Printf("interweave: failed to toggle MCP from tray: %v", err)
-					}
-				},
-				desktopShell.PresentWindow,
-				quitApp,
-			)
-		},
-		func(handle trayHandle) { application.InvokeSync(handle.Destroy) },
-	)
-	trayController.Sync()
+	desktopShell.Init()
 
 	app.Event.OnApplicationEvent(events.Mac.ApplicationShouldHandleReopen, func(_ *application.ApplicationEvent) {
-		desktopShell.PresentWindow()
+		application.InvokeAsync(desktopShell.PresentWindow)
 	})
 	// pending 预览的 LRU 驱逐只发生在后端，前端无从感知；被淘汰的 token 必须显式推给
 	// 窗口，否则预览 404 与「文件消失」在前端不可区分。
@@ -564,7 +520,7 @@ func run() error {
 		}
 		dispatchMenuRole(role, menuRoleActions{
 			showAbout: app.Menu.ShowAbout,
-			quit:      quitApp,
+			quit:      requestAppQuit,
 			minimise: func() {
 				if window := windows.Window(); window != nil {
 					window.Minimise()
@@ -578,7 +534,6 @@ func run() error {
 		})
 	})
 
-	desktopShell.SyncMenu()
 	lastMenuLocale := settingsService.ResolvedLocale()
 	lastLocalePref := initialSettings.Locale
 	settingsService.OnChange(func(next settings.Settings) {
@@ -586,29 +541,21 @@ func run() error {
 			mcpServer.Reconcile(next.MCPEnabled, next.MCPPort)
 		}
 		application.InvokeAsync(func() {
-			trayController.Sync()
-			trayController.SyncMCPChecked(settingsService.CurrentSettings().MCPEnabled)
 			if next.Locale != lastLocalePref {
 				lastLocalePref = next.Locale
 				i18n.SyncPlatformAppLocale(i18n.Preference(next.Locale))
 			}
+			desktopShell.SyncSettings()
 			currentLocale := settingsService.ResolvedLocale()
 			if currentLocale != lastMenuLocale {
 				lastMenuLocale = currentLocale
-				trayController.RefreshLocale(currentLocale)
 				desktopShell.ReinstallMenu()
-			}
-			// 无窗口状态都靠托盘恢复；用户关掉托盘开关时不能再留一个无入口的空壳。
-			if !settingsService.MinimizeToTrayOnCloseEnabled() {
-				if windows.IsLightMode() {
-					windows.LeaveLightMode()
-				} else if host.hiddenByTray() {
-					desktopShell.PresentWindow()
-				}
 			}
 		})
 	})
-	menuService.SetChangeHandler(func() { desktopShell.SyncMenu() })
+	menuService.SetChangeHandler(func() {
+		application.InvokeAsync(func() { desktopShell.SyncMenu() })
+	})
 	settingsService.SetEmitter(func(snapshot settings.Snapshot) {
 		emitToCurrentWindow(windows, settings.SettingsChangedEventName, snapshot)
 	})
@@ -620,17 +567,20 @@ func run() error {
 				files = []string{filename}
 			}
 		}
-		if len(files) > 0 && windows.IsLightMode() {
-			// 轻量模式下先重建窗口，让 dock 事件有接收方；runtime 就绪后再冲刷缓冲。
-			desktopShell.PresentWindow()
+		parsedFiles, parsedURLs := shell.ParseOpenedPaths(files)
+		if len(parsedFiles) == 0 && len(parsedURLs) == 0 {
+			return
 		}
-		desktopShell.HandleOpenedFiles(files)
+		application.InvokeAsync(func() {
+			desktopShell.DeliverOpenedItems(parsedFiles, parsedURLs)
+		})
 	})
 	app.Event.OnApplicationEvent(events.Common.ApplicationLaunchedWithUrl, func(event *application.ApplicationEvent) {
-		if windows.IsLightMode() {
-			desktopShell.PresentWindow()
+		if parsed, ok := shell.NormalizeHTTPURL(event.Context().URL()); ok {
+			application.InvokeAsync(func() {
+				desktopShell.DeliverOpenedItems(nil, []string{parsed})
+			})
 		}
-		desktopShell.HandleLaunchedURL(event.Context().URL())
 	})
 
 	// 资源库后台管线不注册为 Wails Service（ADR-0008 §2 的暴露面 allowlist）：

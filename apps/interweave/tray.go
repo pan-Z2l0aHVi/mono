@@ -3,11 +3,11 @@ package main
 import (
 	_ "embed"
 	"runtime"
-	"sync"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/i18n"
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/internal/shell"
 )
 
 // 图标按平台语义分别嵌入：
@@ -109,213 +109,112 @@ func buildTrayMenu(
 	}
 }
 
-// trayHandle 抽象系统托盘的销毁、语言热更新与 MCP 勾选同步能力，便于在单测中验证开关切换与重建时序。
-type trayHandle interface {
-	Destroy()
-	RefreshLocale(locale i18n.Locale)
-	SyncMCPChecked(enabled bool)
+// wailsTrayAdapter 是系统托盘在 Wails 宿主的纯物化适配器。
+// 托盘是否应该存在、何时去重以及反孤儿恢复全部由 internal/shell.DesktopShell 决策；
+// 本适配器假定 Sync 在启动主协程（app.Run 前）或 Wails main queue 调用，内部不嵌套 InvokeSync。
+type wailsTrayAdapter struct {
+	app         *application.App
+	onToggleMCP func()
+
+	tray          *application.SystemTray
+	menu          *application.Menu
+	lightModeItem *application.MenuItem
+	mcpItem       *application.MenuItem
+	locale        string
 }
 
-// managedSystemTray 在托盘销毁时一并注销轻量模式监听，并支持在语言切换或 MCP 状态变更时原地同步菜单。
-type managedSystemTray struct {
-	tray           *application.SystemTray
-	dispose        func()
-	refreshLocale  func(locale i18n.Locale)
-	syncMCPChecked func(enabled bool)
-}
-
-func (t *managedSystemTray) Destroy() {
-	if t.dispose != nil {
-		dispose := t.dispose
-		t.dispose = nil
-		dispose()
-	}
-	t.tray.Destroy()
-}
-
-func (t *managedSystemTray) RefreshLocale(locale i18n.Locale) {
-	if t.refreshLocale != nil {
-		t.refreshLocale(locale)
+func newWailsTrayAdapter(app *application.App, onToggleMCP func()) *wailsTrayAdapter {
+	return &wailsTrayAdapter{
+		app:         app,
+		onToggleMCP: onToggleMCP,
 	}
 }
 
-func (t *managedSystemTray) SyncMCPChecked(enabled bool) {
-	if t.syncMCPChecked != nil {
-		t.syncMCPChecked(enabled)
+// Sync 按 DesktopShell 下发的权威状态幂等创建、销毁或原地刷新托盘菜单。
+// 当托盘已存在且 Locale 未变时不做二次去重，始终执行 SetChecked + menu.Update()，
+// 确保 OS 自动翻转的 Checkbox 在操作被拒或持久化失败时能够立即纠回真实态。
+func (a *wailsTrayAdapter) Sync(state shell.TrayState, actions shell.TrayActions) {
+	if a == nil || a.app == nil {
+		return
 	}
-}
-
-// systemTrayController 保证系统托盘的展示状态与「关闭时最小化到托盘」设置严格同步：
-// 每次 Sync 在锁内读取当前已提交的开关真值（避免并发保存时旧快照覆盖新状态）：
-// 开启且尚未创建时按需创建，关闭且已存在时立即移除，重复同步保持幂等。
-type systemTrayController struct {
-	mu      sync.Mutex
-	enabled func() bool
-	create  func() trayHandle
-	destroy func(trayHandle)
-	current trayHandle
-}
-
-func newSystemTrayController(enabled func() bool, create func() trayHandle, destroy func(trayHandle)) *systemTrayController {
-	return &systemTrayController{
-		enabled: enabled,
-		create:  create,
-		destroy: destroy,
-	}
-}
-
-func (c *systemTrayController) Sync() {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-
-	if c.enabled != nil && c.enabled() {
-		if c.current != nil || c.create == nil {
-			return
+	if !state.Enabled {
+		if a.tray != nil {
+			a.tray.Destroy()
+			a.tray = nil
+			a.menu = nil
+			a.lightModeItem = nil
+			a.mcpItem = nil
+			a.locale = ""
 		}
-		c.current = c.create()
 		return
 	}
 
-	if c.current == nil {
+	if a.tray == nil {
+		tray := a.app.SystemTray.New()
+		applyTrayIcons(tray, runtime.GOOS)
+		tray.SetTooltip("Interweave")
+		tray.OnClick(func() {
+			if actions.OnShow != nil {
+				application.InvokeAsync(actions.OnShow)
+			}
+		})
+		a.tray = tray
+		a.installMenu(state, actions)
 		return
 	}
-	handle := c.current
-	c.current = nil
-	if c.destroy != nil {
-		c.destroy(handle)
-	} else {
-		handle.Destroy()
+
+	if a.locale != state.Locale {
+		a.installMenu(state, actions)
+		return
+	}
+
+	if a.lightModeItem != nil {
+		a.lightModeItem.SetChecked(state.LightMode)
+	}
+	if a.mcpItem != nil {
+		a.mcpItem.SetChecked(state.MCPEnabled)
+	}
+	if a.menu != nil {
+		a.menu.Update()
 	}
 }
 
-func (c *systemTrayController) RefreshLocale(locale i18n.Locale) {
-	c.mu.Lock()
-	handle := c.current
-	c.mu.Unlock()
-	if handle != nil {
-		handle.RefreshLocale(locale)
-	}
-}
-
-func (c *systemTrayController) SyncMCPChecked(enabled bool) {
-	c.mu.Lock()
-	handle := c.current
-	c.mu.Unlock()
-	if handle != nil {
-		handle.SyncMCPChecked(enabled)
-	}
-}
-
-// setupSystemTray 创建并配置系统托盘图标、菜单与点击交互。
-// present 由宿主提供，确保从托盘恢复窗口时也同步 Dock 可见性；quit 负责排空 Dock 后退出。
-func setupSystemTray(
-	app *application.App,
-	windows *mainWindowController,
-	localeProvider func() i18n.Locale,
-	mcpEnabledProvider func() bool,
-	onToggleMCP func(),
-	present func(),
-	quit func(),
-) trayHandle {
-	if present == nil {
-		present = windows.Present
-	}
-	if quit == nil {
-		quit = app.Quit
-	}
-	currentLocale := func() i18n.Locale {
-		if localeProvider != nil {
-			return localeProvider()
-		}
-		return i18n.ZhCN
-	}
-	currentMCPEnabled := func() bool {
-		if mcpEnabledProvider != nil {
-			return mcpEnabledProvider()
-		}
-		return false
-	}
-	tray := app.SystemTray.New()
-	applyTrayIcons(tray, runtime.GOOS)
-	tray.SetTooltip("Interweave")
-
-	var (
-		mu            sync.Mutex
-		menu          *application.Menu
-		lightModeItem *application.MenuItem
-		mcpItem       *application.MenuItem
-	)
-	syncLightModeChecked := func() {
-		application.InvokeSync(func() {
-			mu.Lock()
-			item := lightModeItem
-			m := menu
-			mu.Unlock()
-			if item != nil {
-				item.SetChecked(windows.IsLightMode())
+func (a *wailsTrayAdapter) installMenu(state shell.TrayState, actions shell.TrayActions) {
+	items := buildTrayMenu(
+		i18n.Locale(state.Locale),
+		state.LightMode,
+		state.MCPEnabled,
+		func() {
+			if actions.OnShow != nil {
+				application.InvokeAsync(actions.OnShow)
 			}
-			if m != nil {
-				m.Update()
+		},
+		func() {
+			if actions.OnToggleLightMode != nil {
+				application.InvokeAsync(actions.OnToggleLightMode)
 			}
-		})
-	}
-	syncMCPChecked := func(enabled bool) {
-		application.InvokeSync(func() {
-			mu.Lock()
-			item := mcpItem
-			m := menu
-			mu.Unlock()
-			if item != nil {
-				item.SetChecked(enabled)
-			}
-			if m != nil {
-				m.Update()
-			}
-		})
-	}
-	installMenu := func(locale i18n.Locale) {
-		items := buildTrayMenu(
-			locale,
-			windows.IsLightMode(),
-			currentMCPEnabled(),
-			present,
-			func() {
-				// Checkbox 会在回调前自动翻转，最终状态仍以 controller 为准。
-				windows.ToggleLightMode()
-				syncLightModeChecked()
-			},
-			func() {
-				// Checkbox 会在回调前自动翻转，最终状态仍以持久化设置为准。
-				if onToggleMCP != nil {
-					onToggleMCP()
+		},
+		func() {
+			// MCP 开关涉及配置落盘与 HTTP 服务启停，必须在后台 goroutine 执行，
+			// 完成后再异步切回 main queue 强制纠偏 Checkbox 勾选态。
+			go func() {
+				if a.onToggleMCP != nil {
+					a.onToggleMCP()
 				}
-				syncMCPChecked(currentMCPEnabled())
-			},
-			quit,
-		)
-		mu.Lock()
-		menu = items.menu
-		lightModeItem = items.lightModeItem
-		mcpItem = items.mcpItem
-		mu.Unlock()
-		tray.SetMenu(items.menu)
-	}
-
-	installMenu(currentLocale())
-	disposeState := windows.addStateListener(func(bool) { syncLightModeChecked() })
-	tray.OnClick(present)
-	return &managedSystemTray{
-		tray: tray,
-		dispose: func() {
-			if disposeState != nil {
-				disposeState()
+				if actions.OnSyncTrayForce != nil {
+					application.InvokeAsync(actions.OnSyncTrayForce)
+				}
+			}()
+		},
+		func() {
+			if actions.OnQuit != nil {
+				application.InvokeAsync(actions.OnQuit)
 			}
 		},
-		refreshLocale: func(locale i18n.Locale) {
-			application.InvokeSync(func() {
-				installMenu(locale)
-			})
-		},
-		syncMCPChecked: syncMCPChecked,
-	}
+	)
+	a.menu = items.menu
+	a.lightModeItem = items.lightModeItem
+	a.mcpItem = items.mcpItem
+	a.locale = state.Locale
+	a.tray.SetMenu(items.menu)
 }

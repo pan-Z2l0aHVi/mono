@@ -5,7 +5,6 @@ package main
 import (
 	"context"
 	"runtime"
-	"sync/atomic"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -18,22 +17,19 @@ import (
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/internal/shell"
 )
 
-// wailsDesktopHost 是 internal/shell.DesktopHost 在 Wails 宿主的极简适配器：
-// 只做窗口动作、事件发射与原生菜单物化转发，不包含状态与业务编排。
-// 窗口经 mainWindowController 间接取得：轻量模式下 WebView 被销毁，所有窗口动作都要无操作。
+// wailsDesktopHost 是 internal/shell.DesktopHost 在 Wails 宿主的纯无状态适配器：
+// 只做窗口生命周期、托盘/Dock 与原生菜单物化转发，不包含存在态与业务编排。
+// WindowLifecycleHost / TrayHost / MenuHost.InstallMenu 均假定在启动主协程或 Wails main queue 调用。
 type wailsDesktopHost struct {
 	app       *application.App
-	windows   *mainWindowController
+	windows   *windowSlot
+	tray      *wailsTrayAdapter
 	osService *nativeService.OSService
 	locale    func() i18n.Locale
 	// quit 由宿主注入，退出前先排空 Dock 调用；缺省时保持直接退出。
 	quit func()
-	// presence 只在 macOS 上切换 Dock 可见性：隐藏窗口进托盘时隐藏 Dock，
-	// 从托盘/Dock 恢复窗口时再显示，避免只剩菜单栏托盘后无处点击 Dock。
+	// presence 只在 macOS 上异步切换 Dock 可见性（通过 serialDispatcher 避开主线程 dispatch_sync 死锁）。
 	presence *platformDockPresence
-	// hiddenToTray 标记窗口是「关闭时最小化到托盘」藏起来的，不是用户主动最小化。
-	// 关闭该设置时只有这类窗口需要主动恢复，否则没有窗口、托盘和 Dock 三个入口。
-	hiddenToTray atomic.Bool
 }
 
 var _ shell.DesktopHost = (*wailsDesktopHost)(nil)
@@ -84,27 +80,51 @@ func (h *wailsDesktopHost) UnMaximise() {
 	}
 }
 
-func (h *wailsDesktopHost) PresentWindow() {
-	// 窗口状态、隐藏标记与 Dock 提交必须在同一条 main queue 转换里，否则关闭 goroutine
-	// 与托盘恢复会交错提交 show/hide，最终窗口可见但 Dock 已隐藏（或相反）。
-	application.InvokeSync(func() {
-		h.windows.Present()
-		h.presence.show()
-		h.hiddenToTray.Store(false)
-	})
+func (h *wailsDesktopHost) CreateWindow(windowID uint64, hooks shell.WindowHooks) {
+	if h.windows != nil {
+		h.windows.Create(windowID, hooks)
+	}
 }
 
-// hiddenByTray 仅供设置变更时判断是否需要把藏进托盘的窗口拉回来。
-func (h *wailsDesktopHost) hiddenByTray() bool { return h.hiddenToTray.Load() }
+func (h *wailsDesktopHost) ShowWindow() {
+	if h.windows != nil {
+		h.windows.Show()
+	}
+}
 
 func (h *wailsDesktopHost) HideWindow() {
-	application.InvokeSync(func() {
-		if window := h.currentWindow(); window != nil {
-			window.Hide()
-			h.hiddenToTray.Store(true)
-			h.presence.hide()
-		}
-	})
+	if h.windows != nil {
+		h.windows.Hide()
+	}
+}
+
+func (h *wailsDesktopHost) DestroyWindow(windowID uint64) {
+	if h.windows != nil {
+		h.windows.Destroy(windowID)
+	}
+}
+
+func (h *wailsDesktopHost) DetachWindow(windowID uint64) {
+	if h.windows != nil {
+		h.windows.Detach(windowID)
+	}
+}
+
+func (h *wailsDesktopHost) SetDockVisible(visible bool) {
+	if h.presence == nil {
+		return
+	}
+	if visible {
+		h.presence.show()
+		return
+	}
+	h.presence.hide()
+}
+
+func (h *wailsDesktopHost) SyncTray(state shell.TrayState, actions shell.TrayActions) {
+	if h.tray != nil {
+		h.tray.Sync(state, actions)
+	}
 }
 
 func (h *wailsDesktopHost) QuitApp() {
@@ -188,6 +208,14 @@ var _ shell.StateSource = (*wailsShellState)(nil)
 
 func (s *wailsShellState) MinimizeToTrayOnCloseEnabled() bool {
 	return s.settings.MinimizeToTrayOnCloseEnabled()
+}
+
+func (s *wailsShellState) MCPEnabled() bool {
+	return s.settings.CurrentSettings().MCPEnabled
+}
+
+func (s *wailsShellState) Locale() string {
+	return string(s.settings.ResolvedLocale())
 }
 
 func (s *wailsShellState) DisabledCommands() []menucontract.Command {
