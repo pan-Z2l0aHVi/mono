@@ -2,121 +2,143 @@ package menu
 
 import (
 	"context"
+	"reflect"
+	"sync"
 	"testing"
 )
 
-// 上报禁用集合会触发菜单重建，所以「集合没变就不重建」是承重的行为：
-// 路由与历史栈变化时前端可能频繁上报，重建在 Windows 上是一次 SetMenu + DrawMenuBar。
-func TestReportDisabledCommandsRebuildsOnlyWhenTheSetChanges(t *testing.T) {
-	service := NewService()
-	calls := 0
-	service.SetChangeHandler(func() { calls++ })
-
-	service.ReportDisabledCommands(context.Background(), []Command{CommandFocusSearch, CommandNavigateBack})
-	if calls != 1 {
-		t.Fatalf("expected one rebuild after the first report, got %d", calls)
-	}
-
-	// 同一集合换个顺序：内容没变，不是新状态。
-	service.ReportDisabledCommands(context.Background(), []Command{CommandNavigateBack, CommandFocusSearch})
-	if calls != 1 {
-		t.Fatalf("expected a reordered report to skip the rebuild, got %d calls", calls)
-	}
-
-	service.ReportDisabledCommands(context.Background(), []Command{CommandFocusSearch})
-	if calls != 2 {
-		t.Fatalf("expected a changed set to rebuild, got %d calls", calls)
-	}
-
-	service.ReportDisabledCommands(context.Background(), nil)
-	if calls != 3 {
-		t.Fatalf("expected an empty report to rebuild, got %d calls", calls)
-	}
+type stubMenuController struct {
+	mu       sync.Mutex
+	snapshot []MenuItem
+	invoked  []string
+	reported [][]Command
 }
 
-func TestReportDisabledCommandsIgnoresUnknownCommands(t *testing.T) {
-	service := NewService()
-	service.ReportDisabledCommands(context.Background(), []Command{"not-a-command", CommandToggleFilterBar})
-
-	disabled := service.DisabledCommands()
-	if len(disabled) != 1 || disabled[0] != CommandToggleFilterBar {
-		t.Fatalf("expected only the known command to be stored, got %v", disabled)
-	}
-	if service.IsDisabled("not-a-command") {
-		t.Fatal("expected an unknown command to stay out of the disabled set")
-	}
+func (c *stubMenuController) MenuSnapshot() []MenuItem {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.snapshot
 }
 
-// 取消的请求不落状态也不触发重建：请求方已经走了，这次上报没有意义。
-func TestReportDisabledCommandsHonoursCancellation(t *testing.T) {
-	service := NewService()
-	calls := 0
-	service.SetChangeHandler(func() { calls++ })
-
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	service.ReportDisabledCommands(ctx, []Command{CommandFocusSearch})
-
-	if calls != 0 {
-		t.Fatalf("expected no rebuild for a cancelled report, got %d", calls)
-	}
-	if service.IsDisabled(CommandFocusSearch) {
-		t.Fatal("expected a cancelled report to leave the state untouched")
-	}
+func (c *stubMenuController) InvokeMenuItem(command Command, role string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.invoked = append(c.invoked, string(command)+"|"+role)
 }
 
-// 重建触发器读的是同一把锁保护的状态；持锁回调会在这里直接死锁。
-func TestChangeHandlerCanReadStateBack(t *testing.T) {
-	service := NewService()
-	service.SetChangeHandler(func() {
-		if !service.IsDisabled(CommandNavigateForward) {
-			t.Errorf("expected the handler to observe the committed set")
-		}
-	})
-	service.ReportDisabledCommands(context.Background(), []Command{CommandNavigateForward})
+func (c *stubMenuController) ReportDisabledCommands(disabled []Command) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.reported = append(c.reported, append([]Command(nil), disabled...))
 }
 
-func TestDisabledCommandsReturnsACopy(t *testing.T) {
+func TestGetMenuReturnsNonNilEmptySliceWhenUnboundCancelledOrNilSnapshot(t *testing.T) {
 	service := NewService()
-	service.ReportDisabledCommands(context.Background(), []Command{CommandFocusSearch})
 
-	first := service.DisabledCommands()
-	first[0] = CommandNavigateBack
-
-	if !service.IsDisabled(CommandFocusSearch) {
-		t.Fatal("expected the service state to survive a mutation of the returned slice")
+	if got := service.GetMenu(context.Background()); got == nil || len(got) != 0 {
+		t.Fatalf("expected non-nil empty slice when unbound, got %#v", got)
 	}
-}
-
-func TestGetMenuReturnsSnapshotFromProvider(t *testing.T) {
-	service := NewService()
-	if got := service.GetMenu(context.Background()); len(got) != 0 {
-		t.Fatalf("expected empty menu when no provider registered, got %#v", got)
+	if got := service.GetMenu(nil); got == nil || len(got) != 0 {
+		t.Fatalf("expected non-nil empty slice with nil ctx when unbound, got %#v", got)
 	}
 
-	service.SetTreeProvider(func() []MenuItem {
-		return []MenuItem{{Label: "文件", Children: []MenuItem{{Label: "导入资源", Command: CommandAddResource}}}}
-	})
+	ctrl := &stubMenuController{snapshot: nil}
+	service.Bind(ctrl)
+	if got := service.GetMenu(context.Background()); got == nil || len(got) != 0 {
+		t.Fatalf("expected non-nil empty slice when controller returns nil, got %#v", got)
+	}
+
+	ctrl.snapshot = []MenuItem{{Label: "文件", Children: []MenuItem{{Label: "导入资源", Command: CommandAddResource}}}}
 	got := service.GetMenu(context.Background())
 	if len(got) != 1 || got[0].Label != "文件" || len(got[0].Children) != 1 {
 		t.Fatalf("unexpected menu snapshot: %#v", got)
 	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if cancelled := service.GetMenu(ctx); cancelled == nil || len(cancelled) != 0 {
+		t.Fatalf("expected non-nil empty slice for cancelled ctx, got %#v", cancelled)
+	}
 }
 
-func TestInvokeMenuItemRespectsDisabledAndForwardsRole(t *testing.T) {
+func TestInvokeMenuItemValidatesCommandBlocksFallthroughAndHonoursContext(t *testing.T) {
 	service := NewService()
-	var invoked []string
-	service.SetInvokeHandler(func(command Command, role string) {
-		invoked = append(invoked, string(command)+"|"+role)
-	})
-	service.ReportDisabledCommands(context.Background(), []Command{CommandNavigateBack})
+	// 未绑定时安全 no-op。
+	service.InvokeMenuItem(context.Background(), CommandOpenSettings, "")
+	service.InvokeMenuItem(nil, "", RoleAbout)
 
-	service.InvokeMenuItem(context.Background(), CommandNavigateBack, "")
-	service.InvokeMenuItem(context.Background(), Command("unknown-command"), "")
+	ctrl := &stubMenuController{}
+	service.Bind(ctrl)
+
+	// 未知 command 即使附带合法 role 也必须直接拦截，绝不穿透到 role 分支。
+	service.InvokeMenuItem(context.Background(), Command("unknown-command"), RoleQuit)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	service.InvokeMenuItem(ctx, CommandOpenSettings, "")
+	service.InvokeMenuItem(ctx, "", RoleQuit)
+
 	service.InvokeMenuItem(context.Background(), CommandOpenSettings, "")
 	service.InvokeMenuItem(context.Background(), "", RoleAbout)
 
-	if len(invoked) != 2 || invoked[0] != "open-settings|" || invoked[1] != "|about" {
-		t.Fatalf("unexpected invocations: %#v", invoked)
+	want := []string{"open-settings|", "|about"}
+	if !reflect.DeepEqual(ctrl.invoked, want) {
+		t.Fatalf("expected %v, got %v", want, ctrl.invoked)
 	}
+}
+
+func TestReportDisabledCommandsFiltersUnknownWithoutMutatingInputAndHonoursContext(t *testing.T) {
+	service := NewService()
+	// 未绑定时安全 no-op。
+	service.ReportDisabledCommands(context.Background(), []Command{CommandFocusSearch})
+
+	ctrl := &stubMenuController{}
+	service.Bind(ctrl)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	service.ReportDisabledCommands(ctx, []Command{CommandFocusSearch})
+	if len(ctrl.reported) != 0 {
+		t.Fatalf("expected cancelled report to be ignored, got %v", ctrl.reported)
+	}
+
+	input := []Command{"not-a-command", CommandToggleFilterBar, "also-unknown", CommandNavigateBack}
+	inputSnapshot := append([]Command(nil), input...)
+	service.ReportDisabledCommands(context.Background(), input)
+
+	if !reflect.DeepEqual(input, inputSnapshot) {
+		t.Fatalf("expected caller slice to remain untouched: got %v, want %v", input, inputSnapshot)
+	}
+	want := [][]Command{{CommandToggleFilterBar, CommandNavigateBack}}
+	if !reflect.DeepEqual(ctrl.reported, want) {
+		t.Fatalf("expected filtered commands %v, got %v", want, ctrl.reported)
+	}
+}
+
+func TestServiceConcurrentBindAndRPC(t *testing.T) {
+	service := NewService()
+	ctrlA := &stubMenuController{snapshot: []MenuItem{{Label: "A"}}}
+	ctrlB := &stubMenuController{snapshot: []MenuItem{{Label: "B"}}}
+
+	var wg sync.WaitGroup
+	for i := 0; i < 4; i++ {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			for j := 0; j < 50; j++ {
+				switch (idx + j) % 4 {
+				case 0:
+					service.Bind(ctrlA)
+				case 1:
+					service.Bind(ctrlB)
+				case 2:
+					_ = service.GetMenu(context.Background())
+				case 3:
+					service.ReportDisabledCommands(context.Background(), []Command{CommandFocusSearch})
+					service.InvokeMenuItem(context.Background(), CommandOpenSettings, "")
+				}
+			}
+		}(i)
+	}
+	wg.Wait()
 }

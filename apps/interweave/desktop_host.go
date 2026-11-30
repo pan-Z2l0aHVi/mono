@@ -18,14 +18,16 @@ import (
 )
 
 // wailsDesktopHost 是 internal/shell.DesktopHost 在 Wails 宿主的纯无状态适配器：
-// 只做窗口生命周期、托盘/Dock 与原生菜单物化转发，不包含存在态与业务编排。
-// WindowLifecycleHost / TrayHost / MenuHost.InstallMenu 均假定在启动主协程或 Wails main queue 调用。
+// 只做窗口生命周期、托盘/Dock 与顶部菜单物化转发，不包含存在态与业务编排。
+// 线程契约：
+//   - WindowLifecycleHost / TrayHost / MenuHost.InstallMenu / ShowAbout / MinimiseWindow / CloseWindow
+//     均假定在启动主协程或 Wails main queue 调用（不在内部同步阻塞等待主队列）；
+//   - MenuHost.SnapshotMenu 是无 UI 副作用、不触碰 Wails app/window 的并发安全纯只读构建。
 type wailsDesktopHost struct {
 	app       *application.App
 	windows   *windowSlot
 	tray      *wailsTrayAdapter
 	osService *nativeService.OSService
-	locale    func() i18n.Locale
 	// quit 由宿主注入，退出前先排空 Dock 调用；缺省时保持直接退出。
 	quit func()
 	// presence 只在 macOS 上异步切换 Dock 可见性（通过 serialDispatcher 避开主线程 dispatch_sync 死锁）。
@@ -147,6 +149,24 @@ func (h *wailsDesktopHost) ToggleMaximise() {
 	}
 }
 
+func (h *wailsDesktopHost) ShowAbout() {
+	if h.app != nil {
+		h.app.Menu.ShowAbout()
+	}
+}
+
+func (h *wailsDesktopHost) MinimiseWindow() {
+	if window := h.currentWindow(); window != nil {
+		window.Minimise()
+	}
+}
+
+func (h *wailsDesktopHost) CloseWindow() {
+	if window := h.currentWindow(); window != nil {
+		window.Close()
+	}
+}
+
 func (h *wailsDesktopHost) EmitMenuCommand(command menucontract.Command) {
 	if window := h.currentWindow(); window != nil {
 		window.EmitEvent(menucontract.CommandEventName, menucontract.MenuCommand{
@@ -172,18 +192,27 @@ func (h *wailsDesktopHost) OpenExternal(ctx context.Context, targetURL string) e
 	return h.osService.OpenExternal(ctx, targetURL)
 }
 
+func toNativeMenuState(state shell.MenuState) nativeMenu.State {
+	locale := i18n.Locale(state.Locale)
+	if locale == "" {
+		locale = i18n.ZhCN
+	}
+	return nativeMenu.State{
+		Disabled: state.IsDisabled,
+		Locale:   locale,
+	}
+}
+
+// SnapshotMenu 纯只读构建当前平台的顶部菜单快照，不触碰 Wails 窗口或主队列，天然并发安全。
+func (h *wailsDesktopHost) SnapshotMenu(state shell.MenuState) []menucontract.MenuItem {
+	return nativeMenu.Snapshot(toNativeMenuState(state), runtime.GOOS)
+}
+
 // InstallMenu 整体重建菜单并同步到当前平台呈现面：
 // - Windows 使用 Frameless 一体化顶栏，不挂 Win32 菜单条，改向前端推送最新菜单快照；
 // - macOS / Linux 挂原生应用菜单（macOS 上 window.SetMenu 是 no-op，app.Menu.Set 才是生效点）。
 func (h *wailsDesktopHost) InstallMenu(state shell.MenuState, sink func(menucontract.Command)) {
-	locale := i18n.ZhCN
-	if h.locale != nil {
-		locale = h.locale()
-	}
-	nativeState := nativeMenu.State{
-		Disabled: state.IsDisabled,
-		Locale:   locale,
-	}
+	nativeState := toNativeMenuState(state)
 	window := h.currentWindow()
 	if runtime.GOOS == "windows" {
 		if window != nil {
@@ -198,10 +227,9 @@ func (h *wailsDesktopHost) InstallMenu(state shell.MenuState, sink func(menucont
 	}
 }
 
-// wailsShellState 把 settings.Service 与 menu.Service 适配成纯 Go 的 shell.StateSource。
+// wailsShellState 把 settings.Service 适配成纯 Go 的 shell.StateSource。
 type wailsShellState struct {
 	settings *settings.Service
-	menu     *menucontract.Service
 }
 
 var _ shell.StateSource = (*wailsShellState)(nil)
@@ -216,10 +244,6 @@ func (s *wailsShellState) MCPEnabled() bool {
 
 func (s *wailsShellState) Locale() string {
 	return string(s.settings.ResolvedLocale())
-}
-
-func (s *wailsShellState) DisabledCommands() []menucontract.Command {
-	return s.menu.DisabledCommands()
 }
 
 func (s *wailsShellState) ZoomIn(ctx context.Context) error {
