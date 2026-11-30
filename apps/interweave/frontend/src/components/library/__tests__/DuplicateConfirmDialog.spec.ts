@@ -224,8 +224,10 @@ describe('DuplicateConfirmDialog', () => {
     try {
       await nextTick()
       expect(mounted.host.querySelectorAll('li')).toHaveLength(2)
-      expect(mounted.host.textContent).toContain('较早的记录')
-      expect(mounted.host.textContent).toContain('较晚的记录')
+      const titles = [...mounted.host.querySelectorAll('li web-ui-middle-ellipsis')].map(node =>
+        node.getAttribute('aria-label')
+      )
+      expect(titles).toEqual(['较早的记录', '较晚的记录'])
       const tooltips = [...mounted.host.querySelectorAll('li web-ui-tooltip')]
       expect(tooltips).toHaveLength(2)
       expect(tooltips.every(tooltip => tooltip.hasAttribute('portal'))).toBe(true)
