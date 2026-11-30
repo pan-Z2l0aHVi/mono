@@ -134,14 +134,16 @@ func (s *Library) FileSourceIDsByLocations(ctx context.Context, locations []stri
 		if err != nil {
 			return err
 		}
-		ownerBySource := make(map[string]storage.SourceSyncOwnership, len(ownerships))
+		ownersBySource := make(map[string][]storage.SourceSyncOwnership, len(ownerships))
+		hasActiveOwner := false
 		for _, o := range ownerships {
 			if isSyncFolderActive(o.Enabled, o.Status) {
-				ownerBySource[o.SourceID] = o
+				ownersBySource[o.SourceID] = append(ownersBySource[o.SourceID], o)
+				hasActiveOwner = true
 			}
 		}
 		var dirExclByFolder map[string][]storage.SyncExclusionModel
-		if len(ownerBySource) > 0 {
+		if hasActiveOwner {
 			allExcl, err := s.sync.ListAllExclusions(ctx, tx)
 			if err != nil {
 				return err
@@ -155,10 +157,15 @@ func (s *Library) FileSourceIDsByLocations(ctx context.Context, locations []stri
 		}
 		refs := make([]SourceLocationRef, 0, len(models))
 		for _, model := range models {
-			if owner, ok := ownerBySource[model.ID]; ok {
+			owned := false
+			for _, owner := range ownersBySource[model.ID] {
 				if isLocationInSyncScope(model.Location, owner.RootPath, dirExclByFolder[owner.FolderID]) {
-					continue
+					owned = true
+					break
 				}
+			}
+			if owned {
+				continue
 			}
 			refs = append(refs, SourceLocationRef{ID: model.ID, Location: model.Location})
 		}

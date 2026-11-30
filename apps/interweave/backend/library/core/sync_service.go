@@ -1460,15 +1460,21 @@ func (s *Library) ResolveMedia404Route(ctx context.Context, sourceID string) (Me
 		if len(ownerships) == 0 {
 			return nil
 		}
-		owner := ownerships[0]
-		if !owner.Enabled {
-			return nil
-		}
-		if isSyncFolderCircuitOpen(owner.Status) {
-			route = Media404Route{
-				Action:   Media404SuppressCircuitOpen,
-				FolderID: owner.FolderID,
+		var enabledOwners []storage.SourceSyncOwnership
+		for _, owner := range ownerships {
+			if !owner.Enabled {
+				continue
 			}
+			if isSyncFolderCircuitOpen(owner.Status) {
+				route = Media404Route{
+					Action:   Media404SuppressCircuitOpen,
+					FolderID: owner.FolderID,
+				}
+				return nil
+			}
+			enabledOwners = append(enabledOwners, owner)
+		}
+		if len(enabledOwners) == 0 {
 			return nil
 		}
 		src, err := s.sources.Get(ctx, tx, sourceID)
@@ -1478,16 +1484,18 @@ func (s *Library) ResolveMedia404Route(ctx context.Context, sourceID string) (Me
 			}
 			return err
 		}
-		exclusions, err := s.sync.ListExclusionsByFolder(ctx, tx, owner.FolderID)
-		if err != nil {
-			return err
-		}
-		if !isLocationInSyncScope(src.Location, owner.RootPath, exclusions) {
-			return nil
-		}
-		route = Media404Route{
-			Action:   Media404NotifySync,
-			FolderID: owner.FolderID,
+		for _, owner := range enabledOwners {
+			exclusions, err := s.sync.ListExclusionsByFolder(ctx, tx, owner.FolderID)
+			if err != nil {
+				return err
+			}
+			if isLocationInSyncScope(src.Location, owner.RootPath, exclusions) {
+				route = Media404Route{
+					Action:   Media404NotifySync,
+					FolderID: owner.FolderID,
+				}
+				return nil
+			}
 		}
 		return nil
 	})

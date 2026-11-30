@@ -533,8 +533,39 @@ func TestSyncOwnershipRoutingAndCircuitBreaker(t *testing.T) {
 		t.Fatalf("expected Media404NotifySync(%s) for synced source, got %+v err=%v", folder.ID, route, err)
 	}
 
-	// 4. 新增 dir 排除覆盖 syncedFile 后：ResolveMedia404Route 与 FileSourceIDsByLocations 同步回落放行。
-	// 先切到熔断态验证抑制逻辑。
+	// 4. 针对已链接的同步 subdir 文件，新增 dir 排除规则后：ResolveMedia404Route 与 FileSourceIDsByLocations 必须同步回落放行。
+	subSyncedFile := filepath.Join(syncRoot, "sub", "nested.png")
+	writeTestFile(t, subSyncedFile, "nested")
+	if _, err := lib.ReconcileSyncFolder(ctx, folder.ID, ReconcileOptions{}); err != nil {
+		t.Fatalf("ReconcileSyncFolder nested: %v", err)
+	}
+	allResAfterSub, err := lib.ListResources(ctx)
+	if err != nil {
+		t.Fatalf("ListResources after nested: %v", err)
+	}
+	var subSyncedSourceID string
+	for _, r := range allResAfterSub {
+		for _, s := range r.Sources {
+			if s.Location == subSyncedFile {
+				subSyncedSourceID = s.ID
+			}
+		}
+	}
+	if subSyncedSourceID == "" {
+		t.Fatalf("expected synced source for %s", subSyncedFile)
+	}
+	// 新增 dir 排除覆盖 "sub"（模拟排除生效后旧 link 仍存在或被放行期间的路由判定）。
+	if _, err := lib.AddSyncExclusion(ctx, folder.ID, storage.SyncExclusionKindDir, "sub"); err != nil {
+		t.Fatalf("AddSyncExclusion sub: %v", err)
+	}
+	if route, err := lib.ResolveMedia404Route(ctx, subSyncedSourceID); err != nil || route.Action != Media404FallbackGate {
+		t.Fatalf("expected Media404FallbackGate for dir-excluded synced source, got %+v err=%v", route, err)
+	}
+	if refsSub, err := lib.FileSourceIDsByLocations(ctx, []string{subSyncedFile}); err != nil || len(refsSub) != 1 || refsSub[0].ID != subSyncedSourceID {
+		t.Fatalf("expected dir-excluded synced source released by FileSourceIDsByLocations, got %+v err=%v", refsSub, err)
+	}
+
+	// 5. 切到熔断态验证抑制逻辑与监听放行。
 	if err := lib.SetSyncFolderStatus(ctx, folder.ID, storage.SyncFolderStatusPausedRootMissing, "missing"); err != nil {
 		t.Fatalf("SetSyncFolderStatus paused_root_missing: %v", err)
 	}
@@ -566,7 +597,7 @@ func TestSyncOwnershipRoutingAndCircuitBreaker(t *testing.T) {
 		t.Fatalf("expected syncedSourceID released during circuit-open state, got %+v err=%v", refsPaused, err)
 	}
 
-	// 5. 禁用目录：ResolveMedia404Route 回落 Media404FallbackGate。
+	// 6. 禁用目录：ResolveMedia404Route 回落 Media404FallbackGate。
 	if err := lib.SetSyncFolderStatus(ctx, folder.ID, storage.SyncFolderStatusActive, ""); err != nil {
 		t.Fatalf("SetSyncFolderStatus active: %v", err)
 	}
@@ -577,7 +608,7 @@ func TestSyncOwnershipRoutingAndCircuitBreaker(t *testing.T) {
 		t.Fatalf("expected Media404FallbackGate for disabled folder, got %+v err=%v", route, err)
 	}
 
-	// 6. 关闭 DB 后 ResolveMedia404Route 必须 fail-closed 返回错误。
+	// 7. 关闭 DB 后 ResolveMedia404Route 必须 fail-closed 返回错误。
 	_ = lib.db.Close()
 	if _, err := lib.ResolveMedia404Route(ctx, syncedSourceID); err == nil {
 		t.Fatal("expected error (fail-closed) when DB is closed")

@@ -431,6 +431,7 @@ func (SyncStore) ListSourceSyncOwnership(ctx context.Context, q Queryer, sourceI
 			FROM sync_source_links l
 			JOIN sync_folders f ON f.id = l.folder_id
 			WHERE l.source_id IN (`+placeholders(len(chunk))+`)
+			ORDER BY l.source_id ASC, l.folder_id ASC
 		`, args...)
 		if err != nil {
 			return nil, err
