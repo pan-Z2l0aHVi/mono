@@ -611,9 +611,18 @@ func TestSyncOwnershipRoutingAndCircuitBreaker(t *testing.T) {
 	if subSyncedSourceID == "" {
 		t.Fatalf("expected synced source for %s", subSyncedFile)
 	}
-	// 新增 dir 排除覆盖 "sub"（模拟排除生效后旧 link 仍存在或被放行期间的路由判定）。
-	if _, err := lib.AddSyncExclusion(ctx, folder.ID, storage.SyncExclusionKindDir, "sub"); err != nil {
-		t.Fatalf("AddSyncExclusion sub: %v", err)
+	// 直接写入 dir 排除规则（保留 sync_source_links 不解绑），确保真正命中 isLocationInSyncScope 的排除回落分支而非无链接分支。
+	if err := lib.sync.InsertExclusionOrIgnore(ctx, lib.db.SqlDB(), storage.SyncExclusionModel{
+		ID:        "exclude-dir-sub",
+		FolderID:  folder.ID,
+		Pattern:   "sub",
+		Kind:      storage.SyncExclusionKindDir,
+		CreatedAt: 1,
+	}); err != nil {
+		t.Fatalf("InsertExclusionOrIgnore sub: %v", err)
+	}
+	if link, ok, err := lib.sync.GetSourceLink(ctx, lib.db.SqlDB(), subSyncedSourceID); err != nil || !ok || link.FolderID != folder.ID {
+		t.Fatalf("expected sync_source_links to remain intact for %s, got link=%+v ok=%v err=%v", subSyncedSourceID, link, ok, err)
 	}
 	if route, err := lib.ResolveMedia404Route(ctx, subSyncedSourceID); err != nil || route.Action != Media404FallbackGate {
 		t.Fatalf("expected Media404FallbackGate for dir-excluded synced source, got %+v err=%v", route, err)
