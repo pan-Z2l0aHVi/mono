@@ -1478,11 +1478,11 @@ func (s *Library) ResolveMedia404Route(ctx context.Context, sourceID string) (Me
 			}
 			return err
 		}
-		excls, err := s.sync.ListExclusionsByFolder(ctx, tx, owner.FolderID)
+		exclusions, err := s.sync.ListExclusionsByFolder(ctx, tx, owner.FolderID)
 		if err != nil {
 			return err
 		}
-		if !isLocationInSyncScope(src.Location, owner.RootPath, excls) {
+		if !isLocationInSyncScope(src.Location, owner.RootPath, exclusions) {
 			return nil
 		}
 		route = Media404Route{
