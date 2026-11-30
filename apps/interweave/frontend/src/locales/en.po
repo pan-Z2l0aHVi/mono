@@ -393,6 +393,7 @@ msgstr "No selected text to copy"
 
 #: src/components/AppLayout.vue
 #: src/components/SettingsDialog.vue
+#: src/pages/map/index.vue
 msgid "无法写入剪贴板，请重试"
 msgstr "Unable to write to clipboard. Please try again."
 
@@ -755,8 +756,14 @@ msgstr "Remove"
 
 #. 0: `${(props.queue.length)}`
 #. 0: `${(count)}`
+#. 0: `${(total)}`
+#. 0: `${(total)}`
+#. 0: `${(total)}`
 #: src/components/library/AddDialog.vue
 #: src/components/library/RestoreDialog.vue
+#: src/components/map/MapResourceDrawer.vue
+#: src/components/map/MapResourceDrawer.vue
+#: src/components/map/MapResourceDrawer.vue
 msgid "{0} 项"
 msgstr "{0} items"
 
@@ -841,6 +848,7 @@ msgstr "Rename"
 #: src/components/library/AddDialog.vue
 #: src/components/library/AddDialog.vue
 #: src/components/library/DetailDrawer.vue
+#: src/pages/map/index.vue
 msgid "编辑标签"
 msgstr "Edit Tags"
 
@@ -976,10 +984,12 @@ msgid "修改 {0} 的标题"
 msgstr "Edit title of {0}"
 
 #: src/components/library/DetailDrawer.vue
+#: src/pages/map/index.vue
 msgid "预览"
 msgstr "Preview"
 
 #: src/components/library/DetailDrawer.vue
+#: src/pages/map/index.vue
 msgid "打开"
 msgstr "Open"
 
@@ -1051,6 +1061,7 @@ msgstr "Add note"
 #: src/components/library/DetailDrawer.vue
 #: src/pages/library/index.vue
 #: src/pages/library/index.vue
+#: src/pages/map/index.vue
 msgid "删除资源"
 msgstr "Delete Resource"
 
@@ -1077,11 +1088,15 @@ msgstr "Zoom image"
 
 #: src/components/library/PreviewDrawer.vue
 #: src/components/library/PreviewDrawer.vue
+#: src/components/map/MapCanvas.vue
+#: src/components/map/MapCanvas.vue
 msgid "缩小"
 msgstr "Zoom Out"
 
 #: src/components/library/PreviewDrawer.vue
 #: src/components/library/PreviewDrawer.vue
+#: src/components/map/MapCanvas.vue
+#: src/components/map/MapCanvas.vue
 msgid "放大"
 msgstr "Zoom In"
 
@@ -1157,6 +1172,7 @@ msgid "正在载入资源库"
 msgstr "Loading library"
 
 #: src/components/library/ResourceList.vue
+#: src/pages/map/index.vue
 msgid "详情"
 msgstr "Details"
 
@@ -1169,6 +1185,8 @@ msgstr "Set as Desktop Wallpaper"
 #: src/components/library/Toolbar.vue
 #: src/pages/library/index.vue
 #: src/pages/library/index.vue
+#: src/pages/map/index.vue
+#: src/pages/map/index.vue
 msgid "删除"
 msgstr "Delete"
 
@@ -1422,14 +1440,6 @@ msgstr "Select a matching file for “{0}”"
 msgid "当前"
 msgstr "Current"
 
-#: src/pages/map/index.vue
-msgid "关系图谱即将推出"
-msgstr "Relationship Map coming soon"
-
-#: src/pages/map/index.vue
-msgid "上线后可按标签探索资源之间的关联，目前请先在资料库中浏览与管理。"
-msgstr "Once available, explore connections across resources by tag. For now, browse and manage them in Library."
-
 #: src/pages/library/index.vue
 msgid "没有找到匹配的资源"
 msgstr "No matching resources"
@@ -1682,3 +1692,194 @@ msgstr "Sync folder actions"
 #: src/components/SettingsDialog.vue
 msgid "通用"
 msgstr "General"
+
+#. 0: `${(focusedNode.value.resourceCount)}`
+#: src/components/map/MapCanvas.vue
+msgid "查看 {0} 项资源"
+msgstr "View {0} resources"
+
+#. 0: `${(focusedEdge.value.weight)}`
+#: src/components/map/MapCanvas.vue
+msgid "查看 {0} 项共同资源"
+msgstr "View {0} shared resources"
+
+#. 0: `${(unconnectedCount)}`
+#: src/components/map/MapCanvas.vue
+msgid "未标记资源 {0}"
+msgstr "Untagged {0}"
+
+#: src/components/map/MapCanvas.vue
+#: src/components/map/MapCanvas.vue
+msgid "隐藏孤立标签"
+msgstr "Hide isolated tags"
+
+#. 0: `${(isolatedCount)}`
+#: src/components/map/MapCanvas.vue
+msgid "显示 {0} 个孤立标签"
+msgstr "Show {0} isolated tags"
+
+#: src/components/map/MapCanvas.vue
+msgid "显示孤立标签"
+msgstr "Show isolated tags"
+
+#: src/components/map/MapCanvas.vue
+msgid "画布视图控制"
+msgstr "Canvas view controls"
+
+#: src/components/map/MapCanvas.vue
+#: src/components/map/MapCanvas.vue
+msgid "适应画布"
+msgstr "Fit to view"
+
+#: src/components/map/MapHeader.vue
+msgid "图谱历史操作"
+msgstr "Map history"
+
+#: src/components/map/MapHeader.vue
+#: src/components/map/MapHeader.vue
+msgid "撤销"
+msgstr "Undo"
+
+#: src/components/map/MapHeader.vue
+#: src/components/map/MapHeader.vue
+msgid "重做"
+msgstr "Redo"
+
+#: src/components/map/MapHeader.vue
+msgid "搜索标签…"
+msgstr "Search tags…"
+
+#: src/components/map/MapHeader.vue
+msgid "标签搜索结果"
+msgstr "Tag search results"
+
+#: src/components/map/MapHeader.vue
+msgid "已隐藏"
+msgstr "Hidden"
+
+#: src/components/map/MapHeader.vue
+msgid "未找到匹配的标签"
+msgstr "No matching tags found"
+
+#: src/components/map/MapHeader.vue
+#: src/components/map/MapHeader.vue
+msgid "搜索标签"
+msgstr "Search tags"
+
+#: src/components/map/MapResourceDrawer.vue
+msgid "未标记资源"
+msgstr "Untagged resources"
+
+#: src/components/map/MapResourceDrawer.vue
+msgid "在资料库中查看"
+msgstr "View in Library"
+
+#: src/components/map/MapResourceDrawer.vue
+msgid "关联标签"
+msgstr "Related tags"
+
+#: src/components/map/MapResourceDrawer.vue
+msgid "正在加载资源…"
+msgstr "Loading resources…"
+
+#: src/components/map/MapResourceDrawer.vue
+msgid "暂无资源"
+msgstr "No resources"
+
+#: src/components/map/MapResourceDrawer.vue
+msgid "当前筛选条件下没有可展示的资源。"
+msgstr "No resources match the current selection."
+
+#: src/components/map/MapResourceDrawer.vue
+msgid "图谱关联资源列表"
+msgstr "Connected resources"
+
+#: src/components/map/MapResourceDrawer.vue
+msgid "加载更多"
+msgstr "Load more"
+
+#: src/pages/map/index.vue
+msgid "加载关系图谱失败"
+msgstr "Failed to load map"
+
+#: src/pages/map/index.vue
+msgid "加载资源列表失败"
+msgstr "Failed to load resources"
+
+#: src/pages/map/index.vue
+msgid "保存标签失败"
+msgstr "Failed to save tags"
+
+#: src/pages/map/index.vue
+msgid "重命名失败"
+msgstr "Failed to rename"
+
+#: src/pages/map/index.vue
+msgid "保存备注失败"
+msgstr "Failed to save note"
+
+#: src/pages/map/index.vue
+msgid "删除资源失败"
+msgstr "Failed to delete resource"
+
+#: src/pages/map/index.vue
+msgid "无法打开资源"
+msgstr "Unable to open resource"
+
+#: src/pages/map/index.vue
+msgid "无法在文件管理器中显示"
+msgstr "Unable to show in file manager"
+
+#: src/pages/map/index.vue
+msgid "已复制位置"
+msgstr "Location copied"
+
+#: src/pages/map/index.vue
+msgid "正在构建关系图谱…"
+msgstr "Building map…"
+
+#: src/pages/map/index.vue
+msgid "还没有标签关联"
+msgstr "No tag connections yet"
+
+#: src/pages/map/index.vue
+msgid "关系图谱还是空的"
+msgstr "Your map is empty"
+
+#: src/pages/map/index.vue
+msgid "为资源添加标签后，主题脉络会自动在此呈现。"
+msgstr "Add tags to your resources and their topic network will appear here automatically."
+
+#: src/pages/map/index.vue
+msgid "先在资料库中导入资源并打上标签，关系图谱会自动为您编织主题网络。"
+msgstr "Import and tag resources in your Library to weave your topic network here."
+
+#. 0: `${(unconnectedCount)}`
+#: src/pages/map/index.vue
+msgid "查看 {0} 项未标记资源"
+msgstr "View {0} untagged resources"
+
+#: src/pages/map/index.vue
+msgid "前往资料库导入"
+msgstr "Go to Library"
+
+#. 0: `${(deleteTarget.title)}`
+#: src/pages/map/index.vue
+msgid "确定删除「{0}」吗？此操作无法撤销。"
+msgstr "Delete \"{0}\"? This action cannot be undone."
+
+#: src/pages/map/index.vue
+msgid "离开关系图谱？"
+msgstr "Leave Map?"
+
+#: src/pages/map/index.vue
+msgid "您刚手动调整了节点位置，离开页面后临时排布会恢复默认布局。"
+msgstr "You moved some nodes manually. Leaving this page will reset temporary positions to the default layout."
+
+#: src/pages/map/index.vue
+msgid "留在此页"
+msgstr "Stay"
+
+#: src/pages/map/index.vue
+msgid "离开"
+msgstr "Leave"

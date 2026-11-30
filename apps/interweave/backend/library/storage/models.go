@@ -123,6 +123,7 @@ type TaggingModel struct {
 type TagAggregate struct {
 	TagID         string
 	Name          string
+	Color         TagColor
 	ResourceCount int
 }
 

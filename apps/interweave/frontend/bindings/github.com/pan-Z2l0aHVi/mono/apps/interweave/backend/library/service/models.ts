@@ -42,6 +42,58 @@ export class AddSyncFolderInputDTO {
 }
 
 /**
+ * BridgeResourcesDTO 表示两个标签交集的桥接资源分页列表。
+ */
+export class BridgeResourcesDTO {
+    "tag_a": TagDTO;
+    "tag_b": TagDTO;
+    "resources": ResourceDTO[];
+    "total": number;
+    "has_more": boolean;
+
+    /** Creates a new BridgeResourcesDTO instance. */
+    constructor($$source: Partial<BridgeResourcesDTO> = {}) {
+        if (!("tag_a" in $$source)) {
+            this["tag_a"] = (new TagDTO());
+        }
+        if (!("tag_b" in $$source)) {
+            this["tag_b"] = (new TagDTO());
+        }
+        if (!("resources" in $$source)) {
+            this["resources"] = [];
+        }
+        if (!("total" in $$source)) {
+            this["total"] = 0;
+        }
+        if (!("has_more" in $$source)) {
+            this["has_more"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new BridgeResourcesDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): BridgeResourcesDTO {
+        const $$createField0_0 = $$createType2;
+        const $$createField1_0 = $$createType2;
+        const $$createField2_0 = $$createType4;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("tag_a" in $$parsedSource) {
+            $$parsedSource["tag_a"] = $$createField0_0($$parsedSource["tag_a"]);
+        }
+        if ("tag_b" in $$parsedSource) {
+            $$parsedSource["tag_b"] = $$createField1_0($$parsedSource["tag_b"]);
+        }
+        if ("resources" in $$parsedSource) {
+            $$parsedSource["resources"] = $$createField2_0($$parsedSource["resources"]);
+        }
+        return new BridgeResourcesDTO($$parsedSource as Partial<BridgeResourcesDTO>);
+    }
+}
+
+/**
  * CreateResourceBatchResultDTO 是批量纳入的单项最终结果，按输入下标对齐。
  * 失败不返回 RPC 错误：一批里混有坏链接是常态，调用方要的是逐项明细。
  */
@@ -64,7 +116,7 @@ export class CreateResourceBatchResultDTO {
      * Creates a new CreateResourceBatchResultDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): CreateResourceBatchResultDTO {
-        const $$createField1_0 = $$createType3;
+        const $$createField1_0 = $$createType5;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("resource" in $$parsedSource) {
             $$parsedSource["resource"] = $$createField1_0($$parsedSource["resource"]);
@@ -113,7 +165,7 @@ export class CreateResourceInputDTO {
      * Creates a new CreateResourceInputDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): CreateResourceInputDTO {
-        const $$createField3_0 = $$createType4;
+        const $$createField3_0 = $$createType6;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("tags" in $$parsedSource) {
             $$parsedSource["tags"] = $$createField3_0($$parsedSource["tags"]);
@@ -151,13 +203,15 @@ export class FilePreviewDTO {
 }
 
 /**
- * 为 Map 的全局概览提供聚合结果。
+ * 为 Map 的全局概览提供聚合结果与后端预计算布局。
  */
 export class GlobalMapDTO {
     "tag_nodes": TagNodeDTO[];
     "tag_edges": TagEdgeDTO[];
     "unconnected_resource_count": number;
     "total_resource_count": number;
+    "bounds": MapBoundsDTO;
+    "topology_hash": string;
 
     /** Creates a new GlobalMapDTO instance. */
     constructor($$source: Partial<GlobalMapDTO> = {}) {
@@ -173,6 +227,12 @@ export class GlobalMapDTO {
         if (!("total_resource_count" in $$source)) {
             this["total_resource_count"] = 0;
         }
+        if (!("bounds" in $$source)) {
+            this["bounds"] = (new MapBoundsDTO());
+        }
+        if (!("topology_hash" in $$source)) {
+            this["topology_hash"] = "";
+        }
 
         Object.assign(this, $$source);
     }
@@ -181,14 +241,18 @@ export class GlobalMapDTO {
      * Creates a new GlobalMapDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): GlobalMapDTO {
-        const $$createField0_0 = $$createType6;
-        const $$createField1_0 = $$createType8;
+        const $$createField0_0 = $$createType8;
+        const $$createField1_0 = $$createType10;
+        const $$createField4_0 = $$createType11;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("tag_nodes" in $$parsedSource) {
             $$parsedSource["tag_nodes"] = $$createField0_0($$parsedSource["tag_nodes"]);
         }
         if ("tag_edges" in $$parsedSource) {
             $$parsedSource["tag_edges"] = $$createField1_0($$parsedSource["tag_edges"]);
+        }
+        if ("bounds" in $$parsedSource) {
+            $$parsedSource["bounds"] = $$createField4_0($$parsedSource["bounds"]);
         }
         return new GlobalMapDTO($$parsedSource as Partial<GlobalMapDTO>);
     }
@@ -218,7 +282,7 @@ export class ImportExpansionDTO {
      * Creates a new ImportExpansionDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): ImportExpansionDTO {
-        const $$createField0_0 = $$createType4;
+        const $$createField0_0 = $$createType6;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("files" in $$parsedSource) {
             $$parsedSource["files"] = $$createField0_0($$parsedSource["files"]);
@@ -233,6 +297,8 @@ export class ImportExpansionDTO {
 export class LocalMapDTO {
     "focused_tag": TagDTO;
     "resources": ResourceDTO[];
+    "total": number;
+    "has_more": boolean;
     "cooccurring_tags": TagNodeDTO[];
 
     /** Creates a new LocalMapDTO instance. */
@@ -242,6 +308,12 @@ export class LocalMapDTO {
         }
         if (!("resources" in $$source)) {
             this["resources"] = [];
+        }
+        if (!("total" in $$source)) {
+            this["total"] = 0;
+        }
+        if (!("has_more" in $$source)) {
+            this["has_more"] = false;
         }
         if (!("cooccurring_tags" in $$source)) {
             this["cooccurring_tags"] = [];
@@ -254,9 +326,9 @@ export class LocalMapDTO {
      * Creates a new LocalMapDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): LocalMapDTO {
-        const $$createField0_0 = $$createType9;
-        const $$createField1_0 = $$createType10;
-        const $$createField2_0 = $$createType6;
+        const $$createField0_0 = $$createType2;
+        const $$createField1_0 = $$createType4;
+        const $$createField4_0 = $$createType8;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("focused_tag" in $$parsedSource) {
             $$parsedSource["focused_tag"] = $$createField0_0($$parsedSource["focused_tag"]);
@@ -265,9 +337,45 @@ export class LocalMapDTO {
             $$parsedSource["resources"] = $$createField1_0($$parsedSource["resources"]);
         }
         if ("cooccurring_tags" in $$parsedSource) {
-            $$parsedSource["cooccurring_tags"] = $$createField2_0($$parsedSource["cooccurring_tags"]);
+            $$parsedSource["cooccurring_tags"] = $$createField4_0($$parsedSource["cooccurring_tags"]);
         }
         return new LocalMapDTO($$parsedSource as Partial<LocalMapDTO>);
+    }
+}
+
+/**
+ * MapBoundsDTO 表示全局图谱所有节点的包围盒（世界坐标单位）。
+ */
+export class MapBoundsDTO {
+    "min_x": number;
+    "max_x": number;
+    "min_y": number;
+    "max_y": number;
+
+    /** Creates a new MapBoundsDTO instance. */
+    constructor($$source: Partial<MapBoundsDTO> = {}) {
+        if (!("min_x" in $$source)) {
+            this["min_x"] = 0;
+        }
+        if (!("max_x" in $$source)) {
+            this["max_x"] = 0;
+        }
+        if (!("min_y" in $$source)) {
+            this["min_y"] = 0;
+        }
+        if (!("max_y" in $$source)) {
+            this["max_y"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new MapBoundsDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): MapBoundsDTO {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new MapBoundsDTO($$parsedSource as Partial<MapBoundsDTO>);
     }
 }
 
@@ -314,7 +422,7 @@ export class RecoveryScanUpdateDTO {
      * Creates a new RecoveryScanUpdateDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): RecoveryScanUpdateDTO {
-        const $$createField0_0 = $$createType12;
+        const $$createField0_0 = $$createType13;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("candidates" in $$parsedSource) {
             $$parsedSource["candidates"] = $$createField0_0($$parsedSource["candidates"]);
@@ -360,7 +468,7 @@ export class ResourceBatchProgressDTO {
      * Creates a new ResourceBatchProgressDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): ResourceBatchProgressDTO {
-        const $$createField5_0 = $$createType3;
+        const $$createField5_0 = $$createType5;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("resource" in $$parsedSource) {
             $$parsedSource["resource"] = $$createField5_0($$parsedSource["resource"]);
@@ -444,8 +552,8 @@ export class ResourceDTO {
      * Creates a new ResourceDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): ResourceDTO {
-        const $$createField8_0 = $$createType14;
-        const $$createField9_0 = $$createType15;
+        const $$createField8_0 = $$createType15;
+        const $$createField9_0 = $$createType16;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("sources" in $$parsedSource) {
             $$parsedSource["sources"] = $$createField8_0($$parsedSource["sources"]);
@@ -611,7 +719,7 @@ export class SourceDTO {
      * Creates a new SourceDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): SourceDTO {
-        const $$createField9_0 = $$createType17;
+        const $$createField9_0 = $$createType18;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("metadata" in $$parsedSource) {
             $$parsedSource["metadata"] = $$createField9_0($$parsedSource["metadata"]);
@@ -708,8 +816,8 @@ export class SourceProbeResultDTO {
      * Creates a new SourceProbeResultDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): SourceProbeResultDTO {
-        const $$createField0_0 = $$createType18;
-        const $$createField1_0 = $$createType3;
+        const $$createField0_0 = $$createType19;
+        const $$createField1_0 = $$createType5;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("source" in $$parsedSource) {
             $$parsedSource["source"] = $$createField0_0($$parsedSource["source"]);
@@ -756,9 +864,9 @@ export class SyncBatchEventDTO {
      * Creates a new SyncBatchEventDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): SyncBatchEventDTO {
-        const $$createField1_0 = $$createType4;
-        const $$createField2_0 = $$createType4;
-        const $$createField3_0 = $$createType4;
+        const $$createField1_0 = $$createType6;
+        const $$createField2_0 = $$createType6;
+        const $$createField3_0 = $$createType6;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("added_ids" in $$parsedSource) {
             $$parsedSource["added_ids"] = $$createField1_0($$parsedSource["added_ids"]);
@@ -905,7 +1013,7 @@ export class SyncFolderDTO {
      * Creates a new SyncFolderDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): SyncFolderDTO {
-        const $$createField8_0 = $$createType20;
+        const $$createField8_0 = $$createType21;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("exclusions" in $$parsedSource) {
             $$parsedSource["exclusions"] = $$createField8_0($$parsedSource["exclusions"]);
@@ -945,7 +1053,7 @@ export class SyncFolderEventDTO {
      * Creates a new SyncFolderEventDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): SyncFolderEventDTO {
-        const $$createField0_0 = $$createType21;
+        const $$createField0_0 = $$createType22;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("folder" in $$parsedSource) {
             $$parsedSource["folder"] = $$createField0_0($$parsedSource["folder"]);
@@ -986,7 +1094,7 @@ export class SyncPrescanResultDTO {
      * Creates a new SyncPrescanResultDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): SyncPrescanResultDTO {
-        const $$createField2_0 = $$createType23;
+        const $$createField2_0 = $$createType24;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("subdirs" in $$parsedSource) {
             $$parsedSource["subdirs"] = $$createField2_0($$parsedSource["subdirs"]);
@@ -1023,9 +1131,9 @@ export class SyncReconcileResultDTO {
      * Creates a new SyncReconcileResultDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): SyncReconcileResultDTO {
-        const $$createField0_0 = $$createType4;
-        const $$createField1_0 = $$createType4;
-        const $$createField2_0 = $$createType4;
+        const $$createField0_0 = $$createType6;
+        const $$createField1_0 = $$createType6;
+        const $$createField2_0 = $$createType6;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("added_ids" in $$parsedSource) {
             $$parsedSource["added_ids"] = $$createField0_0($$parsedSource["added_ids"]);
@@ -1149,12 +1257,19 @@ export class TagEdgeDTO {
 }
 
 /**
- * 为 Map 提供主题聚合视图。
+ * 为 Map 提供主题聚合视图与固定物理尺度的世界坐标。
  */
 export class TagNodeDTO {
     "tag_id": string;
     "name": string;
+    "color": storage$0.TagColor;
     "resource_count": number;
+    "x": number;
+    "y": number;
+    "degree": number;
+    "component_id": number;
+    "component_hash": string;
+    "isolated": boolean;
 
     /** Creates a new TagNodeDTO instance. */
     constructor($$source: Partial<TagNodeDTO> = {}) {
@@ -1164,8 +1279,29 @@ export class TagNodeDTO {
         if (!("name" in $$source)) {
             this["name"] = "";
         }
+        if (!("color" in $$source)) {
+            this["color"] = storage$0.TagColor.$zero;
+        }
         if (!("resource_count" in $$source)) {
             this["resource_count"] = 0;
+        }
+        if (!("x" in $$source)) {
+            this["x"] = 0;
+        }
+        if (!("y" in $$source)) {
+            this["y"] = 0;
+        }
+        if (!("degree" in $$source)) {
+            this["degree"] = 0;
+        }
+        if (!("component_id" in $$source)) {
+            this["component_id"] = 0;
+        }
+        if (!("component_hash" in $$source)) {
+            this["component_hash"] = "";
+        }
+        if (!("isolated" in $$source)) {
+            this["isolated"] = false;
         }
 
         Object.assign(this, $$source);
@@ -1180,28 +1316,65 @@ export class TagNodeDTO {
     }
 }
 
+/**
+ * UnconnectedResourcesDTO 表示无任何标签归属的未标记资源分页列表。
+ */
+export class UnconnectedResourcesDTO {
+    "resources": ResourceDTO[];
+    "total": number;
+    "has_more": boolean;
+
+    /** Creates a new UnconnectedResourcesDTO instance. */
+    constructor($$source: Partial<UnconnectedResourcesDTO> = {}) {
+        if (!("resources" in $$source)) {
+            this["resources"] = [];
+        }
+        if (!("total" in $$source)) {
+            this["total"] = 0;
+        }
+        if (!("has_more" in $$source)) {
+            this["has_more"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new UnconnectedResourcesDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): UnconnectedResourcesDTO {
+        const $$createField0_0 = $$createType4;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("resources" in $$parsedSource) {
+            $$parsedSource["resources"] = $$createField0_0($$parsedSource["resources"]);
+        }
+        return new UnconnectedResourcesDTO($$parsedSource as Partial<UnconnectedResourcesDTO>);
+    }
+}
+
 // Private type creation functions
 const $$createType0 = SyncExclusionInputDTO.createFrom;
 const $$createType1 = $Create.Array($$createType0);
-const $$createType2 = ResourceDTO.createFrom;
-const $$createType3 = $Create.Nullable($$createType2);
-const $$createType4 = $Create.Array($Create.Any);
-const $$createType5 = TagNodeDTO.createFrom;
-const $$createType6 = $Create.Array($$createType5);
-const $$createType7 = TagEdgeDTO.createFrom;
+const $$createType2 = TagDTO.createFrom;
+const $$createType3 = ResourceDTO.createFrom;
+const $$createType4 = $Create.Array($$createType3);
+const $$createType5 = $Create.Nullable($$createType3);
+const $$createType6 = $Create.Array($Create.Any);
+const $$createType7 = TagNodeDTO.createFrom;
 const $$createType8 = $Create.Array($$createType7);
-const $$createType9 = TagDTO.createFrom;
-const $$createType10 = $Create.Array($$createType2);
-const $$createType11 = core$0.RecoveryCandidate.createFrom;
-const $$createType12 = $Create.Array($$createType11);
-const $$createType13 = SourceDTO.createFrom;
-const $$createType14 = $Create.Array($$createType13);
-const $$createType15 = $Create.Array($$createType9);
-const $$createType16 = SourceMetadataDTO.createFrom;
-const $$createType17 = $Create.Nullable($$createType16);
-const $$createType18 = $Create.Nullable($$createType13);
-const $$createType19 = SyncExclusionDTO.createFrom;
-const $$createType20 = $Create.Array($$createType19);
-const $$createType21 = SyncFolderDTO.createFrom;
-const $$createType22 = SyncSubdirCountDTO.createFrom;
-const $$createType23 = $Create.Array($$createType22);
+const $$createType9 = TagEdgeDTO.createFrom;
+const $$createType10 = $Create.Array($$createType9);
+const $$createType11 = MapBoundsDTO.createFrom;
+const $$createType12 = core$0.RecoveryCandidate.createFrom;
+const $$createType13 = $Create.Array($$createType12);
+const $$createType14 = SourceDTO.createFrom;
+const $$createType15 = $Create.Array($$createType14);
+const $$createType16 = $Create.Array($$createType2);
+const $$createType17 = SourceMetadataDTO.createFrom;
+const $$createType18 = $Create.Nullable($$createType17);
+const $$createType19 = $Create.Nullable($$createType14);
+const $$createType20 = SyncExclusionDTO.createFrom;
+const $$createType21 = $Create.Array($$createType20);
+const $$createType22 = SyncFolderDTO.createFrom;
+const $$createType23 = SyncSubdirCountDTO.createFrom;
+const $$createType24 = $Create.Array($$createType23);

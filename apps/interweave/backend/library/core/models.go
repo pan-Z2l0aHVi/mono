@@ -27,17 +27,38 @@ type ResourceView struct {
 	Manual bool
 }
 
-// GlobalMap 是全局主题地形的聚合视图。
-type GlobalMap struct {
+// TagGraph 是纯语义的全局标签共现拓扑（不含 2D 坐标或视觉字段），供 UI 布局与未来 MCP 直接复用。
+type TagGraph struct {
 	TagNodes           []TagAggregate
 	TagEdges           []TagEdge
 	UnconnectedCount   int
 	TotalResourceCount int
 }
 
+// GlobalMap 保持与既有命名兼容，指向纯语义 TagGraph。
+type GlobalMap = TagGraph
+
 // LocalMap 是围绕单个主题的局部探索视图。
 type LocalMap struct {
 	FocusedTag      Tag
 	Resources       []ResourceView
+	Total           int
+	HasMore         bool
 	CooccurringTags []TagAggregate
+}
+
+// BridgeResources 是两个标签共享的桥接资源分页视图。
+type BridgeResources struct {
+	TagA      Tag
+	TagB      Tag
+	Resources []ResourceView
+	Total     int
+	HasMore   bool
+}
+
+// UnconnectedResources 是无任何标签归属的资源分页视图。
+type UnconnectedResources struct {
+	Resources []ResourceView
+	Total     int
+	HasMore   bool
 }

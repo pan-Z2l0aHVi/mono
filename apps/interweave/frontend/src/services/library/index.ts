@@ -12,12 +12,17 @@ export {
   isSyncBatchEvent,
   isSyncFolderEvent,
   type AddSyncFolderInputDTO,
+  type BridgeResourcesDTO,
   type ClipboardContentDTO,
   type CreateResourceBatchResultDTO,
+  type GlobalMapDTO,
   type ImportExpansion,
+  type LibraryMapCapabilities,
   type LibraryQueueItem,
   type LibraryQueueItemStatus,
   type LibraryRuntime,
+  type LocalMapDTO,
+  type MapBoundsDTO,
   type ResourceBatchProgressDTO,
   type SourceAvailabilityEventDTO,
   type SyncBatchEventDTO,
@@ -29,5 +34,8 @@ export {
   SyncFolderStatus,
   type SyncPrescanResultDTO,
   type SyncReconcileResultDTO,
-  type SyncSubdirCountDTO
+  type SyncSubdirCountDTO,
+  type TagEdgeDTO,
+  type TagNodeDTO,
+  type UnconnectedResourcesDTO
 } from './types'

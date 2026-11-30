@@ -10,6 +10,7 @@ import {
   LibraryUrlsDropped
 } from '../../../bindings/events'
 import {
+  MapService,
   ResourceService,
   SourceService,
   SyncService,
@@ -30,6 +31,7 @@ import {
   isSyncBatchEvent,
   isSyncFolderEvent,
   requireFilePreviewDTO,
+  requireMapDTO,
   requireResourceDTO,
   requireSourceProbeResultDTO,
   type LibraryRuntime,
@@ -142,6 +144,16 @@ class WailsLibraryRuntime implements LibraryRuntime {
     retryFolder: (folderId: string) => SyncService.RetrySyncFolder(folderId),
     confirmMassDelete: (folderId: string, generation: number) =>
       SyncService.ConfirmSyncFolderMassDelete(folderId, generation)
+  }
+
+  readonly map = {
+    getGlobalMap: async () => requireMapDTO(await MapService.GetGlobalMap(), '加载关系图谱'),
+    getLocalMapPage: async (tagId: string, limit: number, offset: number) =>
+      requireMapDTO(await MapService.GetLocalMapPage(tagId, limit, offset), '加载标签资源'),
+    getBridgeResources: async (tagAId: string, tagBId: string, limit: number, offset: number) =>
+      requireMapDTO(await MapService.GetBridgeResources(tagAId, tagBId, limit, offset), '加载桥接资源'),
+    listUnconnectedResources: async (limit: number, offset: number) =>
+      requireMapDTO(await MapService.ListUnconnectedResources(limit, offset), '加载未标记资源')
   }
 
   readonly media = {

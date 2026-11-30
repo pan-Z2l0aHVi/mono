@@ -16,12 +16,14 @@ export {
 
 export {
     AddSyncFolderInputDTO,
+    BridgeResourcesDTO,
     CreateResourceBatchResultDTO,
     CreateResourceInputDTO,
     FilePreviewDTO,
     GlobalMapDTO,
     ImportExpansionDTO,
     LocalMapDTO,
+    MapBoundsDTO,
     RecoveryCandidateDTO,
     RecoveryScanUpdateDTO,
     ResourceBatchProgressDTO,
@@ -43,7 +45,8 @@ export {
     SyncSubdirCountDTO,
     TagDTO,
     TagEdgeDTO,
-    TagNodeDTO
+    TagNodeDTO,
+    UnconnectedResourcesDTO
 } from "./models.js";
 
 export type {

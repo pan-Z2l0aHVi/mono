@@ -170,10 +170,11 @@ func (TagStore) ListWithCounts(ctx context.Context, q Queryer, prefixLike string
 // TagNodesBounded 按关联资源数降序 + tagID 升序返回前 limit 个非零引用标签节点。
 func (MapStore) TagNodesBounded(ctx context.Context, q Queryer, limit int) ([]TagAggregate, error) {
 	rows, err := q.QueryContext(ctx, `
-		SELECT t.id, t.name, COUNT(tg.resource_id) AS res_count
+		SELECT t.id, t.name, COALESCE(tc.color, '') AS color, COUNT(tg.resource_id) AS res_count
 		FROM tags t
 		INNER JOIN taggings tg ON tg.tag_id = t.id
-		GROUP BY t.id, t.name
+		LEFT JOIN tag_colors tc ON tc.name = t.name
+		GROUP BY t.id, t.name, tc.color
 		HAVING res_count > 0
 		ORDER BY res_count DESC, t.id ASC
 		LIMIT ?
@@ -237,12 +238,13 @@ func (MapStore) ResourceIDsByTagBounded(ctx context.Context, q Queryer, tagID st
 // CooccurringTagsBounded 按共现权重降序 + tagID 升序返回前 limit 个相邻标签。
 func (MapStore) CooccurringTagsBounded(ctx context.Context, q Queryer, tagID string, limit int) ([]TagAggregate, error) {
 	rows, err := q.QueryContext(ctx, `
-		SELECT t.id, t.name, COUNT(*) AS weight
+		SELECT t.id, t.name, COALESCE(tc.color, '') AS color, COUNT(*) AS weight
 		FROM taggings tg1
 		INNER JOIN taggings tg2 ON tg1.resource_id = tg2.resource_id
 		INNER JOIN tags t ON t.id = tg2.tag_id
+		LEFT JOIN tag_colors tc ON tc.name = t.name
 		WHERE tg1.tag_id = ? AND tg2.tag_id != ?
-		GROUP BY t.id, t.name
+		GROUP BY t.id, t.name, tc.color
 		ORDER BY weight DESC, t.id ASC
 		LIMIT ?
 	`, tagID, tagID, limit)

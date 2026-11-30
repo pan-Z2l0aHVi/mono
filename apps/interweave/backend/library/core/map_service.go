@@ -1,79 +1,201 @@
 package core
 
-import "context"
+import (
+	"context"
+	"database/sql"
+)
 
-// 用标签共现提供全局主题地形，并保留未连通资源的可见性。
-func (s *Library) GetGlobalMap(ctx context.Context) (*GlobalMap, error) {
-	// 未标记资源不进入网络，但不能从用户视野中消失。
-	totalResources, err := s.resources.Count(ctx, s.db.SqlDB())
+// GetTagGraph 在单个 SQLite 只读事务内读取纯语义标签共现网络，保证快照一致。
+// 零 2D 几何耦合，供桌面 UI 布局引擎与未来 MCP Server 直接调用。
+func (s *Library) GetTagGraph(ctx context.Context) (*TagGraph, error) {
+	result := &TagGraph{
+		TagNodes: make([]TagAggregate, 0),
+		TagEdges: make([]TagEdge, 0),
+	}
+
+	err := s.db.WithReadTx(ctx, func(tx *sql.Tx) error {
+		totalResources, err := s.resources.Count(ctx, tx)
+		if err != nil {
+			return err
+		}
+
+		unconnected, err := s.mapQueries.CountUnconnected(ctx, tx)
+		if err != nil {
+			return err
+		}
+
+		nodes, err := s.mapQueries.TagNodes(ctx, tx)
+		if err != nil {
+			return err
+		}
+
+		edges, err := s.mapQueries.TagEdges(ctx, tx)
+		if err != nil {
+			return err
+		}
+
+		result.TotalResourceCount = totalResources
+		result.UnconnectedCount = unconnected
+		if nodes != nil {
+			result.TagNodes = nodes
+		}
+		if edges != nil {
+			result.TagEdges = edges
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, err
-	}
-
-	unconnected, err := s.mapQueries.CountUnconnected(ctx, s.db.SqlDB())
-	if err != nil {
-		return nil, err
-	}
-
-	// 主题强度由实际归属数量决定。
-	nodes, err := s.mapQueries.TagNodes(ctx, s.db.SqlDB())
-	if err != nil {
-		return nil, err
-	}
-
-	// 关联必须可追溯到共享标签，不能生成不透明连线。
-	edges, err := s.mapQueries.TagEdges(ctx, s.db.SqlDB())
-	if err != nil {
-		return nil, err
-	}
-
-	result := &GlobalMap{
-		TagNodes:           nodes,
-		TagEdges:           edges,
-		UnconnectedCount:   unconnected,
-		TotalResourceCount: totalResources,
-	}
-	if result.TagNodes == nil {
-		result.TagNodes = []TagAggregate{}
-	}
-	if result.TagEdges == nil {
-		result.TagEdges = []TagEdge{}
 	}
 	return result, nil
 }
 
-// 局部探索只围绕用户当前选择的主题展开。
+// GetGlobalMap 兼容既有调用方，返回纯语义全局标签图谱。
+func (s *Library) GetGlobalMap(ctx context.Context) (*GlobalMap, error) {
+	return s.GetTagGraph(ctx)
+}
+
+// GetLocalMap 围绕单个主题返回全量资源与共现标签（兼容既有签名）。
 func (s *Library) GetLocalMap(ctx context.Context, tagID string) (*LocalMap, error) {
-	focused, err := s.tags.Get(ctx, s.db.SqlDB(), tagID)
-	if err != nil {
-		return nil, mapNotFound(err)
-	}
+	return s.GetLocalMapPage(ctx, tagID, 0, 0)
+}
 
-	resIDs, err := s.mapQueries.ResourceIDsByTag(ctx, s.db.SqlDB(), tagID)
-	if err != nil {
-		return nil, err
+// GetLocalMapPage 围绕单个主题按确定性排序分页返回资源与共现标签；limit <= 0 返回全部。
+func (s *Library) GetLocalMapPage(ctx context.Context, tagID string, limit, offset int) (*LocalMap, error) {
+	if offset < 0 {
+		offset = 0
 	}
-
-	// 装配失败必须让整次探索失败：静默丢弃资源会呈现缺少关系依据的残缺网络，
-	// 破坏 AGENTS.md「资源关系地图（Map）」的前提——Resource 的关联仅从共享语义标签派生。
-	resList, err := s.views.assembleByIDs(ctx, s.db.SqlDB(), resIDs)
-	if err != nil {
-		return nil, err
-	}
-
-	// 仅展示能由当前资源归属解释的相邻主题。
-	cooccurringTags, err := s.mapQueries.CooccurringTags(ctx, s.db.SqlDB(), tagID)
-	if err != nil {
-		return nil, err
-	}
-
 	result := &LocalMap{
-		FocusedTag:      focused,
-		Resources:       resList,
-		CooccurringTags: cooccurringTags,
+		Resources:       make([]ResourceView, 0),
+		CooccurringTags: make([]TagAggregate, 0),
 	}
-	if result.CooccurringTags == nil {
-		result.CooccurringTags = []TagAggregate{}
+
+	err := s.db.WithReadTx(ctx, func(tx *sql.Tx) error {
+		focused, err := s.tags.Get(ctx, tx, tagID)
+		if err != nil {
+			return mapNotFound(err)
+		}
+
+		total, err := s.mapQueries.CountResourcesByTag(ctx, tx, tagID)
+		if err != nil {
+			return err
+		}
+
+		resIDs, err := s.mapQueries.ResourceIDsByTagPage(ctx, tx, tagID, limit, offset)
+		if err != nil {
+			return err
+		}
+
+		resList, err := s.views.assembleByIDs(ctx, tx, resIDs)
+		if err != nil {
+			return err
+		}
+
+		cooccurringTags, err := s.mapQueries.CooccurringTags(ctx, tx, tagID)
+		if err != nil {
+			return err
+		}
+
+		result.FocusedTag = focused
+		if resList != nil {
+			result.Resources = resList
+		}
+		result.Total = total
+		result.HasMore = limit > 0 && offset+len(result.Resources) < total
+		if cooccurringTags != nil {
+			result.CooccurringTags = cooccurringTags
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+// GetBridgeResources 原子查询同时拥有 tagAID 与 tagBID 的桥接资源分页列表。
+func (s *Library) GetBridgeResources(ctx context.Context, tagAID, tagBID string, limit, offset int) (*BridgeResources, error) {
+	if offset < 0 {
+		offset = 0
+	}
+	result := &BridgeResources{
+		Resources: make([]ResourceView, 0),
+	}
+
+	err := s.db.WithReadTx(ctx, func(tx *sql.Tx) error {
+		tagA, err := s.tags.Get(ctx, tx, tagAID)
+		if err != nil {
+			return mapNotFound(err)
+		}
+		tagB, err := s.tags.Get(ctx, tx, tagBID)
+		if err != nil {
+			return mapNotFound(err)
+		}
+
+		total, err := s.mapQueries.CountResourcesByTagPair(ctx, tx, tagAID, tagBID)
+		if err != nil {
+			return err
+		}
+
+		resIDs, err := s.mapQueries.ResourceIDsByTagPairPage(ctx, tx, tagAID, tagBID, limit, offset)
+		if err != nil {
+			return err
+		}
+
+		resList, err := s.views.assembleByIDs(ctx, tx, resIDs)
+		if err != nil {
+			return err
+		}
+
+		result.TagA = tagA
+		result.TagB = tagB
+		if resList != nil {
+			result.Resources = resList
+		}
+		result.Total = total
+		result.HasMore = limit > 0 && offset+len(result.Resources) < total
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+// ListUnconnectedResources 原子查询没有任何标签归属的资源分页列表。
+func (s *Library) ListUnconnectedResources(ctx context.Context, limit, offset int) (*UnconnectedResources, error) {
+	if offset < 0 {
+		offset = 0
+	}
+	result := &UnconnectedResources{
+		Resources: make([]ResourceView, 0),
+	}
+
+	err := s.db.WithReadTx(ctx, func(tx *sql.Tx) error {
+		total, err := s.mapQueries.CountUnconnected(ctx, tx)
+		if err != nil {
+			return err
+		}
+
+		resIDs, err := s.mapQueries.UnconnectedResourceIDsPage(ctx, tx, limit, offset)
+		if err != nil {
+			return err
+		}
+
+		resList, err := s.views.assembleByIDs(ctx, tx, resIDs)
+		if err != nil {
+			return err
+		}
+
+		if resList != nil {
+			result.Resources = resList
+		}
+		result.Total = total
+		result.HasMore = limit > 0 && offset+len(result.Resources) < total
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	return result, nil
 }
