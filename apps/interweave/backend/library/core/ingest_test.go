@@ -30,7 +30,10 @@ func TestProbeFileAvailability(t *testing.T) {
 
 	dir := t.TempDir()
 	missing := filepath.Join(dir, "absent.txt")
-	outcome := ing.probe(ctx, missing, storage.SourceTypeFile)
+	outcome, err := ing.probe(ctx, missing, storage.SourceTypeFile, nil, 0)
+	if err != nil {
+		t.Fatalf("unexpected probe error: %v", err)
+	}
 	if outcome.available {
 		t.Errorf("expected absent file to be unavailable, got %+v", outcome)
 	}
@@ -42,7 +45,10 @@ func TestProbeFileAvailability(t *testing.T) {
 	if err := os.WriteFile(present, []byte("x"), 0o644); err != nil {
 		t.Fatalf("failed to write fixture: %v", err)
 	}
-	outcome = ing.probe(ctx, present, storage.SourceTypeFile)
+	outcome, err = ing.probe(ctx, present, storage.SourceTypeFile, nil, 0)
+	if err != nil {
+		t.Fatalf("unexpected probe error: %v", err)
+	}
 	if !outcome.available {
 		t.Errorf("expected present file to be available, got %+v", outcome)
 	}
@@ -57,16 +63,16 @@ func TestProbeFileRejectsNonRegularFiles(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
 
-	if outcome := ing.probe(ctx, dir, storage.SourceTypeFile); outcome.available {
-		t.Errorf("expected directory to be unavailable, got %+v", outcome)
+	if outcome, err := ing.probe(ctx, dir, storage.SourceTypeFile, nil, 0); err != nil || outcome.available {
+		t.Errorf("expected directory to be unavailable without error, got %+v, err=%v", outcome, err)
 	}
 
 	fifo := filepath.Join(dir, "pipe")
 	if err := syscall.Mkfifo(fifo, 0o644); err != nil {
 		t.Fatalf("failed to create fifo: %v", err)
 	}
-	if outcome := ing.probe(ctx, fifo, storage.SourceTypeFile); outcome.available {
-		t.Errorf("expected fifo to be unavailable, got %+v", outcome)
+	if outcome, err := ing.probe(ctx, fifo, storage.SourceTypeFile, nil, 0); err != nil || outcome.available {
+		t.Errorf("expected fifo to be unavailable without error, got %+v, err=%v", outcome, err)
 	}
 }
 
@@ -83,7 +89,10 @@ func TestProbeURLFailureFallsBackToHostname(t *testing.T) {
 	if err != nil {
 		t.Fatalf("normalize.URL error: %v", err)
 	}
-	outcome := ing.probe(context.Background(), location, storage.SourceTypeURL)
+	outcome, err := ing.probe(context.Background(), location, storage.SourceTypeURL, nil, 0)
+	if err != nil {
+		t.Fatalf("unexpected probe error: %v", err)
+	}
 	if outcome.available {
 		t.Errorf("expected 500 response to be unavailable, got %+v", outcome)
 	}
@@ -121,8 +130,11 @@ func TestProbeURLRespectsIngestBudget(t *testing.T) {
 		t.Fatalf("normalize.URL error: %v", err)
 	}
 	start := time.Now()
-	outcome := ing.probe(context.Background(), location, storage.SourceTypeURL)
+	outcome, err := ing.probe(context.Background(), location, storage.SourceTypeURL, nil, 0)
 	elapsed := time.Since(start)
+	if err != nil {
+		t.Fatalf("unexpected probe error: %v", err)
+	}
 	if outcome.available {
 		t.Errorf("expected hanging server to be unavailable, got %+v", outcome)
 	}

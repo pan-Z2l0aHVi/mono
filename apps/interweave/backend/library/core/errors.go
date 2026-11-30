@@ -2,6 +2,7 @@ package core
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
 )
@@ -28,7 +29,21 @@ var (
 	ErrURLProbeInconclusive = errors.New("暂时无法检测（网络不可达），已保留原状态")
 	// Resource 标题不能为空。
 	ErrResourceTitleEmpty = errors.New("resource title cannot be empty")
+	// 全量标签替换与增量标签增删参数互斥或存在交集。
+	ErrConflictingTagParams = errors.New("conflicting tag parameters")
+	// 锁外探测期间目标 Source 的位置或类型发生了并发变更。
+	ErrSourceLocationDrifted = errors.New("source location changed during refresh")
 )
+
+// LocationConflictError 表示归一化位置已存在于库内某个资源，携带已有 resourceId 供调用方串联。
+type LocationConflictError struct {
+	ExistingResourceID string
+	Location           string
+}
+
+func (e *LocationConflictError) Error() string {
+	return fmt.Sprintf("location already exists on resource %s", e.ExistingResourceID)
+}
 
 // 把持久化层的 not-found 哨兵归一为核心层哨兵，隔离存储错误语义。
 func mapNotFound(err error) error {

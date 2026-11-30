@@ -2,7 +2,12 @@ package core
 
 import (
 	"context"
+	"errors"
+	"os"
 	"sync"
+
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/internal/normalize"
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
 )
 
 // DefaultCreateConcurrency 是批量纳入的默认并发度。
@@ -19,21 +24,55 @@ type CreateResourceBatchResult struct {
 	Err   error
 }
 
+// BatchCreatedItem 描述有界批量导入中单条创建成功的条目。
+type BatchCreatedItem struct {
+	Index    int
+	Location string
+	View     *ResourceView
+}
+
+// BatchSkippedItem 描述有界批量导入中因重复位置等原因跳过的条目。
+type BatchSkippedItem struct {
+	Index              int
+	Location           string
+	ExistingResourceID string
+	Reason             string
+}
+
+// BatchFailedItem 描述有界批量导入中单条失败的条目（保留原始领域/上下文错误，由上层映射协议错误码）。
+type BatchFailedItem struct {
+	Index    int
+	Location string
+	Err      error
+}
+
+// BatchCreateSummary 描述有界批量导入的聚合结果。
+type BatchCreateSummary struct {
+	Created       []BatchCreatedItem
+	Skipped       []BatchSkippedItem
+	Failed        []BatchFailedItem
+	ExpandedCount int
+	LimitExceeded bool
+}
+
 // CreateResourceBatch 并发纳入一批 Resource；单条失败不影响其余项。
 //
 // onResult 在每项结算时立即回调（顺序为完成顺序，不是输入顺序），供上层推送进度。
 // ctx 取消后不再启动新项：已开始的项按各自结果结算，未开始的项以 ctx 错误返回，
 // 调用方据此区分「已取消」与「失败」。
+// 全部 worker 结束后，若有成功创建的资源，统一执行 1 次监听对账并发射 1 条合并 library:changed。
 func (s *Library) CreateResourceBatch(
 	ctx context.Context,
 	inputs []CreateResourceInput,
 	concurrency int,
 	onResult func(CreateResourceBatchResult),
+	opts ...MutationOption,
 ) []CreateResourceBatchResult {
 	results := make([]CreateResourceBatchResult, len(inputs))
 	if len(inputs) == 0 {
 		return results
 	}
+	origin := resolveMutationOrigin(opts)
 	if concurrency <= 0 {
 		concurrency = DefaultCreateConcurrency
 	}
@@ -52,7 +91,9 @@ func (s *Library) CreateResourceBatch(
 					}
 					continue
 				}
-				view, err := s.CreateResource(ctx, inputs[index])
+				view, err := s.createResourceNoNotify(ctx, inputs[index], createConfig{
+					origin: origin,
+				})
 				results[index] = CreateResourceBatchResult{Index: index, View: view, Err: err}
 				if onResult != nil {
 					onResult(results[index])
@@ -65,5 +106,156 @@ func (s *Library) CreateResourceBatch(
 	}
 	close(jobs)
 	wg.Wait()
+
+	createdIDs := make([]string, 0, len(results))
+	anyTags := false
+	for i, r := range results {
+		if r.Err == nil && r.View != nil {
+			createdIDs = append(createdIDs, r.View.Resource.ID)
+			if len(inputs[i].Tags) > 0 {
+				anyTags = true
+			}
+		}
+	}
+	if len(createdIDs) > 0 {
+		s.resyncIndex()
+		scope := LibraryChangeScopeResources
+		if anyTags {
+			scope = LibraryChangeScopeAll
+		}
+		s.notifyLibraryChanged(LibraryChangeEvent{
+			Scope:       scope,
+			ResourceIDs: createdIDs,
+			Origin:      origin,
+		})
+	}
 	return results
+}
+
+// CreateResourcesBounded 执行有界同步批量创建：
+//   - 目录展开后（去重前）按 limit+1 早停校验，超限立即返回 LimitExceeded=true；
+//   - 逐项独立事务提交并内置唯一性去重不变量，重复 location 归入 Skipped（附 existingResourceId），单条失败不阻断其余项；
+//   - defer 中统一执行 1 次 resyncIndex()，并在有成功创建项时发射 1 条聚合 library:changed。
+func (s *Library) CreateResourcesBounded(
+	ctx context.Context,
+	items []CreateResourceInput,
+	limit int,
+	opts ...MutationOption,
+) (BatchCreateSummary, error) {
+	origin := resolveMutationOrigin(opts)
+	if limit <= 0 {
+		limit = 100
+	}
+	summary := BatchCreateSummary{
+		Created: make([]BatchCreatedItem, 0),
+		Skipped: make([]BatchSkippedItem, 0),
+		Failed:  make([]BatchFailedItem, 0),
+	}
+	if len(items) == 0 {
+		return summary, nil
+	}
+
+	// 展开 file 目录并计算去重前总条目数，命中 limit+1 立即早停。
+	expanded := make([]CreateResourceInput, 0, min(len(items), limit+1))
+	for _, item := range items {
+		if err := ctx.Err(); err != nil {
+			return summary, err
+		}
+		if item.Kind == storage.SourceTypeFile {
+			// 若路径是目录，使用有界展开。
+			if normPath, err := normalize.FilePath(item.Location); err == nil {
+				if info, statErr := os.Stat(normPath); statErr == nil && info.IsDir() {
+					remaining := limit - len(expanded)
+					// remaining == 0 时仍需以 maxCollect=1 探测目录是否真实含可导入文件，避免空目录误报超限。
+					exp, exceeded, expErr := s.expandImportPaths(ctx, []string{normPath}, remaining+1)
+					if expErr != nil {
+						return summary, expErr
+					}
+					for _, f := range exp.Files {
+						expanded = append(expanded, CreateResourceInput{
+							Kind:     storage.SourceTypeFile,
+							Location: f,
+							Note:     item.Note,
+							Tags:     item.Tags,
+						})
+					}
+					if exceeded || len(expanded) > limit {
+						summary.ExpandedCount = len(expanded)
+						summary.LimitExceeded = true
+						return summary, nil
+					}
+					continue
+				}
+			}
+		}
+		expanded = append(expanded, item)
+		if len(expanded) > limit {
+			summary.ExpandedCount = len(expanded)
+			summary.LimitExceeded = true
+			return summary, nil
+		}
+	}
+	summary.ExpandedCount = len(expanded)
+
+	createdIDs := make([]string, 0, len(expanded))
+	anyTags := false
+	defer func() {
+		if len(createdIDs) > 0 {
+			s.resyncIndex()
+			scope := LibraryChangeScopeResources
+			if anyTags {
+				scope = LibraryChangeScopeAll
+			}
+			s.notifyLibraryChanged(LibraryChangeEvent{
+				Scope:       scope,
+				ResourceIDs: createdIDs,
+				Origin:      origin,
+			})
+		}
+	}()
+
+	cfg := createConfig{
+		origin:                origin,
+		enforceUniqueLocation: true,
+	}
+	for idx, entry := range expanded {
+		if err := ctx.Err(); err != nil {
+			summary.Failed = append(summary.Failed, BatchFailedItem{
+				Index:    idx,
+				Location: entry.Location,
+				Err:      err,
+			})
+			continue
+		}
+		view, err := s.createResourceNoNotify(ctx, entry, cfg)
+		if err != nil {
+			var conflictErr *LocationConflictError
+			if errors.As(err, &conflictErr) {
+				summary.Skipped = append(summary.Skipped, BatchSkippedItem{
+					Index:              idx,
+					Location:           conflictErr.Location,
+					ExistingResourceID: conflictErr.ExistingResourceID,
+					Reason:             "duplicate_location",
+				})
+				continue
+			}
+			summary.Failed = append(summary.Failed, BatchFailedItem{
+				Index:    idx,
+				Location: entry.Location,
+				Err:      err,
+			})
+			continue
+		}
+		createdIDs = append(createdIDs, view.Resource.ID)
+		if len(entry.Tags) > 0 {
+			anyTags = true
+		}
+		summary.Created = append(summary.Created, BatchCreatedItem{
+			Index:    idx,
+			Location: entry.Location,
+			View:     view,
+		})
+	}
+
+	return summary, nil
 }

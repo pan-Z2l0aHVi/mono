@@ -56,7 +56,8 @@ func TestMapServiceGlobalLayoutBridgeAndUnconnected(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create r1: %v", err)
 	}
-	if _, err := lib.SetResourceTags(ctx, r1.Resource.ID, []string{"design", "ui"}); err != nil {
+	tags1 := []string{"design", "ui"}
+	if _, err := lib.UpdateResource(ctx, r1.Resource.ID, core.UpdateResourceInput{Tags: &tags1}); err != nil {
 		t.Fatalf("tag r1: %v", err)
 	}
 
@@ -67,7 +68,8 @@ func TestMapServiceGlobalLayoutBridgeAndUnconnected(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create r2: %v", err)
 	}
-	if _, err := lib.SetResourceTags(ctx, r2.Resource.ID, []string{"design", "ui"}); err != nil {
+	tags2 := []string{"design", "ui"}
+	if _, err := lib.UpdateResource(ctx, r2.Resource.ID, core.UpdateResourceInput{Tags: &tags2}); err != nil {
 		t.Fatalf("tag r2: %v", err)
 	}
 

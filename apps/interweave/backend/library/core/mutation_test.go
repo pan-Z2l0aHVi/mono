@@ -5,11 +5,20 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/remote"
 )
+
+type countingIndexSync struct {
+	calls atomic.Int64
+}
+
+func (c *countingIndexSync) RequestSync() {
+	c.calls.Add(1)
+}
 
 func TestUpdateResource_AtomicThreeStateAndTags(t *testing.T) {
 	lib := newTestLibrary(t)
@@ -25,16 +34,15 @@ func TestUpdateResource_AtomicThreeStateAndTags(t *testing.T) {
 		events = append(events, ev)
 	})
 
-	created, err := lib.CreateResourceStrict(ctx, CreateResourceStrictInput{
+	created, err := lib.CreateResource(ctx, CreateResourceInput{
 		Kind:         storage.SourceTypeFile,
 		Location:     filePath,
 		InitialTitle: "Initial",
 		Note:         "initial note",
 		Tags:         []string{"alpha", "beta"},
-		Origin:       MutationOriginMCP,
-	})
+	}, WithOrigin(MutationOriginMCP), WithUniqueLocation())
 	if err != nil {
-		t.Fatalf("CreateResourceStrict: %v", err)
+		t.Fatalf("CreateResource: %v", err)
 	}
 	if created.Resource.Note != "initial note" {
 		t.Fatalf("expected initial note, got %q", created.Resource.Note)
@@ -43,12 +51,11 @@ func TestUpdateResource_AtomicThreeStateAndTags(t *testing.T) {
 		t.Fatalf("expected 1 mcp event, got %+v", events)
 	}
 
-	// Duplicate location must return *LocationConflictError
-	_, err = lib.CreateResourceStrict(ctx, CreateResourceStrictInput{
+	// Duplicate location must return *LocationConflictError when WithUniqueLocation is set
+	_, err = lib.CreateResource(ctx, CreateResourceInput{
 		Kind:     storage.SourceTypeFile,
 		Location: filePath,
-		Origin:   MutationOriginMCP,
-	})
+	}, WithOrigin(MutationOriginMCP), WithUniqueLocation())
 	var conflictErr *LocationConflictError
 	if !errors.As(err, &conflictErr) || conflictErr.ExistingResourceID != created.Resource.ID {
 		t.Fatalf("expected LocationConflictError(%s), got %v", created.Resource.ID, err)
@@ -57,9 +64,8 @@ func TestUpdateResource_AtomicThreeStateAndTags(t *testing.T) {
 	// Empty title rejected, DB unchanged, no extra event
 	empty := "   "
 	_, err = lib.UpdateResource(ctx, created.Resource.ID, UpdateResourceInput{
-		Title:  &empty,
-		Origin: MutationOriginMCP,
-	})
+		Title: &empty,
+	}, WithOrigin(MutationOriginMCP))
 	if !errors.Is(err, ErrResourceTitleEmpty) {
 		t.Fatalf("expected ErrResourceTitleEmpty, got %v", err)
 	}
@@ -69,8 +75,7 @@ func TestUpdateResource_AtomicThreeStateAndTags(t *testing.T) {
 	_, err = lib.UpdateResource(ctx, created.Resource.ID, UpdateResourceInput{
 		Tags:    &full,
 		AddTags: []string{"delta"},
-		Origin:  MutationOriginMCP,
-	})
+	}, WithOrigin(MutationOriginMCP))
 	if !errors.Is(err, ErrConflictingTagParams) {
 		t.Fatalf("expected ErrConflictingTagParams, got %v", err)
 	}
@@ -79,8 +84,7 @@ func TestUpdateResource_AtomicThreeStateAndTags(t *testing.T) {
 	_, err = lib.UpdateResource(ctx, created.Resource.ID, UpdateResourceInput{
 		AddTags:    []string{"delta"},
 		RemoveTags: []string{" delta "},
-		Origin:     MutationOriginMCP,
-	})
+	}, WithOrigin(MutationOriginMCP))
 	if !errors.Is(err, ErrConflictingTagParams) {
 		t.Fatalf("expected ErrConflictingTagParams for overlap, got %v", err)
 	}
@@ -88,9 +92,8 @@ func TestUpdateResource_AtomicThreeStateAndTags(t *testing.T) {
 	// Update title only: note and tags must stay intact
 	nextTitle := "Renamed"
 	updated, err := lib.UpdateResource(ctx, created.Resource.ID, UpdateResourceInput{
-		Title:  &nextTitle,
-		Origin: MutationOriginMCP,
-	})
+		Title: &nextTitle,
+	}, WithOrigin(MutationOriginMCP))
 	if err != nil {
 		t.Fatalf("UpdateResource title only: %v", err)
 	}
@@ -104,8 +107,7 @@ func TestUpdateResource_AtomicThreeStateAndTags(t *testing.T) {
 		Note:       &emptyNote,
 		AddTags:    []string{"gamma"},
 		RemoveTags: []string{"alpha", "nonexistent"},
-		Origin:     MutationOriginMCP,
-	})
+	}, WithOrigin(MutationOriginMCP))
 	if err != nil {
 		t.Fatalf("UpdateResource note+inc tags: %v", err)
 	}
@@ -121,7 +123,7 @@ func TestUpdateResource_AtomicThreeStateAndTags(t *testing.T) {
 	}
 }
 
-func TestBatchCreateResourcesMCP_EarlyStopAndCoalescedEvent(t *testing.T) {
+func TestCreateResourcesBounded_EarlyStopAndCoalescedEvent(t *testing.T) {
 	lib := newTestLibrary(t)
 	ctx := context.Background()
 
@@ -134,11 +136,11 @@ func TestBatchCreateResourcesMCP_EarlyStopAndCoalescedEvent(t *testing.T) {
 	}
 
 	// Limit = 3 should fail-fast with LimitExceeded=true and ExpandedCount=4 (limit+1)
-	over, err := lib.BatchCreateResourcesMCP(ctx, []BatchCreateItemInput{
+	over, err := lib.CreateResourcesBounded(ctx, []CreateResourceInput{
 		{Kind: storage.SourceTypeFile, Location: dir},
-	}, 3, MutationOriginMCP)
+	}, 3, WithOrigin(MutationOriginMCP))
 	if err != nil {
-		t.Fatalf("BatchCreateResourcesMCP over limit: %v", err)
+		t.Fatalf("CreateResourcesBounded over limit: %v", err)
 	}
 	if !over.LimitExceeded || over.ExpandedCount != 4 {
 		t.Fatalf("expected LimitExceeded=true, ExpandedCount=4, got %+v", over)
@@ -150,13 +152,13 @@ func TestBatchCreateResourcesMCP_EarlyStopAndCoalescedEvent(t *testing.T) {
 	})
 
 	// Run with limit 10 + a duplicate + an SSRF-blocked URL
-	res, err := lib.BatchCreateResourcesMCP(ctx, []BatchCreateItemInput{
+	res, err := lib.CreateResourcesBounded(ctx, []CreateResourceInput{
 		{Kind: storage.SourceTypeFile, Location: dir},
 		{Kind: storage.SourceTypeFile, Location: filepath.Join(dir, "file-a.txt")},
 		{Kind: storage.SourceTypeURL, Location: "http://127.0.0.1:9999/secret"},
-	}, 10, MutationOriginMCP)
+	}, 10, WithOrigin(MutationOriginMCP))
 	if err != nil {
-		t.Fatalf("BatchCreateResourcesMCP: %v", err)
+		t.Fatalf("CreateResourcesBounded: %v", err)
 	}
 	if len(res.Created) != 5 {
 		t.Fatalf("expected 5 created, got %d", len(res.Created))
@@ -164,15 +166,15 @@ func TestBatchCreateResourcesMCP_EarlyStopAndCoalescedEvent(t *testing.T) {
 	if len(res.Skipped) != 1 || res.Skipped[0].ExistingResourceID == "" {
 		t.Fatalf("expected 1 skipped with existingResourceId, got %+v", res.Skipped)
 	}
-	if len(res.Failed) != 1 || res.Failed[0].Code != "constraint_violation" {
-		t.Fatalf("expected 1 SSRF constraint_violation failure, got %+v", res.Failed)
+	if len(res.Failed) != 1 || !errors.Is(res.Failed[0].Err, remote.ErrSSRFBlocked) {
+		t.Fatalf("expected 1 SSRF failure with remote.ErrSSRFBlocked, got %+v", res.Failed)
 	}
-	if len(events) != 1 || len(events[0].ResourceIDs) != 5 {
-		t.Fatalf("expected exactly 1 coalesced library:changed event with 5 ids, got %+v", events)
+	if len(events) != 1 || len(events[0].ResourceIDs) != 5 || events[0].Origin != MutationOriginMCP {
+		t.Fatalf("expected exactly 1 coalesced mcp library:changed event with 5 ids, got %+v", events)
 	}
 }
 
-func TestRefreshSourceChecked_SSRFBlocked(t *testing.T) {
+func TestRefreshSource_SSRFBlockedForMCP(t *testing.T) {
 	lib := newTestLibrary(t)
 	lib.ingest.fetcher = remote.NewFetcher()
 	ctx := context.Background()
@@ -186,7 +188,7 @@ func TestRefreshSourceChecked_SSRFBlocked(t *testing.T) {
 		t.Fatalf("CreateResource: %v", err)
 	}
 
-	_, err = lib.RefreshSourceChecked(ctx, created.Sources[0].ID, MutationOriginMCP)
+	_, err = lib.RefreshSource(ctx, created.Sources[0].ID, WithOrigin(MutationOriginMCP))
 	if !errors.Is(err, remote.ErrSSRFBlocked) {
 		t.Fatalf("expected remote.ErrSSRFBlocked, got %v", err)
 	}
@@ -222,7 +224,7 @@ func TestSyncFolder_BlocksInternalProtectedDirsBidirectionally(t *testing.T) {
 	}
 }
 
-func TestBatchCreateResourcesMCP_EmptyDirAtLimitNotExceeded(t *testing.T) {
+func TestCreateResourcesBounded_EmptyDirAtLimitNotExceeded(t *testing.T) {
 	lib := newTestLibrary(t)
 	ctx := context.Background()
 
@@ -240,13 +242,13 @@ func TestBatchCreateResourcesMCP_EmptyDirAtLimitNotExceeded(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	summary, err := lib.BatchCreateResourcesMCP(ctx, []BatchCreateItemInput{
+	summary, err := lib.CreateResourcesBounded(ctx, []CreateResourceInput{
 		{Kind: storage.SourceTypeFile, Location: f1},
 		{Kind: storage.SourceTypeFile, Location: f2},
 		{Kind: storage.SourceTypeFile, Location: emptyDir},
-	}, 2, MutationOriginMCP)
+	}, 2, WithOrigin(MutationOriginMCP))
 	if err != nil {
-		t.Fatalf("BatchCreateResourcesMCP: %v", err)
+		t.Fatalf("CreateResourcesBounded: %v", err)
 	}
 	if summary.LimitExceeded {
 		t.Fatalf("expected empty directory at limit not to trigger LimitExceeded, got %+v", summary)
@@ -269,23 +271,21 @@ func TestUpdateResource_ClearTagsAndAtomicRollback(t *testing.T) {
 	if err := os.WriteFile(f, []byte("doc"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	created, err := lib.CreateResourceStrict(ctx, CreateResourceStrictInput{
+	created, err := lib.CreateResource(ctx, CreateResourceInput{
 		Kind:         storage.SourceTypeFile,
 		Location:     f,
 		InitialTitle: "Original",
 		Tags:         []string{"alpha", "beta"},
-		Origin:       MutationOriginMCP,
-	})
+	}, WithOrigin(MutationOriginMCP), WithUniqueLocation())
 	if err != nil {
-		t.Fatalf("CreateResourceStrict: %v", err)
+		t.Fatalf("CreateResource: %v", err)
 	}
 	events = nil
 
 	emptyTags := []string{}
 	cleared, err := lib.UpdateResource(ctx, created.Resource.ID, UpdateResourceInput{
-		Tags:   &emptyTags,
-		Origin: MutationOriginMCP,
-	})
+		Tags: &emptyTags,
+	}, WithOrigin(MutationOriginMCP))
 	if err != nil {
 		t.Fatalf("UpdateResource clear tags: %v", err)
 	}
@@ -300,8 +300,7 @@ func TestUpdateResource_ClearTagsAndAtomicRollback(t *testing.T) {
 		Title:   &newTitle,
 		Tags:    &replaceTags,
 		AddTags: []string{"delta"},
-		Origin:  MutationOriginMCP,
-	})
+	}, WithOrigin(MutationOriginMCP))
 	if !errors.Is(err, ErrConflictingTagParams) {
 		t.Fatalf("expected ErrConflictingTagParams, got %v", err)
 	}
@@ -327,5 +326,114 @@ func TestSetInternalProtectedDirs_MultiLevelNonExistentPath(t *testing.T) {
 
 	if _, err := lib.AddSyncFolder(ctx, AddSyncFolderInput{RootPath: parent}); !errors.Is(err, ErrSyncRootOverlapsInternalDir) {
 		t.Fatalf("expected ErrSyncRootOverlapsInternalDir for ancestor of non-existent protected dir, got %v", err)
+	}
+}
+
+func TestGUIWritePathsEmitDefaultGUIOriginEvents(t *testing.T) {
+	lib := newTestLibrary(t)
+	ctx := context.Background()
+
+	var events []LibraryChangeEvent
+	lib.SetLibraryChangedHandler(func(ev LibraryChangeEvent) {
+		events = append(events, ev)
+	})
+
+	dir := t.TempDir()
+	f1 := filepath.Join(dir, "a.txt")
+	f2 := filepath.Join(dir, "b.txt")
+	f3 := filepath.Join(dir, "c.txt")
+	for _, p := range []string{f1, f2, f3} {
+		if err := os.WriteFile(p, []byte("ok"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	res, err := lib.CreateResource(ctx, CreateResourceInput{Kind: storage.SourceTypeFile, Location: f1})
+	if err != nil {
+		t.Fatalf("CreateResource: %v", err)
+	}
+	tag, err := lib.AddTagToResource(ctx, res.Resource.ID, "design")
+	if err != nil {
+		t.Fatalf("AddTagToResource: %v", err)
+	}
+	if err := lib.RemoveTagFromResource(ctx, res.Resource.ID, tag.ID); err != nil {
+		t.Fatalf("RemoveTagFromResource: %v", err)
+	}
+	withSecond, err := lib.AddSource(ctx, res.Resource.ID, storage.SourceTypeFile, f2)
+	if err != nil {
+		t.Fatalf("AddSource: %v", err)
+	}
+	secondID := withSecond.Sources[1].ID
+	if _, err := lib.ReplaceSource(ctx, secondID, f3); err != nil {
+		t.Fatalf("ReplaceSource: %v", err)
+	}
+	if _, err := lib.RefreshSource(ctx, secondID); err != nil {
+		t.Fatalf("RefreshSource: %v", err)
+	}
+	if _, err := lib.SetPreferredSource(ctx, res.Resource.ID, secondID); err != nil {
+		t.Fatalf("SetPreferredSource: %v", err)
+	}
+	if _, err := lib.RemoveSource(ctx, secondID); err != nil {
+		t.Fatalf("RemoveSource: %v", err)
+	}
+	if err := lib.DeleteResource(ctx, res.Resource.ID); err != nil {
+		t.Fatalf("DeleteResource: %v", err)
+	}
+
+	if len(events) != 9 {
+		t.Fatalf("expected 9 GUI library:changed events, got %d: %+v", len(events), events)
+	}
+	for i, ev := range events {
+		if ev.Origin != MutationOriginGUI {
+			t.Errorf("event[%d] expected origin=%q, got %q", i, MutationOriginGUI, ev.Origin)
+		}
+		if len(ev.ResourceIDs) != 1 || ev.ResourceIDs[0] != res.Resource.ID {
+			t.Errorf("event[%d] unexpected ResourceIDs: %+v", i, ev.ResourceIDs)
+		}
+	}
+}
+
+func TestCreateResourceBatch_CoalescesIndexSyncAndEvent(t *testing.T) {
+	lib := newTestLibrary(t)
+	ctx := context.Background()
+
+	syncCounter := &countingIndexSync{}
+	lib.SetIndexSync(syncCounter)
+	var events []LibraryChangeEvent
+	lib.SetLibraryChangedHandler(func(ev LibraryChangeEvent) {
+		events = append(events, ev)
+	})
+
+	dir := t.TempDir()
+	inputs := make([]CreateResourceInput, 0, 3)
+	for i := range 3 {
+		p := filepath.Join(dir, "b-"+string(rune('a'+i))+".txt")
+		if err := os.WriteFile(p, []byte("ok"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		inputs = append(inputs, CreateResourceInput{
+			Kind:     storage.SourceTypeFile,
+			Location: p,
+			Tags:     []string{"batch"},
+		})
+	}
+
+	results := lib.CreateResourceBatch(ctx, inputs, 2, nil)
+	if len(results) != 3 {
+		t.Fatalf("expected 3 results, got %d", len(results))
+	}
+	if syncCounter.calls.Load() != 1 {
+		t.Fatalf("expected exactly 1 coalesced resyncIndex call, got %d", syncCounter.calls.Load())
+	}
+	if len(events) != 1 || events[0].Origin != MutationOriginGUI || events[0].Scope != LibraryChangeScopeAll || len(events[0].ResourceIDs) != 3 {
+		t.Fatalf("unexpected coalesced batch event: %+v", events)
+	}
+
+	// Canceled context before start -> 0 created -> 0 additional resyncIndex / events
+	canceledCtx, cancel := context.WithCancel(ctx)
+	cancel()
+	lib.CreateResourceBatch(canceledCtx, inputs, 2, nil)
+	if syncCounter.calls.Load() != 1 || len(events) != 1 {
+		t.Fatalf("expected no resyncIndex or event for all-canceled batch, got sync=%d events=%d", syncCounter.calls.Load(), len(events))
 	}
 }

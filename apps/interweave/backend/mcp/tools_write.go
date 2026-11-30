@@ -48,14 +48,13 @@ func registerLibraryWriteTools(
 		callCtx, cancel := context.WithTimeout(ctx, toolCallTimeout)
 		defer cancel()
 
-		view, err := lib.CreateResourceStrict(callCtx, core.CreateResourceStrictInput{
+		view, err := lib.CreateResource(callCtx, core.CreateResourceInput{
 			Kind:         srcType,
 			Location:     in.Location,
 			InitialTitle: in.Title,
 			Note:         in.Note,
 			Tags:         in.Tags,
-			Origin:       core.MutationOriginMCP,
-		})
+		}, core.WithOrigin(core.MutationOriginMCP), core.WithUniqueLocation())
 		if err != nil {
 			return mapToolError[ResourceDetailDTO](err, logf)
 		}
@@ -70,7 +69,7 @@ func registerLibraryWriteTools(
 		if len(in.Items) == 0 {
 			return toolErrorResult("invalid_argument", "items must not be empty", nil), BatchCreateResourcesOutput{}, nil
 		}
-		items := make([]core.BatchCreateItemInput, 0, len(in.Items))
+		items := make([]core.CreateResourceInput, 0, len(in.Items))
 		for _, item := range in.Items {
 			srcType := storage.SourceType(strings.TrimSpace(item.SourceType))
 			if srcType != storage.SourceTypeFile && srcType != storage.SourceTypeURL {
@@ -79,7 +78,7 @@ func registerLibraryWriteTools(
 			if strings.TrimSpace(item.Location) == "" {
 				return toolErrorResult("invalid_argument", "each item location is required", nil), BatchCreateResourcesOutput{}, nil
 			}
-			items = append(items, core.BatchCreateItemInput{
+			items = append(items, core.CreateResourceInput{
 				Kind:         srcType,
 				Location:     item.Location,
 				InitialTitle: item.Title,
@@ -97,7 +96,7 @@ func registerLibraryWriteTools(
 		callCtx, cancel := context.WithTimeout(ctx, longToolCallTimeout)
 		defer cancel()
 
-		summary, err := lib.BatchCreateResourcesMCP(callCtx, items, maxBatchCreateItems, core.MutationOriginMCP)
+		summary, err := lib.CreateResourcesBounded(callCtx, items, maxBatchCreateItems, core.WithOrigin(core.MutationOriginMCP))
 		if err != nil {
 			return mapToolError[BatchCreateResourcesOutput](err, logf)
 		}
@@ -160,8 +159,7 @@ func registerLibraryWriteTools(
 			Tags:       in.Tags,
 			AddTags:    in.AddTags,
 			RemoveTags: in.RemoveTags,
-			Origin:     core.MutationOriginMCP,
-		})
+		}, core.WithOrigin(core.MutationOriginMCP))
 		if err != nil {
 			return mapToolError[ResourceDetailDTO](err, logf)
 		}
@@ -180,7 +178,7 @@ func registerLibraryWriteTools(
 		callCtx, cancel := context.WithTimeout(ctx, toolCallTimeout)
 		defer cancel()
 
-		if err := lib.DeleteResourceWithOrigin(callCtx, id, core.MutationOriginMCP); err != nil {
+		if err := lib.DeleteResource(callCtx, id, core.WithOrigin(core.MutationOriginMCP)); err != nil {
 			return mapToolError[DeleteResourceOutput](err, logf)
 		}
 		return nil, DeleteResourceOutput{DeletedID: id}, nil
@@ -205,7 +203,7 @@ func registerLibraryWriteTools(
 		callCtx, cancel := context.WithTimeout(ctx, toolCallTimeout)
 		defer cancel()
 
-		view, err := lib.AddSourceStrict(callCtx, resourceID, srcType, in.Location, core.MutationOriginMCP)
+		view, err := lib.AddSource(callCtx, resourceID, srcType, in.Location, core.WithOrigin(core.MutationOriginMCP), core.WithUniqueLocation())
 		if err != nil {
 			return mapToolError[ResourceDetailDTO](err, logf)
 		}
@@ -227,7 +225,7 @@ func registerLibraryWriteTools(
 		callCtx, cancel := context.WithTimeout(ctx, toolCallTimeout)
 		defer cancel()
 
-		view, err := lib.ReplaceSourceWithOrigin(callCtx, sourceID, in.Location, core.MutationOriginMCP)
+		view, err := lib.ReplaceSource(callCtx, sourceID, in.Location, core.WithOrigin(core.MutationOriginMCP))
 		if err != nil {
 			return mapToolError[ResourceDetailDTO](err, logf)
 		}
@@ -247,7 +245,7 @@ func registerLibraryWriteTools(
 		callCtx, cancel := context.WithTimeout(ctx, toolCallTimeout)
 		defer cancel()
 
-		view, err := lib.SetPreferredSourceWithOrigin(callCtx, resourceID, sourceID, core.MutationOriginMCP)
+		view, err := lib.SetPreferredSource(callCtx, resourceID, sourceID, core.WithOrigin(core.MutationOriginMCP))
 		if err != nil {
 			return mapToolError[ResourceDetailDTO](err, logf)
 		}
@@ -266,7 +264,7 @@ func registerLibraryWriteTools(
 		callCtx, cancel := context.WithTimeout(ctx, toolCallTimeout)
 		defer cancel()
 
-		view, err := lib.RemoveSourceWithOrigin(callCtx, sourceID, core.MutationOriginMCP)
+		view, err := lib.RemoveSource(callCtx, sourceID, core.WithOrigin(core.MutationOriginMCP))
 		if err != nil {
 			return mapToolError[ResourceDetailDTO](err, logf)
 		}
@@ -291,7 +289,7 @@ func registerLibraryWriteTools(
 		callCtx, cancel := context.WithTimeout(ctx, toolCallTimeout)
 		defer cancel()
 
-		res, err := lib.RefreshSourceChecked(callCtx, sourceID, core.MutationOriginMCP)
+		res, err := lib.RefreshSource(callCtx, sourceID, core.WithOrigin(core.MutationOriginMCP))
 		if err != nil {
 			return mapToolError[RefreshSourceOutput](err, logf)
 		}

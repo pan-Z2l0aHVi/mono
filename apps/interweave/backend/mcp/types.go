@@ -74,15 +74,15 @@ type LibraryReader interface {
 // LibraryMutator 扩展 LibraryReader 以支持全部资源与来源写操作；*core.Library 直接满足此接口。
 type LibraryMutator interface {
 	LibraryReader
-	CreateResourceStrict(ctx context.Context, input core.CreateResourceStrictInput) (*core.ResourceView, error)
-	BatchCreateResourcesMCP(ctx context.Context, items []core.BatchCreateItemInput, limit int, origin core.MutationOrigin) (core.BatchCreateSummary, error)
-	UpdateResource(ctx context.Context, resourceID string, input core.UpdateResourceInput) (*core.ResourceView, error)
-	DeleteResourceWithOrigin(ctx context.Context, resourceID string, origin core.MutationOrigin) error
-	AddSourceStrict(ctx context.Context, resourceID string, srcType storage.SourceType, input string, origin core.MutationOrigin) (*core.ResourceView, error)
-	ReplaceSourceWithOrigin(ctx context.Context, sourceID string, input string, origin core.MutationOrigin) (*core.ResourceView, error)
-	SetPreferredSourceWithOrigin(ctx context.Context, resourceID string, sourceID string, origin core.MutationOrigin) (*core.ResourceView, error)
-	RemoveSourceWithOrigin(ctx context.Context, sourceID string, origin core.MutationOrigin) (*core.ResourceView, error)
-	RefreshSourceChecked(ctx context.Context, sourceID string, origin core.MutationOrigin) (core.RefreshSourceResult, error)
+	CreateResource(ctx context.Context, input core.CreateResourceInput, opts ...core.CreateOption) (*core.ResourceView, error)
+	CreateResourcesBounded(ctx context.Context, items []core.CreateResourceInput, limit int, opts ...core.MutationOption) (core.BatchCreateSummary, error)
+	UpdateResource(ctx context.Context, resourceID string, input core.UpdateResourceInput, opts ...core.MutationOption) (*core.ResourceView, error)
+	DeleteResource(ctx context.Context, resourceID string, opts ...core.MutationOption) error
+	AddSource(ctx context.Context, resourceID string, srcType storage.SourceType, input string, opts ...core.CreateOption) (*core.ResourceView, error)
+	ReplaceSource(ctx context.Context, sourceID string, input string, opts ...core.MutationOption) (*core.ResourceView, error)
+	SetPreferredSource(ctx context.Context, resourceID string, sourceID string, opts ...core.MutationOption) (*core.ResourceView, error)
+	RemoveSource(ctx context.Context, sourceID string, opts ...core.MutationOption) (*core.ResourceView, error)
+	RefreshSource(ctx context.Context, sourceID string, opts ...core.MutationOption) (core.RefreshSourceResult, error)
 }
 
 // SyncCoordinator 收口全部同步文件夹管理操作，零 Wails 依赖，由组合根将 core + syncwatch 编排注入。

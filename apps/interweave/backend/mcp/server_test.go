@@ -80,7 +80,7 @@ func TestEndToEndMCPToolsAndSecurityMiddleware(t *testing.T) {
 	}
 	// 写入超长备注验证 32 KiB 截断标记，并添加一个带 userinfo 的 URL 来源验证脱敏
 	bigNote := strings.Repeat("x", 35*1024)
-	if _, err := lib.UpdateResourceNote(ctx, r1.Resource.ID, bigNote); err != nil {
+	if _, err := lib.UpdateResource(ctx, r1.Resource.ID, core.UpdateResourceInput{Note: &bigNote}); err != nil {
 		t.Fatalf("update note: %v", err)
 	}
 	if _, err := lib.AddSource(ctx, r1.Resource.ID, storage.SourceTypeURL, "https://alice:secret@example.com/docs"); err != nil {

@@ -60,11 +60,11 @@ func (s *SourceService) RemoveSource(ctx context.Context, sourceID string) (*Res
 
 // RefreshSource 重新检查同一位置的可用性与展示信息，不改变 location；类型由存量 Source 决定。
 func (s *SourceService) RefreshSource(ctx context.Context, sourceID string) (*ResourceDTO, error) {
-	view, err := s.core.RefreshSource(ctx, sourceID)
+	res, err := s.core.RefreshSource(ctx, sourceID)
 	if err != nil {
 		return nil, err
 	}
-	return resourceViewToDTOWithURLs(view, s.urls), nil
+	return resourceViewToDTOWithURLs(res.Resource, s.urls), nil
 }
 
 // ProbeURLSourceOnOpen 在用户打开详情时以短预算重新判定 URL 可用性。

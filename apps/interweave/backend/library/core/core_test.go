@@ -395,7 +395,8 @@ func TestSetResourceTagsReplacesWholeSet(t *testing.T) {
 		t.Fatalf("seed tag timestamp: %v", err)
 	}
 
-	updated, err := tagService.SetResourceTags(ctx, resourceID, []string{"  Tokyo  ", "Photography", "Photography"})
+	nextTags := []string{"  Tokyo  ", "Photography", "Photography"}
+	updated, err := tagService.UpdateResource(ctx, resourceID, core.UpdateResourceInput{Tags: &nextTags})
 	if err != nil {
 		t.Fatalf("SetResourceTags error: %v", err)
 	}
@@ -416,7 +417,8 @@ func TestSetResourceTagsReplacesWholeSet(t *testing.T) {
 	}
 
 	// 空集合清空全部归属，返回完整视图且 Tags 为空。
-	clearedView, err := tagService.SetResourceTags(ctx, resourceID, nil)
+	var nilTags []string
+	clearedView, err := tagService.UpdateResource(ctx, resourceID, core.UpdateResourceInput{Tags: &nilTags})
 	if err != nil {
 		t.Fatalf("SetResourceTags (clear) error: %v", err)
 	}
@@ -446,7 +448,7 @@ func TestSetResourceTagsKeepsRequestOrderForNewTaggings(t *testing.T) {
 		t.Fatalf("addFileResource error: %v", err)
 	}
 	requested := []string{"Work", "Travel", "Archive"}
-	if _, err := tagService.SetResourceTags(ctx, view.Resource.ID, requested); err != nil {
+	if _, err := tagService.UpdateResource(ctx, view.Resource.ID, core.UpdateResourceInput{Tags: &requested}); err != nil {
 		t.Fatalf("SetResourceTags error: %v", err)
 	}
 
@@ -510,10 +512,12 @@ func TestSetResourceTagsRejectsInvalidNamesAtomically(t *testing.T) {
 		t.Fatalf("AddTagToResource error: %v", err)
 	}
 
-	if _, err := tagService.SetResourceTags(ctx, resourceID, []string{"Valid", "   "}); err == nil {
+	badTags := []string{"Valid", "   "}
+	if _, err := tagService.UpdateResource(ctx, resourceID, core.UpdateResourceInput{Tags: &badTags}); err == nil {
 		t.Fatal("expected a blank tag name to fail the whole set, got nil")
 	}
-	if _, err := tagService.SetResourceTags(ctx, "missing", []string{"Valid"}); !errors.Is(err, core.ErrResourceNotFound) {
+	validTags := []string{"Valid"}
+	if _, err := tagService.UpdateResource(ctx, "missing", core.UpdateResourceInput{Tags: &validTags}); !errors.Is(err, core.ErrResourceNotFound) {
 		t.Errorf("expected core.ErrResourceNotFound for missing resource, got %v", err)
 	}
 
