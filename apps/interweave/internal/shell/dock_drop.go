@@ -11,104 +11,11 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
-	"sync"
 )
 
-// DockDropSink 接收解包后的文件/URL 拖放事件并前置窗口。
-type DockDropSink interface {
-	EmitFiles(paths []string)
-	EmitURLs(urls []string)
-	PresentWindow()
-}
-
-// DockDropDispatcher 缓冲冷启动时由 Dock/任务栏图标拖入的文件与链接，
-// 待前端运行时就绪后再一次性发往导入队列并前置窗口。
-type DockDropDispatcher struct {
-	mu           sync.Mutex
-	ready        bool
-	pendingFiles []string
-	pendingURLs  []string
-	sink         DockDropSink
-}
-
-// NewDockDropDispatcher 创建 Dock/任务栏拖放分发器。
-func NewDockDropDispatcher(sink DockDropSink) *DockDropDispatcher {
-	return &DockDropDispatcher{sink: sink}
-}
-
-// ResetReady 在 WebView 重建时把就绪状态退回缓冲态，避免新窗口尚未加载完就收到拖放事件。
-func (d *DockDropDispatcher) ResetReady() {
-	d.mu.Lock()
-	d.ready = false
-	d.mu.Unlock()
-}
-
-// MarkReady 标记前端就绪并一次性冲刷缓冲的拖放项。
-func (d *DockDropDispatcher) MarkReady() {
-	d.mu.Lock()
-	d.ready = true
-	files := dedupeTrimmed(d.pendingFiles)
-	urls := dedupeTrimmed(d.pendingURLs)
-	d.pendingFiles = nil
-	d.pendingURLs = nil
-	d.mu.Unlock()
-
-	if len(files) > 0 {
-		d.sink.EmitFiles(files)
-	}
-	if len(urls) > 0 {
-		d.sink.EmitURLs(urls)
-	}
-	if len(files) > 0 || len(urls) > 0 {
-		d.sink.PresentWindow()
-	}
-}
-
-// HandleOpenedFiles 分离普通文件与链接快捷方式，并在就绪后立即派发或缓冲。
-func (d *DockDropDispatcher) HandleOpenedFiles(paths []string) {
-	files, urls := splitOpenedPaths(paths)
-	if len(files) == 0 && len(urls) == 0 {
-		return
-	}
-
-	d.mu.Lock()
-	if !d.ready {
-		d.pendingFiles = append(d.pendingFiles, files...)
-		d.pendingURLs = append(d.pendingURLs, urls...)
-		d.mu.Unlock()
-		return
-	}
-	d.mu.Unlock()
-
-	if len(files) > 0 {
-		d.sink.EmitFiles(files)
-	}
-	if len(urls) > 0 {
-		d.sink.EmitURLs(urls)
-	}
-	d.sink.PresentWindow()
-}
-
-// HandleLaunchedURL 校验并派发或缓冲启动 URL。
-func (d *DockDropDispatcher) HandleLaunchedURL(raw string) {
-	parsed, ok := normalizeHTTPURL(raw)
-	if !ok {
-		return
-	}
-
-	d.mu.Lock()
-	if !d.ready {
-		d.pendingURLs = append(d.pendingURLs, parsed)
-		d.mu.Unlock()
-		return
-	}
-	d.mu.Unlock()
-
-	d.sink.EmitURLs([]string{parsed})
-	d.sink.PresentWindow()
-}
-
-func splitOpenedPaths(paths []string) (files []string, urls []string) {
+// ParseOpenedPaths 分离普通文件路径与链接快捷方式（.webloc / .url），返回去重清洗后的文件与 URL 列表。
+// 该函数可能读取快捷方式文件并在 macOS 上调用 plutil，应由调用方在非 UI 主线程执行后再投递给 DesktopShell。
+func ParseOpenedPaths(paths []string) (files []string, urls []string) {
 	for _, raw := range paths {
 		path := strings.TrimSpace(raw)
 		if path == "" {
@@ -121,6 +28,23 @@ func splitOpenedPaths(paths []string) (files []string, urls []string) {
 		files = append(files, path)
 	}
 	return dedupeTrimmed(files), dedupeTrimmed(urls)
+}
+
+// NormalizeHTTPURL 校验并规范化外部传入的 http/https URL。
+func NormalizeHTTPURL(raw string) (string, bool) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", false
+	}
+	parsed, err := url.Parse(trimmed)
+	if err != nil || parsed.Host == "" {
+		return "", false
+	}
+	scheme := strings.ToLower(parsed.Scheme)
+	if scheme != "http" && scheme != "https" {
+		return "", false
+	}
+	return parsed.String(), true
 }
 
 func dedupeTrimmed(items []string) []string {
@@ -141,22 +65,6 @@ func dedupeTrimmed(items []string) []string {
 		result = append(result, trimmed)
 	}
 	return result
-}
-
-func normalizeHTTPURL(raw string) (string, bool) {
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" {
-		return "", false
-	}
-	parsed, err := url.Parse(trimmed)
-	if err != nil || parsed.Host == "" {
-		return "", false
-	}
-	scheme := strings.ToLower(parsed.Scheme)
-	if scheme != "http" && scheme != "https" {
-		return "", false
-	}
-	return parsed.String(), true
 }
 
 func parseLinkShortcut(path string) (string, bool) {
@@ -205,7 +113,7 @@ func parseWeblocXML(data []byte) (string, bool) {
 			if inKey {
 				currentKey = text
 			} else if inString && currentKey == "URL" {
-				return normalizeHTTPURL(text)
+				return NormalizeHTTPURL(text)
 			}
 		}
 	}
@@ -218,7 +126,7 @@ func parseURLShortcutINI(data []byte) (string, bool) {
 		if len(trimmed) < 4 || !strings.EqualFold(trimmed[:4], "URL=") {
 			continue
 		}
-		if parsed, ok := normalizeHTTPURL(trimmed[4:]); ok {
+		if parsed, ok := NormalizeHTTPURL(trimmed[4:]); ok {
 			return parsed, true
 		}
 	}

@@ -7,8 +7,6 @@ import (
 	"testing"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/i18n"
-
-	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 func TestTrayIconsEmbedded(t *testing.T) {
@@ -124,131 +122,21 @@ func TestTrayMCPCheckbox(t *testing.T) {
 	}
 }
 
-func TestMainWindowControllerStateListenerDispose(t *testing.T) {
-	controller := &mainWindowController{}
-	calls := 0
-	dispose := controller.addStateListener(func(bool) { calls++ })
-
-	controller.setLightMode(true)
-	if calls != 1 {
-		t.Fatalf("expected state listener to be called once, got %d", calls)
+func TestWindowSlotGenerationTrackingAndDetach(t *testing.T) {
+	slot := &windowSlot{currentID: 2}
+	if slot.isCurrent(0) || slot.isCurrent(1) || !slot.isCurrent(2) {
+		t.Fatalf("expected only windowID=2 to match current slot")
 	}
-
-	// 托盘随设置销毁时必须注销监听，重建后不能叠加旧菜单的刷新回调。
-	dispose()
-	controller.setLightMode(false)
-	if calls != 1 {
-		t.Fatalf("expected disposed state listener not to be called, got %d extra calls", calls-1)
+	// 零值或不匹配 ID 的 Detach/Destroy 必须幂等空转。
+	slot.Detach(0)
+	slot.Detach(1)
+	slot.Destroy(0)
+	slot.Destroy(1)
+	if !slot.isCurrent(2) {
+		t.Fatal("mismatched or zero Detach/Destroy must not clear current window")
 	}
-}
-
-// TestMainWindowCloseHookReleasesWebView 钉住轻量模式销毁 WebView 的关键分支：
-// 主动销毁的关闭事件不能被取消，Wails 默认监听器才会 close 原生窗口并释放 WKWebView；
-// 用户关闭仍交给 shell（最小化到托盘时取消，走 Hide 保留 WebView）。
-func TestMainWindowCloseHookReleasesWebView(t *testing.T) {
-	controller := &mainWindowController{}
-	shellCloses := 0
-	controller.onClosing = func(event *application.WindowEvent) {
-		shellCloses++
-		event.Cancel()
-	}
-
-	intent := &windowCloseIntent{}
-	hook := controller.closeHook(intent)
-
-	userClose := application.NewWindowEvent()
-	hook(userClose)
-	if shellCloses != 1 || !userClose.IsCancelled() {
-		t.Fatalf("user close must be delegated to shell and cancellable, shellCloses=%d cancelled=%v", shellCloses, userClose.IsCancelled())
-	}
-
-	// 轻量模式：意图置位后关闭事件既不进 shell，也不取消，交给 Wails 默认监听器销毁窗口。
-	intent.destroyRequested.Store(true)
-	lightClose := application.NewWindowEvent()
-	hook(lightClose)
-	if shellCloses != 1 || lightClose.IsCancelled() {
-		t.Fatalf("light-mode destroy must bypass shell without cancelling, shellCloses=%d cancelled=%v", shellCloses, lightClose.IsCancelled())
-	}
-	if intent.destroyRequested.Load() {
-		t.Fatal("destroy intent must be consumed exactly once")
-	}
-
-	// 新窗口的关闭不受旧窗口意图影响。
-	nextIntent := &windowCloseIntent{}
-	nextClose := application.NewWindowEvent()
-	controller.closeHook(nextIntent)(nextClose)
-	if shellCloses != 2 || !nextClose.IsCancelled() {
-		t.Fatalf("new window close must still go through shell, shellCloses=%d cancelled=%v", shellCloses, nextClose.IsCancelled())
-	}
-}
-
-type stubTrayHandle struct {
-	destroyed  int
-	mcpChecked []bool
-}
-
-func (h *stubTrayHandle) RefreshLocale(i18n.Locale) {}
-
-func (h *stubTrayHandle) SyncMCPChecked(enabled bool) {
-	h.mcpChecked = append(h.mcpChecked, enabled)
-}
-
-func (h *stubTrayHandle) Destroy() {
-	h.destroyed++
-}
-
-func TestSystemTrayControllerSyncsWithSetting(t *testing.T) {
-	created := 0
-	var handles []*stubTrayHandle
-	enabled := false
-
-	controller := newSystemTrayController(
-		func() bool { return enabled },
-		func() trayHandle {
-			created++
-			h := &stubTrayHandle{}
-			handles = append(handles, h)
-			return h
-		},
-		func(handle trayHandle) { handle.Destroy() },
-	)
-
-	// 初始关闭：不创建托盘；同步 MCP 勾选状态应安全空转。
-	controller.Sync()
-	controller.SyncMCPChecked(true)
-	if created != 0 {
-		t.Fatalf("expected no tray created when initially disabled, got %d", created)
-	}
-
-	// 开启后创建一次；重复开启保持幂等。
-	enabled = true
-	controller.Sync()
-	controller.Sync()
-	if created != 1 {
-		t.Fatalf("expected exactly 1 tray created when enabled, got %d", created)
-	}
-	if handles[0].destroyed != 0 {
-		t.Fatalf("expected active tray not to be destroyed, got %d", handles[0].destroyed)
-	}
-
-	controller.SyncMCPChecked(true)
-	controller.SyncMCPChecked(false)
-	if len(handles[0].mcpChecked) != 2 || !handles[0].mcpChecked[0] || handles[0].mcpChecked[1] {
-		t.Fatalf("expected MCP checked updates forwarded to active tray handle, got %v", handles[0].mcpChecked)
-	}
-
-	// 关闭后立即移除已有托盘；重复关闭不重复销毁。
-	enabled = false
-	controller.Sync()
-	controller.Sync()
-	if handles[0].destroyed != 1 {
-		t.Fatalf("expected tray to be destroyed once when disabled, got %d", handles[0].destroyed)
-	}
-
-	// 再次开启可重新创建新托盘。
-	enabled = true
-	controller.Sync()
-	if created != 2 {
-		t.Fatalf("expected tray to be recreated when re-enabled, got %d", created)
+	slot.Detach(2)
+	if slot.isCurrent(2) {
+		t.Fatal("expected matching Detach to clear current window ID")
 	}
 }
