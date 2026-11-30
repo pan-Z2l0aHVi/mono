@@ -17,15 +17,16 @@ func (MapStore) CountUnconnected(ctx context.Context, q Queryer) (int, error) {
 	return count, err
 }
 
-// 按直接归属数量返回主题节点，排除零引用标签。
+// 按直接归属数量返回主题节点，排除零引用标签，同时左连接 tag_colors 带回展示色。
 func (MapStore) TagNodes(ctx context.Context, q Queryer) ([]TagAggregate, error) {
 	rows, err := q.QueryContext(ctx, `
-		SELECT t.id, t.name, COUNT(tg.resource_id) AS res_count
+		SELECT t.id, t.name, COALESCE(tc.color, '') AS color, COUNT(tg.resource_id) AS res_count
 		FROM tags t
 		INNER JOIN taggings tg ON tg.tag_id = t.id
-		GROUP BY t.id, t.name
+		LEFT JOIN tag_colors tc ON tc.name = t.name
+		GROUP BY t.id, t.name, tc.color
 		HAVING res_count > 0
-		ORDER BY res_count DESC
+		ORDER BY res_count DESC, t.id ASC
 	`)
 	if err != nil {
 		return nil, err
@@ -44,7 +45,7 @@ func (MapStore) TagEdges(ctx context.Context, q Queryer) ([]TagEdgeAggregate, er
 		FROM taggings tg1
 		INNER JOIN taggings tg2 ON tg1.resource_id = tg2.resource_id AND tg1.tag_id < tg2.tag_id
 		GROUP BY tg1.tag_id, tg2.tag_id
-		ORDER BY weight DESC
+		ORDER BY weight DESC, tg1.tag_id ASC, tg2.tag_id ASC
 	`)
 	if err != nil {
 		return nil, err
@@ -53,15 +54,47 @@ func (MapStore) TagEdges(ctx context.Context, q Queryer) ([]TagEdgeAggregate, er
 	return collectRows(rows, scanTagEdge)
 }
 
-// 按纳入时间返回直接拥有某标签的 Resource ID，作为局部探索的资源范围。
+// 统计直接拥有某标签的 Resource 总数。
+func (MapStore) CountResourcesByTag(ctx context.Context, q Queryer, tagID string) (int, error) {
+	var count int
+	err := q.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM taggings WHERE tag_id = ?
+	`, tagID).Scan(&count)
+	return count, err
+}
+
+// 按纳入时间（同时间按 id 决胜）返回直接拥有某标签的 Resource ID，作为局部探索的资源范围。
 func (MapStore) ResourceIDsByTag(ctx context.Context, q Queryer, tagID string) ([]string, error) {
+	return (MapStore{}).ResourceIDsByTagPage(ctx, q, tagID, 0, 0)
+}
+
+// 按纳入时间（同时间按 id 决胜）分页返回直接拥有某标签的 Resource ID；limit <= 0 表示返回全部。
+func (MapStore) ResourceIDsByTagPage(ctx context.Context, q Queryer, tagID string, limit, offset int) ([]string, error) {
+	if offset < 0 {
+		offset = 0
+	}
+	if limit <= 0 {
+		rows, err := q.QueryContext(ctx, `
+			SELECT r.id
+			FROM resources r
+			INNER JOIN taggings tg ON tg.resource_id = r.id
+			WHERE tg.tag_id = ?
+			ORDER BY r.created_at DESC, r.id DESC
+		`, tagID)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		return collectRows(rows, scanString)
+	}
 	rows, err := q.QueryContext(ctx, `
 		SELECT r.id
 		FROM resources r
 		INNER JOIN taggings tg ON tg.resource_id = r.id
 		WHERE tg.tag_id = ?
-		ORDER BY r.created_at DESC
-	`, tagID)
+		ORDER BY r.created_at DESC, r.id DESC
+		LIMIT ? OFFSET ?
+	`, tagID, limit, offset)
 	if err != nil {
 		return nil, err
 	}
@@ -69,18 +102,97 @@ func (MapStore) ResourceIDsByTag(ctx context.Context, q Queryer, tagID string) (
 	return collectRows(rows, scanString)
 }
 
-// 返回与当前主题共享 Resource 的相邻标签，排除主题自身。
+// 统计同时拥有两个标签的桥接 Resource 总数。
+func (MapStore) CountResourcesByTagPair(ctx context.Context, q Queryer, tagAID, tagBID string) (int, error) {
+	var count int
+	err := q.QueryRowContext(ctx, `
+		SELECT COUNT(*)
+		FROM taggings tg1
+		INNER JOIN taggings tg2 ON tg1.resource_id = tg2.resource_id
+		WHERE tg1.tag_id = ? AND tg2.tag_id = ?
+	`, tagAID, tagBID).Scan(&count)
+	return count, err
+}
+
+// 分页返回同时拥有两个标签的桥接 Resource ID；limit <= 0 表示返回全部。
+func (MapStore) ResourceIDsByTagPairPage(ctx context.Context, q Queryer, tagAID, tagBID string, limit, offset int) ([]string, error) {
+	if offset < 0 {
+		offset = 0
+	}
+	if limit <= 0 {
+		rows, err := q.QueryContext(ctx, `
+			SELECT r.id
+			FROM resources r
+			INNER JOIN taggings tg1 ON tg1.resource_id = r.id AND tg1.tag_id = ?
+			INNER JOIN taggings tg2 ON tg2.resource_id = r.id AND tg2.tag_id = ?
+			ORDER BY r.created_at DESC, r.id DESC
+		`, tagAID, tagBID)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		return collectRows(rows, scanString)
+	}
+	rows, err := q.QueryContext(ctx, `
+		SELECT r.id
+		FROM resources r
+		INNER JOIN taggings tg1 ON tg1.resource_id = r.id AND tg1.tag_id = ?
+		INNER JOIN taggings tg2 ON tg2.resource_id = r.id AND tg2.tag_id = ?
+		ORDER BY r.created_at DESC, r.id DESC
+		LIMIT ? OFFSET ?
+	`, tagAID, tagBID, limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return collectRows(rows, scanString)
+}
+
+// 分页返回没有任何标签归属的未标记 Resource ID；limit <= 0 表示返回全部。
+func (MapStore) UnconnectedResourceIDsPage(ctx context.Context, q Queryer, limit, offset int) ([]string, error) {
+	if offset < 0 {
+		offset = 0
+	}
+	if limit <= 0 {
+		rows, err := q.QueryContext(ctx, `
+			SELECT r.id
+			FROM resources r
+			WHERE NOT EXISTS (SELECT 1 FROM taggings tg WHERE tg.resource_id = r.id)
+			ORDER BY r.created_at DESC, r.id DESC
+		`)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		return collectRows(rows, scanString)
+	}
+	rows, err := q.QueryContext(ctx, `
+		SELECT r.id
+		FROM resources r
+		WHERE NOT EXISTS (SELECT 1 FROM taggings tg WHERE tg.resource_id = r.id)
+		ORDER BY r.created_at DESC, r.id DESC
+		LIMIT ? OFFSET ?
+	`, limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return collectRows(rows, scanString)
+}
+
+// 返回与当前主题共享 Resource 的相邻标签，排除主题自身，带回展示色。
 // COUNT(*) 与 COUNT(DISTINCT tg2.resource_id) 恒等的理由同 TagEdges：taggings 主键
 // 保证同一 (resource_id, tag_id) 只有一行。
 func (MapStore) CooccurringTags(ctx context.Context, q Queryer, tagID string) ([]TagAggregate, error) {
 	rows, err := q.QueryContext(ctx, `
-		SELECT t.id, t.name, COUNT(*) as weight
+		SELECT t.id, t.name, COALESCE(tc.color, '') AS color, COUNT(*) as weight
 		FROM taggings tg1
 		INNER JOIN taggings tg2 ON tg1.resource_id = tg2.resource_id
 		INNER JOIN tags t ON t.id = tg2.tag_id
+		LEFT JOIN tag_colors tc ON tc.name = t.name
 		WHERE tg1.tag_id = ? AND tg2.tag_id != ?
-		GROUP BY t.id, t.name
-		ORDER BY weight DESC
+		GROUP BY t.id, t.name, tc.color
+		ORDER BY weight DESC, t.id ASC
 	`, tagID, tagID)
 	if err != nil {
 		return nil, err
@@ -91,7 +203,9 @@ func (MapStore) CooccurringTags(ctx context.Context, q Queryer, tagID string) ([
 
 func scanTagAggregate(sc rowScanner) (TagAggregate, error) {
 	var n TagAggregate
-	err := sc.Scan(&n.TagID, &n.Name, &n.ResourceCount)
+	var color string
+	err := sc.Scan(&n.TagID, &n.Name, &color, &n.ResourceCount)
+	n.Color = TagColor(color)
 	return n, err
 }
 

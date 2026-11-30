@@ -1,9 +1,870 @@
+<script setup lang="ts">
+import type { WebUiContextMenu, WebUiDialog, WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
+import { toast } from '@greypan/web-ui'
+import { codiconEye, lucideExternalLink, lucideInfo, lucideTag, lucideTrash2 } from '@greypan/web-ui/icons'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeRouteLeave, useRouter } from 'vue-router'
+
+import ConfirmDialog from '@/components/library/ConfirmDialog.vue'
+import DetailDrawer from '@/components/library/DetailDrawer.vue'
+import EditTagsDialog from '@/components/library/EditTagsDialog.vue'
+import {
+  availableFileSource,
+  fileManagerIcon,
+  fileManagerLabel,
+  primarySource
+} from '@/components/library/presentation'
+import PreviewDrawer from '@/components/library/PreviewDrawer.vue'
+import { DRAWER_TITLE_EDITOR_KEY } from '@/components/library/rename'
+import { computeNodeRadius, type RenderTagEdge, type RenderTagNode } from '@/components/map/engine'
+import MapCanvas from '@/components/map/MapCanvas.vue'
+import MapHeader from '@/components/map/MapHeader.vue'
+import MapResourceDrawer, { type MapDrawerMode } from '@/components/map/MapResourceDrawer.vue'
+import { MonoDigits } from '@/components/mono-digits'
+import { hasEditableFocus } from '@/composables/plainTextClipboard'
+import { useLayoutMobile } from '@/composables/useLayoutMobile'
+import { useMapActionStack } from '@/composables/useMapActionStack'
+import { createLibraryRuntime, type GlobalMapDTO, type LibraryRuntime, type TagNodeDTO } from '@/services/library'
+import { userMessage as userErrorMessage } from '@/services/library/userMessage'
+import { wailsPlatformOS } from '@/services/runtime'
+import {
+  toResourceView,
+  useLibraryStore,
+  type ResourceSourceView,
+  type ResourceView,
+  type TagColor
+} from '@/stores/library'
+
+const PAGE_SIZE = 50
+const REFRESH_DEBOUNCE_MS = 200
+
+const props = defineProps<{
+  runtime?: LibraryRuntime
+}>()
+
+const router = useRouter()
+const store = useLibraryStore()
+const mobile = useLayoutMobile()
+const rt = props.runtime ?? createLibraryRuntime()
+
+const headerRef = ref<HTMLElement | null>(null)
+const headerHeight = ref(60)
+const headerCompRef = ref<InstanceType<typeof MapHeader> | null>(null)
+const canvasCompRef = ref<InstanceType<typeof MapCanvas> | null>(null)
+
+const loading = ref(false)
+const hasLoadedOnce = ref(false)
+const globalMap = ref<GlobalMapDTO | null>(null)
+const searchPreviewIds = ref<ReadonlySet<string>>(new Set())
+
+// 后端基线节点与边
+const rawNodes = computed<TagNodeDTO[]>(() => globalMap.value?.tag_nodes ?? [])
+const unconnectedCount = computed(() => globalMap.value?.unconnected_resource_count ?? 0)
+const totalResourceCount = computed(() => globalMap.value?.total_resource_count ?? 0)
+const isolatedCount = computed(() => rawNodes.value.filter(n => n.isolated).length)
+
+const renderEdges = computed<RenderTagEdge[]>(() =>
+  (globalMap.value?.tag_edges ?? []).map(e => ({
+    id: `${e.source_tag_id}::${e.target_tag_id}`,
+    sourceId: e.source_tag_id,
+    targetId: e.target_tag_id,
+    weight: e.weight
+  }))
+)
+
+const topologyNodes = computed(() =>
+  rawNodes.value.map(n => ({
+    id: n.tag_id,
+    componentHash: n.component_hash,
+    isolated: n.isolated
+  }))
+)
+
+const actionStack = useMapActionStack({
+  nodes: () => topologyNodes.value,
+  edges: () => renderEdges.value
+})
+
+const maxResourceCount = computed(() => {
+  let max = 1
+  for (const n of rawNodes.value) {
+    if (n.resource_count > max) max = n.resource_count
+  }
+  return max
+})
+
+const renderNodes = computed<RenderTagNode[]>(() => {
+  const offsets = actionStack.nodeOffsets.value
+  const maxCount = maxResourceCount.value
+  return rawNodes.value.map(n => {
+    const off = offsets.get(n.tag_id)
+    return {
+      id: n.tag_id,
+      name: n.name,
+      color: n.color,
+      resourceCount: n.resource_count,
+      baseX: n.x,
+      baseY: n.y,
+      x: n.x + (off?.dx ?? 0),
+      y: n.y + (off?.dy ?? 0),
+      radius: computeNodeRadius(n.resource_count, maxCount),
+      degree: n.degree,
+      componentId: n.component_id,
+      componentHash: n.component_hash,
+      isolated: n.isolated
+    }
+  })
+})
+
+const searchCandidates = computed(() =>
+  rawNodes.value.map(n => ({
+    id: n.tag_id,
+    name: n.name,
+    color: n.color,
+    resourceCount: n.resource_count,
+    isolated: n.isolated
+  }))
+)
+
+const allTagNames = computed(() => {
+  const names = new Set<string>(store.allTagNames)
+  for (const n of rawNodes.value) names.add(n.name)
+  return [...names].sort()
+})
+
+const tagColorsMap = computed<Record<string, TagColor>>(() => {
+  const map: Record<string, TagColor> = { ...store.tagColors }
+  for (const n of rawNodes.value) map[n.name] = n.color
+  return map
+})
+
+// ==================== 资源抽屉与叠层交互 ====================
+const drawerOpen = ref(false)
+const drawerMode = ref<MapDrawerMode | null>(null)
+const drawerLoading = ref(false)
+const drawerLoadingMore = ref(false)
+const drawerResources = ref<ResourceView[]>([])
+const drawerTotal = ref(0)
+const drawerHasMore = ref(false)
+const drawerCooccurring = ref<TagNodeDTO[]>([])
+
+const previewResource = ref<ResourceView | null>(null)
+const previewOpen = ref(false)
+const detailResource = ref<ResourceView | null>(null)
+const detailOpen = ref(false)
+const detailEditingKey = ref<string | null>(null)
+const editTagsTarget = ref<ResourceView | null>(null)
+const editTagsOpen = ref(false)
+const editTagsBusy = ref(false)
+
+const deleteTarget = ref<ResourceView | null>(null)
+const deleteDialogOpen = ref(false)
+const deleteBusy = ref(false)
+
+const contextMenuRef = ref<WebUiContextMenu | null>(null)
+const contextResource = ref<ResourceView | null>(null)
+const fileManagerIconUrl = ref<string | null>(null)
+
+// 离开守卫弹窗 + 可重入锁 + 抖动反馈
+const leaveDialogOpen = ref(false)
+const leaveDialogShaking = ref(false)
+let leaveGuardPromise: Promise<boolean> | null = null
+let resolveLeaveGuard: ((allow: boolean) => void) | null = null
+let shakeTimer: ReturnType<typeof setTimeout> | null = null
+
+const hasAnyModalOpen = computed(
+  () =>
+    leaveDialogOpen.value ||
+    deleteDialogOpen.value ||
+    editTagsOpen.value ||
+    detailOpen.value ||
+    previewOpen.value ||
+    drawerOpen.value
+)
+
+let globalReqSeq = 0
+let drawerReqSeq = 0
+let refreshDebounceTimer: ReturnType<typeof setTimeout> | null = null
+
+async function loadGlobalMap(opts?: { silent?: boolean }) {
+  if (!rt.isAvailable || !rt.map) {
+    globalMap.value = {
+      tag_nodes: [],
+      tag_edges: [],
+      unconnected_resource_count: 0,
+      total_resource_count: 0,
+      bounds: { min_x: 0, max_x: 0, min_y: 0, max_y: 0 },
+      topology_hash: ''
+    }
+    hasLoadedOnce.value = true
+    return
+  }
+
+  const seq = ++globalReqSeq
+  if (!opts?.silent && !hasLoadedOnce.value) loading.value = true
+  try {
+    const data = await rt.map.getGlobalMap()
+    if (seq !== globalReqSeq) return
+    globalMap.value = data
+    hasLoadedOnce.value = true
+    actionStack.reconcileAfterRefresh()
+  } catch (cause) {
+    if (seq !== globalReqSeq) return
+    toast.error(userErrorMessage(cause, '加载关系图谱失败'))
+  } finally {
+    if (seq === globalReqSeq) loading.value = false
+  }
+}
+
+function scheduleBackgroundRefresh() {
+  if (refreshDebounceTimer) clearTimeout(refreshDebounceTimer)
+  refreshDebounceTimer = setTimeout(() => {
+    refreshDebounceTimer = null
+    void loadGlobalMap({ silent: true })
+    if (drawerOpen.value && drawerMode.value) {
+      void fetchDrawerPage(drawerMode.value, 0, false)
+    }
+  }, REFRESH_DEBOUNCE_MS)
+}
+
+async function fetchDrawerPage(mode: MapDrawerMode, offset: number, append: boolean) {
+  if (!rt.isAvailable || !rt.map) return
+  const seq = ++drawerReqSeq
+  if (append) drawerLoadingMore.value = true
+  else drawerLoading.value = true
+
+  try {
+    if (mode.kind === 'tag') {
+      const res = await rt.map.getLocalMapPage(mode.tagId, PAGE_SIZE, offset)
+      if (seq !== drawerReqSeq) return
+      const mapped = res.resources.map(toResourceView)
+      drawerResources.value = append ? [...drawerResources.value, ...mapped] : mapped
+      drawerTotal.value = res.total
+      drawerHasMore.value = res.has_more
+      drawerCooccurring.value = res.cooccurring_tags
+    } else if (mode.kind === 'bridge') {
+      const res = await rt.map.getBridgeResources(mode.tagAId, mode.tagBId, PAGE_SIZE, offset)
+      if (seq !== drawerReqSeq) return
+      const mapped = res.resources.map(toResourceView)
+      drawerResources.value = append ? [...drawerResources.value, ...mapped] : mapped
+      drawerTotal.value = res.total
+      drawerHasMore.value = res.has_more
+      drawerCooccurring.value = []
+    } else {
+      const res = await rt.map.listUnconnectedResources(PAGE_SIZE, offset)
+      if (seq !== drawerReqSeq) return
+      const mapped = res.resources.map(toResourceView)
+      drawerResources.value = append ? [...drawerResources.value, ...mapped] : mapped
+      drawerTotal.value = res.total
+      drawerHasMore.value = res.has_more
+      drawerCooccurring.value = []
+    }
+  } catch (cause) {
+    if (seq !== drawerReqSeq) return
+    toast.error(userErrorMessage(cause, '加载资源列表失败'))
+  } finally {
+    if (seq === drawerReqSeq) {
+      drawerLoading.value = false
+      drawerLoadingMore.value = false
+    }
+  }
+}
+
+function openNodeDrawer(tagId: string) {
+  const node = rawNodes.value.find(n => n.tag_id === tagId)
+  if (!node) return
+  const mode: MapDrawerMode = {
+    kind: 'tag',
+    tagId: node.tag_id,
+    tagName: node.name,
+    tagColor: node.color
+  }
+  drawerMode.value = mode
+  drawerResources.value = []
+  drawerCooccurring.value = []
+  drawerTotal.value = node.resource_count
+  drawerHasMore.value = false
+  drawerOpen.value = true
+  void fetchDrawerPage(mode, 0, false)
+}
+
+function openEdgeDrawer(sourceId: string, targetId: string) {
+  const a = rawNodes.value.find(n => n.tag_id === sourceId)
+  const b = rawNodes.value.find(n => n.tag_id === targetId)
+  if (!a || !b) return
+  const mode: MapDrawerMode = {
+    kind: 'bridge',
+    tagAId: a.tag_id,
+    tagAName: a.name,
+    tagAColor: a.color,
+    tagBId: b.tag_id,
+    tagBName: b.name,
+    tagBColor: b.color
+  }
+  drawerMode.value = mode
+  drawerResources.value = []
+  drawerCooccurring.value = []
+  drawerTotal.value = 0
+  drawerHasMore.value = false
+  drawerOpen.value = true
+  void fetchDrawerPage(mode, 0, false)
+}
+
+function openUnconnectedDrawer() {
+  const mode: MapDrawerMode = { kind: 'unconnected' }
+  drawerMode.value = mode
+  drawerResources.value = []
+  drawerCooccurring.value = []
+  drawerTotal.value = unconnectedCount.value
+  drawerHasMore.value = false
+  drawerOpen.value = true
+  void fetchDrawerPage(mode, 0, false)
+}
+
+function handleLoadMore() {
+  if (!drawerMode.value || drawerLoadingMore.value || !drawerHasMore.value) return
+  void fetchDrawerPage(drawerMode.value, drawerResources.value.length, true)
+}
+
+function handleSwitchTag(tagId: string) {
+  actionStack.focusNode(tagId, { revealIsolated: true })
+  canvasCompRef.value?.flyToNode(tagId)
+  openNodeDrawer(tagId)
+}
+
+function handleCommitSearchTag(tagId: string) {
+  actionStack.focusNode(tagId, { revealIsolated: true })
+  canvasCompRef.value?.flyToNode(tagId)
+}
+
+function handleOpenInLibrary(tagName: string) {
+  store.resetFilters()
+  store.filterTag = tagName
+  void router.push('/library')
+}
+
+// ==================== 资源操作（复用资料库叠层抽屉与弹窗） ====================
+function openPreview(resource: ResourceView) {
+  previewResource.value = resource
+  previewOpen.value = true
+}
+
+function openDetail(resource: ResourceView) {
+  detailResource.value = resource
+  detailEditingKey.value = null
+  detailOpen.value = true
+}
+
+function openEditTags(resource: ResourceView) {
+  editTagsTarget.value = resource
+  editTagsOpen.value = true
+}
+
+function openDeleteConfirm(resource: ResourceView) {
+  deleteTarget.value = resource
+  deleteDialogOpen.value = true
+}
+
+function handleRowContextMenu(resource: ResourceView, event: MouseEvent) {
+  event.preventDefault()
+  contextResource.value = resource
+  const menu = contextMenuRef.value
+  if (!menu) return
+  menu.openAt?.(event.clientX, event.clientY)
+}
+
+function syncUpdatedResourceLocally(updated: ResourceView) {
+  drawerResources.value = drawerResources.value.map(item => (item.id === updated.id ? updated : item))
+  if (previewResource.value?.id === updated.id) previewResource.value = updated
+  if (detailResource.value?.id === updated.id) detailResource.value = updated
+  if (editTagsTarget.value?.id === updated.id) editTagsTarget.value = updated
+}
+
+async function handleSaveTags(resourceId: string, tagNames: string[]) {
+  editTagsBusy.value = true
+  try {
+    const saved = await rt.resources.setTags(resourceId, tagNames)
+    store.upsertResource(saved)
+    syncUpdatedResourceLocally(toResourceView(saved))
+    editTagsOpen.value = false
+    await loadGlobalMap({ silent: true })
+    if (drawerOpen.value && drawerMode.value) {
+      await fetchDrawerPage(drawerMode.value, 0, false)
+    }
+  } catch (cause) {
+    toast.error(userErrorMessage(cause, '保存标签失败'))
+  } finally {
+    editTagsBusy.value = false
+  }
+}
+
+async function handleRenameChange(resource: ResourceView, event: WebUiEvent<WebUiEditableText, 'change'>) {
+  const nextTitle = event.detail.value.trim()
+  detailEditingKey.value = null
+  if (!nextTitle || nextTitle === resource.title) return
+  try {
+    const saved = await rt.resources.updateTitle(resource.id, nextTitle)
+    store.upsertResource(saved)
+    syncUpdatedResourceLocally(toResourceView(saved))
+  } catch (cause) {
+    toast.error(userErrorMessage(cause, '重命名失败'))
+  }
+}
+
+async function handleNoteChange(resource: ResourceView, note: string, _editor: WebUiTextarea | null) {
+  if (note === resource.note) return
+  try {
+    const saved = await rt.resources.updateNote(resource.id, note)
+    store.upsertResource(saved)
+    syncUpdatedResourceLocally(toResourceView(saved))
+  } catch (cause) {
+    toast.error(userErrorMessage(cause, '保存备注失败'))
+  }
+}
+
+async function handleConfirmDelete() {
+  const target = deleteTarget.value
+  if (!target) return
+  deleteBusy.value = true
+  try {
+    await rt.resources.remove(target.id)
+    store.removeResources([target.id])
+    drawerResources.value = drawerResources.value.filter(item => item.id !== target.id)
+    drawerTotal.value = Math.max(0, drawerTotal.value - 1)
+    if (previewResource.value?.id === target.id) previewOpen.value = false
+    if (detailResource.value?.id === target.id) detailOpen.value = false
+    deleteDialogOpen.value = false
+    await loadGlobalMap({ silent: true })
+  } catch (cause) {
+    toast.error(userErrorMessage(cause, '删除资源失败'))
+  } finally {
+    deleteBusy.value = false
+  }
+}
+
+async function handleOpenDefault(resource: ResourceView) {
+  const src = primarySource(resource)
+  if (!src) return
+  try {
+    await rt.system.openExternal(src.location)
+  } catch (cause) {
+    toast.error(userErrorMessage(cause, '无法打开资源'))
+  }
+}
+
+async function handleShowInFileManager(source: ResourceSourceView) {
+  try {
+    await rt.system.showInFileManager(source.location)
+  } catch (cause) {
+    toast.error(userErrorMessage(cause, '无法在文件管理器中显示'))
+  }
+}
+
+async function handleCopyResource(resource: ResourceView) {
+  const src = primarySource(resource)
+  if (!src) return
+  try {
+    await rt.system.writeClipboardText(src.location)
+    toast.success('已复制位置')
+  } catch {
+    toast.warning('无法写入剪贴板，请重试')
+  }
+}
+
+async function resolveDefaultOpenWith(resource: ResourceView): Promise<string> {
+  const src = primarySource(resource)
+  if (!src || !rt.isAvailable) return ''
+  try {
+    return await rt.system.defaultOpenWith(src.location)
+  } catch {
+    return ''
+  }
+}
+
+async function resolveDefaultOpenWithIcon(resource: ResourceView): Promise<string | null> {
+  const src = primarySource(resource)
+  if (!src || !rt.isAvailable) return null
+  try {
+    return await rt.system.defaultOpenWithIcon(src.location)
+  } catch {
+    return null
+  }
+}
+
+// ==================== 路由离开守卫（可重入锁 + 顶层弹窗 + 抖动反馈） ====================
+function triggerLeaveDialogShake() {
+  leaveDialogShaking.value = false
+  if (shakeTimer) clearTimeout(shakeTimer)
+  requestAnimationFrame(() => {
+    leaveDialogShaking.value = true
+    shakeTimer = setTimeout(() => {
+      leaveDialogShaking.value = false
+      shakeTimer = null
+    }, 360)
+  })
+}
+
+function settleLeaveGuard(allow: boolean) {
+  leaveDialogOpen.value = false
+  const resolve = resolveLeaveGuard
+  resolveLeaveGuard = null
+  resolve?.(allow)
+}
+
+function handleLeaveDialogOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
+  if (event.target !== event.currentTarget) return
+  if (!event.detail.open) {
+    settleLeaveGuard(false)
+  }
+}
+
+onBeforeRouteLeave(async () => {
+  if (!actionStack.hasLayoutChanges.value) return true
+  if (leaveGuardPromise) {
+    triggerLeaveDialogShake()
+    return false
+  }
+  leaveDialogOpen.value = true
+  leaveGuardPromise = new Promise<boolean>(resolve => {
+    resolveLeaveGuard = resolve
+  })
+  try {
+    return await leaveGuardPromise
+  } finally {
+    leaveGuardPromise = null
+    resolveLeaveGuard = null
+  }
+})
+
+// ==================== 键盘快捷键与 Esc 守卫 ====================
+function isPrimaryMod(event: KeyboardEvent): boolean {
+  const os = wailsPlatformOS()
+  const isMac = os === 'darwin' || (!os && /Macintosh|Mac OS X/.test(navigator.userAgent))
+  return isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey
+}
+
+function handleWindowKeydown(event: KeyboardEvent) {
+  if (event.isComposing) return
+
+  if (event.key === 'Escape') {
+    if (hasAnyModalOpen.value) return
+    if (headerCompRef.value?.closeDropdown()) {
+      event.preventDefault()
+      return
+    }
+    if (actionStack.focusedNodeId.value || actionStack.focusedEdgeId.value) {
+      event.preventDefault()
+      actionStack.clearFocus()
+    }
+    return
+  }
+
+  if (hasAnyModalOpen.value) return
+
+  const key = event.key.toLowerCase()
+  if (isPrimaryMod(event) && (key === 'k' || key === 'f')) {
+    event.preventDefault()
+    headerCompRef.value?.openSearch()
+    return
+  }
+
+  if (hasEditableFocus()) return
+
+  if (isPrimaryMod(event) && key === 'z') {
+    event.preventDefault()
+    if (event.shiftKey) actionStack.redo()
+    else actionStack.undo()
+    return
+  }
+  if (isPrimaryMod(event) && key === 'y') {
+    event.preventDefault()
+    actionStack.redo()
+    return
+  }
+  if (!event.metaKey && !event.ctrlKey && !event.altKey && event.key === '0') {
+    event.preventDefault()
+    canvasCompRef.value?.fitView(true)
+  }
+}
+
+let headerObserver: ResizeObserver | null = null
+let stopSyncBatch: (() => void) | null = null
+let stopAvailability: (() => void) | null = null
+
+onMounted(() => {
+  void loadGlobalMap()
+
+  if (rt.isAvailable) {
+    void rt.system.fileManagerIcon().then(icon => {
+      fileManagerIconUrl.value = icon
+    })
+  }
+
+  stopSyncBatch = rt.events.onSyncBatchApplied(() => {
+    scheduleBackgroundRefresh()
+  })
+  stopAvailability = rt.events.onSourceAvailability(() => {
+    scheduleBackgroundRefresh()
+  })
+
+  if (headerRef.value) {
+    headerHeight.value = Math.round(headerRef.value.getBoundingClientRect().height) || 60
+    headerObserver = new ResizeObserver(entries => {
+      const h = entries[0]?.contentRect.height
+      if (h && h > 0) headerHeight.value = Math.round(h)
+    })
+    headerObserver.observe(headerRef.value)
+  }
+
+  window.addEventListener('keydown', handleWindowKeydown)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handleWindowKeydown)
+  headerObserver?.disconnect()
+  stopSyncBatch?.()
+  stopAvailability?.()
+  if (refreshDebounceTimer) clearTimeout(refreshDebounceTimer)
+  if (shakeTimer) clearTimeout(shakeTimer)
+  if (resolveLeaveGuard) settleLeaveGuard(false)
+})
+
+const noopEditorRef = () => {}
+</script>
+
 <template>
-  <div class="grid min-h-[var(--wui-layout-viewport-height,100dvh)] place-items-center p-8 mobile:p-4">
-    <web-ui-empty
-      title="关系图谱即将推出"
-      description="上线后可按标签探索资源之间的关联，目前请先在资料库中浏览与管理。"
-      :size="72"
+  <header ref="headerRef" slot="header" class="w-full">
+    <MapHeader
+      ref="headerCompRef"
+      :nodes="searchCandidates"
+      :can-undo="actionStack.canUndo.value"
+      :can-redo="actionStack.canRedo.value"
+      :isolated-visible="actionStack.isolatedVisible.value"
+      :mobile="mobile"
+      @undo="actionStack.undo()"
+      @redo="actionStack.redo()"
+      @preview-change="searchPreviewIds = $event"
+      @commit-tag="handleCommitSearchTag"
     />
+  </header>
+
+  <div
+    class="relative w-full overflow-hidden"
+    :style="{ height: `calc(var(--wui-layout-viewport-height, 100dvh) - ${headerHeight}px)` }"
+  >
+    <div v-if="loading && !hasLoadedOnce" class="grid h-full place-items-center">
+      <span class="text-sm text-[#8a8a94] dark:text-(--wui-color-text-secondary)">正在构建关系图谱…</span>
+    </div>
+
+    <div v-else-if="hasLoadedOnce && renderNodes.length === 0" class="grid h-full place-items-center p-8 mobile:p-4">
+      <div class="flex flex-col items-center gap-4 text-center">
+        <web-ui-empty
+          :title="unconnectedCount > 0 ? '还没有标签关联' : '关系图谱还是空的'"
+          :description="
+            unconnectedCount > 0
+              ? '为资源添加标签后，主题脉络会自动在此呈现。'
+              : '先在资料库中导入资源并打上标签，关系图谱会自动为您编织主题网络。'
+          "
+          :size="72"
+        />
+        <div class="flex items-center gap-3">
+          <web-ui-button
+            v-if="unconnectedCount > 0"
+            variant="primary"
+            data-testid="map-empty-unconnected-btn"
+            @click="openUnconnectedDrawer"
+          >
+            <MonoDigits :text="`查看 ${unconnectedCount} 项未标记资源`" />
+          </web-ui-button>
+          <web-ui-button v-else-if="totalResourceCount === 0" variant="primary" @click="router.push('/library')">
+            前往资料库导入
+          </web-ui-button>
+        </div>
+      </div>
+    </div>
+
+    <MapCanvas
+      v-else
+      ref="canvasCompRef"
+      :nodes="renderNodes"
+      :edges="renderEdges"
+      :focused-node-id="actionStack.focusedNodeId.value"
+      :focused-edge-id="actionStack.focusedEdgeId.value"
+      :search-preview-ids="searchPreviewIds"
+      :isolated-visible="actionStack.isolatedVisible.value"
+      :unconnected-count="unconnectedCount"
+      :isolated-count="isolatedCount"
+      @focus-node="actionStack.focusNode($event)"
+      @focus-edge="actionStack.focusEdge($event)"
+      @clear-focus="actionStack.clearFocus()"
+      @open-node-drawer="openNodeDrawer"
+      @open-edge-drawer="openEdgeDrawer"
+      @open-unconnected-drawer="openUnconnectedDrawer"
+      @move-node="(id, dx, dy) => actionStack.recordNodeMove(id, dx, dy)"
+      @toggle-isolated="actionStack.toggleIsolatedVisible()"
+    />
+
+    <!-- 资源探索抽屉 -->
+    <MapResourceDrawer
+      v-model:open="drawerOpen"
+      :mode="drawerMode"
+      :mobile="mobile"
+      :loading="drawerLoading"
+      :loading-more="drawerLoadingMore"
+      :resources="drawerResources"
+      :total="drawerTotal"
+      :has-more="drawerHasMore"
+      :cooccurring-tags="drawerCooccurring"
+      :active-resource-id="
+        previewOpen ? (previewResource?.id ?? null) : detailOpen ? (detailResource?.id ?? null) : null
+      "
+      @load-more="handleLoadMore"
+      @select-resource="openPreview"
+      @contextmenu-resource="handleRowContextMenu"
+      @thumbnail-preview="openPreview"
+      @switch-tag="handleSwitchTag"
+      @open-in-library="handleOpenInLibrary"
+    />
+
+    <!-- 叠层预览抽屉 -->
+    <PreviewDrawer
+      v-model:open="previewOpen"
+      :resource="previewResource"
+      :mobile="mobile"
+      :open-external="target => rt.system.openExternal(target)"
+      :save-thumbnail="(url, jpeg) => rt.media.saveThumbnail(url, jpeg)"
+    />
+
+    <!-- 叠层详情抽屉 -->
+    <DetailDrawer
+      v-model:open="detailOpen"
+      :resource="detailResource"
+      :mobile="mobile"
+      :editing-name-key="detailEditingKey"
+      :editor-ref="noopEditorRef"
+      :replacing-source-ids="[]"
+      :resolve-default-open-with="resolveDefaultOpenWith"
+      :resolve-default-open-with-icon="resolveDefaultOpenWithIcon"
+      :file-manager-icon-url="fileManagerIconUrl"
+      @start-rename="detailEditingKey = DRAWER_TITLE_EDITOR_KEY"
+      @rename-change="handleRenameChange"
+      @cancel-rename="detailEditingKey = null"
+      @note-change="handleNoteChange"
+      @edit-tags="openEditTags"
+      @delete="openDeleteConfirm"
+      @preview="openPreview"
+      @open-default="handleOpenDefault"
+      @show-in-file-manager="handleShowInFileManager"
+      @copy="handleCopyResource"
+    />
+
+    <!-- 叠层编辑标签弹窗 -->
+    <EditTagsDialog
+      v-model:open="editTagsOpen"
+      :target="editTagsTarget"
+      :all-tag-names="allTagNames"
+      :tag-colors="tagColorsMap"
+      :busy="editTagsBusy"
+      @save="handleSaveTags"
+    />
+
+    <!-- 删除确认弹窗 -->
+    <ConfirmDialog
+      :open="deleteDialogOpen"
+      title="删除资源"
+      :message="deleteTarget ? `确定删除「${deleteTarget.title}」吗？此操作无法撤销。` : ''"
+      confirm-label="删除"
+      :busy="deleteBusy"
+      :danger="true"
+      :compact="true"
+      @confirm="handleConfirmDelete"
+      @cancel="deleteDialogOpen = false"
+      @closed="deleteTarget = null"
+    />
+
+    <!-- 资源行右键菜单 -->
+    <web-ui-context-menu ref="contextMenuRef">
+      <div class="contents" slot="context-menu-hidden">
+        <web-ui-dropdown-item v-if="contextResource" @click="openPreview(contextResource)">
+          <web-ui-icon slot="prefix" :icon="codiconEye" :size="14" />
+          预览
+        </web-ui-dropdown-item>
+        <web-ui-dropdown-item v-if="contextResource" @click="openDetail(contextResource)">
+          <web-ui-icon slot="prefix" :icon="lucideInfo" :size="14" />
+          详情
+        </web-ui-dropdown-item>
+        <web-ui-dropdown-item v-if="contextResource" @click="openEditTags(contextResource)">
+          <web-ui-icon slot="prefix" :icon="lucideTag" :size="14" />
+          编辑标签
+        </web-ui-dropdown-item>
+        <web-ui-dropdown-item v-if="contextResource?.available" @click="handleOpenDefault(contextResource)">
+          <web-ui-icon slot="prefix" :icon="lucideExternalLink" :size="14" />
+          打开
+        </web-ui-dropdown-item>
+        <web-ui-dropdown-item
+          v-if="contextResource && availableFileSource(contextResource)"
+          @click="handleShowInFileManager(availableFileSource(contextResource)!)"
+        >
+          <web-ui-icon slot="prefix" :icon="fileManagerIcon()" :size="14" />
+          {{ fileManagerLabel() }}
+        </web-ui-dropdown-item>
+        <web-ui-dropdown-item v-if="contextResource" danger @click="openDeleteConfirm(contextResource)">
+          <web-ui-icon slot="prefix" :icon="lucideTrash2" :size="14" />
+          删除
+        </web-ui-dropdown-item>
+      </div>
+    </web-ui-context-menu>
+
+    <!-- 离开图谱未保存布局确认弹窗（顶层模态 + 重复触发抖动反馈） -->
+    <web-ui-dialog
+      :open="leaveDialogOpen"
+      controlled
+      no-backdrop-close
+      :class="['[--wui-dialog-width:340px]', { 'map-leave-dialog-shake': leaveDialogShaking }]"
+      data-testid="map-leave-confirm-dialog"
+      @open-change="handleLeaveDialogOpenChange"
+    >
+      <div slot="header">离开关系图谱？</div>
+      <p class="m-0 text-[14px] leading-6 text-[#5b5b66] dark:text-(--wui-color-text-secondary)">
+        您刚手动调整了节点位置，离开页面后临时排布会恢复默认布局。
+      </p>
+      <div slot="footer" class="flex gap-3">
+        <web-ui-button full variant="secondary" data-testid="map-leave-cancel-btn" @click="settleLeaveGuard(false)">
+          留在此页
+        </web-ui-button>
+        <web-ui-button full variant="primary" data-testid="map-leave-confirm-btn" @click="settleLeaveGuard(true)">
+          离开
+        </web-ui-button>
+      </div>
+    </web-ui-dialog>
   </div>
 </template>
+
+<style scoped>
+@keyframes map-dialog-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  20% {
+    transform: translateX(-6px);
+  }
+
+  40% {
+    transform: translateX(6px);
+  }
+
+  60% {
+    transform: translateX(-4px);
+  }
+
+  80% {
+    transform: translateX(4px);
+  }
+}
+
+.map-leave-dialog-shake {
+  animation: map-dialog-shake 0.34s ease-in-out;
+}
+</style>

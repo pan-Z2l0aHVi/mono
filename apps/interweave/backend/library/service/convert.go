@@ -244,9 +244,14 @@ func NewSyncFolderEventDTO(ev core.SyncFolderEvent) SyncFolderEventDTO {
 }
 
 func toTagNodeDTO(n core.TagAggregate) TagNodeDTO {
+	color := n.Color
+	if color == "" {
+		color = storage.TagColorGray
+	}
 	return TagNodeDTO{
 		TagID:         n.TagID,
 		Name:          n.Name,
+		Color:         color,
 		ResourceCount: n.ResourceCount,
 	}
 }

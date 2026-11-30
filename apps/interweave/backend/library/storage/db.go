@@ -134,7 +134,8 @@ func (d *DB) initSchema() error {
 
 	CREATE INDEX IF NOT EXISTS idx_sources_resource_id ON sources(resource_id);
 	CREATE INDEX IF NOT EXISTS idx_taggings_resource_id ON taggings(resource_id);
-	CREATE INDEX IF NOT EXISTS idx_taggings_tag_id ON taggings(tag_id);
+	CREATE INDEX IF NOT EXISTS idx_taggings_tag_resource ON taggings(tag_id, resource_id);
+	DROP INDEX IF EXISTS idx_taggings_tag_id;
 	-- (type, location) 服务两类热路径：按位置反查 Source（watcher 事件解析、按路径去重
 	-- 添加）从全表扫描转为索引查找；文件 Source 位置全量列表转为覆盖索引扫描。
 	CREATE INDEX IF NOT EXISTS idx_sources_type_location ON sources(type, location);
@@ -210,6 +211,18 @@ func (d *DB) WithTx(ctx context.Context, fn func(tx *sql.Tx) error) error {
 	}
 
 	return tx.Commit()
+}
+
+// WithReadTx 在单个只读事务内执行多次查询，保证 WAL 下 Point-in-Time 快照一致。
+func (d *DB) WithReadTx(ctx context.Context, fn func(tx *sql.Tx) error) error {
+	tx, err := d.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return err
+	}
+	defer func() {
+		_ = tx.Rollback()
+	}()
+	return fn(tx)
 }
 
 // 只向同一后端边界内暴露只读查询所需的连接。

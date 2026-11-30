@@ -250,11 +250,26 @@ type SyncFolderEventDTO struct {
 	ProgressTotal int           `json:"progress_total"`
 }
 
-// 为 Map 提供主题聚合视图。
+// 为 Map 提供主题聚合视图与固定物理尺度的世界坐标。
 type TagNodeDTO struct {
-	TagID         string `json:"tag_id"`
-	Name          string `json:"name"`
-	ResourceCount int    `json:"resource_count"`
+	TagID         string           `json:"tag_id"`
+	Name          string           `json:"name"`
+	Color         storage.TagColor `json:"color"`
+	ResourceCount int              `json:"resource_count"`
+	X             float64          `json:"x"`
+	Y             float64          `json:"y"`
+	Degree        int              `json:"degree"`
+	ComponentID   int              `json:"component_id"`
+	ComponentHash string           `json:"component_hash"`
+	Isolated      bool             `json:"isolated"`
+}
+
+// MapBoundsDTO 表示全局图谱所有节点的包围盒（世界坐标单位）。
+type MapBoundsDTO struct {
+	MinX float64 `json:"min_x"`
+	MaxX float64 `json:"max_x"`
+	MinY float64 `json:"min_y"`
+	MaxY float64 `json:"max_y"`
 }
 
 // 为 Map 保留可解释的标签关联。
@@ -264,17 +279,37 @@ type TagEdgeDTO struct {
 	Weight      int    `json:"weight"` // count of shared resources
 }
 
-// 为 Map 的全局概览提供聚合结果。
+// 为 Map 的全局概览提供聚合结果与后端预计算布局。
 type GlobalMapDTO struct {
 	TagNodes           []TagNodeDTO `json:"tag_nodes"`
 	TagEdges           []TagEdgeDTO `json:"tag_edges"`
 	UnconnectedCount   int          `json:"unconnected_resource_count"`
 	TotalResourceCount int          `json:"total_resource_count"`
+	Bounds             MapBoundsDTO `json:"bounds"`
+	TopologyHash       string       `json:"topology_hash"`
 }
 
 // 为围绕单个主题的探索提供局部上下文。
 type LocalMapDTO struct {
 	FocusedTag      TagDTO        `json:"focused_tag"`
 	Resources       []ResourceDTO `json:"resources"`
+	Total           int           `json:"total"`
+	HasMore         bool          `json:"has_more"`
 	CooccurringTags []TagNodeDTO  `json:"cooccurring_tags"`
+}
+
+// BridgeResourcesDTO 表示两个标签交集的桥接资源分页列表。
+type BridgeResourcesDTO struct {
+	TagA      TagDTO        `json:"tag_a"`
+	TagB      TagDTO        `json:"tag_b"`
+	Resources []ResourceDTO `json:"resources"`
+	Total     int           `json:"total"`
+	HasMore   bool          `json:"has_more"`
+}
+
+// UnconnectedResourcesDTO 表示无任何标签归属的未标记资源分页列表。
+type UnconnectedResourcesDTO struct {
+	Resources []ResourceDTO `json:"resources"`
+	Total     int           `json:"total"`
+	HasMore   bool          `json:"has_more"`
 }

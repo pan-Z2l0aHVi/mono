@@ -393,6 +393,7 @@ msgstr "没有可复制的选中文本"
 
 #: src/components/AppLayout.vue
 #: src/components/SettingsDialog.vue
+#: src/pages/map/index.vue
 msgid "无法写入剪贴板，请重试"
 msgstr "无法写入剪贴板，请重试"
 
@@ -755,8 +756,14 @@ msgstr "移除"
 
 #. 0: `${(props.queue.length)}`
 #. 0: `${(count)}`
+#. 0: `${(total)}`
+#. 0: `${(total)}`
+#. 0: `${(total)}`
 #: src/components/library/AddDialog.vue
 #: src/components/library/RestoreDialog.vue
+#: src/components/map/MapResourceDrawer.vue
+#: src/components/map/MapResourceDrawer.vue
+#: src/components/map/MapResourceDrawer.vue
 msgid "{0} 项"
 msgstr "{0} 项"
 
@@ -841,6 +848,7 @@ msgstr "重命名"
 #: src/components/library/AddDialog.vue
 #: src/components/library/AddDialog.vue
 #: src/components/library/DetailDrawer.vue
+#: src/pages/map/index.vue
 msgid "编辑标签"
 msgstr "编辑标签"
 
@@ -976,10 +984,12 @@ msgid "修改 {0} 的标题"
 msgstr "修改 {0} 的标题"
 
 #: src/components/library/DetailDrawer.vue
+#: src/pages/map/index.vue
 msgid "预览"
 msgstr "预览"
 
 #: src/components/library/DetailDrawer.vue
+#: src/pages/map/index.vue
 msgid "打开"
 msgstr "打开"
 
@@ -1051,6 +1061,7 @@ msgstr "添加备注"
 #: src/components/library/DetailDrawer.vue
 #: src/pages/library/index.vue
 #: src/pages/library/index.vue
+#: src/pages/map/index.vue
 msgid "删除资源"
 msgstr "删除资源"
 
@@ -1077,11 +1088,15 @@ msgstr "缩放图像"
 
 #: src/components/library/PreviewDrawer.vue
 #: src/components/library/PreviewDrawer.vue
+#: src/components/map/MapCanvas.vue
+#: src/components/map/MapCanvas.vue
 msgid "缩小"
 msgstr "缩小"
 
 #: src/components/library/PreviewDrawer.vue
 #: src/components/library/PreviewDrawer.vue
+#: src/components/map/MapCanvas.vue
+#: src/components/map/MapCanvas.vue
 msgid "放大"
 msgstr "放大"
 
@@ -1157,6 +1172,7 @@ msgid "正在载入资源库"
 msgstr "正在载入资源库"
 
 #: src/components/library/ResourceList.vue
+#: src/pages/map/index.vue
 msgid "详情"
 msgstr "详情"
 
@@ -1169,6 +1185,8 @@ msgstr "设为桌面壁纸"
 #: src/components/library/Toolbar.vue
 #: src/pages/library/index.vue
 #: src/pages/library/index.vue
+#: src/pages/map/index.vue
+#: src/pages/map/index.vue
 msgid "删除"
 msgstr "删除"
 
@@ -1422,14 +1440,6 @@ msgstr "为「{0}」选择匹配的文件"
 msgid "当前"
 msgstr "当前"
 
-#: src/pages/map/index.vue
-msgid "关系图谱即将推出"
-msgstr "关系图谱即将推出"
-
-#: src/pages/map/index.vue
-msgid "上线后可按标签探索资源之间的关联，目前请先在资料库中浏览与管理。"
-msgstr "上线后可按标签探索资源之间的关联，目前请先在资料库中浏览与管理。"
-
 #: src/pages/library/index.vue
 msgid "没有找到匹配的资源"
 msgstr "没有找到匹配的资源"
@@ -1682,3 +1692,194 @@ msgstr "同步文件夹操作"
 #: src/components/SettingsDialog.vue
 msgid "通用"
 msgstr "通用"
+
+#. 0: `${(focusedNode.value.resourceCount)}`
+#: src/components/map/MapCanvas.vue
+msgid "查看 {0} 项资源"
+msgstr "查看 {0} 项资源"
+
+#. 0: `${(focusedEdge.value.weight)}`
+#: src/components/map/MapCanvas.vue
+msgid "查看 {0} 项共同资源"
+msgstr "查看 {0} 项共同资源"
+
+#. 0: `${(unconnectedCount)}`
+#: src/components/map/MapCanvas.vue
+msgid "未标记资源 {0}"
+msgstr "未标记资源 {0}"
+
+#: src/components/map/MapCanvas.vue
+#: src/components/map/MapCanvas.vue
+msgid "隐藏孤立标签"
+msgstr "隐藏孤立标签"
+
+#. 0: `${(isolatedCount)}`
+#: src/components/map/MapCanvas.vue
+msgid "显示 {0} 个孤立标签"
+msgstr "显示 {0} 个孤立标签"
+
+#: src/components/map/MapCanvas.vue
+msgid "显示孤立标签"
+msgstr "显示孤立标签"
+
+#: src/components/map/MapCanvas.vue
+msgid "画布视图控制"
+msgstr "画布视图控制"
+
+#: src/components/map/MapCanvas.vue
+#: src/components/map/MapCanvas.vue
+msgid "适应画布"
+msgstr "适应画布"
+
+#: src/components/map/MapHeader.vue
+msgid "图谱历史操作"
+msgstr "图谱历史操作"
+
+#: src/components/map/MapHeader.vue
+#: src/components/map/MapHeader.vue
+msgid "撤销"
+msgstr "撤销"
+
+#: src/components/map/MapHeader.vue
+#: src/components/map/MapHeader.vue
+msgid "重做"
+msgstr "重做"
+
+#: src/components/map/MapHeader.vue
+msgid "搜索标签…"
+msgstr "搜索标签…"
+
+#: src/components/map/MapHeader.vue
+msgid "标签搜索结果"
+msgstr "标签搜索结果"
+
+#: src/components/map/MapHeader.vue
+msgid "已隐藏"
+msgstr "已隐藏"
+
+#: src/components/map/MapHeader.vue
+msgid "未找到匹配的标签"
+msgstr "未找到匹配的标签"
+
+#: src/components/map/MapHeader.vue
+#: src/components/map/MapHeader.vue
+msgid "搜索标签"
+msgstr "搜索标签"
+
+#: src/components/map/MapResourceDrawer.vue
+msgid "未标记资源"
+msgstr "未标记资源"
+
+#: src/components/map/MapResourceDrawer.vue
+msgid "在资料库中查看"
+msgstr "在资料库中查看"
+
+#: src/components/map/MapResourceDrawer.vue
+msgid "关联标签"
+msgstr "关联标签"
+
+#: src/components/map/MapResourceDrawer.vue
+msgid "正在加载资源…"
+msgstr "正在加载资源…"
+
+#: src/components/map/MapResourceDrawer.vue
+msgid "暂无资源"
+msgstr "暂无资源"
+
+#: src/components/map/MapResourceDrawer.vue
+msgid "当前筛选条件下没有可展示的资源。"
+msgstr "当前筛选条件下没有可展示的资源。"
+
+#: src/components/map/MapResourceDrawer.vue
+msgid "图谱关联资源列表"
+msgstr "图谱关联资源列表"
+
+#: src/components/map/MapResourceDrawer.vue
+msgid "加载更多"
+msgstr "加载更多"
+
+#: src/pages/map/index.vue
+msgid "加载关系图谱失败"
+msgstr "加载关系图谱失败"
+
+#: src/pages/map/index.vue
+msgid "加载资源列表失败"
+msgstr "加载资源列表失败"
+
+#: src/pages/map/index.vue
+msgid "保存标签失败"
+msgstr "保存标签失败"
+
+#: src/pages/map/index.vue
+msgid "重命名失败"
+msgstr "重命名失败"
+
+#: src/pages/map/index.vue
+msgid "保存备注失败"
+msgstr "保存备注失败"
+
+#: src/pages/map/index.vue
+msgid "删除资源失败"
+msgstr "删除资源失败"
+
+#: src/pages/map/index.vue
+msgid "无法打开资源"
+msgstr "无法打开资源"
+
+#: src/pages/map/index.vue
+msgid "无法在文件管理器中显示"
+msgstr "无法在文件管理器中显示"
+
+#: src/pages/map/index.vue
+msgid "已复制位置"
+msgstr "已复制位置"
+
+#: src/pages/map/index.vue
+msgid "正在构建关系图谱…"
+msgstr "正在构建关系图谱…"
+
+#: src/pages/map/index.vue
+msgid "还没有标签关联"
+msgstr "还没有标签关联"
+
+#: src/pages/map/index.vue
+msgid "关系图谱还是空的"
+msgstr "关系图谱还是空的"
+
+#: src/pages/map/index.vue
+msgid "为资源添加标签后，主题脉络会自动在此呈现。"
+msgstr "为资源添加标签后，主题脉络会自动在此呈现。"
+
+#: src/pages/map/index.vue
+msgid "先在资料库中导入资源并打上标签，关系图谱会自动为您编织主题网络。"
+msgstr "先在资料库中导入资源并打上标签，关系图谱会自动为您编织主题网络。"
+
+#. 0: `${(unconnectedCount)}`
+#: src/pages/map/index.vue
+msgid "查看 {0} 项未标记资源"
+msgstr "查看 {0} 项未标记资源"
+
+#: src/pages/map/index.vue
+msgid "前往资料库导入"
+msgstr "前往资料库导入"
+
+#. 0: `${(deleteTarget.title)}`
+#: src/pages/map/index.vue
+msgid "确定删除「{0}」吗？此操作无法撤销。"
+msgstr "确定删除「{0}」吗？此操作无法撤销。"
+
+#: src/pages/map/index.vue
+msgid "离开关系图谱？"
+msgstr "离开关系图谱？"
+
+#: src/pages/map/index.vue
+msgid "您刚手动调整了节点位置，离开页面后临时排布会恢复默认布局。"
+msgstr "您刚手动调整了节点位置，离开页面后临时排布会恢复默认布局。"
+
+#: src/pages/map/index.vue
+msgid "留在此页"
+msgstr "留在此页"
+
+#: src/pages/map/index.vue
+msgid "离开"
+msgstr "离开"

@@ -2,9 +2,13 @@ import type { RecoveryScanUpdate } from '@/components/library/restore'
 
 import type {
   AddSyncFolderInputDTO,
+  BridgeResourcesDTO,
   CreateResourceBatchResultDTO,
   CreateResourceInputDTO,
   FilePreviewDTO,
+  GlobalMapDTO,
+  LocalMapDTO,
+  MapBoundsDTO,
   ResourceBatchProgressDTO,
   ResourceDTO,
   ResourceLocationMatchDTO,
@@ -17,7 +21,10 @@ import type {
   SyncFolderEventDTO,
   SyncPrescanResultDTO,
   SyncReconcileResultDTO,
-  SyncSubdirCountDTO
+  SyncSubdirCountDTO,
+  TagEdgeDTO,
+  TagNodeDTO,
+  UnconnectedResourcesDTO
 } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
 import {
   SyncExclusionKind,
@@ -56,6 +63,25 @@ export type {
 
 /** 剪贴板一次读取的完整内容（纯文本 + 可选 HTML 与来源地址）。 */
 export type { ClipboardContentDTO }
+
+/** 关系图谱 DTO；类型直接取生成绑定，前后端契约只有 Go 一份源。 */
+export type {
+  BridgeResourcesDTO,
+  GlobalMapDTO,
+  LocalMapDTO,
+  MapBoundsDTO,
+  TagEdgeDTO,
+  TagNodeDTO,
+  UnconnectedResourcesDTO
+}
+
+/** 关系图谱只读查询能力（原子接口，与后端 MapService 一一对应）。 */
+export interface LibraryMapCapabilities {
+  getGlobalMap(): Promise<GlobalMapDTO>
+  getLocalMapPage(tagId: string, limit: number, offset: number): Promise<LocalMapDTO>
+  getBridgeResources(tagAId: string, tagBId: string, limit: number, offset: number): Promise<BridgeResourcesDTO>
+  listUnconnectedResources(limit: number, offset: number): Promise<UnconnectedResourcesDTO>
+}
 
 /** 一次批量导入展开的结果：文件清单 + 实际递归展开的顶层文件夹数。 */
 export interface ImportExpansion {
@@ -192,6 +218,7 @@ export interface LibraryRuntime {
   readonly media: LibraryMediaCapabilities
   readonly events: LibraryEventCapabilities
   readonly system: LibrarySystemCapabilities
+  readonly map?: LibraryMapCapabilities
 }
 
 /**
@@ -282,6 +309,11 @@ export function requireResourceDTO(value: ResourceDTO | null, action: string): R
 }
 
 export function requireSourceProbeResultDTO(value: SourceProbeResultDTO | null, action: string): SourceProbeResultDTO {
+  if (value) return value
+  throw new Error(`${action}未返回结果`)
+}
+
+export function requireMapDTO<T>(value: T | null, action: string): T {
   if (value) return value
   throw new Error(`${action}未返回结果`)
 }
