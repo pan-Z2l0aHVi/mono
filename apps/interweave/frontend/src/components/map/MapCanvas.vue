@@ -1,14 +1,13 @@
 <script setup lang="ts">
-import { lucideEye, lucideInbox, lucideListRestart, lucideMinus, lucidePlus } from '@greypan/web-ui/icons'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { MonoDigits } from '@/components/mono-digits'
 
 import {
-  computeEdgeControlPoint,
+  computeEdgeCubicControlPoints,
   computeFitViewCamera,
   computeFlyToCamera,
-  evalQuadraticBezier,
+  evalCubicBezier,
   hitTestMap,
   MapCanvasRenderer,
   screenToWorld,
@@ -34,7 +33,7 @@ const props = defineProps<{
   searchPreviewIds: ReadonlySet<string>
   isolatedVisible: boolean
   unconnectedCount: number
-  isolatedCount: number
+  topInset?: number
 }>()
 
 const emit = defineEmits<{
@@ -45,7 +44,6 @@ const emit = defineEmits<{
   openEdgeDrawer: [sourceId: string, targetId: string]
   openUnconnectedDrawer: []
   moveNode: [nodeId: string, dx: number, dy: number]
-  toggleIsolated: []
 }>()
 
 const containerRef = ref<HTMLDivElement | null>(null)
@@ -91,6 +89,9 @@ const focusedEdge = computed(() =>
 
 const pillLabel = computed(() => {
   if (focusedNode.value) {
+    if (focusedNode.value.kind === 'untagged') {
+      return `查看 ${props.unconnectedCount} 项未标记资源`
+    }
     return `查看 ${focusedNode.value.resourceCount} 项资源`
   }
   if (focusedEdge.value) {
@@ -129,8 +130,8 @@ function updatePillPosition(camera: CameraState, viewport: ViewportSize) {
       const src = effectiveNodes.value.find(n => n.id === edge.sourceId)
       const dst = effectiveNodes.value.find(n => n.id === edge.targetId)
       if (src && dst) {
-        const cp = computeEdgeControlPoint(src.x, src.y, dst.x, dst.y)
-        anchorWorld = evalQuadraticBezier(src, cp, dst, 0.5)
+        const { cp1, cp2 } = computeEdgeCubicControlPoints(src.x, src.y, dst.x, dst.y)
+        anchorWorld = evalCubicBezier(src, cp1, cp2, dst, 0.5)
         offsetY = -30
       }
     }
@@ -139,8 +140,9 @@ function updatePillPosition(camera: CameraState, viewport: ViewportSize) {
   if (!anchorWorld) return
 
   const screen = worldToScreen(anchorWorld, camera, viewport)
+  const minY = Math.max(28, (props.topInset ?? 0) + 16)
   const clampedX = Math.max(84, Math.min(viewport.width - 84, screen.x))
-  const clampedY = Math.max(28, Math.min(viewport.height - 64, screen.y + offsetY))
+  const clampedY = Math.max(minY, Math.min(viewport.height - 64, screen.y + offsetY))
   el.style.transform = `translate3d(${Math.round(clampedX)}px, ${Math.round(clampedY)}px, 0) translate(-50%, -50%)`
 }
 
@@ -319,13 +321,19 @@ function handlePointerUp(event: PointerEvent) {
     Math.hypot(pt.x - lastClickMeta.x, pt.y - lastClickMeta.y) <= DOUBLE_CLICK_DIST_PX
 
   if (downTarget?.kind === 'node') {
+    const hitNodeId = downTarget.nodeId
+    const hitNode = effectiveNodes.value.find(n => n.id === hitNodeId)
     if (isDoubleClick) {
       lastClickMeta = null
-      emit('focusNode', downTarget.nodeId)
-      emit('openNodeDrawer', downTarget.nodeId)
+      emit('focusNode', hitNodeId)
+      if (hitNode?.kind === 'untagged') {
+        emit('openUnconnectedDrawer')
+      } else {
+        emit('openNodeDrawer', hitNodeId)
+      }
     } else {
       lastClickMeta = { targetKey: key, time: now, x: pt.x, y: pt.y }
-      emit('focusNode', downTarget.nodeId)
+      emit('focusNode', hitNodeId)
     }
   } else if (downTarget?.kind === 'edge') {
     if (isDoubleClick) {
@@ -379,7 +387,11 @@ function handleWheel(event: WheelEvent) {
 
 function handlePillClick() {
   if (focusedNode.value) {
-    emit('openNodeDrawer', focusedNode.value.id)
+    if (focusedNode.value.kind === 'untagged') {
+      emit('openUnconnectedDrawer')
+    } else {
+      emit('openNodeDrawer', focusedNode.value.id)
+    }
   } else if (focusedEdge.value) {
     emit('openEdgeDrawer', focusedEdge.value.sourceId, focusedEdge.value.targetId)
   }
@@ -486,69 +498,5 @@ defineExpose({
     >
       <MonoDigits :text="pillLabel" />
     </button>
-
-    <!-- 左下角常驻未标记资源胶囊 -->
-    <div
-      v-if="unconnectedCount > 0"
-      class="pointer-events-none absolute bottom-5 left-5 z-10 mobile:bottom-4 mobile:left-3"
-    >
-      <button
-        type="button"
-        data-testid="map-unconnected-pill"
-        class="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-[#1b1b20]/10 bg-white/88 px-3.5 py-2 text-xs font-medium text-[#3c3c46] shadow-sm backdrop-blur-md transition-colors hover:bg-white hover:text-[#18181f] dark:border-white/12 dark:bg-[#1e202b]/88 dark:text-neutral-200 dark:hover:bg-[#272a38] dark:hover:text-white"
-        @click="emit('openUnconnectedDrawer')"
-      >
-        <web-ui-icon :icon="lucideInbox" class="text-sm opacity-75" />
-        <MonoDigits :text="`未标记资源 ${unconnectedCount}`" />
-      </button>
-    </div>
-
-    <!-- 右下角常驻画布 HUD 控制组 -->
-    <div
-      class="pointer-events-none absolute bottom-5 right-5 z-10 flex items-center gap-2 mobile:bottom-4 mobile:right-3"
-    >
-      <div class="pointer-events-auto flex items-center gap-2">
-        <web-ui-tooltip
-          v-if="isolatedCount > 0"
-          :content="isolatedVisible ? '隐藏孤立标签' : `显示 ${isolatedCount} 个孤立标签`"
-          portal
-        >
-          <web-ui-button
-            icon
-            :variant="isolatedVisible ? 'glass' : 'primary'"
-            :aria-label="isolatedVisible ? '隐藏孤立标签' : '显示孤立标签'"
-            :aria-pressed="!isolatedVisible"
-            data-testid="map-toggle-isolated-btn"
-            @click="emit('toggleIsolated')"
-          >
-            <web-ui-icon :icon="lucideEye" />
-          </web-ui-button>
-        </web-ui-tooltip>
-
-        <web-ui-button-group aria-label="画布视图控制">
-          <web-ui-tooltip content="缩小" portal>
-            <web-ui-button icon variant="glass" aria-label="缩小" data-testid="map-zoom-out-btn" @click="zoomBy(0.8)">
-              <web-ui-icon :icon="lucideMinus" />
-            </web-ui-button>
-          </web-ui-tooltip>
-          <web-ui-tooltip content="放大" portal>
-            <web-ui-button icon variant="glass" aria-label="放大" data-testid="map-zoom-in-btn" @click="zoomBy(1.25)">
-              <web-ui-icon :icon="lucidePlus" />
-            </web-ui-button>
-          </web-ui-tooltip>
-          <web-ui-tooltip content="适应画布" portal>
-            <web-ui-button
-              icon
-              variant="glass"
-              aria-label="适应画布"
-              data-testid="map-fit-view-btn"
-              @click="fitView(true)"
-            >
-              <web-ui-icon :icon="lucideListRestart" />
-            </web-ui-button>
-          </web-ui-tooltip>
-        </web-ui-button-group>
-      </div>
-    </div>
   </div>
 </template>

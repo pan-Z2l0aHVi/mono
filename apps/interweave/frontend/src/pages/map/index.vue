@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { WebUiContextMenu, WebUiDialog, WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
-import { toast } from '@greypan/web-ui'
-import { codiconEye, lucideExternalLink, lucideInfo, lucideTag, lucideTrash2 } from '@greypan/web-ui/icons'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { shake, toast } from '@greypan/web-ui'
+import { codiconEye, lucideExternalLink, lucideInfo, lucideTags, lucideTrash2 } from '@greypan/web-ui/icons'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 
 import ConfirmDialog from '@/components/library/ConfirmDialog.vue'
@@ -16,11 +16,16 @@ import {
 } from '@/components/library/presentation'
 import PreviewDrawer from '@/components/library/PreviewDrawer.vue'
 import { DRAWER_TITLE_EDITOR_KEY } from '@/components/library/rename'
-import { computeNodeRadius, type RenderTagEdge, type RenderTagNode } from '@/components/map/engine'
+import {
+  buildUntaggedNodes,
+  computeNodeRadius,
+  type RenderTagEdge,
+  type RenderTagNode,
+  type UntaggedNodeDescriptor
+} from '@/components/map/engine'
 import MapCanvas from '@/components/map/MapCanvas.vue'
 import MapHeader from '@/components/map/MapHeader.vue'
 import MapResourceDrawer, { type MapDrawerMode } from '@/components/map/MapResourceDrawer.vue'
-import { MonoDigits } from '@/components/mono-digits'
 import { hasEditableFocus } from '@/composables/plainTextClipboard'
 import { useLayoutMobile } from '@/composables/useLayoutMobile'
 import { useMapActionStack } from '@/composables/useMapActionStack'
@@ -36,6 +41,7 @@ import {
 } from '@/stores/library'
 
 const PAGE_SIZE = 50
+const UNTAGGED_FETCH_LIMIT = 300
 const REFRESH_DEBOUNCE_MS = 200
 
 const props = defineProps<{
@@ -55,6 +61,7 @@ const canvasCompRef = ref<InstanceType<typeof MapCanvas> | null>(null)
 const loading = ref(false)
 const hasLoadedOnce = ref(false)
 const globalMap = ref<GlobalMapDTO | null>(null)
+const untaggedDescriptors = ref<UntaggedNodeDescriptor[]>([])
 const searchPreviewIds = ref<ReadonlySet<string>>(new Set())
 
 // 后端基线节点与边
@@ -72,19 +79,6 @@ const renderEdges = computed<RenderTagEdge[]>(() =>
   }))
 )
 
-const topologyNodes = computed(() =>
-  rawNodes.value.map(n => ({
-    id: n.tag_id,
-    componentHash: n.component_hash,
-    isolated: n.isolated
-  }))
-)
-
-const actionStack = useMapActionStack({
-  nodes: () => topologyNodes.value,
-  edges: () => renderEdges.value
-})
-
 const maxResourceCount = computed(() => {
   let max = 1
   for (const n of rawNodes.value) {
@@ -93,27 +87,67 @@ const maxResourceCount = computed(() => {
   return max
 })
 
+const baseTagNodes = computed(() => {
+  const maxCount = maxResourceCount.value
+  return rawNodes.value.map(n => ({
+    ...n,
+    baseX: n.x,
+    baseY: n.y,
+    radius: computeNodeRadius(n.resource_count, maxCount)
+  }))
+})
+
+const untaggedBaseNodes = computed(() =>
+  buildUntaggedNodes(baseTagNodes.value, unconnectedCount.value, untaggedDescriptors.value, new Map())
+)
+
+const topologyNodes = computed(() => [
+  ...rawNodes.value.map(n => ({
+    id: n.tag_id,
+    componentHash: n.component_hash,
+    isolated: n.isolated
+  })),
+  ...untaggedBaseNodes.value.map(n => ({
+    id: n.id,
+    componentHash: n.componentHash,
+    isolated: false
+  }))
+])
+
+const actionStack = useMapActionStack({
+  nodes: () => topologyNodes.value,
+  edges: () => renderEdges.value
+})
+
 const renderNodes = computed<RenderTagNode[]>(() => {
   const offsets = actionStack.nodeOffsets.value
-  const maxCount = maxResourceCount.value
-  return rawNodes.value.map(n => {
+  const tagNodes: RenderTagNode[] = baseTagNodes.value.map(n => {
     const off = offsets.get(n.tag_id)
     return {
       id: n.tag_id,
       name: n.name,
       color: n.color,
       resourceCount: n.resource_count,
-      baseX: n.x,
-      baseY: n.y,
-      x: n.x + (off?.dx ?? 0),
-      y: n.y + (off?.dy ?? 0),
-      radius: computeNodeRadius(n.resource_count, maxCount),
+      baseX: n.baseX,
+      baseY: n.baseY,
+      x: n.baseX + (off?.dx ?? 0),
+      y: n.baseY + (off?.dy ?? 0),
+      radius: n.radius,
       degree: n.degree,
       componentId: n.component_id,
       componentHash: n.component_hash,
-      isolated: n.isolated
+      isolated: n.isolated,
+      kind: 'tag'
     }
   })
+
+  const untaggedNodes = buildUntaggedNodes(
+    tagNodes.map(n => ({ baseX: n.x, baseY: n.y, radius: n.radius })),
+    unconnectedCount.value,
+    untaggedDescriptors.value,
+    offsets
+  )
+  return [...tagNodes, ...untaggedNodes]
 })
 
 const searchCandidates = computed(() =>
@@ -161,13 +195,24 @@ const deleteTarget = ref<ResourceView | null>(null)
 const deleteDialogOpen = ref(false)
 const deleteBusy = ref(false)
 
+const selectedResourceId = ref<string | null>(null)
 const contextMenuRef = ref<WebUiContextMenu | null>(null)
 const contextResource = ref<ResourceView | null>(null)
 const fileManagerIconUrl = ref<string | null>(null)
+let contextMenuOpenVersion = 0
 
-// 离开守卫弹窗 + 可重入锁 + 抖动反馈
+watch(drawerOpen, open => {
+  if (!open) {
+    selectedResourceId.value = null
+    contextMenuOpenVersion++
+    contextMenuRef.value?.close?.()
+  }
+})
+
+// 离开守卫弹窗 + 可重入锁 + 先整页 shake 再弹出
 const leaveDialogOpen = ref(false)
 const leaveDialogShaking = ref(false)
+let isShakingBeforeLeave = false
 let leaveGuardPromise: Promise<boolean> | null = null
 let resolveLeaveGuard: ((allow: boolean) => void) | null = null
 let shakeTimer: ReturnType<typeof setTimeout> | null = null
@@ -186,6 +231,25 @@ let globalReqSeq = 0
 let drawerReqSeq = 0
 let refreshDebounceTimer: ReturnType<typeof setTimeout> | null = null
 
+async function loadUntaggedDescriptors(seq: number, count: number) {
+  if (!rt.isAvailable || !rt.map || count <= 0) {
+    untaggedDescriptors.value = []
+    return
+  }
+  try {
+    const res = await rt.map.listUnconnectedResources(Math.min(count, UNTAGGED_FETCH_LIMIT), 0)
+    if (seq !== globalReqSeq) return
+    untaggedDescriptors.value = res.resources.map(r => ({
+      id: r.id,
+      name: r.title
+    }))
+  } catch {
+    if (seq !== globalReqSeq) return
+    // 名称拉取失败时清空旧描述，回退到占位灰色节点，不展示过期资源名称
+    untaggedDescriptors.value = []
+  }
+}
+
 async function loadGlobalMap(opts?: { silent?: boolean }) {
   if (!rt.isAvailable || !rt.map) {
     globalMap.value = {
@@ -196,6 +260,7 @@ async function loadGlobalMap(opts?: { silent?: boolean }) {
       bounds: { min_x: 0, max_x: 0, min_y: 0, max_y: 0 },
       topology_hash: ''
     }
+    untaggedDescriptors.value = []
     hasLoadedOnce.value = true
     return
   }
@@ -208,6 +273,7 @@ async function loadGlobalMap(opts?: { silent?: boolean }) {
     globalMap.value = data
     hasLoadedOnce.value = true
     actionStack.reconcileAfterRefresh()
+    void loadUntaggedDescriptors(seq, data.unconnected_resource_count)
   } catch (cause) {
     if (seq !== globalReqSeq) return
     toast.error(userErrorMessage(cause, '加载关系图谱失败'))
@@ -345,6 +411,7 @@ function handleOpenInLibrary(tagName: string) {
 
 // ==================== 资源操作（复用资料库叠层抽屉与弹窗） ====================
 function openPreview(resource: ResourceView) {
+  selectedResourceId.value = resource.id
   previewResource.value = resource
   previewOpen.value = true
 }
@@ -365,12 +432,19 @@ function openDeleteConfirm(resource: ResourceView) {
   deleteDialogOpen.value = true
 }
 
-function handleRowContextMenu(resource: ResourceView, event: MouseEvent) {
+async function handleRowContextMenu(resource: ResourceView, event: MouseEvent) {
   event.preventDefault()
+  event.stopPropagation()
+  selectedResourceId.value = resource.id
+  const { clientX, clientY } = event
+  const version = ++contextMenuOpenVersion
   contextResource.value = resource
-  const menu = contextMenuRef.value
-  if (!menu) return
-  menu.openAt?.(event.clientX, event.clientY)
+  await nextTick()
+  requestAnimationFrame(() => {
+    if (version === contextMenuOpenVersion) {
+      contextMenuRef.value?.openAt?.(clientX, clientY)
+    }
+  })
 }
 
 function syncUpdatedResourceLocally(updated: ResourceView) {
@@ -491,7 +565,18 @@ async function resolveDefaultOpenWithIcon(resource: ResourceView): Promise<strin
   }
 }
 
-// ==================== 路由离开守卫（可重入锁 + 顶层弹窗 + 抖动反馈） ====================
+// ==================== 路由离开守卫（先 web-ui shake() 震完再弹确认弹窗） ====================
+async function waitForPageShake(): Promise<void> {
+  shake()
+  const anim = document.documentElement.getAnimations?.().find(a => a.id === 'wui-shake')
+  if (!anim) return
+  try {
+    await anim.finished
+  } catch {
+    // 动画被中断时直接继续弹出确认框
+  }
+}
+
 function triggerLeaveDialogShake() {
   leaveDialogShaking.value = false
   if (shakeTimer) clearTimeout(shakeTimer)
@@ -524,6 +609,17 @@ onBeforeRouteLeave(async () => {
     triggerLeaveDialogShake()
     return false
   }
+  if (isShakingBeforeLeave) return false
+
+  isShakingBeforeLeave = true
+  try {
+    await waitForPageShake()
+  } finally {
+    isShakingBeforeLeave = false
+  }
+
+  if (!actionStack.hasLayoutChanges.value) return true
+
   leaveDialogOpen.value = true
   leaveGuardPromise = new Promise<boolean>(resolve => {
     resolveLeaveGuard = resolve
@@ -640,45 +736,51 @@ const noopEditorRef = () => {}
       :can-undo="actionStack.canUndo.value"
       :can-redo="actionStack.canRedo.value"
       :isolated-visible="actionStack.isolatedVisible.value"
+      :isolated-count="isolatedCount"
       :mobile="mobile"
       @undo="actionStack.undo()"
       @redo="actionStack.redo()"
+      @zoom-out="canvasCompRef?.zoomBy(0.8)"
+      @zoom-in="canvasCompRef?.zoomBy(1.25)"
+      @fit-view="canvasCompRef?.fitView(true)"
+      @toggle-isolated="actionStack.toggleIsolatedVisible()"
       @preview-change="searchPreviewIds = $event"
       @commit-tag="handleCommitSearchTag"
     />
   </header>
 
+  <!--
+    画布向上延伸至 sticky header 下方，让 web-ui-layout 的 header-glow 半透明渐变与模糊直接作用于画布内容，
+    与资源库页保持完全一致的顶部光晕效果。
+  -->
   <div
     class="relative w-full overflow-hidden"
-    :style="{ height: `calc(var(--wui-layout-viewport-height, 100dvh) - ${headerHeight}px)` }"
+    :style="{
+      marginTop: `-${headerHeight}px`,
+      height: 'var(--wui-layout-viewport-height, 100dvh)'
+    }"
   >
-    <div v-if="loading && !hasLoadedOnce" class="grid h-full place-items-center">
+    <div
+      v-if="loading && !hasLoadedOnce"
+      class="grid h-full place-items-center"
+      :style="{ paddingTop: `${headerHeight}px` }"
+    >
       <span class="text-sm text-[#8a8a94] dark:text-(--wui-color-text-secondary)">正在构建关系图谱…</span>
     </div>
 
-    <div v-else-if="hasLoadedOnce && renderNodes.length === 0" class="grid h-full place-items-center p-8 mobile:p-4">
+    <div
+      v-else-if="hasLoadedOnce && renderNodes.length === 0"
+      class="grid h-full place-items-center p-8 mobile:p-4"
+      :style="{ paddingTop: `${headerHeight}px` }"
+    >
       <div class="flex flex-col items-center gap-4 text-center">
         <web-ui-empty
-          :title="unconnectedCount > 0 ? '还没有标签关联' : '关系图谱还是空的'"
-          :description="
-            unconnectedCount > 0
-              ? '为资源添加标签后，主题脉络会自动在此呈现。'
-              : '先在资料库中导入资源并打上标签，关系图谱会自动为您编织主题网络。'
-          "
+          title="关系图谱还是空的"
+          description="先在资料库中导入资源并打上标签，关系图谱会自动为您编织主题网络。"
           :size="72"
         />
-        <div class="flex items-center gap-3">
-          <web-ui-button
-            v-if="unconnectedCount > 0"
-            variant="primary"
-            data-testid="map-empty-unconnected-btn"
-            @click="openUnconnectedDrawer"
-          >
-            <MonoDigits :text="`查看 ${unconnectedCount} 项未标记资源`" />
-          </web-ui-button>
-          <web-ui-button v-else-if="totalResourceCount === 0" variant="primary" @click="router.push('/library')">
-            前往资料库导入
-          </web-ui-button>
+        <div v-if="totalResourceCount === 0" class="flex items-center gap-3">
+          <web-ui-button variant="primary" @click="router.push('/library')"> 前往资料库导入 </web-ui-button>
         </div>
       </div>
     </div>
@@ -693,7 +795,7 @@ const noopEditorRef = () => {}
       :search-preview-ids="searchPreviewIds"
       :isolated-visible="actionStack.isolatedVisible.value"
       :unconnected-count="unconnectedCount"
-      :isolated-count="isolatedCount"
+      :top-inset="headerHeight"
       @focus-node="actionStack.focusNode($event)"
       @focus-edge="actionStack.focusEdge($event)"
       @clear-focus="actionStack.clearFocus()"
@@ -701,7 +803,6 @@ const noopEditorRef = () => {}
       @open-edge-drawer="openEdgeDrawer"
       @open-unconnected-drawer="openUnconnectedDrawer"
       @move-node="(id, dx, dy) => actionStack.recordNodeMove(id, dx, dy)"
-      @toggle-isolated="actionStack.toggleIsolatedVisible()"
     />
 
     <!-- 资源探索抽屉 -->
@@ -716,7 +817,13 @@ const noopEditorRef = () => {}
       :has-more="drawerHasMore"
       :cooccurring-tags="drawerCooccurring"
       :active-resource-id="
-        previewOpen ? (previewResource?.id ?? null) : detailOpen ? (detailResource?.id ?? null) : null
+        previewOpen
+          ? (previewResource?.id ?? null)
+          : detailOpen
+            ? (detailResource?.id ?? null)
+            : editTagsOpen
+              ? (editTagsTarget?.id ?? null)
+              : selectedResourceId
       "
       @load-more="handleLoadMore"
       @select-resource="openPreview"
@@ -793,9 +900,13 @@ const noopEditorRef = () => {}
           <web-ui-icon slot="prefix" :icon="lucideInfo" :size="14" />
           详情
         </web-ui-dropdown-item>
-        <web-ui-dropdown-item v-if="contextResource" @click="openEditTags(contextResource)">
-          <web-ui-icon slot="prefix" :icon="lucideTag" :size="14" />
-          编辑标签
+        <web-ui-dropdown-item
+          v-if="contextResource"
+          data-testid="map-context-tags"
+          @click="openEditTags(contextResource)"
+        >
+          <web-ui-icon slot="prefix" :icon="lucideTags" :size="14" />
+          标签
         </web-ui-dropdown-item>
         <web-ui-dropdown-item v-if="contextResource?.available" @click="handleOpenDefault(contextResource)">
           <web-ui-icon slot="prefix" :icon="lucideExternalLink" :size="14" />
