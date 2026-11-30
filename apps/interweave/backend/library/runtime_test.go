@@ -263,9 +263,17 @@ func TestRuntimeMedia404RouterFailClosedAndRouting(t *testing.T) {
 		t.Fatalf("expected source to stay Available=true under circuit-open, got %+v err=%v", afterCircuit, err)
 	}
 
-	// 恢复目录为活跃态但 syncMgr 为 nil：依然不穿透到 AvailabilityGate。
+	// 恢复目录为活跃态：分别验证真实 syncMgr 路由与 nil syncMgr 兜底均不穿透到 AvailabilityGate。
 	if err := rt.Core().SetSyncFolderStatus(ctx, folder.ID, storage.SyncFolderStatusActive, ""); err != nil {
 		t.Fatalf("SetSyncFolderStatus active: %v", err)
+	}
+	if rt.syncManager == nil {
+		t.Fatal("expected non-nil rt.syncManager")
+	}
+	routerWithSync := media404Router{core: rt.core, gate: rt.gate, syncMgr: rt.syncManager}
+	flipped, err = routerWithSync.ReportFileUnavailable(ctx, sourceID)
+	if err != nil || flipped {
+		t.Fatalf("expected (false, nil) for active sync source with syncMgr, got flipped=%v err=%v", flipped, err)
 	}
 	flipped, err = router.ReportFileUnavailable(ctx, sourceID)
 	if err != nil || flipped {
