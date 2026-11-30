@@ -1,6 +1,14 @@
 <script setup lang="ts">
-import type { WebUiEvent, WebUiInput } from '@greypan/web-ui'
-import { lucideRedo2, lucideSearch, lucideUndo2 } from '@greypan/web-ui/icons'
+import type { WebUiEvent, WebUiInput, WebUiPopover } from '@greypan/web-ui'
+import {
+  lucideEye,
+  lucideListRestart,
+  lucideMinus,
+  lucidePlus,
+  lucideRedo2,
+  lucideSearch,
+  lucideUndo2
+} from '@greypan/web-ui/icons'
 import { computed, nextTick, ref, watch } from 'vue'
 
 import { tagClass } from '@/components/library/presentation'
@@ -22,12 +30,17 @@ const props = defineProps<{
   canUndo: boolean
   canRedo: boolean
   isolatedVisible: boolean
+  isolatedCount: number
   mobile: boolean
 }>()
 
 const emit = defineEmits<{
   undo: []
   redo: []
+  zoomOut: []
+  zoomIn: []
+  fitView: []
+  toggleIsolated: []
   previewChange: [ids: ReadonlySet<string>]
   commitTag: [tagId: string]
 }>()
@@ -38,6 +51,7 @@ const dropdownOpen = ref(false)
 const activeIndex = ref(0)
 
 const searchInputRef = ref<WebUiInput>()
+const searchPopoverRef = ref<WebUiPopover>()
 const searchButtonRef = ref<HTMLElement>()
 const controlsRef = ref<HTMLElement>()
 
@@ -182,76 +196,54 @@ defineExpose({
       </web-ui-button-group>
 
       <div ref="controlsRef" class="relative ml-auto flex min-w-0 items-center gap-3">
-        <template v-if="searchOpen">
-          <div class="relative w-64 min-w-0 shrink mobile:w-52">
-            <web-ui-input
-              ref="searchInputRef"
-              :value="searchQuery"
-              placeholder="搜索标签…"
-              clearable
-              :clear-label="webUiClearLabel"
-              class="[--wui-input-width:100%]"
-              data-testid="map-search-input"
-              @input="handleSearchInput"
-              @focus="handleSearchFocus"
-              @keydown="handleKeydown"
-            >
-              <web-ui-icon slot="prefix" :icon="lucideSearch" />
-            </web-ui-input>
+        <web-ui-tooltip
+          v-if="isolatedCount > 0 && !(searchOpen && mobile)"
+          :content="isolatedVisible ? '隐藏孤立标签' : `显示 ${isolatedCount} 个孤立标签`"
+          portal
+        >
+          <web-ui-button
+            icon
+            :variant="isolatedVisible ? 'glass' : 'primary'"
+            :aria-label="isolatedVisible ? '隐藏孤立标签' : '显示孤立标签'"
+            :aria-pressed="!isolatedVisible"
+            data-testid="map-toggle-isolated-btn"
+            @click="emit('toggleIsolated')"
+          >
+            <web-ui-icon :icon="lucideEye" />
+          </web-ui-button>
+        </web-ui-tooltip>
 
-            <div
-              v-if="dropdownOpen"
-              role="listbox"
-              aria-label="标签搜索结果"
-              data-testid="map-search-dropdown"
-              class="absolute right-0 top-[calc(100%+6px)] z-30 max-h-72 w-full overflow-y-auto rounded-2xl border border-[#1b1b20]/10 bg-white/95 p-1.5 shadow-lg backdrop-blur-md dark:border-white/12 dark:bg-[#1e202a]/95"
-              @mousedown.prevent
+        <web-ui-button-group v-if="!(searchOpen && mobile)" aria-label="画布视图控制" data-testid="map-view-controls">
+          <web-ui-tooltip content="缩小" portal>
+            <web-ui-button
+              icon
+              variant="glass"
+              aria-label="缩小"
+              data-testid="map-zoom-out-btn"
+              @click="emit('zoomOut')"
             >
-              <template v-if="candidates.length > 0">
-                <button
-                  v-for="(item, idx) in candidates"
-                  :key="item.id"
-                  type="button"
-                  role="option"
-                  :aria-selected="idx === activeIndex"
-                  :data-testid="`map-search-option-${item.id}`"
-                  class="flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition-colors"
-                  :class="
-                    idx === activeIndex
-                      ? 'bg-[#1b1b20]/8 text-[#18181f] dark:bg-white/12 dark:text-white'
-                      : 'text-[#3c3c46] hover:bg-[#1b1b20]/5 dark:text-neutral-200 dark:hover:bg-white/8'
-                  "
-                  @mouseenter="activeIndex = idx"
-                  @click="selectCandidate(item.id)"
-                >
-                  <span class="flex min-w-0 items-center gap-2">
-                    <span
-                      class="inline-flex shrink-0 items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium"
-                      :class="tagClass(item.color)"
-                    >
-                      #
-                    </span>
-                    <span class="truncate font-medium">{{ item.name }}</span>
-                  </span>
-                  <span class="flex shrink-0 items-center gap-1.5 text-[11px] text-[#8a8a94] dark:text-neutral-400">
-                    <span
-                      v-if="item.isolated && !isolatedVisible"
-                      class="rounded bg-[#1b1b20]/6 px-1.5 py-0.5 text-[10px] dark:bg-white/10"
-                    >
-                      已隐藏
-                    </span>
-                    <span class="tabular-nums">{{ item.resourceCount }}</span>
-                  </span>
-                </button>
-              </template>
-              <div v-else class="px-3 py-4 text-center text-xs text-[#8a8a94] dark:text-neutral-400">
-                未找到匹配的标签
-              </div>
-            </div>
-          </div>
-        </template>
+              <web-ui-icon :icon="lucideMinus" />
+            </web-ui-button>
+          </web-ui-tooltip>
+          <web-ui-tooltip content="放大" portal>
+            <web-ui-button icon variant="glass" aria-label="放大" data-testid="map-zoom-in-btn" @click="emit('zoomIn')">
+              <web-ui-icon :icon="lucidePlus" />
+            </web-ui-button>
+          </web-ui-tooltip>
+          <web-ui-tooltip content="适应画布" portal>
+            <web-ui-button
+              icon
+              variant="glass"
+              aria-label="适应画布"
+              data-testid="map-fit-view-btn"
+              @click="emit('fitView')"
+            >
+              <web-ui-icon :icon="lucideListRestart" />
+            </web-ui-button>
+          </web-ui-tooltip>
+        </web-ui-button-group>
 
-        <web-ui-tooltip v-else content="搜索标签" portal>
+        <web-ui-tooltip v-if="!searchOpen" content="搜索标签" portal>
           <web-ui-button
             ref="searchButtonRef"
             icon
@@ -263,6 +255,83 @@ defineExpose({
             <web-ui-icon :icon="lucideSearch" />
           </web-ui-button>
         </web-ui-tooltip>
+
+        <web-ui-popover
+          v-else
+          ref="searchPopoverRef"
+          trigger="none"
+          placement="bottom-end"
+          :open="dropdownOpen"
+          class="map-search-popover"
+        >
+          <web-ui-input
+            slot="trigger"
+            ref="searchInputRef"
+            :value="searchQuery"
+            placeholder="搜索标签…"
+            aria-label="搜索标签"
+            autocomplete="off"
+            clearable
+            :clear-label="webUiClearLabel"
+            class="w-60 min-w-0 max-w-full [--wui-input-width:100%]"
+            data-testid="map-search-input"
+            @input="handleSearchInput"
+            @focus="handleSearchFocus"
+            @keydown="handleKeydown"
+          >
+            <web-ui-icon slot="prefix" :icon="lucideSearch" />
+          </web-ui-input>
+
+          <div
+            role="listbox"
+            aria-label="标签搜索结果"
+            aria-live="polite"
+            data-testid="map-search-dropdown"
+            class="map-search-results"
+            @mousedown.prevent
+          >
+            <template v-if="candidates.length > 0">
+              <button
+                v-for="(item, idx) in candidates"
+                :key="item.id"
+                type="button"
+                role="option"
+                :aria-selected="idx === activeIndex"
+                :data-testid="`map-search-option-${item.id}`"
+                class="map-search-option flex w-full items-center justify-between gap-2 text-left text-xs transition-colors"
+                :class="
+                  idx === activeIndex
+                    ? 'bg-[#1b1b20]/8 text-[#18181f] dark:bg-white/12 dark:text-white'
+                    : 'text-[#3c3c46] hover:bg-[#1b1b20]/5 dark:text-neutral-200 dark:hover:bg-white/8'
+                "
+                @mouseenter="activeIndex = idx"
+                @click="selectCandidate(item.id)"
+              >
+                <span class="flex min-w-0 items-center gap-2">
+                  <span
+                    class="inline-flex shrink-0 items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium"
+                    :class="tagClass(item.color)"
+                  >
+                    #
+                  </span>
+                  <span class="truncate font-medium">{{ item.name }}</span>
+                </span>
+                <span class="flex shrink-0 items-center gap-1.5 text-[11px] text-[#8a8a94] dark:text-neutral-400">
+                  <span
+                    v-if="item.isolated && !isolatedVisible"
+                    class="rounded bg-[#1b1b20]/6 px-1.5 py-0.5 text-[10px] dark:bg-white/10"
+                  >
+                    已隐藏
+                  </span>
+                  <span class="tabular-nums">{{ item.resourceCount }}</span>
+                </span>
+              </button>
+            </template>
+            <div v-else class="map-search-empty">
+              <web-ui-empty title="未找到匹配的标签" />
+            </div>
+          </div>
+        </web-ui-popover>
       </div>
     </div>
   </div>

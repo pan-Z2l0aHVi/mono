@@ -240,7 +240,7 @@ afterEach(() => {
 })
 
 describe('MapPage 浏览器冒烟测试', () => {
-  it('渲染 2D Canvas、未标记胶囊，并支持搜索跳转、聚焦胶囊打开资源抽屉', async () => {
+  it('渲染 2D Canvas（无底部未标记胶囊）、搜索下拉与输入框等宽，并支持聚焦打开 iOS 卡片抽屉', async () => {
     const { host, runtime, unmount } = await mountMapPage()
     cleanups.push(unmount)
 
@@ -249,17 +249,25 @@ describe('MapPage 浏览器冒烟测试', () => {
     expect(canvas!.width).toBeGreaterThan(0)
     expect(canvas!.height).toBeGreaterThan(0)
 
-    // 左下角未标记资源胶囊可见
-    const unconnectedPill = host.querySelector<HTMLButtonElement>('[data-testid="map-unconnected-pill"]')
-    expect(unconnectedPill).not.toBeNull()
-    expect(unconnectedPill!.textContent).toContain('未标记资源 2')
+    // 左下角未标记资源胶囊已移除，改为画布上的灰色散点节点并自动拉取名称
+    expect(host.querySelector('[data-testid="map-unconnected-pill"]')).toBeNull()
+    expect(runtime.map!.listUnconnectedResources).toHaveBeenCalled()
 
-    // 打开顶部搜索框并选择 Golang 节点 -> 聚焦并弹出「查看 3 项资源」胶囊
+    // 打开顶部搜索框，验证下拉宽度与搜索框完全对齐
     const searchTrigger = host.querySelector<HTMLElement>('[data-testid="map-search-trigger"]')!
     searchTrigger.click()
     await nextTick()
-    await waitFrames(2)
+    await waitFrames(3)
 
+    const searchInput = host.querySelector<HTMLElement>('[data-testid="map-search-input"]')!
+    const searchDropdown = host.querySelector<HTMLElement>('[data-testid="map-search-dropdown"]')!
+    expect(searchInput).not.toBeNull()
+    expect(searchDropdown).not.toBeNull()
+    expect(
+      Math.abs(searchDropdown.getBoundingClientRect().width - searchInput.getBoundingClientRect().width)
+    ).toBeLessThanOrEqual(2)
+
+    // 选择 Golang 节点 -> 聚焦并弹出「查看 3 项资源」胶囊
     const optionGo = host.querySelector<HTMLButtonElement>('[data-testid="map-search-option-tag-go"]')
     expect(optionGo).not.toBeNull()
     optionGo!.click()
@@ -279,14 +287,62 @@ describe('MapPage 浏览器冒烟测试', () => {
     expect(runtime.map!.getLocalMapPage).toHaveBeenCalledWith('tag-go', 50, 0)
     const drawer = host.querySelector('[data-testid="map-resource-drawer"]')
     expect(drawer?.hasAttribute('open')).toBe(true)
-    const rowEl = drawer?.querySelector('[data-resource-row]')
+
+    // 抽屉按钮保持 web-ui-button 默认 size，不额外设置 size 属性
+    const openLibraryBtn = drawer?.querySelector<HTMLElement>('[data-testid="map-drawer-open-library"]')
+    expect(openLibraryBtn).not.toBeNull()
+    expect(openLibraryBtn!.getAttribute('size')).not.toBe('sm')
+    expect(openLibraryBtn!.getBoundingClientRect().height).toBeGreaterThanOrEqual(34)
+
+    // 缩放、定位按钮组位于顶部 header 右侧
+    const headerEl = host.querySelector('header[slot="header"]')
+    const viewControls = headerEl?.querySelector('[data-testid="map-view-controls"]')
+    expect(viewControls).not.toBeNull()
+    expect(headerEl?.querySelector('[data-testid="map-zoom-in-btn"]')).not.toBeNull()
+    expect(headerEl?.querySelector('[data-testid="map-fit-view-btn"]')).not.toBeNull()
+
+    // 抽屉资源列表采用动态网格布局（每项最小宽度 320px）
+    const resourceGrid = drawer?.querySelector<HTMLElement>('[data-testid="map-drawer-resource-grid"]')
+    expect(resourceGrid).not.toBeNull()
+    expect(getComputedStyle(resourceGrid!).display).toBe('grid')
+
+    const rowEl = drawer?.querySelector<HTMLElement>('[data-resource-row]')
     expect(rowEl).not.toBeNull()
     const editable = rowEl?.querySelector('web-ui-editable-text') as { value?: string } | null
     const ellipsis = rowEl?.querySelector('web-ui-middle-ellipsis') as { text?: string } | null
     expect(editable?.value ?? ellipsis?.text ?? rowEl?.getAttribute('aria-label')).toContain('Go 并发编程实战')
+
+    // 右键资源项弹出菜单，点击「标签」打开编辑标签弹窗（复用 EditTagsDialog）
+    const rowRect = rowEl!.getBoundingClientRect()
+    rowEl!.dispatchEvent(
+      new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        clientX: rowRect.left + 20,
+        clientY: rowRect.top + 20
+      })
+    )
+    await nextTick()
+    await waitFrames(3)
+
+    const themeEl = host.querySelector('web-ui-theme')
+    const tagsMenuItem =
+      document.querySelector<HTMLElement>('[data-testid="map-context-tags"]') ??
+      themeEl?.shadowRoot?.querySelector<HTMLElement>('[data-testid="map-context-tags"]') ??
+      null
+    expect(tagsMenuItem).not.toBeNull()
+    expect(tagsMenuItem!.textContent?.trim()).toBe('标签')
+    tagsMenuItem!.click()
+    await nextTick()
+    await waitFrames(3)
+
+    const editTagsDialog = Array.from(document.querySelectorAll('web-ui-dialog')).find(
+      el => el.hasAttribute('open') && el.querySelector('[slot="header"]')?.textContent?.trim() === '标签'
+    )
+    expect(editTagsDialog).toBeDefined()
   })
 
-  it('拖拽节点产生布局改动后拦截路由离开，支持取消留页与确认离开', async () => {
+  it('拖拽节点产生布局改动后离开先触发 web-ui shake()，震完再弹出确认弹窗', async () => {
     const { host, router, unmount } = await mountMapPage()
     cleanups.push(unmount)
 
@@ -294,7 +350,6 @@ describe('MapPage 浏览器冒烟测试', () => {
     const undoBtn = host.querySelector<HTMLElement>('[data-testid="map-undo-btn"]')!
     expect(undoBtn.hasAttribute('disabled')).toBe(true)
 
-    // 计算节点在 Canvas 上的屏幕中心附近并拖拽（初始 fitView 后节点分布在画布中央区域）
     // 先通过搜索聚焦到 tag-go 使它位于画布正中央，然后从画布中心拖拽它
     host.querySelector<HTMLElement>('[data-testid="map-search-trigger"]')!.click()
     await nextTick()
@@ -323,12 +378,18 @@ describe('MapPage 浏览器冒烟测试', () => {
 
     expect(undoBtn.hasAttribute('disabled')).toBe(false)
 
-    // 尝试路由离开 -> 应弹出顶层确认弹窗
+    // 尝试路由离开 -> 先触发 web-ui shake()，震动期间弹窗尚未打开
     const navPromise = router.push('/library')
     await nextTick()
-    await waitFrames(2)
-
+    const shakeAnim = document.documentElement.getAnimations().find(a => a.id === 'wui-shake')
+    expect(shakeAnim).toBeDefined()
     const leaveDialog = host.querySelector('[data-testid="map-leave-confirm-dialog"]')
+    expect(leaveDialog?.hasAttribute('open')).toBe(false)
+
+    // 等待 shake() 完成后再弹出确认弹窗
+    await shakeAnim!.finished
+    await nextTick()
+    await waitFrames(2)
     expect(leaveDialog?.hasAttribute('open')).toBe(true)
 
     // 点击「留在此页」取消离开
@@ -337,8 +398,11 @@ describe('MapPage 浏览器冒烟测试', () => {
     await nextTick()
     expect(router.currentRoute.value.path).toBe('/map')
 
-    // 再次尝试离开并点击「离开」确认放行
+    // 再次尝试离开并等待 shake 完成后点击「离开」确认放行
     const navPromise2 = router.push('/library')
+    await nextTick()
+    const shakeAnim2 = document.documentElement.getAnimations().find(a => a.id === 'wui-shake')
+    if (shakeAnim2) await shakeAnim2.finished
     await nextTick()
     await waitFrames(2)
     host.querySelector<HTMLElement>('[data-testid="map-leave-confirm-btn"]')!.click()

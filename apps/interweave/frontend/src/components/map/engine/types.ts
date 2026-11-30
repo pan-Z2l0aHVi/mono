@@ -19,6 +19,8 @@ export interface MapBounds {
   maxY: number
 }
 
+export type MapNodeKind = 'tag' | 'untagged'
+
 /** 渲染层节点视图：坐标为后端基线 + 本地偏移叠加后的世界坐标。 */
 export interface RenderTagNode {
   id: string
@@ -36,6 +38,8 @@ export interface RenderTagNode {
   componentId: number
   componentHash: string
   isolated: boolean
+  /** 节点类型：默认 'tag'，未标记资源为 'untagged'（灰色无连线零散节点）。 */
+  kind?: MapNodeKind
   /** 节点出现过渡（0 -> 1）。 */
   appear?: number
 }

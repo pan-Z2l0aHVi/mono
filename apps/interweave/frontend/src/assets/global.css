@@ -141,3 +141,36 @@ web-ui-theme[motion='reduced'] {
   --interweave-converge-distance: 0px;
   --interweave-converge-duration: 0ms;
 }
+
+.map-search-popover {
+  --map-search-radius: 18px;
+  --map-search-padding: 8px;
+  --wui-radius-menu: calc(var(--map-search-radius) + var(--map-search-padding));
+  --wui-popover-padding: 0px;
+}
+
+.map-search-results {
+  scrollbar-color: var(--wui-scrollbar-handle, rgb(0 0 0 / 0.39)) transparent;
+  scrollbar-width: thin;
+
+  overflow: auto;
+
+  width: 240px;
+  max-width: 80vw;
+  max-height: 320px;
+  padding: var(--map-search-padding);
+}
+
+.map-search-option {
+  padding: 8px 12px;
+  border-radius: var(--map-search-radius);
+}
+
+.map-search-empty {
+  --wui-empty-min-height: 0px;
+  --wui-empty-padding: 12px;
+
+  display: grid;
+  place-items: center;
+  min-height: 120px;
+}

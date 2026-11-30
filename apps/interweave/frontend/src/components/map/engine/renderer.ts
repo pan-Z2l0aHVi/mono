@@ -1,14 +1,14 @@
 import { getViewportWorldBounds, worldToScreen } from './camera'
-import { computeEdgeControlPoint, evalQuadraticBezier } from './hitTest'
+import { computeEdgeCubicControlPoints, evalCubicBezier } from './hitTest'
 import { getNodeColorSpec, MAP_PALETTES } from './palette'
 import { easeOutCubic, stepLinearProgress, stepSpring, type SpringState } from './spring'
-import { GlowSpriteCache } from './sprites'
 import type { CameraState, MapTheme, MapVisualState, RenderTagEdge, RenderTagNode, ViewportSize } from './types'
 
 const FOCUS_FADE_DURATION_SEC = 0.3
 const DOT_BASE_SPACING = 28
-const MAX_LABEL_PX = 126
-const LABEL_FONT = '500 12px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif'
+const MAX_LABEL_PX = 160
+const LABEL_FONT = '700 15px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif'
+const UNTAGGED_LABEL_FONT = '600 13px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif'
 const BADGE_FONT = '600 11px ui-monospace, SFMono-Regular, Menlo, monospace'
 
 export interface MapRendererOptions {
@@ -20,9 +20,9 @@ export interface MapRendererOptions {
 /**
  * 纯 2D Canvas 图谱渲染引擎：
  * - Dirty Flag 按需重绘，静止帧 0% CPU 占用；
- * - 矢量 arc() 节点 + 离屏径向光晕贴图 + 二次贝塞尔曲线；
+ * - 抽象扁平纯色小球节点 + 粗线条 S 形三次贝塞尔曲线；
  * - 聚焦连线单次 300ms 渐显，无无限呼吸循环；
- * - 离散缩放阶梯 LOD + 像素截断中文标签。
+ * - 离散缩放阶梯 LOD + 对应彩色加粗无背景标签。
  */
 export class MapCanvasRenderer {
   private canvas: HTMLCanvasElement
@@ -30,7 +30,6 @@ export class MapCanvasRenderer {
   private theme: MapTheme
   private dpr = 1
   private viewport: ViewportSize = { width: 0, height: 0 }
-  private sprites: GlowSpriteCache
   private onFrame?: (camera: CameraState, viewport: ViewportSize) => void
 
   private state: MapVisualState = {
@@ -61,7 +60,6 @@ export class MapCanvasRenderer {
     this.ctx = options.canvas.getContext('2d')
     this.theme = options.theme
     this.dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1
-    this.sprites = new GlowSpriteCache(this.theme, this.dpr)
     this.onFrame = options.onFrame
   }
 
@@ -76,7 +74,6 @@ export class MapCanvasRenderer {
   setTheme(theme: MapTheme): void {
     if (this.theme === theme) return
     this.theme = theme
-    this.sprites.updateContext(this.theme, this.dpr)
     this.requestRender()
   }
 
@@ -91,7 +88,6 @@ export class MapCanvasRenderer {
     this.dpr = nextDpr
     this.canvas.width = Math.max(1, Math.round(w * nextDpr))
     this.canvas.height = Math.max(1, Math.round(h * nextDpr))
-    this.sprites.updateContext(this.theme, this.dpr)
     this.requestRender()
   }
 
@@ -138,7 +134,6 @@ export class MapCanvasRenderer {
       cancelAnimationFrame(this.rafId)
       this.rafId = null
     }
-    this.sprites.clear()
   }
 
   private tick = (now: number): void => {
@@ -213,7 +208,7 @@ export class MapCanvasRenderer {
     }
 
     for (const node of nodes) {
-      if (!isolatedVisible && node.isolated) continue
+      if (!isolatedVisible && node.isolated && node.kind !== 'untagged') continue
       visibleNodes.push(node)
       nodeById.set(node.id, node)
     }
@@ -270,10 +265,10 @@ export class MapCanvasRenderer {
       const dst = nodeById.get(edge.targetId)
       if (!src || !dst) continue
 
-      const edgeMinX = Math.min(src.x, dst.x) - 40
-      const edgeMaxX = Math.max(src.x, dst.x) + 40
-      const edgeMinY = Math.min(src.y, dst.y) - 40
-      const edgeMaxY = Math.max(src.y, dst.y) + 40
+      const edgeMinX = Math.min(src.x, dst.x) - 64
+      const edgeMaxX = Math.max(src.x, dst.x) + 64
+      const edgeMinY = Math.min(src.y, dst.y) - 64
+      const edgeMaxY = Math.max(src.y, dst.y) + 64
       if (
         edgeMaxX < worldBounds.minX ||
         edgeMinX > worldBounds.maxX ||
@@ -301,7 +296,7 @@ export class MapCanvasRenderer {
       this.drawEdge(ctx, src, dst, edge, maxWeight, isEmphasized ? 'emphasis' : 'highlight', fadeFactor)
     }
 
-    // 3b. 绘制节点（普通 -> 邻域/预览 -> 悬停/聚焦/拖拽）
+    // 3b. 绘制节点（普通 -> 悬停/聚焦/拖拽）
     const topNodes: RenderTagNode[] = []
     for (const node of visibleNodes) {
       if (
@@ -331,7 +326,7 @@ export class MapCanvasRenderer {
 
     ctx.restore()
 
-    // 4. 屏幕空间绘制（边权重徽章 + 离散缩放 LOD 标签，文字始终像素对齐清晰）
+    // 4. 屏幕空间绘制（边权重徽章 + 彩色无背景加粗标签）
     const activeBadgeEdgeId = hoveredEdgeId ?? activeFocusEdgeId
     if (activeBadgeEdgeId) {
       const edge = edges.find(e => e.id === activeBadgeEdgeId)
@@ -380,19 +375,19 @@ export class MapCanvasRenderer {
     fadeFactor: number
   ): void {
     const palette = MAP_PALETTES[this.theme]
-    const cp = computeEdgeControlPoint(src.x, src.y, dst.x, dst.y)
+    const { cp1, cp2 } = computeEdgeCubicControlPoints(src.x, src.y, dst.x, dst.y)
     const weightRatio = maxWeight > 1 ? Math.log1p(edge.weight) / Math.log1p(maxWeight) : 0.5
-    const baseWidth = 1.15 + weightRatio * 1.9
+    const baseWidth = 3.5 + weightRatio * 4.5
 
     ctx.save()
     ctx.beginPath()
     ctx.moveTo(src.x, src.y)
-    ctx.quadraticCurveTo(cp.x, cp.y, dst.x, dst.y)
+    ctx.bezierCurveTo(cp1.x, cp1.y, cp2.x, cp2.y, dst.x, dst.y)
     ctx.lineCap = 'round'
 
     if (mode === 'dim') {
       ctx.strokeStyle = palette.edgeDim
-      ctx.lineWidth = Math.max(0.85, baseWidth * 0.75)
+      ctx.lineWidth = Math.max(2.2, baseWidth * 0.75)
     } else if (mode === 'idle') {
       ctx.strokeStyle = palette.edgeIdle
       ctx.lineWidth = baseWidth
@@ -403,8 +398,8 @@ export class MapCanvasRenderer {
       grad.addColorStop(0, srcSpec.fill)
       grad.addColorStop(1, dstSpec.fill)
       ctx.strokeStyle = grad
-      ctx.globalAlpha = mode === 'emphasis' ? 0.92 : 0.25 + 0.6 * fadeFactor
-      ctx.lineWidth = mode === 'emphasis' ? baseWidth + 1.6 : baseWidth + 0.8
+      ctx.globalAlpha = mode === 'emphasis' ? 0.92 : 0.3 + 0.55 * fadeFactor
+      ctx.lineWidth = mode === 'emphasis' ? baseWidth + 2 : baseWidth + 1.2
     }
 
     ctx.stroke()
@@ -416,7 +411,6 @@ export class MapCanvasRenderer {
     node: RenderTagNode,
     flags: { dimmed: boolean; focused: boolean; hovered: boolean; isSearchHit: boolean }
   ): void {
-    const spec = getNodeColorSpec(this.theme, node.color)
     const palette = MAP_PALETTES[this.theme]
     const r = node.radius
 
@@ -425,59 +419,50 @@ export class MapCanvasRenderer {
       ctx.globalAlpha = 0.24
     }
 
-    // 1. 离屏光晕（悬停 / 聚焦 / 搜索预览或较大节点柔和外光）
-    if (!flags.dimmed && (flags.focused || flags.hovered || flags.isSearchHit || !node.isolated)) {
-      const strong = flags.focused || flags.hovered
-      const glow = this.sprites.getGlow(node.color, strong)
-      if (glow) {
-        const glowRadius = strong ? r * 2.55 : r * 1.75
-        ctx.save()
-        ctx.globalAlpha = strong ? 0.95 : 0.42
-        ctx.drawImage(glow, node.x - glowRadius, node.y - glowRadius, glowRadius * 2, glowRadius * 2)
-        ctx.restore()
+    if (node.kind === 'untagged') {
+      ctx.beginPath()
+      ctx.arc(node.x, node.y, r, 0, Math.PI * 2)
+      ctx.fillStyle = palette.untaggedFill
+      ctx.fill()
+
+      if (flags.focused || flags.hovered) {
+        ctx.beginPath()
+        ctx.arc(node.x, node.y, r + 3.5, 0, Math.PI * 2)
+        ctx.lineWidth = 2
+        ctx.strokeStyle = palette.untaggedLabelText
+        ctx.stroke()
       }
+      ctx.restore()
+      return
     }
 
-    // 2. 节点主体（严格使用矢量 arc，任意缩放清晰锐利）
+    const spec = getNodeColorSpec(this.theme, node.color)
+
+    // 抽象扁平纯色小球（无高光渐变、无描边）
     ctx.beginPath()
     ctx.arc(node.x, node.y, r, 0, Math.PI * 2)
-    if (node.isolated) {
-      ctx.fillStyle = spec.fillSoft
-      ctx.fill()
-      ctx.save()
-      ctx.setLineDash([4.5, 3.5])
-      ctx.lineWidth = 1.6
-      ctx.strokeStyle = spec.fill
-      ctx.stroke()
-      ctx.restore()
-    } else {
-      ctx.fillStyle = spec.fill
-      ctx.fill()
+    ctx.fillStyle = spec.fill
+    ctx.fill()
 
-      // C 端柔和内高光（左上轻柔反光，立体而不厚重）
-      const hlGrad = ctx.createRadialGradient(node.x - r * 0.32, node.y - r * 0.32, r * 0.1, node.x, node.y, r)
-      hlGrad.addColorStop(0, this.theme === 'dark' ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.42)')
-      hlGrad.addColorStop(1, 'rgba(255,255,255,0)')
-      ctx.fillStyle = hlGrad
-      ctx.fill()
-
-      ctx.lineWidth = flags.focused ? 2 : 1.25
-      ctx.strokeStyle = flags.focused ? spec.ring : spec.stroke
-      ctx.stroke()
-    }
-
-    // 3. 聚焦外环 / 搜索命中外环
+    // 聚焦 / 搜索命中 / 悬停外环
     if (flags.focused) {
       ctx.beginPath()
       ctx.arc(node.x, node.y, r + 4.5, 0, Math.PI * 2)
-      ctx.lineWidth = 2.2
+      ctx.lineWidth = 2.5
       ctx.strokeStyle = spec.ring
       ctx.stroke()
     } else if (flags.isSearchHit) {
       ctx.beginPath()
-      ctx.arc(node.x, node.y, r + 4, 0, Math.PI * 2)
-      ctx.lineWidth = 2
+      ctx.arc(node.x, node.y, r + 4.5, 0, Math.PI * 2)
+      ctx.lineWidth = 2.2
       ctx.strokeStyle = palette.searchRing
+      ctx.stroke()
+    } else if (flags.hovered) {
+      ctx.beginPath()
+      ctx.arc(node.x, node.y, r + 3.5, 0, Math.PI * 2)
+      ctx.globalAlpha = 0.45
+      ctx.lineWidth = 2
+      ctx.strokeStyle = spec.fill
       ctx.stroke()
     }
 
@@ -486,8 +471,8 @@ export class MapCanvasRenderer {
 
   private drawEdgeBadge(ctx: CanvasRenderingContext2D, src: RenderTagNode, dst: RenderTagNode, weight: number): void {
     const palette = MAP_PALETTES[this.theme]
-    const cp = computeEdgeControlPoint(src.x, src.y, dst.x, dst.y)
-    const midWorld = evalQuadraticBezier(src, cp, dst, 0.5)
+    const { cp1, cp2 } = computeEdgeCubicControlPoints(src.x, src.y, dst.x, dst.y)
+    const midWorld = evalCubicBezier(src, cp1, cp2, dst, 0.5)
     const mid = worldToScreen(midWorld, this.camera, this.viewport)
     const text = String(weight)
 
@@ -524,16 +509,16 @@ export class MapCanvasRenderer {
     const zoom = this.camera.zoom
     const { focusedNodeId, hoveredNodeId, draggingNodeId, searchPreviewIds } = this.state
 
-    // 离散缩放阶梯 LOD：避免缩放过程中文字高频闪烁
+    // 离散缩放阶梯 LOD（仅对标签节点计算分位，避免受大量未标记灰点干扰）
+    const tagNodes = visibleNodes.filter(n => n.kind !== 'untagged')
     let lodThresholdCount = 0
     if (zoom < 0.42) {
-      lodThresholdCount = this.percentileCount(visibleNodes, 0.85)
+      lodThresholdCount = this.percentileCount(tagNodes, 0.85)
     } else if (zoom < 0.72) {
-      lodThresholdCount = this.percentileCount(visibleNodes, 0.55)
+      lodThresholdCount = this.percentileCount(tagNodes, 0.55)
     }
 
     ctx.save()
-    ctx.font = LABEL_FONT
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
 
@@ -547,38 +532,38 @@ export class MapCanvasRenderer {
         continue
       }
 
-      const isPriority =
-        node.id === focusedNodeId ||
-        node.id === hoveredNodeId ||
-        node.id === draggingNodeId ||
-        searchPreviewIds.has(node.id) ||
-        (hasFocus && neighborIds.has(node.id))
+      const isActive = node.id === focusedNodeId || node.id === hoveredNodeId || node.id === draggingNodeId
 
+      // 未标记灰色节点仅在悬停/聚焦时显示名称，避免零散灰点文字堆叠
+      if (node.kind === 'untagged') {
+        if (!isActive) continue
+        const screen = worldToScreen(node, this.camera, this.viewport)
+        const labelY = screen.y + node.radius * zoom + 14
+        ctx.save()
+        ctx.font = UNTAGGED_LABEL_FONT
+        const text = this.truncateText(ctx, node.name, MAX_LABEL_PX)
+        ctx.fillStyle = palette.untaggedLabelText
+        ctx.fillText(text, screen.x, labelY)
+        ctx.restore()
+        continue
+      }
+
+      const isPriority = isActive || searchPreviewIds.has(node.id) || (hasFocus && neighborIds.has(node.id))
       if (!isPriority && node.resourceCount < lodThresholdCount) {
         continue
       }
 
       const dimmed = hasFocus && !neighborIds.has(node.id) && !isPriority
       const screen = worldToScreen(node, this.camera, this.viewport)
-      const labelY = screen.y + node.radius * zoom + 13
-      const text = this.truncateText(ctx, node.name, MAX_LABEL_PX)
-      const textWidth = ctx.measureText(text).width
-      const padX = 7
-      const boxW = textWidth + padX * 2
-      const boxH = 20
+      const labelY = screen.y + node.radius * zoom + 16
+      const spec = getNodeColorSpec(this.theme, node.color)
 
       ctx.save()
-      if (dimmed) ctx.globalAlpha = 0.35
-
-      this.roundRectPath(ctx, screen.x - boxW / 2, labelY - boxH / 2, boxW, boxH, 8)
-      ctx.fillStyle = palette.labelBg
-      ctx.fill()
-      ctx.lineWidth = 1
-      ctx.strokeStyle = palette.labelBorder
-      ctx.stroke()
-
-      ctx.fillStyle = dimmed ? palette.labelMutedText : palette.labelText
-      ctx.fillText(text, screen.x, labelY + 0.5)
+      ctx.font = LABEL_FONT
+      if (dimmed) ctx.globalAlpha = 0.3
+      const text = this.truncateText(ctx, node.name, MAX_LABEL_PX)
+      ctx.fillStyle = spec.labelText
+      ctx.fillText(text, screen.x, labelY)
       ctx.restore()
     }
 

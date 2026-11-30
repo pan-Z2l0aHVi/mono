@@ -3,8 +3,13 @@ import type { MapHitTarget, RenderTagEdge, RenderTagNode, WorldPoint } from './t
 const MIN_NODE_RADIUS = 13
 const MAX_NODE_RADIUS = 30
 const NODE_HIT_EXTRA_PX = 6
-const EDGE_HIT_TOLERANCE_PX = 9
-const BEZIER_HIT_SEGMENTS = 6
+const EDGE_HIT_TOLERANCE_PX = 11
+const BEZIER_HIT_SEGMENTS = 12
+
+export interface CubicControlPoints {
+  cp1: WorldPoint
+  cp2: WorldPoint
+}
 
 /** 按资源数量的对数缩放计算节点视觉半径，大集群不过大、小标签可点中。 */
 export function computeNodeRadius(resourceCount: number, maxResourceCount: number): number {
@@ -16,34 +21,48 @@ export function computeNodeRadius(resourceCount: number, maxResourceCount: numbe
 }
 
 /**
- * 为一条无向边生成确定性的柔和二次贝塞尔控制点：
- * 法向量轻微弯曲（曲率随长度柔和收敛），保证视觉流动感且命中检测与绘制完全一致。
+ * 为一条无向边生成确定性的 S 形三次贝塞尔控制点：
+ * 在 35% 与 65% 处沿法向量反向偏移，形成柔和流畅的 S 形曲线，
+ * 且天然满足端点对调对称性（交换 A/B 后曲线轨迹完全一致）。
  */
-export function computeEdgeControlPoint(ax: number, ay: number, bx: number, by: number): WorldPoint {
-  const mx = (ax + bx) / 2
-  const my = (ay + by) / 2
+export function computeEdgeCubicControlPoints(ax: number, ay: number, bx: number, by: number): CubicControlPoints {
   const dx = bx - ax
   const dy = by - ay
   const dist = Math.hypot(dx, dy)
-  if (dist < 1e-3) return { x: mx, y: my }
+  if (dist < 1e-3) {
+    return { cp1: { x: ax, y: ay }, cp2: { x: bx, y: by } }
+  }
 
-  // 归一化垂直法向量（按端点字典序固定方向，避免边顺序翻转导致弯曲方向抖动）。
-  const flip = ax < bx || (ax === bx && ay <= by) ? 1 : -1
-  const nx = (-dy / dist) * flip
-  const ny = (dx / dist) * flip
-  const offset = Math.min(34, Math.max(8, dist * 0.12))
+  const nx = -dy / dist
+  const ny = dx / dist
+  const offset = Math.min(56, Math.max(18, dist * 0.22))
+
   return {
-    x: mx + nx * offset,
-    y: my + ny * offset
+    cp1: {
+      x: ax + dx * 0.35 + nx * offset,
+      y: ay + dy * 0.35 + ny * offset
+    },
+    cp2: {
+      x: ax + dx * 0.65 - nx * offset,
+      y: ay + dy * 0.65 - ny * offset
+    }
   }
 }
 
-/** 二次贝塞尔曲线在参数 t ∈ [0, 1] 处的采样点。 */
-export function evalQuadraticBezier(p0: WorldPoint, cp: WorldPoint, p1: WorldPoint, t: number): WorldPoint {
+/** 三次贝塞尔曲线在参数 t ∈ [0, 1] 处的采样点。 */
+export function evalCubicBezier(
+  p0: WorldPoint,
+  cp1: WorldPoint,
+  cp2: WorldPoint,
+  p1: WorldPoint,
+  t: number
+): WorldPoint {
   const u = 1 - t
+  const u2 = u * u
+  const t2 = t * t
   return {
-    x: u * u * p0.x + 2 * u * t * cp.x + t * t * p1.x,
-    y: u * u * p0.y + 2 * u * t * cp.y + t * t * p1.y
+    x: u2 * u * p0.x + 3 * u2 * t * cp1.x + 3 * u * t2 * cp2.x + t2 * t * p1.x,
+    y: u2 * u * p0.y + 3 * u2 * t * cp1.y + 3 * u * t2 * cp2.y + t2 * t * p1.y
   }
 }
 
@@ -66,7 +85,7 @@ function pointToSegmentDistSq(px: number, py: number, ax: number, ay: number, bx
 
 /**
  * 命中检测：节点严格优先于连线（逆绘制序扫描，最上层节点胜出）；
- * 连线先做 包围盒快筛，再用 6 段折线近似二次贝塞尔距离。
+ * 连线先做包围盒快筛，再用 12 段折线近似 S 形三次贝塞尔距离。
  */
 export function hitTestMap(
   world: WorldPoint,
@@ -81,7 +100,7 @@ export function hitTestMap(
   // 1. 节点优先（逆序对应视觉上层）
   for (let i = nodes.length - 1; i >= 0; i--) {
     const node = nodes[i]!
-    if (!isolatedVisible && node.isolated) continue
+    if (!isolatedVisible && node.isolated && node.kind !== 'untagged') continue
     const hitR = node.radius + nodePad
     const dx = world.x - node.x
     const dy = world.y - node.y
@@ -94,7 +113,7 @@ export function hitTestMap(
   if (edges.length === 0) return null
   const nodeById = new Map<string, RenderTagNode>()
   for (const node of nodes) {
-    if (!isolatedVisible && node.isolated) continue
+    if (!isolatedVisible && node.isolated && node.kind !== 'untagged') continue
     nodeById.set(node.id, node)
   }
 
@@ -108,17 +127,17 @@ export function hitTestMap(
     const dst = nodeById.get(edge.targetId)
     if (!src || !dst) continue
 
-    const cp = computeEdgeControlPoint(src.x, src.y, dst.x, dst.y)
-    const minX = Math.min(src.x, dst.x, cp.x) - edgeTol
-    const maxX = Math.max(src.x, dst.x, cp.x) + edgeTol
+    const { cp1, cp2 } = computeEdgeCubicControlPoints(src.x, src.y, dst.x, dst.y)
+    const minX = Math.min(src.x, dst.x, cp1.x, cp2.x) - edgeTol
+    const maxX = Math.max(src.x, dst.x, cp1.x, cp2.x) + edgeTol
     if (world.x < minX || world.x > maxX) continue
-    const minY = Math.min(src.y, dst.y, cp.y) - edgeTol
-    const maxY = Math.max(src.y, dst.y, cp.y) + edgeTol
+    const minY = Math.min(src.y, dst.y, cp1.y, cp2.y) - edgeTol
+    const maxY = Math.max(src.y, dst.y, cp1.y, cp2.y) + edgeTol
     if (world.y < minY || world.y > maxY) continue
 
     let prev: WorldPoint = { x: src.x, y: src.y }
     for (let s = 1; s <= BEZIER_HIT_SEGMENTS; s++) {
-      const next = evalQuadraticBezier(src, cp, dst, s / BEZIER_HIT_SEGMENTS)
+      const next = evalCubicBezier(src, cp1, cp2, dst, s / BEZIER_HIT_SEGMENTS)
       const dSq = pointToSegmentDistSq(world.x, world.y, prev.x, prev.y, next.x, next.y)
       if (dSq <= bestDistSq) {
         bestDistSq = dSq
