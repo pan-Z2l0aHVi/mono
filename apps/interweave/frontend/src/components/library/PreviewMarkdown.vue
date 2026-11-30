@@ -23,7 +23,7 @@ function handleRootClick(event: MouseEvent) {
 </script>
 
 <template>
-  <section class="mdm-markdown min-h-full" data-preview-markdown @click.capture="handleRootClick">
+  <section class="mdm-markdown min-h-full p-6" data-preview-markdown @click.capture="handleRootClick">
     <MarkdownNodeView v-for="(node, index) in nodes" :key="index" :node="node" />
   </section>
 </template>

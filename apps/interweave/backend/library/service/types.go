@@ -26,6 +26,7 @@ const (
 	ResourceKindVideo    = storage.ResourceKindVideo
 	ResourceKindAudio    = storage.ResourceKindAudio
 	ResourceKindDocument = storage.ResourceKindDocument
+	ResourceKindArchive  = storage.ResourceKindArchive
 	ResourceKindWeb      = storage.ResourceKindWeb
 	ResourceKindJSON     = storage.ResourceKindJSON
 	ResourceKindFile     = storage.ResourceKindFile
@@ -46,6 +47,7 @@ type SyncExclusionKind = storage.SyncExclusionKind
 
 const (
 	SyncExclusionKindDir         = storage.SyncExclusionKindDir
+	SyncExclusionKindFile        = storage.SyncExclusionKindFile
 	SyncExclusionKindGlob        = storage.SyncExclusionKindGlob
 	SyncExclusionKindDeletedFile = storage.SyncExclusionKindDeletedFile
 )
@@ -218,6 +220,14 @@ type SyncPrescanResultDTO struct {
 type SyncExclusionInputDTO struct {
 	Kind    SyncExclusionKind `json:"kind"`
 	Pattern string            `json:"pattern"`
+}
+
+// AddSyncExclusionPathsResultDTO 汇报批量添加本地排除路径的结果。
+type AddSyncExclusionPathsResultDTO struct {
+	Folder              SyncFolderDTO `json:"folder"`
+	AddedCount          int           `json:"added_count"`
+	SkippedOutsideCount int           `json:"skipped_outside_count"`
+	SkippedMissingCount int           `json:"skipped_missing_count"`
 }
 
 // AddSyncFolderInputDTO 描述新增同步文件夹的输入与前置排除规则。

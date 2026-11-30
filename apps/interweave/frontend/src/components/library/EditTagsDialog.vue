@@ -92,14 +92,14 @@ function removeTag(tag: string) {
     :open="open"
     controlled
     no-backdrop-close
-    class="mobile:[--wui-dialog-desc-gap:22px] mobile:[--wui-dialog-footer-gap:12px] mobile:[--wui-dialog-inline-padding:20px] mobile:[--wui-dialog-padding:22px_20px_20px] mobile:[--wui-dialog-title-gap:18px] [--wui-dialog-width:320px]"
+    class="mobile:[--wui-dialog-desc-gap:22px] mobile:[--wui-dialog-footer-gap:12px] [--wui-dialog-width:320px]"
     @open-change="handleOpenChange"
   >
     <span slot="header">标签</span>
 
     <div class="grid gap-4">
       <div class="grid gap-1.5">
-        <span class="text-sm font-medium text-[#6a6a70] dark:text-(--wui-color-text-secondary)">添加标签</span>
+        <span class="text-sm font-medium text-(--wui-color-text-secondary)">添加标签</span>
         <web-ui-autocomplete
           ref="autocompleteField"
           :value="inputValue"
@@ -139,12 +139,12 @@ function removeTag(tag: string) {
       </div>
 
       <div class="grid gap-2">
-        <span class="text-sm font-medium text-[#6a6a70] dark:text-(--wui-color-text-secondary)">{{
+        <span class="text-sm font-medium text-(--wui-color-text-secondary)">{{
           hasChanges ? '未保存标签' : '当前标签'
         }}</span>
         <div
           v-if="draft.length"
-          class="flex min-h-[36px] flex-wrap items-center gap-1.5 rounded-[18px] bg-white px-3 py-1.5 dark:bg-(--wui-color-surface-raised)"
+          class="flex min-h-10 flex-wrap items-center gap-1.5 rounded-[18px] bg-white px-3 py-1.5 dark:bg-(--wui-color-surface-raised)"
         >
           <ResourceTag
             v-for="tag in draft"
@@ -158,7 +158,7 @@ function removeTag(tag: string) {
         </div>
         <div
           v-else
-          class="flex min-h-[36px] items-center rounded-[18px] bg-white px-3 py-1.5 text-sm text-[#9a9aa4] dark:bg-(--wui-color-surface-raised) dark:text-(--wui-color-text-tertiary)"
+          class="flex min-h-10 items-center rounded-[18px] bg-white px-3 py-1.5 text-sm text-(--interweave-text-tertiary) dark:bg-(--wui-color-surface-raised)"
         >
           暂无标签
         </div>

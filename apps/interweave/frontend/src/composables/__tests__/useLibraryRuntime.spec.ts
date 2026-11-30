@@ -117,6 +117,9 @@ function createRuntime(overrides: RuntimeOverrides = {}): LibraryRuntime {
       addExclusion: async () => {
         throw new Error('未使用')
       },
+      addExclusionPaths: async () => {
+        throw new Error('未使用')
+      },
       removeExclusion: async () => {
         throw new Error('未使用')
       },

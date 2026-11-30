@@ -1,6 +1,7 @@
 import type { RecoveryScanUpdate } from '@/components/library/restore'
 
 import type {
+  AddSyncExclusionPathsResultDTO,
   AddSyncFolderInputDTO,
   BridgeResourcesDTO,
   CreateResourceBatchResultDTO,
@@ -51,6 +52,7 @@ export { SyncExclusionKind, SyncFolderStatus }
 
 /** 本地文件夹自动同步 DTO 与事件载荷；类型取生成绑定。 */
 export type {
+  AddSyncExclusionPathsResultDTO,
   AddSyncFolderInputDTO,
   LibraryChangedEventDTO,
   SyncBatchEventDTO,
@@ -147,6 +149,8 @@ export interface LibrarySyncCapabilities {
   removeFolder(folderId: string, removeUnedited?: boolean): Promise<string[]>
   setFolderEnabled(folderId: string, enabled: boolean): Promise<SyncFolderDTO>
   addExclusion(folderId: string, kind: SyncExclusionKind, rawPattern: string): Promise<SyncFolderDTO>
+  chooseExclusionPaths?(folderId: string, mode?: 'any' | 'dir' | 'file'): Promise<string[]>
+  addExclusionPaths(folderId: string, rawPaths: string[]): Promise<AddSyncExclusionPathsResultDTO>
   removeExclusion(exclusionId: string): Promise<SyncFolderDTO>
   clearDeletedFileExclusions(folderId: string): Promise<SyncFolderDTO>
   retryFolder(folderId: string): Promise<SyncReconcileResultDTO>
@@ -174,13 +178,18 @@ export interface LibraryEventCapabilities {
   onSyncFolderChanged(listener: (event: SyncFolderEventDTO) => void): () => void
 }
 
+export interface FilePickerOptions {
+  title?: string
+  defaultDirectory?: string
+}
+
 /** 与操作系统交互：文件选择、文本剪贴板、默认应用与外链。 */
 export interface LibrarySystemCapabilities {
-  chooseFilePaths(): Promise<string[]>
+  chooseFilePaths(options?: FilePickerOptions): Promise<string[]>
   /** 仅选择文件（多选）；Windows 原生面板无法混选文件与文件夹，独立入口避免被目录模式吞掉。 */
-  chooseFilesOnly(): Promise<string[]>
+  chooseFilesOnly(options?: FilePickerOptions): Promise<string[]>
   /** 仅选择文件夹（多选）；与 chooseFilesOnly 配对供 Windows 导入菜单使用。 */
-  chooseDirectories(): Promise<string[]>
+  chooseDirectories(options?: FilePickerOptions): Promise<string[]>
   chooseFilePath(): Promise<string | null>
   chooseDirectory(): Promise<string | null>
   getClipboardFilePaths(): Promise<string[]>

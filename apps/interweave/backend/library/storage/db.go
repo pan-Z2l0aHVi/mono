@@ -155,7 +155,7 @@ func (d *DB) initSchema() error {
 		id TEXT PRIMARY KEY,
 		folder_id TEXT NOT NULL REFERENCES sync_folders(id) ON DELETE CASCADE,
 		pattern TEXT NOT NULL,
-		kind TEXT NOT NULL CHECK(kind IN ('dir', 'glob', 'deleted_file')),
+		kind TEXT NOT NULL CHECK(kind IN ('dir', 'file', 'glob', 'deleted_file')),
 		created_at INTEGER NOT NULL,
 		UNIQUE(folder_id, kind, pattern)
 	);
@@ -174,6 +174,9 @@ func (d *DB) initSchema() error {
 	`
 	_, err := d.db.Exec(schema)
 	if err != nil {
+		return err
+	}
+	if err := migrateSyncFolderExclusionsCheck(d.db); err != nil {
 		return err
 	}
 	// 建表语句对新库和存量库同样生效，因此补色放在这里而不是某个启动钩子：
@@ -271,4 +274,41 @@ func (d *DB) runJobs(ctx context.Context) {
 			job(ctx)
 		}
 	}
+}
+
+// migrateSyncFolderExclusionsCheck 为存量数据库补齐 kind CHECK 约束中的 'file' 类型。
+func migrateSyncFolderExclusionsCheck(db *sql.DB) error {
+	var ddl sql.NullString
+	err := db.QueryRow(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'sync_folder_exclusions'`).Scan(&ddl)
+	if err != nil || !ddl.Valid {
+		return err
+	}
+	if strings.Contains(ddl.String, "'file'") {
+		return nil
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	stmts := []string{
+		`CREATE TABLE sync_folder_exclusions_new (
+			id TEXT PRIMARY KEY,
+			folder_id TEXT NOT NULL REFERENCES sync_folders(id) ON DELETE CASCADE,
+			pattern TEXT NOT NULL,
+			kind TEXT NOT NULL CHECK(kind IN ('dir', 'file', 'glob', 'deleted_file')),
+			created_at INTEGER NOT NULL,
+			UNIQUE(folder_id, kind, pattern)
+		)`,
+		`INSERT INTO sync_folder_exclusions_new (id, folder_id, pattern, kind, created_at)
+		 SELECT id, folder_id, pattern, kind, created_at FROM sync_folder_exclusions`,
+		`DROP TABLE sync_folder_exclusions`,
+		`ALTER TABLE sync_folder_exclusions_new RENAME TO sync_folder_exclusions`,
+	}
+	for _, stmt := range stmts {
+		if _, err := tx.Exec(stmt); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }

@@ -121,6 +121,7 @@ catalog:
   '@iconify-json/codex': ^1.2.2
   '@iconify-json/carbon': ^1.2.30
   '@iconify-json/codicon': ^1.2.77
+  '@iconify-json/coolicons': ^1.2.6
   '@iconify-json/hugeicons': ^1.2.35
   '@iconify-json/wordpress': ^1.2.32
 

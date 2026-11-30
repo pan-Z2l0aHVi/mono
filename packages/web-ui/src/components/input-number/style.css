@@ -18,25 +18,21 @@
 }
 
 :host([variant='secondary']) {
-  --wui-internal-input-number-secondary-bg: color-mix(
-    in srgb,
-    var(--wui-color-surface-control, #eeeef3),
-    var(--wui-color-surface-control-shade, #1b1b30) var(--wui-internal-secondary-shade-weight, 6%)
-  );
+  --wui-internal-input-number-secondary-bg: var(--wui-color-surface-secondary, #eeeef4);
   --wui-internal-num-btn-bg: color-mix(
     in srgb,
-    var(--wui-internal-input-number-secondary-bg) 88%,
-    var(--wui-color-surface-control-shade, #1b1b30)
+    var(--wui-color-text, #1b1b20) 6%,
+    var(--wui-internal-input-number-secondary-bg)
   );
   --wui-internal-num-btn-bg-hover: color-mix(
     in srgb,
-    var(--wui-internal-num-btn-bg) 92%,
-    var(--wui-color-surface-control-shade, #1b1b30)
+    var(--wui-color-text, #1b1b20) 12%,
+    var(--wui-internal-input-number-secondary-bg)
   );
   --wui-internal-num-btn-bg-active: color-mix(
     in srgb,
-    var(--wui-internal-num-btn-bg) 82%,
-    var(--wui-color-surface-control-shade, #1b1b30)
+    var(--wui-color-text, #1b1b20) 20%,
+    var(--wui-internal-input-number-secondary-bg)
   );
 }
 
@@ -102,7 +98,7 @@ input {
      与同系列其它控件的 secondary text token 不一致。 */
   &::placeholder {
     font: inherit;
-    color: var(--wui-color-text-secondary, #6a6a70);
+    color: var(--wui-color-text-placeholder, #8e8e93);
   }
 
   &[type='number'] {

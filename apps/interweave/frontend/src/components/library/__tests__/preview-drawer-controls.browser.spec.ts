@@ -180,11 +180,15 @@ describe('图像预览抽屉的控制组', () => {
   it('网页预览外跳按钮：桌面右下、移动端居中', async () => {
     const desktop = await mountOpenDrawer({ resource: urlResource() })
     const desktopControls = desktop.host.querySelector<HTMLElement>('[data-preview-link]')
+    const desktopMore = desktop.host.querySelector<HTMLElement>('[data-preview-more]')
     const desktopArea = desktopControls?.parentElement
-    if (!desktopControls || !desktopArea) throw new Error('缺少网页预览外跳入口')
+    if (!desktopControls || !desktopMore || !desktopArea) throw new Error('缺少网页预览控制组')
     const desktopBox = desktopControls.getBoundingClientRect()
+    const desktopMoreBox = desktopMore.getBoundingClientRect()
     const desktopBounds = desktopArea.getBoundingClientRect()
-    expect(Math.abs(desktopBounds.right - desktopBox.right - 16)).toBeLessThan(1.5)
+    expect(Math.abs(desktopBounds.right - desktopMoreBox.right - 16)).toBeLessThan(1.5)
+    expect(Math.abs(desktopBounds.bottom - desktopMoreBox.bottom - 16)).toBeLessThan(1.5)
+    expect(Math.abs(desktopBounds.right - desktopBox.right - 60)).toBeLessThan(1.5)
     expect(Math.abs(desktopBounds.bottom - desktopBox.bottom - 16)).toBeLessThan(1.5)
 
     const mobile = await mountOpenDrawer({ resource: urlResource(), mobile: true })

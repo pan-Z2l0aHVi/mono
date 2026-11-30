@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { copyToClipboard } from '@greypan/browser-kit'
-import type { WebUiDrawer, WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
+import type { WebUiDrawer, WebUiDropdown, WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
 import {
   akarIconsPlay,
   codiconEye,
-  lucideCopy,
+  icOutlineContentCopy,
   lucideExternalLink,
   lucidePenLine,
   lucideRefreshCw
@@ -19,6 +19,7 @@ import type { ResourceSourceView, ResourceView } from '@/stores/library'
 import CopyIconButton from '../CopyIconButton.vue'
 
 import { arrowUpRight } from './icons'
+import { useDefaultOpenWith } from './openWith'
 import {
   availableFileSource,
   fileManagerIcon,
@@ -66,6 +67,18 @@ const renderedResource = useLingering(() => props.resource)
 const unavailableSource = computed(() => renderedResource.value?.sources.find(source => !source.available) ?? null)
 const editingTitle = computed(() => props.editingNameKey === DRAWER_TITLE_EDITOR_KEY)
 const renameButtonRef = ref<HTMLElement>()
+const openWithDropdownRef = ref<WebUiDropdown | null>(null)
+
+function handleOpenDefault() {
+  openWithDropdownRef.value?.hide?.()
+  if (renderedResource.value) emit('openDefault', renderedResource.value)
+}
+
+function handleShowInFileManager() {
+  openWithDropdownRef.value?.hide?.()
+  const source = availableFileSource(renderedResource.value)
+  if (source) emit('showInFileManager', source)
+}
 
 useEditorFocusRestore(() => (editingTitle.value ? DRAWER_TITLE_EDITOR_KEY : null), {
   // 焦点仍停在标题编辑器里才归还给改名按钮。
@@ -80,28 +93,11 @@ useEditorFocusRestore(() => (editingTitle.value ? DRAWER_TITLE_EDITOR_KEY : null
  * 「打开方式」显示系统默认应用的真实名字。drawer 会切资源，异步查询用请求序号作废旧结果；
  * 名字只影响文案，查不到时回落通用文案，打开动作仍由父级交给系统默认关联。
  */
-const defaultOpenWithName = ref('')
-const defaultOpenWithIconUrl = ref<string | null>(null)
-let defaultOpenWithRequest = 0
-
-watch(
-  () => [props.open, props.resource?.id] as const,
-  ([open]) => {
-    const request = ++defaultOpenWithRequest
-    const resource = props.resource
-    if (!open || !resource) return
-    defaultOpenWithName.value = ''
-    defaultOpenWithIconUrl.value = null
-    void props.resolveDefaultOpenWith(resource).then(name => {
-      if (request !== defaultOpenWithRequest) return
-      defaultOpenWithName.value = name
-    })
-    void props.resolveDefaultOpenWithIcon(resource).then(icon => {
-      if (request !== defaultOpenWithRequest) return
-      defaultOpenWithIconUrl.value = icon
-    })
-  },
-  { immediate: true }
+const { defaultOpenWithName, defaultOpenWithIconUrl } = useDefaultOpenWith(
+  () => props.open,
+  () => props.resource,
+  res => props.resolveDefaultOpenWith(res),
+  res => props.resolveDefaultOpenWithIcon(res)
 )
 
 function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
@@ -187,7 +183,7 @@ onScopeDispose(() => clearTimeout(copiedRevertTimer))
     >
       <!-- 标题排版与 dialog header 带同源：18px/600/1.2，token 带兜底值（写法对齐本文件根容器既有的 font-size token 兜底写法）。 -->
       <div
-        class="detail-top font-semibold text-[length:var(--wui-font-size-title,18px)] leading-[var(--wui-line-height-tight,1.2)]"
+        class="detail-top -mt-1 font-semibold text-[length:var(--wui-font-size-title,18px)] leading-[var(--wui-line-height-tight,1.2)]"
       >
         资源详情
       </div>
@@ -240,12 +236,12 @@ onScopeDispose(() => clearTimeout(copiedRevertTimer))
                   :icon="
                     renderedResource.kind === 'audio' || renderedResource.kind === 'video' ? akarIconsPlay : codiconEye
                   "
-                  :size="renderedResource.kind === 'audio' || renderedResource.kind === 'video' ? 19 : 25"
+                  :size="renderedResource.kind === 'audio' || renderedResource.kind === 'video' ? 19 : 23"
                 />
               </span>
               <span>预览</span>
             </button>
-            <web-ui-dropdown class="detail-quick-dropdown min-w-0" placement="bottom-start">
+            <web-ui-dropdown ref="openWithDropdownRef" class="detail-quick-dropdown min-w-0" placement="bottom-start">
               <button
                 slot="trigger"
                 type="button"
@@ -256,7 +252,7 @@ onScopeDispose(() => clearTimeout(copiedRevertTimer))
                 </span>
                 <span>打开</span>
               </button>
-              <web-ui-dropdown-item @click="emit('openDefault', renderedResource)">
+              <web-ui-dropdown-item @click="handleOpenDefault">
                 <img
                   v-if="defaultOpenWithIconUrl"
                   slot="prefix"
@@ -272,10 +268,7 @@ onScopeDispose(() => clearTimeout(copiedRevertTimer))
                   defaultOpenWithName || defaultOpenWithAppLabel
                 }}
               </web-ui-dropdown-item>
-              <web-ui-dropdown-item
-                v-if="availableFileSource(renderedResource)"
-                @click="emit('showInFileManager', availableFileSource(renderedResource)!)"
-              >
+              <web-ui-dropdown-item v-if="availableFileSource(renderedResource)" @click="handleShowInFileManager">
                 <img
                   v-if="fileManagerIconUrl"
                   slot="prefix"
@@ -296,7 +289,7 @@ onScopeDispose(() => clearTimeout(copiedRevertTimer))
               @click="emit('copy', renderedResource)"
             >
               <span class="grid size-[22px] place-items-center" aria-hidden="true">
-                <web-ui-icon :icon="lucideCopy" :size="17" />
+                <web-ui-icon :icon="icOutlineContentCopy" :size="17" />
               </span>
               <span>拷贝</span>
             </button>
@@ -314,21 +307,23 @@ onScopeDispose(() => clearTimeout(copiedRevertTimer))
             <span>找回资源</span>
           </button>
         </div>
-        <p class="detail-caption mx-3.5 mt-4 mb-1.5 text-xs text-[#777780]">来源</p>
+        <p class="detail-caption mx-3.5 mt-4 mb-1.5 text-xs text-(--wui-color-text-secondary)">来源</p>
         <div class="detail-group mb-3 overflow-hidden rounded-[18px] bg-(--wui-color-surface,#fff)">
           <div
             v-for="itemSource in renderedResource.sources"
             :key="itemSource.id"
-            class="detail-source grid grid-cols-[minmax(0,1fr)_36px] items-center gap-x-2 gap-y-[5px] px-[15px] py-2.5 [&+.detail-source]:border-t [&+.detail-source]:border-(--wui-color-border,rgba(0,0,0,0.1))"
+            class="detail-source grid grid-cols-[minmax(0,1fr)_36px] items-center gap-x-2 gap-y-[5px] px-[15px] py-2.5 [&+.detail-source]:border-t [&+.detail-source]:border-(--interweave-divider)"
           >
-            <strong class="text-sm font-normal">{{ sourceTypeDisplayLabel(itemSource) }}</strong>
+            <strong class="text-sm font-normal text-(--wui-color-text)">{{
+              sourceTypeDisplayLabel(itemSource)
+            }}</strong>
             <em
               class="justify-self-center text-xs not-italic"
               :class="itemSource.available ? 'text-[#18895e]' : 'text-(--wui-color-danger,#e43535)'"
               >{{ itemSource.available ? '正常' : '已失效' }}</em
             >
             <small
-              class="min-w-0 wrap-anywhere text-[#777780]"
+              class="min-w-0 wrap-anywhere text-xs text-(--interweave-text-tertiary)"
               :class="{ 'text-(--wui-color-accent)! underline': itemSource.type === 'url' }"
               >{{ itemSource.location }}</small
             >
@@ -347,42 +342,42 @@ onScopeDispose(() => clearTimeout(copiedRevertTimer))
             />
           </div>
         </div>
-        <p class="detail-caption mx-3.5 mt-4 mb-1.5 text-xs text-[#777780]">详细信息</p>
+        <p class="detail-caption mx-3.5 mt-4 mb-1.5 text-xs text-(--wui-color-text-secondary)">详细信息</p>
         <div class="detail-group mb-3 overflow-hidden rounded-[18px] bg-(--wui-color-surface,#fff)">
-          <div class="detail-row relative box-border flex min-h-9 items-center gap-2.5 px-[15px] py-[7px] text-xs">
-            <span class="flex-1 text-sm">类型</span
-            ><small class="text-right text-[#8a8a94] [font-size:inherit]">{{
+          <div class="detail-row relative box-border flex min-h-10 items-center gap-2.5 px-[15px] py-2 text-xs">
+            <span class="flex-1 text-sm text-(--wui-color-text)">类型</span
+            ><small class="text-right text-(--interweave-text-tertiary) [font-size:inherit]">{{
               resourceKindLabel(renderedResource.kind)
             }}</small>
           </div>
           <div
             v-if="renderedResource.sizeBytes !== null"
-            class="detail-row relative box-border flex min-h-9 items-center gap-2.5 px-[15px] py-[7px] text-xs"
+            class="detail-row relative box-border flex min-h-10 items-center gap-2.5 px-[15px] py-2 text-xs"
           >
-            <span class="flex-1 text-sm">大小</span
-            ><small :class="['text-right text-[#8a8a94] [font-size:inherit]', MONO_DIGITS_CLASS]">{{
+            <span class="flex-1 text-sm text-(--wui-color-text)">大小</span
+            ><small :class="['text-right text-(--interweave-text-tertiary) [font-size:inherit]', MONO_DIGITS_CLASS]">{{
               formatSize(renderedResource.sizeBytes)
             }}</small>
           </div>
-          <div class="detail-row relative box-border flex min-h-9 items-center gap-2.5 px-[15px] py-[7px] text-xs">
-            <span class="flex-1 text-sm">创建于</span
-            ><small class="text-right text-[#8a8a94] [font-size:inherit]"
+          <div class="detail-row relative box-border flex min-h-10 items-center gap-2.5 px-[15px] py-2 text-xs">
+            <span class="flex-1 text-sm text-(--wui-color-text)">创建于</span
+            ><small class="text-right text-(--interweave-text-tertiary) [font-size:inherit]"
               ><MonoDigits :text="formatDate(renderedResource.createdAt)"
             /></small>
           </div>
-          <div class="detail-row relative box-border flex min-h-9 items-center gap-2.5 px-[15px] py-[7px] text-xs">
-            <span class="flex-1 text-sm">最后修改于</span
-            ><small class="text-right text-[#8a8a94] [font-size:inherit]"
+          <div class="detail-row relative box-border flex min-h-10 items-center gap-2.5 px-[15px] py-2 text-xs">
+            <span class="flex-1 text-sm text-(--wui-color-text)">最后修改于</span
+            ><small class="text-right text-(--interweave-text-tertiary) [font-size:inherit]"
               ><MonoDigits :text="formatDate(renderedResource.updatedAt)"
             /></small>
           </div>
         </div>
-        <p class="detail-caption mx-3.5 mt-4 mb-1.5 text-xs text-[#777780]">标签</p>
+        <p class="detail-caption mx-3.5 mt-4 mb-1.5 text-xs text-(--wui-color-text-secondary)">标签</p>
         <div
-          class="detail-group mb-3 overflow-hidden rounded-[18px] bg-(--wui-color-surface,#fff) detail-tags flex min-h-9 box-border items-center gap-1.5 px-[15px] py-1"
+          class="detail-group mb-3 overflow-hidden rounded-[18px] bg-(--wui-color-surface,#fff) detail-tags flex min-h-10 box-border items-center gap-1.5 px-[15px] py-1.5"
         >
           <div class="detail-tags-list flex min-w-0 flex-1 flex-wrap gap-1.5">
-            <span v-if="!renderedResource.tags.length" class="text-sm text-(--wui-color-text-secondary)"
+            <span v-if="!renderedResource.tags.length" class="text-sm text-(--interweave-text-tertiary)"
               >暂未添加标签</span
             >
             <ResourceTag v-for="tag in renderedResource.tags" :key="tag.id" :name="tag.name" :color="tag.color" />
@@ -396,9 +391,9 @@ onScopeDispose(() => clearTimeout(copiedRevertTimer))
             >编辑</web-ui-button
           >
         </div>
-        <p class="detail-caption mx-3.5 mt-4 mb-1.5 text-xs text-[#777780]">备注</p>
+        <p class="detail-caption mx-3.5 mt-4 mb-1.5 text-xs text-(--wui-color-text-secondary)">备注</p>
         <web-ui-textarea
-          class="mb-3 rounded-[18px] bg-(--wui-color-surface,#fff) caret-(--detail-accent) [--wui-space-3:15px] [--wui-color-accent:transparent] [--wui-color-focus-ring:transparent]"
+          class="mb-3 rounded-[18px] bg-(--wui-color-surface,#fff) caret-(--detail-accent) transition-[background-color] duration-(--wui-duration-press) hover:bg-[color-mix(in_srgb,black_5%,var(--wui-color-surface,#fff))] dark:hover:bg-[color-mix(in_srgb,white_8%,var(--wui-color-surface,#fff))] [--wui-space-3:15px] [--wui-color-accent:transparent] [--wui-color-focus-ring:transparent]"
           variant="ghost"
           :value="renderedResource.note"
           :rows="2"
@@ -412,7 +407,7 @@ onScopeDispose(() => clearTimeout(copiedRevertTimer))
         <div class="detail-group mb-3 rounded-[18px] bg-(--wui-color-surface,#fff) detail-delete">
           <button
             type="button"
-            class="h-9 w-full cursor-pointer rounded-[18px] border-0 bg-transparent px-[15px] text-left text-[#e43535] [font:inherit] hover:bg-black/5 active:bg-black/10"
+            class="min-h-10 w-full rounded-[18px] border-0 bg-transparent px-[15px] py-2 text-left text-[#e43535] [font:inherit] hover:bg-black/5 active:bg-black/10"
             @click="emit('delete', renderedResource)"
           >
             删除资源
@@ -434,6 +429,6 @@ onScopeDispose(() => clearTimeout(copiedRevertTimer))
 
   height: 1px;
 
-  background: color-mix(in srgb, var(--wui-color-border, rgb(0 0 0 / 0.1)) 65%, transparent);
+  background: var(--interweave-divider);
 }
 </style>

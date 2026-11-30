@@ -666,6 +666,15 @@ const meta = [
     {
       label: 'tr',
       children: [
+      { label: 'td', content: "<code>--wui-color-surface-secondary</code>" },
+      { label: 'td', content: "Secondary variant control surface" },
+      { label: 'td', content: "<code>#eeeef4</code>" },
+      { label: 'td', content: "<code>#3a3a3c</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
       { label: 'td', content: "<code>--wui-color-surface-track</code>" },
       { label: 'td', content: "Slider/Switch track surface" },
       { label: 'td', content: "<code>#eeeef3</code>" },
@@ -787,6 +796,15 @@ const meta = [
       { label: 'td', content: "Disabled foreground text" },
       { label: 'td', content: "<code>color-mix(in srgb, var(--wui-color-text) 32%, transparent)</code>" },
       { label: 'td', content: "<code>color-mix(in srgb, var(--wui-color-text) 38%, transparent)</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-color-text-placeholder</code>" },
+      { label: 'td', content: "Placeholder text for inputs and selectors" },
+      { label: 'td', content: "<code>#8e8e93</code>" },
+      { label: 'td', content: "<code>#76767d</code>" }
       ]
     },
     {
@@ -990,8 +1008,8 @@ const meta = [
       children: [
       { label: 'td', content: "<code>--wui-shadow-glass</code>" },
       { label: 'td', content: "Liquid glass base shadow" },
-      { label: 'td', content: "<code>0 0 1px rgb(0 0 0 / 0.009), 0 0 6px rgb(0 0 0 / 0.011), 0 2px 12px rgb(0 0 0 / 0.009), 0 6px 24px rgb(0 0 0 / 0.006)</code>" },
-      { label: 'td', content: "<code>0 8px 24px rgb(0 0 0 / 0.08)</code>" }
+      { label: 'td', content: "<code>0 0.5px 1px rgb(0 0 0 / 0.009), 0 3px 6px -1px rgb(0 0 0 / 0.011), 0 5px 12px -2px rgb(0 0 0 / 0.009), 0 10px 24px -3px rgb(0 0 0 / 0.006)</code>" },
+      { label: 'td', content: "<code>0 12px 24px -4px rgb(0 0 0 / 0.08)</code>" }
       ]
     }
     ]
@@ -1002,7 +1020,7 @@ const meta = [
   { label: 'p', content: "Pill controls are the exception: the light and shade gradient needs physical dimensions, so they keep using a finite radius derived from the control's actual size." },
   { label: 'h3', id: 'section-30', content: "Internal tokens" },
   { label: 'p', content: "Variables prefixed with <code>--wui-internal-*</code> are not part of the public token API, and callers should not override them." },
-  { label: 'p', content: "A few are theme-scoped so handles and indicators can use a lighter lift in light mode without per-component hardcoding: <code>--wui-internal-switch-thumb-shadow</code>, <code>--wui-internal-switch-thumb-shadow-pressed</code>, <code>--wui-internal-segmented-indicator-shadow</code> and <code>--wui-internal-segmented-indicator-shadow-pressed</code>. <code>--wui-internal-secondary-shade-weight</code> lives in the same layer: it sets how much control shade secondary buttons and form controls (<code>input</code>, <code>textarea</code>, <code>autocomplete</code>, <code>select</code>, <code>input-number</code>) mix in (6% in light, 0% in dark), so they still derive from the inherited control token and local overrides keep working." }
+  { label: 'p', content: "A few are theme-scoped so handles and indicators can use a lighter lift in light mode without per-component hardcoding: <code>--wui-internal-switch-thumb-shadow</code>, <code>--wui-internal-switch-thumb-shadow-pressed</code>, <code>--wui-internal-segmented-indicator-shadow</code> and <code>--wui-internal-segmented-indicator-shadow-pressed</code>." }
 ]
 
 export default meta

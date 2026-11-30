@@ -129,6 +129,24 @@ func (c *SyncCoordinator) AddSyncExclusion(
 	return view, nil
 }
 
+func (c *SyncCoordinator) AddSyncExclusionPaths(
+	ctx context.Context,
+	folderID string,
+	rawPaths []string,
+) (core.AddSyncExclusionPathsResult, error) {
+	c.lifecycleMu.Lock()
+	defer c.lifecycleMu.Unlock()
+
+	res, err := c.core.AddSyncExclusionPaths(ctx, folderID, rawPaths)
+	if err != nil {
+		return core.AddSyncExclusionPathsResult{}, err
+	}
+	if res.AddedCount > 0 && c.manager != nil {
+		c.manager.OnExclusionsChanged(folderID, "")
+	}
+	return res, nil
+}
+
 func (c *SyncCoordinator) RemoveSyncExclusion(ctx context.Context, exclusionID string) (core.SyncFolderView, error) {
 	c.lifecycleMu.Lock()
 	defer c.lifecycleMu.Unlock()

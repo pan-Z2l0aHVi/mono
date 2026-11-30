@@ -268,6 +268,14 @@ const meta = [
       { label: 'td', content: "提示字号" },
       { label: 'td', content: "<code>13px</code>" }
       ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-tooltip-color</code>" },
+      { label: 'td', content: "提示文字颜色" },
+      { label: 'td', content: "<code>var(--wui-color-text-secondary)</code>" }
+      ]
     }
     ]
   }

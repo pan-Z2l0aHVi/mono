@@ -70,6 +70,7 @@ const (
 	ResourceKindVideo    ResourceKind = "video"
 	ResourceKindAudio    ResourceKind = "audio"
 	ResourceKindDocument ResourceKind = "document"
+	ResourceKindArchive  ResourceKind = "archive"
 	ResourceKindWeb      ResourceKind = "web"
 	ResourceKindJSON     ResourceKind = "json"
 	ResourceKindFile     ResourceKind = "file"

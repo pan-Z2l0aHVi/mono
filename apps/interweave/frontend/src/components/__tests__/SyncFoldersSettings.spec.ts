@@ -60,6 +60,13 @@ function makeRuntime(
         makeFolder({ enabled })
       ),
       addExclusion: vi.fn<LibraryRuntime['sync']['addExclusion']>(async () => makeFolder()),
+      chooseExclusionPaths: vi.fn<NonNullable<LibraryRuntime['sync']['chooseExclusionPaths']>>(async () => []),
+      addExclusionPaths: vi.fn<LibraryRuntime['sync']['addExclusionPaths']>(async () => ({
+        folder: makeFolder(),
+        added_count: 0,
+        skipped_outside_count: 0,
+        skipped_missing_count: 0
+      })),
       removeExclusion: vi.fn<LibraryRuntime['sync']['removeExclusion']>(async () => makeFolder()),
       clearDeletedFileExclusions: vi.fn<LibraryRuntime['sync']['clearDeletedFileExclusions']>(async () => makeFolder()),
       retryFolder: vi.fn<LibraryRuntime['sync']['retryFolder']>(async () => ({
@@ -76,6 +83,9 @@ function makeRuntime(
     },
     system: {
       chooseDirectory: vi.fn<LibraryRuntime['system']['chooseDirectory']>(async () => null),
+      chooseFilePaths: vi.fn<LibraryRuntime['system']['chooseFilePaths']>(async () => []),
+      chooseFilesOnly: vi.fn<LibraryRuntime['system']['chooseFilesOnly']>(async () => []),
+      chooseDirectories: vi.fn<LibraryRuntime['system']['chooseDirectories']>(async () => []),
       ...overrides.system
     } as LibraryRuntime['system']
   }
@@ -147,12 +157,7 @@ describe('SyncFoldersSettings', () => {
     }
   })
 
-  it('区分 paused_root_missing 与 paused_mass_delete 的独立恢复按钮', async () => {
-    const retryFolder = vi.fn<LibraryRuntime['sync']['retryFolder']>(async () => ({
-      added_ids: [],
-      updated_ids: [],
-      removed_ids: []
-    }))
+  it('paused_root_missing 卡片不可 focus/select 且提示区域保持红色圆点与原色文案；paused_mass_delete 保留恢复按钮', async () => {
     const confirmMassDelete = vi.fn<LibraryRuntime['sync']['confirmMassDelete']>(async () => ({
       added_ids: [],
       updated_ids: [],
@@ -164,7 +169,8 @@ describe('SyncFoldersSettings', () => {
           makeFolder({
             id: 'f-miss',
             root_path: '/Volumes/USB',
-            status: SyncFolderStatus.SyncFolderStatusPausedRootMissing
+            status: SyncFolderStatus.SyncFolderStatusPausedRootMissing,
+            last_error: 'stat /Volumes/USB: no such file or directory'
           }),
           makeFolder({
             id: 'f-mass',
@@ -174,7 +180,6 @@ describe('SyncFoldersSettings', () => {
             breaker_generation: 7
           })
         ]),
-        retryFolder,
         confirmMassDelete
       }
     })
@@ -188,12 +193,49 @@ describe('SyncFoldersSettings', () => {
       const buttons = [...host.querySelectorAll<HTMLElement>('web-ui-button')]
       const retryBtn = buttons.find(btn => btn.textContent?.trim() === '重新检测目录')
       const confirmBtn = buttons.find(btn => btn.textContent?.trim() === '确认变更并继续')
-      expect(retryBtn).toBeTruthy()
+      expect(retryBtn).toBeUndefined()
       expect(confirmBtn).toBeTruthy()
+      expect(host.textContent).not.toContain('no such file or directory')
+      expect(host.textContent).toContain('目录不可用')
 
-      retryBtn!.click()
+      const missingOption = host.querySelectorAll<HTMLElement>('[data-sync-folder-row]')[0]!
+      expect(missingOption.hasAttribute('data-disabled')).toBe(true)
+      expect(missingOption.getAttribute('aria-disabled')).toBe('true')
+      expect(missingOption.hasAttribute('tabindex')).toBe(false)
+      const missingFilterBtn = missingOption.querySelector<HTMLElement>('web-ui-button')!
+      const missingSwitch = missingOption.querySelector<HTMLElement>('web-ui-switch')!
+      expect(missingFilterBtn.hasAttribute('disabled')).toBe(true)
+      expect(missingSwitch.hasAttribute('disabled')).toBe(true)
+
+      // 提示区域不显示禁用态：红点红色，文字保持原色（无 opacity-50）
+      const statusSpan = [...missingOption.querySelectorAll<HTMLElement>('span')].find(el =>
+        el.textContent?.includes('目录不可用')
+      )!
+      expect(statusSpan.className).toContain('text-(--interweave-text-tertiary)')
+      expect(statusSpan.className).not.toContain('opacity-50')
+      expect(statusSpan.parentElement?.className).not.toContain('opacity-50')
+      const statusDot = statusSpan.querySelector<HTMLElement>('span')!
+      expect(statusDot.className).toContain('bg-(--wui-color-danger,#e43535)')
+
+      // 目录不可用时无法 focus 与 select，底部「-」保持禁用
+      missingOption.click()
+      missingOption.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+      await nextTick()
+      expect(missingOption.getAttribute('aria-selected')).toBe('false')
+      expect(missingOption.hasAttribute('data-active')).toBe(false)
+      const removeBtn = host.querySelector<HTMLElement & { disabled?: boolean }>(
+        'web-ui-button[aria-label="移除同步文件夹"]'
+      )!
+      expect(removeBtn.hasAttribute('disabled') || removeBtn.disabled).toBe(true)
+
+      // 目录不可用的卡片仍保留行内「移除此文件夹」入口，点击后弹出移除确认框
+      const inlineRemoveBtn = [...missingOption.querySelectorAll<HTMLElement>('web-ui-button')].find(
+        btn => btn.textContent?.trim() === '移除此文件夹'
+      )
+      expect(inlineRemoveBtn).toBeTruthy()
+      inlineRemoveBtn!.click()
       await flushPromises()
-      expect(retryFolder).toHaveBeenCalledWith('f-miss')
+      expect(document.body.textContent).toContain('移除同步文件夹')
 
       confirmBtn!.click()
       await flushPromises()
@@ -255,7 +297,65 @@ describe('SyncFoldersSettings', () => {
     }
   })
 
-  it('帮助问号 tooltip 支持 hover 与 focus 触发，且过滤规则关闭动画期间保留内容防高度跳变', async () => {
+  it('过滤规则支持双分段切换、通过限定目录选择器添加排除项、二次确认删除及关闭动画期内容留存', async () => {
+    const chooseExclusionPaths = vi.fn<NonNullable<LibraryRuntime['sync']['chooseExclusionPaths']>>(async () => [
+      '/Users/demo/Docs/sub/clip.mp4'
+    ])
+    const addExclusionPaths = vi.fn<LibraryRuntime['sync']['addExclusionPaths']>(async () => ({
+      folder: makeFolder({
+        id: 'f-1',
+        root_path: '/Users/demo/Docs',
+        exclusions: [
+          {
+            id: 'ex-1',
+            folder_id: 'f-1',
+            kind: SyncExclusionKind.SyncExclusionKindDeletedFile,
+            pattern: 'removed.mp4',
+            created_at: 1000
+          },
+          {
+            id: 'ex-dir',
+            folder_id: 'f-1',
+            kind: SyncExclusionKind.SyncExclusionKindDir,
+            pattern: 'raw',
+            created_at: 1500
+          },
+          {
+            id: 'ex-manual',
+            folder_id: 'f-1',
+            kind: SyncExclusionKind.SyncExclusionKindFile,
+            pattern: 'sub/clip.mp4',
+            created_at: 2000
+          }
+        ]
+      }),
+      added_count: 1,
+      skipped_outside_count: 0,
+      skipped_missing_count: 0
+    }))
+    const removeExclusion = vi.fn<LibraryRuntime['sync']['removeExclusion']>(async () =>
+      makeFolder({
+        id: 'f-1',
+        root_path: '/Users/demo/Docs',
+        exclusions: [
+          {
+            id: 'ex-1',
+            folder_id: 'f-1',
+            kind: SyncExclusionKind.SyncExclusionKindDeletedFile,
+            pattern: 'removed.mp4',
+            created_at: 1000
+          },
+          {
+            id: 'ex-dir',
+            folder_id: 'f-1',
+            kind: SyncExclusionKind.SyncExclusionKindDir,
+            pattern: 'raw',
+            created_at: 1500
+          }
+        ]
+      })
+    )
+
     const runtime = makeRuntime({
       sync: {
         listFolders: vi.fn<LibraryRuntime['sync']['listFolders']>(async () => [
@@ -267,12 +367,15 @@ describe('SyncFoldersSettings', () => {
                 id: 'ex-1',
                 folder_id: 'f-1',
                 kind: SyncExclusionKind.SyncExclusionKindDeletedFile,
-                pattern: 'clip.mp4',
+                pattern: 'removed.mp4',
                 created_at: 1000
               }
             ]
           })
-        ])
+        ]),
+        chooseExclusionPaths,
+        addExclusionPaths,
+        removeExclusion
       }
     })
 
@@ -289,17 +392,67 @@ describe('SyncFoldersSettings', () => {
       filterBtn.click()
       await nextTick()
 
+      const middleEllipsisTexts = (root: Element) =>
+        [...root.querySelectorAll<HTMLElement & { text?: string }>('web-ui-middle-ellipsis')].map(
+          el => el.text ?? el.getAttribute('text') ?? ''
+        )
+
       const filterDialog = host.querySelector<HTMLElement & { open?: boolean }>(
         'web-ui-dialog[aria-dialog-label="过滤规则"]'
       )!
       expect(filterDialog.open).toBe(true)
-      expect(filterDialog.textContent).toContain('clip.mp4')
+      expect(middleEllipsisTexts(filterDialog)).toContain('Docs')
+      expect(filterDialog.querySelector('web-ui-empty')?.getAttribute('title')).toBe('暂无手动排除项')
+
+      // 默认停在「手动排除」分段：点击「添加排除项」唤起文件管理器并写入排除
+      const addExclBtn = [...filterDialog.querySelectorAll<HTMLElement>('web-ui-button')].find(btn =>
+        btn.textContent?.includes('添加排除项')
+      )!
+      addExclBtn.click()
+      await flushPromises()
+
+      expect(chooseExclusionPaths).toHaveBeenCalledWith('f-1', 'any')
+      expect(addExclusionPaths).toHaveBeenCalledWith('f-1', ['/Users/demo/Docs/sub/clip.mp4'])
+      expect(middleEllipsisTexts(filterDialog)).toContain('raw')
+      expect(middleEllipsisTexts(filterDialog)).toContain('sub/clip.mp4')
+      // 手动排除列表：文件夹与同步文件夹卡片共用 FolderTileIcon，文件复用 ResourceThumbnail
+      expect(filterDialog.innerHTML).toContain('from-[#4aa8ff]')
+      expect(filterDialog.innerHTML).toContain('bg-purple-100')
+
+      // 点击垃圾桶移除按钮：先弹出二次确认弹窗，未确认前不直接删除
+      const removeExclBtn = filterDialog.querySelector<HTMLElement>(
+        'web-ui-button[aria-label="移除排除项 sub/clip.mp4"]'
+      )!
+      expect(removeExclBtn).toBeTruthy()
+      removeExclBtn.click()
+      await nextTick()
+      expect(removeExclusion).not.toHaveBeenCalled()
+
+      const confirmExclDialog = Array.from(
+        document.body.querySelectorAll<HTMLElement & { open?: boolean }>('web-ui-dialog')
+      ).find(dialog => dialog.getAttribute('aria-dialog-label') === '确认移除排除项')!
+      expect(confirmExclDialog.open).toBe(true)
+      const confirmBtn = Array.from(confirmExclDialog.querySelectorAll<HTMLElement>('web-ui-button')).find(
+        btn => btn.textContent?.trim() === '移除'
+      )!
+      confirmBtn.click()
+      await flushPromises()
+      expect(removeExclusion).toHaveBeenCalledWith('ex-manual')
+      expect(confirmExclDialog.open).toBe(false)
+
+      // 切换到「已删忽略」分段，可见防回流记录并复用 ResourceThumbnail 的类型底色图标
+      const segmented = filterDialog.querySelector<HTMLElement & { value?: string }>('web-ui-segmented')!
+      segmented.value = 'deleted'
+      segmented.dispatchEvent(new CustomEvent('change', { bubbles: true }))
+      await nextTick()
+      expect(middleEllipsisTexts(filterDialog)).toContain('removed.mp4')
+      expect(filterDialog.innerHTML).toContain('bg-purple-100')
 
       // 关闭弹窗后，退场期间仍保留渲染内容，不瞬间塌陷
       filterDialog.dispatchEvent(new CustomEvent('open-change', { detail: { open: false } }))
       await nextTick()
       expect(filterDialog.open).toBe(false)
-      expect(filterDialog.textContent).toContain('clip.mp4')
+      expect(middleEllipsisTexts(filterDialog)).toContain('removed.mp4')
     } finally {
       app.unmount()
       host.remove()

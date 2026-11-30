@@ -171,6 +171,15 @@
     "siigbf",
     "biggersizeok",
     "vtbl",
-    "hbitmap"
+    "hbitmap",
+    "cpio",
+    "lzma",
+    "shar",
+    "sitx",
+    "tzst",
+    "zipx",
+    "zpaq",
+    "stmts",
+    "IINA"
   ]
 }

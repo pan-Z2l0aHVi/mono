@@ -12,6 +12,7 @@ export {
   isLibraryChangedEvent,
   isSyncBatchEvent,
   isSyncFolderEvent,
+  type AddSyncExclusionPathsResultDTO,
   type AddSyncFolderInputDTO,
   type BridgeResourcesDTO,
   type ClipboardContentDTO,

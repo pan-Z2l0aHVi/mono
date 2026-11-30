@@ -188,9 +188,11 @@ describe('AddDialog 队列缩略图（真实浏览器）', () => {
     apps.push(app)
     app.mount(host)
     await nextTick()
-    const name = [...host.querySelectorAll('span')].find(element => element.textContent?.trim() === title)!
+    const name = host.querySelector<HTMLElement & { updateComplete?: Promise<unknown> }>('web-ui-middle-ellipsis')!
+    await name.updateComplete
     const path = host.querySelector<HTMLElement>(`[title="${location}"]`)!
-    expect(name.scrollWidth).toBeGreaterThan(name.clientWidth)
+    expect(name.getAttribute('aria-label')).toBe(title)
+    expect(name.shadowRoot?.textContent).toContain('…')
     expect(path.scrollWidth).toBeGreaterThan(path.clientWidth)
     host.querySelector<HTMLElement>('web-ui-button[aria-label^="手动选择"]')!.click()
     await nextTick()

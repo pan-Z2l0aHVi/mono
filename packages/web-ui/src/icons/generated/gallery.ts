@@ -3,6 +3,7 @@ import type { IconifyIcon } from '@iconify/types'
 
 import akarIconsCheck from './akar-icons-check'
 import akarIconsCircleCheck from './akar-icons-circle-check'
+import akarIconsMoreHorizontal from './akar-icons-more-horizontal'
 import akarIconsPlay from './akar-icons-play'
 import andrsrxnCheckBadge from './andrsrxn-check-badge'
 import andrsrxnInbox from './andrsrxn-inbox'
@@ -13,6 +14,8 @@ import carbonNoImage from './carbon-no-image'
 import ciSettingsFuture from './ci-settings-future'
 import codexCheck from './codex-check'
 import codiconEye from './codicon-eye'
+import cooliconsBoxOffRound from './coolicons-box-off-round'
+import cooliconsBoxTaped from './coolicons-box-taped'
 import emojioneMonotoneStopButton from './emojione-monotone-stop-button'
 import fluentFolder24Filled from './fluent-folder-24-filled'
 import fluentMusicNoteOff220Regular from './fluent-music-note-off-2-20-regular'
@@ -25,6 +28,7 @@ import hugeiconsFileNotFound from './hugeicons-file-not-found'
 import hugeiconsLicenseNo from './hugeicons-license-no'
 import hugeiconsNoInternet from './hugeicons-no-internet'
 import icBaselinePhonelink from './ic-baseline-phonelink'
+import icOutlineContentCopy from './ic-outline-content-copy'
 import icOutlineMotionPhotosOff from './ic-outline-motion-photos-off'
 import icOutlineMotionPhotosOn from './ic-outline-motion-photos-on'
 import icRoundMenuOpen from './ic-round-menu-open'
@@ -114,6 +118,7 @@ import mdiTagSearchOutline from './mdi-tag-search-outline'
 import oouiClose from './ooui-close'
 import radixIconsPanelLeftMinimized from './radix-icons-panel-left-minimized'
 import radixIconsReset from './radix-icons-reset'
+import radixIconsTrash from './radix-icons-trash'
 import tablerBrandTypescript from './tabler-brand-typescript'
 import tablerClockPlus from './tabler-clock-plus'
 import tablerMovieOff from './tabler-movie-off'
@@ -124,6 +129,7 @@ import wordpressDashboard from './wordpress-dashboard'
 export const iconGallery: Record<string, IconifyIcon> = {
   akarIconsCheck,
   akarIconsCircleCheck,
+  akarIconsMoreHorizontal,
   akarIconsPlay,
   andrsrxnCheckBadge,
   andrsrxnInbox,
@@ -134,6 +140,8 @@ export const iconGallery: Record<string, IconifyIcon> = {
   ciSettingsFuture,
   codexCheck,
   codiconEye,
+  cooliconsBoxOffRound,
+  cooliconsBoxTaped,
   emojioneMonotoneStopButton,
   fluentFolder24Filled,
   fluentMusicNoteOff220Regular,
@@ -146,6 +154,7 @@ export const iconGallery: Record<string, IconifyIcon> = {
   hugeiconsLicenseNo,
   hugeiconsNoInternet,
   icBaselinePhonelink,
+  icOutlineContentCopy,
   icOutlineMotionPhotosOff,
   icOutlineMotionPhotosOn,
   icRoundMenuOpen,
@@ -235,6 +244,7 @@ export const iconGallery: Record<string, IconifyIcon> = {
   oouiClose,
   radixIconsPanelLeftMinimized,
   radixIconsReset,
+  radixIconsTrash,
   tablerBrandTypescript,
   tablerClockPlus,
   tablerMovieOff,

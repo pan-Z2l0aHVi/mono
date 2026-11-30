@@ -268,6 +268,14 @@ const meta = [
       { label: 'td', content: "Tooltip font size" },
       { label: 'td', content: "<code>13px</code>" }
       ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-tooltip-color</code>" },
+      { label: 'td', content: "Tooltip text color" },
+      { label: 'td', content: "<code>var(--wui-color-text-secondary)</code>" }
+      ]
     }
     ]
   }

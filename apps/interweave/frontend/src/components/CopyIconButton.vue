@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { akarIconsCircleCheck, lucideCopy } from '@greypan/web-ui/icons'
+import { akarIconsCircleCheck, icOutlineContentCopy } from '@greypan/web-ui/icons'
 
 import PressDrawIcon from '@/components/PressDrawIcon.vue'
 
@@ -39,7 +39,7 @@ const emit = defineEmits<{
     >
       <PressDrawIcon>
         <web-ui-icon v-if="copied" :icon="akarIconsCircleCheck" :size="iconSize" class="text-(--wui-color-success)" />
-        <web-ui-icon v-else :icon="lucideCopy" :size="iconSize" />
+        <web-ui-icon v-else :icon="icOutlineContentCopy" :size="iconSize" />
       </PressDrawIcon>
     </web-ui-button>
   </web-ui-tooltip>

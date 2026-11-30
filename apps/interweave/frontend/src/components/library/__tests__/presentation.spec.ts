@@ -1,5 +1,7 @@
 import {
   carbonNoImage,
+  cooliconsBoxOffRound,
+  cooliconsBoxTaped,
   fluentFolder24Filled,
   fluentMusicNoteOff220Regular,
   hugeiconsFileNotFound,
@@ -20,6 +22,7 @@ import {
   fileManagerLabel,
   formatDate,
   formatSize,
+  inferResourceKindFromPath,
   resourceIcon,
   resourceKindLabel,
   unavailableResourceIcon,
@@ -32,6 +35,7 @@ describe('library presentation', () => {
     expect(unavailableResourceIcon(ResourceKind.ResourceKindVideo)).toBe(tablerMovieOff)
     expect(unavailableResourceIcon(ResourceKind.ResourceKindAudio)).toBe(fluentMusicNoteOff220Regular)
     expect(unavailableResourceIcon(ResourceKind.ResourceKindDocument)).toBe(hugeiconsLicenseNo)
+    expect(unavailableResourceIcon(ResourceKind.ResourceKindArchive)).toBe(cooliconsBoxOffRound)
     expect(unavailableResourceIcon(ResourceKind.ResourceKindWeb)).toBe(hugeiconsNoInternet)
     expect(unavailableResourceIcon(ResourceKind.ResourceKindFile)).toBe(hugeiconsFileNotFound)
   })
@@ -82,8 +86,14 @@ describe('library presentation', () => {
   })
 
   it('生成 kind 使用对应 icon 与标签，旧 DTO 的 unknown 使用稳定 fallback', () => {
-    expect(resourceKindLabel(ResourceKind.ResourceKindImage)).toBe('图片')
+    expect(resourceKindLabel(ResourceKind.ResourceKindImage)).toBe('图像')
     expect(resourceKindLabel(ResourceKind.ResourceKindVideo)).toBe('视频')
+    expect(resourceKindLabel(ResourceKind.ResourceKindAudio)).toBe('音乐')
+    expect(resourceKindLabel(ResourceKind.ResourceKindArchive)).toBe('压缩包')
+    expect(resourceIcon(ResourceKind.ResourceKindArchive)).toBe(cooliconsBoxTaped)
+    expect(inferResourceKindFromPath('/tmp/release.tar.gz')).toBe(ResourceKind.ResourceKindArchive)
+    expect(inferResourceKindFromPath('/tmp/backup.7z')).toBe(ResourceKind.ResourceKindArchive)
+    expect(inferResourceKindFromPath('/tmp/bundle.zip')).toBe(ResourceKind.ResourceKindArchive)
     expect(resourceKindLabel('unknown')).toBe('其他')
     expect(resourceIcon('unknown')).toBe(resourceIcon(ResourceKind.ResourceKindFile))
   })

@@ -19,11 +19,20 @@ import * as storage$0 from "../storage/models.js";
 import * as $models from "./models.js";
 
 /**
- * AddSyncExclusion 为同步文件夹新增排除规则（dir 或 glob），同事务将命中资源脱钩为手动资源。
+ * AddSyncExclusion 为同步文件夹新增排除规则（dir、file 或 glob），同事务将命中资源脱钩为手动资源。
  */
 export function AddSyncExclusion(folderID: string, kind: $models.SyncExclusionKind, rawPattern: string): $CancellablePromise<$models.SyncFolderDTO> {
     return $Call.ByID(3592359627, folderID, kind, rawPattern).then(($result: any) => {
         return $$createType0($result);
+    });
+}
+
+/**
+ * AddSyncExclusionPaths 批量按本地路径添加手动排除项，自动区分文件与子目录并跳过根目录外路径。
+ */
+export function AddSyncExclusionPaths(folderID: string, rawPaths: string[]): $CancellablePromise<$models.AddSyncExclusionPathsResultDTO> {
+    return $Call.ByID(3394602845, folderID, rawPaths).then(($result: any) => {
+        return $$createType1($result);
     });
 }
 
@@ -33,6 +42,15 @@ export function AddSyncExclusion(folderID: string, kind: $models.SyncExclusionKi
 export function AddSyncFolder(input: $models.AddSyncFolderInputDTO): $CancellablePromise<$models.SyncFolderDTO> {
     return $Call.ByID(3421593773, input).then(($result: any) => {
         return $$createType0($result);
+    });
+}
+
+/**
+ * ChooseSyncExclusionPaths 在目标同步文件夹根目录内弹出原生文件/子目录选择器。
+ */
+export function ChooseSyncExclusionPaths(folderID: string, mode: string): $CancellablePromise<string[]> {
+    return $Call.ByID(3078018845, folderID, mode).then(($result: any) => {
+        return $$createType2($result);
     });
 }
 
@@ -50,7 +68,7 @@ export function ClearDeletedFileExclusions(folderID: string): $CancellablePromis
  */
 export function ConfirmSyncFolderMassDelete(folderID: string, generation: number): $CancellablePromise<$models.SyncReconcileResultDTO> {
     return $Call.ByID(3548533901, folderID, generation).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType3($result);
     });
 }
 
@@ -59,7 +77,7 @@ export function ConfirmSyncFolderMassDelete(folderID: string, generation: number
  */
 export function ListSyncFolders(): $CancellablePromise<$models.SyncFolderDTO[]> {
     return $Call.ByID(561555345).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType4($result);
     });
 }
 
@@ -68,7 +86,7 @@ export function ListSyncFolders(): $CancellablePromise<$models.SyncFolderDTO[]> 
  */
 export function PrescanSyncFolder(rawPath: string, exclusions: $models.SyncExclusionInputDTO[]): $CancellablePromise<$models.SyncPrescanResultDTO> {
     return $Call.ByID(3477020858, rawPath, exclusions).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType5($result);
     });
 }
 
@@ -87,7 +105,7 @@ export function RemoveSyncExclusion(exclusionID: string): $CancellablePromise<$m
  */
 export function RemoveSyncFolder(folderID: string, removeUnedited: boolean): $CancellablePromise<string[]> {
     return $Call.ByID(1382839036, folderID, removeUnedited).then(($result: any) => {
-        return $$createType4($result);
+        return $$createType2($result);
     });
 }
 
@@ -96,7 +114,7 @@ export function RemoveSyncFolder(folderID: string, removeUnedited: boolean): $Ca
  */
 export function RetrySyncFolder(folderID: string): $CancellablePromise<$models.SyncReconcileResultDTO> {
     return $Call.ByID(665677736, folderID).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType3($result);
     });
 }
 
@@ -111,7 +129,8 @@ export function SetSyncFolderEnabled(folderID: string, enabled: boolean): $Cance
 
 // Private type creation functions
 const $$createType0 = $models.SyncFolderDTO.createFrom;
-const $$createType1 = $models.SyncReconcileResultDTO.createFrom;
-const $$createType2 = $Create.Array($$createType0);
-const $$createType3 = $models.SyncPrescanResultDTO.createFrom;
-const $$createType4 = $Create.Array($Create.Any);
+const $$createType1 = $models.AddSyncExclusionPathsResultDTO.createFrom;
+const $$createType2 = $Create.Array($Create.Any);
+const $$createType3 = $models.SyncReconcileResultDTO.createFrom;
+const $$createType4 = $Create.Array($$createType0);
+const $$createType5 = $models.SyncPrescanResultDTO.createFrom;

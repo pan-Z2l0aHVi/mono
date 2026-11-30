@@ -43,10 +43,10 @@ const {
   zoom,
   zoomPresets
 } = storeToRefs(settings)
-const settingsGroupClass = 'mb-3 rounded-[18px] bg-(--wui-color-surface,#fff)'
-const settingsCaptionClass = 'mx-3.5 mt-4 mb-1.5 text-xs text-(--wui-color-text-secondary) first:mt-1'
+const settingsGroupClass = 'mb-3 overflow-hidden rounded-[18px] bg-(--wui-color-surface,#fff) last:mb-0'
+const settingsCaptionClass = 'mx-3.5 mt-3 mb-1.5 text-xs text-(--wui-color-text-secondary) first:mt-1'
 const settingsRowClass =
-  'settings-card-row relative box-border flex min-h-11 items-center justify-between gap-4 px-[15px] py-2'
+  'settings-card-row relative box-border flex min-h-10 items-center justify-between gap-4 px-[15px] py-1'
 
 type SettingsTab = 'general' | 'appearance' | 'library'
 
@@ -136,7 +136,7 @@ const mcpStatusDotClass = computed(() => {
     return mcpStatus.value.lastError ? 'bg-(--wui-color-warning,#e69500)' : 'bg-(--wui-color-success,#18895e)'
   }
   if (mcpStatus.value.state === 'error') return 'bg-(--wui-color-danger,#e43535)'
-  return 'bg-(--wui-color-text-tertiary,#9c9ca6)'
+  return 'bg-(--interweave-text-tertiary)'
 })
 
 function isLocalePreference(value: string): value is LocalePreference {
@@ -307,6 +307,7 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
             <span class="text-sm text-(--wui-color-text)">界面语言</span>
             <web-ui-select
               portal
+              variant="secondary"
               :value="locale"
               aria-label="界面语言"
               class="[--wui-input-width:152px]"
@@ -343,7 +344,9 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
 
           <web-ui-collapse :open="mcpEnabled">
             <div slot="content" class="text-[12px]">
-              <div class="settings-card-row relative box-border flex min-w-0 flex-col gap-1.5 px-[15px] py-2.5">
+              <div
+                class="settings-card-row relative box-border flex min-h-10 min-w-0 flex-col justify-center gap-1.5 px-[15px] py-1.5"
+              >
                 <div class="flex min-w-0 items-center justify-between gap-3">
                   <span class="text-sm text-(--wui-color-text)">服务状态</span>
                   <div class="flex min-w-0 items-center gap-2">
@@ -378,10 +381,11 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
               </div>
 
               <div
-                class="settings-card-row relative box-border flex min-w-0 items-center justify-between gap-3 px-[15px] py-2"
+                class="settings-card-row relative box-border flex min-h-10 min-w-0 items-center justify-between gap-3 px-[15px] py-1"
               >
                 <span class="text-sm text-(--wui-color-text)">监听端口</span>
                 <web-ui-input-number
+                  variant="ghost"
                   :value="mcpPortDraft"
                   :min="1024"
                   :max="65535"
@@ -395,12 +399,12 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
 
               <div
                 v-if="mcpEndpointUrl"
-                class="settings-card-row relative box-border flex min-w-0 items-center justify-between gap-3 px-[15px] py-2.5"
+                class="settings-card-row relative box-border flex min-h-10 min-w-0 items-center justify-between gap-3 px-[15px] py-1"
               >
                 <span class="shrink-0 text-sm text-(--wui-color-text)">服务地址</span>
                 <div class="flex min-w-0 items-center gap-1">
                   <code
-                    class="min-w-0 truncate rounded-md bg-black/5 px-2 py-0.5 font-mono text-[12px] text-(--wui-color-text) dark:bg-white/8"
+                    class="min-w-0 truncate rounded-full bg-black/5 px-1 py-0 font-mono text-[12px] text-(--wui-color-text) dark:bg-white/8"
                     >{{ mcpEndpointUrl }}</code
                   >
                   <CopyIconButton
@@ -438,7 +442,7 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
           </div>
 
           <fieldset
-            class="settings-card-row relative box-border m-0 flex flex-wrap items-center justify-between gap-3 border-0 px-[15px] py-2"
+            class="settings-card-row relative box-border m-0 flex min-h-10 flex-wrap items-center justify-between gap-3 border-0 px-[15px] py-1"
           >
             <legend class="sr-only">颜色</legend>
             <span class="text-sm text-(--wui-color-text)" aria-hidden="true">颜色</span>
@@ -474,7 +478,7 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
             只写档位名，悬停时不显示文本光标。
           -->
           <div
-            class="settings-card-row relative box-border flex items-center justify-between gap-4 px-[15px] pt-2.5 pb-8"
+            class="settings-card-row relative box-border flex min-h-10 items-center justify-between gap-4 px-[15px] pt-2 pb-7"
           >
             <span class="text-sm text-(--wui-color-text)">界面缩放</span>
             <div class="relative mr-2.5 w-56 shrink-0">
@@ -489,7 +493,7 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
                 @change="handleZoomChange"
               />
               <div
-                class="absolute inset-x-0.5 top-full mt-3.5 h-4 cursor-default text-xs text-(--wui-color-text-secondary)"
+                class="absolute inset-x-0.5 top-full mt-3.5 h-4 cursor-default text-xs text-(--interweave-text-tertiary)"
               >
                 <span
                   v-for="preset in zoomPresets"
@@ -529,6 +533,6 @@ web-ui-collapse .settings-card-row::before,
 
   height: 1px;
 
-  background: var(--wui-color-border, rgb(0 0 0 / 0.08));
+  background: var(--interweave-divider);
 }
 </style>
