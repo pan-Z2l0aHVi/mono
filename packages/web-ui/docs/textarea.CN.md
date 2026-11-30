@@ -212,21 +212,22 @@ export default function Demo() {
 </template>
 ```
 
-### 无边框
+### 外观变体
 
-`borderless` 移除边框、背景、模糊、阴影与 glass 描边环，只留内边距与焦点环，圆角仍取 `--wui-radius-menu`。外层自己画容器时用这一形态。
+`variant` 支持 `glass`（默认玻璃态）、`secondary`（浅灰实体填充）与 `ghost`（移除边框、背景、模糊与阴影，只留内边距与焦点环），圆角仍取 `--wui-radius-menu`。
 
 ```tsx
 export default function Demo() {
   return (
     <div className="flex w-full flex-col gap-3">
-      <web-ui-textarea full borderless placeholder="无边框输入"></web-ui-textarea>
+      <web-ui-textarea full variant="glass" placeholder="Glass（默认）"></web-ui-textarea>
+      <web-ui-textarea full variant="secondary" placeholder="Secondary 浅灰填充"></web-ui-textarea>
       <web-ui-textarea
         full
-        borderless
-        aria-label="无边框多行文本"
-        rows={4}
-        value="无边框且有值，容器由外层负责"
+        variant="ghost"
+        aria-label="Ghost 多行文本"
+        rows={3}
+        value="Ghost 无边框形态，容器由外层负责"
       ></web-ui-textarea>
     </div>
   )
@@ -236,13 +237,14 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex w-full flex-col gap-3">
-    <web-ui-textarea full borderless placeholder="无边框输入"></web-ui-textarea>
+    <web-ui-textarea full variant="glass" placeholder="Glass（默认）"></web-ui-textarea>
+    <web-ui-textarea full variant="secondary" placeholder="Secondary 浅灰填充"></web-ui-textarea>
     <web-ui-textarea
       full
-      borderless
-      aria-label="无边框多行文本"
-      :rows="4"
-      value="无边框且有值，容器由外层负责"
+      variant="ghost"
+      aria-label="Ghost 多行文本"
+      :rows="3"
+      value="Ghost 无边框形态，容器由外层负责"
     ></web-ui-textarea>
   </div>
 </template>
@@ -463,25 +465,25 @@ export default function Demo() {
 
 ### 属性
 
-| 名称               | 说明                                                             | 类型                  | 默认值  |
-| ------------------ | ---------------------------------------------------------------- | --------------------- | ------- |
-| `placeholder`      | 占位文本。                                                       | `string`              | `''`    |
-| `name`             | 表单字段名。                                                     | `string`              | `''`    |
-| `disabled`         | 禁用状态。                                                       | `boolean`             | `false` |
-| `readonly`         | 只读状态。                                                       | `boolean`             | `false` |
-| `required`         | 必填校验。                                                       | `boolean`             | `false` |
-| `full`             | 占满父容器宽度。                                                 | `boolean`             | `false` |
-| `clearable`        | 有值且未设置 `disabled` 或 `readonly` 时显示清除按钮。           | `boolean`             | `false` |
-| `aria-clear-label` | 清除按钮的无障碍名称；未设置时回退内置英文文案（`Clear`）。      | `string`              | `''`    |
-| `borderless`       | ghost 形态：移除边框、背景、背景模糊与阴影，保留内边距与焦点环。 | `boolean`             | `false` |
-| `rows`             | 显示行数，也是自动高度的起点。                                   | `number`              | `3`     |
-| `minlength`        | 最小长度校验。                                                   | `number \| undefined` | —       |
-| `maxlength`        | 最大长度校验。                                                   | `number \| undefined` | —       |
-| `autosize`         | 自动调整高度，同时强制 `resize: none`。                          | `boolean`             | `false` |
-| `max-height`       | 自动高度上限（px），0 表示不限制。                               | `number`              | `0`     |
-| `aria-label`       | 无障碍标签。                                                     | `string \| null`      | `null`  |
-| `aria-labelledby`  | 无障碍标签引用。                                                 | `string \| undefined` | —       |
-| `value`            | 输入值，也是表单提交值。                                         | `string`              | `''`    |
+| 名称               | 说明                                                                                          | 类型                                | 默认值    |
+| ------------------ | --------------------------------------------------------------------------------------------- | ----------------------------------- | --------- |
+| `placeholder`      | 占位文本。                                                                                    | `string`                            | `''`      |
+| `name`             | 表单字段名。                                                                                  | `string`                            | `''`      |
+| `disabled`         | 禁用状态。                                                                                    | `boolean`                           | `false`   |
+| `readonly`         | 只读状态。                                                                                    | `boolean`                           | `false`   |
+| `required`         | 必填校验。                                                                                    | `boolean`                           | `false`   |
+| `full`             | 占满父容器宽度。                                                                              | `boolean`                           | `false`   |
+| `clearable`        | 有值且未设置 `disabled` 或 `readonly` 时显示清除按钮。                                        | `boolean`                           | `false`   |
+| `aria-clear-label` | 清除按钮的无障碍名称；未设置时回退内置英文文案（`Clear`）。                                   | `string`                            | `''`      |
+| `variant`          | 外观变体：`glass`（玻璃）、`secondary`（浅灰填充）、`ghost`（透明无框，保留内边距与焦点环）。 | `'glass' \| 'secondary' \| 'ghost'` | `'glass'` |
+| `rows`             | 显示行数，也是自动高度的起点。                                                                | `number`                            | `3`       |
+| `minlength`        | 最小长度校验。                                                                                | `number \| undefined`               | —         |
+| `maxlength`        | 最大长度校验。                                                                                | `number \| undefined`               | —         |
+| `autosize`         | 自动调整高度，同时强制 `resize: none`。                                                       | `boolean`                           | `false`   |
+| `max-height`       | 自动高度上限（px），0 表示不限制。                                                            | `number`                            | `0`       |
+| `aria-label`       | 无障碍标签。                                                                                  | `string \| null`                    | `null`    |
+| `aria-labelledby`  | 无障碍标签引用。                                                                              | `string \| undefined`               | —         |
+| `value`            | 输入值，也是表单提交值。                                                                      | `string`                            | `''`      |
 
 ### 事件
 
@@ -533,7 +535,7 @@ export default function Demo() {
 
 ### 布局
 
-宿主是块级盒，宽度取 `--wui-textarea-width`（`200px`），`full` 时铺满父容器；最小高度取 `--wui-control-size`（`36px`），圆角取 `--wui-radius-menu`（`18px`）；`borderless` 去掉边框、背景与描边环。
+宿主是块级盒，宽度取 `--wui-textarea-width`（`200px`），`full` 时铺满父容器；最小高度取 `--wui-control-size`（`36px`），圆角取 `--wui-radius-menu`（`18px`）；`variant="secondary"` 改用浅灰实体底色，`variant="ghost"` 去掉边框、背景与描边环。
 
 未开 `autosize` 时原生 resize handle 可用。
 

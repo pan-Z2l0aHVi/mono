@@ -282,26 +282,53 @@ export default function Demo() {
 </template>
 ```
 
+### 外观变体
+
+`variant` 支持 `glass`（默认玻璃态）、`secondary`（浅灰实体填充，左右步进按钮叠加更深一档的实体底色）与 `ghost`（透明无框，保留内边距、步进按钮状态层与焦点环）。
+
+```tsx
+export default function Demo() {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <web-ui-input-number variant="glass" value={12}></web-ui-input-number>
+      <web-ui-input-number variant="secondary" value={12}></web-ui-input-number>
+      <web-ui-input-number variant="ghost" value={12}></web-ui-input-number>
+    </div>
+  )
+}
+```
+
+```vue
+<template>
+  <div class="flex flex-wrap items-center gap-3">
+    <web-ui-input-number variant="glass" :value="12"></web-ui-input-number>
+    <web-ui-input-number variant="secondary" :value="12"></web-ui-input-number>
+    <web-ui-input-number variant="ghost" :value="12"></web-ui-input-number>
+  </div>
+</template>
+```
+
 ## API
 
 ### 属性
 
-| 名称                  | 说明                                                              | 类型             | 默认值     |
-| --------------------- | ----------------------------------------------------------------- | ---------------- | ---------- |
-| `placeholder`         | 占位文本；只在编辑中清空内容时露出。                              | `string`         | `''`       |
-| `name`                | 表单字段名。                                                      | `string`         | `''`       |
-| `disabled`            | 禁用状态。                                                        | `boolean`        | `false`    |
-| `readonly`            | 只读状态；步进按钮与键盘增减都不生效。                            | `boolean`        | `false`    |
-| `required`            | 必填校验。                                                        | `boolean`        | `false`    |
-| `value`               | 当前值，也是表单提交值；越界写入会收敛到范围端点。                | `number`         | `0`        |
-| `min`                 | 最小值。                                                          | `number`         | `0`        |
-| `max`                 | 最大值。                                                          | `number`         | `Infinity` |
-| `step`                | 步进幅度；未显式设置 `precision` 时，其小数位数决定默认规整精度。 | `number`         | `1`        |
-| `precision`           | 显式设置时按该值规整；设为 `null` 或移除属性时按 `step` 推导。    | `number \| null` | `0`        |
-| `aria-label`          | 输入框的无障碍名称。                                              | `string`         | —          |
-| `aria-labelledby`     | 无障碍名称引用，用于命名原生输入框。                              | `string`         | —          |
-| `aria-decrease-label` | 减少按钮的无障碍名称；未设置时回退内置英文文案（`Decrease`）。    | `string`         | `''`       |
-| `aria-increase-label` | 增加按钮的无障碍名称；未设置时回退内置英文文案（`Increase`）。    | `string`         | `''`       |
+| 名称                  | 说明                                                                                     | 类型                                | 默认值     |
+| --------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------- | ---------- |
+| `placeholder`         | 占位文本；只在编辑中清空内容时露出。                                                     | `string`                            | `''`       |
+| `variant`             | 外观变体：`glass`（玻璃）、`secondary`（浅灰填充 + 更深步进按钮）、`ghost`（透明无框）。 | `'glass' \| 'secondary' \| 'ghost'` | `'glass'`  |
+| `name`                | 表单字段名。                                                                             | `string`                            | `''`       |
+| `disabled`            | 禁用状态。                                                                               | `boolean`                           | `false`    |
+| `readonly`            | 只读状态；步进按钮与键盘增减都不生效。                                                   | `boolean`                           | `false`    |
+| `required`            | 必填校验。                                                                               | `boolean`                           | `false`    |
+| `value`               | 当前值，也是表单提交值；越界写入会收敛到范围端点。                                       | `number`                            | `0`        |
+| `min`                 | 最小值。                                                                                 | `number`                            | `0`        |
+| `max`                 | 最大值。                                                                                 | `number`                            | `Infinity` |
+| `step`                | 步进幅度；未显式设置 `precision` 时，其小数位数决定默认规整精度。                        | `number`                            | `1`        |
+| `precision`           | 显式设置时按该值规整；设为 `null` 或移除属性时按 `step` 推导。                           | `number \| null`                    | `0`        |
+| `aria-label`          | 输入框的无障碍名称。                                                                     | `string`                            | —          |
+| `aria-labelledby`     | 无障碍名称引用，用于命名原生输入框。                                                     | `string`                            | —          |
+| `aria-decrease-label` | 减少按钮的无障碍名称；未设置时回退内置英文文案（`Decrease`）。                           | `string`                            | `''`       |
+| `aria-increase-label` | 增加按钮的无障碍名称；未设置时回退内置英文文案（`Increase`）。                           | `string`                            | `''`       |
 
 ### 事件
 

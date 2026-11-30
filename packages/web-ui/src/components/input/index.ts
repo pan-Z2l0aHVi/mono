@@ -8,6 +8,7 @@ import { ifDefined } from 'lit/directives/if-defined.js'
 
 import glass from '@/classes/glass.css?inline'
 import { jamCloseCircleF } from '@/icons'
+import { type FieldVariant, normalizeFieldVariant, syncFieldVariantAttribute } from '@/shared/field-variant'
 import {
   FormAssociated,
   defineFormAssociation,
@@ -32,7 +33,20 @@ export class WebUiInput extends FormAssociated(LitElement) {
   @property({ type: Boolean, reflect: true }) required = false
   @property({ type: Boolean, reflect: true }) clearable = false
   @property({ type: Boolean, reflect: true }) full = false
-  @property({ type: Boolean, reflect: true }) borderless = false
+  @property({ type: String, reflect: true })
+  get variant(): FieldVariant {
+    return this._variant
+  }
+  set variant(v: string) {
+    const normalized = normalizeFieldVariant(v)
+    if (this._variant !== normalized) {
+      const old = this._variant
+      this._variant = normalized
+      this.requestUpdate('variant', old)
+    }
+    syncFieldVariantAttribute(this, v, normalized)
+  }
+  private _variant: FieldVariant = 'glass'
   @property({ type: String, attribute: 'aria-label' }) override ariaLabel: string | null = null
   /** 清除按钮的无障碍名称；未设置时回退内置英文文案（见 ADR-0016）。 */
   @property({ type: String, attribute: 'aria-clear-label' }) ariaClearLabel = ''
@@ -182,7 +196,10 @@ export class WebUiInput extends FormAssociated(LitElement) {
     const showClear = this.clearable && this._value && !this._isDisabled && !this.readonly
 
     return html`
-      <div class="wui-glass wui-input-inner" @click=${this.focusInput}>
+      <div
+        class=${classMap({ 'wui-glass': this.variant === 'glass', 'wui-input-inner': true })}
+        @click=${this.focusInput}
+      >
         <slot name="prefix" class=${classMap({ empty: !this._hasPrefix })} @slotchange=${this._onSlotChange}></slot>
         <input
           id=${this._fieldId}

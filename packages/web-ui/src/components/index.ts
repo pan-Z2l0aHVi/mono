@@ -43,6 +43,7 @@ export * from '@/components/switch'
 export * from '@/components/tooltip'
 
 // 公共事件类型：供 Vue 命名 handler 等无法从上下文推导 $event 的位置显式标注。
+export type { FieldVariant } from '@/shared/field-variant'
 export type { WebUiEvent, WebUiEventName } from '@/types/utils'
 
 // 从各组件模块的 HTMLElementTagNameMap 全局声明派生全部 web-ui tag 映射。

@@ -259,21 +259,22 @@ export default function Demo() {
 </template>
 ```
 
-### Borderless
+### Variants
 
-`borderless` removes the border, background, backdrop blur, shadow, and glass ring, leaving only padding and the focus ring; the radius still comes from `--wui-radius-menu`. Use this form when an outer layer draws its own container.
+`variant` supports `glass` (default), `secondary` (soft gray fill), and `ghost` (removes border, background, backdrop blur, and shadow while keeping padding and the focus ring); the radius still comes from `--wui-radius-menu`.
 
 ```tsx
 export default function Demo() {
   return (
     <div className="flex w-full flex-col gap-3">
-      <web-ui-textarea full borderless placeholder="Borderless input"></web-ui-textarea>
+      <web-ui-textarea full variant="glass" placeholder="Glass (default)"></web-ui-textarea>
+      <web-ui-textarea full variant="secondary" placeholder="Secondary filled"></web-ui-textarea>
       <web-ui-textarea
         full
-        borderless
-        aria-label="Borderless multiline text"
-        rows={4}
-        value="Borderless with a value; the outer layer owns the container"
+        variant="ghost"
+        aria-label="Ghost multiline text"
+        rows={3}
+        value="Ghost borderless form; the outer layer owns the container"
       ></web-ui-textarea>
     </div>
   )
@@ -283,13 +284,14 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex w-full flex-col gap-3">
-    <web-ui-textarea full borderless placeholder="Borderless input"></web-ui-textarea>
+    <web-ui-textarea full variant="glass" placeholder="Glass (default)"></web-ui-textarea>
+    <web-ui-textarea full variant="secondary" placeholder="Secondary filled"></web-ui-textarea>
     <web-ui-textarea
       full
-      borderless
-      aria-label="Borderless multiline text"
-      :rows="4"
-      value="Borderless with a value; the outer layer owns the container"
+      variant="ghost"
+      aria-label="Ghost multiline text"
+      :rows="3"
+      value="Ghost borderless form; the outer layer owns the container"
     ></web-ui-textarea>
   </div>
 </template>
@@ -512,25 +514,25 @@ export default function Demo() {
 
 ### Props
 
-| Name               | Description                                                                                                     | Type                  | Default |
-| ------------------ | --------------------------------------------------------------------------------------------------------------- | --------------------- | ------- |
-| `placeholder`      | Placeholder text.                                                                                               | `string`              | `''`    |
-| `name`             | Form field name.                                                                                                | `string`              | `''`    |
-| `disabled`         | Disabled state.                                                                                                 | `boolean`             | `false` |
-| `readonly`         | Readonly state.                                                                                                 | `boolean`             | `false` |
-| `required`         | Required validation.                                                                                            | `boolean`             | `false` |
-| `full`             | Fills the parent's width.                                                                                       | `boolean`             | `false` |
-| `clearable`        | Shows the clear button when there is a value and neither `disabled` nor `readonly` is set.                      | `boolean`             | `false` |
-| `aria-clear-label` | Accessible name of the clear button; falls back to the built-in English copy (`Clear`).                         | `string`              | `''`    |
-| `borderless`       | Ghost form: removes the border, background, backdrop blur, and shadow while keeping padding and the focus ring. | `boolean`             | `false` |
-| `rows`             | Number of visible rows; also the starting point for autosize.                                                   | `number`              | `3`     |
-| `minlength`        | Minimum length validation.                                                                                      | `number \| undefined` | -       |
-| `maxlength`        | Maximum length validation.                                                                                      | `number \| undefined` | -       |
-| `autosize`         | Adjusts the height automatically and forces `resize: none`.                                                     | `boolean`             | `false` |
-| `max-height`       | Upper bound for the automatic height (px); 0 means no limit.                                                    | `number`              | `0`     |
-| `aria-label`       | Accessible label.                                                                                               | `string \| null`      | `null`  |
-| `aria-labelledby`  | Accessible label reference.                                                                                     | `string \| undefined` | -       |
-| `value`            | Input value, also the form-submitted value.                                                                     | `string`              | `''`    |
+| Name               | Description                                                                                                                           | Type                                | Default   |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | --------- |
+| `placeholder`      | Placeholder text.                                                                                                                     | `string`                            | `''`      |
+| `name`             | Form field name.                                                                                                                      | `string`                            | `''`      |
+| `disabled`         | Disabled state.                                                                                                                       | `boolean`                           | `false`   |
+| `readonly`         | Readonly state.                                                                                                                       | `boolean`                           | `false`   |
+| `required`         | Required validation.                                                                                                                  | `boolean`                           | `false`   |
+| `full`             | Fills the parent's width.                                                                                                             | `boolean`                           | `false`   |
+| `clearable`        | Shows the clear button when there is a value and neither `disabled` nor `readonly` is set.                                            | `boolean`                           | `false`   |
+| `aria-clear-label` | Accessible name of the clear button; falls back to the built-in English copy (`Clear`).                                               | `string`                            | `''`      |
+| `variant`          | Surface variant: `glass`, `secondary` (soft gray fill), or `ghost` (transparent borderless while keeping padding and the focus ring). | `'glass' \| 'secondary' \| 'ghost'` | `'glass'` |
+| `rows`             | Number of visible rows; also the starting point for autosize.                                                                         | `number`                            | `3`       |
+| `minlength`        | Minimum length validation.                                                                                                            | `number \| undefined`               | -         |
+| `maxlength`        | Maximum length validation.                                                                                                            | `number \| undefined`               | -         |
+| `autosize`         | Adjusts the height automatically and forces `resize: none`.                                                                           | `boolean`                           | `false`   |
+| `max-height`       | Upper bound for the automatic height (px); 0 means no limit.                                                                          | `number`                            | `0`       |
+| `aria-label`       | Accessible label.                                                                                                                     | `string \| null`                    | `null`    |
+| `aria-labelledby`  | Accessible label reference.                                                                                                           | `string \| undefined`               | -         |
+| `value`            | Input value, also the form-submitted value.                                                                                           | `string`                            | `''`      |
 
 ### Events
 
@@ -582,7 +584,7 @@ The visible text in the `prefix` slot does not become the control's accessible n
 
 ### Layout
 
-The host is a block box; the width comes from `--wui-textarea-width` (`200px`), and `full` fills the parent. The minimum height comes from `--wui-control-size` (`36px`) and the radius from `--wui-radius-menu` (`18px`); `borderless` removes the border, background, backdrop blur, shadow, and ring.
+The host is a block box; the width comes from `--wui-textarea-width` (`200px`), and `full` fills the parent. The minimum height comes from `--wui-control-size` (`36px`) and the radius from `--wui-radius-menu` (`18px`); `variant="secondary"` uses a soft gray filled background, and `variant="ghost"` removes the border, background, backdrop blur, shadow, and ring.
 
 When `autosize` is off, the native resize handle is available.
 

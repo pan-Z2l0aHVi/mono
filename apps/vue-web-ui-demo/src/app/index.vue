@@ -191,7 +191,7 @@ onMounted(async () => {
             <div
               :class="searchOpen ? 'flex items-center gap-2 mobile:hidden' : 'flex items-center gap-2 mobile:gap-1.5'"
             >
-              <web-ui-select variant="icon" :value="themeMotion" aria-label="全局动效" @change="updateThemeMotion">
+              <web-ui-select icon :value="themeMotion" aria-label="全局动效" @change="updateThemeMotion">
                 <web-ui-icon
                   slot="trigger"
                   :icon="
@@ -208,7 +208,7 @@ onMounted(async () => {
                 <web-ui-option value="system" label="跟随系统">跟随系统</web-ui-option>
               </web-ui-select>
               <web-ui-select
-                variant="icon"
+                icon
                 :value="themeAppearance"
                 placement="bottom"
                 aria-label="全局主题"
@@ -227,7 +227,7 @@ onMounted(async () => {
                 <web-ui-option value="system" label="跟随系统">跟随系统</web-ui-option>
               </web-ui-select>
               <web-ui-select
-                variant="icon"
+                icon
                 :value="currentLocale"
                 :disabled="localePending"
                 :aria-busy="localePending"

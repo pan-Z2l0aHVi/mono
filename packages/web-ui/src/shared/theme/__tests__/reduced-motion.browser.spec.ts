@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
+import { FIELD_VARIANTS } from '@/shared/field-variant'
+
 import { findFocusRingTransition, fixtures, focusAndSettle, mountField } from './focus-ring-fixtures'
 
 /**
@@ -24,17 +26,15 @@ const FOCUS_OVERRIDE_MS = 360
 
 describe('系统 prefers-reduced-motion 下的 focus ring transition（浏览器）', () => {
   for (const fixture of fixtures) {
-    for (const borderless of [false, true]) {
-      const variant = borderless ? 'borderless' : 'normal'
-
+    for (const variant of FIELD_VARIANTS) {
       it(`${fixture.tag} ${variant}：system 跟随系统偏好归零，显式 full 仍启动且时长取 token`, async () => {
-        const system = await mountField(fixture, { borderless, motion: 'system' })
+        const system = await mountField(fixture, { variant, motion: 'system' })
         await focusAndSettle(system.host, system.inner)
         expect(findFocusRingTransition(system.inner)).toBeUndefined()
         system.host.remove()
 
         // 对照组：显式 motion=full → theme 的媒体块只匹配 :host([motion='system'])，故仍启动
-        const full = await mountField(fixture, { borderless, motion: 'full' })
+        const full = await mountField(fixture, { variant, motion: 'full' })
         full.inner.style.setProperty('--wui-duration-focus', `${FOCUS_OVERRIDE_MS}ms`)
         await focusAndSettle(full.host, full.inner)
         const transition = findFocusRingTransition(full.inner)
