@@ -142,7 +142,7 @@ const renderNodes = computed<RenderTagNode[]>(() => {
   })
 
   const untaggedNodes = buildUntaggedNodes(
-    baseTagNodes.value,
+    tagNodes.map(n => ({ baseX: n.x, baseY: n.y, radius: n.radius })),
     unconnectedCount.value,
     untaggedDescriptors.value,
     offsets
@@ -244,7 +244,9 @@ async function loadUntaggedDescriptors(seq: number, count: number) {
       name: r.title
     }))
   } catch {
-    // 名称拉取失败时保留占位灰色节点，不阻断主图谱渲染
+    if (seq !== globalReqSeq) return
+    // 名称拉取失败时清空旧描述，回退到占位灰色节点，不展示过期资源名称
+    untaggedDescriptors.value = []
   }
 }
 
