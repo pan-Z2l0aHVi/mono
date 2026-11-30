@@ -336,7 +336,8 @@ While open, the tooltip text is written to `aria-description` on the trigger's f
 
 ### CSS Custom Properties
 
-| Name                      | Description           | Default |
-| ------------------------- | --------------------- | ------- |
-| `--wui-tooltip-max-width` | Maximum tooltip width | `240px` |
-| `--wui-tooltip-font-size` | Tooltip font size     | `13px`  |
+| Name                      | Description           | Default                           |
+| ------------------------- | --------------------- | --------------------------------- |
+| `--wui-tooltip-max-width` | Maximum tooltip width | `240px`                           |
+| `--wui-tooltip-font-size` | Tooltip font size     | `13px`                            |
+| `--wui-tooltip-color`     | Tooltip text color    | `var(--wui-color-text-secondary)` |

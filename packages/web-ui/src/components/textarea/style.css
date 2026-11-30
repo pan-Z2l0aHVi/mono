@@ -38,11 +38,7 @@
 }
 
 :host([variant='secondary']) .wui-textarea-inner {
-  background: color-mix(
-    in srgb,
-    var(--wui-color-surface-control, #eeeef3),
-    var(--wui-color-surface-control-shade, #1b1b30) var(--wui-internal-secondary-shade-weight, 6%)
-  );
+  background: var(--wui-color-surface-secondary, #eeeef4);
 }
 
 :host([variant='ghost']) .wui-textarea-inner {
@@ -76,7 +72,7 @@ textarea {
   &::placeholder {
     /* 同 input：占位文本的排版属于控件，不在这里另写一份 */
     font: inherit;
-    color: var(--wui-color-text-secondary, #6a6a70);
+    color: var(--wui-color-text-placeholder, #8e8e93);
   }
 
   &:disabled {

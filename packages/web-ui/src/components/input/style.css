@@ -40,11 +40,7 @@
 }
 
 :host([variant='secondary']) .wui-input-inner {
-  background: color-mix(
-    in srgb,
-    var(--wui-color-surface-control, #eeeef3),
-    var(--wui-color-surface-control-shade, #1b1b30) var(--wui-internal-secondary-shade-weight, 6%)
-  );
+  background: var(--wui-color-surface-secondary, #eeeef4);
 }
 
 :host([variant='ghost']) .wui-input-inner {
@@ -101,7 +97,7 @@ input {
        三引擎的 UA 样式表目前都没给 ::placeholder 设字体，所以这行是声明而不是补丁——
        契约由 shared/theme/__tests__/text-control-placeholder-typography.browser.spec.ts 守着。 */
     font: inherit;
-    color: var(--wui-color-text-secondary, #6a6a70);
+    color: var(--wui-color-text-placeholder, #8e8e93);
   }
 
   &:disabled {

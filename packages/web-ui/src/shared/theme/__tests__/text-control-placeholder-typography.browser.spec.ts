@@ -120,14 +120,14 @@ describe('文本控件占位文本排版契约（浏览器）', () => {
       theme.style.removeProperty('--wui-font-size')
     })
 
-    it(`${tag}：占位文本的颜色沿用 secondary text token`, async () => {
+    it(`${tag}：占位文本的颜色沿用 placeholder text token`, async () => {
       for (const appearance of ['light', 'dark'] as const) {
         const theme = await createTheme(appearance)
         const control = await mountIn(theme, tag)
         const native = nativeIn(control, path)
 
-        expect(placeholderColorOf(native), `${appearance} 下占位文本未消费 --wui-color-text-secondary`).toBe(
-          resolveToken(theme, '--wui-color-text-secondary')
+        expect(placeholderColorOf(native), `${appearance} 下占位文本未消费 --wui-color-text-placeholder`).toBe(
+          resolveToken(theme, '--wui-color-text-placeholder')
         )
         document.body.replaceChildren()
       }
