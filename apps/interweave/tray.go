@@ -109,14 +109,27 @@ func buildTrayMenu(
 	}
 }
 
+// trayInstance 抽象 Wails SystemTray 的菜单挂载与销毁能力，便于在单测中验证适配器生命周期幂等性。
+type trayInstance interface {
+	SetMenu(menu *application.Menu)
+	Destroy()
+}
+
+type wailsSystemTray struct {
+	tray *application.SystemTray
+}
+
+func (t wailsSystemTray) SetMenu(menu *application.Menu) { t.tray.SetMenu(menu) }
+func (t wailsSystemTray) Destroy()                       { t.tray.Destroy() }
+
 // wailsTrayAdapter 是系统托盘在 Wails 宿主的纯物化适配器。
 // 托盘是否应该存在、何时去重以及反孤儿恢复全部由 internal/shell.DesktopShell 决策；
 // 本适配器假定 Sync 在启动主协程（app.Run 前）或 Wails main queue 调用，内部不嵌套 InvokeSync。
 type wailsTrayAdapter struct {
-	app         *application.App
+	createTray  func(onClick func()) trayInstance
 	onToggleMCP func()
 
-	tray          *application.SystemTray
+	tray          trayInstance
 	menu          *application.Menu
 	lightModeItem *application.MenuItem
 	mcpItem       *application.MenuItem
@@ -124,8 +137,18 @@ type wailsTrayAdapter struct {
 }
 
 func newWailsTrayAdapter(app *application.App, onToggleMCP func()) *wailsTrayAdapter {
+	var create func(onClick func()) trayInstance
+	if app != nil {
+		create = func(onClick func()) trayInstance {
+			tray := app.SystemTray.New()
+			applyTrayIcons(tray, runtime.GOOS)
+			tray.SetTooltip("Interweave")
+			tray.OnClick(onClick)
+			return wailsSystemTray{tray: tray}
+		}
+	}
 	return &wailsTrayAdapter{
-		app:         app,
+		createTray:  create,
 		onToggleMCP: onToggleMCP,
 	}
 }
@@ -134,7 +157,7 @@ func newWailsTrayAdapter(app *application.App, onToggleMCP func()) *wailsTrayAda
 // 当托盘已存在且 Locale 未变时不做二次去重，始终执行 SetChecked + menu.Update()，
 // 确保 OS 自动翻转的 Checkbox 在操作被拒或持久化失败时能够立即纠回真实态。
 func (a *wailsTrayAdapter) Sync(state shell.TrayState, actions shell.TrayActions) {
-	if a == nil || a.app == nil {
+	if a == nil {
 		return
 	}
 	if !state.Enabled {
@@ -150,15 +173,17 @@ func (a *wailsTrayAdapter) Sync(state shell.TrayState, actions shell.TrayActions
 	}
 
 	if a.tray == nil {
-		tray := a.app.SystemTray.New()
-		applyTrayIcons(tray, runtime.GOOS)
-		tray.SetTooltip("Interweave")
-		tray.OnClick(func() {
+		if a.createTray == nil {
+			return
+		}
+		a.tray = a.createTray(func() {
 			if actions.OnShow != nil {
 				application.InvokeAsync(actions.OnShow)
 			}
 		})
-		a.tray = tray
+		if a.tray == nil {
+			return
+		}
 		a.installMenu(state, actions)
 		return
 	}
