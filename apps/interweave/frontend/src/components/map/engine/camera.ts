@@ -96,7 +96,7 @@ export function computeFlyToCamera(target: WorldPoint, currentZoom: number): Cam
   return { x: target.x, y: target.y, zoom }
 }
 
-/** 获取当前视口在世界坐标系下的 AABB（用于视锥剔除）。 */
+/** 获取当前视口在世界坐标系下的 包围盒（用于视锥剔除）。 */
 export function getViewportWorldBounds(camera: CameraState, viewport: ViewportSize, marginPx = 80): MapBounds {
   const topLeft = screenToWorld({ x: -marginPx, y: -marginPx }, camera, viewport)
   const bottomRight = screenToWorld({ x: viewport.width + marginPx, y: viewport.height + marginPx }, camera, viewport)

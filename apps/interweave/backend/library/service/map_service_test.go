@@ -31,12 +31,12 @@ func TestMapServiceGlobalLayoutBridgeAndUnconnected(t *testing.T) {
 	if emptyGlobal.TagNodes == nil || emptyGlobal.TagEdges == nil {
 		t.Fatalf("expected non-nil slices in empty GlobalMapDTO")
 	}
-	emptyUnconn, err := mapSvc.ListUnconnectedResources(ctx, 20, 0)
+	emptyUnconnected, err := mapSvc.ListUnconnectedResources(ctx, 20, 0)
 	if err != nil {
 		t.Fatalf("ListUnconnectedResources empty: %v", err)
 	}
-	if emptyUnconn.Resources == nil || emptyUnconn.Total != 0 || emptyUnconn.HasMore {
-		t.Fatalf("unexpected empty unconnected: %+v", emptyUnconn)
+	if emptyUnconnected.Resources == nil || emptyUnconnected.Total != 0 || emptyUnconnected.HasMore {
+		t.Fatalf("unexpected empty unconnected: %+v", emptyUnconnected)
 	}
 
 	// 2. 创建 3 个本地文件资源：r1(design, ui), r2(design, ui), r3(untagged)。
@@ -116,12 +116,12 @@ func TestMapServiceGlobalLayoutBridgeAndUnconnected(t *testing.T) {
 	}
 
 	// 4. 验证 ListUnconnectedResources。
-	unconn, err := mapSvc.ListUnconnectedResources(ctx, 10, 0)
+	unconnected, err := mapSvc.ListUnconnectedResources(ctx, 10, 0)
 	if err != nil {
 		t.Fatalf("ListUnconnectedResources: %v", err)
 	}
-	if unconn.Total != 1 || len(unconn.Resources) != 1 || unconn.Resources[0].ID != r3.Resource.ID {
-		t.Fatalf("unexpected unconnected result: %+v", unconn)
+	if unconnected.Total != 1 || len(unconnected.Resources) != 1 || unconnected.Resources[0].ID != r3.Resource.ID {
+		t.Fatalf("unexpected unconnected result: %+v", unconnected)
 	}
 
 	// 5. 验证 GetLocalMapPage。

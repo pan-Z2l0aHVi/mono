@@ -168,7 +168,7 @@ func (c *Cache) Compute(ctx context.Context, nodes []NodeInput, edges []EdgeInpu
 	return res, err
 }
 
-// Compute 执行确定性分量间并发 Fruchterman-Reingold + 确定性紧致打包 + 外圈孤立星环布局。
+// Compute 执行确定性分量间并发 force-directed + 确定性紧致打包 + 外圈孤立星环布局。
 // 所有坐标均为固定物理尺度的世界坐标，不做随规模变化的归一化拉伸。
 func Compute(ctx context.Context, nodes []NodeInput, edges []EdgeInput) (*Result, error) {
 	if err := ctx.Err(); err != nil {
@@ -436,7 +436,7 @@ func Compute(ctx context.Context, nodes []NodeInput, edges []EdgeInput) (*Result
 	return out, nil
 }
 
-// layoutComponentFR 在固定物理世界尺度下对单个连通分量执行确定性朴素 Fruchterman-Reingold。
+// layoutComponentFR 在固定物理世界尺度下对单个连通分量执行确定性朴素 force-directed。
 type idxEdge struct {
 	u, v   int
 	weight int

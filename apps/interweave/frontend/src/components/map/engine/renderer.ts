@@ -8,8 +8,7 @@ import type { CameraState, MapTheme, MapVisualState, RenderTagEdge, RenderTagNod
 const FOCUS_FADE_DURATION_SEC = 0.3
 const DOT_BASE_SPACING = 28
 const MAX_LABEL_PX = 126
-const LABEL_FONT =
-  '500 12px -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif'
+const LABEL_FONT = '500 12px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif'
 const BADGE_FONT = '600 11px ui-monospace, SFMono-Regular, Menlo, monospace'
 
 export interface MapRendererOptions {

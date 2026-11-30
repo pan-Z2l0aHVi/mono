@@ -66,7 +66,7 @@ function pointToSegmentDistSq(px: number, py: number, ax: number, ay: number, bx
 
 /**
  * 命中检测：节点严格优先于连线（逆绘制序扫描，最上层节点胜出）；
- * 连线先做 AABB 包围盒快筛，再用 6 段折线近似二次贝塞尔距离。
+ * 连线先做 包围盒快筛，再用 6 段折线近似二次贝塞尔距离。
  */
 export function hitTestMap(
   world: WorldPoint,

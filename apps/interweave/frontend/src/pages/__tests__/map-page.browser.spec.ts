@@ -61,7 +61,7 @@ function makeGlobalMap(): GlobalMapDTO {
     unconnected_resource_count: 2,
     total_resource_count: 6,
     bounds: { min_x: -40, max_x: 220, min_y: -40, max_y: 260 },
-    topology_hash: 'topo-1'
+    topology_hash: 'topology-1'
   } as GlobalMapDTO
 }
 
