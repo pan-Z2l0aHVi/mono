@@ -18,6 +18,7 @@ func init() {
 	application.RegisterEvent[libraryService.ResourceBatchProgressDTO](libraryService.ResourceBatchProgressEventName)
 	application.RegisterEvent[libraryService.SyncBatchEventDTO](libraryService.SyncBatchAppliedEventName)
 	application.RegisterEvent[libraryService.SyncFolderEventDTO](libraryService.SyncFolderChangedEventName)
+	application.RegisterEvent[libraryService.LibraryChangedEventDTO](libraryService.LibraryChangedEventName)
 	application.RegisterEvent[menucontract.MenuCommand](menucontract.CommandEventName)
 	application.RegisterEvent[[]menucontract.MenuItem](menucontract.TreeChangedEventName)
 	application.RegisterEvent[settings.Snapshot](settings.SettingsChangedEventName)

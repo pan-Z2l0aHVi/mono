@@ -19,18 +19,19 @@ const (
 
 	httpReadHeaderTimeout = 5 * time.Second
 	httpReadTimeout       = 10 * time.Second
-	httpWriteTimeout      = 15 * time.Second
+	httpWriteTimeout      = 35 * time.Second
 	httpIdleTimeout       = 60 * time.Second
 	httpMaxHeaderBytes    = 64 << 10 // 64 KiB
 
 	gracefulShutdownTimeout = 300 * time.Millisecond
-	activeDrainTimeout      = 1500 * time.Millisecond
+	activeDrainTimeout      = 3 * time.Second
 )
 
 // Options 配置内嵌 MCP 服务实例。
 type Options struct {
 	Version        string
 	Library        LibraryReader
+	Sync           SyncCoordinator
 	ReadSettings   SettingsReader
 	DBMaxOpenConns int
 	OnStatusChange func(Status)
@@ -42,6 +43,7 @@ type activeInstance struct {
 	listenAddr string
 	server     *http.Server
 	cancelBase context.CancelFunc
+	gate       *inFlightGate
 }
 
 type desiredState struct {
@@ -56,7 +58,7 @@ type Server struct {
 	sdkServer      *mcpSDK.Server
 	sdkHandler     http.Handler
 	sem            chan struct{}
-	activeHandlers sync.WaitGroup
+	heavySem       chan struct{}
 	onStatusChange func(Status)
 	logf           func(format string, args ...any)
 
@@ -66,6 +68,7 @@ type Server struct {
 	forceRetry        bool
 	permanentlyClosed bool
 	status            Status
+	drainingGates     map[*inFlightGate]struct{}
 
 	wake      chan struct{}
 	loopDone  chan struct{}
@@ -86,11 +89,24 @@ func NewServer(opts Options) (*Server, error) {
 		version = "dev"
 	}
 
+	maxConcurrent := computeMaxConcurrent(opts.DBMaxOpenConns)
+	heavyCap := min(2, maxConcurrent-1)
+	if heavyCap < 1 {
+		heavyCap = 1
+	}
+	heavySem := make(chan struct{}, heavyCap)
+
 	sdkSrv := mcpSDK.NewServer(&mcpSDK.Implementation{
 		Name:    "interweave",
 		Version: version,
 	}, nil)
 	registerLibraryReadTools(sdkSrv, opts.Library, logf)
+	if mutator, ok := opts.Library.(LibraryMutator); ok {
+		registerLibraryWriteTools(sdkSrv, mutator, heavySem, logf)
+	}
+	if opts.Sync != nil {
+		registerSyncTools(sdkSrv, opts.Sync, heavySem, logf)
+	}
 	registerSettingsReadTools(sdkSrv, opts.ReadSettings)
 
 	sdkHandler := mcpSDK.NewStreamableHTTPHandler(func(*http.Request) *mcpSDK.Server {
@@ -102,19 +118,19 @@ func NewServer(opts Options) (*Server, error) {
 		PropagateRequestCancellation: true,
 	})
 
-	maxConcurrent := computeMaxConcurrent(opts.DBMaxOpenConns)
-
 	s := &Server{
 		sdkServer:      sdkSrv,
 		sdkHandler:     sdkHandler,
 		sem:            make(chan struct{}, maxConcurrent),
+		heavySem:       heavySem,
 		onStatusChange: opts.OnStatusChange,
 		logf:           logf,
 		status: Status{
 			State: StateStopped,
 		},
-		wake:     make(chan struct{}, 1),
-		loopDone: make(chan struct{}),
+		drainingGates: make(map[*inFlightGate]struct{}),
+		wake:          make(chan struct{}, 1),
+		loopDone:      make(chan struct{}),
 	}
 	go s.runLoop()
 	return s, nil
@@ -165,8 +181,8 @@ func (s *Server) Retry() {
 	s.signalWake()
 }
 
-// Close 幂等且不可逆地关停 MCP 服务：永久拒绝后续 Reconcile，等待协调协程排空并退出，
-// 再有界等待全部在途 handler 结束，且终态关停期间静默抑制前端状态事件推送。
+// Close 幂等且不可逆地关停 MCP 服务：永久拒绝后续 Reconcile，等待协调协程释放端口并退出，
+// 再有界等待（最多 3s）最后活跃实例的在途 handler 结束，且终态关停期间静默抑制前端状态事件推送。
 func (s *Server) Close() {
 	s.closeOnce.Do(func() {
 		s.mu.Lock()
@@ -175,9 +191,21 @@ func (s *Server) Close() {
 		s.signalWake()
 		<-s.loopDone
 
+		s.mu.Lock()
+		gates := make([]*inFlightGate, 0, len(s.drainingGates))
+		for g := range s.drainingGates {
+			gates = append(gates, g)
+		}
+		s.mu.Unlock()
+		if len(gates) == 0 {
+			return
+		}
+
 		drained := make(chan struct{})
 		go func() {
-			s.activeHandlers.Wait()
+			for _, g := range gates {
+				g.wait()
+			}
 			close(drained)
 		}()
 		timer := time.NewTimer(activeDrainTimeout)
@@ -314,7 +342,7 @@ func (s *Server) reconcileStep(active *activeInstance, target desiredState, forc
 		return nil
 	}
 
-	// 新监听已就绪，优雅排空旧实例
+	// 新监听已就绪，立即释放旧监听并在后台排空旧实例残留请求（每实例独立 WaitGroup，互不干扰）
 	if active != nil {
 		s.stopInstance(active)
 	}
@@ -335,11 +363,12 @@ func (s *Server) startInstance(port int) (*activeInstance, error) {
 	}
 
 	baseCtx, cancelBase := context.WithCancel(context.Background())
+	gate := &inFlightGate{}
 	handler := buildHTTPHandler(s.sdkHandler, middlewareConfig{
-		expectedPort:   port,
-		sem:            s.sem,
-		activeHandlers: &s.activeHandlers,
-		logf:           s.logf,
+		expectedPort: port,
+		sem:          s.sem,
+		gate:         gate,
+		logf:         s.logf,
 	})
 	httpSrv := &http.Server{
 		Handler:           handler,
@@ -364,21 +393,33 @@ func (s *Server) startInstance(port int) (*activeInstance, error) {
 		listenAddr: ln.Addr().String(),
 		server:     httpSrv,
 		cancelBase: cancelBase,
+		gate:       gate,
 	}, nil
 }
 
-// stopInstance 严格按 ADR-0027 §1 顺序关停：
-// 先 300ms Shutdown 拒收新连接并等待短请求自然完成 → 超时后再取消 BaseContext 并 Close 强断。
+// stopInstance 先取消实例 BaseContext 通知所有在途长耗时 Tool 退出，再执行短 Shutdown，
+// 超时后立即 Close 释放监听端口，保证开关切换与端口热切换不卡死。
 func (s *Server) stopInstance(inst *activeInstance) {
+	inst.gate.markClosing()
+	s.mu.Lock()
+	s.drainingGates[inst.gate] = struct{}{}
+	s.mu.Unlock()
+
+	inst.cancelBase()
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), gracefulShutdownTimeout)
 	err := inst.server.Shutdown(shutdownCtx)
 	cancel()
 	if err != nil {
-		inst.cancelBase()
 		_ = inst.server.Close()
-		return
 	}
-	inst.cancelBase()
+
+	// 后台回收已排空的旧实例 gate，避免热切端口多次后 map 残留；Close() 会统一等待全部未排空 gate。
+	go func(g *inFlightGate) {
+		g.wait()
+		s.mu.Lock()
+		delete(s.drainingGates, g)
+		s.mu.Unlock()
+	}(inst.gate)
 }
 
 func (s *Server) publishStatusIfChanged(next Status, notify bool) {

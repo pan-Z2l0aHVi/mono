@@ -27,8 +27,8 @@ Interweave 是本地优先的桌面资源库应用（Wails v3.1.0 + Go 1.26）�
   - 对外暴露非阻塞 `Reconcile(enabled bool, port int)` 与显式 `Retry()`；`settingsService.OnChange` 仅做非阻塞目标态投递，绝不在 `settings.Service` 锁内或 Wails 主线程同步等待 HTTP `Shutdown`。
   - 协调器以「期望态 vs 当前实际生效态」做幂等 diff：修改语言、主题等无关设置直接 no-op；端口冲突进入错误态后，用户释放外部端口可通过显式重试或重新切换开关恢复。
   - **端口热切换（listen-before-stop）**：运行态改端口时，先 `net.Listen("tcp", "127.0.0.1:<nextPort>")`。绑定成功后再对旧实例执行有界排空（300ms `Shutdown` → 超时则取消旧实例 `BaseContext` 并 `Close()`）；绑定失败则保持旧监听继续服务不中断，并在运行态中如实上报 `ListenAddr`（旧地址）、`DesiredPort`（新端口）与 `LastError`。冷启动端口冲突仅置 `error` 态并记日志，不阻断 GUI 或托盘启动。
-  - 每个 `http.Server` 实例通过构造期不可变闭包绑定自身的 `expectedPort`（防热切换窗口内 `Host` 校验竞态），所有新旧实例共用同一个 `activeHandlers` `WaitGroup` 追踪在途请求。
-- **不可逆终态关停**：在 `app.OnShutdown` 中排在 `rt.Close()` 之前调用 `mcpServer.Close()`。`Close()` 向协调协程发送不可逆终态信号（置 `permanentlyClosed` 拒绝后续 `Reconcile`/`Retry` 并静默抑制关停期前端状态事件推送），由协调协程依次执行：**300ms `Shutdown` 拒收新连并排空短请求 → 超时后取消 `BaseContext` 并 `Close()` 强断长请求 → 有界等待（1.5s）`activeHandlers` 退出**。多步查询与图谱遍历循环须检查 `ctx.Err()` 及时响应取消；极端情况下 1.5s 兜底超时后触达已关闭 `*sql.DB` 时，仅返回错误并记日志，不得 panic。
+  - 每个 `http.Server` 实例通过构造期不可变闭包绑定自身的 `expectedPort`（防热切换窗口内 `Host` 校验竞态），所有新旧实例共用同一个 `activeHandlers` `WaitGroup` 追踪在途请求（已由 §6 修订为每实例独立 `inFlightGate` 门控与多实例统一排空）。
+- **不可逆终态关停**：在 `app.OnShutdown` 中排在 `rt.Close()` 之前调用 `mcpServer.Close()`。`Close()` 向协调协程发送不可逆终态信号（置 `permanentlyClosed` 拒绝后续 `Reconcile`/`Retry` 并静默抑制关停期前端状态事件推送），由协调协程依次执行：**300ms `Shutdown` 拒收新连并排空短请求 → 超时后取消 `BaseContext` 并 `Close()` 强断长请求 → 有界等待（1.5s）`activeHandlers` 退出**（已由 §6 修订为先门控拒新并取消 `BaseContext`、300ms `Shutdown`/`Close()` 释放端口、3s 有界排空）。多步查询与图谱遍历循环须检查 `ctx.Err()` 及时响应取消；极端情况下 1.5s 兜底超时后触达已关闭 `*sql.DB` 时，仅返回错误并记日志，不得 panic。
 
 ### 2. 配置与运行态解耦（严守 ADR-0008 Allowlist）
 
@@ -58,7 +58,7 @@ Interweave 是本地优先的桌面资源库应用（Wails v3.1.0 + Go 1.26）�
      - 上述拒绝响应统一附带 `X-Content-Type-Options: nosniff` 且返回纯文本，不输出 HTML。
      - 首版不设 Bearer Token；鉴权中间件可在二期开放写入/OS 能力时零破坏插入此层。
   4. **并发限流**：进程内并发信号量上限设为 `min(4, max(2, MaxOpenConns/2))`（为桌面 GUI 与写路径保留至少一半 SQLite 连接余量），超限立即返回 HTTP `429 Too Many Requests`。
-  5. **请求体与连接超时**：`http.Server` 配置 `ReadHeaderTimeout: 5s`、`ReadTimeout: 10s`、`WriteTimeout: 15s`、`IdleTimeout: 60s`、`MaxHeaderBytes: 64 KiB`；请求体套 `http.MaxBytesReader`（1 MiB）。
+  5. **请求体与连接超时**：`http.Server` 配置 `ReadHeaderTimeout: 5s`、`ReadTimeout: 10s`、`WriteTimeout: 15s`（已由 §6 放宽至 `35s` 以适配 30s 长耗时 Tool）、`IdleTimeout: 60s`、`MaxHeaderBytes: 64 KiB`；请求体套 `http.MaxBytesReader`（1 MiB）。
   6. **在途计数与 Tool 硬超时**：进入 handler 前计入 `activeHandlers`，每个 Tool 调用派生 `context.WithTimeout(ctx, 10*time.Second)` 并全程透传至 `core.Library` 与 SQLite `QueryContext`。
 - **错误映射契约**：
   - HTTP 层限流走 HTTP `429`，协议/Schema 错误走 JSON-RPC 错误；
@@ -75,15 +75,15 @@ Interweave 是本地优先的桌面资源库应用（Wails v3.1.0 + Go 1.26）�
   - `GetGlobalMap` / `GetLocalMap` 支持下推有界截断选项（节点按关联资源数降序 + `tagID` 升序，边按权重降序 + 端点 ID 升序；先裁节点再过滤边，**保证零悬空边**）。
 - **首版 7 个只读 Tool**（严格只读元数据与图谱，**不代读外部文件或网页正文**；按域注册函数 `registerLibraryReadTools` / `registerSettingsReadTools` 组织，不提前引入空壳框架）：
 
-| Tool 名称                  | 底层依赖                           | 载荷边界与契约要点                                                                                                                                                            |
-| :------------------------- | :--------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `library_search_resources` | `core.SearchResources`             | 返回精简摘要 DTO（`id`、`title`、`notePreview` 截断、`sourceCount`、`preferredSourceType`、`preferredLocation`、`available`、`tags`、`updatedAt`）+ `total`；`limit` 上限 100 |
-| `library_get_resource`     | `core.GetResource`                 | 返回完整资源详情 DTO（含全部 Sources 与标签）；`note` 上限 32 KiB 并附 `noteTruncated: bool`；URL 若含 `userinfo`（`user:pass@`）予以剥离脱敏                                 |
-| `library_find_by_location` | `core.FindResourceLocationMatches` | 精确匹配（复用 `core` 既有跨平台路径/URL 规范化），返回上限 100（适配 v1 不做全局 Source 去重）                                                                               |
-| `library_list_tags`        | `core.ListTags`                    | 列出语义标签及关联数量，支持前缀过滤与分页，上限 100                                                                                                                          |
-| `library_get_global_map`   | `core.GetGlobalMap`                | 强制 `maxNodes`（默认 200 / 上限 500）、`maxEdges`（默认 500 / 上限 2000），返回 `truncated: bool`，保证零悬空边                                                              |
-| `library_get_local_map`    | `core.GetLocalMap`                 | 同上节点/边上限 + 关联资源摘要 `maxResources`（默认 50 / 上限 100），返回 `truncated: bool`，保证零悬空边                                                                     |
-| `settings_get`             | `main.go` 注入窄只读闭包           | 强制显式白名单 DTO 投影，仅暴露 `locale`、`appearance`、`accent`、`reducedMotion`、`zoom` 五个非敏感 UI 偏好字段                                                              |
+| Tool 名称                            | 底层依赖                           | 载荷边界与契约要点                                                                                                                                                            |
+| :----------------------------------- | :--------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `library_search_resources`           | `core.SearchResources`             | 返回精简摘要 DTO（`id`、`title`、`notePreview` 截断、`sourceCount`、`preferredSourceType`、`preferredLocation`、`available`、`tags`、`updatedAt`）+ `total`；`limit` 上限 100 |
+| `library_get_resource`               | `core.GetResource`                 | 返回完整资源详情 DTO（含全部 Sources 与标签）；`note` 上限 32 KiB 并附 `noteTruncated: bool`；URL 若含 `userinfo`（`user:pass@`）予以剥离脱敏                                 |
+| `library_find_resources_by_location` | `core.FindResourceLocationMatches` | 精确匹配（复用 `core` 既有跨平台路径/URL 规范化），返回上限 100（适配 v1 不做全局 Source 去重）                                                                               |
+| `library_list_tags`                  | `core.ListTags`                    | 列出语义标签及关联数量，支持前缀过滤与分页，上限 100                                                                                                                          |
+| `library_get_global_map`             | `core.GetGlobalMap`                | 强制 `maxNodes`（默认 200 / 上限 500）、`maxEdges`（默认 500 / 上限 2000），返回 `truncated: bool`，保证零悬空边                                                              |
+| `library_get_local_map`              | `core.GetLocalMap`                 | 同上节点/边上限 + 关联资源摘要 `maxResources`（默认 50 / 上限 100），返回 `truncated: bool`，保证零悬空边                                                                     |
+| `settings_get`                       | `main.go` 注入窄只读闭包           | 强制显式白名单 DTO 投影，仅暴露 `locale`、`appearance`、`accent`、`reducedMotion`、`zoom` 五个非敏感 UI 偏好字段                                                              |
 
 ### 5. 面向全能力 Agent 操作的二期演进约定
 
@@ -91,6 +91,23 @@ Interweave 是本地优先的桌面资源库应用（Wails v3.1.0 + Go 1.26）�
 - **OS 能力解耦**：未来接入 `native` OS 动作（打开外部目标、在文件管理器定位、设为壁纸等）时，`backend/mcp` 仅依赖无 Wails/无 GUI 前提的窄接口（由 `main.go` 注入）。
 - **无状态模式下的权限边界**：因 `Stateless: true` 不推送 `tools/list_changed`，二期权限开关（如只读/可写模式）必须在 Tool handler 执行期做服务端强校验拒绝（返回 `permission_denied`），不得依赖隐藏 Tool 作为安全边界；开放写库或 OS 能力时同步重新评估引入 Bearer Token 鉴权。
 - **`stdio` 桥接**：首版不在 `main()` 留空分支；未来若确有纯 `stdio` 客户端需求，结合 Windows `-H windowsgui` 无标准流句柄与单实例锁约束，按需评估独立轻量 HTTP 代理二进制或绕开单实例锁的前置子命令。
+
+### 6. 全能力迭代演进（PR1 已落地 + PR2 规划，2026-11-30 修订）
+
+为让本机 Agent 能够完整、安全地操作 Interweave 除「找回资源」、系统剪贴板与纯 GUI 内部管道外的全部核心能力，在保持 **0 Token + 单一 `mcpEnabled` 总开关** 与 **ADR-0008 零 Wails 依赖** 硬约束下，补齐以下架构与工具面约定：
+
+- **显式四元组 `ToolAnnotations` 与风险同质拆分**：不引入 `dryRun`/`confirm: true` 护栏参数，所有 Tool 均显式声明 `readOnlyHint`、`destructiveHint`、`idempotentHint`、`openWorldHint` 四元组（不依赖客户端默认值），并按破坏性与幂等性拆分多动作工具，总计 **32 个 Tool**（已有 7 + PR1 新增 20 + PR2 新增 5）：
+  - **PR1 已落地（27 个 Tool）**：
+    - 资源（7）：`library_search_resources`、`library_get_resource`、`library_find_resources_by_location`（原 `library_find_by_location` 收口更名）、`library_create_resource`、`library_batch_create_resources`（目录展开 `limit+1` 即 101 早停截断、去重前 100 条上限、单条失败返回 `IsError: false` 与 `{created, skipped, failed}`）、`library_update_resource`（单事务原子更新、指针区分省略/`null` 与清空、全量 `tags` 与增量 `addTags`/`removeTags` 互斥且按标签名对称）、`library_delete_resource`。
+    - 来源（5）：`library_add_source`、`library_replace_source`、`library_set_preferred_source`、`library_remove_source`（禁删最后来源，删首选自动提升首个并返回最新 `ResourceDetailDTO`）、`library_refresh_source`（按类型自动分发本地刷新或 SSRF 安全 URL 探测）。
+    - 标签与图谱（4）：`library_list_tags`、`library_suggest_tags`、`library_get_global_map`、`library_get_local_map`。
+    - 同步文件夹（10，全部经零 Wails `library.SyncCoordinator` 调用）：`sync_list_folders`、`sync_prescan_folder`、`sync_add_folder`、`sync_set_folder_enabled`、`sync_retry_folder`、`sync_remove_folder`（`removeUnedited` 默认 `false`）、`sync_add_exclusion`、`sync_remove_exclusion`、`sync_clear_deleted_file_exclusions`、`sync_confirm_folder_mass_delete`（强制校验 `recoveryGeneration`）。
+    - 设置只读（1）：`settings_get`。
+  - **PR2 规划（+5 Tool，扩展 `settings_get` 至 6 项）**：`settings_update`（前置拦截 `mcpEnabled`/`mcpPort` 返回 `constraint_violation`，保序广播全 6 项）、`os_open_resource`、`os_reveal_resource`、`os_set_wallpaper`、`os_get_default_app`（严格按库内 `resourceId` + 可选 `sourceId` 解析，两段式路径校验 + 被动安全扩展名白名单）。
+- **四阶段写管线与实时同步**：锁外 I/O（MCP URL 探测走 8s 共享 SSRF 安全 `remote.NewSSRFSafeFetcher`，`Proxy: nil`，`DialContext` 经 `netip.Addr.Unmap()` 拦截环回/私网/链路本地/未指定/CGNAT/NAT64/6to4/Teredo/保留段并直连已校验字面量 IP）→ `writeMu` 事务与二次校验（去重冲突返回 `conflict` + `existingResourceId`，刷新漂移返回 `conflict`）→ `tx.Commit()` + `resyncIndex()` → 释放 `writeMu` 后非阻塞发射 `library:changed`（`scope` + `resource_ids` + `origin`），前端 `createLibraryChangeConsumer` 忽略 `origin === "gui"` 并对外部变更做防抖并集合并刷新。
+- **同步目录防护与无死锁顺序**：`core.Library` 通过 `SetInternalProtectedDirs` 对应用内部数据/数据库/缩略图/壁纸缓存目录实施双向包含拒绝；`SyncCoordinator` 与 `SyncService` 在停用/移除同步目录前先停止并排空对应 `syncwatch` worker 再落库。
+- **分级并发与独立生命周期排空**：在非阻塞全局信号量 `sem`（`[2,4]`）内叠加非阻塞重型子信号量 `heavySem`（`min(2, maxConcurrent-1)`）覆盖批量创建、目录预扫与来源刷新；长耗时 Tool 超时 30s，HTTP `WriteTimeout` 放宽至 35s；每个监听实例持有独立 `inFlightGate`（`closing` 门控 + `WaitGroup`）与 `BaseContext`，停机先置 `closing` 拒收新进入、再取消 `BaseContext` 并 `Shutdown(300ms)`/`Close()` 立即释放端口，`Close()` 统一等待全部未排空实例最多 3s。
+- **统一错误信封**：所有业务错误走 `CallToolResult{IsError: true}` + JSON `{code, message, details?}`，PR1 扩展错误码覆盖 `conflict`、`constraint_violation`、`limit_exceeded`；PR2 进一步扩展 `unsupported_source_kind`、`os_action_failed`。
 
 ## 后果
 

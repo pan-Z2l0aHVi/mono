@@ -22,6 +22,7 @@ export {
     FilePreviewDTO,
     GlobalMapDTO,
     ImportExpansionDTO,
+    LibraryChangedEventDTO,
     LocalMapDTO,
     MapBoundsDTO,
     RecoveryCandidateDTO,

@@ -295,10 +295,11 @@ func run() error {
 	// 批量进度的事件出口按「当前窗口」解析；窗口控制器在 app.Run 前才创建，用原子指针晚绑定。
 	var windowController atomic.Pointer[mainWindowController]
 
-	// 内嵌本机只读 MCP 服务（ADR-0027）：不注册 Wails Service，仅通过 settings 窄闭包暴露运行态与重试。
+	// 内嵌本机 MCP 服务（ADR-0027）：不注册 Wails Service，仅通过 settings 窄闭包暴露运行态与重试。
 	mcpServer, mcpErr := interweaveMCP.NewServer(interweaveMCP.Options{
 		Version:        version,
 		Library:        coreLib,
+		Sync:           rt.SyncCoordinator(),
 		DBMaxOpenConns: rt.DBMaxOpenConns(),
 		ReadSettings: func() interweaveMCP.SettingsSnapshot {
 			cur := settingsService.CurrentSettings()
@@ -340,7 +341,7 @@ func run() error {
 	sourceService := libraryService.NewSourceService(coreLib, mediaURLs, libraryService.WithLocaleProvider(settingsService.ResolvedLocale))
 	tagService := libraryService.NewTagService(coreLib, mediaURLs)
 	mapService := libraryService.NewMapService(coreLib, mediaURLs)
-	syncService := libraryService.NewSyncService(coreLib, rt.SyncManager(), libraryService.WithLocaleProvider(settingsService.ResolvedLocale))
+	syncService := libraryService.NewSyncService(rt.SyncCoordinator(), libraryService.WithLocaleProvider(settingsService.ResolvedLocale))
 	osService := nativeService.NewOSService(
 		nativeService.WithStreamFetcher(fetcher.GetStream),
 		nativeService.WithWallpaperCacheDir(filepath.Join(dir, "cache", "wallpapers")),
@@ -607,6 +608,19 @@ func run() error {
 			libraryService.SourceAvailabilityEventName,
 			libraryService.NewSourceAvailabilityEventDTO(change),
 		)
+	})
+	rt.SetLibraryChangedHandler(func(ev coreLibrary.LibraryChangeEvent) {
+		if controller := windowController.Load(); controller != nil {
+			ids := ev.ResourceIDs
+			if ids == nil {
+				ids = []string{}
+			}
+			emitToCurrentWindow(controller, libraryService.LibraryChangedEventName, libraryService.LibraryChangedEventDTO{
+				Scope:       string(ev.Scope),
+				ResourceIDs: ids,
+				Origin:      string(ev.Origin),
+			})
+		}
 	})
 	rt.SetSyncEventHandlers(
 		func(ev coreLibrary.SyncBatchEvent) {

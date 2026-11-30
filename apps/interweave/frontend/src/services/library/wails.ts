@@ -5,6 +5,7 @@ import {
   LibraryPreviewsRevoked,
   LibraryResourceBatchProgress,
   LibrarySourceAvailabilityChanged,
+  LibraryChanged,
   LibrarySyncBatchApplied,
   LibrarySyncFolderChanged,
   LibraryUrlsDropped
@@ -28,6 +29,7 @@ import {
   isPreviewRevokedEvent,
   isResourceBatchProgressEvent,
   isSourceAvailabilityEvent,
+  isLibraryChangedEvent,
   isSyncBatchEvent,
   isSyncFolderEvent,
   requireFilePreviewDTO,
@@ -37,6 +39,7 @@ import {
   type LibraryRuntime,
   type ResourceBatchProgressDTO,
   type SourceAvailabilityEventDTO,
+  type LibraryChangedEventDTO,
   type SyncBatchEventDTO,
   type SyncFolderEventDTO
 } from './types'
@@ -207,6 +210,12 @@ class WailsLibraryRuntime implements LibraryRuntime {
       if (!this.isAvailable) return () => {}
       return Events.On(LibrarySyncBatchApplied, event => {
         if (isSyncBatchEvent(event.data)) listener(event.data)
+      })
+    },
+    onLibraryChanged: (listener: (event: LibraryChangedEventDTO) => void) => {
+      if (!this.isAvailable) return () => {}
+      return Events.On(LibraryChanged, event => {
+        if (isLibraryChangedEvent(event.data)) listener(event.data)
       })
     },
     onSyncFolderChanged: (listener: (event: SyncFolderEventDTO) => void) => {

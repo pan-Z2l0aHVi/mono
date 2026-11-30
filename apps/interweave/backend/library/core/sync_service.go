@@ -254,6 +254,9 @@ func (s *Library) PrescanSyncFolder(ctx context.Context, rawPath string, exclusi
 	if err != nil {
 		return SyncPrescanResult{}, err
 	}
+	if len(s.protectedDirs) > 0 && IsNestedOrDuplicateRoot(resolvedRoot, s.protectedDirs) {
+		return SyncPrescanResult{}, ErrSyncRootOverlapsInternalDir
+	}
 	existingFolders, err := s.sync.ListFolders(ctx, s.db.SqlDB())
 	if err != nil {
 		return SyncPrescanResult{}, err
@@ -370,6 +373,9 @@ func (s *Library) AddSyncFolder(ctx context.Context, input AddSyncFolderInput) (
 	resolvedRoot, err := ResolveSyncRootPath(input.RootPath)
 	if err != nil {
 		return SyncFolderView{}, err
+	}
+	if len(s.protectedDirs) > 0 && IsNestedOrDuplicateRoot(resolvedRoot, s.protectedDirs) {
+		return SyncFolderView{}, ErrSyncRootOverlapsInternalDir
 	}
 
 	now := time.Now().UnixMilli()

@@ -173,12 +173,12 @@ func TestEndToEndMCPToolsAndSecurityMiddleware(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListTools: %v", err)
 	}
-	if len(toolsRes.Tools) != 7 {
-		t.Fatalf("expected 7 read-only tools, got %d", len(toolsRes.Tools))
+	if len(toolsRes.Tools) != 17 {
+		t.Fatalf("expected 17 library+settings tools (sync omitted), got %d", len(toolsRes.Tools))
 	}
 	for _, tool := range toolsRes.Tools {
-		if tool.Annotations == nil || !tool.Annotations.ReadOnlyHint {
-			t.Fatalf("tool %s must have ReadOnlyHint=true", tool.Name)
+		if tool.Annotations == nil || tool.Annotations.DestructiveHint == nil || tool.Annotations.OpenWorldHint == nil {
+			t.Fatalf("tool %s must explicitly set 4-tuple Annotations", tool.Name)
 		}
 	}
 
@@ -229,7 +229,7 @@ func TestEndToEndMCPToolsAndSecurityMiddleware(t *testing.T) {
 
 	// 2d. library_find_by_location
 	findRes, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
-		Name:      "library_find_by_location",
+		Name:      "library_find_resources_by_location",
 		Arguments: map[string]any{"sourceType": "file", "location": f1},
 	})
 	if err != nil || findRes.IsError {

@@ -54,7 +54,7 @@ func ResolveSyncRootPath(raw string) (string, error) {
 	return resolved, nil
 }
 
-// ResolvePathForSyncComparison 尽可能解析顶层符号链接，失败时回退到 Clean 路径。
+// ResolvePathForSyncComparison 尽可能解析顶层符号链接，失败时向上查找最近已存在祖先目录再拼接尾部路径。
 func ResolvePathForSyncComparison(raw string) string {
 	clean := filepath.Clean(strings.TrimSpace(raw))
 	if clean == "" || clean == "." {
@@ -63,15 +63,25 @@ func ResolvePathForSyncComparison(raw string) string {
 	if resolved, err := filepath.EvalSymlinks(clean); err == nil {
 		return filepath.Clean(resolved)
 	}
-	// 文件可能已删除，尝试解析其父目录符号链接（如 macOS /tmp -> /private/tmp）。
-	dir := filepath.Dir(clean)
-	base := filepath.Base(clean)
-	if dir != clean {
-		if resolvedDir, err := filepath.EvalSymlinks(dir); err == nil {
-			return filepath.Clean(filepath.Join(resolvedDir, base))
+	// 目标或多级父目录可能尚未创建/已删除，向上循环找到最近已存在祖先目录解析符号链接（如 macOS /tmp -> /private/tmp）。
+	var tail []string
+	cur := clean
+	for {
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			return clean
+		}
+		tail = append(tail, filepath.Base(cur))
+		cur = parent
+		if resolvedDir, err := filepath.EvalSymlinks(cur); err == nil {
+			parts := make([]string, 0, len(tail)+1)
+			parts = append(parts, resolvedDir)
+			for i := len(tail) - 1; i >= 0; i-- {
+				parts = append(parts, tail[i])
+			}
+			return filepath.Clean(filepath.Join(parts...))
 		}
 	}
-	return clean
 }
 
 func isFilesystemRoot(cleanPath string) bool {

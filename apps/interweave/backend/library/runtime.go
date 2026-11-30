@@ -7,6 +7,7 @@ import (
 	"log"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/core"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/media"
@@ -175,16 +176,17 @@ type RuntimeOptions struct {
 // 关停排空序严格遵循 v4 规范：
 // localServer → media/thumbs → watcher & syncManager → hashBackfill → core.ShutdownRecoveryScans() → db.Close()。
 type Runtime struct {
-	db          *storage.DB
-	core        *core.Library
-	previews    *media.PendingPreviewRegistry
-	gate        *watch.AvailabilityGate
-	watcher     *watch.Watcher
-	syncManager *syncwatch.Manager
-	thumbs      *media.ThumbnailStore
-	media       *media.Handler
-	localServer *media.LocalServer
-	urlBuilder  media.URLBuilder
+	db              *storage.DB
+	core            *core.Library
+	previews        *media.PendingPreviewRegistry
+	gate            *watch.AvailabilityGate
+	watcher         *watch.Watcher
+	syncManager     *syncwatch.Manager
+	syncCoordinator *SyncCoordinator
+	thumbs          *media.ThumbnailStore
+	media           *media.Handler
+	localServer     *media.LocalServer
+	urlBuilder      media.URLBuilder
 
 	stateMu   sync.Mutex
 	started   bool
@@ -221,6 +223,15 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 	}
 
 	coreLib := core.NewLibrary(db, fetcher)
+	protectedDirs := []string{filepath.Dir(dbPath)}
+	if opts.DataDir != "" {
+		protectedDirs = append(protectedDirs, opts.DataDir, filepath.Join(opts.DataDir, "cache", "wallpapers"))
+	}
+	if thumbDir != "" {
+		protectedDirs = append(protectedDirs, thumbDir)
+	}
+	coreLib.SetInternalProtectedDirs(protectedDirs)
+	coreLib.SetSafeFetcher(remote.NewSSRFSafeFetcher(8 * time.Second))
 	previews := media.NewPendingPreviewRegistry()
 
 	// gate 恒存在：所有可用性写入统一经 AvailabilityGate。
@@ -273,16 +284,17 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 	coreLib.SetPendingPreviews(pendingPreviewAdapter{registry: previews, urls: urlBuilder})
 
 	return &Runtime{
-		db:          db,
-		core:        coreLib,
-		previews:    previews,
-		gate:        gate,
-		watcher:     watcher,
-		syncManager: syncManager,
-		thumbs:      thumbs,
-		media:       mediaHandler,
-		localServer: localServer,
-		urlBuilder:  urlBuilder,
+		db:              db,
+		core:            coreLib,
+		previews:        previews,
+		gate:            gate,
+		watcher:         watcher,
+		syncManager:     syncManager,
+		syncCoordinator: NewSyncCoordinator(coreLib, syncManager),
+		thumbs:          thumbs,
+		media:           mediaHandler,
+		localServer:     localServer,
+		urlBuilder:      urlBuilder,
 	}, nil
 }
 
@@ -309,6 +321,11 @@ func (r *Runtime) SetPreviewEvictHandler(handler func(token string)) {
 // SetAvailabilityEmitter 晚绑定文件可用性翻转事件出口，须在 Start 之前调用。
 func (r *Runtime) SetAvailabilityEmitter(emit watch.Emitter) {
 	r.gate.SetEmitter(emit)
+}
+
+// SetLibraryChangedHandler 晚绑定资源/来源/标签写事务提交后的粗粒度变更事件出口。
+func (r *Runtime) SetLibraryChangedHandler(fn func(core.LibraryChangeEvent)) {
+	r.core.SetLibraryChangedHandler(fn)
 }
 
 // SetSyncEventHandlers 晚绑定同步批量变更与目录状态事件出口，须在 Start 之前调用。

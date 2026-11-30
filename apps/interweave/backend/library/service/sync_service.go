@@ -5,25 +5,23 @@ import (
 	"errors"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/i18n"
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/core"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
-	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/syncwatch"
 )
 
-// SyncService 作为 Wails 外观呈现本地文件夹自动同步能力，领域规则与实时监听分别由 core 与 syncwatch 承载。
+// SyncService 作为 Wails 外观呈现本地文件夹自动同步能力，所有编排统一委托给零 Wails 依赖的 SyncCoordinator。
 type SyncService struct {
-	core    *core.Library
-	manager *syncwatch.Manager
-	locale  func() i18n.Locale
+	coord  *library.SyncCoordinator
+	locale func() i18n.Locale
 }
 
-// NewSyncService 构造同步文件夹外观服务；manager 可为 nil（纯单元测试场景）。
-func NewSyncService(c *core.Library, manager *syncwatch.Manager, options ...ServiceOption) *SyncService {
+// NewSyncService 构造同步文件夹外观服务，委托给定 SyncCoordinator 保证 GUI 与 MCP 行为与串行化锁一致。
+func NewSyncService(coord *library.SyncCoordinator, options ...ServiceOption) *SyncService {
 	cfg := resolveServiceConfig(options...)
 	return &SyncService{
-		core:    c,
-		manager: manager,
-		locale:  cfg.locale,
+		coord:  coord,
+		locale: cfg.locale,
 	}
 }
 
@@ -60,6 +58,11 @@ func (s *SyncService) mapError(err error) error {
 			return errors.New("This folder overlaps with an existing sync folder")
 		}
 		return errors.New("该目录与已有同步文件夹存在重复或嵌套包含关系")
+	case errors.Is(err, core.ErrSyncRootOverlapsInternalDir):
+		if en {
+			return errors.New("Cannot sync a folder that overlaps with Interweave internal data directory")
+		}
+		return errors.New("不能将与 Interweave 内部数据目录重叠的文件夹设为同步文件夹")
 	case errors.Is(err, core.ErrSyncExclusionOutsideRoot):
 		if en {
 			return errors.New("Please choose a subdirectory inside this sync folder")
@@ -82,7 +85,7 @@ func (s *SyncService) mapError(err error) error {
 
 // ListSyncFolders 返回全部已配置的同步文件夹、状态与排除规则。
 func (s *SyncService) ListSyncFolders(ctx context.Context) ([]SyncFolderDTO, error) {
-	views, err := s.core.ListSyncFolders(ctx)
+	views, err := s.coord.ListSyncFolders(ctx)
 	if err != nil {
 		return nil, s.mapError(err)
 	}
@@ -102,7 +105,7 @@ func (s *SyncService) PrescanSyncFolder(
 			Pattern: ex.Pattern,
 		})
 	}
-	res, err := s.core.PrescanSyncFolder(ctx, rawPath, models)
+	res, err := s.coord.PrescanSyncFolder(ctx, rawPath, models)
 	if err != nil {
 		return SyncPrescanResultDTO{}, s.mapError(err)
 	}
@@ -118,15 +121,12 @@ func (s *SyncService) AddSyncFolder(ctx context.Context, input AddSyncFolderInpu
 			Pattern: ex.Pattern,
 		})
 	}
-	view, err := s.core.AddSyncFolder(ctx, core.AddSyncFolderInput{
+	view, err := s.coord.AddSyncFolder(ctx, core.AddSyncFolderInput{
 		RootPath:   input.RootPath,
 		Exclusions: exclusions,
 	})
 	if err != nil {
 		return SyncFolderDTO{}, s.mapError(err)
-	}
-	if s.manager != nil {
-		s.manager.OnFolderAdded(view.ID)
 	}
 	return syncFolderViewToDTO(view), nil
 }
@@ -134,24 +134,18 @@ func (s *SyncService) AddSyncFolder(ctx context.Context, input AddSyncFolderInpu
 // RemoveSyncFolder 移除同步文件夹配置；默认保留已同步资源并转为 manual=true，
 // 仅在 removeUnedited 为 true 时同时清理该目录自动导入且未编辑的资源。
 func (s *SyncService) RemoveSyncFolder(ctx context.Context, folderID string, removeUnedited bool) ([]string, error) {
-	removedIDs, err := s.core.RemoveSyncFolder(ctx, folderID, removeUnedited)
+	removedIDs, err := s.coord.RemoveSyncFolder(ctx, folderID, removeUnedited)
 	if err != nil {
 		return nil, s.mapError(err)
-	}
-	if s.manager != nil {
-		s.manager.OnFolderRemoved(folderID)
 	}
 	return nonNilStrings(removedIDs), nil
 }
 
 // SetSyncFolderEnabled 启停同步文件夹的实时监听与对账。
 func (s *SyncService) SetSyncFolderEnabled(ctx context.Context, folderID string, enabled bool) (SyncFolderDTO, error) {
-	view, err := s.core.SetSyncFolderEnabled(ctx, folderID, enabled)
+	view, err := s.coord.SetSyncFolderEnabled(ctx, folderID, enabled)
 	if err != nil {
 		return SyncFolderDTO{}, s.mapError(err)
-	}
-	if s.manager != nil {
-		s.manager.OnFolderEnabledChanged(folderID, enabled)
 	}
 	return syncFolderViewToDTO(view), nil
 }
@@ -163,31 +157,16 @@ func (s *SyncService) AddSyncExclusion(
 	kind SyncExclusionKind,
 	rawPattern string,
 ) (SyncFolderDTO, error) {
-	view, err := s.core.AddSyncExclusion(ctx, folderID, kind, rawPattern)
+	view, err := s.coord.AddSyncExclusion(ctx, folderID, kind, rawPattern)
 	if err != nil {
 		return SyncFolderDTO{}, s.mapError(err)
-	}
-	if s.manager != nil {
-		s.manager.OnExclusionsChanged(folderID, "")
 	}
 	return syncFolderViewToDTO(view), nil
 }
 
 // RemoveSyncExclusion 删除单条排除规则；若为 deleted_file 则立即单路径补扫，若为 dir/glob 则重载监听并补扫。
 func (s *SyncService) RemoveSyncExclusion(ctx context.Context, exclusionID string) (SyncFolderDTO, error) {
-	removed, err := s.core.RemoveSyncExclusion(ctx, exclusionID)
-	if err != nil {
-		return SyncFolderDTO{}, s.mapError(err)
-	}
-	if s.manager != nil {
-		if removed.Kind == storage.SyncExclusionKindDeletedFile {
-			s.manager.OnExclusionsChanged(removed.FolderID, removed.Pattern)
-		} else {
-			s.manager.OnExclusionsChanged(removed.FolderID, "")
-			s.manager.TriggerReconcile(removed.FolderID)
-		}
-	}
-	view, err := s.core.GetSyncFolder(ctx, removed.FolderID)
+	view, err := s.coord.RemoveSyncExclusion(ctx, exclusionID)
 	if err != nil {
 		return SyncFolderDTO{}, s.mapError(err)
 	}
@@ -196,27 +175,16 @@ func (s *SyncService) RemoveSyncExclusion(ctx context.Context, exclusionID strin
 
 // ClearDeletedFileExclusions 清空指定同步文件夹的全部 deleted_file 排除记录并触发补扫。
 func (s *SyncService) ClearDeletedFileExclusions(ctx context.Context, folderID string) (SyncFolderDTO, error) {
-	view, err := s.core.ClearDeletedFileExclusions(ctx, folderID)
+	view, err := s.coord.ClearDeletedFileExclusions(ctx, folderID)
 	if err != nil {
 		return SyncFolderDTO{}, s.mapError(err)
-	}
-	if s.manager != nil {
-		s.manager.TriggerReconcile(folderID)
 	}
 	return syncFolderViewToDTO(view), nil
 }
 
 // RetrySyncFolder 重新检测 paused_root_missing 目录并在恢复后重启监听。
 func (s *SyncService) RetrySyncFolder(ctx context.Context, folderID string) (SyncReconcileResultDTO, error) {
-	var (
-		res core.ReconcileResult
-		err error
-	)
-	if s.manager != nil {
-		res, err = s.manager.RetryFolder(ctx, folderID)
-	} else {
-		res, err = s.core.RetrySyncFolder(ctx, folderID)
-	}
+	res, err := s.coord.RetrySyncFolderReconcile(ctx, folderID)
 	if err != nil {
 		return SyncReconcileResultDTO{}, s.mapError(err)
 	}
@@ -229,15 +197,7 @@ func (s *SyncService) ConfirmSyncFolderMassDelete(
 	folderID string,
 	generation int64,
 ) (SyncReconcileResultDTO, error) {
-	var (
-		res core.ReconcileResult
-		err error
-	)
-	if s.manager != nil {
-		res, err = s.manager.ConfirmMassDelete(ctx, folderID, generation)
-	} else {
-		res, err = s.core.ConfirmSyncFolderMassDelete(ctx, folderID, generation)
-	}
+	res, err := s.coord.ConfirmSyncFolderMassDelete(ctx, folderID, generation)
 	if err != nil {
 		return SyncReconcileResultDTO{}, s.mapError(err)
 	}
