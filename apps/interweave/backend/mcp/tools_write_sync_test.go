@@ -397,7 +397,7 @@ func TestADR0008_ZeroWailsImportsInMCPAndCore(t *testing.T) {
 		filepath.Join("..", "library"),
 		filepath.Join("..", "library", "core"),
 	}
-	fset := token.NewFileSet()
+	fileSet := token.NewFileSet()
 	for _, dir := range dirs {
 		entries, err := os.ReadDir(dir)
 		if err != nil {
@@ -408,7 +408,7 @@ func TestADR0008_ZeroWailsImportsInMCPAndCore(t *testing.T) {
 				continue
 			}
 			fullPath := filepath.Join(dir, entry.Name())
-			parsed, err := parser.ParseFile(fset, fullPath, nil, parser.ImportsOnly)
+			parsed, err := parser.ParseFile(fileSet, fullPath, nil, parser.ImportsOnly)
 			if err != nil {
 				t.Fatalf("parse %s: %v", fullPath, err)
 			}

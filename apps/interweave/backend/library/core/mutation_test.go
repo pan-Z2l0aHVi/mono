@@ -152,7 +152,7 @@ func TestBatchCreateResourcesMCP_EarlyStopAndCoalescedEvent(t *testing.T) {
 	// Run with limit 10 + a duplicate + an SSRF-blocked URL
 	res, err := lib.BatchCreateResourcesMCP(ctx, []BatchCreateItemInput{
 		{Kind: storage.SourceTypeFile, Location: dir},
-		{Kind: storage.SourceTypeFile, Location: filepath.Join(dir, "filea.txt")},
+		{Kind: storage.SourceTypeFile, Location: filepath.Join(dir, "file-a.txt")},
 		{Kind: storage.SourceTypeURL, Location: "http://127.0.0.1:9999/secret"},
 	}, 10, MutationOriginMCP)
 	if err != nil {

@@ -1,3 +1,5 @@
+// cspell:ignore CGNAT SIIT
+
 package remote
 
 import (
