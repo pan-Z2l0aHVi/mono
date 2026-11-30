@@ -4,7 +4,7 @@
 
 ## 从方案到合并
 
-流程顺序：方案 → 独立 worktree 实施与测试 → 前端改动过[`前端冒烟门`](./verification.md#前端冒烟门) → 推送前过[`推送前本地全量 check 门`](./verification.md#推送前本地全量-check-门) → 提交并推送 / 创建 PR → **自动跟进 CI workflow 与 PR review 闭环** → 全部证据覆盖当前 base/head 且无未决 `Block` 后，经用户授权合并。
+流程顺序：方案 → 独立 worktree 实施与测试 → 前端改动过[`前端冒烟门`](./verification.md#前端冒烟门) → 推送前变基到最新 `origin/main` 并过[`推送前本地全量 check 门`](./verification.md#推送前本地全量-check-门) → 提交并推送 / 创建 PR → **自动跟进 CI workflow 与 PR review 闭环** → 全部证据覆盖当前 base/head 且无未决 `Block` 后，经用户授权合并。
 
 ## 授权边界与 PR 自动跟进
 
@@ -36,5 +36,8 @@
   ```bash
   bash scripts/workflow/commit.sh <type> <scope> "<subject>" --dry
   ```
+- **推送前变基 `origin/main`**：
+  - **首次推送新分支前**：提交完成后执行 `git fetch origin main && git rebase origin/main`，在变基后的最新 `HEAD` 上通过[`推送前本地全量 check 门`](./verification.md#推送前本地全量-check-门)再推送，保证基线最新、提交线性且验证覆盖最终待推树。
+  - **已推送分支再推送（含 PR 自动跟进闭环）**：在既有 PR 上仅追加提交时常规追加推送；若因 `origin/main` 前进需要变基，按上方「需逐次用户明确授权」取得用户同意后执行 `git fetch origin main && git rebase origin/main`，通过全量 `check` 门后再使用 `--force-with-lease` 推送。
 - **署名**：由 agent 创建的 commit 使用实际执行体的官方名称与邮箱（用户显式指定时优先）；不推造邮箱、不冒用其他 agent、不改写 Git 配置。`Co-authored-by` 只记录实际参与的 agent。
 - **Hooks 与 fixer**：pre-commit 只读（会先构建 `@greypan/monorepo-kit` 产物），不修复不暂存；`fix-code` 可能改写多文件但**不会自动暂存**，运行后核对 diff 再只暂存预期文件。缺 hook dispatcher 时运行 `node scripts/maintenance/install-git-hooks.mjs`。**严禁**使用 `--no-verify`、`--no-gpg-sign`、`HUSKY=0`、`VP_GIT_HOOKS=0`、`VITE_GIT_HOOKS=0` 绕过检查。
