@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import type { WebUiContextMenu, WebUiEditableText, WebUiEvent } from '@greypan/web-ui'
 import {
-  lucideCopy,
+  icOutlineContentCopy,
   lucideExternalLink,
   lucideImage,
   lucideInfo,
   lucidePenLine,
   lucideRefreshCw,
   lucideTags,
-  lucideTrash2
+  radixIconsTrash
 } from '@greypan/web-ui/icons'
 import { WindowVirtualizer } from 'virtua/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -19,7 +19,14 @@ import type { ResourceSourceView, ResourceView } from '@/stores/library'
 
 import { FocusNavigator, rowFocusTarget } from './focusNavigator'
 import { arrowUpRight } from './icons'
-import { availableFileSource, fileManagerIcon, fileManagerLabel, primarySource } from './presentation'
+import {
+  availableFileSource,
+  copyableSource,
+  copyLocationLabel,
+  fileManagerIcon,
+  fileManagerLabel,
+  primarySource
+} from './presentation'
 import type { NameEditorRef } from './rename'
 import { createResourceContextMenu } from './resourceContextMenu'
 import ResourceRow from './ResourceRow.vue'
@@ -64,6 +71,8 @@ const emit = defineEmits<{
   showInFileManager: [source: ResourceSourceView]
   /** 把资源复制到系统剪贴板（本地文件复制文件对象，链接复制 URL）。 */
   copy: [resource: ResourceView]
+  /** 把首选可用来源的文件路径或链接地址文本复制到剪贴板。 */
+  copyLocation: [source: ResourceSourceView]
   /** 设为桌面壁纸；由父级经 runtime 交后端（URL 先下载缓存）。 */
   setWallpaper: [resource: ResourceView]
   /** 键盘导航/context menu 请求激活某一行：由父级把 activeResourceId 置为该行资源的 id。 */
@@ -572,6 +581,11 @@ function handleCopy(resource: ResourceView | null) {
   closeContextMenu()
 }
 
+function handleCopyLocation(source: ResourceSourceView | null) {
+  if (source) emit('copyLocation', source)
+  closeContextMenu()
+}
+
 /*
  * 壁纸入口的可用形态：kind 为 image 且首选来源可信。锁定 preferred（而不是 sources.find 第一个
  * 可用项）：一键原子替换后首选图片可能不在首位，菜单按 preferred 判定，点击才不会给错来源。
@@ -836,8 +850,15 @@ function handleRenameChange(resource: ResourceView, event: WebUiEvent<WebUiEdita
         </web-ui-dropdown-item>
       </web-ui-dropdown-item>
       <web-ui-dropdown-item v-if="contextResource?.available" @click="handleCopy(contextResource)">
-        <web-ui-icon slot="prefix" :icon="lucideCopy" :size="14" />
+        <web-ui-icon slot="prefix" :icon="icOutlineContentCopy" :size="14" />
         拷贝
+      </web-ui-dropdown-item>
+      <web-ui-dropdown-item
+        v-if="copyableSource(contextResource)"
+        @click="handleCopyLocation(copyableSource(contextResource))"
+      >
+        <web-ui-icon slot="prefix" :icon="icOutlineContentCopy" :size="14" />
+        {{ copyLocationLabel(copyableSource(contextResource)!) }}
       </web-ui-dropdown-item>
       <web-ui-dropdown-item
         v-if="wallpaperCapableResource(contextResource)"
@@ -863,8 +884,16 @@ function handleRenameChange(resource: ResourceView, event: WebUiEvent<WebUiEdita
         标签
       </web-ui-dropdown-item>
       <web-ui-dropdown-divider />
-      <web-ui-dropdown-item style="color: var(--wui-color-danger, #ef4444)" @click="handleDelete(contextResource)">
-        <web-ui-icon slot="prefix" :icon="lucideTrash2" :size="14" />
+      <web-ui-dropdown-item
+        style="color: var(--wui-color-danger, #dc2626); --wui-icon-color: var(--wui-color-danger, #dc2626)"
+        @click="handleDelete(contextResource)"
+      >
+        <web-ui-icon
+          slot="prefix"
+          class="[--wui-icon-color:var(--wui-color-danger)]"
+          :icon="radixIconsTrash"
+          :size="16"
+        />
         删除
       </web-ui-dropdown-item>
     </div>

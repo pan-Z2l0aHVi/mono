@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import {
   carbonNoImage,
+  cooliconsBoxOffRound,
   fluentMusicNoteOff220Regular,
   hugeiconsFileNotFound,
   hugeiconsLicenseNo,
@@ -168,12 +169,13 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
     }
   })
 
-  it('所有资源类型与来源在失效时（列表缩略图与详情抽屉）均展示显式 no-* 不可用回退图标', () => {
+  it('所有资源类型与来源在失效时（列表缩略图与详情抽屉）均展示显式 no-* 不可用回退图标', async () => {
     const expectedFileIcons: Partial<Record<ResourceKind, unknown>> = {
       [ResourceKind.ResourceKindImage]: carbonNoImage,
       [ResourceKind.ResourceKindVideo]: tablerMovieOff,
       [ResourceKind.ResourceKindAudio]: fluentMusicNoteOff220Regular,
       [ResourceKind.ResourceKindDocument]: hugeiconsLicenseNo,
+      [ResourceKind.ResourceKindArchive]: cooliconsBoxOffRound,
       [ResourceKind.ResourceKindWeb]: hugeiconsNoInternet,
       [ResourceKind.ResourceKindJSON]: hugeiconsFileNotFound,
       [ResourceKind.ResourceKindFile]: hugeiconsFileNotFound
@@ -199,7 +201,14 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
             thumbnailUrl: null
           })
           try {
-            const iconEl = mounted.host.querySelector('web-ui-icon') as (HTMLElement & { icon?: unknown }) | null
+            const pendingImg = mounted.host.querySelector('img')
+            if (pendingImg) {
+              pendingImg.dispatchEvent(new Event('error'))
+              await nextTick()
+            }
+            const iconEl = mounted.host.querySelector('div > div > web-ui-icon') as
+              | (HTMLElement & { icon?: unknown })
+              | null
             expect(iconEl).not.toBeNull()
             expect(iconEl?.icon).toBe(expected)
           } finally {
@@ -235,6 +244,107 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
       } finally {
         mounted.unmount()
       }
+    }
+  })
+
+  it('缩略图与 favicon 在 250ms 内加载时不闪烁 fallback icon 或 loading，超时后才同时显示', async () => {
+    vi.useFakeTimers()
+    try {
+      // 1. 250ms 内完成加载：全程不出现 fallback icon 和 spinner
+      const fastSource = fileSource({ id: 'fast-thumb', thumbnailUrl: '/resource-thumbnail/fast-thumb' })
+      const fastMounted = mountThumbnail({
+        kind: ResourceKind.ResourceKindImage,
+        source: fastSource,
+        mediaUrl: fastSource.mediaUrl,
+        thumbnailUrl: fastSource.thumbnailUrl
+      })
+      try {
+        expect(fastMounted.host.querySelector('web-ui-icon')).toBeNull()
+        expect(fastMounted.host.querySelector('[data-thumbnail-spinner]')).toBeNull()
+
+        vi.advanceTimersByTime(150)
+        await nextTick()
+        expect(fastMounted.host.querySelector('web-ui-icon')).toBeNull()
+        expect(fastMounted.host.querySelector('[data-thumbnail-spinner]')).toBeNull()
+
+        fastMounted.host.querySelector('img')?.dispatchEvent(new Event('load'))
+        await nextTick()
+        expect(fastMounted.host.querySelector('web-ui-icon')).toBeNull()
+        expect(fastMounted.host.querySelector('[data-thumbnail-spinner]')).toBeNull()
+      } finally {
+        fastMounted.unmount()
+      }
+
+      // 2. 超过 250ms 仍未完成加载：同时显露降暗 fallback icon 与 spinner
+      const slowSource = fileSource({ id: 'slow-thumb', thumbnailUrl: '/resource-thumbnail/slow-thumb' })
+      const slowMounted = mountThumbnail({
+        kind: ResourceKind.ResourceKindVideo,
+        source: slowSource,
+        mediaUrl: null,
+        thumbnailUrl: slowSource.thumbnailUrl
+      })
+      try {
+        expect(slowMounted.host.querySelector('web-ui-icon')).toBeNull()
+        expect(slowMounted.host.querySelector('[data-thumbnail-spinner]')).toBeNull()
+
+        vi.advanceTimersByTime(250)
+        await nextTick()
+        expect(slowMounted.host.querySelector('web-ui-icon')).not.toBeNull()
+        expect(slowMounted.host.querySelector('[data-thumbnail-spinner]')).not.toBeNull()
+
+        slowMounted.host.querySelector('img')?.dispatchEvent(new Event('load'))
+        await nextTick()
+        expect(slowMounted.host.querySelector('web-ui-icon')).toBeNull()
+        expect(slowMounted.host.querySelector('[data-thumbnail-spinner]')).toBeNull()
+      } finally {
+        slowMounted.unmount()
+      }
+
+      // 3. url 来源带 favicon：250ms 内不先闪网页图标
+      const urlSource = fileSource({
+        id: 'url-favicon',
+        type: 'url',
+        location: 'https://example.com',
+        mediaUrl: null,
+        thumbnailUrl: null,
+        metadata: {
+          title: 'Example',
+          siteName: 'Example',
+          description: '',
+          faviconUrl: 'https://example.com/favicon.ico'
+        }
+      })
+      const urlMounted = mountThumbnail({
+        kind: ResourceKind.ResourceKindWeb,
+        source: urlSource,
+        mediaUrl: null,
+        thumbnailUrl: null
+      })
+      try {
+        expect(urlMounted.host.querySelector('web-ui-icon')).toBeNull()
+        expect(urlMounted.host.querySelector('[data-thumbnail-spinner]')).toBeNull()
+        urlMounted.host.querySelector('img')?.dispatchEvent(new Event('load'))
+        await nextTick()
+        expect(urlMounted.host.querySelector('web-ui-icon')).toBeNull()
+      } finally {
+        urlMounted.unmount()
+      }
+
+      // 4. 非媒体资源（无图片/favicon）：0ms 立即展示类型图标
+      const docMounted = mountThumbnail({
+        kind: ResourceKind.ResourceKindDocument,
+        source: fileSource({ id: 'doc', location: '/tmp/notes.md', mediaUrl: null, thumbnailUrl: null }),
+        mediaUrl: null,
+        thumbnailUrl: null
+      })
+      try {
+        expect(docMounted.host.querySelector('web-ui-icon')).not.toBeNull()
+        expect(docMounted.host.querySelector('[data-thumbnail-spinner]')).toBeNull()
+      } finally {
+        docMounted.unmount()
+      }
+    } finally {
+      vi.useRealTimers()
     }
   })
 })

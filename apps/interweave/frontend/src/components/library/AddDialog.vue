@@ -16,7 +16,7 @@ import {
   lucideFolder,
   lucidePenLine,
   lucideTags,
-  lucideTrash2
+  radixIconsTrash
 } from '@greypan/web-ui/icons'
 import type { OverlayScrollbars } from 'overlayscrollbars'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
@@ -122,8 +122,7 @@ function handleQueueScrollbarsDestroyed() {
 }
 
 /* 静态态与编辑态共用排版，长名称在两态下保持相同换行。 */
-const queueNameClass =
-  'min-w-0 flex-1 wrap-anywhere text-[14px] font-medium leading-[1.35] text-[#22212a] dark:text-(--wui-color-text)'
+const queueNameClass = 'min-w-0 flex-1 wrap-anywhere text-[14px] font-medium leading-[1.35] text-(--wui-color-text)'
 
 /**
  * 加载中的确认按钮直接给「已导入数 / 总数」：长流程的反馈就落在按钮上，
@@ -298,8 +297,7 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
     footer-orientation="horizontal"
     :style="{
       '--wui-dialog-footer-justify': mobile ? undefined : 'flex-end',
-      '--wui-dialog-max-height': mobile ? 'calc(min(90vh, 700px) - 128px)' : 'calc(min(82vh, 560px) - 128px)',
-      '--wui-dialog-padding': '14px 24px 24px',
+      '--wui-dialog-max-height': mobile ? 'calc(min(90vh, 700px) - 130px)' : 'calc(min(82vh, 560px) - 130px)',
       '--wui-dialog-title-gap': '8px'
     }"
     class="[--wui-dialog-width:min(90vw,880px)]"
@@ -317,25 +315,25 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
       当内层高度，固定高度这个性质才成立（两个 drop zone 恒等高）。
       token 声明在外层 web-ui-dialog 上，内层作为后代继承得到，两个数不会走散。
 
-      token 里减掉的 128 是本 dialog 的 chrome 实测值（Chromium，1280×800）：
-        卡片上 padding        14（上，--wui-dialog-padding 收紧后）+ 24（下）
+      token 里减掉的 130 是本 dialog 的 chrome 实测值（Chromium，1280×800）：
+        卡片上 padding        16（上，global.css 统一的 dialog 顶部留白）+ 24（下）
         .header 带外高         29.59（标题 21.59 + 带下 margin 8，--wui-dialog-title-gap 收紧后）
         .desc margin-top       −6（focus-ring 上余量的成对负 margin，扣回 title 下方间距）
         .desc padding-block   12（focus-ring 余量）
         .desc margin-bottom   18
         .wui-dialog-footer    36（--wui-control-size，两枚 button）
         ------------------------------------------
-        chrome                 127.59 → 128（向上取整，留亚像素余量）
+        chrome                 129.59 → 130（向上取整，留亚像素余量）
 
-      142 → 128 的收紧（卡片上 padding 20→14、title-gap 16→8）与找回弹窗共用：
+      title-gap 16→8 的收紧与找回弹窗共用（卡片上 padding 与其它 dialog 统一为 16）：
       两个双栏工作区 dialog 的栏标题（待导入 / 已找到）要贴近弹窗顶部，
-      省出的 14px 留给内容区——列表多看约一行，卡片外框预算不变。
+      省出的空间留给内容区——列表多看约一行，卡片外框预算不变。
 
       触摸端 `@media (pointer: coarse)` 把 --wui-control-size 抬到 40，footer 随之长到
       40、chrome 变 131.59。这 4px 由**卡片**吸收：内容区仍等于 token 本身，一像素不缩，
       长高的是卡片本身。它没有把卡片顶出 dialog 盒子——那正是当年修掉的 bug。
 
-      所以 token 减掉的 128 是**内容区预算**，不是整卡定值：整卡高度仍随
+      所以 token 减掉的 130 是**内容区预算**，不是整卡定值：整卡高度仍随
       --wui-control-size 一起长。视口矮到 82vh 生效时，卡片会越出自己声明的那个数
       4px。这是有意的——内容区不动、卡片跟着 chrome 走，正是「chrome 由内容撑开」
       要的结果。
@@ -350,7 +348,7 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
     >
       <section :class="resourceDialogColumnClass">
         <div class="flex h-7 min-w-0 items-center justify-between gap-2">
-          <p class="m-0 min-w-0 truncate text-[14px] leading-6 text-[#6a6a70] dark:text-(--wui-color-text-secondary)">
+          <p class="m-0 min-w-0 truncate text-[14px] leading-6 text-(--wui-color-text-secondary)">
             支持本地文件与远程链接，支持拖入或粘贴
           </p>
           <div class="flex shrink-0 items-center gap-2">
@@ -403,16 +401,11 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
                   />
                 </g>
               </svg>
-              <span
-                class="text-[16px] font-semibold leading-[1.4] text-[#22212a] dark:text-(--wui-color-text) mobile:text-[13px]"
-              >
+              <span class="text-[16px] font-semibold leading-[1.4] text-(--wui-color-text) mobile:text-[13px]">
                 拖入文件或文件夹，或点按选择
               </span>
-              <span
-                slot="description"
-                class="grid gap-0.5 text-xs leading-[1.4] text-[#6a6a70] dark:text-(--wui-color-text-secondary) mobile:text-[11px]"
-              >
-                <span>支持图片、视频、音频、文档、网页与代码</span>
+              <span slot="description" class="grid gap-0.5 text-xs leading-[1.4] text-(--wui-color-text-secondary)">
+                <span>支持图像、视频、音乐、文档、压缩包、网页与代码</span>
                 <span>可批量导入，文件夹将自动展开</span>
               </span>
             </web-ui-empty>
@@ -456,9 +449,7 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
                 />
               </g>
             </svg>
-            <span
-              class="text-[16px] font-semibold leading-[1.4] text-[#22212a] dark:text-(--wui-color-text) mobile:text-[13px]"
-            >
+            <span class="text-[16px] font-semibold leading-[1.4] text-(--wui-color-text) mobile:text-[13px]">
               拖入文件或文件夹，或点按选择
             </span>
             <!--
@@ -466,11 +457,8 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
             「代码 / 等文件」这类词组劈开，读起来像缺字。grid 让「可批量添加」
             独立成行，容器变窄时它整体下移而枚举行内部再折。
           -->
-            <span
-              slot="description"
-              class="grid gap-0.5 text-xs leading-[1.4] text-[#6a6a70] dark:text-(--wui-color-text-secondary) mobile:text-[11px]"
-            >
-              <span>支持图片、视频、音频、文档、网页与代码</span>
+            <span slot="description" class="grid gap-0.5 text-xs leading-[1.4] text-(--wui-color-text-secondary)">
+              <span>支持图像、视频、音乐、文档、压缩包、网页与代码</span>
               <span>可批量导入，文件夹将自动展开</span>
             </span>
           </web-ui-empty>
@@ -488,13 +476,11 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
         <div class="flex h-7 min-w-0 items-center justify-between gap-2">
           <h3
             id="library-add-queue-title"
-            class="m-0 flex items-center gap-1.5 text-[14px] font-semibold text-[#22212a] dark:text-(--wui-color-text)"
+            class="m-0 flex items-center gap-1.5 text-[14px] font-semibold text-(--wui-color-text)"
           >
             待导入
           </h3>
-          <span
-            class="inline-flex h-7 items-center text-xs leading-none text-[#6a6a70] dark:text-(--wui-color-text-secondary)"
-          >
+          <span class="inline-flex h-7 items-center text-xs leading-none text-(--wui-color-text-secondary)">
             <span><MonoDigits :text="queueCountLabel" /></span>
           </span>
         </div>
@@ -619,7 +605,7 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
                             aria-label="移除待导入资源"
                             @click="emit('remove', item.id)"
                           >
-                            <web-ui-icon :icon="lucideTrash2" :size="14" />
+                            <web-ui-icon :icon="radixIconsTrash" :size="16" />
                           </web-ui-button>
                         </web-ui-tooltip>
                       </span>
@@ -635,7 +621,7 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
                   </div>
                   <div class="flex min-w-0 flex-wrap items-center gap-1.5">
                     <span
-                      class="min-w-0 wrap-anywhere text-xs leading-4 text-[#6a6a70] dark:text-(--wui-color-text-secondary)"
+                      class="min-w-0 wrap-anywhere text-xs leading-4 text-(--interweave-text-tertiary)"
                       :title="item.location"
                       :class="item.kind === 'url' ? 'text-(--wui-color-accent) underline' : ''"
                     >
@@ -660,15 +646,10 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
         <div v-else :class="resourceDialogEmptyClass">
           <web-ui-empty class="[--wui-empty-min-height:0] [--wui-empty-padding:0] [--wui-empty-icon-size:40px]">
             <web-ui-icon slot="icon" :icon="andrsrxnInbox" :size="40" />
-            <span
-              class="text-[16px] font-semibold leading-[1.4] text-[#22212a] dark:text-(--wui-color-text) mobile:text-[13px]"
-            >
+            <span class="text-[16px] font-semibold leading-[1.4] text-(--wui-color-text) mobile:text-[13px]">
               暂无待导入资源
             </span>
-            <span
-              slot="description"
-              class="grid gap-0.5 text-xs leading-[1.4] text-[#6a6a70] dark:text-(--wui-color-text-secondary) mobile:text-[11px]"
-            >
+            <span slot="description" class="grid gap-0.5 text-xs leading-[1.4] text-(--wui-color-text-secondary)">
               <span>从左侧选择、粘贴或拖入后将列在这里</span>
               <span>确认前可随时修改名称与标签</span>
             </span>

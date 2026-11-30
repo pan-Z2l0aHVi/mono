@@ -75,8 +75,9 @@ describe('DuplicateConfirmDialog', () => {
     const mounted = mountDialog()
     try {
       await nextTick()
+      const titleEl = mounted.host.querySelector<HTMLElement & { text?: string }>('web-ui-middle-ellipsis')
+      expect(titleEl?.text ?? titleEl?.getAttribute('text')).toBe('既有图片')
       const text = mounted.host.textContent ?? ''
-      expect(text).toContain('既有图片')
       expect(text).toContain('/library/photo.png')
       expect(mounted.host.querySelectorAll('li')).toHaveLength(1)
     } finally {

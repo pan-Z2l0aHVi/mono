@@ -333,26 +333,31 @@ describe('createPreviewSession', () => {
       resource: ResourceView
       reason: 'no-source' | 'empty-location' | 'source-unavailable' | 'media-unavailable' | 'unsupported-kind'
       canRecover: boolean
+      canOpenExternal: boolean
     }> = [
       {
         resource: resourceOf(null, ResourceKind.ResourceKindDocument),
         reason: 'no-source',
-        canRecover: false
+        canRecover: false,
+        canOpenExternal: false
       },
       {
         resource: resourceOf(fileSource({ type: 'url', location: '', mediaUrl: null }), ResourceKind.ResourceKindWeb),
         reason: 'empty-location',
-        canRecover: false
+        canRecover: false,
+        canOpenExternal: false
       },
       {
         resource: resourceOf(fileSource({ available: false, mediaUrl: null }), ResourceKind.ResourceKindImage),
         reason: 'source-unavailable',
-        canRecover: true
+        canRecover: true,
+        canOpenExternal: false
       },
       {
         resource: resourceOf(fileSource({ available: true, mediaUrl: null }), ResourceKind.ResourceKindImage),
         reason: 'media-unavailable',
-        canRecover: false
+        canRecover: false,
+        canOpenExternal: true
       },
       {
         resource: resourceOf(
@@ -360,7 +365,8 @@ describe('createPreviewSession', () => {
           ResourceKind.ResourceKindFile
         ),
         reason: 'unsupported-kind',
-        canRecover: false
+        canRecover: false,
+        canOpenExternal: true
       }
     ]
 
@@ -370,7 +376,8 @@ describe('createPreviewSession', () => {
         expect(session.state.value).toMatchObject({
           kind: 'empty',
           reason: item.reason,
-          canRecover: item.canRecover
+          canRecover: item.canRecover,
+          canOpenExternal: item.canOpenExternal
         })
       } finally {
         session.dispose()

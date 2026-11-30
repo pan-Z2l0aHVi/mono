@@ -92,6 +92,11 @@ export interface PreviewSession {
 
 const DEFAULT_HIGHLIGHT_BYTE_LIMIT = 128 * 1024
 const DEFAULT_HIGHLIGHT_LINE_LIMIT = 5000
+const EXTERNAL_OPEN_EMPTY_REASONS = new Set<PreviewEmptyReason>([
+  'embed-blocked',
+  'unsupported-kind',
+  'media-unavailable'
+])
 
 function getEmptyCopy(reason: PreviewEmptyReason): { title: string; description: string } {
   const map: Record<PreviewEmptyReason, { title: string; description: string }> = {
@@ -342,7 +347,7 @@ export function createPreviewSession(
             description: copy.description,
             source: resolved.source,
             canRecover: resolved.emptyReason === 'source-unavailable' && resolved.source !== null,
-            canOpenExternal: resolved.emptyReason === 'embed-blocked' && Boolean(resolved.externalTarget),
+            canOpenExternal: EXTERNAL_OPEN_EMPTY_REASONS.has(resolved.emptyReason) && Boolean(resolved.externalTarget),
             externalTarget: resolved.externalTarget
           }
           return

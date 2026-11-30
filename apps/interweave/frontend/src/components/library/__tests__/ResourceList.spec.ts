@@ -2316,6 +2316,33 @@ describe('ResourceList：设为桌面壁纸菜单', () => {
       mounted.unmount()
     }
   })
+
+  it('右键菜单在拷贝下方根据来源类型显示「拷贝文件路径」或「拷贝链接」', async () => {
+    const fileRes = resource({
+      id: 'rf',
+      kind: ResourceKind.ResourceKindFile,
+      sources: [source({ type: 'file', location: '/tmp/doc.zip' })],
+      preferred: source({ type: 'file', location: '/tmp/doc.zip' })
+    })
+    const urlRes = resource({
+      id: 'ru',
+      kind: ResourceKind.ResourceKindWeb,
+      sources: [source({ id: 'su', type: 'url', location: 'https://example.com/item' })],
+      preferred: source({ id: 'su', type: 'url', location: 'https://example.com/item' })
+    })
+    const mounted = await mountList([fileRes, urlRes])
+    try {
+      await openMenuOn(mounted, 0)
+      const fileLabels = labelsOf(mounted.host)
+      expect(fileLabels.indexOf('拷贝文件路径')).toBe(fileLabels.indexOf('拷贝') + 1)
+
+      await openMenuOn(mounted, 1)
+      const urlLabels = labelsOf(mounted.host)
+      expect(urlLabels.indexOf('拷贝链接')).toBe(urlLabels.indexOf('拷贝') + 1)
+    } finally {
+      mounted.unmount()
+    }
+  })
 })
 
 /*

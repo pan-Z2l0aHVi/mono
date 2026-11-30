@@ -396,12 +396,20 @@ function selectResource(resource: ResourceView) {
  */
 function openResourceDetail(resource: ResourceView) {
   activeResourceId.value = resource.id
+  if (detailOpen.value && previewOpen.value) {
+    previewOpen.value = false
+    return
+  }
   detailOpen.value = true
   void probeURLSourceOnOpen(resource.preferred)
 }
 
 function previewResource(resource: ResourceView) {
   activeResourceId.value = resource.id
+  if (previewOpen.value && detailOpen.value) {
+    setDetailOpen(false)
+    return
+  }
   previewOpen.value = true
 }
 
@@ -500,6 +508,17 @@ async function copyResource(resource: ResourceView) {
   }
 }
 
+async function copyResourceLocation(source: ResourceSourceView) {
+  if (!source.location) return
+  try {
+    await runtime.system.writeClipboardText(source.location)
+    toast.success('已复制到剪贴板', { position: 'top-center' })
+  } catch (cause) {
+    console.error('复制资源位置到剪贴板失败', cause)
+    toast.warning('无法复制到剪贴板，请稍后重试', { position: 'top-center' })
+  }
+}
+
 /*
  * 设为桌面壁纸：与 ResourceList 的菜单门控同一口径——锁定 preferred 来源；file 来源要求可用，
  * URL 来源先经后端下载到缓存再设置（remote=true）。成功与失败都用 toast 给出可感知的反馈。
@@ -544,7 +563,7 @@ function setDetailOpen(open: boolean) {
   detailOpen.value = open
   if (!open) {
     if (editingNameKey.value === DRAWER_TITLE_EDITOR_KEY) stopResourceRename()
-    activeResourceId.value = null
+    if (!previewOpen.value) activeResourceId.value = null
   }
 }
 
@@ -778,6 +797,7 @@ onMounted(() => {
         @open-default="openResource"
         @show-in-file-manager="showInFileManager"
         @copy="copyResource"
+        @copy-location="copyResourceLocation"
         @set-wallpaper="setWallpaperFor"
         @select="selectResource"
         @thumbnail-preview="openRowImagePreview"
@@ -826,7 +846,14 @@ onMounted(() => {
       :mobile="mobile"
       :open-external="openExternal"
       :save-thumbnail="saveSourceThumbnail"
+      :resolve-default-open-with="resolveDefaultOpenWith"
+      :resolve-default-open-with-icon="resolveDefaultOpenWithIcon"
+      :file-manager-icon-url="fileManagerIconUrl"
       @recover="handleRecoverSource"
+      @detail="openResourceDetail"
+      @show-in-file-manager="showInFileManager"
+      @copy="copyResource"
+      @copy-location="copyResourceLocation"
     />
   </div>
 

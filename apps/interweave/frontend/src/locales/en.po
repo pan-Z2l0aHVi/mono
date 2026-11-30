@@ -35,7 +35,7 @@ msgstr "Import failed"
 #: src/components/library/Toolbar.vue
 #: src/components/library/Toolbar.vue
 #: src/components/library/presentation.ts
-msgid "图片"
+msgid "图像"
 msgstr "Image"
 
 #: src/components/library/Toolbar.vue
@@ -47,14 +47,20 @@ msgstr "Video"
 #: src/components/library/Toolbar.vue
 #: src/components/library/Toolbar.vue
 #: src/components/library/presentation.ts
-msgid "音频"
-msgstr "Audio"
+msgid "音乐"
+msgstr "Music"
 
 #: src/components/library/Toolbar.vue
 #: src/components/library/Toolbar.vue
 #: src/components/library/presentation.ts
 msgid "文档"
 msgstr "Document"
+
+#: src/components/library/Toolbar.vue
+#: src/components/library/Toolbar.vue
+#: src/components/library/presentation.ts
+msgid "压缩包"
+msgstr "Archive"
 
 #: src/components/library/Toolbar.vue
 #: src/components/library/Toolbar.vue
@@ -394,6 +400,7 @@ msgstr "No selected text to copy"
 #: src/components/AppLayout.vue
 #: src/components/SettingsDialog.vue
 #: src/pages/map/index.vue
+#: src/pages/map/index.vue
 msgid "无法写入剪贴板，请重试"
 msgstr "Unable to write to clipboard. Please try again."
 
@@ -572,10 +579,6 @@ msgstr "Syncing…"
 msgid "已暂停同步"
 msgstr "Sync paused"
 
-#: src/components/SyncFoldersSettings.vue
-msgid "目录暂不可用"
-msgstr "Folder unavailable"
-
 #. 0: `${(folder.breaker_missing_count)}`
 #: src/components/SyncFoldersSettings.vue
 msgid "检测到大量文件缺失（{0} 项）"
@@ -595,10 +598,6 @@ msgid "自动同步文件夹"
 msgstr "Auto-Sync Folders"
 
 #: src/components/SyncFoldersSettings.vue
-msgid "单向监听本地目录变化，不会修改本地文件"
-msgstr "One-way watch of local folders; never modifies files on disk"
-
-#: src/components/SyncFoldersSettings.vue
 #: src/components/SyncFoldersSettings.vue
 msgid "添加同步文件夹"
 msgstr "Add sync folder"
@@ -616,10 +615,6 @@ msgstr "Manage filter rules for {0}"
 #: src/components/SyncFoldersSettings.vue
 msgid "启用同步 {0}"
 msgstr "Enable sync for {0}"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "重新检测目录"
-msgstr "Re-check folder"
 
 #: src/components/SyncFoldersSettings.vue
 msgid "确认变更并继续"
@@ -658,6 +653,7 @@ msgstr "Pre-add exclusion patterns"
 
 #: src/components/SyncFoldersSettings.vue
 #: src/components/SyncFoldersSettings.vue
+#: src/components/SyncFoldersSettings.vue
 #: src/components/library/AddDialog.vue
 #: src/components/library/ConfirmDialog.vue
 #: src/components/library/EditTagsDialog.vue
@@ -678,57 +674,16 @@ msgstr "Start syncing"
 msgid "过滤规则"
 msgstr "Filter Rules"
 
-#: src/components/SyncFoldersSettings.vue
-msgid "排除的子目录与规则"
-msgstr "Excluded subdirectories & patterns"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "添加排除子目录"
-msgstr "Exclude subfolder"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "输入通配规则，如 *.tmp 或 dist/**"
-msgstr "Enter a glob pattern, e.g. *.tmp or dist/**"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "新增通配排除规则"
-msgstr "New glob exclusion pattern"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "添加规则"
-msgstr "Add rule"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "暂无自定义排除规则"
-msgstr "No custom exclusion rules"
-
+#. 0: `${(item.pattern)}`
 #. 0: `${(item.pattern)}`
 #: src/components/SyncFoldersSettings.vue
-msgid "目录：{0}"
-msgstr "Folder: {0}"
-
-#. 0: `${(item.pattern)}`
 #: src/components/SyncFoldersSettings.vue
 msgid "规则：{0}"
 msgstr "Pattern: {0}"
 
-#. 0: `${(item.pattern)}`
-#: src/components/SyncFoldersSettings.vue
-msgid "删除排除规则 {0}"
-msgstr "Remove exclusion rule {0}"
-
-#. 0: deletedFileExclusions.length
-#: src/components/SyncFoldersSettings.vue
-msgid "已在资源库中移除的文件（{0}）"
-msgstr "Files removed from library ({0})"
-
 #: src/components/SyncFoldersSettings.vue
 msgid "全部恢复"
 msgstr "Restore all"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "暂无已排除的移除文件"
-msgstr "No excluded removed files"
 
 #: src/components/SyncFoldersSettings.vue
 msgid "恢复同步"
@@ -750,6 +705,7 @@ msgstr "Removing stops watching \"{0}\". Synced resources stay in your library b
 msgid "同时移除此目录自动导入且未编辑的资源"
 msgstr "Also remove unedited resources auto-imported from this folder"
 
+#: src/components/SyncFoldersSettings.vue
 #: src/components/SyncFoldersSettings.vue
 msgid "移除"
 msgstr "Remove"
@@ -803,8 +759,8 @@ msgstr "Drop files or folders here, or click to browse"
 
 #: src/components/library/AddDialog.vue
 #: src/components/library/AddDialog.vue
-msgid "支持图片、视频、音频、文档、网页与代码"
-msgstr "Supports images, video, audio, documents, web pages, and code"
+msgid "支持图像、视频、音乐、文档、压缩包、网页与代码"
+msgstr "Supports images, video, music, documents, archives, web pages, and code"
 
 #: src/components/library/AddDialog.vue
 #: src/components/library/AddDialog.vue
@@ -967,6 +923,7 @@ msgid "更新标签"
 msgstr "Update Tags"
 
 #: src/components/library/DetailDrawer.vue
+#: src/components/library/PreviewDrawer.vue
 #: src/components/library/ResourceList.vue
 msgid "系统默认应用"
 msgstr "System Default App"
@@ -994,6 +951,7 @@ msgid "打开"
 msgstr "Open"
 
 #: src/components/library/DetailDrawer.vue
+#: src/components/library/PreviewDrawer.vue
 #: src/components/library/ResourceList.vue
 msgid "拷贝"
 msgstr "Copy"
@@ -1075,7 +1033,7 @@ msgid "资源预览"
 msgstr "Resource Preview"
 
 #: src/components/library/PreviewDrawer.vue
-msgid "无法显示这张图片"
+msgid "无法显示这张图像"
 msgstr "Unable to display this image"
 
 #: src/components/library/PreviewDrawer.vue
@@ -1141,8 +1099,8 @@ msgid "文件可能已被移动或编码不受支持，可尝试找回或在默�
 msgstr "The file may have been moved or use an unsupported codec. Try restoring it or playing it in your default app."
 
 #: src/components/library/PreviewDrawer.vue
-msgid "无法播放这个音频"
-msgstr "Unable to play this audio"
+msgid "无法播放这个音乐"
+msgstr "Unable to play this music"
 
 #: src/components/library/PreviewDrawer.vue
 msgid "无法读取这个文件"
@@ -1163,6 +1121,7 @@ msgstr "No resources yet"
 msgid "暂时无法打开资源库"
 msgstr "Unable to open library right now"
 
+#: src/components/library/PreviewDrawer.vue
 #: src/components/library/ResourceList.vue
 msgid "打开方式"
 msgstr "Open With"
@@ -1171,6 +1130,7 @@ msgstr "Open With"
 msgid "正在载入资源库"
 msgstr "Loading library"
 
+#: src/components/library/PreviewDrawer.vue
 #: src/components/library/ResourceList.vue
 #: src/pages/map/index.vue
 msgid "详情"
@@ -1465,9 +1425,12 @@ msgid "请检查文件是否还在原处"
 msgstr "Check whether the file is still at its original location."
 
 #: src/pages/library/index.vue
+#: src/pages/library/index.vue
+#: src/pages/map/index.vue
 msgid "已复制到剪贴板"
 msgstr "Copied to clipboard"
 
+#: src/pages/library/index.vue
 #: src/pages/library/index.vue
 msgid "无法复制到剪贴板，请稍后重试"
 msgstr "Unable to copy to clipboard. Please try again later."
@@ -1883,3 +1846,141 @@ msgstr "Stay"
 #: src/pages/map/index.vue
 msgid "离开"
 msgstr "Leave"
+
+#. 0: `${(res.skipped_outside_count)}`
+#: src/components/SyncFoldersSettings.vue
+msgid "已跳过 {0} 项不在当前同步文件夹内的路径"
+msgstr "Skipped {0} items outside the current sync folder"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "选择要排除的文件或文件夹"
+msgstr "Choose files or folders to exclude"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "选择要排除的文件夹"
+msgstr "Choose folders to exclude"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "选择要排除的文件"
+msgstr "Choose files to exclude"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "过滤规则分区"
+msgstr "Filter rule sections"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "手动排除"
+msgstr "Excluded"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "已排除的文件与文件夹"
+msgstr "Excluded files and folders"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "手动排除说明"
+msgstr "About excluded items"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "暂无手动排除项"
+msgstr "No excluded items"
+
+#. 0: `${(item.pattern)}`
+#: src/components/SyncFoldersSettings.vue
+msgid "移除排除项 {0}"
+msgstr "Remove exclusion {0}"
+
+#: src/components/SyncFoldersSettings.vue
+#: src/components/SyncFoldersSettings.vue
+msgid "添加排除项"
+msgstr "Add Exclusion"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "排除文件夹"
+msgstr "Exclude Folders"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "排除文件"
+msgstr "Exclude Files"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "目录不可用"
+msgstr "Folder unavailable"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "单向监听本地目录变化，不会修改本地文件；目录不可用时会自动暂停，原路径恢复后自动继续同步。"
+msgstr "Monitors local changes one-way without modifying local files. Pauses automatically if the folder becomes unavailable and resumes once it returns."
+
+#: src/components/library/presentation.ts
+msgid "拷贝文件路径"
+msgstr "Copy file path"
+
+#: src/components/library/presentation.ts
+msgid "拷贝链接"
+msgstr "Copy link"
+
+#. 0: `${(deletedFileExclusions.length)}`
+#: src/components/SyncFoldersSettings.vue
+msgid "已删忽略（{0}）"
+msgstr "Ignored after deletion ({0})"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "已删忽略"
+msgstr "Ignored after deletion"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "选中的文件或文件夹将跳过自动同步，不会删除本地文件；已导入资源将保留在库中。隐藏文件与临时文件默认自动忽略。"
+msgstr "Selected files or folders are skipped during auto-sync without deleting local files; imported resources remain in your library. Hidden and temporary files are ignored automatically."
+
+#: src/components/SyncFoldersSettings.vue
+msgid "点击下方「添加排除项」，选择不需要自动同步的文件或文件夹。"
+msgstr "Click \"Add Exclusion\" below to select files or folders you don't want to auto-sync."
+
+#: src/components/SyncFoldersSettings.vue
+msgid "已在资源库删除、不再自动同步的文件"
+msgstr "Files removed from library and no longer synced automatically"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "在资源库中删除自动同步导入的文件后，系统会记录在此以防下次自动重新导入；点击「恢复同步」可重新纳入。"
+msgstr "When you delete an auto-synced file from the library, it is recorded here so it isn't re-imported automatically; click \"Restore Sync\" to include it again."
+
+#: src/components/SyncFoldersSettings.vue
+msgid "已删忽略说明"
+msgstr "About deleted exclusions"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "暂无已删忽略文件"
+msgstr "No deleted exclusions"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "在资源库中删除自动同步导入的文件后，将自动记录于此，避免再次导回。"
+msgstr "Auto-synced files you delete from the library are recorded here automatically so they aren't re-imported."
+
+#: src/components/SyncFoldersSettings.vue
+msgid "确认移除排除项"
+msgstr "Confirm removing exclusion"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "移除排除项"
+msgstr "Remove exclusion"
+
+#. 0: renderedRemovingExclusion.kind === 'glob' ? `规则：${renderedRemovingExclusion.pattern}` \\: renderedRemovingExclusion.pattern
+#: src/components/SyncFoldersSettings.vue
+msgid "移除后，「{0}」将重新参与自动同步。"
+msgstr "Once removed, \"{0}\" will participate in auto-sync again."
+
+#. 0: `${(defaultOpenWithName.value)}`
+#: src/components/library/PreviewDrawer.vue
+msgid "使用 {0} 打开"
+msgstr "Open with {0}"
+
+#: src/components/library/PreviewDrawer.vue
+msgid "在系统默认应用中打开"
+msgstr "Open in system default app"
+
+#: src/components/library/PreviewDrawer.vue
+msgid "更多操作"
+msgstr "More actions"
+
+#: src/components/map/MapCanvas.vue
+msgid "关系图谱画布，可用方向键平移、加减键缩放、0 键适应画布"
+msgstr "Relation map canvas; use arrow keys to pan, plus/minus to zoom, and 0 to fit"

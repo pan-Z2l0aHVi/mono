@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { toast, type WebUiDialog, type WebUiEvent, type WebUiTextarea } from '@greypan/web-ui'
-import { lucideClipboardPaste, lucideX } from '@greypan/web-ui/icons'
+import { lucideClipboardPaste, radixIconsTrash } from '@greypan/web-ui/icons'
 import { Virtualizer } from 'virtua/vue'
 import { computed, ref, watch } from 'vue'
 
@@ -114,7 +114,7 @@ function submit() {
     <span slot="header">{{ dialogTitle }}</span>
 
     <div class="grid gap-2">
-      <p class="m-0 text-xs leading-4 text-[#6a6a70] dark:text-(--wui-color-text-secondary)">
+      <p class="m-0 text-xs leading-4 text-(--wui-color-text-secondary)">
         {{ dialogDescription }}
       </p>
       <web-ui-textarea
@@ -141,7 +141,7 @@ function submit() {
         </web-ui-tooltip>
       </web-ui-textarea>
       <div v-if="mode === 'add' && (candidates.length || invalid.length)" class="grid gap-1.5">
-        <p class="m-0 text-xs leading-4 text-[#6a6a70] dark:text-(--wui-color-text-secondary)">
+        <p class="m-0 text-xs leading-4 text-(--wui-color-text-secondary)">
           <MonoDigits :text="recognizedSummary" /><span v-if="duplicates"><MonoDigits :text="dedupedSummary" /></span
           ><span v-if="invalid.length" class="text-(--wui-color-danger,#dc2626)"
             ><MonoDigits :text="invalidSummary"
@@ -167,7 +167,7 @@ function submit() {
                 class="flex min-w-0 items-center gap-1 rounded-[10px] px-2 hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
               >
                 <span
-                  class="min-w-0 flex-1 truncate font-mono text-xs leading-8 text-[#22212a] dark:text-(--wui-color-text)"
+                  class="min-w-0 flex-1 truncate font-mono text-xs leading-8 text-(--wui-color-text)"
                   :title="item.url"
                 >
                   {{ item.url }}
@@ -176,10 +176,11 @@ function submit() {
                   icon
                   variant="ghost"
                   size="24"
+                  class="[--wui-button-color:var(--wui-color-danger)]"
                   :aria-label="`移除 ${item.url}`"
                   @click="removeCandidate(item.url)"
                 >
-                  <web-ui-icon :icon="lucideX" :size="12" />
+                  <web-ui-icon :icon="radixIconsTrash" :size="16" />
                 </web-ui-button>
               </div>
             </template>

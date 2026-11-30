@@ -12,7 +12,13 @@ import PreviewDrawer from '../PreviewDrawer.vue'
 interface MountOptions {
   open?: boolean
   mobile?: boolean
+  openExternal?: (target: string) => Promise<void>
+  resolveDefaultOpenWith?: (resource: ResourceView) => Promise<string>
   onRecover?: (source: ResourceSourceView) => void
+  onDetail?: (resource: ResourceView) => void
+  onShowInFileManager?: (source: ResourceSourceView) => void
+  onCopy?: (resource: ResourceView) => void
+  onCopyLocation?: (source: ResourceSourceView) => void
 }
 
 interface Mounted {
@@ -68,8 +74,13 @@ async function mountDrawer(initial: ResourceView | null, options: MountOptions =
           open: open.value,
           resource: current.value,
           mobile: options.mobile ?? false,
-          openExternal: async () => {},
-          onRecover: options.onRecover
+          openExternal: options.openExternal ?? (async () => {}),
+          resolveDefaultOpenWith: options.resolveDefaultOpenWith,
+          onRecover: options.onRecover,
+          onDetail: options.onDetail,
+          onShowInFileManager: options.onShowInFileManager,
+          onCopy: options.onCopy,
+          onCopyLocation: options.onCopyLocation
         })
     }
   })
@@ -186,7 +197,7 @@ describe('PreviewDrawer', () => {
     expect(img.host.querySelector('img')?.getAttribute('src')).toBe('/resource-media/source-1')
     img.host.querySelector('img')?.dispatchEvent(new Event('error'))
     await nextTick()
-    expect(img.host.querySelector('web-ui-empty')?.getAttribute('title')).toBe('无法显示这张图片')
+    expect(img.host.querySelector('web-ui-empty')?.getAttribute('title')).toBe('无法显示这张图像')
 
     const video = await mountDrawer(resourceOf(fileSource({ location: '/tmp/a.mp4' }), ResourceKind.ResourceKindVideo))
     expect(video.host.querySelector('video')?.hasAttribute('controls')).toBe(true)
@@ -195,7 +206,7 @@ describe('PreviewDrawer', () => {
     const audio = await mountDrawer(resourceOf(fileSource({ location: '/tmp/a.mp3' }), ResourceKind.ResourceKindAudio))
     audio.host.querySelector('audio')?.dispatchEvent(new Event('error'))
     await nextTick()
-    expect(audio.host.querySelector('web-ui-empty')?.getAttribute('title')).toBe('无法播放这个音频')
+    expect(audio.host.querySelector('web-ui-empty')?.getAttribute('title')).toBe('无法播放这个音乐')
 
     const text = await mountDrawer(
       resourceOf(fileSource({ location: '/tmp/a.txt' }), ResourceKind.ResourceKindDocument)
@@ -214,9 +225,9 @@ describe('PreviewDrawer', () => {
     expect(frame?.getAttribute('sandbox')).toBe(
       'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox'
     )
-    // 外跳按钮与图像控制组共用放置逻辑：玻璃按钮（默认 variant）浮在右下角。
+    // 外跳按钮与图像控制组共同给右下角 more 按钮让位：桌面 right-15，玻璃按钮（默认 variant）。
     const linkControls = url.host.querySelector<HTMLElement>('[data-preview-link]')
-    expect(linkControls?.className).toContain('right-4')
+    expect(linkControls?.className).toContain('right-15')
     expect(linkControls?.querySelector('web-ui-button')?.getAttribute('variant') ?? 'glass').toBe('glass')
   })
 
@@ -354,5 +365,99 @@ describe('PreviewDrawer', () => {
     await setOpen(false)
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', bubbles: true, cancelable: true }))
     expect(pause).toHaveBeenCalledTimes(1)
+  })
+
+  it('暂不支持应用内预览的空态展示默认应用打开按钮，并按需渲染右下角 more 菜单', async () => {
+    const openExternal = vi.fn<(target: string) => Promise<void>>(async () => {})
+    const onDetail = vi.fn<(resource: ResourceView) => void>()
+    const onShowInFileManager = vi.fn<(source: ResourceSourceView) => void>()
+    const onCopy = vi.fn<(resource: ResourceView) => void>()
+    const onCopyLocation = vi.fn<(source: ResourceSourceView) => void>()
+
+    const archive = resourceOf(
+      fileSource({ id: 'src-zip', location: '/tmp/skills.zip', available: true, mediaUrl: null }),
+      ResourceKind.ResourceKindArchive
+    )
+    const { host, setResource } = await mountDrawer(archive, {
+      openExternal,
+      resolveDefaultOpenWith: async () => '归档实用工具',
+      onDetail,
+      onShowInFileManager,
+      onCopy,
+      onCopyLocation
+    })
+    await Promise.resolve()
+    await nextTick()
+
+    const emptyAction = host.querySelector<HTMLElement>('web-ui-empty converge-button, web-ui-empty web-ui-button')
+    expect(emptyAction?.textContent).toContain('归档实用工具')
+    emptyAction?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(openExternal).toHaveBeenCalledWith('/tmp/skills.zip')
+
+    const more = host.querySelector<HTMLElement>('[data-preview-more]')
+    expect(more).not.toBeNull()
+    expect(more?.className).toContain('fixed')
+    expect(more?.className).toContain('right-4')
+    expect(more?.className).toContain('bottom-4')
+
+    const dropdown = more?.querySelector('web-ui-dropdown') as
+      | (HTMLElement & { hide?: (opts?: unknown) => void })
+      | null
+    const hideSpy = vi.fn<(opts?: unknown) => void>()
+    if (dropdown) dropdown.hide = hideSpy
+
+    const items = [...(more?.querySelectorAll('web-ui-dropdown-item') ?? [])]
+    const findItem = (label: string) =>
+      items.find(node =>
+        [...node.childNodes]
+          .filter(child => child.nodeType === Node.TEXT_NODE)
+          .some(child => child.textContent?.includes(label))
+      )
+
+    findItem('详情')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(onDetail).toHaveBeenCalledTimes(1)
+    expect(hideSpy).toHaveBeenCalledWith({ instant: true })
+
+    findItem('归档实用工具')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(openExternal).toHaveBeenCalledWith('/tmp/skills.zip')
+    expect(hideSpy).toHaveBeenCalledTimes(2)
+
+    findItem('拷贝文件路径')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(onCopyLocation).toHaveBeenCalledWith(expect.objectContaining({ id: 'src-zip', location: '/tmp/skills.zip' }))
+    expect(hideSpy).toHaveBeenCalledTimes(3)
+
+    findItem('拷贝')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(onCopy).toHaveBeenCalledTimes(1)
+    expect(hideSpy).toHaveBeenCalledTimes(4)
+
+    const unavailable = resourceOf(
+      fileSource({ id: 'src-missing', location: '/tmp/gone.zip', available: false, mediaUrl: null }),
+      ResourceKind.ResourceKindArchive
+    )
+    await setResource(unavailable)
+    expect(host.querySelector('[data-preview-more]')).toBeNull()
+  })
+
+  it('媒体加载失败空态也渲染引导主按钮并在可用时打开默认应用', async () => {
+    const openExternal = vi.fn<(target: string) => Promise<void>>(async () => {})
+    const video = resourceOf(
+      fileSource({ id: 'src-vid', location: '/tmp/bad.mp4', available: true, mediaUrl: '/resource-media/src-vid' }),
+      ResourceKind.ResourceKindVideo
+    )
+    const { host } = await mountDrawer(video, {
+      openExternal,
+      resolveDefaultOpenWith: async () => 'IINA'
+    })
+    await Promise.resolve()
+    await nextTick()
+
+    const videoEl = host.querySelector('video')
+    videoEl?.dispatchEvent(new Event('error'))
+    await nextTick()
+
+    const failAction = host.querySelector<HTMLElement>('web-ui-empty web-ui-button')
+    expect(failAction?.textContent).toContain('IINA')
+    failAction?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(openExternal).toHaveBeenCalledWith('/tmp/bad.mp4')
   })
 })

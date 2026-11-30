@@ -1,6 +1,8 @@
 import { formatRelativeTime, timestampMilliseconds } from '@greypan/js-kit'
 import {
   carbonNoImage,
+  cooliconsBoxOffRound,
+  cooliconsBoxTaped,
   fluentMusicNoteOff220Regular,
   hugeiconsFileNotFound,
   hugeiconsLicenseNo,
@@ -22,11 +24,14 @@ import {
 import { currentLocale } from '@/i18n'
 import type { ResourceKind, ResourceSourceView, ResourceView, TagColor } from '@/stores/library'
 
+import { ResourceKind as StorageResourceKind } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+
 const KIND_ICONS: Partial<Record<string, typeof lucideFile>> = {
   image: lucideImage,
   video: lucideFilm,
   audio: lucideMusic,
   document: lucideFileText,
+  archive: cooliconsBoxTaped,
   web: lucideGlobe,
   json: lucideCode,
   file: lucideFile,
@@ -35,10 +40,11 @@ const KIND_ICONS: Partial<Record<string, typeof lucideFile>> = {
 
 function getKindLabels(): Partial<Record<string, string>> {
   return {
-    image: '图片',
+    image: '图像',
     video: '视频',
-    audio: '音频',
+    audio: '音乐',
     document: '文档',
+    archive: '压缩包',
     web: '网页',
     json: '源代码',
     file: '文件',
@@ -51,6 +57,7 @@ const KIND_CONTAINERS: Partial<Record<string, string>> = {
   video: 'bg-purple-100 text-purple-700 dark:bg-purple-400/15 dark:text-purple-200',
   audio: 'bg-red-100 text-red-700 dark:bg-red-400/15 dark:text-red-200',
   document: 'bg-amber-100 text-amber-700 dark:bg-amber-400/15 dark:text-amber-200',
+  archive: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-400/15 dark:text-indigo-200',
   web: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-400/15 dark:text-cyan-200',
   json: 'bg-green-100 text-green-700 dark:bg-green-400/15 dark:text-green-200',
   file: 'bg-orange-100 text-orange-700 dark:bg-orange-400/15 dark:text-orange-200'
@@ -61,6 +68,7 @@ const KIND_TEXT: Partial<Record<string, string>> = {
   video: 'text-purple-600 dark:text-purple-300',
   audio: 'text-red-600 dark:text-red-300',
   document: 'text-amber-600 dark:text-amber-300',
+  archive: 'text-indigo-600 dark:text-indigo-300',
   web: 'text-cyan-600 dark:text-cyan-300',
   json: 'text-green-600 dark:text-green-300',
   file: 'text-orange-600 dark:text-orange-300'
@@ -102,10 +110,129 @@ const TAG_COLOR_CLASSES = {
 } satisfies Record<TagColor, string>
 
 export const metadataRowClass =
-  "relative flex min-w-0 items-center justify-between gap-4 px-4 py-3 after:absolute after:inset-x-4 after:bottom-0 after:h-px after:bg-[#1b1b20]/6 after:content-[''] last:after:hidden dark:after:bg-white/8"
-export const metadataLabelClass = 'shrink-0 text-xs leading-5 text-[#8a8a94] dark:text-(--wui-color-text-secondary)'
-export const metadataValueClass =
-  'min-w-0 truncate text-right text-xs leading-5 text-[#22212a] dark:text-(--wui-color-text)'
+  "relative flex min-w-0 items-center justify-between gap-4 px-4 py-3 after:absolute after:inset-x-4 after:bottom-0 after:h-px after:bg-(--interweave-divider) after:content-[''] last:after:hidden"
+export const metadataLabelClass = 'shrink-0 text-xs leading-5 text-(--wui-color-text-secondary)'
+export const metadataValueClass = 'min-w-0 truncate text-right text-xs leading-5 text-(--wui-color-text)'
+
+const EXTENSION_KIND_MAP: Record<string, ResourceKind> = {
+  avif: StorageResourceKind.ResourceKindImage,
+  bmp: StorageResourceKind.ResourceKindImage,
+  gif: StorageResourceKind.ResourceKindImage,
+  heic: StorageResourceKind.ResourceKindImage,
+  heif: StorageResourceKind.ResourceKindImage,
+  ico: StorageResourceKind.ResourceKindImage,
+  jpeg: StorageResourceKind.ResourceKindImage,
+  jpg: StorageResourceKind.ResourceKindImage,
+  png: StorageResourceKind.ResourceKindImage,
+  svg: StorageResourceKind.ResourceKindImage,
+  tif: StorageResourceKind.ResourceKindImage,
+  tiff: StorageResourceKind.ResourceKindImage,
+  webp: StorageResourceKind.ResourceKindImage,
+  '3gp': StorageResourceKind.ResourceKindVideo,
+  avi: StorageResourceKind.ResourceKindVideo,
+  flv: StorageResourceKind.ResourceKindVideo,
+  m4v: StorageResourceKind.ResourceKindVideo,
+  mkv: StorageResourceKind.ResourceKindVideo,
+  mov: StorageResourceKind.ResourceKindVideo,
+  mp4: StorageResourceKind.ResourceKindVideo,
+  mpeg: StorageResourceKind.ResourceKindVideo,
+  mpg: StorageResourceKind.ResourceKindVideo,
+  webm: StorageResourceKind.ResourceKindVideo,
+  wmv: StorageResourceKind.ResourceKindVideo,
+  aac: StorageResourceKind.ResourceKindAudio,
+  aif: StorageResourceKind.ResourceKindAudio,
+  aiff: StorageResourceKind.ResourceKindAudio,
+  alac: StorageResourceKind.ResourceKindAudio,
+  flac: StorageResourceKind.ResourceKindAudio,
+  m4a: StorageResourceKind.ResourceKindAudio,
+  mp3: StorageResourceKind.ResourceKindAudio,
+  oga: StorageResourceKind.ResourceKindAudio,
+  ogg: StorageResourceKind.ResourceKindAudio,
+  opus: StorageResourceKind.ResourceKindAudio,
+  wav: StorageResourceKind.ResourceKindAudio,
+  wma: StorageResourceKind.ResourceKindAudio,
+  csv: StorageResourceKind.ResourceKindDocument,
+  doc: StorageResourceKind.ResourceKindDocument,
+  docx: StorageResourceKind.ResourceKindDocument,
+  epub: StorageResourceKind.ResourceKindDocument,
+  html: StorageResourceKind.ResourceKindDocument,
+  htm: StorageResourceKind.ResourceKindDocument,
+  md: StorageResourceKind.ResourceKindDocument,
+  markdown: StorageResourceKind.ResourceKindDocument,
+  odt: StorageResourceKind.ResourceKindDocument,
+  pages: StorageResourceKind.ResourceKindDocument,
+  pdf: StorageResourceKind.ResourceKindDocument,
+  ppt: StorageResourceKind.ResourceKindDocument,
+  pptx: StorageResourceKind.ResourceKindDocument,
+  rtf: StorageResourceKind.ResourceKindDocument,
+  tex: StorageResourceKind.ResourceKindDocument,
+  tsv: StorageResourceKind.ResourceKindDocument,
+  txt: StorageResourceKind.ResourceKindDocument,
+  xls: StorageResourceKind.ResourceKindDocument,
+  xlsx: StorageResourceKind.ResourceKindDocument,
+  xml: StorageResourceKind.ResourceKindDocument,
+  yaml: StorageResourceKind.ResourceKindDocument,
+  yml: StorageResourceKind.ResourceKindDocument,
+  geojson: StorageResourceKind.ResourceKindJSON,
+  json: StorageResourceKind.ResourceKindJSON,
+  jsonl: StorageResourceKind.ResourceKindJSON,
+  ndjson: StorageResourceKind.ResourceKindJSON,
+  '7z': StorageResourceKind.ResourceKindArchive,
+  ace: StorageResourceKind.ResourceKindArchive,
+  alz: StorageResourceKind.ResourceKindArchive,
+  arc: StorageResourceKind.ResourceKindArchive,
+  arj: StorageResourceKind.ResourceKindArchive,
+  br: StorageResourceKind.ResourceKindArchive,
+  bz: StorageResourceKind.ResourceKindArchive,
+  bz2: StorageResourceKind.ResourceKindArchive,
+  cab: StorageResourceKind.ResourceKindArchive,
+  cpio: StorageResourceKind.ResourceKindArchive,
+  dar: StorageResourceKind.ResourceKindArchive,
+  gz: StorageResourceKind.ResourceKindArchive,
+  gzip: StorageResourceKind.ResourceKindArchive,
+  kgb: StorageResourceKind.ResourceKindArchive,
+  lha: StorageResourceKind.ResourceKindArchive,
+  lz: StorageResourceKind.ResourceKindArchive,
+  lz4: StorageResourceKind.ResourceKindArchive,
+  lzh: StorageResourceKind.ResourceKindArchive,
+  lzma: StorageResourceKind.ResourceKindArchive,
+  lzo: StorageResourceKind.ResourceKindArchive,
+  pea: StorageResourceKind.ResourceKindArchive,
+  rar: StorageResourceKind.ResourceKindArchive,
+  rz: StorageResourceKind.ResourceKindArchive,
+  s7z: StorageResourceKind.ResourceKindArchive,
+  shar: StorageResourceKind.ResourceKindArchive,
+  sit: StorageResourceKind.ResourceKindArchive,
+  sitx: StorageResourceKind.ResourceKindArchive,
+  sqx: StorageResourceKind.ResourceKindArchive,
+  sz: StorageResourceKind.ResourceKindArchive,
+  tar: StorageResourceKind.ResourceKindArchive,
+  taz: StorageResourceKind.ResourceKindArchive,
+  tbz: StorageResourceKind.ResourceKindArchive,
+  tbz2: StorageResourceKind.ResourceKindArchive,
+  tgz: StorageResourceKind.ResourceKindArchive,
+  tlz: StorageResourceKind.ResourceKindArchive,
+  txz: StorageResourceKind.ResourceKindArchive,
+  tz: StorageResourceKind.ResourceKindArchive,
+  tzst: StorageResourceKind.ResourceKindArchive,
+  wim: StorageResourceKind.ResourceKindArchive,
+  xar: StorageResourceKind.ResourceKindArchive,
+  xz: StorageResourceKind.ResourceKindArchive,
+  z: StorageResourceKind.ResourceKindArchive,
+  zip: StorageResourceKind.ResourceKindArchive,
+  zipx: StorageResourceKind.ResourceKindArchive,
+  zoo: StorageResourceKind.ResourceKindArchive,
+  zpaq: StorageResourceKind.ResourceKindArchive,
+  zst: StorageResourceKind.ResourceKindArchive,
+  zstd: StorageResourceKind.ResourceKindArchive,
+  zz: StorageResourceKind.ResourceKindArchive
+}
+
+/** 根据文件扩展名推断 ResourceKind（对齐后端 resource_metadata.go），用于尚未走后端探测的路径图标兜底。 */
+export function inferResourceKindFromPath(location: string): ResourceKind {
+  const ext = fileExtension(location).toLowerCase()
+  return (ext && EXTENSION_KIND_MAP[ext]) || StorageResourceKind.ResourceKindFile
+}
 export function resourceIcon(kind: ResourceKind) {
   return KIND_ICONS[kind] ?? KIND_ICONS.file
 }
@@ -121,6 +248,8 @@ export function unavailableResourceIcon(kind: ResourceKind, source?: ResourceSou
       return fluentMusicNoteOff220Regular
     case 'document':
       return hugeiconsLicenseNo
+    case 'archive':
+      return cooliconsBoxOffRound
     default:
       return hugeiconsFileNotFound
   }
@@ -136,7 +265,7 @@ export function resourceKindClass(kind: ResourceKind) {
 }
 
 export function resourceKindTextClass(kind: ResourceKind) {
-  return KIND_TEXT[kind] ?? 'text-[#c0c0c8] dark:text-(--wui-color-text-tertiary)'
+  return KIND_TEXT[kind] ?? 'text-(--interweave-text-tertiary)'
 }
 
 /**
@@ -196,6 +325,23 @@ export function fileExtension(location: string) {
 
 export function primarySource(resource: ResourceView) {
   return resource.preferred ?? resource.sources[0] ?? null
+}
+
+/**
+ * 选取复制/查看位置动作的目标来源：首选有效可用来源，其次任一可用来源，再次带 location 的网页链接。
+ */
+export function copyableSource(resource: ResourceView | null | undefined): ResourceSourceView | null {
+  if (!resource) return null
+  if (resource.preferred?.available && resource.preferred.location) return resource.preferred
+  const available = resource.sources.find(source => source.available && source.location)
+  if (available) return available
+  const primary = primarySource(resource)
+  if (primary?.type === 'url' && primary.location) return primary
+  return null
+}
+
+export function copyLocationLabel(source: ResourceSourceView) {
+  return source.type === 'file' ? '拷贝文件路径' : '拷贝链接'
 }
 
 export { timestampMilliseconds }
