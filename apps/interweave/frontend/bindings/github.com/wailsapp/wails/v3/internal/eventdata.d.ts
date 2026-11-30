@@ -18,6 +18,7 @@ import type * as settings$0 from "../../../../pan-Z2l0aHVi/mono/apps/interweave/
 declare module "@wailsio/runtime" {
     namespace Events {
         interface CustomEvents {
+            "library:changed": service$0.LibraryChangedEventDTO;
             "library:files-dropped": string[];
             "library:previews-revoked": string[];
             "library:resource-batch-progress": service$0.ResourceBatchProgressDTO;

@@ -14,6 +14,7 @@ import type {
   ResourceLocationMatchDTO,
   SourceAvailabilityEventDTO,
   SourceProbeResultDTO,
+  LibraryChangedEventDTO,
   SyncBatchEventDTO,
   SyncExclusionDTO,
   SyncExclusionInputDTO,
@@ -51,6 +52,7 @@ export { SyncExclusionKind, SyncFolderStatus }
 /** 本地文件夹自动同步 DTO 与事件载荷；类型取生成绑定。 */
 export type {
   AddSyncFolderInputDTO,
+  LibraryChangedEventDTO,
   SyncBatchEventDTO,
   SyncExclusionDTO,
   SyncExclusionInputDTO,
@@ -167,6 +169,7 @@ export interface LibraryEventCapabilities {
   onResourceBatchProgress(listener: (event: ResourceBatchProgressDTO) => void): () => void
   /** 自动同步引擎节流聚合后的资源库增量变更事件。 */
   onSyncBatchApplied(listener: (event: SyncBatchEventDTO) => void): () => void
+  onLibraryChanged?(listener: (event: LibraryChangedEventDTO) => void): () => void
   /** 同步文件夹状态、进度与诊断信息变更事件。 */
   onSyncFolderChanged(listener: (event: SyncFolderEventDTO) => void): () => void
 }
@@ -316,4 +319,10 @@ export function requireSourceProbeResultDTO(value: SourceProbeResultDTO | null, 
 export function requireMapDTO<T>(value: T | null, action: string): T {
   if (value) return value
   throw new Error(`${action}未返回结果`)
+}
+
+export function isLibraryChangedEvent(value: unknown): value is LibraryChangedEventDTO {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  return typeof record.scope === 'string' && isStringArray(record.resource_ids) && typeof record.origin === 'string'
 }

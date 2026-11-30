@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"path/filepath"
@@ -106,6 +107,41 @@ func (ing *ingestion) probe(ctx context.Context, location string, srcType storag
 	}
 }
 
+// probeWithFetcher 使用指定 Fetcher 与独立预算执行探测；若命中 SSRF 拦截则显式返回错误。
+func (ing *ingestion) probeWithFetcher(
+	ctx context.Context,
+	location string,
+	srcType storage.SourceType,
+	fetcher *remote.Fetcher,
+	budget time.Duration,
+) (probeOutcome, error) {
+	if srcType != storage.SourceTypeURL {
+		return ing.probe(ctx, location, srcType), nil
+	}
+	parsed, _ := url.Parse(location)
+	outcome := probeOutcome{defaultTitle: parsed.Hostname()}
+	if budget <= 0 {
+		budget = ingestBudget
+	}
+	fetchCtx, cancel := context.WithTimeout(ctx, budget)
+	defer cancel()
+
+	meta, reachability, err := fetcher.FetchURL(fetchCtx, location)
+	if errors.Is(err, remote.ErrSSRFBlocked) {
+		return probeOutcome{}, err
+	}
+	if meta != nil {
+		if meta.Title != "" {
+			outcome.defaultTitle = meta.Title
+		}
+		if bytes, mErr := json.Marshal(meta); mErr == nil {
+			outcome.metadataJSON = string(bytes)
+		}
+	}
+	outcome.available = reachability == remote.ReachabilityAvailable
+	return outcome, nil
+}
+
 // 依 AGENTS.md「Resource 标题」：文件入口以文件名作为默认标题，异常路径名回退到清理后的完整路径。
 func fileDefaultTitle(cleanPath string) string {
 	base := filepath.Base(cleanPath)
@@ -132,6 +168,7 @@ const (
 type ingestWrite struct {
 	mode         ingestMode
 	defaultTitle string // 仅 ingestNewResource 使用：首次纳入的默认标题（AGENTS.md「Resource 标题」）
+	note         string // 仅 ingestNewResource 使用：可选初始备注
 	resourceID   string // 仅 ingestAppendSource 使用：归属目标
 	sourceID     string // ingestReplaceSource / ingestRefreshSource：原位目标
 	srcType      storage.SourceType
@@ -139,6 +176,7 @@ type ingestWrite struct {
 	probe        probeOutcome
 	// tagNames 仅 ingestNewResource 使用：随 Resource 一次建齐的初始标签名（原始输入，事务内归一化）。
 	tagNames []string
+	beforeTx func(tx *sql.Tx) error
 	afterTx  func(tx *sql.Tx, now int64) error
 }
 
@@ -155,12 +193,17 @@ func (ing *ingestion) write(ctx context.Context, w ingestWrite) (ingestResult, e
 	result := ingestResult{resourceID: w.resourceID, sourceID: w.sourceID}
 
 	err := ing.db.WithTx(ctx, func(tx *sql.Tx) error {
+		if w.beforeTx != nil {
+			if err := w.beforeTx(tx); err != nil {
+				return err
+			}
+		}
 		switch w.mode {
 		case ingestNewResource:
 			res := Resource{
 				ID:        id.NewID(),
 				Title:     w.defaultTitle,
-				Note:      "",
+				Note:      w.note,
 				CreatedAt: now,
 				UpdatedAt: now,
 			}

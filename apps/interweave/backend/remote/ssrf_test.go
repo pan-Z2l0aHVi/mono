@@ -1,0 +1,172 @@
+package remote
+
+import (
+	"context"
+	"errors"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+func TestValidatePublicIP(t *testing.T) {
+	blocked := []string{
+		"127.0.0.1",
+		"127.255.255.254",
+		"::1",
+		"::ffff:127.0.0.1",
+		"0.0.0.0",
+		"0.1.2.3",
+		"::",
+		"10.0.0.1",
+		"172.16.0.1",
+		"192.168.1.1",
+		"169.254.169.254",
+		"::ffff:169.254.169.254",
+		"100.64.0.1",
+		"100.127.255.254",
+		"198.18.0.1",
+		"224.0.0.1",
+		"240.0.0.1",
+		"255.255.255.255",
+		"fe80::1",
+		"fc00::1",
+		"fd12:3456::1",
+		"64:ff9b::1.2.3.4",
+		"64:ff9b:1::1",
+		"2002:7f00:0001::1",
+		"2001:0000:4136:e378::1",
+	}
+	for _, raw := range blocked {
+		ip := net.ParseIP(raw)
+		if ip == nil {
+			t.Fatalf("failed to parse IP %q", raw)
+		}
+		if err := ValidatePublicIP(ip); !errors.Is(err, ErrSSRFBlocked) {
+			t.Errorf("expected ErrSSRFBlocked for %s, got %v", raw, err)
+		}
+	}
+
+	allowed := []string{
+		"1.1.1.1",
+		"8.8.8.8",
+		"93.184.216.34",
+		"2606:4700:4700::1111",
+	}
+	for _, raw := range allowed {
+		ip := net.ParseIP(raw)
+		if ip == nil {
+			t.Fatalf("failed to parse IP %q", raw)
+		}
+		if err := ValidatePublicIP(ip); err != nil {
+			t.Errorf("expected allowed for %s, got %v", raw, err)
+		}
+	}
+}
+
+func TestSSRFSafeClient_BlocksLoopbackAndProxyEnv(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	// 即使设置 HTTP_PROXY 环境变量，Proxy: nil 仍须阻止访问本机地址。
+	t.Setenv("HTTP_PROXY", srv.URL)
+	t.Setenv("HTTPS_PROXY", srv.URL)
+
+	client := NewSSRFSafeClient(3 * time.Second)
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, srv.URL, nil)
+	if err != nil {
+		t.Fatalf("new request: %v", err)
+	}
+	_, err = client.Do(req)
+	if !errors.Is(err, ErrSSRFBlocked) {
+		t.Fatalf("expected ErrSSRFBlocked for loopback server, got %v", err)
+	}
+}
+
+func TestSSRFSafeClient_BlocksIfAnyResolvedIPPrivate(t *testing.T) {
+	client := newSSRFSafeClientWithLookup(2*time.Second, func(_ context.Context, _ string) ([]net.IPAddr, error) {
+		return []net.IPAddr{
+			{IP: net.ParseIP("93.184.216.34")},
+			{IP: net.ParseIP("127.0.0.1")},
+		}, nil
+	}, nil)
+
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://dual.example.test/", nil)
+	if err != nil {
+		t.Fatalf("new request: %v", err)
+	}
+	_, err = client.Do(req)
+	if !errors.Is(err, ErrSSRFBlocked) {
+		t.Fatalf("expected ErrSSRFBlocked when any resolved IP is private, got %v", err)
+	}
+}
+
+func TestSSRFSafeClient_BlocksTooManyRedirectsAndBadScheme(t *testing.T) {
+	client := NewSSRFSafeClient(2 * time.Second)
+	dummyReq, _ := http.NewRequest(http.MethodGet, "file:///etc/passwd", nil)
+	if err := client.CheckRedirect(dummyReq, []*http.Request{dummyReq}); !errors.Is(err, ErrSSRFBlocked) {
+		t.Fatalf("expected ErrSSRFBlocked for file:// redirect, got %v", err)
+	}
+
+	httpReq, _ := http.NewRequest(http.MethodGet, "https://example.com/hop4", nil)
+	via := []*http.Request{httpReq, httpReq, httpReq, httpReq}
+	if err := client.CheckRedirect(httpReq, via); !errors.Is(err, ErrSSRFBlocked) {
+		t.Fatalf("expected ErrSSRFBlocked for >3 redirects, got %v", err)
+	}
+}
+
+func TestValidatePublicIP_BlocksTransitionAndReservedRanges(t *testing.T) {
+	blocked := []string{
+		"::127.0.0.1",
+		"::169.254.169.254",
+		"::ffff:0:127.0.0.1",
+		"fec0::1",
+		"192.0.0.1",
+		"192.88.99.1",
+		"192.0.2.1",
+		"198.51.100.1",
+		"203.0.113.1",
+		"2001:db8::1",
+	}
+	for _, raw := range blocked {
+		ip := net.ParseIP(raw)
+		if ip == nil {
+			t.Fatalf("failed to parse test IP %q", raw)
+		}
+		if err := ValidatePublicIP(ip); !errors.Is(err, ErrSSRFBlocked) {
+			t.Errorf("ValidatePublicIP(%q): expected ErrSSRFBlocked, got %v", raw, err)
+		}
+	}
+}
+
+func TestSSRFSafeClient_BlocksDNSRebindingAndRedirectToLoopback(t *testing.T) {
+	var calls atomic.Int32
+	client := newSSRFSafeClientWithLookup(2*time.Second, func(_ context.Context, _ string) ([]net.IPAddr, error) {
+		if calls.Add(1) == 1 {
+			return []net.IPAddr{{IP: net.ParseIP("93.184.216.34")}}, nil
+		}
+		return []net.IPAddr{{IP: net.ParseIP("127.0.0.1")}}, nil
+	}, &net.Dialer{Timeout: 50 * time.Millisecond})
+
+	req1, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://rebind.example.test:1/", nil)
+	_, _ = client.Do(req1)
+	req2, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://rebind.example.test:1/", nil)
+	_, err := client.Do(req2)
+	if !errors.Is(err, ErrSSRFBlocked) {
+		t.Fatalf("expected ErrSSRFBlocked on rebind to loopback, got %v", err)
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "http://127.0.0.1:80/secret", http.StatusFound)
+	}))
+	defer srv.Close()
+
+	req3, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, srv.URL, nil)
+	if _, err := NewSSRFSafeClient(2 * time.Second).Do(req3); !errors.Is(err, ErrSSRFBlocked) {
+		t.Fatalf("expected ErrSSRFBlocked on loopback request, got %v", err)
+	}
+}

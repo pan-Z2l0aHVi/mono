@@ -15,11 +15,43 @@ const (
 	maxRequestBodyBytes = 1 << 20 // 1 MiB
 )
 
+// inFlightGate 保护单实例的在途请求计数：在 markClosing 后拒绝新的 enter，
+// 从根源消除 WaitGroup Add 与 Wait 的并发竞态。
+type inFlightGate struct {
+	mu      sync.Mutex
+	closing bool
+	wg      sync.WaitGroup
+}
+
+func (g *inFlightGate) enter() bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.closing {
+		return false
+	}
+	g.wg.Add(1)
+	return true
+}
+
+func (g *inFlightGate) leave() {
+	g.wg.Done()
+}
+
+func (g *inFlightGate) markClosing() {
+	g.mu.Lock()
+	g.closing = true
+	g.mu.Unlock()
+}
+
+func (g *inFlightGate) wait() {
+	g.wg.Wait()
+}
+
 type middlewareConfig struct {
-	expectedPort   int
-	sem            chan struct{}
-	activeHandlers *sync.WaitGroup
-	logf           func(format string, args ...any)
+	expectedPort int
+	sem          chan struct{}
+	gate         *inFlightGate
+	logf         func(format string, args ...any)
 }
 
 // buildHTTPHandler 按 ADR-0027 §3 固定顺序构建纵深安全与限流中间件链：
@@ -73,10 +105,15 @@ func buildHTTPHandler(inner http.Handler, cfg middlewareConfig) http.Handler {
 			return
 		}
 
-		// 5. 请求体上限 + 6. 在途计数
+		// 5. 请求体上限 + 6. 在途门控（关闭后直接拒绝，避免 WaitGroup Add/Wait 竞态）
 		r.Body = http.MaxBytesReader(w, r.Body, maxRequestBodyBytes)
-		cfg.activeHandlers.Add(1)
-		defer cfg.activeHandlers.Done()
+		if cfg.gate != nil {
+			if !cfg.gate.enter() {
+				writePlainError(w, http.StatusServiceUnavailable, "server shutting down")
+				return
+			}
+			defer cfg.gate.leave()
+		}
 
 		inner.ServeHTTP(w, r)
 	})

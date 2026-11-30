@@ -25,7 +25,7 @@ type Status struct {
 	UpdatedAt   string
 }
 
-// SettingsSnapshot 是 settings_get 的 5 字段非敏感 UI 偏好白名单投影。
+// SettingsSnapshot 是 settings_get 的非敏感 UI 偏好白名单投影。
 // 通过 main.go 窄闭包注入，彻底隔绝 backend/mcp 对 backend/settings 的包依赖。
 type SettingsSnapshot struct {
 	Locale        string `json:"locale" jsonschema:"User locale preference (system, zh-CN, or en)"`
@@ -38,17 +38,47 @@ type SettingsSnapshot struct {
 // SettingsReader 由组合根注入，仅读取非敏感 UI 偏好。
 type SettingsReader func() SettingsSnapshot
 
-// LibraryReader 收口首版 6 个只读 Tool 所需的最小领域接口；*core.Library 直接满足此接口。
+// LibraryReader 收口只读 Tool 所需的最小领域接口；*core.Library 直接满足此接口。
 type LibraryReader interface {
 	SearchResources(ctx context.Context, query core.SearchResourcesQuery) (core.SearchResourcesResult, error)
 	GetResource(ctx context.Context, resourceID string) (*core.ResourceView, error)
 	FindResourceLocationMatches(ctx context.Context, input string, srcType storage.SourceType) ([]core.ResourceLocationMatch, error)
 	ListTags(ctx context.Context, query core.ListTagsQuery) (core.ListTagsResult, error)
+	SuggestTags(ctx context.Context, query string, limit int) ([]core.Tag, error)
 	GetGlobalMapBounded(ctx context.Context, opts core.GlobalMapOptions) (*core.BoundedGlobalMap, error)
 	GetLocalMapBounded(ctx context.Context, tagID string, opts core.LocalMapOptions) (*core.BoundedLocalMap, error)
 }
 
-// --- Tool Input / Output DTOs（独立于 core/settings 内部模型，deny-by-default 显式投影）---
+// LibraryMutator 扩展 LibraryReader 以支持全部资源与来源写操作；*core.Library 直接满足此接口。
+type LibraryMutator interface {
+	LibraryReader
+	CreateResourceStrict(ctx context.Context, input core.CreateResourceStrictInput) (*core.ResourceView, error)
+	BatchCreateResourcesMCP(ctx context.Context, items []core.BatchCreateItemInput, limit int, origin core.MutationOrigin) (core.BatchCreateSummary, error)
+	UpdateResource(ctx context.Context, resourceID string, input core.UpdateResourceInput) (*core.ResourceView, error)
+	DeleteResourceWithOrigin(ctx context.Context, resourceID string, origin core.MutationOrigin) error
+	AddSourceStrict(ctx context.Context, resourceID string, srcType storage.SourceType, input string, origin core.MutationOrigin) (*core.ResourceView, error)
+	ReplaceSourceWithOrigin(ctx context.Context, sourceID string, input string, origin core.MutationOrigin) (*core.ResourceView, error)
+	SetPreferredSourceWithOrigin(ctx context.Context, resourceID string, sourceID string, origin core.MutationOrigin) (*core.ResourceView, error)
+	RemoveSourceWithOrigin(ctx context.Context, sourceID string, origin core.MutationOrigin) (*core.ResourceView, error)
+	RefreshSourceChecked(ctx context.Context, sourceID string, origin core.MutationOrigin) (core.RefreshSourceResult, error)
+}
+
+// SyncCoordinator 收口全部同步文件夹管理操作，零 Wails 依赖，由组合根将 core + syncwatch 编排注入。
+type SyncCoordinator interface {
+	ListSyncFolders(ctx context.Context) ([]core.SyncFolderView, error)
+	GetSyncFolder(ctx context.Context, folderID string) (core.SyncFolderView, error)
+	PrescanSyncFolder(ctx context.Context, rawPath string, exclusions []storage.SyncExclusionModel) (core.SyncPrescanResult, error)
+	AddSyncFolder(ctx context.Context, input core.AddSyncFolderInput) (core.SyncFolderView, error)
+	RemoveSyncFolder(ctx context.Context, folderID string, removeUnedited bool) ([]string, error)
+	SetSyncFolderEnabled(ctx context.Context, folderID string, enabled bool) (core.SyncFolderView, error)
+	AddSyncExclusion(ctx context.Context, folderID string, kind storage.SyncExclusionKind, rawPattern string) (core.SyncFolderView, error)
+	RemoveSyncExclusion(ctx context.Context, exclusionID string) (core.SyncFolderView, error)
+	ClearDeletedFileExclusions(ctx context.Context, folderID string) (core.SyncFolderView, error)
+	RetrySyncFolder(ctx context.Context, folderID string) (core.SyncFolderView, error)
+	ConfirmSyncFolderMassDelete(ctx context.Context, folderID string, generation int64) (core.ReconcileResult, error)
+}
+
+// --- 只读 Tool Input / Output DTOs ---
 
 type SearchResourcesInput struct {
 	Query      string   `json:"query,omitempty" jsonschema:"Optional search keyword matched against title, note, and source locations (max 256 chars)"`
@@ -103,16 +133,17 @@ type TagDTO struct {
 }
 
 type ResourceDetailDTO struct {
-	ID            string      `json:"id"`
-	Title         string      `json:"title"`
-	Note          string      `json:"note"`
-	NoteTruncated bool        `json:"noteTruncated"`
-	Kind          string      `json:"kind"`
-	SizeBytes     *int64      `json:"sizeBytes,omitempty"`
-	Sources       []SourceDTO `json:"sources"`
-	Tags          []TagDTO    `json:"tags"`
-	CreatedAt     int64       `json:"createdAt"`
-	UpdatedAt     int64       `json:"updatedAt"`
+	ID                string      `json:"id"`
+	Title             string      `json:"title"`
+	Note              string      `json:"note"`
+	NoteTruncated     bool        `json:"noteTruncated"`
+	Kind              string      `json:"kind"`
+	PreferredSourceID string      `json:"preferredSourceId,omitempty"`
+	SizeBytes         *int64      `json:"sizeBytes,omitempty"`
+	Sources           []SourceDTO `json:"sources"`
+	Tags              []TagDTO    `json:"tags"`
+	CreatedAt         int64       `json:"createdAt"`
+	UpdatedAt         int64       `json:"updatedAt"`
 }
 
 type FindByLocationInput struct {
@@ -148,6 +179,15 @@ type TagWithCountDTO struct {
 type ListTagsOutput struct {
 	Items []TagWithCountDTO `json:"items"`
 	Total int               `json:"total"`
+}
+
+type SuggestTagsInput struct {
+	Query string `json:"query,omitempty" jsonschema:"Optional substring query for tag suggestions"`
+	Limit int    `json:"limit,omitempty" jsonschema:"Maximum suggestions to return (default 10, max 50)"`
+}
+
+type SuggestTagsOutput struct {
+	Items []TagDTO `json:"items"`
 }
 
 type GetGlobalMapInput struct {
@@ -189,3 +229,203 @@ type GetLocalMapOutput struct {
 }
 
 type SettingsGetInput struct{}
+
+// --- 写操作 Tool Input / Output DTOs ---
+
+type CreateResourceInput struct {
+	SourceType string   `json:"sourceType" jsonschema:"Source type: file or url"`
+	Location   string   `json:"location" jsonschema:"Absolute local file path or http/https URL"`
+	Title      string   `json:"title,omitempty" jsonschema:"Optional initial title; derived from filename or webpage if omitted"`
+	Note       string   `json:"note,omitempty" jsonschema:"Optional initial personal note"`
+	Tags       []string `json:"tags,omitempty" jsonschema:"Optional initial semantic tag names"`
+}
+
+type BatchCreateItemDTO struct {
+	SourceType string   `json:"sourceType" jsonschema:"Source type: file (file or directory to expand) or url"`
+	Location   string   `json:"location" jsonschema:"Absolute file/directory path or http/https URL"`
+	Title      string   `json:"title,omitempty" jsonschema:"Optional title (applies to single file or URL items)"`
+	Note       string   `json:"note,omitempty" jsonschema:"Optional note"`
+	Tags       []string `json:"tags,omitempty" jsonschema:"Optional semantic tag names"`
+}
+
+type BatchCreateResourcesInput struct {
+	Items []BatchCreateItemDTO `json:"items" jsonschema:"List of file paths (directories expanded recursively) or URLs to import (max 100 items after expansion)"`
+}
+
+type BatchCreatedDTO struct {
+	Index    int                `json:"index"`
+	Location string             `json:"location"`
+	Resource ResourceSummaryDTO `json:"resource"`
+}
+
+type BatchSkippedDTO struct {
+	Index              int    `json:"index"`
+	Location           string `json:"location"`
+	ExistingResourceID string `json:"existingResourceId"`
+	Reason             string `json:"reason"`
+}
+
+type BatchFailedDTO struct {
+	Index    int    `json:"index"`
+	Location string `json:"location"`
+	Code     string `json:"code"`
+	Message  string `json:"message"`
+}
+
+type BatchCreateResourcesOutput struct {
+	Created       []BatchCreatedDTO `json:"created"`
+	Skipped       []BatchSkippedDTO `json:"skipped"`
+	Failed        []BatchFailedDTO  `json:"failed"`
+	ExpandedCount int               `json:"expandedCount"`
+}
+
+type UpdateResourceInput struct {
+	ID         string    `json:"id" jsonschema:"Resource ID to update"`
+	Title      *string   `json:"title,omitempty" jsonschema:"New non-empty title; omit or pass null to keep unchanged (empty string is rejected)"`
+	Note       *string   `json:"note,omitempty" jsonschema:"New note; omit or pass null to keep unchanged; pass empty string to clear"`
+	Tags       *[]string `json:"tags,omitempty" jsonschema:"Full replacement list of tag names (empty array clears all tags); mutually exclusive with addTags/removeTags"`
+	AddTags    []string  `json:"addTags,omitempty" jsonschema:"Incremental tag names to add (get-or-create); mutually exclusive with tags"`
+	RemoveTags []string  `json:"removeTags,omitempty" jsonschema:"Incremental tag names to remove (idempotently ignores missing tags); mutually exclusive with tags"`
+}
+
+type DeleteResourceInput struct {
+	ID string `json:"id" jsonschema:"Resource ID to delete from the library (does not delete external files)"`
+}
+
+type DeleteResourceOutput struct {
+	DeletedID string `json:"deletedId"`
+}
+
+type AddSourceInput struct {
+	ResourceID string `json:"resourceId" jsonschema:"Target resource ID"`
+	SourceType string `json:"sourceType" jsonschema:"Source type: file or url"`
+	Location   string `json:"location" jsonschema:"Absolute file path or http/https URL"`
+}
+
+type ReplaceSourceInput struct {
+	SourceID string `json:"sourceId" jsonschema:"Source ID to replace in-place"`
+	Location string `json:"location" jsonschema:"New absolute file path or http/https URL (must match existing source type)"`
+}
+
+type SetPreferredSourceInput struct {
+	ResourceID string `json:"resourceId" jsonschema:"Target resource ID"`
+	SourceID   string `json:"sourceId" jsonschema:"Source ID to set as preferred"`
+}
+
+type RemoveSourceInput struct {
+	SourceID string `json:"sourceId" jsonschema:"Source ID to remove (cannot remove the last remaining source of a resource)"`
+}
+
+type RefreshSourceInput struct {
+	SourceID string `json:"sourceId" jsonschema:"Source ID to refresh (automatically dispatches local file check or SSRF-safe URL probe)"`
+}
+
+type RefreshSourceOutput struct {
+	SourceType string            `json:"sourceType"`
+	Available  bool              `json:"available"`
+	Reason     string            `json:"reason,omitempty"`
+	Resource   ResourceDetailDTO `json:"resource"`
+}
+
+// --- Sync Folder Tool Input / Output DTOs ---
+
+type SyncExclusionDTO struct {
+	ExclusionID string `json:"exclusionId"`
+	Kind        string `json:"kind"`
+	Pattern     string `json:"pattern"`
+	CreatedAt   int64  `json:"createdAt"`
+}
+
+type SyncFolderDTO struct {
+	FolderID               string             `json:"folderId"`
+	RootPath               string             `json:"rootPath"`
+	Enabled                bool               `json:"enabled"`
+	Status                 string             `json:"status"`
+	ScanState              string             `json:"scanState"`
+	LastSyncedAt           int64              `json:"lastSyncedAt"`
+	LastError              string             `json:"lastError,omitempty"`
+	SyncedResourceCount    int                `json:"syncedResourceCount"`
+	PendingMassDeleteCount int                `json:"pendingMassDeleteCount"`
+	RecoveryGeneration     int64              `json:"recoveryGeneration"`
+	Exclusions             []SyncExclusionDTO `json:"exclusions"`
+	CreatedAt              int64              `json:"createdAt"`
+}
+
+type SyncListFoldersInput struct{}
+
+type SyncListFoldersOutput struct {
+	Folders []SyncFolderDTO `json:"folders"`
+}
+
+type SyncExclusionInputDTO struct {
+	Kind    string `json:"kind" jsonschema:"Exclusion kind: dir or glob"`
+	Pattern string `json:"pattern" jsonschema:"Relative directory path or glob pattern"`
+}
+
+type SyncPrescanFolderInput struct {
+	RootPath   string                  `json:"rootPath" jsonschema:"Absolute local directory path to prescan"`
+	Exclusions []SyncExclusionInputDTO `json:"exclusions,omitempty" jsonschema:"Optional candidate exclusion rules"`
+}
+
+type SyncSubdirCountDTO struct {
+	RelPath   string `json:"relPath"`
+	Name      string `json:"name"`
+	FileCount int    `json:"fileCount"`
+}
+
+type SyncPrescanFolderOutput struct {
+	RootPath   string               `json:"rootPath"`
+	TotalFiles int                  `json:"totalFiles"`
+	Subdirs    []SyncSubdirCountDTO `json:"subdirs"`
+}
+
+type SyncAddFolderInput struct {
+	RootPath   string                  `json:"rootPath" jsonschema:"Absolute local directory path to add as a one-way sync folder"`
+	Exclusions []SyncExclusionInputDTO `json:"exclusions,omitempty" jsonschema:"Optional initial exclusion rules"`
+}
+
+type SyncSetFolderEnabledInput struct {
+	FolderID string `json:"folderId" jsonschema:"Sync folder ID"`
+	Enabled  bool   `json:"enabled" jsonschema:"Target enabled state"`
+}
+
+type SyncRetryFolderInput struct {
+	FolderID string `json:"folderId" jsonschema:"Sync folder ID to retry or trigger an async rescan"`
+}
+
+type SyncRemoveFolderInput struct {
+	FolderID       string `json:"folderId" jsonschema:"Sync folder ID to remove"`
+	RemoveUnedited bool   `json:"removeUnedited,omitempty" jsonschema:"If true, also removes auto-synced unedited resources from this folder (defaults to false)"`
+}
+
+type SyncRemoveFolderOutput struct {
+	FolderID           string   `json:"folderId"`
+	RemovedResourceIDs []string `json:"removedResourceIds"`
+}
+
+type SyncAddExclusionInput struct {
+	FolderID string `json:"folderId" jsonschema:"Sync folder ID"`
+	Kind     string `json:"kind" jsonschema:"Exclusion kind: dir or glob"`
+	Pattern  string `json:"pattern" jsonschema:"Relative directory path or glob pattern"`
+}
+
+type SyncRemoveExclusionInput struct {
+	ExclusionID string `json:"exclusionId" jsonschema:"Exclusion ID from sync_list_folders"`
+}
+
+type SyncClearDeletedFileExclusionsInput struct {
+	FolderID string `json:"folderId" jsonschema:"Sync folder ID whose deleted_file exclusions should be cleared"`
+}
+
+type SyncConfirmFolderMassDeleteInput struct {
+	FolderID           string `json:"folderId" jsonschema:"Sync folder ID in paused_mass_delete state"`
+	RecoveryGeneration int64  `json:"recoveryGeneration" jsonschema:"Latest recoveryGeneration from sync_list_folders to guard against stale snapshots"`
+}
+
+type SyncConfirmFolderMassDeleteOutput struct {
+	FolderID     string `json:"folderId"`
+	AddedCount   int    `json:"addedCount"`
+	UpdatedCount int    `json:"updatedCount"`
+	RemovedCount int    `json:"removedCount"`
+	TrippedState string `json:"trippedState,omitempty"`
+}

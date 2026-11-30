@@ -292,6 +292,42 @@ export class ImportExpansionDTO {
 }
 
 /**
+ * LibraryChangedEventDTO 描述由 core 写事务提交后发射的粗粒度资源库变更事件。
+ */
+export class LibraryChangedEventDTO {
+    "scope": string;
+    "resource_ids": string[];
+    "origin": string;
+
+    /** Creates a new LibraryChangedEventDTO instance. */
+    constructor($$source: Partial<LibraryChangedEventDTO> = {}) {
+        if (!("scope" in $$source)) {
+            this["scope"] = "";
+        }
+        if (!("resource_ids" in $$source)) {
+            this["resource_ids"] = [];
+        }
+        if (!("origin" in $$source)) {
+            this["origin"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new LibraryChangedEventDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): LibraryChangedEventDTO {
+        const $$createField1_0 = $$createType6;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("resource_ids" in $$parsedSource) {
+            $$parsedSource["resource_ids"] = $$createField1_0($$parsedSource["resource_ids"]);
+        }
+        return new LibraryChangedEventDTO($$parsedSource as Partial<LibraryChangedEventDTO>);
+    }
+}
+
+/**
  * 为围绕单个主题的探索提供局部上下文。
  */
 export class LocalMapDTO {

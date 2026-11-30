@@ -2,7 +2,9 @@ package core
 
 import (
 	"context"
+	"time"
 
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/internal/normalize"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/remote"
 )
@@ -28,10 +30,13 @@ type Library struct {
 	taggings   storage.TaggingStore
 	mapQueries storage.MapStore
 	sync       storage.SyncStore
-	// indexSync、previews 与 onSyncFolderChanged 只在装配期注入一次（runtime.go），运行期只读。
+	// indexSync、previews、onSyncFolderChanged、onLibraryChanged、safeFetcher 与 protectedDirs 只在装配期注入一次（runtime.go），运行期只读。
 	indexSync           SourceIndexSync
 	previews            PendingPreviewStore
 	onSyncFolderChanged func(folderID string)
+	onLibraryChanged    func(LibraryChangeEvent)
+	safeFetcher         *remote.Fetcher
+	protectedDirs       []string
 	// recovery 拥有找回扫描的会话状态机；扫描算法是本服务的 ScanRecovery。
 	recovery *RecoveryScanRunner
 	// hashBackfill 是独立可取消的低优先级增量哈希回填协程。
@@ -53,6 +58,7 @@ func NewLibrary(db *storage.DB, fetcher *remote.Fetcher) *Library {
 	}
 	lib.recovery = NewRecoveryScanRunner(lib.ScanRecovery)
 	lib.hashBackfill = NewHashBackfillRunner(lib.ingest.fingerprints.BackfillMissingHashes)
+	lib.safeFetcher = remote.NewSSRFSafeFetcher(8 * time.Second)
 	lib.syncState = newSyncState()
 	return lib
 }
@@ -109,6 +115,38 @@ func (s *Library) notifySyncFolderChanged(folderID string) {
 	if s.onSyncFolderChanged != nil && folderID != "" {
 		s.onSyncFolderChanged(folderID)
 	}
+}
+
+// SetLibraryChangedHandler 注入资源/来源/标签写事务提交后的粗粒度变更通知钩子。
+// 仅在事务 Commit 且释放 writeMu 后非阻塞调用，禁止在事务内触发。
+func (s *Library) SetLibraryChangedHandler(fn func(LibraryChangeEvent)) {
+	s.onLibraryChanged = fn
+}
+
+func (s *Library) notifyLibraryChanged(ev LibraryChangeEvent) {
+	if s.onLibraryChanged != nil {
+		s.onLibraryChanged(ev)
+	}
+}
+
+// SetSafeFetcher 注入受限 SSRF 安全 Fetcher，供 MCP 触发的 URL 探测使用。
+func (s *Library) SetSafeFetcher(fetcher *remote.Fetcher) {
+	s.safeFetcher = fetcher
+}
+
+// SetInternalProtectedDirs 注入应用内部数据与缓存目录清单，供同步目录准入执行双向包含拒绝。
+func (s *Library) SetInternalProtectedDirs(dirs []string) {
+	cleaned := make([]string, 0, len(dirs))
+	for _, d := range dirs {
+		if d == "" {
+			continue
+		}
+		if abs, err := normalize.FilePath(d); err == nil {
+			d = abs
+		}
+		cleaned = append(cleaned, ResolvePathForSyncComparison(d))
+	}
+	s.protectedDirs = cleaned
 }
 
 // StartHashBackfill 启动独立的增量哈希回填协程并立即触发一次启动期补齐。

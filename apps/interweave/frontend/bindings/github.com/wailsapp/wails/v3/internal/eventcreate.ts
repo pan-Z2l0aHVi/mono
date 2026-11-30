@@ -18,28 +18,30 @@ import * as settings$0 from "../../../../pan-Z2l0aHVi/mono/apps/interweave/backe
 
 function configure() {
     Object.freeze(Object.assign($Create.Events, {
-        "library:files-dropped": $$createType0,
-        "library:previews-revoked": $$createType0,
-        "library:resource-batch-progress": $$createType1,
-        "library:source-availability-changed": $$createType2,
-        "library:sync-batch-applied": $$createType3,
-        "library:sync-folder-changed": $$createType4,
-        "library:urls-dropped": $$createType0,
-        "menu:command": $$createType5,
-        "menu:tree-changed": $$createType7,
-        "settings:changed": $$createType8,
+        "library:changed": $$createType0,
+        "library:files-dropped": $$createType1,
+        "library:previews-revoked": $$createType1,
+        "library:resource-batch-progress": $$createType2,
+        "library:source-availability-changed": $$createType3,
+        "library:sync-batch-applied": $$createType4,
+        "library:sync-folder-changed": $$createType5,
+        "library:urls-dropped": $$createType1,
+        "menu:command": $$createType6,
+        "menu:tree-changed": $$createType8,
+        "settings:changed": $$createType9,
     }));
 }
 
 // Private type creation functions
-const $$createType0 = $Create.Array($Create.Any);
-const $$createType1 = service$0.ResourceBatchProgressDTO.createFrom;
-const $$createType2 = service$0.SourceAvailabilityEventDTO.createFrom;
-const $$createType3 = service$0.SyncBatchEventDTO.createFrom;
-const $$createType4 = service$0.SyncFolderEventDTO.createFrom;
-const $$createType5 = menu$0.MenuCommand.createFrom;
-const $$createType6 = menu$0.MenuItem.createFrom;
-const $$createType7 = $Create.Array($$createType6);
-const $$createType8 = settings$0.Snapshot.createFrom;
+const $$createType0 = service$0.LibraryChangedEventDTO.createFrom;
+const $$createType1 = $Create.Array($Create.Any);
+const $$createType2 = service$0.ResourceBatchProgressDTO.createFrom;
+const $$createType3 = service$0.SourceAvailabilityEventDTO.createFrom;
+const $$createType4 = service$0.SyncBatchEventDTO.createFrom;
+const $$createType5 = service$0.SyncFolderEventDTO.createFrom;
+const $$createType6 = menu$0.MenuCommand.createFrom;
+const $$createType7 = menu$0.MenuItem.createFrom;
+const $$createType8 = $Create.Array($$createType7);
+const $$createType9 = settings$0.Snapshot.createFrom;
 
 configure();

@@ -15,6 +15,7 @@ const (
 	SyncBatchAppliedEventName = "library:sync-batch-applied"
 	// SyncFolderChangedEventName 推送同步文件夹状态、进度与诊断信息变更。
 	SyncFolderChangedEventName = "library:sync-folder-changed"
+	LibraryChangedEventName    = "library:changed"
 )
 
 // ResourceKind 是 Resource 展示分类的闭集；文件分类由 Go 侧维护，URL 固定为 web。
@@ -312,4 +313,11 @@ type UnconnectedResourcesDTO struct {
 	Resources []ResourceDTO `json:"resources"`
 	Total     int           `json:"total"`
 	HasMore   bool          `json:"has_more"`
+}
+
+// LibraryChangedEventDTO 描述由 core 写事务提交后发射的粗粒度资源库变更事件。
+type LibraryChangedEventDTO struct {
+	Scope       string   `json:"scope"`
+	ResourceIDs []string `json:"resource_ids"`
+	Origin      string   `json:"origin"`
 }
