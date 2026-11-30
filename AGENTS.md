@@ -15,7 +15,7 @@ pnpm + Turborepo monorepo：发布 `@greypan/*` 工具包与 Lit Web Components�
 
 独立任务 worktree 内的只读调查、以及非破坏性本地构建、测试、lint、类型检查与源码修复闭环无生产副作用，可直接自主推进并修复至验证通过，无需每步请示；**禁止为让失败检查变绿而擅自调大任何 timeout 或重试上限**。
 
-外部/不可逆高风险操作（首次创建 PR、合并 PR、force-push、发布、改依赖或 CI workflow、不可逆删除）的授权边界，以及**PR 创建后的自动跟进、核实、修复推送与误判回复闭环**见 [`workflow.md`](docs/agents/workflow.md#授权边界与-pr-自动跟进)。
+**执行 `gh pr create` / `gh pr merge`、处置 PR 审查发现（含 `Block` / `Should fix`）**，或其他外部/不可逆操作（force-push、发布、改依赖或 CI workflow、不可逆删除）前，先读 [`workflow.md`](docs/agents/workflow.md#授权边界与-pr-自动跟进) 与 [`review.md`](docs/agents/review.md) 完成授权确认与审查闭环。
 
 ## 核心工程原则
 
