@@ -345,6 +345,19 @@ function handlePointerUp(event: PointerEvent) {
   downTarget = null
 }
 
+function handlePointerCancel(event: PointerEvent) {
+  if (activePointerId !== event.pointerId) return
+  canvasRef.value?.releasePointerCapture?.(event.pointerId)
+  liveDragDelta.value = null
+  draggingNodeId.value = null
+  isPanning = false
+  didMoveBeyondThreshold = false
+  activePointerId = null
+  downTarget = null
+  lastClickMeta = null
+  cursorStyle.value = 'grab'
+}
+
 function handlePointerLeave() {
   if (activePointerId !== null) return
   hoveredNodeId.value = null
@@ -457,7 +470,7 @@ defineExpose({
       @pointerdown="handlePointerDown"
       @pointermove="handlePointerMove"
       @pointerup="handlePointerUp"
-      @pointercancel="handlePointerUp"
+      @pointercancel="handlePointerCancel"
       @pointerleave="handlePointerLeave"
       @wheel="handleWheel"
     />
