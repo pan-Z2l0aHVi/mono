@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 )
 
 // 将操作系统能力限制在明确、可审查的桌面入口。壁纸下载与缓存目录由 main.go 装配（见 wallpaper.go）。
@@ -13,6 +14,8 @@ type OSService struct {
 	streamFetcher     StreamFetcher
 	wallpaperCacheDir string
 	wallpaperApplier  wallpaperApplier
+	cacheMu           sync.Mutex
+	activeCacheFiles  map[string]int
 }
 
 // 保持原生能力与 Wails 注册边界集中。
@@ -20,6 +23,7 @@ func NewOSService(options ...OSServiceOption) *OSService {
 	service := &OSService{
 		wallpaperCacheDir: defaultWallpaperCacheDir(),
 		wallpaperApplier:  setWallpaperFromFile,
+		activeCacheFiles:  make(map[string]int),
 	}
 	for _, option := range options {
 		option(service)

@@ -403,3 +403,82 @@ func TestPR2_OSToolsSecurityGuardsAndExecution(t *testing.T) {
 		t.Fatalf("expected os_action_failed on headless desktop error, got err=%v res=%+v", err, wpFail)
 	}
 }
+
+func TestPR2_ExtraSecurityGuards(t *testing.T) {
+	fakeOS := &fakeOSExecutor{
+		defaultErr: errors.New(`no default app for "https://bob:topsecret@internal.example/doc"`),
+	}
+	_, lib, endpoint, _ := newPR2TestServer(t, fakeOS)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	client := mcpSDK.NewClient(&mcpSDK.Implementation{Name: "test-pr2-sec", Version: "1.0.0"}, nil)
+	session, err := client.Connect(ctx, &mcpSDK.StreamableClientTransport{Endpoint: endpoint}, nil)
+	if err != nil {
+		t.Fatalf("connect: %v", err)
+	}
+	defer func() { _ = session.Close() }()
+
+	// Case-insensitive reserved keys -> constraint_violation
+	for _, key := range []string{"MCPEnabled", "MCPPort"} {
+		res, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
+			Name:      "settings_update",
+			Arguments: map[string]any{key: true, "zoom": 100},
+		})
+		if err != nil || !res.IsError || decodeToolError(t, res).Code != "constraint_violation" {
+			t.Fatalf("expected constraint_violation for %q, got err=%v res=%+v", key, err, res)
+		}
+	}
+
+	// Empty object -> invalid_argument
+	emptyRes, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
+		Name:      "settings_update",
+		Arguments: map[string]any{},
+	})
+	if err != nil || !emptyRes.IsError || decodeToolError(t, emptyRes).Code != "invalid_argument" {
+		t.Fatalf("expected invalid_argument for empty settings_update")
+	}
+
+	// SVG file is blocked by passive safe-extension allowlist
+	svgPath := filepath.Join(t.TempDir(), "vector.svg")
+	_ = os.WriteFile(svgPath, []byte("<svg onload=alert(1)/>"), 0o644)
+	svgRes, err := lib.CreateResourceStrict(ctx, core.CreateResourceStrictInput{
+		Kind: storage.SourceTypeFile, Location: svgPath, Origin: core.MutationOriginGUI,
+	})
+	if err != nil {
+		t.Fatalf("create svg resource: %v", err)
+	}
+	svgOpen, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
+		Name:      "os_open_resource",
+		Arguments: map[string]any{"resourceId": svgRes.Resource.ID},
+	})
+	if err != nil || !svgOpen.IsError || decodeToolError(t, svgOpen).Code != "constraint_violation" {
+		t.Fatalf("expected constraint_violation for .svg open, got err=%v res=%+v", err, svgOpen)
+	}
+
+	// UNC, NTFS ADS, and trailing dot/space rejected by isUnsafeWindowsPathForm
+	for _, bad := range []string{`\\attacker\share\img.png`, `C:\dir\evil.exe:stream.png`, `/tmp/file.png.`} {
+		if !isUnsafeWindowsPathForm(bad) {
+			t.Errorf("expected isUnsafeWindowsPathForm(%q) == true", bad)
+		}
+	}
+
+	// Error text strips embedded URL userinfo
+	urlRes, err := lib.CreateResource(ctx, core.CreateResourceInput{
+		Kind: storage.SourceTypeURL, Location: "https://bob:topsecret@internal.example/doc",
+	})
+	if err != nil {
+		t.Fatalf("create url resource: %v", err)
+	}
+	defErrRes, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
+		Name:      "os_get_default_app",
+		Arguments: map[string]any{"resourceId": urlRes.Resource.ID},
+	})
+	if err != nil || !defErrRes.IsError {
+		t.Fatalf("expected IsError on default app error")
+	}
+	ep := decodeToolError(t, defErrRes)
+	if ep.Code != "os_action_failed" || strings.Contains(ep.Message, "topsecret") || strings.Contains(ep.Message, "bob:") {
+		t.Fatalf("expected redacted os_action_failed message, got %+v", ep)
+	}
+}

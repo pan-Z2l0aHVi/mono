@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	mcpSDK "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -21,18 +22,19 @@ import (
 var ErrOSActionConstraint = errors.New("os action constraint violation")
 
 // safeOpenExtensions 为 os_open_resource 的被动安全文件扩展名白名单：
-// 仅放行静态图像、音视频、文档、纯文本与归档，拒绝可执行文件、脚本、快捷方式与安装包。
+// 仅放行静态光栅图像、音视频、无宏文档、纯文本与归档；
+// 显式排除可执行文件、脚本、快捷方式、安装包以及可含脚本/宏的 .svg/.xml/.doc/.xls/.ppt/.rtf。
 var safeOpenExtensions = map[string]bool{
-	// 图像
+	// 光栅图像
 	".png": true, ".jpg": true, ".jpeg": true, ".gif": true, ".webp": true,
-	".bmp": true, ".svg": true, ".ico": true, ".avif": true, ".heic": true,
+	".bmp": true, ".ico": true, ".avif": true, ".heic": true,
 	".heif": true, ".tif": true, ".tiff": true,
-	// 文档与文本
-	".pdf": true, ".txt": true, ".md": true, ".markdown": true, ".rtf": true,
+	// 无宏文档与纯文本
+	".pdf": true, ".txt": true, ".md": true, ".markdown": true,
 	".csv": true, ".tsv": true, ".json": true, ".yaml": true, ".yml": true,
-	".xml": true, ".toml": true, ".ini": true, ".log": true, ".epub": true,
-	".doc": true, ".docx": true, ".xls": true, ".xlsx": true, ".ppt": true,
-	".pptx": true, ".odt": true, ".ods": true, ".odp": true, ".pages": true,
+	".toml": true, ".ini": true, ".log": true, ".epub": true,
+	".docx": true, ".xlsx": true, ".pptx": true,
+	".odt": true, ".ods": true, ".odp": true, ".pages": true,
 	".numbers": true, ".key": true,
 	// 音频与视频
 	".mp3": true, ".wav": true, ".flac": true, ".aac": true, ".ogg": true,
@@ -41,6 +43,9 @@ var safeOpenExtensions = map[string]bool{
 	// 归档
 	".zip": true, ".tar": true, ".gz": true, ".tgz": true, ".7z": true, ".rar": true,
 }
+
+// urlCredentialsPattern 用于在错误文本与日志中剥离嵌入的 http(s)://user:pass@ 凭据。
+var urlCredentialsPattern = regexp.MustCompile(`(?i)\b(https?://)([^/\s@]+)@`)
 
 func registerOSTools(
 	srv *mcpSDK.Server,
@@ -150,10 +155,11 @@ func registerOSTools(
 			target = resolvedPath
 			isRemote = false
 		case storage.SourceTypeURL:
-			if err := validateHTTPURL(src.Location); err != nil {
+			trimmedURL, err := validateHTTPURL(src.Location)
+			if err != nil {
 				return toolErrorResult("constraint_violation", err.Error(), nil), OSActionOutput{}, nil
 			}
-			target = src.Location
+			target = trimmedURL
 			isRemote = true
 		default:
 			return toolErrorResult("unsupported_source_kind", fmt.Sprintf("unsupported source type %q", src.Type), nil), OSActionOutput{}, nil
@@ -183,17 +189,23 @@ func registerOSTools(
 			return errRes, OSDefaultAppOutput{}, nil
 		}
 
-		target := src.Location
-		if src.Type == storage.SourceTypeFile {
+		var target string
+		switch src.Type {
+		case storage.SourceTypeFile:
 			resolvedPath, vErr := validateOSFilePath(src.Location, false, false)
 			if vErr != nil {
 				return vErr, OSDefaultAppOutput{}, nil
 			}
 			target = resolvedPath
-		} else if src.Type == storage.SourceTypeURL {
-			if err := validateHTTPURL(src.Location); err != nil {
+		case storage.SourceTypeURL:
+			trimmedURL, err := validateHTTPURL(src.Location)
+			if err != nil {
 				return toolErrorResult("constraint_violation", err.Error(), nil), OSDefaultAppOutput{}, nil
 			}
+			// 查默认浏览器无需携带 URL userinfo，先剥离避免下游错误文案泄露凭据。
+			target = redactURLUserinfo(trimmedURL)
+		default:
+			return toolErrorResult("unsupported_source_kind", fmt.Sprintf("unsupported source type %q", src.Type), nil), OSDefaultAppOutput{}, nil
 		}
 
 		appName, err := osExec.DefaultOpenWith(callCtx, target)
@@ -249,22 +261,53 @@ func validateOpenTarget(src *core.Source) (string, *mcpSDK.CallToolResult) {
 	case storage.SourceTypeFile:
 		return validateOSFilePath(src.Location, true, true)
 	case storage.SourceTypeURL:
-		if err := validateHTTPURL(src.Location); err != nil {
+		trimmedURL, err := validateHTTPURL(src.Location)
+		if err != nil {
 			return "", toolErrorResult("constraint_violation", err.Error(), nil)
 		}
-		return src.Location, nil
+		return trimmedURL, nil
 	default:
 		return "", toolErrorResult("unsupported_source_kind", fmt.Sprintf("unsupported source type %q", src.Type), nil)
 	}
 }
 
+// isUnsafeWindowsPathForm 拦截 Windows UNC 网络共享路径、NTFS 交替数据流（ADS）以及尾随点/空格文件名。
+func isUnsafeWindowsPathForm(raw string) bool {
+	trimmed := strings.TrimSpace(raw)
+	if strings.HasPrefix(trimmed, `\\`) || strings.HasPrefix(trimmed, `//`) {
+		return true
+	}
+	// 盘符之后（index >= 2）再出现 ':' 视为 NTFS ADS（如 C:\a\evil.exe:stream.png）。
+	rest := trimmed
+	if len(rest) >= 2 && ((rest[0] >= 'a' && rest[0] <= 'z') || (rest[0] >= 'A' && rest[0] <= 'Z')) && rest[1] == ':' {
+		rest = rest[2:]
+	}
+	if strings.ContainsRune(rest, ':') {
+		return true
+	}
+	base := filepath.Base(trimmed)
+	if base != "" && base != "." && base != ".." {
+		last := base[len(base)-1]
+		if last == '.' || last == ' ' {
+			return true
+		}
+	}
+	return false
+}
+
 // validateOSFilePath 执行两段式文件校验：
-//  1. 路径归一化 + EvalSymlinks + os.Stat 确认目标存在（必要时校验为常规文件）；
+//  1. 拒绝 UNC/NTFS ADS/尾随点空格，归一化路径 + EvalSymlinks + os.Stat 确认目标存在（必要时校验为常规文件）；
 //  2. requireSafeExt 为 true 时同时对原路径与符号链接解析后的真实路径校验被动安全扩展名白名单，防符号链接绕过。
 func validateOSFilePath(rawPath string, requireRegular bool, requireSafeExt bool) (string, *mcpSDK.CallToolResult) {
+	if isUnsafeWindowsPathForm(rawPath) {
+		return "", toolErrorResult("constraint_violation", "UNC paths, alternate data streams, and trailing dot/space filenames are not allowed", nil)
+	}
 	clean, err := normalize.FilePath(rawPath)
 	if err != nil {
 		return "", toolErrorResult("constraint_violation", fmt.Sprintf("invalid file path: %v", err), nil)
+	}
+	if isUnsafeWindowsPathForm(clean) {
+		return "", toolErrorResult("constraint_violation", "UNC paths, alternate data streams, and trailing dot/space filenames are not allowed", nil)
 	}
 	resolved, err := filepath.EvalSymlinks(clean)
 	if err != nil {
@@ -274,6 +317,9 @@ func validateOSFilePath(rawPath string, requireRegular bool, requireSafeExt bool
 		return "", toolErrorResult("constraint_violation", fmt.Sprintf("failed to resolve file path: %v", err), nil)
 	}
 	resolved = filepath.Clean(resolved)
+	if isUnsafeWindowsPathForm(resolved) {
+		return "", toolErrorResult("constraint_violation", "resolved target path is not allowed", nil)
+	}
 	info, err := os.Stat(resolved)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -294,31 +340,37 @@ func validateOSFilePath(rawPath string, requireRegular bool, requireSafeExt bool
 	return resolved, nil
 }
 
-func validateHTTPURL(raw string) error {
-	parsed, err := url.Parse(strings.TrimSpace(raw))
+func validateHTTPURL(raw string) (string, error) {
+	trimmed := strings.TrimSpace(raw)
+	parsed, err := url.Parse(trimmed)
 	if err != nil || parsed.Host == "" {
-		return errors.New("invalid http/https URL")
+		return "", errors.New("invalid http/https URL")
 	}
 	switch strings.ToLower(parsed.Scheme) {
 	case "http", "https":
-		return nil
+		return trimmed, nil
 	default:
-		return fmt.Errorf("disallowed URL scheme %q (only http and https are permitted)", parsed.Scheme)
+		return "", fmt.Errorf("disallowed URL scheme %q (only http and https are permitted)", parsed.Scheme)
 	}
+}
+
+func sanitizeErrorText(msg string) string {
+	return urlCredentialsPattern.ReplaceAllString(msg, "$1")
 }
 
 func mapOSExecutionError[Out any](err error, logf func(format string, args ...any)) (*mcpSDK.CallToolResult, Out, error) {
 	var zero Out
+	safeMsg := sanitizeErrorText(err.Error())
 	switch {
 	case errors.Is(err, remote.ErrSSRFBlocked),
 		errors.Is(err, ErrOSActionConstraint):
-		return toolErrorResult("constraint_violation", err.Error(), nil), zero, nil
+		return toolErrorResult("constraint_violation", safeMsg, nil), zero, nil
 	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, context.Canceled):
 		return toolErrorResult("timeout", "request timed out or was cancelled", nil), zero, nil
 	default:
 		if logf != nil {
-			logf("interweave: mcp os action failed: %v", err)
+			logf("interweave: mcp os action failed: %s", safeMsg)
 		}
-		return toolErrorResult("os_action_failed", err.Error(), nil), zero, nil
+		return toolErrorResult("os_action_failed", safeMsg, nil), zero, nil
 	}
 }

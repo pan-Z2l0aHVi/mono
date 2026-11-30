@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	mcpSDK "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -46,6 +47,20 @@ var settingsUpdateInputSchema = map[string]any{
 	"additionalProperties": true,
 }
 
+var settingsSnapshotOutputSchema = map[string]any{
+	"type": "object",
+	"properties": map[string]any{
+		"locale":                map[string]any{"type": "string"},
+		"appearance":            map[string]any{"type": "string"},
+		"accent":                map[string]any{"type": "string"},
+		"reducedMotion":         map[string]any{"type": "boolean"},
+		"minimizeToTrayOnClose": map[string]any{"type": "boolean"},
+		"zoom":                  map[string]any{"type": "integer"},
+	},
+	"required":             []string{"locale", "appearance", "accent", "reducedMotion", "minimizeToTrayOnClose", "zoom"},
+	"additionalProperties": false,
+}
+
 var allowedSettingsKeys = map[string]bool{
 	"locale":                true,
 	"appearance":            true,
@@ -81,10 +96,11 @@ func registerSettingsTools(
 
 	if updateSettings != nil {
 		srv.AddTool(&mcpSDK.Tool{
-			Name:        "settings_update",
-			Description: "Update one or more non-sensitive UI preference settings (locale, appearance, accent, reducedMotion, minimizeToTrayOnClose, zoom). Modifying mcpEnabled or mcpPort is forbidden and returns constraint_violation.",
-			InputSchema: settingsUpdateInputSchema,
-			Annotations: makeAnnotations("Update UI Settings", false, false, true, false),
+			Name:         "settings_update",
+			Description:  "Update one or more non-sensitive UI preference settings (locale, appearance, accent, reducedMotion, minimizeToTrayOnClose, zoom). Modifying mcpEnabled or mcpPort is forbidden and returns constraint_violation.",
+			InputSchema:  settingsUpdateInputSchema,
+			OutputSchema: settingsSnapshotOutputSchema,
+			Annotations:  makeAnnotations("Update UI Settings", false, false, true, false),
 		}, func(ctx context.Context, req *mcpSDK.CallToolRequest) (*mcpSDK.CallToolResult, error) {
 			rawArgs := req.Params.Arguments
 			if len(rawArgs) == 0 {
@@ -94,15 +110,17 @@ func registerSettingsTools(
 			if err := json.Unmarshal(rawArgs, &rawMap); err != nil {
 				return toolErrorResult("invalid_argument", "arguments must be a JSON object", nil), nil
 			}
-			// 保留键前置拦截：禁止通过 MCP 修改 MCP 自身开关或端口。
-			if _, hasEnabled := rawMap["mcpEnabled"]; hasEnabled {
-				return toolErrorResult("constraint_violation", "mcpEnabled cannot be modified via MCP", nil), nil
-			}
-			if _, hasPort := rawMap["mcpPort"]; hasPort {
-				return toolErrorResult("constraint_violation", "mcpPort cannot be modified via MCP", nil), nil
-			}
 			if len(rawMap) == 0 {
 				return toolErrorResult("invalid_argument", "at least one setting field must be provided", nil), nil
+			}
+			// 保留键前置拦截（大小写不敏感）：禁止通过 MCP 修改 MCP 自身开关或端口。
+			for key := range rawMap {
+				if strings.EqualFold(key, "mcpEnabled") {
+					return toolErrorResult("constraint_violation", "mcpEnabled cannot be modified via MCP", nil), nil
+				}
+				if strings.EqualFold(key, "mcpPort") {
+					return toolErrorResult("constraint_violation", "mcpPort cannot be modified via MCP", nil), nil
+				}
 			}
 			for key := range rawMap {
 				if !allowedSettingsKeys[key] {
