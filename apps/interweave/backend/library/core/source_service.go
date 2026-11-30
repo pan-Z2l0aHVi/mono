@@ -155,7 +155,7 @@ func (s *Library) ReplaceSource(ctx context.Context, sourceID string, input stri
 
 	s.resyncIndex()
 	if detachedFolderID != "" {
-		s.notifySyncFolderChanged(detachedFolderID)
+		s.emitSyncFolderChangedPostCommit(ctx, detachedFolderID)
 	}
 	s.notifyLibraryChanged(LibraryChangeEvent{
 		Scope:       LibraryChangeScopeResources,
@@ -309,7 +309,7 @@ func (s *Library) RemoveSource(ctx context.Context, sourceID string, opts ...Mut
 
 	s.resyncIndex()
 	if affectedFolderID != "" {
-		s.notifySyncFolderChanged(affectedFolderID)
+		s.emitSyncFolderChangedPostCommit(ctx, affectedFolderID)
 	}
 	s.notifyLibraryChanged(LibraryChangeEvent{
 		Scope:       LibraryChangeScopeResources,

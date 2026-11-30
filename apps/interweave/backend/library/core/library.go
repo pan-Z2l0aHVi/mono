@@ -126,13 +126,12 @@ type Library struct {
 	taggings   storage.TaggingStore
 	mapQueries storage.MapStore
 	sync       storage.SyncStore
-	// indexSync、previews、onSyncFolderChanged、onLibraryChanged、safeFetcher 与 protectedDirs 只在装配期注入一次（runtime.go），运行期只读。
-	indexSync           SourceIndexSync
-	previews            PendingPreviewStore
-	onSyncFolderChanged func(folderID string)
-	onLibraryChanged    func(LibraryChangeEvent)
-	safeFetcher         *remote.Fetcher
-	protectedDirs       []string
+	// indexSync、previews、onLibraryChanged、safeFetcher 与 protectedDirs 只在装配期注入一次（runtime.go），运行期只读。
+	indexSync        SourceIndexSync
+	previews         PendingPreviewStore
+	onLibraryChanged func(LibraryChangeEvent)
+	safeFetcher      *remote.Fetcher
+	protectedDirs    []string
 	// recovery 拥有找回扫描的会话状态机；扫描算法是本服务的 ScanRecovery。
 	recovery *RecoveryScanRunner
 	// hashBackfill 是独立可取消的低优先级增量哈希回填协程。
@@ -200,17 +199,6 @@ func (s *Library) resyncIndex() {
 		return
 	}
 	s.indexSync.RequestSync()
-}
-
-// SetSyncFolderChangedHandler 注入同步目录配置/排除规则变更通知钩子，由装配层接向前端事件。
-func (s *Library) SetSyncFolderChangedHandler(fn func(folderID string)) {
-	s.onSyncFolderChanged = fn
-}
-
-func (s *Library) notifySyncFolderChanged(folderID string) {
-	if s.onSyncFolderChanged != nil && folderID != "" {
-		s.onSyncFolderChanged(folderID)
-	}
 }
 
 // SetLibraryChangedHandler 注入资源/来源/标签写事务提交后的粗粒度变更通知钩子。

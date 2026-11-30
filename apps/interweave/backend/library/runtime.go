@@ -38,95 +38,7 @@ func (a pendingPreviewAdapter) ReleaseMany(tokens []string) {
 	a.registry.ReleaseMany(tokens)
 }
 
-// filteredAvailabilitySink 在装配层隔离 watch.Watcher 与同步引擎的目录级所有权：
-// watch.Watcher 内部保持零同步领域知识，只监听不由活跃同步目录非排除范围接管的路径。
-type filteredAvailabilitySink struct {
-	core *core.Library
-}
-
-func (s filteredAvailabilitySink) ApplyFileAvailability(ctx context.Context, sourceID string, available bool) (*core.AvailabilityChange, error) {
-	return s.core.ApplyFileAvailability(ctx, sourceID, available)
-}
-
-func (s filteredAvailabilitySink) ListFileSourceLocations(ctx context.Context) ([]string, error) {
-	locs, err := s.core.ListFileSourceLocations(ctx)
-	if err != nil || len(locs) == 0 {
-		return locs, err
-	}
-	owners, err := s.core.ActiveSyncOwnershipSnapshot(ctx)
-	if err != nil || len(owners) == 0 {
-		return locs, err
-	}
-	filtered := make([]string, 0, len(locs))
-	for _, loc := range locs {
-		if isLocationOwnedBySyncEngine(loc, owners) {
-			continue
-		}
-		filtered = append(filtered, loc)
-	}
-	return filtered, nil
-}
-
-func (s filteredAvailabilitySink) FileSourceIDsByLocations(ctx context.Context, locations []string) ([]core.SourceLocationRef, error) {
-	refs, err := s.core.FileSourceIDsByLocations(ctx, locations)
-	if err != nil || len(refs) == 0 {
-		return refs, err
-	}
-	owners, err := s.core.ActiveSyncOwnershipSnapshot(ctx)
-	if err != nil || len(owners) == 0 {
-		return refs, err
-	}
-	filtered := make([]core.SourceLocationRef, 0, len(refs))
-	for _, ref := range refs {
-		if isSyncedSourceOwnedBySyncEngine(ref.ID, ref.Location, owners) {
-			continue
-		}
-		filtered = append(filtered, ref)
-	}
-	return filtered, nil
-}
-
-func isLocationOwnedBySyncEngine(location string, owners []core.ActiveSyncFolderOwnership) bool {
-	for _, owner := range owners {
-		if owner.Status == storage.SyncFolderStatusPausedRootMissing || owner.Status == storage.SyncFolderStatusPausedMassDelete {
-			continue
-		}
-		rel, ok := core.SyncRelativePath(owner.RootPath, location)
-		if !ok {
-			continue
-		}
-		excluded := false
-		for _, dirExcl := range owner.DirExclusions {
-			if core.MatchExclusion(dirExcl, rel, false) {
-				excluded = true
-				break
-			}
-		}
-		if !excluded {
-			return true
-		}
-	}
-	return false
-}
-
-func isSyncedSourceOwnedBySyncEngine(sourceID string, location string, owners []core.ActiveSyncFolderOwnership) bool {
-	for _, owner := range owners {
-		if owner.Status == storage.SyncFolderStatusPausedRootMissing || owner.Status == storage.SyncFolderStatusPausedMassDelete {
-			continue
-		}
-		if !owner.LinkedSourceIDs[sourceID] {
-			continue
-		}
-		if isLocationOwnedBySyncEngine(location, []core.ActiveSyncFolderOwnership{owner}) {
-			return true
-		}
-	}
-	return false
-}
-
-// media404Router 将媒体 404 兜底按所有权分流：
-// 归属活跃同步目录的 manual=false Source 非阻塞路由至 syncwatch 快速复核（熔断态直接忽略），
-// 其余 Source 走 watch.AvailabilityGate 立即落库。
+// media404Router 根据 core.ResolveMedia404Route 的纯判定结果将媒体 404 兜底分发给 syncwatch 或 AvailabilityGate。
 type media404Router struct {
 	core    *core.Library
 	gate    *watch.AvailabilityGate
@@ -134,22 +46,23 @@ type media404Router struct {
 }
 
 func (r media404Router) ReportFileUnavailable(ctx context.Context, sourceID string) (bool, error) {
-	if r.syncMgr != nil {
-		if owners, err := r.core.ActiveSyncOwnershipSnapshot(ctx); err == nil {
-			for _, owner := range owners {
-				if !owner.LinkedSourceIDs[sourceID] {
-					continue
-				}
-				if owner.Status == storage.SyncFolderStatusPausedRootMissing || owner.Status == storage.SyncFolderStatusPausedMassDelete {
-					// 熔断态禁止媒体 404 穿透保护。
-					return false, nil
-				}
-				r.syncMgr.NotifyFileUnavailable(owner.FolderID)
-				return false, nil
-			}
-		}
+	route, err := r.core.ResolveMedia404Route(ctx, sourceID)
+	if err != nil {
+		return false, err
 	}
-	return r.gate.ReportFileUnavailable(ctx, sourceID)
+	switch route.Action {
+	case core.Media404NotifySync:
+		if r.syncMgr != nil {
+			r.syncMgr.NotifyFileUnavailable(route.FolderID)
+		}
+		return false, nil
+	case core.Media404FallbackGate:
+		return r.gate.ReportFileUnavailable(ctx, sourceID)
+	case core.Media404SuppressCircuitOpen:
+		return false, nil
+	default:
+		return false, nil
+	}
 }
 
 // RuntimeOptions 描述构建 library.Runtime 所需的路径与可选依赖。
@@ -235,8 +148,7 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 	previews := media.NewPendingPreviewRegistry()
 
 	// gate 恒存在：所有可用性写入统一经 AvailabilityGate。
-	sink := filteredAvailabilitySink{core: coreLib}
-	gate := watch.NewAvailabilityGate(sink)
+	gate := watch.NewAvailabilityGate(coreLib)
 	coreLib.SetSyncAvailabilityReporter(gate)
 
 	syncManager := syncwatch.NewManager(coreLib)
@@ -331,16 +243,6 @@ func (r *Runtime) SetLibraryChangedHandler(fn func(core.LibraryChangeEvent)) {
 // SetSyncEventHandlers 晚绑定同步批量变更与目录状态事件出口，须在 Start 之前调用。
 func (r *Runtime) SetSyncEventHandlers(onBatch func(core.SyncBatchEvent), onFolder func(core.SyncFolderEvent)) {
 	r.core.SetSyncEventHandlers(onBatch, onFolder)
-	r.core.SetSyncFolderChangedHandler(func(folderID string) {
-		if onFolder == nil {
-			return
-		}
-		view, err := r.core.GetSyncFolder(context.Background(), folderID)
-		if err != nil {
-			return
-		}
-		onFolder(core.SyncFolderEvent{Folder: view})
-	})
 }
 
 // Start 幂等启动后台任务：过期缩略图清理、独立增量哈希回填、同步目录监听与普通文件目录监听。
