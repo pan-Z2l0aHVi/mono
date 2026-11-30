@@ -270,7 +270,7 @@
   --wui-internal-segmented-indicator-shadow: 0 1px 3px rgb(0 0 0 / 0.06), 0 1px 2px rgb(0 0 0 / 0.04);
   --wui-internal-segmented-indicator-shadow-pressed: 0 2px 16px rgb(0 0 0 / 0.1);
 
-  /* secondary button 在浅色朝 control shade 混入 6%；深色把权重降为 0，直接取 control 原面。 */
+  /* secondary button 与表单控件在浅色朝 control shade 混入 6%；深色把权重降为 0，直接取 control 原面。 */
   --wui-internal-secondary-shade-weight: 6%;
   --wui-color-focus-ring: color-mix(in srgb, var(--wui-color-accent, #0071e3) 40%, transparent);
   --wui-scrollbar-handle: rgb(0 0 0 / 0.39);

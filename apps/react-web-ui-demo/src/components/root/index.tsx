@@ -226,7 +226,7 @@ export function Root() {
                     searchOpen ? 'flex items-center gap-4 mobile:hidden' : 'flex items-center gap-4 mobile:gap-1.5'
                   }
                 >
-                  <web-ui-select variant="icon" value={themeMotion} aria-label="全局动效" onChange={updateThemeMotion}>
+                  <web-ui-select icon value={themeMotion} aria-label="全局动效" onChange={updateThemeMotion}>
                     <web-ui-icon
                       slot="trigger"
                       icon={
@@ -249,7 +249,7 @@ export function Root() {
                     </web-ui-option>
                   </web-ui-select>
                   <web-ui-select
-                    variant="icon"
+                    icon
                     value={themeAppearance}
                     placement="bottom"
                     aria-label="全局主题"
@@ -278,7 +278,7 @@ export function Root() {
                     </web-ui-option>
                   </web-ui-select>
                   <web-ui-select
-                    variant="icon"
+                    icon
                     value={locale}
                     disabled={localePending}
                     aria-busy={localePending ? 'true' : 'false'}

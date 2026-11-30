@@ -545,3 +545,51 @@ describe('WebUiInputNumber 可访问名称（浏览器）', () => {
     }
   })
 })
+
+describe('WebUiInputNumber variant（浏览器）', () => {
+  it('glass 保留毛玻璃，secondary 可用按钮叠层更深并区分边界/宿主禁用态，ghost 全透明', async () => {
+    const el = createNumber({ min: '0', max: '10', value: '5' })
+    try {
+      await waitForUpdate(el)
+      const inner = el.shadowRoot!.querySelector<HTMLElement>('.wui-input-inner')!
+      const decBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('button[aria-label="Decrease"]')!
+      const incBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('button[aria-label="Increase"]')!
+      expect(inner.classList.contains('wui-glass')).toBe(true)
+      expect(decBtn.disabled).toBe(false)
+      expect(incBtn.disabled).toBe(false)
+
+      el.variant = 'secondary'
+      await waitForUpdate(el)
+      expect(inner.classList.contains('wui-glass')).toBe(false)
+      const innerBg = getComputedStyle(inner).backgroundColor
+      const enabledBtnBg = getComputedStyle(decBtn).backgroundColor
+      expect(innerBg).not.toBe('rgba(0, 0, 0, 0)')
+      expect(enabledBtnBg).not.toBe('rgba(0, 0, 0, 0)')
+      expect(enabledBtnBg).not.toBe(innerBg)
+      expect(getComputedStyle(decBtn).opacity).toBe('1')
+
+      // 到达下边界：仅减号按钮禁用并降低不透明度，加号保持可用
+      el.value = 0
+      await waitForUpdate(el)
+      expect(decBtn.disabled).toBe(true)
+      expect(incBtn.disabled).toBe(false)
+      expect(parseFloat(getComputedStyle(decBtn).opacity)).toBeCloseTo(0.4, 2)
+      expect(getComputedStyle(incBtn).opacity).toBe('1')
+
+      // 宿主 disabled：按钮不再叠加 0.4 不透明度（由宿主统一控制）
+      el.disabled = true
+      await waitForUpdate(el)
+      expect(getComputedStyle(decBtn).opacity).toBe('1')
+
+      el.disabled = false
+      el.value = 5
+      el.variant = 'ghost'
+      await waitForUpdate(el)
+      expect(inner.classList.contains('wui-glass')).toBe(false)
+      expect(getComputedStyle(inner).backgroundColor).toBe('rgba(0, 0, 0, 0)')
+      expect(getComputedStyle(decBtn).backgroundColor).toBe('rgba(0, 0, 0, 0)')
+    } finally {
+      cleanupElement(el)
+    }
+  })
+})

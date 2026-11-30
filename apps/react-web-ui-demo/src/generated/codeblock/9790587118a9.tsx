@@ -9,7 +9,7 @@ export default function Demo() {
 
   return (
     <web-ui-select
-      variant="icon"
+      icon
       aria-label="View mode"
       value={view}
       onChange={event => {

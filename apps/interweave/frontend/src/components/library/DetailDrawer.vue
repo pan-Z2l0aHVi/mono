@@ -398,8 +398,8 @@ onScopeDispose(() => clearTimeout(copiedRevertTimer))
         </div>
         <p class="detail-caption mx-3.5 mt-4 mb-1.5 text-xs text-[#777780]">备注</p>
         <web-ui-textarea
-          class="mb-3 rounded-[18px] bg-(--wui-color-surface,#fff) caret-(--detail-accent) [--wui-space-3:15px] [--wui-shadow-glass:0_0_0_transparent] [--wui-color-accent:transparent] [--wui-color-focus-ring:transparent] [--wui-color-glass-ring:transparent] [--wui-color-glass-ring-shade:transparent] [--wui-color-glass-ring-sheen:transparent] [--wui-color-glass-highlight:transparent]"
-          borderless
+          class="mb-3 rounded-[18px] bg-(--wui-color-surface,#fff) caret-(--detail-accent) [--wui-space-3:15px] [--wui-color-accent:transparent] [--wui-color-focus-ring:transparent]"
+          variant="ghost"
           :value="renderedResource.note"
           :rows="2"
           autosize

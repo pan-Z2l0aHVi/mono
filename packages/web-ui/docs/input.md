@@ -156,9 +156,9 @@ import { lucideSearch } from '@greypan/web-ui/icons'
 </script>
 ```
 
-### Borderless
+### Variants
 
-`borderless` removes the border, background, backdrop blur, shadow, and glass ring, leaving only padding and the focus ring, for an outer container to draw its own; the input area width still comes from `--wui-input-width`.
+`variant` supports `glass` (default), `secondary` (soft gray filled surface aligned with `button[variant="secondary"]`), and `ghost` (removes border, background, backdrop blur, and shadow while keeping padding and the focus ring for an outer container); the input area width still comes from `--wui-input-width`.
 
 ```tsx
 import { lucideSearch } from '@greypan/web-ui/icons'
@@ -166,13 +166,10 @@ import { lucideSearch } from '@greypan/web-ui/icons'
 export default function Demo() {
   return (
     <div className="flex flex-col items-start gap-3">
-      <web-ui-input borderless placeholder="Borderless input"></web-ui-input>
-      <web-ui-input
-        borderless
-        aria-label="Borderless input with a value"
-        value="Borderless with a value"
-      ></web-ui-input>
-      <web-ui-input borderless aria-label="Search" placeholder="Borderless with an icon">
+      <web-ui-input variant="glass" placeholder="Glass (default)"></web-ui-input>
+      <web-ui-input variant="secondary" placeholder="Secondary filled"></web-ui-input>
+      <web-ui-input variant="ghost" placeholder="Ghost borderless"></web-ui-input>
+      <web-ui-input variant="secondary" aria-label="Search" placeholder="Secondary with an icon">
         <web-ui-icon slot="prefix" icon={lucideSearch}></web-ui-icon>
       </web-ui-input>
     </div>
@@ -183,9 +180,10 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex flex-col items-start gap-3">
-    <web-ui-input borderless placeholder="Borderless input"></web-ui-input>
-    <web-ui-input borderless aria-label="Borderless input with a value" value="Borderless with a value"></web-ui-input>
-    <web-ui-input borderless aria-label="Search" placeholder="Borderless with an icon">
+    <web-ui-input variant="glass" placeholder="Glass (default)"></web-ui-input>
+    <web-ui-input variant="secondary" placeholder="Secondary filled"></web-ui-input>
+    <web-ui-input variant="ghost" placeholder="Ghost borderless"></web-ui-input>
+    <web-ui-input variant="secondary" aria-label="Search" placeholder="Secondary with an icon">
       <web-ui-icon slot="prefix" :icon="lucideSearch"></web-ui-icon>
     </web-ui-input>
   </div>
@@ -448,21 +446,21 @@ export default function Demo() {
 
 ### Props
 
-| Name               | Description                                                                                                     | Type             | Default  |
-| ------------------ | --------------------------------------------------------------------------------------------------------------- | ---------------- | -------- |
-| `type`             | HTML input type, forwarded to the native input inside.                                                          | `string`         | `'text'` |
-| `placeholder`      | Placeholder text.                                                                                               | `string`         | `''`     |
-| `autocomplete`     | Browser autofill hint forwarded to the native input; empty leaves the attribute unset.                          | `string`         | `''`     |
-| `name`             | Form field name.                                                                                                | `string`         | `''`     |
-| `disabled`         | Disabled state.                                                                                                 | `boolean`        | `false`  |
-| `readonly`         | Readonly state.                                                                                                 | `boolean`        | `false`  |
-| `required`         | Required validation.                                                                                            | `boolean`        | `false`  |
-| `clearable`        | Shows the clear button when there is a value and neither `disabled` nor `readonly` is set.                      | `boolean`        | `false`  |
-| `aria-clear-label` | Accessible name of the clear button; falls back to the built-in English copy (`Clear`).                         | `string`         | `''`     |
-| `full`             | Fills the parent's width.                                                                                       | `boolean`        | `false`  |
-| `borderless`       | Ghost form: removes the border, background, backdrop blur, and shadow while keeping padding and the focus ring. | `boolean`        | `false`  |
-| `aria-label`       | Accessible label.                                                                                               | `string \| null` | `null`   |
-| `value`            | Input value, also the form-submitted value.                                                                     | `string`         | `''`     |
+| Name               | Description                                                                                                                           | Type                                | Default   |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | --------- |
+| `type`             | HTML input type, forwarded to the native input inside.                                                                                | `string`                            | `'text'`  |
+| `placeholder`      | Placeholder text.                                                                                                                     | `string`                            | `''`      |
+| `autocomplete`     | Browser autofill hint forwarded to the native input; empty leaves the attribute unset.                                                | `string`                            | `''`      |
+| `name`             | Form field name.                                                                                                                      | `string`                            | `''`      |
+| `disabled`         | Disabled state.                                                                                                                       | `boolean`                           | `false`   |
+| `readonly`         | Readonly state.                                                                                                                       | `boolean`                           | `false`   |
+| `required`         | Required validation.                                                                                                                  | `boolean`                           | `false`   |
+| `clearable`        | Shows the clear button when there is a value and neither `disabled` nor `readonly` is set.                                            | `boolean`                           | `false`   |
+| `aria-clear-label` | Accessible name of the clear button; falls back to the built-in English copy (`Clear`).                                               | `string`                            | `''`      |
+| `full`             | Fills the parent's width.                                                                                                             | `boolean`                           | `false`   |
+| `variant`          | Surface variant: `glass`, `secondary` (soft gray fill), or `ghost` (transparent borderless while keeping padding and the focus ring). | `'glass' \| 'secondary' \| 'ghost'` | `'glass'` |
+| `aria-label`       | Accessible label.                                                                                                                     | `string \| null`                    | `null`    |
+| `value`            | Input value, also the form-submitted value.                                                                                           | `string`                            | `''`      |
 
 ### Events
 
@@ -504,7 +502,7 @@ The clear button triggers the same discrete change, dispatching `input` and `cha
 
 ### Layout
 
-The host is inline-block; with `full` it fills the parent. The input area takes its height from `--wui-control-size` (`36px`) and its radius from `--wui-radius-control` (pill); `borderless` removes the border, background, backdrop blur, shadow, and ring.
+The host is inline-block; with `full` it fills the parent. The input area takes its height from `--wui-control-size` (`36px`) and its radius from `--wui-radius-control` (pill); `variant="secondary"` uses a soft gray filled background, and `variant="ghost"` removes the border, background, backdrop blur, shadow, and ring.
 
 Text takes `--wui-font-size`, at least `16px` on coarse-pointer devices so that iOS Safari does not zoom the page on focus.
 

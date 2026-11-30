@@ -43,7 +43,8 @@ const SHARED_REFLECTION: ReadonlyArray<readonly [string, unknown, string, string
   ['placeholder', '请输入', 'placeholder', '请输入'],
   ['name', 'field', 'name', 'field'],
   ['required', true, 'required', ''],
-  ['readonly', true, 'readonly', '']
+  ['readonly', true, 'readonly', ''],
+  ['variant', 'secondary', 'variant', 'secondary']
 ]
 
 const CONTROLS: ReadonlyArray<TextControlSpec> = [
@@ -58,7 +59,6 @@ const CONTROLS: ReadonlyArray<TextControlSpec> = [
       ['type', 'password', 'type', 'password'],
       ['clearable', true, 'clearable', ''],
       ['full', true, 'full', ''],
-      ['borderless', true, 'borderless', ''],
       ['value', 'hello', 'value', 'hello']
     ]
   },
@@ -72,7 +72,6 @@ const CONTROLS: ReadonlyArray<TextControlSpec> = [
     extra: [
       ['rows', 5, 'rows', '5'],
       ['full', true, 'full', ''],
-      ['borderless', true, 'borderless', ''],
       ['autosize', true, 'autosize', ''],
       ['maxHeight', 120, 'max-height', '120'],
       ['value', 'hello', 'value', 'hello']
@@ -103,6 +102,34 @@ for (const spec of CONTROLS) {
       expect(el.value).toBe(spec.defaultValue)
       expect((el as unknown as { disabled: boolean }).disabled).toBe(false)
       cleanupElement(el)
+    })
+
+    it('variant 默认 glass，合法值切换，非法 attribute 回退并修正宿主属性', async () => {
+      const el = mount() as TextControl & { variant: string }
+      await waitForUpdate(el)
+      expect(el.variant).toBe('glass')
+
+      el.variant = 'secondary'
+      await waitForUpdate(el)
+      expect(el.variant).toBe('secondary')
+      expect(el.getAttribute('variant')).toBe('secondary')
+
+      el.variant = 'ghost'
+      await waitForUpdate(el)
+      expect(el.variant).toBe('ghost')
+      expect(el.getAttribute('variant')).toBe('ghost')
+
+      el.setAttribute('variant', 'invalid')
+      await waitForUpdate(el)
+      expect(el.variant).toBe('glass')
+      expect(el.getAttribute('variant')).toBe('glass')
+      cleanupElement(el)
+
+      const initInvalid = mountElement<TextControl & { variant: string }>(spec.tag, { attrs: { variant: 'bogus' } })
+      await waitForUpdate(initInvalid)
+      expect(initInvalid.variant).toBe('glass')
+      expect(initInvalid.getAttribute('variant')).toBe('glass')
+      cleanupElement(initInvalid)
     })
 
     contractReflection(`${spec.label} 共有属性反射`, mount, SHARED_REFLECTION)

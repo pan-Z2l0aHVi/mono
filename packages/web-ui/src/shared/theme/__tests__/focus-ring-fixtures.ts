@@ -1,12 +1,15 @@
 import '@/components/autocomplete'
 import '@/components/input'
+import '@/components/input-number'
 import '@/components/option'
 import '@/components/textarea'
 import '@/components/theme'
 
 import type { WebUiAutocomplete } from '@/components/autocomplete'
 import type { WebUiInput } from '@/components/input'
+import type { WebUiInputNumber } from '@/components/input-number'
 import type { WebUiTextarea } from '@/components/textarea'
+import type { FieldVariant } from '@/shared/field-variant'
 
 /**
  * focus ring 过渡契约的公共夹具与观察函数。
@@ -16,7 +19,7 @@ import type { WebUiTextarea } from '@/components/textarea'
  * 并用显式 `motion=full` 对照组证明观察函数本身能采到过渡。
  */
 
-export type FixtureElement = WebUiInput | WebUiTextarea | WebUiAutocomplete
+export type FixtureElement = WebUiInput | WebUiTextarea | WebUiAutocomplete | WebUiInputNumber
 
 export type Fixture = {
   tag: string
@@ -44,6 +47,11 @@ export const fixtures: Fixture[] = [
       el.innerHTML = '<web-ui-option value="apple" label="Apple"></web-ui-option>'
       return el
     }
+  },
+  {
+    tag: 'web-ui-input-number',
+    innerSelector: '.wui-input-inner',
+    create: (): WebUiInputNumber => document.createElement('web-ui-input-number') as WebUiInputNumber
   }
 ]
 
@@ -93,7 +101,7 @@ export function flushStyles(el: HTMLElement): void {
 
 export async function mountField(
   fixture: Fixture,
-  { borderless, motion }: { borderless: boolean; motion?: string }
+  { variant, motion }: { variant: FieldVariant; motion?: string }
 ): Promise<{ host: FixtureElement; inner: HTMLElement }> {
   const theme = document.createElement('web-ui-theme')
   theme.setAttribute('appearance', 'light')
@@ -101,7 +109,7 @@ export async function mountField(
   document.body.append(theme)
 
   const host = fixture.create()
-  if (borderless) host.setAttribute('borderless', '')
+  host.setAttribute('variant', variant)
   theme.append(host)
   await host.updateComplete
 

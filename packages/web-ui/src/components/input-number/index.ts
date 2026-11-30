@@ -2,10 +2,12 @@ import '@/components/icon'
 
 import { html, LitElement, unsafeCSS } from 'lit'
 import { customElement, property, state } from 'lit/decorators.js'
+import { classMap } from 'lit/directives/class-map.js'
 import { ifDefined } from 'lit/directives/if-defined.js'
 
 import glass from '@/classes/glass.css?inline'
 import { lucideMinus, lucidePlus } from '@/icons'
+import { type FieldVariant, normalizeFieldVariant, syncFieldVariantAttribute } from '@/shared/field-variant'
 import {
   FormAssociated,
   defineFormAssociation,
@@ -170,6 +172,21 @@ export class WebUiInputNumber extends FormAssociated(LitElement) {
   @property({ type: Boolean, reflect: true }) disabled = false
   @property({ type: Boolean, reflect: true }) readonly = false
   @property({ type: Boolean, reflect: true }) required = false
+
+  @property({ type: String, reflect: true })
+  get variant(): FieldVariant {
+    return this._variant
+  }
+  set variant(v: string) {
+    const normalized = normalizeFieldVariant(v)
+    if (this._variant !== normalized) {
+      const old = this._variant
+      this._variant = normalized
+      this.requestUpdate('variant', old)
+    }
+    syncFieldVariantAttribute(this, v, normalized)
+  }
+  private _variant: FieldVariant = 'glass'
   @property({ type: String, attribute: 'aria-label' }) override ariaLabel: string | null = null
   @property({ type: String, attribute: 'aria-labelledby' }) ariaLabelledby: string | undefined
   /** 减少按钮的无障碍名称；未设置时回退内置英文文案（见 ADR-0016）。 */
@@ -760,7 +777,7 @@ export class WebUiInputNumber extends FormAssociated(LitElement) {
   override render() {
     // step 是相对当前值的增减幅度，不要求值落在原生 input 以 min 为基准的 step 网格上。
     return html`
-      <div class="wui-glass wui-input-inner">
+      <div class=${classMap({ 'wui-glass': this.variant === 'glass', 'wui-input-inner': true })}>
         <button
           class="num-btn"
           aria-label=${resolveBuiltinLabel('decrease', this.ariaDecreaseLabel)}

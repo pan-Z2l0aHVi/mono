@@ -3,6 +3,7 @@ import '@/components/icon'
 import type { Placement } from '@floating-ui/dom'
 import { html, LitElement, nothing, type PropertyValues, unsafeCSS } from 'lit'
 import { customElement, property, state } from 'lit/decorators.js'
+import { classMap } from 'lit/directives/class-map.js'
 import { ifDefined } from 'lit/directives/if-defined.js'
 
 import overlayMotion from '@/assets/overlay-motion.css?inline'
@@ -10,6 +11,7 @@ import scrollbarStyle from '@/assets/scrollbar.css?inline'
 import glass from '@/classes/glass.css?inline'
 import type { WebUiOption } from '@/components/option'
 import { lucideChevronDown } from '@/icons'
+import { type FieldVariant, normalizeFieldVariant, syncFieldVariantAttribute } from '@/shared/field-variant'
 import { installPointerFocusSuppression } from '@/shared/focus/pointer-focus'
 import { FormAssociated, defineFormAssociation, FormAssociationController } from '@/shared/form-association'
 import { normalizeLiteral } from '@/shared/normalize'
@@ -49,20 +51,25 @@ export class WebUiSelect extends defineOverlayDelayProps(FormAssociated(LitEleme
   @property({ type: Boolean, reflect: true }) disabled = false
 
   /**
-   * 触发器外观：`label` 为默认的带选中文本与箭头；`icon` 保留右侧箭头，只把 `trigger` slot
-   * 的内容换成左侧图标区——带 trigger slot 时触发器贴合内容宽度，高度不变。
+   * 图标触发器形态：保留右侧箭头，将 `trigger` slot 渲染为左侧图标区，触发器贴合内容宽度。
    * 图标模式需要消费方提供 `trigger` slot 与 `aria-label`。
    */
+  @property({ type: Boolean, reflect: true }) icon = false
+
   @property({ type: String, reflect: true })
-  get variant(): 'label' | 'icon' {
+  get variant(): FieldVariant {
     return this._variant
   }
   set variant(v: string) {
-    const old = this._variant
-    this._variant = normalizeLiteral(v, ['label', 'icon'] as const, 'label')
-    this.requestUpdate('variant', old)
+    const normalized = normalizeFieldVariant(v)
+    if (this._variant !== normalized) {
+      const old = this._variant
+      this._variant = normalized
+      this.requestUpdate('variant', old)
+    }
+    syncFieldVariantAttribute(this, v, normalized)
   }
-  private _variant: 'label' | 'icon' = 'label'
+  private _variant: FieldVariant = 'glass'
 
   @property({ type: String, reflect: true })
   get trigger(): string {
@@ -661,7 +668,7 @@ export class WebUiSelect extends defineOverlayDelayProps(FormAssociated(LitEleme
     return html`
       <div class="wui-select-inner">
         <div
-          class="wui-glass select-trigger"
+          class=${classMap({ 'wui-glass': this.variant === 'glass', 'select-trigger': true })}
           ?data-custom-trigger=${this._hasTriggerSlot}
           @click=${this._triggerController.handleTriggerClick}
           tabindex=${this._isDisabled ? '-1' : '0'}

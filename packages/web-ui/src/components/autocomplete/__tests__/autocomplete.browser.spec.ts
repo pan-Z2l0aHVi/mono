@@ -1173,10 +1173,35 @@ describe('WebUiAutocomplete 组件（浏览器）', () => {
 
   // D5：原用例主题是 focus ring 的视觉呈现（box-shadow / ::before 描边 / padding 度量），
   // 按 §5 不在契约 spec 断言（同口径先例：input/__tests__/focus.browser.spec.ts 文件头注释）。
-  // 保留其中真正的公开面：焦点归宿 + 宿主 `focused` 反射（borderless 组合下同样成立）。
-  it('borderless input 聚焦时反射 focused，失焦后移除', async () => {
+  // 保留其中真正的公开面：焦点归宿 + 宿主 `focused` 反射（ghost 组合下同样成立）。
+  it('variant 切换：默认输入框在 glass/secondary/ghost 间同步切换 .wui-glass 与背景', async () => {
     const el = document.createElement('web-ui-autocomplete')
-    el.setAttribute('borderless', '')
+    el.innerHTML = '<web-ui-option value="apple" label="Apple"></web-ui-option>'
+    document.body.append(el)
+    await el.updateComplete
+    const innerInput = defaultTrigger(el)
+    await innerInput.updateComplete
+    const inner = innerInput.shadowRoot!.querySelector<HTMLElement>('.wui-input-inner')!
+
+    expect(inner.classList.contains('wui-glass')).toBe(true)
+    expect(getComputedStyle(inner).backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
+
+    el.variant = 'secondary'
+    await el.updateComplete
+    await innerInput.updateComplete
+    expect(inner.classList.contains('wui-glass')).toBe(false)
+    expect(getComputedStyle(inner).backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
+
+    el.variant = 'ghost'
+    await el.updateComplete
+    await innerInput.updateComplete
+    expect(inner.classList.contains('wui-glass')).toBe(false)
+    expect(getComputedStyle(inner).backgroundColor).toBe('rgba(0, 0, 0, 0)')
+  })
+
+  it('ghost input 聚焦时反射 focused，失焦后移除', async () => {
+    const el = document.createElement('web-ui-autocomplete')
+    el.setAttribute('variant', 'ghost')
     el.innerHTML = '<web-ui-option value="apple" label="Apple"></web-ui-option>'
     document.body.append(el)
     await el.updateComplete
