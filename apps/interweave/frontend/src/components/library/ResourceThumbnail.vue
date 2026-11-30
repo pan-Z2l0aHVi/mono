@@ -61,12 +61,12 @@ const displayImageFallbackUrl = computed(() => {
   return null
 })
 
-// 正式与待添加的图像/视频来源均优先走后端缩略图；失效 file 来源仍可命中离线缩略图缓存。
+// 正式与待添加的图像/视频/音乐来源均优先走后端缩略图（音乐提取内嵌封面）；失效 file 来源仍可命中离线缩略图缓存。
 const serverThumbActive = computed(
   () =>
     Boolean(resolvedThumbnailUrl.value) &&
     !serverThumbFailed.value &&
-    (props.kind === 'image' || props.kind === 'video')
+    (props.kind === 'image' || props.kind === 'video' || props.kind === 'audio')
 )
 
 const serverThumbCrossOrigin = computed(() =>

@@ -347,4 +347,34 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
       vi.useRealTimers()
     }
   })
+
+  it('音乐资源在列表与详情均优先加载封面缩略图，404 失败后回退音乐图标', async () => {
+    for (const detail of [false, true]) {
+      const audioSource = fileSource({
+        id: `audio-src-${detail}`,
+        location: '/tmp/track.mp3',
+        mediaUrl: `/resource-media/audio-src-${detail}`,
+        thumbnailUrl: `/resource-thumbnail/audio-src-${detail}`
+      })
+      const mounted = mountThumbnail({
+        kind: ResourceKind.ResourceKindAudio,
+        detail,
+        source: audioSource,
+        mediaUrl: audioSource.mediaUrl,
+        thumbnailUrl: audioSource.thumbnailUrl
+      })
+      try {
+        const img = mounted.host.querySelector('img')
+        expect(img?.getAttribute('src')).toBe(`/resource-thumbnail/audio-src-${detail}`)
+
+        img?.dispatchEvent(new Event('error'))
+        await nextTick()
+
+        expect(mounted.host.querySelector('img')).toBeNull()
+        expect(mounted.host.querySelector('web-ui-icon')).not.toBeNull()
+      } finally {
+        mounted.unmount()
+      }
+    }
+  })
 })

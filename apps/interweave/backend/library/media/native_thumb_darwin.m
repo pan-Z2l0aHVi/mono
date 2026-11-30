@@ -383,7 +383,22 @@ void iw_free_video_thumb(void *handle) {
     iw_task_release((IWThumbTask *)handle);
 }
 
-// ImageIO 本地图片缩略图兜底（HEIC / AVIF / RAW / 动画 WebP 首帧等），显式禁用系统位图缓存。
+static CGImageSourceRef iw_create_artwork_image_source(NSURL *url, CFDictionaryRef sourceOpts) {
+    AVURLAsset *asset = [AVURLAsset URLAssetWithURL:url options:nil];
+    if (!asset) return NULL;
+    NSArray<AVMetadataItem *> *artworks = [AVMetadataItem metadataItemsFromArray:[asset commonMetadata]
+                                                                         withKey:AVMetadataCommonKeyArtwork
+                                                                        keySpace:AVMetadataKeySpaceCommon];
+    for (AVMetadataItem *item in artworks) {
+        NSData *data = [item dataValue];
+        if (!data || [data length] == 0) continue;
+        CGImageSourceRef src = CGImageSourceCreateWithData((CFDataRef)data, sourceOpts);
+        if (src) return src;
+    }
+    return NULL;
+}
+
+// ImageIO 本地图片缩略图兜底（HEIC / AVIF / RAW / 动画 WebP 首帧等）及音频内嵌封面提取，显式禁用系统位图缓存。
 int iw_extract_image_thumb(const char *path, int maxEdge, double quality, unsigned char **outData, size_t *outLen) {
     @autoreleasepool {
         if (!path || maxEdge <= 0) return IW_THUMB_UNSUPPORTED;
@@ -395,6 +410,9 @@ int iw_extract_image_thumb(const char *path, int maxEdge, double quality, unsign
             (NSString *)kCGImageSourceShouldCacheImmediately: @NO,
         };
         CGImageSourceRef source = CGImageSourceCreateWithURL((CFURLRef)url, (CFDictionaryRef)sourceOpts);
+        if (!source) {
+            source = iw_create_artwork_image_source(url, (CFDictionaryRef)sourceOpts);
+        }
         if (!source) return IW_THUMB_UNSUPPORTED;
 
         NSDictionary *thumbOpts = @{

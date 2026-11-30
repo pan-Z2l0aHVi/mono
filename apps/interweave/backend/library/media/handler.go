@@ -167,7 +167,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func isThumbnailMediaKind(kind storage.ResourceKind) bool {
-	return kind == storage.ResourceKindImage || kind == storage.ResourceKindVideo
+	return kind == storage.ResourceKindImage || kind == storage.ResourceKindVideo || kind == storage.ResourceKindAudio
 }
 
 // servePendingThumbnail 为尚未入库的待添加文件提供后端缩略图（仅限 image/video，纯读 GET/HEAD）。

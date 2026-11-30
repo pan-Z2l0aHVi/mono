@@ -612,7 +612,7 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
                       <span
                         v-if="item.status === 'importing'"
                         role="status"
-                        class="absolute inset-y-0 right-0 inline-flex items-center gap-1.5 whitespace-nowrap rounded-md bg-[color-mix(in_srgb,var(--wui-color-accent,#08f)_10%,var(--wui-color-surface-raised,white))] px-2 text-xs font-medium text-(--wui-color-accent)"
+                        class="absolute inset-y-0 right-0 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-(--wui-color-surface-secondary,#eeeef4) px-2.5 text-xs font-medium text-(--wui-color-text-secondary)"
                       >
                         <web-ui-spinner :size="12" />
                         <span>导入中</span>
