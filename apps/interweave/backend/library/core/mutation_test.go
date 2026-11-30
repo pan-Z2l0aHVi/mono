@@ -127,7 +127,7 @@ func TestBatchCreateResourcesMCP_EarlyStopAndCoalescedEvent(t *testing.T) {
 
 	dir := t.TempDir()
 	for i := range 5 {
-		p := filepath.Join(dir, "file"+string(rune('a'+i))+".txt")
+		p := filepath.Join(dir, "file-"+string(rune('a'+i))+".txt")
 		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
 			t.Fatalf("write: %v", err)
 		}
