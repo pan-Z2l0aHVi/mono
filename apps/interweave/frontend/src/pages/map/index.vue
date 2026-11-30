@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { WebUiContextMenu, WebUiDialog, WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
 import { shake, toast } from '@greypan/web-ui'
-import { codiconEye, lucideExternalLink, lucideInfo, lucideTags, lucideTrash2 } from '@greypan/web-ui/icons'
+import { codiconEye, lucideExternalLink, lucideInfo, lucideTags, radixIconsTrash } from '@greypan/web-ui/icons'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 

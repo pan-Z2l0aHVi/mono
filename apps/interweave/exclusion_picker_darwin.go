@@ -15,7 +15,7 @@ import (
 
 func newSyncExclusionPicker(
 	_ *atomic.Pointer[application.App],
-	windowController *atomic.Pointer[mainWindowController],
+	windowController *atomic.Pointer[windowSlot],
 ) libraryService.ExclusionPathPicker {
 	return func(ctx context.Context, req libraryService.ExclusionPickerRequest) ([]string, error) {
 		var (
