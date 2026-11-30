@@ -73,10 +73,10 @@ describe('Web UI focus 契约（浏览器）', () => {
     cleanupElement(input)
   })
 
-  it('borderless 变体在程序化聚焦（非 :focus-visible 路径）下同样反射 focused', async () => {
+  it('ghost 变体在程序化聚焦（非 :focus-visible 路径）下同样反射 focused', async () => {
     const theme = mountTheme()
     const input = document.createElement('web-ui-input') as WebUiInput
-    input.setAttribute('borderless', '')
+    input.setAttribute('variant', 'ghost')
     theme.append(input)
     await waitForUpdate(input)
 
@@ -87,10 +87,10 @@ describe('Web UI focus 契约（浏览器）', () => {
     cleanupElement(input)
   })
 
-  it('borderless 变体在键盘聚焦下同样反射 focused', async () => {
+  it('ghost 变体在键盘聚焦下同样反射 focused', async () => {
     const theme = mountTheme()
     const input = document.createElement('web-ui-input') as WebUiInput
-    input.setAttribute('borderless', '')
+    input.setAttribute('variant', 'ghost')
     theme.append(input)
     await waitForUpdate(input)
 
@@ -98,6 +98,28 @@ describe('Web UI focus 契约（浏览器）', () => {
     await waitForUpdate(input)
 
     expect(input.hasAttribute('focused')).toBe(true)
+    cleanupElement(input)
+  })
+
+  it('variant 切换：glass 保留毛玻璃底色，secondary 浅灰填充，ghost 全透明', async () => {
+    const theme = mountTheme()
+    const input = document.createElement('web-ui-input') as WebUiInput
+    theme.append(input)
+    await waitForUpdate(input)
+
+    const inner = input.shadowRoot!.querySelector<HTMLElement>('.wui-input-inner')!
+    expect(inner.classList.contains('wui-glass')).toBe(true)
+    expect(getComputedStyle(inner).backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
+
+    input.variant = 'secondary'
+    await waitForUpdate(input)
+    expect(inner.classList.contains('wui-glass')).toBe(false)
+    expect(getComputedStyle(inner).backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
+
+    input.variant = 'ghost'
+    await waitForUpdate(input)
+    expect(inner.classList.contains('wui-glass')).toBe(false)
+    expect(getComputedStyle(inner).backgroundColor).toBe('rgba(0, 0, 0, 0)')
     cleanupElement(input)
   })
 

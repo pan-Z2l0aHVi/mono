@@ -54,9 +54,9 @@ describe('WebUiSelect 组件（浏览器）', () => {
     expect(root.getByRole('combobox', { name: 'Global theme' }).length).toBe(1)
   })
 
-  it('variant="icon" 保留右侧箭头，左侧 slot 保持图标尺寸', async () => {
+  it('icon 属性保留右侧箭头，左侧 slot 保持图标尺寸', async () => {
     const select = document.createElement('web-ui-select')
-    select.variant = 'icon'
+    select.icon = true
     select.innerHTML = `
       <span slot="trigger">T</span>
       <web-ui-option value="a" label="A"></web-ui-option>
@@ -74,7 +74,7 @@ describe('WebUiSelect 组件（浏览器）', () => {
   it('placement="bottom" 把 panel 水平居中到 trigger', async () => {
     const select = document.createElement('web-ui-select')
     select.placement = 'bottom'
-    select.variant = 'icon'
+    select.icon = true
     // 挂到视口中部：窄 trigger 上的居中 panel 会向两侧各溢出约 72px，贴边会触发 shift 夹取。
     select.style.position = 'fixed'
     select.style.left = '50vw'
@@ -105,7 +105,7 @@ describe('WebUiSelect 组件（浏览器）', () => {
 
   it('打开后修改 placement 会重新定位 panel', async () => {
     const select = document.createElement('web-ui-select')
-    select.variant = 'icon'
+    select.icon = true
     // 同 placement="bottom" 用例：挂到视口中部，避免居中 panel 被视口边缘夹取。
     select.style.position = 'fixed'
     select.style.left = '50vw'
@@ -368,5 +368,75 @@ describe('WebUiSelect 组件（浏览器）', () => {
 
     expect(select.isOpen).toBe(false)
     expect(panel.hidden).toBe(true)
+  })
+
+  it('variant="glass" 保留毛玻璃底色，secondary/ghost 移除 .wui-glass 并切换背景', async () => {
+    const select = document.createElement('web-ui-select')
+    select.innerHTML = '<web-ui-option value="a" label="A"></web-ui-option>'
+    document.body.append(select)
+    await select.updateComplete
+
+    const trigger = select.shadowRoot!.querySelector<HTMLElement>('.select-trigger')!
+    expect(trigger.classList.contains('wui-glass')).toBe(true)
+    expect(getComputedStyle(trigger).backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
+
+    select.variant = 'secondary'
+    await select.updateComplete
+    expect(trigger.classList.contains('wui-glass')).toBe(false)
+    const secondaryBg = getComputedStyle(trigger).backgroundColor
+    expect(secondaryBg).not.toBe('rgba(0, 0, 0, 0)')
+
+    select.variant = 'ghost'
+    await select.updateComplete
+    expect(trigger.classList.contains('wui-glass')).toBe(false)
+    expect(getComputedStyle(trigger).backgroundColor).toBe('rgba(0, 0, 0, 0)')
+  })
+
+  it('icon 与 secondary/ghost 组合保持图标布局，且 hover/open 态加深触发器背景', async () => {
+    const select = document.createElement('web-ui-select')
+    select.icon = true
+    select.variant = 'secondary'
+    select.innerHTML = '<span slot="trigger">★</span><web-ui-option value="a" label="A"></web-ui-option>'
+    document.body.append(select)
+    await select.updateComplete
+
+    const trigger = select.shadowRoot!.querySelector<HTMLElement>('.select-trigger')!
+    expect(select.hasAttribute('icon')).toBe(true)
+    expect(trigger.classList.contains('wui-glass')).toBe(false)
+    expect(select.shadowRoot!.querySelector('.select-label')).toBeNull()
+
+    const secondaryRest = getComputedStyle(trigger).backgroundColor
+    expect(secondaryRest).not.toBe('rgba(0, 0, 0, 0)')
+
+    await userEvent.hover(trigger)
+    await pollUntil(
+      () => getComputedStyle(trigger).backgroundColor !== secondaryRest,
+      'secondary hover 态应加深触发器背景'
+    )
+    const secondaryHover = getComputedStyle(trigger).backgroundColor
+
+    await userEvent.unhover(trigger)
+    select.show({ instant: true })
+    await select.updateComplete
+    const secondaryOpen = getComputedStyle(trigger).backgroundColor
+    expect(secondaryOpen).not.toBe(secondaryRest)
+    expect(secondaryOpen).not.toBe(secondaryHover)
+
+    select.hide({ instant: true })
+    select.variant = 'ghost'
+    await select.updateComplete
+    expect(trigger.classList.contains('wui-glass')).toBe(false)
+    expect(getComputedStyle(trigger).backgroundColor).toBe('rgba(0, 0, 0, 0)')
+
+    await userEvent.hover(trigger)
+    await pollUntil(
+      () => getComputedStyle(trigger).backgroundColor !== 'rgba(0, 0, 0, 0)',
+      'ghost hover 态应显示 state-layer 背景'
+    )
+
+    await userEvent.unhover(trigger)
+    select.show({ instant: true })
+    await select.updateComplete
+    expect(getComputedStyle(trigger).backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
   })
 })

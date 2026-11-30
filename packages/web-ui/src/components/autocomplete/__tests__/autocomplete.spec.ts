@@ -320,16 +320,53 @@ describe('WebUiAutocomplete 组件', () => {
       cleanupElement(el)
     })
 
-    it('borderless 属性反射', async () => {
-      const el = createAutocomplete(OPTIONS_HTML, { borderless: '' })
+    it('variant 默认 glass，合法切换透传默认 input，非法 attribute 回退并修正宿主属性', async () => {
+      const el = createAutocomplete(OPTIONS_HTML)
       await waitForUpdate(el)
-      expect(el.borderless).toBe(true)
-      expect(el.hasAttribute('borderless')).toBe(true)
+      expect(el.variant).toBe('glass')
+      expect(el.shadowRoot?.querySelector('web-ui-input')?.getAttribute('variant')).toBe('glass')
 
-      el.borderless = false
+      el.variant = 'ghost'
       await waitForUpdate(el)
-      expect(el.hasAttribute('borderless')).toBe(false)
+      expect(el.variant).toBe('ghost')
+      expect(el.getAttribute('variant')).toBe('ghost')
+      expect(el.shadowRoot?.querySelector('web-ui-input')?.getAttribute('variant')).toBe('ghost')
 
+      el.variant = 'secondary'
+      await waitForUpdate(el)
+      expect(el.getAttribute('variant')).toBe('secondary')
+      expect(el.shadowRoot?.querySelector('web-ui-input')?.getAttribute('variant')).toBe('secondary')
+
+      el.setAttribute('variant', 'invalid')
+      await waitForUpdate(el)
+      expect(el.variant).toBe('glass')
+      expect(el.getAttribute('variant')).toBe('glass')
+      expect(el.shadowRoot?.querySelector('web-ui-input')?.getAttribute('variant')).toBe('glass')
+
+      cleanupElement(el)
+
+      const initInvalid = createAutocomplete(OPTIONS_HTML, { variant: 'bogus' })
+      await waitForUpdate(initInvalid)
+      expect(initInvalid.variant).toBe('glass')
+      expect(initInvalid.getAttribute('variant')).toBe('glass')
+      cleanupElement(initInvalid)
+    })
+
+    it('自定义 slot="trigger" 时 variant 不干预自定义触发器', async () => {
+      const el = createAutocomplete(`<button slot="trigger" class="custom-btn">选择</button>${OPTIONS_HTML}`, {
+        variant: 'secondary'
+      })
+      await waitForUpdate(el)
+
+      const customBtn = el.querySelector<HTMLButtonElement>('button[slot="trigger"]')!
+      expect(el.shadowRoot?.querySelector('web-ui-input')).toBeNull()
+      expect(customBtn.hasAttribute('variant')).toBe(false)
+      expect(customBtn.className).toBe('custom-btn')
+
+      el.variant = 'ghost'
+      await waitForUpdate(el)
+      expect(customBtn.hasAttribute('variant')).toBe(false)
+      expect(customBtn.className).toBe('custom-btn')
       cleanupElement(el)
     })
 

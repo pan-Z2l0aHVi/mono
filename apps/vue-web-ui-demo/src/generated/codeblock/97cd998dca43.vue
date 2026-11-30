@@ -1,5 +1,5 @@
 <template>
-  <web-ui-select variant="icon" aria-label="View mode" :value="view" @change="pick($event.currentTarget.value)">
+  <web-ui-select icon aria-label="View mode" :value="view" @change="pick($event.currentTarget.value)">
     <web-ui-icon slot="trigger" :icon="ICONS[view]" :size="18"></web-ui-icon>
     <web-ui-option value="grid" label="Grid"></web-ui-option>
     <web-ui-option value="list" label="List"></web-ui-option>

@@ -343,7 +343,7 @@ const filterLabelClass = 'flex items-center gap-1.5 text-[#8a8a94] dark:text-(--
           <web-ui-select
             portal
             :value="sort"
-            variant="icon"
+            icon
             aria-label="排序"
             class="[--wui-input-width:48px]"
             @change="handleSortChange"
@@ -368,13 +368,7 @@ const filterLabelClass = 'flex items-center gap-1.5 text-[#8a8a94] dark:text-(--
         </label>
 
         <label :class="filterLabelClass">
-          <web-ui-select
-            portal
-            variant="icon"
-            :value="sortDirection"
-            aria-label="排序方向"
-            @change="handleSortDirectionChange"
-          >
+          <web-ui-select portal icon :value="sortDirection" aria-label="排序方向" @change="handleSortDirectionChange">
             <web-ui-icon
               slot="trigger"
               :icon="sortDirection === 'asc' ? heroiconsBarsArrowUp16Solid : heroiconsBarsArrowDown16Solid"

@@ -37,17 +37,19 @@
   width: 100%;
 }
 
-:host([borderless]) .wui-textarea-inner {
+:host([variant='secondary']) .wui-textarea-inner {
+  background: color-mix(
+    in srgb,
+    var(--wui-color-surface-control, #eeeef3),
+    var(--wui-color-surface-control-shade, #1b1b30) var(--wui-internal-secondary-shade-weight, 6%)
+  );
+}
+
+:host([variant='ghost']) .wui-textarea-inner {
   border: none;
   background: transparent;
   backdrop-filter: none;
   box-shadow: none;
-}
-
-/* borderless 必须移除 glass 描边环（.wui-glass::before 底环 + 对角光泽），
-   否则无框后仍残留 1px 描边 */
-:host([borderless]) .wui-textarea-inner::before {
-  content: none;
 }
 
 textarea {

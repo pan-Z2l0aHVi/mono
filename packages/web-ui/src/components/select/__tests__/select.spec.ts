@@ -43,20 +43,48 @@ describe('WebUiSelect 组件', () => {
       cleanupElement(el)
     })
 
-    it('variant 默认为 label，icon 生效，非法值回退', async () => {
+    it('icon 默认为 false 且布尔反射', async () => {
       const el = createSelect(OPTIONS_HTML)
       await waitForUpdate(el)
-      expect(el.variant).toBe('label')
+      expect(el.icon).toBe(false)
+      expect(el.hasAttribute('icon')).toBe(false)
 
-      el.variant = 'icon'
+      el.icon = true
       await waitForUpdate(el)
-      expect(el.getAttribute('variant')).toBe('icon')
+      expect(el.hasAttribute('icon')).toBe(true)
 
-      ;(el as any).variant = 'popover'
+      el.icon = false
       await waitForUpdate(el)
-      expect(el.variant).toBe('label')
+      expect(el.hasAttribute('icon')).toBe(false)
 
       cleanupElement(el)
+    })
+
+    it('variant 默认为 glass，合法值切换，非法 attribute 回退并修正宿主属性', async () => {
+      const el = createSelect(OPTIONS_HTML)
+      await waitForUpdate(el)
+      expect(el.variant).toBe('glass')
+
+      el.variant = 'secondary'
+      await waitForUpdate(el)
+      expect(el.getAttribute('variant')).toBe('secondary')
+
+      el.variant = 'ghost'
+      await waitForUpdate(el)
+      expect(el.getAttribute('variant')).toBe('ghost')
+
+      el.setAttribute('variant', 'popover')
+      await waitForUpdate(el)
+      expect(el.variant).toBe('glass')
+      expect(el.getAttribute('variant')).toBe('glass')
+
+      cleanupElement(el)
+
+      const initInvalid = createSelect(OPTIONS_HTML, { variant: 'icon' })
+      await waitForUpdate(initInvalid)
+      expect(initInvalid.variant).toBe('glass')
+      expect(initInvalid.getAttribute('variant')).toBe('glass')
+      cleanupElement(initInvalid)
     })
 
     it('trigger 默认为 click，集合规范化，未知 token 丢弃', async () => {

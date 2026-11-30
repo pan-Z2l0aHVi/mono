@@ -5,7 +5,39 @@
 }
 
 :host {
+  --wui-internal-num-btn-bg: transparent;
+  --wui-internal-num-btn-bg-hover: var(
+    --wui-color-state-layer-hover,
+    color-mix(in srgb, var(--wui-color-text, #1b1b20) 6%, transparent)
+  );
+  --wui-internal-num-btn-bg-active: var(
+    --wui-color-state-layer-active,
+    color-mix(in srgb, var(--wui-color-text, #1b1b20) 15%, transparent)
+  );
   display: inline-block;
+}
+
+:host([variant='secondary']) {
+  --wui-internal-input-number-secondary-bg: color-mix(
+    in srgb,
+    var(--wui-color-surface-control, #eeeef3),
+    var(--wui-color-surface-control-shade, #1b1b30) var(--wui-internal-secondary-shade-weight, 6%)
+  );
+  --wui-internal-num-btn-bg: color-mix(
+    in srgb,
+    var(--wui-internal-input-number-secondary-bg) 88%,
+    var(--wui-color-surface-control-shade, #1b1b30)
+  );
+  --wui-internal-num-btn-bg-hover: color-mix(
+    in srgb,
+    var(--wui-internal-num-btn-bg) 92%,
+    var(--wui-color-surface-control-shade, #1b1b30)
+  );
+  --wui-internal-num-btn-bg-active: color-mix(
+    in srgb,
+    var(--wui-internal-num-btn-bg) 82%,
+    var(--wui-color-surface-control-shade, #1b1b30)
+  );
 }
 
 :host([disabled]),
@@ -28,6 +60,17 @@
   height: var(--wui-control-size, 36px);
   padding: 0 var(--wui-space-1, 4px);
   border-radius: var(--wui-radius-control, calc(infinity * 1px));
+}
+
+:host([variant='secondary']) .wui-input-inner {
+  background: var(--wui-internal-input-number-secondary-bg);
+}
+
+:host([variant='ghost']) .wui-input-inner {
+  border: none;
+  background: transparent;
+  backdrop-filter: none;
+  box-shadow: none;
 }
 
 input {
@@ -118,7 +161,7 @@ input {
 
   color: var(--wui-color-text-secondary, #6a6a70);
 
-  background: transparent;
+  background: var(--wui-internal-num-btn-bg);
 
   &:disabled {
     cursor: not-allowed;
@@ -132,14 +175,18 @@ input {
   }
 }
 
+:host([variant='secondary']) .num-btn {
+  color: var(--wui-color-text, #1b1b20);
+}
+
 @media (hover: hover) and (pointer: fine) {
   .num-btn:hover:not(:disabled) {
-    background: var(--wui-color-state-layer-hover, color-mix(in srgb, var(--wui-color-text, #1b1b20) 6%, transparent));
+    background: var(--wui-internal-num-btn-bg-hover);
   }
 }
 
 .num-btn:active:not(:disabled) {
-  background: var(--wui-color-state-layer-active, color-mix(in srgb, var(--wui-color-text, #1b1b20) 15%, transparent));
+  background: var(--wui-internal-num-btn-bg-active);
 }
 
 :host([disabled]) .num-btn:disabled,

@@ -307,9 +307,9 @@ function onOpenChange(event: WebUiEvent<WebUiSelect, 'open-change'>) {
 </script>
 ```
 
-### Icon variant
+### Icon trigger
 
-`variant="icon"` keeps the arrow on the right and turns the left side into an icon area; the icon can follow the selected value. The trigger itself has no text, so give the select an `aria-label`.
+The `icon` boolean attribute keeps the arrow on the right and turns the left side into an icon area; the icon can follow the selected value. The trigger itself has no text, so give the select an `aria-label`.
 
 ```tsx
 import { lucideLayoutGrid, lucideList, lucideSettings } from '@greypan/web-ui/icons'
@@ -323,7 +323,7 @@ export default function Demo() {
 
   return (
     <web-ui-select
-      variant="icon"
+      icon
       aria-label="View mode"
       value={view}
       onChange={event => {
@@ -342,7 +342,7 @@ export default function Demo() {
 
 ```vue
 <template>
-  <web-ui-select variant="icon" aria-label="View mode" :value="view" @change="pick($event.currentTarget.value)">
+  <web-ui-select icon aria-label="View mode" :value="view" @change="pick($event.currentTarget.value)">
     <web-ui-icon slot="trigger" :icon="ICONS[view]" :size="18"></web-ui-icon>
     <web-ui-option value="grid" label="Grid"></web-ui-option>
     <web-ui-option value="list" label="List"></web-ui-option>
@@ -497,28 +497,73 @@ export default function Demo() {
 </template>
 ```
 
+### Variants
+
+`variant` controls the trigger surface: `glass` (default), `secondary` (soft gray fill with hover/active deepening), or `ghost` (transparent with hover/active state layers). The dropdown panel always keeps its glass surface.
+
+```tsx
+export default function Demo() {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <web-ui-select variant="glass" placeholder="Glass (default)">
+        <web-ui-option value="a" label="Option A"></web-ui-option>
+        <web-ui-option value="b" label="Option B"></web-ui-option>
+      </web-ui-select>
+      <web-ui-select variant="secondary" placeholder="Secondary">
+        <web-ui-option value="a" label="Option A"></web-ui-option>
+        <web-ui-option value="b" label="Option B"></web-ui-option>
+      </web-ui-select>
+      <web-ui-select variant="ghost" placeholder="Ghost">
+        <web-ui-option value="a" label="Option A"></web-ui-option>
+        <web-ui-option value="b" label="Option B"></web-ui-option>
+      </web-ui-select>
+    </div>
+  )
+}
+```
+
+```vue
+<template>
+  <div class="flex flex-wrap items-center gap-3">
+    <web-ui-select variant="glass" placeholder="Glass (default)">
+      <web-ui-option value="a" label="Option A"></web-ui-option>
+      <web-ui-option value="b" label="Option B"></web-ui-option>
+    </web-ui-select>
+    <web-ui-select variant="secondary" placeholder="Secondary">
+      <web-ui-option value="a" label="Option A"></web-ui-option>
+      <web-ui-option value="b" label="Option B"></web-ui-option>
+    </web-ui-select>
+    <web-ui-select variant="ghost" placeholder="Ghost">
+      <web-ui-option value="a" label="Option A"></web-ui-option>
+      <web-ui-option value="b" label="Option B"></web-ui-option>
+    </web-ui-select>
+  </div>
+</template>
+```
+
 ## API
 
 ### Props
 
-| Name               | Description                                                                                                                              | Type                | Default          |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ---------------- |
-| `placeholder`      | Placeholder text shown when nothing is selected.                                                                                         | `string`            | `''`             |
-| `variant`          | Trigger appearance: `label` shows the selected text and arrow, `icon` keeps the arrow and treats the `trigger` slot as icon content.     | `'label' \| 'icon'` | `'label'`        |
-| `trigger`          | Trigger gesture set, separated by spaces or commas: `click`, `hover`, `focus`, `none`; reads back as a comma-separated canonical string. | `string`            | `'click'`        |
-| `show-delay`       | Hover-open delay (milliseconds); only hover-originated opens use it.                                                                     | `number`            | `200`            |
-| `hide-delay`       | Hover-close delay (milliseconds); only hover-originated closes use it.                                                                   | `number`            | `100`            |
-| `disabled`         | Disabled state.                                                                                                                          | `boolean`           | `false`          |
-| `required`         | Required validation.                                                                                                                     | `boolean`           | `false`          |
-| `portal`           | Renders the dropdown panel in the theme overlay container.                                                                               | `boolean`           | `false`          |
-| `placement`        | Placement of the dropdown panel; defaults to expanding downward from the trigger's start edge.                                           | `Placement`         | `'bottom-start'` |
-| `no-scroll-lock`   | Does not lock page scrolling while open.                                                                                                 | `boolean`           | `false`          |
-| `overlayContainer` | Explicit Portal container (property).                                                                                                    | `OverlayContainer`  | —                |
-| `name`             | Form field name.                                                                                                                         | `string`            | `''`             |
-| `aria-label`       | Accessible name of the combobox.                                                                                                         | `string \| null`    | `null`           |
-| `value`            | Selected value.                                                                                                                          | `string`            | `''`             |
-| `open`             | Declarative switch; writing it directly is silent and does not dispatch `open-change`.                                                   | `boolean`           | `false`          |
-| `isOpen`           | Whether the panel is currently open (read-only).                                                                                         | `boolean`           | —                |
+| Name               | Description                                                                                                                              | Type                                | Default          |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ---------------- |
+| `placeholder`      | Placeholder text shown when nothing is selected.                                                                                         | `string`                            | `''`             |
+| `variant`          | Trigger surface variant: `glass`, `secondary` (soft gray fill), or `ghost` (transparent with state layers).                              | `'glass' \| 'secondary' \| 'ghost'` | `'glass'`        |
+| `icon`             | Icon trigger mode: keeps the right arrow, renders the `trigger` slot as the left icon area, and shrinks to fit content width.            | `boolean`                           | `false`          |
+| `trigger`          | Trigger gesture set, separated by spaces or commas: `click`, `hover`, `focus`, `none`; reads back as a comma-separated canonical string. | `string`                            | `'click'`        |
+| `show-delay`       | Hover-open delay (milliseconds); only hover-originated opens use it.                                                                     | `number`                            | `200`            |
+| `hide-delay`       | Hover-close delay (milliseconds); only hover-originated closes use it.                                                                   | `number`                            | `100`            |
+| `disabled`         | Disabled state.                                                                                                                          | `boolean`                           | `false`          |
+| `required`         | Required validation.                                                                                                                     | `boolean`                           | `false`          |
+| `portal`           | Renders the dropdown panel in the theme overlay container.                                                                               | `boolean`                           | `false`          |
+| `placement`        | Placement of the dropdown panel; defaults to expanding downward from the trigger's start edge.                                           | `Placement`                         | `'bottom-start'` |
+| `no-scroll-lock`   | Does not lock page scrolling while open.                                                                                                 | `boolean`                           | `false`          |
+| `overlayContainer` | Explicit Portal container (property).                                                                                                    | `OverlayContainer`                  | —                |
+| `name`             | Form field name.                                                                                                                         | `string`                            | `''`             |
+| `aria-label`       | Accessible name of the combobox.                                                                                                         | `string \| null`                    | `null`           |
+| `value`            | Selected value.                                                                                                                          | `string`                            | `''`             |
+| `open`             | Declarative switch; writing it directly is silent and does not dispatch `open-change`.                                                   | `boolean`                           | `false`          |
+| `isOpen`           | Whether the panel is currently open (read-only).                                                                                         | `boolean`                           | —                |
 
 ### Events
 
@@ -530,10 +575,10 @@ export default function Demo() {
 
 ### Slots
 
-| Name      | Description                                                                                                                                |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `trigger` | Custom trigger area content, replacing the default label; with `variant="icon"` it is the left icon area and the arrow stays on the right. |
-| `default` | Projects `<web-ui-option>` candidates; other nodes also count as panel content.                                                            |
+| Name      | Description                                                                                                                      |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `trigger` | Custom trigger area content, replacing the default label; with `icon` it is the left icon area and the arrow stays on the right. |
+| `default` | Projects `<web-ui-option>` candidates; other nodes also count as panel content.                                                  |
 
 ### Methods
 
@@ -559,10 +604,11 @@ A Portal panel reads these variables as resolved on the host when it is created;
 
 ### CSS Custom Properties
 
-| Name                      | Description                                   | Default                            |
-| ------------------------- | --------------------------------------------- | ---------------------------------- |
-| `--wui-select-max-width`  | Maximum dropdown width                        | `500px`                            |
-| `--wui-select-max-height` | Maximum height of the scrolling dropdown area | `200px`                            |
-| `--wui-overlay-min-width` | Minimum dropdown width                        | `200px`                            |
-| `--wui-select-bg-hover`   | Trigger hover background                      | `--wui-color-surface-glass-hover`  |
-| `--wui-select-bg-active`  | Trigger pressed/open background               | `--wui-color-surface-glass-active` |
+| Name                      | Description                                   | Default            |
+| ------------------------- | --------------------------------------------- | ------------------ |
+| `--wui-select-max-width`  | Maximum dropdown width                        | `500px`            |
+| `--wui-select-max-height` | Maximum height of the scrolling dropdown area | `200px`            |
+| `--wui-overlay-min-width` | Minimum dropdown width                        | `200px`            |
+| `--wui-select-bg`         | Trigger background color                      | Depends on variant |
+| `--wui-select-bg-hover`   | Trigger hover background                      | Depends on variant |
+| `--wui-select-bg-active`  | Trigger pressed/open background               | Depends on variant |

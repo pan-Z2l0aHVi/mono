@@ -156,9 +156,9 @@ import { lucideSearch } from '@greypan/web-ui/icons'
 </script>
 ```
 
-### 无边框
+### 外观变体
 
-`borderless` 移除边框、背景、模糊、阴影与 glass 描边环，只留内边距与焦点环，供外层自己画容器；输入区宽度仍取 `--wui-input-width`。
+`variant` 支持 `glass`（默认玻璃态）、`secondary`（浅灰实体填充，视觉与 `button[variant="secondary"]` 对齐）与 `ghost`（移除边框、背景、模糊与阴影，只留内边距与焦点环，供外层自绘容器）；输入区宽度仍取 `--wui-input-width`。
 
 ```tsx
 import { lucideSearch } from '@greypan/web-ui/icons'
@@ -166,9 +166,10 @@ import { lucideSearch } from '@greypan/web-ui/icons'
 export default function Demo() {
   return (
     <div className="flex flex-col items-start gap-3">
-      <web-ui-input borderless placeholder="无边框输入"></web-ui-input>
-      <web-ui-input borderless aria-label="无边框输入框" value="无边框且有值"></web-ui-input>
-      <web-ui-input borderless aria-label="搜索" placeholder="无边框带 icon">
+      <web-ui-input variant="glass" placeholder="Glass（默认）"></web-ui-input>
+      <web-ui-input variant="secondary" placeholder="Secondary 浅灰填充"></web-ui-input>
+      <web-ui-input variant="ghost" placeholder="Ghost 无边框输入"></web-ui-input>
+      <web-ui-input variant="secondary" aria-label="搜索" placeholder="Secondary 带 icon">
         <web-ui-icon slot="prefix" icon={lucideSearch}></web-ui-icon>
       </web-ui-input>
     </div>
@@ -179,9 +180,10 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex flex-col items-start gap-3">
-    <web-ui-input borderless placeholder="无边框输入"></web-ui-input>
-    <web-ui-input borderless aria-label="无边框输入框" value="无边框且有值"></web-ui-input>
-    <web-ui-input borderless aria-label="搜索" placeholder="无边框带 icon">
+    <web-ui-input variant="glass" placeholder="Glass（默认）"></web-ui-input>
+    <web-ui-input variant="secondary" placeholder="Secondary 浅灰填充"></web-ui-input>
+    <web-ui-input variant="ghost" placeholder="Ghost 无边框输入"></web-ui-input>
+    <web-ui-input variant="secondary" aria-label="搜索" placeholder="Secondary 带 icon">
       <web-ui-icon slot="prefix" :icon="lucideSearch"></web-ui-icon>
     </web-ui-input>
   </div>
@@ -429,21 +431,21 @@ export default function Demo() {
 
 ### 属性
 
-| 名称               | 说明                                                             | 类型             | 默认值   |
-| ------------------ | ---------------------------------------------------------------- | ---------------- | -------- |
-| `type`             | HTML 输入框类型，透传给内部原生输入框。                          | `string`         | `'text'` |
-| `placeholder`      | 占位文本。                                                       | `string`         | `''`     |
-| `autocomplete`     | 传递给原生输入框的浏览器自动填充值；空值不设置属性。             | `string`         | `''`     |
-| `name`             | 表单字段名。                                                     | `string`         | `''`     |
-| `disabled`         | 禁用状态。                                                       | `boolean`        | `false`  |
-| `readonly`         | 只读状态。                                                       | `boolean`        | `false`  |
-| `required`         | 必填校验。                                                       | `boolean`        | `false`  |
-| `clearable`        | 有值且未设置 `disabled` 或 `readonly` 时显示清除按钮。           | `boolean`        | `false`  |
-| `aria-clear-label` | 清除按钮的无障碍名称；未设置时回退内置英文文案（`Clear`）。      | `string`         | `''`     |
-| `full`             | 占满父容器宽度。                                                 | `boolean`        | `false`  |
-| `borderless`       | ghost 形态：移除边框、背景、背景模糊与阴影，保留内边距与焦点环。 | `boolean`        | `false`  |
-| `aria-label`       | 无障碍标签。                                                     | `string \| null` | `null`   |
-| `value`            | 输入值，也是表单提交值。                                         | `string`         | `''`     |
+| 名称               | 说明                                                                                          | 类型                                | 默认值    |
+| ------------------ | --------------------------------------------------------------------------------------------- | ----------------------------------- | --------- |
+| `type`             | HTML 输入框类型，透传给内部原生输入框。                                                       | `string`                            | `'text'`  |
+| `placeholder`      | 占位文本。                                                                                    | `string`                            | `''`      |
+| `autocomplete`     | 传递给原生输入框的浏览器自动填充值；空值不设置属性。                                          | `string`                            | `''`      |
+| `name`             | 表单字段名。                                                                                  | `string`                            | `''`      |
+| `disabled`         | 禁用状态。                                                                                    | `boolean`                           | `false`   |
+| `readonly`         | 只读状态。                                                                                    | `boolean`                           | `false`   |
+| `required`         | 必填校验。                                                                                    | `boolean`                           | `false`   |
+| `clearable`        | 有值且未设置 `disabled` 或 `readonly` 时显示清除按钮。                                        | `boolean`                           | `false`   |
+| `aria-clear-label` | 清除按钮的无障碍名称；未设置时回退内置英文文案（`Clear`）。                                   | `string`                            | `''`      |
+| `full`             | 占满父容器宽度。                                                                              | `boolean`                           | `false`   |
+| `variant`          | 外观变体：`glass`（玻璃）、`secondary`（浅灰填充）、`ghost`（透明无框，保留内边距与焦点环）。 | `'glass' \| 'secondary' \| 'ghost'` | `'glass'` |
+| `aria-label`       | 无障碍标签。                                                                                  | `string \| null`                    | `null`    |
+| `value`            | 输入值，也是表单提交值。                                                                      | `string`                            | `''`      |
 
 ### 事件
 
@@ -485,7 +487,7 @@ export default function Demo() {
 
 ### 布局
 
-宿主是 inline-block，`full` 时铺满父容器。输入区高度取 `--wui-control-size`（`36px`），圆角取 `--wui-radius-control`（胶囊）；`borderless` 去掉边框、背景与描边环。
+宿主是 inline-block，`full` 时铺满父容器。输入区高度取 `--wui-control-size`（`36px`），圆角取 `--wui-radius-control`（胶囊）；`variant="secondary"` 改用浅灰实体底色，`variant="ghost"` 去掉边框、背景与描边环。
 
 文字取 `--wui-font-size`，粗指针设备上不小于 `16px`，避免 iOS Safari 聚焦时缩放页面。
 

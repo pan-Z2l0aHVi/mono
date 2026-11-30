@@ -10,6 +10,7 @@ import { styleMap } from 'lit/directives/style-map.js'
 import scrollbarStyle from '@/assets/scrollbar.css?inline'
 import glass from '@/classes/glass.css?inline'
 import { jamCloseCircleF } from '@/icons'
+import { type FieldVariant, normalizeFieldVariant, syncFieldVariantAttribute } from '@/shared/field-variant'
 import {
   FormAssociated,
   defineFormAssociation,
@@ -34,7 +35,20 @@ export class WebUiTextarea extends FormAssociated(LitElement) {
   @property({ type: Boolean, reflect: true }) clearable = false
   /** 清除按钮的无障碍名称；未设置时回退内置英文文案（见 ADR-0016）。 */
   @property({ type: String, attribute: 'aria-clear-label' }) ariaClearLabel = ''
-  @property({ type: Boolean, reflect: true }) borderless = false
+  @property({ type: String, reflect: true })
+  get variant(): FieldVariant {
+    return this._variant
+  }
+  set variant(v: string) {
+    const normalized = normalizeFieldVariant(v)
+    if (this._variant !== normalized) {
+      const old = this._variant
+      this._variant = normalized
+      this.requestUpdate('variant', old)
+    }
+    syncFieldVariantAttribute(this, v, normalized)
+  }
+  private _variant: FieldVariant = 'glass'
   @property({ type: Number, reflect: true }) rows = 3
   @property({ type: Number, reflect: true }) minlength: number | undefined
   @property({ type: Number, reflect: true }) maxlength: number | undefined
@@ -245,7 +259,10 @@ export class WebUiTextarea extends FormAssociated(LitElement) {
     const showClear = this.clearable && this._value && !this._isDisabled && !this.readonly
 
     return html`
-      <div class="wui-glass wui-textarea-inner" @click=${this.focusTextarea}>
+      <div
+        class=${classMap({ 'wui-glass': this.variant === 'glass', 'wui-textarea-inner': true })}
+        @click=${this.focusTextarea}
+      >
         <slot name="prefix" class=${classMap({ empty: !this._hasPrefix })} @slotchange=${this._onSlotChange}></slot>
         <textarea
           id=${this._fieldId}

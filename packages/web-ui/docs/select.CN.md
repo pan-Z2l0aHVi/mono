@@ -307,9 +307,9 @@ function onOpenChange(event: WebUiEvent<WebUiSelect, 'open-change'>) {
 </script>
 ```
 
-### 图标变体
+### 图标触发器
 
-`variant="icon"` 保留右侧箭头，只把左侧内容换成图标，图标可以跟随选中值变化。触发器本身没有文本，所以需要给 select 写 `aria-label`。
+`icon` 布尔属性保留右侧箭头，只把左侧内容换成图标，图标可以跟随选中值变化。触发器本身没有文本，所以需要给 select 写 `aria-label`。
 
 ```tsx
 import { lucideLayoutGrid, lucideList, lucideSettings } from '@greypan/web-ui/icons'
@@ -323,7 +323,7 @@ export default function Demo() {
 
   return (
     <web-ui-select
-      variant="icon"
+      icon
       aria-label="View mode"
       value={view}
       onChange={event => {
@@ -342,7 +342,7 @@ export default function Demo() {
 
 ```vue
 <template>
-  <web-ui-select variant="icon" aria-label="View mode" :value="view" @change="pick($event.currentTarget.value)">
+  <web-ui-select icon aria-label="View mode" :value="view" @change="pick($event.currentTarget.value)">
     <web-ui-icon slot="trigger" :icon="ICONS[view]" :size="18"></web-ui-icon>
     <web-ui-option value="grid" label="Grid"></web-ui-option>
     <web-ui-option value="list" label="List"></web-ui-option>
@@ -495,28 +495,73 @@ export default function Demo() {
 </template>
 ```
 
+### 外观变体
+
+`variant` 控制触发器表面样式，支持 `glass`（默认玻璃态）、`secondary`（浅灰实体填充，悬停与按下逐级压深）与 `ghost`（透明无框，悬停与按下叠加状态层），下拉面板始终保持玻璃态。
+
+```tsx
+export default function Demo() {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <web-ui-select variant="glass" placeholder="Glass（默认）">
+        <web-ui-option value="a" label="选项 A"></web-ui-option>
+        <web-ui-option value="b" label="选项 B"></web-ui-option>
+      </web-ui-select>
+      <web-ui-select variant="secondary" placeholder="Secondary 浅灰">
+        <web-ui-option value="a" label="选项 A"></web-ui-option>
+        <web-ui-option value="b" label="选项 B"></web-ui-option>
+      </web-ui-select>
+      <web-ui-select variant="ghost" placeholder="Ghost 无框">
+        <web-ui-option value="a" label="选项 A"></web-ui-option>
+        <web-ui-option value="b" label="选项 B"></web-ui-option>
+      </web-ui-select>
+    </div>
+  )
+}
+```
+
+```vue
+<template>
+  <div class="flex flex-wrap items-center gap-3">
+    <web-ui-select variant="glass" placeholder="Glass（默认）">
+      <web-ui-option value="a" label="选项 A"></web-ui-option>
+      <web-ui-option value="b" label="选项 B"></web-ui-option>
+    </web-ui-select>
+    <web-ui-select variant="secondary" placeholder="Secondary 浅灰">
+      <web-ui-option value="a" label="选项 A"></web-ui-option>
+      <web-ui-option value="b" label="选项 B"></web-ui-option>
+    </web-ui-select>
+    <web-ui-select variant="ghost" placeholder="Ghost 无框">
+      <web-ui-option value="a" label="选项 A"></web-ui-option>
+      <web-ui-option value="b" label="选项 B"></web-ui-option>
+    </web-ui-select>
+  </div>
+</template>
+```
+
 ## API
 
 ### 属性
 
-| 名称               | 说明                                                                                      | 类型                | 默认值           |
-| ------------------ | ----------------------------------------------------------------------------------------- | ------------------- | ---------------- |
-| `placeholder`      | 未选中时显示的占位文本。                                                                  | `string`            | `''`             |
-| `variant`          | 触发器外观：`label` 保留选中文本与箭头，`icon` 保留箭头并把 `trigger` 插槽作为左侧图标。  | `'label' \| 'icon'` | `'label'`        |
-| `trigger`          | 触发手势集合，空格或逗号分隔：`click`、`hover`、`focus`、`none`；读回为逗号分隔的规范串。 | `string`            | `'click'`        |
-| `show-delay`       | 悬停打开的延迟（毫秒）；只影响 hover 来源。                                               | `number`            | `200`            |
-| `hide-delay`       | 悬停收起的延迟（毫秒）；只影响 hover 来源。                                               | `number`            | `100`            |
-| `disabled`         | 禁用状态。                                                                                | `boolean`           | `false`          |
-| `required`         | 必填校验。                                                                                | `boolean`           | `false`          |
-| `portal`           | 在主题的 overlay 容器中渲染下拉面板。                                                     | `boolean`           | `false`          |
-| `placement`        | 下拉面板位置，默认贴着触发器左下角向下展开。                                              | `Placement`         | `'bottom-start'` |
-| `no-scroll-lock`   | 打开时不锁定页面滚动。                                                                    | `boolean`           | `false`          |
-| `overlayContainer` | 显式指定面板挂载的 overlay 容器（property）。                                             | `OverlayContainer`  | —                |
-| `name`             | 表单字段名。                                                                              | `string`            | `''`             |
-| `aria-label`       | combobox 的可访问名称。                                                                   | `string \| null`    | `null`           |
-| `value`            | 选中值。                                                                                  | `string`            | `''`             |
-| `open`             | 声明式开关；直接写入静默，不派发 `open-change`。                                          | `boolean`           | `false`          |
-| `isOpen`           | 当前是否打开（只读）。                                                                    | `boolean`           | —                |
+| 名称               | 说明                                                                                      | 类型                                | 默认值           |
+| ------------------ | ----------------------------------------------------------------------------------------- | ----------------------------------- | ---------------- |
+| `placeholder`      | 未选中时显示的占位文本。                                                                  | `string`                            | `''`             |
+| `variant`          | 触发器表面变体：`glass`（玻璃）、`secondary`（浅灰填充）、`ghost`（透明无框带状态层）。   | `'glass' \| 'secondary' \| 'ghost'` | `'glass'`        |
+| `icon`             | 图标触发器形态：保留右侧箭头，将 `trigger` 插槽作为左侧图标区并贴合内容宽度。             | `boolean`                           | `false`          |
+| `trigger`          | 触发手势集合，空格或逗号分隔：`click`、`hover`、`focus`、`none`；读回为逗号分隔的规范串。 | `string`                            | `'click'`        |
+| `show-delay`       | 悬停打开的延迟（毫秒）；只影响 hover 来源。                                               | `number`                            | `200`            |
+| `hide-delay`       | 悬停收起的延迟（毫秒）；只影响 hover 来源。                                               | `number`                            | `100`            |
+| `disabled`         | 禁用状态。                                                                                | `boolean`                           | `false`          |
+| `required`         | 必填校验。                                                                                | `boolean`                           | `false`          |
+| `portal`           | 在主题的 overlay 容器中渲染下拉面板。                                                     | `boolean`                           | `false`          |
+| `placement`        | 下拉面板位置，默认贴着触发器左下角向下展开。                                              | `Placement`                         | `'bottom-start'` |
+| `no-scroll-lock`   | 打开时不锁定页面滚动。                                                                    | `boolean`                           | `false`          |
+| `overlayContainer` | 显式指定面板挂载的 overlay 容器（property）。                                             | `OverlayContainer`                  | —                |
+| `name`             | 表单字段名。                                                                              | `string`                            | `''`             |
+| `aria-label`       | combobox 的可访问名称。                                                                   | `string \| null`                    | `null`           |
+| `value`            | 选中值。                                                                                  | `string`                            | `''`             |
+| `open`             | 声明式开关；直接写入静默，不派发 `open-change`。                                          | `boolean`                           | `false`          |
+| `isOpen`           | 当前是否打开（只读）。                                                                    | `boolean`                           | —                |
 
 ### 事件
 
@@ -528,10 +573,10 @@ export default function Demo() {
 
 ### Slot
 
-| 名称      | 说明                                                                                |
-| --------- | ----------------------------------------------------------------------------------- |
-| `trigger` | 自定义触发区域内容，替换默认标签；`variant="icon"` 下它是左侧图标区，箭头仍在右侧。 |
-| `default` | 投影 `<web-ui-option>` 候选；其他节点同样算面板内容。                               |
+| 名称      | 说明                                                                          |
+| --------- | ----------------------------------------------------------------------------- |
+| `trigger` | 自定义触发区域内容，替换默认标签；`icon` 形态下它是左侧图标区，箭头仍在右侧。 |
+| `default` | 投影 `<web-ui-option>` 候选；其他节点同样算面板内容。                         |
 
 ### 方法
 
@@ -557,10 +602,11 @@ export default function Demo() {
 
 ### CSS 自定义属性
 
-| 名称                      | 说明                 | 默认值                             |
-| ------------------------- | -------------------- | ---------------------------------- |
-| `--wui-select-max-width`  | 下拉框最大宽度       | `500px`                            |
-| `--wui-select-max-height` | 下拉滚动区域最大高度 | `200px`                            |
-| `--wui-overlay-min-width` | 下拉框最小宽度       | `200px`                            |
-| `--wui-select-bg-hover`   | 触发器悬停背景       | `--wui-color-surface-glass-hover`  |
-| `--wui-select-bg-active`  | 触发器按下/打开背景  | `--wui-color-surface-glass-active` |
+| 名称                      | 说明                 | 默认值  |
+| ------------------------- | -------------------- | ------- |
+| `--wui-select-max-width`  | 下拉框最大宽度       | `500px` |
+| `--wui-select-max-height` | 下拉滚动区域最大高度 | `200px` |
+| `--wui-overlay-min-width` | 下拉框最小宽度       | `200px` |
+| `--wui-select-bg`         | 触发器背景色         | 随变体  |
+| `--wui-select-bg-hover`   | 触发器悬停背景       | 随变体  |
+| `--wui-select-bg-active`  | 触发器按下/打开背景  | 随变体  |

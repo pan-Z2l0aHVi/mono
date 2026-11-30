@@ -9,6 +9,7 @@ import overlayMotion from '@/assets/overlay-motion.css?inline'
 import scrollbarStyle from '@/assets/scrollbar.css?inline'
 import glass from '@/classes/glass.css?inline'
 import type { WebUiOption } from '@/components/option'
+import { type FieldVariant, normalizeFieldVariant, syncFieldVariantAttribute } from '@/shared/field-variant'
 import { FormAssociated, defineFormAssociation, FormAssociationController } from '@/shared/form-association'
 import { normalizeLiteral } from '@/shared/normalize'
 import { dispatchOpenChangeEvent } from '@/shared/open-state'
@@ -80,7 +81,20 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
   @property({ type: Boolean, reflect: true }) clearable = false
   @property({ type: Boolean, reflect: true }) full = false
   @property({ type: String, attribute: 'aria-clear-label' }) ariaClearLabel = ''
-  @property({ type: Boolean, reflect: true }) borderless = false
+  @property({ type: String, reflect: true })
+  get variant(): FieldVariant {
+    return this._variant
+  }
+  set variant(v: string) {
+    const normalized = normalizeFieldVariant(v)
+    if (this._variant !== normalized) {
+      const old = this._variant
+      this._variant = normalized
+      this.requestUpdate('variant', old)
+    }
+    syncFieldVariantAttribute(this, v, normalized)
+  }
+  private _variant: FieldVariant = 'glass'
   @property({ type: Boolean, reflect: true }) disabled = false
   @property({ type: Boolean, reflect: true }) readonly = false
   @property({ type: Boolean, reflect: true }) required = false
@@ -976,7 +990,7 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
                   ?clearable=${this.clearable}
                   ?full=${this.full}
                   name=${this.name}
-                  ?borderless=${this.borderless}
+                  variant=${this.variant}
                   ?disabled=${this._isDisabled}
                   ?readonly=${this.readonly}
                   ?required=${this.required}

@@ -30,6 +30,34 @@ const stepButton = (el: WebUiInputNumber, direction: 'Increase' | 'Decrease'): H
   queryA11y(el, `button[aria-label="${direction}"]`) as HTMLButtonElement
 
 describe('WebUiInputNumber 组件特有契约', () => {
+  it('variant 默认 glass，合法切换反射属性，非法 attribute 回退并修正宿主属性', async () => {
+    const el = createNumber()
+    await waitForUpdate(el)
+    expect(el.variant).toBe('glass')
+
+    el.variant = 'secondary'
+    await waitForUpdate(el)
+    expect(el.variant).toBe('secondary')
+    expect(el.getAttribute('variant')).toBe('secondary')
+
+    el.variant = 'ghost'
+    await waitForUpdate(el)
+    expect(el.variant).toBe('ghost')
+    expect(el.getAttribute('variant')).toBe('ghost')
+
+    el.setAttribute('variant', 'invalid')
+    await waitForUpdate(el)
+    expect(el.variant).toBe('glass')
+    expect(el.getAttribute('variant')).toBe('glass')
+    cleanupElement(el)
+
+    const initInvalid = createNumber({ variant: 'bogus' })
+    await waitForUpdate(initInvalid)
+    expect(initInvalid.variant).toBe('glass')
+    expect(initInvalid.getAttribute('variant')).toBe('glass')
+    cleanupElement(initInvalid)
+  })
+
   it('precision 默认 0', () => {
     const el = createNumber()
     expect(el.precision).toBe(0)
