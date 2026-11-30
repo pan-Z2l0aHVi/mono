@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -480,5 +481,19 @@ func TestPR2_ExtraSecurityGuards(t *testing.T) {
 	ep := decodeToolError(t, defErrRes)
 	if ep.Code != "os_action_failed" || strings.Contains(ep.Message, "topsecret") || strings.Contains(ep.Message, "bob:") {
 		t.Fatalf("expected redacted os_action_failed message, got %+v", ep)
+	}
+}
+
+func TestPR2_NonWindowsAllowsColonInFilename(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("colon is not allowed in Windows filenames")
+	}
+	colonFile := filepath.Join(t.TempDir(), "meeting 10:30.png")
+	if err := os.WriteFile(colonFile, []byte("png"), 0o644); err != nil {
+		t.Fatalf("write colon file: %v", err)
+	}
+	resolved, errRes := validateOSFilePath(colonFile, true, true)
+	if errRes != nil || resolved == "" {
+		t.Fatalf("expected colon filename allowed on %s, got resolved=%q errRes=%+v", runtime.GOOS, resolved, errRes)
 	}
 }

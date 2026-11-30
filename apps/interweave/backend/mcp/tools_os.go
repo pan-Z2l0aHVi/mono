@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 
 	mcpSDK "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -299,14 +300,14 @@ func isUnsafeWindowsPathForm(raw string) bool {
 //  1. 拒绝 UNC/NTFS ADS/尾随点空格，归一化路径 + EvalSymlinks + os.Stat 确认目标存在（必要时校验为常规文件）；
 //  2. requireSafeExt 为 true 时同时对原路径与符号链接解析后的真实路径校验被动安全扩展名白名单，防符号链接绕过。
 func validateOSFilePath(rawPath string, requireRegular bool, requireSafeExt bool) (string, *mcpSDK.CallToolResult) {
-	if isUnsafeWindowsPathForm(rawPath) {
+	if runtime.GOOS == "windows" && isUnsafeWindowsPathForm(rawPath) {
 		return "", toolErrorResult("constraint_violation", "UNC paths, alternate data streams, and trailing dot/space filenames are not allowed", nil)
 	}
 	clean, err := normalize.FilePath(rawPath)
 	if err != nil {
 		return "", toolErrorResult("constraint_violation", fmt.Sprintf("invalid file path: %v", err), nil)
 	}
-	if isUnsafeWindowsPathForm(clean) {
+	if runtime.GOOS == "windows" && isUnsafeWindowsPathForm(clean) {
 		return "", toolErrorResult("constraint_violation", "UNC paths, alternate data streams, and trailing dot/space filenames are not allowed", nil)
 	}
 	resolved, err := filepath.EvalSymlinks(clean)
@@ -317,7 +318,7 @@ func validateOSFilePath(rawPath string, requireRegular bool, requireSafeExt bool
 		return "", toolErrorResult("constraint_violation", fmt.Sprintf("failed to resolve file path: %v", err), nil)
 	}
 	resolved = filepath.Clean(resolved)
-	if isUnsafeWindowsPathForm(resolved) {
+	if runtime.GOOS == "windows" && isUnsafeWindowsPathForm(resolved) {
 		return "", toolErrorResult("constraint_violation", "resolved target path is not allowed", nil)
 	}
 	info, err := os.Stat(resolved)
