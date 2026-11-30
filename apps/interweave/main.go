@@ -295,7 +295,13 @@ func run() error {
 	// 批量进度的事件出口按「当前窗口」解析；窗口控制器在 app.Run 前才创建，用原子指针晚绑定。
 	var windowController atomic.Pointer[mainWindowController]
 
-	// 内嵌本机 MCP 服务（ADR-0027）：不注册 Wails Service，仅通过 settings 窄闭包暴露运行态与重试。
+	osService := nativeService.NewOSService(
+		nativeService.WithStreamFetcher(fetcher.GetStream),
+		nativeService.WithWallpaperCacheDir(filepath.Join(dir, "cache", "wallpapers")),
+	)
+	safeWallpaperFetcher := remote.NewSSRFSafeFetcher(20 * time.Second)
+
+	// 内嵌本机 MCP 服务（ADR-0027）：不注册 Wails Service，仅通过窄闭包/接口暴露设置与受控 OS 能力。
 	mcpServer, mcpErr := interweaveMCP.NewServer(interweaveMCP.Options{
 		Version:        version,
 		Library:        coreLib,
@@ -303,13 +309,42 @@ func run() error {
 		DBMaxOpenConns: rt.DBMaxOpenConns(),
 		ReadSettings: func() interweaveMCP.SettingsSnapshot {
 			cur := settingsService.CurrentSettings()
-			return interweaveMCP.SettingsSnapshot{
-				Locale:        string(cur.Locale),
-				Appearance:    string(cur.Appearance),
-				Accent:        cur.Accent,
-				ReducedMotion: cur.ReducedMotion,
-				Zoom:          cur.Zoom,
+			return toMCPSettingsSnapshot(cur)
+		},
+		UpdateSettings: func(ctx context.Context, patch interweaveMCP.SettingsPatchInput) (interweaveMCP.SettingsSnapshot, error) {
+			sp := settings.SettingsPatch{
+				Accent:                patch.Accent,
+				ReducedMotion:         patch.ReducedMotion,
+				MinimizeToTrayOnClose: patch.MinimizeToTrayOnClose,
+				Zoom:                  patch.Zoom,
 			}
+			if patch.Locale != nil {
+				l := settings.Locale(*patch.Locale)
+				sp.Locale = &l
+			}
+			if patch.Appearance != nil {
+				a := settings.Appearance(*patch.Appearance)
+				sp.Appearance = &a
+			}
+			snap, err := settingsService.UpdateSettingsStrict(ctx, sp)
+			if err != nil {
+				if errors.Is(err, settings.ErrInvalidSetting) {
+					return interweaveMCP.SettingsSnapshot{}, fmt.Errorf("%w: %v", interweaveMCP.ErrInvalidSettingInput, err)
+				}
+				return interweaveMCP.SettingsSnapshot{}, err
+			}
+			return interweaveMCP.SettingsSnapshot{
+				Locale:                string(snap.Locale),
+				Appearance:            string(snap.Appearance),
+				Accent:                snap.Accent,
+				ReducedMotion:         snap.ReducedMotion,
+				MinimizeToTrayOnClose: snap.MinimizeToTrayOnClose,
+				Zoom:                  snap.Zoom,
+			}, nil
+		},
+		OS: mcpOSAdapter{
+			os:      osService,
+			fetcher: safeWallpaperFetcher.GetStream,
 		},
 		OnStatusChange: func(st interweaveMCP.Status) {
 			if controller := windowController.Load(); controller != nil {
@@ -342,10 +377,6 @@ func run() error {
 	tagService := libraryService.NewTagService(coreLib, mediaURLs)
 	mapService := libraryService.NewMapService(coreLib, mediaURLs)
 	syncService := libraryService.NewSyncService(rt.SyncCoordinator(), libraryService.WithLocaleProvider(settingsService.ResolvedLocale))
-	osService := nativeService.NewOSService(
-		nativeService.WithStreamFetcher(fetcher.GetStream),
-		nativeService.WithWallpaperCacheDir(filepath.Join(dir, "cache", "wallpapers")),
-	)
 	// macOS 上把 Dock 图标可见性与托盘状态绑定；其他平台这两个调用是 no-op。
 	dockService := dock.New()
 	dockPresence := newPlatformDockPresence(runtime.GOOS, dockService)
@@ -655,4 +686,44 @@ func run() error {
 	})
 
 	return app.Run()
+}
+
+func toMCPSettingsSnapshot(cur settings.Settings) interweaveMCP.SettingsSnapshot {
+	return interweaveMCP.SettingsSnapshot{
+		Locale:                string(cur.Locale),
+		Appearance:            string(cur.Appearance),
+		Accent:                cur.Accent,
+		ReducedMotion:         cur.ReducedMotion,
+		MinimizeToTrayOnClose: cur.MinimizeToTrayOnClose,
+		Zoom:                  cur.Zoom,
+	}
+}
+
+type mcpOSAdapter struct {
+	os      *nativeService.OSService
+	fetcher nativeService.StreamFetcher
+}
+
+func (a mcpOSAdapter) OpenExternal(ctx context.Context, target string) error {
+	return a.os.OpenExternal(ctx, target)
+}
+
+func (a mcpOSAdapter) ShowInFileManager(ctx context.Context, filePath string) error {
+	return a.os.ShowInFileManager(ctx, filePath)
+}
+
+func (a mcpOSAdapter) SetWallpaper(ctx context.Context, location string, isRemote bool) error {
+	err := a.os.SetWallpaperWithFetcher(ctx, location, isRemote, a.fetcher)
+	if err != nil {
+		if errors.Is(err, nativeService.ErrWallpaperTooLarge) ||
+			errors.Is(err, nativeService.ErrWallpaperInvalidImage) ||
+			errors.Is(err, nativeService.ErrWallpaperPixelLimit) {
+			return fmt.Errorf("%w: %v", interweaveMCP.ErrOSActionConstraint, err)
+		}
+	}
+	return err
+}
+
+func (a mcpOSAdapter) DefaultOpenWith(ctx context.Context, target string) (string, error) {
+	return a.os.DefaultOpenWith(ctx, target)
 }

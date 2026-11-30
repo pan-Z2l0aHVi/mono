@@ -3,14 +3,18 @@ package service
 // cspell:ignore xfconf busctl qdbus gsettings
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"image"
+	"image/png"
 	"io"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 type fakeCommandRunner struct {
@@ -216,7 +220,7 @@ func TestSetWallpaperGuardsAndCaching(t *testing.T) {
 		var applied []string
 		fetcher := StreamFetcher(func(context.Context, string) (io.ReadCloser, error) {
 			fetchCalls++
-			return io.NopCloser(strings.NewReader("fake image bytes")), nil
+			return io.NopCloser(bytes.NewReader(tinyPNGBytes(t))), nil
 		})
 		service := NewOSService(
 			WithStreamFetcher(fetcher),
@@ -323,6 +327,62 @@ func TestLinuxWallpaperApplierCancelsAlternativeAndFailsPartialXfce(t *testing.T
 		})
 		if err := gnomeApplier.Apply(context.Background(), "/tmp/a.png"); !errors.Is(err, cmdErr) {
 			t.Fatalf("expected wrapped gsettings error, got %v", err)
+		}
+	})
+}
+
+func tinyPNGBytes(t *testing.T) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	img := image.NewRGBA(image.Rect(0, 0, 1, 1))
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatalf("encode png: %v", err)
+	}
+	return buf.Bytes()
+}
+
+func TestSetWallpaper_RejectsInvalidImageAndEvictsLRU(t *testing.T) {
+	t.Run("rejects non-image payload", func(t *testing.T) {
+		dir := t.TempDir()
+		svc := NewOSService(
+			WithStreamFetcher(func(context.Context, string) (io.ReadCloser, error) {
+				return io.NopCloser(strings.NewReader("not an image")), nil
+			}),
+			WithWallpaperCacheDir(dir),
+			withWallpaperApplier(func(context.Context, string) error {
+				t.Fatalf("applier must not run for invalid image")
+				return nil
+			}),
+		)
+		if err := svc.SetWallpaper(context.Background(), "https://example.com/bad.png", true); !errors.Is(err, ErrWallpaperInvalidImage) {
+			t.Fatalf("expected ErrWallpaperInvalidImage, got %v", err)
+		}
+	})
+
+	t.Run("evictWallpaperCacheLRU removes oldest files while keeping newest", func(t *testing.T) {
+		dir := t.TempDir()
+		oldPath := filepath.Join(dir, "old.png")
+		midPath := filepath.Join(dir, "mid.png")
+		newPath := filepath.Join(dir, "new.png")
+		payload := bytes.Repeat([]byte("a"), 100)
+		_ = os.WriteFile(oldPath, payload, 0o644)
+		_ = os.WriteFile(midPath, payload, 0o644)
+		_ = os.WriteFile(newPath, payload, 0o644)
+		now := time.Now()
+		_ = os.Chtimes(oldPath, now.Add(-2*time.Hour), now.Add(-2*time.Hour))
+		_ = os.Chtimes(midPath, now.Add(-1*time.Hour), now.Add(-1*time.Hour))
+		_ = os.Chtimes(newPath, now, now)
+
+		evictWallpaperCacheLRU(dir, 200, "new.png")
+
+		if _, err := os.Stat(oldPath); !os.IsNotExist(err) {
+			t.Fatalf("expected oldest cache file evicted")
+		}
+		if _, err := os.Stat(midPath); err != nil {
+			t.Fatalf("expected mid cache file retained: %v", err)
+		}
+		if _, err := os.Stat(newPath); err != nil {
+			t.Fatalf("expected newest cache file retained: %v", err)
 		}
 	})
 }

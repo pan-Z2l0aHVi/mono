@@ -33,6 +33,8 @@ type Options struct {
 	Library        LibraryReader
 	Sync           SyncCoordinator
 	ReadSettings   SettingsReader
+	UpdateSettings SettingsUpdater
+	OS             OSExecutor
 	DBMaxOpenConns int
 	OnStatusChange func(Status)
 	Logger         func(format string, args ...any)
@@ -107,7 +109,8 @@ func NewServer(opts Options) (*Server, error) {
 	if opts.Sync != nil {
 		registerSyncTools(sdkSrv, opts.Sync, heavySem, logf)
 	}
-	registerSettingsReadTools(sdkSrv, opts.ReadSettings)
+	registerSettingsTools(sdkSrv, opts.ReadSettings, opts.UpdateSettings, logf)
+	registerOSTools(sdkSrv, opts.Library, opts.OS, heavySem, logf)
 
 	sdkHandler := mcpSDK.NewStreamableHTTPHandler(func(*http.Request) *mcpSDK.Server {
 		return sdkSrv
