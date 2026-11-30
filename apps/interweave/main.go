@@ -24,7 +24,6 @@ import (
 	libraryService "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service"
 	interweaveMCP "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/mcp"
 	menucontract "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/menu"
-	nativeMenu "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/menu"
 	nativeService "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/service"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/remote"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/settings"
@@ -197,14 +196,6 @@ func linuxOptions() application.LinuxOptions {
 	return application.LinuxOptions{DisableQuitOnLastWindowClosed: true}
 }
 
-type menuRoleActions struct {
-	showAbout   func()
-	quit        func()
-	minimise    func()
-	closeWindow func()
-}
-
-// dispatchMenuRole 将自定义顶栏上报的系统 role 映射到宿主应用/窗口动作，抽成纯路由便于单测。
 func toSettingsMCPStatus(st interweaveMCP.Status) settings.MCPStatus {
 	return settings.MCPStatus{
 		State:       settings.MCPState(st.State),
@@ -212,33 +203,6 @@ func toSettingsMCPStatus(st interweaveMCP.Status) settings.MCPStatus {
 		DesiredPort: st.DesiredPort,
 		LastError:   st.LastError,
 		UpdatedAt:   st.UpdatedAt,
-	}
-}
-
-func dispatchMenuRole(role string, actions menuRoleActions) bool {
-	switch role {
-	case menucontract.RoleAbout:
-		if actions.showAbout != nil {
-			actions.showAbout()
-		}
-		return true
-	case menucontract.RoleQuit:
-		if actions.quit != nil {
-			actions.quit()
-		}
-		return true
-	case menucontract.RoleMinimise:
-		if actions.minimise != nil {
-			actions.minimise()
-		}
-		return true
-	case menucontract.RoleCloseWindow:
-		if actions.closeWindow != nil {
-			actions.closeWindow()
-		}
-		return true
-	default:
-		return false
 	}
 }
 
@@ -273,7 +237,7 @@ func run() error {
 	// 在初始化原生应用与菜单前同步平台级语言覆盖，使 macOS AppKit 自动注入的顶栏菜单项与设置语种一致。
 	i18n.SyncPlatformAppLocale(i18n.Preference(initialSettings.Locale))
 	settingsService := settings.NewService(settingsStore, initialSettings, settingsWarnings)
-	// 菜单可用性上报不属于设置：它不落盘、不跨会话，只描述菜单当下的呈现状态。
+	// 菜单门面不落盘、不持有重复状态，待 DesktopShell 就绪后直接 Bind。
 	menuService := menucontract.NewService()
 
 	// 出站 HTTP 只经 backend/remote；系统代理读取属于 native，装配处把两者接起来。
@@ -441,7 +405,6 @@ func run() error {
 		windows:   windows,
 		tray:      tray,
 		osService: osService,
-		locale:    settingsService.ResolvedLocale,
 		presence:  dockPresence,
 		quit:      drainAndQuit,
 	}
@@ -483,12 +446,13 @@ func run() error {
 
 	desktopShell := shell.NewDesktopShell(
 		host,
-		&wailsShellState{settings: settingsService, menu: menuService},
+		&wailsShellState{settings: settingsService},
 		shell.Config{
 			MinSize:         shell.WindowSize{Width: minWindowWidth, Height: minWindowHeight},
 			FallbackSize:    shell.WindowSize{Width: defaultWindowWidth, Height: defaultWindowHeight},
 			ReleasesURL:     releasesURL,
 			CheckForUpdates: updaterCtrl.TriggerCheck,
+			DispatchMain:    application.InvokeAsync,
 		},
 	)
 	quitViaShell := func() { application.InvokeAsync(desktopShell.Quit) }
@@ -496,6 +460,7 @@ func run() error {
 	presentExisting := func() { application.InvokeAsync(desktopShell.PresentWindow) }
 	onSecondInstance.Store(&presentExisting)
 
+	menuService.Bind(desktopShell)
 	desktopShell.Init()
 
 	app.Event.OnApplicationEvent(events.Mac.ApplicationShouldHandleReopen, func(_ *application.ApplicationEvent) {
@@ -507,34 +472,6 @@ func run() error {
 		emitToCurrentWindow(windows, libraryService.PreviewRevokedEventName, []string{token})
 	})
 
-	menuService.SetTreeProvider(func() []menucontract.MenuItem {
-		return nativeMenu.Snapshot(nativeMenu.State{
-			Disabled: menuService.IsDisabled,
-			Locale:   settingsService.ResolvedLocale(),
-		}, runtime.GOOS)
-	})
-	menuService.SetInvokeHandler(func(command menucontract.Command, role string) {
-		if command != "" {
-			desktopShell.HandleMenuCommand(command)
-			return
-		}
-		dispatchMenuRole(role, menuRoleActions{
-			showAbout: app.Menu.ShowAbout,
-			quit:      requestAppQuit,
-			minimise: func() {
-				if window := windows.Window(); window != nil {
-					window.Minimise()
-				}
-			},
-			closeWindow: func() {
-				if window := windows.Window(); window != nil {
-					window.Close()
-				}
-			},
-		})
-	})
-
-	lastMenuLocale := settingsService.ResolvedLocale()
 	lastLocalePref := initialSettings.Locale
 	settingsService.OnChange(func(next settings.Settings) {
 		if mcpServer != nil {
@@ -546,15 +483,7 @@ func run() error {
 				i18n.SyncPlatformAppLocale(i18n.Preference(next.Locale))
 			}
 			desktopShell.SyncSettings()
-			currentLocale := settingsService.ResolvedLocale()
-			if currentLocale != lastMenuLocale {
-				lastMenuLocale = currentLocale
-				desktopShell.ReinstallMenu()
-			}
 		})
-	})
-	menuService.SetChangeHandler(func() {
-		application.InvokeAsync(func() { desktopShell.SyncMenu() })
 	})
 	settingsService.SetEmitter(func(snapshot settings.Snapshot) {
 		emitToCurrentWindow(windows, settings.SettingsChangedEventName, snapshot)

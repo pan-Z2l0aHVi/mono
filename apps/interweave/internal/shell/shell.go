@@ -6,6 +6,7 @@ import (
 	"context"
 	"log"
 	"slices"
+	"strings"
 	"sync"
 
 	menucontract "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/menu"
@@ -50,29 +51,43 @@ type TrayActions struct {
 	OnQuit            func()
 }
 
-// MenuState 是原生菜单物化的不可变值快照。
-// DisabledCommands 始终按字典序去重排序，消除 map 迭代无序导致的误判抖动。
+// MenuState 是顶部菜单物化的不可变值快照（包含禁用命令集合与生效语种）。
+// DisabledCommands 始终过滤空串并按字典序去重排序，消除 map 迭代无序导致的误判抖动；
+// Locale 使用不透明字符串标签，保持 internal/shell 零 CGO 依赖。
 type MenuState struct {
 	DisabledCommands []menucontract.Command
+	Locale           string
+}
+
+func normalizeDisabledCommands(disabled []menucontract.Command) []menucontract.Command {
+	if len(disabled) == 0 {
+		return nil
+	}
+	sorted := make([]menucontract.Command, 0, len(disabled))
+	for _, cmd := range disabled {
+		if cmd == "" {
+			continue
+		}
+		sorted = append(sorted, cmd)
+	}
+	if len(sorted) == 0 {
+		return nil
+	}
+	slices.Sort(sorted)
+	return slices.Compact(sorted)
 }
 
 // NormalizeMenuState 构造规范化后的不可变 MenuState 快照。
-func NormalizeMenuState(disabled []menucontract.Command) MenuState {
-	if len(disabled) == 0 {
-		return MenuState{}
-	}
-	sorted := make([]menucontract.Command, len(disabled))
-	copy(sorted, disabled)
-	slices.Sort(sorted)
-	sorted = slices.Compact(sorted)
+func NormalizeMenuState(disabled []menucontract.Command, locale string) MenuState {
 	return MenuState{
-		DisabledCommands: sorted,
+		DisabledCommands: normalizeDisabledCommands(disabled),
+		Locale:           strings.TrimSpace(locale),
 	}
 }
 
-// Equal 判断两份规范化后的菜单快照是否完全等价。
+// Equal 判断两份规范化后的菜单快照是否在语种与禁用集合上完全等价。
 func (s MenuState) Equal(other MenuState) bool {
-	return slices.Equal(s.DisabledCommands, other.DisabledCommands)
+	return s.Locale == other.Locale && slices.Equal(s.DisabledCommands, other.DisabledCommands)
 }
 
 // IsDisabled 判断指定命令是否在快照的禁用集合中。
@@ -101,13 +116,17 @@ type TrayHost interface {
 	SyncTray(state TrayState, actions TrayActions)
 }
 
-// MenuHost 是原生菜单物化与菜单命令发射的宿主原语。
+// MenuHost 是顶部菜单物化、快照序列化与菜单命令发射的宿主原语。
+// 线程契约：
+// - InstallMenu 必须在启动主协程或 Wails main queue 调用（不得在内部同步阻塞等待主队列）；
+// - SnapshotMenu 必须是无 UI 副作用、不触碰 Wails 窗口/AppKit、并发安全的纯只读物化函数。
 type MenuHost interface {
 	InstallMenu(state MenuState, sink func(menucontract.Command))
+	SnapshotMenu(state MenuState) []menucontract.MenuItem
 	EmitMenuCommand(command menucontract.Command)
 }
 
-// DesktopHost 是桌面壳依赖宿主窗口、托盘、Dock 与原生菜单物化的最小接缝。
+// DesktopHost 是桌面壳依赖宿主窗口、托盘、Dock 与顶部菜单物化的最小接缝。
 // 生产环境由 package main 的 wailsDesktopHost 实现，测试由 fakeDesktopHost 实现，
 // 使 internal/shell 零导入 Wails/CGO 包即可在任意平台运行 -race 测试。
 type DesktopHost interface {
@@ -121,45 +140,58 @@ type DesktopHost interface {
 	QuitApp()
 	ReloadWindow()
 	ToggleMaximise()
+	ShowAbout()
+	// MinimiseWindow 将当前活跃主窗口最小化；无活跃窗口时幂等 no-op。
+	MinimiseWindow()
+	// CloseWindow 发起用户级关闭主窗口请求（经由 WindowClosing 钩子走最小化到托盘/退出策略），
+	// 区别于轻量模式按代际强拆窗口的 DestroyWindow(windowID)；无活跃窗口时幂等 no-op。
+	CloseWindow()
 	OpenExternal(ctx context.Context, targetURL string) error
 }
 
-// StateSource 是桌面壳读取设置与菜单可用性快照的纯 Go 窄接缝，
-// 避免 internal/shell 间接依赖 Wails CGO 包。
+// StateSource 是桌面壳读取已提交设置快照的纯 Go 窄接缝，
+// 避免 internal/shell 间接依赖 Wails CGO 包。所有只读方法须并发安全。
 type StateSource interface {
 	MinimizeToTrayOnCloseEnabled() bool
 	MCPEnabled() bool
 	Locale() string
-	DisabledCommands() []menucontract.Command
 	ZoomIn(ctx context.Context) error
 	ZoomOut(ctx context.Context) error
 	ZoomReset(ctx context.Context) error
 }
 
-// Config 描述桌面壳的窗口尺寸边界与外部发布页地址。
+// Config 描述桌面壳的窗口尺寸边界、外部发布页地址与可选主队列调度器。
 type Config struct {
 	MinSize         WindowSize
 	FallbackSize    WindowSize
 	ReleasesURL     string
 	CheckForUpdates func()
+	// DispatchMain 将需要在 UI 主队列执行的闭包投递到宿主主线程（如 application.InvokeAsync）。
+	// 保持纯 Go 钩子，零 Wails 依赖；缺省（nil）时同步直调，便于纯内存单测。
+	DispatchMain func(func())
 }
 
-// DesktopShell 收敛 Interweave 桌面壳编排逻辑：
+// DesktopShell 收敛 Interweave 桌面壳编排与顶部菜单状态管理：
 // 窗口生命周期与代际号隔离、轻量模式、最小化到托盘与反孤儿恢复、Dock 可见性、
-// 系统托盘同步、冷启动/轻量模式 Dock/URL 拖放缓冲、窗口尺寸模式切换以及原生菜单串行去重安装。
+// 系统托盘同步、冷启动/轻量模式 Dock/URL 拖放缓冲、窗口尺寸模式切换，
+// 以及语言感知的菜单去重物化、快照生成与命令/系统 Role 统一分发。
+//
+// 全局锁序严格为单向 DAG：MainQueue → opMu → mu。
+// 严禁在持有 opMu 时同步阻塞等待 MainQueue，也严禁在持有 mu 时调用任何 host.* 或 state.*。
 type DesktopShell struct {
 	host            DesktopHost
 	state           StateSource
 	releasesURL     string
 	checkForUpdates func()
+	dispatchMainFn  func(func())
 	windowMode      *WindowModeToggler
 
-	// opMu 串行化所有窗口生命周期、托盘与原生菜单物化操作，保证状态迁移与宿主副作用严格保序，
-	// 防止并发下 S2 → S1 乱序覆写或旧操作误杀新窗口。
+	// opMu 串行化所有窗口生命周期、托盘与原生菜单物化操作（均在启动主协程或 MainQueue 调用），
+	// 保证状态迁移与宿主副作用严格保序，防止并发下 S2 → S1 乱序覆写或旧操作误杀新窗口。
 	opMu sync.Mutex
 
-	// mu 是内层叶子短锁，仅保护内存状态与过期窗口快速路径，绝不在持 mu 时调用任何 host.*。
-	// 锁序严格为 opMu → mu（单向 DAG），HandleWindowClosing 的过期窗口快速路径仅短持 mu，
+	// mu 是内层叶子短锁，仅保护内存状态与过期窗口快速路径，绝不在持 mu 时调用任何 host.* 或 state.*。
+	// HandleWindowClosing 的过期窗口快速路径仅短持 mu，
 	// 因此即使 DestroyWindow 同步触发旧窗口的 WindowClosing 也零自死锁。
 	mu              sync.Mutex
 	presence        Presence
@@ -169,6 +201,8 @@ type DesktopShell struct {
 	dropReady       bool
 	pendingFiles    []string
 	pendingURLs     []string
+	disabled        []menucontract.Command
+	menuSyncPending bool
 
 	// 以下去重状态均由 opMu 保护。
 	menuInstalled bool
@@ -177,6 +211,8 @@ type DesktopShell struct {
 	lastTrayState TrayState
 }
 
+var _ menucontract.MenuController = (*DesktopShell)(nil)
+
 // NewDesktopShell 创建桌面壳控制器。
 func NewDesktopShell(host DesktopHost, state StateSource, cfg Config) *DesktopShell {
 	return &DesktopShell{
@@ -184,8 +220,17 @@ func NewDesktopShell(host DesktopHost, state StateSource, cfg Config) *DesktopSh
 		state:           state,
 		releasesURL:     cfg.ReleasesURL,
 		checkForUpdates: cfg.CheckForUpdates,
+		dispatchMainFn:  cfg.DispatchMain,
 		windowMode:      NewWindowModeToggler(cfg.MinSize, cfg.FallbackSize),
 	}
+}
+
+func (s *DesktopShell) dispatchMain(fn func()) {
+	if s.dispatchMainFn != nil {
+		s.dispatchMainFn(fn)
+		return
+	}
+	fn()
 }
 
 // Init 在应用启动阶段（app.Run 之前）创建首个主窗口并完成初始菜单与托盘同步。重复调用幂等。
@@ -206,7 +251,8 @@ func (s *DesktopShell) Init() {
 	s.mu.Unlock()
 
 	s.host.CreateWindow(id, s.windowHooks(id))
-	s.syncMenuLocked(false)
+	// presence 已在 mu 下迁出 PresenceUninitialized，随后安装菜单可无遗漏吸收 Init 前缓存的 disabled。
+	s.syncMenuLocked(true)
 	s.syncTrayLocked(true)
 }
 
@@ -224,36 +270,123 @@ func (s *DesktopShell) CurrentWindowID() uint64 {
 	return s.currentWindowID
 }
 
-// SyncMenu 在 opMu 串行锁内回读最新菜单快照并与上次安装快照比对；
-// 仅在首次安装或菜单相关状态真实变化时触发宿主物化，返回本次是否执行了物化。
-func (s *DesktopShell) SyncMenu() bool {
+// ReportDisabledCommands 接收前端上报的禁用命令集合：
+// 先锁外规范化，再在 mu 下与当前集合比对去重；仅在真实变化且已初始化时通过 DispatchMain 合并投递一次菜单同步。
+func (s *DesktopShell) ReportDisabledCommands(disabled []menucontract.Command) {
+	next := normalizeDisabledCommands(disabled)
+
+	s.mu.Lock()
+	if s.quitting || slices.Equal(s.disabled, next) {
+		s.mu.Unlock()
+		return
+	}
+	s.disabled = next
+	if s.presence == PresenceUninitialized || s.menuSyncPending {
+		s.mu.Unlock()
+		return
+	}
+	s.menuSyncPending = true
+	s.mu.Unlock()
+
+	s.dispatchMain(func() { s.syncMenu() })
+}
+
+// MenuSnapshot 返回当前平台物化后的菜单快照（含禁用态与生效语种），供 Windows 一体化顶栏同步读取。
+// 仅短持 mu 拷贝禁用集合后释放，在锁外读取语种并调用并发安全的 host.SnapshotMenu。
+func (s *DesktopShell) MenuSnapshot() []menucontract.MenuItem {
+	s.mu.Lock()
+	disabled := slices.Clone(s.disabled)
+	s.mu.Unlock()
+
+	state := NormalizeMenuState(disabled, s.state.Locale())
+	return s.host.SnapshotMenu(state)
+}
+
+// InvokeMenuItem 统一处理来自前端自定义顶栏与原生菜单的条目点击：
+// - 非空 command：先短持 mu 校验 quitting 与禁用集合（禁用立即返回，绝不穿透到 role），再交 HandleMenuCommand；
+// - 空 command + 系统 role：仅识别已知系统 role，前置校验 quitting/窗口态后经 DispatchMain 切主队列执行。
+func (s *DesktopShell) InvokeMenuItem(command menucontract.Command, role string) {
+	if command != "" {
+		s.mu.Lock()
+		blocked := s.quitting || s.isDisabledLocked(command)
+		s.mu.Unlock()
+		if blocked {
+			return
+		}
+		s.HandleMenuCommand(command)
+		return
+	}
+
+	switch role {
+	case menucontract.RoleQuit:
+		if s.isQuitting() {
+			return
+		}
+		s.dispatchMain(s.Quit)
+	case menucontract.RoleAbout:
+		if s.isQuitting() {
+			return
+		}
+		s.dispatchMain(func() {
+			if s.isQuitting() {
+				return
+			}
+			s.host.ShowAbout()
+		})
+	case menucontract.RoleMinimise:
+		if !s.canActOnWindow() {
+			return
+		}
+		s.dispatchMain(func() {
+			if !s.canActOnWindow() {
+				return
+			}
+			s.host.MinimiseWindow()
+		})
+	case menucontract.RoleCloseWindow:
+		if !s.canActOnWindow() {
+			return
+		}
+		// CloseWindow 不持 opMu 调用：Wails 的 window.Close() 可能同步触发 WindowClosing -> HandleWindowClosing（后者会获取 opMu）。
+		s.dispatchMain(func() {
+			if !s.canActOnWindow() {
+				return
+			}
+			s.host.CloseWindow()
+		})
+	}
+}
+
+func (s *DesktopShell) syncMenu() bool {
 	s.opMu.Lock()
 	defer s.opMu.Unlock()
 	return s.syncMenuLocked(false)
 }
 
-// ReinstallMenu 强制重装一次原生菜单（语言变更或窗口重建后调用）。
-func (s *DesktopShell) ReinstallMenu() {
-	s.opMu.Lock()
-	defer s.opMu.Unlock()
-	s.syncMenuLocked(true)
-}
-
 func (s *DesktopShell) syncMenuLocked(force bool) bool {
-	if s.isQuitting() {
+	s.mu.Lock()
+	quitting := s.quitting
+	s.menuSyncPending = false
+	disabled := slices.Clone(s.disabled)
+	s.mu.Unlock()
+	if quitting {
 		return false
 	}
-	next := NormalizeMenuState(s.state.DisabledCommands())
+
+	next := NormalizeMenuState(disabled, s.state.Locale())
 	if !force && s.menuInstalled && s.lastMenuState.Equal(next) {
 		return false
 	}
-	s.host.InstallMenu(next, s.HandleMenuCommand)
+	s.host.InstallMenu(next, func(cmd menucontract.Command) {
+		s.InvokeMenuItem(cmd, "")
+	})
+	// 严格写回本次实际安装的快照 next，避免并发新上报的 s.disabled 覆盖 lastMenuState 导致漏装。
 	s.lastMenuState = next
 	s.menuInstalled = true
 	return true
 }
 
-// HandleMenuCommand 分发原生菜单触发的命令：窗口/OS/缩放命令在 Go 侧执行，
+// HandleMenuCommand 分发菜单触发的业务命令：窗口/OS/缩放命令在 Go 侧执行，
 // 其余命令通过宿主事件转发给前端。不获取 opMu，以免磁盘缩放写盘或外部链接打开阻塞生命周期锁。
 func (s *DesktopShell) HandleMenuCommand(command menucontract.Command) {
 	switch command {
@@ -412,7 +545,8 @@ func (s *DesktopShell) ToggleLightMode() bool {
 	return entered
 }
 
-// SyncSettings 拉取最新已提交设置快照：关闭托盘开关时触发反孤儿恢复，随后同步系统托盘状态。
+// SyncSettings 在主队列拉取最新已提交设置快照：
+// 关闭托盘开关时触发反孤儿恢复，随后按需去重同步系统托盘与语言感知的顶部菜单。
 func (s *DesktopShell) SyncSettings() {
 	s.opMu.Lock()
 	defer s.opMu.Unlock()
@@ -434,6 +568,7 @@ func (s *DesktopShell) SyncSettings() {
 		}
 	}
 	s.syncTrayLocked(false)
+	s.syncMenuLocked(false)
 }
 
 // SyncTrayForce 绕过状态去重强制刷新系统托盘（供后台 ToggleMCP 完成后纠偏 OS 自动翻转的 Checkbox）。
@@ -541,6 +676,17 @@ func (s *DesktopShell) isQuitting() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.quitting
+}
+
+func (s *DesktopShell) canActOnWindow() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return !s.quitting && s.currentWindowID != 0 && s.presence == PresenceVisible
+}
+
+func (s *DesktopShell) isDisabledLocked(command menucontract.Command) bool {
+	_, found := slices.BinarySearch(s.disabled, command)
+	return found
 }
 
 func (s *DesktopShell) windowHooks(windowID uint64) WindowHooks {

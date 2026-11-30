@@ -1,4 +1,4 @@
-// cspell:ignore maximised unfullscreen unmaximised
+// cspell:ignore maximised minimised unfullscreen unmaximised
 
 package shell
 
@@ -34,13 +34,19 @@ type fakeDesktopHost struct {
 	quits         int
 	reloaded      int
 	toggledMax    int
+	aboutShown    int
+	minimised     int
+	closedWin     int
 	emittedCmds   []menucontract.Command
 	files         [][]string
 	urls          [][]string
 	openedURLs    []string
 	installed     []MenuState
+	lastMenuSink  func(menucontract.Command)
+	snapshotCalls []MenuState
 	onInstall     func(state MenuState)
 	onDestroyHook func(windowID uint64, hooks WindowHooks)
+	onCloseWindow func(windowID uint64, hooks WindowHooks)
 }
 
 func (f *fakeDesktopHost) Size() (int, int) {
@@ -162,6 +168,30 @@ func (f *fakeDesktopHost) ToggleMaximise() {
 	f.toggledMax++
 }
 
+func (f *fakeDesktopHost) ShowAbout() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.aboutShown++
+}
+
+func (f *fakeDesktopHost) MinimiseWindow() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.minimised++
+}
+
+func (f *fakeDesktopHost) CloseWindow() {
+	f.mu.Lock()
+	f.closedWin++
+	winID := f.activeWinID
+	hooks := f.windowHooks[winID]
+	cb := f.onCloseWindow
+	f.mu.Unlock()
+	if cb != nil {
+		cb(winID, hooks)
+	}
+}
+
 func (f *fakeDesktopHost) EmitMenuCommand(command menucontract.Command) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -187,14 +217,26 @@ func (f *fakeDesktopHost) OpenExternal(_ context.Context, targetURL string) erro
 	return nil
 }
 
-func (f *fakeDesktopHost) InstallMenu(state MenuState, _ func(menucontract.Command)) {
+func (f *fakeDesktopHost) InstallMenu(state MenuState, sink func(menucontract.Command)) {
 	f.mu.Lock()
 	cb := f.onInstall
 	f.installed = append(f.installed, state)
+	f.lastMenuSink = sink
 	f.mu.Unlock()
 	if cb != nil {
 		cb(state)
 	}
+}
+
+func (f *fakeDesktopHost) SnapshotMenu(state MenuState) []menucontract.MenuItem {
+	f.mu.Lock()
+	f.snapshotCalls = append(f.snapshotCalls, state)
+	f.mu.Unlock()
+	items := []menucontract.MenuItem{{Label: state.Locale}}
+	for _, cmd := range state.DisabledCommands {
+		items = append(items, menucontract.MenuItem{Command: cmd, Disabled: true})
+	}
+	return items
 }
 
 func (f *fakeDesktopHost) installedSnapshots() []MenuState {
@@ -214,7 +256,6 @@ type fakeStateSource struct {
 	minimizeToTray bool
 	mcpEnabled     bool
 	locale         string
-	disabled       []menucontract.Command
 	zoomInCalls    int
 	zoomOutCalls   int
 	zoomResetCalls int
@@ -241,12 +282,6 @@ func (s *fakeStateSource) Locale() string {
 	return s.locale
 }
 
-func (s *fakeStateSource) DisabledCommands() []menucontract.Command {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return append([]menucontract.Command(nil), s.disabled...)
-}
-
 func (s *fakeStateSource) ZoomIn(context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -268,11 +303,11 @@ func (s *fakeStateSource) ZoomReset(context.Context) error {
 	return nil
 }
 
-func TestSyncMenuSkipsUnrelatedSettingsChangesAndMapOrderJitter(t *testing.T) {
+func TestMenuStateDeduplicationAndLocaleChanges(t *testing.T) {
 	host := &fakeDesktopHost{width: 1280, height: 800}
 	state := &fakeStateSource{
 		minimizeToTray: false,
-		disabled:       []menucontract.Command{menucontract.CommandNavigateForward, menucontract.CommandNavigateBack},
+		locale:         "zh-CN",
 	}
 	sh := NewDesktopShell(host, state, Config{
 		MinSize:      WindowSize{Width: 400, Height: 600},
@@ -280,52 +315,102 @@ func TestSyncMenuSkipsUnrelatedSettingsChangesAndMapOrderJitter(t *testing.T) {
 		ReleasesURL:  "https://example.com/releases",
 	})
 
-	if !sh.SyncMenu() {
-		t.Fatal("expected initial SyncMenu to install menu")
+	// Init 前上报的禁用集合必须被保留，并由 Init 一次性安装，不提前触发 InstallMenu。
+	sh.ReportDisabledCommands([]menucontract.Command{menucontract.CommandNavigateForward, menucontract.CommandNavigateBack, ""})
+	if got := len(host.installedSnapshots()); got != 0 {
+		t.Fatalf("expected no menu install before Init, got %d", got)
 	}
+
+	sh.Init()
 	snaps := host.installedSnapshots()
 	if len(snaps) != 1 {
-		t.Fatalf("expected 1 menu install, got %d", len(snaps))
+		t.Fatalf("expected 1 menu install after Init, got %d", len(snaps))
 	}
 	wantDisabled := []menucontract.Command{menucontract.CommandNavigateBack, menucontract.CommandNavigateForward}
-	if !reflect.DeepEqual(snaps[0].DisabledCommands, wantDisabled) {
-		t.Fatalf("expected sorted DisabledCommands %v, got %v", wantDisabled, snaps[0].DisabledCommands)
+	if !reflect.DeepEqual(snaps[0].DisabledCommands, wantDisabled) || snaps[0].Locale != "zh-CN" {
+		t.Fatalf("unexpected initial MenuState: %+v", snaps[0])
 	}
 
 	// 1. 仅改变非菜单设置（minimizeToTray）不得重建菜单。
 	state.mu.Lock()
 	state.minimizeToTray = true
 	state.mu.Unlock()
-	if sh.SyncMenu() {
-		t.Fatal("expected SyncMenu to skip rebuild when only non-menu settings changed")
+	sh.SyncSettings()
+	if got := len(host.installedSnapshots()); got != 1 {
+		t.Fatalf("expected SyncSettings to skip menu rebuild when only non-menu settings changed, got %d", got)
 	}
 
-	// 2. 相同禁用集合以不同顺序或含重复项返回时，规范化后不得触发重建。
-	state.mu.Lock()
-	state.disabled = []menucontract.Command{
+	// 2. 相同禁用集合以不同顺序或含重复项上报时，规范化后不得触发重建。
+	sh.ReportDisabledCommands([]menucontract.Command{
 		menucontract.CommandNavigateBack,
 		menucontract.CommandNavigateForward,
 		menucontract.CommandNavigateBack,
-	}
-	state.mu.Unlock()
-	if sh.SyncMenu() {
-		t.Fatal("expected SyncMenu to skip rebuild on reordered/duplicate disabled commands")
+	})
+	if got := len(host.installedSnapshots()); got != 1 {
+		t.Fatalf("expected reordered/duplicate disabled commands to skip rebuild, got %d", got)
 	}
 
 	// 3. DisabledCommands 变化必须触发重建。
-	state.mu.Lock()
-	state.disabled = []menucontract.Command{menucontract.CommandNavigateBack}
-	state.mu.Unlock()
-	if !sh.SyncMenu() {
-		t.Fatal("expected SyncMenu to rebuild when DisabledCommands changes")
-	}
+	sh.ReportDisabledCommands([]menucontract.Command{menucontract.CommandNavigateBack})
 	if got := len(host.installedSnapshots()); got != 2 {
-		t.Fatalf("expected 2 total menu installs, got %d", got)
+		t.Fatalf("expected rebuild when DisabledCommands changes, got %d", got)
+	}
+
+	// 4. 清空禁用集合后切换语言，SyncSettings 必须识别 Locale 变化并重装菜单（含空切片场景）。
+	sh.ReportDisabledCommands(nil)
+	if got := len(host.installedSnapshots()); got != 3 {
+		t.Fatalf("expected rebuild when clearing DisabledCommands, got %d", got)
+	}
+	state.mu.Lock()
+	state.locale = "en"
+	state.mu.Unlock()
+	sh.SyncSettings()
+	snaps = host.installedSnapshots()
+	if len(snaps) != 4 {
+		t.Fatalf("expected SyncSettings to reinstall menu on locale change, got %d", len(snaps))
+	}
+	if snaps[3].Locale != "en" || len(snaps[3].DisabledCommands) != 0 {
+		t.Fatalf("expected empty disabled + en locale, got %+v", snaps[3])
+	}
+
+	// 再次调用 SyncSettings 无变化时去重跳过。
+	sh.SyncSettings()
+	if got := len(host.installedSnapshots()); got != 4 {
+		t.Fatalf("expected SyncSettings dedup when locale unchanged, got %d", got)
+	}
+}
+
+func TestReportDisabledCommandsCoalescesPendingMainDispatch(t *testing.T) {
+	var pending []func()
+	host := &fakeDesktopHost{}
+	state := &fakeStateSource{locale: "zh-CN"}
+	sh := NewDesktopShell(host, state, Config{
+		DispatchMain: func(fn func()) {
+			pending = append(pending, fn)
+		},
+	})
+	sh.Init()
+
+	// 连续两次不同上报在主队列未消费前只投递一次同步闭包，消费后落地最新状态。
+	sh.ReportDisabledCommands([]menucontract.Command{menucontract.CommandFocusSearch})
+	sh.ReportDisabledCommands([]menucontract.Command{menucontract.CommandNavigateBack})
+	if len(pending) != 1 {
+		t.Fatalf("expected coalesced single main dispatch, got %d", len(pending))
+	}
+
+	pending[0]()
+	snaps := host.installedSnapshots()
+	if len(snaps) != 2 {
+		t.Fatalf("expected 2 total installs (init + coalesced), got %d", len(snaps))
+	}
+	want := NormalizeMenuState([]menucontract.Command{menucontract.CommandNavigateBack}, "zh-CN")
+	if !snaps[1].Equal(want) {
+		t.Fatalf("expected latest state %+v, got %+v", want, snaps[1])
 	}
 }
 
 // 并发 S1 -> S2 状态变更时，opMu 串行锁回读最新快照并串行物化，
-// 最终安装在宿主上的菜单必须等于最新状态 S2，绝不发生 S2 -> S1 乱序回退。
+// 最终安装在宿主上的菜单必须等于最新状态 S2，绝不发生 S2 -> S1 乱序回退或漏装。
 func TestSyncMenuConcurrentUpdatesNeverOverwriteNewerStateWithStale(t *testing.T) {
 	firstEntered := make(chan struct{})
 	releaseFirst := make(chan struct{})
@@ -333,7 +418,7 @@ func TestSyncMenuConcurrentUpdatesNeverOverwriteNewerStateWithStale(t *testing.T
 
 	host := &fakeDesktopHost{
 		onInstall: func(state MenuState) {
-			if len(state.DisabledCommands) == 0 {
+			if len(state.DisabledCommands) == 1 && state.DisabledCommands[0] == menucontract.CommandFocusSearch {
 				enteredOnce.Do(func() {
 					close(firstEntered)
 					<-releaseFirst
@@ -341,28 +426,31 @@ func TestSyncMenuConcurrentUpdatesNeverOverwriteNewerStateWithStale(t *testing.T
 			}
 		},
 	}
-	state := &fakeStateSource{}
-	sh := NewDesktopShell(host, state, Config{})
-
+	state := &fakeStateSource{locale: "zh-CN"}
 	var wg sync.WaitGroup
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		sh.SyncMenu()
-	}()
+	sh := NewDesktopShell(host, state, Config{
+		DispatchMain: func(fn func()) {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				fn()
+			}()
+		},
+	})
+	sh.Init()
 
+	// 触发 S1 安装并阻塞在 host.InstallMenu。
+	sh.ReportDisabledCommands([]menucontract.Command{menucontract.CommandFocusSearch})
 	<-firstEntered
 
-	// 在 S1 安装阻塞期间，状态推进为 S2 并并发发起多个 SyncMenu。
-	state.mu.Lock()
-	state.disabled = []menucontract.Command{menucontract.CommandNavigateBack}
-	state.mu.Unlock()
-
+	// 在 S1 安装阻塞期间，推进为 S2 并并发触发多次上报与 MenuSnapshot 读取。
+	sh.ReportDisabledCommands([]menucontract.Command{menucontract.CommandNavigateBack})
 	for i := 0; i < 8; i++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			sh.SyncMenu()
+			_ = sh.MenuSnapshot()
+			sh.ReportDisabledCommands([]menucontract.Command{menucontract.CommandNavigateBack})
 		}()
 	}
 
@@ -370,13 +458,109 @@ func TestSyncMenuConcurrentUpdatesNeverOverwriteNewerStateWithStale(t *testing.T
 	wg.Wait()
 
 	snaps := host.installedSnapshots()
-	if len(snaps) < 2 {
-		t.Fatalf("expected at least 2 installs (S1 then S2), got %d", len(snaps))
+	if len(snaps) < 3 {
+		t.Fatalf("expected at least 3 installs (init, S1, S2), got %d", len(snaps))
 	}
 	last := snaps[len(snaps)-1]
-	wantFinal := NormalizeMenuState([]menucontract.Command{menucontract.CommandNavigateBack})
+	wantFinal := NormalizeMenuState([]menucontract.Command{menucontract.CommandNavigateBack}, "zh-CN")
 	if !last.Equal(wantFinal) {
 		t.Fatalf("expected final installed menu state %+v, got %+v", wantFinal, last)
+	}
+}
+
+func TestInvokeMenuItemHandlesRolesDisabledGuardAndCloseWindowWithoutDeadlock(t *testing.T) {
+	var mainDispatches int
+	host := &fakeDesktopHost{width: 1280, height: 800}
+	state := &fakeStateSource{minimizeToTray: true, locale: "en"}
+	sh := NewDesktopShell(host, state, Config{
+		DispatchMain: func(fn func()) {
+			mainDispatches++
+			fn()
+		},
+	})
+	// 模拟 window.Close() 同步触发 WindowClosing 钩子回调 HandleWindowClosing：不得发生 opMu 重入死锁。
+	host.onCloseWindow = func(_ uint64, hooks WindowHooks) {
+		if hooks.OnClosing != nil {
+			hooks.OnClosing(func() {})
+		}
+	}
+	sh.Init()
+
+	// 1. 业务命令禁用拦截（即使同时附带合法 role 也不得穿透）。
+	sh.ReportDisabledCommands([]menucontract.Command{menucontract.CommandNavigateBack})
+	sh.InvokeMenuItem(menucontract.CommandNavigateBack, menucontract.RoleQuit)
+	if len(host.emittedCmds) != 0 || host.quits != 0 {
+		t.Fatalf("expected disabled command to block without role fallthrough: cmds=%v quits=%d", host.emittedCmds, host.quits)
+	}
+
+	// 2. 原生菜单 sink 也共用禁用拦截。
+	host.mu.Lock()
+	sink := host.lastMenuSink
+	host.mu.Unlock()
+	sink(menucontract.CommandNavigateBack)
+	if len(host.emittedCmds) != 0 {
+		t.Fatalf("expected native menu sink to honour disabled set, got %v", host.emittedCmds)
+	}
+
+	// 3. 启用命令走 HandleMenuCommand，不经 DispatchMain。
+	beforeDispatch := mainDispatches
+	sh.InvokeMenuItem(menucontract.CommandOpenSettings, "")
+	if mainDispatches != beforeDispatch {
+		t.Fatalf("expected command execution off main queue, dispatches went %d -> %d", beforeDispatch, mainDispatches)
+	}
+	if !reflect.DeepEqual(host.emittedCmds, []menucontract.Command{menucontract.CommandOpenSettings}) {
+		t.Fatalf("expected open-settings emitted, got %v", host.emittedCmds)
+	}
+
+	// 4. 未知/空 role 早退，不向主队列投递无效闭包。
+	beforeDispatch = mainDispatches
+	sh.InvokeMenuItem("", "")
+	sh.InvokeMenuItem("", "unknown-role")
+	if mainDispatches != beforeDispatch {
+		t.Fatalf("expected unknown/empty role to skip DispatchMain, dispatches went %d -> %d", beforeDispatch, mainDispatches)
+	}
+
+	// 5. RoleAbout 与 RoleMinimise 走 DispatchMain 并调用对应宿主原语。
+	sh.InvokeMenuItem("", menucontract.RoleAbout)
+	sh.InvokeMenuItem("", menucontract.RoleMinimise)
+	if host.aboutShown != 1 || host.minimised != 1 {
+		t.Fatalf("expected about=1 minimised=1, got about=%d minimised=%d", host.aboutShown, host.minimised)
+	}
+
+	// 6. RoleCloseWindow 同步触发 HandleWindowClosing（最小化到托盘）零死锁，进入 HiddenToTray 后再次连击应被拦截。
+	sh.InvokeMenuItem("", menucontract.RoleCloseWindow)
+	if sh.Presence() != PresenceHiddenToTray || host.closedWin != 1 || host.hidden != 1 {
+		t.Fatalf("expected HiddenToTray after CloseWindow, got presence=%v closed=%d hidden=%d", sh.Presence(), host.closedWin, host.hidden)
+	}
+	sh.InvokeMenuItem("", menucontract.RoleCloseWindow)
+	if host.closedWin != 1 {
+		t.Fatalf("expected second CloseWindow while hidden to be ignored, got closed=%d", host.closedWin)
+	}
+
+	// 7. RoleQuit 走 DispatchMain -> Quit() 进入严格吸收态，后续角色调用全部拦截。
+	sh.InvokeMenuItem("", menucontract.RoleQuit)
+	if host.quits != 1 {
+		t.Fatalf("expected quits=1, got %d", host.quits)
+	}
+	beforeDispatch = mainDispatches
+	sh.InvokeMenuItem("", menucontract.RoleAbout)
+	sh.InvokeMenuItem("", menucontract.RoleQuit)
+	sh.InvokeMenuItem(menucontract.CommandOpenSettings, "")
+	if mainDispatches != beforeDispatch || host.aboutShown != 1 || host.quits != 1 || len(host.emittedCmds) != 1 {
+		t.Fatalf("expected post-quit InvokeMenuItem to be absorbed cleanly")
+	}
+}
+
+func TestMenuSnapshotCarriesNormalizedDisabledAndLocale(t *testing.T) {
+	host := &fakeDesktopHost{}
+	state := &fakeStateSource{locale: "en"}
+	sh := NewDesktopShell(host, state, Config{})
+	sh.Init()
+	sh.ReportDisabledCommands([]menucontract.Command{menucontract.CommandNavigateForward, menucontract.CommandNavigateBack})
+
+	items := sh.MenuSnapshot()
+	if len(items) != 3 || items[0].Label != "en" || items[1].Command != menucontract.CommandNavigateBack || items[2].Command != menucontract.CommandNavigateForward {
+		t.Fatalf("unexpected MenuSnapshot result: %#v", items)
 	}
 }
 
@@ -617,8 +801,9 @@ func TestQuitIsStrictAbsorbingState(t *testing.T) {
 	sh.ToggleLightMode()
 	sh.SyncSettings()
 	sh.SyncTrayForce()
-	sh.SyncMenu()
-	sh.ReinstallMenu()
+	sh.ReportDisabledCommands([]menucontract.Command{menucontract.CommandFocusSearch})
+	sh.InvokeMenuItem(menucontract.CommandOpenSettings, "")
+	sh.InvokeMenuItem("", menucontract.RoleAbout)
 	sh.DeliverOpenedItems([]string{"/tmp/late.png"}, nil)
 	sh.MarkRuntimeReady(1)
 	sh.HandleWindowClosing(1, func() {})
@@ -648,7 +833,7 @@ func TestSyncTrayDeduplicationAndForceRefresh(t *testing.T) {
 	if len(host.traySnapshots()) != 2 {
 		t.Fatalf("expected SyncTrayForce to bypass dedup, got %d", len(host.traySnapshots()))
 	}
-	// Locale 与 MCPEnabled 变化触发刷新。
+	// Locale 与 MCPEnabled 变化触发刷新（同时触发菜单语种重建）。
 	state.mu.Lock()
 	state.mcpEnabled = true
 	state.locale = "en"
@@ -662,9 +847,13 @@ func TestSyncTrayDeduplicationAndForceRefresh(t *testing.T) {
 	if snaps[2] != want {
 		t.Fatalf("expected %+v, got %+v", want, snaps[2])
 	}
+	menuSnaps := host.installedSnapshots()
+	if len(menuSnaps) != 2 || menuSnaps[1].Locale != "en" {
+		t.Fatalf("expected menu reinstalled with en locale, got %+v", menuSnaps)
+	}
 }
 
-func TestConcurrentLifecycleOperationsPreserveInvariants(t *testing.T) {
+func TestConcurrentLifecycleAndMenuOperationsPreserveInvariants(t *testing.T) {
 	host := &fakeDesktopHost{}
 	host.onDestroyHook = func(_ uint64, hooks WindowHooks) {
 		if hooks.OnClosing != nil {
@@ -681,7 +870,7 @@ func TestConcurrentLifecycleOperationsPreserveInvariants(t *testing.T) {
 		go func(idx int) {
 			defer wg.Done()
 			for j := 0; j < 20; j++ {
-				switch (idx + j) % 6 {
+				switch (idx + j) % 8 {
 				case 0:
 					sh.ToggleLightMode()
 				case 1:
@@ -694,6 +883,10 @@ func TestConcurrentLifecycleOperationsPreserveInvariants(t *testing.T) {
 					sh.MarkRuntimeReady(sh.CurrentWindowID())
 				case 5:
 					sh.DeliverOpenedItems([]string{"/tmp/race.png"}, nil)
+				case 6:
+					sh.ReportDisabledCommands([]menucontract.Command{menucontract.CommandFocusSearch})
+				case 7:
+					_ = sh.MenuSnapshot()
 				}
 			}
 		}(i)
