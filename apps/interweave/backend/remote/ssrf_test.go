@@ -160,13 +160,35 @@ func TestSSRFSafeClient_BlocksDNSRebindingAndRedirectToLoopback(t *testing.T) {
 		t.Fatalf("expected ErrSSRFBlocked on rebind to loopback, got %v", err)
 	}
 
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "http://127.0.0.1:80/secret", http.StatusFound)
-	}))
-	defer srv.Close()
-
-	req3, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, srv.URL, nil)
-	if _, err := NewSSRFSafeClient(2 * time.Second).Do(req3); !errors.Is(err, ErrSSRFBlocked) {
-		t.Fatalf("expected ErrSSRFBlocked on loopback request, got %v", err)
+	// 2. True 2-hop 302 redirect: hop 1 serves 302 -> http://127.0.0.1:80/secret,
+	//    hop 2 flows through the real SSRF-safe Transport and must be blocked by DialContext.
+	redirectClient := NewSSRFSafeClient(2 * time.Second)
+	baseTransport := redirectClient.Transport
+	var hop1Served atomic.Int32
+	redirectClient.Transport = roundTripperFunc(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Host == "public.example.test" {
+			hop1Served.Add(1)
+			return &http.Response{
+				StatusCode: http.StatusFound,
+				Header:     http.Header{"Location": {"http://127.0.0.1:80/secret"}},
+				Body:       http.NoBody,
+				Request:    r,
+			}, nil
+		}
+		return baseTransport.RoundTrip(r)
+	})
+	req3, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://public.example.test/start", nil)
+	_, err = redirectClient.Do(req3)
+	if hop1Served.Load() != 1 {
+		t.Fatalf("expected hop-1 redirect handler to execute once, got %d", hop1Served.Load())
 	}
+	if !errors.Is(err, ErrSSRFBlocked) {
+		t.Fatalf("expected ErrSSRFBlocked on 302 redirect hop to loopback, got %v", err)
+	}
+}
+
+type roundTripperFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripperFunc) RoundTrip(r *http.Request) (*http.Response, error) {
+	return f(r)
 }
