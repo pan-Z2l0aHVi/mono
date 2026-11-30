@@ -19,6 +19,7 @@ export enum ResourceKind {
     ResourceKindVideo = "video",
     ResourceKindAudio = "audio",
     ResourceKindDocument = "document",
+    ResourceKindArchive = "archive",
     ResourceKindWeb = "web",
     ResourceKindJSON = "json",
     ResourceKindFile = "file",
@@ -38,7 +39,7 @@ export enum SourceType {
 };
 
 /**
- * SyncExclusionKind 区分用户手动排除的子目录、通配符与 App 内删除自动同步资源产生的防回流记录。
+ * SyncExclusionKind 区分用户手动排除的子目录、具体文件、通配符与 App 内删除自动同步资源产生的防回流记录。
  */
 export enum SyncExclusionKind {
     /**
@@ -47,6 +48,7 @@ export enum SyncExclusionKind {
     $zero = "",
 
     SyncExclusionKindDir = "dir",
+    SyncExclusionKindFile = "file",
     SyncExclusionKindGlob = "glob",
     SyncExclusionKindDeletedFile = "deleted_file",
 };

@@ -497,7 +497,7 @@ func (s *Library) SetSyncFolderEnabled(ctx context.Context, folderID string, ena
 	return view, err
 }
 
-// AddSyncExclusion 新增一条排除规则；若为 dir/glob，在同事务内解绑该目录下所有命中新规则的
+// AddSyncExclusion 新增一条排除规则；若为 dir/file/glob，在同事务内解绑该目录下所有命中新规则的
 // sync_source_links 并清理孤立 sync_resource_meta（正式转为 manual=true 保留），再触发 watch.Watcher 交接。
 func (s *Library) AddSyncExclusion(ctx context.Context, folderID string, kind storage.SyncExclusionKind, rawPattern string) (SyncFolderView, error) {
 	now := time.Now().UnixMilli()
@@ -534,29 +534,10 @@ func (s *Library) AddSyncExclusion(ctx context.Context, folderID string, kind st
 			return err
 		}
 
-		// 新增 dir/glob 排除规则时，同事务解绑命中新规则的存量自动同步链接并转为 manual=true 保留。
-		if kind == storage.SyncExclusionKindDir || kind == storage.SyncExclusionKindGlob {
-			linked, err := s.sync.ListLinkedSourcesByFolder(ctx, tx, folderID)
-			if err != nil {
+		// 新增 dir/file/glob 排除规则时，同事务解绑命中新规则的存量自动同步链接并转为 manual=true 保留。
+		if kind == storage.SyncExclusionKindDir || kind == storage.SyncExclusionKindFile || kind == storage.SyncExclusionKindGlob {
+			if err := s.detachLinkedSourcesForExclusions(ctx, tx, folder, []storage.SyncExclusionModel{newExcl}); err != nil {
 				return err
-			}
-			var detachSourceIDs []string
-			for _, item := range linked {
-				rel, ok := SyncRelativePath(folder.RootPath, item.Location)
-				if !ok {
-					continue
-				}
-				if MatchExclusion(newExcl, rel, false) {
-					detachSourceIDs = append(detachSourceIDs, item.SourceID)
-				}
-			}
-			if len(detachSourceIDs) > 0 {
-				if err := s.sync.DeleteSourceLinks(ctx, tx, detachSourceIDs); err != nil {
-					return err
-				}
-				if err := s.sync.CleanupOrphanResourceMeta(ctx, tx); err != nil {
-					return err
-				}
 			}
 		}
 		return nil
@@ -571,6 +552,131 @@ func (s *Library) AddSyncExclusion(ctx context.Context, folderID string, kind st
 		s.emitSyncFolderEvent(ctx, folderID, false, 0, 0)
 	}
 	return view, err
+}
+
+// AddSyncExclusionPathsResult 汇报批量按本地路径添加排除项的结果。
+type AddSyncExclusionPathsResult struct {
+	Folder              SyncFolderView
+	AddedCount          int
+	SkippedOutsideCount int
+}
+
+// AddSyncExclusionPaths 批量把同步目录内的本地文件或子目录路径登记为手动排除项（自动判别 dir / file），
+// 同步目录外的路径计入 SkippedOutsideCount 跳过，并同事务解绑既有同步链接。
+func (s *Library) AddSyncExclusionPaths(ctx context.Context, folderID string, rawPaths []string) (AddSyncExclusionPathsResult, error) {
+	now := time.Now().UnixMilli()
+	var addedCount int
+	var skippedOutsideCount int
+
+	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
+		folder, err := s.sync.GetFolder(ctx, tx, folderID)
+		if err != nil {
+			if errors.Is(err, storage.ErrSyncFolderNotFound) {
+				return ErrSyncFolderNotFound
+			}
+			return err
+		}
+		existing, err := s.sync.ListExclusionsByFolder(ctx, tx, folderID)
+		if err != nil {
+			return err
+		}
+		seen := make(map[string]bool, len(existing))
+		for _, e := range existing {
+			seen[string(e.Kind)+":"+ExclusionPatternKey(e.Pattern)] = true
+		}
+
+		var inserted []storage.SyncExclusionModel
+		for _, raw := range rawPaths {
+			trimmed := strings.TrimSpace(raw)
+			if trimmed == "" {
+				continue
+			}
+			rel, ok := SyncRelativePath(folder.RootPath, trimmed)
+			if !ok {
+				skippedOutsideCount++
+				continue
+			}
+			info, statErr := os.Stat(trimmed)
+			if statErr != nil {
+				continue
+			}
+			kind := storage.SyncExclusionKindFile
+			if info.IsDir() {
+				kind = storage.SyncExclusionKindDir
+			}
+			dedupKey := string(kind) + ":" + ExclusionPatternKey(rel)
+			if seen[dedupKey] {
+				continue
+			}
+			seen[dedupKey] = true
+			item := storage.SyncExclusionModel{
+				ID:        id.NewID(),
+				FolderID:  folderID,
+				Pattern:   rel,
+				Kind:      kind,
+				CreatedAt: now,
+			}
+			if err := s.sync.InsertExclusionOrIgnore(ctx, tx, item); err != nil {
+				return err
+			}
+			inserted = append(inserted, item)
+		}
+		addedCount = len(inserted)
+		if len(inserted) > 0 {
+			if err := s.detachLinkedSourcesForExclusions(ctx, tx, folder, inserted); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return AddSyncExclusionPathsResult{}, err
+	}
+
+	if addedCount > 0 {
+		s.resyncIndex()
+	}
+	view, err := s.GetSyncFolder(ctx, folderID)
+	if err != nil {
+		return AddSyncExclusionPathsResult{}, err
+	}
+	if addedCount > 0 {
+		s.emitSyncFolderEvent(ctx, folderID, false, 0, 0)
+	}
+	return AddSyncExclusionPathsResult{
+		Folder:              view,
+		AddedCount:          addedCount,
+		SkippedOutsideCount: skippedOutsideCount,
+	}, nil
+}
+
+func (s *Library) detachLinkedSourcesForExclusions(ctx context.Context, tx *sql.Tx, folder storage.SyncFolderModel, rules []storage.SyncExclusionModel) error {
+	linked, err := s.sync.ListLinkedSourcesByFolder(ctx, tx, folder.ID)
+	if err != nil {
+		return err
+	}
+	var detachSourceIDs []string
+	for _, item := range linked {
+		rel, ok := SyncRelativePath(folder.RootPath, item.Location)
+		if !ok {
+			continue
+		}
+		for _, rule := range rules {
+			if MatchExclusion(rule, rel, false) {
+				detachSourceIDs = append(detachSourceIDs, item.SourceID)
+				break
+			}
+		}
+	}
+	if len(detachSourceIDs) > 0 {
+		if err := s.sync.DeleteSourceLinks(ctx, tx, detachSourceIDs); err != nil {
+			return err
+		}
+		if err := s.sync.CleanupOrphanResourceMeta(ctx, tx); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // RemoveSyncExclusion 删除一条排除规则，返回被删规则以供上层决定是否触发补扫或交接。
@@ -621,7 +727,7 @@ func normalizeExclusionInput(rootPath string, kind storage.SyncExclusionKind, ra
 	if trimmed == "" {
 		return "", ErrSyncExclusionPatternEmpty
 	}
-	if kind == storage.SyncExclusionKindDir && filepath.IsAbs(trimmed) {
+	if (kind == storage.SyncExclusionKindDir || kind == storage.SyncExclusionKindFile) && filepath.IsAbs(trimmed) {
 		rel, ok := SyncRelativePath(rootPath, trimmed)
 		if !ok {
 			return "", ErrSyncExclusionOutsideRoot
@@ -1335,7 +1441,7 @@ func (s *Library) probeManualSourcesInFolder(ctx context.Context, folder storage
 
 func matchDirOnlyExclusions(exclusions []storage.SyncExclusionModel, relPath string) bool {
 	for _, e := range exclusions {
-		if e.Kind == storage.SyncExclusionKindDir && MatchExclusion(e, relPath, false) {
+		if (e.Kind == storage.SyncExclusionKindDir || e.Kind == storage.SyncExclusionKindFile) && MatchExclusion(e, relPath, false) {
 			return true
 		}
 	}
@@ -1414,7 +1520,7 @@ func (s *Library) ActiveSyncOwnershipSnapshot(ctx context.Context) ([]ActiveSync
 	}
 	dirExclByFolder := make(map[string][]storage.SyncExclusionModel)
 	for _, e := range allExcl {
-		if e.Kind == storage.SyncExclusionKindDir {
+		if e.Kind == storage.SyncExclusionKindDir || e.Kind == storage.SyncExclusionKindFile {
 			dirExclByFolder[e.FolderID] = append(dirExclByFolder[e.FolderID], e)
 		}
 	}

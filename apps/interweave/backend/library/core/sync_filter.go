@@ -227,7 +227,7 @@ func MatchExclusion(excl storage.SyncExclusionModel, relPath string, isDir bool)
 	switch excl.Kind {
 	case storage.SyncExclusionKindDir:
 		return relKey == patKey || strings.HasPrefix(relKey, patKey+"/")
-	case storage.SyncExclusionKindDeletedFile:
+	case storage.SyncExclusionKindFile, storage.SyncExclusionKindDeletedFile:
 		return !isDir && relKey == patKey
 	case storage.SyncExclusionKindGlob:
 		if !strings.Contains(patKey, "/") {

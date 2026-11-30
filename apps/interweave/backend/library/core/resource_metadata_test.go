@@ -103,6 +103,7 @@ func TestResourceKindClosedSet(t *testing.T) {
 		{kind: storage.ResourceKindVideo, text: "video"},
 		{kind: storage.ResourceKindAudio, text: "audio"},
 		{kind: storage.ResourceKindDocument, text: "document"},
+		{kind: storage.ResourceKindArchive, text: "archive"},
 		{kind: storage.ResourceKindWeb, text: "web"},
 		{kind: storage.ResourceKindJSON, text: "json"},
 		{kind: storage.ResourceKindFile, text: "file"},
@@ -119,8 +120,8 @@ func TestResourceKindClosedSet(t *testing.T) {
 		seen[expected.kind] = struct{}{}
 	}
 
-	if len(seen) != 7 {
-		t.Fatalf("expected closed ResourceKind set of 7 values, got %d", len(seen))
+	if len(seen) != 8 {
+		t.Fatalf("expected closed ResourceKind set of 8 values, got %d", len(seen))
 	}
 }
 
@@ -130,6 +131,12 @@ func TestResourceKindForFileRepresentatives(t *testing.T) {
 		"clip.MP4":    storage.ResourceKindVideo,
 		"track.MP3":   storage.ResourceKindAudio,
 		"paper.pdf":   storage.ResourceKindDocument,
+		"bundle.ZIP":  storage.ResourceKindArchive,
+		"release.tgz": storage.ResourceKindArchive,
+		"backup.tar":  storage.ResourceKindArchive,
+		"package.7z":  storage.ResourceKindArchive,
+		"content.rar": storage.ResourceKindArchive,
+		"archive.zst": storage.ResourceKindArchive,
 		"data.json":   storage.ResourceKindJSON,
 		"archive.bin": storage.ResourceKindFile,
 	}

@@ -16,11 +16,12 @@ const (
 	SyncFolderStatusDegraded          SyncFolderStatus = "degraded"
 )
 
-// SyncExclusionKind 区分用户手动排除的子目录、通配符与 App 内删除自动同步资源产生的防回流记录。
+// SyncExclusionKind 区分用户手动排除的子目录、具体文件、通配符与 App 内删除自动同步资源产生的防回流记录。
 type SyncExclusionKind string
 
 const (
 	SyncExclusionKindDir         SyncExclusionKind = "dir"
+	SyncExclusionKindFile        SyncExclusionKind = "file"
 	SyncExclusionKindGlob        SyncExclusionKind = "glob"
 	SyncExclusionKindDeletedFile SyncExclusionKind = "deleted_file"
 )

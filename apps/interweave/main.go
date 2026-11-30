@@ -294,8 +294,9 @@ func run() error {
 	}()
 
 	coreLib := rt.Core()
-	// 批量进度的事件出口按「当前窗口」解析；窗口控制器在 app.Run 前才创建，用原子指针晚绑定。
+	// 批量进度的事件出口按「当前窗口」解析；窗口控制器与 app 在 New 后才就绪，用原子指针晚绑定。
 	var windowController atomic.Pointer[windowSlot]
+	var appController atomic.Pointer[application.App]
 
 	osService := nativeService.NewOSService(
 		nativeService.WithStreamFetcher(fetcher.GetStream),
@@ -378,7 +379,11 @@ func run() error {
 	sourceService := libraryService.NewSourceService(coreLib, mediaURLs, libraryService.WithLocaleProvider(settingsService.ResolvedLocale))
 	tagService := libraryService.NewTagService(coreLib, mediaURLs)
 	mapService := libraryService.NewMapService(coreLib, mediaURLs)
-	syncService := libraryService.NewSyncService(rt.SyncCoordinator(), libraryService.WithLocaleProvider(settingsService.ResolvedLocale))
+	syncService := libraryService.NewSyncService(
+		rt.SyncCoordinator(),
+		libraryService.WithLocaleProvider(settingsService.ResolvedLocale),
+		libraryService.WithExclusionPathPicker(newSyncExclusionPicker(&appController, &windowController)),
+	)
 	// macOS 上把 Dock 图标可见性与托盘状态绑定；其他平台这两个调用是 no-op。
 	dockService := dock.New()
 	dockPresence := newPlatformDockPresence(runtime.GOOS, dockService)
@@ -424,6 +429,8 @@ func run() error {
 		Windows: windowsOptions(dir),
 		Linux:   linuxOptions(),
 	})
+
+	appController.Store(app)
 
 	windows := newWindowSlot(app, mainWindowOptions())
 	windowController.Store(windows)
