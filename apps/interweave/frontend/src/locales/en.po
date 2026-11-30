@@ -715,8 +715,10 @@ msgstr "Remove"
 #. 0: `${(total)}`
 #. 0: `${(total)}`
 #. 0: `${(total)}`
+#. 0: `${(total)}`
 #: src/components/library/AddDialog.vue
 #: src/components/library/RestoreDialog.vue
+#: src/components/map/MapResourceDrawer.vue
 #: src/components/map/MapResourceDrawer.vue
 #: src/components/map/MapResourceDrawer.vue
 #: src/components/map/MapResourceDrawer.vue
@@ -804,7 +806,6 @@ msgstr "Rename"
 #: src/components/library/AddDialog.vue
 #: src/components/library/AddDialog.vue
 #: src/components/library/DetailDrawer.vue
-#: src/pages/map/index.vue
 msgid "编辑标签"
 msgstr "Edit Tags"
 
@@ -888,6 +889,7 @@ msgstr "Skip"
 #: src/components/library/ResourceList.vue
 #: src/components/library/Toolbar.vue
 #: src/components/library/Toolbar.vue
+#: src/pages/map/index.vue
 msgid "标签"
 msgstr "Tags"
 
@@ -1046,15 +1048,15 @@ msgstr "Zoom image"
 
 #: src/components/library/PreviewDrawer.vue
 #: src/components/library/PreviewDrawer.vue
-#: src/components/map/MapCanvas.vue
-#: src/components/map/MapCanvas.vue
+#: src/components/map/MapHeader.vue
+#: src/components/map/MapHeader.vue
 msgid "缩小"
 msgstr "Zoom Out"
 
 #: src/components/library/PreviewDrawer.vue
 #: src/components/library/PreviewDrawer.vue
-#: src/components/map/MapCanvas.vue
-#: src/components/map/MapCanvas.vue
+#: src/components/map/MapHeader.vue
+#: src/components/map/MapHeader.vue
 msgid "放大"
 msgstr "Zoom In"
 
@@ -1666,31 +1668,29 @@ msgstr "View {0} resources"
 msgid "查看 {0} 项共同资源"
 msgstr "View {0} shared resources"
 
-#. 0: `${(unconnectedCount)}`
-#: src/components/map/MapCanvas.vue
-msgid "未标记资源 {0}"
-msgstr "Untagged {0}"
+#~ msgid "未标记资源 {0}"
+#~ msgstr "Untagged {0}"
 
-#: src/components/map/MapCanvas.vue
-#: src/components/map/MapCanvas.vue
+#: src/components/map/MapHeader.vue
+#: src/components/map/MapHeader.vue
 msgid "隐藏孤立标签"
 msgstr "Hide isolated tags"
 
 #. 0: `${(isolatedCount)}`
-#: src/components/map/MapCanvas.vue
+#: src/components/map/MapHeader.vue
 msgid "显示 {0} 个孤立标签"
 msgstr "Show {0} isolated tags"
 
-#: src/components/map/MapCanvas.vue
+#: src/components/map/MapHeader.vue
 msgid "显示孤立标签"
 msgstr "Show isolated tags"
 
-#: src/components/map/MapCanvas.vue
+#: src/components/map/MapHeader.vue
 msgid "画布视图控制"
 msgstr "Canvas view controls"
 
-#: src/components/map/MapCanvas.vue
-#: src/components/map/MapCanvas.vue
+#: src/components/map/MapHeader.vue
+#: src/components/map/MapHeader.vue
 msgid "适应画布"
 msgstr "Fit to view"
 
@@ -1726,9 +1726,11 @@ msgstr "No matching tags found"
 
 #: src/components/map/MapHeader.vue
 #: src/components/map/MapHeader.vue
+#: src/components/map/MapHeader.vue
 msgid "搜索标签"
 msgstr "Search tags"
 
+#: src/components/map/MapResourceDrawer.vue
 #: src/components/map/MapResourceDrawer.vue
 msgid "未标记资源"
 msgstr "Untagged resources"
@@ -1801,24 +1803,22 @@ msgstr "Location copied"
 msgid "正在构建关系图谱…"
 msgstr "Building map…"
 
-#: src/pages/map/index.vue
-msgid "还没有标签关联"
-msgstr "No tag connections yet"
+#~ msgid "还没有标签关联"
+#~ msgstr "No tag connections yet"
 
 #: src/pages/map/index.vue
 msgid "关系图谱还是空的"
 msgstr "Your map is empty"
 
-#: src/pages/map/index.vue
-msgid "为资源添加标签后，主题脉络会自动在此呈现。"
-msgstr "Add tags to your resources and their topic network will appear here automatically."
+#~ msgid "为资源添加标签后，主题脉络会自动在此呈现。"
+#~ msgstr "Add tags to your resources and their topic network will appear here automatically."
 
 #: src/pages/map/index.vue
 msgid "先在资料库中导入资源并打上标签，关系图谱会自动为您编织主题网络。"
 msgstr "Import and tag resources in your Library to weave your topic network here."
 
-#. 0: `${(unconnectedCount)}`
-#: src/pages/map/index.vue
+#. 0: `${(props.unconnectedCount)}`
+#: src/components/map/MapCanvas.vue
 msgid "查看 {0} 项未标记资源"
 msgstr "View {0} untagged resources"
 
@@ -1981,6 +1981,23 @@ msgstr "Open in system default app"
 msgid "更多操作"
 msgstr "More actions"
 
-#: src/components/map/MapCanvas.vue
-msgid "关系图谱画布，可用方向键平移、加减键缩放、0 键适应画布"
-msgstr "Relation map canvas; use arrow keys to pan, plus/minus to zoom, and 0 to fit"
+#~ msgid "关系图谱画布，可用方向键平移、加减键缩放、0 键适应画布"
+#~ msgstr "Relation map canvas; use arrow keys to pan, plus/minus to zoom, and 0 to fit"
+
+#. 0: i + 1
+#: src/components/map/engine/untaggedLayout.ts
+msgid "未标记资源 #{0}"
+msgstr ""
+
+#. 0: `${(res.skipped_missing_count)}`
+#: src/components/SyncFoldersSettings.vue
+msgid "已跳过 {0} 项不存在或无法读取的路径"
+msgstr ""
+
+#: src/components/map/MapResourceDrawer.vue
+msgid "共同资源"
+msgstr ""
+
+#: src/components/map/MapResourceDrawer.vue
+msgid "关联资源"
+msgstr ""

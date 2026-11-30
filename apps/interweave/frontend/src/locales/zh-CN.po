@@ -715,8 +715,10 @@ msgstr "移除"
 #. 0: `${(total)}`
 #. 0: `${(total)}`
 #. 0: `${(total)}`
+#. 0: `${(total)}`
 #: src/components/library/AddDialog.vue
 #: src/components/library/RestoreDialog.vue
+#: src/components/map/MapResourceDrawer.vue
 #: src/components/map/MapResourceDrawer.vue
 #: src/components/map/MapResourceDrawer.vue
 #: src/components/map/MapResourceDrawer.vue
@@ -804,7 +806,6 @@ msgstr "重命名"
 #: src/components/library/AddDialog.vue
 #: src/components/library/AddDialog.vue
 #: src/components/library/DetailDrawer.vue
-#: src/pages/map/index.vue
 msgid "编辑标签"
 msgstr "编辑标签"
 
@@ -888,6 +889,7 @@ msgstr "跳过"
 #: src/components/library/ResourceList.vue
 #: src/components/library/Toolbar.vue
 #: src/components/library/Toolbar.vue
+#: src/pages/map/index.vue
 msgid "标签"
 msgstr "标签"
 
@@ -1046,15 +1048,15 @@ msgstr "缩放图像"
 
 #: src/components/library/PreviewDrawer.vue
 #: src/components/library/PreviewDrawer.vue
-#: src/components/map/MapCanvas.vue
-#: src/components/map/MapCanvas.vue
+#: src/components/map/MapHeader.vue
+#: src/components/map/MapHeader.vue
 msgid "缩小"
 msgstr "缩小"
 
 #: src/components/library/PreviewDrawer.vue
 #: src/components/library/PreviewDrawer.vue
-#: src/components/map/MapCanvas.vue
-#: src/components/map/MapCanvas.vue
+#: src/components/map/MapHeader.vue
+#: src/components/map/MapHeader.vue
 msgid "放大"
 msgstr "放大"
 
@@ -1666,31 +1668,29 @@ msgstr "查看 {0} 项资源"
 msgid "查看 {0} 项共同资源"
 msgstr "查看 {0} 项共同资源"
 
-#. 0: `${(unconnectedCount)}`
-#: src/components/map/MapCanvas.vue
-msgid "未标记资源 {0}"
-msgstr "未标记资源 {0}"
+#~ msgid "未标记资源 {0}"
+#~ msgstr "未标记资源 {0}"
 
-#: src/components/map/MapCanvas.vue
-#: src/components/map/MapCanvas.vue
+#: src/components/map/MapHeader.vue
+#: src/components/map/MapHeader.vue
 msgid "隐藏孤立标签"
 msgstr "隐藏孤立标签"
 
 #. 0: `${(isolatedCount)}`
-#: src/components/map/MapCanvas.vue
+#: src/components/map/MapHeader.vue
 msgid "显示 {0} 个孤立标签"
 msgstr "显示 {0} 个孤立标签"
 
-#: src/components/map/MapCanvas.vue
+#: src/components/map/MapHeader.vue
 msgid "显示孤立标签"
 msgstr "显示孤立标签"
 
-#: src/components/map/MapCanvas.vue
+#: src/components/map/MapHeader.vue
 msgid "画布视图控制"
 msgstr "画布视图控制"
 
-#: src/components/map/MapCanvas.vue
-#: src/components/map/MapCanvas.vue
+#: src/components/map/MapHeader.vue
+#: src/components/map/MapHeader.vue
 msgid "适应画布"
 msgstr "适应画布"
 
@@ -1726,9 +1726,11 @@ msgstr "未找到匹配的标签"
 
 #: src/components/map/MapHeader.vue
 #: src/components/map/MapHeader.vue
+#: src/components/map/MapHeader.vue
 msgid "搜索标签"
 msgstr "搜索标签"
 
+#: src/components/map/MapResourceDrawer.vue
 #: src/components/map/MapResourceDrawer.vue
 msgid "未标记资源"
 msgstr "未标记资源"
@@ -1801,24 +1803,22 @@ msgstr "已复制位置"
 msgid "正在构建关系图谱…"
 msgstr "正在构建关系图谱…"
 
-#: src/pages/map/index.vue
-msgid "还没有标签关联"
-msgstr "还没有标签关联"
+#~ msgid "还没有标签关联"
+#~ msgstr "还没有标签关联"
 
 #: src/pages/map/index.vue
 msgid "关系图谱还是空的"
 msgstr "关系图谱还是空的"
 
-#: src/pages/map/index.vue
-msgid "为资源添加标签后，主题脉络会自动在此呈现。"
-msgstr "为资源添加标签后，主题脉络会自动在此呈现。"
+#~ msgid "为资源添加标签后，主题脉络会自动在此呈现。"
+#~ msgstr "为资源添加标签后，主题脉络会自动在此呈现。"
 
 #: src/pages/map/index.vue
 msgid "先在资料库中导入资源并打上标签，关系图谱会自动为您编织主题网络。"
 msgstr "先在资料库中导入资源并打上标签，关系图谱会自动为您编织主题网络。"
 
-#. 0: `${(unconnectedCount)}`
-#: src/pages/map/index.vue
+#. 0: `${(props.unconnectedCount)}`
+#: src/components/map/MapCanvas.vue
 msgid "查看 {0} 项未标记资源"
 msgstr "查看 {0} 项未标记资源"
 
@@ -1981,6 +1981,23 @@ msgstr "在系统默认应用中打开"
 msgid "更多操作"
 msgstr "更多操作"
 
-#: src/components/map/MapCanvas.vue
-msgid "关系图谱画布，可用方向键平移、加减键缩放、0 键适应画布"
-msgstr "关系图谱画布，可用方向键平移、加减键缩放、0 键适应画布"
+#~ msgid "关系图谱画布，可用方向键平移、加减键缩放、0 键适应画布"
+#~ msgstr "关系图谱画布，可用方向键平移、加减键缩放、0 键适应画布"
+
+#. 0: i + 1
+#: src/components/map/engine/untaggedLayout.ts
+msgid "未标记资源 #{0}"
+msgstr "未标记资源 #{0}"
+
+#. 0: `${(res.skipped_missing_count)}`
+#: src/components/SyncFoldersSettings.vue
+msgid "已跳过 {0} 项不存在或无法读取的路径"
+msgstr "已跳过 {0} 项不存在或无法读取的路径"
+
+#: src/components/map/MapResourceDrawer.vue
+msgid "共同资源"
+msgstr "共同资源"
+
+#: src/components/map/MapResourceDrawer.vue
+msgid "关联资源"
+msgstr "关联资源"

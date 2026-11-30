@@ -439,12 +439,18 @@ func TestAddSyncExclusionPathsBatchAndExactFileMatch(t *testing.T) {
 		filepath.Join(root, "dup.txt"),
 		filepath.Join(root, "ignored-dir"),
 		filepath.Join(outside, "external.txt"),
+		filepath.Join(root, "vanished.txt"),
 	})
 	if err != nil {
 		t.Fatalf("AddSyncExclusionPaths: %v", err)
 	}
-	if res.AddedCount != 2 || res.SkippedOutsideCount != 1 {
-		t.Fatalf("expected added=2 skipped=1, got added=%d skipped=%d", res.AddedCount, res.SkippedOutsideCount)
+	if res.AddedCount != 2 || res.SkippedOutsideCount != 1 || res.SkippedMissingCount != 1 {
+		t.Fatalf(
+			"expected added=2 skippedOutside=1 skippedMissing=1, got added=%d skippedOutside=%d skippedMissing=%d",
+			res.AddedCount,
+			res.SkippedOutsideCount,
+			res.SkippedMissingCount,
+		)
 	}
 
 	// 根目录 dup.txt（file）与 ignored-dir（dir）应已解绑为 manual=true；sub/dup.txt 不应被根目录同名文件误伤。

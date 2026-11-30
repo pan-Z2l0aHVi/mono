@@ -494,6 +494,11 @@ async function addExclusionPaths(folder: SyncFolderDTO, paths: string[]) {
         position: 'top-center'
       })
     }
+    if (res.skipped_missing_count > 0) {
+      toast.warning(`已跳过 ${res.skipped_missing_count} 项不存在或无法读取的路径`, {
+        position: 'top-center'
+      })
+    }
   } catch (err) {
     notifyError(err)
   } finally {

@@ -181,6 +181,7 @@ func (s *SyncService) AddSyncExclusionPaths(
 		Folder:              syncFolderViewToDTO(res.Folder),
 		AddedCount:          res.AddedCount,
 		SkippedOutsideCount: res.SkippedOutsideCount,
+		SkippedMissingCount: res.SkippedMissingCount,
 	}, nil
 }
 

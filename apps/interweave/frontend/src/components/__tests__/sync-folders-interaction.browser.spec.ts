@@ -60,7 +60,8 @@ function makeRuntime(folders: SyncFolderDTO[]): LibraryRuntime {
       addExclusionPaths: vi.fn<LibraryRuntime['sync']['addExclusionPaths']>(async () => ({
         folder: makeFolder(),
         added_count: 0,
-        skipped_outside_count: 0
+        skipped_outside_count: 0,
+        skipped_missing_count: 0
       })),
       removeExclusion: vi.fn<LibraryRuntime['sync']['removeExclusion']>(async () => makeFolder()),
       clearDeletedFileExclusions: vi.fn<LibraryRuntime['sync']['clearDeletedFileExclusions']>(async () => makeFolder()),

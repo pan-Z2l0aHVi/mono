@@ -19,6 +19,7 @@ export class AddSyncExclusionPathsResultDTO {
     "folder": SyncFolderDTO;
     "added_count": number;
     "skipped_outside_count": number;
+    "skipped_missing_count": number;
 
     /** Creates a new AddSyncExclusionPathsResultDTO instance. */
     constructor($$source: Partial<AddSyncExclusionPathsResultDTO> = {}) {
@@ -30,6 +31,9 @@ export class AddSyncExclusionPathsResultDTO {
         }
         if (!("skipped_outside_count" in $$source)) {
             this["skipped_outside_count"] = 0;
+        }
+        if (!("skipped_missing_count" in $$source)) {
+            this["skipped_missing_count"] = 0;
         }
 
         Object.assign(this, $$source);

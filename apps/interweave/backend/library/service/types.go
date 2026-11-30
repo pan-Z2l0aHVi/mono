@@ -227,6 +227,7 @@ type AddSyncExclusionPathsResultDTO struct {
 	Folder              SyncFolderDTO `json:"folder"`
 	AddedCount          int           `json:"added_count"`
 	SkippedOutsideCount int           `json:"skipped_outside_count"`
+	SkippedMissingCount int           `json:"skipped_missing_count"`
 }
 
 // AddSyncFolderInputDTO 描述新增同步文件夹的输入与前置排除规则。

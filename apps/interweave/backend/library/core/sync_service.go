@@ -571,14 +571,16 @@ type AddSyncExclusionPathsResult struct {
 	Folder              SyncFolderView
 	AddedCount          int
 	SkippedOutsideCount int
+	SkippedMissingCount int
 }
 
 // AddSyncExclusionPaths 批量把同步目录内的本地文件或子目录路径登记为手动排除项（自动判别 dir / file），
-// 同步目录外的路径计入 SkippedOutsideCount 跳过，并同事务解绑既有同步链接。
+// 同步目录外的路径计入 SkippedOutsideCount 跳过，无法读取的路径计入 SkippedMissingCount 跳过，并同事务解绑既有同步链接。
 func (s *Library) AddSyncExclusionPaths(ctx context.Context, folderID string, rawPaths []string) (AddSyncExclusionPathsResult, error) {
 	now := time.Now().UnixMilli()
 	var addedCount int
 	var skippedOutsideCount int
+	var skippedMissingCount int
 
 	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
 		folder, err := s.sync.GetFolder(ctx, tx, folderID)
@@ -610,6 +612,7 @@ func (s *Library) AddSyncExclusionPaths(ctx context.Context, folderID string, ra
 			}
 			info, statErr := os.Stat(trimmed)
 			if statErr != nil {
+				skippedMissingCount++
 				continue
 			}
 			kind := storage.SyncExclusionKindFile
@@ -659,6 +662,7 @@ func (s *Library) AddSyncExclusionPaths(ctx context.Context, folderID string, ra
 		Folder:              view,
 		AddedCount:          addedCount,
 		SkippedOutsideCount: skippedOutsideCount,
+		SkippedMissingCount: skippedMissingCount,
 	}, nil
 }
 
