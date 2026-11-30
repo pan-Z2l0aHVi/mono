@@ -2,4 +2,4 @@
 '@greypan/interweave': minor
 ---
 
-实现关系图谱页（Map）：新增后端并发确定性力导向布局与原子分页查询接口，以及前端自建 2D Canvas 探索画布、会话内操作栈、叠层资源抽屉与路由离开守卫。
+Implement the relationship map page with Go concurrent deterministic force-directed layout, paginated atomic map queries, a custom 2D Canvas exploration engine, session action stack with undo/redo, stacked resource drawers, and a route-leave guard.
