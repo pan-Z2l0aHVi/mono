@@ -3,14 +3,20 @@ package service
 // cspell:ignore xfconf busctl qdbus gsettings
 
 import (
+	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
+	"hash/crc32"
+	"image"
+	"image/png"
 	"io"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 type fakeCommandRunner struct {
@@ -216,7 +222,7 @@ func TestSetWallpaperGuardsAndCaching(t *testing.T) {
 		var applied []string
 		fetcher := StreamFetcher(func(context.Context, string) (io.ReadCloser, error) {
 			fetchCalls++
-			return io.NopCloser(strings.NewReader("fake image bytes")), nil
+			return io.NopCloser(bytes.NewReader(tinyPNGBytes(t))), nil
 		})
 		service := NewOSService(
 			WithStreamFetcher(fetcher),
@@ -325,4 +331,137 @@ func TestLinuxWallpaperApplierCancelsAlternativeAndFailsPartialXfce(t *testing.T
 			t.Fatalf("expected wrapped gsettings error, got %v", err)
 		}
 	})
+}
+
+func tinyPNGBytes(t *testing.T) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	img := image.NewRGBA(image.Rect(0, 0, 1, 1))
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatalf("encode png: %v", err)
+	}
+	return buf.Bytes()
+}
+
+func TestSetWallpaper_RejectsInvalidImageAndEvictsLRU(t *testing.T) {
+	t.Run("rejects non-image payload", func(t *testing.T) {
+		dir := t.TempDir()
+		svc := NewOSService(
+			WithStreamFetcher(func(context.Context, string) (io.ReadCloser, error) {
+				return io.NopCloser(strings.NewReader("not an image")), nil
+			}),
+			WithWallpaperCacheDir(dir),
+			withWallpaperApplier(func(context.Context, string) error {
+				t.Fatalf("applier must not run for invalid image")
+				return nil
+			}),
+		)
+		if err := svc.SetWallpaper(context.Background(), "https://example.com/bad.png", true); !errors.Is(err, ErrWallpaperInvalidImage) {
+			t.Fatalf("expected ErrWallpaperInvalidImage, got %v", err)
+		}
+	})
+
+	t.Run("evictWallpaperCacheLRU removes oldest files while keeping newest", func(t *testing.T) {
+		dir := t.TempDir()
+		oldPath := filepath.Join(dir, "old.png")
+		midPath := filepath.Join(dir, "mid.png")
+		newPath := filepath.Join(dir, "new.png")
+		payload := bytes.Repeat([]byte("a"), 100)
+		_ = os.WriteFile(oldPath, payload, 0o644)
+		_ = os.WriteFile(midPath, payload, 0o644)
+		_ = os.WriteFile(newPath, payload, 0o644)
+		now := time.Now()
+		_ = os.Chtimes(oldPath, now.Add(-2*time.Hour), now.Add(-2*time.Hour))
+		_ = os.Chtimes(midPath, now.Add(-1*time.Hour), now.Add(-1*time.Hour))
+		_ = os.Chtimes(newPath, now, now)
+
+		evictWallpaperCacheLRU(dir, 200, map[string]int{"new.png": 1})
+
+		if _, err := os.Stat(oldPath); !os.IsNotExist(err) {
+			t.Fatalf("expected oldest cache file evicted")
+		}
+		if _, err := os.Stat(midPath); err != nil {
+			t.Fatalf("expected mid cache file retained: %v", err)
+		}
+		if _, err := os.Stat(newPath); err != nil {
+			t.Fatalf("expected newest cache file retained: %v", err)
+		}
+	})
+}
+
+func TestSetWallpaper_PixelBombSizeCapAndCorruptCache(t *testing.T) {
+	t.Run("rejects pixel-bomb PNG header", func(t *testing.T) {
+		// Minimal PNG signature + image header chunk declaring 20000x20000 dimensions (exceeds 16384 / 100MP)
+		chunk := []byte{
+			'I', 'H', 'D', 'R',
+			0x00, 0x00, 0x4e, 0x20, // width = 20000
+			0x00, 0x00, 0x4e, 0x20, // height = 20000
+			0x08, 0x02, 0x00, 0x00, 0x00,
+		}
+		crc := make([]byte, 4)
+		binary.BigEndian.PutUint32(crc, crc32.ChecksumIEEE(chunk))
+		header := append([]byte{0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d}, chunk...)
+		header = append(header, crc...)
+		path := filepath.Join(t.TempDir(), "bomb.png")
+		_ = os.WriteFile(path, header, 0o644)
+		svc := NewOSService(withWallpaperApplier(func(context.Context, string) error {
+			t.Fatalf("applier must not run for pixel bomb")
+			return nil
+		}))
+		if err := svc.SetWallpaper(context.Background(), path, false); !errors.Is(err, ErrWallpaperPixelLimit) {
+			t.Fatalf("expected ErrWallpaperPixelLimit, got %v", err)
+		}
+	})
+
+	t.Run("rejects remote stream exceeding 32 MiB", func(t *testing.T) {
+		dir := t.TempDir()
+		svc := NewOSService(
+			WithStreamFetcher(func(context.Context, string) (io.ReadCloser, error) {
+				return io.NopCloser(io.LimitReader(zeroReader{}, maxWallpaperBytes+10)), nil
+			}),
+			WithWallpaperCacheDir(dir),
+			withWallpaperApplier(func(context.Context, string) error {
+				t.Fatalf("applier must not run for oversized stream")
+				return nil
+			}),
+		)
+		if err := svc.SetWallpaper(context.Background(), "https://example.com/huge.png", true); !errors.Is(err, ErrWallpaperTooLarge) {
+			t.Fatalf("expected ErrWallpaperTooLarge, got %v", err)
+		}
+	})
+
+	t.Run("corrupted cached file is evicted and re-downloaded", func(t *testing.T) {
+		dir := t.TempDir()
+		targetURL := "https://example.com/evil.exe"
+		cacheName := wallpaperCacheName(targetURL)
+		if filepath.Ext(cacheName) != ".png" {
+			t.Fatalf("expected unsafe .exe extension sanitized to .png, got %q", cacheName)
+		}
+		_ = os.WriteFile(filepath.Join(dir, cacheName), []byte("corrupted"), 0o644)
+
+		fetched := 0
+		svc := NewOSService(
+			WithStreamFetcher(func(context.Context, string) (io.ReadCloser, error) {
+				fetched++
+				return io.NopCloser(bytes.NewReader(tinyPNGBytes(t))), nil
+			}),
+			WithWallpaperCacheDir(dir),
+			withWallpaperApplier(func(context.Context, string) error { return nil }),
+		)
+		if err := svc.SetWallpaper(context.Background(), targetURL, true); err != nil {
+			t.Fatalf("SetWallpaper should recover corrupted cache: %v", err)
+		}
+		if fetched != 1 {
+			t.Fatalf("expected corrupted cache to trigger 1 re-download, got %d", fetched)
+		}
+	})
+}
+
+type zeroReader struct{}
+
+func (zeroReader) Read(p []byte) (int, error) {
+	for i := range p {
+		p[i] = 0
+	}
+	return len(p), nil
 }

@@ -282,26 +282,6 @@ func registerLibraryReadTools(srv *mcpSDK.Server, lib LibraryReader, logf func(f
 	})
 }
 
-func registerSettingsReadTools(srv *mcpSDK.Server, readSettings SettingsReader) {
-	if readSettings == nil {
-		return
-	}
-	mcpSDK.AddTool(srv, &mcpSDK.Tool{
-		Name:        "settings_get",
-		Description: "Get non-sensitive UI preference settings of the running Interweave application (locale, appearance, accent, reducedMotion, zoom).",
-		Annotations: readOnlyAnnotations("Get UI Settings"),
-	}, func(_ context.Context, _ *mcpSDK.CallToolRequest, _ SettingsGetInput) (*mcpSDK.CallToolResult, SettingsSnapshot, error) {
-		snap := readSettings()
-		return nil, SettingsSnapshot{
-			Locale:        snap.Locale,
-			Appearance:    snap.Appearance,
-			Accent:        snap.Accent,
-			ReducedMotion: snap.ReducedMotion,
-			Zoom:          snap.Zoom,
-		}, nil
-	})
-}
-
 func toResourceSummaryDTO(view core.ResourceView) ResourceSummaryDTO {
 	tags := make([]string, len(view.Tags))
 	for i, t := range view.Tags {

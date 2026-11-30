@@ -92,7 +92,7 @@ Interweave 是本地优先的桌面资源库应用（Wails v3.1.0 + Go 1.26）�
 - **无状态模式下的权限边界**：因 `Stateless: true` 不推送 `tools/list_changed`，二期权限开关（如只读/可写模式）必须在 Tool handler 执行期做服务端强校验拒绝（返回 `permission_denied`），不得依赖隐藏 Tool 作为安全边界；开放写库或 OS 能力时同步重新评估引入 Bearer Token 鉴权。
 - **`stdio` 桥接**：首版不在 `main()` 留空分支；未来若确有纯 `stdio` 客户端需求，结合 Windows `-H windowsgui` 无标准流句柄与单实例锁约束，按需评估独立轻量 HTTP 代理二进制或绕开单实例锁的前置子命令。
 
-### 6. 全能力迭代演进（PR1 已落地 + PR2 规划，2026-11-30 修订）
+### 6. 全能力迭代演进（PR1 + PR2 已落地，2026-11-30 修订）
 
 为让本机 Agent 能够完整、安全地操作 Interweave 除「找回资源」、系统剪贴板与纯 GUI 内部管道外的全部核心能力，在保持 **0 Token + 单一 `mcpEnabled` 总开关** 与 **ADR-0008 零 Wails 依赖** 硬约束下，补齐以下架构与工具面约定：
 
@@ -103,7 +103,7 @@ Interweave 是本地优先的桌面资源库应用（Wails v3.1.0 + Go 1.26）�
     - 标签与图谱（4）：`library_list_tags`、`library_suggest_tags`、`library_get_global_map`、`library_get_local_map`。
     - 同步文件夹（10，全部经零 Wails `library.SyncCoordinator` 调用）：`sync_list_folders`、`sync_prescan_folder`、`sync_add_folder`、`sync_set_folder_enabled`、`sync_retry_folder`、`sync_remove_folder`（`removeUnedited` 默认 `false`）、`sync_add_exclusion`、`sync_remove_exclusion`、`sync_clear_deleted_file_exclusions`、`sync_confirm_folder_mass_delete`（强制校验 `recoveryGeneration`）。
     - 设置只读（1）：`settings_get`。
-  - **PR2 规划（+5 Tool，扩展 `settings_get` 至 6 项）**：`settings_update`（前置拦截 `mcpEnabled`/`mcpPort` 返回 `constraint_violation`，保序广播全 6 项）、`os_open_resource`、`os_reveal_resource`、`os_set_wallpaper`、`os_get_default_app`（严格按库内 `resourceId` + 可选 `sourceId` 解析，两段式路径校验 + 被动安全扩展名白名单）。
+  - **PR2 已落地（+5 Tool，扩展 `settings_get` 至 6 项，总计 32 个 Tool）**：`settings_update`（前置拦截 `mcpEnabled`/`mcpPort` 返回 `constraint_violation`，保序广播全 6 项）、`os_open_resource`、`os_reveal_resource`、`os_set_wallpaper`、`os_get_default_app`（严格按库内 `resourceId` + 可选 `sourceId` 解析，两段式路径校验 + 被动安全扩展名白名单）。
 - **四阶段写管线与实时同步**：锁外 I/O（MCP URL 探测走 8s 共享 SSRF 安全 `remote.NewSSRFSafeFetcher`，`Proxy: nil`，`DialContext` 经 `netip.Addr.Unmap()` 拦截环回/私网/链路本地/未指定/CGNAT/NAT64/6to4/Teredo/保留段并直连已校验字面量 IP）→ `writeMu` 事务与二次校验（去重冲突返回 `conflict` + `existingResourceId`，刷新漂移返回 `conflict`）→ `tx.Commit()` + `resyncIndex()` → 释放 `writeMu` 后非阻塞发射 `library:changed`（`scope` + `resource_ids` + `origin`），前端 `createLibraryChangeConsumer` 忽略 `origin === "gui"` 并对外部变更做防抖并集合并刷新。
 - **同步目录防护与无死锁顺序**：`core.Library` 通过 `SetInternalProtectedDirs` 对应用内部数据/数据库/缩略图/壁纸缓存目录实施双向包含拒绝；`SyncCoordinator` 与 `SyncService` 在停用/移除同步目录前先停止并排空对应 `syncwatch` worker 再落库。
 - **分级并发与独立生命周期排空**：在非阻塞全局信号量 `sem`（`[2,4]`）内叠加非阻塞重型子信号量 `heavySem`（`min(2, maxConcurrent-1)`）覆盖批量创建、目录预扫与来源刷新；长耗时 Tool 超时 30s，HTTP `WriteTimeout` 放宽至 35s；每个监听实例持有独立 `inFlightGate`（`closing` 门控 + `WaitGroup`）与 `BaseContext`，停机先置 `closing` 拒收新进入、再取消 `BaseContext` 并 `Shutdown(300ms)`/`Close()` 立即释放端口，`Close()` 统一等待全部未排空实例最多 3s。

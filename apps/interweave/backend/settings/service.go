@@ -2,11 +2,16 @@ package settings
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log"
 	"sync"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/i18n"
 )
+
+// ErrInvalidSetting 表示严格校验写入接口收到不在白名单内的设置值。
+var ErrInvalidSetting = errors.New("invalid setting value")
 
 // SettingsChangedEventName 是设置变更的推送事件。载荷是变更后的全量快照：
 // 前端 store 只做覆盖，不自行合并，也不持有真值。
@@ -59,6 +64,9 @@ type ChangeListener func(Settings)
 // 它是 settings 模块里唯一注册为 Wails Service 的类型。
 type Service struct {
 	mu             sync.Mutex
+	broadcastMu    sync.Mutex
+	seq            uint64
+	broadcastSeq   uint64
 	settings       Settings
 	resolvedLocale i18n.Locale
 	pending        []string
@@ -232,22 +240,29 @@ func (s *Service) update(apply func(Settings) Settings) (Snapshot, error) {
 		return snapshot, nil
 	}
 
+	s.seq++
+	mySeq := s.seq
 	snapshot := s.snapshotLocked(false)
 	listeners := make([]ChangeListener, 0, len(s.listeners))
 	for _, listener := range s.listeners {
 		listeners = append(listeners, listener)
 	}
 	emit := s.emit
-	// 监听器与事件出口必须在锁外调用：它们会回读设置（如托盘同步读 MinimizeToTrayOnCloseEnabled），
-	// 持锁调用就是自死锁。状态此时已提交，回读到的必然是这一次的新值。
+	// 监听器与事件出口必须在 s.mu 锁外调用防自死锁；通过独立 broadcastMu + 单调序号保序广播，
+	// 避免 GUI 与 MCP 并发修改设置时旧快照后发覆盖新快照。
 	s.mu.Unlock()
 
-	for _, listener := range listeners {
-		listener(normalized)
+	s.broadcastMu.Lock()
+	if mySeq >= s.broadcastSeq {
+		s.broadcastSeq = mySeq
+		for _, listener := range listeners {
+			listener(normalized)
+		}
+		if emit != nil {
+			emit(snapshot)
+		}
 	}
-	if emit != nil {
-		emit(snapshot)
-	}
+	s.broadcastMu.Unlock()
 	return snapshot, nil
 }
 
@@ -332,4 +347,27 @@ func (s *Service) snapshotLocked(consumeWarnings bool) Snapshot {
 		Locales:               []Locale{LocaleSystem, LocaleZhCN, LocaleEn},
 		ZoomPresets:           ZoomPresetsForLocale(resolved),
 	}
+}
+
+// UpdateSettingsStrict 对非 nil 字段执行严格白名单校验（不静默回退），校验通过后复用 UpdateSettings 落盘与保序广播。
+// 供 MCP settings_update 等需要显式报错而非静默规范化的后端调用方使用。
+//
+//wails:ignore
+func (s *Service) UpdateSettingsStrict(ctx context.Context, patch SettingsPatch) (Snapshot, error) {
+	if patch.Locale != nil && !isLocale(*patch.Locale) {
+		return Snapshot{}, fmt.Errorf("%w: unsupported locale %q", ErrInvalidSetting, *patch.Locale)
+	}
+	if patch.Appearance != nil && !isAppearance(*patch.Appearance) {
+		return Snapshot{}, fmt.Errorf("%w: unsupported appearance %q", ErrInvalidSetting, *patch.Appearance)
+	}
+	if patch.Accent != nil && !isAccentPreset(*patch.Accent) {
+		return Snapshot{}, fmt.Errorf("%w: unsupported accent %q", ErrInvalidSetting, *patch.Accent)
+	}
+	if patch.Zoom != nil && !isZoomPreset(*patch.Zoom) {
+		return Snapshot{}, fmt.Errorf("%w: unsupported zoom %d", ErrInvalidSetting, *patch.Zoom)
+	}
+	if patch.MCPPort != nil && !IsValidMCPPort(*patch.MCPPort) {
+		return Snapshot{}, fmt.Errorf("%w: invalid mcpPort %d", ErrInvalidSetting, *patch.MCPPort)
+	}
+	return s.UpdateSettings(ctx, patch)
 }

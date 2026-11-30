@@ -28,15 +28,37 @@ type Status struct {
 // SettingsSnapshot 是 settings_get 的非敏感 UI 偏好白名单投影。
 // 通过 main.go 窄闭包注入，彻底隔绝 backend/mcp 对 backend/settings 的包依赖。
 type SettingsSnapshot struct {
-	Locale        string `json:"locale" jsonschema:"User locale preference (system, zh-CN, or en)"`
-	Appearance    string `json:"appearance" jsonschema:"Theme appearance (system, light, or dark)"`
-	Accent        string `json:"accent" jsonschema:"UI accent color hex value"`
-	ReducedMotion bool   `json:"reducedMotion" jsonschema:"Whether reduced motion is enabled"`
-	Zoom          int    `json:"zoom" jsonschema:"UI zoom percentage"`
+	Locale                string `json:"locale" jsonschema:"User locale preference (system, zh-CN, or en)"`
+	Appearance            string `json:"appearance" jsonschema:"Theme appearance (system, light, or dark)"`
+	Accent                string `json:"accent" jsonschema:"UI accent color hex value"`
+	ReducedMotion         bool   `json:"reducedMotion" jsonschema:"Whether reduced motion is enabled"`
+	MinimizeToTrayOnClose bool   `json:"minimizeToTrayOnClose" jsonschema:"Whether closing the window minimizes to system tray"`
+	Zoom                  int    `json:"zoom" jsonschema:"UI zoom percentage"`
+}
+
+// SettingsPatchInput 为 settings_update 的白名单写入补丁（仅非 nil 字段参与更新）。
+type SettingsPatchInput struct {
+	Locale                *string `json:"locale,omitempty"`
+	Appearance            *string `json:"appearance,omitempty"`
+	Accent                *string `json:"accent,omitempty"`
+	ReducedMotion         *bool   `json:"reducedMotion,omitempty"`
+	MinimizeToTrayOnClose *bool   `json:"minimizeToTrayOnClose,omitempty"`
+	Zoom                  *int    `json:"zoom,omitempty"`
 }
 
 // SettingsReader 由组合根注入，仅读取非敏感 UI 偏好。
 type SettingsReader func() SettingsSnapshot
+
+// SettingsUpdater 由组合根注入，严格校验并原子写入非敏感 UI 偏好，同时触发保序事件广播。
+type SettingsUpdater func(ctx context.Context, patch SettingsPatchInput) (SettingsSnapshot, error)
+
+// OSExecutor 收口受控 OS 动作的窄接口（零 Wails 依赖），由 main.go 包装 native/service 注入。
+type OSExecutor interface {
+	OpenExternal(ctx context.Context, target string) error
+	ShowInFileManager(ctx context.Context, filePath string) error
+	SetWallpaper(ctx context.Context, location string, isRemote bool) error
+	DefaultOpenWith(ctx context.Context, target string) (string, error)
+}
 
 // LibraryReader 收口只读 Tool 所需的最小领域接口；*core.Library 直接满足此接口。
 type LibraryReader interface {
@@ -428,4 +450,24 @@ type SyncConfirmFolderMassDeleteOutput struct {
 	UpdatedCount int    `json:"updatedCount"`
 	RemovedCount int    `json:"removedCount"`
 	TrippedState string `json:"trippedState,omitempty"`
+}
+
+// --- PR2 OS Tool Input / Output DTOs ---
+
+type OSResourceInput struct {
+	ResourceID string `json:"resourceId" jsonschema:"Target resource ID in the Interweave library"`
+	SourceID   string `json:"sourceId,omitempty" jsonschema:"Optional source ID on the resource; defaults to preferred source"`
+}
+
+type OSActionOutput struct {
+	ResourceID string `json:"resourceId"`
+	SourceID   string `json:"sourceId"`
+	SourceType string `json:"sourceType"`
+	Location   string `json:"location"`
+}
+
+type OSDefaultAppOutput struct {
+	AppName    string `json:"appName"`
+	SourceType string `json:"sourceType"`
+	Location   string `json:"location"`
 }
