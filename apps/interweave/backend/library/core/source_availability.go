@@ -62,22 +62,113 @@ type SourceLocationRef struct {
 	Location string
 }
 
-// ListFileSourceLocations 返回库内全部文件 Source 的位置，供监听集合全量重建。
+// ListFileSourceLocations 返回不由活跃同步目录非 dir 排除范围接管的文件 Source 位置，供 watch.Watcher 全量重建监听集合。
 func (s *Library) ListFileSourceLocations(ctx context.Context) ([]string, error) {
-	return s.sources.ListFileSourceLocations(ctx, s.db.SqlDB())
-}
-
-// FileSourceIDsByLocations 按位置反查文件 Source，把内核事件路径解析为受影响入口。
-func (s *Library) FileSourceIDsByLocations(ctx context.Context, locations []string) ([]SourceLocationRef, error) {
-	models, err := s.sources.ListFileSourcesByLocations(ctx, s.db.SqlDB(), locations)
+	var filtered []string
+	err := s.db.WithReadTx(ctx, func(tx *sql.Tx) error {
+		locs, err := s.sources.ListFileSourceLocations(ctx, tx)
+		if err != nil || len(locs) == 0 {
+			filtered = locs
+			return err
+		}
+		folders, err := s.sync.ListFolders(ctx, tx)
+		if err != nil {
+			return err
+		}
+		activeFolders := make([]storage.SyncFolderModel, 0, len(folders))
+		for _, f := range folders {
+			if isSyncFolderActive(f.Enabled, f.Status) {
+				activeFolders = append(activeFolders, f)
+			}
+		}
+		if len(activeFolders) == 0 {
+			filtered = locs
+			return nil
+		}
+		allExcl, err := s.sync.ListAllExclusions(ctx, tx)
+		if err != nil {
+			return err
+		}
+		dirExclByFolder := make(map[string][]storage.SyncExclusionModel)
+		for _, e := range allExcl {
+			if e.Kind == storage.SyncExclusionKindDir {
+				dirExclByFolder[e.FolderID] = append(dirExclByFolder[e.FolderID], e)
+			}
+		}
+		out := make([]string, 0, len(locs))
+		for _, loc := range locs {
+			owned := false
+			for _, f := range activeFolders {
+				if isLocationInSyncScope(loc, f.RootPath, dirExclByFolder[f.ID]) {
+					owned = true
+					break
+				}
+			}
+			if !owned {
+				out = append(out, loc)
+			}
+		}
+		filtered = out
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	refs := make([]SourceLocationRef, 0, len(models))
-	for _, model := range models {
-		refs = append(refs, SourceLocationRef{ID: model.ID, Location: model.Location})
+	return filtered, nil
+}
+
+// FileSourceIDsByLocations 按位置反查不由活跃同步目录接管的文件 Source，把内核事件路径解析为受影响入口。
+func (s *Library) FileSourceIDsByLocations(ctx context.Context, locations []string) ([]SourceLocationRef, error) {
+	var filtered []SourceLocationRef
+	err := s.db.WithReadTx(ctx, func(tx *sql.Tx) error {
+		models, err := s.sources.ListFileSourcesByLocations(ctx, tx, locations)
+		if err != nil || len(models) == 0 {
+			return err
+		}
+		sourceIDs := make([]string, 0, len(models))
+		for _, model := range models {
+			sourceIDs = append(sourceIDs, model.ID)
+		}
+		sourceIDs = dedupStrings(sourceIDs)
+		ownerships, err := s.sync.ListSourceSyncOwnership(ctx, tx, sourceIDs)
+		if err != nil {
+			return err
+		}
+		ownerBySource := make(map[string]storage.SourceSyncOwnership, len(ownerships))
+		for _, o := range ownerships {
+			if isSyncFolderActive(o.Enabled, o.Status) {
+				ownerBySource[o.SourceID] = o
+			}
+		}
+		var dirExclByFolder map[string][]storage.SyncExclusionModel
+		if len(ownerBySource) > 0 {
+			allExcl, err := s.sync.ListAllExclusions(ctx, tx)
+			if err != nil {
+				return err
+			}
+			dirExclByFolder = make(map[string][]storage.SyncExclusionModel)
+			for _, e := range allExcl {
+				if e.Kind == storage.SyncExclusionKindDir {
+					dirExclByFolder[e.FolderID] = append(dirExclByFolder[e.FolderID], e)
+				}
+			}
+		}
+		refs := make([]SourceLocationRef, 0, len(models))
+		for _, model := range models {
+			if owner, ok := ownerBySource[model.ID]; ok {
+				if isLocationInSyncScope(model.Location, owner.RootPath, dirExclByFolder[owner.FolderID]) {
+					continue
+				}
+			}
+			refs = append(refs, SourceLocationRef{ID: model.ID, Location: model.Location})
+		}
+		filtered = refs
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
-	return refs, nil
+	return filtered, nil
 }
 
 // ApplyFileAvailability 是「目录监听」与「媒体请求 404 兜底」共用的唯一可用性写入口。

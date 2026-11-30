@@ -402,7 +402,7 @@ func (s *Library) DeleteResource(ctx context.Context, resourceID string, opts ..
 	// 外键 ON DELETE CASCADE 已连带删除该 Resource 的 Source，监听集合需要跟着收敛。
 	s.resyncIndex()
 	for _, folderID := range affectedFolders {
-		s.notifySyncFolderChanged(folderID)
+		s.emitSyncFolderChangedPostCommit(ctx, folderID)
 	}
 	s.notifyLibraryChanged(LibraryChangeEvent{
 		Scope:       LibraryChangeScopeAll,

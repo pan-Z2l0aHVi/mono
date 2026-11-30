@@ -406,6 +406,55 @@ func (SyncStore) ListSyncedResourceIDs(ctx context.Context, q Queryer, resourceI
 	return result, nil
 }
 
+// SourceSyncOwnership 描述单个 Source 关联的同步目录归属与状态，供可用性过滤与媒体 404 路由按需点查。
+type SourceSyncOwnership struct {
+	SourceID string
+	FolderID string
+	RootPath string
+	Enabled  bool
+	Status   SyncFolderStatus
+}
+
+// ListSourceSyncOwnership 按 sourceIDs 批量联表查询同步目录归属与状态。
+func (SyncStore) ListSourceSyncOwnership(ctx context.Context, q Queryer, sourceIDs []string) ([]SourceSyncOwnership, error) {
+	if len(sourceIDs) == 0 {
+		return nil, nil
+	}
+	out := make([]SourceSyncOwnership, 0, len(sourceIDs))
+	for _, chunk := range chunkValues(sourceIDs, locationQueryBatch) {
+		args := make([]any, len(chunk))
+		for i, id := range chunk {
+			args[i] = id
+		}
+		rows, err := q.QueryContext(ctx, `
+			SELECT l.source_id, l.folder_id, f.root_path, f.enabled, f.status
+			FROM sync_source_links l
+			JOIN sync_folders f ON f.id = l.folder_id
+			WHERE l.source_id IN (`+placeholders(len(chunk))+`)
+		`, args...)
+		if err != nil {
+			return nil, err
+		}
+		items, scanErr := collectRows(rows, func(sc rowScanner) (SourceSyncOwnership, error) {
+			var item SourceSyncOwnership
+			var enabledInt int
+			var status string
+			if err := sc.Scan(&item.SourceID, &item.FolderID, &item.RootPath, &enabledInt, &status); err != nil {
+				return SourceSyncOwnership{}, err
+			}
+			item.Enabled = enabledInt != 0
+			item.Status = SyncFolderStatus(status)
+			return item, nil
+		})
+		rows.Close()
+		if scanErr != nil {
+			return nil, scanErr
+		}
+		out = append(out, items...)
+	}
+	return out, nil
+}
+
 func scanSyncFolder(sc rowScanner) (SyncFolderModel, error) {
 	var m SyncFolderModel
 	var enabledInt int

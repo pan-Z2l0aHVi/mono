@@ -415,3 +415,204 @@ func TestSyncReviewRegressions(t *testing.T) {
 		t.Fatalf("expected no re-trip for already unavailable edited resources, got %s", recAgain.TrippedState)
 	}
 }
+
+func TestSyncOwnershipRoutingAndCircuitBreaker(t *testing.T) {
+	lib := newTestLibrary(t)
+	ctx := context.Background()
+
+	outsideRoot := t.TempDir()
+	outsideFile := filepath.Join(outsideRoot, "outside.png")
+	writeTestFile(t, outsideFile, "outside")
+	outsideRes, err := lib.CreateResource(ctx, CreateResourceInput{
+		Kind:     storage.SourceTypeFile,
+		Location: outsideFile,
+	})
+	if err != nil {
+		t.Fatalf("CreateResource outside: %v", err)
+	}
+	outsideSourceID := outsideRes.Sources[0].ID
+
+	syncRoot := t.TempDir()
+	syncedFile := filepath.Join(syncRoot, "synced.png")
+	excludedFile := filepath.Join(syncRoot, "ignored", "kept.png")
+	manualInSyncFile := filepath.Join(syncRoot, "manual-in-sync.png")
+	writeTestFile(t, syncedFile, "synced")
+	writeTestFile(t, excludedFile, "excluded")
+	writeTestFile(t, manualInSyncFile, "manual")
+
+	// 目录内手动导入的文件：不在 sync_source_links 中。
+	manualInSyncRes, err := lib.CreateResource(ctx, CreateResourceInput{
+		Kind:     storage.SourceTypeFile,
+		Location: manualInSyncFile,
+	})
+	if err != nil {
+		t.Fatalf("CreateResource manual in sync: %v", err)
+	}
+	manualInSyncSourceID := manualInSyncRes.Sources[0].ID
+
+	folder, err := lib.AddSyncFolder(ctx, AddSyncFolderInput{
+		RootPath: syncRoot,
+		Exclusions: []SyncExclusionInput{
+			{Kind: storage.SyncExclusionKindDir, Pattern: "ignored"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("AddSyncFolder: %v", err)
+	}
+	if _, err := lib.ReconcileSyncFolder(ctx, folder.ID, ReconcileOptions{IsInitialScan: true}); err != nil {
+		t.Fatalf("ReconcileSyncFolder: %v", err)
+	}
+
+	// 手动为 excluded 路径建一个普通资源，模拟 dir 排除放行监听的场景。
+	excludedRes, err := lib.CreateResource(ctx, CreateResourceInput{
+		Kind:     storage.SourceTypeFile,
+		Location: excludedFile,
+	})
+	if err != nil {
+		t.Fatalf("CreateResource excluded: %v", err)
+	}
+	excludedSourceID := excludedRes.Sources[0].ID
+
+	// 找到 synced.png 对应的 sourceID。
+	allRes, err := lib.ListResources(ctx)
+	if err != nil {
+		t.Fatalf("ListResources: %v", err)
+	}
+	var syncedSourceID string
+	for _, r := range allRes {
+		for _, s := range r.Sources {
+			if s.Location == syncedFile {
+				syncedSourceID = s.ID
+			}
+		}
+	}
+	if syncedSourceID == "" {
+		t.Fatalf("expected synced source for %s", syncedFile)
+	}
+
+	// 1. ListFileSourceLocations：活跃同步目录路径被剪枝；目录外手动与 dir 排除路径保留。
+	locs, err := lib.ListFileSourceLocations(ctx)
+	if err != nil {
+		t.Fatalf("ListFileSourceLocations: %v", err)
+	}
+	locSet := make(map[string]bool, len(locs))
+	for _, l := range locs {
+		locSet[l] = true
+	}
+	if !locSet[outsideFile] || !locSet[excludedFile] {
+		t.Fatalf("expected outside and dir-excluded files in ListFileSourceLocations, got %v", locs)
+	}
+	if locSet[syncedFile] || locSet[manualInSyncFile] {
+		t.Fatalf("expected active sync folder paths to be pruned from ListFileSourceLocations, got %v", locs)
+	}
+
+	// 2. FileSourceIDsByLocations：保留目录外手动、dir 排除以及目录内手动 Source；排除 synced Source。
+	refs, err := lib.FileSourceIDsByLocations(ctx, []string{outsideFile, syncedFile, excludedFile, manualInSyncFile})
+	if err != nil {
+		t.Fatalf("FileSourceIDsByLocations: %v", err)
+	}
+	refIDs := make(map[string]bool, len(refs))
+	for _, ref := range refs {
+		refIDs[ref.ID] = true
+	}
+	if !refIDs[outsideSourceID] || !refIDs[excludedSourceID] || !refIDs[manualInSyncSourceID] {
+		t.Fatalf("expected outside, excluded, and manual-in-sync sources retained, got %+v", refs)
+	}
+	if refIDs[syncedSourceID] {
+		t.Fatalf("expected active synced source %s to be filtered out", syncedSourceID)
+	}
+
+	// 3. ResolveMedia404Route：普通文件回落 gate，活跃同步文件通知 syncwatch。
+	if route, err := lib.ResolveMedia404Route(ctx, outsideSourceID); err != nil || route.Action != Media404FallbackGate {
+		t.Fatalf("expected Media404FallbackGate for outside source, got %+v err=%v", route, err)
+	}
+	if route, err := lib.ResolveMedia404Route(ctx, manualInSyncSourceID); err != nil || route.Action != Media404FallbackGate {
+		t.Fatalf("expected Media404FallbackGate for manual-in-sync source, got %+v err=%v", route, err)
+	}
+	if route, err := lib.ResolveMedia404Route(ctx, syncedSourceID); err != nil || route.Action != Media404NotifySync || route.FolderID != folder.ID {
+		t.Fatalf("expected Media404NotifySync(%s) for synced source, got %+v err=%v", folder.ID, route, err)
+	}
+
+	// 4. 新增 dir 排除覆盖 syncedFile 后：ResolveMedia404Route 与 FileSourceIDsByLocations 同步回落放行。
+	// 先切到熔断态验证抑制逻辑。
+	if err := lib.SetSyncFolderStatus(ctx, folder.ID, storage.SyncFolderStatusPausedRootMissing, "missing"); err != nil {
+		t.Fatalf("SetSyncFolderStatus paused_root_missing: %v", err)
+	}
+	if route, err := lib.ResolveMedia404Route(ctx, syncedSourceID); err != nil || route.Action != Media404SuppressCircuitOpen {
+		t.Fatalf("expected Media404SuppressCircuitOpen for paused_root_missing, got %+v err=%v", route, err)
+	}
+	if err := lib.SetSyncFolderStatus(ctx, folder.ID, storage.SyncFolderStatusPausedMassDelete, "mass delete"); err != nil {
+		t.Fatalf("SetSyncFolderStatus paused_mass_delete: %v", err)
+	}
+	if route, err := lib.ResolveMedia404Route(ctx, syncedSourceID); err != nil || route.Action != Media404SuppressCircuitOpen {
+		t.Fatalf("expected Media404SuppressCircuitOpen for paused_mass_delete, got %+v err=%v", route, err)
+	}
+	// 熔断态下 ListFileSourceLocations 与 FileSourceIDsByLocations 均放行。
+	locsPaused, err := lib.ListFileSourceLocations(ctx)
+	if err != nil {
+		t.Fatalf("ListFileSourceLocations paused: %v", err)
+	}
+	foundSyncedLoc := false
+	for _, l := range locsPaused {
+		if l == syncedFile {
+			foundSyncedLoc = true
+		}
+	}
+	if !foundSyncedLoc {
+		t.Fatalf("expected syncedFile released during circuit-open state, got %v", locsPaused)
+	}
+	refsPaused, err := lib.FileSourceIDsByLocations(ctx, []string{syncedFile})
+	if err != nil || len(refsPaused) != 1 || refsPaused[0].ID != syncedSourceID {
+		t.Fatalf("expected syncedSourceID released during circuit-open state, got %+v err=%v", refsPaused, err)
+	}
+
+	// 5. 禁用目录：ResolveMedia404Route 回落 Media404FallbackGate。
+	if err := lib.SetSyncFolderStatus(ctx, folder.ID, storage.SyncFolderStatusActive, ""); err != nil {
+		t.Fatalf("SetSyncFolderStatus active: %v", err)
+	}
+	if _, err := lib.SetSyncFolderEnabled(ctx, folder.ID, false); err != nil {
+		t.Fatalf("SetSyncFolderEnabled(false): %v", err)
+	}
+	if route, err := lib.ResolveMedia404Route(ctx, syncedSourceID); err != nil || route.Action != Media404FallbackGate {
+		t.Fatalf("expected Media404FallbackGate for disabled folder, got %+v err=%v", route, err)
+	}
+
+	// 6. 关闭 DB 后 ResolveMedia404Route 必须 fail-closed 返回错误。
+	_ = lib.db.Close()
+	if _, err := lib.ResolveMedia404Route(ctx, syncedSourceID); err == nil {
+		t.Fatal("expected error (fail-closed) when DB is closed")
+	}
+}
+
+func TestSyncFolderChangedEmittedViaSyncEventHandler(t *testing.T) {
+	lib := newTestLibrary(t)
+	ctx := context.Background()
+
+	syncRoot := t.TempDir()
+	f1 := filepath.Join(syncRoot, "one.txt")
+	writeTestFile(t, f1, "one")
+
+	folder, err := lib.AddSyncFolder(ctx, AddSyncFolderInput{RootPath: syncRoot})
+	if err != nil {
+		t.Fatalf("AddSyncFolder: %v", err)
+	}
+	if _, err := lib.ReconcileSyncFolder(ctx, folder.ID, ReconcileOptions{IsInitialScan: true}); err != nil {
+		t.Fatalf("ReconcileSyncFolder: %v", err)
+	}
+
+	var folderEvents []SyncFolderEvent
+	lib.SetSyncEventHandlers(nil, func(ev SyncFolderEvent) {
+		folderEvents = append(folderEvents, ev)
+	})
+
+	resources, err := lib.ListResources(ctx)
+	if err != nil || len(resources) != 1 {
+		t.Fatalf("ListResources: %v len=%d", err, len(resources))
+	}
+	if err := lib.DeleteResource(ctx, resources[0].Resource.ID); err != nil {
+		t.Fatalf("DeleteResource: %v", err)
+	}
+	if len(folderEvents) != 1 || folderEvents[0].Folder.ID != folder.ID || folderEvents[0].Syncing {
+		t.Fatalf("expected 1 non-syncing SyncFolderEvent for %s, got %+v", folder.ID, folderEvents)
+	}
+}

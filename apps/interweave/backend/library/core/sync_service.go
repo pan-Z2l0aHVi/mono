@@ -148,6 +148,9 @@ func (s *Library) emitSyncBatch(ev SyncBatchEvent) {
 }
 
 func (s *Library) emitSyncFolderEvent(ctx context.Context, folderID string, syncing bool, done, total int) {
+	if folderID == "" {
+		return
+	}
 	s.syncState.mu.RLock()
 	fn := s.syncState.onFolder
 	s.syncState.mu.RUnlock()
@@ -164,6 +167,15 @@ func (s *Library) emitSyncFolderEvent(ctx context.Context, folderID string, sync
 		ProgressDone:  done,
 		ProgressTotal: total,
 	})
+}
+
+func (s *Library) emitSyncFolderChangedPostCommit(ctx context.Context, folderID string) {
+	if folderID == "" {
+		return
+	}
+	emitCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+	defer cancel()
+	s.emitSyncFolderEvent(emitCtx, folderID, false, 0, 0)
 }
 
 func (s *Library) reportSyncAvailability(ctx context.Context, sourceID string, available bool) {
@@ -1393,53 +1405,96 @@ func dedupStrings(in []string) []string {
 	return out
 }
 
-// ActiveSyncFolderOwnership 返回当前所有已启用且处于活跃/降级态同步目录的目录级所有权快照，
-// 供装配层（runtime.go）过滤 watch.Watcher 的监听范围与媒体 404 路由，保持 watch.Watcher 零同步知识。
-type ActiveSyncFolderOwnership struct {
-	FolderID        string
-	RootPath        string
-	Status          storage.SyncFolderStatus
-	DirExclusions   []storage.SyncExclusionModel
-	LinkedSourceIDs map[string]bool
+// Media404Action 表示媒体 404 兜底请求在同步归属与熔断判定后的路由动作。
+// 从 1 开始枚举以确保零值不落入任何放行/回退分支。
+type Media404Action int
+
+const (
+	// Media404FallbackGate 表示 Source 不归属活跃同步目录或位于 dir 排除范围内，交由 AvailabilityGate 兜底落库。
+	Media404FallbackGate Media404Action = iota + 1
+	// Media404NotifySync 表示 Source 归属活跃且非熔断的同步目录，通知 syncwatch 快速复核。
+	Media404NotifySync
+	// Media404SuppressCircuitOpen 表示所属同步目录处于熔断态，禁止媒体 404 穿透保护。
+	Media404SuppressCircuitOpen
+)
+
+// Media404Route 描述单次媒体 404 路由判定结果。
+type Media404Route struct {
+	Action   Media404Action
+	FolderID string
 }
 
-func (s *Library) ActiveSyncOwnershipSnapshot(ctx context.Context) ([]ActiveSyncFolderOwnership, error) {
-	folders, err := s.sync.ListFolders(ctx, s.db.SqlDB())
-	if err != nil {
-		return nil, err
+func isSyncFolderCircuitOpen(status storage.SyncFolderStatus) bool {
+	return status == storage.SyncFolderStatusPausedRootMissing || status == storage.SyncFolderStatusPausedMassDelete
+}
+
+func isSyncFolderActive(enabled bool, status storage.SyncFolderStatus) bool {
+	return enabled && !isSyncFolderCircuitOpen(status)
+}
+
+func isLocationInSyncScope(location, rootPath string, dirExclusions []storage.SyncExclusionModel) bool {
+	rel, ok := SyncRelativePath(rootPath, location)
+	if !ok {
+		return false
 	}
-	allExcl, err := s.sync.ListAllExclusions(ctx, s.db.SqlDB())
-	if err != nil {
-		return nil, err
-	}
-	dirExclByFolder := make(map[string][]storage.SyncExclusionModel)
-	for _, e := range allExcl {
-		if e.Kind == storage.SyncExclusionKindDir {
-			dirExclByFolder[e.FolderID] = append(dirExclByFolder[e.FolderID], e)
+	for _, dirExcl := range dirExclusions {
+		if dirExcl.Kind == storage.SyncExclusionKindDir && MatchExclusion(dirExcl, rel, false) {
+			return false
 		}
 	}
-	out := make([]ActiveSyncFolderOwnership, 0, len(folders))
-	for _, f := range folders {
-		if !f.Enabled {
-			continue
-		}
-		linked, err := s.sync.ListLinkedSourcesByFolder(ctx, s.db.SqlDB(), f.ID)
+	return true
+}
+
+// ResolveMedia404Route 根据 Source 的同步归属、目录启用/熔断状态与 dir 排除规则判定媒体 404 路由动作。
+// 任意 DB 读取错误均直接向上返回（fail-closed），不穿透至 AvailabilityGate。
+func (s *Library) ResolveMedia404Route(ctx context.Context, sourceID string) (Media404Route, error) {
+	if sourceID == "" {
+		return Media404Route{Action: Media404FallbackGate}, nil
+	}
+	route := Media404Route{Action: Media404FallbackGate}
+	err := s.db.WithReadTx(ctx, func(tx *sql.Tx) error {
+		ownerships, err := s.sync.ListSourceSyncOwnership(ctx, tx, []string{sourceID})
 		if err != nil {
-			return nil, err
+			return err
 		}
-		idSet := make(map[string]bool, len(linked))
-		for _, item := range linked {
-			idSet[item.SourceID] = true
+		if len(ownerships) == 0 {
+			return nil
 		}
-		out = append(out, ActiveSyncFolderOwnership{
-			FolderID:        f.ID,
-			RootPath:        f.RootPath,
-			Status:          f.Status,
-			DirExclusions:   dirExclByFolder[f.ID],
-			LinkedSourceIDs: idSet,
-		})
+		owner := ownerships[0]
+		if !owner.Enabled {
+			return nil
+		}
+		if isSyncFolderCircuitOpen(owner.Status) {
+			route = Media404Route{
+				Action:   Media404SuppressCircuitOpen,
+				FolderID: owner.FolderID,
+			}
+			return nil
+		}
+		src, err := s.sources.Get(ctx, tx, sourceID)
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return nil
+			}
+			return err
+		}
+		excls, err := s.sync.ListExclusionsByFolder(ctx, tx, owner.FolderID)
+		if err != nil {
+			return err
+		}
+		if !isLocationInSyncScope(src.Location, owner.RootPath, excls) {
+			return nil
+		}
+		route = Media404Route{
+			Action:   Media404NotifySync,
+			FolderID: owner.FolderID,
+		}
+		return nil
+	})
+	if err != nil {
+		return Media404Route{}, err
 	}
-	return out, nil
+	return route, nil
 }
 
 // SetSyncFolderStatus 供同步监听协调器在遇到 ENOSPC 降级或根目录失效时更新结构化状态。

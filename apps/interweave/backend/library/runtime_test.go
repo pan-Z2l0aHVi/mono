@@ -219,3 +219,86 @@ func TestRuntimeLocalMediaServerLifecycle(t *testing.T) {
 		t.Fatalf("expected local media server to be closed, got status %d", resp2.StatusCode)
 	}
 }
+
+func TestRuntimeMedia404RouterFailClosedAndRouting(t *testing.T) {
+	rt, err := NewRuntime(RuntimeOptions{DataDir: t.TempDir()})
+	if err != nil {
+		t.Fatalf("NewRuntime error: %v", err)
+	}
+	defer func() { _ = rt.Close() }()
+
+	ctx := context.Background()
+	syncRoot := t.TempDir()
+	syncedFile := filepath.Join(syncRoot, "item.png")
+	if err := os.WriteFile(syncedFile, []byte("png"), 0o600); err != nil {
+		t.Fatalf("write synced fixture: %v", err)
+	}
+	folder, err := rt.Core().AddSyncFolder(ctx, core.AddSyncFolderInput{RootPath: syncRoot})
+	if err != nil {
+		t.Fatalf("AddSyncFolder: %v", err)
+	}
+	if _, err := rt.Core().ReconcileSyncFolder(ctx, folder.ID, core.ReconcileOptions{IsInitialScan: true}); err != nil {
+		t.Fatalf("ReconcileSyncFolder: %v", err)
+	}
+	resources, err := rt.Core().ListResources(ctx)
+	if err != nil || len(resources) != 1 {
+		t.Fatalf("ListResources: %v len=%d", err, len(resources))
+	}
+	sourceID := resources[0].Sources[0].ID
+
+	// 删除文件但置目录为熔断态：media404Router 必须抑制穿透，不得把库内 Source 标为不可用。
+	if err := os.Remove(syncedFile); err != nil {
+		t.Fatalf("remove synced file: %v", err)
+	}
+	if err := rt.Core().SetSyncFolderStatus(ctx, folder.ID, storage.SyncFolderStatusPausedRootMissing, "missing"); err != nil {
+		t.Fatalf("SetSyncFolderStatus: %v", err)
+	}
+	router := media404Router{core: rt.core, gate: rt.gate, syncMgr: nil}
+	flipped, err := router.ReportFileUnavailable(ctx, sourceID)
+	if err != nil || flipped {
+		t.Fatalf("expected (false, nil) under circuit-open, got flipped=%v err=%v", flipped, err)
+	}
+	afterCircuit, err := rt.Core().ListResources(ctx)
+	if err != nil || !afterCircuit[0].Sources[0].Available {
+		t.Fatalf("expected source to stay Available=true under circuit-open, got %+v err=%v", afterCircuit, err)
+	}
+
+	// 恢复目录为活跃态但 syncMgr 为 nil：依然不穿透到 AvailabilityGate。
+	if err := rt.Core().SetSyncFolderStatus(ctx, folder.ID, storage.SyncFolderStatusActive, ""); err != nil {
+		t.Fatalf("SetSyncFolderStatus active: %v", err)
+	}
+	flipped, err = router.ReportFileUnavailable(ctx, sourceID)
+	if err != nil || flipped {
+		t.Fatalf("expected (false, nil) for active sync source even with nil syncMgr, got flipped=%v err=%v", flipped, err)
+	}
+	afterActive, err := rt.Core().ListResources(ctx)
+	if err != nil || !afterActive[0].Sources[0].Available {
+		t.Fatalf("expected source to stay Available=true when routed to syncwatch, got %+v err=%v", afterActive, err)
+	}
+
+	// 普通非同步文件：回落到 AvailabilityGate 并标为不可用。
+	plainFile := filepath.Join(t.TempDir(), "plain.png")
+	if err := os.WriteFile(plainFile, []byte("plain"), 0o600); err != nil {
+		t.Fatalf("write plain fixture: %v", err)
+	}
+	plainRes, err := rt.Core().CreateResource(ctx, core.CreateResourceInput{
+		Kind:     storage.SourceTypeFile,
+		Location: plainFile,
+	})
+	if err != nil {
+		t.Fatalf("CreateResource plain: %v", err)
+	}
+	if err := os.Remove(plainFile); err != nil {
+		t.Fatalf("remove plain file: %v", err)
+	}
+	flipped, err = router.ReportFileUnavailable(ctx, plainRes.Sources[0].ID)
+	if err != nil || !flipped {
+		t.Fatalf("expected plain source to flip unavailable via gate, got flipped=%v err=%v", flipped, err)
+	}
+
+	// DB 关闭后必须 fail-closed 返回错误，不穿透到 gate。
+	_ = rt.Close()
+	if flipped, err := router.ReportFileUnavailable(ctx, sourceID); err == nil || flipped {
+		t.Fatalf("expected fail-closed error after Close, got flipped=%v err=%v", flipped, err)
+	}
+}
