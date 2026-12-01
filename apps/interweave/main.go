@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"embed"
-	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -196,16 +195,6 @@ func linuxOptions() application.LinuxOptions {
 	return application.LinuxOptions{DisableQuitOnLastWindowClosed: true}
 }
 
-func toSettingsMCPStatus(st interweaveMCP.Status) settings.MCPStatus {
-	return settings.MCPStatus{
-		State:       settings.MCPState(st.State),
-		ListenAddr:  st.ListenAddr,
-		DesiredPort: st.DesiredPort,
-		LastError:   st.LastError,
-		UpdatedAt:   st.UpdatedAt,
-	}
-}
-
 func main() {
 	// 在初始化 Wails 应用与单实例锁之前优先分流更新器的内部自举/守望子命令。
 	if handled, code := updater.HandleSubcommand(os.Args); handled {
@@ -268,47 +257,15 @@ func run() error {
 	)
 	safeWallpaperFetcher := remote.NewSSRFSafeFetcher(20 * time.Second)
 
-	// 内嵌本机 MCP 服务（ADR-0027）：不注册 Wails Service，仅通过窄闭包/接口暴露设置与受控 OS 能力。
+	// 内嵌本机 MCP 服务（ADR-0027）：不注册 Wails Service，仅通过窄适配器暴露设置与受控 OS 能力。
+	mcpSettingsBridge := mcpSettingsAdapter{service: settingsService}
 	mcpServer, mcpErr := interweaveMCP.NewServer(interweaveMCP.Options{
 		Version:        version,
 		Library:        coreLib,
 		Sync:           rt.SyncCoordinator(),
 		DBMaxOpenConns: rt.DBMaxOpenConns(),
-		ReadSettings: func() interweaveMCP.SettingsSnapshot {
-			cur := settingsService.CurrentSettings()
-			return toMCPSettingsSnapshot(cur)
-		},
-		UpdateSettings: func(ctx context.Context, patch interweaveMCP.SettingsPatchInput) (interweaveMCP.SettingsSnapshot, error) {
-			sp := settings.SettingsPatch{
-				Accent:                patch.Accent,
-				ReducedMotion:         patch.ReducedMotion,
-				MinimizeToTrayOnClose: patch.MinimizeToTrayOnClose,
-				Zoom:                  patch.Zoom,
-			}
-			if patch.Locale != nil {
-				l := settings.Locale(*patch.Locale)
-				sp.Locale = &l
-			}
-			if patch.Appearance != nil {
-				a := settings.Appearance(*patch.Appearance)
-				sp.Appearance = &a
-			}
-			snap, err := settingsService.UpdateSettingsStrict(ctx, sp)
-			if err != nil {
-				if errors.Is(err, settings.ErrInvalidSetting) {
-					return interweaveMCP.SettingsSnapshot{}, fmt.Errorf("%w: %v", interweaveMCP.ErrInvalidSettingInput, err)
-				}
-				return interweaveMCP.SettingsSnapshot{}, err
-			}
-			return interweaveMCP.SettingsSnapshot{
-				Locale:                string(snap.Locale),
-				Appearance:            string(snap.Appearance),
-				Accent:                snap.Accent,
-				ReducedMotion:         snap.ReducedMotion,
-				MinimizeToTrayOnClose: snap.MinimizeToTrayOnClose,
-				Zoom:                  snap.Zoom,
-			}, nil
-		},
+		ReadSettings:   mcpSettingsBridge.Read,
+		UpdateSettings: mcpSettingsBridge.Update,
 		OS: mcpOSAdapter{
 			os:      osService,
 			fetcher: safeWallpaperFetcher.GetStream,
@@ -574,44 +531,4 @@ func run() error {
 	})
 
 	return app.Run()
-}
-
-func toMCPSettingsSnapshot(cur settings.Settings) interweaveMCP.SettingsSnapshot {
-	return interweaveMCP.SettingsSnapshot{
-		Locale:                string(cur.Locale),
-		Appearance:            string(cur.Appearance),
-		Accent:                cur.Accent,
-		ReducedMotion:         cur.ReducedMotion,
-		MinimizeToTrayOnClose: cur.MinimizeToTrayOnClose,
-		Zoom:                  cur.Zoom,
-	}
-}
-
-type mcpOSAdapter struct {
-	os      *nativeService.OSService
-	fetcher nativeService.StreamFetcher
-}
-
-func (a mcpOSAdapter) OpenExternal(ctx context.Context, target string) error {
-	return a.os.OpenExternal(ctx, target)
-}
-
-func (a mcpOSAdapter) ShowInFileManager(ctx context.Context, filePath string) error {
-	return a.os.ShowInFileManager(ctx, filePath)
-}
-
-func (a mcpOSAdapter) SetWallpaper(ctx context.Context, location string, isRemote bool) error {
-	err := a.os.SetWallpaperWithFetcher(ctx, location, isRemote, a.fetcher)
-	if err != nil {
-		if errors.Is(err, nativeService.ErrWallpaperTooLarge) ||
-			errors.Is(err, nativeService.ErrWallpaperInvalidImage) ||
-			errors.Is(err, nativeService.ErrWallpaperPixelLimit) {
-			return fmt.Errorf("%w: %v", interweaveMCP.ErrOSActionConstraint, err)
-		}
-	}
-	return err
-}
-
-func (a mcpOSAdapter) DefaultOpenWith(ctx context.Context, target string) (string, error) {
-	return a.os.DefaultOpenWith(ctx, target)
 }
