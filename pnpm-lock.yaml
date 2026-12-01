@@ -239,6 +239,9 @@ catalogs:
     '@iconify-json/mdi':
       specifier: ^1.2.3
       version: 1.2.3
+    '@iconify-json/octicon':
+      specifier: ^1.2.41
+      version: 1.2.41
     '@iconify-json/ooui':
       specifier: ^1.2.25
       version: 1.2.25
@@ -1269,6 +1272,9 @@ importers:
       '@iconify-json/mdi':
         specifier: 'catalog:'
         version: 1.2.3
+      '@iconify-json/octicon':
+        specifier: 'catalog:'
+        version: 1.2.41
       '@iconify-json/ooui':
         specifier: 'catalog:'
         version: 1.2.25
@@ -2373,6 +2379,9 @@ packages:
 
   '@iconify-json/mdi@1.2.3':
     resolution: {integrity: sha512-O3cLwbDOK7NNDf2ihaQOH5F9JglnulNDFV7WprU2dSoZu3h3cWH//h74uQAB87brHmvFVxIOkuBX2sZSzYhScg==}
+
+  '@iconify-json/octicon@1.2.41':
+    resolution: {integrity: sha512-NqxGDe2UjF2j9zMxmeY72iNBpLEjFszabngun5oJSpmwgoIkJg+/e08CpYsoVVMwiOt9T15UBxrzxlXetXf03g==}
 
   '@iconify-json/ooui@1.2.25':
     resolution: {integrity: sha512-ZUVUf1ubnY40K8+b8dIrsFmF+9shSVuGW9KkhqFdNSOTMFNsLtOqDOBdCfbwY0Tn4+lOST9yQPrVZMuadpxTaA==}
@@ -7766,6 +7775,10 @@ snapshots:
       '@iconify/types': 2.0.0
 
   '@iconify-json/mdi@1.2.3':
+    dependencies:
+      '@iconify/types': 2.0.0
+
+  '@iconify-json/octicon@1.2.41':
     dependencies:
       '@iconify/types': 2.0.0
 
