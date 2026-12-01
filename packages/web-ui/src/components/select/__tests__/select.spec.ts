@@ -904,4 +904,44 @@ describe('WebUiSelect 组件', () => {
 
     cleanupElement(el)
   })
+
+  it('禁用态下切换 portal 或变更 trigger slot 触发 reconfigure 不得重新打开面板', async () => {
+    const el = createSelect(OPTIONS_HTML)
+    await waitForUpdate(el)
+
+    const events: boolean[] = []
+    el.addEventListener('open-change', e => {
+      events.push((e as CustomEvent<{ open: boolean }>).detail.open)
+    })
+
+    ;(queryA11y(el, '[role="combobox"]') as HTMLElement).click()
+    await waitForUpdate(el)
+    expect(el.open).toBe(true)
+
+    el.disabled = true
+    await waitForUpdate(el)
+    expect(el.open).toBe(false)
+    expect(events).toEqual([true, false])
+
+    el.portal = true
+    await waitForUpdate(el)
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+    await waitForUpdate(el)
+    expect(el.open).toBe(false)
+    expect(el.hasAttribute('open')).toBe(false)
+    expect(events).toEqual([true, false])
+
+    const customTrigger = document.createElement('span')
+    customTrigger.slot = 'trigger'
+    customTrigger.textContent = 'Custom'
+    el.prepend(customTrigger)
+    await waitForUpdate(el)
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+    await waitForUpdate(el)
+    expect(el.open).toBe(false)
+    expect(el.hasAttribute('open')).toBe(false)
+    expect(events).toEqual([true, false])
+
+    cleanupElement(el)
+  })
 })

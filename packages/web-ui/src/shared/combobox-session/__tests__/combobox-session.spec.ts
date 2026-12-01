@@ -9,7 +9,10 @@ import { defineComboboxSession } from '@/shared/combobox-session'
 import type { OverlayDelayHost } from '@/shared/overlay/trigger-delay-props'
 import { waitForUpdate } from '@/shared/test-utils'
 
+const activeHarnesses: Array<{ cleanup: () => void }> = []
+
 afterEach(() => {
+  while (activeHarnesses.length > 0) activeHarnesses.pop()?.cleanup()
   document.body.replaceChildren()
   vi.restoreAllMocks()
 })
@@ -113,7 +116,8 @@ function createSessionHarness(opts: HarnessOptions = {}) {
   session.connect()
   session.refreshOptions()
 
-  return {
+  let cleaned = false
+  const harness = {
     host,
     trigger,
     localPanel,
@@ -139,10 +143,14 @@ function createSessionHarness(opts: HarnessOptions = {}) {
       requestUpdate
     },
     cleanup: () => {
+      if (cleaned) return
+      cleaned = true
       session.disconnect()
       host.remove()
     }
   }
+  activeHarnesses.push(harness)
+  return harness
 }
 
 const nextFrame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
