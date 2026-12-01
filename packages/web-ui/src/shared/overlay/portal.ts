@@ -1,7 +1,6 @@
 import { definePlugin } from '@greypan/js-kit'
 
-import { getFallbackOverlayRoot } from '@/shared/overlay/overlay-root'
-import { findNearestTheme, findRootTheme } from '@/shared/overlay/theme-overlay-scope'
+import { resolveOverlayRoot } from '@/shared/overlay/overlay-root'
 
 export type OverlayContainer = HTMLElement | (() => HTMLElement | undefined)
 
@@ -360,6 +359,5 @@ export function resolveOverlayContainer(
 
   // 无 target 的调用（如 menu）优先使用 root theme 的 theme-owned overlay root；
   // 有 target 时使用最近 theme 的 theme-owned overlay root。
-  const theme = options.preferRootTheme ? findRootTheme() : findNearestTheme(target)
-  return theme?.getOverlayRoot() ?? getFallbackOverlayRoot()
+  return resolveOverlayRoot({ target: options.preferRootTheme ? undefined : target })
 }

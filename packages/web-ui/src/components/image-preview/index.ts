@@ -11,8 +11,7 @@ import glass from '@/classes/glass.css?inline'
 import { lucideChevronLeft, lucideChevronRight, lucideMinus, lucidePlus, oouiClose, radixIconsReset } from '@/icons'
 import { resolveBuiltinLabelSet } from '@/shared/locale/builtin-labels'
 import { defineModalDialog } from '@/shared/overlay/modal-dialog'
-import { getFallbackOverlayRoot } from '@/shared/overlay/overlay-root'
-import { findNearestTheme, findRootTheme } from '@/shared/overlay/theme-overlay-scope'
+import { resolveOverlayRoot } from '@/shared/overlay/overlay-root'
 
 import { defineImagePreviewInteraction, MAX_SCALE, MIN_SCALE } from './interaction-controller'
 import style from './style.css?inline'
@@ -521,8 +520,7 @@ export function imagePreview(options: ImagePreviewOptions): ImagePreviewHandle {
     throw new Error('[web-ui-image-preview] imagePreview requires at least one image')
   }
 
-  const theme = options.target ? findNearestTheme(options.target) : findRootTheme()
-  const container = options.container ?? theme?.getOverlayRoot() ?? getFallbackOverlayRoot()
+  const container = resolveOverlayRoot({ container: options.container, target: options.target })
 
   const element = document.createElement('web-ui-image-preview') as WebUiImagePreview
   element.configure({

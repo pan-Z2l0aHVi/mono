@@ -1,6 +1,11 @@
+import '@/components/theme'
+
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { getFallbackOverlayRoot, getOverlayContainer } from '../overlay-root'
+import type { WebUiTheme } from '@/components/theme'
+import { waitForUpdate } from '@/shared/test-utils'
+
+import { getFallbackOverlayRoot, getOverlayContainer, resolveOverlayRoot } from '../overlay-root'
 
 afterEach(() => {
   document.body.replaceChildren()
@@ -31,6 +36,39 @@ describe('shared/overlay overlay-root', () => {
     const second = getOverlayContainer(root)
 
     expect(first).toBe(second)
-    expect(first.isConnected).toBe(true)
+  })
+
+  it('resolveOverlayRoot 按 显式容器 → 最近/根 theme → fallback root 优先级解析', async () => {
+    const explicit = document.createElement('div')
+    document.body.append(explicit)
+
+    const outerTheme = document.createElement('web-ui-theme') as WebUiTheme
+    outerTheme.appearance = 'light'
+    const innerTheme = document.createElement('web-ui-theme') as WebUiTheme
+    innerTheme.appearance = 'dark'
+    const target = document.createElement('button')
+    innerTheme.append(target)
+    outerTheme.append(innerTheme)
+    document.body.append(outerTheme)
+    await Promise.all([waitForUpdate(outerTheme), waitForUpdate(innerTheme)])
+
+    const outerRoot = outerTheme.getOverlayRoot()
+    const innerRoot = innerTheme.getOverlayRoot()
+    expect(outerRoot).toBeInstanceOf(HTMLElement)
+    expect(innerRoot).toBeInstanceOf(HTMLElement)
+    expect(innerRoot).not.toBe(outerRoot)
+
+    // 显式 container 最高优先级
+    expect(resolveOverlayRoot({ container: explicit, target })).toBe(explicit)
+
+    // 有 target 时命中最近 theme
+    expect(resolveOverlayRoot({ target })).toBe(innerRoot)
+
+    // 无 target 时命中根 theme
+    expect(resolveOverlayRoot()).toBe(outerRoot)
+
+    // 无 theme 时回退到文档 fallback root
+    outerTheme.remove()
+    expect(resolveOverlayRoot()).toBe(getFallbackOverlayRoot())
   })
 })

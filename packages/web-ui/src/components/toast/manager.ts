@@ -1,6 +1,10 @@
 import { getTopModalLayer, subscribeModalLayer } from '@/shared/overlay/modal-layer-stack'
-import { applyOverlayRootStyles, getFallbackOverlayRoot, getOverlayContainer } from '@/shared/overlay/overlay-root'
-import { findNearestTheme, findRootTheme } from '@/shared/overlay/theme-overlay-scope'
+import {
+  applyOverlayRootStyles,
+  getFallbackOverlayRoot,
+  getOverlayContainer,
+  resolveOverlayRoot
+} from '@/shared/overlay/overlay-root'
 
 import type { WebUiToast } from './toast'
 import type { ToastInstanceOptions, ToastOptions, ToastPosition } from './types'
@@ -30,8 +34,7 @@ function generateId(): string {
 }
 
 function resolveRoot(options: ToastInstanceOptions): HTMLElement {
-  const targetTheme = options.target ? findNearestTheme(options.target) : findRootTheme()
-  return options.container ?? targetTheme?.getOverlayRoot() ?? getFallbackOverlayRoot()
+  return resolveOverlayRoot({ container: options.container, target: options.target })
 }
 
 function modalRoot(dialog: HTMLDialogElement, fallback: HTMLElement): HTMLElement {
