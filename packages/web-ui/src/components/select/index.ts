@@ -155,8 +155,8 @@ export class WebUiSelect extends defineOverlayDelayProps(FormAssociated(LitEleme
     getPlacement: () => this.placement,
     isPortal: () => this.portal,
     isNoScrollLock: () => this.noScrollLock,
+    isDisabled: () => this._isDisabled,
     canOpen: () => !this._isDisabled,
-    isInert: () => this._isDisabled,
     hasUpdated: () => this.hasUpdated,
     requestUpdate: () => this.requestUpdate(),
     portal: {
@@ -261,6 +261,7 @@ export class WebUiSelect extends defineOverlayDelayProps(FormAssociated(LitEleme
   }
 
   override willUpdate() {
+    this._session.syncDisabled()
     this._session.refreshOptions()
     this._syncSelected()
   }
@@ -274,6 +275,11 @@ export class WebUiSelect extends defineOverlayDelayProps(FormAssociated(LitEleme
     this._session.syncInert()
     this._syncValidity()
     this._session.syncOpenWithContent()
+  }
+
+  override formDisabledCallback(disabled: boolean) {
+    this._formAssociation.setDisabled(disabled)
+    this._session.syncDisabled()
   }
 
   private _syncValidity() {

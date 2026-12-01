@@ -230,11 +230,12 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
     getPlacement: () => this.placement,
     isPortal: () => this.portal,
     isNoScrollLock: () => this.noScrollLock,
+    isDisabled: () => this._isDisabled,
     canOpen: () => !this._isDisabled && !this.readonly,
     // readonly 只挡打开；面板开着时切 readonly 仍必须能被 outside click / focusout / hide
     // timer 关闭，否则面板永远留在页面上（Escape 已被 inert 吞掉）。
     canClose: () => !this._isDisabled,
-    isInert: () => this._isDisabled || this.readonly,
+    isInert: () => this.readonly,
     // 输入框点击只开不关；键入手势与方向键打开保持组件固有行为。
     clickOpensOnly: true,
     hasUpdated: () => this.hasUpdated,
@@ -424,6 +425,7 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
   }
 
   override willUpdate() {
+    this._session.syncDisabled()
     this._syncTriggerSlot()
     this._session.refreshOptions()
     this._syncSelectedValue()
@@ -448,7 +450,7 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
 
   override formDisabledCallback(disabled: boolean) {
     this._formAssociation.setDisabled(disabled)
-    if (disabled && this._isOpen) this._session.close()
+    this._session.syncDisabled()
   }
 
   private _syncValidity() {
