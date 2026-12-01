@@ -34,7 +34,7 @@ func (s *stubMCPSettingsBackend) UpdateSettingsStrict(_ context.Context, patch s
 	return s.updateResp, nil
 }
 
-type stubMCPOSBackend struct {
+type stubOSBackend struct {
 	openTarget        string
 	openErr           error
 	revealPath        string
@@ -48,24 +48,24 @@ type stubMCPOSBackend struct {
 	defaultOpenErr    error
 }
 
-func (s *stubMCPOSBackend) OpenExternal(_ context.Context, target string) error {
+func (s *stubOSBackend) OpenExternal(_ context.Context, target string) error {
 	s.openTarget = target
 	return s.openErr
 }
 
-func (s *stubMCPOSBackend) ShowInFileManager(_ context.Context, filePath string) error {
+func (s *stubOSBackend) ShowInFileManager(_ context.Context, filePath string) error {
 	s.revealPath = filePath
 	return s.revealErr
 }
 
-func (s *stubMCPOSBackend) SetWallpaperWithFetcher(_ context.Context, location string, isRemote bool, fetcher nativeService.StreamFetcher) error {
+func (s *stubOSBackend) SetWallpaperWithFetcher(_ context.Context, location string, isRemote bool, fetcher nativeService.StreamFetcher) error {
 	s.wallpaperLocation = location
 	s.wallpaperIsRemote = isRemote
 	s.wallpaperFetcher = fetcher
 	return s.wallpaperErr
 }
 
-func (s *stubMCPOSBackend) DefaultOpenWith(_ context.Context, target string) (string, error) {
+func (s *stubOSBackend) DefaultOpenWith(_ context.Context, target string) (string, error) {
 	s.defaultOpenTarget = target
 	return s.defaultOpenApp, s.defaultOpenErr
 }
@@ -222,7 +222,7 @@ func TestMCPSettingsAdapterUpdateMapsInvalidSettingAndPassesThroughOtherErrors(t
 	})
 }
 
-func TestMCPOSAdapterSetWallpaperMapsConstraintErrors(t *testing.T) {
+func TestMcpOSAdapterSetWallpaperMapsConstraintErrors(t *testing.T) {
 	cases := []struct {
 		name           string
 		backendErr     error
@@ -241,7 +241,7 @@ func TestMCPOSAdapterSetWallpaperMapsConstraintErrors(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			backend := &stubMCPOSBackend{wallpaperErr: tc.backendErr}
+			backend := &stubOSBackend{wallpaperErr: tc.backendErr}
 			adapter := mcpOSAdapter{os: backend, fetcher: fakeFetcher}
 
 			err := adapter.SetWallpaper(context.Background(), "https://example.com/wall.png", true)
@@ -273,8 +273,8 @@ func TestMCPOSAdapterSetWallpaperMapsConstraintErrors(t *testing.T) {
 	}
 }
 
-func TestMCPOSAdapterDelegatesOtherActions(t *testing.T) {
-	backend := &stubMCPOSBackend{defaultOpenApp: "Preview.app"}
+func TestMcpOSAdapterDelegatesOtherActions(t *testing.T) {
+	backend := &stubOSBackend{defaultOpenApp: "Preview.app"}
 	adapter := mcpOSAdapter{os: backend}
 
 	if err := adapter.OpenExternal(context.Background(), "https://example.com"); err != nil {
