@@ -6,13 +6,10 @@ import overlayMotion from '@/assets/overlay-motion.css?inline'
 import glass from '@/classes/glass.css?inline'
 import { findFocusTarget } from '@/shared/focus/tabbable'
 import { normalizeLiteral, normalizeNumber } from '@/shared/normalize'
-import { dispatchOpenChangeEvent } from '@/shared/open-state'
-import { defineAnchoredPanel } from '@/shared/overlay/anchored-panel'
 import { hasOverlayContent } from '@/shared/overlay/content-presence'
-import { defineOpenOverlay } from '@/shared/overlay/open-overlay'
+import { defineDeclarativeOverlay, type DeclarativeOverlayApi } from '@/shared/overlay/declarative-overlay'
 import { FLOATING_PLACEMENTS } from '@/shared/overlay/placement-props'
 import { defineOverlayPortal, type OverlayContainer, type OverlayPortal } from '@/shared/overlay/portal'
-import { defineTriggerController } from '@/shared/overlay/trigger-controller'
 import { defineOverlayDelayProps } from '@/shared/overlay/trigger-delay-props'
 import { normalizeTriggerSet } from '@/shared/overlay/trigger-props'
 
@@ -67,33 +64,16 @@ export class WebUiTooltip extends defineOverlayDelayProps(LitElement) {
 
   @property({ type: Boolean, reflect: true })
   get open(): boolean {
-    return this._openValue
+    return this._declarative.getOpen()
   }
   set open(v: boolean) {
-    this._triggerController.applyDeclarativeOpen(Boolean(v))
+    this._declarative.applyDeclarativeOpen(Boolean(v))
   }
-  private _openValue = false
   @property({ type: Boolean, reflect: true }) portal = false
   @property({ attribute: false }) overlayContainer?: OverlayContainer
 
   private _isCountedVisible = false
-  private _shouldOpenInstantly = true
-  private _pendingNotify: boolean | undefined
-  /** 本次打开会话是否见过内容；程序式空开不得被后续渲染立即关掉。 */
-  private _openedWithContent = false
-  private _portal?: OverlayPortal
   private readonly _panelId = `wui-tooltip-panel-${++tooltipIdCounter}`
-  // 手势路由、开合状态机与程序式入口在共享接线里；open 的 reactive 存储仍由本组件持有。
-  private readonly _triggerController = defineTriggerController({
-    host: this,
-    getTrigger: () => this.trigger,
-    canOpen: () => !this.disabled,
-    getOpen: () => this._openValue,
-    hoverOpensInstantly: () => visibleTooltipCount > 0,
-    getPanelHandle: () => this._panel.getHandle(),
-    requestOpen: meta => this._applyOpen(meta.instant, meta.notify, meta.automatic),
-    requestClose: meta => this._applyClose(meta.notify)
-  })
   /*
    * 面板在 shadow DOM 里，而 trigger 的可聚焦元素可能在更内层的 shadow root：
    * `aria-describedby` 的 IDREF 无法跨 shadow 边界解析，面板 id 因此只能供消费者自行引用，
@@ -101,15 +81,12 @@ export class WebUiTooltip extends defineOverlayDelayProps(LitElement) {
    * 保存原值是为了不吞掉消费者自己写在 trigger 上的描述。
    */
   private readonly _descriptionTargets = new Map<HTMLElement, string | null>()
-  /**
-   * 实例作用域的帧事务入口。`requestClose` 是 Escape 的关闭入口：tooltip 默认是
-   * Escape 候选，`trigger="none"` 时由 panel 的仲裁策略退出候选。
-   */
-  private readonly _overlay = defineOpenOverlay().make({
-    requestClose: () => this._triggerController.hide(),
-    isConnected: () => this.isConnected
-  })
-  private readonly _panel = defineAnchoredPanel().make({
+
+  private readonly _declarative: DeclarativeOverlayApi = defineDeclarativeOverlay().make({
+    host: this,
+    getTrigger: () => this.trigger,
+    canOpen: () => !this.disabled,
+    hoverOpensInstantly: () => visibleTooltipCount > 0,
     getAnchor: () => this.shadowRoot?.querySelector<HTMLElement>('.tooltip-trigger') ?? null,
     getLocalPanel: () => this.shadowRoot?.querySelector<HTMLElement>('.tooltip-panel') ?? null,
     getPositioning: () => ({
@@ -119,9 +96,23 @@ export class WebUiTooltip extends defineOverlayDelayProps(LitElement) {
     }),
     isPortal: () => this.portal,
     createPortal: () => this._createPortal(),
-    openOverlay: this._overlay,
-    // `none` 在逻辑组合树里但不参与 Escape 归属：按键穿过它落到下层 overlay。
-    arbitration: () => this._triggerController.arbitration()
+    /*
+     * tooltip 的内容只有两个来源：`content` 文本或 `slot="content"` 节点。
+     * 默认 trigger 在默认 slot 里，不能算内容；portal 里的 `.tooltip-text` 是
+     * `content` 的渲染产物，没有 slot 属性，因此也不会被误判。
+     */
+    hasOverlayContent: portal => {
+      if (this.content.trim()) return true
+      return hasOverlayContent(portal?.panel ?? this, node =>
+        node instanceof Element && node.slot === 'content' ? undefined : false
+      )
+    },
+    requestUpdate: (name, oldValue) => this.requestUpdate(name, oldValue),
+    deferOpenToFrame: false,
+    keepAliveOnPanel: false,
+    onOpenStateUpdated: open => this._syncVisibleTooltipCount(open),
+    onOpenEffect: () => this._syncDescription(),
+    onCloseEffect: () => this._clearDescription()
   })
 
   get isOpen(): boolean {
@@ -130,130 +121,48 @@ export class WebUiTooltip extends defineOverlayDelayProps(LitElement) {
 
   /** 命令式打开：派发 `open-change`。`none` 下同样可用。 */
   show(options?: { instant?: boolean }): void {
-    this._triggerController.show(options)
+    this._declarative.show(options)
   }
 
   /** 命令式收起：派发 `open-change`。 */
   hide(options?: { instant?: boolean }): void {
-    this._triggerController.hide(options)
+    this._declarative.hide(options)
   }
 
   toggle(options?: { instant?: boolean }): void {
-    this._triggerController.toggle(options)
+    this._declarative.toggle(options)
   }
 
   override connectedCallback() {
     super.connectedCallback()
-    this._overlay.resume()
-    this._triggerController.connect()
+    this._declarative.connect()
   }
 
   override disconnectedCallback() {
     super.disconnectedCallback()
-    this._triggerController.disconnect()
-    // 停止帧调度；撤销登记由 _panel.dispose() 完成（handle 归它持有）。
-    this._overlay.suspend()
     this._syncVisibleTooltipCount(false)
     this._clearDescription()
-    this._panel.dispose()
+    this._declarative.disconnect()
   }
 
   override firstUpdated() {
-    if (this.open) {
-      this._openOverlay(this._shouldOpenInstantly)
-      this._shouldOpenInstantly = true
-      this._syncDescription()
-    }
+    this._declarative.firstUpdated()
   }
 
   protected override willUpdate(changed: Map<string, unknown>) {
     if (this.disabled && (changed.has('disabled') || changed.has('open'))) {
-      this._triggerController.cancelPending()
-      if (this._openValue) this._applyClose(true)
+      this._declarative.cancelPending()
+      this._declarative.applyClose(true)
     }
   }
 
   protected override updated(changed: Map<string, unknown>) {
-    if (changed.has('trigger')) {
-      this._triggerController.syncTriggerChange()
-      this._panel.syncArbitration()
-    }
-    if (changed.has('portal') || changed.has('overlayContainer')) {
-      // 同帧 open + reconfigure 可能重复建事务；invalidate 保证 reconfigure 是当前唯一帧回调。
-      this._overlay.invalidate()
-      this._overlay.scheduleFrame(() => this._reconfigureOverlay())
-    } else if (changed.has('placement') || changed.has('offset'))
-      requestAnimationFrame(() => this._panel.updatePosition())
-
-    if (changed.has('open')) {
-      this._syncVisibleTooltipCount(this.open)
-      if (this.open) {
-        this._triggerController.cancelPending()
-        this._openOverlay(this._shouldOpenInstantly)
-        this._shouldOpenInstantly = true
-        this._syncDescription()
-      } else {
-        this._overlay.invalidate()
-        this._clearDescription()
-        void this._closeOverlay()
-      }
-      const notify = this._pendingNotify
-      this._pendingNotify = undefined
-      if (notify) this._dispatchChange(this.open)
-    }
+    this._declarative.updated(changed)
     if (changed.has('content')) {
       this._syncPortalContent()
       if (this.open) this._syncDescription()
     }
-
-    this._syncOpenWithContent()
-  }
-
-  private _applyOpen(instant: boolean, notify: boolean, automatic: boolean) {
-    if (this._openValue) return
-    const hasContent = this._hasOverlayContent()
-    if (automatic && !hasContent) return
-    this._openedWithContent = hasContent
-    this._shouldOpenInstantly = instant
-    this._openValue = true
-    this._pendingNotify = notify
-    this.requestUpdate('open', false)
-  }
-
-  /*
-   * tooltip 的内容只有两个来源：`content` 文本或 `slot="content"` 节点。
-   * 默认 trigger 在默认 slot 里，不能算内容；portal 里的 `.tooltip-text` 是
-   * `content` 的渲染产物，没有 slot 属性，因此也不会被误判。
-   */
-  private _hasOverlayContent() {
-    if (this.content.trim()) return true
-    return hasOverlayContent(this._portal?.panel ?? this, node =>
-      node instanceof Element && node.slot === 'content' ? undefined : false
-    )
-  }
-
-  private _syncOpenWithContent() {
-    if (!this._openValue) {
-      this._openedWithContent = false
-      return
-    }
-    if (this._hasOverlayContent()) {
-      this._openedWithContent = true
-      return
-    }
-    // 打开时就没有内容（程序式空开）保持原状；只有内容从有到无才收起。
-    if (this._openedWithContent) this._triggerController.hide()
-  }
-
-  private _applyClose(notify: boolean) {
-    if (!this._openValue) return
-    this._openValue = false
-    this._pendingNotify = notify
-    this.requestUpdate('open', true)
-  }
-
-  private _openOverlay(isInstant = false) {
-    this._panel.open(isInstant)
+    this._declarative.syncOpenWithContent()
   }
 
   private _createPortal(): OverlayPortal {
@@ -270,7 +179,6 @@ export class WebUiTooltip extends defineOverlayDelayProps(LitElement) {
       migrateAddedNodes: addedNodes =>
         addedNodes.filter(node => node instanceof Element && node.getAttribute('slot') === 'content')
     })
-    this._portal = portal
     if (this.content) {
       const text = document.createElement('span')
       text.className = 'tooltip-text'
@@ -282,19 +190,11 @@ export class WebUiTooltip extends defineOverlayDelayProps(LitElement) {
     return portal
   }
 
-  private async _closeOverlay() {
-    await this._panel.close(() => this.open, !this._hasOverlayContent())
-  }
-
-  private _reconfigureOverlay() {
-    this._panel.reconfigure(this.open)
-  }
-
   private _syncPortalContent() {
     if (!this.portal || !this.open) return
-    const localPanel = this._panel.getPanel()
+    const localPanel = this._declarative.getPanel()
     if (!localPanel) return
-    const panel = this._portal?.panel ?? localPanel
+    const panel = this._declarative.getPortal()?.panel ?? localPanel
     const text = localPanel.querySelector<HTMLElement>('.tooltip-text')
     if (text) {
       text.textContent = this.content
@@ -306,10 +206,6 @@ export class WebUiTooltip extends defineOverlayDelayProps(LitElement) {
     nextText.className = 'tooltip-text'
     nextText.textContent = this.content
     panel.append(nextText)
-  }
-
-  private _dispatchChange(open: boolean) {
-    dispatchOpenChangeEvent(this, open)
   }
 
   private _getDescriptionTargets(): HTMLElement[] {
@@ -324,7 +220,7 @@ export class WebUiTooltip extends defineOverlayDelayProps(LitElement) {
 
   private _readDescription(): string {
     if (this.content) return this.content.trim()
-    const portalText = this.portal ? (this._portal?.panel.textContent ?? '').trim() : ''
+    const portalText = this.portal ? (this._declarative.getPortal()?.panel.textContent ?? '').trim() : ''
     if (portalText) return portalText
     const slot = this.shadowRoot?.querySelector<HTMLSlotElement>('.tooltip-panel > slot[name="content"]')
     return (slot?.assignedNodes({ flatten: true }) ?? [])
@@ -390,7 +286,7 @@ export class WebUiTooltip extends defineOverlayDelayProps(LitElement) {
     return html`
       <div class="tooltip-anchor">
         <!-- 点击只挂在 trigger 包装层：panel 里的内容被点击不该把提示切走。 -->
-        <div class="tooltip-trigger" @click=${this._triggerController.handleTriggerClick}>
+        <div class="tooltip-trigger" @click=${this._declarative.handleTriggerClick}>
           <slot @slotchange=${this._onTriggerSlotChange}></slot>
         </div>
         <div

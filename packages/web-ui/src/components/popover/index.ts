@@ -6,10 +6,8 @@ import overlayMotion from '@/assets/overlay-motion.css?inline'
 import scrollbarStyle from '@/assets/scrollbar.css?inline'
 import glass from '@/classes/glass.css?inline'
 import { normalizeLiteral, normalizeNumber } from '@/shared/normalize'
-import { dispatchOpenChangeEvent } from '@/shared/open-state'
-import { defineAnchoredPanel } from '@/shared/overlay/anchored-panel'
 import { hasOverlayContent } from '@/shared/overlay/content-presence'
-import { defineOpenOverlay } from '@/shared/overlay/open-overlay'
+import { defineDeclarativeOverlay, type DeclarativeOverlayApi } from '@/shared/overlay/declarative-overlay'
 import { FLOATING_PLACEMENTS } from '@/shared/overlay/placement-props'
 import {
   applyOverlayVariables,
@@ -17,7 +15,6 @@ import {
   type OverlayContainer,
   type OverlayPortal
 } from '@/shared/overlay/portal'
-import { defineTriggerController } from '@/shared/overlay/trigger-controller'
 import { defineOverlayDelayProps } from '@/shared/overlay/trigger-delay-props'
 import { normalizeTriggerSet } from '@/shared/overlay/trigger-props'
 
@@ -47,12 +44,11 @@ export class WebUiPopover extends defineOverlayDelayProps(LitElement) {
 
   @property({ type: Boolean, reflect: true })
   get open(): boolean {
-    return this._openValue
+    return this._declarative.getOpen()
   }
   set open(v: boolean) {
-    this._triggerController.applyDeclarativeOpen(Boolean(v))
+    this._declarative.applyDeclarativeOpen(Boolean(v))
   }
-  private _openValue = false
   @property({ type: Boolean, reflect: true }) disabled = false
 
   @property({ type: String, reflect: true })
@@ -91,40 +87,15 @@ export class WebUiPopover extends defineOverlayDelayProps(LitElement) {
   @property({ type: Boolean, reflect: true }) portal = false
   @property({ attribute: false }) overlayContainer?: OverlayContainer
 
-  private _shouldOpenInstantly = true
-  private _pendingNotify: boolean | undefined
-  /** 本次打开会话是否见过内容；程序式空开不得被后续渲染立即关掉。 */
-  private _openedWithContent = false
-  // 手势路由、开合状态机与程序式入口在共享接线里；open 的 reactive 存储仍由本组件持有。
-  private readonly _triggerController = defineTriggerController({
-    host: this,
-    getTrigger: () => this.trigger,
-    canOpen: () => !this.disabled,
-    getOpen: () => this._openValue,
-    hoverOpensInstantly: () => false,
-    getPanelHandle: () => this._panel.getHandle(),
-    requestOpen: meta => this._applyOpen(meta.instant, meta.notify, meta.automatic),
-    requestClose: meta => this._applyClose(meta.notify)
-  })
-
   private _panelId = `wui-popover-panel-${++popoverIdCounter}`
-  private _portal?: OverlayPortal
-  private _panelKeepAliveDisposers: (() => void)[] = []
-  private _portalKeepAliveDisposer?: () => void
   private _panelResizeObserver: ResizeObserver | null = null
   private _capSyncMutations: MutationObserver[] = []
   private _capSyncOnResize: (() => void) | null = null
-  /**
-   * 开启态 overlay（issue #120 Block 1）：本组件不自行监听 keydown，只声明「我开着」，
-   * 由唯一仲裁者决定一次 Escape 关谁。实例作用域的帧事务入口也在这里
-   * —— 它的 lifetime 长于一次开合（跨 `suspend()`/`resume()`），
-   * 但不长于实例本身。
-   */
-  private readonly _overlay = defineOpenOverlay().make({
-    requestClose: () => this._triggerController.hide(),
-    isConnected: () => this.isConnected
-  })
-  private readonly _panel = defineAnchoredPanel().make({
+
+  private readonly _declarative: DeclarativeOverlayApi = defineDeclarativeOverlay().make({
+    host: this,
+    getTrigger: () => this.trigger,
+    canOpen: () => !this.disabled,
     getAnchor: () => this.shadowRoot?.querySelector<HTMLElement>('.popover-trigger') ?? null,
     getLocalPanel: () => this.shadowRoot?.querySelector<HTMLElement>('.popover-panel') ?? null,
     getPositioning: () => ({
@@ -134,8 +105,18 @@ export class WebUiPopover extends defineOverlayDelayProps(LitElement) {
     }),
     isPortal: () => this.portal,
     createPortal: () => this._createPortal(),
-    openOverlay: this._overlay,
-    arbitration: () => this._triggerController.arbitration()
+    hasOverlayContent: portal => hasOverlayContent(portal?.panel ?? this),
+    requestUpdate: (name, oldValue) => this.requestUpdate(name, oldValue),
+    deferOpenToFrame: true,
+    keepAliveOnPanel: true,
+    onAfterOverlayOpen: portal => {
+      if (portal) applyOverlayVariables(portal.panel, this, ['--wui-popover-padding', '--wui-popover-max-height'])
+      this._startPanelCapSync()
+    },
+    onOpenEffect: () => this._focusPanel(),
+    onCloseEffect: () => this._returnFocus(),
+    onBeforeCloseOverlay: () => this._stopPanelCapSync(),
+    onAfterReconfigureOpen: () => this._startPanelCapSync()
   })
 
   get isOpen(): boolean {
@@ -144,59 +125,21 @@ export class WebUiPopover extends defineOverlayDelayProps(LitElement) {
 
   /** 命令式打开：派发 `open-change`。`none` 下同样可用。 */
   show(options?: { instant?: boolean }): void {
-    this._triggerController.show(options)
+    this._declarative.show(options)
   }
 
   /** 命令式收起：派发 `open-change`。 */
   hide(options?: { instant?: boolean }): void {
-    this._triggerController.hide(options)
+    this._declarative.hide(options)
   }
 
   toggle(options?: { instant?: boolean }): void {
-    this._triggerController.toggle(options)
-  }
-
-  private _applyOpen(instant: boolean, notify: boolean, automatic: boolean) {
-    if (this._openValue) return
-    const hasContent = this._hasOverlayContent()
-    if (automatic && !hasContent) return
-    this._openedWithContent = hasContent
-    this._shouldOpenInstantly = instant
-    this._openValue = true
-    this._pendingNotify = notify
-    this.requestUpdate('open', false)
-  }
-
-  private _hasOverlayContent() {
-    return hasOverlayContent(this._portal?.panel ?? this)
-  }
-
-  private _syncOpenWithContent() {
-    if (!this._openValue) {
-      this._openedWithContent = false
-      return
-    }
-    if (this._hasOverlayContent()) {
-      this._openedWithContent = true
-      return
-    }
-    // 打开时就没有内容（程序式空开）保持原状；只有内容从有到无才收起。
-    if (this._openedWithContent) this._triggerController.hide()
-  }
-
-  private _applyClose(notify: boolean) {
-    if (!this._openValue) return
-    this._openValue = false
-    this._pendingNotify = notify
-    this.requestUpdate('open', true)
+    this._declarative.toggle(options)
   }
 
   override connectedCallback() {
     super.connectedCallback()
-    this._overlay.resume()
-    this._triggerController.connect()
-    // 重连时 shadow DOM 与 panel 元素还在，但断连已撤销 keep-alive 登记，需要重新绑。
-    this._bindLocalPanelKeepAlive()
+    this._declarative.connect()
     // 打开态重连（框架 re-parent）后恢复限高同步观测；面板会话不在场时是 no-op。
     if (this.open) this._startPanelCapSync()
   }
@@ -208,91 +151,26 @@ export class WebUiPopover extends defineOverlayDelayProps(LitElement) {
       ?.querySelector<HTMLSlotElement>('slot[name="trigger"]')
       ?.addEventListener('slotchange', () => this.requestUpdate())
 
-    this._bindLocalPanelKeepAlive()
-
-    if (this.open) {
-      // 建立会话的那一帧没有 handle 可作 liveness 凭据：关闭路径会 invalidate()（见 updated），
-      // 微任务先于 rAF 排空，因此该帧不可能跨过一次关闭执行。
-      this._overlay.scheduleFrame(() => {
-        this._openOverlay(this._shouldOpenInstantly)
-      })
-      this._shouldOpenInstantly = true
-    }
-  }
-
-  private _bindLocalPanelKeepAlive() {
-    const localPanel = this.shadowRoot?.querySelector<HTMLElement>('.popover-panel')
-    if (localPanel) this._panelKeepAliveDisposers.push(this._triggerController.bindPanelKeepAlive(localPanel))
+    this._declarative.firstUpdated()
   }
 
   override disconnectedCallback() {
     super.disconnectedCallback()
-    this._triggerController.disconnect()
-    // 停止帧调度；撤销登记由 _panel.dispose() 完成（handle 归它持有）。
-    this._overlay.suspend()
-    for (const dispose of this._panelKeepAliveDisposers) dispose()
-    this._panelKeepAliveDisposers = []
-    this._portalKeepAliveDisposer?.()
-    this._portalKeepAliveDisposer = undefined
     this._stopPanelCapSync()
-    this._panel.dispose()
+    this._declarative.disconnect()
   }
 
   protected override updated(changed: Map<string, unknown>) {
     // ARIA 回写不依赖 open 分支，任何渲染后都保持与宿主状态同步。
     this._syncTriggerAria()
-
-    if (changed.has('portal') || changed.has('overlayContainer')) {
-      // 同帧 open + reconfigure 可能排两个回调；先结束旧事务，让 reconfigure 成为本帧唯一入口。
-      this._overlay.invalidate()
-      this._overlay.scheduleFrame(() => this._reconfigureOverlay())
-    } else if (changed.has('placement') || changed.has('offset'))
-      requestAnimationFrame(() => this._panel.updatePosition())
-
-    if (changed.has('open')) {
-      if (this.open) {
-        const isInstant = this._shouldOpenInstantly
-        this._shouldOpenInstantly = true
-        this._overlay.scheduleFrame(() => {
-          this._openOverlay(isInstant)
-        })
-        this._focusPanel()
-      } else {
-        this._overlay.invalidate()
-        this._returnFocus()
-        void this._closeOverlay()
-      }
-      const notify = this._pendingNotify
-      this._pendingNotify = undefined
-      if (notify) this._dispatchChange(this.open)
-    }
-
-    if (changed.has('trigger')) {
-      this._triggerController.syncTriggerChange()
-      this._panel.syncArbitration()
-    }
-
+    this._declarative.updated(changed)
     // 打开态的 Lit 属性面重算：面板会话未建立时 getPanel() 为空，是 no-op。
     if (this.open) this._syncPanelScrollClass()
-
-    this._syncOpenWithContent()
+    this._declarative.syncOpenWithContent()
   }
 
   private _onContentSlotChange = () => {
     this.requestUpdate()
-  }
-
-  private _openOverlay(isInstant = false) {
-    /*
-     * 登记与仲裁归属由 anchored panel 完成（claim 要求 panel 已就位，祖先链才判得对）。
-     * 不必再以宿主为 owner 额外登记一次：anchor 是宿主 shadow 内的
-     * `.popover-trigger` 包装 div（不是会被 slot 重定向的 trigger 内容），其祖先链上
-     * 首个已开启 overlay 与从宿主上溯结果一致，多出的那次登记是冗余的。
-     */
-    this._panel.open(isInstant)
-    if (this._portal)
-      applyOverlayVariables(this._portal.panel, this, ['--wui-popover-padding', '--wui-popover-max-height'])
-    this._startPanelCapSync()
   }
 
   /*
@@ -301,7 +179,7 @@ export class WebUiPopover extends defineOverlayDelayProps(LitElement) {
    * 之后读，转发过去的变量已经就位。
    */
   private _syncPanelScrollClass() {
-    const panel = this._panel.getPanel()
+    const panel = this._declarative.getPanel()
     if (!panel) return
     panel.classList.toggle('wui-popover-scroll', getComputedStyle(panel).maxHeight !== 'none')
   }
@@ -319,7 +197,7 @@ export class WebUiPopover extends defineOverlayDelayProps(LitElement) {
    */
   private _startPanelCapSync() {
     this._stopPanelCapSync()
-    const panel = this._panel.getPanel()
+    const panel = this._declarative.getPanel()
     if (!panel) return
     this._syncPanelScrollClass()
     if (typeof ResizeObserver !== 'undefined') {
@@ -366,32 +244,11 @@ export class WebUiPopover extends defineOverlayDelayProps(LitElement) {
       onContentChange: () => this.requestUpdate(),
       migrateAddedNodes: addedNodes => this._migratableContentNodes(addedNodes)
     })
-    this._portal = portal
     portal.panel.id = this._panelId
     portal.panel.setAttribute('role', 'dialog')
     portal.panel.tabIndex = -1
-    this._portalKeepAliveDisposer?.()
-    this._portalKeepAliveDisposer = this._triggerController.bindPanelKeepAlive(portal.panel)
     portal.moveContent(this._migratableContentNodes(Array.from(this.childNodes)))
     return portal
-  }
-
-  private async _closeOverlay() {
-    this._stopPanelCapSync()
-    await this._panel.close(() => this.open, !this._hasOverlayContent())
-  }
-
-  private _reconfigureOverlay() {
-    // portal 变更也会登记 rAF；宿主卸载后不得再通过 reconfigure 重建 panel。
-    if (!this.isConnected) return
-    this._portalKeepAliveDisposer?.()
-    this._portalKeepAliveDisposer = undefined
-    this._panel.reconfigure(this.open)
-    if (this.open) this._overlay.scheduleFrame(() => this._startPanelCapSync())
-  }
-
-  private _dispatchChange(open: boolean) {
-    dispatchOpenChangeEvent(this, open)
   }
 
   /*
@@ -407,15 +264,15 @@ export class WebUiPopover extends defineOverlayDelayProps(LitElement) {
   }
 
   private _focusPanel() {
-    this._overlay.scheduleFrame(() => {
-      const panel = this._panel.getPanel()
+    this._declarative.scheduleFrame(() => {
+      const panel = this._declarative.getPanel()
       const autofocus = panel?.querySelector<HTMLElement>('[autofocus]')
       if (autofocus && !autofocus.matches(':disabled, [disabled]')) autofocus.focus()
     })
   }
 
   private _returnFocus() {
-    const panel = this._panel.getPanel()
+    const panel = this._declarative.getPanel()
     if (!panel?.matches(':focus-within')) return
     this._queryTrigger()?.focus()
   }
@@ -433,7 +290,7 @@ export class WebUiPopover extends defineOverlayDelayProps(LitElement) {
           class="popover-trigger"
           aria-expanded=${String(this.open)}
           aria-controls=${this._panelId}
-          @click=${this._triggerController.handleTriggerClick}
+          @click=${this._declarative.handleTriggerClick}
         >
           <slot name="trigger"></slot>
         </div>
