@@ -30,7 +30,7 @@ import type {
  * 5. trigger-controller 手势路由 + 本地/portal panel keepAlive
  * 6. scroll-lock 租约配对
  * 7. 空内容门控（openedWithContent / syncOpenWithContent）
- * 8. isInert 仲裁同步（不写 DOM inert 属性，仅作用于仲裁 handle）
+ * 8. disabled 自动收口（syncDisabled）与 isInert 仲裁同步（不写 DOM inert 属性，仅作用于仲裁 handle）
  */
 export const defineComboboxSession = () =>
   definePlugin<ComboboxSessionApi, ComboboxSessionHost>(host => {
@@ -90,7 +90,7 @@ export const defineComboboxSession = () =>
     }
 
     const syncInert = () => {
-      panel.getHandle()?.setInert(host.isInert())
+      panel.getHandle()?.setInert(host.isInert?.() ?? false)
     }
 
     const bindLocalPanelKeepAlive = () => {
@@ -269,6 +269,12 @@ export const defineComboboxSession = () =>
       optionRegistry.ensureOptionIds(options)
     }
 
+    const syncDisabled = () => {
+      if (!host.isDisabled()) return
+      triggerController.cancelPending()
+      if (isOpen) close()
+    }
+
     const syncOpenWithContent = () => {
       if (!isOpen) {
         openedWithContent = false
@@ -340,6 +346,7 @@ export const defineComboboxSession = () =>
         triggerController.syncTriggerChange()
         panel.syncArbitration()
       },
+      syncDisabled,
       syncInert,
       reconfigure,
       scheduleReconfigure

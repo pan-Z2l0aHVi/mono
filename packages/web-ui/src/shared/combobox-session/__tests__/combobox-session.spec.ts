@@ -22,6 +22,7 @@ const OPTIONS_HTML_THREE = `
 
 interface HarnessOptions {
   portal?: boolean
+  isDisabled?: () => boolean
   canOpen?: () => boolean
   canClose?: () => boolean
   isInert?: () => boolean
@@ -52,6 +53,7 @@ function createSessionHarness(opts: HarnessOptions = {}) {
   document.body.append(host)
 
   let portalMode = opts.portal ?? false
+  let disabledState = false
   let inertState = false
   let updatedFlag = true
 
@@ -71,7 +73,8 @@ function createSessionHarness(opts: HarnessOptions = {}) {
     getPlacement: () => 'bottom-start',
     isPortal: () => portalMode,
     isNoScrollLock: () => true,
-    canOpen: () => (opts.canOpen ? opts.canOpen() : true),
+    isDisabled: () => (opts.isDisabled ? opts.isDisabled() : disabledState),
+    canOpen: () => (opts.canOpen ? opts.canOpen() : !disabledState),
     canClose: opts.canClose,
     isInert: () => (opts.isInert ? opts.isInert() : inertState),
     hasUpdated: () => updatedFlag,
@@ -117,6 +120,9 @@ function createSessionHarness(opts: HarnessOptions = {}) {
     session,
     setPortal: (next: boolean) => {
       portalMode = next
+    },
+    setDisabled: (next: boolean) => {
+      disabledState = next
     },
     setInert: (next: boolean) => {
       inertState = next
@@ -269,6 +275,56 @@ describe('shared/combobox-session', () => {
       opt.remove()
       h.session.syncOpenWithContent()
       expect(h.session.getIsOpen()).toBe(false)
+
+      h.cleanup()
+    })
+  })
+
+  describe('syncDisabled 禁用自动收口', () => {
+    it('isDisabled 切为 true 时自动关闭已展开会话并派发 open-change', () => {
+      const h = createSessionHarness()
+      const events: boolean[] = []
+      h.host.addEventListener('open-change', e => {
+        events.push((e as CustomEvent<{ open: boolean }>).detail.open)
+      })
+
+      h.session.open({ isKeyboardNavigation: true })
+      expect(h.session.getIsOpen()).toBe(true)
+      expect(h.session.getActiveIndex()).toBe(0)
+
+      // 未禁用时 syncDisabled 不关闭
+      h.session.syncDisabled()
+      expect(h.session.getIsOpen()).toBe(true)
+
+      // 禁用后 syncDisabled 立即关闭、重置 activeIndex 并派发 open-change(false)
+      h.setDisabled(true)
+      h.session.syncDisabled()
+      expect(h.session.getIsOpen()).toBe(false)
+      expect(h.session.getOpenValue()).toBe(false)
+      expect(h.session.getActiveIndex()).toBe(-1)
+      expect(events).toEqual([true, false])
+
+      h.cleanup()
+    })
+
+    it('portal 帧事务挂起期间禁用，syncDisabled 作废该帧不打开 overlay', () => {
+      const rafCallbacks: FrameRequestCallback[] = []
+      vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation(cb => {
+        rafCallbacks.push(cb)
+        return rafCallbacks.length
+      })
+
+      const h = createSessionHarness({ portal: true })
+      h.session.open()
+      expect(h.session.getIsOpen()).toBe(true)
+      expect(h.spies.onAfterOverlayOpen).not.toHaveBeenCalled()
+
+      h.setDisabled(true)
+      h.session.syncDisabled()
+      expect(h.session.getIsOpen()).toBe(false)
+
+      for (const cb of rafCallbacks) cb(16)
+      expect(h.spies.onAfterOverlayOpen).not.toHaveBeenCalled()
 
       h.cleanup()
     })
