@@ -11,28 +11,17 @@ import EditTagsDialog from '@/components/library/EditTagsDialog.vue'
 import { availableFileSource, fileManagerIcon, fileManagerLabel } from '@/components/library/presentation'
 import PreviewDrawer from '@/components/library/PreviewDrawer.vue'
 import { DRAWER_TITLE_EDITOR_KEY } from '@/components/library/rename'
-import {
-  buildUntaggedNodes,
-  computeNodeRadius,
-  type RenderTagEdge,
-  type RenderTagNode,
-  type UntaggedNodeDescriptor
-} from '@/components/map/engine'
 import MapCanvas from '@/components/map/MapCanvas.vue'
 import MapHeader from '@/components/map/MapHeader.vue'
-import MapResourceDrawer, { type MapDrawerMode } from '@/components/map/MapResourceDrawer.vue'
+import MapResourceDrawer from '@/components/map/MapResourceDrawer.vue'
+import { useMapSession } from '@/components/map/mapSession'
 import { hasEditableFocus } from '@/composables/plainTextClipboard'
 import { useLayoutMobile } from '@/composables/useLayoutMobile'
-import { useMapActionStack } from '@/composables/useMapActionStack'
 import { useResourceActions } from '@/composables/useResourceActions'
-import { createLibraryRuntime, type GlobalMapDTO, type LibraryRuntime, type TagNodeDTO } from '@/services/library'
+import { createLibraryRuntime, type LibraryRuntime } from '@/services/library'
 import { userMessage as userErrorMessage } from '@/services/library/userMessage'
 import { wailsPlatformOS } from '@/services/runtime'
 import { toResourceView, useLibraryStore, type ResourceView, type TagColor } from '@/stores/library'
-
-const PAGE_SIZE = 50
-const UNTAGGED_FETCH_LIMIT = 300
-const REFRESH_DEBOUNCE_MS = 200
 
 const props = defineProps<{
   runtime?: LibraryRuntime
@@ -60,130 +49,9 @@ const headerHeight = ref(60)
 const headerCompRef = ref<InstanceType<typeof MapHeader> | null>(null)
 const canvasCompRef = ref<InstanceType<typeof MapCanvas> | null>(null)
 
-const loading = ref(false)
-const hasLoadedOnce = ref(false)
-const globalMap = ref<GlobalMapDTO | null>(null)
-const untaggedDescriptors = ref<UntaggedNodeDescriptor[]>([])
 const searchPreviewIds = ref<ReadonlySet<string>>(new Set())
 
-// 后端基线节点与边
-const rawNodes = computed<TagNodeDTO[]>(() => globalMap.value?.tag_nodes ?? [])
-const unconnectedCount = computed(() => globalMap.value?.unconnected_resource_count ?? 0)
-const totalResourceCount = computed(() => globalMap.value?.total_resource_count ?? 0)
-const isolatedCount = computed(() => rawNodes.value.filter(n => n.isolated).length)
-
-const renderEdges = computed<RenderTagEdge[]>(() =>
-  (globalMap.value?.tag_edges ?? []).map(e => ({
-    id: `${e.source_tag_id}::${e.target_tag_id}`,
-    sourceId: e.source_tag_id,
-    targetId: e.target_tag_id,
-    weight: e.weight
-  }))
-)
-
-const maxResourceCount = computed(() => {
-  let max = 1
-  for (const n of rawNodes.value) {
-    if (n.resource_count > max) max = n.resource_count
-  }
-  return max
-})
-
-const baseTagNodes = computed(() => {
-  const maxCount = maxResourceCount.value
-  return rawNodes.value.map(n => ({
-    ...n,
-    baseX: n.x,
-    baseY: n.y,
-    radius: computeNodeRadius(n.resource_count, maxCount)
-  }))
-})
-
-const untaggedBaseNodes = computed(() =>
-  buildUntaggedNodes(baseTagNodes.value, unconnectedCount.value, untaggedDescriptors.value, new Map())
-)
-
-const topologyNodes = computed(() => [
-  ...rawNodes.value.map(n => ({
-    id: n.tag_id,
-    componentHash: n.component_hash,
-    isolated: n.isolated
-  })),
-  ...untaggedBaseNodes.value.map(n => ({
-    id: n.id,
-    componentHash: n.componentHash,
-    isolated: false
-  }))
-])
-
-const actionStack = useMapActionStack({
-  nodes: () => topologyNodes.value,
-  edges: () => renderEdges.value
-})
-
-const renderNodes = computed<RenderTagNode[]>(() => {
-  const offsets = actionStack.nodeOffsets.value
-  const tagNodes: RenderTagNode[] = baseTagNodes.value.map(n => {
-    const off = offsets.get(n.tag_id)
-    return {
-      id: n.tag_id,
-      name: n.name,
-      color: n.color,
-      resourceCount: n.resource_count,
-      baseX: n.baseX,
-      baseY: n.baseY,
-      x: n.baseX + (off?.dx ?? 0),
-      y: n.baseY + (off?.dy ?? 0),
-      radius: n.radius,
-      degree: n.degree,
-      componentId: n.component_id,
-      componentHash: n.component_hash,
-      isolated: n.isolated,
-      kind: 'tag'
-    }
-  })
-
-  const untaggedNodes = buildUntaggedNodes(
-    tagNodes.map(n => ({ baseX: n.x, baseY: n.y, radius: n.radius })),
-    unconnectedCount.value,
-    untaggedDescriptors.value,
-    offsets
-  )
-  return [...tagNodes, ...untaggedNodes]
-})
-
-const searchCandidates = computed(() =>
-  rawNodes.value.map(n => ({
-    id: n.tag_id,
-    name: n.name,
-    color: n.color,
-    resourceCount: n.resource_count,
-    isolated: n.isolated
-  }))
-)
-
-const allTagNames = computed(() => {
-  const names = new Set<string>(store.allTagNames)
-  for (const n of rawNodes.value) names.add(n.name)
-  return [...names].sort()
-})
-
-const tagColorsMap = computed<Record<string, TagColor>>(() => {
-  const map: Record<string, TagColor> = { ...store.tagColors }
-  for (const n of rawNodes.value) map[n.name] = n.color
-  return map
-})
-
-// ==================== 资源抽屉与叠层交互 ====================
-const drawerOpen = ref(false)
-const drawerMode = ref<MapDrawerMode | null>(null)
-const drawerLoading = ref(false)
-const drawerLoadingMore = ref(false)
-const drawerResources = ref<ResourceView[]>([])
-const drawerTotal = ref(0)
-const drawerHasMore = ref(false)
-const drawerCooccurring = ref<TagNodeDTO[]>([])
-
+// ==================== 资源叠层与交互状态 ====================
 const previewResource = ref<ResourceView | null>(null)
 const previewOpen = ref(false)
 const detailResource = ref<ResourceView | null>(null)
@@ -202,14 +70,6 @@ const contextMenuRef = ref<WebUiContextMenu | null>(null)
 const contextResource = ref<ResourceView | null>(null)
 let contextMenuOpenVersion = 0
 
-watch(drawerOpen, open => {
-  if (!open) {
-    selectedResourceId.value = null
-    contextMenuOpenVersion++
-    contextMenuRef.value?.close?.()
-  }
-})
-
 // 离开守卫弹窗 + 可重入锁 + 先整页 shake 再弹出
 const leaveDialogOpen = ref(false)
 const leaveDialogShaking = ref(false)
@@ -218,230 +78,62 @@ let leaveGuardPromise: Promise<boolean> | null = null
 let resolveLeaveGuard: ((allow: boolean) => void) | null = null
 let shakeTimer: ReturnType<typeof setTimeout> | null = null
 
-const hasAnyModalOpen = computed(
-  () =>
-    leaveDialogOpen.value ||
-    deleteDialogOpen.value ||
-    editTagsOpen.value ||
-    detailOpen.value ||
-    previewOpen.value ||
-    drawerOpen.value
+const hasExternalModalOpen = computed(
+  () => leaveDialogOpen.value || deleteDialogOpen.value || editTagsOpen.value || detailOpen.value || previewOpen.value
 )
 
-let globalReqSeq = 0
-let drawerReqSeq = 0
-let pendingReconcile = false
-let refreshDebounceTimer: ReturnType<typeof setTimeout> | null = null
-
-watch(hasAnyModalOpen, open => {
-  if (!open && pendingReconcile) {
-    pendingReconcile = false
-    actionStack.reconcileAfterRefresh()
+const session = useMapSession(rt, {
+  hasOpenOverlays: () => hasExternalModalOpen.value,
+  reportError: (cause, fallback) => {
+    toast.error(userErrorMessage(cause, fallback))
   }
 })
+const {
+  actionStack,
+  loading,
+  hasLoadedOnce,
+  rawNodes,
+  unconnectedCount,
+  totalResourceCount,
+  isolatedCount,
+  renderEdges,
+  renderNodes,
+  searchCandidates,
+  drawerOpen,
+  drawerMode,
+  drawerLoading,
+  drawerLoadingMore,
+  drawerResources,
+  drawerTotal,
+  drawerHasMore,
+  drawerCooccurring,
+  openNodeDrawer,
+  openEdgeDrawer,
+  openUnconnectedDrawer,
+  loadMoreDrawer: handleLoadMore
+} = session
 
-async function loadUntaggedDescriptors(seq: number, count: number) {
-  if (!rt.isAvailable || !rt.map || count <= 0) {
-    untaggedDescriptors.value = []
-    return
+const hasAnyModalOpen = computed(() => hasExternalModalOpen.value || drawerOpen.value)
+
+const allTagNames = computed(() => {
+  const names = new Set<string>(store.allTagNames)
+  for (const n of rawNodes.value) names.add(n.name)
+  return [...names].sort()
+})
+
+const tagColorsMap = computed<Record<string, TagColor>>(() => {
+  const map: Record<string, TagColor> = { ...store.tagColors }
+  for (const n of rawNodes.value) map[n.name] = n.color
+  return map
+})
+
+watch(drawerOpen, open => {
+  if (!open) {
+    selectedResourceId.value = null
+    contextMenuOpenVersion++
+    contextMenuRef.value?.close?.()
   }
-  try {
-    const res = await rt.map.listUnconnectedResources(Math.min(count, UNTAGGED_FETCH_LIMIT), 0)
-    if (seq !== globalReqSeq) return
-    untaggedDescriptors.value = res.resources.map(r => ({
-      id: r.id,
-      name: r.title
-    }))
-  } catch {
-    if (seq !== globalReqSeq) return
-    // 名称拉取失败时清空旧描述，回退到占位灰色节点，不展示过期资源名称
-    untaggedDescriptors.value = []
-  }
-}
-
-async function loadGlobalMap(opts?: { silent?: boolean }): Promise<boolean> {
-  if (!rt.isAvailable || !rt.map) {
-    globalMap.value = {
-      tag_nodes: [],
-      tag_edges: [],
-      unconnected_resource_count: 0,
-      total_resource_count: 0,
-      bounds: { min_x: 0, max_x: 0, min_y: 0, max_y: 0 },
-      topology_hash: ''
-    }
-    untaggedDescriptors.value = []
-    hasLoadedOnce.value = true
-    return true
-  }
-
-  const seq = ++globalReqSeq
-  if (!opts?.silent && !hasLoadedOnce.value) loading.value = true
-  try {
-    const data = await rt.map.getGlobalMap()
-    if (seq !== globalReqSeq) return false
-    globalMap.value = data
-    hasLoadedOnce.value = true
-    if (hasAnyModalOpen.value) {
-      pendingReconcile = true
-    } else {
-      pendingReconcile = false
-      actionStack.reconcileAfterRefresh()
-    }
-    void loadUntaggedDescriptors(seq, data.unconnected_resource_count)
-    return true
-  } catch (cause) {
-    if (seq !== globalReqSeq) return false
-    toast.error(userErrorMessage(cause, '加载关系图谱失败'))
-    return false
-  } finally {
-    if (seq === globalReqSeq) loading.value = false
-  }
-}
-
-function isDrawerModeAlive(mode: MapDrawerMode): boolean {
-  if (mode.kind === 'tag') {
-    return rawNodes.value.some(n => n.tag_id === mode.tagId)
-  }
-  if (mode.kind === 'bridge') {
-    return rawNodes.value.some(n => n.tag_id === mode.tagAId) && rawNodes.value.some(n => n.tag_id === mode.tagBId)
-  }
-  return true
-}
-
-function clearDrawerToEmptyState() {
-  ++drawerReqSeq
-  drawerLoading.value = false
-  drawerLoadingMore.value = false
-  drawerResources.value = []
-  drawerTotal.value = 0
-  drawerHasMore.value = false
-  drawerCooccurring.value = []
-}
-
-async function refreshOpenDrawer() {
-  if (!drawerOpen.value || !drawerMode.value) return
-  const mode = drawerMode.value
-  if (!isDrawerModeAlive(mode)) {
-    clearDrawerToEmptyState()
-    return
-  }
-  const limit = Math.max(PAGE_SIZE, drawerResources.value.length)
-  await fetchDrawerPage(mode, 0, false, limit)
-}
-
-function scheduleBackgroundRefresh() {
-  if (refreshDebounceTimer) clearTimeout(refreshDebounceTimer)
-  refreshDebounceTimer = setTimeout(() => {
-    refreshDebounceTimer = null
-    void (async () => {
-      const updated = await loadGlobalMap({ silent: true })
-      if (updated) await refreshOpenDrawer()
-    })()
-  }, REFRESH_DEBOUNCE_MS)
-}
-
-async function fetchDrawerPage(mode: MapDrawerMode, offset: number, append: boolean, limit = PAGE_SIZE) {
-  if (!rt.isAvailable || !rt.map) return
-  const seq = ++drawerReqSeq
-  if (append) drawerLoadingMore.value = true
-  else drawerLoading.value = true
-
-  try {
-    if (mode.kind === 'tag') {
-      const res = await rt.map.getLocalMapPage(mode.tagId, limit, offset)
-      if (seq !== drawerReqSeq) return
-      const mapped = res.resources.map(toResourceView)
-      drawerResources.value = append ? [...drawerResources.value, ...mapped] : mapped
-      drawerTotal.value = res.total
-      drawerHasMore.value = res.has_more
-      drawerCooccurring.value = res.cooccurring_tags
-    } else if (mode.kind === 'bridge') {
-      const res = await rt.map.getBridgeResources(mode.tagAId, mode.tagBId, limit, offset)
-      if (seq !== drawerReqSeq) return
-      const mapped = res.resources.map(toResourceView)
-      drawerResources.value = append ? [...drawerResources.value, ...mapped] : mapped
-      drawerTotal.value = res.total
-      drawerHasMore.value = res.has_more
-      drawerCooccurring.value = []
-    } else {
-      const res = await rt.map.listUnconnectedResources(limit, offset)
-      if (seq !== drawerReqSeq) return
-      const mapped = res.resources.map(toResourceView)
-      drawerResources.value = append ? [...drawerResources.value, ...mapped] : mapped
-      drawerTotal.value = res.total
-      drawerHasMore.value = res.has_more
-      drawerCooccurring.value = []
-    }
-  } catch (cause) {
-    if (seq !== drawerReqSeq) return
-    if (!isDrawerModeAlive(mode)) {
-      clearDrawerToEmptyState()
-      return
-    }
-    toast.error(userErrorMessage(cause, '加载资源列表失败'))
-  } finally {
-    if (seq === drawerReqSeq) {
-      drawerLoading.value = false
-      drawerLoadingMore.value = false
-    }
-  }
-}
-
-function openNodeDrawer(tagId: string) {
-  const node = rawNodes.value.find(n => n.tag_id === tagId)
-  if (!node) return
-  const mode: MapDrawerMode = {
-    kind: 'tag',
-    tagId: node.tag_id,
-    tagName: node.name,
-    tagColor: node.color
-  }
-  drawerMode.value = mode
-  drawerResources.value = []
-  drawerCooccurring.value = []
-  drawerTotal.value = node.resource_count
-  drawerHasMore.value = false
-  drawerOpen.value = true
-  void fetchDrawerPage(mode, 0, false)
-}
-
-function openEdgeDrawer(sourceId: string, targetId: string) {
-  const a = rawNodes.value.find(n => n.tag_id === sourceId)
-  const b = rawNodes.value.find(n => n.tag_id === targetId)
-  if (!a || !b) return
-  const mode: MapDrawerMode = {
-    kind: 'bridge',
-    tagAId: a.tag_id,
-    tagAName: a.name,
-    tagAColor: a.color,
-    tagBId: b.tag_id,
-    tagBName: b.name,
-    tagBColor: b.color
-  }
-  drawerMode.value = mode
-  drawerResources.value = []
-  drawerCooccurring.value = []
-  drawerTotal.value = 0
-  drawerHasMore.value = false
-  drawerOpen.value = true
-  void fetchDrawerPage(mode, 0, false)
-}
-
-function openUnconnectedDrawer() {
-  const mode: MapDrawerMode = { kind: 'unconnected' }
-  drawerMode.value = mode
-  drawerResources.value = []
-  drawerCooccurring.value = []
-  drawerTotal.value = unconnectedCount.value
-  drawerHasMore.value = false
-  drawerOpen.value = true
-  void fetchDrawerPage(mode, 0, false)
-}
-
-function handleLoadMore() {
-  if (!drawerMode.value || drawerLoadingMore.value || !drawerHasMore.value) return
-  void fetchDrawerPage(drawerMode.value, drawerResources.value.length, true)
-}
+})
 
 function handleSwitchTag(tagId: string) {
   actionStack.focusNode(tagId, { revealIsolated: true })
@@ -515,7 +207,7 @@ async function handleRowContextMenu(resource: ResourceView, event: MouseEvent) {
 }
 
 function syncUpdatedResourceLocally(updated: ResourceView) {
-  drawerResources.value = drawerResources.value.map(item => (item.id === updated.id ? updated : item))
+  session.patchDrawerResource(updated)
   if (previewResource.value?.id === updated.id) previewResource.value = updated
   if (detailResource.value?.id === updated.id) detailResource.value = updated
   if (editTagsTarget.value?.id === updated.id) editTagsTarget.value = updated
@@ -527,8 +219,7 @@ async function handleSaveTags(resourceId: string, tagNames: string[]) {
     const saved = await actions.saveTags(resourceId, tagNames)
     syncUpdatedResourceToStore(saved)
     editTagsOpen.value = false
-    const updated = await loadGlobalMap({ silent: true })
-    if (updated) await refreshOpenDrawer()
+    await session.refreshAllSilent()
   } catch {
     // 错误已由 actions.reportError 统一呈现。
   } finally {
@@ -569,13 +260,11 @@ async function handleConfirmDelete() {
     const { deletedIds, error } = await actions.deleteResources([target.id])
     if (deletedIds.length) {
       store.removeResources(deletedIds)
-      drawerResources.value = drawerResources.value.filter(item => item.id !== target.id)
-      drawerTotal.value = Math.max(0, drawerTotal.value - 1)
+      session.removeDrawerResource(target.id)
       if (previewResource.value?.id === target.id) previewOpen.value = false
       if (detailResource.value?.id === target.id) detailOpen.value = false
       deleteDialogOpen.value = false
-      const updated = await loadGlobalMap({ silent: true })
-      if (updated) await refreshOpenDrawer()
+      await session.refreshAllSilent()
     }
     if (error) return
   } finally {
@@ -702,23 +391,9 @@ function handleWindowKeydown(event: KeyboardEvent) {
 }
 
 let headerObserver: ResizeObserver | null = null
-let stopSyncBatch: (() => void) | null = null
-let stopAvailability: (() => void) | null = null
-let stopLibraryChanged: (() => void) | null = null
 
 onMounted(() => {
-  void loadGlobalMap()
-
-  stopSyncBatch = rt.events.onSyncBatchApplied(() => {
-    scheduleBackgroundRefresh()
-  })
-  stopAvailability = rt.events.onSourceAvailability(() => {
-    scheduleBackgroundRefresh()
-  })
-  stopLibraryChanged = rt.events.onLibraryChanged(event => {
-    if (event.origin === 'gui') return
-    scheduleBackgroundRefresh()
-  })
+  session.start()
 
   if (headerRef.value) {
     headerHeight.value = Math.round(headerRef.value.getBoundingClientRect().height) || 60
@@ -735,10 +410,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleWindowKeydown)
   headerObserver?.disconnect()
-  stopSyncBatch?.()
-  stopAvailability?.()
-  stopLibraryChanged?.()
-  if (refreshDebounceTimer) clearTimeout(refreshDebounceTimer)
+  session.dispose()
   if (shakeTimer) clearTimeout(shakeTimer)
   if (resolveLeaveGuard) settleLeaveGuard(false)
 })
@@ -946,7 +618,7 @@ const noopEditorRef = () => {}
         </web-ui-dropdown-item>
         <web-ui-dropdown-item
           v-if="contextResource"
-          style="color: var(--wui-color-danger, #dc2626); --wui-icon-color: var(--wui-color-danger, #dc2626)"
+          style="--wui-icon-color: var(--wui-color-danger, #dc2626); color: var(--wui-color-danger, #dc2626)"
           @click="openDeleteConfirm(contextResource)"
         >
           <web-ui-icon

@@ -5,22 +5,12 @@ import { computed } from 'vue'
 
 import { primarySource, tagClass } from '@/components/library/presentation'
 import ResourceRow from '@/components/library/ResourceRow.vue'
+import type { MapDrawerMode } from '@/components/map/mapSession'
 import { MonoDigits } from '@/components/mono-digits'
 import type { TagNodeDTO } from '@/services/library'
-import type { ResourceView, TagColor } from '@/stores/library'
+import type { ResourceView } from '@/stores/library'
 
-export type MapDrawerMode =
-  | { kind: 'tag'; tagId: string; tagName: string; tagColor: TagColor }
-  | {
-      kind: 'bridge'
-      tagAId: string
-      tagAName: string
-      tagAColor: TagColor
-      tagBId: string
-      tagBName: string
-      tagBColor: TagColor
-    }
-  | { kind: 'unconnected' }
+export type { MapDrawerMode }
 
 const props = defineProps<{
   open: boolean
