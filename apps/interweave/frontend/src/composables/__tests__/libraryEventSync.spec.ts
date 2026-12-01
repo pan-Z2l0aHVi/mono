@@ -20,7 +20,7 @@ import {
   ResourceKind,
   SourceType
 } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import { createLibraryEventSync } from '../libraryEventSync'
+import { createLibraryEventSync, type LibraryEventSyncOptions } from '../libraryEventSync'
 
 function createResource(id: string, title = `Resource ${id}`, available = true): ResourceDTO {
   return ResourceDTO.createFrom({
@@ -51,7 +51,11 @@ function createResource(id: string, title = `Resource ${id}`, available = true):
 
 function createHarness(
   store: ReturnType<typeof useLibraryStore>,
-  overrides: { isAvailable?: boolean; list?: LibraryRuntime['resources']['list'] } = {}
+  overrides: {
+    isAvailable?: boolean
+    list?: LibraryRuntime['resources']['list']
+    options?: Partial<LibraryEventSyncOptions>
+  } = {}
 ) {
   let onAvailability: ((e: SourceAvailabilityEventDTO) => void) | null = null
   let onSyncBatch: ((e: SyncBatchEventDTO) => void) | null = null
@@ -113,7 +117,7 @@ function createHarness(
   }
 
   const reportError = vi.fn<(cause: unknown, fallback?: string) => void>()
-  const sync = createLibraryEventSync(runtime, store, { reportError })
+  const sync = createLibraryEventSync(runtime, store, { reportError, ...overrides.options })
 
   return {
     runtime,
@@ -204,6 +208,48 @@ describe('createLibraryEventSync', () => {
     expect(h.store.resources[0]?.title).toBe('Fresh After Availability')
     expect(h.store.resources[0]?.available).toBe(false)
     h.sync.dispose()
+  })
+
+  it('首屏加载失败且在途期间收到事件时触发尽力而为补刷；补刷若也失败则经 reportError 上报', async () => {
+    let rejectFirst!: (reason?: unknown) => void
+    const firstList = new Promise<ResourceDTO[]>((_resolve, reject) => {
+      rejectFirst = reject
+    })
+    const h = createHarness(useLibraryStore())
+    h.list.mockImplementationOnce(() => firstList)
+    h.list.mockRejectedValueOnce(new Error('补刷依然失败'))
+
+    const loading = h.sync.loadResources()
+    h.emitLibraryChanged({ scope: 'resources', resource_ids: ['r1'], origin: 'mcp' })
+
+    rejectFirst(new Error('首屏瞬时失败'))
+    await expect(loading).rejects.toThrow('首屏瞬时失败')
+    await vi.waitFor(() => expect(h.list).toHaveBeenCalledTimes(2))
+    await vi.waitFor(() => expect(h.reportError).toHaveBeenCalledTimes(2))
+    expect(h.reportError).toHaveBeenNthCalledWith(1, expect.objectContaining({ message: '首屏瞬时失败' }))
+    expect(h.reportError).toHaveBeenNthCalledWith(2, expect.objectContaining({ message: '补刷依然失败' }))
+    h.sync.dispose()
+  })
+
+  it('首屏落定后非 gui 的 onLibraryChanged 经防抖触发全量刷新并更新 store', async () => {
+    vi.useFakeTimers()
+    try {
+      const h = createHarness(useLibraryStore())
+      h.list.mockResolvedValueOnce([createResource('r1', 'Initial', true)])
+      h.list.mockResolvedValueOnce([createResource('r1', 'Updated By MCP', true)])
+
+      await h.sync.loadResources()
+      expect(h.store.resources[0]?.title).toBe('Initial')
+
+      h.emitLibraryChanged({ scope: 'resources', resource_ids: ['r1'], origin: 'mcp' })
+      await vi.runAllTimersAsync()
+
+      expect(h.list).toHaveBeenCalledTimes(2)
+      expect(h.store.resources[0]?.title).toBe('Updated By MCP')
+      h.sync.dispose()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('首屏落定后 onSourceAvailability 直接更新 store 而不触发全量 list 刷新', async () => {

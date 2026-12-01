@@ -15,7 +15,7 @@ export interface LibraryEventSyncOptions {
  * 资料库页独占的事件同步协调器：
  * - 将首次 `loadResources()` 与 `onSourceAvailability` / `onSyncBatchApplied` / `onLibraryChanged`
  *   纳入同一单调递增 `fullRefreshSeq`，防止慢速全量拉取覆盖更新快照；
- * - 首屏加载在途期间统一用 `dirtyWhileLoading` 门控三类事件，落定后补跑一次受控全量刷新；
+ * - 首屏加载在途期间统一用 `dirtyWhileLoading` 门控三类事件，落定后（含失败恢复）补跑一次受控全量刷新；
  * - 保持 `stores/library.ts` 100% 无头，由页面 `onScopeDispose` 显式释放监听。
  */
 export function createLibraryEventSync(
@@ -29,6 +29,16 @@ export function createLibraryEventSync(
   let dirtyWhileLoading = false
   let fullRefreshSeq = 0
   let appliedFullRefreshSeq = 0
+
+  function reportRefreshError(error: unknown) {
+    if (options?.onLibraryChangedError) {
+      options.onLibraryChangedError(error)
+    } else if (options?.reportError) {
+      options.reportError(error)
+    } else {
+      console.error('library:changed refresh failed:', error)
+    }
+  }
 
   function createGuardedFullRefresh() {
     let latestSeq = 0
@@ -54,7 +64,7 @@ export function createLibraryEventSync(
       appliedFullRefreshSeq = seq
       store.setResources(resources)
     } catch (error) {
-      options?.onLibraryChangedError?.(error)
+      reportRefreshError(error)
     }
   }
 
@@ -68,21 +78,19 @@ export function createLibraryEventSync(
     initialLoadInFlight = true
     dirtyWhileLoading = false
     const seq = ++fullRefreshSeq
-    let loadSucceeded = false
     try {
       const resources = await runtime.resources.list()
       if (!disposed && seq >= appliedFullRefreshSeq) {
         appliedFullRefreshSeq = seq
         store.setResources(resources)
       }
-      loadSucceeded = true
     } catch (cause) {
       options?.reportError?.(cause)
       throw cause
     } finally {
       isLoading.value = false
       initialLoadInFlight = false
-      if (!disposed && dirtyWhileLoading && loadSucceeded) {
+      if (!disposed && dirtyWhileLoading) {
         dirtyWhileLoading = false
         void runGuardedFullRefresh()
       } else {
@@ -108,13 +116,7 @@ export function createLibraryEventSync(
   const libraryChangeConsumer = createLibraryChangeConsumer({
     fetchAll: libraryChangeFullRefresh.fetchAll,
     applyAll: libraryChangeFullRefresh.applyAll,
-    onError: error => {
-      if (options?.onLibraryChangedError) {
-        options.onLibraryChangedError(error)
-      } else {
-        console.error('library:changed refresh failed:', error)
-      }
-    }
+    onError: reportRefreshError
   })
 
   const stopSourceAvailability = runtime.events.onSourceAvailability(event => {
