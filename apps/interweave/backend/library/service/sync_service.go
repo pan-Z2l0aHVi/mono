@@ -272,7 +272,7 @@ func (s *SyncService) ClearDeletedFileExclusions(ctx context.Context, folderID s
 
 // RetrySyncFolder 重新检测 paused_root_missing 目录并在恢复后重启监听。
 func (s *SyncService) RetrySyncFolder(ctx context.Context, folderID string) (SyncReconcileResultDTO, error) {
-	res, err := s.coord.RetrySyncFolderReconcile(ctx, folderID)
+	res, err := s.coord.RetrySyncFolder(ctx, folderID)
 	if err != nil {
 		return SyncReconcileResultDTO{}, s.mapError(err)
 	}

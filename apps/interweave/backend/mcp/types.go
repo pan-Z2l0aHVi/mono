@@ -96,7 +96,7 @@ type SyncCoordinator interface {
 	AddSyncExclusion(ctx context.Context, folderID string, kind storage.SyncExclusionKind, rawPattern string) (core.SyncFolderView, error)
 	RemoveSyncExclusion(ctx context.Context, exclusionID string) (core.SyncFolderView, error)
 	ClearDeletedFileExclusions(ctx context.Context, folderID string) (core.SyncFolderView, error)
-	RetrySyncFolder(ctx context.Context, folderID string) (core.SyncFolderView, error)
+	RetrySyncFolder(ctx context.Context, folderID string) (core.ReconcileResult, error)
 	ConfirmSyncFolderMassDelete(ctx context.Context, folderID string, generation int64) (core.ReconcileResult, error)
 }
 

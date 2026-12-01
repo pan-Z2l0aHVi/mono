@@ -253,7 +253,7 @@ func TestRuntimeMedia404RouterFailClosedAndRouting(t *testing.T) {
 	if err := rt.Core().SetSyncFolderStatus(ctx, folder.ID, storage.SyncFolderStatusPausedRootMissing, "missing"); err != nil {
 		t.Fatalf("SetSyncFolderStatus: %v", err)
 	}
-	router := media404Router{core: rt.core, gate: rt.gate, syncMgr: nil}
+	router := media404Router{core: rt.core, gate: rt.gate, syncCoord: nil}
 	flipped, err := router.ReportFileUnavailable(ctx, sourceID)
 	if err != nil || flipped {
 		t.Fatalf("expected (false, nil) under circuit-open, got flipped=%v err=%v", flipped, err)
@@ -263,21 +263,21 @@ func TestRuntimeMedia404RouterFailClosedAndRouting(t *testing.T) {
 		t.Fatalf("expected source to stay Available=true under circuit-open, got %+v err=%v", afterCircuit, err)
 	}
 
-	// 恢复目录为活跃态：分别验证真实 syncMgr 路由与 nil syncMgr 兜底均不穿透到 AvailabilityGate。
+	// 恢复目录为活跃态：分别验证真实 syncCoord 路由与 nil syncCoord 兜底均不穿透到 AvailabilityGate。
 	if err := rt.Core().SetSyncFolderStatus(ctx, folder.ID, storage.SyncFolderStatusActive, ""); err != nil {
 		t.Fatalf("SetSyncFolderStatus active: %v", err)
 	}
-	if rt.syncManager == nil {
-		t.Fatal("expected non-nil rt.syncManager")
+	if rt.syncCoordinator == nil {
+		t.Fatal("expected non-nil rt.syncCoordinator")
 	}
-	routerWithSync := media404Router{core: rt.core, gate: rt.gate, syncMgr: rt.syncManager}
+	routerWithSync := media404Router{core: rt.core, gate: rt.gate, syncCoord: rt.syncCoordinator}
 	flipped, err = routerWithSync.ReportFileUnavailable(ctx, sourceID)
 	if err != nil || flipped {
-		t.Fatalf("expected (false, nil) for active sync source with syncMgr, got flipped=%v err=%v", flipped, err)
+		t.Fatalf("expected (false, nil) for active sync source with syncCoord, got flipped=%v err=%v", flipped, err)
 	}
 	flipped, err = router.ReportFileUnavailable(ctx, sourceID)
 	if err != nil || flipped {
-		t.Fatalf("expected (false, nil) for active sync source even with nil syncMgr, got flipped=%v err=%v", flipped, err)
+		t.Fatalf("expected (false, nil) for active sync source even with nil syncCoord, got flipped=%v err=%v", flipped, err)
 	}
 	afterActive, err := rt.Core().ListResources(ctx)
 	if err != nil || !afterActive[0].Sources[0].Available {

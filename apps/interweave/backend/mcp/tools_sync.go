@@ -204,7 +204,10 @@ func registerSyncTools(
 		callCtx, cancel := context.WithTimeout(ctx, toolCallTimeout)
 		defer cancel()
 
-		view, err := syncCoord.RetrySyncFolder(callCtx, folderID)
+		if _, err := syncCoord.RetrySyncFolder(callCtx, folderID); err != nil {
+			return mapToolError[SyncFolderDTO](err, logf)
+		}
+		view, err := syncCoord.GetSyncFolder(callCtx, folderID)
 		if err != nil {
 			return mapToolError[SyncFolderDTO](err, logf)
 		}
