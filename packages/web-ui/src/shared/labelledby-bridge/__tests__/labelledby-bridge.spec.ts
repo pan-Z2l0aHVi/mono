@@ -145,6 +145,43 @@ describe('defineLabelledbyBridge', () => {
     expect(target.ariaLabelledByElements).toBeNull()
   })
 
+  it('遵循 WAI-ARIA AccName 1.2：不递归跟随被引用节点自身或其子节点上的 aria-labelledby', () => {
+    const outerSource = document.createElement('span')
+    outerSource.id = 'bridge-outer-source'
+    outerSource.textContent = '外部来源'
+
+    const aliasLabel = document.createElement('span')
+    aliasLabel.id = 'bridge-alias-label'
+    aliasLabel.setAttribute('aria-labelledby', outerSource.id)
+    aliasLabel.textContent = '自身文本'
+
+    const nestedWrapper = document.createElement('span')
+    nestedWrapper.id = 'bridge-nested-wrapper'
+    const nestedChild = document.createElement('span')
+    nestedChild.setAttribute('aria-labelledby', outerSource.id)
+    nestedChild.textContent = '子节点文本'
+    nestedWrapper.append('前缀 ', nestedChild)
+
+    const host = document.createElement('div')
+    document.body.append(outerSource, aliasLabel, nestedWrapper, host)
+
+    const bridge = defineLabelledbyBridge().make({
+      host,
+      getIdRefs: () => `${aliasLabel.id} ${nestedWrapper.id}`,
+      onChange: () => {}
+    })
+    cleanups.push(() => {
+      bridge.disconnect()
+      host.remove()
+      outerSource.remove()
+      aliasLabel.remove()
+      nestedWrapper.remove()
+    })
+
+    bridge.sync()
+    expect(bridge.getText()).toBe('自身文本 前缀 子节点文本')
+  })
+
   it('disconnect 后不再响应外部节点变更', async () => {
     const label = document.createElement('span')
     label.id = 'bridge-disconnect-label'
@@ -159,15 +196,19 @@ describe('defineLabelledbyBridge', () => {
       onChange
     })
     cleanups.push(() => {
+      bridge.disconnect()
       host.remove()
       label.remove()
     })
 
     bridge.sync()
-    bridge.disconnect()
+    // 正向控制：连接态下修改引用节点文本必须触发 onChange
+    label.textContent = '连接态变更'
+    await vi.waitFor(() => expect(onChange).toHaveBeenCalledTimes(1))
 
-    label.textContent = '变更后'
+    bridge.disconnect()
+    label.textContent = '断开后变更'
     await new Promise(resolve => setTimeout(resolve, 20))
-    expect(onChange).not.toHaveBeenCalled()
+    expect(onChange).toHaveBeenCalledTimes(1)
   })
 })

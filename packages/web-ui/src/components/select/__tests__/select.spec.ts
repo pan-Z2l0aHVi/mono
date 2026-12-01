@@ -4,7 +4,15 @@ import '@/components/option'
 import { describe, expect, it } from 'vite-plus/test'
 
 import type { WebUiOption } from '@/components/option'
-import { cleanupElement, flushSlotChange, queryA11y, spyEvents, waitForFrame, waitForUpdate } from '@/shared/test-utils'
+import {
+  cleanupElement,
+  flushSlotChange,
+  getPortalPanels,
+  queryA11y,
+  spyEvents,
+  waitForFrame,
+  waitForUpdate
+} from '@/shared/test-utils'
 
 import type { WebUiSelect } from '..'
 
@@ -901,6 +909,70 @@ describe('WebUiSelect 组件', () => {
 
     expect(el.open).toBe(false)
     expect(el.hasAttribute('open')).toBe(false)
+
+    cleanupElement(el)
+  })
+
+  it('禁用态下切换 portal 或变更 trigger slot 触发 reconfigure 不得重新打开面板', async () => {
+    const el = createSelect(OPTIONS_HTML)
+    await waitForUpdate(el)
+
+    const combobox = queryA11y(el, '[role="combobox"]') as HTMLElement
+    expect(combobox.getAttribute('aria-controls')).toBe('web-ui-select-listbox')
+    expect(combobox.hasAttribute('data-custom-trigger')).toBe(false)
+
+    const events: boolean[] = []
+    el.addEventListener('open-change', e => {
+      events.push((e as CustomEvent<{ open: boolean }>).detail.open)
+    })
+
+    combobox.click()
+    await waitForUpdate(el)
+    expect(el.open).toBe(true)
+
+    el.disabled = true
+    await waitForUpdate(el)
+    expect(el.open).toBe(false)
+    expect(events).toEqual([true, false])
+
+    el.portal = true
+    await waitForUpdate(el)
+    await waitForFrame()
+    await waitForUpdate(el)
+    // 正向对照：portal 模式已生效（不再输出同根 aria-controls）
+    expect(combobox.hasAttribute('aria-controls')).toBe(false)
+    expect(el.open).toBe(false)
+    expect(el.hasAttribute('open')).toBe(false)
+    expect(events).toEqual([true, false])
+
+    const customTrigger = document.createElement('span')
+    customTrigger.slot = 'trigger'
+    customTrigger.textContent = 'Custom'
+    el.prepend(customTrigger)
+    await flushSlotChange(el)
+    await waitForUpdate(el)
+    await waitForFrame()
+    await waitForUpdate(el)
+    // 正向对照：trigger slot 已被重新解析并触发 reconfigure
+    expect(projectedCount(el, 'trigger')).toBe(1)
+    expect(combobox.hasAttribute('data-custom-trigger')).toBe(true)
+    expect(el.open).toBe(false)
+    expect(el.hasAttribute('open')).toBe(false)
+    expect(events).toEqual([true, false])
+
+    // 恢复可用后打开，验证 reconfigure 后的 portal 面板正常承载选项
+    el.disabled = false
+    await waitForUpdate(el)
+    combobox.click()
+    await waitForUpdate(el)
+    await waitForFrame()
+    await waitForUpdate(el)
+    expect(el.open).toBe(true)
+    expect(events).toEqual([true, false, true])
+    expect(el.querySelector('web-ui-option')).toBeNull()
+    const portalPanels = getPortalPanels('listbox')
+    expect(portalPanels.length).toBeGreaterThan(0)
+    expect(portalPanels.some(panel => panel.querySelector('web-ui-option') !== null)).toBe(true)
 
     cleanupElement(el)
   })

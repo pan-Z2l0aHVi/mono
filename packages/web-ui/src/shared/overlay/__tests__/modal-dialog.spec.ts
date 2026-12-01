@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { defineModalDialog } from '../modal-dialog'
 
+const activeModals: Array<{ disconnect: () => void }> = []
+
 afterEach(() => {
+  while (activeModals.length > 0) activeModals.pop()?.disconnect()
   document.body.replaceChildren()
   document.documentElement.style.overflow = ''
   vi.restoreAllMocks()
@@ -38,6 +41,8 @@ function createModalHarness(options: { noScrollLock?: boolean; inert?: boolean }
     requestClose,
     onClosed
   })
+
+  activeModals.push(modal)
 
   return {
     host,
