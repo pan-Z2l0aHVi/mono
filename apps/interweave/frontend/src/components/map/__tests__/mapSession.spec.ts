@@ -173,21 +173,6 @@ describe('useMapSession', () => {
     let resolveFirst!: (dto: GlobalMapDTO) => void
     let resolveSecond!: (dto: GlobalMapDTO) => void
     const ctx = createFakeRuntime()
-    ctx.getGlobalMap
-      .mockImplementationOnce(
-        () =>
-          new Promise<GlobalMapDTO>(resolve => {
-            resolveFirst = resolve
-          })
-      )
-      .mockImplementationOnce(
-        () =>
-          new Promise<GlobalMapDTO>(resolve => {
-            resolveSecond = resolve
-          })
-      )
-    ctx.listUnconnectedResources.mockRejectedValueOnce(new Error('network'))
-
     const reportError = vi.fn<(cause: unknown, fallback: string) => void>()
     const session = useMapSession(ctx.runtime, {
       hasOpenOverlays: () => false,
@@ -195,6 +180,29 @@ describe('useMapSession', () => {
     })
 
     try {
+      // 首轮成功加载，验证未标记节点采用资源标题
+      expect(await session.loadGlobalMap()).toBe(true)
+      await Promise.resolve()
+      await nextTick()
+      const initialUntagged = session.renderNodes.value.filter(n => n.kind === 'untagged')
+      expect(initialUntagged).toHaveLength(1)
+      expect(initialUntagged[0]?.name).toBe('未标记笔记')
+
+      ctx.getGlobalMap
+        .mockImplementationOnce(
+          () =>
+            new Promise<GlobalMapDTO>(resolve => {
+              resolveFirst = resolve
+            })
+        )
+        .mockImplementationOnce(
+          () =>
+            new Promise<GlobalMapDTO>(resolve => {
+              resolveSecond = resolve
+            })
+        )
+      ctx.listUnconnectedResources.mockRejectedValueOnce(new Error('network'))
+
       const first = session.loadGlobalMap()
       const second = session.loadGlobalMap({ silent: true })
 
@@ -206,8 +214,12 @@ describe('useMapSession', () => {
 
       expect(session.globalMap.value?.topology_hash).toBe('topology-2')
       expect(session.rawNodes.value).toHaveLength(2)
-      // 未标记描述拉取失败后应退回到灰色占位节点，不报错
+      // 未标记描述拉取失败后应清空旧标题并退回到占位节点，且不报错
+      await Promise.resolve()
       await nextTick()
+      const fallbackUntagged = session.renderNodes.value.filter(n => n.kind === 'untagged')
+      expect(fallbackUntagged).toHaveLength(1)
+      expect(fallbackUntagged[0]?.name).toBe('未标记资源 #1')
       expect(reportError).not.toHaveBeenCalled()
     } finally {
       session.dispose()
@@ -343,5 +355,34 @@ describe('useMapSession', () => {
     expect(ctx.hasListeners()).toBe(false)
     await vi.advanceTimersByTimeAsync(200)
     expect(ctx.getGlobalMap).toHaveBeenCalledTimes(2)
+  })
+
+  it('patchDrawerResource 与 removeDrawerResource 就地更新抽屉条目且 drawerTotal 下限为 0', async () => {
+    const ctx = createFakeRuntime()
+    const session = useMapSession(ctx.runtime, {
+      hasOpenOverlays: () => false,
+      reportError: vi.fn<(cause: unknown, fallback: string) => void>()
+    })
+
+    try {
+      await session.loadGlobalMap()
+      session.openNodeDrawer('tag-a')
+      await vi.waitFor(() => expect(session.drawerResources.value).toHaveLength(1))
+      expect(session.drawerTotal.value).toBe(1)
+
+      const existing = session.drawerResources.value[0]!
+      session.patchDrawerResource({ ...existing, title: '已更新标题' })
+      expect(session.drawerResources.value[0]?.title).toBe('已更新标题')
+
+      session.removeDrawerResource('r1')
+      expect(session.drawerResources.value).toEqual([])
+      expect(session.drawerTotal.value).toBe(0)
+
+      // 再次移除不应使总数跌破 0
+      session.removeDrawerResource('r1')
+      expect(session.drawerTotal.value).toBe(0)
+    } finally {
+      session.dispose()
+    }
   })
 })
