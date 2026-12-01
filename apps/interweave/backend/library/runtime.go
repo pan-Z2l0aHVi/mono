@@ -304,7 +304,7 @@ func (r *Runtime) Close() error {
 		r.core.StopHashBackfill()
 		r.core.ShutdownRecoveryScans()
 
-		// 最后关闭数据库（内部排空 ScheduleBackground 协程）。
+		// 最后关闭数据库。
 		r.closeErr = r.db.Close()
 	})
 	return r.closeErr

@@ -32,7 +32,9 @@ func newRecorderFixture(t *testing.T, location string) (*FingerprintRecorder, *s
 	if _, err := db.SqlDB().Exec(`INSERT INTO resources VALUES ('r','title','',0,0); INSERT INTO sources VALUES ('s','r','file',?,1,1,0,'',0,0)`, location); err != nil {
 		t.Fatal(err)
 	}
-	return newFingerprintRecorder(db), db
+	recorder := newFingerprintRecorder(db)
+	t.Cleanup(recorder.Stop)
+	return recorder, db
 }
 
 func waitForHash(t *testing.T, recorder *FingerprintRecorder, want string) {
@@ -273,5 +275,42 @@ func TestBackfillRefreshesStaleAttributesWhenHashFails(t *testing.T) {
 	}
 	if got.Hash != "" || got.Size != int64(len(newContent)) {
 		t.Fatalf("expected stale record refreshed with new attributes and cleared hash, got %+v", got)
+	}
+}
+
+func TestFingerprintRecorderCoalescesAndStopsIdempotently(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "coalesce.txt")
+	if err := os.WriteFile(file, []byte("v1"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	recorder, _ := newRecorderFixture(t, file)
+
+	recorder.Record("s", file)
+	if err := os.WriteFile(file, []byte("version-two-longer"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	recorder.Record("s", file)
+
+	want, err := hashFile(context.Background(), file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitForHash(t, recorder, want)
+
+	// Stop 必须幂等，且停止后不再接受新的后台哈希调度（属性快照仍同步落库）。
+	recorder.Stop()
+	recorder.Stop()
+
+	if err := os.WriteFile(file, []byte("version-three-after-stop"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	recorder.Record("s", file)
+	state, err := recorder.Get(context.Background(), "s")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if state.Size != int64(len("version-three-after-stop")) || state.Hash != "" {
+		t.Fatalf("expected synchronous attrs without background hash after Stop, got %+v", state)
 	}
 }

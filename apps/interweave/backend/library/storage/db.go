@@ -24,11 +24,6 @@ type DB struct {
 	db           *sql.DB
 	maxOpenConns int
 	writeMu      sync.Mutex
-	jobsMu       sync.Mutex
-	jobs         map[string]func(context.Context)
-	jobWake      chan struct{}
-	jobCancel    context.CancelFunc
-	jobDone      chan struct{}
 }
 
 // 以本地优先的可靠性配置打开资源库。
@@ -50,15 +45,12 @@ func Open(dsn string) (*DB, error) {
 		return nil, fmt.Errorf("failed to execute %q: %w", "PRAGMA journal_mode = WAL;", err)
 	}
 
-	sdb := &DB{db: db, maxOpenConns: maxConns, jobs: make(map[string]func(context.Context)), jobWake: make(chan struct{}, 1), jobDone: make(chan struct{})}
+	sdb := &DB{db: db, maxOpenConns: maxConns}
 	if err := sdb.initSchema(); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("failed to initialize schema: %w", err)
 	}
 
-	jobCtx, cancel := context.WithCancel(context.Background())
-	sdb.jobCancel = cancel
-	go sdb.runJobs(jobCtx)
 	return sdb, nil
 }
 
@@ -74,8 +66,6 @@ func withConnPragmas(dsn string) string {
 
 // 让应用退出时有序释放本地资源。
 func (d *DB) Close() error {
-	d.jobCancel()
-	<-d.jobDone
 	return d.db.Close()
 }
 
@@ -236,44 +226,6 @@ func (d *DB) SqlDB() *sql.DB {
 // MaxOpenConns 返回连接池上限，供上层计算受控并发度（如 MCP 并发信号量）。
 func (d *DB) MaxOpenConns() int {
 	return d.maxOpenConns
-}
-
-// ScheduleBackground coalesces work by key; pending jobs are discarded on database close.
-func (d *DB) ScheduleBackground(key string, job func(context.Context)) {
-	d.jobsMu.Lock()
-	d.jobs[key] = job
-	d.jobsMu.Unlock()
-	select {
-	case d.jobWake <- struct{}{}:
-	default:
-	}
-}
-func (d *DB) runJobs(ctx context.Context) {
-	defer close(d.jobDone)
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-d.jobWake:
-		}
-		for {
-			if ctx.Err() != nil {
-				return
-			}
-			d.jobsMu.Lock()
-			var job func(context.Context)
-			for k, v := range d.jobs {
-				job = v
-				delete(d.jobs, k)
-				break
-			}
-			d.jobsMu.Unlock()
-			if job == nil {
-				break
-			}
-			job(ctx)
-		}
-	}
 }
 
 // migrateSyncFolderExclusionsCheck 为存量数据库补齐 kind CHECK 约束中的 'file' 类型。
