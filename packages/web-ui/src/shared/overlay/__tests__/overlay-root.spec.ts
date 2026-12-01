@@ -36,6 +36,8 @@ describe('shared/overlay overlay-root', () => {
     const second = getOverlayContainer(root)
 
     expect(first).toBe(second)
+    expect(first.isConnected).toBe(true)
+    expect(root.contains(first)).toBe(true)
   })
 
   it('resolveOverlayRoot 按 显式容器 → 最近/根 theme → fallback root 优先级解析', async () => {

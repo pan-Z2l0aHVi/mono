@@ -18,7 +18,6 @@ interface HarnessOptions {
   keepAliveOnPanel?: boolean
   hasContent?: boolean
   portal?: boolean
-  disabled?: boolean
 }
 
 function createDeclarativeHarness(options: HarnessOptions = {}) {
@@ -34,7 +33,6 @@ function createDeclarativeHarness(options: HarnessOptions = {}) {
 
   let hasContent = options.hasContent ?? true
   let portalMode = options.portal ?? false
-  let disabled = options.disabled ?? false
   const onOpenStateUpdated = vi.fn<(open: boolean) => void>()
   const onAfterOverlayOpen = vi.fn<() => void>()
   const onOpenEffect = vi.fn<() => void>()
@@ -50,7 +48,7 @@ function createDeclarativeHarness(options: HarnessOptions = {}) {
   const overlay = defineDeclarativeOverlay().make({
     host,
     getTrigger: () => 'click',
-    canOpen: () => !disabled,
+    canOpen: () => true,
     getAnchor: () => trigger,
     getLocalPanel: () => localPanel,
     getPositioning: () => ({ placement: 'bottom', offset: 8, strategy: portalMode ? 'fixed' : 'absolute' }),
@@ -87,9 +85,6 @@ function createDeclarativeHarness(options: HarnessOptions = {}) {
     },
     setPortal: (next: boolean) => {
       portalMode = next
-    },
-    setDisabled: (next: boolean) => {
-      disabled = next
     },
     flushUpdated: (extra?: Map<string, unknown>) => {
       const changed = new Map(changedQueue)
@@ -168,6 +163,57 @@ describe('shared/overlay declarative-overlay', () => {
 
     expect(h.overlay.getOpen()).toBe(false)
     expect(h.spies.onAfterOverlayOpen).not.toHaveBeenCalled()
+  })
+
+  it('帧延迟模式（popover）：未提前关闭时，下一帧完成打开并触发一次 onAfterOverlayOpen', async () => {
+    const h = createDeclarativeHarness({ deferOpenToFrame: true, keepAliveOnPanel: true })
+
+    h.overlay.show({ instant: true })
+    h.flushUpdated()
+    expect(h.overlay.getOpen()).toBe(true)
+    expect(h.spies.onAfterOverlayOpen).not.toHaveBeenCalled()
+
+    await nextFrame()
+    expect(h.overlay.getOpen()).toBe(true)
+    expect(h.spies.onAfterOverlayOpen).toHaveBeenCalledTimes(1)
+  })
+
+  it('打开态切换 portal 与 overlayContainer 触发 reconfigureOverlay：重建 portal、解绑旧面板并在下一帧回调 onAfterReconfigureOpen', async () => {
+    const h = createDeclarativeHarness({ deferOpenToFrame: false, keepAliveOnPanel: true, portal: false })
+
+    h.overlay.show({ instant: true })
+    h.flushUpdated()
+    expect(h.overlay.getOpen()).toBe(true)
+    expect(h.overlay.getPortal()).toBeUndefined()
+    expect(h.overlay.getPanel()).toBe(h.localPanel)
+
+    // 打开态从 local 切到 portal（第 1 帧执行 reconfigureOverlay，第 2 帧执行 onAfterReconfigureOpen）
+    h.setPortal(true)
+    h.flushUpdated(new Map([['portal', false]]))
+    await nextFrame()
+    const firstPortal = h.overlay.getPortal()
+    expect(firstPortal).toBeDefined()
+    expect(firstPortal?.panel.isConnected).toBe(true)
+    expect(h.overlay.getPanel()).toBe(firstPortal?.panel)
+    expect(h.spies.onAfterReconfigureOpen).not.toHaveBeenCalled()
+
+    await nextFrame()
+    expect(h.spies.onAfterReconfigureOpen).toHaveBeenCalledTimes(1)
+
+    // 再次变更 overlayContainer 触发重建 portal，旧 portal 面板卸载并解绑 keep-alive
+    const removeListenerSpy = vi.spyOn(firstPortal!.panel, 'removeEventListener')
+    h.flushUpdated(new Map([['overlayContainer', undefined]]))
+    await nextFrame()
+    const secondPortal = h.overlay.getPortal()
+    expect(secondPortal).toBeDefined()
+    expect(secondPortal).not.toBe(firstPortal)
+    expect(firstPortal?.panel.isConnected).toBe(false)
+    expect(secondPortal?.panel.isConnected).toBe(true)
+    expect(removeListenerSpy).toHaveBeenCalledWith('pointerenter', expect.any(Function))
+    expect(removeListenerSpy).toHaveBeenCalledWith('pointerleave', expect.any(Function))
+
+    await nextFrame()
+    expect(h.spies.onAfterReconfigureOpen).toHaveBeenCalledTimes(2)
   })
 
   it('空内容门控：程序式空开不被立即收起，内容从有到无时自动关闭', () => {
