@@ -1533,8 +1533,33 @@ describe('WebUiAutocomplete 组件', () => {
     })
   })
 
+  it('打开中设置 disabled 自动关闭面板并派发 open-change', async () => {
+    const el = createAutocomplete(OPTIONS_HTML)
+    await waitForUpdate(el)
+
+    const events: boolean[] = []
+    el.addEventListener('open-change', e => {
+      events.push((e as CustomEvent<{ open: boolean }>).detail.open)
+    })
+
+    focusTriggerInput(el)
+    await waitForUpdate(el)
+    clickTrigger(el)
+    await waitForUpdate(el)
+    expect(el.open).toBe(true)
+
+    el.disabled = true
+    await waitForUpdate(el)
+
+    expect(el.open).toBe(false)
+    expect(el.hasAttribute('open')).toBe(false)
+    expect(events).toEqual([true, false])
+
+    cleanupElement(el)
+  })
+
   /*
-   * 只读/禁用态下 Escape 必须被吞掉（Q14 语义）：既不关掉本层，也不落到下层 overlay。
+   * 只读态下 Escape 必须被吞掉（Q14 语义）：既不关掉本层，也不落到下层 overlay。
    * 本用例是全套 autocomplete 测试里**唯一**覆盖这条契约的 —— 把 `_syncOverlayInert()`
    * 的方法体整条停掉后，只有它转红（其余 96 例全绿）。
    *

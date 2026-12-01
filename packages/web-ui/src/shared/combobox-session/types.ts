@@ -63,12 +63,14 @@ export interface ComboboxSessionHost {
   getPlacement(): Placement
   isPortal(): boolean
   isNoScrollLock(): boolean
+  /** 禁用态判定（含 host.disabled 与 formDisabled）；置位时自动取消挂起触发并收起已展开面板。 */
+  isDisabled(): boolean
   /** 打开总闸（disabled / readonly 等）。 */
   canOpen(): boolean
   /** 关闭总闸，缺省等于 canOpen()。autocomplete 的 readonly 只挡打开不挡关闭。 */
   canClose?(): boolean
-  /** 仲裁惰性判定（禁用 / 只读态吞掉 Escape 而不关闭，不写 DOM inert 属性）。 */
-  isInert(): boolean
+  /** 仲裁惰性判定（缺省 false；如 autocomplete 只读态吞掉 Escape 而不关闭，不写 DOM inert 属性）。 */
+  isInert?(): boolean
   /** 缺省 false。autocomplete 的输入框点击只开不关。 */
   clickOpensOnly?: boolean
   /** 宿主是否已完成首次渲染（Lit hasUpdated）。 */
@@ -141,6 +143,7 @@ export interface ComboboxSessionApi {
   syncScrollLock(open?: boolean): void
   updatePosition(): void
   syncTriggerChange(): void
+  syncDisabled(): void
   syncInert(): void
   reconfigure(): void
   scheduleReconfigure(): void
