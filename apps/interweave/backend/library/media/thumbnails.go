@@ -18,7 +18,6 @@ import (
 	"io"
 	"log"
 	"math"
-	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -294,113 +293,121 @@ func (t *ThumbnailStore) pendingPath(fingerprint string) string {
 	return filepath.Join(t.pendingDirPath(), fingerprint+".jpg")
 }
 
-// HeadFileThumbnail 仅检查正式缓存是否已落盘，绝不触发构建或原生抽帧。
-func (t *ThumbnailStore) HeadFileThumbnail(w http.ResponseWriter, r *http.Request, sourceID string, info os.FileInfo) error {
+// ThumbnailAsset 是已打开的缩略图只读文件句柄及强校验 ETag，由调用方负责 Close。
+type ThumbnailAsset struct {
+	File *os.File
+	Name string
+	ETag string
+}
+
+// Close 关闭底层文件句柄（nil 安全）。
+func (a *ThumbnailAsset) Close() error {
+	if a == nil || a.File == nil {
+		return nil
+	}
+	return a.File.Close()
+}
+
+// OpenFileThumbnail 仅打开已落盘的正式缩略图缓存，绝不触发构建或原生抽帧。
+func (t *ThumbnailStore) OpenFileThumbnail(sourceID string, info os.FileInfo) (*ThumbnailAsset, error) {
 	target := t.path(sourceID, info)
 	etag := `"` + thumbnailVersion(info) + `"`
-	return t.serveFile(w, r, target, etag)
+	return t.openFile(target, etag)
 }
 
-// HeadURLThumbnail 仅检查当前 URL 版本缓存是否已落盘。
-func (t *ThumbnailStore) HeadURLThumbnail(w http.ResponseWriter, r *http.Request, sourceID string, location string) error {
+// OpenURLThumbnail 严格按当前 URL 指纹版本打开已回填缓存；未命中直接返回 os.ErrNotExist，
+// 不回退到 latestBySource，避免 ReplaceSource 后错显旧 URL 的缩略图。
+func (t *ThumbnailStore) OpenURLThumbnail(sourceID string, location string) (*ThumbnailAsset, error) {
 	target := t.urlPath(sourceID, location)
 	etag := `"` + urlThumbnailVersion(location) + `"`
-	return t.serveFile(w, r, target, etag)
+	return t.openFile(target, etag)
 }
 
-// HeadPendingThumbnail 仅检查待添加文件临时缓存是否已落盘，绝不触发构建。
-func (t *ThumbnailStore) HeadPendingThumbnail(w http.ResponseWriter, r *http.Request, originalPath string, info os.FileInfo) error {
+// OpenPendingThumbnail 仅打开已落盘的待添加文件临时缓存，绝不触发构建。
+func (t *ThumbnailStore) OpenPendingThumbnail(originalPath string, info os.FileInfo) (*ThumbnailAsset, error) {
 	fingerprint := fileFingerprintKey(originalPath, info)
 	target := t.pendingPath(fingerprint)
 	etag := `"` + thumbnailVersion(info) + `"`
-	return t.serveFile(w, r, target, etag)
+	return t.openFile(target, etag)
 }
 
-// ServeURLThumbnail 严格按当前 URL 指纹版本读取已回填缓存；未命中直接返回 os.ErrNotExist，
-// 不回退到 latestBySource，避免 ReplaceSource 后错显旧 URL 的缩略图。
-func (t *ThumbnailStore) ServeURLThumbnail(w http.ResponseWriter, r *http.Request, sourceID string, location string) error {
-	target := t.urlPath(sourceID, location)
-	etag := `"` + urlThumbnailVersion(location) + `"`
-	return t.serveFile(w, r, target, etag)
-}
-
-// ServePendingThumbnail 为待添加文件提供缩略图：命中 pending 缓存直接回源，未命中则走
+// GetOrBuildPendingThumbnail 为待添加文件获取或构建缩略图：命中 pending 缓存直接打开，未命中则走
 // 统一文件指纹 singleflight 构建并落盘到 pending-thumbnails/（受文件数与字节上限约束）。
-func (t *ThumbnailStore) ServePendingThumbnail(w http.ResponseWriter, r *http.Request, originalPath string, info os.FileInfo) error {
+func (t *ThumbnailStore) GetOrBuildPendingThumbnail(ctx context.Context, originalPath string, info os.FileInfo) (*ThumbnailAsset, error) {
 	fingerprint := fileFingerprintKey(originalPath, info)
 	pendingTarget := t.pendingPath(fingerprint)
 	etag := `"` + thumbnailVersion(info) + `"`
 
-	err := t.serveFile(w, r, pendingTarget, etag)
+	asset, err := t.openFile(pendingTarget, etag)
 	if err == nil {
-		return nil
+		return asset, nil
 	}
 	if !errors.Is(err, os.ErrNotExist) {
-		return err
+		return nil, err
 	}
 
 	if t.isNegativeCached(fingerprint) {
-		return ErrUnsupportedThumbnail
+		return nil, ErrUnsupportedThumbnail
 	}
 
-	data, err := t.awaitBuild(r.Context(), fingerprint, originalPath)
+	data, err := t.awaitBuild(ctx, fingerprint, originalPath)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	if pendingDir := t.pendingDirPath(); pendingDir != "" {
 		if mkErr := os.MkdirAll(pendingDir, 0o755); mkErr != nil {
-			return mkErr
+			return nil, mkErr
 		}
 		if writeErr := writeAtomically(pendingTarget, data); writeErr != nil {
-			return writeErr
+			return nil, writeErr
 		}
 		t.enforcePendingCap()
 	}
 
-	return t.serveFile(w, r, pendingTarget, etag)
+	return t.openFile(pendingTarget, etag)
 }
 
-// ServeThumbnail 处理一次正式缩略图读取：
-//  1. 命中正式缓存直接回源；
+// GetOrBuildThumbnail 处理一次正式缩略图获取或构建：
+//  1. 命中正式缓存直接打开；
 //  2. 未命中时若同文件指纹已存在 pending 缓存，通过硬链/原子拷贝无锁转交到正式目录；
 //  3. 仍未命中则按文件指纹 singleflight 去重并发构建并落盘。
-func (t *ThumbnailStore) ServeThumbnail(w http.ResponseWriter, r *http.Request, sourceID string, originalPath string, info os.FileInfo) error {
+func (t *ThumbnailStore) GetOrBuildThumbnail(ctx context.Context, sourceID string, originalPath string, info os.FileInfo) (*ThumbnailAsset, error) {
 	target := t.path(sourceID, info)
 	etag := `"` + thumbnailVersion(info) + `"`
-	err := t.serveFile(w, r, target, etag)
+	asset, err := t.openFile(target, etag)
 	if err == nil {
 		t.recordThumbFile(target)
-		return nil
+		return asset, nil
 	}
 	if !errors.Is(err, os.ErrNotExist) {
-		return err
+		return nil, err
 	}
 
 	fingerprint := fileFingerprintKey(originalPath, info)
 	if pendingDir := t.pendingDirPath(); pendingDir != "" {
 		pendingTarget := t.pendingPath(fingerprint)
 		if handoffErr := handoffPendingToFormal(pendingTarget, target); handoffErr == nil {
-			if serveErr := t.serveFile(w, r, target, etag); serveErr == nil {
+			if handedAsset, openErr := t.openFile(target, etag); openErr == nil {
 				t.recordThumbFile(target)
-				return nil
+				return handedAsset, nil
 			}
 		}
 	}
 
 	if t.isNegativeCached(fingerprint) {
-		return ErrUnsupportedThumbnail
+		return nil, ErrUnsupportedThumbnail
 	}
 
-	data, err := t.awaitBuild(r.Context(), fingerprint, originalPath)
+	data, err := t.awaitBuild(ctx, fingerprint, originalPath)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if err := writeAtomically(target, data); err != nil {
-		return err
+		return nil, err
 	}
 	t.recordThumbFile(target)
-	return t.serveFile(w, r, target, etag)
+	return t.openFile(target, etag)
 }
 
 // handoffPendingToFormal 将 pending 缓存无锁转交到正式缓存路径：
@@ -657,20 +664,20 @@ func cleanDirContents(dir string) {
 	}
 }
 
-// ServeCachedThumbnail 在原文件不可用时读取该 Source 最近写入的缓存，不访问原文件。
+// OpenCachedThumbnail 在原文件不可用时打开该 Source 最近写入的缓存，不访问原文件。
 // 查询走离线索引：首次调用按目录真实内容一次性建索引，此后命中 O(1)、未命中直接
 // os.ErrNotExist——非图片 Source 的负查询不再每次重扫目录。索引指向的文件被外部
 // 清理时按 CAS 自愈移除条目，不覆盖并发登记的更新文件。
-func (t *ThumbnailStore) ServeCachedThumbnail(w http.ResponseWriter, r *http.Request, sourceID string) error {
+func (t *ThumbnailStore) OpenCachedThumbnail(sourceID string) (*ThumbnailAsset, error) {
 	entry, ok := t.latestCached(sourceID)
 	if !ok {
-		return os.ErrNotExist
+		return nil, os.ErrNotExist
 	}
-	err := t.serveFile(w, r, filepath.Join(t.dir, entry.filename), `"`+entry.filename+`"`)
+	asset, err := t.openFile(filepath.Join(t.dir, entry.filename), `"`+entry.filename+`"`)
 	if errors.Is(err, os.ErrNotExist) {
 		t.forgetCachedThumbCAS(sourceID, entry.filename)
 	}
-	return err
+	return asset, err
 }
 
 // ensureOfflineIndex 在首次离线查询时按目录真实内容一次性建立全量索引。
@@ -935,17 +942,16 @@ func (t *ThumbnailStore) pruneStale(ctx context.Context, entries []thumbnailPrun
 	}
 }
 
-func (t *ThumbnailStore) serveFile(w http.ResponseWriter, r *http.Request, path string, etag string) error {
+func (t *ThumbnailStore) openFile(path string, etag string) (*ThumbnailAsset, error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	defer f.Close()
-	w.Header().Set("Content-Type", "image/jpeg")
-	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("ETag", etag)
-	http.ServeContent(w, r, filepath.Base(path), time.Time{}, f)
-	return nil
+	return &ThumbnailAsset{
+		File: f,
+		Name: filepath.Base(path),
+		ETag: etag,
+	}, nil
 }
 
 // writeAtomically 先写同目录临时文件再 rename：并发生成同一版本时最后写入者胜出，

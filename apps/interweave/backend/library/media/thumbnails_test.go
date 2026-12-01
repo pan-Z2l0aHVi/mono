@@ -439,13 +439,14 @@ func TestPruneSkipsEverythingWhenListingFails(t *testing.T) {
 
 // ---- 离线索引：一次扫描、O(1) 命中、负查询不重扫、CAS 自愈 ----
 
-// serveCached 是包内直调 ServeCachedThumbnail 的便捷封装，返回响应与错误。
-func serveCached(t *testing.T, store *ThumbnailStore, sourceID string) (*httptest.ResponseRecorder, error) {
+// openCached 是包内直调 OpenCachedThumbnail 的便捷封装，返回已打开资产并在用例结束前自动关闭。
+func openCached(t *testing.T, store *ThumbnailStore, sourceID string) (*ThumbnailAsset, error) {
 	t.Helper()
-	rec := httptest.NewRecorder()
-	request := httptest.NewRequest(http.MethodGet, ThumbnailPathPrefix+sourceID, nil)
-	err := store.ServeCachedThumbnail(rec, request, sourceID)
-	return rec, err
+	asset, err := store.OpenCachedThumbnail(sourceID)
+	if asset != nil {
+		t.Cleanup(func() { _ = asset.Close() })
+	}
+	return asset, err
 }
 
 // countDirScans 把 readDirFn 换成对 dir 计数的版本并在用例结束后还原，
@@ -474,7 +475,7 @@ func countDirScans(t *testing.T, dir string) func() int {
 // 离线查询必须只扫一次目录：首次调用建立全量索引，此后命中 O(1)、未命中直接
 // os.ErrNotExist（非图片源的负查询不再反复遍历）。选「最新」按真实 ModTime
 // 而不是文件名字典序。
-func TestServeCachedThumbnailBuildsOfflineIndexOnce(t *testing.T) {
+func TestOpenCachedThumbnailBuildsOfflineIndexOnce(t *testing.T) {
 	dir := t.TempDir()
 	store := &ThumbnailStore{dir: dir}
 	touchThumbnail(t, dir, "src-a.1-1.jpg")
@@ -492,26 +493,26 @@ func TestServeCachedThumbnailBuildsOfflineIndexOnce(t *testing.T) {
 
 	scans := countDirScans(t, dir)
 
-	rec, err := serveCached(t, store, "src-a")
+	asset, err := openCached(t, store, "src-a")
 	if err != nil {
 		t.Fatalf("serve cached thumbnail: %v", err)
 	}
-	if etag := rec.Header().Get("ETag"); etag != `"src-a.1-1.jpg"` {
+	if etag := asset.ETag; etag != `"src-a.1-1.jpg"` {
 		t.Fatalf("latest entry must be picked by real ModTime, got ETag %s", etag)
 	}
 	if got := scans(); got != 1 {
 		t.Fatalf("first offline lookup must scan the directory exactly once, got %d scans", got)
 	}
 
-	rec, err = serveCached(t, store, "src-a")
+	asset, err = openCached(t, store, "src-a")
 	if err != nil {
 		t.Fatalf("serve cached thumbnail again: %v", err)
 	}
-	if etag := rec.Header().Get("ETag"); etag != `"src-a.1-1.jpg"` {
+	if etag := asset.ETag; etag != `"src-a.1-1.jpg"` {
 		t.Fatalf("subsequent lookup must hit the same indexed entry, got ETag %s", etag)
 	}
 
-	rec, err = serveCached(t, store, "src-video")
+	asset, err = openCached(t, store, "src-video")
 	if !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("post-index miss must fail with os.ErrNotExist, got %v", err)
 	}
@@ -520,7 +521,7 @@ func TestServeCachedThumbnailBuildsOfflineIndexOnce(t *testing.T) {
 	}
 }
 
-func TestServeCachedThumbnailRetriesIndexAfterScanFailure(t *testing.T) {
+func TestOpenCachedThumbnailRetriesIndexAfterScanFailure(t *testing.T) {
 	dir := t.TempDir()
 	store := &ThumbnailStore{dir: dir}
 	touchThumbnail(t, dir, "src-a.1-1.jpg")
@@ -538,22 +539,22 @@ func TestServeCachedThumbnailRetriesIndexAfterScanFailure(t *testing.T) {
 	scans := countDirScans(t, dir)
 
 	// 首次扫描失败：不冻结成空索引，直接以 os.ErrNotExist 收尾。
-	if _, err := serveCached(t, store, "src-a"); !errors.Is(err, os.ErrNotExist) {
+	if _, err := openCached(t, store, "src-a"); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("failed scan must surface os.ErrNotExist, got %v", err)
 	}
 
 	// 扫描恢复后，下一次离线查询重试并成功建立索引。
 	failScan = false
-	rec, err := serveCached(t, store, "src-a")
+	asset, err := openCached(t, store, "src-a")
 	if err != nil {
 		t.Fatalf("retry after scan recovery must serve the cached thumbnail: %v", err)
 	}
-	if etag := rec.Header().Get("ETag"); etag != `"src-a.1-1.jpg"` {
+	if etag := asset.ETag; etag != `"src-a.1-1.jpg"` {
 		t.Fatalf("retry must serve the indexed entry, got ETag %s", etag)
 	}
 
 	// 索引建立后不再重扫：命中与负查询都不付目录遍历。
-	if _, err := serveCached(t, store, "src-video"); !errors.Is(err, os.ErrNotExist) {
+	if _, err := openCached(t, store, "src-video"); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("post-index miss must fail with os.ErrNotExist, got %v", err)
 	}
 	if got := scans(); got != 2 {
@@ -597,13 +598,13 @@ func TestSaveBeforeIndexBuildServesOffline(t *testing.T) {
 
 // 索引指向的缓存文件被外部清理时必须自愈：CAS 移除条目后按 os.ErrNotExist 收尾，
 // 不重扫目录；之后新落盘登记的文件仍可命中。
-func TestServeCachedThumbnailSelfHealsVanishedIndexedFile(t *testing.T) {
+func TestOpenCachedThumbnailSelfHealsVanishedIndexedFile(t *testing.T) {
 	dir := t.TempDir()
 	store := &ThumbnailStore{dir: dir}
 	touchThumbnail(t, dir, "src-h.1-1.jpg")
 
 	scans := countDirScans(t, dir)
-	if _, err := serveCached(t, store, "src-h"); err != nil {
+	if _, err := openCached(t, store, "src-h"); err != nil {
 		t.Fatalf("serve cached thumbnail: %v", err)
 	}
 	if got := scans(); got != 1 {
@@ -614,10 +615,10 @@ func TestServeCachedThumbnailSelfHealsVanishedIndexedFile(t *testing.T) {
 	if err := os.Remove(filepath.Join(dir, "src-h.1-1.jpg")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := serveCached(t, store, "src-h"); !errors.Is(err, os.ErrNotExist) {
+	if _, err := openCached(t, store, "src-h"); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("vanished indexed file must self-heal to os.ErrNotExist, got %v", err)
 	}
-	if _, err := serveCached(t, store, "src-h"); !errors.Is(err, os.ErrNotExist) {
+	if _, err := openCached(t, store, "src-h"); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("after the heal the entry is gone, subsequent lookup must be os.ErrNotExist, got %v", err)
 	}
 	if got := scans(); got != 1 {
@@ -632,11 +633,11 @@ func TestServeCachedThumbnailSelfHealsVanishedIndexedFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	store.recordThumbFile(fresh)
-	rec, err := serveCached(t, store, "src-h")
+	asset, err := openCached(t, store, "src-h")
 	if err != nil {
 		t.Fatalf("serve re-recorded thumbnail: %v", err)
 	}
-	if etag := rec.Header().Get("ETag"); etag != `"src-h.2-2.jpg"` {
+	if etag := asset.ETag; etag != `"src-h.2-2.jpg"` {
 		t.Fatalf("expected the newly recorded entry to be served, got ETag %s", etag)
 	}
 }
@@ -647,7 +648,7 @@ func TestForgetCachedThumbCASKeepsNewerEntry(t *testing.T) {
 	dir := t.TempDir()
 	store := &ThumbnailStore{dir: dir}
 	touchThumbnail(t, dir, "s.1.jpg")
-	if _, err := serveCached(t, store, "s"); err != nil {
+	if _, err := openCached(t, store, "s"); err != nil {
 		t.Fatalf("serve cached thumbnail: %v", err)
 	}
 
@@ -674,10 +675,10 @@ func TestPruneStaleRemovesIndexedEntryForDeletedFile(t *testing.T) {
 	store := &ThumbnailStore{dir: dir}
 	touchThumbnail(t, dir, "src-p.1-1.jpg")
 	touchThumbnail(t, dir, "src-q.1-1.jpg")
-	if _, err := serveCached(t, store, "src-p"); err != nil {
+	if _, err := openCached(t, store, "src-p"); err != nil {
 		t.Fatalf("serve cached thumbnail: %v", err)
 	}
-	if _, err := serveCached(t, store, "src-q"); err != nil {
+	if _, err := openCached(t, store, "src-q"); err != nil {
 		t.Fatalf("serve cached thumbnail: %v", err)
 	}
 
@@ -695,7 +696,7 @@ func TestPruneStaleRemovesIndexedEntryForDeletedFile(t *testing.T) {
 	if entry, ok := store.latestCached("src-q"); !ok || entry.filename != "src-q.1-1.jpg" {
 		t.Fatalf("untouched source's entry must survive, got %v (ok=%v)", entry, ok)
 	}
-	if _, err := serveCached(t, store, "src-p"); !errors.Is(err, os.ErrNotExist) {
+	if _, err := openCached(t, store, "src-p"); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("post-prune lookup must be os.ErrNotExist without rescanning, got %v", err)
 	}
 }
@@ -1080,5 +1081,72 @@ func TestCancelledSlotStarvedBuildDoesNotDeadlockClose(t *testing.T) {
 
 	if got := buildCount(); got != slots {
 		t.Fatalf("expected exactly %d builds to enter the build path, got %d", slots, got)
+	}
+}
+
+func TestThumbnailStorePureOpenAndBuildAPI(t *testing.T) {
+	store, err := NewThumbnailStore(filepath.Join(t.TempDir(), "thumbnails"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(store.Close)
+
+	photo := filepath.Join(t.TempDir(), "sample.jpg")
+	if err := os.WriteFile(photo, mustJPEG(t, gradientImage(400, 300)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(photo)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := store.OpenFileThumbnail("src-pure", info); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("expected os.ErrNotExist before build, got %v", err)
+	}
+	if _, err := store.OpenPendingThumbnail(photo, info); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("expected os.ErrNotExist for pending before build, got %v", err)
+	}
+
+	pendingAsset, err := store.GetOrBuildPendingThumbnail(context.Background(), photo, info)
+	if err != nil {
+		t.Fatalf("GetOrBuildPendingThumbnail: %v", err)
+	}
+	defer pendingAsset.Close()
+	if pendingAsset.ETag == "" || pendingAsset.File == nil {
+		t.Fatalf("expected valid pending asset, got %+v", pendingAsset)
+	}
+
+	formalAsset, err := store.GetOrBuildThumbnail(context.Background(), "src-pure", photo, info)
+	if err != nil {
+		t.Fatalf("GetOrBuildThumbnail: %v", err)
+	}
+	defer formalAsset.Close()
+	if formalAsset.ETag != pendingAsset.ETag {
+		t.Fatalf("expected matching ETag across pending handoff, got %q vs %q", formalAsset.ETag, pendingAsset.ETag)
+	}
+
+	reopened, err := store.OpenFileThumbnail("src-pure", info)
+	if err != nil {
+		t.Fatalf("OpenFileThumbnail after build: %v", err)
+	}
+	defer reopened.Close()
+	if reopened.ETag != formalAsset.ETag {
+		t.Fatalf("expected ETag %q, got %q", formalAsset.ETag, reopened.ETag)
+	}
+
+	urlLoc := "https://example.com/pic.jpg"
+	if _, err := store.OpenURLThumbnail("src-url", urlLoc); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("expected os.ErrNotExist before SaveURL, got %v", err)
+	}
+	if !store.SaveURL("src-url", urlLoc, mustJPEG(t, gradientImage(100, 80))) {
+		t.Fatal("SaveURL failed")
+	}
+	urlAsset, err := store.OpenURLThumbnail("src-url", urlLoc)
+	if err != nil {
+		t.Fatalf("OpenURLThumbnail after SaveURL: %v", err)
+	}
+	defer urlAsset.Close()
+	if urlAsset.ETag == "" || urlAsset.File == nil {
+		t.Fatalf("expected valid URL asset, got %+v", urlAsset)
 	}
 }
