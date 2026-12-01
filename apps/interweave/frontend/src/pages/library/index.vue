@@ -34,7 +34,7 @@ import ResourceList from '@/components/library/ResourceList.vue'
 import { createLibraryRestoreQueue, createLibraryRestoreQueueItem } from '@/components/library/restore'
 import RestoreDialog from '@/components/library/RestoreDialog.vue'
 import Toolbar from '@/components/library/Toolbar.vue'
-import { createLibraryChangeConsumer } from '@/composables/libraryChangeConsumer'
+import { createLibraryEventSync } from '@/composables/libraryEventSync'
 import {
   MENU_ADD_RESOURCE_EVENT,
   MENU_FOCUS_SEARCH_EVENT,
@@ -42,7 +42,6 @@ import {
   MENU_IMPORT_FROM_LINK_EVENT,
   onMenuAction
 } from '@/composables/menuActions'
-import { createSyncBatchConsumer } from '@/composables/syncBatchConsumer'
 import { selectLitEditor } from '@/composables/useEditorFocusRestore'
 import { canGoBack, canGoForward } from '@/composables/useHistoryNav'
 import { useLayoutMobile } from '@/composables/useLayoutMobile'
@@ -139,22 +138,8 @@ const {
   probeURLSourceOnOpen
 } = useResourceActions()
 
-const isLoading = ref(false)
-async function loadResources() {
-  if (!runtime.isAvailable) {
-    store.setResources([])
-    return
-  }
-  isLoading.value = true
-  try {
-    store.setResources(await runtime.resources.list())
-  } catch (cause) {
-    reportError(cause)
-    throw cause
-  } finally {
-    isLoading.value = false
-  }
-}
+const eventSync = createLibraryEventSync(runtime, store, { reportError })
+const { isLoading, loadResources } = eventSync
 
 async function addResource(item: LibraryQueueItem, options?: { deferUpsert?: boolean }) {
   try {
@@ -267,49 +252,6 @@ watch(
   },
   { immediate: true }
 )
-const stopSourceAvailability = runtime.events.onSourceAvailability(event => {
-  store.applySourceAvailability(event.source_id, event.available, event.size_bytes)
-})
-let fullRefreshSeq = 0
-let appliedFullRefreshSeq = 0
-// 跨 syncBatchConsumer 与 libraryChangeConsumer 共用单调序号，防止并发全量拉取先发后至覆盖最新状态。
-function createGuardedFullRefresh() {
-  let latestSeq = 0
-  return {
-    fetchAll: async () => {
-      latestSeq = ++fullRefreshSeq
-      return runtime.resources.list()
-    },
-    applyAll: (resources: Awaited<ReturnType<typeof runtime.resources.list>>) => {
-      if (latestSeq < appliedFullRefreshSeq) return
-      appliedFullRefreshSeq = latestSeq
-      store.setResources(resources)
-    }
-  }
-}
-const syncFullRefresh = createGuardedFullRefresh()
-const syncBatchConsumer = createSyncBatchConsumer({
-  fetchByIds: ids => runtime.resources.getByIds(ids),
-  fetchAll: syncFullRefresh.fetchAll,
-  applyUpsert: resources => store.upsertResources(resources),
-  applyRemove: ids => store.removeResources(ids),
-  applyAll: syncFullRefresh.applyAll
-})
-const stopSyncBatchApplied = runtime.events.onSyncBatchApplied(event => {
-  syncBatchConsumer.enqueue(event)
-})
-const libraryChangeFullRefresh = createGuardedFullRefresh()
-const libraryChangeConsumer = createLibraryChangeConsumer({
-  fetchAll: libraryChangeFullRefresh.fetchAll,
-  applyAll: libraryChangeFullRefresh.applyAll,
-  onError: error => {
-    console.error('library:changed refresh failed:', error)
-  }
-})
-const stopLibraryChanged =
-  runtime.events.onLibraryChanged(event => {
-    libraryChangeConsumer.enqueue(event)
-  }) ?? (() => {})
 
 /*
  * 菜单里落在资源库页上的动作。壳层负责切路由，页面负责执行领域逻辑：
@@ -328,11 +270,7 @@ const stopMenuActions = [
 ]
 
 onScopeDispose(() => {
-  stopSourceAvailability()
-  stopSyncBatchApplied()
-  syncBatchConsumer.dispose()
-  stopLibraryChanged()
-  libraryChangeConsumer.dispose()
+  eventSync.dispose()
   stopMenuActions.forEach(stop => stop())
   void addQueue.close()
   void previewLease.clear()
