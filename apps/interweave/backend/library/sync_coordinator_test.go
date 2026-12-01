@@ -70,13 +70,64 @@ func TestSyncCoordinator_RetryRecoversPausedRootMissing(t *testing.T) {
 		t.Fatalf("write b.txt: %v", err)
 	}
 
-	recovered, err := coord.RetrySyncFolder(ctx, view.ID)
-	if err != nil {
+	if _, err := coord.RetrySyncFolder(ctx, view.ID); err != nil {
 		t.Fatalf("RetrySyncFolder: %v", err)
+	}
+	recovered, err := coord.GetSyncFolder(ctx, view.ID)
+	if err != nil {
+		t.Fatalf("GetSyncFolder after retry: %v", err)
 	}
 	if recovered.Status != storage.SyncFolderStatusActive {
 		t.Fatalf("expected active status after retry, got %q (lastError=%q)", recovered.Status, recovered.LastError)
 	}
+}
+
+func TestSyncCoordinator_AutoRecoversMissingRoot(t *testing.T) {
+	origPoll := rootMissingPollInterval
+	rootMissingPollInterval = 40 * time.Millisecond
+	t.Cleanup(func() { rootMissingPollInterval = origPoll })
+
+	rt := newTestSyncRuntime(t)
+	coord := rt.SyncCoordinator()
+	ctx := context.Background()
+
+	root := filepath.Join(t.TempDir(), "sync-root")
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		t.Fatalf("mkdir root: %v", err)
+	}
+	folder, err := coord.AddSyncFolder(ctx, core.AddSyncFolderInput{RootPath: root})
+	if err != nil {
+		t.Fatalf("AddSyncFolder: %v", err)
+	}
+	if err := os.RemoveAll(root); err != nil {
+		t.Fatalf("remove root: %v", err)
+	}
+	if _, err := coord.RetrySyncFolder(ctx, folder.ID); err != nil {
+		t.Fatalf("RetrySyncFolder missing: %v", err)
+	}
+	current, err := coord.GetSyncFolder(ctx, folder.ID)
+	if err != nil || current.Status != storage.SyncFolderStatusPausedRootMissing {
+		t.Fatalf("expected paused_root_missing, got %+v err=%v", current, err)
+	}
+
+	// 把原路径目录建回来并放入文件，应无需手工触发自动经 SyncCoordinator 恢复为 active 并同步入库。
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		t.Fatalf("recreate root: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "recovered.txt"), []byte("back"), 0o644); err != nil {
+		t.Fatalf("write recovered.txt: %v", err)
+	}
+
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		f, fErr := coord.GetSyncFolder(ctx, folder.ID)
+		all, _ := rt.Core().ListResources(ctx)
+		if fErr == nil && f.Status == storage.SyncFolderStatusActive && len(all) == 1 && all[0].Resource.Title == "recovered.txt" {
+			return
+		}
+		time.Sleep(40 * time.Millisecond)
+	}
+	t.Fatal("expected paused_root_missing folder to auto-recover once directory returned")
 }
 
 func TestSyncCoordinator_RollbackUsesIndependentContextOnCancelledDisable(t *testing.T) {

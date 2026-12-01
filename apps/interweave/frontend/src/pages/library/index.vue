@@ -27,7 +27,6 @@ import ConfirmDialog from '@/components/library/ConfirmDialog.vue'
 import DetailDrawer from '@/components/library/DetailDrawer.vue'
 import DuplicateConfirmDialog from '@/components/library/DuplicateConfirmDialog.vue'
 import EditTagsDialog from '@/components/library/EditTagsDialog.vue'
-import { primarySource } from '@/components/library/presentation'
 import PreviewDrawer from '@/components/library/PreviewDrawer.vue'
 import { createPreviewLease } from '@/components/library/previewLease'
 import { DRAWER_TITLE_EDITOR_KEY, type NameEditorRef } from '@/components/library/rename'
@@ -47,14 +46,15 @@ import { createSyncBatchConsumer } from '@/composables/syncBatchConsumer'
 import { selectLitEditor } from '@/composables/useEditorFocusRestore'
 import { canGoBack, canGoForward } from '@/composables/useHistoryNav'
 import { useLayoutMobile } from '@/composables/useLayoutMobile'
-import { useLibraryRuntime } from '@/composables/useLibraryRuntime'
 import { useLibrarySelection } from '@/composables/useLibrarySelection'
+import { useResourceActions } from '@/composables/useResourceActions'
 import { pendingWindowFileDrops, pendingWindowURLDrops } from '@/composables/windowFileDrop'
 import type { LibraryQueueItem } from '@/services/library'
-import { userMessage } from '@/services/library/userMessage'
 import { useLayoutStore } from '@/stores/layout'
 import { useLibraryStore } from '@/stores/library'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
+
+import { SourceType } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 
 import { createLibraryWorkflow } from './libraryWorkflow'
 
@@ -115,38 +115,62 @@ onScopeDispose(() => {
   }
 })
 
-// 同一个失败可能先被 runtime 上报、再由工作流 catch 看见；按 cause 去重，只弹一次 toast。
-// Error 对象用 WeakSet，不延长异常对象的生命周期。
-const reportedErrors = new WeakSet<object>()
-function reportError(cause: unknown, fallback: string) {
-  if (cause && (typeof cause === 'object' || typeof cause === 'function')) {
-    if (reportedErrors.has(cause as object)) return
-    reportedErrors.add(cause as object)
-  }
-  toast.error(userMessage(cause, fallback), { position: 'top-center' })
-}
-
 const {
   runtime,
-  isLoading,
   pendingResourceIds,
   replacingSourceIds,
-  loadResources,
-  addResource,
-  upsertResource,
-  upsertResources,
+  fileManagerIconUrl,
+  reportError,
   renameResource,
   updateResourceNote,
   deleteResources,
   saveTags,
   replaceSource,
-  defaultOpenWith,
-  defaultOpenWithIcon,
-  fileManagerIcon,
+  replaceScannedFileSource,
+  resolveDefaultOpenWith,
+  resolveDefaultOpenWithIcon,
   openExternal,
+  openResource,
+  showInFileManager,
+  copyResource,
+  copyLocation: copyResourceLocation,
+  setWallpaper: setWallpaperFor,
   saveSourceThumbnail,
   probeURLSourceOnOpen
-} = useLibraryRuntime(undefined, reportError)
+} = useResourceActions()
+
+const isLoading = ref(false)
+async function loadResources() {
+  if (!runtime.isAvailable) {
+    store.setResources([])
+    return
+  }
+  isLoading.value = true
+  try {
+    store.setResources(await runtime.resources.list())
+  } catch (cause) {
+    reportError(cause)
+    throw cause
+  } finally {
+    isLoading.value = false
+  }
+}
+
+async function addResource(item: LibraryQueueItem, options?: { deferUpsert?: boolean }) {
+  try {
+    const saved = await runtime.resources.create({
+      kind: item.kind === 'file' ? SourceType.SourceTypeFile : SourceType.SourceTypeURL,
+      location: item.location,
+      title: item.title,
+      tags: item.tags
+    })
+    if (!options?.deferUpsert) store.upsertResource(saved)
+    return saved
+  } catch (cause) {
+    reportError(cause)
+    throw cause
+  }
+}
 
 // 页面级 overlay（详情/预览 drawer、各类 dialog）跟着壳的移动端判定走，不自己写断点。
 const mobile = useLayoutMobile()
@@ -188,14 +212,18 @@ const workflow = createLibraryWorkflow({
   readClipboardText: () => runtime.system.readClipboardText(),
   readClipboardContent: () => runtime.system.readClipboardContent(),
   addResource,
-  upsertResource,
-  upsertResources,
+  upsertResource: resource => store.upsertResource(resource),
+  upsertResources: resources => store.upsertResources(resources),
   createResources: (batchId, inputs) => runtime.resources.createMany(batchId, inputs),
   cancelResourceBatch: batchId => runtime.resources.cancelBatch(batchId),
   onResourceBatchProgress: listener => runtime.events.onResourceBatchProgress(listener),
-  replaceSource,
+  replaceSource: async (sourceId, input, options) => {
+    const updated = await replaceSource(sourceId, input)
+    if (!options?.deferUpsert) store.upsertResource(updated)
+    return updated
+  },
   replaceScannedFileSource: async (sourceId, path, snapshot, options) => {
-    const updated = await runtime.sources.replaceScannedFile(sourceId, path, snapshot)
+    const updated = await replaceScannedFileSource(sourceId, path, snapshot)
     if (!options?.deferUpsert) store.upsertResource(updated)
     return updated
   },
@@ -401,7 +429,9 @@ function openResourceDetail(resource: ResourceView) {
     return
   }
   detailOpen.value = true
-  void probeURLSourceOnOpen(resource.preferred)
+  void probeURLSourceOnOpen(resource.preferred).then(updated => {
+    if (updated) store.upsertResource(updated)
+  })
 }
 
 function previewResource(resource: ResourceView) {
@@ -442,102 +472,6 @@ function openRowImagePreview(resource: ResourceView) {
 }
 
 /*
- * 「打开方式」只呈现系统默认应用的真实名字，不枚举候选应用：名字仅用于文案，打开动作仍交给
- * openExternal，由操作系统按默认关联执行。查不到名字（或不可用资源没有可信位置）时回落到
- * 空串，由调用方显示通用文案。
- */
-function resolveDefaultOpenWith(resource: ResourceView) {
-  const preferred = resource.preferred
-  if (!preferred?.location) return Promise.resolve('')
-  if (preferred.type !== 'url' && !resource.available) return Promise.resolve('')
-  return defaultOpenWith(preferred.location)
-}
-
-/*
- * 「打开方式」前缀的真实图标：与名字同一可用性口径（不可用资源没有可信位置，直接回落）。
- * 图标按 target 缓存在 wails 运行时里；文件管理器图标进程内不变，页面解析一次共享。
- */
-/** 文件管理器真实图标进程内不变：页面解析一次共享给两个菜单入口。 */
-const fileManagerIconUrl = ref<string | null>(null)
-void fileManagerIcon().then(icon => {
-  fileManagerIconUrl.value = icon
-})
-
-function resolveDefaultOpenWithIcon(resource: ResourceView | null) {
-  const preferred = resource?.preferred
-  if (!preferred?.location || (preferred.type !== 'url' && !resource?.available)) return Promise.resolve(null)
-  return defaultOpenWithIcon(preferred.location)
-}
-
-async function openResource(resource: ResourceView) {
-  const preferred = resource.preferred
-  if (!preferred?.location) return
-  if (preferred.type !== 'url' && !resource.available) return
-  await openExternal(preferred.location)
-}
-
-async function showInFileManager(source: ResourceSourceView) {
-  try {
-    await runtime.system.showInFileManager(source.location)
-  } catch (cause) {
-    console.error('无法在文件管理器中打开文件', cause)
-    toast.warning('无法打开文件位置', { position: 'top-center', message: '请检查文件是否还在原处' })
-  }
-}
-
-/*
- * 拷贝资源到系统剪贴板：本地文件写入文件对象（可在文件管理器或外部应用直接粘贴），
- * 网页链接写入 URL 文本。优先使用首选来源，首选失效时回退到第一个可用来源。
- */
-async function copyResource(resource: ResourceView) {
-  const source = resource.preferred?.available
-    ? resource.preferred
-    : (resource.sources.find(item => item.available) ?? primarySource(resource))
-  if (!source || !source.location) return
-  if (source.type === 'file' && !source.available) return
-  try {
-    if (source.type === 'file') {
-      await runtime.system.writeClipboardFilePath(source.location)
-    } else {
-      await runtime.system.writeClipboardText(source.location)
-    }
-    toast.success('已复制到剪贴板', { position: 'top-center' })
-  } catch (cause) {
-    console.error('复制资源到剪贴板失败', cause)
-    toast.warning('无法复制到剪贴板，请稍后重试', { position: 'top-center' })
-  }
-}
-
-async function copyResourceLocation(source: ResourceSourceView) {
-  if (!source.location) return
-  try {
-    await runtime.system.writeClipboardText(source.location)
-    toast.success('已复制到剪贴板', { position: 'top-center' })
-  } catch (cause) {
-    console.error('复制资源位置到剪贴板失败', cause)
-    toast.warning('无法复制到剪贴板，请稍后重试', { position: 'top-center' })
-  }
-}
-
-/*
- * 设为桌面壁纸：与 ResourceList 的菜单门控同一口径——锁定 preferred 来源；file 来源要求可用，
- * URL 来源先经后端下载到缓存再设置（remote=true）。成功与失败都用 toast 给出可感知的反馈。
- */
-async function setWallpaperFor(resource: ResourceView) {
-  const source = primarySource(resource)
-  if (!source) return
-  if (source.type !== 'url' && !source.available) return
-  if (source.type === 'url' && !source.location) return
-  try {
-    await runtime.system.setWallpaper(source.location, source.type === 'url')
-    toast.success('已设为桌面壁纸', { position: 'top-center' })
-  } catch (cause) {
-    console.error('设置桌面壁纸失败', cause)
-    toast.warning('无法设置桌面壁纸，请稍后重试', { position: 'top-center' })
-  }
-}
-
-/*
  * 右键「重命名」要把目标行置成激活行。
  *
  * 与另两条入口同一个理由：被操作的那一条就是当前工作对象。名字编辑器还占着焦点、
@@ -575,9 +509,13 @@ function requestDeleteResource(resource: ResourceView) {
     danger: true,
     action: async () => {
       const index = visibleResources.value.findIndex(item => item.id === resource.id)
-      const deletedIds = await deleteResources([resource.id])
-      if (deletedIds.includes(resource.id) && !detailOpen.value) pendingDeleteFocus = Math.max(index, 0)
-      finishDelete(deletedIds)
+      const { deletedIds, error } = await deleteResources([resource.id])
+      if (deletedIds.length) {
+        store.removeResources(deletedIds)
+        if (deletedIds.includes(resource.id) && !detailOpen.value) pendingDeleteFocus = Math.max(index, 0)
+        finishDelete(deletedIds)
+      }
+      if (error) throw error
     }
   })
 }
@@ -592,13 +530,17 @@ function requestDeleteSelected() {
     danger: true,
     action: async () => {
       const index = visibleResources.value.findIndex(item => ids.includes(item.id))
-      const deletedIds = await deleteResources(ids)
-      if (deletedIds.length && !detailOpen.value) pendingDeleteFocus = Math.max(index, 0)
-      finishDelete(deletedIds)
+      const { deletedIds, error } = await deleteResources(ids)
+      if (deletedIds.length) {
+        store.removeResources(deletedIds)
+        if (!detailOpen.value) pendingDeleteFocus = Math.max(index, 0)
+        finishDelete(deletedIds)
+      }
       if (deletedIds.length === ids.length) {
         selectionMode.value = false
         checkedIds.value = []
       }
+      if (error) throw error
     }
   })
 }
@@ -638,7 +580,7 @@ function renameQueueItem(itemId: string, title: string) {
 
 async function handleRename(resourceId: string, title: string) {
   try {
-    await renameResource(resourceId, title)
+    store.upsertResource(await renameResource(resourceId, title))
   } catch {
     // 错误由 reportError 呈现，详情 drawer 保持当前 Resource。
   }
@@ -656,7 +598,7 @@ function handleResourceNameChange(resource: ResourceView, event: WebUiEvent<WebU
 async function handleResourceNoteChange(resource: ResourceView, note: string, editor: WebUiTextarea | null) {
   if (note === resource.note) return
   try {
-    await updateResourceNote(resource.id, note)
+    store.upsertResource(await updateResourceNote(resource.id, note))
   } catch {
     // 错误由 reportError 呈现。store 未更新，重新渲染不会把 input 拉回旧值，
     // 这里显式写回，否则失焦后文本停在未落库的状态上。
@@ -680,7 +622,7 @@ async function handleSaveTags(resourceId: string, tagNames: string[]) {
     return
   }
   try {
-    await saveTags(resourceId, tagNames)
+    store.upsertResource(await saveTags(resourceId, tagNames))
     tagsOpen.value = false
   } catch {
     // 错误由 reportError 呈现；弹窗保持打开，草稿已在本地更新，用户可继续修改后再次保存。
