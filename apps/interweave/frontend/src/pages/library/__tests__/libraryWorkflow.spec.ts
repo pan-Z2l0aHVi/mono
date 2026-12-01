@@ -1,8 +1,6 @@
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { computed, ref } from 'vue'
 
-import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import type { LibraryRestoreQueueItem } from '../../../components/library/restore'
 import {
   createLibraryWorkflow,
   formatBatchTimeEstimate,
@@ -45,8 +43,6 @@ function createFakePorts(overrides: Partial<LibraryWorkflowPorts> = {}) {
   const createResources = vi.fn<LibraryWorkflowPorts['createResources']>(async () => [])
   const cancelResourceBatch = vi.fn<LibraryWorkflowPorts['cancelResourceBatch']>(async () => undefined)
   const onResourceBatchProgress = vi.fn<LibraryWorkflowPorts['onResourceBatchProgress']>(() => () => {})
-  const replaceSource = vi.fn<LibraryWorkflowPorts['replaceSource']>(async () => undefined)
-  const replaceScannedFileSource = vi.fn<LibraryWorkflowPorts['replaceScannedFileSource']>(async () => undefined)
   const reportError = vi.fn<LibraryWorkflowPorts['reportError']>()
   const notifyWarning = vi.fn<LibraryWorkflowPorts['notifyWarning']>()
 
@@ -77,8 +73,6 @@ function createFakePorts(overrides: Partial<LibraryWorkflowPorts> = {}) {
     createResources,
     cancelResourceBatch,
     onResourceBatchProgress,
-    replaceSource,
-    replaceScannedFileSource,
     reportError,
     notifyWarning,
     ...overrides
@@ -110,8 +104,6 @@ function createFakePorts(overrides: Partial<LibraryWorkflowPorts> = {}) {
     createResources,
     cancelResourceBatch,
     onResourceBatchProgress,
-    replaceSource,
-    replaceScannedFileSource,
     reportError,
     notifyWarning
   }
@@ -119,20 +111,6 @@ function createFakePorts(overrides: Partial<LibraryWorkflowPorts> = {}) {
 
 function makePaths(prefix: string, count: number) {
   return Array.from({ length: count }, (_, idx) => `/${prefix}/${idx + 1}.png`)
-}
-
-function restoreItem(id: string, kind: 'file' | 'url' = 'file', scanSnapshot?: string): LibraryRestoreQueueItem {
-  return {
-    id,
-    sourceId: `src-${id}`,
-    resourceId: `res-${id}`,
-    resourceTitle: `Item ${id}`,
-    resourceKind: kind === 'file' ? ResourceKind.ResourceKindImage : ResourceKind.ResourceKindWeb,
-    kind,
-    location: kind === 'file' ? `/old/${id}.png` : `https://old.example/${id}`,
-    replacementLocation: kind === 'file' ? `/new/${id}.png` : `https://new.example/${id}`,
-    scanSnapshot
-  }
 }
 
 describe('libraryWorkflow', () => {
@@ -289,29 +267,6 @@ describe('libraryWorkflow', () => {
     await workflow.pasteFilePaths()
 
     expect(ctx.enqueueURLs).toHaveBeenCalledWith(['https://example.com/docs/a', 'https://b.com/y'])
-  })
-
-  it('找回提交部分失败时保留未完成项并记录 failedRestoreIds，全部成功时关闭弹窗', async () => {
-    const ctx = createFakePorts()
-    ctx.replaceSource.mockImplementationOnce(async () => undefined)
-    ctx.replaceScannedFileSource.mockRejectedValueOnce(new Error('snapshot mismatch'))
-
-    const workflow = createLibraryWorkflow(ctx.ports)
-    const items = [restoreItem('ok', 'url'), restoreItem('bad', 'file', 'snap-1')]
-    workflow.openRestoreDialog(items)
-    expect(workflow.restoreOpen.value).toBe(true)
-
-    await workflow.submitRestoreQueue(items)
-    expect(workflow.restoreOpen.value).toBe(true)
-    expect(workflow.restoreQueue.value.map(i => i.id)).toEqual(['bad'])
-    expect(workflow.failedRestoreIds.value).toEqual(['bad'])
-    expect(ctx.reportError).toHaveBeenCalledWith(expect.any(Error), '有 1 项找回失败，请重试')
-
-    // 重试剩余项成功 -> 清空队列并关闭弹窗
-    ctx.replaceScannedFileSource.mockResolvedValueOnce(undefined)
-    await workflow.submitRestoreQueue(workflow.restoreQueue.value)
-    expect(workflow.restoreQueue.value).toEqual([])
-    expect(workflow.restoreOpen.value).toBe(false)
   })
 
   it('formatBatchTimeEstimate 低于 10 秒不提示，达到阈值按秒/分钟估算', () => {

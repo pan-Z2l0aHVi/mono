@@ -5,22 +5,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import type { LibraryRuntime } from '../../../services/library'
-import { createPreviewLease } from '../previewLease'
 import type { LibraryRestoreQueueItem } from '../restore'
 import RestoreDialog from '../RestoreDialog.vue'
 
-function createLease() {
-  const runtime = {
-    isAvailable: true,
-    resources: {
-      prepareFilePreview: async () => ({ kind: ResourceKind.ResourceKindImage }),
-      releaseFilePreview: async () => undefined
-    },
-    events: { onPreviewRevoked: () => () => {} }
-  } as unknown as LibraryRuntime
-  return createPreviewLease(runtime)
-}
+import { createTestRestoreSession } from './testRestoreSession'
 
 const items: LibraryRestoreQueueItem[] = [
   {
@@ -47,6 +35,7 @@ const items: LibraryRestoreQueueItem[] = [
 
 const hosts: HTMLElement[] = []
 const apps: { unmount: () => void }[] = []
+const cleanups: (() => void)[] = []
 
 beforeEach(async () => {
   await document.fonts.ready
@@ -54,6 +43,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   for (const app of apps.splice(0)) app.unmount()
+  for (const cleanup of cleanups.splice(0)) cleanup()
   for (const host of hosts.splice(0)) host.remove()
 })
 
@@ -63,33 +53,15 @@ describe('RestoreDialog tooltip 层级', () => {
     document.body.append(host)
     hosts.push(host)
 
+    const { session, dispose } = createTestRestoreSession({ queue: items })
+    cleanups.push(dispose)
     const app = createApp({
       render: () =>
         h('web-ui-theme', { appearance: 'light', motion: 'reduced' }, [
           h(RestoreDialog, {
-            open: true,
-            queue: items,
-            busy: false,
-            error: '',
+            open: session.open.value,
             mobile: false,
-            activeItemId: null,
-            chooseFilePath: async () => null,
-            allUnavailableFiles: [],
-            failedIds: [],
-            chooseDirectory: async () => null,
-            startScan: async () => 'scan',
-            pollScan: async () => ({
-              candidates: [],
-              checked: 0,
-              currentDirectory: '',
-              skipped: 0,
-              done: true,
-              cancelled: false,
-              error: ''
-            }),
-            cancelScan: async () => undefined,
-            discardScan: async () => undefined,
-            lease: createLease()
+            session
           })
         ])
     })

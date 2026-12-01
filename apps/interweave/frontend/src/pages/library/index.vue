@@ -33,6 +33,7 @@ import { DRAWER_TITLE_EDITOR_KEY, type NameEditorRef } from '@/components/librar
 import ResourceList from '@/components/library/ResourceList.vue'
 import { createLibraryRestoreQueue, createLibraryRestoreQueueItem } from '@/components/library/restore'
 import RestoreDialog from '@/components/library/RestoreDialog.vue'
+import { createRestoreSession } from '@/components/library/restoreSession'
 import Toolbar from '@/components/library/Toolbar.vue'
 import { createLibraryEventSync } from '@/composables/libraryEventSync'
 import {
@@ -202,32 +203,40 @@ const workflow = createLibraryWorkflow({
   createResources: (batchId, inputs) => runtime.resources.createMany(batchId, inputs),
   cancelResourceBatch: batchId => runtime.resources.cancelBatch(batchId),
   onResourceBatchProgress: listener => runtime.events.onResourceBatchProgress(listener),
-  replaceSource: async (sourceId, input, options) => {
-    const updated = await replaceSource(sourceId, input)
-    if (!options?.deferUpsert) store.upsertResource(updated)
-    return updated
-  },
-  replaceScannedFileSource: async (sourceId, path, snapshot, options) => {
-    const updated = await replaceScannedFileSource(sourceId, path, snapshot)
-    if (!options?.deferUpsert) store.upsertResource(updated)
-    return updated
-  },
   reportError,
   notifyWarning: message => toast.warning(message, { position: 'top-center' })
 })
 
-const {
-  addOpen,
-  confirmBusy,
-  confirmOpen,
-  confirmRequest,
-  confirmButtonLabel,
-  restoreOpen,
-  restoreQueue,
-  restoreBusy,
-  failedRestoreIds,
-  activeRestoreItemId
-} = workflow
+const { addOpen, confirmBusy, confirmOpen, confirmRequest, confirmButtonLabel } = workflow
+
+const restoreSession = createRestoreSession(
+  {
+    allUnavailableFiles: () =>
+      store.resources.flatMap(resource =>
+        resource.sources
+          .filter(source => source.type === 'file' && !source.available)
+          .map(source => createLibraryRestoreQueueItem(resource, source))
+      )
+  },
+  {
+    chooseFilePath: () => runtime.system.chooseFilePath(),
+    chooseDirectory: () => runtime.system.chooseDirectory(),
+    startScan: (ids, directory) => runtime.sources.startRecoveryScan(ids, directory),
+    pollScan: id => runtime.sources.pollRecoveryScan(id),
+    cancelScan: id => runtime.sources.cancelRecoveryScan(id),
+    discardScan: id => runtime.sources.discardRecoveryScan(id),
+    replaceSource: (sourceId, input) => replaceSource(sourceId, input),
+    replaceScannedFileSource: (sourceId, path, snapshot) => replaceScannedFileSource(sourceId, path, snapshot),
+    upsertResources: resources => store.upsertResources(resources),
+    lease: previewLease,
+    notifyInfo: message => toast.info(message, { position: 'top-center' }),
+    notifyError: message => toast.error(message, { position: 'top-center' }),
+    reportError
+  }
+)
+onScopeDispose(() => {
+  restoreSession.dispose()
+})
 
 const resourceListRef = ref<InstanceType<typeof ResourceList>>()
 let pendingDeleteFocus: number | null = null
@@ -570,12 +579,12 @@ async function handleSaveTags(resourceId: string, tagNames: string[]) {
 function handleRecoverSource(source: ResourceSourceView) {
   const resource = store.resources.find(item => item.sources.some(itemSource => itemSource.id === source.id))
   if (!resource) return
-  workflow.openRestoreDialog([createLibraryRestoreQueueItem(resource, source)])
+  restoreSession.openWith([createLibraryRestoreQueueItem(resource, source)])
 }
 
 function handleBatchRestore() {
   if (!canRestore.value) return
-  workflow.openRestoreDialog(createLibraryRestoreQueue(selectedResources.value))
+  restoreSession.openWith(createLibraryRestoreQueue(selectedResources.value))
 }
 
 onMounted(() => {
@@ -780,28 +789,10 @@ onMounted(() => {
   />
 
   <RestoreDialog
-    :open="restoreOpen"
-    :queue="restoreQueue"
-    :busy="restoreBusy"
+    :open="restoreSession.open.value"
     :mobile="mobile"
-    :active-item-id="activeRestoreItemId"
-    :all-unavailable-files="
-      store.resources.flatMap(resource =>
-        resource.sources
-          .filter(source => source.type === 'file' && !source.available)
-          .map(source => createLibraryRestoreQueueItem(resource, source))
-      )
-    "
-    :failed-ids="failedRestoreIds"
-    :choose-file-path="runtime.system.chooseFilePath"
-    :choose-directory="runtime.system.chooseDirectory"
-    :start-scan="runtime.sources.startRecoveryScan"
-    :poll-scan="runtime.sources.pollRecoveryScan"
-    :cancel-scan="runtime.sources.cancelRecoveryScan"
-    :discard-scan="runtime.sources.discardRecoveryScan"
-    :lease="previewLease"
-    @update:open="workflow.setRestoreOpen($event)"
-    @submit="workflow.submitRestoreQueue($event)"
+    :session="restoreSession"
+    @update:open="restoreSession.setOpen($event)"
   />
 
   <ConfirmDialog

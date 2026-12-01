@@ -21,6 +21,7 @@ import type { LibraryRestoreQueueItem, RecoveryScanUpdate } from '../restore'
 import RestoreDialog from '../RestoreDialog.vue'
 import RestoreRow from '../RestoreRow.vue'
 
+import { createTestRestoreSession } from './testRestoreSession'
 import { stubLayout } from './virtualLayout'
 
 function createLease(
@@ -76,7 +77,7 @@ describe('RestoreDialog', () => {
       .fn<() => Promise<string | null>>()
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce('/new/file')
-    const submit = vi.fn<(items: LibraryRestoreQueueItem[]) => void>()
+    const replaceSource = vi.fn<(sourceId: string, input: string) => Promise<unknown>>(async () => undefined)
     const releaseFilePreview = vi.fn<(token: string) => Promise<void>>(async () => undefined)
     const prepareFilePreview = vi.fn<
       (path: string) => Promise<{ kind: ResourceKind; token?: string; media_url?: string }>
@@ -85,32 +86,21 @@ describe('RestoreDialog', () => {
       token: 'preview-token',
       media_url: '/preview'
     }))
+    const { session, dispose } = createTestRestoreSession({
+      queue: items,
+      allUnavailableFiles: [{ ...items[0]!, id: 'other', sourceId: 'other' }],
+      ports: {
+        chooseFilePath,
+        replaceSource,
+        lease: createLease(prepareFilePreview, releaseFilePreview)
+      }
+    })
     const app = createApp({
       render: () =>
         h(RestoreDialog, {
-          open: true,
-          queue: items,
-          busy: false,
+          open: session.open.value,
           mobile: false,
-          activeItemId: null,
-          chooseFilePath,
-          allUnavailableFiles: [{ ...items[0], id: 'other', sourceId: 'other' }],
-          failedIds: [],
-          chooseDirectory: async () => null,
-          startScan: async () => 'scan',
-          pollScan: async () => ({
-            candidates: [],
-            checked: 0,
-            currentDirectory: '',
-            skipped: 0,
-            done: true,
-            cancelled: false,
-            error: ''
-          }),
-          cancelScan: async () => undefined,
-          discardScan: async () => undefined,
-          lease: createLease(prepareFilePreview, releaseFilePreview),
-          onSubmit: submit
+          session
         })
     })
     app.mount(host)
@@ -175,12 +165,11 @@ describe('RestoreDialog', () => {
         button.textContent?.includes('确认找回')
       )!
       confirm.click()
-      expect(submit).toHaveBeenCalledWith([
-        expect.objectContaining({ id: 'url', replacementLocation: 'https://new.example/' })
-      ])
+      await vi.waitFor(() => expect(replaceSource).toHaveBeenCalledWith('url', 'https://new.example/'))
       expect(chooseFilePath).toHaveBeenCalledTimes(2)
     } finally {
       app.unmount()
+      dispose()
       host.remove()
     }
   })
@@ -224,28 +213,29 @@ describe('RestoreDialog', () => {
             finish = resolve
           })
       )
-    const submit = vi.fn<(items: LibraryRestoreQueueItem[]) => void>()
+    const replaceScannedFileSource = vi.fn<(sourceId: string, inputPath: string, snapshot: string) => Promise<unknown>>(
+      async () => undefined
+    )
+    const { session, dispose } = createTestRestoreSession({
+      queue: [items[0]!],
+      allUnavailableFiles: [{ ...items[0]!, id: 'other', sourceId: 'other' }],
+      ports: {
+        startScan,
+        pollScan,
+        cancelScan,
+        replaceScannedFileSource,
+        lease: createLease(
+          async () => ({ kind: ResourceKind.ResourceKindImage }),
+          async () => undefined
+        )
+      }
+    })
     const app = createApp({
       render: () =>
         h(RestoreDialog, {
-          open: true,
-          queue: [items[0]],
-          busy: false,
+          open: session.open.value,
           mobile: false,
-          activeItemId: null,
-          allUnavailableFiles: [{ ...items[0], id: 'other', sourceId: 'other' }],
-          failedIds: [],
-          chooseFilePath: async () => null,
-          chooseDirectory: async () => null,
-          startScan,
-          pollScan,
-          cancelScan,
-          discardScan: async () => undefined,
-          lease: createLease(
-            async () => ({ kind: ResourceKind.ResourceKindImage }),
-            async () => undefined
-          ),
-          onSubmit: submit
+          session
         })
     })
     app.mount(host)
@@ -292,10 +282,11 @@ describe('RestoreDialog', () => {
       expect(host.querySelector('[aria-label="撤回 文件"]')).not.toBeNull()
       expect(button('共 2 个候选，切换文件')).toBeDefined()
       button('确认找回').click()
-      expect(submit).toHaveBeenCalledWith([expect.objectContaining({ replacementLocation: '/b', scanSnapshot: '/b' })])
+      await vi.waitFor(() => expect(replaceScannedFileSource).toHaveBeenCalledWith('file', '/b', '/b'))
     } finally {
       notification.mockRestore()
       app.unmount()
+      dispose()
       host.remove()
     }
   })
@@ -363,34 +354,13 @@ describe('RestoreDialog', () => {
       location: `/old/file-${index}.png`,
       replacementLocation: ''
     }))
+    const { session, dispose } = createTestRestoreSession({ queue: bulkItems })
     const app = createApp({
       render: () =>
         h(RestoreDialog, {
-          open: true,
-          queue: bulkItems,
-          busy: false,
+          open: session.open.value,
           mobile: false,
-          activeItemId: null,
-          chooseFilePath: async () => null,
-          allUnavailableFiles: [],
-          failedIds: [],
-          chooseDirectory: async () => null,
-          startScan: async () => 'scan',
-          pollScan: async () => ({
-            candidates: [],
-            checked: 0,
-            currentDirectory: '',
-            skipped: 0,
-            done: true,
-            cancelled: false,
-            error: ''
-          }),
-          cancelScan: async () => undefined,
-          discardScan: async () => undefined,
-          lease: createLease(
-            async () => ({ kind: ResourceKind.ResourceKindImage }),
-            async () => undefined
-          )
+          session
         })
     })
     app.mount(host)
@@ -406,6 +376,7 @@ describe('RestoreDialog', () => {
       expect(tooltips.every(tooltip => tooltip.hasAttribute('portal'))).toBe(true)
     } finally {
       app.unmount()
+      dispose()
       host.remove()
     }
   })
@@ -413,34 +384,15 @@ describe('RestoreDialog', () => {
   it('找回弹窗空态均带有标题（heading），且找回中状态在右侧覆盖显示', async () => {
     const host = document.createElement('div')
     document.body.append(host)
+    const { session, dispose } = createTestRestoreSession({ queue: [items[0]!] })
+    session.busy.value = true
+    session.activeItemId.value = items[0]!.id
     const app = createApp({
       render: () =>
         h(RestoreDialog, {
-          open: true,
-          queue: [items[0]],
-          busy: true,
+          open: session.open.value,
           mobile: false,
-          activeItemId: items[0].id,
-          allUnavailableFiles: [],
-          failedIds: [],
-          chooseFilePath: async () => null,
-          chooseDirectory: async () => null,
-          startScan: async () => 'scan',
-          pollScan: async () => ({
-            candidates: [],
-            checked: 0,
-            currentDirectory: '',
-            skipped: 0,
-            done: true,
-            cancelled: false,
-            error: ''
-          }),
-          cancelScan: async () => undefined,
-          discardScan: async () => undefined,
-          lease: createLease(
-            async () => ({ kind: ResourceKind.ResourceKindImage }),
-            async () => undefined
-          )
+          session
         })
     })
     app.mount(host)
@@ -453,6 +405,7 @@ describe('RestoreDialog', () => {
       expect(status?.textContent).toContain('找回中')
     } finally {
       app.unmount()
+      dispose()
       host.remove()
     }
   })
@@ -473,32 +426,20 @@ describe('RestoreDialog', () => {
       token: 'preview-token',
       media_url: '/preview'
     }))
+    const { session, dispose } = createTestRestoreSession({
+      queue: items,
+      allUnavailableFiles: [{ ...items[0]!, id: 'other', sourceId: 'other' }],
+      ports: {
+        chooseFilePath,
+        lease: createLease(prepareFilePreview, async () => undefined)
+      }
+    })
     const app = createApp({
       render: () =>
         h(RestoreDialog, {
-          open: true,
-          queue: items,
-          busy: false,
+          open: session.open.value,
           mobile: false,
-          activeItemId: null,
-          chooseFilePath,
-          allUnavailableFiles: [{ ...items[0], id: 'other', sourceId: 'other' }],
-          failedIds: [],
-          chooseDirectory: async () => null,
-          startScan: async () => 'scan',
-          pollScan: async () => ({
-            candidates: [],
-            checked: 0,
-            currentDirectory: '',
-            skipped: 0,
-            done: true,
-            cancelled: false,
-            error: ''
-          }),
-          cancelScan: async () => undefined,
-          discardScan: async () => undefined,
-          lease: createLease(prepareFilePreview, async () => undefined),
-          onSubmit: () => undefined
+          session
         })
     })
     app.mount(host)
@@ -521,6 +462,7 @@ describe('RestoreDialog', () => {
       app.unmount()
       expect(close).toHaveBeenCalledTimes(1)
     } finally {
+      dispose()
       host.remove()
     }
   })
