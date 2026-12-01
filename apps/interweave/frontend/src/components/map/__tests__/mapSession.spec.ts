@@ -62,7 +62,7 @@ function makeGlobalMap(overrides?: Partial<GlobalMapDTO>): GlobalMapDTO {
     unconnected_resource_count: 1,
     total_resource_count: 3,
     bounds: { min_x: 0, max_x: 120, min_y: 0, max_y: 120 },
-    topology_hash: 'topo-1',
+    topology_hash: 'topology-1',
     ...overrides
   } as GlobalMapDTO
 }
@@ -198,13 +198,13 @@ describe('useMapSession', () => {
       const first = session.loadGlobalMap()
       const second = session.loadGlobalMap({ silent: true })
 
-      resolveSecond(makeGlobalMap({ topology_hash: 'topo-2', unconnected_resource_count: 1 }))
+      resolveSecond(makeGlobalMap({ topology_hash: 'topology-2', unconnected_resource_count: 1 }))
       expect(await second).toBe(true)
 
-      resolveFirst(makeGlobalMap({ topology_hash: 'topo-1', tag_nodes: [] }))
+      resolveFirst(makeGlobalMap({ topology_hash: 'topology-1', tag_nodes: [] }))
       expect(await first).toBe(false)
 
-      expect(session.globalMap.value?.topology_hash).toBe('topo-2')
+      expect(session.globalMap.value?.topology_hash).toBe('topology-2')
       expect(session.rawNodes.value).toHaveLength(2)
       // 未标记描述拉取失败后应退回到灰色占位节点，不报错
       await nextTick()
