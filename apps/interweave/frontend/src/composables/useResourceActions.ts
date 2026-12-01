@@ -1,0 +1,356 @@
+import { toast } from '@greypan/web-ui'
+import { computed, ref } from 'vue'
+
+import { primarySource } from '@/components/library/presentation'
+import { clearThumbnailStateForSource } from '@/components/library/thumbnailState'
+import { createLibraryRuntime, type LibraryRuntime } from '@/services/library'
+import { userMessage } from '@/services/library/userMessage'
+import type { ResourceSourceView, ResourceView } from '@/stores/library'
+
+import { SourceProbeOutcome } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
+import type { ResourceDTO } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
+
+export interface ResourceActionsNotifier {
+  error: (message: string) => void
+  success: (message: string) => void
+  warning: (message: string, detail?: string) => void
+}
+
+export interface ResourceActionsOptions {
+  notifier?: ResourceActionsNotifier
+}
+
+export interface DeleteResourcesResult {
+  deletedIds: string[]
+  error?: unknown
+}
+
+function defaultErrorFallback() {
+  return '操作失败，请稍后重试'
+}
+
+function createDefaultNotifier(): ResourceActionsNotifier {
+  return {
+    error: message => {
+      toast.error(message, { position: 'top-center' })
+    },
+    success: message => {
+      toast.success(message, { position: 'top-center' })
+    },
+    warning: (message, detail) => {
+      toast.warning(message, detail ? { position: 'top-center', message: detail } : { position: 'top-center' })
+    }
+  }
+}
+
+/**
+ * 资料库与图谱页共享的资源操作模块：零 Pinia、零 KeepAlive 耦合。
+ * 所有单条变更与探测均返回最新 ResourceDTO（删除返回 `{ deletedIds, error? }`），
+ * 由调用页决定如何回写各自数据源（Pinia store 或 Map 局部抽屉状态）。
+ */
+export function useResourceActions(injectedRuntime?: LibraryRuntime, options?: ResourceActionsOptions) {
+  const runtime = injectedRuntime ?? createLibraryRuntime()
+  const notifier = options?.notifier ?? createDefaultNotifier()
+
+  const pendingResourceIds = ref<string[]>([])
+  const refreshingSourceIds = ref<string[]>([])
+  const replacingSourceIds = ref<string[]>([])
+
+  // 同一个失败可能先被动作层上报、再由外层工作流 catch 看见；按 cause 去重，只弹一次 toast。
+  const reportedErrors = new WeakSet<object>()
+  function reportError(cause: unknown, fallback = defaultErrorFallback()) {
+    if (cause && (typeof cause === 'object' || typeof cause === 'function')) {
+      if (reportedErrors.has(cause as object)) return
+      reportedErrors.add(cause as object)
+    }
+    notifier.error(userMessage(cause, fallback))
+  }
+
+  const isBusy = computed(
+    () =>
+      pendingResourceIds.value.length > 0 || refreshingSourceIds.value.length > 0 || replacingSourceIds.value.length > 0
+  )
+
+  function setPending(resourceId: string, pending: boolean) {
+    const ids = new Set(pendingResourceIds.value)
+    if (pending) ids.add(resourceId)
+    else ids.delete(resourceId)
+    pendingResourceIds.value = [...ids]
+  }
+
+  /** 文件管理器真实图标进程内不变：解析一次供菜单与抽屉共享。 */
+  const fileManagerIconUrl = ref<string | null>(null)
+  async function fileManagerIcon(): Promise<string | null> {
+    if (!runtime.isAvailable) return null
+    return await runtime.system.fileManagerIcon()
+  }
+  if (runtime.isAvailable) {
+    void fileManagerIcon().then(icon => {
+      fileManagerIconUrl.value = icon
+    })
+  }
+
+  async function renameResource(resourceId: string, newTitle: string): Promise<ResourceDTO> {
+    setPending(resourceId, true)
+    try {
+      return await runtime.resources.updateTitle(resourceId, newTitle)
+    } catch (cause) {
+      reportError(cause)
+      throw cause
+    } finally {
+      setPending(resourceId, false)
+    }
+  }
+
+  async function updateResourceNote(resourceId: string, note: string): Promise<ResourceDTO> {
+    setPending(resourceId, true)
+    try {
+      return await runtime.resources.updateNote(resourceId, note)
+    } catch (cause) {
+      reportError(cause)
+      throw cause
+    } finally {
+      setPending(resourceId, false)
+    }
+  }
+
+  async function saveTags(resourceId: string, nextTagNames: string[]): Promise<ResourceDTO> {
+    setPending(resourceId, true)
+    try {
+      return await runtime.resources.setTags(resourceId, nextTagNames)
+    } catch (cause) {
+      reportError(cause)
+      throw cause
+    } finally {
+      setPending(resourceId, false)
+    }
+  }
+
+  /**
+   * 批量删除返回结构化结果 `{ deletedIds, error? }`：中途失败时保留已删除 ID 列表供调用方落库，
+   * 同时经 `reportError` 上报一次错误，由调用方决定是否继续抛错以保持确认弹窗打开。
+   */
+  async function deleteResources(resourceIds: string[]): Promise<DeleteResourcesResult> {
+    const deletedIds: string[] = []
+    resourceIds.forEach(id => setPending(id, true))
+    try {
+      for (const resourceId of resourceIds) {
+        await runtime.resources.remove(resourceId)
+        deletedIds.push(resourceId)
+      }
+      return { deletedIds }
+    } catch (cause) {
+      reportError(cause)
+      return { deletedIds, error: cause }
+    } finally {
+      resourceIds.forEach(id => setPending(id, false))
+    }
+  }
+
+  async function refreshSource(source: Pick<ResourceSourceView, 'id'>): Promise<ResourceDTO> {
+    const sourceId = source.id
+    refreshingSourceIds.value = [...new Set([...refreshingSourceIds.value, sourceId])]
+    try {
+      return await runtime.sources.refreshSource(sourceId)
+    } catch (cause) {
+      reportError(cause)
+      throw cause
+    } finally {
+      refreshingSourceIds.value = refreshingSourceIds.value.filter(id => id !== sourceId)
+    }
+  }
+
+  async function replaceSource(sourceId: string, input: string): Promise<ResourceDTO> {
+    replacingSourceIds.value = [...new Set([...replacingSourceIds.value, sourceId])]
+    try {
+      const updated = await runtime.sources.replaceSource(sourceId, input)
+      clearThumbnailStateForSource(sourceId)
+      return updated
+    } catch (cause) {
+      reportError(cause)
+      throw cause
+    } finally {
+      replacingSourceIds.value = replacingSourceIds.value.filter(id => id !== sourceId)
+    }
+  }
+
+  async function replaceScannedFileSource(sourceId: string, path: string, snapshot: string): Promise<ResourceDTO> {
+    replacingSourceIds.value = [...new Set([...replacingSourceIds.value, sourceId])]
+    try {
+      const updated = await runtime.sources.replaceScannedFile(sourceId, path, snapshot)
+      clearThumbnailStateForSource(sourceId)
+      return updated
+    } catch (cause) {
+      reportError(cause)
+      throw cause
+    } finally {
+      replacingSourceIds.value = replacingSourceIds.value.filter(id => id !== sourceId)
+    }
+  }
+
+  async function defaultOpenWith(target: string): Promise<string> {
+    if (!runtime.isAvailable) return ''
+    try {
+      return await runtime.system.defaultOpenWith(target)
+    } catch {
+      return ''
+    }
+  }
+
+  async function defaultOpenWithIcon(target: string): Promise<string | null> {
+    if (!runtime.isAvailable) return null
+    try {
+      return await runtime.system.defaultOpenWithIcon(target)
+    } catch {
+      return null
+    }
+  }
+
+  function resolveDefaultOpenWith(resource: ResourceView): Promise<string> {
+    const preferred = resource.preferred
+    if (!preferred?.location) return Promise.resolve('')
+    if (preferred.type !== 'url' && !resource.available) return Promise.resolve('')
+    return defaultOpenWith(preferred.location)
+  }
+
+  function resolveDefaultOpenWithIcon(resource: ResourceView | null): Promise<string | null> {
+    const preferred = resource?.preferred
+    if (!preferred?.location || (preferred.type !== 'url' && !resource?.available)) return Promise.resolve(null)
+    return defaultOpenWithIcon(preferred.location)
+  }
+
+  async function openExternal(target: string): Promise<void> {
+    try {
+      await runtime.system.openExternal(target)
+    } catch (cause) {
+      reportError(cause)
+      throw cause
+    }
+  }
+
+  async function openResource(resource: ResourceView): Promise<void> {
+    const preferred = resource.preferred
+    if (!preferred?.location) return
+    if (preferred.type !== 'url' && !resource.available) return
+    await openExternal(preferred.location)
+  }
+
+  async function showInFileManager(source: ResourceSourceView): Promise<void> {
+    try {
+      await runtime.system.showInFileManager(source.location)
+    } catch (cause) {
+      console.error('无法在文件管理器中打开文件', cause)
+      notifier.warning('无法打开文件位置', '请检查文件是否还在原处')
+    }
+  }
+
+  async function copyResource(resource: ResourceView): Promise<void> {
+    const source = resource.preferred?.available
+      ? resource.preferred
+      : (resource.sources.find(item => item.available) ?? primarySource(resource))
+    if (!source || !source.location) return
+    if (source.type === 'file' && !source.available) return
+    try {
+      if (source.type === 'file') {
+        await runtime.system.writeClipboardFilePath(source.location)
+      } else {
+        await runtime.system.writeClipboardText(source.location)
+      }
+      notifier.success('已复制到剪贴板')
+    } catch (cause) {
+      console.error('复制资源到剪贴板失败', cause)
+      notifier.warning('无法复制到剪贴板，请稍后重试')
+    }
+  }
+
+  async function copyLocation(source: ResourceSourceView): Promise<void> {
+    if (!source.location) return
+    try {
+      await runtime.system.writeClipboardText(source.location)
+      notifier.success('已复制到剪贴板')
+    } catch (cause) {
+      console.error('复制资源位置到剪贴板失败', cause)
+      notifier.warning('无法复制到剪贴板，请稍后重试')
+    }
+  }
+
+  async function setWallpaper(resource: ResourceView): Promise<void> {
+    const source = primarySource(resource)
+    if (!source) return
+    if (source.type !== 'url' && !source.available) return
+    if (source.type === 'url' && !source.location) return
+    try {
+      await runtime.system.setWallpaper(source.location, source.type === 'url')
+      notifier.success('已设为桌面壁纸')
+    } catch (cause) {
+      console.error('设置桌面壁纸失败', cause)
+      notifier.warning('无法设置桌面壁纸，请稍后重试')
+    }
+  }
+
+  /**
+   * 打开详情时的 URL 探测（仅在当前判为不可用的 URL 来源时发起）。
+   * 结论为 available/unavailable 时返回最新 ResourceDTO；inconclusive 上报提示并返回 null。
+   */
+  async function probeURLSourceOnOpen(preferred: ResourceSourceView | null): Promise<ResourceDTO | null> {
+    if (!runtime.isAvailable) return null
+    if (!preferred || preferred.type !== 'url' || preferred.available) return null
+    try {
+      const result = await runtime.sources.probeOnOpen(preferred.id)
+      if (result.outcome === SourceProbeOutcome.SourceProbeOutcomeInconclusive) {
+        reportError(result.message, '暂时无法检测该链接，请检查网络后重试')
+        return null
+      }
+      return result.resource ?? null
+    } catch (cause) {
+      reportError(cause)
+      return null
+    }
+  }
+
+  const thumbnailSaves = new Map<string, Promise<boolean>>()
+
+  function saveSourceThumbnail(thumbnailUrl: string, jpeg: Blob): Promise<boolean> {
+    const inFlight = thumbnailSaves.get(thumbnailUrl)
+    if (inFlight) return inFlight
+    const save = runtime.media
+      .saveThumbnail(thumbnailUrl, jpeg)
+      .then(() => true)
+      .catch(() => false)
+      .finally(() => {
+        thumbnailSaves.delete(thumbnailUrl)
+      })
+    thumbnailSaves.set(thumbnailUrl, save)
+    return save
+  }
+
+  return {
+    runtime,
+    isBusy,
+    pendingResourceIds,
+    refreshingSourceIds,
+    replacingSourceIds,
+    fileManagerIconUrl,
+    reportError,
+    renameResource,
+    updateResourceNote,
+    saveTags,
+    deleteResources,
+    refreshSource,
+    replaceSource,
+    replaceScannedFileSource,
+    defaultOpenWith,
+    defaultOpenWithIcon,
+    fileManagerIcon,
+    resolveDefaultOpenWith,
+    resolveDefaultOpenWithIcon,
+    openExternal,
+    openResource,
+    showInFileManager,
+    copyResource,
+    copyLocation,
+    setWallpaper,
+    probeURLSourceOnOpen,
+    saveSourceThumbnail
+  }
+}
