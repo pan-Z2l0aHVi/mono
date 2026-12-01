@@ -8,12 +8,14 @@ import { page, userEvent } from 'vite-plus/test/browser'
 import { createApp, h, nextTick, ref } from 'vue'
 
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import type { LibraryQueueItem, LibraryRuntime } from '../../../services/library'
+import type { LibraryQueueItem } from '../../../services/library'
 import AddDialog from '../AddDialog.vue'
 import EditTagsDialog from '../EditTagsDialog.vue'
-import { createPreviewLease, type PreviewLeaseEntry } from '../previewLease'
+import type { PreviewLeaseEntry } from '../previewLease'
 import type { LibraryRestoreQueueItem } from '../restore'
 import RestoreDialog from '../RestoreDialog.vue'
+
+import { createTestRestoreSession } from './testRestoreSession'
 
 const PIXEL =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
@@ -34,9 +36,11 @@ function queueItem(overrides: Partial<LibraryQueueItem> = {}): LibraryQueueItem 
 
 const hosts: HTMLElement[] = []
 const apps: { unmount: () => void }[] = []
+const cleanups: (() => void)[] = []
 
 afterEach(() => {
   for (const app of apps.splice(0)) app.unmount()
+  for (const cleanup of cleanups.splice(0)) cleanup()
   for (const host of hosts.splice(0)) host.remove()
 })
 
@@ -54,18 +58,6 @@ function previewsFor(queue: LibraryQueueItem[]) {
     }
   }
   return previews
-}
-
-function createLease(
-  prepareFilePreview: LibraryRuntime['resources']['prepareFilePreview'],
-  releaseFilePreview: LibraryRuntime['resources']['releaseFilePreview']
-) {
-  const runtime = {
-    isAvailable: true,
-    resources: { prepareFilePreview, releaseFilePreview },
-    events: { onPreviewRevoked: () => () => {} }
-  } as unknown as LibraryRuntime
-  return createPreviewLease(runtime)
 }
 
 function mountDialog(queue: LibraryQueueItem[]) {
@@ -144,45 +136,27 @@ describe('AddDialog 队列缩略图（真实浏览器）', () => {
     hosts.push(host)
     const title = 'long-title-'.repeat(20)
     const location = `https://example.com/${'long-path-'.repeat(20)}`
+    const { session, dispose } = createTestRestoreSession({
+      queue: [
+        {
+          id: 'source',
+          sourceId: 'source',
+          resourceId: 'resource',
+          resourceTitle: title,
+          resourceKind: ResourceKind.ResourceKindWeb,
+          kind: 'url',
+          location,
+          replacementLocation: location
+        }
+      ]
+    })
+    cleanups.push(dispose)
     const app = createApp({
       render: () =>
         h(RestoreDialog, {
-          open: true,
-          queue: [
-            {
-              id: 'source',
-              sourceId: 'source',
-              resourceId: 'resource',
-              resourceTitle: title,
-              resourceKind: ResourceKind.ResourceKindWeb,
-              kind: 'url',
-              location,
-              replacementLocation: location
-            }
-          ],
-          busy: false,
+          open: session.open.value,
           mobile: false,
-          activeItemId: null,
-          allUnavailableFiles: [],
-          failedIds: [],
-          chooseDirectory: async () => null,
-          startScan: async () => 'scan',
-          pollScan: async () => ({
-            candidates: [],
-            checked: 0,
-            currentDirectory: '',
-            skipped: 0,
-            done: true,
-            cancelled: false,
-            error: ''
-          }),
-          cancelScan: async () => undefined,
-          discardScan: async () => undefined,
-          chooseFilePath: async () => null,
-          lease: createLease(
-            async () => ({ kind: ResourceKind.ResourceKindFile }),
-            async () => undefined
-          )
+          session
         })
     })
     apps.push(app)
@@ -209,46 +183,27 @@ describe('AddDialog 队列缩略图（真实浏览器）', () => {
     const host = document.createElement('div')
     document.body.append(host)
     hosts.push(host)
+    const { session, dispose } = createTestRestoreSession({
+      queue: [
+        {
+          id: 's',
+          sourceId: 's',
+          resourceId: 'r',
+          resourceTitle: '文件',
+          resourceKind: ResourceKind.ResourceKindImage,
+          kind: 'file',
+          location: '/old.png',
+          replacementLocation: ''
+        }
+      ]
+    })
+    cleanups.push(dispose)
     const app = createApp({
       render: () =>
         h(RestoreDialog, {
-          open: true,
-          queue: [
-            {
-              id: 's',
-              sourceId: 's',
-              resourceId: 'r',
-              resourceTitle: '文件',
-              resourceKind: ResourceKind.ResourceKindImage,
-              kind: 'file',
-              location: '/old.png',
-              replacementLocation: ''
-            }
-          ],
-          busy: false,
-          error: '',
+          open: session.open.value,
           mobile: mobile.value,
-          activeItemId: null,
-          allUnavailableFiles: [],
-          failedIds: [],
-          chooseDirectory: async () => null,
-          startScan: async () => 'scan',
-          pollScan: async () => ({
-            candidates: [],
-            checked: 0,
-            currentDirectory: '',
-            skipped: 0,
-            done: true,
-            cancelled: false,
-            error: ''
-          }),
-          cancelScan: async () => undefined,
-          discardScan: async () => undefined,
-          chooseFilePath: async () => null,
-          lease: createLease(
-            async () => ({ kind: ResourceKind.ResourceKindFile }),
-            async () => undefined
-          )
+          session
         })
     })
     apps.push(app)
@@ -444,56 +399,39 @@ describe('AddDialog 队列缩略图（真实浏览器）', () => {
     const host = document.createElement('div')
     document.body.append(host)
     hosts.push(host)
+    const { session, dispose } = createTestRestoreSession({
+      queue: [
+        {
+          id: 's1',
+          sourceId: 's1',
+          resourceId: 'r1',
+          resourceTitle: '缺失文件',
+          resourceKind: ResourceKind.ResourceKindImage,
+          kind: 'file',
+          location: '/missing/a.png',
+          replacementLocation: ''
+        }
+      ],
+      allUnavailableFiles: [
+        {
+          id: 's2',
+          sourceId: 's2',
+          resourceId: 'r2',
+          resourceTitle: '其他缺失文件',
+          resourceKind: ResourceKind.ResourceKindImage,
+          kind: 'file',
+          location: '/missing/b.png',
+          replacementLocation: ''
+        }
+      ]
+    })
+    cleanups.push(dispose)
     const app = createApp({
       render: () =>
         h(RestoreDialog, {
-          open: true,
-          queue: [
-            {
-              id: 's1',
-              sourceId: 's1',
-              resourceId: 'r1',
-              resourceTitle: '缺失文件',
-              resourceKind: ResourceKind.ResourceKindImage,
-              kind: 'file',
-              location: '/missing/a.png',
-              replacementLocation: ''
-            }
-          ],
-          allUnavailableFiles: [
-            {
-              id: 's2',
-              sourceId: 's2',
-              resourceId: 'r2',
-              resourceTitle: '其他缺失文件',
-              resourceKind: ResourceKind.ResourceKindImage,
-              kind: 'file',
-              location: '/missing/b.png',
-              replacementLocation: ''
-            }
-          ],
-          busy: false,
+          open: session.open.value,
           mobile: false,
-          activeItemId: null,
-          failedIds: [],
-          chooseDirectory: async () => null,
-          startScan: async () => 'scan',
-          pollScan: async () => ({
-            candidates: [],
-            checked: 0,
-            currentDirectory: '',
-            skipped: 0,
-            done: true,
-            cancelled: false,
-            error: ''
-          }),
-          cancelScan: async () => undefined,
-          discardScan: async () => undefined,
-          chooseFilePath: async () => null,
-          lease: createLease(
-            async () => ({ kind: ResourceKind.ResourceKindFile }),
-            async () => undefined
-          )
+          session
         })
     })
     apps.push(app)
@@ -579,8 +517,6 @@ describe('AddDialog 队列缩略图（真实浏览器）', () => {
   })
 
   it('找回资源列表进入「找回中」状态时列表项高度不发生变化（无抖动）', async () => {
-    const activeItemId = ref<string | null>(null)
-    const busy = ref(false)
     const restoreItems: LibraryRestoreQueueItem[] = [
       {
         id: 'restore-1',
@@ -606,38 +542,14 @@ describe('AddDialog 队列缩略图（真实浏览器）', () => {
     const host = document.createElement('div')
     document.body.append(host)
     hosts.push(host)
+    const { session, dispose } = createTestRestoreSession({ queue: restoreItems })
+    cleanups.push(dispose)
     const app = createApp({
       render: () =>
         h(RestoreDialog, {
-          open: true,
-          queue: restoreItems,
-          busy: busy.value,
+          open: session.open.value,
           mobile: false,
-          activeItemId: activeItemId.value,
-          allUnavailableFiles: [],
-          failedIds: [],
-          chooseFilePath: async () => null,
-          chooseDirectory: async () => null,
-          startScan: async () => 'scan',
-          pollScan: async () => ({
-            candidates: [],
-            checked: 0,
-            currentDirectory: '',
-            skipped: 0,
-            done: true,
-            cancelled: false,
-            error: ''
-          }),
-          cancelScan: async () => undefined,
-          discardScan: async () => undefined,
-          lease: createPreviewLease({
-            isAvailable: true,
-            resources: {
-              prepareFilePreview: async () => ({ kind: ResourceKind.ResourceKindVideo }),
-              releaseFilePreview: async () => undefined
-            },
-            events: { onPreviewRevoked: () => () => {} }
-          } as unknown as LibraryRuntime)
+          session
         })
     })
     apps.push(app)
@@ -648,8 +560,8 @@ describe('AddDialog 队列缩略图（真实浏览器）', () => {
       row => row.getBoundingClientRect().height
     )
 
-    busy.value = true
-    activeItemId.value = 'restore-1'
+    session.busy.value = true
+    session.activeItemId.value = 'restore-1'
     await nextTick()
     await waitFor(
       () => host.querySelector('[data-dialog-row][data-restoring="true"] [role="status"]') !== null,

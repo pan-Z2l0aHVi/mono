@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import {
-  toast,
   imagePreview,
   type ImagePreviewHandle,
   type WebUiDialog,
@@ -25,58 +24,25 @@ import { formatBatchTimeEstimate } from '@/pages/library/libraryWorkflow'
 
 import { doubleArrowRight } from './icons'
 import { formatDate, formatListJoin, formatSize } from './presentation'
-import type { PreviewLease } from './previewLease'
 import { resourceDialogColumnClass, resourceDialogQueueClass } from './resourceDialogStyles'
 import ResourceLinkDialog from './ResourceLinkDialog.vue'
-import type { LibraryRestoreQueueItem, RecoveryScanUpdate } from './restore'
+import type { LibraryRestoreQueueItem } from './restore'
 import RestoreRow from './RestoreRow.vue'
-import { createRestoreSession, formatMatchReason } from './restoreSession'
+import { formatMatchReason, type RestoreSession } from './restoreSession'
 
 const props = defineProps<{
   open: boolean
-  queue: LibraryRestoreQueueItem[]
-  busy: boolean
   mobile: boolean
-  activeItemId: string | null
-  allUnavailableFiles: LibraryRestoreQueueItem[]
-  failedIds: string[]
-  chooseFilePath: () => Promise<string | null>
-  chooseDirectory: () => Promise<string | null>
-  startScan: (ids: string[], directory: string) => Promise<string>
-  pollScan: (id: string) => Promise<RecoveryScanUpdate>
-  cancelScan: (id: string) => Promise<void>
-  discardScan: (id: string) => Promise<void>
-  /** 与添加队列共用一本预览账本：prepare/revoke/驱逐对账都由它承担。 */
-  lease: PreviewLease
+  session: RestoreSession
 }>()
 const emit = defineEmits<{
   'update:open': [value: boolean]
-  submit: [items: LibraryRestoreQueueItem[]]
 }>()
 
-const session = createRestoreSession(
-  {
-    open: () => props.open,
-    queue: () => props.queue,
-    busy: () => props.busy,
-    allUnavailableFiles: () => props.allUnavailableFiles,
-    failedIds: () => props.failedIds
-  },
-  {
-    chooseFilePath: () => props.chooseFilePath(),
-    chooseDirectory: () => props.chooseDirectory(),
-    startScan: (ids, directory) => props.startScan(ids, directory),
-    pollScan: id => props.pollScan(id),
-    cancelScan: id => props.cancelScan(id),
-    discardScan: id => props.discardScan(id),
-    lease: props.lease,
-    notifyInfo: message => toast.info(message, { position: 'top-center' }),
-    notifyError: message => toast.error(message, { position: 'top-center' }),
-    onSubmit: items => emit('submit', items)
-  }
-)
-
 const {
+  queue,
+  busy,
+  activeItemId,
   scanChoiceOpen,
   includeOtherUnavailable,
   otherUnavailableFiles,
@@ -94,11 +60,11 @@ const {
   readyItems,
   locked,
   canClose
-} = session
+} = props.session
 
 const scanTargetCount = computed(
   () =>
-    props.queue.filter(item => item.kind === 'file').length +
+    queue.value.filter(item => item.kind === 'file').length +
     (includeOtherUnavailable.value ? otherUnavailableFiles.value.length : 0)
 )
 const scanTimeEstimate = computed(() => formatBatchTimeEstimate(scanTargetCount.value))
@@ -154,7 +120,6 @@ watch(
 
 onBeforeUnmount(() => {
   closeRowImagePreview()
-  session.dispose()
 })
 
 function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
@@ -349,7 +314,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
       variant="primary"
       :loading="busy"
       :disabled="!canClose || readyItems.length === 0"
-      @click="session.submit()"
+      @click="void session.submit()"
     >
       <web-ui-icon slot="prefix" :icon="akarIconsCircleCheck" />确认找回
     </web-ui-button>

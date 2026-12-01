@@ -9,6 +9,7 @@ import type { LibraryQueueItem, LibraryRuntime } from '@/services/library'
 import type { ResourceView } from '@/stores/library'
 
 import { ResourceKind } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import { createTestRestoreSession } from '../components/library/__tests__/testRestoreSession'
 import { stubLayout } from '../components/library/__tests__/virtualLayout'
 import AddDialog from '../components/library/AddDialog.vue'
 import ConfirmDialog from '../components/library/ConfirmDialog.vue'
@@ -253,31 +254,30 @@ describe('全局等宽数字字体（mono-digits）', () => {
     })
     const notification = vi.spyOn(toast, 'info').mockReturnValue('scan-toast')
 
+    const { session, dispose } = createTestRestoreSession({
+      queue: [item],
+      allUnavailableFiles: [item],
+      ports: {
+        startScan: async () => 'scan-1',
+        pollScan: async () => ({
+          candidates: [makeCandidate('/new/a-1.png'), makeCandidate('/new/a-2.png')],
+          checked: 12,
+          currentDirectory: '/',
+          skipped: 3,
+          done: true,
+          cancelled: false,
+          error: ''
+        }),
+        lease: createPreviewLease(runtime)
+      }
+    })
+
     try {
       const dialogHost = mountComponent(() =>
         h(RestoreDialog, {
-          open: true,
-          queue: [item],
-          busy: false,
+          open: session.open.value,
           mobile: false,
-          activeItemId: null,
-          allUnavailableFiles: [item],
-          failedIds: [],
-          chooseFilePath: async () => null,
-          chooseDirectory: async () => null,
-          startScan: async () => 'scan-1',
-          pollScan: async () => ({
-            candidates: [makeCandidate('/new/a-1.png'), makeCandidate('/new/a-2.png')],
-            checked: 12,
-            currentDirectory: '/',
-            skipped: 3,
-            done: true,
-            cancelled: false,
-            error: ''
-          }),
-          cancelScan: async () => undefined,
-          discardScan: async () => undefined,
-          lease: createPreviewLease(runtime)
+          session
         })
       )
       const rowHost = mountComponent(() =>
@@ -327,6 +327,7 @@ describe('全局等宽数字字体（mono-digits）', () => {
       expect(candidateMono[0]?.textContent?.trim()).toBe('1 MB')
       expect(candidateMono[1]?.textContent?.trim()).toBe('2026-01-15')
     } finally {
+      dispose()
       notification.mockRestore()
     }
   })

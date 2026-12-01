@@ -2,7 +2,6 @@ import { computed, ref, type ComputedRef, type Ref } from 'vue'
 
 import type { LibraryAddQueueController, LibraryBatchSettlement, LibraryBatchTask } from '@/components/library/addQueue'
 import { extractImportLinks } from '@/components/library/linkImport'
-import { restoreLibraryQueue, type LibraryRestoreQueueItem } from '@/components/library/restore'
 import { currentLocale } from '@/i18n'
 import type { LibraryQueueItem } from '@/services/library'
 
@@ -104,13 +103,6 @@ export interface LibraryWorkflowPorts {
   upsertResource(resource: ResourceDTO): void
   /** 批量合并写入资源库列表；缺省时回退到逐条 upsertResource。 */
   upsertResources?(resources: ResourceDTO[]): void
-  replaceSource(sourceId: string, input: string, options?: { deferUpsert?: boolean }): Promise<unknown>
-  replaceScannedFileSource(
-    sourceId: string,
-    inputPath: string,
-    snapshot: string,
-    options?: { deferUpsert?: boolean }
-  ): Promise<unknown>
   reportError(cause: unknown, fallback: string): void
   notifyWarning(message: string): void
 }
@@ -121,11 +113,6 @@ export interface LibraryWorkflow {
   confirmOpen: Ref<boolean>
   confirmRequest: Ref<ConfirmRequest | null>
   confirmButtonLabel: ComputedRef<string>
-  restoreOpen: Ref<boolean>
-  restoreQueue: Ref<LibraryRestoreQueueItem[]>
-  restoreBusy: Ref<boolean>
-  failedRestoreIds: Ref<string[]>
-  activeRestoreItemId: Ref<string | null>
   openConfirmDialog(request: ConfirmRequest): void
   runConfirmedAction(): Promise<void>
   closeConfirmDialog(): void
@@ -142,9 +129,6 @@ export interface LibraryWorkflow {
   pickFilesOnly(): Promise<void>
   pickDirectories(): Promise<void>
   submitQueue(): Promise<void>
-  openRestoreDialog(items: LibraryRestoreQueueItem[]): void
-  setRestoreOpen(open: boolean): void
-  submitRestoreQueue(items: LibraryRestoreQueueItem[]): Promise<void>
 }
 
 /**
@@ -158,11 +142,6 @@ export function createLibraryWorkflow(ports: LibraryWorkflowPorts): LibraryWorkf
   const confirmBusy = ref(false)
   const confirmOpen = ref(false)
   const confirmRequest = ref<ConfirmRequest | null>(null)
-  const restoreOpen = ref(false)
-  const restoreQueue = ref<LibraryRestoreQueueItem[]>([])
-  const restoreBusy = ref(false)
-  const failedRestoreIds = ref<string[]>([])
-  const activeRestoreItemId = ref<string | null>(null)
 
   /** 批量确认串行排队：并发触发的多个超阈值批次依次展示，后到的等待当前弹窗结算，不互相覆盖。 */
   const pendingConfirmRequests: ConfirmRequest[] = []
@@ -455,64 +434,12 @@ export function createLibraryWorkflow(ports: LibraryWorkflowPorts): LibraryWorkf
     }
   }
 
-  function openRestoreDialog(items: LibraryRestoreQueueItem[]) {
-    if (!items.length || restoreBusy.value) return
-    restoreQueue.value = items
-    failedRestoreIds.value = []
-    activeRestoreItemId.value = null
-    restoreOpen.value = true
-  }
-
-  function setRestoreOpen(open: boolean) {
-    restoreOpen.value = open
-  }
-
-  async function submitRestoreQueue(items: LibraryRestoreQueueItem[]) {
-    if (!items.length || restoreBusy.value) return
-    restoreBusy.value = true
-    activeRestoreItemId.value = null
-    const pendingUpserts: ResourceDTO[] = []
-    try {
-      const result = await restoreLibraryQueue(items, {
-        replaceSource: async (sourceId, input) => {
-          const updated = await ports.replaceSource(sourceId, input, { deferUpsert: true })
-          if (isResourceDTO(updated)) pendingUpserts.push(updated)
-        },
-        replaceScannedFileSource: async (sourceId, inputPath, snapshot) => {
-          const updated = await ports.replaceScannedFileSource(sourceId, inputPath, snapshot, { deferUpsert: true })
-          if (isResourceDTO(updated)) pendingUpserts.push(updated)
-        },
-        onItemStart: itemId => {
-          activeRestoreItemId.value = itemId
-        }
-      })
-      const completedIds = new Set(result.completedIds)
-      restoreQueue.value = restoreQueue.value.filter(item => !completedIds.has(item.id))
-      if (result.failures.length) {
-        failedRestoreIds.value = result.failures.map(failure => failure.item.id)
-        ports.reportError(result.failures[0].cause, `有 ${result.failures.length} 项找回失败，请重试`)
-        return
-      }
-      if (!restoreQueue.value.length) setRestoreOpen(false)
-    } finally {
-      // 整批找回结束后一次性合并写回主列表。
-      flushUpserts(pendingUpserts)
-      activeRestoreItemId.value = null
-      restoreBusy.value = false
-    }
-  }
-
   return {
     addOpen,
     confirmBusy,
     confirmOpen,
     confirmRequest,
     confirmButtonLabel,
-    restoreOpen,
-    restoreQueue,
-    restoreBusy,
-    failedRestoreIds,
-    activeRestoreItemId,
     openConfirmDialog,
     runConfirmedAction,
     closeConfirmDialog,
@@ -528,9 +455,6 @@ export function createLibraryWorkflow(ports: LibraryWorkflowPorts): LibraryWorkf
     pickFiles,
     pickFilesOnly,
     pickDirectories,
-    submitQueue,
-    openRestoreDialog,
-    setRestoreOpen,
-    submitRestoreQueue
+    submitQueue
   }
 }

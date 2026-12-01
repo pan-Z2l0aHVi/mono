@@ -3,9 +3,16 @@ import { computed, effectScope, ref, watch, type ComputedRef, type Ref } from 'v
 import { userMessage } from '@/services/library/userMessage'
 import type { ResourceSourceView } from '@/stores/library'
 
+import type { ResourceDTO } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
+
 import type { PreviewLease, PreviewLeaseEntry } from './previewLease'
 import { createRecoveryScanController, type RecoveryScanTimers } from './recoveryScan'
-import type { LibraryRestoreQueueItem, RecoveryCandidate, RecoveryScanUpdate } from './restore'
+import {
+  restoreLibraryQueue,
+  type LibraryRestoreQueueItem,
+  type RecoveryCandidate,
+  type RecoveryScanUpdate
+} from './restore'
 
 export function formatMatchReason(reason: string): string {
   const labels: Record<string, string> = {
@@ -38,8 +45,12 @@ function pickBestCandidate(list: RecoveryCandidate[]): RecoveryCandidate {
   return best
 }
 
+function isResourceDTO(value: unknown): value is ResourceDTO {
+  return typeof value === 'object' && value !== null && typeof (value as { id?: unknown }).id === 'string'
+}
+
 /**
- * 找回弹窗会话所需的最小窄端口：只收文件/目录选择、扫描会话、预览租约与通知回调，
+ * 找回弹窗会话所需的最小窄端口：只收文件/目录选择、扫描会话、入口替换、预览租约与通知回调，
  * 不直接依赖 Wails 运行时、Pinia store 或组件事件总线。
  */
 export interface RestorePorts {
@@ -49,22 +60,25 @@ export interface RestorePorts {
   pollScan(id: string): Promise<RecoveryScanUpdate>
   cancelScan(id: string): Promise<void>
   discardScan(id: string): Promise<void>
+  replaceSource(sourceId: string, input: string): Promise<unknown>
+  replaceScannedFileSource(sourceId: string, inputPath: string, snapshot: string): Promise<unknown>
+  upsertResources?: (resources: ResourceDTO[]) => void
   lease: PreviewLease
   notifyInfo?: (message: string) => void
   notifyError?: (message: string) => void
-  onSubmit?: (items: LibraryRestoreQueueItem[]) => void
+  reportError?: (cause: unknown, fallback: string) => void
   timers?: RecoveryScanTimers
 }
 
 export interface RestoreSessionInput {
-  open: () => boolean
-  queue: () => LibraryRestoreQueueItem[]
-  busy: () => boolean
   allUnavailableFiles: () => LibraryRestoreQueueItem[]
-  failedIds: () => string[]
 }
 
 export interface RestoreSession {
+  open: Ref<boolean>
+  queue: Ref<LibraryRestoreQueueItem[]>
+  busy: Ref<boolean>
+  activeItemId: Ref<string | null>
   scanChoiceOpen: Ref<boolean>
   includeOtherUnavailable: Ref<boolean>
   otherUnavailableFiles: ComputedRef<LibraryRestoreQueueItem[]>
@@ -84,6 +98,8 @@ export interface RestoreSession {
   readyItems: ComputedRef<LibraryRestoreQueueItem[]>
   locked: ComputedRef<boolean>
   canClose: ComputedRef<boolean>
+  openWith(items: LibraryRestoreQueueItem[]): void
+  setOpen(open: boolean): void
   openScanChoice(): void
   closeScanChoice(): void
   scanAllDisks(): void
@@ -96,19 +112,24 @@ export interface RestoreSession {
   completeUrl(value: string): void
   closeUrlEditor(): void
   cancelPrepare(item: LibraryRestoreQueueItem): void
-  submit(): void
+  submit(): Promise<void>
   previewSource(id: string): ResourceSourceView | null
   matchReasonsFor(id: string): string[]
   dispose(): void
 }
 
 /**
- * 找回资源弹窗的会话状态机：收口扫描会话、候选冲突裁决、手动文件/链接准备、
- * 预览租约归属与代次作废，让 RestoreDialog.vue 退回纯声明式视图。
+ * 找回资源弹窗的会话状态机：收口开关与队列状态、扫描会话、候选冲突裁决、
+ * 手动文件/链接准备、提交结算（含部分成功/失败清理）与预览租约归属，
+ * 让 RestoreDialog.vue 退回仅接收 open/mobile/session 的纯声明式视图。
  */
 export function createRestoreSession(input: RestoreSessionInput, ports: RestorePorts): RestoreSession {
   const scope = effectScope(true)
 
+  const open = ref(false)
+  const queue = ref<LibraryRestoreQueueItem[]>([])
+  const busy = ref(false)
+  const activeItemId = ref<string | null>(null)
   const scanChoiceOpen = ref(false)
   const includeOtherUnavailable = ref(true)
   const candidateItem = ref<LibraryRestoreQueueItem | null>(null)
@@ -131,7 +152,7 @@ export function createRestoreSession(input: RestoreSessionInput, ports: RestoreP
   let generation = 0
 
   function isTrackedItem(id: string): boolean {
-    return input.queue().some(item => item.id === id) || id in extraMatchedItems.value
+    return queue.value.some(item => item.id === id) || id in extraMatchedItems.value
   }
 
   function releasePreview(id: string) {
@@ -144,6 +165,15 @@ export function createRestoreSession(input: RestoreSessionInput, ports: RestoreP
     for (const id of Array.from(previewKeys)) releasePreview(id)
   }
 
+  function clearItemState(id: string) {
+    delete prepared.value[id]
+    delete candidates.value[id]
+    delete manual.value[id]
+    delete snapshots.value[id]
+    delete extraMatchedItems.value[id]
+    releasePreview(id)
+  }
+
   function prepareThumbnail(id: string, path: string, request: number) {
     previewKeys.add(id)
     void ports.lease
@@ -153,7 +183,7 @@ export function createRestoreSession(input: RestoreSessionInput, ports: RestoreP
 
   function mergeCandidate(candidate: RecoveryCandidate) {
     const id = candidate.sourceID
-    if (!input.queue().some(item => item.id === id)) {
+    if (!queue.value.some(item => item.id === id)) {
       const extra = extraScanPool.get(id)
       if (!extra) return
       extraMatchedItems.value[id] = extra
@@ -197,44 +227,50 @@ export function createRestoreSession(input: RestoreSessionInput, ports: RestoreP
   const stopping = scan.stopping
   const scanIncomplete = scan.incomplete
 
+  function resetTransientState(isOpen: boolean) {
+    generation += 1
+    scan.stop()
+    clearPreviews()
+    scanChoiceOpen.value = false
+    candidateItem.value = null
+    editingUrlItem.value = null
+    extraScanPool = new Map()
+    if (isOpen) {
+      includeOtherUnavailable.value = true
+      candidates.value = {}
+      manual.value = {}
+      snapshots.value = {}
+      extraMatchedItems.value = {}
+      scanProgress.value = null
+      scanIncomplete.value = false
+      drafts.value = {}
+      prepared.value = {}
+      picking.value = null
+    }
+  }
+
   const previews = computed(() => ports.lease.entries.value)
   const otherUnavailableFiles = computed(() => {
-    const queueIds = new Set(input.queue().map(item => item.id))
+    const queueIds = new Set(queue.value.map(item => item.id))
     return input.allUnavailableFiles().filter(item => item.kind === 'file' && !queueIds.has(item.id))
   })
-  const pendingItems = computed(() => input.queue().filter(item => !prepared.value[item.id]))
+  const pendingItems = computed(() => queue.value.filter(item => !prepared.value[item.id]))
   const readyItems = computed(() => {
-    const queue = input.queue()
-    const queueIds = new Set(queue.map(item => item.id))
-    const fromQueue = queue.filter(item => !!prepared.value[item.id])
+    const queueIds = new Set(queue.value.map(item => item.id))
+    const fromQueue = queue.value.filter(item => !!prepared.value[item.id])
     const fromExtra = Object.values(extraMatchedItems.value).filter(
       item => !queueIds.has(item.id) && !!prepared.value[item.id]
     )
     return [...fromQueue, ...fromExtra]
   })
-  const locked = computed(() => input.busy() || picking.value !== null)
+  const locked = computed(() => busy.value || picking.value !== null)
   const canClose = computed(() => !locked.value && !scanning.value)
 
   scope.run(() => {
-    watch(input.failedIds, ids => {
-      for (const id of ids) {
-        delete prepared.value[id]
-        delete candidates.value[id]
-        delete manual.value[id]
-        delete snapshots.value[id]
-        delete extraMatchedItems.value[id]
-        releasePreview(id)
-      }
-    })
-
     watch(
-      () =>
-        input
-          .queue()
-          .map(item => item.id)
-          .join('|'),
+      () => queue.value.map(item => item.id).join('|'),
       () => {
-        const activeIds = new Set([...input.queue().map(item => item.id), ...Object.keys(extraMatchedItems.value)])
+        const activeIds = new Set([...queue.value.map(item => item.id), ...Object.keys(extraMatchedItems.value)])
         for (const id of Array.from(previewKeys)) {
           if (!activeIds.has(id)) releasePreview(id)
         }
@@ -242,38 +278,33 @@ export function createRestoreSession(input: RestoreSessionInput, ports: RestoreP
     )
 
     watch(
-      input.open,
-      open => {
-        generation += 1
-        scan.stop()
-        clearPreviews()
-        scanChoiceOpen.value = false
-        candidateItem.value = null
-        editingUrlItem.value = null
-        extraScanPool = new Map()
-        if (open) {
-          includeOtherUnavailable.value = true
-          candidates.value = {}
-          manual.value = {}
-          snapshots.value = {}
-          extraMatchedItems.value = {}
-          scanProgress.value = null
-          scanIncomplete.value = false
-          drafts.value = {}
-          prepared.value = {}
-          picking.value = null
-        }
+      open,
+      isOpen => {
+        resetTransientState(isOpen)
       },
-      { immediate: true }
+      { immediate: true, flush: 'sync' }
     )
   })
+
+  function openWith(items: LibraryRestoreQueueItem[]) {
+    if (!items.length || busy.value) return
+    const wasOpen = open.value
+    queue.value = items
+    activeItemId.value = null
+    open.value = true
+    if (wasOpen) resetTransientState(true)
+  }
+
+  function setOpen(nextOpen: boolean) {
+    open.value = nextOpen
+  }
 
   async function beginScan(directory: string) {
     // 重新发起扫描时，允许尚未选好位置的项（含之前撤回的项）重新自动归入「已找到」。
     for (const id of Object.keys(manual.value)) {
       if (!prepared.value[id]) delete manual.value[id]
     }
-    const queueFiles = input.queue().filter(item => item.kind === 'file')
+    const queueFiles = queue.value.filter(item => item.kind === 'file')
     const extras = includeOtherUnavailable.value ? otherUnavailableFiles.value : []
     extraScanPool = new Map(extras.map(item => [item.id, item]))
     const targetIds = [...queueFiles, ...extras].map(item => item.sourceId)
@@ -303,7 +334,7 @@ export function createRestoreSession(input: RestoreSessionInput, ports: RestoreP
     picking.value = 'directory'
     try {
       const directory = await ports.chooseDirectory()
-      if (directory && input.open() && request === generation) void beginScan(directory)
+      if (directory && open.value && request === generation) void beginScan(directory)
     } catch (cause) {
       if (request === generation) ports.notifyError?.(userMessage(cause, '选择文件夹失败，请重试'))
     } finally {
@@ -369,7 +400,7 @@ export function createRestoreSession(input: RestoreSessionInput, ports: RestoreP
     delete prepared.value[item.id]
     delete snapshots.value[item.id]
     releasePreview(item.id)
-    if (!input.queue().some(existing => existing.id === item.id)) {
+    if (!queue.value.some(existing => existing.id === item.id)) {
       delete extraMatchedItems.value[item.id]
       delete candidates.value[item.id]
       delete manual.value[item.id]
@@ -378,15 +409,46 @@ export function createRestoreSession(input: RestoreSessionInput, ports: RestoreP
     manual.value[item.id] = true
   }
 
-  function submit() {
+  async function submit() {
     if (locked.value || scanning.value || !readyItems.value.length) return
-    ports.onSubmit?.(
-      readyItems.value.map(item => ({
-        ...item,
-        replacementLocation: prepared.value[item.id],
-        scanSnapshot: snapshots.value[item.id]
-      }))
-    )
+    const items = readyItems.value.map(item => ({
+      ...item,
+      replacementLocation: prepared.value[item.id] ?? '',
+      scanSnapshot: snapshots.value[item.id]
+    }))
+    busy.value = true
+    activeItemId.value = null
+    const pendingUpserts: ResourceDTO[] = []
+    try {
+      const result = await restoreLibraryQueue(items, {
+        replaceSource: async (sourceId, locationInput) => {
+          const updated = await ports.replaceSource(sourceId, locationInput)
+          if (isResourceDTO(updated)) pendingUpserts.push(updated)
+        },
+        replaceScannedFileSource: async (sourceId, inputPath, snapshot) => {
+          const updated = await ports.replaceScannedFileSource(sourceId, inputPath, snapshot)
+          if (isResourceDTO(updated)) pendingUpserts.push(updated)
+        },
+        onItemStart: itemId => {
+          activeItemId.value = itemId
+        }
+      })
+      const completedIds = new Set(result.completedIds)
+      queue.value = queue.value.filter(item => !completedIds.has(item.id))
+      for (const id of completedIds) clearItemState(id)
+      if (result.failures.length) {
+        for (const failure of result.failures) clearItemState(failure.item.id)
+        const fallback = `有 ${result.failures.length} 项找回失败，请重试`
+        if (ports.reportError) ports.reportError(result.failures[0]!.cause, fallback)
+        else ports.notifyError?.(userMessage(result.failures[0]!.cause, fallback))
+        return
+      }
+      if (!queue.value.length && !readyItems.value.length) open.value = false
+    } finally {
+      if (pendingUpserts.length) ports.upsertResources?.(pendingUpserts)
+      activeItemId.value = null
+      busy.value = false
+    }
   }
 
   function previewSource(id: string): ResourceSourceView | null {
@@ -419,6 +481,10 @@ export function createRestoreSession(input: RestoreSessionInput, ports: RestoreP
   }
 
   return {
+    open,
+    queue,
+    busy,
+    activeItemId,
     scanChoiceOpen,
     includeOtherUnavailable,
     otherUnavailableFiles,
@@ -438,6 +504,8 @@ export function createRestoreSession(input: RestoreSessionInput, ports: RestoreP
     readyItems,
     locked,
     canClose,
+    openWith,
+    setOpen,
     openScanChoice,
     closeScanChoice,
     scanAllDisks,
