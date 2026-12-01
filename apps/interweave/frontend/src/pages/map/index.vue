@@ -40,6 +40,8 @@ import {
   type TagColor
 } from '@/stores/library'
 
+import { SourceProbeOutcome } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
+
 const PAGE_SIZE = 50
 const UNTAGGED_FETCH_LIMIT = 300
 const REFRESH_DEBOUNCE_MS = 200
@@ -229,7 +231,15 @@ const hasAnyModalOpen = computed(
 
 let globalReqSeq = 0
 let drawerReqSeq = 0
+let pendingReconcile = false
 let refreshDebounceTimer: ReturnType<typeof setTimeout> | null = null
+
+watch(hasAnyModalOpen, open => {
+  if (!open && pendingReconcile) {
+    pendingReconcile = false
+    actionStack.reconcileAfterRefresh()
+  }
+})
 
 async function loadUntaggedDescriptors(seq: number, count: number) {
   if (!rt.isAvailable || !rt.map || count <= 0) {
@@ -250,7 +260,7 @@ async function loadUntaggedDescriptors(seq: number, count: number) {
   }
 }
 
-async function loadGlobalMap(opts?: { silent?: boolean }) {
+async function loadGlobalMap(opts?: { silent?: boolean }): Promise<boolean> {
   if (!rt.isAvailable || !rt.map) {
     globalMap.value = {
       tag_nodes: [],
@@ -262,38 +272,76 @@ async function loadGlobalMap(opts?: { silent?: boolean }) {
     }
     untaggedDescriptors.value = []
     hasLoadedOnce.value = true
-    return
+    return true
   }
 
   const seq = ++globalReqSeq
   if (!opts?.silent && !hasLoadedOnce.value) loading.value = true
   try {
     const data = await rt.map.getGlobalMap()
-    if (seq !== globalReqSeq) return
+    if (seq !== globalReqSeq) return false
     globalMap.value = data
     hasLoadedOnce.value = true
-    actionStack.reconcileAfterRefresh()
+    if (hasAnyModalOpen.value) {
+      pendingReconcile = true
+    } else {
+      pendingReconcile = false
+      actionStack.reconcileAfterRefresh()
+    }
     void loadUntaggedDescriptors(seq, data.unconnected_resource_count)
+    return true
   } catch (cause) {
-    if (seq !== globalReqSeq) return
+    if (seq !== globalReqSeq) return false
     toast.error(userErrorMessage(cause, '加载关系图谱失败'))
+    return false
   } finally {
     if (seq === globalReqSeq) loading.value = false
   }
+}
+
+function isDrawerModeAlive(mode: MapDrawerMode): boolean {
+  if (mode.kind === 'tag') {
+    return rawNodes.value.some(n => n.tag_id === mode.tagId)
+  }
+  if (mode.kind === 'bridge') {
+    return rawNodes.value.some(n => n.tag_id === mode.tagAId) && rawNodes.value.some(n => n.tag_id === mode.tagBId)
+  }
+  return true
+}
+
+function clearDrawerToEmptyState() {
+  ++drawerReqSeq
+  drawerLoading.value = false
+  drawerLoadingMore.value = false
+  drawerResources.value = []
+  drawerTotal.value = 0
+  drawerHasMore.value = false
+  drawerCooccurring.value = []
+}
+
+async function refreshOpenDrawer() {
+  if (!drawerOpen.value || !drawerMode.value) return
+  const mode = drawerMode.value
+  if (!isDrawerModeAlive(mode)) {
+    clearDrawerToEmptyState()
+    return
+  }
+  const limit = Math.max(PAGE_SIZE, drawerResources.value.length)
+  await fetchDrawerPage(mode, 0, false, limit)
 }
 
 function scheduleBackgroundRefresh() {
   if (refreshDebounceTimer) clearTimeout(refreshDebounceTimer)
   refreshDebounceTimer = setTimeout(() => {
     refreshDebounceTimer = null
-    void loadGlobalMap({ silent: true })
-    if (drawerOpen.value && drawerMode.value) {
-      void fetchDrawerPage(drawerMode.value, 0, false)
-    }
+    void (async () => {
+      const updated = await loadGlobalMap({ silent: true })
+      if (updated) await refreshOpenDrawer()
+    })()
   }, REFRESH_DEBOUNCE_MS)
 }
 
-async function fetchDrawerPage(mode: MapDrawerMode, offset: number, append: boolean) {
+async function fetchDrawerPage(mode: MapDrawerMode, offset: number, append: boolean, limit = PAGE_SIZE) {
   if (!rt.isAvailable || !rt.map) return
   const seq = ++drawerReqSeq
   if (append) drawerLoadingMore.value = true
@@ -301,7 +349,7 @@ async function fetchDrawerPage(mode: MapDrawerMode, offset: number, append: bool
 
   try {
     if (mode.kind === 'tag') {
-      const res = await rt.map.getLocalMapPage(mode.tagId, PAGE_SIZE, offset)
+      const res = await rt.map.getLocalMapPage(mode.tagId, limit, offset)
       if (seq !== drawerReqSeq) return
       const mapped = res.resources.map(toResourceView)
       drawerResources.value = append ? [...drawerResources.value, ...mapped] : mapped
@@ -309,7 +357,7 @@ async function fetchDrawerPage(mode: MapDrawerMode, offset: number, append: bool
       drawerHasMore.value = res.has_more
       drawerCooccurring.value = res.cooccurring_tags
     } else if (mode.kind === 'bridge') {
-      const res = await rt.map.getBridgeResources(mode.tagAId, mode.tagBId, PAGE_SIZE, offset)
+      const res = await rt.map.getBridgeResources(mode.tagAId, mode.tagBId, limit, offset)
       if (seq !== drawerReqSeq) return
       const mapped = res.resources.map(toResourceView)
       drawerResources.value = append ? [...drawerResources.value, ...mapped] : mapped
@@ -317,7 +365,7 @@ async function fetchDrawerPage(mode: MapDrawerMode, offset: number, append: bool
       drawerHasMore.value = res.has_more
       drawerCooccurring.value = []
     } else {
-      const res = await rt.map.listUnconnectedResources(PAGE_SIZE, offset)
+      const res = await rt.map.listUnconnectedResources(limit, offset)
       if (seq !== drawerReqSeq) return
       const mapped = res.resources.map(toResourceView)
       drawerResources.value = append ? [...drawerResources.value, ...mapped] : mapped
@@ -327,6 +375,10 @@ async function fetchDrawerPage(mode: MapDrawerMode, offset: number, append: bool
     }
   } catch (cause) {
     if (seq !== drawerReqSeq) return
+    if (!isDrawerModeAlive(mode)) {
+      clearDrawerToEmptyState()
+      return
+    }
     toast.error(userErrorMessage(cause, '加载资源列表失败'))
   } finally {
     if (seq === drawerReqSeq) {
@@ -420,9 +472,44 @@ function openPreview(resource: ResourceView) {
   previewOpen.value = true
 }
 
+async function probeURLSourceOnOpen(preferred: ResourceSourceView | null) {
+  if (!rt.isAvailable) return
+  if (!preferred || preferred.type !== 'url' || preferred.available) return
+  try {
+    const result = await rt.sources.probeOnOpen(preferred.id)
+    if (result.outcome === SourceProbeOutcome.SourceProbeOutcomeInconclusive) {
+      toast.error(userErrorMessage(result.message, '暂时无法检测该链接，请检查网络后重试'))
+      return
+    }
+    if (result.resource) {
+      store.upsertResource(result.resource)
+      syncUpdatedResourceLocally(toResourceView(result.resource))
+    }
+  } catch (cause) {
+    toast.error(userErrorMessage(cause, '操作失败，请稍后重试'))
+  }
+}
+
+const thumbnailSaves = new Map<string, Promise<boolean>>()
+
+function saveSourceThumbnail(thumbnailUrl: string, jpeg: Blob): Promise<boolean> {
+  const inFlight = thumbnailSaves.get(thumbnailUrl)
+  if (inFlight) return inFlight
+  const save = rt.media
+    .saveThumbnail(thumbnailUrl, jpeg)
+    .then(() => true)
+    .catch(() => false)
+    .finally(() => {
+      thumbnailSaves.delete(thumbnailUrl)
+    })
+  thumbnailSaves.set(thumbnailUrl, save)
+  return save
+}
+
 function openDetail(resource: ResourceView) {
   detailResource.value = resource
   detailEditingKey.value = null
+  void probeURLSourceOnOpen(resource.preferred)
   if (detailOpen.value && previewOpen.value) {
     previewOpen.value = false
     return
@@ -469,10 +556,8 @@ async function handleSaveTags(resourceId: string, tagNames: string[]) {
     store.upsertResource(saved)
     syncUpdatedResourceLocally(toResourceView(saved))
     editTagsOpen.value = false
-    await loadGlobalMap({ silent: true })
-    if (drawerOpen.value && drawerMode.value) {
-      await fetchDrawerPage(drawerMode.value, 0, false)
-    }
+    const updated = await loadGlobalMap({ silent: true })
+    if (updated) await refreshOpenDrawer()
   } catch (cause) {
     toast.error(userErrorMessage(cause, '保存标签失败'))
   } finally {
@@ -493,7 +578,7 @@ async function handleRenameChange(resource: ResourceView, event: WebUiEvent<WebU
   }
 }
 
-async function handleNoteChange(resource: ResourceView, note: string, _editor: WebUiTextarea | null) {
+async function handleNoteChange(resource: ResourceView, note: string, editor: WebUiTextarea | null) {
   if (note === resource.note) return
   try {
     const saved = await rt.resources.updateNote(resource.id, note)
@@ -501,6 +586,10 @@ async function handleNoteChange(resource: ResourceView, note: string, _editor: W
     syncUpdatedResourceLocally(toResourceView(saved))
   } catch (cause) {
     toast.error(userErrorMessage(cause, '保存备注失败'))
+    const current = detailResource.value
+    if (editor && current?.id === resource.id && editor.value !== current.note) {
+      editor.value = current.note
+    }
   }
 }
 
@@ -516,7 +605,8 @@ async function handleConfirmDelete() {
     if (previewResource.value?.id === target.id) previewOpen.value = false
     if (detailResource.value?.id === target.id) detailOpen.value = false
     deleteDialogOpen.value = false
-    await loadGlobalMap({ silent: true })
+    const updated = await loadGlobalMap({ silent: true })
+    if (updated) await refreshOpenDrawer()
   } catch (cause) {
     toast.error(userErrorMessage(cause, '删除资源失败'))
   } finally {
@@ -543,13 +633,20 @@ async function handleShowInFileManager(source: ResourceSourceView) {
 }
 
 async function handleCopyResource(resource: ResourceView) {
-  const src = primarySource(resource)
-  if (!src) return
+  const source = resource.preferred?.available
+    ? resource.preferred
+    : (resource.sources.find(item => item.available) ?? primarySource(resource))
+  if (!source || !source.location) return
+  if (source.type === 'file' && !source.available) return
   try {
-    await rt.system.writeClipboardText(src.location)
-    toast.success('已复制位置')
+    if (source.type === 'file') {
+      await rt.system.writeClipboardFilePath(source.location)
+    } else {
+      await rt.system.writeClipboardText(source.location)
+    }
+    toast.success('已复制到剪贴板', { position: 'top-center' })
   } catch {
-    toast.warning('无法写入剪贴板，请重试')
+    toast.warning('无法复制到剪贴板，请稍后重试', { position: 'top-center' })
   }
 }
 
@@ -704,6 +801,7 @@ function handleWindowKeydown(event: KeyboardEvent) {
 let headerObserver: ResizeObserver | null = null
 let stopSyncBatch: (() => void) | null = null
 let stopAvailability: (() => void) | null = null
+let stopLibraryChanged: (() => void) | null = null
 
 onMounted(() => {
   void loadGlobalMap()
@@ -718,6 +816,10 @@ onMounted(() => {
     scheduleBackgroundRefresh()
   })
   stopAvailability = rt.events.onSourceAvailability(() => {
+    scheduleBackgroundRefresh()
+  })
+  stopLibraryChanged = rt.events.onLibraryChanged(event => {
+    if (event.origin === 'gui') return
     scheduleBackgroundRefresh()
   })
 
@@ -738,6 +840,7 @@ onBeforeUnmount(() => {
   headerObserver?.disconnect()
   stopSyncBatch?.()
   stopAvailability?.()
+  stopLibraryChanged?.()
   if (refreshDebounceTimer) clearTimeout(refreshDebounceTimer)
   if (shakeTimer) clearTimeout(shakeTimer)
   if (resolveLeaveGuard) settleLeaveGuard(false)
@@ -857,7 +960,7 @@ const noopEditorRef = () => {}
       :resource="previewResource"
       :mobile="mobile"
       :open-external="target => rt.system.openExternal(target)"
-      :save-thumbnail="(url, jpeg) => rt.media.saveThumbnail(url, jpeg)"
+      :save-thumbnail="saveSourceThumbnail"
       :resolve-default-open-with="resolveDefaultOpenWith"
       :resolve-default-open-with-icon="resolveDefaultOpenWithIcon"
       :file-manager-icon-url="fileManagerIconUrl"

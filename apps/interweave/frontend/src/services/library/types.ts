@@ -173,7 +173,7 @@ export interface LibraryEventCapabilities {
   onResourceBatchProgress(listener: (event: ResourceBatchProgressDTO) => void): () => void
   /** 自动同步引擎节流聚合后的资源库增量变更事件。 */
   onSyncBatchApplied(listener: (event: SyncBatchEventDTO) => void): () => void
-  onLibraryChanged?(listener: (event: LibraryChangedEventDTO) => void): () => void
+  onLibraryChanged(listener: (event: LibraryChangedEventDTO) => void): () => void
   /** 同步文件夹状态、进度与诊断信息变更事件。 */
   onSyncFolderChanged(listener: (event: SyncFolderEventDTO) => void): () => void
 }

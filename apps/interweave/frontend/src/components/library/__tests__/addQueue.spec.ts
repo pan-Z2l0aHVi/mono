@@ -103,6 +103,7 @@ function createRuntime(
       onPreviewRevoked: () => () => {},
       onResourceBatchProgress: () => () => {},
       onSyncBatchApplied: () => () => {},
+      onLibraryChanged: () => () => {},
       onSyncFolderChanged: () => () => {}
     },
     system: {
