@@ -2,12 +2,8 @@ import { definePlugin } from '@greypan/js-kit'
 
 import { attachDragGesture, type DragGestureHandle } from '@/shared/gesture/drag-gesture'
 import { clamp } from '@/shared/gesture/physics'
-import {
-  attachPinchGesture,
-  type PinchGestureHandle,
-  type PinchMoveInfo,
-  type PinchStartInfo
-} from '@/shared/gesture/pinch-gesture'
+
+import { attachPinchGesture, type PinchGestureHandle, type PinchMoveInfo, type PinchStartInfo } from './pinch-gesture'
 
 import type { ImagePreviewItem } from './index'
 
