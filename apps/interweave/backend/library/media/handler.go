@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/core"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
@@ -119,7 +120,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	pendingThumbRoute := strings.HasPrefix(r.URL.Path, PendingThumbnailPathPrefix)
 	if thumbnailRoute || pendingThumbRoute {
 		// 缩略图错误响应（404/415/500）不能被缓存：回填成功后，下一次 GET 必须
-		// 立即看到新缩略图，而不是命中被缓存的旧 404。成功响应由 serveFile 改回 no-cache。
+		// 立即看到新缩略图，而不是命中被缓存的旧 404。成功响应由 serveThumbnailAsset 改回 no-cache。
 		w.Header().Set("Cache-Control", "no-store")
 	}
 	methodAllowed := r.Method == http.MethodGet || r.Method == http.MethodHead ||
@@ -191,18 +192,20 @@ func (h *Handler) servePendingThumbnail(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if r.Method == http.MethodHead {
-		if err := h.thumbs.HeadPendingThumbnail(w, r, location, info); err != nil {
-			if errors.Is(err, os.ErrNotExist) {
-				http.NotFound(w, r)
-			} else {
-				http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
-			}
+		asset, err := h.thumbs.OpenPendingThumbnail(location, info)
+		if err != nil {
+			h.writeCachedThumbnailError(w, r, err)
+			return
 		}
+		h.serveThumbnailAsset(w, r, asset)
 		return
 	}
-	if err := h.thumbs.ServePendingThumbnail(w, r, location, info); err != nil {
+	asset, err := h.thumbs.GetOrBuildPendingThumbnail(r.Context(), location, info)
+	if err != nil {
 		h.writeThumbnailError(w, r, err)
+		return
 	}
+	h.serveThumbnailAsset(w, r, asset)
 }
 
 // serveThumbnailRoute 处理缩略图读取、纯缓存 HEAD 与前端回填。
@@ -233,13 +236,12 @@ func (h *Handler) serveThumbnailRoute(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
-		if err := h.thumbs.ServeCachedThumbnail(w, r, sourceID); err != nil {
-			if errors.Is(err, os.ErrNotExist) {
-				http.NotFound(w, r)
-			} else {
-				http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
-			}
+		asset, err := h.thumbs.OpenCachedThumbnail(sourceID)
+		if err != nil {
+			h.writeCachedThumbnailError(w, r, err)
+			return
 		}
+		h.serveThumbnailAsset(w, r, asset)
 		return
 	}
 
@@ -256,18 +258,20 @@ func (h *Handler) serveThumbnailRoute(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == http.MethodHead {
-		if err := h.thumbs.HeadFileThumbnail(w, r, sourceID, info); err != nil {
-			if errors.Is(err, os.ErrNotExist) {
-				http.NotFound(w, r)
-			} else {
-				http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
-			}
+		asset, err := h.thumbs.OpenFileThumbnail(sourceID, info)
+		if err != nil {
+			h.writeCachedThumbnailError(w, r, err)
+			return
 		}
+		h.serveThumbnailAsset(w, r, asset)
 		return
 	}
-	if err := h.thumbs.ServeThumbnail(w, r, sourceID, source.Location, info); err != nil {
+	asset, err := h.thumbs.GetOrBuildThumbnail(r.Context(), sourceID, source.Location, info)
+	if err != nil {
 		h.writeThumbnailError(w, r, err)
+		return
 	}
+	h.serveThumbnailAsset(w, r, asset)
 }
 
 func (h *Handler) serveURLThumbnailRoute(w http.ResponseWriter, r *http.Request, source storage.SourceModel) {
@@ -287,19 +291,28 @@ func (h *Handler) serveURLThumbnailRoute(w http.ResponseWriter, r *http.Request,
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	var err error
-	if r.Method == http.MethodHead {
-		err = h.thumbs.HeadURLThumbnail(w, r, source.ID, source.Location)
-	} else {
-		err = h.thumbs.ServeURLThumbnail(w, r, source.ID, source.Location)
-	}
+	asset, err := h.thumbs.OpenURLThumbnail(source.ID, source.Location)
 	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			http.NotFound(w, r)
-		} else {
-			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
-		}
+		h.writeCachedThumbnailError(w, r, err)
+		return
 	}
+	h.serveThumbnailAsset(w, r, asset)
+}
+
+func (h *Handler) serveThumbnailAsset(w http.ResponseWriter, r *http.Request, asset *ThumbnailAsset) {
+	defer asset.Close()
+	w.Header().Set("Content-Type", "image/jpeg")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("ETag", asset.ETag)
+	http.ServeContent(w, r, asset.Name, time.Time{}, asset.File)
+}
+
+func (h *Handler) writeCachedThumbnailError(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, os.ErrNotExist) {
+		http.NotFound(w, r)
+		return
+	}
+	http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 }
 
 func (h *Handler) writeThumbnailError(w http.ResponseWriter, r *http.Request, err error) {
