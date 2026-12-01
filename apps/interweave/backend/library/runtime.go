@@ -38,11 +38,11 @@ func (a pendingPreviewAdapter) ReleaseMany(tokens []string) {
 	a.registry.ReleaseMany(tokens)
 }
 
-// media404Router 根据 core.ResolveMedia404Route 的纯判定结果将媒体 404 兜底分发给 syncwatch 或 AvailabilityGate。
+// media404Router 根据 core.ResolveMedia404Route 的纯判定结果将媒体 404 兜底分发给 SyncCoordinator 或 AvailabilityGate。
 type media404Router struct {
-	core    *core.Library
-	gate    *watch.AvailabilityGate
-	syncMgr *syncwatch.Manager
+	core      *core.Library
+	gate      *watch.AvailabilityGate
+	syncCoord *SyncCoordinator
 }
 
 func (r media404Router) ReportFileUnavailable(ctx context.Context, sourceID string) (bool, error) {
@@ -52,8 +52,8 @@ func (r media404Router) ReportFileUnavailable(ctx context.Context, sourceID stri
 	}
 	switch route.Action {
 	case core.Media404NotifySync:
-		if r.syncMgr != nil {
-			r.syncMgr.NotifyFileUnavailable(route.FolderID)
+		if r.syncCoord != nil {
+			r.syncCoord.NotifyFileUnavailable(route.FolderID)
 		}
 		return false, nil
 	case core.Media404FallbackGate:
@@ -87,14 +87,13 @@ type RuntimeOptions struct {
 // 依赖方向单向（library → core / media / watch / syncwatch / storage / remote）。
 //
 // 关停排空序严格遵循 v4 规范：
-// localServer → media/thumbs → watcher & syncManager → hashBackfill → core.ShutdownRecoveryScans() → db.Close()。
+// localServer → media/thumbs → watcher & syncCoordinator → hashBackfill → core.ShutdownRecoveryScans() → db.Close()。
 type Runtime struct {
 	db              *storage.DB
 	core            *core.Library
 	previews        *media.PendingPreviewRegistry
 	gate            *watch.AvailabilityGate
 	watcher         *watch.Watcher
-	syncManager     *syncwatch.Manager
 	syncCoordinator *SyncCoordinator
 	thumbs          *media.ThumbnailStore
 	media           *media.Handler
@@ -152,6 +151,7 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 	coreLib.SetSyncAvailabilityReporter(gate)
 
 	syncManager := syncwatch.NewManager(coreLib)
+	syncCoordinator := NewSyncCoordinator(coreLib, syncManager)
 
 	watcher, watchErr := watch.NewWatcher(gate)
 	if watchErr != nil {
@@ -175,7 +175,7 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 		db.SqlDB(),
 		previews,
 		thumbs,
-		media404Router{core: coreLib, gate: gate, syncMgr: syncManager},
+		media404Router{core: coreLib, gate: gate, syncCoord: syncCoordinator},
 	)
 
 	var localServer *media.LocalServer
@@ -201,8 +201,7 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 		previews:        previews,
 		gate:            gate,
 		watcher:         watcher,
-		syncManager:     syncManager,
-		syncCoordinator: NewSyncCoordinator(coreLib, syncManager),
+		syncCoordinator: syncCoordinator,
 		thumbs:          thumbs,
 		media:           mediaHandler,
 		localServer:     localServer,
@@ -212,9 +211,6 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 
 // Core 返回核心资源库领域服务，供 Wails 外观层装配。
 func (r *Runtime) Core() *core.Library { return r.core }
-
-// SyncManager 返回同步文件夹实时监听管理器，供 Wails 外观层驱动动态增删启停。
-func (r *Runtime) SyncManager() *syncwatch.Manager { return r.syncManager }
 
 // DBMaxOpenConns 返回底层 SQLite 连接池上限，供 MCP 服务按比例限制并发读。
 func (r *Runtime) DBMaxOpenConns() int { return r.db.MaxOpenConns() }
@@ -245,7 +241,7 @@ func (r *Runtime) SetSyncEventHandlers(onBatch func(core.SyncBatchEvent), onFold
 	r.core.SetSyncEventHandlers(onBatch, onFolder)
 }
 
-// Start 幂等启动后台任务：过期缩略图清理、独立增量哈希回填、同步目录监听与普通文件目录监听。
+// Start 幂等启动后台任务：过期缩略图清理、独立增量哈希回填、同步目录编排与普通文件目录监听。
 func (r *Runtime) Start(ctx context.Context) {
 	r.stateMu.Lock()
 	if r.started || r.closed {
@@ -264,8 +260,8 @@ func (r *Runtime) Start(ctx context.Context) {
 	}
 	// 独立低优先级增量哈希回填协程（仅补齐 hash='' 的文件，不阻塞同步对账）。
 	r.core.StartHashBackfill()
-	if r.syncManager != nil {
-		r.syncManager.Start(ctx)
+	if r.syncCoordinator != nil {
+		r.syncCoordinator.Start(ctx)
 	}
 	if r.watcher != nil {
 		if err := r.watcher.Start(ctx); err != nil {
@@ -275,7 +271,7 @@ func (r *Runtime) Start(ctx context.Context) {
 }
 
 // Close 幂等且有序地排空并释放资源库全部后台协程与数据库连接：
-// localServer → media/thumbs → watcher & syncManager → hashBackfill → core.ShutdownRecoveryScans() → db.Close()。
+// localServer → media/thumbs → watcher & syncCoordinator → hashBackfill → core.ShutdownRecoveryScans() → db.Close()。
 func (r *Runtime) Close() error {
 	r.closeOnce.Do(func() {
 		r.stateMu.Lock()
@@ -286,8 +282,8 @@ func (r *Runtime) Close() error {
 		if r.watcher != nil {
 			r.watcher.Stop()
 		}
-		if r.syncManager != nil {
-			r.syncManager.Stop()
+		if r.syncCoordinator != nil {
+			r.syncCoordinator.Stop()
 		}
 		r.startWg.Wait()
 
@@ -298,17 +294,17 @@ func (r *Runtime) Close() error {
 		r.media.Close()
 		r.previews.Clear()
 
-		// 再次确保 watcher 与 syncManager 已停止，随后排空独立哈希回填与找回扫描。
+		// 再次确保 watcher 与 syncCoordinator 已停止，随后排空独立哈希回填与找回扫描。
 		if r.watcher != nil {
 			r.watcher.Stop()
 		}
-		if r.syncManager != nil {
-			r.syncManager.Stop()
+		if r.syncCoordinator != nil {
+			r.syncCoordinator.Stop()
 		}
 		r.core.StopHashBackfill()
 		r.core.ShutdownRecoveryScans()
 
-		// 最后关闭数据库（内部排空 ScheduleBackground 协程）。
+		// 最后关闭数据库。
 		r.closeErr = r.db.Close()
 	})
 	return r.closeErr
