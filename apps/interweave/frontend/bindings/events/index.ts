@@ -14,6 +14,11 @@ import "../github.com/wailsapp/wails/v3/internal/eventcreate.js";
 export const LibraryChanged = "library:changed";
 
 /**
+ * Name of the custom event "library:file-moved".
+ */
+export const LibraryFileMoved = "library:file-moved";
+
+/**
  * Name of the custom event "library:files-dropped".
  */
 export const LibraryFilesDropped = "library:files-dropped";

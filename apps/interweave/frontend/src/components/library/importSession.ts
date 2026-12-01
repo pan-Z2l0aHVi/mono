@@ -39,6 +39,7 @@ export interface ImportSession {
   open: Ref<boolean>
   queue: LibraryAddQueueController['queue']
   duplicatePrompt: LibraryAddQueueController['duplicatePrompt']
+  duplicatePrompts: LibraryAddQueueController['duplicatePrompts']
   submitting: Ref<boolean>
   progress: ComputedRef<{ done: number; total: number }>
   openDialog(): void
@@ -56,6 +57,7 @@ export interface ImportSession {
   renameItem(itemId: string, title: string): void
   setItemTags(itemId: string, tags: string[]): void
   resolveDuplicate(accept: boolean): void
+  resolveDuplicates(acceptedLocations: string[]): void
   submit(): Promise<void>
   dispose(): void
 }
@@ -291,6 +293,7 @@ export function createImportSession(
     open,
     queue: addQueue.queue,
     duplicatePrompt: addQueue.duplicatePrompt,
+    duplicatePrompts: addQueue.duplicatePrompts,
     submitting: addQueue.submitting,
     progress: addQueue.progress,
     openDialog,
@@ -308,6 +311,7 @@ export function createImportSession(
     renameItem: (itemId, title) => addQueue.renameItem(itemId, title),
     setItemTags: (itemId, tags) => addQueue.setItemTags(itemId, tags),
     resolveDuplicate: accept => addQueue.resolveDuplicate(accept),
+    resolveDuplicates: locations => addQueue.resolveDuplicates(locations),
     submit,
     dispose: () => {
       void addQueue.close()

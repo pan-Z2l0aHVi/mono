@@ -56,8 +56,9 @@ const (
 	defaultVideoTaskTimeout  = 8 * time.Second
 	defaultNegativeCacheTTL  = 60 * time.Second
 	defaultCloseDrainTimeout = 1500 * time.Millisecond
-	defaultPendingMaxFiles   = 512
-	defaultPendingMaxBytes   = 64 << 20
+	// 默认不限制 pending-thumbnails 数量与字节上限（产品不限制总资源数，会话启动与 Close 自动清理）。
+	defaultPendingMaxFiles = 0
+	defaultPendingMaxBytes = 0
 )
 
 // ErrUnsupportedThumbnail 表示后端（含 Go 解码器与 OS 原生能力）无法生成该文件的缩略图。
@@ -469,7 +470,8 @@ func (t *ThumbnailStore) awaitBuild(ctx context.Context, key, originalPath strin
 	if joined {
 		call.waiters++
 	} else {
-		buildCtx, cancel := context.WithTimeout(t.closeCtx, t.effectiveTaskTimeout())
+		// 超时预算在 runBuild 拿到并发槽位后再计时，避免大量缩略图排队等待槽位时提前超时。
+		buildCtx, cancel := context.WithCancel(t.closeCtx)
 		call = &thumbCall{done: make(chan struct{}), cancel: cancel, waiters: 1}
 		t.inflight[key] = call
 		// wg.Add 必须在锁内且确认未关闭后执行，杜绝与 Close 的 wg.Wait 并发 Add。
@@ -527,12 +529,15 @@ func (t *ThumbnailStore) runBuild(buildCtx context.Context, call *thumbCall, key
 		return
 	}
 
-	thumb, err := buildFileThumbnail(buildCtx, originalPath, kind)
-	if err == nil && buildCtx.Err() != nil {
-		t.finishCall(key, call, nil, buildCtx.Err())
+	taskCtx, taskCancel := context.WithTimeout(buildCtx, t.effectiveTaskTimeout())
+	defer taskCancel()
+
+	thumb, err := buildFileThumbnail(taskCtx, originalPath, kind)
+	if err == nil && taskCtx.Err() != nil {
+		t.finishCall(key, call, nil, taskCtx.Err())
 		return
 	}
-	if errors.Is(err, ErrUnsupportedThumbnail) && buildCtx.Err() == nil {
+	if errors.Is(err, ErrUnsupportedThumbnail) && taskCtx.Err() == nil {
 		t.recordNegativeCache(key)
 	}
 	t.finishCall(key, call, thumb, err)
@@ -551,6 +556,9 @@ func buildFileThumbnail(ctx context.Context, originalPath string, kind storage.R
 		return data, nil
 	}
 	if kind == storage.ResourceKindAudio {
+		if coverData, coverErr := buildAudioCoverThumbnail(originalPath); coverErr == nil {
+			return coverData, nil
+		}
 		nativeData, nativeErr := extractNativeThumbnailFn(ctx, originalPath, false, thumbnailMaxEdge)
 		if nativeErr == nil {
 			return nativeData, nil
@@ -628,7 +636,13 @@ func (t *ThumbnailStore) enforcePendingCap() {
 
 	maxFiles := t.effectivePendingMaxFiles()
 	maxBytes := t.effectivePendingMaxBytes()
-	if len(items) <= maxFiles && totalBytes <= maxBytes {
+	if maxFiles <= 0 && maxBytes <= 0 {
+		return
+	}
+	withinLimits := func(files int, bytes int64) bool {
+		return (maxFiles <= 0 || files <= maxFiles) && (maxBytes <= 0 || bytes <= maxBytes)
+	}
+	if withinLimits(len(items), totalBytes) {
 		return
 	}
 
@@ -641,7 +655,7 @@ func (t *ThumbnailStore) enforcePendingCap() {
 
 	remaining := len(items)
 	for _, it := range items {
-		if remaining <= maxFiles && totalBytes <= maxBytes {
+		if withinLimits(remaining, totalBytes) {
 			break
 		}
 		if os.Remove(filepath.Join(pendingDir, it.name)) == nil {

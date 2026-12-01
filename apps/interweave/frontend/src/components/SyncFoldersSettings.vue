@@ -16,7 +16,7 @@ import {
   lucideListFilter,
   lucideMinus,
   lucidePlus,
-  radixIconsTrash
+  octiconTrash16
 } from '@greypan/web-ui/icons'
 import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
 
@@ -970,7 +970,7 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
                   :disabled="busy"
                   @click="openRemoveExclusionDialog(item)"
                 >
-                  <web-ui-icon :icon="radixIconsTrash" :size="16" />
+                  <web-ui-icon :icon="octiconTrash16" />
                 </web-ui-button>
               </div>
             </div>

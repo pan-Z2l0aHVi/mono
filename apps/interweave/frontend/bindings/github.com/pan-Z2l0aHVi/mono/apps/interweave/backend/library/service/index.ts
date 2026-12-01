@@ -20,6 +20,7 @@ export {
     BridgeResourcesDTO,
     CreateResourceBatchResultDTO,
     CreateResourceInputDTO,
+    FileMovedEventDTO,
     FilePreviewDTO,
     GlobalMapDTO,
     ImportExpansionDTO,

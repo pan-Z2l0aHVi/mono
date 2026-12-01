@@ -235,4 +235,52 @@ describe('DuplicateConfirmDialog', () => {
       mounted.close()
     }
   })
+
+  it('批量重复模式支持勾选部分条目，点击「仍要导入所选」仅返回已勾选路径', async () => {
+    const onAcceptBatch = vi.fn<(locations: string[]) => void>()
+    const onCancel = vi.fn<() => void>()
+    const host = document.createElement('div')
+    document.body.append(host)
+    const app = createApp({
+      render: () =>
+        h(DuplicateConfirmDialog, {
+          open: true,
+          prompts: [
+            prompt({ location: '/tmp/a.png' }),
+            prompt({
+              location: '/tmp/b.png',
+              matches: [
+                new ResourceLocationMatchDTO({
+                  resource_id: 'resource-2',
+                  title: '既有图片 B',
+                  location: '/library/b.png'
+                })
+              ]
+            })
+          ],
+          onAcceptBatch,
+          onCancel
+        })
+    })
+    app.mount(host)
+    try {
+      await nextTick()
+      const checkboxes = [...host.querySelectorAll<HTMLInputElement>('web-ui-checkbox')]
+      expect(checkboxes).toHaveLength(2)
+
+      // 默认全选，取消勾选第二项
+      checkboxes[1]!.checked = false
+      checkboxes[1]!.dispatchEvent(new Event('change'))
+      await nextTick()
+
+      footerButton(host, '仍要导入 (1)').click()
+      expect(onAcceptBatch).toHaveBeenCalledExactlyOnceWith(['/tmp/a.png'])
+
+      footerButton(host, '全部跳过').click()
+      expect(onCancel).toHaveBeenCalledOnce()
+    } finally {
+      app.unmount()
+      host.remove()
+    }
+  })
 })

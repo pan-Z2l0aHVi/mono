@@ -13,7 +13,7 @@ import {
   lucideSearch,
   lucideTag,
   lucideUndo2,
-  radixIconsTrash,
+  octiconTrash16,
   tablerClockPlus,
   tablerSortAscendingLetters
 } from '@greypan/web-ui/icons'
@@ -227,7 +227,7 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
             <web-ui-tooltip portal>
               <span slot="content" class="text-(--wui-color-danger)">删除</span>
               <web-ui-button icon aria-label="删除" :disabled="selectedCount === 0" @click="emit('deleteSelected')">
-                <web-ui-icon class="[--wui-icon-color:var(--wui-color-danger)]" :icon="radixIconsTrash" :size="16" />
+                <web-ui-icon class="[--wui-icon-color:var(--wui-color-danger)]" :icon="octiconTrash16" />
               </web-ui-button>
             </web-ui-tooltip>
             <web-ui-tooltip content="找回" portal>

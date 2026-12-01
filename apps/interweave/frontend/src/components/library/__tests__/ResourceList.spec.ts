@@ -1602,7 +1602,7 @@ describe('ResourceList：键盘导航与预览入口', () => {
     const mounted = await mountList([resource({ id: 'r1' })], [], {}, { onPreview: preview })
 
     try {
-      const row = mounted.rows[0]!
+      const row = mounted.rows[0] as HTMLElement
       row.dispatchEvent(new MouseEvent('mouseenter'))
       row.dispatchEvent(new MouseEvent('mouseleave'))
 
@@ -2339,6 +2339,39 @@ describe('ResourceList：设为桌面壁纸菜单', () => {
       await openMenuOn(mounted, 1)
       const urlLabels = labelsOf(mounted.host)
       expect(urlLabels.indexOf('拷贝链接')).toBe(urlLabels.indexOf('拷贝') + 1)
+    } finally {
+      mounted.unmount()
+    }
+  })
+
+  it('焦点在资源行上按下 Ctrl+C 时触发拷贝，且右键菜单拷贝项带有快捷键 suffix 提示', async () => {
+    const fileRes = resource({
+      id: 'rf-copy',
+      kind: ResourceKind.ResourceKindFile,
+      sources: [source({ type: 'file', location: '/tmp/doc.zip' })],
+      preferred: source({ type: 'file', location: '/tmp/doc.zip' })
+    })
+    const onCopy = vi.fn<(value: ResourceView) => void>()
+    const mounted = await mountList([fileRes], [], {}, { onCopy })
+    try {
+      await openMenuOn(mounted, 0)
+      const copyItem = [
+        ...mounted.host.querySelectorAll('web-ui-context-menu > .contents > web-ui-dropdown-item')
+      ].find(
+        item =>
+          [...item.childNodes]
+            .filter(node => node.nodeType === Node.TEXT_NODE)
+            .map(node => node.textContent ?? '')
+            .join('')
+            .trim() === '拷贝'
+      )
+      expect(copyItem?.querySelector('[slot="suffix"]')?.textContent?.trim()).toMatch(/^(⌘C|Ctrl\+C)$/)
+
+      const row = mounted.rows[0] as HTMLElement
+      row.focus()
+      row.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', ctrlKey: true, bubbles: true, cancelable: true }))
+      await nextTick()
+      expect(onCopy).toHaveBeenCalledExactlyOnceWith(fileRes)
     } finally {
       mounted.unmount()
     }

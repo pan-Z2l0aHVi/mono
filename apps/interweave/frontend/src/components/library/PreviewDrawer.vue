@@ -745,6 +745,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
             class="w-full"
             :class="{ invisible: state.status === 'loading' }"
             controls
+            controlslist="nodownload"
             autoplay
             preload="auto"
             @loadeddata="handleMediaLoaded(state.mediaKey, $event)"

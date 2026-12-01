@@ -371,27 +371,23 @@ describe('library add queue duplicate confirmation', () => {
     expect(queue.queue.value.map(item => item.location)).toEqual(['/tmp/photo.png'])
   })
 
-  it('多文件含多个重复时逐项串行弹窗，先命中的先裁决', async () => {
-    const prompts: string[] = []
+  it('多文件含多个重复时合并为单次批量弹窗，按勾选集合分别裁决', async () => {
     const queue = createQueue(
       createRuntime({
         findLocationMatches: async location => (location === '/tmp/plain.png' ? [] : [match({ location })])
       })
     )
-    // 入队链推进时立刻记录弹出的位置，用来断言串行顺序。
     const enqueued = queue.enqueueFileLocations(['/tmp/first.png', '/tmp/plain.png', '/tmp/second.png'])
-    for (let index = 0; index < 2; index += 1) {
-      await vi.waitFor(() => {
-        expect(queue.duplicatePrompt.value).not.toBeNull()
-      })
-      prompts.push(queue.duplicatePrompt.value!.location)
-      // 第一个重复项选「取消」，第二个选「仍要添加」。
-      queue.resolveDuplicate(index > 0)
-    }
+    await vi.waitFor(() => {
+      expect(queue.duplicatePrompts.value).toHaveLength(2)
+    })
+    expect(queue.duplicatePrompts.value.map(item => item.location)).toEqual(['/tmp/first.png', '/tmp/second.png'])
+    // 第一个重复项跳过，第二个重复项仍要导入。
+    queue.resolveDuplicates(['/tmp/second.png'])
     await enqueued
-    expect(prompts).toEqual(['/tmp/first.png', '/tmp/second.png'])
-    // 取消的第一项不入队，未命中的中间项与放行的最后一项照常入队。
+    // 跳过的第一项不入队，未命中的中间项与放行的最后一项照常入队。
     expect(queue.duplicatePrompt.value).toBeNull()
+    expect(queue.duplicatePrompts.value).toEqual([])
     expect(queue.queue.value.map(item => item.location)).toEqual(['/tmp/plain.png', '/tmp/second.png'])
   })
 
@@ -442,7 +438,7 @@ describe('library add queue duplicate confirmation', () => {
     expect(queue.queue.value.map(item => item.location)).toEqual(['/tmp/photo.png'])
   })
 
-  it('提示挂起时关闭添加 dialog，挂起项按取消结算且不再处理剩余项', async () => {
+  it('提示挂起时关闭添加 dialog，挂起批次按取消结算且不入队', async () => {
     const queried: string[] = []
     const queue = createQueue(
       createRuntime({
@@ -455,16 +451,16 @@ describe('library add queue duplicate confirmation', () => {
 
     const enqueued = queue.enqueueFileLocations(['/tmp/first.png', '/tmp/second.png'])
     await vi.waitFor(() => {
-      expect(queue.duplicatePrompt.value).not.toBeNull()
+      expect(queue.duplicatePrompts.value).toHaveLength(2)
     })
     const closing = queue.close()
     await enqueued
     await closing
 
     expect(queue.duplicatePrompt.value).toBeNull()
+    expect(queue.duplicatePrompts.value).toEqual([])
     expect(queue.queue.value).toEqual([])
-    // 代次作废后剩余项不再查询，关闭后的 dialog 不该再弹窗。
-    expect(queried).toEqual(['/tmp/first.png'])
+    expect(queried).toEqual(['/tmp/first.png', '/tmp/second.png'])
   })
 
   it('查询在途时关闭添加 dialog，命中结果不再弹出悬空确认', async () => {

@@ -26,6 +26,16 @@ import (
 // Emitter 把一次实际发生的可用性翻转交给装配层推送；watch 不感知 Wails 与 DTO。
 type Emitter func(change core.AvailabilityChange)
 
+// MoveEmitter 把监听捕获到的「手动添加资源原文件已移动」候选交给装配层推送给前端弹窗确认。
+type MoveEmitter func(candidate core.FileMovedCandidate)
+
+// MoveDetector 由 core.Library 实现，通过双层指纹定位确认文件是否被移动到唯一新路径。
+type MoveDetector interface {
+	FindMovedFileCandidate(ctx context.Context, sourceID string, recentCreates []string) (*core.FileMovedCandidate, bool, error)
+}
+
+const recentCreateTTL = 2 * time.Second
+
 // AvailabilitySink 是监听侧依赖 core 的窄接缝，由 core.Library 实现。
 type AvailabilitySink interface {
 	// ApplyFileAvailability 写入口；返回 nil 表示可用性没有翻转。
@@ -82,6 +92,10 @@ type Watcher struct {
 	fs   fsEvents
 	gate *AvailabilityGate
 
+	moveMu       sync.RWMutex
+	moveDetector MoveDetector
+	moveEmitter  MoveEmitter
+
 	mu       sync.Mutex
 	dirRefs  map[string]int // 目录 → 引用它的 file source 数
 	dirPaths map[string]int // 目录 → 估算占用的 fd 数（1 + 条目数）
@@ -93,10 +107,11 @@ type Watcher struct {
 	runCancel context.CancelFunc
 	stopped   bool
 
-	pendMu   sync.Mutex
-	pending  map[string]*time.Timer // 路径 → trailing debounce 定时器；Stop 置 nil 表示已停
-	suspects map[string]bool        // 路径 → 已失败一次，等待第二个窗口确认
-	probeQ   chan string
+	pendMu        sync.Mutex
+	pending       map[string]*time.Timer // 路径 → trailing debounce 定时器；Stop 置 nil 表示已停
+	suspects      map[string]bool        // 路径 → 已失败一次，等待第二个窗口确认
+	recentCreates map[string]time.Time   // 最近收到的 Create 路径 → 时间戳，用于实时层移动配对
+	probeQ        chan string
 	// syncCh 是缓冲为 1 的对账请求通道：RequestSync 非阻塞投递，多次未消费的请求
 	// 合并为一次，由 runReconcile（绝不放 runEvents）在自己的协程上消费。
 	syncCh   chan struct{}
@@ -111,21 +126,30 @@ func NewWatcher(gate *AvailabilityGate) (*Watcher, error) {
 		return nil, err
 	}
 	return &Watcher{
-		fs:       fs,
-		gate:     gate,
-		dirRefs:  map[string]int{},
-		dirPaths: map[string]int{},
-		pending:  map[string]*time.Timer{},
-		suspects: map[string]bool{},
-		probeQ:   make(chan string, probeQueueCapacity),
-		syncCh:   make(chan struct{}, 1),
-		done:     make(chan struct{}),
+		fs:            fs,
+		gate:          gate,
+		dirRefs:       map[string]int{},
+		dirPaths:      map[string]int{},
+		pending:       map[string]*time.Timer{},
+		suspects:      map[string]bool{},
+		recentCreates: map[string]time.Time{},
+		probeQ:        make(chan string, probeQueueCapacity),
+		syncCh:        make(chan struct{}, 1),
+		done:          make(chan struct{}),
 	}, nil
 }
 
 // errWatcherNotRunnable 表示 Start 在已停止（含从未启动就 Stop）或已在运行的
 // Watcher 上不可执行：与其静默启动一套立即被关闭的协程，不如把状态如实上报。
 var errWatcherNotRunnable = errors.New("watch: watcher is already started or stopped")
+
+// SetMoveHandler 晚绑定文件移动检测器与事件出口，供装配层注入。
+func (w *Watcher) SetMoveHandler(detector MoveDetector, emit MoveEmitter) {
+	w.moveMu.Lock()
+	defer w.moveMu.Unlock()
+	w.moveDetector = detector
+	w.moveEmitter = emit
+}
 
 // Start 先全量对账再启动事件循环、探测 worker 与定期对账。
 // 「未停止检查、runCtx 派生与 wg 计量」在 mu 锁内原子完成：初始对账失败时撤销
@@ -359,6 +383,9 @@ func (w *Watcher) handleEvent(event fsnotify.Event) {
 	if w.isWatchedDir(event.Name) {
 		return
 	}
+	if event.Has(fsnotify.Create) {
+		w.recordRecentCreate(event.Name)
+	}
 	w.scheduleProbe(event.Name)
 }
 
@@ -497,7 +524,14 @@ func (w *Watcher) applyBatch(ctx context.Context, paths []string) {
 			w.scheduleProbe(path)
 			continue
 		}
+		var recentCreates []string
+		if !servable {
+			recentCreates = w.snapshotRecentCreates()
+		}
 		for _, sourceID := range sourceIDs {
+			if !servable && w.tryEmitFileMoved(ctx, sourceID, recentCreates) {
+				continue
+			}
 			w.applyAvailability(ctx, sourceID, servable)
 		}
 	}
@@ -523,6 +557,55 @@ func (w *Watcher) clearSuspect(path string) {
 	w.pendMu.Lock()
 	defer w.pendMu.Unlock()
 	delete(w.suspects, path)
+}
+
+func (w *Watcher) recordRecentCreate(path string) {
+	now := time.Now()
+	w.pendMu.Lock()
+	defer w.pendMu.Unlock()
+	if w.recentCreates == nil {
+		return
+	}
+	for k, ts := range w.recentCreates {
+		if now.Sub(ts) > recentCreateTTL {
+			delete(w.recentCreates, k)
+		}
+	}
+	w.recentCreates[path] = now
+}
+
+func (w *Watcher) snapshotRecentCreates() []string {
+	now := time.Now()
+	w.pendMu.Lock()
+	defer w.pendMu.Unlock()
+	if len(w.recentCreates) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(w.recentCreates))
+	for k, ts := range w.recentCreates {
+		if now.Sub(ts) > recentCreateTTL {
+			delete(w.recentCreates, k)
+			continue
+		}
+		out = append(out, k)
+	}
+	return out
+}
+
+func (w *Watcher) tryEmitFileMoved(ctx context.Context, sourceID string, recentCreates []string) bool {
+	w.moveMu.RLock()
+	detector := w.moveDetector
+	emitter := w.moveEmitter
+	w.moveMu.RUnlock()
+	if detector == nil || emitter == nil {
+		return false
+	}
+	candidate, found, err := detector.FindMovedFileCandidate(ctx, sourceID, recentCreates)
+	if err != nil || !found || candidate == nil {
+		return false
+	}
+	emitter(*candidate)
+	return true
 }
 
 // applyAvailability 经 gate 落库并发事件；「先落库、后发事件、只在真翻转时发」

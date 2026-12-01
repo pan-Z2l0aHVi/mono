@@ -16,6 +16,8 @@ const (
 	// SyncFolderChangedEventName 推送同步文件夹状态、进度与诊断信息变更。
 	SyncFolderChangedEventName = "library:sync-folder-changed"
 	LibraryChangedEventName    = "library:changed"
+	// FileMovedEventName 推送运行期监听到的手动资源原文件移动候选，供前端弹窗让用户确认是否更新路径。
+	FileMovedEventName = "library:file-moved"
 )
 
 // ResourceKind 是 Resource 展示分类的闭集；文件分类由 Go 侧维护，URL 固定为 web。
@@ -330,4 +332,13 @@ type LibraryChangedEventDTO struct {
 	Scope       string   `json:"scope"`
 	ResourceIDs []string `json:"resource_ids"`
 	Origin      string   `json:"origin"`
+}
+
+// FileMovedEventDTO 是运行期检测到手动文件资源移动后推送给前端的确认载荷。
+type FileMovedEventDTO struct {
+	SourceID      string `json:"source_id"`
+	ResourceID    string `json:"resource_id"`
+	ResourceTitle string `json:"resource_title"`
+	OldLocation   string `json:"old_location"`
+	NewLocation   string `json:"new_location"`
 }

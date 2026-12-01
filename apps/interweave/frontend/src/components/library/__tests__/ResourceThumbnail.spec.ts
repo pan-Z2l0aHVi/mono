@@ -70,7 +70,7 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
     try {
       const img = mounted.host.querySelector('img')
       expect(img?.getAttribute('src')).toBe('/resource-thumbnail/vid-1')
-      expect(img?.getAttribute('loading')).toBe('lazy')
+      expect(img?.getAttribute('loading')).toBeNull()
 
       img?.dispatchEvent(new Event('error'))
       await nextTick()
@@ -144,7 +144,7 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
       const fallbackImg = mounted.host.querySelector('img')
       expect(fallbackImg?.getAttribute('src')).toBe('/resource-media/img-svg')
       expect(fallbackImg?.hasAttribute('crossorigin')).toBe(false)
-      expect(fallbackImg?.getAttribute('loading')).toBe('lazy')
+      expect(fallbackImg?.getAttribute('loading')).toBeNull()
     } finally {
       mounted.unmount()
     }
