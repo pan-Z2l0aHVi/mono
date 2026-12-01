@@ -41,6 +41,7 @@ function makeRuntime(folders: SyncFolderDTO[]): LibraryRuntime {
       onPreviewRevoked: () => () => {},
       onResourceBatchProgress: () => () => {},
       onSyncBatchApplied: () => () => {},
+      onLibraryChanged: () => () => {},
       onSyncFolderChanged: () => () => {}
     },
     sync: {

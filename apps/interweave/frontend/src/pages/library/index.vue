@@ -279,7 +279,7 @@ const libraryChangeConsumer = createLibraryChangeConsumer({
   }
 })
 const stopLibraryChanged =
-  runtime.events.onLibraryChanged?.(event => {
+  runtime.events.onLibraryChanged(event => {
     libraryChangeConsumer.enqueue(event)
   }) ?? (() => {})
 

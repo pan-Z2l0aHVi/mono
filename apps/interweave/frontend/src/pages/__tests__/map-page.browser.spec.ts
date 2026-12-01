@@ -7,7 +7,7 @@ import { page } from 'vite-plus/test/browser'
 import { createApp, defineComponent, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 
-import type { GlobalMapDTO, LibraryRuntime, LocalMapDTO } from '@/services/library'
+import type { GlobalMapDTO, LibraryChangedEventDTO, LibraryRuntime, LocalMapDTO } from '@/services/library'
 
 import MapPage from '../map/index.vue'
 
@@ -112,9 +112,10 @@ function makeLocalMap(tagId: string): LocalMapDTO {
   } as unknown as LocalMapDTO
 }
 
-function createMockRuntime(): LibraryRuntime {
+function createMockRuntime() {
   type MapCaps = NonNullable<LibraryRuntime['map']>
-  return {
+  let libraryChangedListener: ((event: LibraryChangedEventDTO) => void) | null = null
+  const runtime: LibraryRuntime = {
     isAvailable: true,
     map: {
       getGlobalMap: vi.fn<MapCaps['getGlobalMap']>(async () => makeGlobalMap()),
@@ -154,7 +155,15 @@ function createMockRuntime(): LibraryRuntime {
       prepareFilePreview: vi.fn<LibraryRuntime['resources']['prepareFilePreview']>(),
       releaseFilePreview: vi.fn<LibraryRuntime['resources']['releaseFilePreview']>(async () => {})
     },
-    sources: {} as LibraryRuntime['sources'],
+    sources: {
+      probeOnOpen: vi.fn<LibraryRuntime['sources']['probeOnOpen']>(
+        async () =>
+          ({
+            outcome: 0,
+            message: ''
+          }) as unknown as Awaited<ReturnType<LibraryRuntime['sources']['probeOnOpen']>>
+      )
+    } as unknown as LibraryRuntime['sources'],
     sync: {} as LibraryRuntime['sync'],
     media: {
       saveThumbnail: vi.fn<LibraryRuntime['media']['saveThumbnail']>(async () => {})
@@ -166,16 +175,27 @@ function createMockRuntime(): LibraryRuntime {
       onPreviewRevoked: () => () => {},
       onResourceBatchProgress: () => () => {},
       onSyncBatchApplied: () => () => {},
+      onLibraryChanged: listener => {
+        libraryChangedListener = listener
+        return () => {
+          if (libraryChangedListener === listener) libraryChangedListener = null
+        }
+      },
       onSyncFolderChanged: () => () => {}
     },
     system: {
       openExternal: vi.fn<LibraryRuntime['system']['openExternal']>(async () => {}),
       showInFileManager: vi.fn<LibraryRuntime['system']['showInFileManager']>(async () => {}),
+      writeClipboardFilePath: vi.fn<LibraryRuntime['system']['writeClipboardFilePath']>(async () => {}),
       writeClipboardText: vi.fn<LibraryRuntime['system']['writeClipboardText']>(async () => {}),
       defaultOpenWith: vi.fn<LibraryRuntime['system']['defaultOpenWith']>(async () => 'Browser'),
       defaultOpenWithIcon: vi.fn<LibraryRuntime['system']['defaultOpenWithIcon']>(async () => null),
       fileManagerIcon: vi.fn<LibraryRuntime['system']['fileManagerIcon']>(async () => null)
     } as unknown as LibraryRuntime['system']
+  }
+  return {
+    runtime,
+    emitLibraryChanged: (event: LibraryChangedEventDTO) => libraryChangedListener?.(event)
   }
 }
 
@@ -195,7 +215,7 @@ async function mountMapPage() {
   host.style.cssText = 'width: 1280px; height: 800px;'
   document.body.append(host)
 
-  const runtime = createMockRuntime()
+  const { runtime, emitLibraryChanged } = createMockRuntime()
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -227,6 +247,7 @@ async function mountMapPage() {
     host,
     router,
     runtime,
+    emitLibraryChanged,
     unmount: () => {
       app.unmount()
       host.remove()
@@ -409,5 +430,84 @@ describe('MapPage 浏览器冒烟测试', () => {
     await navPromise2
     await nextTick()
     expect(router.currentRoute.value.path).toBe('/library')
+  })
+
+  it('监听非 gui 的 library:changed 事件，刷新打开抽屉保持已加载窗口且标签消失时不触发报错', async () => {
+    const { host, runtime, emitLibraryChanged, unmount } = await mountMapPage()
+    cleanups.push(unmount)
+
+    const getGlobalMapMock = vi.mocked(runtime.map!.getGlobalMap)
+    const getLocalMapPageMock = vi.mocked(runtime.map!.getLocalMapPage)
+    const initialGlobalCalls = getGlobalMapMock.mock.calls.length
+
+    // 1) gui 来源的 library:changed 应被忽略，不触发图谱刷新
+    emitLibraryChanged({ origin: 'gui', scope: 'resources', resource_ids: ['res-1'] })
+    await new Promise(resolve => setTimeout(resolve, 260))
+    expect(getGlobalMapMock.mock.calls.length).toBe(initialGlobalCalls)
+
+    // 2) 打开 tag-go 抽屉，模拟已加载 60 条资源后收到非 gui 变更 -> 应按 limit=60 重拉（ADR-0027 §4）
+    const baseLocal = makeLocalMap('tag-go')
+    const baseRes = baseLocal.resources[0]!
+    const sixtyResources = Array.from({ length: 60 }, (_, idx) => ({
+      id: `res-${idx + 1}`,
+      title: `Resource ${idx + 1}`,
+      note: baseRes.note,
+      created_at: baseRes.created_at,
+      updated_at: baseRes.updated_at,
+      sources: baseRes.sources,
+      tags: baseRes.tags,
+      kind: baseRes.kind,
+      manual: baseRes.manual
+    }))
+    getLocalMapPageMock.mockResolvedValueOnce({
+      focused_tag: baseLocal.focused_tag,
+      resources: sixtyResources,
+      total: 60,
+      has_more: false,
+      cooccurring_tags: baseLocal.cooccurring_tags
+    } as unknown as LocalMapDTO)
+
+    host.querySelector<HTMLElement>('[data-testid="map-search-trigger"]')!.click()
+    await nextTick()
+    host.querySelector<HTMLButtonElement>('[data-testid="map-search-option-tag-go"]')!.click()
+    await nextTick()
+    await waitFrames(3)
+    host.querySelector<HTMLButtonElement>('[data-testid="map-focus-pill"]')!.click()
+    await nextTick()
+    await waitFrames(3)
+
+    expect(getLocalMapPageMock).toHaveBeenLastCalledWith('tag-go', 50, 0)
+    getLocalMapPageMock.mockClear()
+
+    emitLibraryChanged({ origin: 'mcp', scope: 'resources', resource_ids: ['res-1'] })
+    await new Promise(resolve => setTimeout(resolve, 280))
+    await nextTick()
+    await waitFrames(2)
+
+    expect(getGlobalMapMock.mock.calls.length).toBe(initialGlobalCalls + 1)
+    expect(getLocalMapPageMock).toHaveBeenCalledWith('tag-go', 60, 0)
+
+    // 3) 刷新后 tag-go 节点消失且抽屉仍打开 -> 跳过 getLocalMapPage，抽屉切为空态，不销毁抽屉壳体（ADR-0027 §1）
+    getLocalMapPageMock.mockClear()
+    const baseGlobal = makeGlobalMap()
+    const withoutGo = {
+      tag_nodes: baseGlobal.tag_nodes.filter(n => n.tag_id !== 'tag-go'),
+      tag_edges: [],
+      unconnected_resource_count: baseGlobal.unconnected_resource_count,
+      total_resource_count: baseGlobal.total_resource_count,
+      bounds: baseGlobal.bounds,
+      topology_hash: 'topology-2'
+    } as GlobalMapDTO
+    getGlobalMapMock.mockResolvedValueOnce(withoutGo)
+
+    emitLibraryChanged({ origin: 'mcp', scope: 'resources', resource_ids: ['res-1'] })
+    await new Promise(resolve => setTimeout(resolve, 280))
+    await nextTick()
+    await waitFrames(2)
+
+    expect(getLocalMapPageMock).not.toHaveBeenCalled()
+    const drawer = host.querySelector('[data-testid="map-resource-drawer"]')
+    expect(drawer?.hasAttribute('open')).toBe(true)
+    expect(drawer?.querySelectorAll('[data-resource-row]').length).toBe(0)
   })
 })
