@@ -12,6 +12,7 @@ import type { WebUiOption } from '@/components/option'
 import { type ComboboxSessionApi, defineComboboxSession } from '@/shared/combobox-session'
 import { type FieldVariant, normalizeFieldVariant, syncFieldVariantAttribute } from '@/shared/field-variant'
 import { FormAssociated, defineFormAssociation, FormAssociationController } from '@/shared/form-association'
+import { defineLabelledbyBridge } from '@/shared/labelledby-bridge'
 import { normalizeLiteral } from '@/shared/normalize'
 import { FLOATING_PLACEMENTS } from '@/shared/overlay/placement-props'
 import type { OverlayContainer } from '@/shared/overlay/portal'
@@ -198,6 +199,11 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
 
   private static _nextInstanceId = 0
   private readonly _idPrefix = `web-ui-autocomplete-${++WebUiAutocomplete._nextInstanceId}`
+  private readonly _labelledby = defineLabelledbyBridge().make({
+    host: this,
+    getIdRefs: () => this.ariaLabelledby,
+    onChange: () => this.requestUpdate()
+  })
   private readonly _a11yOptionIds = new WeakMap<WebUiOption, string>()
   private _nextA11yOptionId = 0
   private _scrollInteractionElement?: HTMLElement
@@ -381,6 +387,7 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
     // 宿主可能被上层 overlay portal 迁移（断开重连）：shadow 内的包装 div 仍在，重新绑定委托监听
     this._trigger.bind()
     this._session.connect()
+    this._labelledby.sync()
     this.addEventListener('keydown', this._onKeydown)
   }
 
@@ -413,6 +420,7 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
 
   override disconnectedCallback() {
     super.disconnectedCallback()
+    this._labelledby.disconnect()
     this._trigger.dispose()
     this.removeEventListener('keydown', this._onKeydown)
     this._session.disconnect()
@@ -444,6 +452,7 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
     this.toggleAttribute('focused', this._focused)
     this._syncOpenAttribute()
     this._session.syncInert()
+    this._labelledby.sync()
     this._syncValidity()
     this._session.syncOpenWithContent()
   }
@@ -719,27 +728,10 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
     return target instanceof Node && !!this.shadowRoot && !this.shadowRoot.contains(target)
   }
 
-  private _getLabelledbyText(): string {
-    if (!this.ariaLabelledby) return ''
-
-    const root = this.getRootNode()
-    if (!(root instanceof Document || root instanceof ShadowRoot)) return ''
-
-    return this.ariaLabelledby
-      .trim()
-      .split(/\s+/)
-      .map(id => {
-        const escapedId = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(id) : id
-        return root.querySelector(`#${escapedId}`)?.textContent?.trim() ?? ''
-      })
-      .filter(Boolean)
-      .join(' ')
-  }
-
   override render() {
     const listboxId = `${this._idPrefix}-listbox`
     const labelId = `${this._idPrefix}-label`
-    const labelledbyText = this._getLabelledbyText()
+    const labelledbyText = this._labelledby.getText()
     const options = this._session.getOptions()
     const visibleOptions = options.filter(option => !option.hasAttribute('data-filtered'))
     const activeOption = this._isOpen && this._activeIndex >= 0 ? options[this._activeIndex] : undefined
