@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -65,13 +66,28 @@ func hashFile(ctx context.Context, path string) (string, error) {
 // FingerprintRecorder 拥有 source_fingerprints 的全部写入时机：
 // 同步快照便宜的文件属性，再把内容哈希交给后台，不占用调用方的关键路径。
 // 触发条件（纳入、手动刷新、可用性恢复）仍由各产品入口决定，机制只在这里有一份。
+type pendingHashJob struct {
+	sourceID string
+	location string
+	state    fileFingerprint
+}
+
 type FingerprintRecorder struct {
-	db    *storage.DB
-	store storage.FingerprintStore
+	db      *storage.DB
+	store   storage.FingerprintStore
+	mu      sync.Mutex
+	running bool
+	stopped bool
+	jobs    map[string]pendingHashJob
+	cancel  context.CancelFunc
+	done    chan struct{}
 }
 
 func newFingerprintRecorder(db *storage.DB) *FingerprintRecorder {
-	return &FingerprintRecorder{db: db}
+	return &FingerprintRecorder{
+		db:   db,
+		jobs: make(map[string]pendingHashJob),
+	}
 }
 
 // Record 为仍可服务的文件快照属性并调度哈希；不可服务（含权限/I/O 错误）时不记录。
@@ -89,9 +105,74 @@ func (r *FingerprintRecorder) Record(sourceID, location string) {
 		log.Printf("interweave: fingerprint attributes: %v", err)
 		return
 	}
-	r.db.ScheduleBackground("fingerprint:"+sourceID, func(ctx context.Context) {
-		r.hashIfStillCurrent(ctx, sourceID, location, state)
-	})
+	r.enqueueHash(pendingHashJob{sourceID: sourceID, location: location, state: state})
+}
+
+func (r *FingerprintRecorder) enqueueHash(job pendingHashJob) {
+	r.mu.Lock()
+	if r.stopped {
+		r.mu.Unlock()
+		return
+	}
+	r.jobs[job.sourceID] = job
+	if !r.running {
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan struct{})
+		r.running = true
+		r.cancel = cancel
+		r.done = done
+		go r.runHashJobs(ctx, done)
+	}
+	r.mu.Unlock()
+}
+
+func (r *FingerprintRecorder) runHashJobs(ctx context.Context, done chan struct{}) {
+	defer close(done)
+	for {
+		r.mu.Lock()
+		if r.stopped || ctx.Err() != nil || len(r.jobs) == 0 {
+			r.running = false
+			cancel := r.cancel
+			r.cancel = nil
+			r.mu.Unlock()
+			if cancel != nil {
+				cancel()
+			}
+			return
+		}
+		var job pendingHashJob
+		for k, v := range r.jobs {
+			job = v
+			delete(r.jobs, k)
+			break
+		}
+		r.mu.Unlock()
+		r.hashIfStillCurrent(ctx, job.sourceID, job.location, job.state)
+	}
+}
+
+// Stop 取消在途单文件哈希、丢弃待执行任务并等待后台协程退出（幂等）。
+func (r *FingerprintRecorder) Stop() {
+	r.mu.Lock()
+	if r.stopped {
+		done := r.done
+		r.mu.Unlock()
+		if done != nil {
+			<-done
+		}
+		return
+	}
+	r.stopped = true
+	clear(r.jobs)
+	cancel := r.cancel
+	done := r.done
+	r.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+	if done != nil {
+		<-done
+	}
 }
 
 // hashIfStillCurrent 只在记录仍对应 state 且尚无 hash 时计算并写入；
@@ -115,7 +196,7 @@ func (r *FingerprintRecorder) hashIfStillCurrent(ctx context.Context, sourceID, 
 	err = r.db.WithTx(ctx, func(tx *sql.Tx) error {
 		return r.store.UpdateHashIfStateMatches(ctx, tx, sourceID, location, state, hash)
 	})
-	if err != nil {
+	if err != nil && ctx.Err() == nil && !errors.Is(err, sql.ErrConnDone) {
 		log.Printf("interweave: fingerprint hash: %v", err)
 	}
 }
@@ -149,8 +230,7 @@ type backfillResult struct {
 // 滞留批次不会覆盖前台 RefreshSource / Watcher 并发写入的新指纹。
 // 哈希失败（读错误或 TOCTOU 失配）的文件仍回写属性快照（hash 留空），
 // 与旧行为一致：identity 匹配不依赖 hash 成功。
-// 返回前等待全部 worker 排空：Backfill 运行在 db.ScheduleBackground 的作业协程里，
-// DB.Close 会先取消作业再关库，这里必须保证没有哈希读到一半的 worker 跨过关闭点。
+// 返回前等待全部 worker 排空，确保关闭路径上没有哈希读到一半的 worker 跨过关库点。
 func (r *FingerprintRecorder) Backfill(ctx context.Context) {
 	sources, err := (storage.SourceStore{}).ListFileSources(ctx, r.db.SqlDB())
 	if err != nil {
@@ -193,73 +273,7 @@ func (r *FingerprintRecorder) Backfill(ctx context.Context) {
 	if len(tasks) == 0 {
 		return
 	}
-
-	hashWorkers := min(2, max(1, runtime.GOMAXPROCS(0)/2))
-	taskCh := make(chan backfillTask)
-	resultCh := make(chan backfillResult)
-	var workerWg sync.WaitGroup
-	for range hashWorkers {
-		workerWg.Add(1)
-		go func() {
-			defer workerWg.Done()
-			for task := range taskCh {
-				if ctx.Err() != nil {
-					continue
-				}
-				hash, err := hashFile(ctx, task.location)
-				if err != nil {
-					if ctx.Err() != nil {
-						continue // 取消中：整批写回都会被放弃，outcome 无所谓
-					}
-					log.Printf("interweave: fingerprint hash %s: %v", task.location, err)
-					sendBackfillResult(ctx, resultCh, backfillResult{task: task, attrsOnly: true})
-					continue
-				}
-				// 二次 stat 的 TOCTOU 校验与 hashIfStillCurrent 相同：
-				// 读完文件后属性变化则放弃哈希，但属性快照仍然回写。
-				after, statErr := os.Stat(task.location)
-				if ClassifyFileStat(statErr, after) != FileServable || !sameFileState(task.state, fingerprintInfo(task.location, after)) {
-					sendBackfillResult(ctx, resultCh, backfillResult{task: task, attrsOnly: true})
-					continue
-				}
-				sendBackfillResult(ctx, resultCh, backfillResult{task: task, hash: hash})
-			}
-		}()
-	}
-	go func() {
-		defer close(taskCh)
-		for _, task := range tasks {
-			select {
-			case taskCh <- task:
-			case <-ctx.Done():
-				return
-			}
-		}
-	}()
-	go func() {
-		workerWg.Wait()
-		close(resultCh)
-	}()
-
-	batch := make([]storage.FingerprintBackfill, 0, backfillBatchSize)
-	for res := range resultCh {
-		state := res.task.state
-		if !res.attrsOnly {
-			state = withHash(state, res.hash)
-		}
-		batch = append(batch, storage.FingerprintBackfill{
-			SourceID:  res.task.sourceID,
-			Location:  res.task.location,
-			State:     state,
-			HadRecord: res.task.hadRecord,
-			Old:       res.task.old,
-		})
-		if len(batch) >= backfillBatchSize {
-			r.flushBackfill(ctx, batch)
-			batch = batch[:0]
-		}
-	}
-	r.flushBackfill(ctx, batch)
+	r.runBackfillTasks(ctx, tasks)
 }
 
 // sendBackfillResult 以 ctx 守卫发送单个回填结果；取消时静默丢弃。
@@ -396,7 +410,7 @@ func (r *FingerprintRecorder) runBackfillTasks(ctx context.Context, tasks []back
 }
 
 // HashBackfillRunner 以独立可取消的低优先级后台协程串行运行增量哈希回填：
-// 既不阻塞同步目录对账，也不占用 storage.DB 单协程 ScheduleBackground。
+// 既不阻塞同步目录对账，也不与单文件即时哈希队列互相阻塞。
 type HashBackfillRunner struct {
 	runFn   func(context.Context)
 	mu      sync.Mutex

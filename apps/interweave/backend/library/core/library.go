@@ -261,9 +261,10 @@ func (s *Library) TriggerHashBackfill() {
 	s.hashBackfill.Trigger()
 }
 
-// StopHashBackfill 取消并等待增量哈希回填协程退出，由 Runtime.Close 在 db.Close 前调用。
+// StopHashBackfill 取消并等待增量哈希回填与单文件哈希队列退出，由 Runtime.Close 在 db.Close 前调用。
 func (s *Library) StopHashBackfill() {
 	s.hashBackfill.Stop()
+	s.ingest.fingerprints.Stop()
 }
 
 // BackfillMissingHashes 同步执行一次增量哈希回填（仅处理缺哈希子集），供测试与独立协程调用。

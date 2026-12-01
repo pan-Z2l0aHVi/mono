@@ -3,7 +3,6 @@ package syncwatch
 import (
 	"context"
 	"log"
-	"os"
 	"runtime"
 	"sync"
 	"time"
@@ -14,12 +13,17 @@ import (
 
 var (
 	// 可在测试中缩短以加速验证，生产代码不改写。
-	debounceWindow          = 300 * time.Millisecond
-	degradedPollInterval    = 60 * time.Second
-	rootMissingPollInterval = 5 * time.Second
-	wakeHeartbeatInterval   = 30 * time.Second
-	wakeJumpThreshold       = 30 * time.Second
+	debounceWindow        = 300 * time.Millisecond
+	degradedPollInterval  = 60 * time.Second
+	wakeHeartbeatInterval = 30 * time.Second
+	wakeJumpThreshold     = 30 * time.Second
 )
+
+// WorkerStartOptions 控制单个目录 worker 启动时的首扫策略。
+type WorkerStartOptions struct {
+	IsInitial            bool
+	SkipInitialReconcile bool
+}
 
 type folderCmdKind int
 
@@ -41,7 +45,8 @@ type folderCmdResult struct {
 	err error
 }
 
-// Manager 拥有全部同步文件夹的每目录串行协调器、跨平台递归监听器与时钟跳变唤醒检测。
+// Manager 是纯 worker 引擎：拥有全部同步文件夹的每目录串行 worker、跨平台递归监听器与时钟跳变唤醒检测。
+// 业务生命周期编排（增删/启停/熔断重试/批量删除确认/缺失根目录自动恢复）统一由上层 SyncCoordinator 拥有。
 type Manager struct {
 	lib *core.Library
 
@@ -82,17 +87,16 @@ func (m *Manager) Start(parentCtx context.Context) {
 	} else {
 		for _, f := range folders {
 			if f.Enabled {
-				m.startWorker(f.ID, false, false)
+				m.StartWorker(f.ID, WorkerStartOptions{})
 			}
 		}
 	}
 
-	m.wg.Add(2)
+	m.wg.Add(1)
 	go m.wakeLoop(ctx)
-	go m.rootMissingLoop(ctx)
 }
 
-// Stop 取消并等待全部目录协调器、底层 OS 监听器与唤醒心跳退出；关停后所有外部通知安全降级为 no-op。
+// Stop 取消并等待全部目录 worker、底层 OS 监听器与唤醒心跳退出；关停后所有外部通知安全降级为 no-op。
 func (m *Manager) Stop() {
 	m.mu.Lock()
 	if m.stopped {
@@ -117,99 +121,8 @@ func (m *Manager) Stop() {
 	m.wg.Wait()
 }
 
-// OnFolderAdded 在新增同步目录落库后启动其首扫与实时监听。
-func (m *Manager) OnFolderAdded(folderID string) {
-	m.startWorker(folderID, true, false)
-}
-
-// OnFolderRemoved 在移除同步目录后立即停止并释放其监听与协调器。
-func (m *Manager) OnFolderRemoved(folderID string) {
-	m.stopWorker(folderID)
-}
-
-// OnFolderEnabledChanged 根据最新开关状态启动或停止对应目录的监听与对账。
-func (m *Manager) OnFolderEnabledChanged(folderID string, enabled bool) {
-	if enabled {
-		m.startWorker(folderID, false, false)
-	} else {
-		m.stopWorker(folderID)
-	}
-}
-
-// OnExclusionsChanged 在排除规则变更后通知对应目录：
-// 若恢复了 deleted_file，立即触发单路径补扫；否则重建监听器以应用新的 dir 剪枝规则。
-func (m *Manager) OnExclusionsChanged(folderID string, restoredDeletedRelPath string) {
-	m.mu.Lock()
-	if m.stopped {
-		m.mu.Unlock()
-		return
-	}
-	w := m.workers[folderID]
-	m.mu.Unlock()
-	if w == nil {
-		return
-	}
-	if restoredDeletedRelPath != "" {
-		w.enqueueNonBlocking(folderCmd{kind: cmdReconcileSinglePath, relPath: restoredDeletedRelPath})
-		return
-	}
-	w.enqueueNonBlocking(folderCmd{kind: cmdReloadWatcher})
-}
-
-// TriggerReconcile 为指定同步目录非阻塞投递一次全量增量对账（用于清空或移除排除规则后的补扫）。
-func (m *Manager) TriggerReconcile(folderID string) {
-	m.mu.Lock()
-	if m.stopped {
-		m.mu.Unlock()
-		return
-	}
-	w := m.workers[folderID]
-	m.mu.Unlock()
-	if w == nil {
-		return
-	}
-	w.enqueueNonBlocking(folderCmd{
-		kind: cmdReconcileFull,
-		opts: core.ReconcileOptions{IncludeManualHealth: true},
-	})
-}
-
-// NotifyFileUnavailable 供媒体 404 协调器非阻塞投递快速复核请求；关停或熔断态安全忽略。
-func (m *Manager) NotifyFileUnavailable(folderID string) {
-	m.mu.Lock()
-	if m.stopped {
-		m.mu.Unlock()
-		return
-	}
-	w := m.workers[folderID]
-	m.mu.Unlock()
-	if w == nil {
-		return
-	}
-	w.triggerDebouncedRecheck()
-}
-
-// RetryFolder 重新检测 paused_root_missing 目录并在恢复后重启监听（先停旧 worker 避免竞态，成功后跳过重复首扫）。
-func (m *Manager) RetryFolder(ctx context.Context, folderID string) (core.ReconcileResult, error) {
-	m.stopWorker(folderID)
-	res, err := m.lib.RetrySyncFolder(ctx, folderID)
-	if err == nil && res.TrippedState == "" {
-		m.startWorker(folderID, false, true)
-	}
-	return res, err
-}
-
-// ConfirmMassDelete 用户确认 paused_mass_delete 快照后放行对账并在成功后恢复监听（先停旧 worker 避免竞态，成功后跳过重复首扫）。
-func (m *Manager) ConfirmMassDelete(ctx context.Context, folderID string, generation int64) (core.ReconcileResult, error) {
-	m.stopWorker(folderID)
-	res, err := m.lib.ConfirmSyncFolderMassDelete(ctx, folderID, generation)
-	if err == nil && res.TrippedState == "" {
-		m.startWorker(folderID, false, true)
-	}
-	return res, err
-}
-
-func (m *Manager) startWorker(folderID string, isInitial bool, skipInitialReconcile bool) {
+// StartWorker 幂等启动指定目录的监听 worker；若已存在或管理器未启动/已关停则为 no-op。
+func (m *Manager) StartWorker(folderID string, opts WorkerStartOptions) {
 	m.mu.Lock()
 	if m.stopped || !m.started {
 		m.mu.Unlock()
@@ -223,8 +136,8 @@ func (m *Manager) startWorker(folderID string, isInitial bool, skipInitialReconc
 	w := &folderWorker{
 		lib:                  m.lib,
 		folderID:             folderID,
-		isInitial:            isInitial,
-		skipInitialReconcile: skipInitialReconcile,
+		isInitial:            opts.IsInitial,
+		skipInitialReconcile: opts.SkipInitialReconcile,
 		ctx:                  wCtx,
 		cancel:               wCancel,
 		cmds:                 make(chan folderCmd, 32),
@@ -241,7 +154,8 @@ func (m *Manager) startWorker(folderID string, isInitial bool, skipInitialReconc
 	}()
 }
 
-func (m *Manager) stopWorker(folderID string) {
+// StopWorker 取消并同步排空指定目录的监听 worker；未运行或已关停时为 no-op。
+func (m *Manager) StopWorker(folderID string) {
 	m.mu.Lock()
 	w := m.workers[folderID]
 	delete(m.workers, folderID)
@@ -249,6 +163,54 @@ func (m *Manager) stopWorker(folderID string) {
 	if w != nil {
 		w.stop()
 	}
+}
+
+// ReloadWatcher 非阻塞请求重建指定目录的底层监听器（应用最新的排除目录剪枝规则）。
+func (m *Manager) ReloadWatcher(folderID string) {
+	w := m.activeWorker(folderID)
+	if w == nil {
+		return
+	}
+	w.enqueueNonBlocking(folderCmd{kind: cmdReloadWatcher})
+}
+
+// ReconcileSinglePath 非阻塞投递单路径补扫（如恢复 deleted_file 排除项后的定点同步）。
+func (m *Manager) ReconcileSinglePath(folderID, relPath string) {
+	w := m.activeWorker(folderID)
+	if w == nil {
+		return
+	}
+	w.enqueueNonBlocking(folderCmd{kind: cmdReconcileSinglePath, relPath: relPath})
+}
+
+// TriggerReconcile 为指定同步目录非阻塞投递一次全量增量对账（用于清空或移除排除规则后的补扫）。
+func (m *Manager) TriggerReconcile(folderID string) {
+	w := m.activeWorker(folderID)
+	if w == nil {
+		return
+	}
+	w.enqueueNonBlocking(folderCmd{
+		kind: cmdReconcileFull,
+		opts: core.ReconcileOptions{IncludeManualHealth: true},
+	})
+}
+
+// NotifyFileUnavailable 供媒体 404 协调器非阻塞投递快速复核请求；关停或熔断态安全忽略。
+func (m *Manager) NotifyFileUnavailable(folderID string) {
+	w := m.activeWorker(folderID)
+	if w == nil {
+		return
+	}
+	w.triggerDebouncedRecheck()
+}
+
+func (m *Manager) activeWorker(folderID string) *folderWorker {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.stopped {
+		return nil
+	}
+	return m.workers[folderID]
 }
 
 // wakeLoop 通过 30s 心跳对比墙钟与单调时钟跳变（>30s）检测休眠唤醒，零平台原生电源依赖。
@@ -274,44 +236,6 @@ func (m *Manager) wakeLoop(ctx context.Context) {
 				m.triggerAllActiveReconcile()
 			}
 		}
-	}
-}
-
-// rootMissingLoop 定期探测处于 paused_root_missing 的已启用目录；一旦原路径重新出现且为目录，立即自动恢复同步。
-func (m *Manager) rootMissingLoop(ctx context.Context) {
-	defer m.wg.Done()
-	m.recoverAvailableMissingRoots(ctx)
-
-	ticker := time.NewTicker(rootMissingPollInterval)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			m.recoverAvailableMissingRoots(ctx)
-		}
-	}
-}
-
-func (m *Manager) recoverAvailableMissingRoots(ctx context.Context) {
-	folders, err := m.lib.ListSyncFolders(ctx)
-	if err != nil {
-		return
-	}
-	for _, f := range folders {
-		if ctx.Err() != nil {
-			return
-		}
-		if !f.Enabled || f.Status != storage.SyncFolderStatusPausedRootMissing {
-			continue
-		}
-		info, statErr := os.Stat(f.RootPath)
-		if statErr != nil || !info.IsDir() {
-			continue
-		}
-		_, _ = m.RetryFolder(ctx, f.ID)
 	}
 }
 
