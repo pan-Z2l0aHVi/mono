@@ -8,12 +8,7 @@ import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import ConfirmDialog from '@/components/library/ConfirmDialog.vue'
 import DetailDrawer from '@/components/library/DetailDrawer.vue'
 import EditTagsDialog from '@/components/library/EditTagsDialog.vue'
-import {
-  availableFileSource,
-  fileManagerIcon,
-  fileManagerLabel,
-  primarySource
-} from '@/components/library/presentation'
+import { availableFileSource, fileManagerIcon, fileManagerLabel } from '@/components/library/presentation'
 import PreviewDrawer from '@/components/library/PreviewDrawer.vue'
 import { DRAWER_TITLE_EDITOR_KEY } from '@/components/library/rename'
 import {
@@ -29,18 +24,11 @@ import MapResourceDrawer, { type MapDrawerMode } from '@/components/map/MapResou
 import { hasEditableFocus } from '@/composables/plainTextClipboard'
 import { useLayoutMobile } from '@/composables/useLayoutMobile'
 import { useMapActionStack } from '@/composables/useMapActionStack'
+import { useResourceActions } from '@/composables/useResourceActions'
 import { createLibraryRuntime, type GlobalMapDTO, type LibraryRuntime, type TagNodeDTO } from '@/services/library'
 import { userMessage as userErrorMessage } from '@/services/library/userMessage'
 import { wailsPlatformOS } from '@/services/runtime'
-import {
-  toResourceView,
-  useLibraryStore,
-  type ResourceSourceView,
-  type ResourceView,
-  type TagColor
-} from '@/stores/library'
-
-import { SourceProbeOutcome } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
+import { toResourceView, useLibraryStore, type ResourceView, type TagColor } from '@/stores/library'
 
 const PAGE_SIZE = 50
 const UNTAGGED_FETCH_LIMIT = 300
@@ -54,6 +42,18 @@ const router = useRouter()
 const store = useLibraryStore()
 const mobile = useLayoutMobile()
 const rt = props.runtime ?? createLibraryRuntime()
+const actions = useResourceActions(rt)
+const {
+  fileManagerIconUrl,
+  openExternal,
+  openResource: handleOpenDefault,
+  showInFileManager: handleShowInFileManager,
+  copyResource: handleCopyResource,
+  copyLocation: handleCopyLocation,
+  resolveDefaultOpenWith,
+  resolveDefaultOpenWithIcon,
+  saveSourceThumbnail
+} = actions
 
 const headerRef = ref<HTMLElement | null>(null)
 const headerHeight = ref(60)
@@ -200,7 +200,6 @@ const deleteBusy = ref(false)
 const selectedResourceId = ref<string | null>(null)
 const contextMenuRef = ref<WebUiContextMenu | null>(null)
 const contextResource = ref<ResourceView | null>(null)
-const fileManagerIconUrl = ref<string | null>(null)
 let contextMenuOpenVersion = 0
 
 watch(drawerOpen, open => {
@@ -472,44 +471,17 @@ function openPreview(resource: ResourceView) {
   previewOpen.value = true
 }
 
-async function probeURLSourceOnOpen(preferred: ResourceSourceView | null) {
-  if (!rt.isAvailable) return
-  if (!preferred || preferred.type !== 'url' || preferred.available) return
-  try {
-    const result = await rt.sources.probeOnOpen(preferred.id)
-    if (result.outcome === SourceProbeOutcome.SourceProbeOutcomeInconclusive) {
-      toast.error(userErrorMessage(result.message, '暂时无法检测该链接，请检查网络后重试'))
-      return
-    }
-    if (result.resource) {
-      store.upsertResource(result.resource)
-      syncUpdatedResourceLocally(toResourceView(result.resource))
-    }
-  } catch (cause) {
-    toast.error(userErrorMessage(cause, '操作失败，请稍后重试'))
-  }
-}
-
-const thumbnailSaves = new Map<string, Promise<boolean>>()
-
-function saveSourceThumbnail(thumbnailUrl: string, jpeg: Blob): Promise<boolean> {
-  const inFlight = thumbnailSaves.get(thumbnailUrl)
-  if (inFlight) return inFlight
-  const save = rt.media
-    .saveThumbnail(thumbnailUrl, jpeg)
-    .then(() => true)
-    .catch(() => false)
-    .finally(() => {
-      thumbnailSaves.delete(thumbnailUrl)
-    })
-  thumbnailSaves.set(thumbnailUrl, save)
-  return save
+function syncUpdatedResourceToStore(saved: Parameters<typeof toResourceView>[0]) {
+  if (store.hasLoaded) store.upsertResource(saved)
+  syncUpdatedResourceLocally(toResourceView(saved))
 }
 
 function openDetail(resource: ResourceView) {
   detailResource.value = resource
   detailEditingKey.value = null
-  void probeURLSourceOnOpen(resource.preferred)
+  void actions.probeURLSourceOnOpen(resource.preferred).then(updated => {
+    if (updated) syncUpdatedResourceToStore(updated)
+  })
   if (detailOpen.value && previewOpen.value) {
     previewOpen.value = false
     return
@@ -552,14 +524,13 @@ function syncUpdatedResourceLocally(updated: ResourceView) {
 async function handleSaveTags(resourceId: string, tagNames: string[]) {
   editTagsBusy.value = true
   try {
-    const saved = await rt.resources.setTags(resourceId, tagNames)
-    store.upsertResource(saved)
-    syncUpdatedResourceLocally(toResourceView(saved))
+    const saved = await actions.saveTags(resourceId, tagNames)
+    syncUpdatedResourceToStore(saved)
     editTagsOpen.value = false
     const updated = await loadGlobalMap({ silent: true })
     if (updated) await refreshOpenDrawer()
-  } catch (cause) {
-    toast.error(userErrorMessage(cause, '保存标签失败'))
+  } catch {
+    // 错误已由 actions.reportError 统一呈现。
   } finally {
     editTagsBusy.value = false
   }
@@ -570,22 +541,19 @@ async function handleRenameChange(resource: ResourceView, event: WebUiEvent<WebU
   detailEditingKey.value = null
   if (!nextTitle || nextTitle === resource.title) return
   try {
-    const saved = await rt.resources.updateTitle(resource.id, nextTitle)
-    store.upsertResource(saved)
-    syncUpdatedResourceLocally(toResourceView(saved))
-  } catch (cause) {
-    toast.error(userErrorMessage(cause, '重命名失败'))
+    const saved = await actions.renameResource(resource.id, nextTitle)
+    syncUpdatedResourceToStore(saved)
+  } catch {
+    // 错误已由 actions.reportError 统一呈现。
   }
 }
 
 async function handleNoteChange(resource: ResourceView, note: string, editor: WebUiTextarea | null) {
   if (note === resource.note) return
   try {
-    const saved = await rt.resources.updateNote(resource.id, note)
-    store.upsertResource(saved)
-    syncUpdatedResourceLocally(toResourceView(saved))
-  } catch (cause) {
-    toast.error(userErrorMessage(cause, '保存备注失败'))
+    const saved = await actions.updateResourceNote(resource.id, note)
+    syncUpdatedResourceToStore(saved)
+  } catch {
     const current = detailResource.value
     if (editor && current?.id === resource.id && editor.value !== current.note) {
       editor.value = current.note
@@ -598,85 +566,20 @@ async function handleConfirmDelete() {
   if (!target) return
   deleteBusy.value = true
   try {
-    await rt.resources.remove(target.id)
-    store.removeResources([target.id])
-    drawerResources.value = drawerResources.value.filter(item => item.id !== target.id)
-    drawerTotal.value = Math.max(0, drawerTotal.value - 1)
-    if (previewResource.value?.id === target.id) previewOpen.value = false
-    if (detailResource.value?.id === target.id) detailOpen.value = false
-    deleteDialogOpen.value = false
-    const updated = await loadGlobalMap({ silent: true })
-    if (updated) await refreshOpenDrawer()
-  } catch (cause) {
-    toast.error(userErrorMessage(cause, '删除资源失败'))
+    const { deletedIds, error } = await actions.deleteResources([target.id])
+    if (deletedIds.length) {
+      store.removeResources(deletedIds)
+      drawerResources.value = drawerResources.value.filter(item => item.id !== target.id)
+      drawerTotal.value = Math.max(0, drawerTotal.value - 1)
+      if (previewResource.value?.id === target.id) previewOpen.value = false
+      if (detailResource.value?.id === target.id) detailOpen.value = false
+      deleteDialogOpen.value = false
+      const updated = await loadGlobalMap({ silent: true })
+      if (updated) await refreshOpenDrawer()
+    }
+    if (error) return
   } finally {
     deleteBusy.value = false
-  }
-}
-
-async function handleOpenDefault(resource: ResourceView) {
-  const src = primarySource(resource)
-  if (!src) return
-  try {
-    await rt.system.openExternal(src.location)
-  } catch (cause) {
-    toast.error(userErrorMessage(cause, '无法打开资源'))
-  }
-}
-
-async function handleShowInFileManager(source: ResourceSourceView) {
-  try {
-    await rt.system.showInFileManager(source.location)
-  } catch (cause) {
-    toast.error(userErrorMessage(cause, '无法在文件管理器中显示'))
-  }
-}
-
-async function handleCopyResource(resource: ResourceView) {
-  const source = resource.preferred?.available
-    ? resource.preferred
-    : (resource.sources.find(item => item.available) ?? primarySource(resource))
-  if (!source || !source.location) return
-  if (source.type === 'file' && !source.available) return
-  try {
-    if (source.type === 'file') {
-      await rt.system.writeClipboardFilePath(source.location)
-    } else {
-      await rt.system.writeClipboardText(source.location)
-    }
-    toast.success('已复制到剪贴板', { position: 'top-center' })
-  } catch {
-    toast.warning('无法复制到剪贴板，请稍后重试', { position: 'top-center' })
-  }
-}
-
-async function handleCopyLocation(source: ResourceSourceView) {
-  if (!source.location) return
-  try {
-    await rt.system.writeClipboardText(source.location)
-    toast.success('已复制到剪贴板')
-  } catch {
-    toast.warning('无法写入剪贴板，请重试')
-  }
-}
-
-async function resolveDefaultOpenWith(resource: ResourceView): Promise<string> {
-  const src = primarySource(resource)
-  if (!src || !rt.isAvailable) return ''
-  try {
-    return await rt.system.defaultOpenWith(src.location)
-  } catch {
-    return ''
-  }
-}
-
-async function resolveDefaultOpenWithIcon(resource: ResourceView): Promise<string | null> {
-  const src = primarySource(resource)
-  if (!src || !rt.isAvailable) return null
-  try {
-    return await rt.system.defaultOpenWithIcon(src.location)
-  } catch {
-    return null
   }
 }
 
@@ -805,12 +708,6 @@ let stopLibraryChanged: (() => void) | null = null
 
 onMounted(() => {
   void loadGlobalMap()
-
-  if (rt.isAvailable) {
-    void rt.system.fileManagerIcon().then(icon => {
-      fileManagerIconUrl.value = icon
-    })
-  }
 
   stopSyncBatch = rt.events.onSyncBatchApplied(() => {
     scheduleBackgroundRefresh()
@@ -959,7 +856,7 @@ const noopEditorRef = () => {}
       v-model:open="previewOpen"
       :resource="previewResource"
       :mobile="mobile"
-      :open-external="target => rt.system.openExternal(target)"
+      :open-external="openExternal"
       :save-thumbnail="saveSourceThumbnail"
       :resolve-default-open-with="resolveDefaultOpenWith"
       :resolve-default-open-with-icon="resolveDefaultOpenWithIcon"

@@ -269,7 +269,9 @@ describe('useLibraryStore（Pinia 集成）', () => {
 
   it('setResources 翻译整表，getter 派生标签集合', () => {
     const store = useLibraryStore()
+    expect(store.hasLoaded).toBe(false)
     store.setResources([dto()])
+    expect(store.hasLoaded).toBe(true)
     expect(store.resources).toHaveLength(1)
     expect(store.allTagNames).toEqual(['design'])
     expect(store.hasActiveFilter).toBe(false)
