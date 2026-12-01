@@ -925,7 +925,7 @@ function assertPullRequestValidationIsReadOnly(workflow) {
       )
     }
 
-    // 端点、模型、强度、密钥、附加请求头与 codex 版本只准从 GitHub 后台来；字面量与 || 兜底会让后台配置永远不生效。
+    // 端点、模型、强度、密钥与附加请求头只准从 GitHub 后台来；字面量与 || 兜底会让后台配置永远不生效。
     assert.deepEqual([...CONFIG_ENV], [...CODEX_CONFIG_ENV], 'preflight and topology checks must share one config list')
     assert.deepEqual(codexDirectEnvViolations(reviewStep), [])
     assert.equal(
