@@ -22,11 +22,11 @@ import {
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 
 import AddDialog from '@/components/library/AddDialog.vue'
-import { createLibraryAddQueue } from '@/components/library/addQueue'
 import ConfirmDialog from '@/components/library/ConfirmDialog.vue'
 import DetailDrawer from '@/components/library/DetailDrawer.vue'
 import DuplicateConfirmDialog from '@/components/library/DuplicateConfirmDialog.vue'
 import EditTagsDialog from '@/components/library/EditTagsDialog.vue'
+import { createImportSession } from '@/components/library/importSession'
 import PreviewDrawer from '@/components/library/PreviewDrawer.vue'
 import { createPreviewLease } from '@/components/library/previewLease'
 import { DRAWER_TITLE_EDITOR_KEY, type NameEditorRef } from '@/components/library/rename'
@@ -43,6 +43,7 @@ import {
   MENU_IMPORT_FROM_LINK_EVENT,
   onMenuAction
 } from '@/composables/menuActions'
+import { useConfirmQueue } from '@/composables/useConfirmQueue'
 import { selectLitEditor } from '@/composables/useEditorFocusRestore'
 import { canGoBack, canGoForward } from '@/composables/useHistoryNav'
 import { useLayoutMobile } from '@/composables/useLayoutMobile'
@@ -53,10 +54,6 @@ import type { LibraryQueueItem } from '@/services/library'
 import { useLayoutStore } from '@/stores/layout'
 import { useLibraryStore } from '@/stores/library'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
-
-import { SourceType } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-
-import { createLibraryWorkflow } from './libraryWorkflow'
 
 const router = useRouter()
 const layout = useLayoutStore()
@@ -142,22 +139,6 @@ const {
 const eventSync = createLibraryEventSync(runtime, store, { reportError })
 const { isLoading, loadResources } = eventSync
 
-async function addResource(item: LibraryQueueItem, options?: { deferUpsert?: boolean }) {
-  try {
-    const saved = await runtime.resources.create({
-      kind: item.kind === 'file' ? SourceType.SourceTypeFile : SourceType.SourceTypeURL,
-      location: item.location,
-      title: item.title,
-      tags: item.tags
-    })
-    if (!options?.deferUpsert) store.upsertResource(saved)
-    return saved
-  } catch (cause) {
-    reportError(cause)
-    throw cause
-  }
-}
-
 // 页面级 overlay（详情/预览 drawer、各类 dialog）跟着壳的移动端判定走，不自己写断点。
 const mobile = useLayoutMobile()
 const headerRef = ref<HTMLElement | null>(null)
@@ -182,32 +163,16 @@ const tagsOpen = ref(false)
 // 添加队列与找回弹窗共用一本预览账本：token 结算、驱逐对账都只在 lease 里发生。
 const previewLease = createPreviewLease(runtime)
 const previewEntries = previewLease.entries
-const addQueue = createLibraryAddQueue(runtime, previewLease)
-const queue = addQueue.queue
-const duplicatePrompt = addQueue.duplicatePrompt
-const submitting = addQueue.submitting
-const importProgress = addQueue.progress
+const confirmQueue = useConfirmQueue({ reportError })
+const { open: confirmOpen, busy: confirmBusy, request: confirmRequest, buttonLabel: confirmButtonLabel } = confirmQueue
 
-const workflow = createLibraryWorkflow({
-  addQueue,
-  expandImportEntries: entries => runtime.resources.expandImportEntries(entries),
-  chooseFilePaths: () => runtime.system.chooseFilePaths(),
-  chooseFilesOnly: () => runtime.system.chooseFilesOnly(),
-  chooseDirectories: () => runtime.system.chooseDirectories(),
-  getClipboardFilePaths: () => runtime.system.getClipboardFilePaths(),
-  readClipboardText: () => runtime.system.readClipboardText(),
-  readClipboardContent: () => runtime.system.readClipboardContent(),
-  addResource,
-  upsertResource: resource => store.upsertResource(resource),
+const importSession = createImportSession(runtime, previewLease, {
+  confirm: confirmQueue.openDialog,
   upsertResources: resources => store.upsertResources(resources),
-  createResources: (batchId, inputs) => runtime.resources.createMany(batchId, inputs),
-  cancelResourceBatch: batchId => runtime.resources.cancelBatch(batchId),
-  onResourceBatchProgress: listener => runtime.events.onResourceBatchProgress(listener),
   reportError,
   notifyWarning: message => toast.warning(message, { position: 'top-center' })
 })
-
-const { addOpen, confirmBusy, confirmOpen, confirmRequest, confirmButtonLabel } = workflow
+const { open: addOpen, queue, duplicatePrompt, submitting, progress: importProgress } = importSession
 
 const restoreSession = createRestoreSession(
   {
@@ -248,7 +213,7 @@ watch(
   batches => {
     if (!batches.length) return
     pendingWindowFileDrops.value = []
-    workflow.handleWindowFileDrops(batches)
+    importSession.handleWindowFileDrops(batches)
   },
   { immediate: true }
 )
@@ -257,7 +222,7 @@ watch(
   batches => {
     if (!batches.length) return
     pendingWindowURLDrops.value = []
-    workflow.handleWindowURLDrops(batches)
+    importSession.handleWindowURLDrops(batches)
   },
   { immediate: true }
 )
@@ -267,10 +232,10 @@ watch(
  * 开添加对话框、从剪贴板或链接导入与聚焦搜索（筛选栏展开态由 `useLayoutStore` 统一管理）。
  */
 const stopMenuActions = [
-  onMenuAction(MENU_ADD_RESOURCE_EVENT, () => workflow.openAddDialog()),
+  onMenuAction(MENU_ADD_RESOURCE_EVENT, () => importSession.openDialog()),
   onMenuAction(MENU_IMPORT_FROM_CLIPBOARD_EVENT, () => {
-    workflow.openAddDialog()
-    void workflow.pasteFilePaths()
+    importSession.openDialog()
+    void importSession.pasteFilePaths()
   }),
   onMenuAction(MENU_IMPORT_FROM_LINK_EVENT, openAddLinkDialog),
   onMenuAction(MENU_FOCUS_SEARCH_EVENT, () => {
@@ -281,7 +246,7 @@ const stopMenuActions = [
 onScopeDispose(() => {
   eventSync.dispose()
   stopMenuActions.forEach(stop => stop())
-  void addQueue.close()
+  importSession.dispose()
   void previewLease.clear()
   previewLease.dispose()
   closeRowImagePreview()
@@ -449,7 +414,7 @@ function setDetailOpen(open: boolean) {
 }
 
 function requestDeleteResource(resource: ResourceView) {
-  workflow.openConfirmDialog({
+  confirmQueue.openDialog({
     title: '删除资源',
     message: `删除「${resource.title}」后无法恢复。`,
     confirmLabel: '删除',
@@ -470,7 +435,7 @@ function requestDeleteResource(resource: ResourceView) {
 function requestDeleteSelected() {
   const ids = [...checkedIds.value]
   if (!ids.length) return
-  workflow.openConfirmDialog({
+  confirmQueue.openDialog({
     title: '删除资源',
     message: `删除选中的 ${ids.length} 个资源后无法恢复。`,
     confirmLabel: '删除',
@@ -515,14 +480,14 @@ function restoreDeletedFocus() {
  * 对话框，是因为链接提交后它会被并入同一个待添加队列，用户还能在提交前改名称与标签。
  */
 function openAddLinkDialog() {
-  workflow.openAddDialog()
+  importSession.openDialog()
   // 同步调用是安全的：AddDialog 的 open watch 复位的是它自己的子面板状态，
   // 而 openLinkDialog 写的是同一个 ref，后写的这一次才是用户要的结果。
   addDialogRef.value?.openLinkDialog()
 }
 
 function renameQueueItem(itemId: string, title: string) {
-  addQueue.renameItem(itemId, title)
+  importSession.renameItem(itemId, title)
 }
 
 async function handleRename(resourceId: string, title: string) {
@@ -564,7 +529,7 @@ async function handleSaveTags(resourceId: string, tagNames: string[]) {
   const target = activeTagTarget.value
   if (!target || target.id !== resourceId) return
   if (!('tagNames' in target)) {
-    addQueue.setItemTags(resourceId, tagNames)
+    importSession.setItemTags(resourceId, tagNames)
     tagsOpen.value = false
     return
   }
@@ -636,7 +601,7 @@ onMounted(() => {
       @update:sort-direction="store.sortDirection = $event"
       @update:filter-open="filterOpen = $event"
       @update:search-open="searchOpen = $event"
-      @add="workflow.openAddDialog()"
+      @add="importSession.openDialog()"
       @select="toggleSelectionMode"
       @select-all="toggleCheckAll"
       @delete-selected="requestDeleteSelected"
@@ -755,28 +720,28 @@ onMounted(() => {
     :tag-colors="store.tagColors"
     :previews="previewEntries"
     :progress="importProgress"
-    @pick-files="workflow.pickFiles()"
-    @pick-files-only="workflow.pickFilesOnly()"
-    @pick-directories="workflow.pickDirectories()"
-    @add-url="workflow.requestAddURLs($event)"
-    @request-file-paths="workflow.pasteFilePaths($event)"
-    @remove="addQueue.removeItem"
+    @pick-files="importSession.pickFiles()"
+    @pick-files-only="importSession.pickFilesOnly()"
+    @pick-directories="importSession.pickDirectories()"
+    @add-url="importSession.requestAddURLs($event)"
+    @request-file-paths="importSession.pasteFilePaths($event)"
+    @remove="importSession.removeItem"
     @rename="renameQueueItem"
     @edit-tags="editQueueTags"
-    @submit="workflow.submitQueue()"
-    @update:open="workflow.setAddOpen($event)"
-    @closed="workflow.handleAddDialogClosed()"
+    @submit="importSession.submit()"
+    @update:open="importSession.setOpen($event)"
+    @closed="importSession.handleClosed()"
   />
 
   <!--
     逐项重复确认：入队链每命中一个库内已有位置就挂起一项，由这里裁决。
-    添加 dialog 关闭时 addQueue.close() 会把挂起的提示按「取消」结算，因此不会留下悬空弹窗。
+    添加 dialog 关闭时 importSession.handleClosed() 会把挂起的提示按「取消」结算，因此不会留下悬空弹窗。
   -->
   <DuplicateConfirmDialog
     :open="duplicatePrompt !== null"
     :prompt="duplicatePrompt"
-    @accept="addQueue.resolveDuplicate(true)"
-    @cancel="addQueue.resolveDuplicate(false)"
+    @accept="importSession.resolveDuplicate(true)"
+    @cancel="importSession.resolveDuplicate(false)"
   />
 
   <EditTagsDialog
@@ -805,8 +770,8 @@ onMounted(() => {
     :busy="confirmBusy"
     :busy-cancel-label="confirmRequest?.busyCancelLabel"
     :compact="confirmRequest?.compact ?? false"
-    @confirm="workflow.runConfirmedAction()"
-    @cancel="workflow.cancelConfirmDialog()"
+    @confirm="confirmQueue.confirm()"
+    @cancel="confirmQueue.cancel()"
     @closed="restoreDeletedFocus"
   />
 

@@ -26,7 +26,8 @@ import {
   resourceIcon,
   resourceKindLabel,
   unavailableResourceIcon,
-  tagClass
+  tagClass,
+  formatBatchTimeEstimate
 } from '../presentation'
 
 describe('library presentation', () => {
@@ -145,5 +146,13 @@ describe('library presentation', () => {
     const real = Object.values(TagColor).filter(color => color !== TagColor.$zero)
     const classes = real.map(color => tagClass(color))
     expect(new Set(classes).size).toBe(real.length)
+  })
+  it('formatBatchTimeEstimate 低于 10 秒不提示，达到阈值按秒/分钟估算', () => {
+    expect(formatBatchTimeEstimate(0)).toBeNull()
+    expect(formatBatchTimeEstimate(20)).toBeNull()
+    expect(formatBatchTimeEstimate(499)).toBeNull()
+    expect(formatBatchTimeEstimate(500)).toBe('预计需要约 10 秒')
+    expect(formatBatchTimeEstimate(1000)).toBe('预计需要约 20 秒')
+    expect(formatBatchTimeEstimate(5878)).toBe('预计需要约 2 分钟')
   })
 })
