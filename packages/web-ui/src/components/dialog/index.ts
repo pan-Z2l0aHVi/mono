@@ -10,13 +10,11 @@ import toastContainers from '@/assets/toast-containers.css?inline'
 import glass from '@/classes/glass.css?inline'
 import { oouiClose } from '@/icons'
 import { UserChangeController } from '@/shared/events/user-change'
-import { trapTabKey } from '@/shared/focus/tabbable'
+import { trapNestedDialogTabKey } from '@/shared/focus/tabbable'
 import { resolveBuiltinLabel } from '@/shared/locale/builtin-labels'
 import { normalizeLiteral } from '@/shared/normalize'
 import { dispatchClosedEvent, dispatchOpenChangeEvent } from '@/shared/open-state'
-import { defineNativeDialogPresence } from '@/shared/overlay/native-dialog-presence'
-import { defineOpenOverlay, type OpenOverlayHandle } from '@/shared/overlay/open-overlay'
-import { defineScrollLockLease } from '@/shared/scroll-lock/scroll-lock'
+import { defineModalDialog } from '@/shared/overlay/modal-dialog'
 
 import style from './style.css?inline'
 
@@ -104,22 +102,19 @@ export class WebUiDialog extends LitElement {
   private readonly _userOpenChange = new UserChangeController()
 
   /*
-   * 开启态 overlay（issue #120 Block 1）。Escape 不走原生 cancel 事件：仲裁者
-   * 会在 keydown 上 preventDefault 压掉原生关闭请求并 stopPropagation，因此这里必须
-   * 自己表达关闭语义（controlled 只派发请求）。
+   * 模态对话框编排层（presence + open-overlay 仲裁 + scroll-lock + 活选区清理）。
+   * `no-escape-close` 时 dialog 仍是仲裁候选（Escape 被吞掉、原生 cancel 被压掉），
+   * 只是不走关闭入口，防止事件落到下层 overlay。
    */
-  private readonly _overlay = defineOpenOverlay().make({
-    requestClose: () => this._closeFromUser(),
-    isConnected: () => this.isConnected
-  })
-  /** 当前开启会话的 handle；未开启时为 null。查询与惰性同步走它。 */
-  private _handle: OpenOverlayHandle | null = null
-  private readonly _scrollLock = defineScrollLockLease().make()
-  private readonly _presence = defineNativeDialogPresence().make({
+  private readonly _modal = defineModalDialog().make({
+    host: this,
     getDialog: () => this.dialog,
     getTransitionTarget: () => this.dialog?.querySelector('.wui-dialog-body') ?? null,
     isConnected: () => this.isConnected,
     isOpen: () => this.open,
+    isNoScrollLock: () => this.noScrollLock,
+    isInert: () => this.noEscapeClose,
+    requestClose: () => this._closeFromUser(),
     onClosed: () => dispatchClosedEvent(this)
   })
 
@@ -133,78 +128,20 @@ export class WebUiDialog extends LitElement {
 
     if (props.has('open')) {
       if (this._userOpenChange.consume()) this.emitOpenChange()
-      this._presence.sync(this.open)
-      if (this.open) {
-        // presence.sync 内的 showModal() 把 dialog 提升进 top layer。双击手势本身
-        // 留下的活选区会被浏览器拿去和提升后的新布局重新解析，结果选区落到刚挂载的
-        // dialog 正文上。脆弱的是「手势来源的活选区」，不是 dblclick 的判定窗口：把
-        // 打开推迟 250ms（早过双击判定）仍然复现。选区由浏览器在 showModal() 调用
-        // 内部生成：脚本没有任何 Selection API 调用，在 dblclick 上 preventDefault
-        // 也拦不住。
-        //
-        // 实测（Chromium）showModal() 不会动打开前已经存在的选区，所以这一次清理
-        // 同时也覆盖「先选中页面文本、再打开」的情况——modal 打开后被选中的内容挡在
-        // backdrop 后面本来也已不可用。这里只清文档选区，不动 user-select，overlay 内正文
-        // 仍可正常拖选。
-        window.getSelection()?.removeAllRanges()
-      }
-      // 原生 dialog 登记为开启态 overlay：挂在它上面的 portal panel 成为本层后代，
-      // Escape 仲裁据此判出最内层（issue #120 Block 1）。
-      const dialog = this.dialog
-      if (dialog) {
-        if (this.open) {
-          // 同一 panel 重新 claim = 新的一次开启：旧会话（含其子层）整体作废。
-          this._handle?.release()
-          this._handle = this._overlay.claim(dialog, { ancestryFrom: this })
-        } else {
-          this._handle?.release()
-          this._handle = null
-        }
-      }
+      this._modal.syncOpen(this.open)
     }
-    if (props.has('open') || props.has('noScrollLock')) this._syncScrollLock()
-    this._syncOverlayInert()
+    if (props.has('open') || props.has('noScrollLock')) this._modal.syncScrollLock()
+    this._modal.syncInert()
   }
 
   override connectedCallback() {
     super.connectedCallback()
-    // 重挂载对账：断连时 presence、滚动锁与登记都已被撤销，而 `open` 未变化时
-    // `updated()` 不会补跑任何 sync 分支。首次连接时 shadow 尚未渲染、`this.dialog`
-    // 为 null，三种情况都直接跳过；打开态的首次进入仍由 updated() 的
-    // `props.has('open')` 分支处理。
-    this._presence.reconcile()
-    this._syncScrollLock()
-    this._reclaimIfOpen()
+    this._modal.connect()
   }
 
   override disconnectedCallback() {
     super.disconnectedCallback()
-    this._presence.dispose()
-    this._scrollLock.release()
-    // 断连即撤销登记：层不留在全局注册表里，重连后由 _reclaimIfOpen 显式重新声明。
-    this._handle?.release()
-    this._handle = null
-  }
-
-  /*
-   * 「重挂载恢复」的调用方一半：模块刻意不观察 DOM 连接状态，所以断连撤销登记之后，
-   * 重连时仍有开启态就必须由组件重新声明。
-   */
-  private _reclaimIfOpen() {
-    if (!this.open || this._handle) return
-    const dialog = this.dialog
-    if (!dialog) return
-    this._handle = this._overlay.claim(dialog, { ancestryFrom: this })
-    this._syncOverlayInert()
-  }
-
-  /*
-   * `no-escape-close` 时 dialog 仍是候选（Escape 被吞掉、原生 cancel 被压掉），只是
-   * 不走关闭入口：若改成跳过候选，事件会落到下层 overlay，把外层一起关掉。该属性可在开启
-   * 期间改写，所以每次渲染后读它，而不是在 claim 时固定。
-   */
-  private _syncOverlayInert() {
-    this._handle?.setInert(this.noEscapeClose)
+    this._modal.disconnect()
   }
 
   showModal() {
@@ -241,13 +178,7 @@ export class WebUiDialog extends LitElement {
   }
 
   private handleKeydown(e: KeyboardEvent) {
-    if (e.key !== 'Tab') return
-    // 嵌套 drawer 的 Tab 沿 slot 宿主链冒泡到这里；边界回卷由最内层负责。
-    const path = e.composedPath()
-    const ownIndex = path.indexOf(e.currentTarget as Node)
-    if (ownIndex > 0 && path.slice(0, ownIndex).some(node => node instanceof HTMLDialogElement)) return
-    const dialog = this.dialog
-    if (dialog) trapTabKey(e, dialog)
+    trapNestedDialogTabKey(e, this.dialog)
   }
 
   /** 用户发起的关闭入口（Escape、backdrop 点击、关闭 button）共用一条路径。 */
@@ -266,36 +197,22 @@ export class WebUiDialog extends LitElement {
   }
 
   private _onTransitionEnd = (event: TransitionEvent) => {
-    this._presence.handleTransitionEnd(event)
+    this._modal.handleTransitionEnd(event)
   }
 
   private _onNativeClose = () => {
-    // 关闭态下的 close 事件只可能是我们自己 finishClosing 排队的异步事件（或冗余的
-    // 外部关闭）：交给 presence 消费 self-close 标志，避免标志泄漏到下一次真实关闭。
-    if (!this.open) {
-      this._presence.handleNativeClose()
-      return
-    }
-
-    // 我们自己 dialog.close() 排队的 close 事件是异步任务：正常时序在本关闭会话内
-    // 到达，快速「关闭→重开」时它在重新打开之后才到达（过期事件）。两种情况都已
-    // 完成清理，由 presence 消费并返回 true，不能当成外部关闭把刚重开的 dialog 关掉。
-    if (this._presence.handleNativeClose()) return
+    if (this._modal.handleNativeClose()) return
 
     // controlled 下原生关闭（如表单 method="dialog"）视为未经 Consumer 批准的状态丢失：
     // 恢复受控状态并派发关闭请求，由 Consumer 决定是否关闭。
     if (this.controlled) {
-      this._presence.sync(true)
+      this._modal.syncPresence(true)
       this.emitOpenChange(false)
       return
     }
 
     this._userOpenChange.mark()
     this.open = false
-  }
-
-  private _syncScrollLock(isOpen = this.open) {
-    this._scrollLock.sync(isOpen && !this.noScrollLock)
   }
 
   /**

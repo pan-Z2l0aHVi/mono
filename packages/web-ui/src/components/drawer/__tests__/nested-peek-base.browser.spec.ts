@@ -2,11 +2,11 @@ import '..'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { NESTED_PEEK_BASE_FALLBACK, PEEK_BASE_VARIABLE } from '@/shared/overlay/nested-drawer-layers'
 import { renderStepUntil, waitForAnimationsToFinish } from '@/shared/test-utils'
 import { setViewport } from '@/shared/test-utils/viewport'
 
 import type { WebUiDrawer } from '..'
+import { NESTED_PEEK_BASE_FALLBACK, PEEK_BASE_VARIABLE } from '../nested-drawer-layers'
 
 /*
  * 嵌套层叠的对数基准（浏览器）。

@@ -201,7 +201,7 @@ async function waitForBaseSize(el: WebUiDrawer, placement: Placement): Promise<v
 /*
  * 下层 motion 层的露边偏移期望值：`peekBase`（CSS 注册的 `--wui-drawer-nested-peek-base`，
  * JS 常量钉进 initialValue）× `Math.log(depth + 1)`——公式镜像
- * shared/overlay/nested-drawer-layers.ts 的 `readPeekBase(dialog) * Math.log(depth + 1)`；
+ * components/drawer/nested-drawer-layers.ts 的 `readPeekBase(dialog) * Math.log(depth + 1)`；
  * 本文件的下层恒为第 1 层，故 ln(2)。改公式/换 retreat 曲线时这里同步。
  */
 function expectedNestedMotionLeft(el: WebUiDrawer): number {

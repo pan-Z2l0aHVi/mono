@@ -94,6 +94,26 @@ export function trapTabKey(event: KeyboardEvent, root: HTMLElement): void {
   tabbables[next]?.focus()
 }
 
+/**
+ * 判定事件是否来自当前 dialog 内部嵌套的更内层 `<dialog>`。
+ * 嵌套子层经 slot 投影在宿主 shadow 内时，其 composed 冒泡路径会再次经过外层 dialog；
+ * 若路径在本层 `currentTarget` 之前已存在其他 `<dialog>`，边界处理应交由最内层负责。
+ */
+export function isNestedDialogEvent(event: Event): boolean {
+  const path = event.composedPath()
+  const ownDialogIndex = path.indexOf(event.currentTarget as Node)
+  return ownDialogIndex > 0 && path.slice(0, ownDialogIndex).some(node => node instanceof HTMLDialogElement)
+}
+
+/**
+ * 嵌套原生 `<dialog>` 场景的 Tab 焦点回卷入口：忽略已处理或来自更内层 `<dialog>` 的 Tab 事件，
+ * 仅对最内层自身执行 `trapTabKey`。
+ */
+export function trapNestedDialogTabKey(event: KeyboardEvent, dialog: HTMLDialogElement | null): void {
+  if (event.key !== 'Tab' || event.defaultPrevented || isNestedDialogEvent(event)) return
+  if (dialog) trapTabKey(event, dialog)
+}
+
 /** 找到 trigger 内真正接收焦点的元素；trigger 本身可聚焦时就是它。 */
 export function findFocusTarget(trigger: Element): HTMLElement | null {
   if (trigger instanceof HTMLElement && isTabbable(trigger)) return trigger
