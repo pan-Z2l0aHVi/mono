@@ -19,8 +19,7 @@ export const CODEX_CONFIG_ENV = Object.freeze([
   'CODEX_REVIEW_API_KEY',
   'CODEX_RESPONSES_ENDPOINT',
   'CODEX_REVIEW_MODEL',
-  'CODEX_REVIEW_EFFORT',
-  'CODEX_VERSION'
+  'CODEX_REVIEW_EFFORT'
 ])
 
 // `staged-clean` 由 `check-code` 的 `vp check` 覆盖，不在 required job 里重复执行。

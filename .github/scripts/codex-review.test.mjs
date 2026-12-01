@@ -799,8 +799,8 @@ for (const [label, value] of [
   assert.equal(complete.present, true)
   assert.deepEqual(complete.missing, [])
   assert.equal(complete.config.key_present, true)
-  const incomplete = inspectConfig({ ...configuredEnv, CODEX_REVIEW_MODEL: '', CODEX_VERSION: ' ' })
-  assert.deepEqual(incomplete.missing, ['CODEX_REVIEW_MODEL', 'CODEX_VERSION'])
+  const incomplete = inspectConfig({ ...configuredEnv, CODEX_REVIEW_MODEL: '', CODEX_REVIEW_EFFORT: ' ' })
+  assert.deepEqual(incomplete.missing, ['CODEX_REVIEW_MODEL', 'CODEX_REVIEW_EFFORT'])
   assert.equal(
     inspectConfig({ ...configuredEnv, CODEX_REVIEW_MODEL: 'other-model' }).config.fingerprint ===
       complete.config.fingerprint,
@@ -2612,7 +2612,6 @@ exit 2
     CODEX_RESPONSES_ENDPOINT: 'e',
     CODEX_REVIEW_MODEL: 'm',
     CODEX_REVIEW_EFFORT: 'high',
-    CODEX_VERSION: 'v',
     CODEX_REVIEW_API_KEY: 'k'
   }
   const { config } = inspectConfig(env)
