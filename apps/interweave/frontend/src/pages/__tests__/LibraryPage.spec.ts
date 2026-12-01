@@ -236,6 +236,7 @@ function createRuntime(overrides: RuntimeOverrides = {}): LibraryRuntime {
       onPreviewRevoked: () => () => {},
       onResourceBatchProgress: () => () => {},
       onSyncBatchApplied: () => () => {},
+      onLibraryChanged: () => () => {},
       onSyncFolderChanged: () => () => {},
       ...overrides.events
     },

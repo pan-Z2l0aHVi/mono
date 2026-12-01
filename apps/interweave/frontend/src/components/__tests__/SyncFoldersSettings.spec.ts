@@ -45,6 +45,7 @@ function makeRuntime(
       onPreviewRevoked: () => () => {},
       onResourceBatchProgress: () => () => {},
       onSyncBatchApplied: () => () => {},
+      onLibraryChanged: () => () => {},
       onSyncFolderChanged: () => () => {}
     },
     sync: {
