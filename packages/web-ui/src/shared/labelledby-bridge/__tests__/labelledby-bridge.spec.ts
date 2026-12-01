@@ -1,0 +1,173 @@
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+
+import { defineLabelledbyBridge } from '../index'
+
+describe('defineLabelledbyBridge', () => {
+  const cleanups: Array<() => void> = []
+
+  afterEach(() => {
+    while (cleanups.length > 0) cleanups.pop()?.()
+  })
+
+  it('解析多 ID 引用文本并在引用节点文本变化与延迟插入时通知更新', async () => {
+    const first = document.createElement('span')
+    first.id = 'bridge-first'
+    first.textContent = '总计'
+    document.body.append(first)
+
+    const host = document.createElement('div')
+    document.body.append(host)
+
+    let idRefs = 'bridge-first bridge-late'
+    const onChange = vi.fn<() => void>()
+    const bridge = defineLabelledbyBridge().make({
+      host,
+      getIdRefs: () => idRefs,
+      onChange
+    })
+    cleanups.push(() => {
+      bridge.disconnect()
+      host.remove()
+      first.remove()
+    })
+
+    bridge.sync()
+    expect(bridge.getText()).toBe('总计')
+    expect(bridge.getTargets()).toEqual([first])
+
+    const late = document.createElement('span')
+    late.id = 'bridge-late'
+    late.textContent = '件数'
+    document.body.append(late)
+    cleanups.push(() => late.remove())
+
+    await vi.waitFor(() => expect(onChange).toHaveBeenCalledTimes(1))
+    bridge.sync()
+    expect(bridge.getText()).toBe('总计 件数')
+    expect(bridge.getTargets()).toEqual([first, late])
+
+    late.textContent = '箱数'
+    await vi.waitFor(() => expect(onChange).toHaveBeenCalledTimes(2))
+    bridge.sync()
+    expect(bridge.getText()).toBe('总计 箱数')
+
+    idRefs = ''
+    bridge.sync()
+    expect(bridge.getText()).toBe('')
+    expect(bridge.getTargets()).toEqual([])
+  })
+
+  it('对直接引用的 input 优先使用关联 label，无 label 时回退到 input.value 并跟随输入变化', async () => {
+    const input = document.createElement('input')
+    input.id = 'bridge-input'
+    input.value = '初始值'
+    const host = document.createElement('div')
+    document.body.append(input, host)
+
+    const onChange = vi.fn<() => void>()
+    const bridge = defineLabelledbyBridge().make({
+      host,
+      getIdRefs: () => input.id,
+      onChange
+    })
+    cleanups.push(() => {
+      bridge.disconnect()
+      host.remove()
+      input.remove()
+    })
+
+    bridge.sync()
+    expect(bridge.getText()).toBe('初始值')
+
+    input.value = '更新值'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    expect(onChange).toHaveBeenCalledTimes(1)
+    bridge.sync()
+    expect(bridge.getText()).toBe('更新值')
+
+    const label = document.createElement('label')
+    label.htmlFor = input.id
+    label.textContent = '自定义名称'
+    document.body.append(label)
+    cleanups.push(() => label.remove())
+
+    await vi.waitFor(() => expect(onChange).toHaveBeenCalledTimes(2))
+    bridge.sync()
+    expect(bridge.getText()).toBe('自定义名称')
+  })
+
+  it('在运行时支持 ariaLabelledByElements 时走原生快速路径，不支持时返回 false', () => {
+    const label = document.createElement('span')
+    label.id = 'bridge-native-label'
+    label.textContent = '原生标签'
+    const host = document.createElement('div')
+    const target = document.createElement('input')
+    document.body.append(label, host, target)
+
+    let idRefs: string | undefined = label.id
+    const bridge = defineLabelledbyBridge().make({
+      host,
+      getIdRefs: () => idRefs,
+      onChange: () => {}
+    })
+    cleanups.push(() => {
+      bridge.disconnect()
+      host.remove()
+      label.remove()
+      target.remove()
+    })
+
+    // jsdom 默认不支持 ariaLabelledByElements
+    expect(bridge.supportsNativeElements()).toBe(false)
+    expect(bridge.syncTarget(target)).toBe(false)
+
+    // 模拟支持 ariaLabelledByElements 的浏览器运行时
+    const assigned = new WeakMap<Element, Element[] | null>()
+    Object.defineProperty(Element.prototype, 'ariaLabelledByElements', {
+      configurable: true,
+      get() {
+        return assigned.get(this as Element) ?? null
+      },
+      set(value: Element[] | null) {
+        assigned.set(this as Element, value)
+      }
+    })
+    cleanups.push(() => {
+      Reflect.deleteProperty(Element.prototype, 'ariaLabelledByElements')
+    })
+
+    expect(bridge.supportsNativeElements()).toBe(true)
+    expect(bridge.syncTarget(target)).toBe(true)
+    expect(target.ariaLabelledByElements).toEqual([label])
+
+    idRefs = undefined
+    expect(bridge.syncTarget(target)).toBe(true)
+    expect(target.ariaLabelledByElements).toBeNull()
+  })
+
+  it('disconnect 后不再响应外部节点变更', async () => {
+    const label = document.createElement('span')
+    label.id = 'bridge-disconnect-label'
+    label.textContent = '初始'
+    const host = document.createElement('div')
+    document.body.append(label, host)
+
+    const onChange = vi.fn<() => void>()
+    const bridge = defineLabelledbyBridge().make({
+      host,
+      getIdRefs: () => label.id,
+      onChange
+    })
+    cleanups.push(() => {
+      host.remove()
+      label.remove()
+    })
+
+    bridge.sync()
+    bridge.disconnect()
+
+    label.textContent = '变更后'
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(onChange).not.toHaveBeenCalled()
+  })
+})
