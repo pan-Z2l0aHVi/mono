@@ -658,7 +658,7 @@ dialog.is-dragging .wui-drawer-drag-zone {
  * 桌面基准的四层总宽 43.2·ln4 = 59.89px 也放得下（总宽 74.86px 才会溢出）。
  * 保留窄屏档是为了不改变既定比例关系，同时给窄屏留出更宽的 drawer 可视区。
  *
- * 断点字面量与 shared/overlay/nested-drawer-layers.ts 的 matchMedia 查询各有一份：
+ * 断点字面量与 components/drawer/nested-drawer-layers.ts 的 matchMedia 查询各有一份：
  * 跨断点时 JS 侧靠它重算已打开的堆叠，两处必须同步（见该文件的同名常量）。
  *
  * 消费方在页面里给宿主写的值仍然优先——外层树的声明压过 shadow 内的 :host 规则。

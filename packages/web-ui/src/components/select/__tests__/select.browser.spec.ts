@@ -349,6 +349,59 @@ describe('WebUiSelect 组件（浏览器）', () => {
     expect(form.checkValidity()).toBe(true)
   })
 
+  it('打开中所在 fieldset 禁用时关闭 select 并释放 scroll lock', async () => {
+    const fieldset = document.createElement('fieldset')
+    const select = document.createElement('web-ui-select')
+    select.innerHTML = '<web-ui-option value="apple" label="Apple"></web-ui-option>'
+    fieldset.append(select)
+    document.body.append(fieldset)
+    await select.updateComplete
+
+    const combobox = select.shadowRoot!.querySelector<HTMLElement>('[role="combobox"]')!
+    combobox.click()
+    await select.updateComplete
+    expect(select.open).toBe(true)
+
+    fieldset.disabled = true
+    await select.updateComplete
+
+    expect(select.open).toBe(false)
+    expect(combobox.getAttribute('aria-expanded')).toBe('false')
+    expect(combobox.getAttribute('aria-activedescendant')).toBeFalsy()
+    expect(document.documentElement.style.overflow).toBe('')
+  })
+
+  it('Portal open 时 fieldset 禁用会关闭、restore 内容并释放 scroll lock', async () => {
+    const fieldset = document.createElement('fieldset')
+    const theme = document.createElement('web-ui-theme')
+    theme.setAttribute('appearance', 'light')
+    const select = document.createElement('web-ui-select')
+    select.portal = true
+    select.innerHTML = '<web-ui-option value="apple" label="Apple"></web-ui-option>'
+    fieldset.append(select)
+    theme.append(fieldset)
+    document.body.append(theme)
+    await theme.updateComplete
+    await select.updateComplete
+
+    const getThemePortalPanel = () =>
+      theme.getOverlayRoot()?.firstElementChild?.shadowRoot?.querySelector('[role="listbox"]') ?? null
+
+    const combobox = select.shadowRoot!.querySelector<HTMLElement>('[role="combobox"]')!
+    combobox.click()
+    await pollUntil(() => Boolean(getThemePortalPanel()), 'portal 面板没有挂载到 theme 的 overlay root')
+    expect(select.open).toBe(true)
+
+    fieldset.disabled = true
+    await select.updateComplete
+    await pollUntil(() => !getThemePortalPanel() && !select.open, 'Expected disabled select to close and dispose')
+
+    expect(combobox.getAttribute('aria-expanded')).toBe('false')
+    expect(combobox.getAttribute('aria-activedescendant')).toBeFalsy()
+    expect(document.documentElement.style.overflow).toBe('')
+    expect(select.querySelector('web-ui-option')).not.toBeNull()
+  })
+
   it('内容清空时立即隐藏 panel，不播空盒退场过渡', async () => {
     const select = document.createElement('web-ui-select')
     select.innerHTML = '<web-ui-option value="a" label="A"></web-ui-option>'

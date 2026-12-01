@@ -8,18 +8,16 @@ import modalSurface from '@/assets/modal-surface.css?inline'
 import scrollbarStyle from '@/assets/scrollbar.css?inline'
 import glass from '@/classes/glass.css?inline'
 import { oouiClose } from '@/icons'
-import { ElementHeightController } from '@/shared/element-height'
 import { UserChangeController } from '@/shared/events/user-change'
-import { trapTabKey } from '@/shared/focus/tabbable'
+import { isNestedDialogEvent, trapNestedDialogTabKey } from '@/shared/focus/tabbable'
 import { resolveBuiltinLabel } from '@/shared/locale/builtin-labels'
 import { normalizeLiteral } from '@/shared/normalize'
 import { dispatchOpenChangeEvent } from '@/shared/open-state'
-import { defineNativeDialogPresence } from '@/shared/overlay/native-dialog-presence'
-import { defineNestedDrawerLayers } from '@/shared/overlay/nested-drawer-layers'
-import { defineOpenOverlay, type OpenOverlayHandle } from '@/shared/overlay/open-overlay'
-import { defineScrollLockLease } from '@/shared/scroll-lock/scroll-lock'
+import { defineModalDialog } from '@/shared/overlay/modal-dialog'
 
 import { defineDrawerDragController, getPlacementCloseSign, getPlacementDragAxis } from './drag-controller'
+import { ElementHeightController } from './element-height'
+import { defineNestedDrawerLayers } from './nested-drawer-layers'
 import { definePageShift } from './page-shift'
 import style from './style.css?inline'
 
@@ -256,13 +254,6 @@ export class WebUiDrawer extends LitElement {
       height > 0 ? `calc(${height}px + var(--wui-drawer-drag-zone-inset, var(--wui-space-1, 4px)))` : '0px'
     )
   }
-  private readonly _scrollLock = defineScrollLockLease().make()
-  private readonly _presence = defineNativeDialogPresence().make({
-    getDialog: () => this.dialog,
-    getTransitionTarget: () => this.motionLayer,
-    isConnected: () => this.isConnected,
-    isOpen: () => this.open
-  })
   // nested 层序：打开后纳入全局栈，上层打开/关闭时本层缩放平移（full 态保持 full 并随深度退缩）。
   private readonly _nestedLayers = defineNestedDrawerLayers().make({
     getDialog: () => this.dialog,
@@ -280,19 +271,20 @@ export class WebUiDrawer extends LitElement {
     getSign: () => -getPlacementCloseSign(this._placement)
   })
   /*
-   * 开启态 overlay（issue #120 Block 1）。drawer 把自己的原生 <dialog> 登记为 panel，使挂在
-   * dialog 上的 portal panel（select / dropdown / tooltip）在逻辑组合树上成为它的后代，
-   * 仲裁者据此选出最内层。
-   *
+   * 模态对话框编排层（presence + open-overlay 仲裁 + scroll-lock + 活选区清理）。
    * 拖拽进行中不响应 Escape，但**仍是候选**：仲裁者照旧吞掉按键并压掉原生 cancel，
    * 只是不走关闭入口。关闭入口只有这一个执行者。
    */
-  private readonly _overlay = defineOpenOverlay().make({
-    requestClose: () => this._closeFromUser(),
-    isConnected: () => this.isConnected
+  private readonly _modal = defineModalDialog().make({
+    host: this,
+    getDialog: () => this.dialog,
+    getTransitionTarget: () => this.motionLayer,
+    isConnected: () => this.isConnected,
+    isOpen: () => this.open,
+    isNoScrollLock: () => this.noScrollLock,
+    isInert: () => this._drag.isDragging(),
+    requestClose: () => this._closeFromUser()
   })
-  /** 当前开启会话的 handle；未开启时为 null。 */
-  private _handle: OpenOverlayHandle | null = null
 
   private readonly _drag = defineDrawerDragController().make({
     getHost: () => this,
@@ -304,7 +296,7 @@ export class WebUiDrawer extends LitElement {
     isFullable: () => this.fullable,
     isControlled: () => this.controlled,
     onDragStateChange: dragging => {
-      this._handle?.setInert(dragging)
+      this._modal.setInert(dragging)
     },
     onRequestClose: () => {
       this._closeFromUser()
@@ -330,21 +322,15 @@ export class WebUiDrawer extends LitElement {
   override connectedCallback() {
     super.connectedCallback()
     this._resyncSlotPresence()
-    // 重挂载对账：断连时 presence、滚动锁、nested 层序与登记都已被撤销，而
-    // `open` 未变化时 `updated()` 不会补跑任何 sync 分支。首次连接时 shadow 尚未
-    // 渲染、`this.dialog` 为 null，三种情况都直接跳过；打开态的首次进入仍由
-    // updated() 的 `props.has('open')` 分支处理。
-    this._presence.reconcile()
+    this._modal.connect()
     if (this.open) {
-      // presence.reconcile 已让打开态的 dialog 同步回到 top layer（此刻 dialog.open
-      // 为真），层序 depth 可正确计数，与 updated() 的 register 时机一致。
+      // modal.connect 内的 presence.reconcile 已让打开态的 dialog 同步回到 top layer
+      // （此刻 dialog.open 为真），层序 depth 可正确计数，与 updated() 的 register 时机一致。
       this._nestedLayers.register()
       // 重挂载前已让开过的页面停在位移位：push 的动画起点取当前计算值，与终点相同
       // 时不起动画，页面不会被再推一次、也不会先弹回原位再推出去。
       this._pageShift.push()
     }
-    this._syncScrollLock()
-    this._reclaimIfOpen()
   }
 
   override firstUpdated() {
@@ -355,22 +341,9 @@ export class WebUiDrawer extends LitElement {
     super.disconnectedCallback()
     this._nestedLayers.dispose()
     this._pageShift.dispose()
-    this._presence.dispose()
-    this._scrollLock.release()
-    // 断连即撤销登记，重连后由 _reclaimIfOpen 显式重新声明。
-    this._handle?.release()
-    this._handle = null
+    this._modal.disconnect()
     // shadow 跨断连保留：destroy 内部清理定时器/手势后重置，但需保留 is-full 类待重挂载恢复。
     this._drag.destroy()
-  }
-
-  /** 「重挂载恢复」的调用方一半：模块刻意不观察 DOM 连接状态。 */
-  private _reclaimIfOpen() {
-    if (!this.open || this._handle) return
-    const dialog = this.dialog
-    if (!dialog) return
-    this._handle = this._overlay.claim(dialog, { ancestryFrom: this })
-    this._handle.setInert(this._drag.isDragging())
   }
 
   /**
@@ -436,40 +409,17 @@ export class WebUiDrawer extends LitElement {
     if (props.has('open')) {
       this._drag.syncControlledOpen(this.open)
       if (this._userOpenChange.consume()) this.emitOpenChange()
-      this._presence.sync(this.open)
+      this._modal.syncOpen(this.open)
       if (this.open) {
-        // presence.sync 内的 showModal() 把 dialog 提升进 top layer。双击手势本身
-        // 留下的活选区会被浏览器拿去和提升后的新布局重新解析，结果选区落到刚挂载的
-        // drawer 正文上。脆弱的是「手势来源的活选区」，不是 dblclick 的判定窗口：把
-        // 打开推迟 250ms（早过双击判定）仍然复现。选区由浏览器在 showModal() 调用
-        // 内部生成：脚本没有任何 Selection API 调用，在 dblclick 上 preventDefault
-        // 也拦不住。
-        //
-        // 实测（Chromium）showModal() 不会动打开前已经存在的选区，所以这一次清理
-        // 同时也覆盖「先选中页面文本、再打开」的情况——modal 打开后被选中的内容挡在
-        // backdrop 后面本来也已不可用。这里只清文档选区，不动 user-select，drawer 内正文
-        // 仍可正常拖选；拖拽 handle 与 toggle 时序不受影响。
-        window.getSelection()?.removeAllRanges()
-        // presence.sync 已同步发起 showModal：此刻 dialog.open 为真，计数出正确
+        // modal.syncOpen 已同步发起 showModal：此刻 dialog.open 为真，计数出正确
         // 的层序 depth 并驱动下层缩放。直接同步 register，不等待 is-visible
         //（那要再等一帧，且打开过渡期间上层关系已应确立）。
         this._nestedLayers.register()
-        // 原生 dialog 登记为开启态 overlay：挂在它上面的 portal panel 在逻辑组合树上
-        // 成为本层后代，Escape 仲裁据此判出最内层（issue #120 Block 1）。
-        const dialog = this.dialog
-        if (dialog) {
-          // 同一 panel 重新 claim = 新的一次开启：旧会话（含其子层）整体作废。
-          this._handle?.release()
-          this._handle = this._overlay.claim(dialog, { ancestryFrom: this })
-          this._handle.setInert(this._drag.isDragging())
-        }
       } else {
         this._nestedLayers.unregister()
-        this._handle?.release()
-        this._handle = null
       }
     }
-    if (props.has('open') || props.has('noScrollLock')) this._syncScrollLock()
+    if (props.has('open') || props.has('noScrollLock')) this._modal.syncScrollLock()
     // pageShift 与 open 同一条同步：打开期间关掉该属性要立刻把已经让开的页面收回来，
     // 只盯 open 会留下一层没人负责的位移。
     if (props.has('open') || props.has('pageShift')) this._syncPageShift()
@@ -497,7 +447,7 @@ export class WebUiDrawer extends LitElement {
     // 只处理本层内容的事件：presence 与收尾都只认动画层的过渡，
     // 后代一条 transform 过渡结束不能提前终结本层收尾（与 presence 内部守卫同规则）。
     if (e.target !== this.motionLayer) return
-    this._presence.handleTransitionEnd(e)
+    this._modal.handleTransitionEnd(e)
 
     // 收尾过渡结束：::backdrop 的 opacity 过渡 target 也是 dialog（带 pseudoElement），
     // 因此再按 propertyName 只认 transform。
@@ -510,17 +460,9 @@ export class WebUiDrawer extends LitElement {
     }
   }
 
-  private _isNestedDialogEvent(e: KeyboardEvent): boolean {
-    const path = e.composedPath()
-    const ownDialogIndex = path.indexOf(e.currentTarget as Node)
-    return ownDialogIndex > 0 && path.slice(0, ownDialogIndex).some(node => node instanceof HTMLDialogElement)
-  }
-
   private handleKeydown(e: KeyboardEvent) {
     if (e.key === 'Tab') {
-      if (e.defaultPrevented || this._isNestedDialogEvent(e)) return
-      const dialog = this.dialog
-      if (dialog) trapTabKey(e, dialog)
+      trapNestedDialogTabKey(e, this.dialog)
       return
     }
     if (e.key !== 'Escape') return
@@ -541,7 +483,7 @@ export class WebUiDrawer extends LitElement {
      * keydown composed 冒泡路径会再次经过本层 dialog（事件路径含 slot 宿主链）。
      * 若事件传播路径在本层 dialog 之前已存在其他 <dialog>，说明该事件来自子层，本层忽略。
      */
-    if (this._isNestedDialogEvent(e)) return
+    if (isNestedDialogEvent(e)) return
     // 拖拽进行中忽略 ESC，避免手势与关闭管线竞争。
     if (this._drag.isDragging()) {
       e.preventDefault()
@@ -589,22 +531,10 @@ export class WebUiDrawer extends LitElement {
   }
 
   private handleNativeClose() {
-    // 关闭态下的 close 事件只可能是我们自己 finishClosing 排队的异步事件（或冗余的
-    // 外部关闭）：交给 presence 消费 self-close 标志，避免标志泄漏到下一次真实关闭。
-    if (!this.open) {
-      // close 穿越路径的兜底摘类钩子（方案 §3.7 #7）：fallback-timer 与 reduce 路径
-      // 可能没有 transform transitionend，close 事件是它们的唯一收尾点。
-      // 此刻 dialog.close() 已调用（UA display:none），摘类不可见。
-      this.dialog?.classList.remove('is-full')
-      this._presence.handleNativeClose()
-      return
-    }
-
-    // 我们自己 dialog.close() 排队的 close 事件是异步任务：正常时序在本关闭会话内
-    // 到达，快速「关闭→重开」时它在重新打开之后才到达（过期事件）。两种情况都已在
-    // finishClosing 完成全部清理，由 presence 消费并返回 true，不能当成外部关闭把
-    // 刚重开的 dialog 关掉——否则重开即被误关，表现为连续 toggle 丢失过渡动画。
-    if (this._presence.handleNativeClose()) return
+    // close 穿越路径的兜底摘类钩子（方案 §3.7 #7）：fallback-timer 与 reduce 路径
+    // 可能没有 transform transitionend，close 事件是它们的唯一收尾点。
+    if (!this.open) this.dialog?.classList.remove('is-full')
+    if (this._modal.handleNativeClose()) return
 
     // 悬停等待期间的原生关闭（如表单 method="dialog"）：视为回写窗口内的重复
     // 关闭意图，取消等待不补发请求；已原生关闭的 dialog 不再被超时弹回拉起。
@@ -614,7 +544,7 @@ export class WebUiDrawer extends LitElement {
 
     // 原生关闭可绕过 cancel；controlled 时恢复受控状态，由 Consumer 决定是否关闭。
     if (this.controlled) {
-      this._presence.sync(true)
+      this._modal.syncPresence(true)
       this.emitOpenChange(false)
       return
     }
@@ -659,10 +589,6 @@ export class WebUiDrawer extends LitElement {
 
   private emitOpenChange(open = this.open) {
     dispatchOpenChangeEvent(this, open)
-  }
-
-  private _syncScrollLock(isOpen = this.open) {
-    this._scrollLock.sync(isOpen && !this.noScrollLock)
   }
 
   /*

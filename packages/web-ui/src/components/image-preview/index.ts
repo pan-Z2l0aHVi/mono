@@ -10,11 +10,9 @@ import modalSurface from '@/assets/modal-surface.css?inline'
 import glass from '@/classes/glass.css?inline'
 import { lucideChevronLeft, lucideChevronRight, lucideMinus, lucidePlus, oouiClose, radixIconsReset } from '@/icons'
 import { resolveBuiltinLabelSet } from '@/shared/locale/builtin-labels'
-import { defineNativeDialogPresence } from '@/shared/overlay/native-dialog-presence'
-import { defineOpenOverlay, type OpenOverlayHandle } from '@/shared/overlay/open-overlay'
+import { defineModalDialog } from '@/shared/overlay/modal-dialog'
 import { getFallbackOverlayRoot } from '@/shared/overlay/overlay-root'
 import { findNearestTheme, findRootTheme } from '@/shared/overlay/theme-overlay-scope'
-import { defineScrollLockLease } from '@/shared/scroll-lock/scroll-lock'
 
 import { defineImagePreviewInteraction, MAX_SCALE, MIN_SCALE } from './interaction-controller'
 import style from './style.css?inline'
@@ -130,25 +128,17 @@ class WebUiImagePreview extends LitElement {
   /** 已加载完成的图片 src 集合；每张图首次 load/error 后淡入，切换回已加载图不再闪烁。 */
   private _loadedSources = new Set<string>()
 
-  private readonly _scrollLock = defineScrollLockLease().make()
   /*
-   * 开启态 overlay（issue #120 Block 1）。预览的 Escape 交给仲裁者：只走原生 <dialog> 的
-   * cancel 事件、自己不参与登记时，它既不是仲裁候选、又指望原生 cancel 兜底，而仲裁者一旦命中
-   * 别的层就会 preventDefault 压掉那个 cancel：与任何已登记的层同时打开时，一次 Escape
-   * 关掉的是下面那层，最上层的预览留在屏幕上。登记之后它与其它层同处一棵逻辑树。
-   *
-   * 没有惰性通道：预览没有 `no-escape-close` 这类策略，Escape 恒可关闭（与 `closable`
-   * 只管关闭 button 一样，不表达「能否关闭」）。
+   * 模态对话框编排层（presence + open-overlay 仲裁 + scroll-lock + 活选区清理）。
+   * 没有惰性通道：预览没有 `no-escape-close` 这类策略，Escape 恒可关闭。
    */
-  private readonly _overlay = defineOpenOverlay().make({
-    requestClose: () => this.close(),
-    isConnected: () => this.isConnected
-  })
-  private _handle: OpenOverlayHandle | null = null
-  private readonly _presence = defineNativeDialogPresence().make({
+  private readonly _modal = defineModalDialog().make({
+    host: this,
     getDialog: () => this.dialog,
     isConnected: () => this.isConnected,
-    isOpen: () => this._open
+    isOpen: () => this._open,
+    isNoScrollLock: () => this.noScrollLock,
+    requestClose: () => this.close()
   })
   private _dismissed = false
 
@@ -229,26 +219,8 @@ class WebUiImagePreview extends LitElement {
 
   override connectedCallback() {
     super.connectedCallback()
-    // 重挂载对账：断连时 presence 与滚动锁已被 dispose/release，而 `_open` 未变化时
-    // `updated()` 不会补跑任何 sync 分支。首次连接时 shadow 尚未渲染、`this.dialog`
-    // 为 null，reconcile 内部直接返回；打开态的首次进入仍由 updated() 的
-    // `props.has('_open')` 分支处理。
-    this._presence.reconcile()
-    this._syncScrollLock()
+    this._modal.connect()
     this._interaction.syncPinch()
-    this._reclaimIfOpen()
-  }
-
-  /*
-   * 「重挂载恢复」的调用方一半：模块刻意不观察 DOM 连接状态，所以断连撤销登记之后，
-   * 重连时仍有开启态就必须由组件重新声明。首次连接时 shadow 尚未渲染、`this.dialog`
-   * 为 null，直接跳过；打开态的首次进入仍由 updated() 的 `props.has('_open')` 分支处理。
-   */
-  private _reclaimIfOpen() {
-    if (!this._open || this._handle) return
-    const dialog = this.dialog
-    if (!dialog) return
-    this._handle = this._overlay.claim(dialog, { ancestryFrom: this })
   }
 
   protected override firstUpdated() {
@@ -260,56 +232,17 @@ class WebUiImagePreview extends LitElement {
     if (!this.isConnected) return
 
     if (props.has('_open')) {
-      this._presence.sync(this._open)
-      if (this._open) {
-        // presence.sync 内的 showModal() 把 dialog 提升进 top layer，和 dialog /
-        // drawer 走同一条路径。dialog / drawer 上实测到的机制是：双击手势留下的活选区
-        // 会被浏览器拿去和提升后的新布局重新解析，落进刚挂载的 panel 正文。脆弱的是
-        // 「手势来源的活选区」，不是 dblclick 的判定窗口（把打开推迟 250ms 仍复现）；
-        // 选区由浏览器在 showModal() 调用内部生成，脚本没有任何 Selection API 调用，
-        // 在 dblclick 上 preventDefault 也拦不住。
-        //
-        // 但**双击路径在本组件上不复现**：预览层自身是 user-select: none（见
-        // style.css），重解析拿不到可落的文本。实测 native showModal() 刚返回时
-        // 选区本就是 rangeCount === 0，既没有可见高亮，也没有残留的塌陷 range；
-        // 且这与触发目标本身无关——换成一块可选中文本 div 当触发目标，仍是 0。
-        //
-        // 真正让这一行有意义的是另一条事实：showModal() 不会动打开前就已存在的选区。
-        // 所以它清的是「先选中页面文本、再打开预览」这条路径，属防御性清理，同时让
-        // 三个组件的打开行为保持一致（dialog / drawer 上这行是真修复，本组件上是
-        // 兜底）。这里只清文档选区，不动 user-select。
-        window.getSelection()?.removeAllRanges()
-      }
-      // 原生 dialog 登记为开启态 overlay：Escape 仲裁据此判出最内层（issue #120 Block 1）。
-      const dialog = this.dialog
-      if (dialog) {
-        if (this._open) {
-          // 同一 panel 重新 claim = 新的一次开启：旧会话整体作废。
-          this._handle?.release()
-          this._handle = this._overlay.claim(dialog, { ancestryFrom: this })
-        } else {
-          this._handle?.release()
-          this._handle = null
-        }
-      }
+      this._modal.syncOpen(this._open)
       // 无原生 dialog 支持或 dialog 未能打开时不会收到 close 事件，这里补齐退场结算。
       if (!this._open && !this.dialog?.open) queueMicrotask(() => this._notifyDismissed())
     }
-    if (props.has('_open') || props.has('noScrollLock')) this._syncScrollLock()
+    if (props.has('_open') || props.has('noScrollLock')) this._modal.syncScrollLock()
   }
 
   override disconnectedCallback() {
     super.disconnectedCallback()
     this._interaction.destroy()
-    this._presence.dispose()
-    this._scrollLock.release()
-    // 断连即撤销登记：层不留在全局注册表里，重连后由 _reclaimIfOpen 显式重新声明。
-    this._handle?.release()
-    this._handle = null
-  }
-
-  private _syncScrollLock() {
-    this._scrollLock.sync(this._open && !this.noScrollLock)
+    this._modal.disconnect()
   }
 
   private _notifyDismissed() {
@@ -358,7 +291,7 @@ class WebUiImagePreview extends LitElement {
   }
 
   private _handleTransitionEnd = (event: TransitionEvent) => {
-    this._presence.handleTransitionEnd(event)
+    this._modal.handleTransitionEnd(event)
   }
 
   override render() {

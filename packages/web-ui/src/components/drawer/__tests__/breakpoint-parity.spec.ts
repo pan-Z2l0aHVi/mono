@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import { describe, expect, it } from 'vite-plus/test'
 
 const root = `${process.cwd()}/`
-const drawerTs = fs.readFileSync(`${root}src/shared/overlay/nested-drawer-layers.ts`, 'utf8')
+const drawerTs = fs.readFileSync(`${root}src/components/drawer/nested-drawer-layers.ts`, 'utf8')
 const drawerCss = fs.readFileSync(`${root}src/components/drawer/style.css`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
 
 describe('drawer 嵌套层断点', () => {
