@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/i18n"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/core"
@@ -103,9 +104,8 @@ func (s *SourceService) ProbeURLSourceOnOpen(ctx context.Context, sourceID strin
 // MarkSourceUnavailable 在用户取消「原文件已移动」路径更新时立即将该文件来源标记为失效。
 // 严格经 AvailabilityGate 写入并推送可用性翻转事件。
 func (s *SourceService) MarkSourceUnavailable(ctx context.Context, sourceID string) error {
-	if s.availabilityGate != nil {
-		return s.availabilityGate(ctx, sourceID, false)
+	if s.availabilityGate == nil {
+		return errors.New("availability gate is not configured")
 	}
-	_, err := s.core.ApplyFileAvailability(ctx, sourceID, false)
-	return err
+	return s.availabilityGate(ctx, sourceID, false)
 }

@@ -12,6 +12,7 @@ import (
 )
 
 const (
+	movedFileLayer1Timeout          = 500 * time.Millisecond
 	movedFileTargetedScanTimeout    = 2 * time.Second
 	movedFileTargetedMaxDepth       = 3
 	movedFileTargetedMaxVisitedDirs = 256
@@ -57,16 +58,18 @@ func (s *Library) FindMovedFileCandidate(ctx context.Context, sourceID string, r
 	oldClean := filepath.Clean(src.Location)
 	matches := make(map[string]struct{})
 
-	// 第 1 层：同目录重命名 / 已监听目录间移动（实时 Create 路径直接比对指纹）。
+	// 第 1 层：同目录重命名 / 已监听目录间移动（实时 Create 路径直接比对指纹，受显式小预算保护）。
+	l1Ctx, l1Cancel := context.WithTimeout(ctx, movedFileLayer1Timeout)
+	defer l1Cancel()
 	for _, rawPath := range recentCreates {
-		if ctx.Err() != nil {
-			return nil, false, ctx.Err()
+		if l1Ctx.Err() != nil {
+			break
 		}
 		candidatePath := filepath.Clean(rawPath)
 		if candidatePath == "" || candidatePath == oldClean {
 			continue
 		}
-		if matchesStoredFingerprint(ctx, candidatePath, fp) {
+		if matchesStoredFingerprint(l1Ctx, candidatePath, fp) {
 			matches[candidatePath] = struct{}{}
 		}
 	}
