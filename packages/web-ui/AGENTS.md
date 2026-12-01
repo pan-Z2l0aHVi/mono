@@ -11,7 +11,7 @@
 
 - [`src/components/theme/style.css`](./src/components/theme/style.css) 是 token 权威源；不把组件样式注入 `document.head`，不承担框架运行时 wrapper 或全局应用样式。
 - 组件内部滚动容器使用 `.wui-scroll` 契约（随组件样式 adopted 进 shadow，不进 `exports`，读 `--wui-scrollbar-handle`），本包不引入第三方 scrollbar 库。
-- 共享状态与行为使用 `defineXxx(...).make(...)` 的 `definePlugin` factory；受管子元素组合走 `GroupController`（禁用/展示态经 `@lit/context` 只下行广播，选中态由根直写上行）；带 portal 的 `select`/`autocomplete` option 走 [`src/shared/option-portal/`](./src/shared/option-portal/)。
+- 共享状态与行为使用 `defineXxx(...).make(...)` 的 `definePlugin` factory；受管子元素组合走 `GroupController`（禁用/展示态经 `@lit/context` 只下行广播，选中态由根直写上行）；带 portal 的 `select`/`autocomplete` option 走 [`src/shared/combobox-session/`](./src/shared/combobox-session/)。
 - combobox 开合骨架与游标状态机分离在内部层，语义差异经 hooks 注入，不把游标状态机抄回组件；触屏长按开 `context-menu` 后的 click 抑制由组件自己在宿主 capture 阶段吸收；theme 的 View Transition 引擎归 [`src/shared/theme/transition.ts`](./src/shared/theme/transition.ts)。
 - slot-trigger 组件（popover/dropdown/collapse）的 ARIA 状态（如 `aria-expanded`）回写到 trigger slot 首个 assigned element，不挂在包装结构上。
 - 框架动态绑定布尔属性走 camelCase Property；组件内不加 attribute 字符串解析兜底，保持原生 HTML 布尔存在语义。

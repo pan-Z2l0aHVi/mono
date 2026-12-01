@@ -3,17 +3,9 @@ import { definePlugin } from '@greypan/js-kit'
 import type { WebUiOption } from '@/components/option'
 import type { OverlayPortal } from '@/shared/overlay/portal'
 
-/**
- * select / autocomplete 共用的 portal option 域：宿主侧 option 注册表、
- * portal 内容同步（打开期迁移 + 真删除清理）与微任务调度。
- *
- * 交互语义与 Lit 响应式由各组件保留（同 anchored-panel 的边界约定）：
- * 组件通过 host 回调注入差异点（迁移节点来源、打开期即时同步等），
- * 并持有 _options 的注册表；游标状态在 combobox-navigation，组件只留 `@state`
- * 镜像供 aria 计算。
- */
+import type { OptionListenerHandlers } from './types'
 
-export interface OptionPortalHost {
+export interface OptionRegistryHost {
   /** 承载宿主级监听的元素（select / autocomplete 宿主自身）。 */
   readonly element: HTMLElement
   /** option id 前缀；宿主应保证跨实例唯一（如含实例序号），供 aria 引用与样式定位。 */
@@ -22,29 +14,19 @@ export interface OptionPortalHost {
   getPortalContent(): HTMLElement | undefined
   /** 打开判定：syncPortalContent 仅在打开期执行内容迁移。 */
   isOpen(): boolean
-  /**
-   * 打开期待迁移的节点来源。两组件粒度不同（select 迁裸 option，
-   * autocomplete 迁全部 childNodes），保持各自现状不在此统一。
-   */
+  /** 打开期待迁移的节点来源（select 迁裸 option，autocomplete 迁非保留 slot 的 childNodes）。 */
   getMigratableNodes(): Node[]
   /** 微任务回调中判断宿主是否已完成首次渲染（Lit hasUpdated）。 */
   hasUpdated(): boolean
   /** 微任务末的宿主刷新（requestUpdate）。 */
   requestUpdate(): void
-  /**
-   * 打开期即时同步钩子。select 在微任务内立即刷新 label 与激活态
-   * （portal 打开时 willUpdate 查不到 panel 外的新增项），autocomplete 无此需要。
-   */
+  /** 打开期即时同步钩子（select 用）。 */
   onImmediateSync?(): void
-  /**
-   * 组件侧的逐元素交互监听（click/pointerover/pointerdown/option-update）。
-   * shared 负责随 refresh 配对调用，语义由组件定义。
-   */
-  bindOption(option: WebUiOption): void
-  unbindOption(option: WebUiOption): void
+  /** 逐元素交互监听（click / pointerover / pointerdown / option-update）。 */
+  optionListeners: OptionListenerHandlers
 }
 
-export interface OptionPortalApi {
+export interface OptionRegistryApi {
   /** panel 优先查询，panel 无 option 或关闭时回退 light DOM。 */
   queryOptions(): WebUiOption[]
   /**
@@ -66,6 +48,8 @@ export interface OptionPortalApi {
   scheduleRefresh(): void
   /** 宿主级与逐元素 unregister 监听共用的处理器。 */
   handleOptionUnregister(event: Event): void
+  /** 批量解绑已注册 options 的四事件监听与 option-unregister。 */
+  unbindAll(options: readonly WebUiOption[]): void
   /** 宿主级监听配对（connectedCallback 调用，与 dispose 配对）。 */
   bindHost(): void
   /** 断连清理：解绑宿主监听并清空 pending 集合。 */
@@ -74,8 +58,11 @@ export interface OptionPortalApi {
 
 const OPTION_TAG = 'web-ui-option'
 
-export const defineOptionPortal = () =>
-  definePlugin<OptionPortalApi, OptionPortalHost>(host => {
+/**
+ * select / autocomplete 共用的 option 注册表、四事件监听配对、portal 内容同步与微任务调度。
+ */
+export const defineOptionRegistry = () =>
+  definePlugin<OptionRegistryApi, OptionRegistryHost>(host => {
     const pendingUnregistered = new Set<WebUiOption>()
     // 稳定 id：WeakMap 按 option 身份记忆分配结果，remove/reorder 后 id 不变；
     // aria-activedescendant / 外部样式都依赖 id 的时序稳定性。
@@ -83,12 +70,18 @@ export const defineOptionPortal = () =>
     let nextOptionId = 0
 
     const bindOption = (option: WebUiOption) => {
-      host.bindOption(option)
+      option.addEventListener('click', host.optionListeners.onClick)
+      option.addEventListener('pointerover', host.optionListeners.onPointerOver)
+      option.addEventListener('pointerdown', host.optionListeners.onPointerDown)
+      option.addEventListener('option-update', host.optionListeners.onUpdate)
       option.addEventListener('option-unregister', handleOptionUnregister)
     }
 
     const unbindOption = (option: WebUiOption) => {
-      host.unbindOption(option)
+      option.removeEventListener('click', host.optionListeners.onClick)
+      option.removeEventListener('pointerover', host.optionListeners.onPointerOver)
+      option.removeEventListener('pointerdown', host.optionListeners.onPointerDown)
+      option.removeEventListener('option-update', host.optionListeners.onUpdate)
       option.removeEventListener('option-unregister', handleOptionUnregister)
     }
 
@@ -105,7 +98,7 @@ export const defineOptionPortal = () =>
       api.scheduleRefresh()
     }
 
-    const api: OptionPortalApi = {
+    const api: OptionRegistryApi = {
       queryOptions() {
         const panel = host.getPortal()?.panel ?? host.getPortalContent()
         const panelOptions = panel ? [...panel.querySelectorAll<WebUiOption>(OPTION_TAG)] : []
@@ -180,6 +173,10 @@ export const defineOptionPortal = () =>
 
       handleOptionUnregister,
 
+      unbindAll(registeredOptions) {
+        registeredOptions.forEach(unbindOption)
+      },
+
       bindHost() {
         host.element.addEventListener('option-register', handleRegister)
         host.element.addEventListener('option-unregister', handleOptionUnregister)
@@ -194,5 +191,3 @@ export const defineOptionPortal = () =>
 
     return api
   })
-export * from './combobox-shell'
-export * from './combobox-navigation'

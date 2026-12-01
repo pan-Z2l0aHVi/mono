@@ -18,8 +18,8 @@ export function nextWrappingIndex(enabledCount: number, currentIdx: number, delt
 /**
  * combobox 键盘导航状态机（select / autocomplete）。
  *
- * 与 combobox-shell 的分层一致：成员管理轴留在 option-portal 与组件，这里只收口
- * **游标轴**——activeIndex 状态、环绕导航、Home/End 边界、键盘打开的初始锚点、
+ * 与 combobox-session 的分层一致：成员管理与开合会话在 session / option-registry，
+ * 这里只收口**游标轴**——activeIndex 状态、环绕导航、Home/End 边界、键盘打开的初始锚点、
  * 指针接管与 typeahead 缓冲。键位映射（keydown switch）留在组件：autocomplete 的
  * Enter 有 custom value / multiline 分支，吞进来会把组件语义拖进模块。
  * 组件保留 `@state` 镜像供 `aria-activedescendant` 计算，模块经 `onActiveChange`
