@@ -9,32 +9,16 @@ import overlayMotion from '@/assets/overlay-motion.css?inline'
 import scrollbarStyle from '@/assets/scrollbar.css?inline'
 import glass from '@/classes/glass.css?inline'
 import type { WebUiOption } from '@/components/option'
+import { type ComboboxSessionApi, defineComboboxSession } from '@/shared/combobox-session'
 import { type FieldVariant, normalizeFieldVariant, syncFieldVariantAttribute } from '@/shared/field-variant'
 import { FormAssociated, defineFormAssociation, FormAssociationController } from '@/shared/form-association'
 import { normalizeLiteral } from '@/shared/normalize'
-import { dispatchOpenChangeEvent } from '@/shared/open-state'
-import {
-  createComboboxNavigation,
-  createComboboxOpenController,
-  createOptionListenerBinding,
-  defineComboboxTrigger,
-  defineOptionPortal
-} from '@/shared/option-portal'
-import { defineAnchoredPanel } from '@/shared/overlay/anchored-panel'
-import { hasOverlayContent } from '@/shared/overlay/content-presence'
-import { defineOpenOverlay } from '@/shared/overlay/open-overlay'
 import { FLOATING_PLACEMENTS } from '@/shared/overlay/placement-props'
-import {
-  applyOverlayVariables,
-  defineOverlayPortal,
-  type OverlayContainer,
-  type OverlayPortal
-} from '@/shared/overlay/portal'
-import { defineTriggerController } from '@/shared/overlay/trigger-controller'
+import type { OverlayContainer } from '@/shared/overlay/portal'
 import { defineOverlayDelayProps } from '@/shared/overlay/trigger-delay-props'
 import { isTriggerNone, normalizeTriggerSet } from '@/shared/overlay/trigger-props'
-import { defineScrollLockLease } from '@/shared/scroll-lock/scroll-lock'
 
+import { defineComboboxTrigger } from './combobox-trigger'
 import style from './style.css?inline'
 
 const FILTER_MODES = ['none', 'prefix', 'contains'] as const
@@ -42,6 +26,14 @@ type FilterMode = (typeof FILTER_MODES)[number]
 
 /** 点击打开候选是默认手势；键入与方向键打开属于 combobox 的固有键盘行为。 */
 const DEFAULT_TRIGGERS = ['click'] as const
+
+const OVERLAY_VARIABLES = [
+  '--wui-overlay-min-width',
+  '--wui-autocomplete-max-width',
+  '--wui-autocomplete-max-height',
+  '--wui-menu-item-height',
+  '--wui-option-height'
+] as const
 
 // 自定义 trigger 与 select 同判据：必须留在宿主，不随 options 迁入 portal panel
 function isTriggerSlotNode(node: Node): node is Element {
@@ -199,7 +191,7 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
   }
 
   @state() private _isOpen = false
-  /** 游标状态机在 combobox-navigation；这里是供 `aria-activedescendant` 计算的 @state 镜像。 */
+  /** 游标状态机在 combobox-session/navigation；这里是供 `aria-activedescendant` 计算的 @state 镜像。 */
   @state() private _activeIndex = -1
   @state() private _focused = false
   @state() private _hasTriggerSlot = false
@@ -208,29 +200,8 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
   private readonly _idPrefix = `web-ui-autocomplete-${++WebUiAutocomplete._nextInstanceId}`
   private readonly _a11yOptionIds = new WeakMap<WebUiOption, string>()
   private _nextA11yOptionId = 0
-  private _options: WebUiOption[] = []
-  private _portal?: OverlayPortal
-  private _portalContent?: HTMLElement
   private _scrollInteractionElement?: HTMLElement
-  private readonly _scrollLock = defineScrollLockLease().make()
 
-  // option 注册表 / portal 同步 / 微任务调度收敛到 shared 模块（select 同款）
-  private readonly _optionPortal = defineOptionPortal().make({
-    element: this,
-    idPrefix: `${this._idPrefix}-option`,
-    getPortal: () => this._portal,
-    getPortalContent: () => this._portalContent,
-    isOpen: () => this.portal && this._isOpen,
-    // 默认 slot 内容随 panel 迁移；trigger 与已移除的 empty slot 留在宿主，不进 panel。
-    getMigratableNodes: () =>
-      Array.from(this.childNodes).filter(
-        node => !isTriggerSlotNode(node) && !isInputAdornmentSlotNode(node) && !isEmptySlotNode(node)
-      ),
-    hasUpdated: () => this.hasUpdated,
-    requestUpdate: () => this.requestUpdate(),
-    bindOption: option => this._bindOption(option),
-    unbindOption: option => this._unbindOption(option)
-  })
   /*
    * trigger 委托层：默认 trigger（shadow 内 web-ui-input）与 slot[name="trigger"] 自定义
    * trigger 对组件暴露同一形状，监听统一挂在 trigger 包装 div 上，两条路径不特判。
@@ -247,59 +218,116 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
     onFocusIn: event => this._onTriggerFocusIn(event),
     onFocusOut: event => this._onTriggerFocusOut(event)
   })
-  /*
-   * 开启态 overlay 承载「我开着吗」（issue #120 Block 1）：宿主级 keydown 在 portal 模式下
-   * 收不到 panel 内的 Escape，改由唯一仲裁者在 document 捕获阶段判定最内层。
-   * 宿主接口除 requestClose 外只再提供一个 isConnected（仅供惰性回收读取）：开启状态是
-   * 声明而非询问。
-   */
-  private readonly _overlay = defineOpenOverlay().make({
-    requestClose: () => this._triggerController.hide(),
-    isConnected: () => this.isConnected
-  })
-  private readonly _panel = defineAnchoredPanel().make({
+
+  private readonly _session: ComboboxSessionApi = defineComboboxSession().make({
+    element: this,
+    idPrefix: `${this._idPrefix}-option`,
     // 锚点取当前生效的 trigger host：默认 trigger 或自定义 trigger slot 内容
     getAnchor: () =>
       this._trigger.getTrigger() ?? this.shadowRoot?.querySelector<HTMLElement>('.autocomplete-trigger') ?? null,
     getLocalPanel: () => this.shadowRoot?.querySelector<HTMLElement>('.autocomplete-overlay') ?? null,
-    getPositioning: () => ({
-      placement: this.placement,
-      offset: 4,
-      minAnchorWidth: true,
-      strategy: this.portal ? 'fixed' : 'absolute'
-    }),
-    isPortal: () => this.portal,
-    createPortal: () => this._createPortal(),
-    openOverlay: this._overlay,
-    // `none` 在逻辑组合树里但不参与 Escape 归属：按键穿过它落到下层 overlay。
-    arbitration: () => this._triggerController.arbitration()
-  })
-  // 手势路由、开合状态机与程序式入口在共享接线里；open 的 reactive 存储仍由本组件持有。
-  private readonly _triggerController = defineTriggerController({
-    host: this,
     getTrigger: () => this.trigger,
+    getPlacement: () => this.placement,
+    isPortal: () => this.portal,
+    isNoScrollLock: () => this.noScrollLock,
     canOpen: () => !this._isDisabled && !this.readonly,
     // readonly 只挡打开；面板开着时切 readonly 仍必须能被 outside click / focusout / hide
     // timer 关闭，否则面板永远留在页面上（Escape 已被 inert 吞掉）。
     canClose: () => !this._isDisabled,
-    getOpen: () => this._isOpen,
-    hoverOpensInstantly: () => false,
-    getPanelHandle: () => this._panel.getHandle(),
+    isInert: () => this._isDisabled || this.readonly,
     // 输入框点击只开不关；键入手势与方向键打开保持组件固有行为。
     clickOpensOnly: true,
-    requestOpen: meta =>
-      this._open({
-        isKeyboardNavigation: meta.source === 'focus',
-        notify: meta.notify,
-        automatic: meta.automatic
-      }),
-    requestClose: meta => this._close({ notify: meta.notify })
+    hasUpdated: () => this.hasUpdated,
+    requestUpdate: () => this.requestUpdate(),
+    portal: {
+      getContainer: () => this.overlayContainer,
+      style: `${glass}\n${overlayMotion}\n${scrollbarStyle}\n${style}`,
+      className: 'wui-glass autocomplete-overlay portal wui-floating-panel',
+      overlayVariables: OVERLAY_VARIABLES,
+      scrollClassName: 'autocomplete-scroll wui-scroll',
+      contentClassName: 'autocomplete-content',
+      setupPanel: panel => {
+        panel.setAttribute('aria-hidden', 'true')
+        panel.addEventListener('pointerdown', this._handlePanelPointerDown)
+      },
+      moveInitialContent: (portal, content) => {
+        for (const node of Array.from(this.childNodes)) {
+          // 框架注释锚点（v-if/v-for 占位）必须留在宿主：锚点进 panel 后 Vue 下次翻转
+          // 会以 panel 内节点为插入基准；portal 的 marker 注释同理不参与迁移。
+          if (node instanceof Comment) continue
+          // 自定义 trigger 与 select 同判据：留在宿主，不随 options 迁入 overlay
+          if (isTriggerSlotNode(node) || isInputAdornmentSlotNode(node)) continue
+          // 已移除的 empty slot 不能作为普通内容出现在新 portal panel 中
+          if (isEmptySlotNode(node)) continue
+          portal.appendContent([node], content)
+        }
+      },
+      // 默认 slot 内容随 panel 迁移；trigger 与已移除的 empty slot 留在宿主，不进 panel。
+      getMigratableNodes: () =>
+        Array.from(this.childNodes).filter(
+          node => !isTriggerSlotNode(node) && !isInputAdornmentSlotNode(node) && !isEmptySlotNode(node)
+        )
+    },
+    navigation: {
+      isEnabled: option => !option.disabled && !option.hasAttribute('data-filtered'),
+      // 无选中锚点：键盘打开锚定首个 enabled 项
+      getInitialAnchor: enabled => (enabled.length ? 0 : -1),
+      // 指针接管走旗标：键盘导航期间悬停不清除，列表 pointermove / wheel 才清除
+      canPointerTakeOver: nav => !nav.isKeyboardNavigationActive()
+    },
+    optionListeners: {
+      onClick: event => this._handleOptionClick(event),
+      onPointerOver: event => this._handleOptionPointerOver(event),
+      onPointerDown: event => this._handleOptionPointerDown(event),
+      onUpdate: () => this._onOptionUpdate()
+    },
+    /*
+     * 内容可以是 option，也可以是默认 slot 里的任意节点：只要还有东西可看，面板就保持展示。
+     * 旧版 empty slot 已不在模板里，留在消费者 light DOM 的节点不参与判定。
+     */
+    hasOverlayContentFilter: node => {
+      if (node instanceof Element && node.localName === 'web-ui-option') {
+        return !node.hasAttribute('hidden') && !node.hasAttribute('data-filtered')
+      }
+      if (isEmptySlotNode(node)) return false
+      return undefined
+    },
+    onBeforeOpen: () => {
+      this._applyFilter()
+    },
+    onOpen: isKeyboardNavigation => {
+      this._session.nav.markKeyboardNavigation(isKeyboardNavigation)
+    },
+    onBeforeClose: () => {
+      // Portal 内容可能在当前微任务尚未完成同步；先把 light DOM 中新增或重排的节点
+      // 收回当前 content，再关闭并 restore，避免 restoreContent() 按旧 tracking 顺序把
+      // 新 option 插到旧 option 前面。
+      this._session.syncPortalContent()
+    },
+    onAfterClose: () => {
+      this._syncScrollInteractionListeners()
+    },
+    onAfterOverlayOpen: () => {
+      this._syncScrollInteractionListeners()
+      // keyboard-open 会先建立 active option；overlay 打开后再同步一次，确保首次激活也能滚入列表区。
+      this._session.syncActiveOption()
+    },
+    onAfterOverlayClose: () => {
+      this._syncScrollInteractionListeners()
+    },
+    onAfterReconfigure: () => {
+      this._syncScrollInteractionListeners()
+    },
+    onActiveChange: index => {
+      this._activeIndex = index
+    },
+    onOpenStateChange: open => {
+      this._isOpen = open
+    },
+    onAfterActiveSync: () => {
+      if (this._isOpen) this._scrollActiveOptionIntoView()
+    }
   })
-  private _openValue = false
-  /** 本次打开会话是否见过内容；程序式空开不得被后续渲染立即关掉。 */
-  private _openedWithContent = false
-  private _panelKeepAliveDisposers: (() => void)[] = []
-  private _portalKeepAliveDisposer?: () => void
 
   get isOpen(): boolean {
     return this._isOpen
@@ -308,24 +336,24 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
   /** 声明式开关：静默变更，不派发 `open-change`。 */
   @property({ type: Boolean })
   get open(): boolean {
-    return this._openValue
+    return this._session.getOpenValue()
   }
   set open(v: boolean) {
-    this._triggerController.applyDeclarativeOpen(Boolean(v))
+    this._session.applyDeclarativeOpen(Boolean(v))
   }
 
   /** 命令式打开：派发 `open-change`。`none` 下同样可用。 */
   show(options?: { instant?: boolean }): void {
-    this._triggerController.show(options)
+    this._session.show(options)
   }
 
   /** 命令式收起：派发 `open-change`。 */
   hide(options?: { instant?: boolean }): void {
-    this._triggerController.hide(options)
+    this._session.hide(options)
   }
 
   toggle(options?: { instant?: boolean }): void {
-    this._triggerController.toggle(options)
+    this._session.toggle(options)
   }
 
   /*
@@ -349,12 +377,10 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
 
   override connectedCallback() {
     super.connectedCallback()
-    this._optionPortal.bindHost()
     // 宿主可能被上层 overlay portal 迁移（断开重连）：shadow 内的包装 div 仍在，重新绑定委托监听
     this._trigger.bind()
-    this._triggerController.connect()
+    this._session.connect()
     this.addEventListener('keydown', this._onKeydown)
-    this._bindLocalPanelKeepAlive()
   }
 
   private _onTriggerSlotChange = () => {
@@ -372,7 +398,7 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
     this._hasTriggerSlot = hasTriggerSlot
     // trigger 在默认与自定义之间切换：anchor 与 portal 会话按新 trigger 重建。
     // 首次渲染前尚无 portal 会话，无需重建。
-    if (this.hasUpdated) this._reconfigureOverlay()
+    if (this.hasUpdated) this._session.reconfigure()
   }
 
   override attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null) {
@@ -386,69 +412,43 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
 
   override disconnectedCallback() {
     super.disconnectedCallback()
-    this._optionPortal.dispose()
     this._trigger.dispose()
-    this._triggerController.disconnect()
     this.removeEventListener('keydown', this._onKeydown)
-    for (const dispose of this._panelKeepAliveDisposers) dispose()
-    this._panelKeepAliveDisposers = []
-    this._portalKeepAliveDisposer?.()
-    this._portalKeepAliveDisposer = undefined
-    this._options.forEach(this._unbindOption)
-    this._close()
+    this._session.disconnect()
     this._syncScrollInteractionListeners()
-    this._portal = undefined
-    this._portalContent = undefined
-    // 撤销登记由 _panel.dispose() 完成（handle 归它持有）。
-    this._panel.dispose()
-    this._scrollLock.release()
   }
 
   override firstUpdated() {
     this._trigger.bind()
-    this._bindLocalPanelKeepAlive()
-    requestAnimationFrame(() => {
-      if (this.isConnected) this._optionPortal.scheduleRefresh()
-    })
-    if (this._isOpen) this._openOverlay(true)
-  }
-
-  private _bindLocalPanelKeepAlive() {
-    const localPanel = this.shadowRoot?.querySelector<HTMLElement>('.autocomplete-overlay')
-    if (localPanel) this._panelKeepAliveDisposers.push(this._triggerController.bindPanelKeepAlive(localPanel))
+    this._session.firstUpdated()
   }
 
   override willUpdate() {
     this._syncTriggerSlot()
-    this._refreshOptions()
-    this._optionPortal.ensureOptionIds(this._options)
+    this._session.refreshOptions()
     this._syncSelectedValue()
     this._applyFilter()
     this._syncOptionA11y()
-    this._syncActiveOption()
+    this._session.syncActiveOption()
   }
 
   override updated(changed: PropertyValues) {
     // 文本回写经委托层落到当前 trigger（默认 web-ui-input 或自定义 trigger）
     this._trigger.setValue(this._value)
-    if (changed.has('portal') || changed.has('overlayContainer'))
-      requestAnimationFrame(() => this._reconfigureOverlay())
-    if (changed.has('noScrollLock')) this._syncScrollLock()
-    if (changed.has('placement')) this._panel.updatePosition()
-    if (changed.has('trigger')) {
-      this._triggerController.syncTriggerChange()
-      this._panel.syncArbitration()
-    }
+    if (changed.has('portal') || changed.has('overlayContainer')) this._session.scheduleReconfigure()
+    if (changed.has('noScrollLock')) this._session.syncScrollLock()
+    if (changed.has('placement')) this._session.updatePosition()
+    if (changed.has('trigger')) this._session.syncTriggerChange()
     this.toggleAttribute('focused', this._focused)
     this._syncOpenAttribute()
-    this._syncOverlayInert()
+    this._session.syncInert()
     this._syncValidity()
-    this._syncOpenWithContent()
+    this._session.syncOpenWithContent()
   }
 
   override formDisabledCallback(disabled: boolean) {
     this._formAssociation.setDisabled(disabled)
-    if (disabled && this._isOpen) this._close()
+    if (disabled && this._isOpen) this._session.close()
   }
 
   private _syncValidity() {
@@ -463,25 +463,16 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
     this.toggleAttribute('open', this._isOpen)
   }
 
-  /*
-   * 禁用/只读态不响应 Escape。仲裁者仍在（吞掉按键并压掉原生 cancel），只是不走关闭
-   * 入口：事件不落到下层 overlay，不会把外层一起关掉。
-   * 每次渲染后同步即可覆盖 disabled / readonly 属性与表单禁用三条来源。
-   */
-  private _syncOverlayInert() {
-    this._panel.getHandle()?.setInert(this._isDisabled || this.readonly)
-  }
-
   private _syncSelectedValue() {
     const query = this._value.trim().toLowerCase()
     const next = query
-      ? (this._options.find(o => !o.disabled && o.label.trim().toLowerCase() === query)?.value ?? '')
+      ? (this._session.getOptions().find(o => !o.disabled && o.label.trim().toLowerCase() === query)?.value ?? '')
       : ''
     this._setSelectedValue(next)
   }
 
   private _syncOptionA11y() {
-    this._options.forEach(o => {
+    this._session.getOptions().forEach(o => {
       o.setAttribute('role', 'option')
       o.setAttribute('aria-selected', o.value === this._selectedValue ? 'true' : 'false')
       o.setAttribute('aria-hidden', 'true')
@@ -501,82 +492,22 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
   private _applyFilter() {
     const query = this._value.trim().toLowerCase()
     const mode = this._filter
-    this._options.forEach(o => {
+    const options = this._session.getOptions()
+    options.forEach(o => {
       const label = o.label.trim().toLowerCase()
       const match = mode === 'none' || !query || (mode === 'prefix' ? label.startsWith(query) : label.includes(query))
       o.toggleAttribute('data-filtered', !match)
     })
     // 活动项被过滤或禁用时清除键盘激活，避免激活不可见项
-    const active = this._options[this._nav.activeIndex]
-    if (this._nav.activeIndex >= 0 && (!active || active.hasAttribute('data-filtered') || active.disabled)) {
-      this._nav.clearActive()
+    const activeIndex = this._session.nav.activeIndex
+    const active = options[activeIndex]
+    if (activeIndex >= 0 && (!active || active.hasAttribute('data-filtered') || active.disabled)) {
+      this._session.nav.clearActive()
     }
   }
 
   private _hasMatchingOptions() {
-    return this._options.some(option => !option.hasAttribute('data-filtered'))
-  }
-
-  /*
-   * 内容可以是 option，也可以是默认 slot 里的任意节点：只要还有东西可看，面板就保持展示。
-   * 旧版 empty slot 已不在模板里，留在消费者 light DOM 的节点不参与判定。
-   */
-  private _hasOverlayContent() {
-    return hasOverlayContent(this._portalContent ?? this, node => {
-      if (node instanceof Element && node.localName === 'web-ui-option') {
-        return !node.hasAttribute('hidden') && !node.hasAttribute('data-filtered')
-      }
-      if (isEmptySlotNode(node)) return false
-      return undefined
-    })
-  }
-
-  private _syncOpenWithContent() {
-    if (!this._isOpen) {
-      this._openedWithContent = false
-      return
-    }
-    if (this._hasOverlayContent()) {
-      this._openedWithContent = true
-      return
-    }
-    // 打开时就没有内容（程序式空开）保持原状；只有内容从有到无才收起。
-    if (this._openedWithContent) this._close()
-  }
-
-  private readonly _optionListeners = createOptionListenerBinding({
-    // 惰性解引用：handler 字段声明在后者仍可在调用期取到
-    onClick: event => this._handleOptionClick(event),
-    onPointerOver: event => this._handleOptionPointerOver(event),
-    onPointerDown: event => this._handleOptionPointerDown(event),
-    onUpdate: () => this._onOptionUpdate()
-  })
-  private _bindOption = (option: WebUiOption) => this._optionListeners.bind(option)
-  private _unbindOption = (option: WebUiOption) => this._optionListeners.unbind(option)
-
-  // 游标状态机沉在 combobox-navigation（环绕导航 / 锚点 / 键盘导航旗标）；
-  // 键位映射（含 Enter 的 custom value / multiline 分支）留在组件
-  private readonly _nav = createComboboxNavigation({
-    getOptions: () => this._options,
-    isEnabled: option => !option.disabled && !option.hasAttribute('data-filtered'),
-    isOpen: () => this._isOpen,
-    onActiveChange: () => {
-      this._activeIndex = this._nav.activeIndex
-      this._syncActiveOption()
-    },
-    // 无选中锚点：键盘打开锚定首个 enabled 项
-    getInitialAnchor: enabled => (enabled.length ? 0 : -1),
-    // 指针接管走旗标：键盘导航期间悬停不清除，列表 pointermove / wheel 才清除
-    canPointerTakeOver: () => !this._nav.isKeyboardNavigationActive()
-  })
-
-  private _refreshOptions() {
-    const activeOption = this._options[this._nav.activeIndex]
-    // diff 绑定/解绑与激活索引按 option 身份保持在 shared 内完成
-    const next = this._optionPortal.refresh(this._options, activeOption)
-    this._options = next.options
-    this._nav.setActiveIndex(next.activeIndex)
-    this._activeIndex = next.activeIndex
+    return this._session.getOptions().some(option => !option.hasAttribute('data-filtered'))
   }
 
   private _handleOptionClick = (e: Event) => {
@@ -587,16 +518,16 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
   }
 
   private _onOptionUpdate = () => {
-    this._optionPortal.scheduleRefresh()
+    this._session.scheduleRefresh()
   }
 
   private _handleOptionPointerOver = (e: PointerEvent) => {
     if (!(e.currentTarget instanceof HTMLElement)) return
-    this._nav.handleOptionPointerOver(e)
+    this._session.nav.handleOptionPointerOver(e)
   }
 
   private _syncScrollInteractionListeners() {
-    const next = this._isOpen ? this._panel.getPanel()?.querySelector<HTMLElement>('.autocomplete-scroll') : undefined
+    const next = this._isOpen ? this._session.getPanel()?.querySelector<HTMLElement>('.autocomplete-scroll') : undefined
     if (next === this._scrollInteractionElement) return
 
     this._scrollInteractionElement?.removeEventListener('pointermove', this._handleListPointerMove)
@@ -608,13 +539,13 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
 
   private _handleListPointerMove = () => {
     if (!this._isOpen) return
-    this._nav.clearKeyboardNavigation()
+    this._session.nav.clearKeyboardNavigation()
   }
 
   private _handleListWheel = () => {
     if (!this._isOpen) return
     // 滚轮是新的用户意图：清除旧键盘激活，避免滚动后 Enter 提交屏幕外选项。
-    this._nav.clearKeyboardNavigation()
+    this._session.nav.clearKeyboardNavigation()
   }
 
   private _handleOptionPointerDown = (e: PointerEvent) => {
@@ -624,13 +555,13 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
 
   // slotchange 不冒泡，只能由模板内 slot 自行监听；稳定引用避免 Lit 重挂载
   private _onSlotChange = () => {
-    this._optionPortal.scheduleRefresh()
+    this._session.scheduleRefresh()
   }
 
   private _onKeydown = (e: KeyboardEvent) => {
     if (this._isDisabled || this.readonly) return
     this._applyFilter()
-    this._syncOpenWithContent()
+    this._session.syncOpenWithContent()
 
     // Escape 不在本组件处理：由共享仲裁者在 document 捕获阶段归属（issue #120 Block 1）。
     switch (e.key) {
@@ -645,8 +576,8 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
         // `none` 只接受程序式开关：关闭态下方向键不接管（光标/页面保持原生行为）。
         if (!this._isOpen && isTriggerNone(this.trigger)) break
         e.preventDefault()
-        if (!this._isOpen) this._open({ isKeyboardNavigation: true })
-        else this._nav.navigate(e.key === 'ArrowDown' ? 1 : -1)
+        if (!this._isOpen) this._session.open({ isKeyboardNavigation: true })
+        else this._session.nav.navigate(e.key === 'ArrowDown' ? 1 : -1)
         break
       }
       case 'Enter': {
@@ -662,7 +593,7 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
         ) {
           e.preventDefault()
           if (this._isOpen) {
-            const option = this._options[this._activeIndex]
+            const option = this._session.getOptions()[this._activeIndex]
             if (option && !option.disabled && !option.hasAttribute('data-filtered')) {
               this._selectOption(option)
               return
@@ -682,15 +613,9 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
     }
   }
 
-  private _syncActiveOption() {
-    this._options.forEach((option, index) => option.toggleAttribute('active', index === this._activeIndex))
-
-    if (this._isOpen) this._scrollActiveOptionIntoView()
-  }
-
   private _scrollActiveOptionIntoView() {
-    const activeOption = this._options[this._activeIndex]
-    const scroll = this._panel.getPanel()?.querySelector<HTMLElement>('.autocomplete-scroll')
+    const activeOption = this._session.getOptions()[this._activeIndex]
+    const scroll = this._session.getPanel()?.querySelector<HTMLElement>('.autocomplete-scroll')
     if (!activeOption || !scroll?.clientHeight) return
 
     const optionRect = activeOption.getBoundingClientRect()
@@ -710,7 +635,7 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
     // value 即输入文本：选择后回填为 option label，selected-value 取 option value
     this.value = option.label
     this._setSelectedValue(option.value)
-    this._close()
+    this._session.close()
     this.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
     this.dispatchEvent(new Event('change', { bubbles: true, composed: true }))
   }
@@ -719,12 +644,12 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
     const query = value.trim().toLowerCase()
     if (!query) return undefined
 
-    return this._options.find(option => !option.disabled && option.label.trim().toLowerCase() === query)
+    return this._session.getOptions().find(option => !option.disabled && option.label.trim().toLowerCase() === query)
   }
 
   private _hasExactOption(value: string): boolean {
     const query = value.trim().toLowerCase()
-    return this._options.some(option => option.label.trim().toLowerCase() === query)
+    return this._session.getOptions().some(option => option.label.trim().toLowerCase() === query)
   }
 
   private _canSubmitCustomValue() {
@@ -733,7 +658,7 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
 
   private _selectCustomValue() {
     // Custom value 的 identity 由消费端管理；组件不隐式创建 option，selected-value 保持派生空值。
-    this._close()
+    this._session.close()
     this.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
     this.dispatchEvent(new Event('change', { bubbles: true, composed: true }))
   }
@@ -754,15 +679,15 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
     if (this._isDisabled || this.readonly) return
     if (value === this._value) return
     this.value = value
-    this._nav.markKeyboardNavigation(false)
-    this._nav.clearActive()
+    this._session.nav.markKeyboardNavigation(false)
+    this._session.nav.clearActive()
     // `none` 只接受程序式开关：键入照常过滤，但不自动展开候选。
-    if (!isTriggerNone(this.trigger)) this._open()
+    if (!isTriggerNone(this.trigger)) this._session.open()
   }
 
   private _onTriggerClick = (event: MouseEvent) => {
     if (this._isDisabled || this.readonly) return
-    this._triggerController.handleTriggerClick(event)
+    this._session.handleTriggerClick(event)
   }
 
   /*
@@ -792,147 +717,6 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
     return target instanceof Node && !!this.shadowRoot && !this.shadowRoot.contains(target)
   }
 
-  // 开合生命周期不变量收敛在 shared combobox-shell；autocomplete 注入
-  // readonly guard 与 close 前的 portal 内容收敛钩子
-  private readonly _openController = createComboboxOpenController({
-    canOpen: () => !this._isDisabled && !this.readonly,
-    getIsOpen: () => this._isOpen,
-    setIsOpen: open => {
-      this._isOpen = open
-      this._openValue = open
-    },
-    dispatchOpenChange: () => this._dispatchOpenChange(),
-    syncScrollLock: open => this._syncScrollLock(open),
-    isPortal: () => this.portal,
-    openOverlay: isKeyboardNavigation => this._openOverlay(isKeyboardNavigation),
-    closeOverlay: () => void this._closeOverlay(),
-    onOpen: isKeyboardNavigation => {
-      this._nav.markKeyboardNavigation(isKeyboardNavigation)
-      if (isKeyboardNavigation) this._nav.activateInitialAnchor()
-      else this._syncActiveOption()
-    },
-    onBeforeClose: () => {
-      // Portal 内容可能在当前微任务尚未完成同步；先把 light DOM 中新增或重排的节点
-      // 收回当前 content，再关闭并 restore，避免 restoreContent() 按旧 tracking 顺序把
-      // 新 option 插到旧 option 前面。
-      this._optionPortal.syncPortalContent()
-    },
-    onAfterClose: () => {
-      this._nav.resetForClose()
-      this._openedWithContent = false
-      this._activeIndex = this._nav.activeIndex
-      this._options.forEach(o => o.removeAttribute('active'))
-      this._syncScrollInteractionListeners()
-    }
-  })
-
-  private _open(options: { isKeyboardNavigation?: boolean; notify?: boolean; automatic?: boolean } = {}) {
-    this._applyFilter()
-    const hasContent = this._hasOverlayContent()
-    if ((options.automatic ?? true) && !hasContent) {
-      if (this._isOpen) this._close()
-      return
-    }
-    this._openedWithContent = hasContent
-    this._openController.open({
-      isKeyboardNavigation: options.isKeyboardNavigation,
-      notify: options.notify
-    })
-  }
-
-  private _close(options: { notify?: boolean } = {}) {
-    this._openController.close(options)
-  }
-
-  private _dispatchOpenChange() {
-    dispatchOpenChangeEvent(this, this._isOpen)
-  }
-
-  private _openOverlay(isKeyboardNavigation = false) {
-    this._panel.open(isKeyboardNavigation)
-    this._syncScrollInteractionListeners()
-    // keyboard-open 会先建立 active option；overlay 打开后再同步一次，确保首次激活也能滚入列表区。
-    this._syncActiveOption()
-    // 新会话的 handle 刚建立，惰性状态需按当前 disabled/readonly 重新同步。
-    this._syncOverlayInert()
-  }
-
-  private async _closeOverlay() {
-    /*
-     * 退场过渡是给「还看得见的内容」的。候选被全部过滤掉时，`data-filtered` 已在 close
-     * 之前把列表清空，盒高从整列表塌成 padding 的 8px：淡出的正是这个空盒的玻璃底与
-     * `--wui-shadow-panel`，读起来像 trigger 下方闪一下又残留的黑影。空 panel 直接落隐藏态。
-     * 其余关闭路径（失焦、Escape、点击外部、选中提交）内容仍在，过渡照常播。
-     */
-    const closed = await this._panel.close(() => this._isOpen, !this._hasOverlayContent())
-    if (closed) {
-      this._syncScrollInteractionListeners()
-      this._portal = undefined
-      this._portalContent = undefined
-    }
-  }
-
-  private _reconfigureOverlay() {
-    this._portalKeepAliveDisposer?.()
-    this._portalKeepAliveDisposer = undefined
-    this._portal = undefined
-    this._portalContent = undefined
-    this._panel.reconfigure(this._isOpen)
-    this._syncScrollInteractionListeners()
-    /*
-     * reconfigure 重新 claim = 新会话，inert 回到 false。实测这条重推是**冗余**的（摘掉本行
-     * 全部用例仍绿）：这条路径后面跟着一轮渲染，而 `updated()` 每次渲染都会调
-     * `_syncOverlayInert()`。留在这里是不想依赖「这条路径必然跟着一次渲染」这个隐含前提。
-     */
-    this._syncOverlayInert()
-  }
-
-  private _syncScrollLock(isOpen = this._isOpen) {
-    this._scrollLock.sync(isOpen && !this.noScrollLock)
-  }
-
-  private _createPortal(): OverlayPortal {
-    const portal = defineOverlayPortal().make({
-      container: this.overlayContainer,
-      target: this,
-      style: `${glass}\n${overlayMotion}\n${scrollbarStyle}\n${style}`,
-      className: 'wui-glass autocomplete-overlay portal wui-floating-panel',
-      onContentChange: () => {
-        this._optionPortal.scheduleRefresh()
-      }
-    })
-    this._portal = portal
-    applyOverlayVariables(portal.panel, this, [
-      '--wui-overlay-min-width',
-      '--wui-autocomplete-max-width',
-      '--wui-autocomplete-max-height',
-      '--wui-menu-item-height',
-      '--wui-option-height'
-    ])
-    portal.panel.setAttribute('aria-hidden', 'true')
-    portal.panel.addEventListener('pointerdown', this._handlePanelPointerDown)
-    this._portalKeepAliveDisposer?.()
-    this._portalKeepAliveDisposer = this._triggerController.bindPanelKeepAlive(portal.panel)
-    const scroll = document.createElement('div')
-    scroll.className = 'autocomplete-scroll wui-scroll'
-    const content = document.createElement('div')
-    content.className = 'autocomplete-content'
-    this._portalContent = content
-    scroll.append(content)
-    portal.panel.append(scroll)
-    for (const node of Array.from(this.childNodes)) {
-      // 框架注释锚点（v-if/v-for 占位）必须留在宿主：锚点进 panel 后 Vue 下次翻转
-      // 会以 panel 内节点为插入基准；portal 的 marker 注释同理不参与迁移。
-      if (node instanceof Comment) continue
-      // 自定义 trigger 与 select（:461）同判据：留在宿主，不随 options 迁入 overlay
-      if (isTriggerSlotNode(node) || isInputAdornmentSlotNode(node)) continue
-      // 已移除的 empty slot 不能作为普通内容出现在新 portal panel 中
-      if (isEmptySlotNode(node)) continue
-      portal.appendContent([node], content)
-    }
-    return portal
-  }
-
   private _getLabelledbyText(): string {
     if (!this.ariaLabelledby) return ''
 
@@ -954,8 +738,9 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
     const listboxId = `${this._idPrefix}-listbox`
     const labelId = `${this._idPrefix}-label`
     const labelledbyText = this._getLabelledbyText()
-    const visibleOptions = this._options.filter(option => !option.hasAttribute('data-filtered'))
-    const activeOption = this._isOpen && this._activeIndex >= 0 ? this._options[this._activeIndex] : undefined
+    const options = this._session.getOptions()
+    const visibleOptions = options.filter(option => !option.hasAttribute('data-filtered'))
+    const activeOption = this._isOpen && this._activeIndex >= 0 ? options[this._activeIndex] : undefined
     const activeDescendant = activeOption ? this._getA11yOptionId(activeOption) : nothing
 
     return html`

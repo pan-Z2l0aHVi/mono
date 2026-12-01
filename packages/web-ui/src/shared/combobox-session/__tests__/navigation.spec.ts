@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vite-plus/test'
 
 import type { WebUiOption } from '@/components/option'
-import { createComboboxNavigation } from '@/shared/option-portal/combobox-navigation'
+import { createComboboxNavigation } from '@/shared/combobox-session/navigation'
 
 /*
  * 游标 / typeahead / 锚点语义断言自 select.spec 与 autocomplete.spec 迁移而来
@@ -73,7 +73,7 @@ function pointerOver(pointerType: 'mouse' | 'touch' = 'mouse'): PointerEvent {
   return event
 }
 
-describe('shared/option-portal/combobox-navigation', () => {
+describe('shared/combobox-session/navigation', () => {
   describe('环绕导航', () => {
     it('无激活起点向下取首项、向上取末项', () => {
       const options = ['a', 'b', 'c'].map(value => fakeOption({ value, label: value }))

@@ -571,8 +571,8 @@ describe('WebUiSelect 组件', () => {
     })
 
     /*
-     * 游标 / typeahead / 锚点语义断言已迁往 shared/option-portal 的
-     * combobox-navigation.spec（迁移不复制）；这里只留键位路由 smoke 与 ARIA 输出断言。
+     * 游标 / typeahead / 锚点语义断言已迁往 shared/combobox-session 的
+     * navigation.spec（迁移不复制）；这里只留键位路由 smoke 与 ARIA 输出断言。
      */
 
     it('ArrowDown 打开 overlay 并把 aria-activedescendant 指向首个 option', async () => {

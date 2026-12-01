@@ -903,8 +903,8 @@ describe('WebUiAutocomplete 组件', () => {
 
   describe('键盘导航', () => {
     /*
-     * 游标 / 锚点 / 过滤跳过语义断言已迁往 shared/option-portal 的
-     * combobox-navigation.spec（迁移不复制）；这里只留键位路由 smoke 与 ARIA 输出断言。
+     * 游标 / 锚点 / 过滤跳过语义断言已迁往 shared/combobox-session 的
+     * navigation.spec（迁移不复制）；这里只留键位路由 smoke 与 ARIA 输出断言。
      */
 
     it('ArrowDown 打开并激活首项，aria-activedescendant 指向 option', async () => {
