@@ -436,7 +436,6 @@ export function inspectConfig(env = process.env, { trustedRoot = path.resolve(im
     endpoint: text('CODEX_RESPONSES_ENDPOINT'),
     model: text('CODEX_REVIEW_MODEL'),
     effort: text('CODEX_REVIEW_EFFORT'),
-    version: text('CODEX_VERSION'),
     key_present: text('CODEX_REVIEW_API_KEY') !== ''
   }
   // 排除清单、可信 prompt/schema 与附加请求头模板（仅取哈希，绝不落明文到配置快照）也是审查输入：
