@@ -173,6 +173,7 @@ export function filterAndSort(resources: ResourceView[], criteria: ListCriteria)
 
 interface LibraryState {
   resources: ResourceView[]
+  hasLoaded: boolean
   searchQuery: string
   filterSource: SourceType | 'all'
   filterKind: ResourceKind | 'all'
@@ -186,6 +187,7 @@ interface LibraryState {
 export const useLibraryStore = defineStore('library', {
   state: (): LibraryState => ({
     resources: [],
+    hasLoaded: false,
     searchQuery: '',
     filterSource: 'all',
     filterKind: 'all',
@@ -238,6 +240,7 @@ export const useLibraryStore = defineStore('library', {
     /** 整表替换视图；由 service 调用方（页面/composable）喂数据，store 不直接触达 Wails。 */
     setResources(resources: ResourceDTO[]) {
       this.resources = resources.map(toResourceView)
+      this.hasLoaded = true
     },
     /** 合并 service 返回的最新快照，避免 CRUD 后等待整表重载。 */
     upsertResource(resource: ResourceDTO) {
