@@ -363,3 +363,23 @@ export function formatSize(sizeBytes: number | null) {
   const precision = value < 10 && !Number.isInteger(value) ? 1 : 0
   return `${value.toFixed(precision)} ${unit}`
 }
+
+/** 单项入队平均耗时估算（毫秒，含去重查询与排队开销），据此推算大批次预计耗时。 */
+export const ESTIMATED_IMPORT_MS_PER_ITEM = 20
+/** 预计耗时低于该阈值（10 秒，对应约 500 项）时不展示时间提示，避免短流程噪音。 */
+export const ESTIMATE_DISPLAY_MIN_SECONDS = 10
+
+/**
+ * 估算大批次操作耗时文案：不足 10 秒返回 null；10–59 秒按 5 秒取整，60 秒及以上按分钟四舍五入。
+ */
+export function formatBatchTimeEstimate(count: number, msPerItem = ESTIMATED_IMPORT_MS_PER_ITEM): string | null {
+  if (!Number.isFinite(count) || count <= 0) return null
+  const seconds = (count * msPerItem) / 1000
+  if (seconds < ESTIMATE_DISPLAY_MIN_SECONDS) return null
+  if (seconds < 60) {
+    const rounded = Math.max(10, Math.round(seconds / 5) * 5)
+    return `预计需要约 ${rounded} 秒`
+  }
+  const minutes = Math.max(1, Math.round(seconds / 60))
+  return `预计需要约 ${minutes} 分钟`
+}
