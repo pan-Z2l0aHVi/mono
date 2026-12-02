@@ -22,8 +22,7 @@ description: 新增、修改、精简或评审异步/浏览器/契约测试时�
 ## 夹具类型
 
 - **用 shoehorn 替代断言**：夹具只提供部分字段时用 `fromPartial<T>()`，故意传错类型（错误路径、非法入参）时用 `fromAny<T, unknown>()`。`fromAny` 第二个类型参数无默认值，显式给 `T` 时必须补 `unknown`，否则报 TS2558。
-- **DOM 类型走泛型参数**：`el.querySelector<HTMLElement>('.x')!`，不写 `el.querySelector('.x') as HTMLElement`。泛型位置受 `T extends Element` 约束，`!` 只断言非空，比一次性断言整个类型更窄。`document.createElement('web-ui-x')` 的类型已由 `HTMLElementTagNameMap` 给出，连泛型都不用给。
-- **shadow root 上的查询按空值语义选 helper**（都来自 `@/shared/test-utils`）：必须存在时用 `query<T>(el.shadowRoot, sel)`，原生 `<dialog>` 用 `getDialog(el)`，缺失即抛错并带选择器；允许缺失时用 `queryA11y<T>(el, sel)`，返回 `T | null`。不要再在测试文件里手写同形的本地 `query`。
-- **`queryA11y` 的 `null` 不许用 `!` 抹掉**：`queryA11y(...)!` 与 `as T` 一样在掩盖缺失，缺失时只会在下游变成 `Cannot read properties of null`。元素必须存在就换 `query`；确实允许缺失就让调用方用 `?.` 或显式断言空值。
-- **不要写 `?.querySelector(...) as T` 或再补 `!`**：`?.` 链上补 `!` 会撞 `no-non-null-asserted-optional-chain`；改用上面两个 helper 后，空值语义由返回类型表达，调用点不再需要断言。
+- **DOM 类型走泛型参数**：`el.querySelector<HTMLElement>('.x')`，把类型收窄交给 TS；不要写 `el.querySelector('.x') as HTMLElement`，那是一次不受检查的整体断言。`document.createElement('web-ui-x')` 的类型已由 `HTMLElementTagNameMap` 给出，连泛型都不用给。
+- **`!` 的边界是「有没有别处已经声明过可空」**：调用方自己确认元素存在时，`el.querySelector<HTMLElement>('.x')!` 可以接受——泛型已经由 TS 校验过类型，`!` 只去掉 `null`。反过来，凡是**已经声明可能缺失**的地方都不许用 `!` 抹掉：`queryA11y(...)` 返回 `T | null`、`?.` 链、以及任何 `Element | null` 的中间结果。补 `!` 不会让缺失消失，只会把它推到下游变成 `Cannot read properties of null`，连选择器和失败位置一起丢掉；`?.` 链上补 `!` 还会撞 `no-non-null-asserted-optional-chain`。
+- **shadow root 上的查询优先走 helper**（`@/shared/test-utils`）：必须存在时 `query<T>(el.shadowRoot, sel)`，原生 `<dialog>` 用 `getDialog(el)`，缺失即抛错并带选择器；允许缺失时 `queryA11y<T>(el, sel)`，返回 `T | null`。`query` 的 `root` 已接受 `null | undefined`，所以 `el.shadowRoot!` 那层断言是多余的。app 包（如 interweave）没有这份 helper，直查即可，不必为一个查询在应用层复制一份。不要再在测试文件里手写同形的本地 `query`。
 - **这些位置仍写 `as`**：`as const`；事件字段收窄（`event.target as HTMLElement`——`EventTarget` 没有泛型入口）；string enum 位置上的裸字符串字面量；第三方类型不完整处的桥接（`animation as CSSTransition`、`effect as KeyframeEffect`）；`as any` 逃生舱。这些 `as` 表达的是运行期事实或 TS 限制，换成泛型或 shoehorn 只会制造噪音或类型错误。

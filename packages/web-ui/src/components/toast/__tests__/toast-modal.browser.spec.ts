@@ -8,7 +8,7 @@ import { afterEach, expect, it } from 'vite-plus/test'
 import { page } from 'vite-plus/test/browser'
 
 import { imagePreview } from '@/components/image-preview'
-import { pollUntil, waitForFrame } from '@/shared/test-utils'
+import { getDialog, pollUntil, waitForFrame } from '@/shared/test-utils'
 
 import { toast } from '..'
 
@@ -45,7 +45,7 @@ it('keeps the same toast at the viewport edge as managed modal layers open and c
   document.body.append(dialogComponent)
   dialogComponent.open = true
   await dialogComponent.updateComplete
-  const dialog = dialogComponent.shadowRoot!.querySelector('dialog')!
+  const dialog = getDialog(dialogComponent)
   await pollUntil(() => noticeIn(dialog) === original, 'toast did not enter dialog')
 
   const drawer = document.createElement('web-ui-drawer')
@@ -53,7 +53,7 @@ it('keeps the same toast at the viewport edge as managed modal layers open and c
   document.body.append(drawer)
   drawer.open = true
   await drawer.updateComplete
-  const drawerDialog = drawer.shadowRoot!.querySelector('dialog')!
+  const drawerDialog = getDialog(drawer)
   await pollUntil(() => noticeIn(drawerDialog) === original, 'toast did not enter drawer')
   await waitForFrame()
   await pollUntil(
@@ -97,7 +97,7 @@ it.each(['right', 'left', 'top', 'bottom'] as const)(
     document.body.append(drawer)
     drawer.open = true
     await drawer.updateComplete
-    const dialog = drawer.shadowRoot!.querySelector('dialog')!
+    const dialog = getDialog(drawer)
     toast.info('Closable', { duration: 0 })
     await pollUntil(() => !!noticeIn(dialog)?.visible, 'toast missing from drawer')
     const notice = noticeIn(dialog)!
@@ -125,7 +125,7 @@ it('preserves an automatically closing toast when its modal host is removed', as
   document.body.append(drawer)
   drawer.open = true
   await drawer.updateComplete
-  const dialog = drawer.shadowRoot!.querySelector('dialog')!
+  const dialog = getDialog(drawer)
   toast.info('Temporary', { duration: 1200 })
   await pollUntil(() => !!noticeIn(dialog)?.visible, 'toast missing from drawer')
   const notice = noticeIn(dialog)!
@@ -147,7 +147,7 @@ it('retains the target theme and follows its appearance changes inside another m
   document.body.append(drawer)
   drawer.open = true
   await drawer.updateComplete
-  const dialog = drawer.shadowRoot!.querySelector('dialog')!
+  const dialog = getDialog(drawer)
   toast.info('Scoped', { target, duration: 0 })
   await pollUntil(() => !!noticeIn(dialog), 'themed toast missing')
   const notice = noticeIn(dialog)!
@@ -170,7 +170,7 @@ it('follows image preview and context menu modal layers', async () => {
   })
   const host = root.querySelector<LitElement>('web-ui-image-preview')!
   await host.updateComplete
-  const dialog = host.shadowRoot!.querySelector('dialog')!
+  const dialog = getDialog(host)
   await pollUntil(() => noticeIn(dialog) === notice, 'toast missing from image preview')
 
   const menu = document.createElement('web-ui-context-menu')
@@ -202,7 +202,7 @@ it('keeps headless drawer content clickable alongside the viewport toast', async
   document.body.append(drawer)
   drawer.open = true
   await drawer.updateComplete
-  const dialog = drawer.shadowRoot!.querySelector('dialog')!
+  const dialog = getDialog(drawer)
   toast.info('Headless', { duration: 0 })
   await pollUntil(() => !!noticeIn(dialog)?.visible, 'toast missing from headless drawer')
   await page.elementLocator(button).click()

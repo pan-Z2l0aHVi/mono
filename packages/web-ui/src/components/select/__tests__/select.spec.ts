@@ -306,8 +306,8 @@ describe('WebUiSelect 组件', () => {
       trigger.click()
       await waitForUpdate(el)
 
-      const options = el.querySelectorAll('web-ui-option')
-      ;(options[1] as HTMLElement).click()
+      const options = el.querySelectorAll<WebUiOption>('web-ui-option')
+      options[1].click()
       await waitForUpdate(el)
 
       expect(el.value).toBe('banana')
@@ -504,8 +504,8 @@ describe('WebUiSelect 组件', () => {
       trigger.click()
       await waitForUpdate(el)
 
-      const options = el.querySelectorAll('web-ui-option')
-      ;(options[1] as HTMLElement).click()
+      const options = el.querySelectorAll<WebUiOption>('web-ui-option')
+      options[1].click()
       await waitForUpdate(el)
 
       expect(inputEvents).toHaveLength(1)
@@ -836,8 +836,8 @@ describe('WebUiSelect 组件', () => {
       trigger.click()
       await waitForUpdate(el)
 
-      const options = el.querySelectorAll('web-ui-option')
-      ;(options[0] as HTMLElement).click()
+      const options = el.querySelectorAll<WebUiOption>('web-ui-option')
+      options[0].click()
       await waitForUpdate(el)
 
       expect(el.value).toBe('apple')

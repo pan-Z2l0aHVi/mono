@@ -4,7 +4,7 @@ import '../../theme'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 
-import { pollUntil, query, queryA11y, waitForAnimationsToFinish, waitForFrame } from '@/shared/test-utils'
+import { getDialog, pollUntil, query, queryA11y, waitForAnimationsToFinish, waitForFrame } from '@/shared/test-utils'
 import { scrollWindowTo, setViewport } from '@/shared/test-utils/viewport'
 
 import type { WebUiLayout } from '..'
@@ -262,7 +262,7 @@ describe('WebUiLayout 组件（浏览器）', () => {
       await layout.updateComplete
       expect(getComputedStyle(toggle).visibility).toBe('hidden')
       const drawer = query<HTMLElement>(layout.shadowRoot, 'web-ui-drawer')
-      const dialog = drawer.shadowRoot!.querySelector('dialog')!
+      const dialog = getDialog(drawer)
       await pollUntil(() => dialog.classList.contains('is-visible'), 'Expected drawer to open')
       layout.sidebarOpen = false
       await layout.updateComplete
@@ -294,7 +294,7 @@ describe('WebUiLayout 组件（浏览器）', () => {
 
       const drawer = query<HTMLElement>(layout.shadowRoot, 'web-ui-drawer')
       await pollUntil(() => drawer.hasAttribute('open'), 'Expected drawer to open')
-      const dialog = drawer.shadowRoot!.querySelector('dialog')!
+      const dialog = getDialog(drawer)
       await waitForAnimationsToFinish([dialog], 8_000)
       const rect = dialog.getBoundingClientRect()
       expect(rect.top).toBeCloseTo(56)
