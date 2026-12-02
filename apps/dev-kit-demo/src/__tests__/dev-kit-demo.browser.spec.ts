@@ -1,6 +1,8 @@
 import '@/assets/global.css'
+import '@/generated/js-kit/theme.css'
 
 import { setViewport } from '@greypan/doc-demo-kit/testing.viewport'
+import { MDM_TABLE_WRAP_CLASS } from '@greypan/md-to-meta/contract'
 import type { WebUiCollapse, WebUiIcon, WebUiLayout } from '@greypan/web-ui'
 import {
   icOutlineMotionPhotosOff,
@@ -14,7 +16,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { routes } from 'vue-router/auto-routes'
 
 import App from '@/app/index.vue'
-import { loadShellLocale } from '@/i18n/locale'
+import { loadDemoLocale, loadShellLocale } from '@/i18n/locale'
 
 async function mountAppAt(initialPath: string) {
   await setViewport(1280, 800)
@@ -351,6 +353,72 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
     } finally {
       await loadDemoLocale('zh-CN')
       cleanup()
+    }
+  })
+
+  it('英文界面 1280px 首页特性行一行排开且不截断', async () => {
+    const { host, cleanup } = await mountAppAt('/home')
+    try {
+      await setViewport(1280, 800)
+      await loadDemoLocale('en', false)
+      await nextTick()
+
+      const header = await waitFor(() => host.querySelector<HTMLElement>('header'))
+      const featureRow = header.nextElementSibling as HTMLElement
+      const items = Array.from(featureRow.children) as HTMLElement[]
+      expect(items).toHaveLength(4)
+
+      const firstTop = items[0]!.getBoundingClientRect().top
+      for (const item of items) {
+        const label = item.querySelector('span')!
+        expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth)
+        expect(Math.abs(item.getBoundingClientRect().top - firstTop)).toBeLessThanOrEqual(2)
+      }
+    } finally {
+      cleanup()
+      await setViewport(1280, 800)
+    }
+  })
+
+  it('英文界面 320px 首页全部入口卡片不越出视口且无横向溢出', async () => {
+    const { host, cleanup } = await mountAppAt('/home')
+    try {
+      await setViewport(320, 700)
+      await loadDemoLocale('en', false)
+      await nextTick()
+
+      const articles = await waitFor(() => {
+        const list = Array.from(host.querySelectorAll<HTMLElement>('section article'))
+        return list.length >= 4 ? list : null
+      })
+      for (const article of articles) {
+        expect(article.getBoundingClientRect().right).toBeLessThanOrEqual(320 + 0.5)
+      }
+      expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth)
+    } finally {
+      cleanup()
+      await setViewport(1280, 800)
+    }
+  })
+
+  it('390px 下 /js-kit/string 文档表格由滚动容器包裹且 td > code 不断词', async () => {
+    const { host, cleanup } = await mountAppAt('/js-kit/string')
+    try {
+      await setViewport(390, 844)
+      await loadDemoLocale('en', false)
+      const doc = await waitFor(() => host.querySelector('[data-example-doc="js-kit/string"]'))
+      const tables = Array.from(doc.querySelectorAll('table'))
+      expect(tables.length).toBeGreaterThan(0)
+      for (const table of tables) {
+        expect(table.parentElement?.classList.contains(MDM_TABLE_WRAP_CLASS)).toBe(true)
+      }
+      const codeCell = doc.querySelector('td > code')
+      expect(codeCell).not.toBeNull()
+      expect(getComputedStyle(codeCell!).whiteSpace).toBe('nowrap')
+      expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth)
+    } finally {
+      cleanup()
+      await setViewport(1280, 800)
     }
   })
 })

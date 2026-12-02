@@ -401,12 +401,12 @@ const field = useTemplateRef<WebUiTextarea>('field')
 ```tsx
 export default function Demo() {
   return (
-    <div className="flex flex-wrap items-start gap-3">
+    <div className="flex w-full max-w-full flex-wrap items-start gap-3">
       <web-ui-textarea
         clearable
         aria-label="较宽的多行文本"
         value="宽一档、清除色改 danger"
-        className="[--wui-textarea-width:280px] [--wui-textarea-clear-color:var(--wui-color-danger)]"
+        className="max-w-full [--wui-textarea-width:280px] [--wui-textarea-clear-color:var(--wui-color-danger)]"
       ></web-ui-textarea>
       <web-ui-textarea
         clearable
@@ -421,12 +421,12 @@ export default function Demo() {
 
 ```vue
 <template>
-  <div class="flex flex-wrap items-start gap-3">
+  <div class="flex w-full max-w-full flex-wrap items-start gap-3">
     <web-ui-textarea
       clearable
       aria-label="较宽的多行文本"
       value="宽一档、清除色改 danger"
-      class="[--wui-textarea-width:280px] [--wui-textarea-clear-color:var(--wui-color-danger)]"
+      class="max-w-full [--wui-textarea-width:280px] [--wui-textarea-clear-color:var(--wui-color-danger)]"
     ></web-ui-textarea>
     <web-ui-textarea
       clearable
