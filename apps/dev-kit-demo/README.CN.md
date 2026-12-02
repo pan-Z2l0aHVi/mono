@@ -1,3 +1,5 @@
+<div align="center">
+
 # Dev Kit Demo
 
 [English](./README.md) | 简体中文
@@ -7,6 +9,8 @@
 ![Dev Kit Demo 预览](./docs/preview.CN.jpg)
 
 **在线演示：** [Dev Kit Demo](https://pan-z2l0ahvi.github.io/mono/dev-kit-demo)
+
+</div>
 
 公共 API 与类型以 [`packages/js-kit`](../../packages/js-kit/README.CN.md) 和 [`packages/browser-kit`](../../packages/browser-kit/README.CN.md) 的源码、文档和测试为准，demo 行为不替代公共契约。
 
