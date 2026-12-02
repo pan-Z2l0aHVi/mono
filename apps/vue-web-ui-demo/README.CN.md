@@ -1,3 +1,5 @@
+<div align="center">
+
 # Vue Web UI Demo
 
 [English](./README.md) | 简体中文
@@ -7,6 +9,8 @@
 ![Vue Web UI Demo 预览](./docs/preview.CN.jpg)
 
 **在线演示：** [Vue Web UI Demo](https://pan-z2l0ahvi.github.io/mono/vue-web-ui-demo)
+
+</div>
 
 公共属性、slot、事件和类型以 [`packages/web-ui`](../../packages/web-ui/README.CN.md) 的源码、README 和测试为准，demo 行为不替代公共契约。
 

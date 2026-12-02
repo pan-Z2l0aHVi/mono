@@ -1,3 +1,5 @@
+<div align="center">
+
 # Mono
 
 [![CI](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml/badge.svg)](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml)
@@ -7,6 +9,8 @@
 > An open, cross-platform, cross-stack, cross-agent monorepo engineering project for code, design resources, and docs.
 
 English | [简体中文](./README.CN.md)
+
+</div>
 
 This repository contains npm packages, workspace tooling, and integration apps. It is set up to work with agent tools such as Claude, Codex, Pi, and OpenCode. Pick a package and read its README for installation, usage, and API.
 

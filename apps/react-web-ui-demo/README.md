@@ -1,3 +1,5 @@
+<div align="center">
+
 # React Web UI Demo
 
 English | [简体中文](./README.CN.md)
@@ -7,6 +9,8 @@ React integration and preview app for `@greypan/web-ui`. It showcases component 
 ![React Web UI Demo Preview](./docs/preview.jpg)
 
 **Live Demo:** [React Web UI Demo](https://pan-z2l0ahvi.github.io/mono/react-web-ui-demo)
+
+</div>
 
 Public properties, slots, events, and types are defined by the source code, README, and tests in [`packages/web-ui`](../../packages/web-ui); demo behavior does not replace the public contract.
 

@@ -31,3 +31,4 @@ ADR 只记录技术选型、架构设计与工程化决策及其取舍；实现�
 | [0026](./0026-lean-agent-context-for-frontier-models.md)       | 已接受             | 面向前沿模型的精简 Agent Context 体系           | 修改 agent 指令分层、删留判据、作用域 rules 或 skill 治理  |
 | [0027](./0027-interweave-mcp-backend.md)                       | 已接受             | Interweave 内嵌 MCP 后端架构                    | 实现或修改 Interweave MCP 服务端、工具契约或本地安全边界   |
 | [0027](./0027-interweave-map-architecture.md)                  | 已接受             | Interweave 关系图谱页（Map）产品与前后端架构    | 修改 Interweave 图谱画布引擎、maplayout 计算或原子图谱 API |
+| [0028](./0028-readme-hero-centering.md)                        | 已接受             | README 顶部 hero 只在 GitHub 渲染面居中         | 修改 README hero、调整 md-to-meta input 或新增居中写法     |

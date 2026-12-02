@@ -1,3 +1,5 @@
+<div align="center">
+
 # Dev Kit Demo
 
 English | [简体中文](./README.CN.md)
@@ -7,6 +9,8 @@ Documentation and interactive playground for `@greypan/js-kit` and `@greypan/bro
 ![Dev Kit Demo Preview](./docs/preview.jpg)
 
 **Live Demo:** [Dev Kit Demo](https://pan-z2l0ahvi.github.io/mono/dev-kit-demo)
+
+</div>
 
 Public APIs and types are defined by the source code, docs, and tests in [`packages/js-kit`](../../packages/js-kit) and [`packages/browser-kit`](../../packages/browser-kit); demo behavior does not replace the public contract.
 

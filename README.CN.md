@@ -1,3 +1,5 @@
+<div align="center">
+
 # Mono
 
 [![CI](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml/badge.svg)](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml)
@@ -7,6 +9,8 @@
 > 跨端、跨技术栈、跨 agent 的开源 monorepo 工程项目，包含代码、设计资源与文档。
 
 [English](./README.md) | 简体中文
+
+</div>
 
 本仓库包含 npm 包、workspace 工具和集成应用，可直接配合 Claude、Codex、Pi、OpenCode 等 agent 工具使用。按需选择包，再阅读对应 README 了解安装、用法与 API。
 
