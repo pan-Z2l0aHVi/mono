@@ -30,10 +30,6 @@ msgstr "收起代码"
 msgid "展开代码"
 msgstr "展开代码"
 
-#: src/components/not-found/index.vue
-msgid "你要找的页面不存在"
-msgstr "你要找的页面不存在"
-
 #: src/app/index.vue
 msgid "🎉 欢迎使用 web-ui 组件库！"
 msgstr "🎉 欢迎使用 web-ui 组件库！"
@@ -236,6 +232,7 @@ msgstr "组件总览"
 
 #: src/app/index.vue
 #: src/app/index.vue
+#: src/pages/changelog.vue
 msgid "更新日志"
 msgstr "更新日志"
 
@@ -323,3 +320,23 @@ msgstr "目标语种加载失败"
 #: src/app/index.vue
 msgid "已回退到默认语言"
 msgstr "已回退到默认语言"
+
+#: src/app/index.vue
+msgid "页面未找到 — Web UI Demo"
+msgstr "页面未找到 — Web UI Demo"
+
+#: src/components/not-found/index.vue
+msgid "页面未找到"
+msgstr "页面未找到"
+
+#: src/components/not-found/index.vue
+msgid "你要找的页面不存在，可能已被移动或链接有误。"
+msgstr "你要找的页面不存在，可能已被移动或链接有误。"
+
+#: src/components/not-found/index.vue
+msgid "返回总览"
+msgstr "返回总览"
+
+#: src/components/not-found/index.vue
+msgid "搜索文档"
+msgstr "搜索文档"

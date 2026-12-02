@@ -12,7 +12,7 @@
 import { getFileExtension } from '@greypan/js-kit'
 
 const ext1: string = getFileExtension('archive.tar.gz') // 'gz'
-const ext2: string = getFileExtension('README') // ''
+const ext2: string = getFileExtension('INDEX.HTML') // 'html'
 
 console.log(ext1, ext2)
 ```
@@ -21,13 +21,13 @@ console.log(ext1, ext2)
 import { getFileExtension } from '@greypan/js-kit'
 
 const ext1 = getFileExtension('archive.tar.gz') // 'gz'
-const ext2 = getFileExtension('README') // ''
+const ext2 = getFileExtension('INDEX.HTML') // 'html'
 
 console.log(ext1, ext2)
 ```
 
 ## API
 
-| 函数               | 签名                           | 说明                                                        |
-| ------------------ | ------------------------------ | ----------------------------------------------------------- |
-| `getFileExtension` | `(filename: string) => string` | 返回不含前导点号的文件扩展名；无扩展名时返回空字符串 `''`。 |
+| 函数               | 签名                           | 说明                                                                                                                                                                                     |
+| ------------------ | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `getFileExtension` | `(filename: string) => string` | 返回小写且不含前导点号的文件扩展名；输入为空或非字符串时抛出 `'Filename is invalid.'`，无有效扩展名时（如 `'README'`、`'.gitignore'`、`'report.'`）抛出 `'Filename has no extension.'`。 |

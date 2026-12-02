@@ -34,6 +34,7 @@ import { useRoute, useRouter } from 'vue-router'
 import Search from '@/components/search/index.vue'
 import { bootDegraded, currentLocale, loadDemoLocale, localePending } from '@/i18n/locale'
 import { useMobile } from '@/state/mobile'
+import { provideOpenSearch } from '@/state/search'
 
 import RouteProgressBar from './route-progress-bar.vue'
 import SidebarNavLink from './sidebar-nav-link.vue'
@@ -101,7 +102,8 @@ function closeSidebar() {
 }
 
 const bannerVisible = ref(true)
-const searchOpen = ref(false)
+const searchOpen = computed(() => snapshot.value.searchOpen)
+provideOpenSearch(() => shell.setSearchOpen(true))
 const controlsRef = ref<HTMLElement | null>(null)
 const shellLayout = ref<WebUiLayout | null>(null)
 
@@ -113,7 +115,11 @@ useHead({
     if (route.meta.title) return route.meta.title
     const slug =
       'component' in route.params && typeof route.params.component === 'string' ? route.params.component : undefined
-    return slug ? findComponentRoute(slug)?.title : undefined
+    if (slug) {
+      const entry = findComponentRoute(slug)
+      if (entry) return entry.title
+    }
+    return currentLocale.value === 'en' ? 'Page Not Found — Web UI Demo' : '页面未找到 — Web UI Demo'
   }
 })
 const navSidebar = ref<OverlayScrollbarsComponentRef>()
@@ -242,7 +248,7 @@ onMounted(async () => {
               </web-ui-select>
               <span v-if="localePending" class="sr-only" role="status">正在加载语言</span>
             </div>
-            <Search v-model:open="searchOpen" :controls="controlsRef" />
+            <Search :open="searchOpen" :controls="controlsRef" @update:open="shell.setSearchOpen" />
           </div>
         </div>
         <OverlayScrollbarsComponent

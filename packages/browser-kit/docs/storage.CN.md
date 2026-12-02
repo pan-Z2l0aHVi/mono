@@ -1,7 +1,3 @@
----
-title: 存储
----
-
 # 存储
 
 `defineLocal(namespace?)` 与 `defineSession(namespace?)` 创建带命名空间隔离的 `localStorage` / `sessionStorage` 实例，支持 TTL 过期、配额溢出清理、受限存储静默降级，以及跨标签页 `watch()`。`local` 与 `session` 为无前缀默认实例。

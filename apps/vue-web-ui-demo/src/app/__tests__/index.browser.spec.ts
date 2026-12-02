@@ -17,6 +17,7 @@ import { userEvent } from 'vite-plus/test/browser'
 import { defineComponent, nextTick } from 'vue'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 
+import NotFound from '@/components/not-found/index.vue'
 import { loadDemoLocale } from '@/i18n/locale'
 import { installRouteGuards } from '@/router/guards'
 import { routeProgress } from '@/router/progress'
@@ -810,5 +811,37 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
       mounted.unmount()
       host.remove()
     }
+  })
+
+  it('404 页面更新本地化 document.title 并通过「Search Docs」按钮打开搜索弹窗', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', redirect: '/home' },
+        { path: '/home', component: { template: '<div />' } },
+        { path: '/:pathMatch(.*)*', component: NotFound }
+      ]
+    })
+    await router.push('/unknown-page-404')
+    wrapper = mount(AppShell, {
+      attachTo: document.body,
+      global: { plugins: [router, createHead()] }
+    })
+    await router.isReady()
+    await nextTick()
+    await layoutRoot().updateComplete
+
+    await vi.waitFor(() => expect(document.querySelector('h1')?.textContent).toBe('Page Not Found'))
+    expect(document.body.textContent).toContain('404')
+    await vi.waitFor(() => expect(document.title).toBe('Page Not Found — Web UI Demo'))
+
+    const buttons = Array.from(document.querySelectorAll<HTMLElement>('web-ui-button'))
+    const searchBtn = buttons.find(btn => btn.textContent?.includes('Search Docs'))
+    expect(searchBtn).toBeTruthy()
+    await userEvent.click(searchBtn!)
+
+    await vi.waitFor(() =>
+      expect(document.querySelector('web-ui-input[aria-label="Search pages and components"]')).toBeTruthy()
+    )
   })
 })

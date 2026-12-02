@@ -30,10 +30,6 @@ msgstr "Collapse code"
 msgid "展开代码"
 msgstr "Expand code"
 
-#: src/components/not-found/index.vue
-msgid "你要找的页面不存在"
-msgstr "The page you asked for does not exist"
-
 #: src/app/index.vue
 msgid "🎉 欢迎使用 web-ui 组件库！"
 msgstr "🎉 Welcome to the web-ui component library!"
@@ -236,6 +232,7 @@ msgstr "Components"
 
 #: src/app/index.vue
 #: src/app/index.vue
+#: src/pages/changelog.vue
 msgid "更新日志"
 msgstr "Changelog"
 
@@ -323,3 +320,23 @@ msgstr "Failed to load the target language."
 #: src/app/index.vue
 msgid "已回退到默认语言"
 msgstr "Fell back to the default language."
+
+#: src/app/index.vue
+msgid "页面未找到 — Web UI Demo"
+msgstr "Page Not Found — Web UI Demo"
+
+#: src/components/not-found/index.vue
+msgid "页面未找到"
+msgstr "Page Not Found"
+
+#: src/components/not-found/index.vue
+msgid "你要找的页面不存在，可能已被移动或链接有误。"
+msgstr "The page you are looking for does not exist. It may have been moved or the link may be incorrect."
+
+#: src/components/not-found/index.vue
+msgid "返回总览"
+msgstr "Back to Overview"
+
+#: src/components/not-found/index.vue
+msgid "搜索文档"
+msgstr "Search Docs"

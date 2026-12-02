@@ -1,7 +1,3 @@
----
-title: Environment
----
-
 # Environment
 
 `env` exposes lazy boolean getters for inspecting the current runtime, browser engine, operating system, container (WeChat, Alipay, DingTalk, iframe, PWA, WebView), and input capabilities. All getters degrade safely under SSR.

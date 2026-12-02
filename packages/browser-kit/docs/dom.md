@@ -1,7 +1,3 @@
----
-title: DOM
----
-
 # DOM
 
 SSR-safe helpers for reading the current viewport dimensions and root document scroll offsets.

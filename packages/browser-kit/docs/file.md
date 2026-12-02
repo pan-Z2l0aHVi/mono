@@ -1,7 +1,3 @@
----
-title: File
----
-
 # File
 
 Browser file helpers for base64 conversion and validation, magic-number file type checks, image dimension reading, and file downloads with progress callbacks.

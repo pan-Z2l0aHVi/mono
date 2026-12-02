@@ -83,6 +83,7 @@ msgstr "Getting Started"
 #: src/app/index.vue
 #: src/app/index.vue
 #: src/app/index.vue
+#: src/components/changelog/index.vue
 #: src/pages/home/index.vue
 #: src/pages/home/index.vue
 #: src/pages/home/index.vue
@@ -149,10 +150,6 @@ msgstr "No matching results"
 #: src/components/quick-link-card/index.vue
 msgid "查看演示 →"
 msgstr "View demo →"
-
-#: src/pages/[...all]/index.vue
-msgid "你要找的页面不存在"
-msgstr "The page you are looking for does not exist"
 
 #: src/pages/home/index.vue
 msgid "工具包入口"
@@ -341,7 +338,7 @@ msgstr "Trigger sample error"
 msgid "清空日志"
 msgstr "Clear logs"
 
-#. 0: paused ? '已暂停（离线模拟）' \\: '运行中'
+#. 0: statusText
 #: src/demos/browser-kit/tracker/TrackerDemo.vue
 msgid "当前状态：{0}"
 msgstr "Status: {0}"
@@ -601,3 +598,35 @@ msgstr "Timestamp normalization and bilingual relative time formatting"
 #: src/pages/home/index.vue
 msgid "9 个模块"
 msgstr "9 modules"
+
+#: src/pages/[...all]/index.vue
+msgid "页面未找到"
+msgstr "Page Not Found"
+
+#: src/pages/[...all]/index.vue
+msgid "你要找的页面不存在，可能已被移动或链接有误。"
+msgstr "The page you are looking for does not exist. It may have been moved or the link may be incorrect."
+
+#: src/pages/[...all]/index.vue
+msgid "返回总览"
+msgstr "Back to Overview"
+
+#: src/pages/[...all]/index.vue
+msgid "搜索文档"
+msgstr "Search Docs"
+
+#: src/pages/home/index.vue
+msgid "同步/异步安全执行包装（safeCall）"
+msgstr "Sync/async safe execution wrapper (safeCall)"
+
+#: src/demos/browser-kit/tracker/TrackerDemo.vue
+msgid "已暂停（离线模拟）"
+msgstr "Paused (offline simulation)"
+
+#: src/demos/browser-kit/tracker/TrackerDemo.vue
+msgid "运行中"
+msgstr "Running"
+
+#: src/demos/browser-kit/tracker/TrackerDemo.vue
+msgid "演示触发的未处理异常（已被内存 transport 拦截）"
+msgstr "Demo unhandled error (intercepted by in-memory transport)"

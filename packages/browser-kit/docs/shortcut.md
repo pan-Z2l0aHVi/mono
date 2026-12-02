@@ -1,7 +1,3 @@
----
-title: Event Shortcut
----
-
 # Event Shortcut
 
 `on` and `off` are thin, strongly-typed wrappers around `addEventListener` and `removeEventListener` for `Window` and `Document`, inferring the exact event type from `WindowEventMap` and `DocumentEventMap`.

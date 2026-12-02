@@ -140,3 +140,22 @@ describe('file-based 路由非叶子目录契约', () => {
     expect(missing).toEqual([])
   })
 })
+
+describe('docs frontmatter 与扩展名文档契约', () => {
+  it('js-kit/plugin-system 与 browser-kit 文档不含 YAML frontmatter', () => {
+    const targets = [
+      path.join(jsKitDocsDir, 'plugin-system.md'),
+      path.join(jsKitDocsDir, 'plugin-system.CN.md'),
+      ...['dom', 'env', 'file', 'history-nav', 'shortcut', 'storage', 'tracker'].flatMap(name => [
+        path.join(browserKitDocsDir, `${name}.md`),
+        path.join(browserKitDocsDir, `${name}.CN.md`)
+      ])
+    ]
+
+    for (const file of targets) {
+      const content = fs.readFileSync(file, 'utf8')
+      expect(content.startsWith('---\n'), `${file} 不应包含 YAML frontmatter`).toBe(false)
+      expect(content.trimStart().startsWith('# '), `${file} 应以一级标题开头`).toBe(true)
+    }
+  })
+})

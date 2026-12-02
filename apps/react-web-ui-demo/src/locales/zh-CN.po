@@ -30,10 +30,6 @@ msgstr "收起代码"
 msgid "展开代码"
 msgstr "展开代码"
 
-#: src/components/not-found/index.tsx
-msgid "你要找的页面不存在"
-msgstr "你要找的页面不存在"
-
 #: src/components/root/index.tsx
 msgid "🎉 欢迎使用 web-ui 组件库！"
 msgstr "🎉 欢迎使用 web-ui 组件库！"
@@ -246,6 +242,7 @@ msgstr "反馈"
 msgid "组件总览"
 msgstr "组件总览"
 
+#: src/components/changelog/index.tsx
 #: src/components/root/index.tsx
 #: src/components/root/index.tsx
 msgid "更新日志"
@@ -323,3 +320,27 @@ msgstr "语言切换失败"
 #: src/components/root/index.tsx
 msgid "请刷新页面后重试"
 msgstr "请刷新页面后重试"
+
+#: src/components/not-found/index.tsx
+msgid "返回总览"
+msgstr "返回总览"
+
+#: src/components/not-found/index.tsx
+msgid "搜索文档"
+msgstr "搜索文档"
+
+#: src/components/not-found/index.tsx
+msgid "页面未找到"
+msgstr "页面未找到"
+
+#: src/components/not-found/index.tsx
+msgid "你要找的页面不存在，可能已被移动或链接有误。"
+msgstr "你要找的页面不存在，可能已被移动或链接有误。"
+
+#: src/components/root/index.tsx
+msgid "Page Not Found — Web UI Demo"
+msgstr "Page Not Found — Web UI Demo"
+
+#: src/components/root/index.tsx
+msgid "页面未找到 — Web UI Demo"
+msgstr "页面未找到 — Web UI Demo"

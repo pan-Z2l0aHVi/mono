@@ -1,7 +1,3 @@
----
-title: 埋点上报
----
-
 # 埋点上报
 
 `defineTracker` 提供基于 `localStorage` 持久化与 `beaconTransport` 的可组合埋点队列。以核心实例为起点，按需叠加批量聚合、离线恢复、页面退出冲刷和页面错误采集插件。

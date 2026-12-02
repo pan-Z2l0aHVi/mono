@@ -292,4 +292,60 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
       cleanup()
     }
   })
+
+  it('404 页面展示精简独立布局并通过「搜索文档」触发搜索弹窗', async () => {
+    const { host, cleanup } = await mountAppAt('/js-kit/not-a-real-module')
+    try {
+      await waitFor(() => (host.querySelector('h1')?.textContent?.includes('页面未找到') ? true : null))
+      expect(host.textContent).toContain('404')
+      expect(host.textContent).not.toContain('Not Found')
+      await waitFor(() => (document.title === '页面未找到 — Dev Kit Demo' ? true : null))
+
+      const buttons = Array.from(host.querySelectorAll<HTMLElement>('web-ui-button'))
+      const searchBtn = buttons.find(btn => btn.textContent?.includes('搜索文档'))
+      expect(searchBtn).toBeTruthy()
+      searchBtn!.click()
+
+      const searchInput = await waitFor(() =>
+        host.querySelector<HTMLElement>('web-ui-input[aria-label="搜索页面和模块"]')
+      )
+      expect(searchInput).toBeTruthy()
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('路由与中英文切换同步更新 document.title，且 tracker 与 home 英文态无漏翻', async () => {
+    const { loadDemoLocale } = await import('@/i18n/locale')
+    const { host, router, cleanup } = await mountAppAt('/home')
+    try {
+      await waitFor(() => (document.title === '总览 — Dev Kit Demo' ? true : null))
+
+      await router.push('/browser-kit/storage')
+      await waitFor(() => (document.title === '存储 · browser-kit — Dev Kit Demo' ? true : null))
+
+      await router.push('/js-kit/shortcut')
+      await waitFor(() => (document.title.includes('· js-kit — Dev Kit Demo') ? true : null))
+
+      await router.push('/browser-kit/shortcut')
+      await waitFor(() => (document.title === '事件简写 · browser-kit — Dev Kit Demo' ? true : null))
+
+      await loadDemoLocale('en')
+      await waitFor(() => (document.title === 'Event Shortcut · browser-kit — Dev Kit Demo' ? true : null))
+
+      await router.push('/home')
+      await waitFor(() => (document.title === 'Overview — Dev Kit Demo' ? true : null))
+      await waitFor(() => (host.textContent?.includes('Sync/async safe execution wrapper (safeCall)') ? true : null))
+
+      await router.push('/browser-kit/tracker')
+      await waitFor(() => (host.textContent?.includes('Running') ? true : null))
+
+      await router.push('/js-kit/not-a-real-module')
+      await waitFor(() => (document.title === 'Page Not Found — Dev Kit Demo' ? true : null))
+      expect(document.title).toBe('Page Not Found — Dev Kit Demo')
+    } finally {
+      await loadDemoLocale('zh-CN')
+      cleanup()
+    }
+  })
 })

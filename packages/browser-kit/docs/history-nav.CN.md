@@ -1,7 +1,3 @@
----
-title: 历史导航状态
----
-
 # 历史导航状态
 
 `defineHistoryNav(options?)` 以 Navigation API 只读子集的形式跟踪当前文档会话的前进/后退可用性（`canGoBack`、`canGoForward`、`currentEntry`、`entries()`、`onCurrentEntryChange()`）。它在旁路记录 `history.pushState` / `history.replaceState` 而不污染 `history.state`，并将栈快照持久化至 `sessionStorage`，调用 `dispose()` 可完整还原原生方法。

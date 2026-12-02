@@ -1,7 +1,3 @@
----
-title: Plugin System
----
-
 # Plugin System
 
 `definePlugin` provides a typed, zero-dependency plugin builder used across `@greypan/js-kit` and `@greypan/browser-kit`. This module also includes three ready-to-use plugins built on top of it: `defineBatchEmitter`, `defineQueue`, and `defineAckQueue`.
