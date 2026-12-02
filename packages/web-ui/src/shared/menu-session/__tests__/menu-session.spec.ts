@@ -1,6 +1,8 @@
 import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
+import { query } from '@/shared/test-utils'
+
 import { createMenuSession, type MenuCloseReason, type MenuSurface } from '..'
 
 function createFakeSurface(label: string): MenuSurface {
@@ -450,7 +452,7 @@ describe('MenuSession', () => {
     expect(document.documentElement.style.overflow).toBe('hidden')
 
     // 紧接着在 deferFocusFrame 尚未执行前关闭并以 suppressFocusVisible: false 重开，旧帧回调不得覆写焦点样式。
-    const btn = item.shadowRoot!.querySelector('button')!
+    const btn = query<HTMLButtonElement>(item.shadowRoot, 'button')
     const focusSpy = vi.spyOn(btn, 'focus')
     session.close({ isInstant: true })
     session.open({

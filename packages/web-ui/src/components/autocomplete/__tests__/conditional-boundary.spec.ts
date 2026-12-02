@@ -3,13 +3,13 @@ import '@/components/option'
 
 import { describe, expect, it } from 'vite-plus/test'
 
-import { cleanupElement, spyEvents, waitForUpdate } from '@/shared/test-utils'
+import { cleanupElement, query, spyEvents, waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiAutocomplete } from '..'
 
 // combobox ARIA 承载在 trigger 包装 div 上（跟随 select 的 wrapper div 模式）
 function comboboxTrigger(el: WebUiAutocomplete): HTMLElement {
-  return el.shadowRoot!.querySelector<HTMLElement>('[role="combobox"]')!
+  return query<HTMLElement>(el.shadowRoot, '[role="combobox"]')
 }
 
 describe('WebUiAutocomplete 条件渲染边界', () => {

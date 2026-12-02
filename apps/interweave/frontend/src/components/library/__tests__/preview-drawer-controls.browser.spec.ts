@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 import { createApp, h, nextTick, ref } from 'vue'
 
+import { query } from '@/__tests__/test-utils'
+
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import type { ResourceSourceView, ResourceView } from '../../../stores/library'
 import PreviewDrawer from '../PreviewDrawer.vue'
@@ -100,7 +102,7 @@ async function mountOpenDrawer(options: { mobile?: boolean; resource?: ResourceV
   app.mount(host)
   await nextTick()
   const drawer = host.querySelector('web-ui-drawer')!
-  const dialog = () => drawer.shadowRoot!.querySelector('dialog')!
+  const dialog = () => query<HTMLDialogElement>(drawer.shadowRoot, 'dialog')
   await vi.waitFor(() => expect(dialog().open).toBe(true))
   return { host, dialog, open }
 }

@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 import { createApp, h, nextTick } from 'vue'
 
+import { query } from '@/__tests__/test-utils'
+
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import PreviewDrawer from '../PreviewDrawer.vue'
 
@@ -77,7 +79,7 @@ describe('失效资源预览操作', () => {
         )
       }
       const drawer = host.querySelector('web-ui-drawer')!
-      const panel = drawer.shadowRoot!.querySelector('dialog')!
+      const panel = query<HTMLDialogElement>(drawer.shadowRoot, 'dialog')
       for (let frame = 0; !panel.open && frame < 300; frame++)
         await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
       expect(panel.open).toBe(true)

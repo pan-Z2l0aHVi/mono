@@ -10,7 +10,7 @@ import { page, userEvent } from 'vite-plus/test/browser'
 import type { WebUiButton } from '@/components/button'
 import type { WebUiDropdownItem } from '@/components/dropdown-item'
 import type { WebUiPopover } from '@/components/popover'
-import { getMenuPanels, getPortalPanels, pollUntil, queryA11y, waitForFrame } from '@/shared/test-utils'
+import { getMenuPanels, getPortalPanels, pollUntil, query, queryA11y, waitForFrame } from '@/shared/test-utils'
 import { setViewport } from '@/shared/test-utils/viewport'
 
 import type { WebUiDropdown } from '..'
@@ -133,7 +133,7 @@ describe('WebUiDropdown 组件（浏览器）', () => {
     await waitFor(() => openRootItems().length === 1, '菜单项没有迁入 portal')
     const item = openRootItems()[0]!
     await item.updateComplete
-    expect(item.shadowRoot!.querySelector<HTMLElement>('.item-inner')!.offsetHeight).toBe(44)
+    expect(query<HTMLElement>(item.shadowRoot, '.item-inner').offsetHeight).toBe(44)
   })
 
   it('直接设置 open 时根 menu 就位且带 menu 语义', async () => {

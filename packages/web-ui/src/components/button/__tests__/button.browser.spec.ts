@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 
 import { resetPointerFocusState } from '@/shared/focus/pointer-focus'
-import { flush, mountElement, query, waitForUpdate } from '@/shared/test-utils'
+import { flush, mountElement, query, queryA11y, waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiButton } from '..'
 import buttonStyleCss from '../style.css?raw'
@@ -68,7 +68,7 @@ describe('WebUiButton 组件（浏览器）', () => {
     theme.append(button, outside)
     document.body.append(theme)
     await Promise.all([waitForUpdate(theme), waitForUpdate(button)])
-    const inner = button.shadowRoot!.querySelector('button')!
+    const inner = query(button.shadowRoot, 'button')
 
     await userEvent.hover(outside)
     const resting = getComputedStyle(inner).backgroundColor
@@ -95,7 +95,7 @@ describe('WebUiButton 组件（浏览器）', () => {
       theme.append(button, outside)
       document.body.append(theme)
       await Promise.all([waitForUpdate(theme), waitForUpdate(button)])
-      const inner = button.shadowRoot!.querySelector('button')!
+      const inner = query(button.shadowRoot, 'button')
       await userEvent.hover(outside)
       const resting = getComputedStyle(inner).backgroundColor
       await userEvent.pointer([
@@ -208,7 +208,7 @@ describe('WebUiButton 组件（浏览器）', () => {
     document.body.append(theme)
     await Promise.all([waitForUpdate(theme), waitForUpdate(button)])
 
-    const inner = button.shadowRoot!.querySelector('button')!
+    const inner = query(button.shadowRoot, 'button')
     const readBg = () => normalizedRgb(getComputedStyle(inner).backgroundColor)
 
     await userEvent.hover(outside)
@@ -640,7 +640,7 @@ describe('WebUiButton 组件（浏览器）', () => {
     const inner = query<HTMLButtonElement>(btn.shadowRoot, 'button')
     // spinner 替换 icon 内容：shadow 内唯一的 web-ui-icon 是 spinner，默认 slot 不渲染
     expect(btn.shadowRoot!.querySelectorAll('web-ui-icon')).toHaveLength(1)
-    expect(btn.shadowRoot!.querySelector('slot:not([name])')).toBeNull()
+    expect(queryA11y(btn, 'slot:not([name])')).toBeNull()
 
     expect(inner.disabled).toBe(true)
     inner.focus()

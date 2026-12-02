@@ -3,20 +3,20 @@ import '@/components/theme'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { pollUntil, waitForFrame } from '@/shared/test-utils'
+import { pollUntil, query, waitForFrame } from '@/shared/test-utils'
 
 import type { WebUiCollapse } from '..'
 
 function queryTrack(el: WebUiCollapse): HTMLElement {
-  return el.shadowRoot!.querySelector<HTMLElement>('.wui-collapse-track')!
+  return query<HTMLElement>(el.shadowRoot, '.wui-collapse-track')
 }
 
 function queryContentContainer(el: WebUiCollapse): HTMLElement {
-  return el.shadowRoot!.querySelector<HTMLElement>('.wui-collapse-content')!
+  return query<HTMLElement>(el.shadowRoot, '.wui-collapse-content')
 }
 
 function queryInner(el: WebUiCollapse): HTMLElement {
-  return el.shadowRoot!.querySelector<HTMLElement>('.wui-collapse-inner')!
+  return query<HTMLElement>(el.shadowRoot, '.wui-collapse-inner')
 }
 
 /*

@@ -8,6 +8,7 @@ import type { WebUiEditableText, WebUiEvent } from '@greypan/web-ui'
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
 import { createApp, h, nextTick, ref, type ComponentPublicInstance, type Ref } from 'vue'
 
+import { query } from '@/__tests__/test-utils'
 import type { ResourceView } from '@/stores/library'
 
 import {
@@ -313,7 +314,7 @@ describe('ResourceList：行高测量（真实浏览器）', () => {
     expect(editor, 'r2 那一行换成了名称编辑器').not.toBeNull()
     editor!.select()
     await nextTick()
-    const textarea = editor!.shadowRoot!.querySelector<HTMLTextAreaElement>('textarea')!
+    const textarea = query<HTMLTextAreaElement>(editor?.shadowRoot, 'textarea')
     textarea.value = LONG_TITLE
     textarea.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
     await waitForGeometriesSettled(host)

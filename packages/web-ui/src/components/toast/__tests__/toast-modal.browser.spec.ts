@@ -8,7 +8,7 @@ import { afterEach, expect, it } from 'vite-plus/test'
 import { page } from 'vite-plus/test/browser'
 
 import { imagePreview } from '@/components/image-preview'
-import { getDialog, pollUntil, waitForFrame } from '@/shared/test-utils'
+import { getDialog, pollUntil, query, waitForFrame } from '@/shared/test-utils'
 
 import { toast } from '..'
 
@@ -39,7 +39,7 @@ it('keeps the same toast at the viewport edge as managed modal layers open and c
     () => !!document.querySelector('[data-wui-overlay-root]')?.shadowRoot?.querySelector('web-ui-toast'),
     'toast missing'
   )
-  const original = document.querySelector('[data-wui-overlay-root]')!.shadowRoot!.querySelector('web-ui-toast')!
+  const original = query<HTMLElement>(document.querySelector('[data-wui-overlay-root]')!.shadowRoot, 'web-ui-toast')
 
   const dialogComponent = document.createElement('web-ui-dialog')
   document.body.append(dialogComponent)
@@ -109,7 +109,7 @@ it.each(['right', 'left', 'top', 'bottom'] as const)(
     await page.elementLocator(notice).hover()
     drawer.open = false
     await drawer.updateComplete
-    const close = notice.shadowRoot!.querySelector<HTMLElement>('.toast-close-btn')!
+    const close = query<HTMLElement>(notice.shadowRoot, '.toast-close-btn')
     await page.elementLocator(close).click()
     expect(dialog.open).toBe(true)
     await pollUntil(() => !notice.isConnected, 'toast close button did not dismiss it')

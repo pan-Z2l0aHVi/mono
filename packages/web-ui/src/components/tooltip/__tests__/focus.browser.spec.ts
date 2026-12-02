@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 
 import type { WebUiButton } from '@/components/button'
-import { cleanupElement, pollUntil, queryA11y, waitForUpdate } from '@/shared/test-utils'
+import { cleanupElement, pollUntil, query, queryA11y, waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiTooltip } from '..'
 
@@ -52,7 +52,7 @@ describe('WebUiTooltip 焦点触发（浏览器）', () => {
     await waitForUpdate(tooltip)
     await waitForUpdate(trigger)
 
-    const button = trigger.shadowRoot!.querySelector('button')!
+    const button = query(trigger.shadowRoot, 'button')
     await userEvent.hover(button)
     await pollUntil(() => tooltip.open, 'Expected tooltip to open on hover')
     await userEvent.click(button)

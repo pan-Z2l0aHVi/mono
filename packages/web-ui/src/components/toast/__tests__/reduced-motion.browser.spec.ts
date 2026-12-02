@@ -3,13 +3,13 @@ import '@/components/theme'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { waitForFrame } from '@/shared/test-utils'
+import { query, waitForFrame } from '@/shared/test-utils'
 
 import type { WebUiToast } from '..'
 
 // 定位器（非断言）：panel 以 aria-live 标识（它是播报语义的载体），不用 class 名单。
 function queryPanel(el: WebUiToast): HTMLElement {
-  return el.shadowRoot!.querySelector<HTMLElement>('[aria-live]')!
+  return query<HTMLElement>(el.shadowRoot, '[aria-live]')
 }
 
 /*

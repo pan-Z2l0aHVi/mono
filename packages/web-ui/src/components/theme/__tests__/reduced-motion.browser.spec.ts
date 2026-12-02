@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 import type { WebUiIcon } from '@/components/icon'
 import { WebUiSpinner } from '@/components/spinner'
 import type { WebUiTheme } from '@/components/theme'
+import { query } from '@/shared/test-utils'
 
 /**
  * 无限加载循环在 `prefers-reduced-motion` 下的周期契约。
@@ -88,7 +89,7 @@ describe('系统 prefers-reduced-motion 下无限加载循环的周期（浏览�
     expect(theme.getOverlayRoot()?.contains(spinner)).toBe(true)
     const tokenColor = getComputedStyle(spinner).getPropertyValue('--wui-color-text-secondary').trim()
     expect(tokenColor, '前置：spinner 应在主题作用域内解析出文本次级色').not.toBe('')
-    const description = spinner.shadowRoot!.querySelector('.spinner-description')!
+    const description = query(spinner.shadowRoot, '.spinner-description')
     expect(getComputedStyle(description).color).toBe(resolvedColor(description.parentElement ?? spinner, tokenColor))
 
     const leafPeriods = loopPeriods(spinner, 'wui-spinner-leaf-fade')

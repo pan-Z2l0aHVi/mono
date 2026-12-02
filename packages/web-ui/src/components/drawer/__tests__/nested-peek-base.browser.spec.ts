@@ -2,7 +2,7 @@ import '..'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { getDialog, renderStepUntil, waitForAnimationsToFinish } from '@/shared/test-utils'
+import { getDialog, query, renderStepUntil, waitForAnimationsToFinish } from '@/shared/test-utils'
 import { setViewport } from '@/shared/test-utils/viewport'
 
 import type { WebUiDrawer } from '..'
@@ -154,7 +154,7 @@ async function stabilize(drawers: WebUiDrawer[], budget: Budget) {
 
 function readLefts(drawers: WebUiDrawer[]): number[] {
   return drawers.map(drawer =>
-    Number(drawer.shadowRoot!.querySelector('.wui-drawer-motion')!.getBoundingClientRect().left.toFixed(3))
+    Number(query(drawer.shadowRoot, '.wui-drawer-motion').getBoundingClientRect().left.toFixed(3))
   )
 }
 
@@ -183,7 +183,7 @@ async function openStack(budget: Budget, ...drawers: WebUiDrawer[]) {
 
 // 由深到浅（先打开的在下层）的左缘序列。
 function leftEdges(drawers: WebUiDrawer[]): number[] {
-  return drawers.map(drawer => drawer.shadowRoot!.querySelector('.wui-drawer-motion')!.getBoundingClientRect().left)
+  return drawers.map(drawer => query(drawer.shadowRoot, '.wui-drawer-motion').getBoundingClientRect().left)
 }
 
 /*

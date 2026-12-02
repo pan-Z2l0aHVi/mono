@@ -3,7 +3,7 @@ import '@/components/theme'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { cleanupElement, waitForUpdate } from '@/shared/test-utils'
+import { cleanupElement, query, waitForUpdate } from '@/shared/test-utils'
 
 afterEach(() => document.body.replaceChildren())
 
@@ -17,7 +17,7 @@ describe('WebUiTextarea variant（浏览器）', () => {
 
     try {
       await waitForUpdate(el)
-      const inner = el.shadowRoot!.querySelector<HTMLElement>('.wui-textarea-inner')!
+      const inner = query<HTMLElement>(el.shadowRoot, '.wui-textarea-inner')
       expect(inner.classList.contains('wui-glass')).toBe(true)
       expect(getComputedStyle(inner).backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
 

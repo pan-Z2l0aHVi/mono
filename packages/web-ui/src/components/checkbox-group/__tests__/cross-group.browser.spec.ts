@@ -4,7 +4,7 @@ import '@/components/checkbox'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import type { WebUiCheckbox } from '@/components/checkbox'
-import { pollUntil } from '@/shared/test-utils'
+import { pollUntil, query } from '@/shared/test-utils'
 
 import type { WebUiCheckboxGroup } from '..'
 
@@ -12,7 +12,7 @@ afterEach(() => document.body.replaceChildren())
 
 // 点击子 checkbox 的交互元素触发用户交互
 const clickChild = (checkbox: WebUiCheckbox) => {
-  checkbox.shadowRoot!.querySelector<HTMLElement>('[role="checkbox"]')!.click()
+  query<HTMLElement>(checkbox.shadowRoot, '[role="checkbox"]').click()
 }
 
 describe('CheckboxGroup 跨组移动成员（浏览器）', () => {

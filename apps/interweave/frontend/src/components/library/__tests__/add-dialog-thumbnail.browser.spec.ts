@@ -7,6 +7,8 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { page, userEvent } from 'vite-plus/test/browser'
 import { createApp, h, nextTick, ref } from 'vue'
 
+import { query } from '@/__tests__/test-utils'
+
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import type { LibraryQueueItem } from '../../../services/library'
 import AddDialog from '../AddDialog.vue'
@@ -124,7 +126,7 @@ describe('AddDialog 队列缩略图（真实浏览器）', () => {
       expect(buttons).toHaveLength(4)
       await waitFor(() => buttons.every(button => !!button.shadowRoot?.querySelector('button')), '按钮已渲染')
       expectFocusRingFits(drop)
-      for (const button of buttons) expectFocusRingFits(button.shadowRoot!.querySelector('button')!)
+      for (const button of buttons) expectFocusRingFits(query(button.shadowRoot, 'button'))
     } finally {
       await page.viewport(original.width, original.height)
     }
@@ -173,7 +175,7 @@ describe('AddDialog 队列缩略图（真实浏览器）', () => {
     const input = host.querySelector<HTMLElement>('web-ui-textarea')!
     await waitFor(() => input.getBoundingClientRect().height > 0, '找回输入框已渲染')
     expect(input.querySelector('[slot="suffix"] web-ui-button[aria-label="粘贴链接"]')).not.toBeNull()
-    input.shadowRoot!.querySelector('textarea')!.focus()
+    query<HTMLTextAreaElement>(input.shadowRoot, 'textarea').focus()
     expectFocusRingFits(input)
   })
 
@@ -247,7 +249,7 @@ describe('AddDialog 队列缩略图（真实浏览器）', () => {
     const tags = host.querySelector<WebUiButton>('web-ui-button[aria-label="编辑标签"]')!
     const remove = host.querySelector<WebUiButton>('web-ui-button[aria-label="移除待导入资源"]')!
     await waitFor(() => !!edit.shadowRoot?.querySelector('button'), '操作按钮已渲染')
-    edit.shadowRoot!.querySelector('button')!.focus()
+    query<HTMLButtonElement>(edit.shadowRoot, 'button').focus()
     await userEvent.tab()
     expect(tags.shadowRoot?.activeElement?.tagName).toBe('BUTTON')
     await userEvent.tab()
@@ -266,7 +268,7 @@ describe('AddDialog 队列缩略图（真实浏览器）', () => {
     await nextTick()
     const input = host.querySelector('web-ui-input')!
     await waitFor(() => !!input.shadowRoot?.querySelector('input'), '标签输入框已渲染')
-    input.shadowRoot!.querySelector('input')!.focus()
+    query<HTMLInputElement>(input.shadowRoot, 'input').focus()
     await userEvent.keyboard('tag')
     await nextTick()
     const add = host.querySelector<WebUiButton>('web-ui-button[aria-label="确认添加标签"]')!
@@ -346,7 +348,7 @@ describe('AddDialog 队列缩略图（真实浏览器）', () => {
       const empties = [...host.querySelectorAll<HTMLElement>('web-ui-empty')]
       expect(empties).toHaveLength(2)
       await waitFor(() => empties.every(empty => !!empty.shadowRoot?.querySelector('.empty-title')), '空状态已渲染')
-      const titles = empties.map(empty => empty.shadowRoot!.querySelector('.empty-title')!.getBoundingClientRect())
+      const titles = empties.map(empty => query(empty.shadowRoot, '.empty-title').getBoundingClientRect())
       expect(Math.abs(titles[0]!.top - titles[1]!.top)).toBeLessThan(2)
     } finally {
       await page.viewport(original.width, original.height)
@@ -445,7 +447,7 @@ describe('AddDialog 队列缩略图（真实浏览器）', () => {
     const scanDialog = host.querySelectorAll<HTMLElement>('web-ui-dialog')[1]!
     const switchEl = scanDialog.querySelector<HTMLElement>('web-ui-switch')!
     await waitFor(() => switchEl.getBoundingClientRect().height > 0, '扫描范围开关已渲染')
-    const desc = scanDialog.shadowRoot!.querySelector<HTMLElement>('.desc')!
+    const desc = query<HTMLElement>(scanDialog.shadowRoot, '.desc')
     const descRect = desc.getBoundingClientRect()
     const switchRect = switchEl.getBoundingClientRect()
     expect(descRect.bottom - switchRect.bottom).toBeGreaterThanOrEqual(18)

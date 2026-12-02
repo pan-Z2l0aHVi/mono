@@ -9,7 +9,7 @@ import { page, userEvent } from 'vite-plus/test/browser'
 
 import type { WebUiInput } from '@/components/input'
 import type { WebUiOption } from '@/components/option'
-import { pollUntil, waitForFrame } from '@/shared/test-utils'
+import { pollUntil, query, queryA11y, waitForFrame } from '@/shared/test-utils'
 
 import type { WebUiAutocomplete } from '..'
 
@@ -51,17 +51,17 @@ function getAllPortalPanels(selector: string): HTMLElement[] {
 
 // combobox ARIA 承载在 trigger 包装 div 上（跟随 select 的 wrapper div 模式）
 function comboboxTrigger(el: WebUiAutocomplete): HTMLElement {
-  return el.shadowRoot!.querySelector<HTMLElement>('[role="combobox"]')!
+  return query<HTMLElement>(el.shadowRoot, '[role="combobox"]')
 }
 
 // 默认 trigger 是 web-ui-input（README 契约）：原生 input 事件从内部 input 冒泡到
 // 包装 div 时 target 会 retarget 成这个 host，键入模拟因此落在它上面
 function defaultTrigger(el: WebUiAutocomplete): WebUiInput {
-  return el.shadowRoot!.querySelector<WebUiInput>('web-ui-input')!
+  return query<WebUiInput>(el.shadowRoot, 'web-ui-input')
 }
 
 function triggerInput(el: WebUiAutocomplete): HTMLInputElement {
-  return defaultTrigger(el).shadowRoot!.querySelector<HTMLInputElement>('input')!
+  return query<HTMLInputElement>(defaultTrigger(el).shadowRoot, 'input')
 }
 
 function typeText(el: WebUiAutocomplete, text: string) {
@@ -88,7 +88,7 @@ function customTrigger(el: WebUiAutocomplete): HTMLElement {
 }
 
 function triggerTextarea(el: WebUiAutocomplete): HTMLTextAreaElement {
-  return customTrigger(el).shadowRoot!.querySelector<HTMLTextAreaElement>('textarea')!
+  return query<HTMLTextAreaElement>(customTrigger(el).shadowRoot, 'textarea')
 }
 
 /**
@@ -127,7 +127,7 @@ describe('WebUiAutocomplete 组件（浏览器）', () => {
     const events: string[] = []
     el.addEventListener('input', () => events.push(`input:${el.value}`))
     el.addEventListener('change', () => events.push(`change:${el.value}:${el.selectedValue}`))
-    const button = defaultTrigger(el).shadowRoot!.querySelector<HTMLElement>('web-ui-button')!
+    const button = query<HTMLElement>(defaultTrigger(el).shadowRoot, 'web-ui-button')
     button.click()
     await pollUntil(() => events.length === 2, 'Expected clear events')
     expect(events).toEqual(['input:', 'change::'])
@@ -142,8 +142,8 @@ describe('WebUiAutocomplete 组件（浏览器）', () => {
     await el.updateComplete
     const input = defaultTrigger(el)
     await input.updateComplete
-    const prefix = input.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="prefix"]')!
-    const suffix = input.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="suffix"]')!
+    const prefix = query<HTMLSlotElement>(input.shadowRoot, 'slot[name="prefix"]')
+    const suffix = query<HTMLSlotElement>(input.shadowRoot, 'slot[name="suffix"]')
     await pollUntil(() => prefix.assignedElements({ flatten: true }).length === 1, 'Expected prefix to be slotted')
     expect(prefix.assignedElements({ flatten: true })[0]?.textContent).toBe('前缀')
     expect(suffix.assignedElements({ flatten: true })[0]?.textContent).toBe('后缀')
@@ -365,7 +365,7 @@ describe('WebUiAutocomplete 组件（浏览器）', () => {
     input.click()
     await el.updateComplete
 
-    const panel = el.shadowRoot!.querySelector<HTMLElement>('.autocomplete-overlay')!
+    const panel = query<HTMLElement>(el.shadowRoot, '.autocomplete-overlay')
     expect(panel.hidden).toBe(false)
 
     // typeText 的 input 事件同步走到 _close()：断言取的就是那次关闭之后的同一帧。
@@ -389,7 +389,7 @@ describe('WebUiAutocomplete 组件（浏览器）', () => {
     input.click()
     await el.updateComplete
 
-    const panel = el.shadowRoot!.querySelector<HTMLElement>('.autocomplete-overlay')!
+    const panel = query<HTMLElement>(el.shadowRoot, '.autocomplete-overlay')
     // 非 portal 模式下 option 留在 light DOM，经 panel 内的 slot 投影，不是 panel 的子节点
     el.querySelector<HTMLElement>('web-ui-option')!.click()
 
@@ -630,9 +630,7 @@ describe('WebUiAutocomplete 组件（浏览器）', () => {
     await waitForFrame()
     await el.updateComplete
 
-    const panel = portal
-      ? await waitForPortalPanel(theme)
-      : el.shadowRoot!.querySelector<HTMLElement>('.autocomplete-overlay')!
+    const panel = portal ? await waitForPortalPanel(theme) : query<HTMLElement>(el.shadowRoot, '.autocomplete-overlay')
     const scroll = panel.querySelector<HTMLElement>('.autocomplete-scroll')!
     const options = portal
       ? [...panel.querySelectorAll<WebUiOption>('web-ui-option')]
@@ -687,9 +685,7 @@ describe('WebUiAutocomplete 组件（浏览器）', () => {
     await waitForFrame()
     await el.updateComplete
 
-    const panel = portal
-      ? await waitForPortalPanel(theme)
-      : el.shadowRoot!.querySelector<HTMLElement>('.autocomplete-overlay')!
+    const panel = portal ? await waitForPortalPanel(theme) : query<HTMLElement>(el.shadowRoot, '.autocomplete-overlay')
     const scroll = panel.querySelector<HTMLElement>('.autocomplete-scroll')!
     const options = portal
       ? [...panel.querySelectorAll<WebUiOption>('web-ui-option')]
@@ -734,9 +730,7 @@ describe('WebUiAutocomplete 组件（浏览器）', () => {
     await waitForFrame()
     await el.updateComplete
 
-    const panel = portal
-      ? await waitForPortalPanel(theme)
-      : el.shadowRoot!.querySelector<HTMLElement>('.autocomplete-overlay')!
+    const panel = portal ? await waitForPortalPanel(theme) : query<HTMLElement>(el.shadowRoot, '.autocomplete-overlay')
     const scroll = panel.querySelector<HTMLElement>('.autocomplete-scroll')!
     expect(comboboxTrigger(el).getAttribute('aria-activedescendant')).toBeTruthy()
 
@@ -1091,7 +1085,7 @@ describe('WebUiAutocomplete 组件（浏览器）', () => {
     await waitForFrame()
     await el.updateComplete
 
-    const panel = el.shadowRoot!.querySelector<HTMLElement>('.autocomplete-overlay')!
+    const panel = query<HTMLElement>(el.shadowRoot, '.autocomplete-overlay')
     const wrapper = defaultTrigger(el)
     const panelRect = panel.getBoundingClientRect()
     const wrapperRect = wrapper.getBoundingClientRect()
@@ -1120,7 +1114,7 @@ describe('WebUiAutocomplete 组件（浏览器）', () => {
     anchor.click()
     await el.updateComplete
 
-    const panel = el.shadowRoot!.querySelector<HTMLElement>('.autocomplete-overlay')!
+    const panel = query<HTMLElement>(el.shadowRoot, '.autocomplete-overlay')
     await pollUntil(() => {
       const anchorRect = anchor.getBoundingClientRect()
       const panelRect = panel.getBoundingClientRect()
@@ -1152,7 +1146,7 @@ describe('WebUiAutocomplete 组件（浏览器）', () => {
     anchor.click()
     await el.updateComplete
     expect(el.open).toBe(true)
-    const panel = el.shadowRoot!.querySelector<HTMLElement>('.autocomplete-overlay')!
+    const panel = query<HTMLElement>(el.shadowRoot, '.autocomplete-overlay')
 
     // bottom-start（显式设置）：先确认左边缘对齐，再在打开态切换，居中只能是重定位的结果。
     await pollUntil(() => {
@@ -1181,7 +1175,7 @@ describe('WebUiAutocomplete 组件（浏览器）', () => {
     await el.updateComplete
     const innerInput = defaultTrigger(el)
     await innerInput.updateComplete
-    const inner = innerInput.shadowRoot!.querySelector<HTMLElement>('.wui-input-inner')!
+    const inner = query<HTMLElement>(innerInput.shadowRoot, '.wui-input-inner')
 
     expect(inner.classList.contains('wui-glass')).toBe(true)
     expect(getComputedStyle(inner).backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
@@ -1247,7 +1241,7 @@ describe('WebUiAutocomplete 组件（浏览器）', () => {
     await el.updateComplete
 
     // slotchange 是异步的：默认 trigger 若等它才让位，第一帧会渲染出 web-ui-input
-    expect(defaultTrigger(el)).toBeNull()
+    expect(queryA11y(el, 'web-ui-input')).toBeNull()
   })
 
   it('web-ui-textarea 自定义 trigger 可打开、过滤并用 option 回填', async () => {

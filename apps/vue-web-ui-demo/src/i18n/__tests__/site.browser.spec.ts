@@ -9,6 +9,7 @@ import { userEvent } from 'vite-plus/test/browser'
 import { nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
+import { query } from '@/__tests__/test-utils'
 import AppShell from '@/app/index.vue'
 import ComponentPage from '@/pages/components/[component].vue'
 import Home from '@/pages/home/index.vue'
@@ -33,7 +34,7 @@ async function mountShell(path: string) {
 async function select(label: string, value: string) {
   const host = document.querySelector<WebUiSelect>(`web-ui-select[aria-label="${label}"]`)!
   await host.updateComplete
-  const trigger = host.shadowRoot!.querySelector<HTMLElement>('[role="combobox"]')!
+  const trigger = query<HTMLElement>(host.shadowRoot, '[role="combobox"]')
   await userEvent.click(trigger)
   await vi.waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('true'))
   const options = Array.from(host.querySelectorAll<HTMLElement>('web-ui-option'))

@@ -5,7 +5,7 @@ import '@/components/theme'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 
-import { cleanupElement, queryA11y, waitForUpdate } from '@/shared/test-utils'
+import { cleanupElement, query, queryA11y, waitForUpdate } from '@/shared/test-utils'
 
 afterEach(() => document.body.replaceChildren())
 
@@ -104,7 +104,7 @@ describe('Web UI focus 契约（浏览器）', () => {
     theme.append(input)
     await waitForUpdate(input)
 
-    const inner = input.shadowRoot!.querySelector<HTMLElement>('.wui-input-inner')!
+    const inner = query<HTMLElement>(input.shadowRoot, '.wui-input-inner')
     expect(inner.classList.contains('wui-glass')).toBe(true)
     expect(getComputedStyle(inner).backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
 

@@ -20,7 +20,7 @@ import { userEvent } from 'vite-plus/test/browser'
 import type { WebUiDrawer } from '@/components/drawer'
 import { imagePreview } from '@/components/image-preview'
 import type { WebUiSelect } from '@/components/select'
-import { getDialog, pollUntil, waitForFrame } from '@/shared/test-utils'
+import { getDialog, pollUntil, query, waitForFrame } from '@/shared/test-utils'
 
 afterEach(() => document.body.replaceChildren())
 
@@ -70,7 +70,7 @@ function createDrawerWithSelect(portal: boolean) {
 }
 
 async function openSelectInsideDrawer(select: WebUiSelect) {
-  const trigger = select.shadowRoot!.querySelector<HTMLElement>('[role="combobox"]')!
+  const trigger = query<HTMLElement>(select.shadowRoot, '[role="combobox"]')
   trigger.click()
   await waitForFrame()
   await select.updateComplete

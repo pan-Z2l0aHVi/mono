@@ -366,7 +366,7 @@ describe('WebUiDrawer drag bar 不劫持控件（浏览器）', () => {
    */
   it('footer 区域压在 drag bar 带上的那个点命中的是拖拽面，不是胶囊', async () => {
     const el = await mountDrawer({ placement: 'top', footer: true })
-    const footer = el.shadowRoot!.querySelector<HTMLElement>('.wui-drawer-footer')!
+    const footer = query<HTMLElement>(el.shadowRoot, '.wui-drawer-footer')
     const barRect = getDragBar(el).getBoundingClientRect()
     const footerRect = footer.getBoundingClientRect()
 

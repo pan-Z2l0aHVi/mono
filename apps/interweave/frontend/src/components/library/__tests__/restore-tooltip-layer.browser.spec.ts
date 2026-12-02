@@ -5,6 +5,8 @@ import type { WebUiTooltip } from '@greypan/web-ui'
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
+import { query } from '@/__tests__/test-utils'
+
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import type { LibraryRestoreQueueItem } from '../restore'
 import RestoreDialog from '../RestoreDialog.vue'
@@ -72,7 +74,7 @@ describe('RestoreDialog tooltip 层级', () => {
     await nextTick()
     const dialogHost = host.querySelector<HTMLElement & { updateComplete?: Promise<boolean> }>('web-ui-dialog')!
     await dialogHost.updateComplete
-    const nativeDialog = dialogHost.shadowRoot!.querySelector('dialog')!
+    const nativeDialog = query(dialogHost.shadowRoot, 'dialog')
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
 
     const rows = [...host.querySelectorAll<HTMLElement>('[data-dialog-row]')]
@@ -93,7 +95,7 @@ describe('RestoreDialog tooltip 层级', () => {
     const children = [...nativeDialog.children]
     expect(children.indexOf(portalHost)).toBeGreaterThan(children.indexOf(dialogBody))
 
-    const panel = portalHost.shadowRoot!.querySelector<HTMLElement>('.tooltip-panel.portal')!
+    const panel = query<HTMLElement>(portalHost.shadowRoot, '.tooltip-panel.portal')
     expect(panel.textContent?.trim()).toBe('手动选取')
     const panelStyle = getComputedStyle(panel)
     expect(panelStyle.position).toBe('fixed')
@@ -104,7 +106,7 @@ describe('RestoreDialog tooltip 层级', () => {
     expect(panelRect.height).toBeGreaterThan(0)
 
     // 原宿主 shadow 内的本地面板处于隐藏态，不会在行内渲染
-    const localPanel = firstTooltip.shadowRoot!.querySelector<HTMLElement>('.tooltip-panel:not(.portal)')!
+    const localPanel = query<HTMLElement>(firstTooltip.shadowRoot, '.tooltip-panel:not(.portal)')
     expect(getComputedStyle(localPanel).display).toBe('none')
   })
 })

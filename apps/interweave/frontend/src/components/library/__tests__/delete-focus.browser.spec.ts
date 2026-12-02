@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 import { createApp, h, nextTick, ref } from 'vue'
 
+import { query } from '@/__tests__/test-utils'
 import type { ResourceView } from '@/stores/library'
 
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
@@ -93,7 +94,7 @@ describe('删除确认后的焦点恢复', () => {
         '确认对话框未打开'
       )
       const confirm = [...host.querySelectorAll('web-ui-button')].find(button => button.textContent?.trim() === '删除')!
-      await userEvent.click(confirm.shadowRoot!.querySelector('button')!)
+      await userEvent.click(query(confirm.shadowRoot, 'button'))
       await waitFor(
         () => document.activeElement?.getAttribute('data-resource-id') === 'second',
         '关闭后焦点未到剩余资源'

@@ -3,7 +3,7 @@ import '..'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 
-import { pollUntil, waitForFrame, waitForUpdate } from '@/shared/test-utils'
+import { pollUntil, query, waitForFrame, waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiSegmented } from '..'
 import type { WebUiSegmentedTrigger } from '../../segmented-trigger'
@@ -21,7 +21,7 @@ describe('WebUiSegmented 初始 value 与子 trigger 升级时序（浏览器）
     await waitForUpdate(group)
     await pollUntil(() => Number.parseFloat(group.style.getPropertyValue('--indicator-width')) > 0, '选中背景未定位')
     const selected = group.querySelector('web-ui-segmented-trigger')!.getBoundingClientRect()
-    const indicator = group.shadowRoot!.querySelector<HTMLElement>('.wui-segmented-indicator')!.getBoundingClientRect()
+    const indicator = query<HTMLElement>(group.shadowRoot, '.wui-segmented-indicator').getBoundingClientRect()
     expect(indicator.left).toBeCloseTo(selected.left, 0)
     expect(indicator.right).toBeCloseTo(selected.right, 0)
   })
@@ -43,7 +43,7 @@ describe('WebUiSegmented 初始 value 与子 trigger 升级时序（浏览器）
     )
     const selected = group.querySelector('web-ui-segmented-trigger')!
     await waitForFrame()
-    const indicator = group.shadowRoot!.querySelector<HTMLElement>('.wui-segmented-indicator')!
+    const indicator = query<HTMLElement>(group.shadowRoot, '.wui-segmented-indicator')
     expect(indicator.getBoundingClientRect().width).toBeCloseTo(selected.getBoundingClientRect().width, 0)
     expect(indicator.getAnimations().filter(animation => animation instanceof CSSTransition)).toHaveLength(0)
     expect(Number.parseFloat(group.style.getPropertyValue('--indicator-width'))).toBeCloseTo(
@@ -84,7 +84,7 @@ describe('WebUiSegmented 初始 value 与子 trigger 升级时序（浏览器）
 
     // 换渲染 rect 锚（同文件 :25-26 的现成写法）：--indicator-* 是内部测量变量，
     // indicator 的渲染几何才是用户看见的后果。
-    const indicator = group.shadowRoot!.querySelector<HTMLElement>('.wui-segmented-indicator')!
+    const indicator = query<HTMLElement>(group.shadowRoot, '.wui-segmented-indicator')
     const selectedRect = triggers[1]?.getBoundingClientRect()
     expect(selectedRect).toBeDefined()
     const indicatorRect = indicator.getBoundingClientRect()

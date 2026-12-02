@@ -2,6 +2,8 @@ import '../index'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
+import { query } from '@/shared/test-utils'
+
 import type { WebUiDrawer } from '../index'
 
 const mounted: WebUiDrawer[] = []
@@ -32,8 +34,8 @@ async function mountDrawer(attrs: Record<string, string | boolean>): Promise<Web
 describe('web-ui-drawer drag-handle-only（真实浏览器）', () => {
   it('默认（dragHandleOnly=false）时拖拽热区覆盖整条内缘，开启后仅收敛在 handle 胶囊附近且不遮挡底部控件', async () => {
     const fullEdge = await mountDrawer({ open: true, placement: 'right', draggable: true })
-    const fullZone = fullEdge.shadowRoot!.querySelector<HTMLElement>('.wui-drawer-drag-zone')!
-    const fullPanel = fullEdge.shadowRoot!.querySelector<HTMLElement>('.wui-drawer-motion')!
+    const fullZone = query<HTMLElement>(fullEdge.shadowRoot, '.wui-drawer-drag-zone')
+    const fullPanel = query<HTMLElement>(fullEdge.shadowRoot, '.wui-drawer-motion')
     expect(fullEdge.dragHandleOnly).toBe(false)
     expect(Math.round(fullZone.getBoundingClientRect().height)).toBe(
       Math.round(fullPanel.getBoundingClientRect().height)
@@ -58,8 +60,8 @@ describe('web-ui-drawer drag-handle-only（真实浏览器）', () => {
     await handleOnly.updateComplete
     await new Promise(resolve => requestAnimationFrame(resolve))
 
-    const zone = handleOnly.shadowRoot!.querySelector<HTMLElement>('.wui-drawer-drag-zone')!
-    const bar = handleOnly.shadowRoot!.querySelector<HTMLElement>('.wui-drawer-drag-bar')!
+    const zone = query<HTMLElement>(handleOnly.shadowRoot, '.wui-drawer-drag-zone')
+    const bar = query<HTMLElement>(handleOnly.shadowRoot, '.wui-drawer-drag-bar')
     const zoneRect = zone.getBoundingClientRect()
     const barRect = bar.getBoundingClientRect()
     const btnRect = bottomLeftButton.getBoundingClientRect()

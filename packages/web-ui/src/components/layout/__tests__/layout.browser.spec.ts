@@ -52,8 +52,8 @@ describe('WebUiLayout 组件（浏览器）', () => {
     layout.style.setProperty('--wui-layout-sidebar-padding-left', '16px')
     layout.style.setProperty('--wui-layout-sidebar-padding-bottom', '24px')
     await layout.updateComplete
-    const aside = layout.shadowRoot!.querySelector('aside')!.getBoundingClientRect()
-    const panel = layout.shadowRoot!.querySelector('.aside-panel')!.getBoundingClientRect()
+    const aside = query(layout.shadowRoot, 'aside').getBoundingClientRect()
+    const panel = query(layout.shadowRoot, '.aside-panel').getBoundingClientRect()
     expect(panel.top - aside.top).toBeCloseTo(40)
     expect(panel.left - aside.left).toBeCloseTo(16)
     expect(aside.bottom - panel.bottom).toBeCloseTo(24)
@@ -278,7 +278,7 @@ describe('WebUiLayout 组件（浏览器）', () => {
       layout.style.setProperty('--wui-layout-mobile-toggle-left', '96px')
       await layout.updateComplete
       const content = layout.querySelector<HTMLElement>('[slot="header"]')!
-      const header = layout.shadowRoot!.querySelector('header')!
+      const header = query(layout.shadowRoot, 'header')
       expect(content.getBoundingClientRect().width).toBeCloseTo(header.getBoundingClientRect().width)
     })
 
@@ -314,7 +314,7 @@ describe('WebUiLayout 组件（浏览器）', () => {
       await layout.updateComplete
 
       const toggle = byLabel(layout, 'Open navigation menu')
-      const header = layout.shadowRoot!.querySelector('header')!.getBoundingClientRect()
+      const header = query(layout.shadowRoot, 'header').getBoundingClientRect()
       expect(toggle.getBoundingClientRect().left - header.left).toBeCloseTo(80)
       expect(toggle.getBoundingClientRect().top - header.top).toBeCloseTo(24)
       // 右侧与底部没有对齐锚点，断言的就是 token 落到对应外边距这一步。
@@ -326,8 +326,8 @@ describe('WebUiLayout 组件（浏览器）', () => {
       const drawer = query<HTMLElement>(layout.shadowRoot, 'web-ui-drawer')
       await pollUntil(() => drawer.hasAttribute('open'), 'Expected drawer to open')
       await waitForAnimationsToFinish([drawer], 8_000)
-      const viewport = layout.shadowRoot!.querySelector<HTMLElement>('.sidebar-viewport')!
-      const content = drawer.shadowRoot!.querySelector<HTMLElement>('.wui-drawer-content')!
+      const viewport = query<HTMLElement>(layout.shadowRoot, '.sidebar-viewport')
+      const content = query<HTMLElement>(drawer.shadowRoot, '.wui-drawer-content')
       const style = getComputedStyle(content)
       const innerHeight = content.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
       expect(viewport.getBoundingClientRect().height).toBeCloseTo(innerHeight)

@@ -2,7 +2,7 @@ import '..'
 
 import { afterEach, expect, it } from 'vite-plus/test'
 
-import { pollUntil, waitForAnimationsToFinish } from '@/shared/test-utils'
+import { pollUntil, query, waitForAnimationsToFinish } from '@/shared/test-utils'
 
 afterEach(() => document.body.replaceChildren())
 
@@ -14,7 +14,7 @@ it('toast-close 等待实际退出过渡结束，支持比进入更长的退出�
   await el.updateComplete
   el.show()
   await el.updateComplete
-  const panel = el.shadowRoot!.querySelector<HTMLElement>('[aria-live]')!
+  const panel = query<HTMLElement>(el.shadowRoot, '[aria-live]')
   expect(await waitForAnimationsToFinish([el, panel])).toBe(true)
 
   let closed = 0

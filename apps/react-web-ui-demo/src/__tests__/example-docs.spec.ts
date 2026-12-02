@@ -8,6 +8,8 @@ import { render, waitFor } from '@testing-library/react'
 import { createElement } from 'react'
 import { describe, expect, it, vi } from 'vite-plus/test'
 
+import { query } from '@/__tests__/test-utils'
+
 import Codeblock from '../components/codeblock'
 import { MetaComp } from '../components/meta'
 import readme from '../generated/readme/README.CN.meta'
@@ -115,7 +117,7 @@ describe('通用 meta 渲染', () => {
           ...view.container.querySelectorAll<HTMLElement & { value?: string }>('web-ui-segmented-trigger')
         ].find(item => item.value === manager)
         await waitFor(() => expect(trigger?.shadowRoot?.querySelector('[role="option"]')).toBeTruthy())
-        trigger!.shadowRoot!.querySelector<HTMLElement>('[role="option"]')!.click()
+        query<HTMLElement>(trigger?.shadowRoot, '[role="option"]').click()
         await waitFor(() =>
           expect(visibleText(view.container.querySelector('[data-code] pre')!.innerHTML)).toBe(command)
         )
@@ -158,7 +160,7 @@ describe('通用 meta 渲染', () => {
       item => item.value === 'vue'
     )
     await waitFor(() => expect(vueTrigger?.shadowRoot?.querySelector('[role="option"]')).toBeTruthy())
-    vueTrigger!.shadowRoot!.querySelector<HTMLElement>('[role="option"]')!.click()
+    query<HTMLElement>(vueTrigger?.shadowRoot, '[role="option"]').click()
 
     await waitFor(() => expect(card.getAttribute('data-codeblock')).toBe('vue'))
     expect(visibleText(card.querySelector('[data-code] pre')?.innerHTML ?? '')).toBe('vue source')

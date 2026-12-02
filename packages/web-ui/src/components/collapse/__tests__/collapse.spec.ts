@@ -316,7 +316,7 @@ describe('WebUiCollapse 组件', () => {
     it('只有展开落稳态带 settled 标记，关闭稳态与收起后都没有', async () => {
       const el = createCollapse()
       await waitForUpdate(el)
-      const track = el.shadowRoot!.querySelector<HTMLElement>('.wui-collapse-track')!
+      const track = query<HTMLElement>(el.shadowRoot, '.wui-collapse-track')
 
       expect(track.hasAttribute('data-wui-settled')).toBe(false)
 

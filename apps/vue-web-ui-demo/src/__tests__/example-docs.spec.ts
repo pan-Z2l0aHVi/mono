@@ -8,6 +8,8 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { defineComponent, h } from 'vue'
 
+import { query } from '@/__tests__/test-utils'
+
 import Codeblock from '../components/codeblock/index.vue'
 import { MetaComp } from '../components/meta'
 import readme from '../generated/readme/README.CN.meta'
@@ -114,7 +116,7 @@ describe('通用 meta 渲染', () => {
         const trigger = wrapper
           .findAll('web-ui-segmented-trigger')
           .find(item => (item.element as { value?: string }).value === manager)
-        trigger!.element.shadowRoot!.querySelector<HTMLElement>('[role="option"]')!.click()
+        query<HTMLElement>(trigger?.element.shadowRoot, '[role="option"]').click()
         await flushPromises()
         expect(visibleText(wrapper.find('[data-code] pre').element.innerHTML)).toBe(command)
         await wrapper.find('web-ui-button[data-copy]').trigger('click')
@@ -158,7 +160,7 @@ describe('通用 meta 渲染', () => {
       .find(item => (item.element as { value?: string }).value === 'react')
     await flushPromises()
     // 切换器自身处理点击的是 shadowRoot 里的 `[role="option"]`，宿主节点上没有该监听。
-    reactTrigger!.element.shadowRoot!.querySelector<HTMLElement>('[role="option"]')!.click()
+    query<HTMLElement>(reactTrigger?.element.shadowRoot, '[role="option"]').click()
 
     await flushPromises()
     expect(wrapper.find('[data-codeblock]').attributes('data-codeblock')).toBe('tsx')

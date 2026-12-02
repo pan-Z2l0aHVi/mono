@@ -5,7 +5,7 @@ import '@/components/theme'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { page } from 'vite-plus/test/browser'
 
-import { afterRenderStep, pollUntil, waitForAnimationsToFinish } from '@/shared/test-utils'
+import { afterRenderStep, pollUntil, query, waitForAnimationsToFinish } from '@/shared/test-utils'
 import { scrollElementTo } from '@/shared/test-utils/viewport'
 
 import type { WebUiCollapse } from '..'
@@ -20,15 +20,15 @@ function createCollapse(
 }
 
 function queryContentContainer(el: WebUiCollapse): HTMLElement {
-  return el.shadowRoot!.querySelector<HTMLElement>('.wui-collapse-content')!
+  return query<HTMLElement>(el.shadowRoot, '.wui-collapse-content')
 }
 
 function queryInner(el: WebUiCollapse): HTMLElement {
-  return el.shadowRoot!.querySelector<HTMLElement>('.wui-collapse-inner')!
+  return query<HTMLElement>(el.shadowRoot, '.wui-collapse-inner')
 }
 
 function queryTrack(el: WebUiCollapse): HTMLElement {
-  return el.shadowRoot!.querySelector<HTMLElement>('.wui-collapse-track')!
+  return query<HTMLElement>(el.shadowRoot, '.wui-collapse-track')
 }
 
 // 目标 track 连续两次渲染步进空闲后才宣布收敛，中断或取消交由 WAAPI 完成语义处理。
@@ -106,7 +106,7 @@ describe('WebUiCollapse 组件（浏览器）', () => {
 
     const trigger = el.querySelector('web-ui-button')!
     await trigger.updateComplete
-    const button = trigger.shadowRoot!.querySelector<HTMLButtonElement>('button[part="button"]')!
+    const button = query<HTMLButtonElement>(trigger.shadowRoot, 'button[part="button"]')
     expect(button.disabled).toBe(true)
 
     let clickCount = 0

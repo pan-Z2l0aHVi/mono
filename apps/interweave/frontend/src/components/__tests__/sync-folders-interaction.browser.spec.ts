@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { page, userEvent } from 'vite-plus/test/browser'
 import { createApp, h, nextTick } from 'vue'
 
+import { query } from '@/__tests__/test-utils'
 import { SyncFolderStatus, type LibraryRuntime, type SyncFolderDTO } from '@/services/library'
 
 import SettingsDialog from '../SettingsDialog.vue'
@@ -192,10 +193,8 @@ describe('SyncFoldersSettings 焦点与卡片几何（浏览器）', () => {
     await nextTick()
     await new Promise(resolve => setTimeout(resolve, 150))
 
-    const settingsCard = settingsHost.querySelector('web-ui-dialog')!.shadowRoot!.querySelector('dialog')!
-    const filterDialog = syncHost
-      .querySelectorAll<HTMLElement>('web-ui-dialog')[1]!
-      .shadowRoot!.querySelector('dialog')!
+    const settingsCard = query(settingsHost.querySelector('web-ui-dialog')?.shadowRoot, 'dialog')
+    const filterDialog = query(syncHost.querySelectorAll<HTMLElement>('web-ui-dialog')[1]?.shadowRoot, 'dialog')
     const sRect = settingsCard.getBoundingClientRect()
     const fRect = filterDialog.getBoundingClientRect()
 
@@ -253,8 +252,8 @@ describe('SyncFoldersSettings 焦点与卡片几何（浏览器）', () => {
     const filterDialogHost = allDialogs.find(el => el !== outerDialogHost && el.hasAttribute('open'))!
     expect(filterDialogHost.parentElement?.closest('web-ui-dialog')).toBeNull()
 
-    const sRect = outerDialogHost.shadowRoot!.querySelector('dialog')!.getBoundingClientRect()
-    const fRect = filterDialogHost.shadowRoot!.querySelector('dialog')!.getBoundingClientRect()
+    const sRect = query(outerDialogHost.shadowRoot, 'dialog').getBoundingClientRect()
+    const fRect = query(filterDialogHost.shadowRoot, 'dialog').getBoundingClientRect()
 
     expect(Math.abs(fRect.width - sRect.width)).toBeLessThan(1.5)
     expect(Math.abs(fRect.height - sRect.height)).toBeLessThan(1.5)

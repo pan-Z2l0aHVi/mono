@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { page } from 'vite-plus/test/browser'
 import { createApp, h, nextTick } from 'vue'
 
+import { query } from '@/__tests__/test-utils'
+
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import type { LibraryQueueItem } from '../../../services/library'
 import AddDialog from '../AddDialog.vue'
@@ -75,7 +77,7 @@ describe('双栏 dialog 的 chrome 收紧', () => {
 
       // 几何护栏：header 底到栏标题顶的实距上限，锁住「token 收紧确实落到布局」。
       // 收紧后实测 ≈11px；上限放宽到 13 留字体渲染余量，回退到默认 16 会到 ≈19。
-      const header = dialog.shadowRoot!.querySelector<HTMLElement>('.header')!
+      const header = query<HTMLElement>(dialog.shadowRoot, '.header')
       const title = [...host.querySelectorAll('h3')].find(el => el.textContent?.trim() === '待导入')!
       const gap = title.getBoundingClientRect().top - header.getBoundingClientRect().bottom
       expect(gap).toBeGreaterThan(5)
