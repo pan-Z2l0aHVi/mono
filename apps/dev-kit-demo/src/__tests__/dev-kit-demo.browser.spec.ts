@@ -325,20 +325,25 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
       await waitFor(() => (document.title === '存储 · browser-kit — Dev Kit Demo' ? true : null))
 
       await router.push('/js-kit/shortcut')
-      await waitFor(() => (document.title.includes('· js-kit — Dev Kit Demo') ? true : null))
+      await waitFor(() => (document.title === 'shortcut · js-kit — Dev Kit Demo' ? true : null))
 
       await router.push('/browser-kit/shortcut')
       await waitFor(() => (document.title === '事件简写 · browser-kit — Dev Kit Demo' ? true : null))
 
+      await router.push('/browser-kit/tracker')
+      await waitFor(() => (host.textContent?.includes('运行中') ? true : null))
+
       await loadDemoLocale('en')
+      await waitFor(() =>
+        host.textContent?.includes('Running') && !host.textContent?.includes('运行中') ? true : null
+      )
+
+      await router.push('/browser-kit/shortcut')
       await waitFor(() => (document.title === 'Event Shortcut · browser-kit — Dev Kit Demo' ? true : null))
 
       await router.push('/home')
       await waitFor(() => (document.title === 'Overview — Dev Kit Demo' ? true : null))
       await waitFor(() => (host.textContent?.includes('Sync/async safe execution wrapper (safeCall)') ? true : null))
-
-      await router.push('/browser-kit/tracker')
-      await waitFor(() => (host.textContent?.includes('Running') ? true : null))
 
       await router.push('/js-kit/not-a-real-module')
       await waitFor(() => (document.title === 'Page Not Found — Dev Kit Demo' ? true : null))
