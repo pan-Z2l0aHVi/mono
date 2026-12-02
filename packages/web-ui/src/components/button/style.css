@@ -116,10 +116,10 @@ button:active:not(:disabled, [data-pointer-outside]) {
 }
 
 :host([variant='danger']) {
-  --wui-button-color: var(--wui-color-danger, #dc2626);
-  --wui-button-bg: color-mix(in srgb, var(--wui-color-danger, #dc2626) 18%, var(--wui-color-surface, #fff));
-  --wui-button-bg-hover: color-mix(in srgb, var(--wui-color-danger, #dc2626) 26%, var(--wui-color-surface, #fff));
-  --wui-button-bg-active: color-mix(in srgb, var(--wui-color-danger, #dc2626) 45%, var(--wui-color-surface, #fff));
+  --wui-button-color: color-mix(in srgb, var(--wui-color-danger, #dc2626) 50%, var(--wui-color-text, #1b1b20));
+  --wui-button-bg: color-mix(in srgb, var(--wui-color-danger, #dc2626) 14%, var(--wui-color-surface, #fff));
+  --wui-button-bg-hover: color-mix(in srgb, var(--wui-color-danger, #dc2626) 20%, var(--wui-color-surface, #fff));
+  --wui-button-bg-active: color-mix(in srgb, var(--wui-color-danger, #dc2626) 26%, var(--wui-color-surface, #fff));
 }
 
 /* .wui-glass 样式由 @/classes/glass.css 提供 */

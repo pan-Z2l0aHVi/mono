@@ -95,10 +95,11 @@ ${darkSelector} .${MDM_MARKDOWN_SECONDARY_CLASS} {
 }
 
 ${darkSelector} .${MDM_MARKDOWN_CLASS} :not(pre) > code {
-  color: #ff7369;
+  color: var(--mdm-code-color, #ff857a);
 }
 
 ${darkSelector} .${MDM_MARKDOWN_CLASS} a {
+  color: var(--wui-color-accent-text, color-mix(in srgb, var(--wui-color-accent, #0a84ff) 75%, white));
   text-decoration-color: currentcolor;
 }
 
@@ -229,7 +230,7 @@ ${darkSelector} .${MDM_MARKDOWN_CLASS} th {
 
   font-family: SFMono-Regular, menlo, consolas, 'Liberation Mono', courier, monospace;
   font-size: 85%;
-  color: #eb5757;
+  color: var(--mdm-code-color, #b91c1c);
 
   background-color: rgb(135 131 120 / 0.15);
 }

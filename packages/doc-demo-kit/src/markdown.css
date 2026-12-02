@@ -45,3 +45,7 @@
     display: none;
   }
 }
+
+web-ui-theme[resolved-appearance='dark'] .mdm-markdown .mdm-heading-mark {
+  color: var(--wui-color-accent-text, color-mix(in srgb, var(--wui-color-accent, #0a84ff) 75%, white));
+}
