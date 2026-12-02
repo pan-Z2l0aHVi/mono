@@ -1,5 +1,31 @@
 # @greypan/web-ui
 
+## 16.0.0
+
+### Major Changes
+
+- daa3121: Unify disabled auto-close behavior across `web-ui-select` and `web-ui-autocomplete`: disabling an open combobox via either the `disabled` property/attribute or an ancestor `<fieldset disabled>` (`formDisabledCallback`) now automatically closes the dropdown, dispatches `open-change` (`{ open: false }`), cancels pending open triggers, restores portal content, and releases scroll lock. Previously, `web-ui-select` kept its dropdown open and swallowed `Escape` when disabled while open; `web-ui-autocomplete` continues to keep its panel open and swallow `Escape` when `readonly` is toggled while open.
+- b28190e: Unify surface `variant` (`'glass' | 'secondary' | 'ghost'`, default `'glass'`) across `web-ui-input`, `web-ui-textarea`, `web-ui-autocomplete`, `web-ui-select`, and `web-ui-input-number`, replacing `borderless` and splitting `web-ui-select`'s icon mode into a boolean `icon` attribute, and exposing `--wui-select-bg`, `--wui-select-bg-hover`, and `--wui-select-bg-active` CSS custom properties on `web-ui-select`.
+  
+  Breaking changes:
+  
+  - Remove `borderless` from `web-ui-input`, `web-ui-textarea`, and `web-ui-autocomplete`; migrate existing `borderless` usage to `variant="ghost"`.
+  - Replace `web-ui-select` `variant="label" | "icon"` with the boolean `icon` attribute (aligned with `web-ui-button icon`) so `variant` controls the trigger surface (`glass`, `secondary`, `ghost`); migrate existing `<web-ui-select variant="icon">` usage to `<web-ui-select icon>`.
+
+### Minor Changes
+
+- 9469a31: Add the lucide circle-question-mark icon to the built-in icon registry.
+- 1031cf5: Add lucide zoom-in, zoom-out, rotate-cw, rotate-ccw and check-badge icons to the built-in icon registry.
+
+### Patch Changes
+
+- d8f588c: Consolidate shared combobox session orchestration for `web-ui-select` and `web-ui-autocomplete` into `defineComboboxSession` (internal structural refactor with no public behavior changes).
+- 2be56cd: Extract shared `defineDeclarativeOverlay` orchestration across `popover` and `tooltip` and consolidate theme/fallback overlay container resolution into `resolveOverlayRoot`.
+- e369865: Extract internal `defineLabelledbyBridge` shared primitive to consolidate cross-Shadow-DOM `aria-labelledby` resolution, native `ariaLabelledByElements` fast-path binding, AccName text computation, and shared per-root observer lifecycle across `web-ui-input-number`, `web-ui-slider`, and `web-ui-autocomplete`.
+- c111a7a: Consolidate shared native `<dialog>` modal lifecycle orchestration (`native-dialog-presence`, `open-overlay`, `scroll-lock`, selection clearing, and native close routing) into `defineModalDialog`, extract `trapNestedDialogTabKey` for nested modal tab trapping, and colocate single-consumer helpers (`nested-drawer-layers`, `element-height`, and `pinch-gesture`) into their owning components with no public API or behavior changes.
+- 06f1560: Add the `octicon:trash-16` icon (`octiconTrash16`) to the built-in icon catalog.
+- 6e4b06b: Update secondary surface background, add `--wui-color-text-placeholder`, default tooltip text color via `--wui-tooltip-color`, and add new icons (`coolicons`, `ic:outline-content-copy`, `radix-icons:trash`, `akar-icons:more-horizontal`).
+
 ## 15.0.0
 
 ### Major Changes
