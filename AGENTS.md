@@ -30,6 +30,7 @@ pnpm + Turborepo monorepo：发布 `@greypan/*` 工具包与 Lit Web Components�
 | 构建、打包、demo dev、lint 盲区、CI 缓存与门控 | [build.md](docs/agents/build.md)、[ci.md](docs/agents/ci.md) |
 | 入库生成物清单、重新生成与审查滤除 | [generated-artifacts.md](docs/agents/generated-artifacts.md) |
 | 本地验证、全量 check 门、浏览器/原生冒烟与资源回收 | [verification.md](docs/agents/verification.md)、[test-authoring](.agents/skills/test-authoring/SKILL.md) |
+| 高风险方案起草、对抗性盲审与方案收敛 | [adversarial-plan-review](.agents/skills/adversarial-plan-review/SKILL.md) |
 | 跨包公共契约与影响面分析 | [monorepo-change-impact](.agents/skills/monorepo-change-impact/SKILL.md) |
 | 工作流、授权边界、提交规范、PR 自动跟进与审查、发布 | [workflow.md](docs/agents/workflow.md)、[review.md](docs/agents/review.md)、[release.md](docs/agents/release.md) |
 | Worktree 初始化、mise/缓存、依赖放置与脚本/根命令规范 | [environment.md](docs/agents/environment.md)、[scripts-and-commands.md](docs/agents/scripts-and-commands.md) |
