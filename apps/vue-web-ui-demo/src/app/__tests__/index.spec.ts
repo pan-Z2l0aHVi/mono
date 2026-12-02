@@ -1,4 +1,3 @@
-import type { WebUiLayout } from '@greypan/web-ui'
 import { createHead } from '@unhead/vue/client'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -14,9 +13,7 @@ import AppShell from '../index.vue'
 const PageStub = defineComponent({ template: '<div data-testid="page" />' })
 
 function layoutRoot() {
-  const element = document.querySelector('web-ui-layout') as
-    | (HTMLElement & WebUiLayout & { updateComplete: Promise<unknown> })
-    | null
+  const element = document.querySelector('web-ui-layout')
   if (!element) throw new Error('web-ui-layout not found')
   return element
 }
@@ -35,7 +32,7 @@ function navRoot() {
 function navItemState() {
   const link = navRoot().querySelector('a[aria-label="Button"]')
   if (!link) throw new Error('nav link not found')
-  const tooltip = link.closest('web-ui-tooltip') as (HTMLElement & { content?: string }) | null
+  const tooltip = link.closest('web-ui-tooltip')
   return { text: link.textContent?.trim() ?? '', tooltip: tooltip?.content ?? null }
 }
 

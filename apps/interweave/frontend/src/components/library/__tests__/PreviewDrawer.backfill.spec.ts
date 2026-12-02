@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
@@ -52,20 +53,22 @@ function stubCanvas(options: { pixelValue?: number; throwSecurityError?: boolean
     const el = origCreate(tag, opts)
     if (tag.toLowerCase() === 'canvas') {
       const canvas = el as HTMLCanvasElement
-      vi.spyOn(canvas, 'getContext').mockReturnValue({
-        drawImage: () => {
-          if (options.throwSecurityError) {
-            throw new DOMException('Tainted canvas', 'SecurityError')
+      vi.spyOn(canvas, 'getContext').mockReturnValue(
+        fromAny<CanvasRenderingContext2D, unknown>({
+          drawImage: () => {
+            if (options.throwSecurityError) {
+              throw new DOMException('Tainted canvas', 'SecurityError')
+            }
+          },
+          getImageData: () => {
+            if (options.throwSecurityError) {
+              throw new DOMException('Tainted canvas', 'SecurityError')
+            }
+            const v = options.pixelValue ?? 120
+            return fromAny<ImageData, unknown>({ data: new Uint8ClampedArray([v, v, v, 255, v, v, v, 255]) })
           }
-        },
-        getImageData: () => {
-          if (options.throwSecurityError) {
-            throw new DOMException('Tainted canvas', 'SecurityError')
-          }
-          const v = options.pixelValue ?? 120
-          return { data: new Uint8ClampedArray([v, v, v, 255, v, v, v, 255]) } as unknown as ImageData
-        }
-      } as unknown as CanvasRenderingContext2D)
+        })
+      )
       canvas.toBlob = cb => cb(new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: 'image/jpeg' }))
     }
     return el
@@ -145,7 +148,7 @@ describe('PreviewDrawer：视频首帧机会性捕获与回填', () => {
       await nextTick()
       await flushMicrotasks()
 
-      const video = host.querySelector('video') as HTMLVideoElement
+      const video = host.querySelector<HTMLVideoElement>('video')!
       Object.defineProperty(video, 'readyState', { value: 2, configurable: true })
       Object.defineProperty(video, 'videoWidth', { value: 640, configurable: true })
       Object.defineProperty(video, 'videoHeight', { value: 360, configurable: true })
@@ -189,7 +192,7 @@ describe('PreviewDrawer：视频首帧机会性捕获与回填', () => {
       await nextTick()
       await flushMicrotasks()
 
-      const video = host.querySelector('video') as HTMLVideoElement
+      const video = host.querySelector<HTMLVideoElement>('video')!
       Object.defineProperty(video, 'readyState', { value: 2, configurable: true })
       Object.defineProperty(video, 'videoWidth', { value: 640, configurable: true })
       Object.defineProperty(video, 'videoHeight', { value: 360, configurable: true })

@@ -6,8 +6,6 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { waitForFrame } from '@/shared/test-utils'
 
-import type { WebUiContextMenu } from '..'
-
 interface ThemedHost extends HTMLElement {
   appearance: string
   updateComplete: Promise<unknown>
@@ -19,7 +17,7 @@ async function mountThemedMenu(appearance: 'light' | 'dark') {
   theme.appearance = appearance
   document.body.append(theme)
 
-  const menu = document.createElement('web-ui-context-menu') as WebUiContextMenu
+  const menu = document.createElement('web-ui-context-menu')
   menu.innerHTML = '<web-ui-dropdown-item>编辑</web-ui-dropdown-item>'
   theme.append(menu)
   await theme.updateComplete

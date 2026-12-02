@@ -3,7 +3,7 @@ import '@/components/theme'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { pollUntil, waitForFrame } from '@/shared/test-utils'
+import { getDialog, pollUntil, query, waitForFrame } from '@/shared/test-utils'
 import { realDoubleClick, waitForOpenTransition } from '@/shared/test-utils/real-gesture'
 
 import type { WebUiDrawer } from '..'
@@ -17,16 +17,12 @@ async function waitFor(condition: () => boolean, timeoutMs = 5000): Promise<void
   await pollUntil(condition, `Expected the drawer state to settle (budget ${timeoutMs}ms)`, timeoutMs)
 }
 
-function getDialog(el: WebUiDrawer): HTMLDialogElement {
-  return el.shadowRoot?.querySelector('dialog') as HTMLDialogElement
-}
-
 function getDragZone(el: WebUiDrawer): HTMLElement {
-  return el.shadowRoot?.querySelector('.wui-drawer-drag-zone') as HTMLElement
+  return query<HTMLElement>(el.shadowRoot, '.wui-drawer-drag-zone')
 }
 
 function getDragEdge(el: WebUiDrawer): HTMLElement {
-  return el.shadowRoot?.querySelector('.wui-drawer-drag-edge') as HTMLElement
+  return query<HTMLElement>(el.shadowRoot, '.wui-drawer-drag-edge')
 }
 
 function createDrawer(): WebUiDrawer {
@@ -253,7 +249,7 @@ describe('WebUiDrawer fullable 双击 handle 切换全屏（浏览器）', () =>
     const parent = createDrawer()
     parent.draggable = true
     parent.fullable = true
-    const child = document.createElement('web-ui-drawer') as WebUiDrawer
+    const child = document.createElement('web-ui-drawer')
     child.draggable = true
     child.fullable = true
     parent.appendChild(child)
@@ -288,7 +284,7 @@ describe('WebUiDrawer fullable 双击 handle 切换全屏（浏览器）', () =>
     theme.setAttribute('motion', 'reduce')
     document.body.append(theme)
 
-    const el = document.createElement('web-ui-drawer') as WebUiDrawer
+    const el = document.createElement('web-ui-drawer')
     el.draggable = true
     el.fullable = true
     theme.append(el)

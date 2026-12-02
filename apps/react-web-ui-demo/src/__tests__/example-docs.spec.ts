@@ -119,7 +119,7 @@ describe('通用 meta 渲染', () => {
         await waitFor(() =>
           expect(visibleText(view.container.querySelector('[data-code] pre')!.innerHTML)).toBe(command)
         )
-        ;(view.container.querySelector('web-ui-button[data-copy]') as HTMLElement).click()
+        view.container.querySelector<HTMLElement>('web-ui-button[data-copy]')!.click()
         await waitFor(() => expect(writeText).toHaveBeenLastCalledWith(command))
       }
     } finally {

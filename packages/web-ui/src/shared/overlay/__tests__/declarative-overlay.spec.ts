@@ -1,3 +1,4 @@
+import { fromAny } from '@total-typescript/shoehorn'
 import type { LitElement } from 'lit'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
@@ -21,7 +22,7 @@ interface HarnessOptions {
 }
 
 function createDeclarativeHarness(options: HarnessOptions = {}) {
-  const host = document.createElement('div') as unknown as LitElement & OverlayDelayHost
+  const host = fromAny<LitElement & OverlayDelayHost, unknown>(document.createElement('div'))
   host.showDelay = 0
   host.hideDelay = 0
   const shadow = host.attachShadow({ mode: 'open' })

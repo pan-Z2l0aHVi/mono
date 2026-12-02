@@ -72,7 +72,7 @@ describe('WebUiCheckbox 勾画线（浏览器）', () => {
     const theme = document.createElement('web-ui-theme')
     theme.setAttribute('appearance', 'dark')
     theme.setAttribute('motion', 'reduced')
-    const el = document.createElement('web-ui-checkbox') as WebUiCheckbox
+    const el = document.createElement('web-ui-checkbox')
     el.setAttribute('checked', '')
     theme.append(el)
     document.body.append(theme)

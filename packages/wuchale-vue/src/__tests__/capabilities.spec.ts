@@ -1,3 +1,4 @@
+import { fromAny } from '@total-typescript/shoehorn'
 // cspell:words puis
 import { describe, expect, it, vi } from 'vite-plus/test'
 import type * as Vue from 'vue'
@@ -40,10 +41,9 @@ describe('Vue 脚本消息能力', () => {
       return 'end'
     }
     const comp = component(result.compiled, ['{1} puis {0}.'])
-    const render = comp.setup!({}, { expose() {} } as Vue.SetupContext) as unknown as (
-      context: Record<string, unknown>,
-      cache: unknown[]
-    ) => Vue.VNode
+    const render = fromAny<(context: Record<string, unknown>, cache: unknown[]) => Vue.VNode, unknown>(
+      comp.setup!({}, { expose() {} } as Vue.SetupContext)
+    )
     expect(render({ first, second }, []).children).toBe('end puis Ada.')
     expect(calls).toEqual(['first', 'second'])
   })
@@ -56,10 +56,9 @@ describe('Vue 脚本消息能力', () => {
     expect(result.warn).not.toHaveBeenCalled()
     const plural = vi.fn<(n: number, choices: string[], language: string) => string>(() => 'localized quantity')
     const comp = component(result.compiled, [['Un article', '# articles', '# articles']], 'fr', undefined, plural)
-    const render = comp.setup!({}, { expose() {} } as Vue.SetupContext) as unknown as (
-      context: Record<string, unknown>,
-      cache: unknown[]
-    ) => Vue.VNode
+    const render = fromAny<(context: Record<string, unknown>, cache: unknown[]) => Vue.VNode, unknown>(
+      comp.setup!({}, { expose() {} } as Vue.SetupContext)
+    )
     expect(render({}, []).children).toBe('localized quantity')
     expect(plural).toHaveBeenCalledWith(2, ['Un article', '# articles', '# articles'], 'fr')
   })

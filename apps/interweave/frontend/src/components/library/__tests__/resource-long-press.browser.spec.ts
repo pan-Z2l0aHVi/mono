@@ -9,6 +9,7 @@
 import '@/assets/global.css'
 import '@greypan/web-ui'
 
+import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { cdp } from 'vite-plus/test/browser-playwright/context'
 import { createApp, h, nextTick, ref, type App, type Ref } from 'vue'
@@ -222,7 +223,7 @@ function toViewportPoint(x: number, y: number): { x: number; y: number } {
 }
 
 async function realTouchPress(target: Element, holdMs: number): Promise<{ x: number; y: number }> {
-  const client = cdp() as unknown as CdpSession
+  const client = fromAny<CdpSession, unknown>(cdp())
   const rect = target.getBoundingClientRect()
   // 触点取行中心，但宿主比测试视口宽时中心可能落在视口外（CDP 对视口外的触点命中不到
   // 任何东西，事件整批蒸发），钳回视口内仍在这一行上。

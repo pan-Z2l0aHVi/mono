@@ -2,7 +2,7 @@ import '..'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { cleanupElement, mountElement, queryA11y, waitForUpdate } from '@/shared/test-utils'
+import { query, cleanupElement, mountElement, queryA11y, waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiInput } from '..'
 
@@ -16,7 +16,7 @@ afterEach(() => document.body.replaceChildren())
  * 本文件只保留 input 特有的公开契约。
  */
 const createInput = (attrs?: Record<string, string>): WebUiInput => mountElement<WebUiInput>('web-ui-input', { attrs })
-const nativeInput = (el: WebUiInput): HTMLInputElement => queryA11y(el, 'input') as HTMLInputElement
+const nativeInput = (el: WebUiInput): HTMLInputElement => query<HTMLInputElement>(el.shadowRoot, 'input')
 
 describe('WebUiInput 组件特有契约', () => {
   it('将 autocomplete 提示传给原生输入框并支持更新', async () => {
@@ -119,7 +119,7 @@ describe('WebUiInput 组件特有契约', () => {
   })
 
   it('原生 input 未渲染时 select() 不抛错', () => {
-    const el = document.createElement('web-ui-input') as WebUiInput
+    const el = document.createElement('web-ui-input')
     expect(() => el.select()).not.toThrow()
   })
 
@@ -184,7 +184,7 @@ describe('WebUiInput 组件特有契约', () => {
     el.addEventListener('input', () => events.push('input'))
     el.addEventListener('change', () => events.push('change'))
 
-    const clear = queryA11y(el, '[aria-label="Clear"]') as HTMLElement
+    const clear = query<HTMLElement>(el.shadowRoot, '[aria-label="Clear"]')
     expect(clear, '应有清除 button').toBeTruthy()
     clear.click()
     await waitForUpdate(el)
@@ -203,7 +203,7 @@ describe('WebUiInput 组件特有契约', () => {
     const events: string[] = []
     el.addEventListener('change', () => events.push('change'))
 
-    ;(queryA11y(el, '[aria-label="Clear"]') as HTMLElement).click()
+    query<HTMLElement>(el.shadowRoot, '[aria-label="Clear"]').click()
     await waitForUpdate(el)
     nativeInput(el).dispatchEvent(new FocusEvent('blur'))
     await waitForUpdate(el)

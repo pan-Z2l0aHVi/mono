@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { createApp, nextTick, ref } from 'vue/dist/vue.esm-bundler.js'
 
 import type { WebUiOption } from '@/components/option'
-import { getPortalPanel, pollUntil, waitForFrame, flush } from '@/shared/test-utils'
+import { flush, getPortalPanel, pollUntil, waitForFrame } from '@/shared/test-utils'
 
 import type { WebUiSelect } from '..'
 
@@ -236,7 +236,7 @@ describe('WebUiSelect 条件组合边界（浏览器）', () => {
     })
     app.mount(mountPoint)
 
-    const select = mountPoint.querySelector('web-ui-select') as WebUiSelect
+    const select = mountPoint.querySelector<WebUiSelect>('web-ui-select')!
     await select.updateComplete
     const trigger = select.shadowRoot!.querySelector<HTMLElement>('[role="combobox"]')!
 

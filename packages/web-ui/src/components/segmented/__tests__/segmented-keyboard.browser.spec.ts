@@ -27,10 +27,10 @@ function mountGroup(
   after: HTMLButtonElement
 } {
   const before = document.createElement('button')
-  const group = document.createElement('web-ui-segmented') as WebUiSegmented
+  const group = document.createElement('web-ui-segmented')
   group.value = value
   const triggers = (['a', 'b', 'c'] as const).map(optionValue => {
-    const trigger = document.createElement('web-ui-segmented-trigger') as WebUiSegmentedTrigger
+    const trigger = document.createElement('web-ui-segmented-trigger')
     trigger.value = optionValue
     trigger.textContent = optionValue
     if (disabledSecond && optionValue === 'b') trigger.disabled = true
@@ -132,10 +132,10 @@ describe('WebUiSegmented 键盘导航（浏览器）', () => {
   })
 
   it('同值 option 间导航时仍维持唯一选中项和 roving tab stop', async () => {
-    const group = document.createElement('web-ui-segmented') as WebUiSegmented
+    const group = document.createElement('web-ui-segmented')
     group.value = 'x'
     const triggers = ['x', 'x', 'y'].map(value => {
-      const trigger = document.createElement('web-ui-segmented-trigger') as WebUiSegmentedTrigger
+      const trigger = document.createElement('web-ui-segmented-trigger')
       trigger.value = value
       trigger.textContent = value
       return trigger

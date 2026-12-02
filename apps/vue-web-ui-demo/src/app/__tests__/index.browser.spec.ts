@@ -1,7 +1,7 @@
 import '@/assets/global.css'
 
 import { setViewport } from '@greypan/doc-demo-kit/testing.viewport'
-import { toast, type WebUiIcon, type WebUiLayout, type WebUiTheme, type WebUiToast } from '@greypan/web-ui'
+import { toast, type WebUiIcon, type WebUiTheme, type WebUiToast } from '@greypan/web-ui'
 import {
   antDesignSyncOutlined,
   icOutlineMotionPhotosOn,
@@ -40,9 +40,7 @@ const LONG_TOAST_MESSAGE =
 const PageStub = defineComponent({ template: '<div data-testid="page" />' })
 
 function layoutRoot() {
-  const element = document.querySelector('web-ui-layout') as
-    | (HTMLElement & WebUiLayout & { updateComplete: Promise<unknown> })
-    | null
+  const element = document.querySelector('web-ui-layout')
   if (!element) throw new Error('web-ui-layout not found')
   return element
 }
@@ -422,7 +420,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     const shadowHost = document.createElement('div')
     try {
       const shadowRoot = shadowHost.attachShadow({ mode: 'open' })
-      const nestedTheme = document.createElement('web-ui-theme') as WebUiTheme
+      const nestedTheme = document.createElement('web-ui-theme')
       const target = document.createElement('button')
       nestedTheme.append(target)
       shadowRoot.append(nestedTheme)
@@ -623,7 +621,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
         labelClientWidth: label?.clientWidth ?? 0,
         labelRight: label?.getBoundingClientRect().right ?? 0,
         linkRight: link.getBoundingClientRect().right,
-        tooltip: (link.closest('web-ui-tooltip') as (HTMLElement & { content?: string }) | null)?.content ?? null
+        tooltip: link.closest('web-ui-tooltip')?.content ?? null
       }
     })
 

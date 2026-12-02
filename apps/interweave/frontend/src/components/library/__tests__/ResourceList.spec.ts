@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import type { WebUiContextMenu } from '@greypan/web-ui'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref } from 'vue'
 
@@ -98,11 +99,11 @@ async function mountList(
   await flushRenders()
   return {
     host,
-    rows: [...host.querySelectorAll('[data-resource-row]')],
+    rows: [...host.querySelectorAll<HTMLElement>('[data-resource-row]')],
     // 行不直接挂在容器下，中间多了一层撑总高的定位包裹，所以按 role 认容器，
     // 不用 parentElement 顺推。
     container: host.querySelector<HTMLElement>('[role="list"]'),
-    contextMenu: host.querySelector('web-ui-context-menu'),
+    contextMenu: host.querySelector<WebUiContextMenu>('web-ui-context-menu'),
     listRef,
     // 当前行由父级持有的 activeResourceId 表达：这是组件对外的契约，内部下标不是。
     activeId: () => activeResourceId.value,
@@ -274,15 +275,15 @@ describe('ResourceList', () => {
   it('有资源时空白处右键与触屏长按不会打开资源菜单', async () => {
     const mounted = await mountList([resource()])
     try {
-      const menu = mounted.contextMenu as HTMLElement & { isOpen: boolean }
+      const menu = mounted.contextMenu
       const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
       mounted.container!.dispatchEvent(event)
       expect(event.defaultPrevented).toBe(true)
-      expect(menu.isOpen).toBe(false)
+      expect(menu?.isOpen).toBe(false)
       vi.useFakeTimers()
       mounted.container!.dispatchEvent(pointer('pointerdown', { button: 0 }, 'touch'))
       await vi.advanceTimersByTimeAsync(600)
-      expect(menu.isOpen).toBe(false)
+      expect(menu?.isOpen).toBe(false)
     } finally {
       vi.useRealTimers()
       mounted.unmount()
@@ -1184,7 +1185,7 @@ describe('ResourceList：键盘呼出 context menu', () => {
   it('行获焦时 menu item 讲的是那一行', async () => {
     const mounted = await mountList([resource({ id: 'r1' })])
     try {
-      ;(mounted.rows[0] as HTMLElement).focus()
+      mounted.rows[0].focus()
       await nextTick()
 
       // 菜单包含该资源可用的操作。
@@ -1204,7 +1205,7 @@ describe('ResourceList：键盘呼出 context menu', () => {
       resource({ id: 'r2', available: false, sources: [missingSource()] })
     ])
     try {
-      const [first, second] = mounted.rows as HTMLElement[]
+      const [first, second] = mounted.rows
       first.focus()
       await nextTick()
       expect(labelsOf(mounted.host)).toContain('打开方式')
@@ -1229,7 +1230,7 @@ describe('ResourceList：键盘呼出 context menu', () => {
   it('焦点在容器上时不残留上一行的 menu item', async () => {
     const mounted = await mountList([resource({ id: 'r1' })])
     try {
-      const row = mounted.rows[0] as HTMLElement
+      const row = mounted.rows[0]
       const container = mounted.container!
       row.focus()
       await nextTick()
@@ -1294,7 +1295,7 @@ describe('ResourceList：键盘呼出 context menu', () => {
       resource({ id: 'r2', available: false, sources: [missingSource()] })
     ])
     try {
-      ;(mounted.rows[0] as HTMLElement).focus()
+      mounted.rows[0].focus()
       await nextTick()
 
       mounted.rows[1]!.dispatchEvent(
@@ -1546,7 +1547,7 @@ describe('ResourceList：键盘导航与预览入口', () => {
   it('方向键移动焦点时 roving tabindex 跟着换行', async () => {
     const mounted = await mountList(['a', 'b', 'c'].map(id => resource({ id })))
     try {
-      ;(mounted.rows[0] as HTMLElement).focus()
+      mounted.rows[0].focus()
       keydown(mounted.rows[0]!, { key: 'ArrowDown' })
       await nextTick()
       await nextTick()
@@ -1572,7 +1573,7 @@ describe('ResourceList：键盘导航与预览入口', () => {
     )
 
     try {
-      ;(mounted.rows[1] as HTMLElement).focus()
+      mounted.rows[1].focus()
       expect(document.activeElement).toBe(mounted.rows[1])
       expect(preview).not.toHaveBeenCalled()
     } finally {
@@ -1602,7 +1603,7 @@ describe('ResourceList：键盘导航与预览入口', () => {
     const mounted = await mountList([resource({ id: 'r1' })], [], {}, { onPreview: preview })
 
     try {
-      const row = mounted.rows[0] as HTMLElement
+      const row = mounted.rows[0]
       row.dispatchEvent(new MouseEvent('mouseenter'))
       row.dispatchEvent(new MouseEvent('mouseleave'))
 
@@ -1695,7 +1696,7 @@ describe('ResourceList：键盘导航与预览入口', () => {
   it('方向键在行间移动焦点，Home / End 到首尾', async () => {
     const mounted = await mountList(['a', 'b', 'c'].map(id => resource({ id })))
     try {
-      const [a, b, c] = mounted.rows as HTMLElement[]
+      const [a, b, c] = mounted.rows
       a.focus()
 
       keydown(a, { key: 'ArrowDown' })
@@ -1737,7 +1738,7 @@ describe('ResourceList：键盘导航与预览入口', () => {
       expect(mounted.rows.length).toBeGreaterThan(0)
       expect(mounted.rows.length).toBeLessThan(100)
 
-      const first = mounted.rows[0] as HTMLElement
+      const first = mounted.rows[0]
       first.focus()
       keydown(first, { key: 'End' })
       await nextTick()
@@ -1767,7 +1768,7 @@ describe('ResourceList：键盘导航与预览入口', () => {
     const ids = Array.from({ length: 1000 }, (_, index) => `r${index}`)
     const mounted = await mountList(ids.map(id => resource({ id })))
     try {
-      const first = mounted.rows[0] as HTMLElement
+      const first = mounted.rows[0]
       first.focus()
 
       // 从第 0 行按 End 跨过整个虚拟窗口到第 999 行：中间几百行从未进入过 DOM。
@@ -1799,7 +1800,7 @@ describe('ResourceList：键盘导航与预览入口', () => {
   it('首尾再按方向键不越界，也不吞掉按键：列表不是环', async () => {
     const mounted = await mountList(['a', 'b'].map(id => resource({ id })))
     try {
-      const [a, b] = mounted.rows as HTMLElement[]
+      const [a, b] = mounted.rows
       a.focus()
       const atFirst = keydown(a, { key: 'ArrowUp' })
       expect(document.activeElement).toBe(a)
@@ -2367,7 +2368,7 @@ describe('ResourceList：设为桌面壁纸菜单', () => {
       )
       expect(copyItem?.querySelector('[slot="suffix"]')?.textContent?.trim()).toMatch(/^(⌘C|Ctrl\+C)$/)
 
-      const row = mounted.rows[0] as HTMLElement
+      const row = mounted.rows[0]
       row.focus()
       row.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', ctrlKey: true, bubbles: true, cancelable: true }))
       await nextTick()

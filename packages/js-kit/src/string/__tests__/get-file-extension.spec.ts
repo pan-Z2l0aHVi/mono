@@ -1,3 +1,4 @@
+import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { getFileExtension } from '..'
@@ -19,7 +20,7 @@ describe('getFileExtension 测试', () => {
   it('空串与非字符串输入报「非法文件名」，与「无后缀」区分开', () => {
     // 两种错误消息不同，调用方靠它们区分「输入非法」与「输入合法但无后缀」
     expect(() => getFileExtension('')).toThrow('Filename is invalid.')
-    expect(() => getFileExtension(undefined as unknown as string)).toThrow('Filename is invalid.')
-    expect(() => getFileExtension(42 as unknown as string)).toThrow('Filename is invalid.')
+    expect(() => getFileExtension(fromAny<string, unknown>(undefined))).toThrow('Filename is invalid.')
+    expect(() => getFileExtension(fromAny<string, unknown>(42))).toThrow('Filename is invalid.')
   })
 })

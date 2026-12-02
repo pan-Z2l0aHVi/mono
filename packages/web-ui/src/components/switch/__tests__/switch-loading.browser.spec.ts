@@ -38,7 +38,7 @@ describe('WebUiSwitch loading spinner 颜色（浏览器）', () => {
   it('主题作用域内取 accent token：计算色与同作用域对表', async () => {
     const theme = document.createElement('web-ui-theme')
     theme.setAttribute('appearance', 'light')
-    const el = document.createElement('web-ui-switch') as WebUiSwitch
+    const el = document.createElement('web-ui-switch')
     theme.append(el)
     document.body.append(theme)
     el.loading = true
@@ -51,7 +51,7 @@ describe('WebUiSwitch loading spinner 颜色（浏览器）', () => {
   })
 
   it('没有主题时落到源码声明的兜底色', async () => {
-    const el = document.createElement('web-ui-switch') as WebUiSwitch
+    const el = document.createElement('web-ui-switch')
     document.body.append(el)
     el.loading = true
     await el.updateComplete

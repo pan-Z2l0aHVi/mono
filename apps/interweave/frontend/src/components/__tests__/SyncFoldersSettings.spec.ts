@@ -3,6 +3,7 @@
 import '@greypan/web-ui'
 
 import type { WebUiCheckbox } from '@greypan/web-ui'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
@@ -35,9 +36,9 @@ function makeRuntime(
 ): LibraryRuntime {
   return {
     isAvailable: true,
-    resources: {} as LibraryRuntime['resources'],
-    sources: {} as LibraryRuntime['sources'],
-    media: {} as LibraryRuntime['media'],
+    resources: fromPartial<LibraryRuntime['resources']>({}),
+    sources: fromPartial<LibraryRuntime['sources']>({}),
+    media: fromPartial<LibraryRuntime['media']>({}),
     events: {
       onFilesDropped: () => () => {},
       onURLsDropped: () => () => {},
@@ -82,13 +83,13 @@ function makeRuntime(
       })),
       ...overrides.sync
     },
-    system: {
+    system: fromPartial<LibraryRuntime['system']>({
       chooseDirectory: vi.fn<LibraryRuntime['system']['chooseDirectory']>(async () => null),
       chooseFilePaths: vi.fn<LibraryRuntime['system']['chooseFilePaths']>(async () => []),
       chooseFilesOnly: vi.fn<LibraryRuntime['system']['chooseFilesOnly']>(async () => []),
       chooseDirectories: vi.fn<LibraryRuntime['system']['chooseDirectories']>(async () => []),
       ...overrides.system
-    } as LibraryRuntime['system']
+    })
   }
 }
 

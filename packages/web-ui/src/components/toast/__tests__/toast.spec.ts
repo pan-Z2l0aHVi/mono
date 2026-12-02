@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { queryA11y } from '@/shared/test-utils'
+import { query, queryA11y } from '@/shared/test-utils'
 
 import type { WebUiToast, ToastPosition, ToastType } from '..'
 import { toast } from '..'
@@ -200,7 +200,7 @@ describe('WebUiToast 组件', () => {
 
       el.dismiss('manual')
       await el.updateComplete
-      const panel = queryA11y(el, '[aria-live]')!
+      const panel = query<Element>(el.shadowRoot, '[aria-live]')
       panel.firstElementChild!.dispatchEvent(new Event('transitionend', { bubbles: true }))
       expect(handler).not.toHaveBeenCalled()
       if (signal === 'transition-first') {
@@ -246,7 +246,7 @@ describe('WebUiToast 组件', () => {
       el.dismiss()
       el.show()
       await el.updateComplete
-      queryA11y(el, '[aria-live]')!.dispatchEvent(new Event('transitionend', { bubbles: true }))
+      query<Element>(el.shadowRoot, '[aria-live]').dispatchEvent(new Event('transitionend', { bubbles: true }))
       await vi.advanceTimersByTimeAsync(EXIT_FALLBACK_WINDOW_MS)
       expect(handler).not.toHaveBeenCalled()
       expect(el.visible).toBe(true)

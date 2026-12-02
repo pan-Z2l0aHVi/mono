@@ -2,7 +2,7 @@ import '..'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { renderStepUntil, waitForAnimationsToFinish } from '@/shared/test-utils'
+import { getDialog, renderStepUntil, waitForAnimationsToFinish } from '@/shared/test-utils'
 import { setViewport } from '@/shared/test-utils/viewport'
 
 import type { WebUiDrawer } from '..'
@@ -34,12 +34,8 @@ import { NESTED_PEEK_BASE_FALLBACK, PEEK_BASE_VARIABLE } from '../nested-drawer-
  * 单调递减一类关系断言只描述曲线的形状，无法回答「用的是哪一段基准」。
  */
 
-function getDialog(el: WebUiDrawer): HTMLDialogElement {
-  return el.shadowRoot?.querySelector('dialog') as HTMLDialogElement
-}
-
 function createDrawer(heading: string): WebUiDrawer {
-  const el = document.createElement('web-ui-drawer') as WebUiDrawer
+  const el = document.createElement('web-ui-drawer')
   el.heading = heading
   document.body.appendChild(el)
   return el

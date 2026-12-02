@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import type { WebUiDialog } from '@greypan/web-ui'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, nextTick, ref } from 'vue'
@@ -119,7 +120,7 @@ function source(overrides: Partial<SourceDTO> = {}): SourceDTO {
 }
 
 function resource(overrides: Partial<ResourceDTO> = {}): ResourceDTO {
-  return {
+  return fromPartial<ResourceDTO>({
     id: 'resource-1',
     title: '失效链接',
     note: '',
@@ -130,7 +131,7 @@ function resource(overrides: Partial<ResourceDTO> = {}): ResourceDTO {
     sources: [source()],
     tags: [],
     ...overrides
-  } as ResourceDTO
+  })
 }
 
 type RuntimeOverrides = {
@@ -1497,7 +1498,7 @@ describe('LibraryPage：备注失败回写', () => {
     try {
       await openDetailFromMenu(mounted.host)
 
-      const editor = mounted.host.querySelector('web-ui-textarea') as HTMLElement & { value: string }
+      const editor = mounted.host.querySelector<HTMLElement & { value: string }>('web-ui-textarea')!
       if (!editor) throw new Error('备注 input 未渲染')
 
       // 连续两次失焦提交：A 与 B 捕获的是同一个「编辑前」快照。

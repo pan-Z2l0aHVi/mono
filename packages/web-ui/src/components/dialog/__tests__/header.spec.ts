@@ -4,7 +4,7 @@ import '..'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { cleanupElement, flushSlotChange, waitForUpdate } from '@/shared/test-utils'
+import { cleanupElement, flushSlotChange, query, waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiDialog } from '..'
 
@@ -27,7 +27,7 @@ function createDialog(initialHTML = ''): WebUiDialog {
  */
 describe('WebUiDialog accessible name', () => {
   function nativeDialog(el: WebUiDialog): HTMLDialogElement {
-    return el.shadowRoot?.querySelector('dialog') as HTMLDialogElement
+    return query<HTMLDialogElement>(el.shadowRoot, 'dialog')
   }
 
   /** aria-labelledby 解引用到的标题带节点；接线指向不存在的 id 时返回 null。 */

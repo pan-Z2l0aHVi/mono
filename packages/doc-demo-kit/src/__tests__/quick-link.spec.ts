@@ -1,3 +1,4 @@
+import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { fadeShadow, pointerOffset, renderTilt, resetTilt, shadowLayer, tiltEnabled } from '../quick-link'
@@ -20,7 +21,7 @@ function fakeVisual() {
       properties.delete(name)
     }
   }
-  return { element: { style } as unknown as HTMLElement, style, properties }
+  return { element: fromAny<HTMLElement, unknown>({ style }), style, properties }
 }
 
 function stubMatchMedia(hover: boolean, reduced: boolean) {

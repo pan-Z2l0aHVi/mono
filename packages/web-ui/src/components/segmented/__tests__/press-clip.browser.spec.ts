@@ -130,9 +130,9 @@ async function mountInContainer(padding: number): Promise<Harness> {
   container.style.overflowY = 'auto'
   container.style.padding = `${padding}px`
 
-  const segmented = document.createElement('web-ui-segmented') as WebUiSegmented
+  const segmented = document.createElement('web-ui-segmented')
   segmented.value = 'general'
-  const trigger = document.createElement('web-ui-segmented-trigger') as WebUiSegmentedTrigger
+  const trigger = document.createElement('web-ui-segmented-trigger')
   trigger.value = 'general'
   trigger.textContent = '通用'
   segmented.append(trigger)
@@ -140,7 +140,7 @@ async function mountInContainer(padding: number): Promise<Harness> {
   document.body.append(container)
 
   await waitForUpdate(segmented)
-  const indicator = segmented.shadowRoot?.querySelector('.wui-segmented-indicator') as HTMLElement | null
+  const indicator = segmented.shadowRoot?.querySelector<HTMLElement>('.wui-segmented-indicator') ?? null
   const track = queryA11y(segmented, '[role="listbox"]')
   if (!indicator || !(track instanceof HTMLElement)) throw new Error('未找到 segmented 的 track 或 indicator')
   await pollUntil(() => indicator.getBoundingClientRect().width > 0, 'indicator 未完成定位')

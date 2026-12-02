@@ -1,3 +1,4 @@
+import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { createMenuSession, type MenuCloseReason, type MenuSurface } from '..'
@@ -281,7 +282,7 @@ describe('MenuSession', () => {
           createdSubmenus += 1
           const surface = createFakeSurface(`sub-${level}-${createdSubmenus}`)
           // 给退场动画加一个未结束的 animation，使 closeAsync 留在退场窗口中。
-          surface.panel.getAnimations = () => [{ finished: new Promise<void>(() => {}) } as unknown as Animation]
+          surface.panel.getAnimations = () => [fromAny<Animation, unknown>({ finished: new Promise<void>(() => {}) })]
           return surface
         },
         positionRoot: () => {},

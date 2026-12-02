@@ -2,7 +2,7 @@ import type { LitElement } from 'lit'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 
-import { pollUntil, queryA11y, waitForFrame } from '@/shared/test-utils'
+import { getDialog, pollUntil, query, waitForFrame } from '@/shared/test-utils'
 import { setViewport } from '@/shared/test-utils/viewport'
 
 import { imagePreview, type ImagePreviewOptions } from '..'
@@ -44,9 +44,7 @@ function hostElement(): LitElement {
 }
 
 function dialogElement(): HTMLDialogElement {
-  const dialog = queryA11y(hostElement(), 'dialog')
-  if (!dialog) throw new Error('native dialog is not rendered')
-  return dialog as HTMLDialogElement
+  return getDialog(hostElement())
 }
 
 function isMounted(): boolean {
@@ -60,14 +58,12 @@ function stageOf(image: HTMLImageElement): HTMLElement {
 
 /** 当前图片：`is-current` 只作定位器，断言对象始终是公开量。 */
 function currentImage(host: HTMLElement): HTMLImageElement {
-  return host.shadowRoot?.querySelector(
-    '.wui-image-preview-slide.is-current .wui-image-preview-image'
-  ) as HTMLImageElement
+  return query<HTMLImageElement>(host.shadowRoot, '.wui-image-preview-slide.is-current .wui-image-preview-image')
 }
 
 /** track 元素：同样只作定位器，用于读取 WAAPI 过渡（不读 transform 取值）。 */
 function trackOf(host: HTMLElement): HTMLElement {
-  return host.shadowRoot?.querySelector('.wui-image-preview-track') as HTMLElement
+  return query<HTMLElement>(host.shadowRoot, '.wui-image-preview-track')
 }
 
 async function openPreview(options: Partial<ImagePreviewOptions> = {}) {
@@ -121,7 +117,7 @@ describe('imagePreview 命令式 API（浏览器）', () => {
 
     // class 只作定位器；断言对象是「关闭控件可聚焦」这一 a11y 后果。
     const close = host.shadowRoot?.querySelector<HTMLElement>('.wui-image-preview-close')
-    const nativeButton = close?.shadowRoot?.querySelector('button') as HTMLButtonElement | null
+    const nativeButton = close?.shadowRoot?.querySelector<HTMLButtonElement>('button') ?? null
     nativeButton?.focus()
     expect(close?.shadowRoot?.activeElement).toBe(nativeButton)
 
@@ -278,7 +274,7 @@ describe('imagePreview 命令式 API（浏览器）', () => {
     const stage = stageOf(image)
     await waitForStageSettled(stage)
 
-    const reset = () => queryA11y(host, '[aria-label="重置缩放"]') as HTMLElement
+    const reset = () => query<HTMLElement>(host.shadowRoot, '[aria-label="重置缩放"]')
     expect(reset().hasAttribute('disabled')).toBe(true)
 
     stage.dispatchEvent(pointer('pointerdown', { pointerType: 'mouse', clientX: 100, clientY: 100 }))
@@ -344,7 +340,7 @@ describe('imagePreview 命令式 API（浏览器）', () => {
     await host.updateComplete
     expect(handle.scale).toBeGreaterThan(1)
 
-    await userEvent.click(queryA11y(host, '[aria-label="重置缩放"]') as HTMLElement)
+    await userEvent.click(query<HTMLElement>(host.shadowRoot, '[aria-label="重置缩放"]'))
     await host.updateComplete
     expect(handle.scale).toBe(1)
 
@@ -455,7 +451,7 @@ describe('imagePreview 命令式 API（浏览器）', () => {
       closable: true,
       ariaLabels: { close: '关闭预览' }
     })
-    const closeButton = queryA11y(host, '[aria-label="关闭预览"]') as HTMLElement
+    const closeButton = query<HTMLElement>(host.shadowRoot, '[aria-label="关闭预览"]')
     expect(closeButton).not.toBeNull()
 
     await userEvent.click(closeButton)

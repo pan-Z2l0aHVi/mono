@@ -17,7 +17,7 @@ function createGroup(options: { disabled?: boolean; required?: boolean } = {}): 
   label.id = 'plan-label'
   label.textContent = '套餐'
 
-  const group = document.createElement('web-ui-radio-group') as RadioGroupElement
+  const group = document.createElement('web-ui-radio-group')
   group.setAttribute('aria-labelledby', label.id)
   group.setAttribute('direction', 'horizontal')
   if (options.disabled) group.setAttribute('disabled', '')
@@ -103,14 +103,14 @@ describe('WebUiRadioGroup 无障碍语义（浏览器）', () => {
     const outer = createGroup()
     await waitForUpdate(outer)
     const outerRadios = [...outer.querySelectorAll<Updatable>('web-ui-radio')]
-    const inner = document.createElement('web-ui-radio-group') as RadioGroupElement
+    const inner = document.createElement('web-ui-radio-group')
     inner.setAttribute('direction', 'horizontal')
     const innerRadios: Updatable[] = []
     for (const [value, text] of [
       ['inner-basic', '内组基础版'],
       ['inner-pro', '内组专业版']
     ]) {
-      const radio = document.createElement('web-ui-radio') as Updatable
+      const radio = document.createElement('web-ui-radio')
       radio.setAttribute('value', value)
       radio.textContent = text
       innerRadios.push(radio)
@@ -143,7 +143,7 @@ describe('WebUiRadioGroup 无障碍语义（浏览器）', () => {
     const host = createGroup()
     await waitForUpdate(host)
     const radios = [...host.querySelectorAll<Updatable & { disabled: boolean }>('web-ui-radio')]
-    const next = document.createElement('web-ui-radio') as Updatable
+    const next = document.createElement('web-ui-radio')
     next.setAttribute('value', 'enterprise')
     next.textContent = '企业版'
     host.append(next)
@@ -174,10 +174,10 @@ describe('WebUiRadioGroup 无障碍语义（浏览器）', () => {
     radios[1]?.replaceWith(hiddenAncestor)
     if (radios[1]) hiddenAncestor.append(radios[1])
 
-    const enterprise = document.createElement('web-ui-radio') as Updatable
+    const enterprise = document.createElement('web-ui-radio')
     enterprise.setAttribute('value', 'enterprise')
     enterprise.textContent = '企业版'
-    const ultimate = document.createElement('web-ui-radio') as Updatable
+    const ultimate = document.createElement('web-ui-radio')
     ultimate.setAttribute('value', 'ultimate')
     ultimate.textContent = '旗舰版'
     host.append(enterprise, ultimate)
@@ -222,10 +222,10 @@ describe('WebUiRadioGroup 无障碍语义（浏览器）', () => {
     }
     visibilityHiddenAncestor.style.visibility = 'hidden'
 
-    const enterprise = document.createElement('web-ui-radio') as Updatable
+    const enterprise = document.createElement('web-ui-radio')
     enterprise.setAttribute('value', 'enterprise')
     enterprise.textContent = '企业版'
-    const ultimate = document.createElement('web-ui-radio') as Updatable
+    const ultimate = document.createElement('web-ui-radio')
     ultimate.setAttribute('value', 'ultimate')
     ultimate.textContent = '旗舰版'
     const inertAncestor = document.createElement('div')
@@ -616,7 +616,7 @@ describe('WebUiRadioGroup 无障碍语义（浏览器）', () => {
     await waitForUpdate(host)
     const radios = [...host.querySelectorAll<Updatable>('web-ui-radio')]
 
-    const next = document.createElement('web-ui-radio') as Updatable
+    const next = document.createElement('web-ui-radio')
     next.setAttribute('value', 'enterprise')
     next.textContent = '企业版'
     host.append(next)

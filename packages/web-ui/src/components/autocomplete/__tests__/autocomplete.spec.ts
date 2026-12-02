@@ -2,11 +2,13 @@ import '..'
 import '@/components/option'
 import '@/components/textarea'
 
+import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vite-plus/test'
 
 import type { WebUiInput } from '@/components/input'
 import type { WebUiOption } from '@/components/option'
 import {
+  query,
   cleanupElement,
   expectReflected,
   flushSlotChange,
@@ -44,7 +46,7 @@ function defaultTrigger(el: WebUiAutocomplete): WebUiInput {
 
 // combobox ARIA 承载在 trigger 包装 div 上（跟随 select 的 wrapper div 模式）
 function comboboxTrigger(el: WebUiAutocomplete): HTMLElement {
-  return queryA11y(el, '[role="combobox"]') as HTMLElement
+  return query<HTMLElement>(el.shadowRoot, '[role="combobox"]')
 }
 
 function typeText(el: WebUiAutocomplete, text: string) {
@@ -180,7 +182,7 @@ describe('WebUiAutocomplete 组件', () => {
       el.trigger = 'none hover'
       expect(el.trigger).toBe('none')
 
-      el.trigger = ['hover'] as unknown as string
+      el.trigger = fromAny<string, unknown>(['hover'])
       await waitForUpdate(el)
       expect(el.trigger).toBe('click')
 
@@ -756,7 +758,7 @@ describe('WebUiAutocomplete 组件', () => {
       await waitForUpdate(el)
       clickTrigger(el)
       await waitForUpdate(el)
-      ;(el.querySelector('web-ui-option') as HTMLElement).click()
+      el.querySelector<HTMLElement>('web-ui-option')!.click()
       await waitForUpdate(el)
 
       expect(inputEvents).toHaveLength(1)
@@ -947,7 +949,7 @@ describe('WebUiAutocomplete 组件', () => {
       expect(el.querySelector<WebUiOption>('web-ui-option[value="banana"]')?.id).toBe(initialIds.get('banana'))
 
       options[1].remove()
-      const inserted = document.createElement('web-ui-option') as WebUiOption
+      const inserted = document.createElement('web-ui-option')
       inserted.value = 'durian'
       inserted.label = 'Durian'
       el.append(inserted)
@@ -1152,7 +1154,7 @@ describe('WebUiAutocomplete 组件', () => {
       const el = createCustomTrigger(INPUT_TRIGGER)
       await waitForUpdate(el)
 
-      const slot = queryA11y(el, 'slot[name="trigger"]') as HTMLSlotElement
+      const slot = query<HTMLSlotElement>(el.shadowRoot, 'slot[name="trigger"]')
       expect(slot?.assignedElements()).toHaveLength(1)
 
       const trigger = comboboxTrigger(el)
@@ -1233,7 +1235,7 @@ describe('WebUiAutocomplete 组件', () => {
 
       customTrigger(el).click()
       await waitForUpdate(el)
-      ;(el.querySelector('web-ui-option') as HTMLElement).click()
+      el.querySelector<HTMLElement>('web-ui-option')!.click()
       await waitForUpdate(el)
 
       expect(el.value).toBe('Apple')

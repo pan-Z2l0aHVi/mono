@@ -5,7 +5,6 @@ import '@/components/theme'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import type { WebUiContextMenu } from '@/components/context-menu'
 import type { WebUiPopover } from '@/components/popover'
 import { getMenuPanels, getPortalPanels, waitForFrame } from '@/shared/test-utils'
 
@@ -35,7 +34,7 @@ describe('overlay 定位器（带主题，浏览器）', () => {
     document.body.append(theme)
     await theme.updateComplete
 
-    const menu = document.createElement('web-ui-context-menu') as WebUiContextMenu
+    const menu = document.createElement('web-ui-context-menu')
     // menu item 里再嵌一个 anchored overlay：它随 menu item 迁进 panel，于是同样落在 scrim 内，
     // 用来钉住 `getPortalPanels()` 那条路径（它要求容器下挂着带 shadow 的 portal host）。
     menu.innerHTML = `

@@ -1,3 +1,4 @@
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vite-plus/test'
 
 import { dispatchMenuCommand, isMenuCommand, type MenuCommandHandlers } from '../index'
@@ -6,7 +7,7 @@ type SpiedHandlers = MenuCommandHandlers & Record<keyof MenuCommandHandlers, Ret
 
 function handlers(): SpiedHandlers {
   const noop = () => {}
-  return {
+  return fromPartial<SpiedHandlers>({
     addResource: vi.fn<() => void>(noop),
     importFromClipboard: vi.fn<() => void>(noop),
     importFromLink: vi.fn<() => void>(noop),
@@ -19,7 +20,7 @@ function handlers(): SpiedHandlers {
     openDocumentation: vi.fn<() => void>(noop),
     copyAsPlainText: vi.fn<() => void>(noop),
     pasteAsPlainText: vi.fn<() => void>(noop)
-  } as SpiedHandlers
+  })
 }
 
 describe('menu command dispatch', () => {
@@ -85,7 +86,7 @@ describe('menu command dispatch', () => {
   })
 
   it('缺少对应处理函数时返回 false 而不是抛错', () => {
-    const partial = { ...handlers(), toggleSidebar: undefined } as unknown as MenuCommandHandlers
+    const partial = fromAny<MenuCommandHandlers, unknown>({ ...handlers(), toggleSidebar: undefined })
     expect(dispatchMenuCommand({ command: 'toggle-sidebar' }, partial)).toBe(false)
   })
 

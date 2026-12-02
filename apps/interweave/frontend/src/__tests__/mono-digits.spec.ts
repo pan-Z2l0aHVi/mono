@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { toast } from '@greypan/web-ui'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, type App as VueApp } from 'vue'
 
@@ -223,7 +224,7 @@ describe('全局等宽数字字体（mono-digits）', () => {
   })
 
   it('RestoreDialog 与 RestoreRow：队列计数、扫描统计、候选触发与候选列表使用等宽数字', async () => {
-    const runtime = {
+    const runtime = fromPartial<LibraryRuntime>({
       isAvailable: true,
       resources: {
         prepareFilePreview: vi.fn<() => Promise<{ kind: ResourceKind }>>(async () => ({
@@ -232,7 +233,7 @@ describe('全局等宽数字字体（mono-digits）', () => {
         releaseFilePreview: vi.fn<() => Promise<void>>(async () => undefined)
       },
       events: { onPreviewRevoked: () => () => {} }
-    } as unknown as LibraryRuntime
+    })
     const item: LibraryRestoreQueueItem = {
       id: 'src-1',
       sourceId: 'src-1',

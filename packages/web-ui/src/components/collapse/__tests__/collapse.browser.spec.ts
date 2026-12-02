@@ -169,7 +169,7 @@ describe('WebUiCollapse 组件（浏览器）', () => {
     await el.updateComplete
     await settle(el)
 
-    const innerContent = el.querySelector('div[style]') as HTMLElement
+    const innerContent = el.querySelector<HTMLElement>('div[style]')!
     await scrollElementTo(innerContent, 42)
 
     el.open = false

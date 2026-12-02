@@ -42,7 +42,7 @@ function resolvedColor(scope: Element, value: string): string {
 }
 
 function mountTheme(motion: string, appearance: 'light' | 'dark' = 'light'): WebUiTheme {
-  const theme = document.createElement('web-ui-theme') as WebUiTheme
+  const theme = document.createElement('web-ui-theme')
   theme.appearance = appearance
   theme.motion = motion
   document.body.append(theme)
@@ -50,7 +50,7 @@ function mountTheme(motion: string, appearance: 'light' | 'dark' = 'light'): Web
 }
 
 function createSpinningIcon(theme: WebUiTheme): WebUiIcon {
-  const icon = document.createElement('web-ui-icon') as WebUiIcon
+  const icon = document.createElement('web-ui-icon')
   icon.spin = true
   icon.icon = { body: '<circle cx="12" cy="12" r="9" />', width: 24, height: 24 }
   theme.append(icon)
@@ -103,7 +103,7 @@ describe('系统 prefers-reduced-motion 下无限加载循环的周期（浏览�
     await icon.updateComplete
     expect(loopPeriods(icon, 'wui-icon-spin')).toEqual([1600])
 
-    const spinner = document.createElement('web-ui-spinner') as WebUiSpinner
+    const spinner = document.createElement('web-ui-spinner')
     theme.append(spinner)
     await spinner.updateComplete
     const leafPeriods = loopPeriods(spinner, 'wui-spinner-leaf-fade')
@@ -118,7 +118,7 @@ describe('系统 prefers-reduced-motion 下无限加载循环的周期（浏览�
     await icon.updateComplete
     expect(loopPeriods(icon, 'wui-icon-spin')).toEqual([600])
 
-    const spinner = document.createElement('web-ui-spinner') as WebUiSpinner
+    const spinner = document.createElement('web-ui-spinner')
     theme.append(spinner)
     await spinner.updateComplete
     const leafPeriods = loopPeriods(spinner, 'wui-spinner-leaf-fade')
@@ -142,7 +142,7 @@ describe('系统 prefers-reduced-motion 下主题切换 fallback（浏览器）'
         return original.call(document, ...args)
       }
 
-      const theme = document.createElement('web-ui-theme') as WebUiTheme
+      const theme = document.createElement('web-ui-theme')
       theme.appearance = 'light'
       document.body.append(theme)
       await theme.updateComplete
@@ -168,7 +168,7 @@ describe('系统 prefers-reduced-motion 下主题切换 fallback（浏览器）'
         return transition
       }
 
-      const theme = document.createElement('web-ui-theme') as WebUiTheme
+      const theme = document.createElement('web-ui-theme')
       theme.appearance = 'light'
       theme.motion = 'full'
       theme.style.setProperty('--wui-theme-transition-duration', '10ms')

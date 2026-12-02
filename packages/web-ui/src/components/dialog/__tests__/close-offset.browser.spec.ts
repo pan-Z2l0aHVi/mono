@@ -2,7 +2,7 @@ import '..'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { pollUntil } from '@/shared/test-utils'
+import { getDialog, pollUntil } from '@/shared/test-utils'
 
 import type { WebUiDialog } from '..'
 
@@ -25,11 +25,11 @@ type Upgradable = HTMLElement & { updateComplete?: Promise<unknown> }
 async function openAndSettle(component: WebUiDialog): Promise<void> {
   component.open = true
   await component.updateComplete
-  const button = component.shadowRoot?.querySelector('web-ui-button') as Upgradable | null
+  const button = component.shadowRoot?.querySelector<Upgradable>('web-ui-button') ?? null
   await button?.updateComplete
-  const icon = button?.shadowRoot?.querySelector('web-ui-icon') as Upgradable | null
+  const icon = button?.shadowRoot?.querySelector<Upgradable>('web-ui-icon') ?? null
   await icon?.updateComplete
-  const dialog = component.shadowRoot?.querySelector('dialog') as HTMLElement
+  const dialog = getDialog(component)
   // 进场带 transform: scale(1.1)，未落定时 rect 读数虚高；等变换收敛再量。
   await pollUntil(() => {
     const transform = getComputedStyle(dialog.querySelector<HTMLElement>('.wui-dialog-body')!).transform
@@ -55,20 +55,10 @@ function closeButtonOf(component: WebUiDialog): HTMLElement {
   return found
 }
 
-function dialogOf(component: WebUiDialog): HTMLElement {
-  return shadowQuery<HTMLElement>(component, 'dialog')
-}
-
-function shadowQuery<T extends HTMLElement>(component: WebUiDialog, selector: string): T {
-  const found = component.shadowRoot?.querySelector(selector) as T | null
-  if (!found) throw new Error(`Expected ${selector} to exist`)
-  return found
-}
-
 /** button 相对卡片 padding box 的偏移：上沿到上沿、右沿到右沿的距离。 */
 function closeOffsets(component: WebUiDialog) {
   const close = closeButtonOf(component).getBoundingClientRect()
-  const card = dialogOf(component).getBoundingClientRect()
+  const card = getDialog(component).getBoundingClientRect()
   return {
     top: Math.round((close.top - card.top) * 100) / 100,
     right: Math.round((card.right - close.right) * 100) / 100
@@ -131,7 +121,7 @@ describe('WebUiDialog 关闭 button 偏移（浏览器几何）', () => {
     await openAndSettle(el)
 
     const close = closeButtonOf(el).getBoundingClientRect()
-    const titleText = el.querySelector('[slot="header"]') as HTMLElement
+    const titleText = el.querySelector<HTMLElement>('[slot="header"]')!
     const titleBox = titleText.getBoundingClientRect()
 
     // 先证明这个标题确实够长：它必须换行（高度超过一行），也就是若无避让预留就会一直排到

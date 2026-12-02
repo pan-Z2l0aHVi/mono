@@ -1,5 +1,6 @@
 import '..'
 
+import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { cdp } from 'vite-plus/test/browser'
 
@@ -12,12 +13,12 @@ interface CdpSession {
 }
 
 async function emulateColorScheme(value: 'light' | 'dark'): Promise<void> {
-  const session = cdp() as unknown as CdpSession
+  const session = fromAny<CdpSession, unknown>(cdp())
   await session.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] })
 }
 
 async function mountTheme(appearance?: ThemeAppearance): Promise<WebUiTheme> {
-  const theme = document.createElement('web-ui-theme') as WebUiTheme
+  const theme = document.createElement('web-ui-theme')
   if (appearance) theme.setAttribute('appearance', appearance)
   theme.setAttribute('motion', 'reduced')
   document.body.append(theme)

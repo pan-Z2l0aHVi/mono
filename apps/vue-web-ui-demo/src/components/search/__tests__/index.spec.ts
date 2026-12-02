@@ -35,7 +35,7 @@ describe('Vue Search 组件', () => {
       global: { plugins: [router] }
     })
 
-    const inputEl = wrapper.element.querySelector('web-ui-input') as HTMLElement | null
+    const inputEl = (wrapper.element as HTMLElement).querySelector<HTMLElement>('web-ui-input')
     expect(inputEl).not.toBeNull()
     const focusSpy = vi.spyOn(inputEl!, 'focus')
 

@@ -1,6 +1,8 @@
 import '@/assets/global.css'
 import '@greypan/web-ui'
 
+import type { WebUiEditableText, WebUiMiddleEllipsis } from '@greypan/web-ui'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { createPinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { page } from 'vite-plus/test/browser'
@@ -12,7 +14,8 @@ import type { GlobalMapDTO, LibraryChangedEventDTO, LibraryRuntime, LocalMapDTO 
 import MapPage from '../map/index.vue'
 
 function makeGlobalMap(): GlobalMapDTO {
-  return {
+  // color 是 Go string enum：线上载荷就是裸字符串，从枚举类型收窄反而失真，故走 fromAny。
+  return fromAny<GlobalMapDTO, unknown>({
     tag_nodes: [
       {
         tag_id: 'tag-go',
@@ -62,11 +65,11 @@ function makeGlobalMap(): GlobalMapDTO {
     total_resource_count: 6,
     bounds: { min_x: -40, max_x: 220, min_y: -40, max_y: 260 },
     topology_hash: 'topology-1'
-  } as GlobalMapDTO
+  })
 }
 
 function makeLocalMap(tagId: string): LocalMapDTO {
-  return {
+  return fromAny<LocalMapDTO, unknown>({
     focused_tag: { id: tagId, name: 'Golang', color: 'blue' },
     resources: [
       {
@@ -109,7 +112,7 @@ function makeLocalMap(tagId: string): LocalMapDTO {
         isolated: false
       }
     ]
-  } as unknown as LocalMapDTO
+  })
 }
 
 function createMockRuntime() {
@@ -120,15 +123,14 @@ function createMockRuntime() {
     map: {
       getGlobalMap: vi.fn<MapCaps['getGlobalMap']>(async () => makeGlobalMap()),
       getLocalMapPage: vi.fn<MapCaps['getLocalMapPage']>(async tagId => makeLocalMap(tagId)),
-      getBridgeResources: vi.fn<MapCaps['getBridgeResources']>(
-        async () =>
-          ({
-            tag_a: { id: 'tag-go', name: 'Golang', color: 'blue' },
-            tag_b: { id: 'tag-design', name: 'Design', color: 'pink' },
-            resources: makeLocalMap('tag-go').resources,
-            total: 1,
-            has_more: false
-          }) as unknown as Awaited<ReturnType<MapCaps['getBridgeResources']>>
+      getBridgeResources: vi.fn<MapCaps['getBridgeResources']>(async () =>
+        fromAny<Awaited<ReturnType<MapCaps['getBridgeResources']>>, unknown>({
+          tag_a: { id: 'tag-go', name: 'Golang', color: 'blue' },
+          tag_b: { id: 'tag-design', name: 'Design', color: 'pink' },
+          resources: makeLocalMap('tag-go').resources,
+          total: 1,
+          has_more: false
+        })
       ),
       listUnconnectedResources: vi.fn<MapCaps['listUnconnectedResources']>(async () => ({
         resources: makeLocalMap('tag-go').resources,
@@ -155,16 +157,15 @@ function createMockRuntime() {
       prepareFilePreview: vi.fn<LibraryRuntime['resources']['prepareFilePreview']>(),
       releaseFilePreview: vi.fn<LibraryRuntime['resources']['releaseFilePreview']>(async () => {})
     },
-    sources: {
-      probeOnOpen: vi.fn<LibraryRuntime['sources']['probeOnOpen']>(
-        async () =>
-          ({
-            outcome: 0,
-            message: ''
-          }) as unknown as Awaited<ReturnType<LibraryRuntime['sources']['probeOnOpen']>>
+    sources: fromPartial<LibraryRuntime['sources']>({
+      probeOnOpen: vi.fn<LibraryRuntime['sources']['probeOnOpen']>(async () =>
+        fromAny<Awaited<ReturnType<LibraryRuntime['sources']['probeOnOpen']>>, unknown>({
+          outcome: 0,
+          message: ''
+        })
       )
-    } as unknown as LibraryRuntime['sources'],
-    sync: {} as LibraryRuntime['sync'],
+    }),
+    sync: fromPartial<LibraryRuntime['sync']>({}),
     media: {
       saveThumbnail: vi.fn<LibraryRuntime['media']['saveThumbnail']>(async () => {})
     },
@@ -183,7 +184,7 @@ function createMockRuntime() {
       },
       onSyncFolderChanged: () => () => {}
     },
-    system: {
+    system: fromPartial<LibraryRuntime['system']>({
       openExternal: vi.fn<LibraryRuntime['system']['openExternal']>(async () => {}),
       showInFileManager: vi.fn<LibraryRuntime['system']['showInFileManager']>(async () => {}),
       writeClipboardFilePath: vi.fn<LibraryRuntime['system']['writeClipboardFilePath']>(async () => {}),
@@ -191,7 +192,7 @@ function createMockRuntime() {
       defaultOpenWith: vi.fn<LibraryRuntime['system']['defaultOpenWith']>(async () => 'Browser'),
       defaultOpenWithIcon: vi.fn<LibraryRuntime['system']['defaultOpenWithIcon']>(async () => null),
       fileManagerIcon: vi.fn<LibraryRuntime['system']['fileManagerIcon']>(async () => null)
-    } as unknown as LibraryRuntime['system']
+    })
   }
   return {
     runtime,
@@ -329,8 +330,8 @@ describe('MapPage 浏览器冒烟测试', () => {
 
     const rowEl = drawer?.querySelector<HTMLElement>('[data-resource-row]')
     expect(rowEl).not.toBeNull()
-    const editable = rowEl?.querySelector('web-ui-editable-text') as { value?: string } | null
-    const ellipsis = rowEl?.querySelector('web-ui-middle-ellipsis') as { text?: string } | null
+    const editable = rowEl?.querySelector<WebUiEditableText>('web-ui-editable-text')
+    const ellipsis = rowEl?.querySelector<WebUiMiddleEllipsis>('web-ui-middle-ellipsis')
     expect(editable?.value ?? ellipsis?.text ?? rowEl?.getAttribute('aria-label')).toContain('Go 并发编程实战')
 
     // 右键资源项弹出菜单，点击「标签」打开编辑标签弹窗（复用 EditTagsDialog）
@@ -459,13 +460,15 @@ describe('MapPage 浏览器冒烟测试', () => {
       kind: baseRes.kind,
       manual: baseRes.manual
     }))
-    getLocalMapPageMock.mockResolvedValueOnce({
-      focused_tag: baseLocal.focused_tag,
-      resources: sixtyResources,
-      total: 60,
-      has_more: false,
-      cooccurring_tags: baseLocal.cooccurring_tags
-    } as unknown as LocalMapDTO)
+    getLocalMapPageMock.mockResolvedValueOnce(
+      fromAny<LocalMapDTO, unknown>({
+        focused_tag: baseLocal.focused_tag,
+        resources: sixtyResources,
+        total: 60,
+        has_more: false,
+        cooccurring_tags: baseLocal.cooccurring_tags
+      })
+    )
 
     host.querySelector<HTMLElement>('[data-testid="map-search-trigger"]')!.click()
     await nextTick()
@@ -490,14 +493,14 @@ describe('MapPage 浏览器冒烟测试', () => {
     // 3) 刷新后 tag-go 节点消失且抽屉仍打开 -> 跳过 getLocalMapPage，抽屉切为空态，不销毁抽屉壳体（ADR-0010 §1）
     getLocalMapPageMock.mockClear()
     const baseGlobal = makeGlobalMap()
-    const withoutGo = {
+    const withoutGo = fromPartial<GlobalMapDTO>({
       tag_nodes: baseGlobal.tag_nodes.filter(n => n.tag_id !== 'tag-go'),
       tag_edges: [],
       unconnected_resource_count: baseGlobal.unconnected_resource_count,
       total_resource_count: baseGlobal.total_resource_count,
       bounds: baseGlobal.bounds,
       topology_hash: 'topology-2'
-    } as GlobalMapDTO
+    })
     getGlobalMapMock.mockResolvedValueOnce(withoutGo)
 
     emitLibraryChanged({ origin: 'mcp', scope: 'resources', resource_ids: ['res-1'] })

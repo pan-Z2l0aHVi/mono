@@ -118,7 +118,7 @@ describe('FileMovedConfirmDialog', () => {
     app.mount(host)
     try {
       await nextTick()
-      const dialog = host.querySelector('web-ui-dialog') as HTMLElement
+      const dialog = host.querySelector<HTMLElement>('web-ui-dialog')!
       dialog.dispatchEvent(new CustomEvent('open-change', { detail: { open: false } }))
       await nextTick()
       expect(onCancel).toHaveBeenCalledOnce()

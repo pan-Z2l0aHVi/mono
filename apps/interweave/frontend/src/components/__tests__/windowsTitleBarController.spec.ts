@@ -199,10 +199,7 @@ describe('WindowsTitleBarController', () => {
     const stub = createFakeRuntime()
     const header = document.createElement('header')
     header.setAttribute('data-windows-titlebar', '')
-    const dropdown = document.createElement('web-ui-dropdown') as HTMLElement & {
-      open?: boolean
-      hide?: (opts?: { instant?: boolean }) => void
-    }
+    const dropdown = document.createElement('web-ui-dropdown')
     dropdown.setAttribute('open', '')
     dropdown.open = true
 

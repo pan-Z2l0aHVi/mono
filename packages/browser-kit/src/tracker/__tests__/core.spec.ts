@@ -1,3 +1,4 @@
+import { fromAny } from '@total-typescript/shoehorn'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
@@ -105,8 +106,8 @@ describe('defineTracker 测试', () => {
     it('track(null) 与 track(undefined) 是空操作，不占用一次传输', async () => {
       const tracker = defineTracker({ url: 'https://example.com', transport }).make()
 
-      tracker.track(null as unknown as object)
-      tracker.track(undefined as unknown as object)
+      tracker.track(fromAny<object, unknown>(null))
+      tracker.track(fromAny<object, unknown>(undefined))
       await afterDispatchTurn()
 
       // 空载荷发出去会让后端收到一条无意义的记录

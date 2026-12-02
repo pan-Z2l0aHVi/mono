@@ -1,5 +1,6 @@
 import '..'
 
+import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { cdp } from 'vite-plus/test/browser'
 
@@ -12,12 +13,12 @@ interface CdpSession {
 }
 
 async function emulateColorScheme(value: 'light' | 'dark'): Promise<void> {
-  const session = cdp() as unknown as CdpSession
+  const session = fromAny<CdpSession, unknown>(cdp())
   await session.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] })
 }
 
 function createRootTheme(motion: ThemeMotion = 'full'): WebUiTheme {
-  const theme = document.createElement('web-ui-theme') as WebUiTheme
+  const theme = document.createElement('web-ui-theme')
   theme.appearance = 'light'
   theme.motion = motion
   // 3000ms 让 650ms 探测 sleep 的 margin 达到 ~2.3s：900ms 时 CI 单次停顿即可越过 deadline。
@@ -56,7 +57,7 @@ async function waitFor(condition: () => boolean, message: string, timeoutMs = 50
 
 function createNestedTheme(): WebUiTheme {
   const outer = createRootTheme()
-  const inner = document.createElement('web-ui-theme') as WebUiTheme
+  const inner = document.createElement('web-ui-theme')
   inner.appearance = 'light'
   inner.motion = 'full'
   inner.style.setProperty('--wui-theme-transition-duration', '3000ms')
@@ -281,7 +282,7 @@ describe('theme transition（浏览器）', () => {
     const outer = createRootTheme()
     const flex = document.createElement('div')
     flex.style.cssText = 'display:flex;flex-wrap:wrap;width:600px'
-    const inner = document.createElement('web-ui-theme') as WebUiTheme
+    const inner = document.createElement('web-ui-theme')
     inner.appearance = 'light'
     inner.motion = 'full'
     inner.style.setProperty('--wui-theme-transition-duration', '3000ms')

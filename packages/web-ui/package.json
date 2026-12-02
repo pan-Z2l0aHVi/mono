@@ -84,6 +84,7 @@
     "@iconify-json/si": "catalog:",
     "@iconify-json/tabler": "catalog:",
     "@iconify-json/wordpress": "catalog:",
+    "@total-typescript/shoehorn": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "lit": "catalog:",

@@ -2,7 +2,7 @@ import '..'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { cleanupElement, flushSlotChange, spyEvents, waitForUpdate } from '@/shared/test-utils'
+import { cleanupElement, flushSlotChange, query, spyEvents, waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiDialog } from '..'
 
@@ -120,14 +120,14 @@ describe('WebUiDialog closable', () => {
  */
 describe('WebUiDialog headless', () => {
   function nativeDialog(el: WebUiDialog): HTMLDialogElement {
-    return el.shadowRoot?.querySelector('dialog') as HTMLDialogElement
+    return query<HTMLDialogElement>(el.shadowRoot, 'dialog')
   }
 
   const defaultSlotCount = (el: WebUiDialog) => el.shadowRoot!.querySelectorAll('slot:not([name])').length
 
   /** Consumer 的内容是否真的被分发进默认槽（分发后的落点，不是内部容器类名）。 */
   function distributedContent(el: WebUiDialog): Element | null {
-    const slot = el.shadowRoot?.querySelector('slot:not([name])') as HTMLSlotElement | null
+    const slot = el.shadowRoot?.querySelector<HTMLSlotElement>('slot:not([name])') ?? null
     return slot?.assignedElements().find(node => node.id === 'body') ?? null
   }
 

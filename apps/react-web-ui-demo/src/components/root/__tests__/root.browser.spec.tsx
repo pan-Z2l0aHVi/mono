@@ -1,7 +1,7 @@
 import '@/assets/global.css'
 
 import { setViewport } from '@greypan/doc-demo-kit/testing.viewport'
-import { toast, type WebUiIcon, type WebUiLayout, type WebUiToast } from '@greypan/web-ui'
+import { toast, type WebUiIcon, type WebUiToast } from '@greypan/web-ui'
 import { antDesignSyncOutlined, icOutlineMotionPhotosOn, lucideContrast, lucideSun } from '@greypan/web-ui/icons'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from '@tanstack/react-router'
@@ -30,9 +30,7 @@ const DESKTOP_VIEWPORT = { width: 1280, height: 900 }
 const MOBILE_VIEWPORT = { width: 568, height: 900 }
 
 function layoutRoot() {
-  const element = document.querySelector('web-ui-layout') as
-    | (HTMLElement & WebUiLayout & { updateComplete: Promise<unknown> })
-    | null
+  const element = document.querySelector('web-ui-layout')
   if (!element) throw new Error('web-ui-layout not found')
   return element
 }
@@ -410,7 +408,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     expect(collapsedLinks.every(link => link.title === '')).toBe(true)
     expect(
       collapsedLinks.every(link => {
-        const tooltip = link.closest('web-ui-tooltip') as (HTMLElement & { content?: string }) | null
+        const tooltip = link.closest('web-ui-tooltip')
         return tooltip?.content === link.getAttribute('aria-label')
       })
     ).toBe(true)

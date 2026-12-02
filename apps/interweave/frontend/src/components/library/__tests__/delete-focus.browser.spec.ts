@@ -88,7 +88,10 @@ describe('删除确认后的焦点恢复', () => {
       await nextTick()
       const dialog = host.querySelector('web-ui-dialog')!
       await dialog.updateComplete
-      await waitFor(() => Boolean(dialog.shadowRoot?.querySelector('dialog')?.open), '确认对话框未打开')
+      await waitFor(
+        () => Boolean(dialog.shadowRoot?.querySelector<HTMLDialogElement>('dialog')?.open),
+        '确认对话框未打开'
+      )
       const confirm = [...host.querySelectorAll('web-ui-button')].find(button => button.textContent?.trim() === '删除')!
       await userEvent.click(confirm.shadowRoot!.querySelector('button')!)
       await waitFor(

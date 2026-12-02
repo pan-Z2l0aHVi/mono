@@ -2,7 +2,7 @@ import '..'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { pollUntil } from '@/shared/test-utils'
+import { pollUntil, query } from '@/shared/test-utils'
 
 import type { WebUiDialog } from '..'
 
@@ -24,9 +24,9 @@ function createDialog(innerHTML = ''): WebUiDialog {
 async function openDialog(el: WebUiDialog) {
   el.open = true
   await el.updateComplete
-  const button = el.shadowRoot?.querySelector('web-ui-button') as Upgradable | null
+  const button = el.shadowRoot?.querySelector<Upgradable>('web-ui-button') ?? null
   await button?.updateComplete
-  const icon = button?.shadowRoot?.querySelector('web-ui-icon') as Upgradable | null
+  const icon = button?.shadowRoot?.querySelector<Upgradable>('web-ui-icon') ?? null
   await icon?.updateComplete
   await settleEnterTransform(el)
   await new Promise(resolve => requestAnimationFrame(resolve))
@@ -38,7 +38,7 @@ async function openDialog(el: WebUiDialog) {
  * 这个条件轮询，而不是等一个固定时长、也不靠 getAnimations 的条数。
  */
 async function settleEnterTransform(el: WebUiDialog) {
-  const dialog = el.shadowRoot?.querySelector('dialog') as HTMLElement
+  const dialog = query<HTMLElement>(el.shadowRoot, 'dialog')
   await pollUntil(() => {
     const transform = getComputedStyle(dialog.querySelector<HTMLElement>('.wui-dialog-body')!).transform
     return transform === 'none' || transform === 'matrix(1, 0, 0, 1, 0, 0)'
@@ -64,7 +64,7 @@ function closeRectOf(el: WebUiDialog): DOMRect {
 }
 
 function cardRectOf(el: WebUiDialog): DOMRect {
-  const dialog = el.shadowRoot?.querySelector('dialog') as HTMLElement
+  const dialog = query<HTMLElement>(el.shadowRoot, 'dialog')
   return dialog.getBoundingClientRect()
 }
 
@@ -91,7 +91,7 @@ describe('WebUiDialog closable（浏览器几何）', () => {
     el.closable = true
     await openDialog(el)
 
-    const title = el.querySelector('[slot="header"]') as HTMLElement
+    const title = el.querySelector<HTMLElement>('[slot="header"]')!
     const titleRect = title.getBoundingClientRect()
     const close = closeRectOf(el)
 
@@ -106,7 +106,7 @@ describe('WebUiDialog closable（浏览器几何）', () => {
     el.closable = true
     await openDialog(el)
 
-    const dialog = el.shadowRoot?.querySelector('dialog') as HTMLDialogElement
+    const dialog = query<HTMLDialogElement>(el.shadowRoot, 'dialog')
     expect(dialog.open).toBe(true)
 
     closeButtonOf(el)?.click()

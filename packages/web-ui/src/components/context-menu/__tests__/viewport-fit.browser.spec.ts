@@ -5,8 +5,6 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { getMenuPanels, pollUntil, waitForSettledLayout, waitForUpdate } from '@/shared/test-utils'
 
-import type { WebUiContextMenu } from '..'
-
 /*
  * 贴视口边缘打开时，menu 不得越出视口（浏览器）。
  *
@@ -53,7 +51,7 @@ async function openAtEdge(
   x: number,
   y: number
 ): Promise<{ rect: DOMRect; anchor: { x: number; y: number } }> {
-  const el = document.createElement('web-ui-context-menu') as WebUiContextMenu
+  const el = document.createElement('web-ui-context-menu')
   el.innerHTML = menuItems(itemCount)
   document.body.appendChild(el)
   await waitForUpdate(el)

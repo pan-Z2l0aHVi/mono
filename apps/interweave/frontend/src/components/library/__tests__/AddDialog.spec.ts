@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import type * as WebUiModule from '@greypan/web-ui'
-import { imagePreview } from '@greypan/web-ui'
+import { imagePreview, type WebUiTextarea } from '@greypan/web-ui'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref } from 'vue'
 
@@ -252,9 +252,7 @@ describe('AddDialog', () => {
     try {
       button(mounted.host, '导入链接').click()
       await nextTick()
-      const textarea = mounted.host.querySelector('web-ui-textarea[aria-label="新链接"]') as HTMLElement & {
-        value: string
-      }
+      const textarea = mounted.host.querySelector<WebUiTextarea>('web-ui-textarea[aria-label="新链接"]')!
       // 空输入时主按钮禁用，不会把空批次交给队列。
       const emptyConfirm = buttonByText(mounted.host, '添加链接')
       expect(emptyConfirm.hasAttribute('disabled')).toBe(true)
@@ -291,9 +289,7 @@ describe('AddDialog', () => {
     try {
       button(mounted.host, '导入链接').click()
       await nextTick()
-      const textarea = mounted.host.querySelector('web-ui-textarea[aria-label="新链接"]') as HTMLElement & {
-        value: string
-      }
+      const textarea = mounted.host.querySelector<WebUiTextarea>('web-ui-textarea[aria-label="新链接"]')!
       button(mounted.host, '粘贴链接').click()
       await vi.waitFor(() => expect(textarea.value).toBe('https://example.com/first'))
       button(mounted.host, '粘贴链接').click()

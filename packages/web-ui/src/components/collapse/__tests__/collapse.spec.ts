@@ -3,7 +3,7 @@ import '@/components/button'
 
 import { describe, expect, it } from 'vite-plus/test'
 
-import { cleanupElement, spyEvents, waitForFrame, waitForUpdate } from '@/shared/test-utils'
+import { cleanupElement, query, spyEvents, waitForFrame, waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiCollapse } from '..'
 
@@ -20,8 +20,8 @@ const triggerButton = (el: WebUiCollapse): HTMLButtonElement => el.querySelector
 
 /** 内容区是否已退出可访问性树：默认关闭稳态是 hidden，keep-mounted / peek 稳态是 inert。 */
 const contentState = (el: WebUiCollapse): 'hidden' | 'inert' | 'interactive' => {
-  const container = el.shadowRoot?.querySelector<HTMLElement>('.wui-collapse-content') as HTMLElement
-  const inner = el.shadowRoot?.querySelector<HTMLElement>('.wui-collapse-inner') as HTMLElement
+  const container = query<HTMLElement>(el.shadowRoot, '.wui-collapse-content')
+  const inner = query<HTMLElement>(el.shadowRoot, '.wui-collapse-inner')
   if (container.hasAttribute('hidden')) return 'hidden'
   return inner.hasAttribute('inert') ? 'inert' : 'interactive'
 }

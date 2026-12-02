@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { toast } from '@greypan/web-ui'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
@@ -28,11 +29,11 @@ function createLease(
   prepareFilePreview: LibraryRuntime['resources']['prepareFilePreview'],
   releaseFilePreview: LibraryRuntime['resources']['releaseFilePreview']
 ) {
-  const runtime = {
+  const runtime = fromPartial<LibraryRuntime>({
     isAvailable: true,
     resources: { prepareFilePreview, releaseFilePreview },
     events: { onPreviewRevoked: () => () => {} }
-  } as unknown as LibraryRuntime
+  })
   return createPreviewLease(runtime)
 }
 
@@ -152,7 +153,7 @@ describe('RestoreDialog', () => {
       const complete = [...host.querySelectorAll<HTMLElement>('web-ui-button')].find(
         button => button.textContent?.trim() === '更新链接'
       )!
-      const input = host.querySelector('web-ui-textarea[aria-label="新链接"]') as HTMLElement & { value: string }
+      const input = host.querySelector<HTMLElement & { value: string }>('web-ui-textarea[aria-label="新链接"]')!
       expect(input.querySelector('[slot="suffix"] web-ui-button[aria-label="粘贴链接"]')).not.toBeNull()
       expect(input.value).toBe('')
       input.value = 'https://new.example/'

@@ -1,3 +1,4 @@
+import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vite-plus/test'
 
 import vitePlugin from '../vite'
@@ -17,7 +18,7 @@ interface WebpackRule {
 function applyToWebpack(options: Parameters<typeof webpackPlugin>[0]) {
   const plugin = webpackPlugin(options)
   const rules: WebpackRule[] = []
-  const compiler = { options: { plugins: [], module: { rules } } } as unknown as Parameters<typeof plugin.apply>[0]
+  const compiler = fromAny<Parameters<typeof plugin.apply>[0], unknown>({ options: { plugins: [], module: { rules } } })
 
   plugin.apply(compiler)
   return rules
@@ -43,10 +44,9 @@ describe('unplugin-web-components webpack 适配器', () => {
   })
 
   it('webpack 入口不提供 HTML 注入钩子', () => {
-    const plugin = webpackPlugin({ tagPrefix: 'web-ui', packageName: '@greypan/web-ui' }) as unknown as Record<
-      string,
-      unknown
-    >
+    const plugin = fromAny<Record<string, unknown>, unknown>(
+      webpackPlugin({ tagPrefix: 'web-ui', packageName: '@greypan/web-ui' })
+    )
 
     expect(plugin.transformIndexHtml).toBeUndefined()
   })
@@ -54,7 +54,9 @@ describe('unplugin-web-components webpack 适配器', () => {
   it('Vite 入口与 webpack 入口共享同一套转换行为', async () => {
     const vite = vitePlugin({ tagPrefix: 'web-ui', packageName: '@greypan/web-ui' })
     const plugin = Array.isArray(vite) ? vite[0] : vite
-    const transform = plugin.transform as unknown as (code: string, id: string) => Promise<{ code: string } | undefined>
+    const transform = fromAny<(code: string, id: string) => Promise<{ code: string } | undefined>, unknown>(
+      plugin.transform
+    )
 
     const result = await transform.call({}, 'const A = () => <web-ui-button />', '/src/App.jsx')
 

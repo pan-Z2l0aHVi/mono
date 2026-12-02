@@ -1,3 +1,4 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vite-plus/test'
 
 import { useConfirmQueue } from '@/composables/useConfirmQueue'
@@ -34,7 +35,7 @@ function createFakeRuntime(
   }))
   const releaseFilePreview = vi.fn<LibraryRuntime['resources']['releaseFilePreview']>(async () => undefined)
   const create = vi.fn<LibraryRuntime['resources']['create']>(
-    overrides.create ?? (async () => ({ id: 'res-1' }) as ResourceDTO)
+    overrides.create ?? (async () => fromPartial<ResourceDTO>({ id: 'res-1' }))
   )
   const createMany = vi.fn<LibraryRuntime['resources']['createMany']>(async () => [])
   const cancelBatch = vi.fn<LibraryRuntime['resources']['cancelBatch']>(async () => undefined)
@@ -45,7 +46,7 @@ function createFakeRuntime(
     overrides.readClipboardContent ?? (async () => ({ text: '', html: '', base_url: '' }))
   )
 
-  const runtime = {
+  const runtime = fromPartial<LibraryRuntime>({
     isAvailable: true,
     resources: {
       expandImportEntries,
@@ -67,7 +68,7 @@ function createFakeRuntime(
       getClipboardFilePaths,
       readClipboardContent
     }
-  } as unknown as LibraryRuntime
+  })
 
   return {
     runtime,
@@ -187,7 +188,7 @@ describe('createImportSession', () => {
       expect(ctx.expandImportEntries).toHaveBeenCalledTimes(1)
 
       await vi.waitFor(() => expect(releaseCreate).toBeDefined())
-      releaseCreate!({ id: 'res-seed' } as ResourceDTO)
+      releaseCreate!(fromPartial<ResourceDTO>({ id: 'res-seed' }))
       await submitting
       expect(upsertResources).toHaveBeenCalledWith([{ id: 'res-seed' }])
       expect(session.open.value).toBe(false)

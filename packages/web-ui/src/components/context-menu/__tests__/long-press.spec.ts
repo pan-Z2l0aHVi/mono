@@ -322,7 +322,7 @@ describe('context-menu 长按的宿主侧补发 click 吸收', () => {
   }
 
   function pressArea(el: WebUiContextMenu): HTMLElement {
-    return el.querySelector('#press-area') as HTMLElement
+    return el.querySelector<HTMLElement>('#press-area')!
   }
 
   function touchPointer(type: string): PointerEvent {

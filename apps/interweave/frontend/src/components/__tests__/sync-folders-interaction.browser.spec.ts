@@ -1,6 +1,7 @@
 import '../../assets/global.css'
 import '@greypan/web-ui'
 
+import { fromPartial } from '@total-typescript/shoehorn'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { page, userEvent } from 'vite-plus/test/browser'
@@ -31,9 +32,9 @@ function makeFolder(overrides: Partial<SyncFolderDTO> = {}): SyncFolderDTO {
 function makeRuntime(folders: SyncFolderDTO[]): LibraryRuntime {
   return {
     isAvailable: true,
-    resources: {} as LibraryRuntime['resources'],
-    sources: {} as LibraryRuntime['sources'],
-    media: {} as LibraryRuntime['media'],
+    resources: fromPartial<LibraryRuntime['resources']>({}),
+    sources: fromPartial<LibraryRuntime['sources']>({}),
+    media: fromPartial<LibraryRuntime['media']>({}),
     events: {
       onFilesDropped: () => () => {},
       onURLsDropped: () => () => {},
@@ -77,12 +78,12 @@ function makeRuntime(folders: SyncFolderDTO[]): LibraryRuntime {
         removed_ids: []
       }))
     },
-    system: {
+    system: fromPartial<LibraryRuntime['system']>({
       chooseDirectory: async () => null,
       chooseFilePaths: async () => [],
       chooseFilesOnly: async () => [],
       chooseDirectories: async () => []
-    } as unknown as LibraryRuntime['system']
+    })
   }
 }
 

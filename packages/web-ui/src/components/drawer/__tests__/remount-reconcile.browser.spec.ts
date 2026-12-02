@@ -2,7 +2,7 @@ import '..'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { pollUntil } from '@/shared/test-utils'
+import { getDialog, pollUntil } from '@/shared/test-utils'
 
 import type { WebUiDrawer } from '..'
 
@@ -13,14 +13,10 @@ afterEach(() => {
 })
 
 function createDrawer(): WebUiDrawer {
-  const el = document.createElement('web-ui-drawer') as WebUiDrawer
+  const el = document.createElement('web-ui-drawer')
   el.heading = 'remount'
   document.body.append(el)
   return el
-}
-
-function getDialog(el: WebUiDrawer): HTMLDialogElement {
-  return el.shadowRoot?.querySelector('dialog') as HTMLDialogElement
 }
 
 async function waitFor(condition: () => boolean, timeoutMs = 5000): Promise<void> {

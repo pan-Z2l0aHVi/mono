@@ -144,7 +144,7 @@ describe('ResourceList 右键重命名的焦点落点（真实输入）', () => 
     }, '焦点落到 editable-text 的编辑层上')
 
     const editor = host.querySelector<WebUiEditableText>('web-ui-editable-text')!
-    const textarea = editor.shadowRoot!.querySelector('textarea') as HTMLTextAreaElement
+    const textarea = editor.shadowRoot!.querySelector<HTMLTextAreaElement>('textarea')!
     expect(document.activeElement, '焦点在名称编辑器宿主上').toBe(editor)
     expect(document.activeElement, '焦点不在资源列表项上').not.toBe(row)
     // 全选是「可直接输入覆盖」的那一半：只落焦点不选中，用户仍得自己全选。

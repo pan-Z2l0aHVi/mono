@@ -1,16 +1,15 @@
 import '@/components/dialog'
 
+import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { cdp } from 'vite-plus/test/browser'
-
-import type { WebUiDialog } from '@/components/dialog'
 
 interface CdpSession {
   send: (method: string, params?: Record<string, unknown>) => Promise<unknown>
 }
 
 async function emulateTouchCapabilities(enabled: boolean): Promise<void> {
-  const session = cdp() as unknown as CdpSession
+  const session = fromAny<CdpSession, unknown>(cdp())
   await session.send(
     'Emulation.setTouchEmulationEnabled',
     enabled ? { enabled: true, maxTouchPoints: 1 } : { enabled: false }
@@ -35,7 +34,7 @@ describe('组件内部 scrollbar 移动端回退（浏览器）', () => {
     await emulateTouchCapabilities(true)
     expect(matchMedia('(pointer: coarse)').matches).toBe(true)
 
-    const dialog = document.createElement('web-ui-dialog') as WebUiDialog
+    const dialog = document.createElement('web-ui-dialog')
     dialog.style.setProperty('--wui-dialog-max-height', '200px')
     const content = document.createElement('div')
     content.style.cssText = 'height: 2000px;'

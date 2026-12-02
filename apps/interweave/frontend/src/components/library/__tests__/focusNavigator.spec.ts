@@ -1,3 +1,4 @@
+import { fromAny } from '@total-typescript/shoehorn'
 import type { Mock } from 'vite-plus/test'
 import { describe, expect, it, vi } from 'vite-plus/test'
 
@@ -42,7 +43,7 @@ interface FocusHarness {
 
 function createNavigator(rows: Record<number, { focus(): void } | null> = {}): FocusHarness {
   const harness: FocusHarness = {
-    navigator: null as unknown as FocusNavigator,
+    navigator: fromAny<FocusNavigator, unknown>(null),
     activate: vi.fn<(resource: ResourceView) => void>(),
     afterRender: vi.fn<() => Promise<void>>(() => Promise.resolve()),
     scrollIndexIntoView: vi.fn<(index: number) => void>(),

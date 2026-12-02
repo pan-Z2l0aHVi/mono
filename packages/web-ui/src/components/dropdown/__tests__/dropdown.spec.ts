@@ -1,6 +1,7 @@
 import '..'
 import '@/components/dropdown-item'
 
+import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { flush, getMenuPanels, spyEvents, waitForFrame, waitForUpdate } from '@/shared/test-utils'
@@ -87,7 +88,7 @@ describe('WebUiDropdown 组件', () => {
       await waitForUpdate(el)
       expect(el.trigger).toBe('none')
 
-      el.trigger = ['hover'] as unknown as string
+      el.trigger = fromAny<string, unknown>(['hover'])
       await waitForUpdate(el)
       expect(el.trigger).toBe('click')
     })

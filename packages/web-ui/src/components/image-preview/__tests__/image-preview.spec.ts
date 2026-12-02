@@ -1,7 +1,7 @@
 import type { LitElement } from 'lit'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { cleanupElement, queryA11y } from '@/shared/test-utils'
+import { cleanupElement, getDialog, query, queryA11y } from '@/shared/test-utils'
 
 import { imagePreview } from '..'
 
@@ -29,9 +29,7 @@ function isMounted(): boolean {
 }
 
 function dialogElement(): HTMLDialogElement {
-  const dialog = queryA11y(hostElement(), 'dialog')
-  if (!dialog) throw new Error('native dialog is not rendered')
-  return dialog as HTMLDialogElement
+  return getDialog(hostElement())
 }
 
 /** 图片所在的舞台：单 track 结构下图片的父元素是 slide，舞台上溯一层。 */
@@ -41,9 +39,7 @@ function stageOf(image: HTMLImageElement): HTMLElement {
 
 /** 当前图片：相邻图渲染下首张 img 是 prev 邻居，必须按 is-current 槽取当前图。 */
 function currentImage(host: HTMLElement): HTMLImageElement {
-  return host.shadowRoot?.querySelector(
-    '.wui-image-preview-slide.is-current .wui-image-preview-image'
-  ) as HTMLImageElement
+  return query<HTMLImageElement>(host.shadowRoot, '.wui-image-preview-slide.is-current .wui-image-preview-image')
 }
 
 async function openPreview(options: Partial<Parameters<typeof imagePreview>[0]> = {}) {
@@ -305,7 +301,7 @@ describe('imagePreview 命令式 API', () => {
 
     it('点击空白区域关闭，点击图片不关闭', async () => {
       const handle = await openPreview()
-      const image = queryA11y(hostElement(), 'img') as HTMLImageElement
+      const image = query<HTMLImageElement>(hostElement().shadowRoot, 'img')
       const stage = stageOf(image)
 
       // 真实指针 click 一定带 detail>=1；实现据此排除键盘/程序化激活的 click。

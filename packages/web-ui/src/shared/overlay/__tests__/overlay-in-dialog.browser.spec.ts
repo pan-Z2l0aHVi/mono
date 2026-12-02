@@ -11,13 +11,8 @@ import '@/components/tooltip'
 import type * as floatingUi from '@floating-ui/dom'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import type { WebUiAutocomplete } from '@/components/autocomplete'
-import type { WebUiContextMenu } from '@/components/context-menu'
-import type { WebUiDialog } from '@/components/dialog'
-import type { WebUiPopover } from '@/components/popover'
-import type { WebUiSelect } from '@/components/select'
 import type { WebUiTooltip } from '@/components/tooltip'
-import { pollUntil, waitForFrame } from '@/shared/test-utils'
+import { getDialog, pollUntil, queryA11y, waitForFrame } from '@/shared/test-utils'
 
 // 默认直通 @floating-ui/dom；enabled 时扣住 context-menu/context-submenu panel 的首次定位结果，
 // 供竞态用例以受控顺序放行「迟到的旧定位写入」（真实 dom platform 完成序恒 FIFO）。
@@ -75,8 +70,7 @@ async function openDrawerDialog(): Promise<HTMLDialogElement> {
   drawer.open = true
   await drawer.updateComplete
 
-  const dialog = drawer.shadowRoot?.querySelector('dialog')
-  if (!dialog) throw new Error('Expected the drawer to contain a dialog')
+  const dialog = getDialog(drawer)
 
   const deadline = performance.now() + 1000
   while (performance.now() < deadline) {
@@ -171,7 +165,7 @@ function expectVisibleInMenuScrim(panel: HTMLElement | null | undefined, dialog:
 describe('Portal overlay 在已打开原生 dialog 内（top layer）', () => {
   it('popover panel 挂载到 dialog 内并保持可视', async () => {
     const dialog = await openDrawerDialog()
-    const popover = document.createElement('web-ui-popover') as WebUiPopover
+    const popover = document.createElement('web-ui-popover')
     popover.portal = true
     popover.innerHTML = '<button slot="trigger">Trigger</button><div>Popover content</div>'
     drawerDialogAppend(dialog, popover)
@@ -189,7 +183,7 @@ describe('Portal overlay 在已打开原生 dialog 内（top layer）', () => {
 
   it('tooltip panel 挂载到 dialog 内并保持可视', async () => {
     const dialog = await openDrawerDialog()
-    const tooltip = document.createElement('web-ui-tooltip') as WebUiTooltip
+    const tooltip = document.createElement('web-ui-tooltip')
     tooltip.portal = true
     tooltip.content = 'Tooltip in dialog'
     tooltip.innerHTML = '<button>Trigger</button>'
@@ -207,7 +201,7 @@ describe('Portal overlay 在已打开原生 dialog 内（top layer）', () => {
 
   it('dialog 内 portal popover 迁移内容中的嵌套 tooltip 仍解析进 dialog', async () => {
     const dialog = await openDrawerDialog()
-    const popover = document.createElement('web-ui-popover') as WebUiPopover
+    const popover = document.createElement('web-ui-popover')
     popover.portal = true
     popover.innerHTML =
       '<button slot="trigger">Trigger</button><web-ui-tooltip portal content="nested"><span class="tooltip-anchor">anchor</span></web-ui-tooltip>'
@@ -223,7 +217,7 @@ describe('Portal overlay 在已打开原生 dialog 内（top layer）', () => {
 
     // tooltip 宿主已随内容迁入 popover 的 portal shadow（跨过 shadow 边界后
     // parentNode 链断裂），其容器解析必须仍能找到 dialog，panel 不得落入 fallback root。
-    const tooltip = popoverPanel.querySelector('web-ui-tooltip') as WebUiTooltip
+    const tooltip = popoverPanel.querySelector<WebUiTooltip>('web-ui-tooltip')!
     expect(tooltip).toBeTruthy()
     tooltip.open = true
     await tooltip.updateComplete
@@ -236,7 +230,7 @@ describe('Portal overlay 在已打开原生 dialog 内（top layer）', () => {
 
   it('select panel 挂载到 dialog 内并可交互', async () => {
     const dialog = await openDrawerDialog()
-    const select = document.createElement('web-ui-select') as WebUiSelect
+    const select = document.createElement('web-ui-select')
     select.portal = true
     select.innerHTML = '<web-ui-option value="apple" label="Apple"></web-ui-option>'
     drawerDialogAppend(dialog, select)
@@ -256,7 +250,7 @@ describe('Portal overlay 在已打开原生 dialog 内（top layer）', () => {
 
   it('autocomplete panel 挂载到 dialog 内并可交互', async () => {
     const dialog = await openDrawerDialog()
-    const autocomplete = document.createElement('web-ui-autocomplete') as WebUiAutocomplete
+    const autocomplete = document.createElement('web-ui-autocomplete')
     autocomplete.portal = true
     autocomplete.innerHTML = '<web-ui-option value="apple" label="Apple"></web-ui-option>'
     drawerDialogAppend(dialog, autocomplete)
@@ -277,7 +271,7 @@ describe('Portal overlay 在已打开原生 dialog 内（top layer）', () => {
 
   it('context-menu 模态化后 panel 挂进 scrim 而非宿主 dialog', async () => {
     const dialog = await openDrawerDialog()
-    const menu = document.createElement('web-ui-context-menu') as WebUiContextMenu
+    const menu = document.createElement('web-ui-context-menu')
     menu.innerHTML = '<web-ui-dropdown-item>Preview</web-ui-dropdown-item>'
     drawerDialogAppend(dialog, menu)
     await menu.updateComplete
@@ -311,7 +305,7 @@ describe('Portal overlay 在已打开原生 dialog 内（top layer）', () => {
    */
   it('context-menu submenu 与触发项相邻（right-start：左缘贴右缘、顶边对齐）', async () => {
     const dialog = await openDrawerDialog()
-    const menu = document.createElement('web-ui-context-menu') as WebUiContextMenu
+    const menu = document.createElement('web-ui-context-menu')
     menu.innerHTML =
       '<web-ui-dropdown-item submenu>Export<web-ui-dropdown-item>PDF</web-ui-dropdown-item></web-ui-dropdown-item>'
     drawerDialogAppend(dialog, menu)
@@ -361,7 +355,7 @@ describe('Portal overlay 在已打开原生 dialog 内（top layer）', () => {
 
   it('context-menu 主 menu 快速 openAt 后最终定位为最新代', async () => {
     const dialog = await openDrawerDialog()
-    const menu = document.createElement('web-ui-context-menu') as WebUiContextMenu
+    const menu = document.createElement('web-ui-context-menu')
     menu.innerHTML = '<web-ui-dropdown-item>Preview</web-ui-dropdown-item>'
     drawerDialogAppend(dialog, menu)
     await menu.updateComplete
@@ -402,7 +396,7 @@ describe('Portal overlay 在已打开原生 dialog 内（top layer）', () => {
 
   it('context-menu submenu 同帧关闭重开后以最新定位落位', async () => {
     const dialog = await openDrawerDialog()
-    const menu = document.createElement('web-ui-context-menu') as WebUiContextMenu
+    const menu = document.createElement('web-ui-context-menu')
     menu.innerHTML =
       '<web-ui-dropdown-item submenu>Export<web-ui-dropdown-item>PDF</web-ui-dropdown-item></web-ui-dropdown-item><web-ui-dropdown-item>Copy</web-ui-dropdown-item>'
     drawerDialogAppend(dialog, menu)
@@ -490,7 +484,7 @@ describe('Portal overlay 在已打开原生 dialog 内（top layer）', () => {
 
   it('dialog 从 drawer 内打开时自身进入 top layer', async () => {
     const drawerDialog = await openDrawerDialog()
-    const component = document.createElement('web-ui-dialog') as WebUiDialog
+    const component = document.createElement('web-ui-dialog')
     component.textContent = 'Nested dialog'
     drawerDialogAppend(drawerDialog, component)
     await component.updateComplete
@@ -499,7 +493,7 @@ describe('Portal overlay 在已打开原生 dialog 内（top layer）', () => {
     await component.updateComplete
     await waitForFrame()
 
-    const nestedDialog = component.shadowRoot?.querySelector('dialog')
+    const nestedDialog = queryA11y<HTMLDialogElement>(component, 'dialog')
     expect(drawerDialog.matches(':modal')).toBe(true)
     expect(nestedDialog?.open).toBe(true)
     expect(nestedDialog?.matches(':modal')).toBe(true)

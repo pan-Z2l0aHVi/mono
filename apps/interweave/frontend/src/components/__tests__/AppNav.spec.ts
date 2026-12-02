@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, nextTick, ref } from 'vue'
 
@@ -18,7 +19,7 @@ vi.mock('vue-router', () => ({
 
 /** jsdom 不实现 matchMedia；导航在 reduced-motion 未命中时读一次 matches。 */
 function matchMediaStub() {
-  return {
+  return fromAny<MediaQueryList, unknown>({
     matches: false,
     media: '',
     onchange: null,
@@ -27,14 +28,16 @@ function matchMediaStub() {
     addListener() {},
     removeListener() {},
     dispatchEvent: () => false
-  } as unknown as MediaQueryList
+  })
 }
 
 /** jsdom 不实现 Web Animations API；导航点击会对 icon 调用 Element.animate。 */
 if (typeof Element.prototype.animate !== 'function') {
-  Element.prototype.animate = vi.fn<() => { cancel: () => void }>(() => ({
-    cancel: () => {}
-  })) as unknown as Element['animate']
+  Element.prototype.animate = fromAny<Element['animate'], unknown>(
+    vi.fn<() => { cancel: () => void }>(() => ({
+      cancel: () => {}
+    }))
+  )
 }
 
 async function mountNav(

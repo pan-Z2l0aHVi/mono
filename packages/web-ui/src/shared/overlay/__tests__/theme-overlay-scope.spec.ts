@@ -9,7 +9,7 @@ import { findNearestTheme, findRootTheme } from '../theme-overlay-scope'
 afterEach(() => document.body.replaceChildren())
 
 const createTheme = (): WebUiTheme => {
-  const el = document.createElement('web-ui-theme') as WebUiTheme
+  const el = document.createElement('web-ui-theme')
   el.setAttribute('appearance', 'light')
   return el
 }
@@ -46,7 +46,7 @@ describe('shared/overlay theme-overlay-scope', () => {
   })
 
   it('未设置 appearance 的主题不参与作用域解析', async () => {
-    const inactive = document.createElement('web-ui-theme') as WebUiTheme
+    const inactive = document.createElement('web-ui-theme')
     const span = document.createElement('span')
     inactive.append(span)
     document.body.append(inactive)

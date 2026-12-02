@@ -21,7 +21,7 @@ function createMenu(attrs: Record<string, string> = {}): {
   for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value)
   el.innerHTML = `<div id="press-area" style="width: 240px; height: 160px"></div>${ITEMS}`
   document.body.append(el)
-  return { el, target: el.querySelector('#press-area') as HTMLElement }
+  return { el, target: el.querySelector<HTMLElement>('#press-area')! }
 }
 
 async function waitForMenu(el: WebUiContextMenu): Promise<HTMLElement> {

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { fromAny } from '@total-typescript/shoehorn'
 import type { Mock } from 'vite-plus/test'
 import { describe, expect, it, vi } from 'vite-plus/test'
 
@@ -82,7 +83,7 @@ function createSweep(
     timers,
     gesture,
     blocker,
-    controller: null as unknown as SweepScrollController,
+    controller: fromAny<SweepScrollController, unknown>(null),
     runFrame() {
       const callback = frames.shift()
       callback?.(0)
@@ -121,8 +122,8 @@ function createSweep(
         ;(timer as { cleared: boolean }).cleared = true
       }
     },
-    gestureTarget: gesture as unknown as SweepGestureTarget,
-    blockerTarget: blocker as unknown as SweepBlockerTarget
+    gestureTarget: fromAny<SweepGestureTarget, unknown>(gesture),
+    blockerTarget: fromAny<SweepBlockerTarget, unknown>(blocker)
   })
   return harness
 }
@@ -140,7 +141,7 @@ function rowElement(id: string) {
  * move 事件从 window 级监听进来，target 用 null。
  */
 function pointerEvent(target: Element | null, init: Record<string, unknown> = {}, pointerType = 'mouse') {
-  return {
+  return fromAny<PointerEvent, unknown>({
     pointerType,
     button: 0,
     isPrimary: true,
@@ -148,7 +149,7 @@ function pointerEvent(target: Element | null, init: Record<string, unknown> = {}
     clientY: 0,
     target,
     ...init
-  } as unknown as PointerEvent
+  })
 }
 
 function touchMove(clientY: number, touches = [{ clientX: 0, clientY }]) {

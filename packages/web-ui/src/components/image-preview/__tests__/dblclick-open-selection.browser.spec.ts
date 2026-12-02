@@ -1,6 +1,8 @@
 import type { LitElement } from 'lit'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
+import { queryA11y } from '@/shared/test-utils'
+
 import { imagePreview } from '..'
 
 const SVG =
@@ -61,7 +63,7 @@ describe('web-ui-image-preview 打开时的选区清理（浏览器）', () => {
     const host = hostElement()
     await host.updateComplete
 
-    expect(host.shadowRoot?.querySelector('dialog')?.open).toBe(true)
+    expect(queryA11y<HTMLDialogElement>(host, 'dialog')?.open).toBe(true)
     expect(document.getSelection()?.rangeCount).toBe(0)
     expect(document.getSelection()?.toString()).toBe('')
 

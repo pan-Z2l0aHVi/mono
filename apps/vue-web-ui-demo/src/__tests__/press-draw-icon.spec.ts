@@ -23,7 +23,7 @@ describe('PressDrawIcon', () => {
     })
 
     const wrapper = mount(Host, { attachTo: document.body })
-    const lines = (wrapper.element as HTMLElement).querySelector('web-ui-svg-draw-lines') as WebUiSvgDrawLines
+    const lines = (wrapper.element as HTMLElement).querySelector<WebUiSvgDrawLines>('web-ui-svg-draw-lines')!
     const replayedIcons: unknown[] = []
     const replaySpy = vi.spyOn(lines, 'replay').mockImplementation(async () => {
       replayedIcons.push(lines.querySelector<WebUiIcon>('web-ui-icon')?.icon)

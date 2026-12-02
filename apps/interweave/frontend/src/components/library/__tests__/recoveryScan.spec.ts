@@ -1,3 +1,4 @@
+import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vite-plus/test'
 
 import {
@@ -38,10 +39,10 @@ function createTimers() {
     setTimeout(callback, delayMs) {
       const id = ++nextId
       pending.set(id, { callback, delay: delayMs })
-      return id as unknown as ReturnType<typeof setTimeout>
+      return fromAny<ReturnType<typeof setTimeout>, unknown>(id)
     },
     clearTimeout(handle) {
-      pending.delete(handle as unknown as number)
+      pending.delete(fromAny<number, unknown>(handle))
     }
   }
   return {

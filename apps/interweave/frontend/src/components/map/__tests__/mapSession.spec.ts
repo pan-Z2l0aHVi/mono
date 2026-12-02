@@ -1,3 +1,4 @@
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { nextTick, ref } from 'vue'
 
@@ -8,7 +9,7 @@ import { MAP_DRAWER_PAGE_SIZE, useMapSession } from '../mapSession'
 type MapResourceDTO = LocalMapDTO['resources'][number]
 
 function makeResource(id: string, title = `资源 ${id}`): MapResourceDTO {
-  return {
+  return fromAny<MapResourceDTO, unknown>({
     id,
     title,
     note: '',
@@ -27,11 +28,12 @@ function makeResource(id: string, title = `资源 ${id}`): MapResourceDTO {
     tags: [{ id: 'tag-a', name: 'Alpha', color: 'blue' }],
     kind: 'web',
     manual: true
-  } as unknown as MapResourceDTO
+  })
 }
 
 function makeGlobalMap(overrides?: Partial<GlobalMapDTO>): GlobalMapDTO {
-  return {
+  // color 是 Go string enum：线上载荷就是裸字符串，从枚举类型收窄反而失真，故走 fromAny。
+  return fromAny<GlobalMapDTO, unknown>({
     tag_nodes: [
       {
         tag_id: 'tag-a',
@@ -64,7 +66,7 @@ function makeGlobalMap(overrides?: Partial<GlobalMapDTO>): GlobalMapDTO {
     bounds: { min_x: 0, max_x: 120, min_y: 0, max_y: 120 },
     topology_hash: 'topology-1',
     ...overrides
-  } as GlobalMapDTO
+  })
 }
 
 function createFakeRuntime(overrides?: { isAvailable?: boolean; map?: Partial<NonNullable<LibraryRuntime['map']>> }) {
@@ -74,25 +76,23 @@ function createFakeRuntime(overrides?: { isAvailable?: boolean; map?: Partial<No
   let libraryChangedListener: ((event: LibraryChangedEventDTO) => void) | null = null
 
   const getGlobalMap = vi.fn<MapCaps['getGlobalMap']>(async () => makeGlobalMap())
-  const getLocalMapPage = vi.fn<MapCaps['getLocalMapPage']>(
-    async tagId =>
-      ({
-        focused_tag: { id: tagId, name: 'Alpha', color: 'blue' },
-        resources: [makeResource('r1')],
-        total: 1,
-        has_more: false,
-        cooccurring_tags: []
-      }) as unknown as LocalMapDTO
+  const getLocalMapPage = vi.fn<MapCaps['getLocalMapPage']>(async tagId =>
+    fromAny<LocalMapDTO, unknown>({
+      focused_tag: { id: tagId, name: 'Alpha', color: 'blue' },
+      resources: [makeResource('r1')],
+      total: 1,
+      has_more: false,
+      cooccurring_tags: []
+    })
   )
-  const getBridgeResources = vi.fn<MapCaps['getBridgeResources']>(
-    async () =>
-      ({
-        tag_a: { id: 'tag-a', name: 'Alpha', color: 'blue' },
-        tag_b: { id: 'tag-b', name: 'Beta', color: 'pink' },
-        resources: [makeResource('r1')],
-        total: 1,
-        has_more: false
-      }) as unknown as Awaited<ReturnType<MapCaps['getBridgeResources']>>
+  const getBridgeResources = vi.fn<MapCaps['getBridgeResources']>(async () =>
+    fromAny<Awaited<ReturnType<MapCaps['getBridgeResources']>>, unknown>({
+      tag_a: { id: 'tag-a', name: 'Alpha', color: 'blue' },
+      tag_b: { id: 'tag-b', name: 'Beta', color: 'pink' },
+      resources: [makeResource('r1')],
+      total: 1,
+      has_more: false
+    })
   )
   const listUnconnectedResources = vi.fn<MapCaps['listUnconnectedResources']>(async () => ({
     resources: [makeResource('u1', '未标记笔记')],
@@ -100,7 +100,7 @@ function createFakeRuntime(overrides?: { isAvailable?: boolean; map?: Partial<No
     has_more: false
   }))
 
-  const runtime = {
+  const runtime = fromPartial<LibraryRuntime>({
     isAvailable: overrides?.isAvailable ?? true,
     map: {
       getGlobalMap,
@@ -129,7 +129,7 @@ function createFakeRuntime(overrides?: { isAvailable?: boolean; map?: Partial<No
         }
       }
     }
-  } as unknown as LibraryRuntime
+  })
 
   return {
     runtime,
@@ -264,27 +264,33 @@ describe('useMapSession', () => {
     const page1 = Array.from({ length: MAP_DRAWER_PAGE_SIZE }, (_, i) => makeResource(`p1-${i}`))
     const page2 = Array.from({ length: 12 }, (_, i) => makeResource(`p2-${i}`))
     ctx.getLocalMapPage
-      .mockResolvedValueOnce({
-        focused_tag: { id: 'tag-a', name: 'Alpha', color: 'blue' },
-        resources: page1,
-        total: 62,
-        has_more: true,
-        cooccurring_tags: []
-      } as unknown as LocalMapDTO)
-      .mockResolvedValueOnce({
-        focused_tag: { id: 'tag-a', name: 'Alpha', color: 'blue' },
-        resources: page2,
-        total: 62,
-        has_more: false,
-        cooccurring_tags: []
-      } as unknown as LocalMapDTO)
-      .mockResolvedValueOnce({
-        focused_tag: { id: 'tag-a', name: 'Alpha', color: 'blue' },
-        resources: [...page1, ...page2],
-        total: 62,
-        has_more: false,
-        cooccurring_tags: []
-      } as unknown as LocalMapDTO)
+      .mockResolvedValueOnce(
+        fromAny<LocalMapDTO, unknown>({
+          focused_tag: { id: 'tag-a', name: 'Alpha', color: 'blue' },
+          resources: page1,
+          total: 62,
+          has_more: true,
+          cooccurring_tags: []
+        })
+      )
+      .mockResolvedValueOnce(
+        fromAny<LocalMapDTO, unknown>({
+          focused_tag: { id: 'tag-a', name: 'Alpha', color: 'blue' },
+          resources: page2,
+          total: 62,
+          has_more: false,
+          cooccurring_tags: []
+        })
+      )
+      .mockResolvedValueOnce(
+        fromAny<LocalMapDTO, unknown>({
+          focused_tag: { id: 'tag-a', name: 'Alpha', color: 'blue' },
+          resources: [...page1, ...page2],
+          total: 62,
+          has_more: false,
+          cooccurring_tags: []
+        })
+      )
 
     const reportError = vi.fn<(cause: unknown, fallback: string) => void>()
     const session = useMapSession(ctx.runtime, {
@@ -336,14 +342,14 @@ describe('useMapSession', () => {
     expect(ctx.getGlobalMap).toHaveBeenCalledTimes(1)
 
     // gui 来源的 library:changed 不触发刷新
-    ctx.emitLibraryChanged({ origin: 'gui' } as LibraryChangedEventDTO)
+    ctx.emitLibraryChanged(fromPartial<LibraryChangedEventDTO>({ origin: 'gui' }))
     await vi.advanceTimersByTimeAsync(100)
     expect(ctx.getGlobalMap).toHaveBeenCalledTimes(1)
 
     // 多次外部事件合并为一次防抖刷新
     ctx.emitSyncBatch()
     ctx.emitAvailability()
-    ctx.emitLibraryChanged({ origin: 'mcp' } as LibraryChangedEventDTO)
+    ctx.emitLibraryChanged(fromPartial<LibraryChangedEventDTO>({ origin: 'mcp' }))
     await vi.advanceTimersByTimeAsync(49)
     expect(ctx.getGlobalMap).toHaveBeenCalledTimes(1)
     await vi.advanceTimersByTimeAsync(1)

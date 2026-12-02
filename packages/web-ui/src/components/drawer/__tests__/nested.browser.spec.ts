@@ -3,14 +3,13 @@ import '@/components/theme'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { pollUntil, waitForAnimationsToFinish } from '@/shared/test-utils'
+import { getDialog, pollUntil, waitForAnimationsToFinish } from '@/shared/test-utils'
 
 import type { WebUiDrawer } from '..'
 
 // 等 drawer 打开并让动画收敛（nested 层变化会让下层 dialog 同步做 450ms translate/scale 过渡）。
 async function waitForOpenTransition(el: WebUiDrawer) {
-  const dialog = el.shadowRoot?.querySelector('dialog') as HTMLDialogElement | null
-  if (!dialog) throw new Error('Expected the drawer to contain a dialog')
+  const dialog = getDialog(el)
   await pollUntil(() => dialog.open, 'Expected the drawer dialog to open')
   await el.updateComplete
   const roots = Array.from(document.querySelectorAll('web-ui-drawer')).flatMap(drawer => [drawer, getDialog(drawer)])
@@ -23,12 +22,8 @@ async function waitFor(condition: () => boolean, timeoutMs = 5000): Promise<void
   await pollUntil(condition, `Expected the drawer state to settle (budget ${timeoutMs}ms)`, timeoutMs)
 }
 
-function getDialog(el: WebUiDrawer): HTMLDialogElement {
-  return el.shadowRoot?.querySelector('dialog') as HTMLDialogElement
-}
-
 function createDrawer(heading: string): WebUiDrawer {
-  const el = document.createElement('web-ui-drawer') as WebUiDrawer
+  const el = document.createElement('web-ui-drawer')
   el.heading = heading
   return el
 }
@@ -137,7 +132,7 @@ describe('WebUiDrawer nested 层叠（浏览器）', () => {
   })
 
   it('焦点在 footer slot button 内按 Escape：仍关闭本层（UA top layer 键盘路由）', async () => {
-    const el = document.createElement('web-ui-drawer') as WebUiDrawer
+    const el = document.createElement('web-ui-drawer')
     el.innerHTML = '<web-ui-button slot="footer">关闭</web-ui-button>'
     document.body.append(el)
     el.open = true

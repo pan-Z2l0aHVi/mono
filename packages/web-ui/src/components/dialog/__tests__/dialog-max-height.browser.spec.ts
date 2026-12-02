@@ -2,7 +2,7 @@ import '..'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { pollUntil } from '@/shared/test-utils'
+import { getDialog, pollUntil, query } from '@/shared/test-utils'
 import { scrollElementToEnd } from '@/shared/test-utils/viewport'
 
 import type { WebUiDialog } from '..'
@@ -26,7 +26,7 @@ function createTallDialog(): WebUiDialog {
 async function openDialog(component: WebUiDialog): Promise<HTMLDialogElement> {
   component.open = true
   await component.updateComplete
-  const dialog = component.shadowRoot?.querySelector('dialog') as HTMLDialogElement
+  const dialog = getDialog(component)
   // 进场带 scale(1.1)：transform 未落定前 getBoundingClientRect() 的读数虚高约 10%，
   // 「宽内容不产生横向 scrollbar」那条量的就是它。与 dialog-content-height 的 openAndSettle 同口径。
   await pollUntil(() => {
@@ -36,18 +36,12 @@ async function openDialog(component: WebUiDialog): Promise<HTMLDialogElement> {
   return dialog
 }
 
-function query<T extends HTMLElement>(component: WebUiDialog, selector: string): T {
-  const el = component.shadowRoot?.querySelector(selector) as T | null
-  if (!el) throw new Error(`Expected ${selector} to exist.`)
-  return el
-}
-
 /**
  * 内容区（`.desc`）的 content box 高度：token 的语义是这个值，不是 border box
  * （后者含 focus-ring 余量的 padding）。
  */
 function descContentHeight(component: WebUiDialog): number {
-  const desc = query<HTMLElement>(component, '.desc')
+  const desc = query<HTMLElement>(component.shadowRoot, '.desc')
   const styles = getComputedStyle(desc)
   return desc.clientHeight - parseFloat(styles.paddingTop) - parseFloat(styles.paddingBottom)
 }
@@ -63,7 +57,7 @@ describe('--wui-dialog-max-height', () => {
     const component = createTallDialog()
     component.style.setProperty('--wui-dialog-max-height', '200px')
     const dialog = await openDialog(component)
-    const card = query<HTMLElement>(component, '.wui-dialog-body')
+    const card = query<HTMLElement>(component.shadowRoot, '.wui-dialog-body')
 
     // 约束落在内容区而非整卡：卡片被 dialog 盒子完整容纳。
     // 上限必须落在内容区：若把上限写成宿主复述的 chrome 常数，触摸端 --wui-control-size
@@ -93,7 +87,7 @@ describe('--wui-dialog-max-height', () => {
     const component = createTallDialog()
     component.style.setProperty('--wui-dialog-max-height', '200px')
     const dialog = await openDialog(component)
-    const desc = query<HTMLElement>(component, '.desc')
+    const desc = query<HTMLElement>(component.shadowRoot, '.desc')
 
     expect(desc.scrollHeight).toBeGreaterThan(desc.clientHeight)
     // auto 与 hidden 都让下述两条成立：内容同样溢出，scrollTop 也同样能被程序化写动，
@@ -101,7 +95,7 @@ describe('--wui-dialog-max-height', () => {
     await scrollElementToEnd(desc)
     expect(desc.scrollTop).toBeGreaterThan(0)
 
-    const card = query<HTMLElement>(component, '.wui-dialog-body')
+    const card = query<HTMLElement>(component.shadowRoot, '.wui-dialog-body')
     expect(card.offsetHeight).toBeLessThanOrEqual(dialog.offsetHeight)
   })
 
@@ -109,8 +103,8 @@ describe('--wui-dialog-max-height', () => {
     const component = createTallDialog()
     component.style.setProperty('--wui-dialog-max-height', '5000px')
     const dialog = await openDialog(component)
-    const desc = query<HTMLElement>(component, '.desc')
-    const card = query<HTMLElement>(component, '.wui-dialog-body')
+    const desc = query<HTMLElement>(component.shadowRoot, '.desc')
+    const card = query<HTMLElement>(component.shadowRoot, '.wui-dialog-body')
 
     // 5000px 远超视口：先触发的是 dialog 的 100dvh 整卡兜底，而不是 token。
     // 卡片必须被压进视口，且压缩量由内容区承担 —— token 没有被放行。
@@ -142,7 +136,7 @@ describe('--wui-dialog-max-height', () => {
      * 规则下面的 overflow-y: auto 配对降级成 hidden，Firefox 保持 clip，两者都不画
      * 横向 scrollbar，但计算值不同。
      */
-    const desc = query<HTMLElement>(component, '.desc')
+    const desc = query<HTMLElement>(component.shadowRoot, '.desc')
     const overflowX = getComputedStyle(desc).overflowX
     expect(overflowX).not.toBe('auto')
     expect(overflowX).not.toBe('scroll')

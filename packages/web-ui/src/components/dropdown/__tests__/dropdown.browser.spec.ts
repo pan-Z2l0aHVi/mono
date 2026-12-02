@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { page, userEvent } from 'vite-plus/test/browser'
 
 import type { WebUiButton } from '@/components/button'
+import type { WebUiDropdownItem } from '@/components/dropdown-item'
 import type { WebUiPopover } from '@/components/popover'
 import { getMenuPanels, getPortalPanels, pollUntil, queryA11y, waitForFrame } from '@/shared/test-utils'
 import { setViewport } from '@/shared/test-utils/viewport'
@@ -24,8 +25,8 @@ const TWO_ITEMS =
   '<button slot="trigger">Menu</button><web-ui-dropdown-item>One</web-ui-dropdown-item><web-ui-dropdown-item>Two</web-ui-dropdown-item>'
 
 /** 打开后的根 panel menu item（panel 在 overlay 容器上，不在宿主 shadow 内）。 */
-function openRootItems(): HTMLElement[] {
-  return [...(getMenuPanels()[0]?.querySelectorAll<HTMLElement>('web-ui-dropdown-item') ?? [])]
+function openRootItems(): WebUiDropdownItem[] {
+  return [...(getMenuPanels()[0]?.querySelectorAll<WebUiDropdownItem>('web-ui-dropdown-item') ?? [])]
 }
 
 // drawer/dialog 的入场由多帧 rAF + presence 驱动，时钟时长不可依赖；
@@ -70,8 +71,7 @@ async function waitForMenuPanels(count: number): Promise<HTMLElement[]> {
 }
 
 /** 焦点落点：panel 挂在 overlay root 的 shadow 里，文档级 activeElement 会重定位到那个 root。 */
-const focusedControl = (host: HTMLElement): HTMLElement | null =>
-  queryA11y(host, '[role="menuitem"]') as HTMLElement | null
+const focusedControl = (host: HTMLElement): HTMLElement | null => queryA11y<HTMLElement>(host, '[role="menuitem"]')
 
 /** 一项当前的底色读数：高亮的有无用「与未被聚焦那一项是否同底」判，不写死色值。 */
 const bgOf = (host: HTMLElement): string => getComputedStyle(focusedControl(host)!).backgroundColor
@@ -132,7 +132,7 @@ describe('WebUiDropdown 组件（浏览器）', () => {
     menu.querySelector<HTMLElement>('[slot="trigger"]')!.click()
     await waitFor(() => openRootItems().length === 1, '菜单项没有迁入 portal')
     const item = openRootItems()[0]!
-    await (item as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete
+    await item.updateComplete
     expect(item.shadowRoot!.querySelector<HTMLElement>('.item-inner')!.offsetHeight).toBe(44)
   })
 
@@ -1508,7 +1508,7 @@ describe('WebUiDropdown 在已打开原生 dialog 内（top layer）', () => {
     await drawer.updateComplete
     await menu.updateComplete
 
-    const drawerDialog = drawer.shadowRoot?.querySelector('dialog')
+    const drawerDialog = queryA11y<HTMLDialogElement>(drawer, 'dialog')
     if (!drawerDialog) throw new Error('Expected the drawer to contain a dialog')
 
     drawer.open = true

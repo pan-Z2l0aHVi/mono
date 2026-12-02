@@ -11,7 +11,7 @@ import type { WebUiDrawer } from '..'
 afterEach(() => document.body.replaceChildren())
 
 async function mountOpenDrawer(): Promise<{ drawer: WebUiDrawer; first: HTMLButtonElement }> {
-  const drawer = document.createElement('web-ui-drawer') as WebUiDrawer
+  const drawer = document.createElement('web-ui-drawer')
   const first = document.createElement('button')
   first.textContent = 'First'
   const last = document.createElement('button')

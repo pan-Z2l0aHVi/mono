@@ -1,10 +1,12 @@
 import '..'
 import '@/components/option'
 
+import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vite-plus/test'
 
 import type { WebUiOption } from '@/components/option'
 import {
+  query,
   cleanupElement,
   flushSlotChange,
   getPortalPanels,
@@ -18,7 +20,7 @@ import type { WebUiSelect } from '..'
 
 /** 具名 slot 实际投影到的节点数——slot 投影是公开契约（ADR-0003 §5）。 */
 function projectedCount(el: WebUiSelect, slotName: string): number {
-  const slot = queryA11y(el, `slot[name="${slotName}"]`) as HTMLSlotElement | null
+  const slot = queryA11y<HTMLSlotElement>(el, `slot[name="${slotName}"]`)
   return slot?.assignedNodes().length ?? 0
 }
 
@@ -109,7 +111,7 @@ describe('WebUiSelect 组件', () => {
       el.trigger = 'none hover'
       expect(el.trigger).toBe('none')
 
-      el.trigger = ['hover'] as unknown as string
+      el.trigger = fromAny<string, unknown>(['hover'])
       await waitForUpdate(el)
       expect(el.trigger).toBe('click')
 
@@ -119,7 +121,7 @@ describe('WebUiSelect 组件', () => {
     it('none 下点击不打开，show() 仍可用', async () => {
       const el = createSelect(OPTIONS_HTML, { trigger: 'none' })
       await waitForUpdate(el)
-      const trigger = queryA11y(el, '[role="combobox"]') as HTMLElement
+      const trigger = query<HTMLElement>(el.shadowRoot, '[role="combobox"]')
 
       trigger.click()
       await waitForUpdate(el)
@@ -285,7 +287,7 @@ describe('WebUiSelect 组件', () => {
       const el = createSelect(OPTIONS_HTML)
       await waitForUpdate(el)
 
-      const trigger = queryA11y(el, '[role="combobox"]') as HTMLElement
+      const trigger = query<HTMLElement>(el.shadowRoot, '[role="combobox"]')
       trigger.click()
       await waitForUpdate(el)
 
@@ -300,7 +302,7 @@ describe('WebUiSelect 组件', () => {
       el.value = 'apple'
       await waitForUpdate(el)
 
-      const trigger = queryA11y(el, '[role="combobox"]') as HTMLElement
+      const trigger = query<HTMLElement>(el.shadowRoot, '[role="combobox"]')
       trigger.click()
       await waitForUpdate(el)
 
@@ -318,11 +320,11 @@ describe('WebUiSelect 组件', () => {
       const el = createSelect('<web-ui-option value="apple" label="Apple"><span slot="prefix">P</span></web-ui-option>')
       await waitForUpdate(el)
 
-      const trigger = queryA11y(el, '[role="combobox"]') as HTMLElement
+      const trigger = query<HTMLElement>(el.shadowRoot, '[role="combobox"]')
       trigger.click()
       await waitForUpdate(el)
 
-      ;(el.querySelector('[slot="prefix"]') as HTMLElement).click()
+      el.querySelector<HTMLElement>('[slot="prefix"]')!.click()
       await waitForUpdate(el)
 
       expect(el.value).toBe('apple')
@@ -338,11 +340,11 @@ describe('WebUiSelect 组件', () => {
       el.value = 'apple'
       await waitForUpdate(el)
 
-      const trigger = queryA11y(el, '[role="combobox"]') as HTMLElement
+      const trigger = query<HTMLElement>(el.shadowRoot, '[role="combobox"]')
       trigger.click()
       await waitForUpdate(el)
 
-      ;(el.querySelector('[slot="suffix"]') as HTMLElement).click()
+      el.querySelector<HTMLElement>('[slot="suffix"]')!.click()
       await waitForUpdate(el)
 
       expect(el.value).toBe('apple')
@@ -355,7 +357,7 @@ describe('WebUiSelect 组件', () => {
       const el = createSelect(OPTIONS_HTML)
       await waitForUpdate(el)
 
-      const trigger = queryA11y(el, '[role="combobox"]') as HTMLElement
+      const trigger = query<HTMLElement>(el.shadowRoot, '[role="combobox"]')
       trigger.click()
       await waitForUpdate(el)
       expect(el.open).toBe(true)
@@ -374,7 +376,7 @@ describe('WebUiSelect 组件', () => {
       document.body.append(external)
       await waitForUpdate(el)
 
-      const trigger = queryA11y(el, '[role="combobox"]') as HTMLElement
+      const trigger = query<HTMLElement>(el.shadowRoot, '[role="combobox"]')
       trigger.focus()
       trigger.click()
       await waitForUpdate(el)
@@ -394,7 +396,7 @@ describe('WebUiSelect 组件', () => {
       const el = createSelect('')
       await waitForUpdate(el)
 
-      const trigger = queryA11y(el, '[role="combobox"]') as HTMLElement
+      const trigger = query<HTMLElement>(el.shadowRoot, '[role="combobox"]')
       trigger.click()
       await waitForUpdate(el)
 
@@ -447,7 +449,7 @@ describe('WebUiSelect 组件', () => {
       const el = createSelect(OPTIONS_HTML)
       await waitForUpdate(el)
 
-      const trigger = queryA11y(el, '[role="combobox"]') as HTMLElement
+      const trigger = query<HTMLElement>(el.shadowRoot, '[role="combobox"]')
       trigger.click()
       await waitForUpdate(el)
 
@@ -465,7 +467,7 @@ describe('WebUiSelect 组件', () => {
       const el = createSelect(OPTIONS_HTML, { 'no-scroll-lock': '' })
       await waitForUpdate(el)
 
-      const trigger = queryA11y(el, '[role="combobox"]') as HTMLElement
+      const trigger = query<HTMLElement>(el.shadowRoot, '[role="combobox"]')
       trigger.click()
       await waitForUpdate(el)
 
@@ -478,7 +480,7 @@ describe('WebUiSelect 组件', () => {
       const el = createSelect(OPTIONS_HTML)
       await waitForUpdate(el)
 
-      const trigger = queryA11y(el, '[role="combobox"]') as HTMLElement
+      const trigger = query<HTMLElement>(el.shadowRoot, '[role="combobox"]')
       trigger.click()
       await waitForUpdate(el)
       el.setAttribute('no-scroll-lock', '')
@@ -498,7 +500,7 @@ describe('WebUiSelect 组件', () => {
       const [changeEvents] = spyEvents(el, 'change')
       await waitForUpdate(el)
 
-      const trigger = queryA11y(el, '[role="combobox"]') as HTMLElement
+      const trigger = query<HTMLElement>(el.shadowRoot, '[role="combobox"]')
       trigger.click()
       await waitForUpdate(el)
 
@@ -517,7 +519,7 @@ describe('WebUiSelect 组件', () => {
       const [events] = spyEvents<CustomEvent<{ open: boolean }>>(el, 'open-change')
       await waitForUpdate(el)
 
-      const trigger = queryA11y(el, '[role="combobox"]') as HTMLElement
+      const trigger = query<HTMLElement>(el.shadowRoot, '[role="combobox"]')
       trigger.click()
       await waitForUpdate(el)
 
@@ -604,7 +606,7 @@ describe('WebUiSelect 组件', () => {
       const el = createSelect(OPTIONS_HTML)
       await waitForUpdate(el)
 
-      const trigger = queryA11y(el, '[role="combobox"]') as HTMLElement
+      const trigger = query<HTMLElement>(el.shadowRoot, '[role="combobox"]')
       trigger.click()
       await waitForUpdate(el)
 
@@ -656,7 +658,7 @@ describe('WebUiSelect 组件', () => {
       el.disabled = true
       await waitForUpdate(el)
 
-      const trigger = queryA11y(el, '[role="combobox"]') as HTMLElement
+      const trigger = query<HTMLElement>(el.shadowRoot, '[role="combobox"]')
       trigger.click()
       await waitForUpdate(el)
 
@@ -683,7 +685,7 @@ describe('WebUiSelect 组件', () => {
       el.portal = true
       await waitForUpdate(el)
 
-      const trigger = queryA11y(el, '[role="combobox"]') as HTMLElement
+      const trigger = query<HTMLElement>(el.shadowRoot, '[role="combobox"]')
       trigger.click()
       await waitForUpdate(el)
 
@@ -701,8 +703,8 @@ describe('WebUiSelect 组件', () => {
       `
       await waitForUpdate(el)
 
-      const triggerEl = el.querySelector('[slot="trigger"]') as HTMLElement
-      const combobox = queryA11y(el, '[role="combobox"]') as HTMLElement
+      const triggerEl = el.querySelector<HTMLElement>('[slot="trigger"]')!
+      const combobox = query<HTMLElement>(el.shadowRoot, '[role="combobox"]')
       combobox.click()
       await waitForUpdate(el)
       await waitForFrame()
@@ -753,7 +755,7 @@ describe('WebUiSelect 组件', () => {
       await waitForUpdate(el)
 
       const wrapper = el.querySelector('div')!
-      const trigger = queryA11y(el, '[role="combobox"]') as HTMLElement
+      const trigger = query<HTMLElement>(el.shadowRoot, '[role="combobox"]')
       trigger.click()
       await waitForUpdate(el)
       await waitForFrame()
@@ -812,7 +814,7 @@ describe('WebUiSelect 组件', () => {
       `
       await waitForUpdate(el)
 
-      const trigger = queryA11y(el, '[role="combobox"]') as HTMLElement
+      const trigger = query<HTMLElement>(el.shadowRoot, '[role="combobox"]')
       trigger.click()
       await waitForUpdate(el)
 
@@ -830,7 +832,7 @@ describe('WebUiSelect 组件', () => {
       `
       await waitForUpdate(el)
 
-      const trigger = queryA11y(el, '[role="combobox"]') as HTMLElement
+      const trigger = query<HTMLElement>(el.shadowRoot, '[role="combobox"]')
       trigger.click()
       await waitForUpdate(el)
 
@@ -854,7 +856,7 @@ describe('WebUiSelect 组件', () => {
 
       expect(el.hasAttribute('open')).toBe(false)
 
-      const trigger = queryA11y(el, '[role="combobox"]') as HTMLElement
+      const trigger = query<HTMLElement>(el.shadowRoot, '[role="combobox"]')
       trigger.click()
       await waitForUpdate(el)
 
@@ -878,7 +880,7 @@ describe('WebUiSelect 组件', () => {
       events.push((e as CustomEvent<{ open: boolean }>).detail.open)
     })
 
-    const combobox = queryA11y(el, '[role="combobox"]') as HTMLElement
+    const combobox = query<HTMLElement>(el.shadowRoot, '[role="combobox"]')
     combobox.click()
     await waitForUpdate(el)
     expect(el.open).toBe(true)
@@ -900,7 +902,7 @@ describe('WebUiSelect 组件', () => {
     const el = createSelect(OPTIONS_HTML)
     await waitForUpdate(el)
 
-    ;(queryA11y(el, '[role="combobox"]') as HTMLElement).click()
+    query<HTMLElement>(el.shadowRoot, '[role="combobox"]').click()
     await waitForUpdate(el)
     expect(el.open).toBe(true)
 
@@ -917,7 +919,7 @@ describe('WebUiSelect 组件', () => {
     const el = createSelect(OPTIONS_HTML)
     await waitForUpdate(el)
 
-    const combobox = queryA11y(el, '[role="combobox"]') as HTMLElement
+    const combobox = query<HTMLElement>(el.shadowRoot, '[role="combobox"]')
     expect(combobox.getAttribute('aria-controls')).toBe('web-ui-select-listbox')
     expect(combobox.hasAttribute('data-custom-trigger')).toBe(false)
 

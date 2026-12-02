@@ -50,7 +50,7 @@ async function mountReactPopover(children: ReactNode): Promise<{
     })
 
   await commit(children)
-  const popover = mountPoint.querySelector('web-ui-popover') as WebUiPopover
+  const popover = mountPoint.querySelector<WebUiPopover>('web-ui-popover')!
   if (!popover) throw new Error('popover element not mounted')
   return {
     popover,

@@ -6,6 +6,7 @@
  * 高危标志检测命中即产生告警。
  */
 
+import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vite-plus/test'
 
 import {
@@ -101,9 +102,11 @@ describe('白名单解析', () => {
   })
 
   it('字段级类型不符的条目按缺省处理（re-review #16）', () => {
-    const profiles = resolveProfiles({
-      profiles: { claude: { binary: 123 }, codex: { extraArgs: 1 }, ghost: { extraArgs: ['ok'] } }
-    } as unknown as Parameters<typeof resolveProfiles>[0])
+    const profiles = resolveProfiles(
+      fromAny<Parameters<typeof resolveProfiles>[0], unknown>({
+        profiles: { claude: { binary: 123 }, codex: { extraArgs: 1 }, ghost: { extraArgs: ['ok'] } }
+      })
+    )
     expect(profiles.get('claude')).toBe(CLAUDE_PROFILE)
     expect(profiles.get('codex')).toBe(CODEX_PROFILE)
     expect(profiles.has('ghost')).toBe(false)
@@ -115,9 +118,11 @@ describe('白名单解析', () => {
   })
 
   it('结构不合法的条目（null / 非 object）按缺省处理，不抛异常（review #16）', () => {
-    const profiles = resolveProfiles({
-      profiles: { claude: null, codex: 'oops', ghost: null }
-    } as unknown as Parameters<typeof resolveProfiles>[0])
+    const profiles = resolveProfiles(
+      fromAny<Parameters<typeof resolveProfiles>[0], unknown>({
+        profiles: { claude: null, codex: 'oops', ghost: null }
+      })
+    )
     expect([...profiles.keys()].sort()).toEqual(['claude', 'codex'])
     expect(profiles.get('claude')).toBe(CLAUDE_PROFILE)
   })

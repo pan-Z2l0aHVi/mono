@@ -88,10 +88,8 @@ describe('DetailDrawer', () => {
     const mobile = mountDrawer(resourceView(), { mobile: true })
     try {
       await nextTick()
-      const desktopDrawer = desktop.host.querySelector('web-ui-drawer') as
-        | (HTMLElement & { draggable?: boolean })
-        | null
-      const mobileDrawer = mobile.host.querySelector('web-ui-drawer') as (HTMLElement & { draggable?: boolean }) | null
+      const desktopDrawer = desktop.host.querySelector('web-ui-drawer')
+      const mobileDrawer = mobile.host.querySelector('web-ui-drawer')
       expect(desktopDrawer?.draggable).toBe(false)
       expect(mobileDrawer?.draggable).toBe(true)
     } finally {

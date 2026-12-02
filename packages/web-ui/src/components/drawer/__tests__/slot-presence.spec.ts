@@ -24,7 +24,7 @@ function createDrawer(initialHTML = ''): WebUiDrawer {
  * 可拖让位量算错。
  */
 function sectionState(el: WebUiDrawer, name: 'header' | 'footer'): { assigned: number; hidden: boolean } {
-  const slot = el.shadowRoot?.querySelector(`slot[name="${name}"]`) as HTMLSlotElement | null
+  const slot = el.shadowRoot?.querySelector<HTMLSlotElement>(`slot[name="${name}"]`) ?? null
   if (!slot) throw new Error(`Expected the drawer to render a ${name} slot`)
   return {
     assigned: slot.assignedElements().length,
@@ -34,7 +34,7 @@ function sectionState(el: WebUiDrawer, name: 'header' | 'footer'): { assigned: n
 
 /** 取某个 named slot 的 assigned 节点 —— 重连后的分配是否跟着新的 light DOM 走。 */
 function assigned(el: WebUiDrawer, name: 'header' | 'footer') {
-  const slot = el.shadowRoot?.querySelector(`slot[name="${name}"]`) as HTMLSlotElement | null
+  const slot = el.shadowRoot?.querySelector<HTMLSlotElement>(`slot[name="${name}"]`) ?? null
   if (!slot) throw new Error(`Expected the drawer to render a ${name} slot`)
   return slot.assignedElements()
 }

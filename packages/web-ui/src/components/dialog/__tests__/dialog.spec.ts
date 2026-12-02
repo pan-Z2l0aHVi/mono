@@ -2,7 +2,7 @@ import '..'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { cleanupElement, spyEvents, waitForUpdate } from '@/shared/test-utils'
+import { cleanupElement, queryA11y, spyEvents, waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiDialog } from '..'
 
@@ -15,7 +15,7 @@ function createDialog(slots = ''): WebUiDialog {
 
 /** 打开态的内部原生 dialog —— backdrop 点击的落点。 */
 function panelOf(el: WebUiDialog): HTMLDialogElement | null {
-  return el.shadowRoot?.querySelector('dialog') ?? null
+  return queryA11y<HTMLDialogElement>(el, 'dialog') ?? null
 }
 
 afterEach(() => document.body.replaceChildren())

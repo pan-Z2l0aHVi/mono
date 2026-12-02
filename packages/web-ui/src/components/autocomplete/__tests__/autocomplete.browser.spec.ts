@@ -181,7 +181,7 @@ describe('WebUiAutocomplete 组件（浏览器）', () => {
     expect(panel.getAttribute('aria-hidden')).toBe('true')
     expect(panel.querySelector(':scope web-ui-option')).not.toBeNull()
 
-    const option = panel.querySelector('web-ui-option') as HTMLElement
+    const option = panel.querySelector<HTMLElement>('web-ui-option')!
     option.click()
     await el.updateComplete
 

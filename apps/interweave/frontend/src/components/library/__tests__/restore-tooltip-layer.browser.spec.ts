@@ -1,6 +1,7 @@
 import '@/assets/global.css'
 import '@greypan/web-ui'
 
+import type { WebUiTooltip } from '@greypan/web-ui'
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
@@ -69,7 +70,7 @@ describe('RestoreDialog tooltip 层级', () => {
     app.mount(host)
 
     await nextTick()
-    const dialogHost = host.querySelector('web-ui-dialog') as HTMLElement & { updateComplete?: Promise<boolean> }
+    const dialogHost = host.querySelector<HTMLElement & { updateComplete?: Promise<boolean> }>('web-ui-dialog')!
     await dialogHost.updateComplete
     const nativeDialog = dialogHost.shadowRoot!.querySelector('dialog')!
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
@@ -77,10 +78,7 @@ describe('RestoreDialog tooltip 层级', () => {
     const rows = [...host.querySelectorAll<HTMLElement>('[data-dialog-row]')]
     expect(rows).toHaveLength(2)
 
-    const firstTooltip = rows[0]!.querySelector('web-ui-tooltip') as HTMLElement & {
-      show: (options?: { instant?: boolean }) => void
-      updateComplete?: Promise<boolean>
-    }
+    const firstTooltip = rows[0]!.querySelector<WebUiTooltip>('web-ui-tooltip')!
     expect(firstTooltip.hasAttribute('portal')).toBe(true)
 
     firstTooltip.show({ instant: true })

@@ -4,7 +4,6 @@ import '@/components/theme'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import type { WebUiEmpty } from '@/components/empty'
-import type { WebUiTheme } from '@/components/theme'
 import { resolveColor, waitForUpdate } from '@/shared/test-utils'
 
 /**
@@ -20,10 +19,10 @@ async function mountEmpty(
   tokens: Record<string, string> = {},
   segments: { title?: boolean; description?: boolean; action?: boolean } = {}
 ): Promise<WebUiEmpty> {
-  const theme = document.createElement('web-ui-theme') as WebUiTheme
+  const theme = document.createElement('web-ui-theme')
   theme.appearance = 'light'
 
-  const el = document.createElement('web-ui-empty') as WebUiEmpty
+  const el = document.createElement('web-ui-empty')
   if (segments.title !== false) el.title = '暂无内容'
   if (segments.description !== false) el.description = '当前区域还没有可展示的内容。'
   if (segments.action !== false) el.innerHTML = '<button slot="action">重新加载</button>'

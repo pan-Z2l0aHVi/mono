@@ -2,14 +2,7 @@ import '..'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import {
-  cleanupElement,
-  contractReflection,
-  mountElement,
-  queryA11y,
-  spyEvents,
-  waitForUpdate
-} from '@/shared/test-utils'
+import { query, cleanupElement, contractReflection, mountElement, spyEvents, waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiEditableText } from '..'
 
@@ -18,8 +11,8 @@ afterEach(() => document.body.replaceChildren())
 const create = (attrs?: Record<string, string>): WebUiEditableText =>
   mountElement<WebUiEditableText>('web-ui-editable-text', { attrs })
 
-const editorOf = (el: WebUiEditableText): HTMLTextAreaElement => queryA11y(el, 'textarea') as HTMLTextAreaElement
-const textLayerOf = (el: WebUiEditableText): HTMLElement => queryA11y(el, 'span') as HTMLElement
+const editorOf = (el: WebUiEditableText): HTMLTextAreaElement => query<HTMLTextAreaElement>(el.shadowRoot, 'textarea')
+const textLayerOf = (el: WebUiEditableText): HTMLElement => query<HTMLElement>(el.shadowRoot, 'span')
 
 /** 模拟编辑层输入：写值并派发原生 input（jsdom 不产生原生文本输入）。 */
 const typeDraft = (el: WebUiEditableText, draft: string): void => {

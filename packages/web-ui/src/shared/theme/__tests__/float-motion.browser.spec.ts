@@ -8,12 +8,6 @@ import { getThemedPortalPanel, pollUntil, waitForFrame } from '@/shared/test-uti
 
 type PanelTag = 'web-ui-popover' | 'web-ui-tooltip'
 
-interface FloatingHost extends HTMLElement {
-  open: boolean
-  portal: boolean
-  updateComplete: Promise<unknown>
-}
-
 interface ThemedHost extends HTMLElement {
   appearance: string
   motion: string
@@ -61,7 +55,7 @@ async function openPanel(
   theme.motion = motion
   document.body.append(theme)
 
-  const host = document.createElement(tag) as FloatingHost
+  const host = document.createElement(tag)
   host.portal = true
   theme.append(host)
   await host.updateComplete

@@ -2,11 +2,12 @@ import '..'
 import '@/components/button-group'
 import '@/components/theme'
 
+import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 
 import { resetPointerFocusState } from '@/shared/focus/pointer-focus'
-import { flush, mountElement, waitForUpdate } from '@/shared/test-utils'
+import { flush, mountElement, query, waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiButton } from '..'
 import buttonStyleCss from '../style.css?raw'
@@ -57,7 +58,7 @@ describe('WebUiButton 组件（浏览器）', () => {
     const theme = document.createElement('web-ui-theme')
     theme.setAttribute('appearance', 'light')
     theme.style.padding = '64px'
-    const button = document.createElement('web-ui-button') as WebUiButton
+    const button = document.createElement('web-ui-button')
     button.variant = 'secondary'
     button.textContent = 'Secondary'
     const outside = document.createElement('div')
@@ -83,7 +84,7 @@ describe('WebUiButton 组件（浏览器）', () => {
       const theme = document.createElement('web-ui-theme')
       theme.setAttribute('appearance', 'light')
       theme.setAttribute('motion', 'reduced')
-      const button = document.createElement('web-ui-button') as WebUiButton
+      const button = document.createElement('web-ui-button')
       button.variant = variant
       button.textContent = 'Secondary'
       const outside = document.createElement('div')
@@ -135,7 +136,7 @@ describe('WebUiButton 组件（浏览器）', () => {
   it('size 通过数字属性赋值时仍按 px 更新', async () => {
     const button = mountElement<WebUiButton>('web-ui-button')
     const pixels = mountElement<WebUiButton>('web-ui-button', { attrs: { size: '32px' } })
-    ;(button as unknown as { size: unknown }).size = 32
+    fromAny<{ size: unknown }, unknown>(button).size = 32
 
     await Promise.all([waitForUpdate(button), waitForUpdate(pixels)])
 
@@ -144,7 +145,7 @@ describe('WebUiButton 组件（浏览器）', () => {
 
   it('数字 size 为 0 时仍按 0px 处理', async () => {
     const button = mountElement<WebUiButton>('web-ui-button')
-    ;(button as unknown as { size: unknown }).size = 0
+    fromAny<{ size: unknown }, unknown>(button).size = 0
 
     await waitForUpdate(button)
 
@@ -169,7 +170,7 @@ describe('WebUiButton 组件（浏览器）', () => {
     const theme = document.createElement('web-ui-theme')
     theme.setAttribute('appearance', 'dark')
     theme.setAttribute('motion', 'reduced')
-    const button = document.createElement('web-ui-button') as WebUiButton
+    const button = document.createElement('web-ui-button')
     button.variant = 'primary'
     button.textContent = 'Primary'
     theme.append(button)
@@ -196,7 +197,7 @@ describe('WebUiButton 组件（浏览器）', () => {
     theme.setAttribute('appearance', appearance)
     theme.setAttribute('motion', 'reduced')
     theme.style.padding = '64px'
-    const button = document.createElement('web-ui-button') as WebUiButton
+    const button = document.createElement('web-ui-button')
     button.variant = 'primary'
     button.textContent = 'Primary'
     const outside = document.createElement('div')
@@ -296,7 +297,7 @@ describe('WebUiButton 组件（浏览器）', () => {
     theme.setAttribute('appearance', 'light')
     theme.setAttribute('motion', 'reduced')
     const scope = document.createElement('div')
-    const button = document.createElement('web-ui-button') as WebUiButton
+    const button = document.createElement('web-ui-button')
     button.variant = 'secondary'
     button.textContent = 'Secondary'
     scope.append(button)
@@ -636,7 +637,7 @@ describe('WebUiButton 组件（浏览器）', () => {
     })
     await waitForUpdate(btn)
 
-    const inner = btn.shadowRoot?.querySelector<HTMLButtonElement>('button') as HTMLButtonElement
+    const inner = query<HTMLButtonElement>(btn.shadowRoot, 'button')
     // spinner 替换 icon 内容：shadow 内唯一的 web-ui-icon 是 spinner，默认 slot 不渲染
     expect(btn.shadowRoot!.querySelectorAll('web-ui-icon')).toHaveLength(1)
     expect(btn.shadowRoot!.querySelector('slot:not([name])')).toBeNull()
@@ -651,7 +652,7 @@ describe('WebUiButton 组件（浏览器）', () => {
     btn.textContent = 'Open'
     await waitForUpdate(btn)
 
-    const inner = btn.shadowRoot?.querySelector('button') as HTMLButtonElement
+    const inner = query<HTMLButtonElement>(btn.shadowRoot, 'button')
     expect(inner).toBeTruthy()
 
     await userEvent.click(btn)

@@ -73,7 +73,7 @@ async function waitFor<T>(
 async function openMenuAt(
   x: number
 ): Promise<{ menu: WebUiContextMenu; parentItem: HTMLElement; mainPanel: HTMLElement }> {
-  const menu = document.createElement('web-ui-context-menu') as WebUiContextMenu
+  const menu = document.createElement('web-ui-context-menu')
   menu.innerHTML = SUBMENU_HTML
   document.body.append(menu)
   await waitForUpdate(menu)

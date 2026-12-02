@@ -4,7 +4,7 @@ import '../../theme'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 
-import { pollUntil, queryA11y, waitForAnimationsToFinish, waitForFrame } from '@/shared/test-utils'
+import { pollUntil, query, queryA11y, waitForAnimationsToFinish, waitForFrame } from '@/shared/test-utils'
 import { scrollWindowTo, setViewport } from '@/shared/test-utils/viewport'
 
 import type { WebUiLayout } from '..'
@@ -34,7 +34,7 @@ function syncControlledSidebarState(layout: WebUiLayout) {
 }
 
 const byLabel = (layout: WebUiLayout, label: string): HTMLElement => {
-  const found = queryA11y(layout, `[aria-label="${label}"]`) as HTMLElement | null
+  const found = queryA11y<HTMLElement>(layout, `[aria-label="${label}"]`)
   if (!found) throw new Error(`layout 未渲染 aria-label="${label}" 的 toggle`)
   return found
 }
@@ -261,7 +261,7 @@ describe('WebUiLayout 组件（浏览器）', () => {
       toggle.click()
       await layout.updateComplete
       expect(getComputedStyle(toggle).visibility).toBe('hidden')
-      const drawer = queryA11y(layout, 'web-ui-drawer') as HTMLElement
+      const drawer = query<HTMLElement>(layout.shadowRoot, 'web-ui-drawer')
       const dialog = drawer.shadowRoot!.querySelector('dialog')!
       await pollUntil(() => dialog.classList.contains('is-visible'), 'Expected drawer to open')
       layout.sidebarOpen = false
@@ -292,7 +292,7 @@ describe('WebUiLayout 组件（浏览器）', () => {
       layout.style.setProperty('--wui-layout-sidebar-padding-bottom', '24px')
       await layout.updateComplete
 
-      const drawer = queryA11y(layout, 'web-ui-drawer') as HTMLElement
+      const drawer = query<HTMLElement>(layout.shadowRoot, 'web-ui-drawer')
       await pollUntil(() => drawer.hasAttribute('open'), 'Expected drawer to open')
       const dialog = drawer.shadowRoot!.querySelector('dialog')!
       await waitForAnimationsToFinish([dialog], 8_000)
@@ -323,7 +323,7 @@ describe('WebUiLayout 组件（浏览器）', () => {
       expect(toggleStyle.marginBottom).toBe('12px')
 
       toggle.click()
-      const drawer = queryA11y(layout, 'web-ui-drawer') as HTMLElement
+      const drawer = query<HTMLElement>(layout.shadowRoot, 'web-ui-drawer')
       await pollUntil(() => drawer.hasAttribute('open'), 'Expected drawer to open')
       await waitForAnimationsToFinish([drawer], 8_000)
       const viewport = layout.shadowRoot!.querySelector<HTMLElement>('.sidebar-viewport')!
@@ -362,7 +362,7 @@ describe('WebUiLayout 组件（浏览器）', () => {
       byLabel(layout, 'Open navigation menu').click()
       await layout.updateComplete
 
-      const drawer = queryA11y(layout, 'web-ui-drawer') as HTMLElement
+      const drawer = query<HTMLElement>(layout.shadowRoot, 'web-ui-drawer')
       await pollUntil(() => drawer.hasAttribute('open'), 'Expected drawer to open')
 
       expect(requested).toEqual([true])
@@ -383,10 +383,10 @@ describe('WebUiLayout 组件（浏览器）', () => {
 
       byLabel(layout, 'Open navigation menu').click()
       await layout.updateComplete
-      const drawer = queryA11y(layout, 'web-ui-drawer') as HTMLElement
+      const drawer = query<HTMLElement>(layout.shadowRoot, 'web-ui-drawer')
       await pollUntil(() => drawer.hasAttribute('open'), 'Expected drawer to open')
 
-      const dialog = drawer.shadowRoot?.querySelector('dialog') as HTMLDialogElement
+      const dialog = query<HTMLDialogElement>(drawer.shadowRoot, 'dialog')
       dialog.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }))
       await layout.updateComplete
 
@@ -408,14 +408,14 @@ describe('WebUiLayout 组件（浏览器）', () => {
       const rest = marker.getBoundingClientRect().left
 
       byLabel(layout, 'Open navigation menu').click()
-      const drawer = queryA11y(layout, 'web-ui-drawer') as HTMLElement
+      const drawer = query<HTMLElement>(layout.shadowRoot, 'web-ui-drawer')
       await pollUntil(() => drawer.hasAttribute('open'), 'Expected drawer to open')
       await waitForAnimationsToFinish([document.documentElement, drawer], 8_000)
 
       const expectedShift = 10 * (window.innerWidth / 100)
       expect(marker.getBoundingClientRect().left - rest).toBeCloseTo(expectedShift, 1)
 
-      const dialog = drawer.shadowRoot?.querySelector('dialog') as HTMLDialogElement
+      const dialog = query<HTMLDialogElement>(drawer.shadowRoot, 'dialog')
       dialog.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }))
       await pollUntil(() => !drawer.hasAttribute('open'), 'Expected drawer to close')
       await waitForAnimationsToFinish([document.documentElement, drawer], 8_000)
@@ -434,7 +434,7 @@ describe('WebUiLayout 组件（浏览器）', () => {
     }
 
     const handleOf = (layout: WebUiLayout): HTMLElement => {
-      const handle = queryA11y(layout, '[role="separator"]') as HTMLElement | null
+      const handle = queryA11y<HTMLElement>(layout, '[role="separator"]')
       if (!handle) throw new Error('layout 未渲染 resize handle')
       return handle
     }
@@ -985,7 +985,7 @@ describe('WebUiLayout 组件（浏览器）', () => {
       handle.dispatchEvent(pointer('pointerdown', { clientX: 0 }))
       handle.dispatchEvent(pointer('pointermove', { clientX: 60 }))
       await layout.updateComplete
-      const aside = queryA11y(layout, 'aside') as HTMLElement
+      const aside = query<HTMLElement>(layout.shadowRoot, 'aside')
       expect(aside.style.width).not.toBe(layout.sidebarWidth)
 
       layout.noSidebar = true
@@ -1098,7 +1098,7 @@ describe('WebUiLayout 组件（浏览器）', () => {
       const toggle = byLabel(layout, 'Collapse sidebar')
       toggle.focus()
 
-      const inner = toggle.shadowRoot?.querySelector('button') as HTMLButtonElement | null
+      const inner = toggle.shadowRoot?.querySelector<HTMLButtonElement>('button') ?? null
       expect(inner).toBeTruthy()
       expect(toggle.shadowRoot?.activeElement ?? inner).toBe(inner)
       expect(inner?.matches(':focus-visible')).toBe(true)

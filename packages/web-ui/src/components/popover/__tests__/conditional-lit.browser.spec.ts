@@ -5,8 +5,6 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { getPortalPanel, pollUntil, waitForFrame } from '@/shared/test-utils'
 
-import type { WebUiPopover } from '..'
-
 afterEach(() => document.body.replaceChildren())
 
 // Lit 条件渲染经 render() 直写 popover light DOM：ChildPart 的 marker 注释留在宿主，
@@ -14,7 +12,7 @@ afterEach(() => document.body.replaceChildren())
 function mountLitPopover(template: ReturnType<typeof html>) {
   const mountPoint = document.createElement('div')
   document.body.append(mountPoint)
-  const popover = document.createElement('web-ui-popover') as WebUiPopover
+  const popover = document.createElement('web-ui-popover')
   popover.setAttribute('trigger', 'none')
   popover.setAttribute('portal', '')
   mountPoint.append(popover)

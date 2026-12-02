@@ -5,12 +5,9 @@ import '@/components/theme'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 
-import type { WebUiInput } from '@/components/input'
 import { cleanupElement, queryA11y, waitForUpdate } from '@/shared/test-utils'
 
 afterEach(() => document.body.replaceChildren())
-
-type Updatable = HTMLElement & { updateComplete: Promise<unknown> }
 
 /**
  * 焦点契约：宿主是否取得焦点、以及宿主 `focused` 属性是否随焦点反射。
@@ -27,12 +24,12 @@ function mountTheme(): HTMLElement {
   return theme
 }
 
-const nativeOf = (el: HTMLElement, tag: string): HTMLElement | null => queryA11y(el, tag) as HTMLElement | null
+const nativeOf = (el: HTMLElement, tag: string): HTMLElement | null => queryA11y<HTMLElement>(el, tag)
 
 describe('Web UI focus 契约（浏览器）', () => {
   it('键盘 Tab 使焦点落在可聚焦的 button 宿主上', async () => {
     const theme = mountTheme()
-    const button = document.createElement('web-ui-button') as Updatable
+    const button = document.createElement('web-ui-button')
     button.textContent = 'Save'
     theme.append(button)
     await waitForUpdate(button)
@@ -45,7 +42,7 @@ describe('Web UI focus 契约（浏览器）', () => {
 
   it('input 取得焦点时宿主反射 focused，失焦后移除', async () => {
     const theme = mountTheme()
-    const input = document.createElement('web-ui-input') as WebUiInput
+    const input = document.createElement('web-ui-input')
     theme.append(input)
     await waitForUpdate(input)
     expect(input.hasAttribute('focused')).toBe(false)
@@ -62,7 +59,7 @@ describe('Web UI focus 契约（浏览器）', () => {
 
   it('键盘 Tab 聚焦 input 并反射 focused', async () => {
     const theme = mountTheme()
-    const input = document.createElement('web-ui-input') as WebUiInput
+    const input = document.createElement('web-ui-input')
     theme.append(input)
     await waitForUpdate(input)
 
@@ -75,7 +72,7 @@ describe('Web UI focus 契约（浏览器）', () => {
 
   it('ghost 变体在程序化聚焦（非 :focus-visible 路径）下同样反射 focused', async () => {
     const theme = mountTheme()
-    const input = document.createElement('web-ui-input') as WebUiInput
+    const input = document.createElement('web-ui-input')
     input.setAttribute('variant', 'ghost')
     theme.append(input)
     await waitForUpdate(input)
@@ -89,7 +86,7 @@ describe('Web UI focus 契约（浏览器）', () => {
 
   it('ghost 变体在键盘聚焦下同样反射 focused', async () => {
     const theme = mountTheme()
-    const input = document.createElement('web-ui-input') as WebUiInput
+    const input = document.createElement('web-ui-input')
     input.setAttribute('variant', 'ghost')
     theme.append(input)
     await waitForUpdate(input)
@@ -103,7 +100,7 @@ describe('Web UI focus 契约（浏览器）', () => {
 
   it('variant 切换：glass 保留毛玻璃底色，secondary 浅灰填充，ghost 全透明', async () => {
     const theme = mountTheme()
-    const input = document.createElement('web-ui-input') as WebUiInput
+    const input = document.createElement('web-ui-input')
     theme.append(input)
     await waitForUpdate(input)
 
@@ -126,7 +123,7 @@ describe('Web UI focus 契约（浏览器）', () => {
   // 公共 focus()/blur()：宿主自身无 tab 位（不可聚焦），必须重定向到内部原生控件
   it('公共 focus()/blur() 落到内部原生 input 并反射 focused', async () => {
     const theme = mountTheme()
-    const input = document.createElement('web-ui-input') as WebUiInput
+    const input = document.createElement('web-ui-input')
     theme.append(input)
     await waitForUpdate(input)
 

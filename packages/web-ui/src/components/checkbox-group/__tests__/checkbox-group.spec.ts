@@ -4,13 +4,14 @@ import '@/components/checkbox'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
-  waitForUpdate,
+  query,
+  cleanupElement,
   flush,
+  pollUntil,
+  queryA11y,
   spyEvents,
   spyHostEvents,
-  cleanupElement,
-  queryA11y,
-  pollUntil
+  waitForUpdate
 } from '@/shared/test-utils'
 
 import type { WebUiCheckboxGroup } from '..'
@@ -36,7 +37,7 @@ const createGroup = (checkboxHtml = GROUP_HTML, attrs?: Record<string, string>):
 
 const clickChild = (group: WebUiCheckboxGroup, index: number) => {
   const checkbox = group.querySelectorAll<WebUiCheckbox>('web-ui-checkbox')[index]
-  const control = queryA11y(checkbox, '[role="checkbox"]') as HTMLElement
+  const control = query<HTMLElement>(checkbox.shadowRoot, '[role="checkbox"]')
   control.click()
 }
 
@@ -331,7 +332,7 @@ describe('WebUiCheckboxGroup 组件', () => {
       const [inputEvents, detachInput] = spyEvents(container, 'input')
       const [changeEvents, detachChange] = spyEvents(container, 'change')
 
-      const control = queryA11y(checkbox, '[role="checkbox"]') as HTMLElement
+      const control = query<HTMLElement>(checkbox.shadowRoot, '[role="checkbox"]')
       control.click()
       await waitForUpdate(checkbox)
 
@@ -383,7 +384,7 @@ describe('WebUiCheckboxGroup 组件', () => {
       await waitForUpdate(el)
 
       // 模拟 Vue v-if / React && 插入：直接在 light DOM 追加子节点
-      const newCheckbox = document.createElement('web-ui-checkbox') as WebUiCheckbox
+      const newCheckbox = document.createElement('web-ui-checkbox')
       newCheckbox.setAttribute('value', 'c')
       newCheckbox.textContent = 'C'
       el.appendChild(newCheckbox)
@@ -401,7 +402,7 @@ describe('WebUiCheckboxGroup 组件', () => {
       el.disabled = true
       await waitForUpdate(el)
 
-      const newCheckbox = document.createElement('web-ui-checkbox') as WebUiCheckbox
+      const newCheckbox = document.createElement('web-ui-checkbox')
       newCheckbox.setAttribute('value', 'b')
       newCheckbox.textContent = 'B'
       el.appendChild(newCheckbox)
@@ -432,7 +433,7 @@ describe('WebUiCheckboxGroup 组件', () => {
       container.append(el)
       document.body.append(container)
       await waitForUpdate(el)
-      const slot = queryA11y(el, 'slot')!
+      const slot = query<Element>(el.shadowRoot, 'slot')
       const slotChanged = new Promise<void>(resolve =>
         slot.addEventListener('slotchange', () => resolve(), { once: true })
       )
@@ -448,7 +449,7 @@ describe('WebUiCheckboxGroup 组件', () => {
       checkboxA.checked = false
       await checkboxA.updateComplete
       const [events, detach] = spyEvents(container, 'change')
-      queryA11y(checkboxA, '[role="checkbox"]')!.dispatchEvent(
+      query<Element>(checkboxA.shadowRoot, '[role="checkbox"]').dispatchEvent(
         new MouseEvent('click', { bubbles: true, composed: true })
       )
       await checkboxA.updateComplete
@@ -465,11 +466,11 @@ describe('WebUiCheckboxGroup 组件', () => {
       el.value = ['x', 'y']
       await waitForUpdate(el)
 
-      const cx = document.createElement('web-ui-checkbox') as WebUiCheckbox
+      const cx = document.createElement('web-ui-checkbox')
       cx.setAttribute('value', 'x')
-      const cy = document.createElement('web-ui-checkbox') as WebUiCheckbox
+      const cy = document.createElement('web-ui-checkbox')
       cy.setAttribute('value', 'y')
-      const cz = document.createElement('web-ui-checkbox') as WebUiCheckbox
+      const cz = document.createElement('web-ui-checkbox')
       cz.setAttribute('value', 'z')
       el.append(cx, cy, cz)
       await pollUntil(() => cx.checked && cy.checked && !cz.checked, '连续插入后子项选中态与 group value 不一致')
@@ -522,7 +523,7 @@ describe('WebUiCheckboxGroup 组件', () => {
     document.body.append(container)
     await waitForUpdate(el)
 
-    const slot = queryA11y(el, 'slot')!
+    const slot = query<Element>(el.shadowRoot, 'slot')
     const slotChanged = new Promise<void>(resolve =>
       slot.addEventListener('slotchange', () => resolve(), { once: true })
     )
@@ -533,7 +534,9 @@ describe('WebUiCheckboxGroup 组件', () => {
     checkbox.checked = false
     await checkbox.updateComplete
     const [events, detach] = spyEvents(container, 'change')
-    queryA11y(checkbox, '[role="checkbox"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    query<Element>(checkbox.shadowRoot, '[role="checkbox"]').dispatchEvent(
+      new MouseEvent('click', { bubbles: true, composed: true })
+    )
     await checkbox.updateComplete
 
     expect(events).toHaveLength(1)

@@ -15,7 +15,7 @@ function createHeader(content = ''): WebUiDropdownHeader {
 
 /** 默认 slot 实际投影到的节点数——slot 投影是公开契约（ADR-0003 §5）。 */
 function projectedCount(el: WebUiDropdownHeader): number {
-  const slot = queryA11y(el, 'slot:not([name])') as HTMLSlotElement | null
+  const slot = queryA11y<HTMLSlotElement>(el, 'slot:not([name])')
   return slot?.assignedNodes().length ?? 0
 }
 

@@ -11,7 +11,7 @@ afterEach(() => {
 })
 
 async function mountDrawer(attrs: Record<string, string | boolean>): Promise<WebUiDrawer> {
-  const el = document.createElement('web-ui-drawer') as WebUiDrawer
+  const el = document.createElement('web-ui-drawer')
   for (const [key, value] of Object.entries(attrs)) {
     if (value === true) el.setAttribute(key, '')
     else if (typeof value === 'string') el.setAttribute(key, value)

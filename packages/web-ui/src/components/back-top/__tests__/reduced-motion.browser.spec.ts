@@ -3,7 +3,6 @@ import '@/components/theme'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
 
-import type { WebUiTheme } from '@/components/theme'
 import { scrollWindowTo } from '@/shared/test-utils/viewport'
 
 import type { WebUiBackTop } from '..'
@@ -12,10 +11,10 @@ let originalScrollBehavior = ''
 let originalScrollBehaviorPriority = ''
 
 async function mountBackTop(motion: 'reduced' | 'system'): Promise<WebUiBackTop> {
-  const theme = document.createElement('web-ui-theme') as WebUiTheme
+  const theme = document.createElement('web-ui-theme')
   theme.appearance = 'light'
   theme.motion = motion
-  const el = document.createElement('web-ui-back-top') as WebUiBackTop
+  const el = document.createElement('web-ui-back-top')
   theme.append(el)
   document.body.append(theme)
   await theme.updateComplete

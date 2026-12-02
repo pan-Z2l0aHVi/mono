@@ -3,12 +3,13 @@ import '..'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
-  waitForUpdate,
-  spyEvents,
-  spyHostEvents,
+  query,
   cleanupElement,
   flushSlotChange,
-  queryA11y
+  queryA11y,
+  spyEvents,
+  spyHostEvents,
+  waitForUpdate
 } from '@/shared/test-utils'
 
 import type { WebUiSegmented } from '..'
@@ -583,7 +584,7 @@ describe('WebUiSegmented 组件', () => {
       el.value = 'c'
       await waitForUpdate(el)
 
-      const newTrigger = document.createElement('web-ui-segmented-trigger') as WebUiSegmentedTrigger
+      const newTrigger = document.createElement('web-ui-segmented-trigger')
       newTrigger.setAttribute('value', 'c')
       newTrigger.textContent = 'C'
       el.appendChild(newTrigger)
@@ -603,7 +604,7 @@ describe('WebUiSegmented 组件', () => {
       el.disabled = true
       await waitForUpdate(el)
 
-      const newTrigger = document.createElement('web-ui-segmented-trigger') as WebUiSegmentedTrigger
+      const newTrigger = document.createElement('web-ui-segmented-trigger')
       newTrigger.setAttribute('value', 'b')
       newTrigger.textContent = 'B'
       el.appendChild(newTrigger)
@@ -644,7 +645,9 @@ describe('WebUiSegmented 组件', () => {
       triggerA.checked = false
       await triggerA.updateComplete
       const [events, detach] = spyEvents(container, 'change')
-      queryA11y(triggerA, '[role="option"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+      query<Element>(triggerA.shadowRoot, '[role="option"]').dispatchEvent(
+        new MouseEvent('click', { bubbles: true, composed: true })
+      )
       await triggerA.updateComplete
       expect(events).toHaveLength(1)
       expect(events[0].target).toBe(triggerA)
@@ -659,11 +662,11 @@ describe('WebUiSegmented 组件', () => {
       el.value = 'y'
       await waitForUpdate(el)
 
-      const ta = document.createElement('web-ui-segmented-trigger') as WebUiSegmentedTrigger
+      const ta = document.createElement('web-ui-segmented-trigger')
       ta.setAttribute('value', 'x')
-      const tb = document.createElement('web-ui-segmented-trigger') as WebUiSegmentedTrigger
+      const tb = document.createElement('web-ui-segmented-trigger')
       tb.setAttribute('value', 'y')
-      const tc = document.createElement('web-ui-segmented-trigger') as WebUiSegmentedTrigger
+      const tc = document.createElement('web-ui-segmented-trigger')
       tc.setAttribute('value', 'z')
       el.append(ta, tb, tc)
       await flushSlotChange(el)
@@ -695,7 +698,9 @@ describe('WebUiSegmented 组件', () => {
     trigger.checked = false
     await trigger.updateComplete
     const [events, detach] = spyEvents(container, 'change')
-    queryA11y(trigger, '[role="option"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    query<Element>(trigger.shadowRoot, '[role="option"]').dispatchEvent(
+      new MouseEvent('click', { bubbles: true, composed: true })
+    )
     await trigger.updateComplete
 
     expect(events).toHaveLength(1)

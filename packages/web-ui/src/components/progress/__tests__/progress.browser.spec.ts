@@ -4,13 +4,12 @@ import '@/components/theme'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import type { WebUiProgress } from '@/components/progress'
-import type { WebUiTheme } from '@/components/theme'
 import { waitForUpdate } from '@/shared/test-utils'
 
 function mountProgress(value = 25, max = 100): { host: HTMLDivElement; progress: WebUiProgress } {
   const host = document.createElement('div')
   host.style.width = '240px'
-  const progress = document.createElement('web-ui-progress') as WebUiProgress
+  const progress = document.createElement('web-ui-progress')
   progress.value = value
   progress.max = max
   progress.style.setProperty('--wui-duration-trigger', '0ms')
@@ -125,10 +124,10 @@ describe('web-ui-progress（浏览器）', () => {
   })
 
   it('sport 循环随主题 reduced motion 放慢而不停止', async () => {
-    const theme = document.createElement('web-ui-theme') as WebUiTheme
+    const theme = document.createElement('web-ui-theme')
     theme.setAttribute('appearance', 'light')
     theme.motion = 'full'
-    const progress = document.createElement('web-ui-progress') as WebUiProgress
+    const progress = document.createElement('web-ui-progress')
     progress.value = 35
     progress.sport = true
     theme.append(progress)

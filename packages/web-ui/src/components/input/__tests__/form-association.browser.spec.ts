@@ -3,7 +3,7 @@ import '..'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 
-import { flush, queryA11y } from '@/shared/test-utils'
+import { query, flush } from '@/shared/test-utils'
 
 import type { WebUiInput } from '..'
 
@@ -93,7 +93,7 @@ describe('WebUiInput 表单关联（浏览器）', () => {
     await input.updateComplete
     await flush()
 
-    const native = queryA11y(input, 'input') as HTMLInputElement
+    const native = query<HTMLInputElement>(input.shadowRoot, 'input')
     expect(native.disabled).toBe(false)
     native.focus()
     await userEvent.keyboard('typed')

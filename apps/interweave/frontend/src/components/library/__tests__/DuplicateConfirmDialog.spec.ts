@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import * as browserKit from '@greypan/browser-kit'
-import type { WebUiButton } from '@greypan/web-ui'
+import type { WebUiButton, WebUiDialog } from '@greypan/web-ui'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref } from 'vue'
 
@@ -58,9 +58,7 @@ describe('DuplicateConfirmDialog', () => {
     const mounted = mountDialog({ onAccept, onCancel })
     try {
       await nextTick()
-      const dialog = mounted.host.querySelector('web-ui-dialog') as HTMLElement & {
-        dispatchEvent: (event: Event) => boolean
-      }
+      const dialog = mounted.host.querySelector<WebUiDialog>('web-ui-dialog')!
       dialog.dispatchEvent(new CustomEvent('open-change', { detail: { open: false } }))
       await nextTick()
 

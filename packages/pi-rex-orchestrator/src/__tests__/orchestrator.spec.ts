@@ -9,6 +9,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { HandoffStore } from '../handoff-store'
@@ -66,7 +67,7 @@ function makeAdapterStub(): { adapter: RexAdapter; stub: AdapterStub } {
     listBlocks: ['block:A'],
     blockStatuses: new Map()
   }
-  const adapter = {
+  const adapter = fromAny<{ adapter: RexAdapter; stub: AdapterStub }, unknown>({
     runBlock: async (options: {
       cwd: string
       label: string
@@ -124,8 +125,8 @@ function makeAdapterStub(): { adapter: RexAdapter; stub: AdapterStub } {
       stub.onExit = handlers.onExit
       return { kill: () => undefined }
     }
-  } as unknown as { adapter: RexAdapter; stub: AdapterStub }
-  return { adapter: adapter as unknown as RexAdapter, stub }
+  })
+  return { adapter: fromAny<RexAdapter, unknown>(adapter), stub }
 }
 
 function fakeGit(): (
@@ -321,7 +322,7 @@ describe('装配面', () => {
     withTempRoot(async () => {
       const { mock } = makeOrchestrator()
       const options = {
-        sections: {} as Record<string, string>,
+        sections: fromPartial<Record<string, string>>({}),
         promptGuidelines: [] as string[],
         systemPrompt: 'original'
       }
@@ -1275,7 +1276,7 @@ describe('事件环与验收折叠', () => {
       try {
         const { mock, registry, dispose } = makeOrchestrator()
         // 模拟会话结束后 runtime 失效：宿主在 sendMessage 上直接抛异常。
-        ;(mock.pi as unknown as { sendMessage: () => void }).sendMessage = () => {
+        fromAny<{ sendMessage: () => void }, unknown>(mock.pi).sendMessage = () => {
           throw new Error('This extension ctx is stale after session replacement or reload.')
         }
         registry.register({

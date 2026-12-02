@@ -685,13 +685,13 @@ describe('WebUiContextMenu 组件（浏览器）', () => {
     let checkboxClicks = 0
     checkbox.addEventListener('click', () => checkboxClicks++)
 
-    const scrim = document.querySelector<HTMLElement>('dialog[data-wui-menu-scrim]')
+    const scrim = document.querySelector<HTMLDialogElement>('dialog[data-wui-menu-scrim]')
     expect(scrim).toBeTruthy()
 
     // scrim 必须真的处于 top layer：`:modal` 只在 showModal() 真正生效时匹配。
     // jsdom 不实现 `:modal`（theme.spec 那边只能断言 open），这条断言是它在真实
     // 浏览器里唯一的落点 —— 「挂了个 dialog 元素」不等于「模态生效」。
-    expect((scrim as HTMLDialogElement).matches(':modal')).toBe(true)
+    expect(scrim!.matches(':modal')).toBe(true)
 
     // ::backdrop 必须纯透明。它是独立伪元素、**不继承**元素的 background：只把 scrim
     // 自己的 background 清成 transparent 挡不住它，`showModal()` 一开 UA 照样画默认的

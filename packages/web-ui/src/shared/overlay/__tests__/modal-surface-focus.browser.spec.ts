@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import type { WebUiDialog } from '@/components/dialog'
 import type { WebUiDrawer } from '@/components/drawer'
-import { pollUntil } from '@/shared/test-utils'
+import { pollUntil, query } from '@/shared/test-utils'
 
 /*
  * 模态表面（dialog / drawer）与它的滚动区不该画 UA 默认焦点环。
@@ -24,12 +24,6 @@ import { pollUntil } from '@/shared/test-utils'
 afterEach(() => {
   document.body.replaceChildren()
 })
-
-function shadow<T extends HTMLElement>(host: HTMLElement, selector: string): T {
-  const el = host.shadowRoot?.querySelector(selector) as T | null
-  if (!el) throw new Error(`Expected ${selector} to exist.`)
-  return el
-}
 
 /** 塞入足够高的内容：滚动区必须真的可滚动，Chromium 才会把它纳入键盘焦点。 */
 function fillTall(node: HTMLElement, lines = 120): void {
@@ -53,7 +47,7 @@ async function openAndWaitForScrollerRing(host: WebUiDialog | WebUiDrawer, scrol
 
 describe('模态表面的焦点环（浏览器）', () => {
   it('dialog headless 模式的滚动区拿到焦点时，计算 outline 是 none 而不是 UA ring', async () => {
-    const dialog = document.createElement('web-ui-dialog') as WebUiDialog
+    const dialog = document.createElement('web-ui-dialog')
     dialog.headless = true
     fillTall(dialog)
     document.body.append(dialog)
@@ -61,20 +55,20 @@ describe('模态表面的焦点环（浏览器）', () => {
     // headless 模式把默认槽渲染进 .wui-dialog-content，等它真正出现。
     await pollUntil(() => !!dialog.shadowRoot?.querySelector('.wui-dialog-content'), 'headless mode not rendered')
 
-    const scroller = shadow<HTMLElement>(dialog, '.wui-dialog-content')
+    const scroller = query<HTMLElement>(dialog.shadowRoot, '.wui-dialog-content')
     await openAndWaitForScrollerRing(dialog, scroller)
 
     expect(getComputedStyle(scroller).outlineStyle, 'UA 默认焦点环必须被压成 none').toBe('none')
   })
 
   it('drawer 的滚动区拿到焦点时，计算 outline 是 none 而不是 UA ring', async () => {
-    const drawer = document.createElement('web-ui-drawer') as WebUiDrawer
+    const drawer = document.createElement('web-ui-drawer')
     drawer.setAttribute('heading', '标题')
     fillTall(drawer)
     document.body.append(drawer)
     await drawer.updateComplete
 
-    const scroller = shadow<HTMLElement>(drawer, '.wui-drawer-content')
+    const scroller = query<HTMLElement>(drawer.shadowRoot, '.wui-drawer-content')
     await openAndWaitForScrollerRing(drawer, scroller)
 
     expect(getComputedStyle(scroller).outlineStyle, 'UA 默认焦点环必须被压成 none').toBe('none')

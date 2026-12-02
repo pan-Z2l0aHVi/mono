@@ -1,3 +1,4 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { clearThumbnailStateForSource } from '@/components/library/thumbnailState'
@@ -77,7 +78,7 @@ function createRuntime(
       releaseFilePreview: async () => {},
       ...overrides.resources
     },
-    sources: {
+    sources: fromPartial<LibraryRuntime['sources']>({
       refreshSource: async () => createResource(),
       replaceSource: async () => createResource(),
       replaceScannedFile: async () => createResource(),
@@ -94,8 +95,8 @@ function createRuntime(
       probeOnOpen: async () =>
         SourceProbeResultDTO.createFrom({ outcome: SourceProbeOutcome.SourceProbeOutcomeAvailable, message: '' }),
       ...overrides.sources
-    } as LibraryRuntime['sources'],
-    sync: {} as LibraryRuntime['sync'],
+    }),
+    sync: fromPartial<LibraryRuntime['sync']>({}),
     media: {
       saveThumbnail: async () => {},
       ...overrides.media

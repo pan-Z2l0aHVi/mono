@@ -21,7 +21,7 @@ import type { WebUiInputNumber } from '@/components/input-number'
 import type { WebUiRadio } from '@/components/radio'
 import type { WebUiSelect } from '@/components/select'
 import type { WebUiSwitch } from '@/components/switch'
-import { queryA11y } from '@/shared/test-utils'
+import { query, queryA11y } from '@/shared/test-utils'
 
 afterEach(() => document.body.replaceChildren())
 
@@ -32,8 +32,6 @@ const appendFormControl = <T extends HTMLElement>(tagName: string): [HTMLFormEle
   document.body.append(form)
   return [form, control]
 }
-
-type FormAssociatedControl = HTMLElement & { updateComplete: Promise<unknown> }
 
 describe('表单关联组件（浏览器）', () => {
   it('仅在提供 name 时提交文本和数值', async () => {
@@ -68,7 +66,7 @@ describe('表单关联组件（浏览器）', () => {
     input.step = 0.3
     await input.updateComplete
 
-    ;(queryA11y(input, 'button[aria-label="Increase"]') as HTMLButtonElement).click()
+    query<HTMLButtonElement>(input.shadowRoot, 'button[aria-label="Increase"]').click()
     await input.updateComplete
 
     expect(input.value).toBe(1.3)
@@ -165,7 +163,7 @@ describe('表单关联组件（浏览器）', () => {
     for (const [tagName, name] of cases) {
       const form = document.createElement('form')
       const fieldset = document.createElement('fieldset')
-      const group = document.createElement(tagName) as FormAssociatedControl
+      const group = document.createElement(tagName)
       fieldset.disabled = true
       group.setAttribute('name', name)
       group.setAttribute('required', '')

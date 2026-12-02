@@ -25,7 +25,7 @@ async function mountOpenSearch() {
 }
 
 async function typeQuery(root: HTMLElement, value: string) {
-  const input = root.querySelector('web-ui-input') as HTMLElement
+  const input = root.querySelector<HTMLElement>('web-ui-input')!
   Object.defineProperty(input, 'value', { value, writable: true, configurable: true })
   input.dispatchEvent(new Event('input', { bubbles: true }))
   await nextTick()

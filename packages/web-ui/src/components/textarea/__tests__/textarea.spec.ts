@@ -2,7 +2,7 @@ import '..'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { cleanupElement, mountElement, queryA11y, waitForUpdate } from '@/shared/test-utils'
+import { query, cleanupElement, mountElement, queryA11y, waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiTextarea } from '..'
 
@@ -18,7 +18,7 @@ afterEach(() => document.body.replaceChildren())
 const createTextarea = (attrs?: Record<string, string>): WebUiTextarea =>
   mountElement<WebUiTextarea>('web-ui-textarea', { attrs })
 
-const nativeTextarea = (el: WebUiTextarea): HTMLTextAreaElement => queryA11y(el, 'textarea') as HTMLTextAreaElement
+const nativeTextarea = (el: WebUiTextarea): HTMLTextAreaElement => query<HTMLTextAreaElement>(el.shadowRoot, 'textarea')
 
 describe('WebUiTextarea 组件特有契约', () => {
   it('rows 默认 3', async () => {
@@ -90,7 +90,7 @@ describe('WebUiTextarea 组件特有契约', () => {
   })
 
   it('原生 textarea 未渲染时 select() 不抛错', () => {
-    const el = document.createElement('web-ui-textarea') as WebUiTextarea
+    const el = document.createElement('web-ui-textarea')
     expect(() => el.select()).not.toThrow()
   })
 

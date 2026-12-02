@@ -12,7 +12,7 @@ import type { WebUiTooltip } from '..'
 afterEach(() => document.body.replaceChildren())
 
 function createTooltip(attrs: Record<string, string>): { tooltip: WebUiTooltip; trigger: WebUiButton } {
-  const tooltip = document.createElement('web-ui-tooltip') as WebUiTooltip
+  const tooltip = document.createElement('web-ui-tooltip')
   for (const [name, value] of Object.entries(attrs)) tooltip.setAttribute(name, value)
   tooltip.content = 'Keyboard tooltip'
 

@@ -34,7 +34,7 @@ describe('WebUiTooltip portal 条件渲染边界（浏览器）', () => {
     })
     app.mount(mountPoint)
 
-    const tooltip = mountPoint.querySelector('web-ui-tooltip') as WebUiTooltip
+    const tooltip = mountPoint.querySelector<WebUiTooltip>('web-ui-tooltip')!
     await tooltip.updateComplete
 
     tooltip.open = true
@@ -70,7 +70,7 @@ describe('WebUiTooltip portal 条件渲染边界（浏览器）', () => {
     })
     app.mount(mountPoint)
 
-    const tooltip = mountPoint.querySelector('web-ui-tooltip') as WebUiTooltip
+    const tooltip = mountPoint.querySelector<WebUiTooltip>('web-ui-tooltip')!
     await tooltip.updateComplete
 
     tooltip.open = true
@@ -110,7 +110,7 @@ describe('WebUiTooltip portal 条件渲染边界（浏览器）', () => {
     })
     app.mount(mountPoint)
 
-    const tooltip = mountPoint.querySelector('web-ui-tooltip') as WebUiTooltip
+    const tooltip = mountPoint.querySelector<WebUiTooltip>('web-ui-tooltip')!
     await tooltip.updateComplete
 
     open.value = true

@@ -4,7 +4,6 @@ import '@/components/theme'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { page } from 'vite-plus/test/browser'
 
-import type { WebUiTheme } from '@/components/theme'
 import { afterRenderStep, waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiAvatar } from '..'
@@ -90,15 +89,15 @@ describe('avatar 回退内容对比度（浏览器）', () => {
     const plainParent = document.createElement('div')
     plainParent.style.color = '#000'
 
-    const theme = document.createElement('web-ui-theme') as WebUiTheme
+    const theme = document.createElement('web-ui-theme')
     theme.appearance = appearance
 
     const themedPage = document.createElement('div')
     themedPage.style.cssText =
       'display: flex; align-items: center; gap: 8px; padding: 12px; background: var(--wui-color-page);'
 
-    const iconAvatar = document.createElement('web-ui-avatar') as WebUiAvatar
-    const initialsAvatar = document.createElement('web-ui-avatar') as WebUiAvatar
+    const iconAvatar = document.createElement('web-ui-avatar')
+    const initialsAvatar = document.createElement('web-ui-avatar')
     initialsAvatar.name = 'Alice'
 
     themedPage.append(iconAvatar, initialsAvatar)

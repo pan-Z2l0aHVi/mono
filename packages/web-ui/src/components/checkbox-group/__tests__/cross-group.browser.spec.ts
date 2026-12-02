@@ -19,13 +19,13 @@ describe('CheckboxGroup 跨组移动成员（浏览器）', () => {
   // 回归：晚连接组的移除同步一旦晚到就会覆写早连接组刚安装的托管上下文，
   // 子项移动后 change 直接冒泡出组外且 group.value 不更新。
   it('从后连接的组移入先连接的组后仍受新组托管', async () => {
-    const groupA = document.createElement('web-ui-checkbox-group') as WebUiCheckboxGroup
+    const groupA = document.createElement('web-ui-checkbox-group')
     groupA.innerHTML = '<div><web-ui-checkbox value="a">A</web-ui-checkbox></div>'
     document.body.appendChild(groupA)
     await groupA.updateComplete
 
     // 组 B 晚于组 A 连接，复现"旧组移除同步晚到"的时序
-    const groupB = document.createElement('web-ui-checkbox-group') as WebUiCheckboxGroup
+    const groupB = document.createElement('web-ui-checkbox-group')
     groupB.innerHTML = '<web-ui-checkbox value="b">B</web-ui-checkbox>'
     document.body.appendChild(groupB)
     await groupB.updateComplete
@@ -77,12 +77,12 @@ describe('CheckboxGroup 跨组移动成员（浏览器）', () => {
     cleanup(groupA, groupB)
   })
   it('从先连接的组移入后连接的组后仍受新组托管', async () => {
-    const groupA = document.createElement('web-ui-checkbox-group') as WebUiCheckboxGroup
+    const groupA = document.createElement('web-ui-checkbox-group')
     groupA.innerHTML = '<web-ui-checkbox value="a">A</web-ui-checkbox>'
     document.body.appendChild(groupA)
     await groupA.updateComplete
 
-    const groupB = document.createElement('web-ui-checkbox-group') as WebUiCheckboxGroup
+    const groupB = document.createElement('web-ui-checkbox-group')
     groupB.innerHTML = '<div><web-ui-checkbox value="b">B</web-ui-checkbox></div>'
     document.body.appendChild(groupB)
     await groupB.updateComplete

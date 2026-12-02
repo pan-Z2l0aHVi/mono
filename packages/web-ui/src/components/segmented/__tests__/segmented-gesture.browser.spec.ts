@@ -4,7 +4,7 @@ import '@/components/segmented-trigger'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import type { WebUiSegmentedTrigger } from '@/components/segmented-trigger'
-import { afterRenderStep, pollUntil, queryA11y } from '@/shared/test-utils'
+import { query, afterRenderStep, pollUntil, queryA11y } from '@/shared/test-utils'
 
 import type { WebUiSegmented } from '..'
 
@@ -65,19 +65,19 @@ function createSegmented(options: { disabledSecond?: boolean } = {}): {
   t2: WebUiSegmentedTrigger
   t3: WebUiSegmentedTrigger
 } {
-  const segmented = document.createElement('web-ui-segmented') as WebUiSegmented
+  const segmented = document.createElement('web-ui-segmented')
   segmented.value = 'daily'
 
-  const t1 = document.createElement('web-ui-segmented-trigger') as WebUiSegmentedTrigger
+  const t1 = document.createElement('web-ui-segmented-trigger')
   t1.value = 'daily'
   t1.textContent = 'Daily'
 
-  const t2 = document.createElement('web-ui-segmented-trigger') as WebUiSegmentedTrigger
+  const t2 = document.createElement('web-ui-segmented-trigger')
   t2.value = 'weekly'
   t2.textContent = 'Weekly'
   if (options.disabledSecond) t2.disabled = true
 
-  const t3 = document.createElement('web-ui-segmented-trigger') as WebUiSegmentedTrigger
+  const t3 = document.createElement('web-ui-segmented-trigger')
   t3.value = 'monthly'
   t3.textContent = 'Monthly'
 
@@ -92,15 +92,15 @@ function createUnequalSegmented(): {
   t1: WebUiSegmentedTrigger
   t2: WebUiSegmentedTrigger
 } {
-  const segmented = document.createElement('web-ui-segmented') as WebUiSegmented
+  const segmented = document.createElement('web-ui-segmented')
   segmented.value = 'narrow'
 
-  const t1 = document.createElement('web-ui-segmented-trigger') as WebUiSegmentedTrigger
+  const t1 = document.createElement('web-ui-segmented-trigger')
   t1.value = 'narrow'
   t1.textContent = 'Narrow'
   t1.style.width = '72px'
 
-  const t2 = document.createElement('web-ui-segmented-trigger') as WebUiSegmentedTrigger
+  const t2 = document.createElement('web-ui-segmented-trigger')
   t2.value = 'wide'
   t2.textContent = 'A much wider option'
   t2.style.width = '180px'
@@ -340,7 +340,7 @@ describe('WebUiSegmented 手势拖拽与吸附（浏览器）', () => {
 
     // indicator 无公开 role，只能按类名定位；本用例整体主题是动效，观察面用 Web Animations API
     // （非 CSS 取值），属动效契约的既定例外。
-    const indicator = queryA11y(segmented, '.wui-segmented-indicator') as HTMLElement | null
+    const indicator = queryA11y<HTMLElement>(segmented, '.wui-segmented-indicator')
     expect(indicator, 'indicator 应已渲染').not.toBeNull()
 
     expect(indicator!.getAnimations()).toHaveLength(0)
@@ -475,7 +475,7 @@ describe('WebUiSegmented 手势拖拽与吸附（浏览器）', () => {
     window.dispatchEvent(pointer('pointermove', { clientX: t2Rect.right + 400, clientY: y }))
     await segmented.updateComplete
 
-    const indicator = queryA11y(segmented, '.wui-segmented-indicator') as HTMLElement
+    const indicator = query<HTMLElement>(segmented.shadowRoot, '.wui-segmented-indicator')
     const box = indicator.getBoundingClientRect()
     // scale(1.5) 绕中心放大，可视盒比布局盒宽；按放大系数换算回布局盒再比 track。
     const laidOut = {

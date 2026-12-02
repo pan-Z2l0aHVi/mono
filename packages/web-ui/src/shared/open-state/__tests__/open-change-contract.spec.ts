@@ -4,6 +4,7 @@ import '@/components/dropdown-item'
 import '@/components/popover'
 import '@/components/tooltip'
 
+import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { getMenuPanels, queryA11y, spyEvents, waitForUpdate } from '@/shared/test-utils'
@@ -57,8 +58,8 @@ const COVERS: ReadonlyArray<TriggerOpenChangeSpec> = [
     },
     declarativeOpen: el => (el.open = true),
     declarativeClose: el => (el.open = false),
-    imperativeOpen: el => (el as unknown as Showable).show(),
-    imperativeClose: el => (el as unknown as Showable).hide(),
+    imperativeOpen: el => fromAny<Showable, unknown>(el).show(),
+    imperativeClose: el => fromAny<Showable, unknown>(el).hide(),
     userOpen: el => el.querySelector<HTMLElement>('[slot="trigger"]')?.click(),
     userClose: () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })),
     openedConsequence: el => {
@@ -75,8 +76,8 @@ const COVERS: ReadonlyArray<TriggerOpenChangeSpec> = [
     },
     declarativeOpen: el => (el.open = true),
     declarativeClose: el => (el.open = false),
-    imperativeOpen: el => (el as unknown as Showable).show(),
-    imperativeClose: el => (el as unknown as Showable).hide(),
+    imperativeOpen: el => fromAny<Showable, unknown>(el).show(),
+    imperativeClose: el => fromAny<Showable, unknown>(el).hide(),
     userOpen: el => el.dispatchEvent(new PointerEvent('pointerenter')),
     userClose: el => el.dispatchEvent(new PointerEvent('pointerleave')),
     openedConsequence: el => {
@@ -94,8 +95,8 @@ const COVERS: ReadonlyArray<TriggerOpenChangeSpec> = [
     },
     declarativeOpen: el => (el.open = true),
     declarativeClose: el => (el.open = false),
-    imperativeOpen: el => (el as unknown as Showable).show(),
-    imperativeClose: el => (el as unknown as Showable).hide(),
+    imperativeOpen: el => fromAny<Showable, unknown>(el).show(),
+    imperativeClose: el => fromAny<Showable, unknown>(el).hide(),
     userOpen: el => el.querySelector<HTMLElement>('[slot="trigger"]')?.click(),
     userClose: el => el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
     openedConsequence: () => getMenuPanels().length > 0
@@ -258,12 +259,12 @@ describe('open-change 契约：context-menu（无 trigger、无声明式 open）
     await settle(el)
     const [events, detach] = spyEvents<CustomEvent>(el, 'open-change')
 
-    ;(el as unknown as Anchorable).openAt(100, 100)
+    fromAny<Anchorable, unknown>(el).openAt(100, 100)
     await settle(el)
     expect(opened()).toBe(true)
     expect(events).toHaveLength(0)
 
-    ;(el as unknown as Anchorable).close()
+    fromAny<Anchorable, unknown>(el).close()
     await settle(el)
     expect(opened()).toBe(false)
     expect(events).toHaveLength(0)

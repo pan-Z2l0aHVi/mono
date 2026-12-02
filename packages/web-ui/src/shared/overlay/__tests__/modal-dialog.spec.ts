@@ -1,3 +1,4 @@
+import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { defineModalDialog } from '../modal-dialog'
@@ -66,7 +67,7 @@ describe('shared/overlay modal-dialog', () => {
   it('syncOpen(true/false) 同步 presence、清理选区、登记/撤销 Escape 仲裁与滚动锁', () => {
     const h = createModalHarness()
     const removeAllRanges = vi.fn<() => void>()
-    vi.spyOn(window, 'getSelection').mockReturnValue({ removeAllRanges } as unknown as Selection)
+    vi.spyOn(window, 'getSelection').mockReturnValue(fromAny<Selection, unknown>({ removeAllRanges }))
 
     h.setOpen(true)
     h.modal.syncOpen(true)

@@ -3,7 +3,7 @@ import '@/components/theme'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { pollUntil, waitForFrame } from '@/shared/test-utils'
+import { getDialog, pollUntil, query, waitForFrame } from '@/shared/test-utils'
 import { waitForOpenTransition } from '@/shared/test-utils/real-gesture'
 
 import type { WebUiDrawer } from '..'
@@ -57,13 +57,9 @@ function closeButton(el: WebUiDrawer): HTMLElement | null {
   )
 }
 
-function getDialog(el: WebUiDrawer): HTMLDialogElement {
-  return el.shadowRoot?.querySelector('dialog') as HTMLDialogElement
-}
-
 // 定位器（非断言）：拖拽 drag zone 没有公开 role/aria，只能用内部 class 拿到它来派发指针事件（§12 C3）。
 function getDragZone(el: WebUiDrawer): HTMLElement {
-  return el.shadowRoot?.querySelector('.wui-drawer-drag-zone') as HTMLElement
+  return query<HTMLElement>(el.shadowRoot, '.wui-drawer-drag-zone')
 }
 
 type Delta = { x: number; y: number }
@@ -156,7 +152,7 @@ describe('WebUiDrawer 拖拽关闭（浏览器）', () => {
     expect(document.activeElement).not.toBe(getDialog(el))
 
     const close = closeButton(el)
-    const nativeButton = close?.shadowRoot?.querySelector('button') as HTMLButtonElement | null
+    const nativeButton = close?.shadowRoot?.querySelector<HTMLButtonElement>('button') ?? null
     nativeButton?.focus()
     expect(close?.shadowRoot?.activeElement).toBe(nativeButton)
   })
@@ -788,7 +784,7 @@ describe('WebUiDrawer 拖拽关闭（浏览器）', () => {
       await waitForOpenTransition(el)
 
       const events = openChangeEvents(el)
-      const body = el.shadowRoot?.querySelector('.wui-drawer-body') as HTMLElement
+      const body = query<HTMLElement>(el.shadowRoot, '.wui-drawer-body')
       const dialog = backdropDialog(el)
       const rect = dialog.getBoundingClientRect()
       // 按下起点在 panel 内容上，click 带 backdrop 区域的松手坐标到达 dialog（浏览器按

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import type { WebUiCheckbox } from '@/components/checkbox'
 import type { WebUiCheckboxGroup } from '@/components/checkbox-group'
-import { pollUntil, queryA11y, waitForUpdate } from '@/shared/test-utils'
+import { query, pollUntil, queryA11y, waitForUpdate } from '@/shared/test-utils'
 
 afterEach(() => document.body.replaceChildren())
 
@@ -44,7 +44,7 @@ describe('shared/group-management', () => {
     el.disabled = true
     await waitForUpdate(el)
 
-    const added = document.createElement('web-ui-checkbox') as WebUiCheckbox
+    const added = document.createElement('web-ui-checkbox')
     added.setAttribute('value', 'c')
     el.appendChild(added)
     // 继承发生在 MutationObserver 投递之后，等期待值而不是等一个空 tick。
@@ -56,7 +56,7 @@ describe('shared/group-management', () => {
 
     // 值同步生效；disabled 不写子项属性，经上下文继承表达在 aria 上
     expect(added.disabled).toBe(false)
-    expect(queryA11y(added, '[role="checkbox"]')!.getAttribute('aria-disabled')).toBe('true')
+    expect(query<Element>(added.shadowRoot, '[role="checkbox"]').getAttribute('aria-disabled')).toBe('true')
 
     el.disabled = false
     await waitForUpdate(el)
@@ -75,7 +75,7 @@ describe('shared/group-management', () => {
     expect(checkboxA.checked).toBe(true)
 
     const slotChanged = new Promise<void>(resolve =>
-      queryA11y(el, 'slot')!.addEventListener('slotchange', () => resolve(), { once: true })
+      query<Element>(el.shadowRoot, 'slot').addEventListener('slotchange', () => resolve(), { once: true })
     )
     const container = document.createElement('div')
     document.body.append(container)

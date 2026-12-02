@@ -2,7 +2,8 @@ import '..'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { pollUntil } from '@/shared/test-utils'
+import type { WebUiButton } from '@/components/button'
+import { getDialog, pollUntil, query } from '@/shared/test-utils'
 import { scrollElementToEnd } from '@/shared/test-utils/viewport'
 
 import type { WebUiDialog } from '..'
@@ -24,19 +25,13 @@ afterEach(() => {
   document.body.removeAttribute('style')
 })
 
-function query<T extends HTMLElement>(component: WebUiDialog, selector: string): T {
-  const el = component.shadowRoot?.querySelector(selector) as T | null
-  if (!el) throw new Error(`Expected ${selector} to exist.`)
-  return el
-}
-
 function dialogOf(component: WebUiDialog): HTMLDialogElement {
-  return component.shadowRoot?.querySelector('dialog') as HTMLDialogElement
+  return getDialog(component)
 }
 
 /** 内容区（`.desc`）的 content box 高度：token 的语义是这个值，不是它的 border box。 */
 function descContentHeight(component: WebUiDialog): number {
-  const desc = query<HTMLElement>(component, '.desc')
+  const desc = query<HTMLElement>(component.shadowRoot, '.desc')
   const styles = getComputedStyle(desc)
   return desc.clientHeight - parseFloat(styles.paddingTop) - parseFloat(styles.paddingBottom)
 }
@@ -94,7 +89,7 @@ describe('dialog 内容区高度约束（浏览器）', () => {
       component.style.setProperty('--wui-dialog-max-height', '560px')
       await openAndSettle(component)
 
-      const card = query<HTMLElement>(component, '.wui-dialog-body')
+      const card = query<HTMLElement>(component.shadowRoot, '.wui-dialog-body')
       const before = { card: card.offsetHeight, content: descContentHeight(component) }
 
       // 触摸端的真实取值：`@media (pointer: coarse)` 把 36 抬到 40。
@@ -111,7 +106,7 @@ describe('dialog 内容区高度约束（浏览器）', () => {
       const component = buildTitleMode(120)
       component.style.setProperty('--wui-dialog-max-height', '560px')
       await openAndSettle(component)
-      const card = query<HTMLElement>(component, '.wui-dialog-body')
+      const card = query<HTMLElement>(component.shadowRoot, '.wui-dialog-body')
       const dialog = dialogOf(component)
 
       // 内容不足时不撑到 token：卡片贴合内容。
@@ -132,7 +127,7 @@ describe('dialog 内容区高度约束（浏览器）', () => {
       component.style.setProperty('--wui-dialog-max-height', '200px')
       await openAndSettle(component)
 
-      const desc = query<HTMLElement>(component, '.desc')
+      const desc = query<HTMLElement>(component.shadowRoot, '.desc')
       expect(desc.scrollHeight).toBeGreaterThan(desc.clientHeight)
       // 只断言上一条的话，overflow 写成 hidden 也能过（hidden 同样让
       // scrollHeight 大于 clientHeight），必须写 scrollTop 才能区分 auto 与 hidden。
@@ -140,7 +135,7 @@ describe('dialog 内容区高度约束（浏览器）', () => {
       expect(desc.scrollTop).toBeGreaterThan(0)
 
       // 滚下去之后卡片几何不变：滚动发生在内容区内部，没有把内容顶出 dialog 盒子。
-      const card = query<HTMLElement>(component, '.wui-dialog-body')
+      const card = query<HTMLElement>(component.shadowRoot, '.wui-dialog-body')
       expect(card.offsetHeight).toBeLessThanOrEqual(dialogOf(component).offsetHeight)
     })
   })
@@ -174,9 +169,9 @@ describe('dialog 内容区高度约束（浏览器）', () => {
       document.body.append(component)
       await openAndSettle(component)
 
-      const card = query<HTMLElement>(component, '.wui-dialog-body')
-      const close = query<HTMLElement>(component, '.wui-dialog-close')
-      await (close as HTMLElement & { updateComplete?: Promise<unknown> }).updateComplete
+      const card = query<HTMLElement>(component.shadowRoot, '.wui-dialog-body')
+      const close = query<WebUiButton>(component.shadowRoot, '.wui-dialog-close')
+      await close.updateComplete
 
       // 卡片高度 = 内容 120 + 上下内边距。内边距随主题变化，所以判据取
       // 「大于内容高度」与「卡片装得下内容」两条，不钉具体差值。
@@ -191,12 +186,12 @@ describe('dialog 内容区高度约束（浏览器）', () => {
       component.style.setProperty('--wui-dialog-max-height', '560px')
       await openAndSettle(component)
 
-      const grid = component.querySelector('div') as HTMLElement
+      const grid = component.querySelector<HTMLElement>('div')!
       const columns = Array.from(grid.children) as HTMLElement[]
       expect(columns[0].offsetHeight).toBe(columns[1].offsetHeight)
       // grid 铺满内容区：自身有 focus-ring padding 让位，所以拿 clientHeight 的口径。
       expect(grid.offsetHeight).toBeGreaterThan(0)
-      expect(grid.offsetHeight).toBeLessThanOrEqual(query<HTMLElement>(component, '.desc').clientHeight)
+      expect(grid.offsetHeight).toBeLessThanOrEqual(query<HTMLElement>(component.shadowRoot, '.desc').clientHeight)
     })
 
     it('全宽控件的 focus ring 不被裁，滚动口与卡片内沿重合', async () => {
@@ -208,9 +203,9 @@ describe('dialog 内容区高度约束（浏览器）', () => {
       component.style.setProperty('--wui-dialog-inline-padding', '30px')
       await openAndSettle(component)
 
-      const card = query<HTMLElement>(component, '.wui-dialog-body')
-      const desc = query<HTMLElement>(component, '.desc')
-      const grid = component.querySelector('div') as HTMLElement
+      const card = query<HTMLElement>(component.shadowRoot, '.wui-dialog-body')
+      const desc = query<HTMLElement>(component.shadowRoot, '.desc')
+      const grid = component.querySelector<HTMLElement>('div')!
       const descStyles = getComputedStyle(desc)
       const cardRect = card.getBoundingClientRect()
       const descRect = desc.getBoundingClientRect()
@@ -256,7 +251,7 @@ describe('dialog 内容区高度约束（浏览器）', () => {
         component.style.setProperty('--wui-dialog-desc-gap', `${gap}px`)
         await openAndSettle(component)
 
-        const desc = query<HTMLElement>(component, '.desc')
+        const desc = query<HTMLElement>(component.shadowRoot, '.desc')
         // --wui-dialog-desc-gap 是公开 token，宿主可以调到 0。负 margin 会让内容区的
         // 盒模型与 grid 行分配进负值区间，所以必须用 max() 兜住下界。
         expect(parseFloat(getComputedStyle(desc).marginBottom)).toBeGreaterThanOrEqual(0)
@@ -275,8 +270,8 @@ describe('dialog 内容区高度约束（浏览器）', () => {
       document.body.append(component)
       await openAndSettle(component)
 
-      const card = query<HTMLElement>(component, '.wui-dialog-body')
-      const content = query<HTMLElement>(component, '.wui-dialog-content')
+      const card = query<HTMLElement>(component.shadowRoot, '.wui-dialog-body')
+      const content = query<HTMLElement>(component.shadowRoot, '.wui-dialog-content')
 
       // 滚动口贴边：headless 下卡片 padding 归零，滚动容器（.wui-dialog-content）的
       // 右沿因此与卡片右沿重合——scrollbar 落在卡片内沿，不留一圈 padding。
@@ -307,8 +302,8 @@ describe('dialog 内容区高度约束（浏览器）', () => {
       document.body.append(component)
       await openAndSettle(component)
 
-      const card = query<HTMLElement>(component, '.wui-dialog-body')
-      const content = query<HTMLElement>(component, '.wui-dialog-content')
+      const card = query<HTMLElement>(component.shadowRoot, '.wui-dialog-body')
+      const content = query<HTMLElement>(component.shadowRoot, '.wui-dialog-content')
       const dialog = dialogOf(component)
 
       /*
@@ -341,9 +336,9 @@ describe('dialog 内容区高度约束（浏览器）', () => {
       document.body.append(component)
       await openAndSettle(component)
 
-      const card = query<HTMLElement>(component, '.wui-dialog-body')
-      const content = query<HTMLElement>(component, '.wui-dialog-content')
-      const close = query<HTMLElement>(component, '.wui-dialog-close')
+      const card = query<HTMLElement>(component.shadowRoot, '.wui-dialog-body')
+      const content = query<HTMLElement>(component.shadowRoot, '.wui-dialog-content')
+      const close = query<HTMLElement>(component.shadowRoot, '.wui-dialog-close')
 
       // 浮在右上角的关闭 button 是卡片的绝对定位子元素；滚动层若错做成卡片自己，
       // button 会跟着内容一起滚出视野。量相对卡片的实时几何，不用 offsetTop

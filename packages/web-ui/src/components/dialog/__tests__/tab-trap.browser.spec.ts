@@ -11,7 +11,7 @@ import type { WebUiDialog } from '..'
 afterEach(() => document.body.replaceChildren())
 
 async function mountOpenDialog(): Promise<{ dialog: WebUiDialog; first: HTMLButtonElement; last: HTMLButtonElement }> {
-  const dialog = document.createElement('web-ui-dialog') as WebUiDialog
+  const dialog = document.createElement('web-ui-dialog')
   const first = document.createElement('button')
   first.textContent = 'First'
   const last = document.createElement('button')

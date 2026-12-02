@@ -2,11 +2,9 @@ import '..'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import type { WebUiDrawer } from '..'
+import { getDialog } from '@/shared/test-utils'
 
-function getDialog(el: WebUiDrawer): HTMLDialogElement {
-  return el.shadowRoot?.querySelector('dialog') as HTMLDialogElement
-}
+import type { WebUiDrawer } from '..'
 
 function createDrawer(): WebUiDrawer {
   const el = document.createElement('web-ui-drawer')

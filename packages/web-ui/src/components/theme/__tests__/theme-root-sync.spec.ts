@@ -2,6 +2,7 @@
 // 不能只留 `import type`。
 import '..'
 
+import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import type { ThemeAppearance, WebUiTheme } from '..'
@@ -26,7 +27,7 @@ function readRootPage(): string {
 }
 
 async function mountTheme(appearance?: ThemeAppearance, parent: HTMLElement = document.body): Promise<WebUiTheme> {
-  const theme = document.createElement('web-ui-theme') as WebUiTheme
+  const theme = document.createElement('web-ui-theme')
   if (appearance) theme.appearance = appearance
   parent.append(theme)
   await theme.updateComplete
@@ -42,7 +43,7 @@ function stubMatchMedia() {
     configurable: true,
     writable: true,
     value: (query: string) => {
-      return {
+      return fromAny<MediaQueryList, unknown>({
         get matches() {
           return matches
         },
@@ -51,7 +52,7 @@ function stubMatchMedia() {
         addEventListener: (_type: string, handler: () => void) => listeners.add(handler),
         removeEventListener: (_type: string, handler: () => void) => listeners.delete(handler),
         dispatchEvent: () => false
-      } as unknown as MediaQueryList
+      })
     }
   })
   return {
@@ -109,7 +110,7 @@ describe('WebUiTheme 根节点 page 色同步', () => {
   })
 
   it('appearance 延后设置时，激活那一刻才登记并写入', async () => {
-    const theme = document.createElement('web-ui-theme') as WebUiTheme
+    const theme = document.createElement('web-ui-theme')
     document.body.append(theme)
     await theme.updateComplete
     expect(readRootPage()).toBe('')
@@ -235,7 +236,7 @@ describe('WebUiTheme 根节点 page 色同步', () => {
    * 由随后的 appearance 变更带上：同步的触发点就是 connect / appearance / 系统配色翻转。
    */
   it('消费者在 host 上覆盖的 page 色按计算值镜像', async () => {
-    const theme = document.createElement('web-ui-theme') as WebUiTheme
+    const theme = document.createElement('web-ui-theme')
     theme.appearance = 'light'
     theme.style.setProperty('--wui-color-page', FIXTURE_PAGE)
     document.body.append(theme)

@@ -1,6 +1,7 @@
 import '..'
 import '@/components/button-group'
 
+import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { cleanupElement, expectReflected, mountElement, spyEvents, waitForUpdate } from '@/shared/test-utils'
@@ -36,7 +37,7 @@ describe('WebUiButton 组件', () => {
       await waitForUpdate(el)
       expect(el.variant).toBe('glass')
 
-      ;(el as unknown as Record<string, unknown>).variant = 'unknown'
+      fromAny<Record<string, unknown>, unknown>(el).variant = 'unknown'
       await waitForUpdate(el)
       expect(el.variant).toBe('glass')
 
@@ -77,7 +78,7 @@ describe('WebUiButton 组件', () => {
       expect(el.type).toBe('button')
       expect(inner?.type).toBe('button')
 
-      ;(el as unknown as Record<string, unknown>).type = 'invalid'
+      fromAny<Record<string, unknown>, unknown>(el).type = 'invalid'
       await waitForUpdate(el)
       expect(el.type).toBe('button')
       expect(el.getAttribute('type')).toBe('button')

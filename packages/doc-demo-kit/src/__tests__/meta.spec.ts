@@ -1,4 +1,5 @@
 import type { MetaNode } from '@greypan/md-to-meta'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { flavorOf, FLAVORS, FLAVOR_LABELS } from '../flavor'
@@ -78,7 +79,7 @@ describe('包管理器围栏', () => {
   })
 
   it('重复名称或其他内容结束当前组', () => {
-    const nodes = [fence('npm'), fence('pnpm'), fence('npm'), { label: 'p' } as MetaNode, fence('yarn')]
+    const nodes = [fence('npm'), fence('pnpm'), fence('npm'), fromPartial<MetaNode>({ label: 'p' }), fence('yarn')]
     expect(groupedMetaNodes(nodes)).toEqual([nodes.slice(0, 2), [nodes[2]], [nodes[3]], [nodes[4]]])
     expect(fenceGroupVariants([nodes[0]!, nodes[2]!])).toBeUndefined()
   })

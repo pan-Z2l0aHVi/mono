@@ -11,7 +11,7 @@
  */
 import { cdp } from 'vite-plus/test/browser-playwright/context'
 
-import { pollUntil, waitForAnimationsToFinish } from './index'
+import { pollUntil, queryA11y, waitForAnimationsToFinish } from './index'
 
 /**
  * `cdp()` 返回值的导出类型是压缩过的（`send` 没被声明出来），这里只按实际用到的
@@ -167,7 +167,7 @@ export async function realDragSelectText(node: Node): Promise<void> {
  * 里有 `dialog` 吗」，与调用方随后要量的东西无关。
  */
 export async function waitForOpenTransition(el: Element): Promise<void> {
-  const readDialog = () => el.shadowRoot?.querySelector('dialog') ?? null
+  const readDialog = () => queryA11y<HTMLDialogElement>(el, 'dialog')
   await pollUntil(
     () => readDialog() !== null,
     () => `${el.tagName.toLowerCase()} shadow root has no <dialog> panel yet`,
