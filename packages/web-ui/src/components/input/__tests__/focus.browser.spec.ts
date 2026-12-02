@@ -17,7 +17,7 @@ type Updatable = HTMLElement & { updateComplete: Promise<unknown> }
  * 这些是可观察的公开面（`toggleAttribute('focused', …)`）。
  *
  * focus ring 的视觉呈现（outline / box-shadow / halo 展开值 / ::before 描边盒 /
- * padding 度量）属 CSS 实现细节，按 ADR-0005 §5 不在契约 spec 断言，
+ * padding 度量）属 CSS 实现细节，按 ADR-0003 §5 不在契约 spec 断言，
  * 由 docs/agents/verification.md 的真实浏览器验证与真机验收覆盖。
  */
 function mountTheme(): HTMLElement {

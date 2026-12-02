@@ -41,7 +41,7 @@ function createDrawer(): WebUiDrawer {
 
 /**
  * 关闭 button 按「有可访问名的 button」定位，不按名字字面量（对齐 dialog 套件政策与
- * drawer.spec.ts 的同名 helper）：具体文案走内置英文回退（ADR-0016）、可用
+ * drawer.spec.ts 的同名 helper）：具体文案走内置英文回退（ADR-0003）、可用
  * `aria-close-label` 覆盖，钉住 "Close" 字面量是假红类。要求是 button 形元素：
  * dialog 自身也可能带 `aria-label`（`aria-dialog-label`），只按「有可访问名」会拿错。
  */

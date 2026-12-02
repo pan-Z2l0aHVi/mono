@@ -31,8 +31,8 @@ it('corpus markdown primitives', () => {
   // 相对路径按当前文件所在目录解析，因此裸文件名必须原样交给调用方去解析成兄弟目录里的文件。
   assert.deepEqual(parseLocalLinkTarget('./workflow.md'), { location: './workflow.md', fragment: '' })
   assert.deepEqual(parseLocalLinkTarget('workflow.md'), { location: 'workflow.md', fragment: '' })
-  assert.deepEqual(parseLocalLinkTarget('../adr/0001-ci-pipeline.md'), {
-    location: '../adr/0001-ci-pipeline.md',
+  assert.deepEqual(parseLocalLinkTarget('../adr/0001-build-toolchain.md'), {
+    location: '../adr/0001-build-toolchain.md',
     fragment: ''
   })
 

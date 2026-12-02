@@ -2834,7 +2834,7 @@ exit 2
     ['apps/interweave/main.go', { rank: 1, tier: 'high', category: 'runtime-source' }],
     ['.github/scripts/codex-review.test.mjs', { rank: 2, tier: 'medium', category: 'test' }],
     ['packages/web-ui/src/button.test.ts', { rank: 2, tier: 'medium', category: 'test' }],
-    ['docs/adr/0021-codex-review-gate.md', { rank: 2, tier: 'medium', category: 'policy-or-adr' }],
+    ['docs/adr/0011-codex-review-gate.md', { rank: 2, tier: 'medium', category: 'policy-or-adr' }],
     ['docs/agents/review.md', { rank: 2, tier: 'medium', category: 'policy-or-adr' }],
     ['.agents/rules/ui-style.md', { rank: 2, tier: 'medium', category: 'policy-or-adr' }],
     ['skills/apps-sparse-checkout/SKILL.md', { rank: 2, tier: 'medium', category: 'policy-or-adr' }],

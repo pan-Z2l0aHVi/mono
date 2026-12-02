@@ -18,7 +18,7 @@ const createOption = (attrs?: Record<string, string>, label = 'Option'): WebUiOp
   return el
 }
 
-/** 命名 slot（或默认 slot）实际投影到的节点数——slot 投影是公开契约（ADR-0005 §5）。 */
+/** 命名 slot（或默认 slot）实际投影到的节点数——slot 投影是公开契约（ADR-0003 §5）。 */
 function projectedCount(el: WebUiOption, slotName?: string): number {
   const selector = slotName ? `slot[name="${slotName}"]` : 'slot:not([name])'
   const slot = queryA11y(el, selector) as HTMLSlotElement | null

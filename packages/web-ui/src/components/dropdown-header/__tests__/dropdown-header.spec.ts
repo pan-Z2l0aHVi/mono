@@ -13,7 +13,7 @@ function createHeader(content = ''): WebUiDropdownHeader {
   return el
 }
 
-/** 默认 slot 实际投影到的节点数——slot 投影是公开契约（ADR-0005 §5）。 */
+/** 默认 slot 实际投影到的节点数——slot 投影是公开契约（ADR-0003 §5）。 */
 function projectedCount(el: WebUiDropdownHeader): number {
   const slot = queryA11y(el, 'slot:not([name])') as HTMLSlotElement | null
   return slot?.assignedNodes().length ?? 0

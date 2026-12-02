@@ -1,6 +1,6 @@
 # md-to-meta
 
-通用 markdown 结构化引擎（meta 模块 + 逐围栏 code 文件 + `theme.css` + Vite 插件 + headless CLI），设计取舍见 [ADR-0019](../../docs/adr/0019-md-to-meta.md)。
+通用 markdown 结构化引擎（meta 模块 + 逐围栏 code 文件 + `theme.css` + Vite 插件 + headless CLI），设计取舍见 [ADR-0006](../../docs/adr/0006-md-to-meta.md)。
 
 - **严守去业务契约**：包内不出现任何宿主名字、路径或业务概念（不解析 frontmatter、locale、flavor、示例小节或 API 表）；`<basename>` 仅去 `.md` 后缀，重名直接报错不猜测。
 - **全围栏落盘与 `exec` 分离**：所有围栏都按内容 hash 落盘到 `codeblock/<hash>.<ext>`（拒绝含路径分隔符或空白的语言名）；`exec` 只控制是否在 meta 里注入静态字面 `load: () => import(...)`（禁止动态变量 `import(path)` 以保 Rollup 切 chunk）。

@@ -1,4 +1,4 @@
-// Package mcp 提供 Interweave 内嵌的本机只读 MCP Streamable HTTP 服务端（见 ADR-0027）。
+// Package mcp 提供 Interweave 内嵌的本机只读 MCP Streamable HTTP 服务端（见 ADR-0009）。
 //
 // 架构边界：
 //   - 不注册 Wails Service，零 Wails 导入，零 backend/settings 导入；

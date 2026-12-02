@@ -1,7 +1,7 @@
 // Package watch 维护「库内已登记 file source 所在目录」的监听集合，把内核文件系统
 // 事件收敛为实际发生的可用性翻转。
 //
-// 依赖方向 watch → core → storage，与 ADR-0008 的单向依赖一致：它是 core 之上的编排层，
+// 依赖方向 watch → core → storage，与 ADR-0007 的单向依赖一致：它是 core 之上的编排层，
 // 与 service 平级但不是 Wails Service，只由 main.go 装配、由 app.OnShutdown 收尾。
 //
 // 监听「目录」而不是「文件」是刻意的：文件被删后它自身的 watch 会被 fsnotify 丢弃，

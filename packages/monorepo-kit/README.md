@@ -13,7 +13,7 @@ import { testPorts } from '@greypan/monorepo-kit/vite'
 
 `exports` 有两个 specifier，按消费者划分：`.` 给 Node 脚本（门禁入口与判定），`./vite` 给 `vite.config.ts` 在求值期用的 Vite 插件（`testPorts` 取端口段、`devHttpsPlugin` 挂 dev 证书）。入口导出三类：链协议（`defineRunner`、`defineCatch` 与 `Chain` / `Run` / `KitCtx` 类型）、插件（`defineXxx(options)`，判定插件产 `run`、能力插件产方法）、平铺的叶子函数与类型。每个能力目录自带 `index.ts` 作为这一分的对外面，`shared/` 没有——它的叶子由根入口直接指到文件。
 
-判定不自己跑，也不带名字：触发层用 `.use()` 把配好参数的判定按想要的顺序接成一条链，`.make({ root, env })` 得到实例，`await kit.run()` 返回 `Result<void, string>`。`run` 不吃入参——判据参数（如 changeset 的 `base`/`head`）在 `defineXxx(options)` 里就给全了。执行顺序 = `.use()` 顺序，首个 `Err` 短路，失败归因只看 `Err` 文案的域名前缀，输出格式与退出码归触发层。协议与取舍见 [ADR-0022](../../docs/adr/0022-monorepo-kit-plugin-chain.md)。
+判定不自己跑，也不带名字：触发层用 `.use()` 把配好参数的判定按想要的顺序接成一条链，`.make({ root, env })` 得到实例，`await kit.run()` 返回 `Result<void, string>`。`run` 不吃入参——判据参数（如 changeset 的 `base`/`head`）在 `defineXxx(options)` 里就给全了。执行顺序 = `.use()` 顺序，首个 `Err` 短路，失败归因只看 `Err` 文案的域名前缀，输出格式与退出码归触发层。协议与取舍见 [ADR-0005](../../docs/adr/0005-monorepo-tooling-and-scripts.md)。
 
 | 分区          | 内容                                                                                                                                                                                                     | 消费者                                                 |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
@@ -22,7 +22,7 @@ import { testPorts } from '@greypan/monorepo-kit/vite'
 | `src/vite/`   | Vite 配置求值期的适配，不进 js-kit 的链：`testPorts`、`devHttpsPlugin` 两只 Vite 插件（确定性测试端口分槽与 dev 证书挂载）                                                                               | 各 workspace 的 `vite.config.ts`                       |
 | `src/shared/` | 与仓库无关的纯工具：`config`、`errors`、`order`、`workspace-root`                                                                                                                                        | 包内其他分区                                           |
 
-分区判据与迁移理由见 [ADR-0018](../../docs/adr/0018-monorepo-kit-generic-plugins.md)，包内约束见 [AGENTS.md](./AGENTS.md)。
+分区判据与迁移理由见 [ADR-0005](../../docs/adr/0005-monorepo-tooling-and-scripts.md)，包内约束见 [AGENTS.md](./AGENTS.md)。
 
 ## 变更后验证
 

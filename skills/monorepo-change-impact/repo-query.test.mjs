@@ -221,7 +221,7 @@ assert.match(run('verify', 'packages/web-ui/src/components/select/index.ts'), /e
 
 const contextPlan = JSON.parse(run('verify', '--json', 'docs/agents/workflow.md'))
 assert.equal(contextPlan.risk.context, true)
-assert.ok(contextPlan.context.includes('docs/adr/0026-lean-agent-context-for-frontier-models.md'))
+assert.ok(contextPlan.context.includes('docs/adr/0012-agent-context-architecture.md'))
 assert.ok(contextPlan.context.includes('.agents/rules/docs-style.md'))
 assert.equal(contextPlan.context.includes('.agents/rules/ui-style.md'), false)
 assert.ok(contextPlan.verification.some(item => item.command === 'pnpm run check-context'))
@@ -239,14 +239,14 @@ assert.equal(toolPlan.context.includes('.agents/rules/ui-style.md'), false)
 assert.ok(toolPlan.verification.some(item => item.command === 'pnpm run test-scripts'))
 
 const sparsePlan = JSON.parse(run('verify', '--json', 'skills/apps-sparse-checkout/sparse-checkout.mjs'))
-assert.ok(sparsePlan.context.includes('docs/adr/0026-lean-agent-context-for-frontier-models.md'))
+assert.ok(sparsePlan.context.includes('docs/adr/0012-agent-context-architecture.md'))
 assert.ok(sparsePlan.verification.some(item => item.command === 'pnpm run test-scripts'))
 
 // 仓自撰 skill 的 context 风险判定必须覆盖全部 skill 目录；test-authoring 曾因漏登记而只得到
 // check-code 建议，context 与配套工具测试都不跑。
 const testAuthoringPlan = JSON.parse(run('verify', '--json', 'skills/test-authoring/SKILL.md'))
 assert.equal(testAuthoringPlan.risk.context, true)
-assert.ok(testAuthoringPlan.context.includes('docs/adr/0026-lean-agent-context-for-frontier-models.md'))
+assert.ok(testAuthoringPlan.context.includes('docs/adr/0012-agent-context-architecture.md'))
 assert.ok(testAuthoringPlan.verification.some(item => item.command === 'pnpm run check-context'))
 assert.ok(testAuthoringPlan.verification.some(item => item.command === 'pnpm run test-scripts'))
 

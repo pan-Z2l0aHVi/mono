@@ -75,7 +75,7 @@ type Service struct {
 	nextID         uint
 	// emit 是事件出口，晚绑定：main.go 在 window 就绪后接线。
 	emit func(Snapshot)
-	// mcpStatusProvider 与 mcpRetry 由 main.go 注入，用于在 ADR-0008 allowlist 内
+	// mcpStatusProvider 与 mcpRetry 由 main.go 注入，用于在 ADR-0007 allowlist 内
 	// 只读查询 MCP 运行态与触发端口冲突重试，不反向导入 backend/mcp。
 	mcpStatusProvider MCPStatusProvider
 	mcpRetry          MCPRetryFunc

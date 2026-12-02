@@ -33,7 +33,7 @@ const fixtures = [
  * （popover / tooltip / dropdown / context-menu / select / autocomplete / toast / dialog），
  * 并注明「由 b6 按动效判据重新裁定」。b6 的裁定（契约化重构判据）：
  * 玻璃的**视觉**契约（`wui-glass` class / blur 半径 / 背景色 / transition-property 列表）
- * 按 ADR-0005 §5 删除且**不承接**（仓库不做视觉基线）；本文件存活主题改为**动效行为**，
+ * 按 ADR-0003 §5 删除且**不承接**（仓库不做视觉基线）；本文件存活主题改为**动效行为**，
  * 观察面用 Web Animations API 而非 computed style（§10 S2）。
  *
  * 实测口径（b6，2026-09-16，`motion=full` / `motion=reduced` 各采 4 帧）：

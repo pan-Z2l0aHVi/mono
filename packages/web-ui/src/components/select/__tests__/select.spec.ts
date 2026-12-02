@@ -16,7 +16,7 @@ import {
 
 import type { WebUiSelect } from '..'
 
-/** 具名 slot 实际投影到的节点数——slot 投影是公开契约（ADR-0005 §5）。 */
+/** 具名 slot 实际投影到的节点数——slot 投影是公开契约（ADR-0003 §5）。 */
 function projectedCount(el: WebUiSelect, slotName: string): number {
   const slot = queryA11y(el, `slot[name="${slotName}"]`) as HTMLSlotElement | null
   return slot?.assignedNodes().length ?? 0

@@ -11,7 +11,7 @@ Interweave references external content without taking it over. It does not copy,
 - **Tags**: flat content labels you add per resource. Tags have no hierarchy, aliases, or global management panel.
 - **Map**: a browsing view derived from resources and their shared tags, for finding themes, bridges, and isolated items.
 
-Domain vocabulary and product boundaries live in [`AGENTS.md`](./AGENTS.md). Backend and persistence decisions are in [ADR-0008](../../docs/adr/0008-interweave-backend.md) and [ADR-0009](../../docs/adr/0009-interweave-sqlite.md).
+Domain vocabulary and product boundaries live in [`AGENTS.md`](./AGENTS.md). Backend and persistence decisions are in [ADR-0007](../../docs/adr/0007-interweave-backend.md).
 
 ## Prerequisites
 

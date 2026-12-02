@@ -2,10 +2,10 @@
 
 修改组件公共契约、事件、overlay、token 或框架类型前，按需查阅对应 ADR：
 
-- Lit / Shadow DOM、公共契约、事件模型、框架类型与 icon 系统：[ADR-0005](../../docs/adr/0005-web-ui-components.md)
-- Overlay 定位/portal/焦点/滚动锁、design token 与 `@lit/context` 组合：[ADR-0006](../../docs/adr/0006-web-ui-composition.md)
-- Layout 受控 `mobile` 契约：[ADR-0023](../../docs/adr/0023-layout-controlled-mobile.md)
-- 内置无障碍文案英文回退与 `aria` 前缀：[ADR-0016](../../docs/adr/0016-accessible-names.md)
+- Lit / Shadow DOM、公共契约、事件模型、框架类型与 icon 系统：[ADR-0003](../../docs/adr/0003-web-ui-components.md)
+- Overlay 定位/portal/焦点/滚动锁、design token 与 `@lit/context` 组合：[ADR-0004](../../docs/adr/0004-web-ui-composition.md)
+- Layout 受控 `mobile` 契约：[ADR-0004](../../docs/adr/0004-web-ui-composition.md)
+- 内置无障碍文案英文回退与 `aria` 前缀：[ADR-0003](../../docs/adr/0003-web-ui-components.md)
 
 ## 硬边界与共享原语
 

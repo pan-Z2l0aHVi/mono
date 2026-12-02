@@ -283,7 +283,7 @@ export class WebUiContextMenu extends LitElement {
     this.close()
   }
 
-  // ADR-0006 §2(b)：context-menu 的根节点锚定在任意视口坐标而非固定 trigger，且以 top-layer scrim <dialog>
+  // ADR-0004 §2(b)：context-menu 的根节点锚定在任意视口坐标而非固定 trigger，且以 top-layer scrim <dialog>
   // 承载模态隔离，因此直接使用 @floating-ui/dom 私有定位而不走 defineOverlay。
   private _positionMenu(panel: HTMLElement) {
     const safeAreaBottom = this._safeAreaBottom()

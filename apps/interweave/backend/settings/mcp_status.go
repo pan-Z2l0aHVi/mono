@@ -38,7 +38,7 @@ type MCPStatus struct {
 	UpdatedAt   string   `json:"updatedAt"`
 }
 
-// MCPStatusProvider 由组合根（main.go）注入，使 settings.Service 在遵守 ADR-0008 allowlist
+// MCPStatusProvider 由组合根（main.go）注入，使 settings.Service 在遵守 ADR-0007 allowlist
 // 的前提下只读暴露运行态，而不反向导入 backend/mcp。
 type MCPStatusProvider func() MCPStatus
 

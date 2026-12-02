@@ -15,7 +15,7 @@ type MenuController interface {
 	ReportDisabledCommands(disabled []Command)
 }
 
-// Service 是顶部菜单的薄 Wails RPC 门面（ADR-0008 / ADR-0024）：
+// Service 是顶部菜单的薄 Wails RPC 门面（ADR-0007 / ADR-0008）：
 // 只做上下文取消检查、已知命令白名单校验与向已绑定 MenuController 的安全转发，
 // 不持有重复的禁用状态、不落盘、不承担平台物化逻辑。
 type Service struct {
