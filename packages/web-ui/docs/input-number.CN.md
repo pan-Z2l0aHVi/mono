@@ -14,8 +14,8 @@
 export default function Demo() {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <web-ui-input-number></web-ui-input-number>
-      <web-ui-input-number value={12}></web-ui-input-number>
+      <web-ui-input-number aria-label="基础数字输入"></web-ui-input-number>
+      <web-ui-input-number value={12} aria-label="带初始值数字输入"></web-ui-input-number>
       <web-ui-input-number placeholder="件" value={0}></web-ui-input-number>
     </div>
   )
@@ -25,8 +25,8 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex flex-wrap items-center gap-3">
-    <web-ui-input-number></web-ui-input-number>
-    <web-ui-input-number :value="12"></web-ui-input-number>
+    <web-ui-input-number aria-label="基础数字输入"></web-ui-input-number>
+    <web-ui-input-number :value="12" aria-label="带初始值数字输入"></web-ui-input-number>
     <web-ui-input-number placeholder="件" :value="0"></web-ui-input-number>
   </div>
 </template>
@@ -40,9 +40,9 @@ export default function Demo() {
 export default function Demo() {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <web-ui-input-number value={5} min={0} max={10}></web-ui-input-number>
-      <web-ui-input-number value={20} min={0} max={100} step={5}></web-ui-input-number>
-      <web-ui-input-number value={999} min={0} max={100}></web-ui-input-number>
+      <web-ui-input-number value={5} min={0} max={10} aria-label="0 到 10"></web-ui-input-number>
+      <web-ui-input-number value={20} min={0} max={100} step={5} aria-label="步进 5"></web-ui-input-number>
+      <web-ui-input-number value={999} min={0} max={100} aria-label="越界钳制"></web-ui-input-number>
     </div>
   )
 }
@@ -51,9 +51,9 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex flex-wrap items-center gap-3">
-    <web-ui-input-number :value="5" :min="0" :max="10"></web-ui-input-number>
-    <web-ui-input-number :value="20" :min="0" :max="100" :step="5"></web-ui-input-number>
-    <web-ui-input-number :value="999" :min="0" :max="100"></web-ui-input-number>
+    <web-ui-input-number :value="5" :min="0" :max="10" aria-label="0 到 10"></web-ui-input-number>
+    <web-ui-input-number :value="20" :min="0" :max="100" :step="5" aria-label="步进 5"></web-ui-input-number>
+    <web-ui-input-number :value="999" :min="0" :max="100" aria-label="越界钳制"></web-ui-input-number>
   </div>
 </template>
 ```
@@ -70,9 +70,16 @@ export default function Demo() {
 export default function Demo() {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <web-ui-input-number value={1.5} precision={1} min={0} max={10}></web-ui-input-number>
-      <web-ui-input-number value={0.01} precision={2} step={0.01} min={0} max={1}></web-ui-input-number>
-      <web-ui-input-number value={2.345} precision={2}></web-ui-input-number>
+      <web-ui-input-number value={1.5} precision={1} min={0} max={10} aria-label="1 位小数"></web-ui-input-number>
+      <web-ui-input-number
+        value={0.01}
+        precision={2}
+        step={0.01}
+        min={0}
+        max={1}
+        aria-label="2 位小数步进 0.01"
+      ></web-ui-input-number>
+      <web-ui-input-number value={2.345} precision={2} aria-label="2 位小数"></web-ui-input-number>
     </div>
   )
 }
@@ -81,9 +88,16 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex flex-wrap items-center gap-3">
-    <web-ui-input-number :value="1.5" :precision="1" :min="0" :max="10"></web-ui-input-number>
-    <web-ui-input-number :value="0.01" :precision="2" :step="0.01" :min="0" :max="1"></web-ui-input-number>
-    <web-ui-input-number :value="2.345" :precision="2"></web-ui-input-number>
+    <web-ui-input-number :value="1.5" :precision="1" :min="0" :max="10" aria-label="1 位小数"></web-ui-input-number>
+    <web-ui-input-number
+      :value="0.01"
+      :precision="2"
+      :step="0.01"
+      :min="0"
+      :max="1"
+      aria-label="2 位小数步进 0.01"
+    ></web-ui-input-number>
+    <web-ui-input-number :value="2.345" :precision="2" aria-label="2 位小数"></web-ui-input-number>
   </div>
 </template>
 ```
@@ -110,6 +124,7 @@ export default function Demo() {
         min={0}
         max={99}
         step={1}
+        aria-label="受控数字输入"
         onInput={event => setLive(event.currentTarget.value)}
         onChange={event => setCommitted(event.currentTarget.value)}
       ></web-ui-input-number>
@@ -129,6 +144,7 @@ export default function Demo() {
       :min="0"
       :max="99"
       :step="1"
+      aria-label="受控数字输入"
       @input="live = $event.currentTarget.value"
       @change="committed = $event.currentTarget.value"
     ></web-ui-input-number>
@@ -154,8 +170,8 @@ const committed = ref(1)
 export default function Demo() {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <web-ui-input-number value={5} disabled></web-ui-input-number>
-      <web-ui-input-number value={5} readonly></web-ui-input-number>
+      <web-ui-input-number value={5} disabled aria-label="禁用数字输入"></web-ui-input-number>
+      <web-ui-input-number value={5} readonly aria-label="只读数字输入"></web-ui-input-number>
     </div>
   )
 }
@@ -164,8 +180,8 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex flex-wrap items-center gap-3">
-    <web-ui-input-number :value="5" disabled></web-ui-input-number>
-    <web-ui-input-number :value="5" readonly></web-ui-input-number>
+    <web-ui-input-number :value="5" disabled aria-label="禁用数字输入"></web-ui-input-number>
+    <web-ui-input-number :value="5" readonly aria-label="只读数字输入"></web-ui-input-number>
   </div>
 </template>
 ```
@@ -194,7 +210,15 @@ export default function Demo() {
         setSubmitted(fields.join(' · ') || '(没有字段)')
       }}
     >
-      <web-ui-input-number name="quantity" value={3} min={1} max={9} step={1} required></web-ui-input-number>
+      <web-ui-input-number
+        name="quantity"
+        value={3}
+        min={1}
+        max={9}
+        step={1}
+        required
+        aria-label="数量"
+      ></web-ui-input-number>
       <web-ui-button type="submit">提交</web-ui-button>
       <web-ui-button
         onClick={() => {
@@ -213,7 +237,15 @@ export default function Demo() {
 ```vue
 <template>
   <form ref="form" class="flex flex-wrap items-center gap-4" @submit="onSubmit">
-    <web-ui-input-number name="quantity" :value="3" :min="1" :max="9" :step="1" required></web-ui-input-number>
+    <web-ui-input-number
+      name="quantity"
+      :value="3"
+      :min="1"
+      :max="9"
+      :step="1"
+      required
+      aria-label="数量"
+    ></web-ui-input-number>
     <web-ui-button type="submit">提交</web-ui-button>
     <web-ui-button @click="reset">重置</web-ui-button>
     <output class="text-sm text-(--wui-color-text-secondary)">{{ submitted === '' ? '尚未提交' : submitted }}</output>
@@ -250,8 +282,16 @@ function reset() {
 export default function Demo() {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <web-ui-input-number value={12} className="[--wui-input-width:280px]"></web-ui-input-number>
-      <web-ui-input-number value={12} className="[--wui-input-width:120px]"></web-ui-input-number>
+      <web-ui-input-number
+        value={12}
+        className="[--wui-input-width:280px]"
+        aria-label="加宽数字输入"
+      ></web-ui-input-number>
+      <web-ui-input-number
+        value={12}
+        className="[--wui-input-width:120px]"
+        aria-label="窄数字输入"
+      ></web-ui-input-number>
     </div>
   )
 }
@@ -260,8 +300,8 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex flex-wrap items-center gap-3">
-    <web-ui-input-number :value="12" class="[--wui-input-width:280px]"></web-ui-input-number>
-    <web-ui-input-number :value="12" class="[--wui-input-width:120px]"></web-ui-input-number>
+    <web-ui-input-number :value="12" class="[--wui-input-width:280px]" aria-label="加宽数字输入"></web-ui-input-number>
+    <web-ui-input-number :value="12" class="[--wui-input-width:120px]" aria-label="窄数字输入"></web-ui-input-number>
   </div>
 </template>
 ```
@@ -272,13 +312,15 @@ export default function Demo() {
 
 ```tsx
 export default function Demo() {
-  return <web-ui-input-number style={{ '--wui-control-size': '48px' }}></web-ui-input-number>
+  return (
+    <web-ui-input-number style={{ '--wui-control-size': '48px' }} aria-label="自定义高度数字输入"></web-ui-input-number>
+  )
 }
 ```
 
 ```vue
 <template>
-  <web-ui-input-number style="--wui-control-size: 48px"></web-ui-input-number>
+  <web-ui-input-number style="--wui-control-size: 48px" aria-label="自定义高度数字输入"></web-ui-input-number>
 </template>
 ```
 
@@ -290,9 +332,9 @@ export default function Demo() {
 export default function Demo() {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <web-ui-input-number variant="glass" value={12}></web-ui-input-number>
-      <web-ui-input-number variant="secondary" value={12}></web-ui-input-number>
-      <web-ui-input-number variant="ghost" value={12}></web-ui-input-number>
+      <web-ui-input-number variant="glass" value={12} aria-label="Glass 变体"></web-ui-input-number>
+      <web-ui-input-number variant="secondary" value={12} aria-label="Secondary 变体"></web-ui-input-number>
+      <web-ui-input-number variant="ghost" value={12} aria-label="Ghost 变体"></web-ui-input-number>
     </div>
   )
 }
@@ -301,9 +343,9 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex flex-wrap items-center gap-3">
-    <web-ui-input-number variant="glass" :value="12"></web-ui-input-number>
-    <web-ui-input-number variant="secondary" :value="12"></web-ui-input-number>
-    <web-ui-input-number variant="ghost" :value="12"></web-ui-input-number>
+    <web-ui-input-number variant="glass" :value="12" aria-label="Glass 变体"></web-ui-input-number>
+    <web-ui-input-number variant="secondary" :value="12" aria-label="Secondary 变体"></web-ui-input-number>
+    <web-ui-input-number variant="ghost" :value="12" aria-label="Ghost 变体"></web-ui-input-number>
   </div>
 </template>
 ```

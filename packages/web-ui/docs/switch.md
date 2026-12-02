@@ -20,7 +20,11 @@ export default function Demo() {
 
   return (
     <div className="flex items-center gap-3">
-      <web-ui-switch checked={enabled} onChange={event => setEnabled(event.currentTarget.checked)}></web-ui-switch>
+      <web-ui-switch
+        checked={enabled}
+        aria-label="Basic switch"
+        onChange={event => setEnabled(event.currentTarget.checked)}
+      ></web-ui-switch>
       <span className="text-sm text-(--wui-color-text-secondary)">{enabled ? 'On' : 'Off'}</span>
     </div>
   )
@@ -30,7 +34,7 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex items-center gap-3">
-    <web-ui-switch :checked="enabled" @change="onChange"></web-ui-switch>
+    <web-ui-switch :checked="enabled" aria-label="Basic switch" @change="onChange"></web-ui-switch>
     <span class="text-sm text-(--wui-color-text-secondary)">{{ enabled ? 'On' : 'Off' }}</span>
   </div>
 </template>
@@ -58,11 +62,11 @@ export default function Demo() {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-3">
-        <web-ui-switch checked disabled></web-ui-switch>
+        <web-ui-switch checked disabled aria-label="Disabled switch"></web-ui-switch>
         <span className="text-sm text-(--wui-color-text-secondary)">disabled: on, but cannot be changed</span>
       </div>
       <div className="flex items-center gap-3">
-        <web-ui-switch checked loading></web-ui-switch>
+        <web-ui-switch checked loading aria-label="Loading switch"></web-ui-switch>
         <span className="text-sm text-(--wui-color-text-secondary)">
           loading: keeps the current value while waiting
         </span>
@@ -76,11 +80,11 @@ export default function Demo() {
 <template>
   <div class="flex flex-col gap-3">
     <div class="flex items-center gap-3">
-      <web-ui-switch checked disabled></web-ui-switch>
+      <web-ui-switch checked disabled aria-label="Disabled switch"></web-ui-switch>
       <span class="text-sm text-(--wui-color-text-secondary)">disabled: on, but cannot be changed</span>
     </div>
     <div class="flex items-center gap-3">
-      <web-ui-switch checked loading></web-ui-switch>
+      <web-ui-switch checked loading aria-label="Loading switch"></web-ui-switch>
       <span class="text-sm text-(--wui-color-text-secondary)">loading: keeps the current value while waiting</span>
     </div>
   </div>
@@ -104,6 +108,7 @@ export default function Demo() {
     <div className="flex flex-wrap items-center gap-3">
       <web-ui-switch
         ref={fieldRef}
+        aria-label="Programmatic switch"
         onInput={() => setInputs(count => count + 1)}
         onChange={() => setChanges(count => count + 1)}
       ></web-ui-switch>
@@ -126,7 +131,12 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex flex-wrap items-center gap-3">
-    <web-ui-switch ref="field" @input="inputs = inputs + 1" @change="changes = changes + 1"></web-ui-switch>
+    <web-ui-switch
+      ref="field"
+      aria-label="Programmatic switch"
+      @input="inputs = inputs + 1"
+      @change="changes = changes + 1"
+    ></web-ui-switch>
     <web-ui-button @click="writeChecked">Write checked programmatically</web-ui-button>
     <output class="text-sm text-(--wui-color-text-secondary)"
       >input {{ inputs }} times · change {{ changes }} times</output
@@ -170,7 +180,11 @@ export default function Demo() {
   return (
     <div className="flex w-full flex-col items-start gap-3">
       <div className="flex items-center gap-3">
-        <web-ui-switch onInput={() => record('input')} onChange={() => record('change')}></web-ui-switch>
+        <web-ui-switch
+          aria-label="Drag switch"
+          onInput={() => record('input')}
+          onChange={() => record('change')}
+        ></web-ui-switch>
         <span className="text-sm text-(--wui-color-text-secondary)">
           Press and drag the whole control; crossing the midpoint or flicking sets the value
         </span>
@@ -187,7 +201,7 @@ export default function Demo() {
 <template>
   <div class="flex w-full flex-col items-start gap-3">
     <div class="flex items-center gap-3">
-      <web-ui-switch @input="record('input')" @change="record('change')"></web-ui-switch>
+      <web-ui-switch aria-label="Drag switch" @input="record('input')" @change="record('change')"></web-ui-switch>
       <span class="text-sm text-(--wui-color-text-secondary)">
         Press and drag the whole control; crossing the midpoint or flicking sets the value
       </span>
@@ -237,8 +251,9 @@ export default function Demo() {
         setSubmitted(fields.join(' · ') || '(no fields)')
       }}
     >
-      <web-ui-switch name="newsletter" value="yes" required></web-ui-switch>
-      <span className="text-sm text-(--wui-color-text-secondary)">Newsletter subscription: required</span>
+      <web-ui-switch name="newsletter" value="yes" required>
+        Newsletter subscription: required
+      </web-ui-switch>
       <web-ui-button type="submit">Submit</web-ui-button>
       <web-ui-button
         onClick={() => {
@@ -259,8 +274,7 @@ export default function Demo() {
 ```vue
 <template>
   <form ref="form" class="flex flex-wrap items-center gap-4" @submit="onSubmit">
-    <web-ui-switch name="newsletter" value="yes" required></web-ui-switch>
-    <span class="text-sm text-(--wui-color-text-secondary)">Newsletter subscription: required</span>
+    <web-ui-switch name="newsletter" value="yes" required>Newsletter subscription: required</web-ui-switch>
     <web-ui-button type="submit">Submit</web-ui-button>
     <web-ui-button @click="reset">Reset</web-ui-button>
     <output class="text-sm text-(--wui-color-text-secondary)">

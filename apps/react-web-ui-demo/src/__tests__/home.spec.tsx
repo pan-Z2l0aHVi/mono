@@ -32,14 +32,26 @@ describe('首页壳文案跟随语种', () => {
     localStorage.removeItem('locale')
   })
 
-  it('切换语种后分组、能力项与卡片描述一起更新', async () => {
+  it('切换语种后分组、能力项与卡片描述一起更新，且支持精选与展开全部 34 个组件切换', async () => {
     localStorage.setItem('locale', 'zh-CN')
     await loadShellLocale('zh-CN')
     renderHome()
 
     expect(await screen.findByText('变体、尺寸、图标、加载状态')).toBeTruthy()
     expect(screen.getByText('跨框架一致')).toBeTruthy()
-    expect(screen.getByText('基础控件')).toBeTruthy()
+    expect(screen.getByText('通用')).toBeTruthy()
+    expect(screen.getByText('精选组件')).toBeTruthy()
+
+    const grid = screen.getByTestId('home-quick-links-grid')
+    expect(grid.querySelectorAll('a').length).toBe(16)
+
+    const toggleButton = screen.getByText('查看全部 34 个组件')
+    await act(async () => {
+      toggleButton.click()
+    })
+    expect(grid.querySelectorAll('a').length).toBe(34)
+    expect(screen.getByText('全部组件')).toBeTruthy()
+    expect(screen.getByText('收起')).toBeTruthy()
 
     await act(async () => {
       await loadShellLocale('en')
@@ -48,7 +60,7 @@ describe('首页壳文案跟随语种', () => {
     await waitFor(() => {
       expect(screen.getByText('Variants, sizes, icons, loading states')).toBeTruthy()
       expect(screen.getByText('Cross-framework')).toBeTruthy()
-      expect(screen.getByText('Core controls')).toBeTruthy()
+      expect(screen.getByText('General')).toBeTruthy()
     })
   })
 })

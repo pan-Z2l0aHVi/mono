@@ -48,7 +48,7 @@ const plan = ref('basic')
 
 ### 禁用
 
-`disabled` 关掉交互：已选中的一项停在选中态，按下没有反应，校验也不生效。组级禁用写在 `<web-ui-radio-group>` 上，见下面的单选组。
+`disabled` 关掉交互：已选中的一项停在选中态，按下没有反应，校验也不生效。组级禁用写在 `<web-ui-radio-group>` 上，见 RadioGroup 子文档。
 
 ```tsx
 export default function Demo() {

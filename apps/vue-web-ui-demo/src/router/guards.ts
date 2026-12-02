@@ -1,3 +1,4 @@
+import { resolveLegacyComponentRedirect } from '@greypan/doc-demo-kit'
 import type { QueryClient } from '@tanstack/vue-query'
 import { isNavigationFailure, NavigationFailureType } from 'vue-router'
 import type { RouteLocationNormalized, Router } from 'vue-router'
@@ -28,6 +29,10 @@ export function installRouteGuards(router: Router, queryClient: QueryClient, pro
   }
 
   router.beforeEach((to, from) => {
+    const legacyTarget = resolveLegacyComponentRedirect(to.path)
+    if (legacyTarget) {
+      return { path: legacyTarget, query: to.query, hash: to.hash, replace: true }
+    }
     // 仅 hash 变化（如页内锚点跳转）不触发路由加载进度条，与 React 端保持一致。
     if (to.path === from.path && to.fullPath.split('#')[0] === from.fullPath.split('#')[0]) return
     const id = ++latestId

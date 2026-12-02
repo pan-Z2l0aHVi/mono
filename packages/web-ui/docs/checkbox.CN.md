@@ -64,7 +64,7 @@ function toggle(channel: string) {
 
 ### 禁用
 
-`disabled` 关掉交互，按下没有反应，校验也不生效。组级禁用写在 `<web-ui-checkbox-group>` 上，见下面的多选组。
+`disabled` 关掉交互，按下没有反应，校验也不生效。组级禁用写在 `<web-ui-checkbox-group>` 上，见 CheckboxGroup 子文档。
 
 ```tsx
 export default function Demo() {
@@ -176,7 +176,7 @@ function reset() {
 </script>
 ```
 
-多个独立复选框要收敛成一个 `string[]`、并由组统一派发事件与提交时，用 `<web-ui-checkbox-group>`，见下面的多选组。
+多个独立复选框要收敛成一个 `string[]`、并由组统一派发事件与提交时，用 `<web-ui-checkbox-group>`，见 CheckboxGroup 子文档。
 
 ## API
 

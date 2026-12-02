@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { defineComponent } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 
-import ComponentPage from '@/pages/components/[component].vue'
+import ComponentPage from '@/pages/components/[component]/index.vue'
 
 import { installRouteGuards } from '../guards'
 
@@ -136,7 +136,7 @@ describe('route guards', () => {
 
     resolveDocs()
     await pending
-    expect(ensureSpy).toHaveBeenCalledWith(['button', 'button-group'])
+    expect(ensureSpy).toHaveBeenCalledWith(['button'])
     expect(router.currentRoute.value.path).toBe('/components/button')
     expect(['done', 'idle']).toContain(progress.getSnapshot().phase)
     expect(failures).toEqual([])

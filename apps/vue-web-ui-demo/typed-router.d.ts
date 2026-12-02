@@ -59,11 +59,18 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
-    '/components/[component]': RouteRecordInfo<
-      '/components/[component]',
+    '/components/[component]/': RouteRecordInfo<
+      '/components/[component]/',
       '/components/:component',
       { component: ParamValue<true> },
       { component: ParamValue<false> },
+      | never
+    >,
+    '/components/[component]/[subdoc]': RouteRecordInfo<
+      '/components/[component]/[subdoc]',
+      '/components/:component/:subdoc',
+      { component: ParamValue<true>, subdoc: ParamValue<true> },
+      { component: ParamValue<false>, subdoc: ParamValue<false> },
       | never
     >,
     '/getting-started': RouteRecordInfo<
@@ -125,13 +132,21 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | never
     }
-    'src/pages/components/[component].vue': {
+    'src/pages/components/[component]/index.vue': {
       routes:
-        | '/components/[component]'
+        | '/components/[component]/'
       views:
         | never
       pathParamNames:
-        | 'component'
+        | never
+    }
+    'src/pages/components/[component]/[subdoc].vue': {
+      routes:
+        | '/components/[component]/[subdoc]'
+      views:
+        | never
+      pathParamNames:
+        | 'subdoc'
     }
     'src/pages/getting-started.vue': {
       routes:

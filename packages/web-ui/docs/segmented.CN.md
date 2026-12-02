@@ -71,7 +71,11 @@ export default function Demo() {
     <div className="flex flex-wrap items-start gap-8">
       <div className="flex flex-col items-start gap-3">
         <span className="text-sm text-(--wui-color-text-secondary)">inset（默认）</span>
-        <web-ui-segmented value={insetView} onInput={event => setInsetView(event.currentTarget.value)}>
+        <web-ui-segmented
+          value={insetView}
+          aria-label="inset 变体时间粒度"
+          onInput={event => setInsetView(event.currentTarget.value)}
+        >
           <web-ui-segmented-trigger value="day">日</web-ui-segmented-trigger>
           <web-ui-segmented-trigger value="week">周</web-ui-segmented-trigger>
           <web-ui-segmented-trigger value="month">月</web-ui-segmented-trigger>
@@ -83,6 +87,7 @@ export default function Demo() {
         <span className="text-sm text-(--wui-color-text-secondary)">raised</span>
         <web-ui-segmented
           variant="raised"
+          aria-label="raised 变体时间粒度"
           value={raisedView}
           onInput={event => setRaisedView(event.currentTarget.value)}
         >
@@ -102,7 +107,11 @@ export default function Demo() {
   <div class="flex flex-wrap items-start gap-8">
     <div class="flex flex-col items-start gap-3">
       <span class="text-sm text-(--wui-color-text-secondary)">inset（默认）</span>
-      <web-ui-segmented :value="insetView" @input="insetView = $event.currentTarget.value">
+      <web-ui-segmented
+        :value="insetView"
+        aria-label="inset 变体时间粒度"
+        @input="insetView = $event.currentTarget.value"
+      >
         <web-ui-segmented-trigger value="day">日</web-ui-segmented-trigger>
         <web-ui-segmented-trigger value="week">周</web-ui-segmented-trigger>
         <web-ui-segmented-trigger value="month">月</web-ui-segmented-trigger>
@@ -112,7 +121,12 @@ export default function Demo() {
 
     <div class="flex flex-col items-start gap-3">
       <span class="text-sm text-(--wui-color-text-secondary)">raised</span>
-      <web-ui-segmented variant="raised" :value="raisedView" @input="raisedView = $event.currentTarget.value">
+      <web-ui-segmented
+        variant="raised"
+        aria-label="raised 变体时间粒度"
+        :value="raisedView"
+        @input="raisedView = $event.currentTarget.value"
+      >
         <web-ui-segmented-trigger value="day">日</web-ui-segmented-trigger>
         <web-ui-segmented-trigger value="week">周</web-ui-segmented-trigger>
         <web-ui-segmented-trigger value="month">月</web-ui-segmented-trigger>
@@ -145,7 +159,7 @@ export default function Demo() {
     <div className="flex flex-wrap items-start gap-8">
       <div className="flex flex-col items-start gap-3">
         <span className="text-sm text-(--wui-color-text-secondary)">单项 disabled</span>
-        <web-ui-segmented value={view} onInput={event => setView(event.currentTarget.value)}>
+        <web-ui-segmented value={view} aria-label="单项禁用视图" onInput={event => setView(event.currentTarget.value)}>
           <web-ui-segmented-trigger value="list">列表</web-ui-segmented-trigger>
           <web-ui-segmented-trigger value="grid" disabled>
             网格
@@ -157,7 +171,7 @@ export default function Demo() {
 
       <div className="flex flex-col items-start gap-3">
         <span className="text-sm text-(--wui-color-text-secondary)">组级 disabled</span>
-        <web-ui-segmented disabled value={lockedView}>
+        <web-ui-segmented disabled aria-label="整组禁用视图" value={lockedView}>
           <web-ui-segmented-trigger value="list">列表</web-ui-segmented-trigger>
           <web-ui-segmented-trigger value="grid">网格</web-ui-segmented-trigger>
           <web-ui-segmented-trigger value="board">看板</web-ui-segmented-trigger>
@@ -174,7 +188,7 @@ export default function Demo() {
   <div class="flex flex-wrap items-start gap-8">
     <div class="flex flex-col items-start gap-3">
       <span class="text-sm text-(--wui-color-text-secondary)">单项 disabled</span>
-      <web-ui-segmented :value="view" @input="view = $event.currentTarget.value">
+      <web-ui-segmented :value="view" aria-label="单项禁用视图" @input="view = $event.currentTarget.value">
         <web-ui-segmented-trigger value="list">列表</web-ui-segmented-trigger>
         <web-ui-segmented-trigger value="grid" disabled>网格</web-ui-segmented-trigger>
         <web-ui-segmented-trigger value="board">看板</web-ui-segmented-trigger>
@@ -184,7 +198,7 @@ export default function Demo() {
 
     <div class="flex flex-col items-start gap-3">
       <span class="text-sm text-(--wui-color-text-secondary)">组级 disabled</span>
-      <web-ui-segmented disabled :value="lockedView">
+      <web-ui-segmented disabled aria-label="整组禁用视图" :value="lockedView">
         <web-ui-segmented-trigger value="list">列表</web-ui-segmented-trigger>
         <web-ui-segmented-trigger value="grid">网格</web-ui-segmented-trigger>
         <web-ui-segmented-trigger value="board">看板</web-ui-segmented-trigger>
@@ -277,7 +291,7 @@ export default function Demo() {
         setSubmitted(fields.join(' · '))
       }}
     >
-      <web-ui-segmented name="day" value={day} onInput={event => setDay(event.currentTarget.value)}>
+      <web-ui-segmented name="day" aria-label="工作日" value={day} onInput={event => setDay(event.currentTarget.value)}>
         <web-ui-segmented-trigger value="mon">周一</web-ui-segmented-trigger>
         <web-ui-segmented-trigger value="tue">周二</web-ui-segmented-trigger>
         <web-ui-segmented-trigger value="wed">周三</web-ui-segmented-trigger>
@@ -307,7 +321,7 @@ export default function Demo() {
 ```vue
 <template>
   <form ref="form" class="flex flex-col items-start gap-3" @submit="onSubmit">
-    <web-ui-segmented name="day" :value="day" @input="day = $event.currentTarget.value">
+    <web-ui-segmented name="day" aria-label="工作日" :value="day" @input="day = $event.currentTarget.value">
       <web-ui-segmented-trigger value="mon">周一</web-ui-segmented-trigger>
       <web-ui-segmented-trigger value="tue">周二</web-ui-segmented-trigger>
       <web-ui-segmented-trigger value="wed">周三</web-ui-segmented-trigger>
@@ -364,6 +378,7 @@ export default function Demo() {
     <div className="flex flex-col items-start gap-3">
       <web-ui-segmented
         value={view}
+        aria-label="事件计数时间粒度"
         onInput={event => {
           setView(event.currentTarget.value)
           setInputCount(count => count + 1)
@@ -389,7 +404,7 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex flex-col items-start gap-3">
-    <web-ui-segmented :value="view" @input="onInput" @change="onChange">
+    <web-ui-segmented :value="view" aria-label="事件计数时间粒度" @input="onInput" @change="onChange">
       <web-ui-segmented-trigger value="day">日</web-ui-segmented-trigger>
       <web-ui-segmented-trigger value="week">周</web-ui-segmented-trigger>
       <web-ui-segmented-trigger value="month">月</web-ui-segmented-trigger>

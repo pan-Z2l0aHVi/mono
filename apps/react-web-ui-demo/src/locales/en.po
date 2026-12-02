@@ -105,17 +105,9 @@ msgstr "Light"
 msgid "深色模式"
 msgstr "Dark"
 
-#: src/routes/home/-component.tsx
-msgid "基础控件"
-msgstr "Core controls"
-
 #: src/components/quick-link-card/index.tsx
 msgid "查看演示 →"
 msgstr "View demo →"
-
-#: src/routes/home/-component.tsx
-msgid "交互与浮层"
-msgstr "Interaction & overlays"
 
 #: src/routes/home/-component.tsx
 msgid "丝滑动效"
@@ -150,10 +142,6 @@ msgid "键盘友好"
 msgstr "Keyboard-friendly"
 
 #: src/routes/home/-component.tsx
-msgid "点击、输入、选择、切换"
-msgstr "Click, input, select, switch"
-
-#: src/routes/home/-component.tsx
 msgid "变体、尺寸、图标、加载状态"
 msgstr "Variants, sizes, icons, loading states"
 
@@ -168,10 +156,6 @@ msgstr "Toggle state, drag switching"
 #: src/routes/home/-component.tsx
 msgid "分段选择、拖拽切换"
 msgstr "Segmented selection, drag switching"
-
-#: src/routes/home/-component.tsx
-msgid "对话框、抽屉、浮层"
-msgstr "Dialogs, drawers, floating layers"
 
 #: src/routes/home/-component.tsx
 msgid "弹窗、确认、信息展示"
@@ -194,14 +178,6 @@ msgid "多图预览、滑动切换、手势缩放"
 msgstr "Multi-image preview, swipe switching, gesture zoom"
 
 #: src/routes/home/-component.tsx
-msgid "应用基础"
-msgstr "App foundations"
-
-#: src/routes/home/-component.tsx
-msgid "页面骨架、外观偏好"
-msgstr "Page shell, appearance preferences"
-
-#: src/routes/home/-component.tsx
 msgid "深浅外观、动效偏好"
 msgstr "Light and dark appearance, motion preferences"
 
@@ -218,22 +194,27 @@ msgid "响应式设计"
 msgstr "Responsive design"
 
 #: src/components/root/index.tsx
+#: src/routes/home/-component.tsx
 msgid "通用"
 msgstr "General"
 
 #: src/components/root/index.tsx
+#: src/routes/home/-component.tsx
 msgid "布局"
 msgstr "Layout"
 
 #: src/components/root/index.tsx
+#: src/routes/home/-component.tsx
 msgid "表单"
 msgstr "Forms"
 
 #: src/components/root/index.tsx
+#: src/routes/home/-component.tsx
 msgid "展示"
 msgstr "Display"
 
 #: src/components/root/index.tsx
+#: src/routes/home/-component.tsx
 msgid "反馈"
 msgstr "Feedback"
 
@@ -251,14 +232,6 @@ msgstr "Changelog"
 #: src/components/codeblock/index.tsx
 msgid "示例代码框架"
 msgstr "Example code framework"
-
-#: src/routes/home/-component.tsx
-msgid "命令式"
-msgstr "Imperative"
-
-#: src/routes/home/-component.tsx
-msgid "函数调用触发"
-msgstr "Triggered by function calls"
 
 #: src/components/root/index.tsx
 #: src/components/root/index.tsx
@@ -344,3 +317,133 @@ msgstr "Page Not Found — Web UI Demo"
 #: src/components/root/index.tsx
 msgid "页面未找到 — Web UI Demo"
 msgstr "Page Not Found — Web UI Demo"
+
+#. 0: item.label
+#: src/components/root/index.tsx
+msgid "收起 {0} 子菜单"
+msgstr "Collapse {0} submenu"
+
+#. 0: item.label
+#: src/components/root/index.tsx
+msgid "展开 {0} 子菜单"
+msgstr "Expand {0} submenu"
+
+#: src/routes/home/-component.tsx
+msgid "基础交互与图标"
+msgstr "Core interactions & icons"
+
+#: src/routes/home/-component.tsx
+msgid "页面骨架与主题"
+msgstr "Page structure & theme"
+
+#: src/routes/home/-component.tsx
+msgid "输入、选择与开关"
+msgstr "Inputs, selection & toggles"
+
+#: src/routes/home/-component.tsx
+msgid "信息呈现与排版"
+msgstr "Information display & typography"
+
+#: src/routes/home/-component.tsx
+msgid "浮层、菜单与状态"
+msgstr "Overlays, menus & feedback"
+
+#: src/routes/home/-component.tsx
+msgid "图标集与尺寸着色的统一载体"
+msgstr "Unified icon container for sizing and color"
+
+#: src/routes/home/-component.tsx
+msgid "回到页面或容器顶部"
+msgstr "Scroll back to top of page or container"
+
+#: src/routes/home/-component.tsx
+msgid "多行文本输入与自适应高度"
+msgstr "Multiline text input with auto-resizing"
+
+#: src/routes/home/-component.tsx
+msgid "步进按钮与数值范围控制"
+msgstr "Step buttons and numeric range control"
+
+#: src/routes/home/-component.tsx
+msgid "输入联想与候选过滤"
+msgstr "Typeahead suggestions and option filtering"
+
+#: src/routes/home/-component.tsx
+msgid "连续或步进数值滑动调节"
+msgstr "Continuous or stepped range slider"
+
+#: src/routes/home/-component.tsx
+msgid "互斥单选与分组联动"
+msgstr "Mutually exclusive selection and groups"
+
+#: src/routes/home/-component.tsx
+msgid "多项勾选与全选状态"
+msgstr "Multi-selection and indeterminate state"
+
+#: src/routes/home/-component.tsx
+msgid "手风琴与可折叠内容面板"
+msgstr "Accordion and collapsible content panels"
+
+#: src/routes/home/-component.tsx
+msgid "点击即改的行内编辑文本"
+msgstr "Click-to-edit inline text"
+
+#: src/routes/home/-component.tsx
+msgid "无数据时的占位与引导"
+msgstr "Empty state placeholder and guidance"
+
+#: src/routes/home/-component.tsx
+msgid "按字符类别分组排版展示"
+msgstr "Grouped typography by character type"
+
+#: src/routes/home/-component.tsx
+msgid "保留首尾的中间文本省略"
+msgstr "Middle truncation preserving start and end"
+
+#: src/routes/home/-component.tsx
+msgid "路径描边动画效果"
+msgstr "Animated SVG stroke drawing"
+
+#: src/routes/home/-component.tsx
+msgid "图片、首字母与回退头像"
+msgstr "Image, initials, and fallback avatar"
+
+#: src/routes/home/-component.tsx
+msgid "角标数字、状态点与计数"
+msgstr "Status dots, counts, and corner badges"
+
+#: src/routes/home/-component.tsx
+msgid "点击或悬停触发的富内容浮层"
+msgstr "Rich overlay triggered by click or hover"
+
+#: src/routes/home/-component.tsx
+msgid "触发式下拉操作菜单"
+msgstr "Triggered dropdown action menu"
+
+#: src/routes/home/-component.tsx
+msgid "右键触发的上下文菜单"
+msgstr "Right-click context menu"
+
+#: src/routes/home/-component.tsx
+msgid "校验失败或提示时的抖动反馈"
+msgstr "Shake feedback for validation or alerts"
+
+#: src/routes/home/-component.tsx
+msgid "线性任务完成度指示"
+msgstr "Linear task completion indicator"
+
+#: src/routes/home/-component.tsx
+msgid "全部组件"
+msgstr "All components"
+
+#: src/routes/home/-component.tsx
+msgid "精选组件"
+msgstr "Featured components"
+
+#: src/routes/home/-component.tsx
+msgid "收起"
+msgstr "Collapse"
+
+#: src/routes/home/-component.tsx
+msgid "查看全部 34 个组件"
+msgstr "View all 34 components"

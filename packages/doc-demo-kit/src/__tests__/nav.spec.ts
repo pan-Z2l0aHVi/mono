@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vite-plus/test'
 
-import { findComponentRoute, isNavActive, NAV_SECTIONS, routeExampleDocs } from '../nav'
+import {
+  COMPONENT_SUBDOC_CATALOG,
+  findComponentRoute,
+  findComponentSubdoc,
+  isComponentGroupActive,
+  isNavActive,
+  NAV_SECTIONS,
+  resolveLegacyComponentRedirect,
+  routeExampleDocs
+} from '../nav'
 
 const COMPONENT_PATHS = [
   '/components/button',
@@ -63,32 +72,46 @@ describe('导航数据', () => {
     }
   })
 
-  it('routeExampleDocs 解析单/多文档路由并兼容尾斜杠', () => {
-    expect(routeExampleDocs('/components/button')).toEqual(['button', 'button-group'])
-    expect(routeExampleDocs('/components/button/')).toEqual(['button', 'button-group'])
-    expect(routeExampleDocs('/components/dropdown')).toEqual([
-      'dropdown',
-      'dropdown-item',
-      'dropdown-divider',
-      'dropdown-header'
-    ])
+  it('routeExampleDocs 父路由仅预载主文档，子路由校验合法归属后仅预载子文档，非法组合返回空', () => {
+    expect(routeExampleDocs('/components/button')).toEqual(['button'])
+    expect(routeExampleDocs('/components/button/')).toEqual(['button'])
+    expect(routeExampleDocs('/components/button/button-group')).toEqual(['button-group'])
+    expect(routeExampleDocs('/components/button/button-group/')).toEqual(['button-group'])
+    expect(routeExampleDocs('/components/dropdown')).toEqual(['dropdown'])
+    expect(routeExampleDocs('/components/dropdown/dropdown-item')).toEqual(['dropdown-item'])
+    expect(routeExampleDocs('/components/context-menu/dropdown-item')).toEqual(['dropdown-item'])
+    expect(routeExampleDocs('/components/select/option')).toEqual(['option'])
+    expect(routeExampleDocs('/components/autocomplete/option')).toEqual(['option'])
+    expect(routeExampleDocs('/components/button/option')).toEqual([])
+    expect(routeExampleDocs('/components/option')).toEqual([])
     expect(routeExampleDocs('/components/input')).toEqual(['input'])
     expect(routeExampleDocs('/home')).toEqual([])
     expect(routeExampleDocs('/changelog')).toEqual([])
   })
 
-  it('findComponentRoute 按 slug 返回组件页标题与文档列表，未知 slug 返回 undefined', () => {
+  it('findComponentRoute 与 findComponentSubdoc 精确校验父/子路由，resolveLegacyComponentRedirect 返回 8 个旧子 URL 规范路径', () => {
     expect(findComponentRoute('button')).toEqual({
       slug: 'button',
       path: '/components/button',
       title: 'Button',
-      docs: ['button', 'button-group']
+      docs: ['button'],
+      subdocs: [
+        {
+          slug: 'button-group',
+          parentSlug: 'button',
+          path: '/components/button/button-group',
+          title: 'ButtonGroup',
+          zhName: '按钮组',
+          doc: 'button-group'
+        }
+      ]
     })
     expect(findComponentRoute('input')).toEqual({
       slug: 'input',
       path: '/components/input',
       title: 'Input',
-      docs: ['input']
+      docs: ['input'],
+      subdocs: []
     })
     expect(findComponentRoute('/components/button')).toEqual(findComponentRoute('button'))
     expect(findComponentRoute('/components/button/')).toEqual(findComponentRoute('button'))
@@ -97,6 +120,21 @@ describe('导航数据', () => {
     expect(findComponentRoute('/home')).toBeUndefined()
     expect(findComponentRoute('')).toBeUndefined()
     expect(findComponentRoute('non-existent')).toBeUndefined()
+
+    expect(findComponentSubdoc('select', 'option')?.title).toBe('Option')
+    expect(findComponentSubdoc('/components/autocomplete/option')?.parentSlug).toBe('autocomplete')
+    expect(findComponentSubdoc('button', 'option')).toBeUndefined()
+    expect(findComponentSubdoc('button', 'button')).toBeUndefined()
+
+    expect(COMPONENT_SUBDOC_CATALOG).toHaveLength(8)
+    expect(resolveLegacyComponentRedirect('option')).toBe('/components/select/option')
+    expect(resolveLegacyComponentRedirect('/components/button-group')).toBe('/components/button/button-group')
+    expect(resolveLegacyComponentRedirect('/components/dropdown-header/')).toBe('/components/dropdown/dropdown-header')
+    expect(resolveLegacyComponentRedirect('button')).toBeUndefined()
+
+    expect(isComponentGroupActive('/components/button', '/components/button')).toBe(true)
+    expect(isComponentGroupActive('/components/button/button-group', '/components/button')).toBe(true)
+    expect(isComponentGroupActive('/components/buttons', '/components/button')).toBe(false)
   })
 })
 

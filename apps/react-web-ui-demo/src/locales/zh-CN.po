@@ -105,17 +105,9 @@ msgstr "浅色模式"
 msgid "深色模式"
 msgstr "深色模式"
 
-#: src/routes/home/-component.tsx
-msgid "基础控件"
-msgstr "基础控件"
-
 #: src/components/quick-link-card/index.tsx
 msgid "查看演示 →"
 msgstr "查看演示 →"
-
-#: src/routes/home/-component.tsx
-msgid "交互与浮层"
-msgstr "交互与浮层"
 
 #: src/routes/home/-component.tsx
 msgid "丝滑动效"
@@ -150,10 +142,6 @@ msgid "键盘友好"
 msgstr "键盘友好"
 
 #: src/routes/home/-component.tsx
-msgid "点击、输入、选择、切换"
-msgstr "点击、输入、选择、切换"
-
-#: src/routes/home/-component.tsx
 msgid "变体、尺寸、图标、加载状态"
 msgstr "变体、尺寸、图标、加载状态"
 
@@ -168,10 +156,6 @@ msgstr "开关状态、拖拽切换"
 #: src/routes/home/-component.tsx
 msgid "分段选择、拖拽切换"
 msgstr "分段选择、拖拽切换"
-
-#: src/routes/home/-component.tsx
-msgid "对话框、抽屉、浮层"
-msgstr "对话框、抽屉、浮层"
 
 #: src/routes/home/-component.tsx
 msgid "弹窗、确认、信息展示"
@@ -194,14 +178,6 @@ msgid "多图预览、滑动切换、手势缩放"
 msgstr "多图预览、滑动切换、手势缩放"
 
 #: src/routes/home/-component.tsx
-msgid "应用基础"
-msgstr "应用基础"
-
-#: src/routes/home/-component.tsx
-msgid "页面骨架、外观偏好"
-msgstr "页面骨架、外观偏好"
-
-#: src/routes/home/-component.tsx
 msgid "深浅外观、动效偏好"
 msgstr "深浅外观、动效偏好"
 
@@ -218,22 +194,27 @@ msgid "响应式设计"
 msgstr "响应式设计"
 
 #: src/components/root/index.tsx
+#: src/routes/home/-component.tsx
 msgid "通用"
 msgstr "通用"
 
 #: src/components/root/index.tsx
+#: src/routes/home/-component.tsx
 msgid "布局"
 msgstr "布局"
 
 #: src/components/root/index.tsx
+#: src/routes/home/-component.tsx
 msgid "表单"
 msgstr "表单"
 
 #: src/components/root/index.tsx
+#: src/routes/home/-component.tsx
 msgid "展示"
 msgstr "展示"
 
 #: src/components/root/index.tsx
+#: src/routes/home/-component.tsx
 msgid "反馈"
 msgstr "反馈"
 
@@ -251,14 +232,6 @@ msgstr "更新日志"
 #: src/components/codeblock/index.tsx
 msgid "示例代码框架"
 msgstr "示例代码框架"
-
-#: src/routes/home/-component.tsx
-msgid "命令式"
-msgstr "命令式"
-
-#: src/routes/home/-component.tsx
-msgid "函数调用触发"
-msgstr "函数调用触发"
 
 #: src/components/root/index.tsx
 #: src/components/root/index.tsx
@@ -344,3 +317,133 @@ msgstr "Page Not Found — Web UI Demo"
 #: src/components/root/index.tsx
 msgid "页面未找到 — Web UI Demo"
 msgstr "页面未找到 — Web UI Demo"
+
+#. 0: item.label
+#: src/components/root/index.tsx
+msgid "收起 {0} 子菜单"
+msgstr "收起 {0} 子菜单"
+
+#. 0: item.label
+#: src/components/root/index.tsx
+msgid "展开 {0} 子菜单"
+msgstr "展开 {0} 子菜单"
+
+#: src/routes/home/-component.tsx
+msgid "基础交互与图标"
+msgstr "基础交互与图标"
+
+#: src/routes/home/-component.tsx
+msgid "页面骨架与主题"
+msgstr "页面骨架与主题"
+
+#: src/routes/home/-component.tsx
+msgid "输入、选择与开关"
+msgstr "输入、选择与开关"
+
+#: src/routes/home/-component.tsx
+msgid "信息呈现与排版"
+msgstr "信息呈现与排版"
+
+#: src/routes/home/-component.tsx
+msgid "浮层、菜单与状态"
+msgstr "浮层、菜单与状态"
+
+#: src/routes/home/-component.tsx
+msgid "图标集与尺寸着色的统一载体"
+msgstr "图标集与尺寸着色的统一载体"
+
+#: src/routes/home/-component.tsx
+msgid "回到页面或容器顶部"
+msgstr "回到页面或容器顶部"
+
+#: src/routes/home/-component.tsx
+msgid "多行文本输入与自适应高度"
+msgstr "多行文本输入与自适应高度"
+
+#: src/routes/home/-component.tsx
+msgid "步进按钮与数值范围控制"
+msgstr "步进按钮与数值范围控制"
+
+#: src/routes/home/-component.tsx
+msgid "输入联想与候选过滤"
+msgstr "输入联想与候选过滤"
+
+#: src/routes/home/-component.tsx
+msgid "连续或步进数值滑动调节"
+msgstr "连续或步进数值滑动调节"
+
+#: src/routes/home/-component.tsx
+msgid "互斥单选与分组联动"
+msgstr "互斥单选与分组联动"
+
+#: src/routes/home/-component.tsx
+msgid "多项勾选与全选状态"
+msgstr "多项勾选与全选状态"
+
+#: src/routes/home/-component.tsx
+msgid "手风琴与可折叠内容面板"
+msgstr "手风琴与可折叠内容面板"
+
+#: src/routes/home/-component.tsx
+msgid "点击即改的行内编辑文本"
+msgstr "点击即改的行内编辑文本"
+
+#: src/routes/home/-component.tsx
+msgid "无数据时的占位与引导"
+msgstr "无数据时的占位与引导"
+
+#: src/routes/home/-component.tsx
+msgid "按字符类别分组排版展示"
+msgstr "按字符类别分组排版展示"
+
+#: src/routes/home/-component.tsx
+msgid "保留首尾的中间文本省略"
+msgstr "保留首尾的中间文本省略"
+
+#: src/routes/home/-component.tsx
+msgid "路径描边动画效果"
+msgstr "路径描边动画效果"
+
+#: src/routes/home/-component.tsx
+msgid "图片、首字母与回退头像"
+msgstr "图片、首字母与回退头像"
+
+#: src/routes/home/-component.tsx
+msgid "角标数字、状态点与计数"
+msgstr "角标数字、状态点与计数"
+
+#: src/routes/home/-component.tsx
+msgid "点击或悬停触发的富内容浮层"
+msgstr "点击或悬停触发的富内容浮层"
+
+#: src/routes/home/-component.tsx
+msgid "触发式下拉操作菜单"
+msgstr "触发式下拉操作菜单"
+
+#: src/routes/home/-component.tsx
+msgid "右键触发的上下文菜单"
+msgstr "右键触发的上下文菜单"
+
+#: src/routes/home/-component.tsx
+msgid "校验失败或提示时的抖动反馈"
+msgstr "校验失败或提示时的抖动反馈"
+
+#: src/routes/home/-component.tsx
+msgid "线性任务完成度指示"
+msgstr "线性任务完成度指示"
+
+#: src/routes/home/-component.tsx
+msgid "全部组件"
+msgstr "全部组件"
+
+#: src/routes/home/-component.tsx
+msgid "精选组件"
+msgstr "精选组件"
+
+#: src/routes/home/-component.tsx
+msgid "收起"
+msgstr "收起"
+
+#: src/routes/home/-component.tsx
+msgid "查看全部 34 个组件"
+msgstr "查看全部 34 个组件"

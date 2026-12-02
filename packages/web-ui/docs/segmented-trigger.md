@@ -19,7 +19,7 @@ export default function Demo() {
   const [view, setView] = useState('day')
 
   return (
-    <web-ui-segmented value={view} onInput={event => setView(event.currentTarget.value)}>
+    <web-ui-segmented value={view} aria-label="Time granularity" onInput={event => setView(event.currentTarget.value)}>
       <web-ui-segmented-trigger value="day">Day</web-ui-segmented-trigger>
       <web-ui-segmented-trigger value="week">Week</web-ui-segmented-trigger>
       <web-ui-segmented-trigger value="month">Month</web-ui-segmented-trigger>
@@ -30,7 +30,7 @@ export default function Demo() {
 
 ```vue
 <template>
-  <web-ui-segmented :value="view" @input="view = $event.currentTarget.value">
+  <web-ui-segmented :value="view" aria-label="Time granularity" @input="view = $event.currentTarget.value">
     <web-ui-segmented-trigger value="day">Day</web-ui-segmented-trigger>
     <web-ui-segmented-trigger value="week">Week</web-ui-segmented-trigger>
     <web-ui-segmented-trigger value="month">Month</web-ui-segmented-trigger>
@@ -55,7 +55,7 @@ export default function Demo() {
   const [view, setView] = useState('list')
 
   return (
-    <web-ui-segmented value={view} onInput={event => setView(event.currentTarget.value)}>
+    <web-ui-segmented value={view} aria-label="Time granularity" onInput={event => setView(event.currentTarget.value)}>
       <web-ui-segmented-trigger value="list">List</web-ui-segmented-trigger>
       <web-ui-segmented-trigger value="grid" disabled>
         Grid
@@ -67,7 +67,7 @@ export default function Demo() {
 
 ```vue
 <template>
-  <web-ui-segmented :value="view" @input="view = $event.currentTarget.value">
+  <web-ui-segmented :value="view" aria-label="Time granularity" @input="view = $event.currentTarget.value">
     <web-ui-segmented-trigger value="list">List</web-ui-segmented-trigger>
     <web-ui-segmented-trigger value="grid" disabled>Grid</web-ui-segmented-trigger>
   </web-ui-segmented>
