@@ -5,7 +5,7 @@
 }
 
 /* 组件对外表现为同级 span：行内级盒子，排版与颜色全部继承外部上下文。
-   :host 只设 display（ADR-0005），其余样式在 shadow root 内。 */
+   :host 只设 display（ADR-0003），其余样式在 shadow root 内。 */
 :host {
   display: inline-block;
 }

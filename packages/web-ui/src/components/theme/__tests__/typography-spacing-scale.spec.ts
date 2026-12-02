@@ -124,7 +124,7 @@ const LINE_HEIGHT_LITERALS = new Set(['1', '0', 'inherit'])
 // 不引用排版族，但都必须含 var()，因此统一被这条规则覆盖：
 //   max(16px, …)                        iOS 粗指针 focus zoom 的平台下限钳制
 //   calc(var(--wui-avatar-size, …) * .4) 按组件尺寸派生，不是排版选择
-//   var(--wui-empty-title-font-size, …) empty 尺寸档驱动，另一根轴，见 ADR-0006 §6.4
+//   var(--wui-empty-title-font-size, …) empty 尺寸档驱动，另一根轴，见 ADR-0004 §6.4
 //   var(--wui-tooltip-font-size, …)     tooltip 自有公开 token，自身即角色定义
 const FONT_SIZE_LITERALS = new Set(['0'])
 

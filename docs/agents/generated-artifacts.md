@@ -31,4 +31,4 @@
 
 ## 新增生成物时
 
-同步更新以下全部位置，缺一处即漂移：本文两张表、对应 `turbo.json` inputs 与产出集合守卫、[`.claude/settings.json`](../../.claude/settings.json) 的 `permissions.deny`、[`.gitattributes`](../../.gitattributes)（巨量 demo 目录另同步根 [`.ignore`](../../.ignore)）、`REVIEW_EXCLUDE_PATHSPECS` 与 `codex-review.test.mjs` 覆盖表，以及 [ADR-0021](../adr/0021-codex-review-gate.md) 相关口径。
+同步更新以下全部位置，缺一处即漂移：本文两张表、对应 `turbo.json` inputs 与产出集合守卫、[`.claude/settings.json`](../../.claude/settings.json) 的 `permissions.deny`、[`.gitattributes`](../../.gitattributes)（巨量 demo 目录另同步根 [`.ignore`](../../.ignore)）、`REVIEW_EXCLUDE_PATHSPECS` 与 `codex-review.test.mjs` 覆盖表，以及 [ADR-0011](../adr/0011-codex-review-gate.md) 相关口径。

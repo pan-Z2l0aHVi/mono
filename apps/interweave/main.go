@@ -257,7 +257,7 @@ func run() error {
 	)
 	safeWallpaperFetcher := remote.NewSSRFSafeFetcher(20 * time.Second)
 
-	// 内嵌本机 MCP 服务（ADR-0027）：不注册 Wails Service，仅通过窄适配器暴露设置与受控 OS 能力。
+	// 内嵌本机 MCP 服务（ADR-0009）：不注册 Wails Service，仅通过窄适配器暴露设置与受控 OS 能力。
 	mcpSettingsBridge := mcpSettingsAdapter{service: settingsService}
 	mcpServer, mcpErr := interweaveMCP.NewServer(interweaveMCP.Options{
 		Version:        version,
@@ -481,7 +481,7 @@ func run() error {
 		}
 	})
 
-	// 资源库后台管线不注册为 Wails Service（ADR-0008 §2 的暴露面 allowlist）：
+	// 资源库后台管线不注册为 Wails Service（ADR-0007 §2 的暴露面 allowlist）：
 	// 事件出口按当前窗口解析，轻量模式重建后无需重新装配；由 OnShutdown + defer rt.Close() 双兜底排空。
 	rt.SetAvailabilityEmitter(func(change coreLibrary.AvailabilityChange) {
 		emitToCurrentWindow(

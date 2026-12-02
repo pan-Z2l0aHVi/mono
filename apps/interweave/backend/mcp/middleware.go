@@ -54,7 +54,7 @@ type middlewareConfig struct {
 	logf         func(format string, args ...any)
 }
 
-// buildHTTPHandler 按 ADR-0027 §3 固定顺序构建纵深安全与限流中间件链：
+// buildHTTPHandler 按 ADR-0009 §3 固定顺序构建纵深安全与限流中间件链：
 // Panic Recovery → 路由与方法门控 → 浏览器/DNS Rebinding/媒体类型防护 → 并发信号量 → MaxBytesReader → activeHandlers。
 func buildHTTPHandler(inner http.Handler, cfg middlewareConfig) http.Handler {
 	expectedPortStr := strconv.Itoa(cfg.expectedPort)

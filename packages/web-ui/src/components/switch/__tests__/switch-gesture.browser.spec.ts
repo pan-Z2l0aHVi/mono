@@ -11,7 +11,7 @@ afterEach(() => document.body.replaceChildren())
 /**
  * 拖拽手势契约：手势的**结果**（checked 状态与 input / change 派发）是公开可观察面。
  * 内部态 class（is-dragging / is-open / is-pressed）、光标与 touch-action 属实现细节，
- * 按 ADR-0005 §5 不在契约 spec 断言；指针交互的视觉反馈归真机验收。
+ * 按 ADR-0003 §5 不在契约 spec 断言；指针交互的视觉反馈归真机验收。
  */
 const createSwitch = (): WebUiSwitch => mountElement<WebUiSwitch>('web-ui-switch')
 

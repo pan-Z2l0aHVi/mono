@@ -8,4 +8,4 @@ workflow 的触发面、权限、job 拓扑与矩阵直接以 `.github/workflows
 - **发布流禁用未签名 Remote Cache**：`wails-release.yml`、`npm-publish.yml` 与 `deploy-pages.yml` 不得接入共享 Vercel Remote Cache，始终从源码干净构建。
 - **Pages 深层链接契约**：Pages demo 的 History 路由深层链接依赖 404 回退，应用须在建路由器前恢复 `redirect`。
 - **npm Trusted Publishing 路径绑定**：[`npm-publish.yml`](../../.github/workflows/npm-publish.yml) 与 npm 侧 Trusted Publishing 绑定了 workflow 文件路径，重命名须同步更新 npm 侧注册。
-- **PR 元数据重跑成本**：编辑 PR 标题或元数据会触发完整 CI 重跑；修改 PR 标题或合并/发布操作须遵守 [`workflow.md`](./workflow.md#授权边界与-pr-自动跟进)。Codex 审查判据见 [`review.md`](./review.md)、[ADR-0021](../adr/0021-codex-review-gate.md) 与 [`.github/codex/README.md`](../../.github/codex/README.md)。
+- **PR 元数据重跑成本**：编辑 PR 标题或元数据会触发完整 CI 重跑；修改 PR 标题或合并/发布操作须遵守 [`workflow.md`](./workflow.md#授权边界与-pr-自动跟进)。Codex 审查判据见 [`review.md`](./review.md)、[ADR-0011](../adr/0011-codex-review-gate.md) 与 [`.github/codex/README.md`](../../.github/codex/README.md)。

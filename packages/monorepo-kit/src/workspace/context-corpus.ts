@@ -24,8 +24,8 @@ import { defineWorkspace, type WorkspaceApi } from './workspace'
 const { andThen, err, ok } = rust
 
 // 指令文档语料的结构不变量。判据都在这里，语料根、workspace 目录、skill 出处、软链对应表与
-// commit scope 来源是消费仓库的事实，经 options 传入；组合点见 `ADR-0013 / ADR-0026`
-// 「语料门禁」，取舍见 ADR-0013。
+// commit scope 来源是消费仓库的事实，经 options 传入；组合点见 `ADR-0012`
+// 「语料门禁」，取舍见 ADR-0012。
 export interface SkillsSurface {
   /** 上游件的锁定清单，JSON 里 `skills` 对象的键 */
   readonly lockFile: string
@@ -146,7 +146,7 @@ export const defineContextCorpus = (options: ContextCorpusOptions): Chain =>
             if (!exists(options.entry)) addError(`missing required context file: ${options.entry}`)
 
             // 入口的章节标题与叙述措辞不再是契约。入口断言只保留必经链接；
-            // 具体边界见 ADR-0026。
+            // 具体边界见 ADR-0012。
             // 结构不变量锚点（<!-- invariant:... -->）是惰性注释，保留供人工检索，没有机器校验。
             if (exists(options.entry)) {
               const entry = read(options.entry)
@@ -396,7 +396,7 @@ export const defineContextCorpus = (options: ContextCorpusOptions): Chain =>
                 }).map(entry => path.join(root, entry.path))
               )
             ]
-            // 语料门禁只检查可客观判定的漂移属性（ADR-0013）：路由完整性、外部状态快照、授权指针与非权威标记。
+            // 语料门禁只检查可客观判定的漂移属性（ADR-0012）：路由完整性、外部状态快照、授权指针与非权威标记。
             // 文风与 concern 归属不在此列，交给 review。
             const corpus = [...new Set(markdownFiles.map(relativePosix))]
               .sort()
@@ -645,7 +645,7 @@ interface CorpusEntry {
 }
 
 // 只收已观测到的漂移短语。泛化的「当前」「目前」会把合法的过程描述一起判红，
-// 而文风 lint 不在门禁职责内（ADR-0013）。
+// 而文风 lint 不在门禁职责内（ADR-0012）。
 const VOLATILE_PHRASES: readonly { pattern: RegExp; label: string }[] = Object.freeze([
   { pattern: /当前规则集/, label: '当前规则集' },
   { pattern: /当前\s*GitHub\s*ruleset/, label: '当前 GitHub ruleset' },

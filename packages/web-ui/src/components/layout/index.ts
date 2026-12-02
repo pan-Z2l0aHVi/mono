@@ -113,7 +113,7 @@ export class WebUiLayout extends LitElement {
   @property({ type: Boolean, attribute: 'mobile-header-full-width', reflect: true })
   mobileHeaderFullWidth = false
 
-  /** 内置无障碍名的成组覆盖；未提供的 key 回退内置英文文案（见 ADR-0016）。 */
+  /** 内置无障碍名的成组覆盖；未提供的 key 回退内置英文文案（见 ADR-0003）。 */
   @property({ attribute: false }) ariaLabels?: LayoutAriaLabels
 
   /** 由调用方控制是否使用移动端布局。 */

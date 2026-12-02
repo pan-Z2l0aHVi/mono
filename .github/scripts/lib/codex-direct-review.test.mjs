@@ -98,7 +98,7 @@ const jsonResponse = (payload, status = 200) => ({
     ['apps/react-web-ui-demo/src/pages/Home.tsx', { rank: 3, tier: 'medium', category: 'demo-source' }],
     ['apps/vue-web-ui-demo/src/App.vue', { rank: 3, tier: 'medium', category: 'demo-source' }],
     ['packages/web-ui/src/button.test.ts', { rank: 4, tier: 'medium', category: 'test' }],
-    ['docs/adr/0021-codex-review-gate.md', { rank: 4, tier: 'medium', category: 'policy-or-adr' }],
+    ['docs/adr/0011-codex-review-gate.md', { rank: 4, tier: 'medium', category: 'policy-or-adr' }],
     ['.changeset/note.md', { rank: 5, tier: 'low', category: 'other' }],
     ['packages/web-ui/src/button.css', { rank: 5, tier: 'low', category: 'other' }]
   ]

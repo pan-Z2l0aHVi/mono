@@ -52,9 +52,9 @@ export class WebUiInputNumber extends FormAssociated(LitElement) {
   private _variant: FieldVariant = 'glass'
   @property({ type: String, attribute: 'aria-label' }) override ariaLabel: string | null = null
   @property({ type: String, attribute: 'aria-labelledby' }) ariaLabelledby: string | undefined
-  /** 减少按钮的无障碍名称；未设置时回退内置英文文案（见 ADR-0016）。 */
+  /** 减少按钮的无障碍名称；未设置时回退内置英文文案（见 ADR-0003）。 */
   @property({ type: String, attribute: 'aria-decrease-label' }) ariaDecreaseLabel = ''
-  /** 增加按钮的无障碍名称；未设置时回退内置英文文案（见 ADR-0016）。 */
+  /** 增加按钮的无障碍名称；未设置时回退内置英文文案（见 ADR-0003）。 */
   @property({ type: String, attribute: 'aria-increase-label' }) ariaIncreaseLabel = ''
   @property({ type: Number })
   get precision(): number {

@@ -13,7 +13,7 @@ afterEach(() => document.body.replaceChildren())
  * 指针拖拽契约：以公开 `value` 与 `input` / `change` 派发观察手势结果。
  * 内部态 class（is-pressed / is-dragging / is-open）、`cursor`、`touch-action` 与
  * thumb 的玻璃质感（backdrop-filter / 背景色 / box-shadow / `::before` 光环）属实现与
- * 视觉细节，按 ADR-0005 §5 不在契约 spec 断言，归真机验收。
+ * 视觉细节，按 ADR-0003 §5 不在契约 spec 断言，归真机验收。
  *
  * **契约级例外**：`.wui-glass` 是导出工具类（`classes/glass.css`，package.json 导出），
  * 它在组件上的**挂与不挂**是导出契约的应用面，可以断言 class 翻转本身；挂上之后

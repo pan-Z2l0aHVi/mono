@@ -21,7 +21,7 @@ const workspaceDocs = readPnpmWorkspaceDirectories(repoRoot).map(directory => ({
   shallow: ['README.md']
 }))
 
-/** 指令面语料与链接方向的仓库事实，取舍见 ADR-0013 与 ADR-0026。 */
+/** 指令面语料与链接方向的仓库事实，取舍见 ADR-0012。 */
 export const noMutualLinks = defineNoMutualLinks({
   roots: [
     'AGENTS.md',

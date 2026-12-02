@@ -445,7 +445,7 @@ describe('MapPage 浏览器冒烟测试', () => {
     await new Promise(resolve => setTimeout(resolve, 260))
     expect(getGlobalMapMock.mock.calls.length).toBe(initialGlobalCalls)
 
-    // 2) 打开 tag-go 抽屉，模拟已加载 60 条资源后收到非 gui 变更 -> 应按 limit=60 重拉（ADR-0027 §4）
+    // 2) 打开 tag-go 抽屉，模拟已加载 60 条资源后收到非 gui 变更 -> 应按 limit=60 重拉（ADR-0010 §4）
     const baseLocal = makeLocalMap('tag-go')
     const baseRes = baseLocal.resources[0]!
     const sixtyResources = Array.from({ length: 60 }, (_, idx) => ({
@@ -487,7 +487,7 @@ describe('MapPage 浏览器冒烟测试', () => {
     expect(getGlobalMapMock.mock.calls.length).toBe(initialGlobalCalls + 1)
     expect(getLocalMapPageMock).toHaveBeenCalledWith('tag-go', 60, 0)
 
-    // 3) 刷新后 tag-go 节点消失且抽屉仍打开 -> 跳过 getLocalMapPage，抽屉切为空态，不销毁抽屉壳体（ADR-0027 §1）
+    // 3) 刷新后 tag-go 节点消失且抽屉仍打开 -> 跳过 getLocalMapPage，抽屉切为空态，不销毁抽屉壳体（ADR-0010 §1）
     getLocalMapPageMock.mockClear()
     const baseGlobal = makeGlobalMap()
     const withoutGo = {

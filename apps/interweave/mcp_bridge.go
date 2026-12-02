@@ -78,7 +78,7 @@ func toSettingsPatch(patch interweaveMCP.SettingsPatchInput) settings.SettingsPa
 	return sp
 }
 
-// mcpSettingsAdapter 在保持 ADR-0027 §2 零互导约束的前提下，桥接 settings.Service 与 MCP 设置读写契约。
+// mcpSettingsAdapter 在保持 ADR-0009 §2 零互导约束的前提下，桥接 settings.Service 与 MCP 设置读写契约。
 type mcpSettingsAdapter struct {
 	service mcpSettingsBackend
 }

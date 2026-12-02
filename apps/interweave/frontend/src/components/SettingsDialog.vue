@@ -117,7 +117,7 @@ const TABS = computed((): readonly { value: SettingsTab; label: string }[] => [
   { value: 'library', label: '资源库' }
 ])
 
-/** 始终展示 127.0.0.1 地址，避免客户端把 localhost 解析为 IPv6 ::1 导致连接失败（ADR-0027）。 */
+/** 始终展示 127.0.0.1 地址，避免客户端把 localhost 解析为 IPv6 ::1 导致连接失败（ADR-0009）。 */
 const mcpEndpointUrl = computed(() => {
   if (mcpStatus.value.state !== 'running' || !mcpStatus.value.listenAddr) return ''
   return `http://${mcpStatus.value.listenAddr}/mcp`

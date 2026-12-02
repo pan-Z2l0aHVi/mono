@@ -1,6 +1,6 @@
 # PR Review 纪律与自动跟进
 
-本文件是本仓 PR review 与 CI 自动审查门（`Codex review gate`）的判据权威；运维排查与故障码见 [`.github/codex/README.md`](../../.github/codex/README.md)，权限拆分与安全不变量见 [ADR-0021](../adr/0021-codex-review-gate.md)。授权边界与 PR 自动跟进许可见 [`workflow.md`](./workflow.md#授权边界与-pr-自动跟进)。
+本文件是本仓 PR review 与 CI 自动审查门（`Codex review gate`）的判据权威；运维排查与故障码见 [`.github/codex/README.md`](../../.github/codex/README.md)，权限拆分与安全不变量见 [ADR-0011](../adr/0011-codex-review-gate.md)。授权边界与 PR 自动跟进许可见 [`workflow.md`](./workflow.md#授权边界与-pr-自动跟进)。
 
 ## 自动审查结论的效力
 
@@ -15,7 +15,7 @@ CI 的 `check` 之后运行 `Codex review gate`，按三档输出发现并写回
 
 - **生成物滤除**：自动审查与人工审查在 `git diff` 入口按 [`generated-artifacts.md`](./generated-artifacts.md#审查范围与编辑拦截的分工) 滤除入库生成物；被滤除路径不计入 `coverage.inspected` / `coverage.uncovered`。生成物正确性由 generator 重建、`check-generated` 与消费者类型检查证明，不由审查结论证明。仅改生成物的 PR 得到 `empty_diff: true`，不算「结论即 review」。
 - **增量复审与零增量短路**：复审以前次已审 head 为基线，核查增量与前次发现处置。配置指纹一致、同步 `main` 无合并冲突且滤除生成物后净增量为 0（`zero_incremental_diff`）时，原样继承前次结论（含 `Block` 判定）并依赖 `check` 在新合并树全量复检；基线失效或冲突时重新完整审查。
-- **调查预算按风险分配**：优先审公共契约、失败路径、权限/安全、并发/资源与跨包接口，并核查 `.changeset/*.md` 是否遵守 [`release.md`](./release.md) 的单包隔离、视角不越界（禁止公开包正文混入下游应用/demo 改动）及 Library / App 双轨定级矩阵；证据足以定档即可收口，读不完处如实写入 `coverage.uncovered`。指令或 context 改动另核 [ADR-0026](../adr/0026-lean-agent-context-for-frontier-models.md) 四条判据（不写前沿模型已内化的通用常识、不抄可从代码/配置/workflow 直接推导的事实、唯一权威且有入口路由覆盖、删除内容有落点）。
+- **调查预算按风险分配**：优先审公共契约、失败路径、权限/安全、并发/资源与跨包接口，并核查 `.changeset/*.md` 是否遵守 [`release.md`](./release.md) 的单包隔离、视角不越界（禁止公开包正文混入下游应用/demo 改动）及 Library / App 双轨定级矩阵；证据足以定档即可收口，读不完处如实写入 `coverage.uncovered`。指令或 context 改动另核 [ADR-0012](../adr/0012-agent-context-architecture.md) 四条判据（不写前沿模型已内化的通用常识、不抄可从代码/配置/workflow 直接推导的事实、唯一权威且有入口路由覆盖、删除内容有落点）。
 
 ## 发现分档与 PR 自动跟进闭环
 
@@ -32,4 +32,4 @@ CI 的 `check` 之后运行 `Codex review gate`，按三档输出发现并写回
 
 ## 合并前核对
 
-合并前重读 PR 的 `draft`、base/head、required `check`、前端冒烟结论（前端改动）与 `Codex review gate`（以 check-runs API 在当前 head 绿且早于合并时刻为单一判据；auto-merge 路径上持久评论允许落后一个 head）。经用户授权后以 squash 锁定已审 head 合并，不用 `--admin` 或无条件 `--auto`；涉及 `.github/workflows/ci.yml` 的 codex job、`.github/workflows/codex-review*.yml`、`pr-auto-update-queue.yml` 或 `.github/scripts/` 可信脚本改动时，另核 [ADR-0021](../adr/0021-codex-review-gate.md) 安全不变量。
+合并前重读 PR 的 `draft`、base/head、required `check`、前端冒烟结论（前端改动）与 `Codex review gate`（以 check-runs API 在当前 head 绿且早于合并时刻为单一判据；auto-merge 路径上持久评论允许落后一个 head）。经用户授权后以 squash 锁定已审 head 合并，不用 `--admin` 或无条件 `--auto`；涉及 `.github/workflows/ci.yml` 的 codex job、`.github/workflows/codex-review*.yml`、`pr-auto-update-queue.yml` 或 `.github/scripts/` 可信脚本改动时，另核 [ADR-0011](../adr/0011-codex-review-gate.md) 安全不变量。

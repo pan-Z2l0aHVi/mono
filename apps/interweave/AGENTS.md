@@ -1,6 +1,6 @@
 # interweave
 
-使用或修改任何 Wails API 前，先查阅 [Wails 3 官方文档](https://v3.wails.io/reference/overview/)，不依赖 Wails v2 API 或第三方示例。后端边界与持久化见 [ADR-0008](../../docs/adr/0008-interweave-backend.md)、[ADR-0009](../../docs/adr/0009-interweave-sqlite.md) 与 [ADR-0024](../../docs/adr/0024-interweave-native-menu-and-go-owned-settings.md)。
+使用或修改任何 Wails API 前，先查阅 [Wails 3 官方文档](https://v3.wails.io/reference/overview/)，不依赖 Wails v2 API 或第三方示例。后端边界与持久化见 [ADR-0007](../../docs/adr/0007-interweave-backend.md) 与 [ADR-0008](../../docs/adr/0008-interweave-menu-and-settings.md)。
 
 ## 架构与 Wails 硬边界
 

@@ -128,7 +128,7 @@
      toolbar 推出视口并裁掉图片四边，只能留在 <1 的档位。dialog 是有界卡片，起点须低于
      零越界上限 1/0.9 ≈ 1.111（min(90vw, --wui-dialog-width) 两分支在 400px 视口汇合）；
      1.1 在任意视口都不越界；起点再高（1.2）就会在窄视口短暂越界（约 57ms、卡片不透明度 ≤44.4%，
-     分析见 ADR-0006）。 */
+     分析见 ADR-0004）。 */
   --wui-scale-enter: 0.9;
   --wui-dialog-scale-enter: 1.1;
   --wui-focus-ring-width: 3px;

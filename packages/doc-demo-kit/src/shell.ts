@@ -40,7 +40,7 @@ export interface ShellStateController {
   setSidebarCollapsed: (collapsed: boolean) => void
   setSidebarOpen: (open: boolean) => void
   /**
-   * 断点判定留在 app（ADR-0023）：`useMobile` / `useLayoutMobile` 的结论由这里消费，
+   * 断点判定留在 app（ADR-0004）：`useMobile` / `useLayoutMobile` 的结论由这里消费，
    * 只用于派生 `navCollapsed` 与移动端 drawer 宽度，不落盘。
    */
   setMobile: (mobile: boolean) => void

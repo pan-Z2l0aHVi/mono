@@ -54,7 +54,7 @@ async function openPreview(options: Partial<Parameters<typeof imagePreview>[0]> 
 
 /**
  * 有可访问名的 button 形元素（对齐 dialog/drawer 套件政策）：可访问名必须存在是 AT 契约，
- * 具体文案走内置英文回退（ADR-0016）、可被 `ariaLabels` 覆盖——按名字字面量定位是假红类，
+ * 具体文案走内置英文回退（ADR-0003）、可被 `ariaLabels` 覆盖——按名字字面量定位是假红类，
  * 因此这里只按「button 且有名」收集（本组件的 button 都是 `web-ui-button`，宿主元素直接
  * 挂 aria-label），逐个 button 的定位交给显式设置 `ariaLabels` 的用例按设置值断言。
  */

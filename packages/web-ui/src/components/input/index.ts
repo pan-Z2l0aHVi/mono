@@ -48,7 +48,7 @@ export class WebUiInput extends FormAssociated(LitElement) {
   }
   private _variant: FieldVariant = 'glass'
   @property({ type: String, attribute: 'aria-label' }) override ariaLabel: string | null = null
-  /** 清除按钮的无障碍名称；未设置时回退内置英文文案（见 ADR-0016）。 */
+  /** 清除按钮的无障碍名称；未设置时回退内置英文文案（见 ADR-0003）。 */
   @property({ type: String, attribute: 'aria-clear-label' }) ariaClearLabel = ''
 
   @state() private _value = ''

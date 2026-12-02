@@ -1,5 +1,5 @@
 // Shared GitHub Actions runtime I/O and CLI dispatcher for `.github/scripts/*.mjs`.
-// Pure Node ESM with zero external dependencies (ADR-0014 / ADR-0021).
+// Pure Node ESM with zero external dependencies (ADR-0005 / ADR-0011).
 import fs from 'node:fs'
 import os from 'node:os'
 

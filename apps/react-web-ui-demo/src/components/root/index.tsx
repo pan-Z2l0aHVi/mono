@@ -45,7 +45,7 @@ const EN_LABEL = 'English'
 /**
  * shell 状态（主题 / 动效 / 侧栏 collapsed / open / 宽度的持久化、校验、layout 事件过滤与
  * mobile 派生）由 kit 的 `createShellState` 拥有；这里只把快照接进 React 与 `useMobile`
- * 的断点判定（判定留在 app，ADR-0023）。layout effect 在首帧绘制前同步写回 mobile，
+ * 的断点判定（判定留在 app，ADR-0004）。layout effect 在首帧绘制前同步写回 mobile，
  * 移动端首帧的 drawer 宽度与展开态就是对的。
  */
 function useShellState() {

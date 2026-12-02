@@ -57,7 +57,7 @@ async function updateLocale(event: WebUiEvent<WebUiSelect, 'change'>) {
 /*
  * shell 状态（主题 / 动效 / 侧栏 collapsed / open / 宽度的持久化、校验、layout 事件过滤与
  * mobile 派生）由 kit 的 `createShellState` 拥有；这里只把快照接进 Vue 响应式与 `useMobile`
- * 的断点判定（判定留在 app，ADR-0023）。snapshot 只在提交时整体换引用，shallowRef 按引用
+ * 的断点判定（判定留在 app，ADR-0004）。snapshot 只在提交时整体换引用，shallowRef 按引用
  * 比较恰好匹配这个约定。
  */
 const shell = createShellState()

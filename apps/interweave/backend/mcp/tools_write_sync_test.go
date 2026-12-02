@@ -415,7 +415,7 @@ func TestADR0008_ZeroWailsImportsInMCPAndCore(t *testing.T) {
 			for _, imp := range parsed.Imports {
 				val := strings.Trim(imp.Path.Value, `"`)
 				if strings.Contains(val, "github.com/wailsapp/wails") {
-					t.Errorf("ADR-0008 violation: %s imports %q", fullPath, val)
+					t.Errorf("ADR-0007 violation: %s imports %q", fullPath, val)
 				}
 			}
 		}
