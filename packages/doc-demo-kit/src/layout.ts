@@ -17,8 +17,8 @@ export const DOC_HEADING_SCROLL_MARGIN = 72
 /**
  * 标题左侧 permalink 图标的级别：h1–h6 都有，非标题节点返回 null。
  *
- * 图标本身来自 `@greypan/web-ui/icons` 的生成资产（coolicons:heading-1-bulk … 6-bulk），
- * 这里只集中「哪一级配哪一枚」的规则，避免三端各写一份判断。
+ * 图标本身来自 `@greypan/web-ui/icons` 的生成资产（coolicons:heading-1-bulk … 6-bulk）；
+ * 这里只集中 label→level 判定，具体图标与级别的对应关系仍由各宿主维护。
  */
 export function headingMarkLevel(label: string): 1 | 2 | 3 | 4 | 5 | 6 | null {
   const level = Number(label.slice(1))
