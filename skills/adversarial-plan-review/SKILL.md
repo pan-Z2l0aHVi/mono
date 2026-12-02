@@ -1,6 +1,7 @@
 ---
 name: adversarial-plan-review
-description: 对抗性方案盲审与收敛打磨。用于起草高风险技术/产品方案或审查已有草案时，调度上下文隔离的独立子代理多轮红队评审并收敛至终版。
+description: 仅在用户显式调用时执行：对抗性方案盲审与收敛打磨。调度上下文隔离的独立子代理多轮红队评审高风险技术/产品方案草案并收敛至终版。
+disable-model-invocation: true
 ---
 
 # 对抗性方案审核与打磨
