@@ -1,7 +1,3 @@
----
-title: Tracker
----
-
 # Tracker
 
 `defineTracker` builds a composable telemetry outbox backed by `localStorage` persistence and `beaconTransport`. Start with the core tracker, then attach only the plugins you need for batching, offline recovery, exit flushing, and page error reporting.

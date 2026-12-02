@@ -1,7 +1,3 @@
----
-title: 事件简写
----
-
 # 事件简写
 
 `on` 与 `off` 是面向 `Window` 和 `Document` 的强类型 `addEventListener` / `removeEventListener` 封装，自动根据 `WindowEventMap` 与 `DocumentEventMap` 推导事件参数类型。

@@ -1,6 +1,26 @@
+<script setup lang="ts">
+import { useRouter } from 'vue-router'
+
+import { useOpenSearch } from '@/state/search'
+
+const router = useRouter()
+const openSearch = useOpenSearch()
+
+function goHome() {
+  void router.push('/home')
+}
+</script>
+
 <template>
-  <div class="text-center">
-    <h1>404 Not Found</h1>
-    <p>你要找的页面不存在</p>
+  <div class="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-4 py-16 text-center">
+    <p class="mb-2 font-mono text-6xl font-bold tracking-tight text-(--wui-color-accent)/80 sm:text-7xl">404</p>
+    <h1 class="mb-3 text-2xl font-bold tracking-tight text-(--wui-color-text)">页面未找到</h1>
+    <p class="mb-8 text-sm leading-relaxed text-(--wui-color-text-secondary)">
+      你要找的页面不存在，可能已被移动或链接有误。
+    </p>
+    <div class="flex flex-wrap items-center justify-center gap-3">
+      <web-ui-button variant="primary" @click="goHome">返回总览</web-ui-button>
+      <web-ui-button variant="secondary" @click="openSearch">搜索文档</web-ui-button>
+    </div>
   </div>
 </template>

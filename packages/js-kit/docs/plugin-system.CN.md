@@ -1,7 +1,3 @@
----
-title: 插件系统
----
-
 # 插件系统
 
 `definePlugin` 提供零依赖、带类型推导的插件构建器，是 `@greypan/js-kit` 与 `@greypan/browser-kit` 内部共享的组合底座。本模块同时提供基于它构建的三个常用插件：`defineBatchEmitter`、`defineQueue` 和 `defineAckQueue`。

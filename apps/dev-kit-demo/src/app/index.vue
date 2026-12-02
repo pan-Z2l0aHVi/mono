@@ -30,7 +30,7 @@ import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import Search from '@/components/search/index.vue'
-import { bootDegraded, currentLocale, loadDemoLocale, localePending } from '@/i18n/locale'
+import { bootDegraded, currentDocs, currentLocale, loadDemoLocale, localePending } from '@/i18n/locale'
 import {
   BROWSER_KIT_NAV_SECTION,
   DEPS_RELOAD_NAV_SECTION,
@@ -38,7 +38,9 @@ import {
   UNPLUGIN_WEB_COMPONENTS_NAV_SECTION
 } from '@/nav'
 import { useMobile } from '@/state/mobile'
+import { provideOpenSearch } from '@/state/search'
 
+import { resolveDevKitPageTitle } from './page-title'
 import RouteProgressBar from './route-progress-bar.vue'
 import SidebarNavGroup from './sidebar-nav-group.vue'
 import SidebarNavLink from './sidebar-nav-link.vue'
@@ -91,7 +93,8 @@ function closeSidebar() {
 }
 
 const bannerVisible = ref(true)
-const searchOpen = ref(false)
+const searchOpen = computed(() => snapshot.value.searchOpen)
+provideOpenSearch(() => shell.setSearchOpen(true))
 const controlsRef = ref<HTMLElement | null>(null)
 const shellLayout = ref<WebUiLayout | null>(null)
 
@@ -119,7 +122,7 @@ watch(
   { immediate: true }
 )
 
-useHead({ title: () => route.meta.title ?? 'Dev Kit Demo' })
+useHead({ title: () => resolveDevKitPageTitle(route.path, currentLocale.value, currentDocs.value) })
 const navSidebar = ref<OverlayScrollbarsComponentRef>()
 const [initPageScrollbars] = useOverlayScrollbars({ options: appScrollbarsOptions })
 
@@ -233,7 +236,7 @@ onMounted(async () => {
               </web-ui-select>
               <span v-if="localePending" class="sr-only" role="status">正在加载语言</span>
             </div>
-            <Search v-model:open="searchOpen" :controls="controlsRef" />
+            <Search :open="searchOpen" :controls="controlsRef" @update:open="shell.setSearchOpen" />
           </div>
         </div>
 

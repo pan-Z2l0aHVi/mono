@@ -6,7 +6,7 @@ import {
   definePageErrors,
   defineTracker
 } from '@greypan/browser-kit'
-import { onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 
 interface SentBatch {
   id: number
@@ -60,9 +60,12 @@ async function flushNow() {
   await tracker.flush()
 }
 
+const statusText = computed(() => (paused.value ? '已暂停（离线模拟）' : '运行中'))
+
 function triggerSampleError() {
   // 主动触发一个受控的未处理 Promise 拒绝以演示 definePageErrors 捕获
-  void Promise.reject(new Error('演示触发的未处理异常（已被内存 transport 拦截）'))
+  const message = '演示触发的未处理异常（已被内存 transport 拦截）'
+  void Promise.reject(new Error(message))
 }
 
 function clearLogs() {
@@ -88,7 +91,7 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="flex flex-wrap gap-4 text-xs text-(--wui-color-text-secondary)">
-      <span>当前状态：{{ paused ? '已暂停（离线模拟）' : '运行中' }}</span>
+      <span>当前状态：{{ statusText }}</span>
       <span>待冲刷计数：{{ queuedCount }}</span>
       <span>已拦截批次：{{ sentLog.length }}</span>
     </div>

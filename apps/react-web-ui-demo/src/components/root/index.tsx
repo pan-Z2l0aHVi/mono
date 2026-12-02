@@ -27,11 +27,20 @@ import {
   useOverlayScrollbars,
   type OverlayScrollbarsComponentRef
 } from 'overlayscrollbars-react'
-import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  type CSSProperties,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore
+} from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
 
 import { useLocale } from '@/i18n/locale'
 import { useMobile } from '@/state/mobile'
+import { OpenSearchContext } from '@/state/search'
 
 import { Search } from '../search'
 
@@ -119,7 +128,8 @@ export function Root() {
   const { shell, snapshot, isMobileSidebar } = useShellState()
   const { appearance: themeAppearance, motion: themeMotion } = snapshot
   const [bannerVisible, setBannerVisible] = useState(true)
-  const [searchOpen, setSearchOpen] = useState(false)
+  const searchOpen = snapshot.searchOpen
+  const openSearch = useCallback(() => shell.setSearchOpen(true), [shell])
   const controlsRef = useRef<HTMLDivElement>(null)
   const navSidebarRef = useRef<OverlayScrollbarsComponentRef<'div'> | null>(null)
   const { sidebarWidth, navCollapsed } = snapshot
@@ -178,203 +188,207 @@ export function Root() {
   // 拖拽调宽的受控回写 + 持久化（仅桌面端生效）都由 shell 状态机处理。
   const updateSidebarWidth = (event: CustomEvent<{ width: string }>) => shell.applyLayoutEvent(event)
 
+  const resolvedTitle = routeTitle ?? (locale === 'en' ? 'Page Not Found — Web UI Demo' : '页面未找到 — Web UI Demo')
+
   return (
     <ErrorBoundary FallbackComponent={RootErrorFallback}>
-      <web-ui-theme appearance={themeAppearance} motion={themeMotion}>
-        <div className="min-h-screen bg-(--wui-color-page) text-(--wui-color-text)">
-          {routeTitle ? <title>{routeTitle}</title> : null}
-          <web-ui-layout
-            mobile={isMobileSidebar}
-            className="mobile:[--wui-layout-sidebar-radius:38px]"
-            sidebarCollapsible
-            header-glow
-            sidebarCollapsed={snapshot.sidebarCollapsed}
-            sidebarOpen={snapshot.sidebarOpen}
-            sidebarWidth={sidebarWidth}
-            sidebar-resizable
-            sidebar-min-width="120px"
-            sidebar-max-width="400px"
-            onsidebar-collapsed-change={updateSidebarCollapsed}
-            onsidebar-open-change={updateSidebarOpen}
-            onsidebar-width-change={updateSidebarWidth}
-          >
-            {bannerVisible ? (
-              <div
-                slot="banner"
-                className="relative grid grid-cols-[24px_minmax(0,1fr)_24px] items-center gap-2 bg-(--wui-color-accent) px-4 py-2 text-sm text-(--wui-color-on-accent)"
-              >
-                <web-ui-button
-                  className="absolute top-1/2 right-4 -translate-y-1/2"
-                  size="24"
-                  icon
-                  variant="ghost"
-                  aria-label="关闭横幅"
-                  onClick={() => setBannerVisible(false)}
-                >
-                  <web-ui-icon className="text-(--wui-color-on-accent)" icon={lucideX}></web-ui-icon>
-                </web-ui-button>
-                <span className="col-start-2 text-center">🎉 欢迎使用 web-ui 组件库！</span>
-              </div>
-            ) : null}
-            {/* 移动端为前置导航区预留 60px，与 collapsed sidebar 使用同一基准。
-                移动端纵向内边距与 layout 的 `.mobile-toggle` 上间距（8px）一致，右侧控件才与左上角切换按钮同高对齐。 */}
-            <div
-              slot="header"
-              className="flex h-full w-full items-center justify-end gap-4 px-4 py-2 mobile:w-[calc(100vw-60px)] mobile:gap-1.5 mobile:px-2 mobile:py-2"
+      <OpenSearchContext.Provider value={openSearch}>
+        <web-ui-theme appearance={themeAppearance} motion={themeMotion}>
+          <div className="min-h-screen bg-(--wui-color-page) text-(--wui-color-text)">
+            <title>{resolvedTitle}</title>
+            <web-ui-layout
+              mobile={isMobileSidebar}
+              className="mobile:[--wui-layout-sidebar-radius:38px]"
+              sidebarCollapsible
+              header-glow
+              sidebarCollapsed={snapshot.sidebarCollapsed}
+              sidebarOpen={snapshot.sidebarOpen}
+              sidebarWidth={sidebarWidth}
+              sidebar-resizable
+              sidebar-min-width="120px"
+              sidebar-max-width="400px"
+              onsidebar-collapsed-change={updateSidebarCollapsed}
+              onsidebar-open-change={updateSidebarOpen}
+              onsidebar-width-change={updateSidebarWidth}
             >
-              <div ref={controlsRef} className="flex min-w-0 items-center gap-4 mobile:gap-1.5">
+              {bannerVisible ? (
                 <div
-                  className={
-                    searchOpen ? 'flex items-center gap-4 mobile:hidden' : 'flex items-center gap-4 mobile:gap-1.5'
-                  }
+                  slot="banner"
+                  className="relative grid grid-cols-[24px_minmax(0,1fr)_24px] items-center gap-2 bg-(--wui-color-accent) px-4 py-2 text-sm text-(--wui-color-on-accent)"
                 >
-                  <web-ui-select icon value={themeMotion} aria-label="全局动效" onChange={updateThemeMotion}>
-                    <web-ui-icon
-                      slot="trigger"
-                      icon={
-                        themeMotion === 'full'
-                          ? icOutlineMotionPhotosOn
-                          : themeMotion === 'reduced'
-                            ? icOutlineMotionPhotosOff
-                            : antDesignSyncOutlined
-                      }
-                      size={18}
-                    ></web-ui-icon>
-                    <web-ui-option value="full" label="完整动效">
-                      完整动效
-                    </web-ui-option>
-                    <web-ui-option value="reduced" label="减弱动效">
-                      减弱动效
-                    </web-ui-option>
-                    <web-ui-option value="system" label="跟随系统">
-                      跟随系统
-                    </web-ui-option>
-                  </web-ui-select>
-                  <web-ui-select
+                  <web-ui-button
+                    className="absolute top-1/2 right-4 -translate-y-1/2"
+                    size="24"
                     icon
-                    value={themeAppearance}
-                    placement="bottom"
-                    aria-label="全局主题"
-                    onChange={updateThemeAppearance}
+                    variant="ghost"
+                    aria-label="关闭横幅"
+                    onClick={() => setBannerVisible(false)}
                   >
-                    <web-ui-icon
-                      slot="trigger"
-                      icon={
-                        themeAppearance === 'light'
-                          ? lucideSun
-                          : themeAppearance === 'dark'
-                            ? lucideMoon
-                            : lucideContrast
-                      }
-                      size={18}
-                    ></web-ui-icon>
-                    {/* 外观名称由 Wuchale 壳文案统一翻译成 Light / Dark。 */}
-                    <web-ui-option value="light" label="浅色模式">
-                      浅色模式
-                    </web-ui-option>
-                    <web-ui-option value="dark" label="深色模式">
-                      深色模式
-                    </web-ui-option>
-                    <web-ui-option value="system" label="跟随系统">
-                      跟随系统
-                    </web-ui-option>
-                  </web-ui-select>
-                  <web-ui-select
-                    icon
-                    value={locale}
-                    disabled={localePending}
-                    aria-busy={localePending ? 'true' : 'false'}
-                    aria-label="全局语言"
-                    onChange={updateLocale}
-                  >
-                    <web-ui-icon slot="trigger" icon={lucideLanguages} size={18}></web-ui-icon>
-                    <web-ui-option value="zh-CN" label={ZH_CN_LABEL}>
-                      {ZH_CN_LABEL}
-                    </web-ui-option>
-                    <web-ui-option value="en" label={EN_LABEL}>
-                      {EN_LABEL}
-                    </web-ui-option>
-                  </web-ui-select>
-                  <span className="sr-only" role="status">
-                    {localePending ? '正在切换语言' : ''}
-                  </span>
+                    <web-ui-icon className="text-(--wui-color-on-accent)" icon={lucideX}></web-ui-icon>
+                  </web-ui-button>
+                  <span className="col-start-2 text-center">🎉 欢迎使用 web-ui 组件库！</span>
                 </div>
-                <Search controls={controlsRef} open={searchOpen} onOpenChange={setSearchOpen} />
-              </div>
-            </div>
-            <OverlayScrollbarsComponent
-              slot="sidebar"
-              ref={navSidebarRef}
-              options={appScrollbarsOptions}
-              className="relative z-20 h-full min-h-0 overflow-y-auto p-2 mobile:p-0"
-              aria-label="应用导航"
-            >
-              <nav className="grid gap-1" aria-label="主导航">
-                <SidebarNavLink
-                  to="/home"
-                  label="组件总览"
-                  active={isNavActive(pathname, '/home')}
-                  collapsed={navCollapsed}
-                  title={navCollapsed ? undefined : '组件总览'}
-                  onNavigate={() => shell.setSidebarOpen(false)}
-                />
-                <SidebarNavLink
-                  to="/getting-started"
-                  label="快速开始"
-                  active={isNavActive(pathname, '/getting-started')}
-                  collapsed={navCollapsed}
-                  title={navCollapsed ? undefined : '快速开始'}
-                  onNavigate={() => shell.setSidebarOpen(false)}
-                />
-                <SidebarNavLink
-                  to="/changelog"
-                  label="更新日志"
-                  active={isNavActive(pathname, '/changelog')}
-                  collapsed={navCollapsed}
-                  title={navCollapsed ? undefined : '更新日志'}
-                  onNavigate={() => shell.setSidebarOpen(false)}
-                />
-                {NAV_SECTIONS.map((section, index) => (
+              ) : null}
+              {/* 移动端为前置导航区预留 60px，与 collapsed sidebar 使用同一基准。
+                移动端纵向内边距与 layout 的 `.mobile-toggle` 上间距（8px）一致，右侧控件才与左上角切换按钮同高对齐。 */}
+              <div
+                slot="header"
+                className="flex h-full w-full items-center justify-end gap-4 px-4 py-2 mobile:w-[calc(100vw-60px)] mobile:gap-1.5 mobile:px-2 mobile:py-2"
+              >
+                <div ref={controlsRef} className="flex min-w-0 items-center gap-4 mobile:gap-1.5">
                   <div
-                    key={section.id}
-                    role="group"
-                    aria-labelledby={`nav-section-${section.id}`}
-                    className="grid gap-1"
+                    className={
+                      searchOpen ? 'flex items-center gap-4 mobile:hidden' : 'flex items-center gap-4 mobile:gap-1.5'
+                    }
                   >
-                    {navCollapsed && index > 0 ? (
-                      <div className="mx-2 my-1 h-px bg-(--wui-color-border)" aria-hidden="true" />
-                    ) : null}
-                    <h2
-                      id={`nav-section-${section.id}`}
-                      className={NAV_SECTION_TITLE_CLASS + (navCollapsed ? ' sr-only' : '')}
+                    <web-ui-select icon value={themeMotion} aria-label="全局动效" onChange={updateThemeMotion}>
+                      <web-ui-icon
+                        slot="trigger"
+                        icon={
+                          themeMotion === 'full'
+                            ? icOutlineMotionPhotosOn
+                            : themeMotion === 'reduced'
+                              ? icOutlineMotionPhotosOff
+                              : antDesignSyncOutlined
+                        }
+                        size={18}
+                      ></web-ui-icon>
+                      <web-ui-option value="full" label="完整动效">
+                        完整动效
+                      </web-ui-option>
+                      <web-ui-option value="reduced" label="减弱动效">
+                        减弱动效
+                      </web-ui-option>
+                      <web-ui-option value="system" label="跟随系统">
+                        跟随系统
+                      </web-ui-option>
+                    </web-ui-select>
+                    <web-ui-select
+                      icon
+                      value={themeAppearance}
+                      placement="bottom"
+                      aria-label="全局主题"
+                      onChange={updateThemeAppearance}
                     >
-                      <NavSectionTitle id={section.id} />
-                    </h2>
-                    {section.items.map(item => (
-                      <SidebarNavLink
-                        key={item.path}
-                        to={item.path}
-                        label={item.label}
-                        active={isNavActive(pathname, item.path)}
-                        collapsed={navCollapsed}
-                        onNavigate={() => shell.setSidebarOpen(false)}
-                      />
-                    ))}
+                      <web-ui-icon
+                        slot="trigger"
+                        icon={
+                          themeAppearance === 'light'
+                            ? lucideSun
+                            : themeAppearance === 'dark'
+                              ? lucideMoon
+                              : lucideContrast
+                        }
+                        size={18}
+                      ></web-ui-icon>
+                      {/* 外观名称由 Wuchale 壳文案统一翻译成 Light / Dark。 */}
+                      <web-ui-option value="light" label="浅色模式">
+                        浅色模式
+                      </web-ui-option>
+                      <web-ui-option value="dark" label="深色模式">
+                        深色模式
+                      </web-ui-option>
+                      <web-ui-option value="system" label="跟随系统">
+                        跟随系统
+                      </web-ui-option>
+                    </web-ui-select>
+                    <web-ui-select
+                      icon
+                      value={locale}
+                      disabled={localePending}
+                      aria-busy={localePending ? 'true' : 'false'}
+                      aria-label="全局语言"
+                      onChange={updateLocale}
+                    >
+                      <web-ui-icon slot="trigger" icon={lucideLanguages} size={18}></web-ui-icon>
+                      <web-ui-option value="zh-CN" label={ZH_CN_LABEL}>
+                        {ZH_CN_LABEL}
+                      </web-ui-option>
+                      <web-ui-option value="en" label={EN_LABEL}>
+                        {EN_LABEL}
+                      </web-ui-option>
+                    </web-ui-select>
+                    <span className="sr-only" role="status">
+                      {localePending ? '正在切换语言' : ''}
+                    </span>
                   </div>
-                ))}
-              </nav>
-            </OverlayScrollbarsComponent>
-            {/* 正文 gutter 归 shell 所有：`web-ui-layout` 的 main 不带 padding，逐页加会漏页。 */}
-            <div
-              className={DOC_CONTENT_CLASS}
-              style={{ '--demo-content-end-gutter': contentEndGutter(sidebarWidth, navCollapsed) } as CSSProperties}
-            >
-              <Outlet />
-            </div>
-          </web-ui-layout>
-          <web-ui-back-top></web-ui-back-top>
-        </div>
-      </web-ui-theme>
+                  <Search controls={controlsRef} open={searchOpen} onOpenChange={shell.setSearchOpen} />
+                </div>
+              </div>
+              <OverlayScrollbarsComponent
+                slot="sidebar"
+                ref={navSidebarRef}
+                options={appScrollbarsOptions}
+                className="relative z-20 h-full min-h-0 overflow-y-auto p-2 mobile:p-0"
+                aria-label="应用导航"
+              >
+                <nav className="grid gap-1" aria-label="主导航">
+                  <SidebarNavLink
+                    to="/home"
+                    label="组件总览"
+                    active={isNavActive(pathname, '/home')}
+                    collapsed={navCollapsed}
+                    title={navCollapsed ? undefined : '组件总览'}
+                    onNavigate={() => shell.setSidebarOpen(false)}
+                  />
+                  <SidebarNavLink
+                    to="/getting-started"
+                    label="快速开始"
+                    active={isNavActive(pathname, '/getting-started')}
+                    collapsed={navCollapsed}
+                    title={navCollapsed ? undefined : '快速开始'}
+                    onNavigate={() => shell.setSidebarOpen(false)}
+                  />
+                  <SidebarNavLink
+                    to="/changelog"
+                    label="更新日志"
+                    active={isNavActive(pathname, '/changelog')}
+                    collapsed={navCollapsed}
+                    title={navCollapsed ? undefined : '更新日志'}
+                    onNavigate={() => shell.setSidebarOpen(false)}
+                  />
+                  {NAV_SECTIONS.map((section, index) => (
+                    <div
+                      key={section.id}
+                      role="group"
+                      aria-labelledby={`nav-section-${section.id}`}
+                      className="grid gap-1"
+                    >
+                      {navCollapsed && index > 0 ? (
+                        <div className="mx-2 my-1 h-px bg-(--wui-color-border)" aria-hidden="true" />
+                      ) : null}
+                      <h2
+                        id={`nav-section-${section.id}`}
+                        className={NAV_SECTION_TITLE_CLASS + (navCollapsed ? ' sr-only' : '')}
+                      >
+                        <NavSectionTitle id={section.id} />
+                      </h2>
+                      {section.items.map(item => (
+                        <SidebarNavLink
+                          key={item.path}
+                          to={item.path}
+                          label={item.label}
+                          active={isNavActive(pathname, item.path)}
+                          collapsed={navCollapsed}
+                          onNavigate={() => shell.setSidebarOpen(false)}
+                        />
+                      ))}
+                    </div>
+                  ))}
+                </nav>
+              </OverlayScrollbarsComponent>
+              {/* 正文 gutter 归 shell 所有：`web-ui-layout` 的 main 不带 padding，逐页加会漏页。 */}
+              <div
+                className={DOC_CONTENT_CLASS}
+                style={{ '--demo-content-end-gutter': contentEndGutter(sidebarWidth, navCollapsed) } as CSSProperties}
+              >
+                <Outlet />
+              </div>
+            </web-ui-layout>
+            <web-ui-back-top></web-ui-back-top>
+          </div>
+        </web-ui-theme>
+      </OpenSearchContext.Provider>
     </ErrorBoundary>
   )
 }

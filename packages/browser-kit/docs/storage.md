@@ -1,7 +1,3 @@
----
-title: Storage
----
-
 # Storage
 
 `defineLocal(namespace?)` and `defineSession(namespace?)` create namespaced `localStorage` and `sessionStorage` helpers with TTL expiration, quota cleanup, graceful degradation on restricted storage, and cross-tab `watch()`. `local` and `session` are default unprefixed instances.

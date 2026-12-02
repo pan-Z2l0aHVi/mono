@@ -83,6 +83,7 @@ msgstr "快速开始"
 #: src/app/index.vue
 #: src/app/index.vue
 #: src/app/index.vue
+#: src/components/changelog/index.vue
 #: src/pages/home/index.vue
 #: src/pages/home/index.vue
 #: src/pages/home/index.vue
@@ -149,10 +150,6 @@ msgstr "没有匹配结果"
 #: src/components/quick-link-card/index.vue
 msgid "查看演示 →"
 msgstr "查看演示 →"
-
-#: src/pages/[...all]/index.vue
-msgid "你要找的页面不存在"
-msgstr "你要找的页面不存在"
 
 #: src/pages/home/index.vue
 msgid "工具包入口"
@@ -341,7 +338,7 @@ msgstr "触发示例异常"
 msgid "清空日志"
 msgstr "清空日志"
 
-#. 0: paused ? '已暂停（离线模拟）' \\: '运行中'
+#. 0: statusText
 #: src/demos/browser-kit/tracker/TrackerDemo.vue
 msgid "当前状态：{0}"
 msgstr "当前状态：{0}"
@@ -601,3 +598,35 @@ msgstr "时间戳归一化与中英文相对时间格式化"
 #: src/pages/home/index.vue
 msgid "9 个模块"
 msgstr "9 个模块"
+
+#: src/pages/[...all]/index.vue
+msgid "页面未找到"
+msgstr "页面未找到"
+
+#: src/pages/[...all]/index.vue
+msgid "你要找的页面不存在，可能已被移动或链接有误。"
+msgstr "你要找的页面不存在，可能已被移动或链接有误。"
+
+#: src/pages/[...all]/index.vue
+msgid "返回总览"
+msgstr "返回总览"
+
+#: src/pages/[...all]/index.vue
+msgid "搜索文档"
+msgstr "搜索文档"
+
+#: src/pages/home/index.vue
+msgid "同步/异步安全执行包装（safeCall）"
+msgstr "同步/异步安全执行包装（safeCall）"
+
+#: src/demos/browser-kit/tracker/TrackerDemo.vue
+msgid "已暂停（离线模拟）"
+msgstr "已暂停（离线模拟）"
+
+#: src/demos/browser-kit/tracker/TrackerDemo.vue
+msgid "运行中"
+msgstr "运行中"
+
+#: src/demos/browser-kit/tracker/TrackerDemo.vue
+msgid "演示触发的未处理异常（已被内存 transport 拦截）"
+msgstr "演示触发的未处理异常（已被内存 transport 拦截）"

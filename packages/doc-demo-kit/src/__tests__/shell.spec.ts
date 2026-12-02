@@ -72,12 +72,18 @@ describe('shell 状态机：持久化', () => {
     expect(createShellState().getSnapshot().sidebarWidth).toBe(DEFAULT_SIDEBAR_WIDTH_PX)
   })
 
-  it('collapsed / open / mobile 是会话态，不落盘', () => {
+  it('collapsed / open / mobile / searchOpen 是会话态，不落盘', () => {
     const state = createShellState()
     state.setSidebarCollapsed(true)
     state.setSidebarOpen(true)
     state.setMobile(true)
-    expect(createShellState().getSnapshot()).toMatchObject({ sidebarCollapsed: false, sidebarOpen: false })
+    state.setSearchOpen(true)
+    expect(state.getSnapshot().searchOpen).toBe(true)
+    expect(createShellState().getSnapshot()).toMatchObject({
+      sidebarCollapsed: false,
+      sidebarOpen: false,
+      searchOpen: false
+    })
   })
 })
 

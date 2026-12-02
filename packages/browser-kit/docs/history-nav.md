@@ -1,7 +1,3 @@
----
-title: History Nav
----
-
 # History Nav
 
 `defineHistoryNav(options?)` tracks browser session history as a read-only subset of the Navigation API (`canGoBack`, `canGoForward`, `currentEntry`, `entries()`, `onCurrentEntryChange()`). It patches `history.pushState` / `history.replaceState` without mutating `history.state`, persists snapshots to `sessionStorage`, and restores cleanly on `dispose()`.

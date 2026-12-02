@@ -10,6 +10,7 @@ import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 
+import { NotFound } from '@/components/not-found'
 import { loadShellLocale, LocaleProvider } from '@/i18n/locale'
 import { changelogSummaryQuery, parseFakeFetchOptions } from '@/queries/changelog'
 import { handleRouteLoadFailure, installRouterProgress } from '@/router/guards'
@@ -796,5 +797,38 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
         await nextFrame()
       })
     }
+  })
+
+  it('404 页面更新本地化 document.title 并通过「搜索文档」按钮打开搜索弹窗', async () => {
+    localStorage.setItem('locale', 'zh-CN')
+    await loadShellLocale('zh-CN')
+    const rootRoute = createRootRoute({ component: Root, notFoundComponent: NotFound })
+    const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: '/home', component: () => null })
+    const router = createRouter({
+      routeTree: rootRoute.addChildren([homeRoute]),
+      history: createMemoryHistory({ initialEntries: ['/unknown-page-404'] })
+    })
+    render(
+      <LocaleProvider>
+        <RouterProvider router={router} />
+      </LocaleProvider>
+    )
+    await waitFor(() => {
+      if (document.querySelector('h1')?.textContent !== '页面未找到') throw new Error('404 heading not rendered')
+    })
+    expect(document.body.textContent).toContain('404')
+    expect(document.title).toBe('页面未找到 — Web UI Demo')
+
+    const buttons = Array.from(document.querySelectorAll<HTMLElement>('web-ui-button'))
+    const searchBtn = buttons.find(btn => btn.textContent?.includes('搜索文档'))
+    expect(searchBtn).toBeTruthy()
+    await act(async () => {
+      await userEvent.click(searchBtn!)
+    })
+    await waitFor(() => {
+      if (!document.querySelector('web-ui-input[aria-label="搜索页面和组件"]')) {
+        throw new Error('搜索输入框尚未出现')
+      }
+    })
   })
 })

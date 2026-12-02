@@ -1,11 +1,3 @@
-<route lang="json">
-{
-  "meta": {
-    "title": "总览 — Dev Kit Demo"
-  }
-}
-</route>
-
 <script setup lang="ts">
 import {
   lucideBoxes,
@@ -59,7 +51,7 @@ const moduleGroups: ModuleGroup[] = [
       { path: '/js-kit/string', label: 'string', desc: () => '文件扩展名提取与常用字符串工具' },
       { path: '/js-kit/timer', label: 'timer', desc: () => '可取消防抖控制对象与可控定时器插件' },
       { path: '/js-kit/paradigm', label: 'paradigm', desc: () => 'Result 类型、错误兜底与异步链式组合' },
-      { path: '/js-kit/shortcut', label: 'shortcut', desc: () => 'safeCall 同步/异步安全执行包装' },
+      { path: '/js-kit/shortcut', label: 'shortcut', desc: () => '同步/异步安全执行包装（safeCall）' },
       { path: '/js-kit/utility-types', label: 'utility-types', desc: () => '只读、深度可选与品牌类型工具集' }
     ]
   },
