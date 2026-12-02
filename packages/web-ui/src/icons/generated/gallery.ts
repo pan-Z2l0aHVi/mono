@@ -114,6 +114,8 @@ import lucideWrench from './lucide-wrench'
 import lucideX from './lucide-x'
 import lucideZoomIn from './lucide-zoom-in'
 import lucideZoomOut from './lucide-zoom-out'
+import materialSymbolsMotionPhotosAutoOutlineRounded from './material-symbols-motion-photos-auto-outline-rounded'
+import materialSymbolsMotionPhotosOnOutlineRounded from './material-symbols-motion-photos-on-outline-rounded'
 import mdiTagSearchOutline from './mdi-tag-search-outline'
 import octiconTrash16 from './octicon-trash-16'
 import oouiClose from './ooui-close'
@@ -241,6 +243,8 @@ export const iconGallery: Record<string, IconifyIcon> = {
   lucideX,
   lucideZoomIn,
   lucideZoomOut,
+  materialSymbolsMotionPhotosAutoOutlineRounded,
+  materialSymbolsMotionPhotosOnOutlineRounded,
   mdiTagSearchOutline,
   octiconTrash16,
   oouiClose,

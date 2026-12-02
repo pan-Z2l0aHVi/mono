@@ -4,14 +4,14 @@ import { createShellState, isNavActive, NAV_ITEM_CLASS, NAV_SECTION_TITLE_CLASS 
 import type { WebUiEvent, WebUiLayout, WebUiSelect } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui'
 import {
-  antDesignSyncOutlined,
   icOutlineMotionPhotosOff,
-  icOutlineMotionPhotosOn,
   lucideContrast,
   lucideLanguages,
   lucideMoon,
   lucideSun,
-  lucideX
+  lucideX,
+  materialSymbolsMotionPhotosAutoOutlineRounded,
+  materialSymbolsMotionPhotosOnOutlineRounded
 } from '@greypan/web-ui/icons'
 import { useHead } from '@unhead/vue'
 import {
@@ -183,10 +183,10 @@ onMounted(async () => {
                   slot="trigger"
                   :icon="
                     themeMotion === 'full'
-                      ? icOutlineMotionPhotosOn
+                      ? materialSymbolsMotionPhotosOnOutlineRounded
                       : themeMotion === 'reduced'
                         ? icOutlineMotionPhotosOff
-                        : antDesignSyncOutlined
+                        : materialSymbolsMotionPhotosAutoOutlineRounded
                   "
                   :size="18"
                 ></web-ui-icon>
