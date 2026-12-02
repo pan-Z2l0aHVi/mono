@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { MetaNode } from '@greypan/md-to-meta'
-import { fromAny, fromPartial } from '@total-typescript/shoehorn'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { COPY_IDLE_DELAY, createCodeblockController, createCopyFeedback } from '../codeblock'
@@ -174,11 +174,11 @@ describe('代码卡状态机', () => {
   })
 
   it('预览只跑本站框架的 load 围栏，与选中源码无关', () => {
-    const loadableVue = fromAny<MetaNode, unknown>({ ...vueNode, load: () => Promise.resolve({ default: null }) })
+    const loadableVue = fromPartial<MetaNode>({ ...vueNode, load: () => Promise.resolve({ default: null }) })
     const { controller } = setup([tsxNode, loadableVue])
     expect(controller.getSnapshot().preview).toBeNull()
 
-    const loadableTsx = fromAny<MetaNode, unknown>({ ...tsxNode, load: () => Promise.resolve({ default: null }) })
+    const loadableTsx = fromPartial<MetaNode>({ ...tsxNode, load: () => Promise.resolve({ default: null }) })
     const withPreview = setup([loadableTsx, loadableVue])
     expect(withPreview.controller.getSnapshot().preview).toBe(loadableTsx)
     withPreview.controller.selectFlavor('vue')

@@ -273,9 +273,9 @@ describe('WebUiDrawer drag bar 命中（浏览器）', () => {
 describe('WebUiDrawer drag bar 不劫持控件（浏览器）', () => {
   /** 内置关闭 button 画在 shadow 里，消费侧 button 在 light DOM —— 两边的查询方式不同。 */
   function queryControl(el: WebUiDrawer, selector: string): HTMLElement {
-    return (
-      selector === '.wui-drawer-close' ? el.shadowRoot!.querySelector(selector) : el.querySelector(selector)
-    ) as HTMLElement
+    return selector === '.wui-drawer-close'
+      ? query<HTMLElement>(el.shadowRoot, selector)
+      : query<HTMLElement>(el, selector)
   }
 
   it('常规厚度下 header 里的每个控件仍能被真实点击', async () => {

@@ -1,6 +1,6 @@
 import path, { resolve } from 'node:path'
 
-import { fromAny } from '@total-typescript/shoehorn'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import type { UnpluginContextMeta, UnpluginOptions } from 'unplugin'
 import type { HmrContext, ViteDevServer } from 'vite-plus'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -34,7 +34,7 @@ const createServer = () => {
   const onFileChange = vi.fn<(file: string) => void>()
 
   return {
-    server: fromAny<ViteDevServer, unknown>({
+    server: fromPartial<ViteDevServer>({
       ws: { send },
       config: { logger: { info } },
       environments: { client: { moduleGraph: { onFileChange } } }
@@ -46,7 +46,7 @@ const createServer = () => {
 }
 
 const createHotUpdateContext = (file: string, server: ViteDevServer): HmrContext =>
-  fromAny<HmrContext, unknown>({
+  fromPartial<HmrContext>({
     file,
     server
   })
@@ -271,7 +271,7 @@ describe('开发服务器生命周期', () => {
     const plugin = createVitePlugin([WEB_UI])
     const { server, send } = createServer()
     const closeHandlers: (() => void)[] = []
-    const closableServer = fromAny<ViteDevServer, unknown>({
+    const closableServer = fromPartial<ViteDevServer>({
       ...server,
       httpServer: { once: (_event: string, handler: () => void) => closeHandlers.push(handler) }
     })

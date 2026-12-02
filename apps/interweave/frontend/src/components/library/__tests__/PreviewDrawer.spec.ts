@@ -400,9 +400,7 @@ describe('PreviewDrawer', () => {
     expect(more?.className).toContain('right-4')
     expect(more?.className).toContain('bottom-4')
 
-    const dropdown = more?.querySelector('web-ui-dropdown') as
-      | (HTMLElement & { hide?: (opts?: unknown) => void })
-      | null
+    const dropdown = more?.querySelector<HTMLElement & { hide?: (opts?: unknown) => void }>('web-ui-dropdown') ?? null
     const hideSpy = vi.fn<(opts?: unknown) => void>()
     if (dropdown) dropdown.hide = hideSpy
 

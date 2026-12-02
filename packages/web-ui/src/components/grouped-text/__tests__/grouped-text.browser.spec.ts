@@ -31,7 +31,7 @@ const mount = (attrs: Record<string, string>): WebUiGroupedText =>
   mountElement<WebUiGroupedText>('web-ui-grouped-text', { attrs: { style: STYLE, ...attrs } })
 
 const groupsOf = (el: WebUiGroupedText): HTMLElement[] => [
-  ...((el.shadowRoot?.querySelectorAll('.group') ?? []) as NodeListOf<HTMLElement>)
+  ...(el.shadowRoot?.querySelectorAll<HTMLElement>('.group') ?? [])
 ]
 
 const selectionText = (): string => getSelection()?.toString() ?? ''

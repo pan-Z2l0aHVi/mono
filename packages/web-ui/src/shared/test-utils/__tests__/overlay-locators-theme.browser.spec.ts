@@ -8,12 +8,6 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 import type { WebUiPopover } from '@/components/popover'
 import { getMenuPanels, getPortalPanels, waitForFrame } from '@/shared/test-utils'
 
-interface ThemedHost extends HTMLElement {
-  appearance: string
-  updateComplete: Promise<unknown>
-  getOverlayRoot(): HTMLElement | undefined
-}
-
 afterEach(() => document.body.replaceChildren())
 
 /*
@@ -29,7 +23,7 @@ afterEach(() => document.body.replaceChildren())
  */
 describe('overlay 定位器（带主题，浏览器）', () => {
   it('主题 shadow 内的模态 context-menu：getMenuPanels 与 getPortalPanels 都查得到 panel', async () => {
-    const theme = document.createElement('web-ui-theme') as ThemedHost
+    const theme = document.createElement('web-ui-theme')
     theme.appearance = 'dark'
     document.body.append(theme)
     await theme.updateComplete

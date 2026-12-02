@@ -206,9 +206,7 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
               pendingImg.dispatchEvent(new Event('error'))
               await nextTick()
             }
-            const iconEl = mounted.host.querySelector('div > div > web-ui-icon') as
-              | (HTMLElement & { icon?: unknown })
-              | null
+            const iconEl = mounted.host.querySelector<HTMLElement & { icon?: unknown }>('div > div > web-ui-icon')
             expect(iconEl).not.toBeNull()
             expect(iconEl?.icon).toBe(expected)
           } finally {

@@ -334,7 +334,7 @@ describe('web-ui-grouped-text 的 separator（jsdom）', () => {
     mountElement<WebUiGroupedText>('web-ui-grouped-text', { attrs })
 
   const markedGroups = (el: WebUiGroupedText): HTMLElement[] => [
-    ...((el.shadowRoot?.querySelectorAll('.group[data-separator]') ?? []) as NodeListOf<HTMLElement>)
+    ...(el.shadowRoot?.querySelectorAll<HTMLElement>('.group[data-separator]') ?? [])
   ]
 
   it('默认不开分隔符：任何组上都没有渲染通道，文本层逐字等于 value', async () => {

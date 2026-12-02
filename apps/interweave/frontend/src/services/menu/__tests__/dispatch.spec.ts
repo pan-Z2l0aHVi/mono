@@ -1,4 +1,4 @@
-import { fromAny, fromPartial } from '@total-typescript/shoehorn'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vite-plus/test'
 
 import { dispatchMenuCommand, isMenuCommand, type MenuCommandHandlers } from '../index'
@@ -86,7 +86,7 @@ describe('menu command dispatch', () => {
   })
 
   it('缺少对应处理函数时返回 false 而不是抛错', () => {
-    const partial = fromAny<MenuCommandHandlers, unknown>({ ...handlers(), toggleSidebar: undefined })
+    const partial = fromPartial<MenuCommandHandlers>({ ...handlers(), toggleSidebar: undefined })
     expect(dispatchMenuCommand({ command: 'toggle-sidebar' }, partial)).toBe(false)
   })
 

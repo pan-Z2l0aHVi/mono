@@ -527,7 +527,7 @@ describe('imagePreview 命令式 API（浏览器）', () => {
 
     // class 只作定位器：断言对象是可访问树的暴露面，不是内部 class 名单、
     // 也不是相邻图的几何位置。
-    const slides = Array.from(host.shadowRoot?.querySelectorAll('.wui-image-preview-slide') ?? []) as HTMLElement[]
+    const slides = Array.from(host.shadowRoot?.querySelectorAll<HTMLElement>('.wui-image-preview-slide') ?? [])
     const exposed = slides.filter(slide => slide.getAttribute('aria-hidden') !== 'true')
 
     expect(exposed).toHaveLength(1)

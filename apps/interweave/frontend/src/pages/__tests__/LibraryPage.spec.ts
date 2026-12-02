@@ -415,9 +415,7 @@ function dialogOpen(dialog: HTMLElement) {
 
 /** drawer 的 open 是 reflect 属性，jsdom 里按属性读；没升级成自定义元素时退回读 attribute。 */
 function drawerOpen(host: HTMLElement, label: string) {
-  const drawer = host.querySelector(`web-ui-drawer[aria-dialog-label="${label}"]`) as
-    | (HTMLElement & { open?: boolean })
-    | null
+  const drawer = host.querySelector<HTMLElement & { open?: boolean }>(`web-ui-drawer[aria-dialog-label="${label}"]`)
   if (!drawer) throw new Error(`没有找到「${label}」drawer`)
   return drawer.open ?? drawer.hasAttribute('open')
 }
