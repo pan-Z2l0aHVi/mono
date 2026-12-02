@@ -13,14 +13,17 @@ function resolveImageSrc(src: string, base: string): string {
   return resolved
 }
 
+/** 匹配双引号、单引号或无引号的 `rel`，避免只认一种写法而追加出重复属性。 */
+const REL_ATTR = /(^|\s)rel\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i
+
 /** 在已有 `rel` 上合并外链 token；没有 `rel` 时整段补上，避免整体跳过丢失 `noopener`。 */
 function withRelTokens(attrs: string): string {
-  if (!/(^|\s)rel\s*=\s*"/i.test(attrs)) return `${attrs} rel="noopener noreferrer"`
-  return attrs.replace(/(^|\s)rel\s*=\s*"([^"]*)"/i, (_, lead: string, value: string) => {
-    const tokens = value.split(/\s+/).filter(Boolean)
-    for (const token of ['noopener', 'noreferrer']) if (!tokens.includes(token)) tokens.push(token)
-    return `${lead}rel="${tokens.join(' ')}"`
-  })
+  const match = REL_ATTR.exec(attrs)
+  if (!match) return `${attrs} rel="noopener noreferrer"`
+  const tokens = (match[2] ?? match[3] ?? match[4] ?? '').split(/\s+/).filter(Boolean)
+  for (const token of ['noopener', 'noreferrer']) if (!tokens.includes(token)) tokens.push(token)
+  const end = match.index + match[0].length
+  return `${attrs.slice(0, match.index)}${match[1]}rel="${tokens.join(' ')}"${attrs.slice(end)}`
 }
 
 /**

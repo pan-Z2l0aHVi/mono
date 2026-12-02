@@ -56,6 +56,21 @@ describe('README 链接', () => {
     expect(resolveReadmeLinks(result, 'https://example.com/repo')).toEqual(result)
   })
 
+  it('单引号或无引号的 rel 也能合并，不产生重复属性', () => {
+    const nodes: MetaNode[] = [
+      { label: 'p', content: `<a href="./a.md" rel='nofollow'>A</a>` },
+      { label: 'p', content: '<a href="./b.md" rel=nofollow>B</a>' }
+    ]
+    const result = resolveReadmeLinks(nodes, 'https://example.com/repo')
+    for (const [index, name] of ['a', 'b'].entries()) {
+      const content = result[index]?.content ?? ''
+      expect(content).toBe(
+        `<a href="https://example.com/repo/${name}.md" rel="nofollow noopener noreferrer" target="_blank">${name.toUpperCase()} ${MARKER}</a>`
+      )
+      expect(content.match(/rel=/g)).toHaveLength(1)
+    }
+  })
+
   it('非 http(s) 基址只改写路径，不补外链语义', () => {
     const nodes: MetaNode[] = [{ label: 'p', content: '<a href="./docs/button.md">Button</a>' }]
     const result = resolveReadmeLinks(nodes, '../repo/')
