@@ -16,6 +16,12 @@ import codexCheck from './codex-check'
 import codiconEye from './codicon-eye'
 import cooliconsBoxOffRound from './coolicons-box-off-round'
 import cooliconsBoxTaped from './coolicons-box-taped'
+import cooliconsHeading1Bulk from './coolicons-heading-1-bulk'
+import cooliconsHeading2Bulk from './coolicons-heading-2-bulk'
+import cooliconsHeading3Bulk from './coolicons-heading-3-bulk'
+import cooliconsHeading4Bulk from './coolicons-heading-4-bulk'
+import cooliconsHeading5Bulk from './coolicons-heading-5-bulk'
+import cooliconsHeading6Bulk from './coolicons-heading-6-bulk'
 import emojioneMonotoneStopButton from './emojione-monotone-stop-button'
 import fluentFolder24Filled from './fluent-folder-24-filled'
 import fluentMusicNoteOff220Regular from './fluent-music-note-off-2-20-regular'
@@ -145,6 +151,12 @@ export const iconGallery: Record<string, IconifyIcon> = {
   codiconEye,
   cooliconsBoxOffRound,
   cooliconsBoxTaped,
+  cooliconsHeading1Bulk,
+  cooliconsHeading2Bulk,
+  cooliconsHeading3Bulk,
+  cooliconsHeading4Bulk,
+  cooliconsHeading5Bulk,
+  cooliconsHeading6Bulk,
   emojioneMonotoneStopButton,
   fluentFolder24Filled,
   fluentMusicNoteOff220Regular,

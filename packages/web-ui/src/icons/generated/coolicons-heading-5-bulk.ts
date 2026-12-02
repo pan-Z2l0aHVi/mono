@@ -1,0 +1,7 @@
+import type { IconifyIcon } from '@iconify/types'
+
+export default {
+  body: '<g fill="currentColor"><path fill-opacity=".4" d="M16 10v2h2a4 4 0 0 1 0 8h-3a1 1 0 0 1 0-2h3a2 2 0 1 0 0-4h-3a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1h6a1 1 0 0 1 0 2Z"/><path d="M4 11h6V5a1 1 0 0 1 2 0v14a1 1 0 0 1-2 0v-6H4v6a1 1 0 0 1-2 0V5a1 1 0 0 1 2 0Z"/></g>',
+  width: 24,
+  height: 24
+} satisfies IconifyIcon

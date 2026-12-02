@@ -1,6 +1,8 @@
 import appScrollbarsOptions from '@greypan/app-scrollbars'
 import {
+  contentEndGutter,
   createShellState,
+  DOC_CONTENT_CLASS,
   findComponentRoute,
   isNavActive,
   NAV_ITEM_CLASS,
@@ -25,7 +27,7 @@ import {
   useOverlayScrollbars,
   type OverlayScrollbarsComponentRef
 } from 'overlayscrollbars-react'
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
 
 import { useLocale } from '@/i18n/locale'
@@ -363,7 +365,10 @@ export function Root() {
               </nav>
             </OverlayScrollbarsComponent>
             {/* 正文 gutter 归 shell 所有：`web-ui-layout` 的 main 不带 padding，逐页加会漏页。 */}
-            <div className="p-3 pb-16 sm:px-6 md:px-8 lg:px-10">
+            <div
+              className={DOC_CONTENT_CLASS}
+              style={{ '--demo-content-end-gutter': contentEndGutter(sidebarWidth, navCollapsed) } as CSSProperties}
+            >
               <Outlet />
             </div>
           </web-ui-layout>

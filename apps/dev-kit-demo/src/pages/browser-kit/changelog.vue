@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import ExampleDoc from '@/components/example-doc/index.vue'
+import Changelog from '@/components/changelog/index.vue'
 </script>
 
 <template>
-  <ExampleDoc component="browser-kit/CHANGELOG" :preview="false" />
+  <Changelog component="browser-kit/CHANGELOG" />
 </template>

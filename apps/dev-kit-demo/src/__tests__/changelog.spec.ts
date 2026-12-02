@@ -22,8 +22,14 @@ describe('更新日志页', () => {
     await flushPromises()
 
     const markup = wrapper.html()
-    expect(markup).toMatch(/<h1[^>]*>@greypan\/js-kit<\/h1>/)
-    expect(markup).toMatch(/<h2[^>]*>\d+\.\d+\.\d+<\/h2>/)
+    // 页面壳在 markdown 之外补一个静态 H1；markdown 自带的包名 H1 原样保留。
+    expect(markup).toMatch(/<h1 class="mdm-heading">更新日志<\/h1>/)
+    expect(markup).toMatch(
+      /<h1[^>]*>\s*<a[^>]*href="#section-1"[^>]*>\s*<web-ui-icon[^>]*class="mdm-heading-mark"[^>]*>\s*<\/web-ui-icon>\s*<span>@greypan\/js-kit<\/span>\s*<\/a>\s*<\/h1>/
+    )
+    expect(markup).toMatch(
+      /<h2[^>]*>\s*<a[^>]*href="#section-2"[^>]*>\s*<web-ui-icon[^>]*class="mdm-heading-mark"[^>]*>\s*<\/web-ui-icon>\s*<span>\d+\.\d+\.\d+<\/span>\s*<\/a>\s*<\/h2>/
+    )
     expect(markup).toContain('mdm-heading')
     wrapper.unmount()
   })
@@ -40,8 +46,13 @@ describe('更新日志页', () => {
     await flushPromises()
 
     const markup = wrapper.html()
-    expect(markup).toMatch(/<h1[^>]*>@greypan\/browser-kit<\/h1>/)
-    expect(markup).toMatch(/<h2[^>]*>\d+\.\d+\.\d+<\/h2>/)
+    expect(markup).toMatch(/<h1 class="mdm-heading">更新日志<\/h1>/)
+    expect(markup).toMatch(
+      /<h1[^>]*>\s*<a[^>]*href="#section-1"[^>]*>\s*<web-ui-icon[^>]*class="mdm-heading-mark"[^>]*>\s*<\/web-ui-icon>\s*<span>@greypan\/browser-kit<\/span>\s*<\/a>\s*<\/h1>/
+    )
+    expect(markup).toMatch(
+      /<h2[^>]*>\s*<a[^>]*href="#section-2"[^>]*>\s*<web-ui-icon[^>]*class="mdm-heading-mark"[^>]*>\s*<\/web-ui-icon>\s*<span>\d+\.\d+\.\d+<\/span>\s*<\/a>\s*<\/h2>/
+    )
     expect(markup).toContain('mdm-heading')
     wrapper.unmount()
   })
@@ -58,8 +69,13 @@ describe('更新日志页', () => {
     await flushPromises()
 
     const markup = wrapper.html()
-    expect(markup).toMatch(/<h1[^>]*>@greypan\/deps-reload<\/h1>/)
-    expect(markup).toMatch(/<h2[^>]*>\d+\.\d+\.\d+<\/h2>/)
+    expect(markup).toMatch(/<h1 class="mdm-heading">更新日志<\/h1>/)
+    expect(markup).toMatch(
+      /<h1[^>]*>\s*<a[^>]*href="#section-1"[^>]*>\s*<web-ui-icon[^>]*class="mdm-heading-mark"[^>]*>\s*<\/web-ui-icon>\s*<span>@greypan\/deps-reload<\/span>\s*<\/a>\s*<\/h1>/
+    )
+    expect(markup).toMatch(
+      /<h2[^>]*>\s*<a[^>]*href="#section-2"[^>]*>\s*<web-ui-icon[^>]*class="mdm-heading-mark"[^>]*>\s*<\/web-ui-icon>\s*<span>\d+\.\d+\.\d+<\/span>\s*<\/a>\s*<\/h2>/
+    )
     expect(markup).toContain('mdm-heading')
     wrapper.unmount()
   })
@@ -76,8 +92,13 @@ describe('更新日志页', () => {
     await flushPromises()
 
     const markup = wrapper.html()
-    expect(markup).toMatch(/<h1[^>]*>@greypan\/unplugin-web-components<\/h1>/)
-    expect(markup).toMatch(/<h2[^>]*>\d+\.\d+\.\d+<\/h2>/)
+    expect(markup).toMatch(/<h1 class="mdm-heading">更新日志<\/h1>/)
+    expect(markup).toMatch(
+      /<h1[^>]*>\s*<a[^>]*href="#section-1"[^>]*>\s*<web-ui-icon[^>]*class="mdm-heading-mark"[^>]*>\s*<\/web-ui-icon>\s*<span>@greypan\/unplugin-web-components<\/span>\s*<\/a>\s*<\/h1>/
+    )
+    expect(markup).toMatch(
+      /<h2[^>]*>\s*<a[^>]*href="#section-2"[^>]*>\s*<web-ui-icon[^>]*class="mdm-heading-mark"[^>]*>\s*<\/web-ui-icon>\s*<span>\d+\.\d+\.\d+<\/span>\s*<\/a>\s*<\/h2>/
+    )
     expect(markup).toContain('mdm-heading')
     wrapper.unmount()
   })
