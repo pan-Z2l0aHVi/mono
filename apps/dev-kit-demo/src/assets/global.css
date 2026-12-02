@@ -98,6 +98,11 @@ body {
   overflow-wrap: anywhere;
 }
 
+.demo-search-highlight {
+  color: var(--wui-color-accent, #0071e3);
+  background: transparent;
+}
+
 .demo-search-link:focus-visible {
   outline: var(--wui-focus-ring-width, 3px) solid
     var(--wui-color-focus-ring, color-mix(in srgb, var(--wui-color-accent, #0071e3) 40%, transparent));
