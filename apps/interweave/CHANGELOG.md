@@ -1,5 +1,41 @@
 # @greypan/interweave
 
+## 0.2.0
+
+### Minor Changes
+
+- 750b17c: Implement the relationship map page with Go concurrent deterministic force-directed layout, paginated atomic map queries, a custom 2D Canvas exploration engine, session action stack with undo/redo, stacked resource drawers, and a route-leave guard.
+- ec4bc01: Extend embedded MCP server with 6-field `settings_get`, strict `settings_update` with ordered broadcast, and 4 resource-scoped OS tools (`os_open_resource`, `os_reveal_resource`, `os_set_wallpaper`, `os_get_default_app`) guarded by two-stage path validation, passive extension allowlist, Win32 STA COM / `--` safety, 32 MiB & pixel-bomb image checks, and 256 MiB LRU wallpaper cache.
+- ba7c0d5: Expand embedded MCP server with 20 new domain write and sync folder tools (27 tools total), atomic core mutation APIs, real-time `library:changed` GUI synchronization, shared SSRF-safe HTTP protection, and tiered concurrency/drain hardening.
+- 2c2e343: feat(interweave): add local folder auto-import & one-way sync with cross-platform recursive watchers, exclusion rules, mass-delete circuit breaker, and Settings UI; add video preview shortcuts and polish import/restore/empty-state UI
+- 9469a31: Add an embedded read-only local MCP server with settings panel and tray toggle, refine settings dialogs into iOS grouped cards, redesign auto-sync folder management, unify link import/restore dialogs, and add resource list selection keyboard shortcuts.
+- 06f1560: - Prioritize embedded audio metadata cover art (MP3/ID3v2, FLAC, MP4/M4A, OGG/Opus) for music thumbnails in the resource list, detail drawer, and pending import queue, falling back to system thumbnails and default icons.
+  - Extract real default application and File Explorer icons on Windows for the "Open With" menu.
+  - Fix thumbnails stalling in a loading state on Windows for large libraries and remove default pending thumbnail count limits.
+  - Disable download controls on both `<audio>` and `<video>` elements in the preview drawer.
+  - Detect runtime moves of manually added resource files and prompt users with a confirmation dialog (single or batched with checkboxes) to update file paths without renaming titles or stealing window focus, and unify batch delayed-merge confirmation for duplicate imports.
+  - Add `Cmd/Ctrl + C` shortcut support for copying the focused resource in the resource list with a platform shortcut hint in the context menu.
+  - Standardize delete icons across the app to `octicon:trash-16` at the default icon size.
+
+### Patch Changes
+
+- 0874030: Fix remaining untranslated UI strings and locale-specific formatting in English mode, including relative timestamps, list separators, context menu and preview drawer actions, link import placeholder and summary copy, restore dialog/row labels, and native file picker dialog titles.
+- 038f5cc: fix(interweave): align macOS app-domain AppleLanguages with resolved locale under system preference and cover source-only unavailability in thumbnail tests
+- 11ef40b: Fix relationship map drawer refresh window truncation, preserve drawer shell and defer focus reconciliation when tags disappear during stacked overlays, subscribe the map view to non-GUI `library:changed` events, and align map copy, URL probe-on-open, thumbnail backfill deduplication, and note rollback behavior with the library view.
+- 9b878db: fix(interweave): unify link dialog and unavailable fallback icons, prevent scan switch shadow clipping, align detail action icons, and localize macOS system menu items
+- 9507119: Refine the Interweave relationship map UI: extend the canvas behind the sticky header glow, replace the untagged resource button with scattered gray nodes, switch to flat solid-color balls with thick S-shaped cubic Bezier curves and bold borderless colored labels, align the search popover width with the input, move zoom/fit view controls into the top header, trigger `shake()` before the leave-confirmation dialog, and redesign the map resource drawer with iOS cards, a responsive 320px-min grid, default button sizing, and right-click tag editing.
+- 1031cf5: Preview drawers no longer close when a control tooltip hides, image and URL previews gain glass controls with default button sizing (desktop bottom-right, mobile centered), video previews hide the download control, unavailable image thumbnails stop opening the image lightbox, the detail note placeholder copy is updated, and Open With icons render at 18px.
+- 6e4b06b: Polish Interweave UI, add archive resource kind, sync exclusion management, preview more menu, and iOS-style dividers.
+- 3ca6288: Move sync ownership routing, directory exclusion filtering, and media 404 circuit-breaker resolution from `backend/library/runtime.go` down into `core` with targeted `SyncStore` queries and unified `SyncFolderEvent` emission, eliminating N+1 `ActiveSyncOwnershipSnapshot` lookups and redundant event hooks.
+- 2a35b2c: Decouple `media.ThumbnailStore` from `net/http` by returning opened `*ThumbnailAsset` handles (`OpenFileThumbnail`, `OpenURLThumbnail`, `OpenPendingThumbnail`, `OpenCachedThumbnail`, `GetOrBuildThumbnail`, `GetOrBuildPendingThumbnail`) while keeping offline cache CAS self-healing encapsulated inside the store and centralizing HTTP response headers and `http.ServeContent` in `media.Handler`.
+- 3eb4387: Gate real-time library events during initial list loading and trigger a guarded full refresh once settled, preventing slow initial loads from overwriting newer availability or sync updates.
+- af27aaa: Extract the MCP settings, status, and OS bridge adapters out of `apps/interweave/main.go` into `apps/interweave/mcp_bridge.go`, deduplicate settings snapshot projection, and add unit tests covering whitelist field mapping and error translation.
+- 1259de1: Consolidate top menu state deduplication, locale awareness, snapshot materialization, and system role dispatch into a single deep menu module in `internal/shell`, slimming `backend/menu.Service` to a thin Wails RPC facade and removing duplicated menu glue from `main.go`.
+- 108e89c: Remove the ad-hoc `ScheduleBackground` goroutine from `storage.DB` so the storage layer stays focused on SQLite persistence, move coalesced single-file fingerprint hashing with explicit `Stop()` lifecycle into `core.FingerprintRecorder` (drained before `db.Close()`), and deduplicate `FingerprintRecorder.Backfill` to share `runBackfillTasks`.
+- 1edee8f: Consolidate Interweave desktop window lifecycle, light mode, system tray synchronization, macOS Dock visibility, and anti-orphan recovery into a single pure-Go state machine in `internal/shell`, eliminating cross-file state drift and adding race-tested lifecycle coverage.
+- f55fab9: Consolidate sync folder lifecycle orchestration, retry/mass-delete recovery, and missing-root auto-recovery polling into `SyncCoordinator`, shrinking `syncwatch.Manager` to a pure worker engine and eliminating the concurrency race where auto-recovery bypassed `lifecycleMu`.
+- c54dca2: Unify the Interweave Go backend library write surface across GUI and MCP entrypoints, adding concurrent location-drift protection to source refreshes, coalescing watcher index resyncs and change events for batch imports, and consistently emitting library change events across all explicit resource, source, and tag mutations.
+
 ## 0.1.0
 
 ### Minor Changes
