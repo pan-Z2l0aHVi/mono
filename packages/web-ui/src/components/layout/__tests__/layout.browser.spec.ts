@@ -665,6 +665,78 @@ describe('WebUiLayout 组件（浏览器）', () => {
       expect(handle.getAttribute('aria-orientation')).toBe('vertical')
     })
 
+    it('handle 初始化写出 px 整数 ARIA 值域，且兼容非 px sidebarWidth', async () => {
+      const layout = await resizableLayout()
+      layout.sidebarMinWidth = '180px'
+      layout.sidebarMaxWidth = '420px'
+      layout.sidebarWidth = '240px'
+      await layout.updateComplete
+
+      const handle = handleOf(layout)
+      expect(handle.getAttribute('aria-valuemin')).toBe('180')
+      expect(handle.getAttribute('aria-valuemax')).toBe('420')
+      expect(handle.getAttribute('aria-valuenow')).toBe('240')
+      expect(handle.hasAttribute('aria-valuetext')).toBe(false)
+
+      await setViewport(1200, 800)
+      const pctLayout = createLayout()
+      pctLayout.sidebarResizable = true
+      pctLayout.sidebarMinWidth = '150px'
+      pctLayout.sidebarWidth = '25vw'
+      await pctLayout.updateComplete
+      await waitForFrame()
+      await pctLayout.updateComplete
+
+      const pctHandle = handleOf(pctLayout)
+      expect(pctHandle.getAttribute('aria-valuemin')).toBe('150')
+      expect(pctHandle.getAttribute('aria-valuemax')).toBe('600')
+      expect(pctHandle.getAttribute('aria-valuenow')).toBe('300')
+    })
+
+    it('拖拽、键盘步进与 focus 懒同步正确更新 aria-valuemin / max / now', async () => {
+      await setViewport(1200, 800)
+      const layout = await resizableLayout()
+      layout.sidebarMinWidth = '180px'
+      layout.sidebarMaxWidth = '500px'
+      layout.sidebarWidth = '240px'
+      layout.addEventListener('sidebar-width-change', event => {
+        layout.sidebarWidth = (event as CustomEvent<{ width: string }>).detail.width
+      })
+      await layout.updateComplete
+
+      const handle = handleOf(layout)
+
+      // 拖拽过程中实时更新 aria-valuenow，松手后由受控回写维持
+      handle.dispatchEvent(pointer('pointerdown', { clientX: 0 }))
+      await layout.updateComplete
+      handle.dispatchEvent(pointer('pointermove', { clientX: 40 }))
+      await layout.updateComplete
+      expect(handle.getAttribute('aria-valuenow')).toBe('280')
+      handle.dispatchEvent(pointer('pointerup', { clientX: 40 }))
+      await layout.updateComplete
+      expect(handle.getAttribute('aria-valuenow')).toBe('280')
+
+      // 键盘步进与 Home / End 边界钳制
+      handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+      await layout.updateComplete
+      expect(handle.getAttribute('aria-valuenow')).toBe('296')
+
+      handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home' }))
+      await layout.updateComplete
+      expect(handle.getAttribute('aria-valuenow')).toBe('180')
+
+      handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'End' }))
+      await layout.updateComplete
+      expect(handle.getAttribute('aria-valuenow')).toBe('500')
+
+      // 视口缩窄后，仅在 focus 时懒重算 max 并钳制 now
+      await setViewport(820, 800)
+      handle.dispatchEvent(new FocusEvent('focus'))
+      await layout.updateComplete
+      expect(handle.getAttribute('aria-valuemax')).toBe('410')
+      expect(handle.getAttribute('aria-valuenow')).toBe('410')
+    })
+
     /*
      * 键盘焦点只由竖线表达：handle 自己不画 outline——显式 none 是必要的，只删掉
      * outline 规则时浏览器会补上默认焦点环；同时 3px 竖线在 :focus-visible 下显形。

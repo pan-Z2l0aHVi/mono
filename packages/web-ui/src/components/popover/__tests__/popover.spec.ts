@@ -782,6 +782,10 @@ describe('WebUiPopover 组件', () => {
       // 回写落在 trigger slot 的 assigned element 上（不是 shadow 里的包装层）：
       // 包装层不可聚焦，AT 读不到它的 ARIA 状态。
       const trigger = el.querySelector<HTMLElement>('[slot="trigger"]')!
+      const triggerWrapper = el.shadowRoot?.querySelector('.popover-trigger')
+      expect(triggerWrapper).toBeTruthy()
+      expect(triggerWrapper?.hasAttribute('aria-expanded')).toBe(false)
+      expect(triggerWrapper?.hasAttribute('aria-controls')).toBe(false)
       expect(trigger.getAttribute('aria-expanded')).toBe('false')
       expect(trigger.getAttribute('aria-controls')).toBe(panel?.id)
 
@@ -790,6 +794,8 @@ describe('WebUiPopover 组件', () => {
       vi.advanceTimersToNextFrame()
       await waitForUpdate(el)
       expect(trigger.getAttribute('aria-expanded')).toBe('true')
+      expect(triggerWrapper?.hasAttribute('aria-expanded')).toBe(false)
+      expect(triggerWrapper?.hasAttribute('aria-controls')).toBe(false)
 
       cleanupElement(el)
     })

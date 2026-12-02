@@ -164,6 +164,7 @@ export class WebUiLayout extends LitElement {
 
   private _resizeGesture: DragGestureHandle | null = null
   private _resizeStartWidth = 0
+  private _lastResizeAria: { min: number; max: number; now: number } | null = null
   // 拖拽中的临时宽度；由 render 的 styleMap 统一写入，避免与 Lit 样式管理竞争。
   @state() private _resizeWidth: string | null = null
 
@@ -187,6 +188,47 @@ export class WebUiLayout extends LitElement {
     return Math.max(upper, this._resolveSidebarMinWidth())
   }
 
+  private _resolveResizeAria(): { min: number; max: number; now: number } {
+    const min = Math.round(this._resolveSidebarMinWidth())
+    const max = Math.max(min, Math.round(this._resolveSidebarMaxWidth()))
+
+    let rawNow: number
+    if (this._resizeWidth !== null) {
+      rawNow = this._parsePx(this._resizeWidth, min)
+    } else {
+      const pxMatch = /^\s*(\d+(?:\.\d+)?)px\s*$/i.exec(this.sidebarWidth)
+      if (pxMatch) {
+        rawNow = Number.parseFloat(pxMatch[1]!)
+      } else {
+        const aside = this.renderRoot.querySelector('aside')
+        rawNow = aside
+          ? this._parsePx(window.getComputedStyle(aside).width, min)
+          : this._parsePx(this.sidebarWidth, min)
+      }
+    }
+
+    const now = Math.round(clamp(rawNow, min, max))
+    return { min, max, now }
+  }
+
+  private _syncResizeAria() {
+    if (!this.sidebarResizable || this.sidebarCollapsed || this.mobile) return
+    const next = this._resolveResizeAria()
+    if (
+      this._lastResizeAria &&
+      this._lastResizeAria.min === next.min &&
+      this._lastResizeAria.max === next.max &&
+      this._lastResizeAria.now === next.now
+    ) {
+      return
+    }
+    this.requestUpdate()
+  }
+
+  private _handleResizeFocus() {
+    this._syncResizeAria()
+  }
+
   private _isResizing(): boolean {
     return this._resizeGesture?.isDragging() ?? false
   }
@@ -198,6 +240,8 @@ export class WebUiLayout extends LitElement {
 
     const aside = this.renderRoot.querySelector('aside')
     if (!aside) return
+
+    this._syncResizeAria()
 
     // 拖拽起点以 computed width 为准，保证零位移松手不会派发陈旧宽度。
     this._resizeStartWidth = this._parsePx(window.getComputedStyle(aside).width, this._parsePx(this.sidebarWidth, 240))
@@ -250,6 +294,7 @@ export class WebUiLayout extends LitElement {
   private _handleResizeKeydown(e: KeyboardEvent) {
     if (!this.sidebarResizable || this.sidebarCollapsed || this.mobile || this._isResizing()) return
 
+    this._syncResizeAria()
     const min = this._resolveSidebarMinWidth()
     const max = this._resolveSidebarMaxWidth()
     const aside = this.renderRoot.querySelector('aside')
@@ -300,6 +345,7 @@ export class WebUiLayout extends LitElement {
 
   override firstUpdated() {
     this._syncBannerPresence()
+    this._syncResizeAria()
   }
 
   private _onBannerSlotChange() {
@@ -391,6 +437,9 @@ export class WebUiLayout extends LitElement {
       </div>
     `
 
+    const resizeAria = this.sidebarResizable && !this.sidebarCollapsed ? this._resolveResizeAria() : null
+    this._lastResizeAria = resizeAria
+
     const desktopLayout = html`
       <div class="layout-body">
         <div class="sidebar-wrapper">
@@ -405,7 +454,7 @@ export class WebUiLayout extends LitElement {
               ${this.sidebarCollapsible ? html`<div class="sidebar-toggle-area">${desktopToggle}</div>` : nothing}
             </div>
             ${
-              this.sidebarResizable && !this.sidebarCollapsed
+              resizeAria
                 ? html`
                     <div
                       class="sidebar-resize-handle wui-no-select"
@@ -413,6 +462,10 @@ export class WebUiLayout extends LitElement {
                       tabindex="0"
                       aria-orientation="vertical"
                       aria-label=${resolveBuiltinLabelSet(this.ariaLabels, 'resizeSidebar')}
+                      aria-valuemin=${String(resizeAria.min)}
+                      aria-valuemax=${String(resizeAria.max)}
+                      aria-valuenow=${String(resizeAria.now)}
+                      @focus=${this._handleResizeFocus}
                       @pointerdown=${this._handleResizePointerDown}
                       @keydown=${this._handleResizeKeydown}
                     ></div>

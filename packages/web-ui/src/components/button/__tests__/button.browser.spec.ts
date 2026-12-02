@@ -237,6 +237,52 @@ describe('WebUiButton 组件（浏览器）', () => {
     return `rgb(${values.join(', ')})`
   }
 
+  it.each(['light', 'dark'] as const)(
+    '%s danger 按钮在 rest、hover 与 grouped 透明底均满足 >= 4.5:1 对比度',
+    async appearance => {
+      const theme = document.createElement('web-ui-theme')
+      theme.setAttribute('appearance', appearance)
+      theme.setAttribute('motion', 'reduced')
+      theme.style.padding = '64px'
+      const button = document.createElement('web-ui-button') as WebUiButton
+      button.variant = 'danger'
+      button.textContent = 'Delete'
+      const group = document.createElement('web-ui-button-group')
+      const groupedDanger = document.createElement('web-ui-button') as WebUiButton
+      groupedDanger.variant = 'danger'
+      groupedDanger.textContent = 'Grouped Delete'
+      group.append(groupedDanger)
+      const outside = document.createElement('div')
+      outside.textContent = 'Outside'
+      outside.style.cssText = 'width: 100px; height: 40px; margin-top: 48px'
+      theme.append(button, group, outside)
+      document.body.append(theme)
+      await Promise.all([
+        waitForUpdate(theme),
+        waitForUpdate(button),
+        waitForUpdate(group),
+        waitForUpdate(groupedDanger)
+      ])
+
+      const inner = button.shadowRoot!.querySelector('button')!
+      const groupedInner = groupedDanger.shadowRoot!.querySelector('button')!
+      const readColor = (el: HTMLElement) => normalizedRgb(getComputedStyle(el).color)
+      const readBg = (el: HTMLElement) => normalizedRgb(getComputedStyle(el).backgroundColor)
+
+      await userEvent.hover(outside)
+      expect(contrastRatio(readColor(inner), readBg(inner))).toBeGreaterThanOrEqual(4.5)
+
+      await userEvent.hover(button)
+      expect(contrastRatio(readColor(inner), readBg(inner))).toBeGreaterThanOrEqual(4.5)
+      await userEvent.hover(outside)
+
+      // is-grouped 透明底叠加在 --wui-color-surface 上时，文字依然满足 >= 4.5:1
+      const surfaceBg = normalizedRgb(resolvedColor(theme, 'var(--wui-color-surface)'))
+      expect(getComputedStyle(groupedInner).backgroundColor).toBe('rgba(0, 0, 0, 0)')
+      expect(contrastRatio(readColor(groupedInner), surfaceBg)).toBeGreaterThanOrEqual(4.5)
+    }
+  )
+
   it('secondary 在浅色与深色都从当前继承的 secondary 面派生，作用域覆盖依然生效', async () => {
     const theme = document.createElement('web-ui-theme')
     theme.setAttribute('appearance', 'light')

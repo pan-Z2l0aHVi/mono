@@ -253,8 +253,8 @@ export class WebUiPopover extends defineOverlayDelayProps(LitElement) {
 
   /*
    * trigger 包装 div 不可聚焦，AT 读不到其 aria 状态：把 aria-expanded /
-   * aria-controls 同步回写到 trigger slot 的首个 assigned element（Q8a）。
-   * 包装 div 上的同名属性保留（additive，兼容既有查询）。
+   * aria-controls 同步回写到 trigger slot 的首个 assigned element（Q8a），
+   * 不在 .popover-trigger 包装层上重复挂载，避免无 role 容器产生无效 ARIA 属性。
    */
   private _syncTriggerAria() {
     const trigger = this._queryTrigger()
@@ -286,12 +286,7 @@ export class WebUiPopover extends defineOverlayDelayProps(LitElement) {
   override render() {
     return html`
       <div class="popover-anchor">
-        <div
-          class="popover-trigger"
-          aria-expanded=${String(this.open)}
-          aria-controls=${this._panelId}
-          @click=${this._declarative.handleTriggerClick}
-        >
+        <div class="popover-trigger" @click=${this._declarative.handleTriggerClick}>
           <slot name="trigger"></slot>
         </div>
         <div
