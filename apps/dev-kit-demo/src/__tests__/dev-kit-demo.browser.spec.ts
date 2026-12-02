@@ -1,10 +1,15 @@
 import '@/assets/global.css'
 
 import { setViewport } from '@greypan/doc-demo-kit/testing.viewport'
-import type { WebUiCollapse, WebUiLayout } from '@greypan/web-ui'
+import type { WebUiCollapse, WebUiIcon, WebUiLayout } from '@greypan/web-ui'
+import {
+  icOutlineMotionPhotosOff,
+  materialSymbolsMotionPhotosAutoOutlineRounded,
+  materialSymbolsMotionPhotosOnOutlineRounded
+} from '@greypan/web-ui/icons'
 import { createHead } from '@unhead/vue/client'
 import { describe, expect, it } from 'vite-plus/test'
-import { createApp } from 'vue'
+import { createApp, nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { routes } from 'vue-router/auto-routes'
 
@@ -257,6 +262,32 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
     try {
       await waitFor(() => (host.textContent?.includes('404') ? true : null))
       expect(host.textContent).toContain('404')
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('全局动效图标触发器与选中值同步', async () => {
+    const { host, cleanup } = await mountAppAt('/home')
+    try {
+      const select = await waitFor(() =>
+        host.querySelector<HTMLElement & { value: string }>('web-ui-select[aria-label="全局动效"]')
+      )
+      const iconOf = () => select.querySelector<WebUiIcon>('[slot="trigger"]')
+      const pick = async (value: string) => {
+        select.value = value
+        select.dispatchEvent(new Event('change', { bubbles: true }))
+        await nextTick()
+      }
+
+      await pick('full')
+      expect(iconOf()?.icon).toBe(materialSymbolsMotionPhotosOnOutlineRounded)
+
+      await pick('reduced')
+      expect(iconOf()?.icon).toBe(icOutlineMotionPhotosOff)
+
+      await pick('system')
+      expect(iconOf()?.icon).toBe(materialSymbolsMotionPhotosAutoOutlineRounded)
     } finally {
       cleanup()
     }
