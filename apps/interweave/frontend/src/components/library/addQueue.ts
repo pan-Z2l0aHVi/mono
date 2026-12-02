@@ -1,5 +1,6 @@
 import { computed, ref, type ComputedRef, type Ref } from 'vue'
 
+import { createBatchDialogCollector } from '@/composables/useBatchDialogCollector'
 import type { LibraryQueueItem, LibraryQueueItemStatus, LibraryRuntime } from '@/services/library'
 
 import type { ResourceLocationMatchDTO } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
@@ -51,8 +52,10 @@ export type LibraryBatchCreate = (
 
 export interface LibraryAddQueueController {
   queue: Ref<LibraryQueueItem[]>
-  /** 当前等待用户裁决的重复提示；null 表示没有待裁决项。页面据此渲染 dialog。 */
-  duplicatePrompt: Ref<LibraryDuplicatePrompt | null>
+  /** 当前等待用户裁决的重复提示（首项，兼容单条消费者）；null 表示没有待裁决项。 */
+  duplicatePrompt: ComputedRef<LibraryDuplicatePrompt | null>
+  /** 当前等待用户裁决的重复提示批次（单条或多条合并展示）。 */
+  duplicatePrompts: Ref<LibraryDuplicatePrompt[]>
   /** 正在逐项提交资源；页面据此禁用提交入口。 */
   submitting: Ref<boolean>
   /** 最近一次提交里失败的项数；失败项留在队列里可重试。 */
@@ -73,6 +76,7 @@ export interface LibraryAddQueueController {
   setItemStatus(itemId: string, status: LibraryQueueItemStatus, error?: string | null): void
   /** 裁决当前重复提示；accept=false（取消）时该项不入队。 */
   resolveDuplicate(accept: boolean): void
+  resolveDuplicates(acceptedLocations: string[]): void
   renameItem(itemId: string, title: string): void
   setItemTags(itemId: string, tags: string[]): void
   removeItem(itemId: string): Promise<void>
@@ -123,12 +127,17 @@ export function createLibraryAddQueue(runtime: PreviewRuntime, lease: PreviewLea
   // id → 队列项的镜像索引：replaceItem/validity 查找在万级批次下必须 O(1)。
   // 结构性变更（过滤、清空）后必须调用 rebuildQueueIndex 重建镜像。
   const queueById = new Map<string, LibraryQueueItem>()
-  const duplicatePrompt = ref<LibraryDuplicatePrompt | null>(null)
+  const duplicateCollector = createBatchDialogCollector<LibraryDuplicatePrompt>({
+    delayMs: 0,
+    getKey: item => item.location
+  })
+  const duplicatePrompts = duplicateCollector.activeBatch
+  const duplicatePrompt = computed<LibraryDuplicatePrompt | null>(() => duplicatePrompts.value[0] ?? null)
   const submitting = ref(false)
   const failureCount = ref(0)
   const progress = ref({ done: 0, total: 0 })
   const readonlyProgress = computed(() => progress.value)
-  let settleDuplicate: ((accept: boolean) => void) | null = null
+  let settleDuplicateBatch: ((acceptedLocations: Set<string>) => void) | null = null
   // 逐项查询与逐项确认都是异步的：串在一条链上，弹窗才不会叠加，顺序也与提交顺序一致。
   let chain: Promise<void> = Promise.resolve()
   // 停止按钮经 close() 触达在途的批量任务：置取消标志并请求后端停止后续项。
@@ -167,54 +176,54 @@ export function createLibraryAddQueue(runtime: PreviewRuntime, lease: PreviewLea
       })
   }
 
-  function resolveDuplicate(accept: boolean) {
-    const settle = settleDuplicate
-    settleDuplicate = null
-    duplicatePrompt.value = null
-    settle?.(accept)
+  function resolveDuplicates(acceptedLocations: string[]) {
+    const settle = settleDuplicateBatch
+    settleDuplicateBatch = null
+    duplicateCollector.complete()
+    settle?.(new Set(acceptedLocations))
   }
 
-  function askDuplicate(prompt: LibraryDuplicatePrompt) {
-    duplicatePrompt.value = prompt
-    return new Promise<boolean>(resolve => {
-      settleDuplicate = resolve
+  function resolveDuplicate(accept: boolean) {
+    const accepted = accept ? duplicatePrompts.value.map(item => item.location) : []
+    resolveDuplicates(accepted)
+  }
+
+  function askDuplicateBatch(prompts: LibraryDuplicatePrompt[]) {
+    duplicateCollector.pushMany(prompts)
+    duplicateCollector.flushNow()
+    return new Promise<Set<string>>(resolve => {
+      settleDuplicateBatch = resolve
     })
   }
 
-  // decisions 记录同一批次内每个位置已给出的裁决：同一位置只查、只问一次，
-  // 且取消过的位置在后续重复项上继续跳过，不会被自动放行。
-  async function confirmBeforeEnqueue(
-    location: string,
-    kind: QueueKind,
-    decisions: Map<string, boolean>,
-    startedAt: number
-  ) {
-    // 无 Wails bridge 时没有库可查，直接入队。
-    if (!runtime.isAvailable) return true
-    const decided = decisions.get(location)
-    if (decided !== undefined) return decided
-    try {
-      const matches = await runtime.resources.findLocationMatches(location, KIND_BY_SOURCE[kind].sourceType)
-      if (!matches.length) {
-        decisions.set(location, true)
-        return true
-      }
-      // 查询在途时用户可能已经关掉添加 dialog：此时弹窗会成为没有归属的悬空确认，
-      // 按取消放行。调用方的代次检查在 await 之后才发生，那时弹窗已经弹出，来不及。
-      if (startedAt !== generation) return false
-      const accept = await askDuplicate({ kind, location, matches })
-      decisions.set(location, accept)
-      return accept
-    } catch {
-      // 查询失败按未命中处理：这条提示是轻提示，真正的纳入仍由 CreateResource 校验路径把关，
-      // 与 prepareItem 的失败降级同理，不因此让用户无法添加。
-      return true
+  function pushQueueItem(kind: QueueKind, location: string, queued: Set<string>) {
+    const item: LibraryQueueItem = {
+      id: queueId(kind),
+      kind,
+      resourceKind: KIND_BY_SOURCE[kind].resourceKind,
+      // URL 的名字交给后端定（hostname 或页面 <title>）：这里预填一个猜测值，提交时
+      // 会把后端已经取好的名字覆盖掉。addResource 只在标题非空时才改名。
+      title: kind === 'url' ? '' : titleFromLocation(location),
+      location,
+      tags: [],
+      previewToken: null,
+      mediaUrl: null,
+      status: 'pending',
+      error: null
     }
+    queue.value.push(item)
+    // 从 ref 读回的就是代理：保存它，后续 replaceItem 的原位写入才会触发依赖。
+    const stored = queue.value[queue.value.length - 1]!
+    queueById.set(stored.id, stored)
+    queued.add(location)
+    // 只有文件能本地准备预览，URL 的入口要等后端抓过才知道它是什么。
+    if (kind === 'file') prepareItem(item)
   }
 
   async function enqueueLocations(kind: QueueKind, locations: string[], startedAt: number) {
     const queued = new Set(queue.value.map(item => item.location))
-    const decisions = new Map<string, boolean>()
+    const seenDuplicates = new Set<string>()
+    const batchDuplicates: LibraryDuplicatePrompt[] = []
     // 进度按「已消费的输入位置」计：入队、重复跳过与取消裁决都算处理完成，
     // 这样加载中的按钮展示的比值始终收敛到 total，不会停在中间值。
     progress.value = { done: 0, total: locations.length }
@@ -232,37 +241,37 @@ export function createLibraryAddQueue(runtime: PreviewRuntime, lease: PreviewLea
         progress.value = { ...progress.value, done: index + 1 }
       }
       const location = value.trim()
-      if (!location || queued.has(location)) {
+      if (!location || queued.has(location) || seenDuplicates.has(location)) {
         settle()
         continue
       }
-      if (!(await confirmBeforeEnqueue(location, kind, decisions, startedAt))) {
-        settle()
-        continue
+      if (runtime.isAvailable) {
+        try {
+          const matches = await runtime.resources.findLocationMatches(location, KIND_BY_SOURCE[kind].sourceType)
+          if (startedAt !== generation) return
+          if (matches.length > 0) {
+            seenDuplicates.add(location)
+            batchDuplicates.push({ kind, location, matches })
+            settle()
+            continue
+          }
+        } catch {
+          // 查询失败按未命中处理：真正的纳入仍由 CreateResource 校验路径把关。
+        }
       }
       if (startedAt !== generation) return
-      const item: LibraryQueueItem = {
-        id: queueId(kind),
-        kind,
-        resourceKind: KIND_BY_SOURCE[kind].resourceKind,
-        // URL 的名字交给后端定（hostname 或页面 <title>）：这里预填一个猜测值，提交时
-        // 会把后端已经取好的名字覆盖掉。addResource 只在标题非空时才改名。
-        title: kind === 'url' ? '' : titleFromLocation(location),
-        location,
-        tags: [],
-        previewToken: null,
-        mediaUrl: null,
-        status: 'pending',
-        error: null
-      }
-      queue.value.push(item)
-      // 从 ref 读回的就是代理：保存它，后续 replaceItem 的原位写入才会触发依赖。
-      const stored = queue.value[queue.value.length - 1]!
-      queueById.set(stored.id, stored)
-      queued.add(location)
-      // 只有文件能本地准备预览，URL 的入口要等后端抓过才知道它是什么。
-      if (kind === 'file') prepareItem(item)
+      pushQueueItem(kind, location, queued)
       settle()
+    }
+
+    if (batchDuplicates.length > 0 && startedAt === generation) {
+      const accepted = await askDuplicateBatch(batchDuplicates)
+      if (startedAt !== generation) return
+      for (const prompt of batchDuplicates) {
+        if (accepted.has(prompt.location) && !queued.has(prompt.location)) {
+          pushQueueItem(prompt.kind, prompt.location, queued)
+        }
+      }
     }
   }
 
@@ -473,6 +482,7 @@ export function createLibraryAddQueue(runtime: PreviewRuntime, lease: PreviewLea
   return {
     queue,
     duplicatePrompt,
+    duplicatePrompts,
     submitting,
     failureCount,
     progress: readonlyProgress,
@@ -482,6 +492,7 @@ export function createLibraryAddQueue(runtime: PreviewRuntime, lease: PreviewLea
     enqueueURLs,
     setItemStatus,
     resolveDuplicate,
+    resolveDuplicates,
     renameItem,
     setItemTags,
     removeItem,

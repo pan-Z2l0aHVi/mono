@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { WebUiContextMenu, WebUiDialog, WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
 import { shake, toast } from '@greypan/web-ui'
-import { codiconEye, lucideExternalLink, lucideInfo, lucideTags, radixIconsTrash } from '@greypan/web-ui/icons'
+import { codiconEye, lucideExternalLink, lucideInfo, lucideTags, octiconTrash16 } from '@greypan/web-ui/icons'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 
@@ -621,12 +621,7 @@ const noopEditorRef = () => {}
           style="--wui-icon-color: var(--wui-color-danger, #dc2626); color: var(--wui-color-danger, #dc2626)"
           @click="openDeleteConfirm(contextResource)"
         >
-          <web-ui-icon
-            slot="prefix"
-            class="[--wui-icon-color:var(--wui-color-danger)]"
-            :icon="radixIconsTrash"
-            :size="16"
-          />
+          <web-ui-icon slot="prefix" class="[--wui-icon-color:var(--wui-color-danger)]" :icon="octiconTrash16" />
           删除
         </web-ui-dropdown-item>
       </div>

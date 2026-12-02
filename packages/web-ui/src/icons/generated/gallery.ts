@@ -115,6 +115,7 @@ import lucideX from './lucide-x'
 import lucideZoomIn from './lucide-zoom-in'
 import lucideZoomOut from './lucide-zoom-out'
 import mdiTagSearchOutline from './mdi-tag-search-outline'
+import octiconTrash16 from './octicon-trash-16'
 import oouiClose from './ooui-close'
 import radixIconsPanelLeftMinimized from './radix-icons-panel-left-minimized'
 import radixIconsReset from './radix-icons-reset'
@@ -241,6 +242,7 @@ export const iconGallery: Record<string, IconifyIcon> = {
   lucideZoomIn,
   lucideZoomOut,
   mdiTagSearchOutline,
+  octiconTrash16,
   oouiClose,
   radixIconsPanelLeftMinimized,
   radixIconsReset,

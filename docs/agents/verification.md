@@ -6,6 +6,7 @@
 
 请求推送分支或创建 PR 前，以 [`ci.yml`](../../.github/workflows/ci.yml) 的 `check` job 为清单，在本地**全量**跑通本机可执行的全部检查并退出 `0`（不做相关性裁剪）；修复后重跑至最终待推送状态全绿。
 
+- **统一走聚合入口 `pnpm run check-code`**：代码检查阶段直接执行 `pnpm run check-code`（完整跑通其聚合项，而非只跑 `vp check` 等单项）。
 - **已跟踪面复跑**：`test-scripts` 与 `check-context` 依赖 `git ls-files`；新增脚本、测试或文档须暂存/提交进入跟踪面后重跑，未跟踪态通过不算数。
 - **Changeset 本地预检**：`pre-commit` 不跑 `check-changeset`；推送前本地执行 `pnpm run check-changeset --base origin/main --head HEAD`。
 - **稀疏检出先还原**：若启用过 [`apps-sparse-checkout`](../../.agents/skills/apps-sparse-checkout/SKILL.md)，推送前先 `--restore` 恢复全树再跑全量 `check`。

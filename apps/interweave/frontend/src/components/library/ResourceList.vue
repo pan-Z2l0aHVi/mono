@@ -8,7 +8,7 @@ import {
   lucidePenLine,
   lucideRefreshCw,
   lucideTags,
-  radixIconsTrash
+  octiconTrash16
 } from '@greypan/web-ui/icons'
 import { WindowVirtualizer } from 'virtua/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -292,6 +292,23 @@ function handleRowsKeydown(event: KeyboardEvent) {
     return
   }
 
+  if (
+    event.key.toLowerCase() === 'c' &&
+    !event.shiftKey &&
+    isPrimarySelectionModifier(event) &&
+    !hasActiveTextSelection()
+  ) {
+    const resource =
+      target === rowsRef.value
+        ? (props.resources.find(item => item.id === props.activeResourceId) ?? null)
+        : resourceForRow(target)
+    if (resource?.available) {
+      event.preventDefault()
+      handleCopy(resource)
+    }
+    return
+  }
+
   if (event.ctrlKey || event.metaKey || event.altKey) return
 
   if (event.key === 'Escape' && props.selectionMode) {
@@ -537,11 +554,22 @@ function handleBlankContextMenu(event: MouseEvent) {
   }
 }
 
-function isPrimarySelectionModifier(event: MouseEvent | KeyboardEvent): boolean {
+function isMacPlatform(): boolean {
   const os = wailsPlatformOS()
-  const isMac = os === 'darwin' || (!os && /Macintosh|Mac OS X/.test(window.navigator.userAgent))
-  return isMac ? event.metaKey && !event.ctrlKey && !event.altKey : event.ctrlKey && !event.metaKey && !event.altKey
+  return os === 'darwin' || (!os && /Macintosh|Mac OS X/.test(window.navigator.userAgent))
 }
+
+function isPrimarySelectionModifier(event: MouseEvent | KeyboardEvent): boolean {
+  return isMacPlatform()
+    ? event.metaKey && !event.ctrlKey && !event.altKey
+    : event.ctrlKey && !event.metaKey && !event.altKey
+}
+
+function hasActiveTextSelection(): boolean {
+  return Boolean(window.getSelection?.()?.toString().trim())
+}
+
+const copyShortcutHint = computed(() => (isMacPlatform() ? '⌘C' : 'Ctrl+C'))
 
 function onRowSelect(resource: ResourceView, event?: MouseEvent) {
   if (sweep.consumeRowClick()) return
@@ -852,6 +880,7 @@ function handleRenameChange(resource: ResourceView, event: WebUiEvent<WebUiEdita
       <web-ui-dropdown-item v-if="contextResource?.available" @click="handleCopy(contextResource)">
         <web-ui-icon slot="prefix" :icon="icOutlineContentCopy" :size="14" />
         拷贝
+        <span slot="suffix" class="text-xs text-(--wui-color-text-tertiary)">{{ copyShortcutHint }}</span>
       </web-ui-dropdown-item>
       <web-ui-dropdown-item
         v-if="copyableSource(contextResource)"
@@ -888,12 +917,7 @@ function handleRenameChange(resource: ResourceView, event: WebUiEvent<WebUiEdita
         style="color: var(--wui-color-danger, #dc2626); --wui-icon-color: var(--wui-color-danger, #dc2626)"
         @click="handleDelete(contextResource)"
       >
-        <web-ui-icon
-          slot="prefix"
-          class="[--wui-icon-color:var(--wui-color-danger)]"
-          :icon="radixIconsTrash"
-          :size="16"
-        />
+        <web-ui-icon slot="prefix" class="[--wui-icon-color:var(--wui-color-danger)]" :icon="octiconTrash16" />
         删除
       </web-ui-dropdown-item>
     </div>

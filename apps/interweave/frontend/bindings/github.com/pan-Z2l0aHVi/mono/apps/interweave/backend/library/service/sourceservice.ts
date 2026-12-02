@@ -42,6 +42,14 @@ export function DiscardRecoveryScan(scanID: string): $CancellablePromise<void> {
 }
 
 /**
+ * MarkSourceUnavailable 在用户取消「原文件已移动」路径更新时立即将该文件来源标记为失效。
+ * 严格经 AvailabilityGate 写入并推送可用性翻转事件。
+ */
+export function MarkSourceUnavailable(sourceID: string): $CancellablePromise<void> {
+    return $Call.ByID(1530391565, sourceID);
+}
+
+/**
  * PollRecoveryScan returns and consumes candidates accumulated since the last poll.
  */
 export function PollRecoveryScan(scanID: string): $CancellablePromise<$models.RecoveryScanUpdateDTO | null> {

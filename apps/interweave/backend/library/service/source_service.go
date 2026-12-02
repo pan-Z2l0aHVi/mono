@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/i18n"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/core"
@@ -11,15 +12,21 @@ import (
 
 // 作为 Wails 外观呈现 Source 能力，产品规则与写后完整视图回读由 core 承载。
 type SourceService struct {
-	core   *core.Library
-	urls   media.URLBuilder
-	locale func() i18n.Locale
+	core             *core.Library
+	urls             media.URLBuilder
+	locale           func() i18n.Locale
+	availabilityGate func(ctx context.Context, sourceID string, available bool) error
 }
 
 // 保持外观与产品规则解耦。
 func NewSourceService(c *core.Library, opts ...ServiceOption) *SourceService {
 	cfg := resolveServiceConfig(opts...)
-	return &SourceService{core: c, urls: cfg.urls, locale: cfg.locale}
+	return &SourceService{
+		core:             c,
+		urls:             cfg.urls,
+		locale:           cfg.locale,
+		availabilityGate: cfg.availabilityGate,
+	}
 }
 
 // AddSource 补充备用入口，不改变用户当前的首选入口，也不覆盖已维护的资源语义。
@@ -92,4 +99,13 @@ func (s *SourceService) ProbeURLSourceOnOpen(ctx context.Context, sourceID strin
 		Resource: resourceViewToDTOWithURLs(result.Resource, s.urls),
 		Outcome:  sourceProbeOutcomeDTO(result.Outcome),
 	}, nil
+}
+
+// MarkSourceUnavailable 在用户取消「原文件已移动」路径更新时立即将该文件来源标记为失效。
+// 严格经 AvailabilityGate 写入并推送可用性翻转事件。
+func (s *SourceService) MarkSourceUnavailable(ctx context.Context, sourceID string) error {
+	if s.availabilityGate == nil {
+		return errors.New("availability gate is not configured")
+	}
+	return s.availabilityGate(ctx, sourceID, false)
 }

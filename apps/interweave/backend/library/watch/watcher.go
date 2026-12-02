@@ -26,6 +26,16 @@ import (
 // Emitter 把一次实际发生的可用性翻转交给装配层推送；watch 不感知 Wails 与 DTO。
 type Emitter func(change core.AvailabilityChange)
 
+// MoveEmitter 把监听捕获到的「手动添加资源原文件已移动」候选交给装配层推送给前端弹窗确认。
+type MoveEmitter func(candidate core.FileMovedCandidate)
+
+// MoveDetector 由 core.Library 实现，通过双层指纹定位确认文件是否被移动到唯一新路径。
+type MoveDetector interface {
+	FindMovedFileCandidate(ctx context.Context, sourceID string, recentCreates []string) (*core.FileMovedCandidate, bool, error)
+}
+
+const recentCreateTTL = 2 * time.Second
+
 // AvailabilitySink 是监听侧依赖 core 的窄接缝，由 core.Library 实现。
 type AvailabilitySink interface {
 	// ApplyFileAvailability 写入口；返回 nil 表示可用性没有翻转。
@@ -65,7 +75,15 @@ var (
 	maxWatchedPaths      = 4096
 	probeQueueCapacity   = 256
 	maxProbeBatch        = 64
+	moveQueueCapacity    = 64
+	moveConfirmTimeout   = 3 * time.Minute
 )
+
+type moveCheckTask struct {
+	sourceID      string
+	oldPath       string
+	recentCreates []string
+}
 
 func newRealFSWatcher() (fsEvents, error) {
 	fs, err := fsnotify.NewWatcher()
@@ -82,6 +100,10 @@ type Watcher struct {
 	fs   fsEvents
 	gate *AvailabilityGate
 
+	moveMu       sync.RWMutex
+	moveDetector MoveDetector
+	moveEmitter  MoveEmitter
+
 	mu       sync.Mutex
 	dirRefs  map[string]int // 目录 → 引用它的 file source 数
 	dirPaths map[string]int // 目录 → 估算占用的 fd 数（1 + 条目数）
@@ -93,10 +115,13 @@ type Watcher struct {
 	runCancel context.CancelFunc
 	stopped   bool
 
-	pendMu   sync.Mutex
-	pending  map[string]*time.Timer // 路径 → trailing debounce 定时器；Stop 置 nil 表示已停
-	suspects map[string]bool        // 路径 → 已失败一次，等待第二个窗口确认
-	probeQ   chan string
+	pendMu             sync.Mutex
+	pending            map[string]*time.Timer // 路径 → trailing debounce 定时器；Stop 置 nil 表示已停
+	suspects           map[string]bool        // 路径 → 已失败一次，等待第二个窗口确认
+	recentCreates      map[string]time.Time   // 最近收到的 Create 路径 → 时间戳，用于实时层移动配对
+	moveFallbackTimers map[string]*time.Timer // sourceID → 发出移动事件后的服务端失效兜底定时器
+	probeQ             chan string
+	moveQ              chan moveCheckTask
 	// syncCh 是缓冲为 1 的对账请求通道：RequestSync 非阻塞投递，多次未消费的请求
 	// 合并为一次，由 runReconcile（绝不放 runEvents）在自己的协程上消费。
 	syncCh   chan struct{}
@@ -111,21 +136,32 @@ func NewWatcher(gate *AvailabilityGate) (*Watcher, error) {
 		return nil, err
 	}
 	return &Watcher{
-		fs:       fs,
-		gate:     gate,
-		dirRefs:  map[string]int{},
-		dirPaths: map[string]int{},
-		pending:  map[string]*time.Timer{},
-		suspects: map[string]bool{},
-		probeQ:   make(chan string, probeQueueCapacity),
-		syncCh:   make(chan struct{}, 1),
-		done:     make(chan struct{}),
+		fs:                 fs,
+		gate:               gate,
+		dirRefs:            map[string]int{},
+		dirPaths:           map[string]int{},
+		pending:            map[string]*time.Timer{},
+		suspects:           map[string]bool{},
+		recentCreates:      map[string]time.Time{},
+		moveFallbackTimers: map[string]*time.Timer{},
+		probeQ:             make(chan string, probeQueueCapacity),
+		moveQ:              make(chan moveCheckTask, moveQueueCapacity),
+		syncCh:             make(chan struct{}, 1),
+		done:               make(chan struct{}),
 	}, nil
 }
 
 // errWatcherNotRunnable 表示 Start 在已停止（含从未启动就 Stop）或已在运行的
 // Watcher 上不可执行：与其静默启动一套立即被关闭的协程，不如把状态如实上报。
 var errWatcherNotRunnable = errors.New("watch: watcher is already started or stopped")
+
+// SetMoveHandler 晚绑定文件移动检测器与事件出口，供装配层注入。
+func (w *Watcher) SetMoveHandler(detector MoveDetector, emit MoveEmitter) {
+	w.moveMu.Lock()
+	defer w.moveMu.Unlock()
+	w.moveDetector = detector
+	w.moveEmitter = emit
+}
 
 // Start 先全量对账再启动事件循环、探测 worker 与定期对账。
 // 「未停止检查、runCtx 派生与 wg 计量」在 mu 锁内原子完成：初始对账失败时撤销
@@ -138,7 +174,7 @@ func (w *Watcher) Start(ctx context.Context) error {
 	}
 	runCtx, cancel := context.WithCancel(ctx)
 	w.runCancel = cancel
-	w.wg.Add(3)
+	w.wg.Add(4)
 	w.mu.Unlock()
 
 	if err := w.SyncSources(runCtx); err != nil {
@@ -146,7 +182,7 @@ func (w *Watcher) Start(ctx context.Context) error {
 		w.runCancel = nil
 		w.mu.Unlock()
 		cancel()
-		w.wg.Add(-3)
+		w.wg.Add(-4)
 		return err
 	}
 
@@ -159,13 +195,14 @@ func (w *Watcher) Start(ctx context.Context) error {
 	if stopped {
 		// 初始对账期间 Stop 已到达：协程尚未启动，撤销计量并同步清理。
 		cancel()
-		w.wg.Add(-3)
+		w.wg.Add(-4)
 		return errWatcherNotRunnable
 	}
 
 	go w.runEvents(runCtx)
 	go w.runProbes(runCtx)
 	go w.runReconcile(runCtx)
+	go w.runMoveChecks(runCtx)
 	return nil
 }
 
@@ -245,8 +282,13 @@ func (w *Watcher) Stop() {
 		pending := w.pending
 		w.pending = nil
 		w.suspects = nil
+		moveFallbacks := w.moveFallbackTimers
+		w.moveFallbackTimers = nil
 		w.pendMu.Unlock()
 		for _, timer := range pending {
+			timer.Stop()
+		}
+		for _, timer := range moveFallbacks {
 			timer.Stop()
 		}
 
@@ -358,6 +400,9 @@ func (w *Watcher) handleEvent(event fsnotify.Event) {
 	// 被监听目录自身消失或改名时交给定期对账：旧路径已无法定位库内位置，重探没有意义。
 	if w.isWatchedDir(event.Name) {
 		return
+	}
+	if event.Has(fsnotify.Create) {
+		w.recordRecentCreate(event.Name)
 	}
 	w.scheduleProbe(event.Name)
 }
@@ -497,8 +542,20 @@ func (w *Watcher) applyBatch(ctx context.Context, paths []string) {
 			w.scheduleProbe(path)
 			continue
 		}
+		var recentCreates []string
+		if !servable {
+			recentCreates = w.snapshotRecentCreates()
+		}
 		for _, sourceID := range sourceIDs {
-			w.applyAvailability(ctx, sourceID, servable)
+			if servable {
+				w.cancelMoveFallback(sourceID)
+				w.applyAvailability(ctx, sourceID, true)
+				continue
+			}
+			if w.enqueueMoveCheck(sourceID, path, recentCreates) {
+				continue
+			}
+			w.applyAvailability(ctx, sourceID, false)
 		}
 	}
 }
@@ -523,6 +580,147 @@ func (w *Watcher) clearSuspect(path string) {
 	w.pendMu.Lock()
 	defer w.pendMu.Unlock()
 	delete(w.suspects, path)
+}
+
+func (w *Watcher) recordRecentCreate(path string) {
+	now := time.Now()
+	w.pendMu.Lock()
+	defer w.pendMu.Unlock()
+	if w.recentCreates == nil {
+		return
+	}
+	for k, ts := range w.recentCreates {
+		if now.Sub(ts) > recentCreateTTL {
+			delete(w.recentCreates, k)
+		}
+	}
+	w.recentCreates[path] = now
+}
+
+func (w *Watcher) snapshotRecentCreates() []string {
+	now := time.Now()
+	w.pendMu.Lock()
+	defer w.pendMu.Unlock()
+	if len(w.recentCreates) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(w.recentCreates))
+	for k, ts := range w.recentCreates {
+		if now.Sub(ts) > recentCreateTTL {
+			delete(w.recentCreates, k)
+			continue
+		}
+		out = append(out, k)
+	}
+	return out
+}
+
+func (w *Watcher) enqueueMoveCheck(sourceID, oldPath string, recentCreates []string) bool {
+	w.moveMu.RLock()
+	hasHandler := w.moveDetector != nil && w.moveEmitter != nil
+	w.moveMu.RUnlock()
+	if !hasHandler {
+		return false
+	}
+	copied := append([]string(nil), recentCreates...)
+	select {
+	case w.moveQ <- moveCheckTask{sourceID: sourceID, oldPath: oldPath, recentCreates: copied}:
+		return true
+	default:
+		return false
+	}
+}
+
+func (w *Watcher) runMoveChecks(ctx context.Context) {
+	defer w.wg.Done()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-w.done:
+			return
+		case task := <-w.moveQ:
+			w.handleMoveCheck(ctx, task)
+		}
+	}
+}
+
+func (w *Watcher) handleMoveCheck(ctx context.Context, task moveCheckTask) {
+	w.moveMu.RLock()
+	detector := w.moveDetector
+	emitter := w.moveEmitter
+	w.moveMu.RUnlock()
+	if detector == nil || emitter == nil {
+		w.applyAvailability(ctx, task.sourceID, false)
+		return
+	}
+	candidate, found, err := detector.FindMovedFileCandidate(ctx, task.sourceID, task.recentCreates)
+	if err != nil || !found || candidate == nil {
+		w.applyAvailability(ctx, task.sourceID, false)
+		return
+	}
+	emitter(*candidate)
+	w.scheduleMoveFallback(ctx, task.sourceID, task.oldPath)
+}
+
+func (w *Watcher) cancelMoveFallback(sourceID string) {
+	w.pendMu.Lock()
+	if w.moveFallbackTimers != nil {
+		if timer, ok := w.moveFallbackTimers[sourceID]; ok {
+			timer.Stop()
+			delete(w.moveFallbackTimers, sourceID)
+		}
+	}
+	w.pendMu.Unlock()
+}
+
+// scheduleMoveFallback 为「原文件已移动」弹窗提供服务端兜底：若前端未订阅、
+// 窗口未就绪或用户长时间未操作，到期后校验该 source 仍停留在原失效路径，则自动经
+// AvailabilityGate 落库 available=false，避免数据库状态永久依赖 UI 事件投递。
+func (w *Watcher) scheduleMoveFallback(ctx context.Context, sourceID, oldPath string) {
+	timeout := moveConfirmTimeout
+	w.pendMu.Lock()
+	if w.moveFallbackTimers == nil {
+		w.pendMu.Unlock()
+		return
+	}
+	if existing, ok := w.moveFallbackTimers[sourceID]; ok {
+		existing.Stop()
+	}
+	w.moveFallbackTimers[sourceID] = time.AfterFunc(timeout, func() {
+		w.pendMu.Lock()
+		if w.moveFallbackTimers == nil {
+			w.pendMu.Unlock()
+			return
+		}
+		delete(w.moveFallbackTimers, sourceID)
+		w.pendMu.Unlock()
+
+		if ctx.Err() != nil {
+			return
+		}
+		// 若用户已确认更新路径，oldPath 下不再包含该 sourceID，直接跳过。
+		refs, err := w.gate.FileSourceIDsByLocations(ctx, []string{oldPath})
+		if err != nil {
+			return
+		}
+		stillAtOld := false
+		for _, ref := range refs {
+			if ref.ID == sourceID {
+				stillAtOld = true
+				break
+			}
+		}
+		if !stillAtOld {
+			return
+		}
+		verdict, _ := probeFileServability(oldPath)
+		if verdict != core.FileDefinitelyUnavailable {
+			return
+		}
+		w.applyAvailability(ctx, sourceID, false)
+	})
+	w.pendMu.Unlock()
 }
 
 // applyAvailability 经 gate 落库并发事件；「先落库、后发事件、只在真翻转时发」

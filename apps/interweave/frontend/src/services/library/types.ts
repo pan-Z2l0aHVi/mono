@@ -13,6 +13,7 @@ import type {
   ResourceBatchProgressDTO,
   ResourceDTO,
   ResourceLocationMatchDTO,
+  FileMovedEventDTO,
   SourceAvailabilityEventDTO,
   SourceProbeResultDTO,
   LibraryChangedEventDTO,
@@ -133,6 +134,7 @@ export interface LibrarySourceCapabilities {
   /** 类型由后端按存量入口派生，调用方不再区分文件与网页。 */
   refreshSource(sourceId: string): Promise<ResourceDTO>
   replaceSource(sourceId: string, input: string): Promise<ResourceDTO>
+  markSourceUnavailable?(sourceId: string): Promise<void>
   startRecoveryScan(sourceIds: string[], directory: string): Promise<string>
   pollRecoveryScan(scanId: string): Promise<RecoveryScanUpdate>
   cancelRecoveryScan(scanId: string): Promise<void>
@@ -167,6 +169,7 @@ export interface LibraryEventCapabilities {
   onFilesDropped(listener: (paths: string[]) => void): () => void
   onURLsDropped(listener: (urls: string[]) => void): () => void
   onSourceAvailability(listener: (event: SourceAvailabilityEventDTO) => void): () => void
+  onFileMoved?(listener: (event: FileMovedEventDTO) => void): () => void
   /** 后端 LRU 淘汰的 pending 预览 token；持有方据此卸载预览而不是把 404 当成文件消失。 */
   onPreviewRevoked(listener: (tokens: string[]) => void): () => void
   /** 批量纳入的逐项结算进度；batch_id 用于把事件对齐到当前批次。 */
@@ -335,3 +338,19 @@ export function isLibraryChangedEvent(value: unknown): value is LibraryChangedEv
   const record = value as Record<string, unknown>
   return typeof record.scope === 'string' && isStringArray(record.resource_ids) && typeof record.origin === 'string'
 }
+
+export function isFileMovedEvent(value: unknown): value is FileMovedEventDTO {
+  if (!value || typeof value !== 'object') return false
+  const record = value as Record<string, unknown>
+  return (
+    typeof record.source_id === 'string' &&
+    record.source_id.length > 0 &&
+    typeof record.resource_id === 'string' &&
+    typeof record.resource_title === 'string' &&
+    typeof record.old_location === 'string' &&
+    typeof record.new_location === 'string' &&
+    record.new_location.length > 0
+  )
+}
+
+export type { FileMovedEventDTO }

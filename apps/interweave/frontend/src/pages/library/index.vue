@@ -26,6 +26,7 @@ import ConfirmDialog from '@/components/library/ConfirmDialog.vue'
 import DetailDrawer from '@/components/library/DetailDrawer.vue'
 import DuplicateConfirmDialog from '@/components/library/DuplicateConfirmDialog.vue'
 import EditTagsDialog from '@/components/library/EditTagsDialog.vue'
+import FileMovedConfirmDialog from '@/components/library/FileMovedConfirmDialog.vue'
 import { createImportSession } from '@/components/library/importSession'
 import PreviewDrawer from '@/components/library/PreviewDrawer.vue'
 import { createPreviewLease } from '@/components/library/previewLease'
@@ -43,6 +44,7 @@ import {
   MENU_IMPORT_FROM_LINK_EVENT,
   onMenuAction
 } from '@/composables/menuActions'
+import { createBatchDialogCollector } from '@/composables/useBatchDialogCollector'
 import { useConfirmQueue } from '@/composables/useConfirmQueue'
 import { selectLitEditor } from '@/composables/useEditorFocusRestore'
 import { canGoBack, canGoForward } from '@/composables/useHistoryNav'
@@ -51,6 +53,7 @@ import { useLibrarySelection } from '@/composables/useLibrarySelection'
 import { useResourceActions } from '@/composables/useResourceActions'
 import { pendingWindowFileDrops, pendingWindowURLDrops } from '@/composables/windowFileDrop'
 import type { LibraryQueueItem } from '@/services/library'
+import type { FileMovedEventDTO } from '@/services/library/types'
 import { useLayoutStore } from '@/stores/layout'
 import { useLibraryStore } from '@/stores/library'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
@@ -105,6 +108,8 @@ onActivated(() => {
 })
 
 onScopeDispose(() => {
+  stopFileMovedListener?.()
+  fileMovedCollector.clear()
   window.removeEventListener('scroll', recordLibraryScroll)
   if (restoreScrollFrame) {
     cancelAnimationFrame(restoreScrollFrame)
@@ -172,7 +177,60 @@ const importSession = createImportSession(runtime, previewLease, {
   reportError,
   notifyWarning: message => toast.warning(message, { position: 'top-center' })
 })
-const { open: addOpen, queue, duplicatePrompt, submitting, progress: importProgress } = importSession
+const { open: addOpen, queue, duplicatePrompt, duplicatePrompts, submitting, progress: importProgress } = importSession
+
+const fileMovedCollector = createBatchDialogCollector<FileMovedEventDTO>({
+  delayMs: 400,
+  getKey: item => item.source_id
+})
+const fileMovedOpen = fileMovedCollector.open
+const fileMovedItems = fileMovedCollector.activeBatch
+const fileMovedBusy = ref(false)
+const stopFileMovedListener = runtime.events.onFileMoved?.(event => {
+  fileMovedCollector.push(event)
+})
+
+async function handleConfirmFileMoved(selectedSourceIds: string[]) {
+  if (fileMovedBusy.value) return
+  const batch = [...fileMovedItems.value]
+  if (!batch.length) {
+    fileMovedCollector.complete()
+    return
+  }
+  const selected = new Set(selectedSourceIds)
+  fileMovedBusy.value = true
+  try {
+    for (const item of batch) {
+      if (selected.has(item.source_id)) {
+        const updated = await runtime.sources.replaceSource(item.source_id, item.new_location)
+        store.upsertResource(updated)
+      } else {
+        await runtime.sources.markSourceUnavailable?.(item.source_id)
+      }
+    }
+    fileMovedCollector.complete()
+  } catch (cause) {
+    reportError(cause, '更新原文件路径失败')
+  } finally {
+    fileMovedBusy.value = false
+  }
+}
+
+async function handleCancelFileMoved() {
+  if (fileMovedBusy.value) return
+  const batch = [...fileMovedItems.value]
+  fileMovedBusy.value = true
+  try {
+    for (const item of batch) {
+      await runtime.sources.markSourceUnavailable?.(item.source_id)
+    }
+    fileMovedCollector.complete()
+  } catch (cause) {
+    reportError(cause, '更新资源状态失败')
+  } finally {
+    fileMovedBusy.value = false
+  }
+}
 
 const restoreSession = createRestoreSession(
   {
@@ -738,10 +796,20 @@ onMounted(() => {
     添加 dialog 关闭时 importSession.handleClosed() 会把挂起的提示按「取消」结算，因此不会留下悬空弹窗。
   -->
   <DuplicateConfirmDialog
-    :open="duplicatePrompt !== null"
+    :open="duplicatePrompts.length > 0"
     :prompt="duplicatePrompt"
+    :prompts="duplicatePrompts"
     @accept="importSession.resolveDuplicate(true)"
+    @accept-batch="importSession.resolveDuplicates($event)"
     @cancel="importSession.resolveDuplicate(false)"
+  />
+
+  <FileMovedConfirmDialog
+    :open="fileMovedOpen"
+    :items="fileMovedItems"
+    :busy="fileMovedBusy"
+    @confirm="handleConfirmFileMoved"
+    @cancel="handleCancelFileMoved"
   />
 
   <EditTagsDialog

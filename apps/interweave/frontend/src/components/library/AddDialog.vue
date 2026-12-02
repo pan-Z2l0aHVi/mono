@@ -16,7 +16,7 @@ import {
   lucideFolder,
   lucidePenLine,
   lucideTags,
-  radixIconsTrash
+  octiconTrash16
 } from '@greypan/web-ui/icons'
 import type { OverlayScrollbars } from 'overlayscrollbars'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
@@ -605,7 +605,7 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
                             aria-label="移除待导入资源"
                             @click="emit('remove', item.id)"
                           >
-                            <web-ui-icon :icon="radixIconsTrash" :size="16" />
+                            <web-ui-icon :icon="octiconTrash16" />
                           </web-ui-button>
                         </web-ui-tooltip>
                       </span>

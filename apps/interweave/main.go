@@ -297,7 +297,12 @@ func run() error {
 			},
 		),
 	)
-	sourceService := libraryService.NewSourceService(coreLib, mediaURLs, libraryService.WithLocaleProvider(settingsService.ResolvedLocale))
+	sourceService := libraryService.NewSourceService(
+		coreLib,
+		mediaURLs,
+		libraryService.WithLocaleProvider(settingsService.ResolvedLocale),
+		libraryService.WithAvailabilityReporter(rt.ReportFileAvailability),
+	)
 	tagService := libraryService.NewTagService(coreLib, mediaURLs)
 	mapService := libraryService.NewMapService(coreLib, mediaURLs)
 	syncService := libraryService.NewSyncService(
@@ -483,6 +488,13 @@ func run() error {
 			windows,
 			libraryService.SourceAvailabilityEventName,
 			libraryService.NewSourceAvailabilityEventDTO(change),
+		)
+	})
+	rt.SetFileMovedEmitter(func(candidate coreLibrary.FileMovedCandidate) {
+		emitToCurrentWindow(
+			windows,
+			libraryService.FileMovedEventName,
+			libraryService.NewFileMovedEventDTO(candidate),
 		)
 	})
 	rt.SetLibraryChangedHandler(func(ev coreLibrary.LibraryChangeEvent) {

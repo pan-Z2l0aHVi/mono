@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { toast, type WebUiDialog, type WebUiEvent, type WebUiTextarea } from '@greypan/web-ui'
-import { lucideClipboardPaste, radixIconsTrash } from '@greypan/web-ui/icons'
+import { lucideClipboardPaste, octiconTrash16 } from '@greypan/web-ui/icons'
 import { Virtualizer } from 'virtua/vue'
 import { computed, ref, watch } from 'vue'
 
@@ -180,7 +180,7 @@ function submit() {
                   :aria-label="`移除 ${item.url}`"
                   @click="removeCandidate(item.url)"
                 >
-                  <web-ui-icon :icon="radixIconsTrash" :size="16" />
+                  <web-ui-icon :icon="octiconTrash16" />
                 </web-ui-button>
               </div>
             </template>

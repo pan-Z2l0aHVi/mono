@@ -12,13 +12,10 @@ import (
 )
 
 const (
-	// 默认容量须覆盖一个批量导入会话的峰值：批量入队链按 FIFO 预备预览，
-	// 队列规模（如 145 项）超过容量时，先入队项的 token 会被 LRU 挤掉并经
-	// previews-revoked 事件撤销授权，对应行永久回落 fallback 图标（prepare
-	// 只在入队时跑一次，无重试）。单条授权只是 token+路径两个小字符串，
-	// 1024 的上限既是防泄漏护栏，也覆盖现实中一整批文件夹导入的规模；
-	// 超过它的批次仍按设计降级为 fallback。
-	defaultPendingPreviewCapacity = 1024
+	// 默认容量为 0（不限制上限）：单条授权仅保存 token 与路径字符串，产品不限制
+	// 总资源数，待导入队列生命周期内的清理依赖会话 Release/Close 与应用退出 Clear；
+	// 显式传入 capacity > 0 时仍保留 LRU 淘汰与驱逐回调能力（供测试或受限场景使用）。
+	defaultPendingPreviewCapacity = 0
 	pendingPreviewTokenBytes      = 32
 )
 
@@ -42,12 +39,12 @@ func NewPendingPreviewRegistry() *PendingPreviewRegistry {
 }
 
 func newPendingPreviewRegistry(capacity int) *PendingPreviewRegistry {
-	if capacity < 1 {
-		panic("pending preview capacity must be positive")
+	if capacity < 0 {
+		panic("pending preview capacity must not be negative")
 	}
 	return &PendingPreviewRegistry{
 		capacity: capacity,
-		entries:  make(map[string]*list.Element, capacity),
+		entries:  make(map[string]*list.Element, max(capacity, 64)),
 		recent:   list.New(),
 	}
 }
@@ -86,7 +83,7 @@ func (r *PendingPreviewRegistry) Register(location string) (string, error) {
 		element := r.recent.PushBack(pendingPreviewEntry{token: token, location: location})
 		r.entries[token] = element
 		evicted := ""
-		if r.recent.Len() > r.capacity {
+		if r.capacity > 0 && r.recent.Len() > r.capacity {
 			oldest := r.recent.Front()
 			evicted = oldest.Value.(pendingPreviewEntry).token
 			delete(r.entries, evicted)
@@ -152,7 +149,7 @@ func (r *PendingPreviewRegistry) ReleaseMany(tokens []string) {
 func (r *PendingPreviewRegistry) Clear() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.entries = make(map[string]*list.Element, r.capacity)
+	r.entries = make(map[string]*list.Element, max(r.capacity, 64))
 	r.recent.Init()
 }
 

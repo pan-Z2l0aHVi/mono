@@ -215,6 +215,46 @@ export class CreateResourceInputDTO {
 }
 
 /**
+ * FileMovedEventDTO 是运行期检测到手动文件资源移动后推送给前端的确认载荷。
+ */
+export class FileMovedEventDTO {
+    "source_id": string;
+    "resource_id": string;
+    "resource_title": string;
+    "old_location": string;
+    "new_location": string;
+
+    /** Creates a new FileMovedEventDTO instance. */
+    constructor($$source: Partial<FileMovedEventDTO> = {}) {
+        if (!("source_id" in $$source)) {
+            this["source_id"] = "";
+        }
+        if (!("resource_id" in $$source)) {
+            this["resource_id"] = "";
+        }
+        if (!("resource_title" in $$source)) {
+            this["resource_title"] = "";
+        }
+        if (!("old_location" in $$source)) {
+            this["old_location"] = "";
+        }
+        if (!("new_location" in $$source)) {
+            this["new_location"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new FileMovedEventDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): FileMovedEventDTO {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new FileMovedEventDTO($$parsedSource as Partial<FileMovedEventDTO>);
+    }
+}
+
+/**
  * FilePreviewDTO 为待添加文件提供权威 kind 与可选的本地媒体/缩略图读取授权。
  * MediaURL 与 ThumbnailURL 由后端按 token 生成，前端不再自行拼接 pending 预览路由。
  */

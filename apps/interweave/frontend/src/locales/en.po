@@ -9,12 +9,12 @@ msgstr ""
 "X-Plurals-Order: one, other\n"
 
 #: src/components/SyncFoldersSettings.vue
-#: src/composables/useLibraryRuntime.ts
-#: src/pages/library/libraryWorkflow.ts
+#: src/composables/useConfirmQueue.ts
+#: src/composables/useResourceActions.ts
 msgid "操作失败，请稍后重试"
 msgstr "Operation failed. Please try again later."
 
-#: src/composables/useLibraryRuntime.ts
+#: src/composables/useResourceActions.ts
 msgid "暂时无法检测该链接，请检查网络后重试"
 msgstr "Unable to check this link right now. Please check your network and try again."
 
@@ -28,7 +28,7 @@ msgstr "Failed to save settings"
 
 #: src/components/library/addQueue.ts
 #: src/components/library/addQueue.ts
-#: src/pages/library/libraryWorkflow.ts
+#: src/components/library/importSession.ts
 msgid "导入失败"
 msgstr "Import failed"
 
@@ -220,92 +220,92 @@ msgid "选择文件失败，请重试"
 msgstr "Failed to select file. Please try again."
 
 #. 0: rounded
-#: src/pages/library/libraryWorkflow.ts
+#: src/components/library/presentation.ts
 msgid "预计需要约 {0} 秒"
 msgstr "Estimated time: ~{0}s"
 
 #. 0: minutes
-#: src/pages/library/libraryWorkflow.ts
+#: src/components/library/presentation.ts
 msgid "预计需要约 {0} 分钟"
 msgstr "Estimated time: ~{0} min"
 
 #: src/components/library/Toolbar.vue
 #: src/components/library/Toolbar.vue
-#: src/pages/library/libraryWorkflow.ts
+#: src/composables/useConfirmQueue.ts
 msgid "确认"
 msgstr "Confirm"
 
-#: src/pages/library/libraryWorkflow.ts
+#: src/components/library/importSession.ts
 msgid "正在导入当前批次，请等它完成再继续添加"
 msgstr "Current batch is importing. Please wait until it finishes before adding more."
 
-#: src/pages/library/libraryWorkflow.ts
+#: src/components/library/importSession.ts
 msgid "所选内容里没有可导入的文件"
 msgstr "No importable files found in the selection."
 
 #. 0: expansion.folders
-#: src/pages/library/libraryWorkflow.ts
+#: src/components/library/importSession.ts
 msgid "（{0} 个文件夹已递归展开）"
 msgstr " ({0} folders expanded recursively)"
 
-#: src/pages/library/libraryWorkflow.ts
+#: src/components/library/importSession.ts
 msgid "批量导入"
 msgstr "Batch Import"
 
-#: src/pages/library/libraryWorkflow.ts
+#: src/components/library/importSession.ts
 msgid "正在扫描"
 msgstr "Scanning"
 
 #. 0: paths.length; 1: expanded; 2: estimateSuffix
-#: src/pages/library/libraryWorkflow.ts
+#: src/components/library/importSession.ts
 msgid "共 {0} 个文件将加入待导入列表{1}{2}。"
 msgstr "{0} files will be added to the import queue{1}{2}."
 
 #. 0: paths.length
-#: src/pages/library/libraryWorkflow.ts
+#: src/components/library/importSession.ts
 msgid "导入 {0} 个文件"
 msgstr "Import {0} Files"
 
-#: src/pages/library/libraryWorkflow.ts
+#: src/components/library/importSession.ts
 msgid "终止扫描"
 msgstr "Stop Scan"
 
-#: src/pages/library/libraryWorkflow.ts
+#: src/components/library/importSession.ts
 msgid "读取文件失败"
 msgstr "Failed to read file"
 
-#: src/pages/library/libraryWorkflow.ts
+#: src/components/library/importSession.ts
 msgid "剪切板中没有可导入的文件或有效链接"
 msgstr "No importable files or valid links found in clipboard."
 
-#: src/pages/library/libraryWorkflow.ts
+#: src/components/library/importSession.ts
 msgid "无法读取剪切板，请重试"
 msgstr "Unable to read clipboard. Please try again."
 
-#: src/pages/library/libraryWorkflow.ts
-#: src/pages/library/libraryWorkflow.ts
+#: src/components/library/importSession.ts
+#: src/components/library/importSession.ts
 msgid "选择文件失败"
 msgstr "Failed to select files"
 
-#: src/pages/library/libraryWorkflow.ts
+#: src/components/library/importSession.ts
 msgid "选择文件夹失败"
 msgstr "Failed to select folder"
 
-#: src/pages/library/libraryWorkflow.ts
+#: src/components/library/importSession.ts
 msgid "批量导入失败"
 msgstr "Batch import failed"
 
 #. 0: addQueue.failureCount.value
-#: src/pages/library/libraryWorkflow.ts
+#: src/components/library/importSession.ts
 msgid "{0} 项导入失败，可在待导入列表重试"
 msgstr "{0} items failed to import. You can retry them in the import queue."
 
-#: src/pages/library/libraryWorkflow.ts
+#: src/components/library/importSession.ts
 msgid "导入资源失败，请稍后重试"
 msgstr "Failed to import resources. Please try again later."
 
 #. 0: result.failures.length
-#: src/pages/library/libraryWorkflow.ts
+#: src/components/library/restoreSession.ts
 msgid "有 {0} 项找回失败，请重试"
 msgstr "{0} items failed to restore. Please try again."
 
@@ -399,8 +399,6 @@ msgstr "No selected text to copy"
 
 #: src/components/AppLayout.vue
 #: src/components/SettingsDialog.vue
-#: src/pages/map/index.vue
-#: src/pages/map/index.vue
 msgid "无法写入剪贴板，请重试"
 msgstr "Unable to write to clipboard. Please try again."
 
@@ -657,6 +655,7 @@ msgstr "Pre-add exclusion patterns"
 #: src/components/library/AddDialog.vue
 #: src/components/library/ConfirmDialog.vue
 #: src/components/library/EditTagsDialog.vue
+#: src/components/library/FileMovedConfirmDialog.vue
 #: src/components/library/ResourceLinkDialog.vue
 #: src/components/library/RestoreDialog.vue
 #: src/components/library/RestoreDialog.vue
@@ -854,35 +853,49 @@ msgstr "Continuing will create a new resource entry, resulting in multiple entri
 #: src/components/SettingsDialog.vue
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/DuplicateConfirmDialog.vue
+#: src/components/library/DuplicateConfirmDialog.vue
+#: src/components/library/FileMovedConfirmDialog.vue
+#: src/components/library/FileMovedConfirmDialog.vue
 msgid "已复制"
 msgstr "Copied"
 
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/DuplicateConfirmDialog.vue
+#: src/components/library/DuplicateConfirmDialog.vue
+#: src/components/library/FileMovedConfirmDialog.vue
+#: src/components/library/FileMovedConfirmDialog.vue
 msgid "复制路径"
 msgstr "Copy Path"
 
 #. 0: `${(itemSource.location)}`
+#. 0: `${(item.location)}`
 #. 0: `${(match.location)}`
+#. 0: `${(singleItem.old_location)}`
+#. 0: `${(singleItem.new_location)}`
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/DuplicateConfirmDialog.vue
+#: src/components/library/DuplicateConfirmDialog.vue
+#: src/components/library/FileMovedConfirmDialog.vue
+#: src/components/library/FileMovedConfirmDialog.vue
 msgid "已复制 {0}"
 msgstr "Copied {0}"
 
 #. 0: `${(itemSource.location)}`
+#. 0: `${(item.location)}`
 #. 0: `${(match.location)}`
+#. 0: `${(singleItem.old_location)}`
+#. 0: `${(singleItem.new_location)}`
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/DuplicateConfirmDialog.vue
+#: src/components/library/DuplicateConfirmDialog.vue
+#: src/components/library/FileMovedConfirmDialog.vue
+#: src/components/library/FileMovedConfirmDialog.vue
 msgid "复制 {0}"
 msgstr "Copy {0}"
 
 #: src/components/library/DuplicateConfirmDialog.vue
 msgid "仍要导入"
 msgstr "Import Anyway"
-
-#: src/components/library/DuplicateConfirmDialog.vue
-msgid "跳过"
-msgstr "Skip"
 
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/EditTagsDialog.vue
@@ -954,7 +967,6 @@ msgstr "Open"
 
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/PreviewDrawer.vue
-#: src/components/library/ResourceList.vue
 msgid "拷贝"
 msgstr "Copy"
 
@@ -1418,30 +1430,29 @@ msgstr "Try adjusting your search keywords, or reset filters to view all resourc
 msgid "点击右上角导入文件或链接，也可以直接将文件拖入窗口。"
 msgstr "Click Import in the top right to add files or links, or drag and drop files directly into this window."
 
-#: src/pages/library/index.vue
+#: src/composables/useResourceActions.ts
 msgid "无法打开文件位置"
 msgstr "Unable to open file location"
 
-#: src/pages/library/index.vue
+#: src/composables/useResourceActions.ts
 msgid "请检查文件是否还在原处"
 msgstr "Check whether the file is still at its original location."
 
-#: src/pages/library/index.vue
-#: src/pages/library/index.vue
-#: src/pages/map/index.vue
+#: src/composables/useResourceActions.ts
+#: src/composables/useResourceActions.ts
 msgid "已复制到剪贴板"
 msgstr "Copied to clipboard"
 
-#: src/pages/library/index.vue
-#: src/pages/library/index.vue
+#: src/composables/useResourceActions.ts
+#: src/composables/useResourceActions.ts
 msgid "无法复制到剪贴板，请稍后重试"
 msgstr "Unable to copy to clipboard. Please try again later."
 
-#: src/pages/library/index.vue
+#: src/composables/useResourceActions.ts
 msgid "已设为桌面壁纸"
 msgstr "Set as desktop wallpaper"
 
-#: src/pages/library/index.vue
+#: src/composables/useResourceActions.ts
 msgid "无法设置桌面壁纸，请稍后重试"
 msgstr "Unable to set desktop wallpaper. Please try again later."
 
@@ -1668,9 +1679,6 @@ msgstr "View {0} resources"
 msgid "查看 {0} 项共同资源"
 msgstr "View {0} shared resources"
 
-#~ msgid "未标记资源 {0}"
-#~ msgstr "Untagged {0}"
-
 #: src/components/map/MapHeader.vue
 #: src/components/map/MapHeader.vue
 msgid "隐藏孤立标签"
@@ -1763,55 +1771,21 @@ msgstr "Connected resources"
 msgid "加载更多"
 msgstr "Load more"
 
-#: src/pages/map/index.vue
+#: src/components/map/mapSession.ts
 msgid "加载关系图谱失败"
 msgstr "Failed to load map"
 
-#: src/pages/map/index.vue
+#: src/components/map/mapSession.ts
 msgid "加载资源列表失败"
 msgstr "Failed to load resources"
-
-#: src/pages/map/index.vue
-msgid "保存标签失败"
-msgstr "Failed to save tags"
-
-#: src/pages/map/index.vue
-msgid "重命名失败"
-msgstr "Failed to rename"
-
-#: src/pages/map/index.vue
-msgid "保存备注失败"
-msgstr "Failed to save note"
-
-#: src/pages/map/index.vue
-msgid "删除资源失败"
-msgstr "Failed to delete resource"
-
-#: src/pages/map/index.vue
-msgid "无法打开资源"
-msgstr "Unable to open resource"
-
-#: src/pages/map/index.vue
-msgid "无法在文件管理器中显示"
-msgstr "Unable to show in file manager"
-
-#: src/pages/map/index.vue
-msgid "已复制位置"
-msgstr "Location copied"
 
 #: src/pages/map/index.vue
 msgid "正在构建关系图谱…"
 msgstr "Building map…"
 
-#~ msgid "还没有标签关联"
-#~ msgstr "No tag connections yet"
-
 #: src/pages/map/index.vue
 msgid "关系图谱还是空的"
 msgstr "Your map is empty"
-
-#~ msgid "为资源添加标签后，主题脉络会自动在此呈现。"
-#~ msgstr "Add tags to your resources and their topic network will appear here automatically."
 
 #: src/pages/map/index.vue
 msgid "先在资料库中导入资源并打上标签，关系图谱会自动为您编织主题网络。"
@@ -1981,9 +1955,6 @@ msgstr "Open in system default app"
 msgid "更多操作"
 msgstr "More actions"
 
-#~ msgid "关系图谱画布，可用方向键平移、加减键缩放、0 键适应画布"
-#~ msgstr "Relation map canvas; use arrow keys to pan, plus/minus to zoom, and 0 to fit"
-
 #. 0: i + 1
 #: src/components/map/engine/untaggedLayout.ts
 msgid "未标记资源 #{0}"
@@ -2010,3 +1981,82 @@ msgstr ""
 #: src/components/SyncFoldersSettings.vue
 msgid "移除此文件夹"
 msgstr ""
+
+#. 0: `${(activePrompts.length)}`
+#: src/components/library/DuplicateConfirmDialog.vue
+msgid "资源库中已有 {0} 个重复项"
+msgstr "{0} duplicate items already in library"
+
+#: src/components/library/DuplicateConfirmDialog.vue
+msgid "以下待导入项目在资源库中已存在。勾选需要继续导入的条目，未勾选条目将被跳过。"
+msgstr "These items already exist in your library. Select the ones you still want to import; unchecked items will be skipped."
+
+#. 0: `${(item.location)}`
+#: src/components/library/DuplicateConfirmDialog.vue
+msgid "继续导入 {0}"
+msgstr "Import {0} anyway"
+
+#: src/components/library/DuplicateConfirmDialog.vue
+msgid "全部跳过"
+msgstr "Skip All"
+
+#. 0: `${(selectedCount)}`
+#: src/components/library/DuplicateConfirmDialog.vue
+msgid "仍要导入 ({0})"
+msgstr "Import Anyway ({0})"
+
+#. 0: `${(activeItems.length)}`
+#: src/components/library/FileMovedConfirmDialog.vue
+msgid "{0} 个原文件已移动"
+msgstr "{0} source files moved"
+
+#: src/components/library/FileMovedConfirmDialog.vue
+msgid "原文件已移动"
+msgstr "Source File Moved"
+
+#. 0: singleItem.resource_title
+#: src/components/library/FileMovedConfirmDialog.vue
+msgid "「{0}」的原文件位置已变更。更新路径后可继续使用，取消后该资源将立即失效。"
+msgstr "The source file for \"{0}\" has moved. Update the path to keep using it, or cancel to mark this resource unavailable immediately."
+
+#: src/components/library/FileMovedConfirmDialog.vue
+msgid "原路径"
+msgstr "Previous path"
+
+#: src/components/library/FileMovedConfirmDialog.vue
+msgid "新路径"
+msgstr "New path"
+
+#: src/components/library/FileMovedConfirmDialog.vue
+msgid "以下资源的原文件位置已变更。确认更新后将继续保持可用，未更新的条目将立即失效。"
+msgstr "The source files for these resources have moved. Confirmed items will stay available; unchecked items will become unavailable immediately."
+
+#. 0: `${(item.resource_title)}`
+#: src/components/library/FileMovedConfirmDialog.vue
+msgid "更新 {0} 的原文件路径"
+msgstr "Update source path for {0}"
+
+#: src/components/library/FileMovedConfirmDialog.vue
+msgid "全部取消"
+msgstr "Cancel All"
+
+#. 0: `${(selectedCount)}`
+#: src/components/library/FileMovedConfirmDialog.vue
+msgid "更新路径 ({0})"
+msgstr "Update Paths ({0})"
+
+#: src/components/library/FileMovedConfirmDialog.vue
+msgid "更新路径"
+msgstr "Update Path"
+
+#: src/pages/library/index.vue
+msgid "更新原文件路径失败"
+msgstr "Failed to update source file path"
+
+#: src/pages/library/index.vue
+msgid "更新资源状态失败"
+msgstr "Failed to update resource availability"
+
+#: src/components/library/DuplicateConfirmDialog.vue
+msgid "跳过"
+msgstr "Skip"

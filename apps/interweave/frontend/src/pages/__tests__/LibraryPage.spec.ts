@@ -343,9 +343,11 @@ function row(host: HTMLElement, resourceId: string) {
 }
 
 function button(host: HTMLElement, label: string) {
-  const element = [...host.querySelectorAll<HTMLElement>('web-ui-button')].find(
-    candidate => candidate.textContent?.trim() === label
-  )
+  const element = [...host.querySelectorAll<HTMLElement>('web-ui-button')].find(candidate => {
+    const clone = candidate.cloneNode(true) as HTMLElement
+    clone.querySelectorAll('[slot="suffix"]').forEach(el => el.remove())
+    return clone.textContent?.trim() === label
+  })
   if (!element) throw new Error(`button ${label} not found`)
   return element
 }
@@ -366,7 +368,12 @@ async function openContextMenuAction(host: HTMLElement, resourceId: string, labe
   await nextTick()
   await nextTick()
   const item = [...host.querySelectorAll<HTMLElement>('web-ui-dropdown-item')].find(
-    candidate => candidate.textContent?.trim() === label
+    candidate =>
+      [...candidate.childNodes]
+        .filter(node => node.nodeType === Node.TEXT_NODE)
+        .map(node => node.textContent ?? '')
+        .join('')
+        .trim() === label
   )
   if (!item) throw new Error(`context menu item ${label} not found`)
   item.click()
