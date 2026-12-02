@@ -94,7 +94,7 @@ func TestWatcherMoveCheckIsAsyncAndFallsBackOnTimeout(t *testing.T) {
 	probeFileServability = func(string) (core.FileServability, *int64) {
 		return core.FileDefinitelyUnavailable, nil
 	}
-	moveConfirmTimeout = 40 * time.Millisecond
+	moveConfirmTimeout = 80 * time.Millisecond
 
 	sink := &stubMoveSink{
 		locations: map[string]string{
@@ -108,10 +108,17 @@ func TestWatcherMoveCheckIsAsyncAndFallsBackOnTimeout(t *testing.T) {
 	}
 
 	blockDetect := make(chan struct{})
+	var releaseOnce sync.Once
+	releaseDetect := func() { releaseOnce.Do(func() { close(blockDetect) }) }
+	t.Cleanup(releaseDetect)
 	emitted := make(chan core.FileMovedCandidate, 1)
 	w.SetMoveHandler(stubMoveDetector{
 		fn: func(ctx context.Context, sourceID string, _ []string) (*core.FileMovedCandidate, bool, error) {
-			<-blockDetect
+			select {
+			case <-blockDetect:
+			case <-ctx.Done():
+				return nil, false, ctx.Err()
+			}
 			return &core.FileMovedCandidate{
 				SourceID:      sourceID,
 				ResourceID:    "res-1",
@@ -146,7 +153,7 @@ func TestWatcherMoveCheckIsAsyncAndFallsBackOnTimeout(t *testing.T) {
 	}
 
 	// 放行检测器，验证事件发出且未立即置失效，随后超时自动兜底置失效。
-	close(blockDetect)
+	releaseDetect()
 	select {
 	case got := <-emitted:
 		if got.SourceID != "src-moved" || got.NewLocation != "/tmp/new.mp3" {
@@ -154,6 +161,9 @@ func TestWatcherMoveCheckIsAsyncAndFallsBackOnTimeout(t *testing.T) {
 		}
 	case <-time.After(500 * time.Millisecond):
 		t.Fatal("expected FileMovedCandidate to be emitted")
+	}
+	if ids := sink.unavailableIDs(); len(ids) != 0 {
+		t.Fatalf("expected source to stay available before fallback timeout, got %v", ids)
 	}
 
 	deadline := time.Now().Add(500 * time.Millisecond)

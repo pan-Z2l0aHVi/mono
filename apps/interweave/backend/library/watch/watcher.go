@@ -715,7 +715,7 @@ func (w *Watcher) scheduleMoveFallback(ctx context.Context, sourceID, oldPath st
 			return
 		}
 		verdict, _ := probeFileServability(oldPath)
-		if verdict == core.FileServable {
+		if verdict != core.FileDefinitelyUnavailable {
 			return
 		}
 		w.applyAvailability(ctx, sourceID, false)
