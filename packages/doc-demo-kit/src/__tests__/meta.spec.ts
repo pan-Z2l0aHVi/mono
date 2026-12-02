@@ -2,6 +2,7 @@ import type { MetaNode } from '@greypan/md-to-meta'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { flavorOf, FLAVORS, FLAVOR_LABELS } from '../flavor'
+import { headingMarkLevel } from '../layout'
 import { fenceGroupVariants, groupedMetaNodes, isFlavorPair, isHeadingLabel } from '../meta'
 
 const fence = (lang: string): MetaNode => ({ label: 'codeblock', lang })
@@ -60,6 +61,12 @@ describe('标题分发', () => {
     expect(isHeadingLabel('h6')).toBe(true)
     expect(isHeadingLabel('p')).toBe(false)
     expect(isHeadingLabel('table')).toBe(false)
+  })
+
+  it('h1–h6 都配级别图标，其余不显示', () => {
+    expect(['h1', 'h2', 'h3', 'h4', 'h5', 'h6'].map(label => headingMarkLevel(label))).toEqual([1, 2, 3, 4, 5, 6])
+    expect(headingMarkLevel('p')).toBeNull()
+    expect(headingMarkLevel('h7')).toBeNull()
   })
 })
 

@@ -1,6 +1,7 @@
 /*
- * 标题 permalink：整段标题文字可点击，hover/focus 时在标题左侧露出按级别计数的 #。
- * 标记绝对定位悬挂进左侧 gutter，标题文字起始位置保持不变。
+ * 标题 permalink：整段标题文字可点击，左侧常驻显示级别图标（h1–h6，由宿主渲染
+ * `@greypan/web-ui/icons` 的 coolicons:heading-*-bulk 生成资产）。
+ * 图标绝对定位悬挂进左侧 gutter，标题文字起始位置保持不变。
  *
  * scroll-margin-top 与 `DOC_HEADING_SCROLL_MARGIN`（layout.ts）同值：前者给原生锚点落点，
  * 后者给 vue-router 的 hash 滚动。
@@ -16,51 +17,31 @@
   text-decoration: none;
 }
 
-.mdm-markdown .mdm-heading-link::before {
-  content: '#';
+.mdm-markdown .mdm-heading-mark {
+  /* coolicons 是 24 视口，字形占 y=4..20：底部留白 4/24，靠 vertical-align 补掉。 */
+  --mdm-heading-mark-size: 18px;
 
-  position: absolute;
-  top: 0;
-  right: calc(100% + 0.35em);
+  display: inline-flex;
+
+  width: var(--mdm-heading-mark-size);
+  height: var(--mdm-heading-mark-size);
+  margin-right: 10px;
+
+  /*
+   * 负外边距把图标挪进左侧 gutter：width + margin-left + margin-right = 0，
+   * 正文起点与没有图标时完全一致。
+   */
+  margin-left: calc(-1 * (var(--mdm-heading-mark-size) + 10px));
 
   color: var(--wui-color-accent, #06c);
 
-  opacity: 0;
-
-  transition: opacity 120ms ease;
+  /* 字形底部在视口 20/24 处：下移 4/24 个图标高度，字形底部正好落在文字基线上。 */
+  vertical-align: calc(var(--mdm-heading-mark-size) * -4 / 24);
 }
 
-/* 窄屏正文 gutter 只有 12–32px，放不下多个 #，不展示左侧标记。 */
+/* 窄屏正文 gutter 只有 12–32px，放不下图标，不展示左侧标记。 */
 @media (width < 64rem) {
-  .mdm-markdown .mdm-heading-link::before {
+  .mdm-markdown .mdm-heading-mark {
     display: none;
   }
-}
-
-h2.mdm-heading .mdm-heading-link::before {
-  content: '##';
-}
-
-h3.mdm-heading .mdm-heading-link::before {
-  content: '###';
-}
-
-h4.mdm-heading .mdm-heading-link::before {
-  content: '####';
-}
-
-h5.mdm-heading .mdm-heading-link::before {
-  content: '#####';
-}
-
-h6.mdm-heading .mdm-heading-link::before {
-  content: '######';
-}
-
-.mdm-markdown .mdm-heading-link:focus-visible::before {
-  opacity: 1;
-}
-
-.mdm-markdown .mdm-heading:hover .mdm-heading-link::before {
-  opacity: 1;
 }

@@ -13,3 +13,14 @@ export function contentEndGutter(sidebarWidth: string, navCollapsed: boolean): s
 
 /** 吸顶 header 52px + 20px 呼吸间距：标题 hash 落点与 CSS scroll-margin-top 同值。 */
 export const DOC_HEADING_SCROLL_MARGIN = 72
+
+/**
+ * 标题左侧 permalink 图标的级别：h1–h6 都有，非标题节点返回 null。
+ *
+ * 图标本身来自 `@greypan/web-ui/icons` 的生成资产（coolicons:heading-1-bulk … 6-bulk），
+ * 这里只集中「哪一级配哪一枚」的规则，避免三端各写一份判断。
+ */
+export function headingMarkLevel(label: string): 1 | 2 | 3 | 4 | 5 | 6 | null {
+  const level = Number(label.slice(1))
+  return level === 1 || level === 2 || level === 3 || level === 4 || level === 5 || level === 6 ? level : null
+}

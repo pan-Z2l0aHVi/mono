@@ -28,9 +28,13 @@ describe('更新日志页', () => {
 
     // 页面壳在 markdown 之外补一个静态 H1；markdown 自带的包名 H1 原样保留。
     expect(markup).toMatch(/<h1 class="mdm-heading">更新日志<\/h1>/)
-    expect(markup).toMatch(/<h1[^>]*><a[^>]*href="#section-1"[^>]*><span>@greypan\/web-ui<\/span><\/a><\/h1>/)
+    expect(markup).toMatch(
+      /<h1[^>]*><a[^>]*href="#section-1"[^>]*><web-ui-icon[^>]*class="mdm-heading-mark"[^>]*><\/web-ui-icon><span>@greypan\/web-ui<\/span><\/a><\/h1>/
+    )
     // 版本号来自 CHANGELOG.md，会随发版变化：这里只校验形状，不写死具体版本。
-    expect(markup).toMatch(/<h2[^>]*><a[^>]*href="#section-2"[^>]*><span>\d+\.\d+\.\d+<\/span><\/a><\/h2>/)
+    expect(markup).toMatch(
+      /<h2[^>]*><a[^>]*href="#section-2"[^>]*><web-ui-icon[^>]*class="mdm-heading-mark"[^>]*><\/web-ui-icon><span>\d+\.\d+\.\d+<\/span><\/a><\/h2>/
+    )
     expect(markup).toContain('mdm-heading')
     // 围栏代码块来自 CHANGELOG.md，渲染成 codeblock 卡片。
     expect(markup).toContain('data-codeblock')

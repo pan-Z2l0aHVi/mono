@@ -1,8 +1,25 @@
-import { fenceGroupVariants, groupedMetaNodes, isHeadingLabel } from '@greypan/doc-demo-kit'
+import { fenceGroupVariants, groupedMetaNodes, headingMarkLevel, isHeadingLabel } from '@greypan/doc-demo-kit'
 import type { MetaNode } from '@greypan/md-to-meta'
+import {
+  cooliconsHeading1Bulk,
+  cooliconsHeading2Bulk,
+  cooliconsHeading3Bulk,
+  cooliconsHeading4Bulk,
+  cooliconsHeading5Bulk,
+  cooliconsHeading6Bulk
+} from '@greypan/web-ui/icons'
 import { defineComponent, h, type PropType, type VNode } from 'vue'
 
 import Codeblock from '../codeblock/index.vue'
+
+const HEADING_MARK_ICONS = {
+  1: cooliconsHeading1Bulk,
+  2: cooliconsHeading2Bulk,
+  3: cooliconsHeading3Bulk,
+  4: cooliconsHeading4Bulk,
+  5: cooliconsHeading5Bulk,
+  6: cooliconsHeading6Bulk
+} as const
 
 /**
  * 通用 meta 渲染：按 `label` 顺序渲染节点数组，宿主只负责「用哪个元素、挂什么类」。
@@ -27,10 +44,17 @@ function renderNode(node: MetaNode, preview: boolean, variantLabel?: string): VN
   if (node.id) properties.id = node.id
   if (isHeadingLabel(node.label)) {
     properties.class = 'mdm-heading'
-    // 整段标题文字就是 permalink：点击后地址栏落到稳定 id，hover/focus 时用 CSS 露出 #。
+    // 整段标题文字就是 permalink：点击后地址栏落到稳定 id，左侧常驻级别图标。
     if (node.id) {
+      const markLevel = headingMarkLevel(node.label)
+      const markIcon = markLevel ? HEADING_MARK_ICONS[markLevel] : null
       return h(node.label, properties, [
-        h('a', { class: 'mdm-heading-link', href: `#${node.id}`, innerHTML: node.content ?? '' })
+        h('a', { class: 'mdm-heading-link', href: `#${node.id}` }, [
+          markIcon
+            ? h('web-ui-icon', { class: 'mdm-heading-mark', icon: markIcon, size: 18, 'aria-hidden': 'true' })
+            : null,
+          h('span', { innerHTML: node.content ?? '' })
+        ])
       ])
     }
   }
