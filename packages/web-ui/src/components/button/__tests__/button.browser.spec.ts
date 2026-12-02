@@ -238,7 +238,7 @@ describe('WebUiButton 组件（浏览器）', () => {
   }
 
   it.each(['light', 'dark'] as const)(
-    '%s danger 按钮在 rest、hover 与 grouped 透明底均满足 >= 4.5:1 对比度',
+    '%s danger 按钮在 rest、hover、active 与 grouped 透明底均满足 >= 4.5:1 对比度',
     async appearance => {
       const theme = document.createElement('web-ui-theme')
       theme.setAttribute('appearance', appearance)
@@ -253,6 +253,7 @@ describe('WebUiButton 组件（浏览器）', () => {
       groupedDanger.textContent = 'Grouped Delete'
       group.append(groupedDanger)
       const outside = document.createElement('div')
+      outside.id = 'danger-contrast-outside'
       outside.textContent = 'Outside'
       outside.style.cssText = 'width: 100px; height: 40px; margin-top: 48px'
       theme.append(button, group, outside)
@@ -273,7 +274,14 @@ describe('WebUiButton 组件（浏览器）', () => {
       expect(contrastRatio(readColor(inner), readBg(inner))).toBeGreaterThanOrEqual(4.5)
 
       await userEvent.hover(button)
-      expect(contrastRatio(readColor(inner), readBg(inner))).toBeGreaterThanOrEqual(4.5)
+      const hoverBg = readBg(inner)
+      expect(contrastRatio(readColor(inner), hoverBg)).toBeGreaterThanOrEqual(4.5)
+
+      await userEvent.pointer([{ target: button, keys: '[MouseLeft>]' }])
+      const activeBg = readBg(inner)
+      expect(activeBg).not.toBe(hoverBg)
+      expect(contrastRatio(readColor(inner), activeBg)).toBeGreaterThanOrEqual(4.5)
+      await userEvent.pointer([{ target: outside, keys: '[/MouseLeft]' }])
       await userEvent.hover(outside)
 
       // is-grouped 透明底叠加在 --wui-color-surface 上时，文字依然满足 >= 4.5:1
