@@ -32,12 +32,17 @@ async function typeQuery(root: HTMLElement, value: string) {
 }
 
 describe('dev-kit-demo 全局搜索', () => {
+  let unmountCurrent: (() => void) | undefined
+
   afterEach(() => {
+    unmountCurrent?.()
+    unmountCurrent = undefined
     document.body.replaceChildren()
   })
 
   it('同名结果按包名分组展示，并高亮命中的文字片段 (#733)', async () => {
     const { wrapper, root } = await mountOpenSearch()
+    unmountCurrent = () => wrapper.unmount()
     await typeQuery(root, 'short')
 
     const links = [...root.querySelectorAll<HTMLAnchorElement>('a.demo-search-link')]
@@ -47,7 +52,7 @@ describe('dev-kit-demo 全局搜索', () => {
     ])
 
     for (const link of links) {
-      expect(link.querySelector('.block')?.textContent).toBe('shortcut')
+      expect(link.querySelector('.demo-search-label')?.textContent).toBe('shortcut')
       const highlights = [...link.querySelectorAll('mark.demo-search-highlight')]
       expect(highlights.map(mark => mark.textContent)).toEqual(['short'])
     }
@@ -55,18 +60,15 @@ describe('dev-kit-demo 全局搜索', () => {
       '@greypan/js-kit',
       '@greypan/browser-kit'
     ])
-
-    wrapper.unmount()
   })
 
   it('唯一名称不额外展示分组行', async () => {
     const { wrapper, root } = await mountOpenSearch()
+    unmountCurrent = () => wrapper.unmount()
     await typeQuery(root, 'storage')
 
     const links = [...root.querySelectorAll<HTMLAnchorElement>('a.demo-search-link')]
     expect(links).toHaveLength(1)
     expect(links[0].querySelector('.demo-search-group')).toBeNull()
-
-    wrapper.unmount()
   })
 })

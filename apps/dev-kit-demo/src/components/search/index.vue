@@ -165,7 +165,7 @@ function openSearch() {
             class="demo-search-link text-sm hover:bg-[#1b1b20]/5 focus:bg-[#1b1b20]/5 dark:hover:bg-white/10 dark:focus:bg-white/10"
             @click="onResultClick"
           >
-            <span class="block">
+            <span class="demo-search-label block">
               <template v-for="(segment, segmentIndex) in result.segments" :key="segmentIndex">
                 <mark v-if="segment.match" class="demo-search-highlight">{{ segment.text }}</mark>
                 <template v-else>{{ segment.text }}</template>
