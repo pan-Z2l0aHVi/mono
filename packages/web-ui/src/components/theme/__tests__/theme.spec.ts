@@ -3,7 +3,7 @@ import '..'
 import '@/components/context-menu'
 import '@/components/dropdown-item'
 
-import { fromAny } from '@total-typescript/shoehorn'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { toast } from '@/components/toast'
@@ -46,7 +46,7 @@ describe('WebUiTheme 组件', () => {
       const adoptedDescriptor = Object.getOwnPropertyDescriptor(document, 'adoptedStyleSheets')
       let last: ViewTransition | undefined
       const startViewTransition = vi.fn<typeof document.startViewTransition>(() => {
-        last = fromAny<ViewTransition, unknown>({
+        last = fromPartial<ViewTransition>({
           ready: Promise.resolve(),
           finished: Promise.resolve(),
           updateCallbackDone: Promise.resolve()
@@ -211,7 +211,7 @@ describe('WebUiTheme 组件', () => {
       const startViewTransition = vi.fn<(update?: () => Promise<void>) => ViewTransition>(
         (update?: () => Promise<void>) => {
           updateCallback = update
-          return fromAny<ViewTransition, unknown>({
+          return fromPartial<ViewTransition>({
             updateCallbackDone,
             ready: Promise.resolve(),
             finished: finish

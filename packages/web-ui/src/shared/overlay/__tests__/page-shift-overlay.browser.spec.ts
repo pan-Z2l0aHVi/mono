@@ -3,7 +3,6 @@ import '@/components/drawer'
 import '@/components/option'
 import '@/components/select'
 
-import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { pollUntil, waitForAnimationsToFinish, waitForFrame } from '@/shared/test-utils'
@@ -113,17 +112,13 @@ describe('fixed portal overlay with drawer page shift', () => {
     if (!anchor) throw new Error('Expected a combobox anchor')
     anchor.click()
     await control.updateComplete
-    const panel = await (async () => {
-      let found: HTMLElement | null = null
-      await pollUntil(() => {
-        found =
-          Array.from(dialog.children)
-            .map(child => child.shadowRoot?.querySelector<HTMLElement>(`.${kind}-overlay`))
-            .find((element): element is HTMLElement => !!element?.style.left) ?? null
-        return !!found?.style.left
-      }, 'Expected portal panel to be positioned inside the modal')
-      return fromAny<HTMLElement, unknown>(found)
-    })()
+    const findPanel = () =>
+      Array.from(dialog.children)
+        .map(child => child.shadowRoot?.querySelector<HTMLElement>(`.${kind}-overlay`))
+        .find((element): element is HTMLElement => !!element?.style.left) ?? null
+    await pollUntil(() => !!findPanel()?.style.left, 'Expected portal panel to be positioned inside the modal')
+    const panel = findPanel()
+    if (!panel) throw new Error('Expected portal panel to be positioned inside the modal')
     await pollUntil(
       () => Math.abs(panel.getBoundingClientRect().left - anchor.getBoundingClientRect().left) < 1,
       `Expected ${kind} panel to align with its anchor`

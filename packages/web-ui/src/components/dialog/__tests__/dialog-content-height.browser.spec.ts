@@ -25,10 +25,6 @@ afterEach(() => {
   document.body.removeAttribute('style')
 })
 
-function dialogOf(component: WebUiDialog): HTMLDialogElement {
-  return getDialog(component)
-}
-
 /** 内容区（`.desc`）的 content box 高度：token 的语义是这个值，不是它的 border box。 */
 function descContentHeight(component: WebUiDialog): number {
   const desc = query<HTMLElement>(component.shadowRoot, '.desc')
@@ -39,7 +35,7 @@ function descContentHeight(component: WebUiDialog): number {
 async function openAndSettle(component: WebUiDialog): Promise<void> {
   component.open = true
   await component.updateComplete
-  const dialog = dialogOf(component)
+  const dialog = getDialog(component)
   // 必须等 transform 归位：进场带 scale(1.1)，未落定时 rect 读数虚高 10%。
   await pollUntil(() => {
     const transform = getComputedStyle(dialog.querySelector<HTMLElement>('.wui-dialog-body')!).transform
@@ -107,7 +103,7 @@ describe('dialog 内容区高度约束（浏览器）', () => {
       component.style.setProperty('--wui-dialog-max-height', '560px')
       await openAndSettle(component)
       const card = query<HTMLElement>(component.shadowRoot, '.wui-dialog-body')
-      const dialog = dialogOf(component)
+      const dialog = getDialog(component)
 
       // 内容不足时不撑到 token：卡片贴合内容。
       expect(card.offsetHeight).toBeLessThan(560)
@@ -136,7 +132,7 @@ describe('dialog 内容区高度约束（浏览器）', () => {
 
       // 滚下去之后卡片几何不变：滚动发生在内容区内部，没有把内容顶出 dialog 盒子。
       const card = query<HTMLElement>(component.shadowRoot, '.wui-dialog-body')
-      expect(card.offsetHeight).toBeLessThanOrEqual(dialogOf(component).offsetHeight)
+      expect(card.offsetHeight).toBeLessThanOrEqual(getDialog(component).offsetHeight)
     })
   })
 
@@ -279,7 +275,7 @@ describe('dialog 内容区高度约束（浏览器）', () => {
 
       // 用户后果一：卡片不许溢出 dialog 盒子。dialog 是 overflow: visible（阴影与关闭
       // button 不能由同尺寸的原生 dialog 裁），溢出的那截落在视口之下，够不着也滚不动。
-      expect(card.offsetHeight).toBeLessThanOrEqual(dialogOf(component).offsetHeight)
+      expect(card.offsetHeight).toBeLessThanOrEqual(getDialog(component).offsetHeight)
 
       // 用户后果二：内容自己能滚到最后一块。
       expect(content.scrollHeight).toBeGreaterThan(content.clientHeight)
@@ -304,7 +300,7 @@ describe('dialog 内容区高度约束（浏览器）', () => {
 
       const card = query<HTMLElement>(component.shadowRoot, '.wui-dialog-body')
       const content = query<HTMLElement>(component.shadowRoot, '.wui-dialog-content')
-      const dialog = dialogOf(component)
+      const dialog = getDialog(component)
 
       /*
        * 卡片贴合内容，而不是被固定成视口高。只写下界（> 120）区分不出这两种形态：把上限

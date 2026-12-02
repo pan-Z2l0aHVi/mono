@@ -15,7 +15,7 @@ function createDialog(slots = ''): WebUiDialog {
 
 /** 打开态的内部原生 dialog —— backdrop 点击的落点。 */
 function panelOf(el: WebUiDialog): HTMLDialogElement | null {
-  return queryA11y<HTMLDialogElement>(el, 'dialog') ?? null
+  return queryA11y<HTMLDialogElement>(el, 'dialog')
 }
 
 afterEach(() => document.body.replaceChildren())

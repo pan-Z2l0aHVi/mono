@@ -1496,7 +1496,7 @@ describe('LibraryPage：备注失败回写', () => {
     try {
       await openDetailFromMenu(mounted.host)
 
-      const editor = mounted.host.querySelector<HTMLElement & { value: string }>('web-ui-textarea')!
+      const editor = mounted.host.querySelector<HTMLElement & { value: string }>('web-ui-textarea')
       if (!editor) throw new Error('备注 input 未渲染')
 
       // 连续两次失焦提交：A 与 B 捕获的是同一个「编辑前」快照。

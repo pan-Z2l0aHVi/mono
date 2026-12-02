@@ -210,7 +210,7 @@ describe('WebUiSelect 条件组合边界（浏览器）', () => {
       '指定容器内应挂载全部 option'
     ).toBe(3)
 
-    const banana = query<WebUiOption>(container.querySelector('div')!.shadowRoot, 'web-ui-option[value="banana"]')
+    const banana = query<WebUiOption>(container.querySelector('div')?.shadowRoot, 'web-ui-option[value="banana"]')
     banana.click()
     await select.updateComplete
 

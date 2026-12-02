@@ -1,4 +1,3 @@
-import { fromAny } from '@total-typescript/shoehorn'
 import type { Mock } from 'vite-plus/test'
 import { describe, expect, it, vi } from 'vite-plus/test'
 
@@ -42,29 +41,33 @@ interface FocusHarness {
 }
 
 function createNavigator(rows: Record<number, { focus(): void } | null> = {}): FocusHarness {
-  const harness: FocusHarness = {
-    navigator: fromAny<FocusNavigator, unknown>(null),
-    activate: vi.fn<(resource: ResourceView) => void>(),
-    afterRender: vi.fn<() => Promise<void>>(() => Promise.resolve()),
-    scrollIndexIntoView: vi.fn<(index: number) => void>(),
-    rowElementAt: vi.fn<(index: number) => { focus(): void } | null>(index => rows[index] ?? null),
-    pendingSleeps: [],
+  const activate = vi.fn<(resource: ResourceView) => void>()
+  const afterRender = vi.fn<() => Promise<void>>(() => Promise.resolve())
+  const scrollIndexIntoView = vi.fn<(index: number) => void>()
+  const rowElementAt = vi.fn<(index: number) => { focus(): void } | null>(index => rows[index] ?? null)
+  const pendingSleeps: (() => void)[] = []
+  const navigator = new FocusNavigator({
+    resourceAt: index => (index >= 0 && index < 10 ? resource(`r${index}`) : null),
+    activate,
+    afterRender,
+    scrollIndexIntoView,
+    rowElementAt: index => rowElementAt(index),
+    sleep: () => new Promise<void>(resolve => pendingSleeps.push(resolve))
+  })
+  return {
+    navigator,
+    activate,
+    afterRender,
+    scrollIndexIntoView,
+    rowElementAt,
+    pendingSleeps,
     advance: async () => {
-      const resolve = harness.pendingSleeps.shift()
+      const resolve = pendingSleeps.shift()
       resolve?.()
       await Promise.resolve()
       await Promise.resolve()
     }
   }
-  harness.navigator = new FocusNavigator({
-    resourceAt: index => (index >= 0 && index < 10 ? resource(`r${index}`) : null),
-    activate: harness.activate,
-    afterRender: harness.afterRender,
-    scrollIndexIntoView: harness.scrollIndexIntoView,
-    rowElementAt: index => harness.rowElementAt(index),
-    sleep: () => new Promise<void>(resolve => harness.pendingSleeps.push(resolve))
-  })
-  return harness
 }
 
 describe('FocusNavigator：navigateToIndex', () => {

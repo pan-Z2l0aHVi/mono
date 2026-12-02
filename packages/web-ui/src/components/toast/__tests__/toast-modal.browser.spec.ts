@@ -39,7 +39,7 @@ it('keeps the same toast at the viewport edge as managed modal layers open and c
     () => !!document.querySelector('[data-wui-overlay-root]')?.shadowRoot?.querySelector('web-ui-toast'),
     'toast missing'
   )
-  const original = query<HTMLElement>(document.querySelector('[data-wui-overlay-root]')!.shadowRoot, 'web-ui-toast')
+  const original = query<HTMLElement>(document.querySelector('[data-wui-overlay-root]')?.shadowRoot, 'web-ui-toast')
 
   const dialogComponent = document.createElement('web-ui-dialog')
   document.body.append(dialogComponent)
