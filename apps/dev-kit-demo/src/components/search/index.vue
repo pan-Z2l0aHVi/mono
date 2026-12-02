@@ -173,7 +173,7 @@ function openSearch() {
             </span>
             <span
               v-if="result.group"
-              class="demo-search-group mt-0.5 block text-xs text-[#1b1b20]/50 dark:text-white/50"
+              class="demo-search-group mt-0.5 block text-xs text-(--wui-color-text-secondary)"
               >{{ result.group }}</span
             >
           </RouterLink>
