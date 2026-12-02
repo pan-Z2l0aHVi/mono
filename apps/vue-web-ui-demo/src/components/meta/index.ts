@@ -25,7 +25,15 @@ function renderNode(node: MetaNode, preview: boolean, variantLabel?: string): VN
 
   const properties: Record<string, unknown> = {}
   if (node.id) properties.id = node.id
-  if (isHeadingLabel(node.label)) properties.class = 'mdm-heading'
+  if (isHeadingLabel(node.label)) {
+    properties.class = 'mdm-heading'
+    // 整段标题文字就是 permalink：点击后地址栏落到稳定 id，hover/focus 时用 CSS 露出 #。
+    if (node.id) {
+      return h(node.label, properties, [
+        h('a', { class: 'mdm-heading-link', href: `#${node.id}`, innerHTML: node.content ?? '' })
+      ])
+    }
+  }
   if (node.content) properties.innerHTML = node.content
 
   const children = node.children ? renderNodes(node.children, preview, variantLabel) : undefined

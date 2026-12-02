@@ -19,7 +19,7 @@ const en = resolveReadmeLinks(readmeEn, base)
 </script>
 
 <template>
-  <section class="mdm-markdown mx-auto flex max-w-4xl flex-col gap-4 [&>*]:my-0">
+  <section class="mdm-markdown flex flex-col gap-4 [&>*]:my-0">
     <MetaComp :nodes="currentLocale === 'zh-CN' ? zh : en" :preview="false" variant-label="包管理器" />
   </section>
 </template>

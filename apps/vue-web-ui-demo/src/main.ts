@@ -2,6 +2,7 @@ import '@/assets/global.css'
 import '@/generated/theme.css'
 import '@/locales/main.loader.js'
 
+import { DOC_HEADING_SCROLL_MARGIN } from '@greypan/doc-demo-kit'
 import { VueQueryPlugin } from '@tanstack/vue-query'
 import { createHead } from '@unhead/vue/client'
 import { createPinia } from 'pinia'
@@ -31,8 +32,11 @@ const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
   // 与 react demo 的 scrollRestoration: true 对齐：前进后退还原本页位置，其余进入新页面都从顶部开始。
-  scrollBehavior(_to, _from, savedPosition) {
+  scrollBehavior(to, _from, savedPosition) {
     if (savedPosition) return savedPosition
+    // 标题 permalink 是页内 hash 导航：交给路由滚动到目标，并留出吸顶 header 的高度；
+    // 不处理 hash 会被下面这行统一滚回页首，点击锚点看起来毫无反应。
+    if (to.hash) return { el: to.hash, top: DOC_HEADING_SCROLL_MARGIN }
     return { top: 0 }
   }
 })

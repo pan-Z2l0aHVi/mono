@@ -42,7 +42,19 @@ function MetaNodeView({
 
   const properties: Record<string, unknown> = {}
   if (node.id) properties.id = node.id
-  if (/^h[1-6]$/.test(node.label)) properties.className = 'mdm-heading'
+  if (/^h[1-6]$/.test(node.label)) {
+    properties.className = 'mdm-heading'
+    // 整段标题文字就是 permalink：点击后地址栏落到稳定 id，hover/focus 时用 CSS 露出 #。
+    if (node.id) {
+      return createElement(
+        node.label,
+        properties,
+        <a key="permalink" href={`#${node.id}`} className="mdm-heading-link">
+          <span dangerouslySetInnerHTML={{ __html: node.content ?? '' }} />
+        </a>
+      )
+    }
+  }
   if (node.content) properties.dangerouslySetInnerHTML = { __html: node.content }
 
   const children =

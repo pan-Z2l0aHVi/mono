@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import ExampleDoc from '@/components/example-doc/index.vue'
+import Changelog from '@/components/changelog/index.vue'
 </script>
 
 <template>
-  <ExampleDoc component="deps-reload/CHANGELOG" :preview="false" />
+  <Changelog component="deps-reload/CHANGELOG" />
 </template>

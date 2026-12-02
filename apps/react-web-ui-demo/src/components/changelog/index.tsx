@@ -21,7 +21,8 @@ export function Changelog() {
   const syncedAt = summary ? new Date(summary.fetchedAt).toLocaleTimeString() : ''
 
   return (
-    <section className="mdm-markdown mx-auto flex max-w-4xl flex-col gap-4 [&>*]:my-0">
+    <section className="mdm-markdown flex flex-col gap-4 [&>*]:my-0">
+      <h1 className="mdm-heading">更新日志</h1>
       <p className="text-sm text-(--wui-color-text-secondary)" data-testid="changelog-sync" aria-live="polite">
         {isPending ? (showLoading ? '正在同步更新状态…' : '') : `已同步于 ${syncedAt}`}
         {!isPending ? (

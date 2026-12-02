@@ -22,8 +22,10 @@ describe('更新日志页', () => {
     await flushPromises()
 
     const markup = wrapper.html()
-    expect(markup).toMatch(/<h1[^>]*>@greypan\/js-kit<\/h1>/)
-    expect(markup).toMatch(/<h2[^>]*>\d+\.\d+\.\d+<\/h2>/)
+    // 页面壳在 markdown 之外补一个静态 H1；markdown 自带的包名 H1 原样保留。
+    expect(markup).toMatch(/<h1 class="mdm-heading">更新日志<\/h1>/)
+    expect(markup).toMatch(/<h1[^>]*><a[^>]*href="#section-1"[^>]*>@greypan\/js-kit<\/a><\/h1>/)
+    expect(markup).toMatch(/<h2[^>]*><a[^>]*href="#section-2"[^>]*>\d+\.\d+\.\d+<\/a><\/h2>/)
     expect(markup).toContain('mdm-heading')
     wrapper.unmount()
   })
@@ -40,8 +42,9 @@ describe('更新日志页', () => {
     await flushPromises()
 
     const markup = wrapper.html()
-    expect(markup).toMatch(/<h1[^>]*>@greypan\/browser-kit<\/h1>/)
-    expect(markup).toMatch(/<h2[^>]*>\d+\.\d+\.\d+<\/h2>/)
+    expect(markup).toMatch(/<h1 class="mdm-heading">更新日志<\/h1>/)
+    expect(markup).toMatch(/<h1[^>]*><a[^>]*href="#section-1"[^>]*>@greypan\/browser-kit<\/a><\/h1>/)
+    expect(markup).toMatch(/<h2[^>]*><a[^>]*href="#section-2"[^>]*>\d+\.\d+\.\d+<\/a><\/h2>/)
     expect(markup).toContain('mdm-heading')
     wrapper.unmount()
   })
@@ -58,8 +61,9 @@ describe('更新日志页', () => {
     await flushPromises()
 
     const markup = wrapper.html()
-    expect(markup).toMatch(/<h1[^>]*>@greypan\/deps-reload<\/h1>/)
-    expect(markup).toMatch(/<h2[^>]*>\d+\.\d+\.\d+<\/h2>/)
+    expect(markup).toMatch(/<h1 class="mdm-heading">更新日志<\/h1>/)
+    expect(markup).toMatch(/<h1[^>]*><a[^>]*href="#section-1"[^>]*>@greypan\/deps-reload<\/a><\/h1>/)
+    expect(markup).toMatch(/<h2[^>]*><a[^>]*href="#section-2"[^>]*>\d+\.\d+\.\d+<\/a><\/h2>/)
     expect(markup).toContain('mdm-heading')
     wrapper.unmount()
   })
@@ -76,8 +80,9 @@ describe('更新日志页', () => {
     await flushPromises()
 
     const markup = wrapper.html()
-    expect(markup).toMatch(/<h1[^>]*>@greypan\/unplugin-web-components<\/h1>/)
-    expect(markup).toMatch(/<h2[^>]*>\d+\.\d+\.\d+<\/h2>/)
+    expect(markup).toMatch(/<h1 class="mdm-heading">更新日志<\/h1>/)
+    expect(markup).toMatch(/<h1[^>]*><a[^>]*href="#section-1"[^>]*>@greypan\/unplugin-web-components<\/a><\/h1>/)
+    expect(markup).toMatch(/<h2[^>]*><a[^>]*href="#section-2"[^>]*>\d+\.\d+\.\d+<\/a><\/h2>/)
     expect(markup).toContain('mdm-heading')
     wrapper.unmount()
   })

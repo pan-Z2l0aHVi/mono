@@ -25,7 +25,8 @@ const syncedAt = computed(() => (summary.value ? new Date(summary.value.fetchedA
 </script>
 
 <template>
-  <section class="mdm-markdown mx-auto flex max-w-4xl flex-col gap-4 [&>*]:my-0">
+  <section class="mdm-markdown flex flex-col gap-4 [&>*]:my-0">
+    <h1 class="mdm-heading">更新日志</h1>
     <p class="text-sm text-(--wui-color-text-secondary)" data-testid="changelog-sync" aria-live="polite">
       <template v-if="isPending">{{ showLoading ? '正在同步更新状态…' : '' }}</template>
       <template v-else>已同步于 {{ syncedAt }}</template>

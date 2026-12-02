@@ -20,9 +20,12 @@
     "./testing.viewport": {
       "types": "./dist/testing.viewport.d.mts",
       "import": "./dist/testing.viewport.mjs"
-    }
+    },
+    "./markdown.css": "./dist/markdown.css"
   },
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/markdown.css"
+  ],
   "scripts": {
     "build": "vp pack",
     "test": "vp test run",

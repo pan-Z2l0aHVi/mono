@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import appScrollbarsOptions from '@greypan/app-scrollbars'
-import { createShellState, isNavActive, NAV_ITEM_CLASS, NAV_SECTION_TITLE_CLASS } from '@greypan/doc-demo-kit'
+import {
+  contentEndGutter,
+  createShellState,
+  DOC_CONTENT_CLASS,
+  isNavActive,
+  NAV_ITEM_CLASS,
+  NAV_SECTION_TITLE_CLASS
+} from '@greypan/doc-demo-kit'
 import type { WebUiEvent, WebUiLayout, WebUiSelect } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui'
 import {
@@ -402,7 +409,10 @@ onMounted(async () => {
           </nav>
         </OverlayScrollbarsComponent>
 
-        <div class="p-3 pb-12 sm:px-6 sm:pb-16 md:px-8 lg:px-10">
+        <div
+          :class="DOC_CONTENT_CLASS"
+          :style="{ '--demo-content-end-gutter': contentEndGutter(sidebarWidth, navCollapsed) }"
+        >
           <RouterView v-slot="{ Component, route: currentRoute }">
             <KeepAlive>
               <component :is="Component" v-if="currentRoute.meta.keepAlive" :key="currentRoute.path" />
