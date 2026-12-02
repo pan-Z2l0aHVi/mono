@@ -34,6 +34,28 @@ describe('README 链接', () => {
     expect(content.match(/↗/g)).toHaveLength(1)
   })
 
+  it('不会把 data-href / data-target / data-rel 误认为真实属性', () => {
+    const nodes: MetaNode[] = [
+      {
+        label: 'p',
+        content: '<a href="./docs/button.md" data-href="legacy" data-target="x" data-rel="y">Button</a>'
+      }
+    ]
+    const result = resolveReadmeLinks(nodes, 'https://example.com/repo')
+    expect(result[0]?.content).toBe(
+      `<a href="https://example.com/repo/docs/button.md" data-href="legacy" data-target="x" data-rel="y" target="_blank" rel="noopener noreferrer">Button ${MARKER}</a>`
+    )
+  })
+
+  it('已有 rel 时合并 noopener noreferrer，而不是整体跳过', () => {
+    const nodes: MetaNode[] = [{ label: 'p', content: '<a href="./docs/button.md" rel="nofollow">Button</a>' }]
+    const result = resolveReadmeLinks(nodes, 'https://example.com/repo')
+    expect(result[0]?.content).toBe(
+      `<a href="https://example.com/repo/docs/button.md" rel="nofollow noopener noreferrer" target="_blank">Button ${MARKER}</a>`
+    )
+    expect(resolveReadmeLinks(result, 'https://example.com/repo')).toEqual(result)
+  })
+
   it('非 http(s) 基址只改写路径，不补外链语义', () => {
     const nodes: MetaNode[] = [{ label: 'p', content: '<a href="./docs/button.md">Button</a>' }]
     const result = resolveReadmeLinks(nodes, '../repo/')

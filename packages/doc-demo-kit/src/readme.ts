@@ -13,6 +13,16 @@ function resolveImageSrc(src: string, base: string): string {
   return resolved
 }
 
+/** 在已有 `rel` 上合并外链 token；没有 `rel` 时整段补上，避免整体跳过丢失 `noopener`。 */
+function withRelTokens(attrs: string): string {
+  if (!/(^|\s)rel\s*=\s*"/i.test(attrs)) return `${attrs} rel="noopener noreferrer"`
+  return attrs.replace(/(^|\s)rel\s*=\s*"([^"]*)"/i, (_, lead: string, value: string) => {
+    const tokens = value.split(/\s+/).filter(Boolean)
+    for (const token of ['noopener', 'noreferrer']) if (!tokens.includes(token)) tokens.push(token)
+    return `${lead}rel="${tokens.join(' ')}"`
+  })
+}
+
 /**
  * 给指向仓库源文件的链接补外链语义：新标签页打开并追加外链标识，避免被误认为站内切换。
  * 只处理落在仓库基址下的锚点；外部链接与非绝对基址保持原样。
@@ -21,11 +31,11 @@ function annotateExternalAnchors(content: string, base: string): string {
   if (!/^https?:\/\//i.test(base)) return content
   const prefix = `${base}/`
   return content.replace(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi, (whole, attrs: string, inner: string) => {
-    const href = /\bhref="([^"]*)"/i.exec(attrs)?.[1]
+    const href = /(^|\s)href="([^"]*)"/i.exec(attrs)?.[2]
     if (!href || !href.startsWith(prefix)) return whole
     let nextAttrs = attrs
-    if (!/\btarget\s*=/i.test(nextAttrs)) nextAttrs += ' target="_blank"'
-    if (!/\brel\s*=/i.test(nextAttrs)) nextAttrs += ' rel="noopener noreferrer"'
+    if (!/(^|\s)target\s*=/i.test(nextAttrs)) nextAttrs += ' target="_blank"'
+    nextAttrs = withRelTokens(nextAttrs)
     const nextInner = inner.includes(EXTERNAL_MARKER) ? inner : `${inner} ${EXTERNAL_MARKER}`
     return `<a${nextAttrs}>${nextInner}</a>`
   })
