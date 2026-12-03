@@ -115,11 +115,11 @@ describe('WebUiDialog 组件（浏览器）', () => {
     await new Promise(resolve => requestAnimationFrame(resolve))
 
     const dialog = getDialog(component)
-    expect(dialog?.open).toBe(true)
+    expect(dialog.open).toBe(true)
 
     component.close()
     await component.updateComplete
-    expect(dialog?.open).toBe(true)
+    expect(dialog.open).toBe(true)
 
     query(dialog, '.wui-dialog-body').dispatchEvent(
       new TransitionEvent('transitionend', { propertyName: 'transform', bubbles: true })
@@ -175,7 +175,7 @@ describe('WebUiDialog 组件（浏览器）', () => {
     await new Promise(resolve => requestAnimationFrame(resolve))
 
     const dialog = getDialog(component)
-    expect(dialog?.open).toBe(true)
+    expect(dialog.open).toBe(true)
 
     dialog.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
     await component.updateComplete
@@ -195,7 +195,7 @@ describe('WebUiDialog 组件（浏览器）', () => {
     await new Promise(resolve => requestAnimationFrame(resolve))
 
     const dialog = getDialog(component)
-    expect(dialog?.open).toBe(true)
+    expect(dialog.open).toBe(true)
 
     const events: CustomEvent<{ open: boolean }>[] = []
     component.addEventListener('open-change', e => events.push(e as CustomEvent<{ open: boolean }>))
@@ -204,7 +204,7 @@ describe('WebUiDialog 组件（浏览器）', () => {
     await userEvent.keyboard('{Escape}')
     await component.updateComplete
     expect(component.open).toBe(true)
-    expect(dialog?.open).toBe(true)
+    expect(dialog.open).toBe(true)
     expect(events).toHaveLength(1)
     expect(events[0]?.detail).toEqual({ open: false })
 
@@ -240,7 +240,7 @@ describe('WebUiDialog 组件（浏览器）', () => {
     await component.updateComplete
 
     expect(component.open).toBe(true)
-    expect(dialog?.open).toBe(true)
+    expect(dialog.open).toBe(true)
     expect(events).toHaveLength(1)
     expect(events[0]?.detail).toEqual({ open: false })
   })

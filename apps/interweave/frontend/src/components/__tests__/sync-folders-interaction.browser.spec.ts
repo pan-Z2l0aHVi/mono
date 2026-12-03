@@ -106,7 +106,8 @@ async function mountSyncSettings(folders: SyncFolderDTO[]) {
   apps.push(app)
   app.mount(host)
   await nextTick()
-  await vi.waitFor(() => expect(host.querySelector('web-ui-button')).not.toBeNull())
+  const readySelector = folders.length > 0 ? '[data-sync-folder-row] web-ui-button' : 'web-ui-button'
+  await vi.waitFor(() => expect(host.querySelector(readySelector)).not.toBeNull())
   return host
 }
 
