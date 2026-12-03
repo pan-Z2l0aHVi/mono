@@ -67,28 +67,36 @@ describe('WebUiSelect 组件（浏览器）', () => {
     const label = query<HTMLElement>(select.shadowRoot, '.label')
     const arrow = query<HTMLElement>(select.shadowRoot, '.arrow')
 
-    // 默认 left：label 占满剩余空间，文本靠左，箭头在最右
+    // 默认 left：label 占满剩余空间，左边界紧贴左内边距（12px），文本靠左
+    const triggerRectLeft = trigger.getBoundingClientRect()
+    const labelRectLeft = label.getBoundingClientRect()
     expect(getComputedStyle(label).textAlign).toBe('left')
-    expect(label.getBoundingClientRect().width).toBeGreaterThan(100)
+    expect(labelRectLeft.width).toBeGreaterThan(100)
+    expect(labelRectLeft.left - triggerRectLeft.left).toBeCloseTo(12, 0)
 
-    // right：label 收缩贴合内容，紧邻右侧箭头（仅隔 8px gap）
+    // right：label 收缩贴合内容并整体右移，紧邻右侧箭头（仅隔 8px gap）
     select.align = 'right'
     await select.updateComplete
     const triggerRectRight = trigger.getBoundingClientRect()
     const labelRectRight = label.getBoundingClientRect()
     const arrowRectRight = arrow.getBoundingClientRect()
+    expect(labelRectRight.width).toBeLessThan(labelRectLeft.width - 80)
+    expect(labelRectRight.left).toBeGreaterThan(triggerRectRight.left + 80)
     expect(arrowRectRight.left - labelRectRight.right).toBeCloseTo(8, 0)
     expect(triggerRectRight.right - arrowRectRight.right).toBeCloseTo(12, 0)
 
-    // center：label + 箭头整体水平居中于 trigger
+    // center：label 收缩贴合内容，与箭头整体居中，两侧留白相等且大于默认左内边距
     select.align = 'center'
     await select.updateComplete
     const triggerRectCenter = trigger.getBoundingClientRect()
     const labelRectCenter = label.getBoundingClientRect()
     const arrowRectCenter = arrow.getBoundingClientRect()
-    const contentMid = (labelRectCenter.left + arrowRectCenter.right) / 2
-    const triggerMid = (triggerRectCenter.left + triggerRectCenter.right) / 2
-    expect(Math.abs(contentMid - triggerMid)).toBeLessThan(2)
+    const leftSpace = labelRectCenter.left - triggerRectCenter.left
+    const rightSpace = triggerRectCenter.right - arrowRectCenter.right
+    expect(labelRectCenter.width).toBeLessThan(labelRectLeft.width - 80)
+    expect(leftSpace).toBeGreaterThan(40)
+    expect(rightSpace).toBeGreaterThan(40)
+    expect(Math.abs(leftSpace - rightSpace)).toBeLessThan(2)
   })
 
   it('icon 属性保留右侧箭头，左侧 slot 保持图标尺寸', async () => {
