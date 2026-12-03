@@ -106,7 +106,7 @@ async function mountSyncSettings(folders: SyncFolderDTO[]) {
   apps.push(app)
   app.mount(host)
   await nextTick()
-  await new Promise(resolve => setTimeout(resolve, 120))
+  await vi.waitFor(() => expect(host.querySelector('web-ui-button')).not.toBeNull())
   return host
 }
 
@@ -188,7 +188,7 @@ describe('SyncFoldersSettings 焦点与卡片几何（浏览器）', () => {
     const filterBtn = syncHost.querySelector<WebUiButton>('[data-sync-folder-row] web-ui-button')!
     filterBtn.click()
     await nextTick()
-    await new Promise(resolve => setTimeout(resolve, 150))
+    await vi.waitFor(() => expect(syncHost.querySelectorAll('web-ui-dialog')[1]?.hasAttribute('open')).toBe(true))
 
     const settingsCard = query(settingsHost.querySelector('web-ui-dialog')?.shadowRoot, 'dialog')
     const filterDialog = query(syncHost.querySelectorAll<WebUiDialog>('web-ui-dialog')[1]?.shadowRoot, 'dialog')
@@ -237,13 +237,19 @@ describe('SyncFoldersSettings 焦点与卡片几何（浏览器）', () => {
     apps.push(outerApp)
     outerApp.mount(outerHost)
     await nextTick()
-    await new Promise(resolve => setTimeout(resolve, 150))
+    await vi.waitFor(() => expect(outerHost.querySelector('[data-sync-folder-row] web-ui-button')).not.toBeNull())
 
     const outerDialogHost = outerHost.querySelector('web-ui-dialog')!
     const filterBtn = outerHost.querySelector<WebUiButton>('[data-sync-folder-row] web-ui-button')!
     filterBtn.click()
     await nextTick()
-    await new Promise(resolve => setTimeout(resolve, 150))
+    await vi.waitFor(() =>
+      expect(
+        [...document.body.querySelectorAll('web-ui-dialog')].some(
+          el => el !== outerDialogHost && el.hasAttribute('open')
+        )
+      ).toBe(true)
+    )
 
     const allDialogs = [...document.body.querySelectorAll<WebUiDialog>('web-ui-dialog')]
     const filterDialogHost = allDialogs.find(el => el !== outerDialogHost && el.hasAttribute('open'))!

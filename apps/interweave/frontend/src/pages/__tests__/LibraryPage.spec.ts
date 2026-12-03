@@ -13,6 +13,8 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, nextTick, ref } from 'vue'
 
+import { query } from '@/__tests__/test-utils'
+
 import type {
   ResourceDTO,
   SourceDTO
@@ -703,7 +705,7 @@ describe('LibraryPage：确认弹窗退场', () => {
   it('移除待导入资源时立即从队列移除', async () => {
     const mounted = await mountPage()
     try {
-      mounted.host.querySelector<WebUiButton>('web-ui-button[aria-label="导入资源"]')?.click()
+      query<WebUiButton>(mounted.host, 'web-ui-button[aria-label="导入资源"]').click()
       await nextTick()
       queueWindowFileDrop(['/tmp/photo.png'])
       await flush()
@@ -1764,7 +1766,8 @@ describe('LibraryPage：拷贝资源与滚动位置记忆', () => {
       expect(drawerOpen(mounted.host, '资源详情')).toBe(true)
 
       const closeDetailDrawer = mounted.host.querySelector<WebUiDrawer>('web-ui-drawer[aria-dialog-label="资源详情"]')
-      closeDetailDrawer?.dispatchEvent(new CustomEvent('open-change', { detail: { open: false } }))
+      expect(closeDetailDrawer).toBeTruthy()
+      closeDetailDrawer!.dispatchEvent(new CustomEvent('open-change', { detail: { open: false } }))
       await nextTick()
       expect(drawerOpen(mounted.host, '资源详情')).toBe(false)
 

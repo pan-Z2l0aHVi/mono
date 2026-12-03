@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { allowedImageTarget, allowedLinkTarget, SANITIZED_LINK_ATTRIBUTE, sanitizeInlineHtml } from '../markdown-html'
 
+afterEach(() => document.body.replaceChildren())
 describe('sanitizeInlineHtml', () => {
   it('剔除 script 与事件属性，保留白名单标签的样式语义', () => {
     const { html } = sanitizeInlineHtml('<strong>ok</strong><script>alert(1)</script><em onclick="x()">hi</em>')

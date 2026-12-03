@@ -5,6 +5,7 @@ import { hugeiconsNoInternet } from '@greypan/web-ui/icons'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref, type App } from 'vue'
 
+import { query } from '@/__tests__/test-utils'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
@@ -132,7 +133,8 @@ describe('PreviewDrawer', () => {
     const { host, setResource } = await mountDrawer(resourceOf(source, ResourceKind.ResourceKindImage), { onRecover })
     const button = host.querySelector<WebUiButton>('web-ui-button[slot="action"]')
     expect(button?.textContent).toContain('找回资源')
-    button?.click()
+    expect(button).toBeTruthy()
+    button!.click()
     expect(onRecover).toHaveBeenCalledWith(source)
     await setResource(resourceOf(fileSource(), ResourceKind.ResourceKindImage))
     expect(host.querySelector('web-ui-button[slot="action"]')).toBeNull()
@@ -196,7 +198,7 @@ describe('PreviewDrawer', () => {
   it('图片、视频、音频、文本与 URL 预览正确接线并响应失败空态', async () => {
     const img = await mountDrawer(resourceOf(fileSource(), ResourceKind.ResourceKindImage))
     expect(img.host.querySelector('img')?.getAttribute('src')).toBe('/resource-media/source-1')
-    img.host.querySelector('img')?.dispatchEvent(new Event('error'))
+    query(img.host, 'img').dispatchEvent(new Event('error'))
     await nextTick()
     expect(img.host.querySelector('web-ui-empty')?.getAttribute('title')).toBe('无法显示这张图像')
 
@@ -205,7 +207,7 @@ describe('PreviewDrawer', () => {
     expect(video.host.querySelector('video')?.getAttribute('controlslist')).toBe('nodownload')
 
     const audio = await mountDrawer(resourceOf(fileSource({ location: '/tmp/a.mp3' }), ResourceKind.ResourceKindAudio))
-    audio.host.querySelector('audio')?.dispatchEvent(new Event('error'))
+    query(audio.host, 'audio').dispatchEvent(new Event('error'))
     await nextTick()
     expect(audio.host.querySelector('web-ui-empty')?.getAttribute('title')).toBe('无法播放这个音乐')
 
@@ -392,7 +394,8 @@ describe('PreviewDrawer', () => {
 
     const emptyAction = host.querySelector<HTMLElement>('web-ui-empty converge-button, web-ui-empty web-ui-button')
     expect(emptyAction?.textContent).toContain('归档实用工具')
-    emptyAction?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(emptyAction).toBeTruthy()
+    emptyAction!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     expect(openExternal).toHaveBeenCalledWith('/tmp/skills.zip')
 
     const more = host.querySelector<HTMLElement>('[data-preview-more]')
@@ -413,19 +416,23 @@ describe('PreviewDrawer', () => {
           .some(child => child.textContent?.includes(label))
       )
 
-    findItem('详情')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(findItem('详情')).toBeTruthy()
+    findItem('详情')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     expect(onDetail).toHaveBeenCalledTimes(1)
     expect(hideSpy).toHaveBeenCalledWith({ instant: true })
 
-    findItem('归档实用工具')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(findItem('归档实用工具')).toBeTruthy()
+    findItem('归档实用工具')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     expect(openExternal).toHaveBeenCalledWith('/tmp/skills.zip')
     expect(hideSpy).toHaveBeenCalledTimes(2)
 
-    findItem('拷贝文件路径')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(findItem('拷贝文件路径')).toBeTruthy()
+    findItem('拷贝文件路径')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     expect(onCopyLocation).toHaveBeenCalledWith(expect.objectContaining({ id: 'src-zip', location: '/tmp/skills.zip' }))
     expect(hideSpy).toHaveBeenCalledTimes(3)
 
-    findItem('拷贝')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(findItem('拷贝')).toBeTruthy()
+    findItem('拷贝')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     expect(onCopy).toHaveBeenCalledTimes(1)
     expect(hideSpy).toHaveBeenCalledTimes(4)
 
@@ -451,12 +458,14 @@ describe('PreviewDrawer', () => {
     await nextTick()
 
     const videoEl = host.querySelector('video')
-    videoEl?.dispatchEvent(new Event('error'))
+    expect(videoEl).toBeTruthy()
+    videoEl!.dispatchEvent(new Event('error'))
     await nextTick()
 
     const failAction = host.querySelector<WebUiButton>('web-ui-empty web-ui-button')
     expect(failAction?.textContent).toContain('IINA')
-    failAction?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(failAction).toBeTruthy()
+    failAction!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     expect(openExternal).toHaveBeenCalledWith('/tmp/bad.mp4')
   })
 })

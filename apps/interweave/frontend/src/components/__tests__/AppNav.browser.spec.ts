@@ -42,8 +42,8 @@ async function mountApp(options: { mobile?: boolean; collapsed?: boolean } = {})
   await new Promise(resolve => requestAnimationFrame(() => resolve(null)))
 
   if (options.collapsed) {
-    const layout = host.querySelector('web-ui-layout')
-    layout?.dispatchEvent(new CustomEvent('sidebar-collapsed-change', { detail: { collapsed: true } }))
+    const layout = query(host, 'web-ui-layout')
+    layout.dispatchEvent(new CustomEvent('sidebar-collapsed-change', { detail: { collapsed: true } }))
     await nextTick()
   }
 
