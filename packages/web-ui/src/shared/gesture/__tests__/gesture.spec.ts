@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { attachDragGesture } from '../drag-gesture'
 
@@ -13,6 +13,7 @@ function at<T extends Event>(event: T, timeStamp: number): T {
 }
 import { clamp, dampOverscroll, normalizeProgress, snapToNearest } from '../physics'
 
+afterEach(() => document.body.replaceChildren())
 describe('shared/gesture physics', () => {
   it('clamp 正确限制在 [min, max] 范围内', () => {
     expect(clamp(150, 100, 200)).toBe(150)

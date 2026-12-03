@@ -1,12 +1,13 @@
 import '..'
 
-import { describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import {
   cleanupElement,
   contractReflection,
   flushSlotChange,
   mountElement,
+  query,
   queryA11y,
   waitForUpdate
 } from '@/shared/test-utils'
@@ -20,6 +21,7 @@ const createAvatar = (attrs?: Record<string, string>): WebUiAvatar =>
 const innerOf = (el: WebUiAvatar): HTMLElement | null =>
   queryA11y<HTMLElement>(el, '[role="img"], [role="presentation"]')
 
+afterEach(() => document.body.replaceChildren())
 describe('WebUiAvatar 组件', () => {
   contractReflection('property 写入后同步到宿主 attribute', () => createAvatar(), [
     ['size', 64, 'size', '64'],
@@ -75,9 +77,8 @@ describe('WebUiAvatar 组件', () => {
     it('图片加载失败时移除 img 并回退到 initials', async () => {
       const el = createAvatar({ src: '/missing.png', name: 'Alice' })
       await waitForUpdate(el)
-      expect(innerOf(el)?.querySelector('img')).toBeTruthy()
-
-      innerOf(el)?.querySelector('img')?.dispatchEvent(new Event('error'))
+      const img = query<HTMLImageElement>(innerOf(el), 'img')
+      img.dispatchEvent(new Event('error'))
       await waitForUpdate(el)
 
       // 重新查询渲染面，避免复用可能已被重建的节点引用

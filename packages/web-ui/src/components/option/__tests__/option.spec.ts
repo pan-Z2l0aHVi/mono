@@ -1,6 +1,6 @@
 import '..'
 
-import { describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { cleanupElement, contractReflection, queryA11y, waitForUpdate } from '@/shared/test-utils'
 
@@ -25,6 +25,7 @@ function projectedCount(el: WebUiOption, slotName?: string): number {
   return slot?.assignedNodes().length ?? 0
 }
 
+afterEach(() => document.body.replaceChildren())
 describe('WebUiOption 组件', () => {
   contractReflection('WebUiOption 属性反射', () => createOption(), [
     ['value', 'apple', 'value', 'apple'],

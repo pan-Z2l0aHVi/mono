@@ -2,7 +2,7 @@ import '..'
 import '@/components/option'
 
 import { fromAny } from '@total-typescript/shoehorn'
-import { describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import type { WebUiOption } from '@/components/option'
 import {
@@ -17,6 +17,8 @@ import {
 } from '@/shared/test-utils'
 
 import type { WebUiSelect } from '..'
+
+afterEach(() => document.body.replaceChildren())
 
 /** 具名 slot 实际投影到的节点数——slot 投影是公开契约（ADR-0003 §5）。 */
 function projectedCount(el: WebUiSelect, slotName: string): number {
@@ -170,7 +172,7 @@ describe('WebUiSelect 组件', () => {
       await waitForUpdate(el)
       expect(el.getAttribute('placement')).toBe('top-start')
 
-      ;(el as any).placement = 'sideways'
+      el.placement = fromAny<WebUiSelect['placement'], unknown>('sideways')
       await waitForUpdate(el)
       expect(el.placement).toBe('bottom-start')
 
@@ -781,7 +783,7 @@ describe('WebUiSelect 组件', () => {
       el.value = ''
       await waitForUpdate(el)
 
-      const wrapper = el.querySelector('div')!
+      const wrapper = query(el, 'div')
       const trigger = query<HTMLElement>(el.shadowRoot, '[role="combobox"]')
       trigger.click()
       await waitForUpdate(el)

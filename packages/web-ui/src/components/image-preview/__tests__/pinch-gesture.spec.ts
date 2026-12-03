@@ -1,7 +1,8 @@
-import { describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { attachPinchGesture } from '../pinch-gesture'
 
+afterEach(() => document.body.replaceChildren())
 describe('image-preview attachPinchGesture', () => {
   function pointer(type: string, init: PointerEventInit): PointerEvent {
     return new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: 'touch', ...init })

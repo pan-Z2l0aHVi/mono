@@ -69,7 +69,7 @@ describe('WebUiSelect 条件组合边界（浏览器）', () => {
 
     // 真实浏览器中 option 点击监听器必须挂在 option 元素上；
     // 宿主泄漏监听器会让这次点击清空 value 并立即关闭
-    const banana = getPortalPanel('listbox')!.querySelector<WebUiOption>('web-ui-option[value="banana"]')!
+    const banana = query<WebUiOption>(getPortalPanel('listbox'), 'web-ui-option[value="banana"]')
     banana.click()
     await select.updateComplete
 
@@ -149,7 +149,7 @@ describe('WebUiSelect 条件组合边界（浏览器）', () => {
     await select.updateComplete
     expect(select.open).toBe(true)
 
-    const apple = getPortalPanel('listbox')!.querySelector<WebUiOption>('web-ui-option[value="apple"]')!
+    const apple = query<WebUiOption>(getPortalPanel('listbox'), 'web-ui-option[value="apple"]')
     apple.remove()
     await flush()
     await select.updateComplete
@@ -180,10 +180,11 @@ describe('WebUiSelect 条件组合边界（浏览器）', () => {
     )
     await select.updateComplete
 
-    const panel = getPortalPanel('listbox')!
+    const panel = getPortalPanel('listbox')
+    expect(panel).not.toBeNull()
     expect(select.querySelectorAll('web-ui-option').length).toBe(0)
 
-    const durian = panel.querySelector<WebUiOption>('web-ui-option[value="durian"]')!
+    const durian = query<WebUiOption>(panel, 'web-ui-option[value="durian"]')
     durian.click()
     await select.updateComplete
     expect(select.value).toBe('durian')
@@ -233,43 +234,47 @@ describe('WebUiSelect 条件组合边界（浏览器）', () => {
       `
     })
     app.mount(mountPoint)
+    try {
+      const select = query<WebUiSelect>(mountPoint, 'web-ui-select')
+      await select.updateComplete
+      const trigger = query<HTMLElement>(select.shadowRoot, '[role="combobox"]')
 
-    const select = mountPoint.querySelector<WebUiSelect>('web-ui-select')!
-    await select.updateComplete
-    const trigger = query<HTMLElement>(select.shadowRoot, '[role="combobox"]')
+      // 打开与 v-if 同 flush：banana 实时迁入 panel（option 内容位于 panel 的嵌套内容容器）
+      show.value = true
+      trigger.click()
+      await nextTick()
+      await waitForFrame()
+      await select.updateComplete
+      expect(select.open).toBe(true)
+      expect(getPortalPanel('listbox')?.querySelectorAll('web-ui-option').length).toBe(3)
 
-    // 打开与 v-if 同 flush：banana 实时迁入 panel（option 内容位于 panel 的嵌套内容容器）
-    show.value = true
-    trigger.click()
-    await nextTick()
-    await waitForFrame()
-    await select.updateComplete
-    expect(select.open).toBe(true)
-    expect(getPortalPanel('listbox')?.querySelectorAll('web-ui-option').length).toBe(3)
+      // 打开期 v-if 删除中段 option：被删项必须离开 panel。内部占位注释的归属不是公开契约，
+      // 由「关闭后重开时 panel 仍按模板序完整恢复」这一可观察后果覆盖。
+      show.value = false
+      await nextTick()
+      await select.updateComplete
+      await pollUntil(
+        () => getPortalPanel('listbox')?.querySelectorAll('web-ui-option').length === 2,
+        'Expected removed option to leave the select panel'
+      )
 
-    // 打开期 v-if 删除中段 option：被删项必须离开 panel。内部占位注释的归属不是公开契约，
-    // 由「关闭后重开时 panel 仍按模板序完整恢复」这一可观察后果覆盖。
-    show.value = false
-    await nextTick()
-    await select.updateComplete
-    await pollUntil(
-      () => getPortalPanel('listbox')?.querySelectorAll('web-ui-option').length === 2,
-      'Expected removed option to leave the select panel'
-    )
+      document.body.click()
+      await select.updateComplete
+      await pollUntil(() => !getPortalPanel('listbox'), 'Expected select portal to dispose after close')
 
-    document.body.click()
-    await select.updateComplete
-    await pollUntil(() => !getPortalPanel('listbox'), 'Expected select portal to dispose after close')
-
-    show.value = true
-    trigger.click()
-    await nextTick()
-    await waitForFrame()
-    await select.updateComplete
-    const panel = getPortalPanel('listbox')
-    expect(panel?.querySelectorAll('web-ui-option').length).toBe(3)
-    const values = [...panel!.querySelectorAll('web-ui-option')].map(option => option.getAttribute('value'))
-    expect(values).toEqual(['apple', 'banana', 'cherry'])
-    app.unmount()
+      show.value = true
+      trigger.click()
+      await nextTick()
+      await waitForFrame()
+      await select.updateComplete
+      const panel = getPortalPanel('listbox')
+      expect(panel).not.toBeNull()
+      const options = panel!.querySelectorAll('web-ui-option')
+      expect(options.length).toBe(3)
+      const values = [...options].map(option => option.getAttribute('value'))
+      expect(values).toEqual(['apple', 'banana', 'cherry'])
+    } finally {
+      app.unmount()
+    }
   })
 })

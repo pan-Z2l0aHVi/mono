@@ -3,7 +3,7 @@ import '..'
 import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi, afterEach, beforeEach } from 'vite-plus/test'
 
-import { cleanupElement, contractReflection, queryA11y, waitForFrame, waitForUpdate } from '@/shared/test-utils'
+import { cleanupElement, contractReflection, query, queryA11y, waitForFrame, waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiPopover } from '..'
 
@@ -37,8 +37,7 @@ const createPopover = (triggerHtml = '', panelHtml = '', attrs?: Record<string, 
 }
 
 const clickTrigger = (el: WebUiPopover) => {
-  const trigger = el.querySelector<HTMLElement>('[slot="trigger"]')
-  trigger?.click()
+  query<HTMLElement>(el, '[slot="trigger"]').click()
 }
 
 beforeEach(() => {
@@ -254,7 +253,7 @@ describe('WebUiPopover 组件', () => {
 
     it('非法值时回退到默认值', async () => {
       const el = createPopover('Btn', 'Content')
-      ;(el as any).placement = 'invalid'
+      el.placement = fromAny<WebUiPopover['placement'], unknown>('invalid')
       await waitForUpdate(el)
       expect(el.placement).toBe('bottom')
 
@@ -396,7 +395,8 @@ describe('WebUiPopover 组件', () => {
       expect(el.isOpen).toBe(true)
 
       const panel = queryA11y(el, '[role="dialog"]')
-      panel?.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+      expect(panel).not.toBeNull()
+      panel!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
       await waitForUpdate(el)
       expect(el.isOpen).toBe(true)
 
@@ -453,7 +453,9 @@ describe('WebUiPopover 组件', () => {
       expect(el.isOpen).toBe(true)
 
       el.dispatchEvent(new PointerEvent('pointerleave'))
-      queryA11y(el, '[role="dialog"]')?.dispatchEvent(new PointerEvent('pointerenter'))
+      const panel = queryA11y(el, '[role="dialog"]')
+      expect(panel).not.toBeNull()
+      panel!.dispatchEvent(new PointerEvent('pointerenter'))
       // 远超隐藏延迟的推进，证明重入真的取消了关闭计时。
       vi.advanceTimersByTime(DEFAULT_HIDE_DELAY_MS * 10)
       await waitForUpdate(el)

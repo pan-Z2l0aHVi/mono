@@ -68,7 +68,7 @@ describe('WebUiPopover 组件（浏览器）', () => {
     await popover.updateComplete
 
     // detail=0 的 click 是键盘激活（Enter/Space）的语义等价物。
-    popover.querySelector<HTMLButtonElement>('button')?.click()
+    query<HTMLButtonElement>(popover, 'button').click()
     await popover.updateComplete
     await pollUntil(() => {
       const panel = popover.shadowRoot?.querySelector<HTMLElement>('[role="dialog"]')
@@ -215,7 +215,8 @@ describe('WebUiPopover 组件（浏览器）', () => {
     expect(childPanel).toBeTruthy()
     expect(diagnostics, 'diagnostics before interaction').toEqual([])
     expect(parent.open, 'before child panel interaction').toBe(true)
-    childPanel?.click()
+    expect(childPanel).toBeTruthy()
+    childPanel!.click()
     await parent.updateComplete
     await child.updateComplete
 
@@ -258,7 +259,8 @@ describe('WebUiPopover 组件（浏览器）', () => {
     await waitForFrame()
 
     const childPanel = getPortalPanels('dialog').find(panel => panel.textContent?.includes('Child content'))
-    childPanel?.focus()
+    expect(childPanel).toBeTruthy()
+    childPanel!.focus()
     parent.dispatchEvent(new FocusEvent('focusout'))
     await new Promise(resolve => requestAnimationFrame(resolve))
     await parent.updateComplete

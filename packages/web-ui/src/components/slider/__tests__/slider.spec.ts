@@ -1,6 +1,6 @@
 import '..'
 
-import { describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import {
   query,
@@ -14,6 +14,10 @@ import {
 
 import type { WebUiSlider } from '..'
 
+afterEach(() => {
+  document.body.replaceChildren()
+  vi.restoreAllMocks()
+})
 describe('WebUiSlider 组件', () => {
   function createSlider(): WebUiSlider {
     const el = document.createElement('web-ui-slider')

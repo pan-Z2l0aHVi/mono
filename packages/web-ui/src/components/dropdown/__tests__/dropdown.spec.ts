@@ -5,7 +5,7 @@ import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import type { WebUiDropdownItem } from '@/components/dropdown-item'
-import { flush, getMenuPanels, spyEvents, waitForFrame, waitForUpdate } from '@/shared/test-utils'
+import { flush, getMenuPanels, query, spyEvents, waitForFrame, waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiDropdown } from '..'
 
@@ -21,7 +21,7 @@ const SIMPLE =
   '<button slot="trigger">M</button><web-ui-dropdown-item>a</web-ui-dropdown-item><web-ui-dropdown-item>b</web-ui-dropdown-item>'
 
 const clickTrigger = (el: WebUiDropdown) => {
-  el.querySelector<HTMLElement>('[slot="trigger"]')?.click()
+  query<HTMLElement>(el, '[slot="trigger"]').click()
 }
 
 function touchPointerEvent(type: string): PointerEvent {
@@ -427,7 +427,8 @@ describe('WebUiDropdown 组件', () => {
 
       expect(itemTexts()).toEqual(['a'])
 
-      getMenuPanels()[0]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }))
+      expect(getMenuPanels()[0]).toBeTruthy()
+      getMenuPanels()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }))
       await waitForUpdate(el)
       const items = menuItems()
       // 键盘导航仍然有效：删掉成员后剩下的首项仍能接住焦点，而不是导航链断掉。
@@ -445,7 +446,7 @@ describe('WebUiDropdown 组件', () => {
       await waitForUpdate(el)
       await waitForFrame()
 
-      getMenuPanels()[0]?.querySelector<WebUiDropdownItem>('web-ui-dropdown-item[submenu]')?.click()
+      query<WebUiDropdownItem>(getMenuPanels()[0], 'web-ui-dropdown-item[submenu]').click()
       await waitForUpdate(el)
       await waitForFrame()
       await waitForFrame()

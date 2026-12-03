@@ -80,7 +80,8 @@ describe('WebUiRadioGroup 无障碍语义（浏览器）', () => {
     const childInputs: Event[] = []
     for (const radio of radios) radio.addEventListener('input', event => childInputs.push(event))
 
-    radios[0]?.focus()
+    expect(radios[0]).toBeTruthy()
+    radios[0]!.focus()
     await userEvent.keyboard('{ArrowRight}')
     await waitForUpdate(host)
     await Promise.all(radios.map(radio => radio.updateComplete))
@@ -127,7 +128,8 @@ describe('WebUiRadioGroup 无障碍语义（浏览器）', () => {
     await waitForUpdate(inner)
     await Promise.all(innerRadios.map(radio => radio.updateComplete))
 
-    innerRadios[1]?.focus()
+    expect(innerRadios[1]).toBeTruthy()
+    innerRadios[1]!.focus()
     await userEvent.keyboard('{ArrowRight}')
     await waitForUpdate(inner)
     await waitForUpdate(outer)
@@ -152,11 +154,12 @@ describe('WebUiRadioGroup 无障碍语义（浏览器）', () => {
 
     host.value = 'pro'
     await waitForUpdate(host)
-    radios[1]?.focus()
+    expect(radios[1]).toBeTruthy()
+    radios[1]!.focus()
     if (radios[1]) radios[1].disabled = true
     await waitForUpdate(radios[1] as Updatable)
 
-    radios[1]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, composed: true }))
+    radios[1]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, composed: true }))
     await waitForUpdate(host)
     await Promise.all([...radios, next].map(radio => radio.updateComplete))
 
@@ -348,7 +351,8 @@ describe('WebUiRadioGroup 无障碍语义（浏览器）', () => {
     expect(radios[0]?.shadowRoot?.querySelector('[role="radio"]')?.getAttribute('tabindex')).toBe('0')
     expect(radios[1]?.shadowRoot?.querySelector('[role="radio"]')?.getAttribute('tabindex')).toBe('-1')
 
-    radios[0]?.focus()
+    expect(radios[0]).toBeTruthy()
+    radios[0]!.focus()
     await userEvent.keyboard('{ArrowRight}')
     await waitForUpdate(host)
     await Promise.all(radios.map(radio => radio.updateComplete))
@@ -602,7 +606,8 @@ describe('WebUiRadioGroup 无障碍语义（浏览器）', () => {
     await waitForUpdate(host)
     await Promise.all(radios.map(radio => radio.updateComplete))
 
-    radios[1]?.focus()
+    expect(radios[1]).toBeTruthy()
+    radios[1]!.focus()
     await userEvent.keyboard('{ArrowRight}')
     await waitForUpdate(host)
     await Promise.all(radios.map(radio => radio.updateComplete))
@@ -632,7 +637,8 @@ describe('WebUiRadioGroup 无障碍语义（浏览器）', () => {
     await Promise.all([...radios, next].map(radio => radio.updateComplete))
 
     expect(radios[1]?.matches(':disabled')).toBe(true)
-    radios[0]?.focus()
+    expect(radios[0]).toBeTruthy()
+    radios[0]!.focus()
     await userEvent.keyboard('{ArrowRight}')
     await waitForUpdate(host)
     await Promise.all([...radios, next].map(radio => radio.updateComplete))

@@ -152,8 +152,8 @@ describe('WebUiDrawer 拖拽关闭（浏览器）', () => {
     expect(document.activeElement).not.toBe(getDialog(el))
 
     const close = closeButton(el)
-    const nativeButton = close?.shadowRoot?.querySelector<HTMLButtonElement>('button') ?? null
-    nativeButton?.focus()
+    const nativeButton = query<HTMLButtonElement>(close?.shadowRoot, 'button')
+    nativeButton.focus()
     expect(close?.shadowRoot?.activeElement).toBe(nativeButton)
   })
 

@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { getTopModalLayer, registerModalLayer, subscribeModalLayer, unregisterModalLayer } from '../modal-layer-stack'
 
+afterEach(() => document.body.replaceChildren())
 describe('managed modal layers', () => {
   it('follows opening order and returns to the previous layer when the top closes', () => {
     const first = document.createElement('dialog')

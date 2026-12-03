@@ -1,7 +1,8 @@
 import '..'
 import '@/components/checkbox'
 
-import { describe, expect, it } from 'vite-plus/test'
+import { fromAny } from '@total-typescript/shoehorn'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import {
   query,
@@ -16,6 +17,8 @@ import {
 
 import type { WebUiCheckboxGroup } from '..'
 import type { WebUiCheckbox } from '../../checkbox'
+
+afterEach(() => document.body.replaceChildren())
 
 const GROUP_HTML = `
   <web-ui-checkbox value="a">A</web-ui-checkbox>
@@ -170,7 +173,7 @@ describe('WebUiCheckboxGroup 组件', () => {
       // 未声明 direction 也会被反射写回宿主，changeset 记录了这一可见变化
       expect(el.getAttribute('direction')).toBe('vertical')
 
-      ;(el as any).direction = 'diagonal'
+      el.direction = fromAny<WebUiCheckboxGroup['direction'], unknown>('diagonal')
       await waitForUpdate(el)
       expect(el.direction).toBe('vertical')
 

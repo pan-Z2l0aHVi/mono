@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import type { WebUiDropdownItem } from '@/components/dropdown-item'
 import type { WebUiOption } from '@/components/option'
 import type { WebUiTooltip } from '@/components/tooltip'
-import { getDialog, pollUntil, queryA11y, waitForFrame } from '@/shared/test-utils'
+import { getDialog, pollUntil, query, queryA11y, waitForFrame } from '@/shared/test-utils'
 
 // 默认直通 @floating-ui/dom；enabled 时扣住 context-menu/context-submenu panel 的首次定位结果，
 // 供竞态用例以受控顺序放行「迟到的旧定位写入」（真实 dom platform 完成序恒 FIFO）。
@@ -238,14 +238,14 @@ describe('Portal overlay 在已打开原生 dialog 内（top layer）', () => {
     drawerDialogAppend(dialog, select)
     await select.updateComplete
 
-    select.shadowRoot?.querySelector<HTMLElement>('[role="combobox"]')?.click()
+    query<HTMLElement>(select.shadowRoot, '[role="combobox"]').click()
     await select.updateComplete
     await waitForFrame()
 
     const panel = getPortalPanel(dialog, '.select-overlay')
     expectVisibleInDialog(panel, dialog)
 
-    panel?.querySelector<WebUiOption>('web-ui-option')?.click()
+    query<WebUiOption>(panel, 'web-ui-option').click()
     await select.updateComplete
     expect(select.value).toBe('apple')
   })
@@ -258,15 +258,16 @@ describe('Portal overlay 在已打开原生 dialog 内（top layer）', () => {
     drawerDialogAppend(dialog, autocomplete)
     await autocomplete.updateComplete
 
-    autocomplete.shadowRoot?.querySelector<HTMLElement>('[role="combobox"]')?.focus()
-    autocomplete.shadowRoot?.querySelector<HTMLElement>('[role="combobox"]')?.click()
+    const combobox = query<HTMLElement>(autocomplete.shadowRoot, '[role="combobox"]')
+    combobox.focus()
+    combobox.click()
     await autocomplete.updateComplete
     await waitForFrame()
 
     const panel = getPortalPanel(dialog, '.autocomplete-overlay')
     expectVisibleInDialog(panel, dialog)
 
-    panel?.querySelector<WebUiOption>('web-ui-option')?.click()
+    query<WebUiOption>(panel, 'web-ui-option').click()
     await autocomplete.updateComplete
     expect(autocomplete.value).toBe('Apple')
   })
@@ -326,7 +327,8 @@ describe('Portal overlay 在已打开原生 dialog 内（top layer）', () => {
 
     await waitForPanelAnimationsToSettle(mainPanel, 'Expected the main menu enter transition to settle')
     const parentItem = mainPanel.querySelector<WebUiDropdownItem>('web-ui-dropdown-item')
-    parentItem?.click()
+    expect(parentItem).toBeTruthy()
+    parentItem!.click()
     const submenu = await waitForPanelPositioned(
       getContextMenuPanel('.context-submenu'),
       'Expected the context submenu to be positioned'

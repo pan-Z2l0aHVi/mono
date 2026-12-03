@@ -1,6 +1,6 @@
 import '..'
 
-import { describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { cleanupElement, queryA11y, waitForUpdate } from '@/shared/test-utils'
 
@@ -19,6 +19,7 @@ function projectedCount(el: WebUiDropdownHeader): number {
   return slot?.assignedNodes().length ?? 0
 }
 
+afterEach(() => document.body.replaceChildren())
 describe('WebUiDropdownHeader 组件', () => {
   it('默认 slot 内容投影到内部容器', async () => {
     const el = createHeader('<span>分组A</span>')

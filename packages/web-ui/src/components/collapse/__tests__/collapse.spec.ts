@@ -1,7 +1,7 @@
 import '..'
 import '@/components/button'
 
-import { describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { cleanupElement, query, spyEvents, waitForFrame, waitForUpdate } from '@/shared/test-utils'
 
@@ -34,6 +34,7 @@ async function clickTrigger(el: WebUiCollapse) {
   await waitForUpdate(el)
 }
 
+afterEach(() => document.body.replaceChildren())
 describe('WebUiCollapse 组件', () => {
   describe('初始状态', () => {
     it('默认关闭，内容区退出可访问性树', async () => {
