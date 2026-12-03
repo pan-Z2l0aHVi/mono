@@ -406,3 +406,13 @@
     color-scheme: dark;
   }
 }
+
+/* 强制色下玻璃环底色会被系统色覆盖成不可见，用系统色显式接管。 */
+@media (forced-colors: active) {
+  :host,
+  :host([appearance='light']),
+  :host([appearance='dark']),
+  :host([appearance='system']) {
+    --wui-color-glass-ring: ButtonText;
+  }
+}

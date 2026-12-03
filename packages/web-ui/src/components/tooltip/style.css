@@ -62,3 +62,10 @@
 :host([portal]) .tooltip-panel {
   display: none;
 }
+
+@media (forced-colors: active) {
+  .tooltip-panel {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+}

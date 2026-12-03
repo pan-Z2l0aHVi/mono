@@ -10,12 +10,13 @@ export default defineConfig({
   resolve: {
     tsconfigPaths: true
   },
-  // 三个 browser project 同时跑，各自占一段端口；host 与 strictPort 由 testPorts() 一起给出，
-  // 分配表与偏移的理由见 docs/agents/build.md 的「浏览器测试端口与本地 HTTPS」。
+  // 四个 browser project 同时跑，各自占一段端口；host 与 strictPort 由 testPorts() 一起给出，
+  // 端口分配与偏移的规则见 docs/agents/build.md 的「浏览器测试端口与本地 HTTPS」。
   plugins: [
     testPorts({ project: 'web-ui', testName: 'browser' }),
     testPorts({ project: 'web-ui-reduced-motion', testName: 'browser-reduced-motion' }),
-    testPorts({ project: 'web-ui-touch', testName: 'browser-touch' })
+    testPorts({ project: 'web-ui-touch', testName: 'browser-touch' }),
+    testPorts({ project: 'web-ui-forced-colors', testName: 'browser-forced-colors' })
   ],
   pack: {
     entry: {
@@ -92,6 +93,7 @@ export default defineConfig({
            */
           exclude: [
             'src/**/reduced-motion.browser.spec.ts',
+            'src/**/forced-colors.browser.spec.ts',
             'src/components/context-menu/__tests__/long-press.browser.spec.ts',
             'src/components/toast/__tests__/toast-mobile.browser.spec.ts',
             'src/assets/__tests__/scrollbar-mobile.browser.spec.ts'
@@ -147,6 +149,20 @@ export default defineConfig({
             headless: true,
             screenshotFailures: true,
             provider: playwright({ contextOptions: { reducedMotion: 'reduce' } }),
+            instances: [{ browser: 'chromium' }]
+          }
+        }
+      },
+      {
+        extends: true,
+        test: {
+          name: 'browser-forced-colors',
+          include: ['src/**/forced-colors.browser.spec.ts'],
+          browser: {
+            enabled: true,
+            headless: true,
+            screenshotFailures: true,
+            provider: playwright({ contextOptions: { forcedColors: 'active' } }),
             instances: [{ browser: 'chromium' }]
           }
         }

@@ -397,3 +397,10 @@ dialog[open].is-visible .wui-dialog-body {
 .wui-dialog-close web-ui-icon {
   --wui-internal-icon-render-size: calc(var(--wui-dialog-close-size, 26px) * 7 / 13);
 }
+
+@media (forced-colors: active) {
+  .wui-dialog-body {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+}

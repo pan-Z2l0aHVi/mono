@@ -172,3 +172,10 @@ web-ui-button.toast-close-btn {
     transition-duration: var(--wui-duration-feedback, 100ms);
   }
 }
+
+@media (forced-colors: active) {
+  .toast {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+}

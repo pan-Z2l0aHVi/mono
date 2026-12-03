@@ -174,3 +174,21 @@
 :host([data-wui-pointer-focus]) .select-trigger:focus-visible {
   outline-color: transparent;
 }
+
+@media (forced-colors: active) {
+  .select-trigger {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+
+  .select-trigger:focus-visible,
+  :host([open]) .select-trigger {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .select-overlay {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+}

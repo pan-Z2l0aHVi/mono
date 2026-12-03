@@ -68,3 +68,11 @@
   flex: none;
   opacity: 0.4;
 }
+
+@media (forced-colors: active) {
+  .item-inner:focus-visible,
+  :host([active]) .item-inner {
+    color: HighlightText;
+    background: Highlight;
+  }
+}

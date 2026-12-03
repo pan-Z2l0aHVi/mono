@@ -245,3 +245,23 @@
 :host([data-wui-pointer-focus]) .wui-slider-track:focus-visible {
   outline-color: transparent;
 }
+
+@media (forced-colors: active) {
+  .wui-slider-track {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+
+  .wui-slider-progress {
+    background-color: Highlight;
+  }
+
+  .wui-slider-thumb,
+  .wui-slider-thumb.is-dragging,
+  .wui-slider-thumb:not(.is-pressed, .is-dragging),
+  .wui-slider-thumb.is-pressed:not(.is-dragging) {
+    background-color: Canvas;
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+}

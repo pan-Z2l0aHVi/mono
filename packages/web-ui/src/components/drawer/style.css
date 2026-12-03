@@ -832,3 +832,10 @@ dialog.is-settling .wui-drawer-motion {
     scale: none !important;
   }
 }
+
+@media (forced-colors: active) {
+  .wui-drawer-body {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+}
