@@ -112,6 +112,93 @@ describe('WebUiSelect 组件（浏览器）', () => {
     expect(leftSpace).toBeCloseTo(expectedSideSpace, 0)
     expect(rightSpace).toBeCloseTo(expectedSideSpace, 0)
   })
+  it('align 只影响默认 trigger，overlay、option 与 custom trigger slot 均忽略 align', async () => {
+    // 1. 非 portal 与 portal 模式下，align=center / right 均不得污染 overlay 与 option 对齐及默认左定位
+    for (const portal of [false, true] as const) {
+      const select = document.createElement('web-ui-select')
+      select.portal = portal
+      select.style.position = 'fixed'
+      select.style.left = '24px'
+      select.style.top = '40px'
+      select.innerHTML = `
+        <web-ui-option value="a" label="选项 A"></web-ui-option>
+        <web-ui-option value="b" label="Wider option label"></web-ui-option>
+      `
+      document.body.append(select)
+      await select.updateComplete
+
+      const trigger = query<HTMLElement>(select.shadowRoot, '.select-trigger')
+      trigger.click()
+      await select.updateComplete
+      if (portal) await pollUntil(() => Boolean(getPortalPanel('listbox')), 'portal 面板没有挂载')
+
+      const overlay = portal ? getPortalPanel('listbox')! : query<HTMLElement>(select.shadowRoot, '.select-overlay')
+      const option = (portal ? overlay : select).querySelector('web-ui-option')!
+      await option.updateComplete
+      const contentWrap = query<HTMLElement>(option.shadowRoot, '.content-wrap')
+
+      for (const alignValue of ['center', 'right'] as const) {
+        select.align = alignValue
+        await select.updateComplete
+        await option.updateComplete
+        expect(getComputedStyle(overlay).textAlign).not.toBe(alignValue)
+        expect(getComputedStyle(contentWrap).textAlign).not.toBe(alignValue)
+      }
+
+      await pollUntil(() => {
+        const tRect = trigger.getBoundingClientRect()
+        const oRect = overlay.getBoundingClientRect()
+        return Math.abs(oRect.left - tRect.left) < 1
+      }, 'align 不应改变默认 bottom-start 左对齐定位')
+
+      select.remove()
+    }
+
+    // 2. custom trigger slot（span / div）无视 align
+    for (const tag of ['span', 'div'] as const) {
+      const customSelect = document.createElement('web-ui-select')
+      customSelect.align = 'right'
+      customSelect.style.width = '220px'
+      customSelect.innerHTML = `<${tag} slot="trigger">自定义触发</${tag}><web-ui-option value="a" label="A"></web-ui-option>`
+      document.body.append(customSelect)
+      await customSelect.updateComplete
+      await pollUntil(
+        () => query<HTMLElement>(customSelect.shadowRoot, '.select-trigger').hasAttribute('data-custom-trigger'),
+        'custom trigger 未标记 data-custom-trigger'
+      )
+      await customSelect.updateComplete
+
+      const customTrigger = query<HTMLElement>(customSelect.shadowRoot, '.select-trigger')
+      const customLabel = query<HTMLElement>(customSelect.shadowRoot, '.label')
+      const paddingLeft = Number.parseFloat(getComputedStyle(customTrigger).paddingLeft)
+      expect(getComputedStyle(customTrigger).justifyContent).not.toBe('flex-end')
+      expect(getComputedStyle(customLabel).textAlign).not.toBe('right')
+      expect(customLabel.getBoundingClientRect().left - customTrigger.getBoundingClientRect().left).toBeCloseTo(
+        paddingLeft,
+        0
+      )
+
+      customSelect.remove()
+    }
+
+    // 3. icon 模式（本质也是 trigger slot）同样无视 align 且保持紧凑宽度
+    const iconSelect = document.createElement('web-ui-select')
+    iconSelect.icon = true
+    iconSelect.align = 'right'
+    iconSelect.innerHTML = '<span slot="trigger">T</span><web-ui-option value="a" label="A"></web-ui-option>'
+    document.body.append(iconSelect)
+    await iconSelect.updateComplete
+    await pollUntil(
+      () => query<HTMLElement>(iconSelect.shadowRoot, '.select-trigger').hasAttribute('data-custom-trigger'),
+      'icon trigger 未标记 data-custom-trigger'
+    )
+    await iconSelect.updateComplete
+
+    const iconTrigger = query<HTMLElement>(iconSelect.shadowRoot, '.select-trigger')
+    expect(getComputedStyle(iconTrigger).justifyContent).not.toBe('flex-end')
+    expect(iconTrigger.getBoundingClientRect().width).toBeLessThan(120)
+  })
+
   it('icon 属性保留右侧箭头，左侧 slot 保持图标尺寸', async () => {
     const select = document.createElement('web-ui-select')
     select.icon = true
