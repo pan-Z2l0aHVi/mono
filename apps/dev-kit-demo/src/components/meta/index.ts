@@ -6,7 +6,8 @@ import {
   tsJsFlavorOf
 } from '@greypan/doc-demo-kit'
 import type { MetaNode } from '@greypan/md-to-meta'
-import { bindScrollableWrap, MDM_TABLE_WRAP_CLASS } from '@greypan/md-to-meta/contract'
+import { MDM_TABLE_WRAP_CLASS } from '@greypan/md-to-meta/contract'
+import { bindScrollableWrap } from '@greypan/md-to-meta/scrollable-wrap'
 import {
   cooliconsHeading1Bulk,
   cooliconsHeading2Bulk,

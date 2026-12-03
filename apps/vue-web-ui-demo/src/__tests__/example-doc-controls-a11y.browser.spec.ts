@@ -3,6 +3,7 @@ import '@/generated/theme.css'
 
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
+import { nextTick } from 'vue'
 
 import ExampleDoc from '@/components/example-doc/index.vue'
 import { ensureExampleDoc, loadDemoLocale } from '@/i18n/locale'
@@ -33,10 +34,13 @@ describe('示例文档控件可访问名称（浏览器）', () => {
         await loadDemoLocale(locale, false)
         await ensureExampleDoc(component)
         wrapper = mount(ExampleDoc, { props: { component }, attachTo: document.body })
-        await new Promise(resolve => setTimeout(resolve, 50))
+        await nextTick()
+
+        await expect
+          .poll(() => wrapper!.element.querySelectorAll('web-ui-select, web-ui-autocomplete').length)
+          .toBeGreaterThan(0)
 
         const controls = [...wrapper.element.querySelectorAll('web-ui-select, web-ui-autocomplete')]
-        expect(controls.length).toBeGreaterThan(0)
         const unnamed = controls
           .filter(el => !hasAccessibleName(el))
           .map(el => el.outerHTML.split('\n')[0]?.slice(0, 120))

@@ -168,8 +168,7 @@
   margin: 8px 0;
 }
 
-.mdm-markdown .mdm-table-wrap:focus-visible {
-  border-radius: 4px;
+.mdm-table-wrap:focus-visible {
   outline: 2px solid var(--wui-color-accent, #0071e3);
   outline-offset: 2px;
 }

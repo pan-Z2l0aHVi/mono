@@ -64,35 +64,3 @@ export function visibleText(html: string): string {
 export function lineCountOf(html: string): number {
   return html.match(LINE_SPAN)?.length ?? 0
 }
-
-const scrollableWrapObservers = new WeakMap<HTMLElement, ResizeObserver>()
-
-/**
- * 同步横向滚动容器的键盘可聚焦性：仅当内容横向溢出时设置 `tabindex="0"`，
- * 无溢出时移除 `tabindex`，避免在桌面视口引入多余的 Tab 停靠点。
- */
-export function syncScrollableTabIndex(element: HTMLElement): void {
-  if (element.scrollWidth > element.clientWidth + 1) {
-    if (element.getAttribute('tabindex') !== '0') {
-      element.setAttribute('tabindex', '0')
-    }
-  } else if (element.hasAttribute('tabindex')) {
-    element.removeAttribute('tabindex')
-  }
-}
-
-/**
- * 绑定 `.mdm-table-wrap` 容器 ref（兼容 React / Vue ref 回调）：
- * 初次渲染与后续容器/表格尺寸变化时自动同步 `tabindex`。
- */
-export function bindScrollableWrap(target: unknown): void {
-  if (!(target instanceof HTMLElement)) return
-  syncScrollableTabIndex(target)
-  if (scrollableWrapObservers.has(target) || typeof ResizeObserver === 'undefined') return
-  const observer = new ResizeObserver(() => syncScrollableTabIndex(target))
-  observer.observe(target)
-  if (target.firstElementChild instanceof HTMLElement) {
-    observer.observe(target.firstElementChild)
-  }
-  scrollableWrapObservers.set(target, observer)
-}

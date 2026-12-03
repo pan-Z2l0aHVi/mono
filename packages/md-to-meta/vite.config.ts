@@ -12,6 +12,11 @@ export default {
       entry: 'src/contract.ts',
       dts: true
     },
+    // 浏览器表格横向滚动容器辅助：零运行时依赖，供宿主按溢出态同步 tabindex 与区域语义。
+    {
+      entry: 'src/scrollable-wrap.ts',
+      dts: true
+    },
     // 浏览器运行时子路径：parseMarkdown（hash/highlight 可注入）+ highlightRuntime + 契约常量。
     // 模块图不得触及 node: 与 vite/fs——`runtime-graph` 测试钉住这条边界。
     {

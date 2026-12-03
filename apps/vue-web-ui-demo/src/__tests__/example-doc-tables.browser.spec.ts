@@ -86,21 +86,27 @@ describe('示例文档表格（浏览器）', () => {
     await loadDemoLocale('en', false)
     await ensureExampleDoc('theme')
     wrapper = mount(ExampleDoc, { props: { component: 'theme' }, attachTo: document.body })
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
 
     const wraps = wrapper.findAll(`.${MDM_TABLE_WRAP_CLASS}`)
-    const overflowing = wraps.filter(w => w.element.scrollWidth > w.element.clientWidth)
+    const overflowing = wraps.filter(w => w.element.scrollWidth > w.element.clientWidth + 1)
     expect(overflowing.length).toBeGreaterThan(0)
-    for (const w of overflowing) {
-      expect((w.element as HTMLElement).tabIndex).toBe(0)
-    }
+    await expect
+      .poll(() =>
+        overflowing.every(w => (w.element as HTMLElement).tabIndex === 0 && w.element.getAttribute('role') === 'region')
+      )
+      .toBe(true)
 
     await setViewport(1280, 900)
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-    const nonOverflowing = wraps.filter(w => w.element.scrollWidth <= w.element.clientWidth)
-    expect(nonOverflowing.length).toBeGreaterThan(0)
-    for (const w of nonOverflowing) {
-      expect((w.element as HTMLElement).hasAttribute('tabindex')).toBe(false)
-    }
+    await expect
+      .poll(() => {
+        const nonOverflowing = wraps.filter(w => w.element.scrollWidth <= w.element.clientWidth + 1)
+        return (
+          nonOverflowing.length > 0 &&
+          nonOverflowing.every(
+            w => !(w.element as HTMLElement).hasAttribute('tabindex') && !w.element.hasAttribute('role')
+          )
+        )
+      })
+      .toBe(true)
   })
 })

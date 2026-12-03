@@ -1,4 +1,5 @@
-import { bindScrollableWrap, MDM_TABLE_WRAP_CLASS } from '@greypan/md-to-meta/contract'
+import { MDM_TABLE_WRAP_CLASS } from '@greypan/md-to-meta/contract'
+import { bindScrollableWrap } from '@greypan/md-to-meta/scrollable-wrap'
 import { defineComponent, h, type PropType, type VNode } from 'vue'
 
 import type { SafeMarkdownNode } from './previewSession'
