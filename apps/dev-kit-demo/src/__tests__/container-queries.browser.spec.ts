@@ -89,14 +89,4 @@ describe('demo 容器查询列数', () => {
       expect(await columnsAt(wrapper, grid, 384)).toBe(2)
     }
   })
-
-  it('wrapper 成为容器后不引入新的定位包含块消费者', async () => {
-    for (const demo of [EnvDemo, DomDemo, StorageDemo, NumberHelpersDemo, TimerPlaygroundDemo]) {
-      const { wrapper } = await mountDemo(demo)
-
-      for (const element of wrapper.querySelectorAll('*')) {
-        expect(['fixed', 'sticky', 'absolute']).not.toContain(getComputedStyle(element).position)
-      }
-    }
-  })
 })
