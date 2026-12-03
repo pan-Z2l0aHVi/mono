@@ -4,6 +4,7 @@ import '@/components/button'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 
+import type { WebUiButton } from '@/components/button'
 import { waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiDrawer } from '..'
@@ -31,7 +32,7 @@ async function mountOpenDrawer(): Promise<{ drawer: WebUiDrawer; first: HTMLButt
 
 /** 内置关闭 button：宿主与它的 shadow 原生按钮。 */
 function lastTabbable(drawer: WebUiDrawer): { host: HTMLElement; inner: HTMLElement } {
-  const host = drawer.shadowRoot?.querySelector<HTMLElement>('web-ui-button.wui-drawer-close')
+  const host = drawer.shadowRoot?.querySelector<WebUiButton>('web-ui-button.wui-drawer-close')
   const inner = host?.shadowRoot?.querySelector<HTMLElement>('button')
   expect(host).toBeTruthy()
   expect(inner).toBeTruthy()

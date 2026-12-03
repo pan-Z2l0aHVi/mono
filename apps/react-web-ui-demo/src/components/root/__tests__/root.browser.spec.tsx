@@ -1,7 +1,14 @@
 import '@/assets/global.css'
 
 import { setViewport } from '@greypan/doc-demo-kit/testing.viewport'
-import { toast, type WebUiIcon, type WebUiToast } from '@greypan/web-ui'
+import {
+  toast,
+  type WebUiIcon,
+  type WebUiToast,
+  type WebUiButton,
+  type WebUiInput,
+  type WebUiSelect
+} from '@greypan/web-ui'
 import { antDesignSyncOutlined, icOutlineMotionPhotosOn, lucideContrast, lucideSun } from '@greypan/web-ui/icons'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from '@tanstack/react-router'
@@ -182,7 +189,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
 
   it('搜索展开后聚焦，匹配中英文并在收起后保留查询', async () => {
     await mountAppShell()
-    const button = document.querySelector<HTMLElement>('web-ui-button[aria-label="搜索"]')!
+    const button = document.querySelector<WebUiButton>('web-ui-button[aria-label="搜索"]')!
     await act(async () => {
       await userEvent.click(button)
     })
@@ -236,7 +243,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     })
     await waitFor(() => expect(document.querySelector('web-ui-input[aria-label="搜索页面和组件"]')).toBeNull())
     await act(async () => {
-      await userEvent.click(document.querySelector<HTMLElement>('web-ui-button[aria-label="搜索"]')!)
+      await userEvent.click(document.querySelector<WebUiButton>('web-ui-button[aria-label="搜索"]')!)
     })
     await waitFor(() =>
       expect(
@@ -253,16 +260,16 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
   it('搜索展开后点击 header 其他控件不收起且控件点击生效', async () => {
     await mountAppShell()
     await act(async () => {
-      await userEvent.click(document.querySelector<HTMLElement>('web-ui-button[aria-label="搜索"]')!)
+      await userEvent.click(document.querySelector<WebUiButton>('web-ui-button[aria-label="搜索"]')!)
     })
     const input = await waitFor(() => {
-      const element = document.querySelector<HTMLElement>('web-ui-input[aria-label="搜索页面和组件"]')
+      const element = document.querySelector<WebUiInput>('web-ui-input[aria-label="搜索页面和组件"]')
       if (!element) throw new Error('搜索输入框尚未出现')
       return element
     })
     await waitFor(() => expect(document.activeElement).toBe(input))
 
-    const select = document.querySelector<HTMLElement & { open: boolean }>('web-ui-select[aria-label="全局主题"]')!
+    const select = document.querySelector<WebUiSelect>('web-ui-select[aria-label="全局主题"]')!
     const trigger = select.shadowRoot?.querySelector<HTMLElement>('[role="combobox"]')
     if (!trigger) throw new Error('全局主题触发器未找到')
 
@@ -278,7 +285,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
   it('搜索展开时点击 header 外部会收起', async () => {
     await mountAppShell()
     await act(async () => {
-      await userEvent.click(document.querySelector<HTMLElement>('web-ui-button[aria-label="搜索"]')!)
+      await userEvent.click(document.querySelector<WebUiButton>('web-ui-button[aria-label="搜索"]')!)
     })
     await waitFor(() => {
       if (!document.querySelector('web-ui-input[aria-label="搜索页面和组件"]')) throw new Error('搜索输入框尚未出现')
@@ -295,7 +302,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
   it('搜索展开时 Escape 收起搜索框', async () => {
     await mountAppShell()
     await act(async () => {
-      await userEvent.click(document.querySelector<HTMLElement>('web-ui-button[aria-label="搜索"]')!)
+      await userEvent.click(document.querySelector<WebUiButton>('web-ui-button[aria-label="搜索"]')!)
     })
     await waitFor(() => {
       if (!document.querySelector('web-ui-input[aria-label="搜索页面和组件"]')) throw new Error('搜索输入框尚未出现')
@@ -466,7 +473,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     await mountAppShell('en')
 
     const selectOf = (label: string) => {
-      const select = document.querySelector<HTMLElement & { value: string }>(`web-ui-select[aria-label="${label}"]`)
+      const select = document.querySelector<WebUiSelect>(`web-ui-select[aria-label="${label}"]`)
       if (!select) throw new Error(`missing global control: ${label}`)
       return select
     }
@@ -607,7 +614,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
   it('banner 关闭按钮桌面端与移动端都靠右', async () => {
     await mountAppShell()
     const banner = layoutRoot().querySelector<HTMLElement>('[slot="banner"]')
-    const button = banner?.querySelector<HTMLElement>('web-ui-button')
+    const button = banner?.querySelector<WebUiButton>('web-ui-button')
     const label = banner?.querySelector<HTMLElement>('span')
     if (!banner || !button || !label) throw new Error('banner close button not found')
 
@@ -817,7 +824,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     expect(document.body.textContent).toContain('404')
     expect(document.title).toBe('页面未找到 — Web UI Demo')
 
-    const buttons = Array.from(document.querySelectorAll<HTMLElement>('web-ui-button'))
+    const buttons = Array.from(document.querySelectorAll<WebUiButton>('web-ui-button'))
     const searchBtn = buttons.find(btn => btn.textContent?.includes('搜索文档'))
     expect(searchBtn).toBeTruthy()
     await act(async () => {

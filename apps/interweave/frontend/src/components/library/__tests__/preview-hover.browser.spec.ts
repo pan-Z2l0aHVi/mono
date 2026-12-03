@@ -1,6 +1,7 @@
 import '@/assets/global.css'
 import '@greypan/web-ui'
 
+import type { WebUiButton, WebUiIcon } from '@greypan/web-ui'
 import { describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 import { createApp, h, nextTick } from 'vue'
@@ -50,7 +51,7 @@ describe('失效资源预览操作', () => {
     try {
       app.mount(host)
       await nextTick()
-      const button = host.querySelector<HTMLElement>('web-ui-button[slot="action"]')!
+      const button = host.querySelector<WebUiButton>('web-ui-button[slot="action"]')!
       const text = button.querySelector<HTMLElement>('.converge-label')!
       const icon = button.querySelector<HTMLElement>('.converge-suffix')!
       const settle = async () => {
@@ -89,7 +90,7 @@ describe('失效资源预览操作', () => {
           animation.finished.catch(() => undefined)
         )
       )
-      await userEvent.hover(host.querySelector<HTMLElement>('web-ui-empty > web-ui-icon[slot=icon]')!)
+      await userEvent.hover(host.querySelector<WebUiIcon>('web-ui-empty > web-ui-icon[slot=icon]')!)
       await settle()
       const initial = positions()
       await userEvent.hover(button)
@@ -104,7 +105,7 @@ describe('失效资源预览操作', () => {
       const hovered = positions()
       expect(hovered[0]).toBeGreaterThan(initial[0])
       expect(hovered[1]).toBeLessThan(initial[1])
-      await userEvent.hover(host.querySelector<HTMLElement>('web-ui-empty > web-ui-icon[slot=icon]')!)
+      await userEvent.hover(host.querySelector<WebUiIcon>('web-ui-empty > web-ui-icon[slot=icon]')!)
       await waitForPositions(
         ([textLeft, iconLeft]) => Math.abs(textLeft - initial[0]) < 0.5 && Math.abs(iconLeft - initial[1]) < 0.5,
         '离开后文字与箭头应复原'

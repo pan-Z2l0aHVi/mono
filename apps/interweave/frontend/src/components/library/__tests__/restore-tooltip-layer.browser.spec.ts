@@ -1,7 +1,7 @@
 import '@/assets/global.css'
 import '@greypan/web-ui'
 
-import type { WebUiTooltip } from '@greypan/web-ui'
+import type { WebUiTooltip, WebUiDialog } from '@greypan/web-ui'
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
@@ -72,7 +72,7 @@ describe('RestoreDialog tooltip 层级', () => {
     app.mount(host)
 
     await nextTick()
-    const dialogHost = host.querySelector<HTMLElement & { updateComplete?: Promise<boolean> }>('web-ui-dialog')!
+    const dialogHost = host.querySelector<WebUiDialog>('web-ui-dialog')!
     await dialogHost.updateComplete
     const nativeDialog = query(dialogHost.shadowRoot, 'dialog')
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))

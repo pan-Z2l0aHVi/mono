@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
 
-import type { WebUiDialog } from '@greypan/web-ui'
+import type {
+  WebUiDialog,
+  WebUiButton,
+  WebUiDrawer,
+  WebUiDropdownItem,
+  WebUiInput,
+  WebUiTextarea
+} from '@greypan/web-ui'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -344,7 +351,7 @@ function row(host: HTMLElement, resourceId: string) {
 }
 
 function button(host: HTMLElement, label: string) {
-  const element = [...host.querySelectorAll<HTMLElement>('web-ui-button')].find(candidate => {
+  const element = [...host.querySelectorAll<WebUiButton>('web-ui-button')].find(candidate => {
     const clone = candidate.cloneNode(true) as HTMLElement
     clone.querySelectorAll('[slot="suffix"]').forEach(el => el.remove())
     return clone.textContent?.trim() === label
@@ -368,7 +375,7 @@ async function openContextMenuAction(host: HTMLElement, resourceId: string, labe
   row(host, resourceId).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
   await nextTick()
   await nextTick()
-  const item = [...host.querySelectorAll<HTMLElement>('web-ui-dropdown-item')].find(
+  const item = [...host.querySelectorAll<WebUiDropdownItem>('web-ui-dropdown-item')].find(
     candidate =>
       [...candidate.childNodes]
         .filter(node => node.nodeType === Node.TEXT_NODE)
@@ -389,7 +396,7 @@ function paste(text: string) {
 }
 
 async function openAddDialog(host: HTMLElement) {
-  const trigger = host.querySelector<HTMLElement>('web-ui-button[aria-label="导入资源"]')
+  const trigger = host.querySelector<WebUiButton>('web-ui-button[aria-label="导入资源"]')
   if (!trigger) throw new Error('导入资源 button 未渲染')
   trigger.click()
   await nextTick()
@@ -415,7 +422,7 @@ function dialogOpen(dialog: HTMLElement) {
 
 /** drawer 的 open 是 reflect 属性，jsdom 里按属性读；没升级成自定义元素时退回读 attribute。 */
 function drawerOpen(host: HTMLElement, label: string) {
-  const drawer = host.querySelector<HTMLElement & { open?: boolean }>(`web-ui-drawer[aria-dialog-label="${label}"]`)
+  const drawer = host.querySelector<WebUiDrawer>(`web-ui-drawer[aria-dialog-label="${label}"]`)
   if (!drawer) throw new Error(`没有找到「${label}」drawer`)
   return drawer.open ?? drawer.hasAttribute('open')
 }
@@ -518,7 +525,7 @@ describe('LibraryPage：可用性感知接线', () => {
     try {
       useLibraryStore().filterSource = SourceType.SourceTypeFile
       await nextTick()
-      const filterButton = mounted.host.querySelector<HTMLElement>('web-ui-button[aria-label="筛选和排序"]')!
+      const filterButton = mounted.host.querySelector<WebUiButton>('web-ui-button[aria-label="筛选和排序"]')!
       expect(filterButton.getAttribute('variant')).toBe('glass')
       filterButton.click()
       await nextTick()
@@ -538,13 +545,13 @@ describe('LibraryPage：可用性感知接线', () => {
     try {
       const store = useLibraryStore()
       store.searchQuery = '不存在的资源'
-      const searchButton = mounted.host.querySelector<HTMLElement>('web-ui-button[aria-label="搜索"]')!
+      const searchButton = mounted.host.querySelector<WebUiButton>('web-ui-button[aria-label="搜索"]')!
       searchButton.click()
       await nextTick()
-      const input = mounted.host.querySelector<HTMLElement>('web-ui-input[aria-label="搜索资源"]')!
+      const input = mounted.host.querySelector<WebUiInput>('web-ui-input[aria-label="搜索资源"]')!
       input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
       await nextTick()
-      const filter = mounted.host.querySelector<HTMLElement>('web-ui-button[aria-label="筛选和排序"]')!
+      const filter = mounted.host.querySelector<WebUiButton>('web-ui-button[aria-label="筛选和排序"]')!
       expect(filter.getAttribute('variant')).toBe('glass')
       expect(mounted.host.querySelector('web-ui-input[aria-label="搜索资源"]')).not.toBeNull()
       expect(store.searchQuery).toBe('不存在的资源')
@@ -567,7 +574,7 @@ describe('LibraryPage：可用性感知接线', () => {
     }
 
     try {
-      const filterButton = mounted.host.querySelector<HTMLElement>('web-ui-button[aria-label="筛选和排序"]')
+      const filterButton = mounted.host.querySelector<WebUiButton>('web-ui-button[aria-label="筛选和排序"]')
       if (!filterButton) throw new Error('筛选 button 未渲染')
       filterButton.click()
       await nextTick()
@@ -696,11 +703,11 @@ describe('LibraryPage：确认弹窗退场', () => {
   it('移除待导入资源时立即从队列移除', async () => {
     const mounted = await mountPage()
     try {
-      mounted.host.querySelector<HTMLElement>('web-ui-button[aria-label="导入资源"]')?.click()
+      mounted.host.querySelector<WebUiButton>('web-ui-button[aria-label="导入资源"]')?.click()
       await nextTick()
       queueWindowFileDrop(['/tmp/photo.png'])
       await flush()
-      const remove = mounted.host.querySelector<HTMLElement>('web-ui-button[aria-label="移除待导入资源"]')
+      const remove = mounted.host.querySelector<WebUiButton>('web-ui-button[aria-label="移除待导入资源"]')
       if (!remove) throw new Error('移除待导入资源 button 未渲染')
       remove.click()
       await flush()
@@ -967,7 +974,7 @@ describe('LibraryPage：统一导入入口', () => {
 
       expect(expandImportEntries).toHaveBeenCalledWith(['/tmp/imports'])
       expect(queueItems(mounted.host)).toHaveLength(2)
-      const openHeaders = [...mounted.host.querySelectorAll<HTMLElement>('web-ui-dialog')]
+      const openHeaders = [...mounted.host.querySelectorAll<WebUiDialog>('web-ui-dialog')]
         .filter(dialogOpen)
         .map(dialog => dialog.querySelector('[slot="header"]')?.textContent?.trim())
       expect(openHeaders).toContain('导入资源')
@@ -1426,7 +1433,7 @@ describe('LibraryPage：菜单动作', () => {
       expect(dialogOpen(dialog)).toBe(true)
       // 链接输入是对话框里唯一的 type=url 控件，它打开即说明用户不必再点一次「添加链接」。
       // 链接输入封在 web-ui-input 的 shadow root 里，按对话框 header 文案定位。
-      const linkDialog = [...mounted.host.querySelectorAll<HTMLElement & { open?: boolean }>('web-ui-dialog')].find(
+      const linkDialog = [...mounted.host.querySelectorAll<WebUiDialog>('web-ui-dialog')].find(
         node => node.querySelector('span[slot="header"]')?.textContent?.trim() === '导入链接'
       )
       if (!linkDialog) throw new Error('链接输入 dialog 没有挂载')
@@ -1496,7 +1503,7 @@ describe('LibraryPage：备注失败回写', () => {
     try {
       await openDetailFromMenu(mounted.host)
 
-      const editor = mounted.host.querySelector<HTMLElement & { value: string }>('web-ui-textarea')
+      const editor = mounted.host.querySelector<WebUiTextarea>('web-ui-textarea')
       if (!editor) throw new Error('备注 input 未渲染')
 
       // 连续两次失焦提交：A 与 B 捕获的是同一个「编辑前」快照。
@@ -1749,14 +1756,14 @@ describe('LibraryPage：拷贝资源与滚动位置记忆', () => {
       expect(drawerOpen(mounted.host, '资源预览')).toBe(true)
 
       const moreDetailItem = [
-        ...mounted.host.querySelectorAll<HTMLElement>('[data-preview-more] web-ui-dropdown-item')
+        ...mounted.host.querySelectorAll<WebUiDropdownItem>('[data-preview-more] web-ui-dropdown-item')
       ].find(el => el.textContent?.trim() === '详情')
       moreDetailItem!.click()
       await nextTick()
       expect(drawerOpen(mounted.host, '资源预览')).toBe(false)
       expect(drawerOpen(mounted.host, '资源详情')).toBe(true)
 
-      const closeDetailDrawer = mounted.host.querySelector<HTMLElement>('web-ui-drawer[aria-dialog-label="资源详情"]')
+      const closeDetailDrawer = mounted.host.querySelector<WebUiDrawer>('web-ui-drawer[aria-dialog-label="资源详情"]')
       closeDetailDrawer?.dispatchEvent(new CustomEvent('open-change', { detail: { open: false } }))
       await nextTick()
       expect(drawerOpen(mounted.host, '资源详情')).toBe(false)
@@ -1766,7 +1773,7 @@ describe('LibraryPage：拷贝资源与滚动位置记忆', () => {
       expect(drawerOpen(mounted.host, '资源预览')).toBe(true)
 
       const reopenedDetail = [
-        ...mounted.host.querySelectorAll<HTMLElement>('[data-preview-more] web-ui-dropdown-item')
+        ...mounted.host.querySelectorAll<WebUiDropdownItem>('[data-preview-more] web-ui-dropdown-item')
       ].find(el => el.textContent?.trim() === '详情')
       reopenedDetail!.click()
       await nextTick()

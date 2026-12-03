@@ -3,6 +3,7 @@ import '@/components/dropdown-item'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
+import type { WebUiDropdownItem } from '@/components/dropdown-item'
 import { getMenuPanels, pollUntil, waitForFrame, waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiContextMenu } from '..'
@@ -94,7 +95,7 @@ async function openMenuAt(
       ),
     '根 menu 未定位'
   )
-  const parentItem = mainPanel.querySelector<HTMLElement>('web-ui-dropdown-item')
+  const parentItem = mainPanel.querySelector<WebUiDropdownItem>('web-ui-dropdown-item')
   if (!parentItem) throw new Error('未找到 submenu 父项')
   return { menu, parentItem, mainPanel }
 }
@@ -184,7 +185,7 @@ describe('WebUiContextMenu submenu 开合方向的宽度来源（浏览器）', 
     const { parentItem, mainPanel, itemRect } = await openMenuInDefectWindow()
     const submenu = await openSubmenu(parentItem)
 
-    const sibling = mainPanel.querySelectorAll<HTMLElement>('web-ui-dropdown-item')[1]
+    const sibling = mainPanel.querySelectorAll<WebUiDropdownItem>('web-ui-dropdown-item')[1]
     if (!sibling) throw new Error('未找到叶子项')
 
     // 悬停叶子项关闭 submenu（非即时 → 进 closing 缓存），等出场缩放推进到位再悬停回父项重开。

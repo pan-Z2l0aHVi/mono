@@ -2,7 +2,14 @@
 
 import '@greypan/web-ui'
 
-import type { WebUiCheckbox } from '@greypan/web-ui'
+import type {
+  WebUiCheckbox,
+  WebUiButton,
+  WebUiDialog,
+  WebUiMiddleEllipsis,
+  WebUiSegmented,
+  WebUiSwitch
+} from '@greypan/web-ui'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
@@ -124,7 +131,7 @@ describe('SyncFoldersSettings', () => {
     app.mount(host)
     try {
       await flushPromises()
-      const addBtn = host.querySelector<HTMLElement>('web-ui-button[aria-label="添加同步文件夹"]')!
+      const addBtn = host.querySelector<WebUiButton>('web-ui-button[aria-label="添加同步文件夹"]')!
       addBtn.click()
       await flushPromises()
 
@@ -143,7 +150,7 @@ describe('SyncFoldersSettings', () => {
       expect(host.textContent).toContain('20')
 
       // 点击「开始同步」提交排除规则
-      const confirmBtn = [...host.querySelectorAll<HTMLElement>('web-ui-button')].find(
+      const confirmBtn = [...host.querySelectorAll<WebUiButton>('web-ui-button')].find(
         btn => btn.textContent?.trim() === '开始同步'
       )!
       confirmBtn.click()
@@ -192,7 +199,7 @@ describe('SyncFoldersSettings', () => {
     app.mount(host)
     try {
       await flushPromises()
-      const buttons = [...host.querySelectorAll<HTMLElement>('web-ui-button')]
+      const buttons = [...host.querySelectorAll<WebUiButton>('web-ui-button')]
       const retryBtn = buttons.find(btn => btn.textContent?.trim() === '重新检测目录')
       const confirmBtn = buttons.find(btn => btn.textContent?.trim() === '确认变更并继续')
       expect(retryBtn).toBeUndefined()
@@ -204,8 +211,8 @@ describe('SyncFoldersSettings', () => {
       expect(missingOption.hasAttribute('data-disabled')).toBe(true)
       expect(missingOption.getAttribute('aria-disabled')).toBe('true')
       expect(missingOption.hasAttribute('tabindex')).toBe(false)
-      const missingFilterBtn = missingOption.querySelector<HTMLElement>('web-ui-button')!
-      const missingSwitch = missingOption.querySelector<HTMLElement>('web-ui-switch')!
+      const missingFilterBtn = missingOption.querySelector<WebUiButton>('web-ui-button')!
+      const missingSwitch = missingOption.querySelector<WebUiSwitch>('web-ui-switch')!
       expect(missingFilterBtn.hasAttribute('disabled')).toBe(true)
       expect(missingSwitch.hasAttribute('disabled')).toBe(true)
 
@@ -225,13 +232,11 @@ describe('SyncFoldersSettings', () => {
       await nextTick()
       expect(missingOption.getAttribute('aria-selected')).toBe('false')
       expect(missingOption.hasAttribute('data-active')).toBe(false)
-      const removeBtn = host.querySelector<HTMLElement & { disabled?: boolean }>(
-        'web-ui-button[aria-label="移除同步文件夹"]'
-      )!
+      const removeBtn = host.querySelector<WebUiButton>('web-ui-button[aria-label="移除同步文件夹"]')!
       expect(removeBtn.hasAttribute('disabled') || removeBtn.disabled).toBe(true)
 
       // 目录不可用的卡片仍保留行内「移除此文件夹」入口，点击后弹出移除确认框
-      const inlineRemoveBtn = [...missingOption.querySelectorAll<HTMLElement>('web-ui-button')].find(
+      const inlineRemoveBtn = [...missingOption.querySelectorAll<WebUiButton>('web-ui-button')].find(
         btn => btn.textContent?.trim() === '移除此文件夹'
       )
       expect(inlineRemoveBtn).toBeTruthy()
@@ -266,9 +271,7 @@ describe('SyncFoldersSettings', () => {
     app.mount(host)
     try {
       await flushPromises()
-      const removeBtn = host.querySelector<HTMLElement & { disabled?: boolean }>(
-        'web-ui-button[aria-label="移除同步文件夹"]'
-      )!
+      const removeBtn = host.querySelector<WebUiButton>('web-ui-button[aria-label="移除同步文件夹"]')!
       expect(removeBtn).toBeTruthy()
       expect(removeBtn.hasAttribute('disabled') || removeBtn.disabled).toBe(true)
 
@@ -284,7 +287,7 @@ describe('SyncFoldersSettings', () => {
       await nextTick()
 
       expect(host.textContent).toContain('移除后将停止监听「Photos」')
-      const confirmBtn = [...host.querySelectorAll<HTMLElement>('web-ui-button')].find(
+      const confirmBtn = [...host.querySelectorAll<WebUiButton>('web-ui-button')].find(
         btn => btn.textContent?.trim() === '移除'
       )!
       confirmBtn.click()
@@ -387,7 +390,7 @@ describe('SyncFoldersSettings', () => {
     app.mount(host)
     try {
       await flushPromises()
-      const helpBtn = host.querySelector<HTMLElement>('web-ui-button[aria-label="自动同步文件夹说明"]')
+      const helpBtn = host.querySelector<WebUiButton>('web-ui-button[aria-label="自动同步文件夹说明"]')
       expect(helpBtn?.closest('web-ui-tooltip')?.getAttribute('trigger')).toBe('hover,focus')
 
       const filterBtn = host.querySelector<HTMLElement>('web-ui-button[aria-label="管理 Docs 过滤规则"]')!
@@ -395,19 +398,17 @@ describe('SyncFoldersSettings', () => {
       await nextTick()
 
       const middleEllipsisTexts = (root: Element) =>
-        [...root.querySelectorAll<HTMLElement & { text?: string }>('web-ui-middle-ellipsis')].map(
+        [...root.querySelectorAll<WebUiMiddleEllipsis>('web-ui-middle-ellipsis')].map(
           el => el.text ?? el.getAttribute('text') ?? ''
         )
 
-      const filterDialog = host.querySelector<HTMLElement & { open?: boolean }>(
-        'web-ui-dialog[aria-dialog-label="过滤规则"]'
-      )!
+      const filterDialog = host.querySelector<WebUiDialog>('web-ui-dialog[aria-dialog-label="过滤规则"]')!
       expect(filterDialog.open).toBe(true)
       expect(middleEllipsisTexts(filterDialog)).toContain('Docs')
       expect(filterDialog.querySelector('web-ui-empty')?.getAttribute('title')).toBe('暂无手动排除项')
 
       // 默认停在「手动排除」分段：点击「添加排除项」唤起文件管理器并写入排除
-      const addExclBtn = [...filterDialog.querySelectorAll<HTMLElement>('web-ui-button')].find(btn =>
+      const addExclBtn = [...filterDialog.querySelectorAll<WebUiButton>('web-ui-button')].find(btn =>
         btn.textContent?.includes('添加排除项')
       )!
       addExclBtn.click()
@@ -430,11 +431,11 @@ describe('SyncFoldersSettings', () => {
       await nextTick()
       expect(removeExclusion).not.toHaveBeenCalled()
 
-      const confirmExclDialog = Array.from(
-        document.body.querySelectorAll<HTMLElement & { open?: boolean }>('web-ui-dialog')
-      ).find(dialog => dialog.getAttribute('aria-dialog-label') === '确认移除排除项')!
+      const confirmExclDialog = Array.from(document.body.querySelectorAll<WebUiDialog>('web-ui-dialog')).find(
+        dialog => dialog.getAttribute('aria-dialog-label') === '确认移除排除项'
+      )!
       expect(confirmExclDialog.open).toBe(true)
-      const confirmBtn = Array.from(confirmExclDialog.querySelectorAll<HTMLElement>('web-ui-button')).find(
+      const confirmBtn = Array.from(confirmExclDialog.querySelectorAll<WebUiButton>('web-ui-button')).find(
         btn => btn.textContent?.trim() === '移除'
       )!
       confirmBtn.click()
@@ -443,7 +444,7 @@ describe('SyncFoldersSettings', () => {
       expect(confirmExclDialog.open).toBe(false)
 
       // 切换到「已删忽略」分段，可见防回流记录并复用 ResourceThumbnail 的类型底色图标
-      const segmented = filterDialog.querySelector<HTMLElement & { value?: string }>('web-ui-segmented')!
+      const segmented = filterDialog.querySelector<WebUiSegmented>('web-ui-segmented')!
       segmented.value = 'deleted'
       segmented.dispatchEvent(new CustomEvent('change', { bubbles: true }))
       await nextTick()

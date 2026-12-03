@@ -9,6 +9,7 @@
 import '@/assets/global.css'
 import '@greypan/web-ui'
 
+import type { WebUiDrawer, WebUiDropdownItem, WebUiTheme } from '@greypan/web-ui'
 import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { cdp } from 'vite-plus/test/browser-playwright/context'
@@ -160,7 +161,7 @@ function rowById(host: HTMLElement, id: string): HTMLElement {
 
 /** 与 LibraryPage.spec 的 drawerOpen 同构：open 是 reflect 属性，真实浏览器里按属性读。 */
 function drawerOpen(host: HTMLElement, label: string): boolean {
-  const drawer = host.querySelector<HTMLElement & { open?: boolean }>(`web-ui-drawer[aria-dialog-label="${label}"]`)
+  const drawer = host.querySelector<WebUiDrawer>(`web-ui-drawer[aria-dialog-label="${label}"]`)
   if (!drawer) throw new Error(`没有找到「${label}」drawer`)
   return drawer.open ?? drawer.hasAttribute('open')
 }
@@ -173,7 +174,7 @@ function drawerOpen(host: HTMLElement, label: string): boolean {
 function menuScrims(): HTMLElement[] {
   return [
     ...Array.from(document.querySelectorAll<HTMLElement>('dialog[data-wui-menu-scrim]')),
-    ...Array.from(document.querySelectorAll<HTMLElement>('web-ui-theme')).flatMap(theme =>
+    ...Array.from(document.querySelectorAll<WebUiTheme>('web-ui-theme')).flatMap(theme =>
       Array.from(theme.shadowRoot?.querySelectorAll<HTMLElement>('dialog[data-wui-menu-scrim]') ?? [])
     )
   ]
@@ -189,7 +190,7 @@ function menuPanels(): HTMLElement[] {
 /** menu item 的自有文案（只取直接文本节点，嵌套 submenu 项的文案不算到父项头上）。 */
 function openMenuLabels(): string[] {
   return menuPanels()
-    .flatMap(panel => Array.from(panel.querySelectorAll<HTMLElement>('web-ui-dropdown-item')))
+    .flatMap(panel => Array.from(panel.querySelectorAll<WebUiDropdownItem>('web-ui-dropdown-item')))
     .map(item =>
       [...item.childNodes]
         .filter(node => node.nodeType === Node.TEXT_NODE)

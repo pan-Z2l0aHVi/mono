@@ -3,6 +3,7 @@ import '@/components/dialog'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
+import type { WebUiButton } from '@/components/button'
 import { waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiInput } from '..'
@@ -24,7 +25,7 @@ async function mountInput(): Promise<WebUiInput> {
 }
 
 function clearButton(input: WebUiInput): HTMLElement {
-  const button = input.shadowRoot?.querySelector<HTMLElement>('web-ui-button')
+  const button = input.shadowRoot?.querySelector<WebUiButton>('web-ui-button')
   expect(button).toBeTruthy()
   return button!
 }

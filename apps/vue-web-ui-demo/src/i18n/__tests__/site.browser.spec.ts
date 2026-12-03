@@ -1,7 +1,7 @@
 import '@/assets/global.css'
 
 import { local } from '@greypan/browser-kit'
-import type { WebUiSelect, WebUiTheme } from '@greypan/web-ui'
+import type { WebUiSelect, WebUiTheme, WebUiOption } from '@greypan/web-ui'
 import { createHead } from '@unhead/vue/client'
 import { mount } from '@vue/test-utils'
 import { beforeEach, expect, it, vi } from 'vite-plus/test'
@@ -37,7 +37,7 @@ async function select(label: string, value: string) {
   const trigger = query<HTMLElement>(host.shadowRoot, '[role="combobox"]')
   await userEvent.click(trigger)
   await vi.waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('true'))
-  const options = Array.from(host.querySelectorAll<HTMLElement>('web-ui-option'))
+  const options = Array.from(host.querySelectorAll<WebUiOption>('web-ui-option'))
   const optionIndex = options.findIndex(option => option.getAttribute('value') === value)
   if (optionIndex < 0) throw new Error(`Option ${value} not found in ${label}`)
   // 键盘路径验证选择器与应用的接线，不依赖选项入场过渡期间的命中几何。

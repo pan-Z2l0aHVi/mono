@@ -101,21 +101,21 @@ const clickEvent = (detail: number): MouseEvent => new MouseEvent('click', { bub
 
 /** 打开后的根 panel 条目；panel 尚未挂载时抛错，而不是静默返回空数组让断言失去意义。 */
 function requireRootItem(): HTMLElement {
-  const item = getMenuPanels()[0]?.querySelector<HTMLElement>('web-ui-dropdown-item')
+  const item = getMenuPanels()[0]?.querySelector<WebUiDropdownItem>('web-ui-dropdown-item')
   if (!item) throw new Error('根 menu panel 未挂载或没有 menu item')
   return item
 }
 
 /** 指定 panel 内的条目；panel 或条目缺失时抛错，标出是哪一层没到位。 */
 function requireItemIn(panel: HTMLElement | undefined, label: string): HTMLElement {
-  const item = panel?.querySelector<HTMLElement>('web-ui-dropdown-item')
+  const item = panel?.querySelector<WebUiDropdownItem>('web-ui-dropdown-item')
   if (!item) throw new Error(`${label}panel 未挂载或没有 menu item`)
   return item
 }
 
 /** 指定 menu item 文本；精确匹配，避免把 submenu 的后代误当成同级项。 */
 function requireItemByText(panel: HTMLElement | undefined, text: string): HTMLElement {
-  const item = [...(panel?.querySelectorAll<HTMLElement>('web-ui-dropdown-item') ?? [])].find(
+  const item = [...(panel?.querySelectorAll<WebUiDropdownItem>('web-ui-dropdown-item') ?? [])].find(
     candidate => candidate.textContent?.trim() === text
   )
   if (!item) throw new Error(`找不到文本为「${text}」的 menu item`)
@@ -794,14 +794,14 @@ describe('WebUiDropdown 组件（浏览器）', () => {
     expect(panels).toHaveLength(2)
     const submenuPanel = panels[1]!
     submenuPanel.style.transition = 'opacity 5s'
-    const submenuControl = focusedControl(submenuPanel.querySelector<HTMLElement>('web-ui-dropdown-item')!)!
+    const submenuControl = focusedControl(submenuPanel.querySelector<WebUiDropdownItem>('web-ui-dropdown-item')!)!
     submenuControl.focus()
 
     await waitForFrame()
     await waitForFrame()
     await userEvent.hover(otherItem!)
     await waitFor(() => submenuPanel.dataset.wuiPresence === 'closing', 'hover 收起后 submenu 应进入退场状态')
-    const submenuItem = submenuPanel.querySelector<HTMLElement>('web-ui-dropdown-item')!
+    const submenuItem = submenuPanel.querySelector<WebUiDropdownItem>('web-ui-dropdown-item')!
     expect(submenuItem.isConnected).toBe(true)
     expect(submenuItem.shadowRoot?.activeElement).toBe(submenuControl)
 
@@ -1077,7 +1077,7 @@ describe('WebUiDropdown 组件（浏览器）', () => {
       expect(await waitForMenuPanels(1)).toHaveLength(1)
 
       await waitForFrame()
-      getMenuPanels()[0]?.querySelector<HTMLElement>('web-ui-dropdown-item')?.click()
+      getMenuPanels()[0]?.querySelector<WebUiDropdownItem>('web-ui-dropdown-item')?.click()
 
       const opened = await waitForMenuPanels(2)
       expect(opened).toHaveLength(2)
@@ -1185,7 +1185,7 @@ describe('WebUiDropdown 组件（浏览器）', () => {
     await waitForFrame()
     await waitForFrame()
 
-    getMenuPanels()[0]?.querySelector<HTMLElement>('web-ui-dropdown-item')?.click()
+    getMenuPanels()[0]?.querySelector<WebUiDropdownItem>('web-ui-dropdown-item')?.click()
     await menu.updateComplete
     // 同帧卸载：submenu 那一帧同样被 `suspend()` 取消，拆卸是同步的，数量在 t0 就已是 0。
     menu.remove()

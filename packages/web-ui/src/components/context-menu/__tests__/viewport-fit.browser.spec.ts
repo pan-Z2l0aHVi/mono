@@ -3,6 +3,7 @@ import '@/components/dropdown-item'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
+import type { WebUiDropdownItem } from '@/components/dropdown-item'
 import { getMenuPanels, pollUntil, waitForSettledLayout, waitForUpdate } from '@/shared/test-utils'
 
 /*
@@ -138,7 +139,7 @@ describe('WebUiContextMenu 贴视口边缘的夹取（浏览器）', () => {
 
   it('最下面一项完整落在视口内（用户点得到的实际后果）', async () => {
     const { rect } = await openAtEdge(14, 200, window.innerHeight - 10)
-    const items = getMenuPanels('Context menu')[0]?.querySelectorAll<HTMLElement>('web-ui-dropdown-item')
+    const items = getMenuPanels('Context menu')[0]?.querySelectorAll<WebUiDropdownItem>('web-ui-dropdown-item')
     const last = items?.[items.length - 1]
     if (!last) throw new Error('未找到 menu 末项')
     const lastRect = last.getBoundingClientRect()

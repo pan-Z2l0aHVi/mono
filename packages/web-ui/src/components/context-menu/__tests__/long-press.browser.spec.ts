@@ -3,6 +3,7 @@ import '@/components/dropdown-item'
 
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
+import type { WebUiDropdownItem } from '@/components/dropdown-item'
 import { cleanupElement, getMenuPanels, pollUntil, waitForSettledLayout } from '@/shared/test-utils'
 import { realTouchPress } from '@/shared/test-utils/real-gesture'
 import { expectInsideViewport } from '@/shared/test-utils/viewport'
@@ -249,7 +250,7 @@ describe('context-menu 长按（真实触控管线）', () => {
     expect(gap).toBeLessThanOrEqual(safeArea + 9)
 
     // 末项整条落在安全区之上（用户点得到的实际后果）。
-    const items = panel.querySelectorAll<HTMLElement>('web-ui-dropdown-item')
+    const items = panel.querySelectorAll<WebUiDropdownItem>('web-ui-dropdown-item')
     const last = items[items.length - 1]
     expect(last).toBeTruthy()
     const lastRect = last.getBoundingClientRect()

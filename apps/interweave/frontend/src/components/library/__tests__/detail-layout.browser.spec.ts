@@ -1,6 +1,7 @@
 import '@/assets/global.css'
 import '@greypan/web-ui'
 
+import type { WebUiButton } from '@greypan/web-ui'
 import { describe, expect, it } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
@@ -60,7 +61,7 @@ describe('资源详情抽屉', () => {
         await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
       expect(panel.open).toBe(true)
       const empty = [...host.querySelectorAll('span')].find(element => element.textContent === '暂未添加标签')!
-      const edit = host.querySelector<HTMLElement>('web-ui-button[aria-label="编辑标签"]')!
+      const edit = host.querySelector<WebUiButton>('web-ui-button[aria-label="编辑标签"]')!
       const a = empty.getBoundingClientRect()
       const b = edit.getBoundingClientRect()
       expect(a.width).toBeGreaterThan(0)

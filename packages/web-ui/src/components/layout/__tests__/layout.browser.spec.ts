@@ -4,6 +4,7 @@ import '../../theme'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 
+import type { WebUiDrawer } from '@/components/drawer'
 import { getDialog, pollUntil, query, queryA11y, waitForAnimationsToFinish, waitForFrame } from '@/shared/test-utils'
 import { scrollWindowTo, setViewport } from '@/shared/test-utils/viewport'
 
@@ -261,7 +262,7 @@ describe('WebUiLayout 组件（浏览器）', () => {
       toggle.click()
       await layout.updateComplete
       expect(getComputedStyle(toggle).visibility).toBe('hidden')
-      const drawer = query<HTMLElement>(layout.shadowRoot, 'web-ui-drawer')
+      const drawer = query<WebUiDrawer>(layout.shadowRoot, 'web-ui-drawer')
       const dialog = getDialog(drawer)
       await pollUntil(() => dialog.classList.contains('is-visible'), 'Expected drawer to open')
       layout.sidebarOpen = false
@@ -292,7 +293,7 @@ describe('WebUiLayout 组件（浏览器）', () => {
       layout.style.setProperty('--wui-layout-sidebar-padding-bottom', '24px')
       await layout.updateComplete
 
-      const drawer = query<HTMLElement>(layout.shadowRoot, 'web-ui-drawer')
+      const drawer = query<WebUiDrawer>(layout.shadowRoot, 'web-ui-drawer')
       await pollUntil(() => drawer.hasAttribute('open'), 'Expected drawer to open')
       const dialog = getDialog(drawer)
       await waitForAnimationsToFinish([dialog], 8_000)
@@ -323,7 +324,7 @@ describe('WebUiLayout 组件（浏览器）', () => {
       expect(toggleStyle.marginBottom).toBe('12px')
 
       toggle.click()
-      const drawer = query<HTMLElement>(layout.shadowRoot, 'web-ui-drawer')
+      const drawer = query<WebUiDrawer>(layout.shadowRoot, 'web-ui-drawer')
       await pollUntil(() => drawer.hasAttribute('open'), 'Expected drawer to open')
       await waitForAnimationsToFinish([drawer], 8_000)
       const viewport = query<HTMLElement>(layout.shadowRoot, '.sidebar-viewport')
@@ -362,7 +363,7 @@ describe('WebUiLayout 组件（浏览器）', () => {
       byLabel(layout, 'Open navigation menu').click()
       await layout.updateComplete
 
-      const drawer = query<HTMLElement>(layout.shadowRoot, 'web-ui-drawer')
+      const drawer = query<WebUiDrawer>(layout.shadowRoot, 'web-ui-drawer')
       await pollUntil(() => drawer.hasAttribute('open'), 'Expected drawer to open')
 
       expect(requested).toEqual([true])
@@ -383,7 +384,7 @@ describe('WebUiLayout 组件（浏览器）', () => {
 
       byLabel(layout, 'Open navigation menu').click()
       await layout.updateComplete
-      const drawer = query<HTMLElement>(layout.shadowRoot, 'web-ui-drawer')
+      const drawer = query<WebUiDrawer>(layout.shadowRoot, 'web-ui-drawer')
       await pollUntil(() => drawer.hasAttribute('open'), 'Expected drawer to open')
 
       const dialog = query<HTMLDialogElement>(drawer.shadowRoot, 'dialog')
@@ -408,7 +409,7 @@ describe('WebUiLayout 组件（浏览器）', () => {
       const rest = marker.getBoundingClientRect().left
 
       byLabel(layout, 'Open navigation menu').click()
-      const drawer = query<HTMLElement>(layout.shadowRoot, 'web-ui-drawer')
+      const drawer = query<WebUiDrawer>(layout.shadowRoot, 'web-ui-drawer')
       await pollUntil(() => drawer.hasAttribute('open'), 'Expected drawer to open')
       await waitForAnimationsToFinish([document.documentElement, drawer], 8_000)
 

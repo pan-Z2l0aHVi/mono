@@ -7,6 +7,7 @@ import '@/components/textarea'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { page, userEvent } from 'vite-plus/test/browser'
 
+import type { WebUiButton } from '@/components/button'
 import type { WebUiInput } from '@/components/input'
 import type { WebUiOption } from '@/components/option'
 import { pollUntil, query, queryA11y, waitForFrame } from '@/shared/test-utils'
@@ -127,7 +128,7 @@ describe('WebUiAutocomplete 组件（浏览器）', () => {
     const events: string[] = []
     el.addEventListener('input', () => events.push(`input:${el.value}`))
     el.addEventListener('change', () => events.push(`change:${el.value}:${el.selectedValue}`))
-    const button = query<HTMLElement>(defaultTrigger(el).shadowRoot, 'web-ui-button')
+    const button = query<WebUiButton>(defaultTrigger(el).shadowRoot, 'web-ui-button')
     button.click()
     await pollUntil(() => events.length === 2, 'Expected clear events')
     expect(events).toEqual(['input:', 'change::'])
@@ -181,7 +182,7 @@ describe('WebUiAutocomplete 组件（浏览器）', () => {
     expect(panel.getAttribute('aria-hidden')).toBe('true')
     expect(panel.querySelector(':scope web-ui-option')).not.toBeNull()
 
-    const option = panel.querySelector<HTMLElement>('web-ui-option')!
+    const option = panel.querySelector<WebUiOption>('web-ui-option')!
     option.click()
     await el.updateComplete
 
@@ -391,7 +392,7 @@ describe('WebUiAutocomplete 组件（浏览器）', () => {
 
     const panel = query<HTMLElement>(el.shadowRoot, '.autocomplete-overlay')
     // 非 portal 模式下 option 留在 light DOM，经 panel 内的 slot 投影，不是 panel 的子节点
-    el.querySelector<HTMLElement>('web-ui-option')!.click()
+    el.querySelector<WebUiOption>('web-ui-option')!.click()
 
     // 关闭由这一次 click 同步触发：此刻退场刚开始，panel 还在场。
     expect(el.open).toBe(false)

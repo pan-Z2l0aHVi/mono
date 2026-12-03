@@ -11,6 +11,8 @@ import '@/components/tooltip'
 import type * as floatingUi from '@floating-ui/dom'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
+import type { WebUiDropdownItem } from '@/components/dropdown-item'
+import type { WebUiOption } from '@/components/option'
 import type { WebUiTooltip } from '@/components/tooltip'
 import { getDialog, pollUntil, queryA11y, waitForFrame } from '@/shared/test-utils'
 
@@ -243,7 +245,7 @@ describe('Portal overlay 在已打开原生 dialog 内（top layer）', () => {
     const panel = getPortalPanel(dialog, '.select-overlay')
     expectVisibleInDialog(panel, dialog)
 
-    panel?.querySelector<HTMLElement>('web-ui-option')?.click()
+    panel?.querySelector<WebUiOption>('web-ui-option')?.click()
     await select.updateComplete
     expect(select.value).toBe('apple')
   })
@@ -264,7 +266,7 @@ describe('Portal overlay 在已打开原生 dialog 内（top layer）', () => {
     const panel = getPortalPanel(dialog, '.autocomplete-overlay')
     expectVisibleInDialog(panel, dialog)
 
-    panel?.querySelector<HTMLElement>('web-ui-option')?.click()
+    panel?.querySelector<WebUiOption>('web-ui-option')?.click()
     await autocomplete.updateComplete
     expect(autocomplete.value).toBe('Apple')
   })
@@ -323,7 +325,7 @@ describe('Portal overlay 在已打开原生 dialog 内（top layer）', () => {
     )
 
     await waitForPanelAnimationsToSettle(mainPanel, 'Expected the main menu enter transition to settle')
-    const parentItem = mainPanel.querySelector<HTMLElement>('web-ui-dropdown-item')
+    const parentItem = mainPanel.querySelector<WebUiDropdownItem>('web-ui-dropdown-item')
     parentItem?.click()
     const submenu = await waitForPanelPositioned(
       getContextMenuPanel('.context-submenu'),
@@ -423,7 +425,7 @@ describe('Portal overlay 在已打开原生 dialog 内（top layer）', () => {
     // 沿继承链从容器解析。设在 dialog 上对它完全不可见 —— 2000ms 声明形同虚设，
     // panel 在重开前就被移出 closing 缓存，竞态前提消失、用例退化成「重建新 panel」的假绿。
     getMenuScrim().style.setProperty('--wui-duration-float-exit', '2000ms')
-    const parentItem = mainPanel.querySelector<HTMLElement>('web-ui-dropdown-item')
+    const parentItem = mainPanel.querySelector<WebUiDropdownItem>('web-ui-dropdown-item')
     // 可选链会把「面板里没有 item」静默成「submenu 一直没出现」，两种成因混成一句报错。
     if (!parentItem) throw new Error('Expected the context menu panel to contain a dropdown item')
     parentItem.dispatchEvent(new PointerEvent('pointerenter'))

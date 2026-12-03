@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import * as browserKit from '@greypan/browser-kit'
-import type { WebUiButton, WebUiDialog } from '@greypan/web-ui'
+import type { WebUiButton, WebUiDialog, WebUiMiddleEllipsis } from '@greypan/web-ui'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref } from 'vue'
 
@@ -73,7 +73,7 @@ describe('DuplicateConfirmDialog', () => {
     const mounted = mountDialog()
     try {
       await nextTick()
-      const titleEl = mounted.host.querySelector<HTMLElement & { text?: string }>('web-ui-middle-ellipsis')
+      const titleEl = mounted.host.querySelector<WebUiMiddleEllipsis>('web-ui-middle-ellipsis')
       expect(titleEl?.text ?? titleEl?.getAttribute('text')).toBe('既有图片')
       const text = mounted.host.textContent ?? ''
       expect(text).toContain('/library/photo.png')

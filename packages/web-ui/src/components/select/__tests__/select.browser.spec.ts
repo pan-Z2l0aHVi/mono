@@ -5,6 +5,7 @@ import '@/components/option'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { page, userEvent } from 'vite-plus/test/browser'
 
+import type { WebUiOption } from '@/components/option'
 import { getPortalPanel, pollUntil, query, queryA11y, waitForFrame } from '@/shared/test-utils'
 
 afterEach(() => document.body.replaceChildren())
@@ -212,7 +213,7 @@ describe('WebUiSelect 组件（浏览器）', () => {
     await userEvent.keyboard('{Home}')
     await select.updateComplete
 
-    const options = [...select.querySelectorAll<HTMLElement>('web-ui-option')]
+    const options = [...select.querySelectorAll<WebUiOption>('web-ui-option')]
     const active = options.find(option => option.hasAttribute('active'))
     const idle = options.find(option => !option.hasAttribute('active'))
     if (!active || !idle) throw new Error('缺少活动项或未选中项')

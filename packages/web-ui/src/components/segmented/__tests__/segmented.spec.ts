@@ -59,7 +59,7 @@ describe('WebUiSegmented 组件', () => {
     const el = document.createElement('web-ui-segmented')
     el.setAttribute('value', 'b')
     el.innerHTML = TRIGGER_HTML
-    const pendingUpgradeTriggers = [...el.querySelectorAll<HTMLElement>('web-ui-segmented-trigger')]
+    const pendingUpgradeTriggers = [...el.querySelectorAll<WebUiSegmentedTrigger>('web-ui-segmented-trigger')]
     document.body.appendChild(el)
 
     // 先让父 group 完成初次连接与更新；此时子项的 custom element 仍未注册。

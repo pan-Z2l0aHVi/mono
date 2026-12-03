@@ -2,7 +2,7 @@ import '@greypan/web-ui/components/button'
 import '@greypan/web-ui/components/icon'
 import '@greypan/web-ui/components/svg-draw-lines'
 
-import type { WebUiIcon, WebUiSvgDrawLines } from '@greypan/web-ui'
+import type { WebUiIcon, WebUiSvgDrawLines, WebUiButton } from '@greypan/web-ui'
 import { akarIconsCircleCheck, lucideCopy } from '@greypan/web-ui/icons'
 import { render, waitFor } from '@testing-library/react'
 import { useState } from 'react'
@@ -30,7 +30,7 @@ describe('PressDrawIcon', () => {
       replayedIcons.push(lines.querySelector<WebUiIcon>('web-ui-icon')?.icon)
     })
 
-    const button = view.container.querySelector<HTMLElement>('web-ui-button')!
+    const button = view.container.querySelector<WebUiButton>('web-ui-button')!
     button.click()
     await waitFor(() => expect(replaySpy).toHaveBeenCalledTimes(1))
     expect(replayedIcons[0]).toBe(akarIconsCircleCheck)

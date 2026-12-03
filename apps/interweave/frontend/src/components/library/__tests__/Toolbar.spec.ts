@@ -1,3 +1,4 @@
+import type { WebUiInput } from '@greypan/web-ui'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
@@ -45,7 +46,7 @@ async function mountToolbar(onSearchOpen: (value: boolean) => void) {
 
   return {
     host,
-    searchInput: () => host.querySelector<HTMLElement>('web-ui-input'),
+    searchInput: () => host.querySelector<WebUiInput>('web-ui-input'),
     unmount: () => {
       app.unmount()
       host.remove()

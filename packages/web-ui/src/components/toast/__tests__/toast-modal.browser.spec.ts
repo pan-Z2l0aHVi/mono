@@ -8,6 +8,7 @@ import { afterEach, expect, it } from 'vite-plus/test'
 import { page } from 'vite-plus/test/browser'
 
 import { imagePreview } from '@/components/image-preview'
+import type { WebUiToast } from '@/components/toast'
 import { getDialog, pollUntil, query, waitForFrame } from '@/shared/test-utils'
 
 import { toast } from '..'
@@ -39,7 +40,7 @@ it('keeps the same toast at the viewport edge as managed modal layers open and c
     () => !!document.querySelector('[data-wui-overlay-root]')?.shadowRoot?.querySelector('web-ui-toast'),
     'toast missing'
   )
-  const original = query<HTMLElement>(document.querySelector('[data-wui-overlay-root]')?.shadowRoot, 'web-ui-toast')
+  const original = query<WebUiToast>(document.querySelector('[data-wui-overlay-root]')?.shadowRoot, 'web-ui-toast')
 
   const dialogComponent = document.createElement('web-ui-dialog')
   document.body.append(dialogComponent)

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import type * as WebUiModule from '@greypan/web-ui'
-import { imagePreview, type WebUiTextarea } from '@greypan/web-ui'
+import { imagePreview, type WebUiTextarea, type WebUiButton, type WebUiDropdownItem } from '@greypan/web-ui'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref } from 'vue'
 
@@ -127,7 +127,7 @@ function button(host: HTMLElement, label: string) {
 
 /** 按可见文案找按钮：弹窗主按钮只有文案，没有 aria-label。 */
 function buttonByText(host: HTMLElement, text: string) {
-  const element = [...host.querySelectorAll<HTMLElement>('web-ui-button')].find(
+  const element = [...host.querySelectorAll<WebUiButton>('web-ui-button')].find(
     candidate => candidate.textContent?.trim() === text
   )
   if (!element) throw new Error(`button ${text} not found`)
@@ -209,7 +209,7 @@ describe('AddDialog', () => {
         'button[slot="trigger"][data-file-drop-target="library-add-files"]'
       )
       expect(dropZone).toBeTruthy()
-      const items = [...(dropdown?.querySelectorAll<HTMLElement>('web-ui-dropdown-item') ?? [])]
+      const items = [...(dropdown?.querySelectorAll<WebUiDropdownItem>('web-ui-dropdown-item') ?? [])]
       const fileItem = items.find(el => el.textContent?.includes('选择文件'))
       const dirItem = items.find(el => el.textContent?.includes('选择文件夹'))
       expect(fileItem).toBeTruthy()
@@ -236,7 +236,7 @@ describe('AddDialog', () => {
     const idle = mountDialog([queueItem()], {}, { progress: { done: 8, total: 8 } })
     try {
       const findByText = (host: HTMLElement, text: string) =>
-        [...host.querySelectorAll<HTMLElement>('web-ui-button')].find(b => b.textContent?.trim() === text)
+        [...host.querySelectorAll<WebUiButton>('web-ui-button')].find(b => b.textContent?.trim() === text)
       expect(findByText(busy.host, '3 / 8')).toBeTruthy()
       expect(findByText(idle.host, '确认导入')).toBeTruthy()
       expect(findByText(idle.host, '8 / 8')).toBeUndefined()
@@ -268,7 +268,7 @@ describe('AddDialog', () => {
       button(mounted.host, '导入链接').click()
       await nextTick()
       const dialogs = mounted.host.querySelectorAll('web-ui-dialog')
-      const cancel = [...dialogs[1].querySelectorAll<HTMLElement>('web-ui-button')].find(
+      const cancel = [...dialogs[1].querySelectorAll<WebUiButton>('web-ui-button')].find(
         candidate => candidate.textContent?.trim() === '取消'
       )!
       cancel.click()

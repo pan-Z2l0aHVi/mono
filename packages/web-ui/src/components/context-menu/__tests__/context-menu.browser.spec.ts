@@ -8,6 +8,7 @@ import '@/components/popover'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 
+import type { WebUiDropdownItem } from '@/components/dropdown-item'
 import type { WebUiPopover } from '@/components/popover'
 import { getMenuChildren, getMovableMenuSubtrees } from '@/shared/menu-session'
 import { getMenuPanels, getPortalPanels, pollUntil, waitForFrame } from '@/shared/test-utils'
@@ -308,7 +309,7 @@ describe('WebUiContextMenu 组件（浏览器）', () => {
     await waitForMenuFocus()
 
     const panel = getMenuPanels('Context menu')[0]
-    const items = [...(panel?.querySelectorAll<HTMLElement>('web-ui-dropdown-item') ?? [])]
+    const items = [...(panel?.querySelectorAll<WebUiDropdownItem>('web-ui-dropdown-item') ?? [])]
     const firstControl = items[0]?.shadowRoot?.querySelector<HTMLElement>('[role="menuitem"]')
     const secondControl = items[1]?.shadowRoot?.querySelector<HTMLElement>('[role="menuitem"]')
     const highlight = highlightColor(firstControl?.parentElement ?? items[0] ?? document.body)
@@ -346,7 +347,7 @@ describe('WebUiContextMenu 组件（浏览器）', () => {
     await menu.updateComplete
     await waitForMenuFocus()
 
-    const firstItem = getMenuPanels('Context menu')[0]?.querySelector<HTMLElement>('web-ui-dropdown-item')
+    const firstItem = getMenuPanels('Context menu')[0]?.querySelector<WebUiDropdownItem>('web-ui-dropdown-item')
     const firstControl = firstItem?.shadowRoot?.querySelector<HTMLElement>('[role="menuitem"]')
     expect(firstItem?.shadowRoot?.activeElement).toBe(firstControl)
     expect(firstControl?.matches(':focus-visible')).toBe(true)
@@ -760,7 +761,7 @@ describe('WebUiContextMenu 组件（浏览器）', () => {
     await menu.updateComplete
     await waitForFrame()
 
-    const parentItem = getMenus()[0]?.querySelector<HTMLElement>('web-ui-dropdown-item')
+    const parentItem = getMenus()[0]?.querySelector<WebUiDropdownItem>('web-ui-dropdown-item')
     if (!parentItem) throw new Error('Expected a submenu parent item')
     parentItem.replaceChildren()
     const fresh = document.createElement('web-ui-dropdown-item')
@@ -786,7 +787,7 @@ describe('WebUiContextMenu 组件（浏览器）', () => {
     await menu.updateComplete
     await waitForFrame()
 
-    const parentItem = getMenus()[0]?.querySelector<HTMLElement>('web-ui-dropdown-item')
+    const parentItem = getMenus()[0]?.querySelector<WebUiDropdownItem>('web-ui-dropdown-item')
     if (!parentItem) throw new Error('Expected a submenu parent item')
 
     parentItem.replaceChildren()
@@ -1048,7 +1049,7 @@ describe('WebUiContextMenu 组件（浏览器）', () => {
 
     await waitForFrame()
 
-    const parentItem = getMenus()[0]?.querySelector<HTMLElement>('web-ui-dropdown-item')
+    const parentItem = getMenus()[0]?.querySelector<WebUiDropdownItem>('web-ui-dropdown-item')
     parentItem?.click()
     await waitForFrame()
     await waitForFrame()
@@ -1123,7 +1124,7 @@ describe('WebUiContextMenu 组件（浏览器）', () => {
     const rootPanel = getMenus()[0]!
     rootPanel.style.transition = 'opacity 5s'
 
-    const parentItem = rootPanel.querySelector<HTMLElement>('web-ui-dropdown-item')!
+    const parentItem = rootPanel.querySelector<WebUiDropdownItem>('web-ui-dropdown-item')!
     parentItem.click()
     await waitForFrame()
     await waitForFrame()
@@ -1172,7 +1173,7 @@ describe('WebUiContextMenu 组件（浏览器）', () => {
     await waitForFrame()
     const rootPanel = getMenus()[0]!
 
-    const parentItem = rootPanel.querySelector<HTMLElement>('web-ui-dropdown-item')!
+    const parentItem = rootPanel.querySelector<WebUiDropdownItem>('web-ui-dropdown-item')!
     parentItem.click()
     await waitForFrame()
     await waitForFrame()
@@ -1224,7 +1225,7 @@ describe('WebUiContextMenu 组件（浏览器）', () => {
     const rootPanel = getMenus()[0]!
     rootPanel.style.transition = 'opacity 5s'
 
-    const parentItem = rootPanel.querySelector<HTMLElement>('web-ui-dropdown-item')!
+    const parentItem = rootPanel.querySelector<WebUiDropdownItem>('web-ui-dropdown-item')!
     parentItem.click()
     await waitForFrame()
     await waitForFrame()

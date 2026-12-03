@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import type { WebUiButton, WebUiDropdown, WebUiIcon } from '@greypan/web-ui'
 import { hugeiconsNoInternet } from '@greypan/web-ui/icons'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref, type App } from 'vue'
@@ -129,7 +130,7 @@ describe('PreviewDrawer', () => {
     const source = fileSource({ available: false })
     const onRecover = vi.fn<(source: ResourceSourceView) => void>()
     const { host, setResource } = await mountDrawer(resourceOf(source, ResourceKind.ResourceKindImage), { onRecover })
-    const button = host.querySelector<HTMLElement>('web-ui-button[slot="action"]')
+    const button = host.querySelector<WebUiButton>('web-ui-button[slot="action"]')
     expect(button?.textContent).toContain('找回资源')
     button?.click()
     expect(onRecover).toHaveBeenCalledWith(source)
@@ -276,7 +277,7 @@ describe('PreviewDrawer', () => {
       )
     )
     expect(blocked.host.querySelector('web-ui-empty')?.getAttribute('title')).toBe('该网页不支持内嵌预览')
-    const iconEl = blocked.host.querySelector<HTMLElement & { icon?: unknown }>('web-ui-icon[slot="icon"]')
+    const iconEl = blocked.host.querySelector<WebUiIcon>('web-ui-icon[slot="icon"]')
     expect(iconEl?.icon).toBe(hugeiconsNoInternet)
   })
 
@@ -400,7 +401,7 @@ describe('PreviewDrawer', () => {
     expect(more?.className).toContain('right-4')
     expect(more?.className).toContain('bottom-4')
 
-    const dropdown = more?.querySelector<HTMLElement & { hide?: (opts?: unknown) => void }>('web-ui-dropdown') ?? null
+    const dropdown = more?.querySelector<WebUiDropdown>('web-ui-dropdown') ?? null
     const hideSpy = vi.fn<(opts?: unknown) => void>()
     if (dropdown) dropdown.hide = hideSpy
 
@@ -453,7 +454,7 @@ describe('PreviewDrawer', () => {
     videoEl?.dispatchEvent(new Event('error'))
     await nextTick()
 
-    const failAction = host.querySelector<HTMLElement>('web-ui-empty web-ui-button')
+    const failAction = host.querySelector<WebUiButton>('web-ui-empty web-ui-button')
     expect(failAction?.textContent).toContain('IINA')
     failAction?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     expect(openExternal).toHaveBeenCalledWith('/tmp/bad.mp4')

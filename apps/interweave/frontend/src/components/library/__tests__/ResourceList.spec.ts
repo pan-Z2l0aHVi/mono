@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import type { WebUiContextMenu } from '@greypan/web-ui'
+import type { WebUiContextMenu, WebUiDropdownItem } from '@greypan/web-ui'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref } from 'vue'
 
@@ -1101,7 +1101,7 @@ describe('ResourceList：打开方式显示系统默认应用', () => {
       await flushRenders()
 
       expect(resolveDefaultOpenWith).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 'r1' }))
-      const item = [...mounted.host.querySelectorAll<HTMLElement>('web-ui-dropdown-item')].find(
+      const item = [...mounted.host.querySelectorAll<WebUiDropdownItem>('web-ui-dropdown-item')].find(
         candidate => candidate.textContent?.trim() === 'Google Chrome'
       )
       if (!item) throw new Error('默认应用项未渲染')
@@ -1126,7 +1126,7 @@ describe('ResourceList：打开方式显示系统默认应用', () => {
     try {
       mounted.rows[0].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
       await flushRenders()
-      const item = [...mounted.host.querySelectorAll<HTMLElement>('web-ui-dropdown-item')].find(candidate =>
+      const item = [...mounted.host.querySelectorAll<WebUiDropdownItem>('web-ui-dropdown-item')].find(candidate =>
         /^在(访达|文件资源管理器|文件管理器)中打开$/.test(candidate.textContent?.trim() ?? '')
       )
       expect(item).toBeDefined()

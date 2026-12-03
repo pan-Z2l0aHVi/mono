@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // cspell:ignore maximised
 
+import type { WebUiDropdownItem } from '@greypan/web-ui'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
@@ -87,13 +88,13 @@ describe('WindowsTitleBar', () => {
       expect(host.querySelector('[data-windows-menu-hamburger]')).toBeNull()
       expect(host.querySelector('[data-window-drag]')).toBeTruthy()
 
-      const settingsItem = [...host.querySelectorAll<HTMLElement>('web-ui-dropdown-item')].find(item =>
+      const settingsItem = [...host.querySelectorAll<WebUiDropdownItem>('web-ui-dropdown-item')].find(item =>
         item.textContent?.includes('设置…')
       )
       settingsItem!.click()
       expect(stub.invokeItem).toHaveBeenCalledWith(Command.CommandOpenSettings, '')
 
-      const disabledItem = [...host.querySelectorAll<HTMLElement>('web-ui-dropdown-item')].find(item =>
+      const disabledItem = [...host.querySelectorAll<WebUiDropdownItem>('web-ui-dropdown-item')].find(item =>
         item.textContent?.includes('导出…')
       )
       disabledItem!.click()

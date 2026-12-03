@@ -11,7 +11,8 @@ import type {
   WebUiSelect,
   WebUiSlider,
   WebUiSwitch,
-  WebUiTooltip
+  WebUiTooltip,
+  WebUiButton
 } from '@greypan/web-ui'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -62,7 +63,7 @@ function dialogElement(host: HTMLElement) {
 }
 
 function buttonByLabel(host: HTMLElement, label: string) {
-  const button = host.querySelector<HTMLElement>(`web-ui-button[aria-label="${label}"]`)
+  const button = host.querySelector<WebUiButton>(`web-ui-button[aria-label="${label}"]`)
   if (!button) throw new Error(`button ${label} was not rendered`)
   return button
 }

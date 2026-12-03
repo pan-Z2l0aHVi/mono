@@ -15,6 +15,8 @@ vi.mock('@greypan/web-ui', async importOriginal => ({
   imagePreview: imagePreviewMock
 }))
 
+import type { WebUiButton, WebUiTextarea } from '@greypan/web-ui'
+
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import type { LibraryRuntime } from '../../../services/library'
 import { createPreviewLease } from '../previewLease'
@@ -106,25 +108,25 @@ describe('RestoreDialog', () => {
     })
     app.mount(host)
     try {
-      const scan = [...host.querySelectorAll<HTMLElement>('web-ui-button')].find(button =>
+      const scan = [...host.querySelectorAll<WebUiButton>('web-ui-button')].find(button =>
         button.textContent?.includes('一键扫描')
       )!
       scan.click()
       await nextTick()
       expect(host.textContent).toContain('扫描范围')
       const scanDialog = host.querySelectorAll('web-ui-dialog')[1]
-      ;[...scanDialog.querySelectorAll<HTMLElement>('web-ui-button')]
+      ;[...scanDialog.querySelectorAll<WebUiButton>('web-ui-button')]
         .find(button => button.textContent?.trim() === '取消')!
         .click()
       await nextTick()
       scan.click()
       await nextTick()
-      ;[...scanDialog.querySelectorAll<HTMLElement>('web-ui-button')]
+      ;[...scanDialog.querySelectorAll<WebUiButton>('web-ui-button')]
         .find(button => button.textContent?.trim() === '扫描选定文件夹')!
         .click()
       await nextTick()
       expect(host.querySelector('[role="alert"]')).toBeNull()
-      const find = (label: string) => host.querySelector<HTMLElement>(`web-ui-button[aria-label="${label}"]`)
+      const find = (label: string) => host.querySelector<WebUiButton>(`web-ui-button[aria-label="${label}"]`)
       find('手动选择 文件')!.click()
       await vi.waitFor(() => expect(chooseFilePath).toHaveBeenCalledTimes(1))
       await nextTick()
@@ -141,7 +143,7 @@ describe('RestoreDialog', () => {
       expect(find('手动选择 网页')).not.toBeNull()
       const dialogs = host.querySelectorAll('web-ui-dialog')
       const urlDialog = dialogs[3]
-      const cancelUrl = [...urlDialog.querySelectorAll<HTMLElement>('web-ui-button')].find(
+      const cancelUrl = [...urlDialog.querySelectorAll<WebUiButton>('web-ui-button')].find(
         button => button.textContent?.trim() === '取消'
       )!
       cancelUrl.click()
@@ -150,10 +152,10 @@ describe('RestoreDialog', () => {
       expect(find('撤回 网页')).toBeNull()
       find('手动选择 网页')!.click()
       await nextTick()
-      const complete = [...host.querySelectorAll<HTMLElement>('web-ui-button')].find(
+      const complete = [...host.querySelectorAll<WebUiButton>('web-ui-button')].find(
         button => button.textContent?.trim() === '更新链接'
       )!
-      const input = host.querySelector<HTMLElement & { value: string }>('web-ui-textarea[aria-label="新链接"]')!
+      const input = host.querySelector<WebUiTextarea>('web-ui-textarea[aria-label="新链接"]')!
       expect(input.querySelector('[slot="suffix"] web-ui-button[aria-label="粘贴链接"]')).not.toBeNull()
       expect(input.value).toBe('')
       input.value = 'https://new.example/'
@@ -162,7 +164,7 @@ describe('RestoreDialog', () => {
       complete.click()
       await nextTick()
       expect(find('撤回 网页')).not.toBeNull()
-      const confirm = [...host.querySelectorAll<HTMLElement>('web-ui-button')].find(button =>
+      const confirm = [...host.querySelectorAll<WebUiButton>('web-ui-button')].find(button =>
         button.textContent?.includes('确认找回')
       )!
       confirm.click()
@@ -445,7 +447,7 @@ describe('RestoreDialog', () => {
     })
     app.mount(host)
     try {
-      const find = (label: string) => host.querySelector<HTMLElement>(`web-ui-button[aria-label="${label}"]`)
+      const find = (label: string) => host.querySelector<WebUiButton>(`web-ui-button[aria-label="${label}"]`)
       find('手动选择 文件')!.click()
       await vi.waitFor(() => expect(chooseFilePath).toHaveBeenCalledTimes(1))
       await nextTick()

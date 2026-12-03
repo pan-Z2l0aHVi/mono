@@ -204,7 +204,7 @@ describe('WebUiSelect 条件组合边界', () => {
       expect(el.open).toBe(true)
       expect(getPortalPanel(el)?.querySelectorAll('web-ui-option').length).toBe(3)
 
-      const banana = getPortalPanel(el)!.querySelector<HTMLElement>('web-ui-option[value="banana"]')!
+      const banana = getPortalPanel(el)!.querySelector<WebUiOption>('web-ui-option[value="banana"]')!
       banana.click()
       await waitForUpdate(el)
       expect(el.value).toBe('banana')

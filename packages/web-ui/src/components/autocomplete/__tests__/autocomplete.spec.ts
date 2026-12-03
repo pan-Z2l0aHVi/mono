@@ -5,6 +5,7 @@ import '@/components/textarea'
 import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vite-plus/test'
 
+import type { WebUiButton } from '@/components/button'
 import type { WebUiInput } from '@/components/input'
 import type { WebUiOption } from '@/components/option'
 import {
@@ -113,7 +114,7 @@ describe('WebUiAutocomplete 组件', () => {
       expect(input.full).toBe(true)
       expect(input.type).toBe('search')
       expect(input.autocomplete).toBe('off')
-      const clear = query<HTMLElement>(input.shadowRoot, 'web-ui-button')
+      const clear = query<WebUiButton>(input.shadowRoot, 'web-ui-button')
       expect(clear.getAttribute('aria-label')).toBe('清除搜索')
       clear.click()
       await waitForUpdate(el)
@@ -758,7 +759,7 @@ describe('WebUiAutocomplete 组件', () => {
       await waitForUpdate(el)
       clickTrigger(el)
       await waitForUpdate(el)
-      el.querySelector<HTMLElement>('web-ui-option')!.click()
+      el.querySelector<WebUiOption>('web-ui-option')!.click()
       await waitForUpdate(el)
 
       expect(inputEvents).toHaveLength(1)
@@ -1235,7 +1236,7 @@ describe('WebUiAutocomplete 组件', () => {
 
       customTrigger(el).click()
       await waitForUpdate(el)
-      el.querySelector<HTMLElement>('web-ui-option')!.click()
+      el.querySelector<WebUiOption>('web-ui-option')!.click()
       await waitForUpdate(el)
 
       expect(el.value).toBe('Apple')
