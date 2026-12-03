@@ -71,7 +71,7 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
     try {
       const img = mounted.host.querySelector('img')
       expect(img?.getAttribute('src')).toBe('/resource-thumbnail/vid-1')
-      expect(img?.getAttribute('loading')).toBeNull()
+      expect(img?.getAttribute('loading')).toBe('lazy')
 
       img?.dispatchEvent(new Event('error'))
       await nextTick()
@@ -145,7 +145,7 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
       const fallbackImg = mounted.host.querySelector('img')
       expect(fallbackImg?.getAttribute('src')).toBe('/resource-media/img-svg')
       expect(fallbackImg?.hasAttribute('crossorigin')).toBe(false)
-      expect(fallbackImg?.getAttribute('loading')).toBeNull()
+      expect(fallbackImg?.getAttribute('loading')).toBe('lazy')
     } finally {
       mounted.unmount()
     }
@@ -322,7 +322,10 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
       try {
         expect(urlMounted.host.querySelector('web-ui-icon')).toBeNull()
         expect(urlMounted.host.querySelector('[data-thumbnail-spinner]')).toBeNull()
-        urlMounted.host.querySelector('img')?.dispatchEvent(new Event('load'))
+        const faviconImg = urlMounted.host.querySelector('img')
+        expect(faviconImg?.getAttribute('loading')).toBe('lazy')
+        expect(faviconImg?.getAttribute('decoding')).toBe('async')
+        faviconImg?.dispatchEvent(new Event('load'))
         await nextTick()
         expect(urlMounted.host.querySelector('web-ui-icon')).toBeNull()
       } finally {
