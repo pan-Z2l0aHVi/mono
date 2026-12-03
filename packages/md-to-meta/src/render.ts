@@ -193,6 +193,7 @@ ${darkSelector} .${MDM_MARKDOWN_CLASS} th {
 
 .${MDM_MARKDOWN_CLASS} p {
   margin: 8px 0;
+  text-wrap: pretty;
 }
 
 .${MDM_MARKDOWN_CLASS} ul,
@@ -248,6 +249,7 @@ ${darkSelector} .${MDM_MARKDOWN_CLASS} th {
   margin: 8px 0;
   padding-left: 14px;
   border-left: 3px solid currentcolor;
+  text-wrap: pretty;
 }
 
 .${MDM_MARKDOWN_CLASS} hr {
@@ -337,6 +339,7 @@ ${darkSelector} .${MDM_MARKDOWN_CLASS} th {
   margin: 0;
   font-weight: 600;
   color: #37352f;
+  text-wrap: balance;
 }
 
 h1.${MDM_HEADING_CLASS} {

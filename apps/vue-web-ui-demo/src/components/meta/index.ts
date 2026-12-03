@@ -41,7 +41,7 @@ function renderNodes(nodes: readonly MetaNode[], preview: boolean, variantLabel?
 function renderNode(node: MetaNode, preview: boolean, variantLabel?: string): VNode {
   if (node.label === 'codeblock') return h(Codeblock, { nodes: [node], preview })
   if (node.label === 'img') {
-    const image = h('img', { src: node.src, alt: node.alt ?? '' })
+    const image = h('img', { src: node.src, alt: node.alt ?? '', decoding: 'async' })
     return node.href ? h('a', { href: node.href }, [image]) : image
   }
 

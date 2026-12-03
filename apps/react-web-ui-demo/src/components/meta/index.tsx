@@ -58,7 +58,7 @@ function MetaNodeView({
   if (node.label === 'codeblock')
     return <Codeblock nodes={nodes} preview={preview} variants={fenceGroupVariants(nodes)} switchLabel={variantLabel} />
   if (node.label === 'img') {
-    const image = <img src={node.src} alt={node.alt ?? ''} />
+    const image = <img src={node.src} alt={node.alt ?? ''} decoding="async" />
     return node.href ? <a href={node.href}>{image}</a> : image
   }
 

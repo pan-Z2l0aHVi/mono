@@ -23,7 +23,7 @@ function normalizePattern(pattern: string): string {
 async function resolveInputs(options: ResolvedOptions): Promise<string[]> {
   const patterns = options.input.map(normalizePattern)
   const matched = await glob(patterns, { cwd: options.root, absolute: true, onlyFiles: true })
-  const files = [...matched].sort()
+  const files = matched.toSorted()
   if (files.length === 0) fail(`input 没有匹配到任何文件：${options.input.join('、')}`)
   const others = files.filter(file => !file.endsWith('.md'))
   if (others.length > 0) fail(`input 只接受 .md 文件，匹配到：${others.join('、')}`)
