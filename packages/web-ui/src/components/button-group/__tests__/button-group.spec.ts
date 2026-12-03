@@ -1,12 +1,15 @@
 import '..'
 import '@/components/button'
 
-import { describe, expect, it } from 'vite-plus/test'
+import { fromAny } from '@total-typescript/shoehorn'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { cleanupElement, expectReflected, mountElement, waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiButtonGroup } from '..'
 import type { WebUiButton } from '../../button'
+
+afterEach(() => document.body.replaceChildren())
 
 const createButtonGroup = (buttons = ''): WebUiButtonGroup =>
   mountElement<WebUiButtonGroup>('web-ui-button-group', { html: buttons })
@@ -18,7 +21,7 @@ describe('WebUiButtonGroup 组件', () => {
       await waitForUpdate(el)
       expect(el.direction).toBe('horizontal')
 
-      ;(el as any).direction = 'diagonal'
+      el.direction = fromAny<WebUiButtonGroup['direction'], unknown>('diagonal')
       await waitForUpdate(el)
       expect(el.direction).toBe('horizontal')
 

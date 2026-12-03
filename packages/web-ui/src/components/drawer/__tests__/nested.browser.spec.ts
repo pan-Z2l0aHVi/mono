@@ -3,7 +3,7 @@ import '@/components/theme'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { getDialog, pollUntil, waitForAnimationsToFinish } from '@/shared/test-utils'
+import { getDialog, pollUntil, query, waitForAnimationsToFinish } from '@/shared/test-utils'
 
 import type { WebUiDrawer } from '..'
 
@@ -141,8 +141,8 @@ describe('WebUiDrawer nested 层叠（浏览器）', () => {
 
     const dialog = getDialog(el)
     const footerButton = el.querySelector('web-ui-button')
-    const nativeButton = footerButton?.shadowRoot?.querySelector('button')
-    nativeButton?.focus()
+    const nativeButton = query<HTMLButtonElement>(footerButton?.shadowRoot, 'button')
+    nativeButton.focus()
     expect(document.activeElement === nativeButton || nativeButton?.matches(':focus')).toBe(true)
 
     // 真实浏览器：焦点在本层 slot 内容时按 Esc，UA 将键盘事件直接路由到 top

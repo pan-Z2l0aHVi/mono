@@ -4,7 +4,7 @@ import '@/components/option'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import type { WebUiOption } from '@/components/option'
-import { query, cleanupElement, pollUntil, queryA11y, spyEvents, waitForUpdate } from '@/shared/test-utils'
+import { cleanupElement, flush, pollUntil, query, queryA11y, spyEvents, waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiSelect } from '..'
 
@@ -71,8 +71,9 @@ describe('WebUiSelect 条件组合边界', () => {
         return id ? el.querySelector<WebUiOption>(`#${id}`) : null
       }
 
-      expect(resolveActive()?.value, '前置：第二项应先成为激活项').toBe('banana')
-      resolveActive()?.remove()
+      const active = resolveActive()
+      expect(active?.value, '前置：第二项应先成为激活项').toBe('banana')
+      active!.remove()
       await waitForUpdate(el)
 
       expect(resolveActive(), '激活索引不应偏移到相邻项').toBeNull()
@@ -94,7 +95,7 @@ describe('WebUiSelect 条件组合边界', () => {
       el.value = 'apple'
       await waitForUpdate(el)
 
-      el.querySelector('web-ui-option')!.remove()
+      query(el, 'web-ui-option').remove()
       await waitForUpdate(el)
 
       const trigger = queryA11y(el, '[role="combobox"]')
@@ -113,7 +114,7 @@ describe('WebUiSelect 条件组合边界', () => {
       `)
       await waitForUpdate(el)
 
-      el.querySelector('div.group')!.remove()
+      query(el, 'div.group').remove()
       await waitForUpdate(el)
 
       const [events] = spyEvents(el, 'input')
@@ -148,10 +149,9 @@ describe('WebUiSelect 条件组合边界', () => {
       expect(el.open).toBe(true)
 
       // portal 打开后 option 位于 overlay shadow root 内，从 panel 中移除
-      const appleInPanel = getPortalPanel(el)?.querySelector<WebUiOption>('web-ui-option[value="apple"]') ?? null
-      expect(appleInPanel, '前置：panel 内应有已 option apple').not.toBeNull()
-      appleInPanel?.remove()
-      await new Promise<void>(resolve => queueMicrotask(resolve))
+      const appleInPanel = query<WebUiOption>(getPortalPanel(el), 'web-ui-option[value="apple"]')
+      appleInPanel.remove()
+      await flush()
       await waitForUpdate(el)
       expect(trigger.textContent?.includes('Apple')).toBe(false)
       expect(trigger.textContent?.includes('Pick')).toBe(true)
@@ -168,10 +168,9 @@ describe('WebUiSelect 条件组合边界', () => {
       await flushFrame(el)
       expect(el.open).toBe(true)
 
-      const appleInPanel = getPortalPanel(el)?.querySelector<WebUiOption>('web-ui-option[value="apple"]') ?? null
-      expect(appleInPanel, '前置：panel 内应有 apple').not.toBeNull()
-      appleInPanel?.remove()
-      await new Promise<void>(resolve => queueMicrotask(resolve))
+      const appleInPanel = query<WebUiOption>(getPortalPanel(el), 'web-ui-option[value="apple"]')
+      appleInPanel.remove()
+      await flush()
       await waitForUpdate(el)
 
       document.body.click()
@@ -204,7 +203,7 @@ describe('WebUiSelect 条件组合边界', () => {
       expect(el.open).toBe(true)
       expect(getPortalPanel(el)?.querySelectorAll('web-ui-option').length).toBe(3)
 
-      const banana = getPortalPanel(el)!.querySelector<WebUiOption>('web-ui-option[value="banana"]')!
+      const banana = query<WebUiOption>(getPortalPanel(el), 'web-ui-option[value="banana"]')
       banana.click()
       await waitForUpdate(el)
       expect(el.value).toBe('banana')
@@ -245,7 +244,7 @@ describe('WebUiSelect 条件组合边界', () => {
       await flushFrame(el)
 
       el.insertAdjacentHTML('beforeend', '<web-ui-option value="fig" label="Fig"></web-ui-option>')
-      await new Promise<void>(resolve => queueMicrotask(resolve))
+      await flush()
       await waitForUpdate(el)
 
       expect(trigger.textContent?.includes('Apple')).toBe(true)

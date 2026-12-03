@@ -1,6 +1,6 @@
 import '..'
 
-import { describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import {
   cleanupElement,
@@ -19,6 +19,7 @@ const createBadge = (attrs?: Record<string, string>, slotContent?: string): WebU
 /** 徽章本体：公开语义是 `role="status"`，文案与 label 挂在它上面。 */
 const statusOf = (el: WebUiBadge): Element | null => queryA11y(el, '[role="status"]')
 
+afterEach(() => document.body.replaceChildren())
 describe('WebUiBadge 组件', () => {
   contractReflection('property 写入后同步到宿主 attribute', () => createBadge(), [
     ['count', 42, 'count', '42'],

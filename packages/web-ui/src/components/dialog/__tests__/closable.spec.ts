@@ -72,7 +72,9 @@ describe('WebUiDialog closable', () => {
     el.open = true
     await waitForUpdate(el)
 
-    closeButton(el)?.click()
+    const closeBtn = closeButton(el)
+    expect(closeBtn).not.toBeNull()
+    closeBtn!.click()
     await waitForUpdate(el)
 
     expect(el.open).toBe(false)
@@ -87,7 +89,9 @@ describe('WebUiDialog closable', () => {
     await waitForUpdate(el)
     const [events] = spyEvents<CustomEvent<{ open: boolean }>>(el, 'open-change')
 
-    closeButton(el)?.click()
+    const closeBtn = closeButton(el)
+    expect(closeBtn).not.toBeNull()
+    closeBtn!.click()
     await waitForUpdate(el)
 
     expect(events).toHaveLength(1)

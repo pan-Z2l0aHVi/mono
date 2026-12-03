@@ -745,7 +745,8 @@ describe('WebUiContextMenu 组件（浏览器）', () => {
     const nestedPanel = getPortalPanels('dialog').find(panel => panel.textContent?.includes('Nested panel'))
     expect(nestedPanel).toBeTruthy()
     const wheel = new WheelEvent('wheel', { bubbles: true, composed: true, cancelable: true })
-    nestedPanel?.dispatchEvent(wheel)
+    expect(nestedPanel).toBeTruthy()
+    nestedPanel!.dispatchEvent(wheel)
 
     expect(wheel.defaultPrevented).toBe(false)
     expect(menu.isOpen).toBe(true)
@@ -1049,8 +1050,9 @@ describe('WebUiContextMenu 组件（浏览器）', () => {
 
     await waitForFrame()
 
-    const parentItem = getMenus()[0]?.querySelector<WebUiDropdownItem>('web-ui-dropdown-item')
-    parentItem?.click()
+    const parentItem = getMenus()[0]?.querySelector<WebUiDropdownItem>('web-ui-dropdown-item') ?? null
+    expect(parentItem).not.toBeNull()
+    parentItem!.click()
     await waitForFrame()
     await waitForFrame()
 
@@ -1059,7 +1061,7 @@ describe('WebUiContextMenu 组件（浏览器）', () => {
     expect(getMenus()[1]?.textContent).toContain('PDF')
 
     menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }))
-    parentItem?.click()
+    parentItem!.click()
     await waitForFrame()
 
     expect(getMenus()).toHaveLength(2)
@@ -1157,7 +1159,8 @@ describe('WebUiContextMenu 组件（浏览器）', () => {
     await waitForFrame()
     await waitForFrame()
     expect(menu.isOpen).toBe(true)
-    getMenus()[1]?.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    expect(getMenus()[1]).toBeTruthy()
+    getMenus()[1]!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
     await menu.updateComplete
     expect(menu.isOpen).toBe(true)
   })

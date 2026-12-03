@@ -207,7 +207,9 @@ describe('WebUiDialog', () => {
       el.open = true
       await waitForUpdate(el)
 
-      panelOf(el)?.click()
+      const panel = panelOf(el)
+      expect(panel).not.toBeNull()
+      panel!.click()
       await waitForUpdate(el)
 
       expect(el.open).toBe(false)
@@ -220,7 +222,9 @@ describe('WebUiDialog', () => {
       el.open = true
       await waitForUpdate(el)
 
-      panelOf(el)?.click()
+      const panel = panelOf(el)
+      expect(panel).not.toBeNull()
+      panel!.click()
       await waitForUpdate(el)
 
       expect(el.open).toBe(true)
@@ -236,7 +240,9 @@ describe('WebUiDialog', () => {
       el.open = true
       await waitForUpdate(el)
 
-      panelOf(el)?.click()
+      const panel = panelOf(el)
+      expect(panel).not.toBeNull()
+      panel!.click()
       await waitForUpdate(el)
 
       expect(el.noBackdropClose).toBe(true)
@@ -254,7 +260,9 @@ describe('WebUiDialog', () => {
       await waitForUpdate(el)
       const [events] = spyEvents<CustomEvent<{ open: boolean }>>(el, 'open-change')
 
-      panelOf(el)?.click()
+      const panel = panelOf(el)
+      expect(panel).not.toBeNull()
+      panel!.click()
       await waitForUpdate(el)
 
       expect(el.open).toBe(true)

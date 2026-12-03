@@ -284,8 +284,8 @@ describe('WebUiButton 组件（浏览器）', () => {
         waitForUpdate(groupedDanger)
       ])
 
-      const inner = button.shadowRoot!.querySelector('button')!
-      const groupedInner = groupedDanger.shadowRoot!.querySelector('button')!
+      const inner = query<HTMLButtonElement>(button.shadowRoot, 'button')
+      const groupedInner = query<HTMLButtonElement>(groupedDanger.shadowRoot, 'button')
       const readColor = (el: HTMLElement) => normalizedRgb(getComputedStyle(el).color)
       const readBg = (el: HTMLElement) => normalizedRgb(getComputedStyle(el).backgroundColor)
       const surfaceBg = normalizedRgb(resolvedColor(theme, 'var(--wui-color-surface)'))
@@ -429,14 +429,16 @@ describe('WebUiButton 组件（浏览器）', () => {
     expect(innerSubmit?.form).toBeNull()
     expect(innerReset?.form).toBeNull()
 
-    innerSubmit?.click()
+    expect(innerSubmit).not.toBeNull()
+    innerSubmit!.click()
     await flush()
     expect(submitEvents).toHaveLength(1)
     expect(submitEvents[0]?.submitter).toBeNull()
     expect([...new FormData(form).keys()]).toEqual(['name'])
     expect(input.value).toBe('changed')
 
-    innerReset?.click()
+    expect(innerReset).not.toBeNull()
+    innerReset!.click()
     await flush()
     expect(resetEvents).toBe(1)
     expect(input.value).toBe('initial')
@@ -472,10 +474,12 @@ describe('WebUiButton 组件（浏览器）', () => {
     expect(innerSubmit?.disabled).toBe(true)
     expect(innerReset?.disabled).toBe(true)
 
-    innerSubmit?.focus()
+    expect(innerSubmit).not.toBeNull()
+    expect(innerReset).not.toBeNull()
+    innerSubmit!.focus()
     expect(submitButton.shadowRoot?.activeElement).not.toBe(innerSubmit)
-    innerSubmit?.click()
-    innerReset?.click()
+    innerSubmit!.click()
+    innerReset!.click()
     await flush()
 
     expect(submitEvents).toBe(0)
@@ -532,8 +536,10 @@ describe('WebUiButton 组件（浏览器）', () => {
       resetEvents += 1
     })
 
-    innerSubmit?.click()
-    innerReset?.click()
+    expect(innerSubmit).not.toBeNull()
+    expect(innerReset).not.toBeNull()
+    innerSubmit!.click()
+    innerReset!.click()
     await flush()
 
     expect(submitEvents).toBe(0)
@@ -555,7 +561,7 @@ describe('WebUiButton 组件（浏览器）', () => {
     })
     submitButton.addEventListener('click', event => event.preventDefault())
 
-    submitButton.shadowRoot?.querySelector<HTMLButtonElement>('button')?.click()
+    query<HTMLButtonElement>(submitButton.shadowRoot, 'button').click()
     await flush()
 
     expect(submitEvents).toBe(0)
@@ -579,7 +585,7 @@ describe('WebUiButton 组件（浏览器）', () => {
     })
     resetButton.addEventListener('click', event => event.preventDefault())
 
-    resetButton.shadowRoot?.querySelector<HTMLButtonElement>('button')?.click()
+    query<HTMLButtonElement>(resetButton.shadowRoot, 'button').click()
     await flush()
 
     expect(resetEvents).toBe(0)
@@ -603,17 +609,17 @@ describe('WebUiButton 组件（浏览器）', () => {
       submitEvents += 1
     })
 
-    const inner = submitButton.shadowRoot?.querySelector<HTMLButtonElement>('button')
+    const inner = query<HTMLButtonElement>(submitButton.shadowRoot, 'button')
     expect(submitButton.hasAttribute('disabled')).toBe(false)
-    expect(inner?.disabled).toBe(true)
-    inner?.click()
+    expect(inner.disabled).toBe(true)
+    inner.click()
     await flush()
     expect(submitEvents).toBe(0)
 
     fieldset.disabled = false
     await waitForUpdate(submitButton)
-    expect(inner?.disabled).toBe(false)
-    inner?.click()
+    expect(inner.disabled).toBe(false)
+    inner.click()
     await flush()
     expect(submitEvents).toBe(1)
   })

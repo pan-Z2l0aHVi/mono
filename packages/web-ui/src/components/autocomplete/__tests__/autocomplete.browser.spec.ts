@@ -288,7 +288,8 @@ describe('WebUiAutocomplete 组件（浏览器）', () => {
     await parent.updateComplete
     expect(parent.open).toBe(true)
 
-    childPanel[0]?.click()
+    expect(childPanel[0]).toBeTruthy()
+    childPanel[0]!.click()
     await parent.updateComplete
     await autocomplete.updateComplete
 

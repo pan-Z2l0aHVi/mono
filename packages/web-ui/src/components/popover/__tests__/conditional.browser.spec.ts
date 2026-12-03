@@ -201,7 +201,9 @@ describe('WebUiPopover portal 条件渲染边界（浏览器）', () => {
       () => Boolean(getPortalPanel()?.querySelector('.probe-flag')),
       'Expected mid-list insert to migrate live'
     )
-    const panelOrder = [...getPortalPanel()!.querySelectorAll('p')].map(el => el.className)
+    const panel = getPortalPanel()
+    expect(panel).not.toBeNull()
+    const panelOrder = [...panel!.querySelectorAll('p')].map(el => el.className)
     expect(panelOrder).toEqual(['probe-before', 'probe-flag', 'probe-after'])
 
     popover.open = false

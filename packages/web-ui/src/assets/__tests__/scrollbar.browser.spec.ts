@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 import scrollbarCss from '@/assets/scrollbar.css?raw'
 import type { WebUiDialog } from '@/components/dialog'
 import type { WebUiTheme } from '@/components/theme'
-import { pollUntil } from '@/shared/test-utils'
+import { pollUntil, query } from '@/shared/test-utils'
 
 /**
  * 组件内部的滚动容器（dialog 的 `.desc`、`.wui-dialog-content`，drawer 的
@@ -191,7 +191,7 @@ describe('组件内部 scrollbar（浏览器）', () => {
     theme.append(select)
     await select.updateComplete
 
-    select.shadowRoot?.querySelector<HTMLElement>('[role="combobox"]')?.click()
+    query<HTMLElement>(select.shadowRoot, '[role="combobox"]').click()
     const scroll = await waitForPortalScroll(theme, '[role="listbox"]', '.select-scroll')
 
     expect(scroll.scrollHeight).toBeGreaterThan(scroll.clientHeight)
@@ -208,9 +208,9 @@ describe('组件内部 scrollbar（浏览器）', () => {
     theme.append(autocomplete)
     await autocomplete.updateComplete
 
-    const input = autocomplete.shadowRoot?.querySelector('web-ui-input')
-    input?.shadowRoot?.querySelector('input')?.focus()
-    input?.click()
+    const input = query<HTMLElement>(autocomplete.shadowRoot, 'web-ui-input')
+    query<HTMLInputElement>(input.shadowRoot, 'input').focus()
+    input.click()
     const scroll = await waitForPortalScroll(theme, '.autocomplete-overlay', '.autocomplete-scroll')
 
     expect(scroll.scrollHeight).toBeGreaterThan(scroll.clientHeight)

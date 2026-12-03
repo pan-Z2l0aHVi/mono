@@ -1,6 +1,6 @@
 import '..'
 
-import { describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { cleanupElement, contractReflection, queryA11y, waitForUpdate } from '@/shared/test-utils'
 
@@ -25,6 +25,7 @@ function projectedCount(el: WebUiDropdownItem, slotName?: string): number {
   return slot?.assignedNodes().length ?? 0
 }
 
+afterEach(() => document.body.replaceChildren())
 describe('WebUiDropdownItem 组件', () => {
   contractReflection('WebUiDropdownItem 属性反射', () => createItem(), [
     ['disabled', true, 'disabled', ''],

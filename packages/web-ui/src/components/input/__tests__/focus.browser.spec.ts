@@ -47,11 +47,15 @@ describe('Web UI focus 契约（浏览器）', () => {
     await waitForUpdate(input)
     expect(input.hasAttribute('focused')).toBe(false)
 
-    nativeOf(input, 'input')?.focus()
+    const native = nativeOf(input, 'input')
+    expect(native).not.toBeNull()
+    native!.focus()
     await waitForUpdate(input)
     expect(input.hasAttribute('focused')).toBe(true)
 
-    nativeOf(input, 'input')?.blur()
+    const nativeBlur = nativeOf(input, 'input')
+    expect(nativeBlur).not.toBeNull()
+    nativeBlur!.blur()
     await waitForUpdate(input)
     expect(input.hasAttribute('focused')).toBe(false)
     cleanupElement(input)
@@ -77,7 +81,9 @@ describe('Web UI focus 契约（浏览器）', () => {
     theme.append(input)
     await waitForUpdate(input)
 
-    nativeOf(input, 'input')?.focus()
+    const native = nativeOf(input, 'input')
+    expect(native).not.toBeNull()
+    native!.focus()
     await waitForUpdate(input)
 
     expect(input.hasAttribute('focused')).toBe(true)

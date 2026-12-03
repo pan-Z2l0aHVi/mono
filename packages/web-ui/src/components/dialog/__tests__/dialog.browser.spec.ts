@@ -3,7 +3,7 @@ import '..'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 
-import { flush, pollUntil, query, queryA11y } from '@/shared/test-utils'
+import { flush, getDialog, pollUntil, query } from '@/shared/test-utils'
 import { scrollWindowTo, setViewport } from '@/shared/test-utils/viewport'
 
 import type { WebUiDialog } from '..'
@@ -114,18 +114,18 @@ describe('WebUiDialog 组件（浏览器）', () => {
     await component.updateComplete
     await new Promise(resolve => requestAnimationFrame(resolve))
 
-    const dialog = queryA11y<HTMLDialogElement>(component, 'dialog')
+    const dialog = getDialog(component)
     expect(dialog?.open).toBe(true)
 
     component.close()
     await component.updateComplete
     expect(dialog?.open).toBe(true)
 
-    dialog
-      ?.querySelector('.wui-dialog-body')
-      ?.dispatchEvent(new TransitionEvent('transitionend', { propertyName: 'transform', bubbles: true }))
+    query(dialog, '.wui-dialog-body').dispatchEvent(
+      new TransitionEvent('transitionend', { propertyName: 'transform', bubbles: true })
+    )
     await flush()
-    expect(dialog?.open).toBe(false)
+    expect(dialog.open).toBe(false)
   })
 
   it('no-escape-close 存在时 Escape/cancel 不关闭 dialog', async () => {
@@ -135,14 +135,14 @@ describe('WebUiDialog 组件（浏览器）', () => {
     await component.updateComplete
     await new Promise(resolve => requestAnimationFrame(resolve))
 
-    const dialog = queryA11y<HTMLDialogElement>(component, 'dialog')
-    dialog?.focus()
+    const dialog = getDialog(component)
+    dialog.focus()
     await userEvent.keyboard('{Escape}')
     await component.updateComplete
     expect(component.open).toBe(true)
 
     const event = new Event('cancel', { cancelable: true })
-    expect(dialog?.dispatchEvent(event)).toBe(false)
+    expect(dialog.dispatchEvent(event)).toBe(false)
     await component.updateComplete
     expect(component.open).toBe(true)
   })
@@ -160,8 +160,8 @@ describe('WebUiDialog 组件（浏览器）', () => {
     await component.updateComplete
     expect(component.open).toBe(true)
 
-    const dialog = queryA11y<HTMLDialogElement>(component, 'dialog')
-    dialog?.focus()
+    const dialog = getDialog(component)
+    dialog.focus()
     await userEvent.keyboard('{Escape}')
     await component.updateComplete
     expect(component.open).toBe(false)
@@ -174,14 +174,14 @@ describe('WebUiDialog 组件（浏览器）', () => {
     await component.updateComplete
     await new Promise(resolve => requestAnimationFrame(resolve))
 
-    const dialog = queryA11y<HTMLDialogElement>(component, 'dialog')
+    const dialog = getDialog(component)
     expect(dialog?.open).toBe(true)
 
-    dialog?.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    dialog.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
     await component.updateComplete
     expect(component.open).toBe(true)
 
-    dialog?.focus()
+    dialog.focus()
     await userEvent.keyboard('{Escape}')
     await component.updateComplete
     expect(component.open).toBe(false)
@@ -194,13 +194,13 @@ describe('WebUiDialog 组件（浏览器）', () => {
     await component.updateComplete
     await new Promise(resolve => requestAnimationFrame(resolve))
 
-    const dialog = queryA11y<HTMLDialogElement>(component, 'dialog')
+    const dialog = getDialog(component)
     expect(dialog?.open).toBe(true)
 
     const events: CustomEvent<{ open: boolean }>[] = []
     component.addEventListener('open-change', e => events.push(e as CustomEvent<{ open: boolean }>))
 
-    dialog?.focus()
+    dialog.focus()
     await userEvent.keyboard('{Escape}')
     await component.updateComplete
     expect(component.open).toBe(true)
@@ -208,7 +208,7 @@ describe('WebUiDialog 组件（浏览器）', () => {
     expect(events).toHaveLength(1)
     expect(events[0]?.detail).toEqual({ open: false })
 
-    dialog?.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    dialog.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
     await component.updateComplete
     expect(component.open).toBe(true)
     expect(events).toHaveLength(2)
@@ -216,12 +216,12 @@ describe('WebUiDialog 组件（浏览器）', () => {
     // Consumer 回写 open=false 后才执行关闭；直接赋值不 mark，不补发通知事件（总事件数仍为 2）
     component.open = false
     await component.updateComplete
-    dialog
-      ?.querySelector('.wui-dialog-body')
-      ?.dispatchEvent(new TransitionEvent('transitionend', { propertyName: 'transform', bubbles: true }))
+    query(dialog, '.wui-dialog-body').dispatchEvent(
+      new TransitionEvent('transitionend', { propertyName: 'transform', bubbles: true })
+    )
     await flush()
     expect(component.open).toBe(false)
-    expect(dialog?.open).toBe(false)
+    expect(dialog.open).toBe(false)
     expect(events).toHaveLength(2)
   })
 
@@ -232,11 +232,11 @@ describe('WebUiDialog 组件（浏览器）', () => {
     await component.updateComplete
     await new Promise(resolve => requestAnimationFrame(resolve))
 
-    const dialog = queryA11y<HTMLDialogElement>(component, 'dialog')
+    const dialog = getDialog(component)
     const events: CustomEvent<{ open: boolean }>[] = []
     component.addEventListener('open-change', e => events.push(e as CustomEvent<{ open: boolean }>))
 
-    dialog?.dispatchEvent(new Event('close'))
+    dialog.dispatchEvent(new Event('close'))
     await component.updateComplete
 
     expect(component.open).toBe(true)

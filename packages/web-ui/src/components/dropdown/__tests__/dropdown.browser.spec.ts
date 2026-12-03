@@ -165,7 +165,7 @@ describe('WebUiDropdown 组件（浏览器）', () => {
     const menu = createDropdown(TWO_ITEMS)
     await menu.updateComplete
 
-    menu.querySelector<HTMLButtonElement>('button')?.dispatchEvent(clickEvent(1))
+    query<HTMLButtonElement>(menu, 'button').dispatchEvent(clickEvent(1))
     await menu.updateComplete
     await waitForFrame()
     await waitForFrame()
@@ -196,7 +196,7 @@ describe('WebUiDropdown 组件（浏览器）', () => {
     const menu = createDropdown(TWO_ITEMS)
     await menu.updateComplete
 
-    menu.querySelector<HTMLButtonElement>('button')?.dispatchEvent(clickEvent(0))
+    query<HTMLButtonElement>(menu, 'button').dispatchEvent(clickEvent(0))
     await menu.updateComplete
     await waitForFrame()
     await waitForFrame()
@@ -789,7 +789,8 @@ describe('WebUiDropdown 组件（浏览器）', () => {
     const rootItems = openRootItems()
     const otherItem = rootItems[rootItems.length - 1]
     expect(otherItem?.textContent).toContain('Other')
-    rootItems[0]?.click()
+    expect(rootItems[0]).toBeTruthy()
+    rootItems[0]!.click()
     const panels = await waitForMenuPanels(2)
     expect(panels).toHaveLength(2)
     const submenuPanel = panels[1]!
@@ -1044,7 +1045,7 @@ describe('WebUiDropdown 组件（浏览器）', () => {
     const menu = createDropdown(TWO_ITEMS)
     await menu.updateComplete
 
-    menu.querySelector<HTMLButtonElement>('button')?.dispatchEvent(clickEvent(0))
+    query<HTMLButtonElement>(menu, 'button').dispatchEvent(clickEvent(0))
     await menu.updateComplete
     await waitForFrame()
     await waitForFrame()
@@ -1072,12 +1073,12 @@ describe('WebUiDropdown 组件（浏览器）', () => {
       const menu = createDropdown(SUBMENU)
       await menu.updateComplete
 
-      menu.querySelector<HTMLButtonElement>('button')?.dispatchEvent(clickEvent(1))
+      query<HTMLButtonElement>(menu, 'button').dispatchEvent(clickEvent(1))
       await menu.updateComplete
       expect(await waitForMenuPanels(1)).toHaveLength(1)
 
       await waitForFrame()
-      getMenuPanels()[0]?.querySelector<WebUiDropdownItem>('web-ui-dropdown-item')?.click()
+      query<WebUiDropdownItem>(getMenuPanels()[0], 'web-ui-dropdown-item').click()
 
       const opened = await waitForMenuPanels(2)
       expect(opened).toHaveLength(2)
@@ -1099,7 +1100,7 @@ describe('WebUiDropdown 组件（浏览器）', () => {
       menu.style.cssText = 'position:fixed;left:12px;top:120px;'
       await menu.updateComplete
 
-      menu.querySelector<HTMLButtonElement>('button')?.click()
+      query<HTMLButtonElement>(menu, 'button').click()
       const rootPanels = await waitForMenuPanels(1)
       expect(rootPanels).toHaveLength(1)
 
@@ -1171,7 +1172,8 @@ describe('WebUiDropdown 组件（浏览器）', () => {
     expect(firstControl, '首项应有可聚焦的内部控件').toBeTruthy()
     expect(items[0]?.shadowRoot?.activeElement, '重挂载后焦点应回到首个可用 menu item').toBe(firstControl)
 
-    firstControl?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true }))
+    expect(firstControl).toBeTruthy()
+    firstControl!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true }))
     await waitForFrame()
     expect(items[1]?.shadowRoot?.activeElement, 'ArrowDown 应把焦点移到下一项').toBe(focusedControl(items[1]!))
   })
@@ -1185,7 +1187,7 @@ describe('WebUiDropdown 组件（浏览器）', () => {
     await waitForFrame()
     await waitForFrame()
 
-    getMenuPanels()[0]?.querySelector<WebUiDropdownItem>('web-ui-dropdown-item')?.click()
+    query<WebUiDropdownItem>(getMenuPanels()[0], 'web-ui-dropdown-item').click()
     await menu.updateComplete
     // 同帧卸载：submenu 那一帧同样被 `suspend()` 取消，拆卸是同步的，数量在 t0 就已是 0。
     menu.remove()
@@ -1221,7 +1223,8 @@ describe('WebUiDropdown 组件（浏览器）', () => {
 
     const nestedPanel = getPortalPanels('dialog').find(panel => panel.textContent?.includes('Nested panel'))
     expect(nestedPanel).toBeTruthy()
-    nestedPanel?.click()
+    expect(nestedPanel).toBeTruthy()
+    nestedPanel!.click()
     await menu.updateComplete
     await nested!.updateComplete
 
@@ -1239,7 +1242,7 @@ describe('WebUiDropdown 组件（浏览器）', () => {
     const menu = createDropdown(NESTED_SUBMENU)
     await menu.updateComplete
 
-    menu.querySelector<HTMLButtonElement>('button')?.click()
+    query<HTMLButtonElement>(menu, 'button').click()
     await menu.updateComplete
     await waitForFrame()
     await waitForFrame()
@@ -1255,7 +1258,10 @@ describe('WebUiDropdown 组件（浏览器）', () => {
     expect(opened[1]?.textContent).toContain('PDF')
 
     await userEvent.keyboard('{ArrowLeft}')
-    getMenuPanels()[1]?.dispatchEvent(new TransitionEvent('transitionend', { propertyName: 'opacity', bubbles: true }))
+    const closingSubmenu = getMenuPanels()[1]
+    if (closingSubmenu) {
+      closingSubmenu.dispatchEvent(new TransitionEvent('transitionend', { propertyName: 'opacity', bubbles: true }))
+    }
 
     expect(await waitForMenuPanels(1)).toHaveLength(1)
     expect(parentItem.shadowRoot?.activeElement, 'ArrowLeft 后焦点应回到 Export').toBe(parentControl)
@@ -1285,12 +1291,18 @@ describe('WebUiDropdown 组件（浏览器）', () => {
     expect(deepest[2]?.textContent).toContain('PDF')
 
     await userEvent.keyboard('{ArrowLeft}')
-    getMenuPanels()[2]?.dispatchEvent(new TransitionEvent('transitionend', { propertyName: 'opacity', bubbles: true }))
+    const closingDeepSubmenu = getMenuPanels()[2]
+    if (closingDeepSubmenu) {
+      closingDeepSubmenu.dispatchEvent(new TransitionEvent('transitionend', { propertyName: 'opacity', bubbles: true }))
+    }
     expect(await waitForMenuPanels(2)).toHaveLength(2)
     expect(nestedItem.shadowRoot?.activeElement, '深层 ArrowLeft 后焦点应回到 File type').toBe(nestedControl)
 
     await userEvent.keyboard('{ArrowLeft}')
-    getMenuPanels()[1]?.dispatchEvent(new TransitionEvent('transitionend', { propertyName: 'opacity', bubbles: true }))
+    const closingMidSubmenu = getMenuPanels()[1]
+    if (closingMidSubmenu) {
+      closingMidSubmenu.dispatchEvent(new TransitionEvent('transitionend', { propertyName: 'opacity', bubbles: true }))
+    }
     expect(await waitForMenuPanels(1)).toHaveLength(1)
     expect(parentItem.shadowRoot?.activeElement).toBe(parentControl)
   })
@@ -1299,7 +1311,7 @@ describe('WebUiDropdown 组件（浏览器）', () => {
     const menu = createDropdown(SUBMENU)
     await menu.updateComplete
 
-    menu.querySelector<HTMLButtonElement>('button')?.click()
+    query<HTMLButtonElement>(menu, 'button').click()
     await menu.updateComplete
     await waitForFrame()
     await waitForFrame()
@@ -1318,7 +1330,9 @@ describe('WebUiDropdown 组件（浏览器）', () => {
 
     parentControl.focus()
     parentControl.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, composed: true }))
-    submenu?.dispatchEvent(new TransitionEvent('transitionend', { propertyName: 'opacity', bubbles: true }))
+    if (submenu) {
+      submenu.dispatchEvent(new TransitionEvent('transitionend', { propertyName: 'opacity', bubbles: true }))
+    }
 
     // 退场中的 submenu panel 在整个退出过渡里**都在 DOM 上**，所以「数量变成 2」在 t0 就成立，
     // 等它是空转。真正要等的是下面那条断言的主角：panel 不再被 `hidden`。
@@ -1371,7 +1385,8 @@ describe('WebUiDropdown 组件（浏览器）', () => {
     expect(getMenuPanels()[1]).toBe(submenuPanel)
     expect(menu.open).toBe(true)
 
-    submenuPanel?.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    expect(submenuPanel).toBeTruthy()
+    submenuPanel!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
     await menu.updateComplete
     expect(menu.open).toBe(true)
   })
@@ -1407,7 +1422,8 @@ describe('WebUiDropdown 组件（浏览器）', () => {
     expect(getMenuPanels()[0]).toBe(rootPanel)
     expect(menu.open).toBe(true)
 
-    rootPanel?.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    expect(rootPanel).toBeTruthy()
+    rootPanel!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
     await menu.updateComplete
     expect(menu.open).toBe(true)
   })
@@ -1464,7 +1480,8 @@ describe('WebUiDropdown 组件（浏览器）', () => {
     expect(getMenuPanels()[1]).toBe(submenuPanel)
     expect(menu.open).toBe(true)
 
-    submenuPanel?.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    expect(submenuPanel).toBeTruthy()
+    submenuPanel!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
     await menu.updateComplete
     expect(menu.open).toBe(true)
   })

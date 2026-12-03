@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import selectionCSS from '../selection.css?inline'
 
@@ -22,6 +22,8 @@ function mountWith(styles: string) {
  * Chromium 的 CSSOM 会丢弃这条声明，computed 恒为空串，因此对源码成对性做断言，
  * 运行期效果留给 iOS/WKWebView 真机。
  */
+
+afterEach(() => document.body.replaceChildren())
 describe('classes/selection.css', () => {
   it('禁选容器内的可选文本恢复选择', () => {
     const removeStyle = mountWith(selectionCSS)

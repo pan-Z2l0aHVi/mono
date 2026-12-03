@@ -7,7 +7,7 @@ import '@/components/tooltip'
 import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { getMenuPanels, queryA11y, spyEvents, waitForUpdate } from '@/shared/test-utils'
+import { getMenuPanels, query, queryA11y, spyEvents, waitForUpdate } from '@/shared/test-utils'
 
 /**
  * `open-change` 的共享契约矩阵。
@@ -60,7 +60,7 @@ const COVERS: ReadonlyArray<TriggerOpenChangeSpec> = [
     declarativeClose: el => (el.open = false),
     imperativeOpen: el => fromAny<Showable, unknown>(el).show(),
     imperativeClose: el => fromAny<Showable, unknown>(el).hide(),
-    userOpen: el => el.querySelector<HTMLElement>('[slot="trigger"]')?.click(),
+    userOpen: el => query<HTMLElement>(el, '[slot="trigger"]').click(),
     userClose: () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })),
     openedConsequence: el => {
       const panel = queryA11y(el, '[role="dialog"]')
@@ -97,7 +97,7 @@ const COVERS: ReadonlyArray<TriggerOpenChangeSpec> = [
     declarativeClose: el => (el.open = false),
     imperativeOpen: el => fromAny<Showable, unknown>(el).show(),
     imperativeClose: el => fromAny<Showable, unknown>(el).hide(),
-    userOpen: el => el.querySelector<HTMLElement>('[slot="trigger"]')?.click(),
+    userOpen: el => query<HTMLElement>(el, '[slot="trigger"]').click(),
     userClose: el => el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
     openedConsequence: () => getMenuPanels().length > 0
   }

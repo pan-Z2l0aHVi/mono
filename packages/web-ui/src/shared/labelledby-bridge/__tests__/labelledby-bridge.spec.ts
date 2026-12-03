@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
+import { flush } from '@/shared/test-utils'
+
 import { defineLabelledbyBridge } from '../index'
 
 describe('defineLabelledbyBridge', () => {
@@ -208,7 +210,7 @@ describe('defineLabelledbyBridge', () => {
 
     bridge.disconnect()
     label.textContent = '断开后变更'
-    await new Promise(resolve => setTimeout(resolve, 20))
+    await flush()
     expect(onChange).toHaveBeenCalledTimes(1)
   })
 })
