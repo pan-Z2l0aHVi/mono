@@ -6,7 +6,8 @@ import {
   DOC_CONTENT_CLASS,
   isNavActive,
   NAV_ITEM_CLASS,
-  NAV_SECTION_TITLE_CLASS
+  NAV_SECTION_TITLE_CLASS,
+  scrollActiveSidebarLink
 } from '@greypan/doc-demo-kit'
 import type { WebUiEvent, WebUiLayout, WebUiSelect } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui'
@@ -26,7 +27,7 @@ import {
   useOverlayScrollbars,
   type OverlayScrollbarsComponentRef
 } from 'overlayscrollbars-vue'
-import { computed, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import Search from '@/components/search/index.vue'
@@ -132,13 +133,30 @@ watch(bootDegraded, degraded => {
   bootDegraded.value = false
 })
 
+let pendingSidebarScrollRaf = 0
+
+function scheduleSidebarScroll(block: 'center' | 'nearest') {
+  cancelAnimationFrame(pendingSidebarScrollRaf)
+  pendingSidebarScrollRaf = requestAnimationFrame(() => {
+    scrollActiveSidebarLink(navSidebar.value, { block })
+  })
+}
+
+watch(
+  () => route.path,
+  () => {
+    scheduleSidebarScroll('nearest')
+  }
+)
+
 onMounted(async () => {
   initPageScrollbars(document.body)
   await router.isReady()
-  requestAnimationFrame(() => {
-    const link = navSidebar.value?.getElement()?.querySelector('[data-active="true"]')
-    link?.scrollIntoView({ block: 'center' })
-  })
+  scheduleSidebarScroll('center')
+})
+
+onUnmounted(() => {
+  cancelAnimationFrame(pendingSidebarScrollRaf)
 })
 </script>
 

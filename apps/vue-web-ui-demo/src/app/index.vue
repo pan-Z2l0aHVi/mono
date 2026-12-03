@@ -5,10 +5,13 @@ import {
   createShellState,
   DOC_CONTENT_CLASS,
   findComponentRoute,
+  findComponentSubdoc,
+  isComponentGroupActive,
   isNavActive,
   NAV_ITEM_CLASS,
   NAV_SECTIONS,
-  NAV_SECTION_TITLE_CLASS
+  NAV_SECTION_TITLE_CLASS,
+  scrollActiveSidebarLink
 } from '@greypan/doc-demo-kit'
 import type { WebUiEvent, WebUiLayout, WebUiSelect } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui'
@@ -28,7 +31,7 @@ import {
   useOverlayScrollbars,
   type OverlayScrollbarsComponentRef
 } from 'overlayscrollbars-vue'
-import { computed, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import Search from '@/components/search/index.vue'
@@ -37,6 +40,7 @@ import { useMobile } from '@/state/mobile'
 import { provideOpenSearch } from '@/state/search'
 
 import RouteProgressBar from './route-progress-bar.vue'
+import SidebarComponentItem from './sidebar-component-item.vue'
 import SidebarNavLink from './sidebar-nav-link.vue'
 
 const ZH_LABEL = '简体中文'
@@ -115,7 +119,11 @@ useHead({
     if (route.meta.title) return route.meta.title
     const slug =
       'component' in route.params && typeof route.params.component === 'string' ? route.params.component : undefined
-    if (slug) {
+    const subdoc = 'subdoc' in route.params && typeof route.params.subdoc === 'string' ? route.params.subdoc : undefined
+    if (slug && subdoc) {
+      const entry = findComponentSubdoc(slug, subdoc)
+      if (entry) return entry.title
+    } else if (slug) {
       const entry = findComponentRoute(slug)
       if (entry) return entry.title
     }
@@ -123,6 +131,25 @@ useHead({
   }
 })
 const navSidebar = ref<OverlayScrollbarsComponentRef>()
+
+const expandedGroups = ref<Record<string, boolean>>({})
+
+function ensureActiveGroupExpanded(pathname: string) {
+  for (const section of NAV_SECTIONS) {
+    for (const item of section.items) {
+      if (isComponentGroupActive(pathname, item.path)) {
+        if (!expandedGroups.value[item.path]) {
+          expandedGroups.value = { ...expandedGroups.value, [item.path]: true }
+        }
+        return
+      }
+    }
+  }
+}
+
+function toggleGroup(path: string, open: boolean) {
+  expandedGroups.value = { ...expandedGroups.value, [path]: open }
+}
 
 // 整页 scrollbar 接管的是 document 的滚动元素，不是某个 DOM 容器，所以没有可渲染的宿主元素，
 // 只能直接初始化 body。
@@ -135,13 +162,33 @@ watch(bootDegraded, degraded => {
   bootDegraded.value = false
 })
 
+let pendingSidebarScrollRaf = 0
+
+function scheduleSidebarScroll(block: 'center' | 'nearest') {
+  cancelAnimationFrame(pendingSidebarScrollRaf)
+  pendingSidebarScrollRaf = requestAnimationFrame(() => {
+    scrollActiveSidebarLink(navSidebar.value, { block })
+  })
+}
+
+watch(
+  () => route.path,
+  path => {
+    ensureActiveGroupExpanded(path)
+    scheduleSidebarScroll('nearest')
+  }
+)
+
+ensureActiveGroupExpanded(route.path)
+
 onMounted(async () => {
   initPageScrollbars(document.body)
   await router.isReady()
-  requestAnimationFrame(() => {
-    const link = navSidebar.value?.getElement()?.querySelector('[data-active="true"]')
-    link?.scrollIntoView({ block: 'center' })
-  })
+  scheduleSidebarScroll('center')
+})
+
+onUnmounted(() => {
+  cancelAnimationFrame(pendingSidebarScrollRaf)
 })
 </script>
 
@@ -305,14 +352,15 @@ onMounted(async () => {
                 <template v-else-if="section.id === 'display'">展示</template>
                 <template v-else>反馈</template>
               </h2>
-              <SidebarNavLink
+              <SidebarComponentItem
                 v-for="item in section.items"
                 :key="item.path"
-                :to="item.path"
-                :label="item.label"
-                :active="isNavActive(route.path, item.path)"
+                :item="item"
+                :pathname="route.path"
                 :collapsed="navCollapsed"
+                :expanded="Boolean(expandedGroups[item.path])"
                 :item-class="NAV_ITEM_CLASS"
+                @toggle="toggleGroup"
                 @navigate="closeSidebar"
               />
             </div>

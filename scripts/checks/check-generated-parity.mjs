@@ -123,31 +123,57 @@ test('中英文档集合对齐（CHANGELOG 只存在于英文）', () => {
   assert.deepEqual(only(zhNames, enNames), [], `英文缺译文：${only(zhNames, enNames).join(', ')}`)
 })
 
-// 规则一：两端组件页均收敛为单一动态路由（$component.tsx / [component].vue）与目录索引重定向（index.tsx / index.vue），
-// 由 @greypan/doc-demo-kit 的 NAV_SECTIONS / findComponentRoute 作为唯一真相源驱动。
-test('React 与 Vue 组件页均收敛为单一动态路由', () => {
+// 规则一：两端组件页均收敛为嵌套动态路由（$component/{index.tsx,$subdoc.tsx} / [component]/{index.vue,[subdoc].vue}）
+// 与目录索引重定向（index.tsx / index.vue），不建同级 layout；由 @greypan/doc-demo-kit 的 NAV_SECTIONS /
+// findComponentRoute / findComponentSubdoc 作为唯一真相源驱动。
+test('React 与 Vue 组件页均收敛为无同级 layout 的嵌套动态路由', () => {
   assert.deepEqual(
     filesIn(reactRoutes),
-    ['$component.tsx', 'index.tsx'],
-    'React 组件路由目录只能包含 $component.tsx 与 index.tsx'
+    ['$component', 'index.tsx'],
+    'React 组件路由目录只能包含 $component 目录与 index.tsx（不得有同级 $component.tsx layout）'
+  )
+  assert.deepEqual(
+    filesIn(path.join(reactRoutes, '$component')),
+    ['$subdoc.tsx', 'index.tsx'],
+    'React $component 子目录只能包含 $subdoc.tsx 与 index.tsx'
   )
   assert.deepEqual(
     filesIn(vuePages),
-    ['[component].vue', 'index.vue'],
-    'Vue 组件页面目录只能包含 [component].vue 与 index.vue'
+    ['[component]', 'index.vue'],
+    'Vue 组件页面目录只能包含 [component] 目录与 index.vue（不得有同级 [component].vue layout）'
+  )
+  assert.deepEqual(
+    filesIn(path.join(vuePages, '[component]')),
+    ['[subdoc].vue', 'index.vue'],
+    'Vue [component] 子目录只能包含 [subdoc].vue 与 index.vue'
   )
   assert.match(
-    read(reactRoutes, '$component.tsx'),
+    read(path.join(reactRoutes, '$component'), 'index.tsx'),
     /\bfindComponentRoute\b/,
-    'React 动态路由必须调用 findComponentRoute'
+    'React 父组件动态路由必须调用 findComponentRoute'
   )
-  assert.match(read(vuePages, '[component].vue'), /\bfindComponentRoute\b/, 'Vue 动态页面必须调用 findComponentRoute')
+  assert.match(
+    read(path.join(reactRoutes, '$component'), '$subdoc.tsx'),
+    /\bfindComponentSubdoc\b/,
+    'React 子组件动态路由必须调用 findComponentSubdoc'
+  )
+  assert.match(
+    read(path.join(vuePages, '[component]'), 'index.vue'),
+    /\bfindComponentRoute\b/,
+    'Vue 父组件动态页面必须调用 findComponentRoute'
+  )
+  assert.match(
+    read(path.join(vuePages, '[component]'), '[subdoc].vue'),
+    /\bfindComponentSubdoc\b/,
+    'Vue 子组件动态页面必须调用 findComponentSubdoc'
+  )
 })
 
-test('NAV_SECTIONS 声明的组件 slug 唯一且所有 docs 均有对应生成文档', () => {
+test('NAV_SECTIONS 声明的组件 slug 唯一且所有 docs 与 subdoc 归属均有效', () => {
   const navSource = fs.readFileSync(path.join(root, 'packages', 'doc-demo-kit', 'src', 'nav.ts'), 'utf8')
   const entryPattern = /\{\s*path:\s*'\/components\/([a-z0-9-]+)'[^}]*?(?:docs:\s*\[([^\]]+)\])?\s*\}/gu
   const seenSlugs = new Set()
+  const docsBySlug = new Map()
   const availableDocs = new Set(
     metaFilesIn(reactGenerated)
       .filter(name => !name.endsWith('.CN.meta.js'))
@@ -161,11 +187,36 @@ test('NAV_SECTIONS 声明的组件 slug 唯一且所有 docs 均有对应生成�
     seenSlugs.add(slug)
     const docs = match[2] ? [...match[2].matchAll(/'([a-z0-9-]+)'/gu)].map(m => m[1]) : [slug]
     assert.ok(docs.length > 0, `NAV_SECTIONS 条目 ${slug} 的 docs 不能为空`)
+    docsBySlug.set(slug, docs)
     for (const doc of docs) {
       assert.ok(availableDocs.has(doc), `NAV_SECTIONS 条目 ${slug} 引用的文档 ${doc} 不存在于生成语料中`)
     }
   }
   assert.ok(count > 0, '未从 nav.ts 解析到任何组件条目：契约校验空转')
+
+  const subdocBlock = navSource.match(/COMPONENT_SUBDOC_CATALOG[^=]*=\s*Object\.freeze\(\[([\s\S]*?)\]\)/u)?.[1] ?? ''
+  const subdocPattern = /slug:\s*'([a-z0-9-]+)'[^}]*?canonicalParent:\s*'([a-z0-9-]+)'/gu
+  const catalogSubdocs = new Set()
+  for (const match of subdocBlock.matchAll(subdocPattern)) {
+    const [, subSlug, canonicalParent] = match
+    catalogSubdocs.add(subSlug)
+    const parentDocs = docsBySlug.get(canonicalParent)
+    assert.ok(parentDocs, `COMPONENT_SUBDOC_CATALOG 中 ${subSlug} 的 canonicalParent ${canonicalParent} 不存在`)
+    assert.ok(
+      parentDocs.includes(subSlug),
+      `COMPONENT_SUBDOC_CATALOG 中 ${subSlug} 未登记在父组件 ${canonicalParent} 的 docs 中`
+    )
+  }
+  for (const [slug, docs] of docsBySlug) {
+    for (const doc of docs) {
+      if (doc !== slug) {
+        assert.ok(
+          catalogSubdocs.has(doc),
+          `NAV_SECTIONS 条目 ${slug} 的子文档 ${doc} 缺少 COMPONENT_SUBDOC_CATALOG 元数据`
+        )
+      }
+    }
+  }
 })
 
 // 用例数按目录推导自检：判据结构与这两个常量漂移时，计数口径先红，而不是静默少判。

@@ -11,7 +11,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { query } from '@/__tests__/test-utils'
 import AppShell from '@/app/index.vue'
-import ComponentPage from '@/pages/components/[component].vue'
+import ComponentPage from '@/pages/components/[component]/index.vue'
 import Home from '@/pages/home/index.vue'
 
 import { loadMeta } from '../examples'
@@ -22,7 +22,7 @@ async function mountShell(path: string) {
     history: createMemoryHistory(),
     routes: [
       { path: '/home', component: Home },
-      { path: '/components/:component', name: '/components/[component]', component: ComponentPage },
+      { path: '/components/:component', name: '/components/[component]/', component: ComponentPage },
       { path: '/:pathMatch(.*)*', component: Home }
     ]
   })

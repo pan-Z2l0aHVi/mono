@@ -19,7 +19,7 @@ export default function Demo() {
   const [view, setView] = useState('day')
 
   return (
-    <web-ui-segmented value={view} onInput={event => setView(event.currentTarget.value)}>
+    <web-ui-segmented value={view} aria-label="时间粒度" onInput={event => setView(event.currentTarget.value)}>
       <web-ui-segmented-trigger value="day">日</web-ui-segmented-trigger>
       <web-ui-segmented-trigger value="week">周</web-ui-segmented-trigger>
       <web-ui-segmented-trigger value="month">月</web-ui-segmented-trigger>
@@ -30,7 +30,7 @@ export default function Demo() {
 
 ```vue
 <template>
-  <web-ui-segmented :value="view" @input="view = $event.currentTarget.value">
+  <web-ui-segmented :value="view" aria-label="时间粒度" @input="view = $event.currentTarget.value">
     <web-ui-segmented-trigger value="day">日</web-ui-segmented-trigger>
     <web-ui-segmented-trigger value="week">周</web-ui-segmented-trigger>
     <web-ui-segmented-trigger value="month">月</web-ui-segmented-trigger>
@@ -55,7 +55,7 @@ export default function Demo() {
   const [view, setView] = useState('list')
 
   return (
-    <web-ui-segmented value={view} onInput={event => setView(event.currentTarget.value)}>
+    <web-ui-segmented value={view} aria-label="时间粒度" onInput={event => setView(event.currentTarget.value)}>
       <web-ui-segmented-trigger value="list">列表</web-ui-segmented-trigger>
       <web-ui-segmented-trigger value="grid" disabled>
         网格
@@ -67,7 +67,7 @@ export default function Demo() {
 
 ```vue
 <template>
-  <web-ui-segmented :value="view" @input="view = $event.currentTarget.value">
+  <web-ui-segmented :value="view" aria-label="时间粒度" @input="view = $event.currentTarget.value">
     <web-ui-segmented-trigger value="list">列表</web-ui-segmented-trigger>
     <web-ui-segmented-trigger value="grid" disabled>网格</web-ui-segmented-trigger>
   </web-ui-segmented>

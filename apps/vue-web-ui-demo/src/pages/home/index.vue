@@ -7,6 +7,7 @@
 </route>
 
 <script setup lang="ts">
+import { NAV_SECTIONS, type NavSectionId } from '@greypan/doc-demo-kit'
 import {
   lucideAccessibility,
   lucideBoxes,
@@ -18,6 +19,7 @@ import {
   lucideSparkles,
   tablerBrandTypescript
 } from '@greypan/web-ui/icons'
+import { computed, ref } from 'vue'
 
 import Codeblock from '@/components/codeblock/index.vue'
 import QuickLinkCard from '@/components/quick-link-card/index.vue'
@@ -37,63 +39,90 @@ const INSTALL_COMMANDS = [
   }
 }))
 
-interface QuickLink {
-  path: string
-  label: string
-  desc: () => string
-}
+// 精选模式展示 16 张卡（每组 2 或 4 张），在 sm:grid-cols-2 与 lg:grid-cols-4 下不留孤行。
+const FEATURED_COMPONENT_PATHS = new Set([
+  '/components/button',
+  '/components/icon',
+  '/components/layout',
+  '/components/theme',
+  '/components/input',
+  '/components/select',
+  '/components/switch',
+  '/components/segmented',
+  '/components/collapse',
+  '/components/editable-text',
+  '/components/avatar',
+  '/components/badge',
+  '/components/dialog',
+  '/components/drawer',
+  '/components/tooltip',
+  '/components/toast'
+])
 
-interface QuickLinkGroup {
-  id: string
-  title: () => string
-  description: () => string
-  links: QuickLink[]
-}
+const showAll = ref(false)
 
 // 标题与描述延迟到渲染期求值：wuchale 的译文随当前语种变化，模块初始化的常量不会跟着更新。
-const quickLinkGroups: QuickLinkGroup[] = [
-  {
-    id: 'core',
-    title: () => '基础控件',
-    description: () => '点击、输入、选择、切换',
-    links: [
-      { path: '/components/button', label: 'Button', desc: () => '变体、尺寸、图标、加载状态' },
-      { path: '/components/input', label: 'Input', desc: () => '输入、清除、前后缀' },
-      { path: '/components/switch', label: 'Switch', desc: () => '开关状态、拖拽切换' },
-      { path: '/components/segmented', label: 'Segmented', desc: () => '分段选择、拖拽切换' }
-    ]
-  },
-  {
-    id: 'overlay',
-    title: () => '交互与浮层',
-    description: () => '对话框、抽屉、浮层',
-    links: [
-      { path: '/components/dialog', label: 'Dialog', desc: () => '弹窗、确认、信息展示' },
-      { path: '/components/drawer', label: 'Drawer', desc: () => '侧滑面板、拖拽关闭' },
-      { path: '/components/select', label: 'Select', desc: () => '下拉选择、键盘导航' },
-      { path: '/components/tooltip', label: 'Tooltip', desc: () => '悬停提示、焦点说明' }
-    ]
-  },
-  {
-    id: 'imperative',
-    title: () => '命令式',
-    description: () => '函数调用触发',
-    links: [
-      { path: '/components/toast', label: 'Toast', desc: () => '轻量、响应式的全局通知' },
-      { path: '/components/image-preview', label: 'ImagePreview', desc: () => '多图预览、滑动切换、手势缩放' },
-      { path: '/components/spinner', label: 'Spinner', desc: () => '加载中的等待提示' }
-    ]
-  },
-  {
-    id: 'foundation',
-    title: () => '应用基础',
-    description: () => '页面骨架、外观偏好',
-    links: [
-      { path: '/components/layout', label: 'Layout', desc: () => '响应式布局' },
-      { path: '/components/theme', label: 'Theme', desc: () => '深浅外观、动效偏好' }
-    ]
-  }
-]
+const sectionMeta: Record<NavSectionId, { title: () => string; description: () => string }> = {
+  general: { title: () => '通用', description: () => '基础交互与图标' },
+  layout: { title: () => '布局', description: () => '页面骨架与主题' },
+  form: { title: () => '表单', description: () => '输入、选择与开关' },
+  display: { title: () => '展示', description: () => '信息呈现与排版' },
+  feedback: { title: () => '反馈', description: () => '浮层、菜单与状态' }
+}
+
+const componentDescriptions: Record<string, () => string> = {
+  '/components/button': () => '变体、尺寸、图标、加载状态',
+  '/components/icon': () => '图标集与尺寸着色的统一载体',
+  '/components/layout': () => '响应式布局',
+  '/components/back-top': () => '回到页面或容器顶部',
+  '/components/theme': () => '深浅外观、动效偏好',
+  '/components/input': () => '输入、清除、前后缀',
+  '/components/textarea': () => '多行文本输入与自适应高度',
+  '/components/input-number': () => '步进按钮与数值范围控制',
+  '/components/select': () => '下拉选择、键盘导航',
+  '/components/autocomplete': () => '输入联想与候选过滤',
+  '/components/switch': () => '开关状态、拖拽切换',
+  '/components/slider': () => '连续或步进数值滑动调节',
+  '/components/radio': () => '互斥单选与分组联动',
+  '/components/checkbox': () => '多项勾选与全选状态',
+  '/components/segmented': () => '分段选择、拖拽切换',
+  '/components/collapse': () => '手风琴与可折叠内容面板',
+  '/components/editable-text': () => '点击即改的行内编辑文本',
+  '/components/empty': () => '无数据时的占位与引导',
+  '/components/grouped-text': () => '按字符类别分组排版展示',
+  '/components/middle-ellipsis': () => '保留首尾的中间文本省略',
+  '/components/svg-draw-lines': () => '路径描边动画效果',
+  '/components/avatar': () => '图片、首字母与回退头像',
+  '/components/badge': () => '角标数字、状态点与计数',
+  '/components/dialog': () => '弹窗、确认、信息展示',
+  '/components/drawer': () => '侧滑面板、拖拽关闭',
+  '/components/tooltip': () => '悬停提示、焦点说明',
+  '/components/popover': () => '点击或悬停触发的富内容浮层',
+  '/components/dropdown': () => '触发式下拉操作菜单',
+  '/components/context-menu': () => '右键触发的上下文菜单',
+  '/components/toast': () => '轻量、响应式的全局通知',
+  '/components/image-preview': () => '多图预览、滑动切换、手势缩放',
+  '/components/shake': () => '校验失败或提示时的抖动反馈',
+  '/components/spinner': () => '加载中的等待提示',
+  '/components/progress': () => '线性任务完成度指示'
+}
+
+const quickLinkGroups = computed(() =>
+  NAV_SECTIONS.map(section => {
+    const meta = sectionMeta[section.id]
+    const items = showAll.value ? section.items : section.items.filter(item => FEATURED_COMPONENT_PATHS.has(item.path))
+    return {
+      id: section.id,
+      title: meta.title,
+      description: meta.description,
+      links: items.map(item => ({
+        path: item.path,
+        label: item.label,
+        desc: componentDescriptions[item.path] ?? (() => item.zhName)
+      }))
+    }
+  })
+)
 
 // 能力项同样延迟到渲染期取文案，切语种时随页面重新求值。
 const features = [
@@ -145,14 +174,17 @@ const logoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
     </div>
 
     <div class="w-full text-left">
-      <div
-        class="flex items-center justify-center gap-2 mb-10 text-[16px] font-semibold uppercase tracking-wider text-(--wui-color-text-secondary)"
-      >
-        <web-ui-icon :icon="lucideLayoutGrid"></web-ui-icon>
-        快速预览
+      <div class="flex flex-col items-center gap-1.5 mb-10">
+        <div
+          class="flex items-center justify-center gap-2 text-[16px] font-semibold uppercase tracking-wider text-(--wui-color-text-secondary)"
+        >
+          <web-ui-icon :icon="lucideLayoutGrid"></web-ui-icon>
+          <span>快速预览</span>
+        </div>
+        <span class="text-xs text-(--wui-color-text-tertiary)">{{ showAll ? '全部组件' : '精选组件' }}</span>
       </div>
 
-      <div data-testid="home-quick-links-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-8">
+      <div data-testid="home-quick-links-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         <template v-for="group in quickLinkGroups" :key="group.id">
           <div class="col-span-full flex flex-col items-start gap-y-2 pt-4 first:pt-0">
             <h2 class="text-[20px] font-semibold text-(--wui-color-text)">{{ group.title() }}</h2>
@@ -167,6 +199,12 @@ const logoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
             :desc="link.desc()"
           />
         </template>
+      </div>
+
+      <div class="mt-10 flex justify-center">
+        <web-ui-button variant="secondary" @click="showAll = !showAll">
+          {{ showAll ? '收起' : '查看全部 34 个组件' }}
+        </web-ui-button>
       </div>
     </div>
   </div>

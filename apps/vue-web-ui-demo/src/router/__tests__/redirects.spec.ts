@@ -1,9 +1,13 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
+import { QueryClient } from '@tanstack/vue-query'
 import { describe, expect, it } from 'vite-plus/test'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { routes } from 'vue-router/auto-routes'
+
+import { installRouteGuards } from '../guards'
+import { routeProgress } from '../progress'
 
 describe('file-based 路由非叶子目录契约与重定向', () => {
   it('src/pages 下除 [...all] 外的每个路由目录都提供 index.vue，避免访问非叶子路径落入 404', () => {
@@ -30,12 +34,21 @@ describe('file-based 路由非叶子目录契约与重定向', () => {
   it.each([
     ['/', '/home'],
     ['/components', '/components/button'],
-    ['/components/', '/components/button']
-  ])('访问非叶子路径 %s 自动重定向到 %s', async (from, expected) => {
+    ['/components/', '/components/button'],
+    ['/components/button-group', '/components/button/button-group'],
+    ['/components/checkbox-group', '/components/checkbox/checkbox-group'],
+    ['/components/radio-group', '/components/radio/radio-group'],
+    ['/components/segmented-trigger', '/components/segmented/segmented-trigger'],
+    ['/components/option', '/components/select/option'],
+    ['/components/dropdown-item', '/components/dropdown/dropdown-item'],
+    ['/components/dropdown-divider', '/components/dropdown/dropdown-divider'],
+    ['/components/dropdown-header', '/components/dropdown/dropdown-header']
+  ])('访问非叶子或旧子组件路径 %s 自动重定向到 %s', async (from, expected) => {
     const router = createRouter({
       history: createMemoryHistory(),
       routes
     })
+    installRouteGuards(router, new QueryClient({ defaultOptions: { queries: { retry: false } } }), routeProgress)
 
     await router.push(from)
     await router.isReady()

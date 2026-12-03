@@ -39,6 +39,13 @@ describe('导航搜索', () => {
     expect(searchNavigation('Changelog').map(item => item.path)).toContain('/changelog')
     expect(SHELL_NAV_PAGES.map(item => item.path)).toEqual(['/home', '/getting-started', '/changelog'])
   })
+
+  it('仅收录 8 个唯一子组件规范路径，搜索 Option 不重复且包含另一父组件关键词', () => {
+    const optionResults = searchNavigation('Option').filter(item => item.zh === 'Option')
+    expect(optionResults.map(item => item.path)).toEqual(['/components/select/option'])
+    expect(searchNavigation('Autocomplete').map(item => item.path)).toContain('/components/select/option')
+    expect(searchNavigation('ContextMenu').map(item => item.path)).toContain('/components/dropdown/dropdown-item')
+  })
 })
 
 describe('SearchController', () => {

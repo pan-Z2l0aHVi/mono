@@ -1,5 +1,5 @@
 import { createExpandingFieldController } from './expanding-field'
-import { NAV_SECTIONS, type NavSection } from './nav'
+import { COMPONENT_SUBDOC_CATALOG, NAV_SECTIONS, type NavSection } from './nav'
 
 export interface SearchItem {
   path: string
@@ -31,7 +31,15 @@ export function createNavSearchItems<Id extends string>(sections: readonly NavSe
   )
 }
 
-const componentItems: SearchItem[] = createNavSearchItems(NAV_SECTIONS)
+const componentItems: SearchItem[] = [
+  ...createNavSearchItems(NAV_SECTIONS),
+  ...COMPONENT_SUBDOC_CATALOG.map(sub => ({
+    path: `/components/${sub.canonicalParent}/${sub.slug}`,
+    zh: sub.title,
+    en: sub.title,
+    keywords: sub.extraKeywords ? `${sub.zhName} ${sub.extraKeywords}` : sub.zhName
+  }))
+]
 
 /** 搜索导航项目；空查询不产生结果。pages 缺省用壳页 + 组件导航的全集。 */
 export function searchNavigation<Id extends string = never>(

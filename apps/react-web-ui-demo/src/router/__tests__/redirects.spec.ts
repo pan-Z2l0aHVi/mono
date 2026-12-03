@@ -2,9 +2,12 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { QueryClient } from '@tanstack/react-query'
-import { createMemoryHistory, createRouter } from '@tanstack/react-router'
-import { describe, expect, it } from 'vite-plus/test'
+import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router'
+import { cleanup, render, screen } from '@testing-library/react'
+import { createElement } from 'react'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 
+import { LocaleProvider } from '@/i18n/locale'
 import { routeTree } from '@/routeTree.gen.ts'
 
 describe('file-based 路由非叶子目录契约与重定向', () => {
@@ -32,8 +35,16 @@ describe('file-based 路由非叶子目录契约与重定向', () => {
   it.each([
     ['/', '/home'],
     ['/components', '/components/button'],
-    ['/components/', '/components/button']
-  ])('访问非叶子路径 %s 自动重定向到 %s', async (from, expected) => {
+    ['/components/', '/components/button'],
+    ['/components/button-group', '/components/button/button-group'],
+    ['/components/checkbox-group', '/components/checkbox/checkbox-group'],
+    ['/components/radio-group', '/components/radio/radio-group'],
+    ['/components/segmented-trigger', '/components/segmented/segmented-trigger'],
+    ['/components/option', '/components/select/option'],
+    ['/components/dropdown-item', '/components/dropdown/dropdown-item'],
+    ['/components/dropdown-divider', '/components/dropdown/dropdown-divider'],
+    ['/components/dropdown-header', '/components/dropdown/dropdown-header']
+  ])('访问非叶子或旧子组件路径 %s 自动重定向到 %s', async (from, expected) => {
     const router = createRouter({
       routeTree,
       context: { queryClient: new QueryClient() },
@@ -42,5 +53,31 @@ describe('file-based 路由非叶子目录契约与重定向', () => {
 
     await router.load()
     expect(router.state.location.pathname).toBe(expected)
+  })
+
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('合法嵌套子路由可正常匹配，非法父子组合命中 notFound', async () => {
+    const validRouter = createRouter({
+      routeTree,
+      context: { queryClient: new QueryClient() },
+      history: createMemoryHistory({ initialEntries: ['/components/autocomplete/option'] })
+    })
+    await validRouter.load()
+    const subMatch = validRouter.state.matches.find(m => m.routeId === '/components/$component/$subdoc')
+    expect(subMatch?.context).toMatchObject({ subdoc: { slug: 'option', parentSlug: 'autocomplete' } })
+
+    const invalidRouter = createRouter({
+      routeTree,
+      context: { queryClient: new QueryClient() },
+      history: createMemoryHistory({ initialEntries: ['/components/button/option'] })
+    })
+    await invalidRouter.load()
+    const invalidSubMatch = invalidRouter.state.matches.find(m => m.routeId === '/components/$component/$subdoc')
+    expect(invalidSubMatch?.context).not.toHaveProperty('subdoc')
+    render(createElement(LocaleProvider, null, createElement(RouterProvider, { router: invalidRouter })))
+    expect(await screen.findByText('404')).toBeTruthy()
   })
 })

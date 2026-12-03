@@ -20,7 +20,11 @@ export default function Demo() {
 
   return (
     <div className="flex items-center gap-3">
-      <web-ui-switch checked={enabled} onChange={event => setEnabled(event.currentTarget.checked)}></web-ui-switch>
+      <web-ui-switch
+        checked={enabled}
+        aria-label="基础开关"
+        onChange={event => setEnabled(event.currentTarget.checked)}
+      ></web-ui-switch>
       <span className="text-sm text-(--wui-color-text-secondary)">{enabled ? '已开启' : '已关闭'}</span>
     </div>
   )
@@ -30,7 +34,7 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex items-center gap-3">
-    <web-ui-switch :checked="enabled" @change="onChange"></web-ui-switch>
+    <web-ui-switch :checked="enabled" aria-label="基础开关" @change="onChange"></web-ui-switch>
     <span class="text-sm text-(--wui-color-text-secondary)">{{ enabled ? '已开启' : '已关闭' }}</span>
   </div>
 </template>
@@ -58,11 +62,11 @@ export default function Demo() {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-3">
-        <web-ui-switch checked disabled></web-ui-switch>
+        <web-ui-switch checked disabled aria-label="禁用开关"></web-ui-switch>
         <span className="text-sm text-(--wui-color-text-secondary)">disabled：开着但改不动</span>
       </div>
       <div className="flex items-center gap-3">
-        <web-ui-switch checked loading></web-ui-switch>
+        <web-ui-switch checked loading aria-label="加载中开关"></web-ui-switch>
         <span className="text-sm text-(--wui-color-text-secondary)">loading：保持当前值等结果</span>
       </div>
     </div>
@@ -74,11 +78,11 @@ export default function Demo() {
 <template>
   <div class="flex flex-col gap-3">
     <div class="flex items-center gap-3">
-      <web-ui-switch checked disabled></web-ui-switch>
+      <web-ui-switch checked disabled aria-label="禁用开关"></web-ui-switch>
       <span class="text-sm text-(--wui-color-text-secondary)">disabled：开着但改不动</span>
     </div>
     <div class="flex items-center gap-3">
-      <web-ui-switch checked loading></web-ui-switch>
+      <web-ui-switch checked loading aria-label="加载中开关"></web-ui-switch>
       <span class="text-sm text-(--wui-color-text-secondary)">loading：保持当前值等结果</span>
     </div>
   </div>
@@ -102,6 +106,7 @@ export default function Demo() {
     <div className="flex flex-wrap items-center gap-3">
       <web-ui-switch
         ref={fieldRef}
+        aria-label="程序控制开关"
         onInput={() => setInputs(count => count + 1)}
         onChange={() => setChanges(count => count + 1)}
       ></web-ui-switch>
@@ -124,7 +129,12 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex flex-wrap items-center gap-3">
-    <web-ui-switch ref="field" @input="inputs = inputs + 1" @change="changes = changes + 1"></web-ui-switch>
+    <web-ui-switch
+      ref="field"
+      aria-label="程序控制开关"
+      @input="inputs = inputs + 1"
+      @change="changes = changes + 1"
+    ></web-ui-switch>
     <web-ui-button @click="writeChecked">程序写入 checked</web-ui-button>
     <output class="text-sm text-(--wui-color-text-secondary)">input {{ inputs }} 次 · change {{ changes }} 次</output>
   </div>
@@ -166,7 +176,11 @@ export default function Demo() {
   return (
     <div className="flex w-full flex-col items-start gap-3">
       <div className="flex items-center gap-3">
-        <web-ui-switch onInput={() => record('input')} onChange={() => record('change')}></web-ui-switch>
+        <web-ui-switch
+          aria-label="拖拽开关"
+          onInput={() => record('input')}
+          onChange={() => record('change')}
+        ></web-ui-switch>
         <span className="text-sm text-(--wui-color-text-secondary)">按住整块拖，跨过中点或甩手即定值</span>
       </div>
       <output className="text-sm text-(--wui-color-text-secondary)">
@@ -181,7 +195,7 @@ export default function Demo() {
 <template>
   <div class="flex w-full flex-col items-start gap-3">
     <div class="flex items-center gap-3">
-      <web-ui-switch @input="record('input')" @change="record('change')"></web-ui-switch>
+      <web-ui-switch aria-label="拖拽开关" @input="record('input')" @change="record('change')"></web-ui-switch>
       <span class="text-sm text-(--wui-color-text-secondary)">按住整块拖，跨过中点或甩手即定值</span>
     </div>
     <output class="text-sm text-(--wui-color-text-secondary)">
@@ -229,8 +243,9 @@ export default function Demo() {
         setSubmitted(fields.join(' · ') || '(没有字段)')
       }}
     >
-      <web-ui-switch name="newsletter" value="yes" required></web-ui-switch>
-      <span className="text-sm text-(--wui-color-text-secondary)">订阅邮件：必填</span>
+      <web-ui-switch name="newsletter" value="yes" required>
+        订阅邮件：必填
+      </web-ui-switch>
       <web-ui-button type="submit">提交</web-ui-button>
       <web-ui-button
         onClick={() => {
@@ -249,8 +264,7 @@ export default function Demo() {
 ```vue
 <template>
   <form ref="form" class="flex flex-wrap items-center gap-4" @submit="onSubmit">
-    <web-ui-switch name="newsletter" value="yes" required></web-ui-switch>
-    <span class="text-sm text-(--wui-color-text-secondary)">订阅邮件：必填</span>
+    <web-ui-switch name="newsletter" value="yes" required>订阅邮件：必填</web-ui-switch>
     <web-ui-button type="submit">提交</web-ui-button>
     <web-ui-button @click="reset">重置</web-ui-button>
     <output class="text-sm text-(--wui-color-text-secondary)">{{ submitted === '' ? '尚未提交' : submitted }}</output>

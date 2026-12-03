@@ -33,7 +33,7 @@ export default function Demo() {
             <div className="flex flex-wrap items-center gap-2">
               <web-ui-button variant="primary">Primary</web-ui-button>
               <web-ui-button variant="secondary">Secondary</web-ui-button>
-              <web-ui-switch checked></web-ui-switch>
+              <web-ui-switch checked aria-label={labels[item]}></web-ui-switch>
             </div>
           </div>
         </web-ui-theme>
@@ -55,7 +55,7 @@ export default function Demo() {
         <div class="flex flex-wrap items-center gap-2">
           <web-ui-button variant="primary">Primary</web-ui-button>
           <web-ui-button variant="secondary">Secondary</web-ui-button>
-          <web-ui-switch checked></web-ui-switch>
+          <web-ui-switch checked :aria-label="labels[item]"></web-ui-switch>
         </div>
       </div>
     </web-ui-theme>
@@ -117,7 +117,7 @@ export default function Demo() {
               </web-ui-segmented>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <web-ui-input value="Input inside the scope"></web-ui-input>
+              <web-ui-input value="Input inside the scope" aria-label="Input inside the scope"></web-ui-input>
               <web-ui-button variant="primary">Confirm</web-ui-button>
             </div>
           </div>
@@ -152,7 +152,7 @@ export default function Demo() {
             </web-ui-segmented>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <web-ui-input value="Input inside the scope"></web-ui-input>
+            <web-ui-input value="Input inside the scope" aria-label="Input inside the scope"></web-ui-input>
             <web-ui-button variant="primary">Confirm</web-ui-button>
           </div>
         </div>
@@ -689,13 +689,16 @@ export default function Demo() {
         <div className="flex flex-col items-start gap-[var(--wui-space-4)]">
           <p className="m-0 text-sm text-(--wui-color-text-secondary)">Scope defaults</p>
           <web-ui-button variant="primary">Confirm</web-ui-button>
-          <web-ui-input value="Width and height both use the default step"></web-ui-input>
+          <web-ui-input
+            value="Width and height both use the default step"
+            aria-label="Default scope input"
+          ></web-ui-input>
         </div>
 
         <div className="flex flex-col items-start gap-[var(--wui-space-4)] [--wui-control-size:44px] [--wui-input-width:240px] [--wui-space-4:24px] [--wui-color-accent:#0f7b6c]">
           <p className="m-0 text-sm text-(--wui-color-text-secondary)">One step higher within the same scope</p>
           <web-ui-button variant="primary">Confirm</web-ui-button>
-          <web-ui-input value="Control height and width raised"></web-ui-input>
+          <web-ui-input value="Control height and width raised" aria-label="Raised size input"></web-ui-input>
         </div>
       </div>
     </web-ui-theme>
@@ -710,7 +713,10 @@ export default function Demo() {
       <div class="flex flex-col items-start gap-[var(--wui-space-4)]">
         <p class="m-0 text-sm text-(--wui-color-text-secondary)">Scope defaults</p>
         <web-ui-button variant="primary">Confirm</web-ui-button>
-        <web-ui-input value="Width and height both use the default step"></web-ui-input>
+        <web-ui-input
+          value="Width and height both use the default step"
+          aria-label="Default scope input"
+        ></web-ui-input>
       </div>
 
       <div
@@ -718,7 +724,7 @@ export default function Demo() {
       >
         <p class="m-0 text-sm text-(--wui-color-text-secondary)">One step higher within the same scope</p>
         <web-ui-button variant="primary">Confirm</web-ui-button>
-        <web-ui-input value="Control height and width raised"></web-ui-input>
+        <web-ui-input value="Control height and width raised" aria-label="Raised size input"></web-ui-input>
       </div>
     </div>
   </web-ui-theme>

@@ -511,7 +511,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     expect(
       [...document.querySelectorAll('nav[aria-label="Main navigation"] [role="group"]')].map(group => [
         group.querySelector('h2')?.textContent?.trim(),
-        [...group.querySelectorAll('a')].map(link => link.getAttribute('aria-label'))
+        [...group.querySelectorAll('a:not(web-ui-collapse a)')].map(link => link.getAttribute('aria-label'))
       ])
     ).toEqual([
       ['General', ['Button', 'Icon']],
@@ -612,7 +612,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
 
   it('桌面端 collapsed state 沿用完整导航名、超出部分省略，并通过 tooltip 提供完整 label', async () => {
     await mountAppShell()
-    const expandedLinks = [...navRoot().querySelectorAll<HTMLAnchorElement>('a')]
+    const expandedLinks = [...navRoot().querySelectorAll<HTMLAnchorElement>('a:not(web-ui-collapse a)')]
     const expandedLabels = expandedLinks.map(link => link.querySelector('span')?.textContent?.trim() ?? '')
     expect(expandedLinks.length).toBeGreaterThan(0)
 
@@ -646,7 +646,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
 
     await requestCollapse(false)
 
-    const restoredLinks = [...navRoot().querySelectorAll<HTMLAnchorElement>('a')]
+    const restoredLinks = [...navRoot().querySelectorAll<HTMLAnchorElement>('a:not(web-ui-collapse a)')]
     expect(restoredLinks.map(link => link.querySelector('span')?.textContent?.trim() ?? '')).toEqual(expandedLabels)
     expect(restoredLinks.every(link => link.closest('web-ui-tooltip') === null)).toBe(true)
     expect(restoredLinks.slice(3).every(link => !link.hasAttribute('title'))).toBe(true)
@@ -848,5 +848,45 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     await vi.waitFor(() =>
       expect(document.querySelector('web-ui-input[aria-label="Search pages and components"]')).toBeTruthy()
     )
+  })
+
+  it('桌面直达侧栏靠后项时仅滚动侧栏不冒泡 window.scrollY，且子路由自动展开支持手动折叠', async () => {
+    await setViewport(DESKTOP_VIEWPORT.width, DESKTOP_VIEWPORT.height)
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/components/:component', component: { template: '<div class="h-[2000px]" />' } },
+        { path: '/components/:component/:subdoc', component: { template: '<div class="h-[2000px]" />' } }
+      ]
+    })
+    await router.push('/components/toast')
+    wrapper = mount(AppShell, {
+      attachTo: document.body,
+      global: { plugins: [router, createHead()] }
+    })
+    await router.isReady()
+    await nextTick()
+    await layoutRoot().updateComplete
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+
+    expect(window.scrollY).toBe(0)
+    const sidebar = document.querySelector('[slot="sidebar"]')!
+    const viewport = sidebar.querySelector<HTMLElement>('[data-overlayscrollbars-viewport]')
+    expect(viewport).toBeTruthy()
+    expect(viewport!.scrollTop).toBeGreaterThan(0)
+
+    await router.push('/components/button/button-group')
+    await nextTick()
+    await vi.waitFor(() => expect(document.title).toBe('ButtonGroup'))
+
+    const buttonGroup = sidebar.querySelector('[data-nav-group="/components/button"]')
+    expect(buttonGroup).toBeTruthy()
+    const toggleBtn = buttonGroup!.querySelector<HTMLButtonElement>('button[aria-expanded]')
+    expect(toggleBtn?.getAttribute('aria-expanded')).toBe('true')
+    const subLink = buttonGroup!.querySelector('a[href="/components/button/button-group"]')
+    expect(subLink?.getAttribute('data-active')).toBe('true')
+
+    await userEvent.click(toggleBtn!)
+    expect(toggleBtn?.getAttribute('aria-expanded')).toBe('false')
   })
 })

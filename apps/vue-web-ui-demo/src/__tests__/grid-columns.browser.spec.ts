@@ -23,12 +23,12 @@ import Home from '@/pages/home/index.vue'
  *
  * 下面两组数字**由类名链条按主题断点逐档算出**，不是「我觉得应该是几列」，也不是照抄 1280
  * 那一档：
- *   home 页             `grid-cols-1 sm:grid-cols-2 md:grid-cols-3`
+ *   home 页             `grid-cols-1 sm:grid-cols-2 lg:grid-cols-4`
  *   本文件的探针 fixture `grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5`
  * 断点取自 `src/assets/global.css` 的 `@theme`：sm 640 / md 768 / lg 1024 / xl 1280 / 2xl 1536。
  * 某档宽度命中 `>= 断点` 的类就取它的列数；取不到更高断点的类时**沿用前一个胜者**（Tailwind
  * 不会在更高断点把列数「重置」）：
- *   home ：390→1；640/641→sm 2；768/1024/1280/1440/1536/1920→md 3（没有 lg/xl/2xl 类）
+ *   home ：390→1；640/641/768→sm 2（没有 md 类）；1024/1280/1440/1536/1920→lg 4（没有 xl/2xl 类）
  *   探针 ：390→2；640/641→sm 3；768→md 4；1024/1280/1440/1536/1920→lg 5（没有 xl/2xl 类）
  * 所以两组数组在高位是平的——那是推导结果，不是抄来的。
  *
@@ -49,7 +49,7 @@ import Home from '@/pages/home/index.vue'
 const BREAKPOINTS = [390, 640, 641, 768, 1024, 1280, 1440, 1536, 1920]
 const VIEWPORT_HEIGHT = 900
 
-const HOME_QUICK_LINKS_COLUMNS = [1, 2, 2, 3, 3, 3, 3, 3, 3]
+const HOME_QUICK_LINKS_COLUMNS = [1, 2, 2, 2, 4, 4, 4, 4, 4]
 const PROBE_GRID_COLUMNS = [2, 3, 3, 4, 5, 5, 5, 5, 5]
 
 const PROBE_TEST_ID = 'variant-order-probe-grid'
