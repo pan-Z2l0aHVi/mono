@@ -96,29 +96,29 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
       </p>
     </header>
 
-    <div class="mb-12 grid w-full grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
+    <div class="mb-12 grid w-full grid-cols-1 gap-x-4 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-4">
       <div
         v-for="feature in features"
         :key="feature.id"
-        class="flex items-center justify-center gap-2 px-2 py-1.5 text-sm text-(--wui-color-text-secondary)"
+        class="flex min-w-0 items-center justify-center gap-2 px-1.5 py-1.5 text-center text-sm text-(--wui-color-text-secondary)"
       >
         <web-ui-icon :icon="feature.icon" class="shrink-0 text-(--wui-color-accent)" :size="16"></web-ui-icon>
-        <span class="truncate font-medium text-(--wui-color-text)">{{ feature.label() }}</span>
+        <span class="font-medium text-(--wui-color-text)">{{ feature.label() }}</span>
       </div>
     </div>
 
     <section class="mb-16 flex w-full flex-col gap-10" aria-label="工具包入口">
       <div class="flex flex-col gap-4">
         <h2 class="text-sm font-semibold tracking-wider text-(--wui-color-text-secondary)">工具库</h2>
-        <div class="grid w-full gap-8 md:grid-cols-2">
+        <div class="grid w-full grid-cols-1 gap-8 md:grid-cols-2">
           <article
-            class="wui-glass flex flex-col justify-between gap-5 rounded-3xl p-6 [--wui-glass-corner-radius:24px]"
+            class="wui-glass flex min-w-0 flex-col justify-between gap-5 rounded-3xl p-4 [--wui-glass-corner-radius:24px] sm:p-6"
           >
             <div class="flex flex-col gap-2.5">
-              <div class="flex items-center justify-between gap-2">
-                <h3 class="text-xl font-semibold text-(--wui-color-text)">@greypan/js-kit</h3>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="min-w-0 break-words text-xl font-semibold text-(--wui-color-text)">@greypan/js-kit</h3>
                 <span
-                  class="inline-flex items-center gap-1 rounded-full bg-(--wui-color-surface-control) px-2.5 py-0.5 text-xs text-(--wui-color-text-secondary)"
+                  class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-(--wui-color-surface-control) px-2.5 py-0.5 text-xs text-(--wui-color-text-secondary)"
                 >
                   <web-ui-icon :icon="lucidePackage" :size="12"></web-ui-icon>
                   9 个模块
@@ -136,13 +136,13 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
           </article>
 
           <article
-            class="wui-glass flex flex-col justify-between gap-5 rounded-3xl p-6 [--wui-glass-corner-radius:24px]"
+            class="wui-glass flex min-w-0 flex-col justify-between gap-5 rounded-3xl p-4 [--wui-glass-corner-radius:24px] sm:p-6"
           >
             <div class="flex flex-col gap-2.5">
-              <div class="flex items-center justify-between gap-2">
-                <h3 class="text-xl font-semibold text-(--wui-color-text)">@greypan/browser-kit</h3>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="min-w-0 break-words text-xl font-semibold text-(--wui-color-text)">@greypan/browser-kit</h3>
                 <span
-                  class="inline-flex items-center gap-1 rounded-full bg-(--wui-color-surface-control) px-2.5 py-0.5 text-xs text-(--wui-color-text-secondary)"
+                  class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-(--wui-color-surface-control) px-2.5 py-0.5 text-xs text-(--wui-color-text-secondary)"
                 >
                   <web-ui-icon :icon="lucideGlobe" :size="12"></web-ui-icon>
                   8 个模块
@@ -165,15 +165,15 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
 
       <div class="flex flex-col gap-4">
         <h2 class="text-sm font-semibold tracking-wider text-(--wui-color-text-secondary)">构建插件</h2>
-        <div class="grid w-full gap-8 md:grid-cols-2">
+        <div class="grid w-full grid-cols-1 gap-8 md:grid-cols-2">
           <article
-            class="wui-glass flex flex-col justify-between gap-5 rounded-3xl p-6 [--wui-glass-corner-radius:24px]"
+            class="wui-glass flex min-w-0 flex-col justify-between gap-5 rounded-3xl p-4 [--wui-glass-corner-radius:24px] sm:p-6"
           >
             <div class="flex flex-col gap-2.5">
-              <div class="flex items-center justify-between gap-2">
-                <h3 class="text-xl font-semibold text-(--wui-color-text)">@greypan/deps-reload</h3>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="min-w-0 break-words text-xl font-semibold text-(--wui-color-text)">@greypan/deps-reload</h3>
                 <span
-                  class="inline-flex items-center gap-1 rounded-full bg-(--wui-color-surface-control) px-2.5 py-0.5 text-xs text-(--wui-color-text-secondary)"
+                  class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-(--wui-color-surface-control) px-2.5 py-0.5 text-xs text-(--wui-color-text-secondary)"
                 >
                   <web-ui-icon :icon="lucideCode" :size="12"></web-ui-icon>
                   2 篇文档
@@ -193,13 +193,15 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
           </article>
 
           <article
-            class="wui-glass flex flex-col justify-between gap-5 rounded-3xl p-6 [--wui-glass-corner-radius:24px]"
+            class="wui-glass flex min-w-0 flex-col justify-between gap-5 rounded-3xl p-4 [--wui-glass-corner-radius:24px] sm:p-6"
           >
             <div class="flex flex-col gap-2.5">
-              <div class="flex items-center justify-between gap-2">
-                <h3 class="text-xl font-semibold text-(--wui-color-text)">@greypan/unplugin-web-components</h3>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="min-w-0 break-words text-xl font-semibold text-(--wui-color-text)">
+                  @greypan/unplugin-web-components
+                </h3>
                 <span
-                  class="inline-flex items-center gap-1 rounded-full bg-(--wui-color-surface-control) px-2.5 py-0.5 text-xs text-(--wui-color-text-secondary)"
+                  class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-(--wui-color-surface-control) px-2.5 py-0.5 text-xs text-(--wui-color-text-secondary)"
                 >
                   <web-ui-icon :icon="lucideBoxes" :size="12"></web-ui-icon>
                   2 篇文档

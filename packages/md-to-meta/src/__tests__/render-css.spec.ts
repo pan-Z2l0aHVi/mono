@@ -78,4 +78,13 @@ describe('renderCss inline code & dark link contrast', () => {
     expect(contrastRatio(darkFg, darkSurfaceCodeBg)).toBeGreaterThanOrEqual(4.5)
     expect(contrastRatio(darkFg, darkThCodeBg)).toBeGreaterThanOrEqual(4.5)
   })
+
+  it('为 .mdm-table-wrap 提供横向滚动容错，且表格单元格不按 anywhere 词中断行', () => {
+    expect(css).toContain('.mdm-markdown .mdm-table-wrap {')
+    expect(css).toContain('overflow-x: auto;')
+    expect(css).toContain('max-width: 100%;')
+    expect(css).toContain('overflow-wrap: break-word;')
+    expect(css).not.toContain('overflow-wrap: anywhere;')
+    expect(css).toContain('.mdm-markdown td > code {\n  white-space: nowrap;\n}')
+  })
 })

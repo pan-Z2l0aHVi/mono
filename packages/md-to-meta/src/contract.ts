@@ -19,6 +19,9 @@ export const MDM_MARKDOWN_CLASS = 'mdm-markdown'
 /** 次要正文类名：在 `.mdm-markdown` 之上再加一档，theme.css 调淡颜色。 */
 export const MDM_MARKDOWN_SECONDARY_CLASS = 'mdm-markdown-secondary'
 
+/** 表格横向滚动容器类名：宿主包裹 `<table>` 时挂它，窄屏不裁切也不破坏原生表格语义。 */
+export const MDM_TABLE_WRAP_CLASS = 'mdm-table-wrap'
+
 /**
  * 行号槽的类名：transformer 写它，`visibleText` 豁免它，theme.css 排版它，宿主摘行号槽按它选。
  * 行号由 shiki 官方 transformer 按真实行号注入（空行也占一号）。

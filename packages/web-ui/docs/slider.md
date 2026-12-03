@@ -267,7 +267,7 @@ function reset() {
 ```tsx
 export default function Demo() {
   return (
-    <div className="flex flex-wrap items-end gap-8">
+    <div className="flex w-full max-w-full flex-wrap items-end gap-8">
       <web-ui-slider
         aria-label="Wide track"
         className="max-w-full [--wui-slider-width:300px] [--wui-slider-track-size:10px] [--wui-slider-thumb-thickness:26px] [--wui-slider-thumb-length:38px]"
@@ -295,7 +295,7 @@ export default function Demo() {
 
 ```vue
 <template>
-  <div class="flex flex-wrap items-end gap-8">
+  <div class="flex w-full max-w-full flex-wrap items-end gap-8">
     <web-ui-slider
       aria-label="Wide track"
       class="max-w-full [--wui-slider-width:300px] [--wui-slider-track-size:10px] [--wui-slider-thumb-thickness:26px] [--wui-slider-thumb-length:38px]"

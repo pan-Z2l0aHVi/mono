@@ -180,7 +180,7 @@ export default function Demo() {
 export default function Demo() {
   return (
     <web-ui-editable-text
-      className="w-80"
+      className="w-80 max-w-full"
       value={'第一行按值里的换行成行\n第二行的长文案会在盒宽处折行，文字态与编辑态共用同一个盒'}
       placeholder="多行占位"
       aria-label="多行"
@@ -191,7 +191,12 @@ export default function Demo() {
 
 ```vue
 <template>
-  <web-ui-editable-text class="w-80" :value="multiline" placeholder="多行占位" aria-label="多行"></web-ui-editable-text>
+  <web-ui-editable-text
+    class="w-80 max-w-full"
+    :value="multiline"
+    placeholder="多行占位"
+    aria-label="多行"
+  ></web-ui-editable-text>
 </template>
 
 <script setup lang="ts">
@@ -257,7 +262,7 @@ export default function Demo() {
         <span className="text-sm text-(--wui-color-text-secondary)">摘要：可留空</span>
         <web-ui-editable-text
           name="bio"
-          className="w-80"
+          className="w-80 max-w-full"
           placeholder="写一句摘要"
           aria-label="摘要"
         ></web-ui-editable-text>
@@ -290,7 +295,12 @@ export default function Demo() {
     </div>
     <div class="flex flex-col items-start gap-1">
       <span class="text-sm text-(--wui-color-text-secondary)">摘要：可留空</span>
-      <web-ui-editable-text name="bio" class="w-80" placeholder="写一句摘要" aria-label="摘要"></web-ui-editable-text>
+      <web-ui-editable-text
+        name="bio"
+        class="w-80 max-w-full"
+        placeholder="写一句摘要"
+        aria-label="摘要"
+      ></web-ui-editable-text>
     </div>
     <div class="flex items-center gap-3">
       <web-ui-button type="submit">提交</web-ui-button>

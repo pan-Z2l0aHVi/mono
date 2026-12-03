@@ -6,6 +6,7 @@ export {
   MDM_HEADING_CLASS,
   MDM_MARKDOWN_CLASS,
   MDM_MARKDOWN_SECONDARY_CLASS,
+  MDM_TABLE_WRAP_CLASS,
   lineCountOf,
   visibleText
 } from './contract'

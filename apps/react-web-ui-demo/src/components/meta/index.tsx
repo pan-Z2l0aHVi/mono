@@ -1,5 +1,6 @@
 import { fenceGroupVariants, groupedMetaNodes, headingMarkLevel } from '@greypan/doc-demo-kit'
 import type { MetaNode } from '@greypan/md-to-meta'
+import { MDM_TABLE_WRAP_CLASS } from '@greypan/md-to-meta/contract'
 import {
   cooliconsHeading1Bulk,
   cooliconsHeading2Bulk,
@@ -87,7 +88,13 @@ function MetaNodeView({
    * html 的行本来就只允许出现在 `tbody` / `thead` 下，React 的开发期校验也会因为
    * `table > tr` 直接告警；meta 里表格只有一串 `tr`，宿主按元素语义补这一层。
    */
-  if (node.label === 'table') return createElement('table', properties, createElement('tbody', null, children))
+  if (node.label === 'table') {
+    return (
+      <div className={MDM_TABLE_WRAP_CLASS}>
+        {createElement('table', properties, createElement('tbody', null, children))}
+      </div>
+    )
+  }
 
   return createElement(node.label, properties, children)
 }

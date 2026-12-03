@@ -3,7 +3,8 @@ import {
   MDM_CODE_CLASS,
   MDM_HEADING_CLASS,
   MDM_MARKDOWN_CLASS,
-  MDM_MARKDOWN_SECONDARY_CLASS
+  MDM_MARKDOWN_SECONDARY_CLASS,
+  MDM_TABLE_WRAP_CLASS
 } from './contract'
 import type { MetaNode } from './types'
 
@@ -285,11 +286,21 @@ ${darkSelector} .${MDM_MARKDOWN_CLASS} th {
   background-color: transparent;
 }
 
+.${MDM_MARKDOWN_CLASS} .${MDM_TABLE_WRAP_CLASS} {
+  overflow-x: auto;
+  max-width: 100%;
+  margin: 8px 0;
+}
+
 .${MDM_MARKDOWN_CLASS} table {
   border-spacing: 0;
   border-collapse: collapse;
   width: 100%;
   margin: 8px 0;
+}
+
+.${MDM_MARKDOWN_CLASS} .${MDM_TABLE_WRAP_CLASS} > table {
+  margin: 0;
 }
 
 .${MDM_MARKDOWN_CLASS} th,
@@ -298,7 +309,7 @@ ${darkSelector} .${MDM_MARKDOWN_CLASS} th {
   border: 1px solid #e9e9e7;
 
   text-align: left;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   vertical-align: middle;
 }
 
@@ -306,6 +317,10 @@ ${darkSelector} .${MDM_MARKDOWN_CLASS} th {
   font-weight: 500;
   white-space: nowrap;
   background-color: rgb(242 241 238 / 0.5);
+}
+
+.${MDM_MARKDOWN_CLASS} td > code {
+  white-space: nowrap;
 }
 
 .${MDM_MARKDOWN_SECONDARY_CLASS} {

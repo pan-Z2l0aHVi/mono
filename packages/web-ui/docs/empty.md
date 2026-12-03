@@ -29,7 +29,7 @@ Title, description, and action each decide whether to take space based on whethe
 ```tsx
 export default function Demo() {
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid w-full gap-3 sm:grid-cols-2">
       <web-ui-empty></web-ui-empty>
       <web-ui-empty title="Only the title"></web-ui-empty>
       <web-ui-empty description="This section only has a description, so no title space is reserved."></web-ui-empty>
@@ -61,7 +61,7 @@ export default function Demo() {
 
 ```vue
 <template>
-  <div class="grid gap-3 sm:grid-cols-2">
+  <div class="grid w-full gap-3 sm:grid-cols-2">
     <web-ui-empty></web-ui-empty>
     <web-ui-empty title="Only the title"></web-ui-empty>
     <web-ui-empty description="This section only has a description, so no title space is reserved."></web-ui-empty>
@@ -217,7 +217,7 @@ A single variable can also be changed on its own: `--wui-empty-icon-size` is the
 ```tsx
 export default function Demo() {
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid w-full gap-3 sm:grid-cols-2">
       <web-ui-empty
         className="[--wui-empty-min-height:120px] [--wui-empty-padding:16px_12px]"
         title="Height and padding squeezed"
@@ -252,7 +252,7 @@ export default function Demo() {
 
 ```vue
 <template>
-  <div class="grid gap-3 sm:grid-cols-2">
+  <div class="grid w-full gap-3 sm:grid-cols-2">
     <web-ui-empty
       class="[--wui-empty-min-height:120px] [--wui-empty-padding:16px_12px]"
       title="Height and padding squeezed"

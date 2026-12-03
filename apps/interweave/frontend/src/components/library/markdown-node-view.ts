@@ -1,3 +1,4 @@
+import { MDM_TABLE_WRAP_CLASS } from '@greypan/md-to-meta/contract'
 import { defineComponent, h, type PropType, type VNode } from 'vue'
 
 import type { SafeMarkdownNode } from './previewSession'
@@ -25,10 +26,16 @@ export const MarkdownNodeView = defineComponent({
         case 'th':
         case 'td':
           return h(node.label, { innerHTML: node.html })
+        case 'table':
+          return h('div', { class: MDM_TABLE_WRAP_CLASS }, [
+            h(
+              'table',
+              node.children.map(child => h(MarkdownNodeView, { node: child }))
+            )
+          ])
         case 'ul':
         case 'ol':
         case 'blockquote':
-        case 'table':
         case 'tr':
           return h(
             node.label,

@@ -194,7 +194,7 @@ Newlines already present in the value render as lines as usual (`white-space` de
 export default function Demo() {
   return (
     <web-ui-editable-text
-      className="w-80"
+      className="w-80 max-w-full"
       value={
         'The first line breaks where the value has a newline\nThe second line of longer copy wraps at the box width; the text state and the edit state share the same box'
       }
@@ -208,7 +208,7 @@ export default function Demo() {
 ```vue
 <template>
   <web-ui-editable-text
-    class="w-80"
+    class="w-80 max-w-full"
     :value="multiline"
     placeholder="Multiline placeholder"
     aria-label="Multiline"
@@ -303,7 +303,7 @@ export default function Demo() {
         <span className="text-sm text-(--wui-color-text-secondary)">Summary: optional</span>
         <web-ui-editable-text
           name="bio"
-          className="w-80"
+          className="w-80 max-w-full"
           placeholder="Write a one-line summary"
           aria-label="Summary"
         ></web-ui-editable-text>
@@ -338,7 +338,7 @@ export default function Demo() {
       <span class="text-sm text-(--wui-color-text-secondary)">Summary: optional</span>
       <web-ui-editable-text
         name="bio"
-        class="w-80"
+        class="w-80 max-w-full"
         placeholder="Write a one-line summary"
         aria-label="Summary"
       ></web-ui-editable-text>
