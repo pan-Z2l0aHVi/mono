@@ -53,6 +53,7 @@ web-ui-theme[resolved-appearance='dark'] .mdm-markdown .mdm-heading-mark {
 @media (forced-colors: active) {
   .mdm-markdown :not(pre) > code,
   .mdm-markdown pre:not(.shiki) {
-    border: 1px solid ButtonText;
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
   }
 }

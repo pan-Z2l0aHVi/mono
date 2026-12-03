@@ -11,7 +11,7 @@ export default defineConfig({
     tsconfigPaths: true
   },
   // 四个 browser project 同时跑，各自占一段端口；host 与 strictPort 由 testPorts() 一起给出，
-  // 分配表与偏移的理由见 docs/agents/build.md 的「浏览器测试端口与本地 HTTPS」。
+  // 端口分配与偏移的规则见 docs/agents/build.md 的「浏览器测试端口与本地 HTTPS」。
   plugins: [
     testPorts({ project: 'web-ui', testName: 'browser' }),
     testPorts({ project: 'web-ui-reduced-motion', testName: 'browser-reduced-motion' }),

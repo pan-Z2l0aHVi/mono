@@ -20,12 +20,13 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 import type { WebUiButton } from '@/components/button'
 import type { WebUiCheckbox } from '@/components/checkbox'
 import type { WebUiInput } from '@/components/input'
+import type { WebUiPopover } from '@/components/popover'
 import type { WebUiRadio } from '@/components/radio'
 import type { WebUiSlider } from '@/components/slider'
 import type { WebUiSwitch } from '@/components/switch'
 import type { WebUiTheme } from '@/components/theme'
 import { createMenuPortalOverlay } from '@/shared/menu-session/menu-portal'
-import { query } from '@/shared/test-utils'
+import { getThemedPortalPanel, pollUntil, query } from '@/shared/test-utils'
 
 /**
  * 强制色回退的结构性守卫。
@@ -192,5 +193,21 @@ describe('强制色回退（浏览器）', () => {
     expectOutline(query<HTMLElement>(autocomplete.shadowRoot, '.autocomplete-overlay'), '1px')
     expectOutline(panel, '1px')
     expect(getComputedStyle(panel).outlineColor, 'menu panel 轮廓应取系统前景色').toBe(readSystemColors().buttonText)
+  })
+
+  it('portal 渲染的浮层面板同样有可见轮廓', async () => {
+    const theme = await mountTheme()
+    const popover = document.createElement('web-ui-popover') as WebUiPopover
+    popover.innerHTML = '<button slot="trigger">Trigger</button><div>Content</div>'
+    popover.portal = true
+    theme.append(popover)
+    await popover.updateComplete
+
+    popover.show()
+    await pollUntil(() => getThemedPortalPanel(theme) !== null, 'portal panel 未挂载')
+
+    const panel = getThemedPortalPanel(theme)!
+    expect(getComputedStyle(panel).outlineStyle).not.toBe('none')
+    expectOutline(panel, '1px')
   })
 })
