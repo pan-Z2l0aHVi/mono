@@ -166,10 +166,10 @@ const logoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
       <div
         v-for="feature in features"
         :key="feature.id"
-        class="flex items-center gap-2.5 text-sm text-(--wui-color-text-secondary)"
+        class="flex min-w-0 items-center gap-2.5 text-sm text-(--wui-color-text-secondary)"
       >
         <web-ui-icon :icon="feature.icon" class="shrink-0 text-(--wui-color-accent)"></web-ui-icon>
-        <span class="whitespace-nowrap font-medium leading-tight text-(--wui-color-text)">{{ feature.label() }}</span>
+        <span class="min-w-0 font-medium leading-snug text-(--wui-color-text)">{{ feature.label() }}</span>
       </div>
     </div>
 

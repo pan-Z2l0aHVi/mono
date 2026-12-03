@@ -16,15 +16,15 @@ import {
 } from '@greypan/doc-demo-kit'
 import { toast, type WebUiCollapse, type WebUiSelect } from '@greypan/web-ui'
 import {
-  antDesignSyncOutlined,
   icOutlineMotionPhotosOff,
-  icOutlineMotionPhotosOn,
   lucideChevronRight,
   lucideContrast,
   lucideLanguages,
   lucideMoon,
   lucideSun,
-  lucideX
+  lucideX,
+  materialSymbolsMotionPhotosAutoOutlineRounded,
+  materialSymbolsMotionPhotosOnOutlineRounded
 } from '@greypan/web-ui/icons'
 import { Link, Outlet, useRouterState } from '@tanstack/react-router'
 import {
@@ -170,20 +170,31 @@ function SidebarComponentItem({
     )
   }
 
+  const isLinkActive = isNavActive(pathname, item.path)
+  const isRowActive = isLinkActive || (!expanded && isComponentGroupActive(pathname, item.path))
+
   return (
-    <div className="grid gap-1 min-w-0" data-nav-group={item.path}>
-      <div className="flex items-center gap-1 min-w-0">
-        <SidebarNavLink
+    <div className="min-w-0" data-nav-group={item.path}>
+      <div
+        className={
+          NAV_ITEM_CLASS +
+          ' w-full min-w-0 justify-between pr-1.5' +
+          (isRowActive ? '' : ' hover:bg-[#1b1b30]/4 dark:hover:bg-white/6')
+        }
+        data-active={isRowActive}
+      >
+        <Link
           to={item.path}
-          label={item.label}
-          active={isNavActive(pathname, item.path)}
-          collapsed={false}
-          className="min-w-0 flex-1"
-          onNavigate={onNavigate}
-        />
+          className="demo-nav-link flex min-w-0 flex-1 items-center min-h-9 text-left text-(--wui-color-text)"
+          aria-current={isLinkActive ? 'page' : undefined}
+          aria-label={item.label}
+          onClick={onNavigate}
+        >
+          <span className="min-w-0 flex-1 truncate text-sm">{item.label}</span>
+        </Link>
         <button
           type="button"
-          className="flex size-8 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-(--wui-color-text-secondary) hover:bg-[#1b1b30]/6 dark:hover:bg-white/10 cursor-pointer"
+          className="demo-nav-link flex size-7 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-(--wui-color-text-secondary) hover:bg-[#1b1b30]/8 dark:hover:bg-white/12 cursor-pointer"
           aria-expanded={expanded}
           aria-label={expanded ? `收起 ${item.label} 子菜单` : `展开 ${item.label} 子菜单`}
           onClick={() => onToggle(item.path, !expanded)}
@@ -192,14 +203,14 @@ function SidebarComponentItem({
             icon={lucideChevronRight}
             size={15}
             className={
-              'transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none' +
+              'shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none' +
               (expanded ? ' rotate-90' : '')
             }
           ></web-ui-icon>
         </button>
       </div>
       <web-ui-collapse ref={collapseRef} className="w-full min-w-0" open={expanded}>
-        <div slot="content" className="w-full min-w-0">
+        <div slot="content" className="w-full min-w-0 pt-1">
           <div className="grid min-w-0 grid-cols-1 gap-1 pl-3">
             {subdocs.map(sub => (
               <SidebarNavLink
@@ -362,12 +373,12 @@ export function Root() {
                 移动端纵向内边距与 layout 的 `.mobile-toggle` 上间距（8px）一致，右侧控件才与左上角切换按钮同高对齐。 */}
               <div
                 slot="header"
-                className="flex h-full w-full items-center justify-end gap-4 px-4 py-2 mobile:w-[calc(100vw-60px)] mobile:gap-1.5 mobile:px-2 mobile:py-2"
+                className="flex h-full w-full items-center justify-end gap-2 px-4 py-2 mobile:w-[calc(100vw-60px)] mobile:gap-1.5 mobile:px-2 mobile:py-2"
               >
-                <div ref={controlsRef} className="flex min-w-0 items-center gap-4 mobile:gap-1.5">
+                <div ref={controlsRef} className="flex min-w-0 items-center gap-2 mobile:gap-1.5">
                   <div
                     className={
-                      searchOpen ? 'flex items-center gap-4 mobile:hidden' : 'flex items-center gap-4 mobile:gap-1.5'
+                      searchOpen ? 'flex items-center gap-2 mobile:hidden' : 'flex items-center gap-2 mobile:gap-1.5'
                     }
                   >
                     <web-ui-select icon value={themeMotion} aria-label="全局动效" onChange={updateThemeMotion}>
@@ -375,10 +386,10 @@ export function Root() {
                         slot="trigger"
                         icon={
                           themeMotion === 'full'
-                            ? icOutlineMotionPhotosOn
+                            ? materialSymbolsMotionPhotosOnOutlineRounded
                             : themeMotion === 'reduced'
                               ? icOutlineMotionPhotosOff
-                              : antDesignSyncOutlined
+                              : materialSymbolsMotionPhotosAutoOutlineRounded
                         }
                         size={18}
                       ></web-ui-icon>
@@ -451,7 +462,7 @@ export function Root() {
                 className="relative z-20 h-full min-h-0 overflow-y-auto p-2 mobile:p-0"
                 aria-label="应用导航"
               >
-                <nav className="grid gap-1" aria-label="主导航">
+                <nav className="grid min-w-0 grid-cols-1 gap-1" aria-label="主导航">
                   <SidebarNavLink
                     to="/home"
                     label="组件总览"

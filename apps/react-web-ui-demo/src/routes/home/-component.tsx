@@ -157,11 +157,9 @@ function Home() {
 
       <div className="grid w-full grid-cols-1 gap-x-6 gap-y-3 mb-12 text-left md:grid-cols-2 xl:grid-cols-4">
         {features.map(feature => (
-          <div key={feature.id} className="flex items-center gap-2.5 text-xs text-(--wui-color-text-secondary)">
+          <div key={feature.id} className="flex min-w-0 items-center gap-2.5 text-sm text-(--wui-color-text-secondary)">
             <web-ui-icon icon={feature.icon} className="shrink-0 text-(--wui-color-accent)"></web-ui-icon>
-            <span className="whitespace-nowrap font-medium leading-tight text-(--wui-color-text)">
-              {feature.label()}
-            </span>
+            <span className="min-w-0 font-medium leading-snug text-(--wui-color-text)">{feature.label()}</span>
           </div>
         ))}
       </div>

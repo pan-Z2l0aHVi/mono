@@ -4,6 +4,7 @@ import type { WebUiCollapse, WebUiEvent } from '@greypan/web-ui'
 import { lucideChevronRight } from '@greypan/web-ui/icons'
 import { computed } from 'vue'
 
+import AppRouterLink from './app-router-link.vue'
 import SidebarNavLink from './sidebar-nav-link.vue'
 
 const props = defineProps<{
@@ -20,9 +21,19 @@ const emit = defineEmits<{
 }>()
 
 const subdocs = computed(() => findComponentRoute(props.item.path)?.subdocs ?? [])
+const isLinkActive = computed(() => isNavActive(props.pathname, props.item.path))
+const isRowActive = computed(
+  () => isLinkActive.value || (!props.expanded && isComponentGroupActive(props.pathname, props.item.path))
+)
+
+const rowClass = computed(
+  () =>
+    `${props.itemClass} w-full min-w-0 justify-between pr-1.5` +
+    (isRowActive.value ? '' : ' hover:bg-[#1b1b30]/4 dark:hover:bg-white/6')
+)
 
 const arrowClass = computed(() => [
-  'transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none',
+  'shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none',
   props.expanded ? 'rotate-90' : ''
 ])
 
@@ -42,20 +53,20 @@ function onOpenChange(event: WebUiEvent<WebUiCollapse, 'open-change'>) {
     :item-class="itemClass"
     @navigate="emit('navigate')"
   />
-  <div v-else class="grid gap-1 min-w-0" :data-nav-group="item.path">
-    <div class="flex items-center gap-1 min-w-0">
-      <SidebarNavLink
+  <div v-else class="min-w-0" :data-nav-group="item.path">
+    <div :class="rowClass" :data-active="isRowActive">
+      <AppRouterLink
         :to="item.path"
-        :label="item.label"
-        :active="isNavActive(pathname, item.path)"
-        :collapsed="false"
-        :item-class="itemClass"
-        extra-class="min-w-0 flex-1"
-        @navigate="emit('navigate')"
-      />
+        class="demo-nav-link flex min-w-0 flex-1 items-center min-h-9 text-left text-(--wui-color-text)"
+        :aria-current="isLinkActive ? 'page' : undefined"
+        :aria-label="item.label"
+        @click="emit('navigate')"
+      >
+        <span class="min-w-0 flex-1 truncate text-sm">{{ item.label }}</span>
+      </AppRouterLink>
       <button
         type="button"
-        class="flex size-8 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-(--wui-color-text-secondary) hover:bg-[#1b1b30]/6 dark:hover:bg-white/10 cursor-pointer"
+        class="demo-nav-link flex size-7 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-(--wui-color-text-secondary) hover:bg-[#1b1b30]/8 dark:hover:bg-white/12 cursor-pointer"
         :aria-expanded="expanded"
         :aria-label="expanded ? `收起 ${item.label} 子菜单` : `展开 ${item.label} 子菜单`"
         @click="emit('toggle', item.path, !expanded)"
@@ -64,7 +75,7 @@ function onOpenChange(event: WebUiEvent<WebUiCollapse, 'open-change'>) {
       </button>
     </div>
     <web-ui-collapse class="w-full min-w-0" :open="expanded" @open-change="onOpenChange">
-      <div slot="content" class="w-full min-w-0">
+      <div slot="content" class="w-full min-w-0 pt-1">
         <div class="grid min-w-0 grid-cols-1 gap-1 pl-3">
           <SidebarNavLink
             v-for="sub in subdocs"

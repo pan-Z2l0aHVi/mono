@@ -16,14 +16,14 @@ import {
 import type { WebUiEvent, WebUiLayout, WebUiSelect } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui'
 import {
-  antDesignSyncOutlined,
   icOutlineMotionPhotosOff,
-  icOutlineMotionPhotosOn,
   lucideContrast,
   lucideLanguages,
   lucideMoon,
   lucideSun,
-  lucideX
+  lucideX,
+  materialSymbolsMotionPhotosAutoOutlineRounded,
+  materialSymbolsMotionPhotosOnOutlineRounded
 } from '@greypan/web-ui/icons'
 import { useHead } from '@unhead/vue'
 import {
@@ -251,10 +251,10 @@ onUnmounted(() => {
                   slot="trigger"
                   :icon="
                     themeMotion === 'full'
-                      ? icOutlineMotionPhotosOn
+                      ? materialSymbolsMotionPhotosOnOutlineRounded
                       : themeMotion === 'reduced'
                         ? icOutlineMotionPhotosOff
-                        : antDesignSyncOutlined
+                        : materialSymbolsMotionPhotosAutoOutlineRounded
                   "
                   :size="18"
                 ></web-ui-icon>
@@ -305,7 +305,7 @@ onUnmounted(() => {
           class="relative z-20 h-full min-h-0 overflow-y-auto p-2 mobile:p-0"
           aria-label="应用导航"
         >
-          <nav class="grid gap-1" aria-label="主导航">
+          <nav class="grid min-w-0 grid-cols-1 gap-1" aria-label="主导航">
             <SidebarNavLink
               to="/home"
               label="组件总览"
