@@ -875,7 +875,7 @@ const meta = [
       children: [
       { label: 'td', content: "<code>--wui-color-accent</code>" },
       { label: 'td', content: "Accent and input focus border" },
-      { label: 'td', content: "<code>#0071e3</code>" },
+      { label: 'td', content: "<code>#0088fe</code>" },
       { label: 'td', content: "<code>#0a84ff</code>" }
       ]
     },
@@ -936,6 +936,15 @@ const meta = [
     {
       label: 'tr',
       children: [
+      { label: 'td', content: "<code>--wui-color-danger-tint</code>" },
+      { label: 'td', content: "Label of the tinted destructive <code>danger</code> button; 28% of it over surface is the fill" },
+      { label: 'td', content: "<code>#e63e3e</code>" },
+      { label: 'td', content: "<code>#ff453a</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
       { label: 'td', content: "<code>--wui-color-info</code>" },
       { label: 'td', content: "Info" },
       { label: 'td', content: "<code>#2563eb</code>" },
@@ -956,7 +965,7 @@ const meta = [
       children: [
       { label: 'td', content: "<code>--wui-color-focus-ring</code>" },
       { label: 'td', content: "Focus indicator color, derived from accent" },
-      { label: 'td', content: "<code>color-mix(in srgb, var(--wui-color-accent, #0071e3) 40%, transparent)</code>" },
+      { label: 'td', content: "<code>color-mix(in srgb, var(--wui-color-accent, #0088fe) 40%, transparent)</code>" },
       { label: 'td', content: "<code>color-mix(in srgb, var(--wui-color-accent, #0a84ff) 62%, var(--wui-color-text) 38%)</code>" }
       ]
     },

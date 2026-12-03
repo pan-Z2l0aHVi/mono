@@ -126,7 +126,7 @@ const meta = [
       children: [
       { label: 'td', content: "<code>--wui-progress-fill-color</code>" },
       { label: 'td', content: "Completed-portion color." },
-      { label: 'td', content: "<code>var(--wui-color-accent, #0071e3)</code>" }
+      { label: 'td', content: "<code>var(--wui-color-accent, #0088fe)</code>" }
       ]
     },
     {

@@ -144,7 +144,7 @@ aside {
   border-radius: var(--wui-radius-control, calc(infinity * 1px));
 
   opacity: 0;
-  background: var(--wui-color-accent, #0071e3);
+  background: var(--wui-color-accent, #0088fe);
 
   transition: opacity var(--wui-duration-feedback, 100ms) ease;
 }
