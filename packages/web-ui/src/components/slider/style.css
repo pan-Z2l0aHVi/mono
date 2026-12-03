@@ -49,7 +49,7 @@
   background-color: var(--wui-color-surface-track, #eeeef3);
 
   &:focus-visible {
-    outline-color: var(--wui-color-focus-ring, color-mix(in srgb, var(--wui-color-accent, #0071e3) 40%, transparent));
+    outline-color: var(--wui-color-focus-ring, color-mix(in srgb, var(--wui-color-accent, #0088fe) 40%, transparent));
   }
 
   &.is-disabled {
@@ -78,7 +78,7 @@
   width: var(--percent);
   border-radius: inherit;
 
-  background-color: var(--wui-color-accent, #0071e3);
+  background-color: var(--wui-color-accent, #0088fe);
 }
 
 :host([vertical]) .wui-slider-progress {

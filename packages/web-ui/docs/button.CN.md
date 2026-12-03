@@ -12,6 +12,12 @@
 
 `variant` 决定视觉层级。合法值只有 `primary` / `secondary` / `ghost` / `danger` / `glass`，集合外的值回退到 `glass`。`glass` 与页面背景融合，适合工具栏；`primary` 一页只应有一个。
 
+`primary` 与 `danger` 取 macOS 按钮的配色：`primary` 用系统蓝做实心填充；`danger` 是 tinted destructive 按钮——浅红衬底配一枚比实心危险红亮一档的红 label。
+
+`danger` 的 label 取 `--wui-color-danger-tint`，衬底是该 label 的 28% 压到 `--wui-color-surface`——浅色 `#f8c9c9`、深色 `#673331`，与 macOS 的 tinted destructive 对齐。tint 不从 `--wui-color-danger` 混出来是有意的：那颗红是 red-600，比 Apple 的 tint 红更暗更艳，任何单一比例都同时满足不了目标的两个通道——按衬底走会偏深一档落在 `#f6c9c9`，把红抬上去 G 又冲过头。这是色相差，不是强度差。替换 `--wui-color-danger-tint` 会带着 label、衬底与两个状态一起走；`--wui-color-danger` 继续只服务实心红填充（`badge` 计数、`--wui-color-on-danger`）。
+
+这样 label 相对自己的衬底约 2.8:1，低于 WCAG AA 常规文字要求的 4.5:1。这是对齐 Apple destructive 按钮的显式代价，不是漏算：危险语义由浅红衬底承担，label 不需要靠对比度独自撑起可读性。实心危险 chip（`badge` 计数）仍走 `--wui-color-danger` + 白字那条 4.5:1 的路。需要恢复 AA 时，把 `--wui-button-color` 与两个状态色一起覆盖。
+
 ```tsx
 export default function Demo() {
   return (
@@ -495,7 +501,7 @@ function onCancelledClick(event: MouseEvent) {
 
 `--wui-button-color` / `--wui-button-bg` / `--wui-button-bg-hover` / `--wui-button-bg-active` 由变体声明在宿主上，继承值覆盖不了它。要么写在这枚宿主上，要么写进行内 `style`。
 
-`primary` 与 `secondary` 的悬停 / 激活由 `--wui-button-bg` 派生，只换底色时这两个状态会跟着变深。`danger` 与 `glass` 不派生，换底色时这两个状态要自己补上。自定义 `--wui-button-bg` 时必须同时校验 `--wui-button-color` 的对比度，白字只在底色足够深时成立。
+`primary` 与 `secondary` 的悬停 / 激活由 `--wui-button-bg` 派生，只换底色时这两个状态会跟着变深。`danger` 的 label 取 `--wui-color-danger-tint`，衬底再由该 label 派生，调 tint 时衬底与两个状态一起走。`glass` 不派生，换底色时这两个状态要自己补上。自定义 `--wui-button-bg` 时必须同时校验 `--wui-button-color` 的对比度，白字只在底色足够深时成立。
 
 ```tsx
 import { lucideUpload } from '@greypan/web-ui/icons'
@@ -625,12 +631,12 @@ const fourStates = {
 
 ### CSS 自定义属性
 
-| 名称                     | 说明                                                                                                          | 默认值               |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------- | -------------------- |
-| `--wui-button-width`     | 按钮宽度；`full` 时被 `100%` 接管。                                                                           | `max-content`        |
-| `--wui-button-px`        | 水平内边距。                                                                                                  | `var(--wui-space-3)` |
-| `--wui-button-gap`       | 前缀 / 标签 / 后缀三段之间的间距。                                                                            | `var(--wui-space-2)` |
-| `--wui-button-color`     | 按钮文字颜色，随变体变化。                                                                                    | 随变体               |
-| `--wui-button-bg`        | 按钮背景颜色，随变体变化。                                                                                    | 随变体               |
-| `--wui-button-bg-hover`  | 悬停背景颜色，只在 `(hover: hover) and (pointer: fine)` 生效；primary / secondary 由 `--wui-button-bg` 派生。 | 随变体               |
-| `--wui-button-bg-active` | 按下背景颜色，`:active` 且非禁用时生效，不挑指针设备；primary / secondary 由 `--wui-button-bg` 派生。         | 随变体               |
+| 名称                     | 说明                                                                                                                                               | 默认值               |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `--wui-button-width`     | 按钮宽度；`full` 时被 `100%` 接管。                                                                                                                | `max-content`        |
+| `--wui-button-px`        | 水平内边距。                                                                                                                                       | `var(--wui-space-3)` |
+| `--wui-button-gap`       | 前缀 / 标签 / 后缀三段之间的间距。                                                                                                                 | `var(--wui-space-2)` |
+| `--wui-button-color`     | 按钮文字颜色，随变体变化。                                                                                                                         | 随变体               |
+| `--wui-button-bg`        | 按钮背景颜色，随变体变化。                                                                                                                         | 随变体               |
+| `--wui-button-bg-hover`  | 悬停背景颜色，只在 `(hover: hover) and (pointer: fine)` 生效；primary / secondary 由 `--wui-button-bg` 派生，danger 由 `--wui-button-color` 派生。 | 随变体               |
+| `--wui-button-bg-active` | 按下背景颜色，`:active` 且非禁用时生效，不挑指针设备；primary / secondary 由 `--wui-button-bg` 派生，danger 由 `--wui-button-color` 派生。         | 随变体               |

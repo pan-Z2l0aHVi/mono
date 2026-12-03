@@ -38,7 +38,7 @@
   height: 100%;
   border-radius: inherit;
 
-  background-color: var(--wui-progress-fill-color, var(--wui-color-accent, #0071e3));
+  background-color: var(--wui-progress-fill-color, var(--wui-color-accent, #0088fe));
 
   transition: transform var(--wui-duration-trigger, 160ms) var(--wui-ease-enter, cubic-bezier(0.23, 1, 0.32, 1));
 }

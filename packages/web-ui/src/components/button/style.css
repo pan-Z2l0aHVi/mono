@@ -59,7 +59,7 @@ button {
 
   &:focus-visible {
     outline: var(--wui-focus-ring-width, 3px) solid
-      var(--wui-color-focus-ring, color-mix(in srgb, var(--wui-color-accent, #0071e3) 40%, transparent));
+      var(--wui-color-focus-ring, color-mix(in srgb, var(--wui-color-accent, #0088fe) 40%, transparent));
     outline-offset: 2px;
   }
 }
@@ -90,9 +90,9 @@ button:active:not(:disabled, [data-pointer-outside]) {
 
 :host([variant='primary']) {
   --wui-button-color: var(--wui-color-on-accent, #fff);
-  --wui-button-bg: var(--wui-color-accent, #0071e3);
-  --wui-button-bg-hover: color-mix(in srgb, var(--wui-button-bg, #0071e3) 86%, black);
-  --wui-button-bg-active: color-mix(in srgb, var(--wui-button-bg, #0071e3) 74%, black);
+  --wui-button-bg: var(--wui-color-accent, #0088fe);
+  --wui-button-bg-hover: color-mix(in srgb, var(--wui-button-bg, #0088fe) 86%, black);
+  --wui-button-bg-active: color-mix(in srgb, var(--wui-button-bg, #0088fe) 74%, black);
 }
 
 :host([variant='secondary']) {
@@ -115,11 +115,29 @@ button:active:not(:disabled, [data-pointer-outside]) {
   );
 }
 
+/*
+ * danger 对齐 macOS 的 tinted destructive 按钮：浅红衬底 + 亮一档的红 label，而不是实心红。
+ *
+ * label 取 --wui-color-danger-tint（浅色 #e63e3e / 深色 #ff453a），衬底是该 label 的 28% 压到
+ * surface 上：浅色算出来正是设计稿实测的 #f8c9c9，深色落在 #673331。hover / active 继续加深到
+ * 34% / 40%，覆盖 --wui-color-danger-tint 时衬底与两个状态整组跟着走。
+ *
+ * 为什么 tint 不直接混 --wui-color-danger：那颗红是 red-600 #dc2626，比 Apple 的 tint 红更暗也
+ * 更艳。把它向 surface 稀释时，R 与 G 的下降比例被色相锁死——任何单一百分比都同时满足不了
+ * #f8c9c9 的两个通道：出 #f6c9c9 时比设计稿深一档，抬到 R=248 时 G 已经冲到 208。差的是色相
+ * 不是强度，单参混合到不了，所以 tint 单独给 token；--wui-color-danger 仍只服务实心红
+ * （badge 计数、--wui-color-on-danger 那条路）。
+ *
+ * 这条路的 label 与衬底对比度约 2.8:1，低于 WCAG AA 常规文字的 4.5:1。这是对齐 Apple 的显式
+ * 取舍，不是漏算：危险语义由整块红衬底承担，label 不是靠高对比度独立承担可读性的深色文字；
+ * 需要 AA 的实心红 chip（badge 计数）仍走 --wui-color-danger + 白字那条路。要恢复高对比 label
+ * 时覆盖 --wui-button-color 即可（见 docs/button.md「CSS variables」）。
+ */
 :host([variant='danger']) {
-  --wui-button-color: color-mix(in srgb, var(--wui-color-danger, #dc2626) 50%, var(--wui-color-text, #1b1b20));
-  --wui-button-bg: color-mix(in srgb, var(--wui-color-danger, #dc2626) 14%, var(--wui-color-surface, #fff));
-  --wui-button-bg-hover: color-mix(in srgb, var(--wui-color-danger, #dc2626) 20%, var(--wui-color-surface, #fff));
-  --wui-button-bg-active: color-mix(in srgb, var(--wui-color-danger, #dc2626) 26%, var(--wui-color-surface, #fff));
+  --wui-button-color: var(--wui-color-danger-tint, #e63e3e);
+  --wui-button-bg: color-mix(in srgb, var(--wui-button-color) 28%, var(--wui-color-surface, #fff));
+  --wui-button-bg-hover: color-mix(in srgb, var(--wui-button-color) 34%, var(--wui-color-surface, #fff));
+  --wui-button-bg-active: color-mix(in srgb, var(--wui-button-color) 40%, var(--wui-color-surface, #fff));
 }
 
 /* .wui-glass 样式由 @/classes/glass.css 提供 */

@@ -42,7 +42,6 @@
    * --wui-popover-max-height 后超高内容滚动，滚动条走 .wui-scroll 的主题。
    */
   max-height: var(--wui-popover-max-height, none);
-
   padding: var(--wui-popover-padding, var(--wui-space-2, 8px) var(--wui-space-3, 12px));
   border-radius: var(--wui-radius-menu, 18px);
 
@@ -59,7 +58,7 @@
 
   &:focus-visible {
     outline: var(--wui-focus-ring-width, 3px) solid
-      var(--wui-color-focus-ring, color-mix(in srgb, var(--wui-color-accent, #0071e3) 40%, transparent));
+      var(--wui-color-focus-ring, color-mix(in srgb, var(--wui-color-accent, #0088fe) 40%, transparent));
     outline-offset: 2px;
   }
 }

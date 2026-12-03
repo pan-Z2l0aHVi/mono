@@ -12,6 +12,12 @@ It does not contribute a value to `FormData`. `type="submit"` and `type="reset"`
 
 `variant` determines the visual hierarchy. The only valid values are `primary` / `secondary` / `ghost` / `danger` / `glass`; any value outside the set falls back to `glass`. `glass` blends into the page background and suits toolbars; a page should have only one `primary`.
 
+`primary` and `danger` follow the macOS button palette: `primary` takes the system blue as a solid fill, `danger` is the tinted destructive button — a light red surface with a red label one step brighter than the solid danger red.
+
+`danger` takes its label from `--wui-color-danger-tint` and its surface from 28% of that label over `--wui-color-surface` — `#f8c9c9` in light, `#673331` in dark, matching the macOS reference. The tint is deliberately not mixed out of `--wui-color-danger`: that token is red-600, darker and more saturated than Apple's tint red, so no single mix ratio satisfies both channels of the target — it lands one step darker at `#f6c9c9`, and pushing the red up overshoots green. Tinting is a hue difference, not an intensity one. Replacing `--wui-color-danger-tint` moves the label, the surface and both states together, while `--wui-color-danger` keeps serving the solid fill (`badge` counts, `--wui-color-on-danger`).
+
+The label lands at roughly 2.8:1 against its own surface, under WCAG AA's 4.5:1 for normal text. That is the explicit cost of matching Apple's destructive button, not an oversight: the tinted surface already carries the danger semantics, so the label is not a dark-on-light text that has to earn readability from contrast alone. Solid danger chips (`badge` counts) still run `--wui-color-danger` with white text at 4.5:1. When a build must restore AA, override `--wui-button-color` together with the two state colors.
+
 ```tsx
 export default function Demo() {
   return (
@@ -499,7 +505,7 @@ All seven variables in the table are declared on the `<web-ui-button>` host. `--
 
 `--wui-button-color` / `--wui-button-bg` / `--wui-button-bg-hover` / `--wui-button-bg-active` are declared on the host by the variant, so an inherited value cannot override them. Write them on this host or in an inline `style`.
 
-The hover / active colors of `primary` and `secondary` are derived from `--wui-button-bg`, so changing only the background deepens those two states along with it. `danger` and `glass` do not follow this, so changing their background means supplying those two states yourself. When customizing `--wui-button-bg`, always verify the contrast of `--wui-button-color`—white text only meets AA on sufficiently dark backgrounds.
+The hover / active colors of `primary` and `secondary` are derived from `--wui-button-bg`, so changing only the background deepens those two states along with it. `danger` takes its label from `--wui-color-danger-tint` and derives its surface from that label, so retuning the tint moves the fill and both states too. `glass` follows neither, so changing its background means supplying those two states yourself. When customizing `--wui-button-bg`, always verify the contrast of `--wui-button-color`—white text only meets AA on sufficiently dark backgrounds.
 
 ```tsx
 import { lucideUpload } from '@greypan/web-ui/icons'
@@ -629,12 +635,12 @@ The inner button is exposed as `::part(button)`.
 
 ### CSS Custom Properties
 
-| Name                     | Description                                                                                                                                                        | Default              |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------- |
-| `--wui-button-width`     | Button width; taken over by `100%` when `full` is set.                                                                                                             | `max-content`        |
-| `--wui-button-px`        | Horizontal padding.                                                                                                                                                | `var(--wui-space-3)` |
-| `--wui-button-gap`       | Gap between the prefix / label / suffix parts.                                                                                                                     | `var(--wui-space-2)` |
-| `--wui-button-color`     | Button text color, following the variant.                                                                                                                          | Depends on variant   |
-| `--wui-button-bg`        | Button background color, following the variant.                                                                                                                    | Depends on variant   |
-| `--wui-button-bg-hover`  | Hover background color, effective only under `(hover: hover) and (pointer: fine)`; for primary / secondary it is derived from `--wui-button-bg`.                   | Depends on variant   |
-| `--wui-button-bg-active` | Pressed background color, effective on `:active` when not disabled and regardless of pointer device; for primary / secondary it is derived from `--wui-button-bg`. | Depends on variant   |
+| Name                     | Description                                                                                                                                                                                              | Default              |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `--wui-button-width`     | Button width; taken over by `100%` when `full` is set.                                                                                                                                                   | `max-content`        |
+| `--wui-button-px`        | Horizontal padding.                                                                                                                                                                                      | `var(--wui-space-3)` |
+| `--wui-button-gap`       | Gap between the prefix / label / suffix parts.                                                                                                                                                           | `var(--wui-space-2)` |
+| `--wui-button-color`     | Button text color, following the variant.                                                                                                                                                                | Depends on variant   |
+| `--wui-button-bg`        | Button background color, following the variant.                                                                                                                                                          | Depends on variant   |
+| `--wui-button-bg-hover`  | Hover background color, effective only under `(hover: hover) and (pointer: fine)`; for primary / secondary it is derived from `--wui-button-bg`, for danger from `--wui-button-color`.                   | Depends on variant   |
+| `--wui-button-bg-active` | Pressed background color, effective on `:active` when not disabled and regardless of pointer device; for primary / secondary it is derived from `--wui-button-bg`, for danger from `--wui-button-color`. | Depends on variant   |
