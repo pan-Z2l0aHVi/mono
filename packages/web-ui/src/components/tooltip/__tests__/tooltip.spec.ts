@@ -4,7 +4,14 @@ import '@/components/button'
 import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { cleanupElement, contractReflection, getPortalPanel, queryA11y, waitForUpdate } from '@/shared/test-utils'
+import {
+  cleanupElement,
+  contractReflection,
+  getPortalPanel,
+  query,
+  queryA11y,
+  waitForUpdate
+} from '@/shared/test-utils'
 
 import type { WebUiTooltip } from '..'
 
@@ -54,7 +61,7 @@ describe('WebUiTooltip 组件', () => {
 
     it('非法值时回退到默认值', async () => {
       const el = createTooltip()
-      ;(el as any).placement = 'invalid'
+      el.placement = fromAny<WebUiTooltip['placement'], unknown>('invalid')
       await waitForUpdate(el)
       expect(el.placement).toBe('top')
 
@@ -361,7 +368,7 @@ describe('WebUiTooltip 组件', () => {
 
     it('非法 offset 回退到默认', () => {
       const el = createTooltip()
-      ;(el as any).offset = NaN
+      el.offset = fromAny<number, unknown>(NaN)
       expect(el.offset).toBe(6)
       cleanupElement(el)
     })
@@ -478,7 +485,9 @@ describe('WebUiTooltip 组件', () => {
       await el.updateComplete
       vi.advanceTimersToNextFrame()
       await waitForUpdate(el)
-      queryA11y(el, '[role="tooltip"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+      const panel = queryA11y(el, '[role="tooltip"]')
+      expect(panel).not.toBeNull()
+      panel!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
       await waitForUpdate(el)
 
       expect(el.isOpen).toBe(true)
@@ -509,7 +518,7 @@ describe('WebUiTooltip 组件', () => {
       const el = createTooltip({ trigger: 'click', content: '提示', disabled: '' })
       await waitForUpdate(el)
 
-      el.querySelector<HTMLElement>('button')?.click()
+      query<HTMLElement>(el, 'button').click()
       await waitForUpdate(el)
 
       expect(el.isOpen).toBe(false)
@@ -521,7 +530,7 @@ describe('WebUiTooltip 组件', () => {
       const el = createTooltip({ trigger: 'none', content: '提示' })
       await waitForUpdate(el)
 
-      el.querySelector<HTMLElement>('button')?.click()
+      query<HTMLElement>(el, 'button').click()
       el.dispatchEvent(new PointerEvent('pointerenter'))
       vi.advanceTimersByTime(DEFAULT_SHOW_DELAY_MS)
       await waitForUpdate(el)

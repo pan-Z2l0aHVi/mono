@@ -3,7 +3,7 @@ import '@/components/dropdown-item'
 
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { cleanupElement, waitForUpdate } from '@/shared/test-utils'
+import { cleanupElement, query, waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiContextMenu } from '..'
 
@@ -29,7 +29,7 @@ function touchPointer(type: string, init: PointerEventInit = {}): PointerEvent {
 }
 
 function press(el: WebUiContextMenu, type = 'pointerdown') {
-  el.querySelector('#press-area')?.dispatchEvent(touchPointer(type, { clientX: 120, clientY: 80 }))
+  query(el, '#press-area').dispatchEvent(touchPointer(type, { clientX: 120, clientY: 80 }))
 }
 
 function contextMenuEvent(clientX = 300, clientY = 200): MouseEvent {
@@ -86,7 +86,7 @@ describe('context-menu 长按（jsdom 逻辑）', () => {
 
     const event = new PointerEvent('pointerdown', { bubbles: true, cancelable: true })
     Object.defineProperty(event, 'pointerType', { value: 'mouse' })
-    el.querySelector('#press-area')?.dispatchEvent(event)
+    query(el, '#press-area').dispatchEvent(event)
     await vi.advanceTimersByTimeAsync(600)
     await waitForUpdate(el)
 
@@ -171,7 +171,7 @@ describe('context-menu 长按（jsdom 逻辑）', () => {
     await waitForUpdate(el)
 
     press(el)
-    el.querySelector('#press-area')?.dispatchEvent(touchPointer('pointermove', { clientX: 120 + 40, clientY: 80 }))
+    query(el, '#press-area').dispatchEvent(touchPointer('pointermove', { clientX: 120 + 40, clientY: 80 }))
     await vi.advanceTimersByTimeAsync(600)
     await waitForUpdate(el)
 
@@ -185,7 +185,7 @@ describe('context-menu 长按（jsdom 逻辑）', () => {
     await waitForUpdate(el)
 
     press(el)
-    el.querySelector('#press-area')?.dispatchEvent(touchPointer('pointermove', { clientX: 120 + 4, clientY: 80 + 3 }))
+    query(el, '#press-area').dispatchEvent(touchPointer('pointermove', { clientX: 120 + 4, clientY: 80 + 3 }))
     await vi.advanceTimersByTimeAsync(600)
     await waitForUpdate(el)
 
@@ -278,7 +278,7 @@ describe('context-menu 长按（jsdom 逻辑）', () => {
     expect(el.isOpen).toBe(true)
 
     // 真实触控管线里 touchend 之后引擎补发的 click：它属于长按那一次意图。
-    el.querySelector('#press-area')?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
     await waitForUpdate(el)
 
     expect(el.isOpen).toBe(true)

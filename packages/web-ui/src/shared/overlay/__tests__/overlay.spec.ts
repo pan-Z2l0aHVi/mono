@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { pollUntil, waitForFrame } from '@/shared/test-utils'
 
@@ -26,6 +26,8 @@ function createOverlay(): HTMLElement {
  * `minAnchorWidth` 的判据取内联样式写出的 min-width —— 那正是消费方看得见的约束结果
  * （panel 不会被压得比 trigger 和 floor 更窄），而不是读变量或读 options。
  */
+
+afterEach(() => document.body.replaceChildren())
 describe('defineOverlay 定位器', () => {
   it('新建实例初始为未打开', () => {
     const trigger = createTrigger()

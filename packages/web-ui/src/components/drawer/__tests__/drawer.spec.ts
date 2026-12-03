@@ -551,7 +551,8 @@ describe('WebUiDrawer Escape 与 backdrop', () => {
     // Escape 不能被 no-backdrop-close 一起挡掉 —— 它只该管 backdrop 点击。
     // 若这条被误挡，用户在没有鼠标的场景下就彻底关不掉 drawer。
     const event = new Event('cancel', { cancelable: true })
-    dialog?.dispatchEvent(event)
+    expect(dialog).not.toBeNull()
+    dialog!.dispatchEvent(event)
     await waitForUpdate(el)
 
     expect(event.defaultPrevented).toBe(true)
@@ -600,8 +601,9 @@ describe('WebUiDrawer 原生 dialog 关闭', () => {
     const dialog = queryA11y<HTMLDialogElement>(el, 'dialog')
     const events = openChangeEvents(el)
 
-    dialog?.close()
-    dialog?.dispatchEvent(new Event('close'))
+    expect(dialog).not.toBeNull()
+    dialog!.close()
+    dialog!.dispatchEvent(new Event('close'))
     await waitForUpdate(el)
 
     expect(el.open).toBe(false)

@@ -147,7 +147,8 @@ describe('WebUiSegmented 键盘导航（浏览器）', () => {
     const options = triggers.map(optionSurface)
     expect(triggers.map(trigger => trigger.checked)).toEqual([true, false, false])
 
-    options[0]?.focus()
+    expect(options[0]).toBeTruthy()
+    options[0]!.focus()
     await userEvent.keyboard('{ArrowRight}')
     await settle(group, triggers)
 
@@ -172,7 +173,8 @@ describe('WebUiSegmented 键盘导航（浏览器）', () => {
     await settle(group, triggers)
 
     const options = triggers.map(optionSurface)
-    options[1]?.focus()
+    expect(options[1]).toBeTruthy()
+    options[1]!.focus()
     await userEvent.keyboard('{ArrowRight}')
     await settle(group, triggers)
 

@@ -117,8 +117,8 @@ describe('imagePreview 命令式 API（浏览器）', () => {
 
     // class 只作定位器；断言对象是「关闭控件可聚焦」这一 a11y 后果。
     const close = host.shadowRoot?.querySelector<HTMLElement>('.wui-image-preview-close')
-    const nativeButton = close?.shadowRoot?.querySelector<HTMLButtonElement>('button') ?? null
-    nativeButton?.focus()
+    const nativeButton = query<HTMLButtonElement>(close?.shadowRoot, 'button')
+    nativeButton.focus()
     expect(close?.shadowRoot?.activeElement).toBe(nativeButton)
 
     handle.close()

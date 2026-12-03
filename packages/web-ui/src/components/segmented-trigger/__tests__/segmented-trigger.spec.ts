@@ -1,6 +1,6 @@
 import '..'
 
-import { describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { cleanupElement, contractEvent, queryA11y, waitForUpdate } from '@/shared/test-utils'
 
@@ -25,6 +25,7 @@ const pressKey = (el: WebUiSegmentedTrigger, key: string) => {
   }
 }
 
+afterEach(() => document.body.replaceChildren())
 describe('WebUiSegmentedTrigger 组件', () => {
   describe('属性：checked', () => {
     it('checked 属性反映到 host 元素', async () => {

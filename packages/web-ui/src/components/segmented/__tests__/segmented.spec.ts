@@ -1,6 +1,6 @@
 import '..'
 
-import { describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import {
   query,
@@ -54,6 +54,7 @@ const settleSegmented = async (group: WebUiSegmented) => {
   )
 }
 
+afterEach(() => document.body.replaceChildren())
 describe('WebUiSegmented 组件', () => {
   it('静态 value attribute 在子 trigger 定义晚于组首次更新后仍同步选中态', async () => {
     const el = document.createElement('web-ui-segmented')

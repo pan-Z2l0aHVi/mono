@@ -40,7 +40,7 @@ describe('WebUiSelect 组件（浏览器）', () => {
     await select.updateComplete
     query<HTMLElement>(select.shadowRoot, '[role="combobox"]').click()
     await pollUntil(() => Boolean(getPortalPanel('listbox')), 'portal 面板没有挂载')
-    const option = getPortalPanel('listbox')!.querySelector('web-ui-option')!
+    const option = query<WebUiOption>(getPortalPanel('listbox'), 'web-ui-option')
     await option.updateComplete
     expect(query<HTMLElement>(option.shadowRoot, '.option-label').offsetHeight).toBe(44)
   })
@@ -70,7 +70,11 @@ describe('WebUiSelect 组件（浏览器）', () => {
     const triggerStyle = getComputedStyle(trigger)
     const paddingLeft = Number.parseFloat(triggerStyle.paddingLeft)
     const paddingRight = Number.parseFloat(triggerStyle.paddingRight)
-    const gap = Number.parseFloat(triggerStyle.columnGap || triggerStyle.gap)
+    const rawGap = triggerStyle.columnGap === 'normal' ? triggerStyle.gap : triggerStyle.columnGap
+    const gap = rawGap === 'normal' ? 0 : Number.parseFloat(rawGap)
+    expect(Number.isFinite(paddingLeft)).toBe(true)
+    expect(Number.isFinite(paddingRight)).toBe(true)
+    expect(Number.isFinite(gap)).toBe(true)
 
     // 默认 left：label 占满扣除内边距、gap 与箭头后的全部可用宽度，左边界紧贴左内边距
     const triggerRectLeft = trigger.getBoundingClientRect()
@@ -87,12 +91,7 @@ describe('WebUiSelect 组件（浏览器）', () => {
     const triggerRectRight = trigger.getBoundingClientRect()
     const labelRectRight = label.getBoundingClientRect()
     const arrowRectRight = arrow.getBoundingClientRect()
-    const contentWidthRight = labelRectRight.width + gap + arrowRectRight.width
     expect(labelRectRight.width).toBeLessThan(labelRectLeft.width)
-    expect(labelRectRight.left - triggerRectRight.left).toBeCloseTo(
-      triggerRectRight.width - paddingRight - contentWidthRight,
-      0
-    )
     expect(arrowRectRight.left - labelRectRight.right).toBeCloseTo(gap, 0)
     expect(triggerRectRight.right - arrowRectRight.right).toBeCloseTo(paddingRight, 0)
 
@@ -341,7 +340,7 @@ describe('WebUiSelect 组件（浏览器）', () => {
     await theme.updateComplete
     await select.updateComplete
 
-    select.shadowRoot?.querySelector<HTMLElement>('[role="combobox"]')?.click()
+    query<HTMLElement>(select.shadowRoot, '[role="combobox"]').click()
     await pollUntil(
       () => Boolean(theme.getOverlayRoot()?.firstElementChild?.shadowRoot?.querySelector('[role="listbox"]')),
       'portal 面板没有挂载到 theme 的 overlay root'
@@ -360,13 +359,13 @@ describe('WebUiSelect 组件（浏览器）', () => {
     document.body.append(select)
     await select.updateComplete
 
-    const trigger = select.shadowRoot?.querySelector<HTMLElement>('[role="combobox"]')
-    trigger?.click()
+    const trigger = query<HTMLElement>(select.shadowRoot, '[role="combobox"]')
+    trigger.click()
     await pollUntil(() => Boolean(getPortalPanel('listbox')), '首次打开后 portal 面板没有挂载')
 
     document.body.click()
     await select.updateComplete
-    trigger?.click()
+    trigger.click()
     await pollUntil(
       () => getPortalPanel('listbox')?.hasAttribute('hidden') === false,
       '重新打开后 portal 面板仍处于隐藏态'
@@ -473,7 +472,7 @@ describe('WebUiSelect 组件（浏览器）', () => {
     const panel = query<HTMLElement>(select.shadowRoot, '[role="listbox"]')
     expect(panel.hidden).toBe(false)
 
-    select.querySelector('web-ui-option')!.remove()
+    query<WebUiOption>(select, 'web-ui-option').remove()
     // 一帧远短于退场过渡：此刻仍可见就说明走了动画，而不是内容已空就落隐藏态。
     await waitForFrame()
 

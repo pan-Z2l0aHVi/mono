@@ -1,7 +1,8 @@
 import '..'
 import '@/components/radio'
 
-import { describe, expect, it } from 'vite-plus/test'
+import { fromAny } from '@total-typescript/shoehorn'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import {
   query,
@@ -15,6 +16,8 @@ import {
 
 import type { WebUiRadioGroup } from '..'
 import type { WebUiRadio } from '../../radio'
+
+afterEach(() => document.body.replaceChildren())
 
 const RADIO_HTML = `
   <web-ui-radio value="a">A</web-ui-radio>
@@ -300,7 +303,7 @@ describe('WebUiRadioGroup 组件', () => {
       // 未声明 direction 也会被反射写回宿主，changeset 记录了这一可见变化
       expect(el.getAttribute('direction')).toBe('vertical')
 
-      ;(el as any).direction = 'diagonal'
+      el.direction = fromAny<WebUiRadioGroup['direction'], unknown>('diagonal')
       await waitForUpdate(el)
       expect(el.direction).toBe('vertical')
 

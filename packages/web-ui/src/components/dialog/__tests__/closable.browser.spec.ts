@@ -109,7 +109,9 @@ describe('WebUiDialog closable（浏览器几何）', () => {
     const dialog = query<HTMLDialogElement>(el.shadowRoot, 'dialog')
     expect(dialog.open).toBe(true)
 
-    closeButtonOf(el)?.click()
+    const closeBtn = closeButtonOf(el)
+    expect(closeBtn).not.toBeNull()
+    closeBtn!.click()
     await el.updateComplete
 
     expect(el.open).toBe(false)

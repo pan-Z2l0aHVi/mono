@@ -1,5 +1,5 @@
 import type { LitElement } from 'lit'
-import { describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { cleanupElement, getDialog, query, queryA11y } from '@/shared/test-utils'
 
@@ -71,6 +71,7 @@ function touchPointer(type: string, init: PointerEventInit): PointerEvent {
 // 走进模态路径，转而等待 jsdom 永远不会派发的退场信号，整份 spec 挂死（实测 23 例超时）。
 // 需要 modal dialog 的 spec 应在自己的文件顶部局部补齐（见 context-menu 与 theme 的 spec）。
 
+afterEach(() => document.body.replaceChildren())
 describe('imagePreview 命令式 API', () => {
   it('images 为空时抛出可诊断错误', () => {
     expect(() => imagePreview({ images: [] })).toThrowError(/at least one image/)

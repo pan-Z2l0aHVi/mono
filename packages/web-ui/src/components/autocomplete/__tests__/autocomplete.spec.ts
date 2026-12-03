@@ -3,7 +3,7 @@ import '@/components/option'
 import '@/components/textarea'
 
 import { fromAny } from '@total-typescript/shoehorn'
-import { describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import type { WebUiButton } from '@/components/button'
 import type { WebUiInput } from '@/components/input'
@@ -20,6 +20,8 @@ import {
 } from '@/shared/test-utils'
 
 import type { WebUiAutocomplete } from '..'
+
+afterEach(() => document.body.replaceChildren())
 
 function createAutocomplete(optionsHtml = '', attrs?: Record<string, string>): WebUiAutocomplete {
   const el = document.createElement('web-ui-autocomplete')
@@ -162,7 +164,7 @@ describe('WebUiAutocomplete 组件', () => {
       await waitForUpdate(el)
       expect(el.getAttribute('placement')).toBe('top-start')
 
-      ;(el as any).placement = 'sideways'
+      el.placement = fromAny<WebUiAutocomplete['placement'], unknown>('sideways')
       await waitForUpdate(el)
       expect(el.placement).toBe('bottom')
 

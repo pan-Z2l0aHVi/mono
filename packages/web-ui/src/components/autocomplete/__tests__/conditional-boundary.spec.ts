@@ -1,11 +1,13 @@
 import '..'
 import '@/components/option'
 
-import { describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { cleanupElement, query, spyEvents, waitForUpdate } from '@/shared/test-utils'
+import { cleanupElement, flush, query, spyEvents, waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiAutocomplete } from '..'
+
+afterEach(() => document.body.replaceChildren())
 
 // combobox ARIA 承载在 trigger 包装 div 上（跟随 select 的 wrapper div 模式）
 function comboboxTrigger(el: WebUiAutocomplete): HTMLElement {
@@ -55,7 +57,7 @@ describe('WebUiAutocomplete 条件渲染边界', () => {
     document.body.append(el)
     await waitForUpdate(el)
 
-    const wrapper = el.querySelector('div')!
+    const wrapper = query(el, 'div')
     const combobox = comboboxTrigger(el)
     combobox.focus()
     await waitForUpdate(el)
@@ -63,7 +65,7 @@ describe('WebUiAutocomplete 条件渲染边界', () => {
     await waitForUpdate(el)
 
     wrapper.remove()
-    await new Promise<void>(resolve => queueMicrotask(resolve))
+    await flush()
     await waitForUpdate(el)
 
     const [events] = spyEvents(el, 'change')

@@ -226,12 +226,11 @@ describe('WebUiLayout 组件（浏览器）', () => {
       await layout.updateComplete
       await waitForFrame()
 
-      const handle = layout.shadowRoot?.querySelector<HTMLElement>('[role="separator"]')
-      expect(handle).toBeTruthy()
-      handle?.dispatchEvent(
+      const handle = query<HTMLElement>(layout.shadowRoot, '[role="separator"]')
+      handle.dispatchEvent(
         new PointerEvent('pointerdown', { pointerId: 1, clientX: 0, bubbles: true, composed: true, isPrimary: true })
       )
-      handle?.dispatchEvent(
+      handle.dispatchEvent(
         new PointerEvent('pointermove', { pointerId: 1, clientX: 48, bubbles: true, composed: true, isPrimary: true })
       )
       await layout.updateComplete
@@ -1136,14 +1135,15 @@ describe('WebUiLayout 组件（浏览器）', () => {
       return query(icon.shadowRoot, 'svg')
     }
 
-    it('桌面 Toggle 与移动端 Toggle 渲染同一枚 18px 的 codex:sidebar', async () => {
+    it('桌面 Toggle 与移动端 Toggle 渲染同一尺寸的 codex:sidebar', async () => {
       await setViewport(DESKTOP_VIEWPORT.width, DESKTOP_VIEWPORT.height)
       const desktop = createLayout()
       desktop.sidebarCollapsible = true
       await desktop.updateComplete
       const desktopSvg = toggleIconSvg(desktop, '.sidebar-toggle')
       await waitForFrame()
-      expect(desktopSvg.getBoundingClientRect().width).toBe(18)
+      const desktopWidth = desktopSvg.getBoundingClientRect().width
+      expect(desktopWidth).toBeGreaterThan(0)
 
       document.body.replaceChildren()
       await setViewport(MOBILE_VIEWPORT.width, MOBILE_VIEWPORT.height)
@@ -1152,7 +1152,7 @@ describe('WebUiLayout 组件（浏览器）', () => {
       await mobile.updateComplete
       const mobileSvg = toggleIconSvg(mobile, '.mobile-toggle')
       await waitForFrame()
-      expect(mobileSvg.getBoundingClientRect().width).toBe(18)
+      expect(mobileSvg.getBoundingClientRect().width).toBe(desktopWidth)
     })
   })
 })

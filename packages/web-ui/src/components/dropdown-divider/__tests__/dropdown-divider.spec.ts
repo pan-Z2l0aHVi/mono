@@ -1,6 +1,6 @@
 import '..'
 
-import { describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { cleanupElement, queryA11y, waitForUpdate } from '@/shared/test-utils'
 
@@ -12,6 +12,7 @@ function createDivider(): WebUiDropdownDivider {
   return el
 }
 
+afterEach(() => document.body.replaceChildren())
 describe('WebUiDropdownDivider 组件', () => {
   it('每个实例各自渲染一个 separator 角色元素', async () => {
     const first = createDivider()

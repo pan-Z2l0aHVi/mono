@@ -2,9 +2,9 @@ import '..'
 import '@/components/button-group'
 
 import { fromAny } from '@total-typescript/shoehorn'
-import { describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { cleanupElement, expectReflected, mountElement, spyEvents, waitForUpdate } from '@/shared/test-utils'
+import { cleanupElement, expectReflected, mountElement, query, spyEvents, waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiButton } from '..'
 
@@ -30,6 +30,7 @@ const projectsMine = (el: WebUiButton): boolean => {
   )
 }
 
+afterEach(() => document.body.replaceChildren())
 describe('WebUiButton 组件', () => {
   describe('属性: variant', () => {
     it('默认值为 glass，非法输入回退到默认值', async () => {
@@ -132,7 +133,8 @@ describe('WebUiButton 组件', () => {
       expect(inner?.disabled).toBe(false)
 
       const [events] = spyEvents(el, 'click')
-      inner?.click()
+      expect(inner).not.toBeNull()
+      inner!.click()
       expect(events).toHaveLength(1)
       cleanupElement(el)
     })
@@ -188,7 +190,7 @@ describe('WebUiButton 组件', () => {
       await waitForUpdate(el)
 
       const [events] = spyEvents(el, 'click')
-      el.shadowRoot?.querySelector('button')?.click()
+      query<HTMLButtonElement>(el.shadowRoot, 'button').click()
       expect(events).toHaveLength(0)
 
       cleanupElement(el)
@@ -215,7 +217,7 @@ describe('WebUiButton 组件', () => {
       await waitForUpdate(el)
 
       const [events] = spyEvents(el, 'click')
-      el.shadowRoot?.querySelector('button')?.click()
+      query<HTMLButtonElement>(el.shadowRoot, 'button').click()
       expect(events).toHaveLength(0)
 
       cleanupElement(el)
@@ -330,7 +332,7 @@ describe('WebUiButton 组件', () => {
       await waitForUpdate(el)
 
       const [events] = spyEvents(el, 'click')
-      el.shadowRoot?.querySelector('button')?.click()
+      query<HTMLButtonElement>(el.shadowRoot, 'button').click()
       expect(events).toHaveLength(0)
 
       const inner = el.shadowRoot?.querySelector('button')
@@ -346,7 +348,7 @@ describe('WebUiButton 组件', () => {
       await waitForUpdate(el)
 
       const [events] = spyEvents(el, 'click')
-      el.shadowRoot?.querySelector('button')?.click()
+      query<HTMLButtonElement>(el.shadowRoot, 'button').click()
       expect(events).toHaveLength(0)
       cleanupElement(el)
     })
@@ -412,7 +414,7 @@ describe('WebUiButton 组件', () => {
       await waitForUpdate(el)
 
       const [events] = spyEvents(el, 'click')
-      el.shadowRoot?.querySelector('button')?.click()
+      query<HTMLButtonElement>(el.shadowRoot, 'button').click()
       expect(events).toHaveLength(1)
 
       cleanupElement(el)
