@@ -19,19 +19,13 @@ import (
 
 func setupTestDB(t *testing.T) (*storage.DB, func()) {
 	t.Helper()
-	tmpDir, err := os.MkdirTemp("", "interweave-core-test-*")
-	if err != nil {
-		t.Fatalf("failed to create temp dir: %v", err)
-	}
-	dbPath := filepath.Join(tmpDir, "test.db")
+	dbPath := filepath.Join(t.TempDir(), "test.db")
 	db, err := storage.Open(dbPath)
 	if err != nil {
-		_ = os.RemoveAll(tmpDir)
 		t.Fatalf("failed to open test db: %v", err)
 	}
 	cleanup := func() {
 		_ = db.Close()
-		_ = os.RemoveAll(tmpDir)
 	}
 	return db, cleanup
 }

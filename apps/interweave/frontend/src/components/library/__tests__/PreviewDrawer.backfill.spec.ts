@@ -44,7 +44,7 @@ function makeVideoResource(overrides: Partial<ResourceSourceView> = {}): Resourc
 }
 
 function flushMicrotasks() {
-  return new Promise(resolve => setTimeout(resolve, 10))
+  return new Promise(resolve => setTimeout(resolve, 0))
 }
 
 function stubCanvas(options: { pixelValue?: number; throwSecurityError?: boolean } = {}) {

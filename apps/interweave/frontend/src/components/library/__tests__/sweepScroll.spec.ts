@@ -2,7 +2,7 @@
 
 import { fromAny } from '@total-typescript/shoehorn'
 import type { Mock } from 'vite-plus/test'
-import { describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import {
   SWEEP_EDGE_ZONE,
@@ -157,6 +157,7 @@ function touchMove(clientY: number, touches = [{ clientX: 0, clientY }]) {
   return { touches, preventDefault: vi.fn<() => void>() }
 }
 
+afterEach(() => document.body.replaceChildren())
 describe('SweepScrollController：鼠标扫选', () => {
   it('主键按下即武装，方向按按下行的当前状态定死', () => {
     const harness = createSweep({ checkedIds: [] })

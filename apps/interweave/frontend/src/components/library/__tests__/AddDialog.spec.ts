@@ -188,7 +188,8 @@ describe('AddDialog', () => {
       const dropZone = mounted.host.querySelector<HTMLButtonElement>('[data-file-drop-target="library-add-files"]')
       expect(dropZone).toBeTruthy()
       expect(dropZone?.textContent).toContain('拖入文件或文件夹')
-      dropZone?.click()
+      expect(dropZone).not.toBeNull()
+      dropZone!.click()
       await nextTick()
       expect(onPickFiles).toHaveBeenCalledOnce()
     } finally {
@@ -216,10 +217,12 @@ describe('AddDialog', () => {
       expect(dirItem).toBeTruthy()
       const dropdownEl = dropdown as WebUiModule.WebUiDropdown
       dropdownEl.open = true
-      fileItem?.click()
+      expect(fileItem).toBeTruthy()
+      fileItem!.click()
       expect(dropdownEl.open).toBe(false)
       dropdownEl.open = true
-      dirItem?.click()
+      expect(dirItem).toBeTruthy()
+      dirItem!.click()
       expect(dropdownEl.open).toBe(false)
       await nextTick()
       expect(onPickFiles).not.toHaveBeenCalled()
