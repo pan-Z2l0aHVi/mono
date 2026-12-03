@@ -6,7 +6,7 @@
 
 这是 `@greypan/web-ui` 的 Vue 集成和预览应用。它展示组件在真实 Vue 应用中的用法，并提供可交互预览。
 
-![Vue Web UI Demo 预览](./docs/preview.CN.jpg)
+[![Vue Web UI Demo 预览](https://pub-fe49512858e84a0c900227d3a9c9404a.r2.dev/markdown/Screenshot_JPG_localhost_2026-12-03_10-06-25.jpg)](https://pan-z2l0ahvi.github.io/mono/vue-web-ui-demo)
 
 **在线演示：** [Vue Web UI Demo](https://pan-z2l0ahvi.github.io/mono/vue-web-ui-demo)
 

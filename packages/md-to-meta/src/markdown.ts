@@ -181,6 +181,16 @@ function imageOf(node: MdNode): MdNode | undefined {
   return children[0]
 }
 
+/** 段落的唯一子节点是链接包裹的一张图片时，同时保留图片与链接，仍投影成结构化 `img`。 */
+function linkedImageOf(node: MdNode): { href: string; image: MdNode } | undefined {
+  const children = node.children ?? []
+  if (children.length !== 1 || children[0]?.type !== 'link') return undefined
+  const link = children[0]
+  const inner = link.children ?? []
+  if (inner.length !== 1 || inner[0]?.type !== 'image') return undefined
+  return { href: link.url ?? '', image: inner[0] }
+}
+
 /** 列表项：行内内容放进 `content`，嵌套块（子列表、引用块……）放进 `children`。 */
 async function listItemNode(node: MdNode, ctx: ParseContext): Promise<MetaNode> {
   const blocks = node.children ?? []
@@ -211,6 +221,14 @@ async function blockNode(node: MdNode, ctx: ParseContext): Promise<MetaNode | un
       return { label, id: `section-${++ctx.headings}`, content }
     }
     case 'paragraph': {
+      const linkedImage = linkedImageOf(node)
+      if (linkedImage)
+        return {
+          label: 'img',
+          src: linkedImage.image.url ?? '',
+          alt: linkedImage.image.alt ?? '',
+          ...(linkedImage.href ? { href: linkedImage.href } : {})
+        }
       const image = imageOf(node)
       if (image) return { label: 'img', src: image.url ?? '', alt: image.alt ?? '' }
       const rows = tableRowsOf(node, ctx.source)

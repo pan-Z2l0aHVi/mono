@@ -11,6 +11,7 @@ export interface RawPreviewMarkdownNode {
   content?: string
   src?: string
   alt?: string
+  href?: string
   children?: RawPreviewMarkdownNode[]
   path?: string
 }

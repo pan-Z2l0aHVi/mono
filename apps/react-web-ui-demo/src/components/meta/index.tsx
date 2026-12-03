@@ -57,7 +57,10 @@ function MetaNodeView({
   if (!node) return null
   if (node.label === 'codeblock')
     return <Codeblock nodes={nodes} preview={preview} variants={fenceGroupVariants(nodes)} switchLabel={variantLabel} />
-  if (node.label === 'img') return <img src={node.src} alt={node.alt ?? ''} />
+  if (node.label === 'img') {
+    const image = <img src={node.src} alt={node.alt ?? ''} />
+    return node.href ? <a href={node.href}>{image}</a> : image
+  }
 
   const properties: Record<string, unknown> = {}
   if (node.id) properties.id = node.id

@@ -8,7 +8,7 @@ const meta = [
   { label: 'p', content: "<a href=\"https://www.npmjs.com/package/@greypan/web-ui\"><img src=\"https://img.shields.io/npm/v/@greypan/web-ui\" alt=\"npm version\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/web-ui\"><img src=\"https://img.shields.io/npm/dm/@greypan/web-ui\" alt=\"npm downloads\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/web-ui\"><img src=\"https://img.shields.io/node/v/@greypan/web-ui\" alt=\"node version\"></a>\n<a href=\"https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml\"><img src=\"https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml/badge.svg\" alt=\"CI\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/web-ui\"><img src=\"https://img.shields.io/npm/l/@greypan/web-ui\" alt=\"License: MIT\"></a>" },
   { label: 'p', content: "<a href=\"./README.md\">English</a> | 简体中文" },
   { label: 'h2', id: 'section-2', content: "在线体验" },
-  { label: 'img', src: "./docs/preview.CN.jpg", alt: "预览" },
+  { label: 'img', src: "https://pub-fe49512858e84a0c900227d3a9c9404a.r2.dev/markdown/Screenshot_JPG_localhost_2026-12-03_10-06-25.jpg", alt: "预览", href: "https://pan-z2l0ahvi.github.io/mono/react-web-ui-demo" },
   {
     label: 'ul',
     children: [

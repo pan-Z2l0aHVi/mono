@@ -78,6 +78,18 @@ describe('通用 meta 渲染', () => {
     expect(wrapper.find('[data-demo]').exists()).toBe(true)
   })
 
+  it('链接图片渲染为可点击的 img', () => {
+    const wrapper = mount(MetaComp, {
+      props: {
+        nodes: [{ label: 'img', src: './shot.png', alt: '截图', href: 'https://example.com/demo' }] as MetaNode[]
+      }
+    })
+    const link = wrapper.find('a[href="https://example.com/demo"]')
+    expect(link.exists()).toBe(true)
+    expect(link.find('img').attributes('src')).toBe('./shot.png')
+    expect(link.find('img').attributes('alt')).toBe('截图')
+  })
+
   it('中英文 README 的安装选项和命令一致', () => {
     const readCommands = (nodes: typeof readme) =>
       fenceGroupVariants(groupedMetaNodes(nodes).find(group => group.length > 1 && group[0]?.lang === 'npm')!)!.map(

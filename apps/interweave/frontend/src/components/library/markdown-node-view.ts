@@ -2,6 +2,7 @@ import { MDM_TABLE_WRAP_CLASS } from '@greypan/md-to-meta/contract'
 import { bindScrollableWrap } from '@greypan/md-to-meta/scrollable-wrap'
 import { defineComponent, h, type PropType, type VNode } from 'vue'
 
+import { SANITIZED_LINK_ATTRIBUTE } from './markdown-html'
 import type { SafeMarkdownNode } from './previewSession'
 
 /*
@@ -51,8 +52,10 @@ export const MarkdownNodeView = defineComponent({
             : h('li', { innerHTML: node.html ?? '' })
         case 'hr':
           return h('hr')
-        case 'img':
-          return h('img', { src: node.src, alt: node.alt, loading: 'lazy', referrerpolicy: 'no-referrer' })
+        case 'img': {
+          const image = h('img', { src: node.src, alt: node.alt, loading: 'lazy', referrerpolicy: 'no-referrer' })
+          return node.href ? h('a', { [SANITIZED_LINK_ATTRIBUTE]: node.href }, [image]) : image
+        }
         case 'codeblock':
           return h('div', { class: 'mdm-code-host', innerHTML: node.html })
       }

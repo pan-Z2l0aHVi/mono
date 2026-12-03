@@ -97,6 +97,14 @@ describe('generate', () => {
     expect(css).toContain("html[data-theme='dark']")
   })
 
+  it('链接图片的 href 一并写进 meta 模块', async () => {
+    const { root } = layout(source => `${source}\n\n[![截图](./shot.png)](https://example.com/demo)\n`)
+    const { files } = await generate(resolve(root))
+    const module = files.find(file => file.path.endsWith('button.CN.meta.js'))?.content ?? ''
+    expect(module).toContain("label: 'img'")
+    expect(module).toContain('href: "https://example.com/demo"')
+  })
+
   it('不同语言各自落一个扩展名，exec 不参与扩展名映射', async () => {
     const { root } = layout()
     const { files } = await generate(resolve(root, './docs/*.md', []))

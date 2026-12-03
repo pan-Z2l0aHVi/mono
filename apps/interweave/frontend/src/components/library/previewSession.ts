@@ -21,7 +21,7 @@ export type SafeMarkdownNode =
   | { label: 'ul' | 'ol' | 'blockquote' | 'table' | 'tr'; children: SafeMarkdownNode[] }
   | { label: 'li'; html?: string; children?: SafeMarkdownNode[] }
   | { label: 'hr' }
-  | { label: 'img'; src: string; alt: string }
+  | { label: 'img'; src: string; alt: string; href?: string }
   | { label: 'codeblock'; html: string }
 
 export type PreviewState =
@@ -163,7 +163,8 @@ function sanitizeMarkdownNode(node: RawPreviewMarkdownNode): SafeMarkdownNode | 
     case 'img': {
       const src = allowedImageTarget(node.src ?? '')
       if (src === null) return null
-      return { label: 'img', src, alt: node.alt ?? '' }
+      const href = node.href === undefined ? null : allowedLinkTarget(node.href)
+      return { label: 'img', src, alt: node.alt ?? '', ...(href ? { href } : {}) }
     }
     case 'codeblock':
       return { label: 'codeblock', html: node.content ?? '' }

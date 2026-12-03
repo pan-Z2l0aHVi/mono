@@ -25,6 +25,7 @@ function serializeNode(node: MetaNode, indent: string): string {
   if (node.content !== undefined) fields.push(`content: ${JSON.stringify(node.content)}`)
   if (node.src !== undefined) fields.push(`src: ${JSON.stringify(node.src)}`)
   if (node.alt !== undefined) fields.push(`alt: ${JSON.stringify(node.alt)}`)
+  if (node.href !== undefined) fields.push(`href: ${JSON.stringify(node.href)}`)
   if (node.lang !== undefined) fields.push(`lang: ${JSON.stringify(node.lang)}`)
   if (node.meta !== undefined) fields.push(`meta: ${JSON.stringify(node.meta)}`)
   if (node.path !== undefined) fields.push(`path: '${node.path}'`)

@@ -166,6 +166,25 @@ describe('PreviewMarkdown（浏览器）', () => {
     }
   })
 
+  it('链接图片渲染为可点击的 a 包裹 img，点击交 openExternal', async () => {
+    const openExternal = vi.fn<(target: string) => Promise<void>>(() => Promise.resolve())
+    const mounted = mountMarkdownSession(
+      '[![图](https://example.com/ok.png)](https://example.com/demo)\n',
+      openExternal
+    )
+    try {
+      await waitFor(() => !!mounted.host.querySelector('[data-preview-markdown] a[data-md-href] img'), '图片未渲染')
+      const anchor = mounted.host.querySelector<HTMLAnchorElement>('[data-preview-markdown] a[data-md-href]')
+      expect(anchor?.getAttribute('data-md-href')).toBe('https://example.com/demo')
+      expect(anchor?.querySelector('img')?.getAttribute('src')).toBe('https://example.com/ok.png')
+      anchor!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+      await nextTick()
+      expect(openExternal).toHaveBeenCalledWith('https://example.com/demo')
+    } finally {
+      mounted.unmount()
+    }
+  })
+
   it('raw HTML 自带的 data-md-href 不产生可点外链，点击不触发 openExternal', async () => {
     const openExternal = vi.fn<(target: string) => Promise<void>>(() => Promise.resolve())
     const hostile = '前文\n\n<a data-md-href="file:///etc/passwd">\n点我\n</a>\n'
