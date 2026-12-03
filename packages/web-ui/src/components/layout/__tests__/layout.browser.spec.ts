@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 
 import type { WebUiDrawer } from '@/components/drawer'
+import type { WebUiIcon } from '@/components/icon'
+import { codexSidebar } from '@/icons'
 import { getDialog, pollUntil, query, queryA11y, waitForAnimationsToFinish, waitForFrame } from '@/shared/test-utils'
 import { scrollWindowTo, setViewport } from '@/shared/test-utils/viewport'
 
@@ -1117,6 +1119,40 @@ describe('WebUiLayout 组件（浏览器）', () => {
       const drawer = query<WebUiDrawer>(layout.shadowRoot, 'web-ui-drawer')
       expect(drawer.hasAttribute('aria-dialog-label')).toBe(false)
       expect(getDialog(drawer).getAttribute('aria-label')).toBe('Main navigation')
+    })
+  })
+
+  /*
+   * 两枚 Toggle 共用同一枚 codex:sidebar，且都显式抬到 18px：该图标 24 画布自带约 5px 内缩，
+   * 按默认 16px 渲染会比其它同尺寸满幅图标小一档（见 layout/index.ts 的注释）。
+   * 钉渲染宽度而不是只钉 size 属性，才能挡住「属性在、CSS 又覆盖回去」这类回归。
+   */
+  describe('Toggle 图标', () => {
+    const toggleIconSvg = (layout: WebUiLayout, selector: string) => {
+      const button = query(layout.shadowRoot, selector)
+      // 图标是 button 的 light DOM 子节点（经默认 slot 投影），不在它的 shadow root 里。
+      const icon = query<WebUiIcon>(button, 'web-ui-icon')
+      expect(icon.icon).toBe(codexSidebar)
+      return query(icon.shadowRoot, 'svg')
+    }
+
+    it('桌面 Toggle 与移动端 Toggle 渲染同一枚 18px 的 codex:sidebar', async () => {
+      await setViewport(DESKTOP_VIEWPORT.width, DESKTOP_VIEWPORT.height)
+      const desktop = createLayout()
+      desktop.sidebarCollapsible = true
+      await desktop.updateComplete
+      const desktopSvg = toggleIconSvg(desktop, '.sidebar-toggle')
+      await waitForFrame()
+      expect(desktopSvg.getBoundingClientRect().width).toBe(18)
+
+      document.body.replaceChildren()
+      await setViewport(MOBILE_VIEWPORT.width, MOBILE_VIEWPORT.height)
+      const mobile = createLayout()
+      mobile.mobile = true
+      await mobile.updateComplete
+      const mobileSvg = toggleIconSvg(mobile, '.mobile-toggle')
+      await waitForFrame()
+      expect(mobileSvg.getBoundingClientRect().width).toBe(18)
     })
   })
 })
