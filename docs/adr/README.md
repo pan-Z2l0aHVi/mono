@@ -2,17 +2,18 @@
 
 ADR 只记录架构设计、技术选型、特殊事项及其取舍；实现细节以源码、配置、测试和对应文档为准。
 
-| ADR                                            | 状态   | 决策                                                   | 何时读取                                                                    |
-| ---------------------------------------------- | ------ | ------------------------------------------------------ | --------------------------------------------------------------------------- |
-| [0001](./0001-build-toolchain.md)              | 已接受 | 统一构建工具链与本地 POSIX 边界                        | 修改 Vite Plus、构建、测试工具链或 `mise` 环境                              |
-| [0002](./0002-release-planes.md)               | 已接受 | npm 与 Wails 双发布平面隔离                            | 修改 npm / Wails 发布流程或 Version PR 权限                                 |
-| [0003](./0003-web-ui-components.md)            | 已接受 | Web UI 组件架构与内置无障碍回退                        | 修改 `web-ui` 公共契约、事件模型、框架类型、icon 或 `aria*` 文案            |
-| [0004](./0004-web-ui-composition.md)           | 已接受 | Web UI 组合、渲染与受控 Layout 架构                    | 修改 overlay 定位、portal、token、`@lit/context`、toast 或 `layout[mobile]` |
-| [0005](./0005-monorepo-tooling-and-scripts.md) | 已接受 | 脚本执行面、依赖拓扑门禁与 `monorepo-kit` 链协议       | 修改 `scripts/` 边界、依赖门禁、`monorepo-kit` 插件链或 `testPorts`         |
-| [0006](./0006-md-to-meta.md)                   | 已接受 | 通用 markdown 结构化引擎 `md-to-meta`                  | 修改 meta 节点投影、围栏落盘、`theme.css` 或 README 渲染边界                |
-| [0007](./0007-interweave-backend.md)           | 已接受 | Interweave 后端分层、Wails allowlist 与 SQLite WAL     | 修改 `interweave` Go 模块、Wails Service、bindings 或 SQLite 并发模型       |
-| [0008](./0008-interweave-menu-and-settings.md) | 已接受 | Interweave 菜单、Go 拥有设置与 Win11 Snap 特殊处理     | 修改 Interweave 菜单形态、设置所有权、dev/prod 隔离或 Windows 顶栏          |
-| [0009](./0009-interweave-mcp-backend.md)       | 已接受 | Interweave 内嵌无状态 MCP 后端架构与安全边界           | 修改 Interweave MCP 服务端、中间件链或本地安全策略                          |
-| [0010](./0010-interweave-map-architecture.md)  | 已接受 | Interweave 关系图谱页（Map）自研 Canvas 与 Go 布局架构 | 修改图谱画布引擎、Action Stack、`maplayout` 或原子图谱 API                  |
-| [0011](./0011-codex-review-gate.md)            | 已接受 | Codex 自动 PR 审查门与安全不变量                       | 修改 CI 审查 job、可信基线隔离、幂等复用或单头推进队列                      |
-| [0012](./0012-agent-context-architecture.md)   | 已接受 | 精简 Agent Context 体系、跨端适配与 skill 自包含边界   | 修改 agent 指令分层、删留判据、作用域 rules、软链或自撰 skill 边界          |
+| ADR                                             | 状态   | 决策                                                   | 何时读取                                                                    |
+| ----------------------------------------------- | ------ | ------------------------------------------------------ | --------------------------------------------------------------------------- |
+| [0001](./0001-build-toolchain.md)               | 已接受 | 统一构建工具链与本地 POSIX 边界                        | 修改 Vite Plus、构建、测试工具链或 `mise` 环境                              |
+| [0002](./0002-release-planes.md)                | 已接受 | npm 与 Wails 双发布平面隔离                            | 修改 npm / Wails 发布流程或 Version PR 权限                                 |
+| [0003](./0003-web-ui-components.md)             | 已接受 | Web UI 组件架构与内置无障碍回退                        | 修改 `web-ui` 公共契约、事件模型、框架类型、icon 或 `aria*` 文案            |
+| [0004](./0004-web-ui-composition.md)            | 已接受 | Web UI 组合、渲染与受控 Layout 架构                    | 修改 overlay 定位、portal、token、`@lit/context`、toast 或 `layout[mobile]` |
+| [0005](./0005-monorepo-tooling-and-scripts.md)  | 已接受 | 脚本执行面、依赖拓扑门禁与 `monorepo-kit` 链协议       | 修改 `scripts/` 边界、依赖门禁、`monorepo-kit` 插件链或 `testPorts`         |
+| [0006](./0006-md-to-meta.md)                    | 已接受 | 通用 markdown 结构化引擎 `md-to-meta`                  | 修改 meta 节点投影、围栏落盘、`theme.css` 或 README 渲染边界                |
+| [0007](./0007-interweave-backend.md)            | 已接受 | Interweave 后端分层、Wails allowlist 与 SQLite WAL     | 修改 `interweave` Go 模块、Wails Service、bindings 或 SQLite 并发模型       |
+| [0008](./0008-interweave-menu-and-settings.md)  | 已接受 | Interweave 菜单、Go 拥有设置与 Win11 Snap 特殊处理     | 修改 Interweave 菜单形态、设置所有权、dev/prod 隔离或 Windows 顶栏          |
+| [0009](./0009-interweave-mcp-backend.md)        | 已接受 | Interweave 内嵌无状态 MCP 后端架构与安全边界           | 修改 Interweave MCP 服务端、中间件链或本地安全策略                          |
+| [0010](./0010-interweave-map-architecture.md)   | 已接受 | Interweave 关系图谱页（Map）自研 Canvas 与 Go 布局架构 | 修改图谱画布引擎、Action Stack、`maplayout` 或原子图谱 API                  |
+| [0011](./0011-codex-review-gate.md)             | 已接受 | Codex 自动 PR 审查门与安全不变量                       | 修改 CI 审查 job、可信基线隔离、幂等复用或单头推进队列                      |
+| [0012](./0012-agent-context-architecture.md)    | 已接受 | 精简 Agent Context 体系、跨端适配与 skill 自包含边界   | 修改 agent 指令分层、删留判据、作用域 rules、软链或自撰 skill 边界          |
+| [0013](./0013-backend-services-architecture.md) | 已接受 | 后端服务命名边界、Gin 样板与 Monorepo 集成方式         | 新增或修改 `apps/*-server` 后端服务、Go 模块策略或后端 CI 接入              |

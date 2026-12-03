@@ -290,8 +290,8 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     '.mise.toml',
     'pnpm-lock.yaml',
     'cspell.json',
-    'apps/interweave/go.mod',
-    'apps/interweave/go.sum',
+    'apps/*/go.mod',
+    'apps/*/go.sum',
     'apps/interweave/build/**',
     '.github/actions/setup-deps/action.yml',
     '.github/workflows/ci.yml',
@@ -312,7 +312,11 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     const escaped = wailsPath.replaceAll('.', '\\.')
     assert.ok(scopeStep.includes(escaped), `prepare-warm Wails scope must include ${wailsPath}`)
     const matchingPushPath = wailsPath.endsWith('/') ? `${wailsPath}**` : wailsPath
-    assert.ok(pushPaths.includes(matchingPushPath), `prepare-warm Wails path ${wailsPath} must be in ci.yml push.paths`)
+    const coveredByPushPaths =
+      pushPaths.includes(matchingPushPath) ||
+      (wailsPath.startsWith('apps/interweave/go.') &&
+        pushPaths.includes(wailsPath.replace('apps/interweave/', 'apps/*/')))
+    assert.ok(coveredByPushPaths, `prepare-warm Wails path ${wailsPath} must be covered by ci.yml push.paths`)
   }
   assert.match(cacheWarmup, /wails: 'true'/)
   assert.match(cacheWarmup, /go-cache: 'true'/)
@@ -326,7 +330,7 @@ function assertPullRequestValidationIsReadOnly(workflow) {
   assert.match(cacheWarmup, /playwright install chromium/)
   assert.match(
     cacheWarmup,
-    /apps\/interweave\/frontend\/dist\/\.keep[\s\S]*pnpm --filter @greypan\/interweave exec go vet \.\/\.\.\./
+    /apps\/interweave\/frontend\/dist\/\.keep[\s\S]*go vet \.\/\.\.\.[\s\S]*find apps -maxdepth 2 -name go\.mod/
   )
   const warmCspellCache = namedStep(cacheWarmup, 'Cache cspell results')
   assert.match(warmCspellCache, /uses: actions\/cache@v5/)
@@ -1573,7 +1577,7 @@ function matrixEntries(text) {
   assert.match(setup, /go env GOVERSION/)
   // 键与前缀同构且不含镜像段、github.sha 或 **/*.go：避免每次改 Go 文件滚存 170MB 挤压 10GB 缓存配额。
   assert.doesNotMatch(setup, /ImageOS|ImageVersion|\$\{\{[^}]*github\.sha|apps\/interweave\/\*\*\/\*\.go|%Y-W%V/)
-  assert.match(setup, /GO_MOD_HASH: \$\{\{ hashFiles\('apps\/interweave\/go\.mod', 'apps\/interweave\/go\.sum'\) \}\}/)
+  assert.match(setup, /GO_MOD_HASH: \$\{\{ hashFiles\('apps\/\*\/go\.mod', 'apps\/\*\/go\.sum'\) \}\}/)
   assert.match(setup, /TASKFILE_HASH: \$\{\{ hashFiles\('apps\/interweave\/build\/\*\*\/Taskfile\.yml'\) \}\}/)
   assert.match(setup, /week_slot="w\$\(\( \$\(date -u \+%s\) \/ 604800 \)\)"/)
   assert.match(setup, /gomod_key=\$\{RUNNER_OS\}-\$\{RUNNER_ARCH\}-gomod-\$\{goversion\}-\$\{GO_MOD_HASH\}/)

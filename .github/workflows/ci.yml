@@ -14,8 +14,8 @@ on:
       - '.mise.toml'
       - 'pnpm-lock.yaml'
       - 'cspell.json'
-      - 'apps/interweave/go.mod'
-      - 'apps/interweave/go.sum'
+      - 'apps/*/go.mod'
+      - 'apps/*/go.sum'
       - 'apps/interweave/build/**'
       - '.github/actions/setup-deps/action.yml'
       - '.github/workflows/ci.yml'
@@ -135,7 +135,10 @@ jobs:
           trap 'rm -rf apps/interweave/frontend/dist' EXIT
           mkdir -p apps/interweave/frontend/dist
           touch apps/interweave/frontend/dist/.keep
-          pnpm --filter @greypan/interweave exec go vet ./...
+          while IFS= read -r mod_file; do
+            mod_dir="$(dirname "$mod_file")"
+            (cd "$mod_dir" && go vet ./...)
+          done < <(find apps -maxdepth 2 -name go.mod | sort)
 
       - name: Cache cspell results
         uses: actions/cache@v5

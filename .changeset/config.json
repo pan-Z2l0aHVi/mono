@@ -23,6 +23,7 @@
     "@greypan/route-progress",
     "@greypan/test-kit",
     "@greypan/tsconfig",
+    "@greypan/user-server",
     "@greypan/vue-web-ui-demo",
     "@greypan/wuchale-vue"
   ]

@@ -122,7 +122,7 @@ runs:
       id: go-cache-paths
       shell: bash
       env:
-        GO_MOD_HASH: ${{ hashFiles('apps/interweave/go.mod', 'apps/interweave/go.sum') }}
+        GO_MOD_HASH: ${{ hashFiles('apps/*/go.mod', 'apps/*/go.sum') }}
         TASKFILE_HASH: ${{ hashFiles('apps/interweave/build/**/Taskfile.yml') }}
       run: |
         set -euo pipefail
