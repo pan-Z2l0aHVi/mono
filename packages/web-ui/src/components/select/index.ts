@@ -26,6 +26,9 @@ import style from './style.css?inline'
 installPointerFocusSuppression()
 
 const DEFAULT_TRIGGERS = ['click'] as const
+const SELECT_ALIGNS = ['left', 'center', 'right'] as const
+
+export type SelectAlign = (typeof SELECT_ALIGNS)[number]
 
 const OVERLAY_VARIABLES = [
   '--wui-overlay-min-width',
@@ -62,6 +65,24 @@ export class WebUiSelect extends defineOverlayDelayProps(FormAssociated(LitEleme
     syncFieldVariantAttribute(this, v, normalized)
   }
   private _variant: FieldVariant = 'glass'
+
+  /** 触发器内容水平对齐方式：`left`（默认，箭头在右）、`center`（整体居中）或 `right`（靠右紧邻箭头）。 */
+  @property({ type: String, reflect: true })
+  get align(): SelectAlign {
+    return this._align
+  }
+  set align(v: string) {
+    const normalized = normalizeLiteral(v, SELECT_ALIGNS, 'left')
+    if (this._align !== normalized) {
+      const old = this._align
+      this._align = normalized
+      this.requestUpdate('align', old)
+    }
+    if (v !== normalized && this.hasAttribute('align') && this.getAttribute('align') !== normalized) {
+      this.setAttribute('align', normalized)
+    }
+  }
+  private _align: SelectAlign = 'left'
 
   @property({ type: String, reflect: true })
   get trigger(): string {

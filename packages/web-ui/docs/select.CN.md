@@ -540,29 +540,74 @@ export default function Demo() {
 </template>
 ```
 
+### 触发器对齐
+
+`align` 控制触发器内容的水平对齐方式，支持 `left`（默认，内容靠左、箭头在右）、`center`（内容与箭头整体居中）与 `right`（内容靠右紧邻箭头）。搭配 `variant="ghost"` 使用时，适合在工具栏或标题旁紧凑排列。
+
+```tsx
+export default function Demo() {
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <web-ui-select aria-label="左对齐" variant="ghost" align="left" placeholder="靠左（默认）">
+        <web-ui-option value="a" label="选项 A"></web-ui-option>
+        <web-ui-option value="b" label="选项 B"></web-ui-option>
+      </web-ui-select>
+      <web-ui-select aria-label="居中对齐" variant="ghost" align="center" placeholder="居中对齐">
+        <web-ui-option value="a" label="选项 A"></web-ui-option>
+        <web-ui-option value="b" label="选项 B"></web-ui-option>
+      </web-ui-select>
+      <web-ui-select aria-label="右对齐" variant="ghost" align="right" placeholder="靠右紧靠箭头">
+        <web-ui-option value="a" label="选项 A"></web-ui-option>
+        <web-ui-option value="b" label="选项 B"></web-ui-option>
+      </web-ui-select>
+    </div>
+  )
+}
+```
+
+```vue
+<template>
+  <div class="flex flex-col items-start gap-3">
+    <web-ui-select aria-label="左对齐" variant="ghost" align="left" placeholder="靠左（默认）">
+      <web-ui-option value="a" label="选项 A"></web-ui-option>
+      <web-ui-option value="b" label="选项 B"></web-ui-option>
+    </web-ui-select>
+    <web-ui-select aria-label="居中对齐" variant="ghost" align="center" placeholder="居中对齐">
+      <web-ui-option value="a" label="选项 A"></web-ui-option>
+      <web-ui-option value="b" label="选项 B"></web-ui-option>
+    </web-ui-select>
+    <web-ui-select aria-label="右对齐" variant="ghost" align="right" placeholder="靠右紧靠箭头">
+      <web-ui-option value="a" label="选项 A"></web-ui-option>
+      <web-ui-option value="b" label="选项 B"></web-ui-option>
+    </web-ui-select>
+  </div>
+</template>
+```
+
 ## API
 
 ### 属性
 
-| 名称               | 说明                                                                                      | 类型                                | 默认值           |
-| ------------------ | ----------------------------------------------------------------------------------------- | ----------------------------------- | ---------------- |
-| `placeholder`      | 未选中时显示的占位文本。                                                                  | `string`                            | `''`             |
-| `variant`          | 触发器表面变体：`glass`（玻璃）、`secondary`（浅灰填充）、`ghost`（透明无框带状态层）。   | `'glass' \| 'secondary' \| 'ghost'` | `'glass'`        |
-| `icon`             | 图标触发器形态：保留右侧箭头，将 `trigger` 插槽作为左侧图标区并贴合内容宽度。             | `boolean`                           | `false`          |
-| `trigger`          | 触发手势集合，空格或逗号分隔：`click`、`hover`、`focus`、`none`；读回为逗号分隔的规范串。 | `string`                            | `'click'`        |
-| `show-delay`       | 悬停打开的延迟（毫秒）；只影响 hover 来源。                                               | `number`                            | `200`            |
-| `hide-delay`       | 悬停收起的延迟（毫秒）；只影响 hover 来源。                                               | `number`                            | `100`            |
-| `disabled`         | 禁用状态。                                                                                | `boolean`                           | `false`          |
-| `required`         | 必填校验。                                                                                | `boolean`                           | `false`          |
-| `portal`           | 在主题的 overlay 容器中渲染下拉面板。                                                     | `boolean`                           | `false`          |
-| `placement`        | 下拉面板位置，默认贴着触发器左下角向下展开。                                              | `Placement`                         | `'bottom-start'` |
-| `no-scroll-lock`   | 打开时不锁定页面滚动。                                                                    | `boolean`                           | `false`          |
-| `overlayContainer` | 显式指定面板挂载的 overlay 容器（property）。                                             | `OverlayContainer`                  | —                |
-| `name`             | 表单字段名。                                                                              | `string`                            | `''`             |
-| `aria-label`       | combobox 的可访问名称。                                                                   | `string \| null`                    | `null`           |
-| `value`            | 选中值。                                                                                  | `string`                            | `''`             |
-| `open`             | 声明式开关；直接写入静默，不派发 `open-change`。                                          | `boolean`                           | `false`          |
-| `isOpen`           | 当前是否打开（只读）。                                                                    | `boolean`                           | —                |
+| 名称               | 说明                                                                                              | 类型                                | 默认值           |
+| ------------------ | ------------------------------------------------------------------------------------------------- | ----------------------------------- | ---------------- |
+| `placeholder`      | 未选中时显示的占位文本。                                                                          | `string`                            | `''`             |
+| `variant`          | 触发器表面变体：`glass`（玻璃）、`secondary`（浅灰填充）、`ghost`（透明无框带状态层）。           | `'glass' \| 'secondary' \| 'ghost'` | `'glass'`        |
+| `align`            | 触发器内容水平对齐方式：`left`（靠左，箭头在右）、`center`（整体居中）、`right`（靠右紧邻箭头）。 | `'left' \| 'center' \| 'right'`     | `'left'`         |
+| `icon`             | 图标触发器形态：保留右侧箭头，将 `trigger` 插槽作为左侧图标区并贴合内容宽度。                     | `boolean`                           | `false`          |
+| `trigger`          | 触发手势集合，空格或逗号分隔：`click`、`hover`、`focus`、`none`；读回为逗号分隔的规范串。         | `string`                            | `'click'`        |
+| `show-delay`       | 悬停打开的延迟（毫秒）；只影响 hover 来源。                                                       | `number`                            | `200`            |
+| `hide-delay`       | 悬停收起的延迟（毫秒）；只影响 hover 来源。                                                       | `number`                            | `100`            |
+| `disabled`         | 禁用状态。                                                                                        | `boolean`                           | `false`          |
+| `required`         | 必填校验。                                                                                        | `boolean`                           | `false`          |
+| `portal`           | 在主题的 overlay 容器中渲染下拉面板。                                                             | `boolean`                           | `false`          |
+| `placement`        | 下拉面板位置，默认贴着触发器左下角向下展开。                                                      | `Placement`                         | `'bottom-start'` |
+| `no-scroll-lock`   | 打开时不锁定页面滚动。                                                                            | `boolean`                           | `false`          |
+| `overlayContainer` | 显式指定面板挂载的 overlay 容器（property）。                                                     | `OverlayContainer`                  | —                |
+| `name`             | 表单字段名。                                                                                      | `string`                            | `''`             |
+| `aria-label`       | combobox 的可访问名称。                                                                           | `string \| null`                    | `null`           |
+| `value`            | 选中值。                                                                                          | `string`                            | `''`             |
+| `open`             | 声明式开关；直接写入静默，不派发 `open-change`。                                                  | `boolean`                           | `false`          |
+| `isOpen`           | 当前是否打开（只读）。                                                                            | `boolean`                           | —                |
 
 ### 事件
 

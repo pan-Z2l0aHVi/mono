@@ -55,6 +55,42 @@ describe('WebUiSelect 组件（浏览器）', () => {
     expect(root.getByRole('combobox', { name: 'Global theme' }).length).toBe(1)
   })
 
+  it('align 控制 trigger 内容的水平对齐（left / center / right）', async () => {
+    const select = document.createElement('web-ui-select')
+    select.variant = 'ghost'
+    select.placeholder = '短'
+    select.innerHTML = '<web-ui-option value="a" label="Option A"></web-ui-option>'
+    document.body.append(select)
+    await select.updateComplete
+
+    const trigger = query<HTMLElement>(select.shadowRoot, '.select-trigger')
+    const label = query<HTMLElement>(select.shadowRoot, '.label')
+    const arrow = query<HTMLElement>(select.shadowRoot, '.arrow')
+
+    // 默认 left：label 占满剩余空间，文本靠左，箭头在最右
+    expect(getComputedStyle(label).textAlign).toBe('left')
+    expect(label.getBoundingClientRect().width).toBeGreaterThan(100)
+
+    // right：label 收缩贴合内容，紧邻右侧箭头（仅隔 8px gap）
+    select.align = 'right'
+    await select.updateComplete
+    const triggerRectRight = trigger.getBoundingClientRect()
+    const labelRectRight = label.getBoundingClientRect()
+    const arrowRectRight = arrow.getBoundingClientRect()
+    expect(arrowRectRight.left - labelRectRight.right).toBeCloseTo(8, 0)
+    expect(triggerRectRight.right - arrowRectRight.right).toBeCloseTo(12, 0)
+
+    // center：label + 箭头整体水平居中于 trigger
+    select.align = 'center'
+    await select.updateComplete
+    const triggerRectCenter = trigger.getBoundingClientRect()
+    const labelRectCenter = label.getBoundingClientRect()
+    const arrowRectCenter = arrow.getBoundingClientRect()
+    const contentMid = (labelRectCenter.left + arrowRectCenter.right) / 2
+    const triggerMid = (triggerRectCenter.left + triggerRectCenter.right) / 2
+    expect(Math.abs(contentMid - triggerMid)).toBeLessThan(2)
+  })
+
   it('icon 属性保留右侧箭头，左侧 slot 保持图标尺寸', async () => {
     const select = document.createElement('web-ui-select')
     select.icon = true
