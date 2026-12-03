@@ -90,8 +90,8 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
         />
       </div>
 
-      <h1 class="mb-3 text-[32px] font-bold tracking-tight text-(--wui-color-text)">@greypan Dev Kit</h1>
-      <p class="max-w-2xl text-base leading-relaxed text-(--wui-color-text-secondary) sm:text-lg">
+      <h1 class="mb-3 text-[32px] font-bold tracking-tight text-(--wui-color-text) text-balance">@greypan Dev Kit</h1>
+      <p class="max-w-2xl text-base leading-relaxed text-(--wui-color-text-secondary) sm:text-lg text-pretty">
         面向现代 TypeScript 与浏览器的零框架依赖工具集
       </p>
     </header>
