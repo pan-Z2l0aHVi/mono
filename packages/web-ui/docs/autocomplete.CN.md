@@ -22,6 +22,7 @@ export default function Demo() {
   return (
     <div className="flex flex-col items-start gap-3">
       <web-ui-autocomplete
+        aria-label="前端框架"
         value={text}
         placeholder="输入框架名"
         onInput={event => setText(event.currentTarget.value)}
@@ -45,7 +46,13 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex flex-col items-start gap-3">
-    <web-ui-autocomplete :value="text" placeholder="输入框架名" @input="onInput" @change="onChange">
+    <web-ui-autocomplete
+      aria-label="前端框架"
+      :value="text"
+      placeholder="输入框架名"
+      @input="onInput"
+      @change="onChange"
+    >
       <web-ui-option v-for="name in frameworks" :key="name" :value="name" :label="name"></web-ui-option>
     </web-ui-autocomplete>
     <output class="text-sm text-(--wui-color-text-secondary)">
@@ -102,7 +109,7 @@ export default function Demo() {
         </web-ui-select>
         <output className="text-sm text-(--wui-color-text-secondary)">当前模式：{mode}</output>
       </div>
-      <web-ui-autocomplete filter={mode} placeholder="输入框架名">
+      <web-ui-autocomplete aria-label="过滤模式演示" filter={mode} placeholder="输入框架名">
         {frameworks.map(name => (
           <web-ui-option key={name} value={name} label={name}></web-ui-option>
         ))}
@@ -123,7 +130,7 @@ export default function Demo() {
       </web-ui-select>
       <output class="text-sm text-(--wui-color-text-secondary)">当前模式：{{ mode }}</output>
     </div>
-    <web-ui-autocomplete :filter="mode" placeholder="输入框架名">
+    <web-ui-autocomplete aria-label="过滤模式演示" :filter="mode" placeholder="输入框架名">
       <web-ui-option v-for="name in frameworks" :key="name" :value="name" :label="name"></web-ui-option>
     </web-ui-autocomplete>
   </div>
@@ -166,6 +173,7 @@ export default function Demo() {
   return (
     <div className="flex flex-col items-start gap-3">
       <web-ui-autocomplete
+        aria-label="城市选择"
         placeholder="选中北京后再删掉一个字"
         onInput={event => {
           const host = event.currentTarget
@@ -197,7 +205,7 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex flex-col items-start gap-3">
-    <web-ui-autocomplete placeholder="选中北京后再删掉一个字" @input="onInput" @change="onChange">
+    <web-ui-autocomplete aria-label="城市选择" placeholder="选中北京后再删掉一个字" @input="onInput" @change="onChange">
       <web-ui-option v-for="city in cities" :key="city.value" :value="city.value" :label="city.label"></web-ui-option>
     </web-ui-autocomplete>
     <output class="text-sm text-(--wui-color-text-secondary)">
@@ -323,11 +331,18 @@ export default function Demo() {
 
   return (
     <div className="flex w-full max-w-full flex-col items-start gap-3">
-      <web-ui-autocomplete ref={fieldRef} className="max-w-full" filter="none" trigger="click focus">
+      <web-ui-autocomplete
+        ref={fieldRef}
+        className="max-w-full"
+        aria-label="多行自动完成"
+        filter="none"
+        trigger="click focus"
+      >
         <web-ui-textarea
           slot="trigger"
           rows={3}
           className="max-w-full [--wui-textarea-width:320px]"
+          aria-label="多行自动完成输入"
           placeholder="多行触发器：Enter 换行，Escape 或失焦关闭面板"
         ></web-ui-textarea>
         <web-ui-option value="bug" label="缺陷"></web-ui-option>
@@ -342,11 +357,12 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex w-full max-w-full flex-col items-start gap-3">
-    <web-ui-autocomplete ref="field" class="max-w-full" filter="none" trigger="click focus">
+    <web-ui-autocomplete ref="field" class="max-w-full" aria-label="多行自动完成" filter="none" trigger="click focus">
       <web-ui-textarea
         slot="trigger"
         :rows="3"
         class="max-w-full [--wui-textarea-width:320px]"
+        aria-label="多行自动完成输入"
         placeholder="多行触发器：Enter 换行，Escape 或失焦关闭面板"
       ></web-ui-textarea>
       <web-ui-option value="bug" label="缺陷"></web-ui-option>
@@ -380,6 +396,7 @@ export default function Demo() {
   return (
     <div className="flex flex-col items-start gap-3">
       <web-ui-autocomplete
+        aria-label="自定义输入值"
         allowCustomValue
         placeholder="输入候选之外的文本后按 Enter"
         onChange={event => {
@@ -402,7 +419,12 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex flex-col items-start gap-3">
-    <web-ui-autocomplete allow-custom-value placeholder="输入候选之外的文本后按 Enter" @change="onChange">
+    <web-ui-autocomplete
+      aria-label="自定义输入值"
+      allow-custom-value
+      placeholder="输入候选之外的文本后按 Enter"
+      @change="onChange"
+    >
       <web-ui-option v-for="name in frameworks" :key="name" :value="name" :label="name"></web-ui-option>
     </web-ui-autocomplete>
     <output class="text-sm text-(--wui-color-text-secondary)">
@@ -436,12 +458,12 @@ const frameworks = ['Vue', 'React', 'Svelte', 'Angular']
 export default function Demo() {
   return (
     <div className="flex flex-col items-start gap-3">
-      <web-ui-autocomplete value="Vue" disabled placeholder="禁用">
+      <web-ui-autocomplete aria-label="禁用状态示例" value="Vue" disabled placeholder="禁用">
         {frameworks.map(name => (
           <web-ui-option key={name} value={name} label={name}></web-ui-option>
         ))}
       </web-ui-autocomplete>
-      <web-ui-autocomplete value="Vue" readonly placeholder="只读">
+      <web-ui-autocomplete aria-label="只读状态示例" value="Vue" readonly placeholder="只读">
         {frameworks.map(name => (
           <web-ui-option key={name} value={name} label={name}></web-ui-option>
         ))}
@@ -454,10 +476,10 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex flex-col items-start gap-3">
-    <web-ui-autocomplete value="Vue" disabled placeholder="禁用">
+    <web-ui-autocomplete aria-label="禁用状态示例" value="Vue" disabled placeholder="禁用">
       <web-ui-option v-for="name in frameworks" :key="name" :value="name" :label="name"></web-ui-option>
     </web-ui-autocomplete>
-    <web-ui-autocomplete value="Vue" readonly placeholder="只读">
+    <web-ui-autocomplete aria-label="只读状态示例" value="Vue" readonly placeholder="只读">
       <web-ui-option v-for="name in frameworks" :key="name" :value="name" :label="name"></web-ui-option>
     </web-ui-autocomplete>
   </div>
@@ -475,7 +497,7 @@ const frameworks = ['Vue', 'React', 'Svelte', 'Angular']
 ```tsx
 export default function Demo() {
   return (
-    <web-ui-autocomplete clearable autocomplete="off" placeholder="搜索">
+    <web-ui-autocomplete aria-label="搜索框架" clearable autocomplete="off" placeholder="搜索">
       <span slot="prefix">🔍</span>
       <span slot="suffix">⌘K</span>
       <web-ui-option value="react" label="React"></web-ui-option>
@@ -487,7 +509,7 @@ export default function Demo() {
 
 ```vue
 <template>
-  <web-ui-autocomplete clearable autocomplete="off" placeholder="搜索">
+  <web-ui-autocomplete aria-label="搜索框架" clearable autocomplete="off" placeholder="搜索">
     <span slot="prefix">🔍</span>
     <span slot="suffix">⌘K</span>
     <web-ui-option value="react" label="React"></web-ui-option>
@@ -504,15 +526,15 @@ export default function Demo() {
 export default function Demo() {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <web-ui-autocomplete variant="glass" placeholder="Glass（默认）">
+      <web-ui-autocomplete aria-label="Glass 变体" variant="glass" placeholder="Glass（默认）">
         <web-ui-option value="react" label="React"></web-ui-option>
         <web-ui-option value="vue" label="Vue"></web-ui-option>
       </web-ui-autocomplete>
-      <web-ui-autocomplete variant="secondary" placeholder="Secondary 浅灰">
+      <web-ui-autocomplete aria-label="Secondary 变体" variant="secondary" placeholder="Secondary 浅灰">
         <web-ui-option value="react" label="React"></web-ui-option>
         <web-ui-option value="vue" label="Vue"></web-ui-option>
       </web-ui-autocomplete>
-      <web-ui-autocomplete variant="ghost" placeholder="Ghost 无框">
+      <web-ui-autocomplete aria-label="Ghost 变体" variant="ghost" placeholder="Ghost 无框">
         <web-ui-option value="react" label="React"></web-ui-option>
         <web-ui-option value="vue" label="Vue"></web-ui-option>
       </web-ui-autocomplete>
@@ -524,15 +546,15 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex flex-wrap items-center gap-3">
-    <web-ui-autocomplete variant="glass" placeholder="Glass（默认）">
+    <web-ui-autocomplete aria-label="Glass 变体" variant="glass" placeholder="Glass（默认）">
       <web-ui-option value="react" label="React"></web-ui-option>
       <web-ui-option value="vue" label="Vue"></web-ui-option>
     </web-ui-autocomplete>
-    <web-ui-autocomplete variant="secondary" placeholder="Secondary 浅灰">
+    <web-ui-autocomplete aria-label="Secondary 变体" variant="secondary" placeholder="Secondary 浅灰">
       <web-ui-option value="react" label="React"></web-ui-option>
       <web-ui-option value="vue" label="Vue"></web-ui-option>
     </web-ui-autocomplete>
-    <web-ui-autocomplete variant="ghost" placeholder="Ghost 无框">
+    <web-ui-autocomplete aria-label="Ghost 变体" variant="ghost" placeholder="Ghost 无框">
       <web-ui-option value="react" label="React"></web-ui-option>
       <web-ui-option value="vue" label="Vue"></web-ui-option>
     </web-ui-autocomplete>

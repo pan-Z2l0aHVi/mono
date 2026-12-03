@@ -22,6 +22,7 @@ export default function Demo() {
   return (
     <div className="flex flex-col items-start gap-3">
       <web-ui-autocomplete
+        aria-label="Frontend framework"
         value={text}
         placeholder="Type a framework name"
         onInput={event => setText(event.currentTarget.value)}
@@ -45,7 +46,13 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex flex-col items-start gap-3">
-    <web-ui-autocomplete :value="text" placeholder="Type a framework name" @input="onInput" @change="onChange">
+    <web-ui-autocomplete
+      aria-label="Frontend framework"
+      :value="text"
+      placeholder="Type a framework name"
+      @input="onInput"
+      @change="onChange"
+    >
       <web-ui-option v-for="name in frameworks" :key="name" :value="name" :label="name"></web-ui-option>
     </web-ui-autocomplete>
     <output class="text-sm text-(--wui-color-text-secondary)">
@@ -102,7 +109,7 @@ export default function Demo() {
         </web-ui-select>
         <output className="text-sm text-(--wui-color-text-secondary)">Current mode: {mode}</output>
       </div>
-      <web-ui-autocomplete filter={mode} placeholder="Type a framework name">
+      <web-ui-autocomplete aria-label="Filter mode demo" filter={mode} placeholder="Type a framework name">
         {frameworks.map(name => (
           <web-ui-option key={name} value={name} label={name}></web-ui-option>
         ))}
@@ -123,7 +130,7 @@ export default function Demo() {
       </web-ui-select>
       <output class="text-sm text-(--wui-color-text-secondary)">Current mode: {{ mode }}</output>
     </div>
-    <web-ui-autocomplete :filter="mode" placeholder="Type a framework name">
+    <web-ui-autocomplete aria-label="Filter mode demo" :filter="mode" placeholder="Type a framework name">
       <web-ui-option v-for="name in frameworks" :key="name" :value="name" :label="name"></web-ui-option>
     </web-ui-autocomplete>
   </div>
@@ -166,6 +173,7 @@ export default function Demo() {
   return (
     <div className="flex flex-col items-start gap-3">
       <web-ui-autocomplete
+        aria-label="City selection"
         placeholder="Select Beijing, then delete one character"
         onInput={event => {
           const host = event.currentTarget
@@ -197,7 +205,12 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex flex-col items-start gap-3">
-    <web-ui-autocomplete placeholder="Select Beijing, then delete one character" @input="onInput" @change="onChange">
+    <web-ui-autocomplete
+      aria-label="City selection"
+      placeholder="Select Beijing, then delete one character"
+      @input="onInput"
+      @change="onChange"
+    >
       <web-ui-option v-for="city in cities" :key="city.value" :value="city.value" :label="city.label"></web-ui-option>
     </web-ui-autocomplete>
     <output class="text-sm text-(--wui-color-text-secondary)">
@@ -323,11 +336,18 @@ export default function Demo() {
 
   return (
     <div className="flex w-full max-w-full flex-col items-start gap-3">
-      <web-ui-autocomplete ref={fieldRef} className="max-w-full" filter="none" trigger="click focus">
+      <web-ui-autocomplete
+        ref={fieldRef}
+        className="max-w-full"
+        aria-label="Multiline autocomplete"
+        filter="none"
+        trigger="click focus"
+      >
         <web-ui-textarea
           slot="trigger"
           rows={3}
           className="max-w-full [--wui-textarea-width:320px]"
+          aria-label="Multiline autocomplete input"
           placeholder="Multiline trigger: Enter inserts a newline, Escape or blur (with `focus` enabled) closes the panel"
         ></web-ui-textarea>
         <web-ui-option value="bug" label="Bug"></web-ui-option>
@@ -342,11 +362,18 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex w-full max-w-full flex-col items-start gap-3">
-    <web-ui-autocomplete ref="field" class="max-w-full" filter="none" trigger="click focus">
+    <web-ui-autocomplete
+      ref="field"
+      class="max-w-full"
+      aria-label="Multiline autocomplete"
+      filter="none"
+      trigger="click focus"
+    >
       <web-ui-textarea
         slot="trigger"
         :rows="3"
         class="max-w-full [--wui-textarea-width:320px]"
+        aria-label="Multiline autocomplete input"
         placeholder="Multiline trigger: Enter inserts a newline, Escape or blur (with `focus` enabled) closes the panel"
       ></web-ui-textarea>
       <web-ui-option value="bug" label="Bug"></web-ui-option>
@@ -380,6 +407,7 @@ export default function Demo() {
   return (
     <div className="flex flex-col items-start gap-3">
       <web-ui-autocomplete
+        aria-label="Custom value input"
         allowCustomValue
         placeholder="Type text outside the candidates, then press Enter"
         onChange={event => {
@@ -403,6 +431,7 @@ export default function Demo() {
 <template>
   <div class="flex flex-col items-start gap-3">
     <web-ui-autocomplete
+      aria-label="Custom value input"
       allow-custom-value
       placeholder="Type text outside the candidates, then press Enter"
       @change="onChange"
@@ -440,12 +469,12 @@ const frameworks = ['Vue', 'React', 'Svelte', 'Angular']
 export default function Demo() {
   return (
     <div className="flex flex-col items-start gap-3">
-      <web-ui-autocomplete value="Vue" disabled placeholder="Disabled">
+      <web-ui-autocomplete aria-label="Disabled example" value="Vue" disabled placeholder="Disabled">
         {frameworks.map(name => (
           <web-ui-option key={name} value={name} label={name}></web-ui-option>
         ))}
       </web-ui-autocomplete>
-      <web-ui-autocomplete value="Vue" readonly placeholder="Readonly">
+      <web-ui-autocomplete aria-label="Readonly example" value="Vue" readonly placeholder="Readonly">
         {frameworks.map(name => (
           <web-ui-option key={name} value={name} label={name}></web-ui-option>
         ))}
@@ -458,10 +487,10 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex flex-col items-start gap-3">
-    <web-ui-autocomplete value="Vue" disabled placeholder="Disabled">
+    <web-ui-autocomplete aria-label="Disabled example" value="Vue" disabled placeholder="Disabled">
       <web-ui-option v-for="name in frameworks" :key="name" :value="name" :label="name"></web-ui-option>
     </web-ui-autocomplete>
-    <web-ui-autocomplete value="Vue" readonly placeholder="Readonly">
+    <web-ui-autocomplete aria-label="Readonly example" value="Vue" readonly placeholder="Readonly">
       <web-ui-option v-for="name in frameworks" :key="name" :value="name" :label="name"></web-ui-option>
     </web-ui-autocomplete>
   </div>
@@ -479,7 +508,7 @@ The default trigger supports input properties and prefix/suffix slots. Clearing 
 ```tsx
 export default function Demo() {
   return (
-    <web-ui-autocomplete clearable autocomplete="off" placeholder="Search">
+    <web-ui-autocomplete aria-label="Search frameworks" clearable autocomplete="off" placeholder="Search">
       <span slot="prefix">🔍</span>
       <span slot="suffix">⌘K</span>
       <web-ui-option value="react" label="React"></web-ui-option>
@@ -491,7 +520,7 @@ export default function Demo() {
 
 ```vue
 <template>
-  <web-ui-autocomplete clearable autocomplete="off" placeholder="Search">
+  <web-ui-autocomplete aria-label="Search frameworks" clearable autocomplete="off" placeholder="Search">
     <span slot="prefix">🔍</span>
     <span slot="suffix">⌘K</span>
     <web-ui-option value="react" label="React"></web-ui-option>
@@ -508,15 +537,15 @@ export default function Demo() {
 export default function Demo() {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <web-ui-autocomplete variant="glass" placeholder="Glass (default)">
+      <web-ui-autocomplete aria-label="Glass variant" variant="glass" placeholder="Glass (default)">
         <web-ui-option value="react" label="React"></web-ui-option>
         <web-ui-option value="vue" label="Vue"></web-ui-option>
       </web-ui-autocomplete>
-      <web-ui-autocomplete variant="secondary" placeholder="Secondary">
+      <web-ui-autocomplete aria-label="Secondary variant" variant="secondary" placeholder="Secondary">
         <web-ui-option value="react" label="React"></web-ui-option>
         <web-ui-option value="vue" label="Vue"></web-ui-option>
       </web-ui-autocomplete>
-      <web-ui-autocomplete variant="ghost" placeholder="Ghost">
+      <web-ui-autocomplete aria-label="Ghost variant" variant="ghost" placeholder="Ghost">
         <web-ui-option value="react" label="React"></web-ui-option>
         <web-ui-option value="vue" label="Vue"></web-ui-option>
       </web-ui-autocomplete>
@@ -528,15 +557,15 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex flex-wrap items-center gap-3">
-    <web-ui-autocomplete variant="glass" placeholder="Glass (default)">
+    <web-ui-autocomplete aria-label="Glass variant" variant="glass" placeholder="Glass (default)">
       <web-ui-option value="react" label="React"></web-ui-option>
       <web-ui-option value="vue" label="Vue"></web-ui-option>
     </web-ui-autocomplete>
-    <web-ui-autocomplete variant="secondary" placeholder="Secondary">
+    <web-ui-autocomplete aria-label="Secondary variant" variant="secondary" placeholder="Secondary">
       <web-ui-option value="react" label="React"></web-ui-option>
       <web-ui-option value="vue" label="Vue"></web-ui-option>
     </web-ui-autocomplete>
-    <web-ui-autocomplete variant="ghost" placeholder="Ghost">
+    <web-ui-autocomplete aria-label="Ghost variant" variant="ghost" placeholder="Ghost">
       <web-ui-option value="react" label="React"></web-ui-option>
       <web-ui-option value="vue" label="Vue"></web-ui-option>
     </web-ui-autocomplete>

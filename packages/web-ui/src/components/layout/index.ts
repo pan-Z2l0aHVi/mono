@@ -485,7 +485,7 @@ export class WebUiLayout extends LitElement {
         controlled
         draggable
         page-shift
-        aria-dialog-label=${resolveBuiltinLabelSet(this.ariaLabels, 'mainNavigation')}
+        .ariaDialogLabel=${resolveBuiltinLabelSet(this.ariaLabels, 'mainNavigation')}
         @open-change="${this._onDrawerChange}"
         style="${styleMap({
           '--wui-drawer-width': this.sidebarWidth,

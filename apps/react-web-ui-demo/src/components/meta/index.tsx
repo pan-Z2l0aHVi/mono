@@ -1,6 +1,6 @@
 import { fenceGroupVariants, groupedMetaNodes, headingMarkLevel } from '@greypan/doc-demo-kit'
 import type { MetaNode } from '@greypan/md-to-meta'
-import { MDM_TABLE_WRAP_CLASS } from '@greypan/md-to-meta/contract'
+import { bindScrollableWrap, MDM_TABLE_WRAP_CLASS } from '@greypan/md-to-meta/contract'
 import {
   cooliconsHeading1Bulk,
   cooliconsHeading2Bulk,
@@ -90,7 +90,7 @@ function MetaNodeView({
    */
   if (node.label === 'table') {
     return (
-      <div className={MDM_TABLE_WRAP_CLASS}>
+      <div ref={bindScrollableWrap} className={MDM_TABLE_WRAP_CLASS}>
         {createElement('table', properties, createElement('tbody', null, children))}
       </div>
     )

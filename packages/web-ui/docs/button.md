@@ -499,19 +499,22 @@ All seven variables in the table are declared on the `<web-ui-button>` host. `--
 
 `--wui-button-color` / `--wui-button-bg` / `--wui-button-bg-hover` / `--wui-button-bg-active` are declared on the host by the variant, so an inherited value cannot override them. Write them on this host or in an inline `style`.
 
-The hover / active colors of `primary` and `secondary` are derived from `--wui-button-bg`, so changing only the background deepens those two states along with it. `danger` and `glass` do not follow this, so changing their background means supplying those two states yourself.
+The hover / active colors of `primary` and `secondary` are derived from `--wui-button-bg`, so changing only the background deepens those two states along with it. `danger` and `glass` do not follow this, so changing their background means supplying those two states yourself. When customizing `--wui-button-bg`, always verify the contrast of `--wui-button-color`—white text only meets AA on sufficiently dark backgrounds.
 
 ```tsx
 import { lucideUpload } from '@greypan/web-ui/icons'
 import type { CSSProperties } from 'react'
 
-const successOnly = { '--wui-button-bg': 'var(--wui-color-success)' } as CSSProperties
+const successOnly = {
+  '--wui-button-color': '#09090b',
+  '--wui-button-bg': 'var(--wui-color-success)'
+} as CSSProperties
 
 const fourStates = {
-  '--wui-button-color': 'var(--wui-color-on-accent)',
+  '--wui-button-color': '#09090b',
   '--wui-button-bg': 'var(--wui-color-success)',
-  '--wui-button-bg-hover': 'var(--wui-color-accent)',
-  '--wui-button-bg-active': 'var(--wui-color-warning)'
+  '--wui-button-bg-hover': 'var(--wui-color-warning)',
+  '--wui-button-bg-active': '#4ade80'
 } as CSSProperties
 
 export default function Demo() {
@@ -548,13 +551,16 @@ export default function Demo() {
 import { lucideUpload } from '@greypan/web-ui/icons'
 import type { CSSProperties } from 'vue'
 
-const successOnly = { '--wui-button-bg': 'var(--wui-color-success)' } as CSSProperties
+const successOnly = {
+  '--wui-button-color': '#09090b',
+  '--wui-button-bg': 'var(--wui-color-success)'
+} as CSSProperties
 
 const fourStates = {
-  '--wui-button-color': 'var(--wui-color-on-accent)',
+  '--wui-button-color': '#09090b',
   '--wui-button-bg': 'var(--wui-color-success)',
-  '--wui-button-bg-hover': 'var(--wui-color-accent)',
-  '--wui-button-bg-active': 'var(--wui-color-warning)'
+  '--wui-button-bg-hover': 'var(--wui-color-warning)',
+  '--wui-button-bg-active': '#4ade80'
 } as CSSProperties
 </script>
 ```

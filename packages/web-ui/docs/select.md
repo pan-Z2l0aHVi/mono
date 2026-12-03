@@ -34,7 +34,7 @@ export default function Demo() {
         <web-ui-button onClick={() => setFramework('')}>Clear</web-ui-button>
         <output className="text-sm text-(--wui-color-text-secondary)">Current value: {framework || '(empty)'}</output>
       </div>
-      <web-ui-select placeholder="Disabled" disabled>
+      <web-ui-select aria-label="Disabled example" placeholder="Disabled" disabled>
         <web-ui-option value="a" label="Unavailable"></web-ui-option>
       </web-ui-select>
     </div>
@@ -59,7 +59,7 @@ export default function Demo() {
       <web-ui-button @click="framework = ''">Clear</web-ui-button>
       <output class="text-sm text-(--wui-color-text-secondary)">Current value: {{ framework || '(empty)' }}</output>
     </div>
-    <web-ui-select placeholder="Disabled" disabled>
+    <web-ui-select aria-label="Disabled example" placeholder="Disabled" disabled>
       <web-ui-option value="a" label="Unavailable"></web-ui-option>
     </web-ui-select>
   </div>
@@ -81,7 +81,7 @@ import { lucideFileText, lucideFilm, lucideImage } from '@greypan/web-ui/icons'
 
 export default function Demo() {
   return (
-    <web-ui-select placeholder="Choose an attachment type">
+    <web-ui-select aria-label="Choose an attachment type" placeholder="Choose an attachment type">
       <web-ui-option value="doc" label="Document">
         <web-ui-icon slot="prefix" icon={lucideFileText} size={14}></web-ui-icon>
         <span slot="suffix" className="text-xs text-(--wui-color-text-secondary)">
@@ -107,7 +107,7 @@ export default function Demo() {
 
 ```vue
 <template>
-  <web-ui-select placeholder="Choose an attachment type">
+  <web-ui-select aria-label="Choose an attachment type" placeholder="Choose an attachment type">
     <web-ui-option value="doc" label="Document">
       <web-ui-icon slot="prefix" :icon="lucideFileText" :size="14"></web-ui-icon>
       <span slot="suffix" class="text-xs text-(--wui-color-text-secondary)">PDF</span>
@@ -263,6 +263,7 @@ export default function Demo() {
   return (
     <div className="flex flex-col items-start gap-3">
       <web-ui-select
+        aria-label="Open or close the panel"
         placeholder="Open or close the panel"
         onopen-change={event => {
           setCount(value => value + 1)
@@ -283,7 +284,11 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex flex-col items-start gap-3">
-    <web-ui-select placeholder="Open or close the panel" @open-change="onOpenChange">
+    <web-ui-select
+      aria-label="Open or close the panel"
+      placeholder="Open or close the panel"
+      @open-change="onOpenChange"
+    >
       <web-ui-option value="a" label="Option A"></web-ui-option>
       <web-ui-option value="b" label="Option B"></web-ui-option>
     </web-ui-select>
@@ -386,7 +391,7 @@ export default function Demo() {
         setSubmitted(typeof framework === 'string' ? framework : '')
       }}
     >
-      <web-ui-select name="framework" required placeholder="Select a framework">
+      <web-ui-select aria-label="Frontend framework" name="framework" required placeholder="Select a framework">
         <web-ui-option value="vue" label="Vue"></web-ui-option>
         <web-ui-option value="react" label="React"></web-ui-option>
         <web-ui-option value="svelte" label="Svelte"></web-ui-option>
@@ -413,7 +418,7 @@ export default function Demo() {
 ```vue
 <template>
   <form ref="form" class="flex flex-col items-start gap-3" @submit="onSubmit">
-    <web-ui-select name="framework" required placeholder="Select a framework">
+    <web-ui-select aria-label="Frontend framework" name="framework" required placeholder="Select a framework">
       <web-ui-option value="vue" label="Vue"></web-ui-option>
       <web-ui-option value="react" label="React"></web-ui-option>
       <web-ui-option value="svelte" label="Svelte"></web-ui-option>
@@ -459,14 +464,14 @@ export default function Demo() {
         <span className="text-xs text-(--wui-color-text-secondary)">
           Default: the panel is clipped by the container
         </span>
-        <web-ui-select placeholder="Default">
+        <web-ui-select aria-label="Default overflow clipping example" placeholder="Default">
           <web-ui-option value="a" label="Option A"></web-ui-option>
           <web-ui-option value="b" label="Option B"></web-ui-option>
         </web-ui-select>
       </div>
       <div className="flex h-24 flex-col items-start gap-2 overflow-hidden rounded-lg border border-(--wui-color-border) p-3">
         <span className="text-xs text-(--wui-color-text-secondary)">portal: the panel is fully visible</span>
-        <web-ui-select portal placeholder="portal">
+        <web-ui-select aria-label="Portal rendering example" portal placeholder="portal">
           <web-ui-option value="a" label="Option A"></web-ui-option>
           <web-ui-option value="b" label="Option B"></web-ui-option>
         </web-ui-select>
@@ -481,14 +486,14 @@ export default function Demo() {
   <div class="flex flex-wrap items-start gap-4">
     <div class="flex h-24 flex-col items-start gap-2 overflow-hidden rounded-lg border border-(--wui-color-border) p-3">
       <span class="text-xs text-(--wui-color-text-secondary)">Default: the panel is clipped by the container</span>
-      <web-ui-select placeholder="Default">
+      <web-ui-select aria-label="Default overflow clipping example" placeholder="Default">
         <web-ui-option value="a" label="Option A"></web-ui-option>
         <web-ui-option value="b" label="Option B"></web-ui-option>
       </web-ui-select>
     </div>
     <div class="flex h-24 flex-col items-start gap-2 overflow-hidden rounded-lg border border-(--wui-color-border) p-3">
       <span class="text-xs text-(--wui-color-text-secondary)">portal: the panel is fully visible</span>
-      <web-ui-select portal placeholder="portal">
+      <web-ui-select aria-label="Portal rendering example" portal placeholder="portal">
         <web-ui-option value="a" label="Option A"></web-ui-option>
         <web-ui-option value="b" label="Option B"></web-ui-option>
       </web-ui-select>
@@ -505,15 +510,15 @@ export default function Demo() {
 export default function Demo() {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <web-ui-select variant="glass" placeholder="Glass (default)">
+      <web-ui-select aria-label="Glass variant" variant="glass" placeholder="Glass (default)">
         <web-ui-option value="a" label="Option A"></web-ui-option>
         <web-ui-option value="b" label="Option B"></web-ui-option>
       </web-ui-select>
-      <web-ui-select variant="secondary" placeholder="Secondary">
+      <web-ui-select aria-label="Secondary variant" variant="secondary" placeholder="Secondary">
         <web-ui-option value="a" label="Option A"></web-ui-option>
         <web-ui-option value="b" label="Option B"></web-ui-option>
       </web-ui-select>
-      <web-ui-select variant="ghost" placeholder="Ghost">
+      <web-ui-select aria-label="Ghost variant" variant="ghost" placeholder="Ghost">
         <web-ui-option value="a" label="Option A"></web-ui-option>
         <web-ui-option value="b" label="Option B"></web-ui-option>
       </web-ui-select>
@@ -525,15 +530,15 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex flex-wrap items-center gap-3">
-    <web-ui-select variant="glass" placeholder="Glass (default)">
+    <web-ui-select aria-label="Glass variant" variant="glass" placeholder="Glass (default)">
       <web-ui-option value="a" label="Option A"></web-ui-option>
       <web-ui-option value="b" label="Option B"></web-ui-option>
     </web-ui-select>
-    <web-ui-select variant="secondary" placeholder="Secondary">
+    <web-ui-select aria-label="Secondary variant" variant="secondary" placeholder="Secondary">
       <web-ui-option value="a" label="Option A"></web-ui-option>
       <web-ui-option value="b" label="Option B"></web-ui-option>
     </web-ui-select>
-    <web-ui-select variant="ghost" placeholder="Ghost">
+    <web-ui-select aria-label="Ghost variant" variant="ghost" placeholder="Ghost">
       <web-ui-option value="a" label="Option A"></web-ui-option>
       <web-ui-option value="b" label="Option B"></web-ui-option>
     </web-ui-select>

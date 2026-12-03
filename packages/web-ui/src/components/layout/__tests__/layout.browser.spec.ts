@@ -342,9 +342,10 @@ describe('WebUiLayout 组件（浏览器）', () => {
       await layout.updateComplete
 
       expect(queryA11y(layout, 'aside')).toBeFalsy()
-      const drawer = queryA11y(layout, 'web-ui-drawer')
+      const drawer = query<WebUiDrawer>(layout.shadowRoot, 'web-ui-drawer')
       expect(drawer).toBeTruthy()
-      expect(drawer?.getAttribute('aria-dialog-label')).toBe('Main navigation')
+      expect(drawer.hasAttribute('aria-dialog-label')).toBe(false)
+      expect(getDialog(drawer).getAttribute('aria-label')).toBe('Main navigation')
       expect(drawer?.hasAttribute('draggable')).toBe(true)
     })
 
@@ -1103,6 +1104,19 @@ describe('WebUiLayout 组件（浏览器）', () => {
       expect(inner).toBeTruthy()
       expect(toggle.shadowRoot?.activeElement ?? inner).toBe(inner)
       expect(inner?.matches(':focus-visible')).toBe(true)
+    })
+  })
+
+  describe('移动端 drawer ARIA 属性合规', () => {
+    it('移动端 drawer 宿主不保留非标准 aria-dialog-label 属性，且内部 dialog 仍有可访问名称', async () => {
+      await setViewport(MOBILE_VIEWPORT.width, MOBILE_VIEWPORT.height)
+      const layout = createLayout()
+      layout.mobile = true
+      await layout.updateComplete
+
+      const drawer = query<WebUiDrawer>(layout.shadowRoot, 'web-ui-drawer')
+      expect(drawer.hasAttribute('aria-dialog-label')).toBe(false)
+      expect(getDialog(drawer).getAttribute('aria-label')).toBe('Main navigation')
     })
   })
 })

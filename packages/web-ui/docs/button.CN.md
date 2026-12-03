@@ -495,19 +495,22 @@ function onCancelledClick(event: MouseEvent) {
 
 `--wui-button-color` / `--wui-button-bg` / `--wui-button-bg-hover` / `--wui-button-bg-active` 由变体声明在宿主上，继承值覆盖不了它。要么写在这枚宿主上，要么写进行内 `style`。
 
-`primary` 与 `secondary` 的悬停 / 激活由 `--wui-button-bg` 派生，只换底色时这两个状态会跟着变深。`danger` 与 `glass` 不派生，换底色时这两个状态要自己补上。
+`primary` 与 `secondary` 的悬停 / 激活由 `--wui-button-bg` 派生，只换底色时这两个状态会跟着变深。`danger` 与 `glass` 不派生，换底色时这两个状态要自己补上。自定义 `--wui-button-bg` 时必须同时校验 `--wui-button-color` 的对比度，白字只在底色足够深时成立。
 
 ```tsx
 import { lucideUpload } from '@greypan/web-ui/icons'
 import type { CSSProperties } from 'react'
 
-const successOnly = { '--wui-button-bg': 'var(--wui-color-success)' } as CSSProperties
+const successOnly = {
+  '--wui-button-color': '#09090b',
+  '--wui-button-bg': 'var(--wui-color-success)'
+} as CSSProperties
 
 const fourStates = {
-  '--wui-button-color': 'var(--wui-color-on-accent)',
+  '--wui-button-color': '#09090b',
   '--wui-button-bg': 'var(--wui-color-success)',
-  '--wui-button-bg-hover': 'var(--wui-color-accent)',
-  '--wui-button-bg-active': 'var(--wui-color-warning)'
+  '--wui-button-bg-hover': 'var(--wui-color-warning)',
+  '--wui-button-bg-active': '#4ade80'
 } as CSSProperties
 
 export default function Demo() {
@@ -544,13 +547,16 @@ export default function Demo() {
 import { lucideUpload } from '@greypan/web-ui/icons'
 import type { CSSProperties } from 'vue'
 
-const successOnly = { '--wui-button-bg': 'var(--wui-color-success)' } as CSSProperties
+const successOnly = {
+  '--wui-button-color': '#09090b',
+  '--wui-button-bg': 'var(--wui-color-success)'
+} as CSSProperties
 
 const fourStates = {
-  '--wui-button-color': 'var(--wui-color-on-accent)',
+  '--wui-button-color': '#09090b',
   '--wui-button-bg': 'var(--wui-color-success)',
-  '--wui-button-bg-hover': 'var(--wui-color-accent)',
-  '--wui-button-bg-active': 'var(--wui-color-warning)'
+  '--wui-button-bg-hover': 'var(--wui-color-warning)',
+  '--wui-button-bg-active': '#4ade80'
 } as CSSProperties
 </script>
 ```
