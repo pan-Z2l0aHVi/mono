@@ -3,7 +3,7 @@ import '@/components/textarea'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { cleanupElement, flushSlotChange, mountElement, queryA11y } from '@/shared/test-utils'
+import { query, cleanupElement, flushSlotChange, mountElement } from '@/shared/test-utils'
 
 afterEach(() => document.body.replaceChildren())
 
@@ -19,7 +19,7 @@ const CONTROLS: ReadonlyArray<readonly [tag: string, label: string]> = [
 ]
 
 const slotOf = (el: HTMLElement, name: 'prefix' | 'suffix'): HTMLSlotElement =>
-  queryA11y(el, `slot[name="${name}"]`) as HTMLSlotElement
+  query<HTMLSlotElement>(el.shadowRoot, `slot[name="${name}"]`)
 
 const span = (id: string, slot: string, text: string): HTMLSpanElement => {
   const node = document.createElement('span')

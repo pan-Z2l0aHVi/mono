@@ -1,10 +1,12 @@
 import '@/assets/global.css'
 import '@greypan/web-ui'
 
-import type { WebUiTooltip } from '@greypan/web-ui'
+import type { WebUiTooltip, WebUiButton } from '@greypan/web-ui'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 import { createApp, h, nextTick, ref } from 'vue'
+
+import { query } from '@/__tests__/test-utils'
 
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import type { ResourceSourceView, ResourceView } from '../../../stores/library'
@@ -100,7 +102,7 @@ async function mountOpenDrawer(options: { mobile?: boolean; resource?: ResourceV
   app.mount(host)
   await nextTick()
   const drawer = host.querySelector('web-ui-drawer')!
-  const dialog = () => drawer.shadowRoot!.querySelector('dialog')!
+  const dialog = () => query<HTMLDialogElement>(drawer.shadowRoot, 'dialog')
   await vi.waitFor(() => expect(dialog().open).toBe(true))
   return { host, dialog, open }
 }
@@ -108,7 +110,7 @@ async function mountOpenDrawer(options: { mobile?: boolean; resource?: ResourceV
 describe('图像预览抽屉的控制组', () => {
   it('点击放大按钮后抽屉保持打开，且图像被放大', async () => {
     const { host, dialog, open } = await mountOpenDrawer()
-    const zoomIn = host.querySelector<HTMLElement>('web-ui-button[aria-label="放大"]')
+    const zoomIn = host.querySelector<WebUiButton>('web-ui-button[aria-label="放大"]')
     expect(zoomIn).not.toBeNull()
 
     await userEvent.click(zoomIn!)
@@ -116,13 +118,13 @@ describe('图像预览抽屉的控制组', () => {
 
     expect(open.value).toBe(true)
     expect(dialog().open).toBe(true)
-    const reset = host.querySelector<HTMLElement>('web-ui-button[aria-label="复原"]')
+    const reset = host.querySelector<WebUiButton>('web-ui-button[aria-label="复原"]')
     expect(reset?.hasAttribute('disabled')).toBe(false)
   })
 
   it('点击旋转按钮后抽屉保持打开', async () => {
     const { host, dialog, open } = await mountOpenDrawer()
-    const rotate = host.querySelector<HTMLElement>('web-ui-button[aria-label="顺时针旋转"]')
+    const rotate = host.querySelector<WebUiButton>('web-ui-button[aria-label="顺时针旋转"]')
     expect(rotate).not.toBeNull()
 
     await userEvent.click(rotate!)
@@ -140,7 +142,7 @@ describe('图像预览抽屉的控制组', () => {
    */
   it('tooltip 收起时冒泡的 open-change 不会关闭抽屉', async () => {
     const { host, dialog, open } = await mountOpenDrawer()
-    const zoomIn = host.querySelector<HTMLElement>('web-ui-button[aria-label="放大"]')
+    const zoomIn = host.querySelector<WebUiButton>('web-ui-button[aria-label="放大"]')
     const tooltip = [...host.querySelectorAll<WebUiTooltip>('web-ui-tooltip')].find(element =>
       element.querySelector('web-ui-button[aria-label="放大"]')
     )

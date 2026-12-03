@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vite-plus/test'
 // 全量构建的 vue：含运行时模板编译器，用于真实 v-if 翻转（false 分支产生注释锚点）
 import { createApp, ref } from 'vue/dist/vue.esm-bundler.js'
 
+import type { WebUiDropdownItem } from '@/components/dropdown-item'
 import { cleanupElement, getMenuPanels, pollUntil, waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiContextMenu } from '..'
@@ -63,19 +64,19 @@ function getSubmenu(): HTMLElement | null {
 // 通过任一 `web-ui-dropdown-item` 的 parentElement 定位，避免断言实现态的选择器。
 function getPortalContent(): HTMLElement {
   const panel = getMenu()
-  const content = panel?.querySelector<HTMLElement>('web-ui-dropdown-item')?.parentElement ?? null
+  const content = panel?.querySelector<WebUiDropdownItem>('web-ui-dropdown-item')?.parentElement ?? null
   if (!content) throw new Error('Expected portal content container')
   return content
 }
 
 function getFirstMenuItem(): HTMLElement {
-  const item = getMenu()?.querySelector<HTMLElement>('web-ui-dropdown-item')
+  const item = getMenu()?.querySelector<WebUiDropdownItem>('web-ui-dropdown-item')
   if (!item) throw new Error('Expected the context menu to contain a menu item')
   return item
 }
 
 function getMenuItems(): HTMLElement[] {
-  return [...(getMenu()?.querySelectorAll<HTMLElement>('web-ui-dropdown-item') ?? [])]
+  return [...(getMenu()?.querySelectorAll<WebUiDropdownItem>('web-ui-dropdown-item') ?? [])]
 }
 
 function touchPointerEvent(type: string): PointerEvent {
@@ -661,7 +662,7 @@ describe('WebUiContextMenu 组件', () => {
       await waitForMenuOpen(el)
 
       const content = getPortalContent()
-      const first = content.querySelector<HTMLElement>('web-ui-dropdown-item')
+      const first = content.querySelector<WebUiDropdownItem>('web-ui-dropdown-item')
       if (!first) throw new Error('Expected first menu item')
       const anchor = document.createComment('v-if')
       const fresh = document.createElement('web-ui-dropdown-item')
@@ -691,7 +692,7 @@ describe('WebUiContextMenu 组件', () => {
       await waitForMenuOpen(el)
 
       const content = getPortalContent()
-      const first = content.querySelector<HTMLElement>('web-ui-dropdown-item')
+      const first = content.querySelector<WebUiDropdownItem>('web-ui-dropdown-item')
       if (!first) throw new Error('Expected first menu item')
       const fresh = document.createElement('web-ui-dropdown-item')
       fresh.textContent = '找回资源'

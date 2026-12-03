@@ -4,6 +4,7 @@ import '@/components/button'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 
+import type { WebUiButton } from '@/components/button'
 import { waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiDialog } from '..'
@@ -11,7 +12,7 @@ import type { WebUiDialog } from '..'
 afterEach(() => document.body.replaceChildren())
 
 async function mountOpenDialog(): Promise<{ dialog: WebUiDialog; first: HTMLButtonElement; last: HTMLButtonElement }> {
-  const dialog = document.createElement('web-ui-dialog') as WebUiDialog
+  const dialog = document.createElement('web-ui-dialog')
   const first = document.createElement('button')
   first.textContent = 'First'
   const last = document.createElement('button')
@@ -31,7 +32,7 @@ async function mountOpenDialog(): Promise<{ dialog: WebUiDialog; first: HTMLButt
 
 /** 内置关闭 button：宿主与它的 shadow 原生按钮。 */
 function lastTabbable(dialog: WebUiDialog): { host: HTMLElement; inner: HTMLElement } {
-  const host = dialog.shadowRoot?.querySelector<HTMLElement>('web-ui-button.wui-dialog-close')
+  const host = dialog.shadowRoot?.querySelector<WebUiButton>('web-ui-button.wui-dialog-close')
   const inner = host?.shadowRoot?.querySelector<HTMLElement>('button')
   expect(host).toBeTruthy()
   expect(inner).toBeTruthy()

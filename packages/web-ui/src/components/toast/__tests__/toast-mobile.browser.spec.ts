@@ -1,3 +1,4 @@
+import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { cdp, page } from 'vite-plus/test/browser'
 
@@ -11,7 +12,7 @@ interface CdpSession {
 }
 
 async function emulateTouchCapabilities(enabled: boolean): Promise<void> {
-  const session = cdp() as unknown as CdpSession
+  const session = fromAny<CdpSession, unknown>(cdp())
   await session.send(
     'Emulation.setTouchEmulationEnabled',
     enabled ? { enabled: true, maxTouchPoints: 1 } : { enabled: false }

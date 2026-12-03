@@ -10,7 +10,7 @@ import type { WebUiSegmented } from '..'
 afterEach(() => document.body.replaceChildren())
 
 async function createSegmented(): Promise<WebUiSegmented> {
-  const segmented = document.createElement('web-ui-segmented') as WebUiSegmented
+  const segmented = document.createElement('web-ui-segmented')
   segmented.innerHTML = ['mon', 'tue', 'wed']
     .map(value => `<web-ui-segmented-trigger value="${value}">${value}</web-ui-segmented-trigger>`)
     .join('')

@@ -1,3 +1,4 @@
+import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { cleanupElement, contractReflection, mountElement, waitForUpdate } from '@/shared/test-utils'
@@ -113,7 +114,7 @@ describe('WebUiProgress 组件', () => {
 
       expect(Object.prototype.hasOwnProperty.call(WebUiProgress.prototype, 'indeterminate')).toBe(false)
       expect('indeterminate' in el).toBe(false)
-      const legacy = el as unknown as { indeterminate: boolean }
+      const legacy = fromAny<{ indeterminate: boolean }, unknown>(el)
       legacy.indeterminate = true
       expect(el.hasAttribute('indeterminate')).toBe(false)
       cleanupElement(el)

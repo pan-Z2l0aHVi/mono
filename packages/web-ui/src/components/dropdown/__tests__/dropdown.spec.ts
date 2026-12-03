@@ -1,8 +1,10 @@
 import '..'
 import '@/components/dropdown-item'
 
+import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
+import type { WebUiDropdownItem } from '@/components/dropdown-item'
 import { flush, getMenuPanels, spyEvents, waitForFrame, waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiDropdown } from '..'
@@ -31,7 +33,7 @@ function touchPointerEvent(type: string): PointerEvent {
 /** panel 以公开语义 role="menu" 挂载于 overlay 容器（见 @/shared/test-utils 的 getMenuPanels）。 */
 const menuItems = (): HTMLElement[] => {
   const panel = getMenuPanels()[0]
-  return panel ? [...panel.querySelectorAll<HTMLElement>('web-ui-dropdown-item')] : []
+  return panel ? [...panel.querySelectorAll<WebUiDropdownItem>('web-ui-dropdown-item')] : []
 }
 
 const itemTexts = (): string[] => menuItems().map(item => item.textContent?.trim() ?? '')
@@ -87,7 +89,7 @@ describe('WebUiDropdown 组件', () => {
       await waitForUpdate(el)
       expect(el.trigger).toBe('none')
 
-      el.trigger = ['hover'] as unknown as string
+      el.trigger = fromAny<string, unknown>(['hover'])
       await waitForUpdate(el)
       expect(el.trigger).toBe('click')
     })
@@ -443,7 +445,7 @@ describe('WebUiDropdown 组件', () => {
       await waitForUpdate(el)
       await waitForFrame()
 
-      getMenuPanels()[0]?.querySelector<HTMLElement>('web-ui-dropdown-item[submenu]')?.click()
+      getMenuPanels()[0]?.querySelector<WebUiDropdownItem>('web-ui-dropdown-item[submenu]')?.click()
       await waitForUpdate(el)
       await waitForFrame()
       await waitForFrame()

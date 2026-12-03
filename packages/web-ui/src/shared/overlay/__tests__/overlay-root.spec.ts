@@ -2,7 +2,6 @@ import '@/components/theme'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import type { WebUiTheme } from '@/components/theme'
 import { waitForUpdate } from '@/shared/test-utils'
 
 import { getFallbackOverlayRoot, getOverlayContainer, resolveOverlayRoot } from '../overlay-root'
@@ -44,9 +43,9 @@ describe('shared/overlay overlay-root', () => {
     const explicit = document.createElement('div')
     document.body.append(explicit)
 
-    const outerTheme = document.createElement('web-ui-theme') as WebUiTheme
+    const outerTheme = document.createElement('web-ui-theme')
     outerTheme.appearance = 'light'
-    const innerTheme = document.createElement('web-ui-theme') as WebUiTheme
+    const innerTheme = document.createElement('web-ui-theme')
     innerTheme.appearance = 'dark'
     const target = document.createElement('button')
     innerTheme.append(target)

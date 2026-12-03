@@ -5,7 +5,8 @@ import '@/components/option'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { page, userEvent } from 'vite-plus/test/browser'
 
-import { getPortalPanel, pollUntil, waitForFrame } from '@/shared/test-utils'
+import type { WebUiOption } from '@/components/option'
+import { getPortalPanel, pollUntil, query, queryA11y, waitForFrame } from '@/shared/test-utils'
 
 afterEach(() => document.body.replaceChildren())
 
@@ -37,11 +38,11 @@ describe('WebUiSelect 组件（浏览器）', () => {
     select.innerHTML = '<web-ui-option value="a">Apple</web-ui-option>'
     document.body.append(select)
     await select.updateComplete
-    select.shadowRoot!.querySelector<HTMLElement>('[role="combobox"]')!.click()
+    query<HTMLElement>(select.shadowRoot, '[role="combobox"]').click()
     await pollUntil(() => Boolean(getPortalPanel('listbox')), 'portal 面板没有挂载')
     const option = getPortalPanel('listbox')!.querySelector('web-ui-option')!
     await option.updateComplete
-    expect(option.shadowRoot!.querySelector<HTMLElement>('.option-label')!.offsetHeight).toBe(44)
+    expect(query<HTMLElement>(option.shadowRoot, '.option-label').offsetHeight).toBe(44)
   })
 
   it('host aria-label gives the combobox an accessible name', async () => {
@@ -64,8 +65,8 @@ describe('WebUiSelect 组件（浏览器）', () => {
     document.body.append(select)
     await select.updateComplete
 
-    const trigger = select.shadowRoot!.querySelector<HTMLElement>('.select-trigger')!
-    const arrow = select.shadowRoot!.querySelector<HTMLElement>('.arrow')!
+    const trigger = query<HTMLElement>(select.shadowRoot, '.select-trigger')
+    const arrow = query<HTMLElement>(select.shadowRoot, '.arrow')
     expect(trigger.getBoundingClientRect().width).toBeGreaterThan(36)
     expect(getComputedStyle(arrow).display).not.toBe('none')
     expect(select.querySelector('[slot="trigger"]')?.textContent).toContain('T')
@@ -84,10 +85,10 @@ describe('WebUiSelect 组件（浏览器）', () => {
     document.body.append(select)
     await select.updateComplete
 
-    const trigger = select.shadowRoot!.querySelector<HTMLElement>('[role="combobox"]')!
+    const trigger = query<HTMLElement>(select.shadowRoot, '[role="combobox"]')
     trigger.click()
     await select.updateComplete
-    const panel = select.shadowRoot!.querySelector<HTMLElement>('[role="listbox"]')!
+    const panel = query<HTMLElement>(select.shadowRoot, '[role="listbox"]')
 
     await pollUntil(() => {
       const triggerRect = trigger.getBoundingClientRect()
@@ -115,11 +116,11 @@ describe('WebUiSelect 组件（浏览器）', () => {
     document.body.append(select)
     await select.updateComplete
 
-    const trigger = select.shadowRoot!.querySelector<HTMLElement>('[role="combobox"]')!
+    const trigger = query<HTMLElement>(select.shadowRoot, '[role="combobox"]')
     trigger.click()
     await select.updateComplete
     expect(select.open).toBe(true)
-    const panel = select.shadowRoot!.querySelector<HTMLElement>('[role="listbox"]')!
+    const panel = query<HTMLElement>(select.shadowRoot, '[role="listbox"]')
 
     // 默认 bottom-start：先确认左对齐，再在打开态切换，居中只能是重定位的结果。
     await pollUntil(() => {
@@ -150,7 +151,7 @@ describe('WebUiSelect 组件（浏览器）', () => {
     mountPoint.append(select)
     await select.updateComplete
 
-    const trigger = select.shadowRoot!.querySelector<HTMLElement>('[role="combobox"]')!
+    const trigger = query<HTMLElement>(select.shadowRoot, '[role="combobox"]')
     const activeValue = () => {
       const activeId = trigger.getAttribute('aria-activedescendant')
       return Array.from(select.querySelectorAll('web-ui-option'))
@@ -205,18 +206,18 @@ describe('WebUiSelect 组件（浏览器）', () => {
     mountPoint.append(select)
     await select.updateComplete
 
-    const trigger = select.shadowRoot!.querySelector<HTMLElement>('[role="combobox"]')!
+    const trigger = query<HTMLElement>(select.shadowRoot, '[role="combobox"]')
     trigger.focus()
     await userEvent.keyboard('{Enter}')
     await select.updateComplete
     await userEvent.keyboard('{Home}')
     await select.updateComplete
 
-    const options = [...select.querySelectorAll<HTMLElement>('web-ui-option')]
+    const options = [...select.querySelectorAll<WebUiOption>('web-ui-option')]
     const active = options.find(option => option.hasAttribute('active'))
     const idle = options.find(option => !option.hasAttribute('active'))
     if (!active || !idle) throw new Error('缺少活动项或未选中项')
-    const labelOf = (option: HTMLElement) => option.shadowRoot!.querySelector<HTMLElement>('.option-label')!
+    const labelOf = (option: HTMLElement) => query<HTMLElement>(option.shadowRoot, '.option-label')
 
     expect(getComputedStyle(labelOf(active)).backgroundColor).toBe(highlightColor(select))
     expect(getComputedStyle(labelOf(active)).color).toBe(getComputedStyle(labelOf(idle)).color)
@@ -235,7 +236,7 @@ describe('WebUiSelect 组件（浏览器）', () => {
     mountPoint.append(select)
     await select.updateComplete
 
-    const trigger = select.shadowRoot!.querySelector<HTMLElement>('[role="combobox"]')!
+    const trigger = query<HTMLElement>(select.shadowRoot, '[role="combobox"]')
     const openEvents: CustomEvent<{ open: boolean }>[] = []
     const inputEvents: Event[] = []
     const changeEvents: Event[] = []
@@ -357,7 +358,7 @@ describe('WebUiSelect 组件（浏览器）', () => {
     document.body.append(fieldset)
     await select.updateComplete
 
-    const combobox = select.shadowRoot!.querySelector<HTMLElement>('[role="combobox"]')!
+    const combobox = query<HTMLElement>(select.shadowRoot, '[role="combobox"]')
     combobox.click()
     await select.updateComplete
     expect(select.open).toBe(true)
@@ -387,7 +388,7 @@ describe('WebUiSelect 组件（浏览器）', () => {
     const getThemePortalPanel = () =>
       theme.getOverlayRoot()?.firstElementChild?.shadowRoot?.querySelector('[role="listbox"]') ?? null
 
-    const combobox = select.shadowRoot!.querySelector<HTMLElement>('[role="combobox"]')!
+    const combobox = query<HTMLElement>(select.shadowRoot, '[role="combobox"]')
     combobox.click()
     await pollUntil(() => Boolean(getThemePortalPanel()), 'portal 面板没有挂载到 theme 的 overlay root')
     expect(select.open).toBe(true)
@@ -412,7 +413,7 @@ describe('WebUiSelect 组件（浏览器）', () => {
     await select.updateComplete
     await waitForFrame()
 
-    const panel = select.shadowRoot!.querySelector<HTMLElement>('[role="listbox"]')!
+    const panel = query<HTMLElement>(select.shadowRoot, '[role="listbox"]')
     expect(panel.hidden).toBe(false)
 
     select.querySelector('web-ui-option')!.remove()
@@ -429,7 +430,7 @@ describe('WebUiSelect 组件（浏览器）', () => {
     document.body.append(select)
     await select.updateComplete
 
-    const trigger = select.shadowRoot!.querySelector<HTMLElement>('.select-trigger')!
+    const trigger = query<HTMLElement>(select.shadowRoot, '.select-trigger')
     expect(trigger.classList.contains('wui-glass')).toBe(true)
     expect(getComputedStyle(trigger).backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
 
@@ -453,10 +454,10 @@ describe('WebUiSelect 组件（浏览器）', () => {
     document.body.append(select)
     await select.updateComplete
 
-    const trigger = select.shadowRoot!.querySelector<HTMLElement>('.select-trigger')!
+    const trigger = query<HTMLElement>(select.shadowRoot, '.select-trigger')
     expect(select.hasAttribute('icon')).toBe(true)
     expect(trigger.classList.contains('wui-glass')).toBe(false)
-    expect(select.shadowRoot!.querySelector('.select-label')).toBeNull()
+    expect(queryA11y(select, '.select-label')).toBeNull()
 
     const secondaryRest = getComputedStyle(trigger).backgroundColor
     expect(secondaryRest).not.toBe('rgba(0, 0, 0, 0)')

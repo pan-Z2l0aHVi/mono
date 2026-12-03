@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { MetaNode } from '@greypan/md-to-meta'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { COPY_IDLE_DELAY, createCodeblockController, createCopyFeedback } from '../codeblock'
@@ -93,8 +94,8 @@ describe('复制反馈', () => {
 describe('代码卡状态机', () => {
   // 生成期的高亮 HTML 每行一个 `<span class="line">`，collapsible 按它数行：8 行挂折叠。
   const LONG = Array.from({ length: 8 }, (_, index) => `<span class="line">line-${index}</span>`).join('\n')
-  const tsxNode = { label: 'codeblock', lang: 'tsx', content: LONG } as MetaNode
-  const vueNode = { label: 'codeblock', lang: 'vue', content: 'const a = 1' } as MetaNode
+  const tsxNode = fromPartial<MetaNode>({ label: 'codeblock', lang: 'tsx', content: LONG })
+  const vueNode = fromPartial<MetaNode>({ label: 'codeblock', lang: 'vue', content: 'const a = 1' })
 
   function createPanel() {
     const panel = document.createElement('div')
@@ -117,7 +118,7 @@ describe('代码卡状态机', () => {
   }
 
   it('激活节点走回退链：variants 命中 → flavor 对应围栏 → 首节点；空输入为 null', () => {
-    const variantNode = { label: 'codeblock', lang: 'bash', content: 'npm install' } as MetaNode
+    const variantNode = fromPartial<MetaNode>({ label: 'codeblock', lang: 'bash', content: 'npm install' })
     const variants = [{ value: 'npm', label: 'npm', node: variantNode }]
     const { controller } = setup([tsxNode, vueNode], { variants })
     expect(controller.getSnapshot().active).toBe(variantNode)
@@ -173,11 +174,11 @@ describe('代码卡状态机', () => {
   })
 
   it('预览只跑本站框架的 load 围栏，与选中源码无关', () => {
-    const loadableVue = { ...vueNode, load: () => Promise.resolve({ default: null }) } as unknown as MetaNode
+    const loadableVue = fromPartial<MetaNode>({ ...vueNode, load: () => Promise.resolve({ default: null }) })
     const { controller } = setup([tsxNode, loadableVue])
     expect(controller.getSnapshot().preview).toBeNull()
 
-    const loadableTsx = { ...tsxNode, load: () => Promise.resolve({ default: null }) } as unknown as MetaNode
+    const loadableTsx = fromPartial<MetaNode>({ ...tsxNode, load: () => Promise.resolve({ default: null }) })
     const withPreview = setup([loadableTsx, loadableVue])
     expect(withPreview.controller.getSnapshot().preview).toBe(loadableTsx)
     withPreview.controller.selectFlavor('vue')
@@ -213,7 +214,7 @@ describe('代码卡状态机', () => {
     expect(controller.getSnapshot()).toBe(before)
 
     // 激活内容真变了才换引用。
-    const changed = { label: 'codeblock', lang: 'tsx', content: 'const b = 2' } as MetaNode
+    const changed = fromPartial<MetaNode>({ label: 'codeblock', lang: 'tsx', content: 'const b = 2' })
     controller.setInputs({ nodes: [changed, vueNode] })
     expect(controller.getSnapshot()).not.toBe(before)
     expect(controller.getSnapshot().active?.content).toBe('const b = 2')

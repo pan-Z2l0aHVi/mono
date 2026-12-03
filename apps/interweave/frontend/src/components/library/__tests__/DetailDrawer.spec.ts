@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import type { WebUiButton, WebUiTextarea } from '@greypan/web-ui'
+import type { WebUiButton, WebUiTextarea, WebUiDropdownItem } from '@greypan/web-ui'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, shallowRef } from 'vue'
 
@@ -88,10 +88,8 @@ describe('DetailDrawer', () => {
     const mobile = mountDrawer(resourceView(), { mobile: true })
     try {
       await nextTick()
-      const desktopDrawer = desktop.host.querySelector('web-ui-drawer') as
-        | (HTMLElement & { draggable?: boolean })
-        | null
-      const mobileDrawer = mobile.host.querySelector('web-ui-drawer') as (HTMLElement & { draggable?: boolean }) | null
+      const desktopDrawer = desktop.host.querySelector('web-ui-drawer')
+      const mobileDrawer = mobile.host.querySelector('web-ui-drawer')
       expect(desktopDrawer?.draggable).toBe(false)
       expect(mobileDrawer?.draggable).toBe(true)
     } finally {
@@ -174,7 +172,7 @@ describe('DetailDrawer', () => {
       await nextTick()
       await nextTick()
 
-      const item = [...mounted.host.querySelectorAll<HTMLElement>('web-ui-dropdown-item')].find(
+      const item = [...mounted.host.querySelectorAll<WebUiDropdownItem>('web-ui-dropdown-item')].find(
         candidate => candidate.textContent?.trim() === 'Preview'
       )
       if (!item) throw new Error('默认应用项未渲染')
@@ -192,7 +190,7 @@ describe('DetailDrawer', () => {
     try {
       await nextTick()
       expect(mounted.host.querySelector('web-ui-editable-text')).not.toBeNull()
-      const rename = mounted.host.querySelector<HTMLElement>('web-ui-button[aria-label="重命名"]')
+      const rename = mounted.host.querySelector<WebUiButton>('web-ui-button[aria-label="重命名"]')
       expect(rename).not.toBeNull()
       expect(rename?.getAttribute('aria-hidden')).toBe('true')
     } finally {

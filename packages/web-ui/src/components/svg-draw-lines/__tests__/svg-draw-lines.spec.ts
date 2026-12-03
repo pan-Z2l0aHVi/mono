@@ -1,5 +1,6 @@
 import '..'
 
+import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
 
 import { mountElement, waitForUpdate } from '@/shared/test-utils'
@@ -54,7 +55,7 @@ describe('WebUiSvgDrawLines 组件', () => {
 
     it('非数值 duration 回退到默认值 1000', async () => {
       const el = createSvgDrawLines()
-      ;(el as unknown as Record<string, unknown>).duration = 'invalid'
+      fromAny<Record<string, unknown>, unknown>(el).duration = 'invalid'
       await waitForUpdate(el)
       expect(el.duration).toBe(1000)
       el.remove()

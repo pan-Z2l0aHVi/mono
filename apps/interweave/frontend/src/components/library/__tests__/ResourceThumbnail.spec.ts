@@ -1,3 +1,4 @@
+import type { WebUiIcon } from '@greypan/web-ui'
 // @vitest-environment jsdom
 import {
   carbonNoImage,
@@ -206,9 +207,7 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
               pendingImg.dispatchEvent(new Event('error'))
               await nextTick()
             }
-            const iconEl = mounted.host.querySelector('div > div > web-ui-icon') as
-              | (HTMLElement & { icon?: unknown })
-              | null
+            const iconEl = mounted.host.querySelector<WebUiIcon>('div > div > web-ui-icon')
             expect(iconEl).not.toBeNull()
             expect(iconEl?.icon).toBe(expected)
           } finally {
@@ -238,7 +237,7 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
         thumbnailUrl: null
       })
       try {
-        const iconEl = mounted.host.querySelector('web-ui-icon') as (HTMLElement & { icon?: unknown }) | null
+        const iconEl = mounted.host.querySelector('web-ui-icon')
         expect(iconEl).not.toBeNull()
         expect(iconEl?.icon).toBe(carbonNoImage)
       } finally {

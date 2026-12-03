@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import type { WebUiCheckboxGroup } from '@/components/checkbox-group'
 import type { WebUiTheme } from '@/components/theme'
-import { cleanupElement, mountElement, resolveColor, waitForFrame, waitForUpdate } from '@/shared/test-utils'
+import { cleanupElement, mountElement, query, resolveColor, waitForFrame, waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiCheckbox } from '..'
 
@@ -72,7 +72,7 @@ describe('WebUiCheckbox 勾画线（浏览器）', () => {
     const theme = document.createElement('web-ui-theme')
     theme.setAttribute('appearance', 'dark')
     theme.setAttribute('motion', 'reduced')
-    const el = document.createElement('web-ui-checkbox') as WebUiCheckbox
+    const el = document.createElement('web-ui-checkbox')
     el.setAttribute('checked', '')
     theme.append(el)
     document.body.append(theme)
@@ -240,7 +240,7 @@ describe('WebUiCheckbox 勾画线（浏览器）', () => {
     await waitForUpdate(el)
     // 默认画布 = selection control 尺寸（checkbox/style.css 的 icon-size fallback 链）：
     // 按关系断言不钉 18px；icon-size 独立覆盖半边由 selection-size.browser.spec.ts 承担。
-    const boxSize = el.shadowRoot!.querySelector('.wui-checkbox-box')!.getBoundingClientRect().width
+    const boxSize = query(el.shadowRoot, '.wui-checkbox-box').getBoundingClientRect().width
     await expect.poll(() => checkPath(el)?.ownerSVGElement?.getBoundingClientRect().width).toBe(boxSize)
     expect(checkPath(el)?.ownerSVGElement?.getBoundingClientRect().height).toBe(boxSize)
     cleanupElement(el)

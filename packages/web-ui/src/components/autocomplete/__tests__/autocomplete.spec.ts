@@ -2,11 +2,14 @@ import '..'
 import '@/components/option'
 import '@/components/textarea'
 
+import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vite-plus/test'
 
+import type { WebUiButton } from '@/components/button'
 import type { WebUiInput } from '@/components/input'
 import type { WebUiOption } from '@/components/option'
 import {
+  query,
   cleanupElement,
   expectReflected,
   flushSlotChange,
@@ -39,12 +42,12 @@ const OPTIONS_HTML = `
 // 默认 trigger 是 web-ui-input（README 契约）：在它上面模拟用户键入——
 // 原生 input 事件从内部 input 冒泡到包装 div 时，target 会 retarget 成这个 host
 function defaultTrigger(el: WebUiAutocomplete): WebUiInput {
-  return el.shadowRoot!.querySelector<WebUiInput>('web-ui-input')!
+  return query<WebUiInput>(el.shadowRoot, 'web-ui-input')
 }
 
 // combobox ARIA 承载在 trigger 包装 div 上（跟随 select 的 wrapper div 模式）
 function comboboxTrigger(el: WebUiAutocomplete): HTMLElement {
-  return queryA11y(el, '[role="combobox"]') as HTMLElement
+  return query<HTMLElement>(el.shadowRoot, '[role="combobox"]')
 }
 
 function typeText(el: WebUiAutocomplete, text: string) {
@@ -62,7 +65,7 @@ function clickTrigger(el: WebUiAutocomplete) {
 }
 
 function triggerInput(el: WebUiAutocomplete): HTMLInputElement {
-  return defaultTrigger(el).shadowRoot!.querySelector<HTMLInputElement>('input')!
+  return query<HTMLInputElement>(defaultTrigger(el).shadowRoot, 'input')
 }
 
 // 自定义 trigger 位于 light DOM（跟随 select 的 wrapper div 模式）
@@ -87,7 +90,7 @@ function typeIntoCustomTrigger(el: WebUiAutocomplete, text: string) {
 
 // 键盘事件从 trigger 内部的真实可编辑元素派发：Enter 是否接管取决于它是 input 还是 textarea
 function pressKeyOnCustomTrigger(el: WebUiAutocomplete, key: string) {
-  const inner = customTrigger(el).shadowRoot!.querySelector<HTMLElement>('input, textarea')!
+  const inner = query<HTMLElement>(customTrigger(el).shadowRoot, 'input, textarea')
   inner.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true }))
 }
 
@@ -111,7 +114,7 @@ describe('WebUiAutocomplete 组件', () => {
       expect(input.full).toBe(true)
       expect(input.type).toBe('search')
       expect(input.autocomplete).toBe('off')
-      const clear = input.shadowRoot!.querySelector<HTMLElement>('web-ui-button')!
+      const clear = query<WebUiButton>(input.shadowRoot, 'web-ui-button')
       expect(clear.getAttribute('aria-label')).toBe('清除搜索')
       clear.click()
       await waitForUpdate(el)
@@ -180,7 +183,7 @@ describe('WebUiAutocomplete 组件', () => {
       el.trigger = 'none hover'
       expect(el.trigger).toBe('none')
 
-      el.trigger = ['hover'] as unknown as string
+      el.trigger = fromAny<string, unknown>(['hover'])
       await waitForUpdate(el)
       expect(el.trigger).toBe('click')
 
@@ -756,7 +759,7 @@ describe('WebUiAutocomplete 组件', () => {
       await waitForUpdate(el)
       clickTrigger(el)
       await waitForUpdate(el)
-      ;(el.querySelector('web-ui-option') as HTMLElement).click()
+      el.querySelector<WebUiOption>('web-ui-option')!.click()
       await waitForUpdate(el)
 
       expect(inputEvents).toHaveLength(1)
@@ -947,7 +950,7 @@ describe('WebUiAutocomplete 组件', () => {
       expect(el.querySelector<WebUiOption>('web-ui-option[value="banana"]')?.id).toBe(initialIds.get('banana'))
 
       options[1].remove()
-      const inserted = document.createElement('web-ui-option') as WebUiOption
+      const inserted = document.createElement('web-ui-option')
       inserted.value = 'durian'
       inserted.label = 'Durian'
       el.append(inserted)
@@ -1152,7 +1155,7 @@ describe('WebUiAutocomplete 组件', () => {
       const el = createCustomTrigger(INPUT_TRIGGER)
       await waitForUpdate(el)
 
-      const slot = queryA11y(el, 'slot[name="trigger"]') as HTMLSlotElement
+      const slot = query<HTMLSlotElement>(el.shadowRoot, 'slot[name="trigger"]')
       expect(slot?.assignedElements()).toHaveLength(1)
 
       const trigger = comboboxTrigger(el)
@@ -1175,7 +1178,7 @@ describe('WebUiAutocomplete 组件', () => {
       const el = createCustomTrigger(INPUT_TRIGGER)
       await waitForUpdate(el)
 
-      expect(defaultTrigger(el)).toBeNull()
+      expect(queryA11y(el, 'web-ui-input')).toBeNull()
 
       cleanupElement(el)
     })
@@ -1233,7 +1236,7 @@ describe('WebUiAutocomplete 组件', () => {
 
       customTrigger(el).click()
       await waitForUpdate(el)
-      ;(el.querySelector('web-ui-option') as HTMLElement).click()
+      el.querySelector<WebUiOption>('web-ui-option')!.click()
       await waitForUpdate(el)
 
       expect(el.value).toBe('Apple')
@@ -1334,7 +1337,7 @@ describe('WebUiAutocomplete 组件', () => {
         composed: true,
         cancelable: true
       })
-      customTrigger(el).shadowRoot!.querySelector<HTMLElement>('textarea')!.dispatchEvent(arrowDown)
+      query<HTMLElement>(customTrigger(el).shadowRoot, 'textarea').dispatchEvent(arrowDown)
       await waitForUpdate(el)
       expect(arrowDown.defaultPrevented).toBe(false)
       expect(comboboxTrigger(el).getAttribute('aria-activedescendant')).toBeFalsy()
@@ -1429,7 +1432,7 @@ describe('WebUiAutocomplete 组件', () => {
     const INPUT_TRIGGER = '<web-ui-input slot="trigger"></web-ui-input>'
     const TEXTAREA_TRIGGER = '<web-ui-textarea slot="trigger"></web-ui-textarea>'
     const customTriggerInner = (el: WebUiAutocomplete): HTMLElement =>
-      customTrigger(el).shadowRoot!.querySelector<HTMLElement>('input, textarea')!
+      query<HTMLElement>(customTrigger(el).shadowRoot, 'input, textarea')
 
     it('默认 trigger：focus() 落到内部 input，blur() 后失焦', async () => {
       const el = createAutocomplete(OPTIONS_HTML)

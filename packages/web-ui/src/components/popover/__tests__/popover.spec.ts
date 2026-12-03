@@ -1,5 +1,6 @@
 import '..'
 
+import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi, afterEach, beforeEach } from 'vite-plus/test'
 
 import { cleanupElement, contractReflection, queryA11y, waitForFrame, waitForUpdate } from '@/shared/test-utils'
@@ -95,7 +96,7 @@ describe('WebUiPopover 组件', () => {
 
     it('非字符串取值回退到默认', () => {
       const el = createPopover('Btn', 'Content')
-      el.trigger = ['hover', 'click'] as unknown as string
+      el.trigger = fromAny<string, unknown>(['hover', 'click'])
 
       expect(el.trigger).toBe('click')
 

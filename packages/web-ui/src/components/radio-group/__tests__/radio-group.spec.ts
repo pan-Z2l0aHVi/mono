@@ -4,12 +4,13 @@ import '@/components/radio'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
-  waitForUpdate,
+  query,
+  cleanupElement,
   flushSlotChange,
+  queryA11y,
   spyEvents,
   spyHostEvents,
-  cleanupElement,
-  queryA11y
+  waitForUpdate
 } from '@/shared/test-utils'
 
 import type { WebUiRadioGroup } from '..'
@@ -35,11 +36,11 @@ const createGroup = (radioHtml = RADIO_HTML, attrs?: Record<string, string>): We
 
 const clickChild = (group: WebUiRadioGroup, index: number) => {
   const radio = group.querySelectorAll<WebUiRadio>('web-ui-radio')[index]
-  const control = queryA11y(radio, '[role="radio"]') as HTMLElement
+  const control = query<HTMLElement>(radio.shadowRoot, '[role="radio"]')
   control.click()
 }
 
-const controlOf = (radio: WebUiRadio): HTMLElement => queryA11y(radio, '[role="radio"]') as HTMLElement
+const controlOf = (radio: WebUiRadio): HTMLElement => query<HTMLElement>(radio.shadowRoot, '[role="radio"]')
 
 const tabIndexesOf = (group: WebUiRadioGroup): string[] =>
   [...group.querySelectorAll<WebUiRadio>('web-ui-radio')].map(radio => controlOf(radio).getAttribute('tabindex') ?? '')
@@ -545,7 +546,7 @@ describe('WebUiRadioGroup 组件', () => {
       const [inputEvents, detachInput] = spyEvents(container, 'input')
       const [changeEvents, detachChange] = spyEvents(container, 'change')
 
-      const control = queryA11y(radio, '[role="radio"]') as HTMLElement
+      const control = query<HTMLElement>(radio.shadowRoot, '[role="radio"]')
       control.click()
       await waitForUpdate(radio)
 
@@ -596,7 +597,7 @@ describe('WebUiRadioGroup 组件', () => {
       el.value = 'c'
       await waitForUpdate(el)
 
-      const newRadio = document.createElement('web-ui-radio') as WebUiRadio
+      const newRadio = document.createElement('web-ui-radio')
       newRadio.setAttribute('value', 'c')
       newRadio.textContent = 'C'
       el.appendChild(newRadio)
@@ -613,7 +614,7 @@ describe('WebUiRadioGroup 组件', () => {
       el.disabled = true
       await waitForUpdate(el)
 
-      const newRadio = document.createElement('web-ui-radio') as WebUiRadio
+      const newRadio = document.createElement('web-ui-radio')
       newRadio.setAttribute('value', 'b')
       newRadio.textContent = 'B'
       el.appendChild(newRadio)
@@ -641,7 +642,7 @@ describe('WebUiRadioGroup 组件', () => {
       container.append(el)
       document.body.append(container)
       await waitForUpdate(el)
-      const slot = queryA11y(el, 'slot')!
+      const slot = query<Element>(el.shadowRoot, 'slot')
       const slotChanged = new Promise<void>(resolve =>
         slot.addEventListener('slotchange', () => resolve(), { once: true })
       )
@@ -657,7 +658,9 @@ describe('WebUiRadioGroup 组件', () => {
       radioA.checked = false
       await radioA.updateComplete
       const [events, detach] = spyEvents(container, 'change')
-      queryA11y(radioA, '[role="radio"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+      query<Element>(radioA.shadowRoot, '[role="radio"]').dispatchEvent(
+        new MouseEvent('click', { bubbles: true, composed: true })
+      )
       await radioA.updateComplete
       expect(events).toHaveLength(1)
       expect(events[0].target).toBe(radioA)
@@ -672,11 +675,11 @@ describe('WebUiRadioGroup 组件', () => {
       el.value = 'y'
       await waitForUpdate(el)
 
-      const ra = document.createElement('web-ui-radio') as WebUiRadio
+      const ra = document.createElement('web-ui-radio')
       ra.setAttribute('value', 'x')
-      const rb = document.createElement('web-ui-radio') as WebUiRadio
+      const rb = document.createElement('web-ui-radio')
       rb.setAttribute('value', 'y')
-      const rc = document.createElement('web-ui-radio') as WebUiRadio
+      const rc = document.createElement('web-ui-radio')
       rc.setAttribute('value', 'z')
       el.append(ra, rb, rc)
       await flushSlotChange(el)
@@ -748,7 +751,7 @@ describe('WebUiRadioGroup 组件', () => {
     document.body.append(container)
     await waitForUpdate(el)
 
-    const slot = queryA11y(el, 'slot')!
+    const slot = query<Element>(el.shadowRoot, 'slot')
     const slotChanged = new Promise<void>(resolve =>
       slot.addEventListener('slotchange', () => resolve(), { once: true })
     )
@@ -759,7 +762,9 @@ describe('WebUiRadioGroup 组件', () => {
     radio.checked = false
     await radio.updateComplete
     const [events, detach] = spyEvents(container, 'change')
-    queryA11y(radio, '[role="radio"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    query<Element>(radio.shadowRoot, '[role="radio"]').dispatchEvent(
+      new MouseEvent('click', { bubbles: true, composed: true })
+    )
     await radio.updateComplete
 
     expect(events).toHaveLength(1)

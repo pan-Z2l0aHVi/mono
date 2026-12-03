@@ -18,7 +18,7 @@ const createAvatar = (attrs?: Record<string, string>): WebUiAvatar =>
 
 /** avatar 的公开语义面：有 label 时是 `role="img"`，纯装饰时是 `role="presentation"`。 */
 const innerOf = (el: WebUiAvatar): HTMLElement | null =>
-  queryA11y(el, '[role="img"], [role="presentation"]') as HTMLElement | null
+  queryA11y<HTMLElement>(el, '[role="img"], [role="presentation"]')
 
 describe('WebUiAvatar 组件', () => {
   contractReflection('property 写入后同步到宿主 attribute', () => createAvatar(), [
@@ -121,12 +121,12 @@ describe('WebUiAvatar 组件', () => {
       const wrap = document.createElement('div')
       wrap.innerHTML = '<button><web-ui-avatar alt="用户" src="/a.png"></web-ui-avatar> 资料</button>'
       document.body.appendChild(wrap)
-      const avatar = wrap.querySelector('web-ui-avatar') as WebUiAvatar
+      const avatar = wrap.querySelector<WebUiAvatar>('web-ui-avatar')!
       await waitForUpdate(avatar)
 
       // 「仍提供 img 语义」包含两半：role 在、可访问名还在。只查 role 时，alt 映射被
       // 嵌套场景吃掉（读成空名）也照样绿。
-      const node = queryA11y(avatar, '[role="img"]') as HTMLElement | null
+      const node = queryA11y<HTMLElement>(avatar, '[role="img"]')
       expect(node, '嵌进 button 后 img 语义丢了').toBeTruthy()
       expect(node?.getAttribute('aria-label')).toBe('用户')
       cleanupElement(wrap)

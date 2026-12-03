@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 
 import { definePlugin, rust } from '@greypan/js-kit'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { it } from 'vite-plus/test'
 
 import { defineCatch } from '../catch'
@@ -9,7 +10,7 @@ import { type Chain, type KitCtx, defineRunner, type Run } from '../runner'
 const { andThen, err, ok } = rust
 
 // 合成链不读仓库事实，root 只用来满足 KitCtx；指一个不存在的路径，恰好证明它没被读过。
-const ctx = { root: '/chain-protocol', env: {} as NodeJS.ProcessEnv }
+const ctx = { root: '/chain-protocol', env: fromPartial<NodeJS.ProcessEnv>({}) }
 
 // 链部件的替身与真实判定走同一套协议：`run: () => andThen(ctx.run(), self)`，对外同样只交付 `Chain`。
 // 这里钉的顺序、短路、转发与抛出收敛，就是判定在门禁链里拿到的行为。

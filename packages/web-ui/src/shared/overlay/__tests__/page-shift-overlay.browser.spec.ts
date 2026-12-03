@@ -5,9 +5,6 @@ import '@/components/select'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import type { WebUiAutocomplete } from '@/components/autocomplete'
-import type { WebUiDrawer } from '@/components/drawer'
-import type { WebUiSelect } from '@/components/select'
 import { pollUntil, waitForAnimationsToFinish, waitForFrame } from '@/shared/test-utils'
 
 import { defineOverlay } from '../overlay'
@@ -32,7 +29,7 @@ describe('fixed portal overlay with drawer page shift', () => {
     marker.style.cssText = 'position:absolute;left:0;top:0;width:10px;height:10px'
     document.body.append(marker)
     const initialLeft = marker.getBoundingClientRect().left
-    const drawer = document.createElement('web-ui-drawer') as WebUiDrawer
+    const drawer = document.createElement('web-ui-drawer')
     drawer.pageShift = true
     document.body.append(drawer)
     await drawer.updateComplete
@@ -47,8 +44,8 @@ describe('fixed portal overlay with drawer page shift', () => {
       '<button style="display:block;width:200px">Anchor</button><div style="position:fixed;width:120px;height:30px">Panel</div>'
     document.body.append(dialog)
     dialog.showModal()
-    const anchor = dialog.querySelector('button') as HTMLElement
-    const panel = dialog.querySelector('div') as HTMLElement
+    const anchor = dialog.querySelector<HTMLElement>('button')!
+    const panel = dialog.querySelector<HTMLElement>('div')!
     const overlay = defineOverlay().make({ anchor, overlay: panel, strategy: 'fixed', flip: false, shift: false })
     cleanups.push(() => overlay.dispose())
     overlay.open()
@@ -58,7 +55,7 @@ describe('fixed portal overlay with drawer page shift', () => {
     expect(aligned()).toBe(true)
 
     const firstShiftLeft = marker.getBoundingClientRect().left
-    const secondDrawer = document.createElement('web-ui-drawer') as WebUiDrawer
+    const secondDrawer = document.createElement('web-ui-drawer')
     secondDrawer.pageShift = true
     document.body.append(secondDrawer)
     await secondDrawer.updateComplete
@@ -93,7 +90,7 @@ describe('fixed portal overlay with drawer page shift', () => {
     marker.style.cssText = 'position:absolute;left:0;top:0;width:10px;height:10px'
     document.body.append(marker)
     const initialLeft = marker.getBoundingClientRect().left
-    const drawer = document.createElement('web-ui-drawer') as WebUiDrawer
+    const drawer = document.createElement('web-ui-drawer')
     drawer.pageShift = true
     document.body.append(drawer)
     await drawer.updateComplete
@@ -106,7 +103,7 @@ describe('fixed portal overlay with drawer page shift', () => {
     dialog.style.cssText = 'width:320px; padding:20px; border:0'
     document.body.append(dialog)
     dialog.showModal()
-    const control = document.createElement(`web-ui-${kind}`) as WebUiSelect | WebUiAutocomplete
+    const control = document.createElement(`web-ui-${kind}`)
     control.portal = true
     control.innerHTML = '<web-ui-option value="apple" label="Apple"></web-ui-option>'
     dialog.append(control)
@@ -115,17 +112,13 @@ describe('fixed portal overlay with drawer page shift', () => {
     if (!anchor) throw new Error('Expected a combobox anchor')
     anchor.click()
     await control.updateComplete
-    const panel = await (async () => {
-      let found: HTMLElement | null = null
-      await pollUntil(() => {
-        found =
-          Array.from(dialog.children)
-            .map(child => child.shadowRoot?.querySelector<HTMLElement>(`.${kind}-overlay`))
-            .find((element): element is HTMLElement => !!element?.style.left) ?? null
-        return !!found?.style.left
-      }, 'Expected portal panel to be positioned inside the modal')
-      return found as unknown as HTMLElement
-    })()
+    const findPanel = () =>
+      Array.from(dialog.children)
+        .map(child => child.shadowRoot?.querySelector<HTMLElement>(`.${kind}-overlay`))
+        .find((element): element is HTMLElement => !!element?.style.left) ?? null
+    await pollUntil(() => !!findPanel()?.style.left, 'Expected portal panel to be positioned inside the modal')
+    const panel = findPanel()
+    if (!panel) throw new Error('Expected portal panel to be positioned inside the modal')
     await pollUntil(
       () => Math.abs(panel.getBoundingClientRect().left - anchor.getBoundingClientRect().left) < 1,
       `Expected ${kind} panel to align with its anchor`

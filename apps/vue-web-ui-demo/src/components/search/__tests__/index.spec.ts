@@ -1,3 +1,4 @@
+import type { WebUiInput } from '@greypan/web-ui'
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { nextTick } from 'vue'
@@ -35,7 +36,7 @@ describe('Vue Search 组件', () => {
       global: { plugins: [router] }
     })
 
-    const inputEl = wrapper.element.querySelector('web-ui-input') as HTMLElement | null
+    const inputEl = (wrapper.element as HTMLElement).querySelector<WebUiInput>('web-ui-input')
     expect(inputEl).not.toBeNull()
     const focusSpy = vi.spyOn(inputEl!, 'focus')
 

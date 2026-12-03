@@ -1,4 +1,7 @@
+import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+
+import { query } from '@/shared/test-utils'
 
 import { createMenuSession, type MenuCloseReason, type MenuSurface } from '..'
 
@@ -281,7 +284,7 @@ describe('MenuSession', () => {
           createdSubmenus += 1
           const surface = createFakeSurface(`sub-${level}-${createdSubmenus}`)
           // 给退场动画加一个未结束的 animation，使 closeAsync 留在退场窗口中。
-          surface.panel.getAnimations = () => [{ finished: new Promise<void>(() => {}) } as unknown as Animation]
+          surface.panel.getAnimations = () => [fromAny<Animation, unknown>({ finished: new Promise<void>(() => {}) })]
           return surface
         },
         positionRoot: () => {},
@@ -449,7 +452,7 @@ describe('MenuSession', () => {
     expect(document.documentElement.style.overflow).toBe('hidden')
 
     // 紧接着在 deferFocusFrame 尚未执行前关闭并以 suppressFocusVisible: false 重开，旧帧回调不得覆写焦点样式。
-    const btn = item.shadowRoot!.querySelector('button')!
+    const btn = query<HTMLButtonElement>(item.shadowRoot, 'button')
     const focusSpy = vi.spyOn(btn, 'focus')
     session.close({ isInstant: true })
     session.open({

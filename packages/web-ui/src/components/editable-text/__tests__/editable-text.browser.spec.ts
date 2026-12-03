@@ -3,7 +3,7 @@ import '..'
 import { afterEach, beforeAll, describe, expect, it } from 'vite-plus/test'
 import { page, userEvent } from 'vite-plus/test/browser'
 
-import { cleanupElement, mountElement, queryA11y, resolveColor, spyEvents, waitForUpdate } from '@/shared/test-utils'
+import { query, cleanupElement, mountElement, resolveColor, spyEvents, waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiEditableText } from '..'
 
@@ -57,8 +57,8 @@ const ACCENT_PROBE_B = '#654321'
 const mount = (attrs: Record<string, string> = {}): WebUiEditableText =>
   mountElement<WebUiEditableText>('web-ui-editable-text', { attrs: { style: FIXTURE_STYLE, ...attrs } })
 
-const editorOf = (el: WebUiEditableText): HTMLTextAreaElement => queryA11y(el, 'textarea') as HTMLTextAreaElement
-const textLayerOf = (el: WebUiEditableText): HTMLElement => queryA11y(el, 'span') as HTMLElement
+const editorOf = (el: WebUiEditableText): HTMLTextAreaElement => query<HTMLTextAreaElement>(el.shadowRoot, 'textarea')
+const textLayerOf = (el: WebUiEditableText): HTMLElement => query<HTMLElement>(el.shadowRoot, 'span')
 
 const nextFrame = (): Promise<number> => new Promise(resolve => requestAnimationFrame(resolve))
 
@@ -1335,7 +1335,7 @@ describe('WebUiEditableText 表单关联（浏览器）', () => {
     const form = document.createElement('form')
     form.innerHTML = '<web-ui-editable-text name="title" value="initial"></web-ui-editable-text>'
     document.body.append(form)
-    const el = form.querySelector('web-ui-editable-text') as WebUiEditableText
+    const el = form.querySelector<WebUiEditableText>('web-ui-editable-text')!
     await el.updateComplete
 
     expect(new FormData(form).get('title'), '初值进入 FormData').toBe('initial')
@@ -1361,7 +1361,7 @@ describe('WebUiEditableText 表单关联（浏览器）', () => {
     const form = document.createElement('form')
     form.innerHTML = '<web-ui-editable-text name="title" value="initial" disabled></web-ui-editable-text>'
     document.body.append(form)
-    const el = form.querySelector('web-ui-editable-text') as WebUiEditableText
+    const el = form.querySelector<WebUiEditableText>('web-ui-editable-text')!
     await el.updateComplete
 
     expect(new FormData(form).get('title')).toBe(null)

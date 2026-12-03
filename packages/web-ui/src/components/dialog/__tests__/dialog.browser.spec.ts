@@ -3,7 +3,7 @@ import '..'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 
-import { flush, pollUntil } from '@/shared/test-utils'
+import { flush, pollUntil, query, queryA11y } from '@/shared/test-utils'
 import { scrollWindowTo, setViewport } from '@/shared/test-utils/viewport'
 
 import type { WebUiDialog } from '..'
@@ -72,7 +72,7 @@ describe('WebUiDialog 组件（浏览器）', () => {
     await component.updateComplete
     await new Promise(resolve => requestAnimationFrame(resolve))
 
-    const dialog = component.shadowRoot?.querySelector('dialog') as HTMLDialogElement
+    const dialog = query<HTMLDialogElement>(component.shadowRoot, 'dialog')
     expect(dialog.open).toBe(false)
 
     before.focus()
@@ -114,7 +114,7 @@ describe('WebUiDialog 组件（浏览器）', () => {
     await component.updateComplete
     await new Promise(resolve => requestAnimationFrame(resolve))
 
-    const dialog = component.shadowRoot?.querySelector('dialog')
+    const dialog = queryA11y<HTMLDialogElement>(component, 'dialog')
     expect(dialog?.open).toBe(true)
 
     component.close()
@@ -135,7 +135,7 @@ describe('WebUiDialog 组件（浏览器）', () => {
     await component.updateComplete
     await new Promise(resolve => requestAnimationFrame(resolve))
 
-    const dialog = component.shadowRoot?.querySelector('dialog')
+    const dialog = queryA11y<HTMLDialogElement>(component, 'dialog')
     dialog?.focus()
     await userEvent.keyboard('{Escape}')
     await component.updateComplete
@@ -160,7 +160,7 @@ describe('WebUiDialog 组件（浏览器）', () => {
     await component.updateComplete
     expect(component.open).toBe(true)
 
-    const dialog = component.shadowRoot?.querySelector('dialog')
+    const dialog = queryA11y<HTMLDialogElement>(component, 'dialog')
     dialog?.focus()
     await userEvent.keyboard('{Escape}')
     await component.updateComplete
@@ -174,7 +174,7 @@ describe('WebUiDialog 组件（浏览器）', () => {
     await component.updateComplete
     await new Promise(resolve => requestAnimationFrame(resolve))
 
-    const dialog = component.shadowRoot?.querySelector('dialog')
+    const dialog = queryA11y<HTMLDialogElement>(component, 'dialog')
     expect(dialog?.open).toBe(true)
 
     dialog?.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
@@ -194,7 +194,7 @@ describe('WebUiDialog 组件（浏览器）', () => {
     await component.updateComplete
     await new Promise(resolve => requestAnimationFrame(resolve))
 
-    const dialog = component.shadowRoot?.querySelector('dialog')
+    const dialog = queryA11y<HTMLDialogElement>(component, 'dialog')
     expect(dialog?.open).toBe(true)
 
     const events: CustomEvent<{ open: boolean }>[] = []
@@ -232,7 +232,7 @@ describe('WebUiDialog 组件（浏览器）', () => {
     await component.updateComplete
     await new Promise(resolve => requestAnimationFrame(resolve))
 
-    const dialog = component.shadowRoot?.querySelector('dialog')
+    const dialog = queryA11y<HTMLDialogElement>(component, 'dialog')
     const events: CustomEvent<{ open: boolean }>[] = []
     component.addEventListener('open-change', e => events.push(e as CustomEvent<{ open: boolean }>))
 
@@ -276,7 +276,7 @@ describe('WebUiDialog 组件（浏览器）', () => {
       component.noScrollLock = true
       component.open = true
       await component.updateComplete
-      const dialog = component.shadowRoot?.querySelector('dialog') as HTMLDialogElement
+      const dialog = query<HTMLDialogElement>(component.shadowRoot, 'dialog')
       // 等进场 scale 过渡收敛再采样，避免缩放中的 rect 抖动
       await pollUntil(() => dialog.getAnimations().length === 0, 'dialog enter transition did not settle')
 
@@ -305,7 +305,7 @@ describe('WebUiDialog 组件（浏览器）', () => {
     await component.updateComplete
     await new Promise(resolve => requestAnimationFrame(resolve))
 
-    const dialog = component.shadowRoot?.querySelector('dialog') as HTMLDialogElement
+    const dialog = query<HTMLDialogElement>(component.shadowRoot, 'dialog')
     expect(dialog.matches(':modal')).toBe(true)
 
     component.close()

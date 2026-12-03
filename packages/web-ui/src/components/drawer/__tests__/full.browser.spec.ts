@@ -3,7 +3,7 @@ import '@/components/theme'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { pollUntil, waitForFrame } from '@/shared/test-utils'
+import { getDialog, pollUntil, query, waitForFrame } from '@/shared/test-utils'
 import { waitForOpenTransition } from '@/shared/test-utils/real-gesture'
 import { setViewport } from '@/shared/test-utils/viewport'
 
@@ -15,16 +15,12 @@ async function waitFor(condition: () => boolean, timeoutMs = 5000): Promise<void
   await pollUntil(condition, `Expected the drawer state to settle (budget ${timeoutMs}ms)`, timeoutMs)
 }
 
-function getDialog(el: WebUiDrawer): HTMLDialogElement {
-  return el.shadowRoot?.querySelector('dialog') as HTMLDialogElement
-}
-
 function getDragZone(el: WebUiDrawer): HTMLElement {
-  return el.shadowRoot?.querySelector('.wui-drawer-drag-zone') as HTMLElement
+  return query<HTMLElement>(el.shadowRoot, '.wui-drawer-drag-zone')
 }
 
 function getMotionLayer(el: WebUiDrawer): HTMLElement {
-  return el.shadowRoot?.querySelector('.wui-drawer-motion') as HTMLElement
+  return query<HTMLElement>(el.shadowRoot, '.wui-drawer-motion')
 }
 
 function visibleCloseAxisSize(el: WebUiDrawer, placement: Placement): number {

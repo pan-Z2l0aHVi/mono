@@ -2,15 +2,7 @@ import '..'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import {
-  cleanupElement,
-  flush,
-  mountElement,
-  pollUntil,
-  queryA11y,
-  spyEvents,
-  waitForUpdate
-} from '@/shared/test-utils'
+import { query, cleanupElement, flush, mountElement, pollUntil, spyEvents, waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiInputNumber } from '..'
 
@@ -25,9 +17,9 @@ afterEach(() => document.body.replaceChildren())
 const createNumber = (attrs?: Record<string, string>): WebUiInputNumber =>
   mountElement<WebUiInputNumber>('web-ui-input-number', { attrs })
 
-const nativeInput = (el: WebUiInputNumber): HTMLInputElement => queryA11y(el, 'input') as HTMLInputElement
+const nativeInput = (el: WebUiInputNumber): HTMLInputElement => query<HTMLInputElement>(el.shadowRoot, 'input')
 const stepButton = (el: WebUiInputNumber, direction: 'Increase' | 'Decrease'): HTMLButtonElement =>
-  queryA11y(el, `button[aria-label="${direction}"]`) as HTMLButtonElement
+  query<HTMLButtonElement>(el.shadowRoot, `button[aria-label="${direction}"]`)
 
 describe('WebUiInputNumber 组件特有契约', () => {
   it('variant 默认 glass，合法切换反射属性，非法 attribute 回退并修正宿主属性', async () => {

@@ -4,14 +4,14 @@ import '@/components/button'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { page } from 'vite-plus/test/browser'
 
-import { flush, flushSlotChange, queryA11y } from '@/shared/test-utils'
+import { query, flush, flushSlotChange, queryA11y } from '@/shared/test-utils'
 
 import type { WebUiBadge } from '..'
 
 afterEach(() => document.body.replaceChildren())
 
 function createBadge(content?: string): WebUiBadge {
-  const el = document.createElement('web-ui-badge') as WebUiBadge
+  const el = document.createElement('web-ui-badge')
   el.count = 3
   if (content !== undefined) el.innerHTML = content
   document.body.append(el)
@@ -40,12 +40,12 @@ describe('web-ui-badge 尺寸（浏览器）', () => {
     el.style.setProperty('--wui-badge-size', '24px')
     el.style.setProperty('--wui-badge-dot-size', '12px')
     await el.updateComplete
-    const count = queryA11y(el, '[role="status"]') as HTMLElement
+    const count = query<HTMLElement>(el.shadowRoot, '[role="status"]')
     expect(count.offsetHeight).toBe(24)
     expect(count.offsetWidth).toBeGreaterThanOrEqual(24)
     el.dot = true
     await el.updateComplete
-    const dot = queryA11y(el, '[role="status"]') as HTMLElement
+    const dot = query<HTMLElement>(el.shadowRoot, '[role="status"]')
     expect(dot.offsetHeight).toBe(12)
     expect(dot.offsetWidth).toBe(12)
     expect(dot.getAttribute('aria-label')).toBe('Unread')
@@ -118,7 +118,7 @@ describe('web-ui-badge 的默认插槽定位（浏览器）', () => {
 
 describe('WebUiBadge 指针命中（浏览器）', () => {
   it('点击角标与插槽控件的重叠区域时触发控件 click', async () => {
-    const badge = document.createElement('web-ui-badge') as WebUiBadge
+    const badge = document.createElement('web-ui-badge')
     badge.count = 5
 
     const button = document.createElement('web-ui-button')

@@ -1,13 +1,14 @@
 import { setImmediate } from 'node:timers'
 
 import type { MetaNode } from '@greypan/md-to-meta'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vite-plus/test'
 
 import { detectLocale, type LocaleDetectDependencies } from '../detect'
 import type { DemoLocale, MetaDocs } from '../examples'
 import { createLocaleController, createShellLocaleLoader } from '../locale'
 
-const docs: MetaDocs = new Map([['button', [{ label: 'p', content: 'button' } as MetaNode]]])
+const docs: MetaDocs = new Map([['button', [fromPartial<MetaNode>({ label: 'p', content: 'button' })]]])
 
 function deferred<T>() {
   let resolve!: (value: T) => void
@@ -260,7 +261,7 @@ describe('页面注册与补载', () => {
 
   it('页面切换后只为当前语种补载新组件', async () => {
     const { state, deps } = setup()
-    const componentDocs: MetaDocs = new Map([['radio', [{ label: 'p', content: 'radio' } as MetaNode]]])
+    const componentDocs: MetaDocs = new Map([['radio', [fromPartial<MetaNode>({ label: 'p', content: 'radio' })]]])
     let release!: (value: MetaDocs) => void
     deps.loadDocs.mockImplementation((_locale, components) =>
       components.length ? new Promise<MetaDocs>(resolve => (release = resolve)) : Promise.resolve(new Map())
@@ -356,8 +357,8 @@ describe('ensureAll 批量预载', () => {
   it('批量装载缺失文档与示例并一次发布；已缓存组件不重复请求；失败向上抛错', async () => {
     const { state, deps } = setup()
     const groupDocs: MetaDocs = new Map([
-      ['button', [{ label: 'p', content: 'button' } as MetaNode]],
-      ['button-group', [{ label: 'p', content: 'button-group' } as MetaNode]]
+      ['button', [fromPartial<MetaNode>({ label: 'p', content: 'button' })]],
+      ['button-group', [fromPartial<MetaNode>({ label: 'p', content: 'button-group' })]]
     ])
     deps.loadDocs.mockImplementation(async (_locale, components) => {
       const next = new Map<string, MetaNode[]>()
@@ -387,7 +388,8 @@ describe('ensureAll 批量预载', () => {
     const { state, deps } = setup()
     deps.loadDocs.mockImplementation(async (_locale, components) => {
       const next = new Map<string, MetaNode[]>()
-      for (const component of components) next.set(component, [{ label: 'p', content: component } as MetaNode])
+      for (const component of components)
+        next.set(component, [fromPartial<MetaNode>({ label: 'p', content: component })])
       return next
     })
 
@@ -407,7 +409,7 @@ describe('ensureAll 批量预载', () => {
       .mockImplementation(async (locale, components) => {
         const next = new Map<string, MetaNode[]>()
         for (const component of components) {
-          next.set(component, [{ label: 'p', content: `${locale}:${component}` } as MetaNode])
+          next.set(component, [fromPartial<MetaNode>({ label: 'p', content: `${locale}:${component}` })])
         }
         return next
       })
@@ -419,7 +421,7 @@ describe('ensureAll 批量预载', () => {
     const sameChange = state.change('zh-CN', false)
     const switchChange = state.change('en', false)
 
-    firstLoad.resolve(new Map([['button', [{ label: 'p', content: 'stale-zh:button' } as MetaNode]]]))
+    firstLoad.resolve(new Map([['button', [fromPartial<MetaNode>({ label: 'p', content: 'stale-zh:button' })]]]))
     await Promise.all([preload, sameChange, switchChange])
 
     expect(state.getSnapshot().locale).toBe('en')

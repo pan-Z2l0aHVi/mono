@@ -5,14 +5,14 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 
 import type { WebUiButton } from '@/components/button'
-import { cleanupElement, pollUntil, queryA11y, waitForUpdate } from '@/shared/test-utils'
+import { cleanupElement, pollUntil, query, queryA11y, waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiTooltip } from '..'
 
 afterEach(() => document.body.replaceChildren())
 
 function createTooltip(attrs: Record<string, string>): { tooltip: WebUiTooltip; trigger: WebUiButton } {
-  const tooltip = document.createElement('web-ui-tooltip') as WebUiTooltip
+  const tooltip = document.createElement('web-ui-tooltip')
   for (const [name, value] of Object.entries(attrs)) tooltip.setAttribute(name, value)
   tooltip.content = 'Keyboard tooltip'
 
@@ -52,7 +52,7 @@ describe('WebUiTooltip 焦点触发（浏览器）', () => {
     await waitForUpdate(tooltip)
     await waitForUpdate(trigger)
 
-    const button = trigger.shadowRoot!.querySelector('button')!
+    const button = query(trigger.shadowRoot, 'button')
     await userEvent.hover(button)
     await pollUntil(() => tooltip.open, 'Expected tooltip to open on hover')
     await userEvent.click(button)

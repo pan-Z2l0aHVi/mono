@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 import type { WebUiIcon } from '@/components/icon'
 import { WebUiSpinner } from '@/components/spinner'
 import type { WebUiTheme } from '@/components/theme'
+import { query } from '@/shared/test-utils'
 
 /**
  * 无限加载循环在 `prefers-reduced-motion` 下的周期契约。
@@ -42,7 +43,7 @@ function resolvedColor(scope: Element, value: string): string {
 }
 
 function mountTheme(motion: string, appearance: 'light' | 'dark' = 'light'): WebUiTheme {
-  const theme = document.createElement('web-ui-theme') as WebUiTheme
+  const theme = document.createElement('web-ui-theme')
   theme.appearance = appearance
   theme.motion = motion
   document.body.append(theme)
@@ -50,7 +51,7 @@ function mountTheme(motion: string, appearance: 'light' | 'dark' = 'light'): Web
 }
 
 function createSpinningIcon(theme: WebUiTheme): WebUiIcon {
-  const icon = document.createElement('web-ui-icon') as WebUiIcon
+  const icon = document.createElement('web-ui-icon')
   icon.spin = true
   icon.icon = { body: '<circle cx="12" cy="12" r="9" />', width: 24, height: 24 }
   theme.append(icon)
@@ -88,7 +89,7 @@ describe('系统 prefers-reduced-motion 下无限加载循环的周期（浏览�
     expect(theme.getOverlayRoot()?.contains(spinner)).toBe(true)
     const tokenColor = getComputedStyle(spinner).getPropertyValue('--wui-color-text-secondary').trim()
     expect(tokenColor, '前置：spinner 应在主题作用域内解析出文本次级色').not.toBe('')
-    const description = spinner.shadowRoot!.querySelector('.spinner-description')!
+    const description = query(spinner.shadowRoot, '.spinner-description')
     expect(getComputedStyle(description).color).toBe(resolvedColor(description.parentElement ?? spinner, tokenColor))
 
     const leafPeriods = loopPeriods(spinner, 'wui-spinner-leaf-fade')
@@ -103,7 +104,7 @@ describe('系统 prefers-reduced-motion 下无限加载循环的周期（浏览�
     await icon.updateComplete
     expect(loopPeriods(icon, 'wui-icon-spin')).toEqual([1600])
 
-    const spinner = document.createElement('web-ui-spinner') as WebUiSpinner
+    const spinner = document.createElement('web-ui-spinner')
     theme.append(spinner)
     await spinner.updateComplete
     const leafPeriods = loopPeriods(spinner, 'wui-spinner-leaf-fade')
@@ -118,7 +119,7 @@ describe('系统 prefers-reduced-motion 下无限加载循环的周期（浏览�
     await icon.updateComplete
     expect(loopPeriods(icon, 'wui-icon-spin')).toEqual([600])
 
-    const spinner = document.createElement('web-ui-spinner') as WebUiSpinner
+    const spinner = document.createElement('web-ui-spinner')
     theme.append(spinner)
     await spinner.updateComplete
     const leafPeriods = loopPeriods(spinner, 'wui-spinner-leaf-fade')
@@ -142,7 +143,7 @@ describe('系统 prefers-reduced-motion 下主题切换 fallback（浏览器）'
         return original.call(document, ...args)
       }
 
-      const theme = document.createElement('web-ui-theme') as WebUiTheme
+      const theme = document.createElement('web-ui-theme')
       theme.appearance = 'light'
       document.body.append(theme)
       await theme.updateComplete
@@ -168,7 +169,7 @@ describe('系统 prefers-reduced-motion 下主题切换 fallback（浏览器）'
         return transition
       }
 
-      const theme = document.createElement('web-ui-theme') as WebUiTheme
+      const theme = document.createElement('web-ui-theme')
       theme.appearance = 'light'
       theme.motion = 'full'
       theme.style.setProperty('--wui-theme-transition-duration', '10ms')

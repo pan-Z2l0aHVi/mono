@@ -2,7 +2,7 @@ import '..'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { waitForSettledLayout } from '@/shared/test-utils'
+import { getDialog, query, waitForSettledLayout } from '@/shared/test-utils'
 import { scrollElementToEnd } from '@/shared/test-utils/viewport'
 
 import type { WebUiDrawer } from '..'
@@ -17,10 +17,6 @@ import type { WebUiDrawer } from '..'
  *
  * 判据取用户后果——token 生不生效、最后一条内容够不够得着——不钉具体像素。
  */
-
-function getDialog(el: WebUiDrawer): HTMLDialogElement {
-  return el.shadowRoot?.querySelector('dialog') as HTMLDialogElement
-}
 
 function getContent(el: WebUiDrawer): HTMLElement {
   const content = el.shadowRoot?.querySelector<HTMLElement>('.wui-drawer-content')
@@ -64,7 +60,7 @@ describe('WebUiDrawer 上下 placement 的 panel 高度（浏览器）', () => {
     await openDrawer(el)
 
     const dialog = getDialog(el)
-    const card = el.shadowRoot?.querySelector<HTMLElement>('.wui-drawer-body') as HTMLElement
+    const card = query<HTMLElement>(el.shadowRoot, '.wui-drawer-body')
     const content = getContent(el)
 
     expect(card.offsetHeight).toBeLessThanOrEqual(dialog.offsetHeight)

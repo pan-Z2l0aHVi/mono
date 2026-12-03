@@ -3,8 +3,9 @@ import '@/components/radio'
 
 import { afterEach, expect, it } from 'vite-plus/test'
 
+import type { WebUiIcon } from '@/components/icon'
 import type { WebUiRadio } from '@/components/radio'
-import { mountElement, waitForUpdate } from '@/shared/test-utils'
+import { mountElement, query, waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiCheckbox } from '..'
 
@@ -16,18 +17,18 @@ it('外框尺寸改变时对勾和圆点按比例变化，内部图形可以独�
   checkbox.style.setProperty('--wui-selection-control-size', '30px')
   radio.style.setProperty('--wui-selection-control-size', '30px')
   await Promise.all([waitForUpdate(checkbox), waitForUpdate(radio)])
-  const icon = checkbox.shadowRoot!.querySelector('web-ui-icon')!
+  const icon = query<WebUiIcon>(checkbox.shadowRoot, 'web-ui-icon')
   await icon.updateComplete
-  const svg = icon.shadowRoot!.querySelector('svg')!
-  const dot = radio.shadowRoot!.querySelector<HTMLElement>('.wui-radio-dot')!
+  const svg = query(icon.shadowRoot, 'svg')
+  const dot = query<HTMLElement>(radio.shadowRoot, '.wui-radio-dot')
   expect(svg.getBoundingClientRect().width).toBe(30)
   // 圆点默认走 radio/style.css 的 control/3 公式：按关系断言，不钉 10px（token 覆盖半边在下面）。
-  const circleSize = radio.shadowRoot!.querySelector('.wui-radio-circle')!.getBoundingClientRect().width
+  const circleSize = query(radio.shadowRoot, '.wui-radio-circle').getBoundingClientRect().width
   expect(dot.offsetWidth).toBeCloseTo(circleSize / 3, 5)
   checkbox.style.setProperty('--wui-checkbox-icon-size', '20px')
   radio.style.setProperty('--wui-radio-dot-size', '8px')
   expect(svg.getBoundingClientRect().width).toBe(20)
   expect(dot.offsetWidth).toBe(8)
-  expect(checkbox.shadowRoot!.querySelector('.wui-checkbox-box')!.getBoundingClientRect().width).toBe(30)
-  expect(radio.shadowRoot!.querySelector('.wui-radio-circle')!.getBoundingClientRect().width).toBe(30)
+  expect(query(checkbox.shadowRoot, '.wui-checkbox-box').getBoundingClientRect().width).toBe(30)
+  expect(query(radio.shadowRoot, '.wui-radio-circle').getBoundingClientRect().width).toBe(30)
 })

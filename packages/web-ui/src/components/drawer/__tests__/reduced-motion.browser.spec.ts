@@ -3,17 +3,13 @@ import '@/components/theme'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { pollUntil, waitForFrame } from '@/shared/test-utils'
+import { getDialog, pollUntil, query, waitForFrame } from '@/shared/test-utils'
 
 import type { WebUiDrawer } from '..'
 import pageShiftSource from '../page-shift.ts?raw'
 
-function getDialog(el: WebUiDrawer): HTMLDialogElement {
-  return el.shadowRoot?.querySelector('dialog') as HTMLDialogElement
-}
-
 function getDragZone(el: WebUiDrawer): HTMLElement {
-  return el.shadowRoot?.querySelector('.wui-drawer-drag-zone') as HTMLElement
+  return query<HTMLElement>(el.shadowRoot, '.wui-drawer-drag-zone')
 }
 
 /**

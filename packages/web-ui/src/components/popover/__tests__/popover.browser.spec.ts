@@ -4,7 +4,7 @@ import '@/components/button'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 
-import { getPortalPanel, getPortalPanels, pollUntil, waitForFrame } from '@/shared/test-utils'
+import { getPortalPanel, getPortalPanels, pollUntil, query, waitForFrame } from '@/shared/test-utils'
 
 import type { WebUiPopover } from '..'
 
@@ -318,7 +318,7 @@ describe('WebUiPopover 组件（浏览器）', () => {
     await popover.updateComplete
     await waitForFrame()
 
-    const panel = popover.shadowRoot!.querySelector<HTMLElement>('[role="dialog"]')!
+    const panel = query<HTMLElement>(popover.shadowRoot, '[role="dialog"]')
     expect(panel.hidden).toBe(false)
 
     popover.querySelector('div')!.remove()

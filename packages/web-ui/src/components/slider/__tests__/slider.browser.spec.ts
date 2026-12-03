@@ -3,7 +3,7 @@ import '..'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { page, userEvent } from 'vite-plus/test/browser'
 
-import { cleanupElement, pollUntil, queryA11y } from '@/shared/test-utils'
+import { cleanupElement, pollUntil, query, queryA11y } from '@/shared/test-utils'
 
 import sliderStyleCss from '../style.css?raw'
 
@@ -491,7 +491,7 @@ describe('WebUiSlider 纵向 thumb（浏览器）', () => {
     el.vertical = true
     await el.updateComplete
 
-    const thumb = el.shadowRoot!.querySelector<HTMLElement>('.wui-slider-thumb')
+    const thumb = query<HTMLElement>(el.shadowRoot, '.wui-slider-thumb')
     if (!thumb) throw new Error('未渲染 thumb')
     const rect = thumb.getBoundingClientRect()
 
@@ -505,7 +505,7 @@ describe('WebUiSlider 纵向 thumb（浏览器）', () => {
     el.vertical = true
     await el.updateComplete
 
-    const thumb = el.shadowRoot!.querySelector<HTMLElement>('.wui-slider-thumb')
+    const thumb = query<HTMLElement>(el.shadowRoot, '.wui-slider-thumb')
     if (!thumb) throw new Error('未渲染 thumb')
 
     // `.wui-glass` 是导出工具类：挂与不挂是导出契约的应用面；`::before` 光环等渲染细节

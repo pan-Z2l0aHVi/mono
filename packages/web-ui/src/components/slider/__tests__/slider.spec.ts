@@ -3,6 +3,7 @@ import '..'
 import { describe, expect, it, vi } from 'vite-plus/test'
 
 import {
+  query,
   cleanupElement,
   contractReflection,
   expectReflected,
@@ -234,7 +235,7 @@ describe('WebUiSlider 组件', () => {
       const [events] = spyEvents(el, 'input')
       await waitForUpdate(el)
 
-      const slider = queryA11y(el, '[role="slider"]')!
+      const slider = query<Element>(el.shadowRoot, '[role="slider"]')
       vi.spyOn(slider, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 8))
       slider.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 100, pointerId: 1 }))
       slider.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: 100, pointerId: 1 }))
@@ -250,7 +251,7 @@ describe('WebUiSlider 组件', () => {
       const [events] = spyEvents(el, 'change')
       await waitForUpdate(el)
 
-      const slider = queryA11y(el, '[role="slider"]')!
+      const slider = query<Element>(el.shadowRoot, '[role="slider"]')
       vi.spyOn(slider, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 8))
       slider.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 20, pointerId: 1 }))
       slider.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: 20, pointerId: 1 }))
@@ -265,7 +266,7 @@ describe('WebUiSlider 组件', () => {
       el.vertical = true
       await waitForUpdate(el)
 
-      const slider = queryA11y(el, '[role="slider"]')!
+      const slider = query<Element>(el.shadowRoot, '[role="slider"]')
       vi.spyOn(slider, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 8, 200))
       slider.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientY: 50, pointerId: 1 }))
       slider.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientY: 50, pointerId: 1 }))
@@ -282,7 +283,7 @@ describe('WebUiSlider 组件', () => {
       const [changeEvents] = spyEvents(el, 'change')
       await waitForUpdate(el)
 
-      const slider = queryA11y(el, '[role="slider"]')!
+      const slider = query<Element>(el.shadowRoot, '[role="slider"]')
       vi.spyOn(slider, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 8))
       slider.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 100, pointerId: 1 }))
       slider.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: 100, pointerId: 1 }))
@@ -299,7 +300,7 @@ describe('WebUiSlider 组件', () => {
       const [events] = spyEvents(el, 'input')
       await waitForUpdate(el)
 
-      const slider = queryA11y(el, '[role="slider"]')!
+      const slider = query<Element>(el.shadowRoot, '[role="slider"]')
       slider.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 100, pointerId: 1 }))
 
       expect(el.value).toBe(0)
@@ -318,7 +319,7 @@ describe('WebUiSlider 组件', () => {
       const [changeEvents] = spyEvents(el, 'change')
       await waitForUpdate(el)
 
-      const slider = queryA11y(el, '[role="slider"]')!
+      const slider = query<Element>(el.shadowRoot, '[role="slider"]')
       slider.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
 
       expect(el.value).toBe(15)
@@ -335,7 +336,7 @@ describe('WebUiSlider 组件', () => {
       el.value = 50
       await waitForUpdate(el)
 
-      const slider = queryA11y(el, '[role="slider"]')!
+      const slider = query<Element>(el.shadowRoot, '[role="slider"]')
       slider.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
       expect(el.value).toBe(10)
 
@@ -352,7 +353,7 @@ describe('WebUiSlider 组件', () => {
       el.step = 10
       await waitForUpdate(el)
 
-      const slider = queryA11y(el, '[role="slider"]')!
+      const slider = query<Element>(el.shadowRoot, '[role="slider"]')
       slider.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
 
       expect(el.value).toBe(60)
@@ -366,7 +367,7 @@ describe('WebUiSlider 组件', () => {
       el.step = 5
       await waitForUpdate(el)
 
-      const slider = queryA11y(el, '[role="slider"]')!
+      const slider = query<Element>(el.shadowRoot, '[role="slider"]')
       slider.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
       expect(el.value).toBe(45)
 
@@ -382,7 +383,7 @@ describe('WebUiSlider 组件', () => {
       el.step = 5
       await waitForUpdate(el)
 
-      const slider = queryA11y(el, '[role="slider"]')!
+      const slider = query<Element>(el.shadowRoot, '[role="slider"]')
       slider.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageUp', bubbles: true }))
       expect(el.value).toBe(100) // 50 + 50 = 100，clamp 到 max
 
@@ -400,7 +401,7 @@ describe('WebUiSlider 组件', () => {
       el.step = 0
       await waitForUpdate(el)
 
-      const slider = queryA11y(el, '[role="slider"]')!
+      const slider = query<Element>(el.shadowRoot, '[role="slider"]')
       slider.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
       expect(el.value).toBe(51)
 

@@ -9,11 +9,7 @@ import '@/components/theme'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import scrollbarCss from '@/assets/scrollbar.css?raw'
-import type { WebUiAutocomplete } from '@/components/autocomplete'
 import type { WebUiDialog } from '@/components/dialog'
-import type { WebUiPopover } from '@/components/popover'
-import type { WebUiSelect } from '@/components/select'
-import type { WebUiTextarea } from '@/components/textarea'
 import type { WebUiTheme } from '@/components/theme'
 import { pollUntil } from '@/shared/test-utils'
 
@@ -85,14 +81,14 @@ async function waitForResolvedAppearance(theme: WebUiTheme, expected: 'light' | 
 }
 
 async function openTallDialog(appearance?: 'light' | 'dark'): Promise<WebUiDialog> {
-  const dialog = document.createElement('web-ui-dialog') as WebUiDialog
+  const dialog = document.createElement('web-ui-dialog')
   dialog.style.setProperty('--wui-dialog-max-height', '200px')
   const content = document.createElement('div')
   content.style.cssText = 'height: 2000px;'
   dialog.append(content)
 
   if (appearance) {
-    const parent = document.createElement('web-ui-theme') as WebUiTheme
+    const parent = document.createElement('web-ui-theme')
     parent.setAttribute('appearance', appearance)
     parent.setAttribute('motion', 'reduced')
     parent.append(dialog)
@@ -110,7 +106,7 @@ async function openTallDialog(appearance?: 'light' | 'dark'): Promise<WebUiDialo
 }
 
 async function createLightTheme(): Promise<WebUiTheme> {
-  const theme = document.createElement('web-ui-theme') as WebUiTheme
+  const theme = document.createElement('web-ui-theme')
   theme.setAttribute('appearance', 'light')
   theme.className = 'block'
   document.body.append(theme)
@@ -188,7 +184,7 @@ describe('组件内部 scrollbar（浏览器）', () => {
 
   it('theme-owned portal select 面板保留内部 scrollbar 主题', async () => {
     const theme = await createLightTheme()
-    const select = document.createElement('web-ui-select') as WebUiSelect
+    const select = document.createElement('web-ui-select')
     select.portal = true
     select.style.setProperty('--wui-select-max-height', '80px')
     select.append(...createOptions(10))
@@ -205,7 +201,7 @@ describe('组件内部 scrollbar（浏览器）', () => {
 
   it('theme-owned portal autocomplete 面板保留内部 scrollbar 主题', async () => {
     const theme = await createLightTheme()
-    const autocomplete = document.createElement('web-ui-autocomplete') as WebUiAutocomplete
+    const autocomplete = document.createElement('web-ui-autocomplete')
     autocomplete.portal = true
     autocomplete.style.setProperty('--wui-autocomplete-max-height', '80px')
     autocomplete.append(...createOptions(10))
@@ -224,7 +220,7 @@ describe('组件内部 scrollbar（浏览器）', () => {
 
   it('textarea 原生滚动区读到 token thumb 色，不占布局宽度', async () => {
     const theme = await createLightTheme()
-    const textarea = document.createElement('web-ui-textarea') as WebUiTextarea
+    const textarea = document.createElement('web-ui-textarea')
     textarea.rows = 3
     textarea.value = Array.from({ length: 40 }, (_, index) => `line ${index}`).join('\n')
     theme.append(textarea)
@@ -242,7 +238,7 @@ describe('组件内部 scrollbar（浏览器）', () => {
 
   it('popover 设 max-height 后超高内容滚动，滚动条保留主题', async () => {
     const theme = await createLightTheme()
-    const popover = document.createElement('web-ui-popover') as WebUiPopover
+    const popover = document.createElement('web-ui-popover')
     popover.style.setProperty('--wui-popover-max-height', '80px')
     const content = document.createElement('div')
     content.style.cssText = 'height: 400px;'
@@ -266,7 +262,7 @@ describe('组件内部 scrollbar（浏览器）', () => {
 
   it('popover 默认不限高：内容多高面板就多高', async () => {
     const theme = await createLightTheme()
-    const popover = document.createElement('web-ui-popover') as WebUiPopover
+    const popover = document.createElement('web-ui-popover')
     const content = document.createElement('div')
     content.style.cssText = 'height: 400px;'
     popover.append(content)
@@ -289,7 +285,7 @@ describe('组件内部 scrollbar（浏览器）', () => {
 
   it('portal 模式的 popover 面板自带 scrollbar 主题且限高变量已转发', async () => {
     const theme = await createLightTheme()
-    const popover = document.createElement('web-ui-popover') as WebUiPopover
+    const popover = document.createElement('web-ui-popover')
     popover.portal = true
     popover.style.setProperty('--wui-popover-max-height', '80px')
     const content = document.createElement('div')
@@ -316,7 +312,7 @@ describe('组件内部 scrollbar（浏览器）', () => {
 
   it('打开态切换 --wui-popover-max-height 会重新对齐滚动类', async () => {
     const theme = await createLightTheme()
-    const popover = document.createElement('web-ui-popover') as WebUiPopover
+    const popover = document.createElement('web-ui-popover')
     popover.style.setProperty('--wui-popover-max-height', '80px')
     const content = document.createElement('div')
     content.style.cssText = 'height: 400px;'
@@ -343,7 +339,7 @@ describe('组件内部 scrollbar（浏览器）', () => {
 
   it('打开态取消限高且盒高不变（内容低于上限）仍会摘除滚动类', async () => {
     const theme = await createLightTheme()
-    const popover = document.createElement('web-ui-popover') as WebUiPopover
+    const popover = document.createElement('web-ui-popover')
     popover.style.setProperty('--wui-popover-max-height', '80px')
     const content = document.createElement('div')
     content.style.cssText = 'height: 40px;'
@@ -370,7 +366,7 @@ describe('组件内部 scrollbar（浏览器）', () => {
 
   it('打开态重连后立即按当前限高对齐滚动类', async () => {
     const theme = await createLightTheme()
-    const popover = document.createElement('web-ui-popover') as WebUiPopover
+    const popover = document.createElement('web-ui-popover')
     popover.style.setProperty('--wui-popover-max-height', '80px')
     const content = document.createElement('div')
     content.style.cssText = 'height: 400px;'

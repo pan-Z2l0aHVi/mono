@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { createApp, nextTick, ref } from 'vue/dist/vue.esm-bundler.js'
 
 import type { WebUiOption } from '@/components/option'
-import { getPortalPanel, pollUntil, waitForFrame, flush } from '@/shared/test-utils'
+import { flush, getPortalPanel, pollUntil, query, waitForFrame } from '@/shared/test-utils'
 
 import type { WebUiSelect } from '..'
 
@@ -47,7 +47,7 @@ describe('WebUiSelect 条件组合边界（浏览器）', () => {
     const select = createSelect(OPTIONS_HTML_THREE, { portal: '' })
     await select.updateComplete
 
-    const trigger = select.shadowRoot!.querySelector<HTMLElement>('[role="combobox"]')!
+    const trigger = query<HTMLElement>(select.shadowRoot, '[role="combobox"]')
 
     trigger.click()
     await waitForFrame()
@@ -81,7 +81,7 @@ describe('WebUiSelect 条件组合边界（浏览器）', () => {
     const select = createSelect(OPTIONS_HTML_THREE, { portal: '' })
     await select.updateComplete
 
-    const trigger = select.shadowRoot!.querySelector<HTMLElement>('[role="combobox"]')!
+    const trigger = query<HTMLElement>(select.shadowRoot, '[role="combobox"]')
 
     trigger.click()
     await waitForFrame()
@@ -115,7 +115,7 @@ describe('WebUiSelect 条件组合边界（浏览器）', () => {
     await select.updateComplete
 
     // 非 portal 模式下「当前激活项」的公开通道：combobox 的 aria-activedescendant 指向的 option id
-    const trigger = select.shadowRoot!.querySelector<HTMLElement>('[role="combobox"]')!
+    const trigger = query<HTMLElement>(select.shadowRoot, '[role="combobox"]')
     const resolveActive = (): WebUiOption | null => {
       const id = trigger.getAttribute('aria-activedescendant')
       return id ? select.querySelector<WebUiOption>(`#${id}`) : null
@@ -143,7 +143,7 @@ describe('WebUiSelect 条件组合边界（浏览器）', () => {
     select.value = 'apple'
     await select.updateComplete
 
-    const trigger = select.shadowRoot!.querySelector<HTMLElement>('[role="combobox"]')!
+    const trigger = query<HTMLElement>(select.shadowRoot, '[role="combobox"]')
     trigger.click()
     await waitForFrame()
     await select.updateComplete
@@ -163,7 +163,7 @@ describe('WebUiSelect 条件组合边界（浏览器）', () => {
     const select = createSelect(OPTIONS_HTML_THREE, { portal: '' })
     await select.updateComplete
 
-    const trigger = select.shadowRoot!.querySelector<HTMLElement>('[role="combobox"]')!
+    const trigger = query<HTMLElement>(select.shadowRoot, '[role="combobox"]')
     trigger.click()
     await waitForFrame()
     await select.updateComplete
@@ -200,7 +200,7 @@ describe('WebUiSelect 条件组合边界（浏览器）', () => {
     select.portal = true
     await select.updateComplete
 
-    const trigger = select.shadowRoot!.querySelector<HTMLElement>('[role="combobox"]')!
+    const trigger = query<HTMLElement>(select.shadowRoot, '[role="combobox"]')
     trigger.click()
     await waitForFrame()
     await select.updateComplete
@@ -210,9 +210,7 @@ describe('WebUiSelect 条件组合边界（浏览器）', () => {
       '指定容器内应挂载全部 option'
     ).toBe(3)
 
-    const banana = container
-      .querySelector('div')!
-      .shadowRoot!.querySelector<WebUiOption>('web-ui-option[value="banana"]')!
+    const banana = query<WebUiOption>(container.querySelector('div')?.shadowRoot, 'web-ui-option[value="banana"]')
     banana.click()
     await select.updateComplete
 
@@ -236,9 +234,9 @@ describe('WebUiSelect 条件组合边界（浏览器）', () => {
     })
     app.mount(mountPoint)
 
-    const select = mountPoint.querySelector('web-ui-select') as WebUiSelect
+    const select = mountPoint.querySelector<WebUiSelect>('web-ui-select')!
     await select.updateComplete
-    const trigger = select.shadowRoot!.querySelector<HTMLElement>('[role="combobox"]')!
+    const trigger = query<HTMLElement>(select.shadowRoot, '[role="combobox"]')
 
     // 打开与 v-if 同 flush：banana 实时迁入 panel（option 内容位于 panel 的嵌套内容容器）
     show.value = true

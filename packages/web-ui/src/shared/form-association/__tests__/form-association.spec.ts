@@ -2,8 +2,7 @@ import '@/components/input'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import type { WebUiInput } from '@/components/input'
-import { queryA11y, waitForUpdate } from '@/shared/test-utils'
+import { query, waitForUpdate } from '@/shared/test-utils'
 
 afterEach(() => document.body.replaceChildren())
 
@@ -14,7 +13,7 @@ afterEach(() => document.body.replaceChildren())
 describe('shared/form-association（jsdom 契约）', () => {
   it('声明式 value 属性作为初始默认值', async () => {
     const form = document.createElement('form')
-    const input = document.createElement('web-ui-input') as WebUiInput
+    const input = document.createElement('web-ui-input')
     input.setAttribute('value', 'initial')
     form.append(input)
     document.body.append(form)
@@ -25,7 +24,7 @@ describe('shared/form-association（jsdom 契约）', () => {
 
   it('restoreState 应用外部恢复的状态', async () => {
     const form = document.createElement('form')
-    const input = document.createElement('web-ui-input') as WebUiInput
+    const input = document.createElement('web-ui-input')
     form.append(input)
     document.body.append(form)
     await waitForUpdate(input)
@@ -37,17 +36,17 @@ describe('shared/form-association（jsdom 契约）', () => {
 
   it('formDisabledCallback 禁用后控件反映禁用态', async () => {
     const form = document.createElement('form')
-    const input = document.createElement('web-ui-input') as WebUiInput
+    const input = document.createElement('web-ui-input')
     form.append(input)
     document.body.append(form)
     await waitForUpdate(input)
 
     input.formDisabledCallback(true)
     await waitForUpdate(input)
-    expect((queryA11y(input, 'input') as HTMLInputElement).disabled).toBe(true)
+    expect(query<HTMLInputElement>(input.shadowRoot, 'input').disabled).toBe(true)
 
     input.formDisabledCallback(false)
     await waitForUpdate(input)
-    expect((queryA11y(input, 'input') as HTMLInputElement).disabled).toBe(false)
+    expect(query<HTMLInputElement>(input.shadowRoot, 'input').disabled).toBe(false)
   })
 })

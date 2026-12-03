@@ -4,8 +4,7 @@ import type { LitElement } from 'lit'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 
-import type { WebUiPopover } from '@/components/popover'
-import { pollUntil, waitForFrame } from '@/shared/test-utils'
+import { pollUntil, queryA11y, waitForFrame } from '@/shared/test-utils'
 
 import { imagePreview, type ImagePreviewOptions } from '..'
 
@@ -53,7 +52,7 @@ function hostElement(): LitElement {
 }
 
 function dialogElement(): HTMLDialogElement {
-  const dialog = hostElement().shadowRoot?.querySelector('dialog')
+  const dialog = queryA11y<HTMLDialogElement>(hostElement(), 'dialog')
   if (!(dialog instanceof HTMLDialogElement)) throw new Error('native dialog is not rendered')
   return dialog
 }
@@ -121,7 +120,7 @@ describe('image-preview 重挂载对账（浏览器）', () => {
     const { handle } = await openPreview()
     await pollUntil(() => dialogElement().matches(':modal'), 'preview should enter top layer')
 
-    const popover = document.createElement('web-ui-popover') as WebUiPopover
+    const popover = document.createElement('web-ui-popover')
     popover.textContent = 'above'
     document.body.append(popover)
     await popover.updateComplete
@@ -207,7 +206,7 @@ describe('image-preview 重挂载对账（浏览器）', () => {
    * popover：一次 Escape 只该关掉最上层的预览。
    */
   it('重挂载后预览仍在仲裁里：与已开启的 popover 并存时，一次 Escape 只关预览', async () => {
-    const popover = document.createElement('web-ui-popover') as WebUiPopover
+    const popover = document.createElement('web-ui-popover')
     popover.textContent = 'under'
     document.body.append(popover)
     await popover.updateComplete

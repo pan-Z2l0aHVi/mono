@@ -2,14 +2,15 @@ import '@/components/input'
 import '@/components/input-number'
 import '@/components/textarea'
 
+import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import {
+  query,
   cleanupElement,
   contractEvent,
   contractReflection,
   mountElement,
-  queryA11y,
   setProperty,
   waitForUpdate
 } from '@/shared/test-utils'
@@ -93,14 +94,14 @@ const CONTROLS: ReadonlyArray<TextControlSpec> = [
 
 for (const spec of CONTROLS) {
   const mount = (): TextControl => mountElement<TextControl>(spec.tag)
-  const nativeOf = (el: TextControl): HTMLInputElement => queryA11y(el, spec.native) as HTMLInputElement
+  const nativeOf = (el: TextControl): HTMLInputElement => query<HTMLInputElement>(el.shadowRoot, spec.native)
 
   describe(`${spec.label} 文本控件契约`, () => {
     it(`value 默认 ${spec.defaultLabel} 且 disabled 默认 false`, async () => {
       const el = mount()
       await waitForUpdate(el)
       expect(el.value).toBe(spec.defaultValue)
-      expect((el as unknown as { disabled: boolean }).disabled).toBe(false)
+      expect(fromAny<{ disabled: boolean }, unknown>(el).disabled).toBe(false)
       cleanupElement(el)
     })
 

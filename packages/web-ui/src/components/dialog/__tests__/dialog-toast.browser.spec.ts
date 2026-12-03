@@ -3,7 +3,7 @@ import '..'
 import { afterEach, expect, it } from 'vite-plus/test'
 
 import { toast } from '@/components/toast'
-import { pollUntil } from '@/shared/test-utils'
+import { getDialog, pollUntil } from '@/shared/test-utils'
 
 afterEach(() => {
   toast._reset()
@@ -16,7 +16,7 @@ it('弹窗中显示 toast 不改变弹窗的位置和尺寸', async () => {
   document.body.append(component)
   component.open = true
   await component.updateComplete
-  const dialog = component.shadowRoot!.querySelector('dialog')!
+  const dialog = getDialog(component)
   await pollUntil(
     () =>
       getComputedStyle(dialog.querySelector<HTMLElement>('.wui-dialog-body')!).transform === 'matrix(1, 0, 0, 1, 0, 0)',

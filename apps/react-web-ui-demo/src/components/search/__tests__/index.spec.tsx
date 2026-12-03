@@ -38,7 +38,7 @@ describe('React Search 组件', () => {
       </StrictMode>
     )
 
-    const input = container.querySelector('web-ui-input') as HTMLElement | null
+    const input = container.querySelector('web-ui-input')
     expect(input).not.toBeNull()
     const focusSpy = vi.spyOn(input!, 'focus')
 

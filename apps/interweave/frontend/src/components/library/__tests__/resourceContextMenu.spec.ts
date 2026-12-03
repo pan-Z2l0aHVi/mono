@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { WebUiContextMenu } from '@greypan/web-ui'
+import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { nextTick } from 'vue'
 
@@ -71,10 +72,10 @@ function createTimers() {
     setTimeout(callback, delayMs) {
       const id = ++nextId
       timeouts.set(id, { callback, delay: delayMs })
-      return id as unknown as ReturnType<typeof setTimeout>
+      return fromAny<ReturnType<typeof setTimeout>, unknown>(id)
     },
     clearTimeout(handle) {
-      timeouts.delete(handle as unknown as number)
+      timeouts.delete(fromAny<number, unknown>(handle))
     },
     requestFrame(callback) {
       frames.push(callback)
@@ -118,7 +119,7 @@ function createController(overrides: Partial<ResourceContextMenuHost> = {}) {
     activate: vi.fn<(resource: ResourceView) => void>(),
     resolveDefaultOpenWith: vi.fn<(resource: ResourceView | null) => Promise<string>>(async () => ''),
     resolveDefaultOpenWithIcon: () => Promise.resolve(null),
-    anchor: () => anchor as unknown as WebUiContextMenu,
+    anchor: () => fromAny<WebUiContextMenu, unknown>(anchor),
     rowAnchor: vi.fn<(index: number) => HTMLElement | null>(() => rows),
     navigateToIndex: vi.fn<(index: number) => Promise<void>>(async () => {}),
     focusIndex: vi.fn<(index: number) => void>(),
@@ -188,10 +189,10 @@ describe('resource context menu controller', () => {
     const { controller, rows } = createController()
     const { row, child } = createRow('second')
 
-    controller.onRowsFocusin({ target: child } as unknown as FocusEvent)
+    controller.onRowsFocusin(fromAny<FocusEvent, unknown>({ target: child }))
     expect(controller.contextResource.value?.id).toBe('second')
 
-    controller.onRowsFocusin({ target: rows } as unknown as FocusEvent)
+    controller.onRowsFocusin(fromAny<FocusEvent, unknown>({ target: rows }))
     expect(controller.contextResource.value).toBeNull()
     expect(row.dataset.resourceId).toBe('second')
   })
@@ -200,14 +201,14 @@ describe('resource context menu controller', () => {
     const { controller, rows } = createController()
     const { row, child } = createRow('first')
 
-    controller.onTouchPointerDown({ pointerType: 'mouse', target: child } as unknown as PointerEvent)
+    controller.onTouchPointerDown(fromAny<PointerEvent, unknown>({ pointerType: 'mouse', target: child }))
     expect(controller.contextResource.value).toBeNull()
 
-    controller.onTouchPointerDown({ pointerType: 'touch', target: child } as unknown as PointerEvent)
+    controller.onTouchPointerDown(fromAny<PointerEvent, unknown>({ pointerType: 'touch', target: child }))
     expect(controller.contextResource.value?.id).toBe('first')
     expect(row.dataset.resourceId).toBe('first')
 
-    controller.onTouchPointerDown({ pointerType: 'touch', target: rows } as unknown as PointerEvent)
+    controller.onTouchPointerDown(fromAny<PointerEvent, unknown>({ pointerType: 'touch', target: rows }))
     expect(controller.contextResource.value).toBeNull()
   })
 

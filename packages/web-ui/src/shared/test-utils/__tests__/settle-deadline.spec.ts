@@ -1,3 +1,4 @@
+import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { drainResizeObserver, pollUntil, waitForAnimationsToFinish, waitForSettledLayout } from '..'
@@ -77,17 +78,15 @@ describe('settle 的失败预算与清理', () => {
   ])(
     '已投递 $renderSteps 次渲染后缺帧，失败保留最近动画枚举',
     async ({ renderSteps, animationCount, expectedEnumeration }) => {
-      const animations = Array.from(
-        { length: animationCount },
-        (_, index) =>
-          ({
-            playState: 'running',
-            finished: new Promise<void>(() => {}),
-            currentTime: index,
-            startTime: 0,
-            effect: null,
-            timeline: null
-          }) as unknown as Animation
+      const animations = Array.from({ length: animationCount }, (_, index) =>
+        fromAny<Animation, unknown>({
+          playState: 'running',
+          finished: new Promise<void>(() => {}),
+          currentTime: index,
+          startTime: 0,
+          effect: null,
+          timeline: null
+        })
       )
       let failure: unknown
       const waiting = waitForSettledLayout([box(animations)]).catch(error => {
@@ -266,7 +265,7 @@ describe('settle 的失败预算与清理', () => {
       })
     }
     let outcome: boolean | 'pending' = 'pending'
-    const waiting = waitForAnimationsToFinish(box([animation as unknown as Animation])).then(value => {
+    const waiting = waitForAnimationsToFinish(box([fromAny<Animation, unknown>(animation)])).then(value => {
       outcome = value
     })
     try {

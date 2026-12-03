@@ -2,7 +2,7 @@ import '..'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { afterRenderStep, flushSlotChange, pollUntil } from '@/shared/test-utils'
+import { afterRenderStep, flushSlotChange, getDialog, pollUntil, query } from '@/shared/test-utils'
 import { scrollElementToEnd } from '@/shared/test-utils/viewport'
 
 import type { WebUiDialog } from '..'
@@ -22,19 +22,13 @@ afterEach(() => document.body.replaceChildren())
 async function openAndSettle(component: WebUiDialog): Promise<void> {
   component.open = true
   await component.updateComplete
-  const dialog = component.shadowRoot?.querySelector('dialog') as HTMLElement
+  const dialog = getDialog(component)
   await pollUntil(() => {
     const transform = getComputedStyle(dialog.querySelector<HTMLElement>('.wui-dialog-body')!).transform
     return transform === 'none' || transform === 'matrix(1, 0, 0, 1, 0, 0)'
   }, 'enter transform not settled')
   // transform 落定后还要让这一步的布局结算完，几何断言读到的才是定稿盒子。
   await afterRenderStep()
-}
-
-function query<T extends HTMLElement>(component: WebUiDialog, selector: string): T {
-  const el = component.shadowRoot?.querySelector(selector) as T | null
-  if (!el) throw new Error(`Expected ${selector} to exist.`)
-  return el
 }
 
 function build(content = '<p>正文</p>'): WebUiDialog {
@@ -51,9 +45,9 @@ describe('WebUiDialog chrome 带（浏览器几何）', () => {
     component.style.setProperty('--wui-dialog-inline-padding', '30px')
     await openAndSettle(component)
 
-    const band = query<HTMLElement>(component, '.header')
-    const heading = query<HTMLElement>(component, '.wui-dialog-heading')
-    const desc = query<HTMLElement>(component, '.desc')
+    const band = query<HTMLElement>(component.shadowRoot, '.header')
+    const heading = query<HTMLElement>(component.shadowRoot, '.wui-dialog-heading')
+    const desc = query<HTMLElement>(component.shadowRoot, '.desc')
 
     expect(band.hidden).toBe(false)
     // 带里画的是标题本身，不是一个空壳。
@@ -74,8 +68,8 @@ describe('WebUiDialog chrome 带（浏览器几何）', () => {
     component.style.setProperty('--wui-dialog-title-gap', '40px')
     await openAndSettle(component)
 
-    const body = query<HTMLElement>(component, '.wui-dialog-body')
-    const content = component.querySelector('div') as HTMLElement
+    const body = query<HTMLElement>(component.shadowRoot, '.wui-dialog-body')
+    const content = component.querySelector<HTMLElement>('div')!
 
     expect(content.getBoundingClientRect().top - body.getBoundingClientRect().top).toBeCloseTo(0, 1)
   })
@@ -85,8 +79,8 @@ describe('WebUiDialog chrome 带（浏览器几何）', () => {
     component.heading = '属性标题'
     await openAndSettle(component)
 
-    const fallback = query<HTMLElement>(component, '.wui-dialog-heading')
-    const slotted = component.querySelector('[slot="header"]') as HTMLElement
+    const fallback = query<HTMLElement>(component.shadowRoot, '.wui-dialog-heading')
+    const slotted = component.querySelector<HTMLElement>('[slot="header"]')!
 
     // 用户读到的是槽里的文字：槽内容在带里绘制，heading 的 fallback 没有布局盒。
     expect(slotted.getBoundingClientRect().height).toBeGreaterThan(0)
@@ -98,8 +92,8 @@ describe('WebUiDialog chrome 带（浏览器几何）', () => {
     component.heading = '属性标题'
     await openAndSettle(component)
 
-    const fallback = query<HTMLElement>(component, '.wui-dialog-heading')
-    const slotted = component.querySelector('[slot="header"]') as HTMLElement
+    const fallback = query<HTMLElement>(component.shadowRoot, '.wui-dialog-heading')
+    const slotted = component.querySelector<HTMLElement>('[slot="header"]')!
     expect(fallback.getClientRects().length).toBe(0)
 
     slotted.remove()
@@ -114,8 +108,8 @@ describe('WebUiDialog chrome 带（浏览器几何）', () => {
     component.style.setProperty('--wui-dialog-max-height', '200px')
     await openAndSettle(component)
 
-    const band = query<HTMLElement>(component, '.header')
-    const desc = query<HTMLElement>(component, '.desc')
+    const band = query<HTMLElement>(component.shadowRoot, '.header')
+    const desc = query<HTMLElement>(component.shadowRoot, '.desc')
     const before = band.getBoundingClientRect().top
 
     await scrollElementToEnd(desc)
@@ -134,7 +128,7 @@ describe('WebUiDialog chrome 带（浏览器几何）', () => {
     await openAndSettle(component)
 
     // 正文照常在卡片里：判据不是「整张卡片空着」。
-    const content = component.querySelector('p') as HTMLElement
+    const content = component.querySelector<HTMLElement>('p')!
     expect(content.getBoundingClientRect().height).toBeGreaterThan(0)
 
     for (const node of component.querySelectorAll<HTMLElement>('[slot]')) {

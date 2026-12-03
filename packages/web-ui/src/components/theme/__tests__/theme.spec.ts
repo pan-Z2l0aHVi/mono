@@ -3,6 +3,7 @@ import '..'
 import '@/components/context-menu'
 import '@/components/dropdown-item'
 
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { toast } from '@/components/toast'
@@ -45,11 +46,11 @@ describe('WebUiTheme 组件', () => {
       const adoptedDescriptor = Object.getOwnPropertyDescriptor(document, 'adoptedStyleSheets')
       let last: ViewTransition | undefined
       const startViewTransition = vi.fn<typeof document.startViewTransition>(() => {
-        last = {
+        last = fromPartial<ViewTransition>({
           ready: Promise.resolve(),
           finished: Promise.resolve(),
           updateCallbackDone: Promise.resolve()
-        } as unknown as ViewTransition
+        })
         return last
       })
       Object.defineProperty(document, 'startViewTransition', {
@@ -81,14 +82,14 @@ describe('WebUiTheme 组件', () => {
         configurable: true,
         writable: true,
         value: (query: string) =>
-          ({
+          fromAny<MediaQueryList, unknown>({
             matches: reduce && query.includes('prefers-reduced-motion'),
             media: query,
             onchange: null,
             addEventListener: () => {},
             removeEventListener: () => {},
             dispatchEvent: () => false
-          }) as unknown as MediaQueryList
+          })
       })
       return () => {
         if (descriptor) Object.defineProperty(window, 'matchMedia', descriptor)
@@ -153,7 +154,7 @@ describe('WebUiTheme 组件', () => {
       disabled.motion = 'reduced'
       disabled.setAttribute('transition', '')
       // prop 已从类型面移除，这里走 unknown 赋值模拟未迁移的 JS 消费者。
-      ;(disabled as unknown as Record<string, unknown>).transition = true
+      fromAny<Record<string, unknown>, unknown>(disabled).transition = true
       await disabled.updateComplete
 
       disabled.appearance = 'dark'
@@ -210,11 +211,11 @@ describe('WebUiTheme 组件', () => {
       const startViewTransition = vi.fn<(update?: () => Promise<void>) => ViewTransition>(
         (update?: () => Promise<void>) => {
           updateCallback = update
-          return {
+          return fromPartial<ViewTransition>({
             updateCallbackDone,
             ready: Promise.resolve(),
             finished: finish
-          } as unknown as ViewTransition
+          })
         }
       )
       Object.defineProperty(document, 'startViewTransition', {
@@ -379,7 +380,7 @@ describe('WebUiTheme 组件', () => {
 
     it('非法的 motion 值回退到 system', async () => {
       const theme = createTheme('light')
-      ;(theme as unknown as Record<string, unknown>).motion = 'invalid'
+      fromAny<Record<string, unknown>, unknown>(theme).motion = 'invalid'
       await theme.updateComplete
       expect(theme.motion).toBe('system')
       expect(theme.getAttribute('motion')).toBe('system')
@@ -416,7 +417,7 @@ describe('WebUiTheme 组件', () => {
 
     it('非法的 appearance 值回退到 light', async () => {
       const theme = createTheme()
-      ;(theme as unknown as Record<string, unknown>).appearance = 'invalid'
+      fromAny<Record<string, unknown>, unknown>(theme).appearance = 'invalid'
       await theme.updateComplete
       expect(theme.appearance).toBe('light')
       expect(theme.getAttribute('appearance')).toBe('light')

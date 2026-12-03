@@ -3,8 +3,6 @@ import '@/components/theme'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import type { WebUiEmpty } from '@/components/empty'
-import type { WebUiTheme } from '@/components/theme'
 import { waitForUpdate } from '@/shared/test-utils'
 
 /**
@@ -29,9 +27,9 @@ interface Mounted {
 }
 
 async function mountEmpty(appearance: 'light' | 'dark'): Promise<Mounted> {
-  const theme = document.createElement('web-ui-theme') as WebUiTheme
+  const theme = document.createElement('web-ui-theme')
   theme.appearance = appearance
-  const el = document.createElement('web-ui-empty') as WebUiEmpty
+  const el = document.createElement('web-ui-empty')
   el.title = '暂无内容'
   el.description = '当前区域还没有可展示的内容。'
   // 主题宿主自身不绘制背景，底面由嵌入方给；这里给它 page 色，图形背后才有确定的一张面。

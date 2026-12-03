@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { toast, type WebUiDialog } from '@greypan/web-ui'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, defineComponent, nextTick } from 'vue'
@@ -109,7 +110,7 @@ const MapPageStub = defineComponent({
 
 /** jsdom 不实现 matchMedia；`web-ui-layout` 用它订阅移动端断点，没有桩就退成桌面分支。 */
 function matchMediaStub() {
-  return {
+  return fromAny<MediaQueryList, unknown>({
     matches: false,
     media: '',
     onchange: null,
@@ -118,7 +119,7 @@ function matchMediaStub() {
     addListener() {},
     removeListener() {},
     dispatchEvent: () => false
-  } as unknown as MediaQueryList
+  })
 }
 
 let router: Router
@@ -286,7 +287,7 @@ describe('AppLayout：collapse preference 不跨视口泄漏', () => {
     let matches = false
 
     vi.stubGlobal('matchMedia', () => {
-      const list: MediaQueryList = {
+      const list: MediaQueryList = fromAny<MediaQueryList, unknown>({
         get matches() {
           return matches
         },
@@ -301,14 +302,14 @@ describe('AppLayout：collapse preference 不跨视口泄漏', () => {
         addListener() {},
         removeListener() {},
         dispatchEvent: () => false
-      } as unknown as MediaQueryList
+      })
       return list
     })
 
     return {
       setMatches(next: boolean) {
         matches = next
-        for (const listener of listeners) listener({ matches: next } as MediaQueryListEvent)
+        for (const listener of listeners) listener(fromPartial<MediaQueryListEvent>({ matches: next }))
       }
     }
   }
@@ -560,7 +561,7 @@ describe('AppLayout：菜单命令', () => {
 
   it('「设置…」打开设置 dialog', async () => {
     await mountLayout()
-    const dialog = host.querySelector('web-ui-dialog') as WebUiDialog
+    const dialog = host.querySelector<WebUiDialog>('web-ui-dialog')!
     expect(dialog.open).toBe(false)
 
     menuHandlers_().openSettings()

@@ -2,6 +2,8 @@ import '..'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
+import { getDialog, query } from '@/shared/test-utils'
+
 import type { WebUiDrawer } from '..'
 
 // CI runner 核数少，同一动作排队更久；本地实测 0.6s，保留 Vitest 默认 5s。
@@ -9,12 +11,8 @@ const TEST_TIMEOUT = import.meta.env.CI ? 30_000 : undefined
 const CLOSE_WAIT_TIMEOUT = import.meta.env.CI ? 10_000 : undefined
 const REOPEN_WAIT_TIMEOUT = import.meta.env.CI ? 15_000 : undefined
 
-function getDialog(el: WebUiDrawer): HTMLDialogElement {
-  return el.shadowRoot?.querySelector('dialog') as HTMLDialogElement
-}
-
 function getDragZone(el: WebUiDrawer): HTMLElement {
-  return el.shadowRoot?.querySelector('.wui-drawer-drag-zone') as HTMLElement
+  return query<HTMLElement>(el.shadowRoot, '.wui-drawer-drag-zone')
 }
 
 /** 在触发状态变更前订阅，避免错过渲染很慢时已经结束的过渡。 */

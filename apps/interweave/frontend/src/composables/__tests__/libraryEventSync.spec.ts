@@ -1,3 +1,4 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
@@ -85,14 +86,14 @@ function createHarness(
       prepareFilePreview: async () => FilePreviewDTO.createFrom({}),
       releaseFilePreview: async () => {}
     },
-    sources: {
+    sources: fromPartial<LibraryRuntime['sources']>({
       refreshSource: async () => createResource('r1'),
       replaceSource: async () => createResource('r1'),
       replaceScannedFile: async () => createResource('r1'),
       probeOnOpen: async () =>
         SourceProbeResultDTO.createFrom({ outcome: SourceProbeOutcome.SourceProbeOutcomeAvailable, message: '' })
-    } as unknown as LibraryRuntime['sources'],
-    sync: {} as LibraryRuntime['sync'],
+    }),
+    sync: fromPartial<LibraryRuntime['sync']>({}),
     media: { saveThumbnail: async () => {} },
     events: {
       onFilesDropped: () => () => {},
@@ -113,7 +114,7 @@ function createHarness(
       },
       onSyncFolderChanged: () => () => {}
     },
-    system: {} as LibraryRuntime['system']
+    system: fromPartial<LibraryRuntime['system']>({})
   }
 
   const reportError = vi.fn<(cause: unknown, fallback?: string) => void>()

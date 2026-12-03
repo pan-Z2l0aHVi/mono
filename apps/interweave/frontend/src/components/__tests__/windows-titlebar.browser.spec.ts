@@ -2,7 +2,7 @@
 import '@/assets/global.css'
 import '@greypan/web-ui'
 
-import type { WebUiDropdown } from '@greypan/web-ui'
+import type { WebUiDropdown, WebUiDropdownItem } from '@greypan/web-ui'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
@@ -96,7 +96,7 @@ describe('WindowsTitleBar：真实 portal 菜单、焦点恢复与关闭（浏�
       '文件菜单 portal panel 打开'
     )
     const filePanel = queryPortalPanels().find(panel => panel.textContent?.includes('导入资源'))!
-    const fileFirstItem = filePanel.querySelector<HTMLElement>('web-ui-dropdown-item')!
+    const fileFirstItem = filePanel.querySelector<WebUiDropdownItem>('web-ui-dropdown-item')!
     fileFirstItem.focus()
     await waitFor(() => Boolean(fileFirstItem.shadowRoot?.activeElement), '文件菜单首项 Shadow DOM 获得焦点')
 
@@ -110,7 +110,7 @@ describe('WindowsTitleBar：真实 portal 菜单、焦点恢复与关闭（浏�
 
     // 3. 仅在已打开的 portal panel 中定位并点击「粘贴」叶子项
     const editPanel = queryPortalPanels().find(panel => panel.textContent?.includes('粘贴'))!
-    const pasteItem = [...editPanel.querySelectorAll<HTMLElement>('web-ui-dropdown-item')].find(item =>
+    const pasteItem = [...editPanel.querySelectorAll<WebUiDropdownItem>('web-ui-dropdown-item')].find(item =>
       item.textContent?.includes('粘贴')
     )!
     pasteItem.click()

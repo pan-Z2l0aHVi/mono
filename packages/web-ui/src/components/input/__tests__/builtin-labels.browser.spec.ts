@@ -3,7 +3,7 @@ import '@/components/dialog'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import type { WebUiDialog } from '@/components/dialog'
+import type { WebUiButton } from '@/components/button'
 import { waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiInput } from '..'
@@ -16,7 +16,7 @@ afterEach(() => {
 })
 
 async function mountInput(): Promise<WebUiInput> {
-  const input = document.createElement('web-ui-input') as WebUiInput
+  const input = document.createElement('web-ui-input')
   input.clearable = true
   input.value = 'text'
   document.body.append(input)
@@ -25,7 +25,7 @@ async function mountInput(): Promise<WebUiInput> {
 }
 
 function clearButton(input: WebUiInput): HTMLElement {
-  const button = input.shadowRoot?.querySelector<HTMLElement>('web-ui-button')
+  const button = input.shadowRoot?.querySelector<WebUiButton>('web-ui-button')
   expect(button).toBeTruthy()
   return button!
 }
@@ -36,7 +36,7 @@ describe('内置无障碍文案（浏览器）', () => {
     const input = await mountInput()
     expect(clearButton(input).getAttribute('aria-label')).toBe('Clear')
 
-    const dialog = document.createElement('web-ui-dialog') as WebUiDialog
+    const dialog = document.createElement('web-ui-dialog')
     dialog.closable = true
     document.body.append(dialog)
     await waitForUpdate(dialog)

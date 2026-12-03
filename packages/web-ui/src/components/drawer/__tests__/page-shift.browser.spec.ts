@@ -2,7 +2,7 @@ import '..'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { pollUntil, waitForAnimationsToFinish, waitForFrame } from '@/shared/test-utils'
+import { getDialog, pollUntil, query, waitForAnimationsToFinish, waitForFrame } from '@/shared/test-utils'
 import { setViewport } from '@/shared/test-utils/viewport'
 
 import type { WebUiDrawer } from '..'
@@ -27,12 +27,8 @@ import pageShiftSource from '../page-shift.ts?raw'
 const ANIM_BUDGET_MS = 8_000
 const HEAVY_TEST_TIMEOUT_MS = 20_000
 
-function getDialog(el: WebUiDrawer): HTMLDialogElement {
-  return el.shadowRoot?.querySelector('dialog') as HTMLDialogElement
-}
-
 function createDrawer(heading: string): WebUiDrawer {
-  const el = document.createElement('web-ui-drawer') as WebUiDrawer
+  const el = document.createElement('web-ui-drawer')
   el.heading = heading
   document.body.append(el)
   return el
@@ -405,7 +401,7 @@ describe('WebUiDrawer 整页让开（浏览器）', () => {
      * 判定读事件 timeStamp：显式给 32ms 间隔，慢拖不依赖真实墙钟，负载不会把这段手势
      * 的速度判成甩动。首个 move（206）只用于建立位移零点。
      */
-    const dragZone = el.shadowRoot?.querySelector('.wui-drawer-drag-zone') as HTMLElement
+    const dragZone = query<HTMLElement>(el.shadowRoot, '.wui-drawer-drag-zone')
     const fire = (type: string, clientX: number, timeStamp: number) => {
       const event = new PointerEvent(type, { bubbles: true, pointerId: 1, isPrimary: true, clientX, clientY: 300 })
       Object.defineProperty(event, 'timeStamp', { value: timeStamp, configurable: true })

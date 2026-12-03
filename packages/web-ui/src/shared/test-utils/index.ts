@@ -237,17 +237,37 @@ export function spyHostEvents(
 }
 
 /**
- * 通过语义选择器查询 shadow DOM 中的可访问性元素。
- * 仅用于验证 role、aria-* 等公开语义属性，不依赖内部 class 结构。
+ * 查询 shadow root 里的元素，允许缺失。
+ *
+ * 与 `query` 配对：元素可能不存在、调用方自己判断空值（`expect(el).toBeNull()`、
+ * `expect(el).toBeTruthy()`、`?.` 链）时用它；元素必须存在时用 `query`，缺失直接抛错。
+ *
+ * 泛型参数给出期望的元素类型（如 `HTMLDialogElement`），免去调用处的 `as`。
  *
  * 示例：
  * ```
- * const dialog = queryA11y(el, '[role="dialog"]')
- * expect(dialog).toBeTruthy()
+ * const dialog = queryA11y<HTMLDialogElement>(el, '[role="dialog"]')
+ * expect(dialog).toBeNull()
  * ```
  */
-export function queryA11y(el: HTMLElement, selector: string): Element | null {
-  return el.shadowRoot?.querySelector(selector) ?? null
+export function queryA11y<T extends Element = Element>(el: Element, selector: string): T | null {
+  return el.shadowRoot?.querySelector<T>(selector) ?? null
+}
+
+/**
+ * 取一个必须存在的元素，缺失时抛出带选择器的错误。
+ *
+ * `root` 接受 `null` / `undefined`，`el.shadowRoot` 可以直接传。
+ */
+export function query<T extends Element>(root: ParentNode | null | undefined, selector: string): T {
+  const el = root?.querySelector<T>(selector)
+  if (!el) throw new Error(`query("${selector}") 未找到元素`)
+  return el
+}
+
+/** shadow root 里的原生 `<dialog>`（drawer / dialog 组件的共同形态）。 */
+export function getDialog(el: Element): HTMLDialogElement {
+  return query<HTMLDialogElement>(el.shadowRoot, 'dialog')
 }
 
 export function expectReflected(el: HTMLElement, attr: string, value: boolean): void {

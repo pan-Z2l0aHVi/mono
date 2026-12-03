@@ -2,7 +2,6 @@ import '@/components/theme'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import type { WebUiTheme } from '@/components/theme'
 import { pollUntil } from '@/shared/test-utils'
 
 import { WebUiSpinner } from '..'
@@ -28,13 +27,13 @@ function renderedDescriptionColor(spinner: WebUiSpinner): string {
 
 describe('spinner 色彩（浏览器）', () => {
   it('默认颜色与描述文字一起跟随主题', async () => {
-    const theme = document.createElement('web-ui-theme') as WebUiTheme
+    const theme = document.createElement('web-ui-theme')
     theme.appearance = 'light'
     theme.motion = 'reduced'
     document.body.append(theme)
     await theme.updateComplete
 
-    const spinner = document.createElement('web-ui-spinner') as WebUiSpinner
+    const spinner = document.createElement('web-ui-spinner')
     spinner.description = 'Loading'
     theme.append(spinner)
     await spinner.updateComplete
@@ -51,13 +50,13 @@ describe('spinner 色彩（浏览器）', () => {
   })
 
   it('color 属性覆盖主题默认色', async () => {
-    const theme = document.createElement('web-ui-theme') as WebUiTheme
+    const theme = document.createElement('web-ui-theme')
     theme.appearance = 'dark'
     theme.motion = 'reduced'
     document.body.append(theme)
     await theme.updateComplete
 
-    const spinner = document.createElement('web-ui-spinner') as WebUiSpinner
+    const spinner = document.createElement('web-ui-spinner')
     spinner.setAttribute('color', '#00a')
     theme.append(spinner)
     await spinner.updateComplete
@@ -67,11 +66,11 @@ describe('spinner 色彩（浏览器）', () => {
   })
 
   it('命令式实例继承当前主题的颜色', async () => {
-    const inactiveTheme = document.createElement('web-ui-theme') as WebUiTheme
+    const inactiveTheme = document.createElement('web-ui-theme')
     document.body.append(inactiveTheme)
     await inactiveTheme.updateComplete
 
-    const theme = document.createElement('web-ui-theme') as WebUiTheme
+    const theme = document.createElement('web-ui-theme')
     theme.appearance = 'dark'
     theme.motion = 'reduced'
     inactiveTheme.append(theme)
@@ -97,10 +96,10 @@ describe('spinner 色彩（浏览器）', () => {
   })
 
   it('主题首次渲染时迁移仍保留 duration 自动关闭', async () => {
-    const inactiveTheme = document.createElement('web-ui-theme') as WebUiTheme
+    const inactiveTheme = document.createElement('web-ui-theme')
     document.body.append(inactiveTheme)
 
-    const theme = document.createElement('web-ui-theme') as WebUiTheme
+    const theme = document.createElement('web-ui-theme')
     theme.appearance = 'dark'
     theme.motion = 'reduced'
     inactiveTheme.append(theme)

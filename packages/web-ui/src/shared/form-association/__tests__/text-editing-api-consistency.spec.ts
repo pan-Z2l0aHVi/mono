@@ -4,7 +4,7 @@ import '@/components/textarea'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { cleanupElement, mountElement, queryA11y, spyEvents, waitForUpdate } from '@/shared/test-utils'
+import { query, cleanupElement, mountElement, spyEvents, waitForUpdate } from '@/shared/test-utils'
 
 afterEach(() => document.body.replaceChildren())
 
@@ -54,7 +54,7 @@ const SPECS: readonly EditingControlSpec[] = [
 ]
 
 function nativeOf(el: EditingControl, tag: 'input' | 'textarea'): HTMLInputElement | HTMLTextAreaElement {
-  return queryA11y(el, tag) as HTMLInputElement | HTMLTextAreaElement
+  return query<HTMLInputElement | HTMLTextAreaElement>(el.shadowRoot, tag)
 }
 
 function dispatchInput(native: HTMLInputElement | HTMLTextAreaElement, value: string): void {

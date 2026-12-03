@@ -3,7 +3,8 @@ import '..'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { page } from 'vite-plus/test/browser'
 
-import { cleanupElement, mountElement, pollUntil, waitForUpdate } from '@/shared/test-utils'
+import type { WebUiIcon } from '@/components/icon'
+import { cleanupElement, mountElement, pollUntil, query, waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiInputNumber } from '..'
 
@@ -16,12 +17,12 @@ describe('WebUiInputNumber 尺寸（浏览器）', () => {
   it('默认步进图标按按钮尺寸派生（8/15）', async () => {
     const el = createNumber()
     await waitForUpdate(el)
-    const icon = el.shadowRoot!.querySelector('web-ui-icon')!
+    const icon = query<WebUiIcon>(el.shadowRoot, 'web-ui-icon')
     await icon.updateComplete
-    const btn = el.shadowRoot!.querySelector<HTMLButtonElement>('.num-btn')!
+    const btn = query<HTMLButtonElement>(el.shadowRoot, '.num-btn')
     // 图标渲染尺寸 = 按钮尺寸 × 8/15（input-number/style.css 的派生链）：两个实测元素互相对表，
     // 不钉 16px——那条链在默认 control-size 下恰好是 16，钉死只会随派生系数调整而腐化。
-    expect(icon.shadowRoot!.querySelector('svg')!.getBoundingClientRect().width).toBeCloseTo(
+    expect(query(icon.shadowRoot, 'svg').getBoundingClientRect().width).toBeCloseTo(
       btn.getBoundingClientRect().height * (8 / 15),
       1
     )
@@ -551,9 +552,9 @@ describe('WebUiInputNumber variant（浏览器）', () => {
     const el = createNumber({ min: '0', max: '10', value: '5' })
     try {
       await waitForUpdate(el)
-      const inner = el.shadowRoot!.querySelector<HTMLElement>('.wui-input-inner')!
-      const decBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('button[aria-label="Decrease"]')!
-      const incBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('button[aria-label="Increase"]')!
+      const inner = query<HTMLElement>(el.shadowRoot, '.wui-input-inner')
+      const decBtn = query<HTMLButtonElement>(el.shadowRoot, 'button[aria-label="Decrease"]')
+      const incBtn = query<HTMLButtonElement>(el.shadowRoot, 'button[aria-label="Increase"]')
       expect(inner.classList.contains('wui-glass')).toBe(true)
       expect(decBtn.disabled).toBe(false)
       expect(incBtn.disabled).toBe(false)

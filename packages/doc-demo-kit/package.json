@@ -38,6 +38,7 @@
   },
   "devDependencies": {
     "@greypan/tsconfig": "workspace:*",
+    "@total-typescript/shoehorn": "catalog:",
     "vite-plus": "catalog:"
   },
   "peerDependencies": {

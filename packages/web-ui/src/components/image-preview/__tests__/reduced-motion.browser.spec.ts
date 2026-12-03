@@ -1,7 +1,7 @@
 import type { LitElement } from 'lit'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { pollUntil, waitForFrame } from '@/shared/test-utils'
+import { pollUntil, query, waitForFrame } from '@/shared/test-utils'
 
 import { imagePreview } from '..'
 
@@ -24,13 +24,11 @@ function hostElement(): LitElement {
 }
 
 function currentImage(host: HTMLElement): HTMLImageElement {
-  return host.shadowRoot?.querySelector(
-    '.wui-image-preview-slide.is-current .wui-image-preview-image'
-  ) as HTMLImageElement
+  return query<HTMLImageElement>(host.shadowRoot, '.wui-image-preview-slide.is-current .wui-image-preview-image')
 }
 
 function trackOf(host: HTMLElement): HTMLElement {
-  return host.shadowRoot?.querySelector('.wui-image-preview-track') as HTMLElement
+  return query<HTMLElement>(host.shadowRoot, '.wui-image-preview-track')
 }
 
 function timedPointer(type: string, init: PointerEventInit & { timeStamp?: number }): PointerEvent {

@@ -5,10 +5,8 @@ import '@/components/theme'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 
-import type { WebUiSegmented } from '@/components/segmented'
 import type { WebUiSegmentedTrigger } from '@/components/segmented-trigger'
-import type { WebUiTheme } from '@/components/theme'
-import { queryA11y, waitForUpdate } from '@/shared/test-utils'
+import { query, queryA11y, waitForUpdate } from '@/shared/test-utils'
 
 /**
  * segmented 的五组可辨度守卫：未选中 label 文字对 track 底、选中 label 文字对真实 indicator
@@ -39,13 +37,13 @@ async function mount(
   control: HTMLElement
   triggers: WebUiSegmentedTrigger[]
 }> {
-  const theme = document.createElement('web-ui-theme') as WebUiTheme
+  const theme = document.createElement('web-ui-theme')
   theme.appearance = appearance
-  const segmented = document.createElement('web-ui-segmented') as WebUiSegmented
+  const segmented = document.createElement('web-ui-segmented')
   segmented.variant = variant
   segmented.value = 'a'
   const triggers = (['a', 'b', 'c'] as const).map(value => {
-    const trigger = document.createElement('web-ui-segmented-trigger') as WebUiSegmentedTrigger
+    const trigger = document.createElement('web-ui-segmented-trigger')
     trigger.value = value
     trigger.textContent = value
     return trigger
@@ -112,7 +110,7 @@ describe('WebUiSegmented 可辨度（浏览器）', () => {
   it('按住未选中项移出后松开，背景恢复且重新悬停仍可反馈', async () => {
     const { triggers } = await mount('light')
     const trigger = triggers[1]!
-    const surface = queryA11y(trigger, '[role="option"]') as HTMLElement
+    const surface = query<HTMLElement>(trigger.shadowRoot, '[role="option"]')
     const outside = document.createElement('div')
     outside.id = 'segmented-pointer-outside'
     outside.style.cssText = 'width: 100px; height: 40px; margin: 48px'

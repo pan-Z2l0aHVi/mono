@@ -1,3 +1,4 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { shake } from '@/components/shake'
@@ -20,7 +21,7 @@ function stubAnimate(el: HTMLElement): AnimateCall[] {
   const calls: AnimateCall[] = []
   el.animate = ((keyframes: Keyframe[], options?: number | KeyframeAnimationOptions) => {
     calls.push({ keyframes, options })
-    return { id: '' } as unknown as Animation
+    return fromPartial<Animation>({ id: '' })
   }) as typeof el.animate
   /*
    * 顶上 `getAnimations` 是为了让 stub 环境自洽：jsdom 两个都没有，只补 `animate`

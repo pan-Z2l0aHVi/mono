@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { WebUiEditableText } from '@greypan/web-ui'
+import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { nextTick, ref } from 'vue'
 
@@ -47,7 +48,7 @@ describe('focusLitControl', () => {
 describe('selectLitEditor', () => {
   it('等待控件布局后全选，并在过期时跳过', async () => {
     const select = vi.fn<() => void>()
-    const editor = { updateComplete: Promise.resolve(), select } as unknown as WebUiEditableText
+    const editor = fromAny<WebUiEditableText, unknown>({ updateComplete: Promise.resolve(), select })
 
     await selectLitEditor(editor)
     expect(select).toHaveBeenCalledOnce()

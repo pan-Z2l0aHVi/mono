@@ -1,5 +1,6 @@
 import path, { resolve } from 'node:path'
 
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import type { UnpluginContextMeta, UnpluginOptions } from 'unplugin'
 import type { HmrContext, ViteDevServer } from 'vite-plus'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -24,7 +25,7 @@ const WEB_UI: Dep = { name: '@greypan/web-ui', path: '/repo/packages/web-ui' }
 
 const createVitePlugin = (deps: Dep[]): VitePluginShape => {
   const vitePlugin = depsReload(deps)
-  return (Array.isArray(vitePlugin) ? vitePlugin[0] : vitePlugin) as unknown as VitePluginShape
+  return fromAny<VitePluginShape, unknown>(Array.isArray(vitePlugin) ? vitePlugin[0] : vitePlugin)
 }
 
 const createServer = () => {
@@ -33,11 +34,11 @@ const createServer = () => {
   const onFileChange = vi.fn<(file: string) => void>()
 
   return {
-    server: {
+    server: fromPartial<ViteDevServer>({
       ws: { send },
       config: { logger: { info } },
       environments: { client: { moduleGraph: { onFileChange } } }
-    } as unknown as ViteDevServer,
+    }),
     send,
     info,
     onFileChange
@@ -45,10 +46,10 @@ const createServer = () => {
 }
 
 const createHotUpdateContext = (file: string, server: ViteDevServer): HmrContext =>
-  ({
+  fromPartial<HmrContext>({
     file,
     server
-  }) as unknown as HmrContext
+  })
 
 /** 推进过防抖窗口，让 reload 真正发出。 */
 const settleDebounce = () => vi.advanceTimersByTimeAsync(300)
@@ -270,10 +271,10 @@ describe('开发服务器生命周期', () => {
     const plugin = createVitePlugin([WEB_UI])
     const { server, send } = createServer()
     const closeHandlers: (() => void)[] = []
-    const closableServer = {
+    const closableServer = fromPartial<ViteDevServer>({
       ...server,
       httpServer: { once: (_event: string, handler: () => void) => closeHandlers.push(handler) }
-    } as unknown as ViteDevServer
+    })
 
     plugin.configureServer!(closableServer)
     plugin.hotUpdate!(createHotUpdateContext('/repo/packages/web-ui/dist/index.js', closableServer))
@@ -290,7 +291,7 @@ describe('Webpack 监听依赖登记', () => {
   const collectContextDependencies = (deps: Dep[]) => {
     const plugin = depsReloadFactory(deps, {} as UnpluginContextMeta) as UnpluginOptions
     let handler: ((compilation: Compilation) => void) | undefined
-    const compiler = {
+    const compiler = fromAny<Compiler, unknown>({
       hooks: {
         thisCompilation: {
           tap: (_name: string, fn: (compilation: Compilation) => void) => {
@@ -298,11 +299,11 @@ describe('Webpack 监听依赖登记', () => {
           }
         }
       }
-    } as unknown as Compiler
+    })
     const contextDependencies = new Set<string>()
 
     plugin.webpack!(compiler)
-    handler!({ contextDependencies } as unknown as Compilation)
+    handler!(fromAny<Compilation, unknown>({ contextDependencies }))
 
     return contextDependencies
   }

@@ -1,3 +1,4 @@
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { nextTick, ref } from 'vue'
 
@@ -15,11 +16,11 @@ function createTestLease() {
     media_url: `/media${path}`
   }))
   const releaseFilePreview = vi.fn<LibraryRuntime['resources']['releaseFilePreview']>(async () => undefined)
-  const runtime = {
+  const runtime = fromPartial<LibraryRuntime>({
     isAvailable: true,
     resources: { prepareFilePreview, releaseFilePreview },
     events: { onPreviewRevoked: () => () => {} }
-  } as unknown as LibraryRuntime
+  })
   return { lease: createPreviewLease(runtime), prepareFilePreview, releaseFilePreview }
 }
 
@@ -150,7 +151,7 @@ describe('restoreSession', () => {
     const timers: NonNullable<RestorePorts['timers']> = {
       setTimeout: callback => {
         scheduled.push(callback)
-        return scheduled.length as unknown as ReturnType<typeof setTimeout>
+        return fromAny<ReturnType<typeof setTimeout>, unknown>(scheduled.length)
       },
       clearTimeout: () => {}
     }
@@ -277,9 +278,9 @@ describe('restoreSession', () => {
 
   it('找回提交部分失败时保留未完成项、清理已完成项（含顺带命中项）状态与预览，全部成功时关闭弹窗并批量 upsert', async () => {
     const { lease, releaseFilePreview } = createTestLease()
-    const savedOk = { id: 'res-ok' } as ResourceDTO
-    const savedExtra = { id: 'res-extra' } as ResourceDTO
-    const savedBad = { id: 'res-bad' } as ResourceDTO
+    const savedOk = fromPartial<ResourceDTO>({ id: 'res-ok' })
+    const savedExtra = fromPartial<ResourceDTO>({ id: 'res-extra' })
+    const savedBad = fromPartial<ResourceDTO>({ id: 'res-bad' })
     const replaceSource = vi.fn<RestorePorts['replaceSource']>(async () => savedOk)
     const replaceScannedFileSource = vi
       .fn<RestorePorts['replaceScannedFileSource']>()

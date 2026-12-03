@@ -1,3 +1,4 @@
+import type { WebUiInput } from '@greypan/web-ui'
 // @vitest-environment jsdom
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
@@ -25,7 +26,7 @@ async function mountOpenSearch() {
 }
 
 async function typeQuery(root: HTMLElement, value: string) {
-  const input = root.querySelector('web-ui-input') as HTMLElement
+  const input = root.querySelector<WebUiInput>('web-ui-input')!
   Object.defineProperty(input, 'value', { value, writable: true, configurable: true })
   input.dispatchEvent(new Event('input', { bubbles: true }))
   await nextTick()

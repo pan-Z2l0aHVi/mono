@@ -1,3 +1,4 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vite-plus/test'
 
@@ -15,7 +16,7 @@ import { filterAndSort, toResourceView, useLibraryStore } from '../library'
 type ResourceDTOOverride = Omit<Partial<ResourceDTO>, 'sources'> & { sources?: Array<Partial<SourceDTO>> }
 
 function dto(overrides: ResourceDTOOverride = {}): ResourceDTO {
-  return {
+  return fromPartial<ResourceDTO>({
     id: 'r1',
     title: 'Design Spec',
     note: '',
@@ -39,7 +40,7 @@ function dto(overrides: ResourceDTOOverride = {}): ResourceDTO {
     ],
     tags: [{ id: 't1', name: 'design', created_at: 1, color: TagColor.TagColorTeal }],
     ...overrides
-  } as ResourceDTO
+  })
 }
 
 describe('toResourceView（DTO → view-model 翻译）', () => {

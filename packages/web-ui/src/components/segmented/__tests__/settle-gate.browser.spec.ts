@@ -4,7 +4,7 @@ import '@/components/segmented-trigger'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import type { WebUiSegmentedTrigger } from '@/components/segmented-trigger'
-import { pollUntil, queryA11y, waitForFrame, waitForUpdate } from '@/shared/test-utils'
+import { pollUntil, query, queryA11y, waitForFrame, waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiSegmented } from '..'
 
@@ -49,11 +49,11 @@ async function mount(): Promise<{
   triggers: WebUiSegmentedTrigger[]
   indicator: HTMLElement
 }> {
-  const segmented = document.createElement('web-ui-segmented') as WebUiSegmented
+  const segmented = document.createElement('web-ui-segmented')
   segmented.value = 'a'
   segmented.style.setProperty('--wui-duration-trigger', TRIGGER_DURATION)
   const triggers = (['a', 'b', 'c'] as const).map(value => {
-    const trigger = document.createElement('web-ui-segmented-trigger') as WebUiSegmentedTrigger
+    const trigger = document.createElement('web-ui-segmented-trigger')
     trigger.value = value
     trigger.textContent = value
     return trigger
@@ -62,7 +62,7 @@ async function mount(): Promise<{
   document.body.appendChild(segmented)
 
   await waitForUpdate(segmented)
-  const indicator = segmented.shadowRoot?.querySelector('.wui-segmented-indicator') as HTMLElement
+  const indicator = query<HTMLElement>(segmented.shadowRoot, '.wui-segmented-indicator')
   // 定位走 afterSync 的 rAF，首帧之后才有 left/width。
   await pollUntil(() => indicator.getBoundingClientRect().width > 0, 'indicator 未完成定位')
   return { segmented, triggers, indicator }

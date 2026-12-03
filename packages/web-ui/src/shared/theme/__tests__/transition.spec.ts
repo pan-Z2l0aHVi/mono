@@ -1,3 +1,4 @@
+import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { isThemeTransitionInFlight, runThemeTransition } from '@/shared/theme/transition'
@@ -35,7 +36,7 @@ function stubStartViewTransition() {
       resolveFinished
     }
     last = transition
-    return transition as unknown as ViewTransition
+    return fromAny<ViewTransition, unknown>(transition)
   })
   Object.defineProperty(document, 'startViewTransition', {
     configurable: true,
@@ -140,11 +141,13 @@ describe('shared/theme/transition', () => {
     // new CSSStyleSheet() / replaceSync 在受限嵌入环境会抛错。失败点在任何清理登记之前，
     // 曾经的失败路径不释放 token：之后所有主题切换都走直接落地分支，动画永久消失。
     const original = globalThis.CSSStyleSheet
-    globalThis.CSSStyleSheet = class {
-      replaceSync(): string {
-        throw new Error('replaceSync unavailable')
+    globalThis.CSSStyleSheet = fromAny<typeof CSSStyleSheet, unknown>(
+      class {
+        replaceSync(): string {
+          throw new Error('replaceSync unavailable')
+        }
       }
-    } as unknown as typeof CSSStyleSheet
+    )
 
     const host = createHost()
     try {

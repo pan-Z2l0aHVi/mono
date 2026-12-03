@@ -1,7 +1,17 @@
 import '@/assets/global.css'
 import '@greypan/web-ui'
 
-import type { WebUiEditableText, WebUiEvent } from '@greypan/web-ui'
+import type {
+  WebUiEditableText,
+  WebUiEvent,
+  WebUiButton,
+  WebUiDialog,
+  WebUiDropdownItem,
+  WebUiLayout,
+  WebUiSegmented,
+  WebUiTextarea,
+  WebUiTheme
+} from '@greypan/web-ui'
 import { createPinia } from 'pinia'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { page, userEvent } from 'vite-plus/test/browser'
@@ -60,7 +70,7 @@ async function waitFor(condition: () => boolean, label: string, maxFrames = 240)
 function menuPanels(): HTMLElement[] {
   return [
     ...Array.from(document.querySelectorAll<HTMLElement>('dialog[data-wui-menu-scrim]')),
-    ...Array.from(document.querySelectorAll<HTMLElement>('web-ui-theme')).flatMap(theme =>
+    ...Array.from(document.querySelectorAll<WebUiTheme>('web-ui-theme')).flatMap(theme =>
       Array.from(theme.shadowRoot?.querySelectorAll<HTMLElement>('dialog[data-wui-menu-scrim]') ?? [])
     )
   ].flatMap(scrim => Array.from(scrim.querySelectorAll<HTMLElement>('[role="menu"]')))
@@ -68,7 +78,7 @@ function menuPanels(): HTMLElement[] {
 
 function openMenuLabels(): string[] {
   return menuPanels()
-    .flatMap(panel => Array.from(panel.querySelectorAll<HTMLElement>('web-ui-dropdown-item')))
+    .flatMap(panel => Array.from(panel.querySelectorAll<WebUiDropdownItem>('web-ui-dropdown-item')))
     .map(item =>
       [...item.childNodes]
         .filter(node => node.nodeType === Node.TEXT_NODE)
@@ -259,7 +269,7 @@ describe('Interweave 纯键盘全路径交互（真实浏览器）', () => {
       host.remove()
     })
 
-    const searchBtn = host.querySelector<HTMLElement>('web-ui-button[aria-label="搜索"]')!
+    const searchBtn = host.querySelector<WebUiButton>('web-ui-button[aria-label="搜索"]')!
     await waitFor(() => Boolean(searchBtn.shadowRoot?.querySelector('button')), '搜索按钮完成渲染')
     for (let i = 0; i < 8 && document.activeElement !== searchBtn; i++) {
       await userEvent.tab()
@@ -327,7 +337,7 @@ describe('Interweave 纯键盘全路径交互（真实浏览器）', () => {
       host.remove()
     })
 
-    const renameBtn = () => host.querySelector<HTMLElement>('web-ui-button[aria-label="重命名"]')!
+    const renameBtn = () => host.querySelector<WebUiButton>('web-ui-button[aria-label="重命名"]')!
     await waitFor(() => Boolean(renameBtn()?.shadowRoot?.querySelector('button')), '详情抽屉与重命名按钮渲染完成')
     for (let i = 0; i < 10 && document.activeElement !== renameBtn(); i++) {
       await userEvent.tab()
@@ -359,7 +369,7 @@ describe('Interweave 纯键盘全路径交互（真实浏览器）', () => {
       'Escape 关闭打开方式下拉'
     )
 
-    const note = host.querySelector<HTMLElement & { value?: string }>('web-ui-textarea[aria-label="备注"]')!
+    const note = host.querySelector<WebUiTextarea>('web-ui-textarea[aria-label="备注"]')!
     for (let i = 0; i < 12 && document.activeElement !== note; i++) {
       await userEvent.tab()
     }
@@ -411,11 +421,11 @@ describe('Interweave 纯键盘全路径交互（真实浏览器）', () => {
     await userEvent.tab() // 设置
     expect(document.activeElement).toBe(settingsBtn)
     await userEvent.keyboard(' ')
-    const dialog = () => host.querySelector<HTMLElement & { open?: boolean }>('web-ui-dialog[aria-dialog-label="设置"]')
+    const dialog = () => host.querySelector<WebUiDialog>('web-ui-dialog[aria-dialog-label="设置"]')
     await waitFor(() => dialog()?.open === true, 'Space 打开设置弹窗')
 
     // Tab 进入设置分区 segmented，再用方向键切换分区、Escape 关闭弹窗
-    const segmented = host.querySelector<HTMLElement & { value?: string }>('web-ui-segmented[aria-label="设置分区"]')!
+    const segmented = host.querySelector<WebUiSegmented>('web-ui-segmented[aria-label="设置分区"]')!
     for (let i = 0; i < 6 && !segmented.contains(document.activeElement); i++) {
       await userEvent.tab()
     }
@@ -457,12 +467,12 @@ describe('Interweave 纯键盘全路径交互（真实浏览器）', () => {
 
     await nextTick()
     await new Promise(resolve => requestAnimationFrame(() => resolve(null)))
-    const layout = host.querySelector<HTMLElement & { sidebarOpen?: boolean }>('web-ui-layout')!
+    const layout = host.querySelector<WebUiLayout>('web-ui-layout')!
     await waitFor(() => Boolean(layout.shadowRoot?.querySelector('.mobile-toggle')), '移动端导航按钮渲染完成')
 
     await userEvent.tab()
     await userEvent.keyboard('{Enter}')
-    await waitFor(() => layout.sidebarOpen === true, 'Enter 打开移动端导航抽屉')
+    await waitFor(() => layout.sidebarOpen, 'Enter 打开移动端导航抽屉')
 
     const mapBtn = host.querySelector<HTMLButtonElement>('button[aria-label="关系图谱"]')!
     for (let i = 0; i < 6 && document.activeElement !== mapBtn; i++) {
@@ -471,6 +481,6 @@ describe('Interweave 纯键盘全路径交互（真实浏览器）', () => {
     expect(document.activeElement).toBe(mapBtn)
     await userEvent.keyboard('{Enter}')
     await waitFor(() => router.currentRoute.value.path === '/map', '移动端抽屉内 Enter 切页')
-    await waitFor(() => layout.sidebarOpen === false, '选页后移动端导航抽屉自动收起')
+    await waitFor(() => !layout.sidebarOpen, '选页后移动端导航抽屉自动收起')
   })
 })

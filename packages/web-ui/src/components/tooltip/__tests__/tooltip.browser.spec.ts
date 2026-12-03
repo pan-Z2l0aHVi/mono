@@ -2,7 +2,7 @@ import '..'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { getPortalPanel, pollUntil, waitForFrame } from '@/shared/test-utils'
+import { getPortalPanel, pollUntil, query, waitForFrame } from '@/shared/test-utils'
 
 import type { WebUiTooltip } from '..'
 
@@ -88,7 +88,7 @@ describe('WebUiTooltip 组件（浏览器）', () => {
     await tooltip.updateComplete
     await waitForFrame()
 
-    const panel = tooltip.shadowRoot!.querySelector<HTMLElement>('[role="tooltip"]')!
+    const panel = query<HTMLElement>(tooltip.shadowRoot, '[role="tooltip"]')
     expect(panel.hidden).toBe(false)
 
     tooltip.querySelector('[slot="content"]')!.remove()

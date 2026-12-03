@@ -15,6 +15,7 @@ vi.mock('msw/browser', () => ({
   }))
 }))
 
+import { fromAny } from '@total-typescript/shoehorn'
 import { setupWorker } from 'msw/browser'
 
 const mockedSetupWorker = vi.mocked(setupWorker)
@@ -26,19 +27,21 @@ const ORIGIN = 'https://testkit.test'
  * 首个应答者胜出——与 service worker 内部的执行顺序一致。
  */
 function runHandler(handler: RequestHandler, url: string, init?: RequestInit) {
-  return handler.run({
-    request: new Request(`${ORIGIN}${url}`, init),
-    requestId: 'testkit-request',
-    resolutionContext: {
-      group: 'testkit',
-      quiet: true,
-      onPassthroughResponse: () => {},
-      onMockedResponse: () => {},
-      onMockedResponseSent: () => {},
-      onError: () => {},
-      onUnhandledRequest: () => {}
-    }
-  } as unknown as Parameters<RequestHandler['run']>[0])
+  return handler.run(
+    fromAny<Parameters<RequestHandler['run']>[0], unknown>({
+      request: new Request(`${ORIGIN}${url}`, init),
+      requestId: 'testkit-request',
+      resolutionContext: {
+        group: 'testkit',
+        quiet: true,
+        onPassthroughResponse: () => {},
+        onMockedResponse: () => {},
+        onMockedResponseSent: () => {},
+        onError: () => {},
+        onUnhandledRequest: () => {}
+      }
+    })
+  )
 }
 
 /** 按注册顺序让整条 handler 链处理一次请求，返回首个应答者，无人应答时为 null。 */
@@ -200,7 +203,7 @@ describe('createMswTestEnv settle', () => {
 
   it('未提供完成信号时明确失败', async () => {
     const env = createMswTestEnv()
-    await expect(env.settle(undefined as unknown as PromiseLike<unknown>)).rejects.toThrow(
+    await expect(env.settle(fromAny<PromiseLike<unknown>, unknown>(undefined))).rejects.toThrow(
       'MSW operation requires a completion promise'
     )
   })

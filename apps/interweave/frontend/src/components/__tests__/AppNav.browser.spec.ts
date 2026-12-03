@@ -7,6 +7,8 @@ import { page, userEvent } from 'vite-plus/test/browser'
 import { createApp, defineComponent, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
+import { query } from '@/__tests__/test-utils'
+
 import AppLayout from '../AppLayout.vue'
 
 const DummyPage = defineComponent({
@@ -93,7 +95,7 @@ describe('AppNav：键盘 Tab 与 focus ring（浏览器实测）', () => {
     hosts.push(mounted.host)
     try {
       const layout = mounted.host.querySelector('web-ui-layout')!
-      const viewport = layout.shadowRoot!.querySelector<HTMLElement>('.sidebar-viewport')!
+      const viewport = query<HTMLElement>(layout.shadowRoot, '.sidebar-viewport')
       const settingsBtn = mounted.host.querySelector<HTMLButtonElement>('button[aria-label="设置"]')!
 
       const vpRect = viewport.getBoundingClientRect()
@@ -110,7 +112,7 @@ describe('AppNav：键盘 Tab 与 focus ring（浏览器实测）', () => {
     hosts.push(mounted.host)
     try {
       const layout = mounted.host.querySelector('web-ui-layout')!
-      const mobileToggle = layout.shadowRoot!.querySelector<HTMLElement>('.mobile-toggle')!
+      const mobileToggle = query<HTMLElement>(layout.shadowRoot, '.mobile-toggle')
       mobileToggle.click()
       await nextTick()
       await new Promise(resolve => requestAnimationFrame(() => resolve(null)))

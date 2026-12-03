@@ -4,6 +4,7 @@ import '@/components/theme'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import type { WebUiTheme } from '@/components/theme'
+import { query } from '@/shared/test-utils'
 
 /**
  * 焦点环跟随 accent token 的关系守卫。
@@ -18,7 +19,7 @@ import type { WebUiTheme } from '@/components/theme'
 afterEach(() => document.body.replaceChildren())
 
 async function mountWithAccent(accent?: string): Promise<WebUiTheme> {
-  const theme = document.createElement('web-ui-theme') as WebUiTheme
+  const theme = document.createElement('web-ui-theme')
   theme.appearance = 'light'
   if (accent) theme.style.setProperty('--wui-color-accent', accent)
   document.body.append(theme)
@@ -33,7 +34,7 @@ async function focusedOutlineColor(theme: WebUiTheme): Promise<string> {
   theme.append(button)
   await button.updateComplete
 
-  const inner = button.shadowRoot?.querySelector('button') as HTMLButtonElement
+  const inner = query<HTMLButtonElement>(button.shadowRoot, 'button')
   inner.focus()
   expect(inner.matches(':focus-visible'), '测试依赖聚焦态才绘制 outline').toBe(true)
   return getComputedStyle(inner).outlineColor
@@ -57,7 +58,7 @@ describe('焦点环跟随 accent token（浏览器）', () => {
     const button = document.createElement('web-ui-button')
     host.append(button)
     await button.updateComplete
-    const inner = button.shadowRoot?.querySelector('button') as HTMLButtonElement
+    const inner = query<HTMLButtonElement>(button.shadowRoot, 'button')
     inner.focus()
     expect(inner.matches(':focus-visible')).toBe(true)
 

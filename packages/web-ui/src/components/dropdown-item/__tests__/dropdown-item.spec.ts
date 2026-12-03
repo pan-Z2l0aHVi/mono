@@ -21,7 +21,7 @@ function createItem(attrs?: Record<string, string>, content = ''): WebUiDropdown
 /** 命名 slot（或默认 slot）实际投影到的节点数——slot 投影是公开契约（ADR-0003 §5）。 */
 function projectedCount(el: WebUiDropdownItem, slotName?: string): number {
   const selector = slotName ? `slot[name="${slotName}"]` : 'slot:not([name])'
-  const slot = queryA11y(el, selector) as HTMLSlotElement | null
+  const slot = queryA11y<HTMLSlotElement>(el, selector)
   return slot?.assignedNodes().length ?? 0
 }
 

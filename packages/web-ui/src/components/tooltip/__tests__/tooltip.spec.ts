@@ -1,6 +1,7 @@
 import '..'
 import '@/components/button'
 
+import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { cleanupElement, contractReflection, getPortalPanel, queryA11y, waitForUpdate } from '@/shared/test-utils'
@@ -73,7 +74,7 @@ describe('WebUiTooltip 组件', () => {
 
     it('非字符串取值回退到默认', () => {
       const el = createTooltip()
-      el.trigger = ['focus', 'hover'] as unknown as string
+      el.trigger = fromAny<string, unknown>(['focus', 'hover'])
 
       expect(el.trigger).toBe('hover')
 

@@ -3,7 +3,7 @@ import '@/components/theme'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { afterRenderStep } from '@/shared/test-utils'
+import { afterRenderStep, query } from '@/shared/test-utils'
 
 import type { WebUiTextarea } from '..'
 
@@ -18,7 +18,7 @@ function createTextarea(attrs: Record<string, string> = {}): WebUiTextarea {
 }
 
 function nativeTextarea(el: WebUiTextarea): HTMLTextAreaElement {
-  return el.shadowRoot!.querySelector('textarea')!
+  return query(el.shadowRoot, 'textarea')
 }
 
 // 高度是内联 px，跟一个完整渲染步进走才稳；autosize 自身同步，但字体与布局、

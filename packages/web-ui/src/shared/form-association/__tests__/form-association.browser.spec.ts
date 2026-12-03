@@ -15,13 +15,19 @@ import '@/components/textarea'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
+import type { WebUiAutocomplete } from '@/components/autocomplete'
 import type { WebUiCheckbox } from '@/components/checkbox'
+import type { WebUiCheckboxGroup } from '@/components/checkbox-group'
 import type { WebUiInput } from '@/components/input'
 import type { WebUiInputNumber } from '@/components/input-number'
 import type { WebUiRadio } from '@/components/radio'
+import type { WebUiRadioGroup } from '@/components/radio-group'
+import type { WebUiSegmented } from '@/components/segmented'
 import type { WebUiSelect } from '@/components/select'
+import type { WebUiSlider } from '@/components/slider'
 import type { WebUiSwitch } from '@/components/switch'
-import { queryA11y } from '@/shared/test-utils'
+import type { WebUiTextarea } from '@/components/textarea'
+import { query, queryA11y } from '@/shared/test-utils'
 
 afterEach(() => document.body.replaceChildren())
 
@@ -32,8 +38,6 @@ const appendFormControl = <T extends HTMLElement>(tagName: string): [HTMLFormEle
   document.body.append(form)
   return [form, control]
 }
-
-type FormAssociatedControl = HTMLElement & { updateComplete: Promise<unknown> }
 
 describe('表单关联组件（浏览器）', () => {
   it('仅在提供 name 时提交文本和数值', async () => {
@@ -68,7 +72,7 @@ describe('表单关联组件（浏览器）', () => {
     input.step = 0.3
     await input.updateComplete
 
-    ;(queryA11y(input, 'button[aria-label="Increase"]') as HTMLButtonElement).click()
+    query<HTMLButtonElement>(input.shadowRoot, 'button[aria-label="Increase"]').click()
     await input.updateComplete
 
     expect(input.value).toBe(1.3)
@@ -165,7 +169,7 @@ describe('表单关联组件（浏览器）', () => {
     for (const [tagName, name] of cases) {
       const form = document.createElement('form')
       const fieldset = document.createElement('fieldset')
-      const group = document.createElement(tagName) as FormAssociatedControl
+      const group = document.createElement(tagName)
       fieldset.disabled = true
       group.setAttribute('name', name)
       group.setAttribute('required', '')
@@ -242,29 +246,17 @@ describe('表单关联组件（浏览器）', () => {
     document.body.append(form)
 
     const input = form.querySelector<WebUiInput>('web-ui-input')!
-    const textarea = form.querySelector<HTMLElement & { value: string; updateComplete: Promise<unknown> }>(
-      'web-ui-textarea'
-    )!
+    const textarea = form.querySelector<WebUiTextarea>('web-ui-textarea')!
     const inputNumber = form.querySelector<WebUiInputNumber>('web-ui-input-number')!
     const select = form.querySelector<WebUiSelect>('web-ui-select')!
-    const autocomplete = form.querySelector<HTMLElement & { value: string; updateComplete: Promise<unknown> }>(
-      'web-ui-autocomplete'
-    )!
-    const slider = form.querySelector<HTMLElement & { value: number; updateComplete: Promise<unknown> }>(
-      'web-ui-slider'
-    )!
+    const autocomplete = form.querySelector<WebUiAutocomplete>('web-ui-autocomplete')!
+    const slider = form.querySelector<WebUiSlider>('web-ui-slider')!
     const checkbox = form.querySelector<WebUiCheckbox>('web-ui-checkbox')!
     const radio = form.querySelector<WebUiRadio>('web-ui-radio')!
     const switchControl = form.querySelector<WebUiSwitch>('web-ui-switch')!
-    const checkboxGroup = form.querySelector<HTMLElement & { value: string[]; updateComplete: Promise<unknown> }>(
-      'web-ui-checkbox-group'
-    )!
-    const radioGroup = form.querySelector<HTMLElement & { value: string; updateComplete: Promise<unknown> }>(
-      'web-ui-radio-group'
-    )!
-    const segmented = form.querySelector<HTMLElement & { value: string; updateComplete: Promise<unknown> }>(
-      'web-ui-segmented'
-    )!
+    const checkboxGroup = form.querySelector<WebUiCheckboxGroup>('web-ui-checkbox-group')!
+    const radioGroup = form.querySelector<WebUiRadioGroup>('web-ui-radio-group')!
+    const segmented = form.querySelector<WebUiSegmented>('web-ui-segmented')!
     const controls = [
       input,
       textarea,

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import type { WebUiAutocomplete } from '@greypan/web-ui'
+import type { WebUiAutocomplete, WebUiButton } from '@greypan/web-ui'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
@@ -64,7 +64,7 @@ async function selectCandidate(host: HTMLElement, tagName: string): Promise<void
 }
 
 function clickButtonByLabel(host: HTMLElement, label: string): void {
-  const button = host.querySelector<HTMLElement>(`web-ui-button[aria-label="${label}"]`)
+  const button = host.querySelector<WebUiButton>(`web-ui-button[aria-label="${label}"]`)
   if (!button) throw new Error(`${label} button was not rendered`)
   button.click()
 }

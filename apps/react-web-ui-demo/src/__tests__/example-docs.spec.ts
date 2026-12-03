@@ -4,9 +4,12 @@ import { fenceGroupVariants, groupedMetaNodes } from '@greypan/doc-demo-kit'
 import { runExampleDocsContractTests, runNavCorpusContractTests } from '@greypan/doc-demo-kit/testing'
 import type { MetaNode } from '@greypan/md-to-meta'
 import { visibleText } from '@greypan/md-to-meta/contract'
+import type { WebUiButton, WebUiSegmentedTrigger } from '@greypan/web-ui'
 import { render, waitFor } from '@testing-library/react'
 import { createElement } from 'react'
 import { describe, expect, it, vi } from 'vite-plus/test'
+
+import { query } from '@/__tests__/test-utils'
 
 import Codeblock from '../components/codeblock'
 import { MetaComp } from '../components/meta'
@@ -111,15 +114,15 @@ describe('通用 meta 渲染', () => {
         ['yarn', 'yarn add @greypan/web-ui']
       ] as const
       for (const [manager, command] of commands) {
-        const trigger = [
-          ...view.container.querySelectorAll<HTMLElement & { value?: string }>('web-ui-segmented-trigger')
-        ].find(item => item.value === manager)
+        const trigger = [...view.container.querySelectorAll<WebUiSegmentedTrigger>('web-ui-segmented-trigger')].find(
+          item => item.value === manager
+        )
         await waitFor(() => expect(trigger?.shadowRoot?.querySelector('[role="option"]')).toBeTruthy())
-        trigger!.shadowRoot!.querySelector<HTMLElement>('[role="option"]')!.click()
+        query<HTMLElement>(trigger?.shadowRoot, '[role="option"]').click()
         await waitFor(() =>
           expect(visibleText(view.container.querySelector('[data-code] pre')!.innerHTML)).toBe(command)
         )
-        ;(view.container.querySelector('web-ui-button[data-copy]') as HTMLElement).click()
+        view.container.querySelector<WebUiButton>('web-ui-button[data-copy]')!.click()
         await waitFor(() => expect(writeText).toHaveBeenLastCalledWith(command))
       }
     } finally {
@@ -154,11 +157,11 @@ describe('通用 meta 渲染', () => {
     const card = container.querySelector('[data-codeblock]')!
     expect(card.getAttribute('data-codeblock')).toBe('tsx')
 
-    const vueTrigger = [...card.querySelectorAll<HTMLElement & { value?: string }>('web-ui-segmented-trigger')].find(
+    const vueTrigger = [...card.querySelectorAll<WebUiSegmentedTrigger>('web-ui-segmented-trigger')].find(
       item => item.value === 'vue'
     )
     await waitFor(() => expect(vueTrigger?.shadowRoot?.querySelector('[role="option"]')).toBeTruthy())
-    vueTrigger!.shadowRoot!.querySelector<HTMLElement>('[role="option"]')!.click()
+    query<HTMLElement>(vueTrigger?.shadowRoot, '[role="option"]').click()
 
     await waitFor(() => expect(card.getAttribute('data-codeblock')).toBe('vue'))
     expect(visibleText(card.querySelector('[data-code] pre')?.innerHTML ?? '')).toBe('vue source')

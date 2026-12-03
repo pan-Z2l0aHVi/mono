@@ -2,7 +2,7 @@ import '..'
 
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { cleanupElement, spyEvents, waitForUpdate } from '@/shared/test-utils'
+import { cleanupElement, query, queryA11y, spyEvents, waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiDrawer } from '..'
 
@@ -93,7 +93,7 @@ function clickBackdrop(dialog: HTMLDialogElement, clientX = 20, clientY = 20) {
 
 /** 定位器（非断言）：拖拽 drag zone 没有公开 role/aria，只能用内部 class 拿到它来派发指针事件。 */
 function getDragZone(el: WebUiDrawer): HTMLElement {
-  return el.shadowRoot?.querySelector('.wui-drawer-drag-zone') as HTMLElement
+  return query<HTMLElement>(el.shadowRoot, '.wui-drawer-drag-zone')
 }
 
 function openChangeEvents(el: WebUiDrawer): CustomEvent<{ open: boolean }>[] {
@@ -190,7 +190,7 @@ describe('WebUiDrawer 属性', () => {
     el.heading = '我的标题'
     await waitForUpdate(el)
 
-    const dialog = el.shadowRoot?.querySelector('dialog')
+    const dialog = queryA11y<HTMLDialogElement>(el, 'dialog')
     expect(dialog?.getAttribute('aria-labelledby')).toBe('wui-drawer-heading')
     expect(el.shadowRoot?.getElementById('wui-drawer-heading')?.textContent?.trim()).toBe('我的标题')
     cleanupElement(el)
@@ -202,7 +202,7 @@ describe('WebUiDrawer 属性', () => {
     el.ariaDialogLabel = 'Main navigation'
     await waitForUpdate(el)
 
-    const dialog = el.shadowRoot?.querySelector('dialog') as HTMLDialogElement
+    const dialog = query<HTMLDialogElement>(el.shadowRoot, 'dialog')
     // 可访问名称是硬契约（政策第 3 条）：headless drawer 没有可见标题，
     // 名称只能来自 aria-dialog-label，丢了它屏幕阅读器只报「dialog」。
     expect(dialog.getAttribute('aria-label')).toBe('Main navigation')
@@ -215,7 +215,7 @@ describe('WebUiDrawer 属性', () => {
     el.open = true
     await waitForUpdate(el)
 
-    const dialog = el.shadowRoot?.querySelector('dialog') as HTMLDialogElement
+    const dialog = query<HTMLDialogElement>(el.shadowRoot, 'dialog')
     expect(dialog.open).toBe(true)
 
     // 换掉 dialog 元素会让 panel 退出 top layer：用户看到 backdrop 与 panel 分离，
@@ -223,7 +223,7 @@ describe('WebUiDrawer 属性', () => {
     el.headless = true
     await waitForUpdate(el)
 
-    expect(el.shadowRoot?.querySelector('dialog')).toBe(dialog)
+    expect(queryA11y<HTMLDialogElement>(el, 'dialog')).toBe(dialog)
     expect(dialog.open).toBe(true)
     cleanupElement(el)
   })
@@ -330,7 +330,7 @@ describe('WebUiDrawer controlled', () => {
     await waitForUpdate(el)
 
     const events = openChangeEvents(el)
-    const dialog = el.shadowRoot?.querySelector('dialog') as HTMLDialogElement
+    const dialog = query<HTMLDialogElement>(el.shadowRoot, 'dialog')
     dispatchEscapeKey(dialog)
     await waitForUpdate(el)
 
@@ -367,7 +367,7 @@ describe('WebUiDrawer controlled', () => {
     el.open = true
     await waitForUpdate(el)
 
-    const dialog = el.shadowRoot?.querySelector('dialog') as HTMLDialogElement
+    const dialog = query<HTMLDialogElement>(el.shadowRoot, 'dialog')
     el.addEventListener('open-change', event => {
       if (!(event as CustomEvent<{ open: boolean }>).detail.open) el.open = false
     })
@@ -398,7 +398,7 @@ describe('WebUiDrawer 关闭生命周期', () => {
     el.open = true
     await waitForUpdate(el)
     await vi.advanceTimersByTimeAsync(16)
-    const dialog = el.shadowRoot?.querySelector('dialog')
+    const dialog = queryA11y<HTMLDialogElement>(el, 'dialog')
 
     const events = openChangeEvents(el)
 
@@ -422,7 +422,7 @@ describe('WebUiDrawer 关闭生命周期', () => {
     el.open = true
     await waitForUpdate(el)
     await vi.advanceTimersByTimeAsync(16)
-    const dialog = el.shadowRoot?.querySelector('dialog')
+    const dialog = queryA11y<HTMLDialogElement>(el, 'dialog')
 
     // 不派发 transitionend（reduced motion 下过渡不跑）：drawer 必须仍能收尾，
     // 否则它永远停在「open=false 但 dialog 仍开着」的卡死态。
@@ -442,7 +442,7 @@ describe('WebUiDrawer 关闭生命周期', () => {
     el.open = true
     await waitForUpdate(el)
     await vi.advanceTimersByTimeAsync(16)
-    const dialog = el.shadowRoot?.querySelector('dialog')
+    const dialog = queryA11y<HTMLDialogElement>(el, 'dialog')
 
     el.close()
     await waitForUpdate(el)
@@ -471,7 +471,7 @@ describe('WebUiDrawer 关闭生命周期', () => {
     await waitForUpdate(el)
     await vi.advanceTimersByTimeAsync(16)
 
-    const dialog = el.shadowRoot?.querySelector('dialog') as HTMLDialogElement
+    const dialog = query<HTMLDialogElement>(el.shadowRoot, 'dialog')
 
     // 关闭：jsdom 的 dialog.close() 不派发 close 事件，finishClosing 置位
     // self-close 标志后事件永远「在路上」——等价于真实浏览器中异步 close 事件
@@ -518,7 +518,7 @@ describe('WebUiDrawer Escape 与 backdrop', () => {
     el.open = true
     await waitForUpdate(el)
 
-    clickBackdrop(el.shadowRoot?.querySelector('dialog') as HTMLDialogElement)
+    clickBackdrop(query<HTMLDialogElement>(el.shadowRoot, 'dialog'))
     await waitForUpdate(el)
 
     expect(el.open).toBe(false)
@@ -532,7 +532,7 @@ describe('WebUiDrawer Escape 与 backdrop', () => {
     await waitForUpdate(el)
 
     expect(el.noBackdropClose).toBe(true)
-    clickBackdrop(el.shadowRoot?.querySelector('dialog') as HTMLDialogElement)
+    clickBackdrop(query<HTMLDialogElement>(el.shadowRoot, 'dialog'))
     await waitForUpdate(el)
 
     expect(el.open).toBe(true)
@@ -546,7 +546,7 @@ describe('WebUiDrawer Escape 与 backdrop', () => {
     el.open = true
     await waitForUpdate(el)
     await vi.advanceTimersByTimeAsync(16)
-    const dialog = el.shadowRoot?.querySelector('dialog')
+    const dialog = queryA11y<HTMLDialogElement>(el, 'dialog')
 
     // Escape 不能被 no-backdrop-close 一起挡掉 —— 它只该管 backdrop 点击。
     // 若这条被误挡，用户在没有鼠标的场景下就彻底关不掉 drawer。
@@ -579,7 +579,7 @@ describe('WebUiDrawer 原生 dialog 关闭', () => {
     el.controlled = true
     el.open = true
     await waitForUpdate(el)
-    const dialog = el.shadowRoot?.querySelector('dialog') as HTMLDialogElement
+    const dialog = query<HTMLDialogElement>(el.shadowRoot, 'dialog')
     const events = openChangeEvents(el)
 
     dialog.close()
@@ -597,7 +597,7 @@ describe('WebUiDrawer 原生 dialog 关闭', () => {
     const el = createDrawer()
     el.open = true
     await waitForUpdate(el)
-    const dialog = el.shadowRoot?.querySelector('dialog')
+    const dialog = queryA11y<HTMLDialogElement>(el, 'dialog')
     const events = openChangeEvents(el)
 
     dialog?.close()
@@ -672,7 +672,7 @@ describe('WebUiDrawer 拖拽关闭', () => {
     await vi.advanceTimersByTimeAsync(16)
 
     const events = openChangeEvents(el)
-    const dialog = el.shadowRoot?.querySelector('dialog') as HTMLDialogElement
+    const dialog = query<HTMLDialogElement>(el.shadowRoot, 'dialog')
 
     dialog.dispatchEvent(
       new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, isPrimary: true, clientX: 300 })
@@ -727,7 +727,7 @@ describe('WebUiDrawer 拖拽关闭', () => {
       new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, isPrimary: true, clientX: 300 })
     )
     await waitForUpdate(el)
-    const dialog = el.shadowRoot?.querySelector('dialog') as HTMLDialogElement
+    const dialog = query<HTMLDialogElement>(el.shadowRoot, 'dialog')
 
     // 按住拖拽时按 Escape 会把 panel「关一半」——它留在原地，用户无从恢复。
     dispatchEscapeKey(dialog)

@@ -19,7 +19,7 @@ async function openTooltip(tooltip: WebUiTooltip) {
 }
 
 function createTooltip(content: string): WebUiTooltip {
-  const tooltip = document.createElement('web-ui-tooltip') as WebUiTooltip
+  const tooltip = document.createElement('web-ui-tooltip')
   tooltip.content = content
   const trigger = document.createElement('web-ui-button')
   trigger.textContent = 'Trigger'
@@ -46,7 +46,7 @@ describe('WebUiTooltip 可访问描述（浏览器）', () => {
   })
 
   it('content 插槽的文本同样可读，打开期更新内容会同步描述', async () => {
-    const tooltip = document.createElement('web-ui-tooltip') as WebUiTooltip
+    const tooltip = document.createElement('web-ui-tooltip')
     tooltip.innerHTML = '<button>Trigger</button><span slot="content">插槽 <b>提示</b></span>'
     document.body.append(tooltip)
     const trigger = tooltip.querySelector('button')!
@@ -82,7 +82,7 @@ describe('WebUiTooltip 可访问描述（浏览器）', () => {
   })
 
   it('关闭后还原消费者自己写的 aria-description', async () => {
-    const tooltip = document.createElement('web-ui-tooltip') as WebUiTooltip
+    const tooltip = document.createElement('web-ui-tooltip')
     tooltip.content = '展示期说明'
     tooltip.innerHTML = '<button aria-description="原有说明">Trigger</button>'
     document.body.append(tooltip)

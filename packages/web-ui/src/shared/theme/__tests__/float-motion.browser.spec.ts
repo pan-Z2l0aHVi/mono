@@ -4,22 +4,10 @@ import '@/components/tooltip'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
+import type { WebUiTheme } from '@/components/theme'
 import { getThemedPortalPanel, pollUntil, waitForFrame } from '@/shared/test-utils'
 
 type PanelTag = 'web-ui-popover' | 'web-ui-tooltip'
-
-interface FloatingHost extends HTMLElement {
-  open: boolean
-  portal: boolean
-  updateComplete: Promise<unknown>
-}
-
-interface ThemedHost extends HTMLElement {
-  appearance: string
-  motion: string
-  updateComplete: Promise<unknown>
-  getOverlayRoot(): HTMLElement | undefined
-}
 
 const fixtures = [
   { tag: 'web-ui-popover', role: 'dialog' },
@@ -55,13 +43,13 @@ function durationMs(token: string): number {
 async function openPanel(
   { tag, role }: (typeof fixtures)[number],
   motion: string
-): Promise<{ panel: HTMLElement; theme: ThemedHost }> {
-  const theme = document.createElement('web-ui-theme') as ThemedHost
+): Promise<{ panel: HTMLElement; theme: WebUiTheme }> {
+  const theme = document.createElement('web-ui-theme')
   theme.appearance = 'light'
   theme.motion = motion
   document.body.append(theme)
 
-  const host = document.createElement(tag) as FloatingHost
+  const host = document.createElement(tag)
   host.portal = true
   theme.append(host)
   await host.updateComplete

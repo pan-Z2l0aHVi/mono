@@ -41,7 +41,7 @@ describe('WebUiDropdown 打开期实时渲染（浏览器）', () => {
     })
     app.mount(mountPoint)
 
-    const dropdown = mountPoint.querySelector('web-ui-dropdown') as WebUiDropdown
+    const dropdown = mountPoint.querySelector<WebUiDropdown>('web-ui-dropdown')!
     await dropdown.updateComplete
 
     dropdown.open = true
@@ -95,7 +95,7 @@ describe('WebUiDropdown 打开期实时渲染（浏览器）', () => {
     })
     app.mount(mountPoint)
 
-    const dropdown = mountPoint.querySelector('web-ui-dropdown') as WebUiDropdown
+    const dropdown = mountPoint.querySelector<WebUiDropdown>('web-ui-dropdown')!
     await dropdown.updateComplete
 
     dropdown.open = true

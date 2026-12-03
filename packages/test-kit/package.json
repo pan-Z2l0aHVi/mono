@@ -24,6 +24,7 @@
   },
   "devDependencies": {
     "@greypan/tsconfig": "workspace:*",
+    "@total-typescript/shoehorn": "catalog:",
     "msw": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"

@@ -2,6 +2,7 @@ import '..'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
+import { queryA11y } from '@/shared/test-utils'
 import { realDoubleClick, realDragSelectText, waitForOpenTransition } from '@/shared/test-utils/real-gesture'
 
 import type { WebUiDrawer } from '..'
@@ -21,7 +22,7 @@ function createTrigger(text: string): HTMLElement {
 }
 
 function createDrawer(): WebUiDrawer {
-  const component = document.createElement('web-ui-drawer') as WebUiDrawer
+  const component = document.createElement('web-ui-drawer')
   component.textContent = 'drawer 正文里的可读文本'
   document.body.append(component)
   return component
@@ -40,7 +41,7 @@ describe('WebUiDrawer 双击打开的选区（浏览器）', () => {
 
     // 前提：overlay 真的打开了，否则「没有选区」是因为根本没开而伪通过。
     expect(component.open).toBe(true)
-    expect(component.shadowRoot?.querySelector('dialog')?.open).toBe(true)
+    expect(queryA11y<HTMLDialogElement>(component, 'dialog')?.open).toBe(true)
     // 断言 rangeCount 而不是 toString()：选区被重解析后可能塌成一条空 range，
     // 此时 toString() 已经是空串，只有 rangeCount 还留着这条 range。
     expect(document.getSelection()?.rangeCount).toBe(0)

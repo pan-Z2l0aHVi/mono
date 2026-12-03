@@ -2,6 +2,8 @@ import '..'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
+import { query } from '@/shared/test-utils'
+
 import type { WebUiDialog } from '..'
 
 afterEach(() => {
@@ -18,7 +20,7 @@ function createDialog(): WebUiDialog {
 }
 
 function getInnerDialog(component: WebUiDialog): HTMLDialogElement {
-  return component.shadowRoot?.querySelector('dialog') as HTMLDialogElement
+  return query<HTMLDialogElement>(component.shadowRoot, 'dialog')
 }
 
 /*

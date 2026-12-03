@@ -3,7 +3,7 @@ import '@/generated/js-kit/theme.css'
 
 import { setViewport } from '@greypan/doc-demo-kit/testing.viewport'
 import { MDM_TABLE_WRAP_CLASS } from '@greypan/md-to-meta/contract'
-import type { WebUiCollapse, WebUiIcon, WebUiLayout } from '@greypan/web-ui'
+import type { WebUiButton, WebUiCollapse, WebUiIcon, WebUiInput, WebUiLayout, WebUiSelect } from '@greypan/web-ui'
 import {
   icOutlineMotionPhotosOff,
   materialSymbolsMotionPhotosAutoOutlineRounded,
@@ -272,9 +272,7 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
   it('全局动效图标触发器与选中值同步', async () => {
     const { host, cleanup } = await mountAppAt('/home')
     try {
-      const select = await waitFor(() =>
-        host.querySelector<HTMLElement & { value: string }>('web-ui-select[aria-label="全局动效"]')
-      )
+      const select = await waitFor(() => host.querySelector<WebUiSelect>('web-ui-select[aria-label="全局动效"]'))
       const iconOf = () => select.querySelector<WebUiIcon>('[slot="trigger"]')
       const pick = async (value: string) => {
         select.value = value
@@ -303,13 +301,13 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
       expect(host.textContent).not.toContain('Not Found')
       await waitFor(() => (document.title === '页面未找到 — Dev Kit Demo' ? true : null))
 
-      const buttons = Array.from(host.querySelectorAll<HTMLElement>('web-ui-button'))
+      const buttons = Array.from(host.querySelectorAll<WebUiButton>('web-ui-button'))
       const searchBtn = buttons.find(btn => btn.textContent?.includes('搜索文档'))
       expect(searchBtn).toBeTruthy()
       searchBtn!.click()
 
       const searchInput = await waitFor(() =>
-        host.querySelector<HTMLElement>('web-ui-input[aria-label="搜索页面和模块"]')
+        host.querySelector<WebUiInput>('web-ui-input[aria-label="搜索页面和模块"]')
       )
       expect(searchInput).toBeTruthy()
     } finally {

@@ -3,7 +3,7 @@ import '@/components/switch'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { page, userEvent } from 'vite-plus/test/browser'
 
-import { cleanupElement, mountElement, spyEvents, waitForUpdate } from '@/shared/test-utils'
+import { cleanupElement, mountElement, query, spyEvents, waitForUpdate } from '@/shared/test-utils'
 
 afterEach(() => document.body.replaceChildren())
 
@@ -206,7 +206,7 @@ describe('WebUiSwitch 键盘契约（浏览器）', () => {
 
     await userEvent.keyboard('{Tab}')
 
-    const track = el.shadowRoot!.querySelector('.wui-switch-track')!
+    const track = query(el.shadowRoot, '.wui-switch-track')
     expect(document.activeElement).toBe(el)
     expect(getComputedStyle(el).outlineStyle).toBe('none')
     expect(getComputedStyle(track).outlineColor).not.toBe('rgba(0, 0, 0, 0)')
@@ -219,7 +219,7 @@ describe('WebUiSwitch 键盘契约（浏览器）', () => {
     el.textContent = 'Disabled option'
     await waitForUpdate(el)
 
-    const label = el.shadowRoot!.querySelector('.wui-switch-label')!
+    const label = query(el.shadowRoot, '.wui-switch-label')
     // 判据是「变淡」这个方向，具体档位归视觉基线。
     expect(Number.parseFloat(getComputedStyle(label).opacity)).toBeLessThan(1)
 

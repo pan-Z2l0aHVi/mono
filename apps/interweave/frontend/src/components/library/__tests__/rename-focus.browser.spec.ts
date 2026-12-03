@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 import { createApp, h, nextTick, ref, type Ref } from 'vue'
 
+import { query } from '@/__tests__/test-utils'
 import type { ResourceView } from '@/stores/library'
 
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
@@ -144,7 +145,7 @@ describe('ResourceList 右键重命名的焦点落点（真实输入）', () => 
     }, '焦点落到 editable-text 的编辑层上')
 
     const editor = host.querySelector<WebUiEditableText>('web-ui-editable-text')!
-    const textarea = editor.shadowRoot!.querySelector('textarea') as HTMLTextAreaElement
+    const textarea = query<HTMLTextAreaElement>(editor.shadowRoot, 'textarea')
     expect(document.activeElement, '焦点在名称编辑器宿主上').toBe(editor)
     expect(document.activeElement, '焦点不在资源列表项上').not.toBe(row)
     // 全选是「可直接输入覆盖」的那一半：只落焦点不选中，用户仍得自己全选。

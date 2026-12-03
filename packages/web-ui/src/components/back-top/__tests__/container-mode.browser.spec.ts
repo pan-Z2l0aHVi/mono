@@ -4,8 +4,6 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import type { WebUiButton } from '@/components/button'
 
-import type { WebUiBackTop } from '..'
-
 afterEach(() => document.body.replaceChildren())
 
 describe('WebUiBackTop 容器定位（浏览器）', () => {
@@ -24,7 +22,7 @@ describe('WebUiBackTop 容器定位（浏览器）', () => {
 
     const content = document.createElement('div')
     content.style.height = '700px'
-    const backTop = document.createElement('web-ui-back-top') as WebUiBackTop
+    const backTop = document.createElement('web-ui-back-top')
     backTop.threshold = 1
     backTop.scrollTarget = target
     target.append(content, backTop)

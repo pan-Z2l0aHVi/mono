@@ -1,9 +1,9 @@
 import '..'
 import '@/components/theme'
 
+import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import type { WebUiTheme } from '@/components/theme'
 import { mountElement, queryA11y, waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiBackTop } from '..'
@@ -22,7 +22,7 @@ const triggerButton = (el: WebUiBackTop): HTMLElement => {
 }
 
 async function mountInTheme(motion: 'reduced' | 'system') {
-  const theme = document.createElement('web-ui-theme') as WebUiTheme
+  const theme = document.createElement('web-ui-theme')
   theme.appearance = 'light'
   theme.motion = motion
 
@@ -62,7 +62,7 @@ beforeEach(() => {
 afterEach(() => {
   document.body.replaceChildren()
   vi.restoreAllMocks()
-  delete (window as unknown as Record<string, unknown>).scrollY
+  delete fromAny<Record<string, unknown>, unknown>(window).scrollY
 })
 
 describe('WebUiBackTop 组件', () => {
@@ -70,10 +70,10 @@ describe('WebUiBackTop 组件', () => {
     it.each([
       ['负值收敛到 0', -1, 0],
       ['超上限收敛到 10000', 99999, 10000],
-      ['非数值回退到默认 200', 'invalid' as unknown as number, 200]
+      ['非数值回退到默认 200', fromAny<number, unknown>('invalid'), 200]
     ])('%s', async (_label, input, expected) => {
       const el = createBackTop()
-      ;(el as unknown as Record<string, unknown>).threshold = input
+      fromAny<Record<string, unknown>, unknown>(el).threshold = input
       await waitForUpdate(el)
 
       expect(el.threshold).toBe(expected)

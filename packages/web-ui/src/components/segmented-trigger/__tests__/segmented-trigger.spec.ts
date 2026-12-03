@@ -7,7 +7,7 @@ import { cleanupElement, contractEvent, queryA11y, waitForUpdate } from '@/share
 import type { WebUiSegmentedTrigger } from '..'
 
 const createTrigger = (): WebUiSegmentedTrigger => {
-  const el = document.createElement('web-ui-segmented-trigger') as WebUiSegmentedTrigger
+  const el = document.createElement('web-ui-segmented-trigger')
   document.body.appendChild(el)
   return el
 }

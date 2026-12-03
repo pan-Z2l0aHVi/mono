@@ -3,7 +3,7 @@ import '..'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 
-import { pollUntil, waitForFrame, waitForSettledLayout } from '@/shared/test-utils'
+import { getDialog, pollUntil, query, waitForFrame, waitForSettledLayout } from '@/shared/test-utils'
 import { expectInsideViewport } from '@/shared/test-utils/viewport'
 
 import type { DrawerPlacement, WebUiDrawer } from '..'
@@ -26,12 +26,8 @@ const PLACEMENTS: DrawerPlacement[] = ['right', 'left', 'top', 'bottom']
 /** 上下 placement 才有端头 drag edge；左右 placement 的胶囊本就落在 drag zone 内。 */
 const EDGE_PLACEMENTS: DrawerPlacement[] = ['top', 'bottom']
 
-function getDialog(el: WebUiDrawer): HTMLDialogElement {
-  return el.shadowRoot?.querySelector('dialog') as HTMLDialogElement
-}
-
 function getDragBar(el: WebUiDrawer): HTMLElement {
-  return el.shadowRoot?.querySelector('.wui-drawer-drag-bar') as HTMLElement
+  return query<HTMLElement>(el.shadowRoot, '.wui-drawer-drag-bar')
 }
 
 function getDragEdge(el: WebUiDrawer): HTMLElement | null {
@@ -39,7 +35,7 @@ function getDragEdge(el: WebUiDrawer): HTMLElement | null {
 }
 
 function getDragZone(el: WebUiDrawer): HTMLElement {
-  return el.shadowRoot?.querySelector('.wui-drawer-drag-zone') as HTMLElement
+  return query<HTMLElement>(el.shadowRoot, '.wui-drawer-drag-zone')
 }
 
 /**
@@ -93,7 +89,7 @@ async function mountDrawer(options: {
   /** 胶囊厚度：厚 drag bar 是可访问性场景下的自然选择，也是 README 记录的 token。 */
   thickness?: number
 }): Promise<WebUiDrawer> {
-  const el = document.createElement('web-ui-drawer') as WebUiDrawer
+  const el = document.createElement('web-ui-drawer')
   el.placement = options.placement
   el.draggable = true
   el.closable = true
@@ -277,9 +273,9 @@ describe('WebUiDrawer drag bar 命中（浏览器）', () => {
 describe('WebUiDrawer drag bar 不劫持控件（浏览器）', () => {
   /** 内置关闭 button 画在 shadow 里，消费侧 button 在 light DOM —— 两边的查询方式不同。 */
   function queryControl(el: WebUiDrawer, selector: string): HTMLElement {
-    return (
-      selector === '.wui-drawer-close' ? el.shadowRoot!.querySelector(selector) : el.querySelector(selector)
-    ) as HTMLElement
+    return selector === '.wui-drawer-close'
+      ? query<HTMLElement>(el.shadowRoot, selector)
+      : query<HTMLElement>(el, selector)
   }
 
   it('常规厚度下 header 里的每个控件仍能被真实点击', async () => {
@@ -326,7 +322,7 @@ describe('WebUiDrawer drag bar 不劫持控件（浏览器）', () => {
    */
   it('drag bar 跨度内的控件让不开，缩短 drag bar 是唯一可测的杠杆', async () => {
     const el = await mountDrawer({ placement: 'bottom', header: true, thickness: 40 })
-    const title = el.querySelector('[slot="header"] h2') as HTMLElement
+    const title = el.querySelector<HTMLElement>('[slot="header"] h2')!
 
     // 正控制：跨度内的标题默认确实被 drag edge 压住（这条若失效，说明本用例失去前提）。
     const titleRect = title.getBoundingClientRect()
@@ -347,7 +343,7 @@ describe('WebUiDrawer drag bar 不劫持控件（浏览器）', () => {
 
   it('footer 侧的控件不被 drag bar 劫持（对称）', async () => {
     const el = await mountDrawer({ placement: 'top', footer: true, thickness: 16 })
-    const button = el.querySelector('div[slot="footer"] button') as HTMLElement
+    const button = el.querySelector<HTMLElement>('div[slot="footer"] button')!
     let clicked = false
     button.addEventListener('click', () => (clicked = true))
 
@@ -370,7 +366,7 @@ describe('WebUiDrawer drag bar 不劫持控件（浏览器）', () => {
    */
   it('footer 区域压在 drag bar 带上的那个点命中的是拖拽面，不是胶囊', async () => {
     const el = await mountDrawer({ placement: 'top', footer: true })
-    const footer = el.shadowRoot!.querySelector('.wui-drawer-footer') as HTMLElement
+    const footer = query<HTMLElement>(el.shadowRoot, '.wui-drawer-footer')
     const barRect = getDragBar(el).getBoundingClientRect()
     const footerRect = footer.getBoundingClientRect()
 
@@ -463,11 +459,11 @@ describe('WebUiDrawer drag bar 配色状态（浏览器）', () => {
    * 正控制在前：还是独立的下层时提示面确实在，否定断言才有意义。
    */
   it('嵌套下层时 drag bar 与端头 drag edge 一起退场，不再吃事件', async () => {
-    const parent = document.createElement('web-ui-drawer') as WebUiDrawer
+    const parent = document.createElement('web-ui-drawer')
     parent.placement = 'bottom'
     parent.draggable = true
     parent.heading = 'parent'
-    const child = document.createElement('web-ui-drawer') as WebUiDrawer
+    const child = document.createElement('web-ui-drawer')
     child.placement = 'bottom'
     child.draggable = true
     child.heading = 'child'

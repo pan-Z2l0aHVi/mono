@@ -1,6 +1,7 @@
 import '@/assets/global.css'
 import '@greypan/web-ui'
 
+import type { WebUiButton } from '@greypan/web-ui'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 import { createApp, h, nextTick, type VNode } from 'vue'
@@ -45,7 +46,7 @@ async function mount(options: MountOptions = {}) {
   app.mount(host)
   await nextTick()
 
-  const button = host.querySelector<HTMLElement>('web-ui-button')!
+  const button = host.querySelector<WebUiButton>('web-ui-button')!
   const label = host.querySelector<HTMLElement>('.converge-label')!
   const prefix = host.querySelector<HTMLElement>('.converge-prefix')
   const suffix = host.querySelector<HTMLElement>('.converge-suffix')

@@ -19,9 +19,8 @@ import { userEvent } from 'vite-plus/test/browser'
 
 import type { WebUiDrawer } from '@/components/drawer'
 import { imagePreview } from '@/components/image-preview'
-import type { WebUiPopover } from '@/components/popover'
 import type { WebUiSelect } from '@/components/select'
-import { pollUntil, waitForFrame } from '@/shared/test-utils'
+import { getDialog, pollUntil, query, waitForFrame } from '@/shared/test-utils'
 
 afterEach(() => document.body.replaceChildren())
 
@@ -31,8 +30,7 @@ const OPTIONS_HTML = `
 `
 
 async function waitForDrawerOpen(el: WebUiDrawer) {
-  const dialog = el.shadowRoot?.querySelector('dialog') as HTMLDialogElement | null
-  if (!dialog) throw new Error('Expected the drawer to contain a dialog')
+  const dialog = getDialog(el)
   await pollUntil(() => dialog.open, 'Expected the drawer dialog to open')
   await el.updateComplete
   await Promise.allSettled(document.getAnimations().map(animation => animation.finished))
@@ -61,9 +59,9 @@ function previewHost(): HTMLElement | null {
 }
 
 function createDrawerWithSelect(portal: boolean) {
-  const drawer = document.createElement('web-ui-drawer') as WebUiDrawer
+  const drawer = document.createElement('web-ui-drawer')
   drawer.heading = 'escape ownership'
-  const select = document.createElement('web-ui-select') as WebUiSelect
+  const select = document.createElement('web-ui-select')
   if (portal) select.setAttribute('portal', '')
   select.innerHTML = OPTIONS_HTML
   drawer.append(select)
@@ -72,7 +70,7 @@ function createDrawerWithSelect(portal: boolean) {
 }
 
 async function openSelectInsideDrawer(select: WebUiSelect) {
-  const trigger = select.shadowRoot!.querySelector<HTMLElement>('[role="combobox"]')!
+  const trigger = query<HTMLElement>(select.shadowRoot, '[role="combobox"]')
   trigger.click()
   await waitForFrame()
   await select.updateComplete
@@ -154,8 +152,8 @@ describe('overlay Escape 归属仲裁（浏览器）', () => {
    * 「互不嵌套的并列 overlay 按打开顺序关闭最上层」，此前没有任何用例压住它。
    */
   it('互不嵌套的两个 popover 先后打开时，一次 Escape 只关闭后开的那个', async () => {
-    const first = document.createElement('web-ui-popover') as WebUiPopover
-    const second = document.createElement('web-ui-popover') as WebUiPopover
+    const first = document.createElement('web-ui-popover')
+    const second = document.createElement('web-ui-popover')
     first.textContent = 'first'
     second.textContent = 'second'
     document.body.append(first, second)
@@ -184,8 +182,8 @@ describe('overlay Escape 归属仲裁（浏览器）', () => {
   })
 
   it('后开的并列 popover 关闭后，再按一次 Escape 才关闭先开的那个', async () => {
-    const first = document.createElement('web-ui-popover') as WebUiPopover
-    const second = document.createElement('web-ui-popover') as WebUiPopover
+    const first = document.createElement('web-ui-popover')
+    const second = document.createElement('web-ui-popover')
     first.textContent = 'first'
     second.textContent = 'second'
     document.body.append(first, second)
@@ -212,7 +210,7 @@ describe('overlay Escape 归属仲裁（浏览器）', () => {
    * 那层、把最上层的预览留在屏幕上 —— 正是本 spec 守的「内外层错配」。
    */
   it('image-preview 打开在 drawer 之上时，一次 Escape 只关闭预览', async () => {
-    const drawer = document.createElement('web-ui-drawer') as WebUiDrawer
+    const drawer = document.createElement('web-ui-drawer')
     drawer.heading = 'escape ownership'
     document.body.append(drawer)
     await drawer.updateComplete

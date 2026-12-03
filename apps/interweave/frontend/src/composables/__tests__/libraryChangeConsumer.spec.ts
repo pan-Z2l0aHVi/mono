@@ -1,3 +1,4 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vite-plus/test'
 
 import type { ResourceDTO } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
@@ -18,7 +19,7 @@ describe('createLibraryChangeConsumer', () => {
   })
 
   it('unions resources + tags events into a single refresh with onTagsChanged', async () => {
-    const fetchAll = vi.fn<() => Promise<ResourceDTO[]>>().mockResolvedValue([{ id: 'r1' } as ResourceDTO])
+    const fetchAll = vi.fn<() => Promise<ResourceDTO[]>>().mockResolvedValue([fromPartial<ResourceDTO>({ id: 'r1' })])
     const applyAll = vi.fn<(items: ResourceDTO[]) => void>()
     const onTagsChanged = vi.fn<() => void>()
     const consumer = createLibraryChangeConsumer({ fetchAll, applyAll, onTagsChanged, debounceMs: 50 })
@@ -45,7 +46,7 @@ describe('createLibraryChangeConsumer', () => {
               resolveFirst = resolve
             })
         )
-        .mockResolvedValueOnce([{ id: 'r2' } as ResourceDTO])
+        .mockResolvedValueOnce([fromPartial<ResourceDTO>({ id: 'r2' })])
       const applyAll = vi.fn<(items: ResourceDTO[]) => void>()
       const consumer = createLibraryChangeConsumer({ fetchAll, applyAll, debounceMs: 50 })
 
@@ -60,7 +61,7 @@ describe('createLibraryChangeConsumer', () => {
 
       // 新事件在首次拉取在途时到达，完成后不应绕过防抖窗口立刻拉取。
       consumer.enqueue({ scope: 'resources', resource_ids: ['r3'], origin: 'mcp' })
-      resolveFirst([{ id: 'r1' } as ResourceDTO])
+      resolveFirst([fromPartial<ResourceDTO>({ id: 'r1' })])
       await Promise.resolve()
       await Promise.resolve()
       expect(fetchAll).toHaveBeenCalledTimes(1)

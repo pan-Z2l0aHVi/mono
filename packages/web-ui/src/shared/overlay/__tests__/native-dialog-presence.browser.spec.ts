@@ -2,6 +2,8 @@ import '../../../components/drawer'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
+import { getDialog } from '@/shared/test-utils'
+
 import type { WebUiDrawer } from '../../../components/drawer'
 
 // CI runner 核数少，过渡动画的排队更久；本地实测 0.6s，保留 Vitest 默认 5s。
@@ -9,13 +11,9 @@ const CI_TIMEOUT = import.meta.env.CI ? 30_000 : undefined
 const CI_WAIT = import.meta.env.CI ? 10_000 : undefined
 
 function createDrawer(): WebUiDrawer {
-  const drawer = document.createElement('web-ui-drawer') as WebUiDrawer
+  const drawer = document.createElement('web-ui-drawer')
   document.body.append(drawer)
   return drawer
-}
-
-function getDialog(drawer: WebUiDrawer): HTMLDialogElement {
-  return drawer.shadowRoot?.querySelector('dialog') as HTMLDialogElement
 }
 
 function waitFor(condition: () => boolean, message: string, timeout = 5000): Promise<void> {

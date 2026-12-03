@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { page, userEvent } from 'vite-plus/test/browser'
 
-import { afterRenderStep, pollUntil } from '@/shared/test-utils'
+import { afterRenderStep, pollUntil, queryA11y } from '@/shared/test-utils'
 
 import { WebUiSpinner } from '..'
 
@@ -24,7 +24,7 @@ describe('WebUiSpinner 命令式 overlay（浏览器）', () => {
     const spinner = WebUiSpinner.show()
     await spinner.updateComplete
 
-    const dialog = spinner.shadowRoot?.querySelector('dialog')
+    const dialog = queryA11y<HTMLDialogElement>(spinner, 'dialog')
     await pollUntil(() => dialog?.open === true, 'spinner dialog 没有打开')
     expect(dialog?.matches(':modal')).toBe(false)
     expect(document.activeElement).toBe(trigger)
@@ -39,7 +39,7 @@ describe('WebUiSpinner 命令式 overlay（浏览器）', () => {
     const spinner = WebUiSpinner.show()
     await spinner.updateComplete
 
-    const dialog = spinner.shadowRoot?.querySelector('dialog')
+    const dialog = queryA11y<HTMLDialogElement>(spinner, 'dialog')
     const status = dialog?.querySelector('[role="status"]')
     expect(dialog?.getAttribute('aria-label')).toBe('Loading')
     expect(status?.getAttribute('aria-label')).toBe('Loading')
@@ -90,7 +90,7 @@ describe('WebUiSpinner 命令式 overlay（浏览器）', () => {
     const spinner = WebUiSpinner.show()
     await spinner.updateComplete
 
-    const spinnerDialog = spinner.shadowRoot?.querySelector('dialog')
+    const spinnerDialog = queryA11y<HTMLDialogElement>(spinner, 'dialog')
     await pollUntil(() => spinnerDialog?.open === true, 'spinner dialog 没有进入 top layer')
     expect(spinnerDialog?.matches(':modal')).toBe(false)
     expect(spinnerDialog?.getAttribute('aria-label')).toBe('Loading')

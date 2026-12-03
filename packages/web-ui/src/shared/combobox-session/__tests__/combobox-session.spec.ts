@@ -1,10 +1,10 @@
 import '@/components/option'
 import '@/components/select'
 
+import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import type { WebUiOption } from '@/components/option'
-import type { WebUiSelect } from '@/components/select'
 import { defineComboboxSession } from '@/shared/combobox-session'
 import type { OverlayDelayHost } from '@/shared/overlay/trigger-delay-props'
 import { waitForUpdate } from '@/shared/test-utils'
@@ -34,7 +34,7 @@ interface HarnessOptions {
 }
 
 function createSessionHarness(opts: HarnessOptions = {}) {
-  const host = document.createElement('div') as unknown as HTMLElement & OverlayDelayHost
+  const host = fromAny<HTMLElement & OverlayDelayHost, unknown>(document.createElement('div'))
   host.showDelay = 0
   host.hideDelay = 0
 
@@ -272,7 +272,7 @@ describe('shared/combobox-session', () => {
       expect(h.session.getIsOpen()).toBe(true)
 
       // 注入内容后标记 openedWithContent = true
-      const opt = document.createElement('web-ui-option') as WebUiOption
+      const opt = document.createElement('web-ui-option')
       opt.value = 'a'
       opt.label = 'A'
       h.host.append(opt)
@@ -390,10 +390,10 @@ describe('shared/combobox-session', () => {
   // 迁自原 option-portal.spec.ts：通过宿主 select 驱动 option id 分配与时序稳定性
   describe('option id 分配与稳定性', () => {
     it('同一宿主内 option id 唯一；跨实例 id 也不冲突', async () => {
-      const elA = document.createElement('web-ui-select') as WebUiSelect
+      const elA = document.createElement('web-ui-select')
       elA.innerHTML = OPTIONS_HTML_THREE
       document.body.append(elA)
-      const elB = document.createElement('web-ui-select') as WebUiSelect
+      const elB = document.createElement('web-ui-select')
       elB.innerHTML = OPTIONS_HTML_THREE
       document.body.append(elB)
       await Promise.all([waitForUpdate(elA), waitForUpdate(elB)])
@@ -409,7 +409,7 @@ describe('shared/combobox-session', () => {
     })
 
     it('remove/reorder 后 option id 保持稳定（aria 引用依赖的时序稳定性）', async () => {
-      const el = document.createElement('web-ui-select') as WebUiSelect
+      const el = document.createElement('web-ui-select')
       el.innerHTML = OPTIONS_HTML_THREE
       document.body.append(el)
       await waitForUpdate(el)
@@ -431,7 +431,7 @@ describe('shared/combobox-session', () => {
     })
 
     it('外部已设置的 option id 不被覆盖', async () => {
-      const el = document.createElement('web-ui-select') as WebUiSelect
+      const el = document.createElement('web-ui-select')
       el.innerHTML = '<web-ui-option value="a" label="A" id="custom-id"></web-ui-option>'
       document.body.append(el)
       await waitForUpdate(el)

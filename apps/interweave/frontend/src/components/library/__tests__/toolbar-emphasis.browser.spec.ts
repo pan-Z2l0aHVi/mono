@@ -5,6 +5,7 @@
 import '@/assets/global.css'
 import '@greypan/web-ui'
 
+import type { WebUiButton } from '@greypan/web-ui'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
@@ -66,7 +67,7 @@ async function mountToolbar(props: ToolbarProps) {
   apps.push(app)
   app.mount(host)
   await nextTick()
-  const button = host.querySelector<HTMLElement>('web-ui-button[aria-label="筛选和排序"]')!
+  const button = host.querySelector<WebUiButton>('web-ui-button[aria-label="筛选和排序"]')!
   const icon = button.querySelector('web-ui-icon')!
   await icon.updateComplete
   return { icon, theme }

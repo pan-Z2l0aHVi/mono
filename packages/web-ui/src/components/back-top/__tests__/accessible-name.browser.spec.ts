@@ -5,13 +5,11 @@ import { page } from 'vite-plus/test/browser'
 
 import { pollUntil } from '@/shared/test-utils'
 
-import type { WebUiBackTop } from '..'
-
 afterEach(() => document.body.replaceChildren())
 
 describe('WebUiBackTop accessible name（浏览器）', () => {
   it('默认内容使用默认名称，自定义 slot 内容使用可见名称', async () => {
-    const defaultBackTop = document.createElement('web-ui-back-top') as WebUiBackTop
+    const defaultBackTop = document.createElement('web-ui-back-top')
     document.body.append(defaultBackTop)
     await defaultBackTop.updateComplete
     defaultBackTop.visible = true
@@ -20,7 +18,7 @@ describe('WebUiBackTop accessible name（浏览器）', () => {
     const defaultHost = page.elementLocator(defaultBackTop)
     expect(defaultHost.getByRole('button', { name: 'Back to top' }).length).toBe(1)
 
-    const customBackTop = document.createElement('web-ui-back-top') as WebUiBackTop
+    const customBackTop = document.createElement('web-ui-back-top')
     const customButton = document.createElement('web-ui-button')
     customButton.setAttribute('variant', 'primary')
     customButton.textContent = 'back top'
@@ -36,7 +34,7 @@ describe('WebUiBackTop accessible name（浏览器）', () => {
   })
 
   it('默认内容变为自定义 slot 后移除默认名称', async () => {
-    const el = document.createElement('web-ui-back-top') as WebUiBackTop
+    const el = document.createElement('web-ui-back-top')
     document.body.append(el)
     await el.updateComplete
     el.visible = true
@@ -54,7 +52,7 @@ describe('WebUiBackTop accessible name（浏览器）', () => {
   })
 
   it('同一个空白 text node 更新为可见文本后，accessible name 跟随 slot', async () => {
-    const el = document.createElement('web-ui-back-top') as WebUiBackTop
+    const el = document.createElement('web-ui-back-top')
     const text = document.createTextNode(' ')
     el.append(text)
     document.body.append(el)

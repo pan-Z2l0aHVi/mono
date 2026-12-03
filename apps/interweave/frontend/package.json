@@ -38,6 +38,7 @@
     "@greypan/unplugin-web-components": "workspace:*",
     "@greypan/wuchale-vue": "workspace:*",
     "@tailwindcss/vite": "catalog:",
+    "@total-typescript/shoehorn": "catalog:",
     "@vitejs/plugin-legacy": "catalog:",
     "@vitejs/plugin-vue": "catalog:",
     "tailwindcss": "catalog:",

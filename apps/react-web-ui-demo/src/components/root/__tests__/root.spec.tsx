@@ -1,4 +1,3 @@
-import type { WebUiLayout } from '@greypan/web-ui'
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from '@tanstack/react-router'
 import { cleanup, render, waitFor } from '@testing-library/react'
 import { act } from 'react'
@@ -22,9 +21,7 @@ vi.mock('@/i18n/locale', async importOriginal => {
 })
 
 function layoutRoot() {
-  const element = document.querySelector('web-ui-layout') as
-    | (HTMLElement & WebUiLayout & { updateComplete: Promise<unknown> })
-    | null
+  const element = document.querySelector('web-ui-layout')
   if (!element) throw new Error('web-ui-layout not found')
   return element
 }

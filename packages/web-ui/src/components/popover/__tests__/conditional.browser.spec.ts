@@ -28,7 +28,7 @@ function mountPopover(initialShow = true): {
     `
   })
   app.mount(mountPoint)
-  const popover = mountPoint.querySelector('web-ui-popover') as WebUiPopover
+  const popover = mountPoint.querySelector<WebUiPopover>('web-ui-popover')!
   return { mountPoint, popover, show, app }
 }
 
@@ -133,7 +133,7 @@ describe('WebUiPopover portal 条件渲染边界（浏览器）', () => {
     })
     app.mount(mountPoint)
 
-    const popover = mountPoint.querySelector('web-ui-popover') as WebUiPopover
+    const popover = mountPoint.querySelector<WebUiPopover>('web-ui-popover')!
     await popover.updateComplete
 
     open.value = true
@@ -186,7 +186,7 @@ describe('WebUiPopover portal 条件渲染边界（浏览器）', () => {
     })
     app.mount(mountPoint)
 
-    const popover = mountPoint.querySelector('web-ui-popover') as WebUiPopover
+    const popover = mountPoint.querySelector<WebUiPopover>('web-ui-popover')!
     await popover.updateComplete
 
     popover.open = true

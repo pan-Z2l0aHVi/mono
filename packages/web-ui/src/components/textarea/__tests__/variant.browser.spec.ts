@@ -3,9 +3,7 @@ import '@/components/theme'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { cleanupElement, waitForUpdate } from '@/shared/test-utils'
-
-import type { WebUiTextarea } from '..'
+import { cleanupElement, query, waitForUpdate } from '@/shared/test-utils'
 
 afterEach(() => document.body.replaceChildren())
 
@@ -13,13 +11,13 @@ describe('WebUiTextarea variant（浏览器）', () => {
   it('glass 保留毛玻璃底色，secondary 浅灰填充，ghost 全透明', async () => {
     const theme = document.createElement('web-ui-theme')
     theme.setAttribute('appearance', 'light')
-    const el = document.createElement('web-ui-textarea') as WebUiTextarea
+    const el = document.createElement('web-ui-textarea')
     theme.append(el)
     document.body.append(theme)
 
     try {
       await waitForUpdate(el)
-      const inner = el.shadowRoot!.querySelector<HTMLElement>('.wui-textarea-inner')!
+      const inner = query<HTMLElement>(el.shadowRoot, '.wui-textarea-inner')
       expect(inner.classList.contains('wui-glass')).toBe(true)
       expect(getComputedStyle(inner).backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
 

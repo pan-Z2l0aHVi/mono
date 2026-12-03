@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import type { WebUiButton } from '@greypan/web-ui'
+import type { WebUiButton, WebUiDialog } from '@greypan/web-ui'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref } from 'vue'
 
@@ -118,7 +118,7 @@ describe('FileMovedConfirmDialog', () => {
     app.mount(host)
     try {
       await nextTick()
-      const dialog = host.querySelector('web-ui-dialog') as HTMLElement
+      const dialog = host.querySelector<WebUiDialog>('web-ui-dialog')!
       dialog.dispatchEvent(new CustomEvent('open-change', { detail: { open: false } }))
       await nextTick()
       expect(onCancel).toHaveBeenCalledOnce()

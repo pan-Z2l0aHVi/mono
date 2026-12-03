@@ -8,8 +8,9 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { page, userEvent } from 'vite-plus/test/browser'
 
 import type { WebUiButton } from '@/components/button'
+import type { WebUiDropdownItem } from '@/components/dropdown-item'
 import type { WebUiPopover } from '@/components/popover'
-import { getMenuPanels, getPortalPanels, pollUntil, queryA11y, waitForFrame } from '@/shared/test-utils'
+import { getMenuPanels, getPortalPanels, pollUntil, query, queryA11y, waitForFrame } from '@/shared/test-utils'
 import { setViewport } from '@/shared/test-utils/viewport'
 
 import type { WebUiDropdown } from '..'
@@ -24,8 +25,8 @@ const TWO_ITEMS =
   '<button slot="trigger">Menu</button><web-ui-dropdown-item>One</web-ui-dropdown-item><web-ui-dropdown-item>Two</web-ui-dropdown-item>'
 
 /** 打开后的根 panel menu item（panel 在 overlay 容器上，不在宿主 shadow 内）。 */
-function openRootItems(): HTMLElement[] {
-  return [...(getMenuPanels()[0]?.querySelectorAll<HTMLElement>('web-ui-dropdown-item') ?? [])]
+function openRootItems(): WebUiDropdownItem[] {
+  return [...(getMenuPanels()[0]?.querySelectorAll<WebUiDropdownItem>('web-ui-dropdown-item') ?? [])]
 }
 
 // drawer/dialog 的入场由多帧 rAF + presence 驱动，时钟时长不可依赖；
@@ -70,8 +71,7 @@ async function waitForMenuPanels(count: number): Promise<HTMLElement[]> {
 }
 
 /** 焦点落点：panel 挂在 overlay root 的 shadow 里，文档级 activeElement 会重定位到那个 root。 */
-const focusedControl = (host: HTMLElement): HTMLElement | null =>
-  queryA11y(host, '[role="menuitem"]') as HTMLElement | null
+const focusedControl = (host: HTMLElement): HTMLElement | null => queryA11y<HTMLElement>(host, '[role="menuitem"]')
 
 /** 一项当前的底色读数：高亮的有无用「与未被聚焦那一项是否同底」判，不写死色值。 */
 const bgOf = (host: HTMLElement): string => getComputedStyle(focusedControl(host)!).backgroundColor
@@ -101,21 +101,21 @@ const clickEvent = (detail: number): MouseEvent => new MouseEvent('click', { bub
 
 /** 打开后的根 panel 条目；panel 尚未挂载时抛错，而不是静默返回空数组让断言失去意义。 */
 function requireRootItem(): HTMLElement {
-  const item = getMenuPanels()[0]?.querySelector<HTMLElement>('web-ui-dropdown-item')
+  const item = getMenuPanels()[0]?.querySelector<WebUiDropdownItem>('web-ui-dropdown-item')
   if (!item) throw new Error('根 menu panel 未挂载或没有 menu item')
   return item
 }
 
 /** 指定 panel 内的条目；panel 或条目缺失时抛错，标出是哪一层没到位。 */
 function requireItemIn(panel: HTMLElement | undefined, label: string): HTMLElement {
-  const item = panel?.querySelector<HTMLElement>('web-ui-dropdown-item')
+  const item = panel?.querySelector<WebUiDropdownItem>('web-ui-dropdown-item')
   if (!item) throw new Error(`${label}panel 未挂载或没有 menu item`)
   return item
 }
 
 /** 指定 menu item 文本；精确匹配，避免把 submenu 的后代误当成同级项。 */
 function requireItemByText(panel: HTMLElement | undefined, text: string): HTMLElement {
-  const item = [...(panel?.querySelectorAll<HTMLElement>('web-ui-dropdown-item') ?? [])].find(
+  const item = [...(panel?.querySelectorAll<WebUiDropdownItem>('web-ui-dropdown-item') ?? [])].find(
     candidate => candidate.textContent?.trim() === text
   )
   if (!item) throw new Error(`找不到文本为「${text}」的 menu item`)
@@ -132,8 +132,8 @@ describe('WebUiDropdown 组件（浏览器）', () => {
     menu.querySelector<HTMLElement>('[slot="trigger"]')!.click()
     await waitFor(() => openRootItems().length === 1, '菜单项没有迁入 portal')
     const item = openRootItems()[0]!
-    await (item as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete
-    expect(item.shadowRoot!.querySelector<HTMLElement>('.item-inner')!.offsetHeight).toBe(44)
+    await item.updateComplete
+    expect(query<HTMLElement>(item.shadowRoot, '.item-inner').offsetHeight).toBe(44)
   })
 
   it('直接设置 open 时根 menu 就位且带 menu 语义', async () => {
@@ -794,14 +794,14 @@ describe('WebUiDropdown 组件（浏览器）', () => {
     expect(panels).toHaveLength(2)
     const submenuPanel = panels[1]!
     submenuPanel.style.transition = 'opacity 5s'
-    const submenuControl = focusedControl(submenuPanel.querySelector<HTMLElement>('web-ui-dropdown-item')!)!
+    const submenuControl = focusedControl(submenuPanel.querySelector<WebUiDropdownItem>('web-ui-dropdown-item')!)!
     submenuControl.focus()
 
     await waitForFrame()
     await waitForFrame()
     await userEvent.hover(otherItem!)
     await waitFor(() => submenuPanel.dataset.wuiPresence === 'closing', 'hover 收起后 submenu 应进入退场状态')
-    const submenuItem = submenuPanel.querySelector<HTMLElement>('web-ui-dropdown-item')!
+    const submenuItem = submenuPanel.querySelector<WebUiDropdownItem>('web-ui-dropdown-item')!
     expect(submenuItem.isConnected).toBe(true)
     expect(submenuItem.shadowRoot?.activeElement).toBe(submenuControl)
 
@@ -1077,7 +1077,7 @@ describe('WebUiDropdown 组件（浏览器）', () => {
       expect(await waitForMenuPanels(1)).toHaveLength(1)
 
       await waitForFrame()
-      getMenuPanels()[0]?.querySelector<HTMLElement>('web-ui-dropdown-item')?.click()
+      getMenuPanels()[0]?.querySelector<WebUiDropdownItem>('web-ui-dropdown-item')?.click()
 
       const opened = await waitForMenuPanels(2)
       expect(opened).toHaveLength(2)
@@ -1185,7 +1185,7 @@ describe('WebUiDropdown 组件（浏览器）', () => {
     await waitForFrame()
     await waitForFrame()
 
-    getMenuPanels()[0]?.querySelector<HTMLElement>('web-ui-dropdown-item')?.click()
+    getMenuPanels()[0]?.querySelector<WebUiDropdownItem>('web-ui-dropdown-item')?.click()
     await menu.updateComplete
     // 同帧卸载：submenu 那一帧同样被 `suspend()` 取消，拆卸是同步的，数量在 t0 就已是 0。
     menu.remove()
@@ -1508,7 +1508,7 @@ describe('WebUiDropdown 在已打开原生 dialog 内（top layer）', () => {
     await drawer.updateComplete
     await menu.updateComplete
 
-    const drawerDialog = drawer.shadowRoot?.querySelector('dialog')
+    const drawerDialog = queryA11y<HTMLDialogElement>(drawer, 'dialog')
     if (!drawerDialog) throw new Error('Expected the drawer to contain a dialog')
 
     drawer.open = true

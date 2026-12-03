@@ -1,3 +1,4 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vite-plus/test'
 
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
@@ -18,7 +19,7 @@ function deferred<T>() {
 
 function createLease(prepareFilePreview: PreparePreview, releaseFilePreview: ReleasePreview = async () => {}) {
   const listeners = new Set<RevokeListener>()
-  const runtime = {
+  const runtime = fromPartial<LibraryRuntime>({
     isAvailable: true,
     resources: { prepareFilePreview, releaseFilePreview },
     events: {
@@ -27,7 +28,7 @@ function createLease(prepareFilePreview: PreparePreview, releaseFilePreview: Rel
         return () => listeners.delete(listener)
       }
     }
-  } as unknown as LibraryRuntime
+  })
   return {
     lease: createPreviewLease(runtime),
     emitRevoked: (tokens: string[]) => listeners.forEach(listener => listener(tokens))
@@ -193,7 +194,7 @@ describe('preview lease', () => {
       return gate.promise
     })
     const listeners = new Set<RevokeListener>()
-    const runtime = {
+    const runtime = fromPartial<LibraryRuntime>({
       isAvailable: true,
       resources: { prepareFilePreview, releaseFilePreview: async () => {} },
       events: {
@@ -202,7 +203,7 @@ describe('preview lease', () => {
           return () => listeners.delete(listener)
         }
       }
-    } as unknown as LibraryRuntime
+    })
     const lease = createPreviewLease(runtime, { maxConcurrency: 2 })
 
     const p1 = lease.prepare('k1', '/tmp/1.png', () => true)

@@ -31,19 +31,19 @@ export const fixtures: Fixture[] = [
   {
     tag: 'web-ui-input',
     innerSelector: '.wui-input-inner',
-    create: (): WebUiInput => document.createElement('web-ui-input') as WebUiInput
+    create: (): WebUiInput => document.createElement('web-ui-input')
   },
   {
     tag: 'web-ui-textarea',
     innerSelector: '.wui-textarea-inner',
-    create: (): WebUiTextarea => document.createElement('web-ui-textarea') as WebUiTextarea
+    create: (): WebUiTextarea => document.createElement('web-ui-textarea')
   },
   {
     tag: 'web-ui-autocomplete',
     // 默认 trigger 是 shadow 内的 web-ui-input，focus ring 落在它自己的 .wui-input-inner 上
     innerSelector: '.wui-input-inner',
     create: () => {
-      const el = document.createElement('web-ui-autocomplete') as WebUiAutocomplete
+      const el = document.createElement('web-ui-autocomplete')
       el.innerHTML = '<web-ui-option value="apple" label="Apple"></web-ui-option>'
       return el
     }
@@ -51,7 +51,7 @@ export const fixtures: Fixture[] = [
   {
     tag: 'web-ui-input-number',
     innerSelector: '.wui-input-inner',
-    create: (): WebUiInputNumber => document.createElement('web-ui-input-number') as WebUiInputNumber
+    create: (): WebUiInputNumber => document.createElement('web-ui-input-number')
   }
 ]
 

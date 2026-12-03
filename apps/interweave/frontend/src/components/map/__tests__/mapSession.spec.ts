@@ -1,3 +1,4 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { nextTick, ref } from 'vue'
 
@@ -6,9 +7,12 @@ import type { GlobalMapDTO, LibraryChangedEventDTO, LibraryRuntime, LocalMapDTO 
 import { MAP_DRAWER_PAGE_SIZE, useMapSession } from '../mapSession'
 
 type MapResourceDTO = LocalMapDTO['resources'][number]
+type TagColor = GlobalMapDTO['tag_nodes'][number]['color']
+type SourceType = MapResourceDTO['sources'][number]['type']
+type ResourceKind = MapResourceDTO['kind']
 
 function makeResource(id: string, title = `资源 ${id}`): MapResourceDTO {
-  return {
+  return fromPartial<MapResourceDTO>({
     id,
     title,
     note: '',
@@ -17,26 +21,26 @@ function makeResource(id: string, title = `资源 ${id}`): MapResourceDTO {
     sources: [
       {
         id: `src-${id}`,
-        type: 'url',
+        type: 'url' as SourceType,
         location: `https://example.com/${id}`,
         available: true,
         is_preferred: true,
         order_index: 0
       }
     ],
-    tags: [{ id: 'tag-a', name: 'Alpha', color: 'blue' }],
-    kind: 'web',
+    tags: [{ id: 'tag-a', name: 'Alpha', color: 'blue' as TagColor }],
+    kind: 'web' as ResourceKind,
     manual: true
-  } as unknown as MapResourceDTO
+  })
 }
 
 function makeGlobalMap(overrides?: Partial<GlobalMapDTO>): GlobalMapDTO {
-  return {
+  return fromPartial<GlobalMapDTO>({
     tag_nodes: [
       {
         tag_id: 'tag-a',
         name: 'Alpha',
-        color: 'blue',
+        color: 'blue' as TagColor,
         resource_count: 2,
         x: 0,
         y: 0,
@@ -48,7 +52,7 @@ function makeGlobalMap(overrides?: Partial<GlobalMapDTO>): GlobalMapDTO {
       {
         tag_id: 'tag-b',
         name: 'Beta',
-        color: 'pink',
+        color: 'pink' as TagColor,
         resource_count: 1,
         x: 120,
         y: 0,
@@ -64,7 +68,7 @@ function makeGlobalMap(overrides?: Partial<GlobalMapDTO>): GlobalMapDTO {
     bounds: { min_x: 0, max_x: 120, min_y: 0, max_y: 120 },
     topology_hash: 'topology-1',
     ...overrides
-  } as GlobalMapDTO
+  })
 }
 
 function createFakeRuntime(overrides?: { isAvailable?: boolean; map?: Partial<NonNullable<LibraryRuntime['map']>> }) {
@@ -74,25 +78,23 @@ function createFakeRuntime(overrides?: { isAvailable?: boolean; map?: Partial<No
   let libraryChangedListener: ((event: LibraryChangedEventDTO) => void) | null = null
 
   const getGlobalMap = vi.fn<MapCaps['getGlobalMap']>(async () => makeGlobalMap())
-  const getLocalMapPage = vi.fn<MapCaps['getLocalMapPage']>(
-    async tagId =>
-      ({
-        focused_tag: { id: tagId, name: 'Alpha', color: 'blue' },
-        resources: [makeResource('r1')],
-        total: 1,
-        has_more: false,
-        cooccurring_tags: []
-      }) as unknown as LocalMapDTO
+  const getLocalMapPage = vi.fn<MapCaps['getLocalMapPage']>(async tagId =>
+    fromPartial<LocalMapDTO>({
+      focused_tag: { id: tagId, name: 'Alpha', color: 'blue' as TagColor },
+      resources: [makeResource('r1')],
+      total: 1,
+      has_more: false,
+      cooccurring_tags: []
+    })
   )
-  const getBridgeResources = vi.fn<MapCaps['getBridgeResources']>(
-    async () =>
-      ({
-        tag_a: { id: 'tag-a', name: 'Alpha', color: 'blue' },
-        tag_b: { id: 'tag-b', name: 'Beta', color: 'pink' },
-        resources: [makeResource('r1')],
-        total: 1,
-        has_more: false
-      }) as unknown as Awaited<ReturnType<MapCaps['getBridgeResources']>>
+  const getBridgeResources = vi.fn<MapCaps['getBridgeResources']>(async () =>
+    fromPartial<Awaited<ReturnType<MapCaps['getBridgeResources']>>>({
+      tag_a: { id: 'tag-a', name: 'Alpha', color: 'blue' as TagColor },
+      tag_b: { id: 'tag-b', name: 'Beta', color: 'pink' as TagColor },
+      resources: [makeResource('r1')],
+      total: 1,
+      has_more: false
+    })
   )
   const listUnconnectedResources = vi.fn<MapCaps['listUnconnectedResources']>(async () => ({
     resources: [makeResource('u1', '未标记笔记')],
@@ -100,7 +102,7 @@ function createFakeRuntime(overrides?: { isAvailable?: boolean; map?: Partial<No
     has_more: false
   }))
 
-  const runtime = {
+  const runtime = fromPartial<LibraryRuntime>({
     isAvailable: overrides?.isAvailable ?? true,
     map: {
       getGlobalMap,
@@ -129,7 +131,7 @@ function createFakeRuntime(overrides?: { isAvailable?: boolean; map?: Partial<No
         }
       }
     }
-  } as unknown as LibraryRuntime
+  })
 
   return {
     runtime,
@@ -264,27 +266,33 @@ describe('useMapSession', () => {
     const page1 = Array.from({ length: MAP_DRAWER_PAGE_SIZE }, (_, i) => makeResource(`p1-${i}`))
     const page2 = Array.from({ length: 12 }, (_, i) => makeResource(`p2-${i}`))
     ctx.getLocalMapPage
-      .mockResolvedValueOnce({
-        focused_tag: { id: 'tag-a', name: 'Alpha', color: 'blue' },
-        resources: page1,
-        total: 62,
-        has_more: true,
-        cooccurring_tags: []
-      } as unknown as LocalMapDTO)
-      .mockResolvedValueOnce({
-        focused_tag: { id: 'tag-a', name: 'Alpha', color: 'blue' },
-        resources: page2,
-        total: 62,
-        has_more: false,
-        cooccurring_tags: []
-      } as unknown as LocalMapDTO)
-      .mockResolvedValueOnce({
-        focused_tag: { id: 'tag-a', name: 'Alpha', color: 'blue' },
-        resources: [...page1, ...page2],
-        total: 62,
-        has_more: false,
-        cooccurring_tags: []
-      } as unknown as LocalMapDTO)
+      .mockResolvedValueOnce(
+        fromPartial<LocalMapDTO>({
+          focused_tag: { id: 'tag-a', name: 'Alpha', color: 'blue' as TagColor },
+          resources: page1,
+          total: 62,
+          has_more: true,
+          cooccurring_tags: []
+        })
+      )
+      .mockResolvedValueOnce(
+        fromPartial<LocalMapDTO>({
+          focused_tag: { id: 'tag-a', name: 'Alpha', color: 'blue' as TagColor },
+          resources: page2,
+          total: 62,
+          has_more: false,
+          cooccurring_tags: []
+        })
+      )
+      .mockResolvedValueOnce(
+        fromPartial<LocalMapDTO>({
+          focused_tag: { id: 'tag-a', name: 'Alpha', color: 'blue' as TagColor },
+          resources: [...page1, ...page2],
+          total: 62,
+          has_more: false,
+          cooccurring_tags: []
+        })
+      )
 
     const reportError = vi.fn<(cause: unknown, fallback: string) => void>()
     const session = useMapSession(ctx.runtime, {
@@ -336,14 +344,14 @@ describe('useMapSession', () => {
     expect(ctx.getGlobalMap).toHaveBeenCalledTimes(1)
 
     // gui 来源的 library:changed 不触发刷新
-    ctx.emitLibraryChanged({ origin: 'gui' } as LibraryChangedEventDTO)
+    ctx.emitLibraryChanged(fromPartial<LibraryChangedEventDTO>({ origin: 'gui' }))
     await vi.advanceTimersByTimeAsync(100)
     expect(ctx.getGlobalMap).toHaveBeenCalledTimes(1)
 
     // 多次外部事件合并为一次防抖刷新
     ctx.emitSyncBatch()
     ctx.emitAvailability()
-    ctx.emitLibraryChanged({ origin: 'mcp' } as LibraryChangedEventDTO)
+    ctx.emitLibraryChanged(fromPartial<LibraryChangedEventDTO>({ origin: 'mcp' }))
     await vi.advanceTimersByTimeAsync(49)
     expect(ctx.getGlobalMap).toHaveBeenCalledTimes(1)
     await vi.advanceTimersByTimeAsync(1)

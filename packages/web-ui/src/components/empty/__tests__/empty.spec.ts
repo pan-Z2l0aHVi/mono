@@ -4,11 +4,11 @@ import '..'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
+  query,
   cleanupElement,
   contractReflection,
   flushSlotChange,
   mountElement,
-  queryA11y,
   waitForUpdate
 } from '@/shared/test-utils'
 
@@ -102,7 +102,7 @@ describe('WebUiEmpty 组件', () => {
       await waitForUpdate(el)
       await flushSlotChange(el)
 
-      const slot = queryA11y(el, 'slot[name="icon"]') as HTMLSlotElement
+      const slot = query<HTMLSlotElement>(el.shadowRoot, 'slot[name="icon"]')
       expect(slot.assignedElements().map(node => node.textContent)).toEqual(['自定义 icon'])
       cleanupElement(el)
     })

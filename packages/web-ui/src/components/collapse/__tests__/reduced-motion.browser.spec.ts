@@ -3,20 +3,20 @@ import '@/components/theme'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { pollUntil, waitForFrame } from '@/shared/test-utils'
+import { pollUntil, query, waitForFrame } from '@/shared/test-utils'
 
 import type { WebUiCollapse } from '..'
 
 function queryTrack(el: WebUiCollapse): HTMLElement {
-  return el.shadowRoot!.querySelector<HTMLElement>('.wui-collapse-track')!
+  return query<HTMLElement>(el.shadowRoot, '.wui-collapse-track')
 }
 
 function queryContentContainer(el: WebUiCollapse): HTMLElement {
-  return el.shadowRoot!.querySelector<HTMLElement>('.wui-collapse-content')!
+  return query<HTMLElement>(el.shadowRoot, '.wui-collapse-content')
 }
 
 function queryInner(el: WebUiCollapse): HTMLElement {
-  return el.shadowRoot!.querySelector<HTMLElement>('.wui-collapse-inner')!
+  return query<HTMLElement>(el.shadowRoot, '.wui-collapse-inner')
 }
 
 /*
@@ -88,7 +88,7 @@ afterEach(() => document.body.replaceChildren())
 describe('减少动效下的 Collapse（浏览器）', () => {
   it('系统 reduce：展开收起全程无过渡，内容仍然开合到位；对照组 full 出现过渡', async () => {
     const theme = mountInsideTheme(null, createCollapse())
-    const reduced = theme.querySelector('web-ui-collapse') as WebUiCollapse
+    const reduced = theme.querySelector<WebUiCollapse>('web-ui-collapse')!
     await reduced.updateComplete
 
     expect(await sampleTransitions(reduced, true)).toHaveLength(0)
@@ -100,7 +100,7 @@ describe('减少动效下的 Collapse（浏览器）', () => {
 
     // 对照组：显式 full 覆盖系统 reduce → 同一驱动必须采到过渡
     const fullTheme = mountInsideTheme('full', createCollapse())
-    const full = fullTheme.querySelector('web-ui-collapse') as WebUiCollapse
+    const full = fullTheme.querySelector<WebUiCollapse>('web-ui-collapse')!
     await full.updateComplete
 
     expect((await sampleTransitions(full, true)).length).toBeGreaterThan(0)
@@ -115,7 +115,7 @@ describe('减少动效下的 Collapse（浏览器）', () => {
         el.keepMounted = true
       })
     )
-    const el = theme.querySelector('web-ui-collapse') as WebUiCollapse
+    const el = theme.querySelector<WebUiCollapse>('web-ui-collapse')!
     await el.updateComplete
 
     expect(await sampleTransitions(el, true)).toHaveLength(0)

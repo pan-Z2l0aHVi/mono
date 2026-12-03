@@ -4,7 +4,7 @@ import '@/components/option'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import type { WebUiOption } from '@/components/option'
-import { cleanupElement, pollUntil, queryA11y, spyEvents, waitForUpdate } from '@/shared/test-utils'
+import { query, cleanupElement, pollUntil, queryA11y, spyEvents, waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiSelect } from '..'
 
@@ -142,13 +142,13 @@ describe('WebUiSelect 条件组合边界', () => {
       el.value = 'apple'
       await waitForUpdate(el)
 
-      const trigger = queryA11y(el, '[role="combobox"]') as HTMLElement
+      const trigger = query<HTMLElement>(el.shadowRoot, '[role="combobox"]')
       trigger.click()
       await flushFrame(el)
       expect(el.open).toBe(true)
 
       // portal 打开后 option 位于 overlay shadow root 内，从 panel 中移除
-      const appleInPanel = getPortalPanel(el)?.querySelector('web-ui-option[value="apple"]') as WebUiOption | null
+      const appleInPanel = getPortalPanel(el)?.querySelector<WebUiOption>('web-ui-option[value="apple"]') ?? null
       expect(appleInPanel, '前置：panel 内应有已 option apple').not.toBeNull()
       appleInPanel?.remove()
       await new Promise<void>(resolve => queueMicrotask(resolve))
@@ -163,12 +163,12 @@ describe('WebUiSelect 条件组合边界', () => {
       const el = createSelect(OPTIONS_HTML_THREE, { portal: '' })
       await waitForUpdate(el)
 
-      const trigger = queryA11y(el, '[role="combobox"]') as HTMLElement
+      const trigger = query<HTMLElement>(el.shadowRoot, '[role="combobox"]')
       trigger.click()
       await flushFrame(el)
       expect(el.open).toBe(true)
 
-      const appleInPanel = getPortalPanel(el)?.querySelector('web-ui-option[value="apple"]') as WebUiOption | null
+      const appleInPanel = getPortalPanel(el)?.querySelector<WebUiOption>('web-ui-option[value="apple"]') ?? null
       expect(appleInPanel, '前置：panel 内应有 apple').not.toBeNull()
       appleInPanel?.remove()
       await new Promise<void>(resolve => queueMicrotask(resolve))
@@ -187,7 +187,7 @@ describe('WebUiSelect 条件组合边界', () => {
       const el = createSelect(OPTIONS_HTML_THREE, { portal: '' })
       await waitForUpdate(el)
 
-      const trigger = queryA11y(el, '[role="combobox"]') as HTMLElement
+      const trigger = query<HTMLElement>(el.shadowRoot, '[role="combobox"]')
 
       trigger.click()
       await flushFrame(el)
@@ -204,7 +204,7 @@ describe('WebUiSelect 条件组合边界', () => {
       expect(el.open).toBe(true)
       expect(getPortalPanel(el)?.querySelectorAll('web-ui-option').length).toBe(3)
 
-      const banana = getPortalPanel(el)!.querySelector<HTMLElement>('web-ui-option[value="banana"]')!
+      const banana = getPortalPanel(el)!.querySelector<WebUiOption>('web-ui-option[value="banana"]')!
       banana.click()
       await waitForUpdate(el)
       expect(el.value).toBe('banana')
@@ -225,7 +225,7 @@ describe('WebUiSelect 条件组合边界', () => {
 
       expect(el.querySelectorAll('web-ui-option').length).toBe(4)
 
-      const trigger = queryA11y(el, '[role="combobox"]') as HTMLElement
+      const trigger = query<HTMLElement>(el.shadowRoot, '[role="combobox"]')
       trigger.click()
       await flushFrame(el)
       expect(getPortalPanel(el)?.querySelectorAll('web-ui-option').length).toBe(4)
@@ -240,7 +240,7 @@ describe('WebUiSelect 条件组合边界', () => {
       el.value = 'apple'
       await waitForUpdate(el)
 
-      const trigger = queryA11y(el, '[role="combobox"]') as HTMLElement
+      const trigger = query<HTMLElement>(el.shadowRoot, '[role="combobox"]')
       trigger.click()
       await flushFrame(el)
 
@@ -271,7 +271,7 @@ describe('WebUiSelect 条件组合边界', () => {
       el.portal = true
       await waitForUpdate(el)
 
-      const trigger = queryA11y(el, '[role="combobox"]') as HTMLElement
+      const trigger = query<HTMLElement>(el.shadowRoot, '[role="combobox"]')
       trigger.click()
       await flushFrame(el)
 

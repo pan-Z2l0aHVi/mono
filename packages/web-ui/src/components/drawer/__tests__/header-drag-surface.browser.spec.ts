@@ -1,9 +1,10 @@
 import '..'
 
+import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { cdp } from 'vite-plus/test/browser-playwright/context'
 
-import { pollUntil, waitForSettledLayout } from '@/shared/test-utils'
+import { getDialog, pollUntil, query, waitForSettledLayout } from '@/shared/test-utils'
 import { expectInsideViewport } from '@/shared/test-utils/viewport'
 
 import type { DrawerPlacement, WebUiDrawer } from '..'
@@ -34,14 +35,6 @@ interface CdpSession {
 }
 
 const EPS = 0.5
-
-function getDialog(el: WebUiDrawer): HTMLDialogElement {
-  return el.shadowRoot?.querySelector('dialog') as HTMLDialogElement
-}
-
-function query(el: WebUiDrawer, selector: string): HTMLElement {
-  return el.shadowRoot?.querySelector(selector) as HTMLElement
-}
 
 /** 命中测试：必须在 shadowRoot 上做，document 级只返回宿主。 */
 function hitAt(el: WebUiDrawer, x: number, y: number): Element | null {
@@ -79,7 +72,7 @@ async function mountDrawer(options: {
   header?: boolean
   footer?: boolean
 }): Promise<{ el: WebUiDrawer; log: ControlLog }> {
-  const el = document.createElement('web-ui-drawer') as WebUiDrawer
+  const el = document.createElement('web-ui-drawer')
   el.placement = options.placement
   el.draggable = true
   el.closable = true
@@ -135,14 +128,18 @@ async function mountDrawer(options: {
  * 抽干 ResizeObserver 等的是尺寸回调真的派发过，不按帧数赌让位量在几帧内落定。
  */
 async function settleGeometry(el: WebUiDrawer) {
-  const targets = [getDialog(el), query(el, '.wui-drawer-drag-zone'), query(el, '.wui-drawer-body')]
+  const targets = [
+    getDialog(el),
+    query<HTMLElement>(el.shadowRoot, '.wui-drawer-drag-zone'),
+    query<HTMLElement>(el.shadowRoot, '.wui-drawer-body')
+  ]
   // 期待驱动：命中测试的前提是「这些盒子已经落在视口内」。少了这条，
   // `elementFromPoint` 返回 null 与「drag zone 没盖住 header」在读数上完全一样。
   await waitForSettledLayout(targets, { expect: expectInsideViewport(targets) })
 }
 
 async function realPressAt(x: number, y: number): Promise<void> {
-  const client = cdp() as unknown as CdpSession
+  const client = fromAny<CdpSession, unknown>(cdp())
   const p = toViewportPoint(x, y)
   await client.send('Input.dispatchMouseEvent', {
     type: 'mouseMoved',
@@ -162,7 +159,7 @@ async function realPressAt(x: number, y: number): Promise<void> {
 }
 
 async function realMoveTo(x: number, y: number, holding = true): Promise<void> {
-  const client = cdp() as unknown as CdpSession
+  const client = fromAny<CdpSession, unknown>(cdp())
   const p = toViewportPoint(x, y)
   await client.send('Input.dispatchMouseEvent', {
     type: 'mouseMoved',
@@ -174,7 +171,7 @@ async function realMoveTo(x: number, y: number, holding = true): Promise<void> {
 }
 
 async function realReleaseAt(x: number, y: number): Promise<void> {
-  const client = cdp() as unknown as CdpSession
+  const client = fromAny<CdpSession, unknown>(cdp())
   const p = toViewportPoint(x, y)
   await client.send('Input.dispatchMouseEvent', {
     type: 'mouseReleased',
@@ -295,7 +292,7 @@ afterEach(() => document.body.replaceChildren())
 describe('WebUiDrawer header / footer 整块可拖（浏览器）', () => {
   it('探针自证：shadowRoot.elementFromPoint 能解析到 shadow 内的控件', async () => {
     const { el } = await mountDrawer({ placement: 'bottom', header: true })
-    const close = query(el, '.wui-drawer-close')
+    const close = query<HTMLElement>(el.shadowRoot, '.wui-drawer-close')
     const rect = close.getBoundingClientRect()
     expect(rect.width, '内置关闭 button 没有布局盒').toBeGreaterThan(0)
 
@@ -308,7 +305,7 @@ describe('WebUiDrawer header / footer 整块可拖（浏览器）', () => {
 
   it('R1 行为：标题与 header 空白处的真实按下都能进入拖拽', async () => {
     const { el } = await mountDrawer({ placement: 'bottom', header: true })
-    const header = query(el, '.wui-drawer-header')
+    const header = query<HTMLElement>(el.shadowRoot, '.wui-drawer-header')
     const rect = header.getBoundingClientRect()
     const controls = ['#rename', '#act', '#pick'].map(sel => el.querySelector(sel)!.getBoundingClientRect())
     const points = [center(el.querySelector('#title')!.getBoundingClientRect()), findEmptyPoint(el, rect, controls)]
@@ -325,7 +322,7 @@ describe('WebUiDrawer header / footer 整块可拖（浏览器）', () => {
 
   it('R2 top + footer：footer 空白处的真实按下同样进入拖拽', async () => {
     const { el } = await mountDrawer({ placement: 'top', footer: true })
-    const footer = query(el, '.wui-drawer-footer')
+    const footer = query<HTMLElement>(el.shadowRoot, '.wui-drawer-footer')
     const rect = footer.getBoundingClientRect()
     const control = el.querySelector('#fAct')!.getBoundingClientRect()
 
@@ -348,7 +345,7 @@ describe('WebUiDrawer header / footer 整块可拖（浏览器）', () => {
     for (const placement of ['bottom', 'top'] as const) {
       const { el } = await mountDrawer({ placement })
       const dialog = getDialog(el).querySelector('.wui-drawer-motion')!.getBoundingClientRect()
-      const zone = query(el, '.wui-drawer-drag-zone').getBoundingClientRect()
+      const zone = query<HTMLElement>(el.shadowRoot, '.wui-drawer-drag-zone').getBoundingClientRect()
 
       const yieldAmount = placement === 'bottom' ? zone.top - dialog.top : dialog.bottom - zone.bottom
       expect(Math.abs(yieldAmount), `${placement} 无头尾时让位=${yieldAmount}`).toBeLessThanOrEqual(EPS)
@@ -391,7 +388,7 @@ describe('WebUiDrawer header / footer 整块可拖（浏览器）', () => {
 
   it('R3 内置关闭 button 仍可点并关闭 drawer', async () => {
     const { el, log } = await mountDrawer({ placement: 'bottom', header: true })
-    const close = query(el, '.wui-drawer-close')
+    const close = query<HTMLElement>(el.shadowRoot, '.wui-drawer-close')
     const rect = close.getBoundingClientRect()
     const hit = hitAt(el, rect.left + rect.width / 2, rect.top + rect.height / 2)
     expect(close.contains(hit) || hit === close, `内置关闭 button 顶层落点是 ${hit?.tagName ?? 'null'}，被盖住了`).toBe(
@@ -409,7 +406,7 @@ describe('WebUiDrawer header / footer 整块可拖（浏览器）', () => {
 
       // 左右 placement 的拖拽轴是 x，header 不该起手。判据是沿拖拽轴移动时 panel
       // 没有位移，不是 drag zone 的宽高 —— 后者是精确几何（政策第 6 条）。
-      const rect = query(el, '.wui-drawer-header').getBoundingClientRect()
+      const rect = query<HTMLElement>(el.shadowRoot, '.wui-drawer-header').getBoundingClientRect()
       const point = { x: rect.left + rect.width * 0.2, y: rect.top + rect.height / 2 }
       const closing = placement === 'right' ? 12 : -12
       const displacement = await probeDrag(el, point.x, point.y, { x: closing, y: 0 })
@@ -429,7 +426,7 @@ describe('WebUiDrawer header / footer 整块可拖（浏览器）', () => {
   it('嵌套下层时 header 的手势闸关闭：下层起手不进拖拽', async () => {
     // 正控制用另一个 drawer：与 parent 同处一层的 control 不会被标成下层，
     // 因此它能证明「独立时确实接手势」，又不干扰 parent 保持打开。
-    const control = document.createElement('web-ui-drawer') as WebUiDrawer
+    const control = document.createElement('web-ui-drawer')
     control.placement = 'bottom'
     control.draggable = true
     control.heading = '独立层'
@@ -438,16 +435,16 @@ describe('WebUiDrawer header / footer 整块可拖（浏览器）', () => {
     await control.updateComplete
     await pollUntil(() => getDialog(control).classList.contains('is-visible'), 'control did not become visible')
 
-    const soloHeader = query(control, '.wui-drawer-header')
+    const soloHeader = query<HTMLElement>(control.shadowRoot, '.wui-drawer-header')
     const soloDisplacement = await syntheticDragDisplacement(control, soloHeader, { x: 0, y: 12 })
     expect(soloDisplacement, '正控制：非下层时 header 起手没有拖动 panel').toBeGreaterThan(1)
     control.remove()
 
-    const parent = document.createElement('web-ui-drawer') as WebUiDrawer
+    const parent = document.createElement('web-ui-drawer')
     parent.placement = 'bottom'
     parent.draggable = true
     parent.heading = '下层'
-    const child = document.createElement('web-ui-drawer') as WebUiDrawer
+    const child = document.createElement('web-ui-drawer')
     child.placement = 'bottom'
     child.draggable = true
     child.heading = '上层'
@@ -469,7 +466,7 @@ describe('WebUiDrawer header / footer 整块可拖（浏览器）', () => {
     )
 
     // 下层起手不进拖拽：那里拖不动，吞下手势只会让用户以为 panel 失灵。
-    const lowerHeader = query(parent, '.wui-drawer-header')
+    const lowerHeader = query<HTMLElement>(parent.shadowRoot, '.wui-drawer-header')
     const lowerDisplacement = await syntheticDragDisplacement(parent, lowerHeader, { x: 0, y: 12 })
     expect(lowerDisplacement, '下层 drawer 的 header 起手仍拖动了 panel').toBeLessThanOrEqual(EPS)
   })
@@ -481,10 +478,11 @@ describe('WebUiDrawer header / footer 整块可拖（浏览器）', () => {
     // 让位量相对**panel**量，与本文件既有用例同一口径：bottom placement 是下沿锚定的，
     // panel 自身长度会变，拿视口绝对坐标会把「让位归零」与「panel 动了」混成同一现象。
     const avoid = () =>
-      dialog.getBoundingClientRect().bottom - query(el, '.wui-drawer-drag-zone').getBoundingClientRect().bottom
+      dialog.getBoundingClientRect().bottom -
+      query<HTMLElement>(el.shadowRoot, '.wui-drawer-drag-zone').getBoundingClientRect().bottom
     // 前置判据同样钉关系：让位量至少要大于 footer 自身的高度（多的那截是间距）。
     // 写成 "> 64" 那类魔数会把断言绑死在某个 mountDrawer 的 footer 高度上，换个 helper 就假红。
-    const footerHeight = query(el, '.wui-drawer-footer').getBoundingClientRect().height
+    const footerHeight = query<HTMLElement>(el.shadowRoot, '.wui-drawer-footer').getBoundingClientRect().height
     const withFooter = avoid()
     expect(withFooter, `有 footer 时让位=${withFooter}，footer 高=${footerHeight}`).toBeGreaterThan(footerHeight)
 

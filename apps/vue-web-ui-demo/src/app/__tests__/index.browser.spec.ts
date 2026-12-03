@@ -1,7 +1,14 @@
 import '@/assets/global.css'
 
 import { setViewport } from '@greypan/doc-demo-kit/testing.viewport'
-import { toast, type WebUiIcon, type WebUiLayout, type WebUiTheme, type WebUiToast } from '@greypan/web-ui'
+import {
+  toast,
+  type WebUiIcon,
+  type WebUiTheme,
+  type WebUiToast,
+  type WebUiButton,
+  type WebUiSelect
+} from '@greypan/web-ui'
 import {
   antDesignSyncOutlined,
   icOutlineMotionPhotosOn,
@@ -40,9 +47,7 @@ const LONG_TOAST_MESSAGE =
 const PageStub = defineComponent({ template: '<div data-testid="page" />' })
 
 function layoutRoot() {
-  const element = document.querySelector('web-ui-layout') as
-    | (HTMLElement & WebUiLayout & { updateComplete: Promise<unknown> })
-    | null
+  const element = document.querySelector('web-ui-layout')
   if (!element) throw new Error('web-ui-layout not found')
   return element
 }
@@ -236,7 +241,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
 
   it('搜索展开后聚焦，匹配中英文并在收起后保留查询', async () => {
     await mountAppShell()
-    await userEvent.click(document.querySelector<HTMLElement>('web-ui-button[aria-label="Search"]')!)
+    await userEvent.click(document.querySelector<WebUiButton>('web-ui-button[aria-label="Search"]')!)
     const input = await vi.waitFor(() => {
       const element = document
         .querySelector('web-ui-input[aria-label="Search pages and components"]')
@@ -268,7 +273,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     await vi.waitFor(() =>
       expect(document.querySelector('web-ui-input[aria-label="Search pages and components"]')).toBeNull()
     )
-    await userEvent.click(document.querySelector<HTMLElement>('web-ui-button[aria-label="Search"]')!)
+    await userEvent.click(document.querySelector<WebUiButton>('web-ui-button[aria-label="Search"]')!)
     await vi.waitFor(() =>
       expect(
         document
@@ -280,7 +285,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
 
   it('搜索展开后点击 header 其他控件不收起且控件点击生效', async () => {
     await mountAppShell()
-    await userEvent.click(document.querySelector<HTMLElement>('web-ui-button[aria-label="Search"]')!)
+    await userEvent.click(document.querySelector<WebUiButton>('web-ui-button[aria-label="Search"]')!)
     const input = await vi.waitFor(() => {
       const element = document.querySelector<HTMLElement>('web-ui-input[aria-label="Search pages and components"]')
       if (!element) throw new Error('搜索输入框尚未出现')
@@ -299,7 +304,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
 
   it('搜索展开时点击 header 外部会收起', async () => {
     await mountAppShell()
-    await userEvent.click(document.querySelector<HTMLElement>('web-ui-button[aria-label="Search"]')!)
+    await userEvent.click(document.querySelector<WebUiButton>('web-ui-button[aria-label="Search"]')!)
     await vi.waitFor(() => {
       if (!document.querySelector('web-ui-input[aria-label="Search pages and components"]'))
         throw new Error('搜索输入框尚未出现')
@@ -315,7 +320,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
 
   it('搜索展开时 Escape 收起搜索框', async () => {
     await mountAppShell()
-    await userEvent.click(document.querySelector<HTMLElement>('web-ui-button[aria-label="Search"]')!)
+    await userEvent.click(document.querySelector<WebUiButton>('web-ui-button[aria-label="Search"]')!)
     await vi.waitFor(() => {
       if (!document.querySelector('web-ui-input[aria-label="Search pages and components"]'))
         throw new Error('搜索输入框尚未出现')
@@ -422,7 +427,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     const shadowHost = document.createElement('div')
     try {
       const shadowRoot = shadowHost.attachShadow({ mode: 'open' })
-      const nestedTheme = document.createElement('web-ui-theme') as WebUiTheme
+      const nestedTheme = document.createElement('web-ui-theme')
       const target = document.createElement('button')
       nestedTheme.append(target)
       shadowRoot.append(nestedTheme)
@@ -490,7 +495,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     }
 
     for (const [label, options] of Object.entries(expectedOptions)) {
-      const select = document.querySelector<HTMLElement>(`web-ui-select[aria-label="${label}"]`)
+      const select = document.querySelector<WebUiSelect>(`web-ui-select[aria-label="${label}"]`)
       if (!select) throw new Error(`${label} select not found`)
       expect(
         Array.from(select.querySelectorAll('web-ui-option')).map(option => option.textContent?.trim() ?? '')
@@ -560,7 +565,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     await mountAppShell()
 
     const selectOf = (label: string) => {
-      const select = document.querySelector<HTMLElement & { value: string }>(`web-ui-select[aria-label="${label}"]`)
+      const select = document.querySelector<WebUiSelect>(`web-ui-select[aria-label="${label}"]`)
       if (!select) throw new Error(`${label} select not found`)
       return select
     }
@@ -590,9 +595,9 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     await setViewport(320, 700)
     await mountAppShell()
 
-    const selects = [...document.querySelectorAll<HTMLElement>('web-ui-select')]
+    const selects = [...document.querySelectorAll<WebUiSelect>('web-ui-select')]
     expect(selects).toHaveLength(3)
-    const search = document.querySelector<HTMLElement>('web-ui-button[aria-label="Search"]')!
+    const search = document.querySelector<WebUiButton>('web-ui-button[aria-label="Search"]')!
     for (const control of [search, ...selects]) {
       const bounds = control.getBoundingClientRect()
       expect(bounds.width).toBeGreaterThan(0)
@@ -623,7 +628,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
         labelClientWidth: label?.clientWidth ?? 0,
         labelRight: label?.getBoundingClientRect().right ?? 0,
         linkRight: link.getBoundingClientRect().right,
-        tooltip: (link.closest('web-ui-tooltip') as (HTMLElement & { content?: string }) | null)?.content ?? null
+        tooltip: link.closest('web-ui-tooltip')?.content ?? null
       }
     })
 
@@ -835,7 +840,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     expect(document.body.textContent).toContain('404')
     await vi.waitFor(() => expect(document.title).toBe('Page Not Found — Web UI Demo'))
 
-    const buttons = Array.from(document.querySelectorAll<HTMLElement>('web-ui-button'))
+    const buttons = Array.from(document.querySelectorAll<WebUiButton>('web-ui-button'))
     const searchBtn = buttons.find(btn => btn.textContent?.includes('Search Docs'))
     expect(searchBtn).toBeTruthy()
     await userEvent.click(searchBtn!)

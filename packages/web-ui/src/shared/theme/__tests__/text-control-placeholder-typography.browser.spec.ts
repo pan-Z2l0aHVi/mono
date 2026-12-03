@@ -46,7 +46,7 @@ const CONTROLS: readonly ControlCase[] = [
 ]
 
 async function createTheme(appearance: 'light' | 'dark' = 'light'): Promise<WebUiTheme> {
-  const theme = document.createElement('web-ui-theme') as WebUiTheme
+  const theme = document.createElement('web-ui-theme')
   theme.appearance = appearance
   document.body.append(theme)
   await waitForUpdate(theme)

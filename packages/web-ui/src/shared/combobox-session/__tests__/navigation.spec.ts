@@ -1,3 +1,4 @@
+import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vite-plus/test'
 
 import type { WebUiOption } from '@/components/option'
@@ -24,13 +25,13 @@ function fakeOption(spec: FakeOption): FakeOption {
 }
 
 /** fake option 按 WebUiOption 的结构子集使用；hooks 拿到的引用再还原回 fake 形状。 */
-const asFake = (option: WebUiOption): FakeOption => option as unknown as FakeOption
+const asFake = (option: WebUiOption): FakeOption => fromAny<FakeOption, unknown>(option)
 
 /** 构造 select 风格 hooks：live 感知 + 选中项优先锚点 + 立即指针接管。 */
 function createSelectStyleNavigation(options: FakeOption[], value = '') {
   const onActiveChange = vi.fn<() => void>()
   const nav = createComboboxNavigation({
-    getOptions: () => options as unknown as WebUiOption[],
+    getOptions: () => fromAny<WebUiOption[], unknown>(options),
     isEnabled: option => {
       const o = asFake(option)
       return !o.disabled && o.connected !== false
@@ -43,7 +44,7 @@ function createSelectStyleNavigation(options: FakeOption[], value = '') {
     },
     getFallbackAnchor: enabled => {
       const selected = options.find(option => option.value === value && !option.disabled && option.connected !== false)
-      return selected ? (enabled as unknown as FakeOption[]).indexOf(selected) : -1
+      return selected ? fromAny<FakeOption[], unknown>(enabled).indexOf(selected) : -1
     },
     canPointerTakeOver: () => nav.activeIndex >= 0
   })
@@ -54,7 +55,7 @@ function createSelectStyleNavigation(options: FakeOption[], value = '') {
 function createAutocompleteStyleNavigation(options: FakeOption[]) {
   const onActiveChange = vi.fn<() => void>()
   const nav = createComboboxNavigation({
-    getOptions: () => options as unknown as WebUiOption[],
+    getOptions: () => fromAny<WebUiOption[], unknown>(options),
     isEnabled: option => {
       const o = asFake(option)
       return !o.disabled && !o.filtered

@@ -1,3 +1,4 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
@@ -6,7 +7,7 @@ import { isSnapshot, type MCPStatus, type SettingsRuntime, type Snapshot } from 
 import { onAccentFor, useSettingsStore } from '../settings'
 
 function snapshot(overrides: Partial<Snapshot> = {}): Snapshot {
-  return {
+  return fromPartial<Snapshot>({
     appearance: 'system',
     accent: '#0071e3',
     reducedMotion: false,
@@ -27,7 +28,7 @@ function snapshot(overrides: Partial<Snapshot> = {}): Snapshot {
       { value: 120, label: '关怀' }
     ],
     ...overrides
-  } as Snapshot
+  })
 }
 
 function mcpStatus(overrides: Partial<MCPStatus> = {}): MCPStatus {
@@ -54,7 +55,7 @@ function fakeRuntime(initial: Snapshot, initialMCPStatus: MCPStatus = mcpStatus(
     get: async () => current,
     update: async patch => {
       updates.push(patch)
-      current = { ...current, ...patch } as Snapshot
+      current = fromPartial<Snapshot>({ ...current, ...patch })
       for (const listener of listeners) listener(current)
       return current
     },

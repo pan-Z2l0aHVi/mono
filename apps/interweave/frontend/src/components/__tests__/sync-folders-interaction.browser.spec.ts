@@ -1,11 +1,14 @@
 import '../../assets/global.css'
 import '@greypan/web-ui'
 
+import type { WebUiButton, WebUiDialog } from '@greypan/web-ui'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { page, userEvent } from 'vite-plus/test/browser'
 import { createApp, h, nextTick } from 'vue'
 
+import { query } from '@/__tests__/test-utils'
 import { SyncFolderStatus, type LibraryRuntime, type SyncFolderDTO } from '@/services/library'
 
 import SettingsDialog from '../SettingsDialog.vue'
@@ -31,9 +34,9 @@ function makeFolder(overrides: Partial<SyncFolderDTO> = {}): SyncFolderDTO {
 function makeRuntime(folders: SyncFolderDTO[]): LibraryRuntime {
   return {
     isAvailable: true,
-    resources: {} as LibraryRuntime['resources'],
-    sources: {} as LibraryRuntime['sources'],
-    media: {} as LibraryRuntime['media'],
+    resources: fromPartial<LibraryRuntime['resources']>({}),
+    sources: fromPartial<LibraryRuntime['sources']>({}),
+    media: fromPartial<LibraryRuntime['media']>({}),
     events: {
       onFilesDropped: () => () => {},
       onURLsDropped: () => () => {},
@@ -77,12 +80,12 @@ function makeRuntime(folders: SyncFolderDTO[]): LibraryRuntime {
         removed_ids: []
       }))
     },
-    system: {
+    system: fromPartial<LibraryRuntime['system']>({
       chooseDirectory: async () => null,
       chooseFilePaths: async () => [],
       chooseFilesOnly: async () => [],
       chooseDirectories: async () => []
-    } as unknown as LibraryRuntime['system']
+    })
   }
 }
 
@@ -113,10 +116,8 @@ describe('SyncFoldersSettings 焦点与卡片几何（浏览器）', () => {
     const host = await mountSyncSettings([makeFolder({ id: 'f-1', root_path: '/Users/demo/Docs' })])
 
     const row = host.querySelector<HTMLElement>('[data-sync-folder-row]')!
-    const removeBtn = host.querySelector<HTMLElement & { disabled?: boolean }>(
-      'web-ui-button[aria-label="移除同步文件夹"]'
-    )!
-    const addBtn = host.querySelector<HTMLElement>('web-ui-button[aria-label="添加同步文件夹"]')!
+    const removeBtn = host.querySelector<WebUiButton>('web-ui-button[aria-label="移除同步文件夹"]')!
+    const addBtn = host.querySelector<WebUiButton>('web-ui-button[aria-label="添加同步文件夹"]')!
 
     row.focus()
     await nextTick()
@@ -140,7 +141,7 @@ describe('SyncFoldersSettings 焦点与卡片几何（浏览器）', () => {
     const host = await mountSyncSettings([makeFolder({ id: 'f-1', root_path: '/Users/demo/Docs' })])
 
     const row = host.querySelector<HTMLElement>('[data-sync-folder-row]')!
-    const removeBtn = host.querySelector<HTMLElement>('web-ui-button[aria-label="移除同步文件夹"]')!
+    const removeBtn = host.querySelector<WebUiButton>('web-ui-button[aria-label="移除同步文件夹"]')!
 
     await userEvent.click(row)
     await nextTick()
@@ -148,9 +149,7 @@ describe('SyncFoldersSettings 焦点与卡片几何（浏览器）', () => {
 
     await userEvent.click(removeBtn)
     await nextTick()
-    const removeDialog = host.querySelector<HTMLElement & { open?: boolean }>(
-      'web-ui-dialog[aria-dialog-label="移除同步文件夹"]'
-    )!
+    const removeDialog = host.querySelector<WebUiDialog>('web-ui-dialog[aria-dialog-label="移除同步文件夹"]')!
     expect(removeDialog.open).toBe(true)
   })
 
@@ -186,15 +185,13 @@ describe('SyncFoldersSettings 焦点与卡片几何（浏览器）', () => {
     settingsApp.mount(settingsHost)
 
     const syncHost = await mountSyncSettings([makeFolder({ id: 'f-1', root_path: '/Users/demo/Docs' })])
-    const filterBtn = syncHost.querySelector<HTMLElement>('[data-sync-folder-row] web-ui-button')!
+    const filterBtn = syncHost.querySelector<WebUiButton>('[data-sync-folder-row] web-ui-button')!
     filterBtn.click()
     await nextTick()
     await new Promise(resolve => setTimeout(resolve, 150))
 
-    const settingsCard = settingsHost.querySelector('web-ui-dialog')!.shadowRoot!.querySelector('dialog')!
-    const filterDialog = syncHost
-      .querySelectorAll<HTMLElement>('web-ui-dialog')[1]!
-      .shadowRoot!.querySelector('dialog')!
+    const settingsCard = query(settingsHost.querySelector('web-ui-dialog')?.shadowRoot, 'dialog')
+    const filterDialog = query(syncHost.querySelectorAll<WebUiDialog>('web-ui-dialog')[1]?.shadowRoot, 'dialog')
     const sRect = settingsCard.getBoundingClientRect()
     const fRect = filterDialog.getBoundingClientRect()
 
@@ -243,17 +240,17 @@ describe('SyncFoldersSettings 焦点与卡片几何（浏览器）', () => {
     await new Promise(resolve => setTimeout(resolve, 150))
 
     const outerDialogHost = outerHost.querySelector('web-ui-dialog')!
-    const filterBtn = outerHost.querySelector<HTMLElement>('[data-sync-folder-row] web-ui-button')!
+    const filterBtn = outerHost.querySelector<WebUiButton>('[data-sync-folder-row] web-ui-button')!
     filterBtn.click()
     await nextTick()
     await new Promise(resolve => setTimeout(resolve, 150))
 
-    const allDialogs = [...document.body.querySelectorAll<HTMLElement>('web-ui-dialog')]
+    const allDialogs = [...document.body.querySelectorAll<WebUiDialog>('web-ui-dialog')]
     const filterDialogHost = allDialogs.find(el => el !== outerDialogHost && el.hasAttribute('open'))!
     expect(filterDialogHost.parentElement?.closest('web-ui-dialog')).toBeNull()
 
-    const sRect = outerDialogHost.shadowRoot!.querySelector('dialog')!.getBoundingClientRect()
-    const fRect = filterDialogHost.shadowRoot!.querySelector('dialog')!.getBoundingClientRect()
+    const sRect = query(outerDialogHost.shadowRoot, 'dialog').getBoundingClientRect()
+    const fRect = query(filterDialogHost.shadowRoot, 'dialog').getBoundingClientRect()
 
     expect(Math.abs(fRect.width - sRect.width)).toBeLessThan(1.5)
     expect(Math.abs(fRect.height - sRect.height)).toBeLessThan(1.5)
@@ -277,9 +274,7 @@ describe('SyncFoldersSettings 焦点与卡片几何（浏览器）', () => {
     const first = rows[0]!
     const missing = rows[1]!
     const second = rows[2]!
-    const removeBtn = host.querySelector<HTMLElement & { disabled?: boolean }>(
-      'web-ui-button[aria-label="移除同步文件夹"]'
-    )!
+    const removeBtn = host.querySelector<WebUiButton>('web-ui-button[aria-label="移除同步文件夹"]')!
 
     missing.focus()
     await nextTick()
