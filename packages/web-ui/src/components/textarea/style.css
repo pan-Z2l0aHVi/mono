@@ -153,3 +153,15 @@ slot.empty {
 .wui-textarea-inner web-ui-button[variant='ghost'] web-ui-icon {
   --wui-internal-icon-render-size: calc(var(--wui-textarea-clear-size, 20px) * 0.7);
 }
+
+@media (forced-colors: active) {
+  .wui-textarea-inner {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+
+  :host([focused]) .wui-textarea-inner {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

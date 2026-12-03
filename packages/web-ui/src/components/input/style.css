@@ -137,3 +137,15 @@ slot.empty {
 .wui-input-inner web-ui-button[variant='ghost'] web-ui-icon {
   --wui-internal-icon-render-size: calc(var(--wui-input-clear-size, 20px) * 0.7);
 }
+
+@media (forced-colors: active) {
+  .wui-input-inner {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+
+  :host([focused]) .wui-input-inner {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

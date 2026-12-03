@@ -201,3 +201,19 @@ button.is-grouped {
   width: var(--wui-button-group-divider-length, 20px);
   height: 1px;
 }
+
+@media (forced-colors: active) {
+  button {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+
+  .group-divider {
+    background-color: ButtonText;
+  }
+
+  :host([variant='primary']) button {
+    color: HighlightText;
+    background-color: Highlight;
+  }
+}

@@ -73,3 +73,11 @@
 :host([disabled]) .option-label {
   cursor: not-allowed;
 }
+
+@media (forced-colors: active) {
+  .option-label:focus-visible,
+  :host([active]) .option-label {
+    color: HighlightText;
+    background: Highlight;
+  }
+}

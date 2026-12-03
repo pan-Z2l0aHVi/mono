@@ -1,0 +1,196 @@
+import '@/components/autocomplete'
+import '@/components/button'
+import '@/components/checkbox'
+import '@/components/dialog'
+import '@/components/drawer'
+import '@/components/input'
+import '@/components/popover'
+import '@/components/progress'
+import '@/components/radio'
+import '@/components/segmented'
+import '@/components/select'
+import '@/components/slider'
+import '@/components/switch'
+import '@/components/theme'
+import '@/components/toast'
+import '@/components/tooltip'
+
+import { afterEach, describe, expect, it } from 'vite-plus/test'
+
+import type { WebUiButton } from '@/components/button'
+import type { WebUiCheckbox } from '@/components/checkbox'
+import type { WebUiInput } from '@/components/input'
+import type { WebUiRadio } from '@/components/radio'
+import type { WebUiSlider } from '@/components/slider'
+import type { WebUiSwitch } from '@/components/switch'
+import type { WebUiTheme } from '@/components/theme'
+import { createMenuPortalOverlay } from '@/shared/menu-session/menu-portal'
+import { query } from '@/shared/test-utils'
+
+/**
+ * 强制色回退的结构性守卫。
+ *
+ * 断言的是「作者规则接管了系统色」这个关系：组件读到的颜色必须等于同页系统色探针的
+ * computed 值，轮廓必须是实线且带宽度。这里不写 HCM 调色板、不截图、不锁像素；
+ * macOS Chromium 的仿真也不等于 Windows 真 HCM。
+ */
+afterEach(() => document.body.replaceChildren())
+
+interface SystemColors {
+  buttonText: string
+  canvas: string
+  highlight: string
+  highlightText: string
+}
+
+function readSystemColors(): SystemColors {
+  const probe = document.createElement('div')
+  probe.style.color = 'HighlightText'
+  probe.style.backgroundColor = 'Highlight'
+  probe.style.borderTopColor = 'ButtonText'
+
+  const canvasProbe = document.createElement('div')
+  canvasProbe.style.backgroundColor = 'Canvas'
+
+  document.body.append(probe, canvasProbe)
+  const style = getComputedStyle(probe)
+  const colors = {
+    buttonText: style.borderTopColor,
+    canvas: getComputedStyle(canvasProbe).backgroundColor,
+    highlight: style.backgroundColor,
+    highlightText: style.color
+  }
+  probe.remove()
+  canvasProbe.remove()
+  return colors
+}
+
+async function mountTheme(): Promise<WebUiTheme> {
+  const theme = document.createElement('web-ui-theme')
+  theme.appearance = 'light'
+  document.body.append(theme)
+  await theme.updateComplete
+  return theme
+}
+
+function expectOutline(element: Element, width: string): void {
+  const style = getComputedStyle(element)
+  expect(style.outlineStyle, '强制色下轮廓不能消失').not.toBe('none')
+  expect(style.outlineWidth).toBe(width)
+}
+
+describe('强制色回退（浏览器）', () => {
+  it('仿真媒体查询确实处于 active', () => {
+    expect(matchMedia('(forced-colors: active)').matches).toBe(true)
+  })
+
+  it('选中态选择控件与进度条使用 Highlight/HighlightText', async () => {
+    const [colors, theme] = [readSystemColors(), await mountTheme()]
+
+    const checkbox = document.createElement('web-ui-checkbox') as WebUiCheckbox
+    checkbox.checked = true
+    const radio = document.createElement('web-ui-radio') as WebUiRadio
+    radio.checked = true
+    const progress = document.createElement('web-ui-progress')
+    theme.append(checkbox, radio, progress)
+    await Promise.all([checkbox.updateComplete, radio.updateComplete, progress.updateComplete])
+
+    const checkboxBox = query<HTMLElement>(checkbox.shadowRoot, '.wui-checkbox-box')
+    const radioCircle = query<HTMLElement>(radio.shadowRoot, '.wui-radio-circle')
+    const radioDot = query<HTMLElement>(radio.shadowRoot, '.wui-radio-dot')
+    const progressIndicator = query<HTMLElement>(progress.shadowRoot, '.wui-progress-indicator')
+
+    expect(getComputedStyle(checkboxBox).backgroundColor).toBe(colors.highlight)
+    expect(getComputedStyle(radioCircle).backgroundColor).toBe(colors.highlight)
+    expect(getComputedStyle(radioDot).backgroundColor).toBe(colors.highlightText)
+    expect(getComputedStyle(progressIndicator).backgroundColor).toBe(colors.highlight)
+    expectOutline(checkboxBox, '1px')
+    expectOutline(radioCircle, '1px')
+  })
+
+  it('switch 与 slider 的轨道、进度和滑块保留系统色边界', async () => {
+    const colors = readSystemColors()
+    const theme = await mountTheme()
+
+    const toggle = document.createElement('web-ui-switch') as WebUiSwitch
+    toggle.checked = true
+    const slider = document.createElement('web-ui-slider') as WebUiSlider
+    slider.value = 50
+    theme.append(toggle, slider)
+    await Promise.all([toggle.updateComplete, slider.updateComplete])
+
+    const track = query<HTMLElement>(toggle.shadowRoot, '.wui-switch-track')
+    const thumb = query<HTMLElement>(toggle.shadowRoot, '.wui-switch-thumb')
+    const sliderTrack = query<HTMLElement>(slider.shadowRoot, '.wui-slider-track')
+    const sliderProgress = query<HTMLElement>(slider.shadowRoot, '.wui-slider-progress')
+    const sliderThumb = query<HTMLElement>(slider.shadowRoot, '.wui-slider-thumb')
+
+    expect(getComputedStyle(track).backgroundColor).toBe(colors.highlight)
+    expect(getComputedStyle(thumb).backgroundColor).toBe(colors.canvas)
+    expect(getComputedStyle(sliderProgress).backgroundColor).toBe(colors.highlight)
+    expect(getComputedStyle(sliderThumb).backgroundColor).toBe(colors.canvas)
+    expectOutline(track, '1px')
+    expectOutline(thumb, '1px')
+    expectOutline(sliderTrack, '1px')
+    expectOutline(sliderThumb, '1px')
+  })
+
+  it('主按钮、聚焦输入框与分段选中指示器使用系统焦点色', async () => {
+    const colors = readSystemColors()
+    const theme = await mountTheme()
+
+    const button = document.createElement('web-ui-button') as WebUiButton
+    button.variant = 'primary'
+    const input = document.createElement('web-ui-input') as WebUiInput
+    const segmented = document.createElement('web-ui-segmented')
+    theme.append(button, input, segmented)
+    await Promise.all([button.updateComplete, input.updateComplete, segmented.updateComplete])
+    input.setAttribute('focused', '')
+
+    const buttonInner = query<HTMLElement>(button.shadowRoot, 'button')
+    const inputInner = query<HTMLElement>(input.shadowRoot, '.wui-input-inner')
+    const indicator = query<HTMLElement>(segmented.shadowRoot, '.wui-segmented-indicator')
+
+    expect(getComputedStyle(buttonInner).backgroundColor).toBe(colors.highlight)
+    expect(getComputedStyle(buttonInner).color).toBe(colors.highlightText)
+    expect(getComputedStyle(inputInner).outlineStyle).toBe('solid')
+    expect(getComputedStyle(inputInner).outlineWidth).toBe('2px')
+    expect(getComputedStyle(indicator).outlineStyle).toBe('solid')
+    expect(getComputedStyle(indicator).outlineWidth).toBe('2px')
+    expectOutline(buttonInner, '1px')
+    expectOutline(inputInner, '2px')
+    expectOutline(indicator, '2px')
+  })
+
+  it('浮层主体都有可见轮廓', async () => {
+    const theme = await mountTheme()
+    const dialog = document.createElement('web-ui-dialog')
+    const drawer = document.createElement('web-ui-drawer')
+    const toast = document.createElement('web-ui-toast')
+    const popover = document.createElement('web-ui-popover')
+    const tooltip = document.createElement('web-ui-tooltip')
+    const select = document.createElement('web-ui-select')
+    const autocomplete = document.createElement('web-ui-autocomplete')
+    theme.append(dialog, drawer, toast, popover, tooltip, select, autocomplete)
+    await Promise.all([
+      dialog.updateComplete,
+      drawer.updateComplete,
+      toast.updateComplete,
+      popover.updateComplete,
+      tooltip.updateComplete,
+      select.updateComplete,
+      autocomplete.updateComplete
+    ])
+    const { panel } = createMenuPortalOverlay('context-menu')
+
+    expectOutline(query<HTMLElement>(dialog.shadowRoot, '.wui-dialog-body'), '1px')
+    expectOutline(query<HTMLElement>(drawer.shadowRoot, '.wui-drawer-body'), '1px')
+    expectOutline(query<HTMLElement>(toast.shadowRoot, '.toast'), '1px')
+    expectOutline(query<HTMLElement>(popover.shadowRoot, '.popover-panel'), '1px')
+    expectOutline(query<HTMLElement>(tooltip.shadowRoot, '.tooltip-panel'), '1px')
+    expectOutline(query<HTMLElement>(select.shadowRoot, '.select-overlay'), '1px')
+    expectOutline(query<HTMLElement>(autocomplete.shadowRoot, '.autocomplete-overlay'), '1px')
+    expectOutline(panel, '1px')
+    expect(getComputedStyle(panel).outlineColor, 'menu panel 轮廓应取系统前景色').toBe(readSystemColors().buttonText)
+  })
+})

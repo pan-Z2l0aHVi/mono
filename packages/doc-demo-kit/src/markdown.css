@@ -49,3 +49,10 @@
 web-ui-theme[resolved-appearance='dark'] .mdm-markdown .mdm-heading-mark {
   color: var(--wui-color-accent-text, color-mix(in srgb, var(--wui-color-accent, #0a84ff) 75%, white));
 }
+
+@media (forced-colors: active) {
+  .mdm-markdown :not(pre) > code,
+  .mdm-markdown pre:not(.shiki) {
+    border: 1px solid ButtonText;
+  }
+}

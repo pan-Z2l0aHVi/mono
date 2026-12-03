@@ -20,7 +20,8 @@ const lightBlock = style.slice(style.indexOf(":host([appearance='light'])")).spl
 const lightValue = (name: string) => lightBlock.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1].trim() ?? ''
 const darkBlock = style.slice(style.indexOf(":host([appearance='dark'])")).split('\n}')[0]
 const darkValue = (name: string) => darkBlock.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1].trim() ?? ''
-const systemDarkBlock = style.slice(style.lastIndexOf(":host([appearance='system'])")).split('\n  }')[0]
+const systemDarkBlock = style.slice(style.lastIndexOf('@media (prefers-color-scheme: dark)')).split('\n}')[0]
+if (!systemDarkBlock.includes('--wui-color-accent:')) throw new Error('systemDarkBlock 未切到暗色媒体块')
 const systemDarkValue = (name: string) => systemDarkBlock.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1].trim() ?? ''
 
 function primaryStateMixPercent(state: 'hover' | 'active'): number {

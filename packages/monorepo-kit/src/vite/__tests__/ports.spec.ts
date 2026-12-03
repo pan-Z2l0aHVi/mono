@@ -82,7 +82,7 @@ it('resolveTestPort 按 project 确定性哈希分槽并避开 macOS 临时端�
   assert.throws(() => resolveTestPort({ project: '   ', root: mainRoot, env: {} }), /project 不能为空/)
 })
 
-it('resolveTestPort 对现有 8 个浏览器项目映射到互不碰撞的基端口', () => {
+it('resolveTestPort 对现有 9 个浏览器项目映射到互不碰撞的基端口', () => {
   const mainRoot = makeRoot('dir')
   const projects = [
     'react-web-ui-demo',
@@ -92,6 +92,7 @@ it('resolveTestPort 对现有 8 个浏览器项目映射到互不碰撞的基端
     'web-ui',
     'web-ui-reduced-motion',
     'web-ui-touch',
+    'web-ui-forced-colors',
     'browser-kit'
   ]
   const ports = projects.map(project => resolveTestPort({ project, root: mainRoot, env: {} }))

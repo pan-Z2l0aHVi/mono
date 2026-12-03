@@ -195,3 +195,15 @@ input {
     var(--wui-input-number-button-size, calc(var(--wui-control-size, 36px) * 5 / 6)) * 8 / 15
   );
 }
+
+@media (forced-colors: active) {
+  .wui-input-inner {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+
+  :host([focused]) .wui-input-inner {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
