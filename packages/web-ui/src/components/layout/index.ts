@@ -10,7 +10,7 @@ import { styleMap } from 'lit/directives/style-map.js'
 import glass from '@/classes/glass.css?inline'
 import glow from '@/classes/glow.css?inline'
 import selection from '@/classes/selection.css?inline'
-import { icRoundMenuOpen, radixIconsPanelLeftMinimized } from '@/icons'
+import { codexSidebar } from '@/icons'
 import { attachDragGesture, clamp, type DragGestureHandle } from '@/shared/gesture'
 import { resolveBuiltinLabelSet } from '@/shared/locale/builtin-labels'
 import { defineVisibleAreaTracker, VisibleAreaController } from '@/shared/visible-area'
@@ -119,6 +119,15 @@ export class WebUiLayout extends LitElement {
   /** 由调用方控制是否使用移动端布局。 */
   @property({ type: Boolean, reflect: true })
   mobile = false
+
+  /*
+   * 两侧 Toggle 用同一枚 codex:sidebar。它的 24 画布自带约 5px 内缩（主体 14×14），
+   * 16px 会读成比同尺寸满幅图标小一档，所以显式抬到 18px：主体约 12px、描边 1.5px，
+   * 与 36px icon button 里的其它图标同一视觉量级（checkbox 的 codex:check 同样用 18）。
+   * 图形不带方向语义，故不再按 collapse 状态镜像翻转——镜像后分隔线跑到右侧，
+   * 会被读成「右侧栏」（移动端那枚原本就是静态的）。
+   */
+  private readonly _sidebarToggleIcon = html`<web-ui-icon .icon=${codexSidebar} size="18"></web-ui-icon>`
 
   private readonly _visibleBanner = defineVisibleAreaTracker({
     onVisibleAreaChange: area => {
@@ -394,10 +403,7 @@ export class WebUiLayout extends LitElement {
             @click="${this._toggleSidebar}"
             aria-label=${toggleLabel}
           >
-            <web-ui-icon
-              .icon=${icRoundMenuOpen}
-              style=${styleMap({ transform: isSidebarOpen ? 'none' : 'scaleX(-1)' })}
-            ></web-ui-icon>
+            ${this._sidebarToggleIcon}
           </web-ui-button>
         `
       : nothing
@@ -420,7 +426,7 @@ export class WebUiLayout extends LitElement {
                   @click="${this._toggleSidebar}"
                   aria-label=${resolveBuiltinLabelSet(this.ariaLabels, 'openNavigationMenu')}
                 >
-                  <web-ui-icon .icon=${radixIconsPanelLeftMinimized}></web-ui-icon>
+                  ${this._sidebarToggleIcon}
                 </web-ui-button>
               `
             : nothing

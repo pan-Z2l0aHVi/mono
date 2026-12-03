@@ -13,6 +13,7 @@ import biCheckLg from './bi-check-lg'
 import carbonNoImage from './carbon-no-image'
 import ciSettingsFuture from './ci-settings-future'
 import codexCheck from './codex-check'
+import codexSidebar from './codex-sidebar'
 import codiconEye from './codicon-eye'
 import cooliconsBoxOffRound from './coolicons-box-off-round'
 import cooliconsBoxTaped from './coolicons-box-taped'
@@ -148,6 +149,7 @@ export const iconGallery: Record<string, IconifyIcon> = {
   carbonNoImage,
   ciSettingsFuture,
   codexCheck,
+  codexSidebar,
   codiconEye,
   cooliconsBoxOffRound,
   cooliconsBoxTaped,
