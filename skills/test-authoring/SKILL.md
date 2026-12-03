@@ -21,7 +21,7 @@ description: 新增、修改、精简或评审异步/浏览器/契约测试时�
 
 ## 夹具与断言
 
-- **shoehorn 只管结构断言**（仅测试代码）：夹具只给部分字段用 `fromPartial<T>()`；故意传错类型（错误路径、非法入参）用 `fromAny<T, unknown>()`——第二个类型参数无默认值，显式给 `T` 时必须补 `unknown`，否则报 TS2558。两者入参都是对象字面量，**可空值不在它的定义域**：`T | null` 交给下一条，shoehorn 帮不上。
+- **shoehorn 只管结构断言**（仅测试代码）：夹具只给部分字段用 `fromPartial<T>()`（字段含 string enum 等不可结构化字面量时，对单个字段按末条局部 `as` 以保留其余字段检查）；故意传错类型（错误路径、非法入参）或结构上无法匹配的浏览器/DOM 事件对象 mock 用 `fromAny<T, unknown>()`——第二个类型参数无默认值，显式给 `T` 时必须补 `unknown`，否则报 TS2558。两者入参都是对象字面量，**可空值不在它的定义域**：`T | null` 交给下一条，shoehorn 帮不上。
 - **DOM 查询先回答「缺失算不算失败」**：算失败用 `query<T>(root, sel)`，抛错并带选择器；原生 `<dialog>` 用 `getDialog(el)`。缺失是合法状态用 `queryA11y<T>(el, sel)`，返回 `T | null` 交给 `expect(...).toBeNull()` 或 `if` 判断。`query` 的 `root` 收 `null | undefined`，`el.shadowRoot` 可原样传入；`web-ui` 走 `@/shared/test-utils`，app 包（interweave、demos）各自在 `@/__tests__/test-utils` 放一份极简本地 `query`，不从 `@greypan/web-ui` 公共 exports 暴露测试工具。
 - **一次查询只留一个失败点**：`!` 表达「这次调用我担保非空」，`el.querySelector<T>(sel)!`、`find(...)!` 都合法，失败时栈指在本行。叠加才是问题——`el.shadowRoot!.querySelector<T>(sel)!` 担保两次，前一次失败只说 `Cannot read properties of null`，把选择器信息盖掉；`queryA11y(...)!` 则把 helper 明说的「可能没有」改成「一定有」；`?.` 链上的 `!` 同样自相矛盾（`no-non-null-asserted-optional-chain`）。这些合并成一个 checked 查询：
 

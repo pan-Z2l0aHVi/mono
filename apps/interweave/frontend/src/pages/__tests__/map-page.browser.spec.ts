@@ -13,14 +13,18 @@ import type { GlobalMapDTO, LibraryChangedEventDTO, LibraryRuntime, LocalMapDTO 
 
 import MapPage from '../map/index.vue'
 
+type TagColor = GlobalMapDTO['tag_nodes'][number]['color']
+type MapResourceDTO = LocalMapDTO['resources'][number]
+type SourceType = MapResourceDTO['sources'][number]['type']
+type ResourceKind = MapResourceDTO['kind']
+
 function makeGlobalMap(): GlobalMapDTO {
-  // color 是 Go string enum：线上载荷就是裸字符串，从枚举类型收窄反而失真，故走 fromAny。
-  return fromAny<GlobalMapDTO, unknown>({
+  return fromPartial<GlobalMapDTO>({
     tag_nodes: [
       {
         tag_id: 'tag-go',
         name: 'Golang',
-        color: 'blue',
+        color: 'blue' as TagColor,
         resource_count: 3,
         x: 0,
         y: 0,
@@ -32,7 +36,7 @@ function makeGlobalMap(): GlobalMapDTO {
       {
         tag_id: 'tag-design',
         name: 'Design',
-        color: 'pink',
+        color: 'pink' as TagColor,
         resource_count: 2,
         x: 180,
         y: 0,
@@ -44,7 +48,7 @@ function makeGlobalMap(): GlobalMapDTO {
       {
         tag_id: 'tag-solo',
         name: 'SoloNote',
-        color: 'emerald',
+        color: 'emerald' as TagColor,
         resource_count: 1,
         x: 0,
         y: 220,
@@ -69,8 +73,8 @@ function makeGlobalMap(): GlobalMapDTO {
 }
 
 function makeLocalMap(tagId: string): LocalMapDTO {
-  return fromAny<LocalMapDTO, unknown>({
-    focused_tag: { id: tagId, name: 'Golang', color: 'blue' },
+  return fromPartial<LocalMapDTO>({
+    focused_tag: { id: tagId, name: 'Golang', color: 'blue' as TagColor },
     resources: [
       {
         id: 'res-1',
@@ -81,7 +85,7 @@ function makeLocalMap(tagId: string): LocalMapDTO {
         sources: [
           {
             id: 'src-1',
-            type: 'url',
+            type: 'url' as SourceType,
             location: 'https://go.dev/doc/effective_go',
             available: true,
             is_preferred: true,
@@ -89,10 +93,10 @@ function makeLocalMap(tagId: string): LocalMapDTO {
           }
         ],
         tags: [
-          { id: 'tag-go', name: 'Golang', color: 'blue' },
-          { id: 'tag-design', name: 'Design', color: 'pink' }
+          { id: 'tag-go', name: 'Golang', color: 'blue' as TagColor },
+          { id: 'tag-design', name: 'Design', color: 'pink' as TagColor }
         ],
-        kind: 'web',
+        kind: 'web' as ResourceKind,
         manual: true
       }
     ],
@@ -102,7 +106,7 @@ function makeLocalMap(tagId: string): LocalMapDTO {
       {
         tag_id: 'tag-design',
         name: 'Design',
-        color: 'pink',
+        color: 'pink' as TagColor,
         resource_count: 2,
         x: 180,
         y: 0,
@@ -124,9 +128,9 @@ function createMockRuntime() {
       getGlobalMap: vi.fn<MapCaps['getGlobalMap']>(async () => makeGlobalMap()),
       getLocalMapPage: vi.fn<MapCaps['getLocalMapPage']>(async tagId => makeLocalMap(tagId)),
       getBridgeResources: vi.fn<MapCaps['getBridgeResources']>(async () =>
-        fromAny<Awaited<ReturnType<MapCaps['getBridgeResources']>>, unknown>({
-          tag_a: { id: 'tag-go', name: 'Golang', color: 'blue' },
-          tag_b: { id: 'tag-design', name: 'Design', color: 'pink' },
+        fromPartial<Awaited<ReturnType<MapCaps['getBridgeResources']>>>({
+          tag_a: { id: 'tag-go', name: 'Golang', color: 'blue' as TagColor },
+          tag_b: { id: 'tag-design', name: 'Design', color: 'pink' as TagColor },
           resources: makeLocalMap('tag-go').resources,
           total: 1,
           has_more: false
@@ -461,7 +465,7 @@ describe('MapPage 浏览器冒烟测试', () => {
       manual: baseRes.manual
     }))
     getLocalMapPageMock.mockResolvedValueOnce(
-      fromAny<LocalMapDTO, unknown>({
+      fromPartial<LocalMapDTO>({
         focused_tag: baseLocal.focused_tag,
         resources: sixtyResources,
         total: 60,

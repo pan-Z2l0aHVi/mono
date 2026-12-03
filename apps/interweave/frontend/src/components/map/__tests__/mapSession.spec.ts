@@ -1,4 +1,4 @@
-import { fromAny, fromPartial } from '@total-typescript/shoehorn'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { nextTick, ref } from 'vue'
 
@@ -7,9 +7,12 @@ import type { GlobalMapDTO, LibraryChangedEventDTO, LibraryRuntime, LocalMapDTO 
 import { MAP_DRAWER_PAGE_SIZE, useMapSession } from '../mapSession'
 
 type MapResourceDTO = LocalMapDTO['resources'][number]
+type TagColor = GlobalMapDTO['tag_nodes'][number]['color']
+type SourceType = MapResourceDTO['sources'][number]['type']
+type ResourceKind = MapResourceDTO['kind']
 
 function makeResource(id: string, title = `资源 ${id}`): MapResourceDTO {
-  return fromAny<MapResourceDTO, unknown>({
+  return fromPartial<MapResourceDTO>({
     id,
     title,
     note: '',
@@ -18,27 +21,26 @@ function makeResource(id: string, title = `资源 ${id}`): MapResourceDTO {
     sources: [
       {
         id: `src-${id}`,
-        type: 'url',
+        type: 'url' as SourceType,
         location: `https://example.com/${id}`,
         available: true,
         is_preferred: true,
         order_index: 0
       }
     ],
-    tags: [{ id: 'tag-a', name: 'Alpha', color: 'blue' }],
-    kind: 'web',
+    tags: [{ id: 'tag-a', name: 'Alpha', color: 'blue' as TagColor }],
+    kind: 'web' as ResourceKind,
     manual: true
   })
 }
 
 function makeGlobalMap(overrides?: Partial<GlobalMapDTO>): GlobalMapDTO {
-  // color 是 Go string enum：线上载荷就是裸字符串，从枚举类型收窄反而失真，故走 fromAny。
-  return fromAny<GlobalMapDTO, unknown>({
+  return fromPartial<GlobalMapDTO>({
     tag_nodes: [
       {
         tag_id: 'tag-a',
         name: 'Alpha',
-        color: 'blue',
+        color: 'blue' as TagColor,
         resource_count: 2,
         x: 0,
         y: 0,
@@ -50,7 +52,7 @@ function makeGlobalMap(overrides?: Partial<GlobalMapDTO>): GlobalMapDTO {
       {
         tag_id: 'tag-b',
         name: 'Beta',
-        color: 'pink',
+        color: 'pink' as TagColor,
         resource_count: 1,
         x: 120,
         y: 0,
@@ -77,8 +79,8 @@ function createFakeRuntime(overrides?: { isAvailable?: boolean; map?: Partial<No
 
   const getGlobalMap = vi.fn<MapCaps['getGlobalMap']>(async () => makeGlobalMap())
   const getLocalMapPage = vi.fn<MapCaps['getLocalMapPage']>(async tagId =>
-    fromAny<LocalMapDTO, unknown>({
-      focused_tag: { id: tagId, name: 'Alpha', color: 'blue' },
+    fromPartial<LocalMapDTO>({
+      focused_tag: { id: tagId, name: 'Alpha', color: 'blue' as TagColor },
       resources: [makeResource('r1')],
       total: 1,
       has_more: false,
@@ -86,9 +88,9 @@ function createFakeRuntime(overrides?: { isAvailable?: boolean; map?: Partial<No
     })
   )
   const getBridgeResources = vi.fn<MapCaps['getBridgeResources']>(async () =>
-    fromAny<Awaited<ReturnType<MapCaps['getBridgeResources']>>, unknown>({
-      tag_a: { id: 'tag-a', name: 'Alpha', color: 'blue' },
-      tag_b: { id: 'tag-b', name: 'Beta', color: 'pink' },
+    fromPartial<Awaited<ReturnType<MapCaps['getBridgeResources']>>>({
+      tag_a: { id: 'tag-a', name: 'Alpha', color: 'blue' as TagColor },
+      tag_b: { id: 'tag-b', name: 'Beta', color: 'pink' as TagColor },
       resources: [makeResource('r1')],
       total: 1,
       has_more: false
@@ -265,8 +267,8 @@ describe('useMapSession', () => {
     const page2 = Array.from({ length: 12 }, (_, i) => makeResource(`p2-${i}`))
     ctx.getLocalMapPage
       .mockResolvedValueOnce(
-        fromAny<LocalMapDTO, unknown>({
-          focused_tag: { id: 'tag-a', name: 'Alpha', color: 'blue' },
+        fromPartial<LocalMapDTO>({
+          focused_tag: { id: 'tag-a', name: 'Alpha', color: 'blue' as TagColor },
           resources: page1,
           total: 62,
           has_more: true,
@@ -274,8 +276,8 @@ describe('useMapSession', () => {
         })
       )
       .mockResolvedValueOnce(
-        fromAny<LocalMapDTO, unknown>({
-          focused_tag: { id: 'tag-a', name: 'Alpha', color: 'blue' },
+        fromPartial<LocalMapDTO>({
+          focused_tag: { id: 'tag-a', name: 'Alpha', color: 'blue' as TagColor },
           resources: page2,
           total: 62,
           has_more: false,
@@ -283,8 +285,8 @@ describe('useMapSession', () => {
         })
       )
       .mockResolvedValueOnce(
-        fromAny<LocalMapDTO, unknown>({
-          focused_tag: { id: 'tag-a', name: 'Alpha', color: 'blue' },
+        fromPartial<LocalMapDTO>({
+          focused_tag: { id: 'tag-a', name: 'Alpha', color: 'blue' as TagColor },
           resources: [...page1, ...page2],
           total: 62,
           has_more: false,
