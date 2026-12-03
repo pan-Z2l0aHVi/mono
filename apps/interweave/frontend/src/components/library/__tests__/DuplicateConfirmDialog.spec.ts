@@ -2,7 +2,7 @@
 
 import * as browserKit from '@greypan/browser-kit'
 import type { WebUiButton, WebUiDialog, WebUiMiddleEllipsis } from '@greypan/web-ui'
-import { describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref } from 'vue'
 
 import { ResourceLocationMatchDTO } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
@@ -51,6 +51,7 @@ function footerButton(host: HTMLElement, label: string) {
   return element
 }
 
+afterEach(() => vi.restoreAllMocks())
 describe('DuplicateConfirmDialog', () => {
   it('收到 open-change(false) 时按取消裁决', async () => {
     const onCancel = vi.fn<() => void>()

@@ -487,7 +487,7 @@ describe('MapPage 浏览器冒烟测试', () => {
     getLocalMapPageMock.mockClear()
 
     emitLibraryChanged({ origin: 'mcp', scope: 'resources', resource_ids: ['res-1'] })
-    await new Promise(resolve => setTimeout(resolve, 280))
+    await vi.waitFor(() => expect(getGlobalMapMock.mock.calls.length).toBe(initialGlobalCalls + 1))
     await nextTick()
     await waitFrames(2)
 
@@ -508,7 +508,7 @@ describe('MapPage 浏览器冒烟测试', () => {
     getGlobalMapMock.mockResolvedValueOnce(withoutGo)
 
     emitLibraryChanged({ origin: 'mcp', scope: 'resources', resource_ids: ['res-1'] })
-    await new Promise(resolve => setTimeout(resolve, 280))
+    await vi.waitFor(() => expect(getGlobalMapMock.mock.calls.length).toBe(initialGlobalCalls + 2))
     await nextTick()
     await waitFrames(2)
 

@@ -2,7 +2,6 @@ package storage_test
 
 import (
 	"context"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -12,13 +11,7 @@ import (
 
 func openTestDB(t *testing.T) *storage.DB {
 	t.Helper()
-	tmpDir, err := os.MkdirTemp("", "interweave-storage-test-*")
-	if err != nil {
-		t.Fatalf("failed to create temp dir: %v", err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(tmpDir) })
-
-	db, err := storage.Open(filepath.Join(tmpDir, "test.db"))
+	db, err := storage.Open(filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
 		t.Fatalf("failed to open test db: %v", err)
 	}

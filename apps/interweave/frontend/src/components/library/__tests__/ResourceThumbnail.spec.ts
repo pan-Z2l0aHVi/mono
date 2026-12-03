@@ -12,6 +12,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
+import { query } from '@/__tests__/test-utils'
 import type { ResourceSourceView } from '@/stores/library'
 
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
@@ -73,7 +74,8 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
       expect(img?.getAttribute('src')).toBe('/resource-thumbnail/vid-1')
       expect(img?.getAttribute('loading')).toBe('lazy')
 
-      img?.dispatchEvent(new Event('error'))
+      expect(img).toBeTruthy()
+      img!.dispatchEvent(new Event('error'))
       await nextTick()
 
       expect(mounted.host.querySelector('img')).toBeNull()
@@ -105,7 +107,8 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
       expect(img?.getAttribute('src')).toBe('/resource-thumbnail/url-vid-1')
 
       // 模拟初次 404 回退到图标。
-      img?.dispatchEvent(new Event('error'))
+      expect(img).toBeTruthy()
+      img!.dispatchEvent(new Event('error'))
       await nextTick()
       expect(mounted.host.querySelector('img')).toBeNull()
 
@@ -115,7 +118,8 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
 
       const reloaded = mounted.host.querySelector('img')
       expect(reloaded?.getAttribute('src')).toBe('/resource-thumbnail/url-vid-1?v=1')
-      reloaded?.dispatchEvent(new Event('load'))
+      expect(reloaded).toBeTruthy()
+      reloaded!.dispatchEvent(new Event('load'))
       await nextTick()
       expect(isThumbnailKnownCached(source.id, source.location)).toBe(true)
     } finally {
@@ -139,7 +143,8 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
     try {
       const thumbImg = mounted.host.querySelector('img')
       expect(thumbImg?.getAttribute('src')).toBe('/resource-thumbnail/img-svg')
-      thumbImg?.dispatchEvent(new Event('error'))
+      expect(thumbImg).toBeTruthy()
+      thumbImg!.dispatchEvent(new Event('error'))
       await nextTick()
 
       const fallbackImg = mounted.host.querySelector('img')
@@ -266,7 +271,7 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
         expect(fastMounted.host.querySelector('web-ui-icon')).toBeNull()
         expect(fastMounted.host.querySelector('[data-thumbnail-spinner]')).toBeNull()
 
-        fastMounted.host.querySelector('img')?.dispatchEvent(new Event('load'))
+        query(fastMounted.host, 'img').dispatchEvent(new Event('load'))
         await nextTick()
         expect(fastMounted.host.querySelector('web-ui-icon')).toBeNull()
         expect(fastMounted.host.querySelector('[data-thumbnail-spinner]')).toBeNull()
@@ -291,7 +296,7 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
         expect(slowMounted.host.querySelector('web-ui-icon')).not.toBeNull()
         expect(slowMounted.host.querySelector('[data-thumbnail-spinner]')).not.toBeNull()
 
-        slowMounted.host.querySelector('img')?.dispatchEvent(new Event('load'))
+        query(slowMounted.host, 'img').dispatchEvent(new Event('load'))
         await nextTick()
         expect(slowMounted.host.querySelector('web-ui-icon')).toBeNull()
         expect(slowMounted.host.querySelector('[data-thumbnail-spinner]')).toBeNull()
@@ -325,7 +330,8 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
         const faviconImg = urlMounted.host.querySelector('img')
         expect(faviconImg?.getAttribute('loading')).toBe('lazy')
         expect(faviconImg?.getAttribute('decoding')).toBe('async')
-        faviconImg?.dispatchEvent(new Event('load'))
+        expect(faviconImg).toBeTruthy()
+        faviconImg!.dispatchEvent(new Event('load'))
         await nextTick()
         expect(urlMounted.host.querySelector('web-ui-icon')).toBeNull()
       } finally {
@@ -369,7 +375,8 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
         const img = mounted.host.querySelector('img')
         expect(img?.getAttribute('src')).toBe(`/resource-thumbnail/audio-src-${detail}`)
 
-        img?.dispatchEvent(new Event('error'))
+        expect(img).toBeTruthy()
+        img!.dispatchEvent(new Event('error'))
         await nextTick()
 
         expect(mounted.host.querySelector('img')).toBeNull()
