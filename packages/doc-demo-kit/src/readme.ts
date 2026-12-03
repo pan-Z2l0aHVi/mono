@@ -13,6 +13,12 @@ function resolveImageSrc(src: string, base: string): string {
   return resolved
 }
 
+/** 链接图片的 `href` 只做相对路径解析；指向仓库文件时保留 blob 页，不追加 raw 查询。 */
+function resolveLinkHref(href: string, base: string): string {
+  if (!href.startsWith('./')) return href
+  return `${base}/${href.slice(2)}`
+}
+
 /** 匹配双引号、单引号或无引号的 `rel`，避免只认一种写法而追加出重复属性。 */
 const REL_ATTR = /(^|\s)rel\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i
 
@@ -58,6 +64,7 @@ export function resolveReadmeLinks(nodes: readonly MetaNode[], base: string): Me
         }
       : {}),
     ...(node.src ? { src: resolveImageSrc(node.src, normalizedBase) } : {}),
+    ...(node.href ? { href: resolveLinkHref(node.href, normalizedBase) } : {}),
     ...(node.children ? { children: resolveReadmeLinks(node.children, normalizedBase) } : {})
   }))
 }

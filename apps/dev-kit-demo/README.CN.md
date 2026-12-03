@@ -6,7 +6,7 @@
 
 这是 `@greypan/js-kit` 与 `@greypan/browser-kit` 的文档与交互示例站。
 
-![Dev Kit Demo 预览](./docs/preview.CN.jpg)
+[![Dev Kit Demo 预览](https://pub-fe49512858e84a0c900227d3a9c9404a.r2.dev/markdown/Screenshot_JPG_localhost_2026-12-03_10-07-14.jpg)](https://pan-z2l0ahvi.github.io/mono/dev-kit-demo)
 
 **在线演示：** [Dev Kit Demo](https://pan-z2l0ahvi.github.io/mono/dev-kit-demo)
 

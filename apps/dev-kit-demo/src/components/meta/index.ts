@@ -41,7 +41,10 @@ function renderNodes(nodes: readonly MetaNode[], preview: boolean, docKey?: stri
 
 function renderNode(node: MetaNode, preview: boolean, docKey?: string, variantLabel?: string): VNode {
   if (node.label === 'codeblock') return h(Codeblock, { nodes: [node], preview, docKey })
-  if (node.label === 'img') return h('img', { src: node.src, alt: node.alt ?? '' })
+  if (node.label === 'img') {
+    const image = h('img', { src: node.src, alt: node.alt ?? '' })
+    return node.href ? h('a', { href: node.href }, [image]) : image
+  }
 
   const properties: Record<string, unknown> = {}
   if (node.id) properties.id = node.id

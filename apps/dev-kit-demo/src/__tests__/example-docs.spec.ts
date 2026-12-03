@@ -3,8 +3,11 @@ import path from 'node:path'
 
 import { parseDemoId } from '@greypan/doc-demo-kit'
 import { runExampleDocsContractTests, runNavCorpusContractTests } from '@greypan/doc-demo-kit/testing'
+import type { MetaNode } from '@greypan/md-to-meta'
+import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vite-plus/test'
 
+import { MetaComp } from '../components/meta'
 import { DEMO_REGISTRY } from '../demos/registry'
 import { loadMeta } from '../i18n/examples'
 import {
@@ -73,6 +76,20 @@ runNavCorpusContractTests({
   docsDir: unpluginWebComponentsDocsDir,
   sections: [UNPLUGIN_WEB_COMPONENTS_NAV_SECTION],
   basenameOf: item => item.path.split('/').at(-1)!
+})
+
+describe('通用 meta 渲染', () => {
+  it('链接图片渲染为可点击的 img', () => {
+    const wrapper = mount(MetaComp, {
+      props: {
+        nodes: [{ label: 'img', src: './shot.png', alt: '截图', href: 'https://example.com/demo' }] as MetaNode[]
+      }
+    })
+    const link = wrapper.find('a[href="https://example.com/demo"]')
+    expect(link.exists()).toBe(true)
+    expect(link.find('img').attributes('src')).toBe('./shot.png')
+    expect(link.find('img').attributes('alt')).toBe('截图')
+  })
 })
 
 describe('三方 demoId 契约（.md / .CN.md / DEMO_REGISTRY）', () => {

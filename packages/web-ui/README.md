@@ -12,7 +12,7 @@ English | [简体中文](./README.CN.md)
 
 ## Live demos
 
-![overview](./docs/preview.jpg)
+[![overview](https://pub-fe49512858e84a0c900227d3a9c9404a.r2.dev/markdown/Screenshot_JPG_localhost_2026-12-03_10-06-37.jpg)](https://pan-z2l0ahvi.github.io/mono/react-web-ui-demo)
 
 - [React demo](https://pan-z2l0ahvi.github.io/mono/react-web-ui-demo)
 - [Vue demo](https://pan-z2l0ahvi.github.io/mono/vue-web-ui-demo)

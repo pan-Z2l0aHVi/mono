@@ -35,6 +35,8 @@ export interface MetaNode {
   src?: string
   /** `img` 的替代文本。 */
   alt?: string
+  /** `img` 外层的链接地址；Markdown 链接包裹图片时存在。 */
+  href?: string
   /** `codeblock` 的围栏语言名；无语言时为空串。 */
   lang?: string
   /** `codeblock` 的围栏元信息（如 `demo=parse-url`）；无元信息时省略。 */

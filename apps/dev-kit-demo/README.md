@@ -6,7 +6,7 @@ English | [简体中文](./README.CN.md)
 
 Documentation and interactive playground for `@greypan/js-kit` and `@greypan/browser-kit`.
 
-![Dev Kit Demo Preview](./docs/preview.jpg)
+[![Dev Kit Demo Preview](https://pub-fe49512858e84a0c900227d3a9c9404a.r2.dev/markdown/Screenshot_JPG_localhost_2026-12-03_10-07-22.jpg)](https://pan-z2l0ahvi.github.io/mono/dev-kit-demo)
 
 **Live Demo:** [Dev Kit Demo](https://pan-z2l0ahvi.github.io/mono/dev-kit-demo)
 

@@ -92,4 +92,16 @@ describe('README 链接', () => {
     expect(customResult[0]?.src).toBe('https://example.com/repo/docs/preview.jpg')
     expect(nodes[0]?.src).toBe('./docs/preview.jpg')
   })
+
+  it('将链接图片的相对 src 与 href 一起解析到仓库位置', () => {
+    const nodes: MetaNode[] = [{ label: 'img', src: './docs/preview.jpg', alt: 'overview', href: './docs/button.md' }]
+    const result = resolveReadmeLinks(nodes, 'https://github.com/pan-Z2l0aHVi/mono/blob/main/packages/web-ui')
+    expect(result[0]).toEqual({
+      label: 'img',
+      src: 'https://github.com/pan-Z2l0aHVi/mono/blob/main/packages/web-ui/docs/preview.jpg?raw=1',
+      alt: 'overview',
+      href: 'https://github.com/pan-Z2l0aHVi/mono/blob/main/packages/web-ui/docs/button.md'
+    })
+    expect(nodes[0]?.href).toBe('./docs/button.md')
+  })
 })

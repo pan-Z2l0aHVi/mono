@@ -6,7 +6,7 @@ English | [简体中文](./README.CN.md)
 
 Vue integration and preview app for `@greypan/web-ui`. It showcases component usage in a real Vue application with interactive previews.
 
-![Vue Web UI Demo Preview](./docs/preview.jpg)
+[![Vue Web UI Demo Preview](https://pub-fe49512858e84a0c900227d3a9c9404a.r2.dev/markdown/Screenshot_JPG_localhost_2026-12-03_10-06-37.jpg)](https://pan-z2l0ahvi.github.io/mono/vue-web-ui-demo)
 
 **Live Demo:** [Vue Web UI Demo](https://pan-z2l0ahvi.github.io/mono/vue-web-ui-demo)
 

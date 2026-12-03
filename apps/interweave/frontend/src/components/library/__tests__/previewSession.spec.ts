@@ -485,6 +485,40 @@ describe('createPreviewSession', () => {
     }
   })
 
+  it('链接图片保留安全 href，不安全链接只丢链接保留图片', async () => {
+    const renderer: PreviewRendererPort = {
+      parseMarkdown: vi.fn<PreviewRendererPort['parseMarkdown']>(async () => ({
+        nodes: [
+          { label: 'img', src: 'https://example.com/ok.png', alt: 'ok', href: 'https://example.com/demo' },
+          { label: 'img', src: 'https://example.com/ok.png', alt: 'bad', href: 'file:///etc/passwd' }
+        ]
+      })),
+      highlightCode: vi.fn<PreviewRendererPort['highlightCode']>(async code => code)
+    }
+    const open = ref(true)
+    const resource = ref<ResourceView | null>(
+      resourceOf(fileSource({ location: '/tmp/doc.md' }), ResourceKind.ResourceKindDocument)
+    )
+    const session = createPreviewSession(
+      { open: () => open.value, resource: () => resource.value },
+      { fetchText: async () => textResponse('# doc'), renderer }
+    )
+
+    try {
+      await flush()
+      expect(session.state.value).toMatchObject({
+        kind: 'markdown',
+        status: 'ready',
+        nodes: [
+          { label: 'img', src: 'https://example.com/ok.png', alt: 'ok', href: 'https://example.com/demo' },
+          { label: 'img', src: 'https://example.com/ok.png', alt: 'bad' }
+        ]
+      })
+    } finally {
+      session.dispose()
+    }
+  })
+
   it('代码预览超过字节/行数阈值或着色失败时降级纯文本不留白', async () => {
     const highlightCode = vi.fn<PreviewRendererPort['highlightCode']>(async () => '<pre>highlighted</pre>')
     const resource = ref<ResourceView | null>(

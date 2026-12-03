@@ -60,7 +60,7 @@ const meta = [
   { label: 'ul', children: [{ label: 'li', content: 'One item' }] },
   { label: 'table', children: [{ label: 'tr', children: [{ label: 'th', content: 'Prop' }] }] },
   { label: 'hr' },
-  { label: 'img', src: '...', alt: '...' },
+  { label: 'img', src: '...', alt: '...', href: '...' },
   {
     label: 'codeblock',
     lang: 'tsx',
@@ -75,6 +75,7 @@ export default meta
 - `label` is an HTML tag name. The only exception is `codeblock`.
 - Inline formatting is already rendered as HTML in `content`.
 - `children` carries structural nesting for lists, tables, and blockquotes.
+- A Markdown image wrapped in a link keeps its `img` node; the link target is stored in `href`.
 - Heading ids are `section-<n>` in document order.
 - `load` is a dynamic import, so the bundler can split it into its own chunk. It exists only when `lang` is listed in `exec`.
 - Identical code blocks share one file.

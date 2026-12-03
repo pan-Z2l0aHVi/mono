@@ -60,7 +60,7 @@ const meta = [
   { label: 'ul', children: [{ label: 'li', content: '条目' }] },
   { label: 'table', children: [{ label: 'tr', children: [{ label: 'th', content: '属性' }] }] },
   { label: 'hr' },
-  { label: 'img', src: '...', alt: '...' },
+  { label: 'img', src: '...', alt: '...', href: '...' },
   {
     label: 'codeblock',
     lang: 'tsx',
@@ -75,6 +75,7 @@ export default meta
 - `label` 是 HTML 标签名，唯一例外是 `codeblock`。
 - 行内格式已经渲染成 HTML，放在 `content` 中。
 - `children` 承载列表、表格和引用块的结构嵌套。
+- 被 Markdown 链接包裹的图片仍保留 `img` 节点，链接地址放在 `href`。
 - 标题 id 按文档内顺序为 `section-<n>`。
 - `load` 是动态 import，方便打包器单独切分。只有 `lang` 出现在 `exec` 中时才存在。
 - 相同内容的代码围栏共享一个文件。

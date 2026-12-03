@@ -84,6 +84,17 @@ describe('parseMarkdown 的结构投影', () => {
     expect(nodes.find(node => node.label === 'img')).toEqual({ label: 'img', src: './shot.png', alt: '截图' })
   })
 
+  it('链接包裹的图片仍提成结构化节点并保留链接', async () => {
+    const doc = '[![截图](./shot.png)](https://example.com/demo)'
+    const { nodes } = await parseMarkdown(doc, 'button.md', { exec: [] })
+    expect(nodes[0]).toEqual({
+      label: 'img',
+      src: './shot.png',
+      alt: '截图',
+      href: 'https://example.com/demo'
+    })
+  })
+
   it('所有围栏都落盘，扩展名即语言名，无语言落 .txt', async () => {
     const { nodes, codeFiles } = await parseMarkdown(DOC, 'button.md', { exec: [] })
     const blocks = nodes.filter(node => node.label === 'codeblock')
