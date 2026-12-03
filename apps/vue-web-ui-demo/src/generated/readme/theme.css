@@ -168,6 +168,11 @@
   margin: 8px 0;
 }
 
+.mdm-table-wrap:focus-visible {
+  outline: 2px solid var(--wui-color-accent, #0088fe);
+  outline-offset: 2px;
+}
+
 .mdm-markdown table {
   border-spacing: 0;
   border-collapse: collapse;
