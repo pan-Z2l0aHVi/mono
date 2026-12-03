@@ -62,34 +62,36 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="grid gap-4 sm:grid-cols-2 text-sm">
-    <div class="flex flex-col gap-2">
-      <div class="font-medium">debounce (350ms)</div>
-      <input
-        :value="inputText"
-        type="text"
-        placeholder="快速输入观察防抖效果"
-        aria-label="防抖测试输入"
-        class="rounded border border-(--wui-color-border) px-3 py-1.5 text-xs"
-        @input="onType"
-      />
-      <div class="font-mono text-xs">
-        raw: {{ rawCount }} | debounced: {{ debouncedCount }} | value: {{ JSON.stringify(debouncedValue) }}
+  <div class="@container/demo">
+    <div class="grid gap-4 @sm/demo:grid-cols-2 text-sm">
+      <div class="flex flex-col gap-2">
+        <div class="font-medium">debounce (350ms)</div>
+        <input
+          :value="inputText"
+          type="text"
+          placeholder="快速输入观察防抖效果"
+          aria-label="防抖测试输入"
+          class="rounded border border-(--wui-color-border) px-3 py-1.5 text-xs"
+          @input="onType"
+        />
+        <div class="font-mono text-xs">
+          raw: {{ rawCount }} | debounced: {{ debouncedCount }} | value: {{ JSON.stringify(debouncedValue) }}
+        </div>
       </div>
-    </div>
 
-    <div class="flex flex-col gap-2">
-      <div class="font-medium">defineControllableInterval (800ms)</div>
-      <div class="flex flex-wrap gap-2">
-        <web-ui-button variant="primary" size="28" @click="startTimer">启动</web-ui-button>
-        <web-ui-button variant="secondary" size="28" :disabled="!running || paused" @click="pauseTimer"
-          >暂停</web-ui-button
-        >
-        <web-ui-button variant="secondary" size="28" :disabled="!paused" @click="resumeTimer">恢复</web-ui-button>
-        <web-ui-button variant="ghost" size="28" @click="stopTimer">停止</web-ui-button>
-      </div>
-      <div class="font-mono text-xs">
-        ticks: {{ ticks }} | state: {{ running ? (paused ? 'paused' : 'running') : 'stopped' }}
+      <div class="flex flex-col gap-2">
+        <div class="font-medium">defineControllableInterval (800ms)</div>
+        <div class="flex flex-wrap gap-2">
+          <web-ui-button variant="primary" size="28" @click="startTimer">启动</web-ui-button>
+          <web-ui-button variant="secondary" size="28" :disabled="!running || paused" @click="pauseTimer"
+            >暂停</web-ui-button
+          >
+          <web-ui-button variant="secondary" size="28" :disabled="!paused" @click="resumeTimer">恢复</web-ui-button>
+          <web-ui-button variant="ghost" size="28" @click="stopTimer">停止</web-ui-button>
+        </div>
+        <div class="font-mono text-xs">
+          ticks: {{ ticks }} | state: {{ running ? (paused ? 'paused' : 'running') : 'stopped' }}
+        </div>
       </div>
     </div>
   </div>
