@@ -92,6 +92,7 @@ export default function Demo() {
       <div className="flex flex-wrap items-center gap-3">
         <web-ui-select
           className="[--wui-input-width:140px]"
+          aria-label="Filter mode"
           value={mode}
           onChange={event => setMode(event.currentTarget.value as FilterMode)}
         >
@@ -115,7 +116,7 @@ export default function Demo() {
 <template>
   <div class="flex flex-col items-start gap-3">
     <div class="flex flex-wrap items-center gap-3">
-      <web-ui-select class="[--wui-input-width:140px]" :value="mode" @change="onModeChange">
+      <web-ui-select class="[--wui-input-width:140px]" aria-label="Filter mode" :value="mode" @change="onModeChange">
         <web-ui-option value="contains" label="contains"></web-ui-option>
         <web-ui-option value="prefix" label="prefix"></web-ui-option>
         <web-ui-option value="none" label="none"></web-ui-option>

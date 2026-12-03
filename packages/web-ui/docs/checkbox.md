@@ -66,7 +66,7 @@ function toggle(channel: string) {
 
 ### Disabled
 
-`disabled` turns interaction off: pressing does nothing and validation is skipped; group-level disabling goes on `<web-ui-checkbox-group>`, see the checkbox group below.
+`disabled` turns interaction off: pressing does nothing and validation is skipped; group-level disabling goes on `<web-ui-checkbox-group>`, see the checkbox group docs.
 
 ```tsx
 export default function Demo() {
@@ -182,7 +182,7 @@ function reset() {
 </script>
 ```
 
-To collapse several independent checkboxes into one `string[]`, with the group dispatching events and submission centrally, use `<web-ui-checkbox-group>`, see the checkbox group below.
+To collapse several independent checkboxes into one `string[]`, with the group dispatching events and submission centrally, use `<web-ui-checkbox-group>`, see the checkbox group docs.
 
 ## API
 

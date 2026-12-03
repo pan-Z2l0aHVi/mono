@@ -71,7 +71,11 @@ export default function Demo() {
     <div className="flex flex-wrap items-start gap-8">
       <div className="flex flex-col items-start gap-3">
         <span className="text-sm text-(--wui-color-text-secondary)">inset (default)</span>
-        <web-ui-segmented value={insetView} onInput={event => setInsetView(event.currentTarget.value)}>
+        <web-ui-segmented
+          value={insetView}
+          aria-label="Inset time granularity"
+          onInput={event => setInsetView(event.currentTarget.value)}
+        >
           <web-ui-segmented-trigger value="day">Day</web-ui-segmented-trigger>
           <web-ui-segmented-trigger value="week">Week</web-ui-segmented-trigger>
           <web-ui-segmented-trigger value="month">Month</web-ui-segmented-trigger>
@@ -83,6 +87,7 @@ export default function Demo() {
         <span className="text-sm text-(--wui-color-text-secondary)">raised</span>
         <web-ui-segmented
           variant="raised"
+          aria-label="Raised time granularity"
           value={raisedView}
           onInput={event => setRaisedView(event.currentTarget.value)}
         >
@@ -102,7 +107,11 @@ export default function Demo() {
   <div class="flex flex-wrap items-start gap-8">
     <div class="flex flex-col items-start gap-3">
       <span class="text-sm text-(--wui-color-text-secondary)">inset (default)</span>
-      <web-ui-segmented :value="insetView" @input="insetView = $event.currentTarget.value">
+      <web-ui-segmented
+        :value="insetView"
+        aria-label="Inset time granularity"
+        @input="insetView = $event.currentTarget.value"
+      >
         <web-ui-segmented-trigger value="day">Day</web-ui-segmented-trigger>
         <web-ui-segmented-trigger value="week">Week</web-ui-segmented-trigger>
         <web-ui-segmented-trigger value="month">Month</web-ui-segmented-trigger>
@@ -112,7 +121,12 @@ export default function Demo() {
 
     <div class="flex flex-col items-start gap-3">
       <span class="text-sm text-(--wui-color-text-secondary)">raised</span>
-      <web-ui-segmented variant="raised" :value="raisedView" @input="raisedView = $event.currentTarget.value">
+      <web-ui-segmented
+        variant="raised"
+        aria-label="Raised time granularity"
+        :value="raisedView"
+        @input="raisedView = $event.currentTarget.value"
+      >
         <web-ui-segmented-trigger value="day">Day</web-ui-segmented-trigger>
         <web-ui-segmented-trigger value="week">Week</web-ui-segmented-trigger>
         <web-ui-segmented-trigger value="month">Month</web-ui-segmented-trigger>
@@ -145,7 +159,11 @@ export default function Demo() {
     <div className="flex flex-wrap items-start gap-8">
       <div className="flex flex-col items-start gap-3">
         <span className="text-sm text-(--wui-color-text-secondary)">Item disabled</span>
-        <web-ui-segmented value={view} onInput={event => setView(event.currentTarget.value)}>
+        <web-ui-segmented
+          value={view}
+          aria-label="Item disabled view"
+          onInput={event => setView(event.currentTarget.value)}
+        >
           <web-ui-segmented-trigger value="list">List</web-ui-segmented-trigger>
           <web-ui-segmented-trigger value="grid" disabled>
             Grid
@@ -157,7 +175,7 @@ export default function Demo() {
 
       <div className="flex flex-col items-start gap-3">
         <span className="text-sm text-(--wui-color-text-secondary)">Group disabled</span>
-        <web-ui-segmented disabled value={lockedView}>
+        <web-ui-segmented disabled aria-label="Group disabled view" value={lockedView}>
           <web-ui-segmented-trigger value="list">List</web-ui-segmented-trigger>
           <web-ui-segmented-trigger value="grid">Grid</web-ui-segmented-trigger>
           <web-ui-segmented-trigger value="board">Board</web-ui-segmented-trigger>
@@ -174,7 +192,7 @@ export default function Demo() {
   <div class="flex flex-wrap items-start gap-8">
     <div class="flex flex-col items-start gap-3">
       <span class="text-sm text-(--wui-color-text-secondary)">Item disabled</span>
-      <web-ui-segmented :value="view" @input="view = $event.currentTarget.value">
+      <web-ui-segmented :value="view" aria-label="Item disabled view" @input="view = $event.currentTarget.value">
         <web-ui-segmented-trigger value="list">List</web-ui-segmented-trigger>
         <web-ui-segmented-trigger value="grid" disabled>Grid</web-ui-segmented-trigger>
         <web-ui-segmented-trigger value="board">Board</web-ui-segmented-trigger>
@@ -184,7 +202,7 @@ export default function Demo() {
 
     <div class="flex flex-col items-start gap-3">
       <span class="text-sm text-(--wui-color-text-secondary)">Group disabled</span>
-      <web-ui-segmented disabled :value="lockedView">
+      <web-ui-segmented disabled aria-label="Group disabled view" :value="lockedView">
         <web-ui-segmented-trigger value="list">List</web-ui-segmented-trigger>
         <web-ui-segmented-trigger value="grid">Grid</web-ui-segmented-trigger>
         <web-ui-segmented-trigger value="board">Board</web-ui-segmented-trigger>
@@ -277,7 +295,12 @@ export default function Demo() {
         setSubmitted(fields.join(' · '))
       }}
     >
-      <web-ui-segmented name="day" value={day} onInput={event => setDay(event.currentTarget.value)}>
+      <web-ui-segmented
+        name="day"
+        aria-label="Weekday"
+        value={day}
+        onInput={event => setDay(event.currentTarget.value)}
+      >
         <web-ui-segmented-trigger value="mon">Mon</web-ui-segmented-trigger>
         <web-ui-segmented-trigger value="tue">Tue</web-ui-segmented-trigger>
         <web-ui-segmented-trigger value="wed">Wed</web-ui-segmented-trigger>
@@ -307,7 +330,7 @@ export default function Demo() {
 ```vue
 <template>
   <form ref="form" class="flex flex-col items-start gap-3" @submit="onSubmit">
-    <web-ui-segmented name="day" :value="day" @input="day = $event.currentTarget.value">
+    <web-ui-segmented name="day" aria-label="Weekday" :value="day" @input="day = $event.currentTarget.value">
       <web-ui-segmented-trigger value="mon">Mon</web-ui-segmented-trigger>
       <web-ui-segmented-trigger value="tue">Tue</web-ui-segmented-trigger>
       <web-ui-segmented-trigger value="wed">Wed</web-ui-segmented-trigger>
@@ -364,6 +387,7 @@ export default function Demo() {
     <div className="flex flex-col items-start gap-3">
       <web-ui-segmented
         value={view}
+        aria-label="Event counter time granularity"
         onInput={event => {
           setView(event.currentTarget.value)
           setInputCount(count => count + 1)
@@ -389,7 +413,7 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex flex-col items-start gap-3">
-    <web-ui-segmented :value="view" @input="onInput" @change="onChange">
+    <web-ui-segmented :value="view" aria-label="Event counter time granularity" @input="onInput" @change="onChange">
       <web-ui-segmented-trigger value="day">Day</web-ui-segmented-trigger>
       <web-ui-segmented-trigger value="week">Week</web-ui-segmented-trigger>
       <web-ui-segmented-trigger value="month">Month</web-ui-segmented-trigger>

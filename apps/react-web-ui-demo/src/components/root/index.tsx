@@ -4,17 +4,22 @@ import {
   createShellState,
   DOC_CONTENT_CLASS,
   findComponentRoute,
+  findComponentSubdoc,
+  isComponentGroupActive,
   isNavActive,
   NAV_ITEM_CLASS,
   NAV_SECTIONS,
   NAV_SECTION_TITLE_CLASS,
+  scrollActiveSidebarLink,
+  type NavItem,
   type NavSectionId
 } from '@greypan/doc-demo-kit'
-import { toast, type WebUiSelect } from '@greypan/web-ui'
+import { toast, type WebUiCollapse, type WebUiSelect } from '@greypan/web-ui'
 import {
   antDesignSyncOutlined,
   icOutlineMotionPhotosOff,
   icOutlineMotionPhotosOn,
+  lucideChevronRight,
   lucideContrast,
   lucideLanguages,
   lucideMoon,
@@ -89,10 +94,11 @@ interface SidebarNavLinkProps {
   title?: string
   active: boolean
   collapsed: boolean
+  className?: string
   onNavigate: () => void
 }
 
-function SidebarNavLink({ to, label, title, active, collapsed, onNavigate }: SidebarNavLinkProps) {
+function SidebarNavLink({ to, label, title, active, collapsed, className, onNavigate }: SidebarNavLinkProps) {
   const link = (
     <Link
       to={to}
@@ -100,7 +106,8 @@ function SidebarNavLink({ to, label, title, active, collapsed, onNavigate }: Sid
         NAV_ITEM_CLASS +
         ' demo-nav-link' +
         (active ? '' : ' hover:bg-[#1b1b30]/4 dark:hover:bg-white/6') +
-        (collapsed ? ' w-9 justify-center' : ' w-full')
+        (collapsed ? ' w-9 justify-center' : ' w-full') +
+        (className ? ` ${className}` : '')
       }
       data-active={active}
       aria-current={active ? 'page' : undefined}
@@ -123,6 +130,94 @@ function SidebarNavLink({ to, label, title, active, collapsed, onNavigate }: Sid
   )
 }
 
+interface SidebarComponentItemProps {
+  item: NavItem
+  pathname: string
+  collapsed: boolean
+  expanded: boolean
+  onToggle: (path: string, open: boolean) => void
+  onNavigate: () => void
+}
+
+function SidebarComponentItem({
+  item,
+  pathname,
+  collapsed,
+  expanded,
+  onToggle,
+  onNavigate
+}: SidebarComponentItemProps) {
+  const collapseRef = useRef<WebUiCollapse | null>(null)
+  const entry = findComponentRoute(item.path)
+  const subdocs = entry?.subdocs ?? []
+
+  useEffect(() => {
+    const el = collapseRef.current
+    if (!el) return
+    const handleOpenChange = (event: Event) => {
+      if (event.target !== event.currentTarget) return
+      const detail = (event as CustomEvent<{ open: boolean }>).detail
+      if (detail) onToggle(item.path, detail.open)
+    }
+    el.addEventListener('open-change', handleOpenChange)
+    return () => el.removeEventListener('open-change', handleOpenChange)
+  }, [item.path, onToggle])
+
+  if (subdocs.length === 0 || collapsed) {
+    const active = collapsed ? isComponentGroupActive(pathname, item.path) : isNavActive(pathname, item.path)
+    return (
+      <SidebarNavLink to={item.path} label={item.label} active={active} collapsed={collapsed} onNavigate={onNavigate} />
+    )
+  }
+
+  return (
+    <div className="grid gap-1 min-w-0" data-nav-group={item.path}>
+      <div className="flex items-center gap-1 min-w-0">
+        <SidebarNavLink
+          to={item.path}
+          label={item.label}
+          active={isNavActive(pathname, item.path)}
+          collapsed={false}
+          className="min-w-0 flex-1"
+          onNavigate={onNavigate}
+        />
+        <button
+          type="button"
+          className="flex size-8 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-(--wui-color-text-secondary) hover:bg-[#1b1b30]/6 dark:hover:bg-white/10 cursor-pointer"
+          aria-expanded={expanded}
+          aria-label={expanded ? `收起 ${item.label} 子菜单` : `展开 ${item.label} 子菜单`}
+          onClick={() => onToggle(item.path, !expanded)}
+        >
+          <web-ui-icon
+            icon={lucideChevronRight}
+            size={15}
+            className={
+              'transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none' +
+              (expanded ? ' rotate-90' : '')
+            }
+          ></web-ui-icon>
+        </button>
+      </div>
+      <web-ui-collapse ref={collapseRef} className="w-full min-w-0" open={expanded}>
+        <div slot="content" className="w-full min-w-0">
+          <div className="grid min-w-0 grid-cols-1 gap-1 pl-3">
+            {subdocs.map(sub => (
+              <SidebarNavLink
+                key={sub.path}
+                to={sub.path}
+                label={sub.title}
+                active={isNavActive(pathname, sub.path)}
+                collapsed={false}
+                onNavigate={onNavigate}
+              />
+            ))}
+          </div>
+        </div>
+      </web-ui-collapse>
+    </div>
+  )
+}
+
 export function Root() {
   const { locale, setLocale, pending: localePending } = useLocale()
   const { shell, snapshot, isMobileSidebar } = useShellState()
@@ -136,6 +231,34 @@ export function Root() {
   const pathname = useRouterState({
     select: s => (s.resolvedLocation ?? s.location).pathname
   })
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(() => {
+    const initial: Record<string, boolean> = {}
+    for (const section of NAV_SECTIONS) {
+      for (const item of section.items) {
+        if (isComponentGroupActive(pathname, item.path)) {
+          initial[item.path] = true
+        }
+      }
+    }
+    return initial
+  })
+
+  const [prevPathname, setPrevPathname] = useState(pathname)
+  if (prevPathname !== pathname) {
+    setPrevPathname(pathname)
+    for (const section of NAV_SECTIONS) {
+      for (const item of section.items) {
+        if (isComponentGroupActive(pathname, item.path) && !expandedGroups[item.path]) {
+          setExpandedGroups(prev => ({ ...prev, [item.path]: true }))
+          break
+        }
+      }
+    }
+  }
+
+  const handleToggleGroup = useCallback((path: string, open: boolean) => {
+    setExpandedGroups(prev => ({ ...prev, [path]: open }))
+  }, [])
 
   // 整页 scrollbar 接管的是 document 的滚动元素，不是某个 DOM 容器，所以没有可渲染的宿主元素，
   // 只能直接初始化 body。
@@ -144,20 +267,26 @@ export function Root() {
     initPageScrollbars(document.body)
   }, [initPageScrollbars])
 
+  const isFirstSidebarScrollRef = useRef(true)
+
   useEffect(() => {
     const id = requestAnimationFrame(() => {
-      const link = navSidebarRef.current?.getElement()?.querySelector('[data-active="true"]')
-      link?.scrollIntoView({ block: 'center' })
+      const block = isFirstSidebarScrollRef.current ? 'center' : 'nearest'
+      isFirstSidebarScrollRef.current = false
+      scrollActiveSidebarLink(navSidebarRef.current, { block })
     })
     return () => cancelAnimationFrame(id)
-  }, [])
+  }, [pathname])
 
   const routeTitle = useRouterState({
     select: s => {
       const last = s.matches.at(-1)
       if (last?.staticData.title) return last.staticData.title
-      const slug = (last?.params as { component?: string } | undefined)?.component
-      return slug ? findComponentRoute(slug)?.title : undefined
+      const params = last?.params as { component?: string; subdoc?: string } | undefined
+      if (params?.component && params?.subdoc) {
+        return findComponentSubdoc(params.component, params.subdoc)?.title
+      }
+      return params?.component ? findComponentRoute(params.component)?.title : undefined
     }
   })
 
@@ -364,12 +493,13 @@ export function Root() {
                         <NavSectionTitle id={section.id} />
                       </h2>
                       {section.items.map(item => (
-                        <SidebarNavLink
+                        <SidebarComponentItem
                           key={item.path}
-                          to={item.path}
-                          label={item.label}
-                          active={isNavActive(pathname, item.path)}
+                          item={item}
+                          pathname={pathname}
                           collapsed={navCollapsed}
+                          expanded={Boolean(expandedGroups[item.path])}
+                          onToggle={handleToggleGroup}
                           onNavigate={() => shell.setSidebarOpen(false)}
                         />
                       ))}

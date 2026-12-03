@@ -142,7 +142,7 @@ export default function Demo() {
   const [lang, setLang] = useState('en')
 
   return (
-    <web-ui-select value={lang} onChange={event => setLang(event.currentTarget.value)}>
+    <web-ui-select value={lang} aria-label="选择语言" onChange={event => setLang(event.currentTarget.value)}>
       <div slot="trigger" className="flex items-center gap-1.5">
         <web-ui-icon icon={lucideGlobe}></web-ui-icon>
         <span className="text-sm">{LABELS[lang] ?? '选择语言'}</span>
@@ -157,7 +157,7 @@ export default function Demo() {
 
 ```vue
 <template>
-  <web-ui-select :value="lang" @change="lang = $event.currentTarget.value">
+  <web-ui-select :value="lang" aria-label="选择语言" @change="lang = $event.currentTarget.value">
     <div slot="trigger" class="flex items-center gap-1.5">
       <web-ui-icon :icon="lucideGlobe"></web-ui-icon>
       <span class="text-sm">{{ LABELS[lang] ?? '选择语言' }}</span>

@@ -321,7 +321,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     expect(
       [...navRoot().querySelectorAll('[role="group"]')].map(group => [
         group.querySelector('h2')?.textContent?.trim(),
-        [...group.querySelectorAll('a')].map(link => link.getAttribute('aria-label'))
+        [...group.querySelectorAll('a:not(web-ui-collapse a)')].map(link => link.getAttribute('aria-label'))
       ])
     ).toEqual([
       ['通用', ['Button', 'Icon']],
@@ -393,7 +393,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     await changeViewport({ width: 1440, height: 900 })
     await mountAppShell()
 
-    const links = [...navRoot().querySelectorAll<HTMLAnchorElement>('a')]
+    const links = [...navRoot().querySelectorAll<HTMLAnchorElement>('a:not(web-ui-collapse a)')]
     const fullLabels = links.map(link => link.getAttribute('aria-label'))
     expect(links).toHaveLength(37)
     expect(links.map(link => link.querySelector('span')?.textContent?.trim())).toEqual(fullLabels)
@@ -423,7 +423,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
 
     await requestCollapse(false)
 
-    const expandedLinks = [...navRoot().querySelectorAll<HTMLAnchorElement>('a')]
+    const expandedLinks = [...navRoot().querySelectorAll<HTMLAnchorElement>('a:not(web-ui-collapse a)')]
     expect(expandedLinks.map(link => link.querySelector('span')?.textContent?.trim())).toEqual(fullLabels)
     expect(expandedLinks.every(link => link.closest('web-ui-tooltip') === null)).toBe(true)
     expect(expandedLinks.slice(3).every(link => link.title === '')).toBe(true)
@@ -830,5 +830,68 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
         throw new Error('搜索输入框尚未出现')
       }
     })
+  })
+
+  it('桌面直达侧栏靠后项时仅滚动侧栏不冒泡 window.scrollY，且子路由自动展开支持手动折叠', async () => {
+    await setViewport(DESKTOP_VIEWPORT.width, DESKTOP_VIEWPORT.height)
+    localStorage.setItem('locale', 'zh-CN')
+    await loadShellLocale('zh-CN')
+
+    const rootRoute = createRootRoute({ component: Root })
+    const compRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      path: '/components/$component',
+      component: () => <div className="h-[2000px]" />
+    })
+    const subRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      path: '/components/$component/$subdoc',
+      component: () => <div className="h-[2000px]" />
+    })
+    const router = createRouter({
+      routeTree: rootRoute.addChildren([compRoute, subRoute]),
+      history: createMemoryHistory({ initialEntries: ['/components/toast'] })
+    })
+
+    render(
+      <LocaleProvider>
+        <RouterProvider router={router} />
+      </LocaleProvider>
+    )
+    await waitFor(() => {
+      if (!document.querySelector('[data-active="true"]')) throw new Error('active nav item not mounted')
+    })
+    await act(async () => {
+      await layoutRoot().updateComplete
+      await nextFrame()
+      await nextFrame()
+    })
+
+    expect(window.scrollY).toBe(0)
+    const viewport = navRoot().querySelector<HTMLElement>('[data-overlayscrollbars-viewport]')
+    expect(viewport).toBeTruthy()
+    expect(viewport!.scrollTop).toBeGreaterThan(0)
+
+    await act(async () => {
+      await router.navigate({
+        to: '/components/$component/$subdoc',
+        params: { component: 'button', subdoc: 'button-group' }
+      })
+    })
+    await waitFor(() => {
+      if (document.title !== 'ButtonGroup') throw new Error(`unexpected title: ${document.title}`)
+    })
+
+    const buttonGroup = navRoot().querySelector('[data-nav-group="/components/button"]')
+    expect(buttonGroup).toBeTruthy()
+    const toggleBtn = buttonGroup!.querySelector<HTMLButtonElement>('button[aria-expanded]')
+    expect(toggleBtn?.getAttribute('aria-expanded')).toBe('true')
+    const subLink = buttonGroup!.querySelector('a[href="/components/button/button-group"]')
+    expect(subLink?.getAttribute('data-active')).toBe('true')
+
+    await act(async () => {
+      await userEvent.click(toggleBtn!)
+    })
+    expect(toggleBtn?.getAttribute('aria-expanded')).toBe('false')
   })
 })

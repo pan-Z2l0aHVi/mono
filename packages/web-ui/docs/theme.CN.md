@@ -31,7 +31,7 @@ export default function Demo() {
             <div className="flex flex-wrap items-center gap-2">
               <web-ui-button variant="primary">主要</web-ui-button>
               <web-ui-button variant="secondary">次要</web-ui-button>
-              <web-ui-switch checked></web-ui-switch>
+              <web-ui-switch checked aria-label={labels[item]}></web-ui-switch>
             </div>
           </div>
         </web-ui-theme>
@@ -51,7 +51,7 @@ export default function Demo() {
         <div class="flex flex-wrap items-center gap-2">
           <web-ui-button variant="primary">主要</web-ui-button>
           <web-ui-button variant="secondary">次要</web-ui-button>
-          <web-ui-switch checked></web-ui-switch>
+          <web-ui-switch checked :aria-label="labels[item]"></web-ui-switch>
         </div>
       </div>
     </web-ui-theme>
@@ -111,7 +111,7 @@ export default function Demo() {
               </web-ui-segmented>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <web-ui-input value="作用域内的输入框"></web-ui-input>
+              <web-ui-input value="作用域内的输入框" aria-label="作用域内的输入框"></web-ui-input>
               <web-ui-button variant="primary">确认</web-ui-button>
             </div>
           </div>
@@ -144,7 +144,7 @@ export default function Demo() {
             </web-ui-segmented>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <web-ui-input value="作用域内的输入框"></web-ui-input>
+            <web-ui-input value="作用域内的输入框" aria-label="作用域内的输入框"></web-ui-input>
             <web-ui-button variant="primary">确认</web-ui-button>
           </div>
         </div>
@@ -659,13 +659,13 @@ export default function Demo() {
         <div className="flex flex-col items-start gap-[var(--wui-space-4)]">
           <p className="m-0 text-sm text-(--wui-color-text-secondary)">作用域默认值</p>
           <web-ui-button variant="primary">确定</web-ui-button>
-          <web-ui-input value="宽度与高度都取默认档"></web-ui-input>
+          <web-ui-input value="宽度与高度都取默认档" aria-label="作用域默认值输入框"></web-ui-input>
         </div>
 
         <div className="flex flex-col items-start gap-[var(--wui-space-4)] [--wui-control-size:44px] [--wui-input-width:240px] [--wui-space-4:24px] [--wui-color-accent:#0f7b6c]">
           <p className="m-0 text-sm text-(--wui-color-text-secondary)">同一作用域内抬高一档</p>
           <web-ui-button variant="primary">确定</web-ui-button>
-          <web-ui-input value="抬高了控件高度与宽度"></web-ui-input>
+          <web-ui-input value="抬高了控件高度与宽度" aria-label="抬高尺寸输入框"></web-ui-input>
         </div>
       </div>
     </web-ui-theme>
@@ -680,7 +680,7 @@ export default function Demo() {
       <div class="flex flex-col items-start gap-[var(--wui-space-4)]">
         <p class="m-0 text-sm text-(--wui-color-text-secondary)">作用域默认值</p>
         <web-ui-button variant="primary">确定</web-ui-button>
-        <web-ui-input value="宽度与高度都取默认档"></web-ui-input>
+        <web-ui-input value="宽度与高度都取默认档" aria-label="作用域默认值输入框"></web-ui-input>
       </div>
 
       <div
@@ -688,7 +688,7 @@ export default function Demo() {
       >
         <p class="m-0 text-sm text-(--wui-color-text-secondary)">同一作用域内抬高一档</p>
         <web-ui-button variant="primary">确定</web-ui-button>
-        <web-ui-input value="抬高了控件高度与宽度"></web-ui-input>
+        <web-ui-input value="抬高了控件高度与宽度" aria-label="抬高尺寸输入框"></web-ui-input>
       </div>
     </div>
   </web-ui-theme>

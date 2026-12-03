@@ -14,8 +14,8 @@ Without a `value`, the component holds the number itself, defaulting to `0`. `va
 export default function Demo() {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <web-ui-input-number></web-ui-input-number>
-      <web-ui-input-number value={12}></web-ui-input-number>
+      <web-ui-input-number aria-label="Basic number input"></web-ui-input-number>
+      <web-ui-input-number value={12} aria-label="Initial value number input"></web-ui-input-number>
       <web-ui-input-number placeholder="pcs" value={0}></web-ui-input-number>
     </div>
   )
@@ -25,8 +25,8 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex flex-wrap items-center gap-3">
-    <web-ui-input-number></web-ui-input-number>
-    <web-ui-input-number :value="12"></web-ui-input-number>
+    <web-ui-input-number aria-label="Basic number input"></web-ui-input-number>
+    <web-ui-input-number :value="12" aria-label="Initial value number input"></web-ui-input-number>
     <web-ui-input-number placeholder="pcs" :value="0"></web-ui-input-number>
   </div>
 </template>
@@ -40,9 +40,9 @@ export default function Demo() {
 export default function Demo() {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <web-ui-input-number value={5} min={0} max={10}></web-ui-input-number>
-      <web-ui-input-number value={20} min={0} max={100} step={5}></web-ui-input-number>
-      <web-ui-input-number value={999} min={0} max={100}></web-ui-input-number>
+      <web-ui-input-number value={5} min={0} max={10} aria-label="0 to 10"></web-ui-input-number>
+      <web-ui-input-number value={20} min={0} max={100} step={5} aria-label="Step 5"></web-ui-input-number>
+      <web-ui-input-number value={999} min={0} max={100} aria-label="Clamped out-of-range value"></web-ui-input-number>
     </div>
   )
 }
@@ -51,9 +51,9 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex flex-wrap items-center gap-3">
-    <web-ui-input-number :value="5" :min="0" :max="10"></web-ui-input-number>
-    <web-ui-input-number :value="20" :min="0" :max="100" :step="5"></web-ui-input-number>
-    <web-ui-input-number :value="999" :min="0" :max="100"></web-ui-input-number>
+    <web-ui-input-number :value="5" :min="0" :max="10" aria-label="0 to 10"></web-ui-input-number>
+    <web-ui-input-number :value="20" :min="0" :max="100" :step="5" aria-label="Step 5"></web-ui-input-number>
+    <web-ui-input-number :value="999" :min="0" :max="100" aria-label="Clamped out-of-range value"></web-ui-input-number>
   </div>
 </template>
 ```
@@ -70,9 +70,22 @@ When not set explicitly, it is derived from the decimal places of `step`: with t
 export default function Demo() {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <web-ui-input-number value={1.5} precision={1} min={0} max={10}></web-ui-input-number>
-      <web-ui-input-number value={0.01} precision={2} step={0.01} min={0} max={1}></web-ui-input-number>
-      <web-ui-input-number value={2.345} precision={2}></web-ui-input-number>
+      <web-ui-input-number
+        value={1.5}
+        precision={1}
+        min={0}
+        max={10}
+        aria-label="1 decimal place"
+      ></web-ui-input-number>
+      <web-ui-input-number
+        value={0.01}
+        precision={2}
+        step={0.01}
+        min={0}
+        max={1}
+        aria-label="2 decimal places step 0.01"
+      ></web-ui-input-number>
+      <web-ui-input-number value={2.345} precision={2} aria-label="2 decimal places"></web-ui-input-number>
     </div>
   )
 }
@@ -81,9 +94,22 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex flex-wrap items-center gap-3">
-    <web-ui-input-number :value="1.5" :precision="1" :min="0" :max="10"></web-ui-input-number>
-    <web-ui-input-number :value="0.01" :precision="2" :step="0.01" :min="0" :max="1"></web-ui-input-number>
-    <web-ui-input-number :value="2.345" :precision="2"></web-ui-input-number>
+    <web-ui-input-number
+      :value="1.5"
+      :precision="1"
+      :min="0"
+      :max="10"
+      aria-label="1 decimal place"
+    ></web-ui-input-number>
+    <web-ui-input-number
+      :value="0.01"
+      :precision="2"
+      :step="0.01"
+      :min="0"
+      :max="1"
+      aria-label="2 decimal places step 0.01"
+    ></web-ui-input-number>
+    <web-ui-input-number :value="2.345" :precision="2" aria-label="2 decimal places"></web-ui-input-number>
   </div>
 </template>
 ```
@@ -110,6 +136,7 @@ export default function Demo() {
         min={0}
         max={99}
         step={1}
+        aria-label="Controlled number input"
         onInput={event => setLive(event.currentTarget.value)}
         onChange={event => setCommitted(event.currentTarget.value)}
       ></web-ui-input-number>
@@ -129,6 +156,7 @@ export default function Demo() {
       :min="0"
       :max="99"
       :step="1"
+      aria-label="Controlled number input"
       @input="live = $event.currentTarget.value"
       @change="committed = $event.currentTarget.value"
     ></web-ui-input-number>
@@ -154,8 +182,8 @@ const committed = ref(1)
 export default function Demo() {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <web-ui-input-number value={5} disabled></web-ui-input-number>
-      <web-ui-input-number value={5} readonly></web-ui-input-number>
+      <web-ui-input-number value={5} disabled aria-label="Disabled number input"></web-ui-input-number>
+      <web-ui-input-number value={5} readonly aria-label="Readonly number input"></web-ui-input-number>
     </div>
   )
 }
@@ -164,8 +192,8 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex flex-wrap items-center gap-3">
-    <web-ui-input-number :value="5" disabled></web-ui-input-number>
-    <web-ui-input-number :value="5" readonly></web-ui-input-number>
+    <web-ui-input-number :value="5" disabled aria-label="Disabled number input"></web-ui-input-number>
+    <web-ui-input-number :value="5" readonly aria-label="Readonly number input"></web-ui-input-number>
   </div>
 </template>
 ```
@@ -194,7 +222,15 @@ export default function Demo() {
         setSubmitted(fields.join(' · ') || '(no fields)')
       }}
     >
-      <web-ui-input-number name="quantity" value={3} min={1} max={9} step={1} required></web-ui-input-number>
+      <web-ui-input-number
+        name="quantity"
+        value={3}
+        min={1}
+        max={9}
+        step={1}
+        required
+        aria-label="Quantity"
+      ></web-ui-input-number>
       <web-ui-button type="submit">Submit</web-ui-button>
       <web-ui-button
         onClick={() => {
@@ -215,7 +251,15 @@ export default function Demo() {
 ```vue
 <template>
   <form ref="form" class="flex flex-wrap items-center gap-4" @submit="onSubmit">
-    <web-ui-input-number name="quantity" :value="3" :min="1" :max="9" :step="1" required></web-ui-input-number>
+    <web-ui-input-number
+      name="quantity"
+      :value="3"
+      :min="1"
+      :max="9"
+      :step="1"
+      required
+      aria-label="Quantity"
+    ></web-ui-input-number>
     <web-ui-button type="submit">Submit</web-ui-button>
     <web-ui-button @click="reset">Reset</web-ui-button>
     <output class="text-sm text-(--wui-color-text-secondary)">
@@ -254,8 +298,16 @@ The width comes from `--wui-input-width` (the same token as `<web-ui-input>`), a
 export default function Demo() {
   return (
     <div className="flex w-full max-w-full flex-wrap items-center gap-3">
-      <web-ui-input-number value={12} className="max-w-full [--wui-input-width:280px]"></web-ui-input-number>
-      <web-ui-input-number value={12} className="[--wui-input-width:120px]"></web-ui-input-number>
+      <web-ui-input-number
+        value={12}
+        className="max-w-full [--wui-input-width:280px]"
+        aria-label="Wide number input"
+      ></web-ui-input-number>
+      <web-ui-input-number
+        value={12}
+        className="[--wui-input-width:120px]"
+        aria-label="Narrow number input"
+      ></web-ui-input-number>
     </div>
   )
 }
@@ -264,8 +316,16 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex w-full max-w-full flex-wrap items-center gap-3">
-    <web-ui-input-number :value="12" class="max-w-full [--wui-input-width:280px]"></web-ui-input-number>
-    <web-ui-input-number :value="12" class="[--wui-input-width:120px]"></web-ui-input-number>
+    <web-ui-input-number
+      :value="12"
+      class="max-w-full [--wui-input-width:280px]"
+      aria-label="Wide number input"
+    ></web-ui-input-number>
+    <web-ui-input-number
+      :value="12"
+      class="[--wui-input-width:120px]"
+      aria-label="Narrow number input"
+    ></web-ui-input-number>
   </div>
 </template>
 ```
@@ -276,13 +336,18 @@ The step buttons default to 5/6 of the control height. Override `--wui-input-num
 
 ```tsx
 export default function Demo() {
-  return <web-ui-input-number style={{ '--wui-control-size': '48px' }}></web-ui-input-number>
+  return (
+    <web-ui-input-number
+      style={{ '--wui-control-size': '48px' }}
+      aria-label="Custom height number input"
+    ></web-ui-input-number>
+  )
 }
 ```
 
 ```vue
 <template>
-  <web-ui-input-number style="--wui-control-size: 48px"></web-ui-input-number>
+  <web-ui-input-number style="--wui-control-size: 48px" aria-label="Custom height number input"></web-ui-input-number>
 </template>
 ```
 
@@ -294,9 +359,9 @@ export default function Demo() {
 export default function Demo() {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <web-ui-input-number variant="glass" value={12}></web-ui-input-number>
-      <web-ui-input-number variant="secondary" value={12}></web-ui-input-number>
-      <web-ui-input-number variant="ghost" value={12}></web-ui-input-number>
+      <web-ui-input-number variant="glass" value={12} aria-label="Glass variant"></web-ui-input-number>
+      <web-ui-input-number variant="secondary" value={12} aria-label="Secondary variant"></web-ui-input-number>
+      <web-ui-input-number variant="ghost" value={12} aria-label="Ghost variant"></web-ui-input-number>
     </div>
   )
 }
@@ -305,9 +370,9 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex flex-wrap items-center gap-3">
-    <web-ui-input-number variant="glass" :value="12"></web-ui-input-number>
-    <web-ui-input-number variant="secondary" :value="12"></web-ui-input-number>
-    <web-ui-input-number variant="ghost" :value="12"></web-ui-input-number>
+    <web-ui-input-number variant="glass" :value="12" aria-label="Glass variant"></web-ui-input-number>
+    <web-ui-input-number variant="secondary" :value="12" aria-label="Secondary variant"></web-ui-input-number>
+    <web-ui-input-number variant="ghost" :value="12" aria-label="Ghost variant"></web-ui-input-number>
   </div>
 </template>
 ```

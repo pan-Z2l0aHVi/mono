@@ -190,7 +190,7 @@ describe('react router progress & guards', () => {
 
     const pending = router.navigate({ to: '/components/$component', params: { component: 'button' } })
     await vi.advanceTimersByTimeAsync(260)
-    expect(ensureDocs).toHaveBeenCalledWith(['button', 'button-group'])
+    expect(ensureDocs).toHaveBeenCalledWith(['button'])
     expect(router.state.resolvedLocation?.pathname).toBe('/home')
     expect(progress.getSnapshot().visible).toBe(true)
 
