@@ -207,7 +207,7 @@ describe('强制色回退（浏览器）', () => {
     await pollUntil(() => getThemedPortalPanel(theme) !== null, 'portal panel 未挂载')
 
     const panel = getThemedPortalPanel(theme)!
-    expect(getComputedStyle(panel).outlineStyle).not.toBe('none')
     expectOutline(panel, '1px')
+    expect(getComputedStyle(panel).outlineColor, 'portal 面板轮廓应取系统前景色').toBe(readSystemColors().buttonText)
   })
 })
