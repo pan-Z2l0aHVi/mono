@@ -61,31 +61,33 @@ const displayValue = computed(() => (lastRead.value === null ? 'null' : JSON.str
 
 <template>
   <div class="flex flex-col gap-3 text-sm">
-    <div class="grid gap-2 sm:grid-cols-3">
-      <label class="flex flex-col gap-1">
-        <span class="text-xs text-(--wui-color-text-secondary)">键名</span>
-        <input
-          v-model="keyInput"
-          class="w-full rounded border border-(--wui-color-border) bg-(--wui-color-surface) px-2.5 py-1.5 text-xs"
-        />
-      </label>
-      <label class="flex flex-col gap-1">
-        <span class="text-xs text-(--wui-color-text-secondary)">值</span>
-        <input
-          v-model="valueInput"
-          class="w-full rounded border border-(--wui-color-border) bg-(--wui-color-surface) px-2.5 py-1.5 text-xs"
-        />
-      </label>
-      <label class="flex flex-col gap-1">
-        <span class="text-xs text-(--wui-color-text-secondary)">TTL（ms，0 表示不过期）</span>
-        <input
-          v-model.number="ttlMs"
-          type="number"
-          min="0"
-          step="1000"
-          class="w-full rounded border border-(--wui-color-border) bg-(--wui-color-surface) px-2.5 py-1.5 text-xs"
-        />
-      </label>
+    <div class="@container/demo">
+      <div class="grid gap-2 @sm/demo:grid-cols-3">
+        <label class="flex flex-col gap-1">
+          <span class="text-xs text-(--wui-color-text-secondary)">键名</span>
+          <input
+            v-model="keyInput"
+            class="w-full rounded border border-(--wui-color-border) bg-(--wui-color-surface) px-2.5 py-1.5 text-xs"
+          />
+        </label>
+        <label class="flex flex-col gap-1">
+          <span class="text-xs text-(--wui-color-text-secondary)">值</span>
+          <input
+            v-model="valueInput"
+            class="w-full rounded border border-(--wui-color-border) bg-(--wui-color-surface) px-2.5 py-1.5 text-xs"
+          />
+        </label>
+        <label class="flex flex-col gap-1">
+          <span class="text-xs text-(--wui-color-text-secondary)">TTL（ms，0 表示不过期）</span>
+          <input
+            v-model.number="ttlMs"
+            type="number"
+            min="0"
+            step="1000"
+            class="w-full rounded border border-(--wui-color-border) bg-(--wui-color-surface) px-2.5 py-1.5 text-xs"
+          />
+        </label>
+      </div>
     </div>
 
     <div class="flex flex-wrap gap-2">
