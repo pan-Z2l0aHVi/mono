@@ -156,8 +156,8 @@ describe('WebUiRadioGroup 无障碍语义（浏览器）', () => {
     await waitForUpdate(host)
     expect(radios[1]).toBeTruthy()
     radios[1]!.focus()
-    if (radios[1]) radios[1].disabled = true
-    await waitForUpdate(radios[1] as Updatable)
+    radios[1]!.disabled = true
+    await waitForUpdate(radios[1]! as Updatable)
 
     radios[1]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, composed: true }))
     await waitForUpdate(host)
