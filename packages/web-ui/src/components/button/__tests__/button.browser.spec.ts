@@ -247,11 +247,14 @@ describe('WebUiButton 组件（浏览器）', () => {
    * 见 button/style.css 的 danger 段与 docs/button.md「CSS variables」。
    *
    * 实测（label 取 --wui-color-danger-tint，衬底为其 28%）：浅色 rest/hover/active =
-   * 2.77 / 2.52 / 2.32，深色 = 2.94 / 2.70 / 2.47；grouped（label 落在 --wui-color-surface
-   * 上）浅色 4.1、深色 4.09。
+   * 2.77 / 2.52 / 2.32，深色 = 2.94 / 2.70 / 2.47。
+   *
+   * grouped 是另一档：透明底没有浅红衬底可托，label 直接坐在 --wui-color-surface 上，所以
+   * 组件在 is-grouped 作用域把 tint 压向 --wui-color-text，仍按 AA 4.5:1 要求——浅色 9.06、
+   * 深色 6.44。豁免只覆盖「有衬底」的那一档，不外溢到纯底色上的文字。
    */
   const TINTED_MIN_CONTRAST = 2.2
-  const GROUPED_MIN_CONTRAST = 3.4
+  const GROUPED_MIN_CONTRAST = 4.5
 
   it.each(['light', 'dark'] as const)(
     '%s danger 按钮的 label 保持 destructive tint 的对比度下限，且状态依次加深',

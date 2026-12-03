@@ -168,6 +168,16 @@ button.is-grouped {
   );
 }
 
+/*
+ * grouped 的 danger 没有浅红衬底可托，label 直接落在 --wui-color-surface 上：沿用 tint 档的浅红
+ * 只剩 4.1:1（浅）/ 4.09:1（深），掉出 AA。这里把 tint 压向 --wui-color-text——浅色文字深、把红
+ * 压暗，深色文字浅、把红提亮——两档都回到 9.06:1 / 6.44:1，也保持实心红那套「无衬底就走高对比」
+ * 的直觉。代价是 grouped 的 danger 与独立 danger 不是同一支红，这是衬底差异带来的必然结果。
+ */
+:host([variant='danger']) button.is-grouped {
+  --wui-button-color: color-mix(in srgb, var(--wui-color-danger-tint, #e63e3e) 50%, var(--wui-color-text, #1b1b20));
+}
+
 .group-divider {
   position: absolute;
   z-index: 1;

@@ -16,7 +16,7 @@
 
 `danger` 的 label 取 `--wui-color-danger-tint`，衬底是该 label 的 28% 压到 `--wui-color-surface`——浅色 `#f8c9c9`、深色 `#673331`，与 macOS 的 tinted destructive 对齐。tint 不从 `--wui-color-danger` 混出来是有意的：那颗红是 red-600，比 Apple 的 tint 红更暗更艳，任何单一比例都同时满足不了目标的两个通道——按衬底走会偏深一档落在 `#f6c9c9`，把红抬上去 G 又冲过头。这是色相差，不是强度差。替换 `--wui-color-danger-tint` 会带着 label、衬底与两个状态一起走；`--wui-color-danger` 继续只服务实心红填充（`badge` 计数、`--wui-color-on-danger`）。
 
-这样 label 相对自己的衬底约 2.8:1，低于 WCAG AA 常规文字要求的 4.5:1。这是对齐 Apple destructive 按钮的显式代价，不是漏算：危险语义由浅红衬底承担，label 不需要靠对比度独自撑起可读性。实心危险 chip（`badge` 计数）仍走 `--wui-color-danger` + 白字那条 4.5:1 的路。需要恢复 AA 时，把 `--wui-button-color` 与两个状态色一起覆盖。
+这样 label 相对自己的衬底约 2.8:1，低于 WCAG AA 常规文字要求的 4.5:1。这是对齐 Apple destructive 按钮的显式代价，不是漏算：危险语义由浅红衬底承担，label 不需要靠对比度独自撑起可读性。grouped 是例外：组内没有浅红衬底，直接上 `#e63e3e` 会掉到 4.1:1，所以组件在组内把 label 压向 `--wui-color-text`，仍是 AA——浅色 9.06:1、深色 6.44:1。实心危险 chip（`badge` 计数）仍走 `--wui-color-danger` + 白字那条 4.5:1 的路。需要给独立按钮恢复 AA 时，把 `--wui-button-color` 与两个状态色一起覆盖。
 
 ```tsx
 export default function Demo() {
