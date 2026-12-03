@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { MOBILE_SIDEBAR_WIDTH, createShellState, isOwnLayoutEvent, type ShellStateSnapshot } from '../shell'
 import {
@@ -19,6 +19,8 @@ beforeEach(() => {
   // 落盘键在本文件内共享一份 jsdom Storage；每个用例从干净状态起算。
   localStorage.clear()
 })
+
+afterEach(() => document.body.replaceChildren())
 
 /**
  * 复刻真实接线：宿主挂 handler，事件由宿主（own）或示例子树（bubbled）派发，

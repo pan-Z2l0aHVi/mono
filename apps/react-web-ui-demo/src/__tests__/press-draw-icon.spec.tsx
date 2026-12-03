@@ -4,11 +4,16 @@ import '@greypan/web-ui/components/svg-draw-lines'
 
 import type { WebUiIcon, WebUiSvgDrawLines, WebUiButton } from '@greypan/web-ui'
 import { akarIconsCircleCheck, lucideCopy } from '@greypan/web-ui/icons'
-import { render, waitFor } from '@testing-library/react'
+import { cleanup, render, waitFor } from '@testing-library/react'
 import { useState } from 'react'
-import { describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { PressDrawIcon } from '@/components/PressDrawIcon'
+
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 describe('PressDrawIcon', () => {
   it('点击同步切换图标后在下一帧对新图标触发 replay，快速连点也会重播', async () => {
