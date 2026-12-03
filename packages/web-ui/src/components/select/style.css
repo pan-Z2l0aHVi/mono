@@ -77,6 +77,14 @@
   }
 }
 
+:host([align='center']) .select-trigger {
+  justify-content: center;
+}
+
+:host([align='right']) .select-trigger {
+  justify-content: flex-end;
+}
+
 :host([disabled]) .select-trigger {
   cursor: not-allowed;
 }
@@ -100,10 +108,22 @@
   overflow: hidden;
   flex: 1;
 
+  min-width: 0;
+
   font-size: var(--wui-font-size, 14px);
   color: var(--wui-color-text, #1b1b20);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+:host([align='center']) .label {
+  flex: 0 1 auto;
+  text-align: center;
+}
+
+:host([align='right']) .label {
+  flex: 0 1 auto;
+  text-align: right;
 }
 
 :host(:not([data-has-value])) .label {

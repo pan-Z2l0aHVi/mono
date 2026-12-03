@@ -70,6 +70,33 @@ describe('WebUiSelect 组件', () => {
       cleanupElement(el)
     })
 
+    it('align 默认为 left，合法值切换，非法 attribute 回退并修正宿主属性', async () => {
+      const el = createSelect(OPTIONS_HTML)
+      await waitForUpdate(el)
+      expect(el.align).toBe('left')
+
+      el.align = 'center'
+      await waitForUpdate(el)
+      expect(el.getAttribute('align')).toBe('center')
+
+      el.align = 'right'
+      await waitForUpdate(el)
+      expect(el.getAttribute('align')).toBe('right')
+
+      el.setAttribute('align', 'justify')
+      await waitForUpdate(el)
+      expect(el.align).toBe('left')
+      expect(el.getAttribute('align')).toBe('left')
+
+      cleanupElement(el)
+
+      const initInvalid = createSelect(OPTIONS_HTML, { align: 'middle' })
+      await waitForUpdate(initInvalid)
+      expect(initInvalid.align).toBe('left')
+      expect(initInvalid.getAttribute('align')).toBe('left')
+      cleanupElement(initInvalid)
+    })
+
     it('variant 默认为 glass，合法值切换，非法 attribute 回退并修正宿主属性', async () => {
       const el = createSelect(OPTIONS_HTML)
       await waitForUpdate(el)

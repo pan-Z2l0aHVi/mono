@@ -55,6 +55,63 @@ describe('WebUiSelect 组件（浏览器）', () => {
     expect(root.getByRole('combobox', { name: 'Global theme' }).length).toBe(1)
   })
 
+  it('align 控制 trigger 内容的水平对齐（left / center / right）', async () => {
+    const select = document.createElement('web-ui-select')
+    select.variant = 'ghost'
+    select.placeholder = '短'
+    select.innerHTML = '<web-ui-option value="a" label="Option A"></web-ui-option>'
+    document.body.append(select)
+    await select.updateComplete
+
+    const trigger = query<HTMLElement>(select.shadowRoot, '.select-trigger')
+    const label = query<HTMLElement>(select.shadowRoot, '.label')
+    const arrow = query<HTMLElement>(select.shadowRoot, '.arrow')
+
+    const triggerStyle = getComputedStyle(trigger)
+    const paddingLeft = Number.parseFloat(triggerStyle.paddingLeft)
+    const paddingRight = Number.parseFloat(triggerStyle.paddingRight)
+    const gap = Number.parseFloat(triggerStyle.columnGap || triggerStyle.gap)
+
+    // 默认 left：label 占满扣除内边距、gap 与箭头后的全部可用宽度，左边界紧贴左内边距
+    const triggerRectLeft = trigger.getBoundingClientRect()
+    const labelRectLeft = label.getBoundingClientRect()
+    const arrowWidth = arrow.getBoundingClientRect().width
+    const innerWidth = triggerRectLeft.width - paddingLeft - paddingRight
+    expect(getComputedStyle(label).textAlign).toBe('left')
+    expect(labelRectLeft.width).toBeCloseTo(innerWidth - arrowWidth - gap, 0)
+    expect(labelRectLeft.left - triggerRectLeft.left).toBeCloseTo(paddingLeft, 0)
+
+    // right：label 收缩贴合内容并右移至紧邻右侧箭头（中间仅隔 gap，箭头贴右内边距）
+    select.align = 'right'
+    await select.updateComplete
+    const triggerRectRight = trigger.getBoundingClientRect()
+    const labelRectRight = label.getBoundingClientRect()
+    const arrowRectRight = arrow.getBoundingClientRect()
+    const contentWidthRight = labelRectRight.width + gap + arrowRectRight.width
+    expect(labelRectRight.width).toBeLessThan(labelRectLeft.width)
+    expect(labelRectRight.left - triggerRectRight.left).toBeCloseTo(
+      triggerRectRight.width - paddingRight - contentWidthRight,
+      0
+    )
+    expect(arrowRectRight.left - labelRectRight.right).toBeCloseTo(gap, 0)
+    expect(triggerRectRight.right - arrowRectRight.right).toBeCloseTo(paddingRight, 0)
+
+    // center：label 收缩贴合内容，与箭头整体居中，两侧留白等于各自计算余量且大于左右内边距
+    select.align = 'center'
+    await select.updateComplete
+    const triggerRectCenter = trigger.getBoundingClientRect()
+    const labelRectCenter = label.getBoundingClientRect()
+    const arrowRectCenter = arrow.getBoundingClientRect()
+    const contentWidthCenter = labelRectCenter.width + gap + arrowRectCenter.width
+    const expectedSideSpace = (triggerRectCenter.width - contentWidthCenter) / 2
+    const leftSpace = labelRectCenter.left - triggerRectCenter.left
+    const rightSpace = triggerRectCenter.right - arrowRectCenter.right
+    expect(labelRectCenter.width).toBeLessThan(labelRectLeft.width)
+    expect(leftSpace).toBeGreaterThan(paddingLeft)
+    expect(rightSpace).toBeGreaterThan(paddingRight)
+    expect(leftSpace).toBeCloseTo(expectedSideSpace, 0)
+    expect(rightSpace).toBeCloseTo(expectedSideSpace, 0)
+  })
   it('icon 属性保留右侧箭头，左侧 slot 保持图标尺寸', async () => {
     const select = document.createElement('web-ui-select')
     select.icon = true
