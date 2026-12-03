@@ -1,5 +1,5 @@
-import { flushPromises, mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vite-plus/test'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { ensureExampleDoc } from '@/i18n/locale'
@@ -8,6 +8,8 @@ import BrowserKitChangelog from '../pages/browser-kit/changelog.vue'
 import DepsReloadChangelog from '../pages/deps-reload/changelog.vue'
 import JsKitChangelog from '../pages/js-kit/changelog.vue'
 import UnpluginWebComponentsChangelog from '../pages/unplugin-web-components/changelog.vue'
+
+enableAutoUnmount(afterEach)
 
 describe('更新日志页', () => {
   it('从 js-kit CHANGELOG.md 原样渲染文档', async () => {
