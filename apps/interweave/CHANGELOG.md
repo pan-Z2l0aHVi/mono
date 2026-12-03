@@ -1,5 +1,14 @@
 # @greypan/interweave
 
+## 0.2.1
+
+### Patch Changes
+
+- b98ddb3: Preserve links on Markdown images in previews.
+- defe50c: Sync `tabindex="0"` on horizontally overflowing Markdown table wrappers so keyboard users can focus and scroll wide tables.
+- ee10181: Wrap Markdown preview tables in a horizontally scrollable container so wide tables remain readable without clipping on narrow viewports.
+- 3645fb5: Load library thumbnails lazily as they approach the viewport, reducing initial media requests.
+
 ## 0.2.0
 
 ### Minor Changes

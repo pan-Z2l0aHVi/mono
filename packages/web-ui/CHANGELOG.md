@@ -1,5 +1,22 @@
 # @greypan/web-ui
 
+## 16.1.0
+
+### Minor Changes
+
+- 290ef20: Add Material Symbols motion-photos icons used by the demo global motion selector.
+- 6c89185: Add the `align` property (`'left' | 'center' | 'right'`) and `SelectAlign` type to `<web-ui-select>` to support left, center, and right horizontal alignment of trigger content.
+
+### Patch Changes
+
+- 6564ba1: Improve danger button text contrast across light and dark appearances, remove redundant ARIA attributes from the non-focusable popover trigger wrapper, and expose live pixel-clamped `aria-valuemin`/`aria-valuemax`/`aria-valuenow` attributes on the layout sidebar resize handle.
+- defe50c: Bind `ariaDialogLabel` as a property on the internal mobile drawer inside `web-ui-layout` so the non-standard `aria-dialog-label` attribute is not left on the host element.
+- f1ee2a4: Scope `<web-ui-select>` `align` styling exclusively to the default trigger so that custom trigger slots, dropdown overlays, and `<web-ui-option>` items ignore `align` and preserve standard alignment.
+- f995ab5: Add forced-colors fallbacks so controls, overlays, and the glass ring stay distinguishable in Windows high-contrast mode: checked and active states use Highlight/HighlightText, panels and inputs keep a visible ButtonText outline, and slider/switch thumbs use Canvas.
+- 21fee83: Render the `web-ui-layout` sidebar toggle with the `codex:sidebar` icon in both the desktop collapse button and the mobile header toggle, replacing `ic:round-menu-open` and `radix-icons:panel-left-minimized`. The icon is pinned to 18px because its 24 canvas keeps a ~5px inset, so the default 16px reads one step smaller than a full-bleed icon of the same size. The collapse state no longer mirrors the glyph horizontally: the panel shape carries no direction, and a mirrored divider reads as a right-hand sidebar.
+- 34fd791: Align the button palette with the macOS reference. The light accent becomes `#0088fe`, and the tinted `danger` button now takes its label from the new `--wui-color-danger-tint` token with a `#f8c9c9` surface in light mode and `#673331` in dark mode. The tint can no longer be mixed out of `--wui-color-danger`, which stays reserved for the solid danger fill, and the danger label deliberately sits near 2.8:1 against its own surface to match Apple's destructive button. A `danger` button inside a button group loses that tinted surface, so its label is mixed toward `--wui-color-text` instead and stays at AA - which means a grouped danger button no longer renders in the same red as a standalone one.
+- 1472ac2: Keep toast containers within the dynamic viewport on mobile browsers that support `dvh`.
+
 ## 16.0.0
 
 ### Major Changes
