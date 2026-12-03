@@ -207,7 +207,8 @@ export function createWorkerLifecycle(deps: WorkerLifecycleDeps): WorkerLifecycl
       const targetCwd = ctx.cwd
       const snapshot = await snapshotBase(gitExec, targetCwd).catch(error => {
         throw new Error(
-          `读取 git 基线失败（${error instanceof Error ? error.message : String(error)}），请在 git 仓库内派生`
+          `读取 git 基线失败（${error instanceof Error ? error.message : String(error)}），请在 git 仓库内派生`,
+          { cause: error }
         )
       })
 
