@@ -196,6 +196,8 @@ describe('WebUiSelect 组件（浏览器）', () => {
     const iconTrigger = query<HTMLElement>(iconSelect.shadowRoot, '.select-trigger')
     expect(getComputedStyle(iconTrigger).justifyContent).not.toBe('flex-end')
     expect(iconTrigger.getBoundingClientRect().width).toBeLessThan(120)
+
+    iconSelect.remove()
   })
 
   it('icon 属性保留右侧箭头，左侧 slot 保持图标尺寸', async () => {
