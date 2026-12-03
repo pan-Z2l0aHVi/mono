@@ -9,7 +9,12 @@ import {
   type WebUiInput,
   type WebUiSelect
 } from '@greypan/web-ui'
-import { antDesignSyncOutlined, icOutlineMotionPhotosOn, lucideContrast, lucideSun } from '@greypan/web-ui/icons'
+import {
+  lucideContrast,
+  lucideSun,
+  materialSymbolsMotionPhotosAutoOutlineRounded,
+  materialSymbolsMotionPhotosOnOutlineRounded
+} from '@greypan/web-ui/icons'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from '@tanstack/react-router'
 import { cleanup, render, waitFor } from '@testing-library/react'
@@ -498,10 +503,10 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     }
 
     await pick('Global motion', 'full')
-    expect(iconOf('Global motion')?.icon).toBe(icOutlineMotionPhotosOn)
+    expect(iconOf('Global motion')?.icon).toBe(materialSymbolsMotionPhotosOnOutlineRounded)
 
     await pick('Global motion', 'system')
-    expect(iconOf('Global motion')?.icon).toBe(antDesignSyncOutlined)
+    expect(iconOf('Global motion')?.icon).toBe(materialSymbolsMotionPhotosAutoOutlineRounded)
 
     await pick('Global theme', 'system')
     expect(iconOf('Global theme')?.icon).toBe(lucideContrast)

@@ -10,11 +10,11 @@ import {
   type WebUiSelect
 } from '@greypan/web-ui'
 import {
-  antDesignSyncOutlined,
-  icOutlineMotionPhotosOn,
   lucideContrast,
   lucideLanguages,
-  lucideSun
+  lucideSun,
+  materialSymbolsMotionPhotosAutoOutlineRounded,
+  materialSymbolsMotionPhotosOnOutlineRounded
 } from '@greypan/web-ui/icons'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { createHead } from '@unhead/vue/client'
@@ -578,10 +578,10 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     }
 
     await pick('Global motion', 'full')
-    expect(iconOf('Global motion')?.icon).toBe(icOutlineMotionPhotosOn)
+    expect(iconOf('Global motion')?.icon).toBe(materialSymbolsMotionPhotosOnOutlineRounded)
 
     await pick('Global motion', 'system')
-    expect(iconOf('Global motion')?.icon).toBe(antDesignSyncOutlined)
+    expect(iconOf('Global motion')?.icon).toBe(materialSymbolsMotionPhotosAutoOutlineRounded)
 
     await pick('Global theme', 'system')
     expect(iconOf('Global theme')?.icon).toBe(lucideContrast)
