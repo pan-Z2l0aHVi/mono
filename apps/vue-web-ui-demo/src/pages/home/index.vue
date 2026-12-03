@@ -153,8 +153,8 @@ const logoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
       />
     </div>
 
-    <h1 class="text-[32px] font-bold tracking-tight text-(--wui-color-text) mb-4">Web UI</h1>
-    <p class="text-base md:text-lg text-(--wui-color-text-secondary) max-w-2xl leading-relaxed mb-8">
+    <h1 class="text-[32px] font-bold tracking-tight text-(--wui-color-text) mb-4 text-balance">Web UI</h1>
+    <p class="text-base md:text-lg text-(--wui-color-text-secondary) max-w-2xl leading-relaxed mb-8 text-pretty">
       以 Web Components 为内核的跨框架 UI 组件库。轻量、精致，适配 React、Vue。
     </p>
 

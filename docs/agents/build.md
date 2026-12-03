@@ -19,7 +19,7 @@
 - **`vp pack` 陷阱**：含通配子路径导出的包须保持产物与源码树一一对应、扩展名对齐 `exports`（`.js`/`.d.ts`）、CSS 入口显式列出；纯转发 barrel（`export * from`）会被拍平进叶子模块，子目录入口键必须写成 `<dir>/index`（写成 `<dir>` 会落为 `<dir>.js`）；纯类型入口逐个显式列出，不用目录 glob（会导致声明生成慢数倍）。
 - **外部化**：真打包的包用正则同时外部化 `@greypan/*`（含子路径）与 Node 内置模块；按源码树产出的包加 `external` 正则无实际效果。
 - **共享 `tsconfig`**：修改 [`packages/tsconfig/`](../../packages/tsconfig/) 共享 profile 后，须在仓库根跑 `pnpm run check-code` 验证所有继承方。
-- **浏览器目标**：各消费方 manifest 的 `browserslist` 与 `web-ui` 的 `pack.target` 目前手工双写，改目标时同步两处（产物实际生效的是 `pack.target`）。
+- **浏览器目标**：消费方 manifest 的 `browserslist` 是声明事实源——`@greypan/web-ui`、`@greypan/browser-kit`、`@greypan/react-web-ui-demo`、`@greypan/vue-web-ui-demo`、`@greypan/dev-kit-demo`、`@greypan/interweave-frontend`；纯 Node 包不纳入。`@greypan/web-ui` 的 [`vite.config.ts`](../../packages/web-ui/vite.config.ts) `pack.target` 是构建投影（产物实际生效的是它），改目标时两处必须同提交同步。查目标读 manifest，不在此处复制版本号。
 
 ## 浏览器测试端口与本地 HTTPS
 

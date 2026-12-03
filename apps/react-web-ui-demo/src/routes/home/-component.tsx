@@ -146,8 +146,8 @@ function Home() {
         />
       </div>
 
-      <h1 className="text-[32px] font-bold tracking-tight text-(--wui-color-text) mb-4">{PRODUCT_NAME}</h1>
-      <p className="text-base md:text-lg text-(--wui-color-text-secondary) max-w-2xl leading-relaxed mb-8">
+      <h1 className="text-[32px] font-bold tracking-tight text-(--wui-color-text) mb-4 text-balance">{PRODUCT_NAME}</h1>
+      <p className="text-base md:text-lg text-(--wui-color-text-secondary) max-w-2xl leading-relaxed mb-8 text-pretty">
         以 Web Components 为内核的跨框架 UI 组件库。轻量、精致，适配 React、Vue。
       </p>
 
