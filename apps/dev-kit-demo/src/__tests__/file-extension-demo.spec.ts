@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
-import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vite-plus/test'
+import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import FileExtensionDemo from '../demos/js-kit/string/FileExtensionDemo.vue'
+
+enableAutoUnmount(afterEach)
 
 describe('FileExtensionDemo', () => {
   it('输入空串或无扩展名文件名时渲染可恢复错误态而不崩溃', async () => {

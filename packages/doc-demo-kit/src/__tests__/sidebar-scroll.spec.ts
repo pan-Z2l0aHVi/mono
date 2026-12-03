@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { scrollActiveSidebarLink, type SidebarScrollContainer } from '../sidebar-scroll'
 
@@ -78,6 +78,8 @@ function createMockContainer(options: MockViewportOptions = {}) {
 
   return { container, viewport, activeLink }
 }
+
+afterEach(() => vi.restoreAllMocks())
 
 describe('scrollActiveSidebarLink', () => {
   it('首屏 center 模式直接写 scrollport.scrollTop 居中，绝不调用 scrollIntoView', () => {

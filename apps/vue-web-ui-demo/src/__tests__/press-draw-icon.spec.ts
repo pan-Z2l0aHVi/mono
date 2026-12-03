@@ -5,10 +5,15 @@ import '@greypan/web-ui/components/svg-draw-lines'
 import type { WebUiIcon, WebUiSvgDrawLines } from '@greypan/web-ui'
 import { akarIconsCircleCheck, lucideCopy } from '@greypan/web-ui/icons'
 import { mount } from '@vue/test-utils'
-import { describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { defineComponent, h, ref } from 'vue'
 
 import PressDrawIcon from '@/components/PressDrawIcon.vue'
+
+afterEach(() => {
+  document.body.replaceChildren()
+  vi.restoreAllMocks()
+})
 
 describe('PressDrawIcon', () => {
   it('点击同步切换图标后在下一帧对新图标触发 replay，快速连点也会重播', async () => {
