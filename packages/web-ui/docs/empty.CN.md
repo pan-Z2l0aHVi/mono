@@ -29,7 +29,7 @@ export default function Demo() {
 ```tsx
 export default function Demo() {
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid w-full gap-3 sm:grid-cols-2">
       <web-ui-empty></web-ui-empty>
       <web-ui-empty title="只有标题"></web-ui-empty>
       <web-ui-empty description="这一段只有描述，标题位不会占位。"></web-ui-empty>
@@ -61,7 +61,7 @@ export default function Demo() {
 
 ```vue
 <template>
-  <div class="grid gap-3 sm:grid-cols-2">
+  <div class="grid w-full gap-3 sm:grid-cols-2">
     <web-ui-empty></web-ui-empty>
     <web-ui-empty title="只有标题"></web-ui-empty>
     <web-ui-empty description="这一段只有描述，标题位不会占位。"></web-ui-empty>
@@ -217,7 +217,7 @@ export default function Demo() {
 ```tsx
 export default function Demo() {
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid w-full gap-3 sm:grid-cols-2">
       <web-ui-empty
         className="[--wui-empty-min-height:120px] [--wui-empty-padding:16px_12px]"
         title="压住高度与内边距"
@@ -252,7 +252,7 @@ export default function Demo() {
 
 ```vue
 <template>
-  <div class="grid gap-3 sm:grid-cols-2">
+  <div class="grid w-full gap-3 sm:grid-cols-2">
     <web-ui-empty
       class="[--wui-empty-min-height:120px] [--wui-empty-padding:16px_12px]"
       title="压住高度与内边距"

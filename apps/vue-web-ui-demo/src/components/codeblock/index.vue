@@ -120,7 +120,11 @@ const copyAnnouncement = () => (copied.value === 'idle' ? '' : copyLabel())
       面板是宿主内的 `position: absolute`（`--wui-layer-inline-overlay` 只有 10），向下溢出预览区
       就会被工具条盖掉；抬到 20 让整块预览（含溢出的面板）画在代码卡之上。
     -->
-    <div v-if="demo()" class="relative z-20 flex flex-wrap items-center gap-3 px-4 py-8" data-codeblock-preview>
+    <div
+      v-if="demo()"
+      class="relative z-20 flex flex-wrap items-center gap-3 px-4 py-8 [&>*]:max-w-full [&>*]:min-w-0"
+      data-codeblock-preview
+    >
       <component :is="demo()" />
     </div>
 

@@ -1,5 +1,6 @@
 import { fenceGroupVariants, groupedMetaNodes, headingMarkLevel, isHeadingLabel } from '@greypan/doc-demo-kit'
 import type { MetaNode } from '@greypan/md-to-meta'
+import { MDM_TABLE_WRAP_CLASS } from '@greypan/md-to-meta/contract'
 import {
   cooliconsHeading1Bulk,
   cooliconsHeading2Bulk,
@@ -66,7 +67,9 @@ function renderNode(node: MetaNode, preview: boolean, variantLabel?: string): VN
    * html 的行本来就只允许出现在 `tbody` / `thead` 下；meta 里表格只有一串 `tr`，
    * 宿主按元素语义补这一层。
    */
-  if (node.label === 'table') return h('table', properties, [h('tbody', children)])
+  if (node.label === 'table') {
+    return h('div', { class: MDM_TABLE_WRAP_CLASS }, [h('table', properties, [h('tbody', children)])])
+  }
 
   return h(node.label, properties, children)
 }

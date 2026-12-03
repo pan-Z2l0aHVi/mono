@@ -321,12 +321,12 @@ export default function Demo() {
   const fieldRef = useRef<WebUiAutocomplete>(null)
 
   return (
-    <div className="flex flex-col items-start gap-3">
-      <web-ui-autocomplete ref={fieldRef} filter="none" trigger="click focus">
+    <div className="flex w-full max-w-full flex-col items-start gap-3">
+      <web-ui-autocomplete ref={fieldRef} className="max-w-full" filter="none" trigger="click focus">
         <web-ui-textarea
           slot="trigger"
           rows={3}
-          className="[--wui-textarea-width:320px]"
+          className="max-w-full [--wui-textarea-width:320px]"
           placeholder="Multiline trigger: Enter inserts a newline, Escape or blur (with `focus` enabled) closes the panel"
         ></web-ui-textarea>
         <web-ui-option value="bug" label="Bug"></web-ui-option>
@@ -340,12 +340,12 @@ export default function Demo() {
 
 ```vue
 <template>
-  <div class="flex flex-col items-start gap-3">
-    <web-ui-autocomplete ref="field" filter="none" trigger="click focus">
+  <div class="flex w-full max-w-full flex-col items-start gap-3">
+    <web-ui-autocomplete ref="field" class="max-w-full" filter="none" trigger="click focus">
       <web-ui-textarea
         slot="trigger"
         :rows="3"
-        class="[--wui-textarea-width:320px]"
+        class="max-w-full [--wui-textarea-width:320px]"
         placeholder="Multiline trigger: Enter inserts a newline, Escape or blur (with `focus` enabled) closes the panel"
       ></web-ui-textarea>
       <web-ui-option value="bug" label="Bug"></web-ui-option>

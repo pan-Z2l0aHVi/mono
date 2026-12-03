@@ -162,11 +162,21 @@
   background-color: transparent;
 }
 
+.mdm-markdown .mdm-table-wrap {
+  overflow-x: auto;
+  max-width: 100%;
+  margin: 8px 0;
+}
+
 .mdm-markdown table {
   border-spacing: 0;
   border-collapse: collapse;
   width: 100%;
   margin: 8px 0;
+}
+
+.mdm-markdown .mdm-table-wrap > table {
+  margin: 0;
 }
 
 .mdm-markdown th,
@@ -175,7 +185,7 @@
   border: 1px solid #e9e9e7;
 
   text-align: left;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   vertical-align: middle;
 }
 
@@ -183,6 +193,10 @@
   font-weight: 500;
   white-space: nowrap;
   background-color: rgb(242 241 238 / 0.5);
+}
+
+.mdm-markdown td > code {
+  white-space: nowrap;
 }
 
 .mdm-markdown-secondary {
