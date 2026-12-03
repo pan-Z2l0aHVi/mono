@@ -25,9 +25,11 @@
 | [`apps/dev-kit-demo`](apps/dev-kit-demo)                               | `@greypan/dev-kit-demo`            | 私有应用 | `js-kit` / `browser-kit` / 构建插件文档与交互示例站                      |
 | [`apps/interweave`](apps/interweave)                                   | `@greypan/interweave`              | 私有应用 | Wails 3 桌面应用 Go host                                                 |
 | [`apps/interweave/frontend`](apps/interweave/frontend)                 | `@greypan/interweave-frontend`     | 私有应用 | Interweave Vue WebView 前端                                              |
+| [`apps/user-server`](apps/user-server)                                 | `@greypan/user-server`             | 私有后端 | 公共服务样板（Go + Gin HTTP 服务骨架）                                   |
 
 ## 边界分工
 
-- **发布与版本**：仅上表标为「公开 npm」的 5 个包发布到 npm；Changesets 版本管理与 CHANGELOG 仅覆盖这 5 个公开 npm 包与桌面应用 `@greypan/interweave`，其余内部私有包与 demo 均位于 [`.changeset/config.json`](.changeset/config.json) 的 `ignore` 中，边界见 [`docs/agents/release.md`](docs/agents/release.md)。`apps/*` 均不是公共 API 权威来源。
+- **发布与版本**：仅上表标为「公开 npm」的 5 个包发布到 npm；Changesets 版本管理与 CHANGELOG 仅覆盖这 5 个公开 npm 包与桌面应用 `@greypan/interweave`，其余内部私有包、demo 与后端服务均位于 [`.changeset/config.json`](.changeset/config.json) 的 `ignore` 中，边界见 [`docs/agents/release.md`](docs/agents/release.md)。`apps/*` 均不是公共 API 权威来源。
+- **后端服务**：统一扁平建包于 `apps/<product>-server/`（产品专属服务）与 `apps/<func>-server/`（公共服务），各自维护独立 `go.mod` 并以薄 `package.json` 接入 pnpm/Turborepo，详见 [ADR-0013](docs/adr/0013-backend-services-architecture.md)。
 - **脚本与门禁**：根 `scripts/` 只放薄入口与 Node 启动前 bootstrap helper，判定实现集中在 `packages/monorepo-kit`；政策检查只读，不改源码或 Git index。
 - **自撰 Skills**：位于 [`skills/`](skills)，通过 GitHub 分发（不走 npm），见 [`skills/README.md`](skills/README.md)。
