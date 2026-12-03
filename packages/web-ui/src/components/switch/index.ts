@@ -280,7 +280,7 @@ export class WebUiSwitch extends FormAssociated(LitElement) {
                     <web-ui-icon
                       .icon=${lucideLoaderCircle}
                       size="14"
-                      color="var(--wui-color-accent, #0071e3)"
+                      color="var(--wui-color-accent, #0088fe)"
                       spin
                     ></web-ui-icon>
                   </span>`

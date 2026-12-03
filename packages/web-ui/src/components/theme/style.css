@@ -252,13 +252,21 @@
   --wui-color-glass-ring-sheen: rgb(255 255 255 / 0.5);
   --wui-color-glass-ring-shade: rgb(0 0 0 / 0.03);
   --wui-glass-brightness: 1.06;
-  --wui-color-accent: #0071e3;
+
+  /* 浅色取设计稿实测的系统蓝 #0088FE——逐位对齐，B 通道不补到 FF，也不写成 stylelint 偏好的
+     简写方位（本值的 B=fe 无法缩写）。深色档沿用 #0A84FF，两档同序——深色更亮一档。 */
+  --wui-color-accent: #0088fe;
   --wui-color-on-accent: #fff;
   --wui-color-on-danger: #fff;
   --wui-color-on-control: #fff;
   --wui-color-success: #16a34a;
   --wui-color-warning: #d97706;
   --wui-color-danger: #dc2626;
+
+  /* macOS destructive tint 的 label 档：#e63e3e 的 28% 压在白底上正好是设计稿的 #f8c9c9。
+     它比 --wui-color-danger（red-600）更亮也更红一档，差的是色相不是强度——所以 tint 单独给
+     值，--wui-color-danger 继续只服务实心红填充（badge 计数、--wui-color-on-danger）。 */
+  --wui-color-danger-tint: #e63e3e;
   --wui-color-info: #2563eb;
   --wui-color-backdrop: rgb(0 0 0 / 0.12);
   --wui-shadow-overlay: 2px 16px 40px rgb(0 0 0 / 0.4);
@@ -272,7 +280,7 @@
   --wui-internal-switch-thumb-shadow-pressed: 0 2px 16px rgb(0 0 0 / 0.1);
   --wui-internal-segmented-indicator-shadow: 0 1px 3px rgb(0 0 0 / 0.06), 0 1px 2px rgb(0 0 0 / 0.04);
   --wui-internal-segmented-indicator-shadow-pressed: 0 2px 16px rgb(0 0 0 / 0.1);
-  --wui-color-focus-ring: color-mix(in srgb, var(--wui-color-accent, #0071e3) 40%, transparent);
+  --wui-color-focus-ring: color-mix(in srgb, var(--wui-color-accent, #0088fe) 40%, transparent);
   --wui-scrollbar-handle: rgb(0 0 0 / 0.39);
   color-scheme: light;
 }
@@ -330,6 +338,7 @@
   --wui-color-success: #30d158;
   --wui-color-warning: #ff9f0a;
   --wui-color-danger: #ff453a;
+  --wui-color-danger-tint: #ff453a;
   --wui-color-info: #64d2ff;
   --wui-color-backdrop: rgb(0 0 0 / 0.48);
   --wui-shadow-overlay: 0 18px 48px rgb(0 0 0 / 0.48);
@@ -382,6 +391,7 @@
     --wui-color-success: #30d158;
     --wui-color-warning: #ff9f0a;
     --wui-color-danger: #ff453a;
+    --wui-color-danger-tint: #ff453a;
     --wui-color-info: #64d2ff;
     --wui-color-backdrop: rgb(0 0 0 / 0.48);
     --wui-shadow-overlay: 0 18px 48px rgb(0 0 0 / 0.48);

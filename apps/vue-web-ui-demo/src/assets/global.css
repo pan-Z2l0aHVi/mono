@@ -81,14 +81,14 @@ body {
 [data-code] [data-overlayscrollbars-viewport]:focus-visible,
 .demo-nav-link:focus-visible {
   outline: var(--wui-focus-ring-width, 3px) solid
-    var(--wui-color-focus-ring, color-mix(in srgb, var(--wui-color-accent, #0071e3) 40%, transparent));
+    var(--wui-color-focus-ring, color-mix(in srgb, var(--wui-color-accent, #0088fe) 40%, transparent));
   outline-offset: -3px;
 }
 
 .demo-quick-link-card:focus-visible,
 .mdm-markdown a:focus-visible {
   outline: var(--wui-focus-ring-width, 3px) solid
-    var(--wui-color-focus-ring, color-mix(in srgb, var(--wui-color-accent, #0071e3) 40%, transparent));
+    var(--wui-color-focus-ring, color-mix(in srgb, var(--wui-color-accent, #0088fe) 40%, transparent));
   outline-offset: 2px;
 }
 
@@ -124,7 +124,7 @@ body {
 
 .demo-search-link:focus-visible {
   outline: var(--wui-focus-ring-width, 3px) solid
-    var(--wui-color-focus-ring, color-mix(in srgb, var(--wui-color-accent, #0071e3) 40%, transparent));
+    var(--wui-color-focus-ring, color-mix(in srgb, var(--wui-color-accent, #0088fe) 40%, transparent));
   outline-offset: -3px;
 }
 

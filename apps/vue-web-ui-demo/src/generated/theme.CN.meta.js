@@ -875,7 +875,7 @@ const meta = [
       children: [
       { label: 'td', content: "<code>--wui-color-accent</code>" },
       { label: 'td', content: "Accent 和输入焦点边框" },
-      { label: 'td', content: "<code>#0071e3</code>" },
+      { label: 'td', content: "<code>#0088fe</code>" },
       { label: 'td', content: "<code>#0a84ff</code>" }
       ]
     },
@@ -936,6 +936,15 @@ const meta = [
     {
       label: 'tr',
       children: [
+      { label: 'td', content: "<code>--wui-color-danger-tint</code>" },
+      { label: 'td', content: "tinted destructive（<code>danger</code> 按钮）的 label；它的 28% 压在 surface 上即衬底" },
+      { label: 'td', content: "<code>#e63e3e</code>" },
+      { label: 'td', content: "<code>#ff453a</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
       { label: 'td', content: "<code>--wui-color-info</code>" },
       { label: 'td', content: "信息" },
       { label: 'td', content: "<code>#2563eb</code>" },
@@ -956,7 +965,7 @@ const meta = [
       children: [
       { label: 'td', content: "<code>--wui-color-focus-ring</code>" },
       { label: 'td', content: "focus indicator 颜色，由 accent 派生" },
-      { label: 'td', content: "<code>color-mix(in srgb, var(--wui-color-accent, #0071e3) 40%, transparent)</code>" },
+      { label: 'td', content: "<code>color-mix(in srgb, var(--wui-color-accent, #0088fe) 40%, transparent)</code>" },
       { label: 'td', content: "<code>color-mix(in srgb, var(--wui-color-accent, #0a84ff) 62%, var(--wui-color-text) 38%)</code>" }
       ]
     },

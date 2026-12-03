@@ -293,7 +293,7 @@ ${darkSelector} .${MDM_MARKDOWN_CLASS} th {
 }
 
 .${MDM_TABLE_WRAP_CLASS}:focus-visible {
-  outline: 2px solid var(--wui-color-accent, #0071e3);
+  outline: 2px solid var(--wui-color-accent, #0088fe);
   outline-offset: 2px;
 }
 

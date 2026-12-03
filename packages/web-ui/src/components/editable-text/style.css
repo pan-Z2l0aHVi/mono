@@ -85,7 +85,7 @@
   /* 光标颜色组件级默认：跟随共享语义 token，消费方在宿主或任意祖先上设
      --wui-color-accent 即可覆盖（自定义属性穿透 shadow 边界继承）；
      未设 --wui-color-accent 的消费方拿到的是浏览器默认黑。 */
-  caret-color: var(--wui-color-accent, #0071e3);
+  caret-color: var(--wui-color-accent, #0088fe);
 
   &::placeholder {
     color: var(--wui-color-text-placeholder, #8e8e93);
