@@ -34,7 +34,7 @@ export default function Demo() {
         <web-ui-button onClick={() => setFramework('')}>清除</web-ui-button>
         <output className="text-sm text-(--wui-color-text-secondary)">当前值：{framework || '（空）'}</output>
       </div>
-      <web-ui-select placeholder="禁用状态" disabled>
+      <web-ui-select aria-label="禁用状态示例" placeholder="禁用状态" disabled>
         <web-ui-option value="a" label="不可选"></web-ui-option>
       </web-ui-select>
     </div>
@@ -59,7 +59,7 @@ export default function Demo() {
       <web-ui-button @click="framework = ''">清除</web-ui-button>
       <output class="text-sm text-(--wui-color-text-secondary)">当前值：{{ framework || '（空）' }}</output>
     </div>
-    <web-ui-select placeholder="禁用状态" disabled>
+    <web-ui-select aria-label="禁用状态示例" placeholder="禁用状态" disabled>
       <web-ui-option value="a" label="不可选"></web-ui-option>
     </web-ui-select>
   </div>
@@ -81,7 +81,7 @@ import { lucideFileText, lucideFilm, lucideImage } from '@greypan/web-ui/icons'
 
 export default function Demo() {
   return (
-    <web-ui-select placeholder="选择附件类型">
+    <web-ui-select aria-label="选择附件类型" placeholder="选择附件类型">
       <web-ui-option value="doc" label="文档">
         <web-ui-icon slot="prefix" icon={lucideFileText} size={14}></web-ui-icon>
         <span slot="suffix" className="text-xs text-(--wui-color-text-secondary)">
@@ -107,7 +107,7 @@ export default function Demo() {
 
 ```vue
 <template>
-  <web-ui-select placeholder="选择附件类型">
+  <web-ui-select aria-label="选择附件类型" placeholder="选择附件类型">
     <web-ui-option value="doc" label="文档">
       <web-ui-icon slot="prefix" :icon="lucideFileText" :size="14"></web-ui-icon>
       <span slot="suffix" class="text-xs text-(--wui-color-text-secondary)">PDF</span>
@@ -263,6 +263,7 @@ export default function Demo() {
   return (
     <div className="flex flex-col items-start gap-3">
       <web-ui-select
+        aria-label="打开或关闭面板"
         placeholder="打开或关闭面板"
         onopen-change={event => {
           setCount(value => value + 1)
@@ -283,7 +284,7 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex flex-col items-start gap-3">
-    <web-ui-select placeholder="打开或关闭面板" @open-change="onOpenChange">
+    <web-ui-select aria-label="打开或关闭面板" placeholder="打开或关闭面板" @open-change="onOpenChange">
       <web-ui-option value="a" label="选项 A"></web-ui-option>
       <web-ui-option value="b" label="选项 B"></web-ui-option>
     </web-ui-select>
@@ -386,7 +387,7 @@ export default function Demo() {
         setSubmitted(typeof framework === 'string' ? framework : '')
       }}
     >
-      <web-ui-select name="framework" required placeholder="请选择框架">
+      <web-ui-select aria-label="前端框架" name="framework" required placeholder="请选择框架">
         <web-ui-option value="vue" label="Vue"></web-ui-option>
         <web-ui-option value="react" label="React"></web-ui-option>
         <web-ui-option value="svelte" label="Svelte"></web-ui-option>
@@ -413,7 +414,7 @@ export default function Demo() {
 ```vue
 <template>
   <form ref="form" class="flex flex-col items-start gap-3" @submit="onSubmit">
-    <web-ui-select name="framework" required placeholder="请选择框架">
+    <web-ui-select aria-label="前端框架" name="framework" required placeholder="请选择框架">
       <web-ui-option value="vue" label="Vue"></web-ui-option>
       <web-ui-option value="react" label="React"></web-ui-option>
       <web-ui-option value="svelte" label="Svelte"></web-ui-option>
@@ -457,14 +458,14 @@ export default function Demo() {
     <div className="flex flex-wrap items-start gap-4">
       <div className="flex h-24 flex-col items-start gap-2 overflow-hidden rounded-lg border border-(--wui-color-border) p-3">
         <span className="text-xs text-(--wui-color-text-secondary)">默认：panel 被容器裁掉</span>
-        <web-ui-select placeholder="默认">
+        <web-ui-select aria-label="默认容器裁剪示例" placeholder="默认">
           <web-ui-option value="a" label="选项 A"></web-ui-option>
           <web-ui-option value="b" label="选项 B"></web-ui-option>
         </web-ui-select>
       </div>
       <div className="flex h-24 flex-col items-start gap-2 overflow-hidden rounded-lg border border-(--wui-color-border) p-3">
         <span className="text-xs text-(--wui-color-text-secondary)">portal：panel 完整显示</span>
-        <web-ui-select portal placeholder="portal">
+        <web-ui-select aria-label="Portal 渲染示例" portal placeholder="portal">
           <web-ui-option value="a" label="选项 A"></web-ui-option>
           <web-ui-option value="b" label="选项 B"></web-ui-option>
         </web-ui-select>
@@ -479,14 +480,14 @@ export default function Demo() {
   <div class="flex flex-wrap items-start gap-4">
     <div class="flex h-24 flex-col items-start gap-2 overflow-hidden rounded-lg border border-(--wui-color-border) p-3">
       <span class="text-xs text-(--wui-color-text-secondary)">默认：panel 被容器裁掉</span>
-      <web-ui-select placeholder="默认">
+      <web-ui-select aria-label="默认容器裁剪示例" placeholder="默认">
         <web-ui-option value="a" label="选项 A"></web-ui-option>
         <web-ui-option value="b" label="选项 B"></web-ui-option>
       </web-ui-select>
     </div>
     <div class="flex h-24 flex-col items-start gap-2 overflow-hidden rounded-lg border border-(--wui-color-border) p-3">
       <span class="text-xs text-(--wui-color-text-secondary)">portal：panel 完整显示</span>
-      <web-ui-select portal placeholder="portal">
+      <web-ui-select aria-label="Portal 渲染示例" portal placeholder="portal">
         <web-ui-option value="a" label="选项 A"></web-ui-option>
         <web-ui-option value="b" label="选项 B"></web-ui-option>
       </web-ui-select>
@@ -503,15 +504,15 @@ export default function Demo() {
 export default function Demo() {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <web-ui-select variant="glass" placeholder="Glass（默认）">
+      <web-ui-select aria-label="Glass 变体" variant="glass" placeholder="Glass（默认）">
         <web-ui-option value="a" label="选项 A"></web-ui-option>
         <web-ui-option value="b" label="选项 B"></web-ui-option>
       </web-ui-select>
-      <web-ui-select variant="secondary" placeholder="Secondary 浅灰">
+      <web-ui-select aria-label="Secondary 变体" variant="secondary" placeholder="Secondary 浅灰">
         <web-ui-option value="a" label="选项 A"></web-ui-option>
         <web-ui-option value="b" label="选项 B"></web-ui-option>
       </web-ui-select>
-      <web-ui-select variant="ghost" placeholder="Ghost 无框">
+      <web-ui-select aria-label="Ghost 变体" variant="ghost" placeholder="Ghost 无框">
         <web-ui-option value="a" label="选项 A"></web-ui-option>
         <web-ui-option value="b" label="选项 B"></web-ui-option>
       </web-ui-select>
@@ -523,15 +524,15 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex flex-wrap items-center gap-3">
-    <web-ui-select variant="glass" placeholder="Glass（默认）">
+    <web-ui-select aria-label="Glass 变体" variant="glass" placeholder="Glass（默认）">
       <web-ui-option value="a" label="选项 A"></web-ui-option>
       <web-ui-option value="b" label="选项 B"></web-ui-option>
     </web-ui-select>
-    <web-ui-select variant="secondary" placeholder="Secondary 浅灰">
+    <web-ui-select aria-label="Secondary 变体" variant="secondary" placeholder="Secondary 浅灰">
       <web-ui-option value="a" label="选项 A"></web-ui-option>
       <web-ui-option value="b" label="选项 B"></web-ui-option>
     </web-ui-select>
-    <web-ui-select variant="ghost" placeholder="Ghost 无框">
+    <web-ui-select aria-label="Ghost 变体" variant="ghost" placeholder="Ghost 无框">
       <web-ui-option value="a" label="选项 A"></web-ui-option>
       <web-ui-option value="b" label="选项 B"></web-ui-option>
     </web-ui-select>

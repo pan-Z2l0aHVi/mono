@@ -1,6 +1,7 @@
 import { fenceGroupVariants, groupedMetaNodes, headingMarkLevel, isHeadingLabel } from '@greypan/doc-demo-kit'
 import type { MetaNode } from '@greypan/md-to-meta'
 import { MDM_TABLE_WRAP_CLASS } from '@greypan/md-to-meta/contract'
+import { bindScrollableWrap } from '@greypan/md-to-meta/scrollable-wrap'
 import {
   cooliconsHeading1Bulk,
   cooliconsHeading2Bulk,
@@ -68,7 +69,9 @@ function renderNode(node: MetaNode, preview: boolean, variantLabel?: string): VN
    * 宿主按元素语义补这一层。
    */
   if (node.label === 'table') {
-    return h('div', { class: MDM_TABLE_WRAP_CLASS }, [h('table', properties, [h('tbody', children)])])
+    return h('div', { class: MDM_TABLE_WRAP_CLASS, ref: bindScrollableWrap }, [
+      h('table', properties, [h('tbody', children)])
+    ])
   }
 
   return h(node.label, properties, children)

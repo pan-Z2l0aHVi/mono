@@ -1,4 +1,5 @@
 import { MDM_TABLE_WRAP_CLASS } from '@greypan/md-to-meta/contract'
+import { bindScrollableWrap } from '@greypan/md-to-meta/scrollable-wrap'
 import { defineComponent, h, type PropType, type VNode } from 'vue'
 
 import type { SafeMarkdownNode } from './previewSession'
@@ -27,7 +28,7 @@ export const MarkdownNodeView = defineComponent({
         case 'td':
           return h(node.label, { innerHTML: node.html })
         case 'table':
-          return h('div', { class: MDM_TABLE_WRAP_CLASS }, [
+          return h('div', { class: MDM_TABLE_WRAP_CLASS, ref: bindScrollableWrap }, [
             h(
               'table',
               node.children.map(child => h(MarkdownNodeView, { node: child }))

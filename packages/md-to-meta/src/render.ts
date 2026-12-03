@@ -292,6 +292,11 @@ ${darkSelector} .${MDM_MARKDOWN_CLASS} th {
   margin: 8px 0;
 }
 
+.${MDM_TABLE_WRAP_CLASS}:focus-visible {
+  outline: 2px solid var(--wui-color-accent, #0071e3);
+  outline-offset: 2px;
+}
+
 .${MDM_MARKDOWN_CLASS} table {
   border-spacing: 0;
   border-collapse: collapse;

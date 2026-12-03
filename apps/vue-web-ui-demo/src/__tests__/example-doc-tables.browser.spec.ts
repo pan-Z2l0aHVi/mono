@@ -50,6 +50,7 @@ describe('示例文档表格（浏览器）', () => {
     await loadDemoLocale('en', false)
     await ensureExampleDoc('theme')
     wrapper = mount(ExampleDoc, { props: { component: 'theme' }, attachTo: document.body })
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
 
     const wraps = wrapper.findAll(`.${MDM_TABLE_WRAP_CLASS}`)
     expect(wraps.length).toBeGreaterThan(0)
@@ -78,5 +79,34 @@ describe('示例文档表格（浏览器）', () => {
     expect(td.exists()).toBe(true)
     expect(getComputedStyle(td.element).overflowWrap).toBe('break-word')
     expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth)
+  })
+
+  it('横向溢出时滚动容器 tabIndex === 0，无溢出时不引入多余 tab 停靠点', async () => {
+    await setViewport(320, 700)
+    await loadDemoLocale('en', false)
+    await ensureExampleDoc('theme')
+    wrapper = mount(ExampleDoc, { props: { component: 'theme' }, attachTo: document.body })
+
+    const wraps = wrapper.findAll(`.${MDM_TABLE_WRAP_CLASS}`)
+    const overflowing = wraps.filter(w => w.element.scrollWidth > w.element.clientWidth + 1)
+    expect(overflowing.length).toBeGreaterThan(0)
+    await expect
+      .poll(() =>
+        overflowing.every(w => (w.element as HTMLElement).tabIndex === 0 && w.element.getAttribute('role') === 'region')
+      )
+      .toBe(true)
+
+    await setViewport(1280, 900)
+    await expect
+      .poll(() => {
+        const nonOverflowing = wraps.filter(w => w.element.scrollWidth <= w.element.clientWidth + 1)
+        return (
+          nonOverflowing.length > 0 &&
+          nonOverflowing.every(
+            w => !(w.element as HTMLElement).hasAttribute('tabindex') && !w.element.hasAttribute('role')
+          )
+        )
+      })
+      .toBe(true)
   })
 })
