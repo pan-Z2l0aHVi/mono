@@ -69,3 +69,10 @@
   flex-direction: column-reverse;
   align-items: flex-end;
 }
+
+/* 移动端地址栏收放时 100vh 不跟随可视区；dvh 可用时覆盖，其余环境保留上面的 100vh。 */
+@supports (height: 100dvh) {
+  .wui-toast-container {
+    max-height: calc(100dvh + 2 * (var(--wui-toast-container-padding) - var(--wui-toast-viewport-gap)));
+  }
+}

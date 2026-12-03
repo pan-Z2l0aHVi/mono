@@ -111,6 +111,26 @@ describe('createWorkerLifecycle', () => {
     expect(gitExec).not.toHaveBeenCalled()
   })
 
+  it('读取 git 基线失败时包装错误并保留原始 cause', async () => {
+    const gitError = new Error('not a git repository')
+    const { lifecycle } = makeFixture({
+      gitExec: vi.fn<GitExec>(async () => {
+        throw gitError
+      })
+    })
+
+    const failure = await lifecycle
+      .spawn({ agent: 'claude', task: 'task' }, { hasUI: true, cwd: '/repo', ui: { confirm: async () => false } })
+      .then(
+        () => null,
+        (error: unknown) => error
+      )
+
+    expect(failure).toBeInstanceOf(Error)
+    expect((failure as Error).message).toContain('读取 git 基线失败')
+    expect((failure as Error).cause).toBe(gitError)
+  })
+
   it('worktree 派发前写 brief 失败时自动回滚 worktree', async () => {
     const { lifecycle, store, gitCalls, registry } = makeFixture()
     vi.spyOn(store, 'writeBrief').mockRejectedValueOnce(new Error('disk full'))
