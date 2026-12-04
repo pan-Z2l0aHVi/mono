@@ -305,6 +305,7 @@ export function isExcludedGeneratedPath(normalizedPath) {
   return (
     /(?:^|\/)generated\//u.test(filePath) ||
     /^apps\/[^/]+\/frontend\/bindings\//u.test(filePath) ||
+    /^apps\/[^/]+-server\/internal\/gen\//u.test(filePath) ||
     /(?:^|\/)(?:routeTree\.gen\.ts|typed-router\.d\.ts|auto-imports\.d\.ts)$/u.test(filePath) ||
     filePath === 'packages/web-ui/src/icons/index.ts'
   )

@@ -4,6 +4,7 @@
       "Read(./**/.env)",
       "Read(./**/.env.local)",
       "Edit(./apps/*/frontend/bindings/**)",
+      "Edit(./apps/*-server/internal/gen/**)",
       "Edit(./apps/*/src/generated/**)",
       "Edit(./**/auto-imports.d.ts)",
       "Edit(./**/routeTree.gen.ts)",

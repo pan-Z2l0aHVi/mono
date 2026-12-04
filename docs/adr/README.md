@@ -16,4 +16,4 @@ ADR 持续维护以记录架构设计、技术选型与关键取舍，帮助理�
 | [0010](./0010-interweave-map-architecture.md)   | 已接受 | Interweave 关系图谱页（Map）自研 Canvas 与 Go 布局架构 | 修改图谱画布引擎、Action Stack、`maplayout` 或原子图谱 API                  |
 | [0011](./0011-codex-review-gate.md)             | 已接受 | Codex 自动 PR 审查门与安全不变量                       | 修改 CI 审查 job、可信基线隔离、幂等复用或单头推进队列                      |
 | [0012](./0012-agent-context-architecture.md)    | 已接受 | 精简 Agent Context 体系、跨端适配与 skill 自包含边界   | 修改 agent 指令分层、删留判据、作用域 rules、软链或自撰 skill 边界          |
-| [0013](./0013-backend-services-architecture.md) | 已接受 | 后端服务命名边界、Gin 样板与 Monorepo 集成方式         | 新增或修改 `apps/*-server` 后端服务、Go 模块策略或后端 CI 接入              |
+| [0013](./0013-backend-services-architecture.md) | 已接受 | Go 后端最小启动模板、HTTP/gRPC 边界与 Monorepo 集成    | 新增或修改 `apps/*-server` 后端服务、Go 模块策略或后端 CI 接入              |

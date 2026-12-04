@@ -25,7 +25,7 @@
 | [`apps/dev-kit-demo`](apps/dev-kit-demo)                               | `@greypan/dev-kit-demo`            | 私有应用 | `js-kit` / `browser-kit` / 构建插件文档与交互示例站                      |
 | [`apps/interweave`](apps/interweave)                                   | `@greypan/interweave`              | 私有应用 | Wails 3 桌面应用 Go host                                                 |
 | [`apps/interweave/frontend`](apps/interweave/frontend)                 | `@greypan/interweave-frontend`     | 私有应用 | Interweave Vue WebView 前端                                              |
-| [`apps/user-server`](apps/user-server)                                 | `@greypan/user-server`             | 私有后端 | 公共服务样板（Go + Gin HTTP 服务骨架）                                   |
+| [`apps/user-server`](apps/user-server)                                 | `@greypan/user-server`             | 私有后端 | 公共服务与 Go 最小启动模板（Gin HTTP + 可选 gRPC）                       |
 
 ## 边界分工
 
