@@ -46,10 +46,7 @@ func (s *itemGRPCServer) CreateItem(_ context.Context, request *userv1.CreateIte
 }
 
 func (s *itemGRPCServer) UpdateItem(_ context.Context, request *userv1.UpdateItemRequest) (*userv1.Item, error) {
-	if _, err := s.items.Get(request.GetId()); err != nil {
-		return nil, itemStatus(err)
-	}
-	item, err := s.items.Save(repository.Item{ID: request.GetId(), Name: request.GetName()})
+	item, err := s.items.Update(repository.Item{ID: request.GetId(), Name: request.GetName()})
 	if err != nil {
 		return nil, itemStatus(err)
 	}

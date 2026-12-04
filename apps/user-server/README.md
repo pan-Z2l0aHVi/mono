@@ -26,13 +26,13 @@ HTTP listens on `:8080`. Set `GRPC_ADDR=:9090` to enable the gRPC server and sta
 
 HTTP endpoints: `/health/live`, `/health/ready`, `/hello`, and an in-memory `/items` CRUD example (`GET/POST /items`, `GET/PUT/DELETE /items/:id`). Responses include an `X-Request-ID`; callers may supply one. The current readiness endpoint is process-local and does not check external dependencies. The CRUD example is intentionally ephemeral and must be replaced by a service-owned repository before production use.
 
-The gRPC listener exposes standard health checking and the example item service. HTTP and gRPC handlers share the same application service. The item service's contract is [item.proto](./proto/user/v1/item.proto); regenerate bindings after editing it:
+The gRPC listener exposes standard health checking and the example item service. Injected gRPC authentication interceptors bypass the standard health service so unauthenticated probes can call `Check` and `Watch`; restrict access to the listener at the network layer when needed. HTTP and gRPC handlers share the same application service. The item service's contract is [item.proto](./proto/user/v1/item.proto); regenerate bindings after editing it:
 
 ```bash
 pnpm exec turbo run generate:proto --filter=@greypan/user-server
 ```
 
-The generated bindings are committed outputs and must only be updated through Buf. The reusable outbound client in `internal/grpcclient` applies a bounded deadline and disables configured retries. A service that needs a downstream connection can load `GRPC_CLIENT_TARGET`, `GRPC_CLIENT_TIMEOUT`, and `GRPC_CLIENT_CA_FILE` through `grpcclient.LoadConfigFromEnv` and construct it with `grpcclient.New`. gRPC auth interceptors are injection points in `server.GRPCOptions`, and HTTP auth middleware is an optional `server.HTTPOptions` hook; no identity provider or token verifier is selected here.
+The generated bindings are committed outputs and must only be updated through Buf. The reusable outbound client in `internal/grpcclient` applies a bounded deadline and disables configured retries. A service that needs a downstream connection can load `GRPC_CLIENT_TARGET`, `GRPC_CLIENT_TIMEOUT`, and `GRPC_CLIENT_CA_FILE` through `grpcclient.LoadConfigFromEnv` and construct it with `grpcclient.New`. `grpcclient.NewFromEnv` returns an error when `GRPC_CLIENT_TARGET` is unset; use `LoadConfigFromEnv` and branch on `Config.Target` when the downstream service is optional. gRPC auth interceptors are injection points in `server.GRPCOptions`, and HTTP auth middleware is an optional `server.HTTPOptions` hook; no identity provider or token verifier is selected here.
 
 ## Monorepo commands
 

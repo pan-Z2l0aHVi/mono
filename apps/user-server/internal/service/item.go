@@ -29,4 +29,10 @@ func (s *ItemService) Save(item repository.Item) (repository.Item, error) {
 	s.repo.Save(item)
 	return item, nil
 }
+func (s *ItemService) Update(item repository.Item) (repository.Item, error) {
+	if _, err := s.repo.Get(item.ID); err != nil {
+		return repository.Item{}, err
+	}
+	return s.Save(item)
+}
 func (s *ItemService) Delete(id string) error { return s.repo.Delete(id) }

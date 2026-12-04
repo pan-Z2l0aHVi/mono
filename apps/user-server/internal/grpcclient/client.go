@@ -30,10 +30,16 @@ func LoadConfigFromEnv() (Config, error) {
 	return cfg, nil
 }
 
+// NewFromEnv creates a downstream connection from environment configuration.
+// It returns an error when GRPC_CLIENT_TARGET is unset; callers that treat the
+// downstream as optional should load the config and branch on Config.Target.
 func NewFromEnv() (*grpc.ClientConn, error) {
 	cfg, err := LoadConfigFromEnv()
-	if err != nil || cfg.Target == "" {
+	if err != nil {
 		return nil, err
+	}
+	if cfg.Target == "" {
+		return nil, fmt.Errorf("GRPC_CLIENT_TARGET is required")
 	}
 	return New(cfg.Target, cfg.Timeout, cfg.CAFile)
 }

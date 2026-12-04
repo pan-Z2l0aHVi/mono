@@ -41,11 +41,7 @@ func (h *Items) Update(c *gin.Context) {
 		return
 	}
 	item.ID = c.Param("id")
-	if _, err := h.service.Get(item.ID); err != nil {
-		writeItemError(c, err)
-		return
-	}
-	item, err := h.service.Save(item)
+	item, err := h.service.Update(item)
 	if err != nil {
 		writeItemError(c, err)
 		return

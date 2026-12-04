@@ -13,6 +13,20 @@ import (
 	"google.golang.org/grpc/status"
 )
 
+func TestNewFromEnvRequiresTarget(t *testing.T) {
+	t.Setenv("GRPC_CLIENT_TARGET", "")
+	t.Setenv("GRPC_CLIENT_TIMEOUT", "3s")
+	t.Setenv("GRPC_CLIENT_CA_FILE", "")
+
+	connection, err := NewFromEnv()
+	if err == nil {
+		t.Fatal("expected missing GRPC_CLIENT_TARGET to return an error")
+	}
+	if connection != nil {
+		t.Fatal("expected no connection when GRPC_CLIENT_TARGET is missing")
+	}
+}
+
 func TestClientAddsDeadlineWhenCallerHasNone(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

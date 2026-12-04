@@ -67,7 +67,68 @@ func TestGRPCHealthAndItemService(t *testing.T) {
 	if status.Code(err) != codes.NotFound {
 		t.Fatalf("expected NotFound, got %v", err)
 	}
-	if intercepted.Load() < 3 {
-		t.Fatalf("expected auth interceptor hook on unary RPCs, saw %d calls", intercepted.Load())
+	if intercepted.Load() != 2 {
+		t.Fatalf("expected only the two business RPCs to reach the auth interceptor, saw %d calls", intercepted.Load())
+	}
+}
+
+func TestGRPCHealthBypassesRejectingAuthInterceptors(t *testing.T) {
+	listener := bufconn.Listen(1024 * 1024)
+	items := service.NewItemService(repository.NewItemMemory())
+	var rejected atomic.Int32
+	reject := func() {
+		rejected.Add(1)
+	}
+	grpcServer, _ := NewGRPCServer(items, GRPCOptions{
+		AuthUnaryInterceptor: func(context.Context, any, *grpc.UnaryServerInfo, grpc.UnaryHandler) (any, error) {
+			reject()
+			return nil, status.Error(codes.Unauthenticated, "authentication required")
+		},
+		AuthStreamInterceptor: func(any, grpc.ServerStream, *grpc.StreamServerInfo, grpc.StreamHandler) error {
+			reject()
+			return status.Error(codes.Unauthenticated, "authentication required")
+		},
+	})
+	go func() { _ = grpcServer.Serve(listener) }()
+	t.Cleanup(func() { grpcServer.Stop(); _ = listener.Close() })
+
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	connection, err := grpc.NewClient("passthrough:///bufnet",
+		grpc.WithContextDialer(func(context.Context, string) (net.Conn, error) { return listener.Dial() }),
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = connection.Close() })
+
+	healthClient := healthpb.NewHealthClient(connection)
+	check, err := healthClient.Check(ctx, &healthpb.HealthCheckRequest{})
+	if err != nil {
+		t.Fatalf("unauthenticated health Check failed: %v", err)
+	}
+	if check.GetStatus() != healthpb.HealthCheckResponse_SERVING {
+		t.Fatalf("expected health Check to report serving, got %s", check.GetStatus())
+	}
+
+	watch, err := healthClient.Watch(ctx, &healthpb.HealthCheckRequest{})
+	if err != nil {
+		t.Fatalf("unauthenticated health Watch failed: %v", err)
+	}
+	watchResponse, err := watch.Recv()
+	if err != nil {
+		t.Fatalf("unauthenticated health Watch could not receive status: %v", err)
+	}
+	if watchResponse.GetStatus() != healthpb.HealthCheckResponse_SERVING {
+		t.Fatalf("expected health Watch to report serving, got %s", watchResponse.GetStatus())
+	}
+
+	_, err = userv1.NewItemServiceClient(connection).GetItem(ctx, &userv1.GetItemRequest{Id: "missing"})
+	if status.Code(err) != codes.Unauthenticated {
+		t.Fatalf("expected business RPC to remain protected, got %v", err)
+	}
+	if rejected.Load() != 1 {
+		t.Fatalf("expected only the business RPC to reach auth interceptors, got %d calls", rejected.Load())
 	}
 }
