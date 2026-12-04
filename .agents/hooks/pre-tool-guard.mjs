@@ -10,13 +10,20 @@ import {
   isMainModule,
   resolveRealPath
 } from './env-probe.mjs'
-import { parseGitInvocation, tokenizeShellCommands, unwrapCommandTokens } from './shell-parser.mjs'
+import {
+  extractShellInlineScript,
+  extractShellWriteTargets,
+  parseGitInvocation,
+  tokenizeShellCommands,
+  unwrapCommandTokens
+} from './shell-parser.mjs'
 
 const HOOKS_DIR = import.meta.dirname ?? path.dirname(fileURLToPath(import.meta.url))
 const POLICY_PATH = path.join(HOOKS_DIR, 'policy.json')
 const CASE_INSENSITIVE_FS = process.platform === 'win32' || process.platform === 'darwin'
 
-const FAST_PATH_REGEX = /\b(?:git|vp|npm|gh|HUSKY|VP_GIT_HOOKS|VITE_GIT_HOOKS|hooksPath)\b|commit\.sh|--no-verify/
+const FAST_PATH_REGEX = /\b(?:git|vp|npm|gh|tee|HUSKY|VP_GIT_HOOKS|VITE_GIT_HOOKS|hooksPath)\b|commit\.sh|--no-verify|>/
+const MAX_SHELL_RECURSION_DEPTH = 2
 const WRITE_TOOL_NAMES = new Set(['Edit', 'Write', 'MultiEdit', 'apply_patch'])
 const SHELL_TOOL_NAMES = new Set(['Bash', 'exec_command'])
 
@@ -183,189 +190,231 @@ function hasShortNoVerifyFlag(arg) {
 }
 
 export function evaluateShellCommand(commandText, cwd, deps = {}) {
-  if (typeof commandText !== 'string' || !commandText.trim()) return { blocked: false }
-  if (!FAST_PATH_REGEX.test(commandText)) return { blocked: false }
-
   const inspectWorktree = deps.inspectGitWorktree ?? inspectGitWorktree
   const inspectDispatchers = deps.inspectGitHookDispatchers ?? inspectGitHookDispatchers
+  const env = deps.env ?? process.env
+  let cachedPolicy = deps.policy ?? null
+  const worktreeCache = new Map()
 
-  const commands = tokenizeShellCommands(commandText)
-  let currentDir = cwd
-  let dirUnknown = false
+  const getPolicy = () => {
+    if (!cachedPolicy) cachedPolicy = loadPolicy()
+    return cachedPolicy
+  }
 
-  for (const rawTokens of commands) {
-    const { envAssignments, cmdTokens } = unwrapCommandTokens(rawTokens)
-
-    for (const assign of envAssignments) {
-      if (/^(?:HUSKY|VP_GIT_HOOKS|VITE_GIT_HOOKS)=0$/.test(assign)) {
-        return {
-          blocked: true,
-          reason: `禁止通过环境变量 "${assign}" 绕过 Git hooks 检查。`
-        }
-      }
+  const getWorktree = dir => {
+    if (!worktreeCache.has(dir)) {
+      worktreeCache.set(dir, inspectWorktree(dir))
     }
+    return worktreeCache.get(dir)
+  }
 
-    if (cmdTokens.length === 0) continue
+  const evaluate = (text, initialDir, initialDirUnknown, depth) => {
+    if (typeof text !== 'string' || !text.trim()) return { blocked: false }
+    if (!FAST_PATH_REGEX.test(text)) return { blocked: false }
 
-    const rawCmd = cmdTokens[0].value
-    const cmdName = path.basename(rawCmd)
-    const args = cmdTokens.slice(1).map(t => t.value)
+    const commands = tokenizeShellCommands(text)
+    let currentDir = initialDir
+    let dirUnknown = initialDirUnknown
 
-    if (cmdName === 'cd') {
-      const dest = args[0]
-      if (!dest || dest === '-' || dest.includes('$') || dest.startsWith('~')) {
-        dirUnknown = true
-      } else {
-        currentDir = path.resolve(currentDir, dest)
-        dirUnknown = false
-      }
-      continue
-    }
+    for (const rawTokens of commands) {
+      const { envAssignments, cmdTokens } = unwrapCommandTokens(rawTokens)
 
-    const isCommitScript =
-      rawCmd.endsWith('scripts/workflow/commit.sh') ||
-      ((cmdName === 'bash' || cmdName === 'sh') && args.some(a => a.endsWith('scripts/workflow/commit.sh')))
-
-    if (isCommitScript) {
-      if (args.includes('--no-verify')) {
-        return {
-          blocked: true,
-          reason: '禁止向 scripts/workflow/commit.sh 传递 --no-verify。'
-        }
-      }
-      continue
-    }
-
-    if (cmdName === 'vp' && args[0] === 'hooks' && args[1] === 'disable') {
-      return {
-        blocked: true,
-        reason: '禁止执行 "vp hooks disable" 关闭仓库 Git hooks。'
-      }
-    }
-
-    if (cmdName === 'npm' && args[0] === 'publish') {
-      return {
-        blocked: true,
-        reason: '禁止直接执行 npm publish；发布请走仓库受控发布流程并取得用户明确授权。'
-      }
-    }
-
-    if (cmdName === 'gh' && args[0] === 'pr' && args[1] === 'merge' && args.includes('--admin')) {
-      return {
-        blocked: true,
-        reason: '禁止使用 "gh pr merge --admin" 绕过仓库保护规则。'
-      }
-    }
-
-    if (cmdName === 'git') {
-      const { targetDir, configPairs, subcommand, subArgs } = parseGitInvocation(cmdTokens)
-
-      for (const pair of configPairs) {
-        if (/^core\.hooksPath=/i.test(pair) || /^vp\.hooks\.disabled=/i.test(pair)) {
+      for (const assign of envAssignments) {
+        if (/^(?:HUSKY|VP_GIT_HOOKS|VITE_GIT_HOOKS)=0$/.test(assign)) {
           return {
             blocked: true,
-            reason: `禁止通过 "git -c ${pair}" 绕过或禁用 Git hooks。`
+            reason: `禁止通过环境变量 "${assign}" 绕过 Git hooks 检查。`
           }
         }
       }
 
-      if (subArgs.includes('--no-verify')) {
-        return {
-          blocked: true,
-          reason: `禁止在 "git ${subcommand ?? ''}" 中使用 --no-verify。`
-        }
-      }
-
-      if (subcommand === 'config') {
-        const isReadFlag = subArgs.some(a => ['--get', '--get-all', '--get-regexp', '--list', '-l'].includes(a))
-        const touchesHookConfig = subArgs.some(a => /^(?:core\.hooksPath|vp\.hooks\.disabled)$/i.test(a))
-        if (!isReadFlag && touchesHookConfig) {
-          return {
-            blocked: true,
-            reason: '禁止修改 Git core.hooksPath 或 vp.hooks.disabled 配置。'
+      const writeTargets = extractShellWriteTargets(rawTokens, cmdTokens)
+      if (writeTargets.length > 0) {
+        const policy = getPolicy()
+        const wt = getWorktree(currentDir)
+        for (const target of writeTargets) {
+          const verdict = classifyProtectedPath(target, currentDir, wt, policy, env)
+          if (verdict.blocked) return verdict
+          if (dirUnknown && !path.isAbsolute(target)) {
+            const fallbackRoot = wt ? wt.toplevel : '/__repo__'
+            const fallbackVerdict = classifyProtectedPath(target, fallbackRoot, wt, policy, env)
+            if (fallbackVerdict.blocked) return fallbackVerdict
           }
         }
       }
 
-      if (subcommand === 'commit') {
-        if (subArgs.some(hasShortNoVerifyFlag)) {
-          return {
-            blocked: true,
-            reason: '禁止在 git commit 中使用 -n（--no-verify）绕过检查。'
-          }
-        }
-        return {
-          blocked: true,
-          reason:
-            '禁止直接运行裸 git commit；请统一使用 `mise exec -- bash scripts/workflow/commit.sh <type> <scope> "<subject>"` 提交。'
+      if (cmdTokens.length === 0) continue
+
+      const rawCmd = cmdTokens[0].value
+      const cmdName = path.basename(rawCmd)
+      const args = cmdTokens.slice(1).map(t => t.value)
+
+      if (depth < MAX_SHELL_RECURSION_DEPTH) {
+        const inlineScript = extractShellInlineScript(cmdTokens)
+        if (inlineScript) {
+          const nested = evaluate(inlineScript, currentDir, dirUnknown, depth + 1)
+          if (nested.blocked) return nested
         }
       }
 
-      let resolvedTargetDir = currentDir
-      let targetDirUnknown = dirUnknown
-      if (targetDir) {
-        if (targetDir.includes('$') || targetDir.startsWith('~')) {
-          targetDirUnknown = true
+      if (cmdName === 'cd') {
+        const dest = args[0]
+        if (!dest || dest === '-' || dest.includes('$') || dest.startsWith('~')) {
+          dirUnknown = true
         } else {
-          resolvedTargetDir = path.resolve(currentDir, targetDir)
-          targetDirUnknown = false
+          currentDir = path.resolve(currentDir, dest)
+          dirUnknown = false
+        }
+        continue
+      }
+
+      const isCommitScript =
+        rawCmd.endsWith('scripts/workflow/commit.sh') ||
+        ((cmdName === 'bash' || cmdName === 'sh') && args.some(a => a.endsWith('scripts/workflow/commit.sh')))
+
+      if (isCommitScript) {
+        if (args.includes('--no-verify')) {
+          return {
+            blocked: true,
+            reason: '禁止向 scripts/workflow/commit.sh 传递 --no-verify。'
+          }
+        }
+        continue
+      }
+
+      if (cmdName === 'vp' && args[0] === 'hooks' && args[1] === 'disable') {
+        return {
+          blocked: true,
+          reason: '禁止执行 "vp hooks disable" 关闭仓库 Git hooks。'
         }
       }
 
-      if (subcommand === 'push') {
-        const hasForce = subArgs.some(
-          a => a === '--force' || a === '--mirror' || /^-[A-Za-z]*f[A-Za-z]*$/.test(a) || a.startsWith('+')
-        )
-        if (hasForce) {
-          return {
-            blocked: true,
-            reason:
-              '禁止使用无保护的 git push --force / -f / +refspec / --mirror（即使同时传 --force-with-lease 也会被覆盖）；如需推送变基分支请在取得用户授权后仅使用 --force-with-lease。'
-          }
+      if (cmdName === 'npm' && args[0] === 'publish') {
+        return {
+          blocked: true,
+          reason: '禁止直接执行 npm publish；发布请走仓库受控发布流程并取得用户明确授权。'
         }
+      }
 
-        if (targetDirUnknown) {
-          return {
-            blocked: true,
-            reason:
-              '无法静态解析 git push 目标目录，无法核验 Git hook dispatcher 就绪态，按 fail-closed 策略阻断；请显式切到目标 worktree 后执行。'
-          }
+      if (cmdName === 'gh' && args[0] === 'pr' && args[1] === 'merge' && args.includes('--admin')) {
+        return {
+          blocked: true,
+          reason: '禁止使用 "gh pr merge --admin" 绕过仓库保护规则。'
         }
-        const wt = inspectWorktree(resolvedTargetDir)
-        if (wt) {
-          const hookStatus = inspectDispatchers(wt.toplevel)
-          if (!hookStatus.ok) {
+      }
+
+      if (cmdName === 'git') {
+        const { targetDir, configPairs, subcommand, subArgs } = parseGitInvocation(cmdTokens)
+
+        for (const pair of configPairs) {
+          if (/^core\.hooksPath=/i.test(pair) || /^vp\.hooks\.disabled=/i.test(pair)) {
             return {
               blocked: true,
-              reason: `目标 worktree 缺少可执行 Git hook dispatcher（${hookStatus.missing.join(', ')}），已阻断 git push 防止门禁裸奔；请先运行 node scripts/maintenance/install-git-hooks.mjs。`
+              reason: `禁止通过 "git -c ${pair}" 绕过或禁用 Git hooks。`
+            }
+          }
+        }
+
+        if (subArgs.includes('--no-verify')) {
+          return {
+            blocked: true,
+            reason: `禁止在 "git ${subcommand ?? ''}" 中使用 --no-verify。`
+          }
+        }
+
+        if (subcommand === 'config') {
+          const isReadFlag = subArgs.some(a => ['--get', '--get-all', '--get-regexp', '--list', '-l'].includes(a))
+          const touchesHookConfig = subArgs.some(a => /^(?:core\.hooksPath|vp\.hooks\.disabled)$/i.test(a))
+          if (!isReadFlag && touchesHookConfig) {
+            return {
+              blocked: true,
+              reason: '禁止修改 Git core.hooksPath 或 vp.hooks.disabled 配置。'
+            }
+          }
+        }
+
+        if (subcommand === 'commit') {
+          if (subArgs.some(hasShortNoVerifyFlag)) {
+            return {
+              blocked: true,
+              reason: '禁止在 git commit 中使用 -n（--no-verify）绕过检查。'
+            }
+          }
+          return {
+            blocked: true,
+            reason:
+              '禁止直接运行裸 git commit；请统一使用 `mise exec -- bash scripts/workflow/commit.sh <type> <scope> "<subject>"` 提交。'
+          }
+        }
+
+        let resolvedTargetDir = currentDir
+        let targetDirUnknown = dirUnknown
+        if (targetDir) {
+          if (targetDir.includes('$') || targetDir.startsWith('~')) {
+            targetDirUnknown = true
+          } else {
+            resolvedTargetDir = path.resolve(currentDir, targetDir)
+            targetDirUnknown = false
+          }
+        }
+
+        if (subcommand === 'push') {
+          const hasForce = subArgs.some(
+            a => a === '--force' || a === '--mirror' || /^-[A-Za-z]*f[A-Za-z]*$/.test(a) || a.startsWith('+')
+          )
+          if (hasForce) {
+            return {
+              blocked: true,
+              reason:
+                '禁止使用无保护的 git push --force / -f / +refspec / --mirror（即使同时传 --force-with-lease 也会被覆盖）；如需推送变基分支请在取得用户授权后仅使用 --force-with-lease。'
+            }
+          }
+
+          if (targetDirUnknown) {
+            return {
+              blocked: true,
+              reason:
+                '无法静态解析 git push 目标目录，无法核验 Git hook dispatcher 就绪态，按 fail-closed 策略阻断；请显式切到目标 worktree 后执行。'
+            }
+          }
+          const wt = getWorktree(resolvedTargetDir)
+          if (wt) {
+            const hookStatus = inspectDispatchers(wt.toplevel)
+            if (!hookStatus.ok) {
+              return {
+                blocked: true,
+                reason: `目标 worktree 缺少可执行 Git hook dispatcher（${hookStatus.missing.join(', ')}），已阻断 git push 防止门禁裸奔；请先运行 node scripts/maintenance/install-git-hooks.mjs。`
+              }
+            }
+          }
+        }
+
+        const destructiveMainGit = ['checkout', 'switch', 'reset', 'clean', 'stash']
+        if (subcommand && destructiveMainGit.includes(subcommand)) {
+          if (subcommand === 'stash' && ['list', 'show'].includes(subArgs[0])) {
+            continue
+          }
+          if (targetDirUnknown) {
+            return {
+              blocked: true,
+              reason: `无法静态解析目标目录，出于主工作区隔离安全已阻断 "git ${subcommand}"；请显式在独立 worktree 目录执行。`
+            }
+          }
+          const wt = getWorktree(resolvedTargetDir)
+          if (wt?.isMainWorktree) {
+            return {
+              blocked: true,
+              reason: `禁止在共享主工作区（${wt.toplevel}）执行 "git ${subcommand}"；请新建独立 git worktree 开发。`
             }
           }
         }
       }
-
-      const destructiveMainGit = ['checkout', 'switch', 'reset', 'clean', 'stash']
-      if (subcommand && destructiveMainGit.includes(subcommand)) {
-        if (subcommand === 'stash' && ['list', 'show'].includes(subArgs[0])) {
-          continue
-        }
-        if (targetDirUnknown) {
-          return {
-            blocked: true,
-            reason: `无法静态解析目标目录，出于主工作区隔离安全已阻断 "git ${subcommand}"；请显式在独立 worktree 目录执行。`
-          }
-        }
-        const wt = inspectWorktree(resolvedTargetDir)
-        if (wt?.isMainWorktree) {
-          return {
-            blocked: true,
-            reason: `禁止在共享主工作区（${wt.toplevel}）执行 "git ${subcommand}"；请新建独立 git worktree 开发。`
-          }
-        }
-      }
     }
+
+    return { blocked: false }
   }
 
-  return { blocked: false }
+  return evaluate(commandText, cwd, false, 0)
 }
 
 export function evaluateHookPayload(payload, cwd = process.cwd(), deps = {}) {

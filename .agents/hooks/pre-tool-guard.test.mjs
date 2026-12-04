@@ -84,6 +84,17 @@ const policy = loadPolicy()
     }).blocked,
     false
   )
+  assert.equal(classifyProtectedPath('.git/hooks/pre-push', repoRoot, fakeWorktree, policy, {}).blocked, true)
+  assert.equal(
+    classifyProtectedPath(path.join(repoRoot, '.git/hooks/pre-push'), repoRoot, fakeWorktree, policy, {}).blocked,
+    true
+  )
+  assert.equal(
+    classifyProtectedPath('.git/hooks/pre-push', repoRoot, fakeWorktree, policy, {
+      MONO_ALLOW_GUARD_EDIT: '1'
+    }).blocked,
+    false
+  )
   assert.equal(classifyProtectedPath('packages/js-kit/src/index.ts', repoRoot, fakeWorktree, policy).blocked, false)
 }
 
@@ -207,6 +218,73 @@ const policy = loadPolicy()
     })
   }
   assert.equal(evaluateShellCommand('git push origin feat', '/fake/wt-feat', missingHookDeps).blocked, true)
+
+  // External repo -C push: allow normal push, still block dangerous flags regardless of target dir
+  const externalRepoDeps = {
+    ...mockDeps,
+    inspectGitWorktree: dir => (dir.startsWith('/fake/') ? (dir.startsWith('/fake/wt-feat') ? fakeWt : fakeMain) : null)
+  }
+  assert.equal(
+    evaluateShellCommand('git -C /tmp/other push origin main', '/fake/wt-feat', externalRepoDeps).blocked,
+    false
+  )
+  assert.equal(evaluateShellCommand('git -C /tmp/other push --force', '/fake/wt-feat', externalRepoDeps).blocked, true)
+  assert.equal(
+    evaluateShellCommand('git -C /tmp/other push --no-verify', '/fake/wt-feat', externalRepoDeps).blocked,
+    true
+  )
+
+  // POSIX shell -c inline script unwrapping (up to 2 levels, including -o <opt> and -c --)
+  assert.equal(evaluateShellCommand('bash -c "git push --force"', '/fake/wt-feat', mockDeps).blocked, true)
+  assert.equal(evaluateShellCommand('sh -c "git commit -m x"', '/fake/wt-feat', mockDeps).blocked, true)
+  assert.equal(evaluateShellCommand('zsh -lc "git reset --hard"', '/fake/mono', mockDeps).blocked, true)
+  assert.equal(
+    evaluateShellCommand('bash -euo pipefail -c "git push --force"', '/fake/wt-feat', mockDeps).blocked,
+    true
+  )
+  assert.equal(evaluateShellCommand('bash -o pipefail -c "git commit -m x"', '/fake/wt-feat', mockDeps).blocked, true)
+  assert.equal(evaluateShellCommand('bash -c -- "git push --force"', '/fake/wt-feat', mockDeps).blocked, true)
+  assert.equal(
+    evaluateShellCommand('cd $WT && bash -c "git push origin feat"', '/fake/wt-feat', mockDeps).blocked,
+    true
+  )
+  assert.equal(evaluateShellCommand(`bash -c 'sh -c "git push -f"'`, '/fake/wt-feat', mockDeps).blocked, true)
+  assert.equal(evaluateShellCommand('bash -c "git status"', '/fake/wt-feat', mockDeps).blocked, false)
+
+  // Shell redirection & tee write targets against policy.json
+  const policyDeps = { ...mockDeps, policy, env: {} }
+  assert.equal(evaluateShellCommand('echo SECRET=1 > apps/x/.env', '/fake/wt-feat', policyDeps).blocked, true)
+  assert.equal(evaluateShellCommand('echo SECRET=1>.env', '/fake/wt-feat', policyDeps).blocked, true)
+  assert.equal(evaluateShellCommand('echo SECRET=1>>.npmrc', '/fake/wt-feat', policyDeps).blocked, true)
+  assert.equal(evaluateShellCommand('echo SECRET=1 >".env"', '/fake/wt-feat', policyDeps).blocked, true)
+  assert.equal(evaluateShellCommand('echo SECRET=1 &> .env', '/fake/wt-feat', policyDeps).blocked, true)
+  assert.equal(evaluateShellCommand('echo SECRET=1 &>>.env', '/fake/wt-feat', policyDeps).blocked, true)
+  assert.equal(evaluateShellCommand('echo SECRET=1 >& .env', '/fake/wt-feat', policyDeps).blocked, true)
+  assert.equal(evaluateShellCommand('echo SECRET=1 >| .env', '/fake/wt-feat', policyDeps).blocked, true)
+  assert.equal(evaluateShellCommand('echo SECRET=1 >|.env', '/fake/wt-feat', policyDeps).blocked, true)
+  assert.equal(
+    evaluateShellCommand('cd $WT && echo x > .agents/hooks/policy.json', '/tmp/outside', {
+      ...policyDeps,
+      inspectGitWorktree: () => null
+    }).blocked,
+    true
+  )
+  assert.equal(evaluateShellCommand('echo ok >&2', '/fake/wt-feat', policyDeps).blocked, false)
+  assert.equal(evaluateShellCommand('echo ok 2>&1', '/fake/wt-feat', policyDeps).blocked, false)
+  assert.equal(
+    evaluateShellCommand('echo x | tee packages/web-ui/src/icons/a.ts', '/fake/wt-feat', policyDeps).blocked,
+    true
+  )
+  assert.equal(
+    evaluateShellCommand('echo x | tee -a /fake/mono/.git/hooks/pre-push', '/fake/wt-feat', policyDeps).blocked,
+    true
+  )
+  assert.equal(evaluateShellCommand('bash -c "echo SECRET=1 > .env"', '/fake/wt-feat', policyDeps).blocked, true)
+  assert.equal(evaluateShellCommand('echo ok > .env.example', '/fake/wt-feat', policyDeps).blocked, false)
+  assert.equal(evaluateShellCommand('echo ok > /tmp/out.txt', '/fake/wt-feat', policyDeps).blocked, false)
+  assert.equal(evaluateShellCommand('echo "a > .env"', '/fake/wt-feat', policyDeps).blocked, false)
+  assert.equal(evaluateShellCommand('echo ok > /dev/null 2>&1', '/fake/wt-feat', policyDeps).blocked, false)
+  assert.equal(evaluateShellCommand('echo ok 1>&2', '/fake/wt-feat', policyDeps).blocked, false)
 }
 
 // 5. CLI exit code contract: pre-tool-guard exits 2 on invalid JSON (fail-closed)
