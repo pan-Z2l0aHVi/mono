@@ -1,5 +1,12 @@
 # @greypan/interweave
 
+## 0.2.2
+
+### Patch Changes
+
+- 7e4a8f0: Fix IPv6 URL normalization panic, MCP error/protocol handling, location canonicalization, sync folder removal reporting, and add MCP tag lifecycle tools (#784-#792).
+- a4322ae: Polish library, settings, and knowledge map UI: unify "资源库"/"资源" wording and "源码" filter label, update navigation and map control icons, align accent preset to `#0088fe`, enable audio cover thumbnail previews in import/restore/preview drawers, fix drawer scrolling and context menu alignment, and serialize concurrent settings updates.
+
 ## 0.2.1
 
 ### Patch Changes
