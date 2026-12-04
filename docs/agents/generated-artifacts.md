@@ -4,16 +4,16 @@
 
 ## 入库生成物速查
 
-| 产物                           | 路径                                                                                                                       | 触发方式                                                                                                                                      |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `web-ui` icon 模块             | [`packages/web-ui/src/icons/index.ts`](../../packages/web-ui/src/icons/index.ts)、`packages/web-ui/src/icons/generated/**` | `pnpm --filter @greypan/web-ui generate-icons`                                                                                                |
-| TanStack Router 路由树         | [`apps/react-web-ui-demo/src/routeTree.gen.ts`](../../apps/react-web-ui-demo/src/routeTree.gen.ts)                         | React demo dev / build                                                                                                                        |
-| vue-router 路由类型            | `apps/{vue-web-ui-demo,dev-kit-demo,interweave/frontend}/typed-router.d.ts`                                                | 对应宿主 dev / build                                                                                                                          |
-| auto-import 声明               | `apps/{vue-web-ui-demo,dev-kit-demo,interweave/frontend}/auto-imports.d.ts`                                                | 对应宿主 dev / build                                                                                                                          |
-| demo 文档 meta 与 codeblock    | `apps/{react-web-ui-demo,vue-web-ui-demo,dev-kit-demo}/src/generated/**`                                                   | 宿主 dev / build（`@greypan/md-to-meta`）；版本 PR 由 `changeset-version.sh` 重生成                                                           |
-| Wails Go bindings              | `apps/interweave/frontend/bindings/**`                                                                                     | `pnpm exec turbo build --filter=@greypan/interweave-frontend`（单一入口，产出集合守卫防静默少产出，不删旧文件）                               |
-| Go gRPC bindings               | `apps/*-server/internal/gen/**`                                                                                            | `pnpm exec turbo run generate:proto --filter=@greypan/<name>-server` 生成；CI 的 `check-generated` 非变更式核对（由对应 `buf.gen.yaml` 驱动） |
-| 壳文案编译产物（已 gitignore） | `apps/*/src/locales/.wuchale/**`、`*.loader.js`、`{data,plural}.js`                                                        | 宿主 dev / build；增删文案在应用目录跑 `pnpm exec wuchale --clean`                                                                            |
+| 产物                           | 路径                                                                                                                       | 触发方式                                                                                                                                           |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `web-ui` icon 模块             | [`packages/web-ui/src/icons/index.ts`](../../packages/web-ui/src/icons/index.ts)、`packages/web-ui/src/icons/generated/**` | `pnpm --filter @greypan/web-ui generate-icons`                                                                                                     |
+| TanStack Router 路由树         | [`apps/react-web-ui-demo/src/routeTree.gen.ts`](../../apps/react-web-ui-demo/src/routeTree.gen.ts)                         | React demo dev / build                                                                                                                             |
+| vue-router 路由类型            | `apps/{vue-web-ui-demo,dev-kit-demo,interweave/frontend}/typed-router.d.ts`                                                | 对应宿主 dev / build                                                                                                                               |
+| auto-import 声明               | `apps/{vue-web-ui-demo,dev-kit-demo,interweave/frontend}/auto-imports.d.ts`                                                | 对应宿主 dev / build                                                                                                                               |
+| demo 文档 meta 与 codeblock    | `apps/{react-web-ui-demo,vue-web-ui-demo,dev-kit-demo}/src/generated/**`                                                   | 宿主 dev / build（`@greypan/md-to-meta`）；版本 PR 由 `changeset-version.sh` 重生成                                                                |
+| Wails Go bindings              | `apps/interweave/frontend/bindings/**`                                                                                     | `pnpm exec turbo build --filter=@greypan/interweave-frontend`（单一入口，产出集合守卫防静默少产出，不删旧文件）                                    |
+| Go gRPC bindings               | `apps/*-server/internal/gen/**`                                                                                            | `pnpm exec turbo run generate:proto --filter=@greypan/<name>-server` 生成（由对应 `buf.gen.yaml` 驱动；无自动新鲜度校验，改 `proto` 后需人工复跑） |
+| 壳文案编译产物（已 gitignore） | `apps/*/src/locales/.wuchale/**`、`*.loader.js`、`{data,plural}.js`                                                        | 宿主 dev / build；增删文案在应用目录跑 `pnpm exec wuchale --clean`                                                                                 |
 
 - `apps/*/src/generated/codeblock/**` 是 markdown 围栏的逐字节副本，不参与 lint/format，以保「围栏 = 落盘文件 = 页面 `<pre>`」一致。
 - `apps/*/src/locales/*.po` 是**手写译文源**（非生成物），由各应用 `catalog.spec.ts` 校验。
@@ -21,7 +21,7 @@
 
 ## 审查范围与编辑拦截的分工
 
-[`.claude/settings.json`](../../.claude/settings.json) 的 `permissions.deny` 是入库生成物编辑拦截的权威名单（另有 `.env` 读取拦截）；CI 自动审查与人工审查在 `git diff` 入口用 `REVIEW_EXCLUDE_PATHSPECS` 整批滤除入库生成物，两份名单覆盖的入库文件集合由 `codex-review.test.mjs` 双向强校验。被滤除路径不计入 `coverage.inspected` 或 `coverage.uncovered`；生成物正确性由 generator 重建与 `check-generated` 证明，不由审查结论证明。
+[`.claude/settings.json`](../../.claude/settings.json) 的 `permissions.deny` 是入库生成物编辑拦截的权威名单（另有 `.env` 读取拦截）；CI 自动审查与人工审查在 `git diff` 入口用 `REVIEW_EXCLUDE_PATHSPECS` 整批滤除入库生成物，两份名单覆盖的入库文件集合由 `codex-review.test.mjs` 双向强校验。被滤除路径不计入 `coverage.inspected` 或 `coverage.uncovered`；生成物正确性由 generator 重建与 `check-generated` 证明，不由审查结论证明（例外：Go gRPC bindings 目前无自动新鲜度校验，见上表）。
 
 | 过滤路径                                                              | 覆盖的清单条目                                 |
 | --------------------------------------------------------------------- | ---------------------------------------------- |
