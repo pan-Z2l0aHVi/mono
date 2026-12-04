@@ -31,7 +31,7 @@ export function isAlreadyMergeableGraphQlError(error) {
 
 export function isWorkflowPermissionError(error) {
   const text = diagnosticText(error)
-  return WORKFLOW_PERMISSION_RE.test(text) && (HTTP_403_OR_422_RE.test(text) || /workflows/iu.test(text))
+  return WORKFLOW_PERMISSION_RE.test(text) && HTTP_403_OR_422_RE.test(text)
 }
 
 export function isMergeConflictOrBehindError(error) {

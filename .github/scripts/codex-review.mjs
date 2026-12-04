@@ -2852,7 +2852,11 @@ function pullNumber({ allowRefFallback = true, env = process.env } = {}) {
   })
 }
 
-function evaluateGate(adapter, pull = null, { pullNumber: resolvedNumber, env = process.env } = {}) {
+function evaluateGate(
+  adapter,
+  pull = null,
+  { pullNumber: resolvedNumber, env = process.env, hasLiveToken = Boolean(env.GH_TOKEN || env.GITHUB_TOKEN) } = {}
+) {
   const directory = conclusionDirectory(env)
   let conclusion = null
   let readError = ''
@@ -2877,9 +2881,11 @@ function evaluateGate(adapter, pull = null, { pullNumber: resolvedNumber, env = 
   }
   let liveHeadSha = env.CODEX_REVIEW_LIVE_HEAD_SHA ?? ''
   let livePull = pull
-  if (!liveHeadSha && number) {
+  if (number && (!liveHeadSha || (hasLiveToken && typeof adapter?.pull === 'function'))) {
     livePull = livePull ?? adapter.pull(number)
-    liveHeadSha = requireSha(livePull.head.sha, 'live PR head SHA')
+    if (!liveHeadSha) {
+      liveHeadSha = requireSha(livePull.head.sha, 'live PR head SHA')
+    }
   }
   return {
     conclusion,
@@ -2900,7 +2906,10 @@ export function commandGate({ runtime, env, adapter } = {}) {
   const rt = resolveRuntime(runtime, env)
   const required = rt.requireEnv(['GITHUB_REPOSITORY'])
   const gh = adapter ?? createGhReviewAdapter({ repository: required.GITHUB_REPOSITORY, cwd: rt.cwd, env: rt.env })
-  const evaluated = evaluateGate(gh, null, { env: rt.env })
+  const evaluated = evaluateGate(gh, null, {
+    env: rt.env,
+    hasLiveToken: Boolean(adapter || rt.env.GH_TOKEN || rt.env.GITHUB_TOKEN)
+  })
   const { conclusion, liveHeadSha, pull: livePull } = evaluated
   let { status } = evaluated
   // 双层 fail-closed 前置阻断：PR 已开启 auto-merge 时，若新提交引入 Should fix / Nit / uncovered，
