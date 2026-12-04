@@ -5292,19 +5292,21 @@ exit 2
   const noopRuntime = env => {
     let exitCode = 0
     const outputs = {}
+    const summaryLines = []
     return {
       env,
       cwd: process.cwd(),
       requireEnv: keys => Object.fromEntries(keys.map(k => [k, env[k]])),
       log: () => {},
       error: () => {},
-      appendSummary: () => {},
+      appendSummary: lines => summaryLines.push(...lines),
       writeOutputs: obj => Object.assign(outputs, obj),
       setExitCode: code => {
         exitCode = code
       },
       getExitCode: () => exitCode,
-      getOutputs: () => outputs
+      getOutputs: () => outputs,
+      getSummary: () => summaryLines
     }
   }
   const rtOk = noopRuntime({
@@ -5384,6 +5386,17 @@ exit 2
     }),
     null
   )
+  assert.throws(
+    () =>
+      evaluateOverrideComments({
+        comments: orgComments,
+        livePull,
+        repoOwner: { __typename: 'Organization', databaseId: 1000 },
+        maintainersConfig: null,
+        reviewGeneratedAt: ''
+      }),
+    /organization repository requires override-maintainers\.json/
+  )
 
   // 8. commandGate & commandReport 端到端集成测试
   const tmpE2e = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-gate-e2e-'))
@@ -5441,6 +5454,40 @@ exit 2
     assert.equal(writtenDecision.head_sha, sha40)
     assert.equal(writtenDecision.actor, 'owner')
     assert.equal(writtenDecision.comment_history_truncated, true)
+    assert.ok(
+      rtGate.getSummary().some(line => line.includes('truncated to latest 1,000 comments')),
+      'commandGate summary must surface comment history truncation'
+    )
+
+    // generated_at 缺失时 commandGate 必须 fail-closed 暴露 override_timestamp_unbound 且不写 decision.json
+    const conclusionNoTsDir = path.join(tmpE2e, 'review-no-ts')
+    const decisionNoTsDir = path.join(tmpE2e, 'decision-no-ts')
+    fs.mkdirSync(conclusionNoTsDir, { recursive: true })
+    const { generated_at: _omitted, ...metaNoTs } = metaPayload
+    fs.writeFileSync(path.join(conclusionNoTsDir, 'review-findings.json'), JSON.stringify(findingPayload))
+    fs.writeFileSync(path.join(conclusionNoTsDir, 'review-meta.json'), JSON.stringify(metaNoTs))
+    const rtGateNoTs = noopRuntime({
+      GITHUB_REPOSITORY: 'owner/mono',
+      CODEX_REVIEW_PULL_NUMBER: '798',
+      CODEX_REVIEW_HEAD_SHA: sha40,
+      CODEX_REVIEW_BASE_REF: 'main',
+      CODEX_REVIEW_TRUSTED_BASE_SHA: other40,
+      CODEX_REVIEW_CONCLUSION_DIR: conclusionNoTsDir,
+      CODEX_REVIEW_DECISION_DIR: decisionNoTsDir,
+      CODEX_REVIEW_TRUSTED_ROOT: trustedDir
+    })
+    const gateNoTsStatus = commandGate({
+      runtime: rtGateNoTs,
+      adapter: {
+        pull: () => livePull,
+        listPrCommentsReverse: () => ({ comments: ownerComments, repoOwner: { __typename: 'User', databaseId: 42 } })
+      }
+    })
+    assert.equal(gateNoTsStatus.blocking, true)
+    assert.equal(gateNoTsStatus.code, 'override_timestamp_unbound')
+    assert.ok(gateNoTsStatus.reason.includes('fail-closed'))
+    assert.equal(rtGateNoTs.getExitCode(), 1)
+    assert.equal(fs.existsSync(path.join(decisionNoTsDir, 'decision.json')), false)
 
     // commandReport 读取 decision.json 渲染豁免行；head 错配时不渲染
     let postedComment = ''

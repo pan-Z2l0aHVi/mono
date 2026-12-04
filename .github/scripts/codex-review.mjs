@@ -1082,8 +1082,6 @@ export function evaluateOverrideComments({
 }) {
   const liveHeadSha = typeof livePull?.head?.sha === 'string' ? livePull.head.sha.toLowerCase() : ''
   if (!/^[0-9a-f]{40}$/u.test(liveHeadSha)) return null
-  const reviewTimestamp = reviewGeneratedAt ? Date.parse(reviewGeneratedAt) : Number.NaN
-  if (!Number.isFinite(reviewTimestamp)) return null
   const ownerType = repoOwner?.__typename ?? livePull?.base?.repo?.owner?.type ?? ''
   const ownerId = repoOwner?.databaseId ?? livePull?.base?.repo?.owner?.id
   if (ownerType === 'Organization' && !maintainersConfig) {
@@ -1096,6 +1094,8 @@ export function evaluateOverrideComments({
     }
     return null
   }
+  const reviewTimestamp = reviewGeneratedAt ? Date.parse(reviewGeneratedAt) : Number.NaN
+  if (!Number.isFinite(reviewTimestamp)) return null
   const valid = []
   for (const comment of comments) {
     const cmd = parseOverrideCommand(comment?.body)
