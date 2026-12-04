@@ -35,7 +35,9 @@ bun add @greypan/web-ui
 yarn add @greypan/web-ui
 ```
 
-`lit` is a required peer dependency. Install it too if your project does not already have it. React type support requires React 19 and `@types/react` 19 or later; Vue type support requires Vue 3.5 or later.
+`lit` (`^3.3.3`) is a required peer dependency. Install it too if your project does not already have it. `@greypan/web-ui` builds on Lit 3 and ES2021, so your target browsers must support Custom Elements v1 and Shadow DOM v1 (`Chrome >= 111`, `Edge >= 111`, `Safari >= 16.4`, `Firefox >= 128`).
+
+We recommend upgrading to the latest React or Vue version for the best Web Component support. React 19 and Vue 3.5 or later bind custom element properties and events directly and include full TypeScript support in this package. React 16.8 to 18 and Vue 3.0 to 3.4 also work through wrappers, `ref` bindings, or `.prop` modifiers.
 
 ## Usage
 
@@ -52,12 +54,27 @@ import '@greypan/web-ui/components/button'
 import '@greypan/web-ui/components/input'
 ```
 
+### Framework version support
+
+How a custom element receives properties and emits events depends on the host framework version, not a restriction of this package.
+
+| Framework version  | Properties and custom events                                  | Package type reference                | Recommended setup                                          |
+| ------------------ | ------------------------------------------------------------- | ------------------------------------- | ---------------------------------------------------------- |
+| React 19 and later | Native property assignment and `on<event>` listeners          | Supported with `@types/react >= 19`   | Direct JSX usage                                           |
+| React 16.8 to 18   | JSX sets attributes only and skips custom events              | Use local JSX types or wrapper        | `useRef` + `useEffect`, or `@lit/react` for React 17 to 18 |
+| Vue 3.5 and later  | Native `in` property check, `.prop`, and `@event`             | Supported with `vue >= 3.5`           | Direct template usage with `isCustomElement`               |
+| Vue 3.0 to 3.4     | Native `in` property check and `@event`; `.prop` added in 3.2 | Use element classes or `.vue` wrapper | `isCustomElement`, plus `.prop` in 3.2 to 3.4              |
+
 ### React
+
+#### React 19 and later
+
+React 19.0.0 added native custom element support. On the client, React assigns props that match a property on the element instance as DOM properties, and sets all other props as attributes. Custom events bind via case-sensitive, dash-preserving `on<event>` props. Use `class` and `for` instead of `className` and `htmlFor` on custom elements.
 
 This example uses React 19 and TypeScript.
 
 1. Import the components you need in your application entry point, such as `@greypan/web-ui/components/button` and `@greypan/web-ui/components/input`.
-2. Add the type reference to your project's `env.d.ts`, and ensure that file is included in your TypeScript configuration:
+2. Add the type reference to your project's `src/vite-env.d.ts` or `env.d.ts`, and ensure that file is included in your TypeScript configuration:
 
 ```ts
 /// <reference types="@greypan/web-ui/types/react" />
@@ -90,11 +107,60 @@ Use React names for native events, such as `onClick` and `onInput`. For custom e
 <web-ui-dialog open={open} onopen-change={event => setOpen(event.detail.open)} />
 ```
 
-Place named slots on child elements, for example `<div slot="header">`. To access an element instance, use `useRef<WebUiDialog>(null)`; import types such as `WebUiDialog` from `@greypan/web-ui`.
+The type reference generates JSX props for hyphenated custom events such as `onopen-change`. For non-hyphenated custom events such as `closed`, attach a listener through `ref` and `addEventListener`. Place named slots on child elements, for example `<div slot="header">`. To access an element instance, use `useRef<WebUiDialog>(null)`; import types such as `WebUiDialog` from `@greypan/web-ui`.
+
+#### Earlier versions: React 16.8 to 18
+
+React 16.8 to 18 pass JSX props as HTML attributes via `setAttribute` and do not bind custom events such as `open-change` in JSX. Assign non-string properties and attach custom event listeners through `useRef` and `useEffect`, or use `@lit/react` (`createComponent`) in React 17 and 18:
+
+```tsx
+import '@greypan/web-ui/components/dialog'
+
+import type { WebUiDialog } from '@greypan/web-ui'
+import { type DetailedHTMLProps, type HTMLAttributes, type ReactNode, useEffect, useRef } from 'react'
+
+declare global {
+  namespace JSX {
+    interface IntrinsicElements {
+      'web-ui-dialog': DetailedHTMLProps<HTMLAttributes<WebUiDialog>, WebUiDialog>
+    }
+  }
+}
+
+interface DialogProps {
+  open: boolean
+  noScrollLock?: boolean
+  onOpenChange?: (open: boolean) => void
+  children?: ReactNode
+}
+
+export function Dialog({ open, noScrollLock = false, onOpenChange, children }: DialogProps) {
+  const ref = useRef<WebUiDialog | null>(null)
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    el.open = open
+    el.noScrollLock = noScrollLock
+  }, [open, noScrollLock])
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el || !onOpenChange) return
+    const handler = (event: Event) => onOpenChange((event as CustomEvent<{ open: boolean }>).detail.open)
+    el.addEventListener('open-change', handler)
+    return () => el.removeEventListener('open-change', handler)
+  }, [onOpenChange])
+
+  return <web-ui-dialog ref={ref}>{children}</web-ui-dialog>
+}
+```
+
+`@greypan/web-ui/types/react` requires `@types/react >= 19`. In `@types/react` 18 and earlier, declare the raw custom element tags you wrap in global `JSX.IntrinsicElements` as shown above. React 16.7 and earlier lack Hooks and are not recommended.
 
 #### Optional: automatic component imports
 
-With Vite, you can install `@greypan/unplugin-web-components` to import components based on the tags you use. Place it before the React plugin in `vite.config.ts`:
+With Vite, you can install `@greypan/unplugin-web-components` to import components based on the tags you use. Keep the `/// <reference types="@greypan/web-ui/types/react" />` declaration in your env file. Place `unpluginWebComponents` before `react()` in `vite.config.ts` so it runs before React transforms JSX tags away, and include `webUiOptimizeDeps` when using dynamic or file-based routes:
 
 ```npm
 npm install -D @greypan/unplugin-web-components
@@ -114,15 +180,19 @@ yarn add -D @greypan/unplugin-web-components
 
 ```ts
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
+import { webUiOptimizeDeps } from '@greypan/web-ui/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
+  optimizeDeps: { include: [...webUiOptimizeDeps] },
   plugins: [unpluginWebComponents({ tagPrefix: 'web-ui', packageName: '@greypan/web-ui', sideEffects: true }), react()]
 })
 ```
 
 ### Vue
+
+#### Vue 3.5 and later
 
 This example uses Vue 3.5, Vite, and TypeScript.
 
@@ -138,7 +208,7 @@ export default defineConfig({
 })
 ```
 
-3. Add the type reference to your project's `env.d.ts`, and ensure that file is included in your TypeScript configuration:
+3. Add the type reference to your project's `src/vite-env.d.ts` or `env.d.ts`, and ensure that file is included in your TypeScript configuration:
 
 ```ts
 /// <reference types="@greypan/web-ui/types/vue" />
@@ -162,11 +232,44 @@ function greet() {
 </template>
 ```
 
-Use camelCase property names when dynamically binding booleans and non-string values, such as `:sidebarCollapsed="false"`. You can also use Vue's `.prop` modifier. Use the original name for custom events, for example `@open-change="open = $event.detail.open"`. Put named slots on child elements with the `slot` attribute instead of Vue's `v-slot`.
+Use camelCase property names when dynamically binding booleans and non-string values, such as `:sidebarCollapsed="false"`. You can also use Vue's `.prop` modifier or `.` shorthand added in Vue 3.2, such as `.open="open"`. Use the original name for custom events, for example `@open-change="open = $event.detail.open"`. Put named slots on child elements with the `slot` attribute instead of Vue's `v-slot`.
+
+Vue 3 `v-model` only handles native form tags (`<input>`, `<textarea>`, `<select>`) and Vue components. For custom elements, use explicit bindings such as `:value="name"` with `@input`, or `:open="open"` with `@open-change`.
+
+#### Earlier versions: Vue 3.0 to 3.4
+
+Runtime behavior matches Vue 3.5 when `isCustomElement` is configured: Vue 3.0 and later resolve DOM properties via `key in el` and listen to custom events with `@event`, and Vue 3.2 added `.prop` and `.` shorthand (such as `:open.prop="open"`).
+
+Because `@greypan/web-ui/types/vue` relies on the `TypeEl` generic added to `DefineComponent` in Vue 3.5, omit that type reference in Vue 3.0 to 3.4. Import element classes such as `WebUiDialog` from `@greypan/web-ui` when typing `ref<WebUiDialog | null>(null)`.
+
+```vue
+<script setup lang="ts">
+import '@greypan/web-ui/components/button'
+import '@greypan/web-ui/components/dialog'
+import type { WebUiDialog } from '@greypan/web-ui'
+import { ref } from 'vue'
+
+const open = ref(false)
+const dialogRef = ref<WebUiDialog | null>(null)
+
+function onOpenChange(event: Event) {
+  open.value = (event as CustomEvent<{ open: boolean }>).detail.open
+}
+</script>
+
+<template>
+  <web-ui-button variant="primary" @click="open = true">Open dialog</web-ui-button>
+  <!-- In Vue 3.0 to 3.1, omit .prop and bind :open="open" and :noScrollLock="true" -->
+  <web-ui-dialog ref="dialogRef" :open.prop="open" :noScrollLock.prop="true" @open-change="onOpenChange">
+    <div slot="header">Notice</div>
+    <p>Dialog content</p>
+  </web-ui-dialog>
+</template>
+```
 
 #### Optional: automatic component imports
 
-Install `@greypan/unplugin-web-components` and add the plugin to your Vite configuration. The `isCustomElement` configuration above is still required:
+Install `@greypan/unplugin-web-components` and add the plugin to your Vite configuration. Keep the `isCustomElement` configuration and `types/vue` reference above, and include `webUiOptimizeDeps` when using dynamic or file-based routes:
 
 ```npm
 npm install -D @greypan/unplugin-web-components
@@ -186,10 +289,12 @@ yarn add -D @greypan/unplugin-web-components
 
 ```ts
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
+import { webUiOptimizeDeps } from '@greypan/web-ui/vite'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
+  optimizeDeps: { include: [...webUiOptimizeDeps] },
   plugins: [
     vue({ template: { compilerOptions: { isCustomElement: tag => tag.startsWith('web-ui-') } } }),
     unpluginWebComponents({ tagPrefix: 'web-ui', packageName: '@greypan/web-ui', sideEffects: true })

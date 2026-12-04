@@ -35,7 +35,9 @@ bun add @greypan/web-ui
 yarn add @greypan/web-ui
 ```
 
-`lit` 是必需的 peer dependency。如果项目尚未安装，请同时安装 `lit`。React 的类型支持需要 React 19 和 `@types/react` 19 或更高版本；Vue 的类型支持需要 Vue 3.5 或更高版本。
+`lit`（`^3.3.3`）是必需的 peer dependency。如果项目尚未安装，请同时安装 `lit`。`@greypan/web-ui` 基于 Lit 3 与 ES2021 构建，运行环境需要支持 Custom Elements v1 与 Shadow DOM v1（`Chrome >= 111`、`Edge >= 111`、`Safari >= 16.4`、`Firefox >= 128`）。
+
+推荐升级到最新版本的 React 或 Vue，因为新版框架对 Web Component 的原生支持更好。React 19 与 Vue 3.5 及以上版本可直接绑定 custom element 的属性与事件，并匹配本包内置的 TypeScript 类型定义；React 16.8 到 18 与 Vue 3.0 到 3.4 也可通过 wrapper、`ref` 绑定或 `.prop` 修饰符接入。
 
 ## 如何使用
 
@@ -52,12 +54,27 @@ import '@greypan/web-ui/components/button'
 import '@greypan/web-ui/components/input'
 ```
 
+### 框架版本支持说明
+
+框架对 custom element 的支持程度取决于框架本身的版本能力，而不是本包限制了 React 19 或 Vue 3.5。
+
+| 框架版本         | 属性传递与自定义事件                                  | 内置类型支持                    | 推荐接入方式                                             |
+| ---------------- | ----------------------------------------------------- | ------------------------------- | -------------------------------------------------------- |
+| React 19 及以上  | 原生支持 DOM property 赋值与 `on<event>`              | 支持（需 `@types/react >= 19`） | 直接在 JSX 中使用                                        |
+| React 16.8 到 18 | JSX 仅传 attribute，不委托自定义事件                  | 使用本地 JSX 声明或 wrapper     | `useRef` + `useEffect`，React 17 到 18 可用 `@lit/react` |
+| Vue 3.5 及以上   | 原生支持 `in` 属性判定、`.prop` 与 `@event`           | 支持（需 `vue >= 3.5`）         | 配置 `isCustomElement` 后在模板直接使用                  |
+| Vue 3.0 到 3.4   | 原生支持 `in` 属性判定与 `@event`；3.2 起支持 `.prop` | 使用组件类或 `.vue` wrapper     | `isCustomElement`，3.2 到 3.4 可用 `.prop`               |
+
 ### React
+
+#### React 19 及以上
+
+React 19.0.0 起原生支持 custom element。客户端渲染时，若 JSX prop 对应元素实例上已有的 property，React 会直接作为 DOM property 赋值，其余作为 attribute 写入；自定义事件通过区分大小写、保留连字符的 `on<event>` 绑定。在 custom element 上书写标准 HTML 属性时需使用 `class` 和 `for`，而不是 `className` 和 `htmlFor`。
 
 以下示例使用 React 19 和 TypeScript。
 
 1. 在应用入口导入需要的组件，例如 `@greypan/web-ui/components/button` 和 `@greypan/web-ui/components/input`。
-2. 在项目的 `env.d.ts` 中引入类型，并确保该文件包含在 TypeScript 配置的 `include` 中：
+2. 在项目的 `src/vite-env.d.ts` 或 `env.d.ts` 中引入类型，并确保该文件包含在 TypeScript 配置的 `include` 中：
 
 ```ts
 /// <reference types="@greypan/web-ui/types/react" />
@@ -90,11 +107,60 @@ export function App() {
 <web-ui-dialog open={open} onopen-change={event => setOpen(event.detail.open)} />
 ```
 
-命名 slot 写在子元素上，例如 `<div slot="header">`。需要元素实例时，可使用 `useRef<WebUiDialog>(null)`；`WebUiDialog` 等类型从 `@greypan/web-ui` 导入。
+类型声明会为带连字符的自定义事件（如 `onopen-change`）生成 JSX prop；像 `closed` 这类不带连字符的自定义事件，请通过 `ref` 与 `addEventListener` 监听。命名 slot 写在子元素上，例如 `<div slot="header">`。需要元素实例时，可使用 `useRef<WebUiDialog>(null)`；`WebUiDialog` 等类型从 `@greypan/web-ui` 导入。
+
+#### 较低版本：React 16.8 到 18
+
+React 16.8 到 18 会将 JSX props 作为 HTML attribute 通过 `setAttribute` 传递，也不会在 JSX 中绑定 `open-change` 等自定义事件。非字符串属性与自定义事件需要通过 `useRef` 和 `useEffect` 绑定，React 17 到 18 也可以用 `@lit/react` 的 `createComponent` 自动封装：
+
+```tsx
+import '@greypan/web-ui/components/dialog'
+
+import type { WebUiDialog } from '@greypan/web-ui'
+import { type DetailedHTMLProps, type HTMLAttributes, type ReactNode, useEffect, useRef } from 'react'
+
+declare global {
+  namespace JSX {
+    interface IntrinsicElements {
+      'web-ui-dialog': DetailedHTMLProps<HTMLAttributes<WebUiDialog>, WebUiDialog>
+    }
+  }
+}
+
+interface DialogProps {
+  open: boolean
+  noScrollLock?: boolean
+  onOpenChange?: (open: boolean) => void
+  children?: ReactNode
+}
+
+export function Dialog({ open, noScrollLock = false, onOpenChange, children }: DialogProps) {
+  const ref = useRef<WebUiDialog | null>(null)
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    el.open = open
+    el.noScrollLock = noScrollLock
+  }, [open, noScrollLock])
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el || !onOpenChange) return
+    const handler = (event: Event) => onOpenChange((event as CustomEvent<{ open: boolean }>).detail.open)
+    el.addEventListener('open-change', handler)
+    return () => el.removeEventListener('open-change', handler)
+  }, [onOpenChange])
+
+  return <web-ui-dialog ref={ref}>{children}</web-ui-dialog>
+}
+```
+
+`@greypan/web-ui/types/react` 需要 `@types/react >= 19`。在 `@types/react` 18 及更早版本中，需如上在全局 `JSX.IntrinsicElements` 中按需声明封装的 custom element 标签。React 16.7 及更早版本缺少 Hooks，不推荐使用。
 
 #### 可选：自动导入组件
 
-使用 Vite 时，可安装 `@greypan/unplugin-web-components`，让插件根据标签导入组件。在 `vite.config.ts` 中将它放在 React 插件之前：
+使用 Vite 时，可安装 `@greypan/unplugin-web-components`，让插件根据标签自动导入组件；类型引用 `/// <reference types="@greypan/web-ui/types/react" />` 仍需保留。在 `vite.config.ts` 中将其放在 `react()` 之前（确保在 React 转换 JSX 标签前完成扫描），使用动态路由或按需加载时一并配置 `webUiOptimizeDeps`：
 
 ```npm
 npm install -D @greypan/unplugin-web-components
@@ -114,15 +180,19 @@ yarn add -D @greypan/unplugin-web-components
 
 ```ts
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
+import { webUiOptimizeDeps } from '@greypan/web-ui/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
+  optimizeDeps: { include: [...webUiOptimizeDeps] },
   plugins: [unpluginWebComponents({ tagPrefix: 'web-ui', packageName: '@greypan/web-ui', sideEffects: true }), react()]
 })
 ```
 
 ### Vue
+
+#### Vue 3.5 及以上
 
 以下示例使用 Vue 3.5、Vite 和 TypeScript。
 
@@ -138,7 +208,7 @@ export default defineConfig({
 })
 ```
 
-3. 在项目的 `env.d.ts` 中引入类型，并确保该文件包含在 TypeScript 配置的 `include` 中：
+3. 在项目的 `src/vite-env.d.ts` 或 `env.d.ts` 中引入类型，并确保该文件包含在 TypeScript 配置的 `include` 中：
 
 ```ts
 /// <reference types="@greypan/web-ui/types/vue" />
@@ -162,11 +232,44 @@ function greet() {
 </template>
 ```
 
-动态绑定布尔值和非字符串值时使用 camelCase property 名称，例如 `:sidebarCollapsed="false"`；也可以使用 Vue 的 `.prop` 修饰符。自定义事件使用原事件名，例如 `@open-change="open = $event.detail.open"`。命名 slot 写在子元素的 `slot` attribute 上，不使用 Vue 的 `v-slot`。
+动态绑定布尔值和非字符串值时使用 camelCase property 名称，例如 `:sidebarCollapsed="false"`；也可以使用 Vue 3.2 起提供的 `.prop` 修饰符或 `.` 简写（如 `.open="open"`）。自定义事件使用原事件名，例如 `@open-change="open = $event.detail.open"`。命名 slot 写在子元素的 `slot` attribute 上，不使用 Vue 的 `v-slot`。
+
+Vue 3 的 `v-model` 仅原生支持表单标签（`<input>`、`<textarea>`、`<select>`）与 Vue 组件。对于 custom element，请显式绑定，例如表单组件用 `:value="name"` 与 `@input`，弹窗等状态用 `:open="open"` 与 `@open-change`。
+
+#### 较低版本：Vue 3.0 到 3.4
+
+配置 `isCustomElement` 后，Vue 3.0 到 3.4 的运行时行为与 Vue 3.5 一致：通过 `key in el` 自动赋值 DOM property，并用 `@event` 监听自定义事件；Vue 3.2 起还支持 `.prop` 与 `.` 简写（如 `:open.prop="open"`）。
+
+由于 `@greypan/web-ui/types/vue` 依赖 Vue 3.5 为 `DefineComponent` 新增的 `TypeEl` 泛型参数，Vue 3.0 到 3.4 请勿引入该类型声明；需要标注模板 `ref` 类型时，从 `@greypan/web-ui` 导入 `WebUiDialog` 等组件类即可。
+
+```vue
+<script setup lang="ts">
+import '@greypan/web-ui/components/button'
+import '@greypan/web-ui/components/dialog'
+import type { WebUiDialog } from '@greypan/web-ui'
+import { ref } from 'vue'
+
+const open = ref(false)
+const dialogRef = ref<WebUiDialog | null>(null)
+
+function onOpenChange(event: Event) {
+  open.value = (event as CustomEvent<{ open: boolean }>).detail.open
+}
+</script>
+
+<template>
+  <web-ui-button variant="primary" @click="open = true">打开弹窗</web-ui-button>
+  <!-- Vue 3.0 到 3.1 请去掉 .prop，直接写 :open="open" 和 :noScrollLock="true" -->
+  <web-ui-dialog ref="dialogRef" :open.prop="open" :noScrollLock.prop="true" @open-change="onOpenChange">
+    <div slot="header">提示</div>
+    <p>弹窗内容</p>
+  </web-ui-dialog>
+</template>
+```
 
 #### 可选：自动导入组件
 
-安装 `@greypan/unplugin-web-components`，并将插件加入 Vite 配置；上面的 `isCustomElement` 配置仍然需要：
+安装 `@greypan/unplugin-web-components`，并将插件加入 Vite 配置。上面的 `isCustomElement` 配置与 `types/vue` 类型引用仍然需要，使用动态路由或按需加载时一并配置 `webUiOptimizeDeps`：
 
 ```npm
 npm install -D @greypan/unplugin-web-components
@@ -186,10 +289,12 @@ yarn add -D @greypan/unplugin-web-components
 
 ```ts
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
+import { webUiOptimizeDeps } from '@greypan/web-ui/vite'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
+  optimizeDeps: { include: [...webUiOptimizeDeps] },
   plugins: [
     vue({ template: { compilerOptions: { isCustomElement: tag => tag.startsWith('web-ui-') } } }),
     unpluginWebComponents({ tagPrefix: 'web-ui', packageName: '@greypan/web-ui', sideEffects: true })
