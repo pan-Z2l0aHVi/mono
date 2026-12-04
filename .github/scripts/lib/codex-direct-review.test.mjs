@@ -1658,6 +1658,24 @@ const jsonResponse = (payload, status = 200) => ({
     // 3.1 Turn 1 预打包 > 12 KB 文件时必须附带 L1–L<shown> / 共 <total> 行 锚点，且 Go *_test.go 在剩余预算内以 <untrusted-test-content> 隔离预注入
     const fullLargeDiff = git('diff', '--no-color', baseCommit, headCommit, '--', 'packages/core/src/large.ts')
     const goTestDiff = git('diff', '--no-color', baseCommit, headCommit, '--', 'apps/interweave/中文_test.go')
+    // 两阶段公平配额默认在剩余预算内将 <= 24 KB 的核心文件完整容纳（零截断）
+    const expandedPacket = buildDirectReviewPacket({
+      range: {
+        baseSha: baseCommit,
+        headSha: headCommit,
+        diff: `${fullLargeDiff}\n${goTestDiff}`,
+        changedPaths: ['packages/core/src/large.ts', 'apps/interweave/中文_test.go']
+      },
+      scope: { empty_diff: false, changed_paths: ['packages/core/src/large.ts', 'apps/interweave/中文_test.go'] },
+      preCheckPassed: true,
+      helpers: sharedHelpers
+    })
+    assert.deepEqual(expandedPacket.preloadedPaths, ['packages/core/src/large.ts', 'apps/interweave/中文_test.go'])
+    assert.deepEqual(expandedPacket.truncatedPaths, [])
+    assert.ok(expandedPacket.markdown.includes('<untrusted-test-content path="apps/interweave/中文_test.go">'))
+    assert.ok(expandedPacket.markdown.includes('前置检查：`check` job'))
+
+    // 显式收紧单文件上限时，超限文件仍附带 L1–L<shown> / 共 <total> 行 截断锚点，且 preCheckPassed 默认 false 不注入前置检查
     const largePacket = buildDirectReviewPacket({
       range: {
         baseSha: baseCommit,
@@ -1666,12 +1684,35 @@ const jsonResponse = (payload, status = 200) => ({
         changedPaths: ['packages/core/src/large.ts', 'apps/interweave/中文_test.go']
       },
       scope: { empty_diff: false, changed_paths: ['packages/core/src/large.ts', 'apps/interweave/中文_test.go'] },
-      helpers: sharedHelpers
+      helpers: sharedHelpers,
+      limits: { perFileBytes: 12 * 1024, maxPerFileBytes: 12 * 1024 }
     })
     assert.deepEqual(largePacket.preloadedPaths, ['packages/core/src/large.ts', 'apps/interweave/中文_test.go'])
-    assert.ok(largePacket.markdown.includes('<untrusted-test-content path="apps/interweave/中文_test.go">'))
     assert.deepEqual(largePacket.truncatedPaths, ['packages/core/src/large.ts'])
+    assert.ok(!largePacket.markdown.includes('前置检查：`check` job'))
     assert.match(largePacket.markdown, /已截断：显示 L1–L\d+ \/ 共 \d+ 行（\d+\/\d+ bytes）/)
+
+    // 两阶段公平配额回归：同风险等级内 Phase 2 优先补齐「可一次性完整容纳」的轻度超限文件
+    const fBig = 'packages/core/src/big.ts'
+    const fMid = 'packages/core/src/mid.ts'
+    const fSmall = 'packages/core/src/small.ts'
+    const fairDiff = [
+      makeDiff(fBig, [`+const big = "${'b'.repeat(900)}"`]),
+      makeDiff(fMid, [`+const mid = "${'m'.repeat(300)}"`]),
+      makeDiff(fSmall, ['+export const ok = 1'])
+    ].join('\n')
+    const fairPacket = buildDirectReviewPacket({
+      range: { baseSha: baseCommit, headSha: headCommit, diff: fairDiff, changedPaths: [fBig, fMid, fSmall] },
+      scope: { empty_diff: false, changed_paths: [fBig, fMid, fSmall] },
+      helpers: sharedHelpers,
+      limits: { perFileBytes: 250, maxPerFileBytes: 500, totalDiffBytes: 900 }
+    })
+    assert.deepEqual(fairPacket.preloadedPaths, [fBig, fMid, fSmall])
+    assert.deepEqual(
+      fairPacket.truncatedPaths,
+      [fBig],
+      'mid file should be completely filled in Phase 2a before greedy backfill on big'
+    )
 
     const diffScope = {
       diff_base_sha: baseCommit,

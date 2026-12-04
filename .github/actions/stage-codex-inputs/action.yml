@@ -1,3 +1,4 @@
+# cspell:ignore xdigit
 # 复合 action：把 Codex 的 prompt、schema、判定脚本与生成物禁令清单固定到可信来源。
 # 用法：
 #   - uses: ./.github/actions/stage-codex-inputs
@@ -12,17 +13,36 @@ inputs:
     description: 'Commit that owns the trusted Codex inputs. Empty uses the checked out HEAD.'
     required: false
     default: ''
+  base-ref:
+    description: 'Optional PR base branch name to fetch latest trusted tip (e.g. main).'
+    required: false
+    default: ''
+
+outputs:
+  trusted_base_sha:
+    description: 'Resolved commit SHA used as the trusted Codex inputs source.'
+    value: ${{ steps.stage.outputs.trusted_base_sha }}
 
 runs:
   using: composite
   steps:
     - name: Stage Codex inputs
+      id: stage
       shell: bash
       env:
         BASE_SHA: ${{ inputs.base-sha }}
+        BASE_REF: ${{ inputs.base-ref }}
       run: |
         set -euo pipefail
-        source_ref="${BASE_SHA:-$(git rev-parse HEAD)}"
+        if [[ -n "${BASE_REF:-}" ]]; then
+          if ! git fetch --no-tags --depth=1 origin "refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"; then
+            echo "Failed to fetch latest trusted base ref: ${BASE_REF}" >&2
+            exit 1
+          fi
+          source_ref="$(git rev-parse "refs/remotes/origin/${BASE_REF}^{commit}")"
+        else
+          source_ref="${BASE_SHA:-$(git rev-parse HEAD)}"
+        fi
         if [[ ! "$source_ref" =~ ^[[:xdigit:]]{40,64}$ ]]; then
           echo "Codex input source is not a commit SHA: $source_ref" >&2
           exit 1
@@ -57,4 +77,12 @@ runs:
             echo "::warning::$tracked is absent from $source_ref; the workspace copy is staged for this rollout only"
           fi
         done
+        # 额外整目录提取可信基线中的 .github/scripts/**/*.mjs 与可选白名单，防重构新增 helper 时漏提。
+        while IFS= read -r extra_path; do
+          [[ -z "$extra_path" ]] && continue
+          target="$RUNNER_TEMP/trusted/${extra_path#.github/}"
+          mkdir -p "$(dirname "$target")"
+          git show "$source_ref:$extra_path" > "$target"
+        done < <(git ls-tree -r --name-only "$source_ref" -- .github/scripts .github/codex/override-maintainers.json 2>/dev/null | grep -E '(\.mjs|override-maintainers\.json)$' || true)
+        echo "trusted_base_sha=$source_ref" >> "$GITHUB_OUTPUT"
         echo "Codex inputs staged from $source_ref"
