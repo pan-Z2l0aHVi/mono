@@ -36,4 +36,6 @@ pnpm + Turborepo monorepo：发布 `@greypan/*` 工具包与 Lit Web Components�
 
 作用域规则（Claude Code 按 `paths:` 自动注入，Codex 按需读取）：[ui-style.md](.agents/rules/ui-style.md)、[docs-style.md](.agents/rules/docs-style.md)。
 
-架构地图与 ADR：[ARCHITECTURE.md](ARCHITECTURE.md)、[docs/adr/README.md](docs/adr/README.md)；按需物理隔离 `apps/*` 见 [apps-sparse-checkout](.agents/skills/apps-sparse-checkout/SKILL.md)。
+架构地图：[ARCHITECTURE.md](ARCHITECTURE.md)；按需物理隔离 `apps/*` 见 [apps-sparse-checkout](.agents/skills/apps-sparse-checkout/SKILL.md)。
+
+ADR（[docs/adr/README.md](docs/adr/README.md)）持续维护以记录架构取舍与设计背景，作为参考而非硬性约束；若因项目迭代出现偏移、过时或不适用，以最新源码、配置、测试及工程判断为准。
