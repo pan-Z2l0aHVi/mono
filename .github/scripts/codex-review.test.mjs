@@ -648,6 +648,7 @@ for (const [label, value] of [
   const excluded = [
     ':(exclude,glob)**/generated/**',
     ':(exclude,glob)apps/*/frontend/bindings/**',
+    ':(exclude,glob)apps/*-server/internal/gen/**',
     ':(exclude,glob)**/routeTree.gen.ts',
     ':(exclude,glob)**/typed-router.d.ts',
     ':(exclude,glob)**/auto-imports.d.ts',
@@ -2452,6 +2453,10 @@ exit 2
     'apps/*/frontend/bindings/**': {
       pathspecs: ['apps/*/frontend/bindings/**'],
       samples: ['apps/interweave/frontend/bindings/github.com/example/service/models.ts']
+    },
+    'apps/*-server/internal/gen/**': {
+      pathspecs: ['apps/*-server/internal/gen/**'],
+      samples: ['apps/user-server/internal/gen/user/v1/item.pb.go']
     },
     'apps/*/src/generated/**': {
       pathspecs: ['**/generated/**'],
