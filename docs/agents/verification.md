@@ -9,7 +9,7 @@
 - **自动前置守卫**：要求工作区干净（无未提交或非忽略未跟踪文件）且为完整检出树（若启用过 [`apps-sparse-checkout`](../../.agents/skills/apps-sparse-checkout/SKILL.md)，须先 `--restore`）。
 - **双基线自动执行**：固定以默认主干基线跑 `check-changeset` + `check-policy`；按增量区间执行命中的 `check-generated*`（抢在 `build` 前）→ `turbo run build --affected` → `check-pack` → `turbo run test --affected` + 变更文件 `vp check`/`stylelint`/`cspell` + 变更 Go 模块 `go vet` + 命中的 `check-context`/`test-scripts`。
 - **已跟踪面注意**：`test-scripts` 与 `check-context` 依赖 `git ls-files`，新增脚本、测试或文档须提交进入跟踪面后由门禁复核。
-- **Linux 沙盒自动降级**：缺少 GTK4 / WebKitGTK（`pkg-config --exists gtk4 webkitgtk-6.0 libsoup-3.0` 不满足）时，自动排除 `@greypan/interweave` CGO 项并打印跳过声明，由 CI 兜底。
+- **Linux 沙盒自动降级**：缺少 GTK4 / WebKitGTK 原生开发库（`pkg-config` 探测不满足）时，自动排除 `@greypan/interweave` CGO 项并打印跳过声明，由 CI 兜底。
 
 ## 实施期命令与测试层边界
 
