@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { createActionsRuntime, oneLine as oneLineBase, runCli } from './lib/actions-runtime.mjs'
+import { evaluateAutoMergeEligibility, formatAutoMergeEligibilityLine } from './lib/auto-merge-eligibility.mjs'
 import {
   DIRECT_ENGINE_NAME,
   DIRECT_ERROR_FILE,
@@ -819,7 +820,8 @@ export function renderConclusion({
   pullNumber,
   autoRetry = 'none',
   modelError = '',
-  trajectory = []
+  trajectory = [],
+  autoMergeEligibility = null
 }) {
   const retryState = normalizeAutoRetryState(autoRetry)
   const autoRetryExplained = retryState !== 'none'
@@ -849,7 +851,8 @@ export function renderConclusion({
     ...(countsTotal > 0 || conclusion.status === 'reviewed' || conclusion.status === 'stale' ? [countsLine] : []),
     '- 合并判据：`Block`、`error` 与「未审查」让 `codex-gate` 变红；已过时与不适用不拦合并，但结论不覆盖当前 head。',
     // ruleset 的 required 状态是仓库设置，会随配置变化：评论只写判据本身，不硬编码远端状态。
-    '- 合并前以当前 head 上 `Codex review gate` 的结论为准；本评论是审查轨迹与发现明细，auto-merge 路径上可能落后于最新 head。'
+    '- 合并前以当前 head 上 `Codex review gate` 的结论为准；本评论是审查轨迹与发现明细，auto-merge 路径上可能落后于最新 head。',
+    ...(autoMergeEligibility ? [formatAutoMergeEligibilityLine(autoMergeEligibility)] : [])
   ]
   if (meta?.review_start_sha && meta.review_start_sha !== meta.merge_base_sha)
     lines.push(`- 增量基线：${codeSpan(meta.review_start_sha)}；累计 ${meta.review_lineage?.length ?? 0} 轮历史记录`)
@@ -2873,11 +2876,26 @@ function evaluateGate(adapter, pull = null, { pullNumber: resolvedNumber, env = 
     }
   }
   let liveHeadSha = env.CODEX_REVIEW_LIVE_HEAD_SHA ?? ''
-  if (!liveHeadSha && number) liveHeadSha = requireSha((pull ?? adapter.pull(number)).head.sha, 'live PR head SHA')
+  let livePull = pull
+  if (!livePull && number && typeof adapter?.pull === 'function') {
+    if (!liveHeadSha) {
+      livePull = adapter.pull(number)
+      liveHeadSha = requireSha(livePull.head.sha, 'live PR head SHA')
+    } else {
+      try {
+        livePull = adapter.pull(number)
+      } catch {
+        livePull = null
+      }
+    }
+  } else if (!liveHeadSha && livePull) {
+    liveHeadSha = requireSha(livePull.head.sha, 'live PR head SHA')
+  }
   return {
     conclusion,
     number,
     liveHeadSha,
+    pull: livePull,
     status: deriveConclusion({
       meta: conclusion?.meta ?? null,
       findings: conclusion?.findings ?? null,
@@ -2892,7 +2910,28 @@ export function commandGate({ runtime, env, adapter } = {}) {
   const rt = resolveRuntime(runtime, env)
   const required = rt.requireEnv(['GITHUB_REPOSITORY'])
   const gh = adapter ?? createGhReviewAdapter({ repository: required.GITHUB_REPOSITORY, cwd: rt.cwd, env: rt.env })
-  const { conclusion, liveHeadSha, status } = evaluateGate(gh, null, { env: rt.env })
+  const evaluated = evaluateGate(gh, null, { env: rt.env })
+  const { conclusion, liveHeadSha, pull: livePull } = evaluated
+  let { status } = evaluated
+  // 双层 fail-closed 前置阻断：PR 已开启 auto-merge 时，若新提交引入 Should fix / Nit / uncovered，
+  // 必须由 required check 立即判红拦截，防止 GitHub 服务端在 workflow_run 异步撤销前抢跑合并。
+  if (status.status === 'reviewed' && !status.blocking && livePull?.auto_merge != null) {
+    const strict = evaluateAutoMergeEligibility({
+      conclusion: status,
+      meta: conclusion?.meta ?? null,
+      pr: livePull,
+      expectedHeadSha: liveHeadSha,
+      repository: required.GITHUB_REPOSITORY
+    })
+    if (!strict.eligible) {
+      status = {
+        ...status,
+        blocking: true,
+        code: 'auto_merge_strict_gate',
+        reason: `auto-merge 已开启，触发严格 0/0/0/0 门禁（${strict.reason}）；撤销 auto-merge 后若需人工合并，重跑 Codex review gate 即可`
+      }
+    }
+  }
   rt.appendSummary([
     '## Codex review gate',
     '',
@@ -2915,6 +2954,9 @@ export function commandGate({ runtime, env, adapter } = {}) {
       rt.error(
         'Rerun the failed jobs with `gh run rerun --failed`; a repeat means the review output contract needs fixing.'
       )
+    } else if (status.code === 'auto_merge_strict_gate') {
+      rt.error(`Strict auto-merge gate blocked merge at ${liveHeadSha}: ${status.reason}`)
+      rt.error('Disable auto-merge and rerun `Codex review gate` if you want to merge manually with 0 Block findings.')
     } else {
       rt.error(`Block findings must be fixed before merge: ${status.counts.Block} at ${liveHeadSha}`)
     }
@@ -3081,7 +3123,25 @@ export function commandReport({ runtime, env, adapter } = {}) {
   const autoRetry = resolveAutoRetryState(rt.env)
   const existing = call(() => gh.listComments(number)).find(comment => (comment.body ?? '').includes(CONCLUSION_MARKER))
   const extras = conclusionRenderExtras({ adapter: gh, status, meta, existing, autoRetry, env: rt.env })
-  const body = renderConclusion({ conclusion: status, meta, pullNumber: number, autoRetry, ...extras })
+  const autoMergeEligibility =
+    pull.state === 'open'
+      ? evaluateAutoMergeEligibility({
+          conclusion: status,
+          meta,
+          pr: pull,
+          expectedHeadSha: target.headSha,
+          workflowConclusion: rt.env.CODEX_REVIEW_RUN_CONCLUSION || undefined,
+          repository: required.GITHUB_REPOSITORY
+        })
+      : null
+  const body = renderConclusion({
+    conclusion: status,
+    meta,
+    pullNumber: number,
+    autoRetry,
+    autoMergeEligibility,
+    ...extras
+  })
   if (existing?.body === body) {
     rt.log(`conclusion comment ${existing.id} already current`)
     appendReportSummary({ number, status, meta, outcome: `结论评论 #${existing.id} 已是最新，未改动`, runtime: rt })
