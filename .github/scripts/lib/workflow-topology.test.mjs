@@ -191,7 +191,11 @@ function assertPrTitleStepContract(text) {
   )
 
   const trigger = workflow.triggers.find(item => item.on === 'pull_request')
-  assert.deepEqual(trigger.types, ['opened', 'synchronize', 'reopened', 'edited'], 'editing the title must rerun CI')
+  assert.deepEqual(
+    trigger.types,
+    ['opened', 'synchronize', 'reopened', 'edited', 'ready_for_review'],
+    'editing the title and ready_for_review must rerun CI'
+  )
 }
 
 function assertPrTitleCheckerBehavior() {
@@ -1230,52 +1234,75 @@ function assertPullRequestValidationIsReadOnly(workflow) {
       'the review prompt template must carry the preload markers in order'
     )
 
-    // Layer 2A 单头自动推进队列：只读默认分支 checkout、job 级防 fork 围栏、SHA 钉死的 GitHub App 短效 token。
+    // 全仓零 pull_request_target（2026-12-02 起公共仓默认拦截）与单高权入口不变量。
+    for (const [wfName, wfContent] of Object.entries(workflowText)) {
+      assert.ok(!/^\s*pull_request_target:/mu.test(wfContent), `${wfName} must not use pull_request_target trigger`)
+    }
+    assert.ok(
+      !/PR_QUEUE_APP_/u.test(workflowText['codex-review-report.yml']),
+      'codex-review-report.yml must never reference PR_QUEUE_APP_* secrets'
+    )
+
+    // Layer 2A 自动合并状态收敛与单头自动推进队列：双 job 并发隔离、双 token 职责分离、默认分支 checkout、SHA 钉死的 App token。
     const queueText = workflowText['pr-auto-update-queue.yml']
     const queue = parsed['pr-auto-update-queue.yml']
     assert.deepEqual(queue.triggers.map(item => item.on).sort(compareStrings), [
-      'pull_request_target',
       'push',
       'workflow_dispatch',
       'workflow_run'
     ])
-    assert.deepEqual(queue.triggers.find(item => item.on === 'pull_request_target')?.branches, ['main'])
-    assert.deepEqual(queue.triggers.find(item => item.on === 'pull_request_target')?.types, [
-      'auto_merge_enabled',
-      'auto_merge_disabled',
-      'ready_for_review',
-      'closed'
-    ])
     assert.deepEqual(queue.triggers.find(item => item.on === 'workflow_run')?.types, ['completed'])
     assert.match(queueText, /workflow_run:\n {4}workflows: \[CI\]\n {4}types: \[completed\]/)
-    assert.deepEqual(queue.permissions, { contents: 'read' })
+    assert.deepEqual(queue.permissions, { contents: 'read', 'pull-requests': 'read', actions: 'read' })
+    assert.ok(!/^concurrency:/mu.test(queueText), 'pr-auto-update-queue.yml must scope concurrency at job level')
+
+    const reconcileJob = queue.jobs['reconcile-auto-merge']
+    assert.ok(reconcileJob, 'reconcile-auto-merge job must exist')
+    assert.deepEqual(reconcileJob.permissions, {}, 'reconcile-auto-merge must not elevate workflow token permissions')
+    assert.equal(
+      reconcileJob.if,
+      "${{ github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch != 'changeset-release/main' }}",
+      'reconcile-auto-merge must restrict workflow_run triggers to same-repo non-release PRs'
+    )
+    const reconcileJobText = workflowJob(queueText, 'reconcile-auto-merge')
+    assert.match(
+      reconcileJobText,
+      /group: pr-auto-merge-\$\{\{ github\.event\.workflow_run\.head_branch \}\}\n {6}cancel-in-progress: false/
+    )
+
     const queueJob = queue.jobs['advance-queue']
     assert.ok(queueJob, 'advance-queue job must exist')
     assert.deepEqual(queueJob.permissions, {}, 'advance-queue must not elevate workflow token permissions')
     assert.equal(
       queueJob.if,
-      "${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository) }}",
-      'queue job must restrict pull_request_target and workflow_run triggers to same-repo PRs'
+      "${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository)) }}",
+      'advance-queue must run after reconcile-auto-merge and restrict workflow_run triggers to same-repo PRs'
     )
     const queueJobText = workflowJob(queueText, 'advance-queue')
-    assert.match(queueText, /group: pr-auto-update-queue\n {2}cancel-in-progress: false/)
-    const queueCheckoutMatch = queueJobText.match(/- uses: actions\/checkout@v7\n([\s\S]*?)(?=\n {6}- |\n*$)/)
-    assert.ok(queueCheckoutMatch, 'advance-queue must check out default branch via actions/checkout@v7')
-    assert.ok(!/^\s+ref:/mu.test(queueCheckoutMatch[0]), 'advance-queue checkout must not pin PR head ref')
-    assert.ok(
-      !/pull_request\.head|FETCH_HEAD/u.test(queueJobText.slice(queueJobText.indexOf('    steps:'))),
-      'queue job steps must never check out PR head'
-    )
-    assert.match(
-      queueJobText,
-      /actions\/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc/,
-      'GitHub App token action must stay pinned to exact commit SHA'
-    )
-    assert.match(queueJobText, /permission-contents: write/)
-    assert.match(queueJobText, /permission-pull-requests: write/)
-    assert.match(queueJobText, /PR_QUEUE_APP_ID: \$\{\{ secrets\.PR_QUEUE_APP_ID \}\}/)
-    assert.match(queueJobText, /PR_QUEUE_APP_PRIVATE_KEY: \$\{\{ secrets\.PR_QUEUE_APP_PRIVATE_KEY \}\}/)
-    assert.match(queueJobText, /GH_TOKEN: \$\{\{ steps\.app_token\.outputs\.token \}\}/)
+    assert.match(queueJobText, /group: pr-auto-update-queue\n {6}cancel-in-progress: false/)
+
+    for (const [jobName, jobText] of [
+      ['reconcile-auto-merge', reconcileJobText],
+      ['advance-queue', queueJobText]
+    ]) {
+      const checkoutMatch = jobText.match(/- uses: actions\/checkout@v7\n([\s\S]*?)(?=\n {6}- |\n*$)/)
+      assert.ok(checkoutMatch, `${jobName} must check out default branch via actions/checkout@v7`)
+      assert.ok(!/^\s+ref:/mu.test(checkoutMatch[0]), `${jobName} checkout must not pin PR head ref`)
+      assert.ok(
+        !/pull_request\.head|FETCH_HEAD/u.test(jobText.slice(jobText.indexOf('    steps:'))),
+        `${jobName} steps must never check out PR head`
+      )
+      assert.match(
+        jobText,
+        /actions\/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc/,
+        `${jobName} GitHub App token action must stay pinned to exact commit SHA`
+      )
+      assert.match(jobText, /permission-contents: write/)
+      assert.match(jobText, /permission-pull-requests: write/)
+      assert.match(jobText, /PR_QUEUE_APP_ID: \$\{\{ secrets\.PR_QUEUE_APP_ID \}\}/)
+      assert.match(jobText, /PR_QUEUE_APP_PRIVATE_KEY: \$\{\{ secrets\.PR_QUEUE_APP_PRIVATE_KEY \}\}/)
+      assert.match(jobText, /GH_TOKEN: \$\{\{ steps\.app_token\.outputs\.token \}\}/)
+    }
   }
 
   const version = workflowText['changeset-version.yml']

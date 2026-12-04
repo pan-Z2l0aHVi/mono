@@ -39,12 +39,12 @@ grep -n "AUTO_RETRY_ERROR_CODES\|coverage\|attempt" .github/scripts/codex-review
 
 ## 单仓 PR 自动推进队列（`pr-auto-update-queue`）
 
-- 作用：在严格要求跟上 `main` 且并发合入多个 PR 时，以单头 FIFO 队列串行调用 `update-branch` 并触发后续 CI 与原生 auto-merge；详见 [ADR-0011](../../docs/adr/0011-codex-review-gate.md#零增量短路与单头-pr-自动推进队列)。
+- 作用：在 `CI` 完成后按共享纯函数 `.github/scripts/lib/auto-merge-eligibility.mjs` 对满足 `0 Block / 0 Should fix / 0 Nit / 0 uncovered` 的同仓 PR 自动开启原生 `auto-merge`（或在已 `CLEAN`/`HAS_HOOKS` 时以 `sha` 锁定原子 squash 合并），不达标时自动撤销；并在下游以单头 FIFO 队列串行调用 `update-branch` 同步 `main`。详见 [ADR-0011](../../docs/adr/0011-codex-review-gate.md#零增量短路与单头-pr-自动推进队列)。
 - 仓库配置要求：
   1. 在仓库 Settings 开启 **Allow auto-merge**。
   2. 创建一个仅安装到本仓库的 GitHub App，最小权限设为 **Contents: Read and write** 与 **Pull requests: Read and write**。
   3. 在仓库 Secrets 配置 `PR_QUEUE_APP_ID`（App ID / Client ID）与 `PR_QUEUE_APP_PRIVATE_KEY`（私钥 PEM）。未配置时工作流会优雅跳过并在 Step Summary 输出提示（exit 0）。
-- 安全围栏与状态机：仅纳入 `open`、base 为 `main`、非 `draft`、已开启 `auto-merge` 且同仓（`head.repo.full_name == base.repo.full_name`）的 PR，且只检出默认分支；存在正在运行 `check` 的 up-to-date PR 时立即 `noop`，跳过冲突或失败 PR。实现见 [`.github/scripts/pr-auto-update-queue.mjs`](../scripts/pr-auto-update-queue.mjs) 与 [`.github/workflows/pr-auto-update-queue.yml`](../workflows/pr-auto-update-queue.yml)。
+- 安全围栏与状态机：全仓零 `pull_request_target`；双 token 分离（`GITHUB_TOKEN` 只读查最新 `CI` run 与下载 artifact，单仓 App token 仅写 PR）与双 job 并发隔离（`reconcile-auto-merge` 按分支隔离，`advance-queue` 全局单头串行锁）。仅纳入 `open`、base 为 `main`、非 `draft`、无 `no-auto-merge` 标签、非 `changeset-release/main` 且同仓的 PR；事前刹车用 Draft 或 `no-auto-merge` 标签，已开启后即时刹车转回 Draft 或点击 `Disable auto-merge`；遇 App 缺 `workflows` 权限（`403/422`）安全跳过不阻塞后续队列。实现见 [`.github/scripts/pr-auto-update-queue.mjs`](../scripts/pr-auto-update-queue.mjs) 与 [`.github/workflows/pr-auto-update-queue.yml`](../workflows/pr-auto-update-queue.yml)。
 
 ## 文件级指针
 

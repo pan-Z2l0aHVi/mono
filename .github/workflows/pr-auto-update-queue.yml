@@ -1,15 +1,13 @@
 name: PR Auto-Update Queue
 
-# 单仓单头 PR 自动推进队列（Layer 2A）：
-# - 使用单仓 GitHub App 短效 token 调用 update-branch，避免默认 GITHUB_TOKEN 推送不触发后续 CI run。
-# - 只推进同仓、非 draft、base 为 main 且作者手动开启 auto-merge 的队列首个 behind PR；
-#   队列中已有在跑的 required `check` 时立即 noop，防止多 PR 同时触发造成雪崩。
+# 单仓 PR 自动合并状态收敛与单头串行推进队列（Layer 2A）：
+# - 全仓零 pull_request_target（2026-12-02 起公共仓默认拦截），采用 1 级 workflow_run + push + workflow_dispatch。
+# - 双 token 职责分离：内置 GITHUB_TOKEN（contents/pull-requests/actions: read）用于查询最新 CI run 与下载审查产物；
+#   单仓 GitHub App 短效 token（contents: write + pull-requests: write）仅用于 auto-merge / 原子 squash 合并 / update-branch。
+# - 双 job 并发隔离：reconcile-auto-merge 按分支隔离防事件驱逐；advance-queue 保留全局单头 FIFO 串行锁防雪崩。
 on:
   push:
     branches: [main]
-  pull_request_target:
-    branches: [main]
-    types: [auto_merge_enabled, auto_merge_disabled, ready_for_review, closed]
   workflow_run:
     workflows: [CI]
     types: [completed]
@@ -17,17 +15,100 @@ on:
 
 permissions:
   contents: read
-
-concurrency:
-  group: pr-auto-update-queue
-  cancel-in-progress: false
+  pull-requests: read
+  actions: read
 
 jobs:
-  advance-queue:
-    name: Advance PR auto-update queue
-    if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository) }}
+  reconcile-auto-merge:
+    name: Reconcile PR auto-merge state
+    if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch != 'changeset-release/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    concurrency:
+      group: pr-auto-merge-${{ github.event.workflow_run.head_branch }}
+      cancel-in-progress: false
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check GitHub App credentials
+        id: app_config
+        shell: bash
+        env:
+          PR_QUEUE_APP_ID: ${{ secrets.PR_QUEUE_APP_ID }}
+          PR_QUEUE_APP_PRIVATE_KEY: ${{ secrets.PR_QUEUE_APP_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${PR_QUEUE_APP_ID:-}" || -z "${PR_QUEUE_APP_PRIVATE_KEY:-}" ]]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "## PR 自动合并状态收敛（已跳过）"
+              echo ""
+              echo "- 未配置 \`PR_QUEUE_APP_ID\` 或 \`PR_QUEUE_APP_PRIVATE_KEY\`，已跳过自动合并状态收敛。"
+              echo "- 配置说明见 \`.github/codex/README.md\`。"
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "PR queue GitHub App secrets are not configured; skipping"
+            exit 0
+          fi
+          echo "configured=true" >> "$GITHUB_OUTPUT"
+
+      - uses: ./.github/actions/setup-deps
+        if: steps.app_config.outputs.configured == 'true'
+        with:
+          mise-install: 'node'
+          skip-install: 'true'
+
+      - name: Resolve latest CI run for PR head
+        id: latest_ci
+        if: steps.app_config.outputs.configured == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_QUEUE_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: node .github/scripts/pr-auto-update-queue.mjs resolve-latest-ci
+
+      - name: Download review findings
+        id: findings
+        if: steps.app_config.outputs.configured == 'true' && steps.latest_ci.outputs.should_download_artifact == 'true'
+        continue-on-error: true
+        uses: actions/download-artifact@v7
+        with:
+          name: codex-review-findings
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.latest_ci.outputs.latest_run_id }}
+          repository: ${{ github.repository }}
+          path: ${{ runner.temp }}/codex-review
+
+      - name: Create GitHub App token
+        id: app_token
+        if: steps.app_config.outputs.configured == 'true' && steps.latest_ci.outputs.should_reconcile == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.PR_QUEUE_APP_ID }}
+          private-key: ${{ secrets.PR_QUEUE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Reconcile PR auto-merge state
+        if: steps.app_config.outputs.configured == 'true' && steps.latest_ci.outputs.should_reconcile == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app_token.outputs.token }}
+          PR_QUEUE_PULL_NUMBER: ${{ steps.latest_ci.outputs.pull_number }}
+          PR_QUEUE_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          PR_QUEUE_CI_CONCLUSION: ${{ steps.latest_ci.outputs.latest_run_conclusion }}
+          PR_QUEUE_CONCLUSION_DIR: ${{ steps.findings.outcome == 'success' && format('{0}/codex-review', runner.temp) || '' }}
+        run: node .github/scripts/pr-auto-update-queue.mjs reconcile
+
+  advance-queue:
+    name: Advance PR auto-update queue
+    needs: [reconcile-auto-merge]
+    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository)) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: pr-auto-update-queue
+      cancel-in-progress: false
 
     steps:
       - uses: actions/checkout@v7
@@ -75,4 +156,4 @@ jobs:
         if: steps.app_config.outputs.configured == 'true'
         env:
           GH_TOKEN: ${{ steps.app_token.outputs.token }}
-        run: node .github/scripts/pr-auto-update-queue.mjs
+        run: node .github/scripts/pr-auto-update-queue.mjs advance
