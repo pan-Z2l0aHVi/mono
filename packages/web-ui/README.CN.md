@@ -35,7 +35,7 @@ bun add @greypan/web-ui
 yarn add @greypan/web-ui
 ```
 
-`lit`（`^3.3.3`）是必需的 peer dependency。如果项目尚未安装，请同时安装 `lit`。`@greypan/web-ui` 基于 Lit 3 与 ES2021 构建，运行环境需要支持 Custom Elements v1 与 Shadow DOM v1（`Chrome >= 111`、`Edge >= 111`、`Safari >= 16.4`、`Firefox >= 128`）。
+`lit`（Lit 3，见 `package.json` 的 `peerDependencies`）是必需的 peer dependency。如果项目尚未安装，请同时安装 `lit`。`@greypan/web-ui` 基于 Lit 3 与 ES2021 构建，运行环境需要支持 Custom Elements v1 与 Shadow DOM v1（`Chrome >= 111`、`Edge >= 111`、`Safari >= 16.4`、`Firefox >= 128`）。
 
 推荐升级到最新版本的 React 或 Vue，因为新版框架对 Web Component 的原生支持更好。React 19 与 Vue 3.5 及以上版本可直接绑定 custom element 的属性与事件，并匹配本包内置的 TypeScript 类型定义；React 16.8 到 18 与 Vue 3.0 到 3.4 也可通过 wrapper、`ref` 绑定或 `.prop` 修饰符接入。
 
@@ -160,7 +160,7 @@ export function Dialog({ open, noScrollLock = false, onOpenChange, children }: D
 
 #### 可选：自动导入组件
 
-使用 Vite 时，可安装 `@greypan/unplugin-web-components`，让插件根据标签自动导入组件；类型引用 `/// <reference types="@greypan/web-ui/types/react" />` 仍需保留。在 `vite.config.ts` 中将其放在 `react()` 之前（确保在 React 转换 JSX 标签前完成扫描），使用动态路由或按需加载时一并配置 `webUiOptimizeDeps`：
+使用 Vite 时，可安装 `@greypan/unplugin-web-components`，让插件根据标签自动导入组件；React 19 仍需保留 `/// <reference types="@greypan/web-ui/types/react" />` 类型引用（React 16.8 到 18 则保留上文的全局 `JSX.IntrinsicElements` 声明）。在 `vite.config.ts` 中将其放在 `react()` 之前（确保在 React 转换 JSX 标签前完成扫描），使用动态路由或按需加载时一并配置 `webUiOptimizeDeps`：
 
 ```npm
 npm install -D @greypan/unplugin-web-components
@@ -269,7 +269,7 @@ function onOpenChange(event: Event) {
 
 #### 可选：自动导入组件
 
-安装 `@greypan/unplugin-web-components`，并将插件加入 Vite 配置。上面的 `isCustomElement` 配置与 `types/vue` 类型引用仍然需要，使用动态路由或按需加载时一并配置 `webUiOptimizeDeps`：
+安装 `@greypan/unplugin-web-components`，并将插件加入 Vite 配置。上面的 `isCustomElement` 配置仍然需要；Vue 3.5 及以上保留 `types/vue` 类型引用（Vue 3.0 到 3.4 请省略 `types/vue`），使用动态路由或按需加载时一并配置 `webUiOptimizeDeps`：
 
 ```npm
 npm install -D @greypan/unplugin-web-components

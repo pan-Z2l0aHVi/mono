@@ -35,7 +35,7 @@ bun add @greypan/web-ui
 yarn add @greypan/web-ui
 ```
 
-`lit` (`^3.3.3`) is a required peer dependency. Install it too if your project does not already have it. `@greypan/web-ui` builds on Lit 3 and ES2021, so your target browsers must support Custom Elements v1 and Shadow DOM v1 (`Chrome >= 111`, `Edge >= 111`, `Safari >= 16.4`, `Firefox >= 128`).
+`lit` (Lit 3, see `peerDependencies` in `package.json`) is a required peer dependency. Install it too if your project does not already have it. `@greypan/web-ui` builds on Lit 3 and ES2021, so your target browsers must support Custom Elements v1 and Shadow DOM v1 (`Chrome >= 111`, `Edge >= 111`, `Safari >= 16.4`, `Firefox >= 128`).
 
 We recommend upgrading to the latest React or Vue version for the best Web Component support. React 19 and Vue 3.5 or later bind custom element properties and events directly and include full TypeScript support in this package. React 16.8 to 18 and Vue 3.0 to 3.4 also work through wrappers, `ref` bindings, or `.prop` modifiers.
 
@@ -160,7 +160,7 @@ export function Dialog({ open, noScrollLock = false, onOpenChange, children }: D
 
 #### Optional: automatic component imports
 
-With Vite, you can install `@greypan/unplugin-web-components` to import components based on the tags you use. Keep the `/// <reference types="@greypan/web-ui/types/react" />` declaration in your env file. Place `unpluginWebComponents` before `react()` in `vite.config.ts` so it runs before React transforms JSX tags away, and include `webUiOptimizeDeps` when using dynamic or file-based routes:
+With Vite, you can install `@greypan/unplugin-web-components` to import components based on the tags you use. Keep the `/// <reference types="@greypan/web-ui/types/react" />` declaration in React 19 (or your global `JSX.IntrinsicElements` declarations in React 16.8 to 18). Place `unpluginWebComponents` before `react()` in `vite.config.ts` so it runs before React transforms JSX tags away, and include `webUiOptimizeDeps` when using dynamic or file-based routes:
 
 ```npm
 npm install -D @greypan/unplugin-web-components
@@ -269,7 +269,7 @@ function onOpenChange(event: Event) {
 
 #### Optional: automatic component imports
 
-Install `@greypan/unplugin-web-components` and add the plugin to your Vite configuration. Keep the `isCustomElement` configuration and `types/vue` reference above, and include `webUiOptimizeDeps` when using dynamic or file-based routes:
+Install `@greypan/unplugin-web-components` and add the plugin to your Vite configuration. Keep the `isCustomElement` configuration above, and keep the `types/vue` reference in Vue 3.5 or later (omit `types/vue` in Vue 3.0 to 3.4), and include `webUiOptimizeDeps` when using dynamic or file-based routes:
 
 ```npm
 npm install -D @greypan/unplugin-web-components
