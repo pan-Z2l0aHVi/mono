@@ -388,3 +388,24 @@ func TestIssuesRegression_785_791_792(t *testing.T) {
 		}
 	})
 }
+
+func TestIssuesRegression_SDKDelegationForStandardMethods(t *testing.T) {
+	endpoint, cleanup := startTestMCPServer(t)
+	defer cleanup()
+	accept := "application/json, text/event-stream"
+
+	for _, method := range []string{"resources/list", "prompts/list"} {
+		status, _, body := postMCP(t, endpoint, map[string]any{
+			"jsonrpc": "2.0",
+			"id":      401,
+			"method":  method,
+			"params":  map[string]any{},
+		}, accept)
+		if status != http.StatusOK {
+			t.Fatalf("%s returned HTTP %d: %s", method, status, string(body))
+		}
+		if strings.Contains(string(body), "-32601") {
+			t.Fatalf("%s should be handled by SDK rather than middleware -32601: %s", method, string(body))
+		}
+	}
+}

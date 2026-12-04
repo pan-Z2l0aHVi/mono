@@ -228,8 +228,8 @@ func TestFindResourceLocationMatchesCoversURLSources(t *testing.T) {
 
 	// URL 位置不参与文件查询：按 file 反查时非绝对路径被直接拒绝，不会命中这条记录。
 	asFile, err := resService.FindResourceLocationMatches(ctx, upper, storage.SourceTypeFile)
-	if err == nil && len(asFile) != 0 {
-		t.Errorf("expected error or no file match for a URL entry, got %+v", asFile)
+	if err == nil || !strings.Contains(err.Error(), "must be absolute") {
+		t.Errorf("expected non-absolute file path error for URL input, got err=%v matches=%+v", err, asFile)
 	}
 }
 

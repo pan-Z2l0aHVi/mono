@@ -150,52 +150,76 @@ func registerLibraryReadTools(srv *mcpSDK.Server, lib LibraryReader, logf func(f
 		callCtx, cancel := context.WithTimeout(ctx, toolCallTimeout)
 		defer cancel()
 
-		queryLimit := in.Limit
-		queryOffset := in.Offset
 		hasCountFilter := in.MinResourceCount != nil || in.MaxResourceCount != nil
-		if hasCountFilter {
-			queryLimit = 100
-			queryOffset = 0
-		}
-		res, err := lib.ListTags(callCtx, core.ListTagsQuery{
-			Prefix: in.Prefix,
-			Limit:  queryLimit,
-			Offset: queryOffset,
-		})
-		if err != nil {
-			return mapToolError[ListTagsOutput](err, logf)
-		}
-		items := make([]TagWithCountDTO, 0, len(res.Items))
-		for _, item := range res.Items {
-			if in.MinResourceCount != nil && item.ResourceCount < *in.MinResourceCount {
-				continue
-			}
-			if in.MaxResourceCount != nil && item.ResourceCount > *in.MaxResourceCount {
-				continue
-			}
-			items = append(items, TagWithCountDTO{
-				ID:            item.Tag.ID,
-				Name:          item.Tag.Name,
-				Color:         string(item.Tag.Color),
-				ResourceCount: item.ResourceCount,
-				IsOrphan:      item.ResourceCount == 0,
-				CreatedAt:     item.Tag.CreatedAt,
+		if !hasCountFilter {
+			res, err := lib.ListTags(callCtx, core.ListTagsQuery{
+				Prefix: in.Prefix,
+				Limit:  in.Limit,
+				Offset: in.Offset,
 			})
-		}
-		total := res.Total
-		if hasCountFilter {
-			total = len(items)
-			start := min(max(in.Offset, 0), len(items))
-			limit := in.Limit
-			if limit <= 0 {
-				limit = 50
-			} else if limit > 100 {
-				limit = 100
+			if err != nil {
+				return mapToolError[ListTagsOutput](err, logf)
 			}
-			end := min(start+limit, len(items))
-			items = items[start:end]
+			items := make([]TagWithCountDTO, len(res.Items))
+			for i, item := range res.Items {
+				items[i] = TagWithCountDTO{
+					ID:            item.Tag.ID,
+					Name:          item.Tag.Name,
+					Color:         string(item.Tag.Color),
+					ResourceCount: item.ResourceCount,
+					IsOrphan:      item.ResourceCount == 0,
+					CreatedAt:     item.Tag.CreatedAt,
+				}
+			}
+			return nil, ListTagsOutput{Items: items, Total: res.Total}, nil
 		}
-		return nil, ListTagsOutput{Items: items, Total: total}, nil
+
+		var filtered []TagWithCountDTO
+		offset := 0
+		for {
+			res, err := lib.ListTags(callCtx, core.ListTagsQuery{
+				Prefix: in.Prefix,
+				Limit:  100,
+				Offset: offset,
+			})
+			if err != nil {
+				return mapToolError[ListTagsOutput](err, logf)
+			}
+			for _, item := range res.Items {
+				if in.MinResourceCount != nil && item.ResourceCount < *in.MinResourceCount {
+					continue
+				}
+				if in.MaxResourceCount != nil && item.ResourceCount > *in.MaxResourceCount {
+					continue
+				}
+				filtered = append(filtered, TagWithCountDTO{
+					ID:            item.Tag.ID,
+					Name:          item.Tag.Name,
+					Color:         string(item.Tag.Color),
+					ResourceCount: item.ResourceCount,
+					IsOrphan:      item.ResourceCount == 0,
+					CreatedAt:     item.Tag.CreatedAt,
+				})
+			}
+			offset += len(res.Items)
+			if len(res.Items) == 0 || offset >= res.Total {
+				break
+			}
+		}
+		total := len(filtered)
+		start := min(max(in.Offset, 0), len(filtered))
+		limit := in.Limit
+		if limit <= 0 {
+			limit = 50
+		} else if limit > 100 {
+			limit = 100
+		}
+		end := min(start+limit, len(filtered))
+		page := filtered[start:end]
+		if page == nil {
+			page = []TagWithCountDTO{}
+		}
+		return nil, ListTagsOutput{Items: page, Total: total}, nil
 	})
 
 	mcpSDK.AddTool(srv, &mcpSDK.Tool{
