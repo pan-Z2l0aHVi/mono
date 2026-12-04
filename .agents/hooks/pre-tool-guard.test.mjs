@@ -1,0 +1,222 @@
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+
+import {
+  classifyProtectedPath,
+  evaluateHookPayload,
+  evaluateShellCommand,
+  extractApplyPatchPaths,
+  loadPolicy
+} from './pre-tool-guard.mjs'
+import { tokenizeShellCommands } from './shell-parser.mjs'
+
+const repoRoot = path.resolve(import.meta.dirname, '../..')
+const policy = loadPolicy()
+
+// 1. Single source of truth consistency: policy.json generatedArtifacts must match .claude/settings.json Edit deny list
+{
+  const settings = JSON.parse(fs.readFileSync(path.join(repoRoot, '.claude/settings.json'), 'utf8'))
+  const claudeEditDenies = settings.permissions.deny
+    .filter(entry => entry.startsWith('Edit(./') && entry.endsWith(')'))
+    .map(entry => entry.slice('Edit(./'.length, -1))
+  assert.deepEqual(
+    [...policy.generatedArtifacts].sort((a, b) => a.localeCompare(b)),
+    [...claudeEditDenies].sort((a, b) => a.localeCompare(b)),
+    'policy.json generatedArtifacts must stay in sync with .claude/settings.json permissions.deny'
+  )
+}
+
+// 2. Protected path classification (generated, sensitive, exceptions, guardSelf, traversal, escaped dot)
+{
+  const fakeWorktree = {
+    toplevel: repoRoot,
+    gitDir: path.join(repoRoot, '.git/worktrees/wt-test'),
+    gitCommonDir: path.join(repoRoot, '.git'),
+    isMainWorktree: false
+  }
+
+  assert.equal(
+    classifyProtectedPath('apps/react-web-ui-demo/src/generated/button.meta.js', repoRoot, fakeWorktree, policy)
+      .blocked,
+    true
+  )
+  assert.equal(
+    classifyProtectedPath('packages/web-ui/src/icons/index.ts', repoRoot, fakeWorktree, policy).blocked,
+    true
+  )
+  assert.equal(
+    classifyProtectedPath('apps/interweave/frontend/bindings/models.ts', repoRoot, fakeWorktree, policy).blocked,
+    true
+  )
+  assert.equal(classifyProtectedPath('apps/interweave/../../.env.local', repoRoot, fakeWorktree, policy).blocked, true)
+  assert.equal(
+    classifyProtectedPath('.env.example', repoRoot, fakeWorktree, policy).blocked,
+    false,
+    '.env.example must be allowed'
+  )
+  // Escaped dot regression: literal '.' must NOT act as regex wildcard
+  assert.equal(
+    classifyProtectedPath('src/my-env', repoRoot, fakeWorktree, policy).blocked,
+    false,
+    'my-env must not match **/.env'
+  )
+  assert.equal(
+    classifyProtectedPath('a-npmrc', repoRoot, fakeWorktree, policy).blocked,
+    false,
+    'a-npmrc must not match .npmrc'
+  )
+  assert.equal(
+    classifyProtectedPath('src/auto-importsXdXts', repoRoot, fakeWorktree, policy).blocked,
+    false,
+    'auto-importsXdXts must not match **/auto-imports.d.ts'
+  )
+  assert.equal(classifyProtectedPath('.npmrc', repoRoot, fakeWorktree, policy).blocked, true)
+  assert.equal(classifyProtectedPath('.mise.toml', repoRoot, fakeWorktree, policy).blocked, true)
+  assert.equal(
+    classifyProtectedPath('.agents/hooks/pre-tool-guard.mjs', repoRoot, fakeWorktree, policy, {}).blocked,
+    true
+  )
+  assert.equal(
+    classifyProtectedPath('.agents/hooks/pre-tool-guard.mjs', repoRoot, fakeWorktree, policy, {
+      MONO_ALLOW_GUARD_EDIT: '1'
+    }).blocked,
+    false
+  )
+  assert.equal(classifyProtectedPath('packages/js-kit/src/index.ts', repoRoot, fakeWorktree, policy).blocked, false)
+}
+
+// 3. Codex apply_patch header extraction & fail-closed on empty paths
+{
+  const patch = [
+    '*** Begin Patch',
+    '*** Update File: packages/js-kit/src/index.ts',
+    '@@ -1 +1 @@',
+    '-a',
+    '+b',
+    '*** Move to: packages/web-ui/src/icons/foo.ts',
+    '*** Add File: .env',
+    '*** End Patch'
+  ].join('\n')
+
+  assert.deepEqual(extractApplyPatchPaths(patch), [
+    'packages/js-kit/src/index.ts',
+    'packages/web-ui/src/icons/foo.ts',
+    '.env'
+  ])
+
+  const blockedCodex = evaluateHookPayload({ tool_name: 'apply_patch', tool_input: { input: patch } }, repoRoot, {
+    policy
+  })
+  assert.equal(blockedCodex.blocked, true)
+
+  const failClosedEmpty = evaluateHookPayload({ tool_name: 'Edit', tool_input: {} }, repoRoot, { policy })
+  assert.equal(failClosedEmpty.blocked, true)
+
+  const claudeMultiEdit = evaluateHookPayload(
+    {
+      tool_name: 'MultiEdit',
+      tool_input: {
+        edits: [
+          { file_path: 'packages/js-kit/src/index.ts' },
+          { file_path: 'apps/vue-web-ui-demo/src/generated/foo.js' }
+        ]
+      }
+    },
+    repoRoot,
+    { policy }
+  )
+  assert.equal(claudeMultiEdit.blocked, true)
+}
+
+// 4. Shell tokenizer & guard rules
+{
+  const heredocCmd = `gh pr create --body "$(cat <<'EOF'\nDo not use git commit --no-verify or git push --force\nEOF\n)"`
+  assert.equal(tokenizeShellCommands(heredocCmd).length, 1)
+
+  const fakeMain = {
+    toplevel: '/fake/mono',
+    gitDir: '/fake/mono/.git',
+    gitCommonDir: '/fake/mono/.git',
+    isMainWorktree: true
+  }
+  const fakeWt = {
+    toplevel: '/fake/wt-feat',
+    gitDir: '/fake/mono/.git/worktrees/wt-feat',
+    gitCommonDir: '/fake/mono/.git',
+    isMainWorktree: false
+  }
+  const mockDeps = {
+    inspectGitWorktree: dir => (dir.startsWith('/fake/wt-feat') ? fakeWt : fakeMain),
+    inspectGitHookDispatchers: () => ({ ok: true, hooksDir: '/fake/wt-feat/.vite-hooks/_', missing: [] })
+  }
+
+  assert.equal(evaluateShellCommand('rg "--no-verify" docs/', '/fake/wt-feat', mockDeps).blocked, false)
+  assert.equal(evaluateShellCommand(heredocCmd, '/fake/wt-feat', mockDeps).blocked, false)
+  assert.equal(evaluateShellCommand('git log --grep="git reset --hard"', '/fake/mono', mockDeps).blocked, false)
+
+  assert.equal(evaluateShellCommand('mise exec -- git commit -m "hi"', '/fake/wt-feat', mockDeps).blocked, true)
+  assert.equal(
+    evaluateShellCommand('HUSKY=0 bash scripts/workflow/commit.sh feat root "x"', '/fake/wt-feat', mockDeps).blocked,
+    true
+  )
+  assert.equal(
+    evaluateShellCommand('./scripts/workflow/commit.sh --no-verify feat root "x"', '/fake/wt-feat', mockDeps).blocked,
+    true
+  )
+  assert.equal(evaluateShellCommand('VP_GIT_HOOKS=0 git push origin feat', '/fake/wt-feat', mockDeps).blocked, true)
+  assert.equal(evaluateShellCommand('git -c "core.hooksPath=/dev/null" push', '/fake/wt-feat', mockDeps).blocked, true)
+  assert.equal(evaluateShellCommand('git push -n origin feat', '/fake/wt-feat', mockDeps).blocked, false)
+  assert.equal(evaluateShellCommand('git push --no-verify origin feat', '/fake/wt-feat', mockDeps).blocked, true)
+  assert.equal(
+    evaluateShellCommand('git push --force-with-lease --force origin feat', '/fake/wt-feat', mockDeps).blocked,
+    true
+  )
+  assert.equal(evaluateShellCommand('cd $WT && git push origin feat', '/fake/wt-feat', mockDeps).blocked, true)
+  assert.equal(evaluateShellCommand('vp hooks disable', '/fake/wt-feat', mockDeps).blocked, true)
+
+  assert.equal(evaluateShellCommand('git push --force origin feat', '/fake/wt-feat', mockDeps).blocked, true)
+  assert.equal(evaluateShellCommand('git push -f origin feat', '/fake/wt-feat', mockDeps).blocked, true)
+  assert.equal(evaluateShellCommand('git push -fu origin feat', '/fake/wt-feat', mockDeps).blocked, true)
+  assert.equal(evaluateShellCommand('git push -nf origin feat', '/fake/wt-feat', mockDeps).blocked, true)
+  assert.equal(evaluateShellCommand('git push origin +feat', '/fake/wt-feat', mockDeps).blocked, true)
+  assert.equal(evaluateShellCommand('git push origin +main:main', '/fake/wt-feat', mockDeps).blocked, true)
+  assert.equal(evaluateShellCommand('git push --mirror origin', '/fake/wt-feat', mockDeps).blocked, true)
+  assert.equal(
+    evaluateShellCommand('git push --force-with-lease origin feat', '/fake/wt-feat', mockDeps).blocked,
+    false
+  )
+  assert.equal(
+    evaluateShellCommand('mise exec -- bash scripts/workflow/commit.sh docs root "update"', '/fake/wt-feat', mockDeps)
+      .blocked,
+    false
+  )
+
+  assert.equal(evaluateShellCommand('git checkout main', '/fake/mono', mockDeps).blocked, true)
+  assert.equal(evaluateShellCommand('git stash list', '/fake/mono', mockDeps).blocked, false)
+  assert.equal(evaluateShellCommand('git -C /fake/wt-feat checkout -b test', '/fake/mono', mockDeps).blocked, false)
+  assert.equal(evaluateShellCommand('cd /fake/mono\ngit reset --hard', '/fake/wt-feat', mockDeps).blocked, true)
+
+  const missingHookDeps = {
+    ...mockDeps,
+    inspectGitHookDispatchers: () => ({
+      ok: false,
+      hooksDir: '/fake/wt-feat/.vite-hooks/_',
+      missing: ['pre-commit']
+    })
+  }
+  assert.equal(evaluateShellCommand('git push origin feat', '/fake/wt-feat', missingHookDeps).blocked, true)
+}
+
+// 5. CLI exit code contract: pre-tool-guard exits 2 on invalid JSON (fail-closed)
+{
+  const result = spawnSync(process.execPath, [path.join(import.meta.dirname, 'pre-tool-guard.mjs')], {
+    input: '{invalid-json',
+    encoding: 'utf8'
+  })
+  assert.equal(result.status, 2)
+  assert.match(result.stderr, /fail-closed/)
+}
+
+console.log('.agents/hooks/pre-tool-guard.test.mjs: all assertions passed')

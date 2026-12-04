@@ -9,7 +9,7 @@ pnpm + Turborepo monorepo：发布 `@greypan/*` 工具包与 Lit Web Components�
 - **任务 worktree 隔离**：一个可变任务对应一个独立 worktree；不得在共享主工作区执行 `git switch`、`git checkout`、`git stash`、`git reset` 或 `git clean`。
 - **测试证据不入库**：`**/__screenshots__/` 与 `**/.vitest-attachments/` 非源码产物，除非任务明确要求更新视觉基线，否则不创建、不提交。
 - **指令文档语言**：根与包级 `AGENTS.md`、`docs/adr/`、`docs/agents/`、`.agents/rules/` 与自撰 skill 用中文；技术术语、命令、路径与包名保留英文。第三方 `.agents/skills-vendored/` 保持上游原文，冲突时以本仓为准。
-- **工具链外壳**：未激活 mise 的 shell 中，执行 turbo 或调用被钉工具（node/pnpm/go/wails3）须用 `mise exec --` 包装；`pnpm run agent:env-doctor` 例外须裸跑。
+- **工具链外壳**：未激活 mise 的 shell 中，执行 turbo 或调用被钉工具（node/pnpm/go/wails3）须用 `mise exec --` 包装；`pnpm run agent:env-doctor` 须裸跑，零依赖高频护栏 `.agents/hooks/*.mjs` 允许直调系统 `node`（见 [environment.md](docs/agents/environment.md)）。
 
 ## 自主执行与授权边界
 
@@ -29,7 +29,7 @@ pnpm + Turborepo monorepo：发布 `@greypan/*` 工具包与 Lit Web Components�
 | --- | --- |
 | 构建、打包、demo dev、lint 盲区、CI 缓存与门控 | [build.md](docs/agents/build.md)、[ci.md](docs/agents/ci.md) |
 | 入库生成物清单、重新生成与审查滤除 | [generated-artifacts.md](docs/agents/generated-artifacts.md) |
-| 本地验证、全量 check 门、浏览器/原生冒烟与资源回收 | [verification.md](docs/agents/verification.md)、[test-authoring](.agents/skills/test-authoring/SKILL.md) |
+| 本地验证、推送前门禁、浏览器/原生冒烟与资源回收 | [verification.md](docs/agents/verification.md)、[test-authoring](.agents/skills/test-authoring/SKILL.md) |
 | 跨包公共契约与影响面分析 | [monorepo-change-impact](.agents/skills/monorepo-change-impact/SKILL.md) |
 | 工作流、授权边界、提交规范、PR 自动跟进与审查、发布 | [workflow.md](docs/agents/workflow.md)、[review.md](docs/agents/review.md)、[release.md](docs/agents/release.md) |
 | Worktree 初始化、mise/缓存、依赖放置与脚本/根命令规范 | [environment.md](docs/agents/environment.md)、[scripts-and-commands.md](docs/agents/scripts-and-commands.md) |

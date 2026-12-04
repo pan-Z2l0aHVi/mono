@@ -7,7 +7,7 @@
 
 ## mise exec、缓存与排障
 
-- **何时包 `mise exec --`**：在未激活 mise 的 shell（agent 工具宿主、git hook、`bash -c`）中，凡依赖 mise 注入 env（`TURBO_CACHE_DIR`）或被钉工具（node/pnpm/go/wails3）的命令都须加 `mise exec --`。**唯一例外是 `pnpm run agent:env-doctor` 必须裸跑**，否则会掩盖“当前 shell 未激活 mise”的告警。
+- **何时包 `mise exec --`**：在未激活 mise 的 shell（agent 工具宿主、git hook、`bash -c`）中，凡依赖 mise 注入 env（`TURBO_CACHE_DIR`）或被钉工具（node/pnpm/go/wails3）的命令都须加 `mise exec --`。**两处明确例外**：`pnpm run agent:env-doctor` 必须裸跑以暴露未激活 mise 告警；纯 Node 内置模块的高频护栏脚本（`.agents/hooks/*.mjs`，不依赖被钉包与 `TURBO_CACHE_DIR`）允许在 Agent/Git hook 中直接调用系统 `node` 以保持 `< 30ms` 延迟。
 - **共享缓存与排障**：`scripts/lib/go-cache-dir.sh` 由 `.mise.toml` Tera 模板求值，必须永远 exit 0 且单行输出。怀疑 `dist` 损坏先裸跑 `pnpm run agent:env-doctor`，修复用 `pnpm run agent:env-doctor --fix`；`pnpm run clean` 清理构建产物与临时缓存，删 `pnpm-lock.yaml` 须显式传 `--locks`。
 - **本地可选 Vercel Remote Cache**：因 Turbo hash 不记录真实 node 二进制，**仅允许在 mise 激活环境启用**，且默认设为只读远程缓存（`TURBO_CACHE="local:rw,remote:r"`），凭据放在个人 `~/.zshrc`，严禁写入仓库文件。本地缺少 `RUNNER_OS` 时 `@greypan/interweave-frontend:build` 稳定 miss 云端缓存属预期行为。
 
@@ -20,9 +20,10 @@ mkcert -install && mkdir -p ~/.config/greypan/dev-certs
 mkcert -cert-file ~/.config/greypan/dev-certs/localhost.pem -key-file ~/.config/greypan/dev-certs/localhost-key.pem localhost 127.0.0.1 ::1
 ```
 
-## 客户端权限边界
+## 客户端权限与生命周期 Hooks
 
-[`.codex/config.toml`](../../.codex/config.toml) 与 [`.claude/settings.json`](../../.claude/settings.json) 为仓库级配置；实际权限以当前会话工具返回为准，**沙箱放行不等于用户授权**。改动客户端共享配置须遵守 [`workflow.md`](./workflow.md#授权边界与-pr-自动跟进)。
+- [`.codex/config.toml`](../../.codex/config.toml) 与 [`.claude/settings.json`](../../.claude/settings.json) 为仓库级配置；实际权限以当前会话工具返回为准，**沙箱放行不等于用户授权**。改动客户端共享配置须遵守 [`workflow.md`](./workflow.md#授权边界与-pr-自动跟进)。
+- **生命周期护栏与 Hooks**：仓库级确定性拦截脚本统一放在 `.agents/hooks/`（零 `@greypan/monorepo-kit` 依赖，受保护路径单一事实源见 `.agents/hooks/policy.json`），由 `.claude/settings.json` 与 `.vite-hooks/`（`post-checkout` / `pre-commit` / `commit-msg` / `pre-push`）按节点自动执行；Codex CLI 本地接入项目级 hooks 后需在 `/hooks` 审查并按哈希信任。新 worktree 缺失 dispatcher 时，`commit.sh` 与 `pre-tool-guard` 会阻断并提示运行 `node scripts/maintenance/install-git-hooks.mjs`。
 
 ## 依赖放置与 pnpm 策略
 

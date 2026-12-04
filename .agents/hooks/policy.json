@@ -1,0 +1,14 @@
+{
+  "generatedArtifacts": [
+    "apps/*-server/internal/gen/**",
+    "apps/*/frontend/bindings/**",
+    "apps/*/src/generated/**",
+    "**/auto-imports.d.ts",
+    "**/routeTree.gen.ts",
+    "**/typed-router.d.ts",
+    "packages/web-ui/src/icons/**"
+  ],
+  "sensitiveAndToolchain": ["**/.env", "**/.env.*", ".npmrc", ".mise.toml"],
+  "sensitiveExceptions": ["**/.env.example", "**/.env.sample", "**/.env.template"],
+  "guardSelf": [".agents/hooks/**", ".claude/settings.json", ".codex/hooks.json", ".vite-hooks/**"]
+}

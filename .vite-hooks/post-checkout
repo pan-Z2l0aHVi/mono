@@ -1,0 +1,6 @@
+#!/bin/sh
+# Only run readiness hints on branch/worktree checkout ($3 = 1), never on file checkout ($3 = 0).
+if [ "${3:-}" = "1" ] && command -v node >/dev/null 2>&1; then
+  node .agents/hooks/session-ready-check.mjs --git-hook || true
+fi
+exit 0

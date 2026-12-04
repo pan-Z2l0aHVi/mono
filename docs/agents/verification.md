@@ -2,15 +2,14 @@
 
 测试编写判据见 [`.agents/skills/test-authoring/SKILL.md`](../../.agents/skills/test-authoring/SKILL.md)，生成物清单见 [`generated-artifacts.md`](./generated-artifacts.md)。
 
-## 推送前本地全量 check 门
+## 推送前本地门禁（由 `.vite-hooks/pre-push` 自动执行）
 
-请求推送分支或创建 PR 前，以 [`ci.yml`](../../.github/workflows/ci.yml) 的 `check` job 为清单，在本地**全量**跑通本机可执行的全部检查并退出 `0`（不做相关性裁剪）；修复后重跑至最终待推送状态全绿。
+常规推送前不再要求手工全量重跑 [`ci.yml`](../../.github/workflows/ci.yml) 的所有检查；执行 `git push` 时，`.vite-hooks/pre-push`（`pnpm run check-pre-push`）自动按双基线完成影响面校验，并在命中根共享配置时自动升级全量：
 
-- **统一走聚合入口 `pnpm run check-code`**：代码检查阶段直接执行 `pnpm run check-code`（完整跑通其聚合项，而非只跑 `vp check` 等单项）。
-- **已跟踪面复跑**：`test-scripts` 与 `check-context` 依赖 `git ls-files`；新增脚本、测试或文档须暂存/提交进入跟踪面后重跑，未跟踪态通过不算数。
-- **Changeset 本地预检**：`pre-commit` 不跑 `check-changeset`；推送前本地执行 `pnpm run check-changeset --base origin/main --head HEAD`。
-- **稀疏检出先还原**：若启用过 [`apps-sparse-checkout`](../../.agents/skills/apps-sparse-checkout/SKILL.md)，推送前先 `--restore` 恢复全树再跑全量 `check`。
-- **唯一跳过例外**：本机确实缺少某项 CI 专属运行时（如跨平台工具链或 Debian 12 上 GTK 4.10+ 缺失导致的 Wails CGO 包）时可跳过该单项，并在交付说明中列出未跑项与原因。
+- **自动前置守卫**：要求工作区干净（无未提交或非忽略未跟踪文件）且为完整检出树（若启用过 [`apps-sparse-checkout`](../../.agents/skills/apps-sparse-checkout/SKILL.md)，须先 `--restore`）。
+- **双基线自动执行**：具体门禁项、执行顺序与触发条件以 [`scripts/checks/check-pre-push.mjs`](../../scripts/checks/check-pre-push.mjs) 为准（changeset/policy 固定锚定默认主干基线，其余按增量区间路由，触及根共享配置时自动升级全量）。
+- **已跟踪面注意**：`test-scripts` 与 `check-context` 依赖 `git ls-files`，新增脚本、测试或文档须提交进入跟踪面后由门禁复核。
+- **Linux 沙盒自动降级**：缺少 GTK4 / WebKitGTK 原生开发库（`pkg-config` 探测不满足）时，自动排除 `@greypan/interweave` CGO 项并打印跳过声明，由 CI 兜底。
 
 ## 实施期命令与测试层边界
 

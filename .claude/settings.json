@@ -11,5 +11,28 @@
       "Edit(./**/typed-router.d.ts)",
       "Edit(./packages/web-ui/src/icons/**)"
     ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .agents/hooks/session-ready-check.mjs"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .agents/hooks/pre-tool-guard.mjs"
+          }
+        ]
+      }
+    ]
   }
 }

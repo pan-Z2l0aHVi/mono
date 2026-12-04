@@ -1,0 +1,231 @@
+import path from 'node:path'
+
+/**
+ * Lightweight shell tokenizer that splits commands on \n, ;, &&, ||, |, (, )
+ * while preserving quoted token text and skipping heredoc bodies.
+ */
+export function tokenizeShellCommands(commandText) {
+  const commands = []
+  let current = []
+  let token = ''
+  let tokenQuoted = false
+  let inSingle = false
+  let inDouble = false
+  let escaping = false
+  const pendingHeredocs = []
+  let inHeredocBody = false
+  let activeHeredoc = null
+
+  const pushToken = () => {
+    if (token.length > 0 || tokenQuoted) {
+      current.push({ value: token, quoted: tokenQuoted })
+      token = ''
+      tokenQuoted = false
+    }
+  }
+
+  const pushCommand = () => {
+    pushToken()
+    if (current.length > 0) {
+      commands.push(current)
+      current = []
+    }
+  }
+
+  const lines = commandText.split(/\r?\n/)
+  for (let lineIdx = 0; lineIdx < lines.length; lineIdx += 1) {
+    const line = lines[lineIdx]
+
+    if (inHeredocBody && activeHeredoc) {
+      const candidate = activeHeredoc.stripTabs ? line.replace(/^\t+/, '') : line
+      if (candidate === activeHeredoc.delimiter) {
+        activeHeredoc = pendingHeredocs.shift() ?? null
+        inHeredocBody = activeHeredoc !== null
+      }
+      continue
+    }
+
+    for (let i = 0; i < line.length; i += 1) {
+      const ch = line[i]
+      const next = line[i + 1]
+
+      if (escaping) {
+        token += ch
+        escaping = false
+        continue
+      }
+
+      if (inSingle) {
+        if (ch === "'") {
+          inSingle = false
+        } else {
+          token += ch
+        }
+        continue
+      }
+
+      if (inDouble) {
+        if (ch === '\\' && (next === '"' || next === '\\' || next === '$' || next === '`')) {
+          escaping = true
+        } else if (ch === '"') {
+          inDouble = false
+        } else {
+          token += ch
+        }
+        continue
+      }
+
+      if (ch === '\\') {
+        escaping = true
+        continue
+      }
+      if (ch === "'") {
+        inSingle = true
+        tokenQuoted = true
+        continue
+      }
+      if (ch === '"') {
+        inDouble = true
+        tokenQuoted = true
+        continue
+      }
+      if (ch === '#' && token.length === 0 && !tokenQuoted) {
+        break
+      }
+
+      if (ch === '<' && next === '<' && line[i + 2] !== '<') {
+        pushToken()
+        let j = i + 2
+        let stripTabs = false
+        if (line[j] === '-') {
+          stripTabs = true
+          j += 1
+        }
+        while (j < line.length && /\s/.test(line[j])) j += 1
+        let delim = ''
+        let quoteChar = null
+        if (line[j] === "'" || line[j] === '"') {
+          quoteChar = line[j]
+          j += 1
+        }
+        while (j < line.length) {
+          if (quoteChar) {
+            if (line[j] === quoteChar) {
+              j += 1
+              break
+            }
+          } else if (/[\s;&|()]/.test(line[j])) {
+            break
+          }
+          delim += line[j]
+          j += 1
+        }
+        if (delim) {
+          pendingHeredocs.push({ delimiter: delim, stripTabs })
+        }
+        i = j - 1
+        continue
+      }
+
+      if ((ch === '&' && next === '&') || (ch === '|' && next === '|')) {
+        pushCommand()
+        i += 1
+        continue
+      }
+      if (ch === ';' || ch === '|' || ch === '(' || ch === ')') {
+        pushCommand()
+        continue
+      }
+      if (/\s/.test(ch)) {
+        pushToken()
+        continue
+      }
+      token += ch
+    }
+
+    if (!inSingle && !inDouble) {
+      pushCommand()
+      if (pendingHeredocs.length > 0) {
+        activeHeredoc = pendingHeredocs.shift()
+        inHeredocBody = true
+      }
+    } else {
+      token += '\n'
+    }
+  }
+
+  pushCommand()
+  return commands
+}
+
+export function unwrapCommandTokens(tokens) {
+  const envAssignments = []
+  let idx = 0
+
+  while (idx < tokens.length) {
+    const t = tokens[idx]
+    if (!t.quoted && /^[A-Za-z_][A-Za-z0-9_]*=/.test(t.value)) {
+      envAssignments.push(t.value)
+      idx += 1
+      continue
+    }
+    const base = path.basename(t.value)
+    if (base === 'env' || base === 'command' || base === 'exec') {
+      idx += 1
+      while (idx < tokens.length && tokens[idx].value.startsWith('-')) idx += 1
+      continue
+    }
+    if (base === 'mise' && tokens[idx + 1]?.value === 'exec') {
+      const sep = tokens.findIndex((tok, pos) => pos > idx + 1 && tok.value === '--')
+      if (sep !== -1) {
+        idx = sep + 1
+        continue
+      }
+    }
+    break
+  }
+
+  return { envAssignments, cmdTokens: tokens.slice(idx) }
+}
+
+export function parseGitInvocation(cmdTokens) {
+  let idx = 1
+  let targetDir = null
+  const configPairs = []
+
+  while (idx < cmdTokens.length) {
+    const val = cmdTokens[idx].value
+    if (val === '-C' && idx + 1 < cmdTokens.length) {
+      targetDir = cmdTokens[idx + 1].value
+      idx += 2
+      continue
+    }
+    if (val.startsWith('-C') && val.length > 2) {
+      targetDir = val.slice(2)
+      idx += 1
+      continue
+    }
+    if (val === '-c' && idx + 1 < cmdTokens.length) {
+      configPairs.push(cmdTokens[idx + 1].value)
+      idx += 2
+      continue
+    }
+    if (val.startsWith('-c') && val.length > 2) {
+      configPairs.push(val.slice(2))
+      idx += 1
+      continue
+    }
+    if (val.startsWith('-')) {
+      idx += 1
+      continue
+    }
+    break
+  }
+
+  return {
+    targetDir,
+    configPairs,
+    subcommand: cmdTokens[idx]?.value ?? null,
+    subArgs: cmdTokens.slice(idx + 1).map(t => t.value)
+  }
+}
