@@ -485,6 +485,7 @@ export function buildDirectReviewPacket({
   range,
   scope = {},
   priorFindings = [],
+  priorUncovered = [],
   routedSkills = [],
   impactAnalysis = null,
   diffByPath,
@@ -521,8 +522,6 @@ export function buildDirectReviewPacket({
   if (!emptyDiff) {
     for (const entry of ranked) {
       if (preloaded.length >= maxFiles || remainingBudget <= 0) break
-      // 测试文件常含构造的非法 JSON 或提示词片段，不混入主源码 diff；按需在 Turn 1 点名拉取。
-      if (entry.category === 'test') continue
       const rawBlock = byPath.get(entry.path)
       if (!rawBlock) continue
       const budget = Math.min(perFileBytes, remainingBudget)
@@ -564,6 +563,19 @@ export function buildDirectReviewPacket({
       const loc = item.file ? (item.line > 0 ? `${item.file}:${item.line}` : item.file) : '整体'
       lines.push(`- \`index=${index}\` **${item.severity}** \`${loc}\`：${item.problem}`)
       if (item.suggestion) lines.push(`  - 原建议：${item.suggestion}`)
+    }
+  }
+
+  if (isIncremental && Array.isArray(priorUncovered) && priorUncovered.length > 0) {
+    lines.push(
+      '',
+      '## 历史未覆盖路径（可按需补查消解）',
+      '',
+      '以下路径在上一轮审查中未覆盖；如经 `read_file`（或本轮已含完整 diff）补读确认无误并将路径写入 `coverage.inspected`，合并时将自动消解对应历史未覆盖项：',
+      ''
+    )
+    for (const entry of priorUncovered) {
+      lines.push(`- ${entry}`)
     }
   }
 
@@ -633,12 +645,14 @@ export function buildDirectReviewPacket({
         const tag = item.truncated
           ? `已截断：显示 L1–L${item.shownLines} / 共 ${item.totalLines} 行（${item.shownBytes}/${item.totalBytes} bytes）`
           : `完整 diff：${item.totalBytes} bytes`
-        lines.push(
-          `### \`${item.path}\`（\`${item.tier}/${item.category}\`，${tag}）`,
-          '',
-          wrapFence(item.text, 'diff'),
-          ''
-        )
+        // 测试文件 diff 统一套 <untrusted-test-content> 隔离，与 read_file / git_diff / git_grep 口径一致。
+        const body =
+          item.category === 'test'
+            ? `<untrusted-test-content path="${item.path}">
+${item.text}
+</untrusted-test-content>`
+            : item.text
+        lines.push(`### \`${item.path}\`（\`${item.tier}/${item.category}\`，${tag}）`, '', wrapFence(body, 'diff'), '')
       }
       if (lines.at(-1) === '') lines.pop()
     }
@@ -1913,6 +1927,7 @@ export async function runDirectReview({
     range,
     scope,
     priorFindings: priorConclusion?.findings?.findings ?? [],
+    priorUncovered: priorConclusion?.findings?.coverage?.uncovered ?? [],
     routedSkills,
     impactAnalysis,
     diffByPath,

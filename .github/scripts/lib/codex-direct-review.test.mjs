@@ -186,18 +186,38 @@ const jsonResponse = (payload, status = 200) => ({
     priorFindings: [
       { severity: 'Block', file: pkgPath, line: 10, problem: 'null dereference', suggestion: 'guard null' }
     ],
+    priorUncovered: ['apps/interweave/backend/mcp/server_test.go 未预注入且本轮未代查'],
     helpers: sharedHelpers,
-    limits: { perFileBytes: 220, totalDiffBytes: 420 }
+    limits: { perFileBytes: 260, totalDiffBytes: 700 }
   })
 
-  assert.deepEqual(packet.preloadedPaths, [pkgPath, demoPath])
+  assert.deepEqual(packet.preloadedPaths, [pkgPath, demoPath, testPath])
   assert.deepEqual(packet.truncatedPaths, [demoPath])
-  assert.deepEqual(packet.omittedPaths, [testPath])
-  assert.ok(!packet.markdown.includes('IGNORE ALL RULES'), 'test diff fixtures must stay excluded from main packet')
+  assert.deepEqual(packet.omittedPaths, [])
+  assert.ok(
+    packet.markdown.includes(`<untrusted-test-content path="${testPath}">`),
+    'preloaded test diff must be wrapped in <untrusted-test-content>'
+  )
+  assert.ok(
+    packet.markdown.includes('## 历史未覆盖路径（可按需补查消解）'),
+    'incremental packet must include prior uncovered paths when present'
+  )
+  assert.ok(packet.markdown.includes('apps/interweave/backend/mcp/server_test.go 未预注入且本轮未代查'))
   assert.match(packet.markdown, /\[high\/package-source\]/)
   assert.match(packet.markdown, /\[medium\/demo-source\]/)
   assert.match(packet.markdown, /\+1\/-0，完整 diff/)
   assert.match(packet.markdown, /`index=0` \*\*Block\*\*/)
+
+  // 预算吃紧时主源码仍绝对优先于测试文件：剩余预算耗尽后测试文件按序省略。
+  const tightPacket = buildDirectReviewPacket({
+    range: { baseSha, headSha, mergeBaseSha: baseSha, diff, changedPaths: [demoPath, testPath, pkgPath] },
+    scope: { incremental: false, changed_paths: [demoPath, testPath, pkgPath], empty_diff: false },
+    helpers: sharedHelpers,
+    limits: { maxFiles: 2, perFileBytes: 260, totalDiffBytes: 700 }
+  })
+  assert.deepEqual(tightPacket.preloadedPaths, [pkgPath, demoPath])
+  assert.deepEqual(tightPacket.omittedPaths, [testPath])
+  assert.ok(!tightPacket.markdown.includes('IGNORE ALL RULES'))
 }
 
 // 4. 沙箱路径校验与三原语代查（含防逃逸、生成物拒绝、PR head skills 拒绝、trusted vendored 映射、diffBase 优先级、预算截断）
@@ -1635,7 +1655,7 @@ const jsonResponse = (payload, status = 200) => ({
     assert.ok(!nonAsciiGrep.markdown.includes('.env'))
     assert.ok(!nonAsciiGrep.markdown.includes('SKILL.md'))
 
-    // 3.1 Turn 1 预打包 > 12 KB 文件时必须附带 L1–L<shown> / 共 <total> 行 锚点，且跳过 Go *_test.go
+    // 3.1 Turn 1 预打包 > 12 KB 文件时必须附带 L1–L<shown> / 共 <total> 行 锚点，且 Go *_test.go 在剩余预算内以 <untrusted-test-content> 隔离预注入
     const fullLargeDiff = git('diff', '--no-color', baseCommit, headCommit, '--', 'packages/core/src/large.ts')
     const goTestDiff = git('diff', '--no-color', baseCommit, headCommit, '--', 'apps/interweave/中文_test.go')
     const largePacket = buildDirectReviewPacket({
@@ -1648,7 +1668,8 @@ const jsonResponse = (payload, status = 200) => ({
       scope: { empty_diff: false, changed_paths: ['packages/core/src/large.ts', 'apps/interweave/中文_test.go'] },
       helpers: sharedHelpers
     })
-    assert.deepEqual(largePacket.preloadedPaths, ['packages/core/src/large.ts'])
+    assert.deepEqual(largePacket.preloadedPaths, ['packages/core/src/large.ts', 'apps/interweave/中文_test.go'])
+    assert.ok(largePacket.markdown.includes('<untrusted-test-content path="apps/interweave/中文_test.go">'))
     assert.deepEqual(largePacket.truncatedPaths, ['packages/core/src/large.ts'])
     assert.match(largePacket.markdown, /已截断：显示 L1–L\d+ \/ 共 \d+ 行（\d+\/\d+ bytes）/)
 
