@@ -389,11 +389,12 @@ func TestIssuesRegression_785_791_792(t *testing.T) {
 	})
 }
 
-func TestIssuesRegression_SDKDelegationForStandardMethods(t *testing.T) {
+func TestIssuesRegression_SDKDelegationAnd413AndListTagsPagination(t *testing.T) {
 	endpoint, cleanup := startTestMCPServer(t)
 	defer cleanup()
 	accept := "application/json, text/event-stream"
 
+	// 1. Standard MCP methods reach SDK and return valid JSON-RPC result with echoed id
 	for _, method := range []string{"resources/list", "prompts/list"} {
 		status, _, body := postMCP(t, endpoint, map[string]any{
 			"jsonrpc": "2.0",
@@ -404,8 +405,98 @@ func TestIssuesRegression_SDKDelegationForStandardMethods(t *testing.T) {
 		if status != http.StatusOK {
 			t.Fatalf("%s returned HTTP %d: %s", method, status, string(body))
 		}
-		if strings.Contains(string(body), "-32601") {
-			t.Fatalf("%s should be handled by SDK rather than middleware -32601: %s", method, string(body))
+		var resp struct {
+			JSONRPC string         `json:"jsonrpc"`
+			ID      float64        `json:"id"`
+			Result  map[string]any `json:"result"`
+			Error   any            `json:"error"`
 		}
+		if err := json.Unmarshal(body, &resp); err != nil {
+			t.Fatalf("unmarshal %s: %v (%s)", method, err, string(body))
+		}
+		if resp.JSONRPC != "2.0" || resp.ID != 401 || resp.Result == nil || resp.Error != nil {
+			t.Fatalf("%s expected valid JSON-RPC result with id=401, got %s", method, string(body))
+		}
+	}
+
+	// 2. Unknown method mapped from SDK 400 to JSON-RPC -32601 with echoed id
+	status, _, body := postMCP(t, endpoint, map[string]any{
+		"jsonrpc": "2.0",
+		"id":      402,
+		"method":  "unknown/method",
+		"params":  map[string]any{},
+	}, accept)
+	if status != http.StatusOK {
+		t.Fatalf("unknown/method returned HTTP %d: %s", status, string(body))
+	}
+	var errResp struct {
+		JSONRPC string  `json:"jsonrpc"`
+		ID      float64 `json:"id"`
+		Error   struct {
+			Code int `json:"code"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(body, &errResp); err != nil || errResp.JSONRPC != "2.0" || errResp.ID != 402 || errResp.Error.Code != -32601 {
+		t.Fatalf("expected JSON-RPC -32601 with id=402, got %s", string(body))
+	}
+
+	// 3. Request body > 1 MiB returns HTTP 413
+	oversized := map[string]any{
+		"jsonrpc": "2.0",
+		"id":      403,
+		"method":  "ping",
+		"params":  map[string]any{"pad": strings.Repeat("a", (1<<20)+1024)},
+	}
+	status413, _, _ := postMCP(t, endpoint, oversized, accept)
+	if status413 != http.StatusRequestEntityTooLarge {
+		t.Fatalf("expected HTTP 413 for oversized request, got %d", status413)
+	}
+
+	// 4. library_list_tags with >100 tags and maxResourceCount filter returns all matching tags
+	tags := make([]string, 105)
+	for i := range 105 {
+		tags[i] = fmt.Sprintf("bulk-tag-%03d", i)
+	}
+	_, _, _ = postMCP(t, endpoint, map[string]any{
+		"jsonrpc": "2.0",
+		"id":      404,
+		"method":  "tools/call",
+		"params": map[string]any{
+			"name": "library_create_resource",
+			"arguments": map[string]any{
+				"sourceType": "url",
+				"location":   "https://example.com/bulk-105",
+				"tags":       tags,
+			},
+		},
+	}, accept)
+
+	status, _, listBody := postMCP(t, endpoint, map[string]any{
+		"jsonrpc": "2.0",
+		"id":      405,
+		"method":  "tools/call",
+		"params": map[string]any{
+			"name": "library_list_tags",
+			"arguments": map[string]any{
+				"minResourceCount": 1,
+				"limit":            100,
+			},
+		},
+	}, accept)
+	if status != http.StatusOK {
+		t.Fatalf("library_list_tags HTTP %d: %s", status, string(listBody))
+	}
+	var listRPC struct {
+		Result struct {
+			StructuredContent struct {
+				Total int `json:"total"`
+			} `json:"structuredContent"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal(listBody, &listRPC); err != nil {
+		t.Fatalf("unmarshal listBody: %v", err)
+	}
+	if listRPC.Result.StructuredContent.Total != 105 {
+		t.Fatalf("expected total=105 matching tags across >100 boundary, got %d", listRPC.Result.StructuredContent.Total)
 	}
 }
