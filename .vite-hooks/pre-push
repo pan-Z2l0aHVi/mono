@@ -1,4 +1,7 @@
 #!/bin/sh
+# Clear Git-injected repo env vars so child checks and temp-repo script tests stay isolated.
+unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE GIT_PREFIX
+
 if ! command -v mise >/dev/null 2>&1; then
   printf '%s\n' 'pre-push needs mise on PATH: install mise or put its shim/bin directory on PATH, then retry the push' >&2
   exit 1
