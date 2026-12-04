@@ -58,9 +58,9 @@ const policy = loadPolicy()
   )
   // Escaped dot regression: literal '.' must NOT act as regex wildcard
   assert.equal(
-    classifyProtectedPath('src/xenv', repoRoot, fakeWorktree, policy).blocked,
+    classifyProtectedPath('src/my-env', repoRoot, fakeWorktree, policy).blocked,
     false,
-    'xenv must not match **/.env'
+    'my-env must not match **/.env'
   )
   assert.equal(
     classifyProtectedPath('a-npmrc', repoRoot, fakeWorktree, policy).blocked,
