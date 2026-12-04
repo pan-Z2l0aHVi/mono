@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { inspectGitHookDispatchers, inspectGitWorktree, resolveRealPath } from './env-probe.mjs'
+import { inspectGitHookDispatchers, inspectGitWorktree, isMainModule, resolveRealPath } from './env-probe.mjs'
 import { parseGitInvocation, tokenizeShellCommands, unwrapCommandTokens } from './shell-parser.mjs'
 
 const HOOKS_DIR = import.meta.dirname ?? path.dirname(fileURLToPath(import.meta.url))
@@ -307,31 +307,29 @@ export function evaluateShellCommand(commandText, cwd, deps = {}) {
       }
 
       if (subcommand === 'push') {
-        if (subArgs.some(hasShortNoVerifyFlag)) {
-          return {
-            blocked: true,
-            reason: '禁止在 git push 中使用 -n（--no-verify）绕过检查。'
-          }
-        }
         const hasForce = subArgs.some(a => a === '--force' || a === '-f')
-        const hasForceWithLease = subArgs.some(a => a === '--force-with-lease' || a.startsWith('--force-with-lease='))
-        if (hasForce && !hasForceWithLease) {
+        if (hasForce) {
           return {
             blocked: true,
             reason:
-              '禁止使用无保护的 git push --force / -f；如需推送变基分支请在取得用户授权后使用 --force-with-lease。'
+              '禁止使用无保护的 git push --force / -f（即使同时传 --force-with-lease 也会被覆盖）；如需推送变基分支请在取得用户授权后仅使用 --force-with-lease。'
           }
         }
 
-        if (!targetDirUnknown) {
-          const wt = inspectWorktree(resolvedTargetDir)
-          if (wt) {
-            const hookStatus = inspectDispatchers(wt.toplevel)
-            if (!hookStatus.ok) {
-              return {
-                blocked: true,
-                reason: `目标 worktree 缺少可执行 Git hook dispatcher（${hookStatus.missing.join(', ')}），已阻断 git push 防止门禁裸奔；请先运行 node scripts/maintenance/install-git-hooks.mjs。`
-              }
+        if (targetDirUnknown) {
+          return {
+            blocked: true,
+            reason:
+              '无法静态解析 git push 目标目录，无法核验 Git hook dispatcher 就绪态，按 fail-closed 策略阻断；请显式切到目标 worktree 后执行。'
+          }
+        }
+        const wt = inspectWorktree(resolvedTargetDir)
+        if (wt) {
+          const hookStatus = inspectDispatchers(wt.toplevel)
+          if (!hookStatus.ok) {
+            return {
+              blocked: true,
+              reason: `目标 worktree 缺少可执行 Git hook dispatcher（${hookStatus.missing.join(', ')}），已阻断 git push 防止门禁裸奔；请先运行 node scripts/maintenance/install-git-hooks.mjs。`
             }
           }
         }
@@ -404,7 +402,7 @@ function main() {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMainModule(import.meta.url)) {
   try {
     main()
   } catch (error) {

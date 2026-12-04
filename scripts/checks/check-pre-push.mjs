@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { canRunInterweaveNative, isSparseCheckout } from '../../.agents/hooks/env-probe.mjs'
+import { canRunInterweaveNative, isMainModule, isSparseCheckout, runGit } from '../../.agents/hooks/env-probe.mjs'
 
 const ZERO_SHA = '0000000000000000000000000000000000000000'
 const WAILS_BINDINGS_TEST = 'apps/interweave/scripts/generate-bindings.test.mjs'
@@ -18,21 +18,6 @@ function runCmd(cmd, args, options = {}) {
     encoding: 'utf8',
     stdio: options.inherit ? 'inherit' : 'pipe'
   })
-}
-
-function gitText(args, cwd, { strict = false } = {}) {
-  const res = runCmd('git', args, { cwd })
-  if (res.error) {
-    if (strict) throw new Error(`git ${args.join(' ')} failed: ${res.error.message}`)
-    return null
-  }
-  if (res.status !== 0) {
-    if (strict) {
-      throw new Error(`git ${args.join(' ')} exited ${res.status}: ${res.stderr.trim()}`)
-    }
-    return null
-  }
-  return res.stdout.trim()
 }
 
 function discoverPublicNpmPackages(repoRoot) {
@@ -67,13 +52,13 @@ export function parsePrePushLines(stdinText) {
 }
 
 export function resolveDefaultBase(cwd, remoteName = 'origin') {
-  const symbolic = gitText(['symbolic-ref', '--quiet', `refs/remotes/${remoteName}/HEAD`], cwd)
+  const symbolic = runGit(['symbolic-ref', '--quiet', `refs/remotes/${remoteName}/HEAD`], cwd)
   if (symbolic) {
-    const resolved = gitText(['rev-parse', '--verify', '--quiet', symbolic], cwd)
+    const resolved = runGit(['rev-parse', '--verify', '--quiet', symbolic], cwd)
     if (resolved) return symbolic
   }
   for (const candidate of [`${remoteName}/main`, 'origin/main', 'main']) {
-    const resolved = gitText(['rev-parse', '--verify', '--quiet', candidate], cwd)
+    const resolved = runGit(['rev-parse', '--verify', '--quiet', candidate], cwd)
     if (resolved) return candidate
   }
   return null
@@ -86,13 +71,13 @@ export function resolveIncrementalBase(cwd, localSha, remoteSha, defaultBase) {
       exists && runCmd('git', ['merge-base', '--is-ancestor', remoteSha, localSha], { cwd }).status === 0
     if (isAncestor) return remoteSha
   }
-  const mb = gitText(['merge-base', localSha, defaultBase], cwd)
+  const mb = runGit(['merge-base', localSha, defaultBase], cwd)
   return mb ?? defaultBase
 }
 
 export function rootPackageJsonNeedsFullMode(cwd, base, head) {
-  const oldRaw = gitText(['show', `${base}:package.json`], cwd)
-  const newRaw = gitText(['show', `${head}:package.json`], cwd)
+  const oldRaw = runGit(['show', `${base}:package.json`], cwd)
+  const newRaw = runGit(['show', `${head}:package.json`], cwd)
   if (!oldRaw || !newRaw) return true
   try {
     const oldPkg = JSON.parse(oldRaw)
@@ -115,11 +100,10 @@ export function rootPackageJsonNeedsFullMode(cwd, base, head) {
 }
 
 export function classifyChangedFiles(changedFiles, cwd, base, head) {
-  const isDocsFile = file =>
-    file.endsWith('.md') || file.startsWith('docs/') || file.startsWith('.agents/') || file === 'AGENTS.md'
-
-  const touchesDocs = changedFiles.some(isDocsFile)
-  const isDocsOnly = changedFiles.length > 0 && changedFiles.every(isDocsFile)
+  const touchesDocs = changedFiles.some(
+    file => file.endsWith('.md') || file.startsWith('docs/') || file.startsWith('.agents/') || file === 'AGENTS.md'
+  )
+  const isDocsOnly = changedFiles.length > 0 && changedFiles.every(file => file.endsWith('.md'))
 
   const touchesScripts = changedFiles.some(
     file =>
@@ -176,7 +160,7 @@ function runScriptTests(repoRoot, nativeInterweave) {
     mustRun('pnpm', ['run', 'test-scripts'], { cwd: repoRoot })
     return
   }
-  const trackedRaw = gitText(['ls-files', '*.test.mjs'], repoRoot, { strict: true })
+  const trackedRaw = runGit(['ls-files', '*.test.mjs'], repoRoot, { strict: true })
   const allTests = trackedRaw
     .split(/\r?\n/)
     .map(f => f.trim())
@@ -228,7 +212,7 @@ function main() {
     process.exit(1)
   }
 
-  const headSha = gitText(['rev-parse', 'HEAD'], repoRoot, { strict: true })
+  const headSha = runGit(['rev-parse', 'HEAD'], repoRoot, { strict: true })
   if (refs.length > 1 || refs[0].localSha !== headSha) {
     process.stderr.write(
       'pre-push: please check out and push one branch matching HEAD at a time so local checks match the pushed tree.\n'
@@ -236,7 +220,7 @@ function main() {
     process.exit(1)
   }
 
-  const porcelain = gitText(['status', '--porcelain'], repoRoot, { strict: true })
+  const porcelain = runGit(['status', '--porcelain'], repoRoot, { strict: true })
   if (porcelain) {
     process.stderr.write(
       'pre-push: working tree has uncommitted or untracked files. Commit, stash, or clean them so local checks match the pushed commit.\n'
@@ -254,7 +238,7 @@ function main() {
   }
 
   const incBase = resolveIncrementalBase(repoRoot, localSha, remoteSha, defaultBase)
-  const diffRaw = gitText(['diff', '--name-only', `${incBase}..${localSha}`], repoRoot, {
+  const diffRaw = runGit(['diff', '--name-only', `${incBase}..${localSha}`], repoRoot, {
     strict: true
   })
   const changedFiles = diffRaw
@@ -402,6 +386,6 @@ function main() {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMainModule(import.meta.url)) {
   main()
 }

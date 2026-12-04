@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { inspectCoreArtifacts, inspectGitHookDispatchers, inspectGitWorktree } from './env-probe.mjs'
+import { inspectCoreArtifacts, inspectGitHookDispatchers, inspectGitWorktree, isMainModule } from './env-probe.mjs'
 
 export function buildReadinessWarnings(cwd) {
   const worktree = inspectGitWorktree(cwd)
@@ -46,7 +46,7 @@ function main() {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMainModule(import.meta.url)) {
   try {
     main()
   } catch (error) {

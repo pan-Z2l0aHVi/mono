@@ -167,7 +167,13 @@ const policy = loadPolicy()
   )
   assert.equal(evaluateShellCommand('VP_GIT_HOOKS=0 git push origin feat', '/fake/wt-feat', mockDeps).blocked, true)
   assert.equal(evaluateShellCommand('git -c "core.hooksPath=/dev/null" push', '/fake/wt-feat', mockDeps).blocked, true)
-  assert.equal(evaluateShellCommand('git push -n origin feat', '/fake/wt-feat', mockDeps).blocked, true)
+  assert.equal(evaluateShellCommand('git push -n origin feat', '/fake/wt-feat', mockDeps).blocked, false)
+  assert.equal(evaluateShellCommand('git push --no-verify origin feat', '/fake/wt-feat', mockDeps).blocked, true)
+  assert.equal(
+    evaluateShellCommand('git push --force-with-lease --force origin feat', '/fake/wt-feat', mockDeps).blocked,
+    true
+  )
+  assert.equal(evaluateShellCommand('cd $WT && git push origin feat', '/fake/wt-feat', mockDeps).blocked, true)
   assert.equal(evaluateShellCommand('vp hooks disable', '/fake/wt-feat', mockDeps).blocked, true)
 
   assert.equal(evaluateShellCommand('git push --force origin feat', '/fake/wt-feat', mockDeps).blocked, true)

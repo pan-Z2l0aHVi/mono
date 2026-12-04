@@ -7,7 +7,7 @@
 
 ## mise exec、缓存与排障
 
-- **何时包 `mise exec --`**：在未激活 mise 的 shell（agent 工具宿主、git hook、`bash -c`）中，凡依赖 mise 注入 env（`TURBO_CACHE_DIR`）或被钉工具（node/pnpm/go/wails3）的命令都须加 `mise exec --`。**唯一例外是 `pnpm run agent:env-doctor` 必须裸跑**，否则会掩盖“当前 shell 未激活 mise”的告警。
+- **何时包 `mise exec --`**：在未激活 mise 的 shell（agent 工具宿主、git hook、`bash -c`）中，凡依赖 mise 注入 env（`TURBO_CACHE_DIR`）或被钉工具（node/pnpm/go/wails3）的命令都须加 `mise exec --`。**两处明确例外**：`pnpm run agent:env-doctor` 必须裸跑以暴露未激活 mise 告警；纯 Node 内置模块的高频护栏脚本（`.agents/hooks/*.mjs`，不依赖被钉包与 `TURBO_CACHE_DIR`）允许在 Agent/Git hook 中直接调用系统 `node` 以保持 `< 30ms` 延迟。
 - **共享缓存与排障**：`scripts/lib/go-cache-dir.sh` 由 `.mise.toml` Tera 模板求值，必须永远 exit 0 且单行输出。怀疑 `dist` 损坏先裸跑 `pnpm run agent:env-doctor`，修复用 `pnpm run agent:env-doctor --fix`；`pnpm run clean` 清理构建产物与临时缓存，删 `pnpm-lock.yaml` 须显式传 `--locks`。
 - **本地可选 Vercel Remote Cache**：因 Turbo hash 不记录真实 node 二进制，**仅允许在 mise 激活环境启用**，且默认设为只读远程缓存（`TURBO_CACHE="local:rw,remote:r"`），凭据放在个人 `~/.zshrc`，严禁写入仓库文件。本地缺少 `RUNNER_OS` 时 `@greypan/interweave-frontend:build` 稳定 miss 云端缓存属预期行为。
 

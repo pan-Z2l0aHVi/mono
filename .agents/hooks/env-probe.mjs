@@ -1,8 +1,9 @@
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
-function runGit(args, cwd, { strict = false } = {}) {
+export function runGit(args, cwd, { strict = false } = {}) {
   const result = spawnSync('git', args, { cwd, encoding: 'utf8' })
   if (result.error) {
     if (strict) throw new Error(`git ${args.join(' ')} failed: ${result.error.message}`)
@@ -133,4 +134,16 @@ export function canRunInterweaveNative() {
     stdio: 'ignore'
   })
   return !result.error && result.status === 0
+}
+
+export function isMainModule(metaUrl) {
+  if (!process.argv[1]) return false
+  try {
+    return (
+      pathToFileURL(resolveRealPath(process.argv[1])).href ===
+      pathToFileURL(resolveRealPath(fileURLToPath(metaUrl))).href
+    )
+  } catch {
+    return false
+  }
 }

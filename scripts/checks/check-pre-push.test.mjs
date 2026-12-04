@@ -37,6 +37,10 @@ const repoRoot = path.resolve(import.meta.dirname, '../..')
 
   const lockfileOnly = classifyChangedFiles(['pnpm-lock.yaml'], repoRoot, 'HEAD', 'HEAD')
   assert.equal(lockfileOnly.touchesRootFullConfig, false)
+
+  const hookScriptChange = classifyChangedFiles(['.agents/hooks/pre-tool-guard.mjs'], repoRoot, 'HEAD', 'HEAD')
+  assert.equal(hookScriptChange.isDocsOnly, false)
+  assert.equal(hookScriptChange.touchesScripts, true)
 }
 
 console.log('scripts/checks/check-pre-push.test.mjs: all assertions passed')
