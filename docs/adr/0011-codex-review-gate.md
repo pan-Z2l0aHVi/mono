@@ -30,7 +30,7 @@
 ### 零增量短路与单头 PR 自动推进队列
 
 - **幂等与 `zero_incremental_diff` 复用**：同一 head 且配置指纹（模型、端点、基线契约模板与 schema SHA-256 哈希，缺失即 fail-closed 拒绝复用）一致时走 `same_head` 复用；经 `Update branch` 同步 `main` 前移且无冲突、滤除生成物后净增量为零时走 `zero_incremental_diff` 原样继承旧结论，避免无意义重跑。
-- **0/0/0/0 全自动合并与单头 FIFO 串行推进队列**：全仓移除 `pull_request_target`，由单一高权 workflow `pr-auto-update-queue.yml` 采用双 token 分离（`GITHUB_TOKEN` 仅只读查询最新 `CI` run 与下载审查产物；单仓 App token 仅做 PR 写操作）与双 job 并发隔离（`reconcile-auto-merge` 按分支隔离防事件驱逐；`advance-queue` 保留全局单头 FIFO 串行锁）：
+- **0/0/0/0 全自动合并与单头 FIFO 串行推进队列**：全仓零 `pull_request_target`，由单一高权 workflow `pr-auto-update-queue.yml` 采用双 token 分离（`GITHUB_TOKEN` 仅只读查询最新 `CI` run 与下载审查产物；单仓 App token 仅做 PR 写操作）与双 job 并发隔离（`reconcile-auto-merge` 按分支隔离防事件驱逐；`advance-queue` 保留全局单头 FIFO 串行锁）：
   - 对同仓、非 `draft`、无 `no-auto-merge` 标签、非 `changeset-release/main` 的 PR，当最新 `CI` 全绿且审查满足 `0 Block / 0 Should fix / 0 Nit / 0 uncovered` 时自动开启原生 `auto-merge`（`SQUASH`），已在 `CLEAN`/`HAS_HOOKS` 时以 `sha` 锁定直接 squash 合并（遇 `405/409` 回退开启 `auto-merge`，遇 App 缺 `workflows` 权限 `403/422` 跳过不阻塞队列）。
   - **双层 fail-closed 防抢跑**：`codex-gate` 检测到 `auto_merge != null` 时动态升级为严格 `0/0/0/0` 门禁阻断抢跑误合；特权侧在结论退化或 CI 失败时主动撤销 `auto-merge`。
 

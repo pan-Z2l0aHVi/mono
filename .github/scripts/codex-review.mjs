@@ -2877,18 +2877,8 @@ function evaluateGate(adapter, pull = null, { pullNumber: resolvedNumber, env = 
   }
   let liveHeadSha = env.CODEX_REVIEW_LIVE_HEAD_SHA ?? ''
   let livePull = pull
-  if (!livePull && number && typeof adapter?.pull === 'function') {
-    if (!liveHeadSha) {
-      livePull = adapter.pull(number)
-      liveHeadSha = requireSha(livePull.head.sha, 'live PR head SHA')
-    } else {
-      try {
-        livePull = adapter.pull(number)
-      } catch {
-        livePull = null
-      }
-    }
-  } else if (!liveHeadSha && livePull) {
+  if (!liveHeadSha && number) {
+    livePull = livePull ?? adapter.pull(number)
     liveHeadSha = requireSha(livePull.head.sha, 'live PR head SHA')
   }
   return {

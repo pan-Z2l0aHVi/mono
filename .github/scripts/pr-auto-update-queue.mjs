@@ -581,6 +581,17 @@ export function runReconcileAutoMerge({
   const mergeState = resolveMergeStateWithRetry(client, pullNumber, { sleep, retryMs })
   const pullRequestId = mergeState.id || livePr.node_id
 
+  const skipWorkflowPermissionDenied = detail => {
+    runtime.log(`reconcile: skipped PR #${pullNumber} (workflow_permission_denied)`)
+    return writeSummary({
+      action: 'skip',
+      reason: 'workflow_permission_denied',
+      prNumber: pullNumber,
+      headSha: expectedHeadSha,
+      mergeStateStatus: mergeState.mergeStateStatus,
+      detail
+    })
+  }
   try {
     client.enableAutoMerge(pullRequestId, 'SQUASH')
     runtime.log(`reconcile: enabled auto-merge (SQUASH) on PR #${pullNumber}`)
@@ -594,15 +605,7 @@ export function runReconcileAutoMerge({
     })
   } catch (enableError) {
     if (isWorkflowPermissionError(enableError)) {
-      runtime.log(`reconcile: skipped PR #${pullNumber} (workflow_permission_denied)`)
-      return writeSummary({
-        action: 'skip',
-        reason: 'workflow_permission_denied',
-        prNumber: pullNumber,
-        headSha: expectedHeadSha,
-        mergeStateStatus: mergeState.mergeStateStatus,
-        detail: 'GitHub App 缺少 workflows 写权限，已跳过并交由人工合并（不阻塞后续队列）'
-      })
+      return skipWorkflowPermissionDenied('GitHub App 缺少 workflows 写权限，已跳过并交由人工合并（不阻塞后续队列）')
     }
     if (!isAlreadyMergeableGraphQlError(enableError)) throw enableError
 
@@ -619,15 +622,9 @@ export function runReconcileAutoMerge({
       })
     } catch (mergeError) {
       if (isWorkflowPermissionError(mergeError)) {
-        runtime.log(`reconcile: skipped merge on PR #${pullNumber} (workflow_permission_denied)`)
-        return writeSummary({
-          action: 'skip',
-          reason: 'workflow_permission_denied',
-          prNumber: pullNumber,
-          headSha: expectedHeadSha,
-          mergeStateStatus: mergeState.mergeStateStatus,
-          detail: 'PR 修改了 workflow 文件且 GitHub App 缺少 workflows 写权限，已跳过并交由人工合并'
-        })
+        return skipWorkflowPermissionDenied(
+          'PR 修改了 workflow 文件且 GitHub App 缺少 workflows 写权限，已跳过并交由人工合并'
+        )
       }
       if (isMergeConflictOrBehindError(mergeError)) {
         client.enableAutoMerge(pullRequestId, 'SQUASH')

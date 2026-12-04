@@ -1,7 +1,7 @@
 name: PR Auto-Update Queue
 
 # 单仓 PR 自动合并状态收敛与单头串行推进队列（Layer 2A）：
-# - 彻底移除 pull_request_target（2026-12-02 起公共仓默认拦截），采用 1 级 workflow_run + push + workflow_dispatch。
+# - 全仓零 pull_request_target（2026-12-02 起公共仓默认拦截），采用 1 级 workflow_run + push + workflow_dispatch。
 # - 双 token 职责分离：内置 GITHUB_TOKEN（contents/pull-requests/actions: read）用于查询最新 CI run 与下载审查产物；
 #   单仓 GitHub App 短效 token（contents: write + pull-requests: write）仅用于 auto-merge / 原子 squash 合并 / update-branch。
 # - 双 job 并发隔离：reconcile-auto-merge 按分支隔离防事件驱逐；advance-queue 保留全局单头 FIFO 串行锁防雪崩。

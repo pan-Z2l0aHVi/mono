@@ -197,4 +197,25 @@ for (const [severity, label] of [
   assert.equal(isMergeConflictOrBehindError('gh: Head branch was modified (HTTP 409)'), true)
 }
 
+// 7. Missing or non-integer counts fail closed
+{
+  for (const badCounts of [
+    null,
+    undefined,
+    {},
+    { Block: 0, 'Should fix': 0, Nit: Number.NaN },
+    { Block: -1, 'Should fix': 0, Nit: 0 }
+  ]) {
+    const res = evaluateAutoMergeEligibility({
+      conclusion: makeConclusion({ counts: badCounts }),
+      meta: makeMeta(),
+      pr: makePr(),
+      expectedHeadSha: SHA,
+      workflowConclusion: 'success'
+    })
+    assert.equal(res.eligible, false)
+    assert.equal(res.code, 'missing_counts')
+  }
+}
+
 console.log('.github/scripts/lib/auto-merge-eligibility.test.mjs: all assertions passed')

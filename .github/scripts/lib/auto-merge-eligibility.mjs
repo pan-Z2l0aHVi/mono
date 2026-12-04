@@ -2,8 +2,10 @@
 // Consumed by codex-gate (read-only), codex-review-report (read-only comment summary),
 // and pr-auto-update-queue (privileged auto-merge / atomic squash merge / revocation).
 
+import { RELEASE_BRANCH } from './workflow-topology.mjs'
+
+export { RELEASE_BRANCH }
 export const DEFAULT_BASE_BRANCH = 'main'
-export const RELEASE_BRANCH = 'changeset-release/main'
 export const NO_AUTO_MERGE_LABEL = 'no-auto-merge'
 
 const ALREADY_MERGEABLE_GRAPHQL_RE = /is in (?:clean|has_hooks) status/iu
@@ -110,9 +112,26 @@ export function evaluateAutoMergeEligibility({
     }
   }
 
-  const blocks = Number(conclusion.counts?.Block ?? 0)
-  const shouldFixes = Number(conclusion.counts?.['Should fix'] ?? 0)
-  const nits = Number(conclusion.counts?.Nit ?? 0)
+  const counts = conclusion.counts
+  const blocks = counts?.Block
+  const shouldFixes = counts?.['Should fix']
+  const nits = counts?.Nit
+  if (
+    !counts ||
+    typeof counts !== 'object' ||
+    !Number.isInteger(blocks) ||
+    !Number.isInteger(shouldFixes) ||
+    !Number.isInteger(nits) ||
+    blocks < 0 ||
+    shouldFixes < 0 ||
+    nits < 0
+  ) {
+    return {
+      eligible: false,
+      code: 'missing_counts',
+      reason: '缺少有效的审查档位统计（counts）'
+    }
+  }
   if (blocks > 0 || shouldFixes > 0 || nits > 0) {
     const parts = []
     if (blocks > 0) parts.push(`Block=${blocks}`)
