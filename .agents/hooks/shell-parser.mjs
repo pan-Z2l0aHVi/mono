@@ -127,6 +127,32 @@ export function tokenizeShellCommands(commandText) {
         continue
       }
 
+      if (ch === '&' && next === '>') {
+        pushToken()
+        if (line[i + 2] === '>') {
+          current.push({ value: '&>>', quoted: false, isRedir: true })
+          i += 2
+        } else {
+          current.push({ value: '&>', quoted: false, isRedir: true })
+          i += 1
+        }
+        continue
+      }
+      if (ch === '>') {
+        let redir = '>'
+        if (next === '>') {
+          redir = '>>'
+          i += 1
+        }
+        if (token.length > 0 && !tokenQuoted && /^\d+$/.test(token)) {
+          current.push({ value: `${token}${redir}`, quoted: false, isRedir: true })
+          token = ''
+        } else {
+          pushToken()
+          current.push({ value: redir, quoted: false, isRedir: true })
+        }
+        continue
+      }
       if ((ch === '&' && next === '&') || (ch === '|' && next === '|')) {
         pushCommand()
         i += 1
@@ -228,4 +254,66 @@ export function parseGitInvocation(cmdTokens) {
     subcommand: cmdTokens[idx]?.value ?? null,
     subArgs: cmdTokens.slice(idx + 1).map(t => t.value)
   }
+}
+
+const POSIX_SHELL_NAMES = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh'])
+
+export function extractShellInlineScript(cmdTokens) {
+  if (!cmdTokens || cmdTokens.length < 3) return null
+  const cmdName = path.basename(cmdTokens[0].value)
+  if (!POSIX_SHELL_NAMES.has(cmdName)) return null
+
+  for (let i = 1; i < cmdTokens.length; i += 1) {
+    const val = cmdTokens[i].value
+    if (val === '--') break
+    if (/^-[A-Za-z]*c[A-Za-z]*$/.test(val)) {
+      const nextIdx = cmdTokens[i + 1]?.value === '--' ? i + 2 : i + 1
+      const script = cmdTokens[nextIdx]?.value
+      return typeof script === 'string' && script.trim() ? script : null
+    }
+    if (/^[-+][A-Za-z]*o$/.test(val)) {
+      i += 1
+      continue
+    }
+    if (!val.startsWith('-') && !val.startsWith('+')) break
+  }
+  return null
+}
+
+export function extractShellWriteTargets(rawTokens, cmdTokens) {
+  const targets = []
+  const addTarget = candidate => {
+    if (!candidate || candidate === '/dev/null' || candidate.startsWith('&') || candidate.startsWith('-')) return
+    targets.push(candidate)
+  }
+
+  for (let i = 0; i < rawTokens.length; i += 1) {
+    const t = rawTokens[i]
+    if (t.isRedir) {
+      const next = rawTokens[i + 1]
+      if (next && !next.isRedir) {
+        addTarget(next.value)
+        i += 1
+      }
+    }
+  }
+
+  if (cmdTokens.length > 1 && path.basename(cmdTokens[0].value) === 'tee') {
+    let stopFlags = false
+    for (let i = 1; i < cmdTokens.length; i += 1) {
+      if (cmdTokens[i].isRedir) {
+        i += 1
+        continue
+      }
+      const val = cmdTokens[i].value
+      if (!stopFlags && val === '--') {
+        stopFlags = true
+        continue
+      }
+      if (!stopFlags && val.startsWith('-')) continue
+      addTarget(val)
+    }
+  }
+
+  return targets
 }
