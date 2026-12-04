@@ -3,8 +3,16 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
+function cleanGitEnv() {
+  const env = { ...process.env }
+  delete env.GIT_DIR
+  delete env.GIT_WORK_TREE
+  delete env.GIT_COMMON_DIR
+  return env
+}
+
 export function runGit(args, cwd, { strict = false } = {}) {
-  const result = spawnSync('git', args, { cwd, encoding: 'utf8' })
+  const result = spawnSync('git', args, { cwd, env: cleanGitEnv(), encoding: 'utf8' })
   if (result.error) {
     if (strict) throw new Error(`git ${args.join(' ')} failed: ${result.error.message}`)
     return null
