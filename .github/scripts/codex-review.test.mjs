@@ -46,6 +46,13 @@ import {
   findPriorReviewRun,
   findReusableRun,
   inheritReviewHistory,
+  parseOverrideCommand,
+  loadOverrideMaintainers,
+  evaluateOverrideComments,
+  validateGateOverrideDecision,
+  selectLatestGateDecisionArtifact,
+  commandVerifyNoAutomerge,
+  commandResolveGateDecision,
   firstModelErrorLine,
   injectPreloadIntoPrompt,
   inspectConfig,
@@ -5089,6 +5096,262 @@ exit 2
   } finally {
     fs.rmSync(temp, { recursive: true, force: true })
   }
+}
+
+// Maintainer /codex-override 误判豁免完整回归套件
+{
+  const sha40 = 'a'.repeat(40)
+  const other40 = 'b'.repeat(40)
+
+  // 1. parseOverrideCommand: 精确 40 位 SHA、CRLF 多行首行、去空白/零宽长度校验
+  assert.deepEqual(parseOverrideCommand(`/codex-override ${sha40} 经核实源码 L387 已拦截\r\n附注行`), {
+    sha: sha40,
+    reason: '经核实源码 L387 已拦截'
+  })
+  assert.equal(parseOverrideCommand(`/codex-override ${sha40.slice(0, 12)} 短前缀不允许通过`), null)
+  assert.equal(parseOverrideCommand(`/codex-override ${sha40}   \u200B  太短  `), null)
+  assert.equal(parseOverrideCommand(`普通说明\n/codex-override ${sha40} 不在首行应忽略`), null)
+
+  // 2. loadOverrideMaintainers: fail-closed 校验
+  const tmpTrusted = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-override-maintainers-'))
+  try {
+    fs.mkdirSync(path.join(tmpTrusted, 'codex'), { recursive: true })
+    assert.equal(loadOverrideMaintainers(tmpTrusted), null)
+    fs.writeFileSync(
+      path.join(tmpTrusted, 'codex', 'override-maintainers.json'),
+      JSON.stringify({ user_ids: [101, 202] })
+    )
+    assert.deepEqual([...loadOverrideMaintainers(tmpTrusted).ids], [101, 202])
+    fs.writeFileSync(path.join(tmpTrusted, 'codex', 'override-maintainers.json'), '{bad json')
+    assert.throws(() => loadOverrideMaintainers(tmpTrusted), /invalid override-maintainers\.json/)
+    fs.writeFileSync(path.join(tmpTrusted, 'codex', 'override-maintainers.json'), JSON.stringify({ user_ids: ['101'] }))
+    assert.throws(() => loadOverrideMaintainers(tmpTrusted), /positive safe integers/)
+  } finally {
+    fs.rmSync(tmpTrusted, { recursive: true, force: true })
+  }
+
+  // 3. evaluateOverrideComments: 个人仓 OWNER / Bot 拒绝 / 组织仓 MEMBER 拒绝 / 白名单放行 / 多条取最新
+  const livePull = {
+    number: 798,
+    head: { sha: sha40, repo: { id: 1, full_name: 'owner/mono' } },
+    base: { ref: 'main', repo: { id: 1, full_name: 'owner/mono', owner: { type: 'User', id: 42 } } },
+    auto_merge: null
+  }
+  const ownerComments = [
+    {
+      databaseId: 10,
+      url: 'https://github.com/owner/mono/pull/798#issuecomment-10',
+      body: `/codex-override ${sha40} 第一条已核实误判依据说明`,
+      createdAt: '2026-12-04T10:00:00Z',
+      updatedAt: '2026-12-04T10:00:00Z',
+      authorAssociation: 'OWNER',
+      author: { __typename: 'User', login: 'owner', databaseId: 42 }
+    },
+    {
+      databaseId: 11,
+      url: 'https://github.com/owner/mono/pull/798#issuecomment-11',
+      body: `/codex-override ${sha40} 机器人伪造指令应被拒绝`,
+      createdAt: '2026-12-04T10:05:00Z',
+      updatedAt: '2026-12-04T10:05:00Z',
+      authorAssociation: 'OWNER',
+      author: { __typename: 'Bot', login: 'evil-bot', databaseId: 42 }
+    },
+    {
+      databaseId: 12,
+      url: 'https://github.com/owner/mono/pull/798#issuecomment-12',
+      body: `/codex-override ${sha40} 第二条最新核实依据说明`,
+      createdAt: '2026-12-04T10:10:00Z',
+      updatedAt: '2026-12-04T10:10:00Z',
+      authorAssociation: 'OWNER',
+      author: { __typename: 'User', login: 'owner', databaseId: 42 }
+    }
+  ]
+  const matched = evaluateOverrideComments({
+    comments: ownerComments,
+    livePull,
+    repoOwner: { __typename: 'User', databaseId: 42 }
+  })
+  assert.equal(matched?.comment_id, 12)
+  assert.equal(matched?.actor, 'owner')
+
+  // 组织仓缺失白名单遇到候选指令必须 fail-closed 抛错
+  const orgComments = [
+    {
+      databaseId: 20,
+      url: 'https://github.com/org/mono/pull/798#issuecomment-20',
+      body: `/codex-override ${sha40} 组织成员尝试直接豁免`,
+      createdAt: '2026-12-04T10:00:00Z',
+      updatedAt: '2026-12-04T10:00:00Z',
+      authorAssociation: 'MEMBER',
+      author: { __typename: 'User', login: 'member1', databaseId: 99 }
+    }
+  ]
+  assert.throws(
+    () =>
+      evaluateOverrideComments({
+        comments: orgComments,
+        livePull,
+        repoOwner: { __typename: 'Organization', databaseId: 1000 },
+        maintainersConfig: null
+      }),
+    /organization repository requires override-maintainers\.json/
+  )
+  // 组织仓有白名单但不在白名单中的 MEMBER 仍被拒绝；在白名单中则放行
+  assert.equal(
+    evaluateOverrideComments({
+      comments: orgComments,
+      livePull,
+      repoOwner: { __typename: 'Organization', databaseId: 1000 },
+      maintainersConfig: { ids: new Set([88]) }
+    }),
+    null
+  )
+  assert.equal(
+    evaluateOverrideComments({
+      comments: orgComments,
+      livePull,
+      repoOwner: { __typename: 'Organization', databaseId: 1000 },
+      maintainersConfig: { ids: new Set([99]) }
+    })?.actor_id,
+    99
+  )
+
+  // 4. selectLatestGateDecisionArtifact: 多 attempt 选 <= runAttempt 最大值
+  assert.equal(
+    selectLatestGateDecisionArtifact({
+      artifacts: [
+        { id: 1, name: 'codex-review-findings', expired: false },
+        { id: 2, name: 'codex-gate-decision-attempt-1', expired: false },
+        { id: 3, name: 'codex-gate-decision-attempt-2', expired: false },
+        { id: 4, name: 'codex-gate-decision-attempt-4', expired: false }
+      ],
+      runAttempt: 3
+    })?.name,
+    'codex-gate-decision-attempt-2'
+  )
+
+  // 5. validateGateOverrideDecision & renderConclusion: URL 正则防注入 + blocked 模板
+  const validDecision = validateGateOverrideDecision({
+    decision: {
+      status: 'overridden',
+      head_sha: sha40,
+      trusted_base_sha: other40,
+      actor: 'owner',
+      actor_id: 42,
+      comment_url: 'https://github.com/owner/mono/pull/798#issuecomment-12',
+      reason: '源码 L387 已有拦截规则'
+    },
+    expectedHeadSha: sha40,
+    repository: 'owner/mono',
+    status: { status: 'reviewed', blocking: true, counts: { Block: 1, 'Should fix': 0, Nit: 0 } },
+    meta: { status: 'reviewed', head_sha: sha40 }
+  })
+  assert.equal(validDecision?.commentUrl, 'https://github.com/owner/mono/pull/798#issuecomment-12')
+  const evilUrlDecision = validateGateOverrideDecision({
+    decision: {
+      status: 'overridden',
+      head_sha: sha40,
+      actor: 'owner',
+      actor_id: 42,
+      comment_url: 'https://evil.example/phish)',
+      reason: '源码 L387 已有拦截规则'
+    },
+    expectedHeadSha: sha40,
+    repository: 'owner/mono',
+    status: { status: 'reviewed', blocking: true, counts: { Block: 1, 'Should fix': 0, Nit: 0 } },
+    meta: { status: 'reviewed', head_sha: sha40 }
+  })
+  assert.equal(evilUrlDecision?.commentUrl, '')
+
+  const blockedBody = renderConclusion({
+    conclusion: { status: 'reviewed', blocking: true, counts: { Block: 1, 'Should fix': 0, Nit: 0 } },
+    meta: { status: 'reviewed', head_sha: sha40, findings: [finding('Block')] },
+    pullNumber: 798,
+    runUrl: 'https://github.com/owner/mono/actions/runs/999'
+  })
+  assert.ok(
+    blockedBody.includes(`/codex-override ${sha40}`),
+    'blocked report must render full 40-char override template'
+  )
+  assert.ok(blockedBody.includes('https://github.com/owner/mono/actions/runs/999'))
+
+  const overriddenBody = renderConclusion({
+    conclusion: { status: 'reviewed', blocking: true, counts: { Block: 1, 'Should fix': 0, Nit: 0 } },
+    meta: { status: 'reviewed', head_sha: sha40, findings: [finding('Block')] },
+    pullNumber: 798,
+    gateOverride: validDecision
+  })
+  assert.ok(overriddenBody.includes('人工误判豁免'))
+  assert.ok(overriddenBody.includes('不触发自动合并，需人工合并'))
+
+  // 6. commandVerifyNoAutomerge & commandResolveGateDecision
+  const noopRuntime = env => {
+    let exitCode = 0
+    const outputs = {}
+    return {
+      env,
+      cwd: process.cwd(),
+      requireEnv: keys => Object.fromEntries(keys.map(k => [k, env[k]])),
+      log: () => {},
+      error: () => {},
+      appendSummary: () => {},
+      writeOutputs: obj => Object.assign(outputs, obj),
+      setExitCode: code => {
+        exitCode = code
+      },
+      getExitCode: () => exitCode,
+      getOutputs: () => outputs
+    }
+  }
+  const rtOk = noopRuntime({
+    GITHUB_REPOSITORY: 'owner/mono',
+    CODEX_REVIEW_PULL_NUMBER: '798',
+    CODEX_REVIEW_HEAD_SHA: sha40
+  })
+  commandVerifyNoAutomerge({ runtime: rtOk, adapter: { pull: () => livePull } })
+  assert.equal(rtOk.getExitCode(), 0)
+
+  const rtBlocked = noopRuntime({
+    GITHUB_REPOSITORY: 'owner/mono',
+    CODEX_REVIEW_PULL_NUMBER: '798',
+    CODEX_REVIEW_HEAD_SHA: sha40
+  })
+  commandVerifyNoAutomerge({
+    runtime: rtBlocked,
+    adapter: { pull: () => ({ ...livePull, auto_merge: { merge_method: 'SQUASH' } }) }
+  })
+  assert.equal(rtBlocked.getExitCode(), 1)
+
+  const rtResolveFail = noopRuntime({
+    GITHUB_REPOSITORY: 'owner/mono',
+    WORKFLOW_RUN_ID: '123',
+    WORKFLOW_RUN_ATTEMPT: '3'
+  })
+  commandResolveGateDecision({
+    runtime: rtResolveFail,
+    adapter: {
+      runJobs: () => [{ name: 'Codex review gate', conclusion: 'failure' }],
+      artifacts: () => [{ id: 1, name: 'codex-gate-decision-attempt-3', expired: false }]
+    }
+  })
+  assert.equal(rtResolveFail.getOutputs().decision_artifact_name, '')
+
+  const rtResolveOk = noopRuntime({
+    GITHUB_REPOSITORY: 'owner/mono',
+    WORKFLOW_RUN_ID: '123',
+    WORKFLOW_RUN_ATTEMPT: '3'
+  })
+  commandResolveGateDecision({
+    runtime: rtResolveOk,
+    adapter: {
+      runJobs: () => [{ name: 'Codex review gate', conclusion: 'success' }],
+      artifacts: () => [
+        { id: 1, name: 'codex-gate-decision-attempt-2', expired: false },
+        { id: 2, name: 'codex-gate-decision-attempt-4', expired: false }
+      ]
+    }
+  })
+  assert.equal(rtResolveOk.getOutputs().decision_artifact_name, 'codex-gate-decision-attempt-2')
 }
 
 console.log('.github/scripts/codex-review.test.mjs: all assertions passed')

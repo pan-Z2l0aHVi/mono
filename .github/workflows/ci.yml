@@ -481,6 +481,7 @@ jobs:
           CODEX_REVIEW_PRIOR_DIR: ${{ runner.temp }}/codex-review-prior
           CODEX_REVIEW_DIFF_PATH: ${{ runner.temp }}/pr.diff
           CODEX_REVIEW_OUTPUT_PATH: ${{ runner.temp }}/codex-final-message.json
+          CODEX_REVIEW_PRE_CHECK_PASSED: ${{ needs.check.result == 'success' }}
         run: node "$RUNNER_TEMP/trusted/scripts/codex-review.mjs" run
 
       - name: Record review conclusion
@@ -544,9 +545,11 @@ jobs:
           mise-install: 'node'
           skip-install: 'true'
 
-      - uses: ./.github/actions/stage-codex-inputs
+      - id: stage
+        uses: ./.github/actions/stage-codex-inputs
         with:
           base-sha: ${{ github.event.pull_request.base.sha }}
+          base-ref: ${{ github.event.pull_request.base.ref }}
 
       - name: Download review findings
         # review job 被跳过时没有 artifact，那是 not_applicable，不是门禁故障。
@@ -557,12 +560,33 @@ jobs:
           path: ${{ runner.temp }}/codex-review
 
       - name: Apply review gate
+        id: gate
         env:
           # 判定要读 live PR head，所以这一步必须有凭据：runner 不会替步骤注入 GITHUB_TOKEN，gh 只认 GH_TOKEN。
           GH_TOKEN: ${{ github.token }}
+          CODEX_REVIEW_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          CODEX_REVIEW_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          CODEX_REVIEW_TRUSTED_BASE_SHA: ${{ steps.stage.outputs.trusted_base_sha }}
+          CODEX_REVIEW_DECISION_DIR: ${{ runner.temp }}/codex-gate-decision
           # not_applicable 只对同仓 PR 成立，且只认两种合法 skip：版本分支（review 按设计不跑），
           # 以及 check 未成功（review 的 needs 不满足；合并已由红的 required check 拦住）。
           # 同仓条件是整条表达式的前提：fork 的 review 必然 skip，若不先排除 fork，只要 check 未成功
           # 就连 fork 也拿到绿 gate——skipped 的 required check 会被 GitHub 计为通过，那正是 fail-open。
           CODEX_REVIEW_NOT_APPLICABLE: ${{ needs.codex-review.result == 'skipped' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'changeset-release/main' || needs.check.result != 'success') }}
         run: node "$RUNNER_TEMP/trusted/scripts/codex-review.mjs" gate
+
+      - name: Upload gate override decision
+        if: steps.gate.outputs.gate_overridden == 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: codex-gate-decision-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/codex-gate-decision/decision.json
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Verify auto-merge disabled for override
+        if: steps.gate.outputs.gate_overridden == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CODEX_REVIEW_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node "$RUNNER_TEMP/trusted/scripts/codex-review.mjs" verify-no-automerge

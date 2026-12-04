@@ -17,7 +17,7 @@ import {
   sanitizeDirectError
 } from './lib/codex-direct-review.mjs'
 import { SPAWN_MAX_BUFFER, commandError, createGhClient, isHttp403, resolvePullNumber, run } from './lib/github.mjs'
-import { CODEX_CONFIG_ENV, RELEASE_BRANCH } from './lib/workflow-topology.mjs'
+import { CODEX_CONFIG_ENV, CODEX_GATE_JOB_NAME, RELEASE_BRANCH } from './lib/workflow-topology.mjs'
 
 const BASE_BRANCH = 'main'
 
@@ -840,7 +840,9 @@ export function renderConclusion({
   autoRetry = 'none',
   modelError = '',
   trajectory = [],
-  autoMergeEligibility = null
+  autoMergeEligibility = null,
+  gateOverride = null,
+  runUrl = ''
 }) {
   const retryState = normalizeAutoRetryState(autoRetry)
   const autoRetryExplained = retryState !== 'none'
@@ -871,7 +873,14 @@ export function renderConclusion({
     '- 合并判据：`Block`、`error` 与「未审查」让 `codex-gate` 变红；已过时与不适用不拦合并，但结论不覆盖当前 head。',
     // ruleset 的 required 状态是仓库设置，会随配置变化：评论只写判据本身，不硬编码远端状态。
     '- 合并前以当前 head 上 `Codex review gate` 的结论为准；本评论是审查轨迹与发现明细，auto-merge 路径上可能落后于最新 head。',
-    ...(autoMergeEligibility ? [formatAutoMergeEligibilityLine(autoMergeEligibility)] : [])
+    ...(autoMergeEligibility ? [formatAutoMergeEligibilityLine(autoMergeEligibility)] : []),
+    ...(gateOverride
+      ? [
+          `- 人工误判豁免：**已放行 \`Codex review gate\`**（维护者 \`@${gateOverride.actor}\` · head \`${gateOverride.headSha}\`${
+            gateOverride.trustedBaseSha ? ` · base \`${gateOverride.trustedBaseSha.slice(0, 10)}\`` : ''
+          }）${gateOverride.commentUrl ? `（[核实评论](${gateOverride.commentUrl})）` : ''}；理由：${codeSpan(gateOverride.reason)}（不触发自动合并，需人工合并）。`
+        ]
+      : [])
   ]
   if (meta?.review_start_sha && meta.review_start_sha !== meta.merge_base_sha)
     lines.push(`- 增量基线：${codeSpan(meta.review_start_sha)}；累计 ${meta.review_lineage?.length ?? 0} 轮历史记录`)
@@ -976,8 +985,182 @@ export function renderConclusion({
     lines.push(`- **${finding.severity}** ${codeSpan(location(finding))} — ${richText(finding.problem)}`)
     if (finding.suggestion) lines.push(`  - 建议：${richText(finding.suggestion)}`)
   }
+  if (
+    conclusion.status === 'reviewed' &&
+    conclusion.blocking &&
+    (conclusion.counts?.Block ?? 0) > 0 &&
+    !gateOverride &&
+    meta?.head_sha
+  ) {
+    lines.push(
+      '',
+      '如经人工核实上述 `Block` 确属误判，维护者可在 PR 下发表首行指令评论后对当前 CI run 点击 **Re-run failed jobs** 解封（不触发自动合并）：',
+      '',
+      '```text',
+      `/codex-override ${meta.head_sha} <误判核实依据，至少10字>`,
+      '```',
+      ...(runUrl ? ['', `- 当前 CI run：${runUrl}`] : [])
+    )
+  }
   lines.push('', `PR #${pullNumber} 只保留这一条结论 comment，由 \`codex-review-report.yml\` 持续更新。`)
   return lines.join('\n')
+}
+
+export const OVERRIDE_COMMAND_PATTERN = /^\/codex-override\s+([0-9a-f]{40})\s+(.+)$/iu
+export const OVERRIDE_DECISION_PREFIX = 'codex-gate-decision-attempt-'
+export const OVERRIDE_DECISION_FILE = 'decision.json'
+export const OVERRIDE_MAX_COMMENT_PAGES = 10
+export const OVERRIDE_MIN_REASON_LENGTH = 10
+export const OVERRIDE_MAINTAINERS_FILE = 'override-maintainers.json'
+
+function isPositiveSafeInt(value) {
+  return Number.isSafeInteger(value) && value > 0
+}
+
+/** 解析单条评论首行的 `/codex-override <40位head_sha> <理由>` 指令。 */
+export function parseOverrideCommand(body) {
+  if (typeof body !== 'string' || body === '') return null
+  const firstLine = body.replace(/\r\n/gu, '\n').split('\n')[0].trimEnd()
+  const match = firstLine.match(OVERRIDE_COMMAND_PATTERN)
+  if (!match) return null
+  const sha = match[1].toLowerCase()
+  const rawReason = match[2].trim()
+  const effectiveLength = rawReason.replace(/[\s\u200B-\u200D\uFEFF]/gu, '').length
+  if (effectiveLength < OVERRIDE_MIN_REASON_LENGTH) return null
+  return { sha, reason: rawReason }
+}
+
+/** 从 PR base 可信目录加载可选的维护者白名单（存在但解析/schema 失败时严格 fail-closed 抛错）。 */
+export function loadOverrideMaintainers(trustedRoot) {
+  if (!trustedRoot) return null
+  const filePath = path.join(trustedRoot, 'codex', OVERRIDE_MAINTAINERS_FILE)
+  if (!fs.existsSync(filePath)) return null
+  let parsed
+  try {
+    parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'))
+  } catch (error) {
+    throw new Error(`invalid ${OVERRIDE_MAINTAINERS_FILE}: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error(`invalid ${OVERRIDE_MAINTAINERS_FILE}: root must be an object`)
+  }
+  const ids = new Set()
+  if (Array.isArray(parsed.user_ids)) {
+    for (const id of parsed.user_ids) {
+      if (!isPositiveSafeInt(id)) {
+        throw new Error(`invalid ${OVERRIDE_MAINTAINERS_FILE}: user_ids must contain only positive safe integers`)
+      }
+      ids.add(id)
+    }
+  } else if (Array.isArray(parsed.maintainers)) {
+    for (const entry of parsed.maintainers) {
+      if (!entry || typeof entry !== 'object' || !isPositiveSafeInt(entry.id)) {
+        throw new Error(`invalid ${OVERRIDE_MAINTAINERS_FILE}: each maintainer must have a positive safe integer id`)
+      }
+      ids.add(entry.id)
+    }
+  } else {
+    throw new Error(`invalid ${OVERRIDE_MAINTAINERS_FILE}: missing user_ids or maintainers array`)
+  }
+  return { ids }
+}
+
+/**
+ * 纯只读权限与指令校验：
+ * - 仅采信 author.__typename === 'User' 且 databaseId 为正安全整数的评论；
+ * - 个人仓允许 OWNER 且 databaseId === repoOwner.databaseId；
+ * - 组织仓或额外维护者仅采信 PR base 白名单（组织仓缺失白名单即 fail-closed 抛错）；
+ * - 40 位 SHA 精确匹配 livePull.head.sha，多条有效取 createdAt 最新。
+ */
+export function evaluateOverrideComments({ comments = [], livePull, repoOwner, maintainersConfig = null }) {
+  const liveHeadSha = typeof livePull?.head?.sha === 'string' ? livePull.head.sha.toLowerCase() : ''
+  if (!/^[0-9a-f]{40}$/u.test(liveHeadSha)) return null
+  const ownerType = repoOwner?.__typename ?? livePull?.base?.repo?.owner?.type ?? ''
+  const ownerId = repoOwner?.databaseId ?? livePull?.base?.repo?.owner?.id
+  if (ownerType === 'Organization' && !maintainersConfig) {
+    const hasCandidate = comments.some(comment => {
+      const cmd = parseOverrideCommand(comment?.body)
+      return cmd !== null && cmd.sha === liveHeadSha
+    })
+    if (hasCandidate) {
+      throw new Error(`organization repository requires ${OVERRIDE_MAINTAINERS_FILE} in PR base for /codex-override`)
+    }
+    return null
+  }
+  const valid = []
+  for (const comment of comments) {
+    const cmd = parseOverrideCommand(comment?.body)
+    if (!cmd || cmd.sha !== liveHeadSha) continue
+    const authorType = comment?.author?.__typename ?? comment?.user?.type ?? ''
+    if (authorType !== 'User') continue
+    const authorId = comment?.author?.databaseId ?? comment?.user?.id
+    const authorLogin = comment?.author?.login ?? comment?.user?.login ?? ''
+    if (!isPositiveSafeInt(authorId) || !authorLogin) continue
+    const assoc = String(comment?.authorAssociation ?? comment?.author_association ?? '').toUpperCase()
+    const isPersonalOwner =
+      ownerType === 'User' && isPositiveSafeInt(ownerId) && assoc === 'OWNER' && authorId === ownerId
+    const isWhitelisted = Boolean(maintainersConfig?.ids?.has(authorId))
+    if (!isPersonalOwner && !isWhitelisted) continue
+    const commentId = comment?.databaseId ?? comment?.id
+    if (!isPositiveSafeInt(commentId)) continue
+    valid.push({
+      actor: authorLogin,
+      actor_id: authorId,
+      comment_id: commentId,
+      comment_url: String(comment?.url ?? comment?.html_url ?? ''),
+      comment_updated_at: String(comment?.updatedAt ?? comment?.updated_at ?? ''),
+      created_at: String(comment?.createdAt ?? comment?.created_at ?? ''),
+      reason: cmd.reason,
+      head_sha: liveHeadSha
+    })
+  }
+  if (valid.length === 0) return null
+  valid.sort((left, right) => {
+    const tDiff = Date.parse(left.created_at || 0) - Date.parse(right.created_at || 0)
+    if (Number.isFinite(tDiff) && tDiff !== 0) return tDiff
+    return left.comment_id - right.comment_id
+  })
+  return valid.at(-1)
+}
+
+/** 写回侧强校验 codex-gate 决策 artifact，防止伪造或错配评论。 */
+export function validateGateOverrideDecision({ decision, expectedHeadSha, repository, status, meta }) {
+  if (!decision || typeof decision !== 'object') return null
+  if (decision.status !== 'overridden') return null
+  if (!expectedHeadSha || decision.head_sha !== expectedHeadSha || meta?.head_sha !== expectedHeadSha) return null
+  if (meta?.status !== 'reviewed' || !status || (status.counts?.Block ?? 0) <= 0) return null
+  if (!isPositiveSafeInt(decision.actor_id) || typeof decision.actor !== 'string' || !decision.actor.trim()) return null
+  if (typeof decision.reason !== 'string' || decision.reason.trim() === '') return null
+  const escapedRepo = String(repository ?? '').replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
+  const urlPattern = new RegExp(`^https://github\\.com/${escapedRepo}/pull/\\d+#issuecomment-\\d+$`, 'u')
+  const safeUrl =
+    typeof decision.comment_url === 'string' && urlPattern.test(decision.comment_url) ? decision.comment_url : ''
+  return {
+    actor: plainText(decision.actor),
+    actorId: decision.actor_id,
+    headSha: decision.head_sha,
+    trustedBaseSha: typeof decision.trusted_base_sha === 'string' ? plainText(decision.trusted_base_sha) : '',
+    commentUrl: safeUrl,
+    reason: plainText(decision.reason),
+    decidedAt: typeof decision.decided_at === 'string' ? decision.decided_at : ''
+  }
+}
+
+/** 从当前 workflow_run 的 artifacts 中选取 attempt <= runAttempt 且编号最大的决策 artifact。 */
+export function selectLatestGateDecisionArtifact({ artifacts = [], runAttempt }) {
+  const maxAttempt = Number.parseInt(String(runAttempt ?? ''), 10)
+  let best = null
+  for (const item of artifacts) {
+    if (!item || item.expired) continue
+    const name = String(item.name ?? '')
+    if (!name.startsWith(OVERRIDE_DECISION_PREFIX)) continue
+    const suffix = name.slice(OVERRIDE_DECISION_PREFIX.length)
+    if (!/^\d+$/u.test(suffix)) continue
+    const attempt = Number.parseInt(suffix, 10)
+    if (Number.isInteger(maxAttempt) && maxAttempt > 0 && attempt > maxAttempt) continue
+    if (!best || attempt > best.attempt) best = { name, attempt, id: item.id }
+  }
+  return best
 }
 
 export function createGhReviewAdapter({ repository, spawn = spawnSync, cwd = process.cwd(), env = process.env }) {
@@ -1001,7 +1184,62 @@ export function createGhReviewAdapter({ repository, spawn = spawnSync, cwd = pro
     // jobs 只返回最新 attempt 的那一套；结论评论要的模型 job 错误就在这一套里。
     runJobs: runId => client.listRunJobs(runId),
     // job 日志含 ANSI 转义序列，不加 --allow-escape-sequences 会被 gh 拒绝。
-    jobLog: jobId => client.getJobLog(jobId)
+    jobLog: jobId => client.getJobLog(jobId),
+    // 使用只读 GraphQL 逆序分页拉取 PR 评论（最多 10 页覆盖最近 1,000 条），避免长 PR 刷评 DoS。
+    listPrCommentsReverse: (number, { maxPages = OVERRIDE_MAX_COMMENT_PAGES } = {}) => {
+      const [owner, name] = String(repository).split('/')
+      const query = `query($owner: String!, $name: String!, $number: Int!, $before: String) {
+        repository(owner: $owner, name: $name) {
+          owner { __typename ... on User { databaseId } ... on Organization { databaseId } }
+          pullRequest(number: $number) {
+            comments(last: 100, before: $before) {
+              pageInfo { hasPreviousPage startCursor }
+              nodes {
+                databaseId
+                url
+                body
+                createdAt
+                updatedAt
+                authorAssociation
+                author { __typename login ... on User { databaseId } }
+              }
+            }
+          }
+        }
+      }`
+      const all = []
+      let before = null
+      let repoOwner = null
+      for (let page = 0; page < maxPages; page += 1) {
+        const args = [
+          'api',
+          'graphql',
+          '-f',
+          `query=${query}`,
+          '-f',
+          `owner=${owner}`,
+          '-f',
+          `name=${name}`,
+          '-F',
+          `number=${number}`
+        ]
+        if (before) args.push('-f', `before=${before}`)
+        const raw = client.execRaw(args)
+        const payload = JSON.parse(raw)
+        if (Array.isArray(payload?.errors) && payload.errors.length > 0) {
+          throw new Error(`GraphQL comments query failed: ${payload.errors.map(e => e.message).join('; ')}`)
+        }
+        const repo = payload?.data?.repository
+        if (!repoOwner && repo?.owner) repoOwner = repo.owner
+        const conn = repo?.pullRequest?.comments
+        if (Array.isArray(conn?.nodes)) all.push(...conn.nodes)
+        if (!conn?.pageInfo?.hasPreviousPage) return { comments: all, repoOwner }
+        before = conn.pageInfo.startCursor
+      }
+      throw new Error(
+        `PR #${number} comment history exceeds ${maxPages * 100} comments; fail-closed for /codex-override`
+      )
+    }
   }
 }
 
@@ -2931,9 +3169,95 @@ export function commandGate({ runtime, env, adapter } = {}) {
   })
   const { conclusion, liveHeadSha, pull: livePull } = evaluated
   let { status } = evaluated
+  let overrideDecision = null
+  const eventHeadSha = String(rt.env.CODEX_REVIEW_HEAD_SHA ?? '').trim()
+  const eventBaseRef = String(rt.env.CODEX_REVIEW_BASE_REF ?? '').trim()
+  const trustedBaseSha = String(rt.env.CODEX_REVIEW_TRUSTED_BASE_SHA ?? '').trim()
+  const runId = String(rt.env.GITHUB_RUN_ID ?? '').trim()
+  const serverUrl = String(rt.env.GITHUB_SERVER_URL ?? 'https://github.com').replace(/\/$/u, '')
+  const runUrl = runId ? `${serverUrl}/${required.GITHUB_REPOSITORY}/actions/runs/${runId}` : ''
+
+  // Maintainer 误判豁免判定（严格 5 步顺序：同仓非 fork -> head_sha & base.ref 双重一致 -> reviewed + Block > 0 -> 纯只读权限与指令校验 -> 末步复核 auto_merge）
+  if (
+    status.status === 'reviewed' &&
+    status.blocking &&
+    status.counts.Block > 0 &&
+    conclusion?.meta?.status === 'reviewed' &&
+    (conclusion?.findings?.counts?.Block ?? status.counts.Block) > 0 &&
+    livePull &&
+    typeof gh.listPrCommentsReverse === 'function'
+  ) {
+    const sameRepo = livePull.head?.repo != null && livePull.head.repo.id === livePull.base?.repo?.id
+    const headConsistent =
+      Boolean(liveHeadSha) &&
+      conclusion.meta.head_sha === liveHeadSha &&
+      (!eventHeadSha || eventHeadSha === liveHeadSha)
+    const baseRefConsistent = !eventBaseRef || livePull.base?.ref === eventBaseRef
+    if (sameRepo && headConsistent && baseRefConsistent) {
+      const trustedRoot =
+        rt.env.CODEX_REVIEW_TRUSTED_ROOT || (rt.env.RUNNER_TEMP ? path.join(rt.env.RUNNER_TEMP, 'trusted') : '')
+      const maintainersConfig = loadOverrideMaintainers(trustedRoot)
+      const { comments, repoOwner } = gh.listPrCommentsReverse(livePull.number, {
+        maxPages: OVERRIDE_MAX_COMMENT_PAGES
+      })
+      const matched = evaluateOverrideComments({ comments, livePull, repoOwner, maintainersConfig })
+      if (matched) {
+        if (livePull.auto_merge != null) {
+          status = {
+            ...status,
+            blocking: true,
+            code: 'override_auto_merge_blocked',
+            reason: '命中 /codex-override 豁免但 PR 已开启 auto-merge；请先关闭 auto-merge 再重跑 Codex review gate'
+          }
+        } else {
+          overrideDecision = {
+            status: 'overridden',
+            head_sha: liveHeadSha,
+            trusted_base_sha: trustedBaseSha,
+            actor: matched.actor,
+            actor_id: matched.actor_id,
+            comment_id: matched.comment_id,
+            comment_url: matched.comment_url,
+            comment_updated_at: matched.comment_updated_at,
+            reason: matched.reason,
+            decided_at: new Date().toISOString()
+          }
+          const decisionDir =
+            rt.env.CODEX_REVIEW_DECISION_DIR ||
+            (rt.env.RUNNER_TEMP ? path.join(rt.env.RUNNER_TEMP, 'codex-gate-decision') : '')
+          if (decisionDir) {
+            fs.mkdirSync(decisionDir, { recursive: true })
+            fs.writeFileSync(
+              path.join(decisionDir, OVERRIDE_DECISION_FILE),
+              `${JSON.stringify(overrideDecision, null, 2)}\n`
+            )
+          }
+          rt.writeOutputs({ gate_overridden: 'true', decision_dir: decisionDir })
+          status = {
+            ...status,
+            blocking: false,
+            code: 'overridden',
+            reason: `maintainer @${matched.actor} overrode Block at ${liveHeadSha}: ${matched.reason}`
+          }
+        }
+      }
+    } else if (sameRepo && headConsistent && !baseRefConsistent) {
+      status = {
+        ...status,
+        status: 'stale',
+        blocking: true,
+        code: 'base_ref_changed',
+        reason: `PR base branch changed (${eventBaseRef} -> ${livePull.base?.ref ?? 'unknown'}); /codex-override rejected`
+      }
+    }
+  }
+  if (!overrideDecision) {
+    rt.writeOutputs({ gate_overridden: 'false', decision_dir: '' })
+  }
+
   // 双层 fail-closed 前置阻断：PR 已开启 auto-merge 时，若新提交引入 Should fix / Nit / uncovered，
   // 必须由 required check 立即判红拦截，防止 GitHub 服务端在 workflow_run 异步撤销前抢跑合并。
-  if (status.status === 'reviewed' && !status.blocking && livePull?.auto_merge != null) {
+  if (status.status === 'reviewed' && !status.blocking && !overrideDecision && livePull?.auto_merge != null) {
     const strict = evaluateAutoMergeEligibility({
       conclusion: status,
       meta: conclusion?.meta ?? null,
@@ -2958,7 +3282,25 @@ export function commandGate({ runtime, env, adapter } = {}) {
     `- Reviewed head: \`${conclusion?.meta?.head_sha ?? 'none'}\``,
     `- Live head: \`${liveHeadSha || 'none'}\``,
     `- Block ${status.counts.Block} · Should fix ${status.counts['Should fix']} · Nit ${status.counts.Nit}`,
-    ...(status.reason ? [`- Reason: ${richText(status.reason)}`] : [])
+    ...(trustedBaseSha ? [`- Trusted base: \`${trustedBaseSha}\``] : []),
+    ...(overrideDecision
+      ? [
+          `- Override: **@${plainText(overrideDecision.actor)}** (\`${overrideDecision.head_sha}\`)`,
+          `- Override reason: ${codeSpan(overrideDecision.reason)}`
+        ]
+      : []),
+    ...(status.reason ? [`- Reason: ${richText(status.reason)}`] : []),
+    ...(status.blocking && status.status === 'reviewed' && status.counts.Block > 0 && liveHeadSha
+      ? [
+          '',
+          '如经核实确属误判，维护者可发表首行指令评论后对本 run 点击 **Re-run failed jobs**：',
+          '',
+          '```text',
+          `/codex-override ${liveHeadSha} <误判核实依据，至少10字>`,
+          '```',
+          ...(runUrl ? [`- Run URL: ${runUrl}`] : [])
+        ]
+      : [])
   ])
   rt.log(`codex gate: ${status.status} (Block ${status.counts.Block})${status.reason ? `: ${status.reason}` : ''}`)
   if (status.blocking) {
@@ -2981,6 +3323,56 @@ export function commandGate({ runtime, env, adapter } = {}) {
     rt.setExitCode(1)
   }
   return status
+}
+
+/** 在上传豁免决策 artifact 之后、job 退出前最后一步实时复核 livePr.auto_merge，压窄抢跑窗口。 */
+export function commandVerifyNoAutomerge({ runtime, env, adapter } = {}) {
+  const rt = resolveRuntime(runtime, env)
+  const required = rt.requireEnv(['GITHUB_REPOSITORY'])
+  const number = pullNumber({ env: rt.env })
+  if (!number) throw new Error('pull number is missing for verify-no-automerge')
+  const gh = adapter ?? createGhReviewAdapter({ repository: required.GITHUB_REPOSITORY, cwd: rt.cwd, env: rt.env })
+  const livePull = gh.pull(number)
+  const expectedHeadSha = String(rt.env.CODEX_REVIEW_HEAD_SHA ?? '').trim()
+  if (expectedHeadSha && livePull?.head?.sha !== expectedHeadSha) {
+    rt.error(
+      `PR #${number} head advanced during override gate (${expectedHeadSha} -> ${livePull?.head?.sha ?? 'unknown'})`
+    )
+    rt.setExitCode(1)
+    return { ok: false, reason: 'head_advanced' }
+  }
+  if (livePull?.auto_merge != null) {
+    rt.error(
+      `PR #${number} enabled auto-merge before override exit; blocking merge to preserve no-auto-merge invariant`
+    )
+    rt.setExitCode(1)
+    return { ok: false, reason: 'auto_merge_enabled' }
+  }
+  rt.log(`verify-no-automerge: PR #${number} auto_merge is disabled at ${livePull?.head?.sha ?? 'unknown'}`)
+  return { ok: true }
+}
+
+/** 写回侧前置核查：仅当当前 CI run 中 Codex review gate 结论为 success 时，定位最新有效决策 artifact 名称。 */
+export function commandResolveGateDecision({ runtime, env, adapter } = {}) {
+  const rt = resolveRuntime(runtime, env)
+  const required = rt.requireEnv(['GITHUB_REPOSITORY', 'WORKFLOW_RUN_ID'])
+  const gh = adapter ?? createGhReviewAdapter({ repository: required.GITHUB_REPOSITORY, cwd: rt.cwd, env: rt.env })
+  const jobs = gh.runJobs(required.WORKFLOW_RUN_ID) ?? []
+  const gateJob = jobs.find(job => job?.name === CODEX_GATE_JOB_NAME)
+  if (!gateJob || gateJob.conclusion !== 'success') {
+    rt.writeOutputs({ decision_artifact_name: '' })
+    rt.log(`resolve-gate-decision: ${CODEX_GATE_JOB_NAME} conclusion is ${gateJob?.conclusion ?? 'missing'}; skipping`)
+    return null
+  }
+  const artifacts = gh.artifacts(required.WORKFLOW_RUN_ID) ?? []
+  const picked = selectLatestGateDecisionArtifact({ artifacts, runAttempt: rt.env.WORKFLOW_RUN_ATTEMPT })
+  rt.writeOutputs({ decision_artifact_name: picked?.name ?? '' })
+  rt.log(
+    picked
+      ? `resolve-gate-decision: selected ${picked.name} (attempt ${picked.attempt})`
+      : 'resolve-gate-decision: no override decision artifact found'
+  )
+  return picked
 }
 
 // workflow_run 的 token 权限有三处会被降级：job permissions、仓库 Workflow permissions、组织策略。
@@ -3152,12 +3544,33 @@ export function commandReport({ runtime, env, adapter } = {}) {
           repository: required.GITHUB_REPOSITORY
         })
       : null
+  let gateOverride = null
+  const decisionDir = rt.env.CODEX_REVIEW_DECISION_DIR || ''
+  if (decisionDir && fs.existsSync(path.join(decisionDir, OVERRIDE_DECISION_FILE))) {
+    try {
+      const rawDecision = JSON.parse(fs.readFileSync(path.join(decisionDir, OVERRIDE_DECISION_FILE), 'utf8'))
+      gateOverride = validateGateOverrideDecision({
+        decision: rawDecision,
+        expectedHeadSha: target.headSha,
+        repository: required.GITHUB_REPOSITORY,
+        status,
+        meta
+      })
+    } catch {
+      gateOverride = null
+    }
+  }
+  const runId = String(rt.env.WORKFLOW_RUN_ID ?? '').trim()
+  const serverUrl = String(rt.env.GITHUB_SERVER_URL ?? 'https://github.com').replace(/\/$/u, '')
+  const runUrl = runId ? `${serverUrl}/${required.GITHUB_REPOSITORY}/actions/runs/${runId}` : ''
   const body = renderConclusion({
     conclusion: status,
     meta,
     pullNumber: number,
     autoRetry,
     autoMergeEligibility,
+    gateOverride,
+    runUrl,
     ...extras
   })
   if (existing?.body === body) {
@@ -3186,6 +3599,8 @@ const commands = {
   reuse: commandReuse,
   validate: commandValidate,
   gate: commandGate,
+  'verify-no-automerge': commandVerifyNoAutomerge,
+  'resolve-gate-decision': commandResolveGateDecision,
   'auto-retry': commandAutoRetry,
   report: commandReport
 }
