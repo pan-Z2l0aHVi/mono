@@ -668,8 +668,8 @@ const meta = [
       children: [
       { label: 'td', content: "<code>--wui-color-surface-secondary</code>" },
       { label: 'td', content: "Secondary variant control surface" },
-      { label: 'td', content: "<code>#eeeef4</code>" },
-      { label: 'td', content: "<code>#3a3a3c</code>" }
+      { label: 'td', content: "<code>#e4e4ec</code>" },
+      { label: 'td', content: "<code>#343438</code>" }
       ]
     },
     {
