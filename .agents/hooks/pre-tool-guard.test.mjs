@@ -180,6 +180,9 @@ const policy = loadPolicy()
   assert.equal(evaluateShellCommand('git push -f origin feat', '/fake/wt-feat', mockDeps).blocked, true)
   assert.equal(evaluateShellCommand('git push -fu origin feat', '/fake/wt-feat', mockDeps).blocked, true)
   assert.equal(evaluateShellCommand('git push -nf origin feat', '/fake/wt-feat', mockDeps).blocked, true)
+  assert.equal(evaluateShellCommand('git push origin +feat', '/fake/wt-feat', mockDeps).blocked, true)
+  assert.equal(evaluateShellCommand('git push origin +main:main', '/fake/wt-feat', mockDeps).blocked, true)
+  assert.equal(evaluateShellCommand('git push --mirror origin', '/fake/wt-feat', mockDeps).blocked, true)
   assert.equal(
     evaluateShellCommand('git push --force-with-lease origin feat', '/fake/wt-feat', mockDeps).blocked,
     false

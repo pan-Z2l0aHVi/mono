@@ -205,7 +205,31 @@ function main() {
   const cliArgs = process.argv.slice(2).filter(arg => arg !== '--')
   const remoteName = cliArgs[0] || 'origin'
 
+  if (process.stdin.isTTY) {
+    process.stderr.write(
+      'pre-push: this script must be invoked by git pre-push with ref lines on stdin (do not run interactively without piped refs).\n'
+    )
+    process.exit(1)
+  }
+
   const stdinText = fs.readFileSync(0, 'utf8')
+  const nonEmptyLines = stdinText
+    .split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(Boolean)
+  if (nonEmptyLines.length === 0) {
+    process.stderr.write(
+      'pre-push: empty stdin; expected git pre-push ref lines (fail-closed to prevent silent skip).\n'
+    )
+    process.exit(1)
+  }
+
+  const hasValidProtocolLine = nonEmptyLines.some(line => line.split(/\s+/).length >= 4)
+  if (!hasValidProtocolLine) {
+    process.stderr.write('pre-push: invalid stdin format; expected `<localRef> <localSha> <remoteRef> <remoteSha>`.\n')
+    process.exit(1)
+  }
+
   const refs = parsePrePushLines(stdinText)
   if (refs.length === 0) return
 

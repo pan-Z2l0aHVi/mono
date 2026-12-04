@@ -313,12 +313,14 @@ export function evaluateShellCommand(commandText, cwd, deps = {}) {
       }
 
       if (subcommand === 'push') {
-        const hasForce = subArgs.some(a => a === '--force' || /^-[A-Za-z]*f[A-Za-z]*$/.test(a))
+        const hasForce = subArgs.some(
+          a => a === '--force' || a === '--mirror' || /^-[A-Za-z]*f[A-Za-z]*$/.test(a) || a.startsWith('+')
+        )
         if (hasForce) {
           return {
             blocked: true,
             reason:
-              '禁止使用无保护的 git push --force / -f（即使同时传 --force-with-lease 也会被覆盖）；如需推送变基分支请在取得用户授权后仅使用 --force-with-lease。'
+              '禁止使用无保护的 git push --force / -f / +refspec / --mirror（即使同时传 --force-with-lease 也会被覆盖）；如需推送变基分支请在取得用户授权后仅使用 --force-with-lease。'
           }
         }
 

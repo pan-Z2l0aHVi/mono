@@ -1,8 +1,12 @@
 #!/usr/bin/env node
 import { inspectCoreArtifacts, inspectGitHookDispatchers, inspectGitWorktree, isMainModule } from './env-probe.mjs'
 
-export function buildReadinessWarnings(cwd) {
-  const worktree = inspectGitWorktree(cwd)
+export function buildReadinessWarnings(cwd, deps = {}) {
+  const inspectWorktree = deps.inspectGitWorktree ?? inspectGitWorktree
+  const inspectDispatchers = deps.inspectGitHookDispatchers ?? inspectGitHookDispatchers
+  const inspectArtifacts = deps.inspectCoreArtifacts ?? inspectCoreArtifacts
+
+  const worktree = inspectWorktree(cwd)
   if (!worktree) return []
 
   const warnings = []
@@ -12,14 +16,14 @@ export function buildReadinessWarnings(cwd) {
     )
   }
 
-  const hooksStatus = inspectGitHookDispatchers(worktree.toplevel)
+  const hooksStatus = inspectDispatchers(worktree.toplevel)
   if (!hooksStatus.ok) {
     warnings.push(
       `Git hook dispatcher 缺失或不可执行（${hooksStatus.missing.join(', ')}）：请先运行 node scripts/maintenance/install-git-hooks.mjs。`
     )
   }
 
-  const artifacts = inspectCoreArtifacts(worktree.toplevel)
+  const artifacts = inspectArtifacts(worktree.toplevel)
   if (!artifacts.ok) {
     const hasNodeModules = !artifacts.missing.includes('node_modules')
     const fixCmd = hasNodeModules
