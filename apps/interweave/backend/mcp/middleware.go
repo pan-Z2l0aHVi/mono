@@ -144,7 +144,7 @@ func buildHTTPHandler(inner http.Handler, cfg middlewareConfig) http.Handler {
 			return
 		}
 		r.Body = io.NopCloser(bytes.NewReader(bodyBytes))
-		rpcID := extractJSONRPCID(bodyBytes)
+		rpcID := extractRequestID(bodyBytes)
 
 		// 7. 交由 SDK 处理：非 400 响应（含 200 / SSE 流）零缓冲直接透传并支持 Flush；
 		//    仅截获 SDK 对未知/非法 JSON-RPC 方法返回的 HTTP 400 纯文本并映射为 -32601 / -32600。
@@ -242,7 +242,7 @@ func copyHeaders(dst, src http.Header) {
 	}
 }
 
-func extractJSONRPCID(body []byte) json.RawMessage {
+func extractRequestID(body []byte) json.RawMessage {
 	trimmed := bytes.TrimSpace(body)
 	if len(trimmed) == 0 || trimmed[0] != '{' {
 		return nil
