@@ -26,7 +26,7 @@ HTTP listens on `:8080`. Set `GRPC_ADDR=:9090` to enable the gRPC server and sta
 
 HTTP endpoints: `/health/live`, `/health/ready`, `/hello`, and an in-memory `/items` CRUD example (`GET/POST /items`, `GET/PUT/DELETE /items/:id`). Responses include an `X-Request-ID`; callers may supply one. The current readiness endpoint is process-local and does not check external dependencies. The CRUD example is intentionally ephemeral and must be replaced by a service-owned repository before production use.
 
-The gRPC listener exposes standard health checking and the example item service. HTTP and gRPC handlers share the same application service. The item service's contract is [item.proto](proto/user/v1/item.proto); regenerate bindings after editing it:
+The gRPC listener exposes standard health checking and the example item service. HTTP and gRPC handlers share the same application service. The item service's contract is [item.proto](./proto/user/v1/item.proto); regenerate bindings after editing it:
 
 ```bash
 pnpm exec turbo run generate:proto --filter=@greypan/user-server
