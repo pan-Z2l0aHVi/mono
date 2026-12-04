@@ -73,6 +73,7 @@ import {
   wrapCodeFence
 } from './codex-review.mjs'
 import { createMemoryActionsRuntime } from './lib/actions-runtime.mjs'
+import { evaluateAutoMergeEligibility } from './lib/auto-merge-eligibility.mjs'
 import { SPAWN_MAX_BUFFER, commandError, run } from './lib/github.mjs'
 import { RELEASE_BRANCH } from './lib/workflow-topology.mjs'
 
@@ -4927,6 +4928,153 @@ exit 2
       }
     })
     assert.ok(staleMergedReportRt.summaries.some(text => text.includes('未写回')))
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true })
+  }
+}
+
+// 严格 auto-merge 门禁、评论区只读自动合并资格摘要、以及复用产物字段契约测试
+{
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-strict-auto-merge-'))
+  try {
+    const headSha = 'e'.repeat(40)
+    const dir = path.join(temp, 'conclusion')
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(
+      path.join(dir, 'review-meta.json'),
+      JSON.stringify({
+        status: 'reviewed',
+        head_sha: headSha,
+        base_sha: 'a'.repeat(40),
+        model: 'gpt-5-codex',
+        effort: 'high',
+        reused_from: '8801',
+        reuse_reason: 'same_head',
+        generated_at: '2026-12-04T00:00:00Z'
+      })
+    )
+    fs.writeFileSync(
+      path.join(dir, 'review-findings.json'),
+      JSON.stringify({
+        coverage: { inspected: ['packages/js-kit/src/index.ts'], uncovered: [] },
+        prior_resolutions: [],
+        findings: [
+          {
+            severity: 'Nit',
+            file: 'packages/js-kit/src/index.ts',
+            line: 10,
+            problem: 'minor naming nit',
+            suggestion: 'rename helper'
+          }
+        ],
+        summary: 'One nit found.'
+      })
+    )
+
+    const makeLivePr = (overrides = {}) => ({
+      number: 88,
+      state: 'open',
+      draft: false,
+      labels: [],
+      auto_merge: { enabled_by: { login: 'app[bot]' }, merge_method: 'squash' },
+      base: { ref: 'main', repo: { full_name: 'owner/mono' } },
+      head: { ref: 'feat/strict-gate', sha: headSha, repo: { full_name: 'owner/mono' } },
+      ...overrides
+    })
+
+    // 1. 已开 auto-merge 且存在 Nit 时，codex-gate 必须升级为严格门禁判红阻断抢跑合并
+    const strictGateRt = createMemoryActionsRuntime({
+      env: {
+        GITHUB_REPOSITORY: 'owner/mono',
+        RUNNER_TEMP: temp,
+        CODEX_REVIEW_PULL_NUMBER: '88',
+        CODEX_REVIEW_CONCLUSION_DIR: dir
+      }
+    })
+    const strictStatus = commandGate({
+      runtime: strictGateRt,
+      adapter: { pull: () => makeLivePr() }
+    })
+    assert.equal(strictStatus.blocking, true)
+    assert.equal(strictStatus.code, 'auto_merge_strict_gate')
+    assert.equal(strictGateRt.getExitCode(), 1)
+
+    // 2. 未开 auto-merge 时，仅有 Nit 且 0 Block 不阻塞普通人工合并
+    const normalGateRt = createMemoryActionsRuntime({
+      env: {
+        GITHUB_REPOSITORY: 'owner/mono',
+        RUNNER_TEMP: temp,
+        CODEX_REVIEW_PULL_NUMBER: '88',
+        CODEX_REVIEW_CONCLUSION_DIR: dir
+      }
+    })
+    const normalStatus = commandGate({
+      runtime: normalGateRt,
+      adapter: { pull: () => makeLivePr({ auto_merge: null }) }
+    })
+    assert.equal(normalStatus.blocking, false)
+    assert.equal(normalGateRt.getExitCode(), undefined)
+
+    // 3. 评论写回包含只读的自动合并资格摘要（Nit=1 -> 未自动开启）
+    const createdComments = []
+    const reportRt = createMemoryActionsRuntime({
+      env: {
+        GITHUB_REPOSITORY: 'owner/mono',
+        RUNNER_TEMP: temp,
+        CODEX_REVIEW_PULL_NUMBER: '88',
+        CODEX_REVIEW_RUN_CONCLUSION: 'success',
+        CODEX_REVIEW_CONCLUSION_DIR: dir
+      }
+    })
+    commandReport({
+      runtime: reportRt,
+      adapter: {
+        pull: () => makeLivePr({ auto_merge: null }),
+        listComments: () => [],
+        createComment: (_num, body) => {
+          createdComments.push(body)
+          return { id: 9101 }
+        },
+        updateComment: () => assert.fail('should create comment')
+      }
+    })
+    assert.equal(createdComments.length, 1)
+    assert.match(createdComments[0], /自动合并资格（由队列 workflow 异步执行）：\*\*未自动开启\*\*.*Nit=1/)
+
+    // 4. 0 Block / 0 Should fix / 0 Nit / 0 uncovered 的 same_head 复用产物完整满足资格契约且通过严格门禁
+    fs.writeFileSync(
+      path.join(dir, 'review-findings.json'),
+      JSON.stringify({
+        coverage: { inspected: ['packages/js-kit/src/index.ts'], uncovered: [] },
+        prior_resolutions: [],
+        findings: [],
+        summary: 'Clean.'
+      })
+    )
+    const cleanLoaded = readConclusion(dir)
+    const cleanEligibility = evaluateAutoMergeEligibility({
+      conclusion: { status: cleanLoaded.meta.status, counts: cleanLoaded.findings.counts },
+      meta: cleanLoaded.meta,
+      pr: makeLivePr(),
+      expectedHeadSha: headSha,
+      workflowConclusion: 'success',
+      repository: 'owner/mono'
+    })
+    assert.equal(cleanEligibility.eligible, true)
+    const cleanGateRt = createMemoryActionsRuntime({
+      env: {
+        GITHUB_REPOSITORY: 'owner/mono',
+        RUNNER_TEMP: temp,
+        CODEX_REVIEW_PULL_NUMBER: '88',
+        CODEX_REVIEW_CONCLUSION_DIR: dir
+      }
+    })
+    const cleanStatus = commandGate({
+      runtime: cleanGateRt,
+      adapter: { pull: () => makeLivePr() }
+    })
+    assert.equal(cleanStatus.blocking, false)
+    assert.equal(cleanGateRt.getExitCode(), undefined)
   } finally {
     fs.rmSync(temp, { recursive: true, force: true })
   }

@@ -32,4 +32,4 @@ CI 的 `check` 之后运行 `Codex review gate`，按三档输出发现并写回
 
 ## 合并前核对
 
-合并前重读 PR 的 `draft`、base/head、required `check`、前端冒烟结论（前端改动）与 `Codex review gate`（以 check-runs API 在当前 head 绿且早于合并时刻为单一判据；auto-merge 路径上持久评论允许落后一个 head）。经用户授权后以 squash 锁定已审 head 合并，不用 `--admin` 或无条件 `--auto`；涉及 `.github/workflows/ci.yml` 的 codex job、`.github/workflows/codex-review*.yml`、`pr-auto-update-queue.yml` 或 `.github/scripts/` 可信脚本改动时，另核 [ADR-0011](../adr/0011-codex-review-gate.md) 安全不变量。
+合并前重读 PR 的 `draft`、base/head、required `check`、前端冒烟结论（前端改动）与 `Codex review gate`（以 check-runs API 在当前 head 绿且早于合并时刻为单一判据；auto-merge 路径上持久评论允许落后一个 head）。同仓非 `draft`、无 `no-auto-merge` 标签且非 `changeset-release/main` 的 PR 在 `0 Block / 0 Should fix / 0 Nit / 0 uncovered` 且 `CI` 全绿时由队列自动开启 `auto-merge` 或原子 squash 合并；若已开启 `auto-merge` 后追加提交引入 `Should fix` / `Nit` / `uncovered`，`Codex review gate` 会升级严格门禁判红并在撤销 `auto-merge` 后提示重跑门禁方可人工合并。其余人工合并须经用户授权后以 squash 锁定已审 head 合并，不用 `--admin` 或无条件 `--auto`；涉及 `.github/workflows/ci.yml` 的 codex job、`.github/workflows/codex-review*.yml`、`pr-auto-update-queue.yml` 或 `.github/scripts/` 可信脚本改动时，另核 [ADR-0011](../adr/0011-codex-review-gate.md) 安全不变量。

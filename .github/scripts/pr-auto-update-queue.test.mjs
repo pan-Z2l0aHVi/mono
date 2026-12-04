@@ -4,12 +4,16 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
+import { createMemoryActionsRuntime } from './lib/actions-runtime.mjs'
 import {
   FAILED_CHECK_CONCLUSIONS,
+  NO_AUTO_MERGE_LABEL,
   RUNNING_CHECK_STATUSES,
   isEligibleQueuePr,
   isHttp422,
   runAutoUpdateQueue,
+  runReconcileAutoMerge,
+  runResolveLatestCi,
   selectNextPrToUpdate
 } from './pr-auto-update-queue.mjs'
 
@@ -362,6 +366,276 @@ esac
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true })
   }
+}
+
+// 1. no-auto-merge 标签禁止入队
+{
+  assert.equal(
+    isEligibleQueuePr(
+      {
+        number: 99,
+        state: 'open',
+        draft: false,
+        labels: [{ name: NO_AUTO_MERGE_LABEL }],
+        auto_merge: { merge_method: 'squash' },
+        base: { ref: 'main', repo: { full_name: 'owner/mono' } },
+        head: { ref: 'feat/hold', sha: 'a'.repeat(40), repo: { full_name: 'owner/mono' } }
+      },
+      { repository: 'owner/mono' }
+    ),
+    false
+  )
+}
+
+// 2. runResolveLatestCi: 按最新 CI run id 判定，抗乱序与 cancelled
+{
+  const sha = 'b'.repeat(40)
+  const makeOpenPr = () => ({
+    number: 42,
+    state: 'open',
+    draft: false,
+    base: { ref: 'main', repo: { full_name: 'owner/mono' } },
+    head: { ref: 'feat/a', sha, repo: { full_name: 'owner/mono' } }
+  })
+
+  const rtCancel = createMemoryActionsRuntime({ env: { GITHUB_REPOSITORY: 'owner/mono', PR_QUEUE_HEAD_SHA: sha } })
+  const outCancel = runResolveLatestCi({
+    runtime: rtCancel,
+    adapter: {
+      listOpenPulls: () => [makeOpenPr()],
+      listCiRunsForSha: () => [
+        { id: 100, status: 'completed', conclusion: 'success' },
+        { id: 105, status: 'completed', conclusion: 'cancelled' }
+      ]
+    }
+  })
+  assert.equal(outCancel.should_reconcile, 'false')
+  assert.equal(outCancel.skip_reason, 'latest_ci_cancelled')
+
+  const rtFail = createMemoryActionsRuntime({ env: { GITHUB_REPOSITORY: 'owner/mono', PR_QUEUE_HEAD_SHA: sha } })
+  const outFail = runResolveLatestCi({
+    runtime: rtFail,
+    adapter: {
+      listOpenPulls: () => [makeOpenPr()],
+      listCiRunsForSha: () => [{ id: 110, status: 'completed', conclusion: 'failure' }]
+    }
+  })
+  assert.equal(outFail.should_reconcile, 'true')
+  assert.equal(outFail.should_download_artifact, 'false')
+  assert.equal(outFail.latest_run_id, '110')
+}
+
+// 3. runReconcileAutoMerge: 幂等开启 / CLEAN 原子 squash / 405 回退 / 422 workflow 跳过 / 撤销
+{
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-queue-reconcile-'))
+  try {
+    const sha = 'c'.repeat(40)
+    const cleanDir = path.join(temp, 'clean')
+    fs.mkdirSync(cleanDir, { recursive: true })
+    fs.writeFileSync(
+      path.join(cleanDir, 'review-meta.json'),
+      JSON.stringify({ status: 'reviewed', head_sha: sha, base_sha: '1'.repeat(40) })
+    )
+    fs.writeFileSync(
+      path.join(cleanDir, 'review-findings.json'),
+      JSON.stringify({
+        coverage: { inspected: ['a.ts'], uncovered: [] },
+        prior_resolutions: [],
+        findings: [],
+        summary: 'All clear.'
+      })
+    )
+
+    const makeLivePr = (overrides = {}) => ({
+      number: 50,
+      node_id: 'PR_kwDO_50',
+      state: 'open',
+      draft: false,
+      labels: [],
+      auto_merge: null,
+      base: { ref: 'main', repo: { full_name: 'owner/mono' } },
+      head: { ref: 'feat/clean', sha, repo: { full_name: 'owner/mono' } },
+      ...overrides
+    })
+
+    // 3a. UNKNOWN 短重试后成功开启 auto-merge
+    let mergeStateCalls = 0
+    let sleepCalls = 0
+    const enabledCalls = []
+    const rtEnable = createMemoryActionsRuntime({ env: { GITHUB_REPOSITORY: 'owner/mono' } })
+    const resEnable = runReconcileAutoMerge({
+      runtime: rtEnable,
+      repository: 'owner/mono',
+      pullNumber: 50,
+      expectedHeadSha: sha,
+      workflowConclusion: 'success',
+      conclusionDir: cleanDir,
+      sleep: () => {
+        sleepCalls += 1
+      },
+      retryMs: 1,
+      adapter: {
+        pull: () => makeLivePr(),
+        getPullMergeState: () => {
+          mergeStateCalls += 1
+          return { id: 'PR_kwDO_50', mergeStateStatus: mergeStateCalls < 2 ? 'UNKNOWN' : 'BEHIND' }
+        },
+        enableAutoMerge: (id, method) => enabledCalls.push({ id, method }),
+        disableAutoMerge: () => assert.fail('should not disable'),
+        squashMergePull: () => assert.fail('should not direct merge')
+      }
+    })
+    assert.equal(resEnable.action, 'enabled_auto_merge')
+    assert.equal(sleepCalls, 1)
+    assert.deepEqual(enabledCalls, [{ id: 'PR_kwDO_50', method: 'SQUASH' }])
+
+    // 3b. GraphQL 报 clean status -> 原子 sha 锁定 squash merge
+    const mergedCalls = []
+    const rtClean = createMemoryActionsRuntime({ env: { GITHUB_REPOSITORY: 'owner/mono' } })
+    const resClean = runReconcileAutoMerge({
+      runtime: rtClean,
+      repository: 'owner/mono',
+      pullNumber: 50,
+      expectedHeadSha: sha,
+      workflowConclusion: 'success',
+      conclusionDir: cleanDir,
+      sleep: () => {},
+      adapter: {
+        pull: () => makeLivePr(),
+        getPullMergeState: () => ({ id: 'PR_kwDO_50', mergeStateStatus: 'CLEAN' }),
+        enableAutoMerge: () => {
+          throw new Error('GraphQL error: Pull request is in clean status')
+        },
+        squashMergePull: (num, expectedSha) => mergedCalls.push({ num, expectedSha })
+      }
+    })
+    assert.equal(resClean.action, 'merged_clean_pr')
+    assert.deepEqual(mergedCalls, [{ num: 50, expectedSha: sha }])
+
+    // 3c. squash merge 遇 405 (main 刚前进) -> 回退重试 enableAutoMerge
+    let enableAttempts = 0
+    const rtFallback = createMemoryActionsRuntime({ env: { GITHUB_REPOSITORY: 'owner/mono' } })
+    const resFallback = runReconcileAutoMerge({
+      runtime: rtFallback,
+      repository: 'owner/mono',
+      pullNumber: 50,
+      expectedHeadSha: sha,
+      workflowConclusion: 'success',
+      conclusionDir: cleanDir,
+      sleep: () => {},
+      adapter: {
+        pull: () => makeLivePr(),
+        getPullMergeState: () => ({ id: 'PR_kwDO_50', mergeStateStatus: 'CLEAN' }),
+        enableAutoMerge: () => {
+          enableAttempts += 1
+          if (enableAttempts === 1) throw new Error('GraphQL error: Pull request is in clean status')
+        },
+        squashMergePull: () => {
+          throw new Error('HTTP 405 Method Not Allowed')
+        }
+      }
+    })
+    assert.equal(resFallback.action, 'enabled_auto_merge')
+    assert.equal(resFallback.reason, 'merge_raced_fallback_auto_merge')
+    assert.equal(enableAttempts, 2)
+
+    // 3d. squash merge 遇 422 workflow 权限拒绝 -> skip 不中断队列
+    const rtWfDeny = createMemoryActionsRuntime({ env: { GITHUB_REPOSITORY: 'owner/mono' } })
+    const resWfDeny = runReconcileAutoMerge({
+      runtime: rtWfDeny,
+      repository: 'owner/mono',
+      pullNumber: 50,
+      expectedHeadSha: sha,
+      workflowConclusion: 'success',
+      conclusionDir: cleanDir,
+      sleep: () => {},
+      adapter: {
+        pull: () => makeLivePr(),
+        getPullMergeState: () => ({ id: 'PR_kwDO_50', mergeStateStatus: 'CLEAN' }),
+        enableAutoMerge: () => {
+          throw new Error('GraphQL error: Pull request is in clean status')
+        },
+        squashMergePull: () => {
+          throw new Error(
+            'refusing to allow a GitHub App to create or update workflow `.github/workflows/ci.yml` without `workflows` permission (HTTP 422)'
+          )
+        }
+      }
+    })
+    assert.equal(resWfDeny.action, 'skip')
+    assert.equal(resWfDeny.reason, 'workflow_permission_denied')
+
+    // 3e. CI 失败且无 artifact，已开 auto-merge -> 撤销 auto-merge
+    const disabledIds = []
+    const rtRevoke = createMemoryActionsRuntime({ env: { GITHUB_REPOSITORY: 'owner/mono' } })
+    const resRevoke = runReconcileAutoMerge({
+      runtime: rtRevoke,
+      repository: 'owner/mono',
+      pullNumber: 50,
+      expectedHeadSha: sha,
+      workflowConclusion: 'failure',
+      conclusionDir: '',
+      sleep: () => {},
+      adapter: {
+        pull: () => makeLivePr({ auto_merge: { merge_method: 'squash' } }),
+        disableAutoMerge: id => disabledIds.push(id)
+      }
+    })
+    assert.equal(resRevoke.action, 'disabled_auto_merge')
+    assert.equal(resRevoke.reason, 'ci_not_success')
+    assert.deepEqual(disabledIds, ['PR_kwDO_50'])
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true })
+  }
+}
+
+// 4. runAutoUpdateQueue: 队头遇 workflow_permission_denied 时跳过并推进下一顺位 PR
+{
+  const sha1 = '1'.repeat(40)
+  const sha2 = '2'.repeat(40)
+  const pr1 = {
+    number: 20,
+    state: 'open',
+    draft: false,
+    labels: [],
+    auto_merge: { merge_method: 'squash' },
+    mergeable_state: 'behind',
+    base: { ref: 'main', repo: { full_name: 'owner/mono' } },
+    head: { ref: 'feat/wf', sha: sha1, repo: { full_name: 'owner/mono' } }
+  }
+  const pr2 = {
+    number: 21,
+    state: 'open',
+    draft: false,
+    labels: [],
+    auto_merge: { merge_method: 'squash' },
+    mergeable_state: 'behind',
+    base: { ref: 'main', repo: { full_name: 'owner/mono' } },
+    head: { ref: 'feat/next', sha: sha2, repo: { full_name: 'owner/mono' } }
+  }
+  const updated = []
+  const rt = createMemoryActionsRuntime({ env: { GITHUB_REPOSITORY: 'owner/mono' } })
+  const decision = runAutoUpdateQueue({
+    runtime: rt,
+    repository: 'owner/mono',
+    adapter: {
+      listOpenPulls: () => [pr1, pr2],
+      pull: num => (num === 20 ? pr1 : pr2),
+      checkRuns: () => [{ name: 'check', status: 'completed', conclusion: 'success' }],
+      updateBranch: (num, sha) => {
+        if (num === 20) {
+          throw new Error(
+            'refusing to allow a GitHub App to create or update workflow `.github/workflows/ci.yml` without `workflows` permission (HTTP 422)'
+          )
+        }
+        updated.push({ num, sha })
+      }
+    }
+  })
+  assert.equal(decision.action, 'update')
+  assert.equal(decision.prNumber, 21)
+  assert.deepEqual(updated, [{ num: 21, sha: sha2 }])
+  assert.ok(decision.skipped.some(item => item.prNumber === 20 && item.reason === 'workflow_permission_denied'))
 }
 
 console.log('.github/scripts/pr-auto-update-queue.test.mjs: all assertions passed')
