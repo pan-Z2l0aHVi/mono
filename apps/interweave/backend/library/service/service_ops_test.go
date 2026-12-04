@@ -35,6 +35,9 @@ func tempFile(t *testing.T, name string) string {
 	}
 	f.Close()
 	t.Cleanup(func() { _ = os.Remove(f.Name()) })
+	if resolved, err := filepath.EvalSymlinks(f.Name()); err == nil {
+		return resolved
+	}
 	return f.Name()
 }
 
@@ -264,7 +267,11 @@ func TestFileResourceDisplayMetadataAndRefresh(t *testing.T) {
 	defer cleanup()
 	ctx := context.Background()
 
-	path := filepath.Join(t.TempDir(), "metadata.json")
+	dir := t.TempDir()
+	if resolved, err := filepath.EvalSymlinks(dir); err == nil {
+		dir = resolved
+	}
+	path := filepath.Join(dir, "metadata.json")
 	if err := os.WriteFile(path, []byte("123456789"), 0o644); err != nil {
 		t.Fatalf("failed to write fixture: %v", err)
 	}
