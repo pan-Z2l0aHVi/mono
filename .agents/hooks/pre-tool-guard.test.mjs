@@ -259,6 +259,18 @@ const policy = loadPolicy()
   assert.equal(evaluateShellCommand('echo SECRET=1 >".env"', '/fake/wt-feat', policyDeps).blocked, true)
   assert.equal(evaluateShellCommand('echo SECRET=1 &> .env', '/fake/wt-feat', policyDeps).blocked, true)
   assert.equal(evaluateShellCommand('echo SECRET=1 &>>.env', '/fake/wt-feat', policyDeps).blocked, true)
+  assert.equal(evaluateShellCommand('echo SECRET=1 >& .env', '/fake/wt-feat', policyDeps).blocked, true)
+  assert.equal(evaluateShellCommand('echo SECRET=1 >| .env', '/fake/wt-feat', policyDeps).blocked, true)
+  assert.equal(evaluateShellCommand('echo SECRET=1 >|.env', '/fake/wt-feat', policyDeps).blocked, true)
+  assert.equal(
+    evaluateShellCommand('cd $WT && echo x > .agents/hooks/policy.json', '/tmp/outside', {
+      ...policyDeps,
+      inspectGitWorktree: () => null
+    }).blocked,
+    true
+  )
+  assert.equal(evaluateShellCommand('echo ok >&2', '/fake/wt-feat', policyDeps).blocked, false)
+  assert.equal(evaluateShellCommand('echo ok 2>&1', '/fake/wt-feat', policyDeps).blocked, false)
   assert.equal(
     evaluateShellCommand('echo x | tee packages/web-ui/src/icons/a.ts', '/fake/wt-feat', policyDeps).blocked,
     true

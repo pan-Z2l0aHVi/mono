@@ -140,8 +140,8 @@ export function tokenizeShellCommands(commandText) {
       }
       if (ch === '>') {
         let redirectOp = '>'
-        if (next === '>') {
-          redirectOp = '>>'
+        if (next === '>' || next === '|' || next === '&') {
+          redirectOp = `>${next}`
           i += 1
         }
         if (token.length > 0 && !tokenQuoted && /^\d+$/.test(token)) {
@@ -292,7 +292,10 @@ export function extractShellWriteTargets(rawTokens, cmdTokens) {
     if (t.isRedirect) {
       const next = rawTokens[i + 1]
       if (next && !next.isRedirect) {
-        addTarget(next.value)
+        const isFdDup = t.value.endsWith('>&') && /^\d+$/.test(next.value)
+        if (!isFdDup) {
+          addTarget(next.value)
+        }
         i += 1
       }
     }

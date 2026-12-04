@@ -235,6 +235,11 @@ export function evaluateShellCommand(commandText, cwd, deps = {}) {
         for (const target of writeTargets) {
           const verdict = classifyProtectedPath(target, currentDir, wt, policy, env)
           if (verdict.blocked) return verdict
+          if (dirUnknown && !path.isAbsolute(target)) {
+            const fallbackRoot = wt ? wt.toplevel : '/__repo__'
+            const fallbackVerdict = classifyProtectedPath(target, fallbackRoot, wt, policy, env)
+            if (fallbackVerdict.blocked) return fallbackVerdict
+          }
         }
       }
 
