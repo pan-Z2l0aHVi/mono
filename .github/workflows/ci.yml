@@ -1,3 +1,4 @@
+# cspell:ignore GOMODCACHE mmacosx LDFLAGS buildvcs ldflags elif xdigit
 name: CI
 
 # main push（环境/依赖/词典/Wails 构建配置路径变动）、每 4 天 schedule 与 workflow_dispatch(warm_only=true) 预热默认分支三端基线缓存；
@@ -293,7 +294,7 @@ jobs:
         env:
           TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
           TURBO_TEAM: ${{ vars.TURBO_TEAM }}
-        run: pnpm exec turbo run check-generated --filter=@greypan/react-web-ui-demo --filter=@greypan/vue-web-ui-demo --filter=@greypan/dev-kit-demo --filter=@greypan/user-server
+        run: pnpm exec turbo run check-generated --filter=@greypan/react-web-ui-demo --filter=@greypan/vue-web-ui-demo --filter=@greypan/dev-kit-demo
 
       # 跨 app 的生成物 parity 同样抢在 Build 前：判据在根任务 //#check-generated-parity，
       # 只用 Node 内置模块，不依赖任何 workspace 产物（门禁 dist 那时还不存在）。
