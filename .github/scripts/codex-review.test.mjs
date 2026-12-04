@@ -5352,6 +5352,116 @@ exit 2
     }
   })
   assert.equal(rtResolveOk.getOutputs().decision_artifact_name, 'codex-gate-decision-attempt-2')
+  // 7. 绑定审查生成时间：早于 meta.generated_at 的旧豁免不得放行重跑后的新 Block
+  assert.equal(
+    evaluateOverrideComments({
+      comments: ownerComments,
+      livePull,
+      repoOwner: { __typename: 'User', databaseId: 42 },
+      reviewGeneratedAt: '2026-12-04T10:15:00Z'
+    }),
+    null
+  )
+
+  // 8. commandGate & commandReport 端到端集成测试
+  const tmpE2e = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-gate-e2e-'))
+  try {
+    const conclusionDir = path.join(tmpE2e, 'review')
+    const decisionDir = path.join(tmpE2e, 'decision')
+    const trustedDir = path.join(tmpE2e, 'trusted')
+    fs.mkdirSync(conclusionDir, { recursive: true })
+    fs.mkdirSync(path.join(trustedDir, 'codex'), { recursive: true })
+    const findingPayload = {
+      summary: 'Block found',
+      coverage: { inspected: ['src/a.ts'], uncovered: [] },
+      findings: [finding('Block')]
+    }
+    const metaPayload = {
+      head_sha: sha40,
+      base_sha: other40,
+      merge_base_sha: other40,
+      status: 'reviewed',
+      generated_at: '2026-12-04T09:50:00Z',
+      findings: findingPayload.findings,
+      coverage: findingPayload.coverage,
+      summary: findingPayload.summary
+    }
+    fs.writeFileSync(path.join(conclusionDir, 'review-findings.json'), JSON.stringify(findingPayload))
+    fs.writeFileSync(path.join(conclusionDir, 'review-meta.json'), JSON.stringify(metaPayload))
+
+    const rtGate = noopRuntime({
+      GITHUB_REPOSITORY: 'owner/mono',
+      CODEX_REVIEW_PULL_NUMBER: '798',
+      CODEX_REVIEW_HEAD_SHA: sha40,
+      CODEX_REVIEW_BASE_REF: 'main',
+      CODEX_REVIEW_TRUSTED_BASE_SHA: other40,
+      CODEX_REVIEW_CONCLUSION_DIR: conclusionDir,
+      CODEX_REVIEW_DECISION_DIR: decisionDir,
+      CODEX_REVIEW_TRUSTED_ROOT: trustedDir
+    })
+    const gateStatus = commandGate({
+      runtime: rtGate,
+      adapter: {
+        pull: () => livePull,
+        listPrCommentsReverse: () => ({ comments: ownerComments, repoOwner: { __typename: 'User', databaseId: 42 } })
+      }
+    })
+    assert.equal(gateStatus.blocking, false)
+    assert.equal(gateStatus.code, 'overridden')
+    assert.equal(rtGate.getExitCode(), 0)
+    assert.equal(rtGate.getOutputs().gate_overridden, 'true')
+    const writtenDecision = JSON.parse(fs.readFileSync(path.join(decisionDir, 'decision.json'), 'utf8'))
+    assert.equal(writtenDecision.status, 'overridden')
+    assert.equal(writtenDecision.head_sha, sha40)
+    assert.equal(writtenDecision.actor, 'owner')
+
+    // commandReport 读取 decision.json 渲染豁免行；head 错配时不渲染
+    let postedComment = ''
+    const rtReportOk = noopRuntime({
+      GITHUB_REPOSITORY: 'owner/mono',
+      CODEX_REVIEW_PULL_NUMBER: '798',
+      CODEX_REVIEW_CONCLUSION_DIR: conclusionDir,
+      CODEX_REVIEW_DECISION_DIR: decisionDir,
+      WORKFLOW_RUN_ID: '999'
+    })
+    commandReport({
+      runtime: rtReportOk,
+      adapter: {
+        pull: () => ({ ...livePull, state: 'open', draft: false, labels: [] }),
+        listComments: () => [],
+        createComment: (_num, body) => {
+          postedComment = body
+          return { id: 1 }
+        }
+      }
+    })
+    assert.ok(postedComment.includes('人工误判豁免'))
+    assert.ok(postedComment.includes('owner'))
+
+    let postedMismatch = ''
+    fs.writeFileSync(path.join(decisionDir, 'decision.json'), JSON.stringify({ ...writtenDecision, head_sha: other40 }))
+    const rtReportMismatch = noopRuntime({
+      GITHUB_REPOSITORY: 'owner/mono',
+      CODEX_REVIEW_PULL_NUMBER: '798',
+      CODEX_REVIEW_CONCLUSION_DIR: conclusionDir,
+      CODEX_REVIEW_DECISION_DIR: decisionDir,
+      WORKFLOW_RUN_ID: '999'
+    })
+    commandReport({
+      runtime: rtReportMismatch,
+      adapter: {
+        pull: () => ({ ...livePull, state: 'open', draft: false, labels: [] }),
+        listComments: () => [],
+        createComment: (_num, body) => {
+          postedMismatch = body
+          return { id: 2 }
+        }
+      }
+    })
+    assert.ok(!postedMismatch.includes('人工误判豁免'))
+  } finally {
+    fs.rmSync(tmpE2e, { recursive: true, force: true })
+  }
 }
 
 console.log('.github/scripts/codex-review.test.mjs: all assertions passed')

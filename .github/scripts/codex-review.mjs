@@ -1072,9 +1072,16 @@ export function loadOverrideMaintainers(trustedRoot) {
  * - 组织仓或额外维护者仅采信 PR base 白名单（组织仓缺失白名单即 fail-closed 抛错）；
  * - 40 位 SHA 精确匹配 livePull.head.sha，多条有效取 createdAt 最新。
  */
-export function evaluateOverrideComments({ comments = [], livePull, repoOwner, maintainersConfig = null }) {
+export function evaluateOverrideComments({
+  comments = [],
+  livePull,
+  repoOwner,
+  maintainersConfig = null,
+  reviewGeneratedAt = ''
+}) {
   const liveHeadSha = typeof livePull?.head?.sha === 'string' ? livePull.head.sha.toLowerCase() : ''
   if (!/^[0-9a-f]{40}$/u.test(liveHeadSha)) return null
+  const reviewTimestamp = reviewGeneratedAt ? Date.parse(reviewGeneratedAt) : Number.NaN
   const ownerType = repoOwner?.__typename ?? livePull?.base?.repo?.owner?.type ?? ''
   const ownerId = repoOwner?.databaseId ?? livePull?.base?.repo?.owner?.id
   if (ownerType === 'Organization' && !maintainersConfig) {
@@ -1103,6 +1110,13 @@ export function evaluateOverrideComments({ comments = [], livePull, repoOwner, m
     if (!isPersonalOwner && !isWhitelisted) continue
     const commentId = comment?.databaseId ?? comment?.id
     if (!isPositiveSafeInt(commentId)) continue
+    const createdAtStr = String(comment?.createdAt ?? comment?.created_at ?? '')
+    const updatedAtStr = String(comment?.updatedAt ?? comment?.updated_at ?? '')
+    // 绑定到被豁免的审查结论时间：同一 head 重跑产出新 Block 后，早于新结论的旧豁免自动失效。
+    if (Number.isFinite(reviewTimestamp)) {
+      const effectiveAt = Date.parse(updatedAtStr || createdAtStr)
+      if (!Number.isFinite(effectiveAt) || effectiveAt <= reviewTimestamp) continue
+    }
     valid.push({
       actor: authorLogin,
       actor_id: authorId,
@@ -1236,9 +1250,7 @@ export function createGhReviewAdapter({ repository, spawn = spawnSync, cwd = pro
         if (!conn?.pageInfo?.hasPreviousPage) return { comments: all, repoOwner }
         before = conn.pageInfo.startCursor
       }
-      throw new Error(
-        `PR #${number} comment history exceeds ${maxPages * 100} comments; fail-closed for /codex-override`
-      )
+      return { comments: all, repoOwner, truncated: true }
     }
   }
 }
@@ -3200,7 +3212,13 @@ export function commandGate({ runtime, env, adapter } = {}) {
       const { comments, repoOwner } = gh.listPrCommentsReverse(livePull.number, {
         maxPages: OVERRIDE_MAX_COMMENT_PAGES
       })
-      const matched = evaluateOverrideComments({ comments, livePull, repoOwner, maintainersConfig })
+      const matched = evaluateOverrideComments({
+        comments,
+        livePull,
+        repoOwner,
+        maintainersConfig,
+        reviewGeneratedAt: conclusion?.meta?.generated_at ?? ''
+      })
       if (matched) {
         if (livePull.auto_merge != null) {
           status = {
