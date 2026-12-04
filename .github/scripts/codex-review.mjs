@@ -49,6 +49,7 @@ export const CONFIG_ENV = CODEX_CONFIG_ENV
 export const REVIEW_EXCLUDE_PATHSPECS = Object.freeze([
   ':(exclude,glob)**/generated/**',
   ':(exclude,glob)apps/*/frontend/bindings/**',
+  ':(exclude,glob)apps/*-server/internal/gen/**',
   ':(exclude,glob)**/routeTree.gen.ts',
   ':(exclude,glob)**/typed-router.d.ts',
   ':(exclude,glob)**/auto-imports.d.ts',

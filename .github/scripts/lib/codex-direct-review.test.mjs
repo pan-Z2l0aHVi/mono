@@ -204,6 +204,7 @@ const jsonResponse = (payload, status = 200) => ({
 {
   assert.equal(isExcludedGeneratedPath('apps/vue-web-ui-demo/src/generated/meta.ts'), true)
   assert.equal(isExcludedGeneratedPath('apps/interweave/frontend/bindings/app.ts'), true)
+  assert.equal(isExcludedGeneratedPath('apps/user-server/internal/gen/user/v1/item.pb.go'), true)
   assert.equal(isExcludedGeneratedPath('apps/react-web-ui-demo/src/routeTree.gen.ts'), true)
   assert.equal(isExcludedGeneratedPath('packages/web-ui/src/icons/index.ts'), true)
   assert.equal(isExcludedGeneratedPath('packages/web-ui/src/button.ts'), false)

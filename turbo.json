@@ -28,6 +28,11 @@
       "cache": false,
       "outputs": []
     },
+    "generate:proto": {
+      "cache": false,
+      "inputs": ["proto/**", "buf.yaml", "buf.gen.yaml", "go.mod", "go.sum"],
+      "outputs": ["internal/gen/**"]
+    },
     "//#check-generated-parity": {
       "cache": true,
       "inputs": [

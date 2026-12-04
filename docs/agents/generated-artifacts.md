@@ -4,15 +4,16 @@
 
 ## 入库生成物速查
 
-| 产物                           | 路径                                                                                                                       | 触发方式                                                                                                        |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `web-ui` icon 模块             | [`packages/web-ui/src/icons/index.ts`](../../packages/web-ui/src/icons/index.ts)、`packages/web-ui/src/icons/generated/**` | `pnpm --filter @greypan/web-ui generate-icons`                                                                  |
-| TanStack Router 路由树         | [`apps/react-web-ui-demo/src/routeTree.gen.ts`](../../apps/react-web-ui-demo/src/routeTree.gen.ts)                         | React demo dev / build                                                                                          |
-| vue-router 路由类型            | `apps/{vue-web-ui-demo,dev-kit-demo,interweave/frontend}/typed-router.d.ts`                                                | 对应宿主 dev / build                                                                                            |
-| auto-import 声明               | `apps/{vue-web-ui-demo,dev-kit-demo,interweave/frontend}/auto-imports.d.ts`                                                | 对应宿主 dev / build                                                                                            |
-| demo 文档 meta 与 codeblock    | `apps/{react-web-ui-demo,vue-web-ui-demo,dev-kit-demo}/src/generated/**`                                                   | 宿主 dev / build（`@greypan/md-to-meta`）；版本 PR 由 `changeset-version.sh` 重生成                             |
-| Wails Go bindings              | `apps/interweave/frontend/bindings/**`                                                                                     | `pnpm exec turbo build --filter=@greypan/interweave-frontend`（单一入口，产出集合守卫防静默少产出，不删旧文件） |
-| 壳文案编译产物（已 gitignore） | `apps/*/src/locales/.wuchale/**`、`*.loader.js`、`{data,plural}.js`                                                        | 宿主 dev / build；增删文案在应用目录跑 `pnpm exec wuchale --clean`                                              |
+| 产物                           | 路径                                                                                                                       | 触发方式                                                                                                                                      |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `web-ui` icon 模块             | [`packages/web-ui/src/icons/index.ts`](../../packages/web-ui/src/icons/index.ts)、`packages/web-ui/src/icons/generated/**` | `pnpm --filter @greypan/web-ui generate-icons`                                                                                                |
+| TanStack Router 路由树         | [`apps/react-web-ui-demo/src/routeTree.gen.ts`](../../apps/react-web-ui-demo/src/routeTree.gen.ts)                         | React demo dev / build                                                                                                                        |
+| vue-router 路由类型            | `apps/{vue-web-ui-demo,dev-kit-demo,interweave/frontend}/typed-router.d.ts`                                                | 对应宿主 dev / build                                                                                                                          |
+| auto-import 声明               | `apps/{vue-web-ui-demo,dev-kit-demo,interweave/frontend}/auto-imports.d.ts`                                                | 对应宿主 dev / build                                                                                                                          |
+| demo 文档 meta 与 codeblock    | `apps/{react-web-ui-demo,vue-web-ui-demo,dev-kit-demo}/src/generated/**`                                                   | 宿主 dev / build（`@greypan/md-to-meta`）；版本 PR 由 `changeset-version.sh` 重生成                                                           |
+| Wails Go bindings              | `apps/interweave/frontend/bindings/**`                                                                                     | `pnpm exec turbo build --filter=@greypan/interweave-frontend`（单一入口，产出集合守卫防静默少产出，不删旧文件）                               |
+| Go gRPC bindings               | `apps/*-server/internal/gen/**`                                                                                            | `pnpm exec turbo run generate:proto --filter=@greypan/<name>-server` 生成；CI 的 `check-generated` 非变更式核对（由对应 `buf.gen.yaml` 驱动） |
+| 壳文案编译产物（已 gitignore） | `apps/*/src/locales/.wuchale/**`、`*.loader.js`、`{data,plural}.js`                                                        | 宿主 dev / build；增删文案在应用目录跑 `pnpm exec wuchale --clean`                                                                            |
 
 - `apps/*/src/generated/codeblock/**` 是 markdown 围栏的逐字节副本，不参与 lint/format，以保「围栏 = 落盘文件 = 页面 `<pre>`」一致。
 - `apps/*/src/locales/*.po` 是**手写译文源**（非生成物），由各应用 `catalog.spec.ts` 校验。
@@ -26,6 +27,7 @@
 | --------------------------------------------------------------------- | ---------------------------------------------- |
 | `**/generated/**`                                                     | demo 文档 meta/codeblock、`icons/generated/**` |
 | `apps/*/frontend/bindings/**`                                         | Wails Go bindings                              |
+| `apps/*-server/internal/gen/**`                                       | Go gRPC bindings                               |
 | `**/routeTree.gen.ts`、`**/typed-router.d.ts`、`**/auto-imports.d.ts` | 各宿主的单文件生成声明                         |
 | `packages/web-ui/src/icons/index.ts`                                  | icon barrel                                    |
 
