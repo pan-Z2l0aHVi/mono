@@ -92,6 +92,7 @@ aside {
      * 默认值 36px；app 侧不覆盖时就是这个宽度。
      */
     --wui-button-width: var(--wui-layout-sidebar-toggle-width, 36px);
+    --wui-button-color: var(--wui-color-accent, #0088fe);
 
     margin: 2px var(--wui-space-2, 8px) var(--wui-space-2, 8px);
   }
@@ -202,6 +203,8 @@ header {
  * `mobile-header-full-width` 下 Toggle 是绝对定位的，同一组 token 照样生效。
  */
 .mobile-toggle {
+  --wui-button-color: var(--wui-color-accent, #0088fe);
+
   margin: var(--wui-layout-mobile-toggle-top, var(--wui-space-2, 8px)) var(--wui-layout-mobile-toggle-right, 0)
     var(--wui-layout-mobile-toggle-bottom, 0) var(--wui-layout-mobile-toggle-left, var(--wui-space-2, 8px));
 }

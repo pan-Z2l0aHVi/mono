@@ -388,7 +388,7 @@ describe('Interweave 纯键盘全路径交互（真实浏览器）', () => {
       history: createMemoryHistory(),
       routes: [
         { path: '/', redirect: '/library' },
-        { path: '/library', component: defineComponent({ render: () => h('div', '资料库页面') }) },
+        { path: '/library', component: defineComponent({ render: () => h('div', '资源库页面') }) },
         { path: '/map', component: defineComponent({ render: () => h('div', '关系图谱页面') }) }
       ]
     })
@@ -408,11 +408,11 @@ describe('Interweave 纯键盘全路径交互（真实浏览器）', () => {
 
     await nextTick()
     await new Promise(resolve => requestAnimationFrame(() => resolve(null)))
-    await waitFor(() => host.querySelector('button[aria-label="关系图谱"]') !== null, '导航渲染完成')
-    const mapBtn = host.querySelector<HTMLButtonElement>('button[aria-label="关系图谱"]')!
+    await waitFor(() => host.querySelector('button[aria-label="图谱"]') !== null, '导航渲染完成')
+    const mapBtn = host.querySelector<HTMLButtonElement>('button[aria-label="图谱"]')!
     const settingsBtn = host.querySelector<HTMLButtonElement>('button[aria-label="设置"]')!
 
-    await userEvent.tab() // 资料库
+    await userEvent.tab() // 资源库
     await userEvent.tab() // 关系图谱
     expect(document.activeElement).toBe(mapBtn)
     await userEvent.keyboard('{Enter}')
@@ -447,7 +447,7 @@ describe('Interweave 纯键盘全路径交互（真实浏览器）', () => {
       history: createMemoryHistory(),
       routes: [
         { path: '/', redirect: '/library' },
-        { path: '/library', component: defineComponent({ render: () => h('div', '资料库页面') }) },
+        { path: '/library', component: defineComponent({ render: () => h('div', '资源库页面') }) },
         { path: '/map', component: defineComponent({ render: () => h('div', '关系图谱页面') }) }
       ]
     })
@@ -474,7 +474,7 @@ describe('Interweave 纯键盘全路径交互（真实浏览器）', () => {
     await userEvent.keyboard('{Enter}')
     await waitFor(() => layout.sidebarOpen, 'Enter 打开移动端导航抽屉')
 
-    const mapBtn = host.querySelector<HTMLButtonElement>('button[aria-label="关系图谱"]')!
+    const mapBtn = host.querySelector<HTMLButtonElement>('button[aria-label="图谱"]')!
     for (let i = 0; i < 6 && document.activeElement !== mapBtn; i++) {
       await userEvent.tab()
     }

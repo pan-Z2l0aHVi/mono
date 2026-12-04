@@ -615,6 +615,14 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
               this._selectOption(exactOption)
               return
             }
+
+            if (!canSubmitCustomValue) {
+              const singleOption = this._findSingleAvailableOption()
+              if (singleOption) {
+                this._selectOption(singleOption)
+                return
+              }
+            }
           }
 
           if (canSubmitCustomValue) this._selectCustomValue()
@@ -656,6 +664,13 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
     if (!query) return undefined
 
     return this._session.getOptions().find(option => !option.disabled && option.label.trim().toLowerCase() === query)
+  }
+
+  private _findSingleAvailableOption(): WebUiOption | undefined {
+    const available = this._session
+      .getOptions()
+      .filter(option => !option.disabled && !option.hasAttribute('data-filtered'))
+    return available.length === 1 ? available[0] : undefined
   }
 
   private _hasExactOption(value: string): boolean {

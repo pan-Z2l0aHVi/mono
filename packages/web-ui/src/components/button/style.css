@@ -97,9 +97,9 @@ button:active:not(:disabled, [data-pointer-outside]) {
 
 :host([variant='secondary']) {
   --wui-button-color: var(--wui-color-text, #1b1b20);
-  --wui-button-bg: var(--wui-color-surface-secondary, #eeeef4);
-  --wui-button-bg-hover: color-mix(in srgb, var(--wui-color-text, #1b1b20) 6%, var(--wui-button-bg, #eeeef4));
-  --wui-button-bg-active: color-mix(in srgb, var(--wui-color-text, #1b1b20) 15%, var(--wui-button-bg, #eeeef4));
+  --wui-button-bg: var(--wui-color-surface-secondary, #e4e4ec);
+  --wui-button-bg-hover: color-mix(in srgb, var(--wui-color-text, #1b1b20) 6%, var(--wui-button-bg, #e4e4ec));
+  --wui-button-bg-active: color-mix(in srgb, var(--wui-color-text, #1b1b20) 15%, var(--wui-button-bg, #e4e4ec));
 }
 
 :host([variant='ghost']) {

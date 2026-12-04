@@ -156,7 +156,7 @@ function isInModalDialog(element: Element): boolean {
 }
 
 // Floating UI 把 html 的水平 translate 当成滚动条偏移；模态层的 fixed 子节点以视口为基准。
-const modalPlatform: typeof platform = {
+export const modalPlatform: typeof platform = {
   ...platform,
   async getElementRects(args) {
     const rects = await platform.getElementRects.call(this, args)

@@ -71,12 +71,6 @@ msgstr "Webpage"
 #: src/components/library/Toolbar.vue
 #: src/components/library/Toolbar.vue
 #: src/components/library/presentation.ts
-msgid "源代码"
-msgstr "Source Code"
-
-#: src/components/library/Toolbar.vue
-#: src/components/library/Toolbar.vue
-#: src/components/library/presentation.ts
 msgid "文件"
 msgstr "File"
 
@@ -423,14 +417,6 @@ msgid "设置已回退到默认值"
 msgstr "Settings have been reset to defaults."
 
 #: src/components/AppNav.vue
-msgid "资料库"
-msgstr "Library"
-
-#: src/components/AppNav.vue
-msgid "关系图谱"
-msgstr "Graph"
-
-#: src/components/AppNav.vue
 msgid "应用导航"
 msgstr "App Navigation"
 
@@ -482,6 +468,7 @@ msgstr "General"
 msgid "外观"
 msgstr "Appearance"
 
+#: src/components/AppNav.vue
 #: src/components/SettingsDialog.vue
 msgid "资源库"
 msgstr "Library"
@@ -489,11 +476,6 @@ msgstr "Library"
 #: src/components/SettingsDialog.vue
 msgid "设置分区"
 msgstr "Settings Sections"
-
-#: src/components/SettingsDialog.vue
-#: src/components/SettingsDialog.vue
-msgid "界面语言"
-msgstr "Interface Language"
 
 #: src/components/SettingsDialog.vue
 #: src/components/SettingsDialog.vue
@@ -712,14 +694,8 @@ msgstr "Remove"
 #. 0: `${(props.queue.length)}`
 #. 0: `${(count)}`
 #. 0: `${(total)}`
-#. 0: `${(total)}`
-#. 0: `${(total)}`
-#. 0: `${(total)}`
 #: src/components/library/AddDialog.vue
 #: src/components/library/RestoreDialog.vue
-#: src/components/map/MapResourceDrawer.vue
-#: src/components/map/MapResourceDrawer.vue
-#: src/components/map/MapResourceDrawer.vue
 #: src/components/map/MapResourceDrawer.vue
 msgid "{0} 项"
 msgstr "{0} items"
@@ -799,6 +775,7 @@ msgstr "Rename {0}"
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/ResourceList.vue
+#: src/pages/map/index.vue
 msgid "重命名"
 msgstr "Rename"
 
@@ -956,12 +933,10 @@ msgid "修改 {0} 的标题"
 msgstr "Edit title of {0}"
 
 #: src/components/library/DetailDrawer.vue
-#: src/pages/map/index.vue
 msgid "预览"
 msgstr "Preview"
 
 #: src/components/library/DetailDrawer.vue
-#: src/pages/map/index.vue
 msgid "打开"
 msgstr "Open"
 
@@ -1151,6 +1126,7 @@ msgid "详情"
 msgstr "Details"
 
 #: src/components/library/ResourceList.vue
+#: src/pages/map/index.vue
 msgid "设为桌面壁纸"
 msgstr "Set as Desktop Wallpaper"
 
@@ -1680,20 +1656,6 @@ msgid "查看 {0} 项共同资源"
 msgstr "View {0} shared resources"
 
 #: src/components/map/MapHeader.vue
-#: src/components/map/MapHeader.vue
-msgid "隐藏孤立标签"
-msgstr "Hide isolated tags"
-
-#. 0: `${(isolatedCount)}`
-#: src/components/map/MapHeader.vue
-msgid "显示 {0} 个孤立标签"
-msgstr "Show {0} isolated tags"
-
-#: src/components/map/MapHeader.vue
-msgid "显示孤立标签"
-msgstr "Show isolated tags"
-
-#: src/components/map/MapHeader.vue
 msgid "画布视图控制"
 msgstr "Canvas view controls"
 
@@ -1725,10 +1687,6 @@ msgid "标签搜索结果"
 msgstr "Tag search results"
 
 #: src/components/map/MapHeader.vue
-msgid "已隐藏"
-msgstr "Hidden"
-
-#: src/components/map/MapHeader.vue
 msgid "未找到匹配的标签"
 msgstr "No matching tags found"
 
@@ -1742,10 +1700,6 @@ msgstr "Search tags"
 #: src/components/map/MapResourceDrawer.vue
 msgid "未标记资源"
 msgstr "Untagged resources"
-
-#: src/components/map/MapResourceDrawer.vue
-msgid "在资料库中查看"
-msgstr "View in Library"
 
 #: src/components/map/MapResourceDrawer.vue
 msgid "关联标签"
@@ -1787,18 +1741,10 @@ msgstr "Building map…"
 msgid "关系图谱还是空的"
 msgstr "Your map is empty"
 
-#: src/pages/map/index.vue
-msgid "先在资料库中导入资源并打上标签，关系图谱会自动为您编织主题网络。"
-msgstr "Import and tag resources in your Library to weave your topic network here."
-
 #. 0: `${(props.unconnectedCount)}`
 #: src/components/map/MapCanvas.vue
 msgid "查看 {0} 项未标记资源"
 msgstr "View {0} untagged resources"
-
-#: src/pages/map/index.vue
-msgid "前往资料库导入"
-msgstr "Go to Library"
 
 #. 0: `${(deleteTarget.title)}`
 #: src/pages/map/index.vue
@@ -1958,29 +1904,29 @@ msgstr "More actions"
 #. 0: i + 1
 #: src/components/map/engine/untaggedLayout.ts
 msgid "未标记资源 #{0}"
-msgstr ""
+msgstr "Untagged resource #{0}"
 
 #. 0: `${(res.skipped_missing_count)}`
 #: src/components/SyncFoldersSettings.vue
 msgid "已跳过 {0} 项不存在或无法读取的路径"
-msgstr ""
+msgstr "Skipped {0} missing or unreadable paths"
 
 #: src/components/map/MapResourceDrawer.vue
 msgid "共同资源"
-msgstr ""
+msgstr "Shared Resources"
 
 #: src/components/map/MapResourceDrawer.vue
 msgid "关联资源"
-msgstr ""
+msgstr "Related Resources"
 
 #. 0: `${(folderDisplayName(folder.root_path))}`
 #: src/components/SyncFoldersSettings.vue
 msgid "移除不可用的同步文件夹 {0}"
-msgstr ""
+msgstr "Remove unavailable sync folder {0}"
 
 #: src/components/SyncFoldersSettings.vue
 msgid "移除此文件夹"
-msgstr ""
+msgstr "Remove this folder"
 
 #. 0: `${(activePrompts.length)}`
 #: src/components/library/DuplicateConfirmDialog.vue
@@ -2060,3 +2006,34 @@ msgstr "Failed to update resource availability"
 #: src/components/library/DuplicateConfirmDialog.vue
 msgid "跳过"
 msgstr "Skip"
+
+#: src/components/AppNav.vue
+msgid "图谱"
+msgstr "Graph"
+
+#: src/components/library/ResourceList.vue
+msgid "批量删除"
+msgstr "Delete Selected"
+
+#: src/components/library/Toolbar.vue
+#: src/components/library/Toolbar.vue
+#: src/components/library/presentation.ts
+msgid "源码"
+msgstr "Code"
+
+#: src/components/SettingsDialog.vue
+#: src/components/SettingsDialog.vue
+msgid "语言"
+msgstr "Language"
+
+#: src/components/map/MapResourceDrawer.vue
+msgid "在资源库中查看"
+msgstr "View in Library"
+
+#: src/pages/map/index.vue
+msgid "前往资源库导入"
+msgstr "Import in Library"
+
+#: src/pages/map/index.vue
+msgid "先在资源库中导入资源并打上标签，关系图谱会自动为您编织主题网络。"
+msgstr "Import resources and tag them in Library first, and the map will weave a topic network for you."

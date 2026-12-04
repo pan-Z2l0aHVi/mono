@@ -88,7 +88,7 @@ func newPR2TestServer(t *testing.T, osExec OSExecutor) (*Server, *core.Library, 
 	cur := &SettingsSnapshot{
 		Locale:                "zh-CN",
 		Appearance:            "dark",
-		Accent:                "#0071e3",
+		Accent:                "#0088fe",
 		ReducedMotion:         false,
 		MinimizeToTrayOnClose: true,
 		Zoom:                  100,

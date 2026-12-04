@@ -46,7 +46,7 @@ function getKindLabels(): Partial<Record<string, string>> {
     document: '文档',
     archive: '压缩包',
     web: '网页',
-    json: '源代码',
+    json: '源码',
     file: '文件',
     unknown: '其他'
   }

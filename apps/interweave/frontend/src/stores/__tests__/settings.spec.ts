@@ -9,7 +9,7 @@ import { onAccentFor, useSettingsStore } from '../settings'
 function snapshot(overrides: Partial<Snapshot> = {}): Snapshot {
   return fromPartial<Snapshot>({
     appearance: 'system',
-    accent: '#0071e3',
+    accent: '#0088fe',
     reducedMotion: false,
     minimizeToTrayOnClose: false,
     zoom: 100,
@@ -17,7 +17,7 @@ function snapshot(overrides: Partial<Snapshot> = {}): Snapshot {
     mcpPort: 38416,
     warnings: [],
     presets: [
-      { value: '#0071e3', label: '蓝', onAccent: '#ffffff' },
+      { value: '#0088fe', label: '蓝', onAccent: '#ffffff' },
       { value: '#ffbe00', label: '黄', onAccent: '#000000' }
     ],
     appearances: ['light', 'dark', 'system'],
@@ -147,6 +147,36 @@ describe('settings store', () => {
     expect(store.error).toBe('服务已关闭')
   })
 
+  it('连续快速切换 setMCPEnabled 时按序串行提交且以最后一次结果为准', async () => {
+    const order: boolean[] = []
+    let releaseFirst!: () => void
+    const firstGate = new Promise<void>(resolve => {
+      releaseFirst = resolve
+    })
+    const runtime = fakeRuntime(snapshot({ mcpEnabled: false })).runtime
+    runtime.update = async patch => {
+      const nextEnabled = Boolean(patch.mcpEnabled)
+      order.push(nextEnabled)
+      if (order.length === 1) await firstGate
+      return snapshot({ mcpEnabled: nextEnabled })
+    }
+
+    const store = useSettingsStore()
+    const p1 = store.setMCPEnabled(true, runtime)
+    const p2 = store.setMCPEnabled(false, runtime)
+    const p3 = store.setMCPEnabled(true, runtime)
+
+    // 第一个请求未落地前，后续请求不得并发发出。
+    await Promise.resolve()
+    expect(order).toEqual([true])
+
+    releaseFirst()
+    await Promise.all([p1, p2, p3])
+
+    expect(order).toEqual([true, false, true])
+    expect(store.mcpEnabled).toBe(true)
+  })
+
   it('事件推送的快照整体覆盖本地缓存', () => {
     const store = useSettingsStore()
 
@@ -226,7 +256,7 @@ describe('settings store', () => {
 
 describe('accent foreground', () => {
   it('按 Go 下发的 presets 查表', () => {
-    expect(onAccentFor('#0071e3', snapshot().presets)).toBe('#ffffff')
+    expect(onAccentFor('#0088fe', snapshot().presets)).toBe('#ffffff')
     expect(onAccentFor('#ffbe00', snapshot().presets)).toBe('#000000')
   })
 

@@ -567,7 +567,7 @@ describe('LibraryPage：可用性感知接线', () => {
    * 开关，又继续压缩列表可视高度。jsdom 里 web-ui-collapse 不保证已升级，open 既可能是
    * 属性字符串（未升级）也可能是 reflect 出来的空串/缺失（已升级），两种情况一起判。
    */
-  it('进入选择态时筛选面板自动收起', async () => {
+  it('进入选择态时保持筛选面板展开状态，禁用筛选表单项并保留排序表单项', async () => {
     const mounted = await mountPage()
 
     const collapseOpen = () => {
@@ -585,7 +585,11 @@ describe('LibraryPage：可用性感知接线', () => {
       button(mounted.host, '选择').click()
       await nextTick()
 
-      expect(collapseOpen()).toBe(false)
+      expect(collapseOpen()).toBe(true)
+      const panel = mounted.host.querySelector('#library-filter-panel')!
+      expect(panel.querySelector('web-ui-input[aria-label="按标签筛选"]')?.hasAttribute('disabled')).toBe(true)
+      expect(panel.querySelector('web-ui-select[aria-label="排序"]')?.hasAttribute('disabled')).toBe(false)
+      expect(panel.querySelector('web-ui-select[aria-label="排序方向"]')?.hasAttribute('disabled')).toBe(false)
     } finally {
       await mounted.close()
     }

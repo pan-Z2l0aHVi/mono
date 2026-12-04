@@ -57,33 +57,4 @@ describe('useMapActionStack', () => {
     expect(undone?.type).toBe('focus')
     expect(stack.focusedNodeId.value).toBeNull()
   })
-
-  it('搜索聚焦隐藏孤立节点时记录复合动作，一次撤销同步恢复隐藏与旧焦点', () => {
-    const nodes = ref<NodeTopologySnapshot[]>([
-      { id: 'main', componentHash: 'h-main', isolated: false },
-      { id: 'iso', componentHash: 'h-iso', isolated: true }
-    ])
-    const edges = ref<EdgeTopologySnapshot[]>([])
-
-    const stack = useMapActionStack({ nodes: () => nodes.value, edges: () => edges.value })
-    stack.focusNode('main')
-    stack.toggleIsolatedVisible()
-    expect(stack.isolatedVisible.value).toBe(false)
-    expect(stack.focusedNodeId.value).toBe('main')
-
-    // 选中被隐藏的孤立节点 -> 自动展开孤立层并切换焦点（单条复合动作）
-    stack.focusNode('iso', { revealIsolated: true })
-    expect(stack.isolatedVisible.value).toBe(true)
-    expect(stack.focusedNodeId.value).toBe('iso')
-
-    // 一步撤销同时恢复隐藏态与旧焦点
-    stack.undo()
-    expect(stack.isolatedVisible.value).toBe(false)
-    expect(stack.focusedNodeId.value).toBe('main')
-
-    // 一步重做同时恢复展开与孤立节点焦点
-    stack.redo()
-    expect(stack.isolatedVisible.value).toBe(true)
-    expect(stack.focusedNodeId.value).toBe('iso')
-  })
 })

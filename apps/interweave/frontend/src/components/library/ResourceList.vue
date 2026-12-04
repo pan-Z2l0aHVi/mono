@@ -59,6 +59,7 @@ const emit = defineEmits<{
   startRename: [resource: ResourceView]
   editTags: [resource: ResourceView]
   delete: [resource: ResourceView]
+  deleteSelected: []
   recover: [source: ResourceSourceView]
   toggle: [resourceId: string]
   setChecked: [resourceId: string, checked: boolean]
@@ -573,6 +574,7 @@ const copyShortcutHint = computed(() => (isMacPlatform() ? '⌘C' : 'Ctrl+C'))
 
 function onRowSelect(resource: ResourceView, event?: MouseEvent) {
   if (sweep.consumeRowClick()) return
+  if (!props.selectionMode && hasActiveTextSelection()) return
   if (event && isPrimarySelectionModifier(event)) {
     event.preventDefault()
     emit('modifierSelect', resource)
@@ -593,23 +595,30 @@ onBeforeUnmount(onBeforeUnmountHooks)
 const openWithMenuLabel = computed(() => '打开方式')
 const defaultOpenWithAppLabel = computed(() => '系统默认应用')
 
+const isBatchContextMenu = computed(() => props.selectionMode && props.checkedIds.length > 1)
+const deleteMenuLabel = computed(() => (isBatchContextMenu.value ? '批量删除' : '删除'))
+
 function handleOpenDefault(resource: ResourceView | null) {
+  if (isBatchContextMenu.value) return
   if (resource) emit('openDefault', resource)
   closeContextMenu()
 }
 
 function handleShowInFileManager(resource: ResourceView | null) {
+  if (isBatchContextMenu.value) return
   const source = availableFileSource(resource)
   if (source) emit('showInFileManager', source)
   closeContextMenu()
 }
 
 function handleCopy(resource: ResourceView | null) {
+  if (isBatchContextMenu.value) return
   if (resource) emit('copy', resource)
   closeContextMenu()
 }
 
 function handleCopyLocation(source: ResourceSourceView | null) {
+  if (isBatchContextMenu.value) return
   if (source) emit('copyLocation', source)
   closeContextMenu()
 }
@@ -639,26 +648,35 @@ function contextUnavailableSource(resource: ResourceView | null) {
 }
 
 function handleStartRename(resource: ResourceView | null) {
+  if (isBatchContextMenu.value) return
   if (resource) emit('startRename', resource)
   closeContextMenu()
 }
 
 function handleTags(resource: ResourceView | null) {
+  if (isBatchContextMenu.value) return
   if (resource) emit('editTags', resource)
   closeContextMenu()
 }
 
 function handleDelete(resource: ResourceView | null) {
+  if (isBatchContextMenu.value) {
+    emit('deleteSelected')
+    closeContextMenu()
+    return
+  }
   if (resource) emit('delete', resource)
   closeContextMenu()
 }
 
 function handleDetail(resource: ResourceView | null) {
+  if (isBatchContextMenu.value) return
   if (resource) emit('detail', resource)
   closeContextMenu()
 }
 
 function handleRecover(source: ResourceSourceView | null) {
+  if (isBatchContextMenu.value) return
   if (source) emit('recover', source)
   closeContextMenu()
 }
@@ -836,14 +854,18 @@ function handleRenameChange(resource: ResourceView, event: WebUiEvent<WebUiEdita
       shadow root，这个属性在那边是惰性的，项照常显示。
     -->
     <div class="contents" slot="context-menu-hidden">
-      <web-ui-dropdown-item v-if="contextResource" @click="handleDetail(contextResource)">
+      <web-ui-dropdown-item
+        v-if="contextResource"
+        :disabled="isBatchContextMenu"
+        @click="handleDetail(contextResource)"
+      >
         <web-ui-icon slot="prefix" :icon="lucideInfo" :size="14" />
         详情
       </web-ui-dropdown-item>
-      <web-ui-dropdown-item v-if="contextResource?.available" submenu>
+      <web-ui-dropdown-item v-if="contextResource?.available" submenu :disabled="isBatchContextMenu">
         <web-ui-icon slot="prefix" :icon="arrowUpRight" :size="14" />
         {{ openWithMenuLabel }}
-        <web-ui-dropdown-item @click="handleOpenDefault(contextResource)">
+        <web-ui-dropdown-item :disabled="isBatchContextMenu" @click="handleOpenDefault(contextResource)">
           <img
             v-if="defaultOpenWithIconUrl"
             slot="prefix"
@@ -860,6 +882,7 @@ function handleRenameChange(resource: ResourceView, event: WebUiEvent<WebUiEdita
         </web-ui-dropdown-item>
         <web-ui-dropdown-item
           v-if="availableFileSource(contextResource)"
+          :disabled="isBatchContextMenu"
           @click="handleShowInFileManager(contextResource)"
         >
           <img
@@ -877,13 +900,18 @@ function handleRenameChange(resource: ResourceView, event: WebUiEvent<WebUiEdita
           {{ fileManagerLabel() }}
         </web-ui-dropdown-item>
       </web-ui-dropdown-item>
-      <web-ui-dropdown-item v-if="contextResource?.available" @click="handleCopy(contextResource)">
+      <web-ui-dropdown-item
+        v-if="contextResource?.available"
+        :disabled="isBatchContextMenu"
+        @click="handleCopy(contextResource)"
+      >
         <web-ui-icon slot="prefix" :icon="icOutlineContentCopy" :size="14" />
         拷贝
         <span slot="suffix" class="text-xs text-(--wui-color-text-tertiary)">{{ copyShortcutHint }}</span>
       </web-ui-dropdown-item>
       <web-ui-dropdown-item
         v-if="copyableSource(contextResource)"
+        :disabled="isBatchContextMenu"
         @click="handleCopyLocation(copyableSource(contextResource))"
       >
         <web-ui-icon slot="prefix" :icon="icOutlineContentCopy" :size="14" />
@@ -891,24 +919,34 @@ function handleRenameChange(resource: ResourceView, event: WebUiEvent<WebUiEdita
       </web-ui-dropdown-item>
       <web-ui-dropdown-item
         v-if="wallpaperCapableResource(contextResource)"
+        :disabled="isBatchContextMenu"
         @click="handleSetWallpaper(contextResource)"
       >
         <web-ui-icon slot="prefix" :icon="lucideImage" :size="14" />
         设为桌面壁纸
       </web-ui-dropdown-item>
       <web-ui-dropdown-divider />
-      <web-ui-dropdown-item v-if="contextResource" @click="handleStartRename(contextResource)">
+      <web-ui-dropdown-item
+        v-if="contextResource"
+        :disabled="isBatchContextMenu"
+        @click="handleStartRename(contextResource)"
+      >
         <web-ui-icon slot="prefix" :icon="lucidePenLine" :size="14" />
         重命名
       </web-ui-dropdown-item>
       <web-ui-dropdown-item
         v-if="contextResource && !contextResource.available && contextUnavailableSource(contextResource)"
+        :disabled="isBatchContextMenu"
         @click="handleRecover(contextUnavailableSource(contextResource))"
       >
         <web-ui-icon slot="prefix" :icon="lucideRefreshCw" :size="14" />
         找回资源
       </web-ui-dropdown-item>
-      <web-ui-dropdown-item v-if="contextResource?.available" @click="handleTags(contextResource)">
+      <web-ui-dropdown-item
+        v-if="contextResource?.available"
+        :disabled="isBatchContextMenu"
+        @click="handleTags(contextResource)"
+      >
         <web-ui-icon slot="prefix" :icon="lucideTags" :size="14" />
         标签
       </web-ui-dropdown-item>
@@ -918,7 +956,7 @@ function handleRenameChange(resource: ResourceView, event: WebUiEvent<WebUiEdita
         @click="handleDelete(contextResource)"
       >
         <web-ui-icon slot="prefix" class="[--wui-icon-color:var(--wui-color-danger)]" :icon="octiconTrash16" />
-        删除
+        {{ deleteMenuLabel }}
       </web-ui-dropdown-item>
     </div>
   </web-ui-context-menu>

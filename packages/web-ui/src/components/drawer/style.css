@@ -467,7 +467,12 @@ dialog.is-dragging .wui-drawer-drag-zone {
   overscroll-behavior: contain;
   flex: 1;
 
-  padding: var(--wui-drawer-content-padding, var(--wui-space-5, 20px));
+  padding: var(
+    --wui-drawer-content-padding,
+    var(--wui-drawer-content-padding-top, var(--wui-space-5, 20px))
+      var(--wui-drawer-content-padding-inline, var(--wui-space-5, 20px))
+      var(--wui-drawer-content-padding-bottom, var(--wui-space-5, 20px))
+  );
 
   font-size: var(--wui-font-size, 14px);
   line-height: var(--wui-line-height-normal, 1.5);

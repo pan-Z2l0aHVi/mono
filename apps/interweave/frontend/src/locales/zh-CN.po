@@ -71,12 +71,6 @@ msgstr "网页"
 #: src/components/library/Toolbar.vue
 #: src/components/library/Toolbar.vue
 #: src/components/library/presentation.ts
-msgid "源代码"
-msgstr "源代码"
-
-#: src/components/library/Toolbar.vue
-#: src/components/library/Toolbar.vue
-#: src/components/library/presentation.ts
 msgid "文件"
 msgstr "文件"
 
@@ -423,14 +417,6 @@ msgid "设置已回退到默认值"
 msgstr "设置已回退到默认值"
 
 #: src/components/AppNav.vue
-msgid "资料库"
-msgstr "资料库"
-
-#: src/components/AppNav.vue
-msgid "关系图谱"
-msgstr "关系图谱"
-
-#: src/components/AppNav.vue
 msgid "应用导航"
 msgstr "应用导航"
 
@@ -482,6 +468,7 @@ msgstr "常规"
 msgid "外观"
 msgstr "外观"
 
+#: src/components/AppNav.vue
 #: src/components/SettingsDialog.vue
 msgid "资源库"
 msgstr "资源库"
@@ -489,11 +476,6 @@ msgstr "资源库"
 #: src/components/SettingsDialog.vue
 msgid "设置分区"
 msgstr "设置分区"
-
-#: src/components/SettingsDialog.vue
-#: src/components/SettingsDialog.vue
-msgid "界面语言"
-msgstr "界面语言"
 
 #: src/components/SettingsDialog.vue
 #: src/components/SettingsDialog.vue
@@ -712,14 +694,8 @@ msgstr "移除"
 #. 0: `${(props.queue.length)}`
 #. 0: `${(count)}`
 #. 0: `${(total)}`
-#. 0: `${(total)}`
-#. 0: `${(total)}`
-#. 0: `${(total)}`
 #: src/components/library/AddDialog.vue
 #: src/components/library/RestoreDialog.vue
-#: src/components/map/MapResourceDrawer.vue
-#: src/components/map/MapResourceDrawer.vue
-#: src/components/map/MapResourceDrawer.vue
 #: src/components/map/MapResourceDrawer.vue
 msgid "{0} 项"
 msgstr "{0} 项"
@@ -799,6 +775,7 @@ msgstr "修改 {0} 的名称"
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/ResourceList.vue
+#: src/pages/map/index.vue
 msgid "重命名"
 msgstr "重命名"
 
@@ -956,12 +933,10 @@ msgid "修改 {0} 的标题"
 msgstr "修改 {0} 的标题"
 
 #: src/components/library/DetailDrawer.vue
-#: src/pages/map/index.vue
 msgid "预览"
 msgstr "预览"
 
 #: src/components/library/DetailDrawer.vue
-#: src/pages/map/index.vue
 msgid "打开"
 msgstr "打开"
 
@@ -1151,6 +1126,7 @@ msgid "详情"
 msgstr "详情"
 
 #: src/components/library/ResourceList.vue
+#: src/pages/map/index.vue
 msgid "设为桌面壁纸"
 msgstr "设为桌面壁纸"
 
@@ -1680,20 +1656,6 @@ msgid "查看 {0} 项共同资源"
 msgstr "查看 {0} 项共同资源"
 
 #: src/components/map/MapHeader.vue
-#: src/components/map/MapHeader.vue
-msgid "隐藏孤立标签"
-msgstr "隐藏孤立标签"
-
-#. 0: `${(isolatedCount)}`
-#: src/components/map/MapHeader.vue
-msgid "显示 {0} 个孤立标签"
-msgstr "显示 {0} 个孤立标签"
-
-#: src/components/map/MapHeader.vue
-msgid "显示孤立标签"
-msgstr "显示孤立标签"
-
-#: src/components/map/MapHeader.vue
 msgid "画布视图控制"
 msgstr "画布视图控制"
 
@@ -1725,10 +1687,6 @@ msgid "标签搜索结果"
 msgstr "标签搜索结果"
 
 #: src/components/map/MapHeader.vue
-msgid "已隐藏"
-msgstr "已隐藏"
-
-#: src/components/map/MapHeader.vue
 msgid "未找到匹配的标签"
 msgstr "未找到匹配的标签"
 
@@ -1742,10 +1700,6 @@ msgstr "搜索标签"
 #: src/components/map/MapResourceDrawer.vue
 msgid "未标记资源"
 msgstr "未标记资源"
-
-#: src/components/map/MapResourceDrawer.vue
-msgid "在资料库中查看"
-msgstr "在资料库中查看"
 
 #: src/components/map/MapResourceDrawer.vue
 msgid "关联标签"
@@ -1787,18 +1741,10 @@ msgstr "正在构建关系图谱…"
 msgid "关系图谱还是空的"
 msgstr "关系图谱还是空的"
 
-#: src/pages/map/index.vue
-msgid "先在资料库中导入资源并打上标签，关系图谱会自动为您编织主题网络。"
-msgstr "先在资料库中导入资源并打上标签，关系图谱会自动为您编织主题网络。"
-
 #. 0: `${(props.unconnectedCount)}`
 #: src/components/map/MapCanvas.vue
 msgid "查看 {0} 项未标记资源"
 msgstr "查看 {0} 项未标记资源"
-
-#: src/pages/map/index.vue
-msgid "前往资料库导入"
-msgstr "前往资料库导入"
 
 #. 0: `${(deleteTarget.title)}`
 #: src/pages/map/index.vue
@@ -2060,3 +2006,34 @@ msgstr "更新资源状态失败"
 #: src/components/library/DuplicateConfirmDialog.vue
 msgid "跳过"
 msgstr "跳过"
+
+#: src/components/AppNav.vue
+msgid "图谱"
+msgstr "图谱"
+
+#: src/components/library/ResourceList.vue
+msgid "批量删除"
+msgstr "批量删除"
+
+#: src/components/library/Toolbar.vue
+#: src/components/library/Toolbar.vue
+#: src/components/library/presentation.ts
+msgid "源码"
+msgstr "源码"
+
+#: src/components/SettingsDialog.vue
+#: src/components/SettingsDialog.vue
+msgid "语言"
+msgstr "语言"
+
+#: src/components/map/MapResourceDrawer.vue
+msgid "在资源库中查看"
+msgstr "在资源库中查看"
+
+#: src/pages/map/index.vue
+msgid "前往资源库导入"
+msgstr "前往资源库导入"
+
+#: src/pages/map/index.vue
+msgid "先在资源库中导入资源并打上标签，关系图谱会自动为您编织主题网络。"
+msgstr "先在资源库中导入资源并打上标签，关系图谱会自动为您编织主题网络。"

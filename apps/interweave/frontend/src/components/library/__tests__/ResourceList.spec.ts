@@ -2377,6 +2377,53 @@ describe('ResourceList：设为桌面壁纸菜单', () => {
       mounted.unmount()
     }
   })
+
+  it('选择态多选时右键菜单显示批量删除且其余选项全部禁用', async () => {
+    const onDeleteSelected = vi.fn<() => void>()
+    const onDelete = vi.fn<() => void>()
+    const mounted = await mountList(
+      [resource({ id: 'r1' }), resource({ id: 'r2' })],
+      ['r1', 'r2'],
+      { selectionMode: true },
+      { onDeleteSelected, onDelete }
+    )
+    try {
+      mounted.rows[0].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+      await nextTick()
+
+      const items = [...mounted.host.querySelectorAll('web-ui-context-menu > .contents > web-ui-dropdown-item')]
+      const deleteItem = items.at(-1)!
+      expect(deleteItem.textContent?.trim()).toBe('批量删除')
+      expect(deleteItem.hasAttribute('disabled')).toBe(false)
+
+      for (const item of items.slice(0, -1)) {
+        expect(item.hasAttribute('disabled')).toBe(true)
+      }
+
+      ;(deleteItem as HTMLElement).click()
+      await nextTick()
+      expect(onDeleteSelected).toHaveBeenCalledOnce()
+      expect(onDelete).not.toHaveBeenCalled()
+    } finally {
+      mounted.unmount()
+    }
+  })
+
+  it('存在文本选区时点击行不触发 select', async () => {
+    const onSelect = vi.fn<() => void>()
+    const mounted = await mountList([resource({ id: 'r1' })], [], {}, { onSelect })
+    const getSelectionSpy = vi.spyOn(window, 'getSelection').mockReturnValue({
+      toString: () => 'selected text'
+    } as unknown as Selection)
+    try {
+      mounted.rows[0].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+      await nextTick()
+      expect(onSelect).not.toHaveBeenCalled()
+    } finally {
+      getSelectionSpy.mockRestore()
+      mounted.unmount()
+    }
+  })
 })
 
 /*

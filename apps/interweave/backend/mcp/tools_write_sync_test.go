@@ -40,7 +40,7 @@ func newFullTestServer(t *testing.T) (*Server, *core.Library, string) {
 			return SettingsSnapshot{
 				Locale:        "zh-CN",
 				Appearance:    "dark",
-				Accent:        "#0071e3",
+				Accent:        "#0088fe",
 				ReducedMotion: false,
 				Zoom:          100,
 			}

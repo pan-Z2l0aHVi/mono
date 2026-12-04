@@ -18,7 +18,7 @@
 }
 
 :host([variant='secondary']) {
-  --wui-internal-input-number-secondary-bg: var(--wui-color-surface-secondary, #eeeef4);
+  --wui-internal-input-number-secondary-bg: var(--wui-color-surface-secondary, #e4e4ec);
   --wui-internal-num-btn-bg: color-mix(
     in srgb,
     var(--wui-color-text, #1b1b20) 6%,

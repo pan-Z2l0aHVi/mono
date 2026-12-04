@@ -192,6 +192,8 @@ describe('SyncFoldersSettings 焦点与卡片几何（浏览器）', () => {
     await vi.waitFor(() => expect(syncHost.querySelectorAll('web-ui-dialog')[1]?.hasAttribute('open')).toBe(true))
 
     const settingsCard = query(settingsHost.querySelector('web-ui-dialog')?.shadowRoot, 'dialog')
+    const settingsBody = query(settingsHost.querySelector('web-ui-dialog')?.shadowRoot, '.wui-dialog-body')
+    expect(getComputedStyle(settingsBody).paddingBottom).toBe('14px')
     const filterDialog = query(syncHost.querySelectorAll<WebUiDialog>('web-ui-dialog')[1]?.shadowRoot, 'dialog')
     const sRect = settingsCard.getBoundingClientRect()
     const fRect = filterDialog.getBoundingClientRect()
@@ -216,7 +218,7 @@ describe('SyncFoldersSettings 焦点与卡片几何（浏览器）', () => {
             open: true,
             closable: true,
             class:
-              '[--wui-dialog-width:min(90vw,480px)] [--wui-dialog-inline-padding:20px] [--wui-dialog-desc-focus-padding:24px] [--wui-dialog-max-height:max(0px,calc(min(90vh,520px)_-_160px))]'
+              '[--wui-dialog-width:min(90vw,480px)] [--wui-dialog-inline-padding:20px] [--wui-dialog-padding:initial] [--wui-dialog-padding-top:20px] [--wui-dialog-padding-bottom:14px] [--wui-dialog-desc-focus-padding:6px] [--wui-dialog-desc-gap:6px] [--wui-dialog-max-height:max(0px,calc(min(90vh,520px)_-_160px))]'
           },
           [
             h(

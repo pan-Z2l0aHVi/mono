@@ -665,7 +665,7 @@ function statusSummary(folder: SyncFolderDTO): string {
 
 function statusDotClass(folder: SyncFolderDTO): string {
   const progress = progressByFolderId.value[folder.id]
-  if (progress?.syncing) return 'bg-(--wui-color-accent,#0071e3)'
+  if (progress?.syncing) return 'bg-(--wui-color-accent,#0088fe)'
   if (isMissingRoot(folder) || folder.status === 'paused_mass_delete') {
     return 'bg-(--wui-color-danger,#e43535)'
   }
@@ -689,7 +689,10 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
       />
     </div>
 
-    <div v-if="!loading && folders.length === 0" class="rounded-[18px] bg-(--wui-color-surface,#fff) px-[15px] py-6">
+    <div
+      v-if="!loading && folders.length === 0"
+      class="flex flex-1 items-center justify-center rounded-[18px] bg-(--wui-color-surface,#fff) px-[15px] py-6"
+    >
       <web-ui-empty
         title="尚未添加同步文件夹"
         description="点击左下角「+」选择本地目录，目录内的新增、重命名或移除将自动同步到资源库。"
@@ -702,7 +705,7 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
       ref="listboxRef"
       role="listbox"
       aria-label="自动同步文件夹列表"
-      class="flex flex-col gap-2"
+      class="flex flex-1 flex-col gap-2"
       @focusout="handleListboxFocusOut"
       @keydown="handleListboxKeydown"
     >
@@ -886,7 +889,7 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
         closable
         aria-dialog-label="过滤规则"
         :aria-close-label="webUiCloseLabel()"
-        class="[--wui-dialog-width:min(90vw,480px)] [--wui-dialog-inline-padding:20px] [--wui-dialog-desc-focus-padding:24px] [--wui-dialog-title-gap:8px] [--wui-dialog-max-height:max(0px,calc(min(90vh,520px)_-_152px_-_var(--wui-control-size,36px)))]"
+        class="[--wui-dialog-width:min(90vw,480px)] [--wui-dialog-inline-padding:20px] [--wui-dialog-padding:initial] [--wui-dialog-padding-top:20px] [--wui-dialog-padding-bottom:14px] [--wui-dialog-desc-focus-padding:6px] [--wui-dialog-desc-gap:16px] [--wui-dialog-title-gap:8px] [--wui-dialog-max-height:max(0px,calc(min(90vh,520px)_-_162px_-_var(--wui-control-size,36px)))]"
         @open-change="handleExclusionsOpenChange"
       >
         <div slot="header" class="relative z-1 -mr-[38px] flex w-[calc(100%+38px)] flex-col gap-4 font-normal">

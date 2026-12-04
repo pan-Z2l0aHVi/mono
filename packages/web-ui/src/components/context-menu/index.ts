@@ -12,6 +12,7 @@ import {
 import { normalizeNumber } from '@/shared/normalize'
 import { dispatchOpenChangeEvent } from '@/shared/open-state'
 import { registerModalLayer, unregisterModalLayer } from '@/shared/overlay/modal-layer-stack'
+import { modalPlatform } from '@/shared/overlay/overlay'
 import { defineOverlayPositioningGeneration } from '@/shared/overlay/positioning-generation'
 import { findNearestTheme } from '@/shared/overlay/theme-overlay-scope'
 
@@ -305,6 +306,7 @@ export class WebUiContextMenu extends LitElement {
     void computePosition({ getBoundingClientRect: () => new DOMRect(this._x, this._y, 0, 0) }, panel, {
       strategy: 'fixed',
       placement: placements[0],
+      platform: modalPlatform,
       middleware: [
         flip({ fallbackPlacements: [...placements], padding: boundaryPadding }),
         shift({ padding: boundaryPadding, crossAxis: true })
@@ -401,9 +403,10 @@ export class WebUiContextMenu extends LitElement {
       const canOpenRight = itemRect.right + submenu.panel.offsetWidth + padding <= window.innerWidth
       const epoch = (this._submenuPositionEpochs.get(submenu.panel) ?? 0) + 1
       this._submenuPositionEpochs.set(submenu.panel, epoch)
-      void computePosition(item, submenu.panel, {
+      void computePosition({ getBoundingClientRect: () => item.getBoundingClientRect() }, submenu.panel, {
         strategy: 'fixed',
         placement: canOpenRight ? 'right-start' : 'left-start',
+        platform: modalPlatform,
         middleware: [shift({ padding, crossAxis: true })]
       }).then(({ x, y, middlewareData }) => {
         if (!submenu.panel.isConnected || epoch !== this._submenuPositionEpochs.get(submenu.panel)) return

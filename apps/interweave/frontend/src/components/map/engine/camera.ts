@@ -42,10 +42,7 @@ export function zoomAtScreenPoint(
 }
 
 /** 计算当前可见节点的包围盒；无可见节点时返回 null。 */
-export function computeVisibleBounds(
-  nodes: readonly Pick<RenderTagNode, 'x' | 'y' | 'radius' | 'isolated'>[],
-  isolatedVisible: boolean
-): MapBounds | null {
+export function computeVisibleBounds(nodes: readonly Pick<RenderTagNode, 'x' | 'y' | 'radius'>[]): MapBounds | null {
   let minX = Number.POSITIVE_INFINITY
   let maxX = Number.NEGATIVE_INFINITY
   let minY = Number.POSITIVE_INFINITY
@@ -53,7 +50,6 @@ export function computeVisibleBounds(
   let found = false
 
   for (const node of nodes) {
-    if (!isolatedVisible && node.isolated) continue
     found = true
     const pad = node.radius + 26
     if (node.x - pad < minX) minX = node.x - pad
@@ -68,12 +64,11 @@ export function computeVisibleBounds(
 
 /** 计算将可见节点恰好装入视口的目标相机状态。 */
 export function computeFitViewCamera(
-  nodes: readonly Pick<RenderTagNode, 'x' | 'y' | 'radius' | 'isolated'>[],
-  isolatedVisible: boolean,
+  nodes: readonly Pick<RenderTagNode, 'x' | 'y' | 'radius'>[],
   viewport: ViewportSize,
   padding = FIT_VIEW_PADDING
 ): CameraState {
-  const bounds = computeVisibleBounds(nodes, isolatedVisible)
+  const bounds = computeVisibleBounds(nodes)
   if (!bounds || viewport.width <= 0 || viewport.height <= 0) {
     return { x: 0, y: 0, zoom: DEFAULT_ZOOM }
   }

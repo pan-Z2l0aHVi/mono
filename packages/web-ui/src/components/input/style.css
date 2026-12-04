@@ -40,7 +40,7 @@
 }
 
 :host([variant='secondary']) .wui-input-inner {
-  background: var(--wui-color-surface-secondary, #eeeef4);
+  background: var(--wui-color-surface-secondary, #e4e4ec);
 }
 
 :host([variant='ghost']) .wui-input-inner {

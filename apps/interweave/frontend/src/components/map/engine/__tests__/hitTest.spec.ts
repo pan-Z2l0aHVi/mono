@@ -41,9 +41,8 @@ describe('map/engine/hitTest', () => {
     const iso = makeNode({ id: 'iso', x: 0, y: 120, radius: 18, isolated: true })
     const edges: RenderTagEdge[] = [{ id: 'a::b', sourceId: 'a', targetId: 'b', weight: 2 }]
 
-    expect(hitTestMap({ x: 5, y: 0 }, [a, b, iso], edges, 1, true)).toEqual({ kind: 'node', nodeId: 'a' })
-    expect(hitTestMap({ x: 0, y: 120 }, [a, b, iso], edges, 1, true)).toEqual({ kind: 'node', nodeId: 'iso' })
-    expect(hitTestMap({ x: 0, y: 120 }, [a, b, iso], edges, 1, false)).toBeNull()
+    expect(hitTestMap({ x: 5, y: 0 }, [a, b, iso], edges, 1)).toEqual({ kind: 'node', nodeId: 'a' })
+    expect(hitTestMap({ x: 0, y: 120 }, [a, b, iso], edges, 1)).toEqual({ kind: 'node', nodeId: 'iso' })
   })
 
   it('能够命中 S 形三次贝塞尔曲线中段与弯曲处，且端点对调对称', () => {
@@ -64,19 +63,19 @@ describe('map/engine/hitTest', () => {
 
     const q1 = evalCubicBezier(a, ab.cp1, ab.cp2, b, 0.25)
     const mid = evalCubicBezier(a, ab.cp1, ab.cp2, b, 0.5)
-    expect(hitTestMap(q1, [a, b], edges, 1, true)).toEqual({
+    expect(hitTestMap(q1, [a, b], edges, 1)).toEqual({
       kind: 'edge',
       edgeId: 'a::b',
       sourceId: 'a',
       targetId: 'b'
     })
-    expect(hitTestMap(mid, [a, b], edges, 1, true)).toEqual({
+    expect(hitTestMap(mid, [a, b], edges, 1)).toEqual({
       kind: 'edge',
       edgeId: 'a::b',
       sourceId: 'a',
       targetId: 'b'
     })
-    expect(hitTestMap({ x: 120, y: 180 }, [a, b], edges, 1, true)).toBeNull()
+    expect(hitTestMap({ x: 120, y: 180 }, [a, b], edges, 1)).toBeNull()
   })
 
   it('buildUntaggedNodes 在主体右侧生成零散灰色节点', () => {

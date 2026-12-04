@@ -286,7 +286,7 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
     closable
     aria-dialog-label="设置"
     :aria-close-label="webUiCloseLabel()"
-    class="[--wui-dialog-width:min(90vw,480px)] [--wui-dialog-inline-padding:20px] [--wui-dialog-desc-focus-padding:24px] [--wui-dialog-max-height:max(0px,calc(min(90vh,520px)_-_160px))]"
+    class="[--wui-dialog-width:min(90vw,480px)] [--wui-dialog-inline-padding:20px] [--wui-dialog-padding:initial] [--wui-dialog-padding-top:20px] [--wui-dialog-padding-bottom:14px] [--wui-dialog-desc-focus-padding:6px] [--wui-dialog-desc-gap:6px] [--wui-dialog-max-height:max(0px,calc(min(90vh,520px)_-_160px))]"
     @open-change="handleOpenChange"
   >
     <div slot="header" class="relative z-1 -mr-[38px] flex w-[calc(100%+38px)] flex-col gap-4 font-normal">
@@ -299,18 +299,20 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
     </div>
 
     <div class="flex min-h-(--wui-dialog-max-height) flex-col">
-      <!-- 通用：「界面语言」放在首位，其下为托盘行为与可折叠的本地 MCP 服务配置。 -->
+      <!-- 通用：「语言」放在首位，其下为托盘行为与可折叠的本地 MCP 服务配置。 -->
       <div v-if="activeTab === 'general'" class="flex flex-col">
         <p :class="settingsCaptionClass">通用</p>
         <div :class="settingsGroupClass">
           <div :class="settingsRowClass">
-            <span class="text-sm text-(--wui-color-text)">界面语言</span>
+            <span class="text-sm text-(--wui-color-text)">语言</span>
             <web-ui-select
               portal
-              variant="secondary"
+              variant="ghost"
+              align="right"
+              placement="bottom-end"
               :value="locale"
-              aria-label="界面语言"
-              class="[--wui-input-width:152px]"
+              aria-label="语言"
+              class="[--wui-input-width:auto]"
               @change="handleLocaleChange"
             >
               <web-ui-option v-for="item in LOCALE_OPTIONS" :key="item.value" :value="item.value">
@@ -350,7 +352,9 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
                 <div class="flex min-w-0 items-center justify-between gap-3">
                   <span class="text-sm text-(--wui-color-text)">服务状态</span>
                   <div class="flex min-w-0 items-center gap-2">
-                    <span class="inline-flex items-center gap-1.5 text-[12px] font-medium text-(--wui-color-text)">
+                    <span
+                      class="inline-flex items-center gap-1.5 text-[12px] font-medium text-(--wui-color-text-secondary)"
+                    >
                       <span
                         class="inline-block size-1.5 shrink-0 rounded-full"
                         :class="mcpStatusDotClass"
@@ -404,7 +408,7 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
                 <span class="shrink-0 text-sm text-(--wui-color-text)">服务地址</span>
                 <div class="flex min-w-0 items-center gap-1">
                   <code
-                    class="min-w-0 truncate rounded-full bg-black/5 px-1 py-0 font-mono text-[12px] text-(--wui-color-text) dark:bg-white/8"
+                    class="min-w-0 truncate rounded-full bg-black/5 px-1 py-0 font-mono text-[12px] text-(--wui-color-text-secondary) dark:bg-white/8"
                     >{{ mcpEndpointUrl }}</code
                   >
                   <CopyIconButton

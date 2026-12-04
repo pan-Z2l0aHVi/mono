@@ -68,7 +68,7 @@ export const PLACEHOLDER_SNAPSHOT: Snapshot = {
   resolvedLocale: 'zh-CN',
   locales: ['system', 'zh-CN', 'en'],
   appearance: 'system',
-  accent: '#0071e3',
+  accent: '#0088fe',
   reducedMotion: false,
   minimizeToTrayOnClose: false,
   zoom: 100,
@@ -76,7 +76,7 @@ export const PLACEHOLDER_SNAPSHOT: Snapshot = {
   mcpPort: 38416,
   warnings: [],
   presets: [
-    { value: '#0071e3', label: '蓝', onAccent: '#ffffff' },
+    { value: '#0088fe', label: '蓝', onAccent: '#ffffff' },
     { value: '#a54ca4', label: '紫', onAccent: '#ffffff' },
     { value: '#f54096', label: '粉', onAccent: '#ffffff' },
     { value: '#ff4b53', label: '红', onAccent: '#ffffff' },

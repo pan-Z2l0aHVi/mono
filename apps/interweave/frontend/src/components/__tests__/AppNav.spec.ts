@@ -87,8 +87,8 @@ describe('AppNav：主导航', () => {
   it('当前路由的导航项标记为 page，非当前项不带 aria-current', async () => {
     const mounted = await mountNav()
 
-    expect(navItem(mounted.host, '资料库').getAttribute('aria-current')).toBe('page')
-    expect(navItem(mounted.host, '关系图谱').hasAttribute('aria-current')).toBe(false)
+    expect(navItem(mounted.host, '资源库').getAttribute('aria-current')).toBe('page')
+    expect(navItem(mounted.host, '图谱').hasAttribute('aria-current')).toBe(false)
 
     await mounted.close()
   })
@@ -97,7 +97,7 @@ describe('AppNav：主导航', () => {
     const onNavigate = vi.fn<(key: string) => void>()
     const mounted = await mountNav({ onNavigate })
 
-    navItem(mounted.host, '关系图谱').click()
+    navItem(mounted.host, '图谱').click()
     await nextTick()
 
     expect(onNavigate).toHaveBeenCalledWith('map')
@@ -110,7 +110,7 @@ describe('AppNav：主导航', () => {
     const onNavigate = vi.fn<(key: string) => void>()
     const mounted = await mountNav({ onNavigate })
 
-    navItem(mounted.host, '资料库').click()
+    navItem(mounted.host, '资源库').click()
     await nextTick()
 
     expect(onNavigate).toHaveBeenCalledWith('library')
@@ -127,9 +127,9 @@ describe('AppNav：主导航', () => {
   it('collapse 时不渲染文字 label，只保留 aria-label', async () => {
     const mounted = await mountNav({ collapsed: true })
 
-    expect(mounted.host.textContent).not.toContain('资料库')
+    expect(mounted.host.textContent).not.toContain('资源库')
     // 收起态只剩图标：命中项仍在，但它不渲染文字 label。
-    expect(navItem(mounted.host, '资料库').textContent?.trim()).toBe('')
+    expect(navItem(mounted.host, '资源库').textContent?.trim()).toBe('')
 
     await mounted.close()
   })

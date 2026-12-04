@@ -95,7 +95,7 @@ func TestEndToEndMCPToolsAndSecurityMiddleware(t *testing.T) {
 			return interweaveMCP.SettingsSnapshot{
 				Locale:        "zh-CN",
 				Appearance:    "dark",
-				Accent:        "#0071e3",
+				Accent:        "#0088fe",
 				ReducedMotion: true,
 				Zoom:          110,
 			}

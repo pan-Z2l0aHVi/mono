@@ -208,7 +208,7 @@
   --wui-color-surface-raised: #f2f2f7;
   --wui-color-surface-control: #eeeef3;
   --wui-color-surface-control-shade: #1b1b30;
-  --wui-color-surface-secondary: #eeeef4;
+  --wui-color-surface-secondary: #e4e4ec;
   --wui-color-surface-track: #eeeef3;
   --wui-color-surface-menu: rgb(250 250 253 / 0.76);
   --wui-color-surface-glass: rgb(250 250 253 / 0.34);
@@ -291,7 +291,7 @@
   --wui-color-surface-raised: #2c2c2e;
   --wui-color-surface-control: #3a3a3c;
   --wui-color-surface-control-shade: #000;
-  --wui-color-surface-secondary: #3a3a3c;
+  --wui-color-surface-secondary: #343438;
   --wui-color-surface-track: #444446;
   --wui-color-surface-menu: rgb(49 49 53 / 0.74);
   --wui-color-surface-glass: rgb(44 44 46 / 0.42);
@@ -360,7 +360,7 @@
     --wui-color-surface-raised: #2c2c2e;
     --wui-color-surface-control: #3a3a3c;
     --wui-color-surface-control-shade: #000;
-    --wui-color-surface-secondary: #3a3a3c;
+    --wui-color-surface-secondary: #343438;
     --wui-color-surface-track: #444446;
     --wui-color-surface-menu: rgb(49 49 53 / 0.74);
     --wui-color-surface-glass: rgb(44 44 46 / 0.42);

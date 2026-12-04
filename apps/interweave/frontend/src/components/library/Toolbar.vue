@@ -287,7 +287,13 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
         class="flex flex-wrap gap-3 items-center px-8 mobile:px-3 text-sm text-(--wui-color-text-secondary)"
       >
         <label :class="filterLabelClass">
-          <web-ui-select portal :value="filterSource" class="[--wui-input-width:128px]" @change="handleSourceChange">
+          <web-ui-select
+            portal
+            :value="filterSource"
+            :disabled="selectionMode"
+            class="[--wui-input-width:128px]"
+            @change="handleSourceChange"
+          >
             <web-ui-option value="all" label="全部来源">全部来源</web-ui-option>
             <web-ui-option value="file" label="本地文件">本地文件</web-ui-option>
             <web-ui-option value="url" label="链接">链接</web-ui-option>
@@ -295,13 +301,19 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
         </label>
 
         <label :class="filterLabelClass">
-          <web-ui-select portal :value="filterKind" class="[--wui-input-width:128px]" @change="handleKindChange">
+          <web-ui-select
+            portal
+            :value="filterKind"
+            :disabled="selectionMode"
+            class="[--wui-input-width:128px]"
+            @change="handleKindChange"
+          >
             <web-ui-option value="all" label="全部类型">全部类型</web-ui-option>
             <web-ui-option value="image" label="图像">图像</web-ui-option>
             <web-ui-option value="video" label="视频">视频</web-ui-option>
             <web-ui-option value="audio" label="音乐">音乐</web-ui-option>
             <web-ui-option value="document" label="文档">文档</web-ui-option>
-            <web-ui-option value="json" label="源代码">源代码</web-ui-option>
+            <web-ui-option value="json" label="源码">源码</web-ui-option>
             <web-ui-option value="archive" label="压缩包">压缩包</web-ui-option>
             <web-ui-option value="web" label="网页">网页</web-ui-option>
             <web-ui-option value="file" label="文件">文件</web-ui-option>
@@ -313,6 +325,7 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
           <web-ui-select
             portal
             :value="filterAvailability"
+            :disabled="selectionMode"
             class="[--wui-input-width:128px]"
             @change="handleAvailabilityChange"
           >
@@ -324,10 +337,13 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
 
         <label :class="filterLabelClass">
           <!-- 默认 trigger 在组件 shadow 内，light DOM 无法注入 prefix slot；改用 trigger slot 自带 input。 -->
-          <web-ui-autocomplete portal :value="filterTag" @input="handleTagInput">
+          <web-ui-autocomplete portal :value="filterTag" :disabled="selectionMode" @input="handleTagInput">
             <web-ui-input
               slot="trigger"
               :value="filterTag"
+              clearable
+              :disabled="selectionMode"
+              :aria-clear-label="webUiClearLabel()"
               placeholder="按标签筛选"
               aria-label="按标签筛选"
               class="[--wui-input-width:200px]"
@@ -379,7 +395,13 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
           </web-ui-select>
         </label>
 
-        <web-ui-button v-if="hasActiveFilter" variant="ghost" @click="emit('reset')">
+        <web-ui-button
+          v-if="hasActiveFilter"
+          variant="ghost"
+          :disabled="selectionMode"
+          class="[--wui-button-color:var(--wui-color-text-secondary)]"
+          @click="emit('reset')"
+        >
           <web-ui-icon slot="prefix" :icon="lucideListRestart" />
           重置筛选
         </web-ui-button>

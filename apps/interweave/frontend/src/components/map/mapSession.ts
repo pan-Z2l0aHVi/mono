@@ -55,7 +55,6 @@ export interface MapSession {
   rawNodes: ComputedRef<TagNodeDTO[]>
   unconnectedCount: ComputedRef<number>
   totalResourceCount: ComputedRef<number>
-  isolatedCount: ComputedRef<number>
   renderEdges: ComputedRef<RenderTagEdge[]>
   renderNodes: ComputedRef<RenderTagNode[]>
   searchCandidates: ComputedRef<MapSearchCandidate[]>
@@ -107,7 +106,6 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
   const rawNodes = computed<TagNodeDTO[]>(() => globalMap.value?.tag_nodes ?? [])
   const unconnectedCount = computed(() => globalMap.value?.unconnected_resource_count ?? 0)
   const totalResourceCount = computed(() => globalMap.value?.total_resource_count ?? 0)
-  const isolatedCount = computed(() => rawNodes.value.filter(n => n.isolated).length)
 
   const renderEdges = computed<RenderTagEdge[]>(() =>
     (globalMap.value?.tag_edges ?? []).map(e => ({
@@ -494,7 +492,6 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
     rawNodes,
     unconnectedCount,
     totalResourceCount,
-    isolatedCount,
     renderEdges,
     renderNodes,
     searchCandidates,

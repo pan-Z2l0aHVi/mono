@@ -40,8 +40,7 @@ export class MapCanvasRenderer {
     hoveredNodeId: null,
     hoveredEdgeId: null,
     draggingNodeId: null,
-    searchPreviewIds: new Set(),
-    isolatedVisible: true
+    searchPreviewIds: new Set()
   }
 
   private camera: CameraState = { x: 0, y: 0, zoom: 1 }
@@ -199,7 +198,7 @@ export class MapCanvasRenderer {
     this.drawDotGrid(ctx, palette.dotColor)
 
     // 2. 构建可见节点索引与聚焦邻域集合
-    const { nodes, edges, focusedNodeId, focusedEdgeId, hoveredNodeId, hoveredEdgeId, isolatedVisible } = this.state
+    const { nodes, edges, focusedNodeId, focusedEdgeId, hoveredNodeId, hoveredEdgeId } = this.state
     const visibleNodes: RenderTagNode[] = []
     const nodeById = new Map<string, RenderTagNode>()
     let maxWeight = 1
@@ -208,7 +207,6 @@ export class MapCanvasRenderer {
     }
 
     for (const node of nodes) {
-      if (!isolatedVisible && node.isolated && node.kind !== 'untagged') continue
       visibleNodes.push(node)
       nodeById.set(node.id, node)
     }

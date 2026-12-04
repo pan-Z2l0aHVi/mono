@@ -355,8 +355,8 @@ describe('AppLayout：collapse preference 不跨视口泄漏', () => {
 
     expect(isDrawerMode()).toBe(false)
     expect(layoutRoot().sidebarCollapsed).toBe(true)
-    expect(navRoot().textContent).not.toContain('资料库')
-    expect(navRoot().querySelector('button[aria-label="资料库"]')).toBeTruthy()
+    expect(navRoot().textContent).not.toContain('资源库')
+    expect(navRoot().querySelector('button[aria-label="资源库"]')).toBeTruthy()
   })
 
   it('移动端断点下同一个 collapse preference 不把 drawer 导航压成 collapsed state', async () => {
@@ -367,14 +367,14 @@ describe('AppLayout：collapse preference 不跨视口泄漏', () => {
 
     expect(isDrawerMode()).toBe(true)
     expect(layoutRoot().sidebarCollapsed).toBe(true)
-    expect(navRoot().textContent).toContain('资料库')
+    expect(navRoot().textContent).toContain('资源库')
   })
 
   it('跨断点往返后 collapsed state 在桌面端恢复生效', async () => {
     await mountLayout()
     requestCollapse(true)
     await nextTick()
-    expect(navRoot().textContent).not.toContain('资料库')
+    expect(navRoot().textContent).not.toContain('资源库')
 
     // 换成移动端：layout 切到 drawer，壳的状态同步更新。
     viewport.setMatches(true)
@@ -382,14 +382,14 @@ describe('AppLayout：collapse preference 不跨视口泄漏', () => {
     expect(isDrawerMode()).toBe(true)
     expect(layoutRoot().mobile).toBe(true)
     expect(layoutRoot().sidebarCollapsed).toBe(true)
-    expect(navRoot().textContent).toContain('资料库')
+    expect(navRoot().textContent).toContain('资源库')
 
     // 切回桌面：collapse preference 原样恢复，不因为一次移动端往返被改写。
     viewport.setMatches(false)
     await nextTick()
     expect(isDrawerMode()).toBe(false)
     expect(layoutRoot().mobile).toBe(false)
-    expect(navRoot().textContent).not.toContain('资料库')
+    expect(navRoot().textContent).not.toContain('资源库')
   })
 })
 

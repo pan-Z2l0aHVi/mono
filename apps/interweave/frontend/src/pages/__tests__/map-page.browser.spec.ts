@@ -205,7 +205,7 @@ function createMockRuntime() {
 }
 
 const DummyLibrary = defineComponent({
-  render: () => h('div', { 'data-testid': 'dummy-library' }, '资料库')
+  render: () => h('div', { 'data-testid': 'dummy-library' }, '资源库')
 })
 
 async function waitFrames(count = 3) {

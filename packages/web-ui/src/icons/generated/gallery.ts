@@ -27,6 +27,7 @@ import emojioneMonotoneStopButton from './emojione-monotone-stop-button'
 import fluentFolder24Filled from './fluent-folder-24-filled'
 import fluentMusicNoteOff220Regular from './fluent-music-note-off-2-20-regular'
 import fluentTagSearch24Regular from './fluent-tag-search-24-regular'
+import gravityUiLayoutSplitSideContentLeft from './gravity-ui-layout-split-side-content-left'
 import heroiconsBarsArrowDown16Solid from './heroicons-bars-arrow-down-16-solid'
 import heroiconsBarsArrowUp16Solid from './heroicons-bars-arrow-up-16-solid'
 import heroiconsCheck16Solid from './heroicons-check-16-solid'
@@ -42,8 +43,10 @@ import icRoundMenuOpen from './ic-round-menu-open'
 import iconParkOutlineMacFinder from './icon-park-outline-mac-finder'
 import iconParkOutlineTagOne from './icon-park-outline-tag-one'
 import iconParkSolidRadarTwo from './icon-park-solid-radar-two'
+import iconmindSidebarOutlineRegular from './iconmind-sidebar-outline-regular'
 import ixCircleStop from './ix-circle-stop'
 import jamCloseCircleF from './jam-close-circle-f'
+import keylineIconsShapes from './keyline-icons-shapes'
 import lucideAccessibility from './lucide-accessibility'
 import lucideArrowDownToLine from './lucide-arrow-down-to-line'
 import lucideArrowRight from './lucide-arrow-right'
@@ -72,6 +75,7 @@ import lucideFileText from './lucide-file-text'
 import lucideFilm from './lucide-film'
 import lucideFolder from './lucide-folder'
 import lucideFolderOpen from './lucide-folder-open'
+import lucideGalaxy from './lucide-galaxy'
 import lucideGlobe from './lucide-globe'
 import lucideHeadphones from './lucide-headphones'
 import lucideHeart from './lucide-heart'
@@ -105,6 +109,7 @@ import lucideRotateCwClock from './lucide-rotate-cw-clock'
 import lucideScissors from './lucide-scissors'
 import lucideSearch from './lucide-search'
 import lucideSettings from './lucide-settings'
+import lucideShapes from './lucide-shapes'
 import lucideShoppingCart from './lucide-shopping-cart'
 import lucideSlidersHorizontal from './lucide-sliders-horizontal'
 import lucideSparkles from './lucide-sparkles'
@@ -123,6 +128,7 @@ import lucideZoomIn from './lucide-zoom-in'
 import lucideZoomOut from './lucide-zoom-out'
 import materialSymbolsMotionPhotosAutoOutlineRounded from './material-symbols-motion-photos-auto-outline-rounded'
 import materialSymbolsMotionPhotosOnOutlineRounded from './material-symbols-motion-photos-on-outline-rounded'
+import materialSymbolsMotionSensorActiveRounded from './material-symbols-motion-sensor-active-rounded'
 import mdiTagSearchOutline from './mdi-tag-search-outline'
 import octiconTrash16 from './octicon-trash-16'
 import oouiClose from './ooui-close'
@@ -163,6 +169,7 @@ export const iconGallery: Record<string, IconifyIcon> = {
   fluentFolder24Filled,
   fluentMusicNoteOff220Regular,
   fluentTagSearch24Regular,
+  gravityUiLayoutSplitSideContentLeft,
   heroiconsBarsArrowDown16Solid,
   heroiconsBarsArrowUp16Solid,
   heroiconsCheck16Solid,
@@ -178,8 +185,10 @@ export const iconGallery: Record<string, IconifyIcon> = {
   iconParkOutlineMacFinder,
   iconParkOutlineTagOne,
   iconParkSolidRadarTwo,
+  iconmindSidebarOutlineRegular,
   ixCircleStop,
   jamCloseCircleF,
+  keylineIconsShapes,
   lucideAccessibility,
   lucideArrowDownToLine,
   lucideArrowRight,
@@ -208,6 +217,7 @@ export const iconGallery: Record<string, IconifyIcon> = {
   lucideFilm,
   lucideFolder,
   lucideFolderOpen,
+  lucideGalaxy,
   lucideGlobe,
   lucideHeadphones,
   lucideHeart,
@@ -241,6 +251,7 @@ export const iconGallery: Record<string, IconifyIcon> = {
   lucideScissors,
   lucideSearch,
   lucideSettings,
+  lucideShapes,
   lucideShoppingCart,
   lucideSlidersHorizontal,
   lucideSparkles,
@@ -259,6 +270,7 @@ export const iconGallery: Record<string, IconifyIcon> = {
   lucideZoomOut,
   materialSymbolsMotionPhotosAutoOutlineRounded,
   materialSymbolsMotionPhotosOnOutlineRounded,
+  materialSymbolsMotionSensorActiveRounded,
   mdiTagSearchOutline,
   octiconTrash16,
   oouiClose,

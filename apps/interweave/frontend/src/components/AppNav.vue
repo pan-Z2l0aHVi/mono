@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ciSettingsFuture, lucideFolderOpen, lucideLayoutGrid } from '@greypan/web-ui/icons'
+import { ciSettingsFuture, lucideGalaxy, lucideShapes } from '@greypan/web-ui/icons'
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -23,8 +23,8 @@ const router = useRouter()
 const navItems = computed(
   () =>
     [
-      { key: 'library', label: '资料库', path: '/library', icon: lucideFolderOpen },
-      { key: 'map', label: '关系图谱', path: '/map', icon: lucideLayoutGrid }
+      { key: 'library', label: '资源库', path: '/library', icon: lucideShapes },
+      { key: 'map', label: '图谱', path: '/map', icon: lucideGalaxy }
     ] as const
 )
 

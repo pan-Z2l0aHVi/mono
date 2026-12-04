@@ -29,7 +29,7 @@ type ResourceLocationMatch struct {
 	Location   string
 }
 
-// 规范化待添加文件并复用 Resource 展示分类；仅图片与视频在已注入预览存储时授予短期媒体读取 token。
+// 规范化待添加文件并复用 Resource 展示分类；图片、视频与音乐在已注入预览存储时授予短期媒体读取 token（音乐用于提取内嵌封面）。
 func (s *Library) PrepareFilePreview(inputPath string) (PreparedFilePreview, error) {
 	location, err := s.ingest.normalizeInput(inputPath, storage.SourceTypeFile)
 	if err != nil {
@@ -37,7 +37,7 @@ func (s *Library) PrepareFilePreview(inputPath string) (PreparedFilePreview, err
 	}
 	kind := resourceKindForFile(location)
 	prepared := PreparedFilePreview{Location: location, Kind: kind}
-	if (kind == storage.ResourceKindImage || kind == storage.ResourceKindVideo) && s.previews != nil {
+	if (kind == storage.ResourceKindImage || kind == storage.ResourceKindVideo || kind == storage.ResourceKindAudio) && s.previews != nil {
 		token, mediaURL, thumbnailURL, err := s.previews.Register(location)
 		if err != nil {
 			return PreparedFilePreview{}, err

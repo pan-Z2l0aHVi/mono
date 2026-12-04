@@ -341,7 +341,7 @@ describe('WebUiButton 组件（浏览器）', () => {
 
     const lightBg = readBg()
     expect(lightBg).toBe(readSecondary())
-    expect(lightBg).toBe('rgb(238, 238, 244)')
+    expect(lightBg).toBe('rgb(228, 228, 236)')
 
     const override = 'rgb(12, 34, 56)'
     scope.style.setProperty('--wui-color-surface-secondary', override)

@@ -91,8 +91,7 @@ export function hitTestMap(
   world: WorldPoint,
   nodes: readonly RenderTagNode[],
   edges: readonly RenderTagEdge[],
-  zoom: number,
-  isolatedVisible: boolean
+  zoom: number
 ): MapHitTarget | null {
   const safeZoom = Math.max(0.15, zoom)
   const nodePad = NODE_HIT_EXTRA_PX / safeZoom
@@ -100,7 +99,6 @@ export function hitTestMap(
   // 1. 节点优先（逆序对应视觉上层）
   for (let i = nodes.length - 1; i >= 0; i--) {
     const node = nodes[i]!
-    if (!isolatedVisible && node.isolated && node.kind !== 'untagged') continue
     const hitR = node.radius + nodePad
     const dx = world.x - node.x
     const dy = world.y - node.y
@@ -113,7 +111,6 @@ export function hitTestMap(
   if (edges.length === 0) return null
   const nodeById = new Map<string, RenderTagNode>()
   for (const node of nodes) {
-    if (!isolatedVisible && node.isolated && node.kind !== 'untagged') continue
     nodeById.set(node.id, node)
   }
 
