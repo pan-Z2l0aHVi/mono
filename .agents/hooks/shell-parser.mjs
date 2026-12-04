@@ -130,26 +130,26 @@ export function tokenizeShellCommands(commandText) {
       if (ch === '&' && next === '>') {
         pushToken()
         if (line[i + 2] === '>') {
-          current.push({ value: '&>>', quoted: false, isRedir: true })
+          current.push({ value: '&>>', quoted: false, isRedirect: true })
           i += 2
         } else {
-          current.push({ value: '&>', quoted: false, isRedir: true })
+          current.push({ value: '&>', quoted: false, isRedirect: true })
           i += 1
         }
         continue
       }
       if (ch === '>') {
-        let redir = '>'
+        let redirectOp = '>'
         if (next === '>') {
-          redir = '>>'
+          redirectOp = '>>'
           i += 1
         }
         if (token.length > 0 && !tokenQuoted && /^\d+$/.test(token)) {
-          current.push({ value: `${token}${redir}`, quoted: false, isRedir: true })
+          current.push({ value: `${token}${redirectOp}`, quoted: false, isRedirect: true })
           token = ''
         } else {
           pushToken()
-          current.push({ value: redir, quoted: false, isRedir: true })
+          current.push({ value: redirectOp, quoted: false, isRedirect: true })
         }
         continue
       }
@@ -289,9 +289,9 @@ export function extractShellWriteTargets(rawTokens, cmdTokens) {
 
   for (let i = 0; i < rawTokens.length; i += 1) {
     const t = rawTokens[i]
-    if (t.isRedir) {
+    if (t.isRedirect) {
       const next = rawTokens[i + 1]
-      if (next && !next.isRedir) {
+      if (next && !next.isRedirect) {
         addTarget(next.value)
         i += 1
       }
@@ -301,7 +301,7 @@ export function extractShellWriteTargets(rawTokens, cmdTokens) {
   if (cmdTokens.length > 1 && path.basename(cmdTokens[0].value) === 'tee') {
     let stopFlags = false
     for (let i = 1; i < cmdTokens.length; i += 1) {
-      if (cmdTokens[i].isRedir) {
+      if (cmdTokens[i].isRedirect) {
         i += 1
         continue
       }
