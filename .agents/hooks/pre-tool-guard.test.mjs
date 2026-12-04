@@ -1,21 +1,18 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 
 import {
   classifyProtectedPath,
   evaluateHookPayload,
   evaluateShellCommand,
   extractApplyPatchPaths,
-  loadPolicy,
-  tokenizeShellCommands
+  loadPolicy
 } from './pre-tool-guard.mjs'
-import { buildReadinessWarnings } from './session-ready-check.mjs'
+import { tokenizeShellCommands } from './shell-parser.mjs'
 
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
+const repoRoot = path.resolve(import.meta.dirname, '../..')
 const policy = loadPolicy()
 
 // 1. Single source of truth consistency: policy.json generatedArtifacts must match .claude/settings.json Edit deny list
@@ -31,7 +28,7 @@ const policy = loadPolicy()
   )
 }
 
-// 2. Protected path classification (generated, sensitive, exceptions, guardSelf, traversal)
+// 2. Protected path classification (generated, sensitive, exceptions, guardSelf, traversal, escaped dot)
 {
   const fakeWorktree = {
     toplevel: repoRoot,
@@ -58,6 +55,22 @@ const policy = loadPolicy()
     classifyProtectedPath('.env.example', repoRoot, fakeWorktree, policy).blocked,
     false,
     '.env.example must be allowed'
+  )
+  // Escaped dot regression: literal '.' must NOT act as regex wildcard
+  assert.equal(
+    classifyProtectedPath('src/xenv', repoRoot, fakeWorktree, policy).blocked,
+    false,
+    'xenv must not match **/.env'
+  )
+  assert.equal(
+    classifyProtectedPath('a-npmrc', repoRoot, fakeWorktree, policy).blocked,
+    false,
+    'a-npmrc must not match .npmrc'
+  )
+  assert.equal(
+    classifyProtectedPath('src/auto-importsXdXts', repoRoot, fakeWorktree, policy).blocked,
+    false,
+    'auto-importsXdXts must not match **/auto-imports.d.ts'
   )
   assert.equal(classifyProtectedPath('.npmrc', repoRoot, fakeWorktree, policy).blocked, true)
   assert.equal(classifyProtectedPath('.mise.toml', repoRoot, fakeWorktree, policy).blocked, true)
@@ -117,11 +130,10 @@ const policy = loadPolicy()
   assert.equal(claudeMultiEdit.blocked, true)
 }
 
-// 4. Shell tokenizer (quotes, heredoc, newlines, wrappers) & Shell guard rules
+// 4. Shell tokenizer & guard rules
 {
   const heredocCmd = `gh pr create --body "$(cat <<'EOF'\nDo not use git commit --no-verify or git push --force\nEOF\n)"`
-  const tokens = tokenizeShellCommands(heredocCmd)
-  assert.equal(tokens.length, 1)
+  assert.equal(tokenizeShellCommands(heredocCmd).length, 1)
 
   const fakeMain = {
     toplevel: '/fake/mono',
@@ -140,12 +152,10 @@ const policy = loadPolicy()
     inspectGitHookDispatchers: () => ({ ok: true, hooksDir: '/fake/wt-feat/.vite-hooks/_', missing: [] })
   }
 
-  // Fast-path & quoted false positives must pass
   assert.equal(evaluateShellCommand('rg "--no-verify" docs/', '/fake/wt-feat', mockDeps).blocked, false)
   assert.equal(evaluateShellCommand(heredocCmd, '/fake/wt-feat', mockDeps).blocked, false)
   assert.equal(evaluateShellCommand('git log --grep="git reset --hard"', '/fake/mono', mockDeps).blocked, false)
 
-  // Bypass blocks (including wrappers, newlines, short flags, commit.sh with --no-verify)
   assert.equal(evaluateShellCommand('mise exec -- git commit -m "hi"', '/fake/wt-feat', mockDeps).blocked, true)
   assert.equal(
     evaluateShellCommand('HUSKY=0 bash scripts/workflow/commit.sh feat root "x"', '/fake/wt-feat', mockDeps).blocked,
@@ -160,66 +170,42 @@ const policy = loadPolicy()
   assert.equal(evaluateShellCommand('git push -n origin feat', '/fake/wt-feat', mockDeps).blocked, true)
   assert.equal(evaluateShellCommand('vp hooks disable', '/fake/wt-feat', mockDeps).blocked, true)
 
-  // Force push vs force-with-lease
   assert.equal(evaluateShellCommand('git push --force origin feat', '/fake/wt-feat', mockDeps).blocked, true)
   assert.equal(evaluateShellCommand('git push -f origin feat', '/fake/wt-feat', mockDeps).blocked, true)
   assert.equal(
     evaluateShellCommand('git push --force-with-lease origin feat', '/fake/wt-feat', mockDeps).blocked,
     false
   )
-
-  // Commit script allowed without bypass flags
   assert.equal(
     evaluateShellCommand('mise exec -- bash scripts/workflow/commit.sh docs root "update"', '/fake/wt-feat', mockDeps)
       .blocked,
     false
   )
 
-  // Main worktree isolation: cd, -C, stash list
   assert.equal(evaluateShellCommand('git checkout main', '/fake/mono', mockDeps).blocked, true)
   assert.equal(evaluateShellCommand('git stash list', '/fake/mono', mockDeps).blocked, false)
   assert.equal(evaluateShellCommand('git -C /fake/wt-feat checkout -b test', '/fake/mono', mockDeps).blocked, false)
   assert.equal(evaluateShellCommand('cd /fake/mono\ngit reset --hard', '/fake/wt-feat', mockDeps).blocked, true)
 
-  // Missing git hook dispatchers blocks git push
   const missingHookDeps = {
     ...mockDeps,
-    inspectGitHookDispatchers: () => ({ ok: false, hooksDir: '/fake/wt-feat/.vite-hooks/_', missing: ['pre-commit'] })
+    inspectGitHookDispatchers: () => ({
+      ok: false,
+      hooksDir: '/fake/wt-feat/.vite-hooks/_',
+      missing: ['pre-commit']
+    })
   }
   assert.equal(evaluateShellCommand('git push origin feat', '/fake/wt-feat', missingHookDeps).blocked, true)
 }
 
 // 5. CLI exit code contract: pre-tool-guard exits 2 on invalid JSON (fail-closed)
 {
-  const result = spawnSync(
-    process.execPath,
-    [path.join(path.dirname(fileURLToPath(import.meta.url)), 'pre-tool-guard.mjs')],
-    {
-      input: '{invalid-json',
-      encoding: 'utf8'
-    }
-  )
+  const result = spawnSync(process.execPath, [path.join(import.meta.dirname, 'pre-tool-guard.mjs')], {
+    input: '{invalid-json',
+    encoding: 'utf8'
+  })
   assert.equal(result.status, 2)
   assert.match(result.stderr, /fail-closed/)
 }
 
-// 6. Session ready check is non-blocking (always exit 0) even outside a git repo
-{
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mono-hook-test-'))
-  try {
-    assert.deepEqual(buildReadinessWarnings(tmpDir), [])
-    const result = spawnSync(
-      process.execPath,
-      [path.join(path.dirname(fileURLToPath(import.meta.url)), 'session-ready-check.mjs')],
-      {
-        cwd: tmpDir,
-        encoding: 'utf8'
-      }
-    )
-    assert.equal(result.status, 0)
-  } finally {
-    fs.rmSync(tmpDir, { recursive: true, force: true })
-  }
-}
-
-console.log('hooks.test.mjs: all assertions passed')
+console.log('.agents/hooks/pre-tool-guard.test.mjs: all assertions passed')

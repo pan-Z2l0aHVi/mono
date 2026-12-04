@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { inspectCoreArtifacts, inspectGitHookDispatchers, inspectGitWorktree } from './lib/env-probe.mjs'
+import { inspectCoreArtifacts, inspectGitHookDispatchers, inspectGitWorktree } from './env-probe.mjs'
 
 export function buildReadinessWarnings(cwd) {
   const worktree = inspectGitWorktree(cwd)

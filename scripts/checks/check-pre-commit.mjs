@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process'
 
 import { defineCatch, defineRunner, getWorkspaceRoot } from '@greypan/monorepo-kit'
 
+import { isSparseCheckout } from '../../.agents/hooks/env-probe.mjs'
 import { contextCorpus } from '../policies/context-corpus.mjs'
 import { sharedPolicies } from '../policies/shared-policies.mjs'
 import { stagedClean } from '../policies/staged-clean.mjs'
@@ -13,22 +14,16 @@ function getStagedFiles(root) {
     cwd: root,
     encoding: 'utf8'
   })
-  if (result.error || result.status !== 0) return []
+  if (result.error) {
+    throw new Error(`check-pre-commit: failed to list staged files: ${result.error.message}`)
+  }
+  if (result.status !== 0) {
+    throw new Error(`check-pre-commit: git diff --cached exited ${result.status}: ${result.stderr.trim()}`)
+  }
   return result.stdout
     .split(/\r?\n/)
     .map(line => line.trim())
     .filter(Boolean)
-}
-
-function isSparseTree(root) {
-  const cfg = spawnSync('git', ['config', '--bool', '--get', 'core.sparseCheckout'], {
-    cwd: root,
-    encoding: 'utf8'
-  })
-  if (cfg.status === 0 && cfg.stdout.trim() === 'true') return true
-  const ls = spawnSync('git', ['ls-files', '-v'], { cwd: root, encoding: 'utf8' })
-  if (ls.status !== 0) return false
-  return ls.stdout.split(/\r?\n/).some(line => line.startsWith('S '))
 }
 
 const root = getWorkspaceRoot(import.meta.dirname)
@@ -39,7 +34,7 @@ const touchesAgentDocs = stagedFiles.some(
 
 let runContextCorpus = false
 if (touchesAgentDocs) {
-  if (isSparseTree(root)) {
+  if (isSparseCheckout(root, { strict: true })) {
     process.stderr.write(
       'check-pre-commit: sparse checkout detected; skipping contextCorpus (run --restore before push)\n'
     )

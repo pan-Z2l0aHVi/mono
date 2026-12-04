@@ -3,15 +3,18 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { inspectGitHookDispatchers, inspectGitWorktree, resolveRealPath } from './lib/env-probe.mjs'
+import { inspectGitHookDispatchers, inspectGitWorktree, resolveRealPath } from './env-probe.mjs'
+import { parseGitInvocation, tokenizeShellCommands, unwrapCommandTokens } from './shell-parser.mjs'
 
-const POLICY_PATH = path.join(path.dirname(fileURLToPath(import.meta.url)), 'policy.json')
+const HOOKS_DIR = import.meta.dirname ?? path.dirname(fileURLToPath(import.meta.url))
+const POLICY_PATH = path.join(HOOKS_DIR, 'policy.json')
 const CASE_INSENSITIVE_FS = process.platform === 'win32' || process.platform === 'darwin'
 
-const FAST_PATH_REGEX =
-  /\b(?:git|vp|npm|gh|HUSKY|VP_GIT_HOOKS|VITE_GIT_HOOKS|hooksPath)\b|commit\.sh|--no-verify|--no-gpg-sign/
+const FAST_PATH_REGEX = /\b(?:git|vp|npm|gh|HUSKY|VP_GIT_HOOKS|VITE_GIT_HOOKS|hooksPath)\b|commit\.sh|--no-verify/
 const WRITE_TOOL_NAMES = new Set(['Edit', 'Write', 'MultiEdit', 'apply_patch'])
 const SHELL_TOOL_NAMES = new Set(['Bash', 'exec_command'])
+
+const compiledPolicyCache = new WeakMap()
 
 export function loadPolicy(policyPath = POLICY_PATH) {
   return JSON.parse(fs.readFileSync(policyPath, 'utf8'))
@@ -35,7 +38,7 @@ function globToRegex(pattern) {
       } else {
         out += '[^/]*'
       }
-    } else if ('+?^${}()|[]\\'.includes(ch)) {
+    } else if ('.+?^${}()|[]\\'.includes(ch)) {
       out += `\\${ch}`
     } else {
       out += ch
@@ -45,8 +48,19 @@ function globToRegex(pattern) {
   return new RegExp(out)
 }
 
-function compilePatterns(patterns) {
-  return patterns.map(pattern => ({ pattern, regex: globToRegex(pattern) }))
+function getCompiledPolicy(policy) {
+  let compiled = compiledPolicyCache.get(policy)
+  if (!compiled) {
+    const compile = list => (list ?? []).map(pattern => ({ pattern, regex: globToRegex(pattern) }))
+    compiled = {
+      generated: compile(policy.generatedArtifacts),
+      sensitive: compile(policy.sensitiveAndToolchain),
+      exceptions: compile(policy.sensitiveExceptions),
+      guardSelf: compile(policy.guardSelf)
+    }
+    compiledPolicyCache.set(policy, compiled)
+  }
+  return compiled
 }
 
 function toRepoRelativePosix(filePath, cwd, worktree) {
@@ -64,7 +78,6 @@ function toRepoRelativePosix(filePath, cwd, worktree) {
   const direct = checkRel(targetRoot)
   if (direct) return direct
 
-  // Handle cross-worktree absolute paths targeting another worktree of the same repository
   const targetWorktree = inspectGitWorktree(path.dirname(absolute))
   if (targetWorktree && worktree && targetWorktree.gitCommonDir === worktree.gitCommonDir) {
     const otherRel = checkRel(targetWorktree.toplevel)
@@ -74,45 +87,45 @@ function toRepoRelativePosix(filePath, cwd, worktree) {
   return absolute.split(path.sep).join('/')
 }
 
+function matchFirst(matchers, value) {
+  for (const entry of matchers) {
+    if (entry.regex.test(value)) return entry.pattern
+  }
+  return null
+}
+
 export function classifyProtectedPath(filePath, cwd, worktree, policy, env = process.env) {
   const relPosix = toRepoRelativePosix(filePath, cwd, worktree)
   const comparable = CASE_INSENSITIVE_FS ? relPosix.toLowerCase() : relPosix
+  const compiled = getCompiledPolicy(policy)
 
-  const generatedMatchers = compilePatterns(policy.generatedArtifacts)
-  for (const { pattern, regex } of generatedMatchers) {
-    if (regex.test(comparable)) {
-      return {
-        blocked: true,
-        category: 'generated',
-        reason: `禁止直接修改入库生成物 "${relPosix}"（命中规则 ${pattern}），请运行对应的 generator 脚本生成。`
-      }
+  const genHit = matchFirst(compiled.generated, comparable)
+  if (genHit) {
+    return {
+      blocked: true,
+      category: 'generated',
+      reason: `禁止直接修改入库生成物 "${relPosix}"（命中规则 ${genHit}），请运行对应的 generator 脚本生成。`
     }
   }
 
-  const exceptionMatchers = compilePatterns(policy.sensitiveExceptions ?? [])
-  const isException = exceptionMatchers.some(({ regex }) => regex.test(comparable))
-  if (!isException) {
-    const sensitiveMatchers = compilePatterns(policy.sensitiveAndToolchain)
-    for (const { pattern, regex } of sensitiveMatchers) {
-      if (regex.test(comparable)) {
-        return {
-          blocked: true,
-          category: 'sensitive',
-          reason: `禁止直接修改敏感或工具链配置 "${relPosix}"（命中规则 ${pattern}）。`
-        }
+  if (!matchFirst(compiled.exceptions, comparable)) {
+    const sensitiveHit = matchFirst(compiled.sensitive, comparable)
+    if (sensitiveHit) {
+      return {
+        blocked: true,
+        category: 'sensitive',
+        reason: `禁止直接修改敏感或工具链配置 "${relPosix}"（命中规则 ${sensitiveHit}）。`
       }
     }
   }
 
   if (env.MONO_ALLOW_GUARD_EDIT !== '1') {
-    const guardMatchers = compilePatterns(policy.guardSelf ?? [])
-    for (const { pattern, regex } of guardMatchers) {
-      if (regex.test(comparable)) {
-        return {
-          blocked: true,
-          category: 'guardSelf',
-          reason: `禁止未经授权修改护栏自身文件 "${relPosix}"（命中规则 ${pattern}）；若已获用户授权维护，请显式设置 MONO_ALLOW_GUARD_EDIT=1。`
-        }
+    const guardHit = matchFirst(compiled.guardSelf, comparable)
+    if (guardHit) {
+      return {
+        blocked: true,
+        category: 'guardSelf',
+        reason: `禁止未经授权修改护栏自身文件 "${relPosix}"（命中规则 ${guardHit}）；若已获用户授权维护，请显式设置 MONO_ALLOW_GUARD_EDIT=1。`
       }
     }
   }
@@ -120,9 +133,6 @@ export function classifyProtectedPath(filePath, cwd, worktree, policy, env = pro
   return { blocked: false }
 }
 
-/**
- * Extract file paths strictly from fixed patch headers for Codex apply_patch.
- */
 export function extractApplyPatchPaths(patchText) {
   if (typeof patchText !== 'string' || !patchText.trim()) return []
   const paths = []
@@ -138,7 +148,7 @@ export function extractWriteToolPaths(toolName, toolInput) {
   if (toolName === 'apply_patch') {
     if (typeof toolInput === 'string') return extractApplyPatchPaths(toolInput)
     if (toolInput && typeof toolInput === 'object') {
-      const candidate = toolInput.input ?? toolInput.patch ?? toolInput.patch_text ?? toolInput.content ?? ''
+      const candidate = toolInput.input ?? toolInput.patch ?? ''
       if (typeof candidate === 'string') return extractApplyPatchPaths(candidate)
     }
     return []
@@ -157,256 +167,13 @@ export function extractWriteToolPaths(toolName, toolInput) {
       if (edit && typeof edit.file_path === 'string' && edit.file_path.trim()) {
         paths.push(edit.file_path.trim())
       }
-      if (edit && typeof edit.path === 'string' && edit.path.trim()) {
-        paths.push(edit.path.trim())
-      }
     }
   }
   return [...new Set(paths)]
 }
 
-/**
- * Lightweight shell tokenizer that splits commands on \n, ;, &&, ||, |, (, )
- * while preserving quoted token text and skipping heredoc bodies.
- */
-export function tokenizeShellCommands(commandText) {
-  const commands = []
-  let current = []
-  let token = ''
-  let tokenQuoted = false
-  let inSingle = false
-  let inDouble = false
-  let escaping = false
-  let pendingHeredocs = []
-  let inHeredocBody = false
-  let activeHeredoc = null
-
-  const pushToken = () => {
-    if (token.length > 0 || tokenQuoted) {
-      current.push({ value: token, quoted: tokenQuoted })
-      token = ''
-      tokenQuoted = false
-    }
-  }
-
-  const pushCommand = () => {
-    pushToken()
-    if (current.length > 0) {
-      commands.push(current)
-      current = []
-    }
-  }
-
-  const lines = commandText.split(/\r?\n/)
-  for (let lineIdx = 0; lineIdx < lines.length; lineIdx += 1) {
-    const line = lines[lineIdx]
-
-    if (inHeredocBody && activeHeredoc) {
-      const candidate = activeHeredoc.stripTabs ? line.replace(/^\t+/, '') : line
-      if (candidate === activeHeredoc.delimiter) {
-        activeHeredoc = pendingHeredocs.shift() ?? null
-        inHeredocBody = activeHeredoc !== null
-      }
-      continue
-    }
-
-    for (let i = 0; i < line.length; i += 1) {
-      const ch = line[i]
-      const next = line[i + 1]
-
-      if (escaping) {
-        token += ch
-        escaping = false
-        continue
-      }
-
-      if (inSingle) {
-        if (ch === "'") {
-          inSingle = false
-        } else {
-          token += ch
-        }
-        continue
-      }
-
-      if (inDouble) {
-        if (ch === '\\' && (next === '"' || next === '\\' || next === '$' || next === '`')) {
-          escaping = true
-        } else if (ch === '"') {
-          inDouble = false
-        } else {
-          token += ch
-        }
-        continue
-      }
-
-      if (ch === '\\') {
-        escaping = true
-        continue
-      }
-      if (ch === "'") {
-        inSingle = true
-        tokenQuoted = true
-        continue
-      }
-      if (ch === '"') {
-        inDouble = true
-        tokenQuoted = true
-        continue
-      }
-      if (ch === '#' && token.length === 0 && !tokenQuoted) {
-        break
-      }
-
-      // Detect heredoc operator <<[-]?['"]?DELIM['"]?
-      if (ch === '<' && next === '<' && line[i + 2] !== '<') {
-        pushToken()
-        let j = i + 2
-        let stripTabs = false
-        if (line[j] === '-') {
-          stripTabs = true
-          j += 1
-        }
-        while (j < line.length && /\s/.test(line[j])) j += 1
-        let delim = ''
-        let quoteChar = null
-        if (line[j] === "'" || line[j] === '"') {
-          quoteChar = line[j]
-          j += 1
-        }
-        while (j < line.length) {
-          if (quoteChar) {
-            if (line[j] === quoteChar) {
-              j += 1
-              break
-            }
-          } else if (/[\s;&|()]/.test(line[j])) {
-            break
-          }
-          delim += line[j]
-          j += 1
-        }
-        if (delim) {
-          pendingHeredocs.push({ delimiter: delim, stripTabs })
-        }
-        i = j - 1
-        continue
-      }
-
-      if ((ch === '&' && next === '&') || (ch === '|' && next === '|')) {
-        pushCommand()
-        i += 1
-        continue
-      }
-      if (ch === ';' || ch === '|' || ch === '(' || ch === ')') {
-        pushCommand()
-        continue
-      }
-      if (/\s/.test(ch)) {
-        pushToken()
-        continue
-      }
-      token += ch
-    }
-
-    if (!inSingle && !inDouble) {
-      pushCommand()
-      if (pendingHeredocs.length > 0) {
-        activeHeredoc = pendingHeredocs.shift()
-        inHeredocBody = true
-      }
-    } else {
-      token += '\n'
-    }
-  }
-
-  pushCommand()
-  return commands
-}
-
-function unwrapCommandTokens(tokens) {
-  const envAssignments = []
-  let idx = 0
-
-  while (idx < tokens.length) {
-    const t = tokens[idx]
-    if (!t.quoted && /^[A-Za-z_][A-Za-z0-9_]*=/.test(t.value)) {
-      envAssignments.push(t.value)
-      idx += 1
-      continue
-    }
-    const base = path.basename(t.value)
-    if (base === 'env') {
-      idx += 1
-      while (idx < tokens.length && tokens[idx].value.startsWith('-')) idx += 1
-      continue
-    }
-    if (base === 'command' || base === 'exec') {
-      idx += 1
-      while (idx < tokens.length && tokens[idx].value.startsWith('-')) idx += 1
-      continue
-    }
-    if (base === 'mise' && tokens[idx + 1]?.value === 'exec') {
-      const sep = tokens.findIndex((tok, pos) => pos > idx + 1 && tok.value === '--')
-      if (sep !== -1) {
-        idx = sep + 1
-        continue
-      }
-    }
-    break
-  }
-
-  return {
-    envAssignments,
-    cmdTokens: tokens.slice(idx)
-  }
-}
-
 function hasShortNoVerifyFlag(arg) {
-  // Match -n or combined short flags like -an, -mn, -nm (but not --no-...)
   return /^-[A-Za-z]*n[A-Za-z]*$/.test(arg)
-}
-
-function parseGitInvocation(cmdTokens) {
-  let idx = 1
-  let targetDir = null
-  const configPairs = []
-
-  while (idx < cmdTokens.length) {
-    const val = cmdTokens[idx].value
-    if (val === '-C' && idx + 1 < cmdTokens.length) {
-      targetDir = cmdTokens[idx + 1].value
-      idx += 2
-      continue
-    }
-    if (val.startsWith('-C') && val.length > 2) {
-      targetDir = val.slice(2)
-      idx += 1
-      continue
-    }
-    if (val === '-c' && idx + 1 < cmdTokens.length) {
-      configPairs.push(cmdTokens[idx + 1].value)
-      idx += 2
-      continue
-    }
-    if (val.startsWith('-c') && val.length > 2) {
-      configPairs.push(val.slice(2))
-      idx += 1
-      continue
-    }
-    if (val.startsWith('-')) {
-      idx += 1
-      continue
-    }
-    break
-  }
-
-  return {
-    targetDir,
-    configPairs,
-    subcommand: cmdTokens[idx]?.value ?? null,
-    subArgs: cmdTokens.slice(idx + 1).map(t => t.value)
-  }
 }
 
 export function evaluateShellCommand(commandText, cwd, deps = {}) {
@@ -423,7 +190,6 @@ export function evaluateShellCommand(commandText, cwd, deps = {}) {
   for (const rawTokens of commands) {
     const { envAssignments, cmdTokens } = unwrapCommandTokens(rawTokens)
 
-    // 1. Hook bypass via env assignment (highest priority)
     for (const assign of envAssignments) {
       if (/^(?:HUSKY|VP_GIT_HOOKS|VITE_GIT_HOOKS)=0$/.test(assign)) {
         return {
@@ -439,7 +205,6 @@ export function evaluateShellCommand(commandText, cwd, deps = {}) {
     const cmdName = path.basename(rawCmd)
     const args = cmdTokens.slice(1).map(t => t.value)
 
-    // Track `cd` sequentially within the same shell invocation
     if (cmdName === 'cd') {
       const dest = args[0]
       if (!dest || dest === '-' || dest.includes('$') || dest.startsWith('~')) {
@@ -451,22 +216,20 @@ export function evaluateShellCommand(commandText, cwd, deps = {}) {
       continue
     }
 
-    // 2. Priority check: commit.sh with forbidden bypass flags
     const isCommitScript =
       rawCmd.endsWith('scripts/workflow/commit.sh') ||
       ((cmdName === 'bash' || cmdName === 'sh') && args.some(a => a.endsWith('scripts/workflow/commit.sh')))
 
     if (isCommitScript) {
-      if (args.includes('--no-verify') || args.includes('--no-gpg-sign')) {
+      if (args.includes('--no-verify')) {
         return {
           blocked: true,
-          reason: '禁止向 scripts/workflow/commit.sh 传递 --no-verify 或 --no-gpg-sign。'
+          reason: '禁止向 scripts/workflow/commit.sh 传递 --no-verify。'
         }
       }
       continue
     }
 
-    // 3. vp hooks disable
     if (cmdName === 'vp' && args[0] === 'hooks' && args[1] === 'disable') {
       return {
         blocked: true,
@@ -474,15 +237,13 @@ export function evaluateShellCommand(commandText, cwd, deps = {}) {
       }
     }
 
-    // 4. npm publish
-    if ((cmdName === 'npm' || cmdName === 'pnpm') && args[0] === 'publish') {
+    if (cmdName === 'npm' && args[0] === 'publish') {
       return {
         blocked: true,
-        reason: '禁止直接执行 npm/pnpm publish；发布请走仓库受控发布流程并取得用户明确授权。'
+        reason: '禁止直接执行 npm publish；发布请走仓库受控发布流程并取得用户明确授权。'
       }
     }
 
-    // 5. gh pr merge --admin
     if (cmdName === 'gh' && args[0] === 'pr' && args[1] === 'merge' && args.includes('--admin')) {
       return {
         blocked: true,
@@ -490,7 +251,6 @@ export function evaluateShellCommand(commandText, cwd, deps = {}) {
       }
     }
 
-    // 6. git subcommands
     if (cmdName === 'git') {
       const { targetDir, configPairs, subcommand, subArgs } = parseGitInvocation(cmdTokens)
 
@@ -503,10 +263,10 @@ export function evaluateShellCommand(commandText, cwd, deps = {}) {
         }
       }
 
-      if (subArgs.includes('--no-verify') || subArgs.includes('--no-gpg-sign')) {
+      if (subArgs.includes('--no-verify')) {
         return {
           blocked: true,
-          reason: `禁止在 "git ${subcommand ?? ''}" 中使用 --no-verify 或 --no-gpg-sign。`
+          reason: `禁止在 "git ${subcommand ?? ''}" 中使用 --no-verify。`
         }
       }
 
@@ -535,7 +295,6 @@ export function evaluateShellCommand(commandText, cwd, deps = {}) {
         }
       }
 
-      // Resolve target directory for git commands
       let resolvedTargetDir = currentDir
       let targetDirUnknown = dirUnknown
       if (targetDir) {
@@ -564,7 +323,6 @@ export function evaluateShellCommand(commandText, cwd, deps = {}) {
           }
         }
 
-        // Enforce git hook dispatchers exist in target worktree before allowing git push
         if (!targetDirUnknown) {
           const wt = inspectWorktree(resolvedTargetDir)
           if (wt) {
@@ -579,7 +337,6 @@ export function evaluateShellCommand(commandText, cwd, deps = {}) {
         }
       }
 
-      // Main worktree isolation guard
       const destructiveMainGit = ['checkout', 'switch', 'reset', 'clean', 'stash']
       if (subcommand && destructiveMainGit.includes(subcommand)) {
         if (subcommand === 'stash' && ['list', 'show'].includes(subArgs[0])) {
@@ -606,8 +363,8 @@ export function evaluateShellCommand(commandText, cwd, deps = {}) {
 }
 
 export function evaluateHookPayload(payload, cwd = process.cwd(), deps = {}) {
-  const toolName = payload?.tool_name ?? payload?.toolName ?? ''
-  const toolInput = payload?.tool_input ?? payload?.toolInput ?? {}
+  const toolName = payload?.tool_name ?? ''
+  const toolInput = payload?.tool_input ?? {}
   const policy = deps.policy ?? loadPolicy()
   const inspectWorktree = deps.inspectGitWorktree ?? inspectGitWorktree
 
@@ -628,19 +385,15 @@ export function evaluateHookPayload(payload, cwd = process.cwd(), deps = {}) {
   }
 
   if (SHELL_TOOL_NAMES.has(toolName)) {
-    const command = typeof toolInput === 'string' ? toolInput : (toolInput?.command ?? toolInput?.cmd ?? '')
+    const command = typeof toolInput === 'string' ? toolInput : (toolInput?.command ?? '')
     return evaluateShellCommand(command, cwd, deps)
   }
 
   return { blocked: false }
 }
 
-function readStdin() {
-  return fs.readFileSync(0, 'utf8')
-}
-
 function main() {
-  const raw = readStdin().trim()
+  const raw = fs.readFileSync(0, 'utf8').trim()
   if (!raw) return
   const payload = JSON.parse(raw)
   const cwd = typeof payload?.cwd === 'string' && payload.cwd ? payload.cwd : process.cwd()

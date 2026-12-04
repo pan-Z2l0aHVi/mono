@@ -1,12 +1,10 @@
 import assert from 'node:assert/strict'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 
 import { classifyChangedFiles, parsePrePushLines } from './check-pre-push.mjs'
 
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
+const repoRoot = path.resolve(import.meta.dirname, '../..')
 
-// 1. parsePrePushLines skips deletions and tags, keeps branch updates and new branches
 {
   const stdin = [
     'refs/heads/feat/demo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa refs/heads/feat/demo 0000000000000000000000000000000000000000',
@@ -18,7 +16,6 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../
   assert.equal(parsed[0].localRef, 'refs/heads/feat/demo')
 }
 
-// 2. classifyChangedFiles routing checks
 {
   const docsOnly = classifyChangedFiles(['AGENTS.md', 'docs/agents/workflow.md'], repoRoot, 'HEAD', 'HEAD')
   assert.equal(docsOnly.isDocsOnly, true)
@@ -42,4 +39,4 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../
   assert.equal(lockfileOnly.touchesRootFullConfig, false)
 }
 
-console.log('check-pre-push.test.mjs: all assertions passed')
+console.log('scripts/checks/check-pre-push.test.mjs: all assertions passed')
