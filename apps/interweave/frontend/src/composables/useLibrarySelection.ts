@@ -14,15 +14,14 @@ export interface LibrarySelectionDependencies {
   visibleResources: Ref<ResourceView[]>
   /** 全量资源：selectedResources 按 id 从这里取回，被筛掉的已选项仍参与统计。 */
   resources: Ref<ResourceView[]>
-  /** 进入选择态时要一起收起的 overlay：详情 drawer 与筛选 panel。 */
+  /** 进入选择态时要一起收起的 overlay：详情 drawer。 */
   detailOpen: Ref<boolean>
-  filterOpen: Ref<boolean>
   /** 详情 drawer 与列表行内可能挂着名字编辑器，进入选择态时统一收掉。 */
   stopResourceRename: () => void
 }
 
 export function useLibrarySelection(dependencies: LibrarySelectionDependencies) {
-  const { visibleResources, resources, detailOpen, filterOpen, stopResourceRename } = dependencies
+  const { visibleResources, resources, detailOpen, stopResourceRename } = dependencies
 
   const selectionMode = ref(false)
   const checkedIds = ref<string[]>([])
@@ -44,9 +43,6 @@ export function useLibrarySelection(dependencies: LibrarySelectionDependencies) 
     if (selectionMode.value) {
       stopResourceRename()
       detailOpen.value = false
-      // 选择态里筛选按钮收起，筛选 panel 必须跟着收起：留在展开状态时它既没有开关可回退，
-      // 又会继续压缩列表的可视高度。
-      filterOpen.value = false
     } else {
       checkedIds.value = []
     }
@@ -58,7 +54,6 @@ export function useLibrarySelection(dependencies: LibrarySelectionDependencies) 
       selectionMode.value = true
       stopResourceRename()
       detailOpen.value = false
-      filterOpen.value = false
       checkedIds.value = [resourceId]
       return
     }
@@ -100,7 +95,6 @@ export function useLibrarySelection(dependencies: LibrarySelectionDependencies) 
       selectionMode.value = true
       stopResourceRename()
       detailOpen.value = false
-      filterOpen.value = false
     }
     checkedIds.value = [...new Set([...checkedIds.value, ...visibleIds])]
   }

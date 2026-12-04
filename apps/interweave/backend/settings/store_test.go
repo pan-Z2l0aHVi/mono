@@ -90,7 +90,7 @@ func TestLoadNormalizesOutOfRangeFields(t *testing.T) {
 // 白名单外的缩放值（例如手改成 95）按字段修正：回落默认档，其余字段不受影响。
 func TestLoadNormalizesOutOfRangeZoom(t *testing.T) {
 	store, path := newTestStore(t)
-	raw := `{"settings":{"appearance":"dark","accent":"#0071e3","reducedMotion":true,"zoom":95}}`
+	raw := `{"settings":{"appearance":"dark","accent":"#0088fe","reducedMotion":true,"zoom":95}}`
 	if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
 		t.Fatalf("write fixture: %v", err)
 	}

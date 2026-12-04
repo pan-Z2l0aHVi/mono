@@ -33,6 +33,7 @@ import PreviewCode from './PreviewCode.vue'
 import PreviewImage from './PreviewImage.vue'
 import PreviewMarkdown from './PreviewMarkdown.vue'
 import { createPreviewSession } from './previewSession'
+import ResourceThumbnail from './ResourceThumbnail.vue'
 import {
   SAMPLE_CANVAS_EDGE,
   THUMBNAIL_JPEG_QUALITY,
@@ -727,12 +728,15 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           </ConvergeButton>
         </web-ui-empty>
         <div v-else class="grid w-full max-w-md justify-items-center gap-5">
-          <div
-            class="grid size-24 place-items-center rounded-3xl bg-[#1b1b20]/5 text-(--wui-color-text-secondary) dark:bg-white/8"
-            aria-hidden="true"
-          >
-            <web-ui-icon :icon="resourceIcon(resource.kind)" :size="40" />
-          </div>
+          <ResourceThumbnail
+            class="!size-24 !rounded-3xl"
+            :kind="resource.kind"
+            detail
+            :unavailable="!resource.available"
+            :source="session.source.value"
+            :media-url="session.source.value?.mediaUrl ?? null"
+            :thumbnail-url="session.source.value?.thumbnailUrl ?? null"
+          />
           <web-ui-middle-ellipsis
             class="w-full max-w-full text-center text-base font-medium text-(--wui-color-text)"
             :text="resource.title"

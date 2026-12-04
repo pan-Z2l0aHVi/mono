@@ -28,7 +28,7 @@ var settingsUpdateInputSchema = map[string]any{
 		},
 		"accent": map[string]any{
 			"type":        "string",
-			"description": "UI accent preset hex value (e.g. #0071e3)",
+			"description": "UI accent preset hex value (e.g. #0088fe)",
 		},
 		"reducedMotion": map[string]any{
 			"type":        "boolean",

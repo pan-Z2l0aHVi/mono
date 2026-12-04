@@ -40,29 +40,25 @@ function resource(id: string, sources: ResourceSourceView[] = [source(true)]): R
 
 function useSetup(all: ResourceView[], visible: ResourceView[] = all) {
   const detailOpen = ref(false)
-  const filterOpen = ref(false)
   const stopResourceRename = vi.fn<() => void>()
   const selection = useLibrarySelection({
     visibleResources: ref(visible),
     resources: ref(all),
     detailOpen,
-    filterOpen,
     stopResourceRename
   })
-  return { selection, detailOpen, filterOpen, stopResourceRename }
+  return { selection, detailOpen, stopResourceRename }
 }
 
 describe('useLibrarySelection：进入与退出选择态', () => {
-  it('进入选择态时收起详情 drawer、筛选 panel 并停止重命名；退出时清空勾选', () => {
-    const { selection, detailOpen, filterOpen, stopResourceRename } = useSetup([resource('r-1')], [resource('r-1')])
+  it('进入选择态时收起详情 drawer 并停止重命名；退出时清空勾选', () => {
+    const { selection, detailOpen, stopResourceRename } = useSetup([resource('r-1')], [resource('r-1')])
     detailOpen.value = true
-    filterOpen.value = true
 
     selection.toggleSelectionMode()
 
     expect(selection.selectionMode.value).toBe(true)
     expect(detailOpen.value).toBe(false)
-    expect(filterOpen.value).toBe(false)
     expect(stopResourceRename).toHaveBeenCalledOnce()
 
     selection.toggleCheckAll()
@@ -74,15 +70,13 @@ describe('useLibrarySelection：进入与退出选择态', () => {
   })
 
   it('enterSelectionWith 未在选择态时自动进入选择态并勾选目标项，已在选择态时切换勾选', () => {
-    const { selection, detailOpen, filterOpen, stopResourceRename } = useSetup([resource('r-1'), resource('r-2')])
+    const { selection, detailOpen, stopResourceRename } = useSetup([resource('r-1'), resource('r-2')])
     detailOpen.value = true
-    filterOpen.value = true
 
     selection.enterSelectionWith('r-1')
     expect(selection.selectionMode.value).toBe(true)
     expect(selection.checkedIds.value).toEqual(['r-1'])
     expect(detailOpen.value).toBe(false)
-    expect(filterOpen.value).toBe(false)
     expect(stopResourceRename).toHaveBeenCalledOnce()
 
     selection.enterSelectionWith('r-2')
@@ -93,18 +87,16 @@ describe('useLibrarySelection：进入与退出选择态', () => {
   })
 
   it('selectAll 进入选择态并全选可见项；exitSelectionMode 退出选择态并清空勾选', () => {
-    const { selection, detailOpen, filterOpen, stopResourceRename } = useSetup(
+    const { selection, detailOpen, stopResourceRename } = useSetup(
       [resource('r-1'), resource('r-2'), resource('r-hidden')],
       [resource('r-1'), resource('r-2')]
     )
     detailOpen.value = true
-    filterOpen.value = true
 
     selection.selectAll()
     expect(selection.selectionMode.value).toBe(true)
     expect(selection.checkedIds.value).toEqual(['r-1', 'r-2'])
     expect(detailOpen.value).toBe(false)
-    expect(filterOpen.value).toBe(false)
     expect(stopResourceRename).toHaveBeenCalledOnce()
 
     selection.exitSelectionMode()

@@ -41,19 +41,17 @@ describe('map/engine/camera', () => {
     expect(clampZoom(Number.NaN)).toBe(1)
   })
 
-  it('computeFitViewCamera 仅基于当前可见节点计算视口（忽略被隐藏的孤立节点）', () => {
+  it('computeFitViewCamera 基于全部节点计算视口并置中', () => {
     const nodes = [
-      { x: 0, y: 0, radius: 18, isolated: false },
-      { x: 200, y: 0, radius: 18, isolated: false },
-      { x: 2000, y: 2000, radius: 15, isolated: true }
+      { x: 0, y: 0, radius: 18 },
+      { x: 200, y: 0, radius: 18 }
     ]
-    const withIsolated = computeFitViewCamera(nodes, true, { width: 1000, height: 800 })
-    const withoutIsolated = computeFitViewCamera(nodes, false, { width: 1000, height: 800 })
+    const cam = computeFitViewCamera(nodes, { width: 1000, height: 800 })
 
-    expect(withoutIsolated.x).toBeCloseTo(100, 1)
-    expect(withoutIsolated.y).toBeCloseTo(0, 1)
-    expect(withoutIsolated.zoom).toBeGreaterThan(withIsolated.zoom)
-    expect(computeVisibleBounds([{ x: 10, y: 10, radius: 12, isolated: true }], false)).toBeNull()
+    expect(cam.x).toBeCloseTo(100, 1)
+    expect(cam.y).toBeCloseTo(0, 1)
+    expect(cam.zoom).toBeGreaterThan(0)
+    expect(computeVisibleBounds([])).toBeNull()
   })
 
   it('computeFlyToCamera 将目标置中并夹紧缩放倍率', () => {

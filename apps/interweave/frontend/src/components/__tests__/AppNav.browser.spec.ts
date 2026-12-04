@@ -67,8 +67,8 @@ describe('AppNav：键盘 Tab 与 focus ring（浏览器实测）', () => {
     const mounted = await mountApp()
     hosts.push(mounted.host)
     try {
-      const libBtn = mounted.host.querySelector<HTMLButtonElement>('button[aria-label="资料库"]')!
-      const mapBtn = mounted.host.querySelector<HTMLButtonElement>('button[aria-label="关系图谱"]')!
+      const libBtn = mounted.host.querySelector<HTMLButtonElement>('button[aria-label="资源库"]')!
+      const mapBtn = mounted.host.querySelector<HTMLButtonElement>('button[aria-label="图谱"]')!
       const settingsBtn = mounted.host.querySelector<HTMLButtonElement>('button[aria-label="设置"]')!
 
       await userEvent.tab()
@@ -118,8 +118,8 @@ describe('AppNav：键盘 Tab 与 focus ring（浏览器实测）', () => {
       await new Promise(resolve => requestAnimationFrame(() => resolve(null)))
       await new Promise(resolve => requestAnimationFrame(() => resolve(null)))
 
-      const libBtn = mounted.host.querySelector<HTMLButtonElement>('button[aria-label="资料库"]')!
-      const mapBtn = mounted.host.querySelector<HTMLButtonElement>('button[aria-label="关系图谱"]')!
+      const libBtn = mounted.host.querySelector<HTMLButtonElement>('button[aria-label="资源库"]')!
+      const mapBtn = mounted.host.querySelector<HTMLButtonElement>('button[aria-label="图谱"]')!
       const settingsBtn = mounted.host.querySelector<HTMLButtonElement>('button[aria-label="设置"]')!
 
       const visited: Element[] = []

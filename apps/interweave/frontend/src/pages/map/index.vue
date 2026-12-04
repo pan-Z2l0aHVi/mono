@@ -1,14 +1,32 @@
 <script setup lang="ts">
 import type { WebUiContextMenu, WebUiDialog, WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
 import { shake, toast } from '@greypan/web-ui'
-import { codiconEye, lucideExternalLink, lucideInfo, lucideTags, octiconTrash16 } from '@greypan/web-ui/icons'
+import {
+  icOutlineContentCopy,
+  lucideArrowRight,
+  lucideExternalLink,
+  lucideImage,
+  lucideInfo,
+  lucidePenLine,
+  lucideTags,
+  octiconTrash16
+} from '@greypan/web-ui/icons'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 
+import ConvergeButton from '@/components/ConvergeButton.vue'
 import ConfirmDialog from '@/components/library/ConfirmDialog.vue'
 import DetailDrawer from '@/components/library/DetailDrawer.vue'
 import EditTagsDialog from '@/components/library/EditTagsDialog.vue'
-import { availableFileSource, fileManagerIcon, fileManagerLabel } from '@/components/library/presentation'
+import { arrowUpRight } from '@/components/library/icons'
+import {
+  availableFileSource,
+  copyableSource,
+  copyLocationLabel,
+  fileManagerIcon,
+  fileManagerLabel,
+  primarySource
+} from '@/components/library/presentation'
 import PreviewDrawer from '@/components/library/PreviewDrawer.vue'
 import { DRAWER_TITLE_EDITOR_KEY } from '@/components/library/rename'
 import MapCanvas from '@/components/map/MapCanvas.vue'
@@ -22,6 +40,8 @@ import { createLibraryRuntime, type LibraryRuntime } from '@/services/library'
 import { userMessage as userErrorMessage } from '@/services/library/userMessage'
 import { wailsPlatformOS } from '@/services/runtime'
 import { toResourceView, useLibraryStore, type ResourceView, type TagColor } from '@/stores/library'
+
+const goToLibraryLabel = computed(() => '前往资源库导入')
 
 const props = defineProps<{
   runtime?: LibraryRuntime
@@ -41,6 +61,7 @@ const {
   copyLocation: handleCopyLocation,
   resolveDefaultOpenWith,
   resolveDefaultOpenWithIcon,
+  setWallpaper,
   saveSourceThumbnail
 } = actions
 
@@ -68,7 +89,15 @@ const deleteBusy = ref(false)
 const selectedResourceId = ref<string | null>(null)
 const contextMenuRef = ref<WebUiContextMenu | null>(null)
 const contextResource = ref<ResourceView | null>(null)
+const defaultOpenWithName = ref<string | null>(null)
+const defaultOpenWithIconUrl = ref<string | null>(null)
 let contextMenuOpenVersion = 0
+
+const copyShortcutHint = computed(() => {
+  const platform = wailsPlatformOS()
+  if (platform) return platform === 'darwin' ? '⌘C' : 'Ctrl+C'
+  return /mac/i.test(navigator.platform) ? '⌘C' : 'Ctrl+C'
+})
 
 // 离开守卫弹窗 + 可重入锁 + 先整页 shake 再弹出
 const leaveDialogOpen = ref(false)
@@ -95,7 +124,6 @@ const {
   rawNodes,
   unconnectedCount,
   totalResourceCount,
-  isolatedCount,
   renderEdges,
   renderNodes,
   searchCandidates,
@@ -136,13 +164,13 @@ watch(drawerOpen, open => {
 })
 
 function handleSwitchTag(tagId: string) {
-  actionStack.focusNode(tagId, { revealIsolated: true })
+  actionStack.focusNode(tagId)
   canvasCompRef.value?.flyToNode(tagId)
   openNodeDrawer(tagId)
 }
 
 function handleCommitSearchTag(tagId: string) {
-  actionStack.focusNode(tagId, { revealIsolated: true })
+  actionStack.focusNode(tagId)
   canvasCompRef.value?.flyToNode(tagId)
 }
 
@@ -152,7 +180,7 @@ function handleOpenInLibrary(tagName: string) {
   void router.push('/library')
 }
 
-// ==================== 资源操作（复用资料库叠层抽屉与弹窗） ====================
+// ==================== 资源操作（复用资源库叠层抽屉与弹窗） ====================
 function openPreview(resource: ResourceView) {
   selectedResourceId.value = resource.id
   previewResource.value = resource
@@ -191,6 +219,40 @@ function openDeleteConfirm(resource: ResourceView) {
   deleteDialogOpen.value = true
 }
 
+function closeContextMenu() {
+  contextMenuRef.value?.close?.()
+}
+
+function runContextAction(action: () => void) {
+  action()
+  closeContextMenu()
+}
+
+function wallpaperCapableResource(resource: ResourceView | null): ResourceView | null {
+  if (!resource || resource.kind !== 'image') return null
+  const source = primarySource(resource)
+  if (!source) return null
+  if (source.type === 'url') return source.location ? resource : null
+  return source.available ? resource : null
+}
+
+function handleSetWallpaperFromContext(resource: ResourceView) {
+  const target = wallpaperCapableResource(resource)
+  if (target) void setWallpaper(target)
+  closeContextMenu()
+}
+
+function startRenameFromContext(resource: ResourceView) {
+  detailResource.value = resource
+  detailEditingKey.value = DRAWER_TITLE_EDITOR_KEY
+  if (detailOpen.value && previewOpen.value) {
+    previewOpen.value = false
+  } else {
+    detailOpen.value = true
+  }
+  closeContextMenu()
+}
+
 async function handleRowContextMenu(resource: ResourceView, event: MouseEvent) {
   event.preventDefault()
   event.stopPropagation()
@@ -198,6 +260,16 @@ async function handleRowContextMenu(resource: ResourceView, event: MouseEvent) {
   const { clientX, clientY } = event
   const version = ++contextMenuOpenVersion
   contextResource.value = resource
+  defaultOpenWithName.value = null
+  defaultOpenWithIconUrl.value = null
+  if (resource.available) {
+    void resolveDefaultOpenWith(resource).then(name => {
+      if (version === contextMenuOpenVersion) defaultOpenWithName.value = name
+    })
+    void resolveDefaultOpenWithIcon(resource).then(iconUrl => {
+      if (version === contextMenuOpenVersion) defaultOpenWithIconUrl.value = iconUrl
+    })
+  }
   await nextTick()
   requestAnimationFrame(() => {
     if (version === contextMenuOpenVersion) {
@@ -425,15 +497,12 @@ const noopEditorRef = () => {}
       :nodes="searchCandidates"
       :can-undo="actionStack.canUndo.value"
       :can-redo="actionStack.canRedo.value"
-      :isolated-visible="actionStack.isolatedVisible.value"
-      :isolated-count="isolatedCount"
       :mobile="mobile"
       @undo="actionStack.undo()"
       @redo="actionStack.redo()"
       @zoom-out="canvasCompRef?.zoomBy(0.8)"
       @zoom-in="canvasCompRef?.zoomBy(1.25)"
       @fit-view="canvasCompRef?.fitView(true)"
-      @toggle-isolated="actionStack.toggleIsolatedVisible()"
       @preview-change="searchPreviewIds = $event"
       @commit-tag="handleCommitSearchTag"
     />
@@ -463,16 +532,23 @@ const noopEditorRef = () => {}
       class="grid h-full place-items-center p-8 mobile:p-4"
       :style="{ paddingTop: `${headerHeight}px` }"
     >
-      <div class="flex flex-col items-center gap-4 text-center">
-        <web-ui-empty
-          title="关系图谱还是空的"
-          description="先在资料库中导入资源并打上标签，关系图谱会自动为您编织主题网络。"
-          :size="72"
-        />
-        <div v-if="totalResourceCount === 0" class="flex items-center gap-3">
-          <web-ui-button variant="primary" @click="router.push('/library')"> 前往资料库导入 </web-ui-button>
-        </div>
-      </div>
+      <web-ui-empty
+        title="关系图谱还是空的"
+        description="先在资源库中导入资源并打上标签，关系图谱会自动为您编织主题网络。"
+        :size="72"
+      >
+        <ConvergeButton
+          v-if="totalResourceCount === 0"
+          slot="action"
+          variant="primary"
+          @click="router.push('/library')"
+        >
+          <template #suffix>
+            <web-ui-icon :icon="lucideArrowRight" :size="16" />
+          </template>
+          {{ goToLibraryLabel }}
+        </ConvergeButton>
+      </web-ui-empty>
     </div>
 
     <MapCanvas
@@ -483,7 +559,6 @@ const noopEditorRef = () => {}
       :focused-node-id="actionStack.focusedNodeId.value"
       :focused-edge-id="actionStack.focusedEdgeId.value"
       :search-preview-ids="searchPreviewIds"
-      :isolated-visible="actionStack.isolatedVisible.value"
       :unconnected-count="unconnectedCount"
       :top-inset="headerHeight"
       @focus-node="actionStack.focusNode($event)"
@@ -586,40 +661,90 @@ const noopEditorRef = () => {}
       @closed="deleteTarget = null"
     />
 
-    <!-- 资源行右键菜单 -->
+    <!-- 资源行右键菜单（与资源库页列表顺序/分割线/图标对齐） -->
     <web-ui-context-menu ref="contextMenuRef">
       <div class="contents" slot="context-menu-hidden">
-        <web-ui-dropdown-item v-if="contextResource" @click="openPreview(contextResource)">
-          <web-ui-icon slot="prefix" :icon="codiconEye" :size="14" />
-          预览
-        </web-ui-dropdown-item>
-        <web-ui-dropdown-item v-if="contextResource" @click="openDetail(contextResource)">
+        <web-ui-dropdown-item v-if="contextResource" @click="runContextAction(() => openDetail(contextResource!))">
           <web-ui-icon slot="prefix" :icon="lucideInfo" :size="14" />
           详情
         </web-ui-dropdown-item>
+        <web-ui-dropdown-item v-if="contextResource?.available" submenu>
+          <web-ui-icon slot="prefix" :icon="arrowUpRight" :size="14" />
+          打开方式
+          <web-ui-dropdown-item @click="runContextAction(() => handleOpenDefault(contextResource!))">
+            <img
+              v-if="defaultOpenWithIconUrl"
+              slot="prefix"
+              :src="defaultOpenWithIconUrl"
+              alt=""
+              width="18"
+              height="18"
+              style="width: 18px; height: 18px"
+              class="shrink-0 rounded object-contain [-webkit-user-drag:none]"
+              draggable="false"
+            />
+            <web-ui-icon v-else slot="prefix" :icon="lucideExternalLink" :size="14" />
+            {{ defaultOpenWithName || '系统默认应用' }}
+          </web-ui-dropdown-item>
+          <web-ui-dropdown-item
+            v-if="availableFileSource(contextResource)"
+            @click="runContextAction(() => handleShowInFileManager(availableFileSource(contextResource)!))"
+          >
+            <img
+              v-if="fileManagerIconUrl"
+              slot="prefix"
+              :src="fileManagerIconUrl"
+              alt=""
+              width="18"
+              height="18"
+              style="width: 18px; height: 18px"
+              class="shrink-0 rounded object-contain [-webkit-user-drag:none]"
+              draggable="false"
+            />
+            <web-ui-icon v-else slot="prefix" :icon="fileManagerIcon()" :size="14" />
+            {{ fileManagerLabel() }}
+          </web-ui-dropdown-item>
+        </web-ui-dropdown-item>
         <web-ui-dropdown-item
-          v-if="contextResource"
+          v-if="contextResource?.available"
+          @click="runContextAction(() => handleCopyResource(contextResource!))"
+        >
+          <web-ui-icon slot="prefix" :icon="icOutlineContentCopy" :size="14" />
+          拷贝
+          <span slot="suffix" class="text-xs text-(--wui-color-text-tertiary)">{{ copyShortcutHint }}</span>
+        </web-ui-dropdown-item>
+        <web-ui-dropdown-item
+          v-if="copyableSource(contextResource)"
+          @click="runContextAction(() => handleCopyLocation(copyableSource(contextResource)!))"
+        >
+          <web-ui-icon slot="prefix" :icon="icOutlineContentCopy" :size="14" />
+          {{ copyLocationLabel(copyableSource(contextResource)!) }}
+        </web-ui-dropdown-item>
+        <web-ui-dropdown-item
+          v-if="wallpaperCapableResource(contextResource)"
+          @click="handleSetWallpaperFromContext(contextResource!)"
+        >
+          <web-ui-icon slot="prefix" :icon="lucideImage" :size="14" />
+          设为桌面壁纸
+        </web-ui-dropdown-item>
+        <web-ui-dropdown-divider />
+        <web-ui-dropdown-item v-if="contextResource" @click="startRenameFromContext(contextResource)">
+          <web-ui-icon slot="prefix" :icon="lucidePenLine" :size="14" />
+          重命名
+        </web-ui-dropdown-item>
+        <web-ui-dropdown-item
+          v-if="contextResource?.available"
           data-testid="map-context-tags"
-          @click="openEditTags(contextResource)"
+          @click="runContextAction(() => openEditTags(contextResource!))"
         >
           <web-ui-icon slot="prefix" :icon="lucideTags" :size="14" />
           标签
         </web-ui-dropdown-item>
-        <web-ui-dropdown-item v-if="contextResource?.available" @click="handleOpenDefault(contextResource)">
-          <web-ui-icon slot="prefix" :icon="lucideExternalLink" :size="14" />
-          打开
-        </web-ui-dropdown-item>
-        <web-ui-dropdown-item
-          v-if="contextResource && availableFileSource(contextResource)"
-          @click="handleShowInFileManager(availableFileSource(contextResource)!)"
-        >
-          <web-ui-icon slot="prefix" :icon="fileManagerIcon()" :size="14" />
-          {{ fileManagerLabel() }}
-        </web-ui-dropdown-item>
+        <web-ui-dropdown-divider />
         <web-ui-dropdown-item
           v-if="contextResource"
           style="--wui-icon-color: var(--wui-color-danger, #dc2626); color: var(--wui-color-danger, #dc2626)"
-          @click="openDeleteConfirm(contextResource)"
+          @click="runContextAction(() => openDeleteConfirm(contextResource!))"
         >
           <web-ui-icon slot="prefix" class="[--wui-icon-color:var(--wui-color-danger)]" :icon="octiconTrash16" />
           删除

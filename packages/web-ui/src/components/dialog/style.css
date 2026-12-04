@@ -120,7 +120,11 @@ dialog[open].is-visible::backdrop {
   /* 卡片只吃 --wui-dialog-padding 的 block 分量；inline 分量让给各分区
      （.header / .desc / .wui-dialog-footer，由 --wui-dialog-inline-padding 控制），
      .desc 这个滚动容器的边因此与卡片内沿重合，scrollbar 贴边（详见 .desc）。 */
-  padding: var(--wui-dialog-padding, var(--wui-space-5, 20px) var(--wui-space-6, 24px) var(--wui-space-6, 24px));
+  padding: var(
+    --wui-dialog-padding,
+    var(--wui-dialog-padding-top, var(--wui-space-5, 20px)) var(--wui-space-6, 24px)
+      var(--wui-dialog-padding-bottom, var(--wui-space-6, 24px))
+  );
   padding-inline: 0;
   border-radius: var(--wui-radius-overlay, 28px);
 
@@ -201,7 +205,11 @@ dialog[open].is-visible::backdrop {
 .wui-dialog-content {
   overflow-y: auto;
   min-height: 0;
-  padding: var(--wui-dialog-padding, var(--wui-space-5, 20px) var(--wui-space-6, 24px) var(--wui-space-6, 24px));
+  padding: var(
+    --wui-dialog-padding,
+    var(--wui-dialog-padding-top, var(--wui-space-5, 20px)) var(--wui-space-6, 24px)
+      var(--wui-dialog-padding-bottom, var(--wui-space-6, 24px))
+  );
 }
 
 dialog.is-closing .wui-dialog-body {

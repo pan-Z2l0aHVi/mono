@@ -23,9 +23,9 @@
 }
 
 :host([variant='secondary']) {
-  --wui-select-bg: var(--wui-color-surface-secondary, #eeeef4);
-  --wui-select-bg-hover: color-mix(in srgb, var(--wui-color-text, #1b1b20) 6%, var(--wui-select-bg, #eeeef4));
-  --wui-select-bg-active: color-mix(in srgb, var(--wui-color-text, #1b1b20) 15%, var(--wui-select-bg, #eeeef4));
+  --wui-select-bg: var(--wui-color-surface-secondary, #e4e4ec);
+  --wui-select-bg-hover: color-mix(in srgb, var(--wui-color-text, #1b1b20) 6%, var(--wui-select-bg, #e4e4ec));
+  --wui-select-bg-active: color-mix(in srgb, var(--wui-color-text, #1b1b20) 15%, var(--wui-select-bg, #e4e4ec));
 }
 
 :host([variant='ghost']) {

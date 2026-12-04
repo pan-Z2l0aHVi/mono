@@ -809,6 +809,49 @@ describe('WebUiAutocomplete 组件', () => {
       cleanupElement(el)
     })
 
+    it('未开启 allow-custom-value 且仅剩唯一可用候选项时，Enter 立即选中该项', async () => {
+      const el = createAutocomplete(OPTIONS_HTML)
+      const [changeEvents] = spyEvents(el, 'change')
+      await waitForUpdate(el)
+
+      typeText(el, 'ap')
+      await waitForUpdate(el)
+      expect(el.open).toBe(true)
+
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      await waitForUpdate(el)
+
+      expect(el.value).toBe('Apple')
+      expect(el.selectedValue).toBe('apple')
+      expect(el.open).toBe(false)
+      expect(changeEvents).toHaveLength(1)
+
+      cleanupElement(el)
+    })
+
+    it('未开启 allow-custom-value 且有多个可用候选项时，Enter 不选中', async () => {
+      const el = createAutocomplete(`
+        <web-ui-option value="apple" label="Apple"></web-ui-option>
+        <web-ui-option value="apricot" label="Apricot"></web-ui-option>
+      `)
+      const [changeEvents] = spyEvents(el, 'change')
+      await waitForUpdate(el)
+
+      typeText(el, 'ap')
+      await waitForUpdate(el)
+      expect(el.open).toBe(true)
+
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      await waitForUpdate(el)
+
+      expect(el.value).toBe('ap')
+      expect(el.selectedValue).toBe('')
+      expect(el.open).toBe(true)
+      expect(changeEvents).toHaveLength(0)
+
+      cleanupElement(el)
+    })
+
     it('allow-custom-value 时 Enter 提交未匹配原文且 selected-value 为空', async () => {
       const el = createAutocomplete(OPTIONS_HTML, { 'allow-custom-value': '' })
       const [inputEvents] = spyEvents(el, 'input')

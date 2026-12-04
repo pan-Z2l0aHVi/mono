@@ -455,6 +455,32 @@ describe('WebUiAutocomplete 组件（浏览器）', () => {
     expect(changes).toHaveLength(1)
   })
 
+  it('未开启 allow-custom-value 且唯一候选项时 Enter 立即选中该项', async () => {
+    const el = document.createElement('web-ui-autocomplete')
+    el.innerHTML =
+      '<web-ui-option value="apple" label="Apple"></web-ui-option><web-ui-option value="banana" label="Banana"></web-ui-option>'
+    document.body.append(el)
+    await el.updateComplete
+
+    const changes: Event[] = []
+    el.addEventListener('change', event => changes.push(event))
+    const input = triggerInput(el)
+    input.focus()
+    typeText(el, 'ap')
+    await new Promise(resolve => requestAnimationFrame(resolve))
+    await el.updateComplete
+    expect(el.open).toBe(true)
+
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }))
+    await new Promise(resolve => requestAnimationFrame(resolve))
+    await el.updateComplete
+
+    expect(el.value).toBe('Apple')
+    expect(el.selectedValue).toBe('apple')
+    expect(el.open).toBe(false)
+    expect(changes).toHaveLength(1)
+  })
+
   it('exact 命中 disabled option 时阻断 custom value bypass', async () => {
     const el = document.createElement('web-ui-autocomplete')
     el.allowCustomValue = true

@@ -477,7 +477,7 @@ describe('SettingsDialog', () => {
     }
   })
 
-  it('界面语言位于常规分区第一项，提供系统默认/简体中文/English 并在 change 时回写 store', async () => {
+  it('语言位于常规分区第一项，提供系统默认/简体中文/English 并在 change 时回写 store', async () => {
     const mounted = mountDialog(() => {})
     const settings = useSettingsStore()
     const setLocale = vi.spyOn(settings, 'setLocale').mockResolvedValue()
@@ -488,10 +488,10 @@ describe('SettingsDialog', () => {
       const generalTab = dialog.querySelector(':scope > div:not([slot]) > div')
       expect(generalTab?.firstElementChild?.textContent?.trim()).toBe('通用')
       const firstRow = generalTab?.querySelector(':scope > div')
-      expect(firstRow?.textContent).toContain('界面语言')
+      expect(firstRow?.textContent).toContain('语言')
 
-      const select = firstRow?.querySelector<WebUiSelect>('web-ui-select[aria-label="界面语言"]')
-      if (!select) throw new Error('界面语言 select 未渲染')
+      const select = firstRow?.querySelector<WebUiSelect>('web-ui-select[aria-label="语言"]')
+      if (!select) throw new Error('语言 select 未渲染')
       expect(select.value).toBe('system')
 
       const options = [...select.querySelectorAll('web-ui-option')].map(opt => ({
@@ -527,8 +527,8 @@ describe('SettingsDialog', () => {
       expect(mounted.host.textContent).toContain('Port')
       expect(mounted.host.textContent).toContain('Stopped')
 
-      const select = mounted.host.querySelector<WebUiSelect>('web-ui-select[aria-label="Interface Language"]')
-      if (!select) throw new Error('Interface language select 未渲染')
+      const select = mounted.host.querySelector<WebUiSelect>('web-ui-select[aria-label="Language"]')
+      if (!select) throw new Error('Language select 未渲染')
       const labels = [...select.querySelectorAll('web-ui-option')].map(opt => opt.textContent?.trim())
       expect(labels).toEqual(['System Default', '简体中文', 'English'])
     } finally {

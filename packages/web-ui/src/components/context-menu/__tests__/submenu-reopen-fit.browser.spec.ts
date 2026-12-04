@@ -2,6 +2,7 @@ import '..'
 import '@/components/dropdown-item'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
+import { page } from 'vite-plus/test/browser'
 
 import type { WebUiDropdownItem } from '@/components/dropdown-item'
 import { getMenuPanels, pollUntil, waitForFrame, waitForUpdate } from '@/shared/test-utils'
@@ -49,6 +50,7 @@ const SUBMENU_HTML =
   '<web-ui-dropdown-item submenu>导出<web-ui-dropdown-item>下载为 PDF</web-ui-dropdown-item></web-ui-dropdown-item><web-ui-dropdown-item>删除</web-ui-dropdown-item>'
 
 afterEach(() => {
+  document.documentElement.style.removeProperty('translate')
   document.documentElement.style.removeProperty('--wui-scale-enter')
   document.documentElement.style.removeProperty('--wui-duration-float-exit')
   document.body.replaceChildren()
@@ -216,5 +218,22 @@ describe('WebUiContextMenu submenu 开合方向的宽度来源（浏览器）', 
     expect(getMenuPanels('submenu')[0], '重开未复用 closing 缓存里的 panel，本用例的竞态前提不成立').toBe(submenu)
 
     expectOpenedLeft(submenu, itemRect)
+  })
+
+  it('page-shift 让出水平位移时，主菜单与子菜单均紧贴参考点不偏移', async () => {
+    const before = { width: window.innerWidth, height: window.innerHeight }
+    await page.viewport(900, 600)
+    try {
+      document.documentElement.style.translate = '-100px 0px'
+      const anchorX = 200
+      const { parentItem, mainPanel } = await openMenuAt(anchorX)
+      expect(Math.abs(mainPanel.getBoundingClientRect().left - anchorX)).toBeLessThan(2)
+
+      const submenu = await openSubmenu(parentItem)
+      const itemRect = parentItem.getBoundingClientRect()
+      expect(Math.abs(submenu.getBoundingClientRect().left - itemRect.right)).toBeLessThan(2)
+    } finally {
+      await page.viewport(before.width, before.height)
+    }
   })
 })

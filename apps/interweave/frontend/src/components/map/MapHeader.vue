@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import type { WebUiEvent, WebUiInput, WebUiPopover } from '@greypan/web-ui'
 import {
-  lucideEye,
-  lucideListRestart,
-  lucideMinus,
-  lucidePlus,
   lucideRedo2,
   lucideSearch,
-  lucideUndo2
+  lucideUndo2,
+  lucideZoomIn,
+  lucideZoomOut,
+  materialSymbolsMotionSensorActiveRounded
 } from '@greypan/web-ui/icons'
 import { computed, nextTick, ref, watch } from 'vue'
 
@@ -29,8 +28,6 @@ const props = defineProps<{
   nodes: readonly MapSearchCandidate[]
   canUndo: boolean
   canRedo: boolean
-  isolatedVisible: boolean
-  isolatedCount: number
   mobile: boolean
 }>()
 
@@ -40,7 +37,6 @@ const emit = defineEmits<{
   zoomOut: []
   zoomIn: []
   fitView: []
-  toggleIsolated: []
   previewChange: [ids: ReadonlySet<string>]
   commitTag: [tagId: string]
 }>()
@@ -196,23 +192,6 @@ defineExpose({
       </web-ui-button-group>
 
       <div ref="controlsRef" class="relative ml-auto flex min-w-0 items-center gap-3">
-        <web-ui-tooltip
-          v-if="isolatedCount > 0 && !(searchOpen && mobile)"
-          :content="isolatedVisible ? '隐藏孤立标签' : `显示 ${isolatedCount} 个孤立标签`"
-          portal
-        >
-          <web-ui-button
-            icon
-            :variant="isolatedVisible ? 'glass' : 'primary'"
-            :aria-label="isolatedVisible ? '隐藏孤立标签' : '显示孤立标签'"
-            :aria-pressed="!isolatedVisible"
-            data-testid="map-toggle-isolated-btn"
-            @click="emit('toggleIsolated')"
-          >
-            <web-ui-icon :icon="lucideEye" />
-          </web-ui-button>
-        </web-ui-tooltip>
-
         <web-ui-button-group v-if="!(searchOpen && mobile)" aria-label="画布视图控制" data-testid="map-view-controls">
           <web-ui-tooltip content="缩小" portal>
             <web-ui-button
@@ -222,12 +201,12 @@ defineExpose({
               data-testid="map-zoom-out-btn"
               @click="emit('zoomOut')"
             >
-              <web-ui-icon :icon="lucideMinus" />
+              <web-ui-icon :icon="lucideZoomOut" />
             </web-ui-button>
           </web-ui-tooltip>
           <web-ui-tooltip content="放大" portal>
             <web-ui-button icon variant="glass" aria-label="放大" data-testid="map-zoom-in-btn" @click="emit('zoomIn')">
-              <web-ui-icon :icon="lucidePlus" />
+              <web-ui-icon :icon="lucideZoomIn" />
             </web-ui-button>
           </web-ui-tooltip>
           <web-ui-tooltip content="适应画布" portal>
@@ -238,7 +217,7 @@ defineExpose({
               data-testid="map-fit-view-btn"
               @click="emit('fitView')"
             >
-              <web-ui-icon :icon="lucideListRestart" />
+              <web-ui-icon :icon="materialSymbolsMotionSensorActiveRounded" />
             </web-ui-button>
           </web-ui-tooltip>
         </web-ui-button-group>
@@ -317,12 +296,6 @@ defineExpose({
                   <span class="truncate font-medium">{{ item.name }}</span>
                 </span>
                 <span class="flex shrink-0 items-center gap-1.5 text-[11px] text-[#8a8a94] dark:text-neutral-400">
-                  <span
-                    v-if="item.isolated && !isolatedVisible"
-                    class="rounded bg-[#1b1b20]/6 px-1.5 py-0.5 text-[10px] dark:bg-white/10"
-                  >
-                    已隐藏
-                  </span>
                   <span class="tabular-nums">{{ item.resourceCount }}</span>
                 </span>
               </button>

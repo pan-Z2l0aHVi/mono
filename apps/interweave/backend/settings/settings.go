@@ -63,7 +63,7 @@ type accentPresetDef struct {
 // accentPresets 是强调色白名单。值最终会进 CSS 变量，认不出的字面量一律回落默认色，
 // 免得旧版本遗留或手改过的设置文件把任意外部字符串带进内联样式。
 var accentPresets = []accentPresetDef{
-	{value: "#0071e3", labelKey: i18n.KeySettingsAccentBlue},
+	{value: "#0088fe", labelKey: i18n.KeySettingsAccentBlue},
 	{value: "#a54ca4", labelKey: i18n.KeySettingsAccentPurple},
 	{value: "#f54096", labelKey: i18n.KeySettingsAccentPink},
 	{value: "#ff4b53", labelKey: i18n.KeySettingsAccentRed},

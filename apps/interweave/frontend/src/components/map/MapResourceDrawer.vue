@@ -43,6 +43,16 @@ const resourceSectionTitle = computed(() => {
 })
 const noopEditorRef = () => {}
 
+function hasActiveTextSelection(): boolean {
+  const sel = window.getSelection()
+  return Boolean(sel && !sel.isCollapsed && sel.toString().trim().length > 0)
+}
+
+function handleRowSelect(resource: ResourceView) {
+  if (hasActiveTextSelection()) return
+  emit('selectResource', resource)
+}
+
 function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
   if (event.target !== event.currentTarget) return
   emit('update:open', event.detail.open)
@@ -55,9 +65,9 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
     :open="open"
     controlled
     fullable
-    :draggable="mobile || undefined"
+    :draggable="true"
     :placement="placement"
-    class="[--wui-drawer-width:420px] mobile:[--wui-drawer-height:85vh] mobile:[--wui-drawer-inset:0px]"
+    class="[--wui-drawer-width:420px] [--wui-drawer-content-padding-top:0px] mobile:[--wui-drawer-height:85vh] mobile:[--wui-drawer-inset:0px]"
     data-testid="map-resource-drawer"
     @open-change="handleOpenChange"
   >
@@ -68,9 +78,6 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
           :class="tagClass(mode.tagColor)"
         >
           {{ mode.tagName }}
-        </span>
-        <span class="shrink-0 text-xs text-[#777780] dark:text-(--wui-color-text-secondary)">
-          <MonoDigits :text="`${total} 项`" />
         </span>
       </template>
 
@@ -88,25 +95,19 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
         >
           {{ mode.tagBName }}
         </span>
-        <span class="shrink-0 text-xs text-[#777780] dark:text-(--wui-color-text-secondary)">
-          <MonoDigits :text="`${total} 项`" />
-        </span>
       </template>
 
       <template v-else-if="mode?.kind === 'unconnected'">
         <web-ui-icon :icon="lucideInbox" class="text-base text-[#777780]" />
         <span class="truncate text-base font-semibold">未标记资源</span>
-        <span class="shrink-0 text-xs text-[#777780] dark:text-(--wui-color-text-secondary)">
-          <MonoDigits :text="`${total} 项`" />
-        </span>
       </template>
     </div>
 
     <div
-      class="map-drawer-body flex min-h-full flex-col pb-4 text-left font-[system-ui,sans-serif] text-[length:var(--wui-font-size,14px)] leading-[1.4] text-(--wui-color-text,#1c1c1e)"
+      class="map-drawer-body flex h-full flex-col overflow-hidden text-left font-[system-ui,sans-serif] text-[length:var(--wui-font-size,14px)] leading-[1.4] text-(--wui-color-text,#1c1c1e)"
     >
       <!-- 顶部快捷操作（保持 web-ui-button 默认尺寸） -->
-      <div v-if="mode?.kind === 'tag'" class="mb-1 pt-1">
+      <div v-if="mode?.kind === 'tag'" class="mb-1 shrink-0 pt-1">
         <web-ui-button
           full
           variant="secondary"
@@ -114,14 +115,16 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
           @click="emit('openInLibrary', mode.tagName)"
         >
           <web-ui-icon slot="prefix" :icon="lucideExternalLink" />
-          在资料库中查看
+          在资源库中查看
         </web-ui-button>
       </div>
 
       <!-- 关联标签 iOS 卡片 -->
       <template v-if="mode?.kind === 'tag' && cooccurringTags.length > 0">
-        <p class="mx-3.5 mt-4 mb-1.5 text-xs text-[#777780] dark:text-(--wui-color-text-secondary)">关联标签</p>
-        <div class="overflow-hidden rounded-[18px] bg-(--wui-color-surface,#fff) px-[15px] py-3">
+        <p class="mx-3.5 mt-4 mb-1.5 shrink-0 text-xs text-[#777780] dark:text-(--wui-color-text-secondary)">
+          关联标签
+        </p>
+        <div class="shrink-0 overflow-hidden rounded-[18px] bg-(--wui-color-surface,#fff) px-[15px] py-3">
           <div class="flex flex-wrap gap-2">
             <button
               v-for="tag in cooccurringTags"
@@ -138,31 +141,35 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
         </div>
       </template>
 
-      <!-- 资源列表 iOS 卡片（按容器宽度动态网格分列，单项最小宽度 320px） -->
+      <!-- 资源列表 iOS 卡片（固定头部与底部，卡片内部滚动铺满 drawer） -->
       <p
-        class="mx-3.5 mt-4 mb-1.5 flex items-center justify-between text-xs text-[#777780] dark:text-(--wui-color-text-secondary)"
+        class="mx-3.5 mb-1.5 flex shrink-0 items-center justify-between text-xs text-[#777780] dark:text-(--wui-color-text-secondary)"
+        :class="mode?.kind === 'tag' ? 'mt-4' : 'mt-0'"
       >
         <span>{{ resourceSectionTitle }}</span>
-        <MonoDigits :text="`${total} 项`" />
+        <span class="shrink-0"><MonoDigits :text="`${total} 项`" /></span>
       </p>
 
       <div
         v-if="loading && resources.length === 0"
-        class="flex items-center justify-center rounded-[18px] bg-(--wui-color-surface,#fff) py-12"
+        class="flex min-h-0 flex-1 items-center justify-center rounded-[18px] bg-(--wui-color-surface,#fff) py-12"
       >
         <span class="text-xs text-[#777780] dark:text-(--wui-color-text-secondary)">正在加载资源…</span>
       </div>
 
       <div
         v-else-if="resources.length === 0"
-        class="flex items-center justify-center rounded-[18px] bg-(--wui-color-surface,#fff) py-10"
+        class="flex min-h-0 flex-1 items-center justify-center rounded-[18px] bg-(--wui-color-surface,#fff) py-10"
       >
         <web-ui-empty title="暂无资源" description="当前筛选条件下没有可展示的资源。" :size="56" />
       </div>
 
-      <template v-else>
+      <div
+        v-else
+        class="min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-[18px] bg-(--wui-color-surface,#fff) p-1.5"
+      >
         <div
-          class="map-drawer-grid overflow-hidden rounded-[18px] bg-(--wui-color-surface,#fff) p-1.5"
+          class="map-drawer-grid"
           role="listbox"
           aria-label="图谱关联资源列表"
           data-testid="map-drawer-resource-grid"
@@ -183,14 +190,14 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
               :editing-name-key="null"
               :editor-ref="noopEditorRef"
               :tabbable="index === 0"
-              @select="emit('selectResource', $event)"
+              @select="handleRowSelect"
               @contextmenu="(res, ev) => emit('contextmenuResource', res, ev)"
               @thumbnail-preview="emit('thumbnailPreview', $event)"
             />
           </div>
         </div>
 
-        <div v-if="hasMore" class="mt-4 flex justify-center">
+        <div v-if="hasMore" class="mt-3 px-1.5 pb-1.5">
           <web-ui-button
             full
             variant="secondary"
@@ -201,7 +208,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
             加载更多
           </web-ui-button>
         </div>
-      </template>
+      </div>
     </div>
   </web-ui-drawer>
 </template>

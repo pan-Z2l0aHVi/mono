@@ -331,7 +331,6 @@ const {
   visibleResources,
   resources: computed(() => store.resources),
   detailOpen: detailOpenView,
-  filterOpen,
   stopResourceRename
 })
 // 标题与描述遵循同一判据，避免筛选无结果或服务未连接时出现自相矛盾的空态文案。
@@ -718,6 +717,7 @@ onMounted(() => {
         @start-rename="renameResourceFromMenu"
         @edit-tags="editResourceTags"
         @delete="requestDeleteResource"
+        @delete-selected="requestDeleteSelected"
         @recover="handleRecoverSource"
         @toggle="toggleChecked"
         @set-checked="setResourceChecked"

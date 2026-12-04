@@ -6,7 +6,7 @@ import { userEvent } from 'vite-plus/test/browser'
 
 import type { WebUiDrawer } from '@/components/drawer'
 import type { WebUiIcon } from '@/components/icon'
-import { codexSidebar } from '@/icons'
+import { iconmindSidebarOutlineRegular } from '@/icons'
 import { getDialog, pollUntil, query, queryA11y, waitForAnimationsToFinish, waitForFrame } from '@/shared/test-utils'
 import { scrollWindowTo, setViewport } from '@/shared/test-utils/viewport'
 
@@ -1131,11 +1131,11 @@ describe('WebUiLayout 组件（浏览器）', () => {
       const button = query(layout.shadowRoot, selector)
       // 图标是 button 的 light DOM 子节点（经默认 slot 投影），不在它的 shadow root 里。
       const icon = query<WebUiIcon>(button, 'web-ui-icon')
-      expect(icon.icon).toBe(codexSidebar)
+      expect(icon.icon).toBe(iconmindSidebarOutlineRegular)
       return query(icon.shadowRoot, 'svg')
     }
 
-    it('桌面 Toggle 与移动端 Toggle 渲染同一尺寸的 codex:sidebar', async () => {
+    it('桌面 Toggle 与移动端 Toggle 渲染同一尺寸的 iconmind:sidebar-outline-regular', async () => {
       await setViewport(DESKTOP_VIEWPORT.width, DESKTOP_VIEWPORT.height)
       const desktop = createLayout()
       desktop.sidebarCollapsible = true

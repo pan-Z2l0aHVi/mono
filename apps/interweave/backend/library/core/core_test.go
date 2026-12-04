@@ -701,7 +701,7 @@ func TestPrepareAndReleaseFilePreviewKindGating(t *testing.T) {
 		t.Fatal("expected ReleaseFilePreview to return false when previews == nil")
 	}
 
-	// 注入 store 后仅 image / video 授予 token，text / audio / other 不授予。
+	// 注入 store 后仅 image / video / audio 授予 token，text / other 不授予。
 	store := &stubPendingPreviewStore{}
 	lib.SetPendingPreviews(store)
 
@@ -721,7 +721,15 @@ func TestPrepareAndReleaseFilePreviewKindGating(t *testing.T) {
 		t.Fatalf("expected video with token & mediaURL, got %+v", vid)
 	}
 
-	for _, key := range []string{"text", "audio", "other"} {
+	aud, err := lib.PrepareFilePreview(files["audio"])
+	if err != nil {
+		t.Fatalf("PrepareFilePreview audio error: %v", err)
+	}
+	if aud.Kind != storage.ResourceKindAudio || aud.Token == "" || aud.MediaURL == "" {
+		t.Fatalf("expected audio with token & mediaURL, got %+v", aud)
+	}
+
+	for _, key := range []string{"text", "other"} {
 		res, err := lib.PrepareFilePreview(files[key])
 		if err != nil {
 			t.Fatalf("PrepareFilePreview %s error: %v", key, err)

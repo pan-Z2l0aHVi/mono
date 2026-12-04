@@ -201,9 +201,13 @@ web-ui-dropdown-divider {
  * 标题 18px/1.2 的行盒在字形上方还有约 4px 半行距，16 + 4 在视觉上与左侧 20px 等距。
  * 关闭 button 顶偏移跟随顶部留白，保持与标题行的垂直居中关系。
  * 与 drawer header（16px 20px）同一组数。
+ * 放进 @layer base：保留全站默认留白（16px / 20px / 24px），同时允许各弹窗通过
+ * Tailwind @layer utilities 的 [--wui-dialog-padding-*] 局部覆盖而不被非分层规则压死。
  */
-web-ui-dialog {
-  --wui-dialog-inline-padding: 20px;
-  --wui-dialog-padding: 16px 20px 24px;
-  --wui-dialog-close-top: 16px;
+@layer base {
+  web-ui-dialog {
+    --wui-dialog-inline-padding: 20px;
+    --wui-dialog-padding: 16px 20px 24px;
+    --wui-dialog-close-top: 16px;
+  }
 }

@@ -27,6 +27,9 @@ import {
 export type ThemeAppearance = Appearance
 export type { AccentPreset, LocalePreference, MCPState, MCPStatus, ResolvedLocale, ZoomPreset }
 
+let latestPatchSeq = 0
+let patchQueue: Promise<void> = Promise.resolve()
+
 const PLACEHOLDER_MCP_STATUS: MCPStatus = {
   state: 'stopped',
   listenAddr: '',
@@ -143,17 +146,30 @@ export const useSettingsStore = defineStore('settings', {
      * 写一次设置。成功后用返回的快照覆盖，失败则保留 Go 已回滚的状态并记下原因——
      * 界面不能显示一个磁盘上并不存在的设置。
      *
+     * 通过串行队列 + 单调序号保序：频繁快速切换开关时，前序请求尚未落地前后续请求按序排队，
+     * 且只有最后一次提交的结果会回写本地快照，避免旧响应覆盖新状态。
+     *
      * runtime 可选只是为了测试能注入假实现；生产路径一律走默认的 createSettingsRuntime()。
      */
     async patch(patch: SettingsPatchInput, runtime: SettingsRuntime = createSettingsRuntime()) {
-      this.error = ''
-      try {
-        this.applySnapshot(await runtime.update(patch))
-      } catch (cause) {
-        this.error = describeError(cause, '保存设置失败')
-        // 写入失败时回读一次，让界面回到磁盘上的真实状态。
-        await this.load(runtime)
-      }
+      const seq = ++latestPatchSeq
+      const task = patchQueue.then(async () => {
+        this.error = ''
+        try {
+          const next = await runtime.update(patch)
+          if (seq === latestPatchSeq) {
+            this.applySnapshot(next)
+          }
+        } catch (cause) {
+          if (seq === latestPatchSeq) {
+            this.error = describeError(cause, '保存设置失败')
+            // 写入失败时回读一次，让界面回到磁盘上的真实状态。
+            await this.load(runtime)
+          }
+        }
+      })
+      patchQueue = task.catch(() => {})
+      await task
     }
   }
 })

@@ -15,15 +15,6 @@ export type MapAction =
       dy: number
       componentHash: string
     }
-  | {
-      type: 'toggleIsolated'
-      prevVisible: boolean
-      nextVisible: boolean
-      prevNodeId?: string | null
-      nextNodeId?: string | null
-      prevEdgeId?: string | null
-      nextEdgeId?: string | null
-    }
 
 export interface NodeTopologySnapshot {
   id: string
@@ -49,8 +40,7 @@ const MAX_STACK_LENGTH = 200
  * 图谱会话内操作栈（只追加、纯归约）：
  * - 节点偏移严格由 stack[0..cursor] 中存活且 componentHash 未变的 moveNode 纯归约；
  * - hasLayoutChanges 严格由净存活位移 |Σdx| > ε || |Σdy| > ε 派生；
- * - Undo/Redo 遇已删除节点或拓扑已变的无效步骤自动惰性跳过；
- * - 支持复合动作（如搜索命中隐藏孤立节点时一步展开孤立层并聚焦）。
+ * - Undo/Redo 遇已删除节点或拓扑已变的无效步骤自动惰性跳过。
  */
 export function useMapActionStack(options: {
   nodes: () => readonly NodeTopologySnapshot[]
@@ -61,7 +51,6 @@ export function useMapActionStack(options: {
 
   const focusedNodeId = ref<string | null>(null)
   const focusedEdgeId = ref<string | null>(null)
-  const isolatedVisible = ref(true)
 
   const nodeMap = computed(() => {
     const m = new Map<string, NodeTopologySnapshot>()
@@ -117,7 +106,6 @@ export function useMapActionStack(options: {
   }
 
   function isActionApplicable(action: MapAction, direction: 'undo' | 'redo'): boolean {
-    if (action.type === 'toggleIsolated') return true
     if (action.type === 'moveNode') {
       const node = nodeMap.value.get(action.nodeId)
       if (!node || node.componentHash !== action.componentHash) return false
@@ -157,30 +145,10 @@ export function useMapActionStack(options: {
     cursor.value = nextStack.length - 1
   }
 
-  function focusNode(nodeId: string | null, opts?: { revealIsolated?: boolean }): void {
+  function focusNode(nodeId: string | null): void {
     const targetNode = nodeId ? (nodeMap.value.get(nodeId) ?? null) : null
     const nextNodeId = targetNode ? targetNode.id : null
     const nextEdgeId = null
-
-    // 若目标为孤立节点且当前隐藏了孤立节点，复合入栈一步完成
-    if (targetNode?.isolated && !isolatedVisible.value && opts?.revealIsolated !== false) {
-      const prevVisible = isolatedVisible.value
-      const prevNodeId = focusedNodeId.value
-      const prevEdgeId = focusedEdgeId.value
-      isolatedVisible.value = true
-      focusedNodeId.value = nextNodeId
-      focusedEdgeId.value = null
-      pushAction({
-        type: 'toggleIsolated',
-        prevVisible,
-        nextVisible: true,
-        prevNodeId,
-        nextNodeId,
-        prevEdgeId,
-        nextEdgeId
-      })
-      return
-    }
 
     if (focusedNodeId.value === nextNodeId && focusedEdgeId.value === nextEdgeId) return
     const prevNodeId = focusedNodeId.value
@@ -231,45 +199,11 @@ export function useMapActionStack(options: {
     })
   }
 
-  function toggleIsolatedVisible(): void {
-    const prevVisible = isolatedVisible.value
-    const nextVisible = !prevVisible
-    const prevNodeId = focusedNodeId.value
-    const prevEdgeId = focusedEdgeId.value
-    let nextNodeId = prevNodeId
-    const nextEdgeId = prevEdgeId
-
-    // 隐藏孤立节点时，若当前聚焦的是孤立节点则同步清空焦点，合并为同一条撤销步骤
-    if (!nextVisible && prevNodeId) {
-      const current = nodeMap.value.get(prevNodeId)
-      if (current?.isolated) {
-        nextNodeId = null
-      }
-    }
-
-    isolatedVisible.value = nextVisible
-    focusedNodeId.value = nextNodeId
-    focusedEdgeId.value = nextEdgeId
-
-    pushAction({
-      type: 'toggleIsolated',
-      prevVisible,
-      nextVisible,
-      prevNodeId,
-      nextNodeId,
-      prevEdgeId,
-      nextEdgeId
-    })
-  }
-
   function applyFocusSafely(nodeId: string | null | undefined, edgeId: string | null | undefined): void {
     if (nodeId && isNodeLive(nodeId)) {
-      const node = nodeMap.value.get(nodeId)
-      if (!node?.isolated || isolatedVisible.value) {
-        focusedNodeId.value = nodeId
-        focusedEdgeId.value = null
-        return
-      }
+      focusedNodeId.value = nodeId
+      focusedEdgeId.value = null
+      return
     }
     if (edgeId && isEdgeLive(edgeId)) {
       focusedNodeId.value = null
@@ -289,11 +223,6 @@ export function useMapActionStack(options: {
 
       if (action.type === 'focus') {
         applyFocusSafely(action.prevNodeId, action.prevEdgeId)
-      } else if (action.type === 'toggleIsolated') {
-        isolatedVisible.value = action.prevVisible
-        if ('prevNodeId' in action || 'prevEdgeId' in action) {
-          applyFocusSafely(action.prevNodeId ?? null, action.prevEdgeId ?? null)
-        }
       }
       // moveNode 的偏移由 nodeOffsets 自动纯归约
       return action
@@ -310,11 +239,6 @@ export function useMapActionStack(options: {
 
       if (action.type === 'focus') {
         applyFocusSafely(action.nextNodeId, action.nextEdgeId)
-      } else if (action.type === 'toggleIsolated') {
-        isolatedVisible.value = action.nextVisible
-        if ('nextNodeId' in action || 'nextEdgeId' in action) {
-          applyFocusSafely(action.nextNodeId ?? null, action.nextEdgeId ?? null)
-        }
       }
       return action
     }
@@ -323,11 +247,8 @@ export function useMapActionStack(options: {
 
   /** 数据刷新后清理已消失的当前焦点（不污染操作栈）。 */
   function reconcileAfterRefresh(): void {
-    if (focusedNodeId.value) {
-      const node = nodeMap.value.get(focusedNodeId.value)
-      if (!node || (!isolatedVisible.value && node.isolated)) {
-        focusedNodeId.value = null
-      }
+    if (focusedNodeId.value && !isNodeLive(focusedNodeId.value)) {
+      focusedNodeId.value = null
     }
     if (focusedEdgeId.value && !isEdgeLive(focusedEdgeId.value)) {
       focusedEdgeId.value = null
@@ -339,13 +260,11 @@ export function useMapActionStack(options: {
     cursor.value = -1
     focusedNodeId.value = null
     focusedEdgeId.value = null
-    isolatedVisible.value = true
   }
 
   return {
     focusedNodeId,
     focusedEdgeId,
-    isolatedVisible,
     nodeOffsets,
     hasLayoutChanges,
     canUndo,
@@ -354,7 +273,6 @@ export function useMapActionStack(options: {
     focusEdge,
     clearFocus,
     recordNodeMove,
-    toggleIsolatedVisible,
     undo,
     redo,
     reconcileAfterRefresh,

@@ -206,6 +206,14 @@ describe('PreviewDrawer', () => {
     expect(video.host.querySelector('video')?.hasAttribute('controls')).toBe(true)
     expect(video.host.querySelector('video')?.getAttribute('controlslist')).toBe('nodownload')
 
+    const audioWithCover = await mountDrawer(
+      resourceOf(
+        fileSource({ location: '/tmp/a.mp3', thumbnailUrl: '/resource-thumbnail/audio-cover' }),
+        ResourceKind.ResourceKindAudio
+      )
+    )
+    expect(audioWithCover.host.querySelector('img[src="/resource-thumbnail/audio-cover"]')).not.toBeNull()
+
     const audio = await mountDrawer(resourceOf(fileSource({ location: '/tmp/a.mp3' }), ResourceKind.ResourceKindAudio))
     query(audio.host, 'audio').dispatchEvent(new Event('error'))
     await nextTick()

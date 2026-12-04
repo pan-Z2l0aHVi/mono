@@ -31,7 +31,6 @@ const props = defineProps<{
   focusedNodeId: string | null
   focusedEdgeId: string | null
   searchPreviewIds: ReadonlySet<string>
-  isolatedVisible: boolean
   unconnectedCount: number
   topInset?: number
 }>()
@@ -156,8 +155,7 @@ function syncRendererState() {
     hoveredNodeId: hoveredNodeId.value,
     hoveredEdgeId: hoveredEdgeId.value,
     draggingNodeId: draggingNodeId.value,
-    searchPreviewIds: props.searchPreviewIds,
-    isolatedVisible: props.isolatedVisible
+    searchPreviewIds: props.searchPreviewIds
   })
 }
 
@@ -168,7 +166,6 @@ watch(
     () => props.focusedNodeId,
     () => props.focusedEdgeId,
     () => props.searchPreviewIds,
-    () => props.isolatedVisible,
     hoveredNodeId,
     hoveredEdgeId,
     draggingNodeId
@@ -188,7 +185,7 @@ watch(
 
 function fitView(animate = true) {
   if (!renderer) return
-  const target = computeFitViewCamera(effectiveNodes.value, props.isolatedVisible, renderer.getViewport())
+  const target = computeFitViewCamera(effectiveNodes.value, renderer.getViewport())
   if (animate) renderer.animateCameraTo(target)
   else renderer.setCameraImmediate(target)
 }
@@ -223,7 +220,7 @@ function handlePointerDown(event: PointerEvent) {
   if (event.button !== 0 || !renderer || !canvasRef.value) return
   const pt = getScreenPoint(event)
   const world = screenToWorld(pt, renderer.getCamera(), renderer.getViewport())
-  const hit = hitTestMap(world, effectiveNodes.value, props.edges, renderer.getCamera().zoom, props.isolatedVisible)
+  const hit = hitTestMap(world, effectiveNodes.value, props.edges, renderer.getCamera().zoom)
 
   activePointerId = event.pointerId
   downScreen = pt
@@ -275,7 +272,7 @@ function handlePointerMove(event: PointerEvent) {
 
   // 空闲悬停命中检测
   const world = screenToWorld(pt, cam, vp)
-  const hit = hitTestMap(world, effectiveNodes.value, props.edges, cam.zoom, props.isolatedVisible)
+  const hit = hitTestMap(world, effectiveNodes.value, props.edges, cam.zoom)
   if (hit?.kind === 'node') {
     hoveredNodeId.value = hit.nodeId
     hoveredEdgeId.value = null

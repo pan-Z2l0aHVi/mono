@@ -212,6 +212,9 @@ catalogs:
     '@iconify-json/fluent':
       specifier: ^1.2.61
       version: 1.2.61
+    '@iconify-json/gravity-ui':
+      specifier: ^1.2.16
+      version: 1.2.16
     '@iconify-json/heroicons':
       specifier: ^1.2.3
       version: 1.2.3
@@ -227,12 +230,18 @@ catalogs:
     '@iconify-json/icon-park-solid':
       specifier: ^1.2.2
       version: 1.2.4
+    '@iconify-json/iconmind':
+      specifier: ^1.2.2
+      version: 1.2.2
     '@iconify-json/ix':
       specifier: ^1.2.14
       version: 1.2.14
     '@iconify-json/jam':
       specifier: ^1.2.3
       version: 1.2.3
+    '@iconify-json/keyline-icons':
+      specifier: ^1.2.27
+      version: 1.2.27
     '@iconify-json/lucide':
       specifier: ^1.2.152
       version: 1.2.152
@@ -1280,6 +1289,9 @@ importers:
       '@iconify-json/fluent':
         specifier: 'catalog:'
         version: 1.2.61
+      '@iconify-json/gravity-ui':
+        specifier: 'catalog:'
+        version: 1.2.16
       '@iconify-json/heroicons':
         specifier: 'catalog:'
         version: 1.2.3
@@ -1295,12 +1307,18 @@ importers:
       '@iconify-json/icon-park-solid':
         specifier: 'catalog:'
         version: 1.2.4
+      '@iconify-json/iconmind':
+        specifier: 'catalog:'
+        version: 1.2.2
       '@iconify-json/ix':
         specifier: 'catalog:'
         version: 1.2.14
       '@iconify-json/jam':
         specifier: 'catalog:'
         version: 1.2.3
+      '@iconify-json/keyline-icons':
+        specifier: 'catalog:'
+        version: 1.2.27
       '@iconify-json/lucide':
         specifier: 'catalog:'
         version: 1.2.152
@@ -2397,6 +2415,9 @@ packages:
   '@iconify-json/fluent@1.2.61':
     resolution: {integrity: sha512-QyXqdW1lR9/zFyAh1Z+aK99DAW/QnMpOZoBjbyJ8YoRa0QVRfEAbyvyBRnYPJJoedHu9JKo8woxV01lHOFV3dA==}
 
+  '@iconify-json/gravity-ui@1.2.16':
+    resolution: {integrity: sha512-z5i93eyCVcWr40n6Ob0rppyX0sJQdSvRMQV2TQiCAyEUEy+6Ej/9VUhRVy9tP/24Am1BTBE+6+pMYLq6A3ryyg==}
+
   '@iconify-json/heroicons@1.2.3':
     resolution: {integrity: sha512-n+vmCEgTesRsOpp5AB5ILB6srsgsYK+bieoQBNlafvoEhjVXLq8nIGN4B0v/s4DUfa0dOrjwE/cKJgIKdJXOEg==}
 
@@ -2412,11 +2433,17 @@ packages:
   '@iconify-json/icon-park-solid@1.2.4':
     resolution: {integrity: sha512-030MChSP6lCY7N+U5J5R7YguHTGcm7qQEI/ivBjk77El/i8yJatoj568cwwXGM8c6HEU/kIxEE4m3O/6w0WBGg==}
 
+  '@iconify-json/iconmind@1.2.2':
+    resolution: {integrity: sha512-3+HTQ7XvJeTWAL7hkQlFOPK2bduM8Kd7FaJo1I6mRPbqf3SW2wnTTdGfR7mzG4NlrllyxvsxrJDpupL5xO0xLA==}
+
   '@iconify-json/ix@1.2.14':
     resolution: {integrity: sha512-cAOb00fbDsRPNG9udWo9jSzmaycRgcLIeHJ9d5mu7G5oAyo/siZRxlryweptV/YVs0LglCUdw7aCIsGETbAp2g==}
 
   '@iconify-json/jam@1.2.3':
     resolution: {integrity: sha512-Kp+OxTzB8xvbaMyIoqEqB96Ik4zv7uo5y1yavjAee0N1K/6u+PCOBwEi+Djn3WJ2trCrNZk+qYw1BJUsZC41Eg==}
+
+  '@iconify-json/keyline-icons@1.2.27':
+    resolution: {integrity: sha512-sD9mpGIsfFqwhAOmERjfn+1HkMYk8X/N1X/67VOzPadkBaynDeFXUPRb+Tj9EjPEtZUgvKwN3fPfyHpQyNXcbA==}
 
   '@iconify-json/lucide@1.2.152':
     resolution: {integrity: sha512-OQTsOaQ+kD8yhy5EATMD5QHe5O+XJVibExdaRCaXP3hvNPNkn6wVUcTrGA16yU2luqe0ImE4qP74WBK8JuwwNA==}
@@ -6554,6 +6581,7 @@ packages:
   yuku-core@0.19.0:
     resolution: {integrity: sha512-kYK9e1XdfirNhkipzW0wmMcSWcVF/CWnuugodfVYRCUwvoBefweL9HzB96OiKEhsx78V5WbUxbJqlizMX869Qg==}
     engines: {node: '>=14.18.0'}
+    deprecated: 'Yuku is now one package with one core. Use "yuku" instead: https://yuku.fyi/javascript/. Existing installs keep working but get no more fixes.'
 
   yuku-parser@0.19.0:
     resolution: {integrity: sha512-XrBh9ZiQK5mJVRxZBAvD6LwRyAYrK3MFtH3+onyuxFL5hFD44EC3QOmIC1FjTj6H2MMwq46/NAI+NZxLZPZgxg==}
@@ -7790,6 +7818,10 @@ snapshots:
     dependencies:
       '@iconify/types': 2.0.0
 
+  '@iconify-json/gravity-ui@1.2.16':
+    dependencies:
+      '@iconify/types': 2.0.0
+
   '@iconify-json/heroicons@1.2.3':
     dependencies:
       '@iconify/types': 2.0.0
@@ -7810,11 +7842,19 @@ snapshots:
     dependencies:
       '@iconify/types': 2.0.0
 
+  '@iconify-json/iconmind@1.2.2':
+    dependencies:
+      '@iconify/types': 2.0.0
+
   '@iconify-json/ix@1.2.14':
     dependencies:
       '@iconify/types': 2.0.0
 
   '@iconify-json/jam@1.2.3':
+    dependencies:
+      '@iconify/types': 2.0.0
+
+  '@iconify-json/keyline-icons@1.2.27':
     dependencies:
       '@iconify/types': 2.0.0
 

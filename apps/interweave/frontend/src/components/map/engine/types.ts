@@ -79,5 +79,4 @@ export interface MapVisualState {
   draggingNodeId: string | null
   /** 搜索预览命中的节点 ID 集合（不改变正式焦点）。 */
   searchPreviewIds: ReadonlySet<string>
-  isolatedVisible: boolean
 }
