@@ -191,9 +191,6 @@ catalogs:
     '@iconify-json/bi':
       specifier: ^1.2.7
       version: 1.2.7
-    '@iconify-json/boxicons':
-      specifier: ^1.2.0
-      version: 1.2.0
     '@iconify-json/carbon':
       specifier: ^1.2.30
       version: 1.2.30
@@ -1271,9 +1268,6 @@ importers:
       '@iconify-json/bi':
         specifier: 'catalog:'
         version: 1.2.7
-      '@iconify-json/boxicons':
-        specifier: 'catalog:'
-        version: 1.2.0
       '@iconify-json/carbon':
         specifier: 'catalog:'
         version: 1.2.30
@@ -2399,9 +2393,6 @@ packages:
 
   '@iconify-json/bi@1.2.7':
     resolution: {integrity: sha512-IPz8WNxmLkH1I9msl+0Q4OnmjjvP4uU0Z61a4i4sqonB6vKSbMGUWuGn8/YuuszlReVj8rf+3gNv5JU8Xoljyg==}
-
-  '@iconify-json/boxicons@1.2.0':
-    resolution: {integrity: sha512-yAfCVaiZ5t2bC1xNVEdkWUI94e3u15IrytO2XFh8/7Y45M1i51adQpi42OhH2pUdsYM0/KY4Gklrb+XB+oZS/w==, tarball: https://registry.npmjs.org/@iconify-json/boxicons/-/boxicons-1.2.0.tgz}
 
   '@iconify-json/carbon@1.2.30':
     resolution: {integrity: sha512-54GoLfi17qzhbdwOAbYvzpRBz2QNYAekghLyEHv1GpQN/Jmd3c/la8T71109n8lfmyWknPcLi/+OTAIT1VL0IA==}
@@ -7796,10 +7787,6 @@ snapshots:
       '@iconify/types': 2.0.0
 
   '@iconify-json/bi@1.2.7':
-    dependencies:
-      '@iconify/types': 2.0.0
-
-  '@iconify-json/boxicons@1.2.0':
     dependencies:
       '@iconify/types': 2.0.0
 

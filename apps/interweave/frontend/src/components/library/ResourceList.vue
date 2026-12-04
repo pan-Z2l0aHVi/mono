@@ -638,6 +638,7 @@ function wallpaperCapableResource(resource: ResourceView | null): ResourceView |
 }
 
 function handleSetWallpaper(resource: ResourceView | null) {
+  if (isBatchContextMenu.value) return
   const target = wallpaperCapableResource(resource)
   if (target) emit('setWallpaper', target)
   closeContextMenu()
