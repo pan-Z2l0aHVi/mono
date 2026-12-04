@@ -26,7 +26,7 @@ func openTestMoveLibrary(t *testing.T) *Library {
 
 func TestFindMovedFileCandidate_Layer1RecentCreate(t *testing.T) {
 	lib := openTestMoveLibrary(t)
-	dir := t.TempDir()
+	dir := resolveFixtureRoot(t, t.TempDir())
 	oldPath := filepath.Join(dir, "original.txt")
 	if err := os.WriteFile(oldPath, []byte("hello moved world"), 0o600); err != nil {
 		t.Fatalf("write original: %v", err)
@@ -63,7 +63,7 @@ func TestFindMovedFileCandidate_Layer1RecentCreate(t *testing.T) {
 
 func TestFindMovedFileCandidate_Layer2UnwatchedSiblingDir(t *testing.T) {
 	lib := openTestMoveLibrary(t)
-	root := t.TempDir()
+	root := resolveFixtureRoot(t, t.TempDir())
 	srcDir := filepath.Join(root, "inbox")
 	dstDir := filepath.Join(root, "archive")
 	if err := os.MkdirAll(srcDir, 0o755); err != nil {

@@ -140,7 +140,7 @@ func TestApplyFileAvailabilityRejectsNonFileSource(t *testing.T) {
 // size 只在翻转的是首选文件 Source 时才有值：size 由首选 Source 派生。
 func TestApplyFileAvailabilityCarriesSizeOnlyForPreferred(t *testing.T) {
 	db := openAvailabilityDB(t)
-	directory := t.TempDir()
+	directory := resolveFixtureRoot(t, t.TempDir())
 	primary := filepath.Join(directory, "primary.mp4")
 	backup := filepath.Join(directory, "backup.mp4")
 	writeFixture(t, primary)
@@ -294,7 +294,7 @@ func TestSourceMutationsResyncIndex(t *testing.T) {
 	sourceSvc.SetIndexSync(sync)
 	resourceSvc.SetIndexSync(sync)
 	ctx := context.Background()
-	directory := t.TempDir()
+	directory := resolveFixtureRoot(t, t.TempDir())
 	primary := filepath.Join(directory, "primary.mp4")
 	spare := filepath.Join(directory, "spare.mp4")
 	writeFixture(t, primary)

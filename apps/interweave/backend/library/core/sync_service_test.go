@@ -80,7 +80,7 @@ func TestSyncReconcileMoveDeleteGradingAndDeletedFileLoop(t *testing.T) {
 	lib := newTestLibrary(t)
 	ctx := context.Background()
 
-	root := t.TempDir()
+	root := resolveFixtureRoot(t, t.TempDir())
 	fUnedited := filepath.Join(root, "unedited.txt")
 	fEdited := filepath.Join(root, "edited.txt")
 	fMove := filepath.Join(root, "move-me.txt")
@@ -477,7 +477,7 @@ func TestSyncOwnershipRoutingAndCircuitBreaker(t *testing.T) {
 	lib := newTestLibrary(t)
 	ctx := context.Background()
 
-	outsideRoot := t.TempDir()
+	outsideRoot := resolveFixtureRoot(t, t.TempDir())
 	outsideFile := filepath.Join(outsideRoot, "outside.png")
 	writeTestFile(t, outsideFile, "outside")
 	outsideRes, err := lib.CreateResource(ctx, CreateResourceInput{
@@ -489,7 +489,7 @@ func TestSyncOwnershipRoutingAndCircuitBreaker(t *testing.T) {
 	}
 	outsideSourceID := outsideRes.Sources[0].ID
 
-	syncRoot := t.TempDir()
+	syncRoot := resolveFixtureRoot(t, t.TempDir())
 	syncedFile := filepath.Join(syncRoot, "synced.png")
 	excludedFile := filepath.Join(syncRoot, "ignored", "kept.png")
 	manualInSyncFile := filepath.Join(syncRoot, "manual-in-sync.png")
@@ -718,7 +718,7 @@ func TestRemoveSyncFolderDetailed_ReportsKeptAndRemovedIDs(t *testing.T) {
 	lib := newTestLibrary(t)
 	ctx := context.Background()
 
-	root := t.TempDir()
+	root := resolveFixtureRoot(t, t.TempDir())
 	f1 := filepath.Join(root, "a.txt")
 	f2 := filepath.Join(root, "edited.txt")
 	writeTestFile(t, f1, "alpha")
