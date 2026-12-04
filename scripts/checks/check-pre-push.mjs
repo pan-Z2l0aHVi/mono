@@ -321,9 +321,7 @@ function main() {
     if (!nativeInterweave) fullTestArgs.push('--filter=!@greypan/interweave')
     mustRun('pnpm', fullTestArgs, { cwd: repoRoot })
     runScriptTests(repoRoot, nativeInterweave)
-    if (routing.touchesDocs) {
-      mustRun('pnpm', ['run', 'check-context'], { cwd: repoRoot })
-    }
+    mustRun('pnpm', ['run', 'check-context'], { cwd: repoRoot })
     return
   }
 
