@@ -202,7 +202,7 @@ web-ui-dropdown-divider {
  * 关闭 button 顶偏移跟随顶部留白，保持与标题行的垂直居中关系。
  * 与 drawer header（16px 20px）同一组数。
  * 放进 @layer base：保留全站默认留白（16px / 20px / 24px），同时允许各弹窗通过
- * Tailwind @layer utilities 的 [--wui-dialog-padding-*] 局部覆盖而不被 unlayered 规则压死。
+ * Tailwind @layer utilities 的 [--wui-dialog-padding-*] 局部覆盖而不被非分层规则压死。
  */
 @layer base {
   web-ui-dialog {
