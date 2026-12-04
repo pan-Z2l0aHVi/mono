@@ -2,7 +2,13 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { canRunInterweaveNative, isMainModule, isSparseCheckout, runGit } from '../../.agents/hooks/env-probe.mjs'
+import {
+  canRunInterweaveNative,
+  isContextDocPath,
+  isMainModule,
+  isSparseCheckout,
+  runGit
+} from '../../.agents/hooks/env-probe.mjs'
 
 const ZERO_SHA = '0000000000000000000000000000000000000000'
 const WAILS_BINDINGS_TEST = 'apps/interweave/scripts/generate-bindings.test.mjs'
@@ -100,9 +106,7 @@ export function rootPackageJsonNeedsFullMode(cwd, base, head) {
 }
 
 export function classifyChangedFiles(changedFiles, cwd, base, head) {
-  const touchesDocs = changedFiles.some(
-    file => file.endsWith('.md') || file.startsWith('docs/') || file.startsWith('.agents/') || file === 'AGENTS.md'
-  )
+  const touchesDocs = changedFiles.some(isContextDocPath)
   const isDocsOnly = changedFiles.length > 0 && changedFiles.every(file => file.endsWith('.md'))
 
   const touchesScripts = changedFiles.some(
@@ -289,8 +293,14 @@ function main() {
     TURBO_SCM_BASE: incBase,
     TURBO_SCM_HEAD: localSha
   }
-  const affectedPackages = getAffectedPackages(repoRoot, incBase, localSha, nativeInterweave)
-  if (!routing.isDocsOnly || routing.touchesRootFullConfig) {
+  const affectedPackages = routing.touchesRootFullConfig
+    ? null
+    : getAffectedPackages(repoRoot, incBase, localSha, nativeInterweave)
+  if (routing.touchesRootFullConfig) {
+    const fullBuildArgs = ['exec', 'turbo', 'run', 'build']
+    if (!nativeInterweave) fullBuildArgs.push('--filter=!@greypan/interweave')
+    mustRun('pnpm', fullBuildArgs, { cwd: repoRoot })
+  } else if (!routing.isDocsOnly) {
     const buildArgs = ['exec', 'turbo', 'run', 'build', '--affected']
     if (!nativeInterweave) buildArgs.push('--filter=!@greypan/interweave')
     mustRun('pnpm', buildArgs, { cwd: repoRoot, env: turboEnv })

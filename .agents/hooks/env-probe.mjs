@@ -147,3 +147,21 @@ export function isMainModule(metaUrl) {
     return false
   }
 }
+
+export function isContextDocPath(file) {
+  return file.endsWith('.md') || file.startsWith('docs/') || file.startsWith('.agents/') || file === 'AGENTS.md'
+}
+
+export function findNearestExistingDir(targetPath) {
+  let current = path.resolve(targetPath)
+  while (true) {
+    try {
+      if (fs.statSync(current).isDirectory()) return current
+    } catch {
+      // walk up until an existing ancestor directory is found
+    }
+    const parent = path.dirname(current)
+    if (parent === current) return current
+    current = parent
+  }
+}

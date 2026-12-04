@@ -3,7 +3,13 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { inspectGitHookDispatchers, inspectGitWorktree, isMainModule, resolveRealPath } from './env-probe.mjs'
+import {
+  findNearestExistingDir,
+  inspectGitHookDispatchers,
+  inspectGitWorktree,
+  isMainModule,
+  resolveRealPath
+} from './env-probe.mjs'
 import { parseGitInvocation, tokenizeShellCommands, unwrapCommandTokens } from './shell-parser.mjs'
 
 const HOOKS_DIR = import.meta.dirname ?? path.dirname(fileURLToPath(import.meta.url))
@@ -78,7 +84,7 @@ function toRepoRelativePosix(filePath, cwd, worktree) {
   const direct = checkRel(targetRoot)
   if (direct) return direct
 
-  const targetWorktree = inspectGitWorktree(path.dirname(absolute))
+  const targetWorktree = inspectGitWorktree(findNearestExistingDir(path.dirname(absolute)))
   if (targetWorktree && worktree && targetWorktree.gitCommonDir === worktree.gitCommonDir) {
     const otherRel = checkRel(targetWorktree.toplevel)
     if (otherRel) return otherRel
@@ -307,7 +313,7 @@ export function evaluateShellCommand(commandText, cwd, deps = {}) {
       }
 
       if (subcommand === 'push') {
-        const hasForce = subArgs.some(a => a === '--force' || a === '-f')
+        const hasForce = subArgs.some(a => a === '--force' || /^-[A-Za-z]*f[A-Za-z]*$/.test(a))
         if (hasForce) {
           return {
             blocked: true,

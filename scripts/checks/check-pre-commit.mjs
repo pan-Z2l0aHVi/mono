@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process'
 
 import { defineCatch, defineRunner, getWorkspaceRoot } from '@greypan/monorepo-kit'
 
-import { isSparseCheckout } from '../../.agents/hooks/env-probe.mjs'
+import { isContextDocPath, isSparseCheckout } from '../../.agents/hooks/env-probe.mjs'
 import { contextCorpus } from '../policies/context-corpus.mjs'
 import { sharedPolicies } from '../policies/shared-policies.mjs'
 import { stagedClean } from '../policies/staged-clean.mjs'
@@ -28,9 +28,7 @@ function getStagedFiles(root) {
 
 const root = getWorkspaceRoot(import.meta.dirname)
 const stagedFiles = getStagedFiles(root)
-const touchesAgentDocs = stagedFiles.some(
-  file => file.endsWith('.md') || file === 'AGENTS.md' || file.startsWith('.agents/')
-)
+const touchesAgentDocs = stagedFiles.some(isContextDocPath)
 
 let runContextCorpus = false
 if (touchesAgentDocs) {
