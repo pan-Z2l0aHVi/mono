@@ -1,3 +1,4 @@
+// cspell:ignore buildvcs ldflags noprofile norc unreviewed GOMODCACHE gomod gobuild libwebkitgtk
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -702,7 +703,7 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     const autoRetryStep = namedStep(reportText, retryName)
     const commentStep = namedStep(reportText, commentName)
     assert.equal(report.stepJobs[retryName], 'report-conclusion')
-    assert.deepEqual(report.stepIdsByJob['report-conclusion'], ['pull', 'findings', 'auto_retry'])
+    assert.deepEqual(report.stepIdsByJob['report-conclusion'], ['pull', 'findings', 'auto_retry', 'gate_decision'])
     assert.match(report.steps[retryName], /^success\(\)/, 'an earlier failure must not trigger a rerun')
     assert.match(
       report.steps[retryName],

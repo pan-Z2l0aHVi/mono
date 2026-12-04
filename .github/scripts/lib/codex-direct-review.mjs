@@ -14,6 +14,7 @@ export const DIRECT_UNUSABLE_FILE = 'codex-review-unusable-output.json'
 export const DIRECT_MAX_PATHS = 120
 export const DIRECT_MAX_FILES = 60
 export const DIRECT_PER_FILE_BYTES = 12 * 1024
+export const DIRECT_PER_FILE_MAX_BYTES = 24 * 1024
 export const DIRECT_TOTAL_DIFF_BYTES = 112 * 1024
 
 export const CONTEXT_MAX_REQUESTS = 12
@@ -488,6 +489,7 @@ export function buildDirectReviewPacket({
   priorUncovered = [],
   routedSkills = [],
   impactAnalysis = null,
+  preCheckPassed = false,
   diffByPath,
   helpers = {},
   limits = {}
@@ -495,6 +497,8 @@ export function buildDirectReviewPacket({
   const maxPaths = limits.maxPaths ?? DIRECT_MAX_PATHS
   const maxFiles = limits.maxFiles ?? DIRECT_MAX_FILES
   const perFileBytes = limits.perFileBytes ?? DIRECT_PER_FILE_BYTES
+  const maxPerFileBytes =
+    limits.maxPerFileBytes ?? (limits.perFileBytes !== undefined ? limits.perFileBytes : DIRECT_PER_FILE_MAX_BYTES)
   const totalDiffBytes = limits.totalDiffBytes ?? DIRECT_TOTAL_DIFF_BYTES
   const truncate = helpers.truncateUtf8ByLines ?? defaultTruncateUtf8ByLines
   const wrapFence = helpers.wrapCodeFence ?? defaultWrapCodeFence
@@ -519,20 +523,58 @@ export function buildDirectReviewPacket({
   const truncatedPaths = []
   let remainingBudget = totalDiffBytes
 
+  // 两阶段公平配额：先纯计算每文件最终字节配额（Phase 1 保底 perFileBytes 避免头部大文件饿死尾部，
+  // Phase 2 若仍有剩余总预算，同风险等级内优先补齐可一次性完整容纳的轻度超限文件，再贪心回填至 maxPerFileBytes），
+  // 最后单遍按行/UTF-8 安全边界执行截断与拼装。任何 PR comments（含 /codex-override）永不进入模型上下文。
   if (!emptyDiff) {
+    const candidates = []
     for (const entry of ranked) {
-      if (preloaded.length >= maxFiles || remainingBudget <= 0) break
+      if (candidates.length >= maxFiles || remainingBudget <= 0) break
       const rawBlock = byPath.get(entry.path)
       if (!rawBlock) continue
-      const budget = Math.min(perFileBytes, remainingBudget)
-      const slice = truncate(rawBlock, budget)
-      if (slice.shownBytes === 0) break
-      const totalLines = rawBlock.split(/\r?\n/u).length
+      const rawBytes = Buffer.byteLength(rawBlock, 'utf8')
+      if (rawBytes === 0) continue
+      const baseAlloc = Math.min(rawBytes, perFileBytes, remainingBudget)
+      if (baseAlloc <= 0) break
+      candidates.push({ entry, rawBlock, rawBytes, budget: baseAlloc })
+      remainingBudget -= baseAlloc
+    }
+
+    if (remainingBudget > 0 && maxPerFileBytes > perFileBytes) {
+      // Phase 2a：同风险等级内优先补齐「可一次性完整容纳（rawBytes <= maxPerFileBytes 且缺口 <= remainingBudget）」的轻度超限文件
+      const ranks = [...new Set(candidates.map(item => item.entry.rank))].sort((a, b) => a - b)
+      for (const rank of ranks) {
+        if (remainingBudget <= 0) break
+        for (const item of candidates) {
+          if (item.entry.rank !== rank || item.budget >= item.rawBytes) continue
+          if (item.rawBytes > maxPerFileBytes) continue
+          const gap = item.rawBytes - item.budget
+          if (gap > 0 && gap <= remainingBudget) {
+            item.budget += gap
+            remainingBudget -= gap
+          }
+        }
+      }
+      // Phase 2b：仍有剩余预算时，按风险顺序贪心回填其余被截断文件至 maxPerFileBytes
+      for (const item of candidates) {
+        if (remainingBudget <= 0) break
+        const cap = Math.min(item.rawBytes, maxPerFileBytes)
+        const extra = Math.min(cap - item.budget, remainingBudget)
+        if (extra > 0) {
+          item.budget += extra
+          remainingBudget -= extra
+        }
+      }
+    }
+
+    for (const item of candidates) {
+      const slice = truncate(item.rawBlock, item.budget)
+      if (slice.shownBytes === 0) continue
+      const totalLines = item.rawBlock.split(/\r?\n/u).length
       const shownLines = slice.text === '' ? 0 : slice.text.split(/\r?\n/u).length
-      preloaded.push({ ...entry, ...slice, shownLines, totalLines })
-      preloadedPaths.push(entry.path)
-      if (slice.truncated) truncatedPaths.push(entry.path)
-      remainingBudget -= slice.shownBytes
+      preloaded.push({ ...item.entry, ...slice, shownLines, totalLines })
+      preloadedPaths.push(item.entry.path)
+      if (slice.truncated) truncatedPaths.push(item.entry.path)
     }
   }
 
@@ -547,7 +589,10 @@ export function buildDirectReviewPacket({
     `- 范围：\`${range?.startSha ?? scope?.review_start_sha ?? range?.mergeBaseSha ?? scope?.merge_base_sha ?? 'unknown'}..${range?.headSha ?? scope?.head_sha ?? 'unknown'}\`（base \`${range?.baseSha ?? scope?.base_sha ?? 'unknown'}\`${range?.diffBaseSha || scope?.diff_base_sha ? ` · diff base \`${range?.diffBaseSha ?? scope?.diff_base_sha}\`` : ''}）`,
     `- 增量复审（\`incremental\`）：\`${isIncremental}\``,
     `- 源码 diff：\`${diffBytes}\` bytes · \`changed_paths\`：\`${ranked.length}\` 个文件 · \`empty_diff\`：\`${emptyDiff}\``,
-    `- 本轮预打包 diff：\`${preloadedPaths.length}/${ranked.length}\` 个文件（完整 \`${preloadedPaths.length - truncatedPaths.length}\`，截断 \`${truncatedPaths.length}\`，未预注入 \`${omittedPaths.length}\`）`
+    `- 本轮预打包 diff：\`${preloadedPaths.length}/${ranked.length}\` 个文件（完整 \`${preloadedPaths.length - truncatedPaths.length}\`，截断 \`${truncatedPaths.length}\`，未预注入 \`${omittedPaths.length}\`）`,
+    ...(preCheckPassed === true
+      ? ['- 前置检查：`check` job（单测、类型检查、lint、policy）已在当前 head 实测通过']
+      : [])
   ]
 
   if (isIncremental && Array.isArray(priorFindings) && priorFindings.length > 0) {
@@ -1930,6 +1975,7 @@ export async function runDirectReview({
     priorUncovered: priorConclusion?.findings?.coverage?.uncovered ?? [],
     routedSkills,
     impactAnalysis,
+    preCheckPassed: env.CODEX_REVIEW_PRE_CHECK_PASSED === 'true',
     diffByPath,
     helpers,
     limits
