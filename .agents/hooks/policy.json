@@ -1,5 +1,6 @@
 {
   "generatedArtifacts": [
+    "apps/*-server/internal/gen/**",
     "apps/*/frontend/bindings/**",
     "apps/*/src/generated/**",
     "**/auto-imports.d.ts",
