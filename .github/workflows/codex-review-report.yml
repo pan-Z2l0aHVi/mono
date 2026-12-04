@@ -143,6 +143,27 @@ jobs:
           CODEX_REVIEW_CONCLUSION_DIR: ${{ runner.temp }}/codex-review
         run: node "$RUNNER_TEMP/trusted/scripts/codex-review.mjs" auto-retry
 
+      - name: Resolve gate override decision
+        id: gate_decision
+        if: always() && steps.pull.outputs.pull_number != '' && steps.findings.outcome == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
+          WORKFLOW_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: node "$RUNNER_TEMP/trusted/scripts/codex-review.mjs" resolve-gate-decision
+
+      - name: Download gate override decision
+        if: always() && steps.gate_decision.outputs.decision_artifact_name != ''
+        continue-on-error: true
+        uses: actions/download-artifact@v7
+        with:
+          name: ${{ steps.gate_decision.outputs.decision_artifact_name }}
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
+          repository: ${{ github.repository }}
+          path: ${{ runner.temp }}/codex-gate-decision
+
       - name: Post conclusion comment
         if: always() && steps.pull.outputs.pull_number != '' && steps.findings.outcome == 'success'
         env:
@@ -155,5 +176,6 @@ jobs:
           CODEX_REVIEW_AUTO_RETRY_STATE: ${{ steps.auto_retry.outputs.state }}
           CODEX_REVIEW_AUTO_RETRY_OUTCOME: ${{ steps.auto_retry.outcome }}
           CODEX_REVIEW_CONCLUSION_DIR: ${{ runner.temp }}/codex-review
+          CODEX_REVIEW_DECISION_DIR: ${{ runner.temp }}/codex-gate-decision
           GH_TOKEN: ${{ github.token }}
         run: node "$RUNNER_TEMP/trusted/scripts/codex-review.mjs" report
