@@ -54,6 +54,12 @@ func registerLibraryReadTools(srv *mcpSDK.Server, lib LibraryReader, logf func(f
 		Description: "Search and filter resources in the local Interweave library with pagination. Returns lightweight summaries; call library_get_resource for full sources and notes.",
 		Annotations: readOnlyAnnotations("Search Library Resources"),
 	}, func(ctx context.Context, _ *mcpSDK.CallToolRequest, in SearchResourcesInput) (*mcpSDK.CallToolResult, SearchResourcesOutput, error) {
+		if in.Limit < 0 || in.Limit > 100 {
+			return toolErrorResult("invalid_argument", "limit must be between 0 and 100", nil), SearchResourcesOutput{}, nil
+		}
+		if in.Offset < 0 {
+			return toolErrorResult("invalid_argument", "offset must be >= 0", nil), SearchResourcesOutput{}, nil
+		}
 		callCtx, cancel := context.WithTimeout(ctx, toolCallTimeout)
 		defer cancel()
 
@@ -75,7 +81,8 @@ func registerLibraryReadTools(srv *mcpSDK.Server, lib LibraryReader, logf func(f
 		for i, v := range res.Items {
 			items[i] = toResourceSummaryDTO(v)
 		}
-		return nil, SearchResourcesOutput{Items: items, Total: res.Total}, nil
+		hasMore := in.Offset+len(items) < res.Total
+		return nil, SearchResourcesOutput{Items: items, Total: res.Total, HasMore: hasMore}, nil
 	})
 
 	mcpSDK.AddTool(srv, &mcpSDK.Tool{
@@ -143,25 +150,76 @@ func registerLibraryReadTools(srv *mcpSDK.Server, lib LibraryReader, logf func(f
 		callCtx, cancel := context.WithTimeout(ctx, toolCallTimeout)
 		defer cancel()
 
-		res, err := lib.ListTags(callCtx, core.ListTagsQuery{
-			Prefix: in.Prefix,
-			Limit:  in.Limit,
-			Offset: in.Offset,
-		})
-		if err != nil {
-			return mapToolError[ListTagsOutput](err, logf)
+		hasCountFilter := in.MinResourceCount != nil || in.MaxResourceCount != nil
+		if !hasCountFilter {
+			res, err := lib.ListTags(callCtx, core.ListTagsQuery{
+				Prefix: in.Prefix,
+				Limit:  in.Limit,
+				Offset: in.Offset,
+			})
+			if err != nil {
+				return mapToolError[ListTagsOutput](err, logf)
+			}
+			items := make([]TagWithCountDTO, len(res.Items))
+			for i, item := range res.Items {
+				items[i] = TagWithCountDTO{
+					ID:            item.Tag.ID,
+					Name:          item.Tag.Name,
+					Color:         string(item.Tag.Color),
+					ResourceCount: item.ResourceCount,
+					IsOrphan:      item.ResourceCount == 0,
+					CreatedAt:     item.Tag.CreatedAt,
+				}
+			}
+			return nil, ListTagsOutput{Items: items, Total: res.Total}, nil
 		}
-		items := make([]TagWithCountDTO, len(res.Items))
-		for i, item := range res.Items {
-			items[i] = TagWithCountDTO{
-				ID:            item.Tag.ID,
-				Name:          item.Tag.Name,
-				Color:         string(item.Tag.Color),
-				ResourceCount: item.ResourceCount,
-				CreatedAt:     item.Tag.CreatedAt,
+
+		var filtered []TagWithCountDTO
+		offset := 0
+		for {
+			res, err := lib.ListTags(callCtx, core.ListTagsQuery{
+				Prefix: in.Prefix,
+				Limit:  100,
+				Offset: offset,
+			})
+			if err != nil {
+				return mapToolError[ListTagsOutput](err, logf)
+			}
+			for _, item := range res.Items {
+				if in.MinResourceCount != nil && item.ResourceCount < *in.MinResourceCount {
+					continue
+				}
+				if in.MaxResourceCount != nil && item.ResourceCount > *in.MaxResourceCount {
+					continue
+				}
+				filtered = append(filtered, TagWithCountDTO{
+					ID:            item.Tag.ID,
+					Name:          item.Tag.Name,
+					Color:         string(item.Tag.Color),
+					ResourceCount: item.ResourceCount,
+					IsOrphan:      item.ResourceCount == 0,
+					CreatedAt:     item.Tag.CreatedAt,
+				})
+			}
+			offset += len(res.Items)
+			if len(res.Items) == 0 || offset >= res.Total {
+				break
 			}
 		}
-		return nil, ListTagsOutput{Items: items, Total: res.Total}, nil
+		total := len(filtered)
+		start := min(max(in.Offset, 0), len(filtered))
+		limit := in.Limit
+		if limit <= 0 {
+			limit = 50
+		} else if limit > 100 {
+			limit = 100
+		}
+		end := min(start+limit, len(filtered))
+		page := filtered[start:end]
+		if page == nil {
+			page = []TagWithCountDTO{}
+		}
+		return nil, ListTagsOutput{Items: page, Total: total}, nil
 	})
 
 	mcpSDK.AddTool(srv, &mcpSDK.Tool{
@@ -457,6 +515,20 @@ func classifyBatchFailedItem(f core.BatchFailedItem, logf func(format string, ar
 
 func mapToolError[Out any](err error, logf func(format string, args ...any)) (*mcpSDK.CallToolResult, Out, error) {
 	var zero Out
+	var tagInUseErr *core.TagInUseError
+	if errors.As(err, &tagInUseErr) {
+		return toolErrorResult("conflict", "tag is still referenced by resources", map[string]any{
+			"tagId":         tagInUseErr.TagID,
+			"resourceCount": tagInUseErr.ResourceCount,
+		}), zero, nil
+	}
+	var tagNameConflictErr *core.TagNameConflictError
+	if errors.As(err, &tagNameConflictErr) {
+		return toolErrorResult("conflict", "tag name already exists", map[string]any{
+			"existingTagId": tagNameConflictErr.ExistingTagID,
+			"name":          tagNameConflictErr.Name,
+		}), zero, nil
+	}
 	var conflictErr *core.LocationConflictError
 	if errors.As(err, &conflictErr) {
 		return toolErrorResult("conflict", "location already exists on another resource", map[string]any{

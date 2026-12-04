@@ -63,7 +63,7 @@ func registerLibraryWriteTools(
 
 	mcpSDK.AddTool(srv, &mcpSDK.Tool{
 		Name:        "library_batch_create_resources",
-		Description: "Batch-import local files (directories are expanded recursively) and http/https URLs into the Interweave library. Fails fast with limit_exceeded if expanded count exceeds 100. Partial item failures return isError=false with structured created/skipped/failed details.",
+		Description: "Batch-import local files (directories expanded recursively) and http/https URLs into the Interweave library using an array of {sourceType, location, title?, note?, tags?} item objects. Fails fast with limit_exceeded if expanded count exceeds 100. Non-existent file paths are created as unavailable placeholders (available=false); duplicate locations within the batch or library are reported in skipped. Partial item failures return isError=false with structured created/skipped/failed details.",
 		Annotations: makeAnnotations("Batch Create Library Resources", false, false, false, true),
 	}, func(ctx context.Context, _ *mcpSDK.CallToolRequest, in BatchCreateResourcesInput) (*mcpSDK.CallToolResult, BatchCreateResourcesOutput, error) {
 		if len(in.Items) == 0 {
@@ -300,4 +300,84 @@ func registerLibraryWriteTools(
 			Resource:   toResourceDetailDTO(*res.Resource),
 		}, nil
 	})
+	mcpSDK.AddTool(srv, &mcpSDK.Tool{
+		Name:        "library_delete_tag",
+		Description: "Delete a semantic tag by tagId. Returns conflict with resourceCount if the tag is still attached to resources unless force=true is passed.",
+		Annotations: makeAnnotations("Delete Semantic Tag", false, true, false, false),
+	}, func(ctx context.Context, _ *mcpSDK.CallToolRequest, in DeleteTagInput) (*mcpSDK.CallToolResult, DeleteTagOutput, error) {
+		tagID := strings.TrimSpace(in.TagID)
+		if tagID == "" {
+			return toolErrorResult("invalid_argument", "tagId is required", nil), DeleteTagOutput{}, nil
+		}
+		callCtx, cancel := context.WithTimeout(ctx, toolCallTimeout)
+		defer cancel()
+
+		res, err := lib.DeleteTag(callCtx, tagID, in.Force, core.WithOrigin(core.MutationOriginMCP))
+		if err != nil {
+			return mapToolError[DeleteTagOutput](err, logf)
+		}
+		return nil, DeleteTagOutput{
+			DeletedID:             res.DeletedID,
+			DetachedResourceCount: res.DetachedResourceCount,
+		}, nil
+	})
+
+	mcpSDK.AddTool(srv, &mcpSDK.Tool{
+		Name:        "library_rename_tag",
+		Description: "Rename a semantic tag in place by tagId, preserving its id, color, and createdAt. Returns conflict with existingTagId if another tag already has that normalized name.",
+		Annotations: makeAnnotations("Rename Semantic Tag", false, false, true, false),
+	}, func(ctx context.Context, _ *mcpSDK.CallToolRequest, in RenameTagInput) (*mcpSDK.CallToolResult, TagDTO, error) {
+		tagID := strings.TrimSpace(in.TagID)
+		if tagID == "" {
+			return toolErrorResult("invalid_argument", "tagId is required", nil), TagDTO{}, nil
+		}
+		if strings.TrimSpace(in.Name) == "" {
+			return toolErrorResult("invalid_argument", "name is required", nil), TagDTO{}, nil
+		}
+		callCtx, cancel := context.WithTimeout(ctx, toolCallTimeout)
+		defer cancel()
+
+		tag, err := lib.RenameTag(callCtx, tagID, in.Name, core.WithOrigin(core.MutationOriginMCP))
+		if err != nil {
+			return mapToolError[TagDTO](err, logf)
+		}
+		return nil, TagDTO{
+			ID:        tag.ID,
+			Name:      tag.Name,
+			Color:     string(tag.Color),
+			CreatedAt: tag.CreatedAt,
+		}, nil
+	})
+
+	mcpSDK.AddTool(srv, &mcpSDK.Tool{
+		Name:        "library_merge_tags",
+		Description: "Atomically merge one or more source tags (sourceTagIds) into targetTagId, reassigning all resource associations and deleting the source tags.",
+		Annotations: makeAnnotations("Merge Semantic Tags", false, true, false, false),
+	}, func(ctx context.Context, _ *mcpSDK.CallToolRequest, in MergeTagsInput) (*mcpSDK.CallToolResult, MergeTagsOutput, error) {
+		targetID := strings.TrimSpace(in.TargetTagID)
+		if targetID == "" {
+			return toolErrorResult("invalid_argument", "targetTagId is required", nil), MergeTagsOutput{}, nil
+		}
+		if len(in.SourceTagIDs) == 0 {
+			return toolErrorResult("invalid_argument", "sourceTagIds must not be empty", nil), MergeTagsOutput{}, nil
+		}
+		callCtx, cancel := context.WithTimeout(ctx, toolCallTimeout)
+		defer cancel()
+
+		res, err := lib.MergeTags(callCtx, in.SourceTagIDs, targetID, core.WithOrigin(core.MutationOriginMCP))
+		if err != nil {
+			return mapToolError[MergeTagsOutput](err, logf)
+		}
+		return nil, MergeTagsOutput{
+			TargetTag: TagDTO{
+				ID:        res.TargetTag.ID,
+				Name:      res.TargetTag.Name,
+				Color:     string(res.TargetTag.Color),
+				CreatedAt: res.TargetTag.CreatedAt,
+			},
+			MergedTagIDs:    res.MergedTagIDs,
+			ReassignedCount: res.ReassignedCount,
+		}, nil
+	})
+
 }

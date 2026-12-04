@@ -1,18 +1,24 @@
 package mcp
 
 import (
+	"bytes"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"mime"
 	"net"
 	"net/http"
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 const (
 	mcpEndpointPath     = "/mcp"
 	maxRequestBodyBytes = 1 << 20 // 1 MiB
+	semQueueTimeout     = 2 * time.Second
 )
 
 // inFlightGate 保护单实例的在途请求计数：在 markClosing 后拒绝新的 enter，
@@ -81,7 +87,7 @@ func buildHTTPHandler(inner http.Handler, cfg middlewareConfig) http.Handler {
 			return
 		}
 
-		// 3. 浏览器跨站与 DNS Rebinding 防护
+		// 3. 浏览器跨站、DNS Rebinding 与媒体类型防护
 		// 用 len(r.Header.Values("Origin")) > 0 检测存在性，拦住空值 Origin: 与 Origin: null。
 		if len(r.Header.Values("Origin")) > 0 || hasBrowserFetchHeaders(r.Header) {
 			writePlainError(w, http.StatusForbidden, "browser requests are not allowed")
@@ -95,17 +101,29 @@ func buildHTTPHandler(inner http.Handler, cfg middlewareConfig) http.Handler {
 			writePlainError(w, http.StatusUnsupportedMediaType, "content-type must be application/json")
 			return
 		}
-
-		// 4. 进程内并发信号量限流（保护桌面 GUI 与 SQLite 连接池余量）
-		select {
-		case cfg.sem <- struct{}{}:
-			defer func() { <-cfg.sem }()
-		default:
-			writePlainError(w, http.StatusTooManyRequests, "too many concurrent requests")
+		if !hasRequiredAcceptHeader(r.Header.Values("Accept")) {
+			writeJSONRPCError(w, http.StatusNotAcceptable, nil, -32000, "Accept must contain both 'application/json' and 'text/event-stream'")
 			return
 		}
 
-		// 5. 请求体上限 + 6. 在途门控（关闭后直接拒绝，避免 WaitGroup Add/Wait 竞态）
+		// 4. 进程内并发信号量限流（短排队保护内存、桌面 GUI 与 SQLite 连接池余量）
+		if cfg.sem != nil {
+			timer := time.NewTimer(semQueueTimeout)
+			select {
+			case cfg.sem <- struct{}{}:
+				timer.Stop()
+				defer func() { <-cfg.sem }()
+			case <-timer.C:
+				w.Header().Set("Retry-After", "1")
+				writeJSONRPCError(w, http.StatusTooManyRequests, nil, -32000, "too many concurrent requests; retry shortly")
+				return
+			case <-r.Context().Done():
+				timer.Stop()
+				return
+			}
+		}
+
+		// 5. 请求体上限 + 6. 在途门控（并发已受控后读取请求体，保留 413 语义并提取 id 供错误回显）
 		r.Body = http.MaxBytesReader(w, r.Body, maxRequestBodyBytes)
 		if cfg.gate != nil {
 			if !cfg.gate.enter() {
@@ -115,8 +133,148 @@ func buildHTTPHandler(inner http.Handler, cfg middlewareConfig) http.Handler {
 			defer cfg.gate.leave()
 		}
 
-		inner.ServeHTTP(w, r)
+		bodyBytes, err := io.ReadAll(r.Body)
+		if err != nil {
+			var maxErr *http.MaxBytesError
+			if errors.As(err, &maxErr) {
+				writePlainError(w, http.StatusRequestEntityTooLarge, "request body too large")
+				return
+			}
+			writePlainError(w, http.StatusBadRequest, "failed to read request body")
+			return
+		}
+		r.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+		rpcID := extractRequestID(bodyBytes)
+
+		// 7. 交由 SDK 处理：非 400 响应（含 200 / SSE 流）零缓冲直接透传并支持 Flush；
+		//    仅截获 SDK 对未知/非法 JSON-RPC 方法返回的 HTTP 400 纯文本并映射为 -32601 / -32600。
+		iw := newStatus400InterceptWriter(w)
+		inner.ServeHTTP(iw, r)
+
+		if iw.intercepted400() {
+			bodyStr := strings.TrimSpace(iw.buf.String())
+			if strings.HasPrefix(bodyStr, "JSON RPC not handled:") {
+				writeJSONRPCError(w, http.StatusOK, rpcID, -32601, bodyStr)
+				return
+			}
+			if strings.HasPrefix(bodyStr, "invalid request:") {
+				writeJSONRPCError(w, http.StatusOK, rpcID, -32600, bodyStr)
+				return
+			}
+			iw.flushIntercepted400()
+		}
 	})
+}
+
+type status400InterceptWriter struct {
+	w           http.ResponseWriter
+	header      http.Header
+	status      int
+	wroteHeader bool
+	intercepted bool
+	buf         bytes.Buffer
+}
+
+func newStatus400InterceptWriter(w http.ResponseWriter) *status400InterceptWriter {
+	return &status400InterceptWriter{
+		w:      w,
+		header: make(http.Header),
+	}
+}
+
+func (iw *status400InterceptWriter) Header() http.Header {
+	if iw.wroteHeader && !iw.intercepted {
+		return iw.w.Header()
+	}
+	return iw.header
+}
+
+func (iw *status400InterceptWriter) WriteHeader(statusCode int) {
+	if iw.wroteHeader {
+		return
+	}
+	iw.wroteHeader = true
+	iw.status = statusCode
+	if statusCode == http.StatusBadRequest {
+		iw.intercepted = true
+		return
+	}
+	copyHeaders(iw.w.Header(), iw.header)
+	iw.w.WriteHeader(statusCode)
+}
+
+func (iw *status400InterceptWriter) Write(p []byte) (int, error) {
+	if !iw.wroteHeader {
+		iw.WriteHeader(http.StatusOK)
+	}
+	if iw.intercepted {
+		return iw.buf.Write(p)
+	}
+	return iw.w.Write(p)
+}
+
+func (iw *status400InterceptWriter) Flush() {
+	if iw.intercepted {
+		return
+	}
+	if fl, ok := iw.w.(http.Flusher); ok {
+		fl.Flush()
+	}
+}
+
+func (iw *status400InterceptWriter) intercepted400() bool {
+	return iw.intercepted
+}
+
+func (iw *status400InterceptWriter) flushIntercepted400() {
+	copyHeaders(iw.w.Header(), iw.header)
+	iw.w.WriteHeader(http.StatusBadRequest)
+	if iw.buf.Len() > 0 {
+		_, _ = iw.w.Write(iw.buf.Bytes())
+	}
+}
+
+func copyHeaders(dst, src http.Header) {
+	for k, vals := range src {
+		for _, v := range vals {
+			dst.Add(k, v)
+		}
+	}
+}
+
+func extractRequestID(body []byte) json.RawMessage {
+	trimmed := bytes.TrimSpace(body)
+	if len(trimmed) == 0 || trimmed[0] != '{' {
+		return nil
+	}
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal(trimmed, &obj); err != nil {
+		return nil
+	}
+	rawID, hasID := obj["id"]
+	if !hasID || len(rawID) == 0 || string(bytes.TrimSpace(rawID)) == "null" {
+		return nil
+	}
+	return rawID
+}
+
+func hasRequiredAcceptHeader(values []string) bool {
+	hasJSON := false
+	hasSSE := false
+	for _, raw := range values {
+		for _, part := range strings.Split(raw, ",") {
+			mediaType, _, err := mime.ParseMediaType(strings.TrimSpace(part))
+			if err != nil {
+				continue
+			}
+			if strings.EqualFold(mediaType, "application/json") {
+				hasJSON = true
+			} else if strings.EqualFold(mediaType, "text/event-stream") {
+				hasSSE = true
+			}
+		}
+	}
+	return hasJSON && hasSSE
 }
 
 func hasBrowserFetchHeaders(h http.Header) bool {
@@ -157,4 +315,29 @@ func writePlainError(w http.ResponseWriter, status int, msg string) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(status)
 	_, _ = fmt.Fprintln(w, msg)
+}
+
+func writeJSONRPCError(w http.ResponseWriter, status int, id json.RawMessage, code int, msg string) {
+	var idVal any
+	if len(id) > 0 {
+		idVal = id
+	}
+	payload := struct {
+		JSONRPC string `json:"jsonrpc"`
+		ID      any    `json:"id"`
+		Error   struct {
+			Code    int    `json:"code"`
+			Message string `json:"message"`
+		} `json:"error"`
+	}{
+		JSONRPC: "2.0",
+		ID:      idVal,
+	}
+	payload.Error.Code = code
+	payload.Error.Message = msg
+
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(payload)
 }

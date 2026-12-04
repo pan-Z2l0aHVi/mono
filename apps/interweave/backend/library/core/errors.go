@@ -60,3 +60,23 @@ func mapNotFound(err error) error {
 		return err
 	}
 }
+
+// TagInUseError 表示标签仍被资源引用且未传 force=true。
+type TagInUseError struct {
+	TagID         string
+	ResourceCount int
+}
+
+func (e *TagInUseError) Error() string {
+	return fmt.Sprintf("tag %s is still referenced by %d resource(s)", e.TagID, e.ResourceCount)
+}
+
+// TagNameConflictError 表示目标标签名已被另一个标签占用。
+type TagNameConflictError struct {
+	ExistingTagID string
+	Name          string
+}
+
+func (e *TagNameConflictError) Error() string {
+	return fmt.Sprintf("tag name %q already exists on tag %s", e.Name, e.ExistingTagID)
+}

@@ -713,3 +713,44 @@ func TestSyncFolderChangedEmittedViaSyncEventHandler(t *testing.T) {
 		t.Fatalf("expected 1 non-syncing SyncFolderEvent for %s, got %+v", folder.ID, folderEvents)
 	}
 }
+
+func TestRemoveSyncFolderDetailed_ReportsKeptAndRemovedIDs(t *testing.T) {
+	lib := newTestLibrary(t)
+	ctx := context.Background()
+
+	root := t.TempDir()
+	f1 := filepath.Join(root, "a.txt")
+	f2 := filepath.Join(root, "edited.txt")
+	writeTestFile(t, f1, "alpha")
+	writeTestFile(t, f2, "beta")
+
+	folder, err := lib.AddSyncFolder(ctx, AddSyncFolderInput{RootPath: root})
+	if err != nil {
+		t.Fatalf("AddSyncFolder: %v", err)
+	}
+	if _, err := lib.ReconcileSyncFolder(ctx, folder.ID, ReconcileOptions{IsInitialScan: true}); err != nil {
+		t.Fatalf("ReconcileSyncFolder: %v", err)
+	}
+
+	// Mark edited.txt as edited via title update
+	all, err := lib.ListResources(ctx)
+	if err != nil {
+		t.Fatalf("ListResources: %v", err)
+	}
+	for _, v := range all {
+		if v.Sources[0].Location == f2 {
+			newTitle := "Custom Edited"
+			if _, err := lib.UpdateResource(ctx, v.Resource.ID, UpdateResourceInput{Title: &newTitle}); err != nil {
+				t.Fatalf("UpdateResource: %v", err)
+			}
+		}
+	}
+
+	removedIDs, keptIDs, err := lib.RemoveSyncFolderDetailed(ctx, folder.ID, true)
+	if err != nil {
+		t.Fatalf("RemoveSyncFolderDetailed: %v", err)
+	}
+	if len(removedIDs) != 1 || len(keptIDs) != 1 {
+		t.Fatalf("expected 1 removed and 1 kept, got removed=%v kept=%v", removedIDs, keptIDs)
+	}
+}

@@ -226,13 +226,10 @@ func TestFindResourceLocationMatchesCoversURLSources(t *testing.T) {
 		t.Errorf("expected stored location %q, got %q", view.Sources[0].Location, matches[0].Location)
 	}
 
-	// URL 位置不参与文件查询：按 file 反查时它归一化成 cwd 下的相对路径，命不中这条记录。
+	// URL 位置不参与文件查询：按 file 反查时非绝对路径被直接拒绝，不会命中这条记录。
 	asFile, err := resService.FindResourceLocationMatches(ctx, upper, storage.SourceTypeFile)
-	if err != nil {
-		t.Fatalf("FindResourceLocationMatches (as file) error: %v", err)
-	}
-	if len(asFile) != 0 {
-		t.Errorf("expected no file match for a URL entry, got %+v", asFile)
+	if err == nil || !strings.Contains(err.Error(), "must be absolute") {
+		t.Errorf("expected non-absolute file path error for URL input, got err=%v matches=%+v", err, asFile)
 	}
 }
 

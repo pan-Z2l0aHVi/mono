@@ -2,7 +2,9 @@ package normalize
 
 import (
 	"errors"
+	"net"
 	"net/url"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -51,21 +53,42 @@ func URL(input string) (string, error) {
 		return "", errors.New("URL must contain a valid host")
 	}
 	port := parsed.Port()
-	if port != "" {
-		if (scheme == "http" && port == "80") || (scheme == "https" && port == "443") {
-			parsed.Host = host
-		} else {
-			parsed.Host = host + ":" + port
-		}
+	if port != "" && !((scheme == "http" && port == "80") || (scheme == "https" && port == "443")) {
+		parsed.Host = net.JoinHostPort(host, port)
+	} else if strings.Contains(host, ":") {
+		parsed.Host = "[" + host + "]"
 	} else {
 		parsed.Host = host
 	}
 
 	if parsed.Path == "" {
 		parsed.Path = "/"
+	} else if len(parsed.Path) > 1 && strings.HasSuffix(parsed.Path, "/") {
+		parsed.Path = strings.TrimRight(parsed.Path, "/")
+		if parsed.Path == "" {
+			parsed.Path = "/"
+		}
 	}
 
-	return parsed.String(), nil
+	if parsed.RawQuery != "" {
+		q := parsed.Query()
+		removed := false
+		for k := range q {
+			if strings.HasPrefix(strings.ToLower(k), "utm_") {
+				delete(q, k)
+				removed = true
+			}
+		}
+		if removed {
+			parsed.RawQuery = q.Encode()
+		}
+	}
+
+	out := parsed.String()
+	if _, err := url.Parse(out); err != nil {
+		return "", err
+	}
+	return out, nil
 }
 
 // 以稳定的绝对路径引用本地内容。
@@ -74,11 +97,38 @@ func FilePath(input string) (string, error) {
 	if trimmed == "" {
 		return "", errors.New("file path cannot be empty")
 	}
-
-	absPath, err := filepath.Abs(trimmed)
-	if err != nil {
-		return "", err
+	if !filepath.IsAbs(trimmed) {
+		return "", errors.New("file path must be absolute")
 	}
 
-	return filepath.Clean(absPath), nil
+	clean := filepath.Clean(trimmed)
+	if resolved, err := filepath.EvalSymlinks(clean); err == nil {
+		return filepath.Clean(resolved), nil
+	}
+	return resolveExistingAncestorSymlinks(clean), nil
+}
+
+func resolveExistingAncestorSymlinks(clean string) string {
+	cur := clean
+	var tail []string
+	for {
+		parent := filepath.Dir(cur)
+		base := filepath.Base(cur)
+		if parent == cur {
+			break
+		}
+		tail = append(tail, base)
+		if resolved, err := filepath.EvalSymlinks(parent); err == nil {
+			parts := make([]string, 0, len(tail)+1)
+			parts = append(parts, resolved)
+			for i := len(tail) - 1; i >= 0; i-- {
+				parts = append(parts, tail[i])
+			}
+			return filepath.Clean(filepath.Join(parts...))
+		} else if !errors.Is(err, os.ErrNotExist) {
+			break
+		}
+		cur = parent
+	}
+	return clean
 }

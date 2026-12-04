@@ -83,6 +83,9 @@ type LibraryMutator interface {
 	SetPreferredSource(ctx context.Context, resourceID string, sourceID string, opts ...core.MutationOption) (*core.ResourceView, error)
 	RemoveSource(ctx context.Context, sourceID string, opts ...core.MutationOption) (*core.ResourceView, error)
 	RefreshSource(ctx context.Context, sourceID string, opts ...core.MutationOption) (core.RefreshSourceResult, error)
+	DeleteTag(ctx context.Context, tagID string, force bool, opts ...core.MutationOption) (core.DeleteTagResult, error)
+	RenameTag(ctx context.Context, tagID string, newName string, opts ...core.MutationOption) (core.Tag, error)
+	MergeTags(ctx context.Context, sourceTagIDs []string, targetTagID string, opts ...core.MutationOption) (core.MergeTagsResult, error)
 }
 
 // SyncCoordinator 收口全部同步文件夹管理操作，零 Wails 依赖，由组合根将 core + syncwatch 编排注入。
@@ -128,8 +131,9 @@ type ResourceSummaryDTO struct {
 }
 
 type SearchResourcesOutput struct {
-	Items []ResourceSummaryDTO `json:"items"`
-	Total int                  `json:"total"`
+	Items   []ResourceSummaryDTO `json:"items"`
+	Total   int                  `json:"total"`
+	HasMore bool                 `json:"hasMore"`
 }
 
 type GetResourceInput struct {
@@ -185,9 +189,11 @@ type FindByLocationOutput struct {
 }
 
 type ListTagsInput struct {
-	Prefix string `json:"prefix,omitempty" jsonschema:"Optional tag name prefix filter (max 256 chars)"`
-	Limit  int    `json:"limit,omitempty" jsonschema:"Maximum tags to return (default 50, max 100)"`
-	Offset int    `json:"offset,omitempty" jsonschema:"Pagination offset (default 0)"`
+	Prefix           string `json:"prefix,omitempty" jsonschema:"Optional tag name prefix filter (max 256 chars)"`
+	MinResourceCount *int   `json:"minResourceCount,omitempty" jsonschema:"Optional minimum resourceCount filter (inclusive)"`
+	MaxResourceCount *int   `json:"maxResourceCount,omitempty" jsonschema:"Optional maximum resourceCount filter (inclusive; pass 0 to list orphan tags)"`
+	Limit            int    `json:"limit,omitempty" jsonschema:"Maximum tags to return (default 50, max 100)"`
+	Offset           int    `json:"offset,omitempty" jsonschema:"Pagination offset (default 0)"`
 }
 
 type TagWithCountDTO struct {
@@ -195,6 +201,7 @@ type TagWithCountDTO struct {
 	Name          string `json:"name"`
 	Color         string `json:"color,omitempty"`
 	ResourceCount int    `json:"resourceCount"`
+	IsOrphan      bool   `json:"isOrphan"`
 	CreatedAt     int64  `json:"createdAt"`
 }
 
@@ -271,7 +278,7 @@ type BatchCreateItemDTO struct {
 }
 
 type BatchCreateResourcesInput struct {
-	Items []BatchCreateItemDTO `json:"items" jsonschema:"List of file paths (directories expanded recursively) or URLs to import (max 100 items after expansion)"`
+	Items []BatchCreateItemDTO `json:"items" jsonschema:"Array of import item objects ({sourceType: 'file'|'url', location, title?, note?, tags?}). When sourceType='file', location is an absolute file or directory path (directories expanded recursively); when sourceType='url', location is an http/https URL (max 100 items after expansion)"`
 }
 
 type BatchCreatedDTO struct {
@@ -423,6 +430,7 @@ type SyncRemoveFolderInput struct {
 type SyncRemoveFolderOutput struct {
 	FolderID           string   `json:"folderId"`
 	RemovedResourceIDs []string `json:"removedResourceIds"`
+	KeptResourceIDs    []string `json:"keptResourceIds"`
 }
 
 type SyncAddExclusionInput struct {
@@ -470,4 +478,30 @@ type OSDefaultAppOutput struct {
 	AppName    string `json:"appName"`
 	SourceType string `json:"sourceType"`
 	Location   string `json:"location"`
+}
+
+type DeleteTagInput struct {
+	TagID string `json:"tagId" jsonschema:"Semantic tag ID to delete"`
+	Force bool   `json:"force,omitempty" jsonschema:"If true, detach the tag from all referencing resources before deleting; otherwise returns conflict if resourceCount > 0"`
+}
+
+type DeleteTagOutput struct {
+	DeletedID             string `json:"deletedId"`
+	DetachedResourceCount int    `json:"detachedResourceCount"`
+}
+
+type RenameTagInput struct {
+	TagID string `json:"tagId" jsonschema:"Semantic tag ID to rename"`
+	Name  string `json:"name" jsonschema:"New non-empty tag name (preserves id, color, and createdAt; returns conflict with existingTagId if already used by another tag)"`
+}
+
+type MergeTagsInput struct {
+	SourceTagIDs []string `json:"sourceTagIds" jsonschema:"List of source tag IDs to merge into targetTagId and delete"`
+	TargetTagID  string   `json:"targetTagId" jsonschema:"Destination tag ID that retains all merged resource associations"`
+}
+
+type MergeTagsOutput struct {
+	TargetTag       TagDTO   `json:"targetTag"`
+	MergedTagIDs    []string `json:"mergedTagIds"`
+	ReassignedCount int      `json:"reassignedCount"`
 }

@@ -169,8 +169,8 @@ func TestPR2_All32ToolsRegisteredWithExplicitAnnotations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListTools: %v", err)
 	}
-	if len(listRes.Tools) != 32 {
-		t.Fatalf("expected 32 total MCP tools (PR1+PR2), got %d", len(listRes.Tools))
+	if len(listRes.Tools) != 35 {
+		t.Fatalf("expected 35 total MCP tools (PR1+PR2+tag lifecycle), got %d", len(listRes.Tools))
 	}
 
 	byName := make(map[string]*mcpSDK.Tool, len(listRes.Tools))
