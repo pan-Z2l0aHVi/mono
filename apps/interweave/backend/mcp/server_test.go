@@ -173,8 +173,8 @@ func TestEndToEndMCPToolsAndSecurityMiddleware(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListTools: %v", err)
 	}
-	if len(toolsRes.Tools) != 17 {
-		t.Fatalf("expected 17 library+settings tools (sync omitted), got %d", len(toolsRes.Tools))
+	if len(toolsRes.Tools) != 20 {
+		t.Fatalf("expected 20 library+settings tools (sync omitted), got %d", len(toolsRes.Tools))
 	}
 	for _, tool := range toolsRes.Tools {
 		if tool.Annotations == nil || tool.Annotations.DestructiveHint == nil || tool.Annotations.OpenWorldHint == nil {

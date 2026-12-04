@@ -442,7 +442,14 @@ func (s *Library) AddSyncFolder(ctx context.Context, input AddSyncFolderInput) (
 // 默认仅解绑并清除失去全部 sync_source_links 资源的 sync_resource_meta（转为 manual=true 保留）；
 // 若 removeUnedited=true，则按统一未编辑判定清理该目录自动导入且未编辑的资源（不写 deleted_file）。
 func (s *Library) RemoveSyncFolder(ctx context.Context, folderID string, removeUnedited bool) ([]string, error) {
+	removedIDs, _, err := s.RemoveSyncFolderDetailed(ctx, folderID, removeUnedited)
+	return removedIDs, err
+}
+
+// RemoveSyncFolderDetailed 移除同步文件夹配置，同时返回被删除的资源 ID 与因已编辑或 removeUnedited=false 而保留为手工的资源 ID。
+func (s *Library) RemoveSyncFolderDetailed(ctx context.Context, folderID string, removeUnedited bool) ([]string, []string, error) {
 	var removedIDs []string
+	var keptIDs []string
 	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
 		if _, err := s.sync.GetFolder(ctx, tx, folderID); err != nil {
 			if errors.Is(err, storage.ErrSyncFolderNotFound) {
@@ -450,21 +457,23 @@ func (s *Library) RemoveSyncFolder(ctx context.Context, folderID string, removeU
 			}
 			return err
 		}
-		if removeUnedited {
-			linked, err := s.sync.ListLinkedSourcesByFolder(ctx, tx, folderID)
-			if err != nil {
-				return err
+		linked, err := s.sync.ListLinkedSourcesByFolder(ctx, tx, folderID)
+		if err != nil {
+			return err
+		}
+		seenRes := make(map[string]bool)
+		for _, item := range linked {
+			if seenRes[item.ResourceID] {
+				continue
 			}
-			seenRes := make(map[string]bool)
-			for _, item := range linked {
-				if seenRes[item.ResourceID] || !IsUneditedAutoSynced(item) {
-					continue
-				}
-				seenRes[item.ResourceID] = true
+			seenRes[item.ResourceID] = true
+			if removeUnedited && IsUneditedAutoSynced(item) {
 				if err := s.resources.Delete(ctx, tx, item.ResourceID); err != nil && !errors.Is(err, storage.ErrResourceNotFound) {
 					return err
 				}
 				removedIDs = append(removedIDs, item.ResourceID)
+			} else {
+				keptIDs = append(keptIDs, item.ResourceID)
 			}
 		}
 		if err := s.sync.DeleteFolder(ctx, tx, folderID); err != nil {
@@ -473,7 +482,7 @@ func (s *Library) RemoveSyncFolder(ctx context.Context, folderID string, removeU
 		return s.sync.CleanupOrphanResourceMeta(ctx, tx)
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	s.syncState.clearBreaker(folderID)
@@ -484,7 +493,7 @@ func (s *Library) RemoveSyncFolder(ctx context.Context, folderID string, removeU
 			RemovedIDs: removedIDs,
 		})
 	}
-	return removedIDs, nil
+	return removedIDs, keptIDs, nil
 }
 
 // SetSyncFolderEnabled 暂停或启用同步文件夹。

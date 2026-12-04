@@ -2,11 +2,14 @@ package mcp
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
 	"net"
 	"net/http"
+	"runtime/debug"
+	"strings"
 	"sync"
 	"time"
 
@@ -111,6 +114,35 @@ func NewServer(opts Options) (*Server, error) {
 	}
 	registerSettingsTools(sdkSrv, opts.ReadSettings, opts.UpdateSettings, logf)
 	registerOSTools(sdkSrv, opts.Library, opts.OS, heavySem, logf)
+
+	sdkSrv.AddReceivingMiddleware(func(next mcpSDK.MethodHandler) mcpSDK.MethodHandler {
+		return func(ctx context.Context, method string, req mcpSDK.Request) (res mcpSDK.Result, err error) {
+			defer func() {
+				if rec := recover(); rec != nil {
+					logf("interweave: mcp %s panic recovered: %v\n%s", method, rec, debug.Stack())
+					if method == "tools/call" {
+						res = toolErrorResult("internal_error", "internal server error", nil)
+						err = nil
+					} else {
+						err = fmt.Errorf("internal server error")
+					}
+				}
+			}()
+
+			res, err = next(ctx, method, req)
+			if method != "tools/call" {
+				return res, err
+			}
+			if err != nil {
+				return toolErrorResult("invalid_argument", err.Error(), nil), nil
+			}
+			if toolRes, ok := res.(*mcpSDK.CallToolResult); ok && toolRes != nil && toolRes.IsError {
+				toolRes.StructuredContent = nil
+				ensureStructuredToolError(toolRes)
+			}
+			return res, nil
+		}
+	})
 
 	sdkHandler := mcpSDK.NewStreamableHTTPHandler(func(*http.Request) *mcpSDK.Server {
 		return sdkSrv
@@ -451,4 +483,26 @@ func (s *Server) publishStatus(next Status, notify bool) {
 	if notify && !closed && cb != nil {
 		cb(next)
 	}
+}
+
+func ensureStructuredToolError(toolRes *mcpSDK.CallToolResult) {
+	if toolRes == nil {
+		return
+	}
+	rawMsg := "invalid tool arguments"
+	if len(toolRes.Content) > 0 {
+		if tc, ok := toolRes.Content[0].(*mcpSDK.TextContent); ok && tc != nil {
+			trimmed := strings.TrimSpace(tc.Text)
+			if trimmed != "" {
+				var parsed map[string]any
+				if json.Unmarshal([]byte(trimmed), &parsed) == nil {
+					if code, ok := parsed["code"].(string); ok && strings.TrimSpace(code) != "" {
+						return
+					}
+				}
+				rawMsg = trimmed
+			}
+		}
+	}
+	toolRes.Content = toolErrorResult("invalid_argument", rawMsg, nil).Content
 }

@@ -136,3 +136,186 @@ func (s *Library) SuggestTags(ctx context.Context, query string, limit int) ([]T
 	}
 	return tags, nil
 }
+
+// DeleteTagResult 描述删除标签的结果。
+type DeleteTagResult struct {
+	DeletedID             string
+	DetachedResourceCount int
+}
+
+// MergeTagsResult 描述合并标签的结果。
+type MergeTagsResult struct {
+	TargetTag       Tag
+	MergedTagIDs    []string
+	ReassignedCount int
+}
+
+// DeleteTag 删除语义标签本体；若仍被资源引用且 force=false，返回 TagInUseError。
+func (s *Library) DeleteTag(ctx context.Context, tagID string, force bool, opts ...MutationOption) (DeleteTagResult, error) {
+	trimmedID := strings.TrimSpace(tagID)
+	if trimmedID == "" {
+		return DeleteTagResult{}, fmt.Errorf("tagId is required")
+	}
+
+	var affectedResources []string
+	var detached int
+	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
+		if _, err := s.tags.Get(ctx, tx, trimmedID); err != nil {
+			return mapNotFound(err)
+		}
+		rids, err := s.tags.ListResourceIDsByTag(ctx, tx, trimmedID)
+		if err != nil {
+			return err
+		}
+		if len(rids) > 0 && !force {
+			return &TagInUseError{TagID: trimmedID, ResourceCount: len(rids)}
+		}
+		if len(rids) > 0 {
+			n, err := s.tags.DeleteTaggingsByTag(ctx, tx, trimmedID)
+			if err != nil {
+				return err
+			}
+			detached = int(n)
+			affectedResources = rids
+		}
+		return mapNotFound(s.tags.Delete(ctx, tx, trimmedID))
+	})
+	if err != nil {
+		return DeleteTagResult{}, err
+	}
+
+	s.notifyLibraryChanged(LibraryChangeEvent{
+		Scope:       LibraryChangeScopeTags,
+		ResourceIDs: affectedResources,
+		Origin:      resolveMutationOrigin(opts),
+	})
+	return DeleteTagResult{
+		DeletedID:             trimmedID,
+		DetachedResourceCount: detached,
+	}, nil
+}
+
+// RenameTag 原位重命名语义标签，保留 id、color 与 createdAt；若新名称已被其他标签占用则返回 TagNameConflictError。
+func (s *Library) RenameTag(ctx context.Context, tagID string, newName string, opts ...MutationOption) (Tag, error) {
+	trimmedID := strings.TrimSpace(tagID)
+	if trimmedID == "" {
+		return Tag{}, fmt.Errorf("tagId is required")
+	}
+	stdName, err := normalize.TagName(newName)
+	if err != nil {
+		return Tag{}, fmt.Errorf("invalid tag name: %w", err)
+	}
+
+	var updated Tag
+	var affectedResources []string
+	err = s.db.WithTx(ctx, func(tx *sql.Tx) error {
+		existing, err := s.tags.Get(ctx, tx, trimmedID)
+		if err != nil {
+			return mapNotFound(err)
+		}
+		if existing.Name == stdName {
+			updated = existing
+			return nil
+		}
+		if conflict, err := s.tags.GetByName(ctx, tx, stdName); err == nil {
+			return &TagNameConflictError{ExistingTagID: conflict.ID, Name: stdName}
+		} else if !errors.Is(err, storage.ErrTagNotFound) {
+			return err
+		}
+
+		rids, err := s.tags.ListResourceIDsByTag(ctx, tx, trimmedID)
+		if err != nil {
+			return err
+		}
+		affectedResources = rids
+		if err := s.tags.Rename(ctx, tx, trimmedID, existing.Name, stdName); err != nil {
+			return mapNotFound(err)
+		}
+		updated, err = s.tags.Get(ctx, tx, trimmedID)
+		return mapNotFound(err)
+	})
+	if err != nil {
+		return Tag{}, err
+	}
+
+	s.notifyLibraryChanged(LibraryChangeEvent{
+		Scope:       LibraryChangeScopeTags,
+		ResourceIDs: affectedResources,
+		Origin:      resolveMutationOrigin(opts),
+	})
+	return updated, nil
+}
+
+// MergeTags 把多个源标签的挂载原子合并到目标标签并删除源标签。
+func (s *Library) MergeTags(ctx context.Context, sourceTagIDs []string, targetTagID string, opts ...MutationOption) (MergeTagsResult, error) {
+	targetID := strings.TrimSpace(targetTagID)
+	if targetID == "" {
+		return MergeTagsResult{}, fmt.Errorf("targetTagId is required")
+	}
+	seen := make(map[string]struct{}, len(sourceTagIDs))
+	sources := make([]string, 0, len(sourceTagIDs))
+	for _, raw := range sourceTagIDs {
+		sid := strings.TrimSpace(raw)
+		if sid == "" || sid == targetID {
+			continue
+		}
+		if _, dup := seen[sid]; dup {
+			continue
+		}
+		seen[sid] = struct{}{}
+		sources = append(sources, sid)
+	}
+	if len(sources) == 0 {
+		return MergeTagsResult{}, fmt.Errorf("sourceTagIds must contain at least one tag different from targetTagId")
+	}
+
+	var targetTag Tag
+	var reassigned int
+	var affectedResources []string
+	affectedSet := make(map[string]struct{})
+	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
+		var err error
+		targetTag, err = s.tags.Get(ctx, tx, targetID)
+		if err != nil {
+			return mapNotFound(err)
+		}
+		for _, sid := range sources {
+			if _, err := s.tags.Get(ctx, tx, sid); err != nil {
+				return mapNotFound(err)
+			}
+			rids, err := s.tags.ListResourceIDsByTag(ctx, tx, sid)
+			if err != nil {
+				return err
+			}
+			for _, rid := range rids {
+				if _, ok := affectedSet[rid]; !ok {
+					affectedSet[rid] = struct{}{}
+					affectedResources = append(affectedResources, rid)
+				}
+			}
+			n, err := s.tags.ReassignTaggings(ctx, tx, sid, targetID)
+			if err != nil {
+				return err
+			}
+			reassigned += int(n)
+			if err := s.tags.Delete(ctx, tx, sid); err != nil {
+				return mapNotFound(err)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return MergeTagsResult{}, err
+	}
+
+	s.notifyLibraryChanged(LibraryChangeEvent{
+		Scope:       LibraryChangeScopeTags,
+		ResourceIDs: affectedResources,
+		Origin:      resolveMutationOrigin(opts),
+	})
+	return MergeTagsResult{
+		TargetTag:       targetTag,
+		MergedTagIDs:    sources,
+		ReassignedCount: reassigned,
+	}, nil
+}

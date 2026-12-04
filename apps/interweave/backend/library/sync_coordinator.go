@@ -121,6 +121,11 @@ func (c *SyncCoordinator) AddSyncFolder(ctx context.Context, input core.AddSyncF
 }
 
 func (c *SyncCoordinator) RemoveSyncFolder(ctx context.Context, folderID string, removeUnedited bool) ([]string, error) {
+	removedIDs, _, err := c.RemoveSyncFolderDetailed(ctx, folderID, removeUnedited)
+	return removedIDs, err
+}
+
+func (c *SyncCoordinator) RemoveSyncFolderDetailed(ctx context.Context, folderID string, removeUnedited bool) ([]string, []string, error) {
 	c.lifecycleMu.Lock()
 	defer c.lifecycleMu.Unlock()
 
@@ -128,13 +133,13 @@ func (c *SyncCoordinator) RemoveSyncFolder(ctx context.Context, folderID string,
 	if c.manager != nil {
 		c.manager.StopWorker(folderID)
 	}
-	removedIDs, err := c.core.RemoveSyncFolder(ctx, folderID, removeUnedited)
+	removedIDs, keptIDs, err := c.core.RemoveSyncFolderDetailed(ctx, folderID, removeUnedited)
 	if err != nil {
 		// 使用独立短超时上下文检查目录是否仍存在且处于启用态，避免调用方 ctx 已取消导致监听永久假死。
 		c.restoreWatcherIfEnabled(folderID)
-		return nil, err
+		return nil, nil, err
 	}
-	return removedIDs, nil
+	return removedIDs, keptIDs, nil
 }
 
 func (c *SyncCoordinator) SetSyncFolderEnabled(ctx context.Context, folderID string, enabled bool) (core.SyncFolderView, error) {

@@ -116,6 +116,9 @@ func TestPR1_All27ToolsAndExplicitAnnotationsSnapshot(t *testing.T) {
 		"library_set_preferred_source":   {false, false, true, false},
 		"library_remove_source":          {false, true, false, false},
 		"library_refresh_source":         {false, false, true, true},
+		"library_delete_tag":             {false, true, false, false},
+		"library_rename_tag":             {false, false, true, false},
+		"library_merge_tags":             {false, true, false, false},
 		// Sync (10)
 		"sync_list_folders":                  {true, false, true, false},
 		"sync_prescan_folder":                {true, false, true, false},

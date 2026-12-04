@@ -216,7 +216,7 @@ func registerSyncTools(
 
 	mcpSDK.AddTool(srv, &mcpSDK.Tool{
 		Name:        "sync_remove_folder",
-		Description: "Remove a sync folder configuration. By default (removeUnedited=false) existing imported resources are kept as manual resources; setting removeUnedited=true removes unedited auto-synced resources from the library.",
+		Description: "Remove a sync folder configuration. By default (removeUnedited=false) existing linked resources are kept as manual resources; setting removeUnedited=true removes unedited auto-synced resources currently linked to the folder (edited resources and resources previously detached by exclusions are kept as manual). Returns both removedResourceIds and keptResourceIds.",
 		Annotations: makeAnnotations("Remove Sync Folder", false, true, false, false),
 	}, func(ctx context.Context, _ *mcpSDK.CallToolRequest, in SyncRemoveFolderInput) (*mcpSDK.CallToolResult, SyncRemoveFolderOutput, error) {
 		folderID := strings.TrimSpace(in.FolderID)
@@ -226,22 +226,34 @@ func registerSyncTools(
 		callCtx, cancel := context.WithTimeout(ctx, toolCallTimeout)
 		defer cancel()
 
-		removedIDs, err := syncCoord.RemoveSyncFolder(callCtx, folderID, in.RemoveUnedited)
+		var removedIDs, keptIDs []string
+		var err error
+		if detailed, ok := syncCoord.(interface {
+			RemoveSyncFolderDetailed(ctx context.Context, folderID string, removeUnedited bool) ([]string, []string, error)
+		}); ok {
+			removedIDs, keptIDs, err = detailed.RemoveSyncFolderDetailed(callCtx, folderID, in.RemoveUnedited)
+		} else {
+			removedIDs, err = syncCoord.RemoveSyncFolder(callCtx, folderID, in.RemoveUnedited)
+		}
 		if err != nil {
 			return mapToolError[SyncRemoveFolderOutput](err, logf)
 		}
 		if removedIDs == nil {
 			removedIDs = []string{}
 		}
+		if keptIDs == nil {
+			keptIDs = []string{}
+		}
 		return nil, SyncRemoveFolderOutput{
 			FolderID:           folderID,
 			RemovedResourceIDs: removedIDs,
+			KeptResourceIDs:    keptIDs,
 		}, nil
 	})
 
 	mcpSDK.AddTool(srv, &mcpSDK.Tool{
 		Name:        "sync_add_exclusion",
-		Description: "Add a 'dir' or 'glob' exclusion rule to a sync folder. Idempotent if the rule already exists.",
+		Description: "Add a 'dir' or 'glob' exclusion rule to a sync folder. Idempotent if the rule already exists. Any already-imported auto-synced resources matching the new rule are detached from the folder and kept as manual resources (so subsequent sync_remove_folder with removeUnedited=true will not delete them).",
 		Annotations: makeAnnotations("Add Sync Exclusion", false, false, true, false),
 	}, func(ctx context.Context, _ *mcpSDK.CallToolRequest, in SyncAddExclusionInput) (*mcpSDK.CallToolResult, SyncFolderDTO, error) {
 		folderID := strings.TrimSpace(in.FolderID)

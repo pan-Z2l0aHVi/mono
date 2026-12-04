@@ -166,3 +166,89 @@ func scanTag(sc rowScanner) (TagModel, error) {
 	err := sc.Scan(&tag.ID, &tag.Name, &tag.Color, &tag.CreatedAt)
 	return tag, err
 }
+
+// Delete 删除单个标签行；不存在时返回 ErrTagNotFound。
+func (TagStore) Delete(ctx context.Context, q Queryer, id string) error {
+	res, err := q.ExecContext(ctx, `DELETE FROM tags WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrTagNotFound
+	}
+	return nil
+}
+
+// Rename 重命名标签并同步迁移其展示色，保留原 id 与 created_at。
+func (TagStore) Rename(ctx context.Context, q Queryer, id string, oldName string, newName string) error {
+	res, err := q.ExecContext(ctx, `UPDATE tags SET name = ? WHERE id = ?`, newName, id)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrTagNotFound
+	}
+	if oldName != newName {
+		if _, err := q.ExecContext(ctx, `UPDATE OR IGNORE tag_colors SET name = ? WHERE name = ?`, newName, oldName); err != nil {
+			return err
+		}
+		if _, err := q.ExecContext(ctx, `DELETE FROM tag_colors WHERE name = ?`, oldName); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ListResourceIDsByTag 列出当前绑定到指定标签的所有 resource_id。
+func (TagStore) ListResourceIDsByTag(ctx context.Context, q Queryer, tagID string) ([]string, error) {
+	rows, err := q.QueryContext(ctx, `SELECT resource_id FROM taggings WHERE tag_id = ?`, tagID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var rid string
+		if err := rows.Scan(&rid); err != nil {
+			return nil, err
+		}
+		ids = append(ids, rid)
+	}
+	return ids, rows.Err()
+}
+
+// DeleteTaggingsByTag 解除指定标签在全部资源上的挂载，返回受影响行数。
+func (TagStore) DeleteTaggingsByTag(ctx context.Context, q Queryer, tagID string) (int64, error) {
+	res, err := q.ExecContext(ctx, `DELETE FROM taggings WHERE tag_id = ?`, tagID)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+// ReassignTaggings 把 sourceTagID 的全部挂载原子迁移到 targetTagID（已挂载目标标签的资源自动去重）。
+func (TagStore) ReassignTaggings(ctx context.Context, q Queryer, sourceTagID string, targetTagID string) (int64, error) {
+	res, err := q.ExecContext(ctx, `
+		INSERT OR IGNORE INTO taggings (resource_id, tag_id, created_at)
+		SELECT resource_id, ?, created_at FROM taggings WHERE tag_id = ?
+	`, targetTagID, sourceTagID)
+	if err != nil {
+		return 0, err
+	}
+	inserted, err := res.RowsAffected()
+	if err != nil {
+		return 0, err
+	}
+	if _, err := q.ExecContext(ctx, `DELETE FROM taggings WHERE tag_id = ?`, sourceTagID); err != nil {
+		return 0, err
+	}
+	return inserted, nil
+}

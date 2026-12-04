@@ -89,8 +89,11 @@ func (ing *ingestion) probe(
 		return outcome, nil
 	case storage.SourceTypeURL:
 		// 依 AGENTS.md「Resource 标题」：无可用页面标题时，默认标题在创建时由 hostname 一次性确定。
-		parsed, _ := url.Parse(location)
-		outcome := probeOutcome{defaultTitle: parsed.Hostname()}
+		defaultTitle := location
+		if parsed, parseErr := url.Parse(location); parseErr == nil && parsed != nil && parsed.Hostname() != "" {
+			defaultTitle = parsed.Hostname()
+		}
+		outcome := probeOutcome{defaultTitle: defaultTitle}
 		if fetcher == nil {
 			fetcher = ing.fetcher
 		}
