@@ -11,6 +11,7 @@
     "commit": "git-cz",
     "publish-new-pack": "bash scripts/workflow/publish-new-pack.sh",
     "check-pre-commit": "turbo run build --filter=@greypan/monorepo-kit && node scripts/checks/check-pre-commit.mjs",
+    "check-pre-push": "node scripts/checks/check-pre-push.mjs",
     "check-policy": "node scripts/checks/check-policy.mjs",
     "check-changeset": "node scripts/checks/check-changeset.mjs",
     "check-context": "node scripts/checks/check-context.mjs",

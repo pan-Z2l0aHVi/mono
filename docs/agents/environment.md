@@ -20,9 +20,10 @@ mkcert -install && mkdir -p ~/.config/greypan/dev-certs
 mkcert -cert-file ~/.config/greypan/dev-certs/localhost.pem -key-file ~/.config/greypan/dev-certs/localhost-key.pem localhost 127.0.0.1 ::1
 ```
 
-## 客户端权限边界
+## 客户端权限与生命周期 Hooks
 
-[`.codex/config.toml`](../../.codex/config.toml) 与 [`.claude/settings.json`](../../.claude/settings.json) 为仓库级配置；实际权限以当前会话工具返回为准，**沙箱放行不等于用户授权**。改动客户端共享配置须遵守 [`workflow.md`](./workflow.md#授权边界与-pr-自动跟进)。
+- [`.codex/config.toml`](../../.codex/config.toml) 与 [`.claude/settings.json`](../../.claude/settings.json) 为仓库级配置；实际权限以当前会话工具返回为准，**沙箱放行不等于用户授权**。改动客户端共享配置须遵守 [`workflow.md`](./workflow.md#授权边界与-pr-自动跟进)。
+- **生命周期护栏与 Hooks**：仓库级确定性拦截脚本统一放在 `.agents/hooks/`（零 `@greypan/monorepo-kit` 依赖，受保护路径单一事实源见 `.agents/hooks/policy.json`），由 `.claude/settings.json` 与 `.vite-hooks/`（`post-checkout` / `pre-commit` / `commit-msg` / `pre-push`）按节点自动执行；Codex CLI 本地接入项目级 hooks 后需在 `/hooks` 审查并按哈希信任。新 worktree 缺失 dispatcher 时，`commit.sh` 与 `pre-tool-guard` 会阻断并提示运行 `node scripts/maintenance/install-git-hooks.mjs`。
 
 ## 依赖放置与 pnpm 策略
 

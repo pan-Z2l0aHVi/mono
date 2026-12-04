@@ -1,0 +1,7 @@
+#!/bin/sh
+if ! command -v mise >/dev/null 2>&1; then
+  printf '%s\n' 'pre-push needs mise on PATH: install mise or put its shim/bin directory on PATH, then retry the push' >&2
+  exit 1
+fi
+
+exec mise exec -- pnpm run check-pre-push -- "$@"

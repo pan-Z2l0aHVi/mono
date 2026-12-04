@@ -92,6 +92,26 @@ if [ "$DRY_RUN" = true ]; then
   exit 0
 fi
 
+# ── Git hook dispatcher 就绪守卫 ──
+# 新 worktree 在尚未运行 install-git-hooks.mjs 前，.vite-hooks/_ 缺失会导致 Git 静默跳过全部 hook。
+HOOKS_DIR=$(git rev-parse --git-path hooks 2>/dev/null || true)
+REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || true)
+if [ -n "$HOOKS_DIR" ] && [ -n "$REPO_ROOT" ] && [ -d "$REPO_ROOT/.vite-hooks" ]; then
+  MISSING_HOOKS=""
+  for h in "$REPO_ROOT/.vite-hooks"/*; do
+    [ -f "$h" ] || continue
+    name=$(basename "$h")
+    if [ ! -x "$HOOKS_DIR/$name" ]; then
+      MISSING_HOOKS="${MISSING_HOOKS:+$MISSING_HOOKS, }$name"
+    fi
+  done
+  if [ -n "$MISSING_HOOKS" ]; then
+    echo "❌ 当前 worktree 缺少可执行 Git hook dispatcher（$MISSING_HOOKS），已阻断提交防止门禁失效。" >&2
+    echo "   请先运行: node scripts/maintenance/install-git-hooks.mjs" >&2
+    exit 2
+  fi
+fi
+
 # ── 提交 ──
 # 注意：commitlint 不支持 emoji 前缀，所以实际提交时只用 HEADER
 BODY_ARGS=()

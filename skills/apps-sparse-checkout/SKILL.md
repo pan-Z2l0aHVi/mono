@@ -23,4 +23,4 @@ mise exec -- node .agents/skills/apps-sparse-checkout/sparse-checkout.mjs --rest
 ## 稀疏树安全规则
 
 - **跨隐藏应用检索**：`rg`/Glob 只看已检出文件，全局搜用 `git grep <pattern> HEAD`（暂存区用 `--cached`），读文件用 `git show HEAD:<path>`。
-- **门禁与依赖边界**：`check-pre-commit` 允许在稀疏树运行；全仓门禁（`test-scripts`、`check-context`、`check-policy`）、不带 `--frozen-lockfile` 的 `pnpm install`、变更依赖/lockfile、合并/rebase/切分支以及推送前全量检查（见 [`verification.md`](../../docs/agents/verification.md#推送前本地全量-check-门)）**必须先 `--restore`**。
+- **门禁与依赖边界**：`check-pre-commit` 允许在稀疏树运行；全仓门禁（`test-scripts`、`check-context`、`check-policy`）、不带 `--frozen-lockfile` 的 `pnpm install`、变更依赖/lockfile、合并/rebase/切分支以及推送前全量检查（见 [`verification.md`](../../docs/agents/verification.md#推送前本地门禁由-vite-hookspre-push-自动执行)）**必须先 `--restore`**。
