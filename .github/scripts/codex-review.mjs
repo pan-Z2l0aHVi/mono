@@ -1,3 +1,4 @@
+// cspell:ignore traj unreviewed
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
@@ -252,7 +253,15 @@ export function parseReviewFindings(raw) {
   return { summary, coverage, findings, counts, sanitized: steps }
 }
 
-/** 增量结果必须逐项处置历史发现，覆盖和未覆盖记录跨轮累计。 */
+function extractUncoveredPath(entry) {
+  const token = String(entry ?? '')
+    .trim()
+    .split(/\s+/u)[0]
+  if (!token) return ''
+  return token.replace(/:\d+(?:-\d+)?$/u, '').replace(/^\.\//u, '')
+}
+
+/** 增量结果必须逐项处置历史发现，覆盖记录跨轮累计；本轮已补读的路径自动从历史未覆盖中消解。 */
 export function inheritReviewHistory(parsed, raw, prior) {
   // 与本轮结论共用同一条解析路径，否则带包装层的增量输出会在这里二次判死。
   const resolutions = parseReviewJson(raw).value.prior_resolutions
@@ -282,7 +291,16 @@ export function inheritReviewHistory(parsed, raw, prior) {
     counts,
     coverage: {
       inspected: [...new Set([...prior.coverage.inspected, ...parsed.coverage.inspected])],
-      uncovered: [...new Set([...prior.coverage.uncovered, ...parsed.coverage.uncovered])]
+      uncovered: [
+        ...new Set([
+          ...prior.coverage.uncovered.filter(entry => {
+            const target = extractUncoveredPath(entry)
+            if (!target) return true
+            return !parsed.coverage.inspected.some(p => String(p).trim().replace(/^\.\//u, '') === target)
+          }),
+          ...parsed.coverage.uncovered
+        ])
+      ]
     }
   }
 }

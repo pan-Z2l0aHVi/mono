@@ -1,3 +1,4 @@
+// cspell:ignore CTYPE unreviewed esac unconfigured Unconfigured mdanger traj
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -396,6 +397,16 @@ function prependPath(bin) {
   const resolved = inheritReviewHistory(current, resolutionPayload(true, '已修复'), open)
   assert.equal(resolved.findings.length, 0)
   assert.deepEqual(resolved.coverage.uncovered, ['src/b:1 未核对'])
+  // 本轮补读了历史未覆盖路径后，对应历史 uncovered 条目应自动消解；未被补读的仍保留。
+  const cleared = inheritReviewHistory(
+    { findings: [], coverage: { inspected: ['src/b', 'src/d.go'], uncovered: ['src/e.go 本轮未读'] } },
+    resolutionPayload(true, '已修复'),
+    {
+      findings: prior.findings,
+      coverage: { inspected: ['src/a'], uncovered: ['src/b:1 未核对', 'src/d.go 未预注入', 'src/keep.ts 仍未读'] }
+    }
+  )
+  assert.deepEqual(cleared.coverage.uncovered, ['src/keep.ts 仍未读', 'src/e.go 本轮未读'])
   assert.throws(() => inheritReviewHistory(current, JSON.stringify({ [resKey]: [] }), prior), /every prior finding/)
   assert.throws(() => inheritReviewHistory(current, resolutionPayload(true, ''), prior), /invalid prior/)
   // 增量输出带包装层时走与本轮结论相同的解析路径，否则清洗过的答复会在这里二次判死。
