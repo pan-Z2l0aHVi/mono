@@ -5169,7 +5169,8 @@ exit 2
   const matched = evaluateOverrideComments({
     comments: ownerComments,
     livePull,
-    repoOwner: { __typename: 'User', databaseId: 42 }
+    repoOwner: { __typename: 'User', databaseId: 42 },
+    reviewGeneratedAt: '2026-12-04T09:50:00Z'
   })
   assert.equal(matched?.comment_id, 12)
   assert.equal(matched?.actor, 'owner')
@@ -5192,7 +5193,8 @@ exit 2
         comments: orgComments,
         livePull,
         repoOwner: { __typename: 'Organization', databaseId: 1000 },
-        maintainersConfig: null
+        maintainersConfig: null,
+        reviewGeneratedAt: '2026-12-04T09:50:00Z'
       }),
     /organization repository requires override-maintainers\.json/
   )
@@ -5202,7 +5204,8 @@ exit 2
       comments: orgComments,
       livePull,
       repoOwner: { __typename: 'Organization', databaseId: 1000 },
-      maintainersConfig: { ids: new Set([88]) }
+      maintainersConfig: { ids: new Set([88]) },
+      reviewGeneratedAt: '2026-12-04T09:50:00Z'
     }),
     null
   )
@@ -5211,7 +5214,8 @@ exit 2
       comments: orgComments,
       livePull,
       repoOwner: { __typename: 'Organization', databaseId: 1000 },
-      maintainersConfig: { ids: new Set([99]) }
+      maintainersConfig: { ids: new Set([99]) },
+      reviewGeneratedAt: '2026-12-04T09:50:00Z'
     })?.actor_id,
     99
   )
@@ -5352,13 +5356,31 @@ exit 2
     }
   })
   assert.equal(rtResolveOk.getOutputs().decision_artifact_name, 'codex-gate-decision-attempt-2')
-  // 7. 绑定审查生成时间：早于 meta.generated_at 的旧豁免不得放行重跑后的新 Block
+  // 7. 绑定审查生成时间：早于 meta.generated_at 的旧豁免不得放行重跑后的新 Block；缺失或非法 generated_at 必须 fail-closed
   assert.equal(
     evaluateOverrideComments({
       comments: ownerComments,
       livePull,
       repoOwner: { __typename: 'User', databaseId: 42 },
       reviewGeneratedAt: '2026-12-04T10:15:00Z'
+    }),
+    null
+  )
+  assert.equal(
+    evaluateOverrideComments({
+      comments: ownerComments,
+      livePull,
+      repoOwner: { __typename: 'User', databaseId: 42 },
+      reviewGeneratedAt: ''
+    }),
+    null
+  )
+  assert.equal(
+    evaluateOverrideComments({
+      comments: ownerComments,
+      livePull,
+      repoOwner: { __typename: 'User', databaseId: 42 },
+      reviewGeneratedAt: 'not-a-timestamp'
     }),
     null
   )
@@ -5403,7 +5425,11 @@ exit 2
       runtime: rtGate,
       adapter: {
         pull: () => livePull,
-        listPrCommentsReverse: () => ({ comments: ownerComments, repoOwner: { __typename: 'User', databaseId: 42 } })
+        listPrCommentsReverse: () => ({
+          comments: ownerComments,
+          repoOwner: { __typename: 'User', databaseId: 42 },
+          truncated: true
+        })
       }
     })
     assert.equal(gateStatus.blocking, false)
@@ -5414,6 +5440,7 @@ exit 2
     assert.equal(writtenDecision.status, 'overridden')
     assert.equal(writtenDecision.head_sha, sha40)
     assert.equal(writtenDecision.actor, 'owner')
+    assert.equal(writtenDecision.comment_history_truncated, true)
 
     // commandReport 读取 decision.json 渲染豁免行；head 错配时不渲染
     let postedComment = ''

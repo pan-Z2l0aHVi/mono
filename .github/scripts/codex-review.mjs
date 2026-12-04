@@ -1070,7 +1070,8 @@ export function loadOverrideMaintainers(trustedRoot) {
  * - 仅采信 author.__typename === 'User' 且 databaseId 为正安全整数的评论；
  * - 个人仓允许 OWNER 且 databaseId === repoOwner.databaseId；
  * - 组织仓或额外维护者仅采信 PR base 白名单（组织仓缺失白名单即 fail-closed 抛错）；
- * - 40 位 SHA 精确匹配 livePull.head.sha，多条有效取 createdAt 最新。
+ * - 40 位 SHA 精确匹配 livePull.head.sha，多条有效取 createdAt 最新；
+ * - 必须提供可解析的 reviewGeneratedAt，且评论时间（updatedAt || createdAt）严格晚于该时间（缺失或不可解析时 fail-closed 返回 null）。
  */
 export function evaluateOverrideComments({
   comments = [],
@@ -1082,6 +1083,7 @@ export function evaluateOverrideComments({
   const liveHeadSha = typeof livePull?.head?.sha === 'string' ? livePull.head.sha.toLowerCase() : ''
   if (!/^[0-9a-f]{40}$/u.test(liveHeadSha)) return null
   const reviewTimestamp = reviewGeneratedAt ? Date.parse(reviewGeneratedAt) : Number.NaN
+  if (!Number.isFinite(reviewTimestamp)) return null
   const ownerType = repoOwner?.__typename ?? livePull?.base?.repo?.owner?.type ?? ''
   const ownerId = repoOwner?.databaseId ?? livePull?.base?.repo?.owner?.id
   if (ownerType === 'Organization' && !maintainersConfig) {
@@ -1113,10 +1115,8 @@ export function evaluateOverrideComments({
     const createdAtStr = String(comment?.createdAt ?? comment?.created_at ?? '')
     const updatedAtStr = String(comment?.updatedAt ?? comment?.updated_at ?? '')
     // 绑定到被豁免的审查结论时间：同一 head 重跑产出新 Block 后，早于新结论的旧豁免自动失效。
-    if (Number.isFinite(reviewTimestamp)) {
-      const effectiveAt = Date.parse(updatedAtStr || createdAtStr)
-      if (!Number.isFinite(effectiveAt) || effectiveAt <= reviewTimestamp) continue
-    }
+    const effectiveAt = Date.parse(updatedAtStr || createdAtStr)
+    if (!Number.isFinite(effectiveAt) || effectiveAt <= reviewTimestamp) continue
     valid.push({
       actor: authorLogin,
       actor_id: authorId,
@@ -3209,16 +3209,33 @@ export function commandGate({ runtime, env, adapter } = {}) {
       const trustedRoot =
         rt.env.CODEX_REVIEW_TRUSTED_ROOT || (rt.env.RUNNER_TEMP ? path.join(rt.env.RUNNER_TEMP, 'trusted') : '')
       const maintainersConfig = loadOverrideMaintainers(trustedRoot)
-      const { comments, repoOwner } = gh.listPrCommentsReverse(livePull.number, {
+      const {
+        comments,
+        repoOwner,
+        truncated: commentsTruncated = false
+      } = gh.listPrCommentsReverse(livePull.number, {
         maxPages: OVERRIDE_MAX_COMMENT_PAGES
       })
+      const reviewGeneratedAt = String(conclusion?.meta?.generated_at ?? '')
+      if (!Number.isFinite(Date.parse(reviewGeneratedAt))) {
+        status = {
+          ...status,
+          code: status.code || 'override_timestamp_unbound',
+          reason: [status.reason, '结论缺少可用 generated_at，/codex-override 已按 fail-closed 禁用；请重跑审查后再试']
+            .filter(Boolean)
+            .join('；')
+        }
+      }
       const matched = evaluateOverrideComments({
         comments,
         livePull,
         repoOwner,
         maintainersConfig,
-        reviewGeneratedAt: conclusion?.meta?.generated_at ?? ''
+        reviewGeneratedAt
       })
+      if (commentsTruncated) {
+        rt.appendSummary(['- Comment history: truncated to latest 1,000 comments during override scan'])
+      }
       if (matched) {
         if (livePull.auto_merge != null) {
           status = {
@@ -3238,6 +3255,7 @@ export function commandGate({ runtime, env, adapter } = {}) {
             comment_url: matched.comment_url,
             comment_updated_at: matched.comment_updated_at,
             reason: matched.reason,
+            comment_history_truncated: commentsTruncated,
             decided_at: new Date().toISOString()
           }
           const decisionDir =
