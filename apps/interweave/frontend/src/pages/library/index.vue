@@ -26,7 +26,6 @@ import ConfirmDialog from '@/components/library/ConfirmDialog.vue'
 import DetailDrawer from '@/components/library/DetailDrawer.vue'
 import DuplicateConfirmDialog from '@/components/library/DuplicateConfirmDialog.vue'
 import EditTagsDialog from '@/components/library/EditTagsDialog.vue'
-import FileMovedConfirmDialog from '@/components/library/FileMovedConfirmDialog.vue'
 import { createImportSession } from '@/components/library/importSession'
 import PreviewDrawer from '@/components/library/PreviewDrawer.vue'
 import { createPreviewLease } from '@/components/library/previewLease'
@@ -44,7 +43,6 @@ import {
   MENU_IMPORT_FROM_LINK_EVENT,
   onMenuAction
 } from '@/composables/menuActions'
-import { createBatchDialogCollector } from '@/composables/useBatchDialogCollector'
 import { useConfirmQueue } from '@/composables/useConfirmQueue'
 import { selectLitEditor } from '@/composables/useEditorFocusRestore'
 import { canGoBack, canGoForward } from '@/composables/useHistoryNav'
@@ -53,7 +51,6 @@ import { useLibrarySelection } from '@/composables/useLibrarySelection'
 import { useResourceActions } from '@/composables/useResourceActions'
 import { pendingWindowFileDrops, pendingWindowURLDrops } from '@/composables/windowFileDrop'
 import type { LibraryQueueItem } from '@/services/library'
-import type { FileMovedEventDTO } from '@/services/library/types'
 import { useLayoutStore } from '@/stores/layout'
 import { useLibraryStore } from '@/stores/library'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
@@ -108,8 +105,6 @@ onActivated(() => {
 })
 
 onScopeDispose(() => {
-  stopFileMovedListener?.()
-  fileMovedCollector.clear()
   window.removeEventListener('scroll', recordLibraryScroll)
   if (restoreScrollFrame) {
     cancelAnimationFrame(restoreScrollFrame)
@@ -178,59 +173,6 @@ const importSession = createImportSession(runtime, previewLease, {
   notifyWarning: message => toast.warning(message, { position: 'top-center' })
 })
 const { open: addOpen, queue, duplicatePrompt, duplicatePrompts, submitting, progress: importProgress } = importSession
-
-const fileMovedCollector = createBatchDialogCollector<FileMovedEventDTO>({
-  delayMs: 400,
-  getKey: item => item.source_id
-})
-const fileMovedOpen = fileMovedCollector.open
-const fileMovedItems = fileMovedCollector.activeBatch
-const fileMovedBusy = ref(false)
-const stopFileMovedListener = runtime.events.onFileMoved?.(event => {
-  fileMovedCollector.push(event)
-})
-
-async function handleConfirmFileMoved(selectedSourceIds: string[]) {
-  if (fileMovedBusy.value) return
-  const batch = [...fileMovedItems.value]
-  if (!batch.length) {
-    fileMovedCollector.complete()
-    return
-  }
-  const selected = new Set(selectedSourceIds)
-  fileMovedBusy.value = true
-  try {
-    for (const item of batch) {
-      if (selected.has(item.source_id)) {
-        const updated = await runtime.sources.replaceSource(item.source_id, item.new_location)
-        store.upsertResource(updated)
-      } else {
-        await runtime.sources.markSourceUnavailable?.(item.source_id)
-      }
-    }
-    fileMovedCollector.complete()
-  } catch (cause) {
-    reportError(cause, '更新原文件路径失败')
-  } finally {
-    fileMovedBusy.value = false
-  }
-}
-
-async function handleCancelFileMoved() {
-  if (fileMovedBusy.value) return
-  const batch = [...fileMovedItems.value]
-  fileMovedBusy.value = true
-  try {
-    for (const item of batch) {
-      await runtime.sources.markSourceUnavailable?.(item.source_id)
-    }
-    fileMovedCollector.complete()
-  } catch (cause) {
-    reportError(cause, '更新资源状态失败')
-  } finally {
-    fileMovedBusy.value = false
-  }
-}
 
 const restoreSession = createRestoreSession(
   {
@@ -336,13 +278,13 @@ const {
 // 标题与描述遵循同一判据，避免筛选无结果或服务未连接时出现自相矛盾的空态文案。
 const emptyTitle = computed(() => {
   if (!runtime.isAvailable) return '暂时无法打开资源库'
-  return store.hasActiveFilter ? '没有找到匹配的资源' : '还没有收藏任何资源'
+  return store.hasActiveFilter ? '没有匹配的资源' : '资源库还是空的'
 })
 const emptyDescription = computed(() => {
   if (!runtime.isAvailable) return '请在桌面应用中打开 Interweave 以访问本地资源。'
   return store.hasActiveFilter
-    ? '尝试调整搜索关键词，或重置筛选条件查看全部资源。'
-    : '点击右上角导入文件或链接，也可以直接将文件拖入窗口。'
+    ? '试试更换搜索关键词，或重置筛选条件查看全部内容。'
+    : '点击右上角添加文件或链接，也可以直接拖入窗口。'
 })
 const allTagNames = computed(() =>
   [...new Set([...store.allTagNames, ...queue.value.flatMap(item => item.tags)])].sort()
@@ -802,14 +744,6 @@ onMounted(() => {
     @accept="importSession.resolveDuplicate(true)"
     @accept-batch="importSession.resolveDuplicates($event)"
     @cancel="importSession.resolveDuplicate(false)"
-  />
-
-  <FileMovedConfirmDialog
-    :open="fileMovedOpen"
-    :items="fileMovedItems"
-    :busy="fileMovedBusy"
-    @confirm="handleConfirmFileMoved"
-    @cancel="handleCancelFileMoved"
   />
 
   <EditTagsDialog

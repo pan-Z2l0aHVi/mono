@@ -1,10 +1,15 @@
 <script setup lang="ts">
+import appScrollbarsOptions from '@greypan/app-scrollbars'
 import { toast, type WebUiDialog, type WebUiEvent, type WebUiTextarea } from '@greypan/web-ui'
 import { lucideClipboardPaste, octiconTrash16 } from '@greypan/web-ui/icons'
+import { useForm } from '@tanstack/vue-form'
+import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { Virtualizer } from 'virtua/vue'
 import { computed, ref, watch } from 'vue'
+import { z } from 'zod'
 
 import { MonoDigits } from '@/components/mono-digits'
+import { useOverlayScrollbarsViewport } from '@/composables/useOverlayScrollbarsViewport'
 import { createLibraryRuntime } from '@/services/library'
 
 import { extractImportLinks } from './linkImport'
@@ -14,18 +19,54 @@ const props = defineProps<{ open: boolean; initialValue: string; mode: 'add' | '
 /** submit 一律传数组：add 模式是多链接，restore 模式固定一条。 */
 const emit = defineEmits<{ 'update:open': [value: boolean]; submit: [urls: string[]] }>()
 const runtime = createLibraryRuntime()
-const draft = ref('')
 // 剪贴板 HTML 与来源地址独立保存：它们只在「粘贴」时提供，用户一旦手动编辑文本就作废。
 const clipboardHTML = ref('')
 const clipboardBaseURL = ref('')
 const dismissed = ref(new Set<string>())
-const previewScroll = ref<HTMLElement | undefined>(undefined)
+const {
+  viewport: previewScroll,
+  onInitialized: handlePreviewScrollbarsInitialized,
+  onDestroyed: handlePreviewScrollbarsDestroyed
+} = useOverlayScrollbarsViewport()
+
+const linkFormSchema = z.object({
+  draft: z.string().trim().min(1, '请输入有效的网页链接')
+})
+
+const form = useForm({
+  defaultValues: {
+    draft: ''
+  },
+  validators: {
+    onSubmit: linkFormSchema
+  },
+  onSubmit: ({ value }) => {
+    if (props.mode === 'restore') {
+      const url = normalizeLibraryURL(value.draft)
+      if (!url) {
+        toast.error('请输入有效的网页链接', { position: 'top-center' })
+        return
+      }
+      emit('submit', [url])
+      emit('update:open', false)
+      return
+    }
+    if (!candidates.value.length) return
+    emit(
+      'submit',
+      candidates.value.map(candidate => candidate.url)
+    )
+    emit('update:open', false)
+  }
+})
+
+const draft = form.useSelector(state => state.values.draft)
 
 watch(
   () => props.open,
   open => {
     if (!open) return
-    draft.value = props.initialValue
+    form.reset({ draft: props.initialValue })
     clipboardHTML.value = ''
     clipboardBaseURL.value = ''
     dismissed.value = new Set()
@@ -68,7 +109,7 @@ const dedupedSummary = computed(() => (duplicates.value === 1 ? ' · 已去重 1
 const invalidSummary = computed(() => ` · ${invalid.value.length} 条无法识别`)
 
 function handleInput(event: WebUiEvent<WebUiTextarea, 'input'>) {
-  draft.value = event.target.value
+  form.setFieldValue('draft', event.target.value)
   // 手动编辑后文本成为唯一事实来源，旧的剪贴板 HTML 与已删除项都作废。
   clipboardHTML.value = ''
   clipboardBaseURL.value = ''
@@ -78,7 +119,7 @@ async function pasteClipboard() {
   try {
     const content = await runtime.system.readClipboardContent()
     if (!props.open) return
-    draft.value = content.text
+    form.setFieldValue('draft', content.text)
     clipboardHTML.value = content.html ?? ''
     clipboardBaseURL.value = content.base_url ?? ''
     dismissed.value = new Set()
@@ -90,22 +131,7 @@ function removeCandidate(url: string) {
   dismissed.value = new Set([...dismissed.value, url])
 }
 function submit() {
-  if (props.mode === 'restore') {
-    const url = normalizeLibraryURL(draft.value)
-    if (!url) {
-      toast.error('请输入有效的网页链接', { position: 'top-center' })
-      return
-    }
-    emit('submit', [url])
-    emit('update:open', false)
-    return
-  }
-  if (!candidates.value.length) return
-  emit(
-    'submit',
-    candidates.value.map(candidate => candidate.url)
-  )
-  emit('update:open', false)
+  void form.handleSubmit()
 }
 </script>
 
@@ -147,14 +173,17 @@ function submit() {
             ><MonoDigits :text="invalidSummary"
           /></span>
         </p>
-        <div
+        <OverlayScrollbarsComponent
           v-if="candidates.length"
-          ref="previewScroll"
-          class="max-h-56 overflow-auto rounded-[14px] bg-[#f5f5f7] p-1 dark:bg-[color-mix(in_srgb,var(--wui-color-text,#1b1b20)_6%,transparent)]"
+          :options="appScrollbarsOptions"
+          class="max-h-56 overflow-auto rounded-[14px] bg-[#f5f5f7] p-1 [--app-scrollbar-padding-axis:9px] dark:bg-[color-mix(in_srgb,var(--wui-color-text,#1b1b20)_6%,transparent)]"
           data-link-preview
+          @os-initialized="handlePreviewScrollbarsInitialized"
+          @os-destroyed="handlePreviewScrollbarsDestroyed"
         >
           <!-- 上千条也不另建列表：virtua 只渲染可视行，少量条目时开销可忽略。 -->
           <Virtualizer
+            :key="previewScroll ? 'os-viewport' : 'fallback'"
             :data="candidates"
             :item-size="32"
             :scroll-ref="previewScroll"
@@ -185,7 +214,7 @@ function submit() {
               </div>
             </template>
           </Virtualizer>
-        </div>
+        </OverlayScrollbarsComponent>
         <ul v-if="invalid.length" class="m-0 grid list-none gap-0.5 p-0">
           <li
             v-for="raw in invalid.slice(0, 3)"

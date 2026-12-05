@@ -1,0 +1,144 @@
+<script setup lang="ts">
+import {
+  icOutlineContentCopy,
+  lucideExternalLink,
+  lucideImage,
+  lucideInfo,
+  lucidePenLine,
+  lucideRefreshCw,
+  lucideTags,
+  octiconTrash16
+} from '@greypan/web-ui/icons'
+import { computed } from 'vue'
+
+import type { ResourceSourceView, ResourceView } from '@/stores/library'
+
+import { arrowUpRight } from './icons'
+import {
+  availableFileSource,
+  copyableSource,
+  copyLocationLabel,
+  fileManagerIcon,
+  fileManagerLabel,
+  unavailableResourceSource,
+  wallpaperCapableResource
+} from './presentation'
+import SystemAppIcon from './SystemAppIcon.vue'
+
+const props = withDefaults(
+  defineProps<{
+    resource: ResourceView | null
+    batchCount?: number
+    defaultOpenWithName: string | null
+    defaultOpenWithIconUrl: string | null
+    fileManagerIconUrl: string | null
+    copyShortcutHint: string
+    showRecover?: boolean
+    tagsTestId?: string
+  }>(),
+  {
+    batchCount: 0,
+    showRecover: true,
+    tagsTestId: undefined
+  }
+)
+
+const emit = defineEmits<{
+  detail: [resource: ResourceView]
+  openDefault: [resource: ResourceView]
+  showInFileManager: [source: ResourceSourceView]
+  copy: [resource: ResourceView]
+  copyLocation: [source: ResourceSourceView]
+  setWallpaper: [resource: ResourceView]
+  startRename: [resource: ResourceView]
+  recover: [source: ResourceSourceView]
+  editTags: [resource: ResourceView]
+  delete: [resource: ResourceView | null]
+}>()
+
+const isBatch = computed(() => props.batchCount > 1)
+const openWithMenuLabel = '打开方式'
+const defaultOpenWithAppLabel = '系统默认应用'
+const deleteMenuLabel = computed(() => (isBatch.value ? '批量删除' : '删除'))
+const copySource = computed(() => copyableSource(props.resource))
+const fileSource = computed(() => availableFileSource(props.resource))
+const unavailableSource = computed(() => (props.showRecover ? unavailableResourceSource(props.resource) : null))
+const canSetWallpaper = computed(() => Boolean(wallpaperCapableResource(props.resource)))
+</script>
+
+<template>
+  <!--
+    必须保留外层 <div class="contents" slot="context-menu-hidden"> 作为 <web-ui-context-menu> 的直接子节点：
+    menu 开关搬运整块子树时才不会把 v-if 注释锚点弄丢（详见 ResourceList.vue 说明）。
+  -->
+  <div class="contents" slot="context-menu-hidden">
+    <web-ui-dropdown-item v-if="resource" :disabled="isBatch" @click="!isBatch && emit('detail', resource)">
+      <web-ui-icon slot="prefix" :icon="lucideInfo" :size="14" />
+      详情
+    </web-ui-dropdown-item>
+    <web-ui-dropdown-item v-if="resource?.available" submenu :disabled="isBatch">
+      <web-ui-icon slot="prefix" :icon="arrowUpRight" :size="14" />
+      {{ openWithMenuLabel }}
+      <web-ui-dropdown-item :disabled="isBatch" @click="!isBatch && emit('openDefault', resource)">
+        <SystemAppIcon :icon-url="defaultOpenWithIconUrl" :fallback-icon="lucideExternalLink" />
+        {{ defaultOpenWithName || defaultOpenWithAppLabel }}
+      </web-ui-dropdown-item>
+      <web-ui-dropdown-item
+        v-if="fileSource"
+        :disabled="isBatch"
+        @click="!isBatch && emit('showInFileManager', fileSource)"
+      >
+        <SystemAppIcon :icon-url="fileManagerIconUrl" :fallback-icon="fileManagerIcon()" />
+        {{ fileManagerLabel() }}
+      </web-ui-dropdown-item>
+    </web-ui-dropdown-item>
+    <web-ui-dropdown-item v-if="resource?.available" :disabled="isBatch" @click="!isBatch && emit('copy', resource)">
+      <web-ui-icon slot="prefix" :icon="icOutlineContentCopy" :size="14" />
+      拷贝
+      <span slot="suffix" class="text-xs text-(--wui-color-text-tertiary)">{{ copyShortcutHint }}</span>
+    </web-ui-dropdown-item>
+    <web-ui-dropdown-item v-if="copySource" :disabled="isBatch" @click="!isBatch && emit('copyLocation', copySource)">
+      <web-ui-icon slot="prefix" :icon="icOutlineContentCopy" :size="14" />
+      {{ copyLocationLabel(copySource) }}
+    </web-ui-dropdown-item>
+    <web-ui-dropdown-item
+      v-if="canSetWallpaper"
+      :disabled="isBatch"
+      @click="!isBatch && emit('setWallpaper', resource!)"
+    >
+      <web-ui-icon slot="prefix" :icon="lucideImage" :size="14" />
+      设为桌面壁纸
+    </web-ui-dropdown-item>
+    <web-ui-dropdown-divider />
+    <web-ui-dropdown-item v-if="resource" :disabled="isBatch" @click="!isBatch && emit('startRename', resource)">
+      <web-ui-icon slot="prefix" :icon="lucidePenLine" :size="14" />
+      重命名
+    </web-ui-dropdown-item>
+    <web-ui-dropdown-item
+      v-if="resource && !resource.available && unavailableSource"
+      :disabled="isBatch"
+      @click="!isBatch && emit('recover', unavailableSource)"
+    >
+      <web-ui-icon slot="prefix" :icon="lucideRefreshCw" :size="14" />
+      找回资源
+    </web-ui-dropdown-item>
+    <web-ui-dropdown-item
+      v-if="resource?.available"
+      :disabled="isBatch"
+      :data-testid="tagsTestId"
+      @click="!isBatch && emit('editTags', resource)"
+    >
+      <web-ui-icon slot="prefix" :icon="lucideTags" :size="14" />
+      标签
+    </web-ui-dropdown-item>
+    <web-ui-dropdown-divider v-if="resource || isBatch" />
+    <web-ui-dropdown-item
+      v-if="resource || isBatch"
+      style="--wui-icon-color: var(--wui-color-danger, #dc2626); color: var(--wui-color-danger, #dc2626)"
+      @click="emit('delete', resource)"
+    >
+      <web-ui-icon slot="prefix" class="[--wui-icon-color:var(--wui-color-danger)]" :icon="octiconTrash16" />
+      {{ deleteMenuLabel }}
+    </web-ui-dropdown-item>
+  </div>
+</template>

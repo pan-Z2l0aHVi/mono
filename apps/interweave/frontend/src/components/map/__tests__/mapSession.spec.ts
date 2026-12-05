@@ -4,7 +4,7 @@ import { nextTick, ref } from 'vue'
 
 import type { GlobalMapDTO, LibraryChangedEventDTO, LibraryRuntime, LocalMapDTO } from '@/services/library'
 
-import { MAP_DRAWER_PAGE_SIZE, useMapSession } from '../mapSession'
+import { MAP_DRAWER_FETCH_ALL_LIMIT, useMapSession } from '../mapSession'
 
 type MapResourceDTO = LocalMapDTO['resources'][number]
 type TagColor = GlobalMapDTO['tag_nodes'][number]['color']
@@ -261,24 +261,14 @@ describe('useMapSession', () => {
     }
   })
 
-  it('抽屉刷新保留已加载分页窗口，且标签消失时静默退回空态不报错', async () => {
+  it('抽屉全量拉取与静默刷新，且标签消失时静默退回空态不报错', async () => {
     const ctx = createFakeRuntime()
-    const page1 = Array.from({ length: MAP_DRAWER_PAGE_SIZE }, (_, i) => makeResource(`p1-${i}`))
-    const page2 = Array.from({ length: 12 }, (_, i) => makeResource(`p2-${i}`))
+    const allItems = Array.from({ length: 62 }, (_, i) => makeResource(`p-${i}`))
     ctx.getLocalMapPage
       .mockResolvedValueOnce(
         fromPartial<LocalMapDTO>({
           focused_tag: { id: 'tag-a', name: 'Alpha', color: 'blue' as TagColor },
-          resources: page1,
-          total: 62,
-          has_more: true,
-          cooccurring_tags: []
-        })
-      )
-      .mockResolvedValueOnce(
-        fromPartial<LocalMapDTO>({
-          focused_tag: { id: 'tag-a', name: 'Alpha', color: 'blue' as TagColor },
-          resources: page2,
+          resources: allItems,
           total: 62,
           has_more: false,
           cooccurring_tags: []
@@ -287,7 +277,7 @@ describe('useMapSession', () => {
       .mockResolvedValueOnce(
         fromPartial<LocalMapDTO>({
           focused_tag: { id: 'tag-a', name: 'Alpha', color: 'blue' as TagColor },
-          resources: [...page1, ...page2],
+          resources: allItems,
           total: 62,
           has_more: false,
           cooccurring_tags: []
@@ -303,14 +293,13 @@ describe('useMapSession', () => {
     try {
       await session.loadGlobalMap()
       session.openNodeDrawer('tag-a')
-      await vi.waitFor(() => expect(session.drawerResources.value).toHaveLength(MAP_DRAWER_PAGE_SIZE))
-
-      session.loadMoreDrawer()
       await vi.waitFor(() => expect(session.drawerResources.value).toHaveLength(62))
+      expect(ctx.getLocalMapPage).toHaveBeenLastCalledWith('tag-a', MAP_DRAWER_FETCH_ALL_LIMIT, 0)
+      expect(MAP_DRAWER_FETCH_ALL_LIMIT).toBe(0)
 
-      // 刷新抽屉应按已加载窗口 62 条拉取
+      // 刷新抽屉应继续按全量（limit=0）拉取
       await session.refreshOpenDrawer()
-      expect(ctx.getLocalMapPage).toHaveBeenLastCalledWith('tag-a', 62, 0)
+      expect(ctx.getLocalMapPage).toHaveBeenLastCalledWith('tag-a', 0, 0)
 
       // 标签从图谱中消失后再刷新，直接回空态且不调用 getLocalMapPage 也不报错
       ctx.getGlobalMap.mockResolvedValueOnce(

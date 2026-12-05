@@ -605,11 +605,6 @@ msgstr "确认变更并继续"
 msgid "确认添加同步文件夹"
 msgstr "确认添加同步文件夹"
 
-#. 0: estimatedImportCount
-#: src/components/SyncFoldersSettings.vue
-msgid "该目录包含较多文件，预计将同步 <0>{0}</0> 个文件。你可以在开始前先排除不需要的子目录或文件规则。"
-msgstr "该目录包含较多文件，预计将同步 <0>{0}</0> 个文件。你可以在开始前先排除不需要的子目录或文件规则。"
-
 #: src/components/SyncFoldersSettings.vue
 msgid "勾选需要同步的子目录"
 msgstr "勾选需要同步的子目录"
@@ -618,18 +613,6 @@ msgstr "勾选需要同步的子目录"
 #: src/components/SyncFoldersSettings.vue
 msgid "{0} 个文件"
 msgstr "{0} 个文件"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "排除规则（可选，逗号分隔）"
-msgstr "排除规则（可选，逗号分隔）"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "例如：*.tmp, build/**"
-msgstr "例如：*.tmp, build/**"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "添加前排除规则"
-msgstr "添加前排除规则"
 
 #: src/components/SyncFoldersSettings.vue
 #: src/components/SyncFoldersSettings.vue
@@ -774,8 +757,7 @@ msgstr "修改 {0} 的名称"
 #: src/components/library/AddDialog.vue
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/DetailDrawer.vue
-#: src/components/library/ResourceList.vue
-#: src/pages/map/index.vue
+#: src/components/library/ResourceContextMenuItems.vue
 msgid "重命名"
 msgstr "重命名"
 
@@ -876,10 +858,9 @@ msgstr "仍要导入"
 
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/EditTagsDialog.vue
-#: src/components/library/ResourceList.vue
+#: src/components/library/ResourceContextMenuItems.vue
 #: src/components/library/Toolbar.vue
 #: src/components/library/Toolbar.vue
-#: src/pages/map/index.vue
 msgid "标签"
 msgstr "标签"
 
@@ -916,7 +897,6 @@ msgstr "更新标签"
 
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/PreviewDrawer.vue
-#: src/components/library/ResourceList.vue
 msgid "系统默认应用"
 msgstr "系统默认应用"
 
@@ -947,7 +927,7 @@ msgstr "拷贝"
 
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/PreviewDrawer.vue
-#: src/components/library/ResourceList.vue
+#: src/components/library/ResourceContextMenuItems.vue
 #: src/components/library/RestoreDialog.vue
 msgid "找回资源"
 msgstr "找回资源"
@@ -1088,10 +1068,6 @@ msgid "文件可能已被移动或编码不受支持，可尝试找回或在默�
 msgstr "文件可能已被移动或编码不受支持，可尝试找回或在默认应用中播放。"
 
 #: src/components/library/PreviewDrawer.vue
-msgid "无法播放这个音乐"
-msgstr "无法播放这个音乐"
-
-#: src/components/library/PreviewDrawer.vue
 msgid "无法读取这个文件"
 msgstr "无法读取这个文件"
 
@@ -1102,16 +1078,10 @@ msgstr "{0} 网页预览"
 
 #: src/components/library/ResourceList.vue
 #: src/pages/library/index.vue
-msgid "还没有收藏任何资源"
-msgstr "还没有收藏任何资源"
-
-#: src/components/library/ResourceList.vue
-#: src/pages/library/index.vue
 msgid "暂时无法打开资源库"
 msgstr "暂时无法打开资源库"
 
 #: src/components/library/PreviewDrawer.vue
-#: src/components/library/ResourceList.vue
 msgid "打开方式"
 msgstr "打开方式"
 
@@ -1120,22 +1090,19 @@ msgid "正在载入资源库"
 msgstr "正在载入资源库"
 
 #: src/components/library/PreviewDrawer.vue
-#: src/components/library/ResourceList.vue
-#: src/pages/map/index.vue
+#: src/components/library/ResourceContextMenuItems.vue
 msgid "详情"
 msgstr "详情"
 
-#: src/components/library/ResourceList.vue
-#: src/pages/map/index.vue
+#: src/components/library/ResourceContextMenuItems.vue
 msgid "设为桌面壁纸"
 msgstr "设为桌面壁纸"
 
-#: src/components/library/ResourceList.vue
+#: src/components/library/ResourceContextMenuItems.vue
 #: src/components/library/Toolbar.vue
 #: src/components/library/Toolbar.vue
 #: src/pages/library/index.vue
 #: src/pages/library/index.vue
-#: src/pages/map/index.vue
 #: src/pages/map/index.vue
 msgid "删除"
 msgstr "删除"
@@ -1391,20 +1358,8 @@ msgid "当前"
 msgstr "当前"
 
 #: src/pages/library/index.vue
-msgid "没有找到匹配的资源"
-msgstr "没有找到匹配的资源"
-
-#: src/pages/library/index.vue
 msgid "请在桌面应用中打开 Interweave 以访问本地资源。"
 msgstr "请在桌面应用中打开 Interweave 以访问本地资源。"
-
-#: src/pages/library/index.vue
-msgid "尝试调整搜索关键词，或重置筛选条件查看全部资源。"
-msgstr "尝试调整搜索关键词，或重置筛选条件查看全部资源。"
-
-#: src/pages/library/index.vue
-msgid "点击右上角导入文件或链接，也可以直接将文件拖入窗口。"
-msgstr "点击右上角导入文件或链接，也可以直接将文件拖入窗口。"
 
 #: src/composables/useResourceActions.ts
 msgid "无法打开文件位置"
@@ -1710,20 +1665,8 @@ msgid "正在加载资源…"
 msgstr "正在加载资源…"
 
 #: src/components/map/MapResourceDrawer.vue
-msgid "暂无资源"
-msgstr "暂无资源"
-
-#: src/components/map/MapResourceDrawer.vue
-msgid "当前筛选条件下没有可展示的资源。"
-msgstr "当前筛选条件下没有可展示的资源。"
-
-#: src/components/map/MapResourceDrawer.vue
 msgid "图谱关联资源列表"
 msgstr "图谱关联资源列表"
-
-#: src/components/map/MapResourceDrawer.vue
-msgid "加载更多"
-msgstr "加载更多"
 
 #: src/components/map/mapSession.ts
 msgid "加载关系图谱失败"
@@ -1756,16 +1699,8 @@ msgid "离开关系图谱？"
 msgstr "离开关系图谱？"
 
 #: src/pages/map/index.vue
-msgid "您刚手动调整了节点位置，离开页面后临时排布会恢复默认布局。"
-msgstr "您刚手动调整了节点位置，离开页面后临时排布会恢复默认布局。"
-
-#: src/pages/map/index.vue
 msgid "留在此页"
 msgstr "留在此页"
-
-#: src/pages/map/index.vue
-msgid "离开"
-msgstr "离开"
 
 #. 0: `${(res.skipped_outside_count)}`
 #: src/components/SyncFoldersSettings.vue
@@ -1787,22 +1722,6 @@ msgstr "选择要排除的文件"
 #: src/components/SyncFoldersSettings.vue
 msgid "过滤规则分区"
 msgstr "过滤规则分区"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "手动排除"
-msgstr "手动排除"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "已排除的文件与文件夹"
-msgstr "已排除的文件与文件夹"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "手动排除说明"
-msgstr "手动排除说明"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "暂无手动排除项"
-msgstr "暂无手动排除项"
 
 #. 0: `${(item.pattern)}`
 #: src/components/SyncFoldersSettings.vue
@@ -1837,43 +1756,6 @@ msgstr "拷贝文件路径"
 #: src/components/library/presentation.ts
 msgid "拷贝链接"
 msgstr "拷贝链接"
-
-#. 0: `${(deletedFileExclusions.length)}`
-#: src/components/SyncFoldersSettings.vue
-msgid "已删忽略（{0}）"
-msgstr "已删忽略（{0}）"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "已删忽略"
-msgstr "已删忽略"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "选中的文件或文件夹将跳过自动同步，不会删除本地文件；已导入资源将保留在库中。隐藏文件与临时文件默认自动忽略。"
-msgstr "选中的文件或文件夹将跳过自动同步，不会删除本地文件；已导入资源将保留在库中。隐藏文件与临时文件默认自动忽略。"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "点击下方「添加排除项」，选择不需要自动同步的文件或文件夹。"
-msgstr "点击下方「添加排除项」，选择不需要自动同步的文件或文件夹。"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "已在资源库删除、不再自动同步的文件"
-msgstr "已在资源库删除、不再自动同步的文件"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "在资源库中删除自动同步导入的文件后，系统会记录在此以防下次自动重新导入；点击「恢复同步」可重新纳入。"
-msgstr "在资源库中删除自动同步导入的文件后，系统会记录在此以防下次自动重新导入；点击「恢复同步」可重新纳入。"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "已删忽略说明"
-msgstr "已删忽略说明"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "暂无已删忽略文件"
-msgstr "暂无已删忽略文件"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "在资源库中删除自动同步导入的文件后，将自动记录于此，避免再次导回。"
-msgstr "在资源库中删除自动同步导入的文件后，将自动记录于此，避免再次导回。"
 
 #: src/components/SyncFoldersSettings.vue
 msgid "确认移除排除项"
@@ -1995,11 +1877,11 @@ msgstr "更新路径 ({0})"
 msgid "更新路径"
 msgstr "更新路径"
 
-#: src/pages/library/index.vue
+#: src/components/AppLayout.vue
 msgid "更新原文件路径失败"
 msgstr "更新原文件路径失败"
 
-#: src/pages/library/index.vue
+#: src/components/AppLayout.vue
 msgid "更新资源状态失败"
 msgstr "更新资源状态失败"
 
@@ -2011,7 +1893,7 @@ msgstr "跳过"
 msgid "图谱"
 msgstr "图谱"
 
-#: src/components/library/ResourceList.vue
+#: src/components/library/ResourceContextMenuItems.vue
 msgid "批量删除"
 msgstr "批量删除"
 
@@ -2027,6 +1909,7 @@ msgid "语言"
 msgstr "语言"
 
 #: src/components/map/MapResourceDrawer.vue
+#: src/components/map/MapResourceDrawer.vue
 msgid "在资源库中查看"
 msgstr "在资源库中查看"
 
@@ -2034,6 +1917,100 @@ msgstr "在资源库中查看"
 msgid "前往资源库导入"
 msgstr "前往资源库导入"
 
+#: src/components/SyncFoldersSettings.vue
+msgid "排除列表"
+msgstr "排除列表"
+
+#. 0: `${(deletedFileExclusions.length)}`
+#: src/components/SyncFoldersSettings.vue
+msgid "已移除（{0}）"
+msgstr "已移除（{0}）"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "已移除"
+msgstr "已移除"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "已排除的文件和文件夹"
+msgstr "已排除的文件和文件夹"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "选中的文件或文件夹将跳过自动同步，不会删除本地文件；已导入资源会保留在资源库中。隐藏文件与临时文件默认自动忽略。"
+msgstr "选中的文件或文件夹将跳过自动同步，不会删除本地文件；已导入资源会保留在资源库中。隐藏文件与临时文件默认自动忽略。"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "排除列表说明"
+msgstr "排除列表说明"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "暂无排除项"
+msgstr "暂无排除项"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "点击下方按钮，选择不需要同步的文件或文件夹。"
+msgstr "点击下方按钮，选择不需要同步的文件或文件夹。"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "在资源库中移除的同步文件"
+msgstr "在资源库中移除的同步文件"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "在资源库中移除自动同步导入的文件后，系统会记录在此，避免下次再次自动导回；点击「恢复同步」可重新纳入。"
+msgstr "在资源库中移除自动同步导入的文件后，系统会记录在此，避免下次再次自动导回；点击「恢复同步」可重新纳入。"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "已移除文件说明"
+msgstr "已移除文件说明"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "暂无已移除文件"
+msgstr "暂无已移除文件"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "在资源库中移除的同步文件会记录在这里，避免再次自动导回。"
+msgstr "在资源库中移除的同步文件会记录在这里，避免再次自动导回。"
+
 #: src/pages/map/index.vue
-msgid "先在资源库中导入资源并打上标签，关系图谱会自动为您编织主题网络。"
-msgstr "先在资源库中导入资源并打上标签，关系图谱会自动为您编织主题网络。"
+msgid "您刚手动调整了节点位置，是否在本会话内保留当前排布？（重启应用后将恢复默认布局）"
+msgstr "您刚手动调整了节点位置，是否在本会话内保留当前排布？（重启应用后将恢复默认布局）"
+
+#: src/pages/map/index.vue
+msgid "保存并离开"
+msgstr "保存并离开"
+
+#: src/pages/map/index.vue
+msgid "不保存并离开"
+msgstr "不保存并离开"
+
+#: src/pages/map/index.vue
+msgid "先在资源库中导入内容并打上标签，主题关联网络会在这里自动生成。"
+msgstr "先在资源库中导入内容并打上标签，主题关联网络会在这里自动生成。"
+
+#: src/pages/library/index.vue
+msgid "没有匹配的资源"
+msgstr "没有匹配的资源"
+
+#: src/components/library/ResourceList.vue
+#: src/pages/library/index.vue
+msgid "资源库还是空的"
+msgstr "资源库还是空的"
+
+#: src/pages/library/index.vue
+msgid "试试更换搜索关键词，或重置筛选条件查看全部内容。"
+msgstr "试试更换搜索关键词，或重置筛选条件查看全部内容。"
+
+#: src/pages/library/index.vue
+msgid "点击右上角添加文件或链接，也可以直接拖入窗口。"
+msgstr "点击右上角添加文件或链接，也可以直接拖入窗口。"
+
+#: src/components/map/MapResourceDrawer.vue
+msgid "暂无关联资源"
+msgstr "暂无关联资源"
+
+#: src/components/map/MapResourceDrawer.vue
+msgid "当前主题下还没有可展示的资源。"
+msgstr "当前主题下还没有可展示的资源。"
+
+#: src/components/library/PreviewDrawer.vue
+msgid "无法播放这段音频"
+msgstr "无法播放这段音频"

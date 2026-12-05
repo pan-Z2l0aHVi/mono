@@ -39,6 +39,7 @@ catalog:
   '@tanstack/react-query': ^5.104.5
   '@tanstack/react-router': ^1.170.32
   '@tanstack/router-plugin': ^1.168.35
+  '@tanstack/vue-form': ^1.33.6
   '@tanstack/vue-query': ^5.104.5
   '@testing-library/react': ^16.3.2
   # 测试专用：把 `as` / `as unknown as` 换成 fromPartial / fromAny，部分数据也能类型检查。
@@ -122,6 +123,7 @@ catalog:
   vue-tsc: 3.3.13
   webpack: ^5.99.0
   wuchale: ^0.26.7
+  zod: ^4.6.7
   zustand: ^5.1.0
   '@iconify-json/icon-park-outline': ^1.2.4
   '@iconify-json/ci': ^1.2.4

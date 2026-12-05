@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { ref } from 'vue'
 
-import { useMapActionStack, type EdgeTopologySnapshot, type NodeTopologySnapshot } from '../useMapActionStack'
+import {
+  clearSessionSavedMapOffsets,
+  useMapActionStack,
+  type EdgeTopologySnapshot,
+  type NodeTopologySnapshot
+} from '../useMapActionStack'
 
 describe('useMapActionStack', () => {
   it('纯归约节点位移，撤销归零后 hasLayoutChanges 立即恢复 false', () => {
@@ -56,5 +61,33 @@ describe('useMapActionStack', () => {
     const undone = stack.undo()
     expect(undone?.type).toBe('focus')
     expect(stack.focusedNodeId.value).toBeNull()
+  })
+
+  it('saveLayoutChanges 在会话内存中保留偏移且清空未保存标记，discardLayoutChanges 仅丢弃未保存调整', () => {
+    clearSessionSavedMapOffsets()
+    const nodes = ref<NodeTopologySnapshot[]>([{ id: 'a', componentHash: 'h1', isolated: false }])
+    const edges = ref<EdgeTopologySnapshot[]>([])
+
+    const stack1 = useMapActionStack({ nodes: () => nodes.value, edges: () => edges.value })
+    stack1.recordNodeMove('a', 30, 40)
+    expect(stack1.hasLayoutChanges.value).toBe(true)
+
+    stack1.saveLayoutChanges()
+    expect(stack1.hasLayoutChanges.value).toBe(false)
+    expect(stack1.nodeOffsets.value.get('a')).toEqual({ dx: 30, dy: 40 })
+
+    // 模拟路由切换后重新挂载图谱：新实例自动恢复会话内保存的偏移，且不误报未保存变更
+    const stack2 = useMapActionStack({ nodes: () => nodes.value, edges: () => edges.value })
+    expect(stack2.hasLayoutChanges.value).toBe(false)
+    expect(stack2.nodeOffsets.value.get('a')).toEqual({ dx: 30, dy: 40 })
+
+    // 再次移动后点击「不保存并离开」：丢弃本次增量，保留上次保存的偏移
+    stack2.recordNodeMove('a', 10, -5)
+    expect(stack2.hasLayoutChanges.value).toBe(true)
+    stack2.discardLayoutChanges()
+    expect(stack2.hasLayoutChanges.value).toBe(false)
+    expect(stack2.nodeOffsets.value.get('a')).toEqual({ dx: 30, dy: 40 })
+
+    clearSessionSavedMapOffsets()
   })
 })

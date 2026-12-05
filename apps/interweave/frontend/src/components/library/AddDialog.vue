@@ -18,15 +18,17 @@ import {
   lucideTags,
   octiconTrash16
 } from '@greypan/web-ui/icons'
-import type { OverlayScrollbars } from 'overlayscrollbars'
+import { useForm } from '@tanstack/vue-form'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { Virtualizer } from 'virtua/vue'
 import { computed, nextTick, onMounted, onScopeDispose, ref, watch, type ComponentPublicInstance } from 'vue'
+import { z } from 'zod'
 
 import { MonoDigits } from '@/components/mono-digits'
 import { selectLitEditor, useEditorFocusRestore } from '@/composables/useEditorFocusRestore'
+import { useOverlayScrollbarsViewport } from '@/composables/useOverlayScrollbarsViewport'
 import type { LibraryQueueItem } from '@/services/library'
-import { wailsPlatformOS } from '@/services/runtime'
+import { isWindowsPlatform } from '@/services/runtime'
 import type { ResourceSourceView, TagColor } from '@/stores/library'
 
 import { ResourceKind } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
@@ -39,7 +41,8 @@ import {
   resourceDialogColumnClass,
   resourceDialogEmptyClass,
   resourceDialogQueueClass,
-  resourceDialogRowClass
+  resourceDialogRowClass,
+  resourceDialogScrollbarFocusClass
 } from './resourceDialogStyles'
 import ResourceLinkDialog from './ResourceLinkDialog.vue'
 import ResourceTag from './ResourceTag.vue'
@@ -83,7 +86,7 @@ defineExpose({
   }
 })
 
-const isWindows = computed(() => wailsPlatformOS() === 'windows')
+const isWindows = computed(() => isWindowsPlatform())
 const pickerDropdownRef = ref<WebUiDropdown | null>(null)
 const dragActive = ref(false)
 
@@ -102,7 +105,11 @@ function handlePickDirectories() {
 }
 const addUrlOpen = ref(false)
 const editingItemId = ref<string | null>(null)
-const queueScrollRef = ref<HTMLElement | undefined>(undefined)
+const {
+  viewport: queueScrollRef,
+  onInitialized: handleQueueScrollbarsInitialized,
+  onDestroyed: handleQueueScrollbarsDestroyed
+} = useOverlayScrollbarsViewport()
 const nameEditors = new Map<string, WebUiEditableText>()
 const renameButtons = new Map<string, HTMLElement>()
 let pendingImagePreview: ImagePreviewHandle | null = null
@@ -112,14 +119,6 @@ const keepMountedIndices = computed(() => {
   const index = props.queue.findIndex(item => item.id === editingItemId.value)
   return index >= 0 ? [index] : undefined
 })
-
-function handleQueueScrollbarsInitialized(instance: OverlayScrollbars) {
-  queueScrollRef.value = instance.elements().viewport
-}
-
-function handleQueueScrollbarsDestroyed() {
-  queueScrollRef.value = undefined
-}
 
 /* 静态态与编辑态共用排版，长名称在两态下保持相同换行。 */
 const queueNameClass = 'min-w-0 flex-1 wrap-anywhere text-[14px] font-medium leading-[1.35] text-(--wui-color-text)'
@@ -134,6 +133,34 @@ const submitLabel = computed(() => {
   if (props.busy && props.progress.total > 0) return `${props.progress.done} / ${props.progress.total}`
   return '确认导入'
 })
+
+const addQueueSchema = z.object({
+  queueCount: z.number().int().min(1)
+})
+
+const queueForm = useForm({
+  defaultValues: {
+    queueCount: 0
+  },
+  validators: {
+    onSubmit: addQueueSchema
+  },
+  onSubmit: () => {
+    emit('submit')
+  }
+})
+
+watch(
+  () => props.queue.length,
+  length => {
+    queueForm.setFieldValue('queueCount', length)
+  },
+  { immediate: true }
+)
+
+function handleQueueSubmit() {
+  void queueForm.handleSubmit()
+}
 
 watch(
   () => props.open,
@@ -488,8 +515,8 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
         <OverlayScrollbarsComponent
           v-if="queue.length"
           :options="appScrollbarsOptions"
-          :class="resourceDialogQueueClass"
-          class="[&_[data-overlayscrollbars-viewport]:focus-visible]:rounded-[18px] [&_[data-overlayscrollbars-viewport]:focus-visible]:outline-3 [&_[data-overlayscrollbars-viewport]:focus-visible]:outline-offset-2 [&_[data-overlayscrollbars-viewport]:focus-visible]:outline-(--wui-color-focus-ring,rgb(0_136_255/0.4))"
+          :class="[resourceDialogQueueClass, resourceDialogScrollbarFocusClass]"
+          class="[&_[data-overlayscrollbars-viewport]:focus-visible]:rounded-[18px]"
           @os-initialized="handleQueueScrollbarsInitialized"
           @os-destroyed="handleQueueScrollbarsDestroyed"
         >
@@ -674,7 +701,7 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
       variant="primary"
       :loading="busy"
       :disabled="queue.length === 0"
-      @click="emit('submit')"
+      @click="handleQueueSubmit"
     >
       <web-ui-icon slot="prefix" :icon="akarIconsCircleCheck" />
       <MonoDigits v-if="busy && progress.total > 0" :text="submitLabel" whole />

@@ -7,7 +7,6 @@ import { classMap } from 'lit/directives/class-map.js'
 import { ifDefined } from 'lit/directives/if-defined.js'
 
 import overlayMotion from '@/assets/overlay-motion.css?inline'
-import scrollbarStyle from '@/assets/scrollbar.css?inline'
 import glass from '@/classes/glass.css?inline'
 import type { WebUiOption } from '@/components/option'
 import { lucideChevronDown } from '@/icons'
@@ -20,6 +19,7 @@ import { FLOATING_PLACEMENTS } from '@/shared/overlay/placement-props'
 import type { OverlayContainer } from '@/shared/overlay/portal'
 import { defineOverlayDelayProps } from '@/shared/overlay/trigger-delay-props'
 import { isTriggerNone, normalizeTriggerSet } from '@/shared/overlay/trigger-props'
+import { scrollbarStyle } from '@/shared/scrollbar'
 
 import style from './style.css?inline'
 

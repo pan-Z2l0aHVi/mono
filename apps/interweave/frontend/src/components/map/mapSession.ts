@@ -11,7 +11,7 @@ import { useMapActionStack } from '@/composables/useMapActionStack'
 import type { GlobalMapDTO, LibraryRuntime, TagNodeDTO } from '@/services/library'
 import { toResourceView, type ResourceView, type TagColor } from '@/stores/library'
 
-export const MAP_DRAWER_PAGE_SIZE = 50
+export const MAP_DRAWER_FETCH_ALL_LIMIT = 0
 export const MAP_UNTAGGED_FETCH_LIMIT = 300
 export const MAP_REFRESH_DEBOUNCE_MS = 200
 
@@ -61,10 +61,8 @@ export interface MapSession {
   drawerOpen: Ref<boolean>
   drawerMode: Ref<MapDrawerMode | null>
   drawerLoading: Ref<boolean>
-  drawerLoadingMore: Ref<boolean>
   drawerResources: Ref<ResourceView[]>
   drawerTotal: Ref<number>
-  drawerHasMore: Ref<boolean>
   drawerCooccurring: Ref<TagNodeDTO[]>
   loadGlobalMap(opts?: { silent?: boolean }): Promise<boolean>
   refreshOpenDrawer(): Promise<void>
@@ -73,7 +71,6 @@ export interface MapSession {
   openNodeDrawer(tagId: string): void
   openEdgeDrawer(sourceId: string, targetId: string): void
   openUnconnectedDrawer(): void
-  loadMoreDrawer(): void
   patchDrawerResource(updated: ResourceView): void
   removeDrawerResource(resourceId: string): void
   start(): void
@@ -207,10 +204,8 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
   const drawerOpen = ref(false)
   const drawerMode = ref<MapDrawerMode | null>(null)
   const drawerLoading = ref(false)
-  const drawerLoadingMore = ref(false)
   const drawerResources = ref<ResourceView[]>([])
   const drawerTotal = ref(0)
-  const drawerHasMore = ref(false)
   const drawerCooccurring = ref<TagNodeDTO[]>([])
 
   const internal: {
@@ -309,43 +304,34 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
   function clearDrawerToEmptyState() {
     ++internal.drawerReqSeq
     drawerLoading.value = false
-    drawerLoadingMore.value = false
     drawerResources.value = []
     drawerTotal.value = 0
-    drawerHasMore.value = false
     drawerCooccurring.value = []
   }
 
-  async function fetchDrawerPage(mode: MapDrawerMode, offset: number, append: boolean, limit = MAP_DRAWER_PAGE_SIZE) {
+  async function fetchDrawerAll(mode: MapDrawerMode) {
     if (!runtime.isAvailable || !runtime.map) return
     const seq = ++internal.drawerReqSeq
-    if (append) drawerLoadingMore.value = true
-    else drawerLoading.value = true
+    drawerLoading.value = true
 
     try {
       if (mode.kind === 'tag') {
-        const res = await runtime.map.getLocalMapPage(mode.tagId, limit, offset)
+        const res = await runtime.map.getLocalMapPage(mode.tagId, MAP_DRAWER_FETCH_ALL_LIMIT, 0)
         if (internal.disposed || seq !== internal.drawerReqSeq) return
-        const mapped = res.resources.map(toResourceView)
-        drawerResources.value = append ? [...drawerResources.value, ...mapped] : mapped
+        drawerResources.value = res.resources.map(toResourceView)
         drawerTotal.value = res.total
-        drawerHasMore.value = res.has_more
         drawerCooccurring.value = res.cooccurring_tags
       } else if (mode.kind === 'bridge') {
-        const res = await runtime.map.getBridgeResources(mode.tagAId, mode.tagBId, limit, offset)
+        const res = await runtime.map.getBridgeResources(mode.tagAId, mode.tagBId, MAP_DRAWER_FETCH_ALL_LIMIT, 0)
         if (internal.disposed || seq !== internal.drawerReqSeq) return
-        const mapped = res.resources.map(toResourceView)
-        drawerResources.value = append ? [...drawerResources.value, ...mapped] : mapped
+        drawerResources.value = res.resources.map(toResourceView)
         drawerTotal.value = res.total
-        drawerHasMore.value = res.has_more
         drawerCooccurring.value = []
       } else {
-        const res = await runtime.map.listUnconnectedResources(limit, offset)
+        const res = await runtime.map.listUnconnectedResources(MAP_DRAWER_FETCH_ALL_LIMIT, 0)
         if (internal.disposed || seq !== internal.drawerReqSeq) return
-        const mapped = res.resources.map(toResourceView)
-        drawerResources.value = append ? [...drawerResources.value, ...mapped] : mapped
+        drawerResources.value = res.resources.map(toResourceView)
         drawerTotal.value = res.total
-        drawerHasMore.value = res.has_more
         drawerCooccurring.value = []
       }
     } catch (cause) {
@@ -358,7 +344,6 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
     } finally {
       if (!internal.disposed && seq === internal.drawerReqSeq) {
         drawerLoading.value = false
-        drawerLoadingMore.value = false
       }
     }
   }
@@ -370,8 +355,7 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
       clearDrawerToEmptyState()
       return
     }
-    const limit = Math.max(MAP_DRAWER_PAGE_SIZE, drawerResources.value.length)
-    await fetchDrawerPage(mode, 0, false, limit)
+    await fetchDrawerAll(mode)
   }
 
   async function refreshAllSilent() {
@@ -401,9 +385,8 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
     drawerResources.value = []
     drawerCooccurring.value = []
     drawerTotal.value = node.resource_count
-    drawerHasMore.value = false
     drawerOpen.value = true
-    void fetchDrawerPage(mode, 0, false)
+    void fetchDrawerAll(mode)
   }
 
   function openEdgeDrawer(sourceId: string, targetId: string) {
@@ -423,9 +406,8 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
     drawerResources.value = []
     drawerCooccurring.value = []
     drawerTotal.value = 0
-    drawerHasMore.value = false
     drawerOpen.value = true
-    void fetchDrawerPage(mode, 0, false)
+    void fetchDrawerAll(mode)
   }
 
   function openUnconnectedDrawer() {
@@ -434,14 +416,8 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
     drawerResources.value = []
     drawerCooccurring.value = []
     drawerTotal.value = unconnectedCount.value
-    drawerHasMore.value = false
     drawerOpen.value = true
-    void fetchDrawerPage(mode, 0, false)
-  }
-
-  function loadMoreDrawer() {
-    if (!drawerMode.value || drawerLoadingMore.value || !drawerHasMore.value) return
-    void fetchDrawerPage(drawerMode.value, drawerResources.value.length, true)
+    void fetchDrawerAll(mode)
   }
 
   function patchDrawerResource(updated: ResourceView) {
@@ -498,10 +474,8 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
     drawerOpen,
     drawerMode,
     drawerLoading,
-    drawerLoadingMore,
     drawerResources,
     drawerTotal,
-    drawerHasMore,
     drawerCooccurring,
     loadGlobalMap,
     refreshOpenDrawer,
@@ -510,7 +484,6 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
     openNodeDrawer,
     openEdgeDrawer,
     openUnconnectedDrawer,
-    loadMoreDrawer,
     patchDrawerResource,
     removeDrawerResource,
     start,

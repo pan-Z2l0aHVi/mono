@@ -61,7 +61,7 @@ describe('FileMovedConfirmDialog', () => {
       footerButton(mounted.host, '更新路径').click()
       footerButton(mounted.host, '取消').click()
 
-      expect(onConfirm).toHaveBeenCalledExactlyOnceWith(['src-1'])
+      await vi.waitFor(() => expect(onConfirm).toHaveBeenCalledExactlyOnceWith(['src-1']))
       expect(onCancel).toHaveBeenCalledOnce()
     } finally {
       mounted.close()
@@ -95,7 +95,7 @@ describe('FileMovedConfirmDialog', () => {
 
       const confirmBtn = footerButton(mounted.host, '更新路径 (1)')
       confirmBtn.click()
-      expect(onConfirm).toHaveBeenCalledExactlyOnceWith(['src-1'])
+      await vi.waitFor(() => expect(onConfirm).toHaveBeenCalledExactlyOnceWith(['src-1']))
     } finally {
       mounted.close()
     }

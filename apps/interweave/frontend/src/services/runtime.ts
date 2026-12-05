@@ -61,3 +61,30 @@ export function waitForRuntimeConfig(timeoutMs = RUNTIME_CONFIG_TIMEOUT_MS): Pro
     window.addEventListener(RUNTIME_CONFIG_EVENT, onReady)
   })
 }
+
+/** 统一判断当前运行平台是否为 macOS（优先读取 Wails 注入标识，纯浏览器预览兜底 navigator.userAgent）。 */
+export function isMacPlatform(): boolean {
+  const os = wailsPlatformOS()
+  if (os) return os === 'darwin'
+  if (typeof navigator === 'undefined') return false
+  return /Macintosh|Mac OS X/i.test(navigator.userAgent)
+}
+
+/** 统一判断当前运行平台是否为 Windows。 */
+export function isWindowsPlatform(): boolean {
+  return wailsPlatformOS() === 'windows'
+}
+
+/**
+ * 判断事件是否按下平台主修饰键（macOS 为 Command，Windows/Linux 为 Ctrl）。
+ * 默认要求不同时按住另一个主修饰键，避免多修饰键误判。
+ */
+export function isPrimaryModifier(event: MouseEvent | KeyboardEvent, options: { allowAlt?: boolean } = {}): boolean {
+  const altOk = options.allowAlt ? true : !event.altKey
+  return isMacPlatform() ? event.metaKey && !event.ctrlKey && altOk : event.ctrlKey && !event.metaKey && altOk
+}
+
+/** 返回当前平台对应的复制快捷键提示文案。 */
+export function copyShortcutHint(): string {
+  return isMacPlatform() ? '⌘C' : 'Ctrl+C'
+}

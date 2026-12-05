@@ -310,15 +310,14 @@ describe('MapPage 浏览器冒烟测试', () => {
     await nextTick()
     await waitFrames(3)
 
-    expect(runtime.map!.getLocalMapPage).toHaveBeenCalledWith('tag-go', 50, 0)
+    expect(runtime.map!.getLocalMapPage).toHaveBeenCalledWith('tag-go', 0, 0)
     const drawer = host.querySelector('[data-testid="map-resource-drawer"]')
     expect(drawer?.hasAttribute('open')).toBe(true)
 
-    // 抽屉按钮保持 web-ui-button 默认 size，不额外设置 size 属性
+    // 抽屉头部右上角提供「在资源库中查看」icon button（与资源库导航图标一致）
     const openLibraryBtn = drawer?.querySelector<HTMLElement>('[data-testid="map-drawer-open-library"]')
     expect(openLibraryBtn).not.toBeNull()
-    expect(openLibraryBtn!.getAttribute('size')).not.toBe('sm')
-    expect(openLibraryBtn!.getBoundingClientRect().height).toBeGreaterThanOrEqual(34)
+    expect(openLibraryBtn!.getAttribute('aria-label')).toBe('在资源库中查看')
 
     // 缩放、定位按钮组位于顶部 header 右侧
     const headerEl = host.querySelector('header[slot="header"]')
@@ -327,10 +326,10 @@ describe('MapPage 浏览器冒烟测试', () => {
     expect(headerEl?.querySelector('[data-testid="map-zoom-in-btn"]')).not.toBeNull()
     expect(headerEl?.querySelector('[data-testid="map-fit-view-btn"]')).not.toBeNull()
 
-    // 抽屉资源列表采用动态网格布局（每项最小宽度 320px）
+    // 抽屉资源列表采用单列虚拟滚动列表（不再显示底部加载更多按钮）
     const resourceGrid = drawer?.querySelector<HTMLElement>('[data-testid="map-drawer-resource-grid"]')
     expect(resourceGrid).not.toBeNull()
-    expect(getComputedStyle(resourceGrid!).display).toBe('grid')
+    expect(drawer?.querySelector('[data-testid="map-drawer-load-more"]')).toBeNull()
 
     const rowEl = drawer?.querySelector<HTMLElement>('[data-resource-row]')
     expect(rowEl).not.toBeNull()
@@ -483,7 +482,7 @@ describe('MapPage 浏览器冒烟测试', () => {
     await nextTick()
     await waitFrames(3)
 
-    expect(getLocalMapPageMock).toHaveBeenLastCalledWith('tag-go', 50, 0)
+    expect(getLocalMapPageMock).toHaveBeenLastCalledWith('tag-go', 0, 0)
     getLocalMapPageMock.mockClear()
 
     emitLibraryChanged({ origin: 'mcp', scope: 'resources', resource_ids: ['res-1'] })
@@ -492,7 +491,7 @@ describe('MapPage 浏览器冒烟测试', () => {
     await waitFrames(2)
 
     expect(getGlobalMapMock.mock.calls.length).toBe(initialGlobalCalls + 1)
-    expect(getLocalMapPageMock).toHaveBeenCalledWith('tag-go', 60, 0)
+    expect(getLocalMapPageMock).toHaveBeenCalledWith('tag-go', 0, 0)
 
     // 3) 刷新后 tag-go 节点消失且抽屉仍打开 -> 跳过 getLocalMapPage，抽屉切为空态，不销毁抽屉壳体（ADR-0010 §1）
     getLocalMapPageMock.mockClear()

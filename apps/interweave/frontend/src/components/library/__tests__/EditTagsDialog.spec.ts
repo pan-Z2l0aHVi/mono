@@ -110,7 +110,7 @@ describe('EditTagsDialog', () => {
       expect(save).not.toHaveBeenCalled()
 
       clickButtonByText(mounted.host, '更新标签')
-      expect(save).toHaveBeenCalledOnce()
+      await vi.waitFor(() => expect(save).toHaveBeenCalledOnce())
       expect(save).toHaveBeenCalledWith('queue-item', ['旅行'])
     } finally {
       mounted.close()
@@ -138,10 +138,10 @@ describe('EditTagsDialog', () => {
     try {
       await selectCandidate(mounted.host, '  新   标签  ')
       clickButtonByText(mounted.host, '更新标签')
-      expect(save).toHaveBeenLastCalledWith('queue-item', ['设计', '新 标签'])
+      await vi.waitFor(() => expect(save).toHaveBeenLastCalledWith('queue-item', ['设计', '新 标签']))
       await selectCandidate(mounted.host, '设计')
       clickButtonByText(mounted.host, '更新标签')
-      expect(save).toHaveBeenLastCalledWith('queue-item', ['设计', '新 标签'])
+      await vi.waitFor(() => expect(save).toHaveBeenLastCalledWith('queue-item', ['设计', '新 标签']))
     } finally {
       mounted.close()
     }

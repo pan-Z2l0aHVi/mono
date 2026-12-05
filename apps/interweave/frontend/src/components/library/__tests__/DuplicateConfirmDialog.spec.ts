@@ -100,7 +100,7 @@ describe('DuplicateConfirmDialog', () => {
       footerButton(mounted.host, '仍要导入').click()
 
       expect(onCancel).toHaveBeenCalledOnce()
-      expect(onAccept).toHaveBeenCalledOnce()
+      await vi.waitFor(() => expect(onAccept).toHaveBeenCalledOnce())
     } finally {
       mounted.close()
     }
@@ -273,7 +273,7 @@ describe('DuplicateConfirmDialog', () => {
       await nextTick()
 
       footerButton(host, '仍要导入 (1)').click()
-      expect(onAcceptBatch).toHaveBeenCalledExactlyOnceWith(['/tmp/a.png'])
+      await vi.waitFor(() => expect(onAcceptBatch).toHaveBeenCalledExactlyOnceWith(['/tmp/a.png']))
 
       footerButton(host, '全部跳过').click()
       expect(onCancel).toHaveBeenCalledOnce()

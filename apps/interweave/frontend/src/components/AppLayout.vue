@@ -6,6 +6,7 @@ import { computed, onScopeDispose, ref, watch } from 'vue'
 import { RouterView, useRouter } from 'vue-router'
 
 import AppNav from '@/components/AppNav.vue'
+import FileMovedConfirmDialog from '@/components/library/FileMovedConfirmDialog.vue'
 import RouteProgressBar from '@/components/RouteProgressBar.vue'
 import SettingsDialog from '@/components/SettingsDialog.vue'
 import WindowsTitleBar from '@/components/WindowsTitleBar.vue'
@@ -16,20 +17,77 @@ import {
   MENU_IMPORT_FROM_LINK_EVENT
 } from '@/composables/menuActions'
 import { hasEditableFocus, insertTextAtFocus, readSelectionText } from '@/composables/plainTextClipboard'
+import { createBatchDialogCollector } from '@/composables/useBatchDialogCollector'
 import { canGoBack, canGoForward } from '@/composables/useHistoryNav'
 import { useLayoutMobileProvider } from '@/composables/useLayoutMobile'
 import { queueWindowFileDrop, queueWindowURLDrop } from '@/composables/windowFileDrop'
 import { webUiLayoutAriaLabels } from '@/i18n'
 import { createLibraryRuntime } from '@/services/library'
+import type { FileMovedEventDTO } from '@/services/library/types'
 import { onMenuCommand } from '@/services/menu'
 import { createMenuStateReporter, createMenuStateRuntime } from '@/services/menu/state'
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, useLayoutStore } from '@/stores/layout'
+import { useLibraryStore } from '@/stores/library'
 import { useSettingsStore } from '@/stores/settings'
 
 const router = useRouter()
 const layout = useLayoutStore()
+const libraryStore = useLibraryStore()
 const settings = useSettingsStore()
 const libraryRuntime = createLibraryRuntime()
+
+const fileMovedCollector = createBatchDialogCollector<FileMovedEventDTO>({
+  delayMs: 400,
+  getKey: item => item.source_id
+})
+const fileMovedOpen = fileMovedCollector.open
+const fileMovedItems = fileMovedCollector.activeBatch
+const fileMovedBusy = ref(false)
+const stopFileMovedListener = libraryRuntime.events.onFileMoved?.(event => {
+  fileMovedCollector.push(event)
+})
+
+async function handleConfirmFileMoved(selectedSourceIds: string[]) {
+  if (fileMovedBusy.value) return
+  const batch = [...fileMovedItems.value]
+  if (!batch.length) {
+    fileMovedCollector.complete()
+    return
+  }
+  const selected = new Set(selectedSourceIds)
+  fileMovedBusy.value = true
+  try {
+    for (const item of batch) {
+      if (selected.has(item.source_id)) {
+        const updated = await libraryRuntime.sources.replaceSource(item.source_id, item.new_location)
+        libraryStore.upsertResource(updated)
+      } else {
+        await libraryRuntime.sources.markSourceUnavailable?.(item.source_id)
+      }
+    }
+    fileMovedCollector.complete()
+  } catch (cause) {
+    toast.error('更新原文件路径失败', { message: cause instanceof Error ? cause.message : String(cause) })
+  } finally {
+    fileMovedBusy.value = false
+  }
+}
+
+async function handleCancelFileMoved() {
+  if (fileMovedBusy.value) return
+  const batch = [...fileMovedItems.value]
+  fileMovedBusy.value = true
+  try {
+    for (const item of batch) {
+      await libraryRuntime.sources.markSourceUnavailable?.(item.source_id)
+    }
+    fileMovedCollector.complete()
+  } catch (cause) {
+    toast.error('更新资源状态失败', { message: cause instanceof Error ? cause.message : String(cause) })
+  } finally {
+    fileMovedBusy.value = false
+  }
+}
 const stopWindowFileDrop = libraryRuntime.events.onFilesDropped(paths => {
   if (!paths.length) return
   queueWindowFileDrop(paths)
@@ -41,11 +99,14 @@ const stopWindowURLDrop = libraryRuntime.events.onURLsDropped(urls => {
   if (router.currentRoute.value.path !== '/library') void router.push('/library')
 })
 onScopeDispose(() => {
+  stopFileMovedListener?.()
+  fileMovedCollector.clear()
   stopWindowFileDrop()
   stopWindowURLDrop()
 })
 
 const sidebarCollapsed = computed(() => layout.sidebarCollapsed)
+const isMapRoute = computed(() => router.currentRoute.value.path === '/map')
 const sidebarOpen = ref(false)
 const settingsOpen = ref(false)
 const desktopSidebarWidth = computed(() => layout.sidebarWidthCss)
@@ -271,7 +332,7 @@ watch(
   -->
   <web-ui-layout
     .ariaLabels="webUiLayoutAriaLabels()"
-    header-glow
+    :header-glow="!isMapRoute"
     sidebar-collapsible
     sidebarResizable
     :sidebarMinWidth="sidebarMinWidthCss"
@@ -332,4 +393,11 @@ watch(
     提升进 top layer 后不被侧边栏的 overflow 与任何祖先 transform 困住。
   -->
   <SettingsDialog :open="settingsOpen" @update:open="settingsOpen = $event" />
+  <FileMovedConfirmDialog
+    :open="fileMovedOpen"
+    :items="fileMovedItems"
+    :busy="fileMovedBusy"
+    @confirm="handleConfirmFileMoved"
+    @cancel="handleCancelFileMoved"
+  />
 </template>

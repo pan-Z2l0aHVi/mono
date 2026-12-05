@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import appScrollbarsOptions from '@greypan/app-scrollbars'
 import {
   imagePreview,
   type ImagePreviewHandle,
@@ -14,16 +15,22 @@ import {
   lucideFile,
   wordpressDashboard
 } from '@greypan/web-ui/icons'
+import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { Virtualizer } from 'virtua/vue'
 import { computed, onBeforeUnmount, watch } from 'vue'
 
 import { MONO_DIGITS_CLASS, MonoDigits } from '@/components/mono-digits'
 import { useLingering } from '@/composables/useLingering'
+import { useOverlayScrollbarsViewport } from '@/composables/useOverlayScrollbarsViewport'
 import { currentLocale, formatLocalizedNumber } from '@/i18n'
 
 import { doubleArrowRight } from './icons'
 import { formatBatchTimeEstimate, formatDate, formatListJoin, formatSize } from './presentation'
-import { resourceDialogColumnClass, resourceDialogQueueClass } from './resourceDialogStyles'
+import {
+  resourceDialogColumnClass,
+  resourceDialogQueueClass,
+  resourceDialogScrollbarFocusClass
+} from './resourceDialogStyles'
 import ResourceLinkDialog from './ResourceLinkDialog.vue'
 import type { LibraryRestoreQueueItem } from './restore'
 import RestoreRow from './RestoreRow.vue'
@@ -78,6 +85,12 @@ function candidateFilename(path: string) {
   return path.split(/[\\/]/).pop() || path
 }
 const renderedCandidateItem = useLingering(candidateItem)
+const pendingColumnScroll = useOverlayScrollbarsViewport()
+const readyColumnScroll = useOverlayScrollbarsViewport()
+
+function columnScrollState(column: 'pending' | 'ready') {
+  return column === 'pending' ? pendingColumnScroll : readyColumnScroll
+}
 
 /*
  * 已找到的图像资源行：缩略图点开 web-ui imagePreview 看高清图（与导入弹窗同一组件）。
@@ -191,14 +204,22 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
                 />
               </web-ui-empty>
             </div>
-            <div v-else data-virtual-scrollport :class="resourceDialogQueueClass">
+            <OverlayScrollbarsComponent
+              v-else
+              :options="appScrollbarsOptions"
+              :class="[resourceDialogQueueClass, resourceDialogScrollbarFocusClass]"
+              @os-initialized="columnScrollState(column).onInitialized"
+              @os-destroyed="columnScrollState(column).onDestroyed"
+            >
               <Virtualizer
+                :key="columnScrollState(column).viewport.value ? 'os-viewport' : 'fallback'"
                 :data="column === 'pending' ? pendingItems : readyItems"
                 as="ol"
                 item="li"
                 :item-size="64"
                 :buffer-size="256"
                 :ssr-count="16"
+                :scroll-ref="columnScrollState(column).viewport.value"
                 class="m-0 list-none p-0"
               >
                 <template #default="{ item, index }">
@@ -221,7 +242,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
                   />
                 </template>
               </Virtualizer>
-            </div>
+            </OverlayScrollbarsComponent>
           </section>
           <div
             v-if="column === 'pending'"

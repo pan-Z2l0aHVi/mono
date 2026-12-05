@@ -217,7 +217,7 @@ describe('PreviewDrawer', () => {
     const audio = await mountDrawer(resourceOf(fileSource({ location: '/tmp/a.mp3' }), ResourceKind.ResourceKindAudio))
     query(audio.host, 'audio').dispatchEvent(new Event('error'))
     await nextTick()
-    expect(audio.host.querySelector('web-ui-empty')?.getAttribute('title')).toBe('无法播放这个音乐')
+    expect(audio.host.querySelector('web-ui-empty')?.getAttribute('title')).toBe('无法播放这段音频')
 
     const text = await mountDrawer(
       resourceOf(fileSource({ location: '/tmp/a.txt' }), ResourceKind.ResourceKindDocument)

@@ -11,8 +11,9 @@
  * `scrollbar-color` / `scrollbar-width` 不触发这个切换：覆盖式平台上 scrollbar 保持零宽覆盖，
  * 经典平台上才按它们上色、收窄。
  *
- * 覆盖式平台（macOS、无头 Chromium）上这条规则几乎不可见——原生的覆盖 scrollbar 由系统绘制，
- * 并不看这两个属性；它真正的用处在经典 scrollbar 的平台（Windows / Linux）。
+ * 覆盖式平台（macOS / iOS / iPadOS）上保持默认 `scrollbar-width: auto`，保留原生粗细与交互质感；
+ * 经典 scrollbar 平台（Windows / Linux）由 `@/shared/scrollbar` 在根节点注入 `--wui-scrollbar-width: thin`
+ * 收窄轨道宽度（调用方亦可显式覆盖 `--wui-scrollbar-width`）。
  *
  * 主指针为 coarse 的手机 / 平板回退到系统原生 scrollbar：覆盖值恢复 `auto`，让 Android
  * 等平台使用系统宽度与配色。主指针仍为 fine 的触屏笔记本不命中这条查询。
@@ -23,7 +24,7 @@
  */
 .wui-scroll {
   scrollbar-color: var(--wui-scrollbar-handle, rgb(0 0 0 / 0.39)) transparent;
-  scrollbar-width: thin;
+  scrollbar-width: var(--wui-scrollbar-width, auto);
 }
 
 @media (pointer: coarse) {

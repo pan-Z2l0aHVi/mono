@@ -1,16 +1,7 @@
 <script setup lang="ts">
 import type { WebUiContextMenu, WebUiDialog, WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
 import { shake, toast } from '@greypan/web-ui'
-import {
-  icOutlineContentCopy,
-  lucideArrowRight,
-  lucideExternalLink,
-  lucideImage,
-  lucideInfo,
-  lucidePenLine,
-  lucideTags,
-  octiconTrash16
-} from '@greypan/web-ui/icons'
+import { lucideArrowRight } from '@greypan/web-ui/icons'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 
@@ -18,17 +9,10 @@ import ConvergeButton from '@/components/ConvergeButton.vue'
 import ConfirmDialog from '@/components/library/ConfirmDialog.vue'
 import DetailDrawer from '@/components/library/DetailDrawer.vue'
 import EditTagsDialog from '@/components/library/EditTagsDialog.vue'
-import { arrowUpRight } from '@/components/library/icons'
-import {
-  availableFileSource,
-  copyableSource,
-  copyLocationLabel,
-  fileManagerIcon,
-  fileManagerLabel,
-  primarySource
-} from '@/components/library/presentation'
+import { wallpaperCapableResource } from '@/components/library/presentation'
 import PreviewDrawer from '@/components/library/PreviewDrawer.vue'
 import { DRAWER_TITLE_EDITOR_KEY } from '@/components/library/rename'
+import ResourceContextMenuItems from '@/components/library/ResourceContextMenuItems.vue'
 import MapCanvas from '@/components/map/MapCanvas.vue'
 import MapHeader from '@/components/map/MapHeader.vue'
 import MapResourceDrawer from '@/components/map/MapResourceDrawer.vue'
@@ -38,7 +22,7 @@ import { useLayoutMobile } from '@/composables/useLayoutMobile'
 import { useResourceActions } from '@/composables/useResourceActions'
 import { createLibraryRuntime, type LibraryRuntime } from '@/services/library'
 import { userMessage as userErrorMessage } from '@/services/library/userMessage'
-import { wailsPlatformOS } from '@/services/runtime'
+import { copyShortcutHint as getCopyShortcutHint, isPrimaryModifier } from '@/services/runtime'
 import { toResourceView, useLibraryStore, type ResourceView, type TagColor } from '@/stores/library'
 
 const goToLibraryLabel = computed(() => '前往资源库导入')
@@ -93,11 +77,7 @@ const defaultOpenWithName = ref<string | null>(null)
 const defaultOpenWithIconUrl = ref<string | null>(null)
 let contextMenuOpenVersion = 0
 
-const copyShortcutHint = computed(() => {
-  const platform = wailsPlatformOS()
-  if (platform) return platform === 'darwin' ? '⌘C' : 'Ctrl+C'
-  return /mac/i.test(navigator.platform) ? '⌘C' : 'Ctrl+C'
-})
+const copyShortcutHint = computed(() => getCopyShortcutHint())
 
 // 离开守卫弹窗 + 可重入锁 + 先整页 shake 再弹出
 const leaveDialogOpen = ref(false)
@@ -130,15 +110,12 @@ const {
   drawerOpen,
   drawerMode,
   drawerLoading,
-  drawerLoadingMore,
   drawerResources,
   drawerTotal,
-  drawerHasMore,
   drawerCooccurring,
   openNodeDrawer,
   openEdgeDrawer,
-  openUnconnectedDrawer,
-  loadMoreDrawer: handleLoadMore
+  openUnconnectedDrawer
 } = session
 
 const hasAnyModalOpen = computed(() => hasExternalModalOpen.value || drawerOpen.value)
@@ -226,14 +203,6 @@ function closeContextMenu() {
 function runContextAction(action: () => void) {
   action()
   closeContextMenu()
-}
-
-function wallpaperCapableResource(resource: ResourceView | null): ResourceView | null {
-  if (!resource || resource.kind !== 'image') return null
-  const source = primarySource(resource)
-  if (!source) return null
-  if (source.type === 'url') return source.location ? resource : null
-  return source.available ? resource : null
 }
 
 function handleSetWallpaperFromContext(resource: ResourceView) {
@@ -368,6 +337,16 @@ function triggerLeaveDialogShake() {
   })
 }
 
+function handleSaveAndLeave() {
+  actionStack.saveLayoutChanges()
+  settleLeaveGuard(true)
+}
+
+function handleDiscardAndLeave() {
+  actionStack.discardLayoutChanges()
+  settleLeaveGuard(true)
+}
+
 function settleLeaveGuard(allow: boolean) {
   leaveDialogOpen.value = false
   const resolve = resolveLeaveGuard
@@ -413,9 +392,7 @@ onBeforeRouteLeave(async () => {
 
 // ==================== 键盘快捷键与 Esc 守卫 ====================
 function isPrimaryMod(event: KeyboardEvent): boolean {
-  const os = wailsPlatformOS()
-  const isMac = os === 'darwin' || (!os && /Macintosh|Mac OS X/.test(navigator.userAgent))
-  return isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey
+  return isPrimaryModifier(event, { allowAlt: true })
 }
 
 function handleWindowKeydown(event: KeyboardEvent) {
@@ -509,14 +486,15 @@ const noopEditorRef = () => {}
   </header>
 
   <!--
-    画布向上延伸至 sticky header 下方，让 web-ui-layout 的 header-glow 半透明渐变与模糊直接作用于画布内容，
-    与资源库页保持完全一致的顶部光晕效果。
+    画布向上延伸至 sticky header 下方；图谱页关闭 layout 自带的 header-glow，改由四周统一的
+    半透明 glow 景深边缘包裹整个画布内容区。
   -->
   <div
     class="relative w-full overflow-hidden"
     :style="{
       marginTop: `-${headerHeight}px`,
-      height: 'var(--wui-layout-viewport-height, 100dvh)'
+      height: 'var(--wui-layout-viewport-height, 100dvh)',
+      '--map-header-height': `${headerHeight}px`
     }"
   >
     <div
@@ -534,7 +512,7 @@ const noopEditorRef = () => {}
     >
       <web-ui-empty
         title="关系图谱还是空的"
-        description="先在资源库中导入资源并打上标签，关系图谱会自动为您编织主题网络。"
+        description="先在资源库中导入内容并打上标签，主题关联网络会在这里自动生成。"
         :size="72"
       >
         <ConvergeButton
@@ -570,16 +548,20 @@ const noopEditorRef = () => {}
       @move-node="(id, dx, dy) => actionStack.recordNodeMove(id, dx, dy)"
     />
 
+    <!-- 四周半透明 glow 景深边框（仅视觉景深，不拦截画布与浮层控件交互） -->
+    <div aria-hidden="true" class="map-edge-glow map-edge-glow-top" />
+    <div aria-hidden="true" class="map-edge-glow map-edge-glow-bottom" />
+    <div aria-hidden="true" class="map-edge-glow map-edge-glow-left" />
+    <div aria-hidden="true" class="map-edge-glow map-edge-glow-right" />
+
     <!-- 资源探索抽屉 -->
     <MapResourceDrawer
       v-model:open="drawerOpen"
       :mode="drawerMode"
       :mobile="mobile"
       :loading="drawerLoading"
-      :loading-more="drawerLoadingMore"
       :resources="drawerResources"
       :total="drawerTotal"
-      :has-more="drawerHasMore"
       :cooccurring-tags="drawerCooccurring"
       :active-resource-id="
         previewOpen
@@ -590,7 +572,6 @@ const noopEditorRef = () => {}
               ? (editTagsTarget?.id ?? null)
               : selectedResourceId
       "
-      @load-more="handleLoadMore"
       @select-resource="openPreview"
       @contextmenu-resource="handleRowContextMenu"
       @thumbnail-preview="openPreview"
@@ -661,95 +642,26 @@ const noopEditorRef = () => {}
       @closed="deleteTarget = null"
     />
 
-    <!-- 资源行右键菜单（与资源库页列表顺序/分割线/图标对齐） -->
+    <!-- 资源行右键菜单（复用 ResourceContextMenuItems，与资源库页保持一致） -->
     <web-ui-context-menu ref="contextMenuRef">
-      <div class="contents" slot="context-menu-hidden">
-        <web-ui-dropdown-item v-if="contextResource" @click="runContextAction(() => openDetail(contextResource!))">
-          <web-ui-icon slot="prefix" :icon="lucideInfo" :size="14" />
-          详情
-        </web-ui-dropdown-item>
-        <web-ui-dropdown-item v-if="contextResource?.available" submenu>
-          <web-ui-icon slot="prefix" :icon="arrowUpRight" :size="14" />
-          打开方式
-          <web-ui-dropdown-item @click="runContextAction(() => handleOpenDefault(contextResource!))">
-            <img
-              v-if="defaultOpenWithIconUrl"
-              slot="prefix"
-              :src="defaultOpenWithIconUrl"
-              alt=""
-              width="18"
-              height="18"
-              style="width: 18px; height: 18px"
-              class="shrink-0 rounded object-contain [-webkit-user-drag:none]"
-              draggable="false"
-            />
-            <web-ui-icon v-else slot="prefix" :icon="lucideExternalLink" :size="14" />
-            {{ defaultOpenWithName || '系统默认应用' }}
-          </web-ui-dropdown-item>
-          <web-ui-dropdown-item
-            v-if="availableFileSource(contextResource)"
-            @click="runContextAction(() => handleShowInFileManager(availableFileSource(contextResource)!))"
-          >
-            <img
-              v-if="fileManagerIconUrl"
-              slot="prefix"
-              :src="fileManagerIconUrl"
-              alt=""
-              width="18"
-              height="18"
-              style="width: 18px; height: 18px"
-              class="shrink-0 rounded object-contain [-webkit-user-drag:none]"
-              draggable="false"
-            />
-            <web-ui-icon v-else slot="prefix" :icon="fileManagerIcon()" :size="14" />
-            {{ fileManagerLabel() }}
-          </web-ui-dropdown-item>
-        </web-ui-dropdown-item>
-        <web-ui-dropdown-item
-          v-if="contextResource?.available"
-          @click="runContextAction(() => handleCopyResource(contextResource!))"
-        >
-          <web-ui-icon slot="prefix" :icon="icOutlineContentCopy" :size="14" />
-          拷贝
-          <span slot="suffix" class="text-xs text-(--wui-color-text-tertiary)">{{ copyShortcutHint }}</span>
-        </web-ui-dropdown-item>
-        <web-ui-dropdown-item
-          v-if="copyableSource(contextResource)"
-          @click="runContextAction(() => handleCopyLocation(copyableSource(contextResource)!))"
-        >
-          <web-ui-icon slot="prefix" :icon="icOutlineContentCopy" :size="14" />
-          {{ copyLocationLabel(copyableSource(contextResource)!) }}
-        </web-ui-dropdown-item>
-        <web-ui-dropdown-item
-          v-if="wallpaperCapableResource(contextResource)"
-          @click="handleSetWallpaperFromContext(contextResource!)"
-        >
-          <web-ui-icon slot="prefix" :icon="lucideImage" :size="14" />
-          设为桌面壁纸
-        </web-ui-dropdown-item>
-        <web-ui-dropdown-divider />
-        <web-ui-dropdown-item v-if="contextResource" @click="startRenameFromContext(contextResource)">
-          <web-ui-icon slot="prefix" :icon="lucidePenLine" :size="14" />
-          重命名
-        </web-ui-dropdown-item>
-        <web-ui-dropdown-item
-          v-if="contextResource?.available"
-          data-testid="map-context-tags"
-          @click="runContextAction(() => openEditTags(contextResource!))"
-        >
-          <web-ui-icon slot="prefix" :icon="lucideTags" :size="14" />
-          标签
-        </web-ui-dropdown-item>
-        <web-ui-dropdown-divider />
-        <web-ui-dropdown-item
-          v-if="contextResource"
-          style="--wui-icon-color: var(--wui-color-danger, #dc2626); color: var(--wui-color-danger, #dc2626)"
-          @click="runContextAction(() => openDeleteConfirm(contextResource!))"
-        >
-          <web-ui-icon slot="prefix" class="[--wui-icon-color:var(--wui-color-danger)]" :icon="octiconTrash16" />
-          删除
-        </web-ui-dropdown-item>
-      </div>
+      <ResourceContextMenuItems
+        :resource="contextResource"
+        :default-open-with-name="defaultOpenWithName"
+        :default-open-with-icon-url="defaultOpenWithIconUrl"
+        :file-manager-icon-url="fileManagerIconUrl"
+        :copy-shortcut-hint="copyShortcutHint"
+        :show-recover="false"
+        tags-test-id="map-context-tags"
+        @detail="res => runContextAction(() => openDetail(res))"
+        @open-default="res => runContextAction(() => handleOpenDefault(res))"
+        @show-in-file-manager="source => runContextAction(() => handleShowInFileManager(source))"
+        @copy="res => runContextAction(() => handleCopyResource(res))"
+        @copy-location="source => runContextAction(() => handleCopyLocation(source))"
+        @set-wallpaper="res => handleSetWallpaperFromContext(res)"
+        @start-rename="res => startRenameFromContext(res)"
+        @edit-tags="res => runContextAction(() => openEditTags(res))"
+        @delete="res => res && runContextAction(() => openDeleteConfirm(res))"
+      />
     </web-ui-context-menu>
 
     <!-- 离开图谱未保存布局确认弹窗（顶层模态 + 重复触发抖动反馈） -->
@@ -763,14 +675,17 @@ const noopEditorRef = () => {}
     >
       <div slot="header">离开关系图谱？</div>
       <p class="m-0 text-sm leading-6 text-(--wui-color-text-secondary)">
-        您刚手动调整了节点位置，离开页面后临时排布会恢复默认布局。
+        您刚手动调整了节点位置，是否在本会话内保留当前排布？（重启应用后将恢复默认布局）
       </p>
-      <div slot="footer" class="flex gap-3">
+      <div slot="footer" class="flex w-full flex-col gap-2">
+        <web-ui-button full variant="primary" data-testid="map-leave-save-btn" @click="handleSaveAndLeave">
+          保存并离开
+        </web-ui-button>
+        <web-ui-button full variant="secondary" data-testid="map-leave-confirm-btn" @click="handleDiscardAndLeave">
+          不保存并离开
+        </web-ui-button>
         <web-ui-button full variant="secondary" data-testid="map-leave-cancel-btn" @click="settleLeaveGuard(false)">
           留在此页
-        </web-ui-button>
-        <web-ui-button full variant="primary" data-testid="map-leave-confirm-btn" @click="settleLeaveGuard(true)">
-          离开
         </web-ui-button>
       </div>
     </web-ui-dialog>
@@ -803,5 +718,79 @@ const noopEditorRef = () => {}
 
 .map-leave-dialog-shake {
   animation: map-dialog-shake 0.34s ease-in-out;
+}
+
+/* 图谱内容区四周半透明 glow 景深边缘（模拟镜头景深过渡） */
+.map-edge-glow {
+  pointer-events: none;
+  isolation: isolate;
+  position: absolute;
+  z-index: 5;
+}
+
+.map-edge-glow::before,
+.map-edge-glow::after {
+  pointer-events: none;
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.map-edge-glow::before {
+  background: linear-gradient(
+    var(--map-glow-dir, to bottom),
+    color-mix(in srgb, var(--wui-color-page, #fff) 92%, transparent) 0%,
+    color-mix(in srgb, var(--wui-color-page, #fff) 54%, transparent) 44%,
+    transparent 100%
+  );
+}
+
+.map-edge-glow::after {
+  backdrop-filter: blur(28px);
+  mask-image: linear-gradient(
+    var(--map-glow-dir, to bottom),
+    black 0%,
+    rgb(0 0 0 / 0.86) 30%,
+    rgb(0 0 0 / 0.36) 66%,
+    transparent 100%
+  );
+  mask-repeat: no-repeat;
+  mask-size: 100% 100%;
+}
+
+.map-edge-glow-top {
+  --map-glow-dir: to bottom;
+
+  top: 0;
+  right: 0;
+  left: 0;
+  height: calc(var(--map-header-height, 60px) + 72px);
+}
+
+.map-edge-glow-bottom {
+  --map-glow-dir: to top;
+
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 96px;
+}
+
+.map-edge-glow-left {
+  --map-glow-dir: to right;
+
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 96px;
+}
+
+.map-edge-glow-right {
+  --map-glow-dir: to left;
+
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 96px;
 }
 </style>

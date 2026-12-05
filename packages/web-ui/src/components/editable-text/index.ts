@@ -3,9 +3,9 @@ import { customElement, property, query, state } from 'lit/decorators.js'
 import { classMap } from 'lit/directives/class-map.js'
 import { ifDefined } from 'lit/directives/if-defined.js'
 
-import scrollbarStyle from '@/assets/scrollbar.css?inline'
 import { FormAssociated, defineFormAssociation, FormAssociationController } from '@/shared/form-association'
 import { createFieldId } from '@/shared/form-association/field-id'
+import { scrollbarStyle } from '@/shared/scrollbar'
 
 import style from './style.css?inline'
 

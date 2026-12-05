@@ -3,7 +3,7 @@ import type { WebUiCheckbox, WebUiEditableText, WebUiEvent } from '@greypan/web-
 import { computed } from 'vue'
 
 import { MonoDigits } from '@/components/mono-digits'
-import { wailsPlatformOS } from '@/services/runtime'
+import { isPrimaryModifier } from '@/services/runtime'
 import type { ResourceView } from '@/stores/library'
 
 import {
@@ -86,14 +86,8 @@ const rowRadiusClass = computed(() => {
   return 'rounded-[14px]'
 })
 
-function isPrimarySelectionModifier(event: MouseEvent): boolean {
-  const os = wailsPlatformOS()
-  const isMac = os === 'darwin' || (!os && /Macintosh|Mac OS X/.test(window.navigator.userAgent))
-  return isMac ? event.metaKey && !event.ctrlKey && !event.altKey : event.ctrlKey && !event.metaKey && !event.altKey
-}
-
 function handleRowMousedown(event: MouseEvent) {
-  if (event.button === 0 && isPrimarySelectionModifier(event)) {
+  if (event.button === 0 && isPrimaryModifier(event)) {
     event.preventDefault()
   }
 }

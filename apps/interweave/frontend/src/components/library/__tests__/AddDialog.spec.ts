@@ -264,8 +264,7 @@ describe('AddDialog', () => {
       textarea.dispatchEvent(new Event('input', { bubbles: true }))
       await nextTick()
       buttonByText(mounted.host, '添加 2 条链接').click()
-      await nextTick()
-      expect(addUrl).toHaveBeenCalledOnce()
+      await vi.waitFor(() => expect(addUrl).toHaveBeenCalledOnce())
       expect(addUrl).toHaveBeenCalledWith(['https://example.com/a', 'https://example.com/b'])
 
       button(mounted.host, '导入链接').click()

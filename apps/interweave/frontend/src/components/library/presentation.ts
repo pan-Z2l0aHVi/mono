@@ -344,6 +344,30 @@ export function copyLocationLabel(source: ResourceSourceView) {
   return source.type === 'file' ? '拷贝文件路径' : '拷贝链接'
 }
 
+/**
+ * 判断页面当前是否存在非空文本选区，用于避免拖选文字松手时误触发整行点击或扫选。
+ */
+export function hasActiveTextSelection(): boolean {
+  const selection = window.getSelection?.()
+  return Boolean(selection && !selection.isCollapsed && selection.toString().trim().length > 0)
+}
+
+/**
+ * 判断资源是否支持「设为桌面壁纸」：图像资源且首选来源可用（网页图片带 location 即可交由后端尝试）。
+ */
+export function wallpaperCapableResource(resource: ResourceView | null | undefined): ResourceView | null {
+  if (!resource || resource.kind !== 'image') return null
+  const source = primarySource(resource)
+  if (!source) return null
+  if (source.type === 'url') return source.location ? resource : null
+  return source.available ? resource : null
+}
+
+/** 查找资源中第一个不可用的来源（供右键菜单「找回资源」入口使用）。 */
+export function unavailableResourceSource(resource: ResourceView | null | undefined): ResourceSourceView | null {
+  return resource?.sources.find(source => !source.available) ?? null
+}
+
 export { timestampMilliseconds }
 
 /** 接受 Unix 秒或毫秒，按本地日历输出 12 小时制相对时间（委托 @greypan/js-kit）。 */

@@ -162,8 +162,7 @@ describe('RestoreDialog', () => {
       input.dispatchEvent(new Event('input', { bubbles: true }))
       await nextTick()
       complete.click()
-      await nextTick()
-      expect(find('撤回 网页')).not.toBeNull()
+      await vi.waitFor(() => expect(find('撤回 网页')).not.toBeNull())
       const confirm = [...host.querySelectorAll<WebUiButton>('web-ui-button')].find(button =>
         button.textContent?.includes('确认找回')
       )!

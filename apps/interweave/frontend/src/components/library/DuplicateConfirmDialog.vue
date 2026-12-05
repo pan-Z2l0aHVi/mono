@@ -3,15 +3,19 @@ import appScrollbarsOptions from '@greypan/app-scrollbars'
 import { copyToClipboard } from '@greypan/browser-kit'
 import type { WebUiDialog, WebUiEvent } from '@greypan/web-ui'
 import { lucideTriangleAlert } from '@greypan/web-ui/icons'
+import { useForm } from '@tanstack/vue-form'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
-import { computed, onScopeDispose, ref, watch } from 'vue'
+import { computed, watch } from 'vue'
+import { z } from 'zod'
 
 import { MonoDigits } from '@/components/mono-digits'
+import { useCopiedState } from '@/composables/useCopiedState'
 import { useLingering } from '@/composables/useLingering'
 
 import CopyIconButton from '../CopyIconButton.vue'
 
 import type { LibraryDuplicatePrompt } from './addQueue'
+import { resourceDialogScrollbarFocusClass } from './resourceDialogStyles'
 
 const props = defineProps<{
   open: boolean
@@ -39,14 +43,35 @@ const duplicateHeaderTitle = computed(() =>
   renderedPrompt.value?.kind === 'url' ? '资源库中已有这个链接' : '资源库中已有这个文件'
 )
 
-const selectedLocations = ref<Set<string>>(new Set())
-const copiedResourceId = ref<string | null>(null)
-let copiedRevertTimer: ReturnType<typeof setTimeout> | undefined
+const { copiedKey: copiedResourceId, markCopied, reset: clearCopiedState } = useCopiedState(1200)
+
+const duplicateConfirmSchema = z.object({
+  selectedLocations: z.array(z.string())
+})
+
+const form = useForm({
+  defaultValues: {
+    selectedLocations: [] as string[]
+  },
+  validators: {
+    onSubmit: duplicateConfirmSchema
+  },
+  onSubmit: ({ value }) => {
+    if (isBatch.value) {
+      emit('acceptBatch', [...value.selectedLocations])
+      return
+    }
+    emit('accept')
+  }
+})
+
+const selectedLocationList = form.useSelector(state => state.values.selectedLocations)
+const selectedLocations = computed(() => new Set(selectedLocationList.value))
 
 watch(
   incomingPrompts,
   next => {
-    selectedLocations.value = new Set(next.map(item => item.location))
+    form.reset({ selectedLocations: next.map(item => item.location) })
   },
   { immediate: true }
 )
@@ -57,21 +82,12 @@ function toggleSelected(location: string, checked: boolean) {
   const next = new Set(selectedLocations.value)
   if (checked) next.add(location)
   else next.delete(location)
-  selectedLocations.value = next
-}
-
-function clearCopiedState() {
-  clearTimeout(copiedRevertTimer)
-  copiedResourceId.value = null
+  form.setFieldValue('selectedLocations', [...next])
 }
 
 function copyLocation(resourceId: string, location: string) {
   void copyToClipboard(location)
-  copiedResourceId.value = resourceId
-  clearTimeout(copiedRevertTimer)
-  copiedRevertTimer = setTimeout(() => {
-    copiedResourceId.value = null
-  }, 1200)
+  markCopied(resourceId)
 }
 
 watch(
@@ -81,19 +97,13 @@ watch(
   }
 )
 
-onScopeDispose(clearCopiedState)
-
 function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
   if (event.target !== event.currentTarget) return
   if (!event.detail.open) emit('cancel')
 }
 
 function handleConfirm() {
-  if (isBatch.value) {
-    emit('acceptBatch', [...selectedLocations.value])
-    return
-  }
-  emit('accept')
+  void form.handleSubmit()
 }
 </script>
 
@@ -118,7 +128,10 @@ function handleConfirm() {
 
       <OverlayScrollbarsComponent
         :options="appScrollbarsOptions"
-        class="mt-3 max-h-64 overflow-y-auto rounded-xl bg-[#1b1b20]/3 [&_[data-overlayscrollbars-viewport]:focus-visible]:outline-3 [&_[data-overlayscrollbars-viewport]:focus-visible]:outline-offset-2 [&_[data-overlayscrollbars-viewport]:focus-visible]:outline-(--wui-color-focus-ring,rgb(0_136_255/0.4)) dark:bg-white/5"
+        :class="[
+          'mt-3 max-h-64 overflow-y-auto rounded-xl bg-[#1b1b20]/3 [--app-scrollbar-padding-axis:8px] dark:bg-white/5',
+          resourceDialogScrollbarFocusClass
+        ]"
       >
         <ul class="m-0 list-none p-0">
           <li
@@ -174,7 +187,10 @@ function handleConfirm() {
       <OverlayScrollbarsComponent
         v-if="renderedPrompt"
         :options="appScrollbarsOptions"
-        class="mt-3 max-h-56 overflow-y-auto rounded-xl bg-[#1b1b20]/3 [&_[data-overlayscrollbars-viewport]:focus-visible]:outline-3 [&_[data-overlayscrollbars-viewport]:focus-visible]:outline-offset-2 [&_[data-overlayscrollbars-viewport]:focus-visible]:outline-(--wui-color-focus-ring,rgb(0_136_255/0.4)) dark:bg-white/5"
+        :class="[
+          'mt-3 max-h-56 overflow-y-auto rounded-xl bg-[#1b1b20]/3 [--app-scrollbar-padding-axis:8px] dark:bg-white/5',
+          resourceDialogScrollbarFocusClass
+        ]"
       >
         <!--
           scrollbar 接在宿主 div 上，列表留在它里面：OverlayScrollbars 会把宿主的子节点搬进自己

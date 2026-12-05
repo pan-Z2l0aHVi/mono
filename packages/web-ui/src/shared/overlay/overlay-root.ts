@@ -1,8 +1,8 @@
 import menuPortalStyle from '@/assets/menu-portal.css?inline'
 import overlayMotion from '@/assets/overlay-motion.css?inline'
-import scrollbarStyle from '@/assets/scrollbar.css?inline'
 import toastContainerStyle from '@/assets/toast-containers.css?inline'
 import glass from '@/classes/glass.css?inline'
+import { scrollbarStyle } from '@/shared/scrollbar'
 
 import { findNearestTheme, findRootTheme } from './theme-overlay-scope'
 

@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import type { WebUiAutocomplete, WebUiDialog, WebUiEvent } from '@greypan/web-ui'
 import { tablerTagPlus } from '@greypan/web-ui/icons'
+import { useForm } from '@tanstack/vue-form'
 import { computed, ref, watch } from 'vue'
+import { z } from 'zod'
 
 import type { LibraryQueueItem } from '@/services/library'
 import type { ResourceView, TagColor } from '@/stores/library'
@@ -25,10 +27,30 @@ const emit = defineEmits<{
   save: [resourceId: string, tagNames: string[]]
 }>()
 
-const draft = ref<string[]>([])
 const initialTags = ref<string[]>([])
-const inputValue = ref('')
 const autocompleteField = ref<WebUiAutocomplete | null>(null)
+
+const editTagsSchema = z.object({
+  tags: z.array(z.string()),
+  inputValue: z.string()
+})
+
+const form = useForm({
+  defaultValues: {
+    tags: [] as string[],
+    inputValue: ''
+  },
+  validators: {
+    onSubmit: editTagsSchema
+  },
+  onSubmit: ({ value }) => {
+    if (!props.target) return
+    emit('save', props.target.id, [...value.tags])
+  }
+})
+
+const draft = form.useSelector(state => state.values.tags)
+const inputValue = form.useSelector(state => state.values.inputValue)
 
 const options = computed(() => {
   const selected = new Set(draft.value.map(tag => tag.toLowerCase()))
@@ -43,9 +65,9 @@ watch(
   () => [props.open, props.target?.id] as const,
   ([open, targetId]) => {
     if (!open || !targetId || !props.target) return
-    draft.value = [...('tagNames' in props.target ? props.target.tagNames : props.target.tags)]
-    initialTags.value = [...draft.value]
-    inputValue.value = ''
+    const nextTags = [...('tagNames' in props.target ? props.target.tagNames : props.target.tags)]
+    initialTags.value = [...nextTags]
+    form.reset({ tags: nextTags, inputValue: '' })
   },
   { immediate: true }
 )
@@ -56,7 +78,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
 }
 
 function handleInput(event: WebUiEvent<WebUiAutocomplete, 'input'>) {
-  inputValue.value = event.target.value
+  form.setFieldValue('inputValue', event.target.value)
 }
 
 // panel 打开时 Enter 归 autocomplete：只把高亮候选回写 input。真正的提交发生在 panel 关闭后
@@ -70,20 +92,23 @@ function handleKeydown(event: KeyboardEvent) {
 function commit() {
   if (!props.target) return
   addTag()
-  emit('save', props.target.id, [...draft.value])
+  void form.handleSubmit()
 }
 
 function addTag(field?: WebUiAutocomplete | null) {
   const tag = (field?.value ?? inputValue.value).trim().replace(/\s+/g, ' ')
   if (tag && !draft.value.some(item => item.toLowerCase() === tag.toLowerCase())) {
-    draft.value.push(tag)
+    form.setFieldValue('tags', [...draft.value, tag])
   }
   if (field) field.value = ''
-  inputValue.value = ''
+  form.setFieldValue('inputValue', '')
 }
 
 function removeTag(tag: string) {
-  draft.value = draft.value.filter(item => item !== tag)
+  form.setFieldValue(
+    'tags',
+    draft.value.filter(item => item !== tag)
+  )
 }
 </script>
 

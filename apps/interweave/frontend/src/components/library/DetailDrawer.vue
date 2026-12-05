@@ -12,6 +12,7 @@ import {
 import { computed, onScopeDispose, ref, watch } from 'vue'
 
 import { MONO_DIGITS_CLASS, MonoDigits } from '@/components/mono-digits'
+import { useCopiedState } from '@/composables/useCopiedState'
 import { useEditorFocusRestore } from '@/composables/useEditorFocusRestore'
 import { useLingering } from '@/composables/useLingering'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
@@ -32,6 +33,7 @@ import {
 import { DRAWER_TITLE_EDITOR_KEY, type NameEditorRef } from './rename'
 import ResourceTag from './ResourceTag.vue'
 import ResourceThumbnail from './ResourceThumbnail.vue'
+import SystemAppIcon from './SystemAppIcon.vue'
 
 const props = defineProps<{
   open: boolean
@@ -149,20 +151,12 @@ function restoreResource() {
   if (unavailableSource.value) emit('recover', unavailableSource.value)
 }
 
-const copiedLocation = ref<string | null>(null)
-let copiedRevertTimer: ReturnType<typeof setTimeout> | undefined
+const { copiedKey: copiedLocation, markCopied } = useCopiedState(1200)
 
 function copyLocation(location: string) {
   void copyToClipboard(location)
-  copiedLocation.value = location
-  // 同一个来源连点时不能让旧的 timer 提前把勾收回，连点不同来源时以最后一次为准。
-  clearTimeout(copiedRevertTimer)
-  copiedRevertTimer = setTimeout(() => {
-    copiedLocation.value = null
-  }, 1200)
+  markCopied(location)
 }
-
-onScopeDispose(() => clearTimeout(copiedRevertTimer))
 </script>
 
 <template>
@@ -253,34 +247,14 @@ onScopeDispose(() => clearTimeout(copiedRevertTimer))
                 <span>打开</span>
               </button>
               <web-ui-dropdown-item @click="handleOpenDefault">
-                <img
-                  v-if="defaultOpenWithIconUrl"
-                  slot="prefix"
-                  :src="defaultOpenWithIconUrl"
-                  alt=""
-                  width="18"
-                  height="18"
-                  style="width: 18px; height: 18px"
-                  class="shrink-0 rounded object-contain [-webkit-user-drag:none]"
-                  draggable="false"
-                />
-                <web-ui-icon v-else slot="prefix" :icon="lucideExternalLink" :size="14" />{{
+                <SystemAppIcon :icon-url="defaultOpenWithIconUrl" :fallback-icon="lucideExternalLink" />{{
                   defaultOpenWithName || defaultOpenWithAppLabel
                 }}
               </web-ui-dropdown-item>
               <web-ui-dropdown-item v-if="availableFileSource(renderedResource)" @click="handleShowInFileManager">
-                <img
-                  v-if="fileManagerIconUrl"
-                  slot="prefix"
-                  :src="fileManagerIconUrl"
-                  alt=""
-                  width="18"
-                  height="18"
-                  style="width: 18px; height: 18px"
-                  class="shrink-0 rounded object-contain [-webkit-user-drag:none]"
-                  draggable="false"
-                />
-                <web-ui-icon v-else slot="prefix" :icon="fileManagerIcon()" :size="14" />{{ fileManagerLabel() }}
+                <SystemAppIcon :icon-url="fileManagerIconUrl" :fallback-icon="fileManagerIcon()" />{{
+                  fileManagerLabel()
+                }}
               </web-ui-dropdown-item>
             </web-ui-dropdown>
             <button

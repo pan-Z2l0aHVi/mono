@@ -1367,7 +1367,14 @@ describe('ResourceList：context menu 项的搬运包装', () => {
       // 直接子节点才是 slottable，挂在更深的位置这个属性就不起作用了
       expect(wrapper?.parentElement?.tagName).toBe('WEB-UI-CONTEXT-MENU')
       expect(wrapper?.getAttribute('slot')).toBe('context-menu-hidden')
-      // 项全在 wrapper 内，组件搬整块时不会漏下任何一个
+      // 无右键目标时不渲染菜单项（含删除项）
+      expect(wrapper?.querySelectorAll('web-ui-dropdown-item').length ?? 0).toBe(0)
+
+      // 触发右键选中首行后再验证项全在 wrapper 内，组件搬整块时不会漏下任何一个
+      mounted.rows[0].dispatchEvent(
+        new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 4, clientY: 4 })
+      )
+      await nextTick()
       const inside = wrapper?.querySelectorAll('web-ui-dropdown-item').length ?? 0
       const total = mounted.host.querySelectorAll('web-ui-context-menu > web-ui-dropdown-item').length
       expect(inside).toBeGreaterThan(0)
