@@ -107,6 +107,9 @@ func sourceToDTOWithURLs(src core.Source, urls media.URLBuilder) SourceDTO {
 		IsPreferred: src.IsPreferred,
 		OrderIndex:  src.OrderIndex,
 		Metadata:    parseSourceMetadata(src.MetadataJSON),
+		Width:       src.Width,
+		Height:      src.Height,
+		DurationMs:  src.DurationMs,
 		CreatedAt:   src.CreatedAt,
 		UpdatedAt:   src.UpdatedAt,
 	}
@@ -115,7 +118,7 @@ func sourceToDTOWithURLs(src core.Source, urls media.URLBuilder) SourceDTO {
 		dto.ThumbnailURL = urls.SourceThumbnailURL(src.ID)
 	} else if src.Type == storage.SourceTypeURL {
 		kind := core.ResourceKindForSource(src)
-		if kind == storage.ResourceKindImage || kind == storage.ResourceKindVideo {
+		if kind == storage.ResourceKindImage || kind == storage.ResourceKindVideo || kind == storage.ResourceKindAudio {
 			dto.ThumbnailURL = urls.SourceThumbnailURL(src.ID)
 		}
 	}

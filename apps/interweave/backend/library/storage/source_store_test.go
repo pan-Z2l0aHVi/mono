@@ -2,6 +2,7 @@ package storage
 
 import (
 	"context"
+	"database/sql"
 	"path/filepath"
 	"testing"
 	"time"
@@ -114,5 +115,42 @@ func TestListFileSourcesByLocationsDelegatesToTypedLookup(t *testing.T) {
 	}
 	if len(sources) != 1 || sources[0].ID != "file-a" {
 		t.Fatalf("expected only file-a, got %+v", sources)
+	}
+}
+
+func TestSourceStoreUpsertMediaMetaMergesFields(t *testing.T) {
+	ctx := context.Background()
+	db, err := Open(":memory:")
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	defer db.Close()
+
+	err = db.WithTx(ctx, func(tx *sql.Tx) error {
+		if err := (ResourceStore{}).Insert(ctx, tx, ResourceModel{ID: "r1", Title: "Clip", CreatedAt: 1, UpdatedAt: 1}); err != nil {
+			return err
+		}
+		return (SourceStore{}).Insert(ctx, tx, SourceModel{
+			ID: "s1", ResourceID: "r1", Type: SourceTypeFile, Location: "/tmp/clip.mp4",
+			Available: true, IsPreferred: true, OrderIndex: 0, CreatedAt: 1, UpdatedAt: 1,
+		})
+	})
+	if err != nil {
+		t.Fatalf("seed source: %v", err)
+	}
+
+	if err := (SourceStore{}).UpsertMediaMeta(ctx, db.SqlDB(), "s1", 1920, 1080, 0, 10); err != nil {
+		t.Fatalf("upsert dimensions: %v", err)
+	}
+	if err := (SourceStore{}).UpsertMediaMeta(ctx, db.SqlDB(), "s1", 0, 0, 12345, 20); err != nil {
+		t.Fatalf("upsert duration: %v", err)
+	}
+
+	got, err := (SourceStore{}).Get(ctx, db.SqlDB(), "s1")
+	if err != nil {
+		t.Fatalf("get source: %v", err)
+	}
+	if got.Width != 1920 || got.Height != 1080 || got.DurationMs != 12345 {
+		t.Fatalf("expected 1920x1080 @ 12345ms, got %dx%d @ %dms", got.Width, got.Height, got.DurationMs)
 	}
 }

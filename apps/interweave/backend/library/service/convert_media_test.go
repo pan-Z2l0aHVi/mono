@@ -35,6 +35,8 @@ func TestSourceDTOExposesThumbnailURLForMediaURLSources(t *testing.T) {
 		{ID: "url-img", Type: storage.SourceTypeURL, Location: "https://example.com/photo.webp"},
 		{ID: "url-vid", Type: storage.SourceTypeURL, Location: "https://example.com/clip.mp4"},
 		{ID: "url-vid-ct", Type: storage.SourceTypeURL, Location: "https://example.com/stream", MetadataJSON: `{"content_type":"video/mp4"}`},
+		{ID: "url-aud", Type: storage.SourceTypeURL, Location: "https://example.com/song.mp3"},
+		{ID: "url-aud-ct", Type: storage.SourceTypeURL, Location: "https://example.com/audio-stream", MetadataJSON: `{"content_type":"audio/ogg"}`},
 	}
 	for _, src := range cases {
 		dto := sourceToDTO(src)

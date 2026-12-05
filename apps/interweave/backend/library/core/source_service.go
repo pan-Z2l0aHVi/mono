@@ -390,3 +390,16 @@ func (s *Library) requireResource(ctx context.Context, resourceID string) error 
 	}
 	return nil
 }
+
+// ReportSourceMediaMeta 懒回写前端或媒体管线探测到的宽高与时长元数据。
+func (s *Library) ReportSourceMediaMeta(ctx context.Context, sourceID string, width int, height int, durationMs int64) error {
+	if sourceID == "" || (width <= 0 && height <= 0 && durationMs <= 0) {
+		return nil
+	}
+	return s.db.WithTx(ctx, func(tx *sql.Tx) error {
+		if _, err := s.sources.Get(ctx, tx, sourceID); err != nil {
+			return err
+		}
+		return s.sources.UpsertMediaMeta(ctx, tx, sourceID, width, height, durationMs, time.Now().UnixMilli())
+	})
+}

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -29,6 +30,10 @@ const unavailableQueueDepth = 256
 
 type sourceStore interface {
 	Get(ctx context.Context, q storage.Queryer, id string) (storage.SourceModel, error)
+}
+
+type mediaMetaWriter interface {
+	UpsertMediaMeta(ctx context.Context, q storage.Queryer, sourceID string, width int, height int, durationMs int64, now int64) error
 }
 
 // AvailabilityReporter 接收「文件确实不可达」的回写请求。nil 表示不启用兜底。
@@ -271,6 +276,11 @@ func (h *Handler) serveThumbnailRoute(w http.ResponseWriter, r *http.Request) {
 		h.writeThumbnailError(w, r, err)
 		return
 	}
+	if (source.Width <= 0 || source.Height <= 0) && core.ResourceKindForFile(source.Location) == storage.ResourceKindImage {
+		if mw, mh, ok := ExtractImageDimensions(source.Location); ok {
+			h.persistMediaMeta(r.Context(), sourceID, mw, mh, 0)
+		}
+	}
 	h.serveThumbnailAsset(w, r, asset)
 }
 
@@ -288,6 +298,7 @@ func (h *Handler) serveURLThumbnailRoute(w http.ResponseWriter, r *http.Request,
 			http.Error(w, http.StatusText(http.StatusUnsupportedMediaType), http.StatusUnsupportedMediaType)
 			return
 		}
+		h.persistMediaMetaFromRequest(r, source.ID)
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
@@ -347,6 +358,7 @@ func (h *Handler) saveFileThumbnail(w http.ResponseWriter, r *http.Request, sour
 		http.Error(w, http.StatusText(http.StatusUnsupportedMediaType), http.StatusUnsupportedMediaType)
 		return
 	}
+	h.persistMediaMetaFromRequest(r, sourceID)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -419,4 +431,23 @@ func (h *Handler) enqueueUnavailable(sourceID string) {
 	default:
 		log.Printf("interweave: unavailable report queue full, dropping source %s", sourceID)
 	}
+}
+
+func (h *Handler) persistMediaMeta(ctx context.Context, sourceID string, width int, height int, durationMs int64) {
+	if h.query == nil || (width <= 0 && height <= 0 && durationMs <= 0) {
+		return
+	}
+	writer, ok := h.sources.(mediaMetaWriter)
+	if !ok {
+		return
+	}
+	_ = writer.UpsertMediaMeta(ctx, h.query, sourceID, width, height, durationMs, time.Now().UnixMilli())
+}
+
+func (h *Handler) persistMediaMetaFromRequest(r *http.Request, sourceID string) {
+	q := r.URL.Query()
+	w, _ := strconv.Atoi(q.Get("width"))
+	mh, _ := strconv.Atoi(q.Get("height"))
+	dur, _ := strconv.ParseInt(q.Get("duration_ms"), 10, 64)
+	h.persistMediaMeta(r.Context(), sourceID, w, mh, dur)
 }

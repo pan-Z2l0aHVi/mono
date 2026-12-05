@@ -9,6 +9,13 @@ import (
 // 收敛 sources 表的读写、bool↔int 转换与行扫描，向服务层隐藏 SQL 细节。
 type SourceStore struct{}
 
+const sourceSelectFrom = `
+	SELECT s.id, s.resource_id, s.type, s.location, s.available, s.is_preferred, s.order_index, s.metadata_json,
+	       COALESCE(m.width, 0), COALESCE(m.height, 0), COALESCE(m.duration_ms, 0), s.created_at, s.updated_at
+	FROM sources s
+	LEFT JOIN source_media_meta m ON m.source_id = s.id
+`
+
 // 为 Resource 持久化一个外部入口。
 func (SourceStore) Insert(ctx context.Context, q Queryer, src SourceModel) error {
 	_, err := q.ExecContext(ctx, `
@@ -20,10 +27,7 @@ func (SourceStore) Insert(ctx context.Context, q Queryer, src SourceModel) error
 
 // 以稳定身份读取单个 Source。
 func (SourceStore) Get(ctx context.Context, q Queryer, id string) (SourceModel, error) {
-	row := q.QueryRowContext(ctx, `
-		SELECT id, resource_id, type, location, available, is_preferred, order_index, metadata_json, created_at, updated_at
-		FROM sources WHERE id = ?
-	`, id)
+	row := q.QueryRowContext(ctx, sourceSelectFrom+`WHERE s.id = ?`, id)
 	src, err := scanSource(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return SourceModel{}, ErrSourceNotFound
@@ -43,11 +47,7 @@ func (SourceStore) ListByResources(ctx context.Context, q Queryer, resourceIDs [
 	for i, id := range resourceIDs {
 		args[i] = id
 	}
-	rows, err := q.QueryContext(ctx, `
-		SELECT id, resource_id, type, location, available, is_preferred, order_index, metadata_json, created_at, updated_at
-		FROM sources WHERE resource_id IN (`+placeholders(len(resourceIDs))+`)
-		ORDER BY resource_id ASC, order_index ASC
-	`, args...)
+	rows, err := q.QueryContext(ctx, sourceSelectFrom+`WHERE s.resource_id IN (`+placeholders(len(resourceIDs))+`) ORDER BY s.resource_id ASC, s.order_index ASC`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -79,10 +79,7 @@ func (SourceStore) ListFileSourceLocations(ctx context.Context, q Queryer) ([]st
 
 // 返回库内全部文件 Source 的完整模型；指纹回填等仅面向本地文件的后台任务以此为名单。
 func (SourceStore) ListFileSources(ctx context.Context, q Queryer) ([]SourceModel, error) {
-	rows, err := q.QueryContext(ctx, `
-		SELECT id, resource_id, type, location, available, is_preferred, order_index, metadata_json, created_at, updated_at
-		FROM sources WHERE type = 'file'
-	`)
+	rows, err := q.QueryContext(ctx, sourceSelectFrom+`WHERE s.type = 'file'`)
 	if err != nil {
 		return nil, err
 	}
@@ -93,10 +90,7 @@ func (SourceStore) ListFileSources(ctx context.Context, q Queryer) ([]SourceMode
 // 返回库内全部 Source（含 file 与 url）；派生缩略图缓存的归属清理以此为全量名单，
 // 避免远程 URL 缩略图在启动清理时被误删。
 func (SourceStore) ListAllSources(ctx context.Context, q Queryer) ([]SourceModel, error) {
-	rows, err := q.QueryContext(ctx, `
-		SELECT id, resource_id, type, location, available, is_preferred, order_index, metadata_json, created_at, updated_at
-		FROM sources
-	`)
+	rows, err := q.QueryContext(ctx, sourceSelectFrom)
 	if err != nil {
 		return nil, err
 	}
@@ -118,10 +112,7 @@ func (SourceStore) ListSourcesByLocations(ctx context.Context, q Queryer, srcTyp
 		for _, location := range chunk {
 			args = append(args, location)
 		}
-		rows, err := q.QueryContext(ctx, `
-			SELECT id, resource_id, type, location, available, is_preferred, order_index, metadata_json, created_at, updated_at
-			FROM sources WHERE type = ? AND location IN (`+placeholders(len(chunk))+`)
-		`, args...)
+		rows, err := q.QueryContext(ctx, sourceSelectFrom+`WHERE s.type = ? AND s.location IN (`+placeholders(len(chunk))+`)`, args...)
 		if err != nil {
 			return nil, err
 		}
@@ -216,10 +207,27 @@ func (SourceStore) Delete(ctx context.Context, q Queryer, id string) error {
 	return err
 }
 
+// UpsertMediaMeta 懒写入或合并更新 Source 的媒体宽高与时长元数据。
+func (SourceStore) UpsertMediaMeta(ctx context.Context, q Queryer, sourceID string, width int, height int, durationMs int64, now int64) error {
+	if width <= 0 && height <= 0 && durationMs <= 0 {
+		return nil
+	}
+	_, err := q.ExecContext(ctx, `
+		INSERT INTO source_media_meta (source_id, width, height, duration_ms, updated_at)
+		VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT(source_id) DO UPDATE SET
+			width = CASE WHEN excluded.width > 0 THEN excluded.width ELSE source_media_meta.width END,
+			height = CASE WHEN excluded.height > 0 THEN excluded.height ELSE source_media_meta.height END,
+			duration_ms = CASE WHEN excluded.duration_ms > 0 THEN excluded.duration_ms ELSE source_media_meta.duration_ms END,
+			updated_at = excluded.updated_at
+	`, sourceID, max(0, width), max(0, height), max(int64(0), durationMs), now)
+	return err
+}
+
 func scanSource(sc rowScanner) (SourceModel, error) {
 	var src SourceModel
 	var availInt, prefInt int
-	err := sc.Scan(&src.ID, &src.ResourceID, &src.Type, &src.Location, &availInt, &prefInt, &src.OrderIndex, &src.MetadataJSON, &src.CreatedAt, &src.UpdatedAt)
+	err := sc.Scan(&src.ID, &src.ResourceID, &src.Type, &src.Location, &availInt, &prefInt, &src.OrderIndex, &src.MetadataJSON, &src.Width, &src.Height, &src.DurationMs, &src.CreatedAt, &src.UpdatedAt)
 	if err != nil {
 		return SourceModel{}, err
 	}

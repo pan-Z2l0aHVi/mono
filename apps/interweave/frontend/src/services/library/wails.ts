@@ -121,6 +121,9 @@ class WailsLibraryRuntime implements LibraryRuntime {
     markSourceUnavailable: async (sourceId: string) => {
       await SourceService.MarkSourceUnavailable(sourceId)
     },
+    reportSourceMediaMeta: async (sourceId: string, width: number, height: number, durationMs: number) => {
+      await SourceService.ReportSourceMediaMeta(sourceId, width, height, durationMs)
+    },
     startRecoveryScan: (sourceIds: string[], directory: string) =>
       SourceService.StartRecoveryScan(sourceIds, directory),
     pollRecoveryScan: async (scanId: string) => {

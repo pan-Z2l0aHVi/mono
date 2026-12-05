@@ -214,3 +214,27 @@ func TestResourceKindForURLDirectImage(t *testing.T) {
 		}
 	})
 }
+
+func TestResourceKindForURLSupportsAudio(t *testing.T) {
+	cases := []struct {
+		name string
+		src  Source
+		want storage.ResourceKind
+	}{
+		{
+			name: "audio extension",
+			src:  Source{Type: storage.SourceTypeURL, Location: "https://example.com/tracks/theme.mp3"},
+			want: storage.ResourceKindAudio,
+		},
+		{
+			name: "audio content-type fallback",
+			src:  Source{Type: storage.SourceTypeURL, Location: "https://example.com/stream", MetadataJSON: `{"content_type":"audio/mpeg"}`},
+			want: storage.ResourceKindAudio,
+		},
+	}
+	for _, tc := range cases {
+		if got := resourceKindForURL(&tc.src); got != tc.want {
+			t.Fatalf("%s: expected %q, got %q", tc.name, tc.want, got)
+		}
+	}
+}
