@@ -5,7 +5,6 @@ import { html, LitElement, nothing, type PropertyValues, unsafeCSS } from 'lit'
 import { customElement, property, state } from 'lit/decorators.js'
 
 import modalSurface from '@/assets/modal-surface.css?inline'
-import scrollbarStyle from '@/assets/scrollbar.css?inline'
 import toastContainers from '@/assets/toast-containers.css?inline'
 import glass from '@/classes/glass.css?inline'
 import { oouiClose } from '@/icons'
@@ -15,6 +14,7 @@ import { resolveBuiltinLabel } from '@/shared/locale/builtin-labels'
 import { normalizeLiteral } from '@/shared/normalize'
 import { dispatchClosedEvent, dispatchOpenChangeEvent } from '@/shared/open-state'
 import { defineModalDialog } from '@/shared/overlay/modal-dialog'
+import { scrollbarStyle } from '@/shared/scrollbar'
 
 import style from './style.css?inline'
 

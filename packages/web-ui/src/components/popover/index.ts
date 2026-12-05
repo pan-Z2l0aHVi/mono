@@ -3,7 +3,6 @@ import { html, LitElement, unsafeCSS } from 'lit'
 import { customElement, property } from 'lit/decorators.js'
 
 import overlayMotion from '@/assets/overlay-motion.css?inline'
-import scrollbarStyle from '@/assets/scrollbar.css?inline'
 import glass from '@/classes/glass.css?inline'
 import { normalizeLiteral, normalizeNumber } from '@/shared/normalize'
 import { hasOverlayContent } from '@/shared/overlay/content-presence'
@@ -17,6 +16,7 @@ import {
 } from '@/shared/overlay/portal'
 import { defineOverlayDelayProps } from '@/shared/overlay/trigger-delay-props'
 import { normalizeTriggerSet } from '@/shared/overlay/trigger-props'
+import { scrollbarStyle } from '@/shared/scrollbar'
 
 import style from './style.css?inline'
 

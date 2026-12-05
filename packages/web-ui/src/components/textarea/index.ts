@@ -7,7 +7,6 @@ import { classMap } from 'lit/directives/class-map.js'
 import { ifDefined } from 'lit/directives/if-defined.js'
 import { styleMap } from 'lit/directives/style-map.js'
 
-import scrollbarStyle from '@/assets/scrollbar.css?inline'
 import glass from '@/classes/glass.css?inline'
 import { jamCloseCircleF } from '@/icons'
 import { type FieldVariant, normalizeFieldVariant, syncFieldVariantAttribute } from '@/shared/field-variant'
@@ -19,6 +18,7 @@ import {
 } from '@/shared/form-association'
 import { createFieldId } from '@/shared/form-association/field-id'
 import { resolveBuiltinLabel } from '@/shared/locale/builtin-labels'
+import { scrollbarStyle } from '@/shared/scrollbar'
 
 import style from './style.css?inline'
 

@@ -5,6 +5,7 @@ import {
   getOverlayContainer,
   resolveOverlayRoot
 } from '@/shared/overlay/overlay-root'
+import { syncRootScrollbarWidth } from '@/shared/scrollbar'
 
 import type { WebUiToast } from './toast'
 import type { ToastInstanceOptions, ToastOptions, ToastPosition } from './types'
@@ -125,8 +126,9 @@ function ensureContainer(position: ToastPosition, root: HTMLElement): HTMLElemen
    */
   const finePointer = window.matchMedia?.('(pointer: fine)')?.matches ?? true
   if (finePointer) {
+    syncRootScrollbarWidth()
     container.style.scrollbarColor = 'var(--wui-scrollbar-handle, rgb(0 0 0 / 0.39)) transparent'
-    container.style.scrollbarWidth = 'thin'
+    container.style.scrollbarWidth = 'var(--wui-scrollbar-width, auto)'
   }
   container.setAttribute('role', 'log')
   container.setAttribute('aria-live', 'polite')

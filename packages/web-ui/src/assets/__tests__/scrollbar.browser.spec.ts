@@ -11,7 +11,10 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 import scrollbarCss from '@/assets/scrollbar.css?raw'
 import type { WebUiDialog } from '@/components/dialog'
 import type { WebUiTheme } from '@/components/theme'
+import { isApplePlatform, syncRootScrollbarWidth } from '@/shared/scrollbar'
 import { pollUntil, query } from '@/shared/test-utils'
+
+const expectedPlatformScrollbarWidth = isApplePlatform() ? 'auto' : 'thin'
 
 /**
  * 组件内部的滚动容器（dialog 的 `.desc`、`.wui-dialog-content`，drawer 的
@@ -148,6 +151,8 @@ afterEach(() => {
   // root 同步在全部主题断开时**保留最后值**（避免重挂间隙闪回 UA 白底），所以上一个用例的
   // thumb 色会留在 documentElement 上。这里显式清掉，让每个用例都从「还没有主题」开始。
   document.documentElement.style.removeProperty('--wui-scrollbar-handle')
+  document.documentElement.style.removeProperty('--wui-scrollbar-width')
+  syncRootScrollbarWidth()
 })
 
 describe('组件内部 scrollbar（浏览器）', () => {
@@ -160,8 +165,8 @@ describe('组件内部 scrollbar（浏览器）', () => {
     expect(thumbColor(el)).toBe(expectedHandle(el))
     // 覆盖式 scrollbar 不占宽度。`::-webkit-scrollbar` 的经典 scrollbar 会把这里顶成 > 0。
     expect(el.offsetWidth - el.clientWidth).toBe(0)
-    // 主场景（dialog .desc）同样收窄为 thin：portal 面板的那两条（见下）不覆盖这条路径。
-    expect(getComputedStyle(el).scrollbarWidth).toBe('thin')
+    // 主场景（dialog .desc）按当前平台分档：Apple 平台保持 auto 原生粗细，Windows/Linux 收窄为 thin。
+    expect(getComputedStyle(el).scrollbarWidth).toBe(expectedPlatformScrollbarWidth)
   })
 
   it('深色主题下换成白色 thumb', async () => {
@@ -196,7 +201,7 @@ describe('组件内部 scrollbar（浏览器）', () => {
 
     expect(scroll.scrollHeight).toBeGreaterThan(scroll.clientHeight)
     expect(thumbColor(scroll)).toBe(expectedHandle(scroll))
-    expect(getComputedStyle(scroll).scrollbarWidth).toBe('thin')
+    expect(getComputedStyle(scroll).scrollbarWidth).toBe(expectedPlatformScrollbarWidth)
   })
 
   it('theme-owned portal autocomplete 面板保留内部 scrollbar 主题', async () => {
@@ -215,7 +220,7 @@ describe('组件内部 scrollbar（浏览器）', () => {
 
     expect(scroll.scrollHeight).toBeGreaterThan(scroll.clientHeight)
     expect(thumbColor(scroll)).toBe(expectedHandle(scroll))
-    expect(getComputedStyle(scroll).scrollbarWidth).toBe('thin')
+    expect(getComputedStyle(scroll).scrollbarWidth).toBe(expectedPlatformScrollbarWidth)
   })
 
   it('textarea 原生滚动区读到 token thumb 色，不占布局宽度', async () => {
@@ -233,7 +238,7 @@ describe('组件内部 scrollbar（浏览器）', () => {
     // 探针挂到同 shadow 的包装盒上：textarea 不是合法的元素容器，probe 不能往里塞。
     expect(thumbColor(el)).toBe(expectedHandle(el.parentElement ?? theme))
     expect(el.offsetWidth - el.clientWidth).toBe(0)
-    expect(getComputedStyle(el).scrollbarWidth).toBe('thin')
+    expect(getComputedStyle(el).scrollbarWidth).toBe(expectedPlatformScrollbarWidth)
   })
 
   it('popover 设 max-height 后超高内容滚动，滚动条保留主题', async () => {
@@ -306,7 +311,7 @@ describe('组件内部 scrollbar（浏览器）', () => {
 
     expect(el.scrollHeight).toBeGreaterThan(el.clientHeight)
     expect(thumbColor(el)).toBe(expectedHandle(el))
-    expect(getComputedStyle(el).scrollbarWidth).toBe('thin')
+    expect(getComputedStyle(el).scrollbarWidth).toBe(expectedPlatformScrollbarWidth)
     expect(getComputedStyle(el).overflowY).toBe('auto')
   })
 
@@ -392,5 +397,16 @@ describe('组件内部 scrollbar（浏览器）', () => {
     wrapper.append(popover)
     await popover.updateComplete
     expect(getComputedStyle(el).overflowY).toBe('visible')
+  })
+
+  it('通过根节点 --wui-scrollbar-width 跨 shadow 控制 thin 与 auto 两档宽度', async () => {
+    const dialog = await openTallDialog('light')
+    const el = desc(dialog)
+
+    document.documentElement.style.setProperty('--wui-scrollbar-width', 'thin')
+    expect(getComputedStyle(el).scrollbarWidth).toBe('thin')
+
+    document.documentElement.style.setProperty('--wui-scrollbar-width', 'auto')
+    expect(getComputedStyle(el).scrollbarWidth).toBe('auto')
   })
 })

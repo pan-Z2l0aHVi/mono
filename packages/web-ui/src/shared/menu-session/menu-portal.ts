@@ -1,8 +1,8 @@
 import menuPortalStyle from '@/assets/menu-portal.css?inline'
 import overlayMotion from '@/assets/overlay-motion.css?inline'
-import scrollbarStyle from '@/assets/scrollbar.css?inline'
 import glass from '@/classes/glass.css?inline'
 import { applyOverlayVariables, resolveOverlayContainer } from '@/shared/overlay/portal'
+import { scrollbarStyle } from '@/shared/scrollbar'
 
 export interface MenuPortalOverlay {
   readonly panel: HTMLElement
