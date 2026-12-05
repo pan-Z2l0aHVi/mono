@@ -1,5 +1,13 @@
 # @greypan/interweave
 
+## 0.2.3
+
+### Patch Changes
+
+- c10023f: Automatically prune unreferenced orphan semantic tags and their corresponding tag color entries within the same write transaction when tags are detached or resources are removed, and clean up existing orphan tags on startup.
+- 1c8b56b: Fall back to GitHub's `releases.atom` feed and `expanded_assets` page when `api.github.com` returns HTTP 403 or 429 rate-limit responses during update checks.
+- aa84fe0: Polish map and sync folder management UI, migrate modal and settings forms to TanStack Form, add overlay scrollbars across scrollable panels with rounded-corner axis padding, and lift the file-moved confirmation dialog.
+
 ## 0.2.2
 
 ### Patch Changes

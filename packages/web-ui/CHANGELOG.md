@@ -1,5 +1,11 @@
 # @greypan/web-ui
 
+## 16.2.1
+
+### Patch Changes
+
+- aa84fe0: Preserve native `scrollbar-width: auto` on Apple platforms (macOS, iOS, iPadOS) inside `.wui-scroll` containers while automatically syncing `--wui-scrollbar-width: thin` on `document.documentElement` for Windows and Linux desktops.
+
 ## 16.2.0
 
 ### Minor Changes
