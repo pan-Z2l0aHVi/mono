@@ -345,7 +345,7 @@ function goForward() {
         @toggle-include-tag="galleryStore.toggleIncludeTag($event)"
         @update:tag-match-mode="galleryStore.tagMatchMode = $event"
         @toggle-exclude-tag="galleryStore.toggleExcludeTag($event)"
-        @update:untagged-only="galleryStore.untaggedOnly = $event"
+        @update:untagged-only="galleryStore.setUntaggedOnly($event)"
         @update:filter-source="galleryStore.filterSource = $event"
         @update:filter-availability="galleryStore.filterAvailability = $event"
         @toggle-format="galleryStore.toggleFormat($event)"

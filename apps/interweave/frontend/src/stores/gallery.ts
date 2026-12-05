@@ -206,6 +206,11 @@ export const useGalleryStore = defineStore('gallery', () => {
     else includeTags.value.splice(idx, 1)
   }
 
+  function setUntaggedOnly(value: boolean) {
+    untaggedOnly.value = value
+    if (value) includeTags.value = []
+  }
+
   function toggleExcludeTag(tag: string) {
     const incIdx = includeTags.value.indexOf(tag)
     if (incIdx !== -1) includeTags.value.splice(incIdx, 1)
@@ -253,6 +258,7 @@ export const useGalleryStore = defineStore('gallery', () => {
     toggleKind,
     clearKinds,
     toggleIncludeTag,
+    setUntaggedOnly,
     toggleExcludeTag,
     toggleFormat,
     resetFilters

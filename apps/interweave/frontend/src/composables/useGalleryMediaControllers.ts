@@ -125,8 +125,9 @@ export function useGalleryAudioController(options: AudioControllerOptions = {}) 
       if (isPlaying.value) {
         audioEl.pause()
       } else {
-        void audioEl.play().catch(() => {
-          stop()
+        const activeAudio = audioEl
+        void activeAudio.play().catch(() => {
+          if (audioEl === activeAudio) stop()
         })
       }
       return
@@ -168,7 +169,7 @@ export function useGalleryAudioController(options: AudioControllerOptions = {}) 
 
     audio.src = mediaUrl
     void audio.play().catch(() => {
-      stop()
+      if (audioEl === audio) stop()
     })
   }
 

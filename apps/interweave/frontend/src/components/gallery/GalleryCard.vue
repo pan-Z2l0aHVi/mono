@@ -148,7 +148,12 @@ function handleImageLoad(event: Event) {
   if (!img || !img.naturalWidth || !img.naturalHeight) return
   if (props.resource.kind === 'image') {
     const preferred = props.resource.preferred
-    if (preferred && ((preferred.width ?? 0) <= 0 || (preferred.height ?? 0) <= 0)) {
+    const isOriginalMedia =
+      preferred &&
+      !preferred.thumbnailUrl &&
+      Boolean(preferred.mediaUrl) &&
+      displayThumbnailSrc.value === preferred.mediaUrl
+    if (isOriginalMedia && ((preferred.width ?? 0) <= 0 || (preferred.height ?? 0) <= 0)) {
       localDimensions.value = { width: img.naturalWidth, height: img.naturalHeight }
       emit('mediaMetaObserved', preferred.id, img.naturalWidth, img.naturalHeight, 0)
     }
@@ -191,13 +196,19 @@ onBeforeUnmount(() => {
 <template>
   <web-ui-context-menu class="block pointer-events-auto" @contextmenu="handleContextMenuOpen">
     <article
-      class="group relative rounded-2xl overflow-hidden bg-(--wui-color-surface) border transition-shadow cursor-pointer select-none"
+      tabindex="0"
+      role="button"
+      :aria-label="resource.title"
+      :aria-pressed="selectionMode ? checked : undefined"
+      class="group relative rounded-2xl overflow-hidden bg-(--wui-color-surface) border transition-shadow cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-(--wui-color-accent) focus-visible:outline-offset-2"
       :class="
         checked
           ? 'border-(--wui-color-accent) ring-2 ring-(--wui-color-accent)'
-          : 'border-(--wui-color-border) hover:shadow-md'
+          : 'border-(--wui-color-border) [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-md'
       "
       @click="handleCardClick"
+      @keydown.enter.prevent="handleCardClick"
+      @keydown.space.prevent="handleCardClick"
       @pointerenter="handlePointerEnter"
       @pointerleave="handlePointerLeave"
     >
@@ -261,7 +272,7 @@ onBeforeUnmount(() => {
         <button
           v-if="isAudio && resource.available && resource.preferred?.mediaUrl && !selectionMode"
           type="button"
-          class="absolute bottom-2.5 right-2.5 w-9 h-9 rounded-full flex items-center justify-center bg-(--wui-color-accent) text-(--wui-color-on-accent) shadow-md hover:scale-105 transition-transform cursor-pointer border-0"
+          class="absolute bottom-2.5 right-2.5 w-9 h-9 rounded-full flex items-center justify-center bg-(--wui-color-accent) text-(--wui-color-on-accent) shadow-md [@media(hover:hover)_and_(pointer:fine)]:hover:scale-105 transition-transform cursor-pointer border-0"
           :aria-label="audioPlaying ? `暂停 ${resource.title}` : `播放 ${resource.title}`"
           @click.stop="emit('toggleAudio', resource)"
         >
@@ -306,7 +317,7 @@ onBeforeUnmount(() => {
         <!-- 图片/视频极简模式：悬停时浮现标题与标签摘要 -->
         <div
           v-if="!isAudio && !selectionMode"
-          class="absolute inset-x-0 bottom-0 px-3 py-2 bg-gradient-to-t from-black/75 via-black/45 to-transparent text-white opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none"
+          class="absolute inset-x-0 bottom-0 px-3 py-2 bg-gradient-to-t from-black/75 via-black/45 to-transparent text-white opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-focus-visible:opacity-100 transition-opacity pointer-events-none"
         >
           <p class="text-xs font-medium truncate">{{ resource.title }}</p>
           <div v-if="resource.tagNames.length > 0" class="flex flex-wrap gap-1 mt-1">

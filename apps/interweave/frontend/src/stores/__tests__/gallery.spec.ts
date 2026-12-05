@@ -141,7 +141,8 @@ describe('gallery store & helpers', () => {
 
     // Untagged only
     gallery.resetFilters()
-    gallery.untaggedOnly = true
+    gallery.setUntaggedOnly(true)
+    expect(gallery.includeTags).toEqual([])
     expect(gallery.filteredResources.map(r => r.id)).toEqual(['aud-1'])
 
     // Format + availability + sizeBytes sort
