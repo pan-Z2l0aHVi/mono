@@ -1,13 +1,17 @@
 <script setup lang="ts">
+import appScrollbarsOptions from '@greypan/app-scrollbars'
 import type { WebUiDrawer, WebUiEvent } from '@greypan/web-ui'
 import { lucideShapes } from '@greypan/web-ui/icons'
+import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { Virtualizer } from 'virtua/vue'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 
 import { hasActiveTextSelection, primarySource, tagClass } from '@/components/library/presentation'
+import { resourceDialogScrollbarFocusClass } from '@/components/library/resourceDialogStyles'
 import ResourceRow from '@/components/library/ResourceRow.vue'
 import type { MapDrawerMode } from '@/components/map/mapSession'
 import { MonoDigits } from '@/components/mono-digits'
+import { useOverlayScrollbarsViewport } from '@/composables/useOverlayScrollbarsViewport'
 import type { TagNodeDTO } from '@/services/library'
 import type { ResourceView } from '@/stores/library'
 
@@ -37,7 +41,11 @@ const emit = defineEmits<{
 }>()
 
 const placement = computed(() => (props.mobile ? 'bottom' : 'right'))
-const listScrollRef = ref<HTMLElement | null>(null)
+const {
+  viewport: listScrollRef,
+  onInitialized: handleListScrollbarsInitialized,
+  onDestroyed: handleListScrollbarsDestroyed
+} = useOverlayScrollbarsViewport()
 const resourceSectionTitle = computed(() => {
   if (props.mode?.kind === 'bridge') return '共同资源'
   if (props.mode?.kind === 'unconnected') return '未标记资源'
@@ -145,17 +153,23 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
         <web-ui-empty title="暂无关联资源" description="当前主题下还没有可展示的资源。" :size="56" />
       </div>
 
-      <div
+      <OverlayScrollbarsComponent
         v-else
-        ref="listScrollRef"
-        class="min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-[18px] bg-(--wui-color-surface,#fff) p-1.5"
+        :options="appScrollbarsOptions"
+        :class="[
+          'min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-[18px] bg-(--wui-color-surface,#fff) p-1.5 [--app-scrollbar-padding-axis:12px]',
+          resourceDialogScrollbarFocusClass
+        ]"
+        @os-initialized="handleListScrollbarsInitialized"
+        @os-destroyed="handleListScrollbarsDestroyed"
       >
         <Virtualizer
+          :key="listScrollRef ? 'os-viewport' : 'fallback'"
           :data="resources"
           :item-size="72"
           :buffer-size="256"
           :ssr-count="16"
-          :scroll-ref="listScrollRef ?? undefined"
+          :scroll-ref="listScrollRef"
           role="listbox"
           aria-label="图谱关联资源列表"
           data-testid="map-drawer-resource-grid"
@@ -184,7 +198,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
             </div>
           </template>
         </Virtualizer>
-      </div>
+      </OverlayScrollbarsComponent>
     </div>
   </web-ui-drawer>
 </template>

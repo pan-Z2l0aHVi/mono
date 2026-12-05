@@ -36,7 +36,7 @@
 .os-theme-macos {
   --os-size: 13px;
   --os-padding-perpendicular: 3px;
-  --os-padding-axis: 2px;
+  --os-padding-axis: var(--app-scrollbar-padding-axis, 2px);
   --os-track-border-radius: 100px;
   --os-handle-border-radius: 100px;
   --os-handle-interactive-area-offset: 4px;

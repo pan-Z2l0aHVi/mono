@@ -129,7 +129,7 @@ function handleConfirm() {
       <OverlayScrollbarsComponent
         :options="appScrollbarsOptions"
         :class="[
-          'mt-3 max-h-64 overflow-y-auto rounded-xl bg-[#1b1b20]/3 dark:bg-white/5',
+          'mt-3 max-h-64 overflow-y-auto rounded-xl bg-[#1b1b20]/3 [--app-scrollbar-padding-axis:8px] dark:bg-white/5',
           resourceDialogScrollbarFocusClass
         ]"
       >
@@ -188,7 +188,7 @@ function handleConfirm() {
         v-if="renderedPrompt"
         :options="appScrollbarsOptions"
         :class="[
-          'mt-3 max-h-56 overflow-y-auto rounded-xl bg-[#1b1b20]/3 dark:bg-white/5',
+          'mt-3 max-h-56 overflow-y-auto rounded-xl bg-[#1b1b20]/3 [--app-scrollbar-padding-axis:8px] dark:bg-white/5',
           resourceDialogScrollbarFocusClass
         ]"
       >

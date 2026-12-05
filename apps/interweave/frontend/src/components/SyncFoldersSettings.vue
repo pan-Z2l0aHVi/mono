@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import appScrollbarsOptions from '@greypan/app-scrollbars'
 import {
   toast,
   type WebUiButton,
@@ -18,6 +19,7 @@ import {
   octiconTrash16
 } from '@greypan/web-ui/icons'
 import { useForm } from '@tanstack/vue-form'
+import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { z } from 'zod'
 
@@ -877,23 +879,26 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
 
           <div v-if="renderedPendingPrescan.subdirs.length > 0" class="flex flex-col gap-2">
             <span class="text-xs font-medium text-(--wui-color-text)">勾选需要同步的子目录</span>
-            <div
-              class="flex max-h-40 flex-col gap-1.5 overflow-y-auto rounded-(--wui-radius-menu,18px) bg-[#1b1b20]/[0.03] px-3.5 py-2.5 dark:bg-white/[0.04]"
+            <OverlayScrollbarsComponent
+              :options="appScrollbarsOptions"
+              class="max-h-40 overflow-y-auto rounded-(--wui-radius-menu,18px) bg-[#1b1b20]/[0.03] px-3.5 py-2.5 [--app-scrollbar-padding-axis:12px] dark:bg-white/[0.04]"
             >
-              <label
-                v-for="sub in renderedPendingPrescan.subdirs"
-                :key="sub.rel_path"
-                class="flex items-center justify-between gap-2 py-0.5 text-sm"
-              >
-                <web-ui-checkbox
-                  :checked="!excludedSubdirPaths.has(sub.rel_path)"
-                  @change="togglePreAddSubdir(sub.rel_path, $event)"
+              <div class="flex flex-col gap-1.5">
+                <label
+                  v-for="sub in renderedPendingPrescan.subdirs"
+                  :key="sub.rel_path"
+                  class="flex items-center justify-between gap-2 py-0.5 text-sm"
                 >
-                  {{ sub.name }}
-                </web-ui-checkbox>
-                <span :class="[metadataLabelClass, 'tabular-nums']">{{ sub.file_count }} 个文件</span>
-              </label>
-            </div>
+                  <web-ui-checkbox
+                    :checked="!excludedSubdirPaths.has(sub.rel_path)"
+                    @change="togglePreAddSubdir(sub.rel_path, $event)"
+                  >
+                    {{ sub.name }}
+                  </web-ui-checkbox>
+                  <span :class="[metadataLabelClass, 'tabular-nums']">{{ sub.file_count }} 个文件</span>
+                </label>
+              </div>
+            </OverlayScrollbarsComponent>
           </div>
         </div>
 
@@ -956,7 +961,11 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
                 class="my-auto [--wui-empty-min-height:0] [--wui-empty-padding:0]"
               />
             </div>
-            <div v-else class="min-h-0 flex-1 overflow-y-auto rounded-[18px] bg-(--wui-color-surface,#fff)">
+            <OverlayScrollbarsComponent
+              v-else
+              :options="appScrollbarsOptions"
+              class="min-h-0 flex-1 overflow-y-auto rounded-[18px] bg-(--wui-color-surface,#fff) [--app-scrollbar-padding-axis:12px]"
+            >
               <div
                 v-for="item in manualExclusions"
                 :key="item.id"
@@ -997,7 +1006,7 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
                   <web-ui-icon :icon="octiconTrash16" />
                 </web-ui-button>
               </div>
-            </div>
+            </OverlayScrollbarsComponent>
           </div>
 
           <div v-else class="flex min-h-0 flex-1 flex-col">
@@ -1019,7 +1028,11 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
                 class="my-auto [--wui-empty-min-height:0] [--wui-empty-padding:0]"
               />
             </div>
-            <div v-else class="min-h-0 flex-1 overflow-y-auto rounded-[18px] bg-(--wui-color-surface,#fff)">
+            <OverlayScrollbarsComponent
+              v-else
+              :options="appScrollbarsOptions"
+              class="min-h-0 flex-1 overflow-y-auto rounded-[18px] bg-(--wui-color-surface,#fff) [--app-scrollbar-padding-axis:12px]"
+            >
               <div
                 v-for="item in deletedFileExclusions"
                 :key="item.id"
@@ -1050,7 +1063,7 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
                   恢复同步
                 </web-ui-button>
               </div>
-            </div>
+            </OverlayScrollbarsComponent>
           </div>
         </div>
 

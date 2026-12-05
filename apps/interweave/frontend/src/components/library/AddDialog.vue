@@ -19,7 +19,6 @@ import {
   octiconTrash16
 } from '@greypan/web-ui/icons'
 import { useForm } from '@tanstack/vue-form'
-import type { OverlayScrollbars } from 'overlayscrollbars'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { Virtualizer } from 'virtua/vue'
 import { computed, nextTick, onMounted, onScopeDispose, ref, watch, type ComponentPublicInstance } from 'vue'
@@ -27,6 +26,7 @@ import { z } from 'zod'
 
 import { MonoDigits } from '@/components/mono-digits'
 import { selectLitEditor, useEditorFocusRestore } from '@/composables/useEditorFocusRestore'
+import { useOverlayScrollbarsViewport } from '@/composables/useOverlayScrollbarsViewport'
 import type { LibraryQueueItem } from '@/services/library'
 import { isWindowsPlatform } from '@/services/runtime'
 import type { ResourceSourceView, TagColor } from '@/stores/library'
@@ -105,7 +105,11 @@ function handlePickDirectories() {
 }
 const addUrlOpen = ref(false)
 const editingItemId = ref<string | null>(null)
-const queueScrollRef = ref<HTMLElement | undefined>(undefined)
+const {
+  viewport: queueScrollRef,
+  onInitialized: handleQueueScrollbarsInitialized,
+  onDestroyed: handleQueueScrollbarsDestroyed
+} = useOverlayScrollbarsViewport()
 const nameEditors = new Map<string, WebUiEditableText>()
 const renameButtons = new Map<string, HTMLElement>()
 let pendingImagePreview: ImagePreviewHandle | null = null
@@ -115,14 +119,6 @@ const keepMountedIndices = computed(() => {
   const index = props.queue.findIndex(item => item.id === editingItemId.value)
   return index >= 0 ? [index] : undefined
 })
-
-function handleQueueScrollbarsInitialized(instance: OverlayScrollbars) {
-  queueScrollRef.value = instance.elements().viewport
-}
-
-function handleQueueScrollbarsDestroyed() {
-  queueScrollRef.value = undefined
-}
 
 /* 静态态与编辑态共用排版，长名称在两态下保持相同换行。 */
 const queueNameClass = 'min-w-0 flex-1 wrap-anywhere text-[14px] font-medium leading-[1.35] text-(--wui-color-text)'

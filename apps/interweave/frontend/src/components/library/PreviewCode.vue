@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import appScrollbarsOptions from '@greypan/app-scrollbars'
 import { lucideInfo } from '@greypan/web-ui/icons'
+import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 
 /*
  * 代码纯展示视图：字节/行数阈值判定与 shiki 异步着色由 previewSession 统一完成。
@@ -23,13 +25,13 @@ defineProps<{
       <web-ui-icon :icon="lucideInfo" :size="15" class="shrink-0 text-(--wui-color-text-tertiary)" />
       <span class="min-w-0">文件过大，按纯文本显示开头部分，不着色。</span>
     </div>
-    <div class="w-full overflow-x-auto">
+    <OverlayScrollbarsComponent :options="appScrollbarsOptions" class="w-full overflow-x-auto">
       <div class="w-max min-w-full">
         <pre v-if="highlightedHtml === null" class="m-0 p-4 pt-3 font-mono text-xs leading-6 whitespace-pre">{{
           code
         }}</pre>
         <div v-else class="p-4 pt-3 font-mono text-xs leading-6" data-code v-html="highlightedHtml"></div>
       </div>
-    </div>
+    </OverlayScrollbarsComponent>
   </div>
 </template>

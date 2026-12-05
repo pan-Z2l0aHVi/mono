@@ -9,7 +9,7 @@
  */
 export const resourceDialogColumnClass = 'grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] gap-2.5'
 export const resourceDialogQueueClass =
-  'h-full min-h-0 overflow-y-auto rounded-[18px] bg-white dark:bg-(--wui-color-surface-raised) [&_li:first-child>[data-dialog-row]]:pt-[6px]'
+  'h-full min-h-0 overflow-y-auto rounded-[18px] bg-white [--app-scrollbar-padding-axis:12px] dark:bg-(--wui-color-surface-raised) [&_li:first-child>[data-dialog-row]]:pt-[6px]'
 export const resourceDialogEmptyClass =
   'grid h-full min-h-0 place-items-center rounded-[18px] bg-white dark:bg-(--wui-color-surface-raised)'
 export const resourceDialogRowClass =
