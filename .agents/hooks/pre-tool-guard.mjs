@@ -161,7 +161,7 @@ export function extractWriteToolPaths(toolName, toolInput) {
   if (toolName === 'apply_patch') {
     if (typeof toolInput === 'string') return extractApplyPatchPaths(toolInput)
     if (toolInput && typeof toolInput === 'object') {
-      const candidate = toolInput.input ?? toolInput.patch ?? ''
+      const candidate = toolInput.input ?? toolInput.patch ?? toolInput.command ?? ''
       if (typeof candidate === 'string') return extractApplyPatchPaths(candidate)
     }
     return []

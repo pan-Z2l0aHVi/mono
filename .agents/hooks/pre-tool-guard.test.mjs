@@ -363,4 +363,46 @@ const policy = loadPolicy()
   assert.deepEqual(formatAntigravityPreToolOutput(allowVerdict), { decision: 'allow' })
 }
 
+// 7. OpenAI Codex hooks.json & apply_patch tool_input.command protocol
+{
+  const fakeWorktree = { toplevel: '/fake/wt-feat', gitCommonDir: '/fake/mono/.git', isMainWorktree: false }
+  const codexHooks = JSON.parse(fs.readFileSync(path.join(repoRoot, '.codex/hooks.json'), 'utf8'))
+  assert.ok(Array.isArray(codexHooks.hooks?.SessionStart), '.codex/hooks.json must define hooks.SessionStart')
+  assert.ok(Array.isArray(codexHooks.hooks?.PreToolUse), '.codex/hooks.json must define hooks.PreToolUse')
+
+  const codexPatchAllowed = {
+    hook_event_name: 'PreToolUse',
+    cwd: '/fake/wt-feat',
+    tool_name: 'apply_patch',
+    tool_input: {
+      command: '*** Begin Patch\n*** Update File: apps/interweave/backend/library/core/tag_service.go\n*** End Patch'
+    }
+  }
+  assert.equal(
+    evaluateHookPayload(codexPatchAllowed, '/fake/wt-feat', {
+      policy,
+      env: {},
+      inspectGitWorktree: () => fakeWorktree
+    }).blocked,
+    false
+  )
+
+  const codexPatchBlocked = {
+    hook_event_name: 'PreToolUse',
+    cwd: '/fake/wt-feat',
+    tool_name: 'apply_patch',
+    tool_input: {
+      command: '*** Begin Patch\n*** Update File: .codex/hooks.json\n*** End Patch'
+    }
+  }
+  assert.equal(
+    evaluateHookPayload(codexPatchBlocked, '/fake/wt-feat', {
+      policy,
+      env: {},
+      inspectGitWorktree: () => fakeWorktree
+    }).blocked,
+    true
+  )
+}
+
 console.log('.agents/hooks/pre-tool-guard.test.mjs: all assertions passed')
