@@ -4,7 +4,7 @@
 
 ## 推送前本地门禁（由 `.vite-hooks/pre-push` 自动执行）
 
-常规推送前不再要求手工全量重跑 [`ci.yml`](../../.github/workflows/ci.yml) 的所有检查；执行 `git push` 时，`.vite-hooks/pre-push`（`pnpm run check-pre-push`）自动按双基线完成影响面校验，并在命中根共享配置时自动升级全量：
+执行 `git push` 时，`.vite-hooks/pre-push`（`pnpm run check-pre-push`）自动按双基线完成影响面校验，并在命中根共享配置时自动升级全量；常规推送前无需手工全量重跑 [`ci.yml`](../../.github/workflows/ci.yml)：
 
 - **自动前置守卫**：要求工作区干净（无未提交或非忽略未跟踪文件）且为完整检出树（若启用过 [`apps-sparse-checkout`](../../.agents/skills/apps-sparse-checkout/SKILL.md)，须先 `--restore`）。
 - **双基线自动执行**：具体门禁项、执行顺序与触发条件以 [`scripts/checks/check-pre-push.mjs`](../../scripts/checks/check-pre-push.mjs) 为准（changeset/policy 固定锚定默认主干基线，其余按增量区间路由，触及根共享配置时自动升级全量）。

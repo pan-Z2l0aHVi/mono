@@ -21,7 +21,7 @@
 
 ## 审查范围与编辑拦截的分工
 
-[`.claude/settings.json`](../../.claude/settings.json) 的 `permissions.deny` 是入库生成物编辑拦截的权威名单（另有 `.env` 读取拦截）；CI 自动审查与人工审查在 `git diff` 入口用 `REVIEW_EXCLUDE_PATHSPECS` 整批滤除入库生成物，两份名单覆盖的入库文件集合由 `codex-review.test.mjs` 双向强校验。被滤除路径不计入 `coverage.inspected` 或 `coverage.uncovered`；生成物正确性由 generator 重建与 `check-generated` 证明，不由审查结论证明（例外：Go gRPC bindings 目前无自动新鲜度校验，见上表）。
+[`.claude/settings.json`](../../.claude/settings.json) 的 `permissions.deny` 与 [`.agents/hooks/policy.json`](../../.agents/hooks/policy.json) 共同守护入库生成物编辑拦截（另有 `.env` 读取拦截）；CI 自动审查与人工审查在 `git diff` 入口用 `REVIEW_EXCLUDE_PATHSPECS` 整批滤除入库生成物，两份名单覆盖的入库文件集合由 `codex-review.test.mjs` 双向强校验。被滤除路径不计入 `coverage.inspected` 或 `coverage.uncovered`；生成物正确性由 generator 重建与 `check-generated` 证明，不由审查结论证明（例外：Go gRPC bindings 目前无自动新鲜度校验，见上表）。
 
 | 过滤路径                                                              | 覆盖的清单条目                                 |
 | --------------------------------------------------------------------- | ---------------------------------------------- |

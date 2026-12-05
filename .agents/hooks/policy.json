@@ -10,5 +10,5 @@
   ],
   "sensitiveAndToolchain": ["**/.env", "**/.env.*", ".npmrc", ".mise.toml"],
   "sensitiveExceptions": ["**/.env.example", "**/.env.sample", "**/.env.template"],
-  "guardSelf": [".agents/hooks/**", ".claude/settings.json", ".vite-hooks/**", "**/.git/hooks/**"]
+  "guardSelf": [".agents/hooks/**", ".agents/hooks.json", ".claude/settings.json", ".vite-hooks/**", "**/.git/hooks/**"]
 }

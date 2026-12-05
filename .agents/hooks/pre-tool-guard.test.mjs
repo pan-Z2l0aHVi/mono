@@ -8,6 +8,8 @@ import {
   evaluateHookPayload,
   evaluateShellCommand,
   extractApplyPatchPaths,
+  formatAntigravityPreToolOutput,
+  isAntigravityPayload,
   loadPolicy
 } from './pre-tool-guard.mjs'
 import { tokenizeShellCommands } from './shell-parser.mjs'
@@ -295,6 +297,70 @@ const policy = loadPolicy()
   })
   assert.equal(result.status, 2)
   assert.match(result.stderr, /fail-closed/)
+}
+
+// 6. Google Antigravity (App / agy CLI / IDE) hooks.json & PreToolUse payload protocol
+{
+  const fakeWorktree = { toplevel: '/fake/wt-feat', gitCommonDir: '/fake/mono/.git', isMainWorktree: false }
+  const agyHooks = JSON.parse(fs.readFileSync(path.join(repoRoot, '.agents/hooks.json'), 'utf8'))
+  assert.ok(
+    Array.isArray(agyHooks['mono-session-ready-check']?.SessionStart),
+    '.agents/hooks.json must define SessionStart'
+  )
+  assert.ok(Array.isArray(agyHooks['mono-pre-tool-guard']?.PreToolUse), '.agents/hooks.json must define PreToolUse')
+
+  const agyWritePayload = {
+    hookEventName: 'PreToolUse',
+    cwd: '/fake/wt-feat',
+    toolCall: {
+      id: 'tc_1',
+      name: 'write_file',
+      args: { Path: '.agents/hooks.json', Content: '{}' }
+    }
+  }
+  assert.equal(isAntigravityPayload(agyWritePayload, []), true)
+  const writeVerdict = evaluateHookPayload(agyWritePayload, '/fake/wt-feat', {
+    policy,
+    env: {},
+    inspectGitWorktree: () => fakeWorktree
+  })
+  assert.equal(writeVerdict.blocked, true)
+  const writeOut = formatAntigravityPreToolOutput(writeVerdict)
+  assert.equal(writeOut.decision, 'deny')
+  assert.match(writeOut.reason, /pre-tool-guard/)
+
+  const agyRunBlocked = {
+    hookEventName: 'PreToolUse',
+    cwd: '/fake/mono',
+    toolCall: {
+      id: 'tc_2',
+      name: 'run_command',
+      args: { CommandLine: 'git commit --no-verify -m "x"' }
+    }
+  }
+  const runVerdict = evaluateHookPayload(agyRunBlocked, '/fake/mono', {
+    policy,
+    inspectGitWorktree: () => ({ toplevel: '/fake/mono', gitCommonDir: '/fake/mono/.git', isMainWorktree: true })
+  })
+  assert.equal(runVerdict.blocked, true)
+  assert.equal(formatAntigravityPreToolOutput(runVerdict).decision, 'deny')
+
+  const agyEditAllowed = {
+    hookEventName: 'PreToolUse',
+    cwd: '/fake/wt-feat',
+    toolCall: {
+      id: 'tc_3',
+      name: 'edit_file',
+      args: { Path: 'apps/interweave/backend/library/core/tag_service.go', Target: 'a', Replacement: 'b' }
+    }
+  }
+  const allowVerdict = evaluateHookPayload(agyEditAllowed, '/fake/wt-feat', {
+    policy,
+    env: {},
+    inspectGitWorktree: () => fakeWorktree
+  })
+  assert.equal(allowVerdict.blocked, false)
+  assert.deepEqual(formatAntigravityPreToolOutput(allowVerdict), { decision: 'allow' })
 }
 
 console.log('.agents/hooks/pre-tool-guard.test.mjs: all assertions passed')

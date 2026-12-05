@@ -11,7 +11,7 @@
 
 - 不要调高根 [`turbo.json`](../../turbo.json) 的顶层 `concurrency`（会同时放大 `build` 与 `test` 并发）；`dev:*` 并发只在命令行按需覆写。
 - 只有需要前端热重载并接入 `depsReload` 的上游包定义 `dev` 脚本；纯测试基建与纯构建期 Vite 插件不设 `dev`（改动后重启宿主由 `^build` 重编）。
-- **禁止改用 `turbo watch`**：它会监听 Git 控制文件，在切换分支或 agent 写工作树时误触发全量 dev 重启。
+- **禁止使用 `turbo watch`**：它会监听 Git 控制文件，在切换分支或 agent 写工作树时误触发全量 dev 重启。
 - Interweave 由 Wails host 管理嵌套前端，开发时不另起重复前端进程。
 
 ## 打包、类型与外部化
