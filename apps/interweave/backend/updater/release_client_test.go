@@ -171,6 +171,7 @@ func TestFetchLatestStableNoMatchAndRateLimit(t *testing.T) {
 
 	client2 := NewReleaseClient(ReleaseClientOptions{
 		APIBaseURL:      rateLimitSrv.URL,
+		WebBaseURL:      rateLimitSrv.URL,
 		GOOS:            "windows",
 		GOARCH:          "amd64",
 		AllowCustomHost: true,
@@ -254,5 +255,77 @@ func TestCleanAndTruncateReleaseNotes(t *testing.T) {
 	trunc, isTrunc := TruncateReleaseNotes(clean, 6, 300)
 	if !isTrunc || !strings.HasSuffix(trunc, "…") {
 		t.Fatalf("expected truncated text ending with ellipsis, got (%q, %v)", trunc, isTrunc)
+	}
+}
+
+func TestFetchLatestStableFallsBackToWebFeedOnRateLimit(t *testing.T) {
+	apiSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-RateLimit-Limit", "60")
+		w.Header().Set("X-RateLimit-Remaining", "0")
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	defer apiSrv.Close()
+
+	webSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/pan-Z2l0aHVi/mono/releases.atom":
+			w.Header().Set("Content-Type", "application/atom+xml; charset=utf-8")
+			_, _ = w.Write([]byte(`<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <entry>
+    <id>tag:github.com,2008:Repository/1/interweave-v0.5.0-beta.1</id>
+    <link rel="alternate" type="text/html" href="https://github.com/pan-Z2l0aHVi/mono/releases/tag/interweave-v0.5.0-beta.1"/>
+    <title>Interweave v0.5.0-beta.1</title>
+  </entry>
+  <entry>
+    <id>tag:github.com,2008:Repository/1/@greypan/web-ui@16.2.0</id>
+    <link rel="alternate" type="text/html" href="https://github.com/pan-Z2l0aHVi/mono/releases/tag/%40greypan%2Fweb-ui%4016.2.0"/>
+    <title>@greypan/web-ui v16.2.0</title>
+  </entry>
+  <entry>
+    <id>tag:github.com,2008:Repository/1/interweave-v0.4.0</id>
+    <link rel="alternate" type="text/html" href="https://github.com/pan-Z2l0aHVi/mono/releases/tag/interweave-v0.4.0"/>
+    <title>Interweave v0.4.0</title>
+    <content type="html">&lt;h2&gt;更新&lt;/h2&gt;&lt;ul&gt;&lt;li&gt;修复限流问题&lt;/li&gt;&lt;/ul&gt;</content>
+  </entry>
+</feed>`))
+		case "/pan-Z2l0aHVi/mono/releases/expanded_assets/interweave-v0.4.0":
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write([]byte(`<ul>
+  <li><a href="/pan-Z2l0aHVi/mono/releases/download/interweave-v0.4.0/checksums.txt">checksums.txt</a></li>
+  <li><a href="/pan-Z2l0aHVi/mono/releases/download/interweave-v0.4.0/interweave-0.4.0-windows-x64.exe">interweave-0.4.0-windows-x64.exe</a></li>
+</ul>`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer webSrv.Close()
+
+	client := NewReleaseClient(ReleaseClientOptions{
+		APIBaseURL:      apiSrv.URL,
+		WebBaseURL:      webSrv.URL,
+		GOOS:            "windows",
+		GOARCH:          "amd64",
+		AllowCustomHost: true,
+	})
+
+	info, err := client.FetchLatestStable(context.Background())
+	if err != nil {
+		t.Fatalf("expected web feed fallback to succeed, got %v", err)
+	}
+	if info.Version.String() != "0.4.0" || info.TagName != "interweave-v0.4.0" {
+		t.Fatalf("unexpected version/tag: %+v", info)
+	}
+	if info.AssetName != "interweave-0.4.0-windows-x64.exe" {
+		t.Fatalf("unexpected asset name: %s", info.AssetName)
+	}
+	if info.AssetURL != webSrv.URL+"/pan-Z2l0aHVi/mono/releases/download/interweave-v0.4.0/interweave-0.4.0-windows-x64.exe" {
+		t.Fatalf("unexpected asset URL: %s", info.AssetURL)
+	}
+	if info.ChecksumsURL != webSrv.URL+"/pan-Z2l0aHVi/mono/releases/download/interweave-v0.4.0/checksums.txt" {
+		t.Fatalf("unexpected checksums URL: %s", info.ChecksumsURL)
+	}
+	if !strings.Contains(info.Body, "修复限流问题") {
+		t.Fatalf("expected release notes in Body, got %q", info.Body)
 	}
 }
