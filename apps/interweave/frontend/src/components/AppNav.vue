@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ciSettingsFuture, lucideGalaxy, lucideShapes } from '@greypan/web-ui/icons'
+import { ciSettingsFuture, lucideGalaxy, lucideImage, lucideShapes } from '@greypan/web-ui/icons'
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -8,7 +8,7 @@ import { queryClient } from '@/router/query-client'
 
 import PressDrawIcon from './PressDrawIcon.vue'
 
-type NavKey = 'library' | 'map'
+type NavKey = 'library' | 'gallery' | 'map'
 
 defineProps<{ collapsed?: boolean; mobile?: boolean; trafficLightInset?: boolean }>()
 
@@ -24,6 +24,7 @@ const navItems = computed(
   () =>
     [
       { key: 'library', label: '资源库', path: '/library', icon: lucideShapes },
+      { key: 'gallery', label: '相册', path: '/gallery', icon: lucideImage },
       { key: 'map', label: '图谱', path: '/map', icon: lucideGalaxy }
     ] as const
 )

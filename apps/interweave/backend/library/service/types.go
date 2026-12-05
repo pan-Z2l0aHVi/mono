@@ -103,9 +103,12 @@ type SourceDTO struct {
 	IsPreferred  bool   `json:"is_preferred"`
 	OrderIndex   int    `json:"order_index"`
 	// Metadata 为抓取到的展示元数据；无元数据（本地文件或抓取失败）时为 nil。
-	Metadata  *SourceMetadataDTO `json:"metadata,omitempty"`
-	CreatedAt int64              `json:"created_at"`
-	UpdatedAt int64              `json:"updated_at"`
+	Metadata   *SourceMetadataDTO `json:"metadata,omitempty"`
+	Width      int                `json:"width,omitempty"`
+	Height     int                `json:"height,omitempty"`
+	DurationMs int64              `json:"duration_ms,omitempty"`
+	CreatedAt  int64              `json:"created_at"`
+	UpdatedAt  int64              `json:"updated_at"`
 }
 
 // 为前端呈现可复用的语义标签。

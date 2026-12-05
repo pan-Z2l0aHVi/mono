@@ -389,6 +389,7 @@ describe('Interweave 纯键盘全路径交互（真实浏览器）', () => {
       routes: [
         { path: '/', redirect: '/library' },
         { path: '/library', component: defineComponent({ render: () => h('div', '资源库页面') }) },
+        { path: '/gallery', component: defineComponent({ render: () => h('div', '相册页面') }) },
         { path: '/map', component: defineComponent({ render: () => h('div', '关系图谱页面') }) }
       ]
     })
@@ -409,10 +410,13 @@ describe('Interweave 纯键盘全路径交互（真实浏览器）', () => {
     await nextTick()
     await new Promise(resolve => requestAnimationFrame(() => resolve(null)))
     await waitFor(() => host.querySelector('button[aria-label="图谱"]') !== null, '导航渲染完成')
+    const galleryBtn = host.querySelector<HTMLButtonElement>('button[aria-label="相册"]')!
     const mapBtn = host.querySelector<HTMLButtonElement>('button[aria-label="图谱"]')!
     const settingsBtn = host.querySelector<HTMLButtonElement>('button[aria-label="设置"]')!
 
     await userEvent.tab() // 资源库
+    await userEvent.tab() // 相册
+    expect(document.activeElement).toBe(galleryBtn)
     await userEvent.tab() // 关系图谱
     expect(document.activeElement).toBe(mapBtn)
     await userEvent.keyboard('{Enter}')
@@ -448,6 +452,7 @@ describe('Interweave 纯键盘全路径交互（真实浏览器）', () => {
       routes: [
         { path: '/', redirect: '/library' },
         { path: '/library', component: defineComponent({ render: () => h('div', '资源库页面') }) },
+        { path: '/gallery', component: defineComponent({ render: () => h('div', '相册页面') }) },
         { path: '/map', component: defineComponent({ render: () => h('div', '关系图谱页面') }) }
       ]
     })

@@ -795,6 +795,9 @@ export class SourceDTO {
      * Metadata 为抓取到的展示元数据；无元数据（本地文件或抓取失败）时为 nil。
      */
     "metadata"?: SourceMetadataDTO | null;
+    "width"?: number;
+    "height"?: number;
+    "duration_ms"?: number;
     "created_at": number;
     "updated_at": number;
 

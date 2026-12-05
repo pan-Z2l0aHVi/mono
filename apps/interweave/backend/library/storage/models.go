@@ -98,6 +98,9 @@ type SourceModel struct {
 	IsPreferred  bool       `json:"is_preferred"`
 	OrderIndex   int        `json:"order_index"`
 	MetadataJSON string     `json:"metadata_json"`
+	Width        int        `json:"width,omitempty"`
+	Height       int        `json:"height,omitempty"`
+	DurationMs   int64      `json:"duration_ms,omitempty"`
 	CreatedAt    int64      `json:"created_at"`
 	UpdatedAt    int64      `json:"updated_at"`
 }

@@ -57,6 +57,9 @@ export interface ResourceSourceView {
     faviconUrl: string
     embedBlocked?: boolean
   } | null
+  width?: number
+  height?: number
+  durationMs?: number
 }
 
 export interface ResourceView {
@@ -114,7 +117,10 @@ function toSourceView(source: ResourceDTO['sources'][number]): ResourceSourceVie
           faviconUrl: metadata.favicon_url,
           embedBlocked: Boolean(metadata.embed_blocked)
         }
-      : null
+      : null,
+    width: source.width ?? 0,
+    height: source.height ?? 0,
+    durationMs: source.duration_ms ?? 0
   }
 }
 
@@ -273,6 +279,17 @@ export const useLibraryStore = defineStore('library', {
     removeResources(ids: string[]) {
       const removedIds = new Set(ids)
       this.resources = this.resources.filter(resource => !removedIds.has(resource.id))
+    },
+    updateSourceMediaMeta(sourceId: string, width: number, height: number, durationMs: number) {
+      if (width <= 0 && height <= 0 && durationMs <= 0) return
+      for (const resource of this.resources) {
+        const source = resource.sources.find(item => item.id === sourceId)
+        if (!source) continue
+        if (width > 0) source.width = width
+        if (height > 0) source.height = height
+        if (durationMs > 0) source.durationMs = durationMs
+        return
+      }
     },
     /**
      * 按 source 就地翻转 available 并重算派生字段；sourceId 不存在时静默 no-op。

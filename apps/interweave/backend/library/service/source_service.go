@@ -109,3 +109,8 @@ func (s *SourceService) MarkSourceUnavailable(ctx context.Context, sourceID stri
 	}
 	return s.availabilityGate(ctx, sourceID, false)
 }
+
+// ReportSourceMediaMeta 懒回写浏览器解码媒体时观测到的宽高与时长，供瀑布流首帧占位与时长展示复用。
+func (s *SourceService) ReportSourceMediaMeta(ctx context.Context, sourceID string, width int, height int, durationMs int64) error {
+	return s.core.ReportSourceMediaMeta(ctx, sourceID, width, height, durationMs)
+}
