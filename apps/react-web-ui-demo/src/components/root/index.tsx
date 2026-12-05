@@ -338,7 +338,7 @@ export function Root() {
             <title>{resolvedTitle}</title>
             <web-ui-layout
               mobile={isMobileSidebar}
-              className="mobile:[--wui-layout-sidebar-radius:38px]"
+              className="mobile:[--wui-layout-sidebar-content-padding:8px_20px_8px_8px] mobile:[--wui-layout-sidebar-radius:calc(18px_+_8px)]"
               sidebarCollapsible
               header-glow
               sidebarCollapsed={snapshot.sidebarCollapsed}

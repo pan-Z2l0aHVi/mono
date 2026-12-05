@@ -419,4 +419,41 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
       await setViewport(1280, 800)
     }
   })
+
+  it('移动端侧边栏 drawer 保持上下左等距小留白、右侧为拖拽区留宽并维持同心圆角', async () => {
+    const { host, cleanup } = await mountAppAt('/home')
+    try {
+      await setViewport(390, 844)
+      const layout = await waitFor(() => host.querySelector<WebUiLayout>('web-ui-layout'))
+      await layout.updateComplete
+      const toggle = await waitFor(() => layout.shadowRoot?.querySelector<HTMLElement>('.mobile-toggle'))
+      toggle.click()
+
+      const drawer = await waitFor(() => layout.shadowRoot?.querySelector('web-ui-drawer[open]'))
+      const body = await waitFor(() => drawer.shadowRoot?.querySelector<HTMLElement>('.wui-drawer-body'))
+      const content = await waitFor(() => drawer.shadowRoot?.querySelector<HTMLElement>('.wui-drawer-content'))
+      const dragZone = await waitFor(() => drawer.shadowRoot?.querySelector<HTMLElement>('.wui-drawer-drag-zone'))
+      const firstNavLink = await waitFor(() => host.querySelector<HTMLElement>('[slot="sidebar"] a'))
+
+      const bodyStyle = getComputedStyle(body)
+      const contentStyle = getComputedStyle(content)
+      const paddingTop = parseFloat(contentStyle.paddingTop)
+      const paddingRight = parseFloat(contentStyle.paddingRight)
+      const paddingBottom = parseFloat(contentStyle.paddingBottom)
+      const paddingLeft = parseFloat(contentStyle.paddingLeft)
+
+      expect(paddingTop).toBeGreaterThan(0)
+      expect(paddingTop).toBe(paddingLeft)
+      expect(paddingBottom).toBe(paddingLeft)
+      expect(paddingRight).toBeGreaterThan(paddingLeft)
+      expect(paddingRight).toBeGreaterThanOrEqual(parseFloat(getComputedStyle(dragZone).width))
+      expect(parseFloat(bodyStyle.borderTopLeftRadius)).toBeCloseTo(
+        firstNavLink.getBoundingClientRect().height / 2 + paddingLeft,
+        0
+      )
+    } finally {
+      cleanup()
+      await setViewport(1280, 800)
+    }
+  })
 })

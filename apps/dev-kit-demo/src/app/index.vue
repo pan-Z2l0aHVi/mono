@@ -166,7 +166,7 @@ onUnmounted(() => {
       <RouteProgressBar />
       <web-ui-layout
         ref="shellLayout"
-        class="mobile:[--wui-layout-sidebar-radius:38px]"
+        class="mobile:[--wui-layout-sidebar-content-padding:8px_20px_8px_8px] mobile:[--wui-layout-sidebar-radius:calc(18px_+_8px)]"
         header-glow
         sidebar-collapsible
         :mobile="isMobileSidebarViewport"
