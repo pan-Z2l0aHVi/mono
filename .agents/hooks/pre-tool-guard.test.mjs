@@ -308,6 +308,10 @@ const policy = loadPolicy()
     '.agents/hooks.json must define SessionStart'
   )
   assert.ok(Array.isArray(agyHooks['mono-pre-tool-guard']?.PreToolUse), '.agents/hooks.json must define PreToolUse')
+  const agyMatcher = new RegExp(`^(?:${agyHooks['mono-pre-tool-guard'].PreToolUse[0].matcher})$`)
+  for (const tool of ['write_file', 'edit_file', 'run_command']) {
+    assert.ok(agyMatcher.test(tool), `.agents/hooks.json PreToolUse matcher must match ${tool}`)
+  }
 
   const agyWritePayload = {
     hookEventName: 'PreToolUse',
@@ -369,6 +373,10 @@ const policy = loadPolicy()
   const codexHooks = JSON.parse(fs.readFileSync(path.join(repoRoot, '.codex/hooks.json'), 'utf8'))
   assert.ok(Array.isArray(codexHooks.hooks?.SessionStart), '.codex/hooks.json must define hooks.SessionStart')
   assert.ok(Array.isArray(codexHooks.hooks?.PreToolUse), '.codex/hooks.json must define hooks.PreToolUse')
+  const codexMatcher = new RegExp(`^(?:${codexHooks.hooks.PreToolUse[0].matcher})$`)
+  for (const tool of ['Bash', 'exec_command', 'apply_patch']) {
+    assert.ok(codexMatcher.test(tool), `.codex/hooks.json PreToolUse matcher must match ${tool}`)
+  }
 
   const codexPatchAllowed = {
     hook_event_name: 'PreToolUse',

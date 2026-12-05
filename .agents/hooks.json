@@ -3,7 +3,7 @@
     "SessionStart": [
       {
         "type": "command",
-        "command": "node .agents/hooks/session-ready-check.mjs --antigravity",
+        "command": "node \"$(git rev-parse --show-toplevel)/.agents/hooks/session-ready-check.mjs\" --antigravity",
         "timeout": 10
       }
     ]
@@ -15,7 +15,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node .agents/hooks/pre-tool-guard.mjs --antigravity",
+            "command": "node \"$(git rev-parse --show-toplevel)/.agents/hooks/pre-tool-guard.mjs\" --antigravity",
             "timeout": 10
           }
         ]

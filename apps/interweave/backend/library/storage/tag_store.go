@@ -50,8 +50,8 @@ func (TagStore) Insert(ctx context.Context, q Queryer, tag TagModel) error {
 	return err
 }
 
-// 为标签确定展示色；同名标签已有颜色时保持原值。
-// 覆盖会让已确定颜色的标签改色，破坏「同名标签终身同色」，因此这里只补不写。
+// 为标签确定展示色；同名标签在其存在期间保持原色。
+// 覆盖会让存续中的标签改色，因此这里只补不写；标签被删除或孤儿清理时会同步删色，重建即重新掷色。
 func (TagStore) EnsureColor(ctx context.Context, q Queryer, name string, color TagColor) error {
 	_, err := q.ExecContext(ctx, `
 		INSERT OR IGNORE INTO tag_colors (name, color) VALUES (?, ?)
