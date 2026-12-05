@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { buildReadinessWarnings } from './session-ready-check.mjs'
+import { buildReadinessWarnings, formatAntigravitySessionStartOutput } from './session-ready-check.mjs'
 
 // 1. Session ready check is non-blocking (always exit 0) even outside a git repo
 {
@@ -76,6 +76,15 @@ import { buildReadinessWarnings } from './session-ready-check.mjs'
     inspectCoreArtifacts: () => ({ ok: true, missing: [] })
   })
   assert.deepEqual(healthyWarnings, [])
+}
+
+// 4. Antigravity SessionStart JSON output format
+{
+  assert.deepEqual(formatAntigravitySessionStartOutput([]), { injectSteps: [] })
+  const out = formatAntigravitySessionStartOutput(['warn-a'])
+  assert.equal(out.injectSteps.length, 1)
+  assert.match(out.injectSteps[0].systemMessage.systemMessage, /\[mono-ready-check\]/)
+  assert.match(out.injectSteps[0].systemMessage.systemMessage, /warn-a/)
 }
 
 console.log('.agents/hooks/session-ready-check.test.mjs: all assertions passed')

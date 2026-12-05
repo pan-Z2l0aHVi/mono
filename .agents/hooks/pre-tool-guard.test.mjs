@@ -8,6 +8,8 @@ import {
   evaluateHookPayload,
   evaluateShellCommand,
   extractApplyPatchPaths,
+  formatAntigravityPreToolOutput,
+  isAntigravityPayload,
   loadPolicy
 } from './pre-tool-guard.mjs'
 import { tokenizeShellCommands } from './shell-parser.mjs'
@@ -295,6 +297,120 @@ const policy = loadPolicy()
   })
   assert.equal(result.status, 2)
   assert.match(result.stderr, /fail-closed/)
+}
+
+// 6. Google Antigravity (App / agy CLI / IDE) hooks.json & PreToolUse payload protocol
+{
+  const fakeWorktree = { toplevel: '/fake/wt-feat', gitCommonDir: '/fake/mono/.git', isMainWorktree: false }
+  const agyHooks = JSON.parse(fs.readFileSync(path.join(repoRoot, '.agents/hooks.json'), 'utf8'))
+  assert.ok(
+    Array.isArray(agyHooks['mono-session-ready-check']?.SessionStart),
+    '.agents/hooks.json must define SessionStart'
+  )
+  assert.ok(Array.isArray(agyHooks['mono-pre-tool-guard']?.PreToolUse), '.agents/hooks.json must define PreToolUse')
+  const agyMatcher = new RegExp(`^(?:${agyHooks['mono-pre-tool-guard'].PreToolUse[0].matcher})$`)
+  for (const tool of ['write_file', 'edit_file', 'run_command']) {
+    assert.ok(agyMatcher.test(tool), `.agents/hooks.json PreToolUse matcher must match ${tool}`)
+  }
+
+  const agyWritePayload = {
+    hookEventName: 'PreToolUse',
+    cwd: '/fake/wt-feat',
+    toolCall: {
+      id: 'tc_1',
+      name: 'write_file',
+      args: { Path: '.agents/hooks.json', Content: '{}' }
+    }
+  }
+  assert.equal(isAntigravityPayload(agyWritePayload, []), true)
+  const writeVerdict = evaluateHookPayload(agyWritePayload, '/fake/wt-feat', {
+    policy,
+    env: {},
+    inspectGitWorktree: () => fakeWorktree
+  })
+  assert.equal(writeVerdict.blocked, true)
+  const writeOut = formatAntigravityPreToolOutput(writeVerdict)
+  assert.equal(writeOut.decision, 'deny')
+  assert.match(writeOut.reason, /pre-tool-guard/)
+
+  const agyRunBlocked = {
+    hookEventName: 'PreToolUse',
+    cwd: '/fake/mono',
+    toolCall: {
+      id: 'tc_2',
+      name: 'run_command',
+      args: { CommandLine: 'git commit --no-verify -m "x"' }
+    }
+  }
+  const runVerdict = evaluateHookPayload(agyRunBlocked, '/fake/mono', {
+    policy,
+    inspectGitWorktree: () => ({ toplevel: '/fake/mono', gitCommonDir: '/fake/mono/.git', isMainWorktree: true })
+  })
+  assert.equal(runVerdict.blocked, true)
+  assert.equal(formatAntigravityPreToolOutput(runVerdict).decision, 'deny')
+
+  const agyEditAllowed = {
+    hookEventName: 'PreToolUse',
+    cwd: '/fake/wt-feat',
+    toolCall: {
+      id: 'tc_3',
+      name: 'edit_file',
+      args: { Path: 'apps/interweave/backend/library/core/tag_service.go', Target: 'a', Replacement: 'b' }
+    }
+  }
+  const allowVerdict = evaluateHookPayload(agyEditAllowed, '/fake/wt-feat', {
+    policy,
+    env: {},
+    inspectGitWorktree: () => fakeWorktree
+  })
+  assert.equal(allowVerdict.blocked, false)
+  assert.deepEqual(formatAntigravityPreToolOutput(allowVerdict), { decision: 'allow' })
+}
+
+// 7. OpenAI Codex hooks.json & apply_patch tool_input.command protocol
+{
+  const fakeWorktree = { toplevel: '/fake/wt-feat', gitCommonDir: '/fake/mono/.git', isMainWorktree: false }
+  const codexHooks = JSON.parse(fs.readFileSync(path.join(repoRoot, '.codex/hooks.json'), 'utf8'))
+  assert.ok(Array.isArray(codexHooks.hooks?.SessionStart), '.codex/hooks.json must define hooks.SessionStart')
+  assert.ok(Array.isArray(codexHooks.hooks?.PreToolUse), '.codex/hooks.json must define hooks.PreToolUse')
+  const codexMatcher = new RegExp(`^(?:${codexHooks.hooks.PreToolUse[0].matcher})$`)
+  for (const tool of ['Bash', 'exec_command', 'apply_patch']) {
+    assert.ok(codexMatcher.test(tool), `.codex/hooks.json PreToolUse matcher must match ${tool}`)
+  }
+
+  const codexPatchAllowed = {
+    hook_event_name: 'PreToolUse',
+    cwd: '/fake/wt-feat',
+    tool_name: 'apply_patch',
+    tool_input: {
+      command: '*** Begin Patch\n*** Update File: apps/interweave/backend/library/core/tag_service.go\n*** End Patch'
+    }
+  }
+  assert.equal(
+    evaluateHookPayload(codexPatchAllowed, '/fake/wt-feat', {
+      policy,
+      env: {},
+      inspectGitWorktree: () => fakeWorktree
+    }).blocked,
+    false
+  )
+
+  const codexPatchBlocked = {
+    hook_event_name: 'PreToolUse',
+    cwd: '/fake/wt-feat',
+    tool_name: 'apply_patch',
+    tool_input: {
+      command: '*** Begin Patch\n*** Update File: .codex/hooks.json\n*** End Patch'
+    }
+  }
+  assert.equal(
+    evaluateHookPayload(codexPatchBlocked, '/fake/wt-feat', {
+      policy,
+      env: {},
+      inspectGitWorktree: () => fakeWorktree
+    }).blocked,
+    true
+  )
 }
 
 console.log('.agents/hooks/pre-tool-guard.test.mjs: all assertions passed')

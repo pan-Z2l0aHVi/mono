@@ -175,6 +175,10 @@ func (d *DB) initSchema() error {
 	//
 	// 补色失败不阻断启动。库结构已经就绪，颜色只是展示属性，没有能力让应用打不开；
 	// 缺色标签下次启动重试，OR IGNORE 让重放安全。schema 本身的失败仍然是 fail-fast。
+	// 启动时清理存量孤儿标签及其展示色，确保老库升级首启后即刻收敛。
+	if _, err := (TagStore{}).PruneOrphans(context.Background(), d.db); err != nil {
+		log.Printf("interweave: orphan tag prune failed, retrying on next start: %v", err)
+	}
 	if err := (TagStore{}).BackfillTagColors(context.Background(), d.db); err != nil {
 		log.Printf("interweave: tag color backfill failed, retrying on next start: %v", err)
 	}

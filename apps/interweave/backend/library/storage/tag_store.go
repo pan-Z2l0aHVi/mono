@@ -50,8 +50,8 @@ func (TagStore) Insert(ctx context.Context, q Queryer, tag TagModel) error {
 	return err
 }
 
-// 为标签确定展示色；同名标签已有颜色时保持原值。
-// 覆盖会让已确定颜色的标签改色，破坏「同名标签终身同色」，因此这里只补不写。
+// 为标签确定展示色；同名标签在其存在期间保持原色。
+// 覆盖会让存续中的标签改色，因此这里只补不写；标签被删除或孤儿清理时会同步删色，重建即重新掷色。
 func (TagStore) EnsureColor(ctx context.Context, q Queryer, name string, color TagColor) error {
 	_, err := q.ExecContext(ctx, `
 		INSERT OR IGNORE INTO tag_colors (name, color) VALUES (?, ?)
@@ -165,6 +165,34 @@ func scanTag(sc rowScanner) (TagModel, error) {
 	var tag TagModel
 	err := sc.Scan(&tag.ID, &tag.Name, &tag.Color, &tag.CreatedAt)
 	return tag, err
+}
+
+// DeleteColor 按标签名称清理展示色记录。
+func (TagStore) DeleteColor(ctx context.Context, q Queryer, name string) error {
+	_, err := q.ExecContext(ctx, `DELETE FROM tag_colors WHERE name = ?`, name)
+	return err
+}
+
+// PruneOrphans 清理所有不再被任何资源引用的孤儿标签及其孤立展示色，返回清理的标签行数。
+func (TagStore) PruneOrphans(ctx context.Context, q Queryer) (int64, error) {
+	res, err := q.ExecContext(ctx, `
+		DELETE FROM tags
+		WHERE NOT EXISTS (SELECT 1 FROM taggings tg WHERE tg.tag_id = tags.id)
+	`)
+	if err != nil {
+		return 0, err
+	}
+	pruned, err := res.RowsAffected()
+	if err != nil {
+		return 0, err
+	}
+	if _, err := q.ExecContext(ctx, `
+		DELETE FROM tag_colors
+		WHERE NOT EXISTS (SELECT 1 FROM tags t WHERE t.name = tag_colors.name)
+	`); err != nil {
+		return 0, err
+	}
+	return pruned, nil
 }
 
 // Delete 删除单个标签行；不存在时返回 ErrTagNotFound。

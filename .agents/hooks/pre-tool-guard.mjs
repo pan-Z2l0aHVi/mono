@@ -24,8 +24,8 @@ const CASE_INSENSITIVE_FS = process.platform === 'win32' || process.platform ===
 
 const FAST_PATH_REGEX = /\b(?:git|vp|npm|gh|tee|HUSKY|VP_GIT_HOOKS|VITE_GIT_HOOKS|hooksPath)\b|commit\.sh|--no-verify|>/
 const MAX_SHELL_RECURSION_DEPTH = 2
-const WRITE_TOOL_NAMES = new Set(['Edit', 'Write', 'MultiEdit', 'apply_patch'])
-const SHELL_TOOL_NAMES = new Set(['Bash', 'exec_command'])
+const WRITE_TOOL_NAMES = new Set(['Edit', 'Write', 'MultiEdit', 'apply_patch', 'write_file', 'edit_file'])
+const SHELL_TOOL_NAMES = new Set(['Bash', 'exec_command', 'run_command'])
 
 const compiledPolicyCache = new WeakMap()
 
@@ -161,7 +161,7 @@ export function extractWriteToolPaths(toolName, toolInput) {
   if (toolName === 'apply_patch') {
     if (typeof toolInput === 'string') return extractApplyPatchPaths(toolInput)
     if (toolInput && typeof toolInput === 'object') {
-      const candidate = toolInput.input ?? toolInput.patch ?? ''
+      const candidate = toolInput.input ?? toolInput.patch ?? toolInput.command ?? ''
       if (typeof candidate === 'string') return extractApplyPatchPaths(candidate)
     }
     return []
@@ -174,6 +174,9 @@ export function extractWriteToolPaths(toolName, toolInput) {
   }
   if (typeof toolInput.path === 'string' && toolInput.path.trim()) {
     paths.push(toolInput.path.trim())
+  }
+  if (typeof toolInput.Path === 'string' && toolInput.Path.trim()) {
+    paths.push(toolInput.Path.trim())
   }
   if (Array.isArray(toolInput.edits)) {
     for (const edit of toolInput.edits) {
@@ -417,9 +420,28 @@ export function evaluateShellCommand(commandText, cwd, deps = {}) {
   return evaluate(commandText, cwd, false, 0)
 }
 
+export function isAntigravityPayload(payload, argv = process.argv) {
+  return (
+    argv.includes('--antigravity') ||
+    (payload != null &&
+      typeof payload === 'object' &&
+      ('toolCall' in payload || 'hookEventName' in payload || 'workspacePaths' in payload))
+  )
+}
+
+export function formatAntigravityPreToolOutput(verdict) {
+  if (verdict.blocked) {
+    return {
+      decision: 'deny',
+      reason: `[pre-tool-guard] ${verdict.reason}`
+    }
+  }
+  return { decision: 'allow' }
+}
+
 export function evaluateHookPayload(payload, cwd = process.cwd(), deps = {}) {
-  const toolName = payload?.tool_name ?? ''
-  const toolInput = payload?.tool_input ?? {}
+  const toolName = payload?.tool_name ?? payload?.toolCall?.name ?? ''
+  const toolInput = payload?.tool_input ?? payload?.toolCall?.args ?? {}
   const policy = deps.policy ?? loadPolicy()
   const inspectWorktree = deps.inspectGitWorktree ?? inspectGitWorktree
 
@@ -440,19 +462,42 @@ export function evaluateHookPayload(payload, cwd = process.cwd(), deps = {}) {
   }
 
   if (SHELL_TOOL_NAMES.has(toolName)) {
-    const command = typeof toolInput === 'string' ? toolInput : (toolInput?.command ?? '')
+    const command = typeof toolInput === 'string' ? toolInput : (toolInput?.command ?? toolInput?.CommandLine ?? '')
     return evaluateShellCommand(command, cwd, deps)
   }
 
   return { blocked: false }
 }
 
+function resolvePayloadCwd(payload) {
+  if (typeof payload?.cwd === 'string' && payload.cwd) return payload.cwd
+  if (
+    Array.isArray(payload?.workspacePaths) &&
+    typeof payload.workspacePaths[0] === 'string' &&
+    payload.workspacePaths[0]
+  ) {
+    return payload.workspacePaths[0]
+  }
+  return process.cwd()
+}
+
 function main() {
   const raw = fs.readFileSync(0, 'utf8').trim()
-  if (!raw) return
+  const antigravityMode = process.argv.includes('--antigravity')
+  if (!raw) {
+    if (antigravityMode) {
+      process.stdout.write(`${JSON.stringify({ decision: 'allow' })}\n`)
+    }
+    return
+  }
   const payload = JSON.parse(raw)
-  const cwd = typeof payload?.cwd === 'string' && payload.cwd ? payload.cwd : process.cwd()
+  const useAntigravity = isAntigravityPayload(payload, process.argv)
+  const cwd = resolvePayloadCwd(payload)
   const verdict = evaluateHookPayload(payload, cwd)
+  if (useAntigravity) {
+    process.stdout.write(`${JSON.stringify(formatAntigravityPreToolOutput(verdict))}\n`)
+    return
+  }
   if (verdict.blocked) {
     process.stderr.write(`[pre-tool-guard] ${verdict.reason}\n`)
     process.exit(2)
@@ -460,12 +505,16 @@ function main() {
 }
 
 if (isMainModule(import.meta.url)) {
+  const antigravityMode = process.argv.includes('--antigravity')
   try {
     main()
   } catch (error) {
-    process.stderr.write(
-      `[pre-tool-guard] fail-closed error: ${error instanceof Error ? error.message : String(error)}\n`
-    )
+    const message = `[pre-tool-guard] fail-closed error: ${error instanceof Error ? error.message : String(error)}`
+    if (antigravityMode) {
+      process.stdout.write(`${JSON.stringify({ decision: 'deny', reason: message })}\n`)
+      process.exit(0)
+    }
+    process.stderr.write(`${message}\n`)
     process.exit(2)
   }
 }

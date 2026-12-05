@@ -191,7 +191,7 @@ type FindByLocationOutput struct {
 type ListTagsInput struct {
 	Prefix           string `json:"prefix,omitempty" jsonschema:"Optional tag name prefix filter (max 256 chars)"`
 	MinResourceCount *int   `json:"minResourceCount,omitempty" jsonschema:"Optional minimum resourceCount filter (inclusive)"`
-	MaxResourceCount *int   `json:"maxResourceCount,omitempty" jsonschema:"Optional maximum resourceCount filter (inclusive; pass 0 to list orphan tags)"`
+	MaxResourceCount *int   `json:"maxResourceCount,omitempty" jsonschema:"Optional maximum resourceCount filter (inclusive; unreferenced orphan tags are automatically pruned)"`
 	Limit            int    `json:"limit,omitempty" jsonschema:"Maximum tags to return (default 50, max 100)"`
 	Offset           int    `json:"offset,omitempty" jsonschema:"Pagination offset (default 0)"`
 }

@@ -31,8 +31,8 @@ func TestInitSchemaCreatesTagColorsTable(t *testing.T) {
 func TestBackfillTagColorsFillsLegacyDatabase(t *testing.T) {
 	ctx := context.Background()
 	db, path := openStoreTestDBAtPath(t)
-	seedStoreTag(t, db, "legacy-a")
-	seedStoreTag(t, db, "legacy-b")
+	seedStoreActiveTag(t, db, "legacy-a")
+	seedStoreActiveTag(t, db, "legacy-b")
 	dropTagColorsTable(t, db)
 
 	reopened, err := Open(path)
@@ -66,7 +66,7 @@ func TestBackfillTagColorsFillsLegacyDatabase(t *testing.T) {
 func TestBackfillTagColorsIsIdempotent(t *testing.T) {
 	ctx := context.Background()
 	db, path := openStoreTestDBAtPath(t)
-	seedStoreTag(t, db, "stable")
+	seedStoreActiveTag(t, db, "stable")
 	dropTagColorsTable(t, db)
 
 	first, err := Open(path)
@@ -227,4 +227,99 @@ func dropTagColorsTable(t *testing.T, db *DB) {
 
 func isKnownTagColor(color TagColor) bool {
 	return slices.Contains(TagColors, color)
+}
+
+// PruneOrphans 必须同时清掉零引用 tags 与无主 tag_colors，但保留仍被资源引用的标签与颜色。
+func TestPruneOrphansRemovesUnreferencedTagsAndColors(t *testing.T) {
+	ctx := context.Background()
+	db := openStoreTestDB(t)
+	tags := TagStore{}
+
+	seedStoreActiveTag(t, db, "active")
+	seedStoreTag(t, db, "orphan")
+	if err := tags.EnsureColor(ctx, db.SqlDB(), "active", TagColorBlue); err != nil {
+		t.Fatalf("EnsureColor(active): %v", err)
+	}
+	if err := tags.EnsureColor(ctx, db.SqlDB(), "orphan", TagColorRed); err != nil {
+		t.Fatalf("EnsureColor(orphan): %v", err)
+	}
+	if err := tags.EnsureColor(ctx, db.SqlDB(), "dangling-color", TagColorAmber); err != nil {
+		t.Fatalf("EnsureColor(dangling-color): %v", err)
+	}
+
+	pruned, err := tags.PruneOrphans(ctx, db.SqlDB())
+	if err != nil {
+		t.Fatalf("PruneOrphans: %v", err)
+	}
+	if pruned != 1 {
+		t.Fatalf("expected 1 pruned orphan tag, got %d", pruned)
+	}
+
+	active, err := tags.GetByName(ctx, db.SqlDB(), "active")
+	if err != nil || active.Color != TagColorBlue {
+		t.Fatalf("expected active tag with blue color, got %+v err=%v", active, err)
+	}
+	if _, err := tags.GetByName(ctx, db.SqlDB(), "orphan"); !errors.Is(err, ErrTagNotFound) {
+		t.Fatalf("expected orphan tag to be pruned, got %v", err)
+	}
+
+	var colorCount int
+	if err := db.SqlDB().QueryRowContext(ctx, `SELECT COUNT(*) FROM tag_colors WHERE name IN ('orphan', 'dangling-color')`).Scan(&colorCount); err != nil {
+		t.Fatalf("query orphan colors: %v", err)
+	}
+	if colorCount != 0 {
+		t.Fatalf("expected orphan and dangling tag_colors to be deleted, got %d", colorCount)
+	}
+}
+
+// 启动 Open 时自动清理存量孤儿标签及其孤立展示色，活跃标签保留并补色。
+func TestInitSchemaPrunesOrphanTagsOnOpen(t *testing.T) {
+	ctx := context.Background()
+	db, path := openStoreTestDBAtPath(t)
+	seedStoreActiveTag(t, db, "keep")
+	seedStoreTag(t, db, "stale-orphan")
+	if err := (TagStore{}).EnsureColor(ctx, db.SqlDB(), "stale-orphan", TagColorPink); err != nil {
+		t.Fatalf("EnsureColor(stale-orphan): %v", err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatalf("close db: %v", err)
+	}
+
+	reopened, err := Open(path)
+	if err != nil {
+		t.Fatalf("reopen db: %v", err)
+	}
+	t.Cleanup(func() { _ = reopened.Close() })
+
+	keep, err := (TagStore{}).GetByName(ctx, reopened.SqlDB(), "keep")
+	if err != nil || !isKnownTagColor(keep.Color) {
+		t.Fatalf("expected active tag to survive and get color, got %+v err=%v", keep, err)
+	}
+	if _, err := (TagStore{}).GetByName(ctx, reopened.SqlDB(), "stale-orphan"); !errors.Is(err, ErrTagNotFound) {
+		t.Fatalf("expected stale orphan tag to be pruned on Open, got %v", err)
+	}
+	var staleColorCount int
+	if err := reopened.SqlDB().QueryRowContext(ctx, `SELECT COUNT(*) FROM tag_colors WHERE name = 'stale-orphan'`).Scan(&staleColorCount); err != nil {
+		t.Fatalf("query stale color: %v", err)
+	}
+	if staleColorCount != 0 {
+		t.Fatalf("expected stale-orphan color row to be deleted on Open, got %d", staleColorCount)
+	}
+}
+
+func seedStoreActiveTag(t *testing.T, db *DB, name string) {
+	t.Helper()
+	seedStoreTag(t, db, name)
+	ctx := context.Background()
+	resID := "res-" + name
+	if err := (ResourceStore{}).Insert(ctx, db.SqlDB(), ResourceModel{
+		ID: resID, Title: name, Manual: true, CreatedAt: legacyTagCreatedAt, UpdatedAt: legacyTagCreatedAt,
+	}); err != nil {
+		t.Fatalf("insert resource %q: %v", resID, err)
+	}
+	if err := (TaggingStore{}).Insert(ctx, db.SqlDB(), TaggingModel{
+		ResourceID: resID, TagID: "tag-" + name, CreatedAt: legacyTagCreatedAt,
+	}); err != nil {
+		t.Fatalf("insert tagging %q: %v", name, err)
+	}
 }

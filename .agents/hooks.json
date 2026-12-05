@@ -1,0 +1,25 @@
+{
+  "mono-session-ready-check": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "node \"$(git rev-parse --show-toplevel)/.agents/hooks/session-ready-check.mjs\" --antigravity",
+        "timeout": 10
+      }
+    ]
+  },
+  "mono-pre-tool-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file|run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/.agents/hooks/pre-tool-guard.mjs\" --antigravity",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
