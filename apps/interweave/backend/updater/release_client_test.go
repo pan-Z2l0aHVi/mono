@@ -329,3 +329,31 @@ func TestFetchLatestStableFallsBackToWebFeedOnRateLimit(t *testing.T) {
 		t.Fatalf("expected release notes in Body, got %q", info.Body)
 	}
 }
+
+func TestFetchLatestStableWebFallbackPropagatesContextCancel(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+
+	apiSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	defer apiSrv.Close()
+
+	webSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		cancel()
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer webSrv.Close()
+
+	client := NewReleaseClient(ReleaseClientOptions{
+		APIBaseURL:      apiSrv.URL,
+		WebBaseURL:      webSrv.URL,
+		GOOS:            "windows",
+		GOARCH:          "amd64",
+		AllowCustomHost: true,
+	})
+
+	_, err := client.FetchLatestStable(ctx)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected context.Canceled, got %v", err)
+	}
+}

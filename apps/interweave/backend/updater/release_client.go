@@ -282,7 +282,9 @@ func (c *ReleaseClient) FetchLatestStable(ctx context.Context) (*ReleaseInfo, er
 			resp.Body.Close()
 			if info, fbErr := c.fetchLatestStableFromWeb(ctx); fbErr == nil {
 				return info, nil
-			} else if errors.Is(fbErr, ErrNoReleaseFound) || errors.Is(fbErr, ErrIncompleteRelease) {
+			} else if ctx.Err() != nil {
+				return nil, ctx.Err()
+			} else if errors.Is(fbErr, context.Canceled) || errors.Is(fbErr, context.DeadlineExceeded) || errors.Is(fbErr, ErrNoReleaseFound) || errors.Is(fbErr, ErrIncompleteRelease) {
 				return nil, fbErr
 			}
 			return nil, ErrRateLimited
@@ -364,6 +366,8 @@ type atomTextDTO struct {
 
 // fetchLatestStableFromWeb 在 GitHub REST API 触发匿名限流（403/429）时，
 // 降级读取 github.com 官方 releases.atom 与 expanded_assets 页面以绕开 API 60次/小时限制。
+// 稳定版契约前提：本仓预发布一律带 -alpha/-beta/-rc 后缀，正式形态 tag（interweave-vX.Y.Z）
+// 不用于 GitHub prerelease，因此 ParseInterweaveReleaseTag 的正则过滤与 API 路径等价。
 func (c *ReleaseClient) fetchLatestStableFromWeb(ctx context.Context) (*ReleaseInfo, error) {
 	feedURL := fmt.Sprintf("%s/%s/releases.atom", c.webBaseURL, c.repo)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, feedURL, nil)
