@@ -980,7 +980,7 @@ const meta = [
     }
     ]
   },
-  { label: 'p', content: "In <code>.wui-scroll</code> containers the token applies only on fine-pointer devices; coarse-pointer devices fall back to platform-native scrollbar styling. Document-level usage (for example <code>html { scrollbar-color: var(--wui-scrollbar-handle) transparent }</code>) is unaffected." },
+  { label: 'p', content: "In <code>.wui-scroll</code> containers the token applies only on fine-pointer devices; coarse-pointer devices fall back to platform-native scrollbar styling. For scrollbar width, Apple platforms (macOS / iOS) keep <code>scrollbar-width: auto</code>, while Windows and Linux desktops automatically receive <code>--wui-scrollbar-width: thin</code> on <code>document.documentElement</code> (overridable by consumers). Document-level usage (for example <code>html { scrollbar-color: var(--wui-scrollbar-handle) transparent }</code>) is unaffected." },
   { label: 'h3', id: 'section-28', content: "Shadow tokens" },
   {
     label: 'table',
