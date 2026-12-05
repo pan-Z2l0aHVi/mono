@@ -934,7 +934,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     expect(paddingTop).toBe(paddingLeft)
     expect(paddingBottom).toBe(paddingLeft)
     expect(paddingRight).toBeGreaterThan(paddingLeft)
-    expect(paddingRight).toBeGreaterThanOrEqual(dragZone!.getBoundingClientRect().width)
+    expect(paddingRight).toBeGreaterThanOrEqual(parseFloat(getComputedStyle(dragZone!).width))
     expect(parseFloat(bodyStyle.borderTopLeftRadius)).toBeCloseTo(
       firstNavLink!.getBoundingClientRect().height / 2 + paddingLeft,
       0

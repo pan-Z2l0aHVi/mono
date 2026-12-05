@@ -446,7 +446,7 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
       expect(paddingTop).toBe(paddingLeft)
       expect(paddingBottom).toBe(paddingLeft)
       expect(paddingRight).toBeGreaterThan(paddingLeft)
-      expect(paddingRight).toBeGreaterThanOrEqual(dragZone.getBoundingClientRect().width)
+      expect(paddingRight).toBeGreaterThanOrEqual(parseFloat(getComputedStyle(dragZone).width))
       expect(parseFloat(bodyStyle.borderTopLeftRadius)).toBeCloseTo(
         firstNavLink.getBoundingClientRect().height / 2 + paddingLeft,
         0
