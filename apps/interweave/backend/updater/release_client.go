@@ -5,8 +5,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"encoding/xml"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"net"
 	"net/http"
@@ -20,6 +22,7 @@ import (
 
 const (
 	defaultAPIBaseURL    = "https://api.github.com"
+	defaultWebBaseURL    = "https://github.com"
 	defaultRepository    = "pan-Z2l0aHVi/mono"
 	maxReleasePages      = 5
 	releasesPerPage      = 100
@@ -46,6 +49,10 @@ var (
 var (
 	checksumLinePattern = regexp.MustCompile(`^([0-9a-fA-F]{64})[ \t]+\*?(.+)$`)
 	linkNextPattern     = regexp.MustCompile(`<([^>]+)>;\s*rel="next"`)
+	htmlTagPattern      = regexp.MustCompile(`<[^>]+>`)
+	htmlBreakPattern    = regexp.MustCompile(`(?i)<br\s*/?>|</(?:p|div|li|h[1-6]|tr)>`)
+	htmlListItemPattern = regexp.MustCompile(`(?i)<li[^>]*>`)
+	assetHrefPattern    = regexp.MustCompile(`href="(/[^"]+/releases/download/[^"]+)"`)
 )
 
 // ProxyFunc 与 http.Transport.Proxy 同构，允许注入 backend/native/service.SystemProxy。
@@ -95,6 +102,7 @@ type githubAssetDTO struct {
 type ReleaseClientOptions struct {
 	Repository      string
 	APIBaseURL      string
+	WebBaseURL      string
 	GOOS            string
 	GOARCH          string
 	CacheDir        string
@@ -107,6 +115,7 @@ type ReleaseClientOptions struct {
 type ReleaseClient struct {
 	repo            string
 	apiBaseURL      string
+	webBaseURL      string
 	goos            string
 	goarch          string
 	cacheDir        string
@@ -125,6 +134,10 @@ func NewReleaseClient(opts ReleaseClientOptions) *ReleaseClient {
 	baseURL := strings.TrimRight(strings.TrimSpace(opts.APIBaseURL), "/")
 	if baseURL == "" {
 		baseURL = defaultAPIBaseURL
+	}
+	webBaseURL := strings.TrimRight(strings.TrimSpace(opts.WebBaseURL), "/")
+	if webBaseURL == "" {
+		webBaseURL = defaultWebBaseURL
 	}
 	diskFn := opts.DiskSpace
 	if diskFn == nil {
@@ -158,6 +171,7 @@ func NewReleaseClient(opts ReleaseClientOptions) *ReleaseClient {
 	c := &ReleaseClient{
 		repo:            repo,
 		apiBaseURL:      baseURL,
+		webBaseURL:      webBaseURL,
 		goos:            opts.GOOS,
 		goarch:          opts.GOARCH,
 		cacheDir:        opts.CacheDir,
@@ -266,6 +280,13 @@ func (c *ReleaseClient) FetchLatestStable(ctx context.Context) (*ReleaseInfo, er
 
 		if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests {
 			resp.Body.Close()
+			if info, fbErr := c.fetchLatestStableFromWeb(ctx); fbErr == nil {
+				return info, nil
+			} else if ctx.Err() != nil {
+				return nil, ctx.Err()
+			} else if errors.Is(fbErr, context.Canceled) || errors.Is(fbErr, context.DeadlineExceeded) || errors.Is(fbErr, ErrNoReleaseFound) || errors.Is(fbErr, ErrIncompleteRelease) {
+				return nil, fbErr
+			}
 			return nil, ErrRateLimited
 		}
 		if resp.StatusCode != http.StatusOK {
@@ -320,6 +341,196 @@ func (c *ReleaseClient) FetchLatestStable(ctx context.Context) (*ReleaseInfo, er
 		c.saveCache(firstETag, info)
 	}
 	return info, nil
+}
+
+type atomFeedDTO struct {
+	Entries []atomEntryDTO `xml:"entry"`
+}
+
+type atomEntryDTO struct {
+	Title   string        `xml:"title"`
+	ID      string        `xml:"id"`
+	Links   []atomLinkDTO `xml:"link"`
+	Content atomTextDTO   `xml:"content"`
+}
+
+type atomLinkDTO struct {
+	Rel  string `xml:"rel,attr"`
+	Href string `xml:"href,attr"`
+}
+
+type atomTextDTO struct {
+	Type string `xml:"type,attr"`
+	Body string `xml:",chardata"`
+}
+
+// fetchLatestStableFromWeb 在 GitHub REST API 触发匿名限流（403/429）时，
+// 降级读取 github.com 官方 releases.atom 与 expanded_assets 页面以绕开 API 60次/小时限制。
+// 稳定版契约前提：本仓预发布一律带 -alpha/-beta/-rc 后缀，正式形态 tag（interweave-vX.Y.Z）
+// 不用于 GitHub prerelease，因此 ParseInterweaveReleaseTag 的正则过滤与 API 路径等价。
+func (c *ReleaseClient) fetchLatestStableFromWeb(ctx context.Context) (*ReleaseInfo, error) {
+	feedURL := fmt.Sprintf("%s/%s/releases.atom", c.webBaseURL, c.repo)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, feedURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Accept", "application/atom+xml, application/xml, text/xml")
+	req.Header.Set("User-Agent", updaterUserAgent)
+
+	resp, err := c.checkClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	body, readErr := readLimited(resp.Body, 4<<20)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("web feed HTTP %d", resp.StatusCode)
+	}
+	if readErr != nil {
+		return nil, readErr
+	}
+
+	var feed atomFeedDTO
+	if err := xml.Unmarshal(body, &feed); err != nil {
+		return nil, err
+	}
+
+	var (
+		bestTag     string
+		bestHTMLURL string
+		bestBody    string
+		bestVersion SemVer
+		found       bool
+	)
+	for _, entry := range feed.Entries {
+		tag, htmlURL := extractAtomReleaseTag(entry, c.webBaseURL, c.repo)
+		if tag == "" {
+			continue
+		}
+		ver, ok := ParseInterweaveReleaseTag(tag)
+		if !ok {
+			continue
+		}
+		if !found || ver.Compare(bestVersion) > 0 {
+			found = true
+			bestVersion = ver
+			bestTag = tag
+			bestHTMLURL = htmlURL
+			bestBody = stripHTMLNotes(entry.Content.Body)
+		}
+	}
+	if !found {
+		return nil, ErrNoReleaseFound
+	}
+
+	assets, err := c.fetchExpandedAssets(ctx, bestTag)
+	if err != nil {
+		return nil, err
+	}
+	dto := &githubReleaseDTO{
+		TagName: bestTag,
+		HTMLURL: bestHTMLURL,
+		Body:    bestBody,
+		Assets:  assets,
+	}
+	return c.buildReleaseInfo(dto, bestVersion)
+}
+
+func (c *ReleaseClient) fetchExpandedAssets(ctx context.Context, tag string) ([]githubAssetDTO, error) {
+	assetsURL := fmt.Sprintf("%s/%s/releases/expanded_assets/%s", c.webBaseURL, c.repo, url.PathEscape(tag))
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, assetsURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", updaterUserAgent)
+
+	resp, err := c.checkClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	body, readErr := readLimited(resp.Body, 2<<20)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("expanded_assets HTTP %d", resp.StatusCode)
+	}
+	if readErr != nil {
+		return nil, readErr
+	}
+
+	matches := assetHrefPattern.FindAllStringSubmatch(string(body), -1)
+	assets := make([]githubAssetDTO, 0, len(matches))
+	seen := make(map[string]struct{}, len(matches))
+	for _, m := range matches {
+		relPath := html.UnescapeString(m[1])
+		idx := strings.LastIndex(relPath, "/")
+		if idx < 0 || idx+1 >= len(relPath) {
+			continue
+		}
+		rawName := relPath[idx+1:]
+		name, err := url.PathUnescape(rawName)
+		if err != nil || name == "" {
+			name = rawName
+		}
+		if _, dup := seen[name]; dup {
+			continue
+		}
+		seen[name] = struct{}{}
+		assets = append(assets, githubAssetDTO{
+			Name:               name,
+			BrowserDownloadURL: c.webBaseURL + relPath,
+		})
+	}
+	return assets, nil
+}
+
+func extractAtomReleaseTag(entry atomEntryDTO, webBaseURL string, repo string) (tag string, htmlURL string) {
+	for _, l := range entry.Links {
+		if l.Rel != "" && l.Rel != "alternate" {
+			continue
+		}
+		href := strings.TrimSpace(l.Href)
+		if idx := strings.Index(href, "/releases/tag/"); idx >= 0 {
+			rawTag := href[idx+len("/releases/tag/"):]
+			if q := strings.IndexAny(rawTag, "?#"); q >= 0 {
+				rawTag = rawTag[:q]
+			}
+			if decoded, err := url.PathUnescape(rawTag); err == nil && decoded != "" {
+				tag = decoded
+			} else {
+				tag = rawTag
+			}
+			if strings.HasPrefix(href, "/") {
+				htmlURL = webBaseURL + href
+			} else {
+				htmlURL = href
+			}
+			return tag, htmlURL
+		}
+	}
+	if idx := strings.LastIndex(entry.ID, "/"); idx >= 0 && idx+1 < len(entry.ID) {
+		tag = strings.TrimSpace(entry.ID[idx+1:])
+		htmlURL = fmt.Sprintf("%s/%s/releases/tag/%s", webBaseURL, repo, url.PathEscape(tag))
+	}
+	return tag, htmlURL
+}
+
+func stripHTMLNotes(raw string) string {
+	if strings.TrimSpace(raw) == "" {
+		return ""
+	}
+	s := htmlListItemPattern.ReplaceAllString(raw, "- ")
+	s = htmlBreakPattern.ReplaceAllString(s, "\n")
+	s = htmlTagPattern.ReplaceAllString(s, "")
+	s = html.UnescapeString(s)
+	lines := strings.Split(s, "\n")
+	out := make([]string, 0, len(lines))
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if trimmed != "" {
+			out = append(out, trimmed)
+		}
+	}
+	return strings.Join(out, "\n")
 }
 
 func (c *ReleaseClient) buildReleaseInfo(dto *githubReleaseDTO, version SemVer) (*ReleaseInfo, error) {
