@@ -479,6 +479,11 @@ func (s *Library) RemoveSyncFolderDetailed(ctx context.Context, folderID string,
 		if err := s.sync.DeleteFolder(ctx, tx, folderID); err != nil {
 			return err
 		}
+		if len(removedIDs) > 0 {
+			if _, err := s.tags.PruneOrphans(ctx, tx); err != nil {
+				return err
+			}
+		}
 		return s.sync.CleanupOrphanResourceMeta(ctx, tx)
 	})
 	if err != nil {

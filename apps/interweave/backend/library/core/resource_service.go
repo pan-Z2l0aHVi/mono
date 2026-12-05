@@ -347,6 +347,12 @@ func (s *Library) UpdateResource(ctx context.Context, resourceID string, input U
 			}
 		}
 
+		if input.Tags != nil || len(removeTags) > 0 {
+			if _, err := s.tags.PruneOrphans(ctx, tx); err != nil {
+				return err
+			}
+		}
+
 		return nil
 	})
 	if err != nil {
@@ -393,7 +399,11 @@ func (s *Library) DeleteResource(ctx context.Context, resourceID string, opts ..
 				}
 			}
 		}
-		return mapNotFound(s.resources.Delete(ctx, tx, resourceID))
+		if err := mapNotFound(s.resources.Delete(ctx, tx, resourceID)); err != nil {
+			return err
+		}
+		_, err = s.tags.PruneOrphans(ctx, tx)
+		return err
 	})
 	if err != nil {
 		return err
@@ -416,7 +426,11 @@ func (s *Library) DeleteResource(ctx context.Context, resourceID string, opts ..
 // 不写入 deleted_file，避免本地删除后日后还原同名文件被永久拉黑；走专属 SyncBatchEvent，不发 library:changed。
 func (s *Library) DeleteAutoSyncedResource(ctx context.Context, resourceID string) error {
 	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
-		return mapNotFound(s.resources.Delete(ctx, tx, resourceID))
+		if err := mapNotFound(s.resources.Delete(ctx, tx, resourceID)); err != nil {
+			return err
+		}
+		_, err := s.tags.PruneOrphans(ctx, tx)
+		return err
 	})
 	if err != nil {
 		return err

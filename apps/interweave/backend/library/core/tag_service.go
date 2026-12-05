@@ -100,10 +100,14 @@ func resolveOrCreateTag(ctx context.Context, tx *sql.Tx, tags storage.TagStore, 
 	return stored, nil
 }
 
-// RemoveTagFromResource 解除单个 Resource 的归属，不暗中改变其他资源。
+// RemoveTagFromResource 解除单个 Resource 的归属；若标签引用归零则同事务清理孤儿标签。
 func (s *Library) RemoveTagFromResource(ctx context.Context, resourceID string, tagID string, opts ...MutationOption) error {
 	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
-		return mapNotFound(s.taggings.Delete(ctx, tx, resourceID, tagID))
+		if err := mapNotFound(s.taggings.Delete(ctx, tx, resourceID, tagID)); err != nil {
+			return err
+		}
+		_, err := s.tags.PruneOrphans(ctx, tx)
+		return err
 	})
 	if err != nil {
 		return err
@@ -160,7 +164,8 @@ func (s *Library) DeleteTag(ctx context.Context, tagID string, force bool, opts 
 	var affectedResources []string
 	var detached int
 	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
-		if _, err := s.tags.Get(ctx, tx, trimmedID); err != nil {
+		existing, err := s.tags.Get(ctx, tx, trimmedID)
+		if err != nil {
 			return mapNotFound(err)
 		}
 		rids, err := s.tags.ListResourceIDsByTag(ctx, tx, trimmedID)
@@ -178,7 +183,10 @@ func (s *Library) DeleteTag(ctx context.Context, tagID string, force bool, opts 
 			detached = int(n)
 			affectedResources = rids
 		}
-		return mapNotFound(s.tags.Delete(ctx, tx, trimmedID))
+		if err := mapNotFound(s.tags.Delete(ctx, tx, trimmedID)); err != nil {
+			return err
+		}
+		return s.tags.DeleteColor(ctx, tx, existing.Name)
 	})
 	if err != nil {
 		return DeleteTagResult{}, err
@@ -280,7 +288,8 @@ func (s *Library) MergeTags(ctx context.Context, sourceTagIDs []string, targetTa
 			return mapNotFound(err)
 		}
 		for _, sid := range sources {
-			if _, err := s.tags.Get(ctx, tx, sid); err != nil {
+			srcTag, err := s.tags.Get(ctx, tx, sid)
+			if err != nil {
 				return mapNotFound(err)
 			}
 			rids, err := s.tags.ListResourceIDsByTag(ctx, tx, sid)
@@ -300,6 +309,9 @@ func (s *Library) MergeTags(ctx context.Context, sourceTagIDs []string, targetTa
 			reassigned += int(n)
 			if err := s.tags.Delete(ctx, tx, sid); err != nil {
 				return mapNotFound(err)
+			}
+			if err := s.tags.DeleteColor(ctx, tx, srcTag.Name); err != nil {
+				return err
 			}
 		}
 		return nil

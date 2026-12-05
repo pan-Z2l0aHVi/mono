@@ -167,6 +167,34 @@ func scanTag(sc rowScanner) (TagModel, error) {
 	return tag, err
 }
 
+// DeleteColor 按标签名称清理展示色记录。
+func (TagStore) DeleteColor(ctx context.Context, q Queryer, name string) error {
+	_, err := q.ExecContext(ctx, `DELETE FROM tag_colors WHERE name = ?`, name)
+	return err
+}
+
+// PruneOrphans 清理所有不再被任何资源引用的孤儿标签及其孤立展示色，返回清理的标签行数。
+func (TagStore) PruneOrphans(ctx context.Context, q Queryer) (int64, error) {
+	res, err := q.ExecContext(ctx, `
+		DELETE FROM tags
+		WHERE NOT EXISTS (SELECT 1 FROM taggings tg WHERE tg.tag_id = tags.id)
+	`)
+	if err != nil {
+		return 0, err
+	}
+	pruned, err := res.RowsAffected()
+	if err != nil {
+		return 0, err
+	}
+	if _, err := q.ExecContext(ctx, `
+		DELETE FROM tag_colors
+		WHERE NOT EXISTS (SELECT 1 FROM tags t WHERE t.name = tag_colors.name)
+	`); err != nil {
+		return 0, err
+	}
+	return pruned, nil
+}
+
 // Delete 删除单个标签行；不存在时返回 ErrTagNotFound。
 func (TagStore) Delete(ctx context.Context, q Queryer, id string) error {
 	res, err := q.ExecContext(ctx, `DELETE FROM tags WHERE id = ?`, id)
