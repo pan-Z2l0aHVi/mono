@@ -4,7 +4,7 @@ import { lucideShapes } from '@greypan/web-ui/icons'
 import { Virtualizer } from 'virtua/vue'
 import { computed, ref } from 'vue'
 
-import { primarySource, tagClass } from '@/components/library/presentation'
+import { hasActiveTextSelection, primarySource, tagClass } from '@/components/library/presentation'
 import ResourceRow from '@/components/library/ResourceRow.vue'
 import type { MapDrawerMode } from '@/components/map/mapSession'
 import { MonoDigits } from '@/components/mono-digits'
@@ -44,11 +44,6 @@ const resourceSectionTitle = computed(() => {
   return '关联资源'
 })
 const noopEditorRef = () => {}
-
-function hasActiveTextSelection(): boolean {
-  const sel = window.getSelection()
-  return Boolean(sel && !sel.isCollapsed && sel.toString().trim().length > 0)
-}
 
 function handleRowSelect(resource: ResourceView) {
   if (hasActiveTextSelection()) return

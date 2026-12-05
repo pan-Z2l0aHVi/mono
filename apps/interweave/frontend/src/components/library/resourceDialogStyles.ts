@@ -14,3 +14,5 @@ export const resourceDialogEmptyClass =
   'grid h-full min-h-0 place-items-center rounded-[18px] bg-white dark:bg-(--wui-color-surface-raised)'
 export const resourceDialogRowClass =
   "relative flex min-w-0 items-start justify-between gap-4 px-2.5 py-2 after:absolute after:inset-x-2.5 after:bottom-0 after:h-px after:bg-(--interweave-divider) after:content-['']"
+export const resourceDialogScrollbarFocusClass =
+  '[&_[data-overlayscrollbars-viewport]:focus-visible]:outline-3 [&_[data-overlayscrollbars-viewport]:focus-visible]:outline-offset-2 [&_[data-overlayscrollbars-viewport]:focus-visible]:outline-(--wui-color-focus-ring,rgb(0_136_255/0.4))'

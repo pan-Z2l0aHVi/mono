@@ -28,7 +28,7 @@ import { z } from 'zod'
 import { MonoDigits } from '@/components/mono-digits'
 import { selectLitEditor, useEditorFocusRestore } from '@/composables/useEditorFocusRestore'
 import type { LibraryQueueItem } from '@/services/library'
-import { wailsPlatformOS } from '@/services/runtime'
+import { isWindowsPlatform } from '@/services/runtime'
 import type { ResourceSourceView, TagColor } from '@/stores/library'
 
 import { ResourceKind } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
@@ -41,7 +41,8 @@ import {
   resourceDialogColumnClass,
   resourceDialogEmptyClass,
   resourceDialogQueueClass,
-  resourceDialogRowClass
+  resourceDialogRowClass,
+  resourceDialogScrollbarFocusClass
 } from './resourceDialogStyles'
 import ResourceLinkDialog from './ResourceLinkDialog.vue'
 import ResourceTag from './ResourceTag.vue'
@@ -85,7 +86,7 @@ defineExpose({
   }
 })
 
-const isWindows = computed(() => wailsPlatformOS() === 'windows')
+const isWindows = computed(() => isWindowsPlatform())
 const pickerDropdownRef = ref<WebUiDropdown | null>(null)
 const dragActive = ref(false)
 
@@ -518,8 +519,8 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
         <OverlayScrollbarsComponent
           v-if="queue.length"
           :options="appScrollbarsOptions"
-          :class="resourceDialogQueueClass"
-          class="[&_[data-overlayscrollbars-viewport]:focus-visible]:rounded-[18px] [&_[data-overlayscrollbars-viewport]:focus-visible]:outline-3 [&_[data-overlayscrollbars-viewport]:focus-visible]:outline-offset-2 [&_[data-overlayscrollbars-viewport]:focus-visible]:outline-(--wui-color-focus-ring,rgb(0_136_255/0.4))"
+          :class="[resourceDialogQueueClass, resourceDialogScrollbarFocusClass]"
+          class="[&_[data-overlayscrollbars-viewport]:focus-visible]:rounded-[18px]"
           @os-initialized="handleQueueScrollbarsInitialized"
           @os-destroyed="handleQueueScrollbarsDestroyed"
         >

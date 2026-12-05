@@ -757,8 +757,7 @@ msgstr "修改 {0} 的名称"
 #: src/components/library/AddDialog.vue
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/DetailDrawer.vue
-#: src/components/library/ResourceList.vue
-#: src/pages/map/index.vue
+#: src/components/library/ResourceContextMenuItems.vue
 msgid "重命名"
 msgstr "重命名"
 
@@ -859,10 +858,9 @@ msgstr "仍要导入"
 
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/EditTagsDialog.vue
-#: src/components/library/ResourceList.vue
+#: src/components/library/ResourceContextMenuItems.vue
 #: src/components/library/Toolbar.vue
 #: src/components/library/Toolbar.vue
-#: src/pages/map/index.vue
 msgid "标签"
 msgstr "标签"
 
@@ -899,7 +897,6 @@ msgstr "更新标签"
 
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/PreviewDrawer.vue
-#: src/components/library/ResourceList.vue
 msgid "系统默认应用"
 msgstr "系统默认应用"
 
@@ -930,7 +927,7 @@ msgstr "拷贝"
 
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/PreviewDrawer.vue
-#: src/components/library/ResourceList.vue
+#: src/components/library/ResourceContextMenuItems.vue
 #: src/components/library/RestoreDialog.vue
 msgid "找回资源"
 msgstr "找回资源"
@@ -1085,7 +1082,6 @@ msgid "暂时无法打开资源库"
 msgstr "暂时无法打开资源库"
 
 #: src/components/library/PreviewDrawer.vue
-#: src/components/library/ResourceList.vue
 msgid "打开方式"
 msgstr "打开方式"
 
@@ -1094,22 +1090,19 @@ msgid "正在载入资源库"
 msgstr "正在载入资源库"
 
 #: src/components/library/PreviewDrawer.vue
-#: src/components/library/ResourceList.vue
-#: src/pages/map/index.vue
+#: src/components/library/ResourceContextMenuItems.vue
 msgid "详情"
 msgstr "详情"
 
-#: src/components/library/ResourceList.vue
-#: src/pages/map/index.vue
+#: src/components/library/ResourceContextMenuItems.vue
 msgid "设为桌面壁纸"
 msgstr "设为桌面壁纸"
 
-#: src/components/library/ResourceList.vue
+#: src/components/library/ResourceContextMenuItems.vue
 #: src/components/library/Toolbar.vue
 #: src/components/library/Toolbar.vue
 #: src/pages/library/index.vue
 #: src/pages/library/index.vue
-#: src/pages/map/index.vue
 #: src/pages/map/index.vue
 msgid "删除"
 msgstr "删除"
@@ -1900,7 +1893,7 @@ msgstr "跳过"
 msgid "图谱"
 msgstr "图谱"
 
-#: src/components/library/ResourceList.vue
+#: src/components/library/ResourceContextMenuItems.vue
 msgid "批量删除"
 msgstr "批量删除"
 

@@ -37,7 +37,7 @@ import {
   type SyncFolderDTO,
   type SyncPrescanResultDTO
 } from '@/services/library'
-import { wailsPlatformOS } from '@/services/runtime'
+import { isWindowsPlatform } from '@/services/runtime'
 
 const SYNC_IMPORT_CONFIRM_THRESHOLD = 20
 
@@ -109,7 +109,7 @@ type ExclusionsTab = 'manual' | 'deleted'
 const exclusionsFolderId = ref<string | null>(null)
 const exclusionsTab = ref<ExclusionsTab>('manual')
 const exclusionPickerDropdownRef = ref<WebUiDropdown | null>(null)
-const isWindows = computed(() => wailsPlatformOS() === 'windows')
+const isWindows = computed(() => isWindowsPlatform())
 
 // Remove folder dialog state
 const removingFolderId = ref<string | null>(null)

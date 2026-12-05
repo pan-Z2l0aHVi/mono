@@ -1,34 +1,17 @@
 <script setup lang="ts">
 import type { WebUiContextMenu, WebUiEditableText, WebUiEvent } from '@greypan/web-ui'
-import {
-  icOutlineContentCopy,
-  lucideExternalLink,
-  lucideImage,
-  lucideInfo,
-  lucidePenLine,
-  lucideRefreshCw,
-  lucideTags,
-  octiconTrash16
-} from '@greypan/web-ui/icons'
 import { WindowVirtualizer } from 'virtua/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { useEditorFocusRestore } from '@/composables/useEditorFocusRestore'
-import { wailsPlatformOS } from '@/services/runtime'
+import { copyShortcutHint as getCopyShortcutHint, isPrimaryModifier } from '@/services/runtime'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 
 import { FocusNavigator, rowFocusTarget } from './focusNavigator'
-import { arrowUpRight } from './icons'
-import {
-  availableFileSource,
-  copyableSource,
-  copyLocationLabel,
-  fileManagerIcon,
-  fileManagerLabel,
-  primarySource
-} from './presentation'
+import { availableFileSource, hasActiveTextSelection, primarySource, wallpaperCapableResource } from './presentation'
 import type { NameEditorRef } from './rename'
 import { createResourceContextMenu } from './resourceContextMenu'
+import ResourceContextMenuItems from './ResourceContextMenuItems.vue'
 import ResourceRow from './ResourceRow.vue'
 import { SweepScrollController } from './sweepScroll'
 
@@ -282,23 +265,13 @@ function handleRowsKeydown(event: KeyboardEvent) {
   const isListOrRow = target === rowsRef.value || target.closest('[data-resource-row]') === target
   if (!isListOrRow) return
 
-  if (
-    event.key.toLowerCase() === 'a' &&
-    !event.shiftKey &&
-    isPrimarySelectionModifier(event) &&
-    props.resources.length > 0
-  ) {
+  if (event.key.toLowerCase() === 'a' && !event.shiftKey && isPrimaryModifier(event) && props.resources.length > 0) {
     event.preventDefault()
     emit('selectAll')
     return
   }
 
-  if (
-    event.key.toLowerCase() === 'c' &&
-    !event.shiftKey &&
-    isPrimarySelectionModifier(event) &&
-    !hasActiveTextSelection()
-  ) {
+  if (event.key.toLowerCase() === 'c' && !event.shiftKey && isPrimaryModifier(event) && !hasActiveTextSelection()) {
     const resource =
       target === rowsRef.value
         ? (props.resources.find(item => item.id === props.activeResourceId) ?? null)
@@ -555,27 +528,12 @@ function handleBlankContextMenu(event: MouseEvent) {
   }
 }
 
-function isMacPlatform(): boolean {
-  const os = wailsPlatformOS()
-  return os === 'darwin' || (!os && /Macintosh|Mac OS X/.test(window.navigator.userAgent))
-}
-
-function isPrimarySelectionModifier(event: MouseEvent | KeyboardEvent): boolean {
-  return isMacPlatform()
-    ? event.metaKey && !event.ctrlKey && !event.altKey
-    : event.ctrlKey && !event.metaKey && !event.altKey
-}
-
-function hasActiveTextSelection(): boolean {
-  return Boolean(window.getSelection?.()?.toString().trim())
-}
-
-const copyShortcutHint = computed(() => (isMacPlatform() ? '⌘C' : 'Ctrl+C'))
+const copyShortcutHint = computed(() => getCopyShortcutHint())
 
 function onRowSelect(resource: ResourceView, event?: MouseEvent) {
   if (sweep.consumeRowClick()) return
   if (!props.selectionMode && hasActiveTextSelection()) return
-  if (event && isPrimarySelectionModifier(event)) {
+  if (event && isPrimaryModifier(event)) {
     event.preventDefault()
     emit('modifierSelect', resource)
     return
@@ -592,11 +550,8 @@ function onBeforeUnmountHooks() {
 
 onBeforeUnmount(onBeforeUnmountHooks)
 
-const openWithMenuLabel = computed(() => '打开方式')
-const defaultOpenWithAppLabel = computed(() => '系统默认应用')
-
 const isBatchContextMenu = computed(() => props.selectionMode && props.checkedIds.length > 1)
-const deleteMenuLabel = computed(() => (isBatchContextMenu.value ? '批量删除' : '删除'))
+const batchContextCount = computed(() => (props.selectionMode ? props.checkedIds.length : 0))
 
 function handleOpenDefault(resource: ResourceView | null) {
   if (isBatchContextMenu.value) return
@@ -623,29 +578,11 @@ function handleCopyLocation(source: ResourceSourceView | null) {
   closeContextMenu()
 }
 
-/*
- * 壁纸入口的可用形态：kind 为 image 且首选来源可信。锁定 preferred（而不是 sources.find 第一个
- * 可用项）：一键原子替换后首选图片可能不在首位，菜单按 preferred 判定，点击才不会给错来源。
- * file 来源要求 available（文件不在原处设置只会报错）；URL 来源不看 available（与预览同一口径：
- * 上次抓取失败不代表链接死了），有 location 就交给后端，失败由反馈通道提示。
- */
-function wallpaperCapableResource(resource: ResourceView | null): ResourceView | null {
-  if (!resource || resource.kind !== 'image') return null
-  const source = primarySource(resource)
-  if (!source) return null
-  if (source.type === 'url') return source.location ? resource : null
-  return source.available ? resource : null
-}
-
 function handleSetWallpaper(resource: ResourceView | null) {
   if (isBatchContextMenu.value) return
   const target = wallpaperCapableResource(resource)
   if (target) emit('setWallpaper', target)
   closeContextMenu()
-}
-
-function contextUnavailableSource(resource: ResourceView | null) {
-  return resource?.sources.find(source => !source.available) ?? null
 }
 
 function handleStartRename(resource: ResourceView | null) {
@@ -854,111 +791,28 @@ function handleRenameChange(resource: ResourceView, event: WebUiEvent<WebUiEdita
       子节点，关闭时被正确隐藏；打开时组件把整块搬进 portal panel，而 panel 是普通 div、没有
       shadow root，这个属性在那边是惰性的，项照常显示。
     -->
-    <div class="contents" slot="context-menu-hidden">
-      <web-ui-dropdown-item
-        v-if="contextResource"
-        :disabled="isBatchContextMenu"
-        @click="handleDetail(contextResource)"
-      >
-        <web-ui-icon slot="prefix" :icon="lucideInfo" :size="14" />
-        详情
-      </web-ui-dropdown-item>
-      <web-ui-dropdown-item v-if="contextResource?.available" submenu :disabled="isBatchContextMenu">
-        <web-ui-icon slot="prefix" :icon="arrowUpRight" :size="14" />
-        {{ openWithMenuLabel }}
-        <web-ui-dropdown-item :disabled="isBatchContextMenu" @click="handleOpenDefault(contextResource)">
-          <img
-            v-if="defaultOpenWithIconUrl"
-            slot="prefix"
-            :src="defaultOpenWithIconUrl"
-            alt=""
-            width="18"
-            height="18"
-            style="width: 18px; height: 18px"
-            class="shrink-0 rounded object-contain [-webkit-user-drag:none]"
-            draggable="false"
-          />
-          <web-ui-icon v-else slot="prefix" :icon="lucideExternalLink" :size="14" />
-          {{ defaultOpenWithName || defaultOpenWithAppLabel }}
-        </web-ui-dropdown-item>
-        <web-ui-dropdown-item
-          v-if="availableFileSource(contextResource)"
-          :disabled="isBatchContextMenu"
-          @click="handleShowInFileManager(contextResource)"
-        >
-          <img
-            v-if="fileManagerIconUrl"
-            slot="prefix"
-            :src="fileManagerIconUrl"
-            alt=""
-            width="18"
-            height="18"
-            style="width: 18px; height: 18px"
-            class="shrink-0 rounded object-contain [-webkit-user-drag:none]"
-            draggable="false"
-          />
-          <web-ui-icon v-else slot="prefix" :icon="fileManagerIcon()" :size="14" />
-          {{ fileManagerLabel() }}
-        </web-ui-dropdown-item>
-      </web-ui-dropdown-item>
-      <web-ui-dropdown-item
-        v-if="contextResource?.available"
-        :disabled="isBatchContextMenu"
-        @click="handleCopy(contextResource)"
-      >
-        <web-ui-icon slot="prefix" :icon="icOutlineContentCopy" :size="14" />
-        拷贝
-        <span slot="suffix" class="text-xs text-(--wui-color-text-tertiary)">{{ copyShortcutHint }}</span>
-      </web-ui-dropdown-item>
-      <web-ui-dropdown-item
-        v-if="copyableSource(contextResource)"
-        :disabled="isBatchContextMenu"
-        @click="handleCopyLocation(copyableSource(contextResource))"
-      >
-        <web-ui-icon slot="prefix" :icon="icOutlineContentCopy" :size="14" />
-        {{ copyLocationLabel(copyableSource(contextResource)!) }}
-      </web-ui-dropdown-item>
-      <web-ui-dropdown-item
-        v-if="wallpaperCapableResource(contextResource)"
-        :disabled="isBatchContextMenu"
-        @click="handleSetWallpaper(contextResource)"
-      >
-        <web-ui-icon slot="prefix" :icon="lucideImage" :size="14" />
-        设为桌面壁纸
-      </web-ui-dropdown-item>
-      <web-ui-dropdown-divider />
-      <web-ui-dropdown-item
-        v-if="contextResource"
-        :disabled="isBatchContextMenu"
-        @click="handleStartRename(contextResource)"
-      >
-        <web-ui-icon slot="prefix" :icon="lucidePenLine" :size="14" />
-        重命名
-      </web-ui-dropdown-item>
-      <web-ui-dropdown-item
-        v-if="contextResource && !contextResource.available && contextUnavailableSource(contextResource)"
-        :disabled="isBatchContextMenu"
-        @click="handleRecover(contextUnavailableSource(contextResource))"
-      >
-        <web-ui-icon slot="prefix" :icon="lucideRefreshCw" :size="14" />
-        找回资源
-      </web-ui-dropdown-item>
-      <web-ui-dropdown-item
-        v-if="contextResource?.available"
-        :disabled="isBatchContextMenu"
-        @click="handleTags(contextResource)"
-      >
-        <web-ui-icon slot="prefix" :icon="lucideTags" :size="14" />
-        标签
-      </web-ui-dropdown-item>
-      <web-ui-dropdown-divider />
-      <web-ui-dropdown-item
-        style="color: var(--wui-color-danger, #dc2626); --wui-icon-color: var(--wui-color-danger, #dc2626)"
-        @click="handleDelete(contextResource)"
-      >
-        <web-ui-icon slot="prefix" class="[--wui-icon-color:var(--wui-color-danger)]" :icon="octiconTrash16" />
-        {{ deleteMenuLabel }}
-      </web-ui-dropdown-item>
-    </div>
+    <ResourceContextMenuItems
+      :resource="contextResource"
+      :batch-count="batchContextCount"
+      :default-open-with-name="defaultOpenWithName"
+      :default-open-with-icon-url="defaultOpenWithIconUrl"
+      :file-manager-icon-url="fileManagerIconUrl"
+      :copy-shortcut-hint="copyShortcutHint"
+      @detail="handleDetail"
+      @open-default="handleOpenDefault"
+      @show-in-file-manager="
+        source => {
+          if (!isBatchContextMenu) emit('showInFileManager', source)
+          closeContextMenu()
+        }
+      "
+      @copy="handleCopy"
+      @copy-location="handleCopyLocation"
+      @set-wallpaper="handleSetWallpaper"
+      @start-rename="handleStartRename"
+      @recover="handleRecover"
+      @edit-tags="handleTags"
+      @delete="handleDelete"
+    />
   </web-ui-context-menu>
 </template>

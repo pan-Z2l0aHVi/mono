@@ -16,6 +16,7 @@ import { computed, onScopeDispose, ref, watch } from 'vue'
 import CopyIconButton from '@/components/CopyIconButton.vue'
 import HelpTooltip from '@/components/HelpTooltip.vue'
 import SyncFoldersSettings from '@/components/SyncFoldersSettings.vue'
+import { useCopiedState } from '@/composables/useCopiedState'
 import { webUiCloseLabel } from '@/i18n'
 import { createLibraryRuntime } from '@/services/library'
 import { useSettingsStore, type LocalePreference, type ThemeAppearance } from '@/stores/settings'
@@ -55,17 +56,10 @@ const activeTab = ref<SettingsTab>('general')
 
 /** MCP 端口数字输入的编辑值；持久化与合法性校验统一归 Go，提交后回落到真实值。 */
 const mcpPortDraft = ref<number>(mcpPort.value)
-const mcpEndpointCopied = ref(false)
+const { isCopied: isMCPEndpointCopied, markCopied: markMCPEndpointCopied, reset: clearCopyTimer } = useCopiedState(2000)
+const mcpEndpointCopied = computed(() => isMCPEndpointCopied('mcp-endpoint'))
 const mcpRetrying = ref(false)
-let copyResetTimer: ReturnType<typeof setTimeout> | null = null
 let portCommitTimer: ReturnType<typeof setTimeout> | null = null
-
-function clearCopyTimer() {
-  if (copyResetTimer !== null) {
-    clearTimeout(copyResetTimer)
-    copyResetTimer = null
-  }
-}
 
 function clearPortCommitTimer() {
   if (portCommitTimer !== null) {
@@ -75,7 +69,6 @@ function clearPortCommitTimer() {
 }
 
 onScopeDispose(() => {
-  clearCopyTimer()
   clearPortCommitTimer()
 })
 
@@ -93,7 +86,6 @@ watch(
     } else {
       clearCopyTimer()
       clearPortCommitTimer()
-      mcpEndpointCopied.value = false
     }
   },
   { flush: 'sync' }
@@ -220,15 +212,9 @@ function handleMCPPortChange(event: Event) {
 function copyMCPEndpoint() {
   const url = mcpEndpointUrl.value
   if (!url) return
-  mcpEndpointCopied.value = true
-  clearCopyTimer()
-  copyResetTimer = setTimeout(() => {
-    mcpEndpointCopied.value = false
-    copyResetTimer = null
-  }, 2000)
+  markMCPEndpointCopied('mcp-endpoint')
   void libraryRuntime.system.writeClipboardText(url).catch(() => {
     clearCopyTimer()
-    mcpEndpointCopied.value = false
     toast.warning('无法写入剪贴板，请重试')
   })
 }

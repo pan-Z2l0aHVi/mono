@@ -34,6 +34,7 @@ import PreviewImage from './PreviewImage.vue'
 import PreviewMarkdown from './PreviewMarkdown.vue'
 import { createPreviewSession } from './previewSession'
 import ResourceThumbnail from './ResourceThumbnail.vue'
+import SystemAppIcon from './SystemAppIcon.vue'
 import {
   SAMPLE_CANVAS_EDGE,
   THUMBNAIL_JPEG_QUALITY,
@@ -870,33 +871,11 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
             <web-ui-icon slot="prefix" :icon="arrowUpRight" :size="14" />
             {{ openWithMenuLabel }}
             <web-ui-dropdown-item @click="handleMoreOpenExternal">
-              <img
-                v-if="defaultOpenWithIconUrl"
-                slot="prefix"
-                :src="defaultOpenWithIconUrl"
-                alt=""
-                width="18"
-                height="18"
-                style="width: 18px; height: 18px"
-                class="shrink-0 rounded object-contain [-webkit-user-drag:none]"
-                draggable="false"
-              />
-              <web-ui-icon v-else slot="prefix" :icon="lucideExternalLink" :size="14" />
+              <SystemAppIcon :icon-url="defaultOpenWithIconUrl" :fallback-icon="lucideExternalLink" />
               {{ defaultOpenWithName || defaultOpenWithAppLabel }}
             </web-ui-dropdown-item>
             <web-ui-dropdown-item v-if="availableFileSource(resource)" @click="handleMoreShowInFileManager">
-              <img
-                v-if="fileManagerIconUrl"
-                slot="prefix"
-                :src="fileManagerIconUrl"
-                alt=""
-                width="18"
-                height="18"
-                style="width: 18px; height: 18px"
-                class="shrink-0 rounded object-contain [-webkit-user-drag:none]"
-                draggable="false"
-              />
-              <web-ui-icon v-else slot="prefix" :icon="fileManagerIcon()" :size="14" />
+              <SystemAppIcon :icon-url="fileManagerIconUrl" :fallback-icon="fileManagerIcon()" />
               {{ fileManagerLabel() }}
             </web-ui-dropdown-item>
           </web-ui-dropdown-item>
