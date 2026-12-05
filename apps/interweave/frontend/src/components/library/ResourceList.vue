@@ -89,7 +89,7 @@ function preventScrimContextMenu(event: MouseEvent) {
 const contextMenuRef = ref<WebUiContextMenu>()
 const rowsRef = ref<HTMLElement | null>(null)
 const emptyTitle = computed(
-  () => props.emptyTitle ?? (props.runtimeAvailable ? '还没有收藏任何资源' : '暂时无法打开资源库')
+  () => props.emptyTitle ?? (props.runtimeAvailable ? '资源库还是空的' : '暂时无法打开资源库')
 )
 const checkedSet = computed(() => new Set(props.checkedIds))
 

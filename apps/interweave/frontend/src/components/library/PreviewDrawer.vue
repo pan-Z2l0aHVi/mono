@@ -716,7 +716,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
         <web-ui-empty
           v-if="state.status === 'failed'"
           :size="72"
-          title="无法播放这个音乐"
+          title="无法播放这段音频"
           description="文件可能已被移动或编码不受支持，可尝试找回或在默认应用中播放。"
         >
           <web-ui-icon slot="icon" :icon="unavailableResourceIcon(resource.kind, session.source.value)" :size="40" />

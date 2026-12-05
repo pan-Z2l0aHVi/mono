@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { toast, type WebUiDialog, type WebUiEvent, type WebUiTextarea } from '@greypan/web-ui'
 import { lucideClipboardPaste, octiconTrash16 } from '@greypan/web-ui/icons'
+import { useForm } from '@tanstack/vue-form'
 import { Virtualizer } from 'virtua/vue'
 import { computed, ref, watch } from 'vue'
+import { z } from 'zod'
 
 import { MonoDigits } from '@/components/mono-digits'
 import { createLibraryRuntime } from '@/services/library'
@@ -14,18 +16,50 @@ const props = defineProps<{ open: boolean; initialValue: string; mode: 'add' | '
 /** submit 一律传数组：add 模式是多链接，restore 模式固定一条。 */
 const emit = defineEmits<{ 'update:open': [value: boolean]; submit: [urls: string[]] }>()
 const runtime = createLibraryRuntime()
-const draft = ref('')
 // 剪贴板 HTML 与来源地址独立保存：它们只在「粘贴」时提供，用户一旦手动编辑文本就作废。
 const clipboardHTML = ref('')
 const clipboardBaseURL = ref('')
 const dismissed = ref(new Set<string>())
 const previewScroll = ref<HTMLElement | undefined>(undefined)
 
+const linkFormSchema = z.object({
+  draft: z.string().trim().min(1, '请输入有效的网页链接')
+})
+
+const form = useForm({
+  defaultValues: {
+    draft: ''
+  },
+  validators: {
+    onSubmit: linkFormSchema
+  },
+  onSubmit: ({ value }) => {
+    if (props.mode === 'restore') {
+      const url = normalizeLibraryURL(value.draft)
+      if (!url) {
+        toast.error('请输入有效的网页链接', { position: 'top-center' })
+        return
+      }
+      emit('submit', [url])
+      emit('update:open', false)
+      return
+    }
+    if (!candidates.value.length) return
+    emit(
+      'submit',
+      candidates.value.map(candidate => candidate.url)
+    )
+    emit('update:open', false)
+  }
+})
+
+const draft = form.useSelector(state => state.values.draft)
+
 watch(
   () => props.open,
   open => {
     if (!open) return
-    draft.value = props.initialValue
+    form.reset({ draft: props.initialValue })
     clipboardHTML.value = ''
     clipboardBaseURL.value = ''
     dismissed.value = new Set()
@@ -68,7 +102,7 @@ const dedupedSummary = computed(() => (duplicates.value === 1 ? ' · 已去重 1
 const invalidSummary = computed(() => ` · ${invalid.value.length} 条无法识别`)
 
 function handleInput(event: WebUiEvent<WebUiTextarea, 'input'>) {
-  draft.value = event.target.value
+  form.setFieldValue('draft', event.target.value)
   // 手动编辑后文本成为唯一事实来源，旧的剪贴板 HTML 与已删除项都作废。
   clipboardHTML.value = ''
   clipboardBaseURL.value = ''
@@ -78,7 +112,7 @@ async function pasteClipboard() {
   try {
     const content = await runtime.system.readClipboardContent()
     if (!props.open) return
-    draft.value = content.text
+    form.setFieldValue('draft', content.text)
     clipboardHTML.value = content.html ?? ''
     clipboardBaseURL.value = content.base_url ?? ''
     dismissed.value = new Set()
@@ -90,22 +124,7 @@ function removeCandidate(url: string) {
   dismissed.value = new Set([...dismissed.value, url])
 }
 function submit() {
-  if (props.mode === 'restore') {
-    const url = normalizeLibraryURL(draft.value)
-    if (!url) {
-      toast.error('请输入有效的网页链接', { position: 'top-center' })
-      return
-    }
-    emit('submit', [url])
-    emit('update:open', false)
-    return
-  }
-  if (!candidates.value.length) return
-  emit(
-    'submit',
-    candidates.value.map(candidate => candidate.url)
-  )
-  emit('update:open', false)
+  void form.handleSubmit()
 }
 </script>
 

@@ -6,7 +6,6 @@ import {
   type WebUiDialog,
   type WebUiDropdown,
   type WebUiEvent,
-  type WebUiInput,
   type WebUiSegmented,
   type WebUiSwitch
 } from '@greypan/web-ui'
@@ -18,7 +17,9 @@ import {
   lucidePlus,
   octiconTrash16
 } from '@greypan/web-ui/icons'
+import { useForm } from '@tanstack/vue-form'
 import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
+import { z } from 'zod'
 
 import FolderTileIcon from '@/components/FolderTileIcon.vue'
 import HelpTooltip from '@/components/HelpTooltip.vue'
@@ -63,8 +64,45 @@ const progressByFolderId = ref<Record<string, { syncing: boolean; done: number; 
 
 // Pre-add confirmation state (when prescan total_files > 20)
 const pendingPrescan = ref<SyncPrescanResultDTO | null>(null)
-const excludedSubdirPaths = ref<Set<string>>(new Set())
-const preAddGlobText = ref('')
+
+const preAddSchema = z.object({
+  rootPath: z.string().min(1),
+  excludedSubdirs: z.array(z.string())
+})
+
+const preAddForm = useForm({
+  defaultValues: {
+    rootPath: '',
+    excludedSubdirs: [] as string[]
+  },
+  validators: {
+    onSubmit: preAddSchema
+  },
+  onSubmit: async ({ value }) => {
+    if (busy.value) return
+    busy.value = true
+    try {
+      const exclusions: SyncExclusionInputDTO[] = value.excludedSubdirs.map(relPath => ({
+        kind: SyncExclusionKind.SyncExclusionKindDir,
+        pattern: relPath
+      }))
+      const created = await rt.sync.addFolder({
+        root_path: value.rootPath,
+        exclusions
+      })
+      upsertFolder(created)
+      selectedFolderId.value = created.id
+      closePreAddDialog()
+    } catch (err) {
+      notifyError(err)
+    } finally {
+      busy.value = false
+    }
+  }
+})
+
+const preAddExcludedList = preAddForm.useSelector(state => state.values.excludedSubdirs)
+const excludedSubdirPaths = computed(() => new Set(preAddExcludedList.value))
 
 // Exclusions dialog state
 type ExclusionsTab = 'manual' | 'deleted'
@@ -75,7 +113,37 @@ const isWindows = computed(() => wailsPlatformOS() === 'windows')
 
 // Remove folder dialog state
 const removingFolderId = ref<string | null>(null)
-const removeUneditedChecked = ref(false)
+
+const removeFolderSchema = z.object({
+  folderId: z.string().min(1),
+  removeUnedited: z.boolean()
+})
+
+const removeFolderForm = useForm({
+  defaultValues: {
+    folderId: '',
+    removeUnedited: false
+  },
+  validators: {
+    onSubmit: removeFolderSchema
+  },
+  onSubmit: async ({ value }) => {
+    if (busy.value) return
+    busy.value = true
+    try {
+      await rt.sync.removeFolder(value.folderId, value.removeUnedited)
+      folders.value = folders.value.filter(item => item.id !== value.folderId)
+      if (selectedFolderId.value === value.folderId) selectedFolderId.value = null
+      closeRemoveDialog()
+    } catch (err) {
+      notifyError(err)
+    } finally {
+      busy.value = false
+    }
+  }
+})
+
+const removeUneditedChecked = removeFolderForm.useSelector(state => state.values.removeUnedited)
 
 const selectedFolder = computed(
   () => folders.value.find(folder => folder.id === selectedFolderId.value && !isMissingRoot(folder)) ?? null
@@ -347,8 +415,7 @@ async function handleAddFolderClick() {
     const prescan = await rt.sync.prescanFolder(chosen)
     if (prescan.total_files > SYNC_IMPORT_CONFIRM_THRESHOLD) {
       pendingPrescan.value = prescan
-      excludedSubdirPaths.value = new Set()
-      preAddGlobText.value = ''
+      preAddForm.reset({ rootPath: prescan.root_path, excludedSubdirs: [] })
       return
     }
     const created = await rt.sync.addFolder({ root_path: prescan.root_path })
@@ -366,17 +433,12 @@ function togglePreAddSubdir(relPath: string, event: Event) {
   const next = new Set(excludedSubdirPaths.value)
   if (checked) next.delete(relPath)
   else next.add(relPath)
-  excludedSubdirPaths.value = next
-}
-
-function handlePreAddGlobInput(event: Event) {
-  preAddGlobText.value = (event.currentTarget as WebUiInput).value ?? ''
+  preAddForm.setFieldValue('excludedSubdirs', [...next])
 }
 
 function closePreAddDialog() {
   pendingPrescan.value = null
-  excludedSubdirPaths.value = new Set()
-  preAddGlobText.value = ''
+  preAddForm.reset({ rootPath: '', excludedSubdirs: [] })
 }
 
 function handlePreAddOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
@@ -384,33 +446,9 @@ function handlePreAddOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
   if (!event.detail.open) closePreAddDialog()
 }
 
-async function confirmAddFolder() {
+function confirmAddFolder() {
   if (!pendingPrescan.value || busy.value) return
-  busy.value = true
-  try {
-    const exclusions: SyncExclusionInputDTO[] = []
-    for (const relPath of excludedSubdirPaths.value) {
-      exclusions.push({ kind: SyncExclusionKind.SyncExclusionKindDir, pattern: relPath })
-    }
-    const globs = preAddGlobText.value
-      .split(/[,，\n]/)
-      .map(item => item.trim())
-      .filter(Boolean)
-    for (const pattern of globs) {
-      exclusions.push({ kind: SyncExclusionKind.SyncExclusionKindGlob, pattern })
-    }
-    const created = await rt.sync.addFolder({
-      root_path: pendingPrescan.value.root_path,
-      exclusions
-    })
-    upsertFolder(created)
-    selectedFolderId.value = created.id
-    closePreAddDialog()
-  } catch (err) {
-    notifyError(err)
-  } finally {
-    busy.value = false
-  }
+  void preAddForm.handleSubmit()
 }
 
 async function handleToggleEnabled(folder: SyncFolderDTO, event: Event) {
@@ -611,12 +649,12 @@ async function handleClearDeletedFiles() {
 
 function openRemoveDialog(folder: SyncFolderDTO) {
   removingFolderId.value = folder.id
-  removeUneditedChecked.value = false
+  removeFolderForm.reset({ folderId: folder.id, removeUnedited: false })
 }
 
 function closeRemoveDialog() {
   removingFolderId.value = null
-  removeUneditedChecked.value = false
+  removeFolderForm.reset({ folderId: '', removeUnedited: false })
 }
 
 function handleRemoveOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
@@ -625,23 +663,12 @@ function handleRemoveOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
 }
 
 function handleRemoveUneditedChange(event: Event) {
-  removeUneditedChecked.value = (event.currentTarget as WebUiCheckbox).checked
+  removeFolderForm.setFieldValue('removeUnedited', (event.currentTarget as WebUiCheckbox).checked)
 }
 
-async function confirmRemoveFolder() {
-  const folder = removingFolder.value
-  if (!folder || busy.value) return
-  busy.value = true
-  try {
-    await rt.sync.removeFolder(folder.id, removeUneditedChecked.value)
-    folders.value = folders.value.filter(item => item.id !== folder.id)
-    if (selectedFolderId.value === folder.id) selectedFolderId.value = null
-    closeRemoveDialog()
-  } catch (err) {
-    notifyError(err)
-  } finally {
-    busy.value = false
-  }
+function confirmRemoveFolder() {
+  if (!removingFolder.value || busy.value) return
+  void removeFolderForm.handleSubmit()
 }
 
 function isMissingRoot(folder: SyncFolderDTO): boolean {
@@ -837,10 +864,15 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
         <span slot="header">确认添加同步文件夹</span>
 
         <div v-if="renderedPendingPrescan" class="flex flex-col gap-3.5">
-          <p class="m-0 text-sm text-(--wui-color-text-secondary)">
+          <p v-if="renderedPendingPrescan.subdirs.length > 0" class="m-0 text-sm text-(--wui-color-text-secondary)">
             该目录包含较多文件，预计将同步
             <strong class="font-semibold text-(--wui-color-text) tabular-nums">{{ estimatedImportCount }}</strong>
-            个文件。你可以在开始前先排除不需要的子目录或文件规则。
+            个文件。你可以在开始前先排除不需要的子目录。
+          </p>
+          <p v-else class="m-0 text-sm text-(--wui-color-text-secondary)">
+            该目录包含较多文件，预计将同步
+            <strong class="font-semibold text-(--wui-color-text) tabular-nums">{{ estimatedImportCount }}</strong>
+            个文件，确认后将开始同步。
           </p>
 
           <div v-if="renderedPendingPrescan.subdirs.length > 0" class="flex flex-col gap-2">
@@ -862,17 +894,6 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
                 <span :class="[metadataLabelClass, 'tabular-nums']">{{ sub.file_count }} 个文件</span>
               </label>
             </div>
-          </div>
-
-          <div class="flex flex-col gap-1.5">
-            <span class="text-xs font-medium text-(--wui-color-text)">排除规则（可选，逗号分隔）</span>
-            <web-ui-input
-              class="[--wui-input-width:100%]"
-              :value="preAddGlobText"
-              placeholder="例如：*.tmp, build/**"
-              aria-label="添加前排除规则"
-              @input="handlePreAddGlobInput"
-            />
           </div>
         </div>
 
@@ -905,11 +926,11 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
           </div>
           <web-ui-segmented :value="exclusionsTab" aria-label="过滤规则分区" @change="handleExclusionsTabChange">
             <web-ui-segmented-trigger value="manual">
-              <span class="inline-block w-[calc((min(90vw,480px)_-_96px)/2)] text-center">手动排除</span>
+              <span class="inline-block w-[calc((min(90vw,480px)_-_96px)/2)] text-center">排除列表</span>
             </web-ui-segmented-trigger>
             <web-ui-segmented-trigger value="deleted">
               <span class="inline-block w-[calc((min(90vw,480px)_-_96px)/2)] text-center">{{
-                deletedFileExclusions.length > 0 ? `已删忽略（${deletedFileExclusions.length}）` : '已删忽略'
+                deletedFileExclusions.length > 0 ? `已移除（${deletedFileExclusions.length}）` : '已移除'
               }}</span>
             </web-ui-segmented-trigger>
           </web-ui-segmented>
@@ -918,10 +939,10 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
         <div v-if="renderedExclusionsFolder" class="flex h-(--wui-dialog-max-height) min-h-0 flex-col">
           <div v-if="exclusionsTab === 'manual'" class="flex min-h-0 flex-1 flex-col">
             <div class="mx-3.5 mb-1.5 flex shrink-0 items-center gap-1">
-              <span class="text-xs text-(--wui-color-text-secondary)">已排除的文件与文件夹</span>
+              <span class="text-xs text-(--wui-color-text-secondary)">已排除的文件和文件夹</span>
               <HelpTooltip
-                content="选中的文件或文件夹将跳过自动同步，不会删除本地文件；已导入资源将保留在库中。隐藏文件与临时文件默认自动忽略。"
-                label="手动排除说明"
+                content="选中的文件或文件夹将跳过自动同步，不会删除本地文件；已导入资源会保留在资源库中。隐藏文件与临时文件默认自动忽略。"
+                label="排除列表说明"
               />
             </div>
 
@@ -930,8 +951,8 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
               class="flex min-h-0 flex-1 items-center justify-center rounded-[18px] bg-(--wui-color-surface,#fff) px-[15px] py-6"
             >
               <web-ui-empty
-                title="暂无手动排除项"
-                description="点击下方「添加排除项」，选择不需要自动同步的文件或文件夹。"
+                title="暂无排除项"
+                description="点击下方按钮，选择不需要同步的文件或文件夹。"
                 class="my-auto [--wui-empty-min-height:0] [--wui-empty-padding:0]"
               />
             </div>
@@ -981,10 +1002,10 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
 
           <div v-else class="flex min-h-0 flex-1 flex-col">
             <div class="mx-3.5 mb-1.5 flex shrink-0 items-center gap-1">
-              <span class="text-xs text-(--wui-color-text-secondary)">已在资源库删除、不再自动同步的文件</span>
+              <span class="text-xs text-(--wui-color-text-secondary)">在资源库中移除的同步文件</span>
               <HelpTooltip
-                content="在资源库中删除自动同步导入的文件后，系统会记录在此以防下次自动重新导入；点击「恢复同步」可重新纳入。"
-                label="已删忽略说明"
+                content="在资源库中移除自动同步导入的文件后，系统会记录在此，避免下次再次自动导回；点击「恢复同步」可重新纳入。"
+                label="已移除文件说明"
               />
             </div>
 
@@ -993,8 +1014,8 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
               class="flex min-h-0 flex-1 items-center justify-center rounded-[18px] bg-(--wui-color-surface,#fff) px-[15px] py-6"
             >
               <web-ui-empty
-                title="暂无已删忽略文件"
-                description="在资源库中删除自动同步导入的文件后，将自动记录于此，避免再次导回。"
+                title="暂无已移除文件"
+                description="在资源库中移除的同步文件会记录在这里，避免再次自动导回。"
                 class="my-auto [--wui-empty-min-height:0] [--wui-empty-padding:0]"
               />
             </div>

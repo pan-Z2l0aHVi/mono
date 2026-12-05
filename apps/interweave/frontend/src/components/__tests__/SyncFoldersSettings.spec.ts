@@ -405,7 +405,7 @@ describe('SyncFoldersSettings', () => {
       const filterDialog = host.querySelector<WebUiDialog>('web-ui-dialog[aria-dialog-label="过滤规则"]')!
       expect(filterDialog.open).toBe(true)
       expect(middleEllipsisTexts(filterDialog)).toContain('Docs')
-      expect(filterDialog.querySelector('web-ui-empty')?.getAttribute('title')).toBe('暂无手动排除项')
+      expect(filterDialog.querySelector('web-ui-empty')?.getAttribute('title')).toBe('暂无排除项')
 
       // 默认停在「手动排除」分段：点击「添加排除项」唤起文件管理器并写入排除
       const addExclBtn = [...filterDialog.querySelectorAll<WebUiButton>('web-ui-button')].find(btn =>

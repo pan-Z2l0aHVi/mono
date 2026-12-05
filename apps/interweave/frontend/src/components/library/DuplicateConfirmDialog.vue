@@ -3,8 +3,10 @@ import appScrollbarsOptions from '@greypan/app-scrollbars'
 import { copyToClipboard } from '@greypan/browser-kit'
 import type { WebUiDialog, WebUiEvent } from '@greypan/web-ui'
 import { lucideTriangleAlert } from '@greypan/web-ui/icons'
+import { useForm } from '@tanstack/vue-form'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { computed, onScopeDispose, ref, watch } from 'vue'
+import { z } from 'zod'
 
 import { MonoDigits } from '@/components/mono-digits'
 import { useLingering } from '@/composables/useLingering'
@@ -39,14 +41,36 @@ const duplicateHeaderTitle = computed(() =>
   renderedPrompt.value?.kind === 'url' ? '资源库中已有这个链接' : '资源库中已有这个文件'
 )
 
-const selectedLocations = ref<Set<string>>(new Set())
 const copiedResourceId = ref<string | null>(null)
 let copiedRevertTimer: ReturnType<typeof setTimeout> | undefined
+
+const duplicateConfirmSchema = z.object({
+  selectedLocations: z.array(z.string())
+})
+
+const form = useForm({
+  defaultValues: {
+    selectedLocations: [] as string[]
+  },
+  validators: {
+    onSubmit: duplicateConfirmSchema
+  },
+  onSubmit: ({ value }) => {
+    if (isBatch.value) {
+      emit('acceptBatch', [...value.selectedLocations])
+      return
+    }
+    emit('accept')
+  }
+})
+
+const selectedLocationList = form.useSelector(state => state.values.selectedLocations)
+const selectedLocations = computed(() => new Set(selectedLocationList.value))
 
 watch(
   incomingPrompts,
   next => {
-    selectedLocations.value = new Set(next.map(item => item.location))
+    form.reset({ selectedLocations: next.map(item => item.location) })
   },
   { immediate: true }
 )
@@ -57,7 +81,7 @@ function toggleSelected(location: string, checked: boolean) {
   const next = new Set(selectedLocations.value)
   if (checked) next.add(location)
   else next.delete(location)
-  selectedLocations.value = next
+  form.setFieldValue('selectedLocations', [...next])
 }
 
 function clearCopiedState() {
@@ -89,11 +113,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
 }
 
 function handleConfirm() {
-  if (isBatch.value) {
-    emit('acceptBatch', [...selectedLocations.value])
-    return
-  }
-  emit('accept')
+  void form.handleSubmit()
 }
 </script>
 

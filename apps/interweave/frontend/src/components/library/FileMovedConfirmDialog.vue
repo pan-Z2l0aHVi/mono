@@ -3,8 +3,10 @@ import appScrollbarsOptions from '@greypan/app-scrollbars'
 import { copyToClipboard } from '@greypan/browser-kit'
 import type { WebUiDialog, WebUiEvent } from '@greypan/web-ui'
 import { lucideArrowRight, lucideTriangleAlert } from '@greypan/web-ui/icons'
+import { useForm } from '@tanstack/vue-form'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { computed, onScopeDispose, ref, watch } from 'vue'
+import { z } from 'zod'
 
 import { MonoDigits } from '@/components/mono-digits'
 import { useLingering } from '@/composables/useLingering'
@@ -28,14 +30,38 @@ const activeItems = computed(() => renderedItems.value ?? [])
 const isBatch = computed(() => activeItems.value.length > 1)
 const singleItem = computed(() => (activeItems.value.length === 1 ? activeItems.value[0]! : null))
 
-const selectedIds = ref<Set<string>>(new Set())
 const copiedKey = ref<string | null>(null)
 let copiedRevertTimer: ReturnType<typeof setTimeout> | undefined
+
+const fileMovedSchema = z.object({
+  selectedSourceIds: z.array(z.string())
+})
+
+const form = useForm({
+  defaultValues: {
+    selectedSourceIds: [] as string[]
+  },
+  validators: {
+    onSubmit: fileMovedSchema
+  },
+  onSubmit: ({ value }) => {
+    if (props.busy) return
+    if (!isBatch.value) {
+      const item = singleItem.value
+      emit('confirm', item ? [item.source_id] : [])
+      return
+    }
+    emit('confirm', [...value.selectedSourceIds])
+  }
+})
+
+const selectedSourceIds = form.useSelector(state => state.values.selectedSourceIds)
+const selectedIds = computed(() => new Set(selectedSourceIds.value))
 
 watch(
   () => props.items,
   next => {
-    selectedIds.value = new Set(next.map(item => item.source_id))
+    form.reset({ selectedSourceIds: next.map(item => item.source_id) })
   },
   { immediate: true }
 )
@@ -46,7 +72,7 @@ function toggleSelected(sourceId: string, checked: boolean) {
   const next = new Set(selectedIds.value)
   if (checked) next.add(sourceId)
   else next.delete(sourceId)
-  selectedIds.value = next
+  form.setFieldValue('selectedSourceIds', [...next])
 }
 
 function clearCopiedState() {
@@ -78,13 +104,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
 }
 
 function handleConfirm() {
-  if (props.busy) return
-  if (!isBatch.value) {
-    const item = singleItem.value
-    emit('confirm', item ? [item.source_id] : [])
-    return
-  }
-  emit('confirm', [...selectedIds.value])
+  void form.handleSubmit()
 }
 </script>
 

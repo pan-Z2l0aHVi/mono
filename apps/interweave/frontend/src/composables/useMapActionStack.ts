@@ -36,6 +36,17 @@ export interface NodeOffset {
 const DISPLACEMENT_EPSILON = 0.5
 const MAX_STACK_LENGTH = 200
 
+export interface SavedNodeOffset extends NodeOffset {
+  componentHash: string
+}
+
+/** App 运行期内存保留的图谱节点偏移（不持久化到磁盘，重启 App 后自动恢复默认）。 */
+const sessionSavedOffsets = ref<Map<string, SavedNodeOffset>>(new Map())
+
+export function clearSessionSavedMapOffsets(): void {
+  sessionSavedOffsets.value = new Map()
+}
+
 /**
  * 图谱会话内操作栈（只追加、纯归约）：
  * - 节点偏移严格由 stack[0..cursor] 中存活且 componentHash 未变的 moveNode 纯归约；
@@ -64,8 +75,8 @@ export function useMapActionStack(options: {
     return m
   })
 
-  /** 仅归约存活且所属连通分量拓扑未变的节点偏移。 */
-  const nodeOffsets: ComputedRef<ReadonlyMap<string, NodeOffset>> = computed(() => {
+  /** 仅归约当前操作栈中存活且所属连通分量拓扑未变的未保存节点偏移。 */
+  const stackOffsets: ComputedRef<ReadonlyMap<string, NodeOffset>> = computed(() => {
     const offsets = new Map<string, NodeOffset>()
     const live = nodeMap.value
     const end = Math.min(cursor.value, stack.value.length - 1)
@@ -85,9 +96,30 @@ export function useMapActionStack(options: {
     return offsets
   })
 
-  /** 严格从净存活位移派生：撤销归零或节点被删后自动恢复 false。 */
+  /** 合并会话内已保存偏移与当前未保存偏移。 */
+  const nodeOffsets: ComputedRef<ReadonlyMap<string, NodeOffset>> = computed(() => {
+    const offsets = new Map<string, NodeOffset>()
+    const live = nodeMap.value
+    for (const [nodeId, saved] of sessionSavedOffsets.value.entries()) {
+      const node = live.get(nodeId)
+      if (!node || node.componentHash !== saved.componentHash) continue
+      offsets.set(nodeId, { dx: saved.dx, dy: saved.dy })
+    }
+    for (const [nodeId, delta] of stackOffsets.value.entries()) {
+      const prev = offsets.get(nodeId)
+      if (prev) {
+        prev.dx += delta.dx
+        prev.dy += delta.dy
+      } else {
+        offsets.set(nodeId, { dx: delta.dx, dy: delta.dy })
+      }
+    }
+    return offsets
+  })
+
+  /** 严格从当前未保存的净存活位移派生：撤销归零、保存或节点被删后自动恢复 false。 */
   const hasLayoutChanges = computed(() => {
-    for (const off of nodeOffsets.value.values()) {
+    for (const off of stackOffsets.value.values()) {
       if (Math.abs(off.dx) > DISPLACEMENT_EPSILON || Math.abs(off.dy) > DISPLACEMENT_EPSILON) {
         return true
       }
@@ -245,7 +277,7 @@ export function useMapActionStack(options: {
     return null
   }
 
-  /** 数据刷新后清理已消失的当前焦点（不污染操作栈）。 */
+  /** 数据刷新后清理已消失的当前焦点与过期保存偏移（不污染操作栈）。 */
   function reconcileAfterRefresh(): void {
     if (focusedNodeId.value && !isNodeLive(focusedNodeId.value)) {
       focusedNodeId.value = null
@@ -253,6 +285,42 @@ export function useMapActionStack(options: {
     if (focusedEdgeId.value && !isEdgeLive(focusedEdgeId.value)) {
       focusedEdgeId.value = null
     }
+    if (sessionSavedOffsets.value.size > 0) {
+      const nextSaved = new Map<string, SavedNodeOffset>()
+      for (const [nodeId, saved] of sessionSavedOffsets.value.entries()) {
+        const node = nodeMap.value.get(nodeId)
+        if (node && node.componentHash === saved.componentHash) {
+          nextSaved.set(nodeId, saved)
+        }
+      }
+      if (nextSaved.size !== sessionSavedOffsets.value.size) {
+        sessionSavedOffsets.value = nextSaved
+      }
+    }
+  }
+
+  /** 将当前净偏移保存到 App 会话内存，并清空未保存移动栈。 */
+  function saveLayoutChanges(): void {
+    const nextSaved = new Map<string, SavedNodeOffset>()
+    for (const [nodeId, off] of nodeOffsets.value.entries()) {
+      if (Math.abs(off.dx) <= DISPLACEMENT_EPSILON && Math.abs(off.dy) <= DISPLACEMENT_EPSILON) continue
+      const node = nodeMap.value.get(nodeId)
+      if (!node) continue
+      nextSaved.set(nodeId, {
+        dx: off.dx,
+        dy: off.dy,
+        componentHash: node.componentHash
+      })
+    }
+    sessionSavedOffsets.value = nextSaved
+    stack.value = []
+    cursor.value = -1
+  }
+
+  /** 丢弃当前未保存的节点移动（保留上次会话内已保存的排布）。 */
+  function discardLayoutChanges(): void {
+    stack.value = []
+    cursor.value = -1
   }
 
   function reset(): void {
@@ -276,6 +344,8 @@ export function useMapActionStack(options: {
     undo,
     redo,
     reconcileAfterRefresh,
+    saveLayoutChanges,
+    discardLayoutChanges,
     reset
   }
 }

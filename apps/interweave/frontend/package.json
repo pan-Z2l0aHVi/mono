@@ -19,6 +19,7 @@
     "@greypan/md-to-meta": "workspace:*",
     "@greypan/route-progress": "workspace:*",
     "@greypan/web-ui": "workspace:*",
+    "@tanstack/vue-form": "catalog:",
     "@tanstack/vue-query": "catalog:",
     "@vueuse/core": "catalog:",
     "@wailsio/runtime": "catalog:",
@@ -29,7 +30,8 @@
     "virtua": "catalog:",
     "vue": "catalog:",
     "vue-router": "catalog:",
-    "wuchale": "catalog:"
+    "wuchale": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@greypan/deps-reload": "workspace:*",

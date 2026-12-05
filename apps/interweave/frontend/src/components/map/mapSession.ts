@@ -11,7 +11,7 @@ import { useMapActionStack } from '@/composables/useMapActionStack'
 import type { GlobalMapDTO, LibraryRuntime, TagNodeDTO } from '@/services/library'
 import { toResourceView, type ResourceView, type TagColor } from '@/stores/library'
 
-export const MAP_DRAWER_PAGE_SIZE = 50
+export const MAP_DRAWER_PAGE_SIZE = 0
 export const MAP_UNTAGGED_FETCH_LIMIT = 300
 export const MAP_REFRESH_DEBOUNCE_MS = 200
 
@@ -370,8 +370,7 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
       clearDrawerToEmptyState()
       return
     }
-    const limit = Math.max(MAP_DRAWER_PAGE_SIZE, drawerResources.value.length)
-    await fetchDrawerPage(mode, 0, false, limit)
+    await fetchDrawerPage(mode, 0, false, 0)
   }
 
   async function refreshAllSilent() {

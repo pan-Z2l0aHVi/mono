@@ -18,10 +18,12 @@ import {
   lucideTags,
   octiconTrash16
 } from '@greypan/web-ui/icons'
+import { useForm } from '@tanstack/vue-form'
 import type { OverlayScrollbars } from 'overlayscrollbars'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { Virtualizer } from 'virtua/vue'
 import { computed, nextTick, onMounted, onScopeDispose, ref, watch, type ComponentPublicInstance } from 'vue'
+import { z } from 'zod'
 
 import { MonoDigits } from '@/components/mono-digits'
 import { selectLitEditor, useEditorFocusRestore } from '@/composables/useEditorFocusRestore'
@@ -134,6 +136,34 @@ const submitLabel = computed(() => {
   if (props.busy && props.progress.total > 0) return `${props.progress.done} / ${props.progress.total}`
   return '确认导入'
 })
+
+const addQueueSchema = z.object({
+  queueCount: z.number().int().min(1)
+})
+
+const queueForm = useForm({
+  defaultValues: {
+    queueCount: 0
+  },
+  validators: {
+    onSubmit: addQueueSchema
+  },
+  onSubmit: () => {
+    emit('submit')
+  }
+})
+
+watch(
+  () => props.queue.length,
+  length => {
+    queueForm.setFieldValue('queueCount', length)
+  },
+  { immediate: true }
+)
+
+function handleQueueSubmit() {
+  void queueForm.handleSubmit()
+}
 
 watch(
   () => props.open,
@@ -674,7 +704,7 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
       variant="primary"
       :loading="busy"
       :disabled="queue.length === 0"
-      @click="emit('submit')"
+      @click="handleQueueSubmit"
     >
       <web-ui-icon slot="prefix" :icon="akarIconsCircleCheck" />
       <MonoDigits v-if="busy && progress.total > 0" :text="submitLabel" whole />

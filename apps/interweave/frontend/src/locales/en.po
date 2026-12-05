@@ -605,11 +605,6 @@ msgstr "Confirm changes & resume"
 msgid "确认添加同步文件夹"
 msgstr "Confirm Sync Folder"
 
-#. 0: estimatedImportCount
-#: src/components/SyncFoldersSettings.vue
-msgid "该目录包含较多文件，预计将同步 <0>{0}</0> 个文件。你可以在开始前先排除不需要的子目录或文件规则。"
-msgstr "This folder contains many files and will sync an estimated <0>{0}</0> files. You can exclude subdirectories or patterns before starting."
-
 #: src/components/SyncFoldersSettings.vue
 msgid "勾选需要同步的子目录"
 msgstr "Select subdirectories to sync"
@@ -618,18 +613,6 @@ msgstr "Select subdirectories to sync"
 #: src/components/SyncFoldersSettings.vue
 msgid "{0} 个文件"
 msgstr "{0} files"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "排除规则（可选，逗号分隔）"
-msgstr "Exclusion patterns (optional, comma-separated)"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "例如：*.tmp, build/**"
-msgstr "e.g. *.tmp, build/**"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "添加前排除规则"
-msgstr "Pre-add exclusion patterns"
 
 #: src/components/SyncFoldersSettings.vue
 #: src/components/SyncFoldersSettings.vue
@@ -1088,10 +1071,6 @@ msgid "文件可能已被移动或编码不受支持，可尝试找回或在默�
 msgstr "The file may have been moved or use an unsupported codec. Try restoring it or playing it in your default app."
 
 #: src/components/library/PreviewDrawer.vue
-msgid "无法播放这个音乐"
-msgstr "Unable to play this music"
-
-#: src/components/library/PreviewDrawer.vue
 msgid "无法读取这个文件"
 msgstr "Unable to read this file"
 
@@ -1099,11 +1078,6 @@ msgstr "Unable to read this file"
 #: src/components/library/PreviewDrawer.vue
 msgid "{0} 网页预览"
 msgstr "{0} webpage preview"
-
-#: src/components/library/ResourceList.vue
-#: src/pages/library/index.vue
-msgid "还没有收藏任何资源"
-msgstr "No resources yet"
 
 #: src/components/library/ResourceList.vue
 #: src/pages/library/index.vue
@@ -1391,20 +1365,8 @@ msgid "当前"
 msgstr "Current"
 
 #: src/pages/library/index.vue
-msgid "没有找到匹配的资源"
-msgstr "No matching resources"
-
-#: src/pages/library/index.vue
 msgid "请在桌面应用中打开 Interweave 以访问本地资源。"
 msgstr "Open Interweave in the desktop app to access your local library."
-
-#: src/pages/library/index.vue
-msgid "尝试调整搜索关键词，或重置筛选条件查看全部资源。"
-msgstr "Try adjusting your search keywords, or reset filters to view all resources."
-
-#: src/pages/library/index.vue
-msgid "点击右上角导入文件或链接，也可以直接将文件拖入窗口。"
-msgstr "Click Import in the top right to add files or links, or drag and drop files directly into this window."
 
 #: src/composables/useResourceActions.ts
 msgid "无法打开文件位置"
@@ -1710,20 +1672,8 @@ msgid "正在加载资源…"
 msgstr "Loading resources…"
 
 #: src/components/map/MapResourceDrawer.vue
-msgid "暂无资源"
-msgstr "No resources"
-
-#: src/components/map/MapResourceDrawer.vue
-msgid "当前筛选条件下没有可展示的资源。"
-msgstr "No resources match the current selection."
-
-#: src/components/map/MapResourceDrawer.vue
 msgid "图谱关联资源列表"
 msgstr "Connected resources"
-
-#: src/components/map/MapResourceDrawer.vue
-msgid "加载更多"
-msgstr "Load more"
 
 #: src/components/map/mapSession.ts
 msgid "加载关系图谱失败"
@@ -1756,16 +1706,8 @@ msgid "离开关系图谱？"
 msgstr "Leave Map?"
 
 #: src/pages/map/index.vue
-msgid "您刚手动调整了节点位置，离开页面后临时排布会恢复默认布局。"
-msgstr "You moved some nodes manually. Leaving this page will reset temporary positions to the default layout."
-
-#: src/pages/map/index.vue
 msgid "留在此页"
 msgstr "Stay"
-
-#: src/pages/map/index.vue
-msgid "离开"
-msgstr "Leave"
 
 #. 0: `${(res.skipped_outside_count)}`
 #: src/components/SyncFoldersSettings.vue
@@ -1787,22 +1729,6 @@ msgstr "Choose files to exclude"
 #: src/components/SyncFoldersSettings.vue
 msgid "过滤规则分区"
 msgstr "Filter rule sections"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "手动排除"
-msgstr "Excluded"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "已排除的文件与文件夹"
-msgstr "Excluded files and folders"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "手动排除说明"
-msgstr "About excluded items"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "暂无手动排除项"
-msgstr "No excluded items"
 
 #. 0: `${(item.pattern)}`
 #: src/components/SyncFoldersSettings.vue
@@ -1837,43 +1763,6 @@ msgstr "Copy file path"
 #: src/components/library/presentation.ts
 msgid "拷贝链接"
 msgstr "Copy link"
-
-#. 0: `${(deletedFileExclusions.length)}`
-#: src/components/SyncFoldersSettings.vue
-msgid "已删忽略（{0}）"
-msgstr "Ignored after deletion ({0})"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "已删忽略"
-msgstr "Ignored after deletion"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "选中的文件或文件夹将跳过自动同步，不会删除本地文件；已导入资源将保留在库中。隐藏文件与临时文件默认自动忽略。"
-msgstr "Selected files or folders are skipped during auto-sync without deleting local files; imported resources remain in your library. Hidden and temporary files are ignored automatically."
-
-#: src/components/SyncFoldersSettings.vue
-msgid "点击下方「添加排除项」，选择不需要自动同步的文件或文件夹。"
-msgstr "Click \"Add Exclusion\" below to select files or folders you don't want to auto-sync."
-
-#: src/components/SyncFoldersSettings.vue
-msgid "已在资源库删除、不再自动同步的文件"
-msgstr "Files removed from library and no longer synced automatically"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "在资源库中删除自动同步导入的文件后，系统会记录在此以防下次自动重新导入；点击「恢复同步」可重新纳入。"
-msgstr "When you delete an auto-synced file from the library, it is recorded here so it isn't re-imported automatically; click \"Restore Sync\" to include it again."
-
-#: src/components/SyncFoldersSettings.vue
-msgid "已删忽略说明"
-msgstr "About deleted exclusions"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "暂无已删忽略文件"
-msgstr "No deleted exclusions"
-
-#: src/components/SyncFoldersSettings.vue
-msgid "在资源库中删除自动同步导入的文件后，将自动记录于此，避免再次导回。"
-msgstr "Auto-synced files you delete from the library are recorded here automatically so they aren't re-imported."
 
 #: src/components/SyncFoldersSettings.vue
 msgid "确认移除排除项"
@@ -1995,11 +1884,11 @@ msgstr "Update Paths ({0})"
 msgid "更新路径"
 msgstr "Update Path"
 
-#: src/pages/library/index.vue
+#: src/components/AppLayout.vue
 msgid "更新原文件路径失败"
 msgstr "Failed to update source file path"
 
-#: src/pages/library/index.vue
+#: src/components/AppLayout.vue
 msgid "更新资源状态失败"
 msgstr "Failed to update resource availability"
 
@@ -2027,6 +1916,7 @@ msgid "语言"
 msgstr "Language"
 
 #: src/components/map/MapResourceDrawer.vue
+#: src/components/map/MapResourceDrawer.vue
 msgid "在资源库中查看"
 msgstr "View in Library"
 
@@ -2034,6 +1924,100 @@ msgstr "View in Library"
 msgid "前往资源库导入"
 msgstr "Import in Library"
 
+#: src/components/SyncFoldersSettings.vue
+msgid "排除列表"
+msgstr "Excluded"
+
+#. 0: `${(deletedFileExclusions.length)}`
+#: src/components/SyncFoldersSettings.vue
+msgid "已移除（{0}）"
+msgstr "Removed ({0})"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "已移除"
+msgstr "Removed"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "已排除的文件和文件夹"
+msgstr "Excluded files and folders"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "选中的文件或文件夹将跳过自动同步，不会删除本地文件；已导入资源会保留在资源库中。隐藏文件与临时文件默认自动忽略。"
+msgstr "Selected files or folders will be skipped during automatic sync without deleting local files; imported resources remain in your library. Hidden and temporary files are ignored automatically."
+
+#: src/components/SyncFoldersSettings.vue
+msgid "排除列表说明"
+msgstr "Excluded list help"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "暂无排除项"
+msgstr "No exclusions yet"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "点击下方按钮，选择不需要同步的文件或文件夹。"
+msgstr "Click the button below to choose files or folders you don't want to sync."
+
+#: src/components/SyncFoldersSettings.vue
+msgid "在资源库中移除的同步文件"
+msgstr "Synced files removed from your library"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "在资源库中移除自动同步导入的文件后，系统会记录在此，避免下次再次自动导回；点击「恢复同步」可重新纳入。"
+msgstr "Synced files removed from your library are recorded here so they won't be re-imported automatically; click \"Resume sync\" to include them again."
+
+#: src/components/SyncFoldersSettings.vue
+msgid "已移除文件说明"
+msgstr "Removed files help"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "暂无已移除文件"
+msgstr "No removed files"
+
+#: src/components/SyncFoldersSettings.vue
+msgid "在资源库中移除的同步文件会记录在这里，避免再次自动导回。"
+msgstr "Synced files removed from your library are recorded here to avoid re-importing them automatically."
+
 #: src/pages/map/index.vue
-msgid "先在资源库中导入资源并打上标签，关系图谱会自动为您编织主题网络。"
-msgstr "Import resources and tag them in Library first, and the map will weave a topic network for you."
+msgid "您刚手动调整了节点位置，是否在本会话内保留当前排布？（重启应用后将恢复默认布局）"
+msgstr "You manually adjusted node positions. Keep this layout for the current session? (Resets to default after restarting the app.)"
+
+#: src/pages/map/index.vue
+msgid "保存并离开"
+msgstr "Save and leave"
+
+#: src/pages/map/index.vue
+msgid "不保存并离开"
+msgstr "Leave without saving"
+
+#: src/pages/map/index.vue
+msgid "先在资源库中导入内容并打上标签，主题关联网络会在这里自动生成。"
+msgstr "Import items and add tags in Library first, and the topic network will take shape here automatically."
+
+#: src/pages/library/index.vue
+msgid "没有匹配的资源"
+msgstr "No matching resources"
+
+#: src/components/library/ResourceList.vue
+#: src/pages/library/index.vue
+msgid "资源库还是空的"
+msgstr "Your library is empty"
+
+#: src/pages/library/index.vue
+msgid "试试更换搜索关键词，或重置筛选条件查看全部内容。"
+msgstr "Try a different search term, or reset the filters to view everything."
+
+#: src/pages/library/index.vue
+msgid "点击右上角添加文件或链接，也可以直接拖入窗口。"
+msgstr "Add files or links from the top right, or drag and drop them right here."
+
+#: src/components/map/MapResourceDrawer.vue
+msgid "暂无关联资源"
+msgstr "No linked resources"
+
+#: src/components/map/MapResourceDrawer.vue
+msgid "当前主题下还没有可展示的资源。"
+msgstr "There are no resources to display for this topic yet."
+
+#: src/components/library/PreviewDrawer.vue
+msgid "无法播放这段音频"
+msgstr "Unable to play this audio"
