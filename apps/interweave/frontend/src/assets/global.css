@@ -211,3 +211,12 @@ web-ui-dropdown-divider {
     --wui-dialog-close-top: 16px;
   }
 }
+
+/*
+ * 窗口/页面级滚动条（App.vue 挂在 document.body 上）：留出轴向两端间隙，
+ * 避免 thumb 在桌面端圆角窗口的右上/右下角被裁切或顶进窗口边缘。
+ * 写在直接子元素 `body > .os-scrollbar` 上而非 `body`，避免通过继承影响内层直角容器。
+ */
+body > .os-scrollbar {
+  --app-scrollbar-padding-axis: 14px;
+}
