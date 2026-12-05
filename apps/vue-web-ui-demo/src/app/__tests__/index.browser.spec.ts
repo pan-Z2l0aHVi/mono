@@ -889,4 +889,55 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     await userEvent.click(toggleBtn!)
     expect(toggleBtn?.getAttribute('aria-expanded')).toBe('false')
   })
+
+  it('移动端侧边栏 drawer 保持上下左等距小留白、右侧为拖拽区留宽并维持同心圆角', async () => {
+    await setViewport(MOBILE_VIEWPORT.width, MOBILE_VIEWPORT.height)
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/:pathMatch(.*)*', component: PageStub }]
+    })
+    await router.push('/')
+    wrapper = mount(AppShell, {
+      attachTo: document.body,
+      global: { plugins: [router, createHead()] }
+    })
+    await router.isReady()
+    await nextTick()
+    await layoutRoot().updateComplete
+
+    const toggle = layoutRoot().shadowRoot?.querySelector<HTMLElement>('.mobile-toggle')
+    expect(toggle).toBeTruthy()
+    await userEvent.click(toggle!)
+
+    const drawer = await vi.waitFor(() => {
+      const el = layoutRoot().shadowRoot?.querySelector('web-ui-drawer[open]')
+      expect(el).toBeTruthy()
+      return el!
+    })
+    const body = drawer.shadowRoot?.querySelector<HTMLElement>('.wui-drawer-body')
+    const content = drawer.shadowRoot?.querySelector<HTMLElement>('.wui-drawer-content')
+    const dragZone = drawer.shadowRoot?.querySelector<HTMLElement>('.wui-drawer-drag-zone')
+    const firstNavLink = document.querySelector<HTMLElement>('[slot="sidebar"] a')
+    expect(body).toBeTruthy()
+    expect(content).toBeTruthy()
+    expect(dragZone).toBeTruthy()
+    expect(firstNavLink).toBeTruthy()
+
+    const bodyStyle = getComputedStyle(body!)
+    const contentStyle = getComputedStyle(content!)
+    const paddingTop = parseFloat(contentStyle.paddingTop)
+    const paddingRight = parseFloat(contentStyle.paddingRight)
+    const paddingBottom = parseFloat(contentStyle.paddingBottom)
+    const paddingLeft = parseFloat(contentStyle.paddingLeft)
+
+    expect(paddingTop).toBeGreaterThan(0)
+    expect(paddingTop).toBe(paddingLeft)
+    expect(paddingBottom).toBe(paddingLeft)
+    expect(paddingRight).toBeGreaterThan(paddingLeft)
+    expect(paddingRight).toBeGreaterThanOrEqual(dragZone!.getBoundingClientRect().width)
+    expect(parseFloat(bodyStyle.borderTopLeftRadius)).toBeCloseTo(
+      firstNavLink!.getBoundingClientRect().height / 2 + paddingLeft,
+      0
+    )
+  })
 })
