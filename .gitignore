@@ -170,6 +170,7 @@ apps/interweave/frontend/src/locales/plural.js
 # Codex（策略同 Claude Code：忽略本地态，放行仓级配置）
 .codex/*
 !.codex/config.toml
+!.codex/hooks.json
 
 # Pi（策略同 Claude Code：忽略本地态）
 # `.pi` 由 Pi 自行管理，仓库不跟踪。
