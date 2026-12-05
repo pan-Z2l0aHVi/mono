@@ -65,7 +65,7 @@ export function waitForRuntimeConfig(timeoutMs = RUNTIME_CONFIG_TIMEOUT_MS): Pro
 /** 统一判断当前运行平台是否为 macOS（优先读取 Wails 注入标识，纯浏览器预览兜底 navigator.userAgent）。 */
 export function isMacPlatform(): boolean {
   const os = wailsPlatformOS()
-  if (os !== null) return os === 'darwin'
+  if (os) return os === 'darwin'
   if (typeof navigator === 'undefined') return false
   return /Macintosh|Mac OS X/i.test(navigator.userAgent)
 }

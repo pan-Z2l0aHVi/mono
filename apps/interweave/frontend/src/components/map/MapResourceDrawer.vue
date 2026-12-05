@@ -22,17 +22,14 @@ const props = defineProps<{
   mode: MapDrawerMode | null
   mobile: boolean
   loading: boolean
-  loadingMore: boolean
   resources: ResourceView[]
   total: number
-  hasMore: boolean
   cooccurringTags: readonly TagNodeDTO[]
   activeResourceId: string | null
 }>()
 
 const emit = defineEmits<{
   'update:open': [value: boolean]
-  loadMore: []
   selectResource: [resource: ResourceView]
   contextmenuResource: [resource: ResourceView, event: MouseEvent]
   thumbnailPreview: [resource: ResourceView]

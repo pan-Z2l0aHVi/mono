@@ -110,15 +110,12 @@ const {
   drawerOpen,
   drawerMode,
   drawerLoading,
-  drawerLoadingMore,
   drawerResources,
   drawerTotal,
-  drawerHasMore,
   drawerCooccurring,
   openNodeDrawer,
   openEdgeDrawer,
-  openUnconnectedDrawer,
-  loadMoreDrawer: handleLoadMore
+  openUnconnectedDrawer
 } = session
 
 const hasAnyModalOpen = computed(() => hasExternalModalOpen.value || drawerOpen.value)
@@ -563,10 +560,8 @@ const noopEditorRef = () => {}
       :mode="drawerMode"
       :mobile="mobile"
       :loading="drawerLoading"
-      :loading-more="drawerLoadingMore"
       :resources="drawerResources"
       :total="drawerTotal"
-      :has-more="drawerHasMore"
       :cooccurring-tags="drawerCooccurring"
       :active-resource-id="
         previewOpen
@@ -577,7 +572,6 @@ const noopEditorRef = () => {}
               ? (editTagsTarget?.id ?? null)
               : selectedResourceId
       "
-      @load-more="handleLoadMore"
       @select-resource="openPreview"
       @contextmenu-resource="handleRowContextMenu"
       @thumbnail-preview="openPreview"

@@ -4,7 +4,7 @@ import { nextTick, ref } from 'vue'
 
 import type { GlobalMapDTO, LibraryChangedEventDTO, LibraryRuntime, LocalMapDTO } from '@/services/library'
 
-import { MAP_DRAWER_PAGE_SIZE, useMapSession } from '../mapSession'
+import { MAP_DRAWER_FETCH_ALL_LIMIT, useMapSession } from '../mapSession'
 
 type MapResourceDTO = LocalMapDTO['resources'][number]
 type TagColor = GlobalMapDTO['tag_nodes'][number]['color']
@@ -294,7 +294,8 @@ describe('useMapSession', () => {
       await session.loadGlobalMap()
       session.openNodeDrawer('tag-a')
       await vi.waitFor(() => expect(session.drawerResources.value).toHaveLength(62))
-      expect(ctx.getLocalMapPage).toHaveBeenLastCalledWith('tag-a', MAP_DRAWER_PAGE_SIZE, 0)
+      expect(ctx.getLocalMapPage).toHaveBeenLastCalledWith('tag-a', MAP_DRAWER_FETCH_ALL_LIMIT, 0)
+      expect(MAP_DRAWER_FETCH_ALL_LIMIT).toBe(0)
 
       // 刷新抽屉应继续按全量（limit=0）拉取
       await session.refreshOpenDrawer()
