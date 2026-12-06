@@ -1,44 +1,40 @@
 <script setup lang="ts">
 import type { WebUiEvent, WebUiInput, WebUiPopover } from '@greypan/web-ui'
 import {
-  lucideRedo2,
+  lucideChevronLeft,
+  lucideChevronRight,
+  icOutlineMotionPhotosOff,
+  icOutlineMotionPhotosOn,
   lucideSearch,
-  lucideUndo2,
   lucideZoomIn,
   lucideZoomOut,
   materialSymbolsMotionSensorActiveRounded
 } from '@greypan/web-ui/icons'
 import { computed, nextTick, ref, watch } from 'vue'
 
-import { tagClass } from '@/components/library/presentation'
+import { resourceIcon, tagClass } from '@/components/library/presentation'
+import type { MapSearchCandidate } from '@/components/map/mapSession'
 import { focusLitControl } from '@/composables/useEditorFocusRestore'
 import { useExpandingField } from '@/composables/useExpandingField'
 import { webUiClearLabel } from '@/i18n'
-import type { TagColor } from '@/stores/library'
-
-export interface MapSearchCandidate {
-  id: string
-  name: string
-  color: TagColor
-  resourceCount: number
-  isolated: boolean
-}
 
 const props = defineProps<{
-  nodes: readonly MapSearchCandidate[]
-  canUndo: boolean
-  canRedo: boolean
+  candidates: readonly MapSearchCandidate[]
+  canGoBack: boolean
+  canGoForward: boolean
+  motionEnabled: boolean
   mobile: boolean
 }>()
 
 const emit = defineEmits<{
-  undo: []
-  redo: []
+  goBack: []
+  goForward: []
+  toggleMotion: []
   zoomOut: []
   zoomIn: []
   fitView: []
   previewChange: [ids: ReadonlySet<string>]
-  commitTag: [tagId: string]
+  commitCandidate: [candidate: MapSearchCandidate]
 }>()
 
 const searchOpen = ref(false)
@@ -51,14 +47,13 @@ const searchPopoverRef = ref<WebUiPopover>()
 const searchButtonRef = ref<HTMLElement>()
 const controlsRef = ref<HTMLElement>()
 
-const candidates = computed(() => {
+const starCandidates = computed(() => {
   const q = searchQuery.value.trim().toLowerCase()
+  const stars = props.candidates.filter((c): c is Extract<MapSearchCandidate, { kind: 'star' }> => c.kind === 'star')
   if (!q) {
-    return [...props.nodes]
-      .sort((a, b) => b.resourceCount - a.resourceCount || a.name.localeCompare(b.name))
-      .slice(0, 12)
+    return [...stars].sort((a, b) => b.resourceCount - a.resourceCount || a.name.localeCompare(b.name)).slice(0, 12)
   }
-  const matches = props.nodes.filter(node => node.name.toLowerCase().includes(q))
+  const matches = stars.filter(s => s.name.toLowerCase().includes(q))
   matches.sort((a, b) => {
     const aPrefix = a.name.toLowerCase().startsWith(q) ? 0 : 1
     const bPrefix = b.name.toLowerCase().startsWith(q) ? 0 : 1
@@ -66,11 +61,29 @@ const candidates = computed(() => {
     if (b.resourceCount !== a.resourceCount) return b.resourceCount - a.resourceCount
     return a.name.localeCompare(b.name)
   })
-  return matches.slice(0, 14)
+  return matches.slice(0, 6)
 })
 
+const resourceCandidates = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  if (!q) return []
+  const resources = props.candidates.filter(
+    (c): c is Extract<MapSearchCandidate, { kind: 'planet' | 'comet' }> => c.kind !== 'star'
+  )
+  const matches = resources.filter(r => r.title.toLowerCase().includes(q))
+  matches.sort((a, b) => {
+    const aPrefix = a.title.toLowerCase().startsWith(q) ? 0 : 1
+    const bPrefix = b.title.toLowerCase().startsWith(q) ? 0 : 1
+    if (aPrefix !== bPrefix) return aPrefix - bPrefix
+    return a.title.localeCompare(b.title)
+  })
+  return matches.slice(0, 10)
+})
+
+const flatCandidates = computed<MapSearchCandidate[]>(() => [...starCandidates.value, ...resourceCandidates.value])
+
 watch(
-  [searchQuery, dropdownOpen, candidates],
+  [searchQuery, dropdownOpen, flatCandidates],
   ([q, open, list]) => {
     activeIndex.value = 0
     if (!open || !q.trim()) {
@@ -100,6 +113,13 @@ useExpandingField({
   }
 })
 
+function blurSearchInput() {
+  const host = searchInputRef.value as (HTMLElement & { blur?: () => void }) | undefined
+  const inner = host?.shadowRoot?.querySelector('input')
+  inner?.blur()
+  host?.blur?.()
+}
+
 function openSearch() {
   searchOpen.value = true
   dropdownOpen.value = true
@@ -116,24 +136,25 @@ function handleSearchFocus() {
 }
 
 function handleKeydown(event: KeyboardEvent) {
-  if (!dropdownOpen.value || candidates.value.length === 0) return
+  if (!dropdownOpen.value || flatCandidates.value.length === 0) return
   if (event.key === 'ArrowDown') {
     event.preventDefault()
-    activeIndex.value = (activeIndex.value + 1) % candidates.value.length
+    activeIndex.value = (activeIndex.value + 1) % flatCandidates.value.length
   } else if (event.key === 'ArrowUp') {
     event.preventDefault()
-    activeIndex.value = (activeIndex.value - 1 + candidates.value.length) % candidates.value.length
+    activeIndex.value = (activeIndex.value - 1 + flatCandidates.value.length) % flatCandidates.value.length
   } else if (event.key === 'Enter' && !event.isComposing) {
     event.preventDefault()
-    const picked = candidates.value[activeIndex.value]
-    if (picked) selectCandidate(picked.id)
+    const picked = flatCandidates.value[activeIndex.value]
+    if (picked) selectCandidate(picked)
   }
 }
 
-function selectCandidate(tagId: string) {
+function selectCandidate(candidate: MapSearchCandidate) {
   dropdownOpen.value = false
   emit('previewChange', new Set())
-  emit('commitTag', tagId)
+  blurSearchInput()
+  emit('commitCandidate', candidate)
 }
 
 function closeDropdown(): boolean {
@@ -164,35 +185,48 @@ defineExpose({
     >
       <div data-window-drag aria-hidden="true" class="absolute inset-0 -z-10 select-none" />
 
-      <web-ui-button-group aria-label="图谱历史操作">
-        <web-ui-tooltip content="撤销" portal>
+      <!-- 全局浏览器后退/前进导航（与其他页面保持一致） -->
+      <web-ui-button-group aria-label="页面历史导航">
+        <web-ui-tooltip content="后退" portal>
           <web-ui-button
             icon
             variant="glass"
-            aria-label="撤销"
-            data-testid="map-undo-btn"
-            :disabled="!canUndo"
-            @click="emit('undo')"
+            aria-label="后退"
+            data-testid="map-nav-back-btn"
+            :disabled="!canGoBack"
+            @click="emit('goBack')"
           >
-            <web-ui-icon :icon="lucideUndo2" />
+            <web-ui-icon :icon="lucideChevronLeft" />
           </web-ui-button>
         </web-ui-tooltip>
-        <web-ui-tooltip content="重做" portal>
+        <web-ui-tooltip content="前进" portal>
           <web-ui-button
             icon
             variant="glass"
-            aria-label="重做"
-            data-testid="map-redo-btn"
-            :disabled="!canRedo"
-            @click="emit('redo')"
+            aria-label="前进"
+            data-testid="map-nav-forward-btn"
+            :disabled="!canGoForward"
+            @click="emit('goForward')"
           >
-            <web-ui-icon :icon="lucideRedo2" />
+            <web-ui-icon :icon="lucideChevronRight" />
           </web-ui-button>
         </web-ui-tooltip>
       </web-ui-button-group>
 
       <div ref="controlsRef" class="relative ml-auto flex min-w-0 items-center gap-3">
         <web-ui-button-group v-if="!(searchOpen && mobile)" aria-label="画布视图控制" data-testid="map-view-controls">
+          <web-ui-tooltip :content="motionEnabled ? '暂停公转' : '恢复公转'" portal>
+            <web-ui-button
+              icon
+              variant="glass"
+              aria-label="公转动画"
+              :aria-pressed="motionEnabled"
+              data-testid="map-motion-toggle-btn"
+              @click="emit('toggleMotion')"
+            >
+              <web-ui-icon :icon="motionEnabled ? icOutlineMotionPhotosOn : icOutlineMotionPhotosOff" />
+            </web-ui-button>
+          </web-ui-tooltip>
           <web-ui-tooltip content="缩小" portal>
             <web-ui-button
               icon
@@ -222,12 +256,12 @@ defineExpose({
           </web-ui-tooltip>
         </web-ui-button-group>
 
-        <web-ui-tooltip v-if="!searchOpen" content="搜索标签" portal>
+        <web-ui-tooltip v-if="!searchOpen" content="搜索标签或资源" portal>
           <web-ui-button
             ref="searchButtonRef"
             icon
             variant="glass"
-            aria-label="搜索标签"
+            aria-label="搜索标签或资源"
             data-testid="map-search-trigger"
             @click="openSearch"
           >
@@ -247,8 +281,8 @@ defineExpose({
             slot="trigger"
             ref="searchInputRef"
             :value="searchQuery"
-            placeholder="搜索标签…"
-            aria-label="搜索标签"
+            placeholder="搜索标签或资源…"
+            aria-label="搜索标签或资源"
             autocomplete="off"
             clearable
             :clear-label="webUiClearLabel"
@@ -263,45 +297,81 @@ defineExpose({
 
           <div
             role="listbox"
-            aria-label="标签搜索结果"
+            aria-label="星系搜索结果"
             aria-live="polite"
             data-testid="map-search-dropdown"
             class="map-search-results"
             @mousedown.prevent
           >
-            <template v-if="candidates.length > 0">
-              <button
-                v-for="(item, idx) in candidates"
-                :key="item.id"
-                type="button"
-                role="option"
-                :aria-selected="idx === activeIndex"
-                :data-testid="`map-search-option-${item.id}`"
-                class="map-search-option flex w-full items-center justify-between gap-2 text-left text-xs transition-colors"
-                :class="
-                  idx === activeIndex
-                    ? 'bg-[#1b1b20]/8 text-[#18181f] dark:bg-white/12 dark:text-white'
-                    : 'text-[#3c3c46] hover:bg-[#1b1b20]/5 dark:text-neutral-200 dark:hover:bg-white/8'
-                "
-                @mouseenter="activeIndex = idx"
-                @click="selectCandidate(item.id)"
-              >
-                <span class="flex min-w-0 items-center gap-2">
-                  <span
-                    class="inline-flex shrink-0 items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium"
-                    :class="tagClass(item.color)"
-                  >
-                    #
+            <template v-if="flatCandidates.length > 0">
+              <template v-if="starCandidates.length > 0">
+                <div
+                  v-if="searchQuery.trim()"
+                  class="px-2.5 pt-1.5 pb-1 text-[11px] font-medium text-[#8a8a94] dark:text-neutral-400"
+                >
+                  标签
+                </div>
+                <button
+                  v-for="(item, idx) in starCandidates"
+                  :key="`star-${item.id}`"
+                  type="button"
+                  role="option"
+                  :aria-selected="idx === activeIndex"
+                  :data-testid="`map-search-option-${item.id}`"
+                  class="map-search-option flex w-full items-center justify-between gap-2 text-left text-xs transition-colors"
+                  :class="
+                    idx === activeIndex
+                      ? 'bg-[#1b1b20]/8 text-[#18181f] dark:bg-white/12 dark:text-white'
+                      : 'text-[#3c3c46] hover:bg-[#1b1b20]/5 dark:text-neutral-200 dark:hover:bg-white/8'
+                  "
+                  @mouseenter="activeIndex = idx"
+                  @click="selectCandidate(item)"
+                >
+                  <span class="flex min-w-0 items-center gap-2">
+                    <span
+                      class="inline-flex shrink-0 items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium"
+                      :class="tagClass(item.color)"
+                    >
+                      #
+                    </span>
+                    <span class="truncate font-medium">{{ item.name }}</span>
                   </span>
-                  <span class="truncate font-medium">{{ item.name }}</span>
-                </span>
-                <span class="flex shrink-0 items-center gap-1.5 text-[11px] text-[#8a8a94] dark:text-neutral-400">
-                  <span class="tabular-nums">{{ item.resourceCount }}</span>
-                </span>
-              </button>
+                  <span class="flex shrink-0 items-center gap-1.5 text-[11px] text-[#8a8a94] dark:text-neutral-400">
+                    <span class="tabular-nums">{{ item.resourceCount }}</span>
+                  </span>
+                </button>
+              </template>
+
+              <template v-if="resourceCandidates.length > 0">
+                <div class="px-2.5 pt-2 pb-1 text-[11px] font-medium text-[#8a8a94] dark:text-neutral-400">资源</div>
+                <button
+                  v-for="(item, rIdx) in resourceCandidates"
+                  :key="`res-${item.id}`"
+                  type="button"
+                  role="option"
+                  :aria-selected="starCandidates.length + rIdx === activeIndex"
+                  :data-testid="`map-search-option-${item.id}`"
+                  class="map-search-option flex w-full items-center justify-between gap-2 text-left text-xs transition-colors"
+                  :class="
+                    starCandidates.length + rIdx === activeIndex
+                      ? 'bg-[#1b1b20]/8 text-[#18181f] dark:bg-white/12 dark:text-white'
+                      : 'text-[#3c3c46] hover:bg-[#1b1b20]/5 dark:text-neutral-200 dark:hover:bg-white/8'
+                  "
+                  @mouseenter="activeIndex = starCandidates.length + rIdx"
+                  @click="selectCandidate(item)"
+                >
+                  <span class="flex min-w-0 items-center gap-2">
+                    <web-ui-icon :icon="resourceIcon(item.resourceKind)" :size="14" class="shrink-0 opacity-75" />
+                    <span class="truncate font-medium">{{ item.title }}</span>
+                  </span>
+                  <span class="shrink-0 text-[11px] text-[#8a8a94] dark:text-neutral-400">
+                    {{ item.kind === 'comet' ? '未标记' : item.shared ? '共享' : '资源' }}
+                  </span>
+                </button>
+              </template>
             </template>
             <div v-else class="map-search-empty">
-              <web-ui-empty title="未找到匹配的标签" />
+              <web-ui-empty title="未找到匹配的标签或资源" />
             </div>
           </div>
         </web-ui-popover>

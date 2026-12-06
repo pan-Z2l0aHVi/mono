@@ -4,20 +4,20 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { MonoDigits } from '@/components/mono-digits'
 
 import {
-  computeEdgeCubicControlPoints,
   computeFitViewCamera,
-  computeFlyToCamera,
-  evalCubicBezier,
-  hitTestMap,
+  computeTieredFlyToCamera,
+  hitTestUniverse,
   MapCanvasRenderer,
+  resolveTargetWorldPosition,
   screenToWorld,
   worldToScreen,
   zoomAtScreenPoint,
   type CameraState,
-  type MapHitTarget,
+  type EvaluatedUniversePositions,
   type MapTheme,
-  type RenderTagEdge,
-  type RenderTagNode,
+  type RenderUniverse,
+  type UniverseFocusTarget,
+  type UniverseHitTarget,
   type ViewportSize
 } from './engine'
 
@@ -26,33 +26,30 @@ const DOUBLE_CLICK_MS = 320
 const DOUBLE_CLICK_DIST_PX = 8
 
 const props = defineProps<{
-  nodes: readonly RenderTagNode[]
-  edges: readonly RenderTagEdge[]
-  focusedNodeId: string | null
-  focusedEdgeId: string | null
+  universe: RenderUniverse
+  focusedTarget: UniverseFocusTarget | null
   searchPreviewIds: ReadonlySet<string>
-  unconnectedCount: number
+  motionEnabled: boolean
+  pausedByOverlay: boolean
+  thumbVersion?: number
   topInset?: number
 }>()
 
 const emit = defineEmits<{
-  focusNode: [nodeId: string]
-  focusEdge: [edgeId: string]
+  focusTarget: [target: UniverseFocusTarget]
   clearFocus: []
-  openNodeDrawer: [nodeId: string]
-  openEdgeDrawer: [sourceId: string, targetId: string]
-  openUnconnectedDrawer: []
-  moveNode: [nodeId: string, dx: number, dy: number]
+  openStarDrawer: [tagId: string]
+  openGravityLinkDrawer: [sourceId: string, targetId: string]
+  previewResource: [resourceId: string]
+  contextmenuResource: [resourceId: string, event: MouseEvent]
 }>()
 
 const containerRef = ref<HTMLDivElement | null>(null)
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 const pillRef = ref<HTMLButtonElement | null>(null)
+const tooltipRef = ref<HTMLDivElement | null>(null)
 
-const hoveredNodeId = ref<string | null>(null)
-const hoveredEdgeId = ref<string | null>(null)
-const draggingNodeId = ref<string | null>(null)
-const liveDragDelta = ref<{ nodeId: string; dx: number; dy: number } | null>(null)
+const hoveredTarget = ref<UniverseHitTarget | null>(null)
 const cursorStyle = ref<'grab' | 'grabbing' | 'pointer'>('grab')
 
 let renderer: MapCanvasRenderer | null = null
@@ -60,46 +57,53 @@ let resizeObserver: ResizeObserver | null = null
 let themeObserver: MutationObserver | null = null
 let dprMediaQuery: MediaQueryList | null = null
 let hasInitializedCamera = false
+let prevTotalResources = 0
 
-// 指针交互状态机（不触发 Vue 响应式，保证 60fps+ 零开销）
+// 指针交互状态机（所有天体禁止拖拽，画布拖拽严格用于视口平移）
 let activePointerId: number | null = null
 let downScreen = { x: 0, y: 0 }
 let lastScreen = { x: 0, y: 0 }
-let downTarget: MapHitTarget | null = null
+let downTarget: UniverseHitTarget | null = null
 let didMoveBeyondThreshold = false
 let isPanning = false
 let lastClickMeta: { targetKey: string; time: number; x: number; y: number } | null = null
 
-const effectiveNodes = computed<RenderTagNode[]>(() => {
-  const drag = liveDragDelta.value
-  if (!drag) return props.nodes as RenderTagNode[]
-  return props.nodes.map(node =>
-    node.id === drag.nodeId ? { ...node, x: node.x + drag.dx, y: node.y + drag.dy } : node
-  )
+const focusedStar = computed(() =>
+  props.focusedTarget?.kind === 'star'
+    ? (props.universe.stars.find(s => s.id === props.focusedTarget?.id) ?? null)
+    : null
+)
+
+const focusedGravityLink = computed(() =>
+  props.focusedTarget?.kind === 'gravityLink'
+    ? (props.universe.gravityLinks.find(l => l.id === props.focusedTarget?.id) ?? null)
+    : null
+)
+
+const focusedPlanetOrComet = computed(() => {
+  const target = props.focusedTarget
+  if (!target) return null
+  if (target.kind === 'planet') return props.universe.planets.find(p => p.id === target.id) ?? null
+  if (target.kind === 'comet') return props.universe.comets.find(c => c.id === target.id) ?? null
+  return null
 })
 
-const focusedNode = computed(() =>
-  props.focusedNodeId ? (effectiveNodes.value.find(n => n.id === props.focusedNodeId) ?? null) : null
-)
-
-const focusedEdge = computed(() =>
-  props.focusedEdgeId ? (props.edges.find(e => e.id === props.focusedEdgeId) ?? null) : null
-)
-
 const pillLabel = computed(() => {
-  if (focusedNode.value) {
-    if (focusedNode.value.kind === 'untagged') {
-      return `查看 ${props.unconnectedCount} 项未标记资源`
-    }
-    return `查看 ${focusedNode.value.resourceCount} 项资源`
-  }
-  if (focusedEdge.value) {
-    return `查看 ${focusedEdge.value.weight} 项共同资源`
-  }
+  if (focusedStar.value) return `查看 ${focusedStar.value.resourceCount} 项资源`
+  if (focusedGravityLink.value) return `查看 ${focusedGravityLink.value.weight} 项共同资源`
+  if (focusedPlanetOrComet.value) return '预览'
   return ''
 })
 
-const showFocusPill = computed(() => Boolean(focusedNode.value || focusedEdge.value))
+const showFocusPill = computed(() => Boolean(pillLabel.value))
+
+const hoveredResourceTitle = computed(() => {
+  const h = hoveredTarget.value
+  if (!h || (h.kind !== 'planet' && h.kind !== 'comet')) return ''
+  if (props.focusedTarget && props.focusedTarget.kind === h.kind && props.focusedTarget.id === h.id) return ''
+  if (h.kind === 'planet') return props.universe.planets.find(p => p.id === h.id)?.title ?? ''
+  return props.universe.comets.find(c => c.id === h.id)?.title ?? ''
+})
 
 function detectTheme(): MapTheme {
   if (typeof document === 'undefined') return 'light'
@@ -112,67 +116,75 @@ function detectTheme(): MapTheme {
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 }
 
-function updatePillPosition(camera: CameraState, viewport: ViewportSize) {
-  const el = pillRef.value
-  if (!el || viewport.width <= 0 || viewport.height <= 0) return
+function resolveBodyRadius(target: UniverseFocusTarget): number {
+  if (target.kind === 'star') return props.universe.stars.find(s => s.id === target.id)?.radius ?? 24
+  if (target.kind === 'planet') return props.universe.planets.find(p => p.id === target.id)?.radius ?? 14
+  if (target.kind === 'comet') return props.universe.comets.find(c => c.id === target.id)?.radius ?? 12
+  return 0
+}
 
-  let anchorWorld: { x: number; y: number } | null = null
-  let offsetY = 34
+function updateOverlays(camera: CameraState, viewport: ViewportSize, positions: EvaluatedUniversePositions) {
+  if (viewport.width <= 0 || viewport.height <= 0) return
+  const minY = Math.max(28, (props.topInset ?? 0) + 16)
 
-  const node = focusedNode.value
-  if (node) {
-    anchorWorld = { x: node.x, y: node.y }
-    offsetY = -(node.radius * camera.zoom + 30)
-  } else {
-    const edge = focusedEdge.value
-    if (edge) {
-      const src = effectiveNodes.value.find(n => n.id === edge.sourceId)
-      const dst = effectiveNodes.value.find(n => n.id === edge.targetId)
-      if (src && dst) {
-        const { cp1, cp2 } = computeEdgeCubicControlPoints(src.x, src.y, dst.x, dst.y)
-        anchorWorld = evalCubicBezier(src, cp1, cp2, dst, 0.5)
-        offsetY = -30
-      }
+  const pill = pillRef.value
+  if (pill && props.focusedTarget) {
+    const anchor = resolveTargetWorldPosition(props.focusedTarget, positions)
+    if (anchor) {
+      const screen = worldToScreen(anchor, camera, viewport)
+      const bodyR = resolveBodyRadius(props.focusedTarget)
+      const offsetY = -(Math.max(bodyR * camera.zoom, 10) + 28)
+      const clampedX = Math.max(84, Math.min(viewport.width - 84, screen.x))
+      const clampedY = Math.max(minY, Math.min(viewport.height - 64, screen.y + offsetY))
+      pill.style.transform = `translate3d(${Math.round(clampedX)}px, ${Math.round(clampedY)}px, 0) translate(-50%, -50%)`
     }
   }
 
-  if (!anchorWorld) return
-
-  const screen = worldToScreen(anchorWorld, camera, viewport)
-  const minY = Math.max(28, (props.topInset ?? 0) + 16)
-  const clampedX = Math.max(84, Math.min(viewport.width - 84, screen.x))
-  const clampedY = Math.max(minY, Math.min(viewport.height - 64, screen.y + offsetY))
-  el.style.transform = `translate3d(${Math.round(clampedX)}px, ${Math.round(clampedY)}px, 0) translate(-50%, -50%)`
+  const tip = tooltipRef.value
+  const h = hoveredTarget.value
+  if (tip && h && (h.kind === 'planet' || h.kind === 'comet') && hoveredResourceTitle.value) {
+    const anchor = resolveTargetWorldPosition(h, positions)
+    if (anchor) {
+      const screen = worldToScreen(anchor, camera, viewport)
+      const bodyR = resolveBodyRadius(h)
+      const offsetY = -(Math.max(bodyR * camera.zoom, 8) + 24)
+      const clampedX = Math.max(80, Math.min(viewport.width - 80, screen.x))
+      const clampedY = Math.max(minY, Math.min(viewport.height - 40, screen.y + offsetY))
+      tip.style.transform = `translate3d(${Math.round(clampedX)}px, ${Math.round(clampedY)}px, 0) translate(-50%, -50%)`
+    }
+  }
 }
 
 function syncRendererState() {
   if (!renderer) return
   renderer.setState({
-    nodes: effectiveNodes.value,
-    edges: props.edges as RenderTagEdge[],
-    focusedNodeId: props.focusedNodeId,
-    focusedEdgeId: props.focusedEdgeId,
-    hoveredNodeId: hoveredNodeId.value,
-    hoveredEdgeId: hoveredEdgeId.value,
-    draggingNodeId: draggingNodeId.value,
-    searchPreviewIds: props.searchPreviewIds
+    universe: props.universe,
+    focusedTarget: props.focusedTarget,
+    hoveredTarget: hoveredTarget.value,
+    searchPreviewIds: props.searchPreviewIds,
+    motionEnabled: props.motionEnabled,
+    pausedByOverlay: props.pausedByOverlay,
+    thumbVersion: props.thumbVersion ?? 0
   })
 }
 
 watch(
   [
-    effectiveNodes,
-    () => props.edges,
-    () => props.focusedNodeId,
-    () => props.focusedEdgeId,
+    () => props.universe,
+    () => props.focusedTarget,
     () => props.searchPreviewIds,
-    hoveredNodeId,
-    hoveredEdgeId,
-    draggingNodeId
+    () => props.motionEnabled,
+    () => props.pausedByOverlay,
+    () => props.thumbVersion,
+    hoveredTarget
   ],
   () => {
     syncRendererState()
-    if (!hasInitializedCamera && props.nodes.length > 0 && renderer) {
+    const total = props.universe.totalResourceCount
+    const becameNonEmpty = prevTotalResources === 0 && total > 0
+    prevTotalResources = total
+
+    if ((!hasInitializedCamera || becameNonEmpty) && total > 0 && renderer) {
       const vp = renderer.getViewport()
       if (vp.width > 0 && vp.height > 0) {
         fitView(false)
@@ -185,47 +197,58 @@ watch(
 
 function fitView(animate = true) {
   if (!renderer) return
-  const target = computeFitViewCamera(effectiveNodes.value, renderer.getViewport())
+  const target = computeFitViewCamera(props.universe.bounds, renderer.getViewport())
   if (animate) renderer.animateCameraTo(target)
   else renderer.setCameraImmediate(target)
 }
 
-function flyToNode(nodeId: string) {
+function flyToTarget(target: UniverseFocusTarget) {
   if (!renderer) return
-  const node = effectiveNodes.value.find(n => n.id === nodeId)
-  if (!node) return
-  const target = computeFlyToCamera({ x: node.x, y: node.y }, renderer.getCamera().zoom)
-  renderer.animateCameraTo(target)
+  const worldPos = renderer.getTargetWorldPosition(target)
+  if (!worldPos) return
+  const camTarget = computeTieredFlyToCamera(worldPos, target.kind, renderer.getCamera().zoom, renderer.getMinZoom())
+  renderer.animateCameraTo(camTarget, target)
 }
 
 function zoomBy(factor: number) {
   if (!renderer) return
   const vp = renderer.getViewport()
-  const next = zoomAtScreenPoint(renderer.getCamera(), vp, { x: vp.width / 2, y: vp.height / 2 }, factor)
+  const next = zoomAtScreenPoint(
+    renderer.getCamera(),
+    vp,
+    { x: vp.width / 2, y: vp.height / 2 },
+    factor,
+    renderer.getMinZoom()
+  )
   renderer.animateCameraTo(next)
 }
 
-function getScreenPoint(event: PointerEvent | WheelEvent): { x: number; y: number } {
+function getScreenPoint(event: PointerEvent | WheelEvent | MouseEvent): { x: number; y: number } {
   const rect = canvasRef.value?.getBoundingClientRect()
   if (!rect) return { x: 0, y: 0 }
   return { x: event.clientX - rect.left, y: event.clientY - rect.top }
 }
 
-function targetKeyOf(target: MapHitTarget | null): string {
+function targetKeyOf(target: UniverseHitTarget | null): string {
   if (!target) return ''
-  return target.kind === 'node' ? `node:${target.nodeId}` : `edge:${target.edgeId}`
+  return `${target.kind}:${target.id}`
+}
+
+function hitTestAt(pt: { x: number; y: number }): UniverseHitTarget | null {
+  if (!renderer) return null
+  const cam = renderer.getCamera()
+  const vp = renderer.getViewport()
+  const world = screenToWorld(pt, cam, vp)
+  return hitTestUniverse(world, props.universe, renderer.getPositions(), cam.zoom)
 }
 
 function handlePointerDown(event: PointerEvent) {
   if (event.button !== 0 || !renderer || !canvasRef.value) return
   const pt = getScreenPoint(event)
-  const world = screenToWorld(pt, renderer.getCamera(), renderer.getViewport())
-  const hit = hitTestMap(world, effectiveNodes.value, props.edges, renderer.getCamera().zoom)
-
   activePointerId = event.pointerId
   downScreen = pt
   lastScreen = pt
-  downTarget = hit
+  downTarget = hitTestAt(pt)
   didMoveBeyondThreshold = false
   isPanning = false
   renderer.cancelCameraAnimation()
@@ -236,56 +259,35 @@ function handlePointerMove(event: PointerEvent) {
   if (!renderer) return
   const pt = getScreenPoint(event)
   const cam = renderer.getCamera()
-  const vp = renderer.getViewport()
 
   if (activePointerId === event.pointerId) {
     const totalDist = Math.hypot(pt.x - downScreen.x, pt.y - downScreen.y)
     if (!didMoveBeyondThreshold && totalDist > DRAG_THRESHOLD_PX) {
       didMoveBeyondThreshold = true
-      if (downTarget?.kind === 'node') {
-        draggingNodeId.value = downTarget.nodeId
-        cursorStyle.value = 'grabbing'
-      } else {
-        isPanning = true
-        cursorStyle.value = 'grabbing'
-      }
+      isPanning = true
+      hoveredTarget.value = null
+      cursorStyle.value = 'grabbing'
     }
 
-    if (didMoveBeyondThreshold) {
-      if (draggingNodeId.value) {
-        const dx = (pt.x - downScreen.x) / cam.zoom
-        const dy = (pt.y - downScreen.y) / cam.zoom
-        liveDragDelta.value = { nodeId: draggingNodeId.value, dx, dy }
-      } else if (isPanning) {
-        const stepDx = (pt.x - lastScreen.x) / cam.zoom
-        const stepDy = (pt.y - lastScreen.y) / cam.zoom
-        renderer.setCameraImmediate({
-          x: cam.x - stepDx,
-          y: cam.y - stepDy,
-          zoom: cam.zoom
-        })
-      }
+    if (isPanning) {
+      const stepDx = (pt.x - lastScreen.x) / cam.zoom
+      const stepDy = (pt.y - lastScreen.y) / cam.zoom
+      renderer.setCameraImmediate({
+        x: cam.x - stepDx,
+        y: cam.y - stepDy,
+        zoom: cam.zoom
+      })
       lastScreen = pt
     }
     return
   }
 
-  // 空闲悬停命中检测
-  const world = screenToWorld(pt, cam, vp)
-  const hit = hitTestMap(world, effectiveNodes.value, props.edges, cam.zoom)
-  if (hit?.kind === 'node') {
-    hoveredNodeId.value = hit.nodeId
-    hoveredEdgeId.value = null
-    cursorStyle.value = 'pointer'
-  } else if (hit?.kind === 'edge') {
-    hoveredNodeId.value = null
-    hoveredEdgeId.value = hit.edgeId
-    cursorStyle.value = 'pointer'
-  } else {
-    hoveredNodeId.value = null
-    hoveredEdgeId.value = null
-    cursorStyle.value = 'grab'
+  // 空闲悬停命中检测（悬停任意天体或引力线时自动暂停公转防漂移；目标未变化时跳过写入避免重复重算/重绘）
+  const hit = hitTestAt(pt)
+  if (targetKeyOf(hit) !== targetKeyOf(hoveredTarget.value)) {
+    hoveredTarget.value = hit
   }
+  cursorStyle.value = hit ? 'pointer' : 'grab'
 }
 
 function handlePointerUp(event: PointerEvent) {
@@ -294,12 +296,6 @@ function handlePointerUp(event: PointerEvent) {
   canvasRef.value?.releasePointerCapture?.(event.pointerId)
 
   if (didMoveBeyondThreshold) {
-    if (draggingNodeId.value && liveDragDelta.value) {
-      const { nodeId, dx, dy } = liveDragDelta.value
-      liveDragDelta.value = null
-      draggingNodeId.value = null
-      emit('moveNode', nodeId, dx, dy)
-    }
     isPanning = false
     cursorStyle.value = 'grab'
     activePointerId = null
@@ -307,7 +303,6 @@ function handlePointerUp(event: PointerEvent) {
     return
   }
 
-  // 点击 / 双击判定（严格绑定至初始 pointerdown 目标 ID，<= 4px 抖动内）
   const now = performance.now()
   const key = targetKeyOf(downTarget)
   const isDoubleClick =
@@ -317,29 +312,20 @@ function handlePointerUp(event: PointerEvent) {
     now - lastClickMeta.time <= DOUBLE_CLICK_MS &&
     Math.hypot(pt.x - lastClickMeta.x, pt.y - lastClickMeta.y) <= DOUBLE_CLICK_DIST_PX
 
-  if (downTarget?.kind === 'node') {
-    const hitNodeId = downTarget.nodeId
-    const hitNode = effectiveNodes.value.find(n => n.id === hitNodeId)
+  if (downTarget) {
     if (isDoubleClick) {
       lastClickMeta = null
-      emit('focusNode', hitNodeId)
-      if (hitNode?.kind === 'untagged') {
-        emit('openUnconnectedDrawer')
+      emit('focusTarget', downTarget)
+      if (downTarget.kind === 'star') {
+        emit('openStarDrawer', downTarget.id)
+      } else if (downTarget.kind === 'gravityLink') {
+        emit('openGravityLinkDrawer', downTarget.sourceId, downTarget.targetId)
       } else {
-        emit('openNodeDrawer', hitNodeId)
+        emit('previewResource', downTarget.id)
       }
     } else {
       lastClickMeta = { targetKey: key, time: now, x: pt.x, y: pt.y }
-      emit('focusNode', hitNodeId)
-    }
-  } else if (downTarget?.kind === 'edge') {
-    if (isDoubleClick) {
-      lastClickMeta = null
-      emit('focusEdge', downTarget.edgeId)
-      emit('openEdgeDrawer', downTarget.sourceId, downTarget.targetId)
-    } else {
-      lastClickMeta = { targetKey: key, time: now, x: pt.x, y: pt.y }
-      emit('focusEdge', downTarget.edgeId)
+      emit('focusTarget', downTarget)
     }
   } else {
     lastClickMeta = null
@@ -353,8 +339,6 @@ function handlePointerUp(event: PointerEvent) {
 function handlePointerCancel(event: PointerEvent) {
   if (activePointerId !== event.pointerId) return
   canvasRef.value?.releasePointerCapture?.(event.pointerId)
-  liveDragDelta.value = null
-  draggingNodeId.value = null
   isPanning = false
   didMoveBeyondThreshold = false
   activePointerId = null
@@ -365,9 +349,19 @@ function handlePointerCancel(event: PointerEvent) {
 
 function handlePointerLeave() {
   if (activePointerId !== null) return
-  hoveredNodeId.value = null
-  hoveredEdgeId.value = null
+  hoveredTarget.value = null
   cursorStyle.value = 'grab'
+}
+
+function handleContextMenu(event: MouseEvent) {
+  const pt = getScreenPoint(event)
+  const hit = hitTestAt(pt)
+  if (hit && (hit.kind === 'planet' || hit.kind === 'comet')) {
+    event.preventDefault()
+    event.stopPropagation()
+    emit('focusTarget', hit)
+    emit('contextmenuResource', hit.id, event)
+  }
 }
 
 function handleWheel(event: WheelEvent) {
@@ -378,19 +372,19 @@ function handleWheel(event: WheelEvent) {
   const delta = -event.deltaY
   const intensity = event.ctrlKey ? 0.008 : 0.0018
   const factor = Math.exp(Math.max(-0.35, Math.min(0.35, delta * intensity)))
-  const next = zoomAtScreenPoint(renderer.getCamera(), renderer.getViewport(), pt, factor)
+  const next = zoomAtScreenPoint(renderer.getCamera(), renderer.getViewport(), pt, factor, renderer.getMinZoom())
   renderer.setCameraImmediate(next)
 }
 
 function handlePillClick() {
-  if (focusedNode.value) {
-    if (focusedNode.value.kind === 'untagged') {
-      emit('openUnconnectedDrawer')
-    } else {
-      emit('openNodeDrawer', focusedNode.value.id)
-    }
-  } else if (focusedEdge.value) {
-    emit('openEdgeDrawer', focusedEdge.value.sourceId, focusedEdge.value.targetId)
+  const target = props.focusedTarget
+  if (!target) return
+  if (target.kind === 'star') {
+    emit('openStarDrawer', target.id)
+  } else if (target.kind === 'gravityLink') {
+    emit('openGravityLinkDrawer', target.sourceId, target.targetId)
+  } else {
+    emit('previewResource', target.id)
   }
 }
 
@@ -417,14 +411,15 @@ onMounted(() => {
   renderer = new MapCanvasRenderer({
     canvas,
     theme: detectTheme(),
-    onFrame: (cam, vp) => updatePillPosition(cam, vp)
+    onFrame: (cam, vp, positions) => updateOverlays(cam, vp, positions)
   })
 
   const rect = container.getBoundingClientRect()
   renderer.resize(rect.width, rect.height)
   syncRendererState()
 
-  if (props.nodes.length > 0 && rect.width > 0 && rect.height > 0) {
+  prevTotalResources = props.universe.totalResourceCount
+  if (props.universe.totalResourceCount > 0 && rect.width > 0 && rect.height > 0) {
     fitView(false)
     hasInitializedCamera = true
   }
@@ -434,7 +429,7 @@ onMounted(() => {
     if (!entry || !renderer) return
     const { width, height } = entry.contentRect
     renderer.resize(width, height)
-    if (!hasInitializedCamera && props.nodes.length > 0 && width > 0 && height > 0) {
+    if (!hasInitializedCamera && props.universe.totalResourceCount > 0 && width > 0 && height > 0) {
       fitView(false)
       hasInitializedCamera = true
     }
@@ -463,7 +458,7 @@ onBeforeUnmount(() => {
 
 defineExpose({
   fitView,
-  flyToNode,
+  flyToTarget,
   zoomBy,
   getCamera: () => renderer?.getCamera() ?? { x: 0, y: 0, zoom: 1 }
 })
@@ -481,10 +476,11 @@ defineExpose({
       @pointerup="handlePointerUp"
       @pointercancel="handlePointerCancel"
       @pointerleave="handlePointerLeave"
+      @contextmenu="handleContextMenu"
       @wheel="handleWheel"
     />
 
-    <!-- 聚焦胶囊：rAF 直接驱动 transform，平移缩放期间零 Vue 响应式重算 -->
+    <!-- 聚焦胶囊：rAF 逐帧追踪运动坐标，零 Vue 响应式重算 -->
     <button
       v-show="showFocusPill"
       ref="pillRef"
@@ -495,5 +491,16 @@ defineExpose({
     >
       <MonoDigits :text="pillLabel" />
     </button>
+
+    <!-- 行星/彗星轻量悬停标题提示 -->
+    <div
+      v-show="Boolean(hoveredResourceTitle)"
+      ref="tooltipRef"
+      role="tooltip"
+      data-testid="map-hover-tooltip"
+      class="pointer-events-none absolute left-0 top-0 z-10 max-w-56 truncate rounded-lg border border-[#1b1b20]/10 bg-white/92 px-2.5 py-1 text-xs font-medium text-[#22212a] shadow-sm backdrop-blur-md dark:border-white/14 dark:bg-[#232533]/92 dark:text-white"
+    >
+      {{ hoveredResourceTitle }}
+    </div>
   </div>
 </template>

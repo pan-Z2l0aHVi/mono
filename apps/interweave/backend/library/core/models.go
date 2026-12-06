@@ -56,13 +56,6 @@ type BridgeResources struct {
 	HasMore   bool
 }
 
-// UnconnectedResources 是无任何标签归属的资源分页视图。
-type UnconnectedResources struct {
-	Resources []ResourceView
-	Total     int
-	HasMore   bool
-}
-
 // ResourceTopologyItem 是纯语义拓扑快照中的轻量资源条目（零 2D 几何耦合）。
 type ResourceTopologyItem struct {
 	ID                  string

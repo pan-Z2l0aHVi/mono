@@ -1,156 +1,97 @@
-import type { MapHitTarget, RenderTagEdge, RenderTagNode, WorldPoint } from './types'
+import type { EvaluatedUniversePositions, RenderUniverse, UniverseHitTarget, WorldPoint } from './types'
 
-const MIN_NODE_RADIUS = 13
-const MAX_NODE_RADIUS = 30
-const NODE_HIT_EXTRA_PX = 6
-const EDGE_HIT_TOLERANCE_PX = 11
-const BEZIER_HIT_SEGMENTS = 12
-
-export interface CubicControlPoints {
-  cp1: WorldPoint
-  cp2: WorldPoint
-}
-
-/** 按资源数量的对数缩放计算节点视觉半径，大集群不过大、小标签可点中。 */
-export function computeNodeRadius(resourceCount: number, maxResourceCount: number): number {
-  const count = Math.max(1, resourceCount)
-  const max = Math.max(1, maxResourceCount)
-  if (max <= 1) return 17
-  const ratio = Math.log1p(count) / Math.log1p(max)
-  return MIN_NODE_RADIUS + ratio * (MAX_NODE_RADIUS - MIN_NODE_RADIUS)
-}
-
-/**
- * 为一条无向边生成确定性的 S 形三次贝塞尔控制点：
- * 在 35% 与 65% 处沿法向量反向偏移，形成柔和流畅的 S 形曲线，
- * 且天然满足端点对调对称性（交换 A/B 后曲线轨迹完全一致）。
- */
-export function computeEdgeCubicControlPoints(ax: number, ay: number, bx: number, by: number): CubicControlPoints {
-  const dx = bx - ax
-  const dy = by - ay
-  const dist = Math.hypot(dx, dy)
-  if (dist < 1e-3) {
-    return { cp1: { x: ax, y: ay }, cp2: { x: bx, y: by } }
-  }
-
-  const nx = -dy / dist
-  const ny = dx / dist
-  const offset = Math.min(56, Math.max(18, dist * 0.22))
-
-  return {
-    cp1: {
-      x: ax + dx * 0.35 + nx * offset,
-      y: ay + dy * 0.35 + ny * offset
-    },
-    cp2: {
-      x: ax + dx * 0.65 - nx * offset,
-      y: ay + dy * 0.65 - ny * offset
-    }
-  }
-}
-
-/** 三次贝塞尔曲线在参数 t ∈ [0, 1] 处的采样点。 */
-export function evalCubicBezier(
-  p0: WorldPoint,
-  cp1: WorldPoint,
-  cp2: WorldPoint,
-  p1: WorldPoint,
-  t: number
-): WorldPoint {
-  const u = 1 - t
-  const u2 = u * u
-  const t2 = t * t
-  return {
-    x: u2 * u * p0.x + 3 * u2 * t * cp1.x + 3 * u * t2 * cp2.x + t2 * t * p1.x,
-    y: u2 * u * p0.y + 3 * u2 * t * cp1.y + 3 * u * t2 * cp2.y + t2 * t * p1.y
-  }
-}
-
-function pointToSegmentDistSq(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
-  const abx = bx - ax
-  const aby = by - ay
+function pointToSegmentDistance(p: WorldPoint, a: WorldPoint, b: WorldPoint): number {
+  const abx = b.x - a.x
+  const aby = b.y - a.y
   const lenSq = abx * abx + aby * aby
-  if (lenSq < 1e-9) {
-    const dx = px - ax
-    const dy = py - ay
-    return dx * dx + dy * dy
+  if (lenSq <= 1e-6) {
+    return Math.hypot(p.x - a.x, p.y - a.y)
   }
-  const t = Math.max(0, Math.min(1, ((px - ax) * abx + (py - ay) * aby) / lenSq))
-  const projX = ax + t * abx
-  const projY = ay + t * aby
-  const dx = px - projX
-  const dy = py - projY
-  return dx * dx + dy * dy
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * abx + (p.y - a.y) * aby) / lenSq))
+  const cx = a.x + t * abx
+  const cy = a.y + t * aby
+  return Math.hypot(p.x - cx, p.y - cy)
 }
 
 /**
- * 命中检测：节点严格优先于连线（逆绘制序扫描，最上层节点胜出）；
- * 连线先做包围盒快筛，再用 12 段折线近似 S 形三次贝塞尔距离。
+ * 星系图命中检测：
+ * 1. 天体（CelestialBody）严格优先于引力线（GravityLink）：恒星 > 行星 > 彗星 > 引力线；
+ * 2. 轨道（Orbit）为纯视觉引导元素，不参与命中检测；
+ * 3. 超远景下为恒星保留最小屏幕点击热区保底（12px）。
  */
-export function hitTestMap(
-  world: WorldPoint,
-  nodes: readonly RenderTagNode[],
-  edges: readonly RenderTagEdge[],
+export function hitTestUniverse(
+  worldPoint: WorldPoint,
+  universe: RenderUniverse,
+  positions: EvaluatedUniversePositions,
   zoom: number
-): MapHitTarget | null {
-  const safeZoom = Math.max(0.15, zoom)
-  const nodePad = NODE_HIT_EXTRA_PX / safeZoom
+): UniverseHitTarget | null {
+  const safeZoom = Math.max(0.025, zoom)
 
-  // 1. 节点优先（逆序对应视觉上层）
-  for (let i = nodes.length - 1; i >= 0; i--) {
-    const node = nodes[i]!
-    const hitR = node.radius + nodePad
-    const dx = world.x - node.x
-    const dy = world.y - node.y
-    if (dx * dx + dy * dy <= hitR * hitR) {
-      return { kind: 'node', nodeId: node.id }
+  // 1. 恒星（含超远景最小点击热区保底）
+  let bestStar: { id: string; dist: number } | null = null
+  for (const star of universe.stars) {
+    const pos = positions.stars.get(star.id)
+    if (!pos) continue
+    const hitRadius = Math.max(star.radius + 4 / safeZoom, 12 / safeZoom)
+    const dist = Math.hypot(worldPoint.x - pos.x, worldPoint.y - pos.y)
+    if (dist <= hitRadius && (!bestStar || dist < bestStar.dist)) {
+      bestStar = { id: star.id, dist }
     }
   }
-
-  // 2. 边命中（仅对两端均可见的边）
-  if (edges.length === 0) return null
-  const nodeById = new Map<string, RenderTagNode>()
-  for (const node of nodes) {
-    nodeById.set(node.id, node)
+  if (bestStar) {
+    return { kind: 'star', id: bestStar.id }
   }
 
-  const edgeTol = EDGE_HIT_TOLERANCE_PX / safeZoom
-  const edgeTolSq = edgeTol * edgeTol
-  let bestEdge: RenderTagEdge | null = null
-  let bestDistSq = edgeTolSq
+  // 2. 行星（专属与共享）
+  let bestPlanet: { id: string; dist: number } | null = null
+  for (const planet of universe.planets) {
+    const pos = positions.planets.get(planet.id)
+    if (!pos) continue
+    const hitRadius = Math.max(planet.radius + 3 / safeZoom, 8 / safeZoom)
+    const dist = Math.hypot(worldPoint.x - pos.x, worldPoint.y - pos.y)
+    if (dist <= hitRadius && (!bestPlanet || dist < bestPlanet.dist)) {
+      bestPlanet = { id: planet.id, dist }
+    }
+  }
+  if (bestPlanet) {
+    return { kind: 'planet', id: bestPlanet.id }
+  }
 
-  for (const edge of edges) {
-    const src = nodeById.get(edge.sourceId)
-    const dst = nodeById.get(edge.targetId)
+  // 3. 彗星
+  let bestComet: { id: string; dist: number } | null = null
+  for (const comet of universe.comets) {
+    const pos = positions.comets.get(comet.id)
+    if (!pos) continue
+    const hitRadius = Math.max(comet.radius + 3 / safeZoom, 8 / safeZoom)
+    const dist = Math.hypot(worldPoint.x - pos.x, worldPoint.y - pos.y)
+    if (dist <= hitRadius && (!bestComet || dist < bestComet.dist)) {
+      bestComet = { id: comet.id, dist }
+    }
+  }
+  if (bestComet) {
+    return { kind: 'comet', id: bestComet.id }
+  }
+
+  // 4. 引力线（仅在未命中任何天体时判定）
+  const edgeTolerance = Math.max(7 / safeZoom, 6)
+  let bestLink: { id: string; sourceId: string; targetId: string; dist: number } | null = null
+  for (const link of universe.gravityLinks) {
+    const src = positions.stars.get(link.sourceId)
+    const dst = positions.stars.get(link.targetId)
     if (!src || !dst) continue
-
-    const { cp1, cp2 } = computeEdgeCubicControlPoints(src.x, src.y, dst.x, dst.y)
-    const minX = Math.min(src.x, dst.x, cp1.x, cp2.x) - edgeTol
-    const maxX = Math.max(src.x, dst.x, cp1.x, cp2.x) + edgeTol
-    if (world.x < minX || world.x > maxX) continue
-    const minY = Math.min(src.y, dst.y, cp1.y, cp2.y) - edgeTol
-    const maxY = Math.max(src.y, dst.y, cp1.y, cp2.y) + edgeTol
-    if (world.y < minY || world.y > maxY) continue
-
-    let prev: WorldPoint = { x: src.x, y: src.y }
-    for (let s = 1; s <= BEZIER_HIT_SEGMENTS; s++) {
-      const next = evalCubicBezier(src, cp1, cp2, dst, s / BEZIER_HIT_SEGMENTS)
-      const dSq = pointToSegmentDistSq(world.x, world.y, prev.x, prev.y, next.x, next.y)
-      if (dSq <= bestDistSq) {
-        bestDistSq = dSq
-        bestEdge = edge
-      }
-      prev = next
+    const dist = pointToSegmentDistance(worldPoint, src, dst)
+    if (dist <= edgeTolerance && (!bestLink || dist < bestLink.dist)) {
+      bestLink = { id: link.id, sourceId: link.sourceId, targetId: link.targetId, dist }
     }
   }
-
-  if (bestEdge) {
+  if (bestLink) {
     return {
-      kind: 'edge',
-      edgeId: bestEdge.id,
-      sourceId: bestEdge.sourceId,
-      targetId: bestEdge.targetId
+      kind: 'gravityLink',
+      id: bestLink.id,
+      sourceId: bestLink.sourceId,
+      targetId: bestLink.targetId
     }
   }
+
   return null
 }

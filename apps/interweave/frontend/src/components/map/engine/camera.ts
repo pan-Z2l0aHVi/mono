@@ -1,104 +1,132 @@
-import type { CameraState, MapBounds, RenderTagNode, ScreenPoint, ViewportSize, WorldPoint } from './types'
+import type { CelestialBodyKind, CameraState, LodTier, UniverseBounds, ViewportSize } from './types'
 
-export const MIN_ZOOM = 0.22
-export const MAX_ZOOM = 3.2
-export const DEFAULT_ZOOM = 1
-export const FIT_VIEW_PADDING = 72
-export const FLY_TO_MIN_ZOOM = 0.92
-export const FLY_TO_MAX_ZOOM = 1.45
+export const BASE_MIN_ZOOM = 0.22
+export const ABSOLUTE_MIN_ZOOM = 0.025
+export const MAX_ZOOM = 2.8
 
-export function clampZoom(zoom: number): number {
-  if (!Number.isFinite(zoom)) return DEFAULT_ZOOM
-  return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom))
+export const LOD_MACRO_THRESHOLD = 0.22
+export const LOD_MICRO_THRESHOLD = 0.72
+export const LOD_HYSTERESIS = 0.02
+
+export function clampZoom(zoom: number, minZoom = ABSOLUTE_MIN_ZOOM): number {
+  const floor = Math.max(ABSOLUTE_MIN_ZOOM, Math.min(BASE_MIN_ZOOM, minZoom))
+  return Math.max(floor, Math.min(MAX_ZOOM, zoom))
 }
 
-export function worldToScreen(world: WorldPoint, camera: CameraState, viewport: ViewportSize): ScreenPoint {
-  return {
-    x: (world.x - camera.x) * camera.zoom + viewport.width / 2,
-    y: (world.y - camera.y) * camera.zoom + viewport.height / 2
+/**
+ * 按绝对 zoom 锚定三档 LOD，并附 ±0.02 迟滞带防止临界缩放抖动。
+ */
+export function resolveLodTier(zoom: number, current: LodTier | null = null): LodTier {
+  if (current === null) {
+    if (zoom < LOD_MACRO_THRESHOLD) return 'macro'
+    if (zoom < LOD_MICRO_THRESHOLD) return 'meso'
+    return 'micro'
   }
-}
-
-export function screenToWorld(screen: ScreenPoint, camera: CameraState, viewport: ViewportSize): WorldPoint {
-  return {
-    x: (screen.x - viewport.width / 2) / camera.zoom + camera.x,
-    y: (screen.y - viewport.height / 2) / camera.zoom + camera.y
+  if (current === 'macro') {
+    if (zoom >= LOD_MICRO_THRESHOLD + LOD_HYSTERESIS) return 'micro'
+    if (zoom >= LOD_MACRO_THRESHOLD + LOD_HYSTERESIS) return 'meso'
+    return 'macro'
   }
+  if (current === 'micro') {
+    if (zoom < LOD_MACRO_THRESHOLD - LOD_HYSTERESIS) return 'macro'
+    if (zoom < LOD_MICRO_THRESHOLD - LOD_HYSTERESIS) return 'meso'
+    return 'micro'
+  }
+  // current === 'meso'
+  if (zoom < LOD_MACRO_THRESHOLD - LOD_HYSTERESIS) return 'macro'
+  if (zoom >= LOD_MICRO_THRESHOLD + LOD_HYSTERESIS) return 'micro'
+  return 'meso'
 }
 
-/** 以指定屏幕坐标为锚点缩放，保持鼠标下的世界点不发生漂移。 */
-export function zoomAtScreenPoint(
+export function worldToScreen(
+  point: { x: number; y: number },
   camera: CameraState,
-  viewport: ViewportSize,
-  anchor: ScreenPoint,
-  factor: number
-): CameraState {
-  const nextZoom = clampZoom(camera.zoom * factor)
-  if (Math.abs(nextZoom - camera.zoom) < 1e-6) return camera
-  const before = screenToWorld(anchor, camera, viewport)
-  const nextX = before.x - (anchor.x - viewport.width / 2) / nextZoom
-  const nextY = before.y - (anchor.y - viewport.height / 2) / nextZoom
-  return { x: nextX, y: nextY, zoom: nextZoom }
+  viewport: ViewportSize
+): { x: number; y: number } {
+  return {
+    x: (point.x - camera.x) * camera.zoom + viewport.width * 0.5,
+    y: (point.y - camera.y) * camera.zoom + viewport.height * 0.5
+  }
 }
 
-/** 计算当前可见节点的包围盒；无可见节点时返回 null。 */
-export function computeVisibleBounds(nodes: readonly Pick<RenderTagNode, 'x' | 'y' | 'radius'>[]): MapBounds | null {
-  let minX = Number.POSITIVE_INFINITY
-  let maxX = Number.NEGATIVE_INFINITY
-  let minY = Number.POSITIVE_INFINITY
-  let maxY = Number.NEGATIVE_INFINITY
-  let found = false
-
-  for (const node of nodes) {
-    found = true
-    const pad = node.radius + 26
-    if (node.x - pad < minX) minX = node.x - pad
-    if (node.x + pad > maxX) maxX = node.x + pad
-    if (node.y - pad < minY) minY = node.y - pad
-    if (node.y + pad > maxY) maxY = node.y + pad
+export function screenToWorld(
+  point: { x: number; y: number },
+  camera: CameraState,
+  viewport: ViewportSize
+): { x: number; y: number } {
+  return {
+    x: (point.x - viewport.width * 0.5) / camera.zoom + camera.x,
+    y: (point.y - viewport.height * 0.5) / camera.zoom + camera.y
   }
-
-  if (!found) return null
-  return { minX, maxX, minY, maxY }
 }
 
-/** 计算将可见节点恰好装入视口的目标相机状态。 */
-export function computeFitViewCamera(
-  nodes: readonly Pick<RenderTagNode, 'x' | 'y' | 'radius'>[],
-  viewport: ViewportSize,
-  padding = FIT_VIEW_PADDING
-): CameraState {
-  const bounds = computeVisibleBounds(nodes)
-  if (!bounds || viewport.width <= 0 || viewport.height <= 0) {
-    return { x: 0, y: 0, zoom: DEFAULT_ZOOM }
+/**
+ * 以全宇宙包围盒（含外环彗星）计算适应视口的 fitView 相机。
+ */
+export function computeFitViewCamera(bounds: UniverseBounds, viewport: ViewportSize, padding = 72): CameraState {
+  const spanX = bounds.maxX - bounds.minX
+  const spanY = bounds.maxY - bounds.minY
+  if (spanX <= 0 || spanY <= 0 || viewport.width <= 0 || viewport.height <= 0) {
+    return { x: 0, y: 0, zoom: 0.5 }
   }
 
-  const cx = (bounds.minX + bounds.maxX) / 2
-  const cy = (bounds.minY + bounds.maxY) / 2
-  const spanX = Math.max(120, bounds.maxX - bounds.minX)
-  const spanY = Math.max(120, bounds.maxY - bounds.minY)
-  const availW = Math.max(80, viewport.width - padding * 2)
-  const availH = Math.max(80, viewport.height - padding * 2)
+  const availW = Math.max(120, viewport.width - padding * 2)
+  const availH = Math.max(120, viewport.height - padding * 2)
   const rawZoom = Math.min(availW / spanX, availH / spanY)
-  // 防止稀疏图放大过度，fitView 上限收在 1.25 保持画面呼吸感。
-  const zoom = clampZoom(Math.min(1.25, rawZoom))
-  return { x: cx, y: cy, zoom }
+
+  return {
+    x: (bounds.minX + bounds.maxX) * 0.5,
+    y: (bounds.minY + bounds.maxY) * 0.5,
+    zoom: clampZoom(Math.min(rawZoom, 1.1), ABSOLUTE_MIN_ZOOM)
+  }
 }
 
-/** 计算飞行聚焦到指定世界坐标时的目标相机状态。 */
-export function computeFlyToCamera(target: WorldPoint, currentZoom: number): CameraState {
-  const zoom = clampZoom(Math.max(FLY_TO_MIN_ZOOM, Math.min(FLY_TO_MAX_ZOOM, currentZoom)))
+/**
+ * 动态 MIN_ZOOM：随全宇宙包围盒缩放，保证首屏 fitView 完整框住全宇宙并留出约 15% 缩小余量。
+ */
+export function computeMinZoom(bounds: UniverseBounds, viewport: ViewportSize, padding = 72): number {
+  const fit = computeFitViewCamera(bounds, viewport, padding)
+  return Math.max(ABSOLUTE_MIN_ZOOM, Math.min(BASE_MIN_ZOOM, fit.zoom * 0.85))
+}
+
+/**
+ * 分级飞镜：
+ * - 恒星 / 引力线 → 中观星系视野（~0.52，若已在合适中观区间则温和保持）
+ * - 行星 / 彗星 → 微观近景视野（≥ 0.96，触发微观 LOD 缩略图与短标题）
+ */
+export function computeTieredFlyToCamera(
+  target: { x: number; y: number },
+  kind: CelestialBodyKind | 'gravityLink',
+  currentZoom: number,
+  minZoom = ABSOLUTE_MIN_ZOOM
+): CameraState {
+  if (kind === 'planet' || kind === 'comet') {
+    const zoom = clampZoom(Math.max(currentZoom, 1.05), minZoom)
+    return { x: target.x, y: target.y, zoom }
+  }
+  const desired = kind === 'star' ? 0.52 : 0.46
+  const zoom =
+    currentZoom >= 0.36 && currentZoom <= 0.68 ? clampZoom(currentZoom, minZoom) : clampZoom(desired, minZoom)
   return { x: target.x, y: target.y, zoom }
 }
 
-/** 获取当前视口在世界坐标系下的 包围盒（用于视锥剔除）。 */
-export function getViewportWorldBounds(camera: CameraState, viewport: ViewportSize, marginPx = 80): MapBounds {
-  const topLeft = screenToWorld({ x: -marginPx, y: -marginPx }, camera, viewport)
-  const bottomRight = screenToWorld({ x: viewport.width + marginPx, y: viewport.height + marginPx }, camera, viewport)
+/**
+ * 以指定屏幕锚点为中心缩放相机，保持锚点对应的世界坐标不动。
+ */
+export function zoomAtScreenPoint(
+  camera: CameraState,
+  viewport: ViewportSize,
+  screenPoint: { x: number; y: number },
+  factor: number,
+  minZoom = ABSOLUTE_MIN_ZOOM
+): CameraState {
+  const nextZoom = clampZoom(camera.zoom * factor, minZoom)
+  if (nextZoom === camera.zoom) return camera
+
+  const anchorWorld = screenToWorld(screenPoint, camera, viewport)
   return {
-    minX: topLeft.x,
-    maxX: bottomRight.x,
-    minY: topLeft.y,
-    maxY: bottomRight.y
+    x: anchorWorld.x - (screenPoint.x - viewport.width * 0.5) / nextZoom,
+    y: anchorWorld.y - (screenPoint.y - viewport.height * 0.5) / nextZoom,
+    zoom: nextZoom
   }
 }

@@ -6,83 +6,176 @@ import (
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/core"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/core/maplayout"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/media"
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
 )
 
-// 作为 Wails 外观呈现 Map 能力，纯语义规则由 core 承载，2D 布局由 maplayout 并发计算。
+// 作为 Wails 外观呈现 Map 能力，纯语义规则由 core 承载，2D 星系几何由 maplayout 并发计算与缓存。
 type MapService struct {
-	core        *core.Library
-	urls        media.URLBuilder
-	layoutCache *maplayout.Cache
+	core          *core.Library
+	urls          media.URLBuilder
+	universeCache *maplayout.UniverseCache
 }
 
 // 保持外观与产品规则解耦。
 func NewMapService(c *core.Library, opts ...ServiceOption) *MapService {
 	cfg := resolveServiceConfig(opts...)
 	return &MapService{
-		core:        c,
-		urls:        cfg.urls,
-		layoutCache: maplayout.NewCache(),
+		core:          c,
+		urls:          cfg.urls,
+		universeCache: maplayout.NewUniverseCache(),
 	}
 }
 
-// 用标签共现提供全局主题地形与预计算布局，并保留未连通资源的可见性。
-func (s *MapService) GetGlobalMap(ctx context.Context) (*GlobalMapDTO, error) {
-	graph, err := s.core.GetTagGraph(ctx)
+// GetUniverse 返回完整星系图视图：单只读事务读取纯语义拓扑，经结构哈希缓存计算静态几何与轨道参数，
+// 并将最新标签名/颜色与资源标题/缩略图/可用性覆写到缓存几何上返回。
+func (s *MapService) GetUniverse(ctx context.Context) (*UniverseDTO, error) {
+	topo, err := s.core.GetResourceTagTopology(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	nodeInputs := make([]maplayout.NodeInput, len(graph.TagNodes))
-	for i, n := range graph.TagNodes {
-		nodeInputs[i] = maplayout.NodeInput{
-			TagID:         n.TagID,
-			ResourceCount: n.ResourceCount,
-		}
-	}
-	edgeInputs := make([]maplayout.EdgeInput, len(graph.TagEdges))
-	for i, e := range graph.TagEdges {
-		edgeInputs[i] = maplayout.EdgeInput{
-			SourceTagID: e.SourceTagID,
-			TargetTagID: e.TargetTagID,
-			Weight:      e.Weight,
-		}
+	starInputs := make([]maplayout.StarInput, len(topo.TagNodes))
+	tagMetaByID := make(map[string]core.TagAggregate, len(topo.TagNodes))
+	for i, n := range topo.TagNodes {
+		starInputs[i] = maplayout.StarInput{TagID: n.TagID}
+		tagMetaByID[n.TagID] = n
 	}
 
-	layoutRes, err := s.layoutCache.Compute(ctx, nodeInputs, edgeInputs)
+	resInputs := make([]maplayout.ResourceInput, len(topo.Resources))
+	resMetaByID := make(map[string]core.ResourceTopologyItem, len(topo.Resources))
+	for i, r := range topo.Resources {
+		resInputs[i] = maplayout.ResourceInput{
+			ResourceID: r.ID,
+			CreatedAt:  r.CreatedAt,
+			TagIDs:     r.TagIDs,
+		}
+		resMetaByID[r.ID] = r
+	}
+
+	layoutRes, err := s.universeCache.Compute(ctx, maplayout.UniverseInput{
+		Stars:     starInputs,
+		Resources: resInputs,
+	})
 	if err != nil {
 		return nil, err
 	}
 
-	dto := &GlobalMapDTO{
-		UnconnectedCount:   graph.UnconnectedCount,
-		TotalResourceCount: graph.TotalResourceCount,
-		Bounds: MapBoundsDTO{
+	systems := make([]StarSystemDTO, len(layoutRes.Systems))
+	for i, sys := range layoutRes.Systems {
+		systems[i] = StarSystemDTO{
+			ID:             sys.ID,
+			MultiStar:      sys.MultiStar,
+			ArmIndex:       sys.ArmIndex,
+			SpiralT:        sys.SpiralT,
+			CenterX:        sys.CenterX,
+			CenterY:        sys.CenterY,
+			OrbitRadius:    sys.OrbitRadius,
+			InitialAngle:   sys.InitialAngle,
+			AngularSpeed:   sys.AngularSpeed,
+			BoundingRadius: sys.BoundingRadius,
+			StarIDs:        nonNilStrings(sys.StarIDs),
+		}
+	}
+
+	stars := make([]StarDTO, len(layoutRes.Stars))
+	for i, st := range layoutRes.Stars {
+		meta := tagMetaByID[st.TagID]
+		color := meta.Color
+		if color == "" {
+			color = storage.TagColorGray
+		}
+		stars[i] = StarDTO{
+			TagID:          st.TagID,
+			Name:           meta.Name,
+			Color:          color,
+			SystemID:       st.SystemID,
+			X:              st.X,
+			Y:              st.Y,
+			LocalX:         st.LocalX,
+			LocalY:         st.LocalY,
+			Radius:         st.Radius,
+			EnvelopeRadius: st.EnvelopeRadius,
+			TiltAngle:      st.TiltAngle,
+			Degree:         st.Degree,
+			ResourceCount:  st.ResourceCount,
+			TopPriority:    st.TopPriority,
+		}
+	}
+
+	planets := make([]PlanetDTO, len(layoutRes.Planets))
+	for i, pl := range layoutRes.Planets {
+		meta := resMetaByID[pl.ResourceID]
+		planets[i] = PlanetDTO{
+			ResourceID:   pl.ResourceID,
+			Title:        meta.Title,
+			Kind:         meta.Kind,
+			ThumbnailURL: topologyThumbnailURL(meta, s.urls),
+			Available:    meta.Available,
+			SystemID:     pl.SystemID,
+			StarIDs:      nonNilStrings(pl.StarIDs),
+			Shared:       pl.Shared,
+			X:            pl.X,
+			Y:            pl.Y,
+			Radius:       pl.Radius,
+			Orbit: OrbitDTO{
+				Kind:         string(pl.Orbit.Kind),
+				SemiMajor:    pl.Orbit.SemiMajor,
+				SemiMinor:    pl.Orbit.SemiMinor,
+				FocusShift:   pl.Orbit.FocusShift,
+				Rotation:     pl.Orbit.Rotation,
+				InitialPhase: pl.Orbit.InitialPhase,
+				AngularSpeed: pl.Orbit.AngularSpeed,
+			},
+		}
+	}
+
+	comets := make([]CometDTO, len(layoutRes.Comets))
+	for i, cm := range layoutRes.Comets {
+		meta := resMetaByID[cm.ResourceID]
+		comets[i] = CometDTO{
+			ResourceID:   cm.ResourceID,
+			Title:        meta.Title,
+			Kind:         meta.Kind,
+			ThumbnailURL: topologyThumbnailURL(meta, s.urls),
+			Available:    meta.Available,
+			X:            cm.X,
+			Y:            cm.Y,
+			Radius:       cm.Radius,
+			OrbitRadius:  cm.OrbitRadius,
+			InitialAngle: cm.InitialAngle,
+			AngularSpeed: cm.AngularSpeed,
+			TailAngle:    cm.TailAngle,
+		}
+	}
+
+	gravityLinks := make([]GravityLinkDTO, len(layoutRes.GravityLinks))
+	for i, gl := range layoutRes.GravityLinks {
+		gravityLinks[i] = GravityLinkDTO{
+			SourceTagID: gl.SourceTagID,
+			TargetTagID: gl.TargetTagID,
+			SystemID:    gl.SystemID,
+			Weight:      gl.Weight,
+		}
+	}
+
+	return &UniverseDTO{
+		Systems:               systems,
+		Stars:                 stars,
+		Planets:               planets,
+		Comets:                comets,
+		GravityLinks:          gravityLinks,
+		SystemsEnvelopeRadius: layoutRes.SystemsEnvelopeRadius,
+		MaxSpiralT:            layoutRes.MaxSpiralT,
+		GalacticAngularSpeed:  layoutRes.GalacticAngularSpeed,
+		TotalResourceCount:    len(topo.Resources),
+		Bounds: UniverseBoundsDTO{
 			MinX: layoutRes.Bounds.MinX,
 			MaxX: layoutRes.Bounds.MaxX,
 			MinY: layoutRes.Bounds.MinY,
 			MaxY: layoutRes.Bounds.MaxY,
 		},
 		TopologyHash: layoutRes.TopologyHash,
-	}
-	dto.TagNodes = mapped(graph.TagNodes, func(n core.TagAggregate) TagNodeDTO {
-		node := toTagNodeDTO(n)
-		if pos, ok := layoutRes.Nodes[n.TagID]; ok {
-			node.X = pos.X
-			node.Y = pos.Y
-			node.Degree = pos.Degree
-			node.ComponentID = pos.ComponentID
-			node.ComponentHash = pos.ComponentHash
-			node.Isolated = pos.Isolated
-		}
-		return node
-	})
-	dto.TagEdges = mapped(graph.TagEdges, toTagEdgeDTO)
-	return dto, nil
-}
-
-// 局部探索只围绕用户当前选择的主题展开（全量返回，兼容既有调用方）。
-func (s *MapService) GetLocalMap(ctx context.Context, tagID string) (*LocalMapDTO, error) {
-	return s.GetLocalMapPage(ctx, tagID, 0, 0)
+	}, nil
 }
 
 // GetLocalMapPage 分页返回围绕单个主题的资源列表与共现标签；limit <= 0 表示返回全部。
@@ -100,7 +193,7 @@ func (s *MapService) GetLocalMapPage(ctx context.Context, tagID string, limit, o
 	dto.Resources = mapped(m.Resources, func(v core.ResourceView) ResourceDTO {
 		return *resourceViewToDTOWithURLs(&v, s.urls)
 	})
-	dto.CooccurringTags = mapped(m.CooccurringTags, toTagNodeDTO)
+	dto.CooccurringTags = mapped(m.CooccurringTags, toCooccurringTagDTO)
 	return dto, nil
 }
 
@@ -118,23 +211,6 @@ func (s *MapService) GetBridgeResources(ctx context.Context, tagAID, tagBID stri
 		HasMore: b.HasMore,
 	}
 	dto.Resources = mapped(b.Resources, func(v core.ResourceView) ResourceDTO {
-		return *resourceViewToDTOWithURLs(&v, s.urls)
-	})
-	return dto, nil
-}
-
-// ListUnconnectedResources 分页返回没有任何标签归属的未标记资源。
-func (s *MapService) ListUnconnectedResources(ctx context.Context, limit, offset int) (*UnconnectedResourcesDTO, error) {
-	u, err := s.core.ListUnconnectedResources(ctx, limit, offset)
-	if err != nil {
-		return nil, err
-	}
-
-	dto := &UnconnectedResourcesDTO{
-		Total:   u.Total,
-		HasMore: u.HasMore,
-	}
-	dto.Resources = mapped(u.Resources, func(v core.ResourceView) ResourceDTO {
 		return *resourceViewToDTOWithURLs(&v, s.urls)
 	})
 	return dto, nil

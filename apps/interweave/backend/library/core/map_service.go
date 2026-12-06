@@ -52,16 +52,6 @@ func (s *Library) GetTagGraph(ctx context.Context) (*TagGraph, error) {
 	return result, nil
 }
 
-// GetGlobalMap 兼容既有调用方，返回纯语义全局标签图谱。
-func (s *Library) GetGlobalMap(ctx context.Context) (*GlobalMap, error) {
-	return s.GetTagGraph(ctx)
-}
-
-// GetLocalMap 围绕单个主题返回全量资源与共现标签（兼容既有签名）。
-func (s *Library) GetLocalMap(ctx context.Context, tagID string) (*LocalMap, error) {
-	return s.GetLocalMapPage(ctx, tagID, 0, 0)
-}
-
 // GetLocalMapPage 围绕单个主题按确定性排序分页返回资源与共现标签；limit <= 0 返回全部。
 func (s *Library) GetLocalMapPage(ctx context.Context, tagID string, limit, offset int) (*LocalMap, error) {
 	if offset < 0 {
@@ -151,44 +141,6 @@ func (s *Library) GetBridgeResources(ctx context.Context, tagAID, tagBID string,
 
 		result.TagA = tagA
 		result.TagB = tagB
-		if resList != nil {
-			result.Resources = resList
-		}
-		result.Total = total
-		result.HasMore = limit > 0 && offset+len(result.Resources) < total
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	return result, nil
-}
-
-// ListUnconnectedResources 原子查询没有任何标签归属的资源分页列表。
-func (s *Library) ListUnconnectedResources(ctx context.Context, limit, offset int) (*UnconnectedResources, error) {
-	if offset < 0 {
-		offset = 0
-	}
-	result := &UnconnectedResources{
-		Resources: make([]ResourceView, 0),
-	}
-
-	err := s.db.WithReadTx(ctx, func(tx *sql.Tx) error {
-		total, err := s.mapQueries.CountUnconnected(ctx, tx)
-		if err != nil {
-			return err
-		}
-
-		resIDs, err := s.mapQueries.UnconnectedResourceIDsPage(ctx, tx, limit, offset)
-		if err != nil {
-			return err
-		}
-
-		resList, err := s.views.assembleByIDs(ctx, tx, resIDs)
-		if err != nil {
-			return err
-		}
-
 		if resList != nil {
 			result.Resources = resList
 		}
