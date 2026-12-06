@@ -434,10 +434,19 @@ onBeforeUnmount(() => {
         <web-ui-spinner :size="24" color="#fff" />
       </div>
 
-      <!-- 视频悬停可交互进度条：左右留白缩窄 + 不透明灰色 track + hover 加粗重阴影 + 目标时间提示 + debounce seek -->
+      <!-- 视频进度条 hover 时整张卡片底部的大阴影遮罩 -->
       <div
         v-if="canPlayHoverVideo"
-        class="absolute inset-x-0 bottom-0 h-8 flex items-end px-5 bg-gradient-to-t from-black/45 to-transparent"
+        data-video-progress-scrim
+        aria-hidden="true"
+        class="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/75 via-black/35 to-transparent transition-opacity duration-200"
+        :class="scrubHovering ? 'opacity-100' : 'opacity-0'"
+      />
+
+      <!-- 视频悬停可交互进度条：左右留白缩窄 + 浅灰 track + hover 圆形端点 scale 出现 + 目标时间提示 + debounce seek -->
+      <div
+        v-if="canPlayHoverVideo"
+        class="absolute inset-x-0 bottom-0 h-8 flex items-end px-5 bg-gradient-to-t from-black/35 to-transparent"
         @click.stop
       >
         <div
@@ -453,13 +462,22 @@ onBeforeUnmount(() => {
           >
             {{ scrubTargetTimeText }}
           </div>
-          <div
-            class="w-full rounded-full bg-(--wui-color-surface-secondary,#e4e4ec) overflow-hidden transition-[height,box-shadow] duration-150"
-            :class="scrubHovering ? 'h-2 shadow-[0_4px_16px_rgba(0,0,0,0.95),0_1px_6px_rgba(0,0,0,0.75)]' : 'h-1'"
-          >
+          <div class="relative w-full flex items-center">
             <div
-              class="h-full bg-(--wui-color-accent) rounded-full"
-              :style="{ width: `${displayedVideoProgress * 100}%` }"
+              class="w-full rounded-full bg-(--wui-color-surface-secondary,#e4e4ec) overflow-hidden transition-[height] duration-150"
+              :class="scrubHovering ? 'h-2' : 'h-1'"
+            >
+              <div
+                class="h-full bg-(--wui-color-accent) rounded-full"
+                :style="{ width: `${displayedVideoProgress * 100}%` }"
+              />
+            </div>
+            <div
+              data-video-progress-thumb
+              aria-hidden="true"
+              class="pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full bg-(--wui-color-accent) ring-2 ring-white shadow-sm transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              :class="scrubHovering ? 'scale-100' : 'scale-0'"
+              :style="{ left: `${displayedVideoProgress * 100}%` }"
             />
           </div>
         </div>
@@ -520,7 +538,16 @@ onBeforeUnmount(() => {
         </web-ui-theme>
       </div>
 
-      <!-- 音频试听进度条：浅灰 secondary track、无默认外阴影、点击跳转播放，避开右下角播放按钮 -->
+      <!-- 音频进度条 hover 时整张卡片底部的大阴影遮罩 -->
+      <div
+        v-if="isAudio && audioActive"
+        data-audio-progress-scrim
+        aria-hidden="true"
+        class="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/55 via-black/22 to-transparent transition-opacity duration-200"
+        :class="audioScrubHovering && !selectionMode ? 'opacity-100' : 'opacity-0'"
+      />
+
+      <!-- 音频试听进度条：浅灰 secondary track、hover 圆形端点 scale 出现、点击跳转播放，避开右下角播放按钮 -->
       <div
         v-if="isAudio && audioActive"
         data-audio-progress-bar
@@ -530,11 +557,20 @@ onBeforeUnmount(() => {
         @pointerenter="audioScrubHovering = true"
         @pointerleave="audioScrubHovering = false"
       >
-        <div
-          class="w-full rounded-full bg-(--wui-color-surface-secondary,#e4e4ec) overflow-hidden transition-[height,box-shadow] duration-150"
-          :class="audioScrubHovering && !selectionMode ? 'h-2 shadow-[0_4px_16px_rgba(0,0,0,0.45)]' : 'h-1'"
-        >
-          <div class="h-full bg-(--wui-color-accent) rounded-full" :style="{ width: `${audioProgress * 100}%` }" />
+        <div class="relative w-full flex items-center">
+          <div
+            class="w-full rounded-full bg-(--wui-color-surface-secondary,#e4e4ec) overflow-hidden transition-[height] duration-150"
+            :class="audioScrubHovering && !selectionMode ? 'h-2' : 'h-1'"
+          >
+            <div class="h-full bg-(--wui-color-accent) rounded-full" :style="{ width: `${audioProgress * 100}%` }" />
+          </div>
+          <div
+            data-audio-progress-thumb
+            aria-hidden="true"
+            class="pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full bg-(--wui-color-accent) ring-2 ring-white shadow-sm transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            :class="audioScrubHovering && !selectionMode ? 'scale-100' : 'scale-0'"
+            :style="{ left: `${audioProgress * 100}%` }"
+          />
         </div>
       </div>
 

@@ -426,6 +426,49 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     window.scrollTo(0, 0)
   })
 
+  it('右键菜单在滚动冷却/空白区不会弹出仅含分割线的空菜单，且连续两次右键不触发原生菜单', async () => {
+    const runtime = makeRuntime(makeResources())
+    const { host } = await mountGallery(runtime, [1280, 800])
+    await waitFor(() => host.querySelectorAll('article[data-gallery-card]').length === 3, '渲染 3 张卡片')
+
+    const ctxMenu = host.querySelector('web-ui-context-menu') as HTMLElement & { isOpen?: boolean }
+    const card = host.querySelector<HTMLElement>('article[data-gallery-card]')!
+
+    // Bug #1 复现：滚动冷却期或空白区触发 contextmenu 时，不应弹出只有分割线的空菜单
+    window.dispatchEvent(new Event('scroll'))
+    await nextTick()
+    const gapEvent = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 200 })
+    ctxMenu.dispatchEvent(gapEvent)
+    await new Promise(resolve => setTimeout(resolve, 80))
+    expect(gapEvent.defaultPrevented).toBe(true)
+    expect(ctxMenu.isOpen).toBe(false)
+    expect(document.querySelector('[data-wui-menu-scrim]')).toBeNull()
+
+    const findScrim = () =>
+      document.querySelector<HTMLElement>('[data-wui-menu-scrim]') ??
+      Array.from(document.querySelectorAll('web-ui-theme'))
+        .map(t => t.shadowRoot?.querySelector<HTMLElement>('[data-wui-menu-scrim]'))
+        .find(Boolean) ??
+      null
+
+    // 等待滚动冷却结束，正常右键卡片打开菜单
+    await new Promise(resolve => setTimeout(resolve, 200))
+    card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 200 }))
+    await waitFor(() => Boolean(findScrim()), '首次右键打开自定义菜单遮罩')
+
+    // Bug #2 复现：菜单已打开时再次在卡片位置（命中遮罩）右键，必须 preventDefault 禁用原生菜单
+    const scrim = findScrim()!
+    const secondEvent = new MouseEvent('contextmenu', {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      clientX: 200,
+      clientY: 200
+    })
+    scrim.dispatchEvent(secondEvent)
+    expect(secondEvent.defaultPrevented).toBe(true)
+  })
+
   it('空库状态引导跳转至 /library', async () => {
     const runtime = makeRuntime([])
     const { host, router } = await mountGallery(runtime, [1280, 800])
@@ -521,6 +564,21 @@ describe('GalleryPage 浏览器冒烟测试', () => {
       const audioBadgeWrap = audioCard.querySelector<HTMLElement>('[data-audio-time-badge]')!
       expect(audioBadgeWrap.classList.contains('opacity-100')).toBe(true)
       expect(audioBadgeWrap.textContent?.trim()).toBe('00:12 / 01:35')
+
+      // 音频进度条未 hover 时遮罩透明、圆形端点 scale-0；hover 后遮罩显现、圆形端点 scale-100
+      const audioBar = audioCard.querySelector<HTMLElement>('[data-audio-progress-bar]')!
+      const audioScrim = audioCard.querySelector<HTMLElement>('[data-audio-progress-scrim]')!
+      const audioThumb = audioCard.querySelector<HTMLElement>('[data-audio-progress-thumb]')!
+      expect(audioScrim.classList.contains('opacity-0')).toBe(true)
+      expect(audioThumb.classList.contains('scale-0')).toBe(true)
+      audioBar.dispatchEvent(new PointerEvent('pointerenter', { bubbles: false }))
+      await nextTick()
+      expect(audioScrim.classList.contains('opacity-100')).toBe(true)
+      expect(audioThumb.classList.contains('scale-100')).toBe(true)
+      audioBar.dispatchEvent(new PointerEvent('pointerleave', { bubbles: false }))
+      await nextTick()
+      expect(audioScrim.classList.contains('opacity-0')).toBe(true)
+      expect(audioThumb.classList.contains('scale-0')).toBe(true)
     } finally {
       ;(window as unknown as { Audio: typeof Audio }).Audio = OrigAudio
     }

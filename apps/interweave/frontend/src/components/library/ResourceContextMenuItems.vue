@@ -109,7 +109,7 @@ const canSetWallpaper = computed(() => Boolean(wallpaperCapableResource(props.re
       <web-ui-icon slot="prefix" :icon="lucideImage" :size="14" />
       设为桌面壁纸
     </web-ui-dropdown-item>
-    <web-ui-dropdown-divider />
+    <web-ui-dropdown-divider v-if="resource" />
     <web-ui-dropdown-item v-if="resource" :disabled="isBatch" @click="!isBatch && emit('startRename', resource)">
       <web-ui-icon slot="prefix" :icon="lucidePenLine" :size="14" />
       重命名

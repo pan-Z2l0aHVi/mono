@@ -140,6 +140,23 @@ watch(contextResource, resource => {
     })
 })
 
+// 菜单打开时透明遮罩挂在主题 overlay 中，不再属于相册 DOM 子树；拦截遮罩上的二次右键，禁用原生菜单。
+function preventScrimContextMenu(event: MouseEvent) {
+  if (event.composedPath().some(node => node instanceof Element && node.matches('[data-wui-menu-scrim]'))) {
+    event.preventDefault()
+  }
+}
+
+// 滚动冷却期（containerRef 为 pointer-events-none）或卡片间隙右键时，拦截事件避免落到
+// web-ui-context-menu 宿主自身弹出无目标资源的空菜单，同时禁用原生菜单。
+function handleHostContextMenu(event: MouseEvent) {
+  if (!event.composedPath().some(node => node instanceof Element && node.matches('[data-gallery-card]'))) {
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    event.stopPropagation()
+  }
+}
+
 function closeContextMenu() {
   openMenuVersion++
   contextMenuRef.value?.close()
@@ -177,19 +194,21 @@ onMounted(() => {
     lanes.value = computeLanes(initialWidth, props.cardSize)
   }
   window.addEventListener('scroll', markScrolling, { passive: true, capture: true })
+  window.addEventListener('contextmenu', preventScrimContextMenu, true)
 })
 
 onScopeDispose(() => {
   if (lanesTimer !== null) clearTimeout(lanesTimer)
   if (scrollIdleTimer !== null) clearTimeout(scrollIdleTimer)
   window.removeEventListener('scroll', markScrolling, { capture: true })
+  window.removeEventListener('contextmenu', preventScrimContextMenu, true)
 })
 
 const checkedSet = computed(() => new Set(props.checkedIds))
 </script>
 
 <template>
-  <web-ui-context-menu ref="contextMenuRef" class="block w-full min-w-0">
+  <web-ui-context-menu ref="contextMenuRef" class="block w-full min-w-0" @contextmenu.capture="handleHostContextMenu">
     <div ref="containerRef" class="w-full min-w-0" :class="{ 'pointer-events-none': isScrolling }">
       <WindowMasonry
         v-if="lanes !== null"
