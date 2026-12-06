@@ -10,10 +10,10 @@ import (
 	"sync"
 )
 
-// StarInput 是星系布局中单颗候选恒星（标签）的结构输入。
+// StarInput 是星系布局中单颗候选恒星（标签）的标识输入；
+// 恒星关联资源数与恒星间共现引力均由 Resources 的归属关系唯一确定性推导。
 type StarInput struct {
-	TagID         string
-	ResourceCount int
+	TagID string
 }
 
 // ResourceInput 是星系布局中单份资源的结构输入（含确定性轨道排序所需的 CreatedAt 与有序 TagIDs）。
@@ -24,18 +24,11 @@ type ResourceInput struct {
 	TagIDs     []string
 }
 
-// GravityInput 是两颗恒星间共现引力的可选输入；ComputeUniverse 会结合资源归属补全并规范化。
-type GravityInput struct {
-	SourceTagID string
-	TargetTagID string
-	Weight      int
-}
-
 // UniverseInput 是星系图确定性布局计算的完整结构输入（不含标题、颜色、缩略图等元数据）。
+// Stars 非空时用于限定合法标签集合（0 资源空标签仍自动排除）；恒星计数与引力边均由 Resources 推导。
 type UniverseInput struct {
-	Stars        []StarInput
-	Resources    []ResourceInput
-	GravityLinks []GravityInput
+	Stars     []StarInput
+	Resources []ResourceInput
 }
 
 // OrbitKind 区分行星的椭圆轨道类型。

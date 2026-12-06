@@ -7,19 +7,20 @@ import (
 	"math"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func buildRichUniverseInput() UniverseInput {
 	stars := []StarInput{
-		{TagID: "tag-design", ResourceCount: 15},
-		{TagID: "tag-canvas", ResourceCount: 18},
-		{TagID: "tag-layout", ResourceCount: 11},
-		{TagID: "tag-wails", ResourceCount: 14},
-		{TagID: "tag-go", ResourceCount: 15},
-		{TagID: "tag-huge", ResourceCount: 40},
-		{TagID: "tag-single-a", ResourceCount: 5},
-		{TagID: "tag-single-b", ResourceCount: 1},
-		{TagID: "tag-empty", ResourceCount: 0}, // 0 资源空标签不应入图
+		{TagID: "tag-design"},
+		{TagID: "tag-canvas"},
+		{TagID: "tag-layout"},
+		{TagID: "tag-wails"},
+		{TagID: "tag-go"},
+		{TagID: "tag-huge"},
+		{TagID: "tag-single-a"},
+		{TagID: "tag-single-b"},
+		{TagID: "tag-empty"}, // 0 资源空标签不应入图
 	}
 
 	resources := make([]ResourceInput, 0, 180)
@@ -59,6 +60,38 @@ func buildRichUniverseInput() UniverseInput {
 	return UniverseInput{
 		Stars:     stars,
 		Resources: resources,
+	}
+}
+
+func waitClosed(t *testing.T, ch <-chan struct{}, label string) {
+	t.Helper()
+	select {
+	case <-ch:
+	case <-time.After(3 * time.Second):
+		t.Fatalf("timed out waiting for %s", label)
+	}
+}
+
+func waitValue[T any](t *testing.T, ch <-chan T, label string) T {
+	t.Helper()
+	select {
+	case v := <-ch:
+		return v
+	case <-time.After(3 * time.Second):
+		t.Fatalf("timed out waiting for %s", label)
+		var zero T
+		return zero
+	}
+}
+
+func waitCondition(t *testing.T, cond func() bool, diag func() string, label string) {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for !cond() {
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for %s (%s)", label, diag())
+		}
+		time.Sleep(time.Millisecond)
 	}
 }
 
@@ -198,15 +231,6 @@ func TestComputeUniverse_ZeroOverlapAndInvariants(t *testing.T) {
 	}
 
 	// 3. 在 t=0 及未来任意公转时刻，全宇宙所有天体零重叠且均落入 Bounds 内。
-	sysByID := make(map[int]StarSystemLayout, len(res.Systems))
-	for _, sys := range res.Systems {
-		sysByID[sys.ID] = sys
-	}
-	starByID := make(map[string]StarLayout, len(res.Stars))
-	for _, s := range res.Stars {
-		starByID[s.TagID] = s
-	}
-
 	type body struct {
 		id string
 		x  float64
@@ -269,7 +293,7 @@ func TestComputeUniverse_ZeroOverlapAndInvariants(t *testing.T) {
 
 func TestUniverseTopologyHash_Invariants(t *testing.T) {
 	base := UniverseInput{
-		Stars: []StarInput{{TagID: "t1", ResourceCount: 1}},
+		Stars: []StarInput{{TagID: "t1"}},
 		Resources: []ResourceInput{
 			{ResourceID: "r1", CreatedAt: 100, TagIDs: []string{"t1"}},
 			{ResourceID: "c1", CreatedAt: 200},
@@ -279,7 +303,7 @@ func TestUniverseTopologyHash_Invariants(t *testing.T) {
 
 	// 1. 仅增加 0 资源空标签不影响哈希。
 	withEmptyTag := UniverseInput{
-		Stars:     []StarInput{{TagID: "t1", ResourceCount: 1}, {TagID: "t-empty", ResourceCount: 0}},
+		Stars:     []StarInput{{TagID: "t1"}, {TagID: "t-empty"}},
 		Resources: base.Resources,
 	}
 	if h := UniverseTopologyHash(withEmptyTag); h != hBase {
@@ -312,11 +336,12 @@ func TestUniverseTopologyHash_Invariants(t *testing.T) {
 
 func TestUniverseCache_HitAndCancellationIsolation(t *testing.T) {
 	input := UniverseInput{
-		Stars: []StarInput{{TagID: "t1", ResourceCount: 1}},
+		Stars: []StarInput{{TagID: "t1"}},
 		Resources: []ResourceInput{
 			{ResourceID: "r1", CreatedAt: 100, TagIDs: []string{"t1"}},
 		},
 	}
+	hash := UniverseTopologyHash(input)
 
 	// 1. 验证单槽缓存命中与并发取消隔离：调用方 A 取消不得连坐调用方 B。
 	cache := NewUniverseCache()
@@ -341,7 +366,7 @@ func TestUniverseCache_HitAndCancellationIsolation(t *testing.T) {
 		errChA <- err
 	}()
 
-	<-started
+	waitClosed(t, started, "caller A computeFn start")
 
 	type resB struct {
 		layout *UniverseLayout
@@ -353,27 +378,33 @@ func TestUniverseCache_HitAndCancellationIsolation(t *testing.T) {
 		resChB <- resB{layout: l, err: err}
 	}()
 
-	// 等待 B 登记为 waiter 后再取消 A。
-	for {
-		cache.mu.Lock()
-		call := cache.running[UniverseTopologyHash(input)]
-		waiters := 0
-		if call != nil {
-			waiters = call.waiters
-		}
-		cache.mu.Unlock()
-		if waiters >= 2 {
-			break
-		}
-	}
+	waitCondition(
+		t,
+		func() bool {
+			cache.mu.Lock()
+			defer cache.mu.Unlock()
+			call := cache.running[hash]
+			return call != nil && call.waiters >= 2
+		},
+		func() string {
+			cache.mu.Lock()
+			defer cache.mu.Unlock()
+			w := 0
+			if call := cache.running[hash]; call != nil {
+				w = call.waiters
+			}
+			return fmt.Sprintf("waiters=%d calls=%d", w, calls.Load())
+		},
+		"caller B to join singleflight waiters",
+	)
 
 	cancelA()
-	if errA := <-errChA; !errors.Is(errA, context.Canceled) {
+	if errA := waitValue(t, errChA, "caller A cancellation"); !errors.Is(errA, context.Canceled) {
 		t.Fatalf("expected caller A to receive context.Canceled, got %v", errA)
 	}
 
 	close(release)
-	gotB := <-resChB
+	gotB := waitValue(t, resChB, "caller B layout result")
 	if gotB.err != nil || gotB.layout == nil {
 		t.Fatalf("expected caller B to succeed after A canceled, got layout=%v err=%v", gotB.layout, gotB.err)
 	}
@@ -406,10 +437,10 @@ func TestUniverseCache_HitAndCancellationIsolation(t *testing.T) {
 		_, err := cache2.Compute(ctxOnly, input)
 		errOnly <- err
 	}()
-	<-started2
+	waitClosed(t, started2, "cache2 computeFn start")
 	cancelOnly()
-	if err := <-errOnly; !errors.Is(err, context.Canceled) {
+	if err := waitValue(t, errOnly, "sole caller cancellation"); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected context.Canceled, got %v", err)
 	}
-	<-workCanceled
+	waitClosed(t, workCanceled, "shared workCtx cancellation")
 }
