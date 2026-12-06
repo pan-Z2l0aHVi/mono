@@ -339,16 +339,21 @@ func TestFetchURLProbesTrailingMoovMP4ViaRange(t *testing.T) {
 
 func TestFetchURLRejectsMismatchedContentRange(t *testing.T) {
 	mp4Data := makeTrailingMoovMP4(600*1024, 1280, 720, 5)
+	moovTypeIdx := bytes.Index(mp4Data, []byte("moov"))
+	if moovTypeIdx < 4 {
+		t.Fatalf("failed to locate moov box in synthetic MP4")
+	}
+	moovBox := mp4Data[moovTypeIdx-4:]
 	rangeCalls := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "video/mp4")
 		if r.Header.Get("Range") != "" {
 			rangeCalls++
-			// 返回与请求偏移不匹配的 Content-Range，但把 moov 塞在响应体开头，
-			// 验证探测会因 Content-Range 不一致而放弃，不误采信伪造数据。
-			w.Header().Set("Content-Range", fmt.Sprintf("bytes 0-%d/%d", len(mp4Data)-1, len(mp4Data)))
+			// 返回与请求偏移不匹配的 Content-Range，但响应体正好从完整的 moov 盒头开始：
+			// 若未校验 Content-Range，探针会将其解析为 1280x720 / 5000ms；校验生效时应放弃探测。
+			w.Header().Set("Content-Range", fmt.Sprintf("bytes 0-%d/%d", len(moovBox)-1, len(mp4Data)))
 			w.WriteHeader(http.StatusPartialContent)
-			_, _ = w.Write(mp4Data[len(mp4Data)-256:])
+			_, _ = w.Write(moovBox)
 			return
 		}
 		w.Header().Set("Content-Length", fmt.Sprintf("%d", len(mp4Data)))
