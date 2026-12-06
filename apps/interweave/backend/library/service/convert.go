@@ -267,12 +267,12 @@ func NewSyncFolderEventDTO(ev core.SyncFolderEvent) SyncFolderEventDTO {
 	}
 }
 
-func toTagNodeDTO(n core.TagAggregate) TagNodeDTO {
+func toCooccurringTagDTO(n core.TagAggregate) CooccurringTagDTO {
 	color := n.Color
 	if color == "" {
 		color = storage.TagColorGray
 	}
-	return TagNodeDTO{
+	return CooccurringTagDTO{
 		TagID:         n.TagID,
 		Name:          n.Name,
 		Color:         color,
@@ -280,12 +280,19 @@ func toTagNodeDTO(n core.TagAggregate) TagNodeDTO {
 	}
 }
 
-func toTagEdgeDTO(e core.TagEdge) TagEdgeDTO {
-	return TagEdgeDTO{
-		SourceTagID: e.SourceTagID,
-		TargetTagID: e.TargetTagID,
-		Weight:      e.Weight,
+func topologyThumbnailURL(item core.ResourceTopologyItem, urls media.URLBuilder) string {
+	if item.PreferredSourceID == "" {
+		return ""
 	}
+	if item.PreferredSourceType == storage.SourceTypeFile {
+		return urls.SourceThumbnailURL(item.PreferredSourceID)
+	}
+	if item.PreferredSourceType == storage.SourceTypeURL {
+		if item.Kind == storage.ResourceKindImage || item.Kind == storage.ResourceKindVideo || item.Kind == storage.ResourceKindAudio {
+			return urls.SourceThumbnailURL(item.PreferredSourceID)
+		}
+	}
+	return ""
 }
 
 // WithAvailabilityReporter 注入经 AvailabilityGate 的可用性上报回调，供 SourceService 标失效时遵守单一出口不变量。

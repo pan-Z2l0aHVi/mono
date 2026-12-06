@@ -439,7 +439,7 @@ func TestEdgeErrorPathsAndRemoval(t *testing.T) {
 		t.Errorf("expected source not found for refresh, got %v", err)
 	}
 
-	if _, err := mapService.GetLocalMap(ctx, "missing"); err == nil || err.Error() != "tag not found" {
+	if _, err := mapService.GetLocalMapPage(ctx, "missing", 0, 0); err == nil || err.Error() != "tag not found" {
 		t.Errorf("expected tag not found for local map, got %v", err)
 	}
 

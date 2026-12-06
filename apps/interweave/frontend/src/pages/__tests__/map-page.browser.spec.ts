@@ -1,7 +1,6 @@
 import '@/assets/global.css'
 import '@greypan/web-ui'
 
-import type { WebUiEditableText, WebUiMiddleEllipsis } from '@greypan/web-ui'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { createPinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -9,97 +8,151 @@ import { page } from 'vite-plus/test/browser'
 import { createApp, defineComponent, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 
-import type { GlobalMapDTO, LibraryChangedEventDTO, LibraryRuntime, LocalMapDTO } from '@/services/library'
+import type { LibraryChangedEventDTO, LibraryRuntime, LocalMapDTO, UniverseDTO } from '@/services/library'
 
 import MapPage from '../map/index.vue'
 
-type TagColor = GlobalMapDTO['tag_nodes'][number]['color']
+type TagColor = UniverseDTO['stars'][number]['color']
 type MapResourceDTO = LocalMapDTO['resources'][number]
 type SourceType = MapResourceDTO['sources'][number]['type']
 type ResourceKind = MapResourceDTO['kind']
 
-function makeGlobalMap(): GlobalMapDTO {
-  return fromPartial<GlobalMapDTO>({
-    tag_nodes: [
+function makeUniverse(overrides?: Partial<UniverseDTO>): UniverseDTO {
+  return fromPartial<UniverseDTO>({
+    systems: [
+      {
+        id: 1,
+        multi_star: true,
+        arm_index: 0,
+        spiral_t: 1,
+        center_x: 0,
+        center_y: 0,
+        orbit_radius: 0,
+        initial_angle: 0,
+        angular_speed: 0,
+        bounding_radius: 260,
+        star_ids: ['tag-go', 'tag-design']
+      }
+    ],
+    stars: [
       {
         tag_id: 'tag-go',
         name: 'Golang',
         color: 'blue' as TagColor,
-        resource_count: 3,
-        x: 0,
+        system_id: 1,
+        x: -100,
         y: 0,
+        local_x: -100,
+        local_y: 0,
+        radius: 28,
+        envelope_radius: 90,
+        tilt_angle: 0,
         degree: 1,
-        component_id: 0,
-        component_hash: 'comp-a',
-        isolated: false
+        resource_count: 2,
+        top_priority: true
       },
       {
         tag_id: 'tag-design',
         name: 'Design',
         color: 'pink' as TagColor,
-        resource_count: 2,
-        x: 180,
+        system_id: 1,
+        x: 100,
         y: 0,
+        local_x: 100,
+        local_y: 0,
+        radius: 24,
+        envelope_radius: 80,
+        tilt_angle: 0,
         degree: 1,
-        component_id: 0,
-        component_hash: 'comp-a',
-        isolated: false
-      },
-      {
-        tag_id: 'tag-solo',
-        name: 'SoloNote',
-        color: 'emerald' as TagColor,
         resource_count: 1,
-        x: 0,
-        y: 220,
-        degree: 0,
-        component_id: 1,
-        component_hash: 'comp-b',
-        isolated: true
+        top_priority: false
       }
     ],
-    tag_edges: [
+    planets: [
+      {
+        resource_id: 'res-1',
+        title: 'Go 并发编程实战',
+        kind: 'web' as ResourceKind,
+        thumbnail_url: '',
+        available: true,
+        system_id: 1,
+        star_ids: ['tag-go', 'tag-design'],
+        shared: true,
+        x: 0,
+        y: 120,
+        radius: 14,
+        orbit: {
+          kind: 'shared',
+          semi_major: 150,
+          semi_minor: 120,
+          focus_shift: 0,
+          rotation: 0,
+          initial_phase: Math.PI * 0.5,
+          angular_speed: 0.01
+        }
+      }
+    ],
+    comets: [
+      {
+        resource_id: 'res-comet',
+        title: '未整理草图',
+        kind: 'image' as ResourceKind,
+        thumbnail_url: '',
+        available: true,
+        x: 420,
+        y: 0,
+        radius: 12,
+        orbit_radius: 420,
+        initial_angle: 0,
+        angular_speed: 0.005,
+        tail_angle: -1.2
+      }
+    ],
+    gravity_links: [
       {
         source_tag_id: 'tag-go',
         target_tag_id: 'tag-design',
-        weight: 2
+        system_id: 1,
+        weight: 1
       }
     ],
-    unconnected_resource_count: 2,
-    total_resource_count: 6,
-    bounds: { min_x: -40, max_x: 220, min_y: -40, max_y: 260 },
-    topology_hash: 'topology-1'
+    systems_envelope_radius: 280,
+    max_spiral_t: 4.2,
+    galactic_angular_speed: 0.008,
+    total_resource_count: 2,
+    bounds: { min_x: -500, max_x: 500, min_y: -500, max_y: 500 },
+    topology_hash: 'topology-1',
+    ...overrides
+  })
+}
+
+function makeResourceDTO(id: string, title: string): MapResourceDTO {
+  return fromPartial<MapResourceDTO>({
+    id,
+    title,
+    note: 'note',
+    created_at: 1700000000,
+    updated_at: 1700000000,
+    sources: [
+      {
+        id: `src-${id}`,
+        type: 'url' as SourceType,
+        location: 'https://go.dev/doc/effective_go',
+        available: true,
+        is_preferred: true,
+        order_index: 0
+      }
+    ],
+    tags: [{ id: 'tag-go', name: 'Golang', color: 'blue' as TagColor }],
+    kind: 'web' as ResourceKind,
+    manual: true
   })
 }
 
 function makeLocalMap(tagId: string): LocalMapDTO {
   return fromPartial<LocalMapDTO>({
     focused_tag: { id: tagId, name: 'Golang', color: 'blue' as TagColor },
-    resources: [
-      {
-        id: 'res-1',
-        title: 'Go 并发编程实战',
-        note: 'goroutine 笔记',
-        created_at: 1700000000,
-        updated_at: 1700000000,
-        sources: [
-          {
-            id: 'src-1',
-            type: 'url' as SourceType,
-            location: 'https://go.dev/doc/effective_go',
-            available: true,
-            is_preferred: true,
-            order_index: 0
-          }
-        ],
-        tags: [
-          { id: 'tag-go', name: 'Golang', color: 'blue' as TagColor },
-          { id: 'tag-design', name: 'Design', color: 'pink' as TagColor }
-        ],
-        kind: 'web' as ResourceKind,
-        manual: true
-      }
-    ],
+    resources: [makeResourceDTO('res-1', 'Go 并发编程实战')],
     total: 1,
     has_more: false,
     cooccurring_tags: [
@@ -107,25 +160,20 @@ function makeLocalMap(tagId: string): LocalMapDTO {
         tag_id: 'tag-design',
         name: 'Design',
         color: 'pink' as TagColor,
-        resource_count: 2,
-        x: 180,
-        y: 0,
-        degree: 1,
-        component_id: 0,
-        component_hash: 'comp-a',
-        isolated: false
+        resource_count: 1
       }
     ]
   })
 }
 
-function createMockRuntime() {
+function createMockRuntime(initialUniverse: UniverseDTO = makeUniverse()) {
   type MapCaps = NonNullable<LibraryRuntime['map']>
   let libraryChangedListener: ((event: LibraryChangedEventDTO) => void) | null = null
+
   const runtime: LibraryRuntime = {
     isAvailable: true,
     map: {
-      getGlobalMap: vi.fn<MapCaps['getGlobalMap']>(async () => makeGlobalMap()),
+      getUniverse: vi.fn<MapCaps['getUniverse']>(async () => initialUniverse),
       getLocalMapPage: vi.fn<MapCaps['getLocalMapPage']>(async tagId => makeLocalMap(tagId)),
       getBridgeResources: vi.fn<MapCaps['getBridgeResources']>(async () =>
         fromPartial<Awaited<ReturnType<MapCaps['getBridgeResources']>>>({
@@ -135,16 +183,11 @@ function createMockRuntime() {
           total: 1,
           has_more: false
         })
-      ),
-      listUnconnectedResources: vi.fn<MapCaps['listUnconnectedResources']>(async () => ({
-        resources: makeLocalMap('tag-go').resources,
-        total: 2,
-        has_more: false
-      }))
+      )
     },
     resources: {
       list: vi.fn<LibraryRuntime['resources']['list']>(async () => []),
-      get: vi.fn<LibraryRuntime['resources']['get']>(),
+      get: vi.fn<LibraryRuntime['resources']['get']>(async id => makeResourceDTO(id, 'Go 并发编程实战')),
       getByIds: vi.fn<LibraryRuntime['resources']['getByIds']>(async () => []),
       create: vi.fn<LibraryRuntime['resources']['create']>(),
       createMany: vi.fn<LibraryRuntime['resources']['createMany']>(async () => []),
@@ -214,13 +257,13 @@ async function waitFrames(count = 3) {
   }
 }
 
-async function mountMapPage() {
+async function mountMapPage(initialUniverse?: UniverseDTO) {
   await page.viewport(1280, 800)
   const host = document.createElement('div')
   host.style.cssText = 'width: 1280px; height: 800px;'
   document.body.append(host)
 
-  const { runtime, emitLibraryChanged } = createMockRuntime()
+  const { runtime, emitLibraryChanged } = createMockRuntime(initialUniverse)
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -250,10 +293,11 @@ async function mountMapPage() {
 
   return {
     host,
+    app,
     router,
     runtime,
     emitLibraryChanged,
-    unmount: () => {
+    cleanup() {
       app.unmount()
       host.remove()
     }
@@ -262,258 +306,89 @@ async function mountMapPage() {
 
 const cleanups: Array<() => void> = []
 afterEach(() => {
-  for (const fn of cleanups.splice(0)) fn()
+  while (cleanups.length > 0) {
+    cleanups.pop()?.()
+  }
 })
 
-describe('MapPage 浏览器冒烟测试', () => {
-  it('渲染 2D Canvas（无底部未标记胶囊）、搜索下拉与输入框等宽，并支持聚焦打开 iOS 卡片抽屉', async () => {
-    const { host, runtime, unmount } = await mountMapPage()
-    cleanups.push(unmount)
+describe('map page (universe view)', () => {
+  it('渲染星系画布、全局前进/后退导航与动静切换按钮，并支持统一搜索恒星与行星', async () => {
+    const ctx = await mountMapPage()
+    cleanups.push(ctx.cleanup)
 
-    const canvas = host.querySelector<HTMLCanvasElement>('[data-testid="map-canvas"]')
-    expect(canvas).not.toBeNull()
-    expect(canvas!.width).toBeGreaterThan(0)
-    expect(canvas!.height).toBeGreaterThan(0)
+    expect(ctx.runtime.map!.getUniverse).toHaveBeenCalledTimes(1)
+    expect(document.querySelector('[data-testid="map-canvas"]')).toBeTruthy()
+    expect(document.querySelector('[data-testid="map-nav-back-btn"]')).toBeTruthy()
+    expect(document.querySelector('[data-testid="map-nav-forward-btn"]')).toBeTruthy()
 
-    // 左下角未标记资源胶囊已移除，改为画布上的灰色散点节点并自动拉取名称
-    expect(host.querySelector('[data-testid="map-unconnected-pill"]')).toBeNull()
-    expect(runtime.map!.listUnconnectedResources).toHaveBeenCalled()
-
-    // 打开顶部搜索框，验证下拉宽度与搜索框完全对齐
-    const searchTrigger = host.querySelector<HTMLElement>('[data-testid="map-search-trigger"]')!
-    searchTrigger.click()
+    const motionBtn = document.querySelector<HTMLElement>('[data-testid="map-motion-toggle-btn"]')
+    expect(motionBtn).toBeTruthy()
+    const initialPressed = motionBtn!.getAttribute('aria-pressed')
+    motionBtn!.click()
     await nextTick()
-    await waitFrames(3)
+    expect(motionBtn!.getAttribute('aria-pressed')).not.toBe(initialPressed)
 
-    const searchInput = host.querySelector<HTMLElement>('[data-testid="map-search-input"]')!
-    const searchDropdown = host.querySelector<HTMLElement>('[data-testid="map-search-dropdown"]')!
-    expect(searchInput).not.toBeNull()
-    expect(searchDropdown).not.toBeNull()
-    expect(
-      Math.abs(searchDropdown.getBoundingClientRect().width - searchInput.getBoundingClientRect().width)
-    ).toBeLessThanOrEqual(2)
-
-    // 选择 Golang 节点 -> 聚焦并弹出「查看 3 项资源」胶囊
-    const optionGo = host.querySelector<HTMLButtonElement>('[data-testid="map-search-option-tag-go"]')
-    expect(optionGo).not.toBeNull()
-    optionGo!.click()
+    // 打开统一搜索，选择恒星弹出「查看 N 项资源」胶囊并打开抽屉
+    document.querySelector<HTMLElement>('[data-testid="map-search-trigger"]')?.click()
     await nextTick()
-    await waitFrames(3)
+    await waitFrames(2)
 
-    const focusPill = host.querySelector<HTMLButtonElement>('[data-testid="map-focus-pill"]')
-    expect(focusPill).not.toBeNull()
-    expect(getComputedStyle(focusPill!).display).not.toBe('none')
-    expect(focusPill!.textContent).toContain('查看 3 项资源')
-
-    // 点击聚焦胶囊打开资源抽屉并加载单标签资源
-    focusPill!.click()
+    const starOpt = document.querySelector<HTMLButtonElement>('[data-testid="map-search-option-tag-go"]')
+    expect(starOpt).toBeTruthy()
+    starOpt!.click()
     await nextTick()
-    await waitFrames(3)
+    await waitFrames(2)
 
-    expect(runtime.map!.getLocalMapPage).toHaveBeenCalledWith('tag-go', 0, 0)
-    const drawer = host.querySelector('[data-testid="map-resource-drawer"]')
-    expect(drawer?.hasAttribute('open')).toBe(true)
+    const pill = document.querySelector<HTMLButtonElement>('[data-testid="map-focus-pill"]')
+    expect(pill).toBeTruthy()
+    expect(pill!.textContent).toContain('查看 2 项资源')
 
-    // 抽屉头部右上角提供「在资源库中查看」icon button（与资源库导航图标一致）
-    const openLibraryBtn = drawer?.querySelector<HTMLElement>('[data-testid="map-drawer-open-library"]')
-    expect(openLibraryBtn).not.toBeNull()
-    expect(openLibraryBtn!.getAttribute('aria-label')).toBe('在资源库中查看')
-
-    // 缩放、定位按钮组位于顶部 header 右侧
-    const headerEl = host.querySelector('header[slot="header"]')
-    const viewControls = headerEl?.querySelector('[data-testid="map-view-controls"]')
-    expect(viewControls).not.toBeNull()
-    expect(headerEl?.querySelector('[data-testid="map-zoom-in-btn"]')).not.toBeNull()
-    expect(headerEl?.querySelector('[data-testid="map-fit-view-btn"]')).not.toBeNull()
-
-    // 抽屉资源列表采用单列虚拟滚动列表（不再显示底部加载更多按钮）
-    const resourceGrid = drawer?.querySelector<HTMLElement>('[data-testid="map-drawer-resource-grid"]')
-    expect(resourceGrid).not.toBeNull()
-    expect(drawer?.querySelector('[data-testid="map-drawer-load-more"]')).toBeNull()
-
-    const rowEl = drawer?.querySelector<HTMLElement>('[data-resource-row]')
-    expect(rowEl).not.toBeNull()
-    const editable = rowEl?.querySelector<WebUiEditableText>('web-ui-editable-text')
-    const ellipsis = rowEl?.querySelector<WebUiMiddleEllipsis>('web-ui-middle-ellipsis')
-    expect(editable?.value ?? ellipsis?.text ?? rowEl?.getAttribute('aria-label')).toContain('Go 并发编程实战')
-
-    // 右键资源项弹出菜单，点击「标签」打开编辑标签弹窗（复用 EditTagsDialog）
-    const rowRect = rowEl!.getBoundingClientRect()
-    rowEl!.dispatchEvent(
-      new MouseEvent('contextmenu', {
-        bubbles: true,
-        cancelable: true,
-        clientX: rowRect.left + 20,
-        clientY: rowRect.top + 20
-      })
-    )
+    pill!.click()
     await nextTick()
-    await waitFrames(3)
-
-    const themeEl = host.querySelector('web-ui-theme')
-    const tagsMenuItem =
-      document.querySelector<HTMLElement>('[data-testid="map-context-tags"]') ??
-      themeEl?.shadowRoot?.querySelector<HTMLElement>('[data-testid="map-context-tags"]') ??
-      null
-    expect(tagsMenuItem).not.toBeNull()
-    expect(tagsMenuItem!.textContent?.trim()).toBe('标签')
-    tagsMenuItem!.click()
-    await nextTick()
-    await waitFrames(3)
-
-    const editTagsDialog = Array.from(document.querySelectorAll('web-ui-dialog')).find(
-      el => el.hasAttribute('open') && el.querySelector('[slot="header"]')?.textContent?.trim() === '标签'
-    )
-    expect(editTagsDialog).toBeDefined()
+    await vi.waitFor(() => expect(ctx.runtime.map!.getLocalMapPage).toHaveBeenCalledWith('tag-go', 0, 0))
   })
 
-  it('拖拽节点产生布局改动后离开先触发 web-ui shake()，震完再弹出确认弹窗', async () => {
-    const { host, router, unmount } = await mountMapPage()
-    cleanups.push(unmount)
+  it('搜索选中行星/彗星后浮出「预览」胶囊并按 GetResource 懒加载打开预览抽屉', async () => {
+    const ctx = await mountMapPage()
+    cleanups.push(ctx.cleanup)
 
-    // 先通过点击撤销/重做验证初始态为禁用
-    const undoBtn = host.querySelector<HTMLElement>('[data-testid="map-undo-btn"]')!
-    expect(undoBtn.hasAttribute('disabled')).toBe(true)
-
-    // 先通过搜索聚焦到 tag-go 使它位于画布正中央，然后从画布中心拖拽它
-    host.querySelector<HTMLElement>('[data-testid="map-search-trigger"]')!.click()
+    document.querySelector<HTMLElement>('[data-testid="map-search-trigger"]')?.click()
     await nextTick()
-    host.querySelector<HTMLButtonElement>('[data-testid="map-search-option-tag-go"]')!.click()
-    await nextTick()
-    // 等待相机弹簧飞抵中心
-    await new Promise(resolve => setTimeout(resolve, 450))
-    await waitFrames(4)
-
-    const canvas = host.querySelector<HTMLCanvasElement>('[data-testid="map-canvas"]')!
-    const rect = canvas.getBoundingClientRect()
-    const cx = rect.left + rect.width / 2
-    const cy = rect.top + rect.height / 2
-
-    canvas.dispatchEvent(
-      new PointerEvent('pointerdown', { button: 0, pointerId: 1, clientX: cx, clientY: cy, bubbles: true })
-    )
-    canvas.dispatchEvent(
-      new PointerEvent('pointermove', { button: 0, pointerId: 1, clientX: cx + 90, clientY: cy + 40, bubbles: true })
-    )
-    canvas.dispatchEvent(
-      new PointerEvent('pointerup', { button: 0, pointerId: 1, clientX: cx + 90, clientY: cy + 40, bubbles: true })
-    )
+    const input = document.querySelector<HTMLInputElement & { value: string }>('[data-testid="map-search-input"]')
+    expect(input).toBeTruthy()
+    input!.value = '并发'
+    input!.dispatchEvent(new Event('input', { bubbles: true }))
     await nextTick()
     await waitFrames(2)
 
-    expect(undoBtn.hasAttribute('disabled')).toBe(false)
-
-    // 尝试路由离开 -> 先触发 web-ui shake()，震动期间弹窗尚未打开
-    const navPromise = router.push('/library')
-    await nextTick()
-    const shakeAnim = document.documentElement.getAnimations().find(a => a.id === 'wui-shake')
-    expect(shakeAnim).toBeDefined()
-    const leaveDialog = host.querySelector('[data-testid="map-leave-confirm-dialog"]')
-    expect(leaveDialog?.hasAttribute('open')).toBe(false)
-
-    // 等待 shake() 完成后再弹出确认弹窗
-    await shakeAnim!.finished
+    const planetOpt = document.querySelector<HTMLButtonElement>('[data-testid="map-search-option-res-1"]')
+    expect(planetOpt).toBeTruthy()
+    planetOpt!.click()
     await nextTick()
     await waitFrames(2)
-    expect(leaveDialog?.hasAttribute('open')).toBe(true)
 
-    // 点击「留在此页」取消离开
-    host.querySelector<HTMLElement>('[data-testid="map-leave-cancel-btn"]')!.click()
-    await navPromise
-    await nextTick()
-    expect(router.currentRoute.value.path).toBe('/map')
+    const pill = document.querySelector<HTMLButtonElement>('[data-testid="map-focus-pill"]')
+    expect(pill!.textContent).toContain('预览')
+    pill!.click()
 
-    // 再次尝试离开并等待 shake 完成后点击「离开」确认放行
-    const navPromise2 = router.push('/library')
-    await nextTick()
-    const shakeAnim2 = document.documentElement.getAnimations().find(a => a.id === 'wui-shake')
-    if (shakeAnim2) await shakeAnim2.finished
-    await nextTick()
-    await waitFrames(2)
-    host.querySelector<HTMLElement>('[data-testid="map-leave-confirm-btn"]')!.click()
-    await navPromise2
-    await nextTick()
-    expect(router.currentRoute.value.path).toBe('/library')
+    await vi.waitFor(() => expect(ctx.runtime.resources.get).toHaveBeenCalledWith('res-1'))
   })
 
-  it('监听非 gui 的 library:changed 事件，刷新打开抽屉保持已加载窗口且标签消失时不触发报错', async () => {
-    const { host, runtime, emitLibraryChanged, unmount } = await mountMapPage()
-    cleanups.push(unmount)
-
-    const getGlobalMapMock = vi.mocked(runtime.map!.getGlobalMap)
-    const getLocalMapPageMock = vi.mocked(runtime.map!.getLocalMapPage)
-    const initialGlobalCalls = getGlobalMapMock.mock.calls.length
-
-    // 1) gui 来源的 library:changed 应被忽略，不触发图谱刷新
-    emitLibraryChanged({ origin: 'gui', scope: 'resources', resource_ids: ['res-1'] })
-    await new Promise(resolve => setTimeout(resolve, 260))
-    expect(getGlobalMapMock.mock.calls.length).toBe(initialGlobalCalls)
-
-    // 2) 打开 tag-go 抽屉，模拟已加载 60 条资源后收到非 gui 变更 -> 应按 limit=60 重拉（ADR-0010 §4）
-    const baseLocal = makeLocalMap('tag-go')
-    const baseRes = baseLocal.resources[0]!
-    const sixtyResources = Array.from({ length: 60 }, (_, idx) => ({
-      id: `res-${idx + 1}`,
-      title: `Resource ${idx + 1}`,
-      note: baseRes.note,
-      created_at: baseRes.created_at,
-      updated_at: baseRes.updated_at,
-      sources: baseRes.sources,
-      tags: baseRes.tags,
-      kind: baseRes.kind,
-      manual: baseRes.manual
-    }))
-    getLocalMapPageMock.mockResolvedValueOnce(
-      fromPartial<LocalMapDTO>({
-        focused_tag: baseLocal.focused_tag,
-        resources: sixtyResources,
-        total: 60,
-        has_more: false,
-        cooccurring_tags: baseLocal.cooccurring_tags
+  it('空库（total_resource_count === 0）展示空态提示', async () => {
+    const ctx = await mountMapPage(
+      makeUniverse({
+        systems: [],
+        stars: [],
+        planets: [],
+        comets: [],
+        gravity_links: [],
+        total_resource_count: 0
       })
     )
+    cleanups.push(ctx.cleanup)
 
-    host.querySelector<HTMLElement>('[data-testid="map-search-trigger"]')!.click()
-    await nextTick()
-    host.querySelector<HTMLButtonElement>('[data-testid="map-search-option-tag-go"]')!.click()
-    await nextTick()
-    await waitFrames(3)
-    host.querySelector<HTMLButtonElement>('[data-testid="map-focus-pill"]')!.click()
-    await nextTick()
-    await waitFrames(3)
-
-    expect(getLocalMapPageMock).toHaveBeenLastCalledWith('tag-go', 0, 0)
-    getLocalMapPageMock.mockClear()
-
-    emitLibraryChanged({ origin: 'mcp', scope: 'resources', resource_ids: ['res-1'] })
-    await vi.waitFor(() => expect(getGlobalMapMock.mock.calls.length).toBe(initialGlobalCalls + 1))
-    await nextTick()
-    await waitFrames(2)
-
-    expect(getGlobalMapMock.mock.calls.length).toBe(initialGlobalCalls + 1)
-    expect(getLocalMapPageMock).toHaveBeenCalledWith('tag-go', 0, 0)
-
-    // 3) 刷新后 tag-go 节点消失且抽屉仍打开 -> 跳过 getLocalMapPage，抽屉切为空态，不销毁抽屉壳体（ADR-0010 §1）
-    getLocalMapPageMock.mockClear()
-    const baseGlobal = makeGlobalMap()
-    const withoutGo = fromPartial<GlobalMapDTO>({
-      tag_nodes: baseGlobal.tag_nodes.filter(n => n.tag_id !== 'tag-go'),
-      tag_edges: [],
-      unconnected_resource_count: baseGlobal.unconnected_resource_count,
-      total_resource_count: baseGlobal.total_resource_count,
-      bounds: baseGlobal.bounds,
-      topology_hash: 'topology-2'
-    })
-    getGlobalMapMock.mockResolvedValueOnce(withoutGo)
-
-    emitLibraryChanged({ origin: 'mcp', scope: 'resources', resource_ids: ['res-1'] })
-    await vi.waitFor(() => expect(getGlobalMapMock.mock.calls.length).toBe(initialGlobalCalls + 2))
-    await nextTick()
-    await waitFrames(2)
-
-    expect(getLocalMapPageMock).not.toHaveBeenCalled()
-    const drawer = host.querySelector('[data-testid="map-resource-drawer"]')
-    expect(drawer?.hasAttribute('open')).toBe(true)
-    expect(drawer?.querySelectorAll('[data-resource-row]').length).toBe(0)
+    expect(document.querySelector('[data-testid="map-canvas"]')).toBeNull()
+    const emptyEl = document.querySelector('web-ui-empty')
+    expect(emptyEl?.getAttribute('title')).toBe('星系图谱还是空的')
   })
 })

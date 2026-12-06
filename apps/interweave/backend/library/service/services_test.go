@@ -262,25 +262,25 @@ func TestMapServiceDerivedExploration(t *testing.T) {
 	_, _ = tagService.AddTagToResource(ctx, r2.ID, "Tokyo")
 	_, _ = tagService.AddTagToResource(ctx, r2.ID, "Travel")
 
-	globalMap, err := mapService.GetGlobalMap(ctx)
+	universe, err := mapService.GetUniverse(ctx)
 	if err != nil {
-		t.Fatalf("GetGlobalMap error: %v", err)
+		t.Fatalf("GetUniverse error: %v", err)
 	}
 
-	if globalMap.TotalResourceCount != 3 {
-		t.Errorf("expected TotalResourceCount = 3, got %d", globalMap.TotalResourceCount)
+	if universe.TotalResourceCount != 3 {
+		t.Errorf("expected TotalResourceCount = 3, got %d", universe.TotalResourceCount)
 	}
-	if globalMap.UnconnectedCount != 1 {
-		t.Errorf("expected UnconnectedCount = 1, got %d", globalMap.UnconnectedCount)
+	if len(universe.Comets) != 1 {
+		t.Errorf("expected 1 comet, got %d", len(universe.Comets))
 	}
-	if len(globalMap.TagNodes) != 3 {
-		t.Errorf("expected 3 tag nodes, got %d", len(globalMap.TagNodes))
+	if len(universe.Stars) != 3 {
+		t.Errorf("expected 3 stars, got %d", len(universe.Stars))
 	}
 
 	// 验证局部探索只暴露当前主题的直接上下文。
-	localMap, err := mapService.GetLocalMap(ctx, tTokyo.ID)
+	localMap, err := mapService.GetLocalMapPage(ctx, tTokyo.ID, 0, 0)
 	if err != nil {
-		t.Fatalf("GetLocalMap error: %v", err)
+		t.Fatalf("GetLocalMapPage error: %v", err)
 	}
 	if len(localMap.Resources) != 2 {
 		t.Errorf("expected 2 resources with Tokyo, got %d", len(localMap.Resources))

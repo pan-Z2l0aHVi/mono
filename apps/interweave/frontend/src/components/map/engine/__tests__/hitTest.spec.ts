@@ -1,102 +1,164 @@
 import { describe, expect, it } from 'vite-plus/test'
 
-import type { TagColor } from '@/stores/library'
+import type { ResourceKind, TagColor } from '@/stores/library'
 
-import { computeEdgeCubicControlPoints, computeNodeRadius, evalCubicBezier, hitTestMap } from '../hitTest'
-import type { RenderTagEdge, RenderTagNode } from '../types'
-import { buildUntaggedNodes } from '../untaggedLayout'
+import { hitTestUniverse } from '../hitTest'
+import { evaluateUniversePositions } from '../kinematics'
+import type { RenderUniverse } from '../types'
 
-function makeNode(overrides: Partial<RenderTagNode> & { id: string }): RenderTagNode {
+function makeUniverse(): RenderUniverse {
   return {
-    name: overrides.id,
-    color: 'blue' as TagColor,
-    resourceCount: 3,
-    x: 0,
-    y: 0,
-    baseX: 0,
-    baseY: 0,
-    radius: 18,
-    degree: 1,
-    componentId: 0,
-    componentHash: 'h0',
-    isolated: false,
-    ...overrides
+    systems: [
+      {
+        id: 1,
+        multiStar: true,
+        armIndex: 0,
+        spiralT: 1,
+        centerX: 100,
+        centerY: 0,
+        orbitRadius: 100,
+        initialAngle: 0,
+        angularSpeed: 0.01,
+        boundingRadius: 240,
+        starIds: ['star-a', 'star-b']
+      }
+    ],
+    stars: [
+      {
+        id: 'star-a',
+        name: 'Alpha',
+        color: 'blue' as TagColor,
+        systemId: 1,
+        x: 0,
+        y: 0,
+        localX: -100,
+        localY: 0,
+        radius: 26,
+        envelopeRadius: 90,
+        tiltAngle: 0,
+        degree: 1,
+        resourceCount: 3,
+        topPriority: true
+      },
+      {
+        id: 'star-b',
+        name: 'Beta',
+        color: 'pink' as TagColor,
+        systemId: 1,
+        x: 200,
+        y: 0,
+        localX: 100,
+        localY: 0,
+        radius: 24,
+        envelopeRadius: 80,
+        tiltAngle: 0,
+        degree: 1,
+        resourceCount: 2,
+        topPriority: false
+      }
+    ],
+    planets: [
+      {
+        id: 'res-1',
+        title: 'Exclusive Doc',
+        kind: 'document' as ResourceKind,
+        thumbnailUrl: '',
+        available: true,
+        systemId: 1,
+        starIds: ['star-a'],
+        shared: false,
+        x: 60,
+        y: 0,
+        radius: 13,
+        orbit: {
+          kind: 'exclusive',
+          semiMajor: 60,
+          semiMinor: 44,
+          focusShift: 0,
+          rotation: 0,
+          initialPhase: 0,
+          angularSpeed: 0.1
+        }
+      }
+    ],
+    comets: [
+      {
+        id: 'res-comet',
+        title: 'Loose File',
+        kind: 'file' as ResourceKind,
+        thumbnailUrl: '',
+        available: true,
+        x: 600,
+        y: 0,
+        radius: 12,
+        orbitRadius: 600,
+        initialAngle: 0,
+        angularSpeed: 0.005,
+        tailAngle: -Math.PI * 0.38
+      }
+    ],
+    gravityLinks: [
+      {
+        id: 'star-a::star-b',
+        sourceId: 'star-a',
+        targetId: 'star-b',
+        systemId: 1,
+        weight: 2
+      }
+    ],
+    systemsEnvelopeRadius: 340,
+    maxSpiralT: 4.2,
+    galacticAngularSpeed: 0.008,
+    totalResourceCount: 2,
+    bounds: { minX: -700, maxX: 700, minY: -700, maxY: 700 },
+    topologyHash: 'hash-1'
   }
 }
 
 describe('map/engine/hitTest', () => {
-  it('computeNodeRadius 单调递增且落在合理半径区间', () => {
-    const small = computeNodeRadius(1, 100)
-    const mid = computeNodeRadius(10, 100)
-    const big = computeNodeRadius(100, 100)
-    expect(small).toBeLessThan(mid)
-    expect(mid).toBeLessThan(big)
-    expect(small).toBeGreaterThanOrEqual(13)
-    expect(big).toBeLessThanOrEqual(30)
-  })
+  it('天体（恒星/行星/彗星）命中优先级严格高于引力线，轨道不可点击', () => {
+    const uni = makeUniverse()
+    const pos = evaluateUniversePositions(uni, 0)
 
-  it('节点严格优先于连线，且忽略被隐藏的孤立节点', () => {
-    const a = makeNode({ id: 'a', x: 0, y: 0, radius: 20 })
-    const b = makeNode({ id: 'b', x: 200, y: 0, radius: 20 })
-    const iso = makeNode({ id: 'iso', x: 0, y: 120, radius: 18, isolated: true })
-    const edges: RenderTagEdge[] = [{ id: 'a::b', sourceId: 'a', targetId: 'b', weight: 2 }]
+    // 命中恒星
+    expect(hitTestUniverse({ x: 5, y: 0 }, uni, pos, 1)).toEqual({ kind: 'star', id: 'star-a' })
 
-    expect(hitTestMap({ x: 5, y: 0 }, [a, b, iso], edges, 1)).toEqual({ kind: 'node', nodeId: 'a' })
-    expect(hitTestMap({ x: 0, y: 120 }, [a, b, iso], edges, 1)).toEqual({ kind: 'node', nodeId: 'iso' })
-  })
+    // 行星正好压在 star-a 到 star-b 引力线 (60, 0) 上：行星必须优先于引力线
+    expect(hitTestUniverse({ x: 60, y: 0 }, uni, pos, 1)).toEqual({ kind: 'planet', id: 'res-1' })
 
-  it('能够命中 S 形三次贝塞尔曲线中段与弯曲处，且端点对调对称', () => {
-    const a = makeNode({ id: 'a', x: 0, y: 0, radius: 16 })
-    const b = makeNode({ id: 'b', x: 240, y: 0, radius: 16 })
-    const edges: RenderTagEdge[] = [{ id: 'a::b', sourceId: 'a', targetId: 'b', weight: 4 }]
+    // 命中彗星
+    expect(hitTestUniverse({ x: 600, y: 0 }, uni, pos, 1)).toEqual({ kind: 'comet', id: 'res-comet' })
 
-    const ab = computeEdgeCubicControlPoints(a.x, a.y, b.x, b.y)
-    const ba = computeEdgeCubicControlPoints(b.x, b.y, a.x, a.y)
-    expect(ab.cp1.x).toBeCloseTo(ba.cp2.x, 5)
-    expect(ab.cp1.y).toBeCloseTo(ba.cp2.y, 5)
-    expect(ab.cp2.x).toBeCloseTo(ba.cp1.x, 5)
-    expect(ab.cp2.y).toBeCloseTo(ba.cp1.y, 5)
-
-    // S 形曲线两处控制点位于中轴两侧
-    expect(ab.cp1.y).toBeGreaterThan(0)
-    expect(ab.cp2.y).toBeLessThan(0)
-
-    const q1 = evalCubicBezier(a, ab.cp1, ab.cp2, b, 0.25)
-    const mid = evalCubicBezier(a, ab.cp1, ab.cp2, b, 0.5)
-    expect(hitTestMap(q1, [a, b], edges, 1)).toEqual({
-      kind: 'edge',
-      edgeId: 'a::b',
-      sourceId: 'a',
-      targetId: 'b'
+    // 引力线中段（避开天体）可命中引力线
+    expect(hitTestUniverse({ x: 125, y: 2 }, uni, pos, 1)).toEqual({
+      kind: 'gravityLink',
+      id: 'star-a::star-b',
+      sourceId: 'star-a',
+      targetId: 'star-b'
     })
-    expect(hitTestMap(mid, [a, b], edges, 1)).toEqual({
-      kind: 'edge',
-      edgeId: 'a::b',
-      sourceId: 'a',
-      targetId: 'b'
-    })
-    expect(hitTestMap({ x: 120, y: 180 }, [a, b], edges, 1)).toBeNull()
+
+    // 纯轨道点（(0, 44) 在椭圆轨上但无天体）必须返回 null
+    expect(hitTestUniverse({ x: 0, y: 44 }, uni, pos, 1)).toBeNull()
   })
 
-  it('buildUntaggedNodes 在主体右侧生成零散灰色节点', () => {
-    const main = [makeNode({ id: 'a', baseX: 0, baseY: 0, radius: 20 })]
-    const untagged = buildUntaggedNodes(
-      main,
-      5,
-      [
-        { id: 'r1', name: 'Doc 1' },
-        { id: 'r2', name: 'Doc 2' }
-      ],
-      new Map()
-    )
-    expect(untagged).toHaveLength(5)
-    for (const node of untagged) {
-      expect(node.kind).toBe('untagged')
-      expect(node.color).toBe('gray')
-      expect(node.degree).toBe(0)
-      expect(node.x).toBeGreaterThan(20)
-    }
-    expect(untagged[0]!.name).toBe('Doc 1')
-    expect(untagged[2]!.name).toBe('未标记资源 #3')
+  it('宏观超远景下为恒星保留最小屏幕热区保底', () => {
+    const uni = makeUniverse()
+    const pos = evaluateUniversePositions(uni, 0)
+    // zoom = 0.1 时 12 / 0.1 = 120 世界单位热区，点击距离恒星 80 世界单位仍可命中
+    expect(hitTestUniverse({ x: -80, y: 0 }, uni, pos, 0.1)).toEqual({ kind: 'star', id: 'star-a' })
+  })
+
+  it('公转时钟推进后轨道坐标实时平滑演进', () => {
+    const uni = makeUniverse()
+    const pos0 = evaluateUniversePositions(uni, 0)
+    const pos1 = evaluateUniversePositions(uni, 10)
+
+    const p0 = pos0.planets.get('res-1')!
+    const p1 = pos1.planets.get('res-1')!
+    expect(Math.hypot(p1.x - p0.x, p1.y - p0.y)).toBeGreaterThan(1)
+
+    const c0 = pos0.comets.get('res-comet')!
+    const c1 = pos1.comets.get('res-comet')!
+    expect(c1.y).toBeGreaterThan(c0.y)
   })
 })

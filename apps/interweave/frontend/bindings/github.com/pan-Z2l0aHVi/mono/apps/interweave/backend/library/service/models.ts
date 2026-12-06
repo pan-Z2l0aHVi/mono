@@ -134,6 +134,107 @@ export class BridgeResourcesDTO {
 }
 
 /**
+ * CometDTO 表示无标签资源在深空外环中的唯一彗星；仅携带渲染、悬停与搜索最小字段。
+ */
+export class CometDTO {
+    "resource_id": string;
+    "title": string;
+    "kind": ResourceKind;
+    "thumbnail_url"?: string;
+    "available": boolean;
+    "x": number;
+    "y": number;
+    "radius": number;
+    "orbit_radius": number;
+    "initial_angle": number;
+    "angular_speed": number;
+    "tail_angle": number;
+
+    /** Creates a new CometDTO instance. */
+    constructor($$source: Partial<CometDTO> = {}) {
+        if (!("resource_id" in $$source)) {
+            this["resource_id"] = "";
+        }
+        if (!("title" in $$source)) {
+            this["title"] = "";
+        }
+        if (!("kind" in $$source)) {
+            this["kind"] = storage$0.ResourceKind.$zero;
+        }
+        if (!("available" in $$source)) {
+            this["available"] = false;
+        }
+        if (!("x" in $$source)) {
+            this["x"] = 0;
+        }
+        if (!("y" in $$source)) {
+            this["y"] = 0;
+        }
+        if (!("radius" in $$source)) {
+            this["radius"] = 0;
+        }
+        if (!("orbit_radius" in $$source)) {
+            this["orbit_radius"] = 0;
+        }
+        if (!("initial_angle" in $$source)) {
+            this["initial_angle"] = 0;
+        }
+        if (!("angular_speed" in $$source)) {
+            this["angular_speed"] = 0;
+        }
+        if (!("tail_angle" in $$source)) {
+            this["tail_angle"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new CometDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): CometDTO {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new CometDTO($$parsedSource as Partial<CometDTO>);
+    }
+}
+
+/**
+ * CooccurringTagDTO 表示局部抽屉视图中的共现标签聚合项（纯语义，无 2D 几何字段）。
+ */
+export class CooccurringTagDTO {
+    "tag_id": string;
+    "name": string;
+    "color": storage$0.TagColor;
+    "resource_count": number;
+
+    /** Creates a new CooccurringTagDTO instance. */
+    constructor($$source: Partial<CooccurringTagDTO> = {}) {
+        if (!("tag_id" in $$source)) {
+            this["tag_id"] = "";
+        }
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("color" in $$source)) {
+            this["color"] = storage$0.TagColor.$zero;
+        }
+        if (!("resource_count" in $$source)) {
+            this["resource_count"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new CooccurringTagDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): CooccurringTagDTO {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new CooccurringTagDTO($$parsedSource as Partial<CooccurringTagDTO>);
+    }
+}
+
+/**
  * CreateResourceBatchResultDTO 是批量纳入的单项最终结果，按输入下标对齐。
  * 失败不返回 RPC 错误：一批里混有坏链接是常态，调用方要的是逐项明细。
  */
@@ -283,58 +384,38 @@ export class FilePreviewDTO {
 }
 
 /**
- * 为 Map 的全局概览提供聚合结果与后端预计算布局。
+ * GravityLinkDTO 表示恒星间因共享至少 1 颗行星而产生的共现引力线。
  */
-export class GlobalMapDTO {
-    "tag_nodes": TagNodeDTO[];
-    "tag_edges": TagEdgeDTO[];
-    "unconnected_resource_count": number;
-    "total_resource_count": number;
-    "bounds": MapBoundsDTO;
-    "topology_hash": string;
+export class GravityLinkDTO {
+    "source_tag_id": string;
+    "target_tag_id": string;
+    "system_id": number;
+    "weight": number;
 
-    /** Creates a new GlobalMapDTO instance. */
-    constructor($$source: Partial<GlobalMapDTO> = {}) {
-        if (!("tag_nodes" in $$source)) {
-            this["tag_nodes"] = [];
+    /** Creates a new GravityLinkDTO instance. */
+    constructor($$source: Partial<GravityLinkDTO> = {}) {
+        if (!("source_tag_id" in $$source)) {
+            this["source_tag_id"] = "";
         }
-        if (!("tag_edges" in $$source)) {
-            this["tag_edges"] = [];
+        if (!("target_tag_id" in $$source)) {
+            this["target_tag_id"] = "";
         }
-        if (!("unconnected_resource_count" in $$source)) {
-            this["unconnected_resource_count"] = 0;
+        if (!("system_id" in $$source)) {
+            this["system_id"] = 0;
         }
-        if (!("total_resource_count" in $$source)) {
-            this["total_resource_count"] = 0;
-        }
-        if (!("bounds" in $$source)) {
-            this["bounds"] = (new MapBoundsDTO());
-        }
-        if (!("topology_hash" in $$source)) {
-            this["topology_hash"] = "";
+        if (!("weight" in $$source)) {
+            this["weight"] = 0;
         }
 
         Object.assign(this, $$source);
     }
 
     /**
-     * Creates a new GlobalMapDTO instance from a string or object.
+     * Creates a new GravityLinkDTO instance from a string or object.
      */
-    static createFrom($$source: any = {}): GlobalMapDTO {
-        const $$createField0_0 = $$createType9;
-        const $$createField1_0 = $$createType11;
-        const $$createField4_0 = $$createType12;
+    static createFrom($$source: any = {}): GravityLinkDTO {
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        if ("tag_nodes" in $$parsedSource) {
-            $$parsedSource["tag_nodes"] = $$createField0_0($$parsedSource["tag_nodes"]);
-        }
-        if ("tag_edges" in $$parsedSource) {
-            $$parsedSource["tag_edges"] = $$createField1_0($$parsedSource["tag_edges"]);
-        }
-        if ("bounds" in $$parsedSource) {
-            $$parsedSource["bounds"] = $$createField4_0($$parsedSource["bounds"]);
-        }
-        return new GlobalMapDTO($$parsedSource as Partial<GlobalMapDTO>);
+        return new GravityLinkDTO($$parsedSource as Partial<GravityLinkDTO>);
     }
 }
 
@@ -415,7 +496,7 @@ export class LocalMapDTO {
     "resources": ResourceDTO[];
     "total": number;
     "has_more": boolean;
-    "cooccurring_tags": TagNodeDTO[];
+    "cooccurring_tags": CooccurringTagDTO[];
 
     /** Creates a new LocalMapDTO instance. */
     constructor($$source: Partial<LocalMapDTO> = {}) {
@@ -460,38 +541,123 @@ export class LocalMapDTO {
 }
 
 /**
- * MapBoundsDTO 表示全局图谱所有节点的包围盒（世界坐标单位）。
+ * OrbitDTO 描述单颗行星的静态开普勒椭圆轨道参数；前端仅按连续公转时钟 t 做三角求值。
  */
-export class MapBoundsDTO {
-    "min_x": number;
-    "max_x": number;
-    "min_y": number;
-    "max_y": number;
+export class OrbitDTO {
+    "kind": string;
+    "semi_major": number;
+    "semi_minor": number;
+    "focus_shift": number;
+    "rotation": number;
+    "initial_phase": number;
+    "angular_speed": number;
 
-    /** Creates a new MapBoundsDTO instance. */
-    constructor($$source: Partial<MapBoundsDTO> = {}) {
-        if (!("min_x" in $$source)) {
-            this["min_x"] = 0;
+    /** Creates a new OrbitDTO instance. */
+    constructor($$source: Partial<OrbitDTO> = {}) {
+        if (!("kind" in $$source)) {
+            this["kind"] = "";
         }
-        if (!("max_x" in $$source)) {
-            this["max_x"] = 0;
+        if (!("semi_major" in $$source)) {
+            this["semi_major"] = 0;
         }
-        if (!("min_y" in $$source)) {
-            this["min_y"] = 0;
+        if (!("semi_minor" in $$source)) {
+            this["semi_minor"] = 0;
         }
-        if (!("max_y" in $$source)) {
-            this["max_y"] = 0;
+        if (!("focus_shift" in $$source)) {
+            this["focus_shift"] = 0;
+        }
+        if (!("rotation" in $$source)) {
+            this["rotation"] = 0;
+        }
+        if (!("initial_phase" in $$source)) {
+            this["initial_phase"] = 0;
+        }
+        if (!("angular_speed" in $$source)) {
+            this["angular_speed"] = 0;
         }
 
         Object.assign(this, $$source);
     }
 
     /**
-     * Creates a new MapBoundsDTO instance from a string or object.
+     * Creates a new OrbitDTO instance from a string or object.
      */
-    static createFrom($$source: any = {}): MapBoundsDTO {
+    static createFrom($$source: any = {}): OrbitDTO {
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        return new MapBoundsDTO($$parsedSource as Partial<MapBoundsDTO>);
+        return new OrbitDTO($$parsedSource as Partial<OrbitDTO>);
+    }
+}
+
+/**
+ * PlanetDTO 表示拥有至少 1 个标签的资源在宇宙中的唯一行星；仅携带渲染、悬停与搜索最小字段。
+ */
+export class PlanetDTO {
+    "resource_id": string;
+    "title": string;
+    "kind": ResourceKind;
+    "thumbnail_url"?: string;
+    "available": boolean;
+    "system_id": number;
+    "star_ids": string[];
+    "shared": boolean;
+    "x": number;
+    "y": number;
+    "radius": number;
+    "orbit": OrbitDTO;
+
+    /** Creates a new PlanetDTO instance. */
+    constructor($$source: Partial<PlanetDTO> = {}) {
+        if (!("resource_id" in $$source)) {
+            this["resource_id"] = "";
+        }
+        if (!("title" in $$source)) {
+            this["title"] = "";
+        }
+        if (!("kind" in $$source)) {
+            this["kind"] = storage$0.ResourceKind.$zero;
+        }
+        if (!("available" in $$source)) {
+            this["available"] = false;
+        }
+        if (!("system_id" in $$source)) {
+            this["system_id"] = 0;
+        }
+        if (!("star_ids" in $$source)) {
+            this["star_ids"] = [];
+        }
+        if (!("shared" in $$source)) {
+            this["shared"] = false;
+        }
+        if (!("x" in $$source)) {
+            this["x"] = 0;
+        }
+        if (!("y" in $$source)) {
+            this["y"] = 0;
+        }
+        if (!("radius" in $$source)) {
+            this["radius"] = 0;
+        }
+        if (!("orbit" in $$source)) {
+            this["orbit"] = (new OrbitDTO());
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new PlanetDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): PlanetDTO {
+        const $$createField6_0 = $$createType7;
+        const $$createField11_0 = $$createType10;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("star_ids" in $$parsedSource) {
+            $$parsedSource["star_ids"] = $$createField6_0($$parsedSource["star_ids"]);
+        }
+        if ("orbit" in $$parsedSource) {
+            $$parsedSource["orbit"] = $$createField11_0($$parsedSource["orbit"]);
+        }
+        return new PlanetDTO($$parsedSource as Partial<PlanetDTO>);
     }
 }
 
@@ -538,7 +704,7 @@ export class RecoveryScanUpdateDTO {
      * Creates a new RecoveryScanUpdateDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): RecoveryScanUpdateDTO {
-        const $$createField0_0 = $$createType14;
+        const $$createField0_0 = $$createType12;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("candidates" in $$parsedSource) {
             $$parsedSource["candidates"] = $$createField0_0($$parsedSource["candidates"]);
@@ -668,8 +834,8 @@ export class ResourceDTO {
      * Creates a new ResourceDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): ResourceDTO {
-        const $$createField8_0 = $$createType16;
-        const $$createField9_0 = $$createType17;
+        const $$createField8_0 = $$createType14;
+        const $$createField9_0 = $$createType15;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("sources" in $$parsedSource) {
             $$parsedSource["sources"] = $$createField8_0($$parsedSource["sources"]);
@@ -838,7 +1004,7 @@ export class SourceDTO {
      * Creates a new SourceDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): SourceDTO {
-        const $$createField9_0 = $$createType19;
+        const $$createField9_0 = $$createType17;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("metadata" in $$parsedSource) {
             $$parsedSource["metadata"] = $$createField9_0($$parsedSource["metadata"]);
@@ -935,7 +1101,7 @@ export class SourceProbeResultDTO {
      * Creates a new SourceProbeResultDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): SourceProbeResultDTO {
-        const $$createField0_0 = $$createType20;
+        const $$createField0_0 = $$createType18;
         const $$createField1_0 = $$createType6;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("source" in $$parsedSource) {
@@ -945,6 +1111,150 @@ export class SourceProbeResultDTO {
             $$parsedSource["resource"] = $$createField1_0($$parsedSource["resource"]);
         }
         return new SourceProbeResultDTO($$parsedSource as Partial<SourceProbeResultDTO>);
+    }
+}
+
+/**
+ * StarDTO 表示宇宙中的一颗恒星（拥有至少 1 份资源的标签），合并确定性静态几何与最新标签元数据。
+ */
+export class StarDTO {
+    "tag_id": string;
+    "name": string;
+    "color": storage$0.TagColor;
+    "system_id": number;
+    "x": number;
+    "y": number;
+    "local_x": number;
+    "local_y": number;
+    "radius": number;
+    "envelope_radius": number;
+    "tilt_angle": number;
+    "degree": number;
+    "resource_count": number;
+    "top_priority": boolean;
+
+    /** Creates a new StarDTO instance. */
+    constructor($$source: Partial<StarDTO> = {}) {
+        if (!("tag_id" in $$source)) {
+            this["tag_id"] = "";
+        }
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("color" in $$source)) {
+            this["color"] = storage$0.TagColor.$zero;
+        }
+        if (!("system_id" in $$source)) {
+            this["system_id"] = 0;
+        }
+        if (!("x" in $$source)) {
+            this["x"] = 0;
+        }
+        if (!("y" in $$source)) {
+            this["y"] = 0;
+        }
+        if (!("local_x" in $$source)) {
+            this["local_x"] = 0;
+        }
+        if (!("local_y" in $$source)) {
+            this["local_y"] = 0;
+        }
+        if (!("radius" in $$source)) {
+            this["radius"] = 0;
+        }
+        if (!("envelope_radius" in $$source)) {
+            this["envelope_radius"] = 0;
+        }
+        if (!("tilt_angle" in $$source)) {
+            this["tilt_angle"] = 0;
+        }
+        if (!("degree" in $$source)) {
+            this["degree"] = 0;
+        }
+        if (!("resource_count" in $$source)) {
+            this["resource_count"] = 0;
+        }
+        if (!("top_priority" in $$source)) {
+            this["top_priority"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new StarDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): StarDTO {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new StarDTO($$parsedSource as Partial<StarDTO>);
+    }
+}
+
+/**
+ * StarSystemDTO 表示银河三旋臂上的单个星系（引力连通分量）锚点与包络参数。
+ */
+export class StarSystemDTO {
+    "id": number;
+    "multi_star": boolean;
+    "arm_index": number;
+    "spiral_t": number;
+    "center_x": number;
+    "center_y": number;
+    "orbit_radius": number;
+    "initial_angle": number;
+    "angular_speed": number;
+    "bounding_radius": number;
+    "star_ids": string[];
+
+    /** Creates a new StarSystemDTO instance. */
+    constructor($$source: Partial<StarSystemDTO> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = 0;
+        }
+        if (!("multi_star" in $$source)) {
+            this["multi_star"] = false;
+        }
+        if (!("arm_index" in $$source)) {
+            this["arm_index"] = 0;
+        }
+        if (!("spiral_t" in $$source)) {
+            this["spiral_t"] = 0;
+        }
+        if (!("center_x" in $$source)) {
+            this["center_x"] = 0;
+        }
+        if (!("center_y" in $$source)) {
+            this["center_y"] = 0;
+        }
+        if (!("orbit_radius" in $$source)) {
+            this["orbit_radius"] = 0;
+        }
+        if (!("initial_angle" in $$source)) {
+            this["initial_angle"] = 0;
+        }
+        if (!("angular_speed" in $$source)) {
+            this["angular_speed"] = 0;
+        }
+        if (!("bounding_radius" in $$source)) {
+            this["bounding_radius"] = 0;
+        }
+        if (!("star_ids" in $$source)) {
+            this["star_ids"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new StarSystemDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): StarSystemDTO {
+        const $$createField10_0 = $$createType7;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("star_ids" in $$parsedSource) {
+            $$parsedSource["star_ids"] = $$createField10_0($$parsedSource["star_ids"]);
+        }
+        return new StarSystemDTO($$parsedSource as Partial<StarSystemDTO>);
     }
 }
 
@@ -1132,7 +1442,7 @@ export class SyncFolderDTO {
      * Creates a new SyncFolderDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): SyncFolderDTO {
-        const $$createField8_0 = $$createType22;
+        const $$createField8_0 = $$createType20;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("exclusions" in $$parsedSource) {
             $$parsedSource["exclusions"] = $$createField8_0($$parsedSource["exclusions"]);
@@ -1213,7 +1523,7 @@ export class SyncPrescanResultDTO {
      * Creates a new SyncPrescanResultDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): SyncPrescanResultDTO {
-        const $$createField2_0 = $$createType24;
+        const $$createField2_0 = $$createType22;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("subdirs" in $$parsedSource) {
             $$parsedSource["subdirs"] = $$createField2_0($$parsedSource["subdirs"]);
@@ -1340,134 +1650,126 @@ export class TagDTO {
 }
 
 /**
- * 为 Map 保留可解释的标签关联。
+ * UniverseBoundsDTO 表示包含全部星系与 360° 深空外环彗星的全宇宙世界包围盒。
  */
-export class TagEdgeDTO {
-    "source_tag_id": string;
-    "target_tag_id": string;
+export class UniverseBoundsDTO {
+    "min_x": number;
+    "max_x": number;
+    "min_y": number;
+    "max_y": number;
 
-    /**
-     * count of shared resources
-     */
-    "weight": number;
-
-    /** Creates a new TagEdgeDTO instance. */
-    constructor($$source: Partial<TagEdgeDTO> = {}) {
-        if (!("source_tag_id" in $$source)) {
-            this["source_tag_id"] = "";
+    /** Creates a new UniverseBoundsDTO instance. */
+    constructor($$source: Partial<UniverseBoundsDTO> = {}) {
+        if (!("min_x" in $$source)) {
+            this["min_x"] = 0;
         }
-        if (!("target_tag_id" in $$source)) {
-            this["target_tag_id"] = "";
+        if (!("max_x" in $$source)) {
+            this["max_x"] = 0;
         }
-        if (!("weight" in $$source)) {
-            this["weight"] = 0;
+        if (!("min_y" in $$source)) {
+            this["min_y"] = 0;
+        }
+        if (!("max_y" in $$source)) {
+            this["max_y"] = 0;
         }
 
         Object.assign(this, $$source);
     }
 
     /**
-     * Creates a new TagEdgeDTO instance from a string or object.
+     * Creates a new UniverseBoundsDTO instance from a string or object.
      */
-    static createFrom($$source: any = {}): TagEdgeDTO {
+    static createFrom($$source: any = {}): UniverseBoundsDTO {
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        return new TagEdgeDTO($$parsedSource as Partial<TagEdgeDTO>);
+        return new UniverseBoundsDTO($$parsedSource as Partial<UniverseBoundsDTO>);
     }
 }
 
 /**
- * 为 Map 提供主题聚合视图与固定物理尺度的世界坐标。
+ * UniverseDTO 聚合 /map 星系图视图所需的全部静态几何、轨道参数与最新轻量元数据。
  */
-export class TagNodeDTO {
-    "tag_id": string;
-    "name": string;
-    "color": storage$0.TagColor;
-    "resource_count": number;
-    "x": number;
-    "y": number;
-    "degree": number;
-    "component_id": number;
-    "component_hash": string;
-    "isolated": boolean;
+export class UniverseDTO {
+    "systems": StarSystemDTO[];
+    "stars": StarDTO[];
+    "planets": PlanetDTO[];
+    "comets": CometDTO[];
+    "gravity_links": GravityLinkDTO[];
+    "systems_envelope_radius": number;
+    "max_spiral_t": number;
+    "galactic_angular_speed": number;
+    "total_resource_count": number;
+    "bounds": UniverseBoundsDTO;
+    "topology_hash": string;
 
-    /** Creates a new TagNodeDTO instance. */
-    constructor($$source: Partial<TagNodeDTO> = {}) {
-        if (!("tag_id" in $$source)) {
-            this["tag_id"] = "";
+    /** Creates a new UniverseDTO instance. */
+    constructor($$source: Partial<UniverseDTO> = {}) {
+        if (!("systems" in $$source)) {
+            this["systems"] = [];
         }
-        if (!("name" in $$source)) {
-            this["name"] = "";
+        if (!("stars" in $$source)) {
+            this["stars"] = [];
         }
-        if (!("color" in $$source)) {
-            this["color"] = storage$0.TagColor.$zero;
+        if (!("planets" in $$source)) {
+            this["planets"] = [];
         }
-        if (!("resource_count" in $$source)) {
-            this["resource_count"] = 0;
+        if (!("comets" in $$source)) {
+            this["comets"] = [];
         }
-        if (!("x" in $$source)) {
-            this["x"] = 0;
+        if (!("gravity_links" in $$source)) {
+            this["gravity_links"] = [];
         }
-        if (!("y" in $$source)) {
-            this["y"] = 0;
+        if (!("systems_envelope_radius" in $$source)) {
+            this["systems_envelope_radius"] = 0;
         }
-        if (!("degree" in $$source)) {
-            this["degree"] = 0;
+        if (!("max_spiral_t" in $$source)) {
+            this["max_spiral_t"] = 0;
         }
-        if (!("component_id" in $$source)) {
-            this["component_id"] = 0;
+        if (!("galactic_angular_speed" in $$source)) {
+            this["galactic_angular_speed"] = 0;
         }
-        if (!("component_hash" in $$source)) {
-            this["component_hash"] = "";
+        if (!("total_resource_count" in $$source)) {
+            this["total_resource_count"] = 0;
         }
-        if (!("isolated" in $$source)) {
-            this["isolated"] = false;
+        if (!("bounds" in $$source)) {
+            this["bounds"] = (new UniverseBoundsDTO());
+        }
+        if (!("topology_hash" in $$source)) {
+            this["topology_hash"] = "";
         }
 
         Object.assign(this, $$source);
     }
 
     /**
-     * Creates a new TagNodeDTO instance from a string or object.
+     * Creates a new UniverseDTO instance from a string or object.
      */
-    static createFrom($$source: any = {}): TagNodeDTO {
+    static createFrom($$source: any = {}): UniverseDTO {
+        const $$createField0_0 = $$createType24;
+        const $$createField1_0 = $$createType26;
+        const $$createField2_0 = $$createType28;
+        const $$createField3_0 = $$createType30;
+        const $$createField4_0 = $$createType32;
+        const $$createField9_0 = $$createType33;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        return new TagNodeDTO($$parsedSource as Partial<TagNodeDTO>);
-    }
-}
-
-/**
- * UnconnectedResourcesDTO 表示无任何标签归属的未标记资源分页列表。
- */
-export class UnconnectedResourcesDTO {
-    "resources": ResourceDTO[];
-    "total": number;
-    "has_more": boolean;
-
-    /** Creates a new UnconnectedResourcesDTO instance. */
-    constructor($$source: Partial<UnconnectedResourcesDTO> = {}) {
-        if (!("resources" in $$source)) {
-            this["resources"] = [];
+        if ("systems" in $$parsedSource) {
+            $$parsedSource["systems"] = $$createField0_0($$parsedSource["systems"]);
         }
-        if (!("total" in $$source)) {
-            this["total"] = 0;
+        if ("stars" in $$parsedSource) {
+            $$parsedSource["stars"] = $$createField1_0($$parsedSource["stars"]);
         }
-        if (!("has_more" in $$source)) {
-            this["has_more"] = false;
+        if ("planets" in $$parsedSource) {
+            $$parsedSource["planets"] = $$createField2_0($$parsedSource["planets"]);
         }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new UnconnectedResourcesDTO instance from a string or object.
-     */
-    static createFrom($$source: any = {}): UnconnectedResourcesDTO {
-        const $$createField0_0 = $$createType5;
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        if ("resources" in $$parsedSource) {
-            $$parsedSource["resources"] = $$createField0_0($$parsedSource["resources"]);
+        if ("comets" in $$parsedSource) {
+            $$parsedSource["comets"] = $$createField3_0($$parsedSource["comets"]);
         }
-        return new UnconnectedResourcesDTO($$parsedSource as Partial<UnconnectedResourcesDTO>);
+        if ("gravity_links" in $$parsedSource) {
+            $$parsedSource["gravity_links"] = $$createField4_0($$parsedSource["gravity_links"]);
+        }
+        if ("bounds" in $$parsedSource) {
+            $$parsedSource["bounds"] = $$createField9_0($$parsedSource["bounds"]);
+        }
+        return new UniverseDTO($$parsedSource as Partial<UniverseDTO>);
     }
 }
 
@@ -1480,20 +1782,29 @@ const $$createType4 = ResourceDTO.createFrom;
 const $$createType5 = $Create.Array($$createType4);
 const $$createType6 = $Create.Nullable($$createType4);
 const $$createType7 = $Create.Array($Create.Any);
-const $$createType8 = TagNodeDTO.createFrom;
+const $$createType8 = CooccurringTagDTO.createFrom;
 const $$createType9 = $Create.Array($$createType8);
-const $$createType10 = TagEdgeDTO.createFrom;
-const $$createType11 = $Create.Array($$createType10);
-const $$createType12 = MapBoundsDTO.createFrom;
-const $$createType13 = core$0.RecoveryCandidate.createFrom;
+const $$createType10 = OrbitDTO.createFrom;
+const $$createType11 = core$0.RecoveryCandidate.createFrom;
+const $$createType12 = $Create.Array($$createType11);
+const $$createType13 = SourceDTO.createFrom;
 const $$createType14 = $Create.Array($$createType13);
-const $$createType15 = SourceDTO.createFrom;
-const $$createType16 = $Create.Array($$createType15);
-const $$createType17 = $Create.Array($$createType3);
-const $$createType18 = SourceMetadataDTO.createFrom;
-const $$createType19 = $Create.Nullable($$createType18);
-const $$createType20 = $Create.Nullable($$createType15);
-const $$createType21 = SyncExclusionDTO.createFrom;
+const $$createType15 = $Create.Array($$createType3);
+const $$createType16 = SourceMetadataDTO.createFrom;
+const $$createType17 = $Create.Nullable($$createType16);
+const $$createType18 = $Create.Nullable($$createType13);
+const $$createType19 = SyncExclusionDTO.createFrom;
+const $$createType20 = $Create.Array($$createType19);
+const $$createType21 = SyncSubdirCountDTO.createFrom;
 const $$createType22 = $Create.Array($$createType21);
-const $$createType23 = SyncSubdirCountDTO.createFrom;
+const $$createType23 = StarSystemDTO.createFrom;
 const $$createType24 = $Create.Array($$createType23);
+const $$createType25 = StarDTO.createFrom;
+const $$createType26 = $Create.Array($$createType25);
+const $$createType27 = PlanetDTO.createFrom;
+const $$createType28 = $Create.Array($$createType27);
+const $$createType29 = CometDTO.createFrom;
+const $$createType30 = $Create.Array($$createType29);
+const $$createType31 = GravityLinkDTO.createFrom;
+const $$createType32 = $Create.Array($$createType31);
+const $$createType33 = UniverseBoundsDTO.createFrom;

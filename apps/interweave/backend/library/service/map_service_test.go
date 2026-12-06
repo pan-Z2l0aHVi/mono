@@ -11,7 +11,7 @@ import (
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
 )
 
-func TestMapServiceGlobalLayoutBridgeAndUnconnected(t *testing.T) {
+func TestMapServiceUniverseBridgeAndLocalPage(t *testing.T) {
 	ctx := context.Background()
 	tmpDir := t.TempDir()
 	db, err := storage.Open(filepath.Join(tmpDir, "library.db"))
@@ -23,36 +23,30 @@ func TestMapServiceGlobalLayoutBridgeAndUnconnected(t *testing.T) {
 	lib := core.NewLibrary(db, nil)
 	mapSvc := service.NewMapService(lib)
 
-	// 1. 空库：返回非 nil 空切片。
-	emptyGlobal, err := mapSvc.GetGlobalMap(ctx)
+	// 1. 空库：返回非 nil 空切片与 0 总数。
+	emptyUni, err := mapSvc.GetUniverse(ctx)
 	if err != nil {
-		t.Fatalf("GetGlobalMap empty: %v", err)
+		t.Fatalf("GetUniverse empty: %v", err)
 	}
-	if emptyGlobal.TagNodes == nil || emptyGlobal.TagEdges == nil {
-		t.Fatalf("expected non-nil slices in empty GlobalMapDTO")
+	if emptyUni.Systems == nil || emptyUni.Stars == nil || emptyUni.Planets == nil || emptyUni.Comets == nil || emptyUni.GravityLinks == nil {
+		t.Fatalf("expected non-nil slices in empty UniverseDTO: %+v", emptyUni)
 	}
-	emptyUnconnected, err := mapSvc.ListUnconnectedResources(ctx, 20, 0)
-	if err != nil {
-		t.Fatalf("ListUnconnectedResources empty: %v", err)
-	}
-	if emptyUnconnected.Resources == nil || emptyUnconnected.Total != 0 || emptyUnconnected.HasMore {
-		t.Fatalf("unexpected empty unconnected: %+v", emptyUnconnected)
+	if emptyUni.TotalResourceCount != 0 {
+		t.Fatalf("expected 0 total resources, got %d", emptyUni.TotalResourceCount)
 	}
 
-	// 2. 创建 3 个本地文件资源：r1(design, ui), r2(design, ui), r3(untagged)。
-	f1 := filepath.Join(tmpDir, "a.txt")
+	// 2. 创建 4 个本地文件资源：r1(design, ui), r2(design, ui), r3(design), r4(untagged)。
+	f1 := filepath.Join(tmpDir, "a.png")
 	f2 := filepath.Join(tmpDir, "b.txt")
 	f3 := filepath.Join(tmpDir, "c.txt")
-	for _, f := range []string{f1, f2, f3} {
+	f4 := filepath.Join(tmpDir, "d.txt")
+	for _, f := range []string{f1, f2, f3, f4} {
 		if err := os.WriteFile(f, []byte("hello"), 0o600); err != nil {
 			t.Fatalf("write temp file: %v", err)
 		}
 	}
 
-	r1, err := lib.CreateResource(ctx, core.CreateResourceInput{
-		Kind:     storage.SourceTypeFile,
-		Location: f1,
-	})
+	r1, err := lib.CreateResource(ctx, core.CreateResourceInput{Kind: storage.SourceTypeFile, Location: f1})
 	if err != nil {
 		t.Fatalf("create r1: %v", err)
 	}
@@ -61,10 +55,7 @@ func TestMapServiceGlobalLayoutBridgeAndUnconnected(t *testing.T) {
 		t.Fatalf("tag r1: %v", err)
 	}
 
-	r2, err := lib.CreateResource(ctx, core.CreateResourceInput{
-		Kind:     storage.SourceTypeFile,
-		Location: f2,
-	})
+	r2, err := lib.CreateResource(ctx, core.CreateResourceInput{Kind: storage.SourceTypeFile, Location: f2})
 	if err != nil {
 		t.Fatalf("create r2: %v", err)
 	}
@@ -73,32 +64,72 @@ func TestMapServiceGlobalLayoutBridgeAndUnconnected(t *testing.T) {
 		t.Fatalf("tag r2: %v", err)
 	}
 
-	r3, err := lib.CreateResource(ctx, core.CreateResourceInput{
-		Kind:     storage.SourceTypeFile,
-		Location: f3,
-	})
+	r3, err := lib.CreateResource(ctx, core.CreateResourceInput{Kind: storage.SourceTypeFile, Location: f3})
 	if err != nil {
 		t.Fatalf("create r3: %v", err)
 	}
+	tags3 := []string{"design"}
+	if _, err := lib.UpdateResource(ctx, r3.Resource.ID, core.UpdateResourceInput{Tags: &tags3}); err != nil {
+		t.Fatalf("tag r3: %v", err)
+	}
 
-	gm, err := mapSvc.GetGlobalMap(ctx)
+	r4, err := lib.CreateResource(ctx, core.CreateResourceInput{Kind: storage.SourceTypeFile, Location: f4})
 	if err != nil {
-		t.Fatalf("GetGlobalMap: %v", err)
+		t.Fatalf("create r4: %v", err)
 	}
-	if len(gm.TagNodes) != 2 || len(gm.TagEdges) != 1 {
-		t.Fatalf("unexpected graph counts: nodes=%d edges=%d", len(gm.TagNodes), len(gm.TagEdges))
+
+	uni, err := mapSvc.GetUniverse(ctx)
+	if err != nil {
+		t.Fatalf("GetUniverse: %v", err)
 	}
-	if gm.UnconnectedCount != 1 || gm.TotalResourceCount != 3 || gm.TopologyHash == "" {
-		t.Fatalf("unexpected graph metadata: %+v", gm)
+	if len(uni.Systems) != 1 || !uni.Systems[0].MultiStar {
+		t.Fatalf("expected 1 multi-star system, got %+v", uni.Systems)
 	}
-	for _, n := range gm.TagNodes {
-		if n.Color == "" || n.Isolated || n.Degree != 1 || n.ComponentHash == "" {
-			t.Fatalf("unexpected node layout/color: %+v", n)
+	if len(uni.Stars) != 2 || len(uni.GravityLinks) != 1 {
+		t.Fatalf("unexpected stars/links: stars=%d links=%d", len(uni.Stars), len(uni.GravityLinks))
+	}
+	if len(uni.Planets) != 3 || len(uni.Comets) != 1 {
+		t.Fatalf("unexpected planets/comets: planets=%d comets=%d", len(uni.Planets), len(uni.Comets))
+	}
+	if uni.TotalResourceCount != 4 || uni.TopologyHash == "" {
+		t.Fatalf("unexpected universe metadata: total=%d hash=%q", uni.TotalResourceCount, uni.TopologyHash)
+	}
+	for _, st := range uni.Stars {
+		if st.Color == "" || st.Name == "" || st.Radius <= 0 || st.Degree != 1 {
+			t.Fatalf("unexpected star dto: %+v", st)
 		}
 	}
+	if uni.Comets[0].ResourceID != r4.Resource.ID || uni.Comets[0].Title == "" || uni.Comets[0].ThumbnailURL == "" {
+		t.Fatalf("unexpected comet dto: %+v", uni.Comets[0])
+	}
 
-	// 3. 验证 GetBridgeResources 分页。
-	tagA, tagB := gm.TagEdges[0].SourceTagID, gm.TagEdges[0].TargetTagID
+	// 3. 元数据变更 100% 命中布局缓存且覆写最新标题。
+	newTitle := "Poster v2"
+	if _, err := lib.UpdateResource(ctx, r1.Resource.ID, core.UpdateResourceInput{Title: &newTitle}); err != nil {
+		t.Fatalf("rename r1: %v", err)
+	}
+	uniAfterRename, err := mapSvc.GetUniverse(ctx)
+	if err != nil {
+		t.Fatalf("GetUniverse after rename: %v", err)
+	}
+	if uniAfterRename.TopologyHash != uni.TopologyHash {
+		t.Fatalf("expected metadata-only rename to preserve topology hash: %q vs %q", uniAfterRename.TopologyHash, uni.TopologyHash)
+	}
+	foundUpdated := false
+	for _, pl := range uniAfterRename.Planets {
+		if pl.ResourceID == r1.Resource.ID {
+			if pl.Title != newTitle || !pl.Shared || pl.Orbit.Kind != "shared" {
+				t.Fatalf("expected updated shared planet dto, got %+v", pl)
+			}
+			foundUpdated = true
+		}
+	}
+	if !foundUpdated {
+		t.Fatalf("planet %s not found after rename", r1.Resource.ID)
+	}
+
+	// 4. 验证 GetBridgeResources 分页。
+	tagA, tagB := uni.GravityLinks[0].SourceTagID, uni.GravityLinks[0].TargetTagID
 	bridgePage1, err := mapSvc.GetBridgeResources(ctx, tagA, tagB, 1, 0)
 	if err != nil {
 		t.Fatalf("GetBridgeResources page 1: %v", err)
@@ -117,21 +148,12 @@ func TestMapServiceGlobalLayoutBridgeAndUnconnected(t *testing.T) {
 		t.Fatalf("bridge pagination returned duplicate resource")
 	}
 
-	// 4. 验证 ListUnconnectedResources。
-	unconnected, err := mapSvc.ListUnconnectedResources(ctx, 10, 0)
-	if err != nil {
-		t.Fatalf("ListUnconnectedResources: %v", err)
-	}
-	if unconnected.Total != 1 || len(unconnected.Resources) != 1 || unconnected.Resources[0].ID != r3.Resource.ID {
-		t.Fatalf("unexpected unconnected result: %+v", unconnected)
-	}
-
 	// 5. 验证 GetLocalMapPage。
 	localPage, err := mapSvc.GetLocalMapPage(ctx, tagA, 1, 0)
 	if err != nil {
 		t.Fatalf("GetLocalMapPage: %v", err)
 	}
-	if localPage.Total != 2 || len(localPage.Resources) != 1 || !localPage.HasMore {
+	if localPage.Total < 2 || len(localPage.Resources) != 1 || !localPage.HasMore {
 		t.Fatalf("unexpected local page: %+v", localPage)
 	}
 	if len(localPage.CooccurringTags) != 1 || localPage.CooccurringTags[0].Color == "" {

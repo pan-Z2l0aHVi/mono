@@ -11,18 +11,32 @@ export interface NodeColorSpec {
   labelText: string
 }
 
+export interface KindColorSpec {
+  fill: string
+  fg: string
+}
+
 export interface CanvasThemePalette {
   background: string
   dotColor: string
-  edgeIdle: string
-  edgeDim: string
-  edgeBadgeBg: string
-  edgeBadgeBorder: string
-  edgeBadgeText: string
-  untaggedFill: string
-  untaggedLabelText: string
+  orbitLine: string
+  pOrbitLine: string
+  orbitHighlight: string
+  swirlBand: string
+  swirlLine: string
+  gravityMacro: string
+  gravityMeso: string
+  gravityDim: string
+  cometTail: string
+  cometTailSub: string
+  cometRim: string
+  rimCutout: string
+  labelBg: string
+  planetLabel: string
+  cometLabel: string
   searchRing: string
   nodes: Record<TagColor, NodeColorSpec>
+  kinds: Record<string, KindColorSpec>
 }
 
 const LIGHT_NODES: Record<TagColor, NodeColorSpec> = {
@@ -271,32 +285,73 @@ const DARK_NODES: Record<TagColor, NodeColorSpec> = {
   }
 }
 
+// 与 components/library/presentation.ts 的 ResourceKind 语义色逐一对齐
+const LIGHT_KINDS: Record<string, KindColorSpec> = {
+  image: { fill: '#60a5fa', fg: '#ffffff' },
+  video: { fill: '#a855f7', fg: '#ffffff' },
+  audio: { fill: '#f87171', fg: '#ffffff' },
+  document: { fill: '#f59e0b', fg: '#ffffff' },
+  archive: { fill: '#6366f1', fg: '#ffffff' },
+  web: { fill: '#06b6d4', fg: '#ffffff' },
+  json: { fill: '#22c55e', fg: '#ffffff' },
+  file: { fill: '#fb923c', fg: '#ffffff' }
+}
+
+const DARK_KINDS: Record<string, KindColorSpec> = {
+  image: { fill: '#60a5fa', fg: '#0f172a' },
+  video: { fill: '#c084fc', fg: '#0f172a' },
+  audio: { fill: '#f87171', fg: '#0f172a' },
+  document: { fill: '#fbbf24', fg: '#0f172a' },
+  archive: { fill: '#818cf8', fg: '#0f172a' },
+  web: { fill: '#22d3ee', fg: '#0f172a' },
+  json: { fill: '#4ade80', fg: '#0f172a' },
+  file: { fill: '#fb923c', fg: '#0f172a' }
+}
+
 export const MAP_PALETTES: Record<MapTheme, CanvasThemePalette> = {
   light: {
     background: '#f7f7fa',
-    dotColor: 'rgba(30, 32, 48, 0.085)',
-    edgeIdle: 'rgba(130, 138, 162, 0.28)',
-    edgeDim: 'rgba(120, 126, 148, 0.1)',
-    edgeBadgeBg: 'rgba(255, 255, 255, 0.94)',
-    edgeBadgeBorder: 'rgba(27, 27, 32, 0.12)',
-    edgeBadgeText: '#22212a',
-    untaggedFill: '#c4c8d4',
-    untaggedLabelText: '#7a7f91',
+    dotColor: 'rgba(30, 32, 48, 0.055)',
+    orbitLine: 'rgba(104, 114, 142, 0.14)',
+    pOrbitLine: 'rgba(92, 108, 152, 0.2)',
+    orbitHighlight: 'rgba(59, 113, 232, 0.56)',
+    swirlBand: 'rgba(112, 126, 168, 0.042)',
+    swirlLine: 'rgba(102, 116, 158, 0.16)',
+    gravityMacro: 'rgba(98, 108, 140, 0.42)',
+    gravityMeso: 'rgba(116, 126, 156, 0.24)',
+    gravityDim: 'rgba(120, 126, 148, 0.09)',
+    cometTail: 'rgba(110, 134, 178, 0.5)',
+    cometTailSub: 'rgba(110, 134, 178, 0.3)',
+    cometRim: '#7689ad',
+    rimCutout: '#ffffff',
+    labelBg: 'rgba(255, 255, 255, 0.88)',
+    planetLabel: '#45495c',
+    cometLabel: '#676e85',
     searchRing: '#2c5fd4',
-    nodes: LIGHT_NODES
+    nodes: LIGHT_NODES,
+    kinds: LIGHT_KINDS
   },
   dark: {
     background: '#13141a',
-    dotColor: 'rgba(255, 255, 255, 0.085)',
-    edgeIdle: 'rgba(176, 184, 212, 0.26)',
-    edgeDim: 'rgba(176, 184, 212, 0.1)',
-    edgeBadgeBg: 'rgba(28, 30, 40, 0.94)',
-    edgeBadgeBorder: 'rgba(255, 255, 255, 0.14)',
-    edgeBadgeText: '#eef0f6',
-    untaggedFill: '#505568',
-    untaggedLabelText: '#9197ad',
+    dotColor: 'rgba(255, 255, 255, 0.05)',
+    orbitLine: 'rgba(182, 194, 226, 0.115)',
+    pOrbitLine: 'rgba(176, 196, 244, 0.17)',
+    orbitHighlight: 'rgba(130, 177, 255, 0.62)',
+    swirlBand: 'rgba(148, 168, 232, 0.045)',
+    swirlLine: 'rgba(164, 182, 238, 0.17)',
+    gravityMacro: 'rgba(176, 188, 226, 0.4)',
+    gravityMeso: 'rgba(176, 188, 226, 0.22)',
+    gravityDim: 'rgba(176, 184, 212, 0.08)',
+    cometTail: 'rgba(156, 186, 238, 0.54)',
+    cometTailSub: 'rgba(156, 186, 238, 0.3)',
+    cometRim: '#9fb4dc',
+    rimCutout: '#1c1e29',
+    labelBg: 'rgba(24, 26, 36, 0.88)',
+    planetLabel: '#ccd1e4',
+    cometLabel: '#969db5',
     searchRing: '#82b1ff',
-    nodes: DARK_NODES
+    nodes: DARK_NODES,
+    kinds: DARK_KINDS
   }
 }
 
@@ -306,4 +361,12 @@ export function getNodeColorSpec(theme: MapTheme, color: TagColor | string | nul
     return palette[color as TagColor]
   }
   return palette['']
+}
+
+export function getKindColorSpec(theme: MapTheme, kind: string | null | undefined): KindColorSpec {
+  const kinds = MAP_PALETTES[theme].kinds
+  if (kind && Object.hasOwn(kinds, kind)) {
+    return kinds[kind]
+  }
+  return kinds.file
 }

@@ -4,19 +4,24 @@ import type {
   AddSyncExclusionPathsResultDTO,
   AddSyncFolderInputDTO,
   BridgeResourcesDTO,
+  CometDTO,
+  CooccurringTagDTO,
   CreateResourceBatchResultDTO,
   CreateResourceInputDTO,
+  FileMovedEventDTO,
   FilePreviewDTO,
-  GlobalMapDTO,
+  GravityLinkDTO,
+  LibraryChangedEventDTO,
   LocalMapDTO,
-  MapBoundsDTO,
+  OrbitDTO,
+  PlanetDTO,
   ResourceBatchProgressDTO,
   ResourceDTO,
   ResourceLocationMatchDTO,
-  FileMovedEventDTO,
   SourceAvailabilityEventDTO,
   SourceProbeResultDTO,
-  LibraryChangedEventDTO,
+  StarDTO,
+  StarSystemDTO,
   SyncBatchEventDTO,
   SyncExclusionDTO,
   SyncExclusionInputDTO,
@@ -25,9 +30,8 @@ import type {
   SyncPrescanResultDTO,
   SyncReconcileResultDTO,
   SyncSubdirCountDTO,
-  TagEdgeDTO,
-  TagNodeDTO,
-  UnconnectedResourcesDTO
+  UniverseBoundsDTO,
+  UniverseDTO
 } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
 import {
   SyncExclusionKind,
@@ -69,23 +73,26 @@ export type {
 /** 剪贴板一次读取的完整内容（纯文本 + 可选 HTML 与来源地址）。 */
 export type { ClipboardContentDTO }
 
-/** 关系图谱 DTO；类型直接取生成绑定，前后端契约只有 Go 一份源。 */
+/** 星系图谱 DTO；类型直接取生成绑定，前后端契约只有 Go 一份源。 */
 export type {
   BridgeResourcesDTO,
-  GlobalMapDTO,
+  CometDTO,
+  CooccurringTagDTO,
+  GravityLinkDTO,
   LocalMapDTO,
-  MapBoundsDTO,
-  TagEdgeDTO,
-  TagNodeDTO,
-  UnconnectedResourcesDTO
+  OrbitDTO,
+  PlanetDTO,
+  StarDTO,
+  StarSystemDTO,
+  UniverseBoundsDTO,
+  UniverseDTO
 }
 
-/** 关系图谱只读查询能力（原子接口，与后端 MapService 一一对应）。 */
+/** 星系图谱只读查询能力（原子接口，与后端 MapService 一一对应）。 */
 export interface LibraryMapCapabilities {
-  getGlobalMap(): Promise<GlobalMapDTO>
+  getUniverse(): Promise<UniverseDTO>
   getLocalMapPage(tagId: string, limit: number, offset: number): Promise<LocalMapDTO>
   getBridgeResources(tagAId: string, tagBId: string, limit: number, offset: number): Promise<BridgeResourcesDTO>
-  listUnconnectedResources(limit: number, offset: number): Promise<UnconnectedResourcesDTO>
 }
 
 /** 一次批量导入展开的结果：文件清单 + 实际递归展开的顶层文件夹数。 */

@@ -18,15 +18,18 @@ export {
     AddSyncExclusionPathsResultDTO,
     AddSyncFolderInputDTO,
     BridgeResourcesDTO,
+    CometDTO,
+    CooccurringTagDTO,
     CreateResourceBatchResultDTO,
     CreateResourceInputDTO,
     FileMovedEventDTO,
     FilePreviewDTO,
-    GlobalMapDTO,
+    GravityLinkDTO,
     ImportExpansionDTO,
     LibraryChangedEventDTO,
     LocalMapDTO,
-    MapBoundsDTO,
+    OrbitDTO,
+    PlanetDTO,
     RecoveryCandidateDTO,
     RecoveryScanUpdateDTO,
     ResourceBatchProgressDTO,
@@ -38,6 +41,8 @@ export {
     SourceMetadataDTO,
     SourceProbeOutcome,
     SourceProbeResultDTO,
+    StarDTO,
+    StarSystemDTO,
     SyncBatchEventDTO,
     SyncExclusionDTO,
     SyncExclusionInputDTO,
@@ -47,9 +52,8 @@ export {
     SyncReconcileResultDTO,
     SyncSubdirCountDTO,
     TagDTO,
-    TagEdgeDTO,
-    TagNodeDTO,
-    UnconnectedResourcesDTO
+    UniverseBoundsDTO,
+    UniverseDTO
 } from "./models.js";
 
 export type {

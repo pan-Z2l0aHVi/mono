@@ -123,9 +123,9 @@ func TestCoreErrorIdentityAndEmptySlices(t *testing.T) {
 	if list == nil {
 		t.Errorf("expected non-nil empty resource list, got nil")
 	}
-	global, err := mapService.GetGlobalMap(ctx)
+	global, err := mapService.GetTagGraph(ctx)
 	if err != nil {
-		t.Fatalf("GetGlobalMap error: %v", err)
+		t.Fatalf("GetTagGraph error: %v", err)
 	}
 	if global.TagNodes == nil || global.TagEdges == nil {
 		t.Errorf("expected non-nil empty map slices, got nodes=%v edges=%v", global.TagNodes == nil, global.TagEdges == nil)

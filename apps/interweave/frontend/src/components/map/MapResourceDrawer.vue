@@ -12,7 +12,7 @@ import ResourceRow from '@/components/library/ResourceRow.vue'
 import type { MapDrawerMode } from '@/components/map/mapSession'
 import { MonoDigits } from '@/components/mono-digits'
 import { useOverlayScrollbarsViewport } from '@/composables/useOverlayScrollbarsViewport'
-import type { TagNodeDTO } from '@/services/library'
+import type { CooccurringTagDTO } from '@/services/library'
 import type { ResourceView } from '@/stores/library'
 
 export type { MapDrawerMode }
@@ -24,7 +24,7 @@ const props = defineProps<{
   loading: boolean
   resources: ResourceView[]
   total: number
-  cooccurringTags: readonly TagNodeDTO[]
+  cooccurringTags: readonly CooccurringTagDTO[]
   activeResourceId: string | null
 }>()
 
@@ -43,11 +43,7 @@ const {
   onInitialized: handleListScrollbarsInitialized,
   onDestroyed: handleListScrollbarsDestroyed
 } = useOverlayScrollbarsViewport()
-const resourceSectionTitle = computed(() => {
-  if (props.mode?.kind === 'bridge') return '共同资源'
-  if (props.mode?.kind === 'unconnected') return '未标记资源'
-  return '关联资源'
-})
+const resourceSectionTitle = computed(() => (props.mode?.kind === 'bridge' ? '共同资源' : '关联资源'))
 const noopEditorRef = () => {}
 
 function handleRowSelect(resource: ResourceView) {
@@ -96,10 +92,6 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
           {{ mode.tagAName }} × {{ mode.tagBName }}
         </span>
       </template>
-
-      <template v-else-if="mode?.kind === 'unconnected'">
-        <span class="min-w-0 truncate text-base font-semibold text-(--wui-color-text)">未标记资源</span>
-      </template>
     </div>
 
     <div
@@ -127,7 +119,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
         </div>
       </template>
 
-      <!-- 资源列表 iOS 卡片（固定头部与底部，卡片内部滚动铺满 drawer） -->
+      <!-- 资源列表 iOS 卡片 -->
       <p
         class="mx-3.5 mb-1.5 flex shrink-0 items-center justify-between text-xs text-[#777780] dark:text-(--wui-color-text-secondary)"
         :class="mode?.kind === 'tag' && cooccurringTags.length > 0 ? 'mt-4' : 'mt-0'"

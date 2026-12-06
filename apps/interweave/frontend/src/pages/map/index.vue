@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { WebUiContextMenu, WebUiDialog, WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
-import { shake, toast } from '@greypan/web-ui'
+import type { WebUiContextMenu, WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
+import { toast } from '@greypan/web-ui'
 import { lucideArrowRight } from '@greypan/web-ui/icons'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { onBeforeRouteLeave, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 
 import ConvergeButton from '@/components/ConvergeButton.vue'
 import ConfirmDialog from '@/components/library/ConfirmDialog.vue'
@@ -13,14 +13,16 @@ import { wallpaperCapableResource } from '@/components/library/presentation'
 import PreviewDrawer from '@/components/library/PreviewDrawer.vue'
 import { DRAWER_TITLE_EDITOR_KEY } from '@/components/library/rename'
 import ResourceContextMenuItems from '@/components/library/ResourceContextMenuItems.vue'
+import type { UniverseFocusTarget } from '@/components/map/engine'
 import MapCanvas from '@/components/map/MapCanvas.vue'
 import MapHeader from '@/components/map/MapHeader.vue'
 import MapResourceDrawer from '@/components/map/MapResourceDrawer.vue'
-import { useMapSession } from '@/components/map/mapSession'
+import { useMapSession, type MapSearchCandidate } from '@/components/map/mapSession'
 import { hasEditableFocus } from '@/composables/plainTextClipboard'
+import { canGoBack, canGoForward } from '@/composables/useHistoryNav'
 import { useLayoutMobile } from '@/composables/useLayoutMobile'
 import { useResourceActions } from '@/composables/useResourceActions'
-import { createLibraryRuntime, type LibraryRuntime } from '@/services/library'
+import { createLibraryRuntime, type LibraryRuntime, type UniverseDTO } from '@/services/library'
 import { userMessage as userErrorMessage } from '@/services/library/userMessage'
 import { copyShortcutHint as getCopyShortcutHint, isPrimaryModifier } from '@/services/runtime'
 import { toResourceView, useLibraryStore, type ResourceView, type TagColor } from '@/stores/library'
@@ -55,6 +57,10 @@ const headerCompRef = ref<InstanceType<typeof MapHeader> | null>(null)
 const canvasCompRef = ref<InstanceType<typeof MapCanvas> | null>(null)
 
 const searchPreviewIds = ref<ReadonlySet<string>>(new Set())
+const prefersReducedMotion =
+  typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+const motionEnabled = ref(!prefersReducedMotion)
+const thumbVersion = ref(0)
 
 // ==================== 资源叠层与交互状态 ====================
 const previewResource = ref<ResourceView | null>(null)
@@ -79,33 +85,43 @@ let contextMenuOpenVersion = 0
 
 const copyShortcutHint = computed(() => getCopyShortcutHint())
 
-// 离开守卫弹窗 + 可重入锁 + 先整页 shake 再弹出
-const leaveDialogOpen = ref(false)
-const leaveDialogShaking = ref(false)
-let isShakingBeforeLeave = false
-let leaveGuardPromise: Promise<boolean> | null = null
-let resolveLeaveGuard: ((allow: boolean) => void) | null = null
-let shakeTimer: ReturnType<typeof setTimeout> | null = null
-
 const hasExternalModalOpen = computed(
-  () => leaveDialogOpen.value || deleteDialogOpen.value || editTagsOpen.value || detailOpen.value || previewOpen.value
+  () => deleteDialogOpen.value || editTagsOpen.value || detailOpen.value || previewOpen.value
 )
+
+function snapshotContainsResource(snapshot: UniverseDTO, resourceId: string): boolean {
+  return (
+    snapshot.planets.some(p => p.resource_id === resourceId) || snapshot.comets.some(c => c.resource_id === resourceId)
+  )
+}
 
 const session = useMapSession(rt, {
   hasOpenOverlays: () => hasExternalModalOpen.value,
   reportError: (cause, fallback) => {
     toast.error(userErrorMessage(cause, fallback))
+  },
+  onSnapshotFetched: snapshot => {
+    // 正在预览或查看详情的资源被外部删除时自动关闭对应抽屉并轻提示
+    if (previewOpen.value && previewResource.value && !snapshotContainsResource(snapshot, previewResource.value.id)) {
+      previewOpen.value = false
+      previewResource.value = null
+      toast.info('当前预览的资源已被移除')
+    }
+    if (detailOpen.value && detailResource.value && !snapshotContainsResource(snapshot, detailResource.value.id)) {
+      detailOpen.value = false
+      detailResource.value = null
+      toast.info('当前查看的资源已被移除')
+    }
   }
 })
+
 const {
-  actionStack,
   loading,
   hasLoadedOnce,
-  rawNodes,
-  unconnectedCount,
+  focusedTarget,
+  stars,
   totalResourceCount,
-  renderEdges,
-  renderNodes,
+  renderUniverse,
   searchCandidates,
   drawerOpen,
   drawerMode,
@@ -113,22 +129,23 @@ const {
   drawerResources,
   drawerTotal,
   drawerCooccurring,
-  openNodeDrawer,
-  openEdgeDrawer,
-  openUnconnectedDrawer
+  focusTarget,
+  clearFocus,
+  openStarDrawer,
+  openGravityLinkDrawer
 } = session
 
 const hasAnyModalOpen = computed(() => hasExternalModalOpen.value || drawerOpen.value)
 
 const allTagNames = computed(() => {
   const names = new Set<string>(store.allTagNames)
-  for (const n of rawNodes.value) names.add(n.name)
+  for (const s of stars.value) names.add(s.name)
   return [...names].sort()
 })
 
 const tagColorsMap = computed<Record<string, TagColor>>(() => {
   const map: Record<string, TagColor> = { ...store.tagColors }
-  for (const n of rawNodes.value) map[n.name] = n.color
+  for (const s of stars.value) map[s.name] = s.color
   return map
 })
 
@@ -140,15 +157,41 @@ watch(drawerOpen, open => {
   }
 })
 
-function handleSwitchTag(tagId: string) {
-  actionStack.focusNode(tagId)
-  canvasCompRef.value?.flyToNode(tagId)
-  openNodeDrawer(tagId)
+/**
+ * 解析完整 ResourceView：优先命中前端 libraryStore，未命中再调用 ResourceService.GetResource 懒加载。
+ */
+async function resolveResourceView(resourceId: string): Promise<ResourceView | null> {
+  const fromStore = store.resources.find(r => r.id === resourceId)
+  if (fromStore) return fromStore
+  const fromDrawer = drawerResources.value.find(r => r.id === resourceId)
+  if (fromDrawer) return fromDrawer
+  if (!rt.isAvailable) return null
+  try {
+    const dto = await rt.resources.get(resourceId)
+    if (store.hasLoaded) store.upsertResource(dto)
+    return toResourceView(dto)
+  } catch (cause) {
+    toast.error(userErrorMessage(cause, '加载资源详情失败'))
+    return null
+  }
 }
 
-function handleCommitSearchTag(tagId: string) {
-  actionStack.focusNode(tagId)
-  canvasCompRef.value?.flyToNode(tagId)
+function handleSwitchTag(tagId: string) {
+  const target: UniverseFocusTarget = { kind: 'star', id: tagId }
+  focusTarget(target)
+  canvasCompRef.value?.flyToTarget(target)
+  openStarDrawer(tagId)
+}
+
+function handleCommitSearchCandidate(candidate: MapSearchCandidate) {
+  const target: UniverseFocusTarget =
+    candidate.kind === 'star'
+      ? { kind: 'star', id: candidate.id }
+      : candidate.kind === 'planet'
+        ? { kind: 'planet', id: candidate.id }
+        : { kind: 'comet', id: candidate.id }
+  focusTarget(target)
+  canvasCompRef.value?.flyToTarget(target)
 }
 
 function handleOpenInLibrary(tagName: string) {
@@ -166,6 +209,18 @@ function openPreview(resource: ResourceView) {
     return
   }
   previewOpen.value = true
+}
+
+async function handlePreviewResourceById(resourceId: string) {
+  const resource = await resolveResourceView(resourceId)
+  if (resource) openPreview(resource)
+}
+
+async function handleCanvasContextMenuResource(resourceId: string, event: MouseEvent) {
+  const resource = await resolveResourceView(resourceId)
+  if (resource) {
+    await handleRowContextMenu(resource, event)
+  }
 }
 
 function syncUpdatedResourceToStore(saved: Parameters<typeof toResourceView>[0]) {
@@ -275,6 +330,7 @@ async function handleRenameChange(resource: ResourceView, event: WebUiEvent<WebU
   try {
     const saved = await actions.renameResource(resource.id, nextTitle)
     syncUpdatedResourceToStore(saved)
+    await session.refreshAllSilent()
   } catch {
     // 错误已由 actions.reportError 统一呈现。
   }
@@ -313,82 +369,10 @@ async function handleConfirmDelete() {
   }
 }
 
-// ==================== 路由离开守卫（先 web-ui shake() 震完再弹确认弹窗） ====================
-async function waitForPageShake(): Promise<void> {
-  shake()
-  const anim = document.documentElement.getAnimations?.().find(a => a.id === 'wui-shake')
-  if (!anim) return
-  try {
-    await anim.finished
-  } catch {
-    // 动画被中断时直接继续弹出确认框
-  }
+async function handleSaveThumbnail(thumbnailUrl: string, jpeg: Blob) {
+  await saveSourceThumbnail(thumbnailUrl, jpeg)
+  thumbVersion.value += 1
 }
-
-function triggerLeaveDialogShake() {
-  leaveDialogShaking.value = false
-  if (shakeTimer) clearTimeout(shakeTimer)
-  requestAnimationFrame(() => {
-    leaveDialogShaking.value = true
-    shakeTimer = setTimeout(() => {
-      leaveDialogShaking.value = false
-      shakeTimer = null
-    }, 360)
-  })
-}
-
-function handleSaveAndLeave() {
-  actionStack.saveLayoutChanges()
-  settleLeaveGuard(true)
-}
-
-function handleDiscardAndLeave() {
-  actionStack.discardLayoutChanges()
-  settleLeaveGuard(true)
-}
-
-function settleLeaveGuard(allow: boolean) {
-  leaveDialogOpen.value = false
-  const resolve = resolveLeaveGuard
-  resolveLeaveGuard = null
-  resolve?.(allow)
-}
-
-function handleLeaveDialogOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
-  if (event.target !== event.currentTarget) return
-  if (!event.detail.open) {
-    settleLeaveGuard(false)
-  }
-}
-
-onBeforeRouteLeave(async () => {
-  if (!actionStack.hasLayoutChanges.value) return true
-  if (leaveGuardPromise) {
-    triggerLeaveDialogShake()
-    return false
-  }
-  if (isShakingBeforeLeave) return false
-
-  isShakingBeforeLeave = true
-  try {
-    await waitForPageShake()
-  } finally {
-    isShakingBeforeLeave = false
-  }
-
-  if (!actionStack.hasLayoutChanges.value) return true
-
-  leaveDialogOpen.value = true
-  leaveGuardPromise = new Promise<boolean>(resolve => {
-    resolveLeaveGuard = resolve
-  })
-  try {
-    return await leaveGuardPromise
-  } finally {
-    leaveGuardPromise = null
-    resolveLeaveGuard = null
-  }
-})
 
 // ==================== 键盘快捷键与 Esc 守卫 ====================
 function isPrimaryMod(event: KeyboardEvent): boolean {
@@ -404,9 +388,9 @@ function handleWindowKeydown(event: KeyboardEvent) {
       event.preventDefault()
       return
     }
-    if (actionStack.focusedNodeId.value || actionStack.focusedEdgeId.value) {
+    if (focusedTarget.value) {
       event.preventDefault()
-      actionStack.clearFocus()
+      clearFocus()
     }
     return
   }
@@ -422,17 +406,6 @@ function handleWindowKeydown(event: KeyboardEvent) {
 
   if (hasEditableFocus()) return
 
-  if (isPrimaryMod(event) && key === 'z') {
-    event.preventDefault()
-    if (event.shiftKey) actionStack.redo()
-    else actionStack.undo()
-    return
-  }
-  if (isPrimaryMod(event) && key === 'y') {
-    event.preventDefault()
-    actionStack.redo()
-    return
-  }
   if (!event.metaKey && !event.ctrlKey && !event.altKey && event.key === '0') {
     event.preventDefault()
     canvasCompRef.value?.fitView(true)
@@ -460,8 +433,6 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleWindowKeydown)
   headerObserver?.disconnect()
   session.dispose()
-  if (shakeTimer) clearTimeout(shakeTimer)
-  if (resolveLeaveGuard) settleLeaveGuard(false)
 })
 
 const noopEditorRef = () => {}
@@ -471,24 +442,22 @@ const noopEditorRef = () => {}
   <header ref="headerRef" slot="header" class="w-full">
     <MapHeader
       ref="headerCompRef"
-      :nodes="searchCandidates"
-      :can-undo="actionStack.canUndo.value"
-      :can-redo="actionStack.canRedo.value"
+      :candidates="searchCandidates"
+      :can-go-back="canGoBack"
+      :can-go-forward="canGoForward"
+      :motion-enabled="motionEnabled"
       :mobile="mobile"
-      @undo="actionStack.undo()"
-      @redo="actionStack.redo()"
+      @go-back="router.back()"
+      @go-forward="router.forward()"
+      @toggle-motion="motionEnabled = !motionEnabled"
       @zoom-out="canvasCompRef?.zoomBy(0.8)"
       @zoom-in="canvasCompRef?.zoomBy(1.25)"
       @fit-view="canvasCompRef?.fitView(true)"
       @preview-change="searchPreviewIds = $event"
-      @commit-tag="handleCommitSearchTag"
+      @commit-candidate="handleCommitSearchCandidate"
     />
   </header>
 
-  <!--
-    画布向上延伸至 sticky header 下方；图谱页关闭 layout 自带的 header-glow，改由四周统一的
-    半透明 glow 景深边缘包裹整个画布内容区。
-  -->
   <div
     class="relative w-full overflow-hidden"
     :style="{
@@ -502,25 +471,20 @@ const noopEditorRef = () => {}
       class="grid h-full place-items-center"
       :style="{ paddingTop: `${headerHeight}px` }"
     >
-      <span class="text-sm text-[#8a8a94] dark:text-(--wui-color-text-secondary)">正在构建关系图谱…</span>
+      <span class="text-sm text-[#8a8a94] dark:text-(--wui-color-text-secondary)">正在构建星系图谱…</span>
     </div>
 
     <div
-      v-else-if="hasLoadedOnce && renderNodes.length === 0"
+      v-else-if="hasLoadedOnce && totalResourceCount === 0"
       class="grid h-full place-items-center p-8 mobile:p-4"
       :style="{ paddingTop: `${headerHeight}px` }"
     >
       <web-ui-empty
-        title="关系图谱还是空的"
-        description="先在资源库中导入内容并打上标签，主题关联网络会在这里自动生成。"
+        title="星系图谱还是空的"
+        description="先在资源库中导入内容，标签与资源会在这里自动汇成星系。"
         :size="72"
       >
-        <ConvergeButton
-          v-if="totalResourceCount === 0"
-          slot="action"
-          variant="primary"
-          @click="router.push('/library')"
-        >
+        <ConvergeButton slot="action" variant="primary" @click="router.push('/library')">
           <template #suffix>
             <web-ui-icon :icon="lucideArrowRight" :size="16" />
           </template>
@@ -532,23 +496,22 @@ const noopEditorRef = () => {}
     <MapCanvas
       v-else
       ref="canvasCompRef"
-      :nodes="renderNodes"
-      :edges="renderEdges"
-      :focused-node-id="actionStack.focusedNodeId.value"
-      :focused-edge-id="actionStack.focusedEdgeId.value"
+      :universe="renderUniverse"
+      :focused-target="focusedTarget"
       :search-preview-ids="searchPreviewIds"
-      :unconnected-count="unconnectedCount"
+      :motion-enabled="motionEnabled"
+      :paused-by-overlay="hasAnyModalOpen"
+      :thumb-version="thumbVersion"
       :top-inset="headerHeight"
-      @focus-node="actionStack.focusNode($event)"
-      @focus-edge="actionStack.focusEdge($event)"
-      @clear-focus="actionStack.clearFocus()"
-      @open-node-drawer="openNodeDrawer"
-      @open-edge-drawer="openEdgeDrawer"
-      @open-unconnected-drawer="openUnconnectedDrawer"
-      @move-node="(id, dx, dy) => actionStack.recordNodeMove(id, dx, dy)"
+      @focus-target="focusTarget($event)"
+      @clear-focus="clearFocus()"
+      @open-star-drawer="openStarDrawer"
+      @open-gravity-link-drawer="openGravityLinkDrawer"
+      @preview-resource="handlePreviewResourceById"
+      @contextmenu-resource="handleCanvasContextMenuResource"
     />
 
-    <!-- 四周半透明 glow 景深边框（仅视觉景深，不拦截画布与浮层控件交互） -->
+    <!-- 四周半透明 glow 景深边框 -->
     <div aria-hidden="true" class="map-edge-glow map-edge-glow-top" />
     <div aria-hidden="true" class="map-edge-glow map-edge-glow-bottom" />
     <div aria-hidden="true" class="map-edge-glow map-edge-glow-left" />
@@ -585,7 +548,7 @@ const noopEditorRef = () => {}
       :resource="previewResource"
       :mobile="mobile"
       :open-external="openExternal"
-      :save-thumbnail="saveSourceThumbnail"
+      :save-thumbnail="handleSaveThumbnail"
       :resolve-default-open-with="resolveDefaultOpenWith"
       :resolve-default-open-with-icon="resolveDefaultOpenWithIcon"
       :file-manager-icon-url="fileManagerIconUrl"
@@ -642,7 +605,7 @@ const noopEditorRef = () => {}
       @closed="deleteTarget = null"
     />
 
-    <!-- 资源行右键菜单（复用 ResourceContextMenuItems，与资源库页保持一致） -->
+    <!-- 资源右键菜单（行星/彗星与抽屉列表统一复用 ResourceContextMenuItems） -->
     <web-ui-context-menu ref="contextMenuRef">
       <ResourceContextMenuItems
         :resource="contextResource"
@@ -663,63 +626,10 @@ const noopEditorRef = () => {}
         @delete="res => res && runContextAction(() => openDeleteConfirm(res))"
       />
     </web-ui-context-menu>
-
-    <!-- 离开图谱未保存布局确认弹窗（顶层模态 + 重复触发抖动反馈） -->
-    <web-ui-dialog
-      :open="leaveDialogOpen"
-      controlled
-      no-backdrop-close
-      :class="['[--wui-dialog-width:340px]', { 'map-leave-dialog-shake': leaveDialogShaking }]"
-      data-testid="map-leave-confirm-dialog"
-      @open-change="handleLeaveDialogOpenChange"
-    >
-      <div slot="header">离开关系图谱？</div>
-      <p class="m-0 text-sm leading-6 text-(--wui-color-text-secondary)">
-        您刚手动调整了节点位置，是否在本会话内保留当前排布？（重启应用后将恢复默认布局）
-      </p>
-      <div slot="footer" class="flex w-full flex-col gap-2">
-        <web-ui-button full variant="primary" data-testid="map-leave-save-btn" @click="handleSaveAndLeave">
-          保存并离开
-        </web-ui-button>
-        <web-ui-button full variant="secondary" data-testid="map-leave-confirm-btn" @click="handleDiscardAndLeave">
-          不保存并离开
-        </web-ui-button>
-        <web-ui-button full variant="secondary" data-testid="map-leave-cancel-btn" @click="settleLeaveGuard(false)">
-          留在此页
-        </web-ui-button>
-      </div>
-    </web-ui-dialog>
   </div>
 </template>
 
 <style scoped>
-@keyframes map-dialog-shake {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-
-  20% {
-    transform: translateX(-6px);
-  }
-
-  40% {
-    transform: translateX(6px);
-  }
-
-  60% {
-    transform: translateX(-4px);
-  }
-
-  80% {
-    transform: translateX(4px);
-  }
-}
-
-.map-leave-dialog-shake {
-  animation: map-dialog-shake 0.34s ease-in-out;
-}
-
 /* 图谱内容区四周半透明 glow 景深边缘（模拟镜头景深过渡） */
 .map-edge-glow {
   pointer-events: none;

@@ -266,65 +266,134 @@ type SyncFolderEventDTO struct {
 	ProgressTotal int           `json:"progress_total"`
 }
 
-// 为 Map 提供主题聚合视图与固定物理尺度的世界坐标。
-type TagNodeDTO struct {
+// CooccurringTagDTO 表示局部抽屉视图中的共现标签聚合项（纯语义，无 2D 几何字段）。
+type CooccurringTagDTO struct {
 	TagID         string           `json:"tag_id"`
 	Name          string           `json:"name"`
 	Color         storage.TagColor `json:"color"`
 	ResourceCount int              `json:"resource_count"`
-	X             float64          `json:"x"`
-	Y             float64          `json:"y"`
-	Degree        int              `json:"degree"`
-	ComponentID   int              `json:"component_id"`
-	ComponentHash string           `json:"component_hash"`
-	Isolated      bool             `json:"isolated"`
 }
 
-// MapBoundsDTO 表示全局图谱所有节点的包围盒（世界坐标单位）。
-type MapBoundsDTO struct {
+// OrbitDTO 描述单颗行星的静态开普勒椭圆轨道参数；前端仅按连续公转时钟 t 做三角求值。
+type OrbitDTO struct {
+	Kind         string  `json:"kind"`
+	SemiMajor    float64 `json:"semi_major"`
+	SemiMinor    float64 `json:"semi_minor"`
+	FocusShift   float64 `json:"focus_shift"`
+	Rotation     float64 `json:"rotation"`
+	InitialPhase float64 `json:"initial_phase"`
+	AngularSpeed float64 `json:"angular_speed"`
+}
+
+// StarDTO 表示宇宙中的一颗恒星（拥有至少 1 份资源的标签），合并确定性静态几何与最新标签元数据。
+type StarDTO struct {
+	TagID          string           `json:"tag_id"`
+	Name           string           `json:"name"`
+	Color          storage.TagColor `json:"color"`
+	SystemID       int              `json:"system_id"`
+	X              float64          `json:"x"`
+	Y              float64          `json:"y"`
+	LocalX         float64          `json:"local_x"`
+	LocalY         float64          `json:"local_y"`
+	Radius         float64          `json:"radius"`
+	EnvelopeRadius float64          `json:"envelope_radius"`
+	TiltAngle      float64          `json:"tilt_angle"`
+	Degree         int              `json:"degree"`
+	ResourceCount  int              `json:"resource_count"`
+	TopPriority    bool             `json:"top_priority"`
+}
+
+// PlanetDTO 表示拥有至少 1 个标签的资源在宇宙中的唯一行星；仅携带渲染、悬停与搜索最小字段。
+type PlanetDTO struct {
+	ResourceID   string       `json:"resource_id"`
+	Title        string       `json:"title"`
+	Kind         ResourceKind `json:"kind"`
+	ThumbnailURL string       `json:"thumbnail_url,omitempty"`
+	Available    bool         `json:"available"`
+	SystemID     int          `json:"system_id"`
+	StarIDs      []string     `json:"star_ids"`
+	Shared       bool         `json:"shared"`
+	X            float64      `json:"x"`
+	Y            float64      `json:"y"`
+	Radius       float64      `json:"radius"`
+	Orbit        OrbitDTO     `json:"orbit"`
+}
+
+// CometDTO 表示无标签资源在深空外环中的唯一彗星；仅携带渲染、悬停与搜索最小字段。
+type CometDTO struct {
+	ResourceID   string       `json:"resource_id"`
+	Title        string       `json:"title"`
+	Kind         ResourceKind `json:"kind"`
+	ThumbnailURL string       `json:"thumbnail_url,omitempty"`
+	Available    bool         `json:"available"`
+	X            float64      `json:"x"`
+	Y            float64      `json:"y"`
+	Radius       float64      `json:"radius"`
+	OrbitRadius  float64      `json:"orbit_radius"`
+	InitialAngle float64      `json:"initial_angle"`
+	AngularSpeed float64      `json:"angular_speed"`
+	TailAngle    float64      `json:"tail_angle"`
+}
+
+// GravityLinkDTO 表示恒星间因共享至少 1 颗行星而产生的共现引力线。
+type GravityLinkDTO struct {
+	SourceTagID string `json:"source_tag_id"`
+	TargetTagID string `json:"target_tag_id"`
+	SystemID    int    `json:"system_id"`
+	Weight      int    `json:"weight"`
+}
+
+// StarSystemDTO 表示银河三旋臂上的单个星系（引力连通分量）锚点与包络参数。
+type StarSystemDTO struct {
+	ID             int      `json:"id"`
+	MultiStar      bool     `json:"multi_star"`
+	ArmIndex       int      `json:"arm_index"`
+	SpiralT        float64  `json:"spiral_t"`
+	CenterX        float64  `json:"center_x"`
+	CenterY        float64  `json:"center_y"`
+	OrbitRadius    float64  `json:"orbit_radius"`
+	InitialAngle   float64  `json:"initial_angle"`
+	AngularSpeed   float64  `json:"angular_speed"`
+	BoundingRadius float64  `json:"bounding_radius"`
+	StarIDs        []string `json:"star_ids"`
+}
+
+// UniverseBoundsDTO 表示包含全部星系与 360° 深空外环彗星的全宇宙世界包围盒。
+type UniverseBoundsDTO struct {
 	MinX float64 `json:"min_x"`
 	MaxX float64 `json:"max_x"`
 	MinY float64 `json:"min_y"`
 	MaxY float64 `json:"max_y"`
 }
 
-// 为 Map 保留可解释的标签关联。
-type TagEdgeDTO struct {
-	SourceTagID string `json:"source_tag_id"`
-	TargetTagID string `json:"target_tag_id"`
-	Weight      int    `json:"weight"` // count of shared resources
-}
-
-// 为 Map 的全局概览提供聚合结果与后端预计算布局。
-type GlobalMapDTO struct {
-	TagNodes           []TagNodeDTO `json:"tag_nodes"`
-	TagEdges           []TagEdgeDTO `json:"tag_edges"`
-	UnconnectedCount   int          `json:"unconnected_resource_count"`
-	TotalResourceCount int          `json:"total_resource_count"`
-	Bounds             MapBoundsDTO `json:"bounds"`
-	TopologyHash       string       `json:"topology_hash"`
+// UniverseDTO 聚合 /map 星系图视图所需的全部静态几何、轨道参数与最新轻量元数据。
+type UniverseDTO struct {
+	Systems               []StarSystemDTO   `json:"systems"`
+	Stars                 []StarDTO         `json:"stars"`
+	Planets               []PlanetDTO       `json:"planets"`
+	Comets                []CometDTO        `json:"comets"`
+	GravityLinks          []GravityLinkDTO  `json:"gravity_links"`
+	SystemsEnvelopeRadius float64           `json:"systems_envelope_radius"`
+	MaxSpiralT            float64           `json:"max_spiral_t"`
+	GalacticAngularSpeed  float64           `json:"galactic_angular_speed"`
+	TotalResourceCount    int               `json:"total_resource_count"`
+	Bounds                UniverseBoundsDTO `json:"bounds"`
+	TopologyHash          string            `json:"topology_hash"`
 }
 
 // 为围绕单个主题的探索提供局部上下文。
 type LocalMapDTO struct {
-	FocusedTag      TagDTO        `json:"focused_tag"`
-	Resources       []ResourceDTO `json:"resources"`
-	Total           int           `json:"total"`
-	HasMore         bool          `json:"has_more"`
-	CooccurringTags []TagNodeDTO  `json:"cooccurring_tags"`
+	FocusedTag      TagDTO              `json:"focused_tag"`
+	Resources       []ResourceDTO       `json:"resources"`
+	Total           int                 `json:"total"`
+	HasMore         bool                `json:"has_more"`
+	CooccurringTags []CooccurringTagDTO `json:"cooccurring_tags"`
 }
 
 // BridgeResourcesDTO 表示两个标签交集的桥接资源分页列表。
 type BridgeResourcesDTO struct {
 	TagA      TagDTO        `json:"tag_a"`
 	TagB      TagDTO        `json:"tag_b"`
-	Resources []ResourceDTO `json:"resources"`
-	Total     int           `json:"total"`
-	HasMore   bool          `json:"has_more"`
-}
-
-// UnconnectedResourcesDTO 表示无任何标签归属的未标记资源分页列表。
-type UnconnectedResourcesDTO struct {
 	Resources []ResourceDTO `json:"resources"`
 	Total     int           `json:"total"`
 	HasMore   bool          `json:"has_more"`
