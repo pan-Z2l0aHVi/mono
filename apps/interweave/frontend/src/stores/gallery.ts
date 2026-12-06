@@ -10,9 +10,9 @@ export type GallerySortOption = 'createdAt' | 'updatedAt' | 'name' | 'sizeBytes'
 export type GalleryCardSize = 'small' | 'medium' | 'large'
 
 export const GALLERY_CARD_SIZE_WIDTH: Record<GalleryCardSize, number> = {
-  small: 160,
-  medium: 240,
-  large: 320
+  small: 200,
+  medium: 260,
+  large: 340
 }
 
 const CARD_SIZE_STORAGE_KEY = 'interweave.gallery.cardSize'

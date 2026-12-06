@@ -167,10 +167,10 @@ const scrubTargetTimeText = computed(() => {
   return formatMediaDuration(targetMs) || '00:00'
 })
 
-// 完全按原始宽高比渲染，不设高度或比例上限
+// 图像/视频按原始宽高比渲染；音频卡片固定为 2:1 严格左右 55 分（左侧 1:1 封面 + 右侧 1:1 控制区）
 const mediaAspectStyle = computed(() => {
   if (isAudio.value) {
-    return { aspectRatio: '1 / 1' }
+    return { aspectRatio: '2 / 1' }
   }
   const dims = effectiveDimensions.value
   if (dims) {
@@ -187,9 +187,21 @@ const fallbackIcon = computed(() => {
 
 const fallbackIconSize = computed(() => {
   if (!isAudio.value) return 32
-  if (props.cardSize === 'small') return 40
-  if (props.cardSize === 'large') return 72
-  return 56
+  if (props.cardSize === 'small') return 36
+  if (props.cardSize === 'large') return 58
+  return 46
+})
+
+const audioPlayButtonSize = computed(() => {
+  if (props.cardSize === 'small') return 36
+  if (props.cardSize === 'large') return 54
+  return 44
+})
+
+const audioPlayIconSize = computed(() => {
+  if (props.cardSize === 'small') return 16
+  if (props.cardSize === 'large') return 24
+  return 20
 })
 
 function handleCardClick() {
@@ -364,50 +376,110 @@ onBeforeUnmount(() => {
     <!-- 无边框封面区：保持四角 18px 圆角，内容铺满无黑边/白边，isolate 防止 WebKit scale 时圆角裁切闪烁 -->
     <div
       data-gallery-card-cover
-      class="relative isolate w-full rounded-[18px] overflow-hidden flex items-center justify-center transition-[transform,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none motion-safe:group-focus-visible:scale-[1.02] group-focus-visible:shadow-[0_12px_24px_-8px_rgba(0,0,0,0.22)] dark:group-focus-visible:shadow-[0_12px_24px_-8px_rgba(0,0,0,0.55)]"
+      class="relative isolate w-full rounded-[18px] overflow-hidden flex transition-[transform,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none motion-safe:group-focus-visible:scale-[1.02] group-focus-visible:shadow-[0_12px_24px_-8px_rgba(0,0,0,0.22)] dark:group-focus-visible:shadow-[0_12px_24px_-8px_rgba(0,0,0,0.55)]"
       :class="[
         isAudio
-          ? 'bg-gradient-to-br from-[color-mix(in_srgb,var(--wui-color-accent)_22%,var(--wui-color-surface))] to-[color-mix(in_srgb,var(--wui-color-accent)_6%,var(--wui-color-surface))]'
-          : 'bg-black/5 dark:bg-white/5',
+          ? 'items-stretch bg-gradient-to-br from-[color-mix(in_srgb,var(--wui-color-accent)_12%,var(--wui-color-surface))] to-[color-mix(in_srgb,var(--wui-color-accent)_4%,var(--wui-color-surface))]'
+          : 'items-center justify-center bg-black/5 dark:bg-white/5',
         checked ? 'ring-2 ring-(--wui-color-accent) ring-offset-2 ring-offset-(--wui-color-bg)' : ''
       ]"
       :style="mediaAspectStyle"
     >
-      <!-- 防闪烁灰色骨架屏（250ms 延迟） -->
-      <div
-        v-if="showSkeleton"
-        aria-hidden="true"
-        class="absolute inset-0 bg-black/8 dark:bg-white/10 animate-pulse pointer-events-none"
-      />
+      <!-- 音频卡片：2:1 严格左右 55 分（左侧 1:1 封面/fallback + 右侧 1:1 居中播放控制） -->
+      <template v-if="isAudio">
+        <div
+          class="relative z-[1] w-1/2 h-full shrink-0 overflow-hidden flex items-center justify-center"
+          :class="
+            displayThumbnailSrc && !thumbFailed
+              ? 'bg-black/5 dark:bg-white/5'
+              : 'bg-gradient-to-br from-[color-mix(in_srgb,var(--wui-color-accent)_26%,var(--wui-color-surface))] to-[color-mix(in_srgb,var(--wui-color-accent)_10%,var(--wui-color-surface))] text-(--wui-color-accent)'
+          "
+        >
+          <div
+            v-if="showSkeleton"
+            aria-hidden="true"
+            class="absolute inset-0 bg-black/8 dark:bg-white/10 animate-pulse pointer-events-none"
+          />
+          <img
+            v-if="displayThumbnailSrc && !thumbFailed"
+            ref="imgElRef"
+            :src="displayThumbnailSrc"
+            :alt="resource.title"
+            loading="lazy"
+            decoding="async"
+            draggable="false"
+            class="w-full h-full object-cover transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            :class="thumbLoaded ? 'opacity-100' : 'opacity-0'"
+            @load="handleImageLoad"
+            @error="thumbFailed = true"
+          />
+          <web-ui-icon
+            v-else
+            :icon="fallbackIcon"
+            :size="fallbackIconSize"
+            class="[--wui-icon-color:var(--wui-color-accent)]"
+          />
+        </div>
 
-      <img
-        v-if="displayThumbnailSrc && !thumbFailed"
-        ref="imgElRef"
-        :src="displayThumbnailSrc"
-        :alt="resource.title"
-        loading="lazy"
-        decoding="async"
-        draggable="false"
-        class="w-full h-full object-cover transition-[opacity,scale,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-        :class="[
-          thumbLoaded ? 'opacity-100' : 'opacity-0',
-          isImage ? '[@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.06]' : ''
-        ]"
-        @load="handleImageLoad"
-        @error="thumbFailed = true"
-      />
+        <div class="relative z-[4] w-1/2 h-full shrink-0 flex items-center justify-center">
+          <web-ui-button
+            v-if="resource.available && originalMediaUrl && !selectionMode"
+            icon
+            variant="glass"
+            class="[--wui-button-color:var(--wui-color-accent)] [--wui-icon-color:var(--wui-color-accent)]"
+            :style="{
+              '--wui-control-size': `${audioPlayButtonSize}px`,
+              '--wui-button-width': `${audioPlayButtonSize}px`
+            }"
+            :aria-label="audioPlaying ? `暂停 ${resource.title}` : `播放 ${resource.title}`"
+            @click.stop="emit('toggleAudio', resource)"
+          >
+            <svg
+              v-if="audioPlaying"
+              :width="audioPlayIconSize"
+              :height="audioPlayIconSize"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <rect x="6" y="5" width="4" height="14" rx="1" />
+              <rect x="14" y="5" width="4" height="14" rx="1" />
+            </svg>
+            <web-ui-icon v-else :icon="lucidePlay" :size="audioPlayIconSize" />
+          </web-ui-button>
+        </div>
+      </template>
 
-      <div
-        v-else
-        class="flex flex-col items-center justify-center gap-2 p-4"
-        :class="isAudio ? 'text-(--wui-color-accent)' : 'text-(--wui-color-text-muted)'"
-      >
-        <web-ui-icon
-          :icon="fallbackIcon"
-          :size="fallbackIconSize"
-          :class="isAudio ? '[--wui-icon-color:var(--wui-color-accent)]' : ''"
+      <!-- 图像/视频卡片：全幅封面 -->
+      <template v-else>
+        <!-- 防闪烁灰色骨架屏（250ms 延迟） -->
+        <div
+          v-if="showSkeleton"
+          aria-hidden="true"
+          class="absolute inset-0 bg-black/8 dark:bg-white/10 animate-pulse pointer-events-none"
         />
-      </div>
+
+        <img
+          v-if="displayThumbnailSrc && !thumbFailed"
+          ref="imgElRef"
+          :src="displayThumbnailSrc"
+          :alt="resource.title"
+          loading="lazy"
+          decoding="async"
+          draggable="false"
+          class="w-full h-full object-cover transition-[opacity,scale,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+          :class="[
+            thumbLoaded ? 'opacity-100' : 'opacity-0',
+            isImage ? '[@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.06]' : ''
+          ]"
+          @load="handleImageLoad"
+          @error="thumbFailed = true"
+        />
+
+        <div v-else class="flex flex-col items-center justify-center gap-2 p-4 text-(--wui-color-text-muted)">
+          <web-ui-icon :icon="fallbackIcon" :size="fallbackIconSize" />
+        </div>
+      </template>
 
       <!-- 视频悬停静音循环预览（object-cover 铺满去黑边） -->
       <video
@@ -476,7 +548,7 @@ onBeforeUnmount(() => {
             <div
               data-video-progress-thumb
               aria-hidden="true"
-              class="pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full bg-(--wui-color-accent) ring-2 ring-white shadow-sm transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              class="wui-glass pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full [--wui-glass-corner-radius:8px] shadow-[inset_0_0_0_0.5px_rgba(255,255,255,0.78),inset_0_1px_1px_rgba(255,255,255,0.65),0_2px_8px_rgba(0,0,0,0.34)] transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
               :class="scrubHovering ? 'scale-100' : 'scale-0'"
               :style="{ left: `${displayedVideoProgress * 100}%` }"
             />
@@ -503,7 +575,7 @@ onBeforeUnmount(() => {
       <div
         v-if="isAudio && audioBadgeText"
         data-audio-time-badge
-        class="absolute top-2 right-2 flex pointer-events-none transition-opacity duration-150"
+        class="absolute top-2 right-2 z-[6] flex pointer-events-none transition-opacity duration-150"
         :class="
           audioActive ? 'opacity-100' : 'opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100'
         "
@@ -544,16 +616,16 @@ onBeforeUnmount(() => {
         v-if="isAudio && audioActive"
         data-audio-progress-scrim
         aria-hidden="true"
-        class="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/55 via-black/22 to-transparent transition-opacity duration-200"
+        class="pointer-events-none absolute inset-x-0 bottom-0 z-[3] h-20 bg-gradient-to-t from-black/55 via-black/22 to-transparent transition-opacity duration-200"
         :class="audioScrubHovering && !selectionMode ? 'opacity-100' : 'opacity-0'"
       />
 
-      <!-- 音频试听进度条：浅灰 secondary track、hover 圆形端点 scale 出现、点击跳转播放，避开右下角播放按钮 -->
+      <!-- 音频试听进度条：撑满卡片底部全宽、浅灰 secondary track、hover 毛玻璃圆点 scale 出现、点击跳转播放 -->
       <div
         v-if="isAudio && audioActive"
         data-audio-progress-bar
-        class="absolute bottom-2.5 flex items-center h-9"
-        :class="selectionMode ? 'inset-x-5 pointer-events-none' : 'left-4 right-14 cursor-pointer'"
+        class="absolute inset-x-0 bottom-0 z-[6] flex items-end h-7 px-3.5 pb-2"
+        :class="selectionMode ? 'pointer-events-none' : 'cursor-pointer'"
         @click.stop="handleAudioSeekClick"
         @pointerenter="audioScrubHovering = true"
         @pointerleave="audioScrubHovering = false"
@@ -568,28 +640,12 @@ onBeforeUnmount(() => {
           <div
             data-audio-progress-thumb
             aria-hidden="true"
-            class="pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full bg-(--wui-color-accent) ring-2 ring-white shadow-sm transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            class="wui-glass pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full [--wui-glass-corner-radius:8px] shadow-[inset_0_0_0_0.5px_rgba(255,255,255,0.78),inset_0_1px_1px_rgba(255,255,255,0.65),0_2px_8px_rgba(0,0,0,0.34)] transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
             :class="audioScrubHovering && !selectionMode ? 'scale-100' : 'scale-0'"
             :style="{ left: `${audioProgress * 100}%` }"
           />
         </div>
       </div>
-
-      <!-- 音频轻量试听悬浮按钮：web-ui-button glass icon button + accent 图标色 -->
-      <web-ui-button
-        v-if="isAudio && resource.available && originalMediaUrl && !selectionMode"
-        icon
-        variant="glass"
-        class="absolute bottom-2.5 right-2.5 [--wui-button-color:var(--wui-color-accent)] [--wui-icon-color:var(--wui-color-accent)]"
-        :aria-label="audioPlaying ? `暂停 ${resource.title}` : `播放 ${resource.title}`"
-        @click.stop="emit('toggleAudio', resource)"
-      >
-        <svg v-if="audioPlaying" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <rect x="6" y="5" width="4" height="14" rx="1" />
-          <rect x="14" y="5" width="4" height="14" rx="1" />
-        </svg>
-        <web-ui-icon v-else :icon="lucidePlay" :size="16" />
-      </web-ui-button>
 
       <!-- 选择态全圆角 web-ui-checkbox 指示 -->
       <web-ui-checkbox
@@ -600,11 +656,11 @@ onBeforeUnmount(() => {
         class="absolute top-2 left-2 pointer-events-none [--wui-internal-checkbox-radius:9999px]"
       />
 
-      <!-- 键盘聚焦态玻璃内高光层（方案 B：100% 收在 18px 圆角内，仅 :focus-visible 显示，无外置 focus ring） -->
+      <!-- 键盘聚焦态 3px 玻璃内高光层（方案 B：对齐全局 --wui-focus-ring-width，100% 收在 18px 圆角内，仅 :focus-visible 显示） -->
       <div
         data-gallery-focus-bevel
         aria-hidden="true"
-        class="pointer-events-none absolute inset-0 rounded-[inherit] opacity-0 group-focus-visible:opacity-100 transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none shadow-[inset_0_0_0_1.5px_rgba(255,255,255,0.85),inset_0_0_0_3px_color-mix(in_srgb,var(--wui-color-accent)_38%,transparent)] dark:shadow-[inset_0_0_0_1.5px_rgba(255,255,255,0.65),inset_0_0_0_3px_color-mix(in_srgb,var(--wui-color-accent)_48%,transparent)]"
+        class="pointer-events-none absolute inset-0 z-[10] rounded-[inherit] opacity-0 group-focus-visible:opacity-100 transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none shadow-[inset_0_0_0_3px_color-mix(in_srgb,var(--wui-color-accent)_68%,transparent),inset_0_0_0_4.5px_rgba(255,255,255,0.78)] dark:shadow-[inset_0_0_0_3px_color-mix(in_srgb,var(--wui-color-accent)_78%,transparent),inset_0_0_0_4.5px_rgba(255,255,255,0.55)]"
       />
     </div>
 

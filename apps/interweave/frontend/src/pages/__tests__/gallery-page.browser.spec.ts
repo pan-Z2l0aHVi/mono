@@ -575,6 +575,9 @@ describe('GalleryPage 浏览器冒烟测试', () => {
       const audioScrim = audioCard.querySelector<HTMLElement>('[data-audio-progress-scrim]')!
       const audioThumb = audioCard.querySelector<HTMLElement>('[data-audio-progress-thumb]')!
       expect(audioScrim.classList.contains('opacity-0')).toBe(true)
+      const audioCoverRect = audioCard.querySelector<HTMLElement>('[data-gallery-card-cover]')!.getBoundingClientRect()
+      expect(Math.abs(audioCoverRect.width / audioCoverRect.height - 2)).toBeLessThan(0.08)
+      expect(audioThumb.classList.contains('wui-glass')).toBe(true)
       expect(audioThumb.classList.contains('scale-0')).toBe(true)
       audioBar.dispatchEvent(new PointerEvent('pointerenter', { bubbles: false }))
       await nextTick()
