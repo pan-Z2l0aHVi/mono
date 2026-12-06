@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"strconv"
 	"strings"
 
 	"golang.org/x/net/html"
@@ -376,7 +377,14 @@ func (r *remoteRangeReadSeeker) Read(p []byte) (int, error) {
 	if resp.StatusCode != http.StatusPartialContent {
 		return 0, io.EOF
 	}
-	want := end - start + 1
+	rangeStart, rangeEnd, rangeTotal, ok := parseContentRange(resp.Header.Get("Content-Range"))
+	if !ok || rangeStart != start || rangeTotal != r.size {
+		return 0, io.EOF
+	}
+	want := rangeEnd - rangeStart + 1
+	if maxWant := end - start + 1; want > maxWant {
+		want = maxWant
+	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, want))
 	if err != nil && len(data) == 0 {
 		return 0, io.EOF
@@ -390,6 +398,35 @@ func (r *remoteRangeReadSeeker) Read(p []byte) (int, error) {
 	n := copy(p, data)
 	r.pos += int64(n)
 	return n, nil
+}
+
+// parseContentRange 解析形如 "bytes <start>-<end>/<total>" 的 Content-Range 响应头。
+func parseContentRange(header string) (start, end, total int64, ok bool) {
+	trimmed := strings.TrimSpace(header)
+	if len(trimmed) <= 6 || !strings.EqualFold(trimmed[:6], "bytes ") {
+		return 0, 0, 0, false
+	}
+	spec := strings.TrimSpace(trimmed[6:])
+	slashIdx := strings.IndexByte(spec, '/')
+	if slashIdx <= 0 || slashIdx == len(spec)-1 {
+		return 0, 0, 0, false
+	}
+	rangePart := spec[:slashIdx]
+	totalPart := spec[slashIdx+1:]
+	dashIdx := strings.IndexByte(rangePart, '-')
+	if dashIdx <= 0 || dashIdx == len(rangePart)-1 {
+		return 0, 0, 0, false
+	}
+	s, err1 := strconv.ParseInt(rangePart[:dashIdx], 10, 64)
+	e, err2 := strconv.ParseInt(rangePart[dashIdx+1:], 10, 64)
+	t, err3 := strconv.ParseInt(totalPart, 10, 64)
+	if err1 != nil || err2 != nil || err3 != nil {
+		return 0, 0, 0, false
+	}
+	if s < 0 || e < s || t <= e {
+		return 0, 0, 0, false
+	}
+	return s, e, t, true
 }
 
 func classifyRemoteMediaHint(contentType string, targetURL string) (isImage bool, isVideo bool) {

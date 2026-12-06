@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -333,5 +334,41 @@ func TestFetchURLProbesTrailingMoovMP4ViaRange(t *testing.T) {
 	}
 	if meta.MediaWidth != 1280 || meta.MediaHeight != 720 || meta.DurationMs != 5000 {
 		t.Fatalf("unexpected probed video meta: %+v", meta)
+	}
+}
+
+func TestFetchURLRejectsMismatchedContentRange(t *testing.T) {
+	mp4Data := makeTrailingMoovMP4(600*1024, 1280, 720, 5)
+	rangeCalls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "video/mp4")
+		if r.Header.Get("Range") != "" {
+			rangeCalls++
+			// 返回与请求偏移不匹配的 Content-Range，但把 moov 塞在响应体开头，
+			// 验证探测会因 Content-Range 不一致而放弃，不误采信伪造数据。
+			w.Header().Set("Content-Range", fmt.Sprintf("bytes 0-%d/%d", len(mp4Data)-1, len(mp4Data)))
+			w.WriteHeader(http.StatusPartialContent)
+			_, _ = w.Write(mp4Data[len(mp4Data)-256:])
+			return
+		}
+		w.Header().Set("Content-Length", fmt.Sprintf("%d", len(mp4Data)))
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(mp4Data)
+	}))
+	defer srv.Close()
+
+	f := remote.NewFetcher()
+	meta, reach, err := f.FetchURL(context.Background(), srv.URL+"/clip.mp4")
+	if err != nil {
+		t.Fatalf("FetchURL error: %v", err)
+	}
+	if reach != remote.ReachabilityAvailable {
+		t.Fatalf("expected ReachabilityAvailable, got %v", reach)
+	}
+	if rangeCalls == 0 {
+		t.Fatalf("expected at least 1 HTTP Range request")
+	}
+	if meta.MediaWidth != 0 || meta.MediaHeight != 0 || meta.DurationMs != 0 {
+		t.Fatalf("expected empty media meta on mismatched Content-Range, got %+v", meta)
 	}
 }
