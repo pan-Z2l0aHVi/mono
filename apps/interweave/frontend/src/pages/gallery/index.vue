@@ -339,7 +339,6 @@ function goForward() {
       :selection-mode="selectionMode"
       :selected-count="checkedIds.length"
       :visible-count="visibleResources.length"
-      :total-count="allGalleryResources.length"
       :all-visible-selected="allVisibleSelected"
       :mobile="mobile"
       :can-go-back="canGoBack"

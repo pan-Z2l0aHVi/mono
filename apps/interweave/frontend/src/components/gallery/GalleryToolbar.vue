@@ -5,14 +5,18 @@ import {
   heroiconsBarsArrowUp16Solid,
   lucideChevronLeft,
   lucideChevronRight,
+  lucideFile,
   lucideFilm,
   lucideImage,
   lucideLayoutGrid,
   lucideListRestart,
   lucideMusic,
+  lucideRotateCwClock,
   lucideSearch,
   lucideTag,
-  octiconTrash16
+  octiconTrash16,
+  tablerClockPlus,
+  tablerSortAscendingLetters
 } from '@greypan/web-ui/icons'
 import { computed, nextTick, ref } from 'vue'
 
@@ -41,7 +45,6 @@ const props = defineProps<{
   selectionMode: boolean
   selectedCount: number
   visibleCount: number
-  totalCount: number
   allVisibleSelected: boolean
   mobile: boolean
   canGoBack: boolean
@@ -79,12 +82,26 @@ const activeTagFilterCount = computed(
   () => props.includeTags.length + props.excludeTags.length + (props.untaggedOnly ? 1 : 0)
 )
 
+const kindOptions: Array<{ value: GalleryKindTab; label: string; icon?: typeof lucideImage }> = [
+  { value: 'all', label: '全部' },
+  { value: 'image', label: '图像', icon: lucideImage },
+  { value: 'video', label: '视频', icon: lucideFilm },
+  { value: 'audio', label: '音频', icon: lucideMusic }
+]
+
 const sortOptions: Array<{ value: GallerySortOption; label: string }> = [
   { value: 'createdAt', label: '导入时间' },
   { value: 'updatedAt', label: '更新时间' },
   { value: 'name', label: '名称' },
   { value: 'sizeBytes', label: '文件大小' }
 ]
+
+const sortTriggerIcon = computed(() => {
+  if (props.sort === 'name') return tablerSortAscendingLetters
+  if (props.sort === 'sizeBytes') return lucideFile
+  if (props.sort === 'createdAt') return tablerClockPlus
+  return lucideRotateCwClock
+})
 
 function handleSelectionToggle() {
   const entering = !props.selectionMode
@@ -119,16 +136,16 @@ function handleSortChange(event: WebUiEvent<WebUiSelect, 'change'>) {
   emit('update:sort', event.target.value as GallerySortOption)
 }
 
+function handleSortDirectionChange(event: WebUiEvent<WebUiSelect, 'change'>) {
+  emit('update:sortDirection', event.target.value as SortDirection)
+}
+
 function handleSourceChange(event: WebUiEvent<WebUiSelect, 'change'>) {
   emit('update:filterSource', event.target.value as SourceType | 'all')
 }
 
 function handleCardSizeChange(event: WebUiEvent<WebUiSelect, 'change'>) {
   emit('update:cardSize', event.target.value as GalleryCardSize)
-}
-
-function toggleSortDirection() {
-  emit('update:sortDirection', props.sortDirection === 'asc' ? 'desc' : 'asc')
 }
 
 function formatSourceLabel(value: SourceType) {
@@ -138,14 +155,14 @@ function formatSourceLabel(value: SourceType) {
 
 <template>
   <div class="w-full">
-    <!-- 主 Header 行：左侧导航，中间居中分段控制器，右侧工具簇 -->
+    <!-- 主 Header 行：桌面端左侧导航 + 中间居中分段控制器 + 右侧工具簇；移动端仅保留右侧工具簇 -->
     <div
       class="relative isolate flex gap-3 items-center px-8 py-3 mobile:px-3 mobile:pl-[calc(var(--wui-layout-mobile-toggle-left,8px)+44px)]"
     >
       <div data-window-drag aria-hidden="true" class="absolute inset-0 -z-10 select-none" />
 
-      <div class="flex items-center gap-2 shrink-0 flex-1 min-w-0 mobile:flex-none">
-        <web-ui-button-group v-if="!mobile" aria-label="页面导航">
+      <div v-if="!mobile" class="flex items-center gap-2 shrink-0 flex-1 min-w-0">
+        <web-ui-button-group aria-label="页面导航">
           <web-ui-button icon variant="glass" aria-label="后退" :disabled="!canGoBack" @click="emit('back')">
             <web-ui-icon :icon="lucideChevronLeft" />
           </web-ui-button>
@@ -155,37 +172,22 @@ function formatSourceLabel(value: SourceType) {
         </web-ui-button-group>
       </div>
 
-      <div class="flex items-center justify-center gap-2.5 shrink-0 min-w-0">
+      <div v-if="!mobile" class="flex items-center justify-center shrink-0 min-w-0">
         <web-ui-segmented
-          variant="raised"
+          variant="inset"
           aria-label="媒体类型筛选"
           :value="selectedKind"
           :disabled="selectionMode"
           @change="handleKindChange"
         >
-          <web-ui-segmented-trigger value="all">全部</web-ui-segmented-trigger>
-          <web-ui-segmented-trigger value="image">
-            <span class="inline-flex items-center gap-1">
-              <web-ui-icon :icon="lucideImage" :size="13" />
-              <span>图像</span>
+          <web-ui-segmented-trigger v-for="tab in kindOptions" :key="tab.value" :value="tab.value">
+            <span v-if="tab.icon" class="inline-flex items-center gap-1">
+              <web-ui-icon :icon="tab.icon" :size="13" />
+              <span>{{ tab.label }}</span>
             </span>
-          </web-ui-segmented-trigger>
-          <web-ui-segmented-trigger value="video">
-            <span class="inline-flex items-center gap-1">
-              <web-ui-icon :icon="lucideFilm" :size="13" />
-              <span>视频</span>
-            </span>
-          </web-ui-segmented-trigger>
-          <web-ui-segmented-trigger value="audio">
-            <span class="inline-flex items-center gap-1">
-              <web-ui-icon :icon="lucideMusic" :size="13" />
-              <span>音频</span>
-            </span>
+            <template v-else>{{ tab.label }}</template>
           </web-ui-segmented-trigger>
         </web-ui-segmented>
-        <span class="text-xs text-(--wui-color-text-muted) tabular-nums mobile:hidden">
-          {{ visibleCount }} / {{ totalCount }}
-        </span>
       </div>
 
       <div ref="controlsRef" class="flex min-w-0 gap-2.5 items-center justify-end flex-1">
@@ -270,7 +272,26 @@ function formatSourceLabel(value: SourceType) {
       </div>
     </div>
 
-    <!-- 常驻紧凑单行筛选栏（对齐资源库单行筛选风格） -->
+    <!-- 移动端分段控制器独占一行，避免与右上角工具簇重叠 -->
+    <div v-if="mobile" class="flex justify-center px-3 pb-2">
+      <web-ui-segmented
+        variant="inset"
+        aria-label="媒体类型筛选"
+        :value="selectedKind"
+        :disabled="selectionMode"
+        @change="handleKindChange"
+      >
+        <web-ui-segmented-trigger v-for="tab in kindOptions" :key="tab.value" :value="tab.value">
+          <span v-if="tab.icon" class="inline-flex items-center gap-1">
+            <web-ui-icon :icon="tab.icon" :size="13" />
+            <span>{{ tab.label }}</span>
+          </span>
+          <template v-else>{{ tab.label }}</template>
+        </web-ui-segmented-trigger>
+      </web-ui-segmented>
+    </div>
+
+    <!-- 常驻紧凑单行筛选栏（排序交互对齐资源库 icon select） -->
     <div
       id="gallery-filter-panel"
       aria-label="相册筛选与排序栏"
@@ -289,29 +310,36 @@ function formatSourceLabel(value: SourceType) {
         <web-ui-option value="url" label="网络链接">网络链接</web-ui-option>
       </web-ui-select>
 
-      <div class="inline-flex items-center gap-1.5">
-        <web-ui-select
-          portal
-          :value="sort"
-          :disabled="selectionMode"
-          class="[--wui-input-width:116px]"
-          aria-label="排序方式"
-          @change="handleSortChange"
-        >
-          <web-ui-option v-for="opt in sortOptions" :key="opt.value" :value="opt.value" :label="opt.label">
-            {{ opt.label }}
-          </web-ui-option>
-        </web-ui-select>
-        <web-ui-button
-          icon
-          variant="glass"
-          :disabled="selectionMode"
-          :aria-label="sortDirection === 'asc' ? '切换为降序' : '切换为升序'"
-          @click="toggleSortDirection"
-        >
-          <web-ui-icon :icon="sortDirection === 'asc' ? heroiconsBarsArrowUp16Solid : heroiconsBarsArrowDown16Solid" />
-        </web-ui-button>
-      </div>
+      <web-ui-select
+        portal
+        icon
+        :value="sort"
+        :disabled="selectionMode"
+        aria-label="排序"
+        class="[--wui-input-width:48px]"
+        @change="handleSortChange"
+      >
+        <web-ui-icon slot="trigger" :icon="sortTriggerIcon" />
+        <web-ui-option v-for="opt in sortOptions" :key="opt.value" :value="opt.value" :label="opt.label">
+          {{ opt.label }}
+        </web-ui-option>
+      </web-ui-select>
+
+      <web-ui-select
+        portal
+        icon
+        :value="sortDirection"
+        :disabled="selectionMode"
+        aria-label="排序方向"
+        @change="handleSortDirectionChange"
+      >
+        <web-ui-icon
+          slot="trigger"
+          :icon="sortDirection === 'asc' ? heroiconsBarsArrowUp16Solid : heroiconsBarsArrowDown16Solid"
+        />
+        <web-ui-option value="desc" label="降序">降序</web-ui-option>
+        <web-ui-option value="asc" label="升序">升序</web-ui-option>
+      </web-ui-select>
 
       <!-- 标签复合筛选 Popover -->
       <web-ui-popover portal placement="bottom-start">

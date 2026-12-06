@@ -92,6 +92,7 @@ watch(
   }
 )
 
+const isImage = computed(() => props.resource.kind === 'image')
 const isAudio = computed(() => props.resource.kind === 'audio')
 const isVideo = computed(() => props.resource.kind === 'video')
 
@@ -126,6 +127,19 @@ const effectiveDurationMs = computed(() => {
 
 const durationText = computed(() => formatMediaDuration(effectiveDurationMs.value))
 
+const effectiveDimensions = computed(() => {
+  const pw = props.resource.preferred?.width ?? 0
+  const ph = props.resource.preferred?.height ?? 0
+  const w = pw > 0 ? pw : (localDimensions.value?.width ?? 0)
+  const h = ph > 0 ? ph : (localDimensions.value?.height ?? 0)
+  return w > 0 && h > 0 ? { width: w, height: h } : null
+})
+
+const resolutionText = computed(() => {
+  const dims = effectiveDimensions.value
+  return dims ? `${dims.width} × ${dims.height}` : ''
+})
+
 const displayedVideoProgress = computed(() => (scrubHovering.value ? scrubPreviewRatio.value : videoProgress.value))
 
 const scrubTargetTimeText = computed(() => {
@@ -135,17 +149,14 @@ const scrubTargetTimeText = computed(() => {
   return formatMediaDuration(targetMs) || '00:00'
 })
 
-// 完全按原始宽高比渲染，不设高度或比例上限（标注 ④）
+// 完全按原始宽高比渲染，不设高度或比例上限
 const mediaAspectStyle = computed(() => {
   if (isAudio.value) {
     return { aspectRatio: '1 / 1' }
   }
-  const pw = props.resource.preferred?.width ?? 0
-  const ph = props.resource.preferred?.height ?? 0
-  const w = pw > 0 ? pw : (localDimensions.value?.width ?? 0)
-  const h = ph > 0 ? ph : (localDimensions.value?.height ?? 0)
-  if (w > 0 && h > 0) {
-    return { aspectRatio: `${w} / ${h}` }
+  const dims = effectiveDimensions.value
+  if (dims) {
+    return { aspectRatio: `${dims.width} / ${dims.height}` }
   }
   return { aspectRatio: '4 / 3' }
 })
@@ -282,29 +293,29 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <web-ui-context-menu class="block pointer-events-auto" @contextmenu="handleContextMenuOpen">
+  <web-ui-context-menu class="block w-full min-w-0 pointer-events-auto" @contextmenu="handleContextMenuOpen">
     <article
       tabindex="0"
       role="button"
       :aria-label="resource.title"
       :aria-pressed="selectionMode ? checked : undefined"
-      class="group relative cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-(--wui-color-accent) focus-visible:outline-offset-2 rounded-[18px]"
+      class="group relative w-full min-w-0 cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-(--wui-color-accent) focus-visible:outline-offset-2 rounded-[18px]"
       @click="handleCardClick"
       @keydown.enter="handleCardKeydown"
       @keydown.space="handleCardKeydown"
       @pointerenter="handlePointerEnter"
       @pointerleave="handlePointerLeave"
     >
-      <!-- 无边框封面区：保持四角 18px 圆角，内容铺满无黑边/白边 -->
+      <!-- 无边框封面区：保持四角 18px 圆角，内容铺满无黑边/白边，isolate 防止 WebKit scale 时圆角裁切闪烁 -->
       <div
-        class="relative w-full rounded-[18px] overflow-hidden flex items-center justify-center transition-shadow"
+        class="relative isolate w-full rounded-[18px] overflow-hidden flex items-center justify-center transition-shadow"
         :class="[
           isAudio
             ? 'bg-gradient-to-br from-[color-mix(in_srgb,var(--wui-color-accent)_22%,var(--wui-color-surface))] to-[color-mix(in_srgb,var(--wui-color-accent)_6%,var(--wui-color-surface))]'
             : 'bg-black/5 dark:bg-white/5',
           checked
             ? 'ring-2 ring-(--wui-color-accent) ring-offset-2 ring-offset-(--wui-color-bg)'
-            : '[@media(hover:hover)_and_(pointer:fine)]:group-hover:shadow-md'
+            : '[@media(hover:hover)_and_(pointer:fine)]:group-hover:shadow-lg'
         ]"
         :style="mediaAspectStyle"
       >
@@ -321,14 +332,25 @@ onBeforeUnmount(() => {
           :alt="resource.title"
           loading="lazy"
           draggable="false"
-          class="w-full h-full object-cover transition-opacity duration-150"
-          :class="thumbLoaded ? 'opacity-100' : 'opacity-0'"
+          class="w-full h-full object-cover transition-[opacity,transform] duration-200 ease-out"
+          :class="[
+            thumbLoaded ? 'opacity-100' : 'opacity-0',
+            isImage ? '[@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.03]' : ''
+          ]"
           @load="handleImageLoad"
           @error="thumbFailed = true"
         />
 
-        <div v-else class="flex flex-col items-center justify-center gap-2 text-(--wui-color-text-muted) p-4">
-          <web-ui-icon :icon="fallbackIcon" :size="32" />
+        <div
+          v-else
+          class="flex flex-col items-center justify-center gap-2 p-4"
+          :class="isAudio ? 'text-(--wui-color-accent)' : 'text-(--wui-color-text-muted)'"
+        >
+          <web-ui-icon
+            :icon="fallbackIcon"
+            :size="32"
+            :class="isAudio ? '[--wui-icon-color:var(--wui-color-accent)]' : ''"
+          />
         </div>
 
         <!-- 视频悬停静音循环预览（object-cover 铺满去黑边） -->
@@ -346,48 +368,83 @@ onBeforeUnmount(() => {
           @timeupdate="handleVideoTimeUpdate"
         />
 
-        <!-- 视频悬停可交互进度条：hover 加粗 + 重阴影 + 目标时间提示 + debounce seek -->
+        <!-- 视频悬停可交互进度条：左右留白缩窄 + hover 加粗重阴影 + 目标时间提示 + debounce seek -->
         <div
           v-if="canPlayHoverVideo"
-          class="absolute inset-x-0 bottom-0 h-6 flex items-end px-2.5 pb-2 bg-gradient-to-t from-black/45 to-transparent cursor-ew-resize"
-          @pointerenter="handleScrubEnter"
-          @pointermove="handleScrubMove"
-          @pointerleave="handleScrubLeave"
+          class="absolute inset-x-0 bottom-0 h-8 flex items-end px-5 bg-gradient-to-t from-black/45 to-transparent"
           @click.stop
         >
           <div
-            v-if="scrubHovering"
-            class="absolute bottom-5 -translate-x-1/2 px-1.5 py-0.5 rounded bg-black/80 text-white text-[10px] font-medium tabular-nums shadow-md pointer-events-none whitespace-nowrap"
-            :style="{ left: `${Math.min(92, Math.max(8, Math.round(scrubPreviewRatio * 100)))}%` }"
-          >
-            {{ scrubTargetTimeText }}
-          </div>
-          <div
-            class="w-full rounded-full bg-white/35 overflow-hidden transition-[height,box-shadow] duration-150"
-            :class="
-              scrubHovering ? 'h-2 shadow-[0_2px_10px_rgba(0,0,0,0.9)]' : 'h-1 shadow-[0_2px_6px_rgba(0,0,0,0.75)]'
-            "
+            class="relative w-full h-6 flex items-end pb-2.5 cursor-ew-resize"
+            @pointerenter="handleScrubEnter"
+            @pointermove="handleScrubMove"
+            @pointerleave="handleScrubLeave"
           >
             <div
-              class="h-full bg-(--wui-color-accent) rounded-full transition-[width] duration-75"
-              :style="{ width: `${Math.round(displayedVideoProgress * 100)}%` }"
-            />
+              v-if="scrubHovering"
+              class="absolute bottom-6 -translate-x-1/2 px-2 py-0.5 rounded-full bg-black/80 text-white text-[10px] font-medium tabular-nums shadow-md pointer-events-none whitespace-nowrap"
+              :style="{ left: `${Math.min(92, Math.max(8, Math.round(scrubPreviewRatio * 100)))}%` }"
+            >
+              {{ scrubTargetTimeText }}
+            </div>
+            <div
+              class="w-full rounded-full bg-white/35 overflow-hidden transition-[height,box-shadow] duration-150"
+              :class="
+                scrubHovering
+                  ? 'h-2 shadow-[0_4px_16px_rgba(0,0,0,0.95),0_1px_6px_rgba(0,0,0,0.75)]'
+                  : 'h-1 shadow-[0_2px_6px_rgba(0,0,0,0.75)]'
+              "
+            >
+              <div
+                class="h-full bg-(--wui-color-accent) rounded-full transition-[width] duration-75"
+                :style="{ width: `${Math.round(displayedVideoProgress * 100)}%` }"
+              />
+            </div>
           </div>
         </div>
 
-        <!-- 视频时长角标 -->
-        <span
+        <!-- 视频右上角常驻全圆角玻璃时长胶囊 -->
+        <web-ui-button
           v-if="isVideo && durationText"
-          class="absolute top-2 right-2 px-1.5 py-0.5 rounded-md text-[11px] font-medium tabular-nums bg-black/65 text-white pointer-events-none"
+          variant="glass"
+          size="24"
+          tabindex="-1"
+          aria-hidden="true"
+          class="absolute top-2 right-2 pointer-events-none [--wui-button-px:8px] [--wui-font-size:11px] font-medium tabular-nums"
         >
           {{ durationText }}
-        </span>
+        </web-ui-button>
 
-        <!-- 音频轻量试听悬浮按钮 -->
-        <button
+        <!-- 音频悬停时右上角玻璃时长胶囊 -->
+        <web-ui-button
+          v-if="isAudio && durationText"
+          variant="glass"
+          size="24"
+          tabindex="-1"
+          aria-hidden="true"
+          class="absolute top-2 right-2 pointer-events-none opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 transition-opacity duration-150 [--wui-button-px:8px] [--wui-font-size:11px] font-medium tabular-nums"
+        >
+          {{ durationText }}
+        </web-ui-button>
+
+        <!-- 图像悬停时右上角玻璃分辨率胶囊 -->
+        <web-ui-button
+          v-if="isImage && resolutionText"
+          variant="glass"
+          size="24"
+          tabindex="-1"
+          aria-hidden="true"
+          class="absolute top-2 right-2 pointer-events-none opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 transition-opacity duration-150 [--wui-button-px:8px] [--wui-font-size:11px] font-medium tabular-nums"
+        >
+          {{ resolutionText }}
+        </web-ui-button>
+
+        <!-- 音频轻量试听悬浮按钮：web-ui-button glass icon button -->
+        <web-ui-button
           v-if="isAudio && resource.available && resource.preferred?.mediaUrl && !selectionMode"
-          type="button"
-          class="absolute bottom-2.5 right-2.5 w-9 h-9 rounded-full flex items-center justify-center bg-(--wui-color-accent) text-(--wui-color-on-accent) shadow-md [@media(hover:hover)_and_(pointer:fine)]:hover:scale-105 transition-transform cursor-pointer border-0"
+          icon
+          variant="glass"
+          class="absolute bottom-2.5 right-2.5"
           :aria-label="audioPlaying ? `暂停 ${resource.title}` : `播放 ${resource.title}`"
           @click.stop="emit('toggleAudio', resource)"
         >
@@ -396,7 +453,7 @@ onBeforeUnmount(() => {
             <rect x="14" y="5" width="4" height="14" rx="1" />
           </svg>
           <web-ui-icon v-else :icon="lucidePlay" :size="16" />
-        </button>
+        </web-ui-button>
 
         <!-- 音频试听进度条 -->
         <div v-if="isAudio && audioActive" class="absolute inset-x-0 bottom-0 h-1 bg-black/20 pointer-events-none">
@@ -430,17 +487,13 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <!-- 统一封面下方常驻 12px 多行完整标题（无边框页面底，不放标签） -->
-      <div class="pt-1.5 px-0.5 flex items-start justify-between gap-2">
-        <p class="text-[12px] leading-snug font-medium text-(--wui-color-text) break-words m-0">
+      <!-- 统一封面下方常驻 12px 多行完整标题（强制允许长无空格文件名换行，避免溢出重叠） -->
+      <div class="pt-1.5 px-0.5 min-w-0">
+        <p
+          class="min-w-0 w-full text-[12px] leading-snug font-medium text-(--wui-color-text) [overflow-wrap:anywhere] break-words m-0"
+        >
           {{ resource.title }}
         </p>
-        <span
-          v-if="isAudio && durationText"
-          class="text-[11px] leading-snug text-(--wui-color-text-muted) tabular-nums shrink-0"
-        >
-          {{ durationText }}
-        </span>
       </div>
     </article>
 

@@ -8,6 +8,7 @@ import { page, userEvent } from 'vite-plus/test/browser'
 import { createApp, defineComponent, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 
+import { useLayoutMobileProvider } from '@/composables/useLayoutMobile'
 import type { LibraryRuntime } from '@/services/library'
 
 import type { ResourceDTO } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
@@ -86,6 +87,7 @@ function makeResources(): ResourceDTO[] {
           available: true,
           is_preferred: true,
           order_index: 0,
+          media_url: 'https://example.com/rain.mp3',
           duration_ms: 95000
         }
       ]
@@ -168,10 +170,11 @@ async function mountGallery(runtime: LibraryRuntime, viewport: [number, number] 
   await router.push('/gallery')
   await router.isReady()
 
-  const app = createApp({
-    render: () =>
-      h('web-ui-theme', { appearance: 'light' }, [h('web-ui-layout', { headerGlow: true }, [h(RouterView)])])
+  const GalleryTestRoot = defineComponent(function GalleryTestRoot() {
+    useLayoutMobileProvider()
+    return () => h('web-ui-theme', { appearance: 'light' }, [h('web-ui-layout', { headerGlow: true }, [h(RouterView)])])
   })
+  const app = createApp(GalleryTestRoot)
   app.use(createPinia())
   app.use(router)
   app.mount(host)
@@ -193,10 +196,24 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     await waitFor(() => host.querySelectorAll('article').length === 3, '渲染 3 张有效媒体卡片（过滤无宽高项）')
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
 
-    // header slot 直接暴露，且常驻筛选栏与卡片宽度选择器存在
+    // header slot 直接暴露，且常驻筛选栏、资源库同款排序 icon select 与卡片宽度选择器存在
     expect(host.querySelector('header[slot="header"]')).toBeTruthy()
     expect(host.querySelector('#gallery-filter-panel')).toBeTruthy()
     expect(host.querySelector('web-ui-select[aria-label="卡片宽度"]')).toBeTruthy()
+    expect(host.querySelector('web-ui-select[icon][aria-label="排序"]')).toBeTruthy()
+    expect(host.querySelector('web-ui-select[icon][aria-label="排序方向"]')).toBeTruthy()
+
+    // segmented 使用凹陷 inset 变体，且不再展示 3 / 3 计数
+    const segmented = host.querySelector('web-ui-segmented[aria-label="媒体类型筛选"]')
+    expect(segmented?.getAttribute('variant')).toBe('inset')
+    expect(host.querySelector('header[slot="header"]')?.textContent).not.toContain('3 / 3')
+
+    // 图像分辨率胶囊、视频/音频时长胶囊与音频 glass icon 播放键存在
+    expect(host.textContent).toContain('1200 × 800')
+    expect(host.textContent).toContain('00:12')
+    expect(host.textContent).toContain('01:35')
+    const audioPlayBtn = host.querySelector('web-ui-button[icon][variant="glass"][aria-label*="播放 雨夜白噪音"]')
+    expect(audioPlayBtn).toBeTruthy()
 
     // 切换「图像」分段选项，仅保留 1 张图像卡片，且不生成类型筛选 chip
     const imageTrigger = Array.from(host.querySelectorAll<HTMLElement>('web-ui-segmented-trigger')).find(el =>
@@ -220,12 +237,33 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     await waitFor(() => Boolean(host.querySelector('web-ui-drawer[open]')), '打开预览抽屉')
   })
 
-  it('移动端视口无水平溢出，且支持进入选择态勾选并触发批量删除确认', async () => {
-    const runtime = makeRuntime(makeResources())
+  it('移动端视口 segmented 独占一行无重叠、长文件名正常换行且无水平溢出，支持选择态批量删除确认', async () => {
+    const resources = makeResources()
+    resources[0].title = 'maintaining_a_consistent_skin_tone_728899001_upscale_3x_standard_4x'
+    const runtime = makeRuntime(resources)
     const { host } = await mountGallery(runtime, [400, 800])
 
     await waitFor(() => host.querySelectorAll('article').length === 3, '移动端渲染 3 张卡片')
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
+
+    // 移动端 segmented 位于右上角工具按钮之下，垂直方向不重叠
+    const segmented = host.querySelector<HTMLElement>('web-ui-segmented[aria-label="媒体类型筛选"]')
+    const selectControl = Array.from(host.querySelectorAll<HTMLElement>('web-ui-button')).find(btn =>
+      btn.textContent?.includes('选择')
+    )
+    expect(segmented).toBeTruthy()
+    expect(selectControl).toBeTruthy()
+    expect(segmented!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      selectControl!.getBoundingClientRect().bottom - 1
+    )
+
+    // 长无空格标题不超出所属卡片宽度
+    const longTitleEl = Array.from(host.querySelectorAll<HTMLElement>('article p')).find(el =>
+      el.textContent?.includes('maintaining_a_consistent_skin_tone')
+    )
+    expect(longTitleEl).toBeTruthy()
+    const cardRect = longTitleEl!.closest('article')!.getBoundingClientRect()
+    expect(longTitleEl!.scrollWidth).toBeLessThanOrEqual(Math.ceil(cardRect.width) + 1)
 
     // 进入选择态
     const selectBtn = (host.querySelector<HTMLElement>('[aria-label="选择"]') ??
