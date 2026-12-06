@@ -72,6 +72,11 @@ const controlsRef = ref<HTMLElement>()
 const selectButtonRef = ref<HTMLElement>()
 const confirmButtonRef = ref<HTMLElement>()
 
+const advancedFilterCount = computed(
+  () =>
+    props.includeTags.length + props.excludeTags.length + (props.untaggedOnly ? 1 : 0) + props.selectedFormats.length
+)
+
 const kindOptions: Array<{ value: GalleryKindTab; label: string }> = [
   { value: 'all', label: '全部' },
   { value: 'image', label: '图像' },
@@ -340,8 +345,12 @@ function formatSourceLabel(value: SourceType) {
         data-gallery-advanced-filter-trigger
         @click="emit('openAdvancedFilter')"
       >
-        <web-ui-icon slot="prefix" :icon="keylineIconsFilter" />
-        <span>高级筛选</span>
+        <web-ui-icon
+          slot="prefix"
+          :icon="keylineIconsFilter"
+          :class="advancedFilterCount > 0 ? '[--wui-icon-color:var(--wui-color-accent)]' : ''"
+        />
+        <span>高级筛选{{ advancedFilterCount > 0 ? ` (${advancedFilterCount})` : '' }}</span>
       </web-ui-button>
 
       <!-- 已激活非类型筛选条件 Chip -->

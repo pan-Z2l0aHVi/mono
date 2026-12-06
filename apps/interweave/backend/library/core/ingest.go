@@ -284,8 +284,11 @@ func (ing *ingestion) write(ctx context.Context, w ingestWrite) (ingestResult, e
 			}
 			return nil
 		case ingestReplaceSource:
-			// Replace 不触碰 order_index 与 is_preferred，顺位与首选角色原样保留。
+			// Replace 不触碰 order_index 与 is_preferred，顺位与首选角色原样保留；先清除旧媒体尺寸避免跨文件残留。
 			if err := mapNotFound(ing.sources.Replace(ctx, tx, w.sourceID, w.srcType, w.location, w.probe.available, w.probe.metadataJSON, now)); err != nil {
+				return err
+			}
+			if err := ing.sources.DeleteMediaMeta(ctx, tx, w.sourceID); err != nil {
 				return err
 			}
 			if w.probe.mediaWidth > 0 || w.probe.mediaHeight > 0 || w.probe.durationMs > 0 {

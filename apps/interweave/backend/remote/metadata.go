@@ -1,7 +1,9 @@
+// cspell:ignore moov
 package remote
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"mime"
 	"net/http"
@@ -98,9 +100,13 @@ func (f *Fetcher) FetchURL(ctx context.Context, targetURL string) (*URLMetadata,
 	contentType := resp.Header.Get("Content-Type")
 	meta.ContentType = mediaTypeOf(contentType)
 
-	// 非 HTML 内容仍可作为可用入口保留；若为直链图像或视频，读取前段字节探测宽高与时长。
+	// 非 HTML 内容仍可作为可用入口保留；若为直链图像或视频，读取前段字节并按需用 Range 探测宽高与时长。
 	if !strings.Contains(strings.ToLower(contentType), "text/html") {
-		probeRemoteMedia(resp.Body, targetURL, meta)
+		finalURL := targetURL
+		if resp.Request != nil && resp.Request.URL != nil {
+			finalURL = resp.Request.URL.String()
+		}
+		f.probeRemoteMedia(ctx, resp.Body, finalURL, resp.ContentLength, meta)
 		return meta, ReachabilityAvailable, nil
 	}
 
@@ -231,11 +237,14 @@ func parseHTMLMetadata(r io.Reader, baseURLStr string, meta *URLMetadata) {
 }
 
 const (
-	maxRemoteImageProbeBytes = 2 * 1024 * 1024
-	maxRemoteVideoProbeBytes = 512 * 1024
+	maxRemoteImageProbeBytes      = 2 * 1024 * 1024
+	maxRemoteVideoProbeBytes      = 512 * 1024
+	maxRemoteVideoRangeChunkBytes = 512 * 1024
+	maxRemoteVideoRangeTotalBytes = 2 * 1024 * 1024
+	maxRemoteVideoRangeRequests   = 4
 )
 
-func probeRemoteMedia(body io.Reader, targetURL string, meta *URLMetadata) {
+func (f *Fetcher) probeRemoteMedia(ctx context.Context, body io.Reader, targetURL string, contentLength int64, meta *URLMetadata) {
 	if body == nil || meta == nil {
 		return
 	}
@@ -262,7 +271,125 @@ func probeRemoteMedia(body io.Reader, targetURL string, meta *URLMetadata) {
 		meta.MediaWidth = vm.Width
 		meta.MediaHeight = vm.Height
 		meta.DurationMs = vm.DurationMs
+		return
 	}
+	// 非 faststart MP4/MOV 的 moov box 常位于文件尾部：若已知总长度且大于已读头部，用有界 HTTP Range 按需定位。
+	if f != nil && f.client != nil && contentLength > int64(len(buf)) {
+		rs := &remoteRangeReadSeeker{
+			ctx:    ctx,
+			client: f.client,
+			url:    targetURL,
+			size:   contentLength,
+			head:   buf,
+		}
+		if vm, ok := mediaprobe.ProbeVideoReader(rs, contentLength); ok {
+			meta.MediaWidth = vm.Width
+			meta.MediaHeight = vm.Height
+			meta.DurationMs = vm.DurationMs
+		}
+	}
+}
+
+type remoteRangeReadSeeker struct {
+	ctx        context.Context
+	client     *http.Client
+	url        string
+	size       int64
+	head       []byte
+	pos        int64
+	cacheStart int64
+	cache      []byte
+	reqs       int
+	bytesRead  int64
+}
+
+func (r *remoteRangeReadSeeker) Seek(offset int64, whence int) (int64, error) {
+	var next int64
+	switch whence {
+	case io.SeekStart:
+		next = offset
+	case io.SeekCurrent:
+		next = r.pos + offset
+	case io.SeekEnd:
+		next = r.size + offset
+	default:
+		return 0, io.ErrUnexpectedEOF
+	}
+	if next < 0 {
+		return 0, io.ErrUnexpectedEOF
+	}
+	r.pos = next
+	return next, nil
+}
+
+func (r *remoteRangeReadSeeker) Read(p []byte) (int, error) {
+	if len(p) == 0 {
+		return 0, nil
+	}
+	if r.pos >= r.size {
+		return 0, io.EOF
+	}
+	// 命中首段缓存
+	if r.pos < int64(len(r.head)) {
+		n := copy(p, r.head[r.pos:])
+		r.pos += int64(n)
+		return n, nil
+	}
+	// 命中最近一次 Range 缓存
+	if len(r.cache) > 0 && r.pos >= r.cacheStart && r.pos < r.cacheStart+int64(len(r.cache)) {
+		n := copy(p, r.cache[r.pos-r.cacheStart:])
+		r.pos += int64(n)
+		return n, nil
+	}
+	if r.reqs >= maxRemoteVideoRangeRequests || r.bytesRead >= maxRemoteVideoRangeTotalBytes {
+		return 0, io.EOF
+	}
+	// 按需拉取一段有界窗口，覆盖当前读取并吸收邻近 box header/payload 读
+	chunkSize := int64(len(p))
+	if chunkSize < maxRemoteVideoRangeChunkBytes {
+		chunkSize = maxRemoteVideoRangeChunkBytes
+	}
+	remainingBudget := maxRemoteVideoRangeTotalBytes - r.bytesRead
+	if chunkSize > remainingBudget {
+		chunkSize = remainingBudget
+	}
+	start := r.pos
+	end := start + chunkSize - 1
+	if end >= r.size {
+		end = r.size - 1
+	}
+	req, err := http.NewRequestWithContext(r.ctx, http.MethodGet, r.url, nil)
+	if err != nil {
+		return 0, io.EOF
+	}
+	req.Header.Set("User-Agent", userAgent)
+	req.Header.Set("Accept", acceptHeader)
+	req.Header.Set("Accept-Language", acceptLanguage)
+	req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", start, end))
+
+	r.reqs++
+	resp, err := r.client.Do(req)
+	if err != nil {
+		return 0, io.EOF
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusPartialContent {
+		return 0, io.EOF
+	}
+	want := end - start + 1
+	data, err := io.ReadAll(io.LimitReader(resp.Body, want))
+	if err != nil && len(data) == 0 {
+		return 0, io.EOF
+	}
+	if len(data) == 0 {
+		return 0, io.EOF
+	}
+	r.bytesRead += int64(len(data))
+	r.cacheStart = start
+	r.cache = data
+	n := copy(p, data)
+	r.pos += int64(n)
+	return n, nil
 }
 
 func classifyRemoteMediaHint(contentType string, targetURL string) (isImage bool, isVideo bool) {

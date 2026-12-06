@@ -89,6 +89,7 @@ function stopResourceRename() {
 const allGalleryResources = computed(() => galleryStore.allGalleryResources)
 const visibleResources = computed(() => galleryStore.filteredResources)
 const allTagNames = computed(() => galleryStore.allMediaTagNames)
+const availableFormats = computed(() => galleryStore.availableFormats)
 
 const {
   selectionMode,
@@ -469,10 +470,110 @@ function goForward() {
       class="[--wui-drawer-width:360px] mobile:[--wui-drawer-height:70vh] mobile:[--wui-drawer-inset:0px]"
       @open-change="handleAdvancedFilterOpenChange"
     >
-      <div
-        class="-mt-1 font-semibold text-[length:var(--wui-font-size-title,18px)] leading-[var(--wui-line-height-tight,1.2)] text-(--wui-color-text)"
-      >
-        高级筛选
+      <div class="flex flex-col gap-5 text-left text-(--wui-color-text)">
+        <div class="flex items-center justify-between gap-2 -mt-1">
+          <div
+            class="font-semibold text-[length:var(--wui-font-size-title,18px)] leading-[var(--wui-line-height-tight,1.2)]"
+          >
+            高级筛选
+          </div>
+          <button
+            v-if="galleryStore.hasActiveFilter"
+            type="button"
+            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs text-(--wui-color-text-muted) hover:text-(--wui-color-text) cursor-pointer bg-transparent border-0"
+            @click="galleryStore.resetFilters()"
+          >
+            <web-ui-icon :icon="lucideListRestart" :size="12" />
+            <span>清空筛选</span>
+          </button>
+        </div>
+
+        <section class="grid gap-2.5">
+          <div class="flex flex-wrap items-center gap-2 text-xs text-(--wui-color-text-muted)">
+            <span class="text-sm font-medium text-(--wui-color-text) mr-auto">标签</span>
+            <div class="inline-flex rounded-full bg-(--wui-color-surface-control) p-0.5">
+              <button
+                type="button"
+                class="px-2 py-0.5 rounded-full text-[11px] cursor-pointer border-0"
+                :class="
+                  galleryStore.tagMatchMode === 'and'
+                    ? 'bg-(--wui-color-bg) text-(--wui-color-text) shadow-xs'
+                    : 'bg-transparent text-(--wui-color-text-muted)'
+                "
+                @click="galleryStore.tagMatchMode = 'and'"
+              >
+                交集 (AND)
+              </button>
+              <button
+                type="button"
+                class="px-2 py-0.5 rounded-full text-[11px] cursor-pointer border-0"
+                :class="
+                  galleryStore.tagMatchMode === 'or'
+                    ? 'bg-(--wui-color-bg) text-(--wui-color-text) shadow-xs'
+                    : 'bg-transparent text-(--wui-color-text-muted)'
+                "
+                @click="galleryStore.tagMatchMode = 'or'"
+              >
+                并集 (OR)
+              </button>
+            </div>
+            <button
+              type="button"
+              class="px-2.5 py-0.5 rounded-full text-[11px] cursor-pointer border"
+              :class="
+                galleryStore.untaggedOnly
+                  ? 'bg-(--wui-color-accent) text-(--wui-color-on-accent) border-transparent'
+                  : 'bg-transparent text-(--wui-color-text-muted) border-(--wui-color-border)'
+              "
+              @click="galleryStore.setUntaggedOnly(!galleryStore.untaggedOnly)"
+            >
+              仅未打标
+            </button>
+          </div>
+          <p class="m-0 text-[11px] text-(--wui-color-text-muted)">左键包含 / 右键排除</p>
+
+          <div v-if="allTagNames.length > 0" class="flex flex-wrap gap-1.5">
+            <button
+              v-for="tag in allTagNames"
+              :key="tag"
+              type="button"
+              class="px-2.5 py-1 rounded-full text-xs cursor-pointer border transition-colors"
+              :class="
+                galleryStore.includeTags.includes(tag)
+                  ? 'bg-(--wui-color-accent) text-(--wui-color-on-accent) border-transparent'
+                  : galleryStore.excludeTags.includes(tag)
+                    ? 'bg-[color-mix(in_srgb,var(--wui-color-danger)_18%,transparent)] text-(--wui-color-danger) border-(--wui-color-danger)'
+                    : 'bg-(--wui-color-surface-control) text-(--wui-color-text) border-transparent hover:border-(--wui-color-border)'
+              "
+              @click="galleryStore.toggleIncludeTag(tag)"
+              @contextmenu.prevent="galleryStore.toggleExcludeTag(tag)"
+            >
+              {{ galleryStore.excludeTags.includes(tag) ? `− ${tag}` : `#${tag}` }}
+            </button>
+          </div>
+          <span v-else class="text-xs text-(--wui-color-text-muted)">暂无可用标签</span>
+        </section>
+
+        <section class="grid gap-2.5">
+          <span class="text-sm font-medium text-(--wui-color-text)">格式</span>
+          <div v-if="availableFormats.length > 0" class="flex flex-wrap gap-1.5">
+            <button
+              v-for="fmt in availableFormats"
+              :key="fmt"
+              type="button"
+              class="px-2.5 py-1 rounded-full text-xs uppercase cursor-pointer border transition-colors"
+              :class="
+                galleryStore.selectedFormats.includes(fmt)
+                  ? 'bg-(--wui-color-accent) text-(--wui-color-on-accent) border-transparent'
+                  : 'bg-(--wui-color-surface-control) text-(--wui-color-text) border-transparent hover:border-(--wui-color-border)'
+              "
+              @click="galleryStore.toggleFormat(fmt)"
+            >
+              .{{ fmt }}
+            </button>
+          </div>
+          <span v-else class="text-xs text-(--wui-color-text-muted)">暂无可用格式</span>
+        </section>
       </div>
     </web-ui-drawer>
 

@@ -104,6 +104,18 @@ function markScrolling() {
   }, SCROLL_HOVER_COOLDOWN_MS)
 }
 
+function handleWindowScroll(event: Event) {
+  const target = event.target
+  const isGalleryScroll =
+    target === window ||
+    target === document ||
+    target === document.documentElement ||
+    target === document.body ||
+    (target instanceof Node && Boolean(containerRef.value?.contains(target)))
+  if (!isGalleryScroll) return
+  markScrolling()
+}
+
 // 共享单实例右键菜单（复用 ResourceContextMenuItems，对齐资源库多选批量删除交互并减少每卡 DOM 开销）
 const copyShortcutHint = computed(() => getCopyShortcutHint())
 const contextResource = ref<ResourceView | null>(null)
@@ -198,14 +210,14 @@ onMounted(() => {
   if (initialWidth > 0 && lanes.value === null) {
     lanes.value = computeLanes(initialWidth, props.cardSize)
   }
-  window.addEventListener('scroll', markScrolling, { passive: true, capture: true })
+  window.addEventListener('scroll', handleWindowScroll, { passive: true, capture: true })
   window.addEventListener('contextmenu', preventScrimContextMenu, true)
 })
 
 onScopeDispose(() => {
   if (lanesTimer !== null) clearTimeout(lanesTimer)
   if (scrollIdleTimer !== null) clearTimeout(scrollIdleTimer)
-  window.removeEventListener('scroll', markScrolling, { capture: true })
+  window.removeEventListener('scroll', handleWindowScroll, { capture: true })
   window.removeEventListener('contextmenu', preventScrimContextMenu, true)
 })
 

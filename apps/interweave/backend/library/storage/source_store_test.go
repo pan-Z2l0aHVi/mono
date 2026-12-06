@@ -153,4 +153,15 @@ func TestSourceStoreUpsertMediaMetaMergesFields(t *testing.T) {
 	if got.Width != 1920 || got.Height != 1080 || got.DurationMs != 12345 {
 		t.Fatalf("expected 1920x1080 @ 12345ms, got %dx%d @ %dms", got.Width, got.Height, got.DurationMs)
 	}
+
+	if err := (SourceStore{}).DeleteMediaMeta(ctx, db.SqlDB(), "s1"); err != nil {
+		t.Fatalf("delete media meta: %v", err)
+	}
+	cleared, err := (SourceStore{}).Get(ctx, db.SqlDB(), "s1")
+	if err != nil {
+		t.Fatalf("get cleared source: %v", err)
+	}
+	if cleared.Width != 0 || cleared.Height != 0 || cleared.DurationMs != 0 {
+		t.Fatalf("expected cleared media meta, got %+v", cleared)
+	}
 }

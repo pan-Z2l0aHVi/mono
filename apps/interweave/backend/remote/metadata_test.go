@@ -1,7 +1,10 @@
+// cspell:ignore ftyp moov mdat isom mvhd tkhd hdlr mdia trak
 package remote_test
 
 import (
+	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
 	"io"
 	"net/http"
@@ -264,5 +267,71 @@ func TestFetcher_FetchURL_DetectsEmbedBlockedHeaders(t *testing.T) {
 				t.Fatalf("EmbedBlocked = %v, want %v", meta.EmbedBlocked, tc.wantBlocked)
 			}
 		})
+	}
+}
+
+func makeMP4Box(boxType string, payload []byte) []byte {
+	buf := make([]byte, 8+len(payload))
+	binary.BigEndian.PutUint32(buf[0:4], uint32(len(buf)))
+	copy(buf[4:8], boxType)
+	copy(buf[8:], payload)
+	return buf
+}
+
+func makeTrailingMoovMP4(mdatSize int, width int, height int, durationSec uint32) []byte {
+	ftyp := makeMP4Box("ftyp", []byte("isom\x00\x00\x02\x00isom"))
+	mdat := makeMP4Box("mdat", make([]byte, mdatSize))
+
+	// mvhd v0: timescale=1000, duration=durationSec*1000
+	mvhdPayload := make([]byte, 24)
+	binary.BigEndian.PutUint32(mvhdPayload[12:16], 1000)
+	binary.BigEndian.PutUint32(mvhdPayload[16:20], durationSec*1000)
+	mvhd := makeMP4Box("mvhd", mvhdPayload)
+
+	// tkhd v0: width/height at fixed-point 16.16 offsets 76..84
+	tkhdPayload := make([]byte, 84)
+	binary.BigEndian.PutUint32(tkhdPayload[76:80], uint32(width)<<16)
+	binary.BigEndian.PutUint32(tkhdPayload[80:84], uint32(height)<<16)
+	tkhd := makeMP4Box("tkhd", tkhdPayload)
+
+	// hdlr: handler_type = "vide" at offset 8..12
+	hdlrPayload := make([]byte, 12)
+	copy(hdlrPayload[8:12], "vide")
+	mdia := makeMP4Box("mdia", makeMP4Box("hdlr", hdlrPayload))
+	trak := makeMP4Box("trak", append(tkhd, mdia...))
+	moov := makeMP4Box("moov", append(mvhd, trak...))
+
+	var out bytes.Buffer
+	out.Write(ftyp)
+	out.Write(mdat)
+	out.Write(moov)
+	return out.Bytes()
+}
+
+func TestFetchURLProbesTrailingMoovMP4ViaRange(t *testing.T) {
+	mp4Data := makeTrailingMoovMP4(600*1024, 1280, 720, 5)
+	rangeCalls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Range") != "" {
+			rangeCalls++
+		}
+		w.Header().Set("Content-Type", "video/mp4")
+		http.ServeContent(w, r, "clip.mp4", time.Unix(0, 0), bytes.NewReader(mp4Data))
+	}))
+	defer srv.Close()
+
+	f := remote.NewFetcher()
+	meta, reach, err := f.FetchURL(context.Background(), srv.URL+"/clip.mp4")
+	if err != nil {
+		t.Fatalf("FetchURL error: %v", err)
+	}
+	if reach != remote.ReachabilityAvailable {
+		t.Fatalf("expected ReachabilityAvailable, got %v", reach)
+	}
+	if rangeCalls == 0 {
+		t.Fatalf("expected at least 1 HTTP Range request for trailing moov")
+	}
+	if meta.MediaWidth != 1280 || meta.MediaHeight != 720 || meta.DurationMs != 5000 {
+		t.Fatalf("unexpected probed video meta: %+v", meta)
 	}
 }
