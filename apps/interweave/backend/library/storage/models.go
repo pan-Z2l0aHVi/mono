@@ -137,3 +137,16 @@ type TagEdgeAggregate struct {
 	TargetTagID string
 	Weight      int
 }
+
+// ResourceTopologyRow 是图谱拓扑快照所需的单条资源轻量记录（含首选 Source 派生信息）。
+type ResourceTopologyRow struct {
+	ID                    string
+	Title                 string
+	CreatedAt             int64
+	HasPreferredSource    bool
+	PreferredSourceID     string
+	PreferredSourceType   SourceType
+	PreferredLocation     string
+	PreferredMetadataJSON string
+	Available             bool
+}
