@@ -1,0 +1,1036 @@
+package maplayout
+
+import (
+	"context"
+	"encoding/binary"
+	"fmt"
+	"hash/fnv"
+	"math"
+	"sort"
+	"sync"
+)
+
+// StarInput 是星系布局中单颗候选恒星（标签）的结构输入。
+type StarInput struct {
+	TagID         string
+	ResourceCount int
+}
+
+// ResourceInput 是星系布局中单份资源的结构输入（含确定性轨道排序所需的 CreatedAt 与有序 TagIDs）。
+// TagIDs 为空表示彗星（Comet），长度为 1 表示专属行星（S 型），≥2 表示共享行星（P 型）。
+type ResourceInput struct {
+	ResourceID string
+	CreatedAt  int64
+	TagIDs     []string
+}
+
+// GravityInput 是两颗恒星间共现引力的可选输入；ComputeUniverse 会结合资源归属补全并规范化。
+type GravityInput struct {
+	SourceTagID string
+	TargetTagID string
+	Weight      int
+}
+
+// UniverseInput 是星系图确定性布局计算的完整结构输入（不含标题、颜色、缩略图等元数据）。
+type UniverseInput struct {
+	Stars        []StarInput
+	Resources    []ResourceInput
+	GravityLinks []GravityInput
+}
+
+// OrbitKind 区分行星的椭圆轨道类型。
+type OrbitKind string
+
+const (
+	OrbitKindExclusive OrbitKind = "exclusive"
+	OrbitKindShared    OrbitKind = "shared"
+)
+
+// OrbitParams 描述单颗行星的静态开普勒椭圆轨道参数；前端仅按连续公转时钟 t 做三角求值。
+type OrbitParams struct {
+	Kind         OrbitKind
+	SemiMajor    float64
+	SemiMinor    float64
+	FocusShift   float64
+	Rotation     float64
+	InitialPhase float64
+	AngularSpeed float64
+}
+
+// StarLayout 是单颗恒星在宇宙世界坐标系中的静态几何参数。
+type StarLayout struct {
+	TagID          string
+	SystemID       int
+	X              float64
+	Y              float64
+	LocalX         float64
+	LocalY         float64
+	Radius         float64
+	EnvelopeRadius float64
+	TiltAngle      float64
+	Degree         int
+	ResourceCount  int
+	TopPriority    bool
+}
+
+// PlanetLayout 是单颗行星（专属或共享）在宇宙世界坐标系中的初始位置与轨道参数。
+type PlanetLayout struct {
+	ResourceID string
+	SystemID   int
+	StarIDs    []string
+	Shared     bool
+	X          float64
+	Y          float64
+	Radius     float64
+	Orbit      OrbitParams
+}
+
+// CometLayout 是单颗无标签资源在深空外环中的初始位置与缓慢公转参数。
+type CometLayout struct {
+	ResourceID   string
+	X            float64
+	Y            float64
+	Radius       float64
+	OrbitRadius  float64
+	InitialAngle float64
+	AngularSpeed float64
+	TailAngle    float64
+}
+
+// GravityLinkLayout 是恒星间共现引力线的拓扑与星系归属。
+type GravityLinkLayout struct {
+	SourceTagID string
+	TargetTagID string
+	SystemID    int
+	Weight      int
+}
+
+// StarSystemLayout 是单个星系（连通分量）在银河三旋臂上的锚点与包络参数。
+type StarSystemLayout struct {
+	ID             int
+	MultiStar      bool
+	ArmIndex       int
+	SpiralT        float64
+	CenterX        float64
+	CenterY        float64
+	OrbitRadius    float64
+	InitialAngle   float64
+	AngularSpeed   float64
+	BoundingRadius float64
+	StarIDs        []string
+}
+
+// UniverseBounds 是包含全部星系与深空外环彗星的全宇宙世界包围盒。
+type UniverseBounds struct {
+	MinX float64
+	MaxX float64
+	MinY float64
+	MaxY float64
+}
+
+// UniverseLayout 是一次确定性星系布局计算的完整输出。
+type UniverseLayout struct {
+	Systems               []StarSystemLayout
+	Stars                 []StarLayout
+	Planets               []PlanetLayout
+	Comets                []CometLayout
+	GravityLinks          []GravityLinkLayout
+	SystemsEnvelopeRadius float64
+	MaxSpiralT            float64
+	GalacticAngularSpeed  float64
+	Bounds                UniverseBounds
+	TopologyHash          string
+}
+
+const (
+	starMinRadius        = 22.0
+	starMaxRadius        = 32.0
+	planetRadius         = 13.0
+	sharedPlanetRadius   = 14.0
+	cometRadius          = 12.0
+	labelSafeBand        = 28.0
+	ellipseAspect        = 0.72
+	focusEcc             = 0.16
+	orbitStep            = 44.0
+	pOrbitStep           = 42.0
+	pAspect              = 0.78
+	innerCorridor        = 46.0
+	systemGap            = 145.0
+	singleStarGap        = 220.0
+	galacticCoreVoid     = 210.0
+	cometBeltMargin      = 260.0
+	cometRingStep        = 115.0
+	cometMinArc          = 120.0
+	numSpiralArms        = 3
+	spiralR0             = 320.0
+	spiralK              = 0.34
+	galacticAngularSpeed = 0.008
+	cometAngularSpeed    = 0.0055
+)
+
+var goldenAngle = math.Pi * (3 - math.Sqrt(5))
+
+type normalizedUniverse struct {
+	activeStarIDs []string
+	resources     []ResourceInput
+}
+
+// normalizeUniverseInput 过滤零资源空标签与重复归属，产出与输入顺序无关的规范化结构。
+func normalizeUniverseInput(input UniverseInput) normalizedUniverse {
+	declaredStars := make(map[string]struct{}, len(input.Stars))
+	for _, s := range input.Stars {
+		if s.TagID != "" {
+			declaredStars[s.TagID] = struct{}{}
+		}
+	}
+	filterDeclared := len(declaredStars) > 0
+
+	// 按 ResourceID 去重并排序，保证哈希与布局完全确定。
+	resByID := make(map[string]ResourceInput, len(input.Resources))
+	for _, r := range input.Resources {
+		if r.ResourceID == "" {
+			continue
+		}
+		validSet := make(map[string]struct{}, len(r.TagIDs))
+		validTags := make([]string, 0, len(r.TagIDs))
+		for _, tid := range r.TagIDs {
+			if tid == "" {
+				continue
+			}
+			if filterDeclared {
+				if _, ok := declaredStars[tid]; !ok {
+					continue
+				}
+			}
+			if _, dup := validSet[tid]; dup {
+				continue
+			}
+			validSet[tid] = struct{}{}
+			validTags = append(validTags, tid)
+		}
+		sort.Strings(validTags)
+		resByID[r.ResourceID] = ResourceInput{
+			ResourceID: r.ResourceID,
+			CreatedAt:  r.CreatedAt,
+			TagIDs:     validTags,
+		}
+	}
+
+	resources := make([]ResourceInput, 0, len(resByID))
+	activeSet := make(map[string]struct{}, len(declaredStars))
+	for _, r := range resByID {
+		resources = append(resources, r)
+		for _, tid := range r.TagIDs {
+			activeSet[tid] = struct{}{}
+		}
+	}
+	sort.Slice(resources, func(i, j int) bool {
+		return resources[i].ResourceID < resources[j].ResourceID
+	})
+
+	activeStarIDs := make([]string, 0, len(activeSet))
+	for tid := range activeSet {
+		activeStarIDs = append(activeStarIDs, tid)
+	}
+	sort.Strings(activeStarIDs)
+
+	return normalizedUniverse{
+		activeStarIDs: activeStarIDs,
+		resources:     resources,
+	}
+}
+
+// UniverseTopologyHash 计算 64 位 FNV-1a 结构哈希作为星系布局缓存键。
+// 仅纳入有资源标签的有序 tag_id 集合，以及全量资源（含无标签彗星）的有序 resource_id、
+// 不可变 created_at 与有序归属 tag_ids；标题、备注、缩略图、可用性、标签名与颜色变更不影响哈希。
+func UniverseTopologyHash(input UniverseInput) string {
+	norm := normalizeUniverseInput(input)
+	return hashNormalizedUniverse(norm)
+}
+
+func hashNormalizedUniverse(norm normalizedUniverse) string {
+	h := fnv.New64a()
+	var buf [8]byte
+	for _, tid := range norm.activeStarIDs {
+		_, _ = h.Write([]byte{'S'})
+		_, _ = h.Write([]byte(tid))
+		_, _ = h.Write([]byte{0})
+	}
+	for _, r := range norm.resources {
+		_, _ = h.Write([]byte{'R'})
+		_, _ = h.Write([]byte(r.ResourceID))
+		_, _ = h.Write([]byte{0})
+		binary.LittleEndian.PutUint64(buf[:], uint64(r.CreatedAt))
+		_, _ = h.Write(buf[:])
+		binary.LittleEndian.PutUint64(buf[:], uint64(len(r.TagIDs)))
+		_, _ = h.Write(buf[:])
+		for _, tid := range r.TagIDs {
+			_, _ = h.Write([]byte{'T'})
+			_, _ = h.Write([]byte(tid))
+			_, _ = h.Write([]byte{0})
+		}
+	}
+	return fmt.Sprintf("%016x", h.Sum64())
+}
+
+// universeInflight 表示同一星系结构哈希正在进行的共享布局任务，使用引用计数隔离调用方取消。
+type universeInflight struct {
+	done    chan struct{}
+	cancel  context.CancelFunc
+	waiters int
+	res     *UniverseLayout
+	err     error
+}
+
+// UniverseCache 按 64 位结构哈希维护单槽位星系布局内存缓存，并对同哈希并发请求执行取消隔离合并。
+type UniverseCache struct {
+	mu        sync.Mutex
+	lastHash  string
+	lastRes   *UniverseLayout
+	running   map[string]*universeInflight
+	computeFn func(context.Context, UniverseInput) (*UniverseLayout, error)
+}
+
+// NewUniverseCache 创建一个新的星系布局单槽位缓存实例。
+func NewUniverseCache() *UniverseCache {
+	return &UniverseCache{
+		running:   make(map[string]*universeInflight),
+		computeFn: ComputeUniverse,
+	}
+}
+
+// Compute 返回与输入结构对应的确定性星系布局；同哈希命中单槽缓存直接返回，
+// 并发到达的同哈希请求共享单次计算，并在单个调用方取消 ctx 时不连坐其他并发等待者；
+// 仅当全部等待者均取消时才中断后台计算。
+func (c *UniverseCache) Compute(ctx context.Context, input UniverseInput) (*UniverseLayout, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	hash := UniverseTopologyHash(input)
+
+	c.mu.Lock()
+	if c.lastRes != nil && c.lastHash == hash {
+		res := c.lastRes
+		c.mu.Unlock()
+		return res, nil
+	}
+
+	call, exists := c.running[hash]
+	if !exists {
+		workCtx, workCancel := context.WithCancel(context.WithoutCancel(ctx))
+		call = &universeInflight{
+			done:    make(chan struct{}),
+			cancel:  workCancel,
+			waiters: 1,
+		}
+		c.running[hash] = call
+		computeFn := c.computeFn
+		c.mu.Unlock()
+
+		go func() {
+			defer workCancel()
+			res, err := computeFn(workCtx, input)
+
+			c.mu.Lock()
+			call.res = res
+			call.err = err
+			close(call.done)
+			delete(c.running, hash)
+			if err == nil && res != nil {
+				c.lastHash = hash
+				c.lastRes = res
+			}
+			c.mu.Unlock()
+		}()
+	} else {
+		call.waiters++
+		c.mu.Unlock()
+	}
+
+	select {
+	case <-call.done:
+		return call.res, call.err
+	case <-ctx.Done():
+		c.mu.Lock()
+		call.waiters--
+		if call.waiters == 0 {
+			call.cancel()
+		}
+		c.mu.Unlock()
+		return nil, ctx.Err()
+	}
+}
+
+func fnv32a(s string) uint32 {
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(s))
+	return h.Sum32()
+}
+
+func spiralPoint(armIdx int, t float64) (x, y, r, ang float64) {
+	r = spiralR0 * math.Exp(spiralK*t)
+	ang = (float64(armIdx)*2*math.Pi)/float64(numSpiralArms) + t
+	x = math.Cos(ang) * r
+	y = math.Sin(ang) * r
+	return x, y, r, ang
+}
+
+func clampFloat(v, lo, hi float64) float64 {
+	if v < lo {
+		return lo
+	}
+	if v > hi {
+		return hi
+	}
+	return v
+}
+
+func keplerAngularSpeed(semiMajor, refA, baseSpeed, minSpeed, maxSpeed float64) float64 {
+	if semiMajor <= 0 {
+		return minSpeed
+	}
+	raw := baseSpeed * math.Pow(refA/semiMajor, 1.5)
+	return clampFloat(raw, minSpeed, maxSpeed)
+}
+
+func compareResourceOrder(a, b ResourceInput) bool {
+	if a.CreatedAt != b.CreatedAt {
+		return a.CreatedAt < b.CreatedAt
+	}
+	return a.ResourceID < b.ResourceID
+}
+
+// ComputeUniverse 执行确定性星系几何排布：
+// 恒星 log1p 缩放 + S 型 1 行星 1 椭圆轨 + 包络感知多星核 + P 型环多星大椭圆轨 +
+// 银河三旋臂排布 + 360° 深空外环全量彗星。
+func ComputeUniverse(ctx context.Context, input UniverseInput) (*UniverseLayout, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	norm := normalizeUniverseInput(input)
+	hash := hashNormalizedUniverse(norm)
+
+	out := &UniverseLayout{
+		Systems:              make([]StarSystemLayout, 0),
+		Stars:                make([]StarLayout, 0),
+		Planets:              make([]PlanetLayout, 0),
+		Comets:               make([]CometLayout, 0),
+		GravityLinks:         make([]GravityLinkLayout, 0),
+		GalacticAngularSpeed: galacticAngularSpeed,
+		TopologyHash:         hash,
+	}
+	if len(norm.activeStarIDs) == 0 && len(norm.resources) == 0 {
+		return out, nil
+	}
+
+	type starWork struct {
+		tagID            string
+		resourceCount    int
+		exclusivePlanets []ResourceInput
+		radius           float64
+		envRadius        float64
+		tiltAngle        float64
+		localX           float64
+		localY           float64
+		worldX           float64
+		worldY           float64
+		systemID         int
+		degree           int
+		topPriority      bool
+		sPlanets         []PlanetLayout
+	}
+
+	starByID := make(map[string]*starWork, len(norm.activeStarIDs))
+	stars := make([]*starWork, 0, len(norm.activeStarIDs))
+	for _, tid := range norm.activeStarIDs {
+		h := fnv32a(tid)
+		sw := &starWork{
+			tagID:     tid,
+			tiltAngle: (float64(h%360)/360.0)*math.Pi*0.35 - 0.18,
+			systemID:  -1,
+		}
+		starByID[tid] = sw
+		stars = append(stars, sw)
+	}
+
+	// 1. 分类资源：彗星（0 标签）、专属行星（1 标签）、共享行星（≥2 标签），并累计恒星间引力权重。
+	type pairKey struct{ a, b string }
+	pairWeights := make(map[pairKey]int)
+	sharedResources := make([]ResourceInput, 0)
+	cometResources := make([]ResourceInput, 0)
+
+	for _, r := range norm.resources {
+		switch len(r.TagIDs) {
+		case 0:
+			cometResources = append(cometResources, r)
+		case 1:
+			sw := starByID[r.TagIDs[0]]
+			sw.resourceCount++
+			sw.exclusivePlanets = append(sw.exclusivePlanets, r)
+		default:
+			sharedResources = append(sharedResources, r)
+			for _, tid := range r.TagIDs {
+				starByID[tid].resourceCount++
+			}
+			for i := 0; i < len(r.TagIDs); i++ {
+				for j := i + 1; j < len(r.TagIDs); j++ {
+					pairWeights[pairKey{a: r.TagIDs[i], b: r.TagIDs[j]}]++
+				}
+			}
+		}
+	}
+
+	// 2. 恒星 log1p 缩放（严格钳制在 [starMinRadius, starMaxRadius]，比值 ≤ 3×）。
+	if len(stars) > 0 {
+		minLog := math.Inf(1)
+		maxLog := math.Inf(-1)
+		for _, sw := range stars {
+			lv := math.Log1p(float64(sw.resourceCount))
+			if lv < minLog {
+				minLog = lv
+			}
+			if lv > maxLog {
+				maxLog = lv
+			}
+		}
+		logSpan := maxLog - minLog
+		for _, sw := range stars {
+			if logSpan <= 1e-9 {
+				sw.radius = starMinRadius
+			} else {
+				ratio := (math.Log1p(float64(sw.resourceCount)) - minLog) / logSpan
+				sw.radius = starMinRadius + ratio*(starMaxRadius-starMinRadius)
+			}
+		}
+	}
+
+	// 3. 为每颗恒星排布 S 型专属椭圆轨道（1 行星 1 轨，按 CreatedAt ASC, ResourceID ASC 确定性排序）。
+	for _, sw := range stars {
+		sort.Slice(sw.exclusivePlanets, func(i, j int) bool {
+			return compareResourceOrder(sw.exclusivePlanets[i], sw.exclusivePlanets[j])
+		})
+		minEnv := sw.radius + labelSafeBand + 26.0
+		if len(sw.exclusivePlanets) == 0 {
+			sw.envRadius = minEnv
+			continue
+		}
+		baseA := (sw.radius + labelSafeBand + planetRadius + 28.0) / (1.0 - focusEcc)
+		maxExtent := minEnv
+		cosR := math.Cos(sw.tiltAngle)
+		sinR := math.Sin(sw.tiltAngle)
+		sw.sPlanets = make([]PlanetLayout, 0, len(sw.exclusivePlanets))
+		for k, res := range sw.exclusivePlanets {
+			a := baseA + float64(k)*orbitStep
+			b := a * ellipseAspect
+			fShift := a * focusEcc
+			theta := -math.Pi*0.35 + float64(k)*goldenAngle*1.15
+			ex := fShift + math.Cos(theta)*a
+			ey := math.Sin(theta) * b
+			localX := ex*cosR - ey*sinR
+			localY := ex*sinR + ey*cosR
+			sw.sPlanets = append(sw.sPlanets, PlanetLayout{
+				ResourceID: res.ResourceID,
+				StarIDs:    []string{sw.tagID},
+				Shared:     false,
+				X:          localX,
+				Y:          localY,
+				Radius:     planetRadius,
+				Orbit: OrbitParams{
+					Kind:         OrbitKindExclusive,
+					SemiMajor:    a,
+					SemiMinor:    b,
+					FocusShift:   fShift,
+					Rotation:     sw.tiltAngle,
+					InitialPhase: theta,
+					AngularSpeed: keplerAngularSpeed(a, 120.0, 0.055, 0.006, 0.08),
+				},
+			})
+			extent := a*(1.0+focusEcc) + planetRadius + 30.0
+			if extent > maxExtent {
+				maxExtent = extent
+			}
+		}
+		sw.envRadius = maxExtent
+	}
+
+	// 4. 构建恒星间引力邻接与连通分量（StarSystem）。
+	starIdxByID := make(map[string]int, len(stars))
+	for i, sw := range stars {
+		starIdxByID[sw.tagID] = i
+	}
+	parent := make([]int, len(stars))
+	for i := range parent {
+		parent[i] = i
+	}
+	var find func(int) int
+	find = func(x int) int {
+		for parent[x] != x {
+			parent[x] = parent[parent[x]]
+			x = parent[x]
+		}
+		return x
+	}
+	union := func(a, b int) {
+		ra, rb := find(a), find(b)
+		if ra != rb {
+			if ra < rb {
+				parent[rb] = ra
+			} else {
+				parent[ra] = rb
+			}
+		}
+	}
+
+	gravityKeys := make([]pairKey, 0, len(pairWeights))
+	for pk := range pairWeights {
+		gravityKeys = append(gravityKeys, pk)
+	}
+	sort.Slice(gravityKeys, func(i, j int) bool {
+		if gravityKeys[i].a != gravityKeys[j].a {
+			return gravityKeys[i].a < gravityKeys[j].a
+		}
+		return gravityKeys[i].b < gravityKeys[j].b
+	})
+
+	for _, pk := range gravityKeys {
+		u := starIdxByID[pk.a]
+		v := starIdxByID[pk.b]
+		stars[u].degree++
+		stars[v].degree++
+		union(u, v)
+	}
+
+	compStarsMap := make(map[int][]*starWork)
+	for i, sw := range stars {
+		r := find(i)
+		compStarsMap[r] = append(compStarsMap[r], sw)
+	}
+
+	type systemWork struct {
+		id        int
+		minTagID  string
+		multiStar bool
+		stars     []*starWork
+		shared    []ResourceInput
+		pPlanets  []PlanetLayout
+		links     []GravityLinkLayout
+		armIndex  int
+		spiralT   float64
+		centerX   float64
+		centerY   float64
+		boundingR float64
+	}
+
+	compRoots := make([]int, 0, len(compStarsMap))
+	for r := range compStarsMap {
+		compRoots = append(compRoots, r)
+	}
+	sort.Ints(compRoots)
+
+	systems := make([]*systemWork, 0, len(compRoots))
+	systemByRoot := make(map[int]*systemWork, len(compRoots))
+	for _, r := range compRoots {
+		cStars := compStarsMap[r]
+		sort.Slice(cStars, func(i, j int) bool {
+			if cStars[i].resourceCount != cStars[j].resourceCount {
+				return cStars[i].resourceCount > cStars[j].resourceCount
+			}
+			return cStars[i].tagID < cStars[j].tagID
+		})
+		minID := cStars[0].tagID
+		for _, sw := range cStars[1:] {
+			if sw.tagID < minID {
+				minID = sw.tagID
+			}
+		}
+		cStars[0].topPriority = true
+		sys := &systemWork{
+			minTagID:  minID,
+			multiStar: len(cStars) >= 2,
+			stars:     cStars,
+		}
+		systems = append(systems, sys)
+		systemByRoot[r] = sys
+	}
+
+	for _, res := range sharedResources {
+		r := find(starIdxByID[res.TagIDs[0]])
+		systemByRoot[r].shared = append(systemByRoot[r].shared, res)
+	}
+	for _, pk := range gravityKeys {
+		r := find(starIdxByID[pk.a])
+		systemByRoot[r].links = append(systemByRoot[r].links, GravityLinkLayout{
+			SourceTagID: pk.a,
+			TargetTagID: pk.b,
+			Weight:      pairWeights[pk],
+		})
+	}
+
+	// 5. 星系内部几何：单星系直接居中，多星系执行包络感知 FR + 硬分离 + P 型环多星大椭圆轨道。
+	for _, sys := range systems {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if !sys.multiStar {
+			sys.stars[0].localX = 0
+			sys.stars[0].localY = 0
+			sys.boundingR = sys.stars[0].envRadius
+			continue
+		}
+
+		m := len(sys.stars)
+		avgEnv := 0.0
+		for _, sw := range sys.stars {
+			avgEnv += sw.envRadius
+		}
+		avgEnv /= float64(m)
+
+		for i, sw := range sys.stars {
+			ang := (float64(i) * 2 * math.Pi) / float64(m)
+			if m != 2 {
+				ang -= math.Pi / 2
+			}
+			initR := avgEnv*1.35 + 60.0
+			sw.localX = math.Cos(ang) * initR
+			sw.localY = math.Sin(ang) * initR
+		}
+
+		for iter := 0; iter < 140; iter++ {
+			if iter%16 == 0 {
+				if err := ctx.Err(); err != nil {
+					return nil, err
+				}
+			}
+			for _, l := range sys.links {
+				sa := starByID[l.SourceTagID]
+				sb := starByID[l.TargetTagID]
+				dx := sb.localX - sa.localX
+				dy := sb.localY - sa.localY
+				dist := math.Hypot(dx, dy)
+				if dist < 1e-6 {
+					dist = 1
+					dx = 1
+					dy = 0
+				}
+				target := sa.envRadius + sb.envRadius + innerCorridor
+				diff := (dist - target) * 0.14
+				ux, uy := dx/dist, dy/dist
+				sa.localX += ux * diff * 0.5
+				sa.localY += uy * diff * 0.5
+				sb.localX -= ux * diff * 0.5
+				sb.localY -= uy * diff * 0.5
+			}
+			for i := 0; i < m; i++ {
+				for j := i + 1; j < m; j++ {
+					sa, sb := sys.stars[i], sys.stars[j]
+					dx := sb.localX - sa.localX
+					dy := sb.localY - sa.localY
+					dist := math.Hypot(dx, dy)
+					if dist < 1e-4 {
+						dx = 0.1 * float64((i%3)-1)
+						dy = 0.1 * float64((j%3)-1)
+						if dx == 0 && dy == 0 {
+							dx = 0.1
+						}
+						dist = math.Hypot(dx, dy)
+					}
+					minD := sa.envRadius + sb.envRadius + innerCorridor
+					if dist < minD {
+						push := (minD - dist) * 0.55
+						ux, uy := dx/dist, dy/dist
+						sa.localX -= ux * push
+						sa.localY -= uy * push
+						sb.localX += ux * push
+						sb.localY += uy * push
+					}
+				}
+			}
+		}
+
+		// 最终硬分离收口，确保任意两颗恒星的专属轨道包络绝对零相交。
+		for pass := 0; pass < 40; pass++ {
+			moved := false
+			for i := 0; i < m; i++ {
+				for j := i + 1; j < m; j++ {
+					sa, sb := sys.stars[i], sys.stars[j]
+					dx := sb.localX - sa.localX
+					dy := sb.localY - sa.localY
+					dist := math.Hypot(dx, dy)
+					if dist < 1e-4 {
+						dx, dy, dist = 1, 0, 1
+					}
+					minD := sa.envRadius + sb.envRadius + innerCorridor
+					if dist < minD-1e-3 {
+						push := (minD-dist)*0.5 + 0.5
+						ux, uy := dx/dist, dy/dist
+						sa.localX -= ux * push
+						sa.localY -= uy * push
+						sb.localX += ux * push
+						sb.localY += uy * push
+						moved = true
+					}
+				}
+			}
+			if !moved {
+				break
+			}
+		}
+
+		var sumX, sumY float64
+		for _, sw := range sys.stars {
+			sumX += sw.localX
+			sumY += sw.localY
+		}
+		meanX, meanY := sumX/float64(m), sumY/float64(m)
+		innerCoreR := 0.0
+		for _, sw := range sys.stars {
+			sw.localX -= meanX
+			sw.localY -= meanY
+			ext := math.Hypot(sw.localX, sw.localY) + sw.envRadius
+			if ext > innerCoreR {
+				innerCoreR = ext
+			}
+		}
+
+		// P 型环多星大椭圆轨道（1 共享行星 1 轨，按归属恒星数 ASC、CreatedAt ASC、ResourceID ASC 确定性排序）。
+		sort.Slice(sys.shared, func(i, j int) bool {
+			if len(sys.shared[i].TagIDs) != len(sys.shared[j].TagIDs) {
+				return len(sys.shared[i].TagIDs) < len(sys.shared[j].TagIDs)
+			}
+			return compareResourceOrder(sys.shared[i], sys.shared[j])
+		})
+
+		majorTilt := -0.14
+		if m == 2 {
+			majorTilt = math.Atan2(sys.stars[1].localY-sys.stars[0].localY, sys.stars[1].localX-sys.stars[0].localX)
+		}
+		cosT := math.Cos(majorTilt)
+		sinT := math.Sin(majorTilt)
+		minB := innerCoreR + sharedPlanetRadius + 38.0
+		baseA := minB / pAspect
+		maxExtent := innerCoreR
+
+		sys.pPlanets = make([]PlanetLayout, 0, len(sys.shared))
+		for k, res := range sys.shared {
+			a := baseA + float64(k)*pOrbitStep
+			b := a * pAspect
+			theta := -math.Pi*0.42 + float64(k)*goldenAngle*1.18
+			ex := math.Cos(theta) * a
+			ey := math.Sin(theta) * b
+			px := ex*cosT - ey*sinT
+			py := ex*sinT + ey*cosT
+			starIDs := make([]string, len(res.TagIDs))
+			copy(starIDs, res.TagIDs)
+			sys.pPlanets = append(sys.pPlanets, PlanetLayout{
+				ResourceID: res.ResourceID,
+				StarIDs:    starIDs,
+				Shared:     true,
+				X:          px,
+				Y:          py,
+				Radius:     sharedPlanetRadius,
+				Orbit: OrbitParams{
+					Kind:         OrbitKindShared,
+					SemiMajor:    a,
+					SemiMinor:    b,
+					FocusShift:   0,
+					Rotation:     majorTilt,
+					InitialPhase: theta,
+					AngularSpeed: keplerAngularSpeed(a, 260.0, 0.032, 0.004, 0.045),
+				},
+			})
+			ext := a + sharedPlanetRadius + 34.0
+			if ext > maxExtent {
+				maxExtent = ext
+			}
+		}
+		sys.boundingR = maxExtent
+	}
+
+	// 6. 银河三旋臂排布（围绕中心不可见黑洞 (0,0)：多星系优先内旋臂，单星系排布在外围旋臂并拉大留白）。
+	sort.Slice(systems, func(i, j int) bool {
+		if systems[i].multiStar != systems[j].multiStar {
+			return systems[i].multiStar
+		}
+		if math.Abs(systems[i].boundingR-systems[j].boundingR) > 1e-6 {
+			return systems[i].boundingR > systems[j].boundingR
+		}
+		return systems[i].minTagID < systems[j].minTagID
+	})
+
+	armCursors := [numSpiralArms]float64{0.4, 0.4, 0.4}
+	placed := make([]*systemWork, 0, len(systems))
+	maxSpiralT := 4.2
+
+	for idx, sys := range systems {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		sys.id = idx + 1
+		gap := singleStarGap
+		minT := 3.2
+		if sys.multiStar {
+			gap = systemGap
+			minT = 0.5
+		}
+
+		bestArm := 0
+		for a := 1; a < numSpiralArms; a++ {
+			if armCursors[a] < armCursors[bestArm] {
+				bestArm = a
+			}
+		}
+
+		t := math.Max(armCursors[bestArm], minT)
+		for {
+			px, py, pr, _ := spiralPoint(bestArm, t)
+			ok := pr >= galacticCoreVoid+sys.boundingR
+			if ok {
+				for _, other := range placed {
+					otherGap := singleStarGap
+					if other.multiStar {
+						otherGap = systemGap
+					}
+					needed := sys.boundingR + other.boundingR + math.Max(gap, otherGap)
+					if math.Hypot(px-other.centerX, py-other.centerY) < needed {
+						ok = false
+						break
+					}
+				}
+			}
+			if ok {
+				sys.armIndex = bestArm
+				sys.spiralT = t
+				sys.centerX = px
+				sys.centerY = py
+				placed = append(placed, sys)
+				armCursors[bestArm] = t + 0.55
+				if t+1.15 > maxSpiralT {
+					maxSpiralT = t + 1.15
+				}
+				break
+			}
+			t += 0.04
+		}
+	}
+
+	// 7. 组装世界坐标下的星系、恒星、行星与引力线输出。
+	systemsEnvelopeR := 260.0
+	for _, sys := range placed {
+		envDist := math.Hypot(sys.centerX, sys.centerY) + sys.boundingR
+		if envDist > systemsEnvelopeR {
+			systemsEnvelopeR = envDist
+		}
+		starIDs := make([]string, len(sys.stars))
+		for i, sw := range sys.stars {
+			sw.systemID = sys.id
+			sw.worldX = sys.centerX + sw.localX
+			sw.worldY = sys.centerY + sw.localY
+			starIDs[i] = sw.tagID
+			out.Stars = append(out.Stars, StarLayout{
+				TagID:          sw.tagID,
+				SystemID:       sys.id,
+				X:              sw.worldX,
+				Y:              sw.worldY,
+				LocalX:         sw.localX,
+				LocalY:         sw.localY,
+				Radius:         sw.radius,
+				EnvelopeRadius: sw.envRadius,
+				TiltAngle:      sw.tiltAngle,
+				Degree:         sw.degree,
+				ResourceCount:  sw.resourceCount,
+				TopPriority:    sw.topPriority,
+			})
+			for _, pl := range sw.sPlanets {
+				pl.SystemID = sys.id
+				pl.X = sw.worldX + pl.X
+				pl.Y = sw.worldY + pl.Y
+				out.Planets = append(out.Planets, pl)
+			}
+		}
+		for _, pl := range sys.pPlanets {
+			pl.SystemID = sys.id
+			pl.X = sys.centerX + pl.X
+			pl.Y = sys.centerY + pl.Y
+			out.Planets = append(out.Planets, pl)
+		}
+		for _, gl := range sys.links {
+			gl.SystemID = sys.id
+			out.GravityLinks = append(out.GravityLinks, gl)
+		}
+		out.Systems = append(out.Systems, StarSystemLayout{
+			ID:             sys.id,
+			MultiStar:      sys.multiStar,
+			ArmIndex:       sys.armIndex,
+			SpiralT:        sys.spiralT,
+			CenterX:        sys.centerX,
+			CenterY:        sys.centerY,
+			OrbitRadius:    math.Hypot(sys.centerX, sys.centerY),
+			InitialAngle:   math.Atan2(sys.centerY, sys.centerX),
+			AngularSpeed:   galacticAngularSpeed,
+			BoundingRadius: sys.boundingR,
+			StarIDs:        starIDs,
+		})
+	}
+
+	// 8. 360° 深空外环彗星（全量常驻，不截断不折叠，按 CreatedAt ASC, ResourceID ASC 确定性排布）。
+	sort.Slice(cometResources, func(i, j int) bool {
+		return compareResourceOrder(cometResources[i], cometResources[j])
+	})
+	cometInnerR := systemsEnvelopeR + cometBeltMargin
+	cometOuterR := cometInnerR
+	for idx, ring := 0, 0; idx < len(cometResources); ring++ {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		r := cometInnerR + float64(ring)*cometRingStep
+		capOnRing := int(math.Floor((2 * math.Pi * r) / cometMinArc))
+		if capOnRing < 10 {
+			capOnRing = 10
+		}
+		take := capOnRing
+		if remain := len(cometResources) - idx; remain < take {
+			take = remain
+		}
+		phase := float64(ring) * 0.31
+		if ring%2 == 1 {
+			phase += math.Pi / float64(take)
+		}
+		for k := 0; k < take; k++ {
+			c := cometResources[idx+k]
+			h := fnv32a(c.ResourceID)
+			angJitter := (float64(h%1000)/1000.0 - 0.5) * (math.Pi / float64(take)) * 0.35
+			radJitter := (float64((h>>10)%1000)/1000.0 - 0.5) * 28.0
+			ang := phase + (float64(k)*2*math.Pi)/float64(take) + angJitter
+			rad := r + radJitter
+			out.Comets = append(out.Comets, CometLayout{
+				ResourceID:   c.ResourceID,
+				X:            math.Cos(ang) * rad,
+				Y:            math.Sin(ang) * rad,
+				Radius:       cometRadius,
+				OrbitRadius:  rad,
+				InitialAngle: ang,
+				AngularSpeed: cometAngularSpeed,
+				TailAngle:    ang - math.Pi*0.38,
+			})
+			if ext := rad + cometRadius + 36.0; ext > cometOuterR {
+				cometOuterR = ext
+			}
+		}
+		idx += take
+	}
+
+	worldR := systemsEnvelopeR + 80.0
+	if len(out.Comets) > 0 && cometOuterR+60.0 > worldR {
+		worldR = cometOuterR + 60.0
+	}
+	out.SystemsEnvelopeRadius = systemsEnvelopeR
+	out.MaxSpiralT = maxSpiralT
+	out.Bounds = UniverseBounds{
+		MinX: -worldR,
+		MaxX: worldR,
+		MinY: -worldR,
+		MaxY: worldR,
+	}
+
+	return out, nil
+}

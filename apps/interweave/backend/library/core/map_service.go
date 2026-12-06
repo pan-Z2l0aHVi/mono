@@ -3,6 +3,8 @@ package core
 import (
 	"context"
 	"database/sql"
+
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
 )
 
 // GetTagGraph 在单个 SQLite 只读事务内读取纯语义标签共现网络，保证快照一致。
@@ -192,6 +194,80 @@ func (s *Library) ListUnconnectedResources(ctx context.Context, limit, offset in
 		}
 		result.Total = total
 		result.HasMore = limit > 0 && offset+len(result.Resources) < total
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+// GetResourceTagTopology 在单个 SQLite 只读事务内一次性读取有资源标签、标签共现边
+// 以及全量资源的轻量元数据与有序归属 tag_ids，避免跨事务快照撕裂。
+// 零 2D 几何或星系视觉耦合，保持纯语义核心边界。
+func (s *Library) GetResourceTagTopology(ctx context.Context) (*ResourceTagTopology, error) {
+	result := &ResourceTagTopology{
+		TagNodes:  make([]TagAggregate, 0),
+		TagEdges:  make([]TagEdge, 0),
+		Resources: make([]ResourceTopologyItem, 0),
+	}
+
+	err := s.db.WithReadTx(ctx, func(tx *sql.Tx) error {
+		nodes, err := s.mapQueries.TagNodes(ctx, tx)
+		if err != nil {
+			return err
+		}
+		edges, err := s.mapQueries.TagEdges(ctx, tx)
+		if err != nil {
+			return err
+		}
+		rows, err := s.mapQueries.ResourceTopologyRows(ctx, tx)
+		if err != nil {
+			return err
+		}
+		taggingsByRes, err := s.mapQueries.AllTaggingsOrdered(ctx, tx)
+		if err != nil {
+			return err
+		}
+
+		if nodes != nil {
+			result.TagNodes = nodes
+		}
+		if edges != nil {
+			result.TagEdges = edges
+		}
+
+		items := make([]ResourceTopologyItem, 0, len(rows))
+		for _, row := range rows {
+			kind := storage.ResourceKindFile
+			available := true
+			if row.HasPreferredSource {
+				kind = ResourceKindForSource(storage.SourceModel{
+					ID:           row.PreferredSourceID,
+					ResourceID:   row.ID,
+					Type:         row.PreferredSourceType,
+					Location:     row.PreferredLocation,
+					MetadataJSON: row.PreferredMetadataJSON,
+					Available:    row.Available,
+				})
+				available = row.Available
+			}
+			tagIDs := taggingsByRes[row.ID]
+			if tagIDs == nil {
+				tagIDs = []string{}
+			}
+			items = append(items, ResourceTopologyItem{
+				ID:                  row.ID,
+				Title:               row.Title,
+				CreatedAt:           row.CreatedAt,
+				Kind:                kind,
+				PreferredSourceID:   row.PreferredSourceID,
+				PreferredSourceType: row.PreferredSourceType,
+				Available:           available,
+				TagIDs:              tagIDs,
+			})
+		}
+		result.Resources = items
 		return nil
 	})
 	if err != nil {
