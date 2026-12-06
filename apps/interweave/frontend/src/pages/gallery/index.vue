@@ -216,6 +216,7 @@ function handleAdvancedFilterOpenChange(event: WebUiEvent<WebUiDrawer, 'open-cha
 
 function startResourceRename(resource: ResourceView) {
   activeResourceId.value = resource.id
+  previewOpen.value = false
   advancedFilterOpen.value = false
   detailOpen.value = true
   editingNameKey.value = DRAWER_TITLE_EDITOR_KEY
