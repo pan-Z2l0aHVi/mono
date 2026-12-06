@@ -993,7 +993,7 @@ describe('ResourceList：触屏长按 menu', () => {
     const setChecked = vi.fn<SetChecked>()
     const mounted = await mountList(
       [resource({ id: 'r1' }), resource({ id: 'r2', available: false, sources: [missingSource()] })],
-      [],
+      ['r2'],
       { selectionMode: true },
       { onSetChecked: setChecked }
     )
@@ -2380,6 +2380,47 @@ describe('ResourceList：设为桌面壁纸菜单', () => {
       row.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', ctrlKey: true, bubbles: true, cancelable: true }))
       await nextTick()
       expect(onCopy).toHaveBeenCalledExactlyOnceWith(fileRes)
+    } finally {
+      mounted.unmount()
+    }
+  })
+
+  it('选择态下未勾选项禁用右键菜单，仅勾选 1 项时勾选项右键仅启用批量删除', async () => {
+    const onDeleteSelected = vi.fn<() => void>()
+    const onDelete = vi.fn<() => void>()
+    const mounted = await mountList(
+      [resource({ id: 'r1' }), resource({ id: 'r2' })],
+      ['r1'],
+      { selectionMode: true },
+      { onDeleteSelected, onDelete }
+    )
+    try {
+      const ctxMenu = mounted.host.querySelector('web-ui-context-menu') as HTMLElement & {
+        openAt: (x: number, y: number) => void
+      }
+      const openSpy = vi.spyOn(ctxMenu, 'openAt').mockImplementation(() => {})
+
+      // 未勾选的 r2 禁用右键菜单
+      mounted.rows[1].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+      await nextTick()
+      expect(openSpy).not.toHaveBeenCalled()
+
+      // 已勾选的 r1 打开右键菜单：仅「批量删除」可用，其余全部禁用
+      mounted.rows[0].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+      await nextTick()
+
+      const items = [...mounted.host.querySelectorAll('web-ui-context-menu > .contents > web-ui-dropdown-item')]
+      const deleteItem = items.at(-1)!
+      expect(deleteItem.textContent?.trim()).toBe('批量删除')
+      expect(deleteItem.hasAttribute('disabled')).toBe(false)
+      for (const item of items.slice(0, -1)) {
+        expect(item.hasAttribute('disabled')).toBe(true)
+      }
+
+      ;(deleteItem as HTMLElement).click()
+      await nextTick()
+      expect(onDeleteSelected).toHaveBeenCalledOnce()
+      expect(onDelete).not.toHaveBeenCalled()
     } finally {
       mounted.unmount()
     }

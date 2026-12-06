@@ -16,6 +16,7 @@ const props = defineProps<{
   audioPlaying: boolean
   audioActive: boolean
   audioProgress: number
+  audioCurrentTimeMs?: number
 }>()
 
 const emit = defineEmits<{
@@ -125,6 +126,21 @@ const videoBadgeText = computed(() => {
   if (!durationText.value) return ''
   if (canPlayHoverVideo.value) {
     return `${currentVideoTimeText.value} / ${durationText.value}`
+  }
+  return durationText.value
+})
+
+const currentAudioTimeText = computed(() => {
+  const rawMs = props.audioCurrentTimeMs ?? 0
+  const currentMs =
+    rawMs > 0 ? rawMs : effectiveDurationMs.value > 0 ? Math.round(props.audioProgress * effectiveDurationMs.value) : 0
+  return formatMediaDuration(currentMs) || '00:00'
+})
+
+const audioBadgeText = computed(() => {
+  if (!durationText.value) return ''
+  if (props.audioActive) {
+    return `${currentAudioTimeText.value} / ${durationText.value}`
   }
   return durationText.value
 })
@@ -464,10 +480,14 @@ onBeforeUnmount(() => {
         </web-ui-theme>
       </div>
 
-      <!-- 音频悬停时右上角深色玻璃时长胶囊（top=8px, right=8px） -->
+      <!-- 音频右上角深色玻璃时长胶囊（top=8px, right=8px；播放/激活时常驻展示 当前进度 / 总时长） -->
       <div
-        v-if="isAudio && durationText"
-        class="absolute top-2 right-2 flex pointer-events-none opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 transition-opacity duration-150"
+        v-if="isAudio && audioBadgeText"
+        data-audio-time-badge
+        class="absolute top-2 right-2 flex pointer-events-none transition-opacity duration-150"
+        :class="
+          audioActive ? 'opacity-100' : 'opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100'
+        "
       >
         <web-ui-theme appearance="dark" no-reveal class="flex">
           <web-ui-button
@@ -477,7 +497,7 @@ onBeforeUnmount(() => {
             aria-hidden="true"
             class="[--wui-button-px:8px] [--wui-font-size:12px] font-mono font-medium tabular-nums"
           >
-            {{ durationText }}
+            {{ audioBadgeText }}
           </web-ui-button>
         </web-ui-theme>
       </div>

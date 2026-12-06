@@ -15,6 +15,7 @@ import ciSettingsFuture from './ci-settings-future'
 import codexCheck from './codex-check'
 import codexSidebar from './codex-sidebar'
 import codiconEye from './codicon-eye'
+import cooliconsBox from './coolicons-box'
 import cooliconsBoxOffRound from './coolicons-box-off-round'
 import cooliconsBoxTaped from './coolicons-box-taped'
 import cooliconsHeading1Bulk from './coolicons-heading-1-bulk'
@@ -24,7 +25,6 @@ import cooliconsHeading4Bulk from './coolicons-heading-4-bulk'
 import cooliconsHeading5Bulk from './coolicons-heading-5-bulk'
 import cooliconsHeading6Bulk from './coolicons-heading-6-bulk'
 import emojioneMonotoneStopButton from './emojione-monotone-stop-button'
-import fluentBoxMultiple24Regular from './fluent-box-multiple-24-regular'
 import fluentFolder24Filled from './fluent-folder-24-filled'
 import fluentMusicNoteOff220Regular from './fluent-music-note-off-2-20-regular'
 import fluentTagSearch24Regular from './fluent-tag-search-24-regular'
@@ -158,6 +158,7 @@ export const iconGallery: Record<string, IconifyIcon> = {
   codexCheck,
   codexSidebar,
   codiconEye,
+  cooliconsBox,
   cooliconsBoxOffRound,
   cooliconsBoxTaped,
   cooliconsHeading1Bulk,
@@ -167,7 +168,6 @@ export const iconGallery: Record<string, IconifyIcon> = {
   cooliconsHeading5Bulk,
   cooliconsHeading6Bulk,
   emojioneMonotoneStopButton,
-  fluentBoxMultiple24Regular,
   fluentFolder24Filled,
   fluentMusicNoteOff220Regular,
   fluentTagSearch24Regular,

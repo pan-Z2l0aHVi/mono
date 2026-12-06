@@ -521,7 +521,6 @@ export class WebUiSegmented extends FormAssociated(LitElement) {
         @pointercancel=${this.handlePointerUp}
         @pointerleave=${this.handlePointerLeave}
       >
-        <span class="wui-segmented-backdrop" aria-hidden="true"></span>
         <span class="wui-glass wui-segmented-indicator"></span>
         <slot></slot>
       </div>

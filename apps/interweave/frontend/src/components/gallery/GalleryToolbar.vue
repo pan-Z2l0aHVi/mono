@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { WebUiEvent, WebUiInput, WebUiSegmented, WebUiSelect } from '@greypan/web-ui'
 import {
-  fluentBoxMultiple24Regular,
+  cooliconsBox,
   heroiconsBarsArrowDown16Solid,
   heroiconsBarsArrowUp16Solid,
   lucideChevronLeft,
@@ -95,7 +95,7 @@ const sortOptions: Array<{ value: GallerySortOption; label: string }> = [
 
 const sortTriggerIcon = computed(() => {
   if (props.sort === 'name') return tablerSortAscendingLetters
-  if (props.sort === 'sizeBytes') return fluentBoxMultiple24Regular
+  if (props.sort === 'sizeBytes') return cooliconsBox
   if (props.sort === 'createdAt') return tablerClockPlus
   return lucideRotateCwClock
 })
@@ -173,7 +173,7 @@ function formatSourceLabel(value: SourceType) {
         <web-ui-segmented
           variant="inset"
           aria-label="媒体类型筛选"
-          class="[--wui-color-surface:var(--wui-color-surface-glass)] [--wui-segmented-backdrop-filter:blur(var(--wui-glass-blur,4px))_saturate(var(--wui-glass-saturation,160%))_brightness(var(--wui-glass-brightness,1.06))]"
+          class="[--wui-color-surface:var(--wui-color-surface-glass)]"
           :value="selectedKind"
           :disabled="selectionMode"
           @change="handleKindChange"
@@ -269,7 +269,7 @@ function formatSourceLabel(value: SourceType) {
       <web-ui-segmented
         variant="inset"
         aria-label="媒体类型筛选"
-        class="[--wui-color-surface:var(--wui-color-surface-glass)] [--wui-segmented-backdrop-filter:blur(var(--wui-glass-blur,4px))_saturate(var(--wui-glass-saturation,160%))_brightness(var(--wui-glass-brightness,1.06))]"
+        class="[--wui-color-surface:var(--wui-color-surface-glass)]"
         :value="selectedKind"
         :disabled="selectionMode"
         @change="handleKindChange"

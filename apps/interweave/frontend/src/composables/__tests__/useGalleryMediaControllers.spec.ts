@@ -136,11 +136,12 @@ describe('useGalleryMediaControllers', () => {
     instances[0]!.onloadedmetadata?.()
     expect(onMetadata).toHaveBeenCalledWith('src-a1', 42_000)
 
-    // Seek jumps currentTime, updates progress, and resumes playback when paused
+    // Seek jumps currentTime, updates progress & currentTimeMs, and resumes playback when paused
     instances[0]!.pause()
     audio.seek(0.5)
     expect(instances[0]!.currentTime).toBe(21)
     expect(audio.progress.value).toBe(0.5)
+    expect(audio.currentTimeMs.value).toBe(21_000)
     expect(instances[0]!.play).toHaveBeenCalledTimes(2)
 
     // Switch track stops first and starts second
@@ -151,6 +152,7 @@ describe('useGalleryMediaControllers', () => {
 
     audio.stop()
     expect(audio.playingAudioId.value).toBeNull()
+    expect(audio.currentTimeMs.value).toBe(0)
     scope.stop()
   })
 })

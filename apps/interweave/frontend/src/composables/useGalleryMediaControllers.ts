@@ -86,6 +86,7 @@ export function useGalleryAudioController(options: AudioControllerOptions = {}) 
   const playingAudioId = ref<string | null>(null)
   const isPlaying = ref(false)
   const progress = ref(0)
+  const currentTimeMs = ref(0)
 
   let audioEl: HTMLAudioElement | null = null
   let currentSourceId: string | null = null
@@ -113,6 +114,7 @@ export function useGalleryAudioController(options: AudioControllerOptions = {}) 
     playingAudioId.value = null
     isPlaying.value = false
     progress.value = 0
+    currentTimeMs.value = 0
     currentSourceId = null
   }
 
@@ -141,6 +143,7 @@ export function useGalleryAudioController(options: AudioControllerOptions = {}) 
     playingAudioId.value = resource.id
     currentSourceId = sourceId
     progress.value = 0
+    currentTimeMs.value = 0
 
     audio.onplay = () => {
       if (audioEl === audio) isPlaying.value = true
@@ -153,6 +156,7 @@ export function useGalleryAudioController(options: AudioControllerOptions = {}) 
     }
     audio.ontimeupdate = () => {
       if (audioEl !== audio) return
+      currentTimeMs.value = Math.max(0, Math.round(audio.currentTime * 1000))
       if (Number.isFinite(audio.duration) && audio.duration > 0) {
         progress.value = Math.min(1, Math.max(0, audio.currentTime / audio.duration))
       }
@@ -178,6 +182,7 @@ export function useGalleryAudioController(options: AudioControllerOptions = {}) 
     const clamped = Math.min(1, Math.max(0, ratio))
     if (Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
       audioEl.currentTime = clamped * audioEl.duration
+      currentTimeMs.value = Math.round(clamped * audioEl.duration * 1000)
       progress.value = clamped
       if (audioEl.paused) {
         const activeAudio = audioEl
@@ -196,6 +201,7 @@ export function useGalleryAudioController(options: AudioControllerOptions = {}) 
     playingAudioId,
     isPlaying,
     progress,
+    currentTimeMs,
     toggle,
     seek,
     stop

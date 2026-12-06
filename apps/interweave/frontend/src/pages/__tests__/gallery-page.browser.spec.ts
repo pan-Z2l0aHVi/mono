@@ -331,17 +331,23 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     // 全局仅挂载 1 个共享 web-ui-context-menu
     expect(host.querySelectorAll('web-ui-context-menu').length).toBe(1)
 
-    // 进入选择态并全选（3 项），右键卡片验证仅「批量删除」可用、其余项禁用
+    // 进入选择态：未勾选卡片禁用右键菜单，勾选 1 张卡片后右键仅「批量删除」可用、其余项禁用
     const selectBtn = Array.from(host.querySelectorAll<HTMLElement>('web-ui-button')).find(btn =>
       btn.textContent?.includes('选择')
     )!
     selectBtn.click()
     await nextTick()
-    const selectAllBtn = Array.from(host.querySelectorAll<HTMLElement>('web-ui-button')).find(btn =>
-      btn.textContent?.includes('全选')
-    )!
-    selectAllBtn.click()
-    await waitFor(() => selectAllBtn.textContent?.includes('取消全选') ?? false, '全选 3 项')
+
+    // 未勾选状态右键卡片不弹出菜单
+    imgCard!.dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 200 })
+    )
+    await new Promise(resolve => setTimeout(resolve, 80))
+    expect(document.querySelector('web-ui-context-menu[open]')).toBeNull()
+
+    // 勾选 imgCard（单选 1 项）后右键应弹出且仅「批量删除」可用
+    imgCard!.click()
+    await nextTick()
 
     imgCard!.dispatchEvent(
       new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 200 })
@@ -466,9 +472,57 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     const labelRect = badgeLabel.getBoundingClientRect()
     expect(Math.abs(labelRect.top - btnRect.top - (btnRect.bottom - labelRect.bottom))).toBeLessThanOrEqual(0.5)
 
-    // web-ui-layout header-glow 默认模糊半径为 8px
+    // web-ui-layout header-glow 三层渐进模糊（2px / 4px / 8px）
     const layout = host.querySelector('web-ui-layout')!
     const layoutHeader = layout.shadowRoot!.querySelector('header.wui-glow')!
     expect(getComputedStyle(layoutHeader, '::after').backdropFilter).toContain('blur(8px)')
+    expect(layoutHeader.querySelectorAll('.header-glow-layer').length).toBe(2)
+
+    // 音频卡片播放时右上角常驻展示「当前进度 / 总时长」
+    const OrigAudio = window.Audio
+    let mockAudioPlayed = false
+    class MockAudio {
+      src = ''
+      duration = 95
+      currentTime = 12
+      paused = true
+      onplay: (() => void) | null = null
+      onpause: (() => void) | null = null
+      onended: (() => void) | null = null
+      ontimeupdate: (() => void) | null = null
+      onloadedmetadata: (() => void) | null = null
+      onerror: (() => void) | null = null
+      play() {
+        mockAudioPlayed = true
+        this.paused = false
+        this.onplay?.()
+        this.ontimeupdate?.()
+        return Promise.resolve()
+      }
+      pause() {
+        this.paused = true
+        this.onpause?.()
+      }
+      removeAttribute() {}
+      load() {}
+    }
+    ;(window as unknown as { Audio: typeof Audio }).Audio = MockAudio as unknown as typeof Audio
+    try {
+      const audioCard = Array.from(host.querySelectorAll<HTMLElement>('article')).find(a =>
+        a.textContent?.includes('雨夜白噪音')
+      )!
+      const playBtn = audioCard.querySelector<HTMLElement>('web-ui-button[aria-label^="播放"]')!
+      playBtn.click()
+      await waitFor(
+        () => audioCard.querySelector<HTMLElement>('[data-audio-time-badge]')?.textContent?.includes('/') ?? false,
+        '音频播放时右上角展示当前进度 / 总时长'
+      )
+      expect(mockAudioPlayed).toBe(true)
+      const audioBadgeWrap = audioCard.querySelector<HTMLElement>('[data-audio-time-badge]')!
+      expect(audioBadgeWrap.classList.contains('opacity-100')).toBe(true)
+      expect(audioBadgeWrap.textContent?.trim()).toBe('00:12 / 01:35')
+    } finally {
+      ;(window as unknown as { Audio: typeof Audio }).Audio = OrigAudio
+    }
   })
 })

@@ -56,7 +56,7 @@ const emit = defineEmits<{
   delete: [resource: ResourceView | null]
 }>()
 
-const isBatch = computed(() => props.batchCount > 1)
+const isBatch = computed(() => props.batchCount > 0)
 const openWithMenuLabel = '打开方式'
 const defaultOpenWithAppLabel = '系统默认应用'
 const deleteMenuLabel = computed(() => (isBatch.value ? '批量删除' : '删除'))

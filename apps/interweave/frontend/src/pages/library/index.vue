@@ -89,10 +89,12 @@ function scheduleRestoreLibraryScroll() {
 onBeforeRouteLeave(() => {
   if (isLibraryActive) store.scrollY = window.scrollY
   isLibraryActive = false
+  exitSelectionMode()
 })
 
 onDeactivated(() => {
   isLibraryActive = false
+  exitSelectionMode()
   if (restoreScrollFrame) {
     cancelAnimationFrame(restoreScrollFrame)
     restoreScrollFrame = 0

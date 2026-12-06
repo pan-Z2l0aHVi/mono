@@ -20,6 +20,7 @@ const props = defineProps<{
   playingAudioId: string | null
   audioPlaying: boolean
   audioProgress: number
+  audioCurrentTimeMs?: number
   resolveDefaultOpenWith: (resource: ResourceView) => Promise<string>
   resolveDefaultOpenWithIcon: (resource: ResourceView) => Promise<string | null>
   fileManagerIconUrl: string | null
@@ -111,7 +112,7 @@ const defaultOpenWithIconUrl = ref<string | null>(null)
 let openMenuVersion = 0
 let openWithRequest = 0
 
-const isBatchContextMenu = computed(() => props.selectionMode && props.checkedIds.length > 1)
+const isBatchContextMenu = computed(() => props.selectionMode && props.checkedIds.length > 0)
 const batchContextCount = computed(() => (props.selectionMode ? props.checkedIds.length : 0))
 
 watch(contextResource, resource => {
@@ -145,6 +146,10 @@ function closeContextMenu() {
 }
 
 async function handleCardContextMenu(resource: ResourceView, event: MouseEvent) {
+  if (props.selectionMode && !checkedSet.value.has(resource.id)) {
+    closeContextMenu()
+    return
+  }
   const { clientX, clientY } = event
   const version = ++openMenuVersion
   contextResource.value = resource
@@ -205,6 +210,7 @@ const checkedSet = computed(() => new Set(props.checkedIds))
             :audio-playing="playingAudioId === item.id && audioPlaying"
             :audio-active="playingAudioId === item.id"
             :audio-progress="playingAudioId === item.id ? audioProgress : 0"
+            :audio-current-time-ms="playingAudioId === item.id ? (audioCurrentTimeMs ?? 0) : 0"
             @open-preview="emit('openPreview', $event)"
             @toggle-checked="emit('toggleChecked', $event)"
             @hover-enter="emit('hoverEnter', $event)"

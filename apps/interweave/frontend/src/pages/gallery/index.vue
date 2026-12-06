@@ -2,7 +2,7 @@
 import type { WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
 import { lucideImage, lucideListRestart } from '@greypan/web-ui/icons'
 import { useElementSize } from '@vueuse/core'
-import { computed, nextTick, onMounted, onScopeDispose, ref, watch } from 'vue'
+import { computed, nextTick, onDeactivated, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 
 import GalleryMasonry from '@/components/gallery/GalleryMasonry.vue'
@@ -160,11 +160,14 @@ watch(
   }
 )
 
-onBeforeRouteLeave(() => {
+function resetOnPageLeave() {
   cancelHover()
   audioController.stop()
   exitSelectionMode()
-})
+}
+
+onBeforeRouteLeave(resetOnPageLeave)
+onDeactivated(resetOnPageLeave)
 
 onMounted(() => {
   if (!libraryStore.hasLoaded) {
@@ -407,6 +410,7 @@ function goForward() {
         :playing-audio-id="audioController.playingAudioId.value"
         :audio-playing="audioController.isPlaying.value"
         :audio-progress="audioController.progress.value"
+        :audio-current-time-ms="audioController.currentTimeMs.value"
         :resolve-default-open-with="resolveDefaultOpenWith"
         :resolve-default-open-with-icon="resolveDefaultOpenWithIcon"
         :file-manager-icon-url="fileManagerIconUrl"
