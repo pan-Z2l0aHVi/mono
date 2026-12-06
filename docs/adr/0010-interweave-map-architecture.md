@@ -1,7 +1,7 @@
 # ADR-0010: Interweave 关系图谱页（Map）自研 Canvas 与 Go 布局架构
 
 - **Date**: 2026-11-30
-- **Status**: 已接受
+- **Status**: 已取代（由 [ADR-0014](./0014-interweave-universe-architecture.md) 取代）
 - **关联**: [ADR-0007](./0007-interweave-backend.md)（后端分层与 SQLite 事务边界）、[ADR-0008](./0008-interweave-menu-and-settings.md)（原生菜单与 `Cmd+Z` 路由边界）
 
 ## 背景
