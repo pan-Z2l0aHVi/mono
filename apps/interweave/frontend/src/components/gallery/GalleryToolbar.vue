@@ -6,11 +6,8 @@ import {
   lucideChevronLeft,
   lucideChevronRight,
   lucideFile,
-  lucideFilm,
-  lucideImage,
   lucideLayoutGrid,
   lucideListRestart,
-  lucideMusic,
   lucideRotateCwClock,
   lucideSearch,
   lucideTag,
@@ -82,11 +79,11 @@ const activeTagFilterCount = computed(
   () => props.includeTags.length + props.excludeTags.length + (props.untaggedOnly ? 1 : 0)
 )
 
-const kindOptions: Array<{ value: GalleryKindTab; label: string; icon?: typeof lucideImage }> = [
+const kindOptions: Array<{ value: GalleryKindTab; label: string }> = [
   { value: 'all', label: '全部' },
-  { value: 'image', label: '图像', icon: lucideImage },
-  { value: 'video', label: '视频', icon: lucideFilm },
-  { value: 'audio', label: '音频', icon: lucideMusic }
+  { value: 'image', label: '图像' },
+  { value: 'video', label: '视频' },
+  { value: 'audio', label: '音频' }
 ]
 
 const sortOptions: Array<{ value: GallerySortOption; label: string }> = [
@@ -176,16 +173,13 @@ function formatSourceLabel(value: SourceType) {
         <web-ui-segmented
           variant="inset"
           aria-label="媒体类型筛选"
+          class="[--wui-color-surface:transparent]"
           :value="selectedKind"
           :disabled="selectionMode"
           @change="handleKindChange"
         >
           <web-ui-segmented-trigger v-for="tab in kindOptions" :key="tab.value" :value="tab.value">
-            <span v-if="tab.icon" class="inline-flex items-center gap-1">
-              <web-ui-icon :icon="tab.icon" :size="13" />
-              <span>{{ tab.label }}</span>
-            </span>
-            <template v-else>{{ tab.label }}</template>
+            {{ tab.label }}
           </web-ui-segmented-trigger>
         </web-ui-segmented>
       </div>
@@ -226,7 +220,6 @@ function formatSourceLabel(value: SourceType) {
         </template>
 
         <template v-else>
-          <span class="text-xs text-(--wui-color-text-muted) tabular-nums">已选 {{ selectedCount }} 项</span>
           <web-ui-button :disabled="visibleCount === 0" @click="emit('selectAll')">
             {{ allVisibleSelected ? '取消全选' : '全选' }}
           </web-ui-button>
@@ -277,16 +270,13 @@ function formatSourceLabel(value: SourceType) {
       <web-ui-segmented
         variant="inset"
         aria-label="媒体类型筛选"
+        class="[--wui-color-surface:transparent]"
         :value="selectedKind"
         :disabled="selectionMode"
         @change="handleKindChange"
       >
         <web-ui-segmented-trigger v-for="tab in kindOptions" :key="tab.value" :value="tab.value">
-          <span v-if="tab.icon" class="inline-flex items-center gap-1">
-            <web-ui-icon :icon="tab.icon" :size="13" />
-            <span>{{ tab.label }}</span>
-          </span>
-          <template v-else>{{ tab.label }}</template>
+          {{ tab.label }}
         </web-ui-segmented-trigger>
       </web-ui-segmented>
     </div>
@@ -344,14 +334,12 @@ function formatSourceLabel(value: SourceType) {
       <!-- 标签复合筛选 Popover -->
       <web-ui-popover portal placement="bottom-start">
         <web-ui-button slot="trigger" :disabled="selectionMode" variant="glass">
-          <span class="inline-flex items-center gap-1.5 text-xs">
-            <web-ui-icon
-              :icon="lucideTag"
-              :size="13"
-              :class="activeTagFilterCount > 0 ? '[--wui-icon-color:var(--wui-color-accent)]' : ''"
-            />
-            <span>标签{{ activeTagFilterCount > 0 ? ` (${activeTagFilterCount})` : '' }}</span>
-          </span>
+          <web-ui-icon
+            slot="prefix"
+            :icon="lucideTag"
+            :class="activeTagFilterCount > 0 ? '[--wui-icon-color:var(--wui-color-accent)]' : ''"
+          />
+          <span>标签{{ activeTagFilterCount > 0 ? ` (${activeTagFilterCount})` : '' }}</span>
         </web-ui-button>
 
         <div class="w-80 max-w-[85vw] p-3 grid gap-2">
@@ -423,10 +411,8 @@ function formatSourceLabel(value: SourceType) {
       <!-- 格式多选 Popover -->
       <web-ui-popover v-if="availableFormats.length > 0" portal placement="bottom-start">
         <web-ui-button slot="trigger" :disabled="selectionMode" variant="glass">
-          <span class="inline-flex items-center gap-1 text-xs">
-            <span :class="selectedFormats.length > 0 ? 'text-(--wui-color-accent) font-medium' : ''">
-              格式{{ selectedFormats.length > 0 ? ` (${selectedFormats.length})` : '' }}
-            </span>
+          <span :class="selectedFormats.length > 0 ? 'text-(--wui-color-accent) font-medium' : ''">
+            格式{{ selectedFormats.length > 0 ? ` (${selectedFormats.length})` : '' }}
           </span>
         </web-ui-button>
 

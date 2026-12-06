@@ -97,7 +97,7 @@ const {
   selectedResources,
   toggleSelectionMode,
   toggleChecked,
-  selectAll,
+  toggleCheckAll,
   exitSelectionMode
 } = useLibrarySelection({
   visibleResources,
@@ -356,7 +356,7 @@ function goForward() {
       @update:card-size="galleryStore.cardSize = $event"
       @update:search-open="searchOpen = $event"
       @select="toggleSelectionMode"
-      @select-all="selectAll"
+      @select-all="toggleCheckAll"
       @delete-selected="requestDeleteSelected"
       @reset="galleryStore.resetFilters()"
       @back="goBack"

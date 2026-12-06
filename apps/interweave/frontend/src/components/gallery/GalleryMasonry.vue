@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useElementSize } from '@vueuse/core'
 import { WindowMasonry } from 'virtua/vue'
-import { computed, onScopeDispose, ref, watch } from 'vue'
+import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
 
 import { GALLERY_CARD_SIZE_WIDTH, type GalleryCardSize } from '@/stores/gallery'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
@@ -43,6 +43,7 @@ const emit = defineEmits<{
 }>()
 
 const GAP = 16
+const SCROLL_HOVER_COOLDOWN_MS = 150
 
 const containerRef = ref<HTMLElement>()
 const { width: containerWidth } = useElementSize(containerRef)
@@ -79,20 +80,44 @@ watch(
   { immediate: true }
 )
 
+const isScrolling = ref(false)
+let scrollIdleTimer: ReturnType<typeof setTimeout> | null = null
+
+function markScrolling() {
+  if (!isScrolling.value) {
+    isScrolling.value = true
+  }
+  emit('masonryScroll')
+  if (scrollIdleTimer !== null) {
+    clearTimeout(scrollIdleTimer)
+  }
+  scrollIdleTimer = setTimeout(() => {
+    scrollIdleTimer = null
+    isScrolling.value = false
+  }, SCROLL_HOVER_COOLDOWN_MS)
+}
+
+onMounted(() => {
+  window.addEventListener('scroll', markScrolling, { passive: true, capture: true })
+})
+
 onScopeDispose(() => {
   if (lanesTimer !== null) clearTimeout(lanesTimer)
+  if (scrollIdleTimer !== null) clearTimeout(scrollIdleTimer)
+  window.removeEventListener('scroll', markScrolling, { capture: true })
 })
 
 const checkedSet = computed(() => new Set(props.checkedIds))
 </script>
 
 <template>
-  <div ref="containerRef" class="w-full min-w-0">
-    <WindowMasonry :data="resources" :lanes="lanes" :gap="GAP" :buffer-size="320" @scroll="emit('masonryScroll')">
+  <div ref="containerRef" class="w-full min-w-0" :class="{ 'pointer-events-none': isScrolling }">
+    <WindowMasonry :data="resources" :lanes="lanes" :gap="GAP" :buffer-size="320" @scroll="markScrolling">
       <template #default="{ item }">
         <GalleryCard
           :key="item.id"
           :resource="item"
+          :card-size="cardSize"
           :selection-mode="selectionMode"
           :checked="checkedSet.has(item.id)"
           :hover-video-active="activeHoverVideoId === item.id"

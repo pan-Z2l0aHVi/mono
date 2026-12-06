@@ -203,15 +203,18 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     expect(host.querySelector('web-ui-select[icon][aria-label="排序"]')).toBeTruthy()
     expect(host.querySelector('web-ui-select[icon][aria-label="排序方向"]')).toBeTruthy()
 
-    // segmented 使用凹陷 inset 变体，且不再展示 3 / 3 计数
+    // segmented 使用凹陷 inset 变体、无前缀图标且不再展示 3 / 3 计数
     const segmented = host.querySelector('web-ui-segmented[aria-label="媒体类型筛选"]')
     expect(segmented?.getAttribute('variant')).toBe('inset')
+    expect(segmented?.querySelector('web-ui-icon')).toBeNull()
     expect(host.querySelector('header[slot="header"]')?.textContent).not.toContain('3 / 3')
 
-    // 图像分辨率胶囊、视频/音频时长胶囊与音频 glass icon 播放键存在
+    // 图像分辨率胶囊、视频/音频时长胶囊均以 dark theme + size="20" 呈现，音频 glass icon 播放键存在
     expect(host.textContent).toContain('1200 × 800')
     expect(host.textContent).toContain('00:12')
     expect(host.textContent).toContain('01:35')
+    const darkBadges = host.querySelectorAll('article web-ui-theme[appearance="dark"] web-ui-button[size="20"]')
+    expect(darkBadges.length).toBeGreaterThanOrEqual(3)
     const audioPlayBtn = host.querySelector('web-ui-button[icon][variant="glass"][aria-label*="播放 雨夜白噪音"]')
     expect(audioPlayBtn).toBeTruthy()
 
@@ -274,14 +277,29 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     selectBtn!.click()
     await nextTick()
 
-    // 勾选第一张卡片
+    // 选择态不显示「已选 N 项」，卡片展示全圆角 web-ui-checkbox，且全选/取消全选可正常来回切换
+    expect(host.querySelector('header[slot="header"]')?.textContent).not.toContain('已选')
+    await waitFor(() => host.querySelectorAll('article web-ui-checkbox').length === 3, '渲染 3 个选择态 checkbox')
+
+    const selectAllBtn = Array.from(host.querySelectorAll<HTMLElement>('web-ui-button')).find(btn =>
+      btn.textContent?.includes('全选')
+    )
+    expect(selectAllBtn).toBeTruthy()
+    selectAllBtn!.click()
+    await waitFor(() => selectAllBtn!.textContent?.includes('取消全选') ?? false, '点击全选后切换为取消全选')
+
+    selectAllBtn!.click()
+    await waitFor(
+      () => (selectAllBtn!.textContent?.includes('全选') && !selectAllBtn!.textContent?.includes('取消全选')) ?? false,
+      '点击取消全选后恢复为全选'
+    )
+
+    // 勾选第一张卡片并点击批量删除按钮验证确认弹窗打开
     const firstCard = host.querySelector('article')!
     firstCard.click()
-    await waitFor(() => host.textContent?.includes('已选 1 项') ?? false, '显示已选 1 项')
-
-    // 点击批量删除按钮并验证确认弹窗打开
     const deleteBtn = host.querySelector<HTMLElement>('web-ui-button[aria-label="删除"]')
     expect(deleteBtn).toBeTruthy()
+    await waitFor(() => !deleteBtn!.hasAttribute('disabled'), '勾选后删除按钮可用')
     deleteBtn!.click()
     await waitFor(() => Boolean(host.querySelector('web-ui-dialog[open]')), '打开批量删除确认弹窗')
   })

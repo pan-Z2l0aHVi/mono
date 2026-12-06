@@ -6,11 +6,12 @@ import ResourceContextMenuItems from '@/components/library/ResourceContextMenuIt
 import { useDelayedLoading } from '@/composables/useDelayedLoading'
 import { releaseVideoElement } from '@/composables/useGalleryMediaControllers'
 import { copyShortcutHint as getCopyShortcutHint } from '@/services/runtime'
-import { formatMediaDuration } from '@/stores/gallery'
+import { formatMediaDuration, type GalleryCardSize } from '@/stores/gallery'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 
 const props = defineProps<{
   resource: ResourceView
+  cardSize: GalleryCardSize
   selectionMode: boolean
   checked: boolean
   hoverVideoActive: boolean
@@ -68,7 +69,9 @@ const thumbLoaded = ref(false)
 const thumbFailed = ref(false)
 const videoElRef = ref<HTMLVideoElement | null>(null)
 const videoProgress = ref(0)
+const videoCurrentTimeSec = ref(0)
 const videoDurationSec = ref(0)
+const videoPlaying = ref(false)
 const localDimensions = ref<{ width: number; height: number } | null>(null)
 const localDurationMs = ref(0)
 
@@ -84,14 +87,6 @@ function clearScrubTimer() {
   }
 }
 
-watch(
-  () => props.resource.preferred?.thumbnailUrl ?? props.resource.preferred?.mediaUrl ?? '',
-  () => {
-    thumbLoaded.value = false
-    thumbFailed.value = false
-  }
-)
-
 const isImage = computed(() => props.resource.kind === 'image')
 const isAudio = computed(() => props.resource.kind === 'audio')
 const isVideo = computed(() => props.resource.kind === 'video')
@@ -99,9 +94,18 @@ const isVideo = computed(() => props.resource.kind === 'video')
 const displayThumbnailSrc = computed(() => {
   const preferred = props.resource.preferred
   if (!preferred) return ''
+  // 图像在大图视图下直接渲染原图以保证清晰度
+  if (props.resource.kind === 'image' && props.cardSize === 'large' && preferred.mediaUrl) {
+    return preferred.mediaUrl
+  }
   if (preferred.thumbnailUrl) return preferred.thumbnailUrl
   if (props.resource.kind === 'image' && preferred.mediaUrl) return preferred.mediaUrl
   return ''
+})
+
+watch(displayThumbnailSrc, () => {
+  thumbLoaded.value = false
+  thumbFailed.value = false
 })
 
 // 与应用内其它位置保持一致：250ms 防闪烁延时，出现后至少维持 300ms
@@ -126,6 +130,23 @@ const effectiveDurationMs = computed(() => {
 })
 
 const durationText = computed(() => formatMediaDuration(effectiveDurationMs.value))
+
+const currentVideoTimeText = computed(() => {
+  const totalMs = effectiveDurationMs.value
+  if (scrubHovering.value && totalMs > 0) {
+    return formatMediaDuration(Math.round(scrubPreviewRatio.value * totalMs)) || '00:00'
+  }
+  const currentMs = Math.round(videoCurrentTimeSec.value * 1000)
+  return formatMediaDuration(currentMs) || '00:00'
+})
+
+const videoBadgeText = computed(() => {
+  if (!durationText.value) return ''
+  if (canPlayHoverVideo.value) {
+    return `${currentVideoTimeText.value} / ${durationText.value}`
+  }
+  return durationText.value
+})
 
 const effectiveDimensions = computed(() => {
   const pw = props.resource.preferred?.width ?? 0
@@ -167,6 +188,13 @@ const fallbackIcon = computed(() => {
   return lucideImage
 })
 
+const fallbackIconSize = computed(() => {
+  if (!isAudio.value) return 32
+  if (props.cardSize === 'small') return 28
+  if (props.cardSize === 'large') return 48
+  return 36
+})
+
 function handleCardClick() {
   if (props.selectionMode) {
     emit('toggleChecked', props.resource)
@@ -201,11 +229,7 @@ function handleImageLoad(event: Event) {
   if (!img || !img.naturalWidth || !img.naturalHeight) return
   if (props.resource.kind === 'image') {
     const preferred = props.resource.preferred
-    const isOriginalMedia =
-      preferred &&
-      !preferred.thumbnailUrl &&
-      Boolean(preferred.mediaUrl) &&
-      displayThumbnailSrc.value === preferred.mediaUrl
+    const isOriginalMedia = preferred && Boolean(preferred.mediaUrl) && displayThumbnailSrc.value === preferred.mediaUrl
     if (isOriginalMedia && ((preferred.width ?? 0) <= 0 || (preferred.height ?? 0) <= 0)) {
       localDimensions.value = { width: img.naturalWidth, height: img.naturalHeight }
       emit('mediaMetaObserved', preferred.id, img.naturalWidth, img.naturalHeight, 0)
@@ -230,10 +254,22 @@ function handleVideoLoadedMetadata(event: Event) {
   }
 }
 
+function handleVideoPlaying() {
+  videoPlaying.value = true
+}
+
+function handleVideoWaiting() {
+  videoPlaying.value = false
+}
+
 function handleVideoTimeUpdate(event: Event) {
   const video = event.target as HTMLVideoElement | null
   if (!video || !Number.isFinite(video.duration) || video.duration <= 0) return
   videoDurationSec.value = video.duration
+  videoCurrentTimeSec.value = video.currentTime
+  if (video.currentTime > 0 && !video.paused) {
+    videoPlaying.value = true
+  }
   if (!scrubHovering.value) {
     videoProgress.value = Math.min(1, Math.max(0, video.currentTime / video.duration))
   }
@@ -253,6 +289,7 @@ function updateScrubRatio(event: PointerEvent) {
     const video = videoElRef.value
     if (!video || !Number.isFinite(video.duration) || video.duration <= 0) return
     video.currentTime = ratio * video.duration
+    videoCurrentTimeSec.value = video.currentTime
     videoProgress.value = ratio
     if (video.paused) {
       void video.play().catch(() => {})
@@ -278,11 +315,16 @@ function handleScrubLeave() {
 watch(canPlayHoverVideo, active => {
   if (!active) {
     scrubHovering.value = false
+    videoPlaying.value = false
+    videoCurrentTimeSec.value = 0
     clearScrubTimer()
     if (videoElRef.value) {
       releaseVideoElement(videoElRef.value)
       videoProgress.value = 0
     }
+  } else {
+    videoPlaying.value = false
+    videoCurrentTimeSec.value = 0
   }
 })
 
@@ -293,13 +335,13 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <web-ui-context-menu class="block w-full min-w-0 pointer-events-auto" @contextmenu="handleContextMenuOpen">
+  <web-ui-context-menu class="block w-full min-w-0" @contextmenu="handleContextMenuOpen">
     <article
       tabindex="0"
       role="button"
       :aria-label="resource.title"
       :aria-pressed="selectionMode ? checked : undefined"
-      class="group relative w-full min-w-0 cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-(--wui-color-accent) focus-visible:outline-offset-2 rounded-[18px]"
+      class="group relative w-full min-w-0 cursor-default select-none focus-visible:outline-2 focus-visible:outline-(--wui-color-accent) focus-visible:outline-offset-2 rounded-[18px]"
       @click="handleCardClick"
       @keydown.enter="handleCardKeydown"
       @keydown.space="handleCardKeydown"
@@ -332,10 +374,10 @@ onBeforeUnmount(() => {
           :alt="resource.title"
           loading="lazy"
           draggable="false"
-          class="w-full h-full object-cover transition-[opacity,transform] duration-200 ease-out"
+          class="w-full h-full object-cover transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
           :class="[
             thumbLoaded ? 'opacity-100' : 'opacity-0',
-            isImage ? '[@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.03]' : ''
+            isImage ? '[@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.06]' : ''
           ]"
           @load="handleImageLoad"
           @error="thumbFailed = true"
@@ -348,7 +390,7 @@ onBeforeUnmount(() => {
         >
           <web-ui-icon
             :icon="fallbackIcon"
-            :size="32"
+            :size="fallbackIconSize"
             :class="isAudio ? '[--wui-icon-color:var(--wui-color-accent)]' : ''"
           />
         </div>
@@ -365,8 +407,19 @@ onBeforeUnmount(() => {
           preload="auto"
           class="absolute inset-0 w-full h-full object-cover"
           @loadedmetadata="handleVideoLoadedMetadata"
+          @playing="handleVideoPlaying"
+          @waiting="handleVideoWaiting"
           @timeupdate="handleVideoTimeUpdate"
         />
+
+        <!-- 视频悬停预加载/缓冲中遮罩 -->
+        <div
+          v-if="canPlayHoverVideo && !videoPlaying"
+          aria-hidden="true"
+          class="absolute inset-0 flex items-center justify-center bg-black/25 pointer-events-none"
+        >
+          <web-ui-spinner :size="24" color="#fff" />
+        </div>
 
         <!-- 视频悬停可交互进度条：左右留白缩窄 + hover 加粗重阴影 + 目标时间提示 + debounce seek -->
         <div
@@ -403,48 +456,63 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <!-- 视频右上角常驻全圆角玻璃时长胶囊 -->
-        <web-ui-button
-          v-if="isVideo && durationText"
-          variant="glass"
-          size="24"
-          tabindex="-1"
-          aria-hidden="true"
-          class="absolute top-2 right-2 pointer-events-none [--wui-button-px:8px] [--wui-font-size:11px] font-medium tabular-nums"
-        >
-          {{ durationText }}
-        </web-ui-button>
+        <!-- 视频右上角常驻深色玻璃时长胶囊（hover 预览时展示 当前进度 / 总时长） -->
+        <div v-if="isVideo && videoBadgeText" class="absolute top-2 right-2 pointer-events-none">
+          <web-ui-theme appearance="dark" no-reveal>
+            <web-ui-button
+              variant="glass"
+              size="20"
+              tabindex="-1"
+              aria-hidden="true"
+              class="[--wui-button-px:8px] [--wui-font-size:11px] font-medium tabular-nums"
+            >
+              {{ videoBadgeText }}
+            </web-ui-button>
+          </web-ui-theme>
+        </div>
 
-        <!-- 音频悬停时右上角玻璃时长胶囊 -->
-        <web-ui-button
+        <!-- 音频悬停时右上角深色玻璃时长胶囊 -->
+        <div
           v-if="isAudio && durationText"
-          variant="glass"
-          size="24"
-          tabindex="-1"
-          aria-hidden="true"
-          class="absolute top-2 right-2 pointer-events-none opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 transition-opacity duration-150 [--wui-button-px:8px] [--wui-font-size:11px] font-medium tabular-nums"
+          class="absolute top-2 right-2 pointer-events-none opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 transition-opacity duration-150"
         >
-          {{ durationText }}
-        </web-ui-button>
+          <web-ui-theme appearance="dark" no-reveal>
+            <web-ui-button
+              variant="glass"
+              size="20"
+              tabindex="-1"
+              aria-hidden="true"
+              class="[--wui-button-px:8px] [--wui-font-size:11px] font-medium tabular-nums"
+            >
+              {{ durationText }}
+            </web-ui-button>
+          </web-ui-theme>
+        </div>
 
-        <!-- 图像悬停时右上角玻璃分辨率胶囊 -->
-        <web-ui-button
+        <!-- 图像悬停时右上角深色玻璃分辨率胶囊 -->
+        <div
           v-if="isImage && resolutionText"
-          variant="glass"
-          size="24"
-          tabindex="-1"
-          aria-hidden="true"
-          class="absolute top-2 right-2 pointer-events-none opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 transition-opacity duration-150 [--wui-button-px:8px] [--wui-font-size:11px] font-medium tabular-nums"
+          class="absolute top-2 right-2 pointer-events-none opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 transition-opacity duration-150"
         >
-          {{ resolutionText }}
-        </web-ui-button>
+          <web-ui-theme appearance="dark" no-reveal>
+            <web-ui-button
+              variant="glass"
+              size="20"
+              tabindex="-1"
+              aria-hidden="true"
+              class="[--wui-button-px:8px] [--wui-font-size:11px] font-medium tabular-nums"
+            >
+              {{ resolutionText }}
+            </web-ui-button>
+          </web-ui-theme>
+        </div>
 
-        <!-- 音频轻量试听悬浮按钮：web-ui-button glass icon button -->
+        <!-- 音频轻量试听悬浮按钮：web-ui-button glass icon button + accent 图标色 -->
         <web-ui-button
           v-if="isAudio && resource.available && resource.preferred?.mediaUrl && !selectionMode"
           icon
           variant="glass"
-          class="absolute bottom-2.5 right-2.5"
+          class="absolute bottom-2.5 right-2.5 [--wui-button-color:var(--wui-color-accent)] [--wui-icon-color:var(--wui-color-accent)]"
           :aria-label="audioPlaying ? `暂停 ${resource.title}` : `播放 ${resource.title}`"
           @click.stop="emit('toggleAudio', resource)"
         >
@@ -463,28 +531,14 @@ onBeforeUnmount(() => {
           />
         </div>
 
-        <!-- 选择态复选框指示 -->
-        <div
+        <!-- 选择态全圆角 web-ui-checkbox 指示 -->
+        <web-ui-checkbox
           v-if="selectionMode"
-          class="absolute top-2 left-2 w-5 h-5 rounded-full flex items-center justify-center border shadow-xs pointer-events-none"
-          :class="
-            checked
-              ? 'bg-(--wui-color-accent) text-(--wui-color-on-accent) border-transparent'
-              : 'bg-black/40 text-white border-white/80'
-          "
-        >
-          <svg
-            v-if="checked"
-            width="12"
-            height="12"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="3"
-          >
-            <polyline points="20 6 9 17 4 12" />
-          </svg>
-        </div>
+          :checked="checked"
+          tabindex="-1"
+          aria-hidden="true"
+          class="absolute top-2 left-2 pointer-events-none [--wui-internal-checkbox-radius:9999px]"
+        />
       </div>
 
       <!-- 统一封面下方常驻 12px 多行完整标题（强制允许长无空格文件名换行，避免溢出重叠） -->
