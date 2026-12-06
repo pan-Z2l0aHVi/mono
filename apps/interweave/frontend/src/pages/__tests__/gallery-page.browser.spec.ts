@@ -260,10 +260,20 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     await userEvent.click(allTrigger!)
     await waitFor(() => host.querySelectorAll('article').length === 3, '恢复全部 3 张媒体卡片')
 
-    // 点击第一张卡片打开 PreviewDrawer
+    // 点击第一张卡片打开 PreviewDrawer，再点高级筛选互斥关闭预览抽屉
     const firstCard = host.querySelector('article')!
     firstCard.click()
-    await waitFor(() => Boolean(host.querySelector('web-ui-drawer[open]')), '打开预览抽屉')
+    await waitFor(
+      () => Boolean(host.querySelector('web-ui-drawer[aria-dialog-label="资源预览"][open]')),
+      '打开预览抽屉'
+    )
+    advancedFilterBtn!.click()
+    await waitFor(
+      () =>
+        Boolean(host.querySelector('web-ui-drawer[data-gallery-advanced-filter-drawer][open]')) &&
+        !host.querySelector('web-ui-drawer[aria-dialog-label="资源预览"][open]'),
+      '打开高级筛选抽屉时互斥关闭预览抽屉'
+    )
   })
 
   it('移动端视口 segmented 独占一行无重叠、长文件名正常换行且无水平溢出，支持选择态批量删除确认', async () => {
@@ -525,10 +535,21 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     expect(rightHit?.hasAttribute('data-window-drag')).toBe(true)
     expect(getComputedStyle(rightHit!).getPropertyValue('--wails-draggable').trim()).toBe('drag')
 
+    // 第二行筛选栏右侧空白区域同样命中窗口拖动底
+    const filterPanel = header.querySelector<HTMLElement>('#gallery-filter-panel')!
+    const advBtn = filterPanel.querySelector<HTMLElement>('[data-gallery-advanced-filter-trigger]')!
+    const filterRect = filterPanel.getBoundingClientRect()
+    const filterGapX = Math.round(filterRect.right - 40)
+    const filterGapY = Math.round((filterRect.top + filterRect.bottom) / 2)
+    const filterHit = document.elementFromPoint(filterGapX, filterGapY)
+    expect(filterHit?.hasAttribute('data-window-drag')).toBe(true)
+    expect(getComputedStyle(filterHit!).getPropertyValue('--wails-draggable').trim()).toBe('drag')
+
     // 控件自身保持可交互且不是拖动区
     expect(getComputedStyle(navGroup).getPropertyValue('--wails-draggable').trim()).toBe('')
     expect(getComputedStyle(segmented).getPropertyValue('--wails-draggable').trim()).toBe('')
     expect(getComputedStyle(selectBtn).getPropertyValue('--wails-draggable').trim()).toBe('')
+    expect(getComputedStyle(advBtn).getPropertyValue('--wails-draggable').trim()).toBe('')
   })
 
   it('空库状态引导跳转至 /library', async () => {

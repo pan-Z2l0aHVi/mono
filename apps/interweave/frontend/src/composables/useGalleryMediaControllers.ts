@@ -90,6 +90,7 @@ export function useGalleryAudioController(options: AudioControllerOptions = {}) 
 
   let audioEl: HTMLAudioElement | null = null
   let currentSourceId: string | null = null
+  let pendingSeekRatio: number | null = null
 
   function cleanupAudioElement() {
     if (!audioEl) return
@@ -116,6 +117,7 @@ export function useGalleryAudioController(options: AudioControllerOptions = {}) 
     progress.value = 0
     currentTimeMs.value = 0
     currentSourceId = null
+    pendingSeekRatio = null
   }
 
   function toggle(resource: ResourceView) {
@@ -164,6 +166,13 @@ export function useGalleryAudioController(options: AudioControllerOptions = {}) 
     audio.onloadedmetadata = () => {
       if (audioEl !== audio || !currentSourceId) return
       if (Number.isFinite(audio.duration) && audio.duration > 0) {
+        if (pendingSeekRatio !== null) {
+          const ratio = pendingSeekRatio
+          pendingSeekRatio = null
+          audio.currentTime = ratio * audio.duration
+          currentTimeMs.value = Math.round(ratio * audio.duration * 1000)
+          progress.value = ratio
+        }
         options.onMetadata?.(currentSourceId, Math.round(audio.duration * 1000))
       }
     }
@@ -181,15 +190,13 @@ export function useGalleryAudioController(options: AudioControllerOptions = {}) 
     if (!audioEl) return
     const clamped = Math.min(1, Math.max(0, ratio))
     if (Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
+      pendingSeekRatio = null
       audioEl.currentTime = clamped * audioEl.duration
       currentTimeMs.value = Math.round(clamped * audioEl.duration * 1000)
       progress.value = clamped
-      if (audioEl.paused) {
-        const activeAudio = audioEl
-        void activeAudio.play().catch(() => {
-          if (audioEl === activeAudio) stop()
-        })
-      }
+    } else {
+      pendingSeekRatio = clamped
+      progress.value = clamped
     }
   }
 

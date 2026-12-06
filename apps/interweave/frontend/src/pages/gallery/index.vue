@@ -187,13 +187,21 @@ onMounted(() => {
 function openPreview(resource: ResourceView) {
   activeResourceId.value = resource.id
   detailOpen.value = false
+  advancedFilterOpen.value = false
   previewOpen.value = true
 }
 
 function openResourceDetail(resource: ResourceView) {
   activeResourceId.value = resource.id
   previewOpen.value = false
+  advancedFilterOpen.value = false
   detailOpen.value = true
+}
+
+function openAdvancedFilter() {
+  detailOpen.value = false
+  previewOpen.value = false
+  advancedFilterOpen.value = true
 }
 
 function setDetailOpen(open: boolean) {
@@ -208,6 +216,7 @@ function handleAdvancedFilterOpenChange(event: WebUiEvent<WebUiDrawer, 'open-cha
 
 function startResourceRename(resource: ResourceView) {
   activeResourceId.value = resource.id
+  advancedFilterOpen.value = false
   detailOpen.value = true
   editingNameKey.value = DRAWER_TITLE_EDITOR_KEY
   void nextTick(() => {
@@ -367,7 +376,7 @@ function goForward() {
       @update:sort-direction="galleryStore.sortDirection = $event"
       @update:card-size="galleryStore.cardSize = $event"
       @update:search-open="searchOpen = $event"
-      @open-advanced-filter="advancedFilterOpen = true"
+      @open-advanced-filter="openAdvancedFilter"
       @select="toggleSelectionMode"
       @select-all="toggleCheckAll"
       @delete-selected="requestDeleteSelected"

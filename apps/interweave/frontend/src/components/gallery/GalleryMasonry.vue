@@ -178,6 +178,11 @@ async function handleCardContextMenu(resource: ResourceView, event: MouseEvent) 
   })
 }
 
+function runSingleContextAction(action: () => void) {
+  if (!isBatchContextMenu.value) action()
+  closeContextMenu()
+}
+
 function handleContextDelete(resource: ResourceView | null) {
   if (isBatchContextMenu.value) {
     emit('deleteSelected')
@@ -250,60 +255,15 @@ const checkedSet = computed(() => new Set(props.checkedIds))
       :default-open-with-icon-url="defaultOpenWithIconUrl"
       :file-manager-icon-url="fileManagerIconUrl"
       :copy-shortcut-hint="copyShortcutHint"
-      @detail="
-        resource => {
-          if (!isBatchContextMenu) emit('detail', resource)
-          closeContextMenu()
-        }
-      "
-      @open-default="
-        resource => {
-          if (!isBatchContextMenu) emit('openDefault', resource)
-          closeContextMenu()
-        }
-      "
-      @show-in-file-manager="
-        source => {
-          if (!isBatchContextMenu) emit('showInFileManager', source)
-          closeContextMenu()
-        }
-      "
-      @copy="
-        resource => {
-          if (!isBatchContextMenu) emit('copy', resource)
-          closeContextMenu()
-        }
-      "
-      @copy-location="
-        source => {
-          if (!isBatchContextMenu) emit('copyLocation', source)
-          closeContextMenu()
-        }
-      "
-      @set-wallpaper="
-        resource => {
-          if (!isBatchContextMenu) emit('setWallpaper', resource)
-          closeContextMenu()
-        }
-      "
-      @start-rename="
-        resource => {
-          if (!isBatchContextMenu) emit('startRename', resource)
-          closeContextMenu()
-        }
-      "
-      @recover="
-        source => {
-          if (!isBatchContextMenu) emit('recover', source)
-          closeContextMenu()
-        }
-      "
-      @edit-tags="
-        resource => {
-          if (!isBatchContextMenu) emit('editTags', resource)
-          closeContextMenu()
-        }
-      "
+      @detail="resource => runSingleContextAction(() => emit('detail', resource))"
+      @open-default="resource => runSingleContextAction(() => emit('openDefault', resource))"
+      @show-in-file-manager="source => runSingleContextAction(() => emit('showInFileManager', source))"
+      @copy="resource => runSingleContextAction(() => emit('copy', resource))"
+      @copy-location="source => runSingleContextAction(() => emit('copyLocation', source))"
+      @set-wallpaper="resource => runSingleContextAction(() => emit('setWallpaper', resource))"
+      @start-rename="resource => runSingleContextAction(() => emit('startRename', resource))"
+      @recover="source => runSingleContextAction(() => emit('recover', source))"
+      @edit-tags="resource => runSingleContextAction(() => emit('editTags', resource))"
       @delete="handleContextDelete"
     />
   </web-ui-context-menu>

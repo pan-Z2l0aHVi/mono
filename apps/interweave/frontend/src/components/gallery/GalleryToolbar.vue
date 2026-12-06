@@ -286,8 +286,9 @@ function formatSourceLabel(value: SourceType) {
     <div
       id="gallery-filter-panel"
       aria-label="相册筛选与排序栏"
-      class="flex flex-wrap items-center gap-2.5 px-8 mobile:px-3 pb-2 text-sm text-(--wui-color-text-secondary)"
+      class="relative isolate flex flex-wrap items-center gap-2.5 px-8 mobile:px-3 pb-2 text-sm text-(--wui-color-text-secondary)"
     >
+      <div data-window-drag aria-hidden="true" class="absolute inset-0 -z-10 select-none" />
       <web-ui-select
         portal
         :value="filterSource"
