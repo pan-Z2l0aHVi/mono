@@ -500,13 +500,17 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     // 所有卡片在 :focus-visible 下无外置 focus ring，并展示方案 B 玻璃内高光与轻盈阴影
     await userEvent.keyboard('{Tab}')
     for (const card of host.querySelectorAll<HTMLElement>('article[data-gallery-card]')) {
+      const cover = card.querySelector<HTMLElement>('[data-gallery-card-cover]')!
+      const titleEl = card.querySelector<HTMLElement>('p')!
+      const weightBefore = getComputedStyle(titleEl).fontWeight
       card.focus()
       expect(getComputedStyle(card).outlineStyle).toBe('none')
       const bevel = card.querySelector<HTMLElement>('[data-gallery-focus-bevel]')!
-      const cover = card.querySelector<HTMLElement>('[data-gallery-card-cover]')!
       expect(bevel).toBeTruthy()
       expect(getComputedStyle(bevel).boxShadow).toContain('inset')
-      expect(getComputedStyle(cover).boxShadow).not.toBe('none')
+      // 纯内环高亮：不缩放位移、不改字重，避免 UI 跳变
+      expect(getComputedStyle(cover).transform).toBe('none')
+      expect(getComputedStyle(titleEl).fontWeight).toBe(weightBefore)
     }
 
     // 右上角胶囊为 12px 等宽字体且水平垂直居中
@@ -559,6 +563,7 @@ describe('GalleryPage 浏览器冒烟测试', () => {
       const audioCard = Array.from(host.querySelectorAll<HTMLElement>('article')).find(a =>
         a.textContent?.includes('雨夜白噪音')
       )!
+      expect(audioCard.querySelectorAll('[data-audio-play-ripple]').length).toBe(0)
       const playBtn = audioCard.querySelector<HTMLElement>('web-ui-button[aria-label^="播放"]')!
       playBtn.click()
       await waitFor(
@@ -583,10 +588,25 @@ describe('GalleryPage 浏览器冒烟测试', () => {
       await nextTick()
       expect(audioScrim.classList.contains('opacity-100')).toBe(true)
       expect(audioThumb.classList.contains('scale-100')).toBe(true)
+      // Bug #1 复现：.wui-glass 不应覆盖 absolute 定位导致圆点被挤出/宽度塌缩
+      const thumbCS = getComputedStyle(audioThumb)
+      expect(thumbCS.position).toBe('absolute')
+      expect(thumbCS.backdropFilter).toContain('blur(')
+      expect(audioThumb.offsetWidth).toBe(16)
+      await waitFor(() => audioThumb.getBoundingClientRect().width >= 14, '毛玻璃圆点展开至可见尺寸')
       audioBar.dispatchEvent(new PointerEvent('pointerleave', { bubbles: false }))
       await nextTick()
       expect(audioScrim.classList.contains('opacity-0')).toBe(true)
       expect(audioThumb.classList.contains('scale-0')).toBe(true)
+
+      // 音频播放中展示双层波纹涟漪，暂停后立即移除
+      const ripples = audioCard.querySelectorAll<HTMLElement>('[data-audio-play-ripple]')
+      expect(ripples.length).toBe(2)
+      expect(getComputedStyle(ripples[0]).animationName).toContain('gallery-audio-ripple')
+      const pauseBtn = audioCard.querySelector<HTMLElement>('web-ui-button[aria-label^="暂停"]')!
+      pauseBtn.click()
+      await nextTick()
+      expect(audioCard.querySelectorAll('[data-audio-play-ripple]').length).toBe(0)
     } finally {
       ;(window as unknown as { Audio: typeof Audio }).Audio = OrigAudio
     }

@@ -373,10 +373,10 @@ onBeforeUnmount(() => {
     @pointerenter="handlePointerEnter"
     @pointerleave="handlePointerLeave"
   >
-    <!-- 无边框封面区：保持四角 18px 圆角，内容铺满无黑边/白边，isolate 防止 WebKit scale 时圆角裁切闪烁 -->
+    <!-- 无边框封面区：保持四角 18px 圆角，内容铺满无黑边/白边，聚焦态仅显示纯内环高亮不缩放不跳变 -->
     <div
       data-gallery-card-cover
-      class="relative isolate w-full rounded-[18px] overflow-hidden flex transition-[transform,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none motion-safe:group-focus-visible:scale-[1.02] group-focus-visible:shadow-[0_12px_24px_-8px_rgba(0,0,0,0.22)] dark:group-focus-visible:shadow-[0_12px_24px_-8px_rgba(0,0,0,0.55)]"
+      class="relative isolate w-full rounded-[18px] overflow-hidden flex"
       :class="[
         isAudio
           ? 'items-stretch bg-gradient-to-br from-[color-mix(in_srgb,var(--wui-color-accent)_12%,var(--wui-color-surface))] to-[color-mix(in_srgb,var(--wui-color-accent)_4%,var(--wui-color-surface))]'
@@ -422,31 +422,47 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="relative z-[4] w-1/2 h-full shrink-0 flex items-center justify-center">
-          <web-ui-button
+          <div
             v-if="resource.available && originalMediaUrl && !selectionMode"
-            icon
-            variant="glass"
-            class="[--wui-button-color:var(--wui-color-accent)] [--wui-icon-color:var(--wui-color-accent)]"
-            :style="{
-              '--wui-control-size': `${audioPlayButtonSize}px`,
-              '--wui-button-width': `${audioPlayButtonSize}px`
-            }"
-            :aria-label="audioPlaying ? `暂停 ${resource.title}` : `播放 ${resource.title}`"
-            @click.stop="emit('toggleAudio', resource)"
+            class="relative inline-flex items-center justify-center"
           >
-            <svg
-              v-if="audioPlaying"
-              :width="audioPlayIconSize"
-              :height="audioPlayIconSize"
-              viewBox="0 0 24 24"
-              fill="currentColor"
-              aria-hidden="true"
+            <template v-if="audioPlaying">
+              <span
+                data-audio-play-ripple
+                aria-hidden="true"
+                class="gallery-audio-ripple pointer-events-none absolute inset-0 rounded-full"
+              />
+              <span
+                data-audio-play-ripple
+                aria-hidden="true"
+                class="gallery-audio-ripple gallery-audio-ripple-delayed pointer-events-none absolute inset-0 rounded-full"
+              />
+            </template>
+            <web-ui-button
+              icon
+              variant="glass"
+              class="relative z-[1] [--wui-button-color:var(--wui-color-accent)] [--wui-icon-color:var(--wui-color-accent)]"
+              :style="{
+                '--wui-control-size': `${audioPlayButtonSize}px`,
+                '--wui-button-width': `${audioPlayButtonSize}px`
+              }"
+              :aria-label="audioPlaying ? `暂停 ${resource.title}` : `播放 ${resource.title}`"
+              @click.stop="emit('toggleAudio', resource)"
             >
-              <rect x="6" y="5" width="4" height="14" rx="1" />
-              <rect x="14" y="5" width="4" height="14" rx="1" />
-            </svg>
-            <web-ui-icon v-else :icon="lucidePlay" :size="audioPlayIconSize" />
-          </web-ui-button>
+              <svg
+                v-if="audioPlaying"
+                :width="audioPlayIconSize"
+                :height="audioPlayIconSize"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <rect x="6" y="5" width="4" height="14" rx="1" />
+                <rect x="14" y="5" width="4" height="14" rx="1" />
+              </svg>
+              <web-ui-icon v-else :icon="lucidePlay" :size="audioPlayIconSize" />
+            </web-ui-button>
+          </div>
         </div>
       </template>
 
@@ -548,7 +564,7 @@ onBeforeUnmount(() => {
             <div
               data-video-progress-thumb
               aria-hidden="true"
-              class="wui-glass pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full [--wui-glass-corner-radius:8px] shadow-[inset_0_0_0_0.5px_rgba(255,255,255,0.78),inset_0_1px_1px_rgba(255,255,255,0.65),0_2px_8px_rgba(0,0,0,0.34)] transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              class="wui-glass pointer-events-none absolute z-[2] top-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full [--wui-glass-corner-radius:8px] shadow-[inset_0_0_0_0.5px_rgba(255,255,255,0.78),inset_0_1px_1px_rgba(255,255,255,0.65),0_2px_8px_rgba(0,0,0,0.34)] transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
               :class="scrubHovering ? 'scale-100' : 'scale-0'"
               :style="{ left: `${displayedVideoProgress * 100}%` }"
             />
@@ -640,7 +656,7 @@ onBeforeUnmount(() => {
           <div
             data-audio-progress-thumb
             aria-hidden="true"
-            class="wui-glass pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full [--wui-glass-corner-radius:8px] shadow-[inset_0_0_0_0.5px_rgba(255,255,255,0.78),inset_0_1px_1px_rgba(255,255,255,0.65),0_2px_8px_rgba(0,0,0,0.34)] transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            class="wui-glass pointer-events-none absolute z-[2] top-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full [--wui-glass-corner-radius:8px] shadow-[inset_0_0_0_0.5px_rgba(255,255,255,0.78),inset_0_1px_1px_rgba(255,255,255,0.65),0_2px_8px_rgba(0,0,0,0.34)] transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
             :class="audioScrubHovering && !selectionMode ? 'scale-100' : 'scale-0'"
             :style="{ left: `${audioProgress * 100}%` }"
           />
@@ -667,10 +683,57 @@ onBeforeUnmount(() => {
     <!-- 统一封面下方常驻 12px 多行完整标题（强制允许长无空格文件名换行，避免溢出重叠） -->
     <div class="pt-1.5 px-0.5 min-w-0">
       <p
-        class="min-w-0 w-full text-[12px] leading-snug font-medium text-(--wui-color-text) transition-colors duration-150 group-focus-visible:text-(--wui-color-accent) group-focus-visible:font-semibold [overflow-wrap:anywhere] break-words m-0"
+        class="min-w-0 w-full text-[12px] leading-snug font-medium text-(--wui-color-text) transition-colors duration-150 group-focus-visible:text-(--wui-color-accent) [overflow-wrap:anywhere] break-words m-0"
       >
         {{ resource.title }}
       </p>
     </div>
   </article>
 </template>
+
+<style scoped>
+@keyframes gallery-audio-ripple {
+  0% {
+    transform: scale(1);
+    opacity: 0.48;
+  }
+
+  100% {
+    transform: scale(1.85);
+    opacity: 0;
+  }
+}
+
+.gallery-audio-ripple {
+  will-change: transform, opacity;
+  border: 1.5px solid color-mix(in srgb, var(--wui-color-accent) 55%, transparent);
+  background: color-mix(in srgb, var(--wui-color-accent) 16%, transparent);
+  animation: gallery-audio-ripple 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.gallery-audio-ripple-delayed {
+  animation-delay: 1.1s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gallery-audio-ripple {
+    transform: scale(1.22);
+    opacity: 0.28;
+    animation: none;
+  }
+
+  .gallery-audio-ripple-delayed {
+    display: none;
+  }
+}
+
+:global(web-ui-theme[motion='reduced']) .gallery-audio-ripple {
+  transform: scale(1.22);
+  opacity: 0.28;
+  animation: none;
+}
+
+:global(web-ui-theme[motion='reduced']) .gallery-audio-ripple-delayed {
+  display: none;
+}
+</style>

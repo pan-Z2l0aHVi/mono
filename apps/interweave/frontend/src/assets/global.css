@@ -1,5 +1,5 @@
 @import 'tailwindcss';
-@import '@greypan/web-ui/classes.css';
+@import '@greypan/web-ui/classes.css' layer(components);
 
 /*
  * `dark:` 跟随 web-ui 的 resolved-appearance，不跟随 prefers-color-scheme。
