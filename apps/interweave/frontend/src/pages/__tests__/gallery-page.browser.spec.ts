@@ -497,11 +497,16 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     // 去掉「卡片宽度」tooltip
     expect(host.querySelector('web-ui-tooltip[content="卡片宽度"]')).toBeNull()
 
-    // 所有卡片在 :focus-visible 下均无 focus ring
+    // 所有卡片在 :focus-visible 下无外置 focus ring，并展示方案 B 玻璃内高光与轻盈阴影
     await userEvent.keyboard('{Tab}')
     for (const card of host.querySelectorAll<HTMLElement>('article[data-gallery-card]')) {
       card.focus()
       expect(getComputedStyle(card).outlineStyle).toBe('none')
+      const bevel = card.querySelector<HTMLElement>('[data-gallery-focus-bevel]')!
+      const cover = card.querySelector<HTMLElement>('[data-gallery-card-cover]')!
+      expect(bevel).toBeTruthy()
+      expect(getComputedStyle(bevel).boxShadow).toContain('inset')
+      expect(getComputedStyle(cover).boxShadow).not.toBe('none')
     }
 
     // 右上角胶囊为 12px 等宽字体且水平垂直居中

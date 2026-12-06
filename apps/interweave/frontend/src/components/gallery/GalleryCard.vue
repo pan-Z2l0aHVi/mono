@@ -363,7 +363,8 @@ onBeforeUnmount(() => {
   >
     <!-- 无边框封面区：保持四角 18px 圆角，内容铺满无黑边/白边，isolate 防止 WebKit scale 时圆角裁切闪烁 -->
     <div
-      class="relative isolate w-full rounded-[18px] overflow-hidden flex items-center justify-center"
+      data-gallery-card-cover
+      class="relative isolate w-full rounded-[18px] overflow-hidden flex items-center justify-center transition-[transform,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none motion-safe:group-focus-visible:scale-[1.02] group-focus-visible:shadow-[0_12px_24px_-8px_rgba(0,0,0,0.22)] dark:group-focus-visible:shadow-[0_12px_24px_-8px_rgba(0,0,0,0.55)]"
       :class="[
         isAudio
           ? 'bg-gradient-to-br from-[color-mix(in_srgb,var(--wui-color-accent)_22%,var(--wui-color-surface))] to-[color-mix(in_srgb,var(--wui-color-accent)_6%,var(--wui-color-surface))]'
@@ -598,12 +599,19 @@ onBeforeUnmount(() => {
         aria-hidden="true"
         class="absolute top-2 left-2 pointer-events-none [--wui-internal-checkbox-radius:9999px]"
       />
+
+      <!-- 键盘聚焦态玻璃内高光层（方案 B：100% 收在 18px 圆角内，仅 :focus-visible 显示，无外置 focus ring） -->
+      <div
+        data-gallery-focus-bevel
+        aria-hidden="true"
+        class="pointer-events-none absolute inset-0 rounded-[inherit] opacity-0 group-focus-visible:opacity-100 transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none shadow-[inset_0_0_0_1.5px_rgba(255,255,255,0.85),inset_0_0_0_3px_color-mix(in_srgb,var(--wui-color-accent)_38%,transparent)] dark:shadow-[inset_0_0_0_1.5px_rgba(255,255,255,0.65),inset_0_0_0_3px_color-mix(in_srgb,var(--wui-color-accent)_48%,transparent)]"
+      />
     </div>
 
     <!-- 统一封面下方常驻 12px 多行完整标题（强制允许长无空格文件名换行，避免溢出重叠） -->
     <div class="pt-1.5 px-0.5 min-w-0">
       <p
-        class="min-w-0 w-full text-[12px] leading-snug font-medium text-(--wui-color-text) [overflow-wrap:anywhere] break-words m-0"
+        class="min-w-0 w-full text-[12px] leading-snug font-medium text-(--wui-color-text) transition-colors duration-150 group-focus-visible:text-(--wui-color-accent) group-focus-visible:font-semibold [overflow-wrap:anywhere] break-words m-0"
       >
         {{ resource.title }}
       </p>
