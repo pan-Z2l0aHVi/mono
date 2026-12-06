@@ -4,7 +4,7 @@ import '@greypan/web-ui'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { createPinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
-import { page } from 'vite-plus/test/browser'
+import { page, userEvent } from 'vite-plus/test/browser'
 import { createApp, defineComponent, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 
@@ -89,6 +89,29 @@ function makeResources(): ResourceDTO[] {
           duration_ms: 95000
         }
       ]
+    }),
+    fromPartial<ResourceDTO>({
+      id: 'res-img-no-meta',
+      title: '无宽高图片应不渲染',
+      note: '',
+      created_at: 1700000400,
+      updated_at: 1700000400,
+      kind: 'image' as ResourceKind,
+      tags: [],
+      sources: [
+        {
+          id: 'src-img-no-meta',
+          type: 'file' as SourceType,
+          location: '/tmp/nometa.png',
+          available: true,
+          is_preferred: true,
+          order_index: 0,
+          thumbnail_url: PNG_1X1,
+          media_url: PNG_1X1,
+          width: 0,
+          height: 0
+        }
+      ]
     })
   ]
 }
@@ -124,6 +147,7 @@ async function waitFor(predicate: () => boolean, description: string, timeoutMs 
 
 const cleanups: Array<() => void> = []
 afterEach(() => {
+  window.localStorage.clear()
   for (const fn of cleanups.splice(0)) fn()
 })
 
@@ -145,7 +169,8 @@ async function mountGallery(runtime: LibraryRuntime, viewport: [number, number] 
   await router.isReady()
 
   const app = createApp({
-    render: () => h('web-ui-theme', { appearance: 'light' }, [h(RouterView)])
+    render: () =>
+      h('web-ui-theme', { appearance: 'light' }, [h('web-ui-layout', { headerGlow: true }, [h(RouterView)])])
   })
   app.use(createPinia())
   app.use(router)
@@ -161,26 +186,32 @@ async function mountGallery(runtime: LibraryRuntime, viewport: [number, number] 
 }
 
 describe('GalleryPage 浏览器冒烟测试', () => {
-  it('桌面端渲染瀑布流卡片、支持媒体大类胶囊切换与预览抽屉打开，无水平溢出', async () => {
+  it('桌面端渲染瀑布流卡片（过滤无元数据项）、支持居中分段控制器与常驻筛选栏、无水平溢出', async () => {
     const runtime = makeRuntime(makeResources())
     const { host } = await mountGallery(runtime, [1280, 800])
 
-    await waitFor(() => host.querySelectorAll('article').length === 3, '渲染 3 张媒体卡片')
+    await waitFor(() => host.querySelectorAll('article').length === 3, '渲染 3 张有效媒体卡片（过滤无宽高项）')
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
 
-    // 切换「图像」胶囊，仅保留 1 张图像卡片
-    const imageTab = Array.from(host.querySelectorAll('button, web-ui-button, web-ui-pill')).find(btn =>
-      btn.textContent?.includes('图像')
-    ) as HTMLElement | undefined
-    expect(imageTab).toBeTruthy()
-    imageTab!.click()
+    // header slot 直接暴露，且常驻筛选栏与卡片宽度选择器存在
+    expect(host.querySelector('header[slot="header"]')).toBeTruthy()
+    expect(host.querySelector('#gallery-filter-panel')).toBeTruthy()
+    expect(host.querySelector('web-ui-select[aria-label="卡片宽度"]')).toBeTruthy()
+
+    // 切换「图像」分段选项，仅保留 1 张图像卡片，且不生成类型筛选 chip
+    const imageTrigger = Array.from(host.querySelectorAll<HTMLElement>('web-ui-segmented-trigger')).find(el =>
+      el.textContent?.includes('图像')
+    )
+    expect(imageTrigger).toBeTruthy()
+    await userEvent.click(imageTrigger!)
     await waitFor(() => host.querySelectorAll('article').length === 1, '筛选出 1 张图像卡片')
+    expect(host.textContent).not.toContain('清空筛选')
 
     // 切回「全部」
-    const allTab = Array.from(host.querySelectorAll('button, web-ui-button, web-ui-pill')).find(btn =>
-      btn.textContent?.includes('全部')
-    ) as HTMLElement | undefined
-    allTab!.click()
+    const allTrigger = Array.from(host.querySelectorAll<HTMLElement>('web-ui-segmented-trigger')).find(el =>
+      el.textContent?.includes('全部')
+    )
+    await userEvent.click(allTrigger!)
     await waitFor(() => host.querySelectorAll('article').length === 3, '恢复全部 3 张媒体卡片')
 
     // 点击第一张卡片打开 PreviewDrawer
@@ -221,7 +252,7 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     const runtime = makeRuntime([])
     const { host, router } = await mountGallery(runtime, [1280, 800])
 
-    await waitFor(() => host.textContent?.includes('相册暂无多媒体资源') ?? false, '渲染空库引导文案')
+    await waitFor(() => host.textContent?.includes('相册暂无有效多媒体资源') ?? false, '渲染空库引导文案')
     const goLibBtn = Array.from(host.querySelectorAll('button, web-ui-button')).find(btn =>
       btn.textContent?.includes('前往资源库添加')
     ) as HTMLElement | undefined

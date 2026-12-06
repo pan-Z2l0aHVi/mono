@@ -3,12 +3,14 @@ import { useElementSize } from '@vueuse/core'
 import { WindowMasonry } from 'virtua/vue'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 
+import { GALLERY_CARD_SIZE_WIDTH, type GalleryCardSize } from '@/stores/gallery'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 
 import GalleryCard from './GalleryCard.vue'
 
 const props = defineProps<{
   resources: ResourceView[]
+  cardSize: GalleryCardSize
   selectionMode: boolean
   checkedIds: string[]
   activeHoverVideoId: string | null
@@ -41,30 +43,34 @@ const emit = defineEmits<{
 }>()
 
 const GAP = 16
-const MIN_COLUMN_WIDTH = 240
 
 const containerRef = ref<HTMLElement>()
 const { width: containerWidth } = useElementSize(containerRef)
 
-function computeLanes(width: number): number {
+function computeLanes(width: number, cardSize: GalleryCardSize): number {
   if (!width || width <= 0) return 3
-  if (width < 520) return 2
-  return Math.max(2, Math.floor((width + GAP) / (MIN_COLUMN_WIDTH + GAP)))
+  const minColWidth = GALLERY_CARD_SIZE_WIDTH[cardSize]
+  if (width < minColWidth * 2 + GAP) return 2
+  return Math.max(2, Math.floor((width + GAP) / (minColWidth + GAP)))
 }
 
 const lanes = ref(3)
 let lanesTimer: ReturnType<typeof setTimeout> | null = null
 
 watch(
-  containerWidth,
-  width => {
+  [containerWidth, () => props.cardSize],
+  ([width, size], [, prevSize]) => {
     if (width <= 0) return
-    const next = computeLanes(width)
+    const next = computeLanes(width, size)
     if (lanesTimer !== null) {
       clearTimeout(lanesTimer)
       lanesTimer = null
     }
     if (next === lanes.value) return
+    if (size !== prevSize) {
+      lanes.value = next
+      return
+    }
     lanesTimer = setTimeout(() => {
       lanesTimer = null
       lanes.value = next
@@ -82,14 +88,7 @@ const checkedSet = computed(() => new Set(props.checkedIds))
 
 <template>
   <div ref="containerRef" class="w-full min-w-0">
-    <WindowMasonry
-      :data="resources"
-      :lanes="lanes"
-      :gap="GAP"
-      :item-size="260"
-      :buffer-size="320"
-      @scroll="emit('masonryScroll')"
-    >
+    <WindowMasonry :data="resources" :lanes="lanes" :gap="GAP" :buffer-size="320" @scroll="emit('masonryScroll')">
       <template #default="{ item }">
         <GalleryCard
           :key="item.id"

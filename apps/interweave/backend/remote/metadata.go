@@ -6,9 +6,12 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+	"path"
 	"strings"
 
 	"golang.org/x/net/html"
+
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/internal/mediaprobe"
 )
 
 // 常规浏览器请求头：避免站点因自定义 UA 后缀或缺失 Accept 头直接 403 拒绝探测。
@@ -30,6 +33,10 @@ type URLMetadata struct {
 	// EmbedBlocked 为 true 表示目标站点通过 X-Frame-Options 或 CSP frame-ancestors
 	// 明确禁止跨源 iframe 嵌入；前端预览据此直接展示回退空态与「在浏览器中打开」入口。
 	EmbedBlocked bool `json:"embed_blocked,omitempty"`
+	// 直链图像或视频探测到的展示宽高与时长（ms）。
+	MediaWidth  int   `json:"media_width,omitempty"`
+	MediaHeight int   `json:"media_height,omitempty"`
+	DurationMs  int64 `json:"duration_ms,omitempty"`
 }
 
 // Reachability 区分「服务端明确拒绝」与「本次无法判定」：
@@ -91,8 +98,9 @@ func (f *Fetcher) FetchURL(ctx context.Context, targetURL string) (*URLMetadata,
 	contentType := resp.Header.Get("Content-Type")
 	meta.ContentType = mediaTypeOf(contentType)
 
-	// 非 HTML 内容仍可作为可用入口保留。
+	// 非 HTML 内容仍可作为可用入口保留；若为直链图像或视频，读取前段字节探测宽高与时长。
 	if !strings.Contains(strings.ToLower(contentType), "text/html") {
+		probeRemoteMedia(resp.Body, targetURL, meta)
 		return meta, ReachabilityAvailable, nil
 	}
 
@@ -219,5 +227,65 @@ func parseHTMLMetadata(r io.Reader, baseURLStr string, meta *URLMetadata) {
 				inTitle = false
 			}
 		}
+	}
+}
+
+const (
+	maxRemoteImageProbeBytes = 2 * 1024 * 1024
+	maxRemoteVideoProbeBytes = 512 * 1024
+)
+
+func probeRemoteMedia(body io.Reader, targetURL string, meta *URLMetadata) {
+	if body == nil || meta == nil {
+		return
+	}
+	isImage, isVideo := classifyRemoteMediaHint(meta.ContentType, targetURL)
+	if !isImage && !isVideo {
+		return
+	}
+	limit := int64(maxRemoteImageProbeBytes)
+	if isVideo {
+		limit = maxRemoteVideoProbeBytes
+	}
+	buf, err := io.ReadAll(io.LimitReader(body, limit))
+	if err != nil && len(buf) == 0 {
+		return
+	}
+	if isImage {
+		if w, h, ok := mediaprobe.ProbeImageBytes(buf); ok {
+			meta.MediaWidth = w
+			meta.MediaHeight = h
+		}
+		return
+	}
+	if vm, ok := mediaprobe.ProbeVideoBytes(buf); ok {
+		meta.MediaWidth = vm.Width
+		meta.MediaHeight = vm.Height
+		meta.DurationMs = vm.DurationMs
+	}
+}
+
+func classifyRemoteMediaHint(contentType string, targetURL string) (isImage bool, isVideo bool) {
+	ct := strings.ToLower(strings.TrimSpace(contentType))
+	if strings.HasPrefix(ct, "image/") {
+		return true, false
+	}
+	if strings.HasPrefix(ct, "video/") {
+		return false, true
+	}
+	if ct != "" && ct != "application/octet-stream" && ct != "binary/octet-stream" {
+		return false, false
+	}
+	ext := ""
+	if parsed, err := url.Parse(targetURL); err == nil && parsed != nil {
+		ext = strings.ToLower(path.Ext(parsed.Path))
+	}
+	switch ext {
+	case ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".tiff", ".tif", ".avif", ".heic", ".heif":
+		return true, false
+	case ".mp4", ".mov", ".m4v", ".webm", ".mkv", ".avi", ".3gp":
+		return false, true
+	default:
+		return false, false
 	}
 }

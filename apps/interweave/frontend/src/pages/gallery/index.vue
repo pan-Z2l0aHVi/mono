@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
 import { lucideImage, lucideListRestart } from '@greypan/web-ui/icons'
+import { useElementSize } from '@vueuse/core'
 import { computed, nextTick, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 
@@ -60,7 +61,9 @@ onScopeDispose(() => {
   eventSync.dispose()
 })
 
-const filterOpen = ref(false)
+const headerRef = ref<HTMLElement>()
+const { height: headerHeight } = useElementSize(headerRef)
+
 const searchOpen = ref(Boolean(galleryStore.searchQuery.trim()))
 
 const activeResourceId = ref<string | null>(null)
@@ -312,58 +315,62 @@ function goForward() {
 </script>
 
 <template>
-  <div class="contents">
-    <div slot="header" class="sticky top-0 z-20">
-      <GalleryToolbar
-        :selected-kinds="galleryStore.selectedKinds"
-        :search-query="galleryStore.searchQuery"
-        :include-tags="galleryStore.includeTags"
-        :tag-match-mode="galleryStore.tagMatchMode"
-        :exclude-tags="galleryStore.excludeTags"
-        :untagged-only="galleryStore.untaggedOnly"
-        :filter-source="galleryStore.filterSource"
-        :filter-availability="galleryStore.filterAvailability"
-        :selected-formats="galleryStore.selectedFormats"
-        :sort="galleryStore.sort"
-        :sort-direction="galleryStore.sortDirection"
-        :all-tag-names="allTagNames"
-        :available-formats="availableFormats"
-        :has-active-filter="galleryStore.hasActiveFilter"
-        :filter-open="filterOpen"
-        :search-open="searchOpen"
-        :selection-mode="selectionMode"
-        :selected-count="checkedIds.length"
-        :visible-count="visibleResources.length"
-        :total-count="allGalleryResources.length"
-        :all-visible-selected="allVisibleSelected"
-        :mobile="mobile"
-        :can-go-back="canGoBack"
-        :can-go-forward="canGoForward"
-        @toggle-kind="galleryStore.toggleKind($event)"
-        @clear-kinds="galleryStore.clearKinds()"
-        @update:search-query="galleryStore.searchQuery = $event"
-        @toggle-include-tag="galleryStore.toggleIncludeTag($event)"
-        @update:tag-match-mode="galleryStore.tagMatchMode = $event"
-        @toggle-exclude-tag="galleryStore.toggleExcludeTag($event)"
-        @update:untagged-only="galleryStore.setUntaggedOnly($event)"
-        @update:filter-source="galleryStore.filterSource = $event"
-        @update:filter-availability="galleryStore.filterAvailability = $event"
-        @toggle-format="galleryStore.toggleFormat($event)"
-        @update:sort="galleryStore.sort = $event"
-        @update:sort-direction="galleryStore.sortDirection = $event"
-        @update:filter-open="filterOpen = $event"
-        @update:search-open="searchOpen = $event"
-        @select="toggleSelectionMode"
-        @select-all="selectAll"
-        @delete-selected="requestDeleteSelected"
-        @reset="galleryStore.resetFilters()"
-        @back="goBack"
-        @forward="goForward"
-      />
-    </div>
+  <!--
+    与 library/index.vue 一致的多根 fragment：header 根节点带 slot="header" 直接落进
+    web-ui-layout 的 header slot，复用全局 header-glow；其余节点落进默认 slot。
+  -->
+  <header ref="headerRef" slot="header" class="w-full">
+    <GalleryToolbar
+      :selected-kind="galleryStore.selectedKind"
+      :search-query="galleryStore.searchQuery"
+      :include-tags="galleryStore.includeTags"
+      :tag-match-mode="galleryStore.tagMatchMode"
+      :exclude-tags="galleryStore.excludeTags"
+      :untagged-only="galleryStore.untaggedOnly"
+      :filter-source="galleryStore.filterSource"
+      :selected-formats="galleryStore.selectedFormats"
+      :sort="galleryStore.sort"
+      :sort-direction="galleryStore.sortDirection"
+      :card-size="galleryStore.cardSize"
+      :all-tag-names="allTagNames"
+      :available-formats="availableFormats"
+      :has-active-filter="galleryStore.hasActiveFilter"
+      :search-open="searchOpen"
+      :selection-mode="selectionMode"
+      :selected-count="checkedIds.length"
+      :visible-count="visibleResources.length"
+      :total-count="allGalleryResources.length"
+      :all-visible-selected="allVisibleSelected"
+      :mobile="mobile"
+      :can-go-back="canGoBack"
+      :can-go-forward="canGoForward"
+      @update:selected-kind="galleryStore.setKind($event)"
+      @update:search-query="galleryStore.searchQuery = $event"
+      @toggle-include-tag="galleryStore.toggleIncludeTag($event)"
+      @update:tag-match-mode="galleryStore.tagMatchMode = $event"
+      @toggle-exclude-tag="galleryStore.toggleExcludeTag($event)"
+      @update:untagged-only="galleryStore.setUntaggedOnly($event)"
+      @update:filter-source="galleryStore.filterSource = $event"
+      @toggle-format="galleryStore.toggleFormat($event)"
+      @update:sort="galleryStore.sort = $event"
+      @update:sort-direction="galleryStore.sortDirection = $event"
+      @update:card-size="galleryStore.cardSize = $event"
+      @update:search-open="searchOpen = $event"
+      @select="toggleSelectionMode"
+      @select-all="selectAll"
+      @delete-selected="requestDeleteSelected"
+      @reset="galleryStore.resetFilters()"
+      @back="goBack"
+      @forward="goForward"
+    />
+  </header>
 
+  <div
+    class="flex min-h-0 flex-1"
+    :style="{ minHeight: `calc(var(--wui-layout-viewport-height, 100dvh) - ${headerHeight}px)` }"
+  >
     <main
-      class="flex flex-col flex-1 min-w-0 px-8 mobile:px-3 pb-[max(64px,env(safe-area-inset-bottom))] pt-2"
+      class="flex flex-col flex-1 min-w-0 px-8 mobile:px-3 pb-[max(24px,env(safe-area-inset-bottom))] pt-2"
       @contextmenu.capture.prevent
     >
       <div v-if="isLoading && allGalleryResources.length === 0" class="flex-1 flex items-center justify-center py-20">
@@ -375,8 +382,10 @@ function goForward() {
         class="flex-1 flex flex-col items-center justify-center gap-3 py-20 text-center"
       >
         <web-ui-icon :icon="lucideImage" :size="40" class="text-(--wui-color-text-muted)" />
-        <p class="text-sm font-medium text-(--wui-color-text)">相册暂无多媒体资源</p>
-        <p class="text-xs text-(--wui-color-text-muted)">先去资源库添加或同步图像、视频与音频，相册会自动汇总展示。</p>
+        <p class="text-sm font-medium text-(--wui-color-text)">相册暂无有效多媒体资源</p>
+        <p class="text-xs text-(--wui-color-text-muted)">
+          先去资源库添加有效且包含宽高信息的图像、视频或音频，相册会自动汇总展示。
+        </p>
         <web-ui-button variant="primary" @click="router.push('/library')">前往资源库添加</web-ui-button>
       </div>
 
@@ -392,6 +401,7 @@ function goForward() {
       <GalleryMasonry
         v-else
         :resources="visibleResources"
+        :card-size="galleryStore.cardSize"
         :selection-mode="selectionMode"
         :checked-ids="checkedIds"
         :active-hover-video-id="activeHoverVideoId"
@@ -482,7 +492,7 @@ function goForward() {
       @confirm="confirmQueue.confirm()"
       @cancel="confirmQueue.cancel()"
     />
-
-    <web-ui-back-top />
   </div>
+
+  <web-ui-back-top />
 </template>

@@ -3,6 +3,7 @@ import { lucideFilm, lucideImage, lucideMusic, lucidePlay } from '@greypan/web-u
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import ResourceContextMenuItems from '@/components/library/ResourceContextMenuItems.vue'
+import { useDelayedLoading } from '@/composables/useDelayedLoading'
 import { releaseVideoElement } from '@/composables/useGalleryMediaControllers'
 import { copyShortcutHint as getCopyShortcutHint } from '@/services/runtime'
 import { formatMediaDuration } from '@/stores/gallery'
@@ -63,15 +64,30 @@ function handleContextMenuOpen() {
     })
 }
 
+const thumbLoaded = ref(false)
 const thumbFailed = ref(false)
 const videoElRef = ref<HTMLVideoElement | null>(null)
 const videoProgress = ref(0)
+const videoDurationSec = ref(0)
 const localDimensions = ref<{ width: number; height: number } | null>(null)
 const localDurationMs = ref(0)
+
+// 视频进度条 hover scrub 状态
+const scrubHovering = ref(false)
+const scrubPreviewRatio = ref(0)
+let scrubDebounceTimer: ReturnType<typeof setTimeout> | null = null
+
+function clearScrubTimer() {
+  if (scrubDebounceTimer !== null) {
+    clearTimeout(scrubDebounceTimer)
+    scrubDebounceTimer = null
+  }
+}
 
 watch(
   () => props.resource.preferred?.thumbnailUrl ?? props.resource.preferred?.mediaUrl ?? '',
   () => {
+    thumbLoaded.value = false
     thumbFailed.value = false
   }
 )
@@ -87,6 +103,11 @@ const displayThumbnailSrc = computed(() => {
   return ''
 })
 
+// 与应用内其它位置保持一致：250ms 防闪烁延时，出现后至少维持 300ms
+const showSkeleton = useDelayedLoading(
+  () => Boolean(displayThumbnailSrc.value) && !thumbLoaded.value && !thumbFailed.value
+)
+
 const canPlayHoverVideo = computed(
   () =>
     !props.selectionMode &&
@@ -98,11 +119,23 @@ const canPlayHoverVideo = computed(
 
 const effectiveDurationMs = computed(() => {
   const persisted = props.resource.preferred?.durationMs ?? 0
-  return persisted > 0 ? persisted : localDurationMs.value
+  if (persisted > 0) return persisted
+  if (localDurationMs.value > 0) return localDurationMs.value
+  return videoDurationSec.value > 0 ? Math.round(videoDurationSec.value * 1000) : 0
 })
 
 const durationText = computed(() => formatMediaDuration(effectiveDurationMs.value))
 
+const displayedVideoProgress = computed(() => (scrubHovering.value ? scrubPreviewRatio.value : videoProgress.value))
+
+const scrubTargetTimeText = computed(() => {
+  const totalMs = effectiveDurationMs.value
+  if (totalMs <= 0) return '00:00'
+  const targetMs = Math.round(scrubPreviewRatio.value * totalMs)
+  return formatMediaDuration(targetMs) || '00:00'
+})
+
+// 完全按原始宽高比渲染，不设高度或比例上限（标注 ④）
 const mediaAspectStyle = computed(() => {
   if (isAudio.value) {
     return { aspectRatio: '1 / 1' }
@@ -112,9 +145,9 @@ const mediaAspectStyle = computed(() => {
   const w = pw > 0 ? pw : (localDimensions.value?.width ?? 0)
   const h = ph > 0 ? ph : (localDimensions.value?.height ?? 0)
   if (w > 0 && h > 0) {
-    return { aspectRatio: `${w} / ${h}`, maxHeight: '460px' }
+    return { aspectRatio: `${w} / ${h}` }
   }
-  return { aspectRatio: '4 / 3', maxHeight: '460px' }
+  return { aspectRatio: '4 / 3' }
 })
 
 const fallbackIcon = computed(() => {
@@ -145,11 +178,14 @@ function handlePointerEnter() {
 
 function handlePointerLeave() {
   if (isVideo.value) {
+    scrubHovering.value = false
+    clearScrubTimer()
     emit('hoverLeave', props.resource.id)
   }
 }
 
 function handleImageLoad(event: Event) {
+  thumbLoaded.value = true
   const img = event.target as HTMLImageElement | null
   if (!img || !img.naturalWidth || !img.naturalHeight) return
   if (props.resource.kind === 'image') {
@@ -173,7 +209,9 @@ function handleVideoLoadedMetadata(event: Event) {
   if (!preferred) return
   const w = video.videoWidth || 0
   const h = video.videoHeight || 0
-  const dur = Number.isFinite(video.duration) && video.duration > 0 ? Math.round(video.duration * 1000) : 0
+  const durSec = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0
+  const dur = durSec > 0 ? Math.round(durSec * 1000) : 0
+  if (durSec > 0) videoDurationSec.value = durSec
   if (w > 0 && h > 0) localDimensions.value = { width: w, height: h }
   if (dur > 0) localDurationMs.value = dur
   if ((w > 0 && (preferred.width ?? 0) <= 0) || (dur > 0 && (preferred.durationMs ?? 0) <= 0)) {
@@ -184,17 +222,61 @@ function handleVideoLoadedMetadata(event: Event) {
 function handleVideoTimeUpdate(event: Event) {
   const video = event.target as HTMLVideoElement | null
   if (!video || !Number.isFinite(video.duration) || video.duration <= 0) return
-  videoProgress.value = Math.min(1, Math.max(0, video.currentTime / video.duration))
+  videoDurationSec.value = video.duration
+  if (!scrubHovering.value) {
+    videoProgress.value = Math.min(1, Math.max(0, video.currentTime / video.duration))
+  }
+}
+
+function updateScrubRatio(event: PointerEvent) {
+  const bar = event.currentTarget as HTMLElement | null
+  if (!bar) return
+  const rect = bar.getBoundingClientRect()
+  if (rect.width <= 0) return
+  const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
+  scrubPreviewRatio.value = ratio
+
+  clearScrubTimer()
+  scrubDebounceTimer = setTimeout(() => {
+    scrubDebounceTimer = null
+    const video = videoElRef.value
+    if (!video || !Number.isFinite(video.duration) || video.duration <= 0) return
+    video.currentTime = ratio * video.duration
+    videoProgress.value = ratio
+    if (video.paused) {
+      void video.play().catch(() => {})
+    }
+  }, 60)
+}
+
+function handleScrubEnter(event: PointerEvent) {
+  scrubHovering.value = true
+  updateScrubRatio(event)
+}
+
+function handleScrubMove(event: PointerEvent) {
+  if (!scrubHovering.value) scrubHovering.value = true
+  updateScrubRatio(event)
+}
+
+function handleScrubLeave() {
+  scrubHovering.value = false
+  clearScrubTimer()
 }
 
 watch(canPlayHoverVideo, active => {
-  if (!active && videoElRef.value) {
-    releaseVideoElement(videoElRef.value)
-    videoProgress.value = 0
+  if (!active) {
+    scrubHovering.value = false
+    clearScrubTimer()
+    if (videoElRef.value) {
+      releaseVideoElement(videoElRef.value)
+      videoProgress.value = 0
+    }
   }
 })
 
 onBeforeUnmount(() => {
+  clearScrubTimer()
   releaseVideoElement(videoElRef.value)
 })
 </script>
@@ -206,35 +288,41 @@ onBeforeUnmount(() => {
       role="button"
       :aria-label="resource.title"
       :aria-pressed="selectionMode ? checked : undefined"
-      class="group relative rounded-2xl overflow-hidden bg-(--wui-color-surface) border transition-shadow cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-(--wui-color-accent) focus-visible:outline-offset-2"
-      :class="
-        checked
-          ? 'border-(--wui-color-accent) ring-2 ring-(--wui-color-accent)'
-          : 'border-(--wui-color-border) [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-md'
-      "
+      class="group relative cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-(--wui-color-accent) focus-visible:outline-offset-2 rounded-[18px]"
       @click="handleCardClick"
       @keydown.enter="handleCardKeydown"
       @keydown.space="handleCardKeydown"
       @pointerenter="handlePointerEnter"
       @pointerleave="handlePointerLeave"
     >
-      <!-- 媒体封面/预览区 -->
+      <!-- 无边框封面区：保持四角 18px 圆角，内容铺满无黑边/白边 -->
       <div
-        class="relative w-full overflow-hidden flex items-center justify-center"
-        :class="
+        class="relative w-full rounded-[18px] overflow-hidden flex items-center justify-center transition-shadow"
+        :class="[
           isAudio
             ? 'bg-gradient-to-br from-[color-mix(in_srgb,var(--wui-color-accent)_22%,var(--wui-color-surface))] to-[color-mix(in_srgb,var(--wui-color-accent)_6%,var(--wui-color-surface))]'
-            : 'bg-black/5 dark:bg-white/5'
-        "
+            : 'bg-black/5 dark:bg-white/5',
+          checked
+            ? 'ring-2 ring-(--wui-color-accent) ring-offset-2 ring-offset-(--wui-color-bg)'
+            : '[@media(hover:hover)_and_(pointer:fine)]:group-hover:shadow-md'
+        ]"
         :style="mediaAspectStyle"
       >
+        <!-- 防闪烁灰色骨架屏（250ms 延迟） -->
+        <div
+          v-if="showSkeleton"
+          aria-hidden="true"
+          class="absolute inset-0 bg-black/8 dark:bg-white/10 animate-pulse pointer-events-none"
+        />
+
         <img
           v-if="displayThumbnailSrc && !thumbFailed"
           :src="displayThumbnailSrc"
           :alt="resource.title"
           loading="lazy"
           draggable="false"
-          class="w-full h-full object-contain"
+          class="w-full h-full object-cover transition-opacity duration-150"
+          :class="thumbLoaded ? 'opacity-100' : 'opacity-0'"
           @load="handleImageLoad"
           @error="thumbFailed = true"
         />
@@ -243,7 +331,7 @@ onBeforeUnmount(() => {
           <web-ui-icon :icon="fallbackIcon" :size="32" />
         </div>
 
-        <!-- 视频悬停静音循环预览（全局单实例激活时挂载，禁止 crossorigin） -->
+        <!-- 视频悬停静音循环预览（object-cover 铺满去黑边） -->
         <video
           v-if="canPlayHoverVideo"
           ref="videoElRef"
@@ -253,17 +341,38 @@ onBeforeUnmount(() => {
           loop
           autoplay
           preload="auto"
-          class="absolute inset-0 w-full h-full object-contain bg-black"
+          class="absolute inset-0 w-full h-full object-cover"
           @loadedmetadata="handleVideoLoadedMetadata"
           @timeupdate="handleVideoTimeUpdate"
         />
 
-        <!-- 视频悬停极简底部进度细条 -->
-        <div v-if="canPlayHoverVideo" class="absolute inset-x-0 bottom-0 h-1 bg-black/30 pointer-events-none">
+        <!-- 视频悬停可交互进度条：hover 加粗 + 重阴影 + 目标时间提示 + debounce seek -->
+        <div
+          v-if="canPlayHoverVideo"
+          class="absolute inset-x-0 bottom-0 h-6 flex items-end px-2.5 pb-2 bg-gradient-to-t from-black/45 to-transparent cursor-ew-resize"
+          @pointerenter="handleScrubEnter"
+          @pointermove="handleScrubMove"
+          @pointerleave="handleScrubLeave"
+          @click.stop
+        >
           <div
-            class="h-full bg-(--wui-color-accent) transition-[width] duration-75"
-            :style="{ width: `${Math.round(videoProgress * 100)}%` }"
-          />
+            v-if="scrubHovering"
+            class="absolute bottom-5 -translate-x-1/2 px-1.5 py-0.5 rounded bg-black/80 text-white text-[10px] font-medium tabular-nums shadow-md pointer-events-none whitespace-nowrap"
+            :style="{ left: `${Math.min(92, Math.max(8, Math.round(scrubPreviewRatio * 100)))}%` }"
+          >
+            {{ scrubTargetTimeText }}
+          </div>
+          <div
+            class="w-full rounded-full bg-white/35 overflow-hidden transition-[height,box-shadow] duration-150"
+            :class="
+              scrubHovering ? 'h-2 shadow-[0_2px_10px_rgba(0,0,0,0.9)]' : 'h-1 shadow-[0_2px_6px_rgba(0,0,0,0.75)]'
+            "
+          >
+            <div
+              class="h-full bg-(--wui-color-accent) rounded-full transition-[width] duration-75"
+              :style="{ width: `${Math.round(displayedVideoProgress * 100)}%` }"
+            />
+          </div>
         </div>
 
         <!-- 视频时长角标 -->
@@ -319,29 +428,17 @@ onBeforeUnmount(() => {
             <polyline points="20 6 9 17 4 12" />
           </svg>
         </div>
-
-        <!-- 图片/视频极简模式：悬停时浮现标题与标签摘要 -->
-        <div
-          v-if="!isAudio && !selectionMode"
-          class="absolute inset-x-0 bottom-0 px-3 py-2 bg-gradient-to-t from-black/75 via-black/45 to-transparent text-white opacity-0 [@media(hover:none)]:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity pointer-events-none"
-        >
-          <p class="text-xs font-medium truncate">{{ resource.title }}</p>
-          <div v-if="resource.tagNames.length > 0" class="flex flex-wrap gap-1 mt-1">
-            <span
-              v-for="tag in resource.tagNames.slice(0, 3)"
-              :key="tag"
-              class="px-1.5 py-0.5 rounded text-[10px] bg-white/20 backdrop-blur-xs"
-            >
-              #{{ tag }}
-            </span>
-          </div>
-        </div>
       </div>
 
-      <!-- 音频卡片常驻底部标题与时长 -->
-      <div v-if="isAudio" class="px-3 py-2.5 flex items-center justify-between gap-2">
-        <span class="text-xs font-medium text-(--wui-color-text) truncate">{{ resource.title }}</span>
-        <span v-if="durationText" class="text-[11px] text-(--wui-color-text-muted) tabular-nums shrink-0">
+      <!-- 统一封面下方常驻 12px 多行完整标题（无边框页面底，不放标签） -->
+      <div class="pt-1.5 px-0.5 flex items-start justify-between gap-2">
+        <p class="text-[12px] leading-snug font-medium text-(--wui-color-text) break-words m-0">
+          {{ resource.title }}
+        </p>
+        <span
+          v-if="isAudio && durationText"
+          class="text-[11px] leading-snug text-(--wui-color-text-muted) tabular-nums shrink-0"
+        >
           {{ durationText }}
         </span>
       </div>

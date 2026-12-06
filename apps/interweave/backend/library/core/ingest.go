@@ -30,6 +30,7 @@ type ingestion struct {
 	db           *storage.DB
 	fetcher      *remote.Fetcher
 	fingerprints *FingerprintRecorder
+	mediaProber  MediaMetaProber
 	resources    storage.ResourceStore
 	sources      storage.SourceStore
 	tags         storage.TagStore
@@ -45,6 +46,9 @@ type probeOutcome struct {
 	available    bool
 	metadataJSON string
 	defaultTitle string
+	mediaWidth   int
+	mediaHeight  int
+	durationMs   int64
 }
 
 // normalizeInput 把用户输入归一化为稳定位置，错误文案与既有纳入路径一致。
@@ -85,6 +89,16 @@ func (ing *ingestion) probe(
 		// 目录/管道 stat 成功也不可服务，纳入时就判失效，与监听、媒体读取同一口径。
 		if verdict, _ := ProbeFileServability(location); verdict == FileServable {
 			outcome.available = true
+			if ing.mediaProber != nil {
+				kind := ResourceKindForFile(location)
+				if kind == storage.ResourceKindImage || kind == storage.ResourceKindVideo {
+					if meta, ok := ing.mediaProber.ProbeFileMediaMeta(ctx, location, kind == storage.ResourceKindVideo); ok {
+						outcome.mediaWidth = meta.Width
+						outcome.mediaHeight = meta.Height
+						outcome.durationMs = meta.DurationMs
+					}
+				}
+			}
 		}
 		return outcome, nil
 	case storage.SourceTypeURL:
@@ -112,6 +126,11 @@ func (ing *ingestion) probe(
 		if meta != nil {
 			if meta.Title != "" {
 				outcome.defaultTitle = meta.Title
+			}
+			if meta.MediaWidth > 0 && meta.MediaHeight > 0 {
+				outcome.mediaWidth = meta.MediaWidth
+				outcome.mediaHeight = meta.MediaHeight
+				outcome.durationMs = meta.DurationMs
 			}
 			if bytes, mErr := json.Marshal(meta); mErr == nil {
 				outcome.metadataJSON = string(bytes)
@@ -231,6 +250,11 @@ func (ing *ingestion) write(ctx context.Context, w ingestWrite) (ingestResult, e
 			}
 			result.resourceID = res.ID
 			result.sourceID = src.ID
+			if w.probe.mediaWidth > 0 || w.probe.mediaHeight > 0 || w.probe.durationMs > 0 {
+				if err := ing.sources.UpsertMediaMeta(ctx, tx, src.ID, w.probe.mediaWidth, w.probe.mediaHeight, w.probe.durationMs, now); err != nil {
+					return err
+				}
+			}
 			return nil
 		case ingestAppendSource:
 			maxOrder, err := ing.sources.MaxOrder(ctx, tx, w.resourceID)
@@ -253,18 +277,34 @@ func (ing *ingestion) write(ctx context.Context, w ingestWrite) (ingestResult, e
 				return err
 			}
 			result.sourceID = src.ID
+			if w.probe.mediaWidth > 0 || w.probe.mediaHeight > 0 || w.probe.durationMs > 0 {
+				if err := ing.sources.UpsertMediaMeta(ctx, tx, src.ID, w.probe.mediaWidth, w.probe.mediaHeight, w.probe.durationMs, now); err != nil {
+					return err
+				}
+			}
 			return nil
 		case ingestReplaceSource:
 			// Replace 不触碰 order_index 与 is_preferred，顺位与首选角色原样保留。
 			if err := mapNotFound(ing.sources.Replace(ctx, tx, w.sourceID, w.srcType, w.location, w.probe.available, w.probe.metadataJSON, now)); err != nil {
 				return err
 			}
+			if w.probe.mediaWidth > 0 || w.probe.mediaHeight > 0 || w.probe.durationMs > 0 {
+				if err := ing.sources.UpsertMediaMeta(ctx, tx, w.sourceID, w.probe.mediaWidth, w.probe.mediaHeight, w.probe.durationMs, now); err != nil {
+					return err
+				}
+			}
 			if w.afterTx != nil {
 				return w.afterTx(tx, now)
 			}
 			return nil
 		case ingestRefreshSource:
-			return mapNotFound(ing.sources.UpdateAvailability(ctx, tx, w.sourceID, w.probe.available, w.probe.metadataJSON, now))
+			if err := mapNotFound(ing.sources.UpdateAvailability(ctx, tx, w.sourceID, w.probe.available, w.probe.metadataJSON, now)); err != nil {
+				return err
+			}
+			if w.probe.mediaWidth > 0 || w.probe.mediaHeight > 0 || w.probe.durationMs > 0 {
+				return ing.sources.UpsertMediaMeta(ctx, tx, w.sourceID, w.probe.mediaWidth, w.probe.mediaHeight, w.probe.durationMs, now)
+			}
+			return nil
 		default:
 			return fmt.Errorf("unknown ingest mode: %d", w.mode)
 		}

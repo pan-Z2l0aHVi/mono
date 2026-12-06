@@ -1251,8 +1251,9 @@ func (s *Library) createAutoSyncedBatch(ctx context.Context, folder storage.Sync
 		return nil, nil
 	}
 	type preparedItem struct {
-		disk diskEntry
-		fp   fileFingerprint
+		disk      diskEntry
+		fp        fileFingerprint
+		mediaMeta MediaMeta
 	}
 	prepared := make([]preparedItem, 0, len(entries))
 	for _, disk := range entries {
@@ -1260,9 +1261,19 @@ func (s *Library) createAutoSyncedBatch(ctx context.Context, folder storage.Sync
 		if ClassifyFileStat(err, info) != FileServable {
 			continue
 		}
+		var mm MediaMeta
+		if s.ingest.mediaProber != nil {
+			kind := ResourceKindForFile(disk.absPath)
+			if kind == storage.ResourceKindImage || kind == storage.ResourceKindVideo {
+				if probed, ok := s.ingest.mediaProber.ProbeFileMediaMeta(ctx, disk.absPath, kind == storage.ResourceKindVideo); ok {
+					mm = probed
+				}
+			}
+		}
 		prepared = append(prepared, preparedItem{
-			disk: disk,
-			fp:   fingerprintInfo(disk.absPath, info),
+			disk:      disk,
+			fp:        fingerprintInfo(disk.absPath, info),
+			mediaMeta: mm,
 		})
 	}
 	if len(prepared) == 0 {
@@ -1321,6 +1332,11 @@ func (s *Library) createAutoSyncedBatch(ctx context.Context, folder storage.Sync
 			}
 			if err := fpStore.Upsert(ctx, tx, srcID, item.disk.absPath, item.fp); err != nil {
 				return err
+			}
+			if item.mediaMeta.Width > 0 || item.mediaMeta.Height > 0 || item.mediaMeta.DurationMs > 0 {
+				if err := s.sources.UpsertMediaMeta(ctx, tx, srcID, item.mediaMeta.Width, item.mediaMeta.Height, item.mediaMeta.DurationMs, ts); err != nil {
+					return err
+				}
 			}
 			if err := s.sync.InsertResourceMeta(ctx, tx, storage.SyncResourceMetaModel{
 				ResourceID:  resID,
