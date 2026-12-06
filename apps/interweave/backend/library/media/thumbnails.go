@@ -982,6 +982,30 @@ var buildThumbnailFn = buildThumbnail
 // 消除了重复遍历。生产代码不得在运行期改写。
 var readDirFn = os.ReadDir
 
+// ExtractImageDimensions 读取本地图片的真实展示宽高（含 JPEG EXIF 旋转交换）。
+func ExtractImageDimensions(originalPath string) (int, int, bool) {
+	file, err := os.Open(originalPath)
+	if err != nil {
+		return 0, 0, false
+	}
+	defer file.Close()
+
+	config, format, err := image.DecodeConfig(file)
+	if err != nil || config.Width <= 0 || config.Height <= 0 {
+		return 0, 0, false
+	}
+	w, h := config.Width, config.Height
+	if format == "jpeg" {
+		if _, err := file.Seek(0, io.SeekStart); err == nil {
+			switch jpegOrientationFromReader(file) {
+			case 5, 6, 7, 8:
+				w, h = h, w
+			}
+		}
+	}
+	return w, h, true
+}
+
 // buildThumbnail 解码原文件并产出缩略图字节。格式不受支持时返回 ErrUnsupportedThumbnail。
 func buildThumbnail(originalPath string) ([]byte, error) {
 	file, err := os.Open(originalPath)

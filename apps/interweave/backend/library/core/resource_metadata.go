@@ -214,6 +214,8 @@ func resourceKindForURL(source *Source) storage.ResourceKind {
 			return storage.ResourceKindImage
 		case storage.ResourceKindVideo:
 			return storage.ResourceKindVideo
+		case storage.ResourceKindAudio:
+			return storage.ResourceKindAudio
 		}
 	}
 	var metadata remote.URLMetadata
@@ -223,6 +225,8 @@ func resourceKindForURL(source *Source) storage.ResourceKind {
 			return storage.ResourceKindImage
 		case strings.HasPrefix(metadata.ContentType, "video/"):
 			return storage.ResourceKindVideo
+		case strings.HasPrefix(metadata.ContentType, "audio/"):
+			return storage.ResourceKindAudio
 		}
 	}
 	return storage.ResourceKindWeb

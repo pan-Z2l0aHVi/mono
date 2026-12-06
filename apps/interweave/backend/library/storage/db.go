@@ -161,6 +161,14 @@ func (d *DB) initSchema() error {
 	);
 
 	CREATE INDEX IF NOT EXISTS idx_sync_source_links_folder_id ON sync_source_links(folder_id);
+
+	CREATE TABLE IF NOT EXISTS source_media_meta (
+		source_id TEXT PRIMARY KEY REFERENCES sources(id) ON DELETE CASCADE,
+		width INTEGER NOT NULL DEFAULT 0,
+		height INTEGER NOT NULL DEFAULT 0,
+		duration_ms INTEGER NOT NULL DEFAULT 0,
+		updated_at INTEGER NOT NULL
+	);
 	`
 	_, err := d.db.Exec(schema)
 	if err != nil {

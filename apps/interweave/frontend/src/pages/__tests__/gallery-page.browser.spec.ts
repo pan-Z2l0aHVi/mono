@@ -1,0 +1,232 @@
+import '@/assets/global.css'
+import '@greypan/web-ui'
+
+import { fromPartial } from '@total-typescript/shoehorn'
+import { createPinia } from 'pinia'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+import { page } from 'vite-plus/test/browser'
+import { createApp, defineComponent, h, nextTick } from 'vue'
+import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
+
+import type { LibraryRuntime } from '@/services/library'
+
+import type { ResourceDTO } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
+import type {
+  ResourceKind,
+  SourceType,
+  TagColor
+} from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import GalleryPage from '../gallery/index.vue'
+
+const PNG_1X1 =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
+
+function makeResources(): ResourceDTO[] {
+  return [
+    fromPartial<ResourceDTO>({
+      id: 'res-img',
+      title: '山间晨雾',
+      note: '风景照片',
+      created_at: 1700000100,
+      updated_at: 1700000100,
+      kind: 'image' as ResourceKind,
+      tags: [{ id: 'tag-photo', name: '摄影', color: 'blue' as TagColor }],
+      sources: [
+        {
+          id: 'src-img',
+          type: 'file' as SourceType,
+          location: '/tmp/mist.png',
+          available: true,
+          is_preferred: true,
+          order_index: 0,
+          thumbnail_url: PNG_1X1,
+          media_url: PNG_1X1,
+          width: 1200,
+          height: 800
+        }
+      ]
+    }),
+    fromPartial<ResourceDTO>({
+      id: 'res-vid',
+      title: '溪流延时',
+      note: '',
+      created_at: 1700000200,
+      updated_at: 1700000200,
+      kind: 'video' as ResourceKind,
+      tags: [{ id: 'tag-video', name: '延时', color: 'emerald' as TagColor }],
+      sources: [
+        {
+          id: 'src-vid',
+          type: 'file' as SourceType,
+          location: '/tmp/stream.mp4',
+          available: true,
+          is_preferred: true,
+          order_index: 0,
+          thumbnail_url: PNG_1X1,
+          media_url: '',
+          width: 1920,
+          height: 1080,
+          duration_ms: 12500
+        }
+      ]
+    }),
+    fromPartial<ResourceDTO>({
+      id: 'res-aud',
+      title: '雨夜白噪音',
+      note: '',
+      created_at: 1700000300,
+      updated_at: 1700000300,
+      kind: 'audio' as ResourceKind,
+      tags: [],
+      sources: [
+        {
+          id: 'src-aud',
+          type: 'url' as SourceType,
+          location: 'https://example.com/rain.mp3',
+          available: true,
+          is_preferred: true,
+          order_index: 0,
+          duration_ms: 95000
+        }
+      ]
+    })
+  ]
+}
+
+function makeRuntime(initialResources: ResourceDTO[]): LibraryRuntime {
+  const resources = [...initialResources]
+  return fromPartial<LibraryRuntime>({
+    isAvailable: true,
+    resources: {
+      list: vi.fn<() => Promise<ResourceDTO[]>>(async () => [...resources])
+    },
+    system: {
+      defaultOpenWith: vi.fn<() => Promise<string>>(async () => '系统默认'),
+      defaultOpenWithIcon: vi.fn<() => Promise<null>>(async () => null),
+      fileManagerIcon: vi.fn<() => Promise<null>>(async () => null)
+    },
+    events: {
+      onLibraryChanged: vi.fn<() => () => void>(() => () => {}),
+      onSourceAvailability: vi.fn<() => () => void>(() => () => {}),
+      onSyncBatchApplied: vi.fn<() => () => void>(() => () => {})
+    }
+  })
+}
+
+async function waitFor(predicate: () => boolean, description: string, timeoutMs = 4000) {
+  const start = Date.now()
+  while (Date.now() - start < timeoutMs) {
+    if (predicate()) return
+    await new Promise(resolve => setTimeout(resolve, 40))
+  }
+  throw new Error(`等待超时：${description}`)
+}
+
+const cleanups: Array<() => void> = []
+afterEach(() => {
+  for (const fn of cleanups.splice(0)) fn()
+})
+
+async function mountGallery(runtime: LibraryRuntime, viewport: [number, number] = [1280, 800]) {
+  await page.viewport(viewport[0], viewport[1])
+  const host = document.createElement('div')
+  host.id = 'app'
+  document.body.append(host)
+
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', redirect: '/gallery' },
+      { path: '/library', component: defineComponent({ render: () => h('div', '资源库页面') }) },
+      { path: '/gallery', component: defineComponent({ render: () => h(GalleryPage, { runtime }) }) }
+    ]
+  })
+  await router.push('/gallery')
+  await router.isReady()
+
+  const app = createApp({
+    render: () => h('web-ui-theme', { appearance: 'light' }, [h(RouterView)])
+  })
+  app.use(createPinia())
+  app.use(router)
+  app.mount(host)
+  cleanups.push(() => {
+    app.unmount()
+    host.remove()
+  })
+
+  await nextTick()
+  await new Promise(resolve => requestAnimationFrame(() => resolve(null)))
+  return { host, router }
+}
+
+describe('GalleryPage 浏览器冒烟测试', () => {
+  it('桌面端渲染瀑布流卡片、支持媒体大类胶囊切换与预览抽屉打开，无水平溢出', async () => {
+    const runtime = makeRuntime(makeResources())
+    const { host } = await mountGallery(runtime, [1280, 800])
+
+    await waitFor(() => host.querySelectorAll('article').length === 3, '渲染 3 张媒体卡片')
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
+
+    // 切换「图像」胶囊，仅保留 1 张图像卡片
+    const imageTab = Array.from(host.querySelectorAll('button, web-ui-button, web-ui-pill')).find(btn =>
+      btn.textContent?.includes('图像')
+    ) as HTMLElement | undefined
+    expect(imageTab).toBeTruthy()
+    imageTab!.click()
+    await waitFor(() => host.querySelectorAll('article').length === 1, '筛选出 1 张图像卡片')
+
+    // 切回「全部」
+    const allTab = Array.from(host.querySelectorAll('button, web-ui-button, web-ui-pill')).find(btn =>
+      btn.textContent?.includes('全部')
+    ) as HTMLElement | undefined
+    allTab!.click()
+    await waitFor(() => host.querySelectorAll('article').length === 3, '恢复全部 3 张媒体卡片')
+
+    // 点击第一张卡片打开 PreviewDrawer
+    const firstCard = host.querySelector('article')!
+    firstCard.click()
+    await waitFor(() => Boolean(host.querySelector('web-ui-drawer[open]')), '打开预览抽屉')
+  })
+
+  it('移动端视口无水平溢出，且支持进入选择态勾选并触发批量删除确认', async () => {
+    const runtime = makeRuntime(makeResources())
+    const { host } = await mountGallery(runtime, [400, 800])
+
+    await waitFor(() => host.querySelectorAll('article').length === 3, '移动端渲染 3 张卡片')
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
+
+    // 进入选择态
+    const selectBtn = (host.querySelector<HTMLElement>('[aria-label="选择"]') ??
+      Array.from(host.querySelectorAll('button, web-ui-button')).find(btn => btn.textContent?.includes('选择'))) as
+      | HTMLElement
+      | undefined
+    expect(selectBtn).toBeTruthy()
+    selectBtn!.click()
+    await nextTick()
+
+    // 勾选第一张卡片
+    const firstCard = host.querySelector('article')!
+    firstCard.click()
+    await waitFor(() => host.textContent?.includes('已选 1 项') ?? false, '显示已选 1 项')
+
+    // 点击批量删除按钮并验证确认弹窗打开
+    const deleteBtn = host.querySelector<HTMLElement>('web-ui-button[aria-label="删除"]')
+    expect(deleteBtn).toBeTruthy()
+    deleteBtn!.click()
+    await waitFor(() => Boolean(host.querySelector('web-ui-dialog[open]')), '打开批量删除确认弹窗')
+  })
+
+  it('空库状态引导跳转至 /library', async () => {
+    const runtime = makeRuntime([])
+    const { host, router } = await mountGallery(runtime, [1280, 800])
+
+    await waitFor(() => host.textContent?.includes('相册暂无多媒体资源') ?? false, '渲染空库引导文案')
+    const goLibBtn = Array.from(host.querySelectorAll('button, web-ui-button')).find(btn =>
+      btn.textContent?.includes('前往资源库添加')
+    ) as HTMLElement | undefined
+    expect(goLibBtn).toBeTruthy()
+    goLibBtn!.click()
+    await waitFor(() => router.currentRoute.value.path === '/library', '跳转到 /library')
+  })
+})

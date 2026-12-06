@@ -1,0 +1,488 @@
+<script setup lang="ts">
+import type { WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
+import { lucideImage, lucideListRestart } from '@greypan/web-ui/icons'
+import { computed, nextTick, onMounted, onScopeDispose, ref, watch } from 'vue'
+import { onBeforeRouteLeave, useRouter } from 'vue-router'
+
+import GalleryMasonry from '@/components/gallery/GalleryMasonry.vue'
+import GalleryToolbar from '@/components/gallery/GalleryToolbar.vue'
+import ConfirmDialog from '@/components/library/ConfirmDialog.vue'
+import DetailDrawer from '@/components/library/DetailDrawer.vue'
+import EditTagsDialog from '@/components/library/EditTagsDialog.vue'
+import PreviewDrawer from '@/components/library/PreviewDrawer.vue'
+import { DRAWER_TITLE_EDITOR_KEY, type NameEditorRef } from '@/components/library/rename'
+import { createLibraryEventSync } from '@/composables/libraryEventSync'
+import { useConfirmQueue } from '@/composables/useConfirmQueue'
+import { selectLitEditor } from '@/composables/useEditorFocusRestore'
+import { useGalleryAudioController, useVideoHoverController } from '@/composables/useGalleryMediaControllers'
+import { canGoBack, canGoForward } from '@/composables/useHistoryNav'
+import { useLayoutMobile } from '@/composables/useLayoutMobile'
+import { useLibrarySelection } from '@/composables/useLibrarySelection'
+import { useResourceActions } from '@/composables/useResourceActions'
+import { createLibraryRuntime, type LibraryRuntime } from '@/services/library'
+import { useGalleryStore } from '@/stores/gallery'
+import { useLibraryStore, type ResourceSourceView, type ResourceView } from '@/stores/library'
+
+const props = defineProps<{
+  runtime?: LibraryRuntime
+}>()
+
+const router = useRouter()
+const mobile = useLayoutMobile()
+const libraryStore = useLibraryStore()
+const galleryStore = useGalleryStore()
+const runtime = props.runtime ?? createLibraryRuntime()
+
+const {
+  pendingResourceIds,
+  replacingSourceIds,
+  fileManagerIconUrl,
+  openExternal,
+  openResource,
+  showInFileManager,
+  copyResource,
+  copyLocation: copyResourceLocation,
+  setWallpaper: setWallpaperFor,
+  saveSourceThumbnail,
+  resolveDefaultOpenWith,
+  resolveDefaultOpenWithIcon,
+  renameResource,
+  updateResourceNote,
+  saveTags,
+  deleteResources,
+  refreshSource,
+  reportError
+} = useResourceActions(runtime)
+
+const eventSync = createLibraryEventSync(runtime, libraryStore, { reportError })
+const { isLoading, loadResources } = eventSync
+onScopeDispose(() => {
+  eventSync.dispose()
+})
+
+const filterOpen = ref(false)
+const searchOpen = ref(Boolean(galleryStore.searchQuery.trim()))
+
+const activeResourceId = ref<string | null>(null)
+const detailOpen = ref(false)
+const previewOpen = ref(false)
+const tagsOpen = ref(false)
+const tagTargetId = ref<string | null>(null)
+const editingNameKey = ref<string | null>(null)
+const nameEditorRefs = new Map<string, NameEditorRef>()
+
+function setNameEditorRef(key: string) {
+  return (el: unknown) => {
+    if (el) nameEditorRefs.set(key, el as NameEditorRef)
+    else nameEditorRefs.delete(key)
+  }
+}
+
+function stopResourceRename() {
+  editingNameKey.value = null
+}
+
+const allGalleryResources = computed(() => galleryStore.allGalleryResources)
+const visibleResources = computed(() => galleryStore.filteredResources)
+const allTagNames = computed(() => galleryStore.allMediaTagNames)
+const availableFormats = computed(() => galleryStore.availableFormats)
+
+const {
+  selectionMode,
+  checkedIds,
+  allVisibleSelected,
+  selectedResources,
+  toggleSelectionMode,
+  toggleChecked,
+  selectAll,
+  exitSelectionMode
+} = useLibrarySelection({
+  visibleResources,
+  resources: allGalleryResources,
+  detailOpen,
+  stopResourceRename
+})
+
+const selectedResource = computed(
+  () => libraryStore.resources.find(resource => resource.id === activeResourceId.value) ?? null
+)
+const activeTagTarget = computed(
+  () => libraryStore.resources.find(resource => resource.id === tagTargetId.value) ?? null
+)
+
+// ==================== 多媒体播放与悬停控制器 ====================
+const { activeHoverVideoId, scheduleHover, cancelHover } = useVideoHoverController()
+
+const audioController = useGalleryAudioController({
+  onMetadata: (sourceId, durationMs) => {
+    handleMediaMetaObserved(sourceId, 0, 0, durationMs)
+  }
+})
+
+function handleMediaMetaObserved(sourceId: string, width: number, height: number, durationMs: number) {
+  libraryStore.updateSourceMediaMeta(sourceId, width, height, durationMs)
+  void runtime.sources.reportSourceMediaMeta?.(sourceId, width, height, durationMs).catch(() => {
+    // 懒回写失败不阻断界面展示
+  })
+}
+
+watch(previewOpen, open => {
+  if (open) {
+    cancelHover()
+    audioController.stop()
+  }
+})
+
+watch(detailOpen, open => {
+  if (open) cancelHover()
+})
+
+watch(selectionMode, entering => {
+  if (entering) cancelHover()
+})
+
+watch(
+  () => libraryStore.resources,
+  resources => {
+    const idSet = new Set(resources.map(item => item.id))
+    if (activeResourceId.value && !idSet.has(activeResourceId.value)) {
+      detailOpen.value = false
+      previewOpen.value = false
+      activeResourceId.value = null
+    }
+    if (tagTargetId.value && !idSet.has(tagTargetId.value)) {
+      tagsOpen.value = false
+      tagTargetId.value = null
+    }
+  }
+)
+
+onBeforeRouteLeave(() => {
+  cancelHover()
+  audioController.stop()
+  exitSelectionMode()
+})
+
+onMounted(() => {
+  if (!libraryStore.hasLoaded) {
+    void loadResources()
+  }
+})
+
+// ==================== 交互动作 ====================
+function openPreview(resource: ResourceView) {
+  activeResourceId.value = resource.id
+  detailOpen.value = false
+  previewOpen.value = true
+}
+
+function openResourceDetail(resource: ResourceView) {
+  activeResourceId.value = resource.id
+  previewOpen.value = false
+  detailOpen.value = true
+}
+
+function setDetailOpen(open: boolean) {
+  detailOpen.value = open
+  if (!open) stopResourceRename()
+}
+
+function startResourceRename(resource: ResourceView) {
+  activeResourceId.value = resource.id
+  detailOpen.value = true
+  editingNameKey.value = DRAWER_TITLE_EDITOR_KEY
+  void nextTick(() => {
+    void selectLitEditor(
+      nameEditorRefs.get(DRAWER_TITLE_EDITOR_KEY) as WebUiEditableText | undefined,
+      () => editingNameKey.value === DRAWER_TITLE_EDITOR_KEY
+    )
+  })
+}
+
+async function handleResourceNameChange(resource: ResourceView, event: WebUiEvent<WebUiEditableText, 'change'>) {
+  stopResourceRename()
+  const editor = event.currentTarget
+  const title = editor.value.trim()
+  const nextTitle = title || resource.title
+  if (editor.value !== nextTitle) editor.value = nextTitle
+  if (nextTitle === resource.title) return
+  try {
+    const updated = await renameResource(resource.id, nextTitle)
+    if (updated) libraryStore.upsertResource(updated)
+  } catch {
+    // 错误由 reportError 呈现，详情 drawer 保持当前 Resource。
+  }
+}
+
+async function handleResourceNoteChange(resource: ResourceView, note: string, editor: WebUiTextarea | null) {
+  if (note === resource.note) return
+  try {
+    const updated = await updateResourceNote(resource.id, note)
+    if (updated) libraryStore.upsertResource(updated)
+  } catch {
+    const current = selectedResource.value
+    if (!editor || current?.id !== resource.id) return
+    if (editor.value !== current.note) editor.value = current.note
+  }
+}
+
+function editResourceTags(resource: ResourceView) {
+  tagTargetId.value = resource.id
+  tagsOpen.value = true
+}
+
+async function handleSaveTags(resourceId: string, names: string[]) {
+  const target = libraryStore.resources.find(item => item.id === resourceId)
+  if (!target) return
+  const updated = await saveTags(target.id, names)
+  if (updated) {
+    libraryStore.upsertResource(updated)
+    tagsOpen.value = false
+  }
+}
+
+async function handleRecoverSource(source: ResourceSourceView) {
+  const updated = await refreshSource(source)
+  if (updated) libraryStore.upsertResource(updated)
+}
+
+// ==================== 删除确认队列 ====================
+const confirmQueue = useConfirmQueue({ reportError })
+const { open: confirmOpen, busy: confirmBusy, request: confirmRequest, buttonLabel: confirmButtonLabel } = confirmQueue
+
+function requestDeleteResource(resource: ResourceView) {
+  confirmQueue.openDialog({
+    title: `移除「${resource.title}」？`,
+    busyTitle: '正在移除…',
+    message: '仅从资源库移除记录，不会删除本地原文件。',
+    confirmLabel: '移除',
+    danger: true,
+    compact: true,
+    action: async () => {
+      const { deletedIds } = await deleteResources([resource.id])
+      if (deletedIds.length > 0) {
+        libraryStore.removeResources(deletedIds)
+        if (activeResourceId.value && deletedIds.includes(activeResourceId.value)) {
+          detailOpen.value = false
+          previewOpen.value = false
+          activeResourceId.value = null
+        }
+      }
+    }
+  })
+}
+
+function requestDeleteSelected() {
+  if (selectedResources.value.length === 0) return
+  const targets = [...selectedResources.value]
+  confirmQueue.openDialog({
+    title: `移除选中的 ${targets.length} 项媒体？`,
+    busyTitle: '正在批量移除…',
+    message: '仅从资源库移除记录，不会删除本地原文件。',
+    confirmLabel: '移除',
+    danger: true,
+    compact: true,
+    action: async () => {
+      const ids = targets.map(item => item.id)
+      const { deletedIds } = await deleteResources(ids)
+      if (deletedIds.length > 0) {
+        libraryStore.removeResources(deletedIds)
+        if (activeResourceId.value && deletedIds.includes(activeResourceId.value)) {
+          detailOpen.value = false
+          previewOpen.value = false
+          activeResourceId.value = null
+        }
+        exitSelectionMode()
+      }
+    }
+  })
+}
+
+function handleToggleChecked(resource: ResourceView) {
+  toggleChecked(resource.id)
+}
+
+function goBack() {
+  router.back()
+}
+
+function goForward() {
+  router.forward()
+}
+</script>
+
+<template>
+  <div class="contents">
+    <div slot="header" class="sticky top-0 z-20">
+      <GalleryToolbar
+        :selected-kinds="galleryStore.selectedKinds"
+        :search-query="galleryStore.searchQuery"
+        :include-tags="galleryStore.includeTags"
+        :tag-match-mode="galleryStore.tagMatchMode"
+        :exclude-tags="galleryStore.excludeTags"
+        :untagged-only="galleryStore.untaggedOnly"
+        :filter-source="galleryStore.filterSource"
+        :filter-availability="galleryStore.filterAvailability"
+        :selected-formats="galleryStore.selectedFormats"
+        :sort="galleryStore.sort"
+        :sort-direction="galleryStore.sortDirection"
+        :all-tag-names="allTagNames"
+        :available-formats="availableFormats"
+        :has-active-filter="galleryStore.hasActiveFilter"
+        :filter-open="filterOpen"
+        :search-open="searchOpen"
+        :selection-mode="selectionMode"
+        :selected-count="checkedIds.length"
+        :visible-count="visibleResources.length"
+        :total-count="allGalleryResources.length"
+        :all-visible-selected="allVisibleSelected"
+        :mobile="mobile"
+        :can-go-back="canGoBack"
+        :can-go-forward="canGoForward"
+        @toggle-kind="galleryStore.toggleKind($event)"
+        @clear-kinds="galleryStore.clearKinds()"
+        @update:search-query="galleryStore.searchQuery = $event"
+        @toggle-include-tag="galleryStore.toggleIncludeTag($event)"
+        @update:tag-match-mode="galleryStore.tagMatchMode = $event"
+        @toggle-exclude-tag="galleryStore.toggleExcludeTag($event)"
+        @update:untagged-only="galleryStore.setUntaggedOnly($event)"
+        @update:filter-source="galleryStore.filterSource = $event"
+        @update:filter-availability="galleryStore.filterAvailability = $event"
+        @toggle-format="galleryStore.toggleFormat($event)"
+        @update:sort="galleryStore.sort = $event"
+        @update:sort-direction="galleryStore.sortDirection = $event"
+        @update:filter-open="filterOpen = $event"
+        @update:search-open="searchOpen = $event"
+        @select="toggleSelectionMode"
+        @select-all="selectAll"
+        @delete-selected="requestDeleteSelected"
+        @reset="galleryStore.resetFilters()"
+        @back="goBack"
+        @forward="goForward"
+      />
+    </div>
+
+    <main
+      class="flex flex-col flex-1 min-w-0 px-8 mobile:px-3 pb-[max(64px,env(safe-area-inset-bottom))] pt-2"
+      @contextmenu.capture.prevent
+    >
+      <div v-if="isLoading && allGalleryResources.length === 0" class="flex-1 flex items-center justify-center py-20">
+        <web-ui-spinner />
+      </div>
+
+      <div
+        v-else-if="allGalleryResources.length === 0"
+        class="flex-1 flex flex-col items-center justify-center gap-3 py-20 text-center"
+      >
+        <web-ui-icon :icon="lucideImage" :size="40" class="text-(--wui-color-text-muted)" />
+        <p class="text-sm font-medium text-(--wui-color-text)">相册暂无多媒体资源</p>
+        <p class="text-xs text-(--wui-color-text-muted)">先去资源库添加或同步图像、视频与音频，相册会自动汇总展示。</p>
+        <web-ui-button variant="primary" @click="router.push('/library')">前往资源库添加</web-ui-button>
+      </div>
+
+      <div
+        v-else-if="visibleResources.length === 0"
+        class="flex-1 flex flex-col items-center justify-center gap-3 py-20 text-center"
+      >
+        <web-ui-icon :icon="lucideListRestart" :size="36" class="text-(--wui-color-text-muted)" />
+        <p class="text-sm font-medium text-(--wui-color-text)">没有符合当前筛选条件的媒体</p>
+        <web-ui-button @click="galleryStore.resetFilters()">清空筛选</web-ui-button>
+      </div>
+
+      <GalleryMasonry
+        v-else
+        :resources="visibleResources"
+        :selection-mode="selectionMode"
+        :checked-ids="checkedIds"
+        :active-hover-video-id="activeHoverVideoId"
+        :playing-audio-id="audioController.playingAudioId.value"
+        :audio-playing="audioController.isPlaying.value"
+        :audio-progress="audioController.progress.value"
+        :resolve-default-open-with="resolveDefaultOpenWith"
+        :resolve-default-open-with-icon="resolveDefaultOpenWithIcon"
+        :file-manager-icon-url="fileManagerIconUrl"
+        @open-preview="openPreview"
+        @toggle-checked="handleToggleChecked"
+        @hover-enter="scheduleHover"
+        @hover-leave="cancelHover"
+        @masonry-scroll="cancelHover()"
+        @toggle-audio="audioController.toggle($event)"
+        @media-meta-observed="handleMediaMetaObserved"
+        @open-default="openResource"
+        @show-in-file-manager="showInFileManager"
+        @copy="copyResource"
+        @copy-location="copyResourceLocation"
+        @set-wallpaper="setWallpaperFor"
+        @detail="openResourceDetail"
+        @start-rename="startResourceRename"
+        @edit-tags="editResourceTags"
+        @delete="requestDeleteResource"
+        @recover="handleRecoverSource"
+      />
+    </main>
+
+    <DetailDrawer
+      :open="detailOpen"
+      :resource="selectedResource"
+      :mobile="mobile"
+      :editing-name-key="editingNameKey"
+      :editor-ref="setNameEditorRef(DRAWER_TITLE_EDITOR_KEY)"
+      :replacing-source-ids="replacingSourceIds"
+      :resolve-default-open-with="resolveDefaultOpenWith"
+      :resolve-default-open-with-icon="resolveDefaultOpenWithIcon"
+      :file-manager-icon-url="fileManagerIconUrl"
+      @update:open="setDetailOpen"
+      @open-default="openResource"
+      @show-in-file-manager="showInFileManager"
+      @copy="copyResource"
+      @start-rename="startResourceRename"
+      @rename-change="handleResourceNameChange"
+      @cancel-rename="stopResourceRename"
+      @note-change="handleResourceNoteChange"
+      @edit-tags="editResourceTags"
+      @delete="requestDeleteResource"
+      @preview="openPreview"
+      @recover="handleRecoverSource"
+    />
+
+    <PreviewDrawer
+      v-model:open="previewOpen"
+      :resource="selectedResource"
+      :mobile="mobile"
+      :open-external="openExternal"
+      :save-thumbnail="saveSourceThumbnail"
+      :resolve-default-open-with="resolveDefaultOpenWith"
+      :resolve-default-open-with-icon="resolveDefaultOpenWithIcon"
+      :file-manager-icon-url="fileManagerIconUrl"
+      @recover="handleRecoverSource"
+      @detail="openResourceDetail"
+      @show-in-file-manager="showInFileManager"
+      @copy="copyResource"
+      @copy-location="copyResourceLocation"
+    />
+
+    <EditTagsDialog
+      v-model:open="tagsOpen"
+      :target="activeTagTarget"
+      :all-tag-names="allTagNames"
+      :tag-colors="libraryStore.tagColors"
+      :busy="pendingResourceIds.includes(activeTagTarget?.id ?? '')"
+      @save="handleSaveTags"
+    />
+
+    <ConfirmDialog
+      :open="confirmOpen"
+      :title="confirmRequest?.title ?? ''"
+      :busy-title="confirmRequest?.busyTitle"
+      :message="confirmRequest?.message ?? ''"
+      :confirm-label="confirmButtonLabel"
+      :danger="confirmRequest?.danger ?? false"
+      :busy="confirmBusy"
+      :compact="confirmRequest?.compact ?? false"
+      @confirm="confirmQueue.confirm()"
+      @cancel="confirmQueue.cancel()"
+    />
+
+    <web-ui-back-top />
+  </div>
+</template>

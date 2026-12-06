@@ -1,0 +1,181 @@
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it } from 'vite-plus/test'
+
+import {
+  extractSourceFormat,
+  filterAndSortGallery,
+  formatMediaDuration,
+  isGalleryMediaResource,
+  useGalleryStore
+} from '../gallery'
+import { useLibraryStore, type ResourceKind, type ResourceView } from '../library'
+
+function makeResource(overrides: Partial<ResourceView> = {}): ResourceView {
+  const kind = overrides.kind ?? 'image'
+  const id = overrides.id ?? 'res-1'
+  const sourceType = overrides.preferred?.type ?? 'file'
+  const location = overrides.preferred?.location ?? `/tmp/${id}.jpg`
+  const available = overrides.available ?? true
+  const preferred = overrides.preferred ?? {
+    id: `src-${id}`,
+    resourceId: id,
+    type: sourceType,
+    location,
+    available,
+    isPreferred: true,
+    orderIndex: 0,
+    mediaUrl: sourceType === 'file' ? `/resource-media/src-${id}` : null,
+    thumbnailUrl: `/resource-thumbnail/src-${id}`,
+    metadata: null,
+    width: 800,
+    height: 600,
+    durationMs: 0
+  }
+  return {
+    id,
+    title: overrides.title ?? `Title ${id}`,
+    note: overrides.note ?? '',
+    createdAt: overrides.createdAt ?? 100,
+    updatedAt: overrides.updatedAt ?? 100,
+    sources: overrides.sources ?? [preferred],
+    preferred,
+    tags: overrides.tags ?? [],
+    tagNames: overrides.tagNames ?? [],
+    available,
+    manual: true,
+    kind,
+    sizeBytes: overrides.sizeBytes ?? 1024
+  } as ResourceView
+}
+
+describe('gallery store & helpers', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
+  it('includes only image, video, audio kinds based on Resource.kind', () => {
+    expect(isGalleryMediaResource(makeResource({ kind: 'image' as ResourceKind }))).toBe(true)
+    expect(isGalleryMediaResource(makeResource({ kind: 'video' as ResourceKind }))).toBe(true)
+    expect(isGalleryMediaResource(makeResource({ kind: 'audio' as ResourceKind }))).toBe(true)
+    expect(isGalleryMediaResource(makeResource({ kind: 'document' as ResourceKind }))).toBe(false)
+    expect(isGalleryMediaResource(makeResource({ kind: 'web' as ResourceKind }))).toBe(false)
+  })
+
+  it('extracts lowercase format from local and URL locations', () => {
+    expect(
+      extractSourceFormat(makeResource({ preferred: { ...makeResource().preferred!, location: '/a/b/Photo.PNG' } }))
+    ).toBe('png')
+    expect(
+      extractSourceFormat(
+        makeResource({
+          preferred: {
+            ...makeResource().preferred!,
+            type: 'url',
+            location: 'https://example.com/clip.MP4?token=123#t=1'
+          }
+        })
+      )
+    ).toBe('mp4')
+  })
+
+  it('formats media duration cleanly', () => {
+    expect(formatMediaDuration(0)).toBe('')
+    expect(formatMediaDuration(65_000)).toBe('01:05')
+    expect(formatMediaDuration(3_661_000)).toBe('1:01:01')
+  })
+
+  it('applies composite filters (kinds, tags AND/OR + NOT + untagged, source, availability, format, sort)', () => {
+    const library = useLibraryStore()
+    const gallery = useGalleryStore()
+
+    library.resources = [
+      makeResource({
+        id: 'img-1',
+        kind: 'image' as ResourceKind,
+        title: 'Alpha',
+        tagNames: ['nature', 'kyoto'],
+        createdAt: 10,
+        sizeBytes: 500
+      }),
+      makeResource({
+        id: 'vid-1',
+        kind: 'video' as ResourceKind,
+        title: 'Beta',
+        tagNames: ['kyoto'],
+        createdAt: 30,
+        sizeBytes: 2000
+      }),
+      makeResource({
+        id: 'aud-1',
+        kind: 'audio' as ResourceKind,
+        title: 'Gamma',
+        tagNames: [],
+        createdAt: 20,
+        sizeBytes: 1000,
+        preferred: { ...makeResource().preferred!, id: 's-aud-1', location: '/music/gamma.flac' }
+      }),
+      makeResource({
+        id: 'img-dead',
+        kind: 'image' as ResourceKind,
+        title: 'Dead',
+        available: false,
+        createdAt: 40,
+        sizeBytes: 3000
+      }),
+      makeResource({ id: 'doc-1', kind: 'document' as ResourceKind, title: 'Doc', createdAt: 50 })
+    ]
+
+    // Default hides unavailable & non-media, sorted by createdAt desc
+    expect(gallery.filteredResources.map(r => r.id)).toEqual(['vid-1', 'aud-1', 'img-1'])
+
+    // Tag AND / OR / NOT
+    gallery.toggleIncludeTag('nature')
+    gallery.toggleIncludeTag('kyoto')
+    expect(gallery.filteredResources.map(r => r.id)).toEqual(['img-1'])
+
+    gallery.tagMatchMode = 'or'
+    expect(gallery.filteredResources.map(r => r.id)).toEqual(['vid-1', 'img-1'])
+
+    gallery.toggleExcludeTag('nature')
+    expect(gallery.filteredResources.map(r => r.id)).toEqual(['vid-1'])
+
+    // Untagged only clears includeTags
+    gallery.resetFilters()
+    gallery.toggleIncludeTag('nature')
+    expect(gallery.includeTags).toEqual(['nature'])
+    gallery.setUntaggedOnly(true)
+    expect(gallery.includeTags).toEqual([])
+    expect(gallery.filteredResources.map(r => r.id)).toEqual(['aud-1'])
+
+    // Format + availability + sizeBytes sort
+    gallery.resetFilters()
+    gallery.filterAvailability = 'all'
+    gallery.sort = 'sizeBytes'
+    gallery.sortDirection = 'desc'
+    expect(gallery.filteredResources.map(r => r.id)).toEqual(['img-dead', 'vid-1', 'aud-1', 'img-1'])
+
+    gallery.toggleFormat('flac')
+    expect(gallery.filteredResources.map(r => r.id)).toEqual(['aud-1'])
+  })
+
+  it('filterAndSortGallery matches keyword in title, note, tags, and location', () => {
+    const items = [
+      makeResource({ id: '1', title: 'Sunset', note: 'beach trip', tagNames: ['summer'] }),
+      makeResource({ id: '2', title: 'Forest', note: '', tagNames: ['green'] })
+    ]
+    const res = filterAndSortGallery(items, {
+      selectedKinds: [],
+      searchQuery: 'beach',
+      includeTags: [],
+      tagMatchMode: 'and',
+      excludeTags: [],
+      untaggedOnly: false,
+      filterSource: 'all',
+      filterAvailability: 'available',
+      selectedFormats: [],
+      sort: 'createdAt',
+      sortDirection: 'desc'
+    })
+    expect(res.map(r => r.id)).toEqual(['1'])
+  })
+})
