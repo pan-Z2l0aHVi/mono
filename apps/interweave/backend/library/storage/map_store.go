@@ -214,3 +214,90 @@ func scanTagEdge(sc rowScanner) (TagEdgeAggregate, error) {
 	err := sc.Scan(&e.SourceTagID, &e.TargetTagID, &e.Weight)
 	return e, err
 }
+
+// ResourceTopologyRows 按确定性顺序（created_at ASC, id ASC）一次性读取全量资源的轻量元数据与首选 Source，
+// 供单只读事务构造全局拓扑快照，避免逐资源 N+1 查询或磁盘探测。
+func (MapStore) ResourceTopologyRows(ctx context.Context, q Queryer) ([]ResourceTopologyRow, error) {
+	rows, err := q.QueryContext(ctx, `
+		WITH ranked_sources AS (
+			SELECT
+				id,
+				resource_id,
+				type,
+				location,
+				metadata_json,
+				available,
+				ROW_NUMBER() OVER (
+					PARTITION BY resource_id
+					ORDER BY is_preferred DESC, order_index ASC, id ASC
+				) AS rn
+			FROM sources
+		)
+		SELECT
+			r.id,
+			r.title,
+			r.created_at,
+			CASE WHEN s.id IS NOT NULL THEN 1 ELSE 0 END AS has_source,
+			COALESCE(s.id, '') AS source_id,
+			COALESCE(s.type, '') AS source_type,
+			COALESCE(s.location, '') AS source_location,
+			COALESCE(s.metadata_json, '') AS source_metadata_json,
+			COALESCE(s.available, 1) AS source_available
+		FROM resources r
+		LEFT JOIN ranked_sources s ON s.resource_id = r.id AND s.rn = 1
+		ORDER BY r.created_at ASC, r.id ASC
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return collectRows(rows, scanResourceTopologyRow)
+}
+
+// AllTaggingsOrdered 一次性按 (resource_id ASC, tag_id ASC) 读取全量资源与标签归属关系。
+func (MapStore) AllTaggingsOrdered(ctx context.Context, q Queryer) (map[string][]string, error) {
+	rows, err := q.QueryContext(ctx, `
+		SELECT resource_id, tag_id
+		FROM taggings
+		ORDER BY resource_id ASC, tag_id ASC
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	result := make(map[string][]string)
+	for rows.Next() {
+		var resourceID, tagID string
+		if err := rows.Scan(&resourceID, &tagID); err != nil {
+			return nil, err
+		}
+		result[resourceID] = append(result[resourceID], tagID)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+func scanResourceTopologyRow(sc rowScanner) (ResourceTopologyRow, error) {
+	var row ResourceTopologyRow
+	var hasSource int
+	var sourceType string
+	var available int
+	err := sc.Scan(
+		&row.ID,
+		&row.Title,
+		&row.CreatedAt,
+		&hasSource,
+		&row.PreferredSourceID,
+		&sourceType,
+		&row.PreferredLocation,
+		&row.PreferredMetadataJSON,
+		&available,
+	)
+	row.HasPreferredSource = hasSource != 0
+	row.PreferredSourceType = SourceType(sourceType)
+	row.Available = available != 0
+	return row, err
+}

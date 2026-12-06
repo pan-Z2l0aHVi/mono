@@ -62,3 +62,23 @@ type UnconnectedResources struct {
 	Total     int
 	HasMore   bool
 }
+
+// ResourceTopologyItem 是纯语义拓扑快照中的轻量资源条目（零 2D 几何耦合）。
+type ResourceTopologyItem struct {
+	ID                  string
+	Title               string
+	CreatedAt           int64
+	Kind                storage.ResourceKind
+	PreferredSourceID   string
+	PreferredSourceType storage.SourceType
+	Available           bool
+	TagIDs              []string
+}
+
+// ResourceTagTopology 是单只读事务产出的纯语义全局资源-标签拓扑快照。
+// 排除零引用空标签，同时包含全量已标记与未标记资源的轻量元数据及有序 tag_ids。
+type ResourceTagTopology struct {
+	TagNodes  []TagAggregate
+	TagEdges  []TagEdge
+	Resources []ResourceTopologyItem
+}
