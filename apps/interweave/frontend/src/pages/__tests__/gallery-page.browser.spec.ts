@@ -4,10 +4,11 @@ import '@greypan/web-ui'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { createPinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
-import { page } from 'vite-plus/test/browser'
+import { page, userEvent } from 'vite-plus/test/browser'
 import { createApp, defineComponent, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 
+import { useLayoutMobileProvider } from '@/composables/useLayoutMobile'
 import type { LibraryRuntime } from '@/services/library'
 
 import type { ResourceDTO } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
@@ -86,7 +87,31 @@ function makeResources(): ResourceDTO[] {
           available: true,
           is_preferred: true,
           order_index: 0,
+          media_url: 'https://example.com/rain.mp3',
           duration_ms: 95000
+        }
+      ]
+    }),
+    fromPartial<ResourceDTO>({
+      id: 'res-img-no-meta',
+      title: '无宽高图片应不渲染',
+      note: '',
+      created_at: 1700000400,
+      updated_at: 1700000400,
+      kind: 'image' as ResourceKind,
+      tags: [],
+      sources: [
+        {
+          id: 'src-img-no-meta',
+          type: 'file' as SourceType,
+          location: '/tmp/nometa.png',
+          available: true,
+          is_preferred: true,
+          order_index: 0,
+          thumbnail_url: PNG_1X1,
+          media_url: PNG_1X1,
+          width: 0,
+          height: 0
         }
       ]
     })
@@ -124,6 +149,7 @@ async function waitFor(predicate: () => boolean, description: string, timeoutMs 
 
 const cleanups: Array<() => void> = []
 afterEach(() => {
+  window.localStorage.clear()
   for (const fn of cleanups.splice(0)) fn()
 })
 
@@ -144,9 +170,11 @@ async function mountGallery(runtime: LibraryRuntime, viewport: [number, number] 
   await router.push('/gallery')
   await router.isReady()
 
-  const app = createApp({
-    render: () => h('web-ui-theme', { appearance: 'light' }, [h(RouterView)])
+  const GalleryTestRoot = defineComponent(function GalleryTestRoot() {
+    useLayoutMobileProvider()
+    return () => h('web-ui-theme', { appearance: 'light' }, [h('web-ui-layout', { headerGlow: true }, [h(RouterView)])])
   })
+  const app = createApp(GalleryTestRoot)
   app.use(createPinia())
   app.use(router)
   app.mount(host)
@@ -161,40 +189,134 @@ async function mountGallery(runtime: LibraryRuntime, viewport: [number, number] 
 }
 
 describe('GalleryPage 浏览器冒烟测试', () => {
-  it('桌面端渲染瀑布流卡片、支持媒体大类胶囊切换与预览抽屉打开，无水平溢出', async () => {
+  it('桌面端渲染瀑布流卡片（过滤无元数据项）、支持居中分段控制器与常驻筛选栏、无水平溢出', async () => {
     const runtime = makeRuntime(makeResources())
     const { host } = await mountGallery(runtime, [1280, 800])
 
-    await waitFor(() => host.querySelectorAll('article').length === 3, '渲染 3 张媒体卡片')
+    await waitFor(() => host.querySelectorAll('article').length === 3, '渲染 3 张有效媒体卡片（过滤无宽高项）')
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
 
-    // 切换「图像」胶囊，仅保留 1 张图像卡片
-    const imageTab = Array.from(host.querySelectorAll('button, web-ui-button, web-ui-pill')).find(btn =>
-      btn.textContent?.includes('图像')
-    ) as HTMLElement | undefined
-    expect(imageTab).toBeTruthy()
-    imageTab!.click()
+    // header slot 直接暴露，且常驻筛选栏、资源库同款排序 icon select 与卡片宽度选择器存在
+    expect(host.querySelector('header[slot="header"]')).toBeTruthy()
+    expect(host.querySelector('#gallery-filter-panel')).toBeTruthy()
+    expect(host.querySelector('web-ui-select[aria-label="卡片宽度"]')).toBeTruthy()
+    expect(host.querySelector('web-ui-select[icon][aria-label="排序"]')).toBeTruthy()
+    expect(host.querySelector('web-ui-select[icon][aria-label="排序方向"]')).toBeTruthy()
+
+    // 移除「格式」「标签」按钮，新增带前缀图标的「高级筛选」按钮并可打开占位抽屉
+    const filterPanel = host.querySelector<HTMLElement>('#gallery-filter-panel')!
+    const filterButtons = Array.from(filterPanel.querySelectorAll<HTMLElement>('web-ui-button'))
+    expect(filterButtons.some(btn => btn.textContent?.includes('标签'))).toBe(false)
+    expect(filterButtons.some(btn => btn.textContent?.includes('格式'))).toBe(false)
+    const advancedFilterBtn = filterPanel.querySelector<HTMLElement>('[data-gallery-advanced-filter-trigger]')
+    expect(advancedFilterBtn).toBeTruthy()
+    expect(advancedFilterBtn?.textContent).toContain('高级筛选')
+    expect(advancedFilterBtn?.querySelector('web-ui-icon[slot="prefix"]')).toBeTruthy()
+    advancedFilterBtn!.click()
+    await waitFor(
+      () => Boolean(host.querySelector('web-ui-drawer[data-gallery-advanced-filter-drawer][open]')),
+      '点击高级筛选打开占位抽屉'
+    )
+    const advDrawer = host.querySelector<HTMLElement>('web-ui-drawer[data-gallery-advanced-filter-drawer]')!
+    expect(advDrawer.textContent).toContain('高级筛选')
+    expect(advDrawer.textContent).toContain('#摄影')
+    expect(advDrawer.textContent).toContain('.png')
+    // 在抽屉内勾选标签与格式可实际过滤相册，清空后恢复
+    const photoTagBtn = Array.from(advDrawer.querySelectorAll<HTMLButtonElement>('button')).find(b =>
+      b.textContent?.includes('#摄影')
+    )!
+    photoTagBtn.click()
+    await waitFor(() => host.querySelectorAll('article').length === 1, '高级筛选按 #摄影 过滤出 1 张卡片')
+    expect(advancedFilterBtn?.textContent).toContain('(1)')
+    const clearInDrawerBtn = Array.from(advDrawer.querySelectorAll<HTMLButtonElement>('button')).find(b =>
+      b.textContent?.includes('清空筛选')
+    )!
+    clearInDrawerBtn.click()
+    await waitFor(() => host.querySelectorAll('article').length === 3, '清空高级筛选后恢复 3 张卡片')
+    advDrawer.dispatchEvent(new CustomEvent('open-change', { detail: { open: false } }))
+    await waitFor(
+      () => !host.querySelector('web-ui-drawer[data-gallery-advanced-filter-drawer][open]'),
+      '关闭高级筛选占位抽屉'
+    )
+
+    // 图像卡片封面移除 hover scale 效果
+    const imageCardImg = host.querySelector<HTMLImageElement>('article[aria-label="山间晨雾"] img')!
+    expect(imageCardImg.className).not.toContain('scale-')
+
+    // segmented 使用凹陷 inset 变体、无前缀图标且不再展示 3 / 3 计数
+    const segmented = host.querySelector('web-ui-segmented[aria-label="媒体类型筛选"]')
+    expect(segmented?.getAttribute('variant')).toBe('inset')
+    expect(segmented?.querySelector('web-ui-icon')).toBeNull()
+    expect(host.querySelector('header[slot="header"]')?.textContent).not.toContain('3 / 3')
+
+    // 图像分辨率胶囊、视频/音频时长胶囊均以 dark theme + size="20" 呈现，音频 glass icon 播放键存在
+    expect(host.textContent).toContain('1200 × 800')
+    expect(host.textContent).toContain('00:12')
+    expect(host.textContent).toContain('01:35')
+    const darkBadges = host.querySelectorAll('article web-ui-theme[appearance="dark"] web-ui-button[size="20"]')
+    expect(darkBadges.length).toBeGreaterThanOrEqual(3)
+    const audioPlayBtn = host.querySelector('web-ui-button[icon][variant="glass"][aria-label*="播放 雨夜白噪音"]')
+    expect(audioPlayBtn).toBeTruthy()
+
+    // 切换「图像」分段选项，仅保留 1 张图像卡片，且不生成类型筛选 chip
+    const imageTrigger = Array.from(host.querySelectorAll<HTMLElement>('web-ui-segmented-trigger')).find(el =>
+      el.textContent?.includes('图像')
+    )
+    expect(imageTrigger).toBeTruthy()
+    await userEvent.click(imageTrigger!)
     await waitFor(() => host.querySelectorAll('article').length === 1, '筛选出 1 张图像卡片')
+    expect(host.textContent).not.toContain('清空筛选')
 
     // 切回「全部」
-    const allTab = Array.from(host.querySelectorAll('button, web-ui-button, web-ui-pill')).find(btn =>
-      btn.textContent?.includes('全部')
-    ) as HTMLElement | undefined
-    allTab!.click()
+    const allTrigger = Array.from(host.querySelectorAll<HTMLElement>('web-ui-segmented-trigger')).find(el =>
+      el.textContent?.includes('全部')
+    )
+    await userEvent.click(allTrigger!)
     await waitFor(() => host.querySelectorAll('article').length === 3, '恢复全部 3 张媒体卡片')
 
-    // 点击第一张卡片打开 PreviewDrawer
+    // 点击第一张卡片打开 PreviewDrawer，再点高级筛选互斥关闭预览抽屉
     const firstCard = host.querySelector('article')!
     firstCard.click()
-    await waitFor(() => Boolean(host.querySelector('web-ui-drawer[open]')), '打开预览抽屉')
+    await waitFor(
+      () => Boolean(host.querySelector('web-ui-drawer[aria-dialog-label="资源预览"][open]')),
+      '打开预览抽屉'
+    )
+    advancedFilterBtn!.click()
+    await waitFor(
+      () =>
+        Boolean(host.querySelector('web-ui-drawer[data-gallery-advanced-filter-drawer][open]')) &&
+        !host.querySelector('web-ui-drawer[aria-dialog-label="资源预览"][open]'),
+      '打开高级筛选抽屉时互斥关闭预览抽屉'
+    )
   })
 
-  it('移动端视口无水平溢出，且支持进入选择态勾选并触发批量删除确认', async () => {
-    const runtime = makeRuntime(makeResources())
+  it('移动端视口 segmented 独占一行无重叠、长文件名正常换行且无水平溢出，支持选择态批量删除确认', async () => {
+    const resources = makeResources()
+    resources[0].title = 'maintaining_a_consistent_skin_tone_728899001_upscale_3x_standard_4x'
+    const runtime = makeRuntime(resources)
     const { host } = await mountGallery(runtime, [400, 800])
 
     await waitFor(() => host.querySelectorAll('article').length === 3, '移动端渲染 3 张卡片')
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
+
+    // 移动端 segmented 位于右上角工具按钮之下，垂直方向不重叠
+    const segmented = host.querySelector<HTMLElement>('web-ui-segmented[aria-label="媒体类型筛选"]')
+    const selectControl = Array.from(host.querySelectorAll<HTMLElement>('web-ui-button')).find(btn =>
+      btn.textContent?.includes('选择')
+    )
+    expect(segmented).toBeTruthy()
+    expect(selectControl).toBeTruthy()
+    expect(segmented!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      selectControl!.getBoundingClientRect().bottom - 1
+    )
+
+    // 长无空格标题不超出所属卡片宽度
+    const longTitleEl = Array.from(host.querySelectorAll<HTMLElement>('article p')).find(el =>
+      el.textContent?.includes('maintaining_a_consistent_skin_tone')
+    )
+    expect(longTitleEl).toBeTruthy()
+    const cardRect = longTitleEl!.closest('article')!.getBoundingClientRect()
+    expect(longTitleEl!.scrollWidth).toBeLessThanOrEqual(Math.ceil(cardRect.width) + 1)
 
     // 进入选择态
     const selectBtn = (host.querySelector<HTMLElement>('[aria-label="选择"]') ??
@@ -205,28 +327,427 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     selectBtn!.click()
     await nextTick()
 
-    // 勾选第一张卡片
+    // 选择态不显示「已选 N 项」，卡片展示全圆角 web-ui-checkbox，且全选/取消全选可正常来回切换
+    expect(host.querySelector('header[slot="header"]')?.textContent).not.toContain('已选')
+    await waitFor(() => host.querySelectorAll('article web-ui-checkbox').length === 3, '渲染 3 个选择态 checkbox')
+
+    const selectAllBtn = Array.from(host.querySelectorAll<HTMLElement>('web-ui-button')).find(btn =>
+      btn.textContent?.includes('全选')
+    )
+    expect(selectAllBtn).toBeTruthy()
+    selectAllBtn!.click()
+    await waitFor(() => selectAllBtn!.textContent?.includes('取消全选') ?? false, '点击全选后切换为取消全选')
+
+    selectAllBtn!.click()
+    await waitFor(
+      () => (selectAllBtn!.textContent?.includes('全选') && !selectAllBtn!.textContent?.includes('取消全选')) ?? false,
+      '点击取消全选后恢复为全选'
+    )
+
+    // 勾选第一张卡片并点击批量删除按钮验证确认弹窗打开
     const firstCard = host.querySelector('article')!
     firstCard.click()
-    await waitFor(() => host.textContent?.includes('已选 1 项') ?? false, '显示已选 1 项')
-
-    // 点击批量删除按钮并验证确认弹窗打开
     const deleteBtn = host.querySelector<HTMLElement>('web-ui-button[aria-label="删除"]')
     expect(deleteBtn).toBeTruthy()
+    await waitFor(() => !deleteBtn!.hasAttribute('disabled'), '勾选后删除按钮可用')
     deleteBtn!.click()
     await waitFor(() => Boolean(host.querySelector('web-ui-dialog[open]')), '打开批量删除确认弹窗')
+  })
+
+  it('大图模式渲染图像原图、右上角胶囊距顶/右均为 8px、多选右键仅启用批量删除', async () => {
+    window.localStorage.setItem('interweave.gallery.cardSize', 'large')
+    const resources = makeResources()
+    // 区分 thumbnail_url 与 media_url 以验证大图模式直出原图
+    resources[0].sources[0].thumbnail_url = `${PNG_1X1}#thumb`
+    resources[0].sources[0].media_url = `${PNG_1X1}#orig`
+    const runtime = makeRuntime(resources)
+    const { host } = await mountGallery(runtime, [1280, 800])
+
+    await waitFor(() => host.querySelectorAll('article').length === 3, '大图模式渲染 3 张卡片')
+
+    // 图像卡片直接渲染原图而非缩略图
+    const imgCard = host.querySelector<HTMLElement>('article[aria-label="山间晨雾"]')
+    expect(imgCard?.querySelector('img')?.getAttribute('src')).toBe(`${PNG_1X1}#orig`)
+
+    // 右上角视频时长胶囊距离封面顶边与右边均为 8px
+    const vidCard = host.querySelector<HTMLElement>('article[aria-label="溪流延时"]')!
+    const coverEl = vidCard.firstElementChild as HTMLElement
+    const badgeBtn = vidCard.querySelector<HTMLElement>('web-ui-theme[appearance="dark"] web-ui-button[size="20"]')!
+    const coverRect = coverEl.getBoundingClientRect()
+    const badgeRect = badgeBtn.getBoundingClientRect()
+    expect(Math.abs(badgeRect.top - coverRect.top - 8)).toBeLessThanOrEqual(1.5)
+    expect(Math.abs(coverRect.right - badgeRect.right - 8)).toBeLessThanOrEqual(1.5)
+
+    // 全局仅挂载 1 个共享 web-ui-context-menu
+    expect(host.querySelectorAll('web-ui-context-menu').length).toBe(1)
+
+    // 进入选择态：未勾选卡片禁用右键菜单，勾选 1 张卡片后右键仅「批量删除」可用、其余项禁用
+    const selectBtn = Array.from(host.querySelectorAll<HTMLElement>('web-ui-button')).find(btn =>
+      btn.textContent?.includes('选择')
+    )!
+    selectBtn.click()
+    await nextTick()
+
+    // 未勾选状态右键卡片不弹出菜单
+    imgCard!.dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 200 })
+    )
+    await new Promise(resolve => setTimeout(resolve, 80))
+    expect(document.querySelector('web-ui-context-menu[open]')).toBeNull()
+
+    // 勾选 imgCard（单选 1 项）后右键应弹出且仅「批量删除」可用
+    imgCard!.click()
+    await nextTick()
+
+    imgCard!.dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 200 })
+    )
+    await waitFor(
+      () =>
+        Array.from(document.querySelectorAll('web-ui-dropdown-item')).some(el => el.textContent?.includes('批量删除')),
+      '右键菜单展示批量删除'
+    )
+    await waitFor(() => {
+      const batchDelete = Array.from(document.querySelectorAll<HTMLElement>('web-ui-dropdown-item')).find(el =>
+        el.textContent?.includes('批量删除')
+      )
+      const container = batchDelete?.parentElement
+      const detail = Array.from(
+        container?.querySelectorAll<HTMLElement & { disabled?: boolean }>('web-ui-dropdown-item') ?? []
+      ).find(el => el.textContent?.includes('详情'))
+      return Boolean(detail?.disabled || detail?.hasAttribute('disabled'))
+    }, '多选状态下其余右键菜单项（如详情）被禁用')
+    const menuItems = Array.from(document.querySelectorAll<HTMLElement>('web-ui-dropdown-item'))
+    const batchDeleteItem = menuItems.find(el => el.textContent?.includes('批量删除'))!
+    expect(batchDeleteItem.hasAttribute('disabled')).toBe(false)
+  })
+
+  it('600 项混合媒体瀑布流虚拟滚动生效，DOM 节点受控且滚动无溢出', async () => {
+    const many: ResourceDTO[] = Array.from({ length: 600 }, (_, i) => {
+      const kind = (i % 3 === 0 ? 'image' : i % 3 === 1 ? 'video' : 'audio') as ResourceKind
+      return fromPartial<ResourceDTO>({
+        id: `res-bulk-${i}`,
+        title: `媒体项目 ${i}`,
+        note: '',
+        created_at: 1700000000 + i,
+        updated_at: 1700000000 + i,
+        kind,
+        tags: [],
+        sources: [
+          {
+            id: `src-bulk-${i}`,
+            type: 'file' as SourceType,
+            location: `/tmp/bulk-${i}.${kind === 'image' ? 'png' : kind === 'video' ? 'mp4' : 'mp3'}`,
+            available: true,
+            is_preferred: true,
+            order_index: 0,
+            thumbnail_url: kind === 'audio' ? '' : PNG_1X1,
+            media_url: kind === 'image' ? PNG_1X1 : '',
+            width: kind === 'audio' ? 0 : 800,
+            height: kind === 'audio' ? 0 : 600 + (i % 5) * 120,
+            duration_ms: kind === 'image' ? 0 : 15000 + i * 100
+          }
+        ]
+      })
+    })
+    const runtime = makeRuntime(many)
+    const t0 = performance.now()
+    const { host } = await mountGallery(runtime, [1280, 800])
+    await waitFor(() => host.querySelectorAll('article').length > 0, '首屏渲染虚拟化卡片')
+    const initialRenderMs = performance.now() - t0
+    const initialMounted = host.querySelectorAll('article').length
+
+    // 600 条数据仅挂载视口 + buffer 内的少量卡片，绝不一次全量渲染
+    expect(initialMounted).toBeGreaterThan(0)
+    expect(initialMounted).toBeLessThan(80)
+    expect(initialRenderMs).toBeLessThan(3000)
+
+    // 滚动到页面中段，验证虚拟窗口推进且挂载节点数持续受控
+    const tScroll = performance.now()
+    window.scrollTo(0, 6000)
+    await new Promise(resolve => setTimeout(resolve, 250))
+    const scrollMs = performance.now() - tScroll
+    const afterScrollMounted = host.querySelectorAll('article').length
+    expect(afterScrollMounted).toBeGreaterThan(0)
+    expect(afterScrollMounted).toBeLessThan(80)
+    console.info(
+      `[gallery-perf] total=600 initialMounted=${initialMounted} initialMs=${Math.round(initialRenderMs)} afterScrollMounted=${afterScrollMounted} scrollMs=${Math.round(scrollMs)}`
+    )
+    window.scrollTo(0, 0)
+  })
+
+  it('右键菜单在滚动冷却/空白区不会弹出仅含分割线的空菜单，且连续两次右键不触发原生菜单', async () => {
+    const runtime = makeRuntime(makeResources())
+    const { host } = await mountGallery(runtime, [1280, 800])
+    await waitFor(() => host.querySelectorAll('article[data-gallery-card]').length === 3, '渲染 3 张卡片')
+
+    const ctxMenu = host.querySelector('web-ui-context-menu') as HTMLElement & { isOpen?: boolean }
+    const card = host.querySelector<HTMLElement>('article[data-gallery-card]')!
+
+    // Bug #1 复现：滚动冷却期或空白区触发 contextmenu 时，不应弹出只有分割线的空菜单
+    window.dispatchEvent(new Event('scroll'))
+    await nextTick()
+    const gapEvent = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 200 })
+    ctxMenu.dispatchEvent(gapEvent)
+    await new Promise(resolve => setTimeout(resolve, 80))
+    expect(gapEvent.defaultPrevented).toBe(true)
+    expect(ctxMenu.isOpen).toBe(false)
+    expect(document.querySelector('[data-wui-menu-scrim]')).toBeNull()
+
+    const findScrim = () =>
+      document.querySelector<HTMLElement>('[data-wui-menu-scrim]') ??
+      Array.from(document.querySelectorAll('web-ui-theme'))
+        .map(t => t.shadowRoot?.querySelector<HTMLElement>('[data-wui-menu-scrim]'))
+        .find(Boolean) ??
+      null
+
+    // 等待滚动冷却结束，正常右键卡片打开菜单
+    await new Promise(resolve => setTimeout(resolve, 200))
+    card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 200 }))
+    await waitFor(() => Boolean(findScrim()), '首次右键打开自定义菜单遮罩')
+
+    // Bug #2 复现：菜单已打开时再次在卡片位置（命中遮罩）右键，必须 preventDefault 禁用原生菜单
+    const scrim = findScrim()!
+    const secondEvent = new MouseEvent('contextmenu', {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      clientX: 200,
+      clientY: 200
+    })
+    scrim.dispatchEvent(secondEvent)
+    expect(secondEvent.defaultPrevented).toBe(true)
+  })
+
+  it('桌面端主 header 空白区命中窗口拖动底（--wails-draggable: drag），控件本身不拖动窗口', async () => {
+    const runtime = makeRuntime(makeResources())
+    const { host } = await mountGallery(runtime, [1280, 800])
+    await waitFor(() => host.querySelectorAll('article').length === 3, '渲染 3 张卡片')
+
+    const header = host.querySelector<HTMLElement>('header[slot="header"]')!
+    const navGroup = header.querySelector<HTMLElement>('[aria-label="页面导航"]')!
+    const segmented = header.querySelector<HTMLElement>('web-ui-segmented[aria-label="媒体类型筛选"]')!
+    const selectBtn = Array.from(header.querySelectorAll<HTMLElement>('web-ui-button')).find(btn =>
+      btn.textContent?.includes('选择')
+    )!
+
+    const navRect = navGroup.getBoundingClientRect()
+    const segRect = segmented.getBoundingClientRect()
+    const selectRect = selectBtn.getBoundingClientRect()
+
+    // 左侧导航与中间分段控制器之间的空白区域
+    const leftGapX = Math.round((navRect.right + segRect.left) / 2)
+    const leftGapY = Math.round((navRect.top + navRect.bottom) / 2)
+    const leftHit = document.elementFromPoint(leftGapX, leftGapY)
+    expect(leftHit?.hasAttribute('data-window-drag')).toBe(true)
+    expect(getComputedStyle(leftHit!).getPropertyValue('--wails-draggable').trim()).toBe('drag')
+
+    // 中间分段控制器与右侧工具按钮之间的空白区域
+    const rightGapX = Math.round((segRect.right + selectRect.left) / 2)
+    const rightGapY = Math.round((selectRect.top + selectRect.bottom) / 2)
+    const rightHit = document.elementFromPoint(rightGapX, rightGapY)
+    expect(rightHit?.hasAttribute('data-window-drag')).toBe(true)
+    expect(getComputedStyle(rightHit!).getPropertyValue('--wails-draggable').trim()).toBe('drag')
+
+    // 第二行筛选栏右侧空白区域同样命中窗口拖动底
+    const filterPanel = header.querySelector<HTMLElement>('#gallery-filter-panel')!
+    const advBtn = filterPanel.querySelector<HTMLElement>('[data-gallery-advanced-filter-trigger]')!
+    const filterRect = filterPanel.getBoundingClientRect()
+    const filterGapX = Math.round(filterRect.right - 40)
+    const filterGapY = Math.round((filterRect.top + filterRect.bottom) / 2)
+    const filterHit = document.elementFromPoint(filterGapX, filterGapY)
+    expect(filterHit?.hasAttribute('data-window-drag')).toBe(true)
+    expect(getComputedStyle(filterHit!).getPropertyValue('--wails-draggable').trim()).toBe('drag')
+
+    // 控件自身保持可交互且不是拖动区
+    expect(getComputedStyle(navGroup).getPropertyValue('--wails-draggable').trim()).toBe('')
+    expect(getComputedStyle(segmented).getPropertyValue('--wails-draggable').trim()).toBe('')
+    expect(getComputedStyle(selectBtn).getPropertyValue('--wails-draggable').trim()).toBe('')
+    expect(getComputedStyle(advBtn).getPropertyValue('--wails-draggable').trim()).toBe('')
   })
 
   it('空库状态引导跳转至 /library', async () => {
     const runtime = makeRuntime([])
     const { host, router } = await mountGallery(runtime, [1280, 800])
 
-    await waitFor(() => host.textContent?.includes('相册暂无多媒体资源') ?? false, '渲染空库引导文案')
+    await waitFor(() => host.textContent?.includes('相册暂无有效多媒体资源') ?? false, '渲染空库引导文案')
     const goLibBtn = Array.from(host.querySelectorAll('button, web-ui-button')).find(btn =>
       btn.textContent?.includes('前往资源库添加')
     ) as HTMLElement | undefined
     expect(goLibBtn).toBeTruthy()
     goLibBtn!.click()
     await waitFor(() => router.currentRoute.value.path === '/library', '跳转到 /library')
+  })
+
+  it('刷新保持持久化卡片宽度不跳变、卡片无 focus ring、角标 12px 等宽居中、无卡片宽度 tooltip 且 header-glow 模糊半径为 8px', async () => {
+    window.localStorage.setItem('interweave.gallery.cardSize', 'large')
+    const runtime = makeRuntime(makeResources())
+    const { host } = await mountGallery(runtime, [960, 800])
+
+    await waitFor(() => host.querySelectorAll('article').length === 3, '渲染 3 张卡片')
+    const firstCard = host.querySelector('article')!
+    const initialWidth = Math.round(firstCard.getBoundingClientRect().width)
+    await new Promise(resolve => setTimeout(resolve, 250))
+    const settledWidth = Math.round(firstCard.getBoundingClientRect().width)
+    expect(initialWidth).toBe(settledWidth)
+
+    // 去掉「卡片宽度」tooltip
+    expect(host.querySelector('web-ui-tooltip[content="卡片宽度"]')).toBeNull()
+
+    // 所有卡片在 :focus-visible 下无外置 focus ring，并展示方案 B 玻璃内高光与轻盈阴影
+    await userEvent.keyboard('{Tab}')
+    for (const card of host.querySelectorAll<HTMLElement>('article[data-gallery-card]')) {
+      const cover = card.querySelector<HTMLElement>('[data-gallery-card-cover]')!
+      const titleEl = card.querySelector<HTMLElement>('p')!
+      const weightBefore = getComputedStyle(titleEl).fontWeight
+      card.focus()
+      expect(getComputedStyle(card).outlineStyle).toBe('none')
+      const bevel = card.querySelector<HTMLElement>('[data-gallery-focus-bevel]')!
+      expect(bevel).toBeTruthy()
+      const bevelShadow = getComputedStyle(bevel).boxShadow
+      expect(bevelShadow).toContain('inset')
+      expect(bevelShadow).not.toContain('255, 255, 255')
+      // 纯内环高亮：不缩放位移、不改字重，避免 UI 跳变
+      expect(getComputedStyle(cover).transform).toBe('none')
+      expect(getComputedStyle(titleEl).fontWeight).toBe(weightBefore)
+    }
+
+    // 右上角胶囊为 12px 等宽字体且水平垂直居中
+    const badge = host.querySelector('article web-ui-theme[appearance="dark"] web-ui-button[size="20"]')!
+    const badgeInner = badge.shadowRoot!.querySelector('button')!
+    const badgeLabel = badge.shadowRoot!.querySelector('.label')!
+    const badgeCS = getComputedStyle(badgeInner)
+    expect(badgeCS.fontSize).toBe('12px')
+    expect(badgeCS.fontFamily.toLowerCase()).toContain('mono')
+    const btnRect = badgeInner.getBoundingClientRect()
+    const labelRect = badgeLabel.getBoundingClientRect()
+    expect(Math.abs(labelRect.top - btnRect.top - (btnRect.bottom - labelRect.bottom))).toBeLessThanOrEqual(0.5)
+
+    // web-ui-layout header-glow 三层渐进模糊（2px / 4px / 8px）
+    const layout = host.querySelector('web-ui-layout')!
+    const layoutHeader = layout.shadowRoot!.querySelector('header.wui-glow')!
+    expect(getComputedStyle(layoutHeader, '::after').backdropFilter).toContain('blur(8px)')
+    expect(layoutHeader.querySelectorAll('.header-glow-layer').length).toBe(2)
+
+    // 音频卡片播放时右上角常驻展示「当前进度 / 总时长」
+    const OrigAudio = window.Audio
+    let mockAudioPlayed = false
+    class MockAudio {
+      src = ''
+      duration = 95
+      currentTime = 12
+      paused = true
+      onplay: (() => void) | null = null
+      onpause: (() => void) | null = null
+      onended: (() => void) | null = null
+      ontimeupdate: (() => void) | null = null
+      onloadedmetadata: (() => void) | null = null
+      onerror: (() => void) | null = null
+      play() {
+        mockAudioPlayed = true
+        this.paused = false
+        this.onplay?.()
+        this.ontimeupdate?.()
+        return Promise.resolve()
+      }
+      pause() {
+        this.paused = true
+        this.onpause?.()
+      }
+      removeAttribute() {}
+      load() {}
+    }
+    ;(window as unknown as { Audio: typeof Audio }).Audio = MockAudio as unknown as typeof Audio
+    try {
+      const audioCard = Array.from(host.querySelectorAll<HTMLElement>('article')).find(a =>
+        a.textContent?.includes('雨夜白噪音')
+      )!
+      expect(audioCard.querySelectorAll('[data-audio-play-ripple]').length).toBe(0)
+      const playBtn = audioCard.querySelector<HTMLElement>('web-ui-button[aria-label^="播放"]')!
+      playBtn.click()
+      await waitFor(
+        () => audioCard.querySelector<HTMLElement>('[data-audio-time-badge]')?.textContent?.includes('/') ?? false,
+        '音频播放时右上角展示当前进度 / 总时长'
+      )
+      expect(mockAudioPlayed).toBe(true)
+      const audioBadgeWrap = audioCard.querySelector<HTMLElement>('[data-audio-time-badge]')!
+      expect(audioBadgeWrap.classList.contains('opacity-100')).toBe(true)
+      expect(audioBadgeWrap.textContent?.trim()).toBe('00:12 / 01:35')
+
+      // 音频进度条未 hover 时遮罩透明、圆形端点 scale-0；hover 后遮罩显现（高度减半为 40px）、间距与视频一致（px-5 pb-2.5）
+      const audioBar = audioCard.querySelector<HTMLElement>('[data-audio-progress-bar]')!
+      const audioScrim = audioCard.querySelector<HTMLElement>('[data-audio-progress-scrim]')!
+      const audioThumb = audioCard.querySelector<HTMLElement>('[data-audio-progress-thumb]')!
+      expect(audioScrim.classList.contains('opacity-0')).toBe(true)
+      expect(Math.round(audioScrim.getBoundingClientRect().height)).toBe(40)
+      const audioBarCS = getComputedStyle(audioBar)
+      expect(audioBarCS.paddingLeft).toBe('20px')
+      expect(audioBarCS.paddingRight).toBe('20px')
+      expect(audioBarCS.paddingBottom).toBe('10px')
+      const audioCoverRect = audioCard.querySelector<HTMLElement>('[data-gallery-card-cover]')!.getBoundingClientRect()
+      expect(Math.abs(audioCoverRect.width / audioCoverRect.height - 2)).toBeLessThan(0.08)
+      expect(audioThumb.classList.contains('wui-glass')).toBe(true)
+      expect(audioThumb.classList.contains('scale-0')).toBe(true)
+      audioBar.dispatchEvent(new PointerEvent('pointerenter', { bubbles: false }))
+      await nextTick()
+      expect(audioScrim.classList.contains('opacity-100')).toBe(true)
+      expect(audioThumb.classList.contains('scale-100')).toBe(true)
+      // Bug #1 复现：.wui-glass 不应覆盖 absolute 定位导致圆点被挤出/宽度塌缩
+      const thumbCS = getComputedStyle(audioThumb)
+      expect(thumbCS.position).toBe('absolute')
+      expect(thumbCS.backdropFilter).toContain('blur(')
+      expect(audioThumb.offsetWidth).toBe(16)
+      await waitFor(() => audioThumb.getBoundingClientRect().width >= 14, '毛玻璃圆点展开至可见尺寸')
+
+      // 音频进度条圆点支持跟手拖拽并提交跳转
+      const audioTrack = audioBar.firstElementChild as HTMLElement
+      const trackRect = audioTrack.getBoundingClientRect()
+      audioBar.dispatchEvent(
+        new PointerEvent('pointerdown', {
+          bubbles: true,
+          cancelable: true,
+          button: 0,
+          pointerId: 7,
+          clientX: trackRect.left + trackRect.width * 0.3
+        })
+      )
+      await nextTick()
+      expect(Number.parseFloat(audioThumb.style.left)).toBeCloseTo(30, 0)
+      audioBar.dispatchEvent(
+        new PointerEvent('pointermove', {
+          bubbles: true,
+          pointerId: 7,
+          clientX: trackRect.left + trackRect.width * 0.75
+        })
+      )
+      await nextTick()
+      expect(Number.parseFloat(audioThumb.style.left)).toBeCloseTo(75, 0)
+      expect(audioBadgeWrap.textContent?.trim()).toBe('01:11 / 01:35')
+      audioBar.dispatchEvent(
+        new PointerEvent('pointerup', {
+          bubbles: true,
+          pointerId: 7,
+          clientX: trackRect.left + trackRect.width * 0.75
+        })
+      )
+      await nextTick()
+      expect(audioBadgeWrap.textContent?.trim()).toBe('01:11 / 01:35')
+
+      audioBar.dispatchEvent(new PointerEvent('pointerleave', { bubbles: false }))
+      await nextTick()
+      expect(audioScrim.classList.contains('opacity-0')).toBe(true)
+      expect(audioThumb.classList.contains('scale-0')).toBe(true)
+
+      // 音频播放中展示多层波纹涟漪，暂停后立即移除
+      const ripples = audioCard.querySelectorAll<HTMLElement>('[data-audio-play-ripple]')
+      expect(ripples.length).toBe(4)
+      expect(getComputedStyle(ripples[0]).animationName).toContain('gallery-audio-ripple')
+      const pauseBtn = audioCard.querySelector<HTMLElement>('web-ui-button[aria-label^="暂停"]')!
+      pauseBtn.click()
+      await nextTick()
+      expect(audioCard.querySelectorAll('[data-audio-play-ripple]').length).toBe(0)
+    } finally {
+      ;(window as unknown as { Audio: typeof Audio }).Audio = OrigAudio
+    }
   })
 })

@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import '@greypan/web-ui/classes.css' layer(components);
 
 /*
  * `dark:` 跟随 web-ui 的 resolved-appearance，不跟随 prefers-color-scheme。
@@ -88,7 +89,8 @@ body {
 :where(#app)
   :where(
     [data-resource-row][data-active]:not([data-selection-mode]),
-    [data-sync-folder-row][data-active]
+    [data-sync-folder-row][data-active],
+    [data-gallery-card]
   ):focus-visible {
   outline: none;
 }

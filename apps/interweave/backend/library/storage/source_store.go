@@ -207,6 +207,12 @@ func (SourceStore) Delete(ctx context.Context, q Queryer, id string) error {
 	return err
 }
 
+// DeleteMediaMeta 清空 Source 的媒体宽高与时长元数据（替换 Source 时避免继承旧文件尺寸）。
+func (SourceStore) DeleteMediaMeta(ctx context.Context, q Queryer, sourceID string) error {
+	_, err := q.ExecContext(ctx, `DELETE FROM source_media_meta WHERE source_id = ?`, sourceID)
+	return err
+}
+
 // UpsertMediaMeta 懒写入或合并更新 Source 的媒体宽高与时长元数据。
 func (SourceStore) UpsertMediaMeta(ctx context.Context, q Queryer, sourceID string, width int, height int, durationMs int64, now int64) error {
 	if width <= 0 && height <= 0 && durationMs <= 0 {

@@ -15,6 +15,7 @@ import ciSettingsFuture from './ci-settings-future'
 import codexCheck from './codex-check'
 import codexSidebar from './codex-sidebar'
 import codiconEye from './codicon-eye'
+import cooliconsBox from './coolicons-box'
 import cooliconsBoxOffRound from './coolicons-box-off-round'
 import cooliconsBoxTaped from './coolicons-box-taped'
 import cooliconsHeading1Bulk from './coolicons-heading-1-bulk'
@@ -46,6 +47,7 @@ import iconParkSolidRadarTwo from './icon-park-solid-radar-two'
 import iconmindSidebarOutlineRegular from './iconmind-sidebar-outline-regular'
 import ixCircleStop from './ix-circle-stop'
 import jamCloseCircleF from './jam-close-circle-f'
+import keylineIconsFilter from './keyline-icons-filter'
 import keylineIconsShapes from './keyline-icons-shapes'
 import lucideAccessibility from './lucide-accessibility'
 import lucideArrowDownToLine from './lucide-arrow-down-to-line'
@@ -157,6 +159,7 @@ export const iconGallery: Record<string, IconifyIcon> = {
   codexCheck,
   codexSidebar,
   codiconEye,
+  cooliconsBox,
   cooliconsBoxOffRound,
   cooliconsBoxTaped,
   cooliconsHeading1Bulk,
@@ -188,6 +191,7 @@ export const iconGallery: Record<string, IconifyIcon> = {
   iconmindSidebarOutlineRegular,
   ixCircleStop,
   jamCloseCircleF,
+  keylineIconsFilter,
   keylineIconsShapes,
   lucideAccessibility,
   lucideArrowDownToLine,

@@ -6,6 +6,7 @@ import {
   filterAndSortGallery,
   formatMediaDuration,
   isGalleryMediaResource,
+  isGalleryRenderableResource,
   useGalleryStore
 } from '../gallery'
 import { useLibraryStore, type ResourceKind, type ResourceView } from '../library'
@@ -50,6 +51,7 @@ function makeResource(overrides: Partial<ResourceView> = {}): ResourceView {
 
 describe('gallery store & helpers', () => {
   beforeEach(() => {
+    window.localStorage.clear()
     setActivePinia(createPinia())
   })
 
@@ -59,6 +61,49 @@ describe('gallery store & helpers', () => {
     expect(isGalleryMediaResource(makeResource({ kind: 'audio' as ResourceKind }))).toBe(true)
     expect(isGalleryMediaResource(makeResource({ kind: 'document' as ResourceKind }))).toBe(false)
     expect(isGalleryMediaResource(makeResource({ kind: 'web' as ResourceKind }))).toBe(false)
+  })
+
+  it('treats unavailable or missing-dimension image/video as non-renderable while allowing valid URLs & audio', () => {
+    expect(isGalleryRenderableResource(makeResource({ kind: 'image' as ResourceKind }))).toBe(true)
+    expect(isGalleryRenderableResource(makeResource({ kind: 'image' as ResourceKind, available: false }))).toBe(false)
+    expect(
+      isGalleryRenderableResource(
+        makeResource({
+          kind: 'image' as ResourceKind,
+          preferred: { ...makeResource().preferred!, width: 0, height: 0 }
+        })
+      )
+    ).toBe(false)
+    expect(
+      isGalleryRenderableResource(
+        makeResource({
+          kind: 'video' as ResourceKind,
+          preferred: { ...makeResource().preferred!, width: 1280, height: 0 }
+        })
+      )
+    ).toBe(false)
+    expect(
+      isGalleryRenderableResource(
+        makeResource({
+          kind: 'image' as ResourceKind,
+          preferred: {
+            ...makeResource().preferred!,
+            type: 'url',
+            location: 'https://example.com/pic.jpg',
+            width: 1024,
+            height: 768
+          }
+        })
+      )
+    ).toBe(true)
+    expect(
+      isGalleryRenderableResource(
+        makeResource({
+          kind: 'audio' as ResourceKind,
+          preferred: { ...makeResource().preferred!, width: 0, height: 0 }
+        })
+      )
+    ).toBe(true)
   })
 
   it('extracts lowercase format from local and URL locations', () => {
@@ -84,7 +129,7 @@ describe('gallery store & helpers', () => {
     expect(formatMediaDuration(3_661_000)).toBe('1:01:01')
   })
 
-  it('applies composite filters (kinds, tags AND/OR + NOT + untagged, source, availability, format, sort)', () => {
+  it('applies composite filters without treating media kind tab as an active filter chip', () => {
     const library = useLibraryStore()
     const gallery = useGalleryStore()
 
@@ -112,7 +157,7 @@ describe('gallery store & helpers', () => {
         tagNames: [],
         createdAt: 20,
         sizeBytes: 1000,
-        preferred: { ...makeResource().preferred!, id: 's-aud-1', location: '/music/gamma.flac' }
+        preferred: { ...makeResource().preferred!, id: 's-aud-1', location: '/music/gamma.flac', width: 0, height: 0 }
       }),
       makeResource({
         id: 'img-dead',
@@ -122,11 +167,26 @@ describe('gallery store & helpers', () => {
         createdAt: 40,
         sizeBytes: 3000
       }),
+      makeResource({
+        id: 'img-no-meta',
+        kind: 'image' as ResourceKind,
+        title: 'NoMeta',
+        createdAt: 45,
+        preferred: { ...makeResource().preferred!, id: 's-no-meta', width: 0, height: 0 }
+      }),
       makeResource({ id: 'doc-1', kind: 'document' as ResourceKind, title: 'Doc', createdAt: 50 })
     ]
 
-    // Default hides unavailable & non-media, sorted by createdAt desc
+    // Default hides unavailable, missing-meta image/video, and non-media; sorted by createdAt desc
     expect(gallery.filteredResources.map(r => r.id)).toEqual(['vid-1', 'aud-1', 'img-1'])
+
+    // Media kind tab is single-select and does not trigger hasActiveFilter or resetFilters()
+    gallery.setKind('video')
+    expect(gallery.hasActiveFilter).toBe(false)
+    expect(gallery.filteredResources.map(r => r.id)).toEqual(['vid-1'])
+    gallery.resetFilters()
+    expect(gallery.selectedKind).toBe('video')
+    gallery.setKind('all')
 
     // Tag AND / OR / NOT
     gallery.toggleIncludeTag('nature')
@@ -147,15 +207,21 @@ describe('gallery store & helpers', () => {
     expect(gallery.includeTags).toEqual([])
     expect(gallery.filteredResources.map(r => r.id)).toEqual(['aud-1'])
 
-    // Format + availability + sizeBytes sort
+    // Format + sizeBytes sort
     gallery.resetFilters()
-    gallery.filterAvailability = 'all'
     gallery.sort = 'sizeBytes'
     gallery.sortDirection = 'desc'
-    expect(gallery.filteredResources.map(r => r.id)).toEqual(['img-dead', 'vid-1', 'aud-1', 'img-1'])
+    expect(gallery.filteredResources.map(r => r.id)).toEqual(['vid-1', 'aud-1', 'img-1'])
 
     gallery.toggleFormat('flac')
     expect(gallery.filteredResources.map(r => r.id)).toEqual(['aud-1'])
+  })
+
+  it('persists 3-tier cardSize to localStorage', () => {
+    const gallery = useGalleryStore()
+    expect(gallery.cardSize).toBe('medium')
+    gallery.cardSize = 'large'
+    expect(window.localStorage.getItem('interweave.gallery.cardSize')).toBe('large')
   })
 
   it('filterAndSortGallery matches keyword in title, note, tags, and location', () => {
@@ -164,14 +230,13 @@ describe('gallery store & helpers', () => {
       makeResource({ id: '2', title: 'Forest', note: '', tagNames: ['green'] })
     ]
     const res = filterAndSortGallery(items, {
-      selectedKinds: [],
+      selectedKind: 'all',
       searchQuery: 'beach',
       includeTags: [],
       tagMatchMode: 'and',
       excludeTags: [],
       untaggedOnly: false,
       filterSource: 'all',
-      filterAvailability: 'available',
       selectedFormats: [],
       sort: 'createdAt',
       sortDirection: 'desc'

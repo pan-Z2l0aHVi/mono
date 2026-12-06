@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import type { WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
+import type { WebUiDrawer, WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
 import { lucideImage, lucideListRestart } from '@greypan/web-ui/icons'
-import { computed, nextTick, onMounted, onScopeDispose, ref, watch } from 'vue'
+import { useElementSize } from '@vueuse/core'
+import { computed, nextTick, onDeactivated, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 
 import GalleryMasonry from '@/components/gallery/GalleryMasonry.vue'
@@ -60,12 +61,15 @@ onScopeDispose(() => {
   eventSync.dispose()
 })
 
-const filterOpen = ref(false)
+const headerRef = ref<HTMLElement>()
+const { height: headerHeight } = useElementSize(headerRef)
+
 const searchOpen = ref(Boolean(galleryStore.searchQuery.trim()))
 
 const activeResourceId = ref<string | null>(null)
 const detailOpen = ref(false)
 const previewOpen = ref(false)
+const advancedFilterOpen = ref(false)
 const tagsOpen = ref(false)
 const tagTargetId = ref<string | null>(null)
 const editingNameKey = ref<string | null>(null)
@@ -94,7 +98,7 @@ const {
   selectedResources,
   toggleSelectionMode,
   toggleChecked,
-  selectAll,
+  toggleCheckAll,
   exitSelectionMode
 } = useLibrarySelection({
   visibleResources,
@@ -137,8 +141,15 @@ watch(detailOpen, open => {
   if (open) cancelHover()
 })
 
+watch(advancedFilterOpen, open => {
+  if (open) cancelHover()
+})
+
 watch(selectionMode, entering => {
-  if (entering) cancelHover()
+  if (entering) {
+    cancelHover()
+    advancedFilterOpen.value = false
+  }
 })
 
 watch(
@@ -157,11 +168,15 @@ watch(
   }
 )
 
-onBeforeRouteLeave(() => {
+function resetOnPageLeave() {
   cancelHover()
   audioController.stop()
+  advancedFilterOpen.value = false
   exitSelectionMode()
-})
+}
+
+onBeforeRouteLeave(resetOnPageLeave)
+onDeactivated(resetOnPageLeave)
 
 onMounted(() => {
   if (!libraryStore.hasLoaded) {
@@ -173,13 +188,21 @@ onMounted(() => {
 function openPreview(resource: ResourceView) {
   activeResourceId.value = resource.id
   detailOpen.value = false
+  advancedFilterOpen.value = false
   previewOpen.value = true
 }
 
 function openResourceDetail(resource: ResourceView) {
   activeResourceId.value = resource.id
   previewOpen.value = false
+  advancedFilterOpen.value = false
   detailOpen.value = true
+}
+
+function openAdvancedFilter() {
+  detailOpen.value = false
+  previewOpen.value = false
+  advancedFilterOpen.value = true
 }
 
 function setDetailOpen(open: boolean) {
@@ -187,8 +210,15 @@ function setDetailOpen(open: boolean) {
   if (!open) stopResourceRename()
 }
 
+function handleAdvancedFilterOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
+  if (event.target !== event.currentTarget) return
+  advancedFilterOpen.value = event.detail.open
+}
+
 function startResourceRename(resource: ResourceView) {
   activeResourceId.value = resource.id
+  previewOpen.value = false
+  advancedFilterOpen.value = false
   detailOpen.value = true
   editingNameKey.value = DRAWER_TITLE_EDITOR_KEY
   void nextTick(() => {
@@ -312,59 +342,59 @@ function goForward() {
 </script>
 
 <template>
-  <div class="contents">
-    <div slot="header" class="sticky top-0 z-20">
-      <GalleryToolbar
-        :selected-kinds="galleryStore.selectedKinds"
-        :search-query="galleryStore.searchQuery"
-        :include-tags="galleryStore.includeTags"
-        :tag-match-mode="galleryStore.tagMatchMode"
-        :exclude-tags="galleryStore.excludeTags"
-        :untagged-only="galleryStore.untaggedOnly"
-        :filter-source="galleryStore.filterSource"
-        :filter-availability="galleryStore.filterAvailability"
-        :selected-formats="galleryStore.selectedFormats"
-        :sort="galleryStore.sort"
-        :sort-direction="galleryStore.sortDirection"
-        :all-tag-names="allTagNames"
-        :available-formats="availableFormats"
-        :has-active-filter="galleryStore.hasActiveFilter"
-        :filter-open="filterOpen"
-        :search-open="searchOpen"
-        :selection-mode="selectionMode"
-        :selected-count="checkedIds.length"
-        :visible-count="visibleResources.length"
-        :total-count="allGalleryResources.length"
-        :all-visible-selected="allVisibleSelected"
-        :mobile="mobile"
-        :can-go-back="canGoBack"
-        :can-go-forward="canGoForward"
-        @toggle-kind="galleryStore.toggleKind($event)"
-        @clear-kinds="galleryStore.clearKinds()"
-        @update:search-query="galleryStore.searchQuery = $event"
-        @toggle-include-tag="galleryStore.toggleIncludeTag($event)"
-        @update:tag-match-mode="galleryStore.tagMatchMode = $event"
-        @toggle-exclude-tag="galleryStore.toggleExcludeTag($event)"
-        @update:untagged-only="galleryStore.setUntaggedOnly($event)"
-        @update:filter-source="galleryStore.filterSource = $event"
-        @update:filter-availability="galleryStore.filterAvailability = $event"
-        @toggle-format="galleryStore.toggleFormat($event)"
-        @update:sort="galleryStore.sort = $event"
-        @update:sort-direction="galleryStore.sortDirection = $event"
-        @update:filter-open="filterOpen = $event"
-        @update:search-open="searchOpen = $event"
-        @select="toggleSelectionMode"
-        @select-all="selectAll"
-        @delete-selected="requestDeleteSelected"
-        @reset="galleryStore.resetFilters()"
-        @back="goBack"
-        @forward="goForward"
-      />
-    </div>
+  <!--
+    与 library/index.vue 一致的多根 fragment：header 根节点带 slot="header" 直接落进
+    web-ui-layout 的 header slot，复用全局 header-glow；其余节点落进默认 slot。
+  -->
+  <header ref="headerRef" slot="header" class="w-full">
+    <GalleryToolbar
+      :selected-kind="galleryStore.selectedKind"
+      :search-query="galleryStore.searchQuery"
+      :include-tags="galleryStore.includeTags"
+      :exclude-tags="galleryStore.excludeTags"
+      :untagged-only="galleryStore.untaggedOnly"
+      :filter-source="galleryStore.filterSource"
+      :selected-formats="galleryStore.selectedFormats"
+      :sort="galleryStore.sort"
+      :sort-direction="galleryStore.sortDirection"
+      :card-size="galleryStore.cardSize"
+      :has-active-filter="galleryStore.hasActiveFilter"
+      :search-open="searchOpen"
+      :selection-mode="selectionMode"
+      :selected-count="checkedIds.length"
+      :visible-count="visibleResources.length"
+      :all-visible-selected="allVisibleSelected"
+      :mobile="mobile"
+      :can-go-back="canGoBack"
+      :can-go-forward="canGoForward"
+      @update:selected-kind="galleryStore.setKind($event)"
+      @update:search-query="galleryStore.searchQuery = $event"
+      @toggle-include-tag="galleryStore.toggleIncludeTag($event)"
+      @toggle-exclude-tag="galleryStore.toggleExcludeTag($event)"
+      @update:untagged-only="galleryStore.setUntaggedOnly($event)"
+      @update:filter-source="galleryStore.filterSource = $event"
+      @toggle-format="galleryStore.toggleFormat($event)"
+      @update:sort="galleryStore.sort = $event"
+      @update:sort-direction="galleryStore.sortDirection = $event"
+      @update:card-size="galleryStore.cardSize = $event"
+      @update:search-open="searchOpen = $event"
+      @open-advanced-filter="openAdvancedFilter"
+      @select="toggleSelectionMode"
+      @select-all="toggleCheckAll"
+      @delete-selected="requestDeleteSelected"
+      @reset="galleryStore.resetFilters()"
+      @back="goBack"
+      @forward="goForward"
+    />
+  </header>
 
+  <div
+    class="flex min-h-0 flex-1"
+    :style="{ minHeight: `calc(var(--wui-layout-viewport-height, 100dvh) - ${headerHeight}px)` }"
+  >
     <main
-      class="flex flex-col flex-1 min-w-0 px-8 mobile:px-3 pb-[max(64px,env(safe-area-inset-bottom))] pt-2"
-      @contextmenu.capture.prevent
+      class="flex flex-col flex-1 min-w-0 px-8 mobile:px-3 pb-[max(24px,env(safe-area-inset-bottom))] pt-2"
+      @contextmenu.prevent
     >
       <div v-if="isLoading && allGalleryResources.length === 0" class="flex-1 flex items-center justify-center py-20">
         <web-ui-spinner />
@@ -375,8 +405,10 @@ function goForward() {
         class="flex-1 flex flex-col items-center justify-center gap-3 py-20 text-center"
       >
         <web-ui-icon :icon="lucideImage" :size="40" class="text-(--wui-color-text-muted)" />
-        <p class="text-sm font-medium text-(--wui-color-text)">相册暂无多媒体资源</p>
-        <p class="text-xs text-(--wui-color-text-muted)">先去资源库添加或同步图像、视频与音频，相册会自动汇总展示。</p>
+        <p class="text-sm font-medium text-(--wui-color-text)">相册暂无有效多媒体资源</p>
+        <p class="text-xs text-(--wui-color-text-muted)">
+          先去资源库添加有效且包含宽高信息的图像、视频或音频，相册会自动汇总展示。
+        </p>
         <web-ui-button variant="primary" @click="router.push('/library')">前往资源库添加</web-ui-button>
       </div>
 
@@ -392,12 +424,14 @@ function goForward() {
       <GalleryMasonry
         v-else
         :resources="visibleResources"
+        :card-size="galleryStore.cardSize"
         :selection-mode="selectionMode"
         :checked-ids="checkedIds"
         :active-hover-video-id="activeHoverVideoId"
         :playing-audio-id="audioController.playingAudioId.value"
         :audio-playing="audioController.isPlaying.value"
         :audio-progress="audioController.progress.value"
+        :audio-current-time-ms="audioController.currentTimeMs.value"
         :resolve-default-open-with="resolveDefaultOpenWith"
         :resolve-default-open-with-icon="resolveDefaultOpenWithIcon"
         :file-manager-icon-url="fileManagerIconUrl"
@@ -407,6 +441,9 @@ function goForward() {
         @hover-leave="cancelHover"
         @masonry-scroll="cancelHover()"
         @toggle-audio="audioController.toggle($event)"
+        @seek-audio="
+          (resource, ratio) => resource.id === audioController.playingAudioId.value && audioController.seek(ratio)
+        "
         @media-meta-observed="handleMediaMetaObserved"
         @open-default="openResource"
         @show-in-file-manager="showInFileManager"
@@ -417,9 +454,128 @@ function goForward() {
         @start-rename="startResourceRename"
         @edit-tags="editResourceTags"
         @delete="requestDeleteResource"
+        @delete-selected="requestDeleteSelected"
         @recover="handleRecoverSource"
       />
     </main>
+
+    <web-ui-drawer
+      page-shift
+      :open="advancedFilterOpen"
+      :placement="mobile ? 'bottom' : 'right'"
+      aria-dialog-label="高级筛选"
+      :draggable="mobile || undefined"
+      controlled
+      data-gallery-advanced-filter-drawer
+      class="[--wui-drawer-width:360px] mobile:[--wui-drawer-height:70vh] mobile:[--wui-drawer-inset:0px]"
+      @open-change="handleAdvancedFilterOpenChange"
+    >
+      <div class="flex flex-col gap-5 text-left text-(--wui-color-text)">
+        <div class="flex items-center justify-between gap-2 -mt-1">
+          <div
+            class="font-semibold text-[length:var(--wui-font-size-title,18px)] leading-[var(--wui-line-height-tight,1.2)]"
+          >
+            高级筛选
+          </div>
+          <button
+            v-if="galleryStore.hasActiveFilter"
+            type="button"
+            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs text-(--wui-color-text-muted) hover:text-(--wui-color-text) cursor-pointer bg-transparent border-0"
+            @click="galleryStore.resetFilters()"
+          >
+            <web-ui-icon :icon="lucideListRestart" :size="12" />
+            <span>清空筛选</span>
+          </button>
+        </div>
+
+        <section class="grid gap-2.5">
+          <div class="flex flex-wrap items-center gap-2 text-xs text-(--wui-color-text-muted)">
+            <span class="text-sm font-medium text-(--wui-color-text) mr-auto">标签</span>
+            <div class="inline-flex rounded-full bg-(--wui-color-surface-control) p-0.5">
+              <button
+                type="button"
+                class="px-2 py-0.5 rounded-full text-[11px] cursor-pointer border-0"
+                :class="
+                  galleryStore.tagMatchMode === 'and'
+                    ? 'bg-(--wui-color-bg) text-(--wui-color-text) shadow-xs'
+                    : 'bg-transparent text-(--wui-color-text-muted)'
+                "
+                @click="galleryStore.tagMatchMode = 'and'"
+              >
+                交集 (AND)
+              </button>
+              <button
+                type="button"
+                class="px-2 py-0.5 rounded-full text-[11px] cursor-pointer border-0"
+                :class="
+                  galleryStore.tagMatchMode === 'or'
+                    ? 'bg-(--wui-color-bg) text-(--wui-color-text) shadow-xs'
+                    : 'bg-transparent text-(--wui-color-text-muted)'
+                "
+                @click="galleryStore.tagMatchMode = 'or'"
+              >
+                并集 (OR)
+              </button>
+            </div>
+            <button
+              type="button"
+              class="px-2.5 py-0.5 rounded-full text-[11px] cursor-pointer border"
+              :class="
+                galleryStore.untaggedOnly
+                  ? 'bg-(--wui-color-accent) text-(--wui-color-on-accent) border-transparent'
+                  : 'bg-transparent text-(--wui-color-text-muted) border-(--wui-color-border)'
+              "
+              @click="galleryStore.setUntaggedOnly(!galleryStore.untaggedOnly)"
+            >
+              仅未打标
+            </button>
+          </div>
+          <p class="m-0 text-[11px] text-(--wui-color-text-muted)">左键包含 / 右键排除</p>
+
+          <div v-if="allTagNames.length > 0" class="flex flex-wrap gap-1.5">
+            <button
+              v-for="tag in allTagNames"
+              :key="tag"
+              type="button"
+              class="px-2.5 py-1 rounded-full text-xs cursor-pointer border transition-colors"
+              :class="
+                galleryStore.includeTags.includes(tag)
+                  ? 'bg-(--wui-color-accent) text-(--wui-color-on-accent) border-transparent'
+                  : galleryStore.excludeTags.includes(tag)
+                    ? 'bg-[color-mix(in_srgb,var(--wui-color-danger)_18%,transparent)] text-(--wui-color-danger) border-(--wui-color-danger)'
+                    : 'bg-(--wui-color-surface-control) text-(--wui-color-text) border-transparent hover:border-(--wui-color-border)'
+              "
+              @click="galleryStore.toggleIncludeTag(tag)"
+              @contextmenu.prevent="galleryStore.toggleExcludeTag(tag)"
+            >
+              {{ galleryStore.excludeTags.includes(tag) ? `− ${tag}` : `#${tag}` }}
+            </button>
+          </div>
+          <span v-else class="text-xs text-(--wui-color-text-muted)">暂无可用标签</span>
+        </section>
+
+        <section class="grid gap-2.5">
+          <span class="text-sm font-medium text-(--wui-color-text)">格式</span>
+          <div v-if="availableFormats.length > 0" class="flex flex-wrap gap-1.5">
+            <button
+              v-for="fmt in availableFormats"
+              :key="fmt"
+              type="button"
+              class="px-2.5 py-1 rounded-full text-xs uppercase cursor-pointer border transition-colors"
+              :class="
+                galleryStore.selectedFormats.includes(fmt)
+                  ? 'bg-(--wui-color-accent) text-(--wui-color-on-accent) border-transparent'
+                  : 'bg-(--wui-color-surface-control) text-(--wui-color-text) border-transparent hover:border-(--wui-color-border)'
+              "
+              @click="galleryStore.toggleFormat(fmt)"
+            >
+              .{{ fmt }}
+            </button>
+          </div>
+          <span v-else class="text-xs text-(--wui-color-text-muted)">暂无可用格式</span>
+        </section>
+      </div>
+    </web-ui-drawer>
 
     <DetailDrawer
       :open="detailOpen"
@@ -482,7 +638,7 @@ function goForward() {
       @confirm="confirmQueue.confirm()"
       @cancel="confirmQueue.cancel()"
     />
-
-    <web-ui-back-top />
   </div>
+
+  <web-ui-back-top />
 </template>

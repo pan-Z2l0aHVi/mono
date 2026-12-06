@@ -1,27 +1,41 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
-import {
-  useLibraryStore,
-  type AvailabilityFilter,
-  type ResourceView,
-  type SortDirection,
-  type SourceType
-} from './library'
+import { useLibraryStore, type ResourceView, type SortDirection, type SourceType } from './library'
 
 export type GalleryMediaKind = 'image' | 'video' | 'audio'
+export type GalleryKindTab = 'all' | GalleryMediaKind
 export type GalleryTagMatchMode = 'and' | 'or'
 export type GallerySortOption = 'createdAt' | 'updatedAt' | 'name' | 'sizeBytes'
+export type GalleryCardSize = 'small' | 'medium' | 'large'
+
+export const GALLERY_CARD_SIZE_WIDTH: Record<GalleryCardSize, number> = {
+  small: 200,
+  medium: 260,
+  large: 340
+}
+
+const CARD_SIZE_STORAGE_KEY = 'interweave.gallery.cardSize'
+
+function readPersistedCardSize(): GalleryCardSize {
+  if (typeof window === 'undefined') return 'medium'
+  try {
+    const raw = window.localStorage.getItem(CARD_SIZE_STORAGE_KEY)
+    if (raw === 'small' || raw === 'medium' || raw === 'large') return raw
+  } catch {
+    // 忽略受限环境下的 localStorage 读取异常
+  }
+  return 'medium'
+}
 
 export interface GalleryCriteria {
-  selectedKinds: GalleryMediaKind[]
+  selectedKind: GalleryKindTab
   searchQuery: string
   includeTags: string[]
   tagMatchMode: GalleryTagMatchMode
   excludeTags: string[]
   untaggedOnly: boolean
   filterSource: SourceType | 'all'
-  filterAvailability: AvailabilityFilter
   selectedFormats: string[]
   sort: GallerySortOption
   sortDirection: SortDirection
@@ -29,6 +43,22 @@ export interface GalleryCriteria {
 
 export function isGalleryMediaResource(resource: ResourceView): boolean {
   return resource.kind === 'image' || resource.kind === 'video' || resource.kind === 'audio'
+}
+
+/**
+ * 相册仅展示「有效」的图像/视频/音频资源：
+ * - 必须 `available === true`（本地文件或远程链接均可）；
+ * - 图像与视频必须具备有效的宽高元数据（`width > 0 && height > 0`），缺失宽高视为失效、不予渲染；
+ * - 音频使用 1:1 封面，可用即有效。
+ */
+export function isGalleryRenderableResource(resource: ResourceView): boolean {
+  if (!isGalleryMediaResource(resource) || !resource.available) return false
+  if (resource.kind === 'image' || resource.kind === 'video') {
+    const w = resource.preferred?.width ?? 0
+    const h = resource.preferred?.height ?? 0
+    return w > 0 && h > 0
+  }
+  return true
 }
 
 /**
@@ -65,17 +95,13 @@ export function formatMediaDuration(durationMs: number): string {
 
 export function filterAndSortGallery(resources: ResourceView[], criteria: GalleryCriteria): ResourceView[] {
   const query = criteria.searchQuery.trim().toLowerCase()
-  const kindSet = criteria.selectedKinds.length > 0 ? new Set<GalleryMediaKind>(criteria.selectedKinds) : null
   const formatSet =
     criteria.selectedFormats.length > 0 ? new Set(criteria.selectedFormats.map(item => item.toLowerCase())) : null
   const excludeSet = criteria.excludeTags.length > 0 ? new Set(criteria.excludeTags) : null
 
   const filtered = resources.filter(resource => {
-    if (!isGalleryMediaResource(resource)) return false
-    if (kindSet && !kindSet.has(resource.kind as GalleryMediaKind)) return false
-
-    if (criteria.filterAvailability === 'available' && !resource.available) return false
-    if (criteria.filterAvailability === 'unavailable' && resource.available) return false
+    if (!isGalleryRenderableResource(resource)) return false
+    if (criteria.selectedKind !== 'all' && resource.kind !== criteria.selectedKind) return false
 
     if (criteria.filterSource !== 'all') {
       if ((resource.preferred?.type ?? null) !== criteria.filterSource) return false
@@ -128,19 +154,32 @@ export function filterAndSortGallery(resources: ResourceView[], criteria: Galler
 export const useGalleryStore = defineStore('gallery', () => {
   const library = useLibraryStore()
 
-  const selectedKinds = ref<GalleryMediaKind[]>([])
+  const selectedKind = ref<GalleryKindTab>('all')
   const searchQuery = ref('')
   const includeTags = ref<string[]>([])
   const tagMatchMode = ref<GalleryTagMatchMode>('and')
   const excludeTags = ref<string[]>([])
   const untaggedOnly = ref(false)
   const filterSource = ref<SourceType | 'all'>('all')
-  const filterAvailability = ref<AvailabilityFilter>('available')
   const selectedFormats = ref<string[]>([])
   const sort = ref<GallerySortOption>('createdAt')
   const sortDirection = ref<SortDirection>('desc')
+  const cardSize = ref<GalleryCardSize>(readPersistedCardSize())
 
-  const allGalleryResources = computed<ResourceView[]>(() => library.resources.filter(isGalleryMediaResource))
+  watch(
+    cardSize,
+    next => {
+      if (typeof window === 'undefined') return
+      try {
+        window.localStorage.setItem(CARD_SIZE_STORAGE_KEY, next)
+      } catch {
+        // 忽略写入异常
+      }
+    },
+    { flush: 'sync' }
+  )
+
+  const allGalleryResources = computed<ResourceView[]>(() => library.resources.filter(isGalleryRenderableResource))
 
   const allMediaTagNames = computed<string[]>(() => {
     const names = new Set<string>()
@@ -159,42 +198,34 @@ export const useGalleryStore = defineStore('gallery', () => {
     return [...formats].sort()
   })
 
+  // 标注 ⑤：图像/视频/音频切换不进入已激活筛选列表，也不受「清空筛选」影响
   const hasActiveFilter = computed<boolean>(
     () =>
-      selectedKinds.value.length > 0 ||
       searchQuery.value.trim() !== '' ||
       includeTags.value.length > 0 ||
       excludeTags.value.length > 0 ||
       untaggedOnly.value ||
       filterSource.value !== 'all' ||
-      filterAvailability.value !== 'available' ||
       selectedFormats.value.length > 0
   )
 
   const filteredResources = computed<ResourceView[]>(() =>
     filterAndSortGallery(allGalleryResources.value, {
-      selectedKinds: selectedKinds.value,
+      selectedKind: selectedKind.value,
       searchQuery: searchQuery.value,
       includeTags: includeTags.value,
       tagMatchMode: tagMatchMode.value,
       excludeTags: excludeTags.value,
       untaggedOnly: untaggedOnly.value,
       filterSource: filterSource.value,
-      filterAvailability: filterAvailability.value,
       selectedFormats: selectedFormats.value,
       sort: sort.value,
       sortDirection: sortDirection.value
     })
   )
 
-  function toggleKind(kind: GalleryMediaKind) {
-    const idx = selectedKinds.value.indexOf(kind)
-    if (idx === -1) selectedKinds.value.push(kind)
-    else selectedKinds.value.splice(idx, 1)
-  }
-
-  function clearKinds() {
-    selectedKinds.value = []
+  function setKind(kind: GalleryKindTab) {
+    selectedKind.value = kind
   }
 
   function toggleIncludeTag(tag: string) {
@@ -227,36 +258,33 @@ export const useGalleryStore = defineStore('gallery', () => {
   }
 
   function resetFilters() {
-    selectedKinds.value = []
     searchQuery.value = ''
     includeTags.value = []
     tagMatchMode.value = 'and'
     excludeTags.value = []
     untaggedOnly.value = false
     filterSource.value = 'all'
-    filterAvailability.value = 'available'
     selectedFormats.value = []
   }
 
   return {
-    selectedKinds,
+    selectedKind,
     searchQuery,
     includeTags,
     tagMatchMode,
     excludeTags,
     untaggedOnly,
     filterSource,
-    filterAvailability,
     selectedFormats,
     sort,
     sortDirection,
+    cardSize,
     allGalleryResources,
     allMediaTagNames,
     availableFormats,
     hasActiveFilter,
     filteredResources,
-    toggleKind,
-    clearKinds,
+    setKind,
     toggleIncludeTag,
     setUntaggedOnly,
     toggleExcludeTag,

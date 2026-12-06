@@ -135,8 +135,9 @@ type Library struct {
 	// recovery 拥有找回扫描的会话状态机；扫描算法是本服务的 ScanRecovery。
 	recovery *RecoveryScanRunner
 	// hashBackfill 是独立可取消的低优先级增量哈希回填协程。
-	hashBackfill *HashBackfillRunner
-	syncState    *syncState
+	hashBackfill      *HashBackfillRunner
+	mediaMetaBackfill *HashBackfillRunner
+	syncState         *syncState
 }
 
 // NewLibrary 构造核心资源库领域服务，保持领域规则与持久化实现解耦。
@@ -153,6 +154,7 @@ func NewLibrary(db *storage.DB, fetcher *remote.Fetcher) *Library {
 	}
 	lib.recovery = NewRecoveryScanRunner(lib.ScanRecovery)
 	lib.hashBackfill = NewHashBackfillRunner(lib.ingest.fingerprints.BackfillMissingHashes)
+	lib.mediaMetaBackfill = NewHashBackfillRunner(lib.BackfillMissingMediaMeta)
 	lib.safeFetcher = remote.NewSSRFSafeFetcher(8 * time.Second)
 	lib.syncState = newSyncState()
 	return lib
@@ -166,6 +168,11 @@ func (s *Library) SetIndexSync(h SourceIndexSync) {
 // SetPendingPreviews 注入待添加文件短期媒体预览授权存储，由 library.NewRuntime 装配。
 func (s *Library) SetPendingPreviews(store PendingPreviewStore) {
 	s.previews = store
+}
+
+// SetMediaMetaProber 注入本地图像/视频宽高与时长提取器，由 library.NewRuntime 装配。
+func (s *Library) SetMediaMetaProber(prober MediaMetaProber) {
+	s.ingest.mediaProber = prober
 }
 
 // StartRecoveryScan 启动一次可取消的找回扫描并返回扫描 ID。
@@ -270,4 +277,15 @@ func (s *Library) StopHashBackfill() {
 // BackfillMissingHashes 同步执行一次增量哈希回填（仅处理缺哈希子集），供测试与独立协程调用。
 func (s *Library) BackfillMissingHashes(ctx context.Context) {
 	s.ingest.fingerprints.BackfillMissingHashes(ctx)
+}
+
+// StartMediaMetaBackfill 启动后台并行媒体宽高元数据补全并立即触发一次。
+func (s *Library) StartMediaMetaBackfill() {
+	s.mediaMetaBackfill.Start()
+	s.mediaMetaBackfill.Trigger()
+}
+
+// StopMediaMetaBackfill 取消并等待媒体元数据补全协程退出。
+func (s *Library) StopMediaMetaBackfill() {
+	s.mediaMetaBackfill.Stop()
 }

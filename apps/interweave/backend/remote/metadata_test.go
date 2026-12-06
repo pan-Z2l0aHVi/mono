@@ -1,8 +1,12 @@
+// cspell:ignore ftyp moov mdat isom mvhd tkhd hdlr mdia trak
 package remote_test
 
 import (
+	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -264,5 +268,112 @@ func TestFetcher_FetchURL_DetectsEmbedBlockedHeaders(t *testing.T) {
 				t.Fatalf("EmbedBlocked = %v, want %v", meta.EmbedBlocked, tc.wantBlocked)
 			}
 		})
+	}
+}
+
+func makeMP4Box(boxType string, payload []byte) []byte {
+	buf := make([]byte, 8+len(payload))
+	binary.BigEndian.PutUint32(buf[0:4], uint32(len(buf)))
+	copy(buf[4:8], boxType)
+	copy(buf[8:], payload)
+	return buf
+}
+
+func makeTrailingMoovMP4(mdatSize int, width int, height int, durationSec uint32) []byte {
+	ftyp := makeMP4Box("ftyp", []byte("isom\x00\x00\x02\x00isom"))
+	mdat := makeMP4Box("mdat", make([]byte, mdatSize))
+
+	// mvhd v0: timescale=1000, duration=durationSec*1000
+	mvhdPayload := make([]byte, 24)
+	binary.BigEndian.PutUint32(mvhdPayload[12:16], 1000)
+	binary.BigEndian.PutUint32(mvhdPayload[16:20], durationSec*1000)
+	mvhd := makeMP4Box("mvhd", mvhdPayload)
+
+	// tkhd v0: width/height at fixed-point 16.16 offsets 76..84
+	tkhdPayload := make([]byte, 84)
+	binary.BigEndian.PutUint32(tkhdPayload[76:80], uint32(width)<<16)
+	binary.BigEndian.PutUint32(tkhdPayload[80:84], uint32(height)<<16)
+	tkhd := makeMP4Box("tkhd", tkhdPayload)
+
+	// hdlr: handler_type = "vide" at offset 8..12
+	hdlrPayload := make([]byte, 12)
+	copy(hdlrPayload[8:12], "vide")
+	mdia := makeMP4Box("mdia", makeMP4Box("hdlr", hdlrPayload))
+	trak := makeMP4Box("trak", append(tkhd, mdia...))
+	moov := makeMP4Box("moov", append(mvhd, trak...))
+
+	var out bytes.Buffer
+	out.Write(ftyp)
+	out.Write(mdat)
+	out.Write(moov)
+	return out.Bytes()
+}
+
+func TestFetchURLProbesTrailingMoovMP4ViaRange(t *testing.T) {
+	mp4Data := makeTrailingMoovMP4(600*1024, 1280, 720, 5)
+	rangeCalls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Range") != "" {
+			rangeCalls++
+		}
+		w.Header().Set("Content-Type", "video/mp4")
+		http.ServeContent(w, r, "clip.mp4", time.Unix(0, 0), bytes.NewReader(mp4Data))
+	}))
+	defer srv.Close()
+
+	f := remote.NewFetcher()
+	meta, reach, err := f.FetchURL(context.Background(), srv.URL+"/clip.mp4")
+	if err != nil {
+		t.Fatalf("FetchURL error: %v", err)
+	}
+	if reach != remote.ReachabilityAvailable {
+		t.Fatalf("expected ReachabilityAvailable, got %v", reach)
+	}
+	if rangeCalls == 0 {
+		t.Fatalf("expected at least 1 HTTP Range request for trailing moov")
+	}
+	if meta.MediaWidth != 1280 || meta.MediaHeight != 720 || meta.DurationMs != 5000 {
+		t.Fatalf("unexpected probed video meta: %+v", meta)
+	}
+}
+
+func TestFetchURLRejectsMismatchedContentRange(t *testing.T) {
+	mp4Data := makeTrailingMoovMP4(600*1024, 1280, 720, 5)
+	moovTypeIdx := bytes.Index(mp4Data, []byte("moov"))
+	if moovTypeIdx < 4 {
+		t.Fatalf("failed to locate moov box in synthetic MP4")
+	}
+	moovBox := mp4Data[moovTypeIdx-4:]
+	rangeCalls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "video/mp4")
+		if r.Header.Get("Range") != "" {
+			rangeCalls++
+			// 返回与请求偏移不匹配的 Content-Range，但响应体正好从完整的 moov 盒头开始：
+			// 若未校验 Content-Range，探针会将其解析为 1280x720 / 5000ms；校验生效时应放弃探测。
+			w.Header().Set("Content-Range", fmt.Sprintf("bytes 0-%d/%d", len(moovBox)-1, len(mp4Data)))
+			w.WriteHeader(http.StatusPartialContent)
+			_, _ = w.Write(moovBox)
+			return
+		}
+		w.Header().Set("Content-Length", fmt.Sprintf("%d", len(mp4Data)))
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(mp4Data)
+	}))
+	defer srv.Close()
+
+	f := remote.NewFetcher()
+	meta, reach, err := f.FetchURL(context.Background(), srv.URL+"/clip.mp4")
+	if err != nil {
+		t.Fatalf("FetchURL error: %v", err)
+	}
+	if reach != remote.ReachabilityAvailable {
+		t.Fatalf("expected ReachabilityAvailable, got %v", reach)
+	}
+	if rangeCalls == 0 {
+		t.Fatalf("expected at least 1 HTTP Range request")
+	}
+	if meta.MediaWidth != 0 || meta.MediaHeight != 0 || meta.DurationMs != 0 {
+		t.Fatalf("expected empty media meta on mismatched Content-Range, got %+v", meta)
 	}
 }

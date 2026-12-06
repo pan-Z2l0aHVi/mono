@@ -86,19 +86,23 @@ describe('useGalleryMediaControllers', () => {
   it('manages single-instance audio playback and stops cleanly', async () => {
     const instances: Array<{
       src: string
-      pause: ReturnType<typeof vi.fn>
-      play: ReturnType<typeof vi.fn>
+      pause: ReturnType<typeof vi.fn<() => void>>
+      play: ReturnType<typeof vi.fn<() => Promise<void>>>
       removeAttribute: ReturnType<typeof vi.fn>
       load: ReturnType<typeof vi.fn>
       onplay: (() => void) | null
       onpause: (() => void) | null
       onloadedmetadata: (() => void) | null
       duration: number
+      currentTime: number
+      paused: boolean
     }> = []
 
     class FakeAudio {
       src = ''
       duration = 42
+      currentTime = 0
+      paused = true
       onplay: (() => void) | null = null
       onpause: (() => void) | null = null
       onended: (() => void) | null = null
@@ -106,9 +110,11 @@ describe('useGalleryMediaControllers', () => {
       onloadedmetadata: (() => void) | null = null
       onerror: (() => void) | null = null
       pause = vi.fn<() => void>(() => {
+        this.paused = true
         this.onpause?.()
       })
       play = vi.fn<() => Promise<void>>(async () => {
+        this.paused = false
         this.onplay?.()
       })
       removeAttribute = vi.fn<(name: string) => void>()
@@ -130,6 +136,23 @@ describe('useGalleryMediaControllers', () => {
     instances[0]!.onloadedmetadata?.()
     expect(onMetadata).toHaveBeenCalledWith('src-a1', 42_000)
 
+    // Seek while paused updates currentTime, progress & currentTimeMs without forcing playback
+    instances[0]!.pause()
+    audio.seek(0.5)
+    expect(instances[0]!.currentTime).toBe(21)
+    expect(audio.progress.value).toBe(0.5)
+    expect(audio.currentTimeMs.value).toBe(21_000)
+    expect(instances[0]!.play).toHaveBeenCalledTimes(1)
+
+    // Seek before duration is ready keeps progress and applies once metadata loads
+    instances[0]!.duration = Number.NaN
+    audio.seek(0.25)
+    expect(audio.progress.value).toBe(0.25)
+    instances[0]!.duration = 40
+    instances[0]!.onloadedmetadata?.()
+    expect(instances[0]!.currentTime).toBe(10)
+    expect(audio.currentTimeMs.value).toBe(10_000)
+
     // Switch track stops first and starts second
     audio.toggle(makeAudioResource('a2'))
     expect(instances[0]!.pause).toHaveBeenCalled()
@@ -138,6 +161,7 @@ describe('useGalleryMediaControllers', () => {
 
     audio.stop()
     expect(audio.playingAudioId.value).toBeNull()
+    expect(audio.currentTimeMs.value).toBe(0)
     scope.stop()
   })
 })

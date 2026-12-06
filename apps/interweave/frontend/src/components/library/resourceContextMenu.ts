@@ -30,6 +30,8 @@ export interface ResourceContextMenuHost {
   activeResourceId(): string | null
   /** 扫选手势期间系统补发的 contextmenu 不是「用户想看菜单」。 */
   suppressed(): boolean
+  /** 选择态下未勾选项禁用右键菜单时返回 false。 */
+  canOpenForResource?(resource: ResourceView): boolean
   resources(): ResourceView[]
 }
 
@@ -137,7 +139,7 @@ export function createResourceContextMenu(
       if (document.activeElement !== rows || !host.resources().length) return
       const index = host.activeIndex()
       const resource = host.activeResource()
-      if (!resource) return
+      if (!resource || (host.canOpenForResource && !host.canOpenForResource(resource))) return
       containerSpaceMenuOpened = true
       void (async () => {
         await host.navigateToIndex(index)
@@ -181,7 +183,9 @@ export function createResourceContextMenu(
     if (!(target instanceof HTMLElement)) return
     if (target !== host.rowsElement()) clearContainerSpaceTimer()
     const row = target.closest<HTMLElement>('[data-resource-row]')
-    contextResource.value = row ? host.resolveForRow(row) : null
+    const resource = row ? host.resolveForRow(row) : null
+    contextResource.value =
+      resource && (!host.canOpenForResource || host.canOpenForResource(resource)) ? resource : null
   }
 
   /*
@@ -193,13 +197,21 @@ export function createResourceContextMenu(
     const target = event.target
     if (!(target instanceof HTMLElement)) return
     const row = target.closest<HTMLElement>('[data-resource-row]')
-    contextResource.value = row ? host.resolveForRow(row) : null
+    const resource = row ? host.resolveForRow(row) : null
+    contextResource.value =
+      resource && (!host.canOpenForResource || host.canOpenForResource(resource)) ? resource : null
   }
 
   async function openFromRow(resource: ResourceView, event: MouseEvent) {
     // 长按扫选手势会顺带触发系统级 contextmenu，那不是「用户想看 menu」，挡掉。
     if (host.suppressed()) {
       event.preventDefault()
+      return
+    }
+    if (host.canOpenForResource && !host.canOpenForResource(resource)) {
+      event.preventDefault()
+      event.stopPropagation()
+      close()
       return
     }
     event.preventDefault()

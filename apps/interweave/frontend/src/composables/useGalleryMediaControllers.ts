@@ -86,9 +86,11 @@ export function useGalleryAudioController(options: AudioControllerOptions = {}) 
   const playingAudioId = ref<string | null>(null)
   const isPlaying = ref(false)
   const progress = ref(0)
+  const currentTimeMs = ref(0)
 
   let audioEl: HTMLAudioElement | null = null
   let currentSourceId: string | null = null
+  let pendingSeekRatio: number | null = null
 
   function cleanupAudioElement() {
     if (!audioEl) return
@@ -113,7 +115,9 @@ export function useGalleryAudioController(options: AudioControllerOptions = {}) 
     playingAudioId.value = null
     isPlaying.value = false
     progress.value = 0
+    currentTimeMs.value = 0
     currentSourceId = null
+    pendingSeekRatio = null
   }
 
   function toggle(resource: ResourceView) {
@@ -141,6 +145,7 @@ export function useGalleryAudioController(options: AudioControllerOptions = {}) 
     playingAudioId.value = resource.id
     currentSourceId = sourceId
     progress.value = 0
+    currentTimeMs.value = 0
 
     audio.onplay = () => {
       if (audioEl === audio) isPlaying.value = true
@@ -153,6 +158,7 @@ export function useGalleryAudioController(options: AudioControllerOptions = {}) 
     }
     audio.ontimeupdate = () => {
       if (audioEl !== audio) return
+      currentTimeMs.value = Math.max(0, Math.round(audio.currentTime * 1000))
       if (Number.isFinite(audio.duration) && audio.duration > 0) {
         progress.value = Math.min(1, Math.max(0, audio.currentTime / audio.duration))
       }
@@ -160,6 +166,13 @@ export function useGalleryAudioController(options: AudioControllerOptions = {}) 
     audio.onloadedmetadata = () => {
       if (audioEl !== audio || !currentSourceId) return
       if (Number.isFinite(audio.duration) && audio.duration > 0) {
+        if (pendingSeekRatio !== null) {
+          const ratio = pendingSeekRatio
+          pendingSeekRatio = null
+          audio.currentTime = ratio * audio.duration
+          currentTimeMs.value = Math.round(ratio * audio.duration * 1000)
+          progress.value = ratio
+        }
         options.onMetadata?.(currentSourceId, Math.round(audio.duration * 1000))
       }
     }
@@ -173,6 +186,20 @@ export function useGalleryAudioController(options: AudioControllerOptions = {}) 
     })
   }
 
+  function seek(ratio: number) {
+    if (!audioEl) return
+    const clamped = Math.min(1, Math.max(0, ratio))
+    if (Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
+      pendingSeekRatio = null
+      audioEl.currentTime = clamped * audioEl.duration
+      currentTimeMs.value = Math.round(clamped * audioEl.duration * 1000)
+      progress.value = clamped
+    } else {
+      pendingSeekRatio = clamped
+      progress.value = clamped
+    }
+  }
+
   onScopeDispose(() => {
     stop()
   })
@@ -181,7 +208,9 @@ export function useGalleryAudioController(options: AudioControllerOptions = {}) 
     playingAudioId,
     isPlaying,
     progress,
+    currentTimeMs,
     toggle,
+    seek,
     stop
   }
 }

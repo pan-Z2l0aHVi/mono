@@ -17,6 +17,12 @@ import (
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/remote"
 )
 
+type fileMediaMetaProber struct{}
+
+func (fileMediaMetaProber) ProbeFileMediaMeta(ctx context.Context, path string, isVideo bool) (core.MediaMeta, bool) {
+	return media.ProbeFileMediaMeta(ctx, path, isVideo)
+}
+
 type pendingPreviewAdapter struct {
 	registry *media.PendingPreviewRegistry
 	urls     media.URLBuilder
@@ -144,6 +150,7 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 	}
 	coreLib.SetInternalProtectedDirs(protectedDirs)
 	coreLib.SetSafeFetcher(remote.NewSSRFSafeFetcher(8 * time.Second))
+	coreLib.SetMediaMetaProber(fileMediaMetaProber{})
 	previews := media.NewPendingPreviewRegistry()
 
 	// gate 恒存在：所有可用性写入统一经 AvailabilityGate。
@@ -273,6 +280,8 @@ func (r *Runtime) Start(ctx context.Context) {
 	}
 	// 独立低优先级增量哈希回填协程（仅补齐 hash='' 的文件，不阻塞同步对账）。
 	r.core.StartHashBackfill()
+	// 并行后台补全存量缺失的图像/视频宽高元数据，不阻塞前端 UI。
+	r.core.StartMediaMetaBackfill()
 	if r.syncCoordinator != nil {
 		r.syncCoordinator.Start(ctx)
 	}
@@ -315,6 +324,7 @@ func (r *Runtime) Close() error {
 			r.syncCoordinator.Stop()
 		}
 		r.core.StopHashBackfill()
+		r.core.StopMediaMetaBackfill()
 		r.core.ShutdownRecoveryScans()
 
 		// 最后关闭数据库。

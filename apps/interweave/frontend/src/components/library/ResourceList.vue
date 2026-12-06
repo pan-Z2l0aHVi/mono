@@ -285,6 +285,17 @@ function handleRowsKeydown(event: KeyboardEvent) {
 
   if (event.ctrlKey || event.metaKey || event.altKey) return
 
+  if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) {
+    if (props.selectionMode) {
+      const row = target.closest<HTMLElement>('[data-resource-row]')
+      if (!row || !checkedSet.value.has(row.dataset.resourceId ?? '')) {
+        event.preventDefault()
+        event.stopPropagation()
+        return
+      }
+    }
+  }
+
   if (event.key === 'Escape' && props.selectionMode) {
     event.preventDefault()
     event.stopPropagation()
@@ -487,6 +498,7 @@ const contextMenu = createResourceContextMenu({
   activeResource: () => props.resources[activeIndex.value] ?? null,
   activeResourceId: () => props.activeResourceId,
   suppressed: () => sweep.isContextMenuSuppressed(),
+  canOpenForResource: resource => !props.selectionMode || checkedSet.value.has(resource.id),
   resources: () => props.resources
 })
 const contextResource = contextMenu.contextResource
@@ -507,12 +519,11 @@ onBeforeUnmount(() => {
 })
 
 function handleSweepStart(event: PointerEvent) {
-  if (
-    event.pointerType === 'touch' &&
-    event.target instanceof Element &&
-    !event.target.closest('[data-resource-row]')
-  ) {
-    event.stopPropagation()
+  if (event.pointerType === 'touch' && event.target instanceof Element) {
+    const row = event.target.closest<HTMLElement>('[data-resource-row]')
+    if (!row || (props.selectionMode && !checkedSet.value.has(row.dataset.resourceId ?? ''))) {
+      event.stopPropagation()
+    }
   }
   // 长按 menu 要用的 contextResource 在这里落定：这是 pointerdown 冒泡到容器上的第一个监听器，
   // 早于 web-ui-context-menu 自己那个（它在宿主上，我们在容器的后代里）。放在早的那一侧，
@@ -550,7 +561,7 @@ function onBeforeUnmountHooks() {
 
 onBeforeUnmount(onBeforeUnmountHooks)
 
-const isBatchContextMenu = computed(() => props.selectionMode && props.checkedIds.length > 1)
+const isBatchContextMenu = computed(() => props.selectionMode && props.checkedIds.length > 0)
 const batchContextCount = computed(() => (props.selectionMode ? props.checkedIds.length : 0))
 
 function handleOpenDefault(resource: ResourceView | null) {
