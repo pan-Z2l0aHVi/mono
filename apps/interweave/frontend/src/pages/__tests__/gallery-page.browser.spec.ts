@@ -203,6 +203,32 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     expect(host.querySelector('web-ui-select[icon][aria-label="排序"]')).toBeTruthy()
     expect(host.querySelector('web-ui-select[icon][aria-label="排序方向"]')).toBeTruthy()
 
+    // 移除「格式」「标签」按钮，新增带前缀图标的「高级筛选」按钮并可打开占位抽屉
+    const filterPanel = host.querySelector<HTMLElement>('#gallery-filter-panel')!
+    const filterButtons = Array.from(filterPanel.querySelectorAll<HTMLElement>('web-ui-button'))
+    expect(filterButtons.some(btn => btn.textContent?.includes('标签'))).toBe(false)
+    expect(filterButtons.some(btn => btn.textContent?.includes('格式'))).toBe(false)
+    const advancedFilterBtn = filterPanel.querySelector<HTMLElement>('[data-gallery-advanced-filter-trigger]')
+    expect(advancedFilterBtn).toBeTruthy()
+    expect(advancedFilterBtn?.textContent).toContain('高级筛选')
+    expect(advancedFilterBtn?.querySelector('web-ui-icon[slot="prefix"]')).toBeTruthy()
+    advancedFilterBtn!.click()
+    await waitFor(
+      () => Boolean(host.querySelector('web-ui-drawer[data-gallery-advanced-filter-drawer][open]')),
+      '点击高级筛选打开占位抽屉'
+    )
+    const advDrawer = host.querySelector<HTMLElement>('web-ui-drawer[data-gallery-advanced-filter-drawer]')!
+    expect(advDrawer.textContent?.trim()).toBe('高级筛选')
+    advDrawer.dispatchEvent(new CustomEvent('open-change', { detail: { open: false } }))
+    await waitFor(
+      () => !host.querySelector('web-ui-drawer[data-gallery-advanced-filter-drawer][open]'),
+      '关闭高级筛选占位抽屉'
+    )
+
+    // 图像卡片封面移除 hover scale 效果
+    const imageCardImg = host.querySelector<HTMLImageElement>('article[aria-label="山间晨雾"] img')!
+    expect(imageCardImg.className).not.toContain('scale-')
+
     // segmented 使用凹陷 inset 变体、无前缀图标且不再展示 3 / 3 计数
     const segmented = host.querySelector('web-ui-segmented[aria-label="媒体类型筛选"]')
     expect(segmented?.getAttribute('variant')).toBe('inset')
@@ -469,6 +495,42 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     expect(secondEvent.defaultPrevented).toBe(true)
   })
 
+  it('桌面端主 header 空白区命中窗口拖动底（--wails-draggable: drag），控件本身不拖动窗口', async () => {
+    const runtime = makeRuntime(makeResources())
+    const { host } = await mountGallery(runtime, [1280, 800])
+    await waitFor(() => host.querySelectorAll('article').length === 3, '渲染 3 张卡片')
+
+    const header = host.querySelector<HTMLElement>('header[slot="header"]')!
+    const navGroup = header.querySelector<HTMLElement>('[aria-label="页面导航"]')!
+    const segmented = header.querySelector<HTMLElement>('web-ui-segmented[aria-label="媒体类型筛选"]')!
+    const selectBtn = Array.from(header.querySelectorAll<HTMLElement>('web-ui-button')).find(btn =>
+      btn.textContent?.includes('选择')
+    )!
+
+    const navRect = navGroup.getBoundingClientRect()
+    const segRect = segmented.getBoundingClientRect()
+    const selectRect = selectBtn.getBoundingClientRect()
+
+    // 左侧导航与中间分段控制器之间的空白区域
+    const leftGapX = Math.round((navRect.right + segRect.left) / 2)
+    const leftGapY = Math.round((navRect.top + navRect.bottom) / 2)
+    const leftHit = document.elementFromPoint(leftGapX, leftGapY)
+    expect(leftHit?.hasAttribute('data-window-drag')).toBe(true)
+    expect(getComputedStyle(leftHit!).getPropertyValue('--wails-draggable').trim()).toBe('drag')
+
+    // 中间分段控制器与右侧工具按钮之间的空白区域
+    const rightGapX = Math.round((segRect.right + selectRect.left) / 2)
+    const rightGapY = Math.round((selectRect.top + selectRect.bottom) / 2)
+    const rightHit = document.elementFromPoint(rightGapX, rightGapY)
+    expect(rightHit?.hasAttribute('data-window-drag')).toBe(true)
+    expect(getComputedStyle(rightHit!).getPropertyValue('--wails-draggable').trim()).toBe('drag')
+
+    // 控件自身保持可交互且不是拖动区
+    expect(getComputedStyle(navGroup).getPropertyValue('--wails-draggable').trim()).toBe('')
+    expect(getComputedStyle(segmented).getPropertyValue('--wails-draggable').trim()).toBe('')
+    expect(getComputedStyle(selectBtn).getPropertyValue('--wails-draggable').trim()).toBe('')
+  })
+
   it('空库状态引导跳转至 /library', async () => {
     const runtime = makeRuntime([])
     const { host, router } = await mountGallery(runtime, [1280, 800])
@@ -507,7 +569,9 @@ describe('GalleryPage 浏览器冒烟测试', () => {
       expect(getComputedStyle(card).outlineStyle).toBe('none')
       const bevel = card.querySelector<HTMLElement>('[data-gallery-focus-bevel]')!
       expect(bevel).toBeTruthy()
-      expect(getComputedStyle(bevel).boxShadow).toContain('inset')
+      const bevelShadow = getComputedStyle(bevel).boxShadow
+      expect(bevelShadow).toContain('inset')
+      expect(bevelShadow).not.toContain('255, 255, 255')
       // 纯内环高亮：不缩放位移、不改字重，避免 UI 跳变
       expect(getComputedStyle(cover).transform).toBe('none')
       expect(getComputedStyle(titleEl).fontWeight).toBe(weightBefore)
@@ -575,11 +639,16 @@ describe('GalleryPage 浏览器冒烟测试', () => {
       expect(audioBadgeWrap.classList.contains('opacity-100')).toBe(true)
       expect(audioBadgeWrap.textContent?.trim()).toBe('00:12 / 01:35')
 
-      // 音频进度条未 hover 时遮罩透明、圆形端点 scale-0；hover 后遮罩显现、圆形端点 scale-100
+      // 音频进度条未 hover 时遮罩透明、圆形端点 scale-0；hover 后遮罩显现（高度减半为 40px）、间距与视频一致（px-5 pb-2.5）
       const audioBar = audioCard.querySelector<HTMLElement>('[data-audio-progress-bar]')!
       const audioScrim = audioCard.querySelector<HTMLElement>('[data-audio-progress-scrim]')!
       const audioThumb = audioCard.querySelector<HTMLElement>('[data-audio-progress-thumb]')!
       expect(audioScrim.classList.contains('opacity-0')).toBe(true)
+      expect(Math.round(audioScrim.getBoundingClientRect().height)).toBe(40)
+      const audioBarCS = getComputedStyle(audioBar)
+      expect(audioBarCS.paddingLeft).toBe('20px')
+      expect(audioBarCS.paddingRight).toBe('20px')
+      expect(audioBarCS.paddingBottom).toBe('10px')
       const audioCoverRect = audioCard.querySelector<HTMLElement>('[data-gallery-card-cover]')!.getBoundingClientRect()
       expect(Math.abs(audioCoverRect.width / audioCoverRect.height - 2)).toBeLessThan(0.08)
       expect(audioThumb.classList.contains('wui-glass')).toBe(true)
@@ -594,14 +663,49 @@ describe('GalleryPage 浏览器冒烟测试', () => {
       expect(thumbCS.backdropFilter).toContain('blur(')
       expect(audioThumb.offsetWidth).toBe(16)
       await waitFor(() => audioThumb.getBoundingClientRect().width >= 14, '毛玻璃圆点展开至可见尺寸')
+
+      // 音频进度条圆点支持跟手拖拽并提交跳转
+      const audioTrack = audioBar.firstElementChild as HTMLElement
+      const trackRect = audioTrack.getBoundingClientRect()
+      audioBar.dispatchEvent(
+        new PointerEvent('pointerdown', {
+          bubbles: true,
+          cancelable: true,
+          button: 0,
+          pointerId: 7,
+          clientX: trackRect.left + trackRect.width * 0.3
+        })
+      )
+      await nextTick()
+      expect(Number.parseFloat(audioThumb.style.left)).toBeCloseTo(30, 0)
+      audioBar.dispatchEvent(
+        new PointerEvent('pointermove', {
+          bubbles: true,
+          pointerId: 7,
+          clientX: trackRect.left + trackRect.width * 0.75
+        })
+      )
+      await nextTick()
+      expect(Number.parseFloat(audioThumb.style.left)).toBeCloseTo(75, 0)
+      expect(audioBadgeWrap.textContent?.trim()).toBe('01:11 / 01:35')
+      audioBar.dispatchEvent(
+        new PointerEvent('pointerup', {
+          bubbles: true,
+          pointerId: 7,
+          clientX: trackRect.left + trackRect.width * 0.75
+        })
+      )
+      await nextTick()
+      expect(audioBadgeWrap.textContent?.trim()).toBe('01:11 / 01:35')
+
       audioBar.dispatchEvent(new PointerEvent('pointerleave', { bubbles: false }))
       await nextTick()
       expect(audioScrim.classList.contains('opacity-0')).toBe(true)
       expect(audioThumb.classList.contains('scale-0')).toBe(true)
 
-      // 音频播放中展示双层波纹涟漪，暂停后立即移除
+      // 音频播放中展示多层波纹涟漪，暂停后立即移除
       const ripples = audioCard.querySelectorAll<HTMLElement>('[data-audio-play-ripple]')
-      expect(ripples.length).toBe(2)
+      expect(ripples.length).toBe(4)
       expect(getComputedStyle(ripples[0]).animationName).toContain('gallery-audio-ripple')
       const pauseBtn = audioCard.querySelector<HTMLElement>('web-ui-button[aria-label^="暂停"]')!
       pauseBtn.click()

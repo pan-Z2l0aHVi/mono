@@ -4,13 +4,13 @@ import {
   cooliconsBox,
   heroiconsBarsArrowDown16Solid,
   heroiconsBarsArrowUp16Solid,
+  keylineIconsFilter,
   lucideChevronLeft,
   lucideChevronRight,
   lucideLayoutGrid,
   lucideListRestart,
   lucideRotateCwClock,
   lucideSearch,
-  lucideTag,
   octiconTrash16,
   tablerClockPlus,
   tablerSortAscendingLetters
@@ -20,14 +20,13 @@ import { computed, nextTick, ref } from 'vue'
 import { focusLitControl } from '@/composables/useEditorFocusRestore'
 import { useExpandingField } from '@/composables/useExpandingField'
 import { webUiClearLabel } from '@/i18n'
-import type { GalleryCardSize, GalleryKindTab, GallerySortOption, GalleryTagMatchMode } from '@/stores/gallery'
+import type { GalleryCardSize, GalleryKindTab, GallerySortOption } from '@/stores/gallery'
 import type { SortDirection, SourceType } from '@/stores/library'
 
 const props = defineProps<{
   selectedKind: GalleryKindTab
   searchQuery: string
   includeTags: string[]
-  tagMatchMode: GalleryTagMatchMode
   excludeTags: string[]
   untaggedOnly: boolean
   filterSource: SourceType | 'all'
@@ -35,8 +34,6 @@ const props = defineProps<{
   sort: GallerySortOption
   sortDirection: SortDirection
   cardSize: GalleryCardSize
-  allTagNames: string[]
-  availableFormats: string[]
   hasActiveFilter: boolean
   searchOpen: boolean
   selectionMode: boolean
@@ -52,7 +49,6 @@ const emit = defineEmits<{
   'update:selectedKind': [kind: GalleryKindTab]
   'update:searchQuery': [value: string]
   toggleIncludeTag: [tag: string]
-  'update:tagMatchMode': [mode: GalleryTagMatchMode]
   toggleExcludeTag: [tag: string]
   'update:untaggedOnly': [value: boolean]
   'update:filterSource': [value: SourceType | 'all']
@@ -61,6 +57,7 @@ const emit = defineEmits<{
   'update:sortDirection': [value: SortDirection]
   'update:cardSize': [value: GalleryCardSize]
   'update:searchOpen': [value: boolean]
+  openAdvancedFilter: []
   select: []
   selectAll: []
   deleteSelected: []
@@ -74,10 +71,6 @@ const searchButtonRef = ref<HTMLElement>()
 const controlsRef = ref<HTMLElement>()
 const selectButtonRef = ref<HTMLElement>()
 const confirmButtonRef = ref<HTMLElement>()
-
-const activeTagFilterCount = computed(
-  () => props.includeTags.length + props.excludeTags.length + (props.untaggedOnly ? 1 : 0)
-)
 
 const kindOptions: Array<{ value: GalleryKindTab; label: string }> = [
   { value: 'all', label: '全部' },
@@ -158,7 +151,10 @@ function formatSourceLabel(value: SourceType) {
     >
       <div data-window-drag aria-hidden="true" class="absolute inset-0 -z-10 select-none" />
 
-      <div v-if="!mobile" class="flex items-center gap-2 shrink-0 flex-1 min-w-0">
+      <div
+        v-if="!mobile"
+        class="pointer-events-none [&>*]:pointer-events-auto flex items-center gap-2 shrink-0 flex-1 min-w-0"
+      >
         <web-ui-button-group aria-label="页面导航">
           <web-ui-button icon variant="glass" aria-label="后退" :disabled="!canGoBack" @click="emit('back')">
             <web-ui-icon :icon="lucideChevronLeft" />
@@ -169,7 +165,10 @@ function formatSourceLabel(value: SourceType) {
         </web-ui-button-group>
       </div>
 
-      <div v-if="!mobile" class="flex items-center justify-center shrink-0 min-w-0">
+      <div
+        v-if="!mobile"
+        class="pointer-events-none [&>*]:pointer-events-auto flex items-center justify-center shrink-0 min-w-0"
+      >
         <web-ui-segmented
           variant="inset"
           aria-label="媒体类型筛选"
@@ -184,7 +183,10 @@ function formatSourceLabel(value: SourceType) {
         </web-ui-segmented>
       </div>
 
-      <div ref="controlsRef" class="flex min-w-0 gap-2.5 items-center justify-end flex-1">
+      <div
+        ref="controlsRef"
+        class="pointer-events-none [&>*]:pointer-events-auto flex min-w-0 gap-2.5 items-center justify-end flex-1"
+      >
         <template v-if="!selectionMode">
           <web-ui-button v-if="!(searchOpen && mobile)" ref="selectButtonRef" @click="handleSelectionToggle">
             选择
@@ -330,108 +332,16 @@ function formatSourceLabel(value: SourceType) {
         <web-ui-option value="asc" label="升序">升序</web-ui-option>
       </web-ui-select>
 
-      <!-- 标签复合筛选 Popover -->
-      <web-ui-popover portal placement="bottom-start">
-        <web-ui-button slot="trigger" :disabled="selectionMode" variant="glass">
-          <web-ui-icon
-            slot="prefix"
-            :icon="lucideTag"
-            :class="activeTagFilterCount > 0 ? '[--wui-icon-color:var(--wui-color-accent)]' : ''"
-          />
-          <span>标签{{ activeTagFilterCount > 0 ? ` (${activeTagFilterCount})` : '' }}</span>
-        </web-ui-button>
-
-        <div class="w-80 max-w-[85vw] p-3 grid gap-2">
-          <div class="flex flex-wrap items-center gap-2 text-xs text-(--wui-color-text-muted)">
-            <div class="inline-flex rounded-full bg-(--wui-color-surface-control) p-0.5">
-              <button
-                type="button"
-                class="px-2 py-0.5 rounded-full text-[11px] cursor-pointer border-0"
-                :class="
-                  tagMatchMode === 'and'
-                    ? 'bg-(--wui-color-bg) text-(--wui-color-text) shadow-xs'
-                    : 'bg-transparent text-(--wui-color-text-muted)'
-                "
-                @click="emit('update:tagMatchMode', 'and')"
-              >
-                交集 (AND)
-              </button>
-              <button
-                type="button"
-                class="px-2 py-0.5 rounded-full text-[11px] cursor-pointer border-0"
-                :class="
-                  tagMatchMode === 'or'
-                    ? 'bg-(--wui-color-bg) text-(--wui-color-text) shadow-xs'
-                    : 'bg-transparent text-(--wui-color-text-muted)'
-                "
-                @click="emit('update:tagMatchMode', 'or')"
-              >
-                并集 (OR)
-              </button>
-            </div>
-            <button
-              type="button"
-              class="px-2.5 py-0.5 rounded-full text-[11px] cursor-pointer border"
-              :class="
-                untaggedOnly
-                  ? 'bg-(--wui-color-accent) text-(--wui-color-on-accent) border-transparent'
-                  : 'bg-transparent text-(--wui-color-text-muted) border-(--wui-color-border)'
-              "
-              @click="emit('update:untaggedOnly', !untaggedOnly)"
-            >
-              仅未打标
-            </button>
-            <span class="text-[11px] opacity-75 ml-auto">左键包含 / 右键排除</span>
-          </div>
-
-          <div v-if="allTagNames.length > 0" class="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto py-0.5">
-            <button
-              v-for="tag in allTagNames"
-              :key="tag"
-              type="button"
-              class="px-2.5 py-0.5 rounded-full text-xs cursor-pointer border transition-colors"
-              :class="
-                includeTags.includes(tag)
-                  ? 'bg-(--wui-color-accent) text-(--wui-color-on-accent) border-transparent'
-                  : excludeTags.includes(tag)
-                    ? 'bg-[color-mix(in_srgb,var(--wui-color-danger)_18%,transparent)] text-(--wui-color-danger) border-(--wui-color-danger)'
-                    : 'bg-(--wui-color-surface-control) text-(--wui-color-text) border-transparent hover:border-(--wui-color-border)'
-              "
-              @click="emit('toggleIncludeTag', tag)"
-              @contextmenu.prevent="emit('toggleExcludeTag', tag)"
-            >
-              {{ excludeTags.includes(tag) ? `− ${tag}` : `#${tag}` }}
-            </button>
-          </div>
-          <span v-else class="text-xs text-(--wui-color-text-muted)">暂无可用标签</span>
-        </div>
-      </web-ui-popover>
-
-      <!-- 格式多选 Popover -->
-      <web-ui-popover v-if="availableFormats.length > 0" portal placement="bottom-start">
-        <web-ui-button slot="trigger" :disabled="selectionMode" variant="glass">
-          <span :class="selectedFormats.length > 0 ? 'text-(--wui-color-accent) font-medium' : ''">
-            格式{{ selectedFormats.length > 0 ? ` (${selectedFormats.length})` : '' }}
-          </span>
-        </web-ui-button>
-
-        <div class="w-64 max-w-[85vw] p-3 flex flex-wrap gap-1.5">
-          <button
-            v-for="fmt in availableFormats"
-            :key="fmt"
-            type="button"
-            class="px-2.5 py-0.5 rounded-full text-xs uppercase cursor-pointer border transition-colors"
-            :class="
-              selectedFormats.includes(fmt)
-                ? 'bg-(--wui-color-accent) text-(--wui-color-on-accent) border-transparent'
-                : 'bg-(--wui-color-surface-control) text-(--wui-color-text) border-transparent hover:border-(--wui-color-border)'
-            "
-            @click="emit('toggleFormat', fmt)"
-          >
-            .{{ fmt }}
-          </button>
-        </div>
-      </web-ui-popover>
+      <!-- 高级筛选抽屉入口 -->
+      <web-ui-button
+        :disabled="selectionMode"
+        variant="glass"
+        data-gallery-advanced-filter-trigger
+        @click="emit('openAdvancedFilter')"
+      >
+        <web-ui-icon slot="prefix" :icon="keylineIconsFilter" />
+        <span>高级筛选</span>
+      </web-ui-button>
 
       <!-- 已激活非类型筛选条件 Chip -->
       <template v-if="hasActiveFilter">

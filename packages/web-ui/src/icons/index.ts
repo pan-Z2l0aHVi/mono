@@ -45,6 +45,7 @@ export { default as iconParkSolidRadarTwo } from './generated/icon-park-solid-ra
 export { default as iconmindSidebarOutlineRegular } from './generated/iconmind-sidebar-outline-regular'
 export { default as ixCircleStop } from './generated/ix-circle-stop'
 export { default as jamCloseCircleF } from './generated/jam-close-circle-f'
+export { default as keylineIconsFilter } from './generated/keyline-icons-filter'
 export { default as keylineIconsShapes } from './generated/keyline-icons-shapes'
 export { default as lucideAccessibility } from './generated/lucide-accessibility'
 export { default as lucideArrowDownToLine } from './generated/lucide-arrow-down-to-line'

@@ -47,6 +47,7 @@ import iconParkSolidRadarTwo from './icon-park-solid-radar-two'
 import iconmindSidebarOutlineRegular from './iconmind-sidebar-outline-regular'
 import ixCircleStop from './ix-circle-stop'
 import jamCloseCircleF from './jam-close-circle-f'
+import keylineIconsFilter from './keyline-icons-filter'
 import keylineIconsShapes from './keyline-icons-shapes'
 import lucideAccessibility from './lucide-accessibility'
 import lucideArrowDownToLine from './lucide-arrow-down-to-line'
@@ -190,6 +191,7 @@ export const iconGallery: Record<string, IconifyIcon> = {
   iconmindSidebarOutlineRegular,
   ixCircleStop,
   jamCloseCircleF,
+  keylineIconsFilter,
   keylineIconsShapes,
   lucideAccessibility,
   lucideArrowDownToLine,

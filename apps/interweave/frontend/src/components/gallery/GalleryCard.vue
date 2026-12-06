@@ -41,10 +41,16 @@ const videoPlaying = ref(false)
 const localDimensions = ref<{ width: number; height: number } | null>(null)
 const localDurationMs = ref(0)
 
+const AUDIO_RIPPLE_LAYERS = [0, 1, 2, 3] as const
+
 // 视频进度条 hover scrub 状态
 const scrubHovering = ref(false)
 const scrubPreviewRatio = ref(0)
+const audioTrackRef = ref<HTMLElement | null>(null)
 const audioScrubHovering = ref(false)
+const audioDragging = ref(false)
+const audioDragRatio = ref(0)
+let audioDragPointerId: number | null = null
 let scrubDebounceTimer: ReturnType<typeof setTimeout> | null = null
 
 function clearScrubTimer() {
@@ -130,7 +136,13 @@ const videoBadgeText = computed(() => {
   return durationText.value
 })
 
+const displayedAudioProgress = computed(() => (audioDragging.value ? audioDragRatio.value : props.audioProgress))
+const audioScrubActive = computed(() => (audioScrubHovering.value || audioDragging.value) && !props.selectionMode)
+
 const currentAudioTimeText = computed(() => {
+  if (audioDragging.value && effectiveDurationMs.value > 0) {
+    return formatMediaDuration(Math.round(audioDragRatio.value * effectiveDurationMs.value)) || '00:00'
+  }
   const rawMs = props.audioCurrentTimeMs ?? 0
   const currentMs =
     rawMs > 0 ? rawMs : effectiveDurationMs.value > 0 ? Math.round(props.audioProgress * effectiveDurationMs.value) : 0
@@ -311,14 +323,64 @@ function updateScrubRatio(event: PointerEvent) {
   }, 30)
 }
 
-function handleAudioSeekClick(event: MouseEvent) {
-  if (props.selectionMode) return
+function computeAudioSeekRatio(event: PointerEvent, fallbackEl: HTMLElement | null) {
+  const track = audioTrackRef.value ?? fallbackEl
+  if (!track) return null
+  const rect = track.getBoundingClientRect()
+  if (rect.width <= 0) return null
+  return Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
+}
+
+function handleAudioScrubDown(event: PointerEvent) {
+  if (props.selectionMode || event.button !== 0) return
+  event.preventDefault()
   const bar = event.currentTarget as HTMLElement | null
-  if (!bar) return
-  const rect = bar.getBoundingClientRect()
-  if (rect.width <= 0) return
-  const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
-  emit('seekAudio', props.resource, ratio)
+  const ratio = computeAudioSeekRatio(event, bar)
+  if (ratio === null) return
+  audioDragging.value = true
+  audioDragPointerId = event.pointerId
+  audioDragRatio.value = ratio
+  try {
+    bar?.setPointerCapture?.(event.pointerId)
+  } catch {
+    // 测试环境合成 PointerEvent 无活跃指针 ID，忽略 capture 异常
+  }
+}
+
+function handleAudioScrubMove(event: PointerEvent) {
+  if (!audioDragging.value || event.pointerId !== audioDragPointerId) return
+  const ratio = computeAudioSeekRatio(event, event.currentTarget as HTMLElement | null)
+  if (ratio === null) return
+  audioDragRatio.value = ratio
+}
+
+function finishAudioDrag(bar: HTMLElement | null, commit: boolean, event?: PointerEvent) {
+  if (!audioDragging.value) return
+  if (event && event.pointerId !== audioDragPointerId) return
+  const finalRatio = event ? (computeAudioSeekRatio(event, bar) ?? audioDragRatio.value) : audioDragRatio.value
+  const pointerId = audioDragPointerId
+  audioDragging.value = false
+  audioDragPointerId = null
+  if (pointerId !== null) {
+    try {
+      if (bar?.hasPointerCapture?.(pointerId)) {
+        bar.releasePointerCapture(pointerId)
+      }
+    } catch {
+      // 静默兜底
+    }
+  }
+  if (commit) {
+    emit('seekAudio', props.resource, finalRatio)
+  }
+}
+
+function handleAudioScrubUp(event: PointerEvent) {
+  finishAudioDrag(event.currentTarget as HTMLElement | null, true, event)
+}
+
+function handleAudioScrubCancel(event: PointerEvent) {
+  finishAudioDrag(event.currentTarget as HTMLElement | null, false, event)
 }
 
 function handleScrubEnter(event: PointerEvent) {
@@ -352,7 +414,19 @@ watch(canPlayHoverVideo, active => {
   }
 })
 
+watch(
+  () => props.audioActive && !props.selectionMode,
+  enabled => {
+    if (!enabled) {
+      audioDragging.value = false
+      audioDragPointerId = null
+    }
+  }
+)
+
 onBeforeUnmount(() => {
+  audioDragging.value = false
+  audioDragPointerId = null
   clearScrubTimer()
   releaseVideoElement(videoElRef.value)
 })
@@ -428,14 +502,13 @@ onBeforeUnmount(() => {
           >
             <template v-if="audioPlaying">
               <span
+                v-for="layer in AUDIO_RIPPLE_LAYERS"
+                :key="layer"
                 data-audio-play-ripple
                 aria-hidden="true"
                 class="gallery-audio-ripple pointer-events-none absolute inset-0 rounded-full"
-              />
-              <span
-                data-audio-play-ripple
-                aria-hidden="true"
-                class="gallery-audio-ripple gallery-audio-ripple-delayed pointer-events-none absolute inset-0 rounded-full"
+                :class="layer > 0 ? 'gallery-audio-ripple-extra' : ''"
+                :style="layer > 0 ? { animationDelay: `${layer * 0.6}s` } : undefined"
               />
             </template>
             <web-ui-button
@@ -483,11 +556,8 @@ onBeforeUnmount(() => {
           loading="lazy"
           decoding="async"
           draggable="false"
-          class="w-full h-full object-cover transition-[opacity,scale,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-          :class="[
-            thumbLoaded ? 'opacity-100' : 'opacity-0',
-            isImage ? '[@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.06]' : ''
-          ]"
+          class="w-full h-full object-cover transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+          :class="thumbLoaded ? 'opacity-100' : 'opacity-0'"
           @load="handleImageLoad"
           @error="thumbFailed = true"
         />
@@ -528,7 +598,7 @@ onBeforeUnmount(() => {
         v-if="canPlayHoverVideo"
         data-video-progress-scrim
         aria-hidden="true"
-        class="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/75 via-black/35 to-transparent transition-opacity duration-200"
+        class="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/75 via-black/35 to-transparent transition-opacity duration-200"
         :class="scrubHovering ? 'opacity-100' : 'opacity-0'"
       />
 
@@ -627,38 +697,46 @@ onBeforeUnmount(() => {
         </web-ui-theme>
       </div>
 
-      <!-- 音频进度条 hover 时整张卡片底部的大阴影遮罩 -->
+      <!-- 音频进度条 hover/拖拽时整张卡片底部的阴影遮罩 -->
       <div
         v-if="isAudio && audioActive"
         data-audio-progress-scrim
         aria-hidden="true"
-        class="pointer-events-none absolute inset-x-0 bottom-0 z-[3] h-20 bg-gradient-to-t from-black/55 via-black/22 to-transparent transition-opacity duration-200"
-        :class="audioScrubHovering && !selectionMode ? 'opacity-100' : 'opacity-0'"
+        class="pointer-events-none absolute inset-x-0 bottom-0 z-[3] h-10 bg-gradient-to-t from-black/55 via-black/22 to-transparent transition-opacity duration-200"
+        :class="audioScrubActive ? 'opacity-100' : 'opacity-0'"
       />
 
-      <!-- 音频试听进度条：撑满卡片底部全宽、浅灰 secondary track、hover 毛玻璃圆点 scale 出现、点击跳转播放 -->
+      <!-- 音频试听进度条：间距与视频进度条一致（px-5 pb-2.5），支持点击与圆点跟手拖拽跳转 -->
       <div
         v-if="isAudio && audioActive"
         data-audio-progress-bar
-        class="absolute inset-x-0 bottom-0 z-[6] flex items-end h-7 px-3.5 pb-2"
-        :class="selectionMode ? 'pointer-events-none' : 'cursor-pointer'"
-        @click.stop="handleAudioSeekClick"
+        class="absolute inset-x-0 bottom-0 z-[6] flex items-end h-8 px-5 pb-2.5 touch-none"
+        :class="selectionMode ? 'pointer-events-none' : audioDragging ? 'cursor-grabbing' : 'cursor-pointer'"
+        @click.stop
+        @pointerdown.stop="handleAudioScrubDown"
+        @pointermove="handleAudioScrubMove"
+        @pointerup="handleAudioScrubUp"
+        @pointercancel="handleAudioScrubCancel"
+        @lostpointercapture="handleAudioScrubCancel"
         @pointerenter="audioScrubHovering = true"
         @pointerleave="audioScrubHovering = false"
       >
-        <div class="relative w-full flex items-center">
+        <div ref="audioTrackRef" class="relative w-full flex items-center">
           <div
             class="w-full rounded-full bg-(--wui-color-surface-secondary,#e4e4ec) overflow-hidden transition-[height] duration-150"
-            :class="audioScrubHovering && !selectionMode ? 'h-2' : 'h-1'"
+            :class="audioScrubActive ? 'h-2' : 'h-1'"
           >
-            <div class="h-full bg-(--wui-color-accent) rounded-full" :style="{ width: `${audioProgress * 100}%` }" />
+            <div
+              class="h-full bg-(--wui-color-accent) rounded-full"
+              :style="{ width: `${displayedAudioProgress * 100}%` }"
+            />
           </div>
           <div
             data-audio-progress-thumb
             aria-hidden="true"
             class="wui-glass pointer-events-none absolute z-[2] top-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full [--wui-glass-corner-radius:8px] shadow-[inset_0_0_0_0.5px_rgba(255,255,255,0.78),inset_0_1px_1px_rgba(255,255,255,0.65),0_2px_8px_rgba(0,0,0,0.34)] transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
-            :class="audioScrubHovering && !selectionMode ? 'scale-100' : 'scale-0'"
-            :style="{ left: `${audioProgress * 100}%` }"
+            :class="audioScrubActive ? 'scale-100' : 'scale-0'"
+            :style="{ left: `${displayedAudioProgress * 100}%` }"
           />
         </div>
       </div>
@@ -676,7 +754,7 @@ onBeforeUnmount(() => {
       <div
         data-gallery-focus-bevel
         aria-hidden="true"
-        class="pointer-events-none absolute inset-0 z-[10] rounded-[inherit] opacity-0 group-focus-visible:opacity-100 transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none shadow-[inset_0_0_0_3px_color-mix(in_srgb,var(--wui-color-accent)_68%,transparent),inset_0_0_0_4.5px_rgba(255,255,255,0.78)] dark:shadow-[inset_0_0_0_3px_color-mix(in_srgb,var(--wui-color-accent)_78%,transparent),inset_0_0_0_4.5px_rgba(255,255,255,0.55)]"
+        class="pointer-events-none absolute inset-0 z-[10] rounded-[inherit] opacity-0 group-focus-visible:opacity-100 transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none shadow-[inset_0_0_0_3px_color-mix(in_srgb,var(--wui-color-accent)_72%,transparent)] dark:shadow-[inset_0_0_0_3px_color-mix(in_srgb,var(--wui-color-accent)_80%,transparent)]"
       />
     </div>
 
@@ -695,24 +773,20 @@ onBeforeUnmount(() => {
 @keyframes gallery-audio-ripple {
   0% {
     transform: scale(1);
-    opacity: 0.48;
+    opacity: 0.45;
   }
 
   100% {
-    transform: scale(1.85);
+    transform: scale(2.05);
     opacity: 0;
   }
 }
 
 .gallery-audio-ripple {
   will-change: transform, opacity;
-  border: 1.5px solid color-mix(in srgb, var(--wui-color-accent) 55%, transparent);
-  background: color-mix(in srgb, var(--wui-color-accent) 16%, transparent);
-  animation: gallery-audio-ripple 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-}
-
-.gallery-audio-ripple-delayed {
-  animation-delay: 1.1s;
+  border: 1.5px solid color-mix(in srgb, var(--wui-color-accent) 52%, transparent);
+  background: color-mix(in srgb, var(--wui-color-accent) 14%, transparent);
+  animation: gallery-audio-ripple 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -722,7 +796,7 @@ onBeforeUnmount(() => {
     animation: none;
   }
 
-  .gallery-audio-ripple-delayed {
+  .gallery-audio-ripple-extra {
     display: none;
   }
 }
@@ -733,7 +807,7 @@ onBeforeUnmount(() => {
   animation: none;
 }
 
-:global(web-ui-theme[motion='reduced']) .gallery-audio-ripple-delayed {
+:global(web-ui-theme[motion='reduced']) .gallery-audio-ripple-extra {
   display: none;
 }
 </style>

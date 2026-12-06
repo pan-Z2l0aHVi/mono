@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
+import type { WebUiDrawer, WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
 import { lucideImage, lucideListRestart } from '@greypan/web-ui/icons'
 import { useElementSize } from '@vueuse/core'
 import { computed, nextTick, onDeactivated, onMounted, onScopeDispose, ref, watch } from 'vue'
@@ -69,6 +69,7 @@ const searchOpen = ref(Boolean(galleryStore.searchQuery.trim()))
 const activeResourceId = ref<string | null>(null)
 const detailOpen = ref(false)
 const previewOpen = ref(false)
+const advancedFilterOpen = ref(false)
 const tagsOpen = ref(false)
 const tagTargetId = ref<string | null>(null)
 const editingNameKey = ref<string | null>(null)
@@ -88,7 +89,6 @@ function stopResourceRename() {
 const allGalleryResources = computed(() => galleryStore.allGalleryResources)
 const visibleResources = computed(() => galleryStore.filteredResources)
 const allTagNames = computed(() => galleryStore.allMediaTagNames)
-const availableFormats = computed(() => galleryStore.availableFormats)
 
 const {
   selectionMode,
@@ -140,8 +140,15 @@ watch(detailOpen, open => {
   if (open) cancelHover()
 })
 
+watch(advancedFilterOpen, open => {
+  if (open) cancelHover()
+})
+
 watch(selectionMode, entering => {
-  if (entering) cancelHover()
+  if (entering) {
+    cancelHover()
+    advancedFilterOpen.value = false
+  }
 })
 
 watch(
@@ -163,6 +170,7 @@ watch(
 function resetOnPageLeave() {
   cancelHover()
   audioController.stop()
+  advancedFilterOpen.value = false
   exitSelectionMode()
 }
 
@@ -191,6 +199,11 @@ function openResourceDetail(resource: ResourceView) {
 function setDetailOpen(open: boolean) {
   detailOpen.value = open
   if (!open) stopResourceRename()
+}
+
+function handleAdvancedFilterOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
+  if (event.target !== event.currentTarget) return
+  advancedFilterOpen.value = event.detail.open
 }
 
 function startResourceRename(resource: ResourceView) {
@@ -327,7 +340,6 @@ function goForward() {
       :selected-kind="galleryStore.selectedKind"
       :search-query="galleryStore.searchQuery"
       :include-tags="galleryStore.includeTags"
-      :tag-match-mode="galleryStore.tagMatchMode"
       :exclude-tags="galleryStore.excludeTags"
       :untagged-only="galleryStore.untaggedOnly"
       :filter-source="galleryStore.filterSource"
@@ -335,8 +347,6 @@ function goForward() {
       :sort="galleryStore.sort"
       :sort-direction="galleryStore.sortDirection"
       :card-size="galleryStore.cardSize"
-      :all-tag-names="allTagNames"
-      :available-formats="availableFormats"
       :has-active-filter="galleryStore.hasActiveFilter"
       :search-open="searchOpen"
       :selection-mode="selectionMode"
@@ -349,7 +359,6 @@ function goForward() {
       @update:selected-kind="galleryStore.setKind($event)"
       @update:search-query="galleryStore.searchQuery = $event"
       @toggle-include-tag="galleryStore.toggleIncludeTag($event)"
-      @update:tag-match-mode="galleryStore.tagMatchMode = $event"
       @toggle-exclude-tag="galleryStore.toggleExcludeTag($event)"
       @update:untagged-only="galleryStore.setUntaggedOnly($event)"
       @update:filter-source="galleryStore.filterSource = $event"
@@ -358,6 +367,7 @@ function goForward() {
       @update:sort-direction="galleryStore.sortDirection = $event"
       @update:card-size="galleryStore.cardSize = $event"
       @update:search-open="searchOpen = $event"
+      @open-advanced-filter="advancedFilterOpen = true"
       @select="toggleSelectionMode"
       @select-all="toggleCheckAll"
       @delete-selected="requestDeleteSelected"
@@ -437,6 +447,24 @@ function goForward() {
         @recover="handleRecoverSource"
       />
     </main>
+
+    <web-ui-drawer
+      page-shift
+      :open="advancedFilterOpen"
+      :placement="mobile ? 'bottom' : 'right'"
+      aria-dialog-label="高级筛选"
+      :draggable="mobile || undefined"
+      controlled
+      data-gallery-advanced-filter-drawer
+      class="[--wui-drawer-width:360px] mobile:[--wui-drawer-height:70vh] mobile:[--wui-drawer-inset:0px]"
+      @open-change="handleAdvancedFilterOpenChange"
+    >
+      <div
+        class="-mt-1 font-semibold text-[length:var(--wui-font-size-title,18px)] leading-[var(--wui-line-height-tight,1.2)] text-(--wui-color-text)"
+      >
+        高级筛选
+      </div>
+    </web-ui-drawer>
 
     <DetailDrawer
       :open="detailOpen"
