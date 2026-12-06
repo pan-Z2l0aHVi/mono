@@ -1,5 +1,12 @@
 # @greypan/interweave
 
+## 0.2.4
+
+### Patch Changes
+
+- 19d7375: Add the `/gallery` media aggregation view with virtual masonry layout, video hover preview, inline audio playback, compound filtering/sorting/batch deletion, and lazy-persisted media dimensions and duration metadata in SQLite.
+- 7827f82: Polish the `/gallery` page and media metadata pipeline: extract image/video dimensions and duration on ingest/sync and parallel background backfill, filter unready items without dimensions, switch header tabs to `web-ui-segmented` with `header-glow` and full-header window dragging, add a 3-tier persisted card-width selector and an advanced filter drawer entry, render borderless 18px rounded cards with a 3px inner focus highlight and 2:1 audio cards with multi-layer play ripples and draggable `.wui-glass` progress thumbs, unify single/batch card context menus, and reset selection state on route leave.
+
 ## 0.2.3
 
 ### Patch Changes
