@@ -219,7 +219,7 @@ defineExpose({
             <web-ui-button
               icon
               variant="glass"
-              :aria-label="motionEnabled ? '暂停公转' : '恢复公转'"
+              aria-label="公转动画"
               :aria-pressed="motionEnabled"
               data-testid="map-motion-toggle-btn"
               @click="emit('toggleMotion')"

@@ -13,16 +13,20 @@ import type {
 
 /**
  * 纯三角函数求值单个星系中心在公转时钟 t（秒）下的世界坐标。
- * t = 0 时严格返回后端静态中心，避免浮点误差。
+ * 以静态中心 (centerX, centerY) 为唯一权威，推导极坐标半径与起始角以保证 t=0 与 t>0 连续无跳变。
  */
 export function evaluateSystemPosition(sys: RenderStarSystem, t: number): EvaluatedSystemPos {
-  if (t === 0 || sys.orbitRadius === 0 || sys.angularSpeed === 0) {
+  if (sys.angularSpeed === 0) {
     return { x: sys.centerX, y: sys.centerY }
   }
-  const angle = sys.initialAngle + sys.angularSpeed * t
+  const radius = Math.hypot(sys.centerX, sys.centerY)
+  if (radius === 0) {
+    return { x: sys.centerX, y: sys.centerY }
+  }
+  const angle = Math.atan2(sys.centerY, sys.centerX) + sys.angularSpeed * t
   return {
-    x: Math.cos(angle) * sys.orbitRadius,
-    y: Math.sin(angle) * sys.orbitRadius
+    x: Math.cos(angle) * radius,
+    y: Math.sin(angle) * radius
   }
 }
 
@@ -76,16 +80,19 @@ export function evaluatePlanetPosition(
 
 /**
  * 纯三角函数求值单颗深空外环彗星在公转时钟 t 下的世界坐标与速度线彗尾角度。
+ * 同样以静态坐标 (x, y) 与初始 tailAngle 为权威，按角位移增量连续旋转。
  */
 export function evaluateCometPosition(comet: RenderComet, t: number): EvaluatedCometPos {
-  if (t === 0 || comet.angularSpeed === 0) {
+  const radius = Math.hypot(comet.x, comet.y)
+  if (comet.angularSpeed === 0 || radius === 0) {
     return { x: comet.x, y: comet.y, tailAngle: comet.tailAngle }
   }
-  const ang = comet.initialAngle + comet.angularSpeed * t
+  const delta = comet.angularSpeed * t
+  const ang = Math.atan2(comet.y, comet.x) + delta
   return {
-    x: Math.cos(ang) * comet.orbitRadius,
-    y: Math.sin(ang) * comet.orbitRadius,
-    tailAngle: ang - Math.PI * 0.38
+    x: Math.cos(ang) * radius,
+    y: Math.sin(ang) * radius,
+    tailAngle: comet.tailAngle + delta
   }
 }
 

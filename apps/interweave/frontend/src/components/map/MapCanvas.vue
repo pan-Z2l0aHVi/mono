@@ -282,9 +282,11 @@ function handlePointerMove(event: PointerEvent) {
     return
   }
 
-  // 空闲悬停命中检测（悬停任意天体或引力线时自动暂停公转防漂移）
+  // 空闲悬停命中检测（悬停任意天体或引力线时自动暂停公转防漂移；目标未变化时跳过写入避免重复重算/重绘）
   const hit = hitTestAt(pt)
-  hoveredTarget.value = hit
+  if (targetKeyOf(hit) !== targetKeyOf(hoveredTarget.value)) {
+    hoveredTarget.value = hit
+  }
   cursorStyle.value = hit ? 'pointer' : 'grab'
 }
 
