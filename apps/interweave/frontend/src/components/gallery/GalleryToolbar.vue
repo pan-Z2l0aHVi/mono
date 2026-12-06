@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import type { WebUiEvent, WebUiInput, WebUiSegmented, WebUiSelect } from '@greypan/web-ui'
 import {
+  fluentBoxMultiple24Regular,
   heroiconsBarsArrowDown16Solid,
   heroiconsBarsArrowUp16Solid,
   lucideChevronLeft,
   lucideChevronRight,
-  lucideFile,
   lucideLayoutGrid,
   lucideListRestart,
   lucideRotateCwClock,
@@ -95,7 +95,7 @@ const sortOptions: Array<{ value: GallerySortOption; label: string }> = [
 
 const sortTriggerIcon = computed(() => {
   if (props.sort === 'name') return tablerSortAscendingLetters
-  if (props.sort === 'sizeBytes') return lucideFile
+  if (props.sort === 'sizeBytes') return fluentBoxMultiple24Regular
   if (props.sort === 'createdAt') return tablerClockPlus
   return lucideRotateCwClock
 })
@@ -190,21 +190,20 @@ function formatSourceLabel(value: SourceType) {
             选择
           </web-ui-button>
 
-          <web-ui-tooltip v-if="!(searchOpen && mobile)" content="卡片宽度" portal>
-            <web-ui-select
-              icon
-              variant="glass"
-              portal
-              aria-label="卡片宽度"
-              :value="cardSize"
-              @change="handleCardSizeChange"
-            >
-              <web-ui-icon slot="trigger" :icon="lucideLayoutGrid" />
-              <web-ui-option value="small" label="小">小</web-ui-option>
-              <web-ui-option value="medium" label="标准">标准</web-ui-option>
-              <web-ui-option value="large" label="大">大</web-ui-option>
-            </web-ui-select>
-          </web-ui-tooltip>
+          <web-ui-select
+            v-if="!(searchOpen && mobile)"
+            icon
+            variant="glass"
+            portal
+            aria-label="卡片宽度"
+            :value="cardSize"
+            @change="handleCardSizeChange"
+          >
+            <web-ui-icon slot="trigger" :icon="lucideLayoutGrid" />
+            <web-ui-option value="small" label="小">小</web-ui-option>
+            <web-ui-option value="medium" label="标准">标准</web-ui-option>
+            <web-ui-option value="large" label="大">大</web-ui-option>
+          </web-ui-select>
 
           <web-ui-tooltip v-if="!searchOpen" content="搜索" portal>
             <web-ui-button

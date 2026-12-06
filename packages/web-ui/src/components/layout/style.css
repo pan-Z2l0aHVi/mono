@@ -197,6 +197,11 @@ header {
   align-items: center;
 }
 
+/* header-glow 默认模糊半径翻倍至 8px（仍允许消费方通过 --wui-glow-blur 覆盖）。 */
+header.wui-glow::after {
+  backdrop-filter: blur(var(--wui-glow-blur, 8px));
+}
+
 /*
  * 移动端 Toggle 属于组件自身，不随 Consumer 的 header 内边距缩进。四个方向各有一个偏移 token：
  * 左、上默认 8px，让它脱离视口边缘；右、下默认 0。Consumer 按自己的头部内边距对齐。

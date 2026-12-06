@@ -24,6 +24,7 @@ const emit = defineEmits<{
   hoverEnter: [resourceId: string]
   hoverLeave: [resourceId: string]
   toggleAudio: [resource: ResourceView]
+  seekAudio: [resource: ResourceView, ratio: number]
   mediaMetaObserved: [sourceId: string, width: number, height: number, durationMs: number]
   cardContextMenu: [resource: ResourceView, event: MouseEvent]
 }>()
@@ -42,6 +43,7 @@ const localDurationMs = ref(0)
 // 视频进度条 hover scrub 状态
 const scrubHovering = ref(false)
 const scrubPreviewRatio = ref(0)
+const audioScrubHovering = ref(false)
 let scrubDebounceTimer: ReturnType<typeof setTimeout> | null = null
 
 function clearScrubTimer() {
@@ -169,9 +171,9 @@ const fallbackIcon = computed(() => {
 
 const fallbackIconSize = computed(() => {
   if (!isAudio.value) return 32
-  if (props.cardSize === 'small') return 28
-  if (props.cardSize === 'large') return 48
-  return 36
+  if (props.cardSize === 'small') return 40
+  if (props.cardSize === 'large') return 72
+  return 56
 })
 
 function handleCardClick() {
@@ -278,7 +280,17 @@ function updateScrubRatio(event: PointerEvent) {
     if (video.paused) {
       void video.play().catch(() => {})
     }
-  }, 60)
+  }, 30)
+}
+
+function handleAudioSeekClick(event: MouseEvent) {
+  if (props.selectionMode) return
+  const bar = event.currentTarget as HTMLElement | null
+  if (!bar) return
+  const rect = bar.getBoundingClientRect()
+  if (rect.width <= 0) return
+  const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
+  emit('seekAudio', props.resource, ratio)
 }
 
 function handleScrubEnter(event: PointerEvent) {
@@ -320,6 +332,7 @@ onBeforeUnmount(() => {
 
 <template>
   <article
+    data-gallery-card
     tabindex="0"
     role="button"
     :aria-label="resource.title"
@@ -425,16 +438,12 @@ onBeforeUnmount(() => {
             {{ scrubTargetTimeText }}
           </div>
           <div
-            class="w-full rounded-full bg-[#8e8e93] overflow-hidden transition-[height,box-shadow] duration-150"
-            :class="
-              scrubHovering
-                ? 'h-2 shadow-[0_4px_16px_rgba(0,0,0,0.95),0_1px_6px_rgba(0,0,0,0.75)]'
-                : 'h-1 shadow-[0_2px_6px_rgba(0,0,0,0.75)]'
-            "
+            class="w-full rounded-full bg-(--wui-color-surface-secondary,#e4e4ec) overflow-hidden transition-[height,box-shadow] duration-150"
+            :class="scrubHovering ? 'h-2 shadow-[0_4px_16px_rgba(0,0,0,0.95),0_1px_6px_rgba(0,0,0,0.75)]' : 'h-1'"
           >
             <div
-              class="h-full bg-(--wui-color-accent) rounded-full transition-[width] duration-75"
-              :style="{ width: `${Math.round(displayedVideoProgress * 100)}%` }"
+              class="h-full bg-(--wui-color-accent) rounded-full"
+              :style="{ width: `${displayedVideoProgress * 100}%` }"
             />
           </div>
         </div>
@@ -448,7 +457,7 @@ onBeforeUnmount(() => {
             size="20"
             tabindex="-1"
             aria-hidden="true"
-            class="[--wui-button-px:8px] [--wui-font-size:11px] font-medium tabular-nums"
+            class="[--wui-button-px:8px] [--wui-font-size:12px] font-mono font-medium tabular-nums"
           >
             {{ videoBadgeText }}
           </web-ui-button>
@@ -466,7 +475,7 @@ onBeforeUnmount(() => {
             size="20"
             tabindex="-1"
             aria-hidden="true"
-            class="[--wui-button-px:8px] [--wui-font-size:11px] font-medium tabular-nums"
+            class="[--wui-button-px:8px] [--wui-font-size:12px] font-mono font-medium tabular-nums"
           >
             {{ durationText }}
           </web-ui-button>
@@ -484,24 +493,28 @@ onBeforeUnmount(() => {
             size="20"
             tabindex="-1"
             aria-hidden="true"
-            class="[--wui-button-px:8px] [--wui-font-size:11px] font-medium tabular-nums"
+            class="[--wui-button-px:8px] [--wui-font-size:12px] font-mono font-medium tabular-nums"
           >
             {{ resolutionText }}
           </web-ui-button>
         </web-ui-theme>
       </div>
 
-      <!-- 音频试听进度条：与视频卡片一致的全圆角不透明灰色轨道样式，避开右下角播放按钮 -->
+      <!-- 音频试听进度条：浅灰 secondary track、无默认外阴影、点击跳转播放，避开右下角播放按钮 -->
       <div
         v-if="isAudio && audioActive"
-        class="absolute bottom-2.5 flex items-center h-9 pointer-events-none"
-        :class="selectionMode ? 'inset-x-5' : 'left-4 right-14'"
+        data-audio-progress-bar
+        class="absolute bottom-2.5 flex items-center h-9"
+        :class="selectionMode ? 'inset-x-5 pointer-events-none' : 'left-4 right-14 cursor-pointer'"
+        @click.stop="handleAudioSeekClick"
+        @pointerenter="audioScrubHovering = true"
+        @pointerleave="audioScrubHovering = false"
       >
-        <div class="w-full h-1 rounded-full bg-[#8e8e93] overflow-hidden shadow-[0_2px_6px_rgba(0,0,0,0.45)]">
-          <div
-            class="h-full bg-(--wui-color-accent) rounded-full transition-[width] duration-75"
-            :style="{ width: `${Math.round(audioProgress * 100)}%` }"
-          />
+        <div
+          class="w-full rounded-full bg-(--wui-color-surface-secondary,#e4e4ec) overflow-hidden transition-[height,box-shadow] duration-150"
+          :class="audioScrubHovering && !selectionMode ? 'h-2 shadow-[0_4px_16px_rgba(0,0,0,0.45)]' : 'h-1'"
+        >
+          <div class="h-full bg-(--wui-color-accent) rounded-full" :style="{ width: `${audioProgress * 100}%` }" />
         </div>
       </div>
 

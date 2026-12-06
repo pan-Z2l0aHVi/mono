@@ -352,9 +352,14 @@ describe('GalleryPage 浏览器冒烟测试', () => {
       '右键菜单展示批量删除'
     )
     await waitFor(() => {
-      const items = Array.from(document.querySelectorAll<HTMLElement>('web-ui-dropdown-item'))
-      const detail = items.find(el => el.textContent?.includes('详情'))
-      return Boolean(detail?.hasAttribute('disabled'))
+      const batchDelete = Array.from(document.querySelectorAll<HTMLElement>('web-ui-dropdown-item')).find(el =>
+        el.textContent?.includes('批量删除')
+      )
+      const container = batchDelete?.parentElement
+      const detail = Array.from(
+        container?.querySelectorAll<HTMLElement & { disabled?: boolean }>('web-ui-dropdown-item') ?? []
+      ).find(el => el.textContent?.includes('详情'))
+      return Boolean(detail?.disabled || detail?.hasAttribute('disabled'))
     }, '多选状态下其余右键菜单项（如详情）被禁用')
     const menuItems = Array.from(document.querySelectorAll<HTMLElement>('web-ui-dropdown-item'))
     const batchDeleteItem = menuItems.find(el => el.textContent?.includes('批量删除'))!
@@ -426,5 +431,44 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     expect(goLibBtn).toBeTruthy()
     goLibBtn!.click()
     await waitFor(() => router.currentRoute.value.path === '/library', '跳转到 /library')
+  })
+
+  it('刷新保持持久化卡片宽度不跳变、卡片无 focus ring、角标 12px 等宽居中、无卡片宽度 tooltip 且 header-glow 模糊半径为 8px', async () => {
+    window.localStorage.setItem('interweave.gallery.cardSize', 'large')
+    const runtime = makeRuntime(makeResources())
+    const { host } = await mountGallery(runtime, [960, 800])
+
+    await waitFor(() => host.querySelectorAll('article').length === 3, '渲染 3 张卡片')
+    const firstCard = host.querySelector('article')!
+    const initialWidth = Math.round(firstCard.getBoundingClientRect().width)
+    await new Promise(resolve => setTimeout(resolve, 250))
+    const settledWidth = Math.round(firstCard.getBoundingClientRect().width)
+    expect(initialWidth).toBe(settledWidth)
+
+    // 去掉「卡片宽度」tooltip
+    expect(host.querySelector('web-ui-tooltip[content="卡片宽度"]')).toBeNull()
+
+    // 所有卡片在 :focus-visible 下均无 focus ring
+    await userEvent.keyboard('{Tab}')
+    for (const card of host.querySelectorAll<HTMLElement>('article[data-gallery-card]')) {
+      card.focus()
+      expect(getComputedStyle(card).outlineStyle).toBe('none')
+    }
+
+    // 右上角胶囊为 12px 等宽字体且水平垂直居中
+    const badge = host.querySelector('article web-ui-theme[appearance="dark"] web-ui-button[size="20"]')!
+    const badgeInner = badge.shadowRoot!.querySelector('button')!
+    const badgeLabel = badge.shadowRoot!.querySelector('.label')!
+    const badgeCS = getComputedStyle(badgeInner)
+    expect(badgeCS.fontSize).toBe('12px')
+    expect(badgeCS.fontFamily.toLowerCase()).toContain('mono')
+    const btnRect = badgeInner.getBoundingClientRect()
+    const labelRect = badgeLabel.getBoundingClientRect()
+    expect(Math.abs(labelRect.top - btnRect.top - (btnRect.bottom - labelRect.bottom))).toBeLessThanOrEqual(0.5)
+
+    // web-ui-layout header-glow 默认模糊半径为 8px
+    const layout = host.querySelector('web-ui-layout')!
+    const layoutHeader = layout.shadowRoot!.querySelector('header.wui-glow')!
+    expect(getComputedStyle(layoutHeader, '::after').backdropFilter).toContain('blur(8px)')
   })
 })

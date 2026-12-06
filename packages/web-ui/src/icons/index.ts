@@ -22,6 +22,7 @@ export { default as cooliconsHeading4Bulk } from './generated/coolicons-heading-
 export { default as cooliconsHeading5Bulk } from './generated/coolicons-heading-5-bulk'
 export { default as cooliconsHeading6Bulk } from './generated/coolicons-heading-6-bulk'
 export { default as emojioneMonotoneStopButton } from './generated/emojione-monotone-stop-button'
+export { default as fluentBoxMultiple24Regular } from './generated/fluent-box-multiple-24-regular'
 export { default as fluentFolder24Filled } from './generated/fluent-folder-24-filled'
 export { default as fluentMusicNoteOff220Regular } from './generated/fluent-music-note-off-2-20-regular'
 export { default as fluentTagSearch24Regular } from './generated/fluent-tag-search-24-regular'

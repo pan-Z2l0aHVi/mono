@@ -88,7 +88,8 @@ body {
 :where(#app)
   :where(
     [data-resource-row][data-active]:not([data-selection-mode]),
-    [data-sync-folder-row][data-active]
+    [data-sync-folder-row][data-active],
+    [data-gallery-card]
   ):focus-visible {
   outline: none;
 }

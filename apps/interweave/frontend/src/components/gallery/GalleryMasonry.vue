@@ -32,6 +32,7 @@ const emit = defineEmits<{
   hoverLeave: [resourceId: string]
   masonryScroll: []
   toggleAudio: [resource: ResourceView]
+  seekAudio: [resource: ResourceView, ratio: number]
   mediaMetaObserved: [sourceId: string, width: number, height: number, durationMs: number]
   openDefault: [resource: ResourceView]
   showInFileManager: [source: ResourceSourceView]
@@ -60,7 +61,7 @@ function computeLanes(width: number, cardSize: GalleryCardSize): number {
   return Math.max(2, Math.floor((width + GAP) / (minColWidth + GAP)))
 }
 
-const lanes = ref(3)
+const lanes = ref<number | null>(null)
 let lanesTimer: ReturnType<typeof setTimeout> | null = null
 
 watch(
@@ -73,7 +74,7 @@ watch(
       lanesTimer = null
     }
     if (next === lanes.value) return
-    if (size !== prevSize) {
+    if (lanes.value === null || size !== prevSize) {
       lanes.value = next
       return
     }
@@ -166,6 +167,10 @@ function handleContextDelete(resource: ResourceView | null) {
 }
 
 onMounted(() => {
+  const initialWidth = containerRef.value?.clientWidth ?? 0
+  if (initialWidth > 0 && lanes.value === null) {
+    lanes.value = computeLanes(initialWidth, props.cardSize)
+  }
   window.addEventListener('scroll', markScrolling, { passive: true, capture: true })
 })
 
@@ -181,7 +186,14 @@ const checkedSet = computed(() => new Set(props.checkedIds))
 <template>
   <web-ui-context-menu ref="contextMenuRef" class="block w-full min-w-0">
     <div ref="containerRef" class="w-full min-w-0" :class="{ 'pointer-events-none': isScrolling }">
-      <WindowMasonry :data="resources" :lanes="lanes" :gap="GAP" :buffer-size="320" @scroll="markScrolling">
+      <WindowMasonry
+        v-if="lanes !== null"
+        :data="resources"
+        :lanes="lanes"
+        :gap="GAP"
+        :buffer-size="320"
+        @scroll="markScrolling"
+      >
         <template #default="{ item }">
           <GalleryCard
             :key="item.id"
@@ -198,6 +210,7 @@ const checkedSet = computed(() => new Set(props.checkedIds))
             @hover-enter="emit('hoverEnter', $event)"
             @hover-leave="emit('hoverLeave', $event)"
             @toggle-audio="emit('toggleAudio', $event)"
+            @seek-audio="(res, ratio) => emit('seekAudio', res, ratio)"
             @media-meta-observed="(sid, w, h, dur) => emit('mediaMetaObserved', sid, w, h, dur)"
             @card-context-menu="handleCardContextMenu"
           />

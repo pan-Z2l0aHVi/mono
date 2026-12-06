@@ -416,6 +416,9 @@ function goForward() {
         @hover-leave="cancelHover"
         @masonry-scroll="cancelHover()"
         @toggle-audio="audioController.toggle($event)"
+        @seek-audio="
+          (resource, ratio) => resource.id === audioController.playingAudioId.value && audioController.seek(ratio)
+        "
         @media-meta-observed="handleMediaMetaObserved"
         @open-default="openResource"
         @show-in-file-manager="showInFileManager"

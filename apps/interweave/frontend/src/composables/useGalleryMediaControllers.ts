@@ -173,6 +173,21 @@ export function useGalleryAudioController(options: AudioControllerOptions = {}) 
     })
   }
 
+  function seek(ratio: number) {
+    if (!audioEl) return
+    const clamped = Math.min(1, Math.max(0, ratio))
+    if (Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
+      audioEl.currentTime = clamped * audioEl.duration
+      progress.value = clamped
+      if (audioEl.paused) {
+        const activeAudio = audioEl
+        void activeAudio.play().catch(() => {
+          if (audioEl === activeAudio) stop()
+        })
+      }
+    }
+  }
+
   onScopeDispose(() => {
     stop()
   })
@@ -182,6 +197,7 @@ export function useGalleryAudioController(options: AudioControllerOptions = {}) 
     isPlaying,
     progress,
     toggle,
+    seek,
     stop
   }
 }
