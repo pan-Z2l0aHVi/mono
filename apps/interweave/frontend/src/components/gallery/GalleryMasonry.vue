@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import type { WebUiContextMenu } from '@greypan/web-ui'
 import { useElementSize } from '@vueuse/core'
 import { WindowMasonry } from 'virtua/vue'
-import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onScopeDispose, ref, watch } from 'vue'
 
+import ResourceContextMenuItems from '@/components/library/ResourceContextMenuItems.vue'
+import { copyShortcutHint as getCopyShortcutHint } from '@/services/runtime'
 import { GALLERY_CARD_SIZE_WIDTH, type GalleryCardSize } from '@/stores/gallery'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 
@@ -39,6 +42,7 @@ const emit = defineEmits<{
   startRename: [resource: ResourceView]
   editTags: [resource: ResourceView]
   delete: [resource: ResourceView]
+  deleteSelected: []
   recover: [source: ResourceSourceView]
 }>()
 
@@ -46,6 +50,7 @@ const GAP = 16
 const SCROLL_HOVER_COOLDOWN_MS = 150
 
 const containerRef = ref<HTMLElement>()
+const contextMenuRef = ref<WebUiContextMenu>()
 const { width: containerWidth } = useElementSize(containerRef)
 
 function computeLanes(width: number, cardSize: GalleryCardSize): number {
@@ -97,6 +102,69 @@ function markScrolling() {
   }, SCROLL_HOVER_COOLDOWN_MS)
 }
 
+// 共享单实例右键菜单（复用 ResourceContextMenuItems，对齐资源库多选批量删除交互并减少每卡 DOM 开销）
+const copyShortcutHint = computed(() => getCopyShortcutHint())
+const contextResource = ref<ResourceView | null>(null)
+const defaultOpenWithName = ref<string | null>(null)
+const defaultOpenWithIconUrl = ref<string | null>(null)
+let openMenuVersion = 0
+let openWithRequest = 0
+
+const isBatchContextMenu = computed(() => props.selectionMode && props.checkedIds.length > 1)
+const batchContextCount = computed(() => (props.selectionMode ? props.checkedIds.length : 0))
+
+watch(contextResource, resource => {
+  const request = ++openWithRequest
+  defaultOpenWithName.value = null
+  defaultOpenWithIconUrl.value = null
+  if (!resource) return
+  void props
+    .resolveDefaultOpenWith(resource)
+    .then(name => {
+      if (request !== openWithRequest) return
+      defaultOpenWithName.value = name || null
+    })
+    .catch(() => {
+      if (request === openWithRequest) defaultOpenWithName.value = null
+    })
+  void props
+    .resolveDefaultOpenWithIcon(resource)
+    .then(icon => {
+      if (request !== openWithRequest) return
+      defaultOpenWithIconUrl.value = icon
+    })
+    .catch(() => {
+      if (request === openWithRequest) defaultOpenWithIconUrl.value = null
+    })
+})
+
+function closeContextMenu() {
+  openMenuVersion++
+  contextMenuRef.value?.close()
+}
+
+async function handleCardContextMenu(resource: ResourceView, event: MouseEvent) {
+  const { clientX, clientY } = event
+  const version = ++openMenuVersion
+  contextResource.value = resource
+  await nextTick()
+  requestAnimationFrame(() => {
+    if (version === openMenuVersion) {
+      contextMenuRef.value?.openAt(clientX, clientY)
+    }
+  })
+}
+
+function handleContextDelete(resource: ResourceView | null) {
+  if (isBatchContextMenu.value) {
+    emit('deleteSelected')
+    closeContextMenu()
+    return
+  }
+  if (resource) emit('delete', resource)
+  closeContextMenu()
+}
+
 onMounted(() => {
   window.addEventListener('scroll', markScrolling, { passive: true, capture: true })
 })
@@ -111,40 +179,94 @@ const checkedSet = computed(() => new Set(props.checkedIds))
 </script>
 
 <template>
-  <div ref="containerRef" class="w-full min-w-0" :class="{ 'pointer-events-none': isScrolling }">
-    <WindowMasonry :data="resources" :lanes="lanes" :gap="GAP" :buffer-size="320" @scroll="markScrolling">
-      <template #default="{ item }">
-        <GalleryCard
-          :key="item.id"
-          :resource="item"
-          :card-size="cardSize"
-          :selection-mode="selectionMode"
-          :checked="checkedSet.has(item.id)"
-          :hover-video-active="activeHoverVideoId === item.id"
-          :audio-playing="playingAudioId === item.id && audioPlaying"
-          :audio-active="playingAudioId === item.id"
-          :audio-progress="playingAudioId === item.id ? audioProgress : 0"
-          :resolve-default-open-with="resolveDefaultOpenWith"
-          :resolve-default-open-with-icon="resolveDefaultOpenWithIcon"
-          :file-manager-icon-url="fileManagerIconUrl"
-          @open-preview="emit('openPreview', $event)"
-          @toggle-checked="emit('toggleChecked', $event)"
-          @hover-enter="emit('hoverEnter', $event)"
-          @hover-leave="emit('hoverLeave', $event)"
-          @toggle-audio="emit('toggleAudio', $event)"
-          @media-meta-observed="(sid, w, h, dur) => emit('mediaMetaObserved', sid, w, h, dur)"
-          @open-default="emit('openDefault', $event)"
-          @show-in-file-manager="emit('showInFileManager', $event)"
-          @copy="emit('copy', $event)"
-          @copy-location="emit('copyLocation', $event)"
-          @set-wallpaper="emit('setWallpaper', $event)"
-          @detail="emit('detail', $event)"
-          @start-rename="emit('startRename', $event)"
-          @edit-tags="emit('editTags', $event)"
-          @delete="emit('delete', $event)"
-          @recover="emit('recover', $event)"
-        />
-      </template>
-    </WindowMasonry>
-  </div>
+  <web-ui-context-menu ref="contextMenuRef" class="block w-full min-w-0">
+    <div ref="containerRef" class="w-full min-w-0" :class="{ 'pointer-events-none': isScrolling }">
+      <WindowMasonry :data="resources" :lanes="lanes" :gap="GAP" :buffer-size="320" @scroll="markScrolling">
+        <template #default="{ item }">
+          <GalleryCard
+            :key="item.id"
+            :resource="item"
+            :card-size="cardSize"
+            :selection-mode="selectionMode"
+            :checked="checkedSet.has(item.id)"
+            :hover-video-active="activeHoverVideoId === item.id"
+            :audio-playing="playingAudioId === item.id && audioPlaying"
+            :audio-active="playingAudioId === item.id"
+            :audio-progress="playingAudioId === item.id ? audioProgress : 0"
+            @open-preview="emit('openPreview', $event)"
+            @toggle-checked="emit('toggleChecked', $event)"
+            @hover-enter="emit('hoverEnter', $event)"
+            @hover-leave="emit('hoverLeave', $event)"
+            @toggle-audio="emit('toggleAudio', $event)"
+            @media-meta-observed="(sid, w, h, dur) => emit('mediaMetaObserved', sid, w, h, dur)"
+            @card-context-menu="handleCardContextMenu"
+          />
+        </template>
+      </WindowMasonry>
+    </div>
+
+    <ResourceContextMenuItems
+      :resource="contextResource"
+      :batch-count="batchContextCount"
+      :default-open-with-name="defaultOpenWithName"
+      :default-open-with-icon-url="defaultOpenWithIconUrl"
+      :file-manager-icon-url="fileManagerIconUrl"
+      :copy-shortcut-hint="copyShortcutHint"
+      @detail="
+        resource => {
+          if (!isBatchContextMenu) emit('detail', resource)
+          closeContextMenu()
+        }
+      "
+      @open-default="
+        resource => {
+          if (!isBatchContextMenu) emit('openDefault', resource)
+          closeContextMenu()
+        }
+      "
+      @show-in-file-manager="
+        source => {
+          if (!isBatchContextMenu) emit('showInFileManager', source)
+          closeContextMenu()
+        }
+      "
+      @copy="
+        resource => {
+          if (!isBatchContextMenu) emit('copy', resource)
+          closeContextMenu()
+        }
+      "
+      @copy-location="
+        source => {
+          if (!isBatchContextMenu) emit('copyLocation', source)
+          closeContextMenu()
+        }
+      "
+      @set-wallpaper="
+        resource => {
+          if (!isBatchContextMenu) emit('setWallpaper', resource)
+          closeContextMenu()
+        }
+      "
+      @start-rename="
+        resource => {
+          if (!isBatchContextMenu) emit('startRename', resource)
+          closeContextMenu()
+        }
+      "
+      @recover="
+        source => {
+          if (!isBatchContextMenu) emit('recover', source)
+          closeContextMenu()
+        }
+      "
+      @edit-tags="
+        resource => {
+          if (!isBatchContextMenu) emit('editTags', resource)
+          closeContextMenu()
+        }
+      "
+      @delete="handleContextDelete"
+    />
+  </web-ui-context-menu>
 </template>

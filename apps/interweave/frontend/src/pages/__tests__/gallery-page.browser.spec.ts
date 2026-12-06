@@ -304,6 +304,117 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     await waitFor(() => Boolean(host.querySelector('web-ui-dialog[open]')), '打开批量删除确认弹窗')
   })
 
+  it('大图模式渲染图像原图、右上角胶囊距顶/右均为 8px、多选右键仅启用批量删除', async () => {
+    window.localStorage.setItem('interweave.gallery.cardSize', 'large')
+    const resources = makeResources()
+    // 区分 thumbnail_url 与 media_url 以验证大图模式直出原图
+    resources[0].sources[0].thumbnail_url = `${PNG_1X1}#thumb`
+    resources[0].sources[0].media_url = `${PNG_1X1}#orig`
+    const runtime = makeRuntime(resources)
+    const { host } = await mountGallery(runtime, [1280, 800])
+
+    await waitFor(() => host.querySelectorAll('article').length === 3, '大图模式渲染 3 张卡片')
+
+    // 图像卡片直接渲染原图而非缩略图
+    const imgCard = host.querySelector<HTMLElement>('article[aria-label="山间晨雾"]')
+    expect(imgCard?.querySelector('img')?.getAttribute('src')).toBe(`${PNG_1X1}#orig`)
+
+    // 右上角视频时长胶囊距离封面顶边与右边均为 8px
+    const vidCard = host.querySelector<HTMLElement>('article[aria-label="溪流延时"]')!
+    const coverEl = vidCard.firstElementChild as HTMLElement
+    const badgeBtn = vidCard.querySelector<HTMLElement>('web-ui-theme[appearance="dark"] web-ui-button[size="20"]')!
+    const coverRect = coverEl.getBoundingClientRect()
+    const badgeRect = badgeBtn.getBoundingClientRect()
+    expect(Math.abs(badgeRect.top - coverRect.top - 8)).toBeLessThanOrEqual(1.5)
+    expect(Math.abs(coverRect.right - badgeRect.right - 8)).toBeLessThanOrEqual(1.5)
+
+    // 全局仅挂载 1 个共享 web-ui-context-menu
+    expect(host.querySelectorAll('web-ui-context-menu').length).toBe(1)
+
+    // 进入选择态并全选（3 项），右键卡片验证仅「批量删除」可用、其余项禁用
+    const selectBtn = Array.from(host.querySelectorAll<HTMLElement>('web-ui-button')).find(btn =>
+      btn.textContent?.includes('选择')
+    )!
+    selectBtn.click()
+    await nextTick()
+    const selectAllBtn = Array.from(host.querySelectorAll<HTMLElement>('web-ui-button')).find(btn =>
+      btn.textContent?.includes('全选')
+    )!
+    selectAllBtn.click()
+    await waitFor(() => selectAllBtn.textContent?.includes('取消全选') ?? false, '全选 3 项')
+
+    imgCard!.dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 200 })
+    )
+    await waitFor(
+      () =>
+        Array.from(document.querySelectorAll('web-ui-dropdown-item')).some(el => el.textContent?.includes('批量删除')),
+      '右键菜单展示批量删除'
+    )
+    await waitFor(() => {
+      const items = Array.from(document.querySelectorAll<HTMLElement>('web-ui-dropdown-item'))
+      const detail = items.find(el => el.textContent?.includes('详情'))
+      return Boolean(detail?.hasAttribute('disabled'))
+    }, '多选状态下其余右键菜单项（如详情）被禁用')
+    const menuItems = Array.from(document.querySelectorAll<HTMLElement>('web-ui-dropdown-item'))
+    const batchDeleteItem = menuItems.find(el => el.textContent?.includes('批量删除'))!
+    expect(batchDeleteItem.hasAttribute('disabled')).toBe(false)
+  })
+
+  it('600 项混合媒体瀑布流虚拟滚动生效，DOM 节点受控且滚动无溢出', async () => {
+    const many: ResourceDTO[] = Array.from({ length: 600 }, (_, i) => {
+      const kind = (i % 3 === 0 ? 'image' : i % 3 === 1 ? 'video' : 'audio') as ResourceKind
+      return fromPartial<ResourceDTO>({
+        id: `res-bulk-${i}`,
+        title: `媒体项目 ${i}`,
+        note: '',
+        created_at: 1700000000 + i,
+        updated_at: 1700000000 + i,
+        kind,
+        tags: [],
+        sources: [
+          {
+            id: `src-bulk-${i}`,
+            type: 'file' as SourceType,
+            location: `/tmp/bulk-${i}.${kind === 'image' ? 'png' : kind === 'video' ? 'mp4' : 'mp3'}`,
+            available: true,
+            is_preferred: true,
+            order_index: 0,
+            thumbnail_url: kind === 'audio' ? '' : PNG_1X1,
+            media_url: kind === 'image' ? PNG_1X1 : '',
+            width: kind === 'audio' ? 0 : 800,
+            height: kind === 'audio' ? 0 : 600 + (i % 5) * 120,
+            duration_ms: kind === 'image' ? 0 : 15000 + i * 100
+          }
+        ]
+      })
+    })
+    const runtime = makeRuntime(many)
+    const t0 = performance.now()
+    const { host } = await mountGallery(runtime, [1280, 800])
+    await waitFor(() => host.querySelectorAll('article').length > 0, '首屏渲染虚拟化卡片')
+    const initialRenderMs = performance.now() - t0
+    const initialMounted = host.querySelectorAll('article').length
+
+    // 600 条数据仅挂载视口 + buffer 内的少量卡片，绝不一次全量渲染
+    expect(initialMounted).toBeGreaterThan(0)
+    expect(initialMounted).toBeLessThan(80)
+    expect(initialRenderMs).toBeLessThan(3000)
+
+    // 滚动到页面中段，验证虚拟窗口推进且挂载节点数持续受控
+    const tScroll = performance.now()
+    window.scrollTo(0, 6000)
+    await new Promise(resolve => setTimeout(resolve, 250))
+    const scrollMs = performance.now() - tScroll
+    const afterScrollMounted = host.querySelectorAll('article').length
+    expect(afterScrollMounted).toBeGreaterThan(0)
+    expect(afterScrollMounted).toBeLessThan(80)
+    console.info(
+      `[gallery-perf] total=600 initialMounted=${initialMounted} initialMs=${Math.round(initialRenderMs)} afterScrollMounted=${afterScrollMounted} scrollMs=${Math.round(scrollMs)}`
+    )
+    window.scrollTo(0, 0)
+  })
+
   it('空库状态引导跳转至 /library', async () => {
     const runtime = makeRuntime([])
     const { host, router } = await mountGallery(runtime, [1280, 800])

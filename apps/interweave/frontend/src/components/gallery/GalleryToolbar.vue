@@ -173,7 +173,7 @@ function formatSourceLabel(value: SourceType) {
         <web-ui-segmented
           variant="inset"
           aria-label="媒体类型筛选"
-          class="[--wui-color-surface:transparent]"
+          class="[--wui-color-surface:var(--wui-color-surface-glass)]"
           :value="selectedKind"
           :disabled="selectionMode"
           @change="handleKindChange"
@@ -200,9 +200,9 @@ function formatSourceLabel(value: SourceType) {
               @change="handleCardSizeChange"
             >
               <web-ui-icon slot="trigger" :icon="lucideLayoutGrid" />
-              <web-ui-option value="small" label="小（紧凑）">小（紧凑）</web-ui-option>
-              <web-ui-option value="medium" label="中（标准）">中（标准）</web-ui-option>
-              <web-ui-option value="large" label="大（大图）">大（大图）</web-ui-option>
+              <web-ui-option value="small" label="小">小</web-ui-option>
+              <web-ui-option value="medium" label="标准">标准</web-ui-option>
+              <web-ui-option value="large" label="大">大</web-ui-option>
             </web-ui-select>
           </web-ui-tooltip>
 
@@ -270,7 +270,7 @@ function formatSourceLabel(value: SourceType) {
       <web-ui-segmented
         variant="inset"
         aria-label="媒体类型筛选"
-        class="[--wui-color-surface:transparent]"
+        class="[--wui-color-surface:var(--wui-color-surface-glass)]"
         :value="selectedKind"
         :disabled="selectionMode"
         @change="handleKindChange"

@@ -370,7 +370,7 @@ function goForward() {
   >
     <main
       class="flex flex-col flex-1 min-w-0 px-8 mobile:px-3 pb-[max(24px,env(safe-area-inset-bottom))] pt-2"
-      @contextmenu.capture.prevent
+      @contextmenu.prevent
     >
       <div v-if="isLoading && allGalleryResources.length === 0" class="flex-1 flex items-center justify-center py-20">
         <web-ui-spinner />
@@ -426,6 +426,7 @@ function goForward() {
         @start-rename="startResourceRename"
         @edit-tags="editResourceTags"
         @delete="requestDeleteResource"
+        @delete-selected="requestDeleteSelected"
         @recover="handleRecoverSource"
       />
     </main>
