@@ -131,6 +131,12 @@ function handleCardClick() {
   emit('openPreview', props.resource)
 }
 
+function handleCardKeydown(event: KeyboardEvent) {
+  if (event.target !== event.currentTarget) return
+  event.preventDefault()
+  handleCardClick()
+}
+
 function handlePointerEnter() {
   if (!props.selectionMode && isVideo.value && props.resource.available && props.resource.preferred?.mediaUrl) {
     emit('hoverEnter', props.resource.id)
@@ -207,8 +213,8 @@ onBeforeUnmount(() => {
           : 'border-(--wui-color-border) [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-md'
       "
       @click="handleCardClick"
-      @keydown.enter.prevent="handleCardClick"
-      @keydown.space.prevent="handleCardClick"
+      @keydown.enter="handleCardKeydown"
+      @keydown.space="handleCardKeydown"
       @pointerenter="handlePointerEnter"
       @pointerleave="handlePointerLeave"
     >
@@ -317,7 +323,7 @@ onBeforeUnmount(() => {
         <!-- 图片/视频极简模式：悬停时浮现标题与标签摘要 -->
         <div
           v-if="!isAudio && !selectionMode"
-          class="absolute inset-x-0 bottom-0 px-3 py-2 bg-gradient-to-t from-black/75 via-black/45 to-transparent text-white opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-focus-visible:opacity-100 transition-opacity pointer-events-none"
+          class="absolute inset-x-0 bottom-0 px-3 py-2 bg-gradient-to-t from-black/75 via-black/45 to-transparent text-white opacity-0 [@media(hover:none)]:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity pointer-events-none"
         >
           <p class="text-xs font-medium truncate">{{ resource.title }}</p>
           <div v-if="resource.tagNames.length > 0" class="flex flex-wrap gap-1 mt-1">

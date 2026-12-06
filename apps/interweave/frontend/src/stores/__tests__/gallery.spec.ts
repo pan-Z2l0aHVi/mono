@@ -139,8 +139,10 @@ describe('gallery store & helpers', () => {
     gallery.toggleExcludeTag('nature')
     expect(gallery.filteredResources.map(r => r.id)).toEqual(['vid-1'])
 
-    // Untagged only
+    // Untagged only clears includeTags
     gallery.resetFilters()
+    gallery.toggleIncludeTag('nature')
+    expect(gallery.includeTags).toEqual(['nature'])
     gallery.setUntaggedOnly(true)
     expect(gallery.includeTags).toEqual([])
     expect(gallery.filteredResources.map(r => r.id)).toEqual(['aud-1'])
