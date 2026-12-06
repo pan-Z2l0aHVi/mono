@@ -173,7 +173,7 @@ function formatSourceLabel(value: SourceType) {
         <web-ui-segmented
           variant="inset"
           aria-label="媒体类型筛选"
-          class="[--wui-color-surface:var(--wui-color-surface-glass)]"
+          class="[--wui-color-surface:var(--wui-color-surface-glass)] [--wui-segmented-backdrop-filter:blur(var(--wui-glass-blur,4px))_saturate(var(--wui-glass-saturation,160%))_brightness(var(--wui-glass-brightness,1.06))]"
           :value="selectedKind"
           :disabled="selectionMode"
           @change="handleKindChange"
@@ -269,7 +269,7 @@ function formatSourceLabel(value: SourceType) {
       <web-ui-segmented
         variant="inset"
         aria-label="媒体类型筛选"
-        class="[--wui-color-surface:var(--wui-color-surface-glass)]"
+        class="[--wui-color-surface:var(--wui-color-surface-glass)] [--wui-segmented-backdrop-filter:blur(var(--wui-glass-blur,4px))_saturate(var(--wui-glass-saturation,160%))_brightness(var(--wui-glass-brightness,1.06))]"
         :value="selectedKind"
         :disabled="selectionMode"
         @change="handleKindChange"

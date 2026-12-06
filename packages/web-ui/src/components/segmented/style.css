@@ -52,6 +52,33 @@
   }
 }
 
+/*
+ * 可选的 track 背景模糊层（通过 --wui-segmented-backdrop-filter 开启，默认 none 保持实体面零开销）。
+ * 放在与 indicator 同级的独立子层而非 .wui-segmented 宿主上，避免宿主建立 Backdrop Root 导致
+ * 按压/拖拽态放大 1.5x 的玻璃 indicator 丢失背景采样或在边缘出现双层截断。
+ * 层叠顺序：backdrop (0) < ::before 1px 描边环 (1, 树序靠前) < indicator (1, 树序靠后) < trigger (2)。
+ */
+.wui-segmented-backdrop {
+  pointer-events: none;
+
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+
+  border-radius: inherit;
+
+  backdrop-filter: var(--wui-segmented-backdrop-filter, none);
+}
+
+.wui-segmented::before {
+  z-index: 1;
+}
+
+::slotted(web-ui-segmented-trigger) {
+  position: relative;
+  z-index: 2;
+}
+
 /* raised 变体（「凸」）：经典形态的 flat 灰 track——surface-segmented-track 实色，无描边环、无投影
    （.wui-glass 的 box-shadow 与 ::before 环整体关掉），三种状态下保持同值。track 与凹变体的 indicator
    同面对换（浅深两档同律）：浅色 #eeeef3（=control 档）、深色 #3a3a3c（浮到 page 之上），给 indicator
@@ -71,9 +98,8 @@
 
   position: absolute;
 
-  /* 栈序契约：indicator 恒在 track 之上、文字之下。track 的 ::before 描边环按树序先画，
-     trigger 的 z-index: 1 又压在 indicator 之上，所以 indicator 既不盖字也不被 track 盖住。 */
-  z-index: 0;
+  /* 栈序契约：indicator 恒在 track 与 ::before 描边环之上、trigger (z-index: 2) 之下。 */
+  z-index: 1;
   top: 4px;
   bottom: 4px;
   left: var(--indicator-left, 0);
