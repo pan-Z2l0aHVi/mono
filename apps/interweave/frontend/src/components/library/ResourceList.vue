@@ -3,6 +3,7 @@ import type { WebUiContextMenu, WebUiEditableText, WebUiEvent } from '@greypan/w
 import { WindowVirtualizer } from 'virtua/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
+import { SweepScrollController } from '@/composables/sweepScroll'
 import { useEditorFocusRestore } from '@/composables/useEditorFocusRestore'
 import { copyShortcutHint as getCopyShortcutHint, isPrimaryModifier } from '@/services/runtime'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
@@ -13,7 +14,6 @@ import type { NameEditorRef } from './rename'
 import { createResourceContextMenu } from './resourceContextMenu'
 import ResourceContextMenuItems from './ResourceContextMenuItems.vue'
 import ResourceRow from './ResourceRow.vue'
-import { SweepScrollController } from './sweepScroll'
 
 const props = defineProps<{
   resources: ResourceView[]

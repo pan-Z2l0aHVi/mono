@@ -172,7 +172,7 @@
  * 继承为 false 时伪元素读到 initialValue 0px，两层晕染会静默消失。
  */
 .wui-collapse-track[data-wui-peek] .wui-collapse-inner.wui-glow {
-  --wui-glow-blur: var(--wui-collapse-peek-edge-blur, 4px);
+  --wui-glow-blur: var(--wui-collapse-peek-edge-blur, 8px);
   --wui-glow-overhang: 0px;
   --wui-glow-gradient: linear-gradient(
     to top,

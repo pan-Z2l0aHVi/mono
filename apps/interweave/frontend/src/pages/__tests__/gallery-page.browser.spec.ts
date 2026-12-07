@@ -623,11 +623,12 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     const labelRect = badgeLabel.getBoundingClientRect()
     expect(Math.abs(labelRect.top - btnRect.top - (btnRect.bottom - labelRect.bottom))).toBeLessThanOrEqual(0.5)
 
-    // web-ui-layout header-glow 三层渐进模糊（2px / 4px / 8px）
+    // web-ui-layout header-glow 复用单层 .wui-glow.wui-glow-bottom（8px 模糊 + 零额外 DOM 合成层）
     const layout = host.querySelector('web-ui-layout')!
     const layoutHeader = layout.shadowRoot!.querySelector('header.wui-glow')!
+    expect(layoutHeader.classList.contains('wui-glow-bottom')).toBe(true)
     expect(getComputedStyle(layoutHeader, '::after').backdropFilter).toContain('blur(8px)')
-    expect(layoutHeader.querySelectorAll('.header-glow-layer').length).toBe(2)
+    expect(layoutHeader.querySelectorAll('.header-glow-layer').length).toBe(0)
 
     // 音频卡片播放时右上角常驻展示「当前进度 / 总时长」
     const OrigAudio = window.Audio
@@ -722,7 +723,8 @@ describe('GalleryPage 浏览器冒烟测试', () => {
       )
       await nextTick()
       expect(Number.parseFloat(audioThumb.style.left)).toBeCloseTo(75, 0)
-      expect(audioBadgeWrap.textContent?.trim()).toBe('01:11 / 01:35')
+      // 拖拽期间进度条圆点跟手移动，右上角时间胶囊保持真实播放时间不静态覆盖
+      expect(audioBadgeWrap.textContent?.trim()).toBe('00:12 / 01:35')
       audioBar.dispatchEvent(
         new PointerEvent('pointerup', {
           bubbles: true,
@@ -749,5 +751,92 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     } finally {
       ;(window as unknown as { Audio: typeof Audio }).Audio = OrigAudio
     }
+  })
+
+  it('选择模式下按住拖动可快速扫选多张相册卡片，且不会在抬手 click 时回翻首卡', async () => {
+    const { host } = await mountGallery(makeRuntime(makeResources()))
+    await waitFor(() => host.querySelectorAll('[data-gallery-card]').length === 3, '三张相册卡片已渲染')
+
+    // 进入选择模式
+    const selectBtn = Array.from(host.querySelectorAll<HTMLElement>('button, web-ui-button')).find(btn =>
+      btn.textContent?.includes('选择')
+    )!
+    selectBtn.click()
+    await nextTick()
+
+    const card1 = host.querySelector<HTMLElement>('[data-gallery-card][data-resource-id="res-img"]')!
+    const card2 = host.querySelector<HTMLElement>('[data-gallery-card][data-resource-id="res-vid"]')!
+    const card3 = host.querySelector<HTMLElement>('[data-gallery-card][data-resource-id="res-aud"]')!
+    const rect1 = card1.getBoundingClientRect()
+    const rect2 = card2.getBoundingClientRect()
+    const rect3 = card3.getBoundingClientRect()
+
+    // 从 card1 按下并依次划过 card2、card3
+    card1.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        isPrimary: true,
+        pointerType: 'mouse',
+        clientX: rect1.left + rect1.width / 2,
+        clientY: rect1.top + rect1.height / 2
+      })
+    )
+    window.dispatchEvent(
+      new PointerEvent('pointermove', {
+        bubbles: true,
+        isPrimary: true,
+        pointerType: 'mouse',
+        clientX: rect2.left + rect2.width / 2,
+        clientY: rect2.top + rect2.height / 2
+      })
+    )
+    window.dispatchEvent(
+      new PointerEvent('pointermove', {
+        bubbles: true,
+        isPrimary: true,
+        pointerType: 'mouse',
+        clientX: rect3.left + rect3.width / 2,
+        clientY: rect3.top + rect3.height / 2
+      })
+    )
+    window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, isPrimary: true, pointerType: 'mouse' }))
+    // 模拟浏览器抬手补发 click，不应将首卡翻回未选
+    card1.click()
+    await nextTick()
+
+    expect(card1.getAttribute('aria-pressed')).toBe('true')
+    expect(card2.getAttribute('aria-pressed')).toBe('true')
+    expect(card3.getAttribute('aria-pressed')).toBe('true')
+
+    // 从已选中的 card1 再次按下划过 card2，锁定为取消勾选方向
+    card1.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        isPrimary: true,
+        pointerType: 'mouse',
+        clientX: rect1.left + rect1.width / 2,
+        clientY: rect1.top + rect1.height / 2
+      })
+    )
+    window.dispatchEvent(
+      new PointerEvent('pointermove', {
+        bubbles: true,
+        isPrimary: true,
+        pointerType: 'mouse',
+        clientX: rect2.left + rect2.width / 2,
+        clientY: rect2.top + rect2.height / 2
+      })
+    )
+    window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, isPrimary: true, pointerType: 'mouse' }))
+    card1.click()
+    await nextTick()
+
+    expect(card1.getAttribute('aria-pressed')).toBe('false')
+    expect(card2.getAttribute('aria-pressed')).toBe('false')
+    expect(card3.getAttribute('aria-pressed')).toBe('true')
   })
 })

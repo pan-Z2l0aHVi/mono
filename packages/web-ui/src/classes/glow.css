@@ -2,12 +2,22 @@
  * 通用晕染层
  * ==========
  *
- * 给任意有盒子尺寸的容器加一层装饰性背景：::before 画渐变，::after 叠真实模糊
- * （backdrop-filter）。两层都放在 z-index: -1，因此内容与插槽始终位于其上方。
+ * 给任意有盒子尺寸的容器加一层装饰性背景：::before 画多段缓动色罩，::after 叠单层
+ * 真实模糊（backdrop-filter）配多段缓动遮罩。两层都放在 z-index: -1，内容与插槽
+ * 始终位于其上方；单层模糊替代多层堆叠，在零分割感的前提下最小化 GPU 合成带宽开销。
  *
  * 用法是给容器加 `.wui-glow`，并从 `@greypan/web-ui/classes.css` 引入本文件（该文件
  * 同时导出 `.wui-glass`）。组件内部需要同一效果时（如 `header-glow`、collapse peek）
  * 用 `?inline` 引入同一份源码，避免复制规则。
+ *
+ * 方向修饰类
+ * ----------
+ * - 仅写 `.wui-glow`（无方向类）：从中心向四周径向扩散（`radial-gradient(closest-side, ...)`），
+ *   四边均匀外探 `--wui-glow-overhang`，在椭圆外缘衰减至 0，无矩形截断线。
+ * - `.wui-glow-bottom`：向下外探并向底边缓动衰减（适合顶部吸顶 header / 工具栏）。
+ * - `.wui-glow-top`：向上外探并向顶边缓动衰减（适合底部 tabbar / footer）。
+ * - `.wui-glow-right`：向右外探并向右边缓动衰减（适合左侧栏边缘）。
+ * - `.wui-glow-left`：向左外探并向左边缓动衰减（适合右侧栏边缘）。
  *
  * 定位与层叠
  * ----------
@@ -18,18 +28,12 @@
  *
  * 参数
  * ----
- * 渐变是否出现、颜色与方向都由 token 决定：
- *
  * - `--wui-glow-gradient`：完整 background-image 值；设 `none` 即只保留模糊。
- * - `--wui-glow-gradient-direction`：`linear-gradient` 的方向，默认 `to bottom`。
+ * - `--wui-glow-gradient-direction`：方向修饰类下 `linear-gradient` 的方向覆盖值。
  * - `--wui-glow-color`：渐变起点色，默认跟随页面底色 `--wui-color-page`。
- * - `--wui-glow-blur`：`backdrop-filter` 的模糊半径，默认 `4px`；设 `0px` 关闭模糊。
- * - `--wui-glow-overhang`：模糊层向盒下探的高度，默认 `24px`。
- * - `--wui-glow-fade`：从全强度到 0 的衰减总长度，默认 `36px`，应不小于 overhang。
- *
- * 盒底缘的 alpha = overhang / fade。默认 24 / 36 对应 alpha ≈ 0.67 的底缘强度，盒外
- * 只剩 24px 的模糊尾巴。mask 用绝对长度，底缘强度不随容器高度变化。fade 小于
- * overhang 时，全强度段会延伸到盒外。
+ * - `--wui-glow-blur`：`backdrop-filter` 的模糊半径，默认 `8px`；设 `0px` 关闭模糊。
+ * - `--wui-glow-overhang`：晕染层向盒外探出的距离，默认 `28px`。
+ * - `--wui-glow-fade`：方向模式下从全强度到 0 的模糊衰减总长度，默认 `56px`，应不小于 overhang。
  *
  * 端点用裸 `transparent`（即 rgb(0 0 0 / 0)）而不是与起点色做 color-mix：后者按
  * 预乘 alpha 混色会得到完全不透明的原色，终点没有羽化。裸 transparent 在渐变插值
@@ -50,7 +54,7 @@
 
   position: absolute;
   z-index: -1;
-  inset: 0;
+  inset: calc(-1 * var(--wui-glow-overhang, 28px));
 
   border-radius: inherit;
 }
@@ -58,20 +62,81 @@
 .wui-glow::before {
   background: var(
     --wui-glow-gradient,
-    linear-gradient(
-      var(--wui-glow-gradient-direction, to bottom),
-      var(--wui-glow-color, var(--wui-color-page, #fff)),
-      transparent
+    radial-gradient(
+      closest-side,
+      var(--wui-glow-color, var(--wui-color-page, #fff)) 0%,
+      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 82%, transparent) 32%,
+      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 52%, transparent) 58%,
+      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 22%, transparent) 78%,
+      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 6%, transparent) 91%,
+      transparent 100%
     )
   );
 }
 
 .wui-glow::after {
-  inset: 0 0 calc(-1 * var(--wui-glow-overhang, 24px));
-
-  backdrop-filter: blur(var(--wui-glow-blur, 4px));
-
-  mask-image: linear-gradient(to bottom, black 0, black calc(100% - var(--wui-glow-fade, 36px)), transparent 100%);
+  backdrop-filter: blur(var(--wui-glow-blur, 8px));
+  mask-image: radial-gradient(
+    closest-side,
+    black 0%,
+    black 34%,
+    rgb(0 0 0 / 0.72) 56%,
+    rgb(0 0 0 / 0.34) 76%,
+    rgb(0 0 0 / 0.1) 90%,
+    transparent 100%
+  );
   mask-repeat: no-repeat;
   mask-size: 100% 100%;
+}
+
+.wui-glow-bottom {
+  --wui-internal-glow-dir: to bottom;
+  --wui-internal-glow-inset: 0 0 calc(-1 * var(--wui-glow-overhang, 28px));
+}
+
+.wui-glow-top {
+  --wui-internal-glow-dir: to top;
+  --wui-internal-glow-inset: calc(-1 * var(--wui-glow-overhang, 28px)) 0 0;
+}
+
+.wui-glow-right {
+  --wui-internal-glow-dir: to right;
+  --wui-internal-glow-inset: 0 calc(-1 * var(--wui-glow-overhang, 28px)) 0 0;
+}
+
+.wui-glow-left {
+  --wui-internal-glow-dir: to left;
+  --wui-internal-glow-inset: 0 0 0 calc(-1 * var(--wui-glow-overhang, 28px));
+}
+
+.wui-glow:is(.wui-glow-bottom, .wui-glow-top, .wui-glow-right, .wui-glow-left)::before,
+.wui-glow:is(.wui-glow-bottom, .wui-glow-top, .wui-glow-right, .wui-glow-left)::after {
+  inset: var(--wui-internal-glow-inset);
+}
+
+.wui-glow:is(.wui-glow-bottom, .wui-glow-top, .wui-glow-right, .wui-glow-left)::before {
+  background: var(
+    --wui-glow-gradient,
+    linear-gradient(
+      var(--wui-glow-gradient-direction, var(--wui-internal-glow-dir)),
+      var(--wui-glow-color, var(--wui-color-page, #fff)) 0%,
+      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 82%, transparent) 30%,
+      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 52%, transparent) 55%,
+      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 22%, transparent) 76%,
+      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 6%, transparent) 90%,
+      transparent 100%
+    )
+  );
+}
+
+.wui-glow:is(.wui-glow-bottom, .wui-glow-top, .wui-glow-right, .wui-glow-left)::after {
+  mask-image: linear-gradient(
+    var(--wui-internal-glow-dir),
+    black 0%,
+    black calc(100% - var(--wui-glow-fade, 56px)),
+    rgb(0 0 0 / 0.72) calc(100% - var(--wui-glow-fade, 56px) * 0.72),
+    rgb(0 0 0 / 0.34) calc(100% - var(--wui-glow-fade, 56px) * 0.45),
+    rgb(0 0 0 / 0.1) calc(100% - var(--wui-glow-fade, 56px) * 0.2),
+    transparent 100%
+  );
 }

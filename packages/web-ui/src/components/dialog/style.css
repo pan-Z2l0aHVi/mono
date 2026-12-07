@@ -233,7 +233,7 @@ dialog.is-closing .wui-dialog-body {
 dialog[open].is-visible .wui-dialog-body {
   transform: scale(1);
   opacity: 1;
-  backdrop-filter: blur(var(--wui-glass-blur, 4px)) saturate(var(--wui-glass-saturation, 160%))
+  backdrop-filter: blur(var(--wui-glass-blur, 8px)) saturate(var(--wui-glass-saturation, 160%))
     brightness(var(--wui-glass-brightness, 1.06));
 }
 

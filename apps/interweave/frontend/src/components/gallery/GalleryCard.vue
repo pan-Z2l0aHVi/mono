@@ -120,10 +120,6 @@ const effectiveDurationMs = computed(() => {
 const durationText = computed(() => formatMediaDuration(effectiveDurationMs.value))
 
 const currentVideoTimeText = computed(() => {
-  const totalMs = effectiveDurationMs.value
-  if (scrubHovering.value && totalMs > 0) {
-    return formatMediaDuration(Math.round(scrubPreviewRatio.value * totalMs)) || '00:00'
-  }
   const currentMs = Math.round(videoCurrentTimeSec.value * 1000)
   return formatMediaDuration(currentMs) || '00:00'
 })
@@ -140,9 +136,6 @@ const displayedAudioProgress = computed(() => (audioDragging.value ? audioDragRa
 const audioScrubActive = computed(() => (audioScrubHovering.value || audioDragging.value) && !props.selectionMode)
 
 const currentAudioTimeText = computed(() => {
-  if (audioDragging.value && effectiveDurationMs.value > 0) {
-    return formatMediaDuration(Math.round(audioDragRatio.value * effectiveDurationMs.value)) || '00:00'
-  }
   const rawMs = props.audioCurrentTimeMs ?? 0
   const currentMs =
     rawMs > 0 ? rawMs : effectiveDurationMs.value > 0 ? Math.round(props.audioProgress * effectiveDurationMs.value) : 0
@@ -435,6 +428,7 @@ onBeforeUnmount(() => {
 <template>
   <article
     data-gallery-card
+    :data-resource-id="resource.id"
     tabindex="0"
     role="button"
     :aria-label="resource.title"
