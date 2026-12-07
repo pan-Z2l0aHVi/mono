@@ -318,19 +318,26 @@ func TestUpdateSettingsAutoLaunchApplierFailureAbortsPersistence(t *testing.T) {
 
 func TestUpdateSettingsAutoLaunchRollsBackOnSaveFailure(t *testing.T) {
 	store, path := newTestStore(t)
-	service := NewService(store, Defaults(), nil)
+	initial := Defaults()
+	initial.Appearance = AppearanceDark
+	if err := store.Save(initial); err != nil {
+		t.Fatalf("seed initial settings: %v", err)
+	}
+	service := NewService(store, initial, nil)
 	var applied []bool
 	service.SetAutoLaunchApplier(func(enabled bool) error {
 		applied = append(applied, enabled)
 		return nil
 	})
 
-	// 把目录换成一个普通文件，使 store.Save 必然失败，验证系统自启项按旧值回滚。
-	if err := os.RemoveAll(filepath.Dir(path)); err != nil {
-		t.Fatalf("remove dir: %v", err)
+	// 将临时文件路径占为非空目录，使 store.Save 写中转文件失败而正式 settings.json 保持可读，
+	// 以便后续真实读回磁盘文件验证持久化内容未被改写。
+	tmpDir := TempPath(path)
+	if err := os.Mkdir(tmpDir, 0o755); err != nil {
+		t.Fatalf("create temp blocker dir: %v", err)
 	}
-	if err := os.WriteFile(filepath.Dir(path), []byte("blocker"), 0o600); err != nil {
-		t.Fatalf("write blocker: %v", err)
+	if err := os.WriteFile(filepath.Join(tmpDir, "keep"), []byte("x"), 0o600); err != nil {
+		t.Fatalf("populate temp blocker dir: %v", err)
 	}
 
 	snap, err := service.UpdateSettings(context.Background(), SettingsPatch{
@@ -345,8 +352,12 @@ func TestUpdateSettingsAutoLaunchRollsBackOnSaveFailure(t *testing.T) {
 	if snap.AutoLaunch || service.CurrentSettings().AutoLaunch {
 		t.Fatalf("expected in-memory autoLaunch to stay false, got snap=%v current=%v", snap.AutoLaunch, service.CurrentSettings().AutoLaunch)
 	}
-	if loaded, _ := store.Load(); loaded.AutoLaunch {
-		t.Fatal("expected persisted autoLaunch to remain false after save failure")
+	loaded, warnings := store.Load()
+	if len(warnings) != 0 {
+		t.Fatalf("expected persisted settings file to remain readable without warnings, got %v", warnings)
+	}
+	if loaded.Appearance != AppearanceDark || loaded.AutoLaunch {
+		t.Fatalf("expected persisted settings unchanged (appearance=dark, autoLaunch=false), got %+v", loaded)
 	}
 }
 
@@ -386,7 +397,14 @@ func TestUpdateSettingsAutoLaunchApplierDoesNotBlockReads(t *testing.T) {
 		done <- err
 	}()
 
-	<-inApplier
+	select {
+	case <-inApplier:
+	case err := <-done:
+		t.Fatalf("update returned before invoking autoLaunchApplier (err=%v)", err)
+	case <-time.After(time.Second):
+		t.Fatal("timed out waiting for autoLaunchApplier to be invoked")
+	}
+
 	readDone := make(chan struct{})
 	go func() {
 		_ = service.MinimizeToTrayOnCloseEnabled()
@@ -401,7 +419,12 @@ func TestUpdateSettingsAutoLaunchApplierDoesNotBlockReads(t *testing.T) {
 		t.Fatal("read methods blocked while autoLaunchApplier was running")
 	}
 	close(release)
-	if err := <-done; err != nil {
-		t.Fatalf("update failed: %v", err)
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("update failed: %v", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("timed out waiting for UpdateSettings to complete")
 	}
 }
