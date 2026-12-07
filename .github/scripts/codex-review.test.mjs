@@ -3550,6 +3550,16 @@ exit 2
     [['test-authoring', 'trusted', 'skills/test-authoring/SKILL.md']]
   )
 
+  // test-helper.ts setup 文件同样触发 test-authoring。
+  const testHelperOnly = selectReviewSkills({
+    diff: diffFor([['packages/browser-kit/test-helper.ts', ['+export const helper = true']]]),
+    changedPaths: ['packages/browser-kit/test-helper.ts']
+  })
+  assert.deepEqual(
+    testHelperOnly.map(item => item.name),
+    ['test-authoring']
+  )
+
   // 测试夹具与文档中的动效/手势关键词不得误触发前端动效/设计 skills。
   const fixtureAndDocsOnly = selectReviewSkills({
     diff: diffFor([

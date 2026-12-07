@@ -1615,7 +1615,8 @@ const GESTURE_SPRING_DIFF_PATTERN =
 const DOC_EXTENSION_PATTERN = /\.(?:md|mdx|txt)$/iu
 const FRONTEND_SOURCE_PATTERN =
   /^(?:packages\/web-ui|apps\/(?:react-web-ui-demo|vue-web-ui-demo|dev-kit-demo|interweave\/frontend))\/.*\.(?:[cm]?[jt]sx?|vue|css|scss|less|html)$/iu
-const TEST_HELPER_PATTERN = /(?:^|\/)(?:vitest|playwright)\.config\.[^/]+$|(?:^|\/)(?:test-utils|test-helpers)\//u
+const TEST_HELPER_PATTERN =
+  /(?:^|\/)(?:vitest|playwright)\.config\.[^/]+$|(?:^|\/)(?:test-utils|test-helpers)\/|(?:^|\/)test-helpers?\.(?:[cm]?[jt]sx?)$/u
 const PUBLIC_BOUNDARY_PATTERN =
   /^packages\/[^/]+\/(?:package\.json|vite\.config\.[^/]+|(?:src\/)?index\.[^/]+|src\/(?:components|adapters|types)\/.*)$|^(?:pnpm-workspace\.yaml|turbo\.json|package\.json)$/u
 
