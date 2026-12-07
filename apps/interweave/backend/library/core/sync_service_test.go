@@ -737,13 +737,23 @@ func TestRemoveSyncFolderDetailed_ReportsKeptAndRemovedIDs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListResources: %v", err)
 	}
+	sourceIDByLocation := make(map[string]string, len(all))
 	for _, v := range all {
+		sourceIDByLocation[v.Sources[0].Location] = v.Sources[0].ID
 		if v.Sources[0].Location == f2 {
 			newTitle := "Custom Edited"
 			if _, err := lib.UpdateResource(ctx, v.Resource.ID, UpdateResourceInput{Title: &newTitle}); err != nil {
 				t.Fatalf("UpdateResource: %v", err)
 			}
 		}
+	}
+	removedSourceID := sourceIDByLocation[f1]
+	keptSourceID := sourceIDByLocation[f2]
+	if removedSourceID == "" || keptSourceID == "" {
+		t.Fatalf("expected sources for both fixtures, got %v", sourceIDByLocation)
+	}
+	if !lib.claimMediaMetaAttempt(removedSourceID) || !lib.claimMediaMetaAttempt(keptSourceID) {
+		t.Fatal("expected fresh probe state for both sources")
 	}
 
 	removedIDs, keptIDs, err := lib.RemoveSyncFolderDetailed(ctx, folder.ID, true)
@@ -752,5 +762,12 @@ func TestRemoveSyncFolderDetailed_ReportsKeptAndRemovedIDs(t *testing.T) {
 	}
 	if len(removedIDs) != 1 || len(keptIDs) != 1 {
 		t.Fatalf("expected 1 removed and 1 kept, got removed=%v kept=%v", removedIDs, keptIDs)
+	}
+	// 只有被删资源的 Source 探测缓存被清空，保留资源的负缓存不受影响。
+	if !lib.claimMediaMetaAttempt(removedSourceID) {
+		t.Fatal("removed resource sources must have probe state cleared")
+	}
+	if lib.claimMediaMetaAttempt(keptSourceID) {
+		t.Fatal("unrelated kept source probe state must be preserved")
 	}
 }

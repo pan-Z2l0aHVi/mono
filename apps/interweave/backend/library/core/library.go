@@ -238,15 +238,6 @@ func (s *Library) clearMediaProbeState(sourceID string) {
 	delete(s.urlArtworkMiss, sourceID)
 }
 
-// resetMediaProbeState 在 Resource 级联删除后清空进程内探测缓存，避免孤儿条目累积。
-func (s *Library) resetMediaProbeState() {
-	s.mediaMetaMu.Lock()
-	defer s.mediaMetaMu.Unlock()
-	clear(s.mediaMetaAttempted)
-	clear(s.onOpenProbeMiss)
-	clear(s.urlArtworkMiss)
-}
-
 // claimURLArtworkAttempt 标记一次 URL 封面抓取；失败后进程内不再重复。
 func (s *Library) claimURLArtworkAttempt(sourceID string) bool {
 	s.mediaMetaMu.Lock()

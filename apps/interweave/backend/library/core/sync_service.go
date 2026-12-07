@@ -449,6 +449,7 @@ func (s *Library) RemoveSyncFolder(ctx context.Context, folderID string, removeU
 // RemoveSyncFolderDetailed 移除同步文件夹配置，同时返回被删除的资源 ID 与因已编辑或 removeUnedited=false 而保留为手工的资源 ID。
 func (s *Library) RemoveSyncFolderDetailed(ctx context.Context, folderID string, removeUnedited bool) ([]string, []string, error) {
 	var removedIDs []string
+	var removedSourceIDs []string
 	var keptIDs []string
 	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
 		if _, err := s.sync.GetFolder(ctx, tx, folderID); err != nil {
@@ -461,6 +462,10 @@ func (s *Library) RemoveSyncFolderDetailed(ctx context.Context, folderID string,
 		if err != nil {
 			return err
 		}
+		sourceIDsByResource := make(map[string][]string, len(linked))
+		for _, item := range linked {
+			sourceIDsByResource[item.ResourceID] = append(sourceIDsByResource[item.ResourceID], item.SourceID)
+		}
 		seenRes := make(map[string]bool)
 		for _, item := range linked {
 			if seenRes[item.ResourceID] {
@@ -472,6 +477,7 @@ func (s *Library) RemoveSyncFolderDetailed(ctx context.Context, folderID string,
 					return err
 				}
 				removedIDs = append(removedIDs, item.ResourceID)
+				removedSourceIDs = append(removedSourceIDs, sourceIDsByResource[item.ResourceID]...)
 			} else {
 				keptIDs = append(keptIDs, item.ResourceID)
 			}
@@ -491,8 +497,8 @@ func (s *Library) RemoveSyncFolderDetailed(ctx context.Context, folderID string,
 	}
 
 	s.syncState.clearBreaker(folderID)
-	if len(removedIDs) > 0 {
-		s.resetMediaProbeState()
+	for _, sourceID := range removedSourceIDs {
+		s.clearMediaProbeState(sourceID)
 	}
 	s.resyncIndex()
 	if len(removedIDs) > 0 {

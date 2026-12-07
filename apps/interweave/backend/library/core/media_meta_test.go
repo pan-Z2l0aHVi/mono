@@ -383,7 +383,7 @@ func TestSyncAudioIngestStoresDuration(t *testing.T) {
 	}
 }
 
-func TestMediaProbeStateClearedPerSourceAndGlobally(t *testing.T) {
+func TestMediaProbeStateClearedPerSource(t *testing.T) {
 	lib := NewLibrary(nil, nil)
 	lib.claimMediaMetaAttempt("s1")
 	lib.markOnOpenProbeMiss("s1", time.Now())
@@ -402,10 +402,5 @@ func TestMediaProbeStateClearedPerSourceAndGlobally(t *testing.T) {
 	}
 	if lib.claimMediaMetaAttempt("s2") {
 		t.Fatal("unrelated source state must be preserved")
-	}
-
-	lib.resetMediaProbeState()
-	if !lib.claimMediaMetaAttempt("s2") {
-		t.Fatal("global reset must clear remaining sources")
 	}
 }

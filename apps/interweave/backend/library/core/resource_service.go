@@ -389,10 +389,18 @@ func (s *Library) UpdateResource(ctx context.Context, resourceID string, input U
 func (s *Library) DeleteResource(ctx context.Context, resourceID string, opts ...MutationOption) error {
 	now := time.Now().UnixMilli()
 	affectedFolders := make([]string, 0)
+	var sourceIDs []string
 	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
 		links, err := s.sync.ListSourceLinksByResource(ctx, tx, resourceID)
 		if err != nil {
 			return err
+		}
+		sourcesByResource, err := s.sources.ListByResources(ctx, tx, []string{resourceID})
+		if err != nil {
+			return err
+		}
+		for _, src := range sourcesByResource[resourceID] {
+			sourceIDs = append(sourceIDs, src.ID)
 		}
 		seenFolder := make(map[string]bool, len(links))
 		for _, link := range links {
@@ -417,7 +425,9 @@ func (s *Library) DeleteResource(ctx context.Context, resourceID string, opts ..
 	}
 
 	// 外键 ON DELETE CASCADE 已连带删除该 Resource 的 Source，监听集合需要跟着收敛。
-	s.resetMediaProbeState()
+	for _, sourceID := range sourceIDs {
+		s.clearMediaProbeState(sourceID)
+	}
 	s.resyncIndex()
 	for _, folderID := range affectedFolders {
 		s.emitSyncFolderChangedPostCommit(ctx, folderID)
@@ -433,17 +443,27 @@ func (s *Library) DeleteResource(ctx context.Context, resourceID string, opts ..
 // DeleteAutoSyncedResource 供同步引擎自动清理未编辑资源与移除同步目录勾选清理使用：
 // 不写入 deleted_file，避免本地删除后日后还原同名文件被永久拉黑；走专属 SyncBatchEvent，不发 library:changed。
 func (s *Library) DeleteAutoSyncedResource(ctx context.Context, resourceID string) error {
+	var sourceIDs []string
 	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
+		sourcesByResource, err := s.sources.ListByResources(ctx, tx, []string{resourceID})
+		if err != nil {
+			return err
+		}
+		for _, src := range sourcesByResource[resourceID] {
+			sourceIDs = append(sourceIDs, src.ID)
+		}
 		if err := mapNotFound(s.resources.Delete(ctx, tx, resourceID)); err != nil {
 			return err
 		}
-		_, err := s.tags.PruneOrphans(ctx, tx)
+		_, err = s.tags.PruneOrphans(ctx, tx)
 		return err
 	})
 	if err != nil {
 		return err
 	}
-	s.resetMediaProbeState()
+	for _, sourceID := range sourceIDs {
+		s.clearMediaProbeState(sourceID)
+	}
 	s.resyncIndex()
 	return nil
 }
