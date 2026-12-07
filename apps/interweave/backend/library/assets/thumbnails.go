@@ -16,10 +16,12 @@ import (
 	"io"
 	"log"
 	"math"
+	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -53,6 +55,83 @@ const maxThumbnailPixels = 64_000_000
 
 // maxThumbnailUploadBytes 限制前端回填载荷；320px JPEG q82 常规在 40KB 内，上限留足余量。
 const maxThumbnailUploadBytes = 512 << 10
+
+// maxThumbnailEdge 限制单边最大像素数，防止超高宽比图片解码引发内存尖峰。
+const maxThumbnailEdge = 16384
+
+// defaultThumbnailSize 为未传 size 参数时的默认最长边档位。
+const defaultThumbnailSize = thumbnailMaxEdge
+
+// thumbnailSizeTiers 定义后端动态压缩图的预设最长边分桶档位（升序）。
+var thumbnailSizeTiers = [5]int{160, 320, 640, 960, 1280}
+
+// normalizeThumbnailSize 将任意请求尺寸向上对齐到最近档位；非法或 <=0 返回默认 320，超 1280 钳制到 1280。
+func normalizeThumbnailSize(size int) int {
+	if size <= 0 {
+		return defaultThumbnailSize
+	}
+	for _, tier := range thumbnailSizeTiers {
+		if size <= tier {
+			return tier
+		}
+	}
+	return thumbnailSizeTiers[len(thumbnailSizeTiers)-1]
+}
+
+// parseThumbnailSize 解析 HTTP 请求的 ?size= 参数并对齐到预设档位。
+func parseThumbnailSize(r *http.Request) int {
+	if r == nil || r.URL == nil {
+		return defaultThumbnailSize
+	}
+	raw := strings.TrimSpace(r.URL.Query().Get("size"))
+	if raw == "" {
+		return defaultThumbnailSize
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n <= 0 {
+		return defaultThumbnailSize
+	}
+	return normalizeThumbnailSize(n)
+}
+
+func tierSuffix(tier int) string {
+	if tier == defaultThumbnailSize {
+		return ""
+	}
+	return "-s" + strconv.Itoa(tier)
+}
+
+func etagWithTier(baseVersion string, tier int) string {
+	return `"` + baseVersion + tierSuffix(tier) + `"`
+}
+
+// parseThumbFilename 严格解析磁盘缓存文件名，剥离可选 -s<tier> 后缀（无后缀显式映射为 320）。
+func parseThumbFilename(name string) (sourceID, baseVersion string, tier int, ok bool) {
+	if !strings.HasSuffix(name, ".jpg") {
+		return "", "", 0, false
+	}
+	stem := strings.TrimSuffix(name, ".jpg")
+	dot := strings.IndexByte(stem, '.')
+	if dot <= 0 {
+		return "", "", 0, false
+	}
+	sourceID = stem[:dot]
+	rest := stem[dot+1:]
+	if rest == "" {
+		return "", "", 0, false
+	}
+	for _, t := range thumbnailSizeTiers {
+		suf := "-s" + strconv.Itoa(t)
+		if strings.HasSuffix(rest, suf) {
+			base := strings.TrimSuffix(rest, suf)
+			if base == "" {
+				return "", "", 0, false
+			}
+			return sourceID, base, t, true
+		}
+	}
+	return sourceID, rest, defaultThumbnailSize, true
+}
 
 const (
 	defaultVideoTaskTimeout  = 8 * time.Second
@@ -119,6 +198,15 @@ type ThumbnailStore struct {
 	pendingCapMu sync.Mutex
 	urlSaveMu    sync.Mutex
 
+	remoteFetcher   RemoteStreamFetcher
+	remoteSem       chan struct{}
+	remoteInflights map[string]*remoteFetchCall
+	remoteNegCache  map[string]remoteNegEntry
+	remoteBufMu     sync.Mutex
+	remoteBufBytes  int64
+	urlGenMu        sync.Mutex
+	urlGen          map[string]uint64
+
 	// 离线索引，由 indexMu 保护。indexed 为 false 时 latestBySource 只是零散登记，
 	// 不可作为查询依据；ensureOfflineIndex 建立后才是权威。
 	indexMu        sync.RWMutex
@@ -126,11 +214,12 @@ type ThumbnailStore struct {
 	indexed        bool
 }
 
-// cachedThumb 是离线索引里一个 Source 当前最新的缓存条目：文件名与该缓存文件
-// 自己的真实 ModTime（不是变长 hex 版本串的字典序——那不等于写入先后）。
+// cachedThumb 是离线索引里一个 Source 当前最新的缓存条目：文件名、基础版本、真实档位与 ModTime。
 type cachedThumb struct {
-	filename string
-	modTime  time.Time
+	filename    string
+	baseVersion string
+	tier        int
+	modTime     time.Time
 }
 
 // thumbCall 是同文件指纹构建的共享状态。done 关闭即构建终结（data/err 已定），
@@ -148,7 +237,11 @@ func (t *ThumbnailStore) ensureInit() {
 	t.initOnce.Do(func() {
 		t.inflight = make(map[string]*thumbCall)
 		t.negCache = make(map[string]time.Time)
+		t.remoteInflights = make(map[string]*remoteFetchCall)
+		t.remoteNegCache = make(map[string]remoteNegEntry)
+		t.urlGen = make(map[string]uint64)
 		t.buildSem = make(chan struct{}, buildConcurrency())
+		t.remoteSem = make(chan struct{}, remoteFetchConcurrency)
 		videoCap := t.videoBuildConcurrency
 		if videoCap <= 0 {
 			videoCap = defaultVideoBuildConcurrency()
@@ -233,6 +326,10 @@ func (t *ThumbnailStore) Close() {
 		call.cancel()
 	}
 	t.inflight = make(map[string]*thumbCall)
+	for _, call := range t.remoteInflights {
+		call.cancel()
+	}
+	t.remoteInflights = make(map[string]*remoteFetchCall)
 	t.mu.Unlock()
 
 	t.closeCancel()
@@ -305,26 +402,44 @@ func fileFingerprintKey(originalPath string, info os.FileInfo, kind storage.Reso
 }
 
 func (t *ThumbnailStore) path(sourceID string, info os.FileInfo, kind storage.ResourceKind) string {
-	return filepath.Join(t.dir, sourceID+"."+thumbnailVersion(info, kind)+".jpg")
+	return t.pathWithTier(sourceID, info, kind, defaultThumbnailSize)
+}
+
+func (t *ThumbnailStore) pathWithTier(sourceID string, info os.FileInfo, kind storage.ResourceKind, tier int) string {
+	return filepath.Join(t.dir, sourceID+"."+thumbnailVersion(info, kind)+tierSuffix(normalizeThumbnailSize(tier))+".jpg")
 }
 
 func (t *ThumbnailStore) urlPath(sourceID string, location string) string {
-	return filepath.Join(t.dir, sourceID+"."+urlThumbnailVersion(location)+".jpg")
+	return t.urlPathWithTier(sourceID, location, defaultThumbnailSize)
+}
+
+func (t *ThumbnailStore) urlPathWithTier(sourceID string, location string, tier int) string {
+	return filepath.Join(t.dir, sourceID+"."+urlThumbnailVersion(location)+tierSuffix(normalizeThumbnailSize(tier))+".jpg")
 }
 
 func (t *ThumbnailStore) urlArtworkPath(sourceID string, location string) string {
-	return filepath.Join(t.dir, sourceID+"."+urlArtworkVersion(location)+".jpg")
+	return t.urlArtworkPathWithTier(sourceID, location, defaultThumbnailSize)
+}
+
+func (t *ThumbnailStore) urlArtworkPathWithTier(sourceID string, location string, tier int) string {
+	return filepath.Join(t.dir, sourceID+"."+urlArtworkVersion(location)+tierSuffix(normalizeThumbnailSize(tier))+".jpg")
 }
 
 func (t *ThumbnailStore) pendingPath(fingerprint string) string {
-	return filepath.Join(t.pendingDirPath(), fingerprint+".jpg")
+	return t.pendingPathWithTier(fingerprint, defaultThumbnailSize)
 }
 
-// ThumbnailAsset 是已打开的缩略图只读文件句柄及强校验 ETag，由调用方负责 Close。
+func (t *ThumbnailStore) pendingPathWithTier(fingerprint string, tier int) string {
+	return filepath.Join(t.pendingDirPath(), fingerprint+tierSuffix(normalizeThumbnailSize(tier))+".jpg")
+}
+
+// ThumbnailAsset 是已打开的缩略图只读文件句柄（或落盘失败时的内存回退字节）及强校验 ETag，由调用方负责 Close。
 type ThumbnailAsset struct {
-	File *os.File
-	Name string
-	ETag string
+	File     *os.File
+	Data     []byte
+	Name     string
+	ETag     string
+	Fallback bool
 }
 
 // Close 关闭底层文件句柄（nil 安全）。
@@ -335,22 +450,23 @@ func (a *ThumbnailAsset) Close() error {
 	return a.File.Close()
 }
 
-// OpenFileThumbnail 仅打开已落盘的正式缩略图缓存，绝不触发构建或原生抽帧。
+// OpenFileThumbnail 仅打开已落盘的默认 320px 正式缩略图缓存，绝不触发构建或原生抽帧。
 func (t *ThumbnailStore) OpenFileThumbnail(sourceID string, info os.FileInfo, kind storage.ResourceKind) (*ThumbnailAsset, error) {
-	target := t.path(sourceID, info, kind)
-	etag := `"` + thumbnailVersion(info, kind) + `"`
+	return t.OpenFileThumbnailWithSize(sourceID, info, kind, defaultThumbnailSize)
+}
+
+// OpenFileThumbnailWithSize 仅打开已落盘的指定档位正式缩略图缓存，绝不触发构建或原生抽帧。
+func (t *ThumbnailStore) OpenFileThumbnailWithSize(sourceID string, info os.FileInfo, kind storage.ResourceKind, size int) (*ThumbnailAsset, error) {
+	tier := normalizeThumbnailSize(size)
+	target := t.pathWithTier(sourceID, info, kind, tier)
+	etag := etagWithTier(thumbnailVersion(info, kind), tier)
 	return t.openFile(target, etag)
 }
 
 // OpenURLThumbnail 严格按当前 URL 指纹版本打开已回填缓存；未命中直接返回 os.ErrNotExist，
 // 不回退到 latestBySource，避免 ReplaceSource 后错显旧 URL 的缩略图。
 func (t *ThumbnailStore) OpenURLThumbnail(sourceID string, location string) (*ThumbnailAsset, error) {
-	if asset, err := t.openFile(t.urlArtworkPath(sourceID, location), `"`+urlArtworkVersion(location)+`"`); err == nil {
-		return asset, nil
-	}
-	target := t.urlPath(sourceID, location)
-	etag := `"` + urlThumbnailVersion(location) + `"`
-	return t.openFile(target, etag)
+	return t.OpenURLThumbnailWithSize(sourceID, location, defaultThumbnailSize)
 }
 
 // HasURLArtwork 检查远程音频内嵌封面是否已落盘。
@@ -362,22 +478,34 @@ func (t *ThumbnailStore) HasURLArtwork(sourceID string, location string) bool {
 	return err == nil
 }
 
-// OpenPendingThumbnail 仅打开已落盘的待添加文件临时缓存，绝不触发构建。
+// OpenPendingThumbnail 仅打开已落盘的默认 320px 待添加文件临时缓存，绝不触发构建。
 func (t *ThumbnailStore) OpenPendingThumbnail(originalPath string, info os.FileInfo) (*ThumbnailAsset, error) {
+	return t.OpenPendingThumbnailWithSize(originalPath, info, defaultThumbnailSize)
+}
+
+// OpenPendingThumbnailWithSize 仅打开已落盘的指定档位待添加文件临时缓存，绝不触发构建。
+func (t *ThumbnailStore) OpenPendingThumbnailWithSize(originalPath string, info os.FileInfo, size int) (*ThumbnailAsset, error) {
+	tier := normalizeThumbnailSize(size)
 	kind := core.ResourceKindForFile(originalPath)
 	fingerprint := fileFingerprintKey(originalPath, info, kind)
-	target := t.pendingPath(fingerprint)
-	etag := `"` + thumbnailVersion(info, kind) + `"`
+	target := t.pendingPathWithTier(fingerprint, tier)
+	etag := etagWithTier(thumbnailVersion(info, kind), tier)
 	return t.openFile(target, etag)
 }
 
-// GetOrBuildPendingThumbnail 为待添加文件获取或构建缩略图：命中 pending 缓存直接打开，未命中则走
-// 统一文件指纹 singleflight 构建并落盘到 pending-thumbnails/（受文件数与字节上限约束）。
+// GetOrBuildPendingThumbnail 为待添加文件获取或构建默认 320px 缩略图。
 func (t *ThumbnailStore) GetOrBuildPendingThumbnail(ctx context.Context, originalPath string, info os.FileInfo) (*ThumbnailAsset, error) {
+	return t.GetOrBuildPendingThumbnailWithSize(ctx, originalPath, info, defaultThumbnailSize)
+}
+
+// GetOrBuildPendingThumbnailWithSize 为待添加文件获取或构建指定档位缩略图：
+// 命中 pending 缓存直接打开，未命中则先尝试降序高档本地下采样，否则按档位 singleflight 构建并落盘。
+func (t *ThumbnailStore) GetOrBuildPendingThumbnailWithSize(ctx context.Context, originalPath string, info os.FileInfo, size int) (*ThumbnailAsset, error) {
+	tier := normalizeThumbnailSize(size)
 	kind := core.ResourceKindForFile(originalPath)
 	fingerprint := fileFingerprintKey(originalPath, info, kind)
-	pendingTarget := t.pendingPath(fingerprint)
-	etag := `"` + thumbnailVersion(info, kind) + `"`
+	pendingTarget := t.pendingPathWithTier(fingerprint, tier)
+	etag := etagWithTier(thumbnailVersion(info, kind), tier)
 
 	asset, err := t.openFile(pendingTarget, etag)
 	if err == nil {
@@ -387,35 +515,63 @@ func (t *ThumbnailStore) GetOrBuildPendingThumbnail(ctx context.Context, origina
 		return nil, err
 	}
 
+	if higherPath, ok := t.findHighestPendingCache(fingerprint, tier+1); ok {
+		sfKey := "pending-down|" + fingerprint + "|s" + strconv.Itoa(tier)
+		data, downErr := t.awaitFuncBuild(ctx, sfKey, func() ([]byte, error) {
+			return t.downsampleCachedFile(higherPath, tier)
+		})
+		if downErr == nil {
+			if pendingDir := t.pendingDirPath(); pendingDir != "" {
+				if mkErr := os.MkdirAll(pendingDir, 0o755); mkErr != nil {
+					log.Printf("interweave: pending thumbnail dir %s failed: %v", pendingDir, mkErr)
+				} else if writeErr := writeAtomically(pendingTarget, data); writeErr != nil {
+					log.Printf("interweave: pending thumbnail write %s failed: %v", pendingTarget, writeErr)
+				} else {
+					t.enforcePendingCap()
+				}
+			}
+			return t.openOrMemoryAsset(pendingTarget, etag, data, false), nil
+		}
+	}
+
 	if t.isNegativeCached(fingerprint) {
 		return nil, ErrUnsupportedThumbnail
 	}
 
-	data, err := t.awaitBuild(ctx, fingerprint, originalPath)
+	data, err := t.awaitBuildWithSize(ctx, fingerprint, fingerprint+tierSuffix(tier), originalPath, tier)
 	if err != nil {
 		return nil, err
 	}
 
 	if pendingDir := t.pendingDirPath(); pendingDir != "" {
 		if mkErr := os.MkdirAll(pendingDir, 0o755); mkErr != nil {
-			return nil, mkErr
+			return t.openOrMemoryAsset(pendingTarget, etag, data, false), nil
 		}
 		if writeErr := writeAtomically(pendingTarget, data); writeErr != nil {
-			return nil, writeErr
+			log.Printf("interweave: pending thumbnail write %s failed: %v", pendingTarget, writeErr)
+			return t.openOrMemoryAsset(pendingTarget, etag, data, false), nil
 		}
 		t.enforcePendingCap()
 	}
 
-	return t.openFile(pendingTarget, etag)
+	return t.openOrMemoryAsset(pendingTarget, etag, data, false), nil
 }
 
-// GetOrBuildThumbnail 处理一次正式缩略图获取或构建：
-//  1. 命中正式缓存直接打开；
-//  2. 未命中时若同文件指纹已存在 pending 缓存，通过硬链/原子拷贝无锁转交到正式目录；
-//  3. 仍未命中则按文件指纹 singleflight 去重并发构建并落盘。
+// GetOrBuildThumbnail 处理一次默认 320px 正式缩略图获取或构建。
 func (t *ThumbnailStore) GetOrBuildThumbnail(ctx context.Context, sourceID string, originalPath string, info os.FileInfo, kind storage.ResourceKind) (*ThumbnailAsset, error) {
-	target := t.path(sourceID, info, kind)
-	etag := `"` + thumbnailVersion(info, kind) + `"`
+	return t.GetOrBuildThumbnailWithSize(ctx, sourceID, originalPath, info, kind, defaultThumbnailSize)
+}
+
+// GetOrBuildThumbnailWithSize 处理一次指定档位正式缩略图获取或构建：
+//  1. 命中正式缓存直接打开；
+//  2. 未命中时若同文件指纹已存在 pending 缓存，批量转交全部已存在档位到正式目录；
+//  3. 降序查找同源同版本更高档位缓存，命中则本地下采样；
+//  4. 仍未命中则按文件指纹+档位 singleflight 去重并发构建并落盘（落盘失败返回内存字节）。
+func (t *ThumbnailStore) GetOrBuildThumbnailWithSize(ctx context.Context, sourceID string, originalPath string, info os.FileInfo, kind storage.ResourceKind, size int) (*ThumbnailAsset, error) {
+	tier := normalizeThumbnailSize(size)
+	ver := thumbnailVersion(info, kind)
+	target := t.pathWithTier(sourceID, info, kind, tier)
+	etag := etagWithTier(ver, tier)
 	asset, err := t.openFile(target, etag)
 	if err == nil {
 		t.recordThumbFile(target)
@@ -427,8 +583,7 @@ func (t *ThumbnailStore) GetOrBuildThumbnail(ctx context.Context, sourceID strin
 
 	fingerprint := fileFingerprintKey(originalPath, info, kind)
 	if pendingDir := t.pendingDirPath(); pendingDir != "" {
-		pendingTarget := t.pendingPath(fingerprint)
-		if handoffErr := handoffPendingToFormal(pendingTarget, target); handoffErr == nil {
+		if t.handoffAllPendingTiers(fingerprint, sourceID, info, kind) {
 			if handedAsset, openErr := t.openFile(target, etag); openErr == nil {
 				t.recordThumbFile(target)
 				return handedAsset, nil
@@ -436,19 +591,77 @@ func (t *ThumbnailStore) GetOrBuildThumbnail(ctx context.Context, sourceID strin
 		}
 	}
 
+	if higherPath, ok := t.findHighestFileCache(sourceID, info, kind, tier+1); ok {
+		sfKey := "file-down|" + sourceID + "|" + ver + "|s" + strconv.Itoa(tier)
+		data, downErr := t.awaitFuncBuild(ctx, sfKey, func() ([]byte, error) {
+			return t.downsampleCachedFile(higherPath, tier)
+		})
+		if downErr == nil {
+			if writeErr := writeAtomically(target, data); writeErr != nil {
+				log.Printf("interweave: thumbnail write %s failed: %v", target, writeErr)
+			} else {
+				t.recordThumbFile(target)
+			}
+			return t.openOrMemoryAsset(target, etag, data, false), nil
+		}
+	}
+
 	if t.isNegativeCached(fingerprint) {
 		return nil, ErrUnsupportedThumbnail
 	}
 
-	data, err := t.awaitBuild(ctx, fingerprint, originalPath)
+	data, err := t.awaitBuildWithSize(ctx, fingerprint, fingerprint+tierSuffix(tier), originalPath, tier)
 	if err != nil {
 		return nil, err
 	}
 	if err := writeAtomically(target, data); err != nil {
-		return nil, err
+		log.Printf("interweave: thumbnail write %s failed: %v", target, err)
+		return t.openOrMemoryAsset(target, etag, data, false), nil
 	}
 	t.recordThumbFile(target)
-	return t.openFile(target, etag)
+	return t.openOrMemoryAsset(target, etag, data, false), nil
+}
+
+func (t *ThumbnailStore) findHighestCache(minTier int, pathFor func(int) string) (string, bool) {
+	for i := len(thumbnailSizeTiers) - 1; i >= 0; i-- {
+		cand := thumbnailSizeTiers[i]
+		if cand < minTier {
+			break
+		}
+		p := pathFor(cand)
+		if _, err := os.Stat(p); err == nil {
+			return p, true
+		}
+	}
+	return "", false
+}
+
+func (t *ThumbnailStore) findHighestFileCache(sourceID string, info os.FileInfo, kind storage.ResourceKind, minTier int) (string, bool) {
+	return t.findHighestCache(minTier, func(cand int) string {
+		return t.pathWithTier(sourceID, info, kind, cand)
+	})
+}
+
+func (t *ThumbnailStore) findHighestPendingCache(fingerprint string, minTier int) (string, bool) {
+	return t.findHighestCache(minTier, func(cand int) string {
+		return t.pendingPathWithTier(fingerprint, cand)
+	})
+}
+
+func (t *ThumbnailStore) handoffAllPendingTiers(fingerprint, sourceID string, info os.FileInfo, kind storage.ResourceKind) bool {
+	any := false
+	for _, cand := range thumbnailSizeTiers {
+		pendingPath := t.pendingPathWithTier(fingerprint, cand)
+		formalTarget := t.pathWithTier(sourceID, info, kind, cand)
+		if err := handoffPendingToFormal(pendingPath, formalTarget); err == nil {
+			any = true
+			t.recordThumbFile(formalTarget)
+			if rmErr := os.Remove(pendingPath); rmErr != nil && !errors.Is(rmErr, os.ErrNotExist) {
+				log.Printf("interweave: cleanup pending thumbnail %s failed: %v", pendingPath, rmErr)
+			}
+		}
+	}
+	return any
 }
 
 // handoffPendingToFormal 将 pending 缓存无锁转交到正式缓存路径：
@@ -497,8 +710,59 @@ func (t *ThumbnailStore) recordNegativeCache(fingerprint string) {
 	}
 }
 
-// awaitBuild 以引用计数 singleflight 等待（或发起）一次同文件指纹构建。
+// awaitBuild 以引用计数 singleflight 等待（或发起）一次默认 320px 文件构建。
 func (t *ThumbnailStore) awaitBuild(ctx context.Context, key, originalPath string) ([]byte, error) {
+	return t.awaitBuildWithSize(ctx, key, key, originalPath, defaultThumbnailSize)
+}
+
+func (t *ThumbnailStore) awaitBuildWithSize(ctx context.Context, fingerprint, key, originalPath string, maxEdge int) ([]byte, error) {
+	return t.awaitSingleflight(ctx, key, func(buildCtx context.Context) ([]byte, error) {
+		kind := core.ResourceKindForFile(originalPath)
+		sem := t.buildSem
+		if kind == storage.ResourceKindVideo {
+			sem = t.videoSem
+		}
+
+		select {
+		case sem <- struct{}{}:
+			defer func() { <-sem }()
+		case <-buildCtx.Done():
+			return nil, buildCtx.Err()
+		case <-t.closeCh:
+			return nil, errThumbnailClosed
+		}
+
+		taskCtx, taskCancel := context.WithTimeout(buildCtx, t.effectiveTaskTimeout())
+		defer taskCancel()
+
+		thumb, err := t.buildFileThumbnailWithSize(taskCtx, originalPath, kind, maxEdge)
+		if err == nil && taskCtx.Err() != nil {
+			return nil, taskCtx.Err()
+		}
+		if errors.Is(err, ErrUnsupportedThumbnail) && taskCtx.Err() == nil {
+			// 负缓存按文件指纹而非档位：格式不支持与尺寸无关
+			t.recordNegativeCache(fingerprint)
+		}
+		return thumb, err
+	})
+}
+
+// awaitFuncBuild 在 buildSem 与 singleflight 约束下执行自定义缩放/解码构建任务。
+func (t *ThumbnailStore) awaitFuncBuild(ctx context.Context, key string, fn func() ([]byte, error)) ([]byte, error) {
+	return t.awaitSingleflight(ctx, key, func(buildCtx context.Context) ([]byte, error) {
+		select {
+		case t.buildSem <- struct{}{}:
+			defer func() { <-t.buildSem }()
+		case <-buildCtx.Done():
+			return nil, buildCtx.Err()
+		case <-t.closeCh:
+			return nil, errThumbnailClosed
+		}
+		return fn()
+	})
+}
+
+func (t *ThumbnailStore) awaitSingleflight(ctx context.Context, key string, work func(context.Context) ([]byte, error)) ([]byte, error) {
 	t.ensureInit()
 
 	t.mu.Lock()
@@ -510,13 +774,16 @@ func (t *ThumbnailStore) awaitBuild(ctx context.Context, key, originalPath strin
 	if joined {
 		call.waiters++
 	} else {
-		// 超时预算在 runBuild 拿到并发槽位后再计时，避免大量缩略图排队等待槽位时提前超时。
 		buildCtx, cancel := context.WithCancel(t.closeCtx)
 		call = &thumbCall{done: make(chan struct{}), cancel: cancel, waiters: 1}
 		t.inflight[key] = call
-		// wg.Add 必须在锁内且确认未关闭后执行，杜绝与 Close 的 wg.Wait 并发 Add。
 		t.wg.Add(1)
-		go t.runBuild(buildCtx, call, key, originalPath)
+		go func() {
+			defer t.wg.Done()
+			defer call.cancel()
+			data, err := work(buildCtx)
+			t.finishCall(key, call, data, err)
+		}()
 	}
 	t.mu.Unlock()
 
@@ -546,76 +813,55 @@ func (t *ThumbnailStore) abandonCall(key string, call *thumbCall) {
 	}
 }
 
-// runBuild 是去重后的唯一构建协程：按视频/图片分派到独立并发信号量，执行解码或原生抽帧，
-// 仅对稳定不可提取的 ErrUnsupportedThumbnail 写入短负缓存。
-func (t *ThumbnailStore) runBuild(buildCtx context.Context, call *thumbCall, key, originalPath string) {
-	defer t.wg.Done()
-	defer call.cancel()
-
-	kind := core.ResourceKindForFile(originalPath)
-	sem := t.buildSem
-	if kind == storage.ResourceKindVideo {
-		sem = t.videoSem
-	}
-
-	select {
-	case sem <- struct{}{}:
-		defer func() { <-sem }()
-	case <-buildCtx.Done():
-		t.finishCall(key, call, nil, buildCtx.Err())
-		return
-	case <-t.closeCh:
-		t.finishCall(key, call, nil, errThumbnailClosed)
-		return
-	}
-
-	taskCtx, taskCancel := context.WithTimeout(buildCtx, t.effectiveTaskTimeout())
-	defer taskCancel()
-
-	thumb, err := t.buildFileThumbnail(taskCtx, originalPath, kind)
-	if err == nil && taskCtx.Err() != nil {
-		t.finishCall(key, call, nil, taskCtx.Err())
-		return
-	}
-	if errors.Is(err, ErrUnsupportedThumbnail) && taskCtx.Err() == nil {
-		t.recordNegativeCache(key)
-	}
-	t.finishCall(key, call, thumb, err)
+// buildFileThumbnail 按默认 320px 构造本地文件缩略图。
+func (t *ThumbnailStore) buildFileThumbnail(ctx context.Context, originalPath string, kind storage.ResourceKind) ([]byte, error) {
+	return t.buildFileThumbnailWithSize(ctx, originalPath, kind, defaultThumbnailSize)
 }
 
-// buildFileThumbnail 按 kind 选择降级链：图片走 Go 解码，视频/音频/文档先取内嵌封面，
-// 再回退平台原生缩略图（视频使用抽帧模式）。不在 ThumbnailAllowed 白名单内的类型直接拒绝。
-func (t *ThumbnailStore) buildFileThumbnail(ctx context.Context, originalPath string, kind storage.ResourceKind) ([]byte, error) {
+// buildFileThumbnailWithSize 按 kind 选择降级链并透传目标 maxEdge：图片走 Go 解码，
+// 视频/音频/文档先取内嵌封面，再回退平台原生缩略图（视频使用抽帧模式）。
+func (t *ThumbnailStore) buildFileThumbnailWithSize(ctx context.Context, originalPath string, kind storage.ResourceKind, maxEdge int) ([]byte, error) {
 	if !core.ThumbnailAllowed(kind, originalPath) {
 		return nil, ErrUnsupportedThumbnail
 	}
+	maxEdge = normalizeThumbnailSize(maxEdge)
 	switch kind {
 	case storage.ResourceKindImage:
-		data, err := buildThumbnailFn(originalPath)
+		var data []byte
+		var err error
+		if maxEdge == defaultThumbnailSize {
+			data, err = buildThumbnailFn(originalPath)
+		} else {
+			data, err = buildThumbnailWithSize(originalPath, maxEdge)
+		}
 		if err == nil {
 			return data, nil
 		}
 		if !errors.Is(err, ErrUnsupportedThumbnail) {
 			return nil, err
 		}
-		return nativeThumbnail(ctx, originalPath, nativeThumbStill)
+		return nativeThumbnailWithSize(ctx, originalPath, nativeThumbStill, maxEdge)
 	case storage.ResourceKindVideo:
-		if data, err := t.buildEmbeddedArtworkThumbnail(ctx, originalPath); err == nil {
+		if data, err := t.buildEmbeddedArtworkThumbnailWithSize(ctx, originalPath, maxEdge); err == nil {
 			return data, nil
 		}
-		return nativeThumbnail(ctx, originalPath, nativeThumbVideoFrame)
+		return nativeThumbnailWithSize(ctx, originalPath, nativeThumbVideoFrame, maxEdge)
 	case storage.ResourceKindAudio, storage.ResourceKindDocument:
-		if data, err := t.buildEmbeddedArtworkThumbnail(ctx, originalPath); err == nil {
+		if data, err := t.buildEmbeddedArtworkThumbnailWithSize(ctx, originalPath, maxEdge); err == nil {
 			return data, nil
 		}
-		return nativeThumbnail(ctx, originalPath, nativeThumbStill)
+		return nativeThumbnailWithSize(ctx, originalPath, nativeThumbStill, maxEdge)
 	default:
 		return nil, ErrUnsupportedThumbnail
 	}
 }
 
-// buildEmbeddedArtworkThumbnail 在 artworkSem 内完成内嵌封面读取与解码，避免并发解码造成内存尖峰。
-func (t *ThumbnailStore) buildEmbeddedArtworkThumbnail(ctx context.Context, originalPath string) ([]byte, error) {
+func (t *ThumbnailStore) downsampleCachedFile(cachedPath string, targetTier int) ([]byte, error) {
+	return buildThumbnailWithSize(cachedPath, normalizeThumbnailSize(targetTier))
+}
+
+// buildEmbeddedArtworkThumbnailWithSize 在 artworkSem 内完成内嵌封面读取与按尺寸解码。
+func (t *ThumbnailStore) buildEmbeddedArtworkThumbnailWithSize(ctx context.Context, originalPath string, maxEdge int) ([]byte, error) {
 	select {
 	case t.artworkSem <- struct{}{}:
 		defer func() { <-t.artworkSem }()
@@ -628,7 +874,7 @@ func (t *ThumbnailStore) buildEmbeddedArtworkThumbnail(ctx context.Context, orig
 	if err != nil {
 		return nil, err
 	}
-	return buildThumbnailFromBytes(raw)
+	return buildThumbnailFromBytesWithSize(raw, maxEdge)
 }
 
 func extractArtworkFile(originalPath string) ([]byte, error) {
@@ -649,7 +895,11 @@ func extractArtworkFile(originalPath string) ([]byte, error) {
 }
 
 func nativeThumbnail(ctx context.Context, originalPath string, mode nativeThumbMode) ([]byte, error) {
-	data, err := extractNativeThumbnailFn(ctx, originalPath, mode, thumbnailMaxEdge)
+	return nativeThumbnailWithSize(ctx, originalPath, mode, defaultThumbnailSize)
+}
+
+func nativeThumbnailWithSize(ctx context.Context, originalPath string, mode nativeThumbMode, maxEdge int) ([]byte, error) {
+	data, err := extractNativeThumbnailFn(ctx, originalPath, mode, normalizeThumbnailSize(maxEdge))
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
@@ -751,23 +1001,48 @@ func cleanDirContents(dir string) {
 	}
 }
 
-// OpenCachedThumbnail 在原文件不可用时打开该 Source 最近写入的缓存，不访问原文件。
-// 查询走离线索引：首次调用按目录真实内容一次性建索引，此后命中 O(1)、未命中直接
-// os.ErrNotExist——非图片 Source 的负查询不再每次重扫目录。索引指向的文件被外部
-// 清理时按 CAS 自愈移除条目，不覆盖并发登记的更新文件。
+// OpenCachedThumbnail 在原文件不可用时打开该 Source 最近版本的最高档缓存。
 func (t *ThumbnailStore) OpenCachedThumbnail(sourceID string) (*ThumbnailAsset, error) {
+	return t.OpenCachedThumbnailWithSize(sourceID, defaultThumbnailSize)
+}
+
+// OpenCachedThumbnailWithSize 在原文件不可用时打开该 Source 最新版本的最高档位缓存。
+// 当实际返回档位 != 请求档位时，标记 Fallback: true（下发 Cache-Control: no-store）并使用真实文件 ETag。
+func (t *ThumbnailStore) OpenCachedThumbnailWithSize(sourceID string, size int) (*ThumbnailAsset, error) {
+	tier := normalizeThumbnailSize(size)
 	entry, ok := t.latestCached(sourceID)
 	if !ok {
 		return nil, os.ErrNotExist
 	}
-	asset, err := t.openFile(filepath.Join(t.dir, entry.filename), `"`+entry.filename+`"`)
+	etag := `"` + entry.filename + `"`
+	asset, err := t.openFile(filepath.Join(t.dir, entry.filename), etag)
 	if errors.Is(err, os.ErrNotExist) {
 		t.forgetCachedThumbCAS(sourceID, entry.filename)
+	}
+	if err == nil {
+		asset.Fallback = entry.tier != tier
 	}
 	return asset, err
 }
 
-// ensureOfflineIndex 在首次离线查询时按目录真实内容一次性建立全量索引。
+func preferCachedThumb(candidate, current cachedThumb) bool {
+	if candidate.baseVersion == current.baseVersion {
+		if candidate.tier != current.tier {
+			return candidate.tier > current.tier
+		}
+		return candidate.modTime.After(current.modTime)
+	}
+	if !candidate.modTime.Equal(current.modTime) {
+		return candidate.modTime.After(current.modTime)
+	}
+	if candidate.tier != current.tier {
+		return candidate.tier > current.tier
+	}
+	return candidate.filename > current.filename
+}
+
+// ensureOfflineIndex 在首次离线查询时按目录真实内容一次性建立全量索引：
+// 按 (sourceID, baseVersion) 分组，优先选取最新 ModTime 版本组内的最高档位。
 func (t *ThumbnailStore) ensureOfflineIndex() {
 	t.indexMu.RLock()
 	indexed := t.indexed
@@ -784,25 +1059,47 @@ func (t *ThumbnailStore) ensureOfflineIndex() {
 	if err != nil {
 		return
 	}
-	latest := make(map[string]cachedThumb)
+	type versionKey struct {
+		sourceID    string
+		baseVersion string
+	}
+	groups := make(map[versionKey]cachedThumb)
 	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".jpg") {
+		if entry.IsDir() {
 			continue
 		}
-		stem := strings.TrimSuffix(entry.Name(), ".jpg")
-		dot := strings.IndexByte(stem, '.')
-		if dot <= 0 {
+		sourceID, baseVer, tier, ok := parseThumbFilename(entry.Name())
+		if !ok {
 			continue
 		}
 		info, err := entry.Info()
 		if err != nil {
 			continue
 		}
-		sourceID := stem[:dot]
-		current, ok := latest[sourceID]
-		if !ok || info.ModTime().After(current.modTime) ||
-			(info.ModTime().Equal(current.modTime) && entry.Name() > current.filename) {
-			latest[sourceID] = cachedThumb{filename: entry.Name(), modTime: info.ModTime()}
+		gk := versionKey{sourceID: sourceID, baseVersion: baseVer}
+		cur, exists := groups[gk]
+		maxMod := info.ModTime()
+		if exists && cur.modTime.After(maxMod) {
+			maxMod = cur.modTime
+		}
+		cand := cachedThumb{
+			filename:    entry.Name(),
+			baseVersion: baseVer,
+			tier:        tier,
+			modTime:     maxMod,
+		}
+		if !exists || tier > cur.tier || (tier == cur.tier && info.ModTime().After(cur.modTime)) {
+			groups[gk] = cand
+		} else {
+			cur.modTime = maxMod
+			groups[gk] = cur
+		}
+	}
+	latest := make(map[string]cachedThumb)
+	for gk, cand := range groups {
+		cur, exists := latest[gk.sourceID]
+		if !exists || preferCachedThumb(cand, cur) {
+			latest[gk.sourceID] = cand
 		}
 	}
 	t.latestBySource = latest
@@ -831,6 +1128,16 @@ func (t *ThumbnailStore) recordThumbFile(target string) {
 }
 
 func (t *ThumbnailStore) recordCachedThumb(sourceID, filename string, modTime time.Time) {
+	_, baseVer, tier, okParse := parseThumbFilename(filename)
+	if !okParse {
+		return
+	}
+	cand := cachedThumb{
+		filename:    filename,
+		baseVersion: baseVer,
+		tier:        tier,
+		modTime:     modTime,
+	}
 	t.indexMu.RLock()
 	indexed := t.indexed
 	current, ok := t.latestBySource[sourceID]
@@ -847,8 +1154,8 @@ func (t *ThumbnailStore) recordCachedThumb(sourceID, filename string, modTime ti
 	if ok && current.filename == filename {
 		return
 	}
-	if !ok || modTime.After(current.modTime) {
-		t.latestBySource[sourceID] = cachedThumb{filename: filename, modTime: modTime}
+	if !ok || preferCachedThumb(cand, current) {
+		t.latestBySource[sourceID] = cand
 	}
 }
 
@@ -913,6 +1220,9 @@ func (t *ThumbnailStore) SaveURL(sourceID string, location string, data []byte) 
 	}
 	t.urlSaveMu.Lock()
 	defer t.urlSaveMu.Unlock()
+
+	t.bumpURLGenLocked(sourceID)
+	t.clearRemoteNegCache(locationHash(location))
 
 	target := t.urlPath(sourceID, location)
 	if writeAtomically(target, data) != nil {
@@ -1068,24 +1378,23 @@ func (t *ThumbnailStore) pruneStale(ctx context.Context, entries []thumbnailPrun
 			return
 		}
 		name := file.Name()
-		if file.IsDir() || !strings.HasSuffix(name, ".jpg") {
+		if file.IsDir() {
 			continue
 		}
-		stem := strings.TrimSuffix(name, ".jpg")
-		dot := strings.IndexByte(stem, '.')
-		if dot <= 0 {
+		sourceID, baseVer, _, ok := parseThumbFilename(name)
+		if !ok {
 			continue
 		}
-		if entry, ok := byID[stem[:dot]]; ok {
+		if entry, exists := byID[sourceID]; exists {
 			if len(entry.Versions) == 0 {
 				continue
 			}
-			if _, keep := entry.Versions[stem[dot+1:]]; keep {
+			if _, keep := entry.Versions[baseVer]; keep {
 				continue
 			}
 		}
 		_ = os.Remove(filepath.Join(t.dir, name))
-		t.forgetCachedThumbCAS(stem[:dot], name)
+		t.forgetCachedThumbCAS(sourceID, name)
 	}
 }
 
@@ -1115,26 +1424,39 @@ var buildThumbnailFn = buildThumbnail
 // 消除了重复遍历。生产代码不得在运行期改写。
 var readDirFn = os.ReadDir
 
-// buildThumbnail 解码原文件并产出缩略图字节。格式不受支持时返回 ErrUnsupportedThumbnail。
+// buildThumbnail 解码原文件并产出默认 320px 缩略图字节。格式不受支持时返回 ErrUnsupportedThumbnail。
 func buildThumbnail(originalPath string) ([]byte, error) {
+	return buildThumbnailWithSize(originalPath, defaultThumbnailSize)
+}
+
+func buildThumbnailWithSize(originalPath string, maxEdge int) ([]byte, error) {
 	file, err := os.Open(originalPath)
 	if err != nil {
 		return nil, err
 	}
 	defer file.Close()
-	return buildThumbnailFromReader(file)
+	return buildThumbnailFromReaderWithSize(file, maxEdge)
 }
 
-// buildThumbnailFromBytes 把内嵌封面原始字节解码为标准缩略图；调用方负责并发闸门。
+// buildThumbnailFromBytes 把内嵌封面原始字节解码为默认 320px 缩略图；调用方负责并发闸门。
 func buildThumbnailFromBytes(raw []byte) ([]byte, error) {
+	return buildThumbnailFromBytesWithSize(raw, defaultThumbnailSize)
+}
+
+func buildThumbnailFromBytesWithSize(raw []byte, maxEdge int) ([]byte, error) {
 	if len(raw) == 0 {
 		return nil, ErrUnsupportedThumbnail
 	}
-	return buildThumbnailFromReader(bytes.NewReader(raw))
+	return buildThumbnailFromReaderWithSize(bytes.NewReader(raw), maxEdge)
 }
 
-// buildThumbnailFromReader 是文件与内嵌封面共用的解码、定向、缩放与编码路径。
+// buildThumbnailFromReader 是文件与内嵌封面共用的解码、定向、缩放与编码路径（默认 320px）。
 func buildThumbnailFromReader(reader io.ReadSeeker) ([]byte, error) {
+	return buildThumbnailFromReaderWithSize(reader, defaultThumbnailSize)
+}
+
+func buildThumbnailFromReaderWithSize(reader io.ReadSeeker, maxEdge int) ([]byte, error) {
+	maxEdge = normalizeThumbnailSize(maxEdge)
 	config, format, err := image.DecodeConfig(reader)
 	if err != nil {
 		if errors.Is(err, image.ErrFormat) {
@@ -1163,7 +1485,7 @@ func buildThumbnailFromReader(reader io.ReadSeeker) ([]byte, error) {
 		return nil, err
 	}
 
-	scaled := fitThumbnail(decoded)
+	scaled := fitThumbnailWithSize(decoded, maxEdge)
 	if scaled == nil {
 		return nil, ErrUnsupportedThumbnail
 	}
@@ -1174,10 +1496,13 @@ func buildThumbnailFromReader(reader io.ReadSeeker) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-// checkImagePixels 在 Decode 之前拒绝超大像素图，避免解码期内存尖峰。
+// checkImagePixels 在 Decode 之前拒绝超大像素图或单边超限图，避免解码期内存尖峰。
 func checkImagePixels(config image.Config) error {
 	if config.Width <= 0 || config.Height <= 0 {
 		return errors.New("thumbnail: empty image")
+	}
+	if config.Width > maxThumbnailEdge || config.Height > maxThumbnailEdge {
+		return ErrUnsupportedThumbnail
 	}
 	if int64(config.Width)*int64(config.Height) > maxThumbnailPixels {
 		return ErrUnsupportedThumbnail
@@ -1187,12 +1512,17 @@ func checkImagePixels(config image.Config) error {
 
 // fitThumbnail 等比缩到最长边不超过 thumbnailMaxEdge，只缩小不放大。
 func fitThumbnail(src image.Image) *image.RGBA {
+	return fitThumbnailWithSize(src, defaultThumbnailSize)
+}
+
+func fitThumbnailWithSize(src image.Image, maxEdge int) *image.RGBA {
+	maxEdge = normalizeThumbnailSize(maxEdge)
 	bounds := src.Bounds()
 	width, height := bounds.Dx(), bounds.Dy()
 	if width <= 0 || height <= 0 {
 		return nil
 	}
-	scale := math.Min(1, float64(thumbnailMaxEdge)/math.Max(float64(width), float64(height)))
+	scale := math.Min(1, float64(maxEdge)/math.Max(float64(width), float64(height)))
 	targetW := max(1, int(math.Round(float64(width)*scale)))
 	targetH := max(1, int(math.Round(float64(height)*scale)))
 	dst := image.NewRGBA(image.Rect(0, 0, targetW, targetH))

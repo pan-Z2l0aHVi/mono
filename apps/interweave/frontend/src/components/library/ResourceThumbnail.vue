@@ -2,10 +2,12 @@
 import { lucideTriangleAlert } from '@greypan/web-ui/icons'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
+import { useAdaptiveThumbnailUrl } from '@/composables/useAdaptiveThumbnailUrl'
 import type { ResourceKind, ResourceSourceView } from '@/stores/library'
 
+import AdaptiveThumbnailSlots from './AdaptiveThumbnailSlots.vue'
 import { resourceIcon, resourceKindClass, unavailableResourceIcon } from './presentation'
-import { appendQueryParam, appendVideoPosterFragment, isCrossOriginMediaUrl } from './thumbnail'
+import { appendVideoPosterFragment } from './thumbnail'
 import { getThumbnailVersion, markThumbnailKnownCached } from './thumbnailState'
 
 const LOADING_REVEAL_DELAY_MS = 250
@@ -13,6 +15,7 @@ const LOADING_REVEAL_DELAY_MS = 250
 const props = defineProps<{
   kind: ResourceKind
   detail?: boolean
+  hintSize?: number
   unavailable?: boolean
   source: ResourceSourceView | null
   mediaUrl: string | null
@@ -23,8 +26,9 @@ const props = defineProps<{
   thumbnailUrl?: string | null
 }>()
 
+const containerRef = ref<HTMLElement | null>(null)
 const faviconRef = ref<HTMLImageElement | null>(null)
-const serverThumbRef = ref<HTMLImageElement | null>(null)
+const slotImgRefs = ref<[HTMLImageElement | null, HTMLImageElement | null]>([null, null])
 const imageRef = ref<HTMLImageElement | null>(null)
 const videoRef = ref<HTMLVideoElement | null>(null)
 const faviconReady = ref(false)
@@ -35,8 +39,6 @@ const imageReady = ref(false)
 const mediaFailed = ref(false)
 const videoReady = ref(false)
 const videoFailed = ref(false)
-const serverThumbFailed = ref(false)
-const serverThumbReady = ref(false)
 const showPendingIndicators = ref(false)
 const mediaKey = ref(0)
 
@@ -44,15 +46,29 @@ let unmounted = false
 let pendingRevealTimer: ReturnType<typeof setTimeout> | null = null
 
 const thumbVersion = computed(() => getThumbnailVersion(props.source?.id))
+const fallbackEdge = computed(() => (props.hintSize && props.hintSize > 0 ? props.hintSize : props.detail ? 96 : 40))
 
-const resolvedThumbnailUrl = computed(() => {
-  if (!props.thumbnailUrl) return null
-  return thumbVersion.value > 0
-    ? appendQueryParam(props.thumbnailUrl, 'v', String(thumbVersion.value))
-    : props.thumbnailUrl
+const isSupportedServerThumbKind = computed(
+  () => props.kind === 'image' || props.kind === 'video' || props.kind === 'audio' || props.kind === 'document'
+)
+
+const skipServerThumb = computed(() => !props.thumbnailUrl || !isSupportedServerThumbKind.value)
+
+const adaptive = useAdaptiveThumbnailUrl({
+  targetRef: containerRef,
+  baseUrl: () => props.thumbnailUrl,
+  fallbackWidth: fallbackEdge,
+  fallbackHeight: fallbackEdge,
+  version: thumbVersion,
+  skip: skipServerThumb,
+  onLoad: () => {
+    if (props.source?.id) {
+      markThumbnailKnownCached(props.source.id, props.source.location)
+    }
+  }
 })
 
-// 图像兜底地址：仅在图像且服务端缩略图缺席/404 时启用纯 <img> 展示（如 SVG 或尚未回填的远端直链图像）。
+// 图像兜底地址：仅在图像且服务端缩略图缺席/失败/静态跳过（如 SVG）时启用纯 <img> 展示。
 const displayImageFallbackUrl = computed(() => {
   if (props.kind !== 'image') return null
   if (props.mediaUrl) {
@@ -72,16 +88,9 @@ const displayVideoFallbackUrl = computed(() => {
   return appendVideoPosterFragment(props.source.location)
 })
 
-// 正式与待添加的图像/视频/音乐来源均优先走后端缩略图（音乐提取内嵌封面）；失效 file 来源仍可命中离线缩略图缓存。
+// 正式与待添加的图像/视频/音乐/文档来源均优先走后端缩略图；失效 file 来源仍可命中离线缩略图缓存。
 const serverThumbActive = computed(
-  () =>
-    Boolean(resolvedThumbnailUrl.value) &&
-    !serverThumbFailed.value &&
-    (props.kind === 'image' || props.kind === 'video' || props.kind === 'audio' || props.kind === 'document')
-)
-
-const serverThumbCrossOrigin = computed(() =>
-  isCrossOriginMediaUrl(resolvedThumbnailUrl.value) ? 'anonymous' : undefined
+  () => !skipServerThumb.value && !adaptive.failed.value && Boolean(adaptive.activeSrc.value)
 )
 
 const imageFallbackActive = computed(
@@ -108,11 +117,12 @@ function isImageElementComplete(el: HTMLImageElement | null, expectedSrc: string
   return el.getAttribute('src') === expectedSrc && el.complete && el.naturalWidth > 0
 }
 
-const serverThumbIsReady = computed(
-  () =>
-    serverThumbActive.value &&
-    (serverThumbReady.value || isImageElementComplete(serverThumbRef.value, resolvedThumbnailUrl.value))
-)
+const serverThumbIsReady = computed(() => {
+  if (!serverThumbActive.value) return false
+  if (adaptive.isReady.value) return true
+  const idx = adaptive.activeSlot.value
+  return isImageElementComplete(slotImgRefs.value[idx], adaptive.slots.value[idx].src)
+})
 
 const imageFallbackIsReady = computed(
   () =>
@@ -178,7 +188,8 @@ watch(
       props.source?.location,
       props.mediaUrl,
       props.source?.available,
-      resolvedThumbnailUrl.value,
+      props.thumbnailUrl,
+      thumbVersion.value,
       favicon.value
     ] as const,
   (next, previous) => {
@@ -190,7 +201,8 @@ watch(
       next[3] === previous[3] &&
       next[4] === previous[4] &&
       next[5] === previous[5] &&
-      next[6] === previous[6]
+      next[6] === previous[6] &&
+      next[7] === previous[7]
     ) {
       return
     }
@@ -201,8 +213,6 @@ watch(
     mediaFailed.value = false
     videoReady.value = false
     videoFailed.value = false
-    serverThumbFailed.value = false
-    serverThumbReady.value = false
     faviconReady.value = false
     faviconFailed.value = false
     clearPendingIndicators()
@@ -218,16 +228,12 @@ onBeforeUnmount(() => {
   clearPendingIndicators()
 })
 
-function handleServerThumbLoad() {
-  serverThumbReady.value = true
-  if (props.source?.id) {
-    markThumbnailKnownCached(props.source.id, props.source.location)
+function setSlotImgRef(el: unknown, slotIdx: 0 | 1) {
+  const img = el instanceof HTMLImageElement ? el : null
+  slotImgRefs.value[slotIdx] = img
+  if (img) {
+    adaptive.syncCachedComplete(img, slotIdx)
   }
-}
-
-function handleServerThumbError() {
-  serverThumbFailed.value = true
-  serverThumbReady.value = false
 }
 
 function handleImageLoad() {
@@ -252,7 +258,7 @@ function handleVideoFallbackError() {
 </script>
 
 <template>
-  <div class="relative size-10 shrink-0 rounded-[10px]">
+  <div ref="containerRef" class="relative size-10 shrink-0 rounded-[10px]">
     <div
       class="relative grid size-full place-items-center overflow-hidden rounded-[inherit]"
       :class="[resourceKindClass(kind), unavailable && !detail ? 'opacity-60' : '']"
@@ -271,20 +277,15 @@ function handleVideoFallbackError() {
         @load="faviconReady = true"
         @error="faviconFailed = true"
       />
-      <img
+      <AdaptiveThumbnailSlots
         v-if="serverThumbActive"
-        ref="serverThumbRef"
-        :key="`server-thumb-${mediaKey}`"
-        :src="resolvedThumbnailUrl ?? undefined"
-        :crossorigin="serverThumbCrossOrigin"
-        class="size-full object-cover [-webkit-user-drag:none]"
-        :class="serverThumbIsReady ? 'opacity-100' : 'pointer-events-none opacity-0'"
-        alt=""
-        draggable="false"
-        loading="lazy"
-        decoding="async"
-        @load="handleServerThumbLoad"
-        @error="handleServerThumbError"
+        :slots="adaptive.slots.value"
+        :active-slot="adaptive.activeSlot.value"
+        :ready="serverThumbIsReady"
+        img-class="size-full object-cover [-webkit-user-drag:none]"
+        @img-ref="setSlotImgRef"
+        @load="adaptive.onSlotLoad"
+        @error="adaptive.onSlotError"
       />
       <img
         v-if="imageFallbackActive"

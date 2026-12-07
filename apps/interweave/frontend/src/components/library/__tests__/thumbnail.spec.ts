@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vite-plus/test'
 
-import { appendQueryParam, isBlackFrame, isCrossOriginMediaUrl, redactSessionMediaUrl } from '../thumbnail'
+import {
+  appendQueryParam,
+  buildAdaptiveThumbnailUrl,
+  isBlackFrame,
+  isCrossOriginMediaUrl,
+  redactSessionMediaUrl,
+  selectThumbnailSizeTier
+} from '../thumbnail'
 
 describe('resource thumbnail utilities', () => {
   it('识别透明与全黑像素，但保留非黑帧', () => {
@@ -26,6 +33,38 @@ describe('resource thumbnail utilities', () => {
     )
     expect(appendQueryParam('http://127.0.0.1:45678/s/tok/resource-thumbnail/s1', 'v', '3')).toBe(
       'http://127.0.0.1:45678/s/tok/resource-thumbnail/s1?v=3'
+    )
+  })
+
+  it('selectThumbnailSizeTier 正确按宽高、DPR 分桶并包含降档迟滞', () => {
+    expect(selectThumbnailSizeTier(0, 0, 1)).toBe(320)
+    expect(selectThumbnailSizeTier(40, 40, 1)).toBe(160)
+    expect(selectThumbnailSizeTier(40, 40, 2)).toBe(160)
+    expect(selectThumbnailSizeTier(96, 96, 2)).toBe(320)
+    expect(selectThumbnailSizeTier(340, 200, 2)).toBe(960)
+    expect(selectThumbnailSizeTier(800, 800, 2)).toBe(1280)
+    // 降档迟滞：当前 640 档位，物理像素 318px（接近 320 边界）不立即降档
+    expect(selectThumbnailSizeTier(318, 200, 1, 640)).toBe(640)
+    // 物理像素降到 280px（低于 320*0.92=294.4 且差 >=16px）才降到 320
+    expect(selectThumbnailSizeTier(280, 200, 1, 640)).toBe(320)
+    // 跨 >=2 档降档时，若目标 320 未过迟滞阈值但 640 满足，则阶梯降到 640 而非卡在 960
+    expect(selectThumbnailSizeTier(310, 200, 1, 960)).toBe(640)
+  })
+
+  it('buildAdaptiveThumbnailUrl 兼容默认 320 省略参数并仅对后端缩略图路由生效', () => {
+    expect(buildAdaptiveThumbnailUrl(null, 640)).toBeNull()
+    expect(buildAdaptiveThumbnailUrl('data:image/png;base64,AA==', 640, 1)).toBe('data:image/png;base64,AA==')
+    expect(buildAdaptiveThumbnailUrl('https://cdn.example.com/pic.jpg?token=abc', 640, 1)).toBe(
+      'https://cdn.example.com/pic.jpg?token=abc'
+    )
+    expect(buildAdaptiveThumbnailUrl('/resource-thumbnail/s1', 320)).toBe('/resource-thumbnail/s1')
+    expect(buildAdaptiveThumbnailUrl('/resource-thumbnail/s1', 320, 2)).toBe('/resource-thumbnail/s1?v=2')
+    expect(buildAdaptiveThumbnailUrl('/resource-thumbnail/s1', 640)).toBe('/resource-thumbnail/s1?size=640')
+    expect(buildAdaptiveThumbnailUrl('/pending-resource-thumbnail/tok', 960, 1)).toBe(
+      '/pending-resource-thumbnail/tok?size=960&v=1'
+    )
+    expect(buildAdaptiveThumbnailUrl('http://127.0.0.1:45678/s/tok/resource-thumbnail/s1', 1280, 3)).toBe(
+      'http://127.0.0.1:45678/s/tok/resource-thumbnail/s1?size=1280&v=3'
     )
   })
 })

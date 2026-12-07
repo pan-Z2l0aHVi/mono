@@ -1,0 +1,184 @@
+/* oxlint-disable react-hooks/rules-of-hooks */
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { defineComponent, h, nextTick, ref, createApp } from 'vue'
+
+import { resetAdaptiveThumbnailGlobalsForTest, useAdaptiveThumbnailUrl } from '../useAdaptiveThumbnailUrl'
+
+class MockResizeObserver {
+  static instances: MockResizeObserver[] = []
+  callback: ResizeObserverCallback
+  observed = new Set<Element>()
+
+  constructor(callback: ResizeObserverCallback) {
+    this.callback = callback
+    MockResizeObserver.instances.push(this)
+  }
+
+  observe(target: Element) {
+    this.observed.add(target)
+  }
+
+  unobserve(target: Element) {
+    this.observed.delete(target)
+  }
+
+  disconnect() {
+    this.observed.clear()
+  }
+
+  trigger(target: Element, width: number, height: number) {
+    this.callback(
+      [
+        {
+          target,
+          contentRect: { width, height } as DOMRectReadOnly,
+          borderBoxSize: [],
+          contentBoxSize: [],
+          devicePixelContentBoxSize: []
+        }
+      ],
+      this as unknown as ResizeObserver
+    )
+  }
+}
+
+describe('useAdaptiveThumbnailUrl', () => {
+  const origResizeObserver = window.ResizeObserver
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    MockResizeObserver.instances = []
+    Object.defineProperty(window, 'ResizeObserver', {
+      configurable: true,
+      value: MockResizeObserver
+    })
+    Object.defineProperty(window, 'devicePixelRatio', {
+      configurable: true,
+      value: 1
+    })
+    resetAdaptiveThumbnailGlobalsForTest()
+  })
+
+  afterEach(() => {
+    resetAdaptiveThumbnailGlobalsForTest()
+    Object.defineProperty(window, 'ResizeObserver', {
+      configurable: true,
+      value: origResizeObserver
+    })
+    vi.useRealTimers()
+    document.body.innerHTML = ''
+  })
+
+  it('支持 ResizeObserver 忽略 0x0、防抖升档、双槽位晋升以及新档失败保留旧图', async () => {
+    let api!: ReturnType<typeof useAdaptiveThumbnailUrl>
+    const Comp = defineComponent({
+      setup() {
+        const elRef = ref<HTMLElement | null>(null)
+        api = useAdaptiveThumbnailUrl({
+          targetRef: elRef,
+          baseUrl: '/resource-thumbnail/src-1',
+          fallbackWidth: 200,
+          fallbackHeight: 200,
+          debounceMs: 150
+        })
+        return () => h('div', { ref: elRef })
+      }
+    })
+
+    const host = document.createElement('div')
+    document.body.append(host)
+    const app = createApp(Comp)
+    app.mount(host)
+    await nextTick()
+
+    try {
+      // 1. 初始 200px -> 默认 320 省略 size 参数
+      expect(api.activeSlot.value).toBe(0)
+      expect(api.slots.value[0].src).toBe('/resource-thumbnail/src-1')
+
+      // 模拟首图加载成功
+      api.onSlotLoad(0)
+      expect(api.isReady.value).toBe(true)
+
+      const ro = MockResizeObserver.instances[0]
+      const targetEl = host.firstElementChild as Element
+      expect(ro.observed.has(targetEl)).toBe(true)
+
+      // 2. 隐藏态 0x0 回调应被忽略
+      ro.trigger(targetEl, 0, 0)
+      vi.advanceTimersByTime(200)
+      await nextTick()
+      expect(api.sizeTier.value).toBe(320)
+      expect(api.pendingSlot.value).toBeNull()
+
+      // 3. 容器放大到 500x400 -> 防抖后触发升档 640，写入过渡槽位 1，旧槽位 0 保持不变
+      ro.trigger(targetEl, 500, 400)
+      expect(api.sizeTier.value).toBe(320)
+      vi.advanceTimersByTime(150)
+      await nextTick()
+      expect(api.sizeTier.value).toBe(640)
+      expect(api.pendingSlot.value).toBe(1)
+      expect(api.slots.value[0].src).toBe('/resource-thumbnail/src-1')
+      expect(api.slots.value[1].src).toBe('/resource-thumbnail/src-1?size=640')
+
+      // 4. 新档 640 加载成功 -> 槽位 1 晋升为 activeSlot，旧槽位 0 清空
+      api.onSlotLoad(1)
+      expect(api.activeSlot.value).toBe(1)
+      expect(api.pendingSlot.value).toBeNull()
+      expect(api.slots.value[0].src).toBeNull()
+      expect(api.activeSrc.value).toBe('/resource-thumbnail/src-1?size=640')
+
+      // 5. 再放大到 800x600 -> 960 档，若 960 加载失败则丢弃过渡槽位，保留已展示的 640 图
+      ro.trigger(targetEl, 800, 600)
+      vi.advanceTimersByTime(150)
+      await nextTick()
+      expect(api.pendingSlot.value).toBe(0)
+      api.onSlotError(0)
+      expect(api.pendingSlot.value).toBeNull()
+      expect(api.activeSlot.value).toBe(1)
+      expect(api.activeSrc.value).toBe('/resource-thumbnail/src-1?size=640')
+      expect(api.failed.value).toBe(false)
+    } finally {
+      app.unmount()
+      host.remove()
+    }
+  })
+
+  it('首次加载失败后切档仍允许重新尝试而不永久锁死', async () => {
+    let api!: ReturnType<typeof useAdaptiveThumbnailUrl>
+    const hintW = ref(200)
+    const Comp = defineComponent({
+      setup() {
+        const elRef = ref<HTMLElement | null>(null)
+        api = useAdaptiveThumbnailUrl({
+          targetRef: elRef,
+          baseUrl: '/resource-thumbnail/src-retry',
+          fallbackWidth: hintW,
+          fallbackHeight: 200,
+          debounceMs: 100
+        })
+        return () => h('div', { ref: elRef })
+      }
+    })
+
+    const host = document.createElement('div')
+    document.body.append(host)
+    const app = createApp(Comp)
+    app.mount(host)
+    await nextTick()
+
+    try {
+      api.onSlotError(0)
+      expect(api.failed.value).toBe(true)
+
+      hintW.value = 500
+      await nextTick()
+      expect(api.failed.value).toBe(false)
+      expect(api.activeSrc.value).toBe('/resource-thumbnail/src-retry?size=640')
+    } finally {
+      app.unmount()
+      host.remove()
+    }
+  })
+})

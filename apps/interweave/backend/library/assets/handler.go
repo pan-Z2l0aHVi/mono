@@ -1,6 +1,7 @@
 package assets
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -196,8 +197,9 @@ func (h *Handler) servePendingThumbnail(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
+	size := parseThumbnailSize(r)
 	if r.Method == http.MethodHead {
-		asset, err := h.thumbs.OpenPendingThumbnail(location, info)
+		asset, err := h.thumbs.OpenPendingThumbnailWithSize(location, info, size)
 		if err != nil {
 			h.writeCachedThumbnailError(w, r, err)
 			return
@@ -205,7 +207,7 @@ func (h *Handler) servePendingThumbnail(w http.ResponseWriter, r *http.Request) 
 		h.serveThumbnailAsset(w, r, asset)
 		return
 	}
-	asset, err := h.thumbs.GetOrBuildPendingThumbnail(r.Context(), location, info)
+	asset, err := h.thumbs.GetOrBuildPendingThumbnailWithSize(r.Context(), location, info, size)
 	if err != nil {
 		h.writeThumbnailError(w, r, err)
 		return
@@ -241,14 +243,20 @@ func (h *Handler) serveThumbnailRoute(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	size := parseThumbnailSize(r)
 	if !source.Available {
 		if r.Method == http.MethodPost {
 			http.NotFound(w, r)
 			return
 		}
-		asset, err := h.thumbs.OpenCachedThumbnail(sourceID)
+		asset, err := h.thumbs.OpenCachedThumbnailWithSize(sourceID, size)
 		if err != nil {
 			h.writeCachedThumbnailError(w, r, err)
+			return
+		}
+		if r.Method == http.MethodHead && asset.Fallback {
+			_ = asset.Close()
+			http.NotFound(w, r)
 			return
 		}
 		h.serveThumbnailAsset(w, r, asset)
@@ -268,7 +276,7 @@ func (h *Handler) serveThumbnailRoute(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == http.MethodHead {
-		asset, err := h.thumbs.OpenFileThumbnail(sourceID, info, kind)
+		asset, err := h.thumbs.OpenFileThumbnailWithSize(sourceID, info, kind, size)
 		if err != nil {
 			h.writeCachedThumbnailError(w, r, err)
 			return
@@ -276,7 +284,7 @@ func (h *Handler) serveThumbnailRoute(w http.ResponseWriter, r *http.Request) {
 		h.serveThumbnailAsset(w, r, asset)
 		return
 	}
-	asset, err := h.thumbs.GetOrBuildThumbnail(r.Context(), sourceID, source.Location, info, kind)
+	asset, err := h.thumbs.GetOrBuildThumbnailWithSize(r.Context(), sourceID, source.Location, info, kind, size)
 	if err != nil {
 		h.writeThumbnailError(w, r, err)
 		return
@@ -288,7 +296,8 @@ func (h *Handler) serveThumbnailRoute(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) serveURLThumbnailRoute(w http.ResponseWriter, r *http.Request, source storage.SourceModel) {
-	if !isThumbnailMediaKind(core.ResourceKindForSource(source)) {
+	kind := core.ResourceKindForSource(source)
+	if !isThumbnailMediaKind(kind) {
 		http.NotFound(w, r)
 		return
 	}
@@ -304,9 +313,19 @@ func (h *Handler) serveURLThumbnailRoute(w http.ResponseWriter, r *http.Request,
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	asset, err := h.thumbs.OpenURLThumbnail(source.ID, source.Location)
+	size := parseThumbnailSize(r)
+	if r.Method == http.MethodHead {
+		asset, err := h.thumbs.OpenURLThumbnailWithSize(source.ID, source.Location, size)
+		if err != nil {
+			h.writeCachedThumbnailError(w, r, err)
+			return
+		}
+		h.serveThumbnailAsset(w, r, asset)
+		return
+	}
+	asset, err := h.thumbs.GetOrBuildURLThumbnail(r.Context(), source.ID, source.Location, kind, size)
 	if err != nil {
-		h.writeCachedThumbnailError(w, r, err)
+		h.writeThumbnailError(w, r, err)
 		return
 	}
 	h.serveThumbnailAsset(w, r, asset)
@@ -315,9 +334,19 @@ func (h *Handler) serveURLThumbnailRoute(w http.ResponseWriter, r *http.Request,
 func (h *Handler) serveThumbnailAsset(w http.ResponseWriter, r *http.Request, asset *ThumbnailAsset) {
 	defer asset.Close()
 	w.Header().Set("Content-Type", "image/jpeg")
-	w.Header().Set("Cache-Control", "no-cache")
+	if asset.Fallback {
+		w.Header().Set("Cache-Control", "no-store")
+	} else {
+		w.Header().Set("Cache-Control", "no-cache")
+	}
 	w.Header().Set("ETag", asset.ETag)
-	http.ServeContent(w, r, asset.Name, time.Time{}, asset.File)
+	var content io.ReadSeeker
+	if asset.File != nil {
+		content = asset.File
+	} else {
+		content = bytes.NewReader(asset.Data)
+	}
+	http.ServeContent(w, r, asset.Name, time.Time{}, content)
 }
 
 func (h *Handler) writeCachedThumbnailError(w http.ResponseWriter, r *http.Request, err error) {
