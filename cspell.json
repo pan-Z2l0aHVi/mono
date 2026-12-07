@@ -189,6 +189,7 @@
     "httpx",
     "bufconn",
     "AABB",
-    "Fruchterman"
+    "Fruchterman",
+    "nofullscreen"
   ]
 }

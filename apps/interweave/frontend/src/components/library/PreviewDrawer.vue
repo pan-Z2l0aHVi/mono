@@ -693,7 +693,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
             :class="[state.portrait ? 'h-full w-auto' : 'h-auto w-full', { invisible: state.status === 'loading' }]"
             class="absolute top-1/2 left-1/2 max-w-none -translate-x-1/2 -translate-y-1/2 bg-black focus-visible:outline-3 focus-visible:outline-offset-[-3px] focus-visible:outline-(--wui-color-focus-ring,rgb(0_136_255/0.4))"
             controls
-            controlslist="nodownload"
+            controlslist="nodownload nofullscreen"
             autoplay
             playsinline
             preload="auto"

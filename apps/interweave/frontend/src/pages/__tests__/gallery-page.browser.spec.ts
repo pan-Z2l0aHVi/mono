@@ -582,7 +582,7 @@ describe('GalleryPage 浏览器冒烟测试', () => {
   it('刷新保持持久化卡片宽度不跳变、卡片无 focus ring、角标 12px 等宽居中、无卡片宽度 tooltip 且 header-glow 模糊半径为 8px', async () => {
     window.localStorage.setItem('interweave.gallery.cardSize', 'large')
     const runtime = makeRuntime(makeResources())
-    const { host } = await mountGallery(runtime, [960, 800])
+    const { host } = await mountGallery(runtime, [1080, 800])
 
     await waitFor(() => host.querySelectorAll('article').length === 3, '渲染 3 张卡片')
     const firstCard = host.querySelector('article')!
@@ -838,5 +838,57 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     expect(card1.getAttribute('aria-pressed')).toBe('false')
     expect(card2.getAttribute('aria-pressed')).toBe('false')
     expect(card3.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('窄桌面主区下小卡片严格遵守 200px 最小宽度，且 header 按自身宽度将 segmented 折行独占一行无重叠', async () => {
+    window.localStorage.setItem('interweave.gallery.cardSize', 'small')
+    const runtime = makeRuntime(makeResources())
+    // 窗口 700px（大于移动端断点 640px，侧边栏 240px 展开），主区宽约 460px、瀑布流容器约 396px
+    const { host } = await mountGallery(runtime, [700, 800])
+
+    await waitFor(() => host.querySelectorAll('article').length === 3, '渲染 3 张卡片')
+    await new Promise(resolve => setTimeout(resolve, 150))
+
+    // 卡片宽度不得跌破 small 最小宽度 200px（396px 应退化为 1 列，而非强行 2 列压到 190px）
+    const cards = Array.from(host.querySelectorAll<HTMLElement>('article'))
+    for (const card of cards) {
+      expect(Math.round(card.getBoundingClientRect().width)).toBeGreaterThanOrEqual(200)
+    }
+
+    // header 按自身宽度将 segmented 放到独立居中行，与导航按钮和右侧工具簇零重叠
+    const header = host.querySelector<HTMLElement>('header[slot="header"]')!
+    const seg = header.querySelector<HTMLElement>('web-ui-segmented')!
+    const segRect = seg.getBoundingClientRect()
+    const others = Array.from(header.querySelectorAll<HTMLElement>('web-ui-button, web-ui-select'))
+      .filter(el => !seg.contains(el))
+      .map(el => el.getBoundingClientRect())
+      .filter(r => r.width > 0 && r.height > 0)
+
+    for (const r of others) {
+      const overlaps =
+        segRect.left < r.right - 1 &&
+        segRect.right > r.left + 1 &&
+        segRect.top < r.bottom - 1 &&
+        segRect.bottom > r.top + 1
+      expect(overlaps).toBe(false)
+    }
+  })
+
+  it('切换 web-ui-theme motion="reduced" 时相册页保持正常渲染，不会隐藏整个主题根节点', async () => {
+    const runtime = makeRuntime(makeResources())
+    const { host } = await mountGallery(runtime, [1280, 800])
+
+    await waitFor(() => host.querySelectorAll('article').length === 3, '渲染 3 张卡片')
+    const theme = host.querySelector<HTMLElement>('web-ui-theme')!
+    theme.setAttribute('motion', 'reduced')
+    await nextTick()
+    await new Promise(resolve => requestAnimationFrame(() => resolve(null)))
+
+    const themeCS = getComputedStyle(theme)
+    expect(themeCS.display).not.toBe('none')
+    expect(Number(themeCS.opacity)).toBe(1)
+
+    const firstCard = host.querySelector<HTMLElement>('article')!
+    expect(firstCard.getBoundingClientRect().height).toBeGreaterThan(0)
   })
 })
