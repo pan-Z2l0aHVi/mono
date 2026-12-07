@@ -946,7 +946,7 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
             <div class="mx-3.5 mb-1.5 flex shrink-0 items-center gap-1">
               <span class="text-xs text-(--wui-color-text-secondary)">已排除的文件和文件夹</span>
               <HelpTooltip
-                content="选中的文件或文件夹将跳过自动同步，不会删除本地文件；已导入资源会保留在资源库中。隐藏文件与临时文件默认自动忽略。"
+                content="选中的文件或文件夹将跳过自动同步，不会删除本地文件；未编辑的自动同步资源会从资源库中移除，已手动编辑的资源将保留。隐藏文件与临时文件默认自动忽略。"
                 label="排除列表说明"
               />
             </div>

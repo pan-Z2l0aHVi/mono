@@ -245,7 +245,7 @@ func TestSyncExclusionDetachAndRemoveFolderInvariant(t *testing.T) {
 		t.Fatalf("ReconcileSyncFolder: %v", err)
 	}
 
-	// 新增 dir 排除 drop：同事务解绑 sync_source_links 并转为 manual=true 保留。
+	// 新增 dir 排除 drop：同事务移除未编辑的自动同步资源，保留未排除的 keep 资源。
 	if _, err := lib.AddSyncExclusion(ctx, folder.ID, storage.SyncExclusionKindDir, "drop"); err != nil {
 		t.Fatalf("AddSyncExclusion: %v", err)
 	}
@@ -269,8 +269,8 @@ func TestSyncExclusionDetachAndRemoveFolderInvariant(t *testing.T) {
 			autoCount++
 		}
 	}
-	if manualCount != 3 || autoCount != 3 {
-		t.Fatalf("expected 3 manual (detached drop) + 3 auto (keep), got manual=%d auto=%d", manualCount, autoCount)
+	if manualCount != 0 || autoCount != 3 {
+		t.Fatalf("expected 0 manual (removed unedited drop) + 3 auto (keep), got manual=%d auto=%d", manualCount, autoCount)
 	}
 
 	// 移除同步目录默认保留资源并全部转为 manual=true，重加目录不会重复建库。
@@ -285,8 +285,9 @@ func TestSyncExclusionDetachAndRemoveFolderInvariant(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReconcileSyncFolder again: %v", err)
 	}
-	if len(recAgain.AddedIDs) != 0 {
-		t.Fatalf("expected 0 duplicates when re-adding folder, got %d", len(recAgain.AddedIDs))
+	// keep/ 的 3 个资源已转为 manual 保留，重加不重复建库；drop/ 曾被排除移除，无排除规则重加时会重新同步这 3 个文件。
+	if len(recAgain.AddedIDs) != 3 {
+		t.Fatalf("expected 3 re-synced drop files and 0 duplicates for keep, got %d", len(recAgain.AddedIDs))
 	}
 }
 
@@ -453,7 +454,7 @@ func TestAddSyncExclusionPathsBatchAndExactFileMatch(t *testing.T) {
 		)
 	}
 
-	// 根目录 dup.txt（file）与 ignored-dir（dir）应已解绑为 manual=true；sub/dup.txt 不应被根目录同名文件误伤。
+	// 根目录 dup.txt（file）与 ignored-dir（dir）未编辑资源应已从资源库移除；sub/dup.txt 不应被根目录同名文件误伤。
 	all, err := lib.ListResources(ctx)
 	if err != nil {
 		t.Fatalf("ListResources: %v", err)
@@ -462,14 +463,14 @@ func TestAddSyncExclusionPathsBatchAndExactFileMatch(t *testing.T) {
 	for _, r := range all {
 		byTitle[r.Resource.Title+":"+r.Sources[0].Location] = r.Manual
 	}
-	if !byTitle["dup.txt:"+filepath.Join(folder.RootPath, "dup.txt")] {
-		t.Fatalf("expected root dup.txt detached to manual, got %+v", byTitle)
+	if _, exists := byTitle["dup.txt:"+filepath.Join(folder.RootPath, "dup.txt")]; exists {
+		t.Fatalf("expected root dup.txt removed after exclusion, got %+v", byTitle)
 	}
-	if !byTitle["item.txt:"+filepath.Join(folder.RootPath, "ignored-dir", "item.txt")] {
-		t.Fatalf("expected ignored-dir/item.txt detached to manual, got %+v", byTitle)
+	if _, exists := byTitle["item.txt:"+filepath.Join(folder.RootPath, "ignored-dir", "item.txt")]; exists {
+		t.Fatalf("expected ignored-dir/item.txt removed after exclusion, got %+v", byTitle)
 	}
-	if byTitle["dup.txt:"+filepath.Join(folder.RootPath, "sub", "dup.txt")] {
-		t.Fatalf("expected sub/dup.txt to stay auto-synced, got %+v", byTitle)
+	if manual, exists := byTitle["dup.txt:"+filepath.Join(folder.RootPath, "sub", "dup.txt")]; !exists || manual {
+		t.Fatalf("expected sub/dup.txt to stay auto-synced, got exists=%v manual=%v (%+v)", exists, manual, byTitle)
 	}
 }
 
@@ -769,5 +770,66 @@ func TestRemoveSyncFolderDetailed_ReportsKeptAndRemovedIDs(t *testing.T) {
 	}
 	if lib.claimMediaMetaAttempt(keptSourceID) {
 		t.Fatal("unrelated kept source probe state must be preserved")
+	}
+}
+
+func TestSyncExclusionRemovesUneditedAndDetachesEditedResources(t *testing.T) {
+	lib := newTestLibrary(t)
+	ctx := context.Background()
+
+	root := t.TempDir()
+	writeTestFile(t, filepath.Join(root, "keep", "k0.txt"), "keep")
+	writeTestFile(t, filepath.Join(root, "drop", "unedited.txt"), "drop-unedited")
+	writeTestFile(t, filepath.Join(root, "drop", "edited.txt"), "drop-edited")
+	writeTestFile(t, filepath.Join(root, "drop-batch", "b0.txt"), "drop-batch")
+
+	folder, err := lib.AddSyncFolder(ctx, AddSyncFolderInput{RootPath: root})
+	if err != nil {
+		t.Fatalf("AddSyncFolder: %v", err)
+	}
+	if _, err := lib.ReconcileSyncFolder(ctx, folder.ID, ReconcileOptions{IsInitialScan: true}); err != nil {
+		t.Fatalf("ReconcileSyncFolder: %v", err)
+	}
+
+	// 手动编辑 drop/edited.txt 的备注，验证不会被排除误删，而是脱钩保留为 manual=true。
+	allBefore, err := lib.ListResources(ctx)
+	if err != nil {
+		t.Fatalf("ListResources before: %v", err)
+	}
+	note := "user note"
+	for _, r := range allBefore {
+		if r.Resource.Title == "edited.txt" {
+			if _, err := lib.UpdateResource(ctx, r.Resource.ID, UpdateResourceInput{Note: &note}); err != nil {
+				t.Fatalf("UpdateResource: %v", err)
+			}
+		}
+	}
+
+	if _, err := lib.AddSyncExclusion(ctx, folder.ID, storage.SyncExclusionKindDir, "drop"); err != nil {
+		t.Fatalf("AddSyncExclusion: %v", err)
+	}
+	if _, err := lib.AddSyncExclusionPaths(ctx, folder.ID, []string{filepath.Join(root, "drop-batch")}); err != nil {
+		t.Fatalf("AddSyncExclusionPaths: %v", err)
+	}
+
+	allAfter, err := lib.ListResources(ctx)
+	if err != nil {
+		t.Fatalf("ListResources after: %v", err)
+	}
+	byTitle := make(map[string]ResourceView, len(allAfter))
+	for _, r := range allAfter {
+		byTitle[r.Resource.Title] = r
+	}
+	if _, exists := byTitle["unedited.txt"]; exists {
+		t.Fatalf("expected unedited excluded resource unedited.txt to be removed from library")
+	}
+	if _, exists := byTitle["b0.txt"]; exists {
+		t.Fatalf("expected unedited batch-excluded resource b0.txt to be removed from library")
+	}
+	if edited, exists := byTitle["edited.txt"]; !exists || !edited.Manual {
+		t.Fatalf("expected edited excluded resource edited.txt to be kept as manual=true, got exists=%v manual=%v", exists, edited.Manual)
+	}
+	if keep, exists := byTitle["k0.txt"]; !exists || keep.Manual {
+		t.Fatalf("expected non-excluded k0.txt to remain auto-synced, got exists=%v manual=%v", exists, keep.Manual)
 	}
 }

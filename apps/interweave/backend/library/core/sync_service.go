@@ -542,10 +542,12 @@ func (s *Library) SetSyncFolderEnabled(ctx context.Context, folderID string, ena
 	return view, err
 }
 
-// AddSyncExclusion 新增一条排除规则；若为 dir/file/glob，在同事务内解绑该目录下所有命中新规则的
-// sync_source_links 并清理孤立 sync_resource_meta（正式转为 manual=true 保留），再触发 watch.Watcher 交接。
+// AddSyncExclusion 新增一条排除规则；若为 dir/file/glob，在同事务内移除命中新规则的未编辑自动同步资源，
+// 已手动编辑的资源解绑 sync_source_links 转为 manual=true 保留，再触发 watch.Watcher 交接。
 func (s *Library) AddSyncExclusion(ctx context.Context, folderID string, kind storage.SyncExclusionKind, rawPattern string) (SyncFolderView, error) {
 	now := time.Now().UnixMilli()
+	var removedIDs []string
+	var removedSourceIDs []string
 	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
 		folder, err := s.sync.GetFolder(ctx, tx, folderID)
 		if err != nil {
@@ -579,10 +581,12 @@ func (s *Library) AddSyncExclusion(ctx context.Context, folderID string, kind st
 			return err
 		}
 
-		// 新增 dir/file/glob 排除规则时，同事务解绑命中新规则的存量自动同步链接并转为 manual=true 保留。
+		// 新增 dir/file/glob 排除规则时，同事务移除命中新规则的未编辑自动同步资源，已编辑资源脱钩转为 manual=true 保留。
 		if kind == storage.SyncExclusionKindDir || kind == storage.SyncExclusionKindFile || kind == storage.SyncExclusionKindGlob {
-			if err := s.detachLinkedSourcesForExclusions(ctx, tx, folder, []storage.SyncExclusionModel{newExcl}); err != nil {
-				return err
+			var applyErr error
+			removedIDs, removedSourceIDs, applyErr = s.applyExclusionsToLinkedSources(ctx, tx, folder, []storage.SyncExclusionModel{newExcl})
+			if applyErr != nil {
+				return applyErr
 			}
 		}
 		return nil
@@ -591,10 +595,19 @@ func (s *Library) AddSyncExclusion(ctx context.Context, folderID string, kind st
 		return SyncFolderView{}, err
 	}
 
+	for _, sourceID := range removedSourceIDs {
+		s.clearMediaProbeState(sourceID)
+	}
 	s.resyncIndex()
+	if len(removedIDs) > 0 {
+		s.emitSyncBatch(SyncBatchEvent{
+			FolderID:   folderID,
+			RemovedIDs: removedIDs,
+		})
+	}
 	view, err := s.GetSyncFolder(ctx, folderID)
 	if err == nil {
-		s.emitSyncFolderEvent(ctx, folderID, false, 0, 0)
+		s.emitSyncFolderEvent(ctx, folderID, false, 0, len(removedIDs))
 	}
 	return view, err
 }
@@ -614,6 +627,8 @@ func (s *Library) AddSyncExclusionPaths(ctx context.Context, folderID string, ra
 	var addedCount int
 	var skippedOutsideCount int
 	var skippedMissingCount int
+	var removedIDs []string
+	var removedSourceIDs []string
 
 	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
 		folder, err := s.sync.GetFolder(ctx, tx, folderID)
@@ -671,8 +686,10 @@ func (s *Library) AddSyncExclusionPaths(ctx context.Context, folderID string, ra
 		}
 		addedCount = len(inserted)
 		if len(inserted) > 0 {
-			if err := s.detachLinkedSourcesForExclusions(ctx, tx, folder, inserted); err != nil {
-				return err
+			var applyErr error
+			removedIDs, removedSourceIDs, applyErr = s.applyExclusionsToLinkedSources(ctx, tx, folder, inserted)
+			if applyErr != nil {
+				return applyErr
 			}
 		}
 		return nil
@@ -681,15 +698,24 @@ func (s *Library) AddSyncExclusionPaths(ctx context.Context, folderID string, ra
 		return AddSyncExclusionPathsResult{}, err
 	}
 
+	for _, sourceID := range removedSourceIDs {
+		s.clearMediaProbeState(sourceID)
+	}
 	if addedCount > 0 {
 		s.resyncIndex()
+	}
+	if len(removedIDs) > 0 {
+		s.emitSyncBatch(SyncBatchEvent{
+			FolderID:   folderID,
+			RemovedIDs: removedIDs,
+		})
 	}
 	view, err := s.GetSyncFolder(ctx, folderID)
 	if err != nil {
 		return AddSyncExclusionPathsResult{}, err
 	}
 	if addedCount > 0 {
-		s.emitSyncFolderEvent(ctx, folderID, false, 0, 0)
+		s.emitSyncFolderEvent(ctx, folderID, false, 0, len(removedIDs))
 	}
 	return AddSyncExclusionPathsResult{
 		Folder:              view,
@@ -699,33 +725,77 @@ func (s *Library) AddSyncExclusionPaths(ctx context.Context, folderID string, ra
 	}, nil
 }
 
-func (s *Library) detachLinkedSourcesForExclusions(ctx context.Context, tx *sql.Tx, folder storage.SyncFolderModel, rules []storage.SyncExclusionModel) error {
+func (s *Library) applyExclusionsToLinkedSources(
+	ctx context.Context,
+	tx *sql.Tx,
+	folder storage.SyncFolderModel,
+	rules []storage.SyncExclusionModel,
+) ([]string, []string, error) {
 	linked, err := s.sync.ListLinkedSourcesByFolder(ctx, tx, folder.ID)
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
+	var pendingRemoval []string
 	var detachSourceIDs []string
+	seenRemoval := make(map[string]bool)
 	for _, item := range linked {
 		rel, ok := SyncRelativePath(folder.RootPath, item.Location)
 		if !ok {
 			continue
 		}
+		matched := false
 		for _, rule := range rules {
 			if MatchExclusion(rule, rel, false) {
-				detachSourceIDs = append(detachSourceIDs, item.SourceID)
+				matched = true
 				break
+			}
+		}
+		if !matched {
+			continue
+		}
+		if IsUneditedAutoSynced(item) {
+			if !seenRemoval[item.ResourceID] {
+				seenRemoval[item.ResourceID] = true
+				pendingRemoval = append(pendingRemoval, item.ResourceID)
+			}
+		} else {
+			detachSourceIDs = append(detachSourceIDs, item.SourceID)
+		}
+	}
+
+	var removedIDs []string
+	var removedSourceIDs []string
+	if len(pendingRemoval) > 0 {
+		sourcesByResource, err := s.sources.ListByResources(ctx, tx, pendingRemoval)
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, resourceID := range pendingRemoval {
+			if err := s.resources.Delete(ctx, tx, resourceID); err != nil && !errors.Is(err, storage.ErrResourceNotFound) {
+				return nil, nil, err
+			}
+			removedIDs = append(removedIDs, resourceID)
+			for _, src := range sourcesByResource[resourceID] {
+				removedSourceIDs = append(removedSourceIDs, src.ID)
 			}
 		}
 	}
 	if len(detachSourceIDs) > 0 {
 		if err := s.sync.DeleteSourceLinks(ctx, tx, detachSourceIDs); err != nil {
-			return err
-		}
-		if err := s.sync.CleanupOrphanResourceMeta(ctx, tx); err != nil {
-			return err
+			return nil, nil, err
 		}
 	}
-	return nil
+	if len(removedIDs) > 0 {
+		if _, err := s.tags.PruneOrphans(ctx, tx); err != nil {
+			return nil, nil, err
+		}
+	}
+	if len(removedIDs) > 0 || len(detachSourceIDs) > 0 {
+		if err := s.sync.CleanupOrphanResourceMeta(ctx, tx); err != nil {
+			return nil, nil, err
+		}
+	}
+	return removedIDs, removedSourceIDs, nil
 }
 
 // RemoveSyncExclusion 删除一条排除规则，返回被删规则以供上层决定是否触发补扫或交接。
