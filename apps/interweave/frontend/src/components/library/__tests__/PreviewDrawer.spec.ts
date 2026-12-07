@@ -212,7 +212,7 @@ describe('PreviewDrawer', () => {
         ResourceKind.ResourceKindAudio
       )
     )
-    expect(audioWithCover.host.querySelector('img[src="/resource-thumbnail/audio-cover"]')).not.toBeNull()
+    expect(audioWithCover.host.querySelector('img[src="/resource-thumbnail/audio-cover?size=160"]')).not.toBeNull()
 
     const audio = await mountDrawer(resourceOf(fileSource({ location: '/tmp/a.mp3' }), ResourceKind.ResourceKindAudio))
     query(audio.host, 'audio').dispatchEvent(new Event('error'))
