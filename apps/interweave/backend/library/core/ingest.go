@@ -333,7 +333,7 @@ func (ing *ingestion) write(ctx context.Context, w ingestWrite) (ingestResult, e
 	return result, nil
 }
 
-// writeMediaMeta 按模式写入探测字段；没有任何期望字段时 merge/fill 是空操作，replace 保留旧值。
+// writeMediaMeta 按模式写入探测字段；没有任何期望字段时 merge/fill 由存储层短路为空操作，replace 保留旧值。
 func writeMediaMeta(ctx context.Context, store storage.SourceStore, tx *sql.Tx, sourceID string, meta MediaMeta, mode mediaMetaMode, now int64) error {
 	switch mode {
 	case mediaMetaReplace:
@@ -344,6 +344,7 @@ func writeMediaMeta(ctx context.Context, store storage.SourceStore, tx *sql.Tx, 
 	case mediaMetaFill:
 		return store.FillMediaMetaMissing(ctx, tx, sourceID, meta.Width, meta.Height, meta.DurationMs, now)
 	default:
+		// UpsertMediaMeta 对全零结果直接返回，不产生写入。
 		return store.UpsertMediaMeta(ctx, tx, sourceID, meta.Width, meta.Height, meta.DurationMs, now)
 	}
 }

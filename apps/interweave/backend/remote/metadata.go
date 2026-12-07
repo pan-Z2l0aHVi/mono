@@ -242,14 +242,16 @@ func parseHTMLMetadata(r io.Reader, baseURLStr string, meta *URLMetadata) {
 }
 
 const (
-	maxRemoteImageProbeBytes        = 2 * 1024 * 1024
-	maxRemoteVideoProbeBytes        = 512 * 1024
-	maxRemoteAudioProbeBytes        = 2 * 1024 * 1024
-	maxRemoteRangeChunkBytes        = 512 * 1024
-	maxRemoteProbeRangeRequests     = 4
-	maxRemoteProbeRangeTotalBytes   = 2 * 1024 * 1024
-	maxRemoteArtworkRangeRequests   = 2
-	maxRemoteArtworkRangeTotalBytes = 1024 * 1024
+	maxRemoteImageProbeBytes      = 2 * 1024 * 1024
+	maxRemoteVideoProbeBytes      = 512 * 1024
+	maxRemoteAudioProbeBytes      = 2 * 1024 * 1024
+	maxRemoteRangeChunkBytes      = 512 * 1024
+	maxRemoteProbeRangeRequests   = 4
+	maxRemoteProbeRangeTotalBytes = 2 * 1024 * 1024
+	// 封面扫描与 Probe 一样从 offset 0 遍历容器；moov 在尾部时会再次跨 box 跳转，
+	// 无法复用 Probe 已定位的 moov，因此预算与 probe 同档。
+	maxRemoteArtworkRangeRequests   = 4
+	maxRemoteArtworkRangeTotalBytes = 2 * 1024 * 1024
 )
 
 // remoteMediaKind 是远程直链的展示分类；none 表示不进入媒体探测。

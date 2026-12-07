@@ -153,6 +153,7 @@ func (s *Library) ReplaceSource(ctx context.Context, sourceID string, input stri
 		return nil, err
 	}
 
+	s.clearMediaProbeState(sourceID)
 	s.resyncIndex()
 	if detachedFolderID != "" {
 		s.emitSyncFolderChangedPostCommit(ctx, detachedFolderID)
@@ -201,7 +202,7 @@ func (s *Library) RefreshSource(ctx context.Context, sourceID string, opts ...Mu
 	if src.Type == storage.SourceTypeFile && outcome.available {
 		s.ingest.fingerprints.Record(sourceID, src.Location)
 	}
-	s.clearOnOpenProbeMiss(sourceID)
+	s.clearMediaProbeState(sourceID)
 
 	s.notifyLibraryChanged(LibraryChangeEvent{
 		Scope:       LibraryChangeScopeResources,
@@ -309,6 +310,7 @@ func (s *Library) RemoveSource(ctx context.Context, sourceID string, opts ...Mut
 		return nil, err
 	}
 
+	s.clearMediaProbeState(sourceID)
 	s.resyncIndex()
 	if affectedFolderID != "" {
 		s.emitSyncFolderChangedPostCommit(ctx, affectedFolderID)

@@ -417,6 +417,7 @@ func (s *Library) DeleteResource(ctx context.Context, resourceID string, opts ..
 	}
 
 	// 外键 ON DELETE CASCADE 已连带删除该 Resource 的 Source，监听集合需要跟着收敛。
+	s.resetMediaProbeState()
 	s.resyncIndex()
 	for _, folderID := range affectedFolders {
 		s.emitSyncFolderChangedPostCommit(ctx, folderID)
@@ -442,6 +443,7 @@ func (s *Library) DeleteAutoSyncedResource(ctx context.Context, resourceID strin
 	if err != nil {
 		return err
 	}
+	s.resetMediaProbeState()
 	s.resyncIndex()
 	return nil
 }

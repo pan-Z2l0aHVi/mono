@@ -491,6 +491,9 @@ func (s *Library) RemoveSyncFolderDetailed(ctx context.Context, folderID string,
 	}
 
 	s.syncState.clearBreaker(folderID)
+	if len(removedIDs) > 0 {
+		s.resetMediaProbeState()
+	}
 	s.resyncIndex()
 	if len(removedIDs) > 0 {
 		s.emitSyncBatch(SyncBatchEvent{

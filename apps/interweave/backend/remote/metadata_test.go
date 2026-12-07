@@ -475,6 +475,49 @@ func makeAudioOnlyMP4WithTrailingMoov(mdatSize int) []byte {
 	return append(append(append([]byte{}, ftyp...), mdat...), moov...)
 }
 
+// makeTrailingMoovAudioWithCover 让封面扫描在 moov 内跨过两个 512 KiB 的 Range chunk：
+// 两次请求不足以走完 free 盒，必须复用提升后的封面预算。
+func makeTrailingMoovAudioWithCover(mdatSize int, cover []byte) []byte {
+	ftyp := makeMP4Box("ftyp", []byte("M4A \x00\x00\x00\x00M4A mp42"))
+	mdat := makeMP4Box("mdat", make([]byte, mdatSize))
+
+	mvhdPayload := make([]byte, 100)
+	binary.BigEndian.PutUint32(mvhdPayload[12:16], 1000)
+	binary.BigEndian.PutUint32(mvhdPayload[16:20], 3600)
+	mvhd := makeMP4Box("mvhd", mvhdPayload)
+
+	padding := append(
+		makeMP4Box("free", make([]byte, 700*1024)),
+		makeMP4Box("free", make([]byte, 700*1024))...,
+	)
+	dataPayload := make([]byte, 8+len(cover))
+	copy(dataPayload[8:], cover)
+	ilst := makeMP4Box("ilst", makeMP4Box("covr", makeMP4Box("data", dataPayload)))
+	meta := makeMP4Box("meta", append([]byte{0, 0, 0, 0}, ilst...))
+	udta := makeMP4Box("udta", meta)
+	moov := makeMP4Box("moov", append(append(mvhd, padding...), udta...))
+	return append(append(append([]byte{}, ftyp...), mdat...), moov...)
+}
+
+func TestFetchURLExtractsTrailingMoovAudioArtwork(t *testing.T) {
+	cover := []byte{0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A}
+	data := makeTrailingMoovAudioWithCover(3*1024*1024, cover)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "audio/mp4")
+		http.ServeContent(w, r, "song.m4a", time.Unix(0, 0), bytes.NewReader(data))
+	}))
+	defer srv.Close()
+
+	f := remote.NewFetcher()
+	meta, reach, err := f.FetchURL(context.Background(), srv.URL+"/song.m4a")
+	if err != nil || reach != remote.ReachabilityAvailable {
+		t.Fatalf("FetchURL: %v reach=%v", err, reach)
+	}
+	if !bytes.Equal(meta.Artwork, cover) {
+		t.Fatalf("expected trailing-moov artwork %v, got %v", cover, meta.Artwork)
+	}
+}
+
 func TestFetchURLProbesTrailingMoovAudioViaRange(t *testing.T) {
 	data := makeAudioOnlyMP4WithTrailingMoov(3 * 1024 * 1024)
 	rangeCalls := 0

@@ -382,3 +382,30 @@ func TestSyncAudioIngestStoresDuration(t *testing.T) {
 		t.Fatalf("expected synced audio duration, got %+v", views[0].Sources[0])
 	}
 }
+
+func TestMediaProbeStateClearedPerSourceAndGlobally(t *testing.T) {
+	lib := NewLibrary(nil, nil)
+	lib.claimMediaMetaAttempt("s1")
+	lib.markOnOpenProbeMiss("s1", time.Now())
+	lib.claimURLArtworkAttempt("s1")
+	lib.claimMediaMetaAttempt("s2")
+
+	lib.clearMediaProbeState("s1")
+	if !lib.claimMediaMetaAttempt("s1") {
+		t.Fatal("media attempt state must be cleared for replaced source")
+	}
+	if !lib.claimURLArtworkAttempt("s1") {
+		t.Fatal("artwork miss must be cleared for replaced source")
+	}
+	if lib.onOpenProbeSuppressed("s1", time.Now()) {
+		t.Fatal("on-open miss must be cleared for replaced source")
+	}
+	if lib.claimMediaMetaAttempt("s2") {
+		t.Fatal("unrelated source state must be preserved")
+	}
+
+	lib.resetMediaProbeState()
+	if !lib.claimMediaMetaAttempt("s2") {
+		t.Fatal("global reset must clear remaining sources")
+	}
+}
