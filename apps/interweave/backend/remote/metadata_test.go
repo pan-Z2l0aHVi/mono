@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -175,6 +176,45 @@ func TestFetcher_WithProxyInjectsTransport(t *testing.T) {
 	if seenHost != "original.example.com" {
 		t.Fatalf("proxy was not used (host seen: %q)", seenHost)
 	}
+}
+
+func TestFetcher_FallsBackToDirectWhenProxyUnreachable(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte("<html><head><title>Direct</title></head></html>"))
+	}))
+	defer ts.Close()
+
+	addr := closedTCPAddr(t)
+	proxy := func(*http.Request) (*url.URL, error) {
+		return &url.URL{Scheme: "http", Host: addr}, nil
+	}
+	fetcher := remote.NewFetcher(remote.WithProxy(proxy))
+
+	meta, reachability, err := fetcher.FetchURL(context.Background(), ts.URL)
+	if err != nil {
+		t.Fatalf("FetchURL with unreachable proxy failed: %v", err)
+	}
+	if reachability != remote.ReachabilityAvailable {
+		t.Fatalf("expected available through direct fallback, got %v", reachability)
+	}
+	if meta == nil || meta.Title != "Direct" {
+		t.Fatalf("expected direct response metadata, got %+v", meta)
+	}
+}
+
+// closedTCPAddr 返回一个刚被释放、当前无人监听的本地地址，用来模拟代理进程退出后的残留配置。
+func closedTCPAddr(t *testing.T) string {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	addr := listener.Addr().String()
+	if err := listener.Close(); err != nil {
+		t.Fatalf("close listener: %v", err)
+	}
+	return addr
 }
 
 func TestFetcher_GetStreamReturnsBody(t *testing.T) {

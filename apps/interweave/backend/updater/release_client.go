@@ -18,6 +18,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/internal/proxyfallback"
 )
 
 const (
@@ -157,16 +159,11 @@ func NewReleaseClient(opts ReleaseClientOptions) *ReleaseClient {
 		}
 	}
 
-	transport := &http.Transport{
-		Proxy: proxyFn,
-		DialContext: (&net.Dialer{
-			Timeout:   10 * time.Second,
-			KeepAlive: 30 * time.Second,
-		}).DialContext,
-		TLSHandshakeTimeout:   10 * time.Second,
-		ResponseHeaderTimeout: 15 * time.Second,
-		IdleConnTimeout:       60 * time.Second,
-	}
+	// 代理进程退出后残留的系统代理配置不应让检查/下载失败：连接阶段失败时回退直连。
+	transport := proxyfallback.New(
+		newReleaseTransport(proxyFn),
+		newReleaseTransport(nil),
+	)
 
 	c := &ReleaseClient{
 		repo:            repo,
@@ -191,6 +188,21 @@ func NewReleaseClient(opts ReleaseClientOptions) *ReleaseClient {
 		CheckRedirect: checkRedirect,
 	}
 	return c
+}
+
+// newReleaseTransport 构造检查/下载共用的 HTTP transport。proxy 为 nil 时显式直连，
+// 不再读取环境变量里的代理（回退路径必须真正直连）。
+func newReleaseTransport(proxy ProxyFunc) *http.Transport {
+	return &http.Transport{
+		Proxy: proxy,
+		DialContext: (&net.Dialer{
+			Timeout:   10 * time.Second,
+			KeepAlive: 30 * time.Second,
+		}).DialContext,
+		TLSHandshakeTimeout:   10 * time.Second,
+		ResponseHeaderTimeout: 15 * time.Second,
+		IdleConnTimeout:       60 * time.Second,
+	}
 }
 
 // ExpectedAssetName 返回给定版本与目标平台的预期发布资产文件名。

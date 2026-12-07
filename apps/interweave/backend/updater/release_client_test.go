@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -146,6 +147,57 @@ func TestFetchLatestStablePaginationAndETagCache(t *testing.T) {
 	if page1Hits.Load() != 2 {
 		t.Fatalf("expected 2 requests to page 1, got %d", page1Hits.Load())
 	}
+}
+
+func TestFetchLatestStableFallsBackToDirectWhenProxyUnreachable(t *testing.T) {
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode([]githubReleaseDTO{
+			{
+				TagName: "interweave-v0.4.0",
+				HTMLURL: srv.URL + "/releases/tag/interweave-v0.4.0",
+				Assets: []githubAssetDTO{
+					{Name: "interweave-0.4.0-macos-arm64.dmg", BrowserDownloadURL: srv.URL + "/dmg", Size: 1024},
+					{Name: "checksums.txt", BrowserDownloadURL: srv.URL + "/checksums", Size: 128},
+				},
+			},
+		})
+	}))
+	defer srv.Close()
+
+	addr := closedUpdaterTCPAddr(t)
+	client := NewReleaseClient(ReleaseClientOptions{
+		APIBaseURL:      srv.URL,
+		GOOS:            "darwin",
+		GOARCH:          "arm64",
+		CacheDir:        t.TempDir(),
+		AllowCustomHost: true,
+		Proxy: func(*http.Request) (*url.URL, error) {
+			return &url.URL{Scheme: "http", Host: addr}, nil
+		},
+	})
+
+	info, err := client.FetchLatestStable(context.Background())
+	if err != nil {
+		t.Fatalf("FetchLatestStable with unreachable proxy failed: %v", err)
+	}
+	if info.Version.String() != "0.4.0" {
+		t.Fatalf("expected version 0.4.0, got %s", info.Version)
+	}
+}
+
+// closedUpdaterTCPAddr 返回一个刚被释放、当前无人监听的本地地址，用来模拟代理进程退出后的残留配置。
+func closedUpdaterTCPAddr(t *testing.T) string {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	addr := listener.Addr().String()
+	if err := listener.Close(); err != nil {
+		t.Fatalf("close listener: %v", err)
+	}
+	return addr
 }
 
 func TestFetchLatestStableNoMatchAndRateLimit(t *testing.T) {
