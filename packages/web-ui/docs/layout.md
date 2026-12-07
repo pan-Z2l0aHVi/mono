@@ -519,15 +519,15 @@ The mobile Toggle sits inline in the header row as the glass variant. Each side 
 
 `header-glow` adds a decorative glow with `pointer-events: none` behind the header slot content and the mobile Toggle. It belongs to the header background rather than the foreground layer, so the slot content always sits above it.
 
-The glow comes from the shared `.wui-glow` style (`@greypan/web-ui/classes.css`), so the same class also works on any container.
+The glow comes from the shared `.wui-glow` and `.wui-glow-bottom` classes (`@greypan/web-ui/classes.css`), so the same utility classes work on any container — use `.wui-glow` alone for radial center-outward diffusion, or pair it with `.wui-glow-bottom`, `.wui-glow-top`, `.wui-glow-left`, or `.wui-glow-right` for directional edge glow.
 
-The glow layers a real background blur on top of a color gradient: the gradient runs from `--wui-color-page` to fully transparent, the blur decays to 0 along the height, and the two layers do not constrain each other.
+The glow layers a single eased `backdrop-filter` blur (`8px` by default) over a multi-stop eased color scrim from `--wui-color-page` to fully transparent so the edge blends seamlessly with no visible cutoff line.
 
-The default gradient direction is `to bottom`; to change the color, override `--wui-glow-color` on `web-ui-layout`, the theme, or any ancestor, and light/dark mode follows automatically.
+In `web-ui-layout`, `header-glow` uses `.wui-glow-bottom` (`to bottom`); to change the color, override `--wui-glow-color` on `web-ui-layout`, the theme, or any ancestor, and light/dark mode follows automatically.
 
-The blur layer extends `24px` downward; the decay is computed by absolute length, so the bottom-edge strength stays the same on taller headers.
+Both the color scrim and blur layer extend `28px` downward (`--wui-glow-overhang`), with a `56px` absolute blur fade (`--wui-glow-fade`) so the bottom-edge strength stays consistent on taller headers.
 
-It never extends horizontally beyond the header box, while the vertical tail covers content within 24px below the header.
+It never extends horizontally beyond the header box, while the vertical tail blends content within `28px` below the header.
 
 It can be tuned through `--wui-glow-overhang`, `--wui-glow-fade`, `--wui-glow-blur`, `--wui-glow-gradient`, and `--wui-glow-gradient-direction`; setting `--wui-glow-gradient: none` keeps only the blur.
 

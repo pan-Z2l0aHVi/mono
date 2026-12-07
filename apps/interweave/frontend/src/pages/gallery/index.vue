@@ -98,6 +98,7 @@ const {
   selectedResources,
   toggleSelectionMode,
   toggleChecked,
+  setResourceChecked,
   toggleCheckAll,
   exitSelectionMode
 } = useLibrarySelection({
@@ -437,6 +438,7 @@ function goForward() {
         :file-manager-icon-url="fileManagerIconUrl"
         @open-preview="openPreview"
         @toggle-checked="handleToggleChecked"
+        @set-checked="setResourceChecked"
         @hover-enter="scheduleHover"
         @hover-leave="cancelHover"
         @masonry-scroll="cancelHover()"

@@ -497,15 +497,15 @@ const open = ref(false)
 
 `header-glow` 会在头部插槽内容和移动端开关的背后添加 `pointer-events: none` 的装饰性晕染。它属于头部背景层，不在前景层，因此插槽内容始终位于其上方。
 
-晕染来自共享的 `.wui-glow` 样式（`@greypan/web-ui/classes.css`），同一个 class 也能用在任意容器上。
+晕染来自共享的 `.wui-glow` 与 `.wui-glow-bottom` 样式（`@greypan/web-ui/classes.css`），同一套工具类也能直接用在任意容器上：单独使用 `.wui-glow` 时从中心向四周径向扩散，搭配 `.wui-glow-bottom` / `.wui-glow-top` / `.wui-glow-left` / `.wui-glow-right` 时沿对应方向单边外探扩散。
 
-晕染由颜色渐变与一层真实背景模糊叠加而成：渐变从 `--wui-color-page` 过渡到全透明，模糊沿高度衰减到 0，两层互不牵制。
+晕染由多段缓动色罩与单层多段缓动遮罩的真实背景模糊（默认 `8px`）叠加而成，从 `--wui-color-page` 平滑过渡到全透明，边缘视觉交融且无分割痕。
 
-默认渐变方向为 `to bottom`；要改颜色，在 `web-ui-layout`、theme 或其上层任意位置覆盖 `--wui-glow-color` 即可，浅色/暗色模式自动跟随。
+`web-ui-layout` 的 `header-glow` 使用 `.wui-glow-bottom`（默认 `to bottom`）；要改颜色，在 `web-ui-layout`、theme 或其上层任意位置覆盖 `--wui-glow-color` 即可，浅色/暗色模式自动跟随。
 
-模糊层向下探出 `24px`；衰减按绝对长度计，头部更高时底缘强度不变。
+色罩与模糊层统一向下探出 `28px`（`--wui-glow-overhang`），模糊按 `56px`（`--wui-glow-fade`）绝对长度衰减，头部更高时底缘强度不变。
 
-横向不越出头部盒，纵向尾巴会覆盖头部下方 24px 内的内容。
+横向不越出头部盒，纵向尾巴自然融合头部下方 `28px` 内的内容。
 
 可通过 `--wui-glow-overhang`、`--wui-glow-fade`、`--wui-glow-blur`、`--wui-glow-gradient` 与 `--wui-glow-gradient-direction` 调整；设为 `--wui-glow-gradient: none` 只保留模糊。
 

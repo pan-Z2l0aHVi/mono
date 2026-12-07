@@ -294,7 +294,7 @@ const meta = [
       children: [
       { label: 'td', content: "<code>--wui-collapse-peek-edge-blur</code>" },
       { label: 'td', content: "Radius of the background blur on the same gradient area" },
-      { label: 'td', content: "<code>4px</code>" }
+      { label: 'td', content: "<code>8px</code>" }
       ]
     }
     ]

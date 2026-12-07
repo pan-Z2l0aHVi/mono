@@ -294,7 +294,7 @@ const meta = [
       children: [
       { label: 'td', content: "<code>--wui-collapse-peek-edge-blur</code>" },
       { label: 'td', content: "同一渐变区域的背景模糊半径" },
-      { label: 'td', content: "<code>4px</code>" }
+      { label: 'td', content: "<code>8px</code>" }
       ]
     }
     ]

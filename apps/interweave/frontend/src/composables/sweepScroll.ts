@@ -1,7 +1,7 @@
 /*
  * 按住拖动批量勾选（扫选）的手势状态机与边缘自动滚物理。
  *
- * 从 ResourceList.vue 抽出的纯类：行命中、勾选状态、勾选动作、滚动面与时间源全部走
+ * 从 ResourceList.vue / GalleryMasonry.vue 共享抽出的纯类：条目命中、勾选状态、勾选动作、滚动面与时间源全部走
  * 注入的 port，本模块不直接读 window / document，单测不 mount 组件。
  */
 
@@ -40,6 +40,8 @@ export interface SweepBlockerTarget {
 export interface SweepScrollPorts {
   /** 是否允许扫选（选择模式）；pointerdown 时询问。 */
   isEnabled(): boolean
+  /** 从 pointerdown 的事件目标解析条目 id；缺省时按资源库列表 `[data-resource-row]` 解析并跳过勾选框与行内改名编辑器。 */
+  resolveTargetId?(target: Element): string | null
   /** 现查指针命中的行 id；不命中任何行（行间隙、窗口外、列表外）返回 null。 */
   hitTest(clientX: number, clientY: number): string | null
   /** 行的当前勾选状态，定死整个手势的方向。 */
@@ -114,8 +116,11 @@ export class SweepScrollController {
     if (!this.ports.isEnabled() || event.button !== 0 || !event.isPrimary) return
     const target = event.target
     if (!(target instanceof Element)) return
-    if (target.closest('web-ui-checkbox, web-ui-editable-text')) return
-    const id = target.closest<HTMLElement>('[data-resource-row]')?.dataset.resourceId
+    const id = this.ports.resolveTargetId
+      ? this.ports.resolveTargetId(target)
+      : target.closest('web-ui-checkbox, web-ui-editable-text')
+        ? null
+        : (target.closest<HTMLElement>('[data-resource-row]')?.dataset.resourceId ?? null)
     if (!id) return
 
     this.suppressRowClick = false

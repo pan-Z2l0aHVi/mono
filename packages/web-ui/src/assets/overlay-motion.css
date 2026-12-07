@@ -1,7 +1,7 @@
 /*
  * overlay panel 共享动效（单层玻璃）。
  *
- * backdrop-filter 的 blur(0px) ↔ blur(4px) 在 Chrome/Safari 均平滑插值（Manager
+ * backdrop-filter 的 blur(0px) ↔ blur(8px) 在 Chrome/Safari 均平滑插值（Manager
  * 双引擎实测，Safari 逐帧采样 blur 值连续），「生硬跳变」的根因是 none↔blur
  * 不可插值，而不是 backdrop-filter 不可动画。因此 panel 自身直接承担玻璃：背景、
  * 阴影与 backdrop-filter 都在 panel 元素上（wui-glass 类也回 panel），打开/关闭时
@@ -15,10 +15,10 @@
 
   opacity: 1;
 
-  /* 玻璃由 panel 自身承担（wui-glass 提供背景/描边/阴影）。打开目标态 blur(4px)，
-     entering/closing 切到 blur(0px) 作为插值起点——blur(0px) 与 blur(4px) 平滑过渡
+  /* 玻璃由 panel 自身承担（wui-glass 提供背景/描边/阴影）。打开目标态 blur(8px)，
+     entering/closing 切到 blur(0px) 作为插值起点——blur(0px) 与 blur(8px) 平滑过渡
      （none↔blur 不可插值才是生硬跳变的根因）。 */
-  backdrop-filter: blur(var(--wui-glass-blur, 4px)) saturate(var(--wui-glass-saturation, 160%))
+  backdrop-filter: blur(var(--wui-glass-blur, 8px)) saturate(var(--wui-glass-saturation, 160%))
     brightness(var(--wui-glass-brightness, 1.06));
 
   /* transition 列表需手写 -webkit-backdrop-filter：lightningcss 不会在 transition
