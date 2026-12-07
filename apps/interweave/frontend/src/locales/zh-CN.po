@@ -2014,3 +2014,33 @@ msgstr "当前主题下还没有可展示的资源。"
 #: src/components/library/PreviewDrawer.vue
 msgid "无法播放这段音频"
 msgstr "无法播放这段音频"
+
+#: src/components/SettingsDialog.vue
+#: src/components/SettingsDialog.vue
+msgid "开机自启"
+msgstr "开机自启"
+
+#: src/components/SettingsDialog.vue
+msgid "在 macOS 和 Windows 开机登录后自动启动应用；若已开启「关闭时最小化到托盘」，将以轻量模式在托盘后台启动，不打开主窗口"
+msgstr "在 macOS 和 Windows 开机登录后自动启动应用；若已开启「关闭时最小化到托盘」，将以轻量模式在托盘后台启动，不打开主窗口"
+
+#: src/components/SettingsDialog.vue
+msgid "开机自启说明"
+msgstr "开机自启说明"
+
+#: src/components/SettingsDialog.vue
+msgid "网络"
+msgstr "网络"
+
+#: src/components/SettingsDialog.vue
+#: src/components/SettingsDialog.vue
+msgid "自动检查更新"
+msgstr "自动检查更新"
+
+#: src/components/SettingsDialog.vue
+msgid "每次启动应用时在后台检查是否有新版本，发现新版本时自动弹出更新提示"
+msgstr "每次启动应用时在后台检查是否有新版本，发现新版本时自动弹出更新提示"
+
+#: src/components/SettingsDialog.vue
+msgid "自动检查更新说明"
+msgstr "自动检查更新说明"

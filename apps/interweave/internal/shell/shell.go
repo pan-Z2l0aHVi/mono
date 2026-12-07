@@ -166,6 +166,9 @@ type Config struct {
 	FallbackSize    WindowSize
 	ReleasesURL     string
 	CheckForUpdates func()
+	// StartInLightMode 为 true 且「关闭时最小化到托盘」开启时，Init 直接进入轻量模式，
+	// 不创建主窗口、隐藏 Dock 并挂载托盘（用于开机自启后台静默启动）。
+	StartInLightMode bool
 	// DispatchMain 将需要在 UI 主队列执行的闭包投递到宿主主线程（如 application.InvokeAsync）。
 	// 保持纯 Go 钩子，零 Wails 依赖；缺省（nil）时同步直调，便于纯内存单测。
 	DispatchMain func(func())
@@ -179,12 +182,13 @@ type Config struct {
 // 全局锁序严格为单向 DAG：MainQueue → opMu → mu。
 // 严禁在持有 opMu 时同步阻塞等待 MainQueue，也严禁在持有 mu 时调用任何 host.* 或 state.*。
 type DesktopShell struct {
-	host            DesktopHost
-	state           StateSource
-	releasesURL     string
-	checkForUpdates func()
-	dispatchMainFn  func(func())
-	windowMode      *WindowModeToggler
+	host             DesktopHost
+	state            StateSource
+	releasesURL      string
+	checkForUpdates  func()
+	startInLightMode bool
+	dispatchMainFn   func(func())
+	windowMode       *WindowModeToggler
 
 	// opMu 串行化所有窗口生命周期、托盘与原生菜单物化操作（均在启动主协程或 MainQueue 调用），
 	// 保证状态迁移与宿主副作用严格保序，防止并发下 S2 → S1 乱序覆写或旧操作误杀新窗口。
@@ -216,12 +220,13 @@ var _ menucontract.MenuController = (*DesktopShell)(nil)
 // NewDesktopShell 创建桌面壳控制器。
 func NewDesktopShell(host DesktopHost, state StateSource, cfg Config) *DesktopShell {
 	return &DesktopShell{
-		host:            host,
-		state:           state,
-		releasesURL:     cfg.ReleasesURL,
-		checkForUpdates: cfg.CheckForUpdates,
-		dispatchMainFn:  cfg.DispatchMain,
-		windowMode:      NewWindowModeToggler(cfg.MinSize, cfg.FallbackSize),
+		host:             host,
+		state:            state,
+		releasesURL:      cfg.ReleasesURL,
+		checkForUpdates:  cfg.CheckForUpdates,
+		startInLightMode: cfg.StartInLightMode,
+		dispatchMainFn:   cfg.DispatchMain,
+		windowMode:       NewWindowModeToggler(cfg.MinSize, cfg.FallbackSize),
 	}
 }
 
@@ -233,10 +238,35 @@ func (s *DesktopShell) dispatchMain(fn func()) {
 	fn()
 }
 
-// Init 在应用启动阶段（app.Run 之前）创建首个主窗口并完成初始菜单与托盘同步。重复调用幂等。
+// Init 在应用启动阶段（app.Run 之前）完成初始存在态与菜单、托盘同步。重复调用幂等。
+// 当 StartInLightMode 且「关闭时最小化到托盘」开启时，跳过主窗口创建并直接进入轻量模式。
 func (s *DesktopShell) Init() {
 	s.opMu.Lock()
 	defer s.opMu.Unlock()
+
+	s.mu.Lock()
+	if s.quitting || s.presence != PresenceUninitialized {
+		s.mu.Unlock()
+		return
+	}
+	s.mu.Unlock()
+
+	if s.startInLightMode && s.state.MinimizeToTrayOnCloseEnabled() {
+		s.mu.Lock()
+		if s.quitting || s.presence != PresenceUninitialized {
+			s.mu.Unlock()
+			return
+		}
+		s.currentWindowID = 0
+		s.presence = PresenceLightMode
+		s.dropReady = false
+		s.mu.Unlock()
+
+		s.host.SetDockVisible(false)
+		s.syncMenuLocked(true)
+		s.syncTrayLocked(true)
+		return
+	}
 
 	s.mu.Lock()
 	if s.quitting || s.presence != PresenceUninitialized {

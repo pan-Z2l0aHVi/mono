@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"os"
 	"path/filepath"
 	"sync"
@@ -348,5 +349,105 @@ func TestController_LocaleSnapshot(t *testing.T) {
 	}
 	if avail.ReleaseNotesLinkLabel != "View Full Release Notes" {
 		t.Fatalf("expected English FooterLinkLabel, got %q", avail.ReleaseNotesLinkLabel)
+	}
+}
+
+func TestControllerSilentCheckUpToDateStaysHidden(t *testing.T) {
+	ui := newFakeUI()
+	fetcher := &fakeFetcher{
+		release: &ReleaseInfo{
+			Version: SemVer{1, 0, 0},
+			HTMLURL: "https://example.com/releases/v1.0.0",
+		},
+	}
+	ctrl := NewController(ControllerConfig{
+		CurrentVersion: "1.0.0",
+		IsProduction:   true,
+		ReleasesURL:    "https://example.com/releases",
+		CacheDir:       t.TempDir(),
+		Fetcher:        fetcher,
+		UI:             ui,
+	})
+	defer ctrl.Shutdown()
+
+	ctrl.TriggerSilentCheck()
+
+	deadline := time.Now().Add(2 * time.Second)
+	for ctrl.State() != StateIdle && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if ctrl.State() != StateIdle {
+		t.Fatalf("expected StateIdle after up-to-date silent check, got %q", ctrl.State())
+	}
+	ui.mu.Lock()
+	renderCount := len(ui.snapshots)
+	ui.mu.Unlock()
+	if renderCount != 0 {
+		t.Fatalf("expected 0 UI renders for up-to-date silent check, got %d", renderCount)
+	}
+}
+
+func TestControllerSilentCheckErrorStaysHidden(t *testing.T) {
+	ui := newFakeUI()
+	fetcher := &fakeFetcher{
+		fetchErr: errors.New("network unreachable"),
+	}
+	ctrl := NewController(ControllerConfig{
+		CurrentVersion: "1.0.0",
+		IsProduction:   true,
+		ReleasesURL:    "https://example.com/releases",
+		CacheDir:       t.TempDir(),
+		Fetcher:        fetcher,
+		UI:             ui,
+	})
+	defer ctrl.Shutdown()
+
+	ctrl.TriggerSilentCheck()
+
+	deadline := time.Now().Add(2 * time.Second)
+	for ctrl.State() != StateIdle && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if ctrl.State() != StateIdle {
+		t.Fatalf("expected StateIdle after failed silent check, got %q", ctrl.State())
+	}
+	ui.mu.Lock()
+	renderCount := len(ui.snapshots)
+	ui.mu.Unlock()
+	if renderCount != 0 {
+		t.Fatalf("expected 0 UI renders for failed silent check, got %d", renderCount)
+	}
+}
+
+func TestControllerSilentCheckAvailableShowsUpdateDialog(t *testing.T) {
+	ui := newFakeUI()
+	fetcher := &fakeFetcher{
+		release: &ReleaseInfo{
+			Version: SemVer{1, 2, 0},
+			Body:    "New features",
+			HTMLURL: "https://example.com/releases/v1.2.0",
+		},
+	}
+	ctrl := NewController(ControllerConfig{
+		CurrentVersion: "1.0.0",
+		IsProduction:   true,
+		ReleasesURL:    "https://example.com/releases",
+		CacheDir:       t.TempDir(),
+		Fetcher:        fetcher,
+		UI:             ui,
+	})
+	defer ctrl.Shutdown()
+
+	ctrl.TriggerSilentCheck()
+
+	snap := ui.waitState(t, StateAvailable)
+	if snap.TargetVersion != "1.2.0" {
+		t.Fatalf("expected TargetVersion 1.2.0, got %q", snap.TargetVersion)
+	}
+	ui.mu.Lock()
+	snapshots := append([]UISnapshot(nil), ui.snapshots...)
+	ui.mu.Unlock()
+	if len(snapshots) != 1 || snapshots[0].State != StateAvailable {
+		t.Fatalf("expected only StateAvailable render (no StateChecking flash), got %+v", snapshots)
 	}
 }

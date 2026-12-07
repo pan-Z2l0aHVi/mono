@@ -76,15 +76,16 @@ const (
 	KeySettingsZoom110 Key = "settings.zoom.110"
 	KeySettingsZoom120 Key = "settings.zoom.120"
 
-	KeySettingsWarnAppearance    Key = "settings.warn.appearance"
-	KeySettingsWarnAccent        Key = "settings.warn.accent"
-	KeySettingsWarnZoom          Key = "settings.warn.zoom"
-	KeySettingsWarnLocale        Key = "settings.warn.locale"
-	KeySettingsWarnMCPPort       Key = "settings.warn.mcpPort"
-	KeySettingsWarnReadFailed    Key = "settings.warn.readFailed"
-	KeySettingsWarnParseError    Key = "settings.warn.parseError"
-	KeySettingsErrSaveFailed     Key = "settings.err.saveFailed"
-	KeySettingsErrInvalidMCPPort Key = "settings.err.invalidMCPPort"
+	KeySettingsWarnAppearance      Key = "settings.warn.appearance"
+	KeySettingsWarnAccent          Key = "settings.warn.accent"
+	KeySettingsWarnZoom            Key = "settings.warn.zoom"
+	KeySettingsWarnLocale          Key = "settings.warn.locale"
+	KeySettingsWarnMCPPort         Key = "settings.warn.mcpPort"
+	KeySettingsWarnReadFailed      Key = "settings.warn.readFailed"
+	KeySettingsWarnParseError      Key = "settings.warn.parseError"
+	KeySettingsErrSaveFailed       Key = "settings.err.saveFailed"
+	KeySettingsErrInvalidMCPPort   Key = "settings.err.invalidMCPPort"
+	KeySettingsErrAutoLaunchFailed Key = "settings.err.autoLaunchFailed"
 
 	// Library errors
 	KeyLibraryErrURLProbeInconclusive Key = "library.err.urlProbeInconclusive"
@@ -242,6 +243,10 @@ var catalog = map[Key]entry{
 	KeySettingsErrInvalidMCPPort: {
 		zhCN: "MCP 端口必须在 1024 到 65535 之间（收到 %d）",
 		en:   "MCP port must be between 1024 and 65535 (got %d)",
+	},
+	KeySettingsErrAutoLaunchFailed: {
+		zhCN: "更新开机自启设置失败：%w",
+		en:   "Failed to update launch at startup setting: %w",
 	},
 
 	// Library errors

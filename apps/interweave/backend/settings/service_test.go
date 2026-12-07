@@ -2,6 +2,7 @@ package settings
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -263,5 +264,167 @@ func TestChangeListenerCanReadSettingsBack(t *testing.T) {
 	case <-done:
 	case <-time.After(5 * time.Second):
 		t.Fatal("UpdateSettings deadlocked: the change listener could not read settings back")
+	}
+}
+
+func TestUpdateSettingsAutoLaunchAndAutoCheckUpdates(t *testing.T) {
+	service, store := newTestService(t)
+	var applied []bool
+	service.SetAutoLaunchApplier(func(enabled bool) error {
+		applied = append(applied, enabled)
+		return nil
+	})
+
+	snap, err := service.UpdateSettings(context.Background(), SettingsPatch{
+		AutoLaunch:       ptr(true),
+		AutoCheckUpdates: ptr(true),
+	})
+	if err != nil {
+		t.Fatalf("update failed: %v", err)
+	}
+	if !snap.AutoLaunch || !snap.AutoCheckUpdates {
+		t.Fatalf("expected both flags enabled, got %+v", snap)
+	}
+	if len(applied) != 1 || !applied[0] {
+		t.Fatalf("expected applier called once with true, got %v", applied)
+	}
+
+	loaded, _ := store.Load()
+	if !loaded.AutoLaunch || !loaded.AutoCheckUpdates {
+		t.Fatalf("expected persisted flags, got %+v", loaded)
+	}
+}
+
+func TestUpdateSettingsAutoLaunchApplierFailureAbortsPersistence(t *testing.T) {
+	service, store := newTestService(t)
+	service.SetAutoLaunchApplier(func(enabled bool) error {
+		return errors.New("permission denied")
+	})
+
+	snap, err := service.UpdateSettings(context.Background(), SettingsPatch{
+		AutoLaunch: ptr(true),
+	})
+	if err == nil {
+		t.Fatal("expected error when auto-launch applier fails")
+	}
+	if snap.AutoLaunch {
+		t.Fatal("expected snapshot autoLaunch to stay false on applier error")
+	}
+	loaded, _ := store.Load()
+	if loaded.AutoLaunch {
+		t.Fatal("expected persisted autoLaunch to stay false on applier error")
+	}
+}
+
+func TestUpdateSettingsAutoLaunchRollsBackOnSaveFailure(t *testing.T) {
+	store, path := newTestStore(t)
+	initial := Defaults()
+	initial.Appearance = AppearanceDark
+	if err := store.Save(initial); err != nil {
+		t.Fatalf("seed initial settings: %v", err)
+	}
+	service := NewService(store, initial, nil)
+	var applied []bool
+	service.SetAutoLaunchApplier(func(enabled bool) error {
+		applied = append(applied, enabled)
+		return nil
+	})
+
+	// 将临时文件路径占为非空目录，使 store.Save 写中转文件失败而正式 settings.json 保持可读，
+	// 以便后续真实读回磁盘文件验证持久化内容未被改写。
+	tmpDir := TempPath(path)
+	if err := os.Mkdir(tmpDir, 0o755); err != nil {
+		t.Fatalf("create temp blocker dir: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(tmpDir, "keep"), []byte("x"), 0o600); err != nil {
+		t.Fatalf("populate temp blocker dir: %v", err)
+	}
+
+	snap, err := service.UpdateSettings(context.Background(), SettingsPatch{
+		AutoLaunch: ptr(true),
+	})
+	if err == nil {
+		t.Fatal("expected save failure")
+	}
+	if len(applied) != 2 || !applied[0] || applied[1] {
+		t.Fatalf("expected applier sequence [true, false], got %v", applied)
+	}
+	if snap.AutoLaunch || service.CurrentSettings().AutoLaunch {
+		t.Fatalf("expected in-memory autoLaunch to stay false, got snap=%v current=%v", snap.AutoLaunch, service.CurrentSettings().AutoLaunch)
+	}
+	loaded, warnings := store.Load()
+	if len(warnings) != 0 {
+		t.Fatalf("expected persisted settings file to remain readable without warnings, got %v", warnings)
+	}
+	if loaded.Appearance != AppearanceDark || loaded.AutoLaunch {
+		t.Fatalf("expected persisted settings unchanged (appearance=dark, autoLaunch=false), got %+v", loaded)
+	}
+}
+
+func TestUpdateSettingsAutoLaunchUnchangedSkipsApplier(t *testing.T) {
+	service, _ := newTestService(t)
+	var applied []bool
+	service.SetAutoLaunchApplier(func(enabled bool) error {
+		applied = append(applied, enabled)
+		return nil
+	})
+
+	// 修改其他设置或以相同值 patch AutoLaunch 时不应触发 OS 自启同步。
+	if _, err := service.UpdateSettings(context.Background(), SettingsPatch{
+		AutoCheckUpdates: ptr(true),
+		AutoLaunch:       ptr(false),
+	}); err != nil {
+		t.Fatalf("update failed: %v", err)
+	}
+	if len(applied) != 0 {
+		t.Fatalf("expected applier not to be called when autoLaunch is unchanged, got %v", applied)
+	}
+}
+
+func TestUpdateSettingsAutoLaunchApplierDoesNotBlockReads(t *testing.T) {
+	service, _ := newTestService(t)
+	inApplier := make(chan struct{})
+	release := make(chan struct{})
+	service.SetAutoLaunchApplier(func(enabled bool) error {
+		close(inApplier)
+		<-release
+		return nil
+	})
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := service.UpdateSettings(context.Background(), SettingsPatch{AutoLaunch: ptr(true)})
+		done <- err
+	}()
+
+	select {
+	case <-inApplier:
+	case err := <-done:
+		t.Fatalf("update returned before invoking autoLaunchApplier (err=%v)", err)
+	case <-time.After(time.Second):
+		t.Fatal("timed out waiting for autoLaunchApplier to be invoked")
+	}
+
+	readDone := make(chan struct{})
+	go func() {
+		_ = service.MinimizeToTrayOnCloseEnabled()
+		_ = service.CurrentSettings()
+		close(readDone)
+	}()
+
+	select {
+	case <-readDone:
+	case <-time.After(time.Second):
+		close(release)
+		t.Fatal("read methods blocked while autoLaunchApplier was running")
+	}
+	close(release)
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("update failed: %v", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("timed out waiting for UpdateSettings to complete")
 	}
 }

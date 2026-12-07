@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -146,10 +147,18 @@ func webviewUserDataDir(dir string) string {
 // window.Hide() 触发的 orderOut: 会被 AppKit 视为最后一个窗口关闭而直接终止应用，
 // 使「关闭时最小化到托盘」在 macOS 上失效。未开启托盘时的退出改由 WindowClosing 钩子显式驱动。
 func macOptions() application.MacOptions {
+	return macOptionsFor(false)
+}
+
+func macOptionsFor(startInLightMode bool) application.MacOptions {
+	policy := application.ActivationPolicyRegular
+	if startInLightMode {
+		policy = application.ActivationPolicyAccessory
+	}
 	return application.MacOptions{
 		ApplicationShouldTerminateAfterLastWindowClosed: false,
-		// 启动时显式 Regular；隐藏到托盘后由 dock service 切到 Accessory，恢复时切回。
-		ActivationPolicy: application.ActivationPolicyRegular,
+		// 正常启动显式 Regular；开机自启直接进轻量模式时以 Accessory 启动避免 Dock 闪烁。
+		ActivationPolicy: policy,
 	}
 }
 
@@ -166,6 +175,13 @@ func windowsOptions(dir string) application.WindowsOptions {
 // 同时阻止 Windows 双击或托盘态重开时起多个进程争抢同一 WebviewUserDataPath 导致闪退。
 func singleInstanceUniqueID() string {
 	return "com.greypan." + appDataDirName
+}
+
+func autoLaunchDisplayName() string {
+	if isProductionBuild {
+		return "Interweave"
+	}
+	return "InterweaveDev"
 }
 
 const maxLogFileBytes = 2 << 20 // 2 MiB
@@ -226,6 +242,22 @@ func run() error {
 	// 在初始化原生应用与菜单前同步平台级语言覆盖，使 macOS AppKit 自动注入的顶栏菜单项与设置语种一致。
 	i18n.SyncPlatformAppLocale(i18n.Preference(initialSettings.Locale))
 	settingsService := settings.NewService(settingsStore, initialSettings, settingsWarnings)
+	autoLaunchCfg := nativeService.AutoLaunchConfig{
+		Label:       singleInstanceUniqueID(),
+		DisplayName: autoLaunchDisplayName(),
+	}
+	settingsService.SetAutoLaunchApplier(func(enabled bool) error {
+		return nativeService.SyncAutoLaunch(autoLaunchCfg, enabled)
+	})
+	if initialSettings.AutoLaunch {
+		// 启动时尽力对账系统自启项，防止应用移动到新目录后旧路径失效。
+		go func() {
+			if err := nativeService.SyncAutoLaunch(autoLaunchCfg, true); err != nil {
+				log.Printf("interweave: failed to reconcile auto-launch entry: %v", err)
+			}
+		}()
+	}
+	startInLightMode := nativeService.HasAutostartArg(os.Args) && initialSettings.MinimizeToTrayOnClose
 	// 菜单门面不落盘、不持有重复状态，待 DesktopShell 就绪后直接 Bind。
 	menuService := menucontract.NewService()
 
@@ -351,7 +383,7 @@ func run() error {
 		ErrorHandler: func(err error) {
 			log.Printf("interweave: wails error: %v", err)
 		},
-		Mac:     macOptions(),
+		Mac:     macOptionsFor(startInLightMode),
 		Windows: windowsOptions(dir),
 		Linux:   linuxOptions(),
 	})
@@ -417,11 +449,12 @@ func run() error {
 		host,
 		&wailsShellState{settings: settingsService},
 		shell.Config{
-			MinSize:         shell.WindowSize{Width: minWindowWidth, Height: minWindowHeight},
-			FallbackSize:    shell.WindowSize{Width: defaultWindowWidth, Height: defaultWindowHeight},
-			ReleasesURL:     releasesURL,
-			CheckForUpdates: updaterCtrl.TriggerCheck,
-			DispatchMain:    application.InvokeAsync,
+			MinSize:          shell.WindowSize{Width: minWindowWidth, Height: minWindowHeight},
+			FallbackSize:     shell.WindowSize{Width: defaultWindowWidth, Height: defaultWindowHeight},
+			ReleasesURL:      releasesURL,
+			CheckForUpdates:  updaterCtrl.TriggerCheck,
+			StartInLightMode: startInLightMode,
+			DispatchMain:     application.InvokeAsync,
 		},
 	)
 	quitViaShell := func() { application.InvokeAsync(desktopShell.Quit) }
@@ -435,6 +468,14 @@ func run() error {
 	app.Event.OnApplicationEvent(events.Mac.ApplicationShouldHandleReopen, func(_ *application.ApplicationEvent) {
 		application.InvokeAsync(desktopShell.PresentWindow)
 	})
+	if initialSettings.AutoCheckUpdates {
+		var startupCheckOnce sync.Once
+		app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(_ *application.ApplicationEvent) {
+			startupCheckOnce.Do(func() {
+				updaterCtrl.TriggerSilentCheck()
+			})
+		})
+	}
 	// pending 预览的 LRU 驱逐只发生在后端，前端无从感知；被淘汰的 token 必须显式推给
 	// 窗口，否则预览 404 与「文件消失」在前端不可区分。
 	rt.SetPreviewEvictHandler(func(token string) {

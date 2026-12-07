@@ -27,6 +27,8 @@ type SettingsPatch struct {
 	Accent                *string     `json:"accent"`
 	ReducedMotion         *bool       `json:"reducedMotion"`
 	MinimizeToTrayOnClose *bool       `json:"minimizeToTrayOnClose"`
+	AutoLaunch            *bool       `json:"autoLaunch"`
+	AutoCheckUpdates      *bool       `json:"autoCheckUpdates"`
 	Zoom                  *int        `json:"zoom"`
 	MCPEnabled            *bool       `json:"mcpEnabled"`
 	MCPPort               *int        `json:"mcpPort"`
@@ -41,6 +43,8 @@ type Snapshot struct {
 	Accent                string         `json:"accent"`
 	ReducedMotion         bool           `json:"reducedMotion"`
 	MinimizeToTrayOnClose bool           `json:"minimizeToTrayOnClose"`
+	AutoLaunch            bool           `json:"autoLaunch"`
+	AutoCheckUpdates      bool           `json:"autoCheckUpdates"`
 	// Zoom 是界面缩放百分比，取值来自 ZoomPresets。
 	Zoom int `json:"zoom"`
 	// MCPEnabled 与 MCPPort 是 MCP 服务的持久化配置（运行态由 GetMCPStatus 独立暴露）。
@@ -60,9 +64,17 @@ type Snapshot struct {
 // 只有影响菜单可见项的设置才值得重建整棵菜单树。
 type ChangeListener func(Settings)
 
+// AutoLaunchApplier 将开机自启开关同步到操作系统登录项（macOS LaunchAgent / Windows Run 注册表）。
+// 同步失败时 UpdateSettings 会中止持久化并返回错误，保证磁盘设置与系统状态不漂移。
+type AutoLaunchApplier func(enabled bool) error
+
 // Service 是设置的 Wails 外观：读快照、合并写入、成功后推送快照。
 // 它是 settings 模块里唯一注册为 Wails Service 的类型。
 type Service struct {
+	// writeMu 串行化写入路径（计算 patch + 应用 OS 自启副作用 + 落盘），
+	// 使 IO 不占用 s.mu，避免主线程只读接口（如 MinimizeToTrayOnCloseEnabled）被阻塞。
+	// 锁序严格为单向 DAG：writeMu -> mu；broadcastMu 在两者之外独立获取。
+	writeMu        sync.Mutex
 	mu             sync.Mutex
 	broadcastMu    sync.Mutex
 	seq            uint64
@@ -79,6 +91,7 @@ type Service struct {
 	// 只读查询 MCP 运行态与触发端口冲突重试，不反向导入 backend/mcp。
 	mcpStatusProvider MCPStatusProvider
 	mcpRetry          MCPRetryFunc
+	autoLaunchApplier AutoLaunchApplier
 }
 
 // NewService 用已加载的设置组装外观。pending 是启动期累积的一次性警告。
@@ -121,6 +134,15 @@ func (s *Service) SetMCPRetry(retry MCPRetryFunc) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.mcpRetry = retry
+}
+
+// SetAutoLaunchApplier 注入操作系统级开机自启同步闭包，由 main.go 装配。
+//
+//wails:ignore
+func (s *Service) SetAutoLaunchApplier(applier AutoLaunchApplier) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.autoLaunchApplier = applier
 }
 
 // GetMCPStatus 返回本机 MCP 服务的实时运行态快照（不混入持久化 Snapshot）。
@@ -200,6 +222,12 @@ func (s *Service) UpdateSettings(ctx context.Context, patch SettingsPatch) (Snap
 		if patch.MinimizeToTrayOnClose != nil {
 			current.MinimizeToTrayOnClose = *patch.MinimizeToTrayOnClose
 		}
+		if patch.AutoLaunch != nil {
+			current.AutoLaunch = *patch.AutoLaunch
+		}
+		if patch.AutoCheckUpdates != nil {
+			current.AutoCheckUpdates = *patch.AutoCheckUpdates
+		}
 		if patch.Zoom != nil {
 			current.Zoom = *patch.Zoom
 		}
@@ -213,30 +241,56 @@ func (s *Service) UpdateSettings(ctx context.Context, patch SettingsPatch) (Snap
 	})
 }
 
-// update 从持锁读到的当前设置算出下一份，再校验、落盘、提交并扇出。
-// 相对改动也走这里：读当前值与提交在同一把锁内，并发两次步进不会从同一个旧值起算。
+// update 通过 writeMu 串行化写入：在 s.mu 外执行 OS 自启同步与磁盘落盘，
+// 仅在短持 s.mu 时读取基线与提交内存状态，保证并发步进不丢失且不阻塞主线程只读路径。
 func (s *Service) update(apply func(Settings) Settings) (Snapshot, error) {
-	s.mu.Lock()
+	s.writeMu.Lock()
 
-	next := apply(s.settings)
+	s.mu.Lock()
+	prev := s.settings
+	prevResolved := s.resolvedLocale
+	applier := s.autoLaunchApplier
+	s.mu.Unlock()
+
+	next := apply(prev)
 
 	normalized, nextResolved, warnings := next.normalize()
 	for _, warning := range warnings {
 		log.Printf("interweave: settings rejected part of an update: %s", warning)
 	}
+	autoLaunchChanged := normalized.AutoLaunch != prev.AutoLaunch
+	if autoLaunchChanged && applier != nil {
+		if err := applier(normalized.AutoLaunch); err != nil {
+			s.mu.Lock()
+			resolved := s.resolvedLocale
+			snapshot := s.snapshotLocked(false)
+			s.mu.Unlock()
+			s.writeMu.Unlock()
+			return snapshot, i18n.Errorf(resolved, i18n.KeySettingsErrAutoLaunchFailed, err)
+		}
+	}
 	if err := s.store.Save(normalized); err != nil {
+		if autoLaunchChanged && applier != nil {
+			if rbErr := applier(prev.AutoLaunch); rbErr != nil {
+				log.Printf("interweave: failed to roll back auto-launch after save error: %v", rbErr)
+			}
+		}
+		s.mu.Lock()
 		resolved := s.resolvedLocale
 		snapshot := s.snapshotLocked(false)
 		s.mu.Unlock()
+		s.writeMu.Unlock()
 		return snapshot, i18n.Errorf(resolved, i18n.KeySettingsErrSaveFailed, err)
 	}
 
-	changed := normalized != s.settings || nextResolved != s.resolvedLocale
+	s.mu.Lock()
+	changed := normalized != prev || nextResolved != prevResolved
 	s.settings = normalized
 	s.resolvedLocale = nextResolved
 	if !changed {
 		snapshot := s.snapshotLocked(false)
 		s.mu.Unlock()
+		s.writeMu.Unlock()
 		return snapshot, nil
 	}
 
@@ -248,9 +302,10 @@ func (s *Service) update(apply func(Settings) Settings) (Snapshot, error) {
 		listeners = append(listeners, listener)
 	}
 	emit := s.emit
-	// 监听器与事件出口必须在 s.mu 锁外调用防自死锁；通过独立 broadcastMu + 单调序号保序广播，
+	// 监听器与事件出口必须在 s.mu 与 writeMu 锁外调用防自死锁；通过独立 broadcastMu + 单调序号保序广播，
 	// 避免 GUI 与 MCP 并发修改设置时旧快照后发覆盖新快照。
 	s.mu.Unlock()
+	s.writeMu.Unlock()
 
 	s.broadcastMu.Lock()
 	if mySeq >= s.broadcastSeq {
@@ -338,6 +393,8 @@ func (s *Service) snapshotLocked(consumeWarnings bool) Snapshot {
 		Accent:                s.settings.Accent,
 		ReducedMotion:         s.settings.ReducedMotion,
 		MinimizeToTrayOnClose: s.settings.MinimizeToTrayOnClose,
+		AutoLaunch:            s.settings.AutoLaunch,
+		AutoCheckUpdates:      s.settings.AutoCheckUpdates,
 		Zoom:                  s.settings.Zoom,
 		MCPEnabled:            s.settings.MCPEnabled,
 		MCPPort:               s.settings.MCPPort,

@@ -100,3 +100,12 @@ func TestLinuxOptionsKeepAppAliveInLightMode(t *testing.T) {
 		t.Fatal("expected Linux app to survive WebView destruction in light mode")
 	}
 }
+
+func TestMacOptionsForLightModeStartup(t *testing.T) {
+	if got := macOptionsFor(false).ActivationPolicy; got != application.ActivationPolicyRegular {
+		t.Fatalf("normal startup ActivationPolicy = %v, want Regular", got)
+	}
+	if got := macOptionsFor(true).ActivationPolicy; got != application.ActivationPolicyAccessory {
+		t.Fatalf("light-mode startup ActivationPolicy = %v, want Accessory", got)
+	}
+}

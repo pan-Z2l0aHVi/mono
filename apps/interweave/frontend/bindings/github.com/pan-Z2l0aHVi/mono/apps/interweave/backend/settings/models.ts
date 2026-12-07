@@ -146,6 +146,8 @@ export class SettingsPatch {
     "accent": string | null;
     "reducedMotion": boolean | null;
     "minimizeToTrayOnClose": boolean | null;
+    "autoLaunch": boolean | null;
+    "autoCheckUpdates": boolean | null;
     "zoom": number | null;
     "mcpEnabled": boolean | null;
     "mcpPort": number | null;
@@ -166,6 +168,12 @@ export class SettingsPatch {
         }
         if (!("minimizeToTrayOnClose" in $$source)) {
             this["minimizeToTrayOnClose"] = null;
+        }
+        if (!("autoLaunch" in $$source)) {
+            this["autoLaunch"] = null;
+        }
+        if (!("autoCheckUpdates" in $$source)) {
+            this["autoCheckUpdates"] = null;
         }
         if (!("zoom" in $$source)) {
             this["zoom"] = null;
@@ -200,6 +208,8 @@ export class Snapshot {
     "accent": string;
     "reducedMotion": boolean;
     "minimizeToTrayOnClose": boolean;
+    "autoLaunch": boolean;
+    "autoCheckUpdates": boolean;
 
     /**
      * Zoom 是界面缩放百分比，取值来自 ZoomPresets。
@@ -246,6 +256,12 @@ export class Snapshot {
         if (!("minimizeToTrayOnClose" in $$source)) {
             this["minimizeToTrayOnClose"] = false;
         }
+        if (!("autoLaunch" in $$source)) {
+            this["autoLaunch"] = false;
+        }
+        if (!("autoCheckUpdates" in $$source)) {
+            this["autoCheckUpdates"] = false;
+        }
         if (!("zoom" in $$source)) {
             this["zoom"] = 0;
         }
@@ -278,26 +294,26 @@ export class Snapshot {
      * Creates a new Snapshot instance from a string or object.
      */
     static createFrom($$source: any = {}): Snapshot {
-        const $$createField9_0 = $$createType0;
-        const $$createField10_0 = $$createType2;
-        const $$createField11_0 = $$createType3;
-        const $$createField12_0 = $$createType4;
-        const $$createField13_0 = $$createType6;
+        const $$createField11_0 = $$createType0;
+        const $$createField12_0 = $$createType2;
+        const $$createField13_0 = $$createType3;
+        const $$createField14_0 = $$createType4;
+        const $$createField15_0 = $$createType6;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("warnings" in $$parsedSource) {
-            $$parsedSource["warnings"] = $$createField9_0($$parsedSource["warnings"]);
+            $$parsedSource["warnings"] = $$createField11_0($$parsedSource["warnings"]);
         }
         if ("presets" in $$parsedSource) {
-            $$parsedSource["presets"] = $$createField10_0($$parsedSource["presets"]);
+            $$parsedSource["presets"] = $$createField12_0($$parsedSource["presets"]);
         }
         if ("appearances" in $$parsedSource) {
-            $$parsedSource["appearances"] = $$createField11_0($$parsedSource["appearances"]);
+            $$parsedSource["appearances"] = $$createField13_0($$parsedSource["appearances"]);
         }
         if ("locales" in $$parsedSource) {
-            $$parsedSource["locales"] = $$createField12_0($$parsedSource["locales"]);
+            $$parsedSource["locales"] = $$createField14_0($$parsedSource["locales"]);
         }
         if ("zoomPresets" in $$parsedSource) {
-            $$parsedSource["zoomPresets"] = $$createField13_0($$parsedSource["zoomPresets"]);
+            $$parsedSource["zoomPresets"] = $$createField15_0($$parsedSource["zoomPresets"]);
         }
         return new Snapshot($$parsedSource as Partial<Snapshot>);
     }

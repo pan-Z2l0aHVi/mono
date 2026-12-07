@@ -71,6 +71,8 @@ export const PLACEHOLDER_SNAPSHOT: Snapshot = {
   accent: '#0088fe',
   reducedMotion: false,
   minimizeToTrayOnClose: false,
+  autoLaunch: false,
+  autoCheckUpdates: false,
   zoom: 100,
   mcpEnabled: false,
   mcpPort: 38416,
@@ -100,6 +102,8 @@ export interface SettingsPatchInput {
   accent?: string
   reducedMotion?: boolean
   minimizeToTrayOnClose?: boolean
+  autoLaunch?: boolean
+  autoCheckUpdates?: boolean
   zoom?: number
   mcpEnabled?: boolean
   mcpPort?: number
@@ -136,6 +140,8 @@ function toSnapshot(value: SnapshotDTO): Snapshot {
     accent: value.accent,
     reducedMotion: value.reducedMotion,
     minimizeToTrayOnClose: value.minimizeToTrayOnClose,
+    autoLaunch: value.autoLaunch ?? false,
+    autoCheckUpdates: value.autoCheckUpdates ?? false,
     zoom: value.zoom,
     mcpEnabled: value.mcpEnabled ?? false,
     mcpPort: value.mcpPort ?? 38416,
@@ -174,6 +180,8 @@ class WailsSettingsRuntime implements SettingsRuntime {
         accent: patch.accent ?? null,
         reducedMotion: patch.reducedMotion ?? null,
         minimizeToTrayOnClose: patch.minimizeToTrayOnClose ?? null,
+        autoLaunch: patch.autoLaunch ?? null,
+        autoCheckUpdates: patch.autoCheckUpdates ?? null,
         zoom: patch.zoom ?? null,
         mcpEnabled: patch.mcpEnabled ?? null,
         mcpPort: patch.mcpPort ?? null
@@ -222,6 +230,8 @@ class PreviewSettingsRuntime implements SettingsRuntime {
       ...(patch.accent === undefined ? {} : { accent: patch.accent }),
       ...(patch.reducedMotion === undefined ? {} : { reducedMotion: patch.reducedMotion }),
       ...(patch.minimizeToTrayOnClose === undefined ? {} : { minimizeToTrayOnClose: patch.minimizeToTrayOnClose }),
+      ...(patch.autoLaunch === undefined ? {} : { autoLaunch: patch.autoLaunch }),
+      ...(patch.autoCheckUpdates === undefined ? {} : { autoCheckUpdates: patch.autoCheckUpdates }),
       ...(patch.zoom === undefined ? {} : { zoom: patch.zoom }),
       ...(patch.mcpEnabled === undefined ? {} : { mcpEnabled: patch.mcpEnabled }),
       ...(patch.mcpPort === undefined ? {} : { mcpPort: patch.mcpPort })
@@ -282,6 +292,8 @@ export function isSnapshot(value: unknown): value is Snapshot {
   if (typeof snapshot.accent !== 'string') return false
   if (typeof snapshot.reducedMotion !== 'boolean') return false
   if (typeof snapshot.minimizeToTrayOnClose !== 'boolean') return false
+  if (snapshot.autoLaunch !== undefined && typeof snapshot.autoLaunch !== 'boolean') return false
+  if (snapshot.autoCheckUpdates !== undefined && typeof snapshot.autoCheckUpdates !== 'boolean') return false
   if (typeof snapshot.zoom !== 'number') return false
   if (!Array.isArray(snapshot.presets) || !Array.isArray(snapshot.appearances)) return false
   if (!Array.isArray(snapshot.zoomPresets)) return false
