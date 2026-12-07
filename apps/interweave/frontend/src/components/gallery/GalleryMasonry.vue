@@ -271,7 +271,7 @@ const checkedSet = computed(() => new Set(props.checkedIds))
       ref="containerRef"
       class="w-full min-w-0"
       :class="{ 'pointer-events-none': isScrolling && !selectionMode }"
-      @pointerdown="sweep.handlePointerDown"
+      @pointerdown="event => sweep.handlePointerDown(event)"
     >
       <WindowMasonry
         v-if="lanes !== null"

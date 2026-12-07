@@ -76,7 +76,6 @@
 
 .wui-glow::after {
   backdrop-filter: blur(var(--wui-glow-blur, 8px));
-
   mask-image: radial-gradient(
     closest-side,
     black 0%,
