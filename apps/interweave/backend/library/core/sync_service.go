@@ -449,6 +449,7 @@ func (s *Library) RemoveSyncFolder(ctx context.Context, folderID string, removeU
 // RemoveSyncFolderDetailed 移除同步文件夹配置，同时返回被删除的资源 ID 与因已编辑或 removeUnedited=false 而保留为手工的资源 ID。
 func (s *Library) RemoveSyncFolderDetailed(ctx context.Context, folderID string, removeUnedited bool) ([]string, []string, error) {
 	var removedIDs []string
+	var removedSourceIDs []string
 	var keptIDs []string
 	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
 		if _, err := s.sync.GetFolder(ctx, tx, folderID); err != nil {
@@ -462,18 +463,33 @@ func (s *Library) RemoveSyncFolderDetailed(ctx context.Context, folderID string,
 			return err
 		}
 		seenRes := make(map[string]bool)
+		var pendingRemoval []string
 		for _, item := range linked {
 			if seenRes[item.ResourceID] {
 				continue
 			}
 			seenRes[item.ResourceID] = true
 			if removeUnedited && IsUneditedAutoSynced(item) {
-				if err := s.resources.Delete(ctx, tx, item.ResourceID); err != nil && !errors.Is(err, storage.ErrResourceNotFound) {
-					return err
-				}
-				removedIDs = append(removedIDs, item.ResourceID)
+				pendingRemoval = append(pendingRemoval, item.ResourceID)
 			} else {
 				keptIDs = append(keptIDs, item.ResourceID)
+			}
+		}
+		// 级联删除会移除 Resource 的全部 Source，不只本文件夹关联的那一条；
+		// 与 DeleteResource / DeleteAutoSyncedResource 一样按 Resource 取全量 Source 再清理探测缓存。
+		if len(pendingRemoval) > 0 {
+			sourcesByResource, err := s.sources.ListByResources(ctx, tx, pendingRemoval)
+			if err != nil {
+				return err
+			}
+			for _, resourceID := range pendingRemoval {
+				if err := s.resources.Delete(ctx, tx, resourceID); err != nil && !errors.Is(err, storage.ErrResourceNotFound) {
+					return err
+				}
+				removedIDs = append(removedIDs, resourceID)
+				for _, src := range sourcesByResource[resourceID] {
+					removedSourceIDs = append(removedSourceIDs, src.ID)
+				}
 			}
 		}
 		if err := s.sync.DeleteFolder(ctx, tx, folderID); err != nil {
@@ -491,6 +507,9 @@ func (s *Library) RemoveSyncFolderDetailed(ctx context.Context, folderID string,
 	}
 
 	s.syncState.clearBreaker(folderID)
+	for _, sourceID := range removedSourceIDs {
+		s.clearMediaProbeState(sourceID)
+	}
 	s.resyncIndex()
 	if len(removedIDs) > 0 {
 		s.emitSyncBatch(SyncBatchEvent{
@@ -1262,12 +1281,11 @@ func (s *Library) createAutoSyncedBatch(ctx context.Context, folder storage.Sync
 			continue
 		}
 		var mm MediaMeta
-		if s.ingest.mediaProber != nil {
-			kind := ResourceKindForFile(disk.absPath)
-			if kind == storage.ResourceKindImage || kind == storage.ResourceKindVideo {
-				if probed, ok := s.ingest.mediaProber.ProbeFileMediaMeta(ctx, disk.absPath, kind == storage.ResourceKindVideo); ok {
-					mm = probed
-				}
+		kind := ResourceKindForFile(disk.absPath)
+		fields := ExpectedFileMetaFields(kind, disk.absPath)
+		if fields != 0 && s.ingest.mediaProber != nil {
+			if probed, ok := s.ingest.mediaProber.ProbeFileMediaMeta(ctx, disk.absPath, kind); ok {
+				mm = filterMediaMeta(probed.Meta, fields)
 			}
 		}
 		prepared = append(prepared, preparedItem{

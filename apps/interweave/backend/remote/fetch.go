@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"time"
+
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/internal/proxyfallback"
 )
 
 // ProxyFunc 按 http.Transport.Proxy 的形状从系统设置解析代理；返回 (nil, nil) 表示直连。
@@ -18,12 +20,16 @@ type FetcherOption func(*Fetcher)
 
 // WithProxy 注入系统代理解析。读取 OS 设置的能力在 backend/native（见 native.SystemProxy），
 // remote 只接收注入：出站 HTTP 的边界在 remote，OS 边界在 native，装配在 main.go。
+// 代理进程退出后残留的系统配置不应拖垮抓取：代理连接失败时 GET 请求回退直连。
 func WithProxy(proxy ProxyFunc) FetcherOption {
 	return func(f *Fetcher) {
 		f.proxy = proxy
 		// Transport 的 Proxy 每个请求都会被调用，系统设置变化因此按请求生效；
 		// 单例 Transport 保住连接池，不为每次请求重建。
-		f.client.Transport = &http.Transport{Proxy: f.proxy}
+		f.client.Transport = proxyfallback.New(
+			&http.Transport{Proxy: f.proxy},
+			&http.Transport{},
+		)
 	}
 }
 

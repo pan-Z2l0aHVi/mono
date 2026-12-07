@@ -3,10 +3,12 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"strings"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/i18n"
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/assets"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/core"
-	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/media"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
 )
 
@@ -25,14 +27,14 @@ type ExclusionPathPicker func(ctx context.Context, req ExclusionPickerRequest) (
 type ServiceOption func(*serviceConfig)
 
 type serviceConfig struct {
-	urls             media.URLBuilder
+	urls             assets.URLBuilder
 	locale           func() i18n.Locale
 	exclusionPicker  ExclusionPathPicker
 	availabilityGate func(ctx context.Context, sourceID string, available bool) error
 }
 
 // WithMediaURLBuilder 注入媒体与缩略图 URL 构造器（Windows LocalServer 或默认 AssetServer）。
-func WithMediaURLBuilder(urls media.URLBuilder) ServiceOption {
+func WithMediaURLBuilder(urls assets.URLBuilder) ServiceOption {
 	return func(cfg *serviceConfig) {
 		cfg.urls = urls
 	}
@@ -94,10 +96,10 @@ func nonNilStrings(items []string) []string {
 }
 
 func sourceToDTO(src core.Source) SourceDTO {
-	return sourceToDTOWithURLs(src, media.URLBuilder{})
+	return sourceToDTOWithURLs(src, assets.URLBuilder{})
 }
 
-func sourceToDTOWithURLs(src core.Source, urls media.URLBuilder) SourceDTO {
+func sourceToDTOWithURLs(src core.Source, urls assets.URLBuilder) SourceDTO {
 	dto := SourceDTO{
 		ID:          src.ID,
 		ResourceID:  src.ResourceID,
@@ -115,14 +117,29 @@ func sourceToDTOWithURLs(src core.Source, urls media.URLBuilder) SourceDTO {
 	}
 	if src.Type == storage.SourceTypeFile {
 		dto.MediaURL = urls.SourceMediaURL(src.ID)
-		dto.ThumbnailURL = urls.SourceThumbnailURL(src.ID)
+		kind := core.ResourceKindForFile(src.Location)
+		if core.ThumbnailAllowed(kind, src.Location) {
+			dto.ThumbnailURL = versionedThumbnailURL(urls.SourceThumbnailURL(src.ID), src.UpdatedAt)
+		}
 	} else if src.Type == storage.SourceTypeURL {
 		kind := core.ResourceKindForSource(src)
 		if kind == storage.ResourceKindImage || kind == storage.ResourceKindVideo || kind == storage.ResourceKindAudio {
-			dto.ThumbnailURL = urls.SourceThumbnailURL(src.ID)
+			dto.ThumbnailURL = versionedThumbnailURL(urls.SourceThumbnailURL(src.ID), src.UpdatedAt)
 		}
 	}
 	return dto
+}
+
+// versionedThumbnailURL 追加 updated_at 版本，使封面落库或上传后 <img> 重新加载。
+func versionedThumbnailURL(url string, updatedAt int64) string {
+	if url == "" || updatedAt <= 0 {
+		return url
+	}
+	separator := "?"
+	if strings.Contains(url, "?") {
+		separator = "&"
+	}
+	return fmt.Sprintf("%s%sv=%d", url, separator, updatedAt)
 }
 
 // NewSourceAvailabilityEventDTO 把领域层的翻转事实映射为推送载荷；
@@ -172,10 +189,10 @@ func tagToDTO(tag core.Tag) TagDTO {
 
 // 将领域 Resource 视图映射为前端可见视图；首选入口由 SourceDTO.is_preferred 承载。
 func resourceViewToDTO(view *core.ResourceView) *ResourceDTO {
-	return resourceViewToDTOWithURLs(view, media.URLBuilder{})
+	return resourceViewToDTOWithURLs(view, assets.URLBuilder{})
 }
 
-func resourceViewToDTOWithURLs(view *core.ResourceView, urls media.URLBuilder) *ResourceDTO {
+func resourceViewToDTOWithURLs(view *core.ResourceView, urls assets.URLBuilder) *ResourceDTO {
 	dto := &ResourceDTO{
 		ID:        view.Resource.ID,
 		Title:     view.Resource.Title,
@@ -280,19 +297,18 @@ func toCooccurringTagDTO(n core.TagAggregate) CooccurringTagDTO {
 	}
 }
 
-func topologyThumbnailURL(item core.ResourceTopologyItem, urls media.URLBuilder) string {
+func topologyThumbnailURL(item core.ResourceTopologyItem, urls assets.URLBuilder) string {
 	if item.PreferredSourceID == "" {
 		return ""
 	}
-	if item.PreferredSourceType == storage.SourceTypeFile {
-		return urls.SourceThumbnailURL(item.PreferredSourceID)
+	if item.PreferredSourceType != storage.SourceTypeFile && item.PreferredSourceType != storage.SourceTypeURL {
+		return ""
 	}
-	if item.PreferredSourceType == storage.SourceTypeURL {
-		if item.Kind == storage.ResourceKindImage || item.Kind == storage.ResourceKindVideo || item.Kind == storage.ResourceKindAudio {
-			return urls.SourceThumbnailURL(item.PreferredSourceID)
-		}
+	// 拓扑条目没有 location，无法判定文档白名单，文档在此不下发缩略图。
+	if !core.ThumbnailAllowed(item.Kind, "") {
+		return ""
 	}
-	return ""
+	return versionedThumbnailURL(urls.SourceThumbnailURL(item.PreferredSourceID), item.PreferredSourceUpdatedAt)
 }
 
 // WithAvailabilityReporter 注入经 AvailabilityGate 的可用性上报回调，供 SourceService 标失效时遵守单一出口不变量。

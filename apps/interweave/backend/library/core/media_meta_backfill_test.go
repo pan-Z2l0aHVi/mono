@@ -9,23 +9,33 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/internal/mediaprobe"
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/internal/formatprobe"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
 )
 
 type testMediaMetaProber struct{}
 
-func (testMediaMetaProber) ProbeFileMediaMeta(_ context.Context, path string, isVideo bool) (MediaMeta, bool) {
-	if isVideo {
-		if vm, ok := mediaprobe.ProbeVideoFile(path); ok {
-			return MediaMeta{Width: vm.Width, Height: vm.Height, DurationMs: vm.DurationMs}, true
-		}
-		return MediaMeta{}, false
+func (testMediaMetaProber) ProbeFileMediaMeta(_ context.Context, path string, kind storage.ResourceKind) (MediaProbe, bool) {
+	if kind != storage.ResourceKindImage && kind != storage.ResourceKindVideo && kind != storage.ResourceKindAudio {
+		return MediaProbe{}, false
 	}
-	if w, h, ok := mediaprobe.ProbeImageFile(path); ok {
-		return MediaMeta{Width: w, Height: h}, true
+	f, err := os.Open(path)
+	if err != nil {
+		return MediaProbe{}, false
 	}
-	return MediaMeta{}, false
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return MediaProbe{}, false
+	}
+	desc, ok := formatprobe.Probe(f, info.Size())
+	if !ok {
+		return MediaProbe{}, false
+	}
+	return MediaProbe{
+		Meta:       MediaMeta{Width: desc.Width, Height: desc.Height, DurationMs: desc.DurationMs},
+		VideoTrack: desc.VideoTrack,
+	}, true
 }
 
 func writeTestPNG(t *testing.T, path string, w, h int) {

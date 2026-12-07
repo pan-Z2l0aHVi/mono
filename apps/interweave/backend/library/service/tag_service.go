@@ -3,14 +3,14 @@ package service
 import (
 	"context"
 
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/assets"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/core"
-	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/media"
 )
 
 // 作为 Wails 外观呈现标签能力，产品规则由 core 承载。
 type TagService struct {
 	core *core.Library
-	urls media.URLBuilder
+	urls assets.URLBuilder
 }
 
 // 保持外观与产品规则解耦。

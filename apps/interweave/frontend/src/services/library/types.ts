@@ -142,7 +142,13 @@ export interface LibrarySourceCapabilities {
   refreshSource(sourceId: string): Promise<ResourceDTO>
   replaceSource(sourceId: string, input: string): Promise<ResourceDTO>
   markSourceUnavailable?(sourceId: string): Promise<void>
-  reportSourceMediaMeta?(sourceId: string, width: number, height: number, durationMs: number): Promise<void>
+  reportSourceMediaMeta?(
+    sourceId: string,
+    location: string,
+    width: number,
+    height: number,
+    durationMs: number
+  ): Promise<void>
   startRecoveryScan(sourceIds: string[], directory: string): Promise<string>
   pollRecoveryScan(scanId: string): Promise<RecoveryScanUpdate>
   cancelRecoveryScan(scanId: string): Promise<void>

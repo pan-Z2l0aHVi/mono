@@ -231,7 +231,7 @@ function syncUpdatedResourceToStore(saved: Parameters<typeof toResourceView>[0])
 function openDetail(resource: ResourceView) {
   detailResource.value = resource
   detailEditingKey.value = null
-  void actions.probeURLSourceOnOpen(resource.preferred).then(updated => {
+  void actions.probeURLSourceOnOpen(resource.preferred, resource.kind).then(updated => {
     if (updated) syncUpdatedResourceToStore(updated)
   })
   if (detailOpen.value && previewOpen.value) {

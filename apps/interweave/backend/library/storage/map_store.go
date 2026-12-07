@@ -226,6 +226,7 @@ func (MapStore) ResourceTopologyRows(ctx context.Context, q Queryer) ([]Resource
 				type,
 				location,
 				metadata_json,
+				updated_at,
 				available,
 				ROW_NUMBER() OVER (
 					PARTITION BY resource_id
@@ -242,6 +243,7 @@ func (MapStore) ResourceTopologyRows(ctx context.Context, q Queryer) ([]Resource
 			COALESCE(s.type, '') AS source_type,
 			COALESCE(s.location, '') AS source_location,
 			COALESCE(s.metadata_json, '') AS source_metadata_json,
+			COALESCE(s.updated_at, 0) AS source_updated_at,
 			COALESCE(s.available, 1) AS source_available
 		FROM resources r
 		LEFT JOIN ranked_sources s ON s.resource_id = r.id AND s.rn = 1
@@ -294,6 +296,7 @@ func scanResourceTopologyRow(sc rowScanner) (ResourceTopologyRow, error) {
 		&sourceType,
 		&row.PreferredLocation,
 		&row.PreferredMetadataJSON,
+		&row.PreferredUpdatedAt,
 		&available,
 	)
 	row.HasPreferredSource = hasSource != 0

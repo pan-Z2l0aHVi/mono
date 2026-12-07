@@ -159,6 +159,8 @@ const EXTENSION_KIND_MAP: Record<string, ResourceKind> = {
   htm: StorageResourceKind.ResourceKindDocument,
   md: StorageResourceKind.ResourceKindDocument,
   markdown: StorageResourceKind.ResourceKindDocument,
+  odp: StorageResourceKind.ResourceKindDocument,
+  ods: StorageResourceKind.ResourceKindDocument,
   odt: StorageResourceKind.ResourceKindDocument,
   pages: StorageResourceKind.ResourceKindDocument,
   pdf: StorageResourceKind.ResourceKindDocument,

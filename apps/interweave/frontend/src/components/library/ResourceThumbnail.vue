@@ -66,7 +66,7 @@ const serverThumbActive = computed(
   () =>
     Boolean(resolvedThumbnailUrl.value) &&
     !serverThumbFailed.value &&
-    (props.kind === 'image' || props.kind === 'video' || props.kind === 'audio')
+    (props.kind === 'image' || props.kind === 'video' || props.kind === 'audio' || props.kind === 'document')
 )
 
 const serverThumbCrossOrigin = computed(() =>

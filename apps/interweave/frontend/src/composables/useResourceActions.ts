@@ -5,7 +5,7 @@ import { primarySource } from '@/components/library/presentation'
 import { clearThumbnailStateForSource } from '@/components/library/thumbnailState'
 import { createLibraryRuntime, type LibraryRuntime } from '@/services/library'
 import { userMessage } from '@/services/library/userMessage'
-import type { ResourceSourceView, ResourceView } from '@/stores/library'
+import type { ResourceKind, ResourceSourceView, ResourceView } from '@/stores/library'
 
 import { SourceProbeOutcome } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
 import type { ResourceDTO } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
@@ -23,6 +23,20 @@ export interface ResourceActionsOptions {
 export interface DeleteResourcesResult {
   deletedIds: string[]
   error?: unknown
+}
+
+// mediaMetaIncomplete 判断直链是否仍缺后端可补齐的展示字段；web/未知类型不触发补探。
+function mediaMetaIncomplete(kind: ResourceKind | undefined, source: ResourceSourceView): boolean {
+  switch (kind) {
+    case 'image':
+      return (source.width ?? 0) <= 0 || (source.height ?? 0) <= 0
+    case 'video':
+      return (source.width ?? 0) <= 0 || (source.height ?? 0) <= 0 || (source.durationMs ?? 0) <= 0
+    case 'audio':
+      return (source.durationMs ?? 0) <= 0
+    default:
+      return false
+  }
 }
 
 function defaultErrorFallback() {
@@ -289,16 +303,25 @@ export function useResourceActions(injectedRuntime?: LibraryRuntime, options?: R
   }
 
   /**
-   * 打开详情时的 URL 探测（仅在当前判为不可用的 URL 来源时发起）。
-   * 结论为 available/unavailable 时返回最新 ResourceDTO；inconclusive 上报提示并返回 null。
+   * 打开详情时的 URL 探测：不可用来源必探测；可用但媒体字段不全的直链也会补探。
+   * 结论为 available/unavailable 时返回最新 ResourceDTO；inconclusive 时返回 null，
+   * 其中不可用来源上报提示，可用来源的 best-effort 探测静默；请求错误统一上报。
    */
-  async function probeURLSourceOnOpen(preferred: ResourceSourceView | null): Promise<ResourceDTO | null> {
+  async function probeURLSourceOnOpen(
+    preferred: ResourceSourceView | null,
+    kind?: ResourceKind
+  ): Promise<ResourceDTO | null> {
     if (!runtime.isAvailable) return null
-    if (!preferred || preferred.type !== 'url' || preferred.available) return null
+    if (!preferred || preferred.type !== 'url') return null
+    if (preferred.available && !mediaMetaIncomplete(kind, preferred)) return null
+    // 已可用来源只为补齐展示字段而探测，失败是 best-effort，不弹可用性告警。
+    const recheckingAvailability = !preferred.available
     try {
       const result = await runtime.sources.probeOnOpen(preferred.id)
       if (result.outcome === SourceProbeOutcome.SourceProbeOutcomeInconclusive) {
-        reportError(result.message, '暂时无法检测该链接，请检查网络后重试')
+        if (recheckingAvailability) {
+          reportError(result.message, '暂时无法检测该链接，请检查网络后重试')
+        }
         return null
       }
       return result.resource ?? null

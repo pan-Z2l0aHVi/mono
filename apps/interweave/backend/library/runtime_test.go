@@ -10,8 +10,8 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/assets"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/core"
-	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/media"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
 )
 
@@ -106,7 +106,7 @@ func TestRuntimeConcurrentServeHTTP404AndClose(t *testing.T) {
 			<-startGate
 			for j := 0; j < requestsPerWorker; j++ {
 				rec := httptest.NewRecorder()
-				req := httptest.NewRequest(http.MethodGet, media.PathPrefix+sourceID, nil)
+				req := httptest.NewRequest(http.MethodGet, assets.PathPrefix+sourceID, nil)
 				rt.MediaHandler().ServeHTTP(rec, req)
 				if rec.Code != http.StatusNotFound {
 					t.Errorf("expected 404 for missing file, got %d", rec.Code)

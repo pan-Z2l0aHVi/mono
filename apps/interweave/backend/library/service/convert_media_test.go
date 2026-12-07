@@ -3,21 +3,21 @@ package service
 import (
 	"testing"
 
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/assets"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/core"
-	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/media"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
 )
 
 // 媒体地址由 service 生成，必须与 media 处理器实际路由逐字一致：
 // 前端只消费 DTO 字段，不再有机会拼出另一套前缀。
 func TestSourceDTOMediaURLsMatchHandlerRoutes(t *testing.T) {
-	dto := sourceToDTO(core.Source{ID: "source-uuid", Type: storage.SourceTypeFile})
+	dto := sourceToDTO(core.Source{ID: "source-uuid", Type: storage.SourceTypeFile, Location: "/tmp/photo.png"})
 
-	if dto.MediaURL != media.SourceMediaURL("source-uuid") {
-		t.Errorf("expected media url %q, got %q", media.SourceMediaURL("source-uuid"), dto.MediaURL)
+	if dto.MediaURL != assets.SourceMediaURL("source-uuid") {
+		t.Errorf("expected media url %q, got %q", assets.SourceMediaURL("source-uuid"), dto.MediaURL)
 	}
-	if dto.ThumbnailURL != media.SourceThumbnailURL("source-uuid") {
-		t.Errorf("expected thumbnail url %q, got %q", media.SourceThumbnailURL("source-uuid"), dto.ThumbnailURL)
+	if dto.ThumbnailURL != assets.SourceThumbnailURL("source-uuid") {
+		t.Errorf("expected thumbnail url %q, got %q", assets.SourceThumbnailURL("source-uuid"), dto.ThumbnailURL)
 	}
 }
 
@@ -43,8 +43,8 @@ func TestSourceDTOExposesThumbnailURLForMediaURLSources(t *testing.T) {
 		if dto.MediaURL != "" {
 			t.Errorf("%s: expected empty media url, got %q", src.ID, dto.MediaURL)
 		}
-		if dto.ThumbnailURL != media.SourceThumbnailURL(src.ID) {
-			t.Errorf("%s: expected thumbnail url %q, got %q", src.ID, media.SourceThumbnailURL(src.ID), dto.ThumbnailURL)
+		if dto.ThumbnailURL != assets.SourceThumbnailURL(src.ID) {
+			t.Errorf("%s: expected thumbnail url %q, got %q", src.ID, assets.SourceThumbnailURL(src.ID), dto.ThumbnailURL)
 		}
 	}
 }

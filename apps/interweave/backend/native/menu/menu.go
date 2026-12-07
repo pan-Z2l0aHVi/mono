@@ -226,8 +226,8 @@ func (t Tree) Disabled(label string) bool {
 	return t.disabled[label]
 }
 
-// Build 组装可交给 app.Menu.Set 的菜单。Windows 还需要额外 window.SetMenu，
-// 因为 Menu.Update 不重绘已存在的菜单栏。
+// Build 把菜单树物化成可交给 app.Menu.Set 的 *application.Menu，供 macOS / Linux 的原生菜单栏使用。
+// Windows 不使用它：一体化顶栏由 Snapshot 生成 DTO 后交前端渲染。
 func Build(state State, sink CommandSink) Tree {
 	tree := Tree{
 		Menu:       application.NewMenu(),

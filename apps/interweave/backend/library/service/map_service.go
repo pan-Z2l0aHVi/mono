@@ -3,16 +3,16 @@ package service
 import (
 	"context"
 
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/assets"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/core"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/core/maplayout"
-	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/media"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
 )
 
 // 作为 Wails 外观呈现 Map 能力，纯语义规则由 core 承载，2D 星系几何由 maplayout 并发计算与缓存。
 type MapService struct {
 	core          *core.Library
-	urls          media.URLBuilder
+	urls          assets.URLBuilder
 	universeCache *maplayout.UniverseCache
 }
 

@@ -213,6 +213,39 @@ func (SourceStore) DeleteMediaMeta(ctx context.Context, q Queryer, sourceID stri
 	return err
 }
 
+// FillMediaMetaMissing 只在既有字段为 0 时写入探测/回写值，后端已确定的字段不被覆盖。
+func (SourceStore) FillMediaMetaMissing(ctx context.Context, q Queryer, sourceID string, width int, height int, durationMs int64, now int64) error {
+	if width <= 0 && height <= 0 && durationMs <= 0 {
+		return nil
+	}
+	_, err := q.ExecContext(ctx, `
+		INSERT INTO source_media_meta (source_id, width, height, duration_ms, updated_at)
+		VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT(source_id) DO UPDATE SET
+			width = CASE WHEN COALESCE(source_media_meta.width, 0) > 0 THEN source_media_meta.width ELSE excluded.width END,
+			height = CASE WHEN COALESCE(source_media_meta.height, 0) > 0 THEN source_media_meta.height ELSE excluded.height END,
+			duration_ms = CASE WHEN COALESCE(source_media_meta.duration_ms, 0) > 0 THEN source_media_meta.duration_ms ELSE excluded.duration_ms END,
+			updated_at = excluded.updated_at
+	`, sourceID, max(0, width), max(0, height), max(int64(0), durationMs), now)
+	return err
+}
+
+// ReplaceMediaMeta 用一次成功探测的精确结果替换 Source 的媒体元数据；
+// 没有任何字段时清空旧行，供调用方在确认可替换后使用。
+func (SourceStore) ReplaceMediaMeta(ctx context.Context, q Queryer, sourceID string, width int, height int, durationMs int64, now int64) error {
+	if err := (SourceStore{}).DeleteMediaMeta(ctx, q, sourceID); err != nil {
+		return err
+	}
+	return (SourceStore{}).UpsertMediaMeta(ctx, q, sourceID, width, height, durationMs, now)
+}
+
+// TouchUpdatedAt 推进 Source 的 updated_at，使缩略图版本查询与前端刷新感知到内容变化。
+func (SourceStore) TouchUpdatedAt(ctx context.Context, q Queryer, sourceID string, now int64) error {
+	return execAffected(ctx, q, ErrSourceNotFound, `
+		UPDATE sources SET updated_at = ? WHERE id = ?
+	`, now, sourceID)
+}
+
 // UpsertMediaMeta 懒写入或合并更新 Source 的媒体宽高与时长元数据。
 func (SourceStore) UpsertMediaMeta(ctx context.Context, q Queryer, sourceID string, width int, height int, durationMs int64, now int64) error {
 	if width <= 0 && height <= 0 && durationMs <= 0 {

@@ -677,11 +677,12 @@ func TestPrepareAndReleaseFilePreviewKindGating(t *testing.T) {
 	lib := core.NewLibrary(db, remote.NewFetcher())
 	dir := t.TempDir()
 	files := map[string]string{
-		"image": filepath.Join(dir, "pic.png"),
-		"video": filepath.Join(dir, "clip.mp4"),
-		"text":  filepath.Join(dir, "note.txt"),
-		"audio": filepath.Join(dir, "song.mp3"),
-		"other": filepath.Join(dir, "archive.zip"),
+		"image":    filepath.Join(dir, "pic.png"),
+		"video":    filepath.Join(dir, "clip.mp4"),
+		"text":     filepath.Join(dir, "note.txt"),
+		"audio":    filepath.Join(dir, "song.mp3"),
+		"document": filepath.Join(dir, "book.epub"),
+		"other":    filepath.Join(dir, "archive.zip"),
 	}
 	for _, p := range files {
 		if err := os.WriteFile(p, []byte("preview"), 0o600); err != nil {
@@ -727,6 +728,15 @@ func TestPrepareAndReleaseFilePreviewKindGating(t *testing.T) {
 	}
 	if aud.Kind != storage.ResourceKindAudio || aud.Token == "" || aud.MediaURL == "" {
 		t.Fatalf("expected audio with token & mediaURL, got %+v", aud)
+	}
+
+	// 白名单文档只授予封面路由，不暴露 pending 原文；文本类文档不授予 token。
+	doc, err := lib.PrepareFilePreview(files["document"])
+	if err != nil {
+		t.Fatalf("PrepareFilePreview document error: %v", err)
+	}
+	if doc.Kind != storage.ResourceKindDocument || doc.Token == "" || doc.ThumbnailURL == "" || doc.MediaURL != "" {
+		t.Fatalf("expected document with thumbnail only, got %+v", doc)
 	}
 
 	for _, key := range []string{"text", "other"} {

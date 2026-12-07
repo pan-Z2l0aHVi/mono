@@ -131,6 +131,9 @@ export function resolvePreviewTarget(resource: ResourceView | null): PreviewTarg
     if (resource.kind === 'video') {
       return { mode: 'video', source, mediaUrl: source.location, externalTarget: source.location, emptyReason: null }
     }
+    if (resource.kind === 'audio') {
+      return { mode: 'audio', source, mediaUrl: source.location, externalTarget: source.location, emptyReason: null }
+    }
     if (source.metadata?.embedBlocked) {
       return emptyTarget(source, 'embed-blocked', source.location)
     }

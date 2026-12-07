@@ -108,9 +108,10 @@ export function ReplaceSource(sourceID: string, input: string): $CancellableProm
 
 /**
  * ReportSourceMediaMeta 懒回写浏览器解码媒体时观测到的宽高与时长，供瀑布流首帧占位与时长展示复用。
+ * 仅在 location 与库内一致且对应字段仍为 0 时写入，后端已有值不会被覆盖。
  */
-export function ReportSourceMediaMeta(sourceID: string, width: number, height: number, durationMs: number): $CancellablePromise<void> {
-    return $Call.ByID(1988698599, sourceID, width, height, durationMs);
+export function ReportSourceMediaMeta(sourceID: string, location: string, width: number, height: number, durationMs: number): $CancellablePromise<void> {
+    return $Call.ByID(1988698599, sourceID, location, width, height, durationMs);
 }
 
 /**
