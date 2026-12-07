@@ -15,7 +15,7 @@ on:
       - 'apps/interweave/**'
       # 这些 workspace 包来自 frontend package.json 的依赖图闭包（包含 devDependencies）；
       # 拓扑测试按 manifest 图计算闭包，新增依赖若没有对应路径触发会失败。原生 job 会把它们
-      # 一并构建后嵌入 .dmg/.exe；ci.yml 的 Build 保留包构建，但不重复跑 Interweave app wrapper。
+      # 一并构建后嵌入 .dmg/.exe/.deb；ci.yml 的 Build 保留包构建，但不重复跑 Interweave app wrapper。
       - 'packages/app-scrollbars/**'
       - 'packages/md-to-meta/**'
       - 'packages/route-progress/**'
@@ -77,12 +77,18 @@ jobs:
             command: build:windows
             artifact-name: interweave-windows-amd64
             artifact-path: apps/interweave/bin/interweave.exe
+          - name: Linux x64 DEB
+            runner: ubuntu-latest
+            command: build:linux
+            artifact-name: interweave-linux-amd64
+            artifact-path: apps/interweave/bin/interweave.deb
 
     steps:
       - uses: actions/checkout@v7
 
       - uses: ./.github/actions/setup-deps
         with:
+          wails: 'true'
           go-cache: 'true'
 
       - name: Build WebView frontend and dependencies

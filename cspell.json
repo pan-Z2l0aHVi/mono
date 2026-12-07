@@ -214,6 +214,18 @@
     "pthread",
     "segs",
     "trak",
-    "udta"
+    "udta",
+    // Linux 桌面构建、GTK4、剪贴板与缩略图 CLI 术语
+    "ffmpegthumbnailer",
+    "gboolean",
+    "guint",
+    "mjpeg",
+    "nfpm",
+    "nostdin",
+    "pdftoppm",
+    "purego",
+    "vcodec",
+    "xalign",
+    "xsel"
   ]
 }

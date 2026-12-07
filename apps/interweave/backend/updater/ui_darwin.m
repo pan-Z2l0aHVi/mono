@@ -211,7 +211,7 @@ static IWUpdaterPanelController *gUpdaterPanelController = nil;
         self.primaryButton.title = primaryLabel.length > 0 ? primaryLabel : @"取消";
         self.primaryAction = @"cancel";
         self.primaryButton.frame = NSMakeRect(344, 14, 96, 30);
-    } else if ([state isEqualToString:@"up-to-date"]) {
+    } else if ([state isEqualToString:@"up-to-date"] || [state isEqualToString:@"external-package-opened"]) {
         self.primaryButton.title = primaryLabel.length > 0 ? primaryLabel : @"好";
         self.primaryAction = @"close";
         self.primaryButton.frame = NSMakeRect(344, 14, 96, 30);

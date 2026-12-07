@@ -26,7 +26,8 @@ const tokenSites = {
   'build/windows/wails.exe.manifest': [
     /assemblyIdentity type="win32" name="com\.greypan\.interweave" version="([^"]+)"/dg
   ],
-  'build/windows/info.json': [/"file_version":\s*"([^"]+)"/dg, /"ProductVersion":\s*"([^"]+)"/dg]
+  'build/windows/info.json': [/"file_version":\s*"([^"]+)"/dg, /"ProductVersion":\s*"([^"]+)"/dg],
+  'build/linux/nfpm/nfpm.yaml': [/^version:\s*['"]([^'"]+)['"]$/dgm]
 }
 
 const fixtureFiles = ['build/config.yml', ...Object.keys(tokenSites)]
@@ -143,6 +144,12 @@ try {
     fs.readFileSync(path.join(fixture, 'build/windows/info.json'), 'utf8'),
     '10.0.0'
   )
+  assertVersionTokensAreTheOnlyChange(
+    'build/linux/nfpm/nfpm.yaml',
+    fs.readFileSync(path.join(appRoot, 'build/linux/nfpm/nfpm.yaml'), 'utf8'),
+    fs.readFileSync(path.join(fixture, 'build/linux/nfpm/nfpm.yaml'), 'utf8'),
+    '10.0.0'
+  )
 
   // --check 必须仍抓得到漂移，并给出可观察原因：哪个文件、读到什么、期望什么。
   const manifest = fs.readFileSync(path.join(fixture, 'build/windows/wails.exe.manifest'), 'utf8')
@@ -181,6 +188,20 @@ try {
   fixturePackage.version = '12.0.0'
   fs.writeFileSync(fixturePackagePath, `${JSON.stringify(fixturePackage, null, 2)}\n`)
   assert.match(failMessage(), /matched 2 version tokens/, 'the write path must reject a duplicated token site')
+
+  // Linux nfpm.yaml 重复顶层 version 键同样必须拒绝。
+  makeFixtureApp('13.0.0')
+  runScript()
+  const nfpmPath = path.join(fixture, 'build/linux/nfpm/nfpm.yaml')
+  fs.writeFileSync(
+    nfpmPath,
+    fs.readFileSync(nfpmPath, 'utf8').replace("version: '13.0.0'", "version: '13.0.0'\nversion: '13.0.0'")
+  )
+  assert.match(
+    failMessage('--check'),
+    /nfpm\.yaml matched 2 version tokens, expected exactly one/,
+    '--check must reject a duplicated nfpm version token'
+  )
 } finally {
   fs.rmSync(fixture, { recursive: true, force: true })
 }

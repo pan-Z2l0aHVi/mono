@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { hasWailsRuntime, RUNTIME_CONFIG_TIMEOUT_MS, waitForRuntimeConfig } from '../runtime'
+import {
+  hasWailsRuntime,
+  RUNTIME_CONFIG_TIMEOUT_MS,
+  supportsMixedFileDirectoryPicker,
+  waitForRuntimeConfig
+} from '../runtime'
 
 function stubRuntime(os = 'darwin', arch = 'arm64') {
   vi.stubGlobal('_wails', { environment: { OS: os, Arch: arch } })
@@ -62,5 +67,22 @@ describe('Wails runtime 就绪判定', () => {
     await vi.advanceTimersByTimeAsync(RUNTIME_CONFIG_TIMEOUT_MS)
 
     await expect(waiting).resolves.toBe(true)
+  })
+})
+
+describe('supportsMixedFileDirectoryPicker', () => {
+  it('仅 macOS 支持混选文件与目录，Windows 与 Linux 走分离选择器', () => {
+    stubRuntime('darwin', 'arm64')
+    expect(supportsMixedFileDirectoryPicker()).toBe(true)
+
+    stubRuntime('windows', 'amd64')
+    expect(supportsMixedFileDirectoryPicker()).toBe(false)
+
+    stubRuntime('linux', 'amd64')
+    expect(supportsMixedFileDirectoryPicker()).toBe(false)
+
+    // 纯浏览器预览 / 测试环境无 Wails 原生弹窗限制，默认保持统一入口。
+    vi.unstubAllGlobals()
+    expect(supportsMixedFileDirectoryPicker()).toBe(true)
   })
 })

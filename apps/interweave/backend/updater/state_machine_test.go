@@ -166,11 +166,11 @@ func (i *fakeInstaller) InstallAndRelaunch(ctx context.Context, req InstallReque
 	return nil
 }
 
-func (i *fakeInstaller) OpenDownloadedPackage(ctx context.Context, stagedPath string) error {
+func (i *fakeInstaller) OpenDownloadedPackage(ctx context.Context, stagedPath string) (string, error) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	i.openedPkg = stagedPath
-	return nil
+	return stagedPath, nil
 }
 
 func TestControllerFullFlowAndLaterCacheReuse(t *testing.T) {

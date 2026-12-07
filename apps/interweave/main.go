@@ -206,9 +206,14 @@ func setupFileLogging(dir string) func() {
 	return func() { _ = f.Close() }
 }
 
-// linuxOptions 同样禁止最后一个窗口销毁时自动退出，保证轻量模式只保留后端服务。
+// linuxOptions 禁止最后一个窗口销毁时自动退出（保证轻量模式只保留后端服务），
+// 并按 dev/prod 隔离设置 ApplicationID；省略 ProgramName 让 Wails v3.1.0 自动将 Wayland app_id
+// 继承为 ApplicationID，与 com.greypan.interweave.desktop 对齐。
 func linuxOptions() application.LinuxOptions {
-	return application.LinuxOptions{DisableQuitOnLastWindowClosed: true}
+	return application.LinuxOptions{
+		DisableQuitOnLastWindowClosed: true,
+		ApplicationID:                 singleInstanceUniqueID(),
+	}
 }
 
 func main() {
