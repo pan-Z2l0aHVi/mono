@@ -2,6 +2,8 @@
 import { lucideFilm, lucideImage, lucideMusic, lucidePlay } from '@greypan/web-ui/icons'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
+import { appendQueryParam, appendVideoPosterFragment, isCrossOriginMediaUrl } from '@/components/library/thumbnail'
+import { getThumbnailVersion, markThumbnailKnownCached } from '@/components/library/thumbnailState'
 import { useDelayedLoading } from '@/composables/useDelayedLoading'
 import { releaseVideoElement } from '@/composables/useGalleryMediaControllers'
 import { formatMediaDuration, type GalleryCardSize } from '@/stores/gallery'
@@ -32,7 +34,10 @@ const emit = defineEmits<{
 
 const imgElRef = ref<HTMLImageElement | null>(null)
 const thumbLoaded = ref(false)
-const thumbFailed = ref(false)
+const serverThumbFailed = ref(false)
+const imageFallbackFailed = ref(false)
+const videoCoverReady = ref(false)
+const videoCoverFailed = ref(false)
 const videoElRef = ref<HTMLVideoElement | null>(null)
 const videoProgress = ref(0)
 const videoCurrentTimeSec = ref(0)
@@ -73,20 +78,74 @@ const originalMediaUrl = computed(() => {
   return ''
 })
 
+const thumbVersion = computed(() => getThumbnailVersion(props.resource.preferred?.id))
+
+const resolvedServerThumbnailUrl = computed(() => {
+  const raw = props.resource.preferred?.thumbnailUrl
+  if (!raw) return ''
+  return thumbVersion.value > 0 ? appendQueryParam(raw, 'v', String(thumbVersion.value)) : raw
+})
+
+const preferOriginalImage = computed(
+  () => props.resource.kind === 'image' && props.cardSize === 'large' && Boolean(originalMediaUrl.value)
+)
+
+const usingServerThumbnail = computed(
+  () => !preferOriginalImage.value && Boolean(resolvedServerThumbnailUrl.value) && !serverThumbFailed.value
+)
+
 const displayThumbnailSrc = computed(() => {
-  const preferred = props.resource.preferred
-  if (!preferred) return ''
-  // 大图模式时，图像类型卡片直接展示原图而非缩略预览图
-  if (props.resource.kind === 'image' && props.cardSize === 'large' && originalMediaUrl.value) {
+  if (usingServerThumbnail.value) {
+    return resolvedServerThumbnailUrl.value
+  }
+  if (props.resource.kind === 'image' && originalMediaUrl.value && !imageFallbackFailed.value) {
     return originalMediaUrl.value
   }
-  if (preferred.thumbnailUrl) return preferred.thumbnailUrl
-  if (props.resource.kind === 'image' && originalMediaUrl.value) return originalMediaUrl.value
   return ''
 })
 
+const imgCrossOrigin = computed(() =>
+  usingServerThumbnail.value && isCrossOriginMediaUrl(displayThumbnailSrc.value) ? 'anonymous' : undefined
+)
+
+const imgReferrerPolicy = computed(() =>
+  !usingServerThumbnail.value && props.resource.preferred?.type === 'url' ? 'no-referrer' : undefined
+)
+
+const videoCoverFallbackUrl = computed(() => {
+  const preferred = props.resource.preferred
+  if (!isVideo.value || preferred?.type !== 'url' || !props.resource.available || !originalMediaUrl.value) {
+    return ''
+  }
+  return appendVideoPosterFragment(originalMediaUrl.value)
+})
+
+const videoCoverFallbackActive = computed(
+  () =>
+    isVideo.value &&
+    !canPlayHoverVideo.value &&
+    !displayThumbnailSrc.value &&
+    Boolean(videoCoverFallbackUrl.value) &&
+    !videoCoverFailed.value
+)
+
+watch(
+  () =>
+    [
+      props.resource.preferred?.id,
+      props.resource.preferred?.location,
+      resolvedServerThumbnailUrl.value,
+      props.cardSize
+    ] as const,
+  () => {
+    serverThumbFailed.value = false
+    imageFallbackFailed.value = false
+    videoCoverReady.value = false
+    videoCoverFailed.value = false
+  }
+)
+
 watch(displayThumbnailSrc, () => {
-  thumbFailed.value = false
   thumbLoaded.value = false
   void nextTick(() => {
     const img = imgElRef.value
@@ -98,7 +157,9 @@ watch(displayThumbnailSrc, () => {
 
 // 与应用内其它位置保持一致：250ms 防闪烁延时，出现后至少维持 300ms
 const showSkeleton = useDelayedLoading(
-  () => Boolean(displayThumbnailSrc.value) && !thumbLoaded.value && !thumbFailed.value
+  () =>
+    (Boolean(displayThumbnailSrc.value) && !thumbLoaded.value) ||
+    (videoCoverFallbackActive.value && !videoCoverReady.value)
 )
 
 const canPlayHoverVideo = computed(
@@ -243,15 +304,47 @@ function handlePointerLeave() {
 
 function handleImageLoad(event: Event) {
   thumbLoaded.value = true
+  const preferred = props.resource.preferred
+  if (usingServerThumbnail.value && preferred?.id) {
+    markThumbnailKnownCached(preferred.id, preferred.location)
+  }
   const img = event.target as HTMLImageElement | null
   if (!img || !img.naturalWidth || !img.naturalHeight) return
   if (props.resource.kind === 'image') {
-    const preferred = props.resource.preferred
     const isOriginalMedia =
       preferred && Boolean(originalMediaUrl.value) && displayThumbnailSrc.value === originalMediaUrl.value
     if (isOriginalMedia && ((preferred.width ?? 0) <= 0 || (preferred.height ?? 0) <= 0)) {
       localDimensions.value = { width: img.naturalWidth, height: img.naturalHeight }
       emit('mediaMetaObserved', preferred.id, img.naturalWidth, img.naturalHeight, 0)
+    }
+  }
+}
+
+function handleImageError() {
+  thumbLoaded.value = false
+  if (usingServerThumbnail.value) {
+    serverThumbFailed.value = true
+    return
+  }
+  imageFallbackFailed.value = true
+}
+
+function handleVideoCoverLoadedMetadata(event: Event) {
+  const video = event.target as HTMLVideoElement | null
+  if (!video) return
+  if (video.readyState >= 1) {
+    videoCoverReady.value = true
+  }
+  const preferred = props.resource.preferred
+  const w = video.videoWidth || 0
+  const h = video.videoHeight || 0
+  const durSec = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0
+  const durMs = durSec > 0 ? Math.round(durSec * 1000) : 0
+  if (durMs > 0) localDurationMs.value = durMs
+  if (w > 0 && h > 0) localDimensions.value = { width: w, height: h }
+  if (preferred && ((preferred.width ?? 0) <= 0 || (preferred.height ?? 0) <= 0 || (preferred.durationMs ?? 0) <= 0)) {
+    if (w > 0 || durMs > 0) {
+      emit('mediaMetaObserved', preferred.id, w, h, durMs)
     }
   }
 }
@@ -458,7 +551,7 @@ onBeforeUnmount(() => {
         <div
           class="relative z-[1] w-1/2 h-full shrink-0 overflow-hidden flex items-center justify-center"
           :class="
-            displayThumbnailSrc && !thumbFailed
+            displayThumbnailSrc
               ? 'bg-black/5 dark:bg-white/5'
               : 'bg-gradient-to-br from-[color-mix(in_srgb,var(--wui-color-accent)_26%,var(--wui-color-surface))] to-[color-mix(in_srgb,var(--wui-color-accent)_10%,var(--wui-color-surface))] text-(--wui-color-accent)'
           "
@@ -469,9 +562,11 @@ onBeforeUnmount(() => {
             class="absolute inset-0 bg-black/8 dark:bg-white/10 animate-pulse pointer-events-none"
           />
           <img
-            v-if="displayThumbnailSrc && !thumbFailed"
+            v-if="displayThumbnailSrc"
             ref="imgElRef"
             :src="displayThumbnailSrc"
+            :crossorigin="imgCrossOrigin"
+            :referrerpolicy="imgReferrerPolicy"
             :alt="resource.title"
             loading="lazy"
             decoding="async"
@@ -479,7 +574,7 @@ onBeforeUnmount(() => {
             class="w-full h-full object-cover transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
             :class="thumbLoaded ? 'opacity-100' : 'opacity-0'"
             @load="handleImageLoad"
-            @error="thumbFailed = true"
+            @error="handleImageError"
           />
           <web-ui-icon
             v-else
@@ -543,9 +638,11 @@ onBeforeUnmount(() => {
         />
 
         <img
-          v-if="displayThumbnailSrc && !thumbFailed"
+          v-if="displayThumbnailSrc"
           ref="imgElRef"
           :src="displayThumbnailSrc"
+          :crossorigin="imgCrossOrigin"
+          :referrerpolicy="imgReferrerPolicy"
           :alt="resource.title"
           loading="lazy"
           decoding="async"
@@ -553,7 +650,21 @@ onBeforeUnmount(() => {
           class="w-full h-full object-cover transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
           :class="thumbLoaded ? 'opacity-100' : 'opacity-0'"
           @load="handleImageLoad"
-          @error="thumbFailed = true"
+          @error="handleImageError"
+        />
+
+        <video
+          v-else-if="videoCoverFallbackActive"
+          data-video-cover-fallback
+          :src="videoCoverFallbackUrl"
+          preload="metadata"
+          muted
+          playsinline
+          class="pointer-events-none w-full h-full object-cover transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+          :class="videoCoverReady ? 'opacity-100' : 'opacity-0'"
+          @loadedmetadata="handleVideoCoverLoadedMetadata"
+          @loadeddata="videoCoverReady = true"
+          @error="videoCoverFailed = true"
         />
 
         <div v-else class="flex flex-col items-center justify-center gap-2 p-4 text-(--wui-color-text-muted)">

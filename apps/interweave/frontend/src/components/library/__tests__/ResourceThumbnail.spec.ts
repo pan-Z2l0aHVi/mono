@@ -112,6 +112,13 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
       await nextTick()
       expect(mounted.host.querySelector('img')).toBeNull()
 
+      // URL 视频 404 时应回退到轻量 <video preload="metadata"> 展示首帧封面（列表与详情抽屉共用）。
+      const fallbackVideo = mounted.host.querySelector<HTMLVideoElement>('video[data-video-cover-fallback]')
+      expect(fallbackVideo).not.toBeNull()
+      expect(fallbackVideo?.getAttribute('src')).toBe('https://example.com/movie.mp4#t=0.1')
+      expect(fallbackVideo?.getAttribute('preload')).toBe('metadata')
+      expect(fallbackVideo?.hasAttribute('crossorigin')).toBe(false)
+
       // PreviewDrawer 机会性回填 204 后递增版本：自动重置失败态并附带 ?v=1 重拉。
       bumpThumbnailVersion(source.id)
       await nextTick()

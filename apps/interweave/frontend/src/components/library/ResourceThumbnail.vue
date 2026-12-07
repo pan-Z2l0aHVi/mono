@@ -5,7 +5,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import type { ResourceKind, ResourceSourceView } from '@/stores/library'
 
 import { resourceIcon, resourceKindClass, unavailableResourceIcon } from './presentation'
-import { appendQueryParam, isCrossOriginMediaUrl } from './thumbnail'
+import { appendQueryParam, appendVideoPosterFragment, isCrossOriginMediaUrl } from './thumbnail'
 import { getThumbnailVersion, markThumbnailKnownCached } from './thumbnailState'
 
 const LOADING_REVEAL_DELAY_MS = 250
@@ -26,12 +26,15 @@ const props = defineProps<{
 const faviconRef = ref<HTMLImageElement | null>(null)
 const serverThumbRef = ref<HTMLImageElement | null>(null)
 const imageRef = ref<HTMLImageElement | null>(null)
+const videoRef = ref<HTMLVideoElement | null>(null)
 const faviconReady = ref(false)
 const faviconFailed = ref(false)
 const favicon = computed(() => (props.source?.type === 'url' ? props.source.metadata?.faviconUrl || '' : ''))
 
 const imageReady = ref(false)
 const mediaFailed = ref(false)
+const videoReady = ref(false)
+const videoFailed = ref(false)
 const serverThumbFailed = ref(false)
 const serverThumbReady = ref(false)
 const showPendingIndicators = ref(false)
@@ -61,6 +64,14 @@ const displayImageFallbackUrl = computed(() => {
   return null
 })
 
+// 远程视频 URL 兜底地址：仅在后端缩略图未缓存（404）时启用轻量 <video preload="metadata"> 绘制首帧；
+// 本地 file 视频严格走后端原生抽帧，绝不在列表层创建 <video>。
+const displayVideoFallbackUrl = computed(() => {
+  if (props.kind !== 'video') return null
+  if (props.source?.type !== 'url' || props.source.available === false || !props.source.location) return null
+  return appendVideoPosterFragment(props.source.location)
+})
+
 // 正式与待添加的图像/视频/音乐来源均优先走后端缩略图（音乐提取内嵌封面）；失效 file 来源仍可命中离线缩略图缓存。
 const serverThumbActive = computed(
   () =>
@@ -78,8 +89,18 @@ const imageFallbackActive = computed(
     props.kind === 'image' && !serverThumbActive.value && Boolean(displayImageFallbackUrl.value) && !mediaFailed.value
 )
 
+const videoFallbackActive = computed(
+  () =>
+    props.kind === 'video' && !serverThumbActive.value && Boolean(displayVideoFallbackUrl.value) && !videoFailed.value
+)
+
 const faviconActive = computed(
-  () => Boolean(favicon.value) && !faviconFailed.value && !serverThumbActive.value && !imageFallbackActive.value
+  () =>
+    Boolean(favicon.value) &&
+    !faviconFailed.value &&
+    !serverThumbActive.value &&
+    !imageFallbackActive.value &&
+    !videoFallbackActive.value
 )
 
 function isImageElementComplete(el: HTMLImageElement | null, expectedSrc: string | null): boolean {
@@ -99,6 +120,10 @@ const imageFallbackIsReady = computed(
     (imageReady.value || isImageElementComplete(imageRef.value, displayImageFallbackUrl.value))
 )
 
+const videoFallbackIsReady = computed(
+  () => videoFallbackActive.value && (videoReady.value || (videoRef.value?.readyState ?? 0) >= 2)
+)
+
 const faviconIsReady = computed(
   () => faviconActive.value && (faviconReady.value || isImageElementComplete(faviconRef.value, favicon.value))
 )
@@ -106,6 +131,7 @@ const faviconIsReady = computed(
 const isMediaLoading = computed(() => {
   if (serverThumbActive.value) return !serverThumbIsReady.value
   if (imageFallbackActive.value) return !imageFallbackIsReady.value
+  if (videoFallbackActive.value) return !videoFallbackIsReady.value
   if (faviconActive.value) return !faviconIsReady.value
   return false
 })
@@ -115,7 +141,9 @@ const showLoadingSpinner = computed(() => isMediaLoading.value && showPendingInd
 // 通用防闪烁：图片/favicon 在 250ms 内加载期间不展示 fallback icon 与 loading，避免命中缓存或本地快速加载时一闪而过；
 // 仅在无媒体源、加载失败或超过 250ms 仍未就绪时展示占位图标。
 const showFallback = computed(() => {
-  if (serverThumbIsReady.value || imageFallbackIsReady.value || faviconIsReady.value) return false
+  if (serverThumbIsReady.value || imageFallbackIsReady.value || videoFallbackIsReady.value || faviconIsReady.value) {
+    return false
+  }
   if (isMediaLoading.value) return showPendingIndicators.value
   return true
 })
@@ -171,6 +199,8 @@ watch(
     }
     imageReady.value = false
     mediaFailed.value = false
+    videoReady.value = false
+    videoFailed.value = false
     serverThumbFailed.value = false
     serverThumbReady.value = false
     faviconReady.value = false
@@ -208,6 +238,16 @@ function handleImageLoad() {
 function handleMediaError() {
   mediaFailed.value = true
   imageReady.value = false
+}
+
+function handleVideoFallbackLoad() {
+  videoReady.value = true
+  videoFailed.value = false
+}
+
+function handleVideoFallbackError() {
+  videoFailed.value = true
+  videoReady.value = false
 }
 </script>
 
@@ -260,6 +300,20 @@ function handleMediaError() {
         decoding="async"
         @load="handleImageLoad"
         @error="handleMediaError"
+      />
+      <video
+        v-if="videoFallbackActive"
+        :key="`video-${mediaKey}`"
+        ref="videoRef"
+        data-video-cover-fallback
+        :src="displayVideoFallbackUrl ?? undefined"
+        preload="metadata"
+        muted
+        playsinline
+        class="pointer-events-none size-full object-cover [-webkit-user-drag:none]"
+        :class="videoFallbackIsReady ? 'opacity-100' : 'opacity-0'"
+        @loadeddata="handleVideoFallbackLoad"
+        @error="handleVideoFallbackError"
       />
       <web-ui-icon
         v-if="showFallback"

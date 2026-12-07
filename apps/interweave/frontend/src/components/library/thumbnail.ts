@@ -71,3 +71,11 @@ export function redactSessionMediaUrl(url: string | null | undefined): string {
   if (!url) return ''
   return url.replace(/\/s\/[^/]+\//, '/s/[REDACTED]/')
 }
+
+/**
+ * 为远程视频封面兜底 URL 附加 `#t=0.1` 片段（若尚未携带 hash），
+ * 促使 WebKit / Chromium 在 `preload="metadata"` 下解码并绘制首帧画面而非空白黑屏。
+ */
+export function appendVideoPosterFragment(url: string): string {
+  return url.includes('#') ? url : `${url}#t=0.1`
+}

@@ -7,13 +7,14 @@ import {
   computeFitViewCamera,
   computeTieredFlyToCamera,
   hitTestUniverse,
-  MapCanvasRenderer,
+  defineMapCanvasRenderer,
   resolveTargetWorldPosition,
   screenToWorld,
   worldToScreen,
   zoomAtScreenPoint,
   type CameraState,
   type EvaluatedUniversePositions,
+  type MapCanvasRendererApi,
   type MapTheme,
   type RenderUniverse,
   type UniverseFocusTarget,
@@ -52,7 +53,7 @@ const tooltipRef = ref<HTMLDivElement | null>(null)
 const hoveredTarget = ref<UniverseHitTarget | null>(null)
 const cursorStyle = ref<'grab' | 'grabbing' | 'pointer'>('grab')
 
-let renderer: MapCanvasRenderer | null = null
+let renderer: MapCanvasRendererApi | null = null
 let resizeObserver: ResizeObserver | null = null
 let themeObserver: MutationObserver | null = null
 let dprMediaQuery: MediaQueryList | null = null
@@ -408,7 +409,7 @@ onMounted(() => {
   const container = containerRef.value
   if (!canvas || !container) return
 
-  renderer = new MapCanvasRenderer({
+  renderer = defineMapCanvasRenderer().make({
     canvas,
     theme: detectTheme(),
     onFrame: (cam, vp, positions) => updateOverlays(cam, vp, positions)
