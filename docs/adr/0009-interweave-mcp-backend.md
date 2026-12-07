@@ -24,7 +24,8 @@ Interweave 采用单实例进程与托盘轻量常驻模式，本地 SQLite 启�
 ### 3. 协议栈、纵深安全与过载防护
 
 - **无状态纯 Tools**：采用 `github.com/modelcontextprotocol/go-sdk/mcp` 启用 `Stateless: true` 与短生命期 JSON 响应；只暴露纯 Tools（不暴露 Resources / Prompts），所有工具显式声明 `ToolAnnotations` 四元组（`readOnlyHint`、`destructiveHint`、`idempotentHint`、`openWorldHint`）并按风险同质拆分，具体 Tool 清单与 Schema 以 `backend/mcp/` 源码为准。
-- **固定中间件链**：Panic Recovery → 路由/方法门控（仅放行 `POST /mcp`，`GET`/`DELETE` 返回 `405` 封堵长挂 SSE）→ 浏览器/DNS Rebinding 防护（仅监听 `127.0.0.1`，含 `Origin` 或 `Sec-Fetch-*` 头一律 `403`，严格校验 `Host` 匹配当前监听端口、`Content-Type` 为 `application/json`，拒绝响应带 `X-Content-Type-Options: nosniff`）→ 分级并发信号量限流（全局 `sem` 与重型子信号量 `heavySem`）→ 连接超时与 1 MiB 请求体上限 → Tool 硬超时与统一错误信封（`CallToolResult{IsError: true}` + `{code, message, details?}`，底层 SQL/IO 错误脱敏为 `internal_error`）。
+- **固定中间件链**：Panic Recovery → 路由/方法门控（仅放行 `POST /mcp`，`GET`/`DELETE` 返回 `405` 封堵长挂 SSE）→ 浏览器/DNS Rebinding 防护（仅监听 `127.0.0.1`，含 `Origin` 或 `Sec-Fetch-Site` 头一律 `403`（不用 `Sec-Fetch-Mode`/`Dest` 判定，理由见下；严格校验 `Host` 匹配当前监听端口、`Content-Type` 为 `application/json`，拒绝响应带 `X-Content-Type-Options: nosniff`）→ 分级并发信号量限流（全局 `sem` 与重型子信号量 `heavySem`）→ 连接超时与 1 MiB 请求体上限 → Tool 硬超时与统一错误信封（`CallToolResult{IsError: true}` + `{code, message, details?}`，底层 SQL/IO 错误脱敏为 `internal_error`）。
+  - **浏览器指纹只取 `Sec-Fetch-Site`**：浏览器在每个请求上都会发送它；`Sec-Fetch-Mode`/`Dest` 是符合 Fetch 规范的请求元数据，Node 内置 fetch（undici）会恒定注入 `Sec-Fetch-Mode: cors` 且客户端无法覆盖，据此拒绝会把所有基于 fetch 的本地 MCP 客户端误判为浏览器。纵深覆盖不靠该头补齐：跨站页面请求由 `Origin` 拦截（JSON 载荷还会先触发 preflight 被方法门控 `405` 挡掉），DNS Rebinding 由 `Host` 校验拦截。
 
 ### 4. 分层边界、白名单投影与四阶段写管线
 

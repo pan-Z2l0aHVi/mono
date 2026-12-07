@@ -89,7 +89,7 @@ func buildHTTPHandler(inner http.Handler, cfg middlewareConfig) http.Handler {
 
 		// 3. 浏览器跨站、DNS Rebinding 与媒体类型防护
 		// 用 len(r.Header.Values("Origin")) > 0 检测存在性，拦住空值 Origin: 与 Origin: null。
-		if len(r.Header.Values("Origin")) > 0 || hasBrowserFetchHeaders(r.Header) {
+		if len(r.Header.Values("Origin")) > 0 || hasBrowserFetchSiteHeader(r.Header) {
 			writePlainError(w, http.StatusForbidden, "browser requests are not allowed")
 			return
 		}
@@ -277,10 +277,13 @@ func hasRequiredAcceptHeader(values []string) bool {
 	return hasJSON && hasSSE
 }
 
-func hasBrowserFetchHeaders(h http.Header) bool {
-	return len(h.Values("Sec-Fetch-Site")) > 0 ||
-		len(h.Values("Sec-Fetch-Mode")) > 0 ||
-		len(h.Values("Sec-Fetch-Dest")) > 0
+// hasBrowserFetchSiteHeader 只以 Sec-Fetch-Site 判定浏览器来源：浏览器在每个请求上都会
+// 发送它，而非浏览器的 fetch 客户端（如 Node undici）从不发送。
+// 不能用 Sec-Fetch-Mode/Dest 的存在性判定：它们是 Fetch 规范定义、由实现自行注入的请求
+// 元数据（undici 恒定发送 "Sec-Fetch-Mode: cors"），据此拒绝会把所有基于 fetch 的本地
+// MCP 客户端误判为浏览器。跨站页面请求另有 Origin 拦截，DNS Rebinding 由 Host 校验拦截。
+func hasBrowserFetchSiteHeader(h http.Header) bool {
+	return len(h.Values("Sec-Fetch-Site")) > 0
 }
 
 func isAllowedHost(rawHost string, expectedPort string) bool {
