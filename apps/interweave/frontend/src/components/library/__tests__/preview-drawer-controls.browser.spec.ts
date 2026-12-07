@@ -204,4 +204,35 @@ describe('图像预览抽屉的控制组', () => {
     ).toBeLessThan(1.5)
     expect(Math.abs(mobileBounds.bottom - mobileBox.bottom - 16)).toBeLessThan(1.5)
   })
+
+  it('视频预览禁用原生全屏（controlsList 包含 nodownload 与 nofullscreen）', async () => {
+    const preferred = imageSource({
+      id: 'source-video',
+      location: '/tmp/sample.mp4',
+      mediaUrl: 'data:video/mp4;base64,'
+    })
+    const videoRes: ResourceView = {
+      id: 'resource-video',
+      title: '视频目标',
+      note: '',
+      createdAt: 0,
+      updatedAt: 0,
+      sources: [preferred],
+      preferred,
+      tags: [],
+      tagNames: [],
+      available: true,
+      kind: ResourceKind.ResourceKindVideo,
+      sizeBytes: 4096
+    }
+    const { host } = await mountOpenDrawer({ resource: videoRes })
+    const video = await vi.waitFor(() => {
+      const el = host.querySelector<HTMLVideoElement>('video')
+      expect(el).not.toBeNull()
+      return el!
+    })
+    expect(video.getAttribute('controlslist')).toBe('nodownload nofullscreen')
+    const controlsList = (video as HTMLVideoElement & { controlsList?: DOMTokenList }).controlsList
+    expect(controlsList?.contains('nofullscreen')).toBe(true)
+  })
 })

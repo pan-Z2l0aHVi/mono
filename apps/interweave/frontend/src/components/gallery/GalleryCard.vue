@@ -795,13 +795,13 @@ onBeforeUnmount(() => {
   }
 }
 
-:global(web-ui-theme[motion='reduced']) .gallery-audio-ripple {
+:global(web-ui-theme[motion='reduced'] .gallery-audio-ripple) {
   transform: scale(1.22);
   opacity: 0.28;
   animation: none;
 }
 
-:global(web-ui-theme[motion='reduced']) .gallery-audio-ripple-extra {
+:global(web-ui-theme[motion='reduced'] .gallery-audio-ripple-extra) {
   display: none;
 }
 </style>

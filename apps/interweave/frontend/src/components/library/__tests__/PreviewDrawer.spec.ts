@@ -204,7 +204,7 @@ describe('PreviewDrawer', () => {
 
     const video = await mountDrawer(resourceOf(fileSource({ location: '/tmp/a.mp4' }), ResourceKind.ResourceKindVideo))
     expect(video.host.querySelector('video')?.hasAttribute('controls')).toBe(true)
-    expect(video.host.querySelector('video')?.getAttribute('controlslist')).toBe('nodownload')
+    expect(video.host.querySelector('video')?.getAttribute('controlslist')).toBe('nodownload nofullscreen')
 
     const audioWithCover = await mountDrawer(
       resourceOf(
