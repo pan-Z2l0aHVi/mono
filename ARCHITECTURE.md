@@ -12,7 +12,6 @@
 | [`packages/unplugin-web-components`](packages/unplugin-web-components) | `@greypan/unplugin-web-components` | 公开 npm | Vite/Webpack 模块转换与 Vite HTML 注入                                   |
 | [`packages/deps-reload`](packages/deps-reload)                         | `@greypan/deps-reload`             | 公开 npm | 开发期 workspace `dist` watcher                                          |
 | [`packages/tsconfig`](packages/tsconfig)                               | `@greypan/tsconfig`                | 内部私有 | 共享 TypeScript profiles（无构建步骤）                                   |
-| [`packages/test-kit`](packages/test-kit)                               | `@greypan/test-kit`                | 内部私有 | Vitest browser mode 与 MSW 测试基础设施                                  |
 | [`packages/app-scrollbars`](packages/app-scrollbars)                   | `@greypan/app-scrollbars`          | 内部私有 | app 级 OverlayScrollbars 配置与 macOS 主题（与 `web-ui` 并列、互不依赖） |
 | [`packages/md-to-meta`](packages/md-to-meta)                           | `@greypan/md-to-meta`              | 内部私有 | 通用 markdown 结构化引擎、Vite 插件与 headless CLI                       |
 | [`packages/wuchale-vue`](packages/wuchale-vue)                         | `@greypan/wuchale-vue`             | 内部私有 | wuchale Vue SFC 国际化编译器适配                                         |
