@@ -1262,12 +1262,11 @@ func (s *Library) createAutoSyncedBatch(ctx context.Context, folder storage.Sync
 			continue
 		}
 		var mm MediaMeta
-		if s.ingest.mediaProber != nil {
-			kind := ResourceKindForFile(disk.absPath)
-			if kind == storage.ResourceKindImage || kind == storage.ResourceKindVideo {
-				if probed, ok := s.ingest.mediaProber.ProbeFileMediaMeta(ctx, disk.absPath, kind == storage.ResourceKindVideo); ok {
-					mm = probed
-				}
+		kind := ResourceKindForFile(disk.absPath)
+		fields := ExpectedFileMetaFields(kind, disk.absPath)
+		if fields != 0 && s.ingest.mediaProber != nil {
+			if probed, ok := s.ingest.mediaProber.ProbeFileMediaMeta(ctx, disk.absPath, kind); ok {
+				mm = filterMediaMeta(probed.Meta, fields)
 			}
 		}
 		prepared = append(prepared, preparedItem{

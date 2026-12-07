@@ -24,11 +24,13 @@
 
 ## 3. `library` 内部分层
 
-`backend/library/` 内部保持单向依赖 `service / watch → core → storage / remote`：
+`backend/library/` 内部保持单向依赖 `service → assets / core`、`assets → core / storage / formatprobe`、`core → storage / remote / formatprobe`、`remote → formatprobe`：
 
 - **watch**：文件系统监听（`fsnotify`）把变更翻译为「重判定 Source 可用性」请求，抖动合并后交回 `core` 写入口，不注册 Wails Service 也不直接写库。
 - **core**：承载全部产品规则、事务边界、可用性判定、输入规范化与哨兵错误；`core` 不感知 Wails 或前端。
+- **assets**：展示资产层，拥有缩略图生成、内嵌封面提取后的转码、缓存键与原生回退策略；只经 `core` 暴露的产品判定决定哪些 Source 可进入缩略图链路。
 - **service**：纯 Wails 外观，只做参数直传、core → DTO 映射（`types.go`）与错误透传；不承载规则、不直接触碰 `storage` / `remote`。
+- **formatprobe**（`backend/internal/formatprobe`）：纯 Go 格式知识，唯一实现容器与编码解析；不依赖任何 library 包，也不注册 Service。分层与取舍见 [ADR-0015](./0015-interweave-media-metadata-architecture.md)。
 
 ## 4. 领域模型与契约
 

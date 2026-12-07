@@ -180,9 +180,10 @@ func (s *Library) RefreshSource(ctx context.Context, sourceID string, opts ...Mu
 	}
 
 	if _, err := s.ingest.write(ctx, ingestWrite{
-		mode:     ingestRefreshSource,
-		sourceID: sourceID,
-		probe:    outcome,
+		mode:          ingestRefreshSource,
+		sourceID:      sourceID,
+		probe:         outcome,
+		mediaMetaMode: mediaMetaReplace,
 		beforeTx: func(tx *sql.Tx) error {
 			cur, err := s.sources.Get(ctx, tx, sourceID)
 			if err != nil {
@@ -200,6 +201,7 @@ func (s *Library) RefreshSource(ctx context.Context, sourceID string, opts ...Mu
 	if src.Type == storage.SourceTypeFile && outcome.available {
 		s.ingest.fingerprints.Record(sourceID, src.Location)
 	}
+	s.clearOnOpenProbeMiss(sourceID)
 
 	s.notifyLibraryChanged(LibraryChangeEvent{
 		Scope:       LibraryChangeScopeResources,
@@ -335,6 +337,17 @@ func (s *Library) ProbeURLSourceOnOpen(ctx context.Context, sourceID string) (UR
 
 	fetchCtx, cancel := context.WithTimeout(ctx, probeBudgetOnOpen)
 	defer cancel()
+
+	kind := ResourceKindForSource(src)
+	mediaKind := kind == storage.ResourceKindImage || kind == storage.ResourceKindVideo || kind == storage.ResourceKindAudio
+	if mediaKind && !MediaMetaBackfillEligibleForSource(kind, src.Location, sourceContentType(src)) {
+		return URLProbeResult{Source: src, Outcome: ProbeOutcomeInconclusive}, nil
+	}
+	now := time.Now()
+	if mediaKind && s.onOpenProbeSuppressed(sourceID, now) {
+		return URLProbeResult{Source: src, Outcome: ProbeOutcomeInconclusive}, nil
+	}
+
 	meta, reachability, _ := s.ingest.fetcher.FetchURL(fetchCtx, src.Location)
 	outcome := probeOutcomeFrom(reachability)
 
@@ -344,18 +357,61 @@ func (s *Library) ProbeURLSourceOnOpen(ctx context.Context, sourceID string) (UR
 
 	// 探测未取回元数据时保留既有展示信息：打开抽屉不该顺手抹掉已知标题。
 	metadataJSON := src.MetadataJSON
+	fields := MetaFields(0)
+	var probed MediaMeta
+	var artwork []byte
 	if meta != nil {
+		kind = resourceKindForURLParts(src.Location, meta.ContentType)
+		mediaKind = kind == storage.ResourceKindImage || kind == storage.ResourceKindVideo || kind == storage.ResourceKindAudio
+		fields = ExpectedMetaFields(kind)
+		probed = filterMediaMeta(MediaMeta{
+			Width:      meta.MediaWidth,
+			Height:     meta.MediaHeight,
+			DurationMs: meta.DurationMs,
+		}, fields)
+		if kind == storage.ResourceKindAudio {
+			artwork = meta.Artwork
+		}
 		if bytes, err := json.Marshal(meta); err == nil {
 			metadataJSON = string(bytes)
 		}
 	}
-	if _, err := s.ingest.write(ctx, ingestWrite{
-		mode:     ingestRefreshSource,
-		sourceID: sourceID,
-		probe:    probeOutcome{available: reachability == remote.ReachabilityAvailable, metadataJSON: metadataJSON},
-	}); err != nil {
-		return URLProbeResult{Outcome: outcome}, err
+
+	current := MediaMeta{Width: src.Width, Height: src.Height, DurationMs: src.DurationMs}
+	availabilityChanged := (reachability == remote.ReachabilityAvailable) != src.Available
+	metadataChanged := metadataJSON != src.MetadataJSON
+	fieldsAdded := mediaMetaAdds(fields, current, probed)
+
+	wrote := false
+	if availabilityChanged || metadataChanged || fieldsAdded {
+		if _, err := s.ingest.write(ctx, ingestWrite{
+			mode:          ingestRefreshSource,
+			sourceID:      sourceID,
+			probe:         probeOutcome{available: reachability == remote.ReachabilityAvailable, metadataJSON: metadataJSON, media: probed},
+			mediaMetaMode: mediaMetaFill,
+		}); err != nil {
+			return URLProbeResult{Outcome: outcome}, err
+		}
+		s.clearOnOpenProbeMiss(sourceID)
+		wrote = true
+	} else if mediaKind {
+		s.markOnOpenProbeMiss(sourceID, now)
 	}
+	if len(artwork) > 0 {
+		if saved := s.ingest.saveURLArtwork(ctx, sourceID, src.Location, artwork); saved {
+			wrote = true
+		}
+	}
+
+	if !wrote {
+		return URLProbeResult{Source: src, Outcome: outcome}, nil
+	}
+	s.clearOnOpenProbeMiss(sourceID)
+	s.notifyLibraryChanged(LibraryChangeEvent{
+		Scope:       LibraryChangeScopeResources,
+		ResourceIDs: []string{src.ResourceID},
+		Origin:      MutationOriginGUI,
+	})
 
 	view, err := s.GetResource(ctx, src.ResourceID)
 	if err != nil {
@@ -391,15 +447,23 @@ func (s *Library) requireResource(ctx context.Context, resourceID string) error 
 	return nil
 }
 
-// ReportSourceMediaMeta 懒回写前端或媒体管线探测到的宽高与时长元数据。
-func (s *Library) ReportSourceMediaMeta(ctx context.Context, sourceID string, width int, height int, durationMs int64) error {
+// ReportSourceMediaMeta 懒回写前端或媒体管线观测到的展示字段。
+// 只在后端仍缺该字段时补齐；location 与当前 Source 不一致的迟到事件直接丢弃。
+func (s *Library) ReportSourceMediaMeta(ctx context.Context, sourceID string, location string, width int, height int, durationMs int64) error {
 	if sourceID == "" || (width <= 0 && height <= 0 && durationMs <= 0) {
 		return nil
 	}
 	return s.db.WithTx(ctx, func(tx *sql.Tx) error {
-		if _, err := s.sources.Get(ctx, tx, sourceID); err != nil {
-			return err
+		src, err := s.sources.Get(ctx, tx, sourceID)
+		if err != nil {
+			return mapNotFound(err)
 		}
-		return s.sources.UpsertMediaMeta(ctx, tx, sourceID, width, height, durationMs, time.Now().UnixMilli())
+		if location != "" && src.Location != location {
+			return nil
+		}
+		kind := ResourceKindForSource(src)
+		fields := ExpectedMetaFieldsForSource(src, kind)
+		meta := filterMediaMeta(MediaMeta{Width: width, Height: height, DurationMs: durationMs}, fields)
+		return s.sources.FillMediaMetaMissing(ctx, tx, sourceID, meta.Width, meta.Height, meta.DurationMs, time.Now().UnixMilli())
 	})
 }

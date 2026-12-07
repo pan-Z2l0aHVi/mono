@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/assets"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/core"
-	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/media"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/syncwatch"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/watch"
@@ -19,13 +19,24 @@ import (
 
 type fileMediaMetaProber struct{}
 
-func (fileMediaMetaProber) ProbeFileMediaMeta(ctx context.Context, path string, isVideo bool) (core.MediaMeta, bool) {
-	return media.ProbeFileMediaMeta(ctx, path, isVideo)
+func (fileMediaMetaProber) ProbeFileMediaMeta(ctx context.Context, path string, kind storage.ResourceKind) (core.MediaProbe, bool) {
+	return assets.ProbeFileMediaMeta(ctx, path, kind)
+}
+
+// urlArtworkSink 把远程音频内嵌封面写入缩略图缓存，使 core 不依赖 assets 具体类型。
+type urlArtworkSink struct{ store *assets.ThumbnailStore }
+
+func (s urlArtworkSink) HasURLArtwork(sourceID string, location string) bool {
+	return s.store.HasURLArtwork(sourceID, location)
+}
+
+func (s urlArtworkSink) SaveURLArtwork(sourceID string, location string, raw []byte) bool {
+	return s.store.SaveURLArtwork(sourceID, location, raw)
 }
 
 type pendingPreviewAdapter struct {
-	registry *media.PendingPreviewRegistry
-	urls     media.URLBuilder
+	registry *assets.PendingPreviewRegistry
+	urls     assets.URLBuilder
 }
 
 func (a pendingPreviewAdapter) Register(location string) (string, string, string, error) {
@@ -97,14 +108,14 @@ type RuntimeOptions struct {
 type Runtime struct {
 	db              *storage.DB
 	core            *core.Library
-	previews        *media.PendingPreviewRegistry
+	previews        *assets.PendingPreviewRegistry
 	gate            *watch.AvailabilityGate
 	watcher         *watch.Watcher
 	syncCoordinator *SyncCoordinator
-	thumbs          *media.ThumbnailStore
-	media           *media.Handler
-	localServer     *media.LocalServer
-	urlBuilder      media.URLBuilder
+	thumbs          *assets.ThumbnailStore
+	media           *assets.Handler
+	localServer     *assets.LocalServer
+	urlBuilder      assets.URLBuilder
 
 	stateMu   sync.Mutex
 	started   bool
@@ -151,7 +162,7 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 	coreLib.SetInternalProtectedDirs(protectedDirs)
 	coreLib.SetSafeFetcher(remote.NewSSRFSafeFetcher(8 * time.Second))
 	coreLib.SetMediaMetaProber(fileMediaMetaProber{})
-	previews := media.NewPendingPreviewRegistry()
+	previews := assets.NewPendingPreviewRegistry()
 
 	// gate 恒存在：所有可用性写入统一经 AvailabilityGate。
 	gate := watch.NewAvailabilityGate(coreLib)
@@ -167,17 +178,20 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 		coreLib.SetIndexSync(watcher)
 	}
 
-	var thumbs *media.ThumbnailStore
+	var thumbs *assets.ThumbnailStore
 	if thumbDir != "" {
-		store, err := media.NewThumbnailStore(thumbDir)
+		store, err := assets.NewThumbnailStore(thumbDir)
 		if err != nil {
 			log.Printf("interweave: thumbnail cache unavailable: %v", err)
 		} else {
 			thumbs = store
 		}
 	}
+	if thumbs != nil {
+		coreLib.SetURLArtworkSink(urlArtworkSink{store: thumbs})
+	}
 
-	mediaHandler := media.NewHandler(
+	mediaHandler := assets.NewHandler(
 		storage.SourceStore{},
 		db.SqlDB(),
 		previews,
@@ -185,10 +199,10 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 		media404Router{core: coreLib, gate: gate, syncCoord: syncCoordinator},
 	)
 
-	var localServer *media.LocalServer
-	var urlBuilder media.URLBuilder
+	var localServer *assets.LocalServer
+	var urlBuilder assets.URLBuilder
 	if opts.EnableLocalMediaServer {
-		srv, srvErr := media.NewLocalServer(media.LocalServerOptions{
+		srv, srvErr := assets.NewLocalServer(assets.LocalServerOptions{
 			Handler:      mediaHandler,
 			IsProduction: opts.IsProduction,
 		})
@@ -223,10 +237,10 @@ func (r *Runtime) Core() *core.Library { return r.core }
 func (r *Runtime) DBMaxOpenConns() int { return r.db.MaxOpenConns() }
 
 // MediaHandler 返回挂接在 AssetServer 上的媒体路由处理器。
-func (r *Runtime) MediaHandler() *media.Handler { return r.media }
+func (r *Runtime) MediaHandler() *assets.Handler { return r.media }
 
 // MediaURLBuilder 返回当前运行时对应的媒体/缩略图 URL 构造器。
-func (r *Runtime) MediaURLBuilder() media.URLBuilder { return r.urlBuilder }
+func (r *Runtime) MediaURLBuilder() assets.URLBuilder { return r.urlBuilder }
 
 // SetPreviewEvictHandler 晚绑定 pending 预览 LRU 驱逐回调。
 func (r *Runtime) SetPreviewEvictHandler(handler func(token string)) {
@@ -309,6 +323,9 @@ func (r *Runtime) Close() error {
 		}
 		r.startWg.Wait()
 
+		// 先停媒体元数据回填，避免缩略图缓存关闭后仍写盘。
+		r.core.StopMediaMetaBackfill()
+
 		// 排空本地流式媒体服务连接、媒体 404 队列与缩略图构建/清理，并撤销全部 pending 预览授权。
 		if r.localServer != nil {
 			r.localServer.Close()
@@ -324,7 +341,6 @@ func (r *Runtime) Close() error {
 			r.syncCoordinator.Stop()
 		}
 		r.core.StopHashBackfill()
-		r.core.StopMediaMetaBackfill()
 		r.core.ShutdownRecoveryScans()
 
 		// 最后关闭数据库。

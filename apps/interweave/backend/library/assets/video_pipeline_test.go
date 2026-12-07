@@ -1,4 +1,4 @@
-package media
+package assets
 
 import (
 	"bytes"
@@ -48,10 +48,10 @@ func TestVideoThumbnailNativeExtractionNegativeCacheAndPureHead(t *testing.T) {
 	}
 
 	var calls atomic.Int32
-	stubNativeExtractor(t, func(ctx context.Context, path string, isVideo bool, maxEdge int) ([]byte, error) {
+	stubNativeExtractor(t, func(ctx context.Context, path string, mode nativeThumbMode, maxEdge int) ([]byte, error) {
 		calls.Add(1)
-		if !isVideo {
-			t.Errorf("expected isVideo=true for .mp4")
+		if mode != nativeThumbVideoFrame {
+			t.Errorf("expected nativeThumbVideoFrame for .mp4")
 		}
 		return makeValidTestJPEG(t, 160, 90, color.RGBA{R: 30, G: 120, B: 200, A: 255}), nil
 	})
@@ -105,7 +105,7 @@ func TestVideoNativeFailureUsesNegativeCache(t *testing.T) {
 	}
 
 	var calls atomic.Int32
-	stubNativeExtractor(t, func(ctx context.Context, path string, isVideo bool, maxEdge int) ([]byte, error) {
+	stubNativeExtractor(t, func(ctx context.Context, path string, mode nativeThumbMode, maxEdge int) ([]byte, error) {
 		calls.Add(1)
 		return nil, ErrUnsupportedThumbnail
 	})
@@ -146,7 +146,7 @@ func TestPendingThumbnailHandoffAndUnifiedSingleflight(t *testing.T) {
 	var calls atomic.Int32
 	entered := make(chan struct{}, 2)
 	release := make(chan struct{})
-	stubNativeExtractor(t, func(ctx context.Context, path string, isVideo bool, maxEdge int) ([]byte, error) {
+	stubNativeExtractor(t, func(ctx context.Context, path string, mode nativeThumbMode, maxEdge int) ([]byte, error) {
 		calls.Add(1)
 		entered <- struct{}{}
 		<-release

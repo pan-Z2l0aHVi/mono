@@ -1,6 +1,6 @@
 //go:build windows
 
-package media
+package assets
 
 import (
 	"context"
@@ -145,7 +145,7 @@ func closeNativeThumbnailResourcesPlatform(drainTimeout time.Duration) {
 	}
 }
 
-func extractNativeThumbnailPlatform(ctx context.Context, originalPath string, _ bool, maxEdge int) ([]byte, error) {
+func extractNativeThumbnailPlatform(ctx context.Context, originalPath string, mode nativeThumbMode, maxEdge int) ([]byte, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}

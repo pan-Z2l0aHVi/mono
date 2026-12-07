@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"sync"
 	"time"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/internal/normalize"
@@ -138,6 +139,11 @@ type Library struct {
 	hashBackfill      *HashBackfillRunner
 	mediaMetaBackfill *HashBackfillRunner
 	syncState         *syncState
+	// mediaMetaGuard 保护回填 attempted 集合与 on-open 负缓存；只在进程内生效，重启即清空。
+	mediaMetaMu        sync.Mutex
+	mediaMetaAttempted map[string]struct{}
+	onOpenProbeMiss    map[string]time.Time
+	urlArtworkMiss     map[string]struct{}
 }
 
 // NewLibrary 构造核心资源库领域服务，保持领域规则与持久化实现解耦。
@@ -157,6 +163,9 @@ func NewLibrary(db *storage.DB, fetcher *remote.Fetcher) *Library {
 	lib.mediaMetaBackfill = NewHashBackfillRunner(lib.BackfillMissingMediaMeta)
 	lib.safeFetcher = remote.NewSSRFSafeFetcher(8 * time.Second)
 	lib.syncState = newSyncState()
+	lib.mediaMetaAttempted = make(map[string]struct{})
+	lib.onOpenProbeMiss = make(map[string]time.Time)
+	lib.urlArtworkMiss = make(map[string]struct{})
 	return lib
 }
 
@@ -173,6 +182,62 @@ func (s *Library) SetPendingPreviews(store PendingPreviewStore) {
 // SetMediaMetaProber 注入本地图像/视频宽高与时长提取器，由 library.NewRuntime 装配。
 func (s *Library) SetMediaMetaProber(prober MediaMetaProber) {
 	s.ingest.mediaProber = prober
+}
+
+// SetURLArtworkSink 注入远程音频封面落盘端口，由 library.NewRuntime 装配；nil 时跳过。
+func (s *Library) SetURLArtworkSink(sink URLArtworkSink) {
+	s.ingest.artworkSink = sink
+}
+
+// claimMediaMetaAttempt 标记某个 Source 在本次进程内已探测过；重复调用返回 false。
+func (s *Library) claimMediaMetaAttempt(sourceID string) bool {
+	s.mediaMetaMu.Lock()
+	defer s.mediaMetaMu.Unlock()
+	if _, ok := s.mediaMetaAttempted[sourceID]; ok {
+		return false
+	}
+	s.mediaMetaAttempted[sourceID] = struct{}{}
+	return true
+}
+
+const onOpenProbeMissTTL = 5 * time.Minute
+
+// onOpenProbeSuppressed 判断打开详情探测是否处于负缓存窗口内。
+func (s *Library) onOpenProbeSuppressed(sourceID string, now time.Time) bool {
+	s.mediaMetaMu.Lock()
+	defer s.mediaMetaMu.Unlock()
+	at, ok := s.onOpenProbeMiss[sourceID]
+	if !ok {
+		return false
+	}
+	if now.Sub(at) >= onOpenProbeMissTTL {
+		delete(s.onOpenProbeMiss, sourceID)
+		return false
+	}
+	return true
+}
+
+func (s *Library) markOnOpenProbeMiss(sourceID string, now time.Time) {
+	s.mediaMetaMu.Lock()
+	defer s.mediaMetaMu.Unlock()
+	s.onOpenProbeMiss[sourceID] = now
+}
+
+func (s *Library) clearOnOpenProbeMiss(sourceID string) {
+	s.mediaMetaMu.Lock()
+	defer s.mediaMetaMu.Unlock()
+	delete(s.onOpenProbeMiss, sourceID)
+}
+
+// claimURLArtworkAttempt 标记一次 URL 封面抓取；失败后进程内不再重复。
+func (s *Library) claimURLArtworkAttempt(sourceID string) bool {
+	s.mediaMetaMu.Lock()
+	defer s.mediaMetaMu.Unlock()
+	if _, ok := s.urlArtworkMiss[sourceID]; ok {
+		return false
+	}
+	s.urlArtworkMiss[sourceID] = struct{}{}
+	return true
 }
 
 // StartRecoveryScan 启动一次可取消的找回扫描并返回扫描 ID。

@@ -37,13 +37,20 @@ func (s *Library) PrepareFilePreview(inputPath string) (PreparedFilePreview, err
 	}
 	kind := resourceKindForFile(location)
 	prepared := PreparedFilePreview{Location: location, Kind: kind}
-	if (kind == storage.ResourceKindImage || kind == storage.ResourceKindVideo || kind == storage.ResourceKindAudio) && s.previews != nil {
+	allowed := kind == storage.ResourceKindImage || kind == storage.ResourceKindVideo || kind == storage.ResourceKindAudio
+	if kind == storage.ResourceKindDocument {
+		allowed = DocumentThumbnailAllowed(location)
+	}
+	if allowed && s.previews != nil {
 		token, mediaURL, thumbnailURL, err := s.previews.Register(location)
 		if err != nil {
 			return PreparedFilePreview{}, err
 		}
 		prepared.Token = token
-		prepared.MediaURL = mediaURL
+		// 文档只开放封面路由，pending 原文不通过 token 暴露。
+		if kind != storage.ResourceKindDocument {
+			prepared.MediaURL = mediaURL
+		}
 		prepared.ThumbnailURL = thumbnailURL
 	}
 	return prepared, nil

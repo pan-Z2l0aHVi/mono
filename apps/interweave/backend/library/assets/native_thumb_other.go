@@ -1,13 +1,13 @@
 //go:build !darwin && !windows
 
-package media
+package assets
 
 import (
 	"context"
 	"time"
 )
 
-func extractNativeThumbnailPlatform(_ context.Context, _ string, _ bool, _ int) ([]byte, error) {
+func extractNativeThumbnailPlatform(_ context.Context, _ string, _ nativeThumbMode, _ int) ([]byte, error) {
 	return nil, ErrUnsupportedThumbnail
 }
 

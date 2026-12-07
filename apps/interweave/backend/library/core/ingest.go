@@ -31,6 +31,7 @@ type ingestion struct {
 	fetcher      *remote.Fetcher
 	fingerprints *FingerprintRecorder
 	mediaProber  MediaMetaProber
+	artworkSink  URLArtworkSink
 	resources    storage.ResourceStore
 	sources      storage.SourceStore
 	tags         storage.TagStore
@@ -46,9 +47,9 @@ type probeOutcome struct {
 	available    bool
 	metadataJSON string
 	defaultTitle string
-	mediaWidth   int
-	mediaHeight  int
-	durationMs   int64
+	media        MediaMeta
+	// artwork 是本次抓取到的远程内嵌封面原始字节；只对远程音频有效，不进入 metadata_json。
+	artwork []byte
 }
 
 // normalizeInput 把用户输入归一化为稳定位置，错误文案与既有纳入路径一致。
@@ -89,14 +90,11 @@ func (ing *ingestion) probe(
 		// 目录/管道 stat 成功也不可服务，纳入时就判失效，与监听、媒体读取同一口径。
 		if verdict, _ := ProbeFileServability(location); verdict == FileServable {
 			outcome.available = true
-			if ing.mediaProber != nil {
-				kind := ResourceKindForFile(location)
-				if kind == storage.ResourceKindImage || kind == storage.ResourceKindVideo {
-					if meta, ok := ing.mediaProber.ProbeFileMediaMeta(ctx, location, kind == storage.ResourceKindVideo); ok {
-						outcome.mediaWidth = meta.Width
-						outcome.mediaHeight = meta.Height
-						outcome.durationMs = meta.DurationMs
-					}
+			kind := ResourceKindForFile(location)
+			fields := ExpectedFileMetaFields(kind, location)
+			if fields != 0 && ing.mediaProber != nil {
+				if probe, ok := ing.mediaProber.ProbeFileMediaMeta(ctx, location, kind); ok {
+					outcome.media = filterMediaMeta(probe.Meta, fields)
 				}
 			}
 		}
@@ -127,10 +125,15 @@ func (ing *ingestion) probe(
 			if meta.Title != "" {
 				outcome.defaultTitle = meta.Title
 			}
-			if meta.MediaWidth > 0 && meta.MediaHeight > 0 {
-				outcome.mediaWidth = meta.MediaWidth
-				outcome.mediaHeight = meta.MediaHeight
-				outcome.durationMs = meta.DurationMs
+			kind := resourceKindForURLParts(location, meta.ContentType)
+			expected := ExpectedMetaFields(kind)
+			outcome.media = filterMediaMeta(MediaMeta{
+				Width:      meta.MediaWidth,
+				Height:     meta.MediaHeight,
+				DurationMs: meta.DurationMs,
+			}, expected)
+			if kind == storage.ResourceKindAudio {
+				outcome.artwork = meta.Artwork
 			}
 			if bytes, mErr := json.Marshal(meta); mErr == nil {
 				outcome.metadataJSON = string(bytes)
@@ -167,6 +170,18 @@ const (
 	ingestRefreshSource
 )
 
+// mediaMetaMode 决定一次写入如何合并探测到的展示字段。
+type mediaMetaMode uint8
+
+const (
+	// mediaMetaMerge 用非零字段补齐/更新既有行（纳入、追加与回填）。
+	mediaMetaMerge mediaMetaMode = iota
+	// mediaMetaReplace 用一次成功探测的精确结果替换旧行（手动刷新）。
+	mediaMetaReplace
+	// mediaMetaFill 只在既有字段为 0 时写入（打开详情与前端回写）。
+	mediaMetaFill
+)
+
 // ingestWrite 携带一次纳入事务的输入；身份、时间戳与顺位由 write 在事务内分配。
 type ingestWrite struct {
 	mode         ingestMode
@@ -177,6 +192,8 @@ type ingestWrite struct {
 	srcType      storage.SourceType
 	location     string
 	probe        probeOutcome
+	// mediaMetaMode 仅 ingestRefreshSource 使用；零值为 merge。
+	mediaMetaMode mediaMetaMode
 	// tagNames 仅 ingestNewResource 使用：随 Resource 一次建齐的初始标签名（原始输入，事务内归一化）。
 	tagNames []string
 	beforeTx func(tx *sql.Tx) error
@@ -250,10 +267,8 @@ func (ing *ingestion) write(ctx context.Context, w ingestWrite) (ingestResult, e
 			}
 			result.resourceID = res.ID
 			result.sourceID = src.ID
-			if w.probe.mediaWidth > 0 || w.probe.mediaHeight > 0 || w.probe.durationMs > 0 {
-				if err := ing.sources.UpsertMediaMeta(ctx, tx, src.ID, w.probe.mediaWidth, w.probe.mediaHeight, w.probe.durationMs, now); err != nil {
-					return err
-				}
+			if err := writeMediaMeta(ctx, ing.sources, tx, src.ID, w.probe.media, mediaMetaMerge, now); err != nil {
+				return err
 			}
 			return nil
 		case ingestAppendSource:
@@ -277,10 +292,8 @@ func (ing *ingestion) write(ctx context.Context, w ingestWrite) (ingestResult, e
 				return err
 			}
 			result.sourceID = src.ID
-			if w.probe.mediaWidth > 0 || w.probe.mediaHeight > 0 || w.probe.durationMs > 0 {
-				if err := ing.sources.UpsertMediaMeta(ctx, tx, src.ID, w.probe.mediaWidth, w.probe.mediaHeight, w.probe.durationMs, now); err != nil {
-					return err
-				}
+			if err := writeMediaMeta(ctx, ing.sources, tx, src.ID, w.probe.media, mediaMetaMerge, now); err != nil {
+				return err
 			}
 			return nil
 		case ingestReplaceSource:
@@ -291,10 +304,8 @@ func (ing *ingestion) write(ctx context.Context, w ingestWrite) (ingestResult, e
 			if err := ing.sources.DeleteMediaMeta(ctx, tx, w.sourceID); err != nil {
 				return err
 			}
-			if w.probe.mediaWidth > 0 || w.probe.mediaHeight > 0 || w.probe.durationMs > 0 {
-				if err := ing.sources.UpsertMediaMeta(ctx, tx, w.sourceID, w.probe.mediaWidth, w.probe.mediaHeight, w.probe.durationMs, now); err != nil {
-					return err
-				}
+			if err := writeMediaMeta(ctx, ing.sources, tx, w.sourceID, w.probe.media, mediaMetaMerge, now); err != nil {
+				return err
 			}
 			if w.afterTx != nil {
 				return w.afterTx(tx, now)
@@ -304,8 +315,8 @@ func (ing *ingestion) write(ctx context.Context, w ingestWrite) (ingestResult, e
 			if err := mapNotFound(ing.sources.UpdateAvailability(ctx, tx, w.sourceID, w.probe.available, w.probe.metadataJSON, now)); err != nil {
 				return err
 			}
-			if w.probe.mediaWidth > 0 || w.probe.mediaHeight > 0 || w.probe.durationMs > 0 {
-				return ing.sources.UpsertMediaMeta(ctx, tx, w.sourceID, w.probe.mediaWidth, w.probe.mediaHeight, w.probe.durationMs, now)
+			if err := writeMediaMeta(ctx, ing.sources, tx, w.sourceID, w.probe.media, w.mediaMetaMode, now); err != nil {
+				return err
 			}
 			return nil
 		default:
@@ -318,5 +329,36 @@ func (ing *ingestion) write(ctx context.Context, w ingestWrite) (ingestResult, e
 	if w.srcType == storage.SourceTypeFile && w.probe.available && w.mode != ingestRefreshSource {
 		ing.fingerprints.Record(result.sourceID, w.location)
 	}
+	ing.saveURLArtwork(ctx, result.sourceID, w.location, w.probe.artwork)
 	return result, nil
+}
+
+// writeMediaMeta 按模式写入探测字段；没有任何期望字段时 merge/fill 是空操作，replace 保留旧值。
+func writeMediaMeta(ctx context.Context, store storage.SourceStore, tx *sql.Tx, sourceID string, meta MediaMeta, mode mediaMetaMode, now int64) error {
+	switch mode {
+	case mediaMetaReplace:
+		if meta.Width <= 0 && meta.Height <= 0 && meta.DurationMs <= 0 {
+			return nil
+		}
+		return store.ReplaceMediaMeta(ctx, tx, sourceID, meta.Width, meta.Height, meta.DurationMs, now)
+	case mediaMetaFill:
+		return store.FillMediaMetaMissing(ctx, tx, sourceID, meta.Width, meta.Height, meta.DurationMs, now)
+	default:
+		return store.UpsertMediaMeta(ctx, tx, sourceID, meta.Width, meta.Height, meta.DurationMs, now)
+	}
+}
+
+// saveURLArtwork 在事务提交后保存远程封面；落盘成功推进 updated_at，让缩略图版本查询可见。
+func (ing *ingestion) saveURLArtwork(ctx context.Context, sourceID, location string, artwork []byte) bool {
+	if ing.artworkSink == nil || len(artwork) == 0 || sourceID == "" {
+		return false
+	}
+	if ing.artworkSink.HasURLArtwork(sourceID, location) {
+		return false
+	}
+	if !ing.artworkSink.SaveURLArtwork(sourceID, location, artwork) {
+		return false
+	}
+	_ = ing.sources.TouchUpdatedAt(ctx, ing.db.SqlDB(), sourceID, time.Now().UnixMilli())
+	return true
 }

@@ -125,8 +125,15 @@ const audioController = useGalleryAudioController({
 })
 
 function handleMediaMetaObserved(sourceId: string, width: number, height: number, durationMs: number) {
+  const source = libraryStore.resources.flatMap(item => item.sources).find(item => item.id === sourceId)
+  const needsBackfill =
+    Boolean(source) &&
+    ((width > 0 && (source?.width ?? 0) <= 0) ||
+      (height > 0 && (source?.height ?? 0) <= 0) ||
+      (durationMs > 0 && (source?.durationMs ?? 0) <= 0))
   libraryStore.updateSourceMediaMeta(sourceId, width, height, durationMs)
-  void runtime.sources.reportSourceMediaMeta?.(sourceId, width, height, durationMs).catch(() => {
+  if (!source?.location || !needsBackfill) return
+  void runtime.sources.reportSourceMediaMeta?.(sourceId, source.location, width, height, durationMs).catch(() => {
     // 懒回写失败不阻断界面展示
   })
 }

@@ -1,4 +1,4 @@
-package media
+package assets
 
 import (
 	"context"

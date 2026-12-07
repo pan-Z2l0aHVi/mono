@@ -2,6 +2,7 @@
 package remote
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -14,7 +15,7 @@ import (
 
 	"golang.org/x/net/html"
 
-	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/internal/mediaprobe"
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/internal/formatprobe"
 )
 
 // 常规浏览器请求头：避免站点因自定义 UA 后缀或缺失 Accept 头直接 403 拒绝探测。
@@ -36,10 +37,13 @@ type URLMetadata struct {
 	// EmbedBlocked 为 true 表示目标站点通过 X-Frame-Options 或 CSP frame-ancestors
 	// 明确禁止跨源 iframe 嵌入；前端预览据此直接展示回退空态与「在浏览器中打开」入口。
 	EmbedBlocked bool `json:"embed_blocked,omitempty"`
-	// 直链图像或视频探测到的展示宽高与时长（ms）。
+	// 直链图像、视频或音频探测到的展示宽高与时长（ms）。
 	MediaWidth  int   `json:"media_width,omitempty"`
 	MediaHeight int   `json:"media_height,omitempty"`
 	DurationMs  int64 `json:"duration_ms,omitempty"`
+	// Artwork 是本次抓取到的远程音频内嵌封面原始字节；只在本次调用内有效，
+	// 不进入 metadata_json，也不跨请求保留。
+	Artwork []byte `json:"-"`
 }
 
 // Reachability 区分「服务端明确拒绝」与「本次无法判定」：
@@ -238,166 +242,234 @@ func parseHTMLMetadata(r io.Reader, baseURLStr string, meta *URLMetadata) {
 }
 
 const (
-	maxRemoteImageProbeBytes      = 2 * 1024 * 1024
-	maxRemoteVideoProbeBytes      = 512 * 1024
-	maxRemoteVideoRangeChunkBytes = 512 * 1024
-	maxRemoteVideoRangeTotalBytes = 2 * 1024 * 1024
-	maxRemoteVideoRangeRequests   = 4
+	maxRemoteImageProbeBytes        = 2 * 1024 * 1024
+	maxRemoteVideoProbeBytes        = 512 * 1024
+	maxRemoteAudioProbeBytes        = 2 * 1024 * 1024
+	maxRemoteRangeChunkBytes        = 512 * 1024
+	maxRemoteProbeRangeRequests     = 4
+	maxRemoteProbeRangeTotalBytes   = 2 * 1024 * 1024
+	maxRemoteArtworkRangeRequests   = 2
+	maxRemoteArtworkRangeTotalBytes = 1024 * 1024
+)
+
+// remoteMediaKind 是远程直链的展示分类；none 表示不进入媒体探测。
+type remoteMediaKind uint8
+
+const (
+	remoteMediaNone remoteMediaKind = iota
+	remoteMediaImage
+	remoteMediaVideo
+	remoteMediaAudio
 )
 
 func (f *Fetcher) probeRemoteMedia(ctx context.Context, body io.Reader, targetURL string, contentLength int64, meta *URLMetadata) {
 	if body == nil || meta == nil {
 		return
 	}
-	isImage, isVideo := classifyRemoteMediaHint(meta.ContentType, targetURL)
-	if !isImage && !isVideo {
+	kind := classifyRemoteMedia(meta.ContentType, targetURL)
+	if kind == remoteMediaNone {
 		return
 	}
 	limit := int64(maxRemoteImageProbeBytes)
-	if isVideo {
+	switch kind {
+	case remoteMediaVideo:
 		limit = maxRemoteVideoProbeBytes
+	case remoteMediaAudio:
+		limit = maxRemoteAudioProbeBytes
 	}
 	buf, err := io.ReadAll(io.LimitReader(body, limit))
 	if err != nil && len(buf) == 0 {
 		return
 	}
-	if isImage {
-		if w, h, ok := mediaprobe.ProbeImageBytes(buf); ok {
-			meta.MediaWidth = w
-			meta.MediaHeight = h
-		}
-		return
-	}
-	if vm, ok := mediaprobe.ProbeVideoBytes(buf); ok {
-		meta.MediaWidth = vm.Width
-		meta.MediaHeight = vm.Height
-		meta.DurationMs = vm.DurationMs
-		return
-	}
-	// 非 faststart MP4/MOV 的 moov box 常位于文件尾部：若已知总长度且大于已读头部，用有界 HTTP Range 按需定位。
-	if f != nil && f.client != nil && contentLength > int64(len(buf)) {
-		rs := &remoteRangeReadSeeker{
+
+	desc, _ := formatprobe.Probe(bytes.NewReader(buf), int64(len(buf)))
+	var ranged *remoteRangeReader
+	if f != nil && f.client != nil && contentLength > int64(len(buf)) &&
+		(kind == remoteMediaVideo || kind == remoteMediaAudio) && descriptorMissing(kind, desc) {
+		ranged = &remoteRangeReader{
 			ctx:    ctx,
 			client: f.client,
 			url:    targetURL,
 			size:   contentLength,
 			head:   buf,
 		}
-		if vm, ok := mediaprobe.ProbeVideoReader(rs, contentLength); ok {
-			meta.MediaWidth = vm.Width
-			meta.MediaHeight = vm.Height
-			meta.DurationMs = vm.DurationMs
+		if extra, ok := formatprobe.Probe(ranged, contentLength); ok {
+			desc = mergeDescriptor(desc, extra)
 		}
 	}
+	applyDescriptor(meta, desc)
+
+	if kind != remoteMediaAudio {
+		return
+	}
+	// 音频封面只尝试一次：头部命中则结束，否则用独立的封面预算走 Range。
+	if artwork, ok := formatprobe.ExtractArtwork(bytes.NewReader(buf), int64(len(buf))); ok {
+		meta.Artwork = artwork.Data
+		return
+	}
+	if ranged == nil {
+		return
+	}
+	ranged.artwork = true
+	if artwork, ok := formatprobe.ExtractArtwork(ranged, contentLength); ok {
+		meta.Artwork = artwork.Data
+	}
 }
 
-type remoteRangeReadSeeker struct {
-	ctx        context.Context
-	client     *http.Client
-	url        string
-	size       int64
-	head       []byte
-	pos        int64
+func descriptorMissing(kind remoteMediaKind, desc formatprobe.Descriptor) bool {
+	switch kind {
+	case remoteMediaImage:
+		return desc.Width <= 0 || desc.Height <= 0
+	case remoteMediaVideo:
+		return desc.Width <= 0 || desc.Height <= 0 || desc.DurationMs <= 0
+	case remoteMediaAudio:
+		return desc.DurationMs <= 0
+	default:
+		return false
+	}
+}
+
+func mergeDescriptor(base, extra formatprobe.Descriptor) formatprobe.Descriptor {
+	if base.Width <= 0 {
+		base.Width = extra.Width
+	}
+	if base.Height <= 0 {
+		base.Height = extra.Height
+	}
+	if base.DurationMs <= 0 {
+		base.DurationMs = extra.DurationMs
+	}
+	if base.VideoTrack == formatprobe.VideoTrackUnknown {
+		base.VideoTrack = extra.VideoTrack
+	}
+	return base
+}
+
+func applyDescriptor(meta *URLMetadata, desc formatprobe.Descriptor) {
+	if meta.MediaWidth <= 0 && desc.Width > 0 {
+		meta.MediaWidth = desc.Width
+	}
+	if meta.MediaHeight <= 0 && desc.Height > 0 {
+		meta.MediaHeight = desc.Height
+	}
+	if meta.DurationMs <= 0 && desc.DurationMs > 0 {
+		meta.DurationMs = desc.DurationMs
+	}
+}
+
+type rangeBudget struct {
+	reqs  int
+	bytes int64
+}
+
+// remoteRangeReader 以随机访问方式按需拉取远程字节；探测与封面使用彼此独立的预算并共享缓存。
+// 单 goroutine 使用，不并发调用。
+type remoteRangeReader struct {
+	ctx    context.Context
+	client *http.Client
+	url    string
+	size   int64
+	head   []byte
+
 	cacheStart int64
 	cache      []byte
-	reqs       int
-	bytesRead  int64
+
+	probe   rangeBudget
+	artwork bool
+	art     rangeBudget
 }
 
-func (r *remoteRangeReadSeeker) Seek(offset int64, whence int) (int64, error) {
-	var next int64
-	switch whence {
-	case io.SeekStart:
-		next = offset
-	case io.SeekCurrent:
-		next = r.pos + offset
-	case io.SeekEnd:
-		next = r.size + offset
-	default:
-		return 0, io.ErrUnexpectedEOF
-	}
-	if next < 0 {
-		return 0, io.ErrUnexpectedEOF
-	}
-	r.pos = next
-	return next, nil
-}
-
-func (r *remoteRangeReadSeeker) Read(p []byte) (int, error) {
+func (r *remoteRangeReader) ReadAt(p []byte, off int64) (int, error) {
 	if len(p) == 0 {
 		return 0, nil
 	}
-	if r.pos >= r.size {
+	if off < 0 || off >= r.size {
 		return 0, io.EOF
 	}
-	// 命中首段缓存
-	if r.pos < int64(len(r.head)) {
-		n := copy(p, r.head[r.pos:])
-		r.pos += int64(n)
-		return n, nil
+	written := 0
+	for written < len(p) {
+		pos := off + int64(written)
+		if pos >= r.size {
+			return written, io.EOF
+		}
+		if pos < int64(len(r.head)) {
+			n := copy(p[written:], r.head[pos:])
+			written += n
+			continue
+		}
+		if len(r.cache) > 0 && pos >= r.cacheStart && pos < r.cacheStart+int64(len(r.cache)) {
+			n := copy(p[written:], r.cache[pos-r.cacheStart:])
+			written += n
+			continue
+		}
+		data, err := r.fetch(pos, len(p)-written)
+		if len(data) == 0 {
+			return written, err
+		}
+		r.cacheStart = pos
+		r.cache = data
+		n := copy(p[written:], data)
+		written += n
+		if err != nil {
+			return written, err
+		}
 	}
-	// 命中最近一次 Range 缓存
-	if len(r.cache) > 0 && r.pos >= r.cacheStart && r.pos < r.cacheStart+int64(len(r.cache)) {
-		n := copy(p, r.cache[r.pos-r.cacheStart:])
-		r.pos += int64(n)
-		return n, nil
+	return written, nil
+}
+
+func (r *remoteRangeReader) fetch(pos int64, want int) ([]byte, error) {
+	budget := &r.probe
+	maxReqs := maxRemoteProbeRangeRequests
+	maxBytes := int64(maxRemoteProbeRangeTotalBytes)
+	if r.artwork {
+		budget = &r.art
+		maxReqs = maxRemoteArtworkRangeRequests
+		maxBytes = maxRemoteArtworkRangeTotalBytes
 	}
-	if r.reqs >= maxRemoteVideoRangeRequests || r.bytesRead >= maxRemoteVideoRangeTotalBytes {
-		return 0, io.EOF
+	if budget.reqs >= maxReqs || budget.bytes >= maxBytes {
+		return nil, io.EOF
 	}
-	// 按需拉取一段有界窗口，覆盖当前读取并吸收邻近 box header/payload 读
-	chunkSize := int64(len(p))
-	if chunkSize < maxRemoteVideoRangeChunkBytes {
-		chunkSize = maxRemoteVideoRangeChunkBytes
+	chunk := int64(max(want, maxRemoteRangeChunkBytes))
+	if remaining := maxBytes - budget.bytes; chunk > remaining {
+		chunk = remaining
 	}
-	remainingBudget := maxRemoteVideoRangeTotalBytes - r.bytesRead
-	if chunkSize > remainingBudget {
-		chunkSize = remainingBudget
-	}
-	start := r.pos
-	end := start + chunkSize - 1
+	start := pos
+	end := start + chunk - 1
 	if end >= r.size {
 		end = r.size - 1
 	}
 	req, err := http.NewRequestWithContext(r.ctx, http.MethodGet, r.url, nil)
 	if err != nil {
-		return 0, io.EOF
+		return nil, io.EOF
 	}
 	req.Header.Set("User-Agent", userAgent)
 	req.Header.Set("Accept", acceptHeader)
 	req.Header.Set("Accept-Language", acceptLanguage)
 	req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", start, end))
 
-	r.reqs++
+	budget.reqs++
 	resp, err := r.client.Do(req)
 	if err != nil {
-		return 0, io.EOF
+		return nil, io.EOF
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusPartialContent {
-		return 0, io.EOF
+		return nil, io.EOF
 	}
 	rangeStart, rangeEnd, rangeTotal, ok := parseContentRange(resp.Header.Get("Content-Range"))
 	if !ok || rangeStart != start || rangeTotal != r.size {
-		return 0, io.EOF
+		return nil, io.EOF
 	}
-	want := rangeEnd - rangeStart + 1
-	if maxWant := end - start + 1; want > maxWant {
-		want = maxWant
-	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, want))
-	if err != nil && len(data) == 0 {
-		return 0, io.EOF
-	}
+	limit := min(rangeEnd-rangeStart+1, end-start+1)
+	data, err := io.ReadAll(io.LimitReader(resp.Body, limit))
+	budget.bytes += int64(len(data))
 	if len(data) == 0 {
-		return 0, io.EOF
+		return nil, io.EOF
 	}
-	r.bytesRead += int64(len(data))
-	r.cacheStart = start
-	r.cache = data
-	n := copy(p, data)
-	r.pos += int64(n)
-	return n, nil
+	if err != nil {
+		return data, io.EOF
+	}
+	return data, nil
 }
 
 // parseContentRange 解析形如 "bytes <start>-<end>/<total>" 的 Content-Range 响应头。
@@ -429,16 +501,18 @@ func parseContentRange(header string) (start, end, total int64, ok bool) {
 	return s, e, t, true
 }
 
-func classifyRemoteMediaHint(contentType string, targetURL string) (isImage bool, isVideo bool) {
+func classifyRemoteMedia(contentType string, targetURL string) remoteMediaKind {
 	ct := strings.ToLower(strings.TrimSpace(contentType))
-	if strings.HasPrefix(ct, "image/") {
-		return true, false
-	}
-	if strings.HasPrefix(ct, "video/") {
-		return false, true
+	switch {
+	case strings.HasPrefix(ct, "image/"):
+		return remoteMediaImage
+	case strings.HasPrefix(ct, "video/"):
+		return remoteMediaVideo
+	case strings.HasPrefix(ct, "audio/"):
+		return remoteMediaAudio
 	}
 	if ct != "" && ct != "application/octet-stream" && ct != "binary/octet-stream" {
-		return false, false
+		return remoteMediaNone
 	}
 	ext := ""
 	if parsed, err := url.Parse(targetURL); err == nil && parsed != nil {
@@ -446,10 +520,12 @@ func classifyRemoteMediaHint(contentType string, targetURL string) (isImage bool
 	}
 	switch ext {
 	case ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".tiff", ".tif", ".avif", ".heic", ".heif":
-		return true, false
+		return remoteMediaImage
 	case ".mp4", ".mov", ".m4v", ".webm", ".mkv", ".avi", ".3gp":
-		return false, true
+		return remoteMediaVideo
+	case ".mp3", ".m4a", ".flac", ".wav", ".ogg", ".oga", ".opus", ".aac", ".aiff", ".aif", ".alac", ".wma":
+		return remoteMediaAudio
 	default:
-		return false, false
+		return remoteMediaNone
 	}
 }

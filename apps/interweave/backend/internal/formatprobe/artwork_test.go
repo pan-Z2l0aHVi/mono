@@ -1,5 +1,4 @@
-// cspell:words apic covr ftyp ilst moov segs udta
-package media
+package formatprobe
 
 import (
 	"bytes"
@@ -7,12 +6,26 @@ import (
 	"encoding/binary"
 	"image"
 	"image/color"
-	"image/jpeg"
 	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
 )
+
+func extractArtworkForTest(t *testing.T, path string) ([]byte, bool) {
+	t.Helper()
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		t.Fatalf("stat: %v", err)
+	}
+	art, ok := ExtractArtwork(f, info.Size())
+	return art.Data, ok
+}
 
 func makeCoverPNG(t *testing.T, w, h int, c color.RGBA) []byte {
 	t.Helper()
@@ -53,7 +66,7 @@ func encodeSynchsafe32(v uint32) [4]byte {
 	}
 }
 
-func TestBuildAudioCoverThumbnail_ID3v23MP3(t *testing.T) {
+func TestExtractArtwork_ID3v23MP3(t *testing.T) {
 	cover := makeCoverPNG(t, 64, 64, color.RGBA{R: 220, G: 40, B: 60, A: 255})
 
 	var apic bytes.Buffer
@@ -83,20 +96,20 @@ func TestBuildAudioCoverThumbnail_ID3v23MP3(t *testing.T) {
 		t.Fatalf("write mp3: %v", err)
 	}
 
-	got, err := buildAudioCoverThumbnail(p)
-	if err != nil {
-		t.Fatalf("buildAudioCoverThumbnail mp3 failed: %v", err)
+	got, ok := extractArtworkForTest(t, p)
+	if !ok {
+		t.Fatalf("expected artwork")
 	}
-	img, err := jpeg.Decode(bytes.NewReader(got))
+	img, _, err := image.DecodeConfig(bytes.NewReader(got))
 	if err != nil {
-		t.Fatalf("decode jpeg: %v", err)
+		t.Fatalf("decode config: %v", err)
 	}
-	if img.Bounds().Dx() != 64 || img.Bounds().Dy() != 64 {
-		t.Fatalf("expected 64x64, got %dx%d", img.Bounds().Dx(), img.Bounds().Dy())
+	if img.Width != 64 || img.Height != 64 {
+		t.Fatalf("expected 64x64, got %dx%d", img.Width, img.Height)
 	}
 }
 
-func TestBuildAudioCoverThumbnail_FLAC(t *testing.T) {
+func TestExtractArtwork_FLAC(t *testing.T) {
 	cover := makeCoverPNG(t, 80, 40, color.RGBA{R: 40, G: 180, B: 100, A: 255})
 	picBlock := makeFLACPicturePayload(3, "image/png", cover)
 
@@ -112,20 +125,20 @@ func TestBuildAudioCoverThumbnail_FLAC(t *testing.T) {
 		t.Fatalf("write flac: %v", err)
 	}
 
-	got, err := buildAudioCoverThumbnail(p)
-	if err != nil {
-		t.Fatalf("buildAudioCoverThumbnail flac failed: %v", err)
+	got, ok := extractArtworkForTest(t, p)
+	if !ok {
+		t.Fatalf("expected artwork")
 	}
-	img, err := jpeg.Decode(bytes.NewReader(got))
+	img, _, err := image.DecodeConfig(bytes.NewReader(got))
 	if err != nil {
-		t.Fatalf("decode jpeg: %v", err)
+		t.Fatalf("decode config: %v", err)
 	}
-	if img.Bounds().Dx() != 80 || img.Bounds().Dy() != 40 {
-		t.Fatalf("expected 80x40, got %dx%d", img.Bounds().Dx(), img.Bounds().Dy())
+	if img.Width != 80 || img.Height != 40 {
+		t.Fatalf("expected 80x40, got %dx%d", img.Width, img.Height)
 	}
 }
 
-func TestBuildAudioCoverThumbnail_MP4M4A(t *testing.T) {
+func TestExtractArtwork_MP4M4A(t *testing.T) {
 	cover := makeCoverPNG(t, 48, 48, color.RGBA{R: 30, G: 90, B: 220, A: 255})
 
 	wrapAtom := func(typ string, payload []byte) []byte {
@@ -152,20 +165,20 @@ func TestBuildAudioCoverThumbnail_MP4M4A(t *testing.T) {
 		t.Fatalf("write m4a: %v", err)
 	}
 
-	got, err := buildAudioCoverThumbnail(p)
-	if err != nil {
-		t.Fatalf("buildAudioCoverThumbnail m4a failed: %v", err)
+	got, ok := extractArtworkForTest(t, p)
+	if !ok {
+		t.Fatalf("expected artwork")
 	}
-	img, err := jpeg.Decode(bytes.NewReader(got))
+	img, _, err := image.DecodeConfig(bytes.NewReader(got))
 	if err != nil {
-		t.Fatalf("decode jpeg: %v", err)
+		t.Fatalf("decode config: %v", err)
 	}
-	if img.Bounds().Dx() != 48 || img.Bounds().Dy() != 48 {
-		t.Fatalf("expected 48x48, got %dx%d", img.Bounds().Dx(), img.Bounds().Dy())
+	if img.Width != 48 || img.Height != 48 {
+		t.Fatalf("expected 48x48, got %dx%d", img.Width, img.Height)
 	}
 }
 
-func TestBuildAudioCoverThumbnail_OpusOgg(t *testing.T) {
+func TestExtractArtwork_OpusOgg(t *testing.T) {
 	cover := makeCoverPNG(t, 32, 32, color.RGBA{R: 200, G: 160, B: 20, A: 255})
 	picBlock := makeFLACPicturePayload(3, "image/png", cover)
 	tag := "METADATA_BLOCK_PICTURE=" + base64.StdEncoding.EncodeToString(picBlock)
@@ -203,25 +216,25 @@ func TestBuildAudioCoverThumbnail_OpusOgg(t *testing.T) {
 		t.Fatalf("write opus: %v", err)
 	}
 
-	got, err := buildAudioCoverThumbnail(p)
-	if err != nil {
-		t.Fatalf("buildAudioCoverThumbnail opus failed: %v", err)
+	got, ok := extractArtworkForTest(t, p)
+	if !ok {
+		t.Fatalf("expected artwork")
 	}
-	img, err := jpeg.Decode(bytes.NewReader(got))
+	img, _, err := image.DecodeConfig(bytes.NewReader(got))
 	if err != nil {
-		t.Fatalf("decode jpeg: %v", err)
+		t.Fatalf("decode config: %v", err)
 	}
-	if img.Bounds().Dx() != 32 || img.Bounds().Dy() != 32 {
-		t.Fatalf("expected 32x32, got %dx%d", img.Bounds().Dx(), img.Bounds().Dy())
+	if img.Width != 32 || img.Height != 32 {
+		t.Fatalf("expected 32x32, got %dx%d", img.Width, img.Height)
 	}
 }
 
-func TestBuildAudioCoverThumbnail_NoCoverReturnsUnsupported(t *testing.T) {
+func TestExtractArtwork_NoCoverReturnsUnsupported(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "plain.mp3")
 	if err := os.WriteFile(p, []byte{0xff, 0xfb, 0x90, 0x00, 0x00, 0x00}, 0o600); err != nil {
 		t.Fatalf("write plain mp3: %v", err)
 	}
-	if _, err := buildAudioCoverThumbnail(p); err != ErrUnsupportedThumbnail {
-		t.Fatalf("expected ErrUnsupportedThumbnail, got %v", err)
+	if _, ok := extractArtworkForTest(t, p); ok {
+		t.Fatalf("expected no artwork")
 	}
 }

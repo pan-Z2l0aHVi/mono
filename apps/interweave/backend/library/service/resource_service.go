@@ -4,15 +4,15 @@ import (
 	"context"
 	"sync"
 
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/assets"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/core"
-	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/media"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
 )
 
 // 作为 Wails 外观呈现 Resource 能力，产品规则与预览授权由 core 承载。
 type ResourceService struct {
 	core             *core.Library
-	urls             media.URLBuilder
+	urls             assets.URLBuilder
 	batchConcurrency int
 
 	emitMu sync.RWMutex
@@ -42,7 +42,7 @@ func WithEventEmitter(emit func(name string, data any)) ResourceServiceOption {
 }
 
 // WithResourceMediaURLBuilder 注入媒体与缩略图 URL 构造器（Windows LocalServer 或默认 AssetServer）。
-func WithResourceMediaURLBuilder(urls media.URLBuilder) ResourceServiceOption {
+func WithResourceMediaURLBuilder(urls assets.URLBuilder) ResourceServiceOption {
 	return func(s *ResourceService) {
 		s.urls = urls
 	}

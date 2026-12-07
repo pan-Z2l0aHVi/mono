@@ -1,4 +1,4 @@
-package media
+package assets
 
 import (
 	"context"
@@ -9,11 +9,11 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/internal/formatprobe"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/core"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
 )
@@ -176,7 +176,7 @@ func isThumbnailMediaKind(kind storage.ResourceKind) bool {
 	return kind == storage.ResourceKindImage || kind == storage.ResourceKindVideo || kind == storage.ResourceKindAudio
 }
 
-// servePendingThumbnail 为尚未入库的待添加文件提供后端缩略图（仅限 image/video，纯读 GET/HEAD）。
+// servePendingThumbnail 为尚未入库的待添加文件提供后端缩略图（仅限 ThumbnailAllowed 类型，纯读 GET/HEAD）。
 func (h *Handler) servePendingThumbnail(w http.ResponseWriter, r *http.Request) {
 	token := strings.TrimPrefix(r.URL.Path, PendingThumbnailPathPrefix)
 	if token == "" || strings.ContainsAny(token, `/\\`) || h.previews == nil || h.thumbs == nil {
@@ -188,7 +188,7 @@ func (h *Handler) servePendingThumbnail(w http.ResponseWriter, r *http.Request) 
 		http.NotFound(w, r)
 		return
 	}
-	if !isThumbnailMediaKind(core.ResourceKindForFile(location)) {
+	if !core.ThumbnailAllowed(core.ResourceKindForFile(location), location) {
 		http.NotFound(w, r)
 		return
 	}
@@ -235,6 +235,11 @@ func (h *Handler) serveThumbnailRoute(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	kind := core.ResourceKindForFile(source.Location)
+	if !core.ThumbnailAllowed(kind, source.Location) {
+		http.NotFound(w, r)
+		return
+	}
 
 	if !source.Available {
 		if r.Method == http.MethodPost {
@@ -255,15 +260,15 @@ func (h *Handler) serveThumbnailRoute(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == http.MethodPost {
-		if !isThumbnailMediaKind(core.ResourceKindForFile(source.Location)) {
+		if !core.ThumbnailUploadAllowed(kind) {
 			http.NotFound(w, r)
 			return
 		}
-		h.saveFileThumbnail(w, r, sourceID, info)
+		h.saveFileThumbnail(w, r, sourceID, info, kind)
 		return
 	}
 	if r.Method == http.MethodHead {
-		asset, err := h.thumbs.OpenFileThumbnail(sourceID, info)
+		asset, err := h.thumbs.OpenFileThumbnail(sourceID, info, kind)
 		if err != nil {
 			h.writeCachedThumbnailError(w, r, err)
 			return
@@ -271,15 +276,13 @@ func (h *Handler) serveThumbnailRoute(w http.ResponseWriter, r *http.Request) {
 		h.serveThumbnailAsset(w, r, asset)
 		return
 	}
-	asset, err := h.thumbs.GetOrBuildThumbnail(r.Context(), sourceID, source.Location, info)
+	asset, err := h.thumbs.GetOrBuildThumbnail(r.Context(), sourceID, source.Location, info, kind)
 	if err != nil {
 		h.writeThumbnailError(w, r, err)
 		return
 	}
-	if (source.Width <= 0 || source.Height <= 0) && core.ResourceKindForFile(source.Location) == storage.ResourceKindImage {
-		if mw, mh, ok := ExtractImageDimensions(source.Location); ok {
-			h.persistMediaMeta(r.Context(), sourceID, mw, mh, 0)
-		}
+	if kind == storage.ResourceKindImage && (source.Width <= 0 || source.Height <= 0) {
+		h.persistImageDimensions(r.Context(), sourceID, source.Location)
 	}
 	h.serveThumbnailAsset(w, r, asset)
 }
@@ -298,7 +301,6 @@ func (h *Handler) serveURLThumbnailRoute(w http.ResponseWriter, r *http.Request,
 			http.Error(w, http.StatusText(http.StatusUnsupportedMediaType), http.StatusUnsupportedMediaType)
 			return
 		}
-		h.persistMediaMetaFromRequest(r, source.ID)
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
@@ -349,16 +351,15 @@ func readThumbnailUploadBody(w http.ResponseWriter, r *http.Request) ([]byte, bo
 }
 
 // saveFileThumbnail 接收前端捕获的本地文件缩略图并落盘。成功回 204；载荷无效回 415。
-func (h *Handler) saveFileThumbnail(w http.ResponseWriter, r *http.Request, sourceID string, info os.FileInfo) {
+func (h *Handler) saveFileThumbnail(w http.ResponseWriter, r *http.Request, sourceID string, info os.FileInfo, kind storage.ResourceKind) {
 	data, ok := readThumbnailUploadBody(w, r)
 	if !ok {
 		return
 	}
-	if !h.thumbs.Save(sourceID, info, data) {
+	if !h.thumbs.Save(sourceID, info, kind, data) {
 		http.Error(w, http.StatusText(http.StatusUnsupportedMediaType), http.StatusUnsupportedMediaType)
 		return
 	}
-	h.persistMediaMetaFromRequest(r, sourceID)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -383,6 +384,11 @@ func (h *Handler) servePendingPreview(w http.ResponseWriter, r *http.Request) {
 	}
 	location, exists := h.previews.Get(token)
 	if !exists {
+		http.NotFound(w, r)
+		return
+	}
+	// 文档只允许缩略图路由，pending 原文预览一律拒绝，避免文本类内容经 token 暴露。
+	if core.ResourceKindForFile(location) == storage.ResourceKindDocument {
 		http.NotFound(w, r)
 		return
 	}
@@ -444,10 +450,31 @@ func (h *Handler) persistMediaMeta(ctx context.Context, sourceID string, width i
 	_ = writer.UpsertMediaMeta(ctx, h.query, sourceID, width, height, durationMs, time.Now().UnixMilli())
 }
 
-func (h *Handler) persistMediaMetaFromRequest(r *http.Request, sourceID string) {
-	q := r.URL.Query()
-	w, _ := strconv.Atoi(q.Get("width"))
-	mh, _ := strconv.Atoi(q.Get("height"))
-	dur, _ := strconv.ParseInt(q.Get("duration_ms"), 10, 64)
-	h.persistMediaMeta(r.Context(), sourceID, w, mh, dur)
+// persistImageDimensions 用统一的 formatprobe 读取本地图片展示宽高，仅补齐后端缺失字段。
+func (h *Handler) persistImageDimensions(ctx context.Context, sourceID string, location string) {
+	fields := core.ExpectedFileMetaFields(storage.ResourceKindImage, location)
+	if fields&(core.MetaWidth|core.MetaHeight) == 0 {
+		return
+	}
+	file, err := os.Open(location)
+	if err != nil {
+		return
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		return
+	}
+	desc, ok := formatprobe.Probe(file, info.Size())
+	if !ok {
+		return
+	}
+	width, height := 0, 0
+	if fields&core.MetaWidth != 0 {
+		width = desc.Width
+	}
+	if fields&core.MetaHeight != 0 {
+		height = desc.Height
+	}
+	h.persistMediaMeta(ctx, sourceID, width, height, 0)
 }

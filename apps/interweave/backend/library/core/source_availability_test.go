@@ -97,6 +97,8 @@ func TestApplyFileAvailabilitySameValueKeepsUpdatedAt(t *testing.T) {
 	writeFixture(t, present)
 	seedSource(t, db, "source-stable", storage.SourceTypeFile, present, true, true, "")
 	svc := NewLibrary(db, remote.NewFetcher())
+	// Record 会把哈希放到后台协程；测试结束前停止，避免它在 TempDir 清理后继续读文件。
+	t.Cleanup(svc.ingest.fingerprints.Stop)
 	if _, err := db.SqlDB().ExecContext(context.Background(), "UPDATE sources SET updated_at = 1 WHERE id = ?", "source-stable"); err != nil {
 		t.Fatalf("seed source timestamp: %v", err)
 	}

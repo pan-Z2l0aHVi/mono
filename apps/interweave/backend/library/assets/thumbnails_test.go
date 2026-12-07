@@ -1,4 +1,4 @@
-package media
+package assets
 
 import (
 	"bytes"
@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/core"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
 )
 
@@ -304,7 +305,7 @@ func TestThumbnailRouteServesOnlyCachedUnavailableSource(t *testing.T) {
 		t.Fatal(err)
 	}
 	payload := mustJPEG(t, gradientImage(80, 60))
-	if !handler.thumbs.Save("source-offline", info, payload) {
+	if !handler.thumbs.Save("source-offline", info, core.ResourceKindForFile(location), payload) {
 		t.Fatal("save thumbnail")
 	}
 	if err := os.Remove(location); err != nil {
@@ -340,8 +341,8 @@ func TestPruneStaleRemovesOutdatedVersions(t *testing.T) {
 		}
 	}
 	store.pruneStale(context.Background(), []thumbnailPruneEntry{
-		{SourceID: "source-1", Version: current},
-		{SourceID: "source-3", Version: ""},
+		{SourceID: "source-1", Versions: map[string]struct{}{current: {}}},
+		{SourceID: "source-3"},
 	})
 
 	for _, name := range []string{"source-1." + current + ".jpg", "unattributable.jpg", "source-3.anything.jpg"} {
@@ -399,7 +400,7 @@ func TestPruneKeepsOfflineStalesOutdatedAndDropsDeletedSources(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	current := thumbnailVersion(info)
+	current := thumbnailVersion(info, core.ResourceKindForFile(present))
 	touchThumbnail(t, dir, "online."+current+".jpg")
 	touchThumbnail(t, dir, "online.old.jpg")
 	touchThumbnail(t, dir, "offline.whatever.jpg")
@@ -582,7 +583,7 @@ func TestSaveBeforeIndexBuildServesOffline(t *testing.T) {
 		t.Fatal(err)
 	}
 	payload := mustJPEG(t, gradientImage(80, 60))
-	if !handler.thumbs.Save("source-backfill", info, payload) {
+	if !handler.thumbs.Save("source-backfill", info, core.ResourceKindForFile(location), payload) {
 		t.Fatal("save thumbnail")
 	}
 	if err := os.Remove(location); err != nil {
@@ -683,8 +684,8 @@ func TestPruneStaleRemovesIndexedEntryForDeletedFile(t *testing.T) {
 	}
 
 	store.pruneStale(context.Background(), []thumbnailPruneEntry{
-		{SourceID: "src-p", Version: "9-9"}, // 版本失效：旧文件进入清理名单
-		{SourceID: "src-q", Version: "1-1"}, // 版本匹配：保留
+		{SourceID: "src-p", Versions: map[string]struct{}{"9-9": {}}}, // 版本失效：旧文件进入清理名单
+		{SourceID: "src-q", Versions: map[string]struct{}{"1-1": {}}}, // 版本匹配：保留
 	})
 
 	if _, err := os.Stat(filepath.Join(dir, "src-p.1-1.jpg")); !os.IsNotExist(err) {
@@ -1045,7 +1046,7 @@ func TestCancelledSlotStarvedBuildDoesNotDeadlockClose(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	waiterKey := fileFingerprintKey(waiterFile, waiterInfo)
+	waiterKey := fileFingerprintKey(waiterFile, waiterInfo, core.ResourceKindForFile(waiterFile))
 	waiterCtx, cancelWaiter := context.WithCancel(context.Background())
 	defer cancelWaiter()
 	waiterRequest := httptest.NewRequest(http.MethodGet, ThumbnailPathPrefix+waiterID, nil).WithContext(waiterCtx)
@@ -1100,7 +1101,7 @@ func TestThumbnailStorePureOpenAndBuildAPI(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := store.OpenFileThumbnail("src-pure", info); !errors.Is(err, os.ErrNotExist) {
+	if _, err := store.OpenFileThumbnail("src-pure", info, core.ResourceKindForFile(photo)); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("expected os.ErrNotExist before build, got %v", err)
 	}
 	if _, err := store.OpenPendingThumbnail(photo, info); !errors.Is(err, os.ErrNotExist) {
@@ -1116,7 +1117,7 @@ func TestThumbnailStorePureOpenAndBuildAPI(t *testing.T) {
 		t.Fatalf("expected valid pending asset, got %+v", pendingAsset)
 	}
 
-	formalAsset, err := store.GetOrBuildThumbnail(context.Background(), "src-pure", photo, info)
+	formalAsset, err := store.GetOrBuildThumbnail(context.Background(), "src-pure", photo, info, core.ResourceKindForFile(photo))
 	if err != nil {
 		t.Fatalf("GetOrBuildThumbnail: %v", err)
 	}
@@ -1125,7 +1126,7 @@ func TestThumbnailStorePureOpenAndBuildAPI(t *testing.T) {
 		t.Fatalf("expected matching ETag across pending handoff, got %q vs %q", formalAsset.ETag, pendingAsset.ETag)
 	}
 
-	reopened, err := store.OpenFileThumbnail("src-pure", info)
+	reopened, err := store.OpenFileThumbnail("src-pure", info, core.ResourceKindForFile(photo))
 	if err != nil {
 		t.Fatalf("OpenFileThumbnail after build: %v", err)
 	}

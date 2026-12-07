@@ -342,7 +342,7 @@ function openResourceDetail(resource: ResourceView) {
     return
   }
   detailOpen.value = true
-  void probeURLSourceOnOpen(resource.preferred).then(updated => {
+  void probeURLSourceOnOpen(resource.preferred, resource.kind).then(updated => {
     if (updated) store.upsertResource(updated)
   })
 }

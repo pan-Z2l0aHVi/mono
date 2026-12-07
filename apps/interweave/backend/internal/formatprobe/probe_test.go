@@ -1,5 +1,5 @@
 // cspell:ignore ftyp moov mdat free skip wide pnot mvhd trak tkhd mdia hdlr minf stbl stsd avih isom EBML EBMLV ISOBMFF BMFF
-package mediaprobe
+package formatprobe
 
 import (
 	"bytes"
@@ -18,9 +18,9 @@ func TestProbeImageBytes_PNG(t *testing.T) {
 	if err := png.Encode(&buf, img); err != nil {
 		t.Fatalf("png encode failed: %v", err)
 	}
-	w, h, ok := ProbeImageBytes(buf.Bytes())
-	if !ok || w != 320 || h != 180 {
-		t.Fatalf("expected 320x180, got %dx%d ok=%v", w, h, ok)
+	desc, ok := Probe(bytes.NewReader(buf.Bytes()), int64(buf.Len()))
+	if !ok || desc.Width != 320 || desc.Height != 180 {
+		t.Fatalf("expected 320x180, got %dx%d ok=%v", desc.Width, desc.Height, ok)
 	}
 }
 
@@ -54,9 +54,9 @@ func TestProbeImageBytes_JPEGWithEXIFRotation(t *testing.T) {
 	combined.Write(app1.Bytes())
 	combined.Write(jpegData[2:])
 
-	w, h, ok := ProbeImageBytes(combined.Bytes())
-	if !ok || w != 100 || h != 200 {
-		t.Fatalf("expected 100x200 after EXIF rotation, got %dx%d ok=%v", w, h, ok)
+	desc, ok := Probe(bytes.NewReader(combined.Bytes()), int64(combined.Len()))
+	if !ok || desc.Width != 100 || desc.Height != 200 {
+		t.Fatalf("expected 100x200 after EXIF rotation, got %dx%d ok=%v", desc.Width, desc.Height, ok)
 	}
 }
 
@@ -102,9 +102,9 @@ func TestProbeVideoBytes_MP4WithMoovAtEndAndRotation(t *testing.T) {
 	mp4 = append(mp4, mdat...)
 	mp4 = append(mp4, moov...)
 
-	meta, ok := ProbeVideoBytes(mp4)
+	meta, ok := Probe(bytes.NewReader(mp4), int64(len(mp4)))
 	if !ok {
-		t.Fatalf("expected ProbeVideoBytes to succeed")
+		t.Fatalf("expected Probe to succeed")
 	}
 	if meta.Width != 1080 || meta.Height != 1920 || meta.DurationMs != 5400 {
 		t.Fatalf("unexpected mp4 meta: %+v", meta)
@@ -129,7 +129,7 @@ func TestProbeVideoBytes_AVI(t *testing.T) {
 	buf.Write(avihLen[:])
 	buf.Write(avih)
 
-	meta, ok := ProbeVideoBytes(buf.Bytes())
+	meta, ok := Probe(bytes.NewReader(buf.Bytes()), int64(buf.Len()))
 	if !ok || meta.Width != 1280 || meta.Height != 720 || meta.DurationMs != 10000 {
 		t.Fatalf("unexpected avi meta: %+v ok=%v", meta, ok)
 	}

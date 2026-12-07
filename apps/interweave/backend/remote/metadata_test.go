@@ -417,3 +417,131 @@ func TestFetchURLRejectsMismatchedContentRange(t *testing.T) {
 		t.Fatalf("expected empty media meta on mismatched Content-Range, got %+v", meta)
 	}
 }
+
+func makeRemoteTestWAVSample(seconds int, sampleRate int) []byte {
+	const channels = 1
+	const bytesPerSample = 2
+	byteRate := sampleRate * channels * bytesPerSample
+	dataSize := seconds * byteRate
+	var out bytes.Buffer
+	out.WriteString("RIFF")
+	var tmp [4]byte
+	binary.LittleEndian.PutUint32(tmp[:], uint32(36+dataSize))
+	out.Write(tmp[:])
+	out.WriteString("WAVE")
+	out.WriteString("fmt ")
+	binary.LittleEndian.PutUint32(tmp[:], 16)
+	out.Write(tmp[:])
+	var fmtChunk [16]byte
+	binary.LittleEndian.PutUint16(fmtChunk[0:2], 1)
+	binary.LittleEndian.PutUint16(fmtChunk[2:4], channels)
+	binary.LittleEndian.PutUint32(fmtChunk[4:8], uint32(sampleRate))
+	binary.LittleEndian.PutUint32(fmtChunk[8:12], uint32(byteRate))
+	binary.LittleEndian.PutUint16(fmtChunk[12:14], channels*bytesPerSample)
+	binary.LittleEndian.PutUint16(fmtChunk[14:16], bytesPerSample*8)
+	out.Write(fmtChunk[:])
+	out.WriteString("data")
+	binary.LittleEndian.PutUint32(tmp[:], uint32(dataSize))
+	out.Write(tmp[:])
+	out.Write(make([]byte, dataSize))
+	return out.Bytes()
+}
+
+func TestFetchURLProbesRemoteAudioDuration(t *testing.T) {
+	wavData := makeRemoteTestWAVSample(2, 8000)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "audio/wav")
+		http.ServeContent(w, r, "sample.wav", time.Unix(0, 0), bytes.NewReader(wavData))
+	}))
+	defer srv.Close()
+
+	f := remote.NewFetcher()
+	meta, reach, err := f.FetchURL(context.Background(), srv.URL+"/sample.wav")
+	if err != nil || reach != remote.ReachabilityAvailable {
+		t.Fatalf("FetchURL: %v reach=%v", err, reach)
+	}
+	if meta.DurationMs != 2000 {
+		t.Fatalf("expected 2000ms, got %+v", meta)
+	}
+}
+
+func makeAudioOnlyMP4WithTrailingMoov(mdatSize int) []byte {
+	ftyp := makeMP4Box("ftyp", []byte("M4A \x00\x00\x00\x00M4A mp42"))
+	mdat := makeMP4Box("mdat", make([]byte, mdatSize))
+	mvhdPayload := make([]byte, 100)
+	binary.BigEndian.PutUint32(mvhdPayload[12:16], 1000)
+	binary.BigEndian.PutUint32(mvhdPayload[16:20], 3600)
+	moov := makeMP4Box("moov", makeMP4Box("mvhd", mvhdPayload))
+	return append(append(append([]byte{}, ftyp...), mdat...), moov...)
+}
+
+func TestFetchURLProbesTrailingMoovAudioViaRange(t *testing.T) {
+	data := makeAudioOnlyMP4WithTrailingMoov(3 * 1024 * 1024)
+	rangeCalls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Range") != "" {
+			rangeCalls++
+		}
+		w.Header().Set("Content-Type", "audio/mp4")
+		http.ServeContent(w, r, "song.m4a", time.Unix(0, 0), bytes.NewReader(data))
+	}))
+	defer srv.Close()
+
+	f := remote.NewFetcher()
+	meta, reach, err := f.FetchURL(context.Background(), srv.URL+"/song.m4a")
+	if err != nil || reach != remote.ReachabilityAvailable {
+		t.Fatalf("FetchURL: %v reach=%v", err, reach)
+	}
+	if rangeCalls == 0 {
+		t.Fatal("expected Range request for trailing moov")
+	}
+	if meta.DurationMs != 3600 {
+		t.Fatalf("expected 3600ms, got %+v", meta)
+	}
+}
+
+func makeID3MP3WithAPIC() []byte {
+	cover := []byte{0x89, 'P', 'N', 'G'}
+	var apic bytes.Buffer
+	apic.WriteByte(0)
+	apic.WriteString("image/png")
+	apic.WriteByte(0)
+	apic.WriteByte(3)
+	apic.WriteByte(0)
+	apic.Write(cover)
+	var frame bytes.Buffer
+	frame.WriteString("APIC")
+	_ = binary.Write(&frame, binary.BigEndian, uint32(apic.Len()))
+	frame.Write([]byte{0, 0})
+	frame.Write(apic.Bytes())
+
+	var out bytes.Buffer
+	out.WriteString("ID3")
+	out.Write([]byte{3, 0, 0})
+	out.Write([]byte{
+		byte((frame.Len() >> 21) & 0x7f),
+		byte((frame.Len() >> 14) & 0x7f),
+		byte((frame.Len() >> 7) & 0x7f),
+		byte(frame.Len() & 0x7f),
+	})
+	out.Write(frame.Bytes())
+	return out.Bytes()
+}
+
+func TestFetchURLExtractsRemoteAudioArtwork(t *testing.T) {
+	data := makeID3MP3WithAPIC()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "audio/mpeg")
+		http.ServeContent(w, r, "song.mp3", time.Unix(0, 0), bytes.NewReader(data))
+	}))
+	defer srv.Close()
+
+	f := remote.NewFetcher()
+	meta, _, err := f.FetchURL(context.Background(), srv.URL+"/song.mp3")
+	if err != nil {
+		t.Fatalf("FetchURL: %v", err)
+	}
+	if !bytes.HasPrefix(meta.Artwork, []byte{0x89, 'P', 'N', 'G'}) {
+		t.Fatalf("expected inline artwork, got %d bytes", len(meta.Artwork))
+	}
+}

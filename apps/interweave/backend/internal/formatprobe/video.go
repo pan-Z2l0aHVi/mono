@@ -1,69 +1,19 @@
 // cspell:ignore ftyp moov mdat free skip wide pnot mvhd trak tkhd mdia hdlr minf stbl stsd avih isom EBML EBMLV ISOBMFF BMFF
-package mediaprobe
+package formatprobe
 
 import (
 	"bytes"
 	"encoding/binary"
 	"io"
 	"math"
-	"os"
 )
 
-// VideoMeta 保存从视频容器头提取的展示宽高与时长。
-type VideoMeta struct {
+// videoMeta 保存从视频容器头提取的展示宽高与时长。
+type videoMeta struct {
 	Width      int
 	Height     int
 	DurationMs int64
-}
-
-// ProbeVideoFile 解析本地视频文件的容器元数据（支持 MP4/MOV/M4V、WebM/MKV、AVI）。
-func ProbeVideoFile(path string) (VideoMeta, bool) {
-	f, err := os.Open(path)
-	if err != nil {
-		return VideoMeta{}, false
-	}
-	defer f.Close()
-	info, err := f.Stat()
-	if err != nil {
-		return VideoMeta{}, false
-	}
-	return ProbeVideoReader(f, info.Size())
-}
-
-// ProbeVideoBytes 从内存字节解析视频容器元数据。
-func ProbeVideoBytes(data []byte) (VideoMeta, bool) {
-	if len(data) == 0 {
-		return VideoMeta{}, false
-	}
-	return ProbeVideoReader(bytes.NewReader(data), int64(len(data)))
-}
-
-// ProbeVideoReader 从可定位读取器解析视频容器元数据。
-func ProbeVideoReader(r io.ReadSeeker, size int64) (VideoMeta, bool) {
-	if r == nil || size < 12 {
-		return VideoMeta{}, false
-	}
-	if _, err := r.Seek(0, io.SeekStart); err != nil {
-		return VideoMeta{}, false
-	}
-	var head [12]byte
-	if _, err := io.ReadFull(r, head[:]); err != nil {
-		return VideoMeta{}, false
-	}
-
-	// EBML (WebM / MKV)
-	if bytes.Equal(head[:4], []byte{0x1A, 0x45, 0xDF, 0xA3}) {
-		return probeEBML(r, size)
-	}
-	// RIFF AVI
-	if bytes.Equal(head[0:4], []byte("RIFF")) && bytes.Equal(head[8:12], []byte("AVI ")) {
-		return probeAVI(r, size)
-	}
-	// ISO BMFF (MP4 / MOV / M4V / 3GP)
-	if isISOBMFFHeader(head[4:8]) {
-		return probeISOBMFF(r, size)
-	}
-	return VideoMeta{}, false
+	VideoTrack VideoTrack
 }
 
 func isISOBMFFHeader(boxType []byte) bool {
@@ -75,18 +25,21 @@ func isISOBMFFHeader(boxType []byte) bool {
 	}
 }
 
-const maxMoovReadBytes = 16 * 1024 * 1024
+const maxMoovBytes = 24 * 1024 * 1024
 
-func probeISOBMFF(r io.ReadSeeker, totalSize int64) (VideoMeta, bool) {
+func probeISOBMFF(r io.ReadSeeker, totalSize int64) (videoMeta, bool) {
+	if totalSize <= 0 {
+		return videoMeta{}, false
+	}
 	var offset int64
 	var header [16]byte
 
 	for offset+8 <= totalSize {
 		if _, err := r.Seek(offset, io.SeekStart); err != nil {
-			return VideoMeta{}, false
+			return videoMeta{}, false
 		}
 		if _, err := io.ReadFull(r, header[:8]); err != nil {
-			return VideoMeta{}, false
+			return videoMeta{}, false
 		}
 		boxSize := int64(binary.BigEndian.Uint32(header[0:4]))
 		boxType := string(header[4:8])
@@ -94,14 +47,14 @@ func probeISOBMFF(r io.ReadSeeker, totalSize int64) (VideoMeta, bool) {
 
 		if boxSize == 1 {
 			if offset+16 > totalSize {
-				return VideoMeta{}, false
+				return videoMeta{}, false
 			}
 			if _, err := io.ReadFull(r, header[8:16]); err != nil {
-				return VideoMeta{}, false
+				return videoMeta{}, false
 			}
 			extSize := binary.BigEndian.Uint64(header[8:16])
 			if extSize < 16 || extSize > uint64(totalSize-offset) {
-				return VideoMeta{}, false
+				return videoMeta{}, false
 			}
 			boxSize = int64(extSize)
 			hdrLen = 16
@@ -110,28 +63,28 @@ func probeISOBMFF(r io.ReadSeeker, totalSize int64) (VideoMeta, bool) {
 		}
 
 		if boxSize < hdrLen {
-			return VideoMeta{}, false
+			return videoMeta{}, false
 		}
 
 		if boxType == "moov" {
 			payloadSize := boxSize - hdrLen
-			if payloadSize <= 0 || payloadSize > maxMoovReadBytes || offset+boxSize > totalSize {
-				return VideoMeta{}, false
+			if payloadSize <= 0 || payloadSize > maxMoovBytes || offset+boxSize > totalSize {
+				return videoMeta{}, false
 			}
 			buf := make([]byte, payloadSize)
 			if _, err := io.ReadFull(r, buf); err != nil {
-				return VideoMeta{}, false
+				return videoMeta{}, false
 			}
 			return parseMoov(buf)
 		}
 
 		offset += boxSize
 	}
-	return VideoMeta{}, false
+	return videoMeta{}, false
 }
 
-func parseMoov(moov []byte) (VideoMeta, bool) {
-	var out VideoMeta
+func parseMoov(moov []byte) (videoMeta, bool) {
+	var out videoMeta
 	walkBoxes(moov, func(boxType string, payload []byte) {
 		switch boxType {
 		case "mvhd":
@@ -139,13 +92,19 @@ func parseMoov(moov []byte) (VideoMeta, bool) {
 				out.DurationMs = dur
 			}
 		case "trak":
-			if w, h := parseTrakVideoDimensions(payload); w > 0 && h > 0 && out.Width == 0 {
+			w, h, track := parseTrakVideo(payload)
+			if track == VideoTrackPresent {
+				out.VideoTrack = VideoTrackPresent
+			} else if track == VideoTrackAbsent && out.VideoTrack == VideoTrackUnknown {
+				out.VideoTrack = VideoTrackAbsent
+			}
+			if w > 0 && h > 0 && out.Width == 0 {
 				out.Width = w
 				out.Height = h
 			}
 		}
 	})
-	return out, out.Width > 0 && out.Height > 0
+	return out, out.Width > 0 || out.Height > 0 || out.DurationMs > 0 || out.VideoTrack != VideoTrackUnknown
 }
 
 func walkBoxes(data []byte, fn func(boxType string, payload []byte)) {
@@ -201,10 +160,10 @@ func parseMvhdDurationMs(payload []byte) int64 {
 	return int64(duration) * 1000 / int64(timescale)
 }
 
-func parseTrakVideoDimensions(trak []byte) (int, int) {
+func parseTrakVideo(trak []byte) (int, int, VideoTrack) {
 	var tkhdW, tkhdH int
 	var rotated90 bool
-	var isVideo bool
+	var hdlrSeen, isVideo bool
 	var stsdW, stsdH int
 
 	walkBoxes(trak, func(boxType string, payload []byte) {
@@ -218,8 +177,11 @@ func parseTrakVideoDimensions(trak []byte) (int, int) {
 			walkBoxes(payload, func(mType string, mPayload []byte) {
 				switch mType {
 				case "hdlr":
-					if len(mPayload) >= 12 && string(mPayload[8:12]) == "vide" {
-						isVideo = true
+					if len(mPayload) >= 12 {
+						hdlrSeen = true
+						if string(mPayload[8:12]) == "vide" {
+							isVideo = true
+						}
 					}
 				case "minf":
 					walkBoxes(mPayload, func(minfType string, minfPayload []byte) {
@@ -236,20 +198,24 @@ func parseTrakVideoDimensions(trak []byte) (int, int) {
 		}
 	})
 
-	if !isVideo && stsdW == 0 {
-		return 0, 0
+	track := VideoTrackUnknown
+	if isVideo || stsdW > 0 || tkhdW > 0 || tkhdH > 0 {
+		track = VideoTrackPresent
+	} else if hdlrSeen {
+		track = VideoTrackAbsent
 	}
+
 	w, h := tkhdW, tkhdH
 	if w <= 0 || h <= 0 {
 		w, h = stsdW, stsdH
 	}
-	if w <= 0 || h <= 0 {
-		return 0, 0
-	}
 	if rotated90 {
 		w, h = h, w
 	}
-	return w, h
+	if w <= 0 || h <= 0 {
+		return 0, 0, track
+	}
+	return w, h, track
 }
 
 func parseTkhd(payload []byte) (int, int, bool) {
@@ -305,19 +271,22 @@ func parseStsdVideoDimensions(payload []byte) (int, int) {
 
 const maxEBMLReadBytes = 2 * 1024 * 1024
 
-func probeEBML(r io.ReadSeeker, totalSize int64) (VideoMeta, bool) {
+func probeEBML(r io.ReadSeeker, totalSize int64) (videoMeta, bool) {
+	if totalSize <= 0 {
+		return videoMeta{}, false
+	}
 	readLen := min(totalSize, maxEBMLReadBytes)
 	if _, err := r.Seek(0, io.SeekStart); err != nil {
-		return VideoMeta{}, false
+		return videoMeta{}, false
 	}
 	buf := make([]byte, readLen)
 	n, err := io.ReadFull(r, buf)
 	if err != nil && err != io.ErrUnexpectedEOF {
-		return VideoMeta{}, false
+		return videoMeta{}, false
 	}
 	buf = buf[:n]
 
-	var out VideoMeta
+	var out videoMeta
 	timecodeScale := uint64(1_000_000) // default 1ms in ns
 	var durationFloat float64
 
@@ -349,13 +318,13 @@ func probeEBML(r io.ReadSeeker, totalSize int64) (VideoMeta, bool) {
 		pos += int(size)
 	}
 
-	if durationFloat > 0 && timecodeScale > 0 {
-		out.DurationMs = int64(math.Round(durationFloat * float64(timecodeScale) / 1_000_000.0))
+	if dur := safeFloat(durationFloat); dur > 0 && timecodeScale > 0 {
+		out.DurationMs = int64(math.Round(dur * float64(timecodeScale) / 1_000_000.0))
 	}
-	return out, out.Width > 0 && out.Height > 0
+	return out, out.Width > 0 || out.Height > 0 || out.DurationMs > 0 || out.VideoTrack != VideoTrackUnknown
 }
 
-func parseEBMLSegment(seg []byte, out *VideoMeta, timecodeScale *uint64, durationFloat *float64) {
+func parseEBMLSegment(seg []byte, out *videoMeta, timecodeScale *uint64, durationFloat *float64) {
 	pos := 0
 	for pos < len(seg) {
 		id, idLen := readEBMLVint(seg[pos:], true)
@@ -417,8 +386,9 @@ func parseEBMLInfo(info []byte, timecodeScale *uint64, durationFloat *float64) {
 	}
 }
 
-func parseEBMLTracks(tracks []byte, out *VideoMeta) {
+func parseEBMLTracks(tracks []byte, out *videoMeta) {
 	pos := 0
+	entryCount := 0
 	for pos < len(tracks) {
 		id, idLen := readEBMLVint(tracks[pos:], true)
 		if idLen == 0 {
@@ -431,18 +401,26 @@ func parseEBMLTracks(tracks []byte, out *VideoMeta) {
 		}
 		pos += sizeLen
 		if id == 0xAE { // TrackEntry
-			w, h := parseEBMLTrackEntry(tracks[pos : pos+int(size)])
+			entryCount++
+			w, h, track := parseEBMLTrackEntry(tracks[pos : pos+int(size)])
+			if track == VideoTrackPresent {
+				out.VideoTrack = VideoTrackPresent
+			} else if track == VideoTrackAbsent && out.VideoTrack == VideoTrackUnknown {
+				out.VideoTrack = VideoTrackAbsent
+			}
 			if w > 0 && h > 0 && out.Width == 0 {
 				out.Width = w
 				out.Height = h
-				return
 			}
 		}
 		pos += int(size)
 	}
+	if entryCount > 0 && out.VideoTrack == VideoTrackUnknown {
+		out.VideoTrack = VideoTrackAbsent
+	}
 }
 
-func parseEBMLTrackEntry(entry []byte) (int, int) {
+func parseEBMLTrackEntry(entry []byte) (int, int, VideoTrack) {
 	pos := 0
 	var trackType uint64
 	var w, h int
@@ -466,10 +444,17 @@ func parseEBMLTrackEntry(entry []byte) (int, int) {
 		}
 		pos += int(size)
 	}
-	if trackType == 1 && w > 0 && h > 0 {
-		return w, h
+	track := VideoTrackUnknown
+	switch trackType {
+	case 1:
+		track = VideoTrackPresent
+	case 2, 3:
+		track = VideoTrackAbsent
 	}
-	return 0, 0
+	if w > 0 && h > 0 {
+		track = VideoTrackPresent
+	}
+	return w, h, track
 }
 
 func parseEBMLVideo(video []byte) (int, int) {
@@ -540,20 +525,23 @@ func readEBMLUint(b []byte) uint64 {
 
 // ==================== RIFF AVI ====================
 
-func probeAVI(r io.ReadSeeker, totalSize int64) (VideoMeta, bool) {
+func probeAVI(r io.ReadSeeker, totalSize int64) (videoMeta, bool) {
+	if totalSize <= 0 {
+		return videoMeta{}, false
+	}
 	readLen := min(totalSize, int64(64*1024))
 	if _, err := r.Seek(0, io.SeekStart); err != nil {
-		return VideoMeta{}, false
+		return videoMeta{}, false
 	}
 	buf := make([]byte, readLen)
 	n, err := io.ReadFull(r, buf)
 	if err != nil && err != io.ErrUnexpectedEOF {
-		return VideoMeta{}, false
+		return videoMeta{}, false
 	}
 	buf = buf[:n]
 	idx := bytes.Index(buf, []byte("avih"))
 	if idx < 0 || idx+8+56 > len(buf) {
-		return VideoMeta{}, false
+		return videoMeta{}, false
 	}
 	avih := buf[idx+8:]
 	microSecPerFrame := binary.LittleEndian.Uint32(avih[0:4])
@@ -561,11 +549,11 @@ func probeAVI(r io.ReadSeeker, totalSize int64) (VideoMeta, bool) {
 	w := int(binary.LittleEndian.Uint32(avih[32:36]))
 	h := int(binary.LittleEndian.Uint32(avih[36:40]))
 	if w <= 0 || h <= 0 {
-		return VideoMeta{}, false
+		return videoMeta{}, false
 	}
 	var durMs int64
 	if microSecPerFrame > 0 && totalFrames > 0 {
 		durMs = int64(microSecPerFrame) * int64(totalFrames) / 1000
 	}
-	return VideoMeta{Width: w, Height: h, DurationMs: durMs}, true
+	return videoMeta{Width: w, Height: h, DurationMs: durMs, VideoTrack: VideoTrackPresent}, true
 }

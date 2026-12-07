@@ -1,97 +1,63 @@
-// cspell:words apic bmff covr ftyp ilst moov udta unsync unsynchronisation vorbis
-package media
+// cspell:words apic covr ftyp ilst moov udta unsync vorbis
+package formatprobe
 
 import (
 	"bytes"
 	"encoding/base64"
 	"encoding/binary"
-	"errors"
-	"image"
-	"image/jpeg"
 	"io"
-	"os"
 	"strings"
 )
 
 const (
-	// maxAudioCoverBytes 限制单张音频内嵌封面的读取上限（20 MiB），防止畸形标签触发内存尖峰。
-	maxAudioCoverBytes = 20 << 20
-	// maxAudioHeaderScanBytes 限制元数据头扫描上限（32 MiB），足够覆盖大尺寸封面与多段标签。
-	maxAudioHeaderScanBytes = 32 << 20
+	maxArtworkBytes     = 20 << 20
+	maxArtworkScanBytes = 32 << 20
 )
 
-// buildAudioCoverThumbnail 从音频文件元数据提取内嵌封面并编码为标准缩略图 JPEG。
-// 覆盖主流音频容器：MP3（ID3v2.2/2.3/2.4）、FLAC、MP4/M4A（covr atom）、OGG/Opus（METADATA_BLOCK_PICTURE）。
-// 未包含有效封面或格式不支持时返回 ErrUnsupportedThumbnail，供调用方回退 OS 原生或前端占位图标。
-func buildAudioCoverThumbnail(originalPath string) ([]byte, error) {
-	file, err := os.Open(originalPath)
-	if err != nil {
-		return nil, err
+// ExtractArtwork 从容器中提取内嵌封面原始字节。
+// size 是 r 可提供的范围；需要尾部结构的 ZIP 与 MP4 只有在 r 覆盖完整对象时才能命中。
+func ExtractArtwork(r io.ReaderAt, size int64) (Artwork, bool) {
+	if r == nil || size <= 0 {
+		return Artwork{}, false
 	}
-	defer file.Close()
-
-	rawCover, err := extractEmbeddedAudioCover(file)
-	if err != nil || len(rawCover) == 0 {
-		return nil, ErrUnsupportedThumbnail
+	sr := io.NewSectionReader(r, 0, size)
+	var magic [12]byte
+	n, _ := r.ReadAt(magic[:], 0)
+	if n < 4 {
+		return Artwork{}, false
 	}
-	return buildThumbnailFromBytes(rawCover)
+	switch {
+	case bytes.HasPrefix(magic[:n], []byte("PK\x03\x04")):
+		data, ok := extractZIPCover(r, size)
+		if ok {
+			return Artwork{Data: data}, true
+		}
+		return Artwork{}, false
+	case bytes.Equal(magic[:4], []byte{0x1A, 0x45, 0xDF, 0xA3}):
+		data, ok := extractMKVCover(r, size)
+		if ok {
+			return Artwork{Data: data}, true
+		}
+		return Artwork{}, false
+	}
+	data, ok := extractEmbeddedAudioCover(sr)
+	if !ok {
+		return Artwork{}, false
+	}
+	return Artwork{Data: data}, true
 }
 
-func buildThumbnailFromBytes(raw []byte) ([]byte, error) {
-	if len(raw) == 0 || len(raw) > maxAudioCoverBytes {
-		return nil, ErrUnsupportedThumbnail
-	}
-	reader := bytes.NewReader(raw)
-	config, format, err := image.DecodeConfig(reader)
-	if err != nil {
-		if errors.Is(err, image.ErrFormat) {
-			return nil, ErrUnsupportedThumbnail
-		}
-		return nil, err
-	}
-	if config.Width <= 0 || config.Height <= 0 {
-		return nil, ErrUnsupportedThumbnail
-	}
-
-	orientation := uint16(1)
-	if format == "jpeg" {
-		if _, err := reader.Seek(0, io.SeekStart); err == nil {
-			orientation = jpegOrientationFromReader(reader)
-		}
-	}
-	if _, err := reader.Seek(0, io.SeekStart); err != nil {
-		return nil, err
-	}
-	decoded, _, err := image.Decode(reader)
-	if err != nil {
-		if errors.Is(err, image.ErrFormat) {
-			return nil, ErrUnsupportedThumbnail
-		}
-		return nil, err
-	}
-
-	scaled := fitThumbnail(decoded)
-	if scaled == nil {
-		return nil, ErrUnsupportedThumbnail
-	}
-	var out bytes.Buffer
-	if err := jpeg.Encode(&out, applyOrientation(scaled, orientation), &jpeg.Options{Quality: thumbnailJPEGQuality}); err != nil {
-		return nil, err
-	}
-	return out.Bytes(), nil
-}
-
-func extractEmbeddedAudioCover(rs io.ReadSeeker) ([]byte, error) {
+func extractEmbeddedAudioCover(rs io.ReadSeeker) ([]byte, bool) {
 	var magic [12]byte
 	n, err := io.ReadFull(rs, magic[:])
-	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) {
-		return nil, ErrUnsupportedThumbnail
+	if err != nil && err != io.ErrUnexpectedEOF {
+		return nil, false
 	}
 	if n < 4 {
-		return nil, ErrUnsupportedThumbnail
+		return nil, false
 	}
 	if _, err := rs.Seek(0, io.SeekStart); err != nil {
-		return nil, err
+		return nil, false
 	}
 
 	switch {
@@ -104,48 +70,39 @@ func extractEmbeddedAudioCover(rs io.ReadSeeker) ([]byte, error) {
 	case n >= 8 && bytes.Equal(magic[4:8], []byte("ftyp")):
 		return extractMP4Cover(rs)
 	default:
-		return nil, ErrUnsupportedThumbnail
+		return nil, false
 	}
 }
 
 // --- ID3v2 (MP3 / AIFF / FLAC-with-ID3) ---
 
-func decodeSynchsafe32(b []byte) uint32 {
-	return (uint32(b[0]&0x7f) << 21) |
-		(uint32(b[1]&0x7f) << 14) |
-		(uint32(b[2]&0x7f) << 7) |
-		uint32(b[3]&0x7f)
-}
-
-func extractID3v2Cover(r io.Reader) ([]byte, error) {
+func extractID3v2Cover(r io.Reader) ([]byte, bool) {
 	var header [10]byte
 	if _, err := io.ReadFull(r, header[:]); err != nil {
-		return nil, ErrUnsupportedThumbnail
+		return nil, false
 	}
 	if !bytes.Equal(header[:3], []byte("ID3")) {
-		return nil, ErrUnsupportedThumbnail
+		return nil, false
 	}
 	major := header[3]
 	if major < 2 || major > 4 {
-		return nil, ErrUnsupportedThumbnail
+		return nil, false
 	}
 	flags := header[5]
 	tagSize := int(decodeSynchsafe32(header[6:10]))
-	if tagSize <= 0 || tagSize > maxAudioHeaderScanBytes {
-		return nil, ErrUnsupportedThumbnail
+	if tagSize <= 0 || tagSize > maxArtworkScanBytes {
+		return nil, false
 	}
 
 	tagData := make([]byte, tagSize)
 	if _, err := io.ReadFull(r, tagData); err != nil {
-		return nil, ErrUnsupportedThumbnail
+		return nil, false
 	}
-	// ID3v2.3 全局 unsynchronisation 标志：先还原整个标签体。
 	if major <= 3 && (flags&0x80) != 0 {
 		tagData = undoUnsync(tagData)
 	}
 
 	pos := 0
-	// 跳过可选的 extended header。
 	if (flags & 0x40) != 0 {
 		if major == 3 && len(tagData) >= 4 {
 			extSize := int(binary.BigEndian.Uint32(tagData[:4]))
@@ -163,7 +120,7 @@ func extractID3v2Cover(r io.Reader) ([]byte, error) {
 	var fallback []byte
 	for pos < len(tagData) {
 		if tagData[pos] == 0 {
-			break // padding
+			break
 		}
 		if major == 2 {
 			if pos+6 > len(tagData) {
@@ -181,7 +138,7 @@ func extractID3v2Cover(r io.Reader) ([]byte, error) {
 				picType, imgData := parseID3v22PIC(frame)
 				if len(imgData) > 0 {
 					if picType == 3 {
-						return imgData, nil
+						return imgData, true
 					}
 					if fallback == nil {
 						fallback = imgData
@@ -213,7 +170,6 @@ func extractID3v2Cover(r io.Reader) ([]byte, error) {
 			continue
 		}
 		if major == 4 {
-			// v2.4 frame-level data-length indicator (bit 0) & unsync (bit 1)
 			if (frameFlags & 0x0002) != 0 {
 				frame = undoUnsync(frame)
 			}
@@ -227,7 +183,7 @@ func extractID3v2Cover(r io.Reader) ([]byte, error) {
 		picType, imgData := parseID3APIC(frame)
 		if len(imgData) > 0 {
 			if picType == 3 {
-				return imgData, nil
+				return imgData, true
 			}
 			if fallback == nil {
 				fallback = imgData
@@ -236,9 +192,9 @@ func extractID3v2Cover(r io.Reader) ([]byte, error) {
 	}
 
 	if len(fallback) > 0 {
-		return fallback, nil
+		return fallback, true
 	}
-	return nil, ErrUnsupportedThumbnail
+	return nil, false
 }
 
 func undoUnsync(data []byte) []byte {
@@ -253,7 +209,6 @@ func undoUnsync(data []byte) []byte {
 }
 
 func parseID3v22PIC(frame []byte) (byte, []byte) {
-	// encoding (1) + image format (3) + picture type (1) + description (null-terminated) + data
 	if len(frame) < 6 {
 		return 0, nil
 	}
@@ -267,7 +222,6 @@ func parseID3v22PIC(frame []byte) (byte, []byte) {
 }
 
 func parseID3APIC(frame []byte) (byte, []byte) {
-	// encoding (1) + MIME (null-terminated ASCII) + picture type (1) + description (null-terminated) + data
 	if len(frame) < 4 {
 		return 0, nil
 	}
@@ -289,7 +243,6 @@ func parseID3APIC(frame []byte) (byte, []byte) {
 }
 
 func skipID3String(b []byte, encoding byte) []byte {
-	// encoding 1 (UTF-16 with BOM) and 2 (UTF-16BE) terminate with 0x00 0x00 on 2-byte boundary.
 	if encoding == 1 || encoding == 2 {
 		for i := 0; i+1 < len(b); i += 2 {
 			if b[i] == 0 && b[i+1] == 0 {
@@ -307,10 +260,10 @@ func skipID3String(b []byte, encoding byte) []byte {
 
 // --- FLAC (METADATA_BLOCK_PICTURE) ---
 
-func extractFLACCover(r io.Reader) ([]byte, error) {
+func extractFLACCover(r io.Reader) ([]byte, bool) {
 	var sig [4]byte
 	if _, err := io.ReadFull(r, sig[:]); err != nil || !bytes.Equal(sig[:], []byte("fLaC")) {
-		return nil, ErrUnsupportedThumbnail
+		return nil, false
 	}
 
 	var fallback []byte
@@ -322,7 +275,7 @@ func extractFLACCover(r io.Reader) ([]byte, error) {
 		isLast := (hdr[0] & 0x80) != 0
 		blockType := hdr[0] & 0x7f
 		blockLen := (int(hdr[1]) << 16) | (int(hdr[2]) << 8) | int(hdr[3])
-		if blockLen < 0 || blockLen > maxAudioHeaderScanBytes {
+		if blockLen < 0 || blockLen > maxArtworkScanBytes {
 			break
 		}
 
@@ -334,7 +287,7 @@ func extractFLACCover(r io.Reader) ([]byte, error) {
 			picType, imgData := parseFLACPictureBlock(block)
 			if len(imgData) > 0 {
 				if picType == 3 {
-					return imgData, nil
+					return imgData, true
 				}
 				if fallback == nil {
 					fallback = imgData
@@ -352,9 +305,9 @@ func extractFLACCover(r io.Reader) ([]byte, error) {
 	}
 
 	if len(fallback) > 0 {
-		return fallback, nil
+		return fallback, true
 	}
-	return nil, ErrUnsupportedThumbnail
+	return nil, false
 }
 
 func parseFLACPictureBlock(block []byte) (uint32, []byte) {
@@ -369,13 +322,12 @@ func parseFLACPictureBlock(block []byte) (uint32, []byte) {
 	}
 	descLen := int(binary.BigEndian.Uint32(block[pos : pos+4]))
 	pos += 4 + descLen
-	// width (4) + height (4) + depth (4) + colors (4) + dataLen (4) = 20 bytes
 	if descLen < 0 || pos+20 > len(block) {
 		return 0, nil
 	}
 	dataLen := int(binary.BigEndian.Uint32(block[pos+16 : pos+20]))
 	pos += 20
-	if dataLen <= 0 || dataLen > maxAudioCoverBytes || pos+dataLen > len(block) {
+	if dataLen <= 0 || dataLen > maxArtworkBytes || pos+dataLen > len(block) {
 		return 0, nil
 	}
 	return picType, block[pos : pos+dataLen]
@@ -383,9 +335,8 @@ func parseFLACPictureBlock(block []byte) (uint32, []byte) {
 
 // --- OGG / Opus (VorbisComment METADATA_BLOCK_PICTURE) ---
 
-func extractOggCover(r io.Reader) ([]byte, error) {
-	// 只读取前若干页以拼出第 2 个逻辑包（Vorbis/Opus 注释头），避免扫描整首音频。
-	lr := io.LimitReader(r, maxAudioHeaderScanBytes)
+func extractOggCover(r io.Reader) ([]byte, bool) {
+	lr := io.LimitReader(r, maxArtworkScanBytes)
 	var packetBuf bytes.Buffer
 	packetIndex := 0
 	var fallback []byte
@@ -407,17 +358,16 @@ func extractOggCover(r io.Reader) ([]byte, error) {
 			n := int(segLen)
 			if n > 0 {
 				if _, err := io.CopyN(&packetBuf, lr, int64(n)); err != nil {
-					return nil, ErrUnsupportedThumbnail
+					return nil, false
 				}
 			}
 			if n < 255 {
-				// 一个完整的 Ogg packet 结束。
 				packet := packetBuf.Bytes()
 				if packetIndex == 1 {
 					if cover := parseOggCommentPacket(packet); len(cover) > 0 {
-						return cover, nil
+						return cover, true
 					}
-					return fallback, ErrUnsupportedThumbnail
+					return fallback, len(fallback) > 0
 				}
 				packetBuf.Reset()
 				packetIndex++
@@ -428,9 +378,9 @@ func extractOggCover(r io.Reader) ([]byte, error) {
 		}
 	}
 	if len(fallback) > 0 {
-		return fallback, nil
+		return fallback, true
 	}
-	return nil, ErrUnsupportedThumbnail
+	return nil, false
 }
 
 func parseOggCommentPacket(packet []byte) []byte {
@@ -489,19 +439,19 @@ func parseOggCommentPacket(packet []byte) []byte {
 
 // --- MP4 / M4A (ISO BMFF moov/udta/meta/ilst/covr/data) ---
 
-func extractMP4Cover(rs io.ReadSeeker) ([]byte, error) {
+func extractMP4Cover(rs io.ReadSeeker) ([]byte, bool) {
 	fileSize, err := rs.Seek(0, io.SeekEnd)
 	if err != nil || fileSize <= 0 {
-		return nil, ErrUnsupportedThumbnail
+		return nil, false
 	}
 	if _, err := rs.Seek(0, io.SeekStart); err != nil {
-		return nil, err
+		return nil, false
 	}
 	cover, ok := findMP4AtomCover(rs, 0, fileSize, []string{"moov", "udta", "meta", "ilst", "covr", "data"})
 	if !ok || len(cover) == 0 {
-		return nil, ErrUnsupportedThumbnail
+		return nil, false
 	}
-	return cover, nil
+	return cover, true
 }
 
 func findMP4AtomCover(rs io.ReadSeeker, start, end int64, path []string) ([]byte, bool) {
@@ -539,8 +489,7 @@ func findMP4AtomCover(rs io.ReadSeeker, start, end int64, path []string) ([]byte
 
 		if atomType == target {
 			if len(path) == 1 {
-				// data atom: 4 bytes type indicator + 4 bytes locale + image bytes
-				if payloadEnd-payloadStart <= 8 || payloadEnd-payloadStart-8 > maxAudioCoverBytes {
+				if payloadEnd-payloadStart <= 8 || payloadEnd-payloadStart-8 > maxArtworkBytes {
 					return nil, false
 				}
 				if _, err := rs.Seek(payloadStart+8, io.SeekStart); err != nil {
@@ -553,7 +502,6 @@ func findMP4AtomCover(rs io.ReadSeeker, start, end int64, path []string) ([]byte
 				return data, true
 			}
 			nextStart := payloadStart
-			// `meta` is a FullBox (4-byte version + flags before child atoms).
 			if atomType == "meta" {
 				nextStart += 4
 			}

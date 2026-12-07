@@ -5,15 +5,15 @@ import (
 	"errors"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/i18n"
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/assets"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/core"
-	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/media"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
 )
 
 // 作为 Wails 外观呈现 Source 能力，产品规则与写后完整视图回读由 core 承载。
 type SourceService struct {
 	core             *core.Library
-	urls             media.URLBuilder
+	urls             assets.URLBuilder
 	locale           func() i18n.Locale
 	availabilityGate func(ctx context.Context, sourceID string, available bool) error
 }
@@ -111,6 +111,6 @@ func (s *SourceService) MarkSourceUnavailable(ctx context.Context, sourceID stri
 }
 
 // ReportSourceMediaMeta 懒回写浏览器解码媒体时观测到的宽高与时长，供瀑布流首帧占位与时长展示复用。
-func (s *SourceService) ReportSourceMediaMeta(ctx context.Context, sourceID string, width int, height int, durationMs int64) error {
-	return s.core.ReportSourceMediaMeta(ctx, sourceID, width, height, durationMs)
+func (s *SourceService) ReportSourceMediaMeta(ctx context.Context, sourceID string, location string, width int, height int, durationMs int64) error {
+	return s.core.ReportSourceMediaMeta(ctx, sourceID, location, width, height, durationMs)
 }

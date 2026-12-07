@@ -99,7 +99,7 @@ func TestMapServiceUniverseBridgeAndLocalPage(t *testing.T) {
 			t.Fatalf("unexpected star dto: %+v", st)
 		}
 	}
-	if uni.Comets[0].ResourceID != r4.Resource.ID || uni.Comets[0].Title == "" || uni.Comets[0].ThumbnailURL == "" {
+	if uni.Comets[0].ResourceID != r4.Resource.ID || uni.Comets[0].Title == "" || uni.Comets[0].ThumbnailURL != "" {
 		t.Fatalf("unexpected comet dto: %+v", uni.Comets[0])
 	}
 

@@ -1,4 +1,4 @@
-package mediaprobe
+package formatprobe
 
 import (
 	"bytes"
@@ -8,33 +8,14 @@ import (
 	_ "image/jpeg"
 	_ "image/png"
 	"io"
-	"os"
 
 	_ "golang.org/x/image/bmp"
 	_ "golang.org/x/image/tiff"
 	_ "golang.org/x/image/webp"
 )
 
-// ProbeImageFile 读取本地图片的真实展示宽高（含 JPEG EXIF 旋转交换）。
-func ProbeImageFile(path string) (int, int, bool) {
-	file, err := os.Open(path)
-	if err != nil {
-		return 0, 0, false
-	}
-	defer file.Close()
-	return ProbeImageReader(file)
-}
-
-// ProbeImageBytes 从内存字节读取图片真实展示宽高（含 JPEG EXIF 旋转交换）。
-func ProbeImageBytes(data []byte) (int, int, bool) {
-	if len(data) == 0 {
-		return 0, 0, false
-	}
-	return ProbeImageReader(bytes.NewReader(data))
-}
-
-// ProbeImageReader 从可回退读取器读取图片真实展示宽高（含 JPEG EXIF 旋转交换）。
-func ProbeImageReader(r io.ReadSeeker) (int, int, bool) {
+// probeImageReader 从可回退读取器读取图片真实展示宽高（含 JPEG EXIF 旋转交换）。
+func probeImageReader(r io.ReadSeeker) (int, int, bool) {
 	if r == nil {
 		return 0, 0, false
 	}
@@ -48,7 +29,7 @@ func ProbeImageReader(r io.ReadSeeker) (int, int, bool) {
 	w, h := config.Width, config.Height
 	if format == "jpeg" {
 		if _, err := r.Seek(0, io.SeekStart); err == nil {
-			switch JPEGOrientationFromReader(r) {
+			switch JPEGOrientation(r) {
 			case 5, 6, 7, 8:
 				w, h = h, w
 			}
@@ -57,8 +38,8 @@ func ProbeImageReader(r io.ReadSeeker) (int, int, bool) {
 	return w, h, true
 }
 
-// JPEGOrientationFromReader 解析 JPEG APP1 EXIF 中的 Orientation (tag 0x0112)，失败返回 1。
-func JPEGOrientationFromReader(r io.Reader) uint16 {
+// JPEGOrientation 解析 JPEG APP1 EXIF 中的 Orientation (tag 0x0112)，失败返回 1。
+func JPEGOrientation(r io.Reader) uint16 {
 	var soi [2]byte
 	if _, err := io.ReadFull(r, soi[:]); err != nil || soi[0] != 0xFF || soi[1] != 0xD8 {
 		return 1

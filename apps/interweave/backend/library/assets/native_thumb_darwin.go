@@ -1,6 +1,6 @@
 //go:build darwin
 
-package media
+package assets
 
 /*
 #cgo LDFLAGS: -framework AVFoundation -framework CoreMedia -framework CoreGraphics -framework ImageIO -framework Foundation
@@ -27,7 +27,7 @@ const (
 	darwinThumbCanceled    = 2
 )
 
-func extractNativeThumbnailPlatform(ctx context.Context, originalPath string, isVideo bool, maxEdge int) ([]byte, error) {
+func extractNativeThumbnailPlatform(ctx context.Context, originalPath string, mode nativeThumbMode, maxEdge int) ([]byte, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -38,7 +38,7 @@ func extractNativeThumbnailPlatform(ctx context.Context, originalPath string, is
 	cPath := C.CString(originalPath)
 	defer C.free(unsafe.Pointer(cPath))
 
-	if !isVideo {
+	if mode != nativeThumbVideoFrame {
 		var outPtr *C.uchar
 		var outLen C.size_t
 		status := int(C.iw_extract_image_thumb(cPath, C.int(maxEdge), C.double(quality), &outPtr, &outLen))
