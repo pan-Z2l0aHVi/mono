@@ -21,7 +21,6 @@
     "@greypan/pi-rex-orchestrator",
     "@greypan/react-web-ui-demo",
     "@greypan/route-progress",
-    "@greypan/test-kit",
     "@greypan/tsconfig",
     "@greypan/user-server",
     "@greypan/vue-web-ui-demo",

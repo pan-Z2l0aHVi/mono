@@ -3533,14 +3533,14 @@ exit 2
   const internalOnly = selectReviewSkills({
     diff: diffFor([
       ['packages/js-kit/src/internal.ts', ['+export const internal = 1']],
-      ['packages/test-kit/README.md', ['+说明文档']],
+      ['packages/tsconfig/README.md', ['+说明文档']],
       ['packages/web-ui/README.md', ['+说明文档']]
     ]),
-    changedPaths: ['packages/js-kit/src/internal.ts', 'packages/test-kit/README.md', 'packages/web-ui/README.md']
+    changedPaths: ['packages/js-kit/src/internal.ts', 'packages/tsconfig/README.md', 'packages/web-ui/README.md']
   })
   assert.deepEqual(internalOnly, [])
 
-  // 测试文件与 test-kit 代码触发 trusted test-authoring（不输出 $test-authoring）。
+  // 测试文件触发 trusted test-authoring（不输出 $test-authoring）。
   const testOnly = selectReviewSkills({
     diff: diffFor([['packages/web-ui/src/__tests__/button.test.ts', ['+it("works", () => {})']]]),
     changedPaths: ['packages/web-ui/src/__tests__/button.test.ts']
