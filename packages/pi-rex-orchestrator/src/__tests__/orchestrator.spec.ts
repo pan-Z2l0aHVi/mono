@@ -93,8 +93,7 @@ function makeAdapterStub(): { adapter: RexAdapter; stub: AdapterStub } {
     sendKey: async (blockId: string, key: string) => {
       stub.keys.push({ blockId, key })
     },
-    capture: async (blockId: string, tailLines?: number) => {
-      void blockId
+    capture: async (_blockId: string, tailLines?: number) => {
       const text = stub.captures.join('\n') || 'empty screen'
       return tailLines === undefined ? text : text.split('\n').slice(-tailLines).join('\n')
     },
@@ -109,8 +108,7 @@ function makeAdapterStub(): { adapter: RexAdapter; stub: AdapterStub } {
       }))
     },
     blockCallProgramStatus: async (blockId: string) => stub.blockStatuses.get(blockId) ?? [],
-    blockCallLastExit: async (blockId: string) => {
-      void blockId
+    blockCallLastExit: async (_blockId: string) => {
       return undefined
     },
     blockClose: async (blockId: string) => {

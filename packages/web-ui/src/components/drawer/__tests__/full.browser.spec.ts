@@ -94,7 +94,7 @@ async function pauseReboundAfterRelease(
   accepts: (translate: number) => boolean
 ) {
   // 先强制读取当前 transform，让 CSS transition 以拖拽帧为 before-change style。
-  void getComputedStyle(getMotionLayer(el)).transform
+  getComputedStyle(getMotionLayer(el)).getPropertyValue('transform')
   firePointer(el, 'pointerup', x, y, at)
   const transition = getMotionLayer(el)
     .getAnimations()

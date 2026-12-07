@@ -5,17 +5,17 @@ packages:
   - 'packages/**'
 
 catalog:
-  '@changesets/cli': ^3.0.1
-  '@commitlint/cli': ^21.2.1
-  '@commitlint/config-conventional': ^21.2.0
+  '@changesets/cli': ^3.1.0
+  '@commitlint/cli': ^21.3.0
+  '@commitlint/config-conventional': ^21.3.0
   '@cspell/dict-lorem-ipsum': ^4.0.5
   '@floating-ui/dom': ^1.8.0
   '@iconify-json/akar-icons': ^1.2.7
-  '@iconify-json/andrsrxn': ^1.2.3
+  '@iconify-json/andrsrxn': ^1.2.6
   '@iconify-json/ant-design': ^1.2.9
   '@iconify-json/bi': ^1.2.7
   '@iconify-json/emojione-monotone': ^1.2.1
-  '@iconify-json/fluent': ^1.2.61
+  '@iconify-json/fluent': ^1.2.62
   '@iconify-json/gravity-ui': ^1.2.16
   '@iconify-json/heroicons': ^1.2.3
   '@iconify-json/ic': ^1.2.4
@@ -24,62 +24,62 @@ catalog:
   '@iconify-json/icon-park-solid': ^1.2.2
   '@iconify-json/jam': ^1.2.3
   '@iconify-json/keyline-icons': ^1.2.27
-  '@iconify-json/lucide': ^1.2.152
-  '@iconify-json/material-symbols': ^1.2.101
+  '@iconify-json/lucide': ^1.2.164
+  '@iconify-json/material-symbols': ^1.2.102
   '@iconify-json/mdi': ^1.2.3
   '@iconify-json/octicon': ^1.2.41
   '@iconify-json/ooui': ^1.2.25
   '@iconify-json/radix-icons': ^1.2.6
   '@iconify-json/si': ^1.2.17
-  '@iconify-json/tabler': ^1.2.43
+  '@iconify-json/tabler': ^1.2.49
   '@iconify/types': ^2.0.0
   '@shadcn/lint': ^0.2.5
   '@shikijs/transformers': ^4.6.0
   '@tailwindcss/vite': ^4.3.5
-  '@tanstack/react-query': ^5.104.5
-  '@tanstack/react-router': ^1.170.32
-  '@tanstack/router-plugin': ^1.168.35
+  '@tanstack/react-query': ^5.108.5
+  '@tanstack/react-router': ^1.171.0
+  '@tanstack/router-plugin': ^1.170.1
   '@tanstack/vue-form': ^1.33.6
-  '@tanstack/vue-query': ^5.104.5
+  '@tanstack/vue-query': ^5.108.5
   '@testing-library/react': ^16.3.2
   # 测试专用：把 `as` / `as unknown as` 换成 fromPartial / fromAny，部分数据也能类型检查。
   '@total-typescript/shoehorn': ^0.1.2
-  '@tsconfig/node24': ^24.0.4
+  '@tsconfig/node24': ^24.0.6
   '@types/jsdom': ^30.0.0
-  '@types/node': ^26.6.6
-  '@types/react': ^19.2.17
+  '@types/node': ^26.6.11
+  '@types/react': ^19.3.3
   '@types/react-dom': ^19.2.5
-  '@unhead/vue': ^3.4.0
+  '@unhead/vue': ^3.5.5
   '@vitejs/plugin-legacy': ^8.2.4
-  '@vitejs/plugin-react': ^6.2.1
-  '@vitejs/plugin-vue': ^6.0.7
+  '@vitejs/plugin-react': ^6.3.1
+  '@vitejs/plugin-vue': ^6.1.1
   # vitest 生态版本由 vite-plus 统一供给：browser-playwright 对 vitest 是精确 peer,
   # 必须与 vite-plus 内置的 vitest 版本一字不差，禁止 semver 漂移（否则双 runner 共存）
-  '@vitest/browser-playwright': 5.1.0
+  '@vitest/browser-playwright': 5.1.2
   '@vue/devtools-api': ^8.0.0
-  '@vue/compiler-dom': ^3.5.45
-  '@vue/compiler-sfc': ^3.5.45
+  '@vue/compiler-dom': ^3.5.47
+  '@vue/compiler-sfc': ^3.5.47
   '@vue/test-utils': ^2.4.11
   '@vue/tsconfig': ^0.9.1
   '@vueuse/core': ^15.0.0
   '@wailsio/runtime': 3.1.0
   '@wuchale/jsx': ^0.13.0
   '@lit/context': ^1.1.6
-  browserslist: ^4.28.5
+  browserslist: ^4.29.6
   change-case: ^5.4.4
   commitizen: ^4.3.2
   copy-to-clipboard: ^4.0.2
-  cspell: ^10.4.1
-  cz-git: ^1.14.0
-  glob: ^14.0.4
-  hast-util-to-html: ^9.0.6
-  jsdom: ^31.0.0
+  cspell: ^10.7.0
+  cz-git: ^1.14.1
+  glob: ^15.0.0
+  hast-util-to-html: ^9.0.7
+  jsdom: ^31.0.1
   lightningcss: ^1.32.0
   lit: ^3.3.3
-  minimatch: ^11.0.5
-  msw: ^3.0.4
+  minimatch: ^11.0.10
+  msw: ^3.0.9
   nanoid: ^6.0.0
-  overlayscrollbars: ^2.16.0
+  overlayscrollbars: ^2.17.1
   overlayscrollbars-react: ^0.5.6
   overlayscrollbars-vue: ^0.5.10
   # oxc 的 React Compiler（Rust）实现，由 @vitejs/plugin-react 的 `compiler` 选项按需加载。
@@ -89,50 +89,50 @@ catalog:
   oxc-transform-react: ^0.156.0
   pinia: ^4.0.2
   playwright: ^1.65.0
-  postcss-html: ^2.0.0
+  postcss-html: ^2.0.1
   react: ^19.2.7
   react-dom: ^19.2.7
   react-error-boundary: ^6.1.2
   react-hook-form: ^7.86.0
-  remeda: ^2.58.0
+  remeda: ^2.62.4
   remark-parse: ^11.0.0
   remark-rehype: ^11.1.2
   shiki: ^4.6.0
-  stylelint: ^18.0.0
+  stylelint: ^18.2.0
   stylelint-config-clean-order: ^10.0.0
   stylelint-config-html: ^2.0.0
   stylelint-config-recommended-vue: ^2.0.0
-  stylelint-config-standard: ^41.0.0
+  stylelint-config-standard: ^41.1.0
   stylelint-config-standard-vue: ^2.0.0
   tailwindcss: ^4.3.5
   tinyglobby: ^0.2.17
-  turbo: ^2.10.11
+  turbo: ^2.11.13
   typescript: ~6.0.3
   unified: ^11.0.5
   unplugin: ^3.7.0
   unplugin-auto-import: ^21.0.0
   vee-validate: ^4.15.1
-  virtua: ^0.54.2
-  vite: npm:@voidzero-dev/vite-plus-core@1.5.0
-  vite-plus: 1.5.0
-  vue: ^3.5.45
-  vue-router: ^5.1.0
+  virtua: ^0.56.0
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.0
+  vite-plus: 1.9.0
+  vue: ^3.5.47
+  vue-router: ^5.6.1
   # 3.3.14 与 typescript@6.0.3 组合触发 "Debug Failure: parameter should have errors
   # when reporting errors"（checkExportAssignment 处崩溃），精确 pin 在 3.3.13；
   # 升级前先在 vue-web-ui-demo 上跑 `vue-tsc --build` 验证。
   vue-tsc: 3.3.13
-  webpack: ^5.99.0
+  webpack: ^5.113.0
   wuchale: ^0.26.7
   zod: ^4.6.7
   zustand: ^5.1.0
   '@iconify-json/icon-park-outline': ^1.2.4
   '@iconify-json/ci': ^1.2.4
-  '@iconify-json/codex': ^1.2.2
+  '@iconify-json/codex': ^1.2.6
   '@iconify-json/carbon': ^1.2.30
-  '@iconify-json/codicon': ^1.2.77
+  '@iconify-json/codicon': ^1.2.79
   '@iconify-json/coolicons': ^1.2.6
-  '@iconify-json/hugeicons': ^1.2.35
-  '@iconify-json/wordpress': ^1.2.32
+  '@iconify-json/hugeicons': ^1.2.36
+  '@iconify-json/wordpress': ^1.2.33
 
 catalogMode: prefer
 
@@ -145,6 +145,10 @@ overrides:
   # stylelint-order@8.1.3 起才把 peer 放宽到 ^18.0.0；clean-order@10 声明的 >=6 在
   # lowest-direct 解析下落到 8.1.2，导致 stylelint 18 出现 unmet peer。
   stylelint-order: ^8.1.3
+  # stylelint@18.2.0 的 @csstools/css-calc@3.4.4 与 media-query-list-parser@5.0.3 需要
+  # ^4.0.3，但 lowest-direct 下直接依赖落到 4.0.2 触发 unmet peer。
+  '@csstools/css-parser-algorithms@^4.0.2': ^4.0.3
+  '@csstools/css-tokenizer@^4.0.2': ^4.0.3
 
 peerDependencyRules:
   allowAny:

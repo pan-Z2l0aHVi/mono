@@ -506,7 +506,7 @@ export function createOrchestrator(pi: BridgePi, deps: OrchestrationDeps): { dis
 
   pi.registerCommand('rex-status', {
     description: '查看事件流健康度、活跃 worker、交接区路径',
-    async handler(_args, ctx) {
+    async handler(_args, _ctx) {
       const workers = registry.list()
       const streamStatus = events.status()
       const lines = [
@@ -519,7 +519,6 @@ export function createOrchestrator(pi: BridgePi, deps: OrchestrationDeps): { dis
               .join('\n')
       ]
       pi.sendMessage({ customType: 'rex-orch-info', content: lines.join('\n'), display: true }, { triggerTurn: false })
-      void ctx
     }
   })
 
