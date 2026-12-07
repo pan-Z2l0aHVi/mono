@@ -93,7 +93,6 @@ export default {
       'monorepo-kit',
       'pi-rex-orchestrator',
       'route-progress',
-      'test-kit',
       'tsconfig',
       'unplugin-web-components',
       'web-ui',

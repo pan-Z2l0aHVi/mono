@@ -30,7 +30,6 @@
 
 | 包名                                                                       | 提供什么                                                                   |
 | -------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| [`@greypan/test-kit`](./packages/test-kit/README.CN.md)                    | Vitest 浏览器模式与 MSW 的测试辅助。                                       |
 | [`@greypan/app-scrollbars`](./packages/app-scrollbars/README.CN.md)        | workspace 应用共用的覆盖式滚动条配置。                                     |
 | [`@greypan/md-to-meta`](./packages/md-to-meta/README.CN.md)                | 把 Markdown 转成结构化 meta 模块，并为每个代码围栏生成一个文件。           |
 | [`@greypan/tsconfig`](./packages/tsconfig/README.CN.md)                    | 共享 TypeScript 配置。                                                     |

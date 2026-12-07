@@ -38,7 +38,6 @@
   },
   "devDependencies": {
     "@greypan/monorepo-kit": "workspace:*",
-    "@greypan/test-kit": "workspace:*",
     "@greypan/tsconfig": "workspace:*",
     "@total-typescript/shoehorn": "catalog:",
     "msw": "catalog:",

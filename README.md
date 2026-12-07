@@ -30,7 +30,6 @@ These packages stay inside the repository. Add them to a workspace app with the 
 
 | Package                                                                    | What it gives you                                                                                               |
 | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| [`@greypan/test-kit`](./packages/test-kit/README.md)                       | Test helpers for Vitest browser mode with MSW.                                                                  |
 | [`@greypan/app-scrollbars`](./packages/app-scrollbars/README.md)           | Shared overlay scrollbar options for the workspace apps.                                                        |
 | [`@greypan/md-to-meta`](./packages/md-to-meta/README.md)                   | Markdown to structured meta module, plus one file per fenced code block.                                        |
 | [`@greypan/tsconfig`](./packages/tsconfig/README.md)                       | Shared TypeScript configuration profiles.                                                                       |
