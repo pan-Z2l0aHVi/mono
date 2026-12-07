@@ -313,10 +313,14 @@ export function useResourceActions(injectedRuntime?: LibraryRuntime, options?: R
     if (!runtime.isAvailable) return null
     if (!preferred || preferred.type !== 'url') return null
     if (preferred.available && !mediaMetaIncomplete(kind, preferred)) return null
+    // 已可用来源只为补齐展示字段而探测，失败是 best-effort，不弹可用性告警。
+    const recheckingAvailability = !preferred.available
     try {
       const result = await runtime.sources.probeOnOpen(preferred.id)
       if (result.outcome === SourceProbeOutcome.SourceProbeOutcomeInconclusive) {
-        reportError(result.message, '暂时无法检测该链接，请检查网络后重试')
+        if (recheckingAvailability) {
+          reportError(result.message, '暂时无法检测该链接，请检查网络后重试')
+        }
         return null
       }
       return result.resource ?? null

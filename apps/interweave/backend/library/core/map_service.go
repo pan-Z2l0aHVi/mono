@@ -209,14 +209,15 @@ func (s *Library) GetResourceTagTopology(ctx context.Context) (*ResourceTagTopol
 				tagIDs = []string{}
 			}
 			items = append(items, ResourceTopologyItem{
-				ID:                  row.ID,
-				Title:               row.Title,
-				CreatedAt:           row.CreatedAt,
-				Kind:                kind,
-				PreferredSourceID:   row.PreferredSourceID,
-				PreferredSourceType: row.PreferredSourceType,
-				Available:           available,
-				TagIDs:              tagIDs,
+				ID:                       row.ID,
+				Title:                    row.Title,
+				CreatedAt:                row.CreatedAt,
+				Kind:                     kind,
+				PreferredSourceID:        row.PreferredSourceID,
+				PreferredSourceType:      row.PreferredSourceType,
+				PreferredSourceUpdatedAt: row.PreferredUpdatedAt,
+				Available:                available,
+				TagIDs:                   tagIDs,
 			})
 		}
 		result.Resources = items

@@ -168,7 +168,7 @@ func (s *Library) BackfillMissingMediaMeta(ctx context.Context) {
 							}
 							if item.kind == storage.ResourceKindAudio && len(urlMeta.Artwork) > 0 {
 								// 封面在 worker 内直接落盘，不进入结果通道。
-								if s.saveURLArtwork(probeCtx, item.source, urlMeta.Artwork) {
+								if s.saveURLArtwork(item.source, urlMeta.Artwork) {
 									artworkChanged <- probedResult{
 										resourceID: item.source.ResourceID,
 										sourceID:   item.source.ID,
@@ -239,12 +239,6 @@ dispatchLoop:
 }
 
 // saveURLArtwork 保存远程封面并返回是否实际写入。
-func (s *Library) saveURLArtwork(ctx context.Context, src storage.SourceModel, artwork []byte) bool {
-	if s.ingest.artworkSink == nil || len(artwork) == 0 {
-		return false
-	}
-	if s.ingest.artworkSink.HasURLArtwork(src.ID, src.Location) {
-		return false
-	}
-	return s.ingest.artworkSink.SaveURLArtwork(src.ID, src.Location, artwork)
+func (s *Library) saveURLArtwork(src storage.SourceModel, artwork []byte) bool {
+	return saveArtworkIfMissing(s.ingest.artworkSink, src.ID, src.Location, artwork)
 }

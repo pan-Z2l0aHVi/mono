@@ -85,7 +85,7 @@ func descriptorFromVideo(meta videoMeta) Descriptor {
 	return Descriptor{
 		Width:      meta.Width,
 		Height:     meta.Height,
-		DurationMs: meta.DurationMs,
+		DurationMs: clampDuration(meta.DurationMs),
 		VideoTrack: meta.VideoTrack,
 	}
 }

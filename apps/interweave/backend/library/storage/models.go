@@ -148,5 +148,6 @@ type ResourceTopologyRow struct {
 	PreferredSourceType   SourceType
 	PreferredLocation     string
 	PreferredMetadataJSON string
+	PreferredUpdatedAt    int64
 	Available             bool
 }

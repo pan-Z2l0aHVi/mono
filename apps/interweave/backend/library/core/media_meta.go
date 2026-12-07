@@ -28,6 +28,17 @@ type URLArtworkSink interface {
 	SaveURLArtwork(sourceID string, location string, raw []byte) bool
 }
 
+// saveArtworkIfMissing 统一远程封面写入前的跳过规则，避免 ingest 与 backfill 各写一份。
+func saveArtworkIfMissing(sink URLArtworkSink, sourceID, location string, artwork []byte) bool {
+	if sink == nil || len(artwork) == 0 || sourceID == "" {
+		return false
+	}
+	if sink.HasURLArtwork(sourceID, location) {
+		return false
+	}
+	return sink.SaveURLArtwork(sourceID, location, artwork)
+}
+
 // MetaFields 描述某类 Source 允许写入的展示字段。
 type MetaFields uint8
 

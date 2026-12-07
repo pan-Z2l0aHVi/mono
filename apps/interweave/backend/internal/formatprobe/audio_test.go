@@ -113,3 +113,37 @@ func TestProbeAudioOnlyMP4UsesMovieDuration(t *testing.T) {
 		t.Fatalf("expected 4200ms, got %+v ok=%v", desc, ok)
 	}
 }
+
+func TestProbeAudioOnlyMP4FallsBackToMdhd(t *testing.T) {
+	ftyp := buildMP4Box("ftyp", []byte("M4A \x00\x00\x00\x00M4A mp42"))
+	mvhdPayload := make([]byte, 100) // duration 0
+	mdhdPayload := make([]byte, 32)
+	mdhdPayload[0] = 1
+	binary.BigEndian.PutUint32(mdhdPayload[20:24], 1000)
+	binary.BigEndian.PutUint64(mdhdPayload[24:32], 5000)
+	trak := buildMP4Box("trak", buildMP4Box("mdia", buildMP4Box("mdhd", mdhdPayload)))
+	moov := buildMP4Box("moov", append(buildMP4Box("mvhd", mvhdPayload), trak...))
+	data := append(append([]byte{}, ftyp...), moov...)
+
+	desc, ok := Probe(bytes.NewReader(data), int64(len(data)))
+	if !ok || desc.DurationMs != 5000 {
+		t.Fatalf("expected mdhd fallback 5000ms, got %+v ok=%v", desc, ok)
+	}
+}
+
+func TestParseMvhdDurationRejectsOverflow(t *testing.T) {
+	payload := make([]byte, 32)
+	payload[0] = 1
+	binary.BigEndian.PutUint32(payload[20:24], 1)
+	binary.BigEndian.PutUint64(payload[24:32], ^uint64(0))
+	if got := parseMvhdDurationMs(payload); got != 0 {
+		t.Fatalf("expected overflow to be rejected, got %d", got)
+	}
+}
+
+func TestProbeFLACRejectsOversizedStreamInfoBlock(t *testing.T) {
+	data := append([]byte("fLaC"), 0x80, 0xFF, 0xFF, 0xFF)
+	if desc, ok := Probe(bytes.NewReader(data), int64(len(data))); ok {
+		t.Fatalf("expected oversized STREAMINFO block to be rejected, got %+v", desc)
+	}
+}

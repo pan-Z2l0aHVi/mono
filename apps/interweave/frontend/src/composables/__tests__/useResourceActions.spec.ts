@@ -237,6 +237,18 @@ describe('useResourceActions', () => {
     )
     expect(await actions.probeURLSourceOnOpen(deadUrlSrc)).toBeNull()
     expect(notifier.error).toHaveBeenCalledWith('DNS 超时')
+
+    // 已可用来源只为补齐媒体字段探测时，inconclusive 是 best-effort，不再重复弹告警。
+    probeOnOpen.mockResolvedValueOnce(
+      SourceProbeResultDTO.createFrom({
+        outcome: SourceProbeOutcome.SourceProbeOutcomeInconclusive,
+        message: ''
+      })
+    )
+    const incompleteAudio: ResourceSourceView = { ...okUrlSrc, id: 's-url-audio', durationMs: 0 }
+    expect(await actions.probeURLSourceOnOpen(incompleteAudio, ResourceKind.ResourceKindAudio)).toBeNull()
+    expect(probeOnOpen).toHaveBeenLastCalledWith('s-url-audio')
+    expect(notifier.error).toHaveBeenCalledTimes(1)
   })
 
   it('renameResource / updateResourceNote / saveTags：维护在途簿记并返回最新 ResourceDTO', async () => {

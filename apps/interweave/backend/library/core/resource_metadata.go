@@ -216,23 +216,11 @@ func resourceKindForFile(location string) storage.ResourceKind {
 	return storage.ResourceKindFile
 }
 
-// ResourceKindForURL 返回远程位置的权威展示分类：扩展名优先，Content-Type 兜底。
-func ResourceKindForURL(location string, contentType string) storage.ResourceKind {
-	return resourceKindForURLParts(location, contentType)
-}
-
 // resourceKindForURL 把直链图片与直链视频分别归为 image / video：扩展名优先，
 // Content-Type 兜底（image/* → image，video/* → video）。其余一律保持 web——
 // .html/.json 这类扩展名是页面/数据的概率远高于直链媒体，页面链接的展示身份不变。
 func resourceKindForURL(source *Source) storage.ResourceKind {
-	contentType := ""
-	if source.MetadataJSON != "" {
-		var metadata remote.URLMetadata
-		if json.Unmarshal([]byte(source.MetadataJSON), &metadata) == nil {
-			contentType = metadata.ContentType
-		}
-	}
-	return resourceKindForURLParts(source.Location, contentType)
+	return resourceKindForURLParts(source.Location, sourceContentType(*source))
 }
 
 func resourceKindForURLParts(location string, contentType string) storage.ResourceKind {

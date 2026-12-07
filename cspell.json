@@ -207,10 +207,13 @@
     "ftyp",
     "ilst",
     "memcpy",
+    "mdhd",
+    "mdia",
     "moov",
     "mvhd",
     "pthread",
     "segs",
+    "trak",
     "udta"
   ]
 }

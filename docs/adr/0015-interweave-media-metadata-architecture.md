@@ -6,7 +6,7 @@
 
 ## 背景
 
-图片、视频、音频的宽高、时长与内嵌封面原先分散在 `library/media`、`library/core` 与 `remote`：EXIF 方向、ISO BMFF box 遍历、音频容器时长和封面解析各有一份实现，能力矩阵随格式增加而漂移；音频时长长期缺失，视频完整性判定又把「有宽高」误当「已完整」，导致 audio-only MP4 反复探测写库。远程 URL 只抓固定头部，非 faststart 的 M4A/视频拿不到 `moov` 元数据，也无法区分「格式不支持」与「本次读取不完整」。
+图片、视频、音频的宽高、时长与内嵌封面缺少单一事实来源：EXIF 方向、ISO BMFF box 遍历、音频容器时长和封面定位分散在多个模块，能力矩阵随格式增加而漂移；音频时长无法入库，视频完整性判定又把「有宽高」误当「已完整」，导致 audio-only MP4 反复探测写库。远程 URL 只抓固定头部，非 faststart 的 M4A/视频拿不到 `moov` 元数据，也无法区分「格式不支持」与「本次读取不完整」。
 
 本 ADR 记录把格式知识收口到单一纯 Go 模块、把展示字段与封面资产分层、并明确时长权威来源后的架构取舍。
 
@@ -22,7 +22,7 @@
 
 `size` 是调用方当前可读的范围，而不是「文件总长或未知哨兵」：本地文件传实际长度，远程传已抓取头部前缀的长度，因此同一套解析器可以处理真实文件、截断文件与远程前缀，不需要按入口分叉语义。`internal/` 不注册 Wails Service、不被前端直接调用，也不 import `core`、`storage` 或 `remote`，保持依赖无环。
 
-`library/assets`、`library/core` 与 `remote` 只消费 `formatprobe`，不得再实现容器遍历、EXIF 解析或封面定位。`library/assets` 不再保留 `audio_cover`、`ExtractImageDimensions` 或 `findMP4AtomCover` 之类的重复实现。
+`library/assets`、`library/core` 与 `remote` 只消费 `formatprobe`，不得再实现容器遍历、EXIF 解析或封面定位。
 
 ### 2. 展示字段、封面资产与缩略图策略分层
 
@@ -62,7 +62,7 @@
 
 ### 7. 远程媒体使用共享 Range ReaderAt 与独立预算
 
-远程抓取先读有界头部（图片/音频/视频 2 MiB），用 `bytes.NewReader` 调用 `formatprobe.Probe`；期望字段仍缺失且 `Content-Length` 大于头部长度时，构造实现 `io.ReaderAt` 的 `remoteRangeReader`，按需 Range 读取尾部 `moov` 或封面，并校验 `Content-Range` 的起点与总长。探测与封面使用独立请求/字节预算，封面失败不影响元数据；没有 Range、没有 `Content-Length` 或预算耗尽时返回部分结果，不写入猜测值。远程视频不提取封面，远程文档不做封面。
+远程抓取先读有界头部（图片/音频 2 MiB、视频 512 KiB），用 `bytes.NewReader` 调用 `formatprobe.Probe`；期望字段仍缺失且 `Content-Length` 大于头部长度时，构造实现 `io.ReaderAt` 的 `remoteRangeReader`，按需 Range 读取尾部 `moov` 或封面，并校验 `Content-Range` 的起点与总长。探测与封面使用独立请求/字节预算，封面失败不影响元数据；没有 Range、没有 `Content-Length` 或预算耗尽时返回部分结果，不写入猜测值。远程视频不提取封面，远程文档不做封面。
 
 ### 8. 封面写入与通知
 

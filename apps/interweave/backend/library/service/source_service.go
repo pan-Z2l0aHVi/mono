@@ -111,6 +111,7 @@ func (s *SourceService) MarkSourceUnavailable(ctx context.Context, sourceID stri
 }
 
 // ReportSourceMediaMeta 懒回写浏览器解码媒体时观测到的宽高与时长，供瀑布流首帧占位与时长展示复用。
+// 仅在 location 与库内一致且对应字段仍为 0 时写入，后端已有值不会被覆盖。
 func (s *SourceService) ReportSourceMediaMeta(ctx context.Context, sourceID string, location string, width int, height int, durationMs int64) error {
 	return s.core.ReportSourceMediaMeta(ctx, sourceID, location, width, height, durationMs)
 }

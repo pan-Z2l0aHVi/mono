@@ -458,7 +458,7 @@ func (s *Library) ReportSourceMediaMeta(ctx context.Context, sourceID string, lo
 		if err != nil {
 			return mapNotFound(err)
 		}
-		if location != "" && src.Location != location {
+		if src.Location != location {
 			return nil
 		}
 		kind := ResourceKindForSource(src)

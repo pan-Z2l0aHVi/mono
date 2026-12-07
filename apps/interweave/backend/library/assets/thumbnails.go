@@ -268,7 +268,7 @@ func (t *ThumbnailStore) Close() {
 // 图片保持原始键；视频/音频/文档使用 v2 盐，使新管线覆盖存量抽帧与旧缓存。
 func thumbnailVersion(info os.FileInfo, kind storage.ResourceKind) string {
 	base := fmt.Sprintf("%x-%x", info.ModTime().UnixNano(), info.Size())
-	if kind == storage.ResourceKindImage {
+	if kind != storage.ResourceKindVideo && kind != storage.ResourceKindAudio {
 		return base
 	}
 	return "v2-" + base
@@ -290,14 +290,14 @@ func locationHash(location string) string {
 }
 
 // fileFingerprintKey 生成跨 pending 与正式请求的统一文件指纹键，避免同文件重复抽帧。
-// 非图片类型带类型盐，防止 pending 的旧管线结果被复用。
+// 视频与音频带类型盐，防止 pending 的旧管线结果被复用。
 func fileFingerprintKey(originalPath string, info os.FileInfo, kind storage.ResourceKind) string {
 	norm := filepath.Clean(originalPath)
 	if runtime.GOOS == "windows" {
 		norm = strings.ToLower(norm)
 	}
 	raw := fmt.Sprintf("%s\x00%d\x00%d", norm, info.ModTime().UnixNano(), info.Size())
-	if kind != storage.ResourceKindImage {
+	if kind == storage.ResourceKindVideo || kind == storage.ResourceKindAudio {
 		raw = "v2\x00" + string(kind) + "\x00" + raw
 	}
 	sum := sha256.Sum256([]byte(raw))
@@ -1122,44 +1122,7 @@ func buildThumbnail(originalPath string) ([]byte, error) {
 		return nil, err
 	}
 	defer file.Close()
-
-	config, format, err := image.DecodeConfig(file)
-	if err != nil {
-		if errors.Is(err, image.ErrFormat) {
-			return nil, ErrUnsupportedThumbnail
-		}
-		return nil, err
-	}
-	if err := checkImagePixels(config); err != nil {
-		return nil, err
-	}
-
-	orientation := uint16(1)
-	if format == "jpeg" {
-		if _, err := file.Seek(0, io.SeekStart); err == nil {
-			orientation = formatprobe.JPEGOrientation(file)
-		}
-	}
-	if _, err := file.Seek(0, io.SeekStart); err != nil {
-		return nil, err
-	}
-	decoded, _, err := image.Decode(file)
-	if err != nil {
-		if errors.Is(err, image.ErrFormat) {
-			return nil, ErrUnsupportedThumbnail
-		}
-		return nil, err
-	}
-
-	scaled := fitThumbnail(decoded)
-	if scaled == nil {
-		return nil, errors.New("thumbnail: empty image")
-	}
-	var out bytes.Buffer
-	if err := jpeg.Encode(&out, applyOrientation(scaled, orientation), &jpeg.Options{Quality: thumbnailJPEGQuality}); err != nil {
-		return nil, err
-	}
-	return out.Bytes(), nil
+	return buildThumbnailFromReader(file)
 }
 
 // buildThumbnailFromBytes 把内嵌封面原始字节解码为标准缩略图；调用方负责并发闸门。
@@ -1167,7 +1130,11 @@ func buildThumbnailFromBytes(raw []byte) ([]byte, error) {
 	if len(raw) == 0 {
 		return nil, ErrUnsupportedThumbnail
 	}
-	reader := bytes.NewReader(raw)
+	return buildThumbnailFromReader(bytes.NewReader(raw))
+}
+
+// buildThumbnailFromReader 是文件与内嵌封面共用的解码、定向、缩放与编码路径。
+func buildThumbnailFromReader(reader io.ReadSeeker) ([]byte, error) {
 	config, format, err := image.DecodeConfig(reader)
 	if err != nil {
 		if errors.Is(err, image.ErrFormat) {

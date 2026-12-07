@@ -154,4 +154,12 @@ func TestThumbnailVersionSaltsNonImageKinds(t *testing.T) {
 	if got := thumbnailVersion(imageInfo, storage.ResourceKindImage); got[:3] == "v2-" {
 		t.Fatalf("image version must stay unsalted, got %q", got)
 	}
+	docPath := filepath.Join(t.TempDir(), "x.pdf")
+	if err := os.WriteFile(docPath, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	docInfo, _ := os.Stat(docPath)
+	if got := thumbnailVersion(docInfo, storage.ResourceKindDocument); got[:3] == "v2-" {
+		t.Fatalf("document version must stay unsalted, got %q", got)
+	}
 }

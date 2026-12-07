@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/core"
@@ -101,6 +102,15 @@ func TestMapServiceUniverseBridgeAndLocalPage(t *testing.T) {
 	}
 	if uni.Comets[0].ResourceID != r4.Resource.ID || uni.Comets[0].Title == "" || uni.Comets[0].ThumbnailURL != "" {
 		t.Fatalf("unexpected comet dto: %+v", uni.Comets[0])
+	}
+	versionedThumb := false
+	for _, planet := range uni.Planets {
+		if planet.ResourceID == r1.Resource.ID {
+			versionedThumb = strings.Contains(planet.ThumbnailURL, "?v=")
+		}
+	}
+	if !versionedThumb {
+		t.Fatalf("expected topology thumbnail URL with version, got %+v", uni.Planets)
 	}
 
 	// 3. 元数据变更 100% 命中布局缓存且覆写最新标题。

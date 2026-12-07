@@ -64,8 +64,10 @@ type ResourceTopologyItem struct {
 	Kind                storage.ResourceKind
 	PreferredSourceID   string
 	PreferredSourceType storage.SourceType
-	Available           bool
-	TagIDs              []string
+	// PreferredSourceUpdatedAt 用于给拓扑缩略图 URL 附加版本，封面落库后触发重新加载。
+	PreferredSourceUpdatedAt int64
+	Available                bool
+	TagIDs                   []string
 }
 
 // ResourceTagTopology 是单只读事务产出的纯语义全局资源-标签拓扑快照。

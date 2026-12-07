@@ -350,13 +350,7 @@ func writeMediaMeta(ctx context.Context, store storage.SourceStore, tx *sql.Tx, 
 
 // saveURLArtwork 在事务提交后保存远程封面；落盘成功推进 updated_at，让缩略图版本查询可见。
 func (ing *ingestion) saveURLArtwork(ctx context.Context, sourceID, location string, artwork []byte) bool {
-	if ing.artworkSink == nil || len(artwork) == 0 || sourceID == "" {
-		return false
-	}
-	if ing.artworkSink.HasURLArtwork(sourceID, location) {
-		return false
-	}
-	if !ing.artworkSink.SaveURLArtwork(sourceID, location, artwork) {
+	if !saveArtworkIfMissing(ing.artworkSink, sourceID, location, artwork) {
 		return false
 	}
 	_ = ing.sources.TouchUpdatedAt(ctx, ing.db.SqlDB(), sourceID, time.Now().UnixMilli())

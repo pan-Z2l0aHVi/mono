@@ -162,10 +162,11 @@ func probeFLAC(r io.ReadSeeker, size int64) (Descriptor, bool) {
 	}
 	blockType := hdr[0] & 0x7f
 	blockLen := (int(hdr[1]) << 16) | (int(hdr[2]) << 8) | int(hdr[3])
-	if blockType != 0 || blockLen < 34 {
+	if blockType != 0 || blockLen < 34 || blockLen > maxAudioDurationScanBytes {
 		return Descriptor{}, false
 	}
-	payload := make([]byte, blockLen)
+	// STREAMINFO 固定 34 字节；只读所需部分，不按声明的块长度分配内存。
+	payload := make([]byte, 34)
 	if _, err := io.ReadFull(r, payload); err != nil {
 		return Descriptor{}, false
 	}

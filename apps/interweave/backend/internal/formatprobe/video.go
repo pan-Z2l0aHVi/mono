@@ -85,6 +85,7 @@ func probeISOBMFF(r io.ReadSeeker, totalSize int64) (videoMeta, bool) {
 
 func parseMoov(moov []byte) (videoMeta, bool) {
 	var out videoMeta
+	var trackDuration int64
 	walkBoxes(moov, func(boxType string, payload []byte) {
 		switch boxType {
 		case "mvhd":
@@ -92,7 +93,10 @@ func parseMoov(moov []byte) (videoMeta, bool) {
 				out.DurationMs = dur
 			}
 		case "trak":
-			w, h, track := parseTrakVideo(payload)
+			w, h, track, dur := parseTrakVideo(payload)
+			if trackDuration == 0 && dur > 0 {
+				trackDuration = dur
+			}
 			if track == VideoTrackPresent {
 				out.VideoTrack = VideoTrackPresent
 			} else if track == VideoTrackAbsent && out.VideoTrack == VideoTrackUnknown {
@@ -104,6 +108,10 @@ func parseMoov(moov []byte) (videoMeta, bool) {
 			}
 		}
 	})
+	// mvhd 为 0 的 fragmented/部分 M4A 回退首个 mdhd 时长。
+	if out.DurationMs == 0 {
+		out.DurationMs = trackDuration
+	}
 	return out, out.Width > 0 || out.Height > 0 || out.DurationMs > 0 || out.VideoTrack != VideoTrackUnknown
 }
 
@@ -157,14 +165,19 @@ func parseMvhdDurationMs(payload []byte) int64 {
 	if timescale == 0 || duration == 0 {
 		return 0
 	}
-	return int64(duration) * 1000 / int64(timescale)
+	// 先按 MaxInt64/1000 限定被乘数，避免 duration*1000 溢出。
+	if duration > uint64(math.MaxInt64)/1000 {
+		return 0
+	}
+	return clampDuration(int64(duration*1000) / int64(timescale))
 }
 
-func parseTrakVideo(trak []byte) (int, int, VideoTrack) {
+func parseTrakVideo(trak []byte) (int, int, VideoTrack, int64) {
 	var tkhdW, tkhdH int
 	var rotated90 bool
 	var hdlrSeen, isVideo bool
 	var stsdW, stsdH int
+	var durationMs int64
 
 	walkBoxes(trak, func(boxType string, payload []byte) {
 		switch boxType {
@@ -182,6 +195,10 @@ func parseTrakVideo(trak []byte) (int, int, VideoTrack) {
 						if string(mPayload[8:12]) == "vide" {
 							isVideo = true
 						}
+					}
+				case "mdhd":
+					if durationMs == 0 {
+						durationMs = parseMvhdDurationMs(mPayload)
 					}
 				case "minf":
 					walkBoxes(mPayload, func(minfType string, minfPayload []byte) {
@@ -213,9 +230,9 @@ func parseTrakVideo(trak []byte) (int, int, VideoTrack) {
 		w, h = h, w
 	}
 	if w <= 0 || h <= 0 {
-		return 0, 0, track
+		return 0, 0, track, durationMs
 	}
-	return w, h, track
+	return w, h, track, durationMs
 }
 
 func parseTkhd(payload []byte) (int, int, bool) {
@@ -553,7 +570,9 @@ func probeAVI(r io.ReadSeeker, totalSize int64) (videoMeta, bool) {
 	}
 	var durMs int64
 	if microSecPerFrame > 0 && totalFrames > 0 {
-		durMs = int64(microSecPerFrame) * int64(totalFrames) / 1000
+		// uint32 乘积最大约 1.8e19，先转 uint64 再除，避免 int64 溢出。
+		micros := uint64(microSecPerFrame) * uint64(totalFrames)
+		durMs = clampDuration(int64(micros / 1000))
 	}
 	return videoMeta{Width: w, Height: h, DurationMs: durMs, VideoTrack: VideoTrackPresent}, true
 }
