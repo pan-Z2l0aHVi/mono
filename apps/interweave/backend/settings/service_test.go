@@ -2,6 +2,7 @@ package settings
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -263,5 +264,54 @@ func TestChangeListenerCanReadSettingsBack(t *testing.T) {
 	case <-done:
 	case <-time.After(5 * time.Second):
 		t.Fatal("UpdateSettings deadlocked: the change listener could not read settings back")
+	}
+}
+
+func TestUpdateSettingsAutoLaunchAndAutoCheckUpdates(t *testing.T) {
+	service, store := newTestService(t)
+	var applied []bool
+	service.SetAutoLaunchApplier(func(enabled bool) error {
+		applied = append(applied, enabled)
+		return nil
+	})
+
+	snap, err := service.UpdateSettings(context.Background(), SettingsPatch{
+		AutoLaunch:       ptr(true),
+		AutoCheckUpdates: ptr(true),
+	})
+	if err != nil {
+		t.Fatalf("update failed: %v", err)
+	}
+	if !snap.AutoLaunch || !snap.AutoCheckUpdates {
+		t.Fatalf("expected both flags enabled, got %+v", snap)
+	}
+	if len(applied) != 1 || !applied[0] {
+		t.Fatalf("expected applier called once with true, got %v", applied)
+	}
+
+	loaded, _ := store.Load()
+	if !loaded.AutoLaunch || !loaded.AutoCheckUpdates {
+		t.Fatalf("expected persisted flags, got %+v", loaded)
+	}
+}
+
+func TestUpdateSettingsAutoLaunchApplierFailureAbortsPersistence(t *testing.T) {
+	service, store := newTestService(t)
+	service.SetAutoLaunchApplier(func(enabled bool) error {
+		return errors.New("permission denied")
+	})
+
+	snap, err := service.UpdateSettings(context.Background(), SettingsPatch{
+		AutoLaunch: ptr(true),
+	})
+	if err == nil {
+		t.Fatal("expected error when auto-launch applier fails")
+	}
+	if snap.AutoLaunch {
+		t.Fatal("expected snapshot autoLaunch to stay false on applier error")
+	}
+	loaded, _ := store.Load()
+	if loaded.AutoLaunch {
+		t.Fatal("expected persisted autoLaunch to stay false on applier error")
 	}
 }

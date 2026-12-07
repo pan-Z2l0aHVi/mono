@@ -4,12 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/i18n"
-	"sync/atomic"
 )
 
 // State 表示更新弹窗与会话状态机的当前阶段。
@@ -253,6 +254,12 @@ func (c *Controller) TriggerCheck() {
 		c.staged = nil
 	}
 
+	// 若后台静默检查正在进行中，取消旧会话并由用户主动触发的新会话接管。
+	if c.activeCancel != nil {
+		c.activeCancel()
+		c.activeCancel = nil
+	}
+
 	c.sessionID++
 	sid := c.sessionID
 	ctx, cancel := context.WithCancel(context.Background())
@@ -271,17 +278,57 @@ func (c *Controller) TriggerCheck() {
 	c.mu.Unlock()
 
 	c.render(snap)
-	go c.runCheck(ctx, sid)
+	go c.runCheck(ctx, sid, false)
 }
 
-func (c *Controller) runCheck(ctx context.Context, sid uint64) {
+// TriggerSilentCheck 由应用启动时的「自动检查更新」触发：
+// - 不展示「正在检查」弹窗，已是最新版或网络出错时静默结束；
+// - 仅在发现更高版本时弹出与顶部菜单「检查更新」一致的更新弹窗。
+func (c *Controller) TriggerSilentCheck() {
+	c.mu.Lock()
+	if c.closed || c.windowVisible || c.state != StateIdle {
+		c.mu.Unlock()
+		return
+	}
+	c.sessionID++
+	sid := c.sessionID
+	ctx, cancel := context.WithCancel(context.Background())
+	c.activeCancel = cancel
+	c.state = StateChecking
+	c.windowVisible = false
+	c.activeRelease = nil
+	c.mu.Unlock()
+
+	go c.runCheck(ctx, sid, true)
+}
+
+func (c *Controller) finishSilentCheck(sid uint64) {
+	c.mu.Lock()
+	if c.sessionID == sid && c.state == StateChecking && !c.windowVisible {
+		c.activeCancel = nil
+		c.state = StateIdle
+		c.activeRelease = nil
+	}
+	c.mu.Unlock()
+}
+
+func (c *Controller) runCheck(ctx context.Context, sid uint64, silent bool) {
 	if c.fetcher == nil {
+		if silent {
+			c.finishSilentCheck(sid)
+			return
+		}
 		c.failSession(sid, i18n.T(c.locale(), i18n.KeyUpdaterErrNotInitialized), c.releasesURL)
 		return
 	}
 	info, err := c.fetcher.FetchLatestStable(ctx)
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
+			return
+		}
+		if silent {
+			log.Printf("interweave: silent update check failed: %v", err)
+			c.finishSilentCheck(sid)
 			return
 		}
 		c.failSession(sid, c.localizeError(err), c.releasesURL)
@@ -296,6 +343,12 @@ func (c *Controller) runCheck(ctx context.Context, sid uint64) {
 	c.activeCancel = nil
 
 	if info.Version.Compare(c.currentVersion) <= 0 {
+		if silent {
+			c.state = StateIdle
+			c.activeRelease = nil
+			c.mu.Unlock()
+			return
+		}
 		c.state = StateUpToDate
 		c.activeRelease = info
 		snap := UISnapshot{
@@ -313,6 +366,7 @@ func (c *Controller) runCheck(ctx context.Context, sid uint64) {
 	}
 
 	c.state = StateAvailable
+	c.windowVisible = true
 	c.activeRelease = info
 	notes := CleanReleaseNotes(info.Body)
 	if notes == "" {

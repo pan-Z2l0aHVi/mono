@@ -1064,3 +1064,66 @@ func TestParseOpenedPathsAndDeliverOpenedItemsBuffersUntilReady(t *testing.T) {
 		t.Fatalf("expected immediate dispatch after ready, got files=%v shown=%d", host.files, host.shown)
 	}
 }
+
+func TestDesktopShellInitStartsInLightModeWhenAutostartAndTrayEnabled(t *testing.T) {
+	host := &fakeDesktopHost{}
+	state := &fakeStateSource{minimizeToTray: true, locale: "zh-CN"}
+	sh := NewDesktopShell(host, state, Config{
+		MinSize:          WindowSize{Width: 400, Height: 600},
+		FallbackSize:     WindowSize{Width: 1280, Height: 800},
+		StartInLightMode: true,
+	})
+
+	sh.Init()
+
+	if sh.Presence() != PresenceLightMode {
+		t.Fatalf("expected PresenceLightMode, got %v", sh.Presence())
+	}
+	if sh.CurrentWindowID() != 0 {
+		t.Fatalf("expected no active window, got %d", sh.CurrentWindowID())
+	}
+	if len(host.createdIDs) != 0 {
+		t.Fatalf("expected zero created windows, got %v", host.createdIDs)
+	}
+	if len(host.dockVisible) == 0 || host.dockVisible[len(host.dockVisible)-1] != false {
+		t.Fatalf("expected dock hidden on light-mode startup, got %v", host.dockVisible)
+	}
+	if len(host.trayStates) == 0 {
+		t.Fatal("expected tray synced on light-mode startup")
+	}
+	lastTray := host.trayStates[len(host.trayStates)-1]
+	if !lastTray.Enabled || !lastTray.LightMode {
+		t.Fatalf("expected tray enabled + lightMode=true, got %+v", lastTray)
+	}
+
+	// 从托盘或二次拉起恢复主界面时，应按需创建首个主窗口并恢复 Dock。
+	sh.PresentWindow()
+	if sh.Presence() != PresenceVisible {
+		t.Fatalf("expected PresenceVisible after PresentWindow, got %v", sh.Presence())
+	}
+	if len(host.createdIDs) != 1 {
+		t.Fatalf("expected 1 created window after PresentWindow, got %v", host.createdIDs)
+	}
+	if host.dockVisible[len(host.dockVisible)-1] != true {
+		t.Fatalf("expected dock restored after PresentWindow, got %v", host.dockVisible)
+	}
+}
+
+func TestDesktopShellInitOpensWindowWhenAutostartWithoutTray(t *testing.T) {
+	host := &fakeDesktopHost{}
+	state := &fakeStateSource{minimizeToTray: false, locale: "zh-CN"}
+	sh := NewDesktopShell(host, state, Config{
+		MinSize:          WindowSize{Width: 400, Height: 600},
+		FallbackSize:     WindowSize{Width: 1280, Height: 800},
+		StartInLightMode: true,
+	})
+
+	sh.Init()
+
+	if sh.Presence() != PresenceVisible {
+		t.Fatalf("expected PresenceVisible when tray is disabled, got %v", sh.Presence())
+	}
+	if len(host.createdIDs) != 1 {
+		t.Fatalf("expected 1 created window, got %v", host.createdIDs)
+	}
+}

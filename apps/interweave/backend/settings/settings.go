@@ -289,6 +289,10 @@ type Settings struct {
 	Accent                string     `json:"accent"`
 	ReducedMotion         bool       `json:"reducedMotion"`
 	MinimizeToTrayOnClose bool       `json:"minimizeToTrayOnClose"`
+	// AutoLaunch 控制是否在 macOS / Windows 开机登录后自动启动应用，默认关闭。
+	AutoLaunch bool `json:"autoLaunch"`
+	// AutoCheckUpdates 控制是否在每次启动应用时后台静默检查更新，发现新版本后弹出更新窗口，默认关闭。
+	AutoCheckUpdates bool `json:"autoCheckUpdates"`
 	// Zoom 是界面缩放的百分比，只能取 zoomPresets 里的值。
 	Zoom int `json:"zoom"`
 	// MCPEnabled 控制是否启用本机内嵌 MCP Streamable HTTP 服务，默认关闭。
@@ -300,12 +304,14 @@ type Settings struct {
 // Defaults 返回首次启动（或设置损坏）时的取值。
 func Defaults() Settings {
 	return Settings{
-		Locale:     LocaleSystem,
-		Appearance: AppearanceSystem,
-		Accent:     defaultAccent,
-		Zoom:       defaultZoom,
-		MCPEnabled: false,
-		MCPPort:    defaultMCPPort,
+		Locale:           LocaleSystem,
+		Appearance:       AppearanceSystem,
+		Accent:           defaultAccent,
+		AutoLaunch:       false,
+		AutoCheckUpdates: false,
+		Zoom:             defaultZoom,
+		MCPEnabled:       false,
+		MCPPort:          defaultMCPPort,
 	}
 }
 

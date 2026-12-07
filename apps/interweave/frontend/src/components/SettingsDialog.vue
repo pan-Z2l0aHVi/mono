@@ -37,6 +37,8 @@ const {
   accent,
   reducedMotion,
   minimizeToTrayOnClose,
+  autoLaunch,
+  autoCheckUpdates,
   mcpEnabled,
   mcpPort,
   mcpStatus,
@@ -176,6 +178,14 @@ function handleMinimizeToTrayOnCloseChange(event: Event) {
   void settings.setMinimizeToTrayOnClose((event.currentTarget as WebUiSwitch).checked)
 }
 
+function handleAutoLaunchChange(event: Event) {
+  void settings.setAutoLaunch((event.currentTarget as WebUiSwitch).checked)
+}
+
+function handleAutoCheckUpdatesChange(event: Event) {
+  void settings.setAutoCheckUpdates((event.currentTarget as WebUiSwitch).checked)
+}
+
 function handleMCPEnabledChange(event: Event) {
   void settings.setMCPEnabled((event.currentTarget as WebUiSwitch).checked)
 }
@@ -313,6 +323,35 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
               :checked="minimizeToTrayOnClose"
               aria-label="关闭时最小化到托盘"
               @change="handleMinimizeToTrayOnCloseChange"
+            />
+          </div>
+
+          <div :class="settingsRowClass">
+            <div class="flex min-w-0 items-center gap-1">
+              <span class="text-sm text-(--wui-color-text)">开机自启</span>
+              <HelpTooltip
+                content="在 macOS 和 Windows 开机登录后自动启动应用；若已开启「关闭时最小化到托盘」，将以轻量模式在托盘后台启动，不打开主窗口"
+                label="开机自启说明"
+              />
+            </div>
+            <web-ui-switch :checked="autoLaunch" aria-label="开机自启" @change="handleAutoLaunchChange" />
+          </div>
+        </div>
+
+        <p :class="settingsCaptionClass">网络</p>
+        <div :class="settingsGroupClass">
+          <div :class="settingsRowClass">
+            <div class="flex min-w-0 items-center gap-1">
+              <span class="text-sm text-(--wui-color-text)">自动检查更新</span>
+              <HelpTooltip
+                content="每次启动应用时在后台检查是否有新版本，发现新版本时自动弹出更新提示"
+                label="自动检查更新说明"
+              />
+            </div>
+            <web-ui-switch
+              :checked="autoCheckUpdates"
+              aria-label="自动检查更新"
+              @change="handleAutoCheckUpdatesChange"
             />
           </div>
         </div>

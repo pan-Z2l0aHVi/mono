@@ -64,6 +64,8 @@ export const useSettingsStore = defineStore('settings', {
     accent: state => state.snapshot.accent,
     reducedMotion: state => state.snapshot.reducedMotion,
     minimizeToTrayOnClose: state => state.snapshot.minimizeToTrayOnClose,
+    autoLaunch: state => state.snapshot.autoLaunch,
+    autoCheckUpdates: state => state.snapshot.autoCheckUpdates,
     mcpEnabled: state => state.snapshot.mcpEnabled,
     mcpPort: state => state.snapshot.mcpPort,
     presets: state => state.snapshot.presets,
@@ -124,6 +126,12 @@ export const useSettingsStore = defineStore('settings', {
     },
     async setMinimizeToTrayOnClose(enabled: boolean, runtime?: SettingsRuntime) {
       await this.patch({ minimizeToTrayOnClose: enabled }, runtime)
+    },
+    async setAutoLaunch(enabled: boolean, runtime?: SettingsRuntime) {
+      await this.patch({ autoLaunch: enabled }, runtime)
+    },
+    async setAutoCheckUpdates(enabled: boolean, runtime?: SettingsRuntime) {
+      await this.patch({ autoCheckUpdates: enabled }, runtime)
     },
     async setMCPEnabled(enabled: boolean, runtime?: SettingsRuntime) {
       await this.patch({ mcpEnabled: enabled }, runtime)

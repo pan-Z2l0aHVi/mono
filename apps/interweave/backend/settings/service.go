@@ -27,6 +27,8 @@ type SettingsPatch struct {
 	Accent                *string     `json:"accent"`
 	ReducedMotion         *bool       `json:"reducedMotion"`
 	MinimizeToTrayOnClose *bool       `json:"minimizeToTrayOnClose"`
+	AutoLaunch            *bool       `json:"autoLaunch"`
+	AutoCheckUpdates      *bool       `json:"autoCheckUpdates"`
 	Zoom                  *int        `json:"zoom"`
 	MCPEnabled            *bool       `json:"mcpEnabled"`
 	MCPPort               *int        `json:"mcpPort"`
@@ -41,6 +43,8 @@ type Snapshot struct {
 	Accent                string         `json:"accent"`
 	ReducedMotion         bool           `json:"reducedMotion"`
 	MinimizeToTrayOnClose bool           `json:"minimizeToTrayOnClose"`
+	AutoLaunch            bool           `json:"autoLaunch"`
+	AutoCheckUpdates      bool           `json:"autoCheckUpdates"`
 	// Zoom 是界面缩放百分比，取值来自 ZoomPresets。
 	Zoom int `json:"zoom"`
 	// MCPEnabled 与 MCPPort 是 MCP 服务的持久化配置（运行态由 GetMCPStatus 独立暴露）。
@@ -59,6 +63,10 @@ type Snapshot struct {
 // ChangeListener 在设置变更保存成功后收到最新状态。菜单构建器据此决定是否重建：
 // 只有影响菜单可见项的设置才值得重建整棵菜单树。
 type ChangeListener func(Settings)
+
+// AutoLaunchApplier 将开机自启开关同步到操作系统登录项（macOS LaunchAgent / Windows Run 注册表）。
+// 同步失败时 UpdateSettings 会中止持久化并返回错误，保证磁盘设置与系统状态不漂移。
+type AutoLaunchApplier func(enabled bool) error
 
 // Service 是设置的 Wails 外观：读快照、合并写入、成功后推送快照。
 // 它是 settings 模块里唯一注册为 Wails Service 的类型。
@@ -79,6 +87,7 @@ type Service struct {
 	// 只读查询 MCP 运行态与触发端口冲突重试，不反向导入 backend/mcp。
 	mcpStatusProvider MCPStatusProvider
 	mcpRetry          MCPRetryFunc
+	autoLaunchApplier AutoLaunchApplier
 }
 
 // NewService 用已加载的设置组装外观。pending 是启动期累积的一次性警告。
@@ -121,6 +130,15 @@ func (s *Service) SetMCPRetry(retry MCPRetryFunc) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.mcpRetry = retry
+}
+
+// SetAutoLaunchApplier 注入操作系统级开机自启同步闭包，由 main.go 装配。
+//
+//wails:ignore
+func (s *Service) SetAutoLaunchApplier(applier AutoLaunchApplier) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.autoLaunchApplier = applier
 }
 
 // GetMCPStatus 返回本机 MCP 服务的实时运行态快照（不混入持久化 Snapshot）。
@@ -200,6 +218,12 @@ func (s *Service) UpdateSettings(ctx context.Context, patch SettingsPatch) (Snap
 		if patch.MinimizeToTrayOnClose != nil {
 			current.MinimizeToTrayOnClose = *patch.MinimizeToTrayOnClose
 		}
+		if patch.AutoLaunch != nil {
+			current.AutoLaunch = *patch.AutoLaunch
+		}
+		if patch.AutoCheckUpdates != nil {
+			current.AutoCheckUpdates = *patch.AutoCheckUpdates
+		}
 		if patch.Zoom != nil {
 			current.Zoom = *patch.Zoom
 		}
@@ -224,7 +248,22 @@ func (s *Service) update(apply func(Settings) Settings) (Snapshot, error) {
 	for _, warning := range warnings {
 		log.Printf("interweave: settings rejected part of an update: %s", warning)
 	}
+	autoLaunchChanged := normalized.AutoLaunch != s.settings.AutoLaunch
+	applier := s.autoLaunchApplier
+	if autoLaunchChanged && applier != nil {
+		if err := applier(normalized.AutoLaunch); err != nil {
+			resolved := s.resolvedLocale
+			snapshot := s.snapshotLocked(false)
+			s.mu.Unlock()
+			return snapshot, i18n.Errorf(resolved, i18n.KeySettingsErrAutoLaunchFailed, err)
+		}
+	}
 	if err := s.store.Save(normalized); err != nil {
+		if autoLaunchChanged && applier != nil {
+			if rbErr := applier(s.settings.AutoLaunch); rbErr != nil {
+				log.Printf("interweave: failed to roll back auto-launch after save error: %v", rbErr)
+			}
+		}
 		resolved := s.resolvedLocale
 		snapshot := s.snapshotLocked(false)
 		s.mu.Unlock()
@@ -338,6 +377,8 @@ func (s *Service) snapshotLocked(consumeWarnings bool) Snapshot {
 		Accent:                s.settings.Accent,
 		ReducedMotion:         s.settings.ReducedMotion,
 		MinimizeToTrayOnClose: s.settings.MinimizeToTrayOnClose,
+		AutoLaunch:            s.settings.AutoLaunch,
+		AutoCheckUpdates:      s.settings.AutoCheckUpdates,
 		Zoom:                  s.settings.Zoom,
 		MCPEnabled:            s.settings.MCPEnabled,
 		MCPPort:               s.settings.MCPPort,

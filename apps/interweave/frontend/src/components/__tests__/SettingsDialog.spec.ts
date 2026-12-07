@@ -220,9 +220,9 @@ describe('SettingsDialog', () => {
       expect(collapse.open).toBe(false)
       expect(collapse.querySelector('web-ui-input-number[aria-label="MCP 端口"]')).toBeTruthy()
 
-      const tooltip = mounted.host.querySelector<WebUiTooltip>('web-ui-tooltip')
+      const mcpHelpButton = buttonByLabel(mounted.host, '启用 MCP 服务说明')
+      const tooltip = mcpHelpButton.closest<WebUiTooltip>('web-ui-tooltip')
       expect(tooltip?.content).toBe('允许外部 AI 客户端通过本地 MCP 协议连接本 APP。仅建议在受信任的环境开启')
-      expect(buttonByLabel(mounted.host, '启用 MCP 服务说明')).toBeTruthy()
 
       toggle.checked = true
       toggle.dispatchEvent(new Event('change', { bubbles: true, composed: true }))
@@ -231,6 +231,45 @@ describe('SettingsDialog', () => {
       settings.applySnapshot({ ...settings.snapshot, mcpEnabled: true })
       await nextTick()
       expect(collapse.open).toBe(true)
+    } finally {
+      mounted.close()
+    }
+  })
+
+  it('常规分区展示通用-开机自启与网络-自动检查更新开关，复用 HelpTooltip 并回写 store', async () => {
+    const mounted = mountDialog(() => {})
+    const settings = useSettingsStore()
+    const setAutoLaunch = vi.spyOn(settings, 'setAutoLaunch').mockResolvedValue()
+    const setAutoCheckUpdates = vi.spyOn(settings, 'setAutoCheckUpdates').mockResolvedValue()
+
+    try {
+      await nextTick()
+
+      expect(mounted.host.textContent).toContain('开机自启')
+      expect(mounted.host.textContent).toContain('网络')
+      expect(mounted.host.textContent).toContain('自动检查更新')
+
+      const autoLaunchHelp = buttonByLabel(mounted.host, '开机自启说明').closest<WebUiTooltip>('web-ui-tooltip')
+      expect(autoLaunchHelp?.content).toContain('轻量模式')
+      expect(autoLaunchHelp?.getAttribute('trigger')).toBe('hover,focus')
+
+      const autoUpdateHelp = buttonByLabel(mounted.host, '自动检查更新说明').closest<WebUiTooltip>('web-ui-tooltip')
+      expect(autoUpdateHelp?.content).toContain('自动弹出更新提示')
+      expect(autoUpdateHelp?.getAttribute('trigger')).toBe('hover,focus')
+
+      const autoLaunchSwitch = mounted.host.querySelector<WebUiSwitch>('web-ui-switch[aria-label="开机自启"]')
+      if (!autoLaunchSwitch) throw new Error('开机自启开关未渲染')
+      expect(autoLaunchSwitch.checked).toBe(false)
+      autoLaunchSwitch.checked = true
+      autoLaunchSwitch.dispatchEvent(new Event('change', { bubbles: true, composed: true }))
+      expect(setAutoLaunch).toHaveBeenCalledWith(true)
+
+      const autoUpdateSwitch = mounted.host.querySelector<WebUiSwitch>('web-ui-switch[aria-label="自动检查更新"]')
+      if (!autoUpdateSwitch) throw new Error('自动检查更新开关未渲染')
+      expect(autoUpdateSwitch.checked).toBe(false)
+      autoUpdateSwitch.checked = true
+      autoUpdateSwitch.dispatchEvent(new Event('change', { bubbles: true, composed: true }))
+      expect(setAutoCheckUpdates).toHaveBeenCalledWith(true)
     } finally {
       mounted.close()
     }

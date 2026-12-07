@@ -12,6 +12,8 @@ function snapshot(overrides: Partial<Snapshot> = {}): Snapshot {
     accent: '#0088fe',
     reducedMotion: false,
     minimizeToTrayOnClose: false,
+    autoLaunch: false,
+    autoCheckUpdates: false,
     zoom: 100,
     mcpEnabled: false,
     mcpPort: 38416,
@@ -278,6 +280,8 @@ describe('snapshot guard', () => {
     expect(isSnapshot({ appearance: 'dark' })).toBe(false)
     expect(isSnapshot({ ...snapshot(), presets: 'nope' })).toBe(false)
     expect(isSnapshot({ ...snapshot(), minimizeToTrayOnClose: 'yes' })).toBe(false)
+    expect(isSnapshot({ ...snapshot(), autoLaunch: 'yes' })).toBe(false)
+    expect(isSnapshot({ ...snapshot(), autoCheckUpdates: 'yes' })).toBe(false)
     expect(isSnapshot({ ...snapshot(), zoom: '110' })).toBe(false)
     expect(isSnapshot({ ...snapshot(), zoomPresets: 'nope' })).toBe(false)
   })
