@@ -332,6 +332,9 @@ function handleImageError() {
 function handleVideoCoverLoadedMetadata(event: Event) {
   const video = event.target as HTMLVideoElement | null
   if (!video) return
+  if (video.readyState >= 1) {
+    videoCoverReady.value = true
+  }
   const preferred = props.resource.preferred
   const w = video.videoWidth || 0
   const h = video.videoHeight || 0

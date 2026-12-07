@@ -735,9 +735,10 @@ func (s *Library) applyExclusionsToLinkedSources(
 	if err != nil {
 		return nil, nil, err
 	}
-	var pendingRemoval []string
+	matchedSourceIDsByResource := make(map[string]map[string]bool)
+	var candidateResourceIDs []string
+	seenCandidate := make(map[string]bool)
 	var detachSourceIDs []string
-	seenRemoval := make(map[string]bool)
 	for _, item := range linked {
 		rel, ok := SyncRelativePath(folder.RootPath, item.Location)
 		if !ok {
@@ -754,9 +755,15 @@ func (s *Library) applyExclusionsToLinkedSources(
 			continue
 		}
 		if IsUneditedAutoSynced(item) {
-			if !seenRemoval[item.ResourceID] {
-				seenRemoval[item.ResourceID] = true
-				pendingRemoval = append(pendingRemoval, item.ResourceID)
+			set := matchedSourceIDsByResource[item.ResourceID]
+			if set == nil {
+				set = make(map[string]bool)
+				matchedSourceIDsByResource[item.ResourceID] = set
+			}
+			set[item.SourceID] = true
+			if !seenCandidate[item.ResourceID] {
+				seenCandidate[item.ResourceID] = true
+				candidateResourceIDs = append(candidateResourceIDs, item.ResourceID)
 			}
 		} else {
 			detachSourceIDs = append(detachSourceIDs, item.SourceID)
@@ -765,17 +772,32 @@ func (s *Library) applyExclusionsToLinkedSources(
 
 	var removedIDs []string
 	var removedSourceIDs []string
-	if len(pendingRemoval) > 0 {
-		sourcesByResource, err := s.sources.ListByResources(ctx, tx, pendingRemoval)
+	if len(candidateResourceIDs) > 0 {
+		sourcesByResource, err := s.sources.ListByResources(ctx, tx, candidateResourceIDs)
 		if err != nil {
 			return nil, nil, err
 		}
-		for _, resourceID := range pendingRemoval {
+		for _, resourceID := range candidateResourceIDs {
+			sources := sourcesByResource[resourceID]
+			matchedSet := matchedSourceIDsByResource[resourceID]
+			allMatched := len(sources) > 0
+			for _, src := range sources {
+				if !matchedSet[src.ID] {
+					allMatched = false
+					break
+				}
+			}
+			if !allMatched {
+				for srcID := range matchedSet {
+					detachSourceIDs = append(detachSourceIDs, srcID)
+				}
+				continue
+			}
 			if err := s.resources.Delete(ctx, tx, resourceID); err != nil && !errors.Is(err, storage.ErrResourceNotFound) {
 				return nil, nil, err
 			}
 			removedIDs = append(removedIDs, resourceID)
-			for _, src := range sourcesByResource[resourceID] {
+			for _, src := range sources {
 				removedSourceIDs = append(removedSourceIDs, src.ID)
 			}
 		}

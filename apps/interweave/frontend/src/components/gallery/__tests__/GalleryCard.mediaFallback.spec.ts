@@ -121,6 +121,11 @@ describe('GalleryCard：远程图像与视频链接封面兜底', () => {
       expect(coverVideo?.getAttribute('preload')).toBe('metadata')
       expect(coverVideo?.hasAttribute('crossorigin')).toBe(false)
 
+      Object.defineProperty(coverVideo!, 'readyState', { value: 1, configurable: true })
+      coverVideo!.dispatchEvent(new Event('loadedmetadata'))
+      await nextTick()
+      expect(coverVideo?.classList.contains('opacity-100')).toBe(true)
+
       bumpThumbnailVersion('vid-url-1')
       await nextTick()
 
