@@ -15,6 +15,7 @@ import {
   tablerClockPlus,
   tablerSortAscendingLetters
 } from '@greypan/web-ui/icons'
+import { useElementSize } from '@vueuse/core'
 import { computed, nextTick, ref } from 'vue'
 
 import { focusLitControl } from '@/composables/useEditorFocusRestore'
@@ -66,11 +67,24 @@ const emit = defineEmits<{
   forward: []
 }>()
 
+const toolbarRef = ref<HTMLElement>()
 const searchInputRef = ref<WebUiInput>()
 const searchButtonRef = ref<HTMLElement>()
 const controlsRef = ref<HTMLElement>()
 const selectButtonRef = ref<HTMLElement>()
 const confirmButtonRef = ref<HTMLElement>()
+
+// 按 header 自身宽度决定分段控制器是否独占一行，避免桌面端侧边栏展开时与右侧工具簇重叠
+const HEADER_SEGMENTED_STACK_WIDTH = 720
+const HEADER_SEGMENTED_STACK_SEARCH_WIDTH = 1040
+const { width: toolbarWidth } = useElementSize(toolbarRef)
+const stackSegmented = computed(() => {
+  if (props.mobile) return true
+  const width = toolbarWidth.value
+  if (width <= 0) return false
+  const threshold = props.searchOpen ? HEADER_SEGMENTED_STACK_SEARCH_WIDTH : HEADER_SEGMENTED_STACK_WIDTH
+  return width < threshold
+})
 
 const advancedFilterCount = computed(
   () =>
@@ -149,7 +163,7 @@ function formatSourceLabel(value: SourceType) {
 </script>
 
 <template>
-  <div class="w-full">
+  <div ref="toolbarRef" class="w-full">
     <!-- 主 Header 行：桌面端左侧导航 + 中间居中分段控制器 + 右侧工具簇；移动端仅保留右侧工具簇 -->
     <div
       class="relative isolate flex gap-3 items-center px-8 py-3 mobile:px-3 mobile:pl-[calc(var(--wui-layout-mobile-toggle-left,8px)+44px)]"
@@ -171,7 +185,7 @@ function formatSourceLabel(value: SourceType) {
       </div>
 
       <div
-        v-if="!mobile"
+        v-if="!stackSegmented"
         class="pointer-events-none [&>*]:pointer-events-auto flex items-center justify-center shrink-0 min-w-0"
       >
         <web-ui-segmented
@@ -271,8 +285,9 @@ function formatSourceLabel(value: SourceType) {
       </div>
     </div>
 
-    <!-- 移动端分段控制器独占一行，避免与右上角工具簇重叠 -->
-    <div v-if="mobile" class="flex justify-center px-3 pb-2">
+    <!-- 窄 header 或移动端时分段控制器独占一行，避免与右上角工具簇重叠 -->
+    <div v-if="stackSegmented" class="relative isolate flex justify-center px-8 mobile:px-3 pb-2">
+      <div data-window-drag aria-hidden="true" class="absolute inset-0 -z-10 select-none" />
       <web-ui-segmented
         variant="inset"
         aria-label="媒体类型筛选"

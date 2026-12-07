@@ -60,8 +60,7 @@ const { width: containerWidth } = useElementSize(containerRef)
 function computeLanes(width: number, cardSize: GalleryCardSize): number {
   if (!width || width <= 0) return 3
   const minColWidth = GALLERY_CARD_SIZE_WIDTH[cardSize]
-  if (width < minColWidth * 2 + GAP) return 2
-  return Math.max(2, Math.floor((width + GAP) / (minColWidth + GAP)))
+  return Math.max(1, Math.floor((width + GAP) / (minColWidth + GAP)))
 }
 
 const lanes = ref<number | null>(null)

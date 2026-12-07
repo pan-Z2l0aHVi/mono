@@ -447,7 +447,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
   animation: scan-shimmer 1.1s linear infinite;
 }
 
-:global(.dark) .scan-status-active::after {
+:global(.dark .scan-status-active::after) {
   background: linear-gradient(105deg, transparent 25%, rgb(255 255 255 / 0.14) 50%, transparent 75%);
 }
 
@@ -466,7 +466,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
   animation: none;
 }
 
-:global(web-ui-theme[motion='reduced']) .scan-status-active::after {
+:global(web-ui-theme[motion='reduced'] .scan-status-active::after) {
   content: none;
   animation: none;
 }
