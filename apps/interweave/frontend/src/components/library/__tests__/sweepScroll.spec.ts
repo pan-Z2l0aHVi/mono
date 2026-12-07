@@ -12,7 +12,7 @@ import {
   type SweepBlockerTarget,
   SweepScrollController,
   type SweepGestureTarget
-} from '../sweepScroll'
+} from '@/composables/sweepScroll'
 
 /*
  * 只测 controller 的状态机与物理，不 mount 组件：行命中、勾选、滚动面与时间源全部用

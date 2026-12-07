@@ -415,15 +415,7 @@ export class WebUiLayout extends LitElement {
     `
 
     const header = html`
-      <header class="${classMap({ 'wui-glow': this.headerGlow })}">
-        ${
-          this.headerGlow
-            ? html`
-                <span class="header-glow-layer is-far" aria-hidden="true"></span>
-                <span class="header-glow-layer is-mid" aria-hidden="true"></span>
-              `
-            : nothing
-        }
+      <header class="${classMap({ 'wui-glow': this.headerGlow, 'wui-glow-bottom': this.headerGlow })}">
         ${
           this.mobile && showSidebar
             ? html`

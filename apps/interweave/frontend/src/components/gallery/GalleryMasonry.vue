@@ -5,6 +5,7 @@ import { WindowMasonry } from 'virtua/vue'
 import { computed, nextTick, onMounted, onScopeDispose, ref, watch } from 'vue'
 
 import ResourceContextMenuItems from '@/components/library/ResourceContextMenuItems.vue'
+import { SweepScrollController } from '@/composables/sweepScroll'
 import { copyShortcutHint as getCopyShortcutHint } from '@/services/runtime'
 import { GALLERY_CARD_SIZE_WIDTH, type GalleryCardSize } from '@/stores/gallery'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
@@ -29,6 +30,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   openPreview: [resource: ResourceView]
   toggleChecked: [resource: ResourceView]
+  setChecked: [resourceId: string, checked: boolean]
   hoverEnter: [resourceId: string]
   hoverLeave: [resourceId: string]
   masonryScroll: []
@@ -174,7 +176,45 @@ function closeContextMenu() {
   contextMenuRef.value?.close()
 }
 
+function cardIdAt(clientX: number, clientY: number) {
+  const element = document.elementFromPoint(clientX, clientY)
+  if (!(element instanceof Element)) return null
+  const card = element.closest<HTMLElement>('[data-gallery-card]')
+  return card?.dataset.resourceId ?? null
+}
+
+const sweep = new SweepScrollController({
+  isEnabled: () => props.selectionMode,
+  resolveTargetId: target => {
+    if (target.closest('web-ui-checkbox, web-ui-button')) return null
+    return target.closest<HTMLElement>('[data-gallery-card]')?.dataset.resourceId ?? null
+  },
+  hitTest: cardIdAt,
+  isRowChecked: id => checkedSet.value.has(id),
+  setChecked: (resourceId, checked) => emit('setChecked', resourceId, checked),
+  viewport: {
+    innerHeight: () => window.innerHeight,
+    scrollY: () => window.scrollY,
+    maxScrollY: () => Math.max(document.documentElement.scrollHeight - window.innerHeight, 0),
+    scrollTo: top => window.scrollTo({ top })
+  },
+  scheduler: {
+    requestFrame: callback => requestAnimationFrame(callback),
+    cancelFrame: handle => cancelAnimationFrame(handle),
+    setTimeout: (callback, delay) => window.setTimeout(callback, delay),
+    clearTimeout: handle => window.clearTimeout(handle as number)
+  },
+  gestureTarget: window,
+  blockerTarget: document
+})
+
+function handleCardToggleChecked(resource: ResourceView) {
+  if (sweep.consumeRowClick()) return
+  emit('toggleChecked', resource)
+}
+
 async function handleCardContextMenu(resource: ResourceView, event: MouseEvent) {
+  if (sweep.isContextMenuSuppressed()) return
   if (props.selectionMode && !checkedSet.value.has(resource.id)) {
     closeContextMenu()
     return
@@ -215,6 +255,7 @@ onMounted(() => {
 })
 
 onScopeDispose(() => {
+  sweep.dispose()
   if (lanesTimer !== null) clearTimeout(lanesTimer)
   if (scrollIdleTimer !== null) clearTimeout(scrollIdleTimer)
   window.removeEventListener('scroll', handleWindowScroll, { capture: true })
@@ -226,7 +267,12 @@ const checkedSet = computed(() => new Set(props.checkedIds))
 
 <template>
   <web-ui-context-menu ref="contextMenuRef" class="block w-full min-w-0" @contextmenu.capture="handleHostContextMenu">
-    <div ref="containerRef" class="w-full min-w-0" :class="{ 'pointer-events-none': isScrolling }">
+    <div
+      ref="containerRef"
+      class="w-full min-w-0"
+      :class="{ 'pointer-events-none': isScrolling && !selectionMode }"
+      @pointerdown="sweep.handlePointerDown"
+    >
       <WindowMasonry
         v-if="lanes !== null"
         :data="resources"
@@ -248,7 +294,7 @@ const checkedSet = computed(() => new Set(props.checkedIds))
             :audio-progress="playingAudioId === item.id ? audioProgress : 0"
             :audio-current-time-ms="playingAudioId === item.id ? (audioCurrentTimeMs ?? 0) : 0"
             @open-preview="emit('openPreview', $event)"
-            @toggle-checked="emit('toggleChecked', $event)"
+            @toggle-checked="handleCardToggleChecked"
             @hover-enter="emit('hoverEnter', $event)"
             @hover-leave="emit('hoverLeave', $event)"
             @toggle-audio="emit('toggleAudio', $event)"
