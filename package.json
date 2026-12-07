@@ -7,7 +7,7 @@
     "prepare": "vp config && node scripts/maintenance/install-git-hooks.mjs",
     "clean": "bash scripts/maintenance/clean.sh",
     "build": "turbo build",
-    "test": "turbo test",
+    "test": "turbo test --concurrency=50%",
     "commit": "git-cz",
     "publish-new-pack": "bash scripts/workflow/publish-new-pack.sh",
     "check-pre-commit": "turbo run build --filter=@greypan/monorepo-kit && node scripts/checks/check-pre-commit.mjs",
