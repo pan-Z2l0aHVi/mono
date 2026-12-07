@@ -152,6 +152,39 @@ func TestEndToEndMCPToolsAndSecurityMiddleware(t *testing.T) {
 	reqSecFetch.Header.Set("Sec-Fetch-Site", "cross-site")
 	checkStatus("Sec-Fetch-Site blocked", reqSecFetch, http.StatusForbidden)
 
+	// 非浏览器 fetch 客户端（如 Node undici）会发送 Sec-Fetch-Mode/Dest 但从不发送
+	// Sec-Fetch-Site：这类请求必须放行，否则所有基于 fetch 的本地 MCP 客户端都会被误判成浏览器。
+	rpcBody := `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`
+	checkAllowed := func(name string, req *http.Request) {
+		t.Helper()
+		resp, err := httpClient.Do(req)
+		if err != nil {
+			t.Fatalf("%s: request failed: %v", name, err)
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("%s: got status %d, want %d", name, resp.StatusCode, http.StatusOK)
+		}
+	}
+	for _, header := range [][2]string{
+		{"Sec-Fetch-Mode", "cors"},
+		{"Sec-Fetch-Dest", "empty"},
+	} {
+		req, _ := http.NewRequest(http.MethodPost, endpoint, strings.NewReader(rpcBody))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		req.Header.Set(header[0], header[1])
+		checkAllowed(header[0]+" without Sec-Fetch-Site allowed", req)
+	}
+
+	reqAllFetchHeaders, _ := http.NewRequest(http.MethodPost, endpoint, strings.NewReader(rpcBody))
+	reqAllFetchHeaders.Header.Set("Content-Type", "application/json")
+	reqAllFetchHeaders.Header.Set("Accept", "application/json, text/event-stream")
+	reqAllFetchHeaders.Header.Set("Sec-Fetch-Site", "cross-site")
+	reqAllFetchHeaders.Header.Set("Sec-Fetch-Mode", "cors")
+	reqAllFetchHeaders.Header.Set("Sec-Fetch-Dest", "empty")
+	checkStatus("Sec-Fetch-Site still blocked with Mode/Dest", reqAllFetchHeaders, http.StatusForbidden)
+
 	reqBadHost, _ := http.NewRequest(http.MethodPost, endpoint, strings.NewReader("{}"))
 	reqBadHost.Host = fmt.Sprintf("evil.example:%d", port)
 	reqBadHost.Header.Set("Content-Type", "application/json")
@@ -160,6 +193,29 @@ func TestEndToEndMCPToolsAndSecurityMiddleware(t *testing.T) {
 	req415, _ := http.NewRequest(http.MethodPost, endpoint, strings.NewReader("{}"))
 	req415.Header.Set("Content-Type", "text/plain")
 	checkStatus("non-json content-type blocked", req415, http.StatusUnsupportedMediaType)
+
+	// 1c. 复刻 Node undici 的请求头（恒定注入 Sec-Fetch-Mode/Dest，从不带 Sec-Fetch-Site），
+	// 走完整 initialize → tools/list → tools/call 链路，锁定「基于 fetch 的客户端可用」回归。
+	undiciLike := mcpSDK.NewClient(&mcpSDK.Implementation{Name: "undici-like", Version: "1.0.0"}, nil)
+	undiciSession, err := undiciLike.Connect(ctx, &mcpSDK.StreamableClientTransport{
+		Endpoint:   endpoint,
+		HTTPClient: &http.Client{Timeout: 5 * time.Second, Transport: secFetchModeTransport{base: http.DefaultTransport}},
+	}, nil)
+	if err != nil {
+		t.Fatalf("undici-like client.Connect: %v", err)
+	}
+	defer undiciSession.Close()
+	undiciTools, err := undiciSession.ListTools(ctx, nil)
+	if err != nil {
+		t.Fatalf("undici-like ListTools: %v", err)
+	}
+	if len(undiciTools.Tools) == 0 {
+		t.Fatalf("undici-like ListTools returned no tools")
+	}
+	undiciTags, err := undiciSession.CallTool(ctx, &mcpSDK.CallToolParams{Name: "library_list_tags", Arguments: map[string]any{}})
+	if err != nil || undiciTags.IsError {
+		t.Fatalf("undici-like library_list_tags failed: err=%v res=%+v", err, undiciTags)
+	}
 
 	// 2. 用官方 MCP Client 端到端验证 7 个只读工具
 	client := mcpSDK.NewClient(&mcpSDK.Implementation{Name: "test-client", Version: "1.0.0"}, nil)
@@ -357,6 +413,17 @@ func TestReconcileListenBeforeStopRetryAndPermanentClose(t *testing.T) {
 	if st := srv.Status(); st.State != interweaveMCP.StateStopped {
 		t.Fatalf("expected permanently closed server to ignore Reconcile, got %+v", st)
 	}
+}
+
+// secFetchModeTransport 复刻 Node undici（内置 fetch）的请求特征：恒定向每个请求注入
+// Sec-Fetch-Mode/Dest，且从不发送 Sec-Fetch-Site。用于锁定非浏览器 fetch 客户端的可用性。
+type secFetchModeTransport struct{ base http.RoundTripper }
+
+func (t secFetchModeTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	clone := req.Clone(req.Context())
+	clone.Header.Set("Sec-Fetch-Mode", "cors")
+	clone.Header.Set("Sec-Fetch-Dest", "empty")
+	return t.base.RoundTrip(clone)
 }
 
 func mustUnmarshalStructured(t *testing.T, structured any, dst any) {
