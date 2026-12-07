@@ -462,24 +462,34 @@ func (s *Library) RemoveSyncFolderDetailed(ctx context.Context, folderID string,
 		if err != nil {
 			return err
 		}
-		sourceIDsByResource := make(map[string][]string, len(linked))
-		for _, item := range linked {
-			sourceIDsByResource[item.ResourceID] = append(sourceIDsByResource[item.ResourceID], item.SourceID)
-		}
 		seenRes := make(map[string]bool)
+		var pendingRemoval []string
 		for _, item := range linked {
 			if seenRes[item.ResourceID] {
 				continue
 			}
 			seenRes[item.ResourceID] = true
 			if removeUnedited && IsUneditedAutoSynced(item) {
-				if err := s.resources.Delete(ctx, tx, item.ResourceID); err != nil && !errors.Is(err, storage.ErrResourceNotFound) {
-					return err
-				}
-				removedIDs = append(removedIDs, item.ResourceID)
-				removedSourceIDs = append(removedSourceIDs, sourceIDsByResource[item.ResourceID]...)
+				pendingRemoval = append(pendingRemoval, item.ResourceID)
 			} else {
 				keptIDs = append(keptIDs, item.ResourceID)
+			}
+		}
+		// 级联删除会移除 Resource 的全部 Source，不只本文件夹关联的那一条；
+		// 与 DeleteResource / DeleteAutoSyncedResource 一样按 Resource 取全量 Source 再清理探测缓存。
+		if len(pendingRemoval) > 0 {
+			sourcesByResource, err := s.sources.ListByResources(ctx, tx, pendingRemoval)
+			if err != nil {
+				return err
+			}
+			for _, resourceID := range pendingRemoval {
+				if err := s.resources.Delete(ctx, tx, resourceID); err != nil && !errors.Is(err, storage.ErrResourceNotFound) {
+					return err
+				}
+				removedIDs = append(removedIDs, resourceID)
+				for _, src := range sourcesByResource[resourceID] {
+					removedSourceIDs = append(removedSourceIDs, src.ID)
+				}
 			}
 		}
 		if err := s.sync.DeleteFolder(ctx, tx, folderID); err != nil {
