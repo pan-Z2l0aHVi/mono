@@ -42,6 +42,15 @@ function discoverPublicNpmPackages(repoRoot) {
   return names
 }
 
+const TURBO_TEST_CONCURRENCY = '50%'
+
+export function buildTurboTestArgs({ affected = false, nativeInterweave = true } = {}) {
+  const args = ['exec', 'turbo', 'run', 'test', `--concurrency=${TURBO_TEST_CONCURRENCY}`]
+  if (affected) args.push('--affected')
+  if (!nativeInterweave) args.push('--filter=!@greypan/interweave')
+  return args
+}
+
 export function parsePrePushLines(stdinText) {
   const refs = []
   for (const rawLine of stdinText.split(/\r?\n/)) {
@@ -341,9 +350,7 @@ function main() {
       mustRun('go', ['vet', './...'], { cwd: path.join(repoRoot, 'apps/user-server') })
     }
     mustRun('pnpm', ['run', 'check-pack'], { cwd: repoRoot })
-    const fullTestArgs = ['exec', 'turbo', 'run', 'test']
-    if (!nativeInterweave) fullTestArgs.push('--filter=!@greypan/interweave')
-    mustRun('pnpm', fullTestArgs, { cwd: repoRoot })
+    mustRun('pnpm', buildTurboTestArgs({ affected: false, nativeInterweave }), { cwd: repoRoot })
     runScriptTests(repoRoot, nativeInterweave)
     mustRun('pnpm', ['run', 'check-context'], { cwd: repoRoot })
     return
@@ -358,9 +365,7 @@ function main() {
   }
 
   if (!routing.isDocsOnly) {
-    const testArgs = ['exec', 'turbo', 'run', 'test', '--affected']
-    if (!nativeInterweave) testArgs.push('--filter=!@greypan/interweave')
-    mustRun('pnpm', testArgs, { cwd: repoRoot, env: turboEnv })
+    mustRun('pnpm', buildTurboTestArgs({ affected: true, nativeInterweave }), { cwd: repoRoot, env: turboEnv })
 
     if (existingChangedFiles.length > 0) {
       mustRun('pnpm', ['exec', 'vp', 'check', '--no-error-on-unmatched-pattern', ...existingChangedFiles], {

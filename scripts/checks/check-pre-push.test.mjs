@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 
-import { classifyChangedFiles, parsePrePushLines } from './check-pre-push.mjs'
+import { buildTurboTestArgs, classifyChangedFiles, parsePrePushLines } from './check-pre-push.mjs'
 
 const repoRoot = path.resolve(import.meta.dirname, '../..')
 const scriptPath = path.join(import.meta.dirname, 'check-pre-push.mjs')
@@ -70,6 +70,41 @@ const scriptPath = path.join(import.meta.dirname, 'check-pre-push.mjs')
   const hookScriptChange = classifyChangedFiles(['.agents/hooks/pre-tool-guard.mjs'], repoRoot, 'HEAD', 'HEAD')
   assert.equal(hookScriptChange.isDocsOnly, false)
   assert.equal(hookScriptChange.touchesScripts, true)
+}
+
+{
+  assert.deepEqual(buildTurboTestArgs({ affected: false, nativeInterweave: true }), [
+    'exec',
+    'turbo',
+    'run',
+    'test',
+    '--concurrency=50%'
+  ])
+  assert.deepEqual(buildTurboTestArgs({ affected: false, nativeInterweave: false }), [
+    'exec',
+    'turbo',
+    'run',
+    'test',
+    '--concurrency=50%',
+    '--filter=!@greypan/interweave'
+  ])
+  assert.deepEqual(buildTurboTestArgs({ affected: true, nativeInterweave: true }), [
+    'exec',
+    'turbo',
+    'run',
+    'test',
+    '--concurrency=50%',
+    '--affected'
+  ])
+  assert.deepEqual(buildTurboTestArgs({ affected: true, nativeInterweave: false }), [
+    'exec',
+    'turbo',
+    'run',
+    'test',
+    '--concurrency=50%',
+    '--affected',
+    '--filter=!@greypan/interweave'
+  ])
 }
 
 console.log('scripts/checks/check-pre-push.test.mjs: all assertions passed')
