@@ -1,5 +1,11 @@
 import { definePlugin } from '@greypan/js-kit'
 
+import {
+  buildAdaptiveThumbnailUrl,
+  isCrossOriginMediaUrl,
+  selectThumbnailSizeTier
+} from '@/components/library/thumbnail'
+
 import { computeMinZoom, resolveLodTier, worldToScreen } from './camera'
 import { evaluateUniversePositions, resolveTargetWorldPosition } from './kinematics'
 import { getKindColorSpec, getNodeColorSpec, MAP_PALETTES } from './palette'
@@ -193,6 +199,9 @@ export const defineMapCanvasRenderer = () =>
 
     // 微观 LOD 简单 Map 缩略图缓存
     const thumbCache = new Map<string, ThumbEntry>()
+    const thumbLastLoadedByBase = new Map<string, HTMLImageElement>()
+    const thumbTierByBase = new Map<string, number>()
+    let thumbEpoch = 0
     let lastThumbVersion = 0
 
     // 双态 rAF 调度状态
@@ -227,7 +236,10 @@ export const defineMapCanvasRenderer = () =>
       // thumbVersion 变化时清空微观缩略图缓存
       if (next.thumbVersion !== lastThumbVersion) {
         lastThumbVersion = next.thumbVersion
+        thumbEpoch++
         thumbCache.clear()
+        thumbLastLoadedByBase.clear()
+        thumbTierByBase.clear()
       }
 
       // 拓扑哈希变更且非首次空态载入：记录每个存续天体（含彗星↔行星流转）的初始位移差用于 ~400ms 平滑过渡
@@ -362,7 +374,10 @@ export const defineMapCanvasRenderer = () =>
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', handleVisibilityChange)
       }
+      thumbEpoch++
       thumbCache.clear()
+      thumbLastLoadedByBase.clear()
+      thumbTierByBase.clear()
     }
 
     function isOrbitalClockActive(): boolean {
@@ -471,24 +486,39 @@ export const defineMapCanvasRenderer = () =>
       }
     }
 
-    function getOrRequestThumbnail(url: string): HTMLImageElement | null {
-      if (!url || typeof Image === 'undefined') return null
-      const cached = thumbCache.get(url)
+    function getOrRequestThumbnail(baseUrl: string, screenDiameter: number): HTMLImageElement | null {
+      if (!baseUrl || typeof Image === 'undefined') return null
+      const prevTier = thumbTierByBase.get(baseUrl)
+      const tier = selectThumbnailSizeTier(screenDiameter, screenDiameter, dpr, prevTier)
+      thumbTierByBase.set(baseUrl, tier)
+      const resolvedUrl = buildAdaptiveThumbnailUrl(baseUrl, tier) ?? baseUrl
+
+      const cached = thumbCache.get(resolvedUrl)
       if (cached) {
-        return cached.status === 'loaded' ? cached.img : null
+        if (cached.status === 'loaded') {
+          thumbLastLoadedByBase.set(baseUrl, cached.img)
+          return cached.img
+        }
+        return thumbLastLoadedByBase.get(baseUrl) ?? null
       }
       const img = new Image()
+      if (isCrossOriginMediaUrl(resolvedUrl)) {
+        img.crossOrigin = 'anonymous'
+      }
+      const epoch = thumbEpoch
       const entry: ThumbEntry = { status: 'loading', img }
-      thumbCache.set(url, entry)
+      thumbCache.set(resolvedUrl, entry)
       img.onload = () => {
+        if (destroyed || epoch !== thumbEpoch) return
         entry.status = 'loaded'
-        if (!destroyed) requestFrame()
+        thumbLastLoadedByBase.set(baseUrl, img)
+        requestFrame()
       }
       img.onerror = () => {
         entry.status = 'error'
       }
-      img.src = url
-      return null
+      img.src = resolvedUrl
+      return thumbLastLoadedByBase.get(baseUrl) ?? null
     }
 
     function buildHighlightSets() {
@@ -926,7 +956,7 @@ export const defineMapCanvasRenderer = () =>
         const spec = getNodeColorSpec(theme, s.color)
         const isHl = hl.highlightedStars.has(s.id)
         const isSearch = state.searchPreviewIds.has(s.id)
-        const r = Math.max(s.radius, 6.5 / z)
+        const r = s.radius
 
         ctx.save()
         ctx.globalAlpha = hl.hasActive && !isHl && !isSearch ? 0.34 : 1
@@ -986,7 +1016,7 @@ export const defineMapCanvasRenderer = () =>
       renderCtx.arc(x, y, r + 2.0, 0, Math.PI * 2)
       renderCtx.fill()
 
-      const thumb = lod === 'micro' && thumbnailUrl ? getOrRequestThumbnail(thumbnailUrl) : null
+      const thumb = lod === 'micro' && thumbnailUrl ? getOrRequestThumbnail(thumbnailUrl, r * 2 * camera.zoom) : null
       if (thumb && thumb.naturalWidth > 0 && thumb.naturalHeight > 0) {
         renderCtx.save()
         renderCtx.beginPath()
@@ -1037,7 +1067,7 @@ export const defineMapCanvasRenderer = () =>
         const p = pos.stars.get(s.id)
         if (!p) continue
         const pt = worldToScreen(p, cam, viewport)
-        const sr = Math.max(s.radius * z, 6.5)
+        const sr = s.radius * z
         placedBoxes.push({ x: pt.x - sr, y: pt.y - sr, w: sr * 2, h: sr * 2 })
       }
       if (lod === 'micro') {
@@ -1076,7 +1106,7 @@ export const defineMapCanvasRenderer = () =>
         const p = pos.stars.get(s.id)
         if (!p) return
         const pt = worldToScreen(p, cam, viewport)
-        const screenR = Math.max(s.radius * z, 6.5)
+        const screenR = s.radius * z
         const spec = getNodeColorSpec(theme, s.color)
         renderCtx.font = `700 ${starFs}px -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif`
         const text = `${s.name} (${s.resourceCount})`

@@ -1,0 +1,421 @@
+import { computed, type MaybeRefOrGetter, onMounted, onScopeDispose, ref, type Ref, toValue, watch } from 'vue'
+
+import { buildAdaptiveThumbnailUrl, selectThumbnailSizeTier } from '@/components/library/thumbnail'
+
+export interface ThumbnailSlotState {
+  key: number
+  src: string | null
+  ready: boolean
+}
+
+export interface UseAdaptiveThumbnailOptions {
+  targetRef: Ref<HTMLElement | null>
+  baseUrl: MaybeRefOrGetter<string | null | undefined>
+  fallbackWidth: MaybeRefOrGetter<number>
+  fallbackHeight: MaybeRefOrGetter<number>
+  version?: MaybeRefOrGetter<number | undefined>
+  skip?: MaybeRefOrGetter<boolean>
+  debounceMs?: number
+  onLoad?: () => void
+}
+
+// ============================================================================
+// 模块级共享 ResizeObserver 与 DPR 监听（避免上百个卡片各自创建监听器）
+// ============================================================================
+
+type ResizeCallback = (width: number, height: number) => void
+
+let sharedResizeObserver: ResizeObserver | null = null
+const resizeListeners = new WeakMap<Element, ResizeCallback>()
+
+function getSharedResizeObserver(): ResizeObserver | null {
+  if (typeof window === 'undefined' || typeof window.ResizeObserver !== 'function') {
+    return null
+  }
+  if (!sharedResizeObserver) {
+    sharedResizeObserver = new window.ResizeObserver(entries => {
+      for (const entry of entries) {
+        const cb = resizeListeners.get(entry.target)
+        if (!cb) continue
+        const { width, height } = entry.contentRect
+        cb(width, height)
+      }
+    })
+  }
+  return sharedResizeObserver
+}
+
+function observeElementResize(el: Element, cb: ResizeCallback) {
+  const observer = getSharedResizeObserver()
+  if (!observer) return
+  resizeListeners.set(el, cb)
+  observer.observe(el)
+}
+
+function unobserveElementResize(el: Element) {
+  resizeListeners.delete(el)
+  sharedResizeObserver?.unobserve(el)
+}
+
+const sharedDpr = ref<number>(readWindowDpr())
+let dprMql: MediaQueryList | null = null
+let dprMqlHandler: (() => void) | null = null
+let dprResizeBound = false
+let dprResizeTimer: ReturnType<typeof setTimeout> | null = null
+let dprConsumers = 0
+
+function readWindowDpr(): number {
+  if (typeof window === 'undefined') return 1
+  const raw = window.devicePixelRatio
+  return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : 1
+}
+
+function detachDprMql() {
+  if (dprMql && dprMqlHandler) {
+    if (typeof dprMql.removeEventListener === 'function') {
+      dprMql.removeEventListener('change', dprMqlHandler)
+    }
+  }
+  dprMql = null
+  dprMqlHandler = null
+}
+
+function syncDprListener() {
+  if (typeof window === 'undefined') return
+  const nextDpr = readWindowDpr()
+  if (sharedDpr.value !== nextDpr) {
+    sharedDpr.value = nextDpr
+  }
+  detachDprMql()
+  if (dprConsumers <= 0 || typeof window.matchMedia !== 'function') return
+
+  try {
+    const mql = window.matchMedia(`(resolution: ${nextDpr}dppx)`)
+    const handler = () => {
+      syncDprListener()
+    }
+    if (typeof mql.addEventListener === 'function') {
+      mql.addEventListener('change', handler)
+      dprMql = mql
+      dprMqlHandler = handler
+    }
+  } catch {
+    // 部分受限环境不支持 resolution media query，由 resize 兜底。
+  }
+}
+
+function handleWindowResizeForDpr() {
+  if (dprResizeTimer !== null) {
+    clearTimeout(dprResizeTimer)
+  }
+  dprResizeTimer = setTimeout(() => {
+    dprResizeTimer = null
+    const nextDpr = readWindowDpr()
+    if (nextDpr !== sharedDpr.value) {
+      syncDprListener()
+    }
+  }, 150)
+}
+
+function retainDprObserver() {
+  dprConsumers++
+  if (dprConsumers === 1) {
+    syncDprListener()
+    if (typeof window !== 'undefined' && !dprResizeBound) {
+      window.addEventListener('resize', handleWindowResizeForDpr, { passive: true })
+      dprResizeBound = true
+    }
+  }
+}
+
+function releaseDprObserver() {
+  dprConsumers = Math.max(0, dprConsumers - 1)
+  if (dprConsumers === 0) {
+    detachDprMql()
+    if (dprResizeTimer !== null) {
+      clearTimeout(dprResizeTimer)
+      dprResizeTimer = null
+    }
+    if (typeof window !== 'undefined' && dprResizeBound) {
+      window.removeEventListener('resize', handleWindowResizeForDpr)
+      dprResizeBound = false
+    }
+  }
+}
+
+/** 仅用于前端单元测试在切换 window.devicePixelRatio 后重置共享状态。 */
+export function resetAdaptiveThumbnailGlobalsForTest() {
+  detachDprMql()
+  if (dprResizeTimer !== null) {
+    clearTimeout(dprResizeTimer)
+    dprResizeTimer = null
+  }
+  if (typeof window !== 'undefined' && dprResizeBound) {
+    window.removeEventListener('resize', handleWindowResizeForDpr)
+    dprResizeBound = false
+  }
+  dprConsumers = 0
+  sharedDpr.value = readWindowDpr()
+  sharedResizeObserver?.disconnect()
+  sharedResizeObserver = null
+}
+
+// ============================================================================
+// 统一自适应缩略图 + 双槽位无闪烁切换 Composable
+// ============================================================================
+
+export function useAdaptiveThumbnailUrl(options: UseAdaptiveThumbnailOptions) {
+  const debounceMs = options.debounceMs ?? 150
+
+  retainDprObserver()
+
+  const measuredSize = ref<{ width: number; height: number } | null>(null)
+
+  const currentDpr = computed(() => {
+    // 兼容未触发 matchMedia 变更的单测环境：当无监听或处于 jsdom 时读取实时 devicePixelRatio
+    if (typeof window !== 'undefined' && typeof window.matchMedia !== 'function') {
+      return readWindowDpr()
+    }
+    return sharedDpr.value
+  })
+
+  const effectiveSize = computed(() => {
+    if (measuredSize.value && measuredSize.value.width > 0 && measuredSize.value.height > 0) {
+      return measuredSize.value
+    }
+    return {
+      width: toValue(options.fallbackWidth),
+      height: toValue(options.fallbackHeight)
+    }
+  })
+
+  const sizeTier = ref<number>(
+    selectThumbnailSizeTier(effectiveSize.value.width, effectiveSize.value.height, currentDpr.value)
+  )
+
+  let resizeDebounceTimer: ReturnType<typeof setTimeout> | null = null
+  function clearResizeTimer() {
+    if (resizeDebounceTimer !== null) {
+      clearTimeout(resizeDebounceTimer)
+      resizeDebounceTimer = null
+    }
+  }
+
+  function recomputeTierImmediate() {
+    const next = selectThumbnailSizeTier(
+      effectiveSize.value.width,
+      effectiveSize.value.height,
+      currentDpr.value,
+      sizeTier.value
+    )
+    if (next !== sizeTier.value) {
+      sizeTier.value = next
+    }
+  }
+
+  function scheduleTierRecompute() {
+    clearResizeTimer()
+    resizeDebounceTimer = setTimeout(() => {
+      resizeDebounceTimer = null
+      recomputeTierImmediate()
+    }, debounceMs)
+  }
+
+  // 当静态 hint（如 cardSize 切换）或 DPR 变化时，按防抖更新档位
+  watch(
+    () => [toValue(options.fallbackWidth), toValue(options.fallbackHeight), currentDpr.value] as const,
+    () => {
+      if (!measuredSize.value) {
+        recomputeTierImmediate()
+      } else {
+        scheduleTierRecompute()
+      }
+    }
+  )
+
+  // 监听 targetRef 绑定共享 ResizeObserver
+  let observedEl: HTMLElement | null = null
+  watch(
+    options.targetRef,
+    el => {
+      if (observedEl) {
+        unobserveElementResize(observedEl)
+        observedEl = null
+      }
+      if (el) {
+        observedEl = el
+        observeElementResize(el, (width, height) => {
+          if (width <= 0 || height <= 0) return
+          measuredSize.value = { width, height }
+          scheduleTierRecompute()
+        })
+      }
+    },
+    { flush: 'post', immediate: true }
+  )
+
+  onMounted(() => {
+    const el = options.targetRef.value
+    if (el && el.clientWidth > 0 && el.clientHeight > 0) {
+      measuredSize.value = { width: el.clientWidth, height: el.clientHeight }
+      recomputeTierImmediate()
+    }
+  })
+
+  // 双槽位 A/B 状态机
+  const slots = ref<[ThumbnailSlotState, ThumbnailSlotState]>([
+    { key: 0, src: null, ready: false },
+    { key: 0, src: null, ready: false }
+  ])
+  const activeSlot = ref<0 | 1>(0)
+  const pendingSlot = ref<0 | 1 | null>(null)
+  const failed = ref(false)
+
+  const targetUrl = computed(() => {
+    if (toValue(options.skip)) return null
+    const base = toValue(options.baseUrl)
+    if (!base) return null
+    const ver = options.version !== undefined ? toValue(options.version) : undefined
+    return buildAdaptiveThumbnailUrl(base, sizeTier.value, ver)
+  })
+
+  const identityKey = computed(() => {
+    const base = toValue(options.baseUrl) ?? ''
+    const ver = options.version !== undefined ? (toValue(options.version) ?? 0) : 0
+    const skip = Boolean(toValue(options.skip))
+    return `${skip ? '1' : '0'}|${base}|${ver}`
+  })
+
+  let prevIdentity = ''
+  watch(
+    [identityKey, targetUrl],
+    ([nextId, nextUrl]) => {
+      const idChanged = nextId !== prevIdentity
+      prevIdentity = nextId
+
+      if (idChanged) {
+        failed.value = false
+        pendingSlot.value = null
+        activeSlot.value = 0
+        slots.value[0] = {
+          key: slots.value[0].key + 1,
+          src: nextUrl,
+          ready: false
+        }
+        slots.value[1] = {
+          key: slots.value[1].key + 1,
+          src: null,
+          ready: false
+        }
+        return
+      }
+
+      // 仅 sizeTier 变化
+      const currentActive = slots.value[activeSlot.value]
+      if (!nextUrl) {
+        pendingSlot.value = null
+        return
+      }
+      if (currentActive.src === nextUrl && currentActive.ready) {
+        pendingSlot.value = null
+        return
+      }
+
+      if (currentActive.ready && currentActive.src) {
+        const nextSlotIdx: 0 | 1 = activeSlot.value === 0 ? 1 : 0
+        slots.value[nextSlotIdx] = {
+          key: slots.value[nextSlotIdx].key + 1,
+          src: nextUrl,
+          ready: false
+        }
+        pendingSlot.value = nextSlotIdx
+      } else {
+        // 尚无已展示的图（含首次加载失败后切档重试）：直接更新激活槽位重试
+        failed.value = false
+        pendingSlot.value = null
+        slots.value[activeSlot.value] = {
+          key: currentActive.key + 1,
+          src: nextUrl,
+          ready: false
+        }
+      }
+    },
+    { immediate: true }
+  )
+
+  function onSlotLoad(slotIdx: 0 | 1) {
+    const slot = slots.value[slotIdx]
+    if (!slot.src) return
+    slot.ready = true
+
+    if (slotIdx === pendingSlot.value) {
+      const oldIdx = activeSlot.value
+      activeSlot.value = slotIdx
+      pendingSlot.value = null
+      slots.value[oldIdx] = {
+        key: slots.value[oldIdx].key,
+        src: null,
+        ready: false
+      }
+      failed.value = false
+      options.onLoad?.()
+      return
+    }
+
+    if (slotIdx === activeSlot.value) {
+      failed.value = false
+      options.onLoad?.()
+    }
+  }
+
+  function onSlotError(slotIdx: 0 | 1) {
+    if (slotIdx === pendingSlot.value) {
+      // 切档预加载失败：丢弃过渡槽位，保留当前已显示的旧图
+      slots.value[slotIdx] = {
+        key: slots.value[slotIdx].key,
+        src: null,
+        ready: false
+      }
+      pendingSlot.value = null
+      return
+    }
+    if (slotIdx === activeSlot.value) {
+      slots.value[slotIdx].ready = false
+      failed.value = true
+    }
+  }
+
+  function syncCachedComplete(el: HTMLImageElement | null, slotIdx: 0 | 1) {
+    const slot = slots.value[slotIdx]
+    if (!el || !slot.src) return
+    if (el.getAttribute('src') === slot.src && el.complete && el.naturalWidth > 0) {
+      onSlotLoad(slotIdx)
+    }
+  }
+
+  const activeSrc = computed(() => slots.value[activeSlot.value].src)
+  const isReady = computed(() => slots.value[activeSlot.value].ready)
+
+  onScopeDispose(() => {
+    clearResizeTimer()
+    if (observedEl) {
+      unobserveElementResize(observedEl)
+      observedEl = null
+    }
+    releaseDprObserver()
+  })
+
+  return {
+    sizeTier,
+    targetUrl,
+    slots,
+    activeSlot,
+    pendingSlot,
+    activeSrc,
+    isReady,
+    failed,
+    onSlotLoad,
+    onSlotError,
+    syncCachedComplete
+  }
+}

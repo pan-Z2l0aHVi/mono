@@ -1,7 +1,11 @@
-// 缩略图的最长边与 JPEG 质量。与 Go 侧 media 包的 thumbnailMaxEdge / thumbnailJPEGQuality
+// 缩略图的最长边与 JPEG 质量。与 Go 侧 assets 包的 defaultThumbnailSize / thumbnailJPEGQuality
 // 保持同一档：前端机会性回填的捕获图和后端生成的缩略图在视觉上应当一致。
 export const THUMBNAIL_MAX_EDGE = 320
 export const THUMBNAIL_JPEG_QUALITY = 0.82
+
+/** 后端动态压缩图预设分桶档位（物理像素最长边，升序）。 */
+export const THUMBNAIL_SIZE_TIERS = [160, 320, 640, 960, 1280] as const
+export const DEFAULT_THUMBNAIL_SIZE = 320
 
 /** 黑帧采样画布边长：32×32 足以判定平均亮度，避免在原尺寸画布上频繁 getImageData。 */
 export const SAMPLE_CANVAS_EDGE = 32
@@ -47,6 +51,77 @@ export function appendQueryParam(url: string, key: string, value: string): strin
   const params = new URLSearchParams(queryIndex >= 0 ? base.slice(queryIndex + 1) : '')
   params.set(key, value)
   return `${path}?${params.toString()}${hash}`
+}
+
+/**
+ * 根据 CSS 宽高与设备像素比选择后端缩略图档位（160 / 320 / 640 / 960 / 1280）。
+ * 非正尺寸回退默认 320；降档时要求物理像素低于目标档位上限至少 8% 且至少 16px，防止边界振荡。
+ */
+export function selectThumbnailSizeTier(
+  cssWidth: number,
+  cssHeight: number,
+  dpr: number,
+  currentTier?: number
+): number {
+  const w = Math.round(cssWidth)
+  const h = Math.round(cssHeight)
+  if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) {
+    return currentTier ?? DEFAULT_THUMBNAIL_SIZE
+  }
+  const effectiveDpr = Number.isFinite(dpr) && dpr > 0 ? Math.max(1, dpr) : 1
+  const physicalEdge = Math.max(w, h) * effectiveDpr
+
+  let targetTier: number = THUMBNAIL_SIZE_TIERS[THUMBNAIL_SIZE_TIERS.length - 1]
+  for (const tier of THUMBNAIL_SIZE_TIERS) {
+    if (physicalEdge <= tier) {
+      targetTier = tier
+      break
+    }
+  }
+
+  if (currentTier !== undefined && targetTier < currentTier) {
+    for (const candidate of THUMBNAIL_SIZE_TIERS) {
+      if (candidate < targetTier) continue
+      if (candidate >= currentTier) return currentTier
+      if (physicalEdge <= candidate * 0.92 && candidate - physicalEdge >= 16) {
+        return candidate
+      }
+    }
+    return currentTier
+  }
+  return targetTier
+}
+
+/**
+ * 判断是否为后端缩略图路由（支持同源相对路径与 Windows LocalServer 绝对路径）。
+ */
+export function isBackendThumbnailUrl(url: string | null | undefined): boolean {
+  if (!url) return false
+  return url.includes('/resource-thumbnail/') || url.includes('/pending-resource-thumbnail/')
+}
+
+/**
+ * 为后端缩略图 URL 按档位和可选版本号构造请求地址：
+ * - 非后端缩略图路由（如 data:、blob:、外部直链）原样透传；
+ * - 默认 320 档位省略 size 参数，保持与既有无参 URL、单测断言及浏览器缓存 100% 兼容。
+ */
+export function buildAdaptiveThumbnailUrl(
+  baseUrl: string | null | undefined,
+  sizeTier: number,
+  version?: number
+): string | null {
+  if (!baseUrl) return null
+  if (!isBackendThumbnailUrl(baseUrl)) {
+    return baseUrl
+  }
+  let result = baseUrl
+  if (sizeTier > 0 && sizeTier !== DEFAULT_THUMBNAIL_SIZE) {
+    result = appendQueryParam(result, 'size', String(sizeTier))
+  }
+  if (version !== undefined && version > 0) {
+    result = appendQueryParam(result, 'v', String(version))
+  }
+  return result
 }
 
 /**

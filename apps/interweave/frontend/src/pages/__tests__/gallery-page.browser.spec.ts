@@ -354,20 +354,21 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     await waitFor(() => Boolean(host.querySelector('web-ui-dialog[open]')), '打开批量删除确认弹窗')
   })
 
-  it('大图模式渲染图像原图、右上角胶囊距顶/右均为 8px、多选右键仅启用批量删除', async () => {
+  it('大图模式走高档位动态压缩图、右上角胶囊距顶/右均为 8px、多选右键仅启用批量删除', async () => {
     window.localStorage.setItem('interweave.gallery.cardSize', 'large')
     const resources = makeResources()
-    // 区分 thumbnail_url 与 media_url 以验证大图模式直出原图
-    resources[0].sources[0].thumbnail_url = `${PNG_1X1}#thumb`
+    // 使用后端缩略图路由以验证大图模式请求高档位压缩图（非直接拉原图）
+    resources[0].sources[0].thumbnail_url = '/resource-thumbnail/src-img'
     resources[0].sources[0].media_url = `${PNG_1X1}#orig`
     const runtime = makeRuntime(resources)
     const { host } = await mountGallery(runtime, [1280, 800])
 
     await waitFor(() => host.querySelectorAll('article').length === 3, '大图模式渲染 3 张卡片')
 
-    // 图像卡片直接渲染原图而非缩略图
+    // 图像卡片走高档位动态压缩图（large 卡片宽 >= 340px，请求 >= 640 档位），不直接拉原图
     const imgCard = host.querySelector<HTMLElement>('article[aria-label="山间晨雾"]')
-    expect(imgCard?.querySelector('img')?.getAttribute('src')).toBe(`${PNG_1X1}#orig`)
+    const imgSrc = imgCard?.querySelector('img')?.getAttribute('src') ?? ''
+    expect(imgSrc).toMatch(/^\/resource-thumbnail\/src-img\?size=(640|960|1280)$/)
 
     // 右上角视频时长胶囊距离封面顶边与右边均为 8px
     const vidCard = host.querySelector<HTMLElement>('article[aria-label="溪流延时"]')!

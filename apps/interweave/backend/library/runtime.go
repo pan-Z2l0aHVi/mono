@@ -34,6 +34,21 @@ func (s urlArtworkSink) SaveURLArtwork(sourceID string, location string, raw []b
 	return s.store.SaveURLArtwork(sourceID, location, raw)
 }
 
+type remoteStreamAdapter struct{ fetcher *remote.Fetcher }
+
+func (a remoteStreamAdapter) GetStreamWithMeta(ctx context.Context, targetURL string) (assets.RemoteStreamResult, error) {
+	res, err := a.fetcher.GetStreamWithMeta(ctx, targetURL)
+	if err != nil {
+		return assets.RemoteStreamResult{}, err
+	}
+	return assets.RemoteStreamResult{
+		Body:          res.Body,
+		ContentType:   res.ContentType,
+		ContentLength: res.ContentLength,
+		StatusCode:    res.StatusCode,
+	}, nil
+}
+
 type pendingPreviewAdapter struct {
 	registry *assets.PendingPreviewRegistry
 	urls     assets.URLBuilder
@@ -188,6 +203,7 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 		}
 	}
 	if thumbs != nil {
+		thumbs.SetRemoteFetcher(remoteStreamAdapter{fetcher: fetcher})
 		coreLib.SetURLArtworkSink(urlArtworkSink{store: thumbs})
 	}
 

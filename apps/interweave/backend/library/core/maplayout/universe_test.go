@@ -444,3 +444,23 @@ func TestUniverseCache_HitAndCancellationIsolation(t *testing.T) {
 	}
 	waitClosed(t, workCanceled, "shared workCtx cancellation")
 }
+
+func TestComputeUniverse_PlanetAngularSpeedsHaveRandomVariation(t *testing.T) {
+	in := buildRichUniverseInput()
+	res, err := ComputeUniverse(context.Background(), in)
+	if err != nil {
+		t.Fatalf("ComputeUniverse failed: %v", err)
+	}
+
+	uniqueSpeeds := make(map[float64]struct{}, len(res.Planets))
+	for _, p := range res.Planets {
+		if p.Orbit.AngularSpeed <= 0 {
+			t.Fatalf("planet %s expected positive angular speed, got %f", p.ResourceID, p.Orbit.AngularSpeed)
+		}
+		uniqueSpeeds[p.Orbit.AngularSpeed] = struct{}{}
+	}
+	// 98 颗行星在加入确定性速度差异倍率后，绝不应出现大量行星因轨道钳制而共享同一角速度
+	if len(uniqueSpeeds) < len(res.Planets)-2 {
+		t.Fatalf("expected diverse planet angular speeds, got %d unique out of %d planets", len(uniqueSpeeds), len(res.Planets))
+	}
+}

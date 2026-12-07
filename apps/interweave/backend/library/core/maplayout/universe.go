@@ -386,6 +386,13 @@ func keplerAngularSpeed(semiMajor, refA, baseSpeed, minSpeed, maxSpeed float64) 
 	return clampFloat(raw, minSpeed, maxSpeed)
 }
 
+// planetSpeedJitter 基于资源 ID 生成确定性的公转速度差异倍率 [0.60, 1.50]，
+// 避免同半径或触发钳制下限的行星以完全相同的角速度同步公转。
+func planetSpeedJitter(resourceID string) float64 {
+	unit := float64(fnv32a(resourceID+":orbit-speed")) / float64(math.MaxUint32)
+	return 0.60 + 0.90*unit
+}
+
 func compareResourceOrder(a, b ResourceInput) bool {
 	if a.CreatedAt != b.CreatedAt {
 		return a.CreatedAt < b.CreatedAt
@@ -535,7 +542,7 @@ func ComputeUniverse(ctx context.Context, input UniverseInput) (*UniverseLayout,
 					FocusShift:   fShift,
 					Rotation:     sw.tiltAngle,
 					InitialPhase: theta,
-					AngularSpeed: keplerAngularSpeed(a, 120.0, 0.055, 0.006, 0.08),
+					AngularSpeed: keplerAngularSpeed(a, 120.0, 0.055, 0.006, 0.08) * planetSpeedJitter(res.ResourceID),
 				},
 			})
 			extent := a*(1.0+focusEcc) + planetRadius + 30.0
@@ -828,7 +835,7 @@ func ComputeUniverse(ctx context.Context, input UniverseInput) (*UniverseLayout,
 					FocusShift:   0,
 					Rotation:     majorTilt,
 					InitialPhase: theta,
-					AngularSpeed: keplerAngularSpeed(a, 260.0, 0.032, 0.004, 0.045),
+					AngularSpeed: keplerAngularSpeed(a, 260.0, 0.032, 0.004, 0.045) * planetSpeedJitter(res.ResourceID),
 				},
 			})
 			ext := a + sharedPlanetRadius + 34.0

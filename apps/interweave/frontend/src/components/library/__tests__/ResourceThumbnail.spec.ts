@@ -71,7 +71,7 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
     })
     try {
       const img = mounted.host.querySelector('img')
-      expect(img?.getAttribute('src')).toBe('/resource-thumbnail/vid-1')
+      expect(img?.getAttribute('src')).toBe('/resource-thumbnail/vid-1?size=160')
       expect(img?.getAttribute('loading')).toBe('lazy')
 
       expect(img).toBeTruthy()
@@ -104,7 +104,7 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
     })
     try {
       const img = mounted.host.querySelector('img')
-      expect(img?.getAttribute('src')).toBe('/resource-thumbnail/url-vid-1')
+      expect(img?.getAttribute('src')).toBe('/resource-thumbnail/url-vid-1?size=160')
 
       // 模拟初次 404 回退到图标。
       expect(img).toBeTruthy()
@@ -124,7 +124,7 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
       await nextTick()
 
       const reloaded = mounted.host.querySelector('img')
-      expect(reloaded?.getAttribute('src')).toBe('/resource-thumbnail/url-vid-1?v=1')
+      expect(reloaded?.getAttribute('src')).toBe('/resource-thumbnail/url-vid-1?size=160&v=1')
       expect(reloaded).toBeTruthy()
       reloaded!.dispatchEvent(new Event('load'))
       await nextTick()
@@ -137,9 +137,9 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
   it('图片缩略图 404 时回退纯 <img> 展示（不加 crossorigin，不做列表层 canvas 回填）', async () => {
     const source = fileSource({
       id: 'img-svg',
-      location: '/tmp/vector.svg',
-      mediaUrl: '/resource-media/img-svg',
-      thumbnailUrl: '/resource-thumbnail/img-svg'
+      location: '/tmp/photo.webp',
+      mediaUrl: '/resource-media/img-webp',
+      thumbnailUrl: '/resource-thumbnail/img-webp'
     })
     const mounted = mountThumbnail({
       kind: ResourceKind.ResourceKindImage,
@@ -149,13 +149,13 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
     })
     try {
       const thumbImg = mounted.host.querySelector('img')
-      expect(thumbImg?.getAttribute('src')).toBe('/resource-thumbnail/img-svg')
+      expect(thumbImg?.getAttribute('src')).toBe('/resource-thumbnail/img-webp?size=160')
       expect(thumbImg).toBeTruthy()
       thumbImg!.dispatchEvent(new Event('error'))
       await nextTick()
 
       const fallbackImg = mounted.host.querySelector('img')
-      expect(fallbackImg?.getAttribute('src')).toBe('/resource-media/img-svg')
+      expect(fallbackImg?.getAttribute('src')).toBe('/resource-media/img-webp')
       expect(fallbackImg?.hasAttribute('crossorigin')).toBe(false)
       expect(fallbackImg?.getAttribute('loading')).toBe('lazy')
     } finally {
@@ -380,7 +380,7 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
       })
       try {
         const img = mounted.host.querySelector('img')
-        expect(img?.getAttribute('src')).toBe(`/resource-thumbnail/audio-src-${detail}`)
+        expect(img?.getAttribute('src')).toBe(`/resource-thumbnail/audio-src-${detail}?size=160`)
 
         expect(img).toBeTruthy()
         img!.dispatchEvent(new Event('error'))
@@ -391,6 +391,56 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
       } finally {
         mounted.unmount()
       }
+    }
+  })
+
+  it('SVG 资源优先请求后端缩略图并在 404 时回退原图；高 DPR 或 hintSize 自动升档', async () => {
+    const svgSource = fileSource({
+      id: 'svg-1',
+      location: '/tmp/vector.svg',
+      mediaUrl: '/resource-media/svg-1',
+      thumbnailUrl: '/resource-thumbnail/svg-1'
+    })
+    const svgMounted = mountThumbnail({
+      kind: ResourceKind.ResourceKindImage,
+      source: svgSource,
+      mediaUrl: svgSource.mediaUrl,
+      thumbnailUrl: svgSource.thumbnailUrl
+    })
+    try {
+      const thumbImg = svgMounted.host.querySelector('img')
+      expect(thumbImg?.getAttribute('src')).toBe('/resource-thumbnail/svg-1?size=160')
+      thumbImg?.dispatchEvent(new Event('error'))
+      await nextTick()
+      expect(svgMounted.host.querySelector('img')?.getAttribute('src')).toBe('/resource-media/svg-1')
+    } finally {
+      svgMounted.unmount()
+    }
+
+    const origDpr = window.devicePixelRatio
+    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 2 })
+    try {
+      const hiSource = fileSource({
+        id: 'hi-1',
+        location: '/tmp/photo.jpg',
+        mediaUrl: '/resource-media/hi-1',
+        thumbnailUrl: '/resource-thumbnail/hi-1'
+      })
+      const hiMounted = mountThumbnail({
+        kind: ResourceKind.ResourceKindImage,
+        hintSize: 400,
+        source: hiSource,
+        mediaUrl: hiSource.mediaUrl,
+        thumbnailUrl: hiSource.thumbnailUrl
+      })
+      try {
+        // 400 * 2 = 800 -> 分桶 960
+        expect(hiMounted.host.querySelector('img')?.getAttribute('src')).toBe('/resource-thumbnail/hi-1?size=960')
+      } finally {
+        hiMounted.unmount()
+      }
+    } finally {
+      Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: origDpr })
     }
   })
 })

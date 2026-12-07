@@ -18,6 +18,29 @@ type ProxyFunc = func(*http.Request) (*url.URL, error)
 // FetcherOption 在装配期定制 Fetcher。
 type FetcherOption func(*Fetcher)
 
+// StreamResult 描述 GetStreamWithMeta 返回的流式响应及元数据。
+type StreamResult struct {
+	Body          io.ReadCloser
+	ContentType   string
+	ContentLength int64
+	StatusCode    int
+}
+
+// HTTPStatusError 表示远端返回了非 2xx/3xx 的 HTTP 状态码，供调用方区分确定性失败（如 404/410）与瞬时故障。
+type HTTPStatusError struct {
+	URL        string
+	StatusCode int
+}
+
+func (e *HTTPStatusError) Error() string {
+	return fmt.Sprintf("fetch %s: HTTP %d", e.URL, e.StatusCode)
+}
+
+// HTTPStatus 返回底层 HTTP 状态码，供调用方通过接口解耦判断。
+func (e *HTTPStatusError) HTTPStatus() int {
+	return e.StatusCode
+}
+
 // WithProxy 注入系统代理解析。读取 OS 设置的能力在 backend/native（见 native.SystemProxy），
 // remote 只接收注入：出站 HTTP 的边界在 remote，OS 边界在 native，装配在 main.go。
 // 代理进程退出后残留的系统配置不应拖垮抓取：代理连接失败时 GET 请求回退直连。
@@ -46,18 +69,33 @@ func NewFetcher(options ...FetcherOption) *Fetcher {
 // 壁纸下载这类「要正文、不要解析」的读取走这里，与 FetchURL 的元数据读取分开：
 // GetStream 不做任何内容解析，也不把正文驻留内存。
 func (f *Fetcher) GetStream(ctx context.Context, targetURL string) (io.ReadCloser, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
+	res, err := f.GetStreamWithMeta(ctx, targetURL)
 	if err != nil {
 		return nil, err
+	}
+	return res.Body, nil
+}
+
+// GetStreamWithMeta 发起一次 GET 并返回响应体、Content-Type、Content-Length 与状态码；
+// 非 2xx/3xx 响应会关闭 Body 并返回 *HTTPStatusError。
+func (f *Fetcher) GetStreamWithMeta(ctx context.Context, targetURL string) (StreamResult, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
+	if err != nil {
+		return StreamResult{}, err
 	}
 	req.Header.Set("User-Agent", userAgent)
 	resp, err := f.client.Do(req)
 	if err != nil {
-		return nil, err
+		return StreamResult{}, err
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 400 {
 		resp.Body.Close()
-		return nil, fmt.Errorf("fetch %s: HTTP %d", targetURL, resp.StatusCode)
+		return StreamResult{}, &HTTPStatusError{URL: targetURL, StatusCode: resp.StatusCode}
 	}
-	return resp.Body, nil
+	return StreamResult{
+		Body:          resp.Body,
+		ContentType:   resp.Header.Get("Content-Type"),
+		ContentLength: resp.ContentLength,
+		StatusCode:    resp.StatusCode,
+	}, nil
 }
