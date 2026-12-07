@@ -315,3 +315,93 @@ func TestUpdateSettingsAutoLaunchApplierFailureAbortsPersistence(t *testing.T) {
 		t.Fatal("expected persisted autoLaunch to stay false on applier error")
 	}
 }
+
+func TestUpdateSettingsAutoLaunchRollsBackOnSaveFailure(t *testing.T) {
+	store, path := newTestStore(t)
+	service := NewService(store, Defaults(), nil)
+	var applied []bool
+	service.SetAutoLaunchApplier(func(enabled bool) error {
+		applied = append(applied, enabled)
+		return nil
+	})
+
+	// 把目录换成一个普通文件，使 store.Save 必然失败，验证系统自启项按旧值回滚。
+	if err := os.RemoveAll(filepath.Dir(path)); err != nil {
+		t.Fatalf("remove dir: %v", err)
+	}
+	if err := os.WriteFile(filepath.Dir(path), []byte("blocker"), 0o600); err != nil {
+		t.Fatalf("write blocker: %v", err)
+	}
+
+	snap, err := service.UpdateSettings(context.Background(), SettingsPatch{
+		AutoLaunch: ptr(true),
+	})
+	if err == nil {
+		t.Fatal("expected save failure")
+	}
+	if len(applied) != 2 || !applied[0] || applied[1] {
+		t.Fatalf("expected applier sequence [true, false], got %v", applied)
+	}
+	if snap.AutoLaunch || service.CurrentSettings().AutoLaunch {
+		t.Fatalf("expected in-memory autoLaunch to stay false, got snap=%v current=%v", snap.AutoLaunch, service.CurrentSettings().AutoLaunch)
+	}
+	if loaded, _ := store.Load(); loaded.AutoLaunch {
+		t.Fatal("expected persisted autoLaunch to remain false after save failure")
+	}
+}
+
+func TestUpdateSettingsAutoLaunchUnchangedSkipsApplier(t *testing.T) {
+	service, _ := newTestService(t)
+	var applied []bool
+	service.SetAutoLaunchApplier(func(enabled bool) error {
+		applied = append(applied, enabled)
+		return nil
+	})
+
+	// 修改其他设置或以相同值 patch AutoLaunch 时不应触发 OS 自启同步。
+	if _, err := service.UpdateSettings(context.Background(), SettingsPatch{
+		AutoCheckUpdates: ptr(true),
+		AutoLaunch:       ptr(false),
+	}); err != nil {
+		t.Fatalf("update failed: %v", err)
+	}
+	if len(applied) != 0 {
+		t.Fatalf("expected applier not to be called when autoLaunch is unchanged, got %v", applied)
+	}
+}
+
+func TestUpdateSettingsAutoLaunchApplierDoesNotBlockReads(t *testing.T) {
+	service, _ := newTestService(t)
+	inApplier := make(chan struct{})
+	release := make(chan struct{})
+	service.SetAutoLaunchApplier(func(enabled bool) error {
+		close(inApplier)
+		<-release
+		return nil
+	})
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := service.UpdateSettings(context.Background(), SettingsPatch{AutoLaunch: ptr(true)})
+		done <- err
+	}()
+
+	<-inApplier
+	readDone := make(chan struct{})
+	go func() {
+		_ = service.MinimizeToTrayOnCloseEnabled()
+		_ = service.CurrentSettings()
+		close(readDone)
+	}()
+
+	select {
+	case <-readDone:
+	case <-time.After(time.Second):
+		close(release)
+		t.Fatal("read methods blocked while autoLaunchApplier was running")
+	}
+	close(release)
+	if err := <-done; err != nil {
+		t.Fatalf("update failed: %v", err)
+	}
+}

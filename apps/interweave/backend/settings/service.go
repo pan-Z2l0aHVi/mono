@@ -71,6 +71,10 @@ type AutoLaunchApplier func(enabled bool) error
 // Service 是设置的 Wails 外观：读快照、合并写入、成功后推送快照。
 // 它是 settings 模块里唯一注册为 Wails Service 的类型。
 type Service struct {
+	// writeMu 串行化写入路径（计算 patch + 应用 OS 自启副作用 + 落盘），
+	// 使 IO 不占用 s.mu，避免主线程只读接口（如 MinimizeToTrayOnCloseEnabled）被阻塞。
+	// 锁序严格为单向 DAG：writeMu -> mu；broadcastMu 在两者之外独立获取。
+	writeMu        sync.Mutex
 	mu             sync.Mutex
 	broadcastMu    sync.Mutex
 	seq            uint64
@@ -237,45 +241,56 @@ func (s *Service) UpdateSettings(ctx context.Context, patch SettingsPatch) (Snap
 	})
 }
 
-// update 从持锁读到的当前设置算出下一份，再校验、落盘、提交并扇出。
-// 相对改动也走这里：读当前值与提交在同一把锁内，并发两次步进不会从同一个旧值起算。
+// update 通过 writeMu 串行化写入：在 s.mu 外执行 OS 自启同步与磁盘落盘，
+// 仅在短持 s.mu 时读取基线与提交内存状态，保证并发步进不丢失且不阻塞主线程只读路径。
 func (s *Service) update(apply func(Settings) Settings) (Snapshot, error) {
-	s.mu.Lock()
+	s.writeMu.Lock()
 
-	next := apply(s.settings)
+	s.mu.Lock()
+	prev := s.settings
+	prevResolved := s.resolvedLocale
+	applier := s.autoLaunchApplier
+	s.mu.Unlock()
+
+	next := apply(prev)
 
 	normalized, nextResolved, warnings := next.normalize()
 	for _, warning := range warnings {
 		log.Printf("interweave: settings rejected part of an update: %s", warning)
 	}
-	autoLaunchChanged := normalized.AutoLaunch != s.settings.AutoLaunch
-	applier := s.autoLaunchApplier
+	autoLaunchChanged := normalized.AutoLaunch != prev.AutoLaunch
 	if autoLaunchChanged && applier != nil {
 		if err := applier(normalized.AutoLaunch); err != nil {
+			s.mu.Lock()
 			resolved := s.resolvedLocale
 			snapshot := s.snapshotLocked(false)
 			s.mu.Unlock()
+			s.writeMu.Unlock()
 			return snapshot, i18n.Errorf(resolved, i18n.KeySettingsErrAutoLaunchFailed, err)
 		}
 	}
 	if err := s.store.Save(normalized); err != nil {
 		if autoLaunchChanged && applier != nil {
-			if rbErr := applier(s.settings.AutoLaunch); rbErr != nil {
+			if rbErr := applier(prev.AutoLaunch); rbErr != nil {
 				log.Printf("interweave: failed to roll back auto-launch after save error: %v", rbErr)
 			}
 		}
+		s.mu.Lock()
 		resolved := s.resolvedLocale
 		snapshot := s.snapshotLocked(false)
 		s.mu.Unlock()
+		s.writeMu.Unlock()
 		return snapshot, i18n.Errorf(resolved, i18n.KeySettingsErrSaveFailed, err)
 	}
 
-	changed := normalized != s.settings || nextResolved != s.resolvedLocale
+	s.mu.Lock()
+	changed := normalized != prev || nextResolved != prevResolved
 	s.settings = normalized
 	s.resolvedLocale = nextResolved
 	if !changed {
 		snapshot := s.snapshotLocked(false)
 		s.mu.Unlock()
+		s.writeMu.Unlock()
 		return snapshot, nil
 	}
 
@@ -287,9 +302,10 @@ func (s *Service) update(apply func(Settings) Settings) (Snapshot, error) {
 		listeners = append(listeners, listener)
 	}
 	emit := s.emit
-	// 监听器与事件出口必须在 s.mu 锁外调用防自死锁；通过独立 broadcastMu + 单调序号保序广播，
+	// 监听器与事件出口必须在 s.mu 与 writeMu 锁外调用防自死锁；通过独立 broadcastMu + 单调序号保序广播，
 	// 避免 GUI 与 MCP 并发修改设置时旧快照后发覆盖新快照。
 	s.mu.Unlock()
+	s.writeMu.Unlock()
 
 	s.broadcastMu.Lock()
 	if mySeq >= s.broadcastSeq {
