@@ -1,6 +1,6 @@
 //go:build darwin
 
-package picker
+package scopedpicker
 
 /*
 #cgo LDFLAGS: -framework AppKit -framework Foundation

@@ -2,7 +2,7 @@
 
 // cspell:ignore pidl coinit
 
-package shell
+package opener
 
 import (
 	"context"

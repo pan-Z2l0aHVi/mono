@@ -1,6 +1,6 @@
 //go:build !windows
 
-package shell
+package opener
 
 import (
 	"context"
@@ -10,11 +10,11 @@ import (
 	"runtime"
 	"strings"
 
-	targetutil "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/internal/target"
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/internal/urlkind"
 )
 
 func safeLinuxTarget(target string) string {
-	if targetutil.IsHTTPURL(target) || !strings.HasPrefix(target, "-") {
+	if urlkind.IsHTTPURL(target) || !strings.HasPrefix(target, "-") {
 		return target
 	}
 	if abs, err := filepath.Abs(target); err == nil {

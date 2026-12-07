@@ -2,7 +2,7 @@
 
 // cspell:ignore HKCU
 
-package proxy
+package systemproxy
 
 import (
 	"fmt"

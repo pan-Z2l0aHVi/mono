@@ -14,7 +14,7 @@
 - `remote/`：Go 侧出站 HTTP 能力（URL 元数据读取、SSRF 安全抓取）。
 - `internal/`：仅在后端多模块间复用的无领域 Go 工具。
 
-`native/` 内部按能力拆为 `clipboard`、`openwith`、`wallpaper`、`proxy`、`autostart`、`picker` 与 `shell` 子包；`native/service/` 只保留 Wails Service facade 与 `OSService` 组合，子包不注册 Service，也不被前端直接调用。
+`native/` 内部按能力拆为 `clipboard`、`openwith`、`wallpaper`、`systemproxy`、`autostart`、`scopedpicker` 与 `opener` 子包；`native/service/` 只保留 Wails Service facade 与 `OSService` 组合，子包不注册 Service，也不被前端直接调用。
 
 ## 2. Wails 暴露面
 

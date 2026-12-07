@@ -2,7 +2,7 @@
 
 // cspell:ignore gsettings
 
-package proxy
+package systemproxy
 
 import (
 	"context"

@@ -1,4 +1,4 @@
-package proxy
+package systemproxy
 
 // cspell:ignore gsettings
 
@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/internal/desktop"
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/internal/xdg"
 	"golang.org/x/net/http/httpproxy"
 )
 
@@ -84,8 +84,8 @@ func (p *linuxGSettingsProxy) Resolve(req *http.Request) (*url.URL, error) {
 	}
 	supported := false
 	if p.getenv != nil {
-		for _, desktopName := range desktop.DesktopsOf(p.getenv("XDG_CURRENT_DESKTOP")) {
-			if gsettingsDesktops[desktop.NormalizeDesktop(desktopName)] {
+		for _, desktopName := range xdg.DesktopsOf(p.getenv("XDG_CURRENT_DESKTOP")) {
+			if gsettingsDesktops[xdg.NormalizeDesktop(desktopName)] {
 				supported = true
 				break
 			}
@@ -207,7 +207,7 @@ func parseGSettingsValue(raw string) string {
 }
 
 /*
- * WinINET 静态代理配置的解析与求值，纯函数、平台无关：`proxy_windows.go` 是唯一生产调用方，
+ * WinINET 静态代理配置的解析与求值，纯函数、平台无关：`systemproxy_windows.go` 是唯一生产调用方，
  * 单测在全平台都能跑（解析逻辑与注册表读取分离）。
  */
 

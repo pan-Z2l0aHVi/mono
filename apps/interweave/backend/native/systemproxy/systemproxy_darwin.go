@@ -2,7 +2,7 @@
 
 // cspell:ignore CFURL
 
-package proxy
+package systemproxy
 
 /*
 #cgo CFLAGS: -x objective-c

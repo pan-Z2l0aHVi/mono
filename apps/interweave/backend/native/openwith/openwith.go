@@ -5,13 +5,13 @@ import (
 	"fmt"
 	"strings"
 
-	targetutil "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/internal/target"
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/internal/urlkind"
 )
 
 // DefaultName 返回操作系统为 target 选定的默认应用显示名。
 //
 // http/https 链接取默认浏览器，其余按本地文件路径取默认打开方式。只读取系统关联，
-// 不枚举可选应用，也不启动任何进程；真正打开仍走 shell.OpenExternal。
+// 不枚举可选应用，也不启动任何进程；真正打开仍走 opener.OpenExternal。
 func DefaultName(ctx context.Context, target string) (string, error) {
 	if strings.TrimSpace(target) == "" {
 		return "", fmt.Errorf("target path or URL cannot be empty")
@@ -20,7 +20,7 @@ func DefaultName(ctx context.Context, target string) (string, error) {
 		return "", err
 	}
 
-	name, err := defaultOpenWithName(ctx, target, targetutil.IsHTTPURL(target))
+	name, err := defaultOpenWithName(ctx, target, urlkind.IsHTTPURL(target))
 	if err != nil {
 		return "", err
 	}
@@ -42,7 +42,7 @@ func DefaultIcon(ctx context.Context, target string) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	return defaultOpenWithIcon(ctx, target, targetutil.IsHTTPURL(target))
+	return defaultOpenWithIcon(ctx, target, urlkind.IsHTTPURL(target))
 }
 
 // FileManagerIcon 返回系统文件管理器（macOS 为访达）的应用图标 PNG data URL。

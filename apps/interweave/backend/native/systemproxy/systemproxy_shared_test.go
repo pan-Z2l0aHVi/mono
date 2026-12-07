@@ -1,4 +1,4 @@
-package proxy
+package systemproxy
 
 // cspell:ignore gsettings
 

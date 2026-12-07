@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/shell"
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/opener"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/wallpaper"
 )
 
@@ -30,7 +30,7 @@ func (s *OSService) OpenExternal(ctx context.Context, target string) error {
 	if strings.TrimSpace(target) == "" {
 		return fmt.Errorf("target path or URL cannot be empty")
 	}
-	return shell.OpenExternal(ctx, target)
+	return opener.OpenExternal(ctx, target)
 }
 
 // 只定位外部文件，不修改文件系统内容。
@@ -38,5 +38,5 @@ func (s *OSService) ShowInFileManager(ctx context.Context, filePath string) erro
 	if strings.TrimSpace(filePath) == "" {
 		return fmt.Errorf("file path cannot be empty")
 	}
-	return shell.ShowInFileManager(ctx, filePath)
+	return opener.ShowInFileManager(ctx, filePath)
 }

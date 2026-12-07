@@ -1,6 +1,6 @@
 //go:build !darwin && !windows && !linux
 
-package proxy
+package systemproxy
 
 import (
 	"net/http"

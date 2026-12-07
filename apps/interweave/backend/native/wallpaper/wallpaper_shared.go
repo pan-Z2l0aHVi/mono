@@ -7,7 +7,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/internal/desktop"
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/internal/xdg"
 )
 
 /*
@@ -48,18 +48,18 @@ func newLinuxWallpaperApplier(getenv func(string) string, runner commandRunner) 
 }
 
 func (a *linuxWallpaperApplier) Apply(ctx context.Context, path string) error {
-	var xdg string
+	var currentDesktop string
 	if a.getenv != nil {
-		xdg = a.getenv("XDG_CURRENT_DESKTOP")
+		currentDesktop = a.getenv("XDG_CURRENT_DESKTOP")
 	}
-	desktops := desktop.DesktopsOf(xdg)
+	desktops := xdg.DesktopsOf(currentDesktop)
 	if len(desktops) == 0 {
 		return fmt.Errorf("wallpaper: no desktop environment detected (XDG_CURRENT_DESKTOP is empty)")
 	}
 	imageURI := fileURIFromPath(path)
 	var lastErr error
 	for _, desktopName := range desktops {
-		if desktop.NormalizeDesktop(desktopName) == "XFCE" {
+		if xdg.NormalizeDesktop(desktopName) == "XFCE" {
 			err := a.setXfceWallpaper(ctx, path)
 			if err == nil {
 				return nil
@@ -156,7 +156,7 @@ func (a *linuxWallpaperApplier) setXfceWallpaper(ctx context.Context, path strin
 // wallpaperPlanFor 返回单个桌面的执行计划；不支持或无步骤返回 nil。
 // imageURI 是 file:// 形式的壁纸地址（gsettings 与 KDE 都收 URI）。
 func wallpaperPlanFor(desktopName string, imageURI string) []wallpaperStep {
-	switch desktop.NormalizeDesktop(desktopName) {
+	switch xdg.NormalizeDesktop(desktopName) {
 	case "GNOME", "UNITY":
 		return []wallpaperStep{
 			{wallpaperStepRequired, [][]string{{"gsettings", "set", "org.gnome.desktop.background", "picture-uri", imageURI}}},
