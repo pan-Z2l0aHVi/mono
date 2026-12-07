@@ -134,7 +134,7 @@ func TestBuildThumbnailFromBytesRejectsPixelBomb(t *testing.T) {
 	}
 }
 
-func TestThumbnailVersionSaltsNonImageKinds(t *testing.T) {
+func TestThumbnailVersionSaltsVideoAndAudio(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "x.mp4")
 	if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)

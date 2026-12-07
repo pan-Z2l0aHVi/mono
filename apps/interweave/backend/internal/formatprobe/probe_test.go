@@ -111,7 +111,7 @@ func TestProbeVideoBytes_MP4WithMoovAtEndAndRotation(t *testing.T) {
 	}
 }
 
-func TestProbeVideoBytes_AVI(t *testing.T) {
+func buildAVI(microSecPerFrame, totalFrames, width, height uint32) []byte {
 	var buf bytes.Buffer
 	buf.WriteString("RIFF")
 	var sz [4]byte
@@ -120,17 +120,71 @@ func TestProbeVideoBytes_AVI(t *testing.T) {
 	buf.WriteString("AVI ")
 	buf.WriteString("avih")
 	avih := make([]byte, 56)
-	binary.LittleEndian.PutUint32(avih[0:4], 40000) // 25fps
-	binary.LittleEndian.PutUint32(avih[16:20], 250) // 10s
-	binary.LittleEndian.PutUint32(avih[32:36], 1280)
-	binary.LittleEndian.PutUint32(avih[36:40], 720)
+	binary.LittleEndian.PutUint32(avih[0:4], microSecPerFrame)
+	binary.LittleEndian.PutUint32(avih[16:20], totalFrames)
+	binary.LittleEndian.PutUint32(avih[32:36], width)
+	binary.LittleEndian.PutUint32(avih[36:40], height)
 	var avihLen [4]byte
 	binary.LittleEndian.PutUint32(avihLen[:], 56)
 	buf.Write(avihLen[:])
 	buf.Write(avih)
+	return buf.Bytes()
+}
 
-	meta, ok := Probe(bytes.NewReader(buf.Bytes()), int64(buf.Len()))
+func TestProbeVideoBytes_AVI(t *testing.T) {
+	data := buildAVI(40000, 250, 1280, 720) // 25fps, 10s
+
+	meta, ok := Probe(bytes.NewReader(data), int64(len(data)))
 	if !ok || meta.Width != 1280 || meta.Height != 720 || meta.DurationMs != 10000 {
 		t.Fatalf("unexpected avi meta: %+v ok=%v", meta, ok)
+	}
+}
+
+func TestProbeVideoBytes_AVIDurationOverflowAndBounds(t *testing.T) {
+	tests := []struct {
+		name             string
+		microSecPerFrame uint32
+		totalFrames      uint32
+		wantDurationMs   int64
+	}{
+		{
+			name:             "huge uint32 product is rejected",
+			microSecPerFrame: ^uint32(0),
+			totalFrames:      ^uint32(0),
+			wantDurationMs:   0,
+		},
+		{
+			name:             "exactly max duration is kept",
+			microSecPerFrame: 1_000_000,
+			totalFrames:      2_592_000,
+			wantDurationMs:   maxDurationMs,
+		},
+		{
+			name:             "over max duration is rejected",
+			microSecPerFrame: 1_000_000,
+			totalFrames:      2_592_001,
+			wantDurationMs:   0,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			data := buildAVI(tt.microSecPerFrame, tt.totalFrames, 640, 480)
+			desc, ok := Probe(bytes.NewReader(data), int64(len(data)))
+			if !ok {
+				t.Fatalf("expected Probe to succeed")
+			}
+			if desc.DurationMs != tt.wantDurationMs {
+				t.Fatalf("DurationMs = %d, want %d", desc.DurationMs, tt.wantDurationMs)
+			}
+		})
+	}
+}
+
+func TestDescriptorFromVideoRejectsOutOfRangeDuration(t *testing.T) {
+	if got := descriptorFromVideo(videoMeta{DurationMs: maxDurationMs + 1}); got.DurationMs != 0 {
+		t.Fatalf("over-max duration = %d, want 0", got.DurationMs)
+	}
+	if got := descriptorFromVideo(videoMeta{DurationMs: -1}); got.DurationMs != 0 {
+		t.Fatalf("negative duration = %d, want 0", got.DurationMs)
 	}
 }

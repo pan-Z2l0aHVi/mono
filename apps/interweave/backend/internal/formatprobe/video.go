@@ -89,7 +89,7 @@ func parseMoov(moov []byte) (videoMeta, bool) {
 	walkBoxes(moov, func(boxType string, payload []byte) {
 		switch boxType {
 		case "mvhd":
-			if dur := parseMvhdDurationMs(payload); dur > 0 {
+			if dur := parseTimescaleDurationMs(payload); dur > 0 {
 				out.DurationMs = dur
 			}
 		case "trak":
@@ -142,7 +142,7 @@ func walkBoxes(data []byte, fn func(boxType string, payload []byte)) {
 	}
 }
 
-func parseMvhdDurationMs(payload []byte) int64 {
+func parseTimescaleDurationMs(payload []byte) int64 {
 	if len(payload) < 20 {
 		return 0
 	}
@@ -198,7 +198,7 @@ func parseTrakVideo(trak []byte) (int, int, VideoTrack, int64) {
 					}
 				case "mdhd":
 					if durationMs == 0 {
-						durationMs = parseMvhdDurationMs(mPayload)
+						durationMs = parseTimescaleDurationMs(mPayload)
 					}
 				case "minf":
 					walkBoxes(mPayload, func(minfType string, minfPayload []byte) {

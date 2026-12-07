@@ -265,7 +265,7 @@ func (t *ThumbnailStore) Close() {
 }
 
 // thumbnailVersion 由资源类型、原文件修改时间与字节数派生缩略图版本。
-// 图片保持原始键；视频/音频/文档使用 v2 盐，使新管线覆盖存量抽帧与旧缓存。
+// 视频与音频使用 v2 盐；图片与文档保持原始键。
 func thumbnailVersion(info os.FileInfo, kind storage.ResourceKind) string {
 	base := fmt.Sprintf("%x-%x", info.ModTime().UnixNano(), info.Size())
 	if kind != storage.ResourceKindVideo && kind != storage.ResourceKindAudio {

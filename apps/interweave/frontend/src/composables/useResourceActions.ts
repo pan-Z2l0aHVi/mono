@@ -304,7 +304,8 @@ export function useResourceActions(injectedRuntime?: LibraryRuntime, options?: R
 
   /**
    * 打开详情时的 URL 探测：不可用来源必探测；可用但媒体字段不全的直链也会补探。
-   * 结论为 available/unavailable 时返回最新 ResourceDTO；inconclusive 上报提示并返回 null。
+   * 结论为 available/unavailable 时返回最新 ResourceDTO；inconclusive 时返回 null，
+   * 其中不可用来源上报提示，可用来源的 best-effort 探测静默；请求错误统一上报。
    */
   async function probeURLSourceOnOpen(
     preferred: ResourceSourceView | null,

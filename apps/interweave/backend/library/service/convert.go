@@ -301,19 +301,14 @@ func topologyThumbnailURL(item core.ResourceTopologyItem, urls assets.URLBuilder
 	if item.PreferredSourceID == "" {
 		return ""
 	}
-	if item.PreferredSourceType == storage.SourceTypeFile {
-		// 拓扑条目没有 location，无法判定文档白名单，只有明确的图片/视频/音频下发缩略图。
-		if item.Kind == storage.ResourceKindImage || item.Kind == storage.ResourceKindVideo || item.Kind == storage.ResourceKindAudio {
-			return versionedThumbnailURL(urls.SourceThumbnailURL(item.PreferredSourceID), item.PreferredSourceUpdatedAt)
-		}
+	if item.PreferredSourceType != storage.SourceTypeFile && item.PreferredSourceType != storage.SourceTypeURL {
 		return ""
 	}
-	if item.PreferredSourceType == storage.SourceTypeURL {
-		if item.Kind == storage.ResourceKindImage || item.Kind == storage.ResourceKindVideo || item.Kind == storage.ResourceKindAudio {
-			return versionedThumbnailURL(urls.SourceThumbnailURL(item.PreferredSourceID), item.PreferredSourceUpdatedAt)
-		}
+	// 拓扑条目没有 location，无法判定文档白名单，文档在此不下发缩略图。
+	if !core.ThumbnailAllowed(item.Kind, "") {
+		return ""
 	}
-	return ""
+	return versionedThumbnailURL(urls.SourceThumbnailURL(item.PreferredSourceID), item.PreferredSourceUpdatedAt)
 }
 
 // WithAvailabilityReporter 注入经 AvailabilityGate 的可用性上报回调，供 SourceService 标失效时遵守单一出口不变量。

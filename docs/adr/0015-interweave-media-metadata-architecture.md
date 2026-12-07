@@ -54,7 +54,7 @@
 - 音频：内嵌封面（ID3 APIC/PIC、FLAC PICTURE、Ogg/Opus、MP4 `covr`）→ 原生 still。
 - 文档：ZIP 容器内嵌封面（EPUB/OOXML/ODF）→ 原生 still（PDF 交给操作系统）。
 
-内嵌封面提取与解码受 `artworkSem` 限制，避免视频并发任务同时解码大图；所有缩略图入口共用 64 MP 像素上限。缓存对非图片 kind 使用 `v2-` 盐触发存量视频/音频重建，图片缓存键保持稳定；远程封面使用独立 `art-` 键，`Prune` 对 URL Source 同时保留 `url-` 与 `art-`。
+内嵌封面提取与解码受 `artworkSem` 限制，避免视频并发任务同时解码大图；所有缩略图入口共用 64 MP 像素上限。缓存对视频与音频使用 `v2-` 盐触发存量重建，图片与文档缓存键保持稳定；远程封面使用独立 `art-` 键，`Prune` 对 URL Source 同时保留 `url-` 与 `art-`。
 
 ### 6. 文档封面按扩展名白名单开放
 

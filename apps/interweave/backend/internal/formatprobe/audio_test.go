@@ -131,12 +131,12 @@ func TestProbeAudioOnlyMP4FallsBackToMdhd(t *testing.T) {
 	}
 }
 
-func TestParseMvhdDurationRejectsOverflow(t *testing.T) {
+func TestParseTimescaleDurationRejectsOverflow(t *testing.T) {
 	payload := make([]byte, 32)
 	payload[0] = 1
 	binary.BigEndian.PutUint32(payload[20:24], 1)
 	binary.BigEndian.PutUint64(payload[24:32], ^uint64(0))
-	if got := parseMvhdDurationMs(payload); got != 0 {
+	if got := parseTimescaleDurationMs(payload); got != 0 {
 		t.Fatalf("expected overflow to be rejected, got %d", got)
 	}
 }
