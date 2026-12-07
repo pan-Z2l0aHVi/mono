@@ -246,6 +246,7 @@ Vue 3 的 `v-model` 仅原生支持表单标签（`<input>`、`<textarea>`、`<s
 <script setup lang="ts">
 import '@greypan/web-ui/components/button'
 import '@greypan/web-ui/components/dialog'
+
 import type { WebUiDialog } from '@greypan/web-ui'
 import { ref } from 'vue'
 

@@ -4,6 +4,8 @@ import { useRef, useState } from 'react'
 // React 事件类型回归护栏：锁定「宿主化 $events + HTMLAttributes」类型契约的关键场景，
 // 随每次 `vp check`（oxlint 类型感知）被检查。
 // 正向断言验证精确推导；`@ts-expect-error` 负向断言验证未知属性/事件/别名被拒绝。
+function consume(..._values: unknown[]): void {}
+
 export function EventTypingFixture() {
   const segmentedRef = useRef<WebUiSegmented>(null)
   const switchRef = useRef<WebUiSwitch>(null)
@@ -12,10 +14,10 @@ export function EventTypingFixture() {
 
   // `$events` 中声明的 kebab-case event name 可赋值；其他 string 被拒绝。
   const dialogOpenChangeEventName: WebUiEventName<WebUiDialog> = 'open-change'
-  void dialogOpenChangeEventName
+  consume(dialogOpenChangeEventName)
   // @ts-expect-error web-ui-dialog 未声明 invalid-event
   const invalidDialogEventName: WebUiEventName<WebUiDialog> = 'invalid-event'
-  void invalidDialogEventName
+  consume(invalidDialogEventName)
 
   return (
     <>
@@ -23,13 +25,13 @@ export function EventTypingFixture() {
       <web-ui-segmented
         onInput={e => {
           const value: string = e.currentTarget.value
-          void value
+          consume(value)
         }}
       />
       <web-ui-switch
         onChange={e => {
           const checked: boolean = e.currentTarget.checked
-          void checked
+          consume(checked)
         }}
       />
 
@@ -37,10 +39,10 @@ export function EventTypingFixture() {
       <web-ui-segmented
         onInput={e => {
           const ct: WebUiSegmented = e.currentTarget
-          void ct
+          consume(ct)
           // @ts-expect-error target 是 EventTarget，不是组件实例
           const t: WebUiSegmented = e.target
-          void t
+          consume(t)
         }}
       />
 
@@ -54,8 +56,8 @@ export function EventTypingFixture() {
         onopen-change={e => {
           const open: boolean = e.detail.open
           const host: WebUiDialog = e.currentTarget
-          void open
-          void host
+          consume(open)
+          consume(host)
         }}
       />
       <web-ui-collapse open={collapseOpen} onopen-change={e => setCollapseOpen(e.detail.open)} keep-mounted>

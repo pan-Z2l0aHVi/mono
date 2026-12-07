@@ -246,6 +246,7 @@ Because `@greypan/web-ui/types/vue` relies on the `TypeEl` generic added to `Def
 <script setup lang="ts">
 import '@greypan/web-ui/components/button'
 import '@greypan/web-ui/components/dialog'
+
 import type { WebUiDialog } from '@greypan/web-ui'
 import { ref } from 'vue'
 
