@@ -347,9 +347,9 @@ func TestFullDiskAuditInfersVideoMasterAndUserPostFromMissingRow(t *testing.T) {
 	defer idx.Close(time.Second)
 
 	locHash := "7777888899990000"
-	fname := "src-vid-post.url-" + locHash + "-s1280.jpg"
+	filename := "src-vid-post.url-" + locHash + "-s1280.jpg"
 	jpg := mustJPEGBytes(t, 1280, 720)
-	if err := os.WriteFile(filepath.Join(dir, fname), jpg, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, filename), jpg, 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -368,10 +368,70 @@ func TestFullDiskAuditInfersVideoMasterAndUserPostFromMissingRow(t *testing.T) {
 	idx.runFullDiskAudit(ctx, byID, func(_ string, fn func()) { fn() }, nil)
 
 	var flags int64
-	if err := idx.readDB.QueryRow(`SELECT flags FROM thumb_entries WHERE filename = ?`, fname).Scan(&flags); err != nil {
+	if err := idx.readDB.QueryRow(`SELECT flags FROM thumb_entries WHERE filename = ?`, filename).Scan(&flags); err != nil {
 		t.Fatal(err)
 	}
 	if uint32(flags)&ThumbFlagVideoMaster == 0 || uint32(flags)&ThumbFlagUserPost == 0 {
 		t.Fatalf("expected audit to infer both ThumbFlagVideoMaster and ThumbFlagUserPost, got flags=%d", flags)
+	}
+}
+
+func TestRebuildBackfillProtectsRemoteMasterFromLRU(t *testing.T) {
+	dir := t.TempDir()
+	// 写入损坏的 cache.db 触发重建 + startAsyncBackfillFromDisk
+	if err := os.WriteFile(filepath.Join(dir, cacheDBFilename), []byte("corrupted-sqlite-header"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	masterFilename := "src-vid.url-5555666677778888-s1280.jpg"
+	evictionCandidate := "src-img.url-1111222233334444-s640.jpg"
+	masterBytes := mustJPEGBytes(t, 1280, 720)
+	candidateBytes := mustJPEGBytes(t, 640, 480)
+	if err := os.WriteFile(filepath.Join(dir, masterFilename), masterBytes, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, evictionCandidate), candidateBytes, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	idx, rebuilt, err := openCacheIndex(dir, cacheIndexOptions{
+		highWaterBytes: int64(len(masterBytes)) + 1,
+		lowWaterBytes:  int64(len(masterBytes)),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer idx.Close(time.Second)
+	if !rebuilt {
+		t.Fatal("expected corrupted cache.db to trigger rebuild")
+	}
+	wantTotal := int64(len(masterBytes) + len(candidateBytes))
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if idx.TotalBytes() == wantTotal {
+			break
+		}
+		time.Sleep(15 * time.Millisecond)
+	}
+	if got := idx.TotalBytes(); got != wantTotal {
+		t.Fatalf("backfilled TotalBytes=%d, want %d", got, wantTotal)
+	}
+
+	var masterFlags int64
+	if err := idx.readDB.QueryRow(`SELECT flags FROM thumb_entries WHERE filename = ?`, masterFilename).Scan(&masterFlags); err != nil {
+		t.Fatal(err)
+	}
+	if uint32(masterFlags)&ThumbFlagVideoMaster == 0 {
+		t.Fatalf("expected rebuild backfill to set ThumbFlagVideoMaster, got flags=%d", masterFlags)
+	}
+
+	if _, err := idx.RunLRUEviction(context.Background(), nil, func(_ string, fn func()) { fn() }, nil); err != nil {
+		t.Fatalf("RunLRUEviction: %v", err)
+	}
+	if _, statErr := os.Stat(filepath.Join(dir, masterFilename)); statErr != nil {
+		t.Fatalf("expected unique remote master preserved after rebuild LRU: %v", statErr)
+	}
+	if _, statErr := os.Stat(filepath.Join(dir, evictionCandidate)); !os.IsNotExist(statErr) {
+		t.Fatalf("expected non-master high-tier entry evicted, statErr=%v", statErr)
 	}
 }

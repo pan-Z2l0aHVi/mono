@@ -1512,14 +1512,7 @@ func (c *cacheIndex) runFullDiskAudit(
 			continue
 		}
 		seenOnDisk[row.Filename] = struct{}{}
-		if entry.IsRemoteVideo && row.Tier == remoteMasterTier && strings.HasPrefix(row.BaseVersion, "url-") {
-			row.Flags |= ThumbFlagVideoMaster
-		}
-		if lh != "" {
-			if origin, hasOrigin := c.GetURLSourceOrigin(row.SourceID, lh); hasOrigin && origin == urlOriginPost {
-				row.Flags |= ThumbFlagUserPost
-			}
-		}
+		inferBackfillFlags(&row, lh, entry.IsRemoteVideo, c.GetURLSourceOrigin)
 		toBackfill = append(toBackfill, row)
 		if lh != "" {
 			urlHashes[lh] = struct{}{}
@@ -1597,6 +1590,9 @@ func (c *cacheIndex) startAsyncBackfillFromDisk() {
 			if !ok {
 				continue
 			}
+			// 损坏重建阶段尚无库内 Source 元数据，保守为 url-*-s1280 补 ThumbFlagVideoMaster，
+			// 防止下次 StartPrune 运行前 LRU 阶段 1 误删唯一远程视频/PDF master。
+			inferBackfillFlags(&row, lh, true, nil)
 			rows = append(rows, row)
 			if lh != "" {
 				urlHashes[lh] = struct{}{}
@@ -1637,6 +1633,23 @@ func cryptoRandDuration(maxDur time.Duration) time.Duration {
 	}
 	n := binary.LittleEndian.Uint64(b[:])
 	return time.Duration(n % uint64(maxDur))
+}
+
+// inferBackfillFlags 为磁盘回填或全目录审计推导硬豁免标志（ThumbFlagVideoMaster / ThumbFlagUserPost）。
+func inferBackfillFlags(
+	row *thumbEntryRow,
+	locHash string,
+	inferMaster bool,
+	lookupOrigin func(sourceID, locHash string) (string, bool),
+) {
+	if inferMaster && row.Tier == remoteMasterTier && strings.HasPrefix(row.BaseVersion, "url-") {
+		row.Flags |= ThumbFlagVideoMaster
+	}
+	if locHash != "" && lookupOrigin != nil {
+		if origin, hasOrigin := lookupOrigin(row.SourceID, locHash); hasOrigin && origin == urlOriginPost {
+			row.Flags |= ThumbFlagUserPost
+		}
+	}
 }
 
 func parseDiskThumbEntry(f os.DirEntry, nowMs int64) (thumbEntryRow, string, bool) {
