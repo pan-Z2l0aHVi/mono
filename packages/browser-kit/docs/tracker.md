@@ -17,88 +17,36 @@ Each plugin declares only the capabilities it needs (`track`, `flush`, `pause`, 
 
 Pass a custom `transport` in tests or demos to intercept payloads in memory. Pass a distinct `persistenceKey` when two trackers run on the same origin so their `localStorage` keys (`tracker:queue:<persistenceKey>`) do not collide.
 
-```ts demo=tracker-playground
-import {
-  defineBatchTrack,
-  defineLastWords,
-  defineOfflineRestore,
-  definePageErrors,
-  defineTracker
-} from '@greypan/browser-kit'
+```ts sandbox
+import { defineBatchTrack, defineTracker } from '@greypan/browser-kit'
 
-const sent: object[] = []
-
+// --- 1. Core API usage ---
+const logs: string[] = []
 const tracker = defineTracker({
   url: '/api/track',
-  persistenceKey: 'demo-session',
+  persistenceKey: 'demo:tracker-sandbox',
   transport: async payload => {
-    sent.push(payload)
+    logs.unshift(`sent: ${JSON.stringify(payload)}`)
+    render()
   }
 })
-  .use(defineBatchTrack({ defaultBatchDelay: 500, maxBatchKB: 64 }))
-  .use(defineOfflineRestore())
-  .use(defineLastWords())
-  .use(definePageErrors({ maxErrors: 10, dedupeWindowMs: 5_000 }))
+  .use(defineBatchTrack({ defaultBatchDelay: 400, maxBatchKB: 64 }))
   .make()
 
-// Batched by default (500ms window)
-tracker.track({ event: 'page_view', path: '/docs' })
-
-// Pass batchDelay <= 0 to bypass the batch timer for an urgent event
-tracker.track({ event: 'checkout_start' }, 0)
-
-// Pause during offline periods and resume when back online
-tracker.pause()
-tracker.track({ event: 'click', target: 'cta' })
-await tracker.resume()
-await tracker.flush()
-
-// Detach all window and document listeners registered by plugins
-tracker.stop()
-
-console.log(sent.length)
-```
-
-```js
-import {
-  defineBatchTrack,
-  defineLastWords,
-  defineOfflineRestore,
-  definePageErrors,
-  defineTracker
-} from '@greypan/browser-kit'
-
-const sent = []
-
-const tracker = defineTracker({
-  url: '/api/track',
-  persistenceKey: 'demo-session',
-  transport: async payload => {
-    sent.push(payload)
-  }
-})
-  .use(defineBatchTrack({ defaultBatchDelay: 500, maxBatchKB: 64 }))
-  .use(defineOfflineRestore())
-  .use(defineLastWords())
-  .use(definePageErrors({ maxErrors: 10, dedupeWindowMs: 5_000 }))
-  .make()
-
-// Batched by default (500ms window)
-tracker.track({ event: 'page_view', path: '/docs' })
-
-// Pass batchDelay <= 0 to bypass the batch timer for an urgent event
-tracker.track({ event: 'checkout_start' }, 0)
-
-// Pause during offline periods and resume when back online
-tracker.pause()
-tracker.track({ event: 'click', target: 'cta' })
-await tracker.resume()
-await tracker.flush()
-
-// Detach all window and document listeners registered by plugins
-tracker.stop()
-
-console.log(sent.length)
+// --- 2. Sandbox interactive DOM ---
+const out = document.createElement('pre')
+const btn = (label: string, fn: () => void) =>
+  Object.assign(document.createElement('button'), { type: 'button', textContent: label, onclick: fn })
+const render = () => {
+  out.textContent = logs.slice(0, 4).join('\n') || '(idle)'
+}
+render()
+document.body.append(
+  btn('Track batch', () => tracker.track({ event: 'page_view', path: '/docs' })),
+  btn('Track urgent', () => tracker.track({ event: 'checkout_start' }, 0)),
+  btn('Flush', () => void tracker.flush()),
+  out
+)
 ```
 
 ## Minimal setup and custom transport
@@ -108,35 +56,6 @@ You do not have to attach all plugins. If you only need persisted delivery with 
 The outbox removes an entry only when `transport` resolves. Throwing or returning a rejected promise keeps the entry in the outbox for the next `resume()` or `flush()`.
 
 ```ts
-import { definePageErrors, defineTracker } from '@greypan/browser-kit'
-
-const tracker = defineTracker({
-  url: '/api/events',
-  persistenceKey: 'error-only',
-  transform: data => ({ ...data, appVersion: '1.4.0' }),
-  transport: async item => {
-    const res = await fetch('/api/events', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(item)
-    })
-    if (!res.ok) throw new Error(`Upload failed: ${res.status}`)
-  }
-})
-  .use(
-    definePageErrors({
-      maxErrors: 20,
-      dedupeWindowMs: 5_000,
-      metadata: () => ({ route: location.pathname })
-    })
-  )
-  .make()
-
-tracker.track({ event: 'boot' })
-tracker.stop()
-```
-
-```js
 import { definePageErrors, defineTracker } from '@greypan/browser-kit'
 
 const tracker = defineTracker({

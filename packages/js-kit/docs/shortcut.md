@@ -8,38 +8,34 @@ Provides `safeCall` for fire-and-forget synchronous or asynchronous invocations 
 
 ### Safe fire-and-forget execution
 
-```ts demo=safe-call
+```ts sandbox
 import { safeCall } from '@greypan/js-kit'
 
-safeCall(
-  () => {
-    throw new Error('sync boom')
-  },
-  {
-    onError: error => console.warn('Captured:', error)
-  }
-)
+// --- 1. Core API usage ---
+const logs: string[] = []
+const runSyncFail = () =>
+  safeCall(
+    () => {
+      throw new Error('sync boom')
+    },
+    { onError: e => pushLog(`[sync] ${String(e)}`) }
+  )
 
-safeCall(async () => Promise.reject(new Error('async boom')), {
-  onError: error => console.warn('Captured async:', error)
-})
-```
+const runAsyncFail = () =>
+  safeCall(async () => Promise.reject(new Error('async boom')), {
+    onError: e => pushLog(`[async] ${String(e)}`)
+  })
 
-```js
-import { safeCall } from '@greypan/js-kit'
+// --- 2. Sandbox interactive DOM ---
+const out = document.createElement('pre')
+function pushLog(msg: string) {
+  logs.unshift(msg)
+  out.textContent = logs.slice(0, 5).join('\n')
+}
+const btn = (label: string, fn: () => void) =>
+  Object.assign(document.createElement('button'), { type: 'button', textContent: label, onclick: fn })
 
-safeCall(
-  () => {
-    throw new Error('sync boom')
-  },
-  {
-    onError: error => console.warn('Captured:', error)
-  }
-)
-
-safeCall(async () => Promise.reject(new Error('async boom')), {
-  onError: error => console.warn('Captured async:', error)
-})
+document.body.append(btn('Trigger sync error', runSyncFail), ' ', btn('Trigger async error', runAsyncFail), out)
 ```
 
 ## API

@@ -6,42 +6,32 @@ Browser file helpers for base64 conversion and validation, magic-number file typ
 
 Validate base64 strings, convert between `File` and `data:` URLs, read image dimensions, and compare real file headers with `isSameFileType`.
 
-```ts demo=file-inspector
+```ts sandbox
 import { base64ToFile, fileToBase64, getImageInfo, isSameFileType, isValidBase64 } from '@greypan/browser-kit'
 
-const pngDataUrl =
+// --- 1. Core API usage ---
+const samplePng =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
 
-const valid = isValidBase64(pngDataUrl)
-const fileA = base64ToFile(pngDataUrl, 'pixel-a')
-const fileB = base64ToFile(pngDataUrl, 'pixel-b')
+async function inspectFile(file: File) {
+  const [b64, same] = await Promise.all([fileToBase64(file), isSameFileType(file, base64ToFile(samplePng, 'ref'))])
+  const info = file.type.startsWith('image/') ? await getImageInfo(file) : null
+  return { name: file.name, validB64: isValidBase64(b64), sameAsPng: same, info }
+}
 
-const [dataUrl, info, sameType] = await Promise.all([
-  fileToBase64(fileA),
-  getImageInfo(fileA),
-  isSameFileType(fileA, fileB)
-])
+// --- 2. Sandbox interactive DOM ---
+const input = Object.assign(document.createElement('input'), { type: 'file' })
+const btn = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Inspect 1x1 PNG' })
+const out = document.createElement('pre')
 
-console.log({ valid, dataUrlPrefix: dataUrl.slice(0, 22), info, sameType })
-```
-
-```js
-import { base64ToFile, fileToBase64, getImageInfo, isSameFileType, isValidBase64 } from '@greypan/browser-kit'
-
-const pngDataUrl =
-  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
-
-const valid = isValidBase64(pngDataUrl)
-const fileA = base64ToFile(pngDataUrl, 'pixel-a')
-const fileB = base64ToFile(pngDataUrl, 'pixel-b')
-
-const [dataUrl, info, sameType] = await Promise.all([
-  fileToBase64(fileA),
-  getImageInfo(fileA),
-  isSameFileType(fileA, fileB)
-])
-
-console.log({ valid, dataUrlPrefix: dataUrl.slice(0, 22), info, sameType })
+const show = async (file: File) => {
+  out.textContent = JSON.stringify(await inspectFile(file), null, 2)
+}
+btn.addEventListener('click', () => void show(base64ToFile(samplePng, 'pixel.png')))
+input.addEventListener('change', () => {
+  if (input.files?.[0]) void show(input.files[0])
+})
+document.body.append(btn, ' ', input, out)
 ```
 
 ## API

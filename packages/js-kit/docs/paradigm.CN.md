@@ -8,40 +8,27 @@
 
 ### Result 链式错误处理
 
-```ts demo=result-flow
-import { andThen, err, isOk, ok, to, unwrap, type Result } from '@greypan/js-kit/rust'
+```ts sandbox
+import { andThen, err, isOk, ok, unwrap, type Result } from '@greypan/js-kit/rust'
 
+// --- 1. 核心 API 用法 ---
 function parsePositive(raw: string): Result<number, string> {
   const num = Number(raw)
-  if (!Number.isFinite(num) || num <= 0) return err('Expected a positive number')
-  return ok(num)
+  return Number.isFinite(num) && num > 0 ? ok(num) : err('Expected a positive number')
 }
 
-const parsed = parsePositive('42')
-const doubled = await andThen(parsed, n => ok(n * 2))
-const asyncResult = await to(Promise.resolve('done'))
+// --- 2. 沙箱交互 DOM ---
+const input = Object.assign(document.createElement('input'), { value: '42' })
+const output = document.createElement('pre')
 
-if (isOk(doubled) && isOk(asyncResult)) {
-  console.log(unwrap(doubled), unwrap(asyncResult))
-}
-```
-
-```js
-import { andThen, err, isOk, ok, to, unwrap } from '@greypan/js-kit/rust'
-
-function parsePositive(raw) {
-  const num = Number(raw)
-  if (!Number.isFinite(num) || num <= 0) return err('Expected a positive number')
-  return ok(num)
+async function render() {
+  const doubled = await andThen(parsePositive(input.value), n => ok(n * 2))
+  output.textContent = isOk(doubled) ? `Ok(${unwrap(doubled)})` : `Err(${doubled.error})`
 }
 
-const parsed = parsePositive('42')
-const doubled = await andThen(parsed, n => ok(n * 2))
-const asyncResult = await to(Promise.resolve('done'))
-
-if (isOk(doubled) && isOk(asyncResult)) {
-  console.log(unwrap(doubled), unwrap(asyncResult))
-}
+input.addEventListener('input', () => void render())
+void render()
+document.body.append('value: ', input, output)
 ```
 
 ## API

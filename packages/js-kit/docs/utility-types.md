@@ -8,7 +8,7 @@ Compile-time TypeScript utility types with zero runtime overhead.
 
 ### Common type transformations
 
-```ts
+```ts no-derive
 import type {
   ArgumentType,
   ArrayItem,

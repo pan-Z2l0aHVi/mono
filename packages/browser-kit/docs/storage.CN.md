@@ -6,44 +6,44 @@
 
 使用 `set(key, value, ttl?)` 持久化结构化数据并设置可选的毫秒级 TTL；过期条目在读取时会自动删除并返回默认值。
 
-```ts demo=storage-ttl
+```ts sandbox
 import { defineLocal } from '@greypan/browser-kit'
 
-const store = defineLocal('my-app')
+// --- 1. 核心 API 用法 ---
+const store = defineLocal('demo:storage-ttl')
 
-store.set('profile', { name: 'Alice', role: 'admin' })
-const profile = store.get<{ name: string; role: string }>('profile')
+function saveEntry(key: string, val: string, ttlMs: number) {
+  store.set(key, val, ttlMs > 0 ? ttlMs : undefined)
+  return store.get<string>(key)
+}
 
-// 5 秒后过期
-store.set('otp', '482910', 5_000)
+// --- 2. 沙箱交互 DOM ---
+const keyInput = Object.assign(document.createElement('input'), { value: 'otp' })
+const valInput = Object.assign(document.createElement('input'), { value: '482910' })
+const out = document.createElement('pre')
+const btn = (label: string, fn: () => void) =>
+  Object.assign(document.createElement('button'), { type: 'button', textContent: label, onclick: fn })
 
-// 仅监听跨标签页变更（浏览器原生 storage 事件不会在同一标签页触发）
-const unwatch = store.watch<string>('otp', (next, prev) => {
-  console.log('跨标签页 otp 变更', { next, prev })
-})
-
-unwatch()
-console.log(profile)
-```
-
-```js
-import { defineLocal } from '@greypan/browser-kit'
-
-const store = defineLocal('my-app')
-
-store.set('profile', { name: 'Alice', role: 'admin' })
-const profile = store.get('profile')
-
-// 5 秒后过期
-store.set('otp', '482910', 5_000)
-
-// 仅监听跨标签页变更（浏览器原生 storage 事件不会在同一标签页触发）
-const unwatch = store.watch('otp', (next, prev) => {
-  console.log('跨标签页 otp 变更', { next, prev })
-})
-
-unwatch()
-console.log(profile)
+const refresh = () => {
+  out.textContent = `has=${store.has(keyInput.value)} value=${JSON.stringify(store.get<string>(keyInput.value))}`
+}
+refresh()
+document.body.append(
+  keyInput,
+  ' ',
+  valInput,
+  ' ',
+  btn('写入(5s TTL)', () => {
+    saveEntry(keyInput.value, valInput.value, 5000)
+    refresh()
+  }),
+  btn('读取', refresh),
+  btn('删除', () => {
+    store.remove(keyInput.value)
+    refresh()
+  }),
+  out
+)
 ```
 
 ## API

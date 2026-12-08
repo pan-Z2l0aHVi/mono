@@ -13,6 +13,7 @@
   "dependencies": {
     "@greypan/app-scrollbars": "workspace:*",
     "@greypan/browser-kit": "workspace:*",
+    "@greypan/codeblock-sandbox": "workspace:*",
     "@greypan/doc-demo-kit": "workspace:*",
     "@greypan/js-kit": "workspace:*",
     "@greypan/route-progress": "workspace:*",

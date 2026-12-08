@@ -20,7 +20,8 @@ export function resolveGenerateOptions(root: string, options: MdToMetaOptions): 
     input: typeof options.input === 'string' ? [options.input] : [...options.input],
     output: path.resolve(root, options.output),
     exec: options.exec ? [...options.exec] : [],
-    darkSelector: options.darkSelector
+    darkSelector: options.darkSelector,
+    ...(options.derive ? { derive: options.derive } : {})
   }
 }
 
@@ -101,8 +102,13 @@ export function mdToMeta(options: MdToMetaOptions): Plugin {
       resolved = resolveGenerateOptions(config.root, options)
     },
 
-    async buildStart() {
-      applyArtifacts(artifactsMode, await generate(requireResolved()))
+    // 顺序化前置落盘：确保下游 post 阶段的沙箱插件在扫描 *.meta.js 时全部产物已就绪。
+    buildStart: {
+      order: 'pre',
+      sequential: true,
+      async handler() {
+        applyArtifacts(artifactsMode, await generate(requireResolved()))
+      }
     },
 
     configureServer(server) {

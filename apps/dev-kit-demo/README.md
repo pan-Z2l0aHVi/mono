@@ -27,4 +27,4 @@ pnpm dev:dev-kit-demo
 - Supports `zh-CN` and `en`, sharing `localStorage['locale']` with the `web-ui` demos.
 - Shell copy is authored in Chinese inside `.vue` files and extracted into `src/locales/*.po` by `@greypan/wuchale-vue`.
 - Module docs, changelogs, and READMEs come from `packages/js-kit`, `packages/browser-kit`, `packages/deps-reload`, and `packages/unplugin-web-components`, generated into `src/generated/` (`exec: []`) by `@greypan/md-to-meta`—do not edit generated files by hand; in-site doc keys are namespaced by package.
-- Custom interactive panels are mounted through `src/demos/registry.ts` by `${pkg}/${module}#${demoId}` (identifiers come from fenced code block `meta`, such as `demo=parse-url`); the `history-nav` sandbox lives in a standalone pure-TS multi-page entry at `sandbox/history-nav.html` (excluded from `wuchale` and `unplugin-auto-import`).
+- Interactive code examples marked with `sandbox` in Markdown fences run inside an isolated same-origin iframe via `@greypan/codeblock-sandbox`, sharing the exact same TypeScript source used for syntax highlighting and `check-codeblocks` typechecking.

@@ -5,7 +5,7 @@ import { unified } from 'unified'
 
 import { fail } from './errors'
 import { highlight } from './highlight'
-import type { CodeFile, MetaNode } from './types'
+import type { CodeFile, FenceDeriveFn, MetaNode } from './types'
 
 interface MdPosition {
   start: { offset: number }
@@ -37,6 +37,7 @@ export interface ParseOptions {
   exec: readonly string[]
   hash?: (code: string) => string
   highlight?: (code: string, lang: string, file: string) => Promise<string>
+  derive?: FenceDeriveFn
 }
 
 /** 一篇 markdown 的解析结果：通用节点树，加上围栏落成的代码文件。 */
@@ -206,12 +207,14 @@ async function blockNodes(nodes: MdNode[], ctx: ParseContext): Promise<MetaNode[
   const out: MetaNode[] = []
   for (const node of nodes) {
     const converted = await blockNode(node, ctx)
-    if (converted) out.push(converted)
+    if (!converted) continue
+    if (Array.isArray(converted)) out.push(...converted)
+    else out.push(converted)
   }
   return out
 }
 
-async function blockNode(node: MdNode, ctx: ParseContext): Promise<MetaNode | undefined> {
+async function blockNode(node: MdNode, ctx: ParseContext): Promise<MetaNode | MetaNode[] | undefined> {
   switch (node.type) {
     case 'heading': {
       const depth = node.depth ?? 1
@@ -251,7 +254,7 @@ async function blockNode(node: MdNode, ctx: ParseContext): Promise<MetaNode | un
       const codeFile = codeFileOf(code, extensionOf(lang, ctx.file), ctx.hash)
       ctx.codeFiles.set(codeFile.path, codeFile)
       const content = await ctx.highlight(code, lang, ctx.file)
-      return {
+      const primary: MetaNode = {
         label: 'codeblock',
         lang,
         ...(meta ? { meta } : {}),
@@ -260,6 +263,21 @@ async function blockNode(node: MdNode, ctx: ParseContext): Promise<MetaNode | un
         // 只有命中 exec 的语言才带 thunk；其余代码文件照常落盘，只是不会被 import。
         ...(ctx.exec.includes(lang) ? { load: LOAD_MARKER } : {})
       }
+      if (!ctx.derive) return primary
+      const derivedFences = ctx.derive({ lang, code, ...(meta ? { meta } : {}) })
+      if (derivedFences.length === 0) return primary
+      const result: MetaNode[] = [primary]
+      for (const item of derivedFences) {
+        const derivedContent = await ctx.highlight(item.code, item.lang, ctx.file)
+        // 衍生节点不落盘、不继承 meta、不设 path/load，只作为辅助高亮视图供宿主配对展示。
+        result.push({
+          label: 'codeblock',
+          lang: item.lang,
+          content: derivedContent,
+          derived: true
+        })
+      }
+      return result
     }
     case 'html':
       return { label: 'p', content: node.value ?? '' }
@@ -277,6 +295,7 @@ interface ParseContext {
   exec: readonly string[]
   hash: (code: string) => string
   highlight: (code: string, lang: string, file: string) => Promise<string>
+  derive?: FenceDeriveFn
   headings: number
   codeFiles: Map<string, CodeFile>
 }
@@ -293,6 +312,7 @@ export async function parseMarkdown(source: string, file: string, options: Parse
     exec: options.exec,
     hash: options.hash ?? contentHash48,
     highlight: options.highlight ?? highlight,
+    derive: options.derive,
     headings: 0,
     codeFiles: new Map()
   }

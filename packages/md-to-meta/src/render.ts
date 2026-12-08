@@ -31,6 +31,7 @@ function serializeNode(node: MetaNode, indent: string): string {
   if (node.path !== undefined) fields.push(`path: '${node.path}'`)
   // 字面 specifier 才能被 Rollup 静态分析并按 chunk 切分；路径只来自引擎自己算出的相对路径。
   if (node.load !== undefined && node.path !== undefined) fields.push(`load: () => import('${node.path}')`)
+  if (node.derived === true) fields.push('derived: true')
   if (node.children === undefined) return `${indent}{ ${fields.join(', ')} }`
   const inner = node.children.map(child => serializeNode(child, `${indent}  `)).join(',\n')
   return `${indent}{\n${fields.map(field => `${indent}  ${field}`).join(',\n')},\n${indent}  children: [\n${inner}\n${indent}  ]\n${indent}}`

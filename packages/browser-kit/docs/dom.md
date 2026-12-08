@@ -6,28 +6,33 @@ SSR-safe helpers for reading the current viewport dimensions and root document s
 
 `getViewportSize()`, `getRootScrollTop()`, and `getRootScrollLeft()` safely return zeros when `window` or `document` is unavailable.
 
-```ts demo=dom-metrics
+```ts sandbox
 import { getRootScrollLeft, getRootScrollTop, getViewportSize } from '@greypan/browser-kit'
 
-const viewport = getViewportSize()
-const scroll = {
-  top: getRootScrollTop(),
-  left: getRootScrollLeft()
+// --- 1. Core API usage ---
+function readMetrics() {
+  return {
+    viewport: getViewportSize(),
+    rootScroll: { top: getRootScrollTop(), left: getRootScrollLeft() }
+  }
 }
 
-console.log({ viewport, scroll })
-```
+// --- 2. Sandbox interactive DOM ---
+const scroller = Object.assign(document.createElement('div'), {
+  style: 'height:96px;overflow:auto;border:1px solid currentColor;padding:6px;margin-bottom:8px'
+})
+scroller.innerHTML = '<div style="height:240px">Scroll inside this box to observe scrollTop / scrollLeft</div>'
+const out = document.createElement('pre')
 
-```js
-import { getRootScrollLeft, getRootScrollTop, getViewportSize } from '@greypan/browser-kit'
-
-const viewport = getViewportSize()
-const scroll = {
-  top: getRootScrollTop(),
-  left: getRootScrollLeft()
+const render = () => {
+  const m = readMetrics()
+  out.textContent = `viewport=${m.viewport.width}x${m.viewport.height} root=(${m.rootScroll.top},${m.rootScroll.left}) box=(${Math.round(scroller.scrollTop)},${Math.round(scroller.scrollLeft)})`
 }
 
-console.log({ viewport, scroll })
+scroller.addEventListener('scroll', render)
+window.addEventListener('resize', render)
+render()
+document.body.append(scroller, out)
 ```
 
 ## API

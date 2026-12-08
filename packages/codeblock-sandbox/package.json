@@ -1,0 +1,45 @@
+{
+  "name": "@greypan/codeblock-sandbox",
+  "version": "0.0.0",
+  "description": "框架无关的同源 iframe 代码块沙箱：Host 状态机、Guest 引导与 Vite 按需分包插件",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "import": "./dist/index.mjs"
+    },
+    "./client": {
+      "types": "./dist/client.d.mts",
+      "import": "./dist/client.mjs"
+    },
+    "./vite": {
+      "types": "./dist/vite.d.mts",
+      "import": "./dist/vite.mjs"
+    }
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "vp pack",
+    "test": "vp test run",
+    "dev": "vp pack --watch --clean=false"
+  },
+  "devDependencies": {
+    "@greypan/md-to-meta": "workspace:*",
+    "@greypan/tsconfig": "workspace:*",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  },
+  "peerDependencies": {
+    "vite": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "vite": {
+      "optional": true
+    }
+  },
+  "private": true,
+  "engines": {
+    "node": ">=20.11.0"
+  }
+}

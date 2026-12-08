@@ -2,7 +2,9 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { codeblockSandboxPlugin } from '@greypan/codeblock-sandbox/vite'
 import depsReload from '@greypan/deps-reload/vite'
+import { deriveJsFromTs } from '@greypan/doc-demo-kit/derive-js'
 import { mdToMeta, type MdToMetaOptions } from '@greypan/md-to-meta'
 import { devHttpsPlugin, testPorts } from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
@@ -24,7 +26,8 @@ export const mdToMetaOptions: MdToMetaOptions = {
   input: '../../packages/js-kit/docs/*.md',
   output: 'src/generated/js-kit',
   exec: [],
-  darkSelector: DARK_SELECTOR
+  darkSelector: DARK_SELECTOR,
+  derive: deriveJsFromTs
 }
 
 export const mdToMetaAdditionalOptions: MdToMetaOptions[] = [
@@ -32,19 +35,22 @@ export const mdToMetaAdditionalOptions: MdToMetaOptions[] = [
     input: '../../packages/browser-kit/docs/*.md',
     output: 'src/generated/browser-kit',
     exec: [],
-    darkSelector: DARK_SELECTOR
+    darkSelector: DARK_SELECTOR,
+    derive: deriveJsFromTs
   },
   {
     input: '../../packages/deps-reload/docs/*.md',
     output: 'src/generated/deps-reload',
     exec: [],
-    darkSelector: DARK_SELECTOR
+    darkSelector: DARK_SELECTOR,
+    derive: deriveJsFromTs
   },
   {
     input: '../../packages/unplugin-web-components/docs/*.md',
     output: 'src/generated/unplugin-web-components',
     exec: [],
-    darkSelector: DARK_SELECTOR
+    darkSelector: DARK_SELECTOR,
+    derive: deriveJsFromTs
   },
   {
     input: '../../packages/js-kit/CHANGELOG.md',
@@ -106,8 +112,7 @@ export default defineConfig({
   build: {
     rollupOptions: {
       input: {
-        main: fileURLToPath(new URL('./index.html', import.meta.url)),
-        historyNavSandbox: fileURLToPath(new URL('./sandbox/history-nav.html', import.meta.url))
+        main: fileURLToPath(new URL('./index.html', import.meta.url))
       }
     }
   },
@@ -145,6 +150,7 @@ export default defineConfig({
     wuchale({ configPath: fileURLToPath(new URL('./wuchale.config.js', import.meta.url)) }),
     mdToMeta(mdToMetaOptions),
     ...mdToMetaAdditionalOptions.map(mdToMeta),
+    codeblockSandboxPlugin(),
     vueRouter({
       importMode: filepath => (/[/\\]pages[/\\]home(?:[/\\]|$)/.test(filepath) ? 'sync' : 'async')
     }),
@@ -159,7 +165,7 @@ export default defineConfig({
       dts: true,
       imports: ['vue', VueRouterAutoImports],
       ignore: ['h'],
-      exclude: [/sandbox[/\\]/, /node_modules/]
+      exclude: [/src[/\\]generated[/\\]/, /node_modules/]
     }),
     unpluginWebComponents({
       tagPrefix: 'web-ui',
@@ -175,6 +181,11 @@ export default defineConfig({
       {
         name: '@greypan/doc-demo-kit',
         path: '../../packages/doc-demo-kit',
+        extensions: ['.mjs']
+      },
+      {
+        name: '@greypan/codeblock-sandbox',
+        path: '../../packages/codeblock-sandbox',
         extensions: ['.mjs']
       },
       {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 
 import { parseMarkdown } from '../markdown'
+import { renderMetaModule } from '../render'
 
 /*
  * 解析器的判据只有一条：markdown 的结构原样变成 meta。这里不测任何宿主的业务契约——
@@ -154,5 +155,36 @@ describe('parseMarkdown 的结构投影', () => {
     })
     const block = nodes.find(node => node.label === 'codeblock')
     expect(block?.content).toContain(`<code>${TSX_BODY}</code>`)
+  })
+
+  it('derive 钩子生成衍生高亮节点：带 derived: true 且不落盘、不继承 meta/path/load', async () => {
+    const doc = ['```ts sandbox', 'const x: number = 1', '```'].join('\n')
+    const { nodes, codeFiles } = await parseMarkdown(doc, 'number.md', {
+      exec: ['ts'],
+      highlight: async (code, lang) => `<pre class="shiki mdm-code" data-lang="${lang}"><code>${code}</code></pre>`,
+      derive: fence => (fence.lang === 'ts' ? [{ lang: 'js', code: 'const x = 1' }] : [])
+    })
+
+    expect(codeFiles).toHaveLength(1)
+    expect(codeFiles[0]?.path).toMatch(/^\.\/codeblock\/[\da-f]{12}\.ts$/)
+
+    const blocks = nodes.filter(node => node.label === 'codeblock')
+    expect(blocks).toHaveLength(2)
+    expect(blocks[0]).toMatchObject({ label: 'codeblock', lang: 'ts', meta: 'sandbox' })
+    expect(blocks[0]?.derived).toBeUndefined()
+    expect(blocks[0]?.load).toBeTypeOf('function')
+
+    expect(blocks[1]).toMatchObject({
+      label: 'codeblock',
+      lang: 'js',
+      derived: true
+    })
+    expect(blocks[1]?.meta).toBeUndefined()
+    expect(blocks[1]?.path).toBeUndefined()
+    expect(blocks[1]?.load).toBeUndefined()
+    expect(blocks[1]?.content).toContain('const x = 1')
+
+    const rendered = renderMetaModule(nodes)
+    expect(rendered).toContain('derived: true')
   })
 })

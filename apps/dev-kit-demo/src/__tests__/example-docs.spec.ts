@@ -1,14 +1,13 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { parseDemoId } from '@greypan/doc-demo-kit'
+import { hasSandboxFlag } from '@greypan/codeblock-sandbox'
 import { runExampleDocsContractTests, runNavCorpusContractTests } from '@greypan/doc-demo-kit/testing'
 import type { MetaNode } from '@greypan/md-to-meta'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vite-plus/test'
 
 import MetaComp from '../components/meta/index.vue'
-import { DEMO_REGISTRY } from '../demos/registry'
 import { loadMeta } from '../i18n/examples'
 import {
   BROWSER_KIT_NAV_SECTION,
@@ -92,9 +91,8 @@ describe('通用 meta 渲染', () => {
   })
 })
 
-describe('三方 demoId 契约（.md / .CN.md / DEMO_REGISTRY）', () => {
-  it('每个中英文模块文档中的 demo=<id> 一一对应且全部在 DEMO_REGISTRY 中注册，无孤儿项', async () => {
-    const referencedKeys = new Set<string>()
+describe('中英文 sandbox 围栏对齐契约', () => {
+  it('每个中英文模块文档中的 sandbox 围栏数量一致', async () => {
     const allModules: Array<{ pkg: DevKitPkg; slug: string }> = [
       ...JS_KIT_NAV_SECTION.items.map(item => ({ pkg: 'js-kit' as const, slug: item.path.split('/').at(-1)! })),
       ...BROWSER_KIT_NAV_SECTION.items.map(item => ({
@@ -111,27 +109,18 @@ describe('三方 demoId 契约（.md / .CN.md / DEMO_REGISTRY）', () => {
       }))
     ]
 
+    let sandboxCount = 0
     for (const { pkg, slug } of allModules) {
       const key = `${pkg}/${slug}`
       const [enNodes, zhNodes] = await Promise.all([loadMeta('en', key), loadMeta('zh-CN', key)])
-      const enIds = enNodes
-        .filter(n => n.label === 'codeblock')
-        .map(n => parseDemoId(n.meta))
-        .filter((id): id is string => typeof id === 'string')
-      const zhIds = zhNodes
-        .filter(n => n.label === 'codeblock')
-        .map(n => parseDemoId(n.meta))
-        .filter((id): id is string => typeof id === 'string')
+      const enSandbox = enNodes.filter(n => n.label === 'codeblock' && !n.derived && hasSandboxFlag(n.meta))
+      const zhSandbox = zhNodes.filter(n => n.label === 'codeblock' && !n.derived && hasSandboxFlag(n.meta))
 
-      expect(zhIds, `${key} 中英文 demo=<id> 顺序与集合必须一致`).toEqual(enIds)
-      for (const id of enIds) {
-        const registryKey = `${key}#${id}`
-        expect(DEMO_REGISTRY[registryKey], `缺少 DEMO_REGISTRY 注册项：${registryKey}`).toBeTypeOf('function')
-        referencedKeys.add(registryKey)
-      }
+      expect(zhSandbox.length, `${key} 中英文 sandbox 围栏数量必须一致`).toBe(enSandbox.length)
+      sandboxCount += enSandbox.length
     }
 
-    expect([...referencedKeys].sort()).toEqual(Object.keys(DEMO_REGISTRY).sort())
+    expect(sandboxCount).toBeGreaterThan(0)
   })
 })
 

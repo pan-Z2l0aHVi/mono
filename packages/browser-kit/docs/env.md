@@ -6,9 +6,10 @@
 
 Read properties directly from `env` to branch UI or feature behavior.
 
-```ts demo=env-inspector
+```ts sandbox
 import { env } from '@greypan/browser-kit'
 
+// --- 1. Core API usage ---
 const snapshot = {
   isBrowser: env.isBrowser,
   isSsr: env.isSsr,
@@ -22,26 +23,12 @@ const snapshot = {
   isPWA: env.isPWA
 }
 
-console.log(snapshot)
-```
-
-```js
-import { env } from '@greypan/browser-kit'
-
-const snapshot = {
-  isBrowser: env.isBrowser,
-  isSsr: env.isSsr,
-  isMobile: env.isMobile,
-  isDesktop: env.isDesktop,
-  isTouchSupported: env.isTouchSupported,
-  isChrome: env.isChrome,
-  isSafari: env.isSafari,
-  isFirefox: env.isFirefox,
-  isIframe: env.isIframe,
-  isPWA: env.isPWA
-}
-
-console.log(snapshot)
+// --- 2. Sandbox interactive DOM ---
+const out = document.createElement('pre')
+out.textContent = Object.entries(snapshot)
+  .map(([k, v]) => `${k}: ${v ? '✓' : '·'}`)
+  .join('\n')
+document.body.append(out)
 ```
 
 ## Properties

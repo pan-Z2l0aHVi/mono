@@ -16,6 +16,7 @@
 | [`packages/md-to-meta`](packages/md-to-meta)                           | `@greypan/md-to-meta`              | 内部私有 | 通用 markdown 结构化引擎、Vite 插件与 headless CLI                       |
 | [`packages/wuchale-vue`](packages/wuchale-vue)                         | `@greypan/wuchale-vue`             | 内部私有 | wuchale Vue SFC 国际化编译器适配                                         |
 | [`packages/doc-demo-kit`](packages/doc-demo-kit)                       | `@greypan/doc-demo-kit`            | 内部私有 | 文档站共享状态机、语料契约与导航纯逻辑                                   |
+| [`packages/codeblock-sandbox`](packages/codeblock-sandbox)             | `@greypan/codeblock-sandbox`       | 内部私有 | 框架无关同源 iframe 代码块沙箱（Host 状态机、Guest 引导与 Vite 插件）    |
 | [`packages/route-progress`](packages/route-progress)                   | `@greypan/route-progress`          | 内部私有 | 框架无关路由进度与延迟显隐状态机                                         |
 | [`packages/monorepo-kit`](packages/monorepo-kit)                       | `@greypan/monorepo-kit`            | 内部私有 | 门禁原子实现与仓库编排（`vp pack` 产出 `dist/` 供根脚本与 Vite 消费）    |
 | [`packages/pi-rex-orchestrator`](packages/pi-rex-orchestrator)         | `@greypan/pi-rex-orchestrator`     | 内部私有 | Pi 扩展，由 Pi 的 jiti 直接加载 `src/`                                   |

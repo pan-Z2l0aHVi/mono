@@ -65,7 +65,8 @@ export async function generate(options: ResolvedOptions): Promise<GenerateResult
     const { nodes, codeFiles: docCodeFiles } = await parseMarkdown(await readFile(source, 'utf8'), source, {
       exec: options.exec,
       // 产物文件名的唯一口径：生成路径固定 Node sha256，与历史产物逐字节一致。
-      hash: sha256Prefix12
+      hash: sha256Prefix12,
+      ...(options.derive ? { derive: options.derive } : {})
     })
     for (const codeFile of docCodeFiles) if (!codeFiles.has(codeFile.path)) codeFiles.set(codeFile.path, codeFile)
     files.push({ path: path.join(options.output, `${base}.meta.js`), content: renderMetaModule(nodes) })

@@ -43,12 +43,29 @@ export interface MetaNode {
   meta?: string
   /** `codeblock` 的代码文件相对路径，只用于显示与报错定位。 */
   path?: string
-  /**
-   * `codeblock` 的加载 thunk，仅当 `lang` 命中 `exec` 时存在。
+  /** `codeblock` 的加载 thunk，仅当 `lang` 命中 `exec` 时存在。
    * 生成的模块里是字面 specifier 的动态 import，宿主可以直接调用它拿到可执行模块。
    */
   load?: () => Promise<unknown>
+  /** 是否由构建期 `derive` 钩子自动衍生（非 Markdown 显式围栏，不落盘且不参与同源围栏数对齐）。 */
+  derived?: boolean
 }
+
+/** 传给 `derive` 钩子的单节点围栏输入。 */
+export interface FenceDeriveInput {
+  readonly lang: string
+  readonly code: string
+  readonly meta?: string
+}
+
+/** `derive` 钩子产出的衍生代码块。 */
+export interface DerivedFence {
+  readonly lang: string
+  readonly code: string
+}
+
+/** 可选的围栏衍生钩子：按单条围栏额外生成无需落盘的高亮节点（如 ts → js）。 */
+export type FenceDeriveFn = (fence: FenceDeriveInput) => readonly DerivedFence[]
 
 /** 通用 mdToMeta 插件的配置面。 */
 export interface MdToMetaOptions {
@@ -60,6 +77,8 @@ export interface MdToMetaOptions {
   exec?: readonly string[]
   /** 可选，主题 CSS 的暗色选择器。 */
   darkSelector?: string
+  /** 可选，单节点围栏衍生钩子（仅生成额外高亮节点，不落盘、不带 `load`/`meta`/`path`）。 */
+  derive?: FenceDeriveFn
 }
 
 /** 路径解析后的生成配置：`root` 用于解析 glob，`output` 是绝对路径。 */
@@ -69,6 +88,7 @@ export interface ResolvedOptions {
   output: string
   exec: readonly string[]
   darkSelector?: string
+  derive?: FenceDeriveFn
 }
 
 /** 落盘前的内容；`path` 是绝对路径。 */

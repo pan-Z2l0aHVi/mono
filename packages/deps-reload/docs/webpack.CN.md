@@ -28,26 +28,6 @@ export default {
 }
 ```
 
-```js
-// webpack.config.js
-import depsReload from '@greypan/deps-reload/webpack'
-
-export default {
-  plugins: [
-    depsReload([
-      {
-        name: '@greypan/web-ui',
-        path: '../../packages/web-ui'
-      }
-    ])
-  ],
-  devServer: {
-    hot: false,
-    liveReload: true
-  }
-}
-```
-
 ## 工作机制
 
 - **注册 `contextDependencies`**：插件在 `thisCompilation` 钩子中，将每个依赖解析后的产物目录 `outputPath`（`path.resolve(packageRoot, outputDir)`）加入 `compilation.contextDependencies`。

@@ -13,6 +13,7 @@
   },
   "ignore": [
     "@greypan/app-scrollbars",
+    "@greypan/codeblock-sandbox",
     "@greypan/dev-kit-demo",
     "@greypan/doc-demo-kit",
     "@greypan/interweave-frontend",

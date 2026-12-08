@@ -8,48 +8,49 @@ Timing utilities: `debounce` with leading/trailing/both timing control, and `def
 
 ### Debounce and controllable interval
 
-```ts demo=timer-playground
+```ts sandbox
 import { debounce, defineControllableInterval } from '@greypan/js-kit'
 
-const debounced = debounce((value: string) => value.trim(), {
-  waitMs: 300,
-  timing: 'trailing'
-})
-
-debounced.call('hello')
-debounced.cancel()
-
-const timer = defineControllableInterval({
-  callback: () => console.log('tick'),
-  interval: 1000
-}).make()
-
-timer.start()
-timer.pause()
-timer.resume()
-timer.stop()
-```
-
-```js
-import { debounce, defineControllableInterval } from '@greypan/js-kit'
-
-const debounced = debounce(value => value.trim(), {
-  waitMs: 300,
-  timing: 'trailing'
-})
-
-debounced.call('hello')
-debounced.cancel()
+// --- 1. Core API usage ---
+let ticks = 0
+let debouncedCount = 0
+const debounced = debounce(
+  (v: string) => {
+    debouncedCount += 1
+    render(`debounced: "${v}"`)
+  },
+  { waitMs: 350, timing: 'trailing' }
+)
 
 const timer = defineControllableInterval({
-  callback: () => console.log('tick'),
-  interval: 1000
+  callback: () => {
+    ticks += 1
+    render()
+  },
+  interval: 800
 }).make()
 
-timer.start()
-timer.pause()
-timer.resume()
-timer.stop()
+// --- 2. Sandbox interactive DOM ---
+const input = Object.assign(document.createElement('input'), { placeholder: 'Type to test debounce' })
+const out = document.createElement('pre')
+const btn = (label: string, fn: () => void) =>
+  Object.assign(document.createElement('button'), { type: 'button', textContent: label, onclick: fn })
+
+function render(extra = '') {
+  out.textContent = `ticks=${ticks} debouncedCount=${debouncedCount} ${extra}`
+}
+
+input.addEventListener('input', () => debounced.call(input.value))
+render()
+document.body.append(
+  input,
+  ' ',
+  btn('Start', () => timer.start()),
+  btn('Pause', () => timer.pause()),
+  btn('Resume', () => timer.resume()),
+  btn('Stop', () => timer.stop()),
+  out
+)
 ```
 
 ## API

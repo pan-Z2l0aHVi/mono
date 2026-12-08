@@ -8,18 +8,28 @@ Cross-browser clipboard copy helper supporting plain strings and `Blob` inputs w
 
 ### Copy text or Blob
 
-```ts demo=copy-text
+```ts sandbox
 import { copyToClipboard } from '@greypan/browser-kit'
 
-await copyToClipboard('Hello from @greypan/browser-kit')
-await copyToClipboard(new Blob(['<b>Hi</b>'], { type: 'text/html' }))
-```
+// --- 1. Core API usage ---
+async function copyText(text: string) {
+  await copyToClipboard(text)
+}
 
-```js
-import { copyToClipboard } from '@greypan/browser-kit'
+// --- 2. Sandbox interactive DOM ---
+const input = Object.assign(document.createElement('input'), { value: 'Hello from @greypan/browser-kit' })
+const btn = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Copy text' })
+const status = document.createElement('pre')
 
-await copyToClipboard('Hello from @greypan/browser-kit')
-await copyToClipboard(new Blob(['<b>Hi</b>'], { type: 'text/html' }))
+btn.addEventListener('click', async () => {
+  try {
+    await copyText(input.value)
+    status.textContent = `Copied: "${input.value}"`
+  } catch (e) {
+    status.textContent = `Failed: ${e instanceof Error ? e.message : String(e)}`
+  }
+})
+document.body.append(input, ' ', btn, status)
 ```
 
 ## API

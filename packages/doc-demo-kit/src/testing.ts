@@ -83,8 +83,11 @@ export function runExampleDocsContractTests(options: ExampleDocsContractOptions)
           const markdown = readFileSync(path.join(docsDir, name), 'utf8')
           const fences = fencesOf(markdown)
           const blocks = codeblocksOf(await loadMeta(locale.label, component))
-          expect(blocks, `${name}：围栏数 ${fences.length} 与 meta 里的 codeblock 数不一致`).toHaveLength(fences.length)
-          blocks.forEach((block, index) => {
+          const explicitBlocks = blocks.filter(block => !block.derived)
+          expect(explicitBlocks, `${name}：围栏数 ${fences.length} 与 meta 里的非衍生 codeblock 数不一致`).toHaveLength(
+            fences.length
+          )
+          explicitBlocks.forEach((block, index) => {
             const fence = fences[index]!
             expect(block.lang, `${name}/${index}：围栏语言与 meta 不同`).toBe(fence.lang)
             expect(
@@ -97,6 +100,17 @@ export function runExampleDocsContractTests(options: ExampleDocsContractOptions)
             ).toBe(fence.code)
             checked += 1
           })
+          blocks
+            .filter(block => block.derived)
+            .forEach((block, index) => {
+              expect(block.content, `${name}/derived-${index}：衍生代码块高亮外框形状变了`).toMatch(
+                /^<pre class="shiki shiki-themes github-light github-dark mdm-code"/
+              )
+              expect(
+                visibleText(block.content ?? '').trim().length,
+                `${name}/derived-${index}：衍生代码块可见文本不应为空`
+              ).toBeGreaterThan(0)
+            })
           expect(checked).toBeGreaterThan(0)
         })
       }
@@ -111,7 +125,8 @@ export function runExampleDocsContractTests(options: ExampleDocsContractOptions)
           const markdown = readFileSync(path.join(docsDir, name), 'utf8')
           const fences = fencesOf(markdown)
           const blocks = codeblocksOf(await loadMeta(locale.label, component))
-          blocks.forEach((block, index) => {
+          const explicitBlocks = blocks.filter(block => !block.derived)
+          explicitBlocks.forEach((block, index) => {
             const fence = fences[index]!
             const exec = execLanguage !== null && execLanguage === fence.lang
             const reason =
@@ -129,6 +144,12 @@ export function runExampleDocsContractTests(options: ExampleDocsContractOptions)
             ).toBe(`${fence.code.trimEnd()}\n`)
             fileCount += 1
           })
+          blocks
+            .filter(block => block.derived)
+            .forEach((block, index) => {
+              expect(block.load, `${name}/derived-${index}：衍生节点不应带 load`).toBeUndefined()
+              expect(block.path, `${name}/derived-${index}：衍生节点不应落盘 path`).toBeUndefined()
+            })
           expect(fileCount, '一条围栏都没有：这条通道等于没被任何断言覆盖').toBeGreaterThan(0)
         })
       }
