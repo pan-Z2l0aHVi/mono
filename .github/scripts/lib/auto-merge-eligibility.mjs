@@ -9,6 +9,7 @@ export const DEFAULT_BASE_BRANCH = 'main'
 export const NO_AUTO_MERGE_LABEL = 'no-auto-merge'
 
 const ALREADY_MERGEABLE_GRAPHQL_RE = /is in (?:clean|has_hooks) status/iu
+const UNSTABLE_GRAPHQL_RE = /is in unstable status/iu
 const WORKFLOW_PERMISSION_RE =
   /refusing to allow (?:a github app|an oauth app) to create or update workflow|without `?workflows`? permission/iu
 const HTTP_403_OR_422_RE = /\bHTTP\s+(?:403|422)\b|\b(?:403\s+Forbidden|422\s+Unprocessable)\b/iu
@@ -27,6 +28,10 @@ export function hasNoAutoMergeLabel(pr) {
 
 export function isAlreadyMergeableGraphQlError(error) {
   return ALREADY_MERGEABLE_GRAPHQL_RE.test(diagnosticText(error))
+}
+
+export function isUnstableGraphQlError(error) {
+  return UNSTABLE_GRAPHQL_RE.test(diagnosticText(error))
 }
 
 export function isWorkflowPermissionError(error) {

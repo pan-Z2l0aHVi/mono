@@ -2,14 +2,14 @@ name: PR Auto-Update Queue
 
 # 单仓 PR 自动合并状态收敛与单头串行推进队列（Layer 2A）：
 # - 全仓零 pull_request_target（2026-12-02 起公共仓默认拦截），采用 1 级 workflow_run + push + workflow_dispatch。
-# - 双 token 职责分离：内置 GITHUB_TOKEN（contents/pull-requests/actions: read）用于查询最新 CI run 与下载审查产物；
+# - 双 token 职责分离：内置 GITHUB_TOKEN（contents/pull-requests/actions: read）用于查询最新 CI run、下载审查产物与 UNSTABLE 快照查询；
 #   单仓 GitHub App 短效 token（contents: write + pull-requests: write）仅用于 auto-merge / 原子 squash 合并 / update-branch。
 # - 双 job 并发隔离：reconcile-auto-merge 按分支隔离防事件驱逐；advance-queue 保留全局单头 FIFO 串行锁防雪崩。
 on:
   push:
     branches: [main]
   workflow_run:
-    workflows: [CI]
+    workflows: [CI, Verify Wails Desktop]
     types: [completed]
   workflow_dispatch:
 
@@ -66,6 +66,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_QUEUE_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          PR_QUEUE_TRIGGER_PATH: ${{ github.event.workflow_run.path }}
         run: node .github/scripts/pr-auto-update-queue.mjs resolve-latest-ci
 
       - name: Download review findings
@@ -94,16 +95,20 @@ jobs:
         if: steps.app_config.outputs.configured == 'true' && steps.latest_ci.outputs.should_reconcile == 'true'
         env:
           GH_TOKEN: ${{ steps.app_token.outputs.token }}
+          PR_QUEUE_READ_TOKEN: ${{ github.token }}
           PR_QUEUE_PULL_NUMBER: ${{ steps.latest_ci.outputs.pull_number }}
           PR_QUEUE_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           PR_QUEUE_CI_CONCLUSION: ${{ steps.latest_ci.outputs.latest_run_conclusion }}
           PR_QUEUE_CONCLUSION_DIR: ${{ steps.findings.outcome == 'success' && format('{0}/codex-review', runner.temp) || '' }}
+          PR_QUEUE_TRIGGER_PATH: ${{ github.event.workflow_run.path }}
+          PR_QUEUE_TRIGGER_RUN_ID: ${{ github.event.workflow_run.id }}
+          PR_QUEUE_TRIGGER_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
         run: node .github/scripts/pr-auto-update-queue.mjs reconcile
 
   advance-queue:
     name: Advance PR auto-update queue
     needs: [reconcile-auto-merge]
-    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository)) }}
+    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.path == '.github/workflows/ci.yml')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:

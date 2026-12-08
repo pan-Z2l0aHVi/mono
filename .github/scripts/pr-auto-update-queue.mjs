@@ -12,18 +12,30 @@ import {
   hasNoAutoMergeLabel,
   isAlreadyMergeableGraphQlError,
   isMergeConflictOrBehindError,
+  isUnstableGraphQlError,
   isWorkflowPermissionError
 } from './lib/auto-merge-eligibility.mjs'
 import { createGhClient, isHttp422 } from './lib/github.mjs'
-import { CODEX_GATE_JOB_NAME, CODEX_REVIEW_JOB_NAME, REQUIRED_CONTEXT } from './lib/workflow-topology.mjs'
+import {
+  AUTO_MERGE_TRIGGER_WORKFLOW_PATHS,
+  CODEX_GATE_JOB_NAME,
+  CODEX_REVIEW_JOB_NAME,
+  REQUIRED_CONTEXT
+} from './lib/workflow-topology.mjs'
 
-export { DEFAULT_BASE_BRANCH, NO_AUTO_MERGE_LABEL, RELEASE_BRANCH, isHttp422 }
+export { AUTO_MERGE_TRIGGER_WORKFLOW_PATHS, DEFAULT_BASE_BRANCH, NO_AUTO_MERGE_LABEL, RELEASE_BRANCH, isHttp422 }
 
 export const RUNNING_CHECK_STATUSES = Object.freeze(['queued', 'in_progress'])
 export const FAILED_CHECK_CONCLUSIONS = Object.freeze(['failure', 'cancelled', 'timed_out'])
+export const FAILED_RUN_CONCLUSIONS = Object.freeze([
+  'failure',
+  'timed_out',
+  'cancelled',
+  'action_required',
+  'startup_failure',
+  'stale'
+])
 export const IGNORED_RECONCILE_CONCLUSIONS = Object.freeze(['cancelled', 'skipped'])
-export const UNKNOWN_STATE_MAX_RETRIES = 3
-export const UNKNOWN_STATE_RETRY_MS = 5000
 
 const PULLS_PER_PAGE = 100
 const MAX_PULL_PAGES = 10
@@ -40,17 +52,6 @@ const DISABLE_AUTO_MERGE_MUTATION = `
 mutation DisableAutoMerge($pullRequestId: ID!) {
   disablePullRequestAutoMerge(input: { pullRequestId: $pullRequestId }) {
     pullRequest { number }
-  }
-}
-`
-
-const MERGE_STATE_QUERY = `
-query PullMergeState($owner: String!, $repo: String!, $number: Int!) {
-  repository(owner: $owner, name: $repo) {
-    pullRequest(number: $number) {
-      id
-      mergeStateStatus
-    }
   }
 }
 `
@@ -249,13 +250,13 @@ export function formatReconcileSummary(result) {
   return `${lines.join('\n')}\n`
 }
 
-function defaultSleep(ms) {
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
-}
-
 export function createGhQueueAdapter({ repository, spawn = spawnSync, cwd = process.cwd(), env = process.env }) {
   const client = createGhClient({ repository, spawn, cwd, env })
-  const [owner, repo] = repository.split('/')
+  // reconcile 阶段主客户端持有 App 写 token（无 actions: read）；只读查询 workflow runs 使用单独的只读 GITHUB_TOKEN。
+  const readToken = env?.PR_QUEUE_READ_TOKEN ?? ''
+  const readClient = readToken
+    ? createGhClient({ repository, spawn, cwd, env: { ...env, GH_TOKEN: readToken } })
+    : client
 
   const graphqlJson = (query, variables = {}) => {
     const args = ['api', 'graphql', '-f', `query=${query}`]
@@ -284,18 +285,19 @@ export function createGhQueueAdapter({ repository, spawn = spawnSync, cwd = proc
       }),
     pull: number => client.getPull(number),
     listCiRunsForSha: sha =>
-      client.apiJson(
+      readClient.apiJson(
         `actions/workflows/ci.yml/runs?head_sha=${encodeURIComponent(sha)}&event=pull_request&per_page=100`
       )?.workflow_runs ?? [],
-    checkRuns: sha => client.apiJson(`commits/${sha}/check-runs?per_page=100`)?.check_runs ?? [],
-    getPullMergeState: number => {
-      const data = graphqlJson(MERGE_STATE_QUERY, { owner, repo, number: Number(number) })
-      const prNode = data?.repository?.pullRequest
+    listPullRequestRunsForSha: sha => {
+      const data = readClient.apiJson(
+        `actions/runs?head_sha=${encodeURIComponent(sha)}&event=pull_request&per_page=100`
+      )
       return {
-        id: prNode?.id ?? '',
-        mergeStateStatus: prNode?.mergeStateStatus ?? 'UNKNOWN'
+        totalCount: typeof data?.total_count === 'number' ? data.total_count : 0,
+        runs: Array.isArray(data?.workflow_runs) ? data.workflow_runs : []
       }
     },
+    checkRuns: sha => client.apiJson(`commits/${sha}/check-runs?per_page=100`)?.check_runs ?? [],
     enableAutoMerge: (pullRequestId, mergeMethod = 'SQUASH') =>
       graphqlJson(ENABLE_AUTO_MERGE_MUTATION, { pullRequestId, mergeMethod }),
     disableAutoMerge: pullRequestId => graphqlJson(DISABLE_AUTO_MERGE_MUTATION, { pullRequestId }),
@@ -322,6 +324,7 @@ export function runResolveLatestCi({
   runtime = createActionsRuntime(),
   repository = runtime.env.GITHUB_REPOSITORY ?? '',
   headSha = runtime.env.PR_QUEUE_HEAD_SHA ?? '',
+  triggerPath = runtime.env.PR_QUEUE_TRIGGER_PATH ?? '',
   baseBranch = DEFAULT_BASE_BRANCH,
   releaseBranch = RELEASE_BRANCH,
   adapter
@@ -329,6 +332,24 @@ export function runResolveLatestCi({
   if (!repository) throw new Error('GITHUB_REPOSITORY is missing')
   const writeOutputs = fields => {
     runtime.writeOutputs(fields)
+  }
+  if (!AUTO_MERGE_TRIGGER_WORKFLOW_PATHS.includes(triggerPath)) {
+    const out = {
+      should_reconcile: 'false',
+      pull_number: '',
+      latest_run_id: '',
+      latest_run_conclusion: '',
+      should_download_artifact: 'false',
+      skip_reason: 'trigger_not_allowlisted'
+    }
+    writeOutputs(out)
+    runtime.log(`resolve-latest-ci: skip (trigger_not_allowlisted: ${triggerPath || 'missing'})`)
+    runtime.annotate(
+      'notice',
+      'PR auto-merge skip',
+      `触发源 ${triggerPath || '(empty)'} 不在 auto-merge 白名单，已忽略`
+    )
+    return out
   }
   if (!headSha) {
     const out = {
@@ -434,24 +455,13 @@ export function runResolveLatestCi({
   return out
 }
 
-function resolveMergeStateWithRetry(
-  adapter,
-  prNumber,
-  { sleep = defaultSleep, maxRetries = UNKNOWN_STATE_MAX_RETRIES, retryMs = UNKNOWN_STATE_RETRY_MS } = {}
-) {
-  let state = adapter.getPullMergeState(prNumber)
-  for (let attempt = 1; attempt <= maxRetries && state.mergeStateStatus === 'UNKNOWN'; attempt += 1) {
-    sleep(retryMs)
-    state = adapter.getPullMergeState(prNumber)
-  }
-  return state
-}
-
 /**
  * Stage 1：根据最新已完成 CI run 与审查产物，对目标 PR 执行幂等自动合并状态收敛：
+ * - 入口按 `AUTO_MERGE_TRIGGER_WORKFLOW_PATHS` 校验触发源路径，防止 PR 分支同名 workflow 冒充；
  * - 满足 0/0/0/0 且未开启 auto-merge：尝试 enablePullRequestAutoMerge(SQUASH)，
  *   若 GraphQL 报 clean/has_hooks 拒绝则以 sha 锁定执行 PUT /merge（405/409 回退重试 enablePullRequestAutoMerge，
  *   403/422 workflow 权限拒绝记录跳过不中断下游队列）；
+ *   若 GraphQL 报 unstable 拒绝，则按同 head PR workflow runs 独立快照做因果分类（pending 等后续事件；failed/异常显式失败）；
  * - 不满足条件且已开启 auto-merge：主动调用 disablePullRequestAutoMerge 撤销。
  */
 export function runReconcileAutoMerge({
@@ -461,11 +471,12 @@ export function runReconcileAutoMerge({
   expectedHeadSha = runtime.env.PR_QUEUE_HEAD_SHA ?? '',
   workflowConclusion = runtime.env.PR_QUEUE_CI_CONCLUSION ?? '',
   conclusionDir = runtime.env.PR_QUEUE_CONCLUSION_DIR ?? '',
+  triggerPath = runtime.env.PR_QUEUE_TRIGGER_PATH ?? '',
+  triggerRunId = Number(runtime.env.PR_QUEUE_TRIGGER_RUN_ID ?? 0),
+  triggerConclusion = runtime.env.PR_QUEUE_TRIGGER_CONCLUSION ?? '',
   baseBranch = DEFAULT_BASE_BRANCH,
   releaseBranch = RELEASE_BRANCH,
   adapter,
-  sleep = defaultSleep,
-  retryMs = UNKNOWN_STATE_RETRY_MS,
   summaryPath
 } = {}) {
   if (!repository) throw new Error('GITHUB_REPOSITORY is missing')
@@ -482,6 +493,19 @@ export function runReconcileAutoMerge({
       runtime.appendSummary(summary)
     }
     return result
+  }
+
+  if (!AUTO_MERGE_TRIGGER_WORKFLOW_PATHS.includes(triggerPath)) {
+    const detail = `触发源 ${triggerPath || '(empty)'} 不在 auto-merge 白名单，已忽略`
+    runtime.log(`reconcile: noop (trigger_not_allowlisted: ${triggerPath || 'missing'})`)
+    runtime.annotate('notice', 'PR auto-merge noop', detail)
+    return writeSummary({
+      action: 'noop',
+      reason: 'trigger_not_allowlisted',
+      prNumber: pullNumber || 0,
+      headSha: expectedHeadSha,
+      detail
+    })
   }
 
   if (!Number.isInteger(pullNumber) || pullNumber <= 0 || !expectedHeadSha) {
@@ -546,7 +570,8 @@ export function runReconcileAutoMerge({
 
   if (!eligibility.eligible) {
     if (livePr.auto_merge != null) {
-      const pullRequestId = livePr.node_id || client.getPullMergeState(pullNumber).id
+      const pullRequestId = livePr.node_id
+      if (!pullRequestId) throw new Error(`PR #${pullNumber} is missing node_id`)
       client.disableAutoMerge(pullRequestId)
       runtime.log(`reconcile: disabled auto-merge on PR #${pullNumber} (${eligibility.code})`)
       return writeSummary({
@@ -578,8 +603,8 @@ export function runReconcileAutoMerge({
     })
   }
 
-  const mergeState = resolveMergeStateWithRetry(client, pullNumber, { sleep, retryMs })
-  const pullRequestId = mergeState.id || livePr.node_id
+  const pullRequestId = livePr.node_id
+  if (!pullRequestId) throw new Error(`PR #${pullNumber} is missing node_id`)
 
   const skipWorkflowPermissionDenied = detail => {
     runtime.log(`reconcile: skipped PR #${pullNumber} (workflow_permission_denied)`)
@@ -588,10 +613,96 @@ export function runReconcileAutoMerge({
       reason: 'workflow_permission_denied',
       prNumber: pullNumber,
       headSha: expectedHeadSha,
-      mergeStateStatus: mergeState.mergeStateStatus,
       detail
     })
   }
+
+  const classifyUnstable = () => {
+    const snapshot = client.listPullRequestRunsForSha(expectedHeadSha)
+    const runs = Array.isArray(snapshot?.runs) ? snapshot.runs : []
+    const totalCount = typeof snapshot?.totalCount === 'number' ? snapshot.totalCount : runs.length
+
+    if (totalCount > runs.length) {
+      const detail = `PR #${pullNumber} head ${expectedHeadSha} 的 workflow runs 快照被截断（total_count=${totalCount} > ${runs.length}），按 fail-closed 失败`
+      runtime.log(`reconcile: error PR #${pullNumber} (runs_snapshot_truncated)`)
+      runtime.annotate('error', `PR #${pullNumber} auto-merge`, detail)
+      runtime.setExitCode(1)
+      return writeSummary({
+        action: 'error',
+        reason: 'runs_snapshot_truncated',
+        prNumber: pullNumber,
+        headSha: expectedHeadSha,
+        detail
+      })
+    }
+
+    const byPath = new Map()
+    for (const run of runs) {
+      if (!run?.path || !Number.isInteger(run?.id)) continue
+      const prev = byPath.get(run.path)
+      if (!prev || run.id > prev.id) byPath.set(run.path, run)
+    }
+
+    const others = [...byPath.values()].filter(run => run.id !== triggerRunId)
+    const pending = others.filter(run => run.status !== 'completed')
+    const failed = others.filter(run => run.status === 'completed' && FAILED_RUN_CONCLUSIONS.includes(run.conclusion))
+
+    // 触发 run 的权威状态来自事件，但仅当它仍是该 path 的最新 run（或快照尚未收录该 path）时生效，防迟到事件误判红。
+    const latestForTrigger = byPath.get(triggerPath)
+    if (
+      (!latestForTrigger || latestForTrigger.id === triggerRunId) &&
+      FAILED_RUN_CONCLUSIONS.includes(triggerConclusion)
+    ) {
+      failed.push({ path: triggerPath, conclusion: triggerConclusion })
+    }
+
+    if (pending.length > 0) {
+      const pendingPaths = pending.map(run => run.path).join(', ')
+      const detail = `平台返回 UNSTABLE，尚有 PR workflow 在途（${pendingPaths}），等待后续完成事件触发收敛`
+      runtime.log(`reconcile: noop PR #${pullNumber} (checks_pending: ${pendingPaths})`)
+      runtime.annotate('notice', `PR #${pullNumber} auto-merge`, detail)
+      return writeSummary({
+        action: 'noop',
+        reason: 'checks_pending',
+        prNumber: pullNumber,
+        headSha: expectedHeadSha,
+        detail
+      })
+    }
+
+    if (failed.length > 0) {
+      const failedSummary = failed
+        .map(run =>
+          run.conclusion === 'cancelled' ? `${run.path} (cancelled，如需继续请重跑)` : `${run.path} (${run.conclusion})`
+        )
+        .join(', ')
+      const detail = `平台返回 UNSTABLE，检测到未通过的 PR workflow：${failedSummary}`
+      runtime.log(`reconcile: error PR #${pullNumber} (checks_failed: ${failedSummary})`)
+      runtime.annotate('error', `PR #${pullNumber} auto-merge`, detail)
+      runtime.setExitCode(1)
+      return writeSummary({
+        action: 'error',
+        reason: 'checks_failed',
+        prNumber: pullNumber,
+        headSha: expectedHeadSha,
+        detail
+      })
+    }
+
+    const detail =
+      '平台拒绝 UNSTABLE，但同 head 的 PR workflow 快照无 pending/failed（可能来自 commit status 或第三方 App check），请人工核查'
+    runtime.log(`reconcile: error PR #${pullNumber} (unstable_unexplained)`)
+    runtime.annotate('error', `PR #${pullNumber} auto-merge`, detail)
+    runtime.setExitCode(1)
+    return writeSummary({
+      action: 'error',
+      reason: 'unstable_unexplained',
+      prNumber: pullNumber,
+      headSha: expectedHeadSha,
+      detail
+    })
+  }
+
   try {
     client.enableAutoMerge(pullRequestId, 'SQUASH')
     runtime.log(`reconcile: enabled auto-merge (SQUASH) on PR #${pullNumber}`)
@@ -600,46 +711,47 @@ export function runReconcileAutoMerge({
       reason: 'eligible_0_findings',
       prNumber: pullNumber,
       headSha: expectedHeadSha,
-      mergeStateStatus: mergeState.mergeStateStatus,
       detail: eligibility.reason
     })
   } catch (enableError) {
     if (isWorkflowPermissionError(enableError)) {
       return skipWorkflowPermissionDenied('GitHub App 缺少 workflows 写权限，已跳过并交由人工合并（不阻塞后续队列）')
     }
-    if (!isAlreadyMergeableGraphQlError(enableError)) throw enableError
-
-    try {
-      client.squashMergePull(pullNumber, expectedHeadSha)
-      runtime.log(`reconcile: merged CLEAN PR #${pullNumber} (squash, sha=${expectedHeadSha})`)
-      return writeSummary({
-        action: 'merged_clean_pr',
-        reason: 'already_clean_squash_merge',
-        prNumber: pullNumber,
-        headSha: expectedHeadSha,
-        mergeStateStatus: mergeState.mergeStateStatus,
-        detail: 'PR 已满足全部合并条件，已通过 sha 锁定执行 squash 合并'
-      })
-    } catch (mergeError) {
-      if (isWorkflowPermissionError(mergeError)) {
-        return skipWorkflowPermissionDenied(
-          'PR 修改了 workflow 文件且 GitHub App 缺少 workflows 写权限，已跳过并交由人工合并'
-        )
-      }
-      if (isMergeConflictOrBehindError(mergeError)) {
-        client.enableAutoMerge(pullRequestId, 'SQUASH')
-        runtime.log(`reconcile: merge returned 405/409, fell back to enableAutoMerge on PR #${pullNumber}`)
+    if (isAlreadyMergeableGraphQlError(enableError)) {
+      try {
+        client.squashMergePull(pullNumber, expectedHeadSha)
+        runtime.log(`reconcile: merged CLEAN PR #${pullNumber} (squash, sha=${expectedHeadSha})`)
         return writeSummary({
-          action: 'enabled_auto_merge',
-          reason: 'merge_raced_fallback_auto_merge',
+          action: 'merged_clean_pr',
+          reason: 'already_clean_squash_merge',
           prNumber: pullNumber,
           headSha: expectedHeadSha,
-          mergeStateStatus: mergeState.mergeStateStatus,
-          detail: '直接合并时 main 刚前进（405/409），已回退开启 auto-merge 并交由下游队列推进'
+          detail: 'PR 已满足全部合并条件，已通过 sha 锁定执行 squash 合并'
         })
+      } catch (mergeError) {
+        if (isWorkflowPermissionError(mergeError)) {
+          return skipWorkflowPermissionDenied(
+            'PR 修改了 workflow 文件且 GitHub App 缺少 workflows 写权限，已跳过并交由人工合并'
+          )
+        }
+        if (isMergeConflictOrBehindError(mergeError)) {
+          client.enableAutoMerge(pullRequestId, 'SQUASH')
+          runtime.log(`reconcile: merge returned 405/409, fell back to enableAutoMerge on PR #${pullNumber}`)
+          return writeSummary({
+            action: 'enabled_auto_merge',
+            reason: 'merge_raced_fallback_auto_merge',
+            prNumber: pullNumber,
+            headSha: expectedHeadSha,
+            detail: '直接合并时 main 刚前进（405/409），已回退开启 auto-merge 并交由下游队列推进'
+          })
+        }
+        throw mergeError
       }
-      throw mergeError
     }
+    if (isUnstableGraphQlError(enableError)) {
+      return classifyUnstable()
+    }
+    throw enableError
   }
 }
 
