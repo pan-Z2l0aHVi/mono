@@ -313,7 +313,7 @@ function formatSourceLabel(value: SourceType) {
         portal
         :value="filterSource"
         :disabled="selectionMode"
-        class="[--wui-input-width:116px]"
+        class="[--wui-input-width:132px]"
         aria-label="按来源筛选"
         @change="handleSourceChange"
       >
