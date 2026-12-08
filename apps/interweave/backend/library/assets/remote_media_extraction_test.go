@@ -3,6 +3,7 @@ package assets
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -340,11 +341,11 @@ func TestRemoteVideoPlatformUnsupportedNegCaches(t *testing.T) {
 
 	ctx := context.Background()
 	loc := "https://cdn.example.com/platform-unsup.mp4"
-	if _, err := thumbs.GetOrBuildURLThumbnail(ctx, "src-plat", loc, storage.ResourceKindVideo, 320); err == nil {
-		t.Fatal("first call: expected error")
+	if _, err := thumbs.GetOrBuildURLThumbnail(ctx, "src-plat", loc, storage.ResourceKindVideo, 320); !errors.Is(err, ErrUnsupportedThumbnail) {
+		t.Fatalf("first call: err=%v, want ErrUnsupportedThumbnail", err)
 	}
-	if _, err := thumbs.GetOrBuildURLThumbnail(ctx, "src-plat", loc, storage.ResourceKindVideo, 320); err == nil {
-		t.Fatal("second call: expected error")
+	if _, err := thumbs.GetOrBuildURLThumbnail(ctx, "src-plat", loc, storage.ResourceKindVideo, 320); !errors.Is(err, ErrUnsupportedThumbnail) {
+		t.Fatalf("second call: err=%v, want ErrUnsupportedThumbnail", err)
 	}
 	if got := extractCalls.Load(); got != 1 {
 		t.Fatalf("expected second call to hit neg cache (1 extraction call), got %d", got)

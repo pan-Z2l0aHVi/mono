@@ -12,9 +12,9 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/assets/nativethumb"
-	"time"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/remote"
 )
