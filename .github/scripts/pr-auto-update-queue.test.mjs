@@ -511,6 +511,7 @@ esac
       }
     })
     assert.equal(resEnable.action, 'enabled_auto_merge')
+    assert.equal(rtEnable.outputs.action, 'enabled_auto_merge')
     assert.deepEqual(enabledCalls, [{ id: 'PR_kwDO_50', method: 'SQUASH' }])
 
     // 3b. GraphQL 报 clean status -> 原子 sha 锁定 squash merge
@@ -562,6 +563,7 @@ esac
       }
     })
     assert.equal(resFallback.action, 'enabled_auto_merge')
+    assert.equal(rtFallback.outputs.action, 'enabled_auto_merge')
     assert.equal(resFallback.reason, 'merge_raced_fallback_auto_merge')
     assert.equal(enableAttempts, 2)
 
@@ -664,6 +666,7 @@ esac
       }
     })
     assert.equal(resUnstablePending.action, 'noop')
+    assert.equal(rtUnstablePending.outputs.action, 'noop')
     assert.equal(resUnstablePending.reason, 'checks_pending')
     assert.equal(unstablePendingEnableCount, 1)
     assert.equal(rtUnstablePending.getExitCode(), undefined)

@@ -494,6 +494,7 @@ export function runReconcileAutoMerge({
 } = {}) {
   if (!repository) throw new Error('GITHUB_REPOSITORY is missing')
   const writeSummary = result => {
+    runtime.writeOutputs({ action: result.action ?? '', reason: result.reason ?? '' })
     const summary = formatReconcileSummary(result)
     if (summaryPath !== undefined) {
       if (summaryPath) {
