@@ -24,6 +24,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	_ "golang.org/x/image/bmp" // 注册 bmp 解码器
@@ -211,6 +212,17 @@ type ThumbnailStore struct {
 	urlGenMu        sync.Mutex
 	urlGen          map[string]uint64
 
+	// 独立 cache.db 索引与乐观 SWR 调度器（损坏降级或零值构造时可为 nil，自动回退纯磁盘模式）
+	cacheIdx      *cacheIndex
+	swr           *swrScheduler
+	offlineLister OfflineSourceLister
+
+	sourceLockMu sync.Mutex
+	sourceLocks  map[string]*sync.Mutex
+	urlWriteSeq  atomic.Uint64
+	postSeqMu    sync.Mutex
+	lastPostSeq  map[string]uint64
+
 	// 离线索引，由 indexMu 保护。indexed 为 false 时 latestBySource 只是零散登记，
 	// 不可作为查询依据；ensureOfflineIndex 建立后才是权威。
 	indexMu        sync.RWMutex
@@ -322,6 +334,10 @@ func NewThumbnailStore(dir string) (*ThumbnailStore, error) {
 	if pendingDir := store.pendingDirPath(); pendingDir != "" {
 		cleanDirContents(pendingDir)
 	}
+	if idx, _, idxErr := openCacheIndex(dir, cacheIndexOptions{}); idxErr == nil {
+		store.cacheIdx = idx
+		store.swr = newSWRScheduler(store)
+	}
 	return store, nil
 }
 
@@ -354,17 +370,30 @@ func (t *ThumbnailStore) Close() {
 	budget := t.effectiveCloseDrainTimeout()
 	deadline := time.Now().Add(budget)
 
+	wgBudget := budget
+	if t.cacheIdx != nil && wgBudget > defaultCloseCommitGrace {
+		wgBudget = defaultCloseCommitGrace
+	}
+
 	done := make(chan struct{})
 	go func() {
 		t.wg.Wait()
 		close(done)
 	}()
 
-	timer := time.NewTimer(budget)
+	timer := time.NewTimer(wgBudget)
 	select {
 	case <-done:
 		timer.Stop()
 	case <-timer.C:
+	}
+
+	if t.cacheIdx != nil {
+		cacheBudget := time.Until(deadline)
+		if cacheBudget < 0 {
+			cacheBudget = 0
+		}
+		t.cacheIdx.Close(cacheBudget)
 	}
 
 	remaining := time.Until(deadline)
@@ -592,6 +621,9 @@ func (t *ThumbnailStore) GetOrBuildThumbnailWithSize(ctx context.Context, source
 	asset, err := t.openFile(target, etag)
 	if err == nil {
 		t.recordThumbFile(target)
+		if t.cacheIdx != nil {
+			t.cacheIdx.TouchAccess(filepath.Base(target))
+		}
 		return asset, nil
 	}
 	if !errors.Is(err, os.ErrNotExist) {
@@ -617,7 +649,7 @@ func (t *ThumbnailStore) GetOrBuildThumbnailWithSize(ctx context.Context, source
 			if writeErr := writeAtomically(target, data); writeErr != nil {
 				log.Printf("interweave: thumbnail write %s failed: %v", target, writeErr)
 			} else {
-				t.recordThumbFile(target)
+				t.recordThumbIndexed(target, 0)
 			}
 			return t.openOrMemoryAsset(target, etag, data, false), nil
 		}
@@ -635,7 +667,7 @@ func (t *ThumbnailStore) GetOrBuildThumbnailWithSize(ctx context.Context, source
 		log.Printf("interweave: thumbnail write %s failed: %v", target, err)
 		return t.openOrMemoryAsset(target, etag, data, false), nil
 	}
-	t.recordThumbFile(target)
+	t.recordThumbIndexed(target, 0)
 	return t.openOrMemoryAsset(target, etag, data, false), nil
 }
 
@@ -666,19 +698,22 @@ func (t *ThumbnailStore) findHighestPendingCache(fingerprint string, minTier int
 }
 
 func (t *ThumbnailStore) handoffAllPendingTiers(fingerprint, sourceID string, info os.FileInfo, kind storage.ResourceKind) bool {
-	any := false
+	var handed []string
 	for _, cand := range thumbnailSizeTiers {
 		pendingPath := t.pendingPathWithTier(fingerprint, cand)
 		formalTarget := t.pathWithTier(sourceID, info, kind, cand)
 		if err := handoffPendingToFormal(pendingPath, formalTarget); err == nil {
-			any = true
-			t.recordThumbFile(formalTarget)
+			handed = append(handed, formalTarget)
 			if rmErr := os.Remove(pendingPath); rmErr != nil && !errors.Is(rmErr, os.ErrNotExist) {
 				log.Printf("interweave: cleanup pending thumbnail %s failed: %v", pendingPath, rmErr)
 			}
 		}
 	}
-	return any
+	if len(handed) > 0 {
+		t.recordThumbEntriesBatch(handed, 0)
+		return true
+	}
+	return false
 }
 
 // handoffPendingToFormal 将 pending 缓存无锁转交到正式缓存路径：
@@ -1304,7 +1339,7 @@ func (t *ThumbnailStore) Save(sourceID string, info os.FileInfo, kind storage.Re
 	if writeAtomically(target, data) != nil {
 		return false
 	}
-	t.recordThumbFile(target)
+	t.recordThumbIndexed(target, ThumbFlagUserPost)
 	return true
 }
 
@@ -1315,36 +1350,47 @@ func (t *ThumbnailStore) SaveURL(sourceID string, location string, data []byte) 
 	if t.isClosed() || !validateThumbnailJPEG(data) {
 		return false
 	}
-	t.urlSaveMu.Lock()
-	defer t.urlSaveMu.Unlock()
+	locHash := locationHash(location)
+	ok := false
+	t.withSourceLock(sourceID, func() {
+		seq := t.nextURLWriteSeq()
+		t.recordLastPostSeq(sourceID, seq)
+		t.bumpURLGenLocked(sourceID)
+		t.clearRemoteNegCache(locHash)
+		if t.cacheIdx != nil {
+			_ = t.cacheIdx.ClearRemoteNeg(t.closeCtx, locHash)
+		}
 
-	t.bumpURLGenLocked(sourceID)
-	t.clearRemoteNegCache(locationHash(location))
+		target := t.urlPath(sourceID, location)
+		if t.cacheIdx != nil {
+			t.cacheIdx.RemovePendingDelete(target)
+		}
+		if _, err := writeAtomicallyWithMtimeBump(target, data); err != nil {
+			return
+		}
 
-	target := t.urlPath(sourceID, location)
-	if writeAtomically(target, data) != nil {
-		return false
-	}
-
-	keepName := filepath.Base(target)
-	prefix := sourceID + ".url-"
-	if entries, err := os.ReadDir(t.dir); err == nil {
-		for _, entry := range entries {
-			if entry.IsDir() {
-				continue
-			}
-			name := entry.Name()
-			if name == keepName || !strings.HasPrefix(name, prefix) || !strings.HasSuffix(name, ".jpg") {
-				continue
-			}
-			if os.Remove(filepath.Join(t.dir, name)) == nil {
-				t.forgetCachedThumbCAS(sourceID, name)
+		keepName := filepath.Base(target)
+		prefix := sourceID + ".url-"
+		if entries, err := os.ReadDir(t.dir); err == nil {
+			for _, entry := range entries {
+				if entry.IsDir() {
+					continue
+				}
+				name := entry.Name()
+				if name == keepName || !strings.HasPrefix(name, prefix) || !strings.HasSuffix(name, ".jpg") {
+					continue
+				}
+				t.removeThumbFileOrEnqueue(filepath.Join(t.dir, name), sourceID, name)
 			}
 		}
-	}
 
-	t.recordThumbFile(target)
-	return true
+		if t.cacheIdx != nil {
+			_ = t.cacheIdx.UpsertURLSourceState(t.closeCtx, sourceID, locHash, urlOriginPost)
+		}
+		t.recordThumbIndexed(target, ThumbFlagRemote|ThumbFlagUserPost)
+		ok = true
+	})
+	return ok
 }
 
 // beginWrite 在锁内确认未关停并登记一次在途写盘，Close 会等待其完成。
@@ -1383,16 +1429,17 @@ func (t *ThumbnailStore) SaveURLArtwork(sourceID string, location string, raw []
 	if err != nil {
 		return false
 	}
-	if writeAtomically(target, data) != nil {
+	if _, err := writeAtomicallyWithMtimeBump(target, data); err != nil {
 		return false
 	}
-	t.recordThumbFile(target)
+	t.recordThumbIndexed(target, ThumbFlagRemote|ThumbFlagArtwork)
 	return true
 }
 
 // thumbnailPruneEntry 描述一个 Source 在清理时的身份与当前版本。
 type thumbnailPruneEntry struct {
-	SourceID string
+	SourceID      string
+	IsRemoteVideo bool
 	// Versions 是当前允许保留的缓存键：file 按 kind + mtime + size，URL 同时接受
 	// url- 与 art-。nil 表示原文件暂不可 stat（如离线归档盘），保留该 Source 的全部缓存。
 	Versions map[string]struct{}
@@ -1448,6 +1495,7 @@ func (t *ThumbnailStore) prune(ctx context.Context, list FileSourceLister) {
 		}
 		entry := thumbnailPruneEntry{SourceID: source.ID}
 		if source.Type == storage.SourceTypeURL {
+			entry.IsRemoteVideo = core.ResourceKindForSource(source) == storage.ResourceKindVideo
 			entry.Versions = map[string]struct{}{
 				urlThumbnailVersion(source.Location): {},
 				urlArtworkVersion(source.Location):   {},
@@ -1457,6 +1505,10 @@ func (t *ThumbnailStore) prune(ctx context.Context, list FileSourceLister) {
 			entry.Versions = map[string]struct{}{thumbnailVersion(info, kind): {}}
 		}
 		entries = append(entries, entry)
+	}
+	if t.cacheIdx != nil {
+		t.cacheIdx.PruneAgainstSources(ctx, entries, t.withSourceLock, t.forgetCachedThumbCAS)
+		return
 	}
 	t.pruneStale(ctx, entries)
 }

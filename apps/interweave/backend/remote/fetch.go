@@ -18,12 +18,22 @@ type ProxyFunc = func(*http.Request) (*url.URL, error)
 // FetcherOption 在装配期定制 Fetcher。
 type FetcherOption func(*Fetcher)
 
-// StreamResult 描述 GetStreamWithMeta 返回的流式响应及元数据。
+// ConditionalHeaders 描述发往上游的 HTTP 条件请求头，用于 Stale-While-Revalidate 回源校验。
+type ConditionalHeaders struct {
+	IfNoneMatch     string
+	IfModifiedSince string
+}
+
+// StreamResult 描述 GetStreamWithMeta / GetStreamConditional 返回的流式响应及元数据。
+// 当 StatusCode == http.StatusNotModified (304) 时 Body 为 nil，调用方无需关闭响应体。
 type StreamResult struct {
 	Body          io.ReadCloser
 	ContentType   string
 	ContentLength int64
 	StatusCode    int
+	ETag          string
+	LastModified  string
+	CacheControl  string
 }
 
 // HTTPStatusError 表示远端返回了非 2xx/3xx 的 HTTP 状态码，供调用方区分确定性失败（如 404/410）与瞬时故障。
@@ -76,17 +86,39 @@ func (f *Fetcher) GetStream(ctx context.Context, targetURL string) (io.ReadClose
 	return res.Body, nil
 }
 
-// GetStreamWithMeta 发起一次 GET 并返回响应体、Content-Type、Content-Length 与状态码；
+// GetStreamWithMeta 发起一次 GET 并返回响应体、Content-Type、Content-Length、缓存验证头与状态码；
 // 非 2xx/3xx 响应会关闭 Body 并返回 *HTTPStatusError。
 func (f *Fetcher) GetStreamWithMeta(ctx context.Context, targetURL string) (StreamResult, error) {
+	return f.GetStreamConditional(ctx, targetURL, ConditionalHeaders{})
+}
+
+// GetStreamConditional 发起带可选条件请求头（If-None-Match / If-Modified-Since）的 GET 请求。
+// 若上游返回 304 Not Modified，立即关闭响应体并返回 Body=nil 与最新响应头（ETag / Last-Modified / Cache-Control）。
+func (f *Fetcher) GetStreamConditional(ctx context.Context, targetURL string, cond ConditionalHeaders) (StreamResult, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
 	if err != nil {
 		return StreamResult{}, err
 	}
 	req.Header.Set("User-Agent", userAgent)
+	if cond.IfNoneMatch != "" {
+		req.Header.Set("If-None-Match", cond.IfNoneMatch)
+	}
+	if cond.IfModifiedSince != "" {
+		req.Header.Set("If-Modified-Since", cond.IfModifiedSince)
+	}
 	resp, err := f.client.Do(req)
 	if err != nil {
 		return StreamResult{}, err
+	}
+	if resp.StatusCode == http.StatusNotModified {
+		resp.Body.Close()
+		return StreamResult{
+			Body:         nil,
+			StatusCode:   http.StatusNotModified,
+			ETag:         resp.Header.Get("ETag"),
+			LastModified: resp.Header.Get("Last-Modified"),
+			CacheControl: resp.Header.Get("Cache-Control"),
+		}, nil
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 400 {
 		resp.Body.Close()
@@ -97,6 +129,9 @@ func (f *Fetcher) GetStreamWithMeta(ctx context.Context, targetURL string) (Stre
 		ContentType:   resp.Header.Get("Content-Type"),
 		ContentLength: resp.ContentLength,
 		StatusCode:    resp.StatusCode,
+		ETag:          resp.Header.Get("ETag"),
+		LastModified:  resp.Header.Get("Last-Modified"),
+		CacheControl:  resp.Header.Get("Cache-Control"),
 	}, nil
 }
 
