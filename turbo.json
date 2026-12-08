@@ -48,8 +48,7 @@
     "dev": {
       "dependsOn": ["^build"],
       "cache": false,
-      "persistent": true,
-      "passThroughEnv": ["EXTRA_TAGS"]
+      "persistent": true
     }
   }
 }
