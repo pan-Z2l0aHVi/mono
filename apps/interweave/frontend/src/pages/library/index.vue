@@ -55,6 +55,10 @@ import { useLayoutStore } from '@/stores/layout'
 import { useLibraryStore } from '@/stores/library'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 
+definePage({
+  meta: { keepAlive: true }
+})
+
 const router = useRouter()
 const layout = useLayoutStore()
 const store = useLibraryStore()
@@ -781,11 +785,3 @@ onMounted(() => {
 
   <web-ui-back-top />
 </template>
-
-<route lang="json">
-{
-  "meta": {
-    "keepAlive": true
-  }
-}
-</route>

@@ -31,17 +31,11 @@ import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import Search from '@/components/search/index.vue'
-import { bootDegraded, currentDocs, currentLocale, loadDemoLocale, localePending } from '@/i18n/locale'
-import {
-  BROWSER_KIT_NAV_SECTION,
-  DEPS_RELOAD_NAV_SECTION,
-  JS_KIT_NAV_SECTION,
-  UNPLUGIN_WEB_COMPONENTS_NAV_SECTION
-} from '@/nav'
+import { bootDegraded, currentLocale, loadDemoLocale, localePending } from '@/i18n/locale'
+import { getNavSectionsFromRoutes } from '@/router/meta'
 import { useMobile } from '@/state/mobile'
 import { provideOpenSearch } from '@/state/search'
 
-import { resolveDevKitPageTitle } from './page-title'
 import RouteProgressBar from './route-progress-bar.vue'
 import SidebarNavGroup from './sidebar-nav-group.vue'
 import SidebarNavLink from './sidebar-nav-link.vue'
@@ -101,6 +95,7 @@ const shellLayout = ref<WebUiLayout | null>(null)
 
 const route = useRoute()
 const router = useRouter()
+const navSections = computed(() => getNavSectionsFromRoutes(router.getRoutes()))
 
 const jsKitOpen = ref(true)
 const browserKitOpen = ref(true)
@@ -123,7 +118,7 @@ watch(
   { immediate: true }
 )
 
-useHead({ title: () => resolveDevKitPageTitle(route.path, currentLocale.value, currentDocs.value) })
+useHead({ titleTemplate: title => (title ? `${title} — Dev Kit Demo` : 'Dev Kit Demo') })
 const navSidebar = ref<OverlayScrollbarsComponentRef>()
 const [initPageScrollbars] = useOverlayScrollbars({ options: appScrollbarsOptions })
 
@@ -303,7 +298,7 @@ onUnmounted(() => {
                   @navigate="closeSidebar"
                 />
                 <SidebarNavLink
-                  v-for="item in JS_KIT_NAV_SECTION.items"
+                  v-for="item in navSections['js-kit'].items"
                   :key="item.path"
                   :to="item.path"
                   :label="item.label"
@@ -339,7 +334,7 @@ onUnmounted(() => {
                   @navigate="closeSidebar"
                 />
                 <SidebarNavLink
-                  v-for="item in BROWSER_KIT_NAV_SECTION.items"
+                  v-for="item in navSections['browser-kit'].items"
                   :key="item.path"
                   :to="item.path"
                   :label="item.label"
@@ -380,7 +375,7 @@ onUnmounted(() => {
                   @navigate="closeSidebar"
                 />
                 <SidebarNavLink
-                  v-for="item in DEPS_RELOAD_NAV_SECTION.items"
+                  v-for="item in navSections['deps-reload'].items"
                   :key="item.path"
                   :to="item.path"
                   :label="item.label"
@@ -416,7 +411,7 @@ onUnmounted(() => {
                   @navigate="closeSidebar"
                 />
                 <SidebarNavLink
-                  v-for="item in UNPLUGIN_WEB_COMPONENTS_NAV_SECTION.items"
+                  v-for="item in navSections['unplugin-web-components'].items"
                   :key="item.path"
                   :to="item.path"
                   :label="item.label"

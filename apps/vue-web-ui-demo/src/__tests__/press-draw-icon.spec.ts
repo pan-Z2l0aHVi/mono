@@ -8,7 +8,7 @@ import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { defineComponent, h, ref } from 'vue'
 
-import PressDrawIcon from '@/components/PressDrawIcon.vue'
+import PressDrawIcon from '@/components/press-draw-icon/index.vue'
 
 afterEach(() => {
   document.body.replaceChildren()

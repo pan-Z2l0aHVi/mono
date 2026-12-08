@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import { useHead } from '@unhead/vue'
 import { useRouter } from 'vue-router'
 
 import { useOpenSearch } from '@/state/search'
+
+useHead({ title: () => '页面未找到' })
 
 const router = useRouter()
 const openSearch = useOpenSearch()

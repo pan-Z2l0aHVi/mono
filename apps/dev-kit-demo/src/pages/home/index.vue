@@ -7,9 +7,23 @@ import {
   lucidePackage,
   tablerBrandTypescript
 } from '@greypan/web-ui/icons'
+import { useHead } from '@unhead/vue'
 import { useRouter } from 'vue-router'
 
 import QuickLinkCard from '@/components/quick-link-card/index.vue'
+
+definePage({
+  meta: {
+    search: {
+      zh: '总览',
+      en: 'Overview',
+      keywords: 'home js-kit browser-kit deps-reload unplugin-web-components',
+      order: 10
+    }
+  }
+})
+
+useHead({ title: () => '总览' })
 
 const router = useRouter()
 

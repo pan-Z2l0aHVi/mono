@@ -4,13 +4,14 @@ import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import { routes } from 'vue-router/auto-routes'
 
 import Search from '../index.vue'
 
 async function mountOpenSearch() {
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/:pathMatch(.*)*', component: { template: '<div />' } }]
+    routes
   })
   await router.push('/home')
   await router.isReady()

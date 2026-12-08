@@ -65,6 +65,7 @@ msgstr "主导航"
 
 #: src/app/index.vue
 #: src/app/index.vue
+#: src/pages/home/index.vue
 msgid "总览"
 msgstr "总览"
 
@@ -72,10 +73,14 @@ msgstr "总览"
 #: src/app/index.vue
 #: src/app/index.vue
 #: src/app/index.vue
+#: src/pages/browser-kit/getting-started.vue
+#: src/pages/deps-reload/getting-started.vue
 #: src/pages/home/index.vue
 #: src/pages/home/index.vue
 #: src/pages/home/index.vue
 #: src/pages/home/index.vue
+#: src/pages/js-kit/getting-started.vue
+#: src/pages/unplugin-web-components/getting-started.vue
 msgid "快速开始"
 msgstr "快速开始"
 
@@ -84,10 +89,14 @@ msgstr "快速开始"
 #: src/app/index.vue
 #: src/app/index.vue
 #: src/components/changelog/index.vue
+#: src/pages/browser-kit/changelog.vue
+#: src/pages/deps-reload/changelog.vue
 #: src/pages/home/index.vue
 #: src/pages/home/index.vue
 #: src/pages/home/index.vue
 #: src/pages/home/index.vue
+#: src/pages/js-kit/changelog.vue
+#: src/pages/unplugin-web-components/changelog.vue
 msgid "更新日志"
 msgstr "更新日志"
 
@@ -322,6 +331,7 @@ msgid "9 个模块"
 msgstr "9 个模块"
 
 #: src/pages/[...all]/index.vue
+#: src/pages/[...all]/index.vue
 msgid "页面未找到"
 msgstr "页面未找到"
 
@@ -349,3 +359,43 @@ msgstr "代码运行沙箱"
 #: src/components/codeblock/index.vue
 msgid "重载示例"
 msgstr "重载示例"
+
+#: src/pages/js-kit/plugin-system.vue
+msgid "插件系统 · js-kit"
+msgstr "插件系统 · js-kit"
+
+#: src/pages/browser-kit/dom.vue
+msgid "DOM 工具 · browser-kit"
+msgstr "DOM 工具 · browser-kit"
+
+#: src/pages/browser-kit/env.vue
+msgid "环境检测 · browser-kit"
+msgstr "环境检测 · browser-kit"
+
+#: src/pages/browser-kit/file.vue
+msgid "文件工具 · browser-kit"
+msgstr "文件工具 · browser-kit"
+
+#: src/pages/browser-kit/history-nav.vue
+msgid "历史导航状态 · browser-kit"
+msgstr "历史导航状态 · browser-kit"
+
+#: src/pages/browser-kit/shortcut.vue
+msgid "事件简写 · browser-kit"
+msgstr "事件简写 · browser-kit"
+
+#: src/pages/browser-kit/storage.vue
+msgid "存储 · browser-kit"
+msgstr "存储 · browser-kit"
+
+#: src/pages/browser-kit/tracker.vue
+msgid "埋点上报 · browser-kit"
+msgstr "埋点上报 · browser-kit"
+
+#: src/pages/unplugin-web-components/html-injection.vue
+msgid "HTML 注入 · unplugin-web-components"
+msgstr "HTML 注入 · unplugin-web-components"
+
+#: src/pages/unplugin-web-components/module-transforms.vue
+msgid "模块转换 · unplugin-web-components"
+msgstr "模块转换 · unplugin-web-components"

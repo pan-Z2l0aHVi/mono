@@ -27,7 +27,7 @@ import {
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { computed, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue'
 
-import PressDrawIcon from '../PressDrawIcon.vue'
+import PressDrawIcon from '../press-draw-icon/index.vue'
 
 import CodeblockSandbox from './CodeblockSandbox.vue'
 

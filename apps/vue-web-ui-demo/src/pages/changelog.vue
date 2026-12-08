@@ -1,11 +1,3 @@
-<route lang="json">
-{
-  "meta": {
-    "title": "Changelog"
-  }
-}
-</route>
-
 <script setup lang="ts">
 import { useQuery } from '@tanstack/vue-query'
 import { computed } from 'vue'
@@ -16,6 +8,10 @@ import changelogMeta from '@/generated/CHANGELOG.meta'
 import { changelogSummaryQuery, parseFakeFetchOptions } from '@/queries/changelog'
 
 import MetaComp from '../components/meta/index.vue'
+
+definePage({
+  meta: { title: 'Changelog' }
+})
 
 // 该 query 已由路由守卫在跳转前预取，进入页面时直接命中缓存；250ms 内不显示 loading 文本防止闪烁。
 const route = useRoute()

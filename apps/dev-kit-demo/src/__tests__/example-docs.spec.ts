@@ -6,16 +6,13 @@ import { runExampleDocsContractTests, runNavCorpusContractTests } from '@greypan
 import type { MetaNode } from '@greypan/md-to-meta'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vite-plus/test'
+import { routes } from 'vue-router/auto-routes'
 
 import MetaComp from '../components/meta/index.vue'
 import { loadMeta } from '../i18n/examples'
-import {
-  BROWSER_KIT_NAV_SECTION,
-  DEPS_RELOAD_NAV_SECTION,
-  type DevKitPkg,
-  JS_KIT_NAV_SECTION,
-  UNPLUGIN_WEB_COMPONENTS_NAV_SECTION
-} from '../nav'
+import { DEV_KIT_PKGS, getNavSectionsFromRoutes } from '../router/meta'
+
+const navSections = getNavSectionsFromRoutes(routes)
 
 const jsKitDocsDir = path.resolve(import.meta.dirname, '../../../../packages/js-kit/docs')
 const browserKitDocsDir = path.resolve(import.meta.dirname, '../../../../packages/browser-kit/docs')
@@ -55,25 +52,25 @@ runExampleDocsContractTests({
 
 runNavCorpusContractTests({
   docsDir: jsKitDocsDir,
-  sections: [JS_KIT_NAV_SECTION],
+  sections: [navSections['js-kit']],
   basenameOf: item => item.path.split('/').at(-1)!
 })
 
 runNavCorpusContractTests({
   docsDir: browserKitDocsDir,
-  sections: [BROWSER_KIT_NAV_SECTION],
+  sections: [navSections['browser-kit']],
   basenameOf: item => item.path.split('/').at(-1)!
 })
 
 runNavCorpusContractTests({
   docsDir: depsReloadDocsDir,
-  sections: [DEPS_RELOAD_NAV_SECTION],
+  sections: [navSections['deps-reload']],
   basenameOf: item => item.path.split('/').at(-1)!
 })
 
 runNavCorpusContractTests({
   docsDir: unpluginWebComponentsDocsDir,
-  sections: [UNPLUGIN_WEB_COMPONENTS_NAV_SECTION],
+  sections: [navSections['unplugin-web-components']],
   basenameOf: item => item.path.split('/').at(-1)!
 })
 
@@ -93,21 +90,9 @@ describe('通用 meta 渲染', () => {
 
 describe('中英文 sandbox 围栏对齐契约', () => {
   it('每个中英文模块文档中的 sandbox 围栏数量一致', async () => {
-    const allModules: Array<{ pkg: DevKitPkg; slug: string }> = [
-      ...JS_KIT_NAV_SECTION.items.map(item => ({ pkg: 'js-kit' as const, slug: item.path.split('/').at(-1)! })),
-      ...BROWSER_KIT_NAV_SECTION.items.map(item => ({
-        pkg: 'browser-kit' as const,
-        slug: item.path.split('/').at(-1)!
-      })),
-      ...DEPS_RELOAD_NAV_SECTION.items.map(item => ({
-        pkg: 'deps-reload' as const,
-        slug: item.path.split('/').at(-1)!
-      })),
-      ...UNPLUGIN_WEB_COMPONENTS_NAV_SECTION.items.map(item => ({
-        pkg: 'unplugin-web-components' as const,
-        slug: item.path.split('/').at(-1)!
-      }))
-    ]
+    const allModules = DEV_KIT_PKGS.flatMap(pkg =>
+      navSections[pkg].items.map(item => ({ pkg, slug: item.path.split('/').at(-1)! }))
+    )
 
     let sandboxCount = 0
     for (const { pkg, slug } of allModules) {

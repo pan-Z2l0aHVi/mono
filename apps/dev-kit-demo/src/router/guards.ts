@@ -29,7 +29,7 @@ export function installRouteGuards(router: Router, progress: Progress) {
   router.beforeResolve(async (to, from) => {
     if (to.path === from.path && to.fullPath.split('#')[0] === from.fullPath.split('#')[0]) return
     try {
-      await ensureRouteData(to.path)
+      await ensureRouteData(to)
     } catch (error) {
       prefetchErrors.set(to, error)
       return false

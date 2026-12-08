@@ -34,12 +34,6 @@ const router = createRouter({
   }
 })
 
-declare module 'vue-router' {
-  interface RouteMeta {
-    title?: string
-    keepAlive?: boolean
-  }
-}
 if (import.meta.hot) {
   handleHotUpdate(router)
 }

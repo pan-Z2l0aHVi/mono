@@ -3,21 +3,23 @@ import { searchNavigation } from '@greypan/doc-demo-kit'
 import { navigatePopoverLinks, type WebUiEvent, type WebUiInput, type WebUiPopover } from '@greypan/web-ui'
 import { lucideSearch } from '@greypan/web-ui/icons'
 import { computed, nextTick, ref, toRef, watch } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 
 import { useExpandingField } from '@/composables/useExpandingField'
 import { currentLocale } from '@/i18n/locale'
-import { DEV_KIT_NAV_SECTIONS, DEV_KIT_SHELL_PAGES } from '@/nav'
+import { getSearchItemsFromRoutes } from '@/router/meta'
 
 const props = defineProps<{
   open: boolean
   controls?: HTMLElement | null
 }>()
 const emit = defineEmits<{ 'update:open': [open: boolean] }>()
+const router = useRouter()
+const searchItems = computed(() => getSearchItemsFromRoutes(router.getRoutes()))
 const input = ref<WebUiInput>()
 const query = ref('')
 const displayQuery = ref('')
-const matches = computed(() => searchNavigation(displayQuery.value, DEV_KIT_SHELL_PAGES, DEV_KIT_NAV_SECTIONS))
+const matches = computed(() => searchNavigation(displayQuery.value, searchItems.value, []))
 const hasQuery = computed(() => query.value.trim().length > 0)
 
 interface MatchSegment {
