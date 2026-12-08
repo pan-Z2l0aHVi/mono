@@ -5,6 +5,13 @@ export const REQUIRED_CONTEXT = 'check'
 export const CODEX_REVIEW_JOB_NAME = 'Codex review'
 export const CODEX_GATE_JOB_NAME = 'Codex review gate'
 
+// 允许触发 pr-auto-update-queue.yml 自动合并状态收敛的 PR workflow 路径白名单（唯一权威定义，见 ADR-0011）。
+// 使用仓库内路径而非 display name，防止 PR 分支新增同名 workflow 冒充触发源。
+export const AUTO_MERGE_TRIGGER_WORKFLOW_PATHS = Object.freeze([
+  '.github/workflows/ci.yml',
+  '.github/workflows/wails-verify.yml'
+])
+
 // 模型参数只能来自 GitHub 后台。CI 定义里的字面量或 `||` 兜底会让后台配置永远不生效。
 // `CODEX_DIRECT_REVIEW_ENV` 约束直调审查引擎 `codex-review`（step 级 env:）。
 export const CODEX_DIRECT_REVIEW_ENV = Object.freeze({
