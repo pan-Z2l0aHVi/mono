@@ -42,11 +42,20 @@ type RemoteStreamResult struct {
 	ContentType   string
 	ContentLength int64
 	StatusCode    int
+	ETag          string
+	LastModified  string
+	CacheControl  string
 }
 
 // RemoteStreamFetcher 抽象远端媒体流抓取能力（由装配层注入 remote.Fetcher）。
 type RemoteStreamFetcher interface {
 	GetStreamWithMeta(ctx context.Context, targetURL string) (RemoteStreamResult, error)
+}
+
+type remoteFetchMeta struct {
+	etag         string
+	lastModified string
+	cacheControl string
 }
 
 type remoteFetchCall struct {
@@ -55,6 +64,7 @@ type remoteFetchCall struct {
 	waiters       int
 	finished      bool
 	data          []byte
+	meta          remoteFetchMeta
 	acquiredBytes int64
 	err           error
 }
@@ -128,16 +138,25 @@ func (t *ThumbnailStore) bumpURLGenLocked(sourceID string) uint64 {
 func (t *ThumbnailStore) isRemoteNegCached(locHash string) bool {
 	t.ensureInit()
 	t.mu.Lock()
-	defer t.mu.Unlock()
 	entry, ok := t.remoteNegCache[locHash]
-	if !ok {
-		return false
+	if ok {
+		if time.Now().After(entry.expiry) {
+			delete(t.remoteNegCache, locHash)
+		} else {
+			t.mu.Unlock()
+			return true
+		}
 	}
-	if time.Now().After(entry.expiry) {
-		delete(t.remoteNegCache, locHash)
-		return false
+	t.mu.Unlock()
+
+	if t.cacheIdx != nil {
+		if state, exists := t.cacheIdx.GetURLRemoteState(locHash); exists && state.NegUntil > 0 {
+			if t.cacheIdx.nowFn().UnixMilli() < state.NegUntil {
+				return true
+			}
+		}
 	}
-	return true
+	return false
 }
 
 func (t *ThumbnailStore) recordRemoteNegCache(locHash string) {
@@ -167,6 +186,19 @@ func (t *ThumbnailStore) recordRemoteNegCache(locHash string) {
 	t.remoteNegCache[locHash] = remoteNegEntry{expiry: now.Add(remoteNegCacheTTL)}
 }
 
+// recordRemoteNegForError 按错误类型分级写入负缓存：
+// 确定性错误（404/410/非图/不支持格式/超限）同时写入内存与跨重启 cache.db（默认 1h）；
+// 401/403/429/5xx 等瞬时或鉴权错误仅写入纯内存短负缓存（5min），不落库。
+func (t *ThumbnailStore) recordRemoteNegForError(locHash string, err error) {
+	t.recordRemoteNegCache(locHash)
+	if t.cacheIdx != nil {
+		if persist, reason := isPersistentRemoteFailure(err); persist {
+			until := t.cacheIdx.nowFn().Add(defaultPersistentNegTTL)
+			_ = t.cacheIdx.RecordRemoteNeg(t.closeCtx, locHash, until, reason)
+		}
+	}
+}
+
 func (t *ThumbnailStore) clearRemoteNegCache(locHash string) {
 	t.ensureInit()
 	t.mu.Lock()
@@ -177,12 +209,11 @@ func (t *ThumbnailStore) clearRemoteNegCache(locHash string) {
 // OpenURLThumbnailWithSize 严格按目标档位打开已落盘的 URL 缩略图（供 HEAD 使用），绝不触发远程抓取。
 func (t *ThumbnailStore) OpenURLThumbnailWithSize(sourceID string, location string, size int) (*ThumbnailAsset, error) {
 	tier := normalizeThumbnailSize(size)
-	if asset, err := t.openFile(t.urlArtworkPathWithTier(sourceID, location, tier), etagWithTier(urlArtworkVersion(location), tier)); err == nil {
+	if asset, err := t.openURLFile(t.urlArtworkPathWithTier(sourceID, location, tier), urlArtworkVersion(location), tier); err == nil {
 		return asset, nil
 	}
 	target := t.urlPathWithTier(sourceID, location, tier)
-	etag := etagWithTier(urlThumbnailVersion(location), tier)
-	return t.openFile(target, etag)
+	return t.openURLFile(target, urlThumbnailVersion(location), tier)
 }
 
 // GetOrBuildURLThumbnail 处理远程 URL Source 的动态压缩图读取：
@@ -195,6 +226,12 @@ func (t *ThumbnailStore) GetOrBuildURLThumbnail(ctx context.Context, sourceID st
 
 	// 1. 目标档位精确命中
 	if asset, err := t.OpenURLThumbnailWithSize(sourceID, location, tier); err == nil {
+		if t.cacheIdx != nil {
+			t.cacheIdx.TouchAccess(asset.Name)
+		}
+		if kind == storage.ResourceKindImage && !isURLArtworkFilename(asset.Name) {
+			t.maybeScheduleImageSWR(sourceID, location, tier)
+		}
 		return asset, nil
 	}
 
@@ -204,21 +241,32 @@ func (t *ThumbnailStore) GetOrBuildURLThumbnail(ctx context.Context, sourceID st
 	if higherPath, isArt, _, ok := t.findHighestURLCache(sourceID, location, tier+1, true); ok {
 		gen := t.currentURLGen(sourceID)
 		baseVer := urlThumbnailVersion(location)
+		flags := ThumbFlagRemote
 		if isArt {
 			baseVer = urlArtworkVersion(location)
+			flags |= ThumbFlagArtwork
+		} else if t.cacheIdx != nil {
+			if origin, hasOrigin := t.cacheIdx.GetURLSourceOrigin(sourceID, locHash); hasOrigin && origin == urlOriginPost {
+				flags |= ThumbFlagUserPost
+			}
 		}
 		target := t.urlPathWithTier(sourceID, location, tier)
 		if isArt {
 			target = t.urlArtworkPathWithTier(sourceID, location, tier)
 		}
-		etag := etagWithTier(baseVer, tier)
 		sfKey := "url-down|" + sourceID + "|" + locHash + "|s" + strconv.Itoa(tier)
 		data, err := t.awaitFuncBuild(ctx, sfKey, func() ([]byte, error) {
 			return t.downsampleCachedFile(higherPath, tier)
 		})
 		if err == nil {
-			t.recordThumbFileIfGenMatches(sourceID, gen, target, data)
-			return t.openOrMemoryAsset(target, etag, data, false), nil
+			t.recordThumbFileIfGenMatchesWithFlags(sourceID, gen, target, data, flags)
+			if asset, openErr := t.openURLFile(target, baseVer, tier); openErr == nil {
+				if kind == storage.ResourceKindImage && !isArt {
+					t.maybeScheduleImageSWR(sourceID, location, tier)
+				}
+				return asset, nil
+			}
+			return t.openOrMemoryAsset(target, etagWithTier(baseVer, tier), data, false), nil
 		}
 	}
 
@@ -228,29 +276,28 @@ func (t *ThumbnailStore) GetOrBuildURLThumbnail(ctx context.Context, sourceID st
 		case storage.ResourceKindImage:
 			if fetcher := t.getRemoteFetcher(); fetcher != nil {
 				gen := t.currentURLGen(sourceID)
-				raw, releaseRemote, fetchErr := t.awaitRemoteFetch(ctx, locHash, location, fetcher)
+				startSeq := t.nextURLWriteSeq()
+				raw, fetchMeta, releaseRemote, fetchErr := t.awaitRemoteFetch(ctx, locHash, location, fetcher)
 				if fetchErr == nil && len(raw) > 0 {
 					defer releaseRemote()
 					sfKey := "url-build|" + sourceID + "|" + locHash + "|s" + strconv.Itoa(tier)
 					target := t.urlPathWithTier(sourceID, location, tier)
-					etag := etagWithTier(urlThumbnailVersion(location), tier)
+					baseVer := urlThumbnailVersion(location)
 					data, buildErr := t.awaitFuncBuild(ctx, sfKey, func() ([]byte, error) {
-						out, err := buildThumbnailFromBytesWithSize(raw, tier)
+						out, err := decodeRemoteImageWithFallback(ctx, raw, location, tier)
 						if errors.Is(err, ErrUnsupportedThumbnail) {
-							// 非标准远程图片（HEIC/AVIF/RAW）回退平台原生内存解码
-							out, err = extractNativeInputFn(ctx, nativethumb.Input{
-								Data:    raw,
-								ExtHint: extHintFromURL(location),
-							}, nativethumb.ModeStill, tier)
-						}
-						if errors.Is(err, ErrUnsupportedThumbnail) {
-							t.recordRemoteNegCacheIfGenMatches(sourceID, gen, locHash)
+							t.recordRemoteNegCacheIfGenMatchesWithErr(sourceID, gen, locHash, ErrUnsupportedThumbnail)
 						}
 						return out, err
 					})
 					if buildErr == nil {
-						t.recordThumbFileIfGenMatches(sourceID, gen, target, data)
-						return t.openOrMemoryAsset(target, etag, data, false), nil
+						if t.recordThumbFileIfGenMatchesWithFlags(sourceID, gen, target, data, ThumbFlagRemote) {
+							t.initRemoteStateAfterFirstFetch(sourceID, locHash, startSeq, fetchMeta, raw)
+						}
+						if asset, openErr := t.openURLFile(target, baseVer, tier); openErr == nil {
+							return asset, nil
+						}
+						return t.openOrMemoryAsset(target, etagWithTier(baseVer, tier), data, false), nil
 					}
 				}
 			}
@@ -275,8 +322,10 @@ func (t *ThumbnailStore) GetOrBuildURLThumbnail(ctx context.Context, sourceID st
 		if isArt {
 			baseVer = urlArtworkVersion(location)
 		}
-		etag := etagWithTier(baseVer, actualTier)
-		if asset, err := t.openFile(fallbackPath, etag); err == nil {
+		if asset, err := t.openURLFile(fallbackPath, baseVer, actualTier); err == nil {
+			if t.cacheIdx != nil {
+				t.cacheIdx.TouchAccess(asset.Name)
+			}
 			asset.Fallback = actualTier != tier
 			return asset, nil
 		}
@@ -304,29 +353,42 @@ func (t *ThumbnailStore) findHighestURLCache(sourceID, location string, minTier 
 }
 
 func (t *ThumbnailStore) recordThumbFileIfGenMatches(sourceID string, expectedGen uint64, target string, data []byte) {
-	if !t.beginWrite() {
-		return
-	}
-	defer t.wg.Done()
-	t.urlGenMu.Lock()
-	defer t.urlGenMu.Unlock()
-	if t.urlGen[sourceID] != expectedGen {
-		return
-	}
-	if err := writeAtomically(target, data); err != nil {
-		log.Printf("interweave: thumbnail write %s failed: %v", target, err)
-		return
-	}
-	t.recordThumbFile(target)
+	t.recordThumbFileIfGenMatchesWithFlags(sourceID, expectedGen, target, data, ThumbFlagRemote)
 }
 
-func (t *ThumbnailStore) awaitRemoteFetch(ctx context.Context, locHash string, targetURL string, fetcher RemoteStreamFetcher) ([]byte, func(), error) {
+func (t *ThumbnailStore) recordThumbFileIfGenMatchesWithFlags(sourceID string, expectedGen uint64, target string, data []byte, flags uint32) bool {
+	if !t.beginWrite() {
+		return false
+	}
+	defer t.wg.Done()
+	written := false
+	t.withSourceLock(sourceID, func() {
+		t.urlGenMu.Lock()
+		match := t.urlGen[sourceID] == expectedGen
+		t.urlGenMu.Unlock()
+		if !match {
+			return
+		}
+		if t.cacheIdx != nil {
+			t.cacheIdx.RemovePendingDelete(target)
+		}
+		if _, err := writeAtomicallyWithMtimeBump(target, data); err != nil {
+			log.Printf("interweave: thumbnail write %s failed: %v", target, err)
+			return
+		}
+		t.recordThumbIndexed(target, flags)
+		written = true
+	})
+	return written
+}
+
+func (t *ThumbnailStore) awaitRemoteFetch(ctx context.Context, locHash string, targetURL string, fetcher RemoteStreamFetcher) ([]byte, remoteFetchMeta, func(), error) {
 	t.ensureInit()
 
 	t.mu.Lock()
 	if t.closed {
 		t.mu.Unlock()
-		return nil, nil, errThumbnailClosed
+		return nil, remoteFetchMeta{}, nil, errThumbnailClosed
 	}
 	if t.remoteInflights == nil {
 		t.remoteInflights = make(map[string]*remoteFetchCall)
@@ -347,24 +409,24 @@ func (t *ThumbnailStore) awaitRemoteFetch(ctx context.Context, locHash string, t
 	case <-call.done:
 		if call.err != nil {
 			t.releaseRemoteCall(locHash, call)
-			return nil, nil, call.err
+			return nil, remoteFetchMeta{}, nil, call.err
 		}
 		if len(call.data) == 0 {
 			t.releaseRemoteCall(locHash, call)
-			return nil, nil, ErrUnsupportedThumbnail
+			return nil, remoteFetchMeta{}, nil, ErrUnsupportedThumbnail
 		}
 		var once sync.Once
-		return call.data, func() {
+		return call.data, call.meta, func() {
 			once.Do(func() {
 				t.releaseRemoteCall(locHash, call)
 			})
 		}, nil
 	case <-ctx.Done():
 		t.abandonRemoteCall(locHash, call)
-		return nil, nil, ctx.Err()
+		return nil, remoteFetchMeta{}, nil, ctx.Err()
 	case <-t.closeCh:
 		t.abandonRemoteCall(locHash, call)
-		return nil, nil, errThumbnailClosed
+		return nil, remoteFetchMeta{}, nil, errThumbnailClosed
 	}
 }
 
@@ -407,10 +469,10 @@ func (t *ThumbnailStore) runRemoteFetch(fetchCtx context.Context, call *remoteFe
 	case t.remoteSem <- struct{}{}:
 		defer func() { <-t.remoteSem }()
 	case <-fetchCtx.Done():
-		t.finishRemoteCall(locHash, call, nil, 0, fetchCtx.Err())
+		t.finishRemoteCall(locHash, call, nil, remoteFetchMeta{}, 0, fetchCtx.Err())
 		return
 	case <-t.closeCh:
-		t.finishRemoteCall(locHash, call, nil, 0, errThumbnailClosed)
+		t.finishRemoteCall(locHash, call, nil, remoteFetchMeta{}, 0, errThumbnailClosed)
 		return
 	}
 
@@ -419,17 +481,17 @@ func (t *ThumbnailStore) runRemoteFetch(fetchCtx context.Context, call *remoteFe
 
 	res, err := fetcher.GetStreamWithMeta(reqCtx, targetURL)
 	if err != nil {
-		if isDeterministicRemoteError(err) && reqCtx.Err() == nil {
-			t.recordRemoteNegCache(locHash)
+		if reqCtx.Err() == nil {
+			t.recordRemoteNegForError(locHash, err)
 		}
-		t.finishRemoteCall(locHash, call, nil, 0, err)
+		t.finishRemoteCall(locHash, call, nil, remoteFetchMeta{}, 0, err)
 		return
 	}
 	defer res.Body.Close()
 
 	if res.ContentLength > maxRemoteImageBytes || !isAllowedRemoteImageContentType(res.ContentType) {
-		t.recordRemoteNegCache(locHash)
-		t.finishRemoteCall(locHash, call, nil, 0, errRemoteDeterministic)
+		t.recordRemoteNegForError(locHash, errRemoteDeterministic)
+		t.finishRemoteCall(locHash, call, nil, remoteFetchMeta{}, 0, errRemoteDeterministic)
 		return
 	}
 
@@ -439,13 +501,18 @@ func (t *ThumbnailStore) runRemoteFetch(fetchCtx context.Context, call *remoteFe
 			t.releaseRemoteBuffer(acquired)
 		}
 		if errors.Is(err, errRemoteDeterministic) {
-			t.recordRemoteNegCache(locHash)
+			t.recordRemoteNegForError(locHash, errRemoteDeterministic)
 		}
-		t.finishRemoteCall(locHash, call, nil, 0, err)
+		t.finishRemoteCall(locHash, call, nil, remoteFetchMeta{}, 0, err)
 		return
 	}
 
-	t.finishRemoteCall(locHash, call, raw, acquired, nil)
+	meta := remoteFetchMeta{
+		etag:         res.ETag,
+		lastModified: res.LastModified,
+		cacheControl: res.CacheControl,
+	}
+	t.finishRemoteCall(locHash, call, raw, meta, acquired, nil)
 }
 
 func (t *ThumbnailStore) readRemoteBodyWithBufferCap(body io.Reader) ([]byte, int64, error) {
@@ -480,7 +547,7 @@ func (t *ThumbnailStore) readRemoteBodyWithBufferCap(body io.Reader) ([]byte, in
 	return buf.Bytes(), acquired, nil
 }
 
-func (t *ThumbnailStore) finishRemoteCall(locHash string, call *remoteFetchCall, data []byte, acquired int64, err error) {
+func (t *ThumbnailStore) finishRemoteCall(locHash string, call *remoteFetchCall, data []byte, meta remoteFetchMeta, acquired int64, err error) {
 	var toRelease int64
 	t.mu.Lock()
 	if t.remoteInflights[locHash] == call {
@@ -493,6 +560,7 @@ func (t *ThumbnailStore) finishRemoteCall(locHash string, call *remoteFetchCall,
 		call.acquiredBytes = 0
 	} else {
 		call.data = data
+		call.meta = meta
 		call.acquiredBytes = acquired
 	}
 	call.err = err
@@ -582,10 +650,14 @@ func (t *ThumbnailStore) openOrMemoryAsset(target string, etag string, data []by
 }
 
 func (t *ThumbnailStore) recordRemoteNegCacheIfGenMatches(sourceID string, expectedGen uint64, locHash string) {
+	t.recordRemoteNegCacheIfGenMatchesWithErr(sourceID, expectedGen, locHash, errRemoteDeterministic)
+}
+
+func (t *ThumbnailStore) recordRemoteNegCacheIfGenMatchesWithErr(sourceID string, expectedGen uint64, locHash string, err error) {
 	if t.currentURLGen(sourceID) != expectedGen {
 		return
 	}
-	t.recordRemoteNegCache(locHash)
+	t.recordRemoteNegForError(locHash, err)
 }
 
 // rereadURLCacheAfterGenBump 在 singleflight 期间检测到 urlGen 递增（如 PreviewDrawer POST 回填成功）时，
@@ -597,21 +669,26 @@ func (t *ThumbnailStore) rereadURLCacheAfterGenBump(ctx context.Context, sourceI
 	if higherPath, isArt, _, ok := t.findHighestURLCache(sourceID, location, tier+1, true); ok {
 		gen := t.currentURLGen(sourceID)
 		baseVer := urlThumbnailVersion(location)
+		flags := ThumbFlagRemote
 		if isArt {
 			baseVer = urlArtworkVersion(location)
+			flags |= ThumbFlagArtwork
+		} else if t.cacheIdx != nil {
+			if origin, hasOrigin := t.cacheIdx.GetURLSourceOrigin(sourceID, locHash); hasOrigin && origin == urlOriginPost {
+				flags |= ThumbFlagUserPost
+			}
 		}
 		target := t.urlPathWithTier(sourceID, location, tier)
 		if isArt {
 			target = t.urlArtworkPathWithTier(sourceID, location, tier)
 		}
-		etag := etagWithTier(baseVer, tier)
 		sfKey := "url-down|" + sourceID + "|" + locHash + "|s" + strconv.Itoa(tier)
 		data, err := t.awaitFuncBuild(ctx, sfKey, func() ([]byte, error) {
 			return t.downsampleCachedFile(higherPath, tier)
 		})
 		if err == nil {
-			t.recordThumbFileIfGenMatches(sourceID, gen, target, data)
-			return t.openOrMemoryAsset(target, etag, data, false), true
+			t.recordThumbFileIfGenMatchesWithFlags(sourceID, gen, target, data, flags)
+			return t.openURLAssetOrMemory(target, baseVer, tier, data), true
 		}
 	}
 	return nil, false
@@ -714,11 +791,15 @@ func (t *ThumbnailStore) materializeMasterAndServeTier(
 		return nil, false, nil
 	}
 
+	baseVer := urlThumbnailVersion(location)
 	masterTarget := t.urlPathWithTier(sourceID, location, remoteMasterTier)
-	masterETag := etagWithTier(urlThumbnailVersion(location), remoteMasterTier)
-	t.recordThumbFileIfGenMatches(sourceID, expectedGen, masterTarget, masterData)
+	masterETag := etagWithTier(baseVer, remoteMasterTier)
+	t.recordThumbFileIfGenMatchesWithFlags(sourceID, expectedGen, masterTarget, masterData, ThumbFlagRemote|ThumbFlagVideoMaster)
 
 	if tier == remoteMasterTier {
+		if asset, openErr := t.openURLFile(masterTarget, baseVer, remoteMasterTier); openErr == nil {
+			return asset, true, nil
+		}
 		return t.openOrMemoryAsset(masterTarget, masterETag, masterData, false), true, nil
 	}
 
@@ -726,11 +807,17 @@ func (t *ThumbnailStore) materializeMasterAndServeTier(
 	downData, err := buildThumbnailFromBytesWithSize(masterData, tier)
 	if err != nil {
 		// 下采样异常时回退直接返回主帧，避免浪费已抽出的有效帧。
+		if asset, openErr := t.openURLFile(masterTarget, baseVer, remoteMasterTier); openErr == nil {
+			return asset, true, nil
+		}
 		return t.openOrMemoryAsset(masterTarget, masterETag, masterData, false), true, nil
 	}
 	tierTarget := t.urlPathWithTier(sourceID, location, tier)
-	tierETag := etagWithTier(urlThumbnailVersion(location), tier)
+	tierETag := etagWithTier(baseVer, tier)
 	t.recordThumbFileIfGenMatches(sourceID, expectedGen, tierTarget, downData)
+	if asset, openErr := t.openURLFile(tierTarget, baseVer, tier); openErr == nil {
+		return asset, true, nil
+	}
 	return t.openOrMemoryAsset(tierTarget, tierETag, downData, false), true, nil
 }
 
@@ -941,4 +1028,16 @@ func extHintFromURL(raw string) string {
 		return ""
 	}
 	return strings.ToLower(path.Ext(u.Path))
+}
+
+func decodeRemoteImageWithFallback(ctx context.Context, raw []byte, location string, tier int) ([]byte, error) {
+	out, err := buildThumbnailFromBytesWithSize(raw, tier)
+	if errors.Is(err, ErrUnsupportedThumbnail) {
+		// 非标准远程图片（HEIC/AVIF/RAW）回退平台原生内存解码
+		out, err = extractNativeInputFn(ctx, nativethumb.Input{
+			Data:    raw,
+			ExtHint: extHintFromURL(location),
+		}, nativethumb.ModeStill, tier)
+	}
+	return out, err
 }

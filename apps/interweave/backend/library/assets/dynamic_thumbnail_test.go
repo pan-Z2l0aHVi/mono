@@ -480,7 +480,7 @@ func TestRemoteBufferCapEnforcesLimitAcrossDistinctURLs(t *testing.T) {
 	releases := make([]func(), 0, 4)
 	for i := 0; i < 4; i++ {
 		u := "https://cdn.example.com/distinct-" + string(rune('a'+i)) + ".jpg"
-		raw, rel, fetchErr := thumbs.awaitRemoteFetch(context.Background(), locationHash(u), u, fetcher)
+		raw, _, rel, fetchErr := thumbs.awaitRemoteFetch(context.Background(), locationHash(u), u, fetcher)
 		if fetchErr != nil || len(raw) != len(bigJPEG) {
 			t.Fatalf("distinct fetch %d failed: len=%d err=%v", i, len(raw), fetchErr)
 		}
@@ -489,7 +489,7 @@ func TestRemoteBufferCapEnforcesLimitAcrossDistinctURLs(t *testing.T) {
 
 	// 第 5 个不同 URL 推高至 ~97.5 MiB > 96 MiB，必须触发 errRemoteBufferFull 且不写入负缓存
 	u5 := "https://cdn.example.com/distinct-e.jpg"
-	_, rel5, err5 := thumbs.awaitRemoteFetch(context.Background(), locationHash(u5), u5, fetcher)
+	_, _, rel5, err5 := thumbs.awaitRemoteFetch(context.Background(), locationHash(u5), u5, fetcher)
 	if rel5 != nil {
 		rel5()
 	}
@@ -511,7 +511,7 @@ func TestRemoteBufferCapEnforcesLimitAcrossDistinctURLs(t *testing.T) {
 		t.Fatalf("expected remoteBufBytes == 0 after releases, got %d", remaining)
 	}
 
-	raw5, rel5Retry, err5Retry := thumbs.awaitRemoteFetch(context.Background(), locationHash(u5), u5, fetcher)
+	raw5, _, rel5Retry, err5Retry := thumbs.awaitRemoteFetch(context.Background(), locationHash(u5), u5, fetcher)
 	if err5Retry != nil || len(raw5) != len(bigJPEG) {
 		t.Fatalf("retry after buffer release failed: len=%d err=%v", len(raw5), err5Retry)
 	}

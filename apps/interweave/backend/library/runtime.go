@@ -37,7 +37,14 @@ func (s urlArtworkSink) SaveURLArtwork(sourceID string, location string, raw []b
 type remoteStreamAdapter struct{ fetcher *remote.Fetcher }
 
 func (a remoteStreamAdapter) GetStreamWithMeta(ctx context.Context, targetURL string) (assets.RemoteStreamResult, error) {
-	res, err := a.fetcher.GetStreamWithMeta(ctx, targetURL)
+	return a.GetStreamConditional(ctx, targetURL, "", "")
+}
+
+func (a remoteStreamAdapter) GetStreamConditional(ctx context.Context, targetURL string, ifNoneMatch string, ifModifiedSince string) (assets.RemoteStreamResult, error) {
+	res, err := a.fetcher.GetStreamConditional(ctx, targetURL, remote.ConditionalHeaders{
+		IfNoneMatch:     ifNoneMatch,
+		IfModifiedSince: ifModifiedSince,
+	})
 	if err != nil {
 		return assets.RemoteStreamResult{}, err
 	}
@@ -46,6 +53,9 @@ func (a remoteStreamAdapter) GetStreamWithMeta(ctx context.Context, targetURL st
 		ContentType:   res.ContentType,
 		ContentLength: res.ContentLength,
 		StatusCode:    res.StatusCode,
+		ETag:          res.ETag,
+		LastModified:  res.LastModified,
+		CacheControl:  res.CacheControl,
 	}, nil
 }
 
@@ -204,6 +214,19 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 	}
 	if thumbs != nil {
 		thumbs.SetRemoteFetcher(remoteStreamAdapter{fetcher: fetcher})
+		thumbs.SetOfflineSourceLister(func(ctx context.Context) (map[string]struct{}, error) {
+			all, err := storage.SourceStore{}.ListAllSources(ctx, db.SqlDB())
+			if err != nil {
+				return nil, err
+			}
+			offline := make(map[string]struct{})
+			for _, src := range all {
+				if src.Type == storage.SourceTypeFile && !src.Available {
+					offline[src.ID] = struct{}{}
+				}
+			}
+			return offline, nil
+		})
 		if rangeProxy, proxyErr := assets.NewRemoteRangeProxy(assets.RemoteRangeProxyOptions{
 			Client: fetcher.RangeProxyClient(10 * time.Second),
 		}); proxyErr != nil {
