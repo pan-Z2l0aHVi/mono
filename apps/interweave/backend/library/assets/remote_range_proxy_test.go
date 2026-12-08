@@ -399,14 +399,21 @@ func runBytes0To1Probe(t *testing.T, handler http.HandlerFunc) (*http.Response, 
 	}
 	t.Cleanup(sess.Release)
 
-	req, _ := http.NewRequest(http.MethodGet, sess.URL, nil)
-	req.Header.Set("Range", "bytes=0-1")
-	resp, err := http.DefaultClient.Do(req)
+	req, err := http.NewRequest(http.MethodGet, sess.URL, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	body, _ := io.ReadAll(resp.Body)
-	resp.Body.Close()
+	req.Header.Set("Range", "bytes=0-1")
+	client := &http.Client{Timeout: 5 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("read proxy response body: %v", err)
+	}
 	return resp, body, sess
 }
 

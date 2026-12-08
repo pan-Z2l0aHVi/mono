@@ -1,7 +1,9 @@
 import '../../../assets/global.css'
 import '@greypan/web-ui'
 
+import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { cdp } from 'vite-plus/test/browser-playwright/context'
 import { createApp, h, nextTick } from 'vue'
 
 import { query } from '@/__tests__/test-utils'
@@ -11,11 +13,30 @@ import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/
 import ResourceThumbnail from '../ResourceThumbnail.vue'
 import { resetThumbnailState } from '../thumbnailState'
 
+const PENDING_MEDIA_PREFIX = '/__test-pending-media'
+
+interface CdpSession {
+  send: (method: string, params?: Record<string, unknown>) => Promise<unknown>
+}
+
+async function enablePendingMediaIntercept(): Promise<void> {
+  const session = fromAny<CdpSession, unknown>(cdp())
+  // 通过 CDP Fetch 拦截同源测试路径并保持请求挂起，避免外网依赖或 404 快速失败提前卸载 spinner。
+  await session.send('Fetch.enable', {
+    patterns: [{ urlPattern: `*${PENDING_MEDIA_PREFIX}*` }]
+  })
+}
+
+async function disablePendingMediaIntercept(): Promise<void> {
+  const session = fromAny<CdpSession, unknown>(cdp())
+  await session.send('Fetch.disable')
+}
+
 function makeUrlSource(overrides: Partial<ResourceSourceView> = {}): ResourceSourceView {
   return {
     id: 'loading-source',
     type: 'url',
-    location: 'https://example.com/media',
+    location: `${PENDING_MEDIA_PREFIX}/media`,
     available: true,
     isPreferred: true,
     orderIndex: 0,
@@ -66,21 +87,23 @@ function measureLoadingAlignment(host: HTMLElement) {
 }
 
 describe('ResourceThumbnail 加载态布局（真实浏览器）', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await enablePendingMediaIntercept()
     vi.useFakeTimers()
   })
 
-  afterEach(() => {
+  afterEach(async () => {
     vi.useRealTimers()
     resetThumbnailState()
     document.body.innerHTML = ''
+    await disablePendingMediaIntercept()
   })
 
   it('缩略图加载中时占位图标与 spinner 均严格居中且不互相挤压偏移', async () => {
     const source = makeUrlSource({
       id: 'loading-video-1',
-      location: 'https://example.com/slow-video.mp4',
-      thumbnailUrl: '/resource-thumbnail/loading-video-1'
+      location: `${PENDING_MEDIA_PREFIX}/slow-video.mp4`,
+      thumbnailUrl: `${PENDING_MEDIA_PREFIX}/resource-thumbnail/loading-video-1`
     })
     const mounted = mountThumbnail({
       kind: ResourceKind.ResourceKindVideo,
@@ -106,7 +129,7 @@ describe('ResourceThumbnail 加载态布局（真实浏览器）', () => {
   it('图片兜底加载中时占位图标与 spinner 同样严格居中且不被 <img> 挤压偏移', async () => {
     const source = makeUrlSource({
       id: 'loading-image-fallback-1',
-      location: 'https://example.com/slow-image.jpg'
+      location: `${PENDING_MEDIA_PREFIX}/slow-image.jpg`
     })
     const mounted = mountThumbnail({
       kind: ResourceKind.ResourceKindImage,
