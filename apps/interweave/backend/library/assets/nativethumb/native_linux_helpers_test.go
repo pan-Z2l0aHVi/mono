@@ -62,3 +62,33 @@ func TestGdkPixbufToRGBA_RGBAndAlphaComposite(t *testing.T) {
 		t.Fatal("expected error for 2-channel pixbuf")
 	}
 }
+
+func TestRGB24StridedToRGBA_NonMultipleOf4ExplicitStride(t *testing.T) {
+	// 5x3 RGB24 with tightly packed stride=15 (not 4-byte aligned)
+	tight := make([]byte, 15*3)
+	// row 1, col 0 => R=11,G=22,B=33
+	tight[15+0], tight[15+1], tight[15+2] = 11, 22, 33
+	// row 2, col 4 => R=44,G=55,B=66
+	tight[30+12], tight[30+13], tight[30+14] = 44, 55, 66
+	imgTight, err := rgb24StridedToRGBA(tight, 5, 3, 15)
+	if err != nil {
+		t.Fatalf("tight stride=15 failed: %v", err)
+	}
+	if got := imgTight.RGBAAt(0, 1); got != (color.RGBA{11, 22, 33, 255}) {
+		t.Fatalf("tight row 1 col 0 = %v", got)
+	}
+	if got := imgTight.RGBAAt(4, 2); got != (color.RGBA{44, 55, 66, 255}) {
+		t.Fatalf("tight row 2 col 4 = %v", got)
+	}
+
+	// 5x3 RGB24 with 64-byte aligned stride
+	aligned := make([]byte, 64*3)
+	aligned[64+0], aligned[64+1], aligned[64+2] = 77, 88, 99
+	imgAligned, err := rgb24StridedToRGBA(aligned, 5, 3, 64)
+	if err != nil {
+		t.Fatalf("aligned stride=64 failed: %v", err)
+	}
+	if got := imgAligned.RGBAAt(0, 1); got != (color.RGBA{77, 88, 99, 255}) {
+		t.Fatalf("aligned row 1 col 0 = %v", got)
+	}
+}

@@ -130,7 +130,9 @@ func extractPlatform(ctx context.Context, in Input, mode Mode, maxEdge int) ([]b
 
 	switch mode {
 	case ModeVideoFrame:
-		return extractLinuxVideoFrameGStreamer(runCtx, in, maxEdge)
+		timeoutCtx, cancel := context.WithTimeout(runCtx, linuxThumbTimeout)
+		defer cancel()
+		return extractLinuxVideoFrameGStreamer(timeoutCtx, in, maxEdge)
 	case ModePDFPage:
 		return extractLinuxPDFThumbInput(runCtx, in, maxEdge, defaultLinuxThumbDeps)
 	case ModeStill:
@@ -138,7 +140,9 @@ func extractPlatform(ctx context.Context, in Input, mode Mode, maxEdge int) ([]b
 		if in.FilePath != "" && strings.EqualFold(filepath.Ext(in.FilePath), ".pdf") {
 			return extractLinuxPDFThumbInput(runCtx, in, maxEdge, defaultLinuxThumbDeps)
 		}
-		return extractLinuxStillGdkPixbuf(runCtx, in, maxEdge)
+		timeoutCtx, cancel := context.WithTimeout(runCtx, linuxThumbTimeout)
+		defer cancel()
+		return extractLinuxStillGdkPixbuf(timeoutCtx, in, maxEdge)
 	default:
 		return nil, ErrUnsupported
 	}

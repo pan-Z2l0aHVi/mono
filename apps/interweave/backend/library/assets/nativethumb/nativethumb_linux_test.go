@@ -162,3 +162,31 @@ func TestLoadGStreamerAndGracefulFailure_LiveIfInstalled(t *testing.T) {
 		t.Fatalf("bogus video err = %v, want ErrUnsupported", err)
 	}
 }
+
+func TestExtractLinuxStillGdkPixbuf_WideOver4096InMemory_LiveIfInstalled(t *testing.T) {
+	if loadGdkPixbuf() == nil {
+		t.Skip("libgdk_pixbuf-2.0.so.0 not installed in test environment")
+	}
+	// 4200x100 (>4096 edge, 0.42 MP <= 64 MP) in-memory PNG must succeed and scale down to 320px.
+	src := image.NewNRGBA(image.Rect(0, 0, 4200, 100))
+	for y := 0; y < 100; y++ {
+		for x := 0; x < 4200; x++ {
+			src.SetNRGBA(x, y, color.NRGBA{R: 180, G: 60, B: 40, A: 255})
+		}
+	}
+	var pngBuf bytes.Buffer
+	if err := png.Encode(&pngBuf, src); err != nil {
+		t.Fatal(err)
+	}
+	outJPEG, err := Extract(context.Background(), Input{Data: pngBuf.Bytes()}, ModeStill, 320)
+	if err != nil {
+		t.Fatalf("GdkPixbuf >4096px memory decode failed: %v", err)
+	}
+	img, err := jpeg.Decode(bytes.NewReader(outJPEG))
+	if err != nil {
+		t.Fatalf("invalid JPEG: %v", err)
+	}
+	if img.Bounds().Dx() != 320 || img.Bounds().Dy() != 8 {
+		t.Fatalf("scaled size = %dx%d, want 320x8", img.Bounds().Dx(), img.Bounds().Dy())
+	}
+}

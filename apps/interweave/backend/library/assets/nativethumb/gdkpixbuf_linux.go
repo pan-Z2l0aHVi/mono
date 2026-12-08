@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux && (amd64 || arm64)
 
 // cspell:ignore purego dlopen pixbuf rowstride libgobject libglib gerror unref ebitengine gerr libgdk
 
@@ -25,6 +25,7 @@ type gdkPixbufBindings struct {
 	getRowstride       func(pb uintptr) int32
 	getNChannels       func(pb uintptr) int32
 	getPixels          func(pb uintptr) *byte
+	scaleSimple        func(src uintptr, destW, destH int32, interpType int32) uintptr
 
 	gObjectUnref func(obj uintptr)
 	gErrorFree   func(gerr uintptr)
@@ -61,6 +62,7 @@ func loadGdkPixbuf() *gdkPixbufBindings {
 		purego.RegisterLibFunc(&b.getRowstride, hPB, "gdk_pixbuf_get_rowstride")
 		purego.RegisterLibFunc(&b.getNChannels, hPB, "gdk_pixbuf_get_n_channels")
 		purego.RegisterLibFunc(&b.getPixels, hPB, "gdk_pixbuf_get_pixels")
+		purego.RegisterLibFunc(&b.scaleSimple, hPB, "gdk_pixbuf_scale_simple")
 		purego.RegisterLibFunc(&b.gObjectUnref, hGObj, "g_object_unref")
 		purego.RegisterLibFunc(&b.gErrorFree, hGLib, "g_error_free")
 
@@ -127,18 +129,45 @@ func extractLinuxStillGdkPixbuf(ctx context.Context, in Input, maxEdge int) ([]b
 	return nil, ErrUnsupported
 }
 
+const gdkInterpBilinear = 2
+
 func encodeGdkPixbuf(api *gdkPixbufBindings, pb uintptr, maxEdge int) ([]byte, error) {
 	w := int(api.getWidth(pb))
 	h := int(api.getHeight(pb))
-	rowstride := int(api.getRowstride(pb))
-	nChannels := int(api.getNChannels(pb))
-	if w <= 0 || h <= 0 || rowstride <= 0 || (nChannels != 3 && nChannels != 4) {
+	if w <= 0 || h <= 0 || int64(w)*int64(h) > maxGdkPixbufPixels {
 		return nil, ErrUnsupported
 	}
-	if w > maxNativeBitmapEdge || h > maxNativeBitmapEdge || int64(w)*int64(h) > maxGdkPixbufPixels {
+
+	// 内存字节解码路径允许原图单边超过 4096px（只要总像素 <= 64 MP），先按等比缩放至 maxEdge 框内再提取像素。
+	targetPB := pb
+	if maxEdge <= 0 {
+		maxEdge = DefaultMaxEdge
+	}
+	if w > maxEdge || h > maxEdge {
+		var dstW, dstH int
+		if w >= h {
+			dstW = maxEdge
+			dstH = max(1, (h*maxEdge+w/2)/w)
+		} else {
+			dstH = maxEdge
+			dstW = max(1, (w*maxEdge+h/2)/h)
+		}
+		scaled := api.scaleSimple(pb, int32(dstW), int32(dstH), gdkInterpBilinear)
+		if scaled == 0 {
+			return nil, ErrUnsupported
+		}
+		defer api.gObjectUnref(scaled)
+		targetPB = scaled
+		w = int(api.getWidth(targetPB))
+		h = int(api.getHeight(targetPB))
+	}
+
+	rowstride := int(api.getRowstride(targetPB))
+	nChannels := int(api.getNChannels(targetPB))
+	if w <= 0 || h <= 0 || w > maxNativeBitmapEdge || h > maxNativeBitmapEdge || rowstride <= 0 || (nChannels != 3 && nChannels != 4) {
 		return nil, ErrUnsupported
 	}
-	ptr := api.getPixels(pb)
+	ptr := api.getPixels(targetPB)
 	if ptr == nil {
 		return nil, ErrUnsupported
 	}

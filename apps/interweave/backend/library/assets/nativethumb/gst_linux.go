@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux && (amd64 || arm64)
 
 // cspell:ignore purego dlopen libgstreamer libgstapp libgobject libglib uridecodebin videoconvert appsink gerror unref gsize maxsize preroll unmap Strided ebitengine gerr
 
@@ -299,7 +299,11 @@ func pullGstVideoFrame(ctx context.Context, gst *gstBindings, sink uintptr) (*im
 	defer gst.bufferUnmap(buf, &info)
 
 	raw := unsafe.Slice(info.data, int(info.size))
-	img, err := rgb24StridedToRGBA(raw, int(w), int(h), 0)
+	stride := 0
+	if int(h) > 0 && int(info.size)%int(h) == 0 && int(info.size)/int(h) >= int(w)*3 {
+		stride = int(info.size) / int(h)
+	}
+	img, err := rgb24StridedToRGBA(raw, int(w), int(h), stride)
 	if err != nil {
 		return nil, false
 	}
