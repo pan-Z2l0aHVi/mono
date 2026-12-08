@@ -3,6 +3,7 @@
   "extends": ["//"],
   "tasks": {
     "build": {
+      "env": ["EXTRA_TAGS"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "!frontend/bindings/**",
@@ -33,6 +34,9 @@
         "!**/*.test.mjs",
         "!**/__tests__/**"
       ]
+    },
+    "dev": {
+      "passThroughEnv": ["EXTRA_TAGS"]
     }
   }
 }
