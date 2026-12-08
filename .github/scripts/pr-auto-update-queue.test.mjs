@@ -436,6 +436,7 @@ esac
   })
   assert.equal(outCancel.should_reconcile, 'false')
   assert.equal(outCancel.skip_reason, 'latest_ci_cancelled')
+  assert.ok(rtCancel.annotations.some(item => item.level === 'notice' && item.message.includes('cancelled')))
 
   const rtFail = createMemoryActionsRuntime({
     env: {
@@ -590,6 +591,9 @@ esac
     })
     assert.equal(resWfDeny.action, 'skip')
     assert.equal(resWfDeny.reason, 'workflow_permission_denied')
+    assert.ok(
+      rtWfDeny.annotations.some(item => item.level === 'warning' && item.message.includes('.github/workflows/**'))
+    )
 
     // 3e. CI 失败且无 artifact，已开 auto-merge -> 撤销 auto-merge
     const disabledIds = []
@@ -892,6 +896,7 @@ esac
   assert.equal(decision.prNumber, 21)
   assert.deepEqual(updated, [{ num: 21, sha: sha2 }])
   assert.ok(decision.skipped.some(item => item.prNumber === 20 && item.reason === 'workflow_permission_denied'))
+  assert.ok(rt.annotations.some(item => item.level === 'warning' && item.message.includes('.github/workflows/**')))
 }
 
 console.log('.github/scripts/pr-auto-update-queue.test.mjs: all assertions passed')

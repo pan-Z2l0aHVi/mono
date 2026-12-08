@@ -362,6 +362,7 @@ export function runResolveLatestCi({
     }
     writeOutputs(out)
     runtime.log('resolve-latest-ci: skip (missing_head_sha)')
+    runtime.annotate('notice', 'PR auto-merge skip', '缺少 head_sha，已跳过自动合并状态收敛')
     return out
   }
 
@@ -388,6 +389,7 @@ export function runResolveLatestCi({
     }
     writeOutputs(out)
     runtime.log(`resolve-latest-ci: skip (no matching open PR for ${headSha})`)
+    runtime.annotate('notice', 'PR auto-merge skip', `未找到 head=${headSha} 对应的同仓 open PR，已跳过`)
     return out
   }
 
@@ -407,6 +409,7 @@ export function runResolveLatestCi({
     }
     writeOutputs(out)
     runtime.log(`resolve-latest-ci: skip PR #${matched.number} (no CI run found for ${headSha})`)
+    runtime.annotate('notice', `PR #${matched.number} auto-merge skip`, `未找到 head=${headSha} 的 CI run，已跳过`)
     return out
   }
 
@@ -421,6 +424,11 @@ export function runResolveLatestCi({
     }
     writeOutputs(out)
     runtime.log(`resolve-latest-ci: skip PR #${matched.number} (latest CI run ${latestRun.id} is ${latestRun.status})`)
+    runtime.annotate(
+      'notice',
+      `PR #${matched.number} auto-merge skip`,
+      `最新 CI run ${latestRun.id} 处于 ${latestRun.status}，跳过本次收敛`
+    )
     return out
   }
 
@@ -436,6 +444,11 @@ export function runResolveLatestCi({
     writeOutputs(out)
     runtime.log(
       `resolve-latest-ci: skip PR #${matched.number} (latest CI run ${latestRun.id} concluded ${latestRun.conclusion})`
+    )
+    runtime.annotate(
+      'notice',
+      `PR #${matched.number} auto-merge skip`,
+      `最新 CI run ${latestRun.id} 结论为 ${latestRun.conclusion}，跳过本次收敛`
     )
     return out
   }
@@ -510,6 +523,7 @@ export function runReconcileAutoMerge({
 
   if (!Number.isInteger(pullNumber) || pullNumber <= 0 || !expectedHeadSha) {
     runtime.log('reconcile: noop (missing pullNumber or expectedHeadSha)')
+    runtime.annotate('notice', 'PR auto-merge noop', '缺少目标 PR 编号或 head_sha，跳过收敛')
     return writeSummary({
       action: 'noop',
       reason: 'missing_target',
@@ -520,6 +534,7 @@ export function runReconcileAutoMerge({
 
   if (IGNORED_RECONCILE_CONCLUSIONS.includes(workflowConclusion)) {
     runtime.log(`reconcile: noop PR #${pullNumber} (ignored conclusion ${workflowConclusion})`)
+    runtime.annotate('notice', `PR #${pullNumber} auto-merge noop`, `CI 结论为 ${workflowConclusion}，跳过收敛`)
     return writeSummary({
       action: 'noop',
       reason: `ignored_ci_${workflowConclusion}`,
@@ -532,10 +547,16 @@ export function runReconcileAutoMerge({
   const livePr = client.pull(pullNumber)
   if (!livePr || livePr.state !== 'open') {
     runtime.log(`reconcile: noop PR #${pullNumber} (not open)`)
+    runtime.annotate('notice', `PR #${pullNumber} auto-merge noop`, 'PR 已非 open 状态，跳过收敛')
     return writeSummary({ action: 'noop', reason: 'pr_not_open', prNumber: pullNumber, headSha: expectedHeadSha })
   }
   if (livePr.head?.sha !== expectedHeadSha) {
     runtime.log(`reconcile: noop PR #${pullNumber} (live head ${livePr.head?.sha} != ${expectedHeadSha})`)
+    runtime.annotate(
+      'notice',
+      `PR #${pullNumber} auto-merge noop`,
+      `PR head 已推进至 ${livePr.head?.sha ?? 'unknown'}，旧事件跳过`
+    )
     return writeSummary({
       action: 'noop',
       reason: 'head_sha_advanced',
@@ -574,6 +595,11 @@ export function runReconcileAutoMerge({
       if (!pullRequestId) throw new Error(`PR #${pullNumber} is missing node_id`)
       client.disableAutoMerge(pullRequestId)
       runtime.log(`reconcile: disabled auto-merge on PR #${pullNumber} (${eligibility.code})`)
+      runtime.annotate(
+        'warning',
+        `PR #${pullNumber} auto-merge`,
+        `已撤销 auto-merge（${eligibility.code}：${eligibility.reason}）`
+      )
       return writeSummary({
         action: 'disabled_auto_merge',
         reason: eligibility.code,
@@ -583,6 +609,11 @@ export function runReconcileAutoMerge({
       })
     }
     runtime.log(`reconcile: noop PR #${pullNumber} (${eligibility.code})`)
+    runtime.annotate(
+      'notice',
+      `PR #${pullNumber} auto-merge noop`,
+      `未满足自动合并条件（${eligibility.code}：${eligibility.reason}）`
+    )
     return writeSummary({
       action: 'noop',
       reason: eligibility.code,
@@ -594,6 +625,7 @@ export function runReconcileAutoMerge({
 
   if (livePr.auto_merge != null) {
     runtime.log(`reconcile: noop PR #${pullNumber} (already_enabled)`)
+    runtime.annotate('notice', `PR #${pullNumber} auto-merge noop`, 'auto-merge 已开启，无需重复操作')
     return writeSummary({
       action: 'noop',
       reason: 'already_enabled',
@@ -607,13 +639,15 @@ export function runReconcileAutoMerge({
   if (!pullRequestId) throw new Error(`PR #${pullNumber} is missing node_id`)
 
   const skipWorkflowPermissionDenied = detail => {
+    const message = detail || 'PR 触及 .github/workflows/**，GitHub App 缺少 workflows 权限，需人工合并'
     runtime.log(`reconcile: skipped PR #${pullNumber} (workflow_permission_denied)`)
+    runtime.annotate('warning', `PR #${pullNumber} auto-merge`, message)
     return writeSummary({
       action: 'skip',
       reason: 'workflow_permission_denied',
       prNumber: pullNumber,
       headSha: expectedHeadSha,
-      detail
+      detail: message
     })
   }
 
@@ -706,6 +740,7 @@ export function runReconcileAutoMerge({
   try {
     client.enableAutoMerge(pullRequestId, 'SQUASH')
     runtime.log(`reconcile: enabled auto-merge (SQUASH) on PR #${pullNumber}`)
+    runtime.annotate('notice', `PR #${pullNumber} auto-merge`, '已开启原生 auto-merge (SQUASH)')
     return writeSummary({
       action: 'enabled_auto_merge',
       reason: 'eligible_0_findings',
@@ -715,12 +750,19 @@ export function runReconcileAutoMerge({
     })
   } catch (enableError) {
     if (isWorkflowPermissionError(enableError)) {
-      return skipWorkflowPermissionDenied('GitHub App 缺少 workflows 写权限，已跳过并交由人工合并（不阻塞后续队列）')
+      return skipWorkflowPermissionDenied(
+        'PR 触及 .github/workflows/**，GitHub App 缺少 workflows 权限，已跳过并需人工合并（不阻塞后续队列）'
+      )
     }
     if (isAlreadyMergeableGraphQlError(enableError)) {
       try {
         client.squashMergePull(pullNumber, expectedHeadSha)
         runtime.log(`reconcile: merged CLEAN PR #${pullNumber} (squash, sha=${expectedHeadSha})`)
+        runtime.annotate(
+          'notice',
+          `PR #${pullNumber} auto-merge`,
+          `已通过 sha 锁定执行 squash 合并（${expectedHeadSha}）`
+        )
         return writeSummary({
           action: 'merged_clean_pr',
           reason: 'already_clean_squash_merge',
@@ -731,12 +773,17 @@ export function runReconcileAutoMerge({
       } catch (mergeError) {
         if (isWorkflowPermissionError(mergeError)) {
           return skipWorkflowPermissionDenied(
-            'PR 修改了 workflow 文件且 GitHub App 缺少 workflows 写权限，已跳过并交由人工合并'
+            'PR 触及 .github/workflows/**，GitHub App 缺少 workflows 权限，已跳过并需人工合并'
           )
         }
         if (isMergeConflictOrBehindError(mergeError)) {
           client.enableAutoMerge(pullRequestId, 'SQUASH')
           runtime.log(`reconcile: merge returned 405/409, fell back to enableAutoMerge on PR #${pullNumber}`)
+          runtime.annotate(
+            'notice',
+            `PR #${pullNumber} auto-merge`,
+            '直接合并遇 405/409，已回退开启 auto-merge 并交由下游队列推进'
+          )
           return writeSummary({
             action: 'enabled_auto_merge',
             reason: 'merge_raced_fallback_auto_merge',
@@ -811,6 +858,11 @@ export function runAutoUpdateQueue({
           reason: 'workflow_permission_denied'
         })
         runtime.log(`skipped PR #${decision.prNumber} (workflow_permission_denied); continuing to next queued PR`)
+        runtime.annotate(
+          'warning',
+          `PR #${decision.prNumber} auto-update queue`,
+          'PR 触及 .github/workflows/**，GitHub App 缺少 workflows 权限，已跳过并需人工合并'
+        )
         continue
       }
       if (!isHttp422(error)) throw error

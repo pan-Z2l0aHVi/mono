@@ -5067,7 +5067,10 @@ exit 2
       }
     })
     assert.equal(createdComments.length, 1)
-    assert.match(createdComments[0], /自动合并资格（由队列 workflow 异步执行）：\*\*未自动开启\*\*.*Nit=1/)
+    assert.match(
+      createdComments[0],
+      /自动合并资格（由队列 workflow 异步执行，以 Queue run 结论为准）：\*\*未自动开启\*\*.*Nit=1/
+    )
 
     // 4. 0 Block / 0 Should fix / 0 Nit / 0 uncovered 的 same_head 复用产物完整满足资格契约且通过严格门禁
     fs.writeFileSync(

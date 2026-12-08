@@ -54,7 +54,7 @@ function makeMeta(overrides = {}) {
   })
   assert.equal(result.eligible, true)
   assert.equal(result.code, 'eligible')
-  assert.match(formatAutoMergeEligibilityLine(result), /\*\*满足条件\*\*/)
+  assert.match(formatAutoMergeEligibilityLine(result), /以 Queue run 结论为准.*\*\*资格满足\*\*/)
 }
 
 // 2. Findings present (Block / Should fix / Nit)
