@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
 
-import { useOpenSearch } from '@/state/search'
+import { useUiStore } from '@/stores/ui'
 
 const router = useRouter()
-const openSearch = useOpenSearch()
+const ui = useUiStore()
 
 function goHome() {
   void router.push('/home')
@@ -20,7 +20,7 @@ function goHome() {
     </p>
     <div class="flex flex-wrap items-center justify-center gap-3">
       <web-ui-button variant="primary" @click="goHome">返回总览</web-ui-button>
-      <web-ui-button variant="secondary" @click="openSearch">搜索文档</web-ui-button>
+      <web-ui-button variant="secondary" @click="ui.openSearch">搜索文档</web-ui-button>
     </div>
   </div>
 </template>

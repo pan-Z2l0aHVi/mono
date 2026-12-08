@@ -22,6 +22,7 @@
     "lit": "catalog:",
     "overlayscrollbars": "catalog:",
     "overlayscrollbars-vue": "catalog:",
+    "pinia": "catalog:",
     "vue": "catalog:",
     "vue-router": "catalog:",
     "wuchale": "catalog:"

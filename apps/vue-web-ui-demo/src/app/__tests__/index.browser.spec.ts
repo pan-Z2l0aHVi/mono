@@ -19,6 +19,7 @@ import {
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { createHead } from '@unhead/vue/client'
 import { mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 import { defineComponent, nextTick } from 'vue'
@@ -186,7 +187,7 @@ async function mountAppShell() {
   const router = buildRouter()
   wrapper = mount(AppShell, {
     attachTo: document.body,
-    global: { plugins: [router, createHead()] }
+    global: { plugins: [createPinia(), router, createHead()] }
   })
   // memory history 的首次导航由 mount 触发，`isReady()` 只能在挂载之后等。
   await router.isReady()
@@ -775,7 +776,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     document.body.append(host)
     const mounted = mount(AppShell, {
       attachTo: host,
-      global: { plugins: [router, createHead(), [VueQueryPlugin, { queryClient }]] }
+      global: { plugins: [createPinia(), router, createHead(), [VueQueryPlugin, { queryClient }]] }
     })
 
     try {
@@ -830,7 +831,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     await router.push('/unknown-page-404')
     wrapper = mount(AppShell, {
       attachTo: document.body,
-      global: { plugins: [router, createHead()] }
+      global: { plugins: [createPinia(), router, createHead()] }
     })
     await router.isReady()
     await nextTick()
@@ -862,7 +863,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     await router.push('/components/toast')
     wrapper = mount(AppShell, {
       attachTo: document.body,
-      global: { plugins: [router, createHead()] }
+      global: { plugins: [createPinia(), router, createHead()] }
     })
     await router.isReady()
     await nextTick()
@@ -899,7 +900,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     await router.push('/')
     wrapper = mount(AppShell, {
       attachTo: document.body,
-      global: { plugins: [router, createHead()] }
+      global: { plugins: [createPinia(), router, createHead()] }
     })
     await router.isReady()
     await nextTick()

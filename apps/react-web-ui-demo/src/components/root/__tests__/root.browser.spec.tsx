@@ -27,6 +27,7 @@ import { loadShellLocale, LocaleProvider } from '@/i18n/locale'
 import { changelogSummaryQuery, parseFakeFetchOptions } from '@/queries/changelog'
 import { handleRouteLoadFailure, installRouterProgress } from '@/router/guards'
 import { routeProgress } from '@/router/progress'
+import { resetUiStore } from '@/stores/ui'
 
 import { Root } from '..'
 import { RouteProgressBar } from '../route-progress-bar'
@@ -182,14 +183,18 @@ async function openDrawer() {
 describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄漏', () => {
   beforeEach(async () => {
     await changeViewport(DESKTOP_VIEWPORT)
+    resetUiStore()
   })
 
   afterEach(async () => {
     cleanup()
-    // locale 是本应用的持久化输入；留在 origin 上会污染同 origin 的其他 spec。
+    // locale 与 shell 持久化键留在 origin 上会污染同 origin 的其他 spec。
     localStorage.removeItem('locale')
     localStorage.removeItem('theme-appearance')
+    localStorage.removeItem('theme-motion')
+    localStorage.removeItem('sidebar-width')
     await changeViewport(DESKTOP_VIEWPORT)
+    resetUiStore()
   })
 
   it('搜索展开后聚焦，匹配中英文并在收起后保留查询', async () => {

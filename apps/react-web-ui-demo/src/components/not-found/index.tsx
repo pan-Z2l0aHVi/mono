@@ -1,10 +1,10 @@
 import { useNavigate } from '@tanstack/react-router'
 
-import { useOpenSearch } from '@/state/search'
+import { useUiStore } from '@/stores/ui'
 
 export function NotFound() {
   const navigate = useNavigate()
-  const openSearch = useOpenSearch()
+  const openSearch = useUiStore(s => s.openSearch)
 
   return (
     <div className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-4 py-16 text-center">

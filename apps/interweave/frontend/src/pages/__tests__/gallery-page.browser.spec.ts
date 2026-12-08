@@ -2,14 +2,14 @@ import '@/assets/global.css'
 import '@greypan/web-ui'
 
 import { fromPartial } from '@total-typescript/shoehorn'
-import { createPinia } from 'pinia'
+import { createPinia, disposePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { page, userEvent } from 'vite-plus/test/browser'
-import { createApp, defineComponent, h, nextTick } from 'vue'
+import { createApp, defineComponent, h, nextTick, onScopeDispose } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 
-import { useLayoutMobileProvider } from '@/composables/useLayoutMobile'
 import type { LibraryRuntime } from '@/services/library'
+import { useUiStore } from '@/stores/ui'
 
 import type { ResourceDTO } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
 import type {
@@ -171,15 +171,17 @@ async function mountGallery(runtime: LibraryRuntime, viewport: [number, number] 
   await router.isReady()
 
   const GalleryTestRoot = defineComponent(function GalleryTestRoot() {
-    useLayoutMobileProvider()
+    onScopeDispose(useUiStore().bindViewport())
     return () => h('web-ui-theme', { appearance: 'light' }, [h('web-ui-layout', { headerGlow: true }, [h(RouterView)])])
   })
   const app = createApp(GalleryTestRoot)
-  app.use(createPinia())
+  const pinia = createPinia()
+  app.use(pinia)
   app.use(router)
   app.mount(host)
   cleanups.push(() => {
     app.unmount()
+    disposePinia(pinia)
     host.remove()
   })
 

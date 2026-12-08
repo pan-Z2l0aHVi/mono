@@ -20,7 +20,7 @@
 
 - **Go 拥有设置（`backend/settings/`）**：外观、强调色、减少动画、开发者选项、界面缩放与 MCP 开关/端口由 Go 持有、校验并持久化至官方 `pkg/services/kvstore`（`AutoSave` 恒为 `false`，经 `backend/internal/` 临时文件 + rename 原子写入 `settings.json`，不直接暴露 `kvstore` 的 `Set`/`Clear`）。变更监听器在**锁外**调用以防菜单重建回读自死锁。前端 Pinia store 仅作为 Go 快照中转。
 - **dev / prod 数据隔离**：数据目录统一走 `application.Path(application.PathDataHome)`，由 Go `production` build tag 区分 `interweave/` 与 `interweave-dev/`（`library.db`、缩略图、`settings.json` 与 Windows `WebviewUserDataPath` 同构隔离；macOS dev 产物改写 `CFBundleIdentifier` 为 `com.greypan.interweave.dev`）。
-- **纯前端视图布局记忆**：Go 不消费的纯视图状态（侧边栏桌面折叠态/宽度、筛选排序面板展开态）由前端独立 Pinia store `useLayoutStore` 经 `localStorage`（命名空间 `interweave:layout`）同步持久化，保持首帧零闪烁且不耦合进 Go bindings。
+- **纯前端视图布局记忆**：Go 不消费的纯视图状态（侧边栏桌面折叠态/宽度、筛选排序面板展开态）由前端 Pinia store `useUiStore`（由原 `useLayoutStore` 演进，沿用 `localStorage` 命名空间 `interweave:layout`）同步持久化，保持首帧零闪烁且不耦合进 Go bindings。
 
 ### 3. 启动遮罩与 runtime 注入时序
 

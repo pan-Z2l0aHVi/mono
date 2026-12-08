@@ -2,6 +2,7 @@ import { routeExampleDocs } from '@greypan/doc-demo-kit'
 import { createRouteProgressStarter } from '@greypan/route-progress'
 import { QueryClient } from '@tanstack/vue-query'
 import { mount } from '@vue/test-utils'
+import { createPinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { defineComponent } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
@@ -169,7 +170,7 @@ describe('route guards', () => {
     await router.push('/home')
     await router.isReady()
 
-    const wrapper = mount(RouterView, { global: { plugins: [router] } })
+    const wrapper = mount(RouterView, { global: { plugins: [createPinia(), router] } })
     await router.push('/components/non-existent')
 
     expect(ensureSpy).not.toHaveBeenCalled()

@@ -58,9 +58,8 @@ export default defineConfig({
     // 37 条里红 8 条，报 `TypeError: Cannot define property form, object is not extensible`
     // （`drawer` 同一条），栈停在 `useTemplateRef`；把这条加回来同一批用例全绿。
     //
-    // 为什么测试里碰得到它：import pinia 的只有 `src/main.ts` 和全仓无人引用的 `src/stores/counter.ts`，
-    // 测试没有一处引 main.ts——main.ts 挂在 `index.html` 的入口 script 上，所以 pinia 在这份 config 的
-    // 依赖图里可达，只是不在启动时那份清单里。
+    // 为什么测试里碰得到它：pinia 由 `src/main.ts` 与 `src/stores/ui.ts` 引入，在依赖图里可达；
+    // 显式加入 optimizeDeps.include 避免冷缓存跑浏览器测试时 mid-run 重打包触发重载。
     //
     // 机制（下面是解释，不是本文件验证过的判据）：重打包让页面同时存在两份 Vue runtime，dev 模式下
     // 冻结的 `EMPTY_OBJ` 两边不是同一个对象，`i.refs === EMPTY_OBJ` 认不出对面那份，转而往对面那份

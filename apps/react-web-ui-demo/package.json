@@ -23,7 +23,8 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-error-boundary": "catalog:",
-    "wuchale": "catalog:"
+    "wuchale": "catalog:",
+    "zustand": "catalog:"
   },
   "devDependencies": {
     "@greypan/monorepo-kit": "workspace:*",

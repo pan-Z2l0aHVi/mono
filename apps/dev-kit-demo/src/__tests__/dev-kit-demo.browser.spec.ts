@@ -10,6 +10,7 @@ import {
   materialSymbolsMotionPhotosOnOutlineRounded
 } from '@greypan/web-ui/icons'
 import { createHead } from '@unhead/vue/client'
+import { createPinia, disposePinia } from 'pinia'
 import { describe, expect, it } from 'vite-plus/test'
 import { createApp, nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -29,13 +30,15 @@ async function mountAppAt(initialPath: string) {
   })
   await router.push(initialPath)
   await router.isReady()
-  const app = createApp(App).use(router).use(createHead())
+  const pinia = createPinia()
+  const app = createApp(App).use(pinia).use(router).use(createHead())
   app.mount(host)
   return {
     host,
     router,
     cleanup: () => {
       app.unmount()
+      disposePinia(pinia)
       host.remove()
       localStorage.clear()
     }

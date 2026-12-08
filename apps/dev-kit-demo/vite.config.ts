@@ -64,7 +64,7 @@ export default defineConfig({
     tsconfigPaths: true
   },
   optimizeDeps: {
-    include: [...webUiOptimizeDeps]
+    include: [...webUiOptimizeDeps, 'pinia']
   },
   build: {
     rollupOptions: {

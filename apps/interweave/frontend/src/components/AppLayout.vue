@@ -2,6 +2,7 @@
 import type { WebUiEvent, WebUiLayout } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui'
 import { System } from '@wailsio/runtime'
+import { storeToRefs } from 'pinia'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { RouterView, useRouter } from 'vue-router'
 
@@ -19,19 +20,20 @@ import {
 import { hasEditableFocus, insertTextAtFocus, readSelectionText } from '@/composables/plainTextClipboard'
 import { createBatchDialogCollector } from '@/composables/useBatchDialogCollector'
 import { canGoBack, canGoForward } from '@/composables/useHistoryNav'
-import { useLayoutMobileProvider } from '@/composables/useLayoutMobile'
 import { queueWindowFileDrop, queueWindowURLDrop } from '@/composables/windowFileDrop'
 import { webUiLayoutAriaLabels } from '@/i18n'
 import { createLibraryRuntime } from '@/services/library'
 import type { FileMovedEventDTO } from '@/services/library/types'
 import { onMenuCommand } from '@/services/menu'
 import { createMenuStateReporter, createMenuStateRuntime } from '@/services/menu/state'
-import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, useLayoutStore } from '@/stores/layout'
 import { useLibraryStore } from '@/stores/library'
 import { useSettingsStore } from '@/stores/settings'
+import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, useUiStore } from '@/stores/ui'
 
 const router = useRouter()
-const layout = useLayoutStore()
+const ui = useUiStore()
+onScopeDispose(ui.bindViewport())
+const { mobile, sidebarCollapsed, sidebarOpen, sidebarWidth, navCollapsed } = storeToRefs(ui)
 const libraryStore = useLibraryStore()
 const settings = useSettingsStore()
 const libraryRuntime = createLibraryRuntime()
@@ -105,11 +107,8 @@ onScopeDispose(() => {
   stopWindowURLDrop()
 })
 
-const sidebarCollapsed = computed(() => layout.sidebarCollapsed)
 const isMapRoute = computed(() => router.currentRoute.value.path === '/map')
-const sidebarOpen = ref(false)
 const settingsOpen = ref(false)
-const desktopSidebarWidth = computed(() => layout.sidebarWidthCss)
 const sidebarMinWidthCss = `${SIDEBAR_MIN_WIDTH}px`
 const sidebarMaxWidthCss = `${SIDEBAR_MAX_WIDTH}px`
 
@@ -119,17 +118,6 @@ const isWindows = System.IsWindows()
 
 /** 与 web-ui-layout 的 collapsedWidth 一致：收窄后 aside 的宽度，拖动条与它同宽。 */
 const COLLAPSED_SIDEBAR_WIDTH = '60px'
-
-const { mobile } = useLayoutMobileProvider()
-const sidebarWidth = computed(() => (mobile.value ? 'min(320px, 80vw)' : desktopSidebarWidth.value))
-
-/*
- * collapse 是**桌面端**的密度偏好，移动端 drawer 恒以展开态呈现同一份导航：drawer 宽
- * min(320px, 80vw)，套用 collapsed state 会把标签挤掉（collapsed 为真时 AppNav 不渲染文字）。
- * web-ui-layout 的 `sidebar-collapsed` 契约同样写明它「不会影响移动端 Drawer」，
- * 它只是无从替 Consumer 决定 slot 内容怎么渲染，所以闸门留在这里。
- */
-const navCollapsed = computed(() => sidebarCollapsed.value && !mobile.value)
 
 /*
  * macOS 侧边栏与红绿灯的关系随展开/收起切换：
@@ -141,29 +129,15 @@ const macCollapsedSidebarGap = computed(() => isMac && sidebarCollapsed.value &&
 const macExpandedTrafficLightInset = computed(() => isMac && !navCollapsed.value)
 
 function updateSidebarCollapsed(event: WebUiEvent<WebUiLayout, 'sidebar-collapsed-change'>) {
-  layout.setSidebarCollapsed(event.detail.collapsed)
+  ui.setSidebarCollapsed(event.detail.collapsed)
 }
 
 function updateSidebarOpen(event: WebUiEvent<WebUiLayout, 'sidebar-open-change'>) {
-  sidebarOpen.value = event.detail.open
+  ui.setSidebarOpen(event.detail.open)
 }
 
 function updateSidebarWidth(event: WebUiEvent<WebUiLayout, 'sidebar-width-change'>) {
-  layout.setSidebarWidth(event.detail.width)
-}
-
-function closeSidebar() {
-  sidebarOpen.value = false
-}
-
-/*
- * 「切换侧边栏」是单向命令：菜单不发勾选状态回来，所以这里只翻一次。
- * 移动端翻的是 drawer，桌面端翻的是 collapse —— 两者是同一份导航的两种呈现，
- * 用户按快捷键时期望「打开/收起导航」，不区分是哪一种。
- */
-function toggleSidebar() {
-  if (mobile.value) sidebarOpen.value = !sidebarOpen.value
-  else layout.toggleSidebarCollapsed()
+  ui.setSidebarWidth(event.detail.width)
 }
 
 /*
@@ -181,9 +155,9 @@ const stopMenuCommands = onMenuCommand({
   importFromLink() {
     void openLibraryThen(() => dispatchMenuAction(MENU_IMPORT_FROM_LINK_EVENT))
   },
-  toggleSidebar,
+  toggleSidebar: ui.toggleSidebar,
   toggleFilterBar() {
-    void openLibraryThen(() => layout.toggleLibraryFilterOpen())
+    void openLibraryThen(() => ui.toggleLibraryFilterOpen())
   },
   focusSearch() {
     void openLibraryThen(() => dispatchMenuAction(MENU_FOCUS_SEARCH_EVENT))
@@ -275,7 +249,7 @@ onScopeDispose(
 /**
  * 切到资源库页再执行页面域动作。
  *
- * 已经是资源库页时同一帧就执行；否则等路由落定。筛选栏展开态归 `useLayoutStore`
+ * 已经是资源库页时同一帧就执行；否则等路由落定。筛选栏展开态归 `useUiStore`
  * 直接命令，其余页面域动作仍走事件派发，避免壳层感知页面内部对话框或搜索栏实现。
  */
 async function openLibraryThen(run: () => void) {
@@ -361,7 +335,7 @@ watch(
       :collapsed="navCollapsed"
       :mobile="mobile"
       :traffic-light-inset="macExpandedTrafficLightInset"
-      @navigate="closeSidebar"
+      @navigate="ui.closeSidebar"
       @open-settings="settingsOpen = true"
     />
 
@@ -384,7 +358,7 @@ watch(
     data-window-drag
     aria-hidden="true"
     class="fixed top-0 left-0 z-[600] h-10 select-none"
-    :style="{ width: sidebarCollapsed ? COLLAPSED_SIDEBAR_WIDTH : desktopSidebarWidth }"
+    :style="{ width: sidebarCollapsed ? COLLAPSED_SIDEBAR_WIDTH : sidebarWidth }"
   />
 
   <!--

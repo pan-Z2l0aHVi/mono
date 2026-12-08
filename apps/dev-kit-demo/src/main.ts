@@ -4,6 +4,7 @@ import 'virtual:mdm-theme.css'
 
 import { DOC_HEADING_SCROLL_MARGIN } from '@greypan/doc-demo-kit'
 import { createHead } from '@unhead/vue/client'
+import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import { handleHotUpdate, routes } from 'vue-router/auto-routes'
@@ -50,7 +51,7 @@ const shellReady = await loadShellLocale().then(
 )
 
 if (shellReady) {
-  createApp(App).use(router).use(createHead()).mount('#app')
+  createApp(App).use(createPinia()).use(router).use(createHead()).mount('#app')
   void bootstrapLocale().then(
     initial => {
       bootDegraded.value = initial.degraded

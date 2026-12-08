@@ -2,6 +2,7 @@
 import type { WebUiDrawer, WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
 import { lucideImage, lucideListRestart } from '@greypan/web-ui/icons'
 import { useElementSize } from '@vueuse/core'
+import { storeToRefs } from 'pinia'
 import { computed, nextTick, onDeactivated, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 
@@ -17,19 +18,19 @@ import { useConfirmQueue } from '@/composables/useConfirmQueue'
 import { selectLitEditor } from '@/composables/useEditorFocusRestore'
 import { useGalleryAudioController, useVideoHoverController } from '@/composables/useGalleryMediaControllers'
 import { canGoBack, canGoForward } from '@/composables/useHistoryNav'
-import { useLayoutMobile } from '@/composables/useLayoutMobile'
 import { useLibrarySelection } from '@/composables/useLibrarySelection'
 import { useResourceActions } from '@/composables/useResourceActions'
 import { createLibraryRuntime, type LibraryRuntime } from '@/services/library'
 import { useGalleryStore } from '@/stores/gallery'
 import { useLibraryStore, type ResourceSourceView, type ResourceView } from '@/stores/library'
+import { useUiStore } from '@/stores/ui'
 
 const props = defineProps<{
   runtime?: LibraryRuntime
 }>()
 
 const router = useRouter()
-const mobile = useLayoutMobile()
+const { mobile } = storeToRefs(useUiStore())
 const libraryStore = useLibraryStore()
 const galleryStore = useGalleryStore()
 const runtime = props.runtime ?? createLibraryRuntime()
