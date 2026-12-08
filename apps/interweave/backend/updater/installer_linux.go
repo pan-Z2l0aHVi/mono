@@ -147,8 +147,11 @@ func resolveLinuxDownloadDir(getenv func(string) string, homeDirFn func() (strin
 		homeDirFn = os.UserHomeDir
 	}
 	home, err := homeDirFn()
-	if err != nil || strings.TrimSpace(home) == "" {
+	if err != nil {
 		return "", fmt.Errorf("resolve user home directory: %w", err)
+	}
+	if strings.TrimSpace(home) == "" {
+		return "", errors.New("resolve user home directory: empty path")
 	}
 	if envDir := strings.TrimSpace(getenv("XDG_DOWNLOAD_DIR")); envDir != "" && filepath.IsAbs(envDir) {
 		return envDir, nil

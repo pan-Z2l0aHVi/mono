@@ -123,10 +123,10 @@ func TestRunLinuxClipboardWriteHonorsContextCancel(t *testing.T) {
 
 	start := time.Now()
 	err := runLinuxClipboardWrite(ctx, "payload", "sh", "-c", "sleep 5")
-	if err == nil {
-		t.Fatal("expected timeout error when clipboard writer hangs")
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("expected context.DeadlineExceeded when clipboard writer hangs, got: %v", err)
 	}
-	if elapsed := time.Since(start); elapsed > 2*time.Second {
-		t.Fatalf("hanging clipboard write was not aborted promptly: %v", elapsed)
+	if elapsed := time.Since(start); elapsed >= time.Second {
+		t.Fatalf("hanging clipboard write was not aborted promptly by caller context: %v", elapsed)
 	}
 }

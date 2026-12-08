@@ -32,60 +32,72 @@ var defaultLinuxThumbDeps = linuxThumbDeps{
 	runCmd:   runLinuxThumbCmd,
 }
 
+type linuxThumbGeneration struct {
+	ctx    context.Context
+	cancel context.CancelFunc
+	wg     sync.WaitGroup
+}
+
+func newLinuxThumbGeneration() *linuxThumbGeneration {
+	ctx, cancel := context.WithCancel(context.Background())
+	return &linuxThumbGeneration{
+		ctx:    ctx,
+		cancel: cancel,
+	}
+}
+
 type linuxThumbLimiter struct {
-	mu      sync.Mutex
-	sem     chan struct{}
-	baseCtx context.Context
-	cancel  context.CancelFunc
-	wg      sync.WaitGroup
+	mu  sync.Mutex
+	sem chan struct{}
+	gen *linuxThumbGeneration
 }
 
 func newLinuxThumbLimiter(limit int) *linuxThumbLimiter {
-	ctx, cancel := context.WithCancel(context.Background())
 	return &linuxThumbLimiter{
-		sem:     make(chan struct{}, limit),
-		baseCtx: ctx,
-		cancel:  cancel,
+		sem: make(chan struct{}, limit),
+		gen: newLinuxThumbGeneration(),
 	}
 }
 
 func (l *linuxThumbLimiter) acquire(ctx context.Context) (context.Context, func(), error) {
 	l.mu.Lock()
-	baseCtx := l.baseCtx
+	gen := l.gen
+	gen.wg.Add(1)
 	l.mu.Unlock()
 
 	select {
 	case <-ctx.Done():
+		gen.wg.Done()
 		return nil, nil, ctx.Err()
-	case <-baseCtx.Done():
+	case <-gen.ctx.Done():
+		gen.wg.Done()
 		return nil, nil, context.Canceled
 	case l.sem <- struct{}{}:
 	}
 
-	l.wg.Add(1)
 	mergedCtx, cancel := context.WithCancel(ctx)
-	stopBase := context.AfterFunc(baseCtx, cancel)
+	stopBase := context.AfterFunc(gen.ctx, cancel)
 
 	release := func() {
 		stopBase()
 		cancel()
 		<-l.sem
-		l.wg.Done()
+		gen.wg.Done()
 	}
 	return mergedCtx, release, nil
 }
 
 func (l *linuxThumbLimiter) closeAndReset(drainTimeout time.Duration) {
 	l.mu.Lock()
-	oldCancel := l.cancel
-	l.baseCtx, l.cancel = context.WithCancel(context.Background())
+	oldGen := l.gen
+	l.gen = newLinuxThumbGeneration()
 	l.mu.Unlock()
 
-	oldCancel()
+	oldGen.cancel()
 
 	done := make(chan struct{})
 	go func() {
-		l.wg.Wait()
+		oldGen.wg.Wait()
 		close(done)
 	}()
 	if drainTimeout <= 0 {
