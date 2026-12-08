@@ -1,10 +1,11 @@
 //go:build linux
 
+// cspell:ignore pdftoppm singlefile Setpgid pixbuf
+
 package nativethumb
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -115,12 +116,11 @@ func (l *linuxThumbLimiter) closeAndReset(drainTimeout time.Duration) {
 var linuxThumbPool = newLinuxThumbLimiter(linuxThumbMaxConcurrency)
 
 func extractPlatform(ctx context.Context, in Input, mode Mode, maxEdge int) ([]byte, error) {
-	if in.FilePath == "" {
-		return nil, ErrPlatformUnsupported
-	}
-	originalPath := in.FilePath
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	if maxEdge <= 0 {
+		maxEdge = DefaultMaxEdge
 	}
 	runCtx, release, err := linuxThumbPool.acquire(ctx)
 	if err != nil {
@@ -128,92 +128,37 @@ func extractPlatform(ctx context.Context, in Input, mode Mode, maxEdge int) ([]b
 	}
 	defer release()
 
-	return extractLinuxThumbnailWithDeps(runCtx, originalPath, mode, maxEdge, defaultLinuxThumbDeps)
+	switch mode {
+	case ModeVideoFrame:
+		return extractLinuxVideoFrameGStreamer(runCtx, in, maxEdge)
+	case ModePDFPage:
+		return extractLinuxPDFThumbInput(runCtx, in, maxEdge, defaultLinuxThumbDeps)
+	case ModeStill:
+		// 本地 PDF 经旧兼容入口以 ModeStill 进入时仍转发给 pdftoppm。
+		if in.FilePath != "" && strings.EqualFold(filepath.Ext(in.FilePath), ".pdf") {
+			return extractLinuxPDFThumbInput(runCtx, in, maxEdge, defaultLinuxThumbDeps)
+		}
+		return extractLinuxStillGdkPixbuf(runCtx, in, maxEdge)
+	default:
+		return nil, ErrUnsupported
+	}
 }
 
 func closePlatform(drainTimeout time.Duration) {
 	linuxThumbPool.closeAndReset(drainTimeout)
 }
 
-func extractLinuxThumbnailWithDeps(
-	ctx context.Context,
-	originalPath string,
-	mode Mode,
-	maxEdge int,
-	deps linuxThumbDeps,
-) ([]byte, error) {
+func extractLinuxPDFThumbInput(ctx context.Context, in Input, maxEdge int, deps linuxThumbDeps) ([]byte, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	if maxEdge <= 0 {
 		maxEdge = DefaultMaxEdge
 	}
-	absPath, err := filepath.Abs(originalPath)
-	if err != nil {
-		return nil, err
-	}
-
-	if mode == ModeVideoFrame {
-		return extractLinuxVideoThumb(ctx, absPath, maxEdge, deps)
-	}
-	if mode == ModePDFPage || strings.EqualFold(filepath.Ext(absPath), ".pdf") {
-		return extractLinuxPDFThumb(ctx, absPath, maxEdge, deps)
-	}
-	return nil, ErrUnsupported
-}
-
-func extractLinuxVideoThumb(ctx context.Context, absPath string, maxEdge int, deps linuxThumbDeps) ([]byte, error) {
-	if _, err := deps.lookPath("ffmpegthumbnailer"); err == nil {
-		out, runErr := deps.runCmd(
-			ctx,
-			"ffmpegthumbnailer",
-			"-i", absPath,
-			"-o", "-",
-			"-s", strconv.Itoa(maxEdge),
-			"-c", "jpeg",
-		)
-		if runErr == nil && isJPEGBytes(out) {
-			return out, nil
-		}
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
-	}
-
-	if _, err := deps.lookPath("ffmpeg"); err == nil {
-		scaleFilter := fmt.Sprintf("scale='min(%d,iw)':'min(%d,ih)':force_original_aspect_ratio=decrease", maxEdge, maxEdge)
-		fileInput := "file:" + absPath
-		for _, seek := range []string{"00:00:01", ""} {
-			args := []string{"-nostdin", "-v", "error", "-protocol_whitelist", "file"}
-			if seek != "" {
-				args = append(args, "-ss", seek)
-			}
-			args = append(args,
-				"-i", fileInput,
-				"-an", "-sn", "-dn",
-				"-frames:v", "1",
-				"-vf", scaleFilter,
-				"-f", "image2pipe",
-				"-vcodec", "mjpeg",
-				"-",
-			)
-			out, runErr := deps.runCmd(ctx, "ffmpeg", args...)
-			if runErr == nil && isJPEGBytes(out) {
-				return out, nil
-			}
-			if ctx.Err() != nil {
-				return nil, ctx.Err()
-			}
-		}
-	}
-
-	return nil, ErrUnsupported
-}
-
-func extractLinuxPDFThumb(ctx context.Context, absPath string, maxEdge int, deps linuxThumbDeps) ([]byte, error) {
 	if _, err := deps.lookPath("pdftoppm"); err != nil {
-		return nil, ErrUnsupported
+		return nil, ErrPlatformUnsupported
 	}
+
 	tmpDir, err := os.MkdirTemp("", "iw-pdf-thumb-*")
 	if err != nil {
 		return nil, err
@@ -221,6 +166,22 @@ func extractLinuxPDFThumb(ctx context.Context, absPath string, maxEdge int, deps
 	defer func() { _ = os.RemoveAll(tmpDir) }()
 	if err := os.Chmod(tmpDir, 0o700); err != nil {
 		return nil, err
+	}
+
+	var pdfPath string
+	if in.FilePath != "" {
+		absPath, err := filepath.Abs(in.FilePath)
+		if err != nil {
+			return nil, err
+		}
+		pdfPath = absPath
+	} else if len(in.Data) > 0 {
+		pdfPath = filepath.Join(tmpDir, "input.pdf")
+		if err := os.WriteFile(pdfPath, in.Data, 0o600); err != nil {
+			return nil, err
+		}
+	} else {
+		return nil, ErrUnsupported
 	}
 
 	prefix := filepath.Join(tmpDir, "page")
@@ -232,7 +193,7 @@ func extractLinuxPDFThumb(ctx context.Context, absPath string, maxEdge int, deps
 		"-l", "1",
 		"-scale-to", strconv.Itoa(maxEdge),
 		"-singlefile",
-		absPath,
+		pdfPath,
 		prefix,
 	); err != nil {
 		if ctx.Err() != nil {
@@ -252,7 +213,7 @@ func isJPEGBytes(data []byte) bool {
 	return len(data) >= 3 && data[0] == 0xFF && data[1] == 0xD8 && data[2] == 0xFF
 }
 
-// runLinuxThumbCmd 在独立进程组内运行外部 CLI，输出受上限约束，取消/超时向整组发 SIGKILL。
+// runLinuxThumbCmd 在独立进程组内运行外部 CLI（仅用于 pdftoppm），输出受上限约束，取消/超时向整组发 SIGKILL。
 func runLinuxThumbCmd(ctx context.Context, name string, args ...string) ([]byte, error) {
 	cmdCtx, cancel := context.WithTimeout(ctx, linuxThumbTimeout)
 	defer cancel()
