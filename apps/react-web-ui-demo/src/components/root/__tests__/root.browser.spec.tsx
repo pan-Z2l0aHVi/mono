@@ -15,7 +15,6 @@ import {
   materialSymbolsMotionPhotosAutoOutlineRounded,
   materialSymbolsMotionPhotosOnOutlineRounded
 } from '@greypan/web-ui/icons'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from '@tanstack/react-router'
 import { cleanup, render, waitFor } from '@testing-library/react'
 import { act } from 'react'
@@ -24,7 +23,6 @@ import { userEvent } from 'vite-plus/test/browser'
 
 import { NotFound } from '@/components/not-found'
 import { loadShellLocale, LocaleProvider } from '@/i18n/locale'
-import { changelogSummaryQuery, parseFakeFetchOptions } from '@/queries/changelog'
 import { handleRouteLoadFailure, installRouterProgress } from '@/router/guards'
 import { routeProgress } from '@/router/progress'
 import { resetUiStore } from '@/stores/ui'
@@ -724,7 +722,6 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
   it('路由慢 loader 显示顶部 progress 并保持旧页，失败时留在当前页并弹出错误 toast', async () => {
     localStorage.setItem('locale', 'zh-CN')
     await loadShellLocale('zh-CN')
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const rootRoute = createRootRoute({ component: Root })
     const homeRoute = createRoute({
       getParentRoute: () => rootRoute,
@@ -734,10 +731,17 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     const changelogRoute = createRoute({
       getParentRoute: () => rootRoute,
       path: '/changelog',
-      loaderDeps: ({ search }) => parseFakeFetchOptions(search as Record<string, unknown>),
+      loaderDeps: ({ search }) => {
+        const raw = search as Record<string, unknown>
+        return {
+          delay: Number(raw.delay ?? 0) || 0,
+          fail: raw.fail === '1'
+        }
+      },
       loader: async ({ deps, preload }) => {
         try {
-          return await queryClient.ensureQueryData(changelogSummaryQuery(deps))
+          if (deps.delay > 0) await new Promise(resolve => setTimeout(resolve, deps.delay))
+          if (deps.fail) throw new Error('route load failed')
         } catch (error) {
           if (preload) throw error
           handleRouteLoadFailure(error, router)
@@ -756,12 +760,10 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
 
     try {
       render(
-        <QueryClientProvider client={queryClient}>
-          <LocaleProvider>
-            <RouteProgressBar />
-            <RouterProvider router={router} />
-          </LocaleProvider>
-        </QueryClientProvider>
+        <LocaleProvider>
+          <RouteProgressBar />
+          <RouterProvider router={router} />
+        </LocaleProvider>
       )
 
       await waitFor(() => {

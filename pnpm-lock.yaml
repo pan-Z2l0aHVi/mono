@@ -284,9 +284,6 @@ catalogs:
     '@tailwindcss/vite':
       specifier: ^4.3.5
       version: 4.3.5
-    '@tanstack/react-query':
-      specifier: ^5.108.5
-      version: 5.108.5
     '@tanstack/react-router':
       specifier: ^1.171.0
       version: 1.171.0
@@ -820,9 +817,6 @@ importers:
       '@greypan/web-ui':
         specifier: workspace:*
         version: link:../../packages/web-ui
-      '@tanstack/react-query':
-        specifier: 'catalog:'
-        version: 5.108.5(@types/react@19.3.3)(react@19.3.1)
       '@tanstack/react-router':
         specifier: 'catalog:'
         version: 1.171.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -922,9 +916,6 @@ importers:
       '@greypan/web-ui':
         specifier: workspace:*
         version: link:../../packages/web-ui
-      '@tanstack/vue-query':
-        specifier: 'catalog:'
-        version: 5.108.5(vue@3.5.47(typescript@6.0.3))
       '@unhead/vue':
         specifier: 'catalog:'
         version: 3.5.5(@oxc-project/types@0.157.0)(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.30(typescript@6.0.3))(@vue/language-core@3.3.13)(jiti@2.7.0)(terser@5.51.2)(tsrs@7.1.0-beta.tsrs7)(typescript@6.0.3)(vue-tsc@3.3.13(typescript@6.0.3))(yaml@2.9.1))(lightningcss@1.33.0)(oxc-parser@0.148.0)(rollup@4.65.1)(vue@3.5.47(typescript@6.0.3))(webpack@5.112.2(lightningcss@1.33.0)(postcss@8.5.32))
@@ -3468,15 +3459,6 @@ packages:
 
   '@tanstack/query-core@5.108.5':
     resolution: {integrity: sha512-jdRxvdXnM+BnmwRtKUjeSeML/Tqi/Nwe4tzMe9OtnQAZNGDe3fi2W2OeC3Tj1v77o5BtOEJQgjMKXVz+OOxKFQ==}
-
-  '@tanstack/react-query@5.108.5':
-    resolution: {integrity: sha512-LdEDnALG7eaWKJ0qkkdU9RsT7DCsy4p4yepOsGbXETfiwI/mXQej3kwuFBQNDN5iJSC8gpmJB+JBI7nhCPooeg==}
-    peerDependencies:
-      '@types/react': ^18 || ^19
-      react: ^18 || ^19
-    peerDependenciesMeta:
-      '@types/react':
-        optional: true
 
   '@tanstack/react-router@1.171.0':
     resolution: {integrity: sha512-CkJnK1pIOis7IPka5CL5YwaLTQTf5Tcgw1yJq0xUBNIOrd2zLY9G/SV8X72yQmuT8MzhensCroGPxDyKTjkc8g==}
@@ -8737,13 +8719,6 @@ snapshots:
   '@tanstack/pacer-lite@0.1.1': {}
 
   '@tanstack/query-core@5.108.5': {}
-
-  '@tanstack/react-query@5.108.5(@types/react@19.3.3)(react@19.3.1)':
-    dependencies:
-      '@tanstack/query-core': 5.108.5
-      react: 19.3.1
-    optionalDependencies:
-      '@types/react': 19.3.3
 
   '@tanstack/react-router@1.171.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:

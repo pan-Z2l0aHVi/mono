@@ -1,7 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { QueryClient } from '@tanstack/react-query'
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router'
 import { cleanup, render, screen } from '@testing-library/react'
 import { createElement } from 'react'
@@ -47,7 +46,6 @@ describe('file-based 路由非叶子目录契约与重定向', () => {
   ])('访问非叶子或旧子组件路径 %s 自动重定向到 %s', async (from, expected) => {
     const router = createRouter({
       routeTree,
-      context: { queryClient: new QueryClient() },
       history: createMemoryHistory({ initialEntries: [from] })
     })
 
@@ -62,7 +60,6 @@ describe('file-based 路由非叶子目录契约与重定向', () => {
   it('合法嵌套子路由可正常匹配，非法父子组合命中 notFound', async () => {
     const validRouter = createRouter({
       routeTree,
-      context: { queryClient: new QueryClient() },
       history: createMemoryHistory({ initialEntries: ['/components/autocomplete/option'] })
     })
     await validRouter.load()
@@ -71,7 +68,6 @@ describe('file-based 路由非叶子目录契约与重定向', () => {
 
     const invalidRouter = createRouter({
       routeTree,
-      context: { queryClient: new QueryClient() },
       history: createMemoryHistory({ initialEntries: ['/components/button/option'] })
     })
     await invalidRouter.load()

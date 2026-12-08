@@ -1,6 +1,5 @@
 import '@/locales/main.loader.js'
 
-import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { describe, expect, it } from 'vite-plus/test'
 import { createSSRApp, h } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -20,9 +19,7 @@ describe('更新日志页', () => {
   it('从 CHANGELOG.md 原样渲染整份文档', async () => {
     const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: Changelog }] })
     await router.push('/')
-    const app = createSSRApp({ render: () => h(Changelog) })
-      .use(router)
-      .use(VueQueryPlugin, { queryClient: new QueryClient() })
+    const app = createSSRApp({ render: () => h(Changelog) }).use(router)
     const markup = await renderToString(app)
 
     // 页面壳在 markdown 之外补一个静态 H1；markdown 自带的包名 H1 原样保留。

@@ -269,15 +269,6 @@ msgstr "页面加载失败，请重试"
 msgid "页面加载进度"
 msgstr "页面加载进度"
 
-#: src/pages/changelog.vue
-msgid "正在同步更新状态…"
-msgstr "正在同步更新状态…"
-
-#. 0: syncedAt
-#: src/pages/changelog.vue
-msgid "已同步于 {0}"
-msgstr "已同步于 {0}"
-
 #: src/app/index.vue
 msgid "语言切换失败"
 msgstr "语言切换失败"

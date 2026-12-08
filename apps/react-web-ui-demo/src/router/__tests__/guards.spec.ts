@@ -1,27 +1,13 @@
 import { findComponentRoute, routeExampleDocs } from '@greypan/doc-demo-kit'
 import { createRouteProgressStarter } from '@greypan/route-progress'
-import { QueryClient } from '@tanstack/react-query'
-import {
-  createMemoryHistory,
-  createRootRouteWithContext,
-  createRoute,
-  createRouter,
-  notFound
-} from '@tanstack/react-router'
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, notFound } from '@tanstack/react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
-
-import { changelogSummaryQuery, parseFakeFetchOptions } from '@/queries/changelog'
 
 import { handleRouteLoadFailure, installRouterProgress } from '../guards'
 
-interface TestRouterContext {
-  queryClient: QueryClient
-}
-
 function setup(ensureDocs: (docs: readonly string[]) => Promise<void> = async () => {}) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const progress = createRouteProgressStarter()
-  const rootRoute = createRootRouteWithContext<TestRouterContext>()({
+  const rootRoute = createRootRoute({
     beforeLoad: async ({ location, preload }) => {
       const docs = routeExampleDocs(location.pathname)
       if (docs.length > 0) {
@@ -55,13 +41,20 @@ function setup(ensureDocs: (docs: readonly string[]) => Promise<void> = async ()
     },
     component: () => null
   })
-  const changelogRoute = createRoute({
+  const slowRoute = createRoute({
     getParentRoute: () => rootRoute,
-    path: '/changelog',
-    loaderDeps: ({ search }) => parseFakeFetchOptions(search as Record<string, unknown>),
-    loader: async ({ context, deps, preload }) => {
+    path: '/slow',
+    loaderDeps: ({ search }) => {
+      const raw = search as Record<string, unknown>
+      return {
+        delay: Number(raw.delay ?? 0) || 0,
+        fail: raw.fail === '1'
+      }
+    },
+    loader: async ({ deps, preload }) => {
       try {
-        return await context.queryClient.ensureQueryData(changelogSummaryQuery(deps))
+        if (deps.delay > 0) await new Promise(resolve => setTimeout(resolve, deps.delay))
+        if (deps.fail) throw new Error('route load failed')
       } catch (error) {
         if (preload) throw error
         handleRouteLoadFailure(error, router)
@@ -71,8 +64,7 @@ function setup(ensureDocs: (docs: readonly string[]) => Promise<void> = async ()
   })
 
   const router = createRouter({
-    routeTree: rootRoute.addChildren([homeRoute, otherRoute, buttonRoute, changelogRoute]),
-    context: { queryClient },
+    routeTree: rootRoute.addChildren([homeRoute, otherRoute, buttonRoute, slowRoute]),
     defaultPendingMs: Infinity,
     history: createMemoryHistory({ initialEntries: ['/home'] })
   })
@@ -111,7 +103,7 @@ describe('react router progress & guards', () => {
     // 初始加载收口后进入 idle
     await vi.advanceTimersByTimeAsync(500)
 
-    const pending = router.navigate({ to: '/changelog', search: { delay: '500' } })
+    const pending = router.navigate({ to: '/slow', search: { delay: '500' } })
     await vi.advanceTimersByTimeAsync(240)
     // 250ms 阈值前不显示
     expect(progress.getSnapshot().visible).toBe(false)
@@ -122,7 +114,7 @@ describe('react router progress & guards', () => {
 
     await vi.advanceTimersByTimeAsync(400)
     await pending
-    expect(router.state.resolvedLocation?.pathname).toBe('/changelog')
+    expect(router.state.resolvedLocation?.pathname).toBe('/slow')
     expect(['done', 'idle']).toContain(progress.getSnapshot().phase)
     expect(failures).toEqual([])
     cleanup()
@@ -133,7 +125,7 @@ describe('react router progress & guards', () => {
     await router.load()
     await vi.advanceTimersByTimeAsync(500)
 
-    await router.navigate({ to: '/changelog', search: { fail: '1' } })
+    await router.navigate({ to: '/slow', search: { fail: '1' } })
     await vi.advanceTimersByTimeAsync(100)
 
     expect(router.state.location.pathname).toBe('/home')
@@ -148,13 +140,13 @@ describe('react router progress & guards', () => {
     await router.load()
     await vi.advanceTimersByTimeAsync(500)
 
-    const preloadPromise = router.preloadRoute({ to: '/changelog', search: { delay: '300' } })
+    const preloadPromise = router.preloadRoute({ to: '/slow', search: { delay: '300' } })
     await vi.advanceTimersByTimeAsync(200)
     expect(progress.getSnapshot().visible).toBe(false)
     await vi.advanceTimersByTimeAsync(200)
     await preloadPromise
 
-    await router.preloadRoute({ to: '/changelog', search: { fail: '1' } })
+    await router.preloadRoute({ to: '/slow', search: { fail: '1' } }).catch(() => {})
     expect(failures).toEqual([])
     expect(progress.getSnapshot().visible).toBe(false)
     cleanup()
@@ -165,7 +157,7 @@ describe('react router progress & guards', () => {
     await router.load()
     await vi.advanceTimersByTimeAsync(500)
 
-    const first = router.navigate({ to: '/changelog', search: { delay: '800' } })
+    const first = router.navigate({ to: '/slow', search: { delay: '800' } })
     await vi.advanceTimersByTimeAsync(50)
     const second = router.navigate({ to: '/other' })
     await vi.advanceTimersByTimeAsync(1000)

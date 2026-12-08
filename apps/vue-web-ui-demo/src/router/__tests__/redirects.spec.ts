@@ -1,7 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { QueryClient } from '@tanstack/vue-query'
 import { describe, expect, it } from 'vite-plus/test'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { routes } from 'vue-router/auto-routes'
@@ -48,7 +47,7 @@ describe('file-based 路由非叶子目录契约与重定向', () => {
       history: createMemoryHistory(),
       routes
     })
-    installRouteGuards(router, new QueryClient({ defaultOptions: { queries: { retry: false } } }), routeProgress)
+    installRouteGuards(router, routeProgress)
 
     await router.push(from)
     await router.isReady()

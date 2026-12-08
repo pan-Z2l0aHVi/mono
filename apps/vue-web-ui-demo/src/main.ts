@@ -3,7 +3,6 @@ import '@/locales/main.loader.js'
 import 'virtual:mdm-theme.css'
 
 import { DOC_HEADING_SCROLL_MARGIN } from '@greypan/doc-demo-kit'
-import { VueQueryPlugin } from '@tanstack/vue-query'
 import { createHead } from '@unhead/vue/client'
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'
@@ -15,7 +14,6 @@ import App from '@/app/index.vue'
 import { bootstrapLocale, bootDegraded, loadShellLocale } from '@/i18n/locale'
 import { installRouteGuards } from '@/router/guards'
 import { routeProgress } from '@/router/progress'
-import { queryClient } from '@/router/query-client'
 
 // GitHub Pages 子路径 SPA
 // 通过其根 404 页面在 `redirect` 中保留了未匹配的 history 路由。
@@ -46,7 +44,7 @@ if (import.meta.hot) {
 }
 
 // 守卫在 use(router) 之前注册：初始导航也走同一套延迟跳转与进度收口。
-installRouteGuards(router, queryClient, routeProgress)
+installRouteGuards(router, routeProgress)
 
 // 首帧只等源语种 catalog：文档与目标语种在挂载后补载（见下方 bootstrapLocale），避免整页
 // 空白等英文包。只有源语种也加载失败、壳无法渲染时才落到启动错误页。
@@ -60,7 +58,7 @@ const shellReady = await loadShellLocale().then(
 )
 
 if (shellReady) {
-  createApp(App).use(createPinia()).use(VueQueryPlugin, { queryClient }).use(router).use(createHead()).mount('#app')
+  createApp(App).use(createPinia()).use(router).use(createHead()).mount('#app')
   void bootstrapLocale().then(
     initial => {
       bootDegraded.value = initial.degraded
