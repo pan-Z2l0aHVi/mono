@@ -1,0 +1,375 @@
+package assets
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/remote"
+)
+
+func makeFakeMP4(totalLen int) []byte {
+	if totalLen < 32 {
+		totalLen = 32
+	}
+	buf := make([]byte, totalLen)
+	copy(buf[0:12], []byte{0x00, 0x00, 0x00, 0x18, 'f', 't', 'y', 'p', 'i', 's', 'o', 'm'})
+	for i := 12; i < totalLen; i++ {
+		buf[i] = byte(i % 251)
+	}
+	return buf
+}
+
+func TestRemoteRangeProxyProgressiveRangeAndETagLock(t *testing.T) {
+	payload := makeFakeMP4(4096)
+	var etag atomic.Value
+	etag.Store(`"v1"`)
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "video/mp4")
+		w.Header().Set("ETag", etag.Load().(string))
+		w.Header().Set("Set-Cookie", "secret=1") // 不应透传
+		http.ServeContent(w, r, "clip.mp4", time.Unix(1700000000, 0), bytes.NewReader(payload))
+	}))
+	t.Cleanup(upstream.Close)
+
+	proxy, err := NewRemoteRangeProxy(RemoteRangeProxyOptions{
+		Client:      upstream.Client(),
+		MaxBytes:    8192,
+		MaxRequests: 8,
+		Timeout:     5 * time.Second,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(proxy.Close)
+
+	sess, err := proxy.Acquire(context.Background(), upstream.URL+"/clip.mp4", ".mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sess.Release()
+
+	if err := validateLoopbackProxyURL(sess.URL); err != nil {
+		t.Fatalf("unexpected invalid loopback url %q: %v", sess.URL, err)
+	}
+
+	// 1. HEAD 探测
+	headResp, err := http.Head(sess.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	headResp.Body.Close()
+	if headResp.StatusCode != http.StatusOK {
+		t.Fatalf("HEAD status=%d, want 200", headResp.StatusCode)
+	}
+	if headResp.Header.Get("Set-Cookie") != "" {
+		t.Fatal("Set-Cookie header must not be forwarded")
+	}
+
+	// 2. Range 0-1023 (206)
+	req, _ := http.NewRequest(http.MethodGet, sess.URL, nil)
+	req.Header.Set("Range", "bytes=0-1023")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusPartialContent || !bytes.Equal(body, payload[:1024]) {
+		t.Fatalf("range 0-1023 status=%d len=%d", resp.StatusCode, len(body))
+	}
+
+	// 3. ETag 变更后后续 Range 必须立即拦截（502）
+	etag.Store(`"v2-switched"`)
+	req2, _ := http.NewRequest(http.MethodGet, sess.URL, nil)
+	req2.Header.Set("Range", "bytes=1024-2047")
+	resp2, err := http.DefaultClient.Do(req2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp2.Body.Close()
+	if resp2.StatusCode != http.StatusBadGateway {
+		t.Fatalf("ETag drift status=%d, want 502", resp2.StatusCode)
+	}
+	if sess.LocalHits() != 3 || !sess.DeterministicFailure() {
+		t.Fatalf("unexpected session metrics: hits=%d det=%v", sess.LocalHits(), sess.DeterministicFailure())
+	}
+}
+
+func TestRemoteRangeProxy200PolicyOffsetZeroVsNonZeroAndSuffix(t *testing.T) {
+	// 模拟 32 KiB 视频，代理预算设为 8 KiB
+	payload := makeFakeMP4(32 << 10)
+	var acceptRanges atomic.Value
+	acceptRanges.Store("bytes")
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "video/mp4")
+		w.Header().Set("Accept-Ranges", acceptRanges.Load().(string))
+		w.Header().Set("Content-Length", strconv.Itoa(len(payload)))
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(payload)
+	}))
+	t.Cleanup(upstream.Close)
+
+	proxy, err := NewRemoteRangeProxy(RemoteRangeProxyOptions{
+		Client:      upstream.Client(),
+		MaxBytes:    8 << 10,
+		MaxRequests: 16,
+		Timeout:     5 * time.Second,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(proxy.Close)
+
+	// Case A: 无 Range（偏移 0）且未返回 Accept-Ranges: none，即使 Content-Length > maxBytes 也允许流式读取头部（不早停 502）
+	sessA, err := proxy.Acquire(context.Background(), upstream.URL+"/big.mp4", ".mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sessA.Release()
+	respA, err := http.Get(sessA.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotA, _ := io.ReadAll(respA.Body)
+	respA.Body.Close()
+	if respA.StatusCode != http.StatusOK {
+		t.Fatalf("offset-0 GET status=%d, want 200", respA.StatusCode)
+	}
+	if len(gotA) == 0 || len(gotA) > 8<<10 {
+		t.Fatalf("offset-0 GET read %d bytes, want in (0, 8192]", len(gotA))
+	}
+
+	// Case B: 非零偏移 Range 收到上游 200 OK -> 立即早停 502
+	sessB, _ := proxy.Acquire(context.Background(), upstream.URL+"/big.mp4", ".mp4")
+	defer sessB.Release()
+	reqB, _ := http.NewRequest(http.MethodGet, sessB.URL, nil)
+	reqB.Header.Set("Range", "bytes=1024-2047")
+	respB, err := http.DefaultClient.Do(reqB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	respB.Body.Close()
+	if respB.StatusCode != http.StatusBadGateway {
+		t.Fatalf("non-zero Range ignoring 200 status=%d, want 502", respB.StatusCode)
+	}
+
+	// Case C: 后缀 Range（bytes=-1024）收到上游 200 OK -> 立即早停 502
+	sessC, _ := proxy.Acquire(context.Background(), upstream.URL+"/big.mp4", ".mp4")
+	defer sessC.Release()
+	reqC, _ := http.NewRequest(http.MethodGet, sessC.URL, nil)
+	reqC.Header.Set("Range", "bytes=-1024")
+	respC, err := http.DefaultClient.Do(reqC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	respC.Body.Close()
+	if respC.StatusCode != http.StatusBadGateway {
+		t.Fatalf("suffix Range ignoring 200 status=%d, want 502", respC.StatusCode)
+	}
+
+	// Case D: Accept-Ranges: none 且 Content-Length > maxBytes -> 立即早停 502
+	acceptRanges.Store("none")
+	sessD, _ := proxy.Acquire(context.Background(), upstream.URL+"/big.mp4", ".mp4")
+	defer sessD.Release()
+	respD, err := http.Get(sessD.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	respD.Body.Close()
+	if respD.StatusCode != http.StatusBadGateway {
+		t.Fatalf("Accept-Ranges: none oversize status=%d, want 502", respD.StatusCode)
+	}
+}
+
+func TestRemoteRangeProxyRejectsManifestsAndNonContainerMagic(t *testing.T) {
+	tsValid := make([]byte, 512)
+	tsValid[0], tsValid[188], tsValid[376] = 0x47, 0x47, 0x47
+
+	cases := []struct {
+		name        string
+		contentType string
+		body        []byte
+		wantStatus  int
+	}{
+		{"hls mime", "application/vnd.apple.mpegurl", []byte("#EXTM3U\n#EXT-X-VERSION:3\n"), http.StatusUnsupportedMediaType},
+		{"dash mime", "application/dash+xml", []byte(`<?xml version="1.0"?><MPD></MPD>`), http.StatusUnsupportedMediaType},
+		{"octet-stream dash xml", "application/octet-stream", []byte("<?xml version=\"1.0\"?>\n<MPD xmlns=\"urn:mpeg:dash:schema:mpd:2011\"/>"), http.StatusUnsupportedMediaType},
+		{"octet-stream bom hls", "application/octet-stream", append([]byte{0xEF, 0xBB, 0xBF}, []byte("#EXTM3U\n")...), http.StatusUnsupportedMediaType},
+		{"octet-stream false G text", "application/octet-stream", []byte("GET / HTTP/1.1\r\nHost: evil\r\n\r\n" + strings.Repeat("A", 400)), http.StatusUnsupportedMediaType},
+		{"valid mp4", "application/octet-stream", makeFakeMP4(512), http.StatusOK},
+		{"valid mpeg-ts", "video/mp2t", tsValid, http.StatusOK},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", tc.contentType)
+				w.WriteHeader(http.StatusOK)
+				_, _ = w.Write(tc.body)
+			}))
+			t.Cleanup(up.Close)
+
+			proxy, err := NewRemoteRangeProxy(RemoteRangeProxyOptions{Client: up.Client()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(proxy.Close)
+
+			sess, err := proxy.Acquire(context.Background(), up.URL+"/stream.mp4", ".mp4")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer sess.Release()
+
+			resp, err := http.Get(sess.URL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			resp.Body.Close()
+			if resp.StatusCode != tc.wantStatus {
+				t.Fatalf("%s: status=%d, want %d", tc.name, resp.StatusCode, tc.wantStatus)
+			}
+		})
+	}
+}
+
+func TestRemoteRangeProxyGatesOriginMethodRequestBudgetAndClose(t *testing.T) {
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "video/mp4")
+		_, _ = w.Write(makeFakeMP4(256))
+	}))
+	t.Cleanup(up.Close)
+
+	proxy, err := NewRemoteRangeProxy(RemoteRangeProxyOptions{
+		Client:      up.Client(),
+		MaxRequests: 2,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sess, err := proxy.Acquire(context.Background(), up.URL+"/v.mp4", ".mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Origin 必须 403
+	reqOrigin, _ := http.NewRequest(http.MethodGet, sess.URL, nil)
+	reqOrigin.Header.Set("Origin", "http://evil.example")
+	respOrigin, err := http.DefaultClient.Do(reqOrigin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	respOrigin.Body.Close()
+	if respOrigin.StatusCode != http.StatusForbidden {
+		t.Fatalf("Origin status=%d, want 403", respOrigin.StatusCode)
+	}
+
+	// POST 必须 405
+	respPost, err := http.Post(sess.URL, "application/octet-stream", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	respPost.Body.Close()
+	if respPost.StatusCode != http.StatusMethodNotAllowed {
+		t.Fatalf("POST status=%d, want 405", respPost.StatusCode)
+	}
+
+	// 2 次合法 HEAD 后第 3 次触发 429
+	for i := 0; i < 2; i++ {
+		r, err := http.Head(sess.URL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Body.Close()
+		if r.StatusCode != http.StatusOK {
+			t.Fatalf("HEAD %d status=%d, want 200", i, r.StatusCode)
+		}
+	}
+	r3, err := http.Head(sess.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r3.Body.Close()
+	if r3.StatusCode != http.StatusTooManyRequests {
+		t.Fatalf("3rd request status=%d, want 429", r3.StatusCode)
+	}
+	sess.Release()
+
+	// Close 后拒绝 Acquire
+	proxy.Close()
+	if _, err := proxy.Acquire(context.Background(), up.URL+"/v.mp4", ".mp4"); !errors.Is(err, errRangeProxyClosed) {
+		t.Fatalf("Acquire after Close err=%v, want errRangeProxyClosed", err)
+	}
+}
+
+func TestRemoteRangeProxyBlocksSSRFWithSafeClient(t *testing.T) {
+	// 使用真实的 NewSSRFSafeRangeClient：连向 127.0.0.1 的目标必须被 SSRF 拦截返回 502，且不触达内网目标
+	var internalHits atomic.Int32
+	internalSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		internalHits.Add(1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(internalSrv.Close)
+
+	proxy, err := NewRemoteRangeProxy(RemoteRangeProxyOptions{
+		Client: remote.NewSSRFSafeRangeClient(5*time.Second, nil),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(proxy.Close)
+
+	sess, err := proxy.Acquire(context.Background(), internalSrv.URL+"/secret.mp4", ".mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sess.Release()
+
+	resp, err := http.Get(sess.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusBadGateway {
+		t.Fatalf("SSRF target status=%d, want 502", resp.StatusCode)
+	}
+	if internalHits.Load() != 0 {
+		t.Fatalf("internal server must not be contacted, got %d hits", internalHits.Load())
+	}
+}
+
+func TestValidateLoopbackProxyURL(t *testing.T) {
+	valid := []string{
+		"http://127.0.0.1:54321/t/abcdef/video.mp4",
+	}
+	invalid := []string{
+		"https://127.0.0.1:54321/t/abcdef/video.mp4",
+		"http://127.0.0.1.evil.com:54321/t/abcdef/video.mp4",
+		"http://127.0.0.1@evil.com:54321/t/abcdef/video.mp4",
+		"http://localhost:54321/t/abcdef/video.mp4",
+		"http://127.0.0.1/t/abcdef/video.mp4",
+		"http://127.0.0.1:54321/s/abcdef/video.mp4",
+	}
+	for _, u := range valid {
+		if err := validateLoopbackProxyURL(u); err != nil {
+			t.Fatalf("expected valid loopback url %q, got %v", u, err)
+		}
+	}
+	for _, u := range invalid {
+		if err := validateLoopbackProxyURL(u); err == nil {
+			t.Fatalf("expected invalid loopback url %q to be rejected", u)
+		}
+	}
+}
