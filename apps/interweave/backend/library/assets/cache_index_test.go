@@ -314,7 +314,7 @@ func TestPruneURLMetaTablesDropsOldURLWhenSourceLocationChanges(t *testing.T) {
 
 	ctx := context.Background()
 	oldHash := "1111222233334444"
-	newHash := "aaaabbbbccccdddd"
+	newHash := "0000111122223333"
 	if err := idx.UpsertURLSourceState(ctx, "src-1", oldHash, urlOriginPost); err != nil {
 		t.Fatal(err)
 	}
