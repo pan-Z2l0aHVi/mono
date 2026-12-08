@@ -1,6 +1,6 @@
 import '@/assets/global.css'
-import '@/generated/theme.css'
 import '@/locales/main.loader.js'
+import 'virtual:mdm-theme.css'
 
 import { DOC_HEADING_SCROLL_MARGIN } from '@greypan/doc-demo-kit'
 import { VueQueryPlugin } from '@tanstack/vue-query'

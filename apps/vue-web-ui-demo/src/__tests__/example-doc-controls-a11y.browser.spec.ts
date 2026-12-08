@@ -1,5 +1,5 @@
 import '@/assets/global.css'
-import '@/generated/theme.css'
+import 'virtual:mdm-theme.css'
 
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vite-plus/test'

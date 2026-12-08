@@ -25,8 +25,8 @@ export type RuntimeModule = {
   parseMarkdown: (
     source: string,
     file: string,
-    options: {
-      exec: readonly string[]
+    options?: {
+      moduleLangs?: readonly string[]
       hash?: (code: string) => string
       highlight?: (code: string, lang: string, file: string) => Promise<string>
     }
@@ -57,7 +57,6 @@ export function createDefaultPreviewRenderer(): PreviewRendererPort {
     async parseMarkdown(source: string) {
       const module = await loadPreviewRuntime()
       const parsed = await module.parseMarkdown(source, 'preview.md', {
-        exec: [],
         highlight: (code, lang) => module.highlightRuntime(code, lang, { allowedLangs: PREVIEW_LANGUAGES })
       })
       return { nodes: parsed.nodes }

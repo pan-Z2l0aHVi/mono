@@ -13,7 +13,7 @@ vi.mock('@/i18n/locale', () => ({
   bootDegraded: state.bootDegraded
 }))
 vi.mock('@/assets/global.css', () => ({}))
-vi.mock('@/generated/js-kit/theme.css', () => ({}))
+vi.mock('virtual:mdm-theme.css', () => ({}))
 vi.mock('@/locales/main.loader.js', () => ({}))
 vi.mock('@unhead/vue/client', () => ({ createHead: () => ({}) }))
 vi.mock('@/app/index.vue', () => ({ default: { name: 'AppShell' } }))

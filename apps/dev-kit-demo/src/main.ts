@@ -1,6 +1,6 @@
 import '@/assets/global.css'
-import '@/generated/js-kit/theme.css'
 import '@/locales/main.loader.js'
+import 'virtual:mdm-theme.css'
 
 import { DOC_HEADING_SCROLL_MARGIN } from '@greypan/doc-demo-kit'
 import { createHead } from '@unhead/vue/client'

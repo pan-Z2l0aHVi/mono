@@ -1,5 +1,5 @@
 import '@/assets/global.css'
-import '@/generated/js-kit/theme.css'
+import 'virtual:mdm-theme.css'
 
 import { setViewport } from '@greypan/doc-demo-kit/testing.viewport'
 import { MDM_TABLE_WRAP_CLASS } from '@greypan/md-to-meta/contract'

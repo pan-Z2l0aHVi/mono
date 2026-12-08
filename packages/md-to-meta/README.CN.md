@@ -15,7 +15,8 @@
 - `<basename>.meta.js`：文档的节点数组。
 - `<basename>.meta.d.ts`：该模块的类型声明。
 - `codeblock/<hash>.<ext>`：每个代码围栏一个文件。扩展名取围栏语言，没有语言时用 `.txt`。
-- `theme.css`：`.mdm-*` 前缀下的 Markdown 排版与语法高亮样式。
+
+`.mdm-*` 前缀下的 Markdown 排版与语法高亮样式由 `mdToMetaTheme` 经虚拟模块 `virtual:mdm-theme.css` 统一提供，不再向每个产物目录重复落盘 `theme.css`。
 
 生成器只处理 Markdown 结构和代码围栏。语种、框架、示例小节、API 表与外观选择器由宿主应用负责。
 
@@ -23,30 +24,34 @@
 
 ```ts
 // vite.config.ts
-import { mdToMeta } from '@greypan/md-to-meta'
+import { mdToMetaTheme, mdToMeta } from '@greypan/md-to-meta'
 
 export default {
   plugins: [
+    mdToMetaTheme({ darkSelector: 'html.dark' }),
     mdToMeta({
       input: ['./docs/*.md', './CHANGELOG.md'],
       output: './src/generated',
-      exec: ['tsx'],
-      darkSelector: 'html.dark'
+      codeblock: {
+        moduleLangs: ['tsx']
+      }
     })
   ]
 }
 ```
 
-路径相对 Vite root 解析。dev 与 build 期间插件会写入产物。在 Vitest 下只检查产物是否为最新，不写盘。
+并在应用入口导入一次 `import 'virtual:mdm-theme.css'`。
+
+路径相对 Vite root 解析。`mdToMeta()` 支持传入单份配置对象或配置数组（各条目的 `output` 目录不得重复），单个插件实例即可共享一组 watcher 处理多份输出。dev 与 build 期间插件会写入产物。在 Vitest 下只检查产物是否为最新，不写盘。
 
 ## 参数
 
-| 参数           | 类型                 | 默认值 | 说明                                                       |
-| -------------- | -------------------- | ------ | ---------------------------------------------------------- |
-| `input`        | `string \| string[]` | -      | 文件路径或 glob，相对 Vite root 解析。只接受 `.md` 文件。  |
-| `output`       | `string`             | -      | 产物目录，相对 Vite root 解析。                            |
-| `exec`         | `string[]`           | `[]`   | 生成 `load` 函数的围栏语言。不影响哪些文件会写入。         |
-| `darkSelector` | `string`             | -      | `theme.css` 中深色外观的祖先选择器。省略时只生成浅色规则。 |
+| 参数                    | 类型                 | 默认值 | 说明                                                                              |
+| ----------------------- | -------------------- | ------ | --------------------------------------------------------------------------------- |
+| `input`                 | `string \| string[]` | -      | 文件路径或 glob，相对 Vite root 解析。只接受 `.md` 文件。                         |
+| `output`                | `string`             | -      | 产物目录，相对 Vite root 解析。                                                   |
+| `codeblock.moduleLangs` | `string[]`           | `[]`   | 生成宿主动态导入 `load: () => import(...)` 的围栏语言白名单。不影响代码文件落盘。 |
+| `codeblock.derive`      | `FenceDeriveFn`      | -      | 可选，单围栏衍生钩子（仅生成额外高亮节点，不落盘）。                              |
 
 每份命中的文档按文件名生成产物。同一 output 中两个来源同名会报错。请重命名文件或收窄 `input`。
 
@@ -77,7 +82,7 @@ export default meta
 - `children` 承载列表、表格和引用块的结构嵌套。
 - 被 Markdown 链接包裹的图片仍保留 `img` 节点，链接地址放在 `href`。
 - 标题 id 按文档内顺序为 `section-<n>`。
-- `load` 是动态 import，方便打包器单独切分。只有 `lang` 出现在 `exec` 中时才存在。
+- `load` 是动态 import，方便打包器单独切分。只有 `lang` 出现在 `codeblock.moduleLangs` 中时才存在。
 - 相同内容的代码围栏共享一个文件。
 
 ## 运行时契约
@@ -95,7 +100,7 @@ export default meta
 - `highlightRuntime(code, lang, options)`：与生成期同一条双主题 + 行号管线，失败策略换成回退纯文本；`options.allowedLangs` 把着色收敛到宿主声明的语言集合。
 - 契约常量与辅助函数（同 `./contract`）。
 
-该子路径的包内模块图不触及 `node:` 内建；主题 CSS 用根入口导出的 `mdmThemePlugin({ darkSelector })` 挂成 `virtual:mdm-theme.css`，构建期落地。
+该子路径的包内模块图不触及 `node:` 内建；主题 CSS 用根入口导出的 `mdToMetaTheme({ darkSelector })` 挂成 `virtual:mdm-theme.css`，构建期落地。
 
 ## 命令行
 
@@ -106,10 +111,10 @@ md-to-meta check <app-dir>...
 md-to-meta write <app-dir>...
 ```
 
-每个 `<app-dir>/vite.config.ts` 需具名导出 `mdToMetaOptions`（以及可选的 `mdToMetaAdditionalOptions`）。`check` 只校验产物新鲜度不写盘，`write` 重新写入磁盘产物。
+每个 `<app-dir>/vite.config.ts` 需具名导出 `mdToMetaOptions`（单份配置对象或配置数组）。`check` 只校验产物新鲜度不写盘，`write` 重新写入磁盘产物。
 
 ## 生成文件
 
-生成文件需要提交。`output/**` 归宿主应用所有。每次运行时，生成器会写入 meta 模块、类型声明、`theme.css` 和 `codeblock` 目录。
+生成文件需要提交。`output/**` 归宿主应用所有。每次运行时，生成器会写入 meta 模块、类型声明和 `codeblock` 目录。
 
 不要手改生成文件。修改 Markdown，让插件重新生成。

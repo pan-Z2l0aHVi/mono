@@ -65,7 +65,7 @@ export function renderMetaTypes(): string {
  *
  * 代码块外框（圆角、底色、内边距、滚动、字号）留给宿主，所以 `.mdm-code` 把 shiki
  * 自带的 `<pre>` 版式复位成「继承外面那一层」。正文的 `.mdm-markdown` / `.mdm-heading`
- * 在这里统一收口：取值跟随 Notion 的默认阅读版式，所有宿主页面都从同一份 `theme.css`
+ * 在这里统一收口：取值跟随 Notion 的默认阅读版式，所有宿主页面都经 `virtual:mdm-theme.css`
  * 拿到同一套标签、间距、字号与颜色，宿主只负责挂 class。
  *
  * 顺序按 stylelint 的 `no-descending-specificity` 排：先低比重的复位与浅色取色，再正文版式，

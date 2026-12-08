@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import depsReload from '@greypan/deps-reload/vite'
-import { mdToMeta, type MdToMetaOptions } from '@greypan/md-to-meta'
+import { mdToMetaTheme, mdToMeta, type MdToMetaOptions } from '@greypan/md-to-meta'
 import { devHttpsPlugin, testPorts } from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
 import { webUiOptimizeDeps } from '@greypan/web-ui/vite'
@@ -20,25 +20,24 @@ import { wuchale } from 'wuchale/vite'
 // 证书按机器共享：同一台机器的所有 worktree 读同一份，不随 checkout 复制，也不入库。
 const devCertDir = process.env.GREYPAN_DEV_CERT_DIR ?? join(homedir(), '.config', 'greypan', 'dev-certs')
 
+// 深浅外观源是 web-ui-theme 的派生属性；切外观不需要重新生成高亮 HTML。
+const DARK_SELECTOR = "web-ui-theme[resolved-appearance='dark']"
+
 // 具名导出供 scripts/checks/check-md-to-meta-artifacts.mjs 复用：CI 在 Build 步之前以这份配置
 // 只判不改地校验生成物。配置以这里的具名导出为准，不另抄。
-export const mdToMetaOptions: MdToMetaOptions = {
-  // 组件文档与 changelog 使用同一 output；引擎按文件名产出 meta 模块，`.CN.md` 与 `.md` 各自独立（不做语种解释）。
-  input: ['../../packages/web-ui/docs/*.md', '../../packages/web-ui/CHANGELOG.md'],
-  // 组件文档的中英文两份语料落在同一目录，由宿主按文件名里的 `.CN` 判定语种。
-  output: 'src/generated',
-  // 只有 vue 围栏带 load thunk：Vue 站把示例挂成真 SFC；React 源码只用于显示。
-  exec: ['vue'],
-  // 深浅外观源是 web-ui-theme 的派生属性；切外观不需要重新生成高亮 HTML。
-  darkSelector: "web-ui-theme[resolved-appearance='dark']"
-}
-
-// README 里的框架代码是说明片段，不作为可运行示例加载。
-export const mdToMetaAdditionalOptions: MdToMetaOptions[] = [
+export const mdToMetaOptions: MdToMetaOptions[] = [
+  {
+    // 组件文档与 changelog 使用同一 output；引擎按文件名产出 meta 模块，`.CN.md` 与 `.md` 各自独立（不做语种解释）。
+    input: ['../../packages/web-ui/docs/*.md', '../../packages/web-ui/CHANGELOG.md'],
+    // 组件文档的中英文两份语料落在同一目录，由宿主按文件名里的 `.CN` 判定语种。
+    output: 'src/generated',
+    // 只有 vue 围栏带 load thunk：Vue 站把示例挂成真 SFC；React 源码只用于显示。
+    codeblock: { moduleLangs: ['vue'] }
+  },
+  // README 里的框架代码是说明片段，不作为可运行示例加载。
   {
     input: '../../packages/web-ui/README*.md',
-    output: 'src/generated/readme',
-    darkSelector: "web-ui-theme[resolved-appearance='dark']"
+    output: 'src/generated/readme'
   }
 ]
 
@@ -111,8 +110,8 @@ export default defineConfig({
     // 生成物同样受版本控制，测试档只判不改（不一致就让这次的测试红）；CI 在 Build 步之前还经
     // `check-generated` 任务以导出的配置只判不改地复验一次（Build 的写盘会把失步产物
     // 治愈，测试档的判据到那时永远空转）。
+    mdToMetaTheme({ darkSelector: DARK_SELECTOR }),
     mdToMeta(mdToMetaOptions),
-    ...mdToMetaAdditionalOptions.map(mdToMeta),
     vueRouter({
       // 首屏是 /home（由 / 重定向而来，不是文件名 index），保持同步；其余页面各自拆 chunk，
       // 由路由守卫在跳转前预加载。正则同时兼容正反斜杠路径。

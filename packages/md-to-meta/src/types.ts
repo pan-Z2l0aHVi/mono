@@ -43,7 +43,7 @@ export interface MetaNode {
   meta?: string
   /** `codeblock` 的代码文件相对路径，只用于显示与报错定位。 */
   path?: string
-  /** `codeblock` 的加载 thunk，仅当 `lang` 命中 `exec` 时存在。
+  /** `codeblock` 的加载 thunk，仅当 `lang` 命中 `codeblock.moduleLangs` 时存在。
    * 生成的模块里是字面 specifier 的动态 import，宿主可以直接调用它拿到可执行模块。
    */
   load?: () => Promise<unknown>
@@ -67,28 +67,36 @@ export interface DerivedFence {
 /** 可选的围栏衍生钩子：按单条围栏额外生成无需落盘的高亮节点（如 ts → js）。 */
 export type FenceDeriveFn = (fence: FenceDeriveInput) => readonly DerivedFence[]
 
-/** 通用 mdToMeta 插件的配置面。 */
+/** 代码围栏处理配置。 */
+export interface MdToMetaCodeblockOptions {
+  /**
+   * 可选，默认 `[]`；为指定围栏语言在 `*.meta.js` 中生成宿主动态导入 `load: () => import(...)`。
+   * 不影响围栏代码文件的落盘与扩展名映射；iframe 沙箱与纯展示文档无需配置。
+   */
+  readonly moduleLangs?: readonly string[]
+  /** 可选，单节点围栏衍生钩子（仅生成额外高亮节点，不落盘、不带 `load`/`meta`/`path`）。 */
+  readonly derive?: FenceDeriveFn
+}
+
+/** 通用 mdToMeta 插件的单条生成配置。 */
 export interface MdToMetaOptions {
   /** 字面路径或 glob，相对 Vite root 解析；支持 string | string[]。 */
-  input: string | readonly string[]
+  readonly input: string | readonly string[]
   /** 产物目录，相对 Vite root 解析。 */
-  output: string
-  /** 可选，默认 []；只决定哪些语言生成 `load` thunk，不参与扩展名映射。 */
-  exec?: readonly string[]
-  /** 可选，主题 CSS 的暗色选择器。 */
-  darkSelector?: string
-  /** 可选，单节点围栏衍生钩子（仅生成额外高亮节点，不落盘、不带 `load`/`meta`/`path`）。 */
-  derive?: FenceDeriveFn
+  readonly output: string
+  /** 可选，代码围栏处理选项（模块导入语言白名单、衍生钩子）。 */
+  readonly codeblock?: MdToMetaCodeblockOptions
 }
 
 /** 路径解析后的生成配置：`root` 用于解析 glob，`output` 是绝对路径。 */
 export interface ResolvedOptions {
-  root: string
-  input: readonly string[]
-  output: string
-  exec: readonly string[]
-  darkSelector?: string
-  derive?: FenceDeriveFn
+  readonly root: string
+  readonly input: readonly string[]
+  readonly output: string
+  readonly codeblock: {
+    readonly moduleLangs: readonly string[]
+    readonly derive?: FenceDeriveFn
+  }
 }
 
 /** 落盘前的内容；`path` 是绝对路径。 */

@@ -18,7 +18,7 @@ const vuePages = path.join(root, 'apps', 'vue-web-ui-demo', 'src', 'pages', 'com
 // 判据结构的固定计数：两端各一条 load 判据，其余手写单例。meta 的用例数按目录实时推导，
 // 语料增删不改这两个常量；重构判据结构、合并单例时同步更新。
 const LOAD_CASES = 2
-const SINGLETON_CASES = 7
+const SINGLETON_CASES = 6
 
 const only = (a, b) => a.filter(value => !b.includes(value))
 const filesIn = dir => fs.readdirSync(dir).sort()
@@ -26,7 +26,7 @@ const metaFilesIn = dir => filesIn(dir).filter(name => name.endsWith('.meta.js')
 const read = (dir, name) => fs.readFileSync(path.join(dir, name), 'utf8')
 
 /**
- * meta 里唯一跟宿主有关的一处：`exec` 命中的围栏多一行字面 thunk。两侧 `exec` 语言不同
+ * meta 里唯一跟宿主有关的一处：`codeblock.moduleLangs` 命中的围栏多一行字面 thunk。两侧语言不同
  * （React 走 `tsx`、Vue 走 `vue`），所以比对前只摘掉这一段，其余必须逐字节相同。
  */
 const withoutLoad = module => module.replace(/, load: \(\) => import\('[^']+'\)/g, '')
@@ -60,10 +60,6 @@ test('codeblock 目录逐字节一致', () => {
   }
 })
 
-test('theme.css 逐字节一致', () => {
-  assert.equal(read(vueGenerated, 'theme.css'), read(reactGenerated, 'theme.css'), 'theme.css 在两端必须逐字节一致')
-})
-
 const metaNames = metaFilesIn(reactGenerated)
 for (const name of metaNames) {
   test(`meta 模块 ${name} 除 load 外逐字节一致`, () => {
@@ -87,7 +83,7 @@ test('并排的类型声明逐字节一致，且每份 meta 都有', () => {
   }
 })
 
-// `load` 是宿主 `exec` 语言的判据：React 只把 `.tsx` 围栏当可执行示例，Vue 只认 `.vue`。
+// `load` 是宿主 `codeblock.moduleLangs` 的判据：React 只把 `.tsx` 围栏当可导入模块，Vue 只认 `.vue`。
 // 所有围栏照常落盘，所以两端的 codeblock 目录相同，差的是哪几条围栏带 `load`。
 for (const [app, dir, extension] of [
   ['react-web-ui-demo', reactGenerated, '.tsx'],

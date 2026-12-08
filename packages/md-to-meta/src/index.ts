@@ -23,8 +23,15 @@ export type {
   FenceDeriveInput,
   GeneratedFile,
   GenerateResult,
+  MdToMetaCodeblockOptions,
   MdToMetaOptions,
   MetaNode,
   ResolvedOptions
 } from './types'
-export { mdToMeta, mdmThemePlugin, MDM_THEME_MODULE_ID, resolveGenerateOptions } from './vite'
+export {
+  mdToMeta,
+  mdToMetaTheme,
+  MDM_THEME_MODULE_ID,
+  resolveGenerateOptionsList,
+  type MdToMetaThemeOptions
+} from './vite'
