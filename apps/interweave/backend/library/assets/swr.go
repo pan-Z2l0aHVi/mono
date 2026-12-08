@@ -18,8 +18,8 @@ import (
 
 const (
 	defaultSWRSoftTTL = 7 * 24 * time.Hour  // 远程静态图片默认乐观回源软周期（7 天）
-	minSWRTTL         = 7 * 24 * time.Hour  // 最小回源间隔（7 天）
-	maxSWRTTL         = 30 * 24 * time.Hour // 最大回源间隔（30 天）
+	minSWRInterval         = 7 * 24 * time.Hour  // 最小回源间隔（7 天）
+	maxSWRInterval         = 30 * 24 * time.Hour // 最大回源间隔（30 天）
 
 	swrUnchangedBackoffFirst = 7 * 24 * time.Hour
 	swrUnchangedBackoffMax   = 30 * 24 * time.Hour
@@ -324,13 +324,13 @@ func computeNextSWRInterval(cacheControl, etag, lastModified string, softTTL tim
 		softTTL = defaultSWRSoftTTL
 	}
 	maxAge, hasMaxAge, immutable := parseCacheControl(cacheControl)
-	if immutable && hasMaxAge && maxAge >= maxSWRTTL {
-		return maxSWRTTL, true
+	if immutable && hasMaxAge && maxAge >= maxSWRInterval {
+		return maxSWRInterval, true
 	}
 	if etag == "" && lastModified == "" {
 		if hasMaxAge && maxAge > softTTL {
-			if maxAge > maxSWRTTL {
-				return maxSWRTTL, false
+			if maxAge > maxSWRInterval {
+				return maxSWRInterval, false
 			}
 			return maxAge, false
 		}
@@ -342,8 +342,8 @@ func computeNextSWRInterval(cacheControl, etag, lastModified string, softTTL tim
 	if maxAge < softTTL {
 		return softTTL, false
 	}
-	if maxAge > maxSWRTTL {
-		return maxSWRTTL, false
+	if maxAge > maxSWRInterval {
+		return maxSWRInterval, false
 	}
 	return maxAge, false
 }
