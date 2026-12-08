@@ -7,7 +7,7 @@ import type { MetaNode } from '@greypan/md-to-meta'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { MetaComp } from '../components/meta'
+import MetaComp from '../components/meta/index.vue'
 import { DEMO_REGISTRY } from '../demos/registry'
 import { loadMeta } from '../i18n/examples'
 import {

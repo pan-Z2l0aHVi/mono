@@ -1,3 +1,4 @@
+<script lang="ts">
 import { fenceGroupVariants, groupedMetaNodes, headingMarkLevel, isHeadingLabel } from '@greypan/doc-demo-kit'
 import type { MetaNode } from '@greypan/md-to-meta'
 import { MDM_TABLE_WRAP_CLASS } from '@greypan/md-to-meta/contract'
@@ -80,7 +81,7 @@ function renderNode(node: MetaNode, preview: boolean, variantLabel?: string): VN
   return h(node.label, properties, children)
 }
 
-export const MetaComp = defineComponent({
+export default defineComponent({
   name: 'MetaComp',
   props: {
     // 语种控制器里的文档是 `readonly` 的：渲染只读，不该为了类型多拷贝一层。
@@ -93,3 +94,4 @@ export const MetaComp = defineComponent({
     return () => renderNodes(props.nodes, props.preview, props.variantLabel)
   }
 })
+</script>

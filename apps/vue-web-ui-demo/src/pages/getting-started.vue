@@ -11,7 +11,7 @@ import readmeZh from '@/generated/readme/README.CN.meta'
 import readmeEn from '@/generated/readme/README.meta'
 import { currentLocale } from '@/i18n/locale'
 
-import { MetaComp } from '../components/meta'
+import MetaComp from '../components/meta/index.vue'
 
 const base = 'https://github.com/pan-Z2l0aHVi/mono/blob/main/packages/web-ui'
 const zh = resolveReadmeLinks(readmeZh, base)

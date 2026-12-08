@@ -1,3 +1,4 @@
+<script lang="ts">
 import {
   fenceGroupVariants,
   groupedMetaNodes,
@@ -75,7 +76,7 @@ function renderNode(node: MetaNode, preview: boolean, docKey?: string, variantLa
   return h(node.label, properties, children)
 }
 
-export const MetaComp = defineComponent({
+export default defineComponent({
   name: 'MetaComp',
   props: {
     nodes: { type: Array as PropType<readonly MetaNode[]>, required: true },
@@ -87,3 +88,4 @@ export const MetaComp = defineComponent({
     return () => renderNodes(props.nodes, props.preview, props.docKey, props.variantLabel)
   }
 })
+</script>
