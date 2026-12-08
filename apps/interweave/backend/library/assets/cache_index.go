@@ -87,14 +87,14 @@ type pendingDeleteItem struct {
 }
 
 type cacheIndexOptions struct {
-	highWaterBytes     int64
-	lowWaterBytes      int64
-	accessFlushEvery   time.Duration
-	accessFlushBatch   int
-	fullAuditInterval  time.Duration
-	lruCoolDown        time.Duration
-	pendingDeletesCap  int
-	nowFn              func() time.Time
+	highWaterBytes    int64
+	lowWaterBytes     int64
+	accessFlushEvery  time.Duration
+	accessFlushBatch  int
+	fullAuditInterval time.Duration
+	lruCoolDown       time.Duration
+	pendingDeletesCap int
+	nowFn             func() time.Time
 }
 
 type originCacheKey struct {
@@ -1619,7 +1619,6 @@ func cryptoRandDuration(maxDur time.Duration) time.Duration {
 	n := binary.LittleEndian.Uint64(b[:])
 	return time.Duration(n % uint64(maxDur))
 }
-
 
 func parseDiskThumbEntry(f os.DirEntry, nowMs int64) (thumbEntryRow, string, bool) {
 	if f.IsDir() {

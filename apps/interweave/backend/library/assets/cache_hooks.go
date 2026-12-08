@@ -36,7 +36,6 @@ func (t *ThumbnailStore) getOfflineSourceIDs(ctx context.Context) map[string]str
 	return ids
 }
 
-
 func (t *ThumbnailStore) nextURLWriteSeq() uint64 {
 	return t.urlWriteSeq.Add(1)
 }

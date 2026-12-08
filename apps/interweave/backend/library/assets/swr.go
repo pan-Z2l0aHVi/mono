@@ -13,13 +13,12 @@ import (
 	"strings"
 	"sync"
 	"time"
-
 )
 
 const (
 	defaultSWRSoftTTL = 7 * 24 * time.Hour  // 远程静态图片默认乐观回源软周期（7 天）
-	minSWRInterval         = 7 * 24 * time.Hour  // 最小回源间隔（7 天）
-	maxSWRInterval         = 30 * 24 * time.Hour // 最大回源间隔（30 天）
+	minSWRInterval    = 7 * 24 * time.Hour  // 最小回源间隔（7 天）
+	maxSWRInterval    = 30 * 24 * time.Hour // 最大回源间隔（30 天）
 
 	swrUnchangedBackoffFirst = 7 * 24 * time.Hour
 	swrUnchangedBackoffMax   = 30 * 24 * time.Hour

@@ -213,9 +213,9 @@ type ThumbnailStore struct {
 	urlGen          map[string]uint64
 
 	// 独立 cache.db 索引与乐观 SWR 调度器（损坏降级或零值构造时可为 nil，自动回退纯磁盘模式）
-	cacheIdx         *cacheIndex
-	swr              *swrScheduler
-	offlineLister    OfflineSourceLister
+	cacheIdx      *cacheIndex
+	swr           *swrScheduler
+	offlineLister OfflineSourceLister
 
 	sourceLockMu sync.Mutex
 	sourceLocks  map[string]*sync.Mutex
