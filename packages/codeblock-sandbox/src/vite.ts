@@ -107,8 +107,8 @@ function renderManifestModule(entries: readonly SandboxEntryRecord[], serveBase?
   return `export default {\n${lines.join(',\n')}\n}\n`
 }
 
-function renderSandboxHtml(bodyScript: string, cssHrefs: readonly string[] = []): string {
-  const links = cssHrefs.map(href => `    <link rel="stylesheet" href="${href}" />`).join('\n')
+function renderSandboxHtml(bodyScript: string, cssUrls: readonly string[] = []): string {
+  const links = cssUrls.map(href => `    <link rel="stylesheet" href="${href}" />`).join('\n')
   const headLinks = links ? `${links}\n` : ''
   return `<!doctype html>
 <html lang="en">

@@ -63,14 +63,14 @@ describe('useUiStore (react-web-ui-demo)', () => {
     const release = useUiStore.getState().bindViewport()
 
     const observed: Array<{ mobile: boolean; sidebarWidth: string }> = []
-    const unsub = useUiStore.subscribe(state => {
+    const unsubscribe = useUiStore.subscribe(state => {
       observed.push({ mobile: state.mobile, sidebarWidth: state.sidebarWidth })
     })
 
     mql.emit(true)
     expect(observed).toEqual([{ mobile: true, sidebarWidth: 'min(320px, 80vw)' }])
 
-    unsub()
+    unsubscribe()
     release()
     expect(mql.addEventListener).toHaveBeenCalledTimes(1)
     expect(mql.removeEventListener).toHaveBeenCalledTimes(1)
