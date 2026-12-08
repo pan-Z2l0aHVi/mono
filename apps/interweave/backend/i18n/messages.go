@@ -91,42 +91,47 @@ const (
 	KeyLibraryErrURLProbeInconclusive Key = "library.err.urlProbeInconclusive"
 
 	// Updater UI & state machine
-	KeyUpdaterWindowTitle             Key = "updater.windowTitle"
-	KeyUpdaterBtnCancel               Key = "updater.btn.cancel"
-	KeyUpdaterBtnOK                   Key = "updater.btn.ok"
-	KeyUpdaterBtnInstallUpdate        Key = "updater.btn.installUpdate"
-	KeyUpdaterBtnLater                Key = "updater.btn.later"
-	KeyUpdaterBtnRestartAndInstall    Key = "updater.btn.restartAndInstall"
-	KeyUpdaterBtnOpenDownloads        Key = "updater.btn.openDownloads"
-	KeyUpdaterBtnClose                Key = "updater.btn.close"
-	KeyUpdaterLinkFullNotes           Key = "updater.link.fullNotes"
-	KeyUpdaterCheckingTitle           Key = "updater.checking.title"
-	KeyUpdaterCheckingMessage         Key = "updater.checking.message"
-	KeyUpdaterUpToDateTitle           Key = "updater.upToDate.title"
-	KeyUpdaterUpToDateMessage         Key = "updater.upToDate.message"
-	KeyUpdaterDefaultNotes            Key = "updater.defaultNotes"
-	KeyUpdaterAvailableTitle          Key = "updater.available.title"
-	KeyUpdaterAvailableMessage        Key = "updater.available.message"
-	KeyUpdaterDownloadingTitle        Key = "updater.downloading.title"
-	KeyUpdaterDownloadProgressUnknown Key = "updater.downloading.progressUnknown"
-	KeyUpdaterDownloadProgressKnown   Key = "updater.downloading.progressKnown"
-	KeyUpdaterInstallingTitle         Key = "updater.installing.title"
-	KeyUpdaterInstallingMessage       Key = "updater.installing.message"
-	KeyUpdaterReadyTitle              Key = "updater.ready.title"
-	KeyUpdaterReadyMessage            Key = "updater.ready.message"
-	KeyUpdaterErrorTitle              Key = "updater.error.title"
-	KeyUpdaterErrNotInitialized       Key = "updater.err.notInitialized"
-	KeyUpdaterErrDevBuild             Key = "updater.err.devBuild"
-	KeyUpdaterErrVerifyFailed         Key = "updater.err.verifyFailed"
-	KeyUpdaterErrUnsupportedPlatform  Key = "updater.err.unsupportedPlatform"
-	KeyUpdaterErrCheckPermFailed      Key = "updater.err.checkPermFailed"
-	KeyUpdaterErrReadOnlyTarget       Key = "updater.err.readOnlyTarget"
-	KeyUpdaterErrInstallFailed        Key = "updater.err.installFailed"
-	KeyUpdaterErrRateLimited          Key = "updater.err.rateLimited"
-	KeyUpdaterErrNoReleaseFound       Key = "updater.err.noReleaseFound"
-	KeyUpdaterErrIncompleteRelease    Key = "updater.err.incompleteRelease"
-	KeyUpdaterErrInsufficientDisk     Key = "updater.err.insufficientDisk"
-	KeyUpdaterErrAuthCanceled         Key = "updater.err.authCanceled"
+	KeyUpdaterWindowTitle                 Key = "updater.windowTitle"
+	KeyUpdaterBtnCancel                   Key = "updater.btn.cancel"
+	KeyUpdaterBtnOK                       Key = "updater.btn.ok"
+	KeyUpdaterBtnInstallUpdate            Key = "updater.btn.installUpdate"
+	KeyUpdaterBtnLater                    Key = "updater.btn.later"
+	KeyUpdaterBtnRestartAndInstall        Key = "updater.btn.restartAndInstall"
+	KeyUpdaterBtnOpenPackage              Key = "updater.btn.openPackage"
+	KeyUpdaterBtnOpenDownloads            Key = "updater.btn.openDownloads"
+	KeyUpdaterBtnClose                    Key = "updater.btn.close"
+	KeyUpdaterLinkFullNotes               Key = "updater.link.fullNotes"
+	KeyUpdaterCheckingTitle               Key = "updater.checking.title"
+	KeyUpdaterCheckingMessage             Key = "updater.checking.message"
+	KeyUpdaterUpToDateTitle               Key = "updater.upToDate.title"
+	KeyUpdaterUpToDateMessage             Key = "updater.upToDate.message"
+	KeyUpdaterDefaultNotes                Key = "updater.defaultNotes"
+	KeyUpdaterAvailableTitle              Key = "updater.available.title"
+	KeyUpdaterAvailableMessage            Key = "updater.available.message"
+	KeyUpdaterDownloadingTitle            Key = "updater.downloading.title"
+	KeyUpdaterDownloadProgressUnknown     Key = "updater.downloading.progressUnknown"
+	KeyUpdaterDownloadProgressKnown       Key = "updater.downloading.progressKnown"
+	KeyUpdaterInstallingTitle             Key = "updater.installing.title"
+	KeyUpdaterInstallingMessage           Key = "updater.installing.message"
+	KeyUpdaterReadyTitle                  Key = "updater.ready.title"
+	KeyUpdaterReadyMessage                Key = "updater.ready.message"
+	KeyUpdaterReadyExternalMessage        Key = "updater.ready.externalMessage"
+	KeyUpdaterExternalOpenedTitle         Key = "updater.externalOpened.title"
+	KeyUpdaterExternalOpenedMessage       Key = "updater.externalOpened.message"
+	KeyUpdaterErrorTitle                  Key = "updater.error.title"
+	KeyUpdaterErrNotInitialized           Key = "updater.err.notInitialized"
+	KeyUpdaterErrDevBuild                 Key = "updater.err.devBuild"
+	KeyUpdaterErrVerifyFailed             Key = "updater.err.verifyFailed"
+	KeyUpdaterErrUnsupportedPlatform      Key = "updater.err.unsupportedPlatform"
+	KeyUpdaterErrCheckPermFailed          Key = "updater.err.checkPermFailed"
+	KeyUpdaterErrReadOnlyTarget           Key = "updater.err.readOnlyTarget"
+	KeyUpdaterErrInstallFailed            Key = "updater.err.installFailed"
+	KeyUpdaterErrRateLimited              Key = "updater.err.rateLimited"
+	KeyUpdaterErrNoReleaseFound           Key = "updater.err.noReleaseFound"
+	KeyUpdaterErrIncompleteRelease        Key = "updater.err.incompleteRelease"
+	KeyUpdaterErrPlatformAssetUnavailable Key = "updater.err.platformAssetUnavailable"
+	KeyUpdaterErrInsufficientDisk         Key = "updater.err.insufficientDisk"
+	KeyUpdaterErrAuthCanceled             Key = "updater.err.authCanceled"
 )
 
 type entry struct {
@@ -262,6 +267,7 @@ var catalog = map[Key]entry{
 	KeyUpdaterBtnInstallUpdate:     {zhCN: "安装更新", en: "Install Update"},
 	KeyUpdaterBtnLater:             {zhCN: "稍后", en: "Later"},
 	KeyUpdaterBtnRestartAndInstall: {zhCN: "安装并重启", en: "Install & Restart"},
+	KeyUpdaterBtnOpenPackage:       {zhCN: "打开安装包", en: "Open Package"},
 	KeyUpdaterBtnOpenDownloads:     {zhCN: "打开下载页", en: "Open Downloads"},
 	KeyUpdaterBtnClose:             {zhCN: "关闭", en: "Close"},
 	KeyUpdaterLinkFullNotes:        {zhCN: "查看完整更新日志", en: "View Full Release Notes"},
@@ -296,6 +302,18 @@ var catalog = map[Key]entry{
 	KeyUpdaterReadyMessage: {
 		zhCN: "安装包已通过完整性校验，重启后即可使用新版本。",
 		en:   "The update package passed verification. Restart to use the new version.",
+	},
+	KeyUpdaterReadyExternalMessage: {
+		zhCN: "安装包已通过完整性校验，点击「打开安装包」交由系统安装器安装。",
+		en:   "The update package passed verification. Click Open Package to launch your system installer.",
+	},
+	KeyUpdaterExternalOpenedTitle: {
+		zhCN: "已打开安装包",
+		en:   "Installer Package Opened",
+	},
+	KeyUpdaterExternalOpenedMessage: {
+		zhCN: "安装包已保存至 %s，请按系统安装器提示完成更新。",
+		en:   "The package has been saved to %s. Follow your system installer to finish updating.",
 	},
 	KeyUpdaterErrorTitle: {
 		zhCN: "更新失败",
@@ -340,6 +358,10 @@ var catalog = map[Key]entry{
 	KeyUpdaterErrIncompleteRelease: {
 		zhCN: "最新版本发布文件尚未上传完整，请稍后重试",
 		en:   "The latest release assets are still being uploaded. Please try again later.",
+	},
+	KeyUpdaterErrPlatformAssetUnavailable: {
+		zhCN: "最新版本暂未提供当前平台的安装包，请前往发布页查看。",
+		en:   "The latest release does not include an installer for this platform yet. Please check the releases page.",
 	},
 	KeyUpdaterErrInsufficientDisk: {
 		zhCN: "磁盘可用空间不足，请清理空间后重试",

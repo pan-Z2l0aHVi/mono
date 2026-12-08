@@ -42,8 +42,10 @@ var (
 	ErrRateLimited = errors.New("GitHub API 请求频率超限，请稍后重试或直接打开发布页下载")
 	// ErrNoReleaseFound 表示翻页上限内未检索到任何 interweave-v* 正式版 Release。
 	ErrNoReleaseFound = errors.New("未在最近发布记录中找到 Interweave 正式版，请打开发布页确认")
-	// ErrIncompleteRelease 表示最新版本缺少当前平台安装包或 checksums.txt（可能正在发布上传中）。
+	// ErrIncompleteRelease 表示最新版本缺少 checksums.txt 或发布文件尚未上传完整。
 	ErrIncompleteRelease = errors.New("最新版本发布文件尚未上传完整，请稍后重试")
+	// ErrPlatformAssetUnavailable 表示最新版本发布聚合已完成（含 checksums.txt），但未提供当前平台的安装包。
+	ErrPlatformAssetUnavailable = errors.New("最新版本暂未提供当前平台的安装包，请前往发布页查看")
 	// ErrInsufficientDiskSpace 表示目标缓存分区可用磁盘空间不足（至少需要 3 倍安装包体积）。
 	ErrInsufficientDiskSpace = errors.New("磁盘可用空间不足，请清理空间后重试")
 )
@@ -218,6 +220,11 @@ func ExpectedAssetName(version SemVer, goos, goarch string) (string, error) {
 			return "", fmt.Errorf("当前平台架构 %s/%s 暂不支持自动更新", goos, goarch)
 		}
 		return fmt.Sprintf("interweave-%s-windows-x64.exe", version.String()), nil
+	case "linux":
+		if goarch != "" && goarch != "amd64" {
+			return "", fmt.Errorf("当前平台架构 %s/%s 暂不支持自动更新", goos, goarch)
+		}
+		return fmt.Sprintf("interweave-%s-linux-x64.deb", version.String()), nil
 	default:
 		return "", fmt.Errorf("当前系统 %s 暂不支持自动更新", goos)
 	}
@@ -296,7 +303,7 @@ func (c *ReleaseClient) FetchLatestStable(ctx context.Context) (*ReleaseInfo, er
 				return info, nil
 			} else if ctx.Err() != nil {
 				return nil, ctx.Err()
-			} else if errors.Is(fbErr, context.Canceled) || errors.Is(fbErr, context.DeadlineExceeded) || errors.Is(fbErr, ErrNoReleaseFound) || errors.Is(fbErr, ErrIncompleteRelease) {
+			} else if errors.Is(fbErr, context.Canceled) || errors.Is(fbErr, context.DeadlineExceeded) || errors.Is(fbErr, ErrNoReleaseFound) || errors.Is(fbErr, ErrIncompleteRelease) || errors.Is(fbErr, ErrPlatformAssetUnavailable) {
 				return nil, fbErr
 			}
 			return nil, ErrRateLimited
@@ -565,8 +572,11 @@ func (c *ReleaseClient) buildReleaseInfo(dto *githubReleaseDTO, version SemVer) 
 			checksumsURL = a.BrowserDownloadURL
 		}
 	}
-	if assetURL == "" || checksumsURL == "" {
+	if checksumsURL == "" {
 		return nil, ErrIncompleteRelease
+	}
+	if assetURL == "" {
+		return nil, ErrPlatformAssetUnavailable
 	}
 	parsedAsset, err := url.Parse(assetURL)
 	if err != nil || !c.isAllowedURL(parsedAsset) {

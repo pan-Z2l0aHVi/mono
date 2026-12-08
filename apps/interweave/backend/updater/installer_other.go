@@ -1,4 +1,4 @@
-//go:build !darwin && !windows
+//go:build !darwin && !windows && !linux
 
 package updater
 
@@ -26,8 +26,8 @@ func (u *unsupportedInstaller) InstallAndRelaunch(ctx context.Context, req Insta
 	return errors.New("当前平台暂不支持原地自动更新")
 }
 
-func (u *unsupportedInstaller) OpenDownloadedPackage(ctx context.Context, stagedPath string) error {
-	return nil
+func (u *unsupportedInstaller) OpenDownloadedPackage(ctx context.Context, stagedPath string) (string, error) {
+	return stagedPath, nil
 }
 
 func runApplyUpdate(args ApplyUpdateArgs) error {

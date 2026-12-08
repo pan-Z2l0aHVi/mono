@@ -102,9 +102,9 @@ func (d *darwinInstaller) Prepare(ctx context.Context, stagedPath string, releas
 	return nil
 }
 
-func (d *darwinInstaller) OpenDownloadedPackage(ctx context.Context, stagedPath string) error {
+func (d *darwinInstaller) OpenDownloadedPackage(ctx context.Context, stagedPath string) (string, error) {
 	cmd := exec.CommandContext(ctx, "open", stagedPath)
-	return cmd.Start()
+	return stagedPath, cmd.Start()
 }
 
 func (d *darwinInstaller) InstallAndRelaunch(ctx context.Context, req InstallRequest) error {

@@ -28,7 +28,7 @@ import { MonoDigits } from '@/components/mono-digits'
 import { selectLitEditor, useEditorFocusRestore } from '@/composables/useEditorFocusRestore'
 import { useOverlayScrollbarsViewport } from '@/composables/useOverlayScrollbarsViewport'
 import type { LibraryQueueItem } from '@/services/library'
-import { isWindowsPlatform } from '@/services/runtime'
+import { supportsMixedFileDirectoryPicker } from '@/services/runtime'
 import type { ResourceSourceView, TagColor } from '@/stores/library'
 
 import { ResourceKind } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
@@ -86,7 +86,7 @@ defineExpose({
   }
 })
 
-const isWindows = computed(() => isWindowsPlatform())
+const usesSeparatedPicker = computed(() => !supportsMixedFileDirectoryPicker())
 const pickerDropdownRef = ref<WebUiDropdown | null>(null)
 const dragActive = ref(false)
 
@@ -392,11 +392,16 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
           </div>
         </div>
         <!--
-          Windows 原生文件对话框（IFileOpenDialog）不支持同时混选文件与文件夹，
-          同时开启两 flag 会退化为仅选文件夹；因此在 Windows 上点按上传区弹出轻量菜单区分两种选择，
-          macOS / Linux 仍直接唤起统一面板。
+          Windows（IFileOpenDialog）与 Linux（GTK4 FileChooser）原生文件对话框均不支持同时混选
+          文件与文件夹，同时开启两 flag 会退化为仅选文件夹；因此非 macOS 平台弹出轻量菜单区分两种选择，
+          macOS 直接唤起统一面板。
         -->
-        <web-ui-dropdown v-if="isWindows" ref="pickerDropdownRef" placement="bottom" class="grid h-full w-full">
+        <web-ui-dropdown
+          v-if="usesSeparatedPicker"
+          ref="pickerDropdownRef"
+          placement="bottom"
+          class="grid h-full w-full"
+        >
           <button
             slot="trigger"
             type="button"

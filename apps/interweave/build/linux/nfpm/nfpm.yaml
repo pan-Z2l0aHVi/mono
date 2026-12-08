@@ -1,0 +1,25 @@
+name: 'interweave'
+arch: ${GOARCH}
+platform: 'linux'
+version: '0.2.4'
+section: 'utils'
+priority: 'optional'
+maintainer: 'greypan <dev@greypan.local>'
+description: 'Interweave desktop application'
+vendor: 'greypan'
+homepage: 'https://github.com/pan-Z2l0aHVi/mono/tree/main/apps/interweave'
+license: 'MIT'
+release: '1'
+
+contents:
+  - src: './bin/interweave'
+    dst: '/usr/local/bin/interweave'
+  - src: './build/appicon.png'
+    dst: '/usr/share/icons/hicolor/512x512/apps/interweave.png'
+  - src: './bin/com.greypan.interweave.desktop'
+    dst: '/usr/share/applications/com.greypan.interweave.desktop'
+
+# Runtime dependencies for Wails v3.1.0 GTK4 + WebKitGTK 6.0 stack.
+depends:
+  - libgtk-4-1
+  - libwebkitgtk-6.0-4

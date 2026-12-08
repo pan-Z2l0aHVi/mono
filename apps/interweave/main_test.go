@@ -96,8 +96,15 @@ func TestWindowsOptionsAnchorWebView2ToTaggedDataDir(t *testing.T) {
 }
 
 func TestLinuxOptionsKeepAppAliveInLightMode(t *testing.T) {
-	if !linuxOptions().DisableQuitOnLastWindowClosed {
+	opts := linuxOptions()
+	if !opts.DisableQuitOnLastWindowClosed {
 		t.Fatal("expected Linux app to survive WebView destruction in light mode")
+	}
+	if got, want := opts.ApplicationID, singleInstanceUniqueID(); got != want {
+		t.Fatalf("Linux ApplicationID = %q, want %q", got, want)
+	}
+	if opts.ProgramName != "" {
+		t.Fatalf("Linux ProgramName = %q, want empty so Wayland app_id inherits ApplicationID", opts.ProgramName)
 	}
 }
 
