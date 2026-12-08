@@ -1495,8 +1495,14 @@ function matrixEntries(text) {
 {
   const verify = matrixEntries(workflowText['wails-verify.yml'])
   const release = matrixEntries(workflowText['wails-release.yml'])
-  assert.deepEqual(release, verify, 'the verified native matrix must be the release matrix')
-  assert.equal(verify.length, 2)
+  for (const entry of release) {
+    assert.ok(
+      verify.some(candidate => JSON.stringify(candidate) === JSON.stringify(entry)),
+      `every release matrix entry must be verified by wails-verify.yml (${entry.name})`
+    )
+  }
+  assert.equal(verify.length, 3)
+  assert.equal(release.length, 2)
   const scripts = JSON.parse(fs.readFileSync(path.join(repoRoot, 'apps/interweave/package.json'), 'utf8')).scripts
   const artifactNames = new Set()
   for (const entry of verify) {
@@ -1504,10 +1510,23 @@ function matrixEntries(text) {
     assert.notEqual(entry.command, 'build', 'native jobs must call platform-specific build scripts')
     assert.ok(!artifactNames.has(entry['artifact-name']), 'native artifact names must be unique')
     artifactNames.add(entry['artifact-name'])
-    assert.match(entry['artifact-path'], /\.(dmg|exe)$/)
+    assert.match(entry['artifact-path'], /\.(dmg|exe|deb)$/)
   }
   assert.ok(verify.some(entry => entry.runner.startsWith('macos-') && entry.command === 'build:macos'))
   assert.ok(verify.some(entry => entry.runner.startsWith('windows-') && entry.command === 'build:windows'))
+  assert.ok(
+    verify.some(
+      entry =>
+        entry.runner.startsWith('ubuntu-') &&
+        entry.command === 'build:linux' &&
+        entry['artifact-path'] === 'apps/interweave/bin/interweave.deb'
+    )
+  )
+  assert.match(workflowJob(workflowText['wails-verify.yml'], 'build'), /wails: 'true'/)
+  assert.match(
+    namedStep(workflowJob(workflowText['ci.yml'], 'warm-ci-caches'), 'Warm Go module and build caches'),
+    /GOOS=linux GOARCH=amd64 CGO_ENABLED=1[\s\S]*go build -tags production/
+  )
   assert.match(namedStep(workflowText['wails-verify.yml'], 'Upload verification artifact'), /if-no-files-found: error/)
   assert.match(namedStep(workflowText['wails-release.yml'], 'Upload release artifact'), /overwrite: true/)
 }

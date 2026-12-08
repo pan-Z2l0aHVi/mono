@@ -109,9 +109,10 @@ func (w *windowsInstaller) Prepare(ctx context.Context, stagedPath string, relea
 	return nil
 }
 
-func (w *windowsInstaller) OpenDownloadedPackage(ctx context.Context, stagedPath string) error {
-	cmd := exec.CommandContext(ctx, "explorer.exe", "/select,"+filepath.Clean(stagedPath))
-	return cmd.Start()
+func (w *windowsInstaller) OpenDownloadedPackage(ctx context.Context, stagedPath string) (string, error) {
+	cleanPath := filepath.Clean(stagedPath)
+	cmd := exec.CommandContext(ctx, "explorer.exe", "/select,"+cleanPath)
+	return cleanPath, cmd.Start()
 }
 
 func (w *windowsInstaller) InstallAndRelaunch(ctx context.Context, req InstallRequest) error {

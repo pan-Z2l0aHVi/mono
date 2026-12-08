@@ -76,6 +76,16 @@ export function isWindowsPlatform(): boolean {
 }
 
 /**
+ * 当前平台原生文件对话框是否支持在单个面板内同时混选文件与文件夹。
+ * 仅 macOS（NSOpenPanel）支持混选；Windows（IFileOpenDialog）与 Linux（GTK4 FileChooser）
+ * 同时开启两项时会退化为仅选文件夹，因此需要分离入口。
+ */
+export function supportsMixedFileDirectoryPicker(): boolean {
+  const os = wailsPlatformOS()
+  return os !== 'windows' && os !== 'linux'
+}
+
+/**
  * 判断事件是否按下平台主修饰键（macOS 为 Command，Windows/Linux 为 Ctrl）。
  * 默认要求不同时按住另一个主修饰键，避免多修饰键误判。
  */

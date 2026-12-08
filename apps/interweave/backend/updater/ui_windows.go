@@ -337,7 +337,7 @@ func (u *windowsTaskDialogUI) buildPackedConfig(snap UISnapshot) ([taskDialogCon
 			{ButtonID: idCancel, ButtonText: pinStr(labelOr(snap.PrimaryButtonLabel, "取消"))},
 		}
 		defaultBtn = idCancel
-	case StateUpToDate:
+	case StateUpToDate, StateExternalPackageOpened:
 		btnSpecs = []taskDialogButtonSpec{
 			{ButtonID: btnOK, ButtonText: pinStr(labelOr(snap.PrimaryButtonLabel, "好"))},
 		}

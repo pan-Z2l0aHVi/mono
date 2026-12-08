@@ -17,14 +17,15 @@ import (
 type State string
 
 const (
-	StateIdle           State = "idle"
-	StateChecking       State = "checking"
-	StateUpToDate       State = "up-to-date"
-	StateAvailable      State = "available"
-	StateDownloading    State = "downloading"
-	StateReadyToInstall State = "ready-to-install"
-	StateInstalling     State = "installing"
-	StateError          State = "error"
+	StateIdle                  State = "idle"
+	StateChecking              State = "checking"
+	StateUpToDate              State = "up-to-date"
+	StateAvailable             State = "available"
+	StateDownloading           State = "downloading"
+	StateReadyToInstall        State = "ready-to-install"
+	StateInstalling            State = "installing"
+	StateExternalPackageOpened State = "external-package-opened"
+	StateError                 State = "error"
 )
 
 // UIEventKind 表示原生更新弹窗回传给状态机的用户动作类型。
@@ -84,6 +85,7 @@ const (
 	TargetWritable TargetWriteStatus = iota
 	TargetNeedsElevation
 	TargetReadOnly
+	TargetExternalInstaller
 )
 
 // ErrAuthCanceled 表示用户在系统管理员授权框或 UAC 弹窗中点击了取消。
@@ -106,7 +108,7 @@ type Installer interface {
 	// InstallAndRelaunch 执行三阶段无死锁交接（授权握手 → 通知主进程退出 → 原地替换与清理 .bak → 普通用户态重启）。
 	InstallAndRelaunch(ctx context.Context, req InstallRequest) error
 	// OpenDownloadedPackage 在物理只读降级路径下打开已下载的 .dmg 或在资源管理器中选中新 .exe。
-	OpenDownloadedPackage(ctx context.Context, stagedPath string) error
+	OpenDownloadedPackage(ctx context.Context, stagedPath string) (string, error)
 }
 
 // ReleaseFetcher 抽象 GitHub Releases 检查与下载能力，便于纯 Go 状态机单测 mock。
@@ -139,6 +141,7 @@ type stagedPackage struct {
 	filePath       string
 	expectedSHA256 string
 	sessionDir     string
+	externalMode   bool
 }
 
 // Controller 是纯 Go 更新状态机：单协程串行消费所有 UI 事件，维护单调 sessionID、
@@ -528,6 +531,13 @@ func (c *Controller) startDownload(sid uint64, release *ReleaseInfo) {
 			}
 		}
 
+		externalMode := false
+		if c.installer != nil {
+			if st, _, checkErr := c.installer.CheckTargetWritable(); checkErr == nil && st == TargetExternalInstaller {
+				externalMode = true
+			}
+		}
+
 		c.mu.Lock()
 		if c.closed || c.sessionID != sid || c.state != StateDownloading {
 			c.mu.Unlock()
@@ -540,6 +550,7 @@ func (c *Controller) startDownload(sid uint64, release *ReleaseInfo) {
 			filePath:       filePath,
 			expectedSHA256: expectedHash,
 			sessionDir:     sessionDir,
+			externalMode:   externalMode,
 		}
 		readySnap := c.buildReadySnapshotLocked(sid, release)
 		c.mu.Unlock()
@@ -599,8 +610,33 @@ func (c *Controller) startInstall(sid uint64) {
 			c.failSession(sid, i18n.Tf(c.locale(), i18n.KeyUpdaterErrCheckPermFailed, err), c.releasePageURL(staged.release))
 			return
 		}
+		if status == TargetExternalInstaller {
+			openedPath, openErr := c.installer.OpenDownloadedPackage(context.Background(), staged.filePath)
+			if openErr != nil {
+				c.failSession(sid, i18n.Tf(c.locale(), i18n.KeyUpdaterErrInstallFailed, openErr), c.releasePageURL(staged.release))
+				return
+			}
+			c.mu.Lock()
+			if c.closed || c.sessionID != sid {
+				c.mu.Unlock()
+				return
+			}
+			c.state = StateExternalPackageOpened
+			snap := UISnapshot{
+				SessionID:      sid,
+				State:          StateExternalPackageOpened,
+				Title:          i18n.T(c.locale(), i18n.KeyUpdaterExternalOpenedTitle),
+				Message:        i18n.Tf(c.locale(), i18n.KeyUpdaterExternalOpenedMessage, openedPath),
+				CurrentVersion: c.currentVersion.String(),
+				TargetVersion:  staged.release.Version.String(),
+				ReleaseURL:     c.releasePageURL(staged.release),
+			}
+			c.mu.Unlock()
+			c.render(snap)
+			return
+		}
 		if status == TargetReadOnly {
-			_ = c.installer.OpenDownloadedPackage(context.Background(), staged.filePath)
+			_, _ = c.installer.OpenDownloadedPackage(context.Background(), staged.filePath)
 			msg := i18n.T(c.locale(), i18n.KeyUpdaterErrReadOnlyTarget)
 			if reason != "" {
 				msg = fmt.Sprintf("%s（%s）", msg, reason)
@@ -664,14 +700,22 @@ func (c *Controller) failSession(sid uint64, msg string, releaseURL string) {
 }
 
 func (c *Controller) buildReadySnapshotLocked(sid uint64, release *ReleaseInfo) UISnapshot {
+	loc := c.locale()
+	msg := i18n.T(loc, i18n.KeyUpdaterReadyMessage)
+	primaryLabel := ""
+	if c.staged != nil && c.staged.externalMode {
+		msg = i18n.T(loc, i18n.KeyUpdaterReadyExternalMessage)
+		primaryLabel = i18n.T(loc, i18n.KeyUpdaterBtnOpenPackage)
+	}
 	return UISnapshot{
-		SessionID:      sid,
-		State:          StateReadyToInstall,
-		Title:          i18n.Tf(c.locale(), i18n.KeyUpdaterReadyTitle, release.Version.String()),
-		Message:        i18n.T(c.locale(), i18n.KeyUpdaterReadyMessage),
-		CurrentVersion: c.currentVersion.String(),
-		TargetVersion:  release.Version.String(),
-		ReleaseURL:     c.releasePageURL(release),
+		SessionID:          sid,
+		State:              StateReadyToInstall,
+		Title:              i18n.Tf(loc, i18n.KeyUpdaterReadyTitle, release.Version.String()),
+		Message:            msg,
+		CurrentVersion:     c.currentVersion.String(),
+		TargetVersion:      release.Version.String(),
+		ReleaseURL:         c.releasePageURL(release),
+		PrimaryButtonLabel: primaryLabel,
 	}
 }
 
@@ -700,6 +744,8 @@ func (c *Controller) localizeError(err error) string {
 		return i18n.T(loc, i18n.KeyUpdaterErrNoReleaseFound)
 	case errors.Is(err, ErrIncompleteRelease):
 		return i18n.T(loc, i18n.KeyUpdaterErrIncompleteRelease)
+	case errors.Is(err, ErrPlatformAssetUnavailable):
+		return i18n.T(loc, i18n.KeyUpdaterErrPlatformAssetUnavailable)
 	case errors.Is(err, ErrInsufficientDiskSpace):
 		return i18n.T(loc, i18n.KeyUpdaterErrInsufficientDisk)
 	case errors.Is(err, ErrAuthCanceled):
@@ -726,8 +772,12 @@ func (c *Controller) decorateSnapshot(snap UISnapshot) UISnapshot {
 		snap.PrimaryButtonLabel = i18n.T(loc, i18n.KeyUpdaterBtnInstallUpdate)
 		snap.SecondaryButtonLabel = i18n.T(loc, i18n.KeyUpdaterBtnLater)
 	case StateReadyToInstall:
-		snap.PrimaryButtonLabel = i18n.T(loc, i18n.KeyUpdaterBtnRestartAndInstall)
+		if snap.PrimaryButtonLabel == "" {
+			snap.PrimaryButtonLabel = i18n.T(loc, i18n.KeyUpdaterBtnRestartAndInstall)
+		}
 		snap.SecondaryButtonLabel = i18n.T(loc, i18n.KeyUpdaterBtnLater)
+	case StateExternalPackageOpened:
+		snap.PrimaryButtonLabel = i18n.T(loc, i18n.KeyUpdaterBtnClose)
 	case StateError:
 		snap.PrimaryButtonLabel = i18n.T(loc, i18n.KeyUpdaterBtnClose)
 		if snap.CanOpenDownloads {

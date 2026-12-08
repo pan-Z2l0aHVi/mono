@@ -4,7 +4,7 @@
 //   node scripts/sync-version.mjs          # 同步版本到 build/config.yml 与平台产物
 //   node scripts/sync-version.mjs --check  # 仅校验（CI 用），不修改文件
 //
-// 同步链路：package.json → build/config.yml + Info.plist / Info.dev.plist / wails.exe.manifest / info.json
+// 同步链路：package.json → build/config.yml + Info.plist / Info.dev.plist / wails.exe.manifest / info.json / nfpm.yaml
 //
 // 读判据与写落点共用下面同一张表：否则「校验通过」和「写入完成」各自漂移，而 CI 只看得见前者。
 //
@@ -47,6 +47,10 @@ const generatedVersionFiles = [
   {
     path: new URL('../build/windows/info.json', import.meta.url),
     values: [/"file_version":\s*"([^"]+)"/dg, /"ProductVersion":\s*"([^"]+)"/dg]
+  },
+  {
+    path: new URL('../build/linux/nfpm/nfpm.yaml', import.meta.url),
+    values: [/^version:\s*['"]([^'"]+)['"]$/dgm]
   }
 ]
 

@@ -22,7 +22,7 @@ fs.writeFileSync(
 fs.chmodSync(pnpm, 0o755)
 
 const expected =
-  process.platform === 'darwin' ? 'build:macos:app' : process.platform === 'win32' ? 'build:windows' : 'build:frontend'
+  process.platform === 'darwin' ? 'build:macos:app' : process.platform === 'win32' ? 'build:windows' : 'build:linux:bin'
 
 function run(exitCode = '0', extraEnv = {}) {
   const env = { ...process.env }

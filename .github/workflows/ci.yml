@@ -128,18 +128,23 @@ jobs:
         run: pnpm exec playwright install chromium
 
       # apps/interweave/main.go:28 含 `//go:embed all:frontend/dist`；无 dist 时 go vet 必败并阻断 post-save。
-      # 仅用临时点文件占位并经 trap 在同一步清理，预热 GOMODCACHE 与非 -race GOCACHE。
+      # 仅用临时点文件占位并经 trap 在同一步清理，预热 GOMODCACHE、非 -race GOCACHE 以及 Linux 生产 CGO 缓存。
       - name: Warm Go module and build caches
         shell: bash
         run: |
           set -euo pipefail
-          trap 'rm -rf apps/interweave/frontend/dist' EXIT
-          mkdir -p apps/interweave/frontend/dist
-          touch apps/interweave/frontend/dist/.keep
+          repo_root="$(pwd)"
+          trap 'rm -rf "$repo_root/apps/interweave/frontend/dist" "$RUNNER_TEMP/interweave-warm"' EXIT
+          mkdir -p "$repo_root/apps/interweave/frontend/dist"
+          touch "$repo_root/apps/interweave/frontend/dist/.keep"
           while IFS= read -r mod_file; do
             mod_dir="$(dirname "$mod_file")"
             (cd "$mod_dir" && go vet ./...)
           done < <(find apps -maxdepth 2 -name go.mod | sort)
+          (
+            cd "$repo_root/apps/interweave"
+            GOOS=linux GOARCH=amd64 CGO_ENABLED=1               go build -tags production -trimpath -buildvcs=false -ldflags="-w -s" -o "$RUNNER_TEMP/interweave-warm" .
+          )
 
       - name: Cache cspell results
         uses: actions/cache@v5
