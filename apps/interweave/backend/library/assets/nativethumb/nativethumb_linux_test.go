@@ -1,6 +1,6 @@
 //go:build linux
 
-package assets
+package nativethumb
 
 import (
 	"context"
@@ -32,7 +32,7 @@ func TestExtractLinuxVideoThumbFallsBackToFFmpegWithSafeFlags(t *testing.T) {
 		},
 	}
 
-	got, err := extractLinuxThumbnailWithDeps(context.Background(), "-weird.mp4", nativeThumbVideoFrame, 400, deps)
+	got, err := extractLinuxThumbnailWithDeps(context.Background(), "-weird.mp4", ModeVideoFrame, 400, deps)
 	if err != nil {
 		t.Fatalf("extractLinuxThumbnailWithDeps: %v", err)
 	}
@@ -57,8 +57,8 @@ func TestExtractLinuxPDFThumbAndNonPDFReject(t *testing.T) {
 	depsMissing := linuxThumbDeps{
 		lookPath: func(string) (string, error) { return "", exec.ErrNotFound },
 	}
-	if _, err := extractLinuxThumbnailWithDeps(context.Background(), "notes.docx", nativeThumbStill, 400, depsMissing); !errors.Is(err, ErrUnsupportedThumbnail) {
-		t.Fatalf("non-pdf still err = %v, want ErrUnsupportedThumbnail", err)
+	if _, err := extractLinuxThumbnailWithDeps(context.Background(), "notes.docx", ModeStill, 400, depsMissing); !errors.Is(err, ErrUnsupported) {
+		t.Fatalf("non-pdf still err = %v, want ErrUnsupported", err)
 	}
 
 	depsPDF := linuxThumbDeps{
@@ -82,7 +82,7 @@ func TestExtractLinuxPDFThumbAndNonPDFReject(t *testing.T) {
 			return nil, nil
 		},
 	}
-	got, err := extractLinuxThumbnailWithDeps(context.Background(), "sample.pdf", nativeThumbStill, 400, depsPDF)
+	got, err := extractLinuxThumbnailWithDeps(context.Background(), "sample.pdf", ModeStill, 400, depsPDF)
 	if err != nil {
 		t.Fatalf("extractLinuxThumbnailWithDeps PDF: %v", err)
 	}

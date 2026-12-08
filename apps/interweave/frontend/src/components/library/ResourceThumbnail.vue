@@ -7,8 +7,12 @@ import type { ResourceKind, ResourceSourceView } from '@/stores/library'
 
 import AdaptiveThumbnailSlots from './AdaptiveThumbnailSlots.vue'
 import { resourceIcon, resourceKindClass, unavailableResourceIcon } from './presentation'
-import { appendVideoPosterFragment } from './thumbnail'
-import { getThumbnailVersion, markThumbnailKnownCached } from './thumbnailState'
+import {
+  getThumbnailVersion,
+  isThumbnailKnownFailed,
+  markThumbnailKnownCached,
+  markThumbnailKnownFailed
+} from './thumbnailState'
 
 const LOADING_REVEAL_DELAY_MS = 250
 
@@ -30,15 +34,12 @@ const containerRef = ref<HTMLElement | null>(null)
 const faviconRef = ref<HTMLImageElement | null>(null)
 const slotImgRefs = ref<[HTMLImageElement | null, HTMLImageElement | null]>([null, null])
 const imageRef = ref<HTMLImageElement | null>(null)
-const videoRef = ref<HTMLVideoElement | null>(null)
 const faviconReady = ref(false)
 const faviconFailed = ref(false)
 const favicon = computed(() => (props.source?.type === 'url' ? props.source.metadata?.faviconUrl || '' : ''))
 
 const imageReady = ref(false)
 const mediaFailed = ref(false)
-const videoReady = ref(false)
-const videoFailed = ref(false)
 const showPendingIndicators = ref(false)
 const mediaKey = ref(0)
 
@@ -52,7 +53,12 @@ const isSupportedServerThumbKind = computed(
   () => props.kind === 'image' || props.kind === 'video' || props.kind === 'audio' || props.kind === 'document'
 )
 
-const skipServerThumb = computed(() => !props.thumbnailUrl || !isSupportedServerThumbKind.value)
+const skipServerThumb = computed(
+  () =>
+    !props.thumbnailUrl ||
+    !isSupportedServerThumbKind.value ||
+    Boolean(props.source?.id && isThumbnailKnownFailed(props.source.id, props.source.location))
+)
 
 const adaptive = useAdaptiveThumbnailUrl({
   targetRef: containerRef,
@@ -64,6 +70,11 @@ const adaptive = useAdaptiveThumbnailUrl({
   onLoad: () => {
     if (props.source?.id) {
       markThumbnailKnownCached(props.source.id, props.source.location)
+    }
+  },
+  onError: () => {
+    if (props.source?.id) {
+      markThumbnailKnownFailed(props.source.id, props.source.location)
     }
   }
 })
@@ -80,15 +91,8 @@ const displayImageFallbackUrl = computed(() => {
   return null
 })
 
-// 远程视频 URL 兜底地址：仅在后端缩略图未缓存（404）时启用轻量 <video preload="metadata"> 绘制首帧；
-// 本地 file 视频严格走后端原生抽帧，绝不在列表层创建 <video>。
-const displayVideoFallbackUrl = computed(() => {
-  if (props.kind !== 'video') return null
-  if (props.source?.type !== 'url' || props.source.available === false || !props.source.location) return null
-  return appendVideoPosterFragment(props.source.location)
-})
-
 // 正式与待添加的图像/视频/音乐/文档来源均优先走后端缩略图；失效 file 来源仍可命中离线缩略图缓存。
+// 后端视频缩略图 404 时直接回退静态图标，绝不在列表层创建离屏 <video>。
 const serverThumbActive = computed(
   () => !skipServerThumb.value && !adaptive.failed.value && Boolean(adaptive.activeSrc.value)
 )
@@ -98,18 +102,8 @@ const imageFallbackActive = computed(
     props.kind === 'image' && !serverThumbActive.value && Boolean(displayImageFallbackUrl.value) && !mediaFailed.value
 )
 
-const videoFallbackActive = computed(
-  () =>
-    props.kind === 'video' && !serverThumbActive.value && Boolean(displayVideoFallbackUrl.value) && !videoFailed.value
-)
-
 const faviconActive = computed(
-  () =>
-    Boolean(favicon.value) &&
-    !faviconFailed.value &&
-    !serverThumbActive.value &&
-    !imageFallbackActive.value &&
-    !videoFallbackActive.value
+  () => Boolean(favicon.value) && !faviconFailed.value && !serverThumbActive.value && !imageFallbackActive.value
 )
 
 function isImageElementComplete(el: HTMLImageElement | null, expectedSrc: string | null): boolean {
@@ -130,10 +124,6 @@ const imageFallbackIsReady = computed(
     (imageReady.value || isImageElementComplete(imageRef.value, displayImageFallbackUrl.value))
 )
 
-const videoFallbackIsReady = computed(
-  () => videoFallbackActive.value && (videoReady.value || (videoRef.value?.readyState ?? 0) >= 2)
-)
-
 const faviconIsReady = computed(
   () => faviconActive.value && (faviconReady.value || isImageElementComplete(faviconRef.value, favicon.value))
 )
@@ -141,7 +131,6 @@ const faviconIsReady = computed(
 const isMediaLoading = computed(() => {
   if (serverThumbActive.value) return !serverThumbIsReady.value
   if (imageFallbackActive.value) return !imageFallbackIsReady.value
-  if (videoFallbackActive.value) return !videoFallbackIsReady.value
   if (faviconActive.value) return !faviconIsReady.value
   return false
 })
@@ -151,7 +140,7 @@ const showLoadingSpinner = computed(() => isMediaLoading.value && showPendingInd
 // 通用防闪烁：图片/favicon 在 250ms 内加载期间不展示 fallback icon 与 loading，避免命中缓存或本地快速加载时一闪而过；
 // 仅在无媒体源、加载失败或超过 250ms 仍未就绪时展示占位图标。
 const showFallback = computed(() => {
-  if (serverThumbIsReady.value || imageFallbackIsReady.value || videoFallbackIsReady.value || faviconIsReady.value) {
+  if (serverThumbIsReady.value || imageFallbackIsReady.value || faviconIsReady.value) {
     return false
   }
   if (isMediaLoading.value) return showPendingIndicators.value
@@ -211,8 +200,6 @@ watch(
     }
     imageReady.value = false
     mediaFailed.value = false
-    videoReady.value = false
-    videoFailed.value = false
     faviconReady.value = false
     faviconFailed.value = false
     clearPendingIndicators()
@@ -244,16 +231,6 @@ function handleImageLoad() {
 function handleMediaError() {
   mediaFailed.value = true
   imageReady.value = false
-}
-
-function handleVideoFallbackLoad() {
-  videoReady.value = true
-  videoFailed.value = false
-}
-
-function handleVideoFallbackError() {
-  videoFailed.value = true
-  videoReady.value = false
 }
 </script>
 
@@ -301,20 +278,6 @@ function handleVideoFallbackError() {
         decoding="async"
         @load="handleImageLoad"
         @error="handleMediaError"
-      />
-      <video
-        v-if="videoFallbackActive"
-        :key="`video-${mediaKey}`"
-        ref="videoRef"
-        data-video-cover-fallback
-        :src="displayVideoFallbackUrl ?? undefined"
-        preload="metadata"
-        muted
-        playsinline
-        class="pointer-events-none size-full object-cover [-webkit-user-drag:none]"
-        :class="videoFallbackIsReady ? 'opacity-100' : 'opacity-0'"
-        @loadeddata="handleVideoFallbackLoad"
-        @error="handleVideoFallbackError"
       />
       <web-ui-icon
         v-if="showFallback"

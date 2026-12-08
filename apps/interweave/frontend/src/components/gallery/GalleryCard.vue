@@ -3,8 +3,12 @@ import { lucideFilm, lucideImage, lucideMusic, lucidePlay } from '@greypan/web-u
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import AdaptiveThumbnailSlots from '@/components/library/AdaptiveThumbnailSlots.vue'
-import { appendVideoPosterFragment } from '@/components/library/thumbnail'
-import { getThumbnailVersion, markThumbnailKnownCached } from '@/components/library/thumbnailState'
+import {
+  getThumbnailVersion,
+  isThumbnailKnownFailed,
+  markThumbnailKnownCached,
+  markThumbnailKnownFailed
+} from '@/components/library/thumbnailState'
 import { useAdaptiveThumbnailUrl } from '@/composables/useAdaptiveThumbnailUrl'
 import { useDelayedLoading } from '@/composables/useDelayedLoading'
 import { releaseVideoElement } from '@/composables/useGalleryMediaControllers'
@@ -40,8 +44,6 @@ const thumbTargetRef = ref<HTMLElement | null>(null)
 const fallbackImgRef = ref<HTMLImageElement | null>(null)
 const fallbackLoaded = ref(false)
 const fallbackFailed = ref(false)
-const videoCoverReady = ref(false)
-const videoCoverFailed = ref(false)
 const videoElRef = ref<HTMLVideoElement | null>(null)
 const videoProgress = ref(0)
 const videoCurrentTimeSec = ref(0)
@@ -92,7 +94,13 @@ watch(
 
 const preferredSource = computed(() => props.resource.preferred ?? null)
 const thumbVersion = computed(() => getThumbnailVersion(preferredSource.value?.id))
-const skipServerThumb = computed(() => !preferredSource.value?.thumbnailUrl)
+const skipServerThumb = computed(
+  () =>
+    !preferredSource.value?.thumbnailUrl ||
+    Boolean(
+      preferredSource.value?.id && isThumbnailKnownFailed(preferredSource.value.id, preferredSource.value.location)
+    )
+)
 
 const effectiveDimensions = computed(() => {
   const pw = props.resource.preferred?.width ?? 0
@@ -128,6 +136,12 @@ const adaptive = useAdaptiveThumbnailUrl({
     if (preferred?.id) {
       markThumbnailKnownCached(preferred.id, preferred.location)
     }
+  },
+  onError: () => {
+    const preferred = preferredSource.value
+    if (preferred?.id) {
+      markThumbnailKnownFailed(preferred.id, preferred.location)
+    }
   }
 })
 
@@ -144,14 +158,6 @@ const imageFallbackActive = computed(() => Boolean(imageFallbackSrc.value) && !f
 
 const imgFallbackReferrerPolicy = computed(() => (preferredSource.value?.type === 'url' ? 'no-referrer' : undefined))
 
-const videoCoverFallbackUrl = computed(() => {
-  const preferred = props.resource.preferred
-  if (!isVideo.value || preferred?.type !== 'url' || !props.resource.available || !originalMediaUrl.value) {
-    return ''
-  }
-  return appendVideoPosterFragment(originalMediaUrl.value)
-})
-
 const canPlayHoverVideo = computed(
   () =>
     !props.selectionMode &&
@@ -161,39 +167,10 @@ const canPlayHoverVideo = computed(
     Boolean(originalMediaUrl.value)
 )
 
-const videoCoverFallbackActive = computed(
-  () =>
-    isVideo.value &&
-    !canPlayHoverVideo.value &&
-    !serverThumbActive.value &&
-    Boolean(videoCoverFallbackUrl.value) &&
-    !videoCoverFailed.value
-)
-
 const hasVisibleMedia = computed(
-  () =>
-    (serverThumbActive.value && adaptive.isReady.value) ||
-    (imageFallbackActive.value && fallbackLoaded.value) ||
-    (videoCoverFallbackActive.value && videoCoverReady.value)
+  () => (serverThumbActive.value && adaptive.isReady.value) || (imageFallbackActive.value && fallbackLoaded.value)
 )
-const hasPendingMedia = computed(
-  () => serverThumbActive.value || imageFallbackActive.value || videoCoverFallbackActive.value
-)
-
-watch(
-  () =>
-    [
-      props.resource.id,
-      preferredSource.value?.id,
-      preferredSource.value?.location,
-      preferredSource.value?.thumbnailUrl,
-      thumbVersion.value
-    ] as const,
-  () => {
-    videoCoverReady.value = false
-    videoCoverFailed.value = false
-  }
-)
+const hasPendingMedia = computed(() => serverThumbActive.value || imageFallbackActive.value)
 
 watch([() => props.resource.id, imageFallbackSrc], () => {
   fallbackFailed.value = false
@@ -348,26 +325,6 @@ function handleFallbackImageLoad(event: Event) {
     if (preferred && ((preferred.width ?? 0) <= 0 || (preferred.height ?? 0) <= 0)) {
       localDimensions.value = { width: img.naturalWidth, height: img.naturalHeight }
       emit('mediaMetaObserved', preferred.id, img.naturalWidth, img.naturalHeight, 0)
-    }
-  }
-}
-
-function handleVideoCoverLoadedMetadata(event: Event) {
-  const video = event.target as HTMLVideoElement | null
-  if (!video) return
-  if (video.readyState >= 1) {
-    videoCoverReady.value = true
-  }
-  const preferred = props.resource.preferred
-  const w = video.videoWidth || 0
-  const h = video.videoHeight || 0
-  const durSec = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0
-  const durMs = durSec > 0 ? Math.round(durSec * 1000) : 0
-  if (durMs > 0) localDurationMs.value = durMs
-  if (w > 0 && h > 0) localDimensions.value = { width: w, height: h }
-  if (preferred && ((preferred.width ?? 0) <= 0 || (preferred.height ?? 0) <= 0 || (preferred.durationMs ?? 0) <= 0)) {
-    if (w > 0 || durMs > 0) {
-      emit('mediaMetaObserved', preferred.id, w, h, durMs)
     }
   }
 }
@@ -683,20 +640,6 @@ onBeforeUnmount(() => {
           :class="fallbackLoaded ? 'opacity-100' : 'opacity-0'"
           @load="handleFallbackImageLoad"
           @error="fallbackFailed = true"
-        />
-
-        <video
-          v-else-if="videoCoverFallbackActive"
-          data-video-cover-fallback
-          :src="videoCoverFallbackUrl"
-          preload="metadata"
-          muted
-          playsinline
-          class="pointer-events-none w-full h-full object-cover transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-          :class="videoCoverReady ? 'opacity-100' : 'opacity-0'"
-          @loadedmetadata="handleVideoCoverLoadedMetadata"
-          @loadeddata="videoCoverReady = true"
-          @error="videoCoverFailed = true"
         />
 
         <div v-else class="flex flex-col items-center justify-center gap-2 p-4 text-(--wui-color-text-muted)">

@@ -99,3 +99,12 @@ func (f *Fetcher) GetStreamWithMeta(ctx context.Context, targetURL string) (Stre
 		StatusCode:    resp.StatusCode,
 	}, nil
 }
+
+// RangeProxyClient 构建复用当前系统代理配置但强制执行双路径 SSRF 校验与禁压缩的受控 Range 客户端。
+func (f *Fetcher) RangeProxyClient(timeout time.Duration) *http.Client {
+	var proxy ProxyFunc
+	if f != nil {
+		proxy = f.proxy
+	}
+	return NewSSRFSafeRangeClient(timeout, proxy)
+}

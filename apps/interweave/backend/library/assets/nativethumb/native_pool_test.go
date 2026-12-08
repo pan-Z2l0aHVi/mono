@@ -1,4 +1,4 @@
-package assets
+package nativethumb
 
 import (
 	"context"
@@ -54,8 +54,8 @@ func TestNativeWorkerPoolCloseDrainsWithinBudgetAndRejectsNew(t *testing.T) {
 
 	if _, err := pool.Submit(context.Background(), func() ([]byte, error) {
 		return []byte("after"), nil
-	}); !errors.Is(err, errThumbnailClosed) {
-		t.Fatalf("expected errThumbnailClosed after Close, got %v", err)
+	}); !errors.Is(err, ErrClosed) {
+		t.Fatalf("expected ErrClosed after Close, got %v", err)
 	}
 
 	close(block)

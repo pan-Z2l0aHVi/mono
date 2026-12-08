@@ -204,6 +204,13 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 	}
 	if thumbs != nil {
 		thumbs.SetRemoteFetcher(remoteStreamAdapter{fetcher: fetcher})
+		if rangeProxy, proxyErr := assets.NewRemoteRangeProxy(assets.RemoteRangeProxyOptions{
+			Client: fetcher.RangeProxyClient(10 * time.Second),
+		}); proxyErr != nil {
+			log.Printf("interweave: remote range proxy unavailable: %v", proxyErr)
+		} else {
+			thumbs.SetRemoteRangeProxy(rangeProxy)
+		}
 		coreLib.SetURLArtworkSink(urlArtworkSink{store: thumbs})
 	}
 

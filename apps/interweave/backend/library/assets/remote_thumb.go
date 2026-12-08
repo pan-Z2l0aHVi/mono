@@ -1,3 +1,4 @@
+// cspell:ignore sess
 package assets
 
 import (
@@ -9,20 +10,28 @@ import (
 	"mime"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/assets/nativethumb"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
 )
 
 const (
 	maxRemoteImageBytes          = 20 << 20 // 20 MiB
-	maxRemoteInflightBufferBytes = 96 << 20 // 两阶段间共享字节缓冲总上限
+	maxRemotePDFBytes            = 16 << 20 // 16 MiB
+	maxRemoteInflightBufferBytes = 96 << 20 // 远程图片与 PDF 共享在途字节缓冲总上限
 	remoteFetchConcurrency       = 4
+	remoteVideoConcurrency       = 2
+	remoteDocConcurrency         = 2
 	remoteFetchTimeout           = 8 * time.Second
+	remoteVideoTimeout           = 10 * time.Second
+	remoteDocTimeout             = 10 * time.Second
+	remoteMasterTier             = 1280
 	remoteNegCacheTTL            = 5 * time.Minute
 	remoteNegCacheMaxEntries     = 2048
 )
@@ -56,9 +65,34 @@ type remoteNegEntry struct {
 
 // errRemoteDeterministic 表示远端资源存在确定性失败（超限、非图像、404/410 等），可写入短 TTL 负缓存。
 var (
-	errRemoteDeterministic = errors.New("thumbnail: deterministic remote fetch failure")
-	errRemoteBufferFull    = errors.New("thumbnail: remote inflight buffer limit reached")
+	errRemoteDeterministic     = errors.New("thumbnail: deterministic remote fetch failure")
+	errRemoteBufferFull        = errors.New("thumbnail: remote inflight buffer limit reached")
+	errRemoteMasterAllCanceled = errors.New("thumbnail: all remote master waiters canceled")
 )
+
+type remoteMasterCall struct {
+	done        chan struct{}
+	cancel      context.CancelFunc
+	waiters     int
+	allCanceled bool
+	masterData  []byte
+	err         error
+}
+
+// SetRemoteRangeProxy 注入受控 Loopback Range 代理（应在装配阶段调用，由 ThumbnailStore.Close 统一关闭）。
+func (t *ThumbnailStore) SetRemoteRangeProxy(proxy *RemoteRangeProxy) {
+	t.ensureInit()
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.rangeProxy = proxy
+}
+
+func (t *ThumbnailStore) getRemoteRangeProxy() *RemoteRangeProxy {
+	t.ensureInit()
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.rangeProxy
+}
 
 // SetRemoteFetcher 注入远程图片流抓取器（非运行期动态切换，应在装配阶段调用）。
 func (t *ThumbnailStore) SetRemoteFetcher(fetcher RemoteStreamFetcher) {
@@ -188,27 +222,49 @@ func (t *ThumbnailStore) GetOrBuildURLThumbnail(ctx context.Context, sourceID st
 		}
 	}
 
-	// 3. 远程直链图片走后端两阶段抓取
-	if kind == storage.ResourceKindImage && isHTTPURL(location) {
-		if fetcher := t.getRemoteFetcher(); fetcher != nil && !t.isRemoteNegCached(locHash) {
-			gen := t.currentURLGen(sourceID)
-			raw, releaseRemote, fetchErr := t.awaitRemoteFetch(ctx, locHash, location, fetcher)
-			if fetchErr == nil && len(raw) > 0 {
-				defer releaseRemote()
-				sfKey := "url-build|" + sourceID + "|" + locHash + "|s" + strconv.Itoa(tier)
-				target := t.urlPathWithTier(sourceID, location, tier)
-				etag := etagWithTier(urlThumbnailVersion(location), tier)
-				data, buildErr := t.awaitFuncBuild(ctx, sfKey, func() ([]byte, error) {
-					out, err := buildThumbnailFromBytesWithSize(raw, tier)
-					if errors.Is(err, ErrUnsupportedThumbnail) {
-						t.recordRemoteNegCache(locHash)
+	// 3. 按资源类型执行受控远程按需构建
+	if isHTTPURL(location) && !t.isRemoteNegCached(locHash) {
+		switch kind {
+		case storage.ResourceKindImage:
+			if fetcher := t.getRemoteFetcher(); fetcher != nil {
+				gen := t.currentURLGen(sourceID)
+				raw, releaseRemote, fetchErr := t.awaitRemoteFetch(ctx, locHash, location, fetcher)
+				if fetchErr == nil && len(raw) > 0 {
+					defer releaseRemote()
+					sfKey := "url-build|" + sourceID + "|" + locHash + "|s" + strconv.Itoa(tier)
+					target := t.urlPathWithTier(sourceID, location, tier)
+					etag := etagWithTier(urlThumbnailVersion(location), tier)
+					data, buildErr := t.awaitFuncBuild(ctx, sfKey, func() ([]byte, error) {
+						out, err := buildThumbnailFromBytesWithSize(raw, tier)
+						if errors.Is(err, ErrUnsupportedThumbnail) {
+							// 非标准远程图片（HEIC/AVIF/RAW）回退平台原生内存解码
+							out, err = extractNativeInputFn(ctx, nativethumb.Input{
+								Data:    raw,
+								ExtHint: extHintFromURL(location),
+							}, nativethumb.ModeStill, tier)
+						}
+						if errors.Is(err, ErrUnsupportedThumbnail) {
+							t.recordRemoteNegCacheIfGenMatches(sourceID, gen, locHash)
+						}
+						return out, err
+					})
+					if buildErr == nil {
+						t.recordThumbFileIfGenMatches(sourceID, gen, target, data)
+						return t.openOrMemoryAsset(target, etag, data, false), nil
 					}
-					return out, err
-				})
-				if buildErr == nil {
-					t.recordThumbFileIfGenMatches(sourceID, gen, target, data)
-					return t.openOrMemoryAsset(target, etag, data, false), nil
 				}
+			}
+		case storage.ResourceKindVideo:
+			if asset, ok, err := t.getOrBuildRemoteVideoThumbnail(ctx, sourceID, location, locHash, tier); err != nil {
+				return nil, err
+			} else if ok {
+				return asset, nil
+			}
+		case storage.ResourceKindDocument:
+			if asset, ok, err := t.getOrBuildRemotePDFThumbnail(ctx, sourceID, location, locHash, tier); err != nil {
+				return nil, err
+			} else if ok {
+				return asset, nil
 			}
 		}
 	}
@@ -523,4 +579,366 @@ func (t *ThumbnailStore) openOrMemoryAsset(target string, etag string, data []by
 		ETag:     etag,
 		Fallback: fallback,
 	}
+}
+
+func (t *ThumbnailStore) recordRemoteNegCacheIfGenMatches(sourceID string, expectedGen uint64, locHash string) {
+	if t.currentURLGen(sourceID) != expectedGen {
+		return
+	}
+	t.recordRemoteNegCache(locHash)
+}
+
+// rereadURLCacheAfterGenBump 在 singleflight 期间检测到 urlGen 递增（如 PreviewDrawer POST 回填成功）时，
+// 丢弃本次构建结果并回退读盘（Step 1 精确命中 -> Step 2 高档位下采样）。
+func (t *ThumbnailStore) rereadURLCacheAfterGenBump(ctx context.Context, sourceID, location, locHash string, tier int) (*ThumbnailAsset, bool) {
+	if asset, err := t.OpenURLThumbnailWithSize(sourceID, location, tier); err == nil {
+		return asset, true
+	}
+	if higherPath, isArt, _, ok := t.findHighestURLCache(sourceID, location, tier+1, true); ok {
+		gen := t.currentURLGen(sourceID)
+		baseVer := urlThumbnailVersion(location)
+		if isArt {
+			baseVer = urlArtworkVersion(location)
+		}
+		target := t.urlPathWithTier(sourceID, location, tier)
+		if isArt {
+			target = t.urlArtworkPathWithTier(sourceID, location, tier)
+		}
+		etag := etagWithTier(baseVer, tier)
+		sfKey := "url-down|" + sourceID + "|" + locHash + "|s" + strconv.Itoa(tier)
+		data, err := t.awaitFuncBuild(ctx, sfKey, func() ([]byte, error) {
+			return t.downsampleCachedFile(higherPath, tier)
+		})
+		if err == nil {
+			t.recordThumbFileIfGenMatches(sourceID, gen, target, data)
+			return t.openOrMemoryAsset(target, etag, data, false), true
+		}
+	}
+	return nil, false
+}
+
+// awaitRemoteMaster 实现带零 TOCTOU 引用计数取消的 per-flight singleflight（固定产出 1280px 主帧）：
+// 末位等待者离开时在互斥锁内先从 remoteMasters 摘除再 cancel 上游；
+// 若后到等待者命中内部全取消哨兵且自身 ctx 未取消，自动重试一次新 flight。
+func (t *ThumbnailStore) awaitRemoteMaster(
+	ctx context.Context,
+	key string,
+	timeout time.Duration,
+	run func(flightCtx context.Context) ([]byte, error),
+) ([]byte, error) {
+	for attempt := 0; attempt < 2; attempt++ {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		t.ensureInit()
+		t.mu.Lock()
+		if t.closed {
+			t.mu.Unlock()
+			return nil, errThumbnailClosed
+		}
+		call, exists := t.remoteMasters[key]
+		if !exists {
+			flightCtx, cancel := context.WithTimeout(t.closeCtx, timeout)
+			call = &remoteMasterCall{
+				done:    make(chan struct{}),
+				cancel:  cancel,
+				waiters: 1,
+			}
+			t.remoteMasters[key] = call
+			t.wg.Add(1)
+			go func(c *remoteMasterCall, fCtx context.Context) {
+				defer t.wg.Done()
+				defer c.cancel()
+				data, err := run(fCtx)
+				t.mu.Lock()
+				if !c.allCanceled {
+					c.masterData = data
+					c.err = err
+				}
+				if t.remoteMasters[key] == c {
+					delete(t.remoteMasters, key)
+				}
+				t.mu.Unlock()
+				close(c.done)
+			}(call, flightCtx)
+		} else {
+			call.waiters++
+		}
+		t.mu.Unlock()
+
+		select {
+		case <-call.done:
+			t.mu.Lock()
+			data, err := call.masterData, call.err
+			allCanceled := call.allCanceled
+			t.mu.Unlock()
+			if allCanceled && ctx.Err() == nil && attempt == 0 {
+				continue
+			}
+			return data, err
+		case <-ctx.Done():
+			var toCancel context.CancelFunc
+			t.mu.Lock()
+			call.waiters--
+			if call.waiters <= 0 && t.remoteMasters[key] == call {
+				// 锁内先摘除（等价 sf.Forget）再取消，杜绝新等待者挂到已取消的旧 flight。
+				delete(t.remoteMasters, key)
+				call.allCanceled = true
+				call.err = errRemoteMasterAllCanceled
+				toCancel = call.cancel
+			}
+			t.mu.Unlock()
+			if toCancel != nil {
+				toCancel()
+			}
+			return nil, ctx.Err()
+		case <-t.closeCh:
+			return nil, errThumbnailClosed
+		}
+	}
+	return nil, context.Canceled
+}
+
+func (t *ThumbnailStore) materializeMasterAndServeTier(
+	ctx context.Context,
+	sourceID, location, locHash string,
+	expectedGen uint64,
+	masterData []byte,
+	tier int,
+) (*ThumbnailAsset, bool, error) {
+	// 若期间 POST 回填递增了 urlGen，统一丢弃本次构建结果并重读最新磁盘缓存。
+	if t.currentURLGen(sourceID) != expectedGen {
+		if asset, ok := t.rereadURLCacheAfterGenBump(ctx, sourceID, location, locHash, tier); ok {
+			return asset, true, nil
+		}
+		return nil, false, nil
+	}
+
+	masterTarget := t.urlPathWithTier(sourceID, location, remoteMasterTier)
+	masterETag := etagWithTier(urlThumbnailVersion(location), remoteMasterTier)
+	t.recordThumbFileIfGenMatches(sourceID, expectedGen, masterTarget, masterData)
+
+	if tier == remoteMasterTier {
+		return t.openOrMemoryAsset(masterTarget, masterETag, masterData, false), true, nil
+	}
+
+	// 请求更小档位：立即内存下采样并落盘，避免后续再次拉网。
+	downData, err := buildThumbnailFromBytesWithSize(masterData, tier)
+	if err != nil {
+		// 下采样异常时回退直接返回主帧，避免浪费已抽出的有效帧。
+		return t.openOrMemoryAsset(masterTarget, masterETag, masterData, false), true, nil
+	}
+	tierTarget := t.urlPathWithTier(sourceID, location, tier)
+	tierETag := etagWithTier(urlThumbnailVersion(location), tier)
+	t.recordThumbFileIfGenMatches(sourceID, expectedGen, tierTarget, downData)
+	return t.openOrMemoryAsset(tierTarget, tierETag, downData, false), true, nil
+}
+
+func (t *ThumbnailStore) getOrBuildRemoteVideoThumbnail(
+	ctx context.Context,
+	sourceID, location, locHash string,
+	tier int,
+) (*ThumbnailAsset, bool, error) {
+	proxy := t.getRemoteRangeProxy()
+	if proxy == nil {
+		return nil, false, nil
+	}
+	gen := t.currentURLGen(sourceID)
+	sfKey := "url-video|" + sourceID + "|" + locHash
+
+	masterData, err := t.awaitRemoteMaster(ctx, sfKey, remoteVideoTimeout, func(flightCtx context.Context) ([]byte, error) {
+		select {
+		case t.remoteVideoSem <- struct{}{}:
+			defer func() { <-t.remoteVideoSem }()
+		case <-flightCtx.Done():
+			return nil, flightCtx.Err()
+		case <-t.closeCh:
+			return nil, errThumbnailClosed
+		}
+
+		extHint := extHintFromURL(location)
+		sess, acqErr := proxy.Acquire(flightCtx, location, extHint)
+		if acqErr != nil {
+			return nil, acqErr
+		}
+		defer sess.Release()
+
+		data, extErr := extractNativeInputFn(flightCtx, nativethumb.Input{
+			LoopbackURL: sess.URL,
+			ExtHint:     extHint,
+		}, nativethumb.ModeVideoFrame, remoteMasterTier)
+		if extErr != nil {
+			if flightCtx.Err() != nil {
+				return nil, flightCtx.Err()
+			}
+			// 平台本身尚未实现远程视频抽帧时直接写负缓存并快速降级，不误报 PAC/代理劫持。
+			if errors.Is(extErr, errPlatformNativeUnsupported) || errors.Is(extErr, nativethumb.ErrPlatformUnsupported) {
+				t.recordRemoteNegCacheIfGenMatches(sourceID, gen, locHash)
+				return nil, ErrUnsupportedThumbnail
+			}
+			// 若本机回环命中为 0（如系统 PAC 劫持未到达回环），绝不写 5 分钟负缓存。
+			if sess.LocalHits() == 0 {
+				log.Printf("interweave: remote video thumb failed with zero loopback hits (possible system PAC/proxy hijack) for %s: %v", sourceID, extErr)
+				return nil, extErr
+			}
+			if errors.Is(extErr, ErrUnsupportedThumbnail) || sess.DeterministicFailure() {
+				t.recordRemoteNegCacheIfGenMatches(sourceID, gen, locHash)
+			}
+			return nil, extErr
+		}
+		if len(data) == 0 {
+			t.recordRemoteNegCacheIfGenMatches(sourceID, gen, locHash)
+			return nil, ErrUnsupportedThumbnail
+		}
+		return data, nil
+	})
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, false, ctx.Err()
+		}
+		if t.currentURLGen(sourceID) != gen {
+			if asset, ok := t.rereadURLCacheAfterGenBump(ctx, sourceID, location, locHash, tier); ok {
+				return asset, true, nil
+			}
+		}
+		return nil, false, nil
+	}
+	return t.materializeMasterAndServeTier(ctx, sourceID, location, locHash, gen, masterData, tier)
+}
+
+func (t *ThumbnailStore) getOrBuildRemotePDFThumbnail(
+	ctx context.Context,
+	sourceID, location, locHash string,
+	tier int,
+) (*ThumbnailAsset, bool, error) {
+	fetcher := t.getRemoteFetcher()
+	if fetcher == nil {
+		return nil, false, nil
+	}
+	gen := t.currentURLGen(sourceID)
+	sfKey := "url-pdf|" + sourceID + "|" + locHash
+
+	masterData, err := t.awaitRemoteMaster(ctx, sfKey, remoteDocTimeout, func(flightCtx context.Context) ([]byte, error) {
+		select {
+		case t.remoteDocSem <- struct{}{}:
+			defer func() { <-t.remoteDocSem }()
+		case <-flightCtx.Done():
+			return nil, flightCtx.Err()
+		case <-t.closeCh:
+			return nil, errThumbnailClosed
+		}
+
+		res, fetchErr := fetcher.GetStreamWithMeta(flightCtx, location)
+		if fetchErr != nil {
+			if isDeterministicRemoteError(fetchErr) {
+				t.recordRemoteNegCacheIfGenMatches(sourceID, gen, locHash)
+			}
+			return nil, fetchErr
+		}
+		defer res.Body.Close()
+
+		if !isAllowedRemotePDFContentType(res.ContentType) || res.ContentLength > maxRemotePDFBytes {
+			t.recordRemoteNegCacheIfGenMatches(sourceID, gen, locHash)
+			return nil, ErrUnsupportedThumbnail
+		}
+
+		raw, acquired, readErr := t.readRemoteBodyWithLimitAndBufferCap(res.Body, maxRemotePDFBytes)
+		if acquired > 0 {
+			defer t.releaseRemoteBuffer(acquired)
+		}
+		if readErr != nil {
+			if errors.Is(readErr, errRemoteDeterministic) {
+				t.recordRemoteNegCacheIfGenMatches(sourceID, gen, locHash)
+			}
+			return nil, readErr
+		}
+		// 强校验双条件 AND：必须同时满足允许的 MIME 且首 5 字节为 %PDF- 魔数。
+		if !bytes.HasPrefix(raw, []byte("%PDF-")) {
+			t.recordRemoteNegCacheIfGenMatches(sourceID, gen, locHash)
+			return nil, ErrUnsupportedThumbnail
+		}
+
+		data, extErr := extractNativeInputFn(flightCtx, nativethumb.Input{
+			Data:    raw,
+			ExtHint: ".pdf",
+		}, nativethumb.ModePDFPage, remoteMasterTier)
+		if extErr != nil {
+			if flightCtx.Err() != nil {
+				return nil, flightCtx.Err()
+			}
+			if errors.Is(extErr, ErrUnsupportedThumbnail) {
+				t.recordRemoteNegCacheIfGenMatches(sourceID, gen, locHash)
+			}
+			return nil, extErr
+		}
+		if len(data) == 0 {
+			t.recordRemoteNegCacheIfGenMatches(sourceID, gen, locHash)
+			return nil, ErrUnsupportedThumbnail
+		}
+		return data, nil
+	})
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, false, ctx.Err()
+		}
+		if t.currentURLGen(sourceID) != gen {
+			if asset, ok := t.rereadURLCacheAfterGenBump(ctx, sourceID, location, locHash, tier); ok {
+				return asset, true, nil
+			}
+		}
+		return nil, false, nil
+	}
+	return t.materializeMasterAndServeTier(ctx, sourceID, location, locHash, gen, masterData, tier)
+}
+
+func (t *ThumbnailStore) readRemoteBodyWithLimitAndBufferCap(body io.Reader, maxBytes int64) ([]byte, int64, error) {
+	var buf bytes.Buffer
+	var acquired int64
+	limited := io.LimitReader(body, maxBytes+1)
+	tmp := make([]byte, 32<<10)
+	for {
+		n, err := limited.Read(tmp)
+		if n > 0 {
+			nextTotal := int64(buf.Len() + n)
+			if nextTotal > maxBytes {
+				return nil, acquired, errRemoteDeterministic
+			}
+			if !t.acquireRemoteBuffer(int64(n)) {
+				return nil, acquired, errRemoteBufferFull
+			}
+			acquired += int64(n)
+			buf.Write(tmp[:n])
+		}
+		if err == io.EOF {
+			return buf.Bytes(), acquired, nil
+		}
+		if err != nil {
+			return nil, acquired, err
+		}
+	}
+}
+
+func isAllowedRemotePDFContentType(contentType string) bool {
+	ct := strings.TrimSpace(contentType)
+	if ct == "" {
+		return true
+	}
+	mediaType, _, err := mime.ParseMediaType(ct)
+	if err != nil {
+		return false
+	}
+	switch strings.ToLower(strings.TrimSpace(mediaType)) {
+	case "application/pdf", "application/octet-stream":
+		return true
+	default:
+		return false
+	}
+}
+
+func extHintFromURL(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	return strings.ToLower(path.Ext(u.Path))
 }

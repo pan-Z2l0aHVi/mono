@@ -199,8 +199,12 @@ type ThumbnailStore struct {
 	urlSaveMu    sync.Mutex
 
 	remoteFetcher   RemoteStreamFetcher
+	rangeProxy      *RemoteRangeProxy
 	remoteSem       chan struct{}
+	remoteVideoSem  chan struct{}
+	remoteDocSem    chan struct{}
 	remoteInflights map[string]*remoteFetchCall
+	remoteMasters   map[string]*remoteMasterCall
 	remoteNegCache  map[string]remoteNegEntry
 	remoteBufMu     sync.Mutex
 	remoteBufBytes  int64
@@ -210,16 +214,23 @@ type ThumbnailStore struct {
 	// 离线索引，由 indexMu 保护。indexed 为 false 时 latestBySource 只是零散登记，
 	// 不可作为查询依据；ensureOfflineIndex 建立后才是权威。
 	indexMu        sync.RWMutex
-	latestBySource map[string]cachedThumb
+	latestBySource map[string]*cachedThumbGroup
 	indexed        bool
 }
 
-// cachedThumb 是离线索引里一个 Source 当前最新的缓存条目：文件名、基础版本、真实档位与 ModTime。
+// cachedThumb 是离线索引里一个 Source 的单个缓存条目：文件名、基础版本、真实档位与 ModTime。
 type cachedThumb struct {
 	filename    string
 	baseVersion string
 	tier        int
 	modTime     time.Time
+}
+
+// cachedThumbGroup 保存同一 Source 最新 baseVersion 下的全部已落盘档位（最多 5 档）。
+type cachedThumbGroup struct {
+	baseVersion string
+	modTime     time.Time
+	tiers       map[int]cachedThumb
 }
 
 // thumbCall 是同文件指纹构建的共享状态。done 关闭即构建终结（data/err 已定），
@@ -238,10 +249,13 @@ func (t *ThumbnailStore) ensureInit() {
 		t.inflight = make(map[string]*thumbCall)
 		t.negCache = make(map[string]time.Time)
 		t.remoteInflights = make(map[string]*remoteFetchCall)
+		t.remoteMasters = make(map[string]*remoteMasterCall)
 		t.remoteNegCache = make(map[string]remoteNegEntry)
 		t.urlGen = make(map[string]uint64)
 		t.buildSem = make(chan struct{}, buildConcurrency())
 		t.remoteSem = make(chan struct{}, remoteFetchConcurrency)
+		t.remoteVideoSem = make(chan struct{}, remoteVideoConcurrency)
+		t.remoteDocSem = make(chan struct{}, remoteDocConcurrency)
 		videoCap := t.videoBuildConcurrency
 		if videoCap <= 0 {
 			videoCap = defaultVideoBuildConcurrency()
@@ -333,6 +347,9 @@ func (t *ThumbnailStore) Close() {
 	t.mu.Unlock()
 
 	t.closeCancel()
+	if proxy := t.getRemoteRangeProxy(); proxy != nil {
+		proxy.Close()
+	}
 
 	budget := t.effectiveCloseDrainTimeout()
 	deadline := time.Now().Add(budget)
@@ -1006,43 +1023,63 @@ func (t *ThumbnailStore) OpenCachedThumbnail(sourceID string) (*ThumbnailAsset, 
 	return t.OpenCachedThumbnailWithSize(sourceID, defaultThumbnailSize)
 }
 
-// OpenCachedThumbnailWithSize 在原文件不可用时打开该 Source 最新版本的最高档位缓存。
+// OpenCachedThumbnailWithSize 在原文件不可用时打开该 Source 最新版本的最优已落盘档位：
+// 匹配优先级：精确命中 == tier -> 最小的高于目标档位 min(t > tier) -> 最大的低于目标档位 max(t < tier)。
+// 若索引命中的文件被外部删除返回 os.ErrNotExist，就地剔除该失效条目并继续链式降级。
 // 当实际返回档位 != 请求档位时，标记 Fallback: true（下发 Cache-Control: no-store）并使用真实文件 ETag。
 func (t *ThumbnailStore) OpenCachedThumbnailWithSize(sourceID string, size int) (*ThumbnailAsset, error) {
 	tier := normalizeThumbnailSize(size)
-	entry, ok := t.latestCached(sourceID)
-	if !ok {
+	candidates := t.orderedOfflineCandidates(sourceID, tier)
+	if len(candidates) == 0 {
 		return nil, os.ErrNotExist
 	}
-	etag := `"` + entry.filename + `"`
-	asset, err := t.openFile(filepath.Join(t.dir, entry.filename), etag)
-	if errors.Is(err, os.ErrNotExist) {
-		t.forgetCachedThumbCAS(sourceID, entry.filename)
-	}
-	if err == nil {
+	var lastErr error = os.ErrNotExist
+	for _, entry := range candidates {
+		etag := `"` + entry.filename + `"`
+		asset, err := t.openFile(filepath.Join(t.dir, entry.filename), etag)
+		if errors.Is(err, os.ErrNotExist) {
+			t.forgetCachedThumbCAS(sourceID, entry.filename)
+			lastErr = err
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
 		asset.Fallback = entry.tier != tier
+		return asset, nil
 	}
-	return asset, err
+	return nil, lastErr
 }
 
-func preferCachedThumb(candidate, current cachedThumb) bool {
-	if candidate.baseVersion == current.baseVersion {
-		if candidate.tier != current.tier {
-			return candidate.tier > current.tier
+func (g *cachedThumbGroup) highestEntry() (cachedThumb, bool) {
+	var best cachedThumb
+	found := false
+	for _, entry := range g.tiers {
+		if !found || entry.tier > best.tier || (entry.tier == best.tier && entry.filename > best.filename) {
+			best = entry
+			found = true
 		}
-		return candidate.modTime.After(current.modTime)
 	}
+	return best, found
+}
+
+func preferCachedGroup(candidate, current *cachedThumbGroup) bool {
 	if !candidate.modTime.Equal(current.modTime) {
 		return candidate.modTime.After(current.modTime)
 	}
-	if candidate.tier != current.tier {
-		return candidate.tier > current.tier
+	candBest, candOK := candidate.highestEntry()
+	curBest, curOK := current.highestEntry()
+	if candOK != curOK {
+		return candOK
 	}
-	return candidate.filename > current.filename
+	if candBest.tier != curBest.tier {
+		return candBest.tier > curBest.tier
+	}
+	return candBest.filename > curBest.filename
 }
 
 // ensureOfflineIndex 在首次离线查询时按目录真实内容一次性建立全量索引：
-// 按 (sourceID, baseVersion) 分组，优先选取最新 ModTime 版本组内的最高档位。
+// 按 (sourceID, baseVersion) 分组保留该版本全部已落盘档位，为每个 sourceID 选取最新 ModTime 的版本组。
 func (t *ThumbnailStore) ensureOfflineIndex() {
 	t.indexMu.RLock()
 	indexed := t.indexed
@@ -1063,7 +1100,7 @@ func (t *ThumbnailStore) ensureOfflineIndex() {
 		sourceID    string
 		baseVersion string
 	}
-	groups := make(map[versionKey]cachedThumb)
+	groups := make(map[versionKey]*cachedThumbGroup)
 	for _, entry := range entries {
 		if entry.IsDir() {
 			continue
@@ -1077,41 +1114,77 @@ func (t *ThumbnailStore) ensureOfflineIndex() {
 			continue
 		}
 		gk := versionKey{sourceID: sourceID, baseVersion: baseVer}
-		cur, exists := groups[gk]
-		maxMod := info.ModTime()
-		if exists && cur.modTime.After(maxMod) {
-			maxMod = cur.modTime
+		g := groups[gk]
+		if g == nil {
+			g = &cachedThumbGroup{
+				baseVersion: baseVer,
+				modTime:     info.ModTime(),
+				tiers:       make(map[int]cachedThumb),
+			}
+			groups[gk] = g
+		} else if info.ModTime().After(g.modTime) {
+			g.modTime = info.ModTime()
 		}
 		cand := cachedThumb{
 			filename:    entry.Name(),
 			baseVersion: baseVer,
 			tier:        tier,
-			modTime:     maxMod,
+			modTime:     info.ModTime(),
 		}
-		if !exists || tier > cur.tier || (tier == cur.tier && info.ModTime().After(cur.modTime)) {
-			groups[gk] = cand
-		} else {
-			cur.modTime = maxMod
-			groups[gk] = cur
+		if cur, exists := g.tiers[tier]; !exists || cand.modTime.After(cur.modTime) || (cand.modTime.Equal(cur.modTime) && cand.filename > cur.filename) {
+			g.tiers[tier] = cand
 		}
 	}
-	latest := make(map[string]cachedThumb)
-	for gk, cand := range groups {
+	latest := make(map[string]*cachedThumbGroup)
+	for gk, g := range groups {
 		cur, exists := latest[gk.sourceID]
-		if !exists || preferCachedThumb(cand, cur) {
-			latest[gk.sourceID] = cand
+		if !exists || preferCachedGroup(g, cur) {
+			latest[gk.sourceID] = g
 		}
 	}
 	t.latestBySource = latest
 	t.indexed = true
 }
 
+func (t *ThumbnailStore) orderedOfflineCandidates(sourceID string, targetTier int) []cachedThumb {
+	t.ensureOfflineIndex()
+	t.indexMu.RLock()
+	defer t.indexMu.RUnlock()
+	g, ok := t.latestBySource[sourceID]
+	if !ok || len(g.tiers) == 0 {
+		return nil
+	}
+	var exact []cachedThumb
+	var higher []cachedThumb
+	var lower []cachedThumb
+	for _, entry := range g.tiers {
+		switch {
+		case entry.tier == targetTier:
+			exact = append(exact, entry)
+		case entry.tier > targetTier:
+			higher = append(higher, entry)
+		default:
+			lower = append(lower, entry)
+		}
+	}
+	sort.Slice(higher, func(i, j int) bool { return higher[i].tier < higher[j].tier })
+	sort.Slice(lower, func(i, j int) bool { return lower[i].tier > lower[j].tier })
+	out := make([]cachedThumb, 0, len(g.tiers))
+	out = append(out, exact...)
+	out = append(out, higher...)
+	out = append(out, lower...)
+	return out
+}
+
 func (t *ThumbnailStore) latestCached(sourceID string) (cachedThumb, bool) {
 	t.ensureOfflineIndex()
 	t.indexMu.RLock()
 	defer t.indexMu.RUnlock()
-	entry, ok := t.latestBySource[sourceID]
-	return entry, ok
+	g, ok := t.latestBySource[sourceID]
+	if !ok {
+		return cachedThumb{}, false
+	}
+	return g.highestEntry()
 }
 
 func (t *ThumbnailStore) recordThumbFile(target string) {
@@ -1140,29 +1213,53 @@ func (t *ThumbnailStore) recordCachedThumb(sourceID, filename string, modTime ti
 	}
 	t.indexMu.RLock()
 	indexed := t.indexed
-	current, ok := t.latestBySource[sourceID]
 	t.indexMu.RUnlock()
 	if !indexed {
 		return
 	}
-	if ok && current.filename == filename {
-		return
-	}
 	t.indexMu.Lock()
 	defer t.indexMu.Unlock()
-	current, ok = t.latestBySource[sourceID]
-	if ok && current.filename == filename {
+	if !t.indexed {
 		return
 	}
-	if !ok || preferCachedThumb(cand, current) {
-		t.latestBySource[sourceID] = cand
+	if t.latestBySource == nil {
+		t.latestBySource = make(map[string]*cachedThumbGroup)
+	}
+	cur := t.latestBySource[sourceID]
+	if cur != nil && cur.baseVersion == baseVer {
+		if existing, exists := cur.tiers[tier]; exists && existing.filename == filename && !modTime.After(existing.modTime) {
+			return
+		}
+		cur.tiers[tier] = cand
+		if modTime.After(cur.modTime) {
+			cur.modTime = modTime
+		}
+		return
+	}
+	nextGroup := &cachedThumbGroup{
+		baseVersion: baseVer,
+		modTime:     modTime,
+		tiers:       map[int]cachedThumb{tier: cand},
+	}
+	if cur == nil || preferCachedGroup(nextGroup, cur) {
+		t.latestBySource[sourceID] = nextGroup
 	}
 }
 
 func (t *ThumbnailStore) forgetCachedThumbCAS(sourceID, targetName string) {
 	t.indexMu.Lock()
 	defer t.indexMu.Unlock()
-	if entry, ok := t.latestBySource[sourceID]; ok && entry.filename == targetName {
+	g, ok := t.latestBySource[sourceID]
+	if !ok {
+		return
+	}
+	for tier, entry := range g.tiers {
+		if entry.filename == targetName {
+			delete(g.tiers, tier)
+			break
+		}
+	}
+	if len(g.tiers) == 0 {
 		delete(t.latestBySource, sourceID)
 	}
 }

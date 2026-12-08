@@ -9,8 +9,11 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"strings"
 	"time"
+
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/internal/proxyfallback"
 )
 
 // ErrSSRFBlocked 表示目标 URL 或其解析出的 IP 命中受限内网/环回/保留网段或非法协议。
@@ -172,5 +175,118 @@ func newSSRFSafeClientWithLookup(
 func NewSSRFSafeFetcher(timeout time.Duration) *Fetcher {
 	return &Fetcher{
 		client: NewSSRFSafeClient(timeout),
+	}
+}
+
+// ValidateTargetURL 校验出站目标 URL（供系统代理路径的请求与每跳重定向预检使用）：
+// 仅允许 http/https，拒绝 localhost/.local、非公网字面量 IP，并通过 DNS 预解析校验全部返回 IP。
+func ValidateTargetURL(ctx context.Context, rawURL *url.URL) error {
+	return validateTargetURLWithLookup(ctx, rawURL, net.DefaultResolver.LookupIPAddr)
+}
+
+func validateTargetURLWithLookup(ctx context.Context, rawURL *url.URL, lookup ipLookupFunc) error {
+	if rawURL == nil {
+		return fmt.Errorf("%w: nil target URL", ErrSSRFBlocked)
+	}
+	scheme := strings.ToLower(strings.TrimSpace(rawURL.Scheme))
+	if scheme != "http" && scheme != "https" {
+		return fmt.Errorf("%w: disallowed scheme %q", ErrSSRFBlocked, rawURL.Scheme)
+	}
+	host := strings.ToLower(strings.TrimSpace(rawURL.Hostname()))
+	if host == "" {
+		return fmt.Errorf("%w: empty host", ErrSSRFBlocked)
+	}
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") || strings.HasSuffix(host, ".local") {
+		return fmt.Errorf("%w: disallowed local host %q", ErrSSRFBlocked, host)
+	}
+	if parsed := net.ParseIP(host); parsed != nil {
+		return ValidatePublicIP(parsed)
+	}
+	if lookup == nil {
+		lookup = net.DefaultResolver.LookupIPAddr
+	}
+	addrs, err := lookup(ctx, host)
+	if err != nil {
+		return err
+	}
+	if len(addrs) == 0 {
+		return fmt.Errorf("%w: host %q resolved to no addresses", ErrSSRFBlocked, host)
+	}
+	for _, ipAddr := range addrs {
+		if err := ValidatePublicIP(ipAddr.IP); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+type ssrfProxyPrecheckTransport struct {
+	base   http.RoundTripper
+	lookup ipLookupFunc
+}
+
+func (t *ssrfProxyPrecheckTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if err := validateTargetURLWithLookup(req.Context(), req.URL, t.lookup); err != nil {
+		return nil, err
+	}
+	return t.base.RoundTrip(req)
+}
+
+func (t *ssrfProxyPrecheckTransport) CloseIdleConnections() {
+	if closer, ok := t.base.(interface{ CloseIdleConnections() }); ok {
+		closer.CloseIdleConnections()
+	}
+}
+
+// NewSSRFSafeRangeClient 构建专用于 RemoteRangeProxy 的受控 Range 出站客户端：
+//   - DisableCompression: true，避免自动解压破坏字节偏移与 Content-Length；
+//   - 直连路径（含代理建连失败回退直连）：沿用 DialContext 全解析 IP 校验并直连已校验字面量 IP；
+//   - 系统代理路径（proxy != nil）：放行代理服务器自身地址拨号，同时在发往代理前对初始请求与每一跳重定向
+//     强制执行目标 URL 与 DNS 预解析公网 IP 校验；
+//   - CheckRedirect 限制 <= 3 跳且每跳重检协议。
+func NewSSRFSafeRangeClient(timeout time.Duration, proxy ProxyFunc) *http.Client {
+	return newSSRFSafeRangeClientWithLookup(timeout, proxy, nil, nil)
+}
+
+func newSSRFSafeRangeClientWithLookup(
+	timeout time.Duration,
+	proxy ProxyFunc,
+	lookup ipLookupFunc,
+	dialer *net.Dialer,
+) *http.Client {
+	directClient := newSSRFSafeClientWithLookup(timeout, lookup, dialer)
+	directTransport := directClient.Transport.(*http.Transport)
+	directTransport.DisableCompression = true
+
+	var rt http.RoundTripper = directTransport
+	if proxy != nil {
+		proxyDialer := dialer
+		if proxyDialer == nil {
+			proxyDialer = &net.Dialer{
+				Timeout:   5 * time.Second,
+				KeepAlive: 30 * time.Second,
+			}
+		}
+		rawProxyTransport := &http.Transport{
+			Proxy:                 proxy,
+			DisableCompression:    true,
+			ForceAttemptHTTP2:     true,
+			MaxIdleConns:          16,
+			IdleConnTimeout:       30 * time.Second,
+			TLSHandshakeTimeout:   5 * time.Second,
+			ExpectContinueTimeout: 1 * time.Second,
+			DialContext:           proxyDialer.DialContext,
+		}
+		precheckedProxy := &ssrfProxyPrecheckTransport{
+			base:   rawProxyTransport,
+			lookup: lookup,
+		}
+		rt = proxyfallback.New(precheckedProxy, directTransport)
+	}
+
+	return &http.Client{
+		Timeout:       directClient.Timeout,
+		Transport:     rt,
+		CheckRedirect: directClient.CheckRedirect,
 	}
 }

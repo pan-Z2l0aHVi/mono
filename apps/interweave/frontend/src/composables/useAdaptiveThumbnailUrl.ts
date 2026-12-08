@@ -17,6 +17,7 @@ export interface UseAdaptiveThumbnailOptions {
   skip?: MaybeRefOrGetter<boolean>
   debounceMs?: number
   onLoad?: () => void
+  onError?: () => void
 }
 
 // ============================================================================
@@ -382,6 +383,7 @@ export function useAdaptiveThumbnailUrl(options: UseAdaptiveThumbnailOptions) {
     if (slotIdx === activeSlot.value) {
       slots.value[slotIdx].ready = false
       failed.value = true
+      options.onError?.()
     }
   }
 

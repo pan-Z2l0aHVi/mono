@@ -1,6 +1,6 @@
 //go:build linux
 
-package assets
+package nativethumb
 
 import (
 	"context"
@@ -114,7 +114,11 @@ func (l *linuxThumbLimiter) closeAndReset(drainTimeout time.Duration) {
 
 var linuxThumbPool = newLinuxThumbLimiter(linuxThumbMaxConcurrency)
 
-func extractNativeThumbnailPlatform(ctx context.Context, originalPath string, mode nativeThumbMode, maxEdge int) ([]byte, error) {
+func extractPlatform(ctx context.Context, in Input, mode Mode, maxEdge int) ([]byte, error) {
+	if in.FilePath == "" {
+		return nil, ErrPlatformUnsupported
+	}
+	originalPath := in.FilePath
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -127,14 +131,14 @@ func extractNativeThumbnailPlatform(ctx context.Context, originalPath string, mo
 	return extractLinuxThumbnailWithDeps(runCtx, originalPath, mode, maxEdge, defaultLinuxThumbDeps)
 }
 
-func closeNativeThumbnailResourcesPlatform(drainTimeout time.Duration) {
+func closePlatform(drainTimeout time.Duration) {
 	linuxThumbPool.closeAndReset(drainTimeout)
 }
 
 func extractLinuxThumbnailWithDeps(
 	ctx context.Context,
 	originalPath string,
-	mode nativeThumbMode,
+	mode Mode,
 	maxEdge int,
 	deps linuxThumbDeps,
 ) ([]byte, error) {
@@ -142,20 +146,20 @@ func extractLinuxThumbnailWithDeps(
 		return nil, err
 	}
 	if maxEdge <= 0 {
-		maxEdge = thumbnailMaxEdge
+		maxEdge = DefaultMaxEdge
 	}
 	absPath, err := filepath.Abs(originalPath)
 	if err != nil {
 		return nil, err
 	}
 
-	if mode == nativeThumbVideoFrame {
+	if mode == ModeVideoFrame {
 		return extractLinuxVideoThumb(ctx, absPath, maxEdge, deps)
 	}
-	if strings.EqualFold(filepath.Ext(absPath), ".pdf") {
+	if mode == ModePDFPage || strings.EqualFold(filepath.Ext(absPath), ".pdf") {
 		return extractLinuxPDFThumb(ctx, absPath, maxEdge, deps)
 	}
-	return nil, ErrUnsupportedThumbnail
+	return nil, ErrUnsupported
 }
 
 func extractLinuxVideoThumb(ctx context.Context, absPath string, maxEdge int, deps linuxThumbDeps) ([]byte, error) {
@@ -203,12 +207,12 @@ func extractLinuxVideoThumb(ctx context.Context, absPath string, maxEdge int, de
 		}
 	}
 
-	return nil, ErrUnsupportedThumbnail
+	return nil, ErrUnsupported
 }
 
 func extractLinuxPDFThumb(ctx context.Context, absPath string, maxEdge int, deps linuxThumbDeps) ([]byte, error) {
 	if _, err := deps.lookPath("pdftoppm"); err != nil {
-		return nil, ErrUnsupportedThumbnail
+		return nil, ErrUnsupported
 	}
 	tmpDir, err := os.MkdirTemp("", "iw-pdf-thumb-*")
 	if err != nil {
@@ -234,12 +238,12 @@ func extractLinuxPDFThumb(ctx context.Context, absPath string, maxEdge int, deps
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		return nil, ErrUnsupportedThumbnail
+		return nil, ErrUnsupported
 	}
 
 	data, err := os.ReadFile(prefix + ".jpg")
 	if err != nil || !isJPEGBytes(data) {
-		return nil, ErrUnsupportedThumbnail
+		return nil, ErrUnsupported
 	}
 	return data, nil
 }
