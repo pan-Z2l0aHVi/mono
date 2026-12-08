@@ -144,7 +144,6 @@ export function classifyChangedFiles(changedFiles, cwd, base, head) {
     return false
   })
 
-  const styleFiles = changedFiles.filter(file => /\.(?:css|scss|less|html|vue)$/.test(file))
   const goFiles = changedFiles.filter(
     file => file.endsWith('.go') || file.endsWith('go.mod') || file.endsWith('go.sum')
   )
@@ -155,7 +154,6 @@ export function classifyChangedFiles(changedFiles, cwd, base, head) {
     touchesScripts,
     touchesGeneratedSources,
     touchesRootFullConfig,
-    styleFiles,
     goFiles
   }
 }
@@ -282,7 +280,6 @@ function main() {
     .split(/\r?\n/)
     .map(f => f.trim())
     .filter(Boolean)
-  const existingChangedFiles = changedFiles.filter(file => fs.existsSync(path.join(repoRoot, file)))
 
   const nativeInterweave = canRunInterweaveNative()
   if (!nativeInterweave) {
@@ -367,19 +364,6 @@ function main() {
   if (!routing.isDocsOnly) {
     mustRun('pnpm', buildTurboTestArgs({ affected: true, nativeInterweave }), { cwd: repoRoot, env: turboEnv })
 
-    if (existingChangedFiles.length > 0) {
-      mustRun('pnpm', ['exec', 'vp', 'check', '--no-error-on-unmatched-pattern', ...existingChangedFiles], {
-        cwd: repoRoot
-      })
-    }
-
-    const existingStyleFiles = routing.styleFiles.filter(file => fs.existsSync(path.join(repoRoot, file)))
-    if (existingStyleFiles.length > 0) {
-      mustRun('pnpm', ['exec', 'stylelint', '--allow-empty-input', ...existingStyleFiles], {
-        cwd: repoRoot
-      })
-    }
-
     if (routing.goFiles.length > 0) {
       if (routing.goFiles.some(f => f.startsWith('apps/user-server/'))) {
         mustRun('go', ['vet', './...'], { cwd: path.join(repoRoot, 'apps/user-server') })
@@ -395,23 +379,6 @@ function main() {
         }
       }
     }
-  }
-
-  if (existingChangedFiles.length > 0) {
-    mustRun(
-      'pnpm',
-      [
-        'exec',
-        'cspell',
-        '--cache',
-        '--cache-strategy',
-        'content',
-        '--no-progress',
-        '--no-must-find-files',
-        ...existingChangedFiles
-      ],
-      { cwd: repoRoot }
-    )
   }
 
   if (routing.touchesDocs) {

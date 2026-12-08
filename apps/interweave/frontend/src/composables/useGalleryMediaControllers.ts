@@ -121,8 +121,10 @@ export function useGalleryAudioController(options: AudioControllerOptions = {}) 
   }
 
   function toggle(resource: ResourceView) {
-    const mediaUrl = resource.preferred?.mediaUrl ?? null
-    const sourceId = resource.preferred?.id ?? null
+    const preferred = resource.preferred
+    const mediaUrl =
+      preferred?.mediaUrl || (preferred?.type === 'url' && preferred.location ? preferred.location : null)
+    const sourceId = preferred?.id ?? null
     if (!mediaUrl || !sourceId || !resource.available) return
 
     if (playingAudioId.value === resource.id && audioEl) {

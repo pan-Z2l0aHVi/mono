@@ -5,7 +5,6 @@ import { defineCatch, defineRunner, getWorkspaceRoot } from '@greypan/monorepo-k
 import { isContextDocPath, isSparseCheckout } from '../../.agents/hooks/env-probe.mjs'
 import { contextCorpus } from '../policies/context-corpus.mjs'
 import { sharedPolicies } from '../policies/shared-policies.mjs'
-import { stagedClean } from '../policies/staged-clean.mjs'
 
 import { runCheck } from './run-check.mjs'
 
@@ -41,11 +40,11 @@ if (touchesAgentDocs) {
   }
 }
 
-// 提交边界。stagedClean 排最后：它按暂存文件跑工具链，代价最高，前面的判定先拦住便宜的失效。
+// 提交边界：暂存文件格式/lint/cspell 由 `.vite-hooks/pre-commit` 前置 `vp staged` 负责，本脚本专注仓级策略。
 await runCheck(() => {
   let chain = sharedPolicies.reduce((acc, policy) => acc.use(policy), defineRunner())
   if (runContextCorpus) {
     chain = chain.use(contextCorpus)
   }
-  return chain.use(stagedClean).use(defineCatch()).make({ root, env: process.env })
+  return chain.use(defineCatch()).make({ root, env: process.env })
 })

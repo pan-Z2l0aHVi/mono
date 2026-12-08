@@ -6,4 +6,3 @@ export {
   type GitHooksStatusOptions,
   type HookStatus
 } from './git-hooks-status'
-export { defineStagedClean, type StagedCleanOptions } from './staged-clean'

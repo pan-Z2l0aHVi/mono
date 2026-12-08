@@ -352,5 +352,12 @@ export default {
       groups: ['side_effect', 'builtin', 'external', 'internal', 'parent', 'sibling', 'index'],
       sortSideEffects: true
     }
+  },
+  staged: {
+    '*.{css,scss,less,html,vue}': 'pnpm exec stylelint --fix --allow-empty-input',
+    '*.go': 'gofmt -w',
+    '*': 'vp check --fix --no-error-on-unmatched-pattern',
+    '*.{js,ts,jsx,tsx,mjs,cjs,html,vue,css,less,scss,go}':
+      'pnpm exec cspell --cache --cache-strategy content --no-progress --no-must-find-files'
   }
 } satisfies UserConfig
