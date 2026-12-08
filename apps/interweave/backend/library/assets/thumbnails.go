@@ -1438,7 +1438,8 @@ func (t *ThumbnailStore) SaveURLArtwork(sourceID string, location string, raw []
 
 // thumbnailPruneEntry 描述一个 Source 在清理时的身份与当前版本。
 type thumbnailPruneEntry struct {
-	SourceID string
+	SourceID      string
+	IsRemoteVideo bool
 	// Versions 是当前允许保留的缓存键：file 按 kind + mtime + size，URL 同时接受
 	// url- 与 art-。nil 表示原文件暂不可 stat（如离线归档盘），保留该 Source 的全部缓存。
 	Versions map[string]struct{}
@@ -1494,6 +1495,7 @@ func (t *ThumbnailStore) prune(ctx context.Context, list FileSourceLister) {
 		}
 		entry := thumbnailPruneEntry{SourceID: source.ID}
 		if source.Type == storage.SourceTypeURL {
+			entry.IsRemoteVideo = core.ResourceKindForSource(source) == storage.ResourceKindVideo
 			entry.Versions = map[string]struct{}{
 				urlThumbnailVersion(source.Location): {},
 				urlArtworkVersion(source.Location):   {},

@@ -1390,7 +1390,18 @@ func (c *cacheIndex) pruneURLMetaTables(ctx context.Context, byID map[string]thu
 		for rows.Next() {
 			var sid, lh string
 			if rows.Scan(&sid, &lh) == nil {
-				if _, ok := byID[sid]; !ok {
+				entry, ok := byID[sid]
+				keep := false
+				if ok {
+					if len(entry.Versions) == 0 {
+						keep = true
+					} else {
+						_, kURL := entry.Versions["url-"+lh]
+						_, kArt := entry.Versions["art-"+lh]
+						keep = kURL || kArt
+					}
+				}
+				if !keep {
 					deadKeys = append(deadKeys, originCacheKey{sourceID: sid, locHash: lh})
 				}
 			}
@@ -1501,6 +1512,14 @@ func (c *cacheIndex) runFullDiskAudit(
 			continue
 		}
 		seenOnDisk[row.Filename] = struct{}{}
+		if entry.IsRemoteVideo && row.Tier == remoteMasterTier && strings.HasPrefix(row.BaseVersion, "url-") {
+			row.Flags |= ThumbFlagVideoMaster
+		}
+		if lh != "" {
+			if origin, hasOrigin := c.GetURLSourceOrigin(row.SourceID, lh); hasOrigin && origin == urlOriginPost {
+				row.Flags |= ThumbFlagUserPost
+			}
+		}
 		toBackfill = append(toBackfill, row)
 		if lh != "" {
 			urlHashes[lh] = struct{}{}

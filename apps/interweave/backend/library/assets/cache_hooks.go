@@ -22,18 +22,14 @@ func (t *ThumbnailStore) SetOfflineSourceLister(fn OfflineSourceLister) {
 	t.offlineLister = fn
 }
 
-func (t *ThumbnailStore) getOfflineSourceIDs(ctx context.Context) map[string]struct{} {
+func (t *ThumbnailStore) getOfflineSourceIDs(ctx context.Context) (map[string]struct{}, error) {
 	t.mu.Lock()
 	lister := t.offlineLister
 	t.mu.Unlock()
 	if lister == nil {
-		return nil
+		return nil, nil
 	}
-	ids, err := lister(ctx)
-	if err != nil {
-		return nil
-	}
-	return ids
+	return lister(ctx)
 }
 
 func (t *ThumbnailStore) nextURLWriteSeq() uint64 {
@@ -186,7 +182,10 @@ func (t *ThumbnailStore) maybeTriggerLRU() {
 		}
 		// 顺手排空 Windows 遗留的 pendingDeletes
 		t.cacheIdx.DrainPendingDeletes(t.closeCtx, t.withSourceLock, t.forgetCachedThumbCAS)
-		offlineIDs := t.getOfflineSourceIDs(t.closeCtx)
+		offlineIDs, err := t.getOfflineSourceIDs(t.closeCtx)
+		if err != nil {
+			return
+		}
 		_, _ = t.cacheIdx.RunLRUEviction(t.closeCtx, offlineIDs, t.withSourceLock, t.forgetCachedThumbCAS)
 	}()
 }

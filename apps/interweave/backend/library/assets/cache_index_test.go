@@ -303,3 +303,37 @@ func TestFullDiskAuditPreservesPostAndVideoMasterFlags(t *testing.T) {
 		t.Fatalf("full disk audit wiped ThumbFlagVideoMaster: flags=%d", masterFlags)
 	}
 }
+
+func TestPruneURLMetaTablesDropsOldURLWhenSourceLocationChanges(t *testing.T) {
+	dir := t.TempDir()
+	idx, _, err := openCacheIndex(dir, cacheIndexOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer idx.Close(time.Second)
+
+	ctx := context.Background()
+	oldHash := "1111222233334444"
+	newHash := "aaaabbbbccccdddd"
+	if err := idx.UpsertURLSourceState(ctx, "src-1", oldHash, urlOriginPost); err != nil {
+		t.Fatal(err)
+	}
+	if err := idx.UpsertURLSourceState(ctx, "src-1", newHash, urlOriginAuto); err != nil {
+		t.Fatal(err)
+	}
+
+	byID := map[string]thumbnailPruneEntry{
+		"src-1": {
+			SourceID: "src-1",
+			Versions: map[string]struct{}{"url-" + newHash: {}},
+		},
+	}
+	idx.pruneURLMetaTables(ctx, byID, map[string]struct{}{newHash: {}})
+
+	if _, ok := idx.GetURLSourceOrigin("src-1", oldHash); ok {
+		t.Fatal("expected old url_source_state row to be pruned when source URL changed")
+	}
+	if origin, ok := idx.GetURLSourceOrigin("src-1", newHash); !ok || origin != urlOriginAuto {
+		t.Fatalf("expected new url_source_state row preserved, got ok=%v origin=%q", ok, origin)
+	}
+}
