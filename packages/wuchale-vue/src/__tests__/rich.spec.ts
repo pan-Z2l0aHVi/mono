@@ -5,7 +5,7 @@ import { createApp, defineComponent, h, nextTick, ref, shallowRef } from 'vue'
 import { compileTranslation } from 'wuchale/compiler'
 import toRuntime from 'wuchale/runtime'
 
-import { component, transform } from './helpers'
+import { component, transform } from './test-utils'
 
 it.each([
   `<p>Read {{ mark('before') }} <span :title="mark('attribute')">{{ mark('inside') }}</span> {{ mark('after') }} now.</p>`,

@@ -119,7 +119,7 @@ export default defineConfig({
         test: {
           name: 'jsdom',
           environment: 'jsdom',
-          setupFiles: ['./test-helper.ts', './src/i18n/__tests__/setup.ts'],
+          setupFiles: ['./src/__tests__/setup.ts', './src/i18n/__tests__/setup.ts'],
           include: ['src/**/*.spec.ts'],
           exclude: ['src/**/*.browser.spec.ts']
         }

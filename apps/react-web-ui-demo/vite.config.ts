@@ -65,7 +65,7 @@ export default defineConfig({
         test: {
           name: 'jsdom',
           environment: 'jsdom',
-          setupFiles: ['./test-helper.ts'],
+          setupFiles: ['./src/__tests__/setup.ts'],
           include: ['src/**/*.spec.ts', 'src/**/*.spec.tsx'],
           exclude: ['src/**/*.browser.spec.ts', 'src/**/*.browser.spec.tsx']
         }
@@ -77,9 +77,9 @@ export default defineConfig({
           // 断点与 collapsed state 都是真实浏览器才成立的东西：jsdom 里 media query 是替身、
           // 工具类是一串不生效的字符串。这一档在 Chromium 里读回渲染结果。
           include: ['src/**/*.browser.spec.ts', 'src/**/*.browser.spec.tsx'],
-          // 这一档同样要 act switch（spec 直接 import react 的 `act`）；但 test-helper.ts 里的
+          // 这一档同样要 act switch（spec 直接 import react 的 `act`）；但 setup.ts 里的
           // 滚动替身绝不能进真实浏览器——那会掩盖真实滚动行为，所以只挂 act-setup。
-          setupFiles: ['./act-setup.ts'],
+          setupFiles: ['./src/__tests__/act-setup.ts'],
           browser: {
             enabled: true,
             headless: true,

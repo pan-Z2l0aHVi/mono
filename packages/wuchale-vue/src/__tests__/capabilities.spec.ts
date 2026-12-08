@@ -3,7 +3,7 @@ import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import type * as Vue from 'vue'
 
-import { component, transform } from './helpers'
+import { component, transform } from './test-utils'
 
 describe('Vue 脚本消息能力', () => {
   it.each([

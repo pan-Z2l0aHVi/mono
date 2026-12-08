@@ -56,7 +56,7 @@ export default defineConfig({
         test: {
           name: 'jsdom',
           environment: 'jsdom',
-          setupFiles: ['./test-helper.ts', './src/i18n/__tests__/setup.ts'],
+          setupFiles: ['./src/__tests__/setup.ts', './src/i18n/__tests__/setup.ts'],
           include: ['src/**/*.spec.ts'],
           exclude: ['src/**/*.browser.spec.ts']
         }
@@ -72,7 +72,7 @@ export default defineConfig({
             'src/components/__tests__/native-scrollbars.browser.spec.ts',
             'src/components/library/__tests__/resource-long-press.browser.spec.ts'
           ],
-          // test-helper 补的是 jsdom 特有的 localStorage 漏洞，浏览器里有真实实现，不加载。
+          // setup 补的是 jsdom 特有的 localStorage 漏洞，浏览器里有真实实现，不加载。
           setupFiles: ['./src/i18n/__tests__/setup.ts'],
           browser: {
             enabled: true,

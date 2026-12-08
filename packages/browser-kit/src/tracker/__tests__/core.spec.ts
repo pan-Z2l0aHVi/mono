@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { defineLocal } from '@/storage'
 
-import { capturedRequests, clearCapturedRequests, worker } from '../../../test-helper'
+import { capturedRequests, clearCapturedRequests, worker } from '../../__tests__/test-utils'
 import { defineTracker } from '../core'
 
 import { expectAfterDispatch, afterDispatchTurn } from './dispatch-turn'
