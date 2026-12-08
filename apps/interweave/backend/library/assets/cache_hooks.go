@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -184,6 +185,7 @@ func (t *ThumbnailStore) maybeTriggerLRU() {
 		t.cacheIdx.DrainPendingDeletes(t.closeCtx, t.withSourceLock, t.forgetCachedThumbCAS)
 		offlineIDs, err := t.getOfflineSourceIDs(t.closeCtx)
 		if err != nil {
+			log.Printf("interweave: offline source lister failed, skipping LRU eviction: %v", err)
 			return
 		}
 		_, _ = t.cacheIdx.RunLRUEviction(t.closeCtx, offlineIDs, t.withSourceLock, t.forgetCachedThumbCAS)

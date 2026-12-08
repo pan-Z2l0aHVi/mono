@@ -1623,7 +1623,7 @@ func (c *cacheIndex) startAsyncBackfillFromDisk() {
 				NextCheckAt:  now.Add(cryptoRandDuration(24 * time.Hour)).UnixMilli(),
 			})
 		}
-		c.setMetaInt64(c.bgCtx, "last_full_audit_at", nowMs)
+		// 保留 last_full_audit_at=0，确保下次 StartPrune 结合库内 Source 元数据补齐 IsRemoteVideo 等精确标志
 	}()
 }
 

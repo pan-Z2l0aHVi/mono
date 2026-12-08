@@ -337,3 +337,41 @@ func TestPruneURLMetaTablesDropsOldURLWhenSourceLocationChanges(t *testing.T) {
 		t.Fatalf("expected new url_source_state row preserved, got ok=%v origin=%q", ok, origin)
 	}
 }
+
+func TestFullDiskAuditInfersVideoMasterAndUserPostFromMissingRow(t *testing.T) {
+	dir := t.TempDir()
+	idx, _, err := openCacheIndex(dir, cacheIndexOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer idx.Close(time.Second)
+
+	locHash := "7777888899990000"
+	fname := "src-vid-post.url-" + locHash + "-s1280.jpg"
+	jpg := mustJPEGBytes(t, 1280, 720)
+	if err := os.WriteFile(filepath.Join(dir, fname), jpg, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx := context.Background()
+	// thumb_entries 缺失该行，仅 url_source_state 记有 origin='post'，且 byID 标记为远程视频
+	if err := idx.UpsertURLSourceState(ctx, "src-vid-post", locHash, urlOriginPost); err != nil {
+		t.Fatal(err)
+	}
+	byID := map[string]thumbnailPruneEntry{
+		"src-vid-post": {
+			SourceID:      "src-vid-post",
+			IsRemoteVideo: true,
+			Versions:      map[string]struct{}{"url-" + locHash: {}},
+		},
+	}
+	idx.runFullDiskAudit(ctx, byID, func(_ string, fn func()) { fn() }, nil)
+
+	var flags int64
+	if err := idx.readDB.QueryRow(`SELECT flags FROM thumb_entries WHERE filename = ?`, fname).Scan(&flags); err != nil {
+		t.Fatal(err)
+	}
+	if uint32(flags)&ThumbFlagVideoMaster == 0 || uint32(flags)&ThumbFlagUserPost == 0 {
+		t.Fatalf("expected audit to infer both ThumbFlagVideoMaster and ThumbFlagUserPost, got flags=%d", flags)
+	}
+}
