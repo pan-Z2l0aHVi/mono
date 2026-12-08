@@ -226,6 +226,9 @@
     "purego",
     "vcodec",
     "xalign",
-    "xsel"
+    "xsel",
+    "esac",
+    "unreviewed",
+    "uutils"
   ]
 }

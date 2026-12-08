@@ -7,6 +7,7 @@ import path from 'node:path'
 import { createMemoryActionsRuntime } from './lib/actions-runtime.mjs'
 import {
   FAILED_CHECK_CONCLUSIONS,
+  createGhQueueAdapter,
   NO_AUTO_MERGE_LABEL,
   RUNNING_CHECK_STATUSES,
   isEligibleQueuePr,
@@ -398,7 +399,31 @@ esac
     head: { ref: 'feat/a', sha, repo: { full_name: 'owner/mono' } }
   })
 
-  const rtCancel = createMemoryActionsRuntime({ env: { GITHUB_REPOSITORY: 'owner/mono', PR_QUEUE_HEAD_SHA: sha } })
+  const rtSpoof = createMemoryActionsRuntime({
+    env: {
+      GITHUB_REPOSITORY: 'owner/mono',
+      PR_QUEUE_HEAD_SHA: sha,
+      PR_QUEUE_TRIGGER_PATH: '.github/workflows/spoofed-ci.yml'
+    }
+  })
+  const outSpoof = runResolveLatestCi({
+    runtime: rtSpoof,
+    adapter: {
+      listOpenPulls: () => assert.fail('non-allowlisted trigger must not query GitHub API'),
+      listCiRunsForSha: () => assert.fail('non-allowlisted trigger must not query GitHub API')
+    }
+  })
+  assert.equal(outSpoof.should_reconcile, 'false')
+  assert.equal(outSpoof.skip_reason, 'trigger_not_allowlisted')
+  assert.ok(rtSpoof.annotations.some(item => item.level === 'notice' && item.message.includes('spoofed-ci.yml')))
+
+  const rtCancel = createMemoryActionsRuntime({
+    env: {
+      GITHUB_REPOSITORY: 'owner/mono',
+      PR_QUEUE_HEAD_SHA: sha,
+      PR_QUEUE_TRIGGER_PATH: '.github/workflows/ci.yml'
+    }
+  })
   const outCancel = runResolveLatestCi({
     runtime: rtCancel,
     adapter: {
@@ -411,8 +436,15 @@ esac
   })
   assert.equal(outCancel.should_reconcile, 'false')
   assert.equal(outCancel.skip_reason, 'latest_ci_cancelled')
+  assert.ok(rtCancel.annotations.some(item => item.level === 'notice' && item.message.includes('cancelled')))
 
-  const rtFail = createMemoryActionsRuntime({ env: { GITHUB_REPOSITORY: 'owner/mono', PR_QUEUE_HEAD_SHA: sha } })
+  const rtFail = createMemoryActionsRuntime({
+    env: {
+      GITHUB_REPOSITORY: 'owner/mono',
+      PR_QUEUE_HEAD_SHA: sha,
+      PR_QUEUE_TRIGGER_PATH: '.github/workflows/wails-verify.yml'
+    }
+  })
   const outFail = runResolveLatestCi({
     runtime: rtFail,
     adapter: {
@@ -458,9 +490,7 @@ esac
       ...overrides
     })
 
-    // 3a. UNKNOWN 短重试后成功开启 auto-merge
-    let mergeStateCalls = 0
-    let sleepCalls = 0
+    // 3a. 直接使用 livePr.node_id 开启 auto-merge（无 sleep、无额外 GraphQL 查询）
     const enabledCalls = []
     const rtEnable = createMemoryActionsRuntime({ env: { GITHUB_REPOSITORY: 'owner/mono' } })
     const resEnable = runReconcileAutoMerge({
@@ -470,23 +500,17 @@ esac
       expectedHeadSha: sha,
       workflowConclusion: 'success',
       conclusionDir: cleanDir,
-      sleep: () => {
-        sleepCalls += 1
-      },
-      retryMs: 1,
+      triggerPath: '.github/workflows/ci.yml',
+      triggerRunId: 500,
+      triggerConclusion: 'success',
       adapter: {
         pull: () => makeLivePr(),
-        getPullMergeState: () => {
-          mergeStateCalls += 1
-          return { id: 'PR_kwDO_50', mergeStateStatus: mergeStateCalls < 2 ? 'UNKNOWN' : 'BEHIND' }
-        },
         enableAutoMerge: (id, method) => enabledCalls.push({ id, method }),
         disableAutoMerge: () => assert.fail('should not disable'),
         squashMergePull: () => assert.fail('should not direct merge')
       }
     })
     assert.equal(resEnable.action, 'enabled_auto_merge')
-    assert.equal(sleepCalls, 1)
     assert.deepEqual(enabledCalls, [{ id: 'PR_kwDO_50', method: 'SQUASH' }])
 
     // 3b. GraphQL 报 clean status -> 原子 sha 锁定 squash merge
@@ -499,10 +523,11 @@ esac
       expectedHeadSha: sha,
       workflowConclusion: 'success',
       conclusionDir: cleanDir,
-      sleep: () => {},
+      triggerPath: '.github/workflows/ci.yml',
+      triggerRunId: 501,
+      triggerConclusion: 'success',
       adapter: {
         pull: () => makeLivePr(),
-        getPullMergeState: () => ({ id: 'PR_kwDO_50', mergeStateStatus: 'CLEAN' }),
         enableAutoMerge: () => {
           throw new Error('GraphQL error: Pull request is in clean status')
         },
@@ -522,10 +547,11 @@ esac
       expectedHeadSha: sha,
       workflowConclusion: 'success',
       conclusionDir: cleanDir,
-      sleep: () => {},
+      triggerPath: '.github/workflows/ci.yml',
+      triggerRunId: 502,
+      triggerConclusion: 'success',
       adapter: {
         pull: () => makeLivePr(),
-        getPullMergeState: () => ({ id: 'PR_kwDO_50', mergeStateStatus: 'CLEAN' }),
         enableAutoMerge: () => {
           enableAttempts += 1
           if (enableAttempts === 1) throw new Error('GraphQL error: Pull request is in clean status')
@@ -548,10 +574,11 @@ esac
       expectedHeadSha: sha,
       workflowConclusion: 'success',
       conclusionDir: cleanDir,
-      sleep: () => {},
+      triggerPath: '.github/workflows/ci.yml',
+      triggerRunId: 503,
+      triggerConclusion: 'success',
       adapter: {
         pull: () => makeLivePr(),
-        getPullMergeState: () => ({ id: 'PR_kwDO_50', mergeStateStatus: 'CLEAN' }),
         enableAutoMerge: () => {
           throw new Error('GraphQL error: Pull request is in clean status')
         },
@@ -564,6 +591,9 @@ esac
     })
     assert.equal(resWfDeny.action, 'skip')
     assert.equal(resWfDeny.reason, 'workflow_permission_denied')
+    assert.ok(
+      rtWfDeny.annotations.some(item => item.level === 'warning' && item.message.includes('.github/workflows/**'))
+    )
 
     // 3e. CI 失败且无 artifact，已开 auto-merge -> 撤销 auto-merge
     const disabledIds = []
@@ -575,7 +605,9 @@ esac
       expectedHeadSha: sha,
       workflowConclusion: 'failure',
       conclusionDir: '',
-      sleep: () => {},
+      triggerPath: '.github/workflows/ci.yml',
+      triggerRunId: 504,
+      triggerConclusion: 'failure',
       adapter: {
         pull: () => makeLivePr({ auto_merge: { merge_method: 'squash' } }),
         disableAutoMerge: id => disabledIds.push(id)
@@ -584,6 +616,234 @@ esac
     assert.equal(resRevoke.action, 'disabled_auto_merge')
     assert.equal(resRevoke.reason, 'ci_not_success')
     assert.deepEqual(disabledIds, ['PR_kwDO_50'])
+
+    // 3f. 非白名单 triggerPath 在 reconcile 入口被防卫性拦截
+    const rtNotAllowed = createMemoryActionsRuntime({ env: { GITHUB_REPOSITORY: 'owner/mono' } })
+    const resNotAllowed = runReconcileAutoMerge({
+      runtime: rtNotAllowed,
+      repository: 'owner/mono',
+      pullNumber: 50,
+      expectedHeadSha: sha,
+      workflowConclusion: 'success',
+      conclusionDir: cleanDir,
+      triggerPath: '.github/workflows/evil-ci.yml',
+      adapter: {
+        pull: () => assert.fail('non-allowlisted trigger must not call pull')
+      }
+    })
+    assert.equal(resNotAllowed.action, 'noop')
+    assert.equal(resNotAllowed.reason, 'trigger_not_allowlisted')
+    assert.ok(rtNotAllowed.annotations.some(item => item.level === 'notice' && item.message.includes('evil-ci.yml')))
+
+    // 3g. UNSTABLE + 快照存在在途 run -> noop(checks_pending) + notice + exit 0，且 enableAutoMerge 只调一次
+    let unstablePendingEnableCount = 0
+    const rtUnstablePending = createMemoryActionsRuntime({ env: { GITHUB_REPOSITORY: 'owner/mono' } })
+    const resUnstablePending = runReconcileAutoMerge({
+      runtime: rtUnstablePending,
+      repository: 'owner/mono',
+      pullNumber: 50,
+      expectedHeadSha: sha,
+      workflowConclusion: 'success',
+      conclusionDir: cleanDir,
+      triggerPath: '.github/workflows/ci.yml',
+      triggerRunId: 600,
+      triggerConclusion: 'success',
+      adapter: {
+        pull: () => makeLivePr(),
+        enableAutoMerge: () => {
+          unstablePendingEnableCount += 1
+          throw new Error('GraphQL error: Pull request Pull request is in unstable status')
+        },
+        listPullRequestRunsForSha: () => ({
+          totalCount: 2,
+          runs: [
+            { id: 600, path: '.github/workflows/ci.yml', status: 'completed', conclusion: 'success' },
+            { id: 601, path: '.github/workflows/wails-verify.yml', status: 'in_progress', conclusion: null }
+          ]
+        })
+      }
+    })
+    assert.equal(resUnstablePending.action, 'noop')
+    assert.equal(resUnstablePending.reason, 'checks_pending')
+    assert.equal(unstablePendingEnableCount, 1)
+    assert.equal(rtUnstablePending.getExitCode(), undefined)
+    assert.ok(
+      rtUnstablePending.annotations.some(
+        item => item.level === 'notice' && item.message.includes('.github/workflows/wails-verify.yml')
+      )
+    )
+
+    // 3h. UNSTABLE + 快照存在失败 run -> error(checks_failed) + ::error:: 含 path + 非零退出码
+    const rtUnstableFailed = createMemoryActionsRuntime({ env: { GITHUB_REPOSITORY: 'owner/mono' } })
+    const resUnstableFailed = runReconcileAutoMerge({
+      runtime: rtUnstableFailed,
+      repository: 'owner/mono',
+      pullNumber: 50,
+      expectedHeadSha: sha,
+      workflowConclusion: 'success',
+      conclusionDir: cleanDir,
+      triggerPath: '.github/workflows/ci.yml',
+      triggerRunId: 700,
+      triggerConclusion: 'success',
+      adapter: {
+        pull: () => makeLivePr(),
+        enableAutoMerge: () => {
+          throw new Error('GraphQL error: Pull request is in unstable status')
+        },
+        listPullRequestRunsForSha: () => ({
+          totalCount: 2,
+          runs: [
+            { id: 700, path: '.github/workflows/ci.yml', status: 'completed', conclusion: 'success' },
+            { id: 701, path: '.github/workflows/wails-verify.yml', status: 'completed', conclusion: 'failure' }
+          ]
+        })
+      }
+    })
+    assert.equal(resUnstableFailed.action, 'error')
+    assert.equal(resUnstableFailed.reason, 'checks_failed')
+    assert.equal(rtUnstableFailed.getExitCode(), 1)
+    assert.ok(
+      rtUnstableFailed.annotations.some(
+        item => item.level === 'error' && item.message.includes('.github/workflows/wails-verify.yml')
+      )
+    )
+
+    // 3i. 迟到失败事件（triggerRunId 已非该 path 最新 run）不得误判红
+    const rtStaleTrigger = createMemoryActionsRuntime({ env: { GITHUB_REPOSITORY: 'owner/mono' } })
+    const resStaleTrigger = runReconcileAutoMerge({
+      runtime: rtStaleTrigger,
+      repository: 'owner/mono',
+      pullNumber: 50,
+      expectedHeadSha: sha,
+      workflowConclusion: 'success',
+      conclusionDir: cleanDir,
+      triggerPath: '.github/workflows/wails-verify.yml',
+      triggerRunId: 800,
+      triggerConclusion: 'failure',
+      adapter: {
+        pull: () => makeLivePr(),
+        enableAutoMerge: () => {
+          throw new Error('GraphQL error: Pull request is in unstable status')
+        },
+        listPullRequestRunsForSha: () => ({
+          totalCount: 3,
+          runs: [
+            { id: 799, path: '.github/workflows/ci.yml', status: 'completed', conclusion: 'success' },
+            { id: 800, path: '.github/workflows/wails-verify.yml', status: 'completed', conclusion: 'failure' },
+            { id: 805, path: '.github/workflows/wails-verify.yml', status: 'in_progress', conclusion: null }
+          ]
+        })
+      }
+    })
+    assert.equal(resStaleTrigger.action, 'noop')
+    assert.equal(resStaleTrigger.reason, 'checks_pending')
+    assert.equal(rtStaleTrigger.getExitCode(), undefined)
+
+    // 3j. 触发 run 仍是该 path 最新 run 且事件结论为 failure（快照滞后仍显示 in_progress）-> 判红，不被自身快照误判为 pending
+    const rtTriggerFailed = createMemoryActionsRuntime({ env: { GITHUB_REPOSITORY: 'owner/mono' } })
+    const resTriggerFailed = runReconcileAutoMerge({
+      runtime: rtTriggerFailed,
+      repository: 'owner/mono',
+      pullNumber: 50,
+      expectedHeadSha: sha,
+      workflowConclusion: 'success',
+      conclusionDir: cleanDir,
+      triggerPath: '.github/workflows/wails-verify.yml',
+      triggerRunId: 810,
+      triggerConclusion: 'failure',
+      adapter: {
+        pull: () => makeLivePr(),
+        enableAutoMerge: () => {
+          throw new Error('GraphQL error: Pull request is in unstable status')
+        },
+        listPullRequestRunsForSha: () => ({
+          totalCount: 2,
+          runs: [
+            { id: 809, path: '.github/workflows/ci.yml', status: 'completed', conclusion: 'success' },
+            { id: 810, path: '.github/workflows/wails-verify.yml', status: 'in_progress', conclusion: null }
+          ]
+        })
+      }
+    })
+    assert.equal(resTriggerFailed.action, 'error')
+    assert.equal(resTriggerFailed.reason, 'checks_failed')
+    assert.equal(rtTriggerFailed.getExitCode(), 1)
+    assert.ok(
+      rtTriggerFailed.annotations.some(
+        item => item.level === 'error' && item.message.includes('.github/workflows/wails-verify.yml')
+      )
+    )
+
+    // 3k. total_count > runs.length -> fail-closed
+    const rtTruncated = createMemoryActionsRuntime({ env: { GITHUB_REPOSITORY: 'owner/mono' } })
+    const resTruncated = runReconcileAutoMerge({
+      runtime: rtTruncated,
+      repository: 'owner/mono',
+      pullNumber: 50,
+      expectedHeadSha: sha,
+      workflowConclusion: 'success',
+      conclusionDir: cleanDir,
+      triggerPath: '.github/workflows/ci.yml',
+      triggerRunId: 900,
+      triggerConclusion: 'success',
+      adapter: {
+        pull: () => makeLivePr(),
+        enableAutoMerge: () => {
+          throw new Error('GraphQL error: Pull request is in unstable status')
+        },
+        listPullRequestRunsForSha: () => ({
+          totalCount: 105,
+          runs: [{ id: 900, path: '.github/workflows/ci.yml', status: 'completed', conclusion: 'success' }]
+        })
+      }
+    })
+    assert.equal(resTruncated.action, 'error')
+    assert.equal(resTruncated.reason, 'runs_snapshot_truncated')
+    assert.equal(rtTruncated.getExitCode(), 1)
+    assert.ok(rtTruncated.annotations.some(item => item.level === 'error' && item.message.includes('截断')))
+
+    // 3l. UNSTABLE 但快照既无 pending 也无 failed -> fail-closed
+    const rtUnexplained = createMemoryActionsRuntime({ env: { GITHUB_REPOSITORY: 'owner/mono' } })
+    const resUnexplained = runReconcileAutoMerge({
+      runtime: rtUnexplained,
+      repository: 'owner/mono',
+      pullNumber: 50,
+      expectedHeadSha: sha,
+      workflowConclusion: 'success',
+      conclusionDir: cleanDir,
+      triggerPath: '.github/workflows/ci.yml',
+      triggerRunId: 910,
+      triggerConclusion: 'success',
+      adapter: {
+        pull: () => makeLivePr(),
+        enableAutoMerge: () => {
+          throw new Error('GraphQL error: Pull request is in unstable status')
+        },
+        listPullRequestRunsForSha: () => ({
+          totalCount: 1,
+          runs: [{ id: 910, path: '.github/workflows/ci.yml', status: 'completed', conclusion: 'success' }]
+        })
+      }
+    })
+    assert.equal(resUnexplained.action, 'error')
+    assert.equal(resUnexplained.reason, 'unstable_unexplained')
+    assert.equal(rtUnexplained.getExitCode(), 1)
+    assert.ok(rtUnexplained.annotations.some(item => item.level === 'error'))
+
+    // 3m. createGhQueueAdapter 使用 PR_QUEUE_READ_TOKEN 查询 actions/runs，避免 App 写 token 因缺 actions:read 403
+    const seenTokens = []
+    const ghAdapter = createGhQueueAdapter({
+      repository: 'owner/mono',
+      env: { GH_TOKEN: 'app-write-token', PR_QUEUE_READ_TOKEN: 'github-read-token' },
+      spawn: (_cmd, args, options) => {
+        seenTokens.push({ args, token: options?.env?.GH_TOKEN })
+        return { status: 0, stdout: JSON.stringify({ total_count: 1, workflow_runs: [{ id: 1 }] }), stderr: '' }
+      }
+    })
+    const snapshot = ghAdapter.listPullRequestRunsForSha(sha)
+    assert.equal(snapshot.totalCount, 1)
+    assert.equal(snapshot.runs.length, 1)
+    assert.equal(seenTokens[0].token, 'github-read-token')
   } finally {
     fs.rmSync(temp, { recursive: true, force: true })
   }
@@ -636,6 +896,7 @@ esac
   assert.equal(decision.prNumber, 21)
   assert.deepEqual(updated, [{ num: 21, sha: sha2 }])
   assert.ok(decision.skipped.some(item => item.prNumber === 20 && item.reason === 'workflow_permission_denied'))
+  assert.ok(rt.annotations.some(item => item.level === 'warning' && item.message.includes('.github/workflows/**')))
 }
 
 console.log('.github/scripts/pr-auto-update-queue.test.mjs: all assertions passed')
