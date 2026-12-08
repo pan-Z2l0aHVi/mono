@@ -389,7 +389,19 @@ func (p *RemoteRangeProxy) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	upReq.Header.Set("User-Agent", rangeProxyUserAgent)
 	clientRange := strings.TrimSpace(r.Header.Get("Range"))
-	if clientRange != "" {
+	var (
+		expandedPrefixProbe bool
+		requestedPrefixEnd  int64
+	)
+	if r.Method == http.MethodGet {
+		if end, ok := parseZeroPrefixRangeEnd(clientRange); ok && end < rangeProxyMagicPeekBytes-1 {
+			expandedPrefixProbe = true
+			requestedPrefixEnd = end
+		}
+	}
+	if expandedPrefixProbe {
+		upReq.Header.Set("Range", fmt.Sprintf("bytes=0-%d", rangeProxyMagicPeekBytes-1))
+	} else if clientRange != "" {
 		upReq.Header.Set("Range", clientRange)
 	}
 	if ifRange := strings.TrimSpace(r.Header.Get("If-Range")); ifRange != "" {
@@ -485,6 +497,34 @@ func (p *RemoteRangeProxy) serveHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, http.StatusText(http.StatusUnsupportedMediaType), http.StatusUnsupportedMediaType)
 			return
 		}
+	}
+
+	if expandedPrefixProbe && upResp.StatusCode == http.StatusPartialContent {
+		if len(peeked) == 0 {
+			sess.deterministicFailure.Store(true)
+			cancelReq()
+			http.Error(w, http.StatusText(http.StatusBadGateway), http.StatusBadGateway)
+			return
+		}
+		clientEnd := requestedPrefixEnd
+		if int64(len(peeked)) <= clientEnd {
+			clientEnd = int64(len(peeked)) - 1
+		}
+		cr := rewriteZeroPrefixContentRange(upResp.Header.Get("Content-Range"), clientEnd)
+		if cr == "" {
+			sess.deterministicFailure.Store(true)
+			cancelReq()
+			http.Error(w, http.StatusText(http.StatusBadGateway), http.StatusBadGateway)
+			return
+		}
+		slice := peeked[:clientEnd+1]
+		copyAllowedRangeHeaders(w.Header(), upResp.Header)
+		w.Header().Set("Content-Range", cr)
+		w.Header().Set("Content-Length", strconv.Itoa(len(slice)))
+		w.WriteHeader(http.StatusPartialContent)
+		_, _ = w.Write(slice)
+		cancelReq()
+		return
 	}
 
 	copyAllowedRangeHeaders(w.Header(), upResp.Header)
@@ -632,30 +672,63 @@ func isAllowedProgressiveVideoMIME(contentType string) bool {
 	return ok
 }
 
-// isNonZeroOrSuffixRange 判断客户端 Range 头是否请求起始偏移 > 0 或后缀范围（如 bytes=-65536）。
-func isNonZeroOrSuffixRange(rangeHeader string) bool {
+// splitFirstByteRange 提取 Range 头的首段起止字符串并标记是否存在多段范围。
+func splitFirstByteRange(rangeHeader string) (startStr, endStr string, multi, ok bool) {
 	s := strings.TrimSpace(rangeHeader)
-	if s == "" {
-		return false
-	}
 	if !strings.HasPrefix(strings.ToLower(s), "bytes=") {
-		return false
+		return "", "", false, false
 	}
 	spec := strings.TrimSpace(s[len("bytes="):])
 	if comma := strings.IndexByte(spec, ','); comma >= 0 {
+		multi = true
 		spec = strings.TrimSpace(spec[:comma])
 	}
 	dash := strings.IndexByte(spec, '-')
 	if dash < 0 {
+		return "", "", multi, false
+	}
+	return strings.TrimSpace(spec[:dash]), strings.TrimSpace(spec[dash+1:]), multi, true
+}
+
+// isNonZeroOrSuffixRange 判断客户端 Range 头是否请求起始偏移 > 0 或后缀范围（如 bytes=-65536）。
+func isNonZeroOrSuffixRange(rangeHeader string) bool {
+	startStr, _, _, ok := splitFirstByteRange(rangeHeader)
+	if !ok {
 		return false
 	}
-	startStr := strings.TrimSpace(spec[:dash])
 	if startStr == "" {
 		// 后缀范围：bytes=-N（播放器常用于探测文件尾 moov）
 		return true
 	}
 	start, err := strconv.ParseInt(startStr, 10, 64)
 	return err == nil && start > 0
+}
+
+// parseZeroPrefixRangeEnd 解析单段偏移 0 的显式有界 Range（如 bytes=0-1），供小包探测扩展至魔数校验长度。
+func parseZeroPrefixRangeEnd(rangeHeader string) (int64, bool) {
+	startStr, endStr, multi, ok := splitFirstByteRange(rangeHeader)
+	if !ok || multi || startStr == "" || endStr == "" {
+		return 0, false
+	}
+	start, err := strconv.ParseInt(startStr, 10, 64)
+	if err != nil || start != 0 {
+		return 0, false
+	}
+	end, err := strconv.ParseInt(endStr, 10, 64)
+	if err != nil || end < 0 {
+		return 0, false
+	}
+	return end, true
+}
+
+func rewriteZeroPrefixContentRange(upstreamContentRange string, clientEnd int64) string {
+	s := strings.TrimSpace(upstreamContentRange)
+	slash := strings.LastIndexByte(s, '/')
+	if slash < 0 || slash == len(s)-1 {
+		return ""
+	}
+	total := strings.TrimSpace(s[slash+1:])
+	return fmt.Sprintf("bytes 0-%d/%s", clientEnd, total)
 }
 
 func responseStartsAtZero(statusCode int, contentRange string) bool {

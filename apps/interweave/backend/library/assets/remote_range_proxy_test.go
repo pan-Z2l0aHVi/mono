@@ -376,3 +376,112 @@ func TestValidateLoopbackProxyURL(t *testing.T) {
 		}
 	}
 }
+
+func runBytes0To1Probe(t *testing.T, handler http.HandlerFunc) (*http.Response, []byte, *RangeProxySession) {
+	t.Helper()
+	upstream := httptest.NewServer(handler)
+	t.Cleanup(upstream.Close)
+
+	proxy, err := NewRemoteRangeProxy(RemoteRangeProxyOptions{
+		Client:      upstream.Client(),
+		MaxBytes:    8192,
+		MaxRequests: 8,
+		Timeout:     5 * time.Second,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(proxy.Close)
+
+	sess, err := proxy.Acquire(context.Background(), upstream.URL+"/clip.mp4", ".mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(sess.Release)
+
+	req, _ := http.NewRequest(http.MethodGet, sess.URL, nil)
+	req.Header.Set("Range", "bytes=0-1")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	return resp, body, sess
+}
+
+func TestRemoteRangeProxyTinyPrefixProbeBytes0To1(t *testing.T) {
+	payload := makeFakeMP4(4096)
+	// macOS AVURLAsset / CoreMedia 首个 Range 探测固定发送 bytes=0-1（仅 2 字节）。
+	resp, body, sess := runBytes0To1Probe(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "video/mp4")
+		http.ServeContent(w, r, "clip.mp4", time.Unix(1700000000, 0), bytes.NewReader(payload))
+	})
+
+	if resp.StatusCode != http.StatusPartialContent {
+		t.Fatalf("bytes=0-1 probe status=%d, want 206 (deterministic=%v)", resp.StatusCode, sess.DeterministicFailure())
+	}
+	if !bytes.Equal(body, payload[:2]) {
+		t.Fatalf("bytes=0-1 probe body=%x, want %x", body, payload[:2])
+	}
+	if got := resp.Header.Get("Content-Range"); got != "bytes 0-1/4096" {
+		t.Fatalf("bytes=0-1 probe Content-Range=%q, want %q", got, "bytes 0-1/4096")
+	}
+	if got := resp.Header.Get("Content-Length"); got != "2" {
+		t.Fatalf("bytes=0-1 probe Content-Length=%q, want %q", got, "2")
+	}
+	if sess.DeterministicFailure() {
+		t.Fatal("valid MP4 bytes=0-1 probe must not mark deterministic failure")
+	}
+}
+
+func TestRemoteRangeProxyTinyPrefixProbeRejectsFakeHLS(t *testing.T) {
+	hlsBody := []byte("#EXTM3U\n#EXT-X-VERSION:3\n#EXTINF:6.0,\nseg0.ts\n")
+	resp, _, sess := runBytes0To1Probe(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/octet-stream")
+		http.ServeContent(w, r, "fake.mp4", time.Unix(1700000000, 0), bytes.NewReader(hlsBody))
+	})
+
+	if resp.StatusCode != http.StatusUnsupportedMediaType {
+		t.Fatalf("fake HLS bytes=0-1 status=%d, want 415", resp.StatusCode)
+	}
+	if !sess.DeterministicFailure() {
+		t.Fatal("fake HLS bytes=0-1 must mark deterministic failure")
+	}
+}
+
+func TestRemoteRangeProxyTinyPrefixProbeRejectsNonZero206(t *testing.T) {
+	payload := makeFakeMP4(4096)
+	resp, _, sess := runBytes0To1Probe(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "video/mp4")
+		w.Header().Set("Content-Range", "bytes 100-200/4096")
+		w.Header().Set("Content-Length", "101")
+		w.WriteHeader(http.StatusPartialContent)
+		_, _ = w.Write(payload[100:201])
+	})
+
+	if resp.StatusCode != http.StatusBadGateway {
+		t.Fatalf("non-zero 206 on bytes=0-1 status=%d, want 502", resp.StatusCode)
+	}
+	if !sess.DeterministicFailure() {
+		t.Fatal("non-zero 206 on bytes=0-1 must mark deterministic failure")
+	}
+}
+
+func TestRemoteRangeProxyTinyPrefixProbeRejectsMalformedContentRange(t *testing.T) {
+	payload := makeFakeMP4(4096)
+	resp, _, sess := runBytes0To1Probe(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "video/mp4")
+		w.Header().Set("Content-Range", "bytes 0-511")
+		w.Header().Set("Content-Length", "512")
+		w.WriteHeader(http.StatusPartialContent)
+		_, _ = w.Write(payload[:512])
+	})
+
+	if resp.StatusCode != http.StatusBadGateway {
+		t.Fatalf("malformed Content-Range on bytes=0-1 status=%d, want 502", resp.StatusCode)
+	}
+	if !sess.DeterministicFailure() {
+		t.Fatal("malformed Content-Range on bytes=0-1 must mark deterministic failure")
+	}
+}
