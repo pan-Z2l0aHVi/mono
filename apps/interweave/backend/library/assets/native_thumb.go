@@ -3,6 +3,7 @@ package assets
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/assets/nativethumb"
@@ -36,8 +37,14 @@ func extractNativeFileDefault(ctx context.Context, originalPath string, mode nat
 	return extractNativeInputFn(ctx, nativethumb.Input{FilePath: originalPath}, toNativeThumbMode(mode), maxEdge)
 }
 
+// errPlatformNativeUnsupported 标识当前平台尚未实现对应的原生提取能力，保留 ErrUnsupportedThumbnail 语义以便调用方统一降级。
+var errPlatformNativeUnsupported = fmt.Errorf("platform native thumbnail unsupported: %w", ErrUnsupportedThumbnail)
+
 func extractNativeInputDefault(ctx context.Context, in nativethumb.Input, mode nativethumb.Mode, maxEdge int) ([]byte, error) {
 	data, err := nativethumb.Extract(ctx, in, mode, maxEdge)
+	if errors.Is(err, nativethumb.ErrPlatformUnsupported) {
+		return nil, errPlatformNativeUnsupported
+	}
 	if errors.Is(err, nativethumb.ErrUnsupported) {
 		return nil, ErrUnsupportedThumbnail
 	}

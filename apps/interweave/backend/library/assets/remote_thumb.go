@@ -771,6 +771,11 @@ func (t *ThumbnailStore) getOrBuildRemoteVideoThumbnail(
 			if flightCtx.Err() != nil {
 				return nil, flightCtx.Err()
 			}
+			// 平台本身尚未实现远程视频抽帧时直接写负缓存并快速降级，不误报 PAC/代理劫持。
+			if errors.Is(extErr, errPlatformNativeUnsupported) || errors.Is(extErr, nativethumb.ErrPlatformUnsupported) {
+				t.recordRemoteNegCacheIfGenMatches(sourceID, gen, locHash)
+				return nil, ErrUnsupportedThumbnail
+			}
 			// 若本机回环命中为 0（如系统 PAC 劫持未到达回环），绝不写 5 分钟负缓存。
 			if sess.LocalHits() == 0 {
 				log.Printf("interweave: remote video thumb failed with zero loopback hits (possible system PAC/proxy hijack) for %s: %v", sourceID, extErr)

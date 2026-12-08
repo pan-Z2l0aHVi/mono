@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/assets/nativethumb"
 	"time"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/remote"
@@ -59,7 +61,7 @@ func TestRemoteRangeProxyProgressiveRangeAndETagLock(t *testing.T) {
 	}
 	defer sess.Release()
 
-	if err := validateLoopbackProxyURL(sess.URL); err != nil {
+	if err := nativethumb.ValidateLoopbackURL(sess.URL); err != nil {
 		t.Fatalf("unexpected invalid loopback url %q: %v", sess.URL, err)
 	}
 
@@ -364,12 +366,12 @@ func TestValidateLoopbackProxyURL(t *testing.T) {
 		"http://127.0.0.1:54321/s/abcdef/video.mp4",
 	}
 	for _, u := range valid {
-		if err := validateLoopbackProxyURL(u); err != nil {
+		if err := nativethumb.ValidateLoopbackURL(u); err != nil {
 			t.Fatalf("expected valid loopback url %q, got %v", u, err)
 		}
 	}
 	for _, u := range invalid {
-		if err := validateLoopbackProxyURL(u); err == nil {
+		if err := nativethumb.ValidateLoopbackURL(u); err == nil {
 			t.Fatalf("expected invalid loopback url %q to be rejected", u)
 		}
 	}

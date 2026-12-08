@@ -21,6 +21,8 @@ const (
 	siigbfThumbnailOnly     = 0x00000008
 	dibRGBColors            = 0
 	biRGB                   = 0
+	// windowsNativePoolSize 与 assets 侧默认视频/缩略图并发预算（remoteVideoConcurrency=2）保持一致。
+	windowsNativePoolSize = 2
 )
 
 var (
@@ -120,7 +122,7 @@ func getWindowsThumbnailPool() *nativeWorkerPool {
 	winPoolMu.Lock()
 	defer winPoolMu.Unlock()
 	if winPool == nil {
-		winPool = newNativeWorkerPool(2, func() func() {
+		winPool = newNativeWorkerPool(windowsNativePoolSize, func() func() {
 			runtime.LockOSThread()
 			hr, _, _ := procCoInitializeEx.Call(0, coinitApartmentThreaded)
 			needUninit := int32(hr) >= 0
@@ -148,7 +150,7 @@ func closePlatform(drainTimeout time.Duration) {
 func extractPlatform(ctx context.Context, in Input, mode Mode, maxEdge int) ([]byte, error) {
 	if in.FilePath == "" {
 		// Windows 远程视频/内存图片/PDF 将在 PR-B（Media Foundation + WIC + Windows.Data.Pdf）补齐。
-		return nil, ErrUnsupported
+		return nil, ErrPlatformUnsupported
 	}
 	originalPath := in.FilePath
 	if err := ctx.Err(); err != nil {

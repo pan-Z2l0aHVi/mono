@@ -1,4 +1,4 @@
-// cspell:ignore NSEC
+// cspell:ignore NSEC IWQL
 #import <AVFoundation/AVFoundation.h>
 #import <CoreGraphics/CoreGraphics.h>
 #import <CoreMedia/CoreMedia.h>
@@ -532,6 +532,42 @@ int iw_extract_pdf_thumb_data(const unsigned char *data, size_t dataLen, int max
     }
 }
 
+typedef struct {
+    pthread_mutex_t mu;
+    dispatch_semaphore_t sem;
+    int refcount;
+    int timedOut;
+    CGImageRef image;
+} IWQLThumbState;
+
+static IWQLThumbState *iw_ql_state_create(void) {
+    IWQLThumbState *st = (IWQLThumbState *)calloc(1, sizeof(IWQLThumbState));
+    if (!st) return NULL;
+    pthread_mutex_init(&st->mu, NULL);
+    st->sem = dispatch_semaphore_create(0);
+    st->refcount = 2; // 1 for caller, 1 for QuickLook completion handler
+    return st;
+}
+
+static void iw_ql_state_release(IWQLThumbState *st) {
+    if (!st) return;
+    pthread_mutex_lock(&st->mu);
+    int left = --st->refcount;
+    pthread_mutex_unlock(&st->mu);
+    if (left == 0) {
+        if (st->image) {
+            CGImageRelease(st->image);
+            st->image = NULL;
+        }
+        if (st->sem) {
+            dispatch_release(st->sem);
+            st->sem = NULL;
+        }
+        pthread_mutex_destroy(&st->mu);
+        free(st);
+    }
+}
+
 int iw_extract_ql_thumb_file(const char *path, int maxEdge, double quality, unsigned char **outData, size_t *outLen) {
     @autoreleasepool {
         if (!path || maxEdge <= 0) return IW_THUMB_UNSUPPORTED;
@@ -546,26 +582,43 @@ int iw_extract_ql_thumb_file(const char *path, int maxEdge, double quality, unsi
           representationTypes:QLThumbnailGenerationRequestRepresentationTypeThumbnail] autorelease];
         if (!req) return IW_THUMB_UNSUPPORTED;
 
-        dispatch_semaphore_t sem = dispatch_semaphore_create(0);
-        __block CGImageRef resultImg = NULL;
+        IWQLThumbState *st = iw_ql_state_create();
+        if (!st) return IW_THUMB_UNSUPPORTED;
+
         [[QLThumbnailGenerator sharedGenerator] generateBestRepresentationForRequest:req
                                                                    completionHandler:^(QLThumbnailRepresentation * _Nullable rep, NSError * _Nullable err) {
             (void)err;
-            if (rep && rep.CGImage) {
-                resultImg = CGImageRetain(rep.CGImage);
+            pthread_mutex_lock(&st->mu);
+            if (!st->timedOut && rep && rep.CGImage) {
+                st->image = CGImageRetain(rep.CGImage);
             }
-            dispatch_semaphore_signal(sem);
+            pthread_mutex_unlock(&st->mu);
+            dispatch_semaphore_signal(st->sem);
+            iw_ql_state_release(st);
         }];
 
         dispatch_time_t timeout = dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5 * NSEC_PER_SEC));
-        if (dispatch_semaphore_wait(sem, timeout) != 0) {
+        if (dispatch_semaphore_wait(st->sem, timeout) != 0) {
+            pthread_mutex_lock(&st->mu);
+            st->timedOut = 1;
+            CGImageRef lateImg = st->image;
+            st->image = NULL;
+            pthread_mutex_unlock(&st->mu);
+            if (lateImg) {
+                CGImageRelease(lateImg);
+            }
             [[QLThumbnailGenerator sharedGenerator] cancelRequest:req];
-            dispatch_release(sem);
+            iw_ql_state_release(st);
             return IW_THUMB_UNSUPPORTED;
         }
-        dispatch_release(sem);
-        if (!resultImg) return IW_THUMB_UNSUPPORTED;
 
+        pthread_mutex_lock(&st->mu);
+        CGImageRef resultImg = st->image;
+        st->image = NULL;
+        pthread_mutex_unlock(&st->mu);
+        iw_ql_state_release(st);
+
+        if (!resultImg) return IW_THUMB_UNSUPPORTED;
         int ok = iw_encode_cgimage_jpeg(resultImg, quality, outData, outLen);
         CGImageRelease(resultImg);
         return ok ? IW_THUMB_OK : IW_THUMB_UNSUPPORTED;

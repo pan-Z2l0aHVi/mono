@@ -313,3 +313,40 @@ func TestRemoteNonStandardImageFallsBackToNativeMemoryDecode(t *testing.T) {
 		t.Fatalf("expected 1 native still call, got %d", nativeStillCalls.Load())
 	}
 }
+
+func TestRemoteVideoPlatformUnsupportedNegCaches(t *testing.T) {
+	dir := t.TempDir()
+	thumbs, err := NewThumbnailStore(filepath.Join(dir, "thumbs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(thumbs.Close)
+
+	proxy, err := NewRemoteRangeProxy(RemoteRangeProxyOptions{
+		Client: &http.Client{Timeout: 5 * time.Second},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(proxy.Close)
+	thumbs.SetRemoteRangeProxy(proxy)
+
+	var extractCalls atomic.Int32
+	stubNativeInputExtractor(t, func(ctx context.Context, in nativethumb.Input, mode nativethumb.Mode, maxEdge int) ([]byte, error) {
+		extractCalls.Add(1)
+		// 模拟未实现远程视频抽帧的平台：零本地回环命中且返回 errPlatformNativeUnsupported。
+		return nil, errPlatformNativeUnsupported
+	})
+
+	ctx := context.Background()
+	loc := "https://cdn.example.com/platform-unsup.mp4"
+	if _, err := thumbs.GetOrBuildURLThumbnail(ctx, "src-plat", loc, storage.ResourceKindVideo, 320); err == nil {
+		t.Fatal("first call: expected error")
+	}
+	if _, err := thumbs.GetOrBuildURLThumbnail(ctx, "src-plat", loc, storage.ResourceKindVideo, 320); err == nil {
+		t.Fatal("second call: expected error")
+	}
+	if got := extractCalls.Load(); got != 1 {
+		t.Fatalf("expected second call to hit neg cache (1 extraction call), got %d", got)
+	}
+}

@@ -14,7 +14,6 @@ import (
 	"mime"
 	"net"
 	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -107,6 +106,22 @@ func (s *RangeProxySession) DeterministicFailure() bool {
 		return false
 	}
 	return s.state.deterministicFailure.Load()
+}
+
+// RangeUnsupported 报告上游源是否声明不支持字节 Range 请求（如 Accept-Ranges: none 或非零 Range 返回 200）。
+func (s *RangeProxySession) RangeUnsupported() bool {
+	if s == nil || s.state == nil {
+		return false
+	}
+	return s.state.rangeUnsupported.Load()
+}
+
+// BudgetExhausted 报告该会话是否因字节上限或请求次数上限触发预算熔断。
+func (s *RangeProxySession) BudgetExhausted() bool {
+	if s == nil || s.state == nil {
+		return false
+	}
+	return s.state.budgetExhausted.Load()
 }
 
 type rangeProxySessionState struct {
@@ -701,23 +716,4 @@ func isAllowedProgressiveVideoMagic(b []byte) bool {
 		}
 	}
 	return false
-}
-
-// validateLoopbackProxyURL 校验传给原生提取器的 Loopback URL 严格满足 http://127.0.0.1:<port>/t/...。
-func validateLoopbackProxyURL(raw string) error {
-	u, err := url.Parse(raw)
-	if err != nil {
-		return fmt.Errorf("invalid loopback url: %w", err)
-	}
-	if u.Scheme != "http" || u.User != nil || u.Hostname() != "127.0.0.1" {
-		return errors.New("loopback url must be http://127.0.0.1:<port>/t/...")
-	}
-	port, err := strconv.Atoi(u.Port())
-	if err != nil || port <= 0 || port > 65535 {
-		return errors.New("loopback url requires valid non-zero port")
-	}
-	if !strings.HasPrefix(u.Path, rangeProxyPathPrefix) {
-		return errors.New("loopback url path must start with /t/")
-	}
-	return nil
 }

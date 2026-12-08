@@ -18,6 +18,9 @@ import (
 // ErrUnsupported 表示当前平台或系统编解码器无法为该输入生成缩略图。
 var ErrUnsupported = errors.New("nativethumb: unsupported")
 
+// ErrPlatformUnsupported 表示当前操作系统尚未实现该输入/模式的原生提取能力（区别于内容不支持或网络/代理异常）。
+var ErrPlatformUnsupported = fmt.Errorf("nativethumb: platform unsupported: %w", ErrUnsupported)
+
 // ErrClosed 表示原生工作池已关停。
 var ErrClosed = errors.New("nativethumb: closed")
 

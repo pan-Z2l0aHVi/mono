@@ -8,7 +8,7 @@ import (
 )
 
 func extractPlatform(_ context.Context, _ Input, _ Mode, _ int) ([]byte, error) {
-	return nil, ErrUnsupported
+	return nil, ErrPlatformUnsupported
 }
 
 func closePlatform(_ time.Duration) {}
