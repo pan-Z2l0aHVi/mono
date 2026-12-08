@@ -1,8 +1,9 @@
-// cspell:ignore bgrx Strided
+// cspell:ignore bgrx Strided scanline
 
 package nativethumb
 
 import (
+	"bytes"
 	"image"
 	"image/color"
 	"math"
@@ -49,6 +50,38 @@ func TestBGRXStridedToRGBA_BottomUpNegativeStride(t *testing.T) {
 	}
 }
 
+func TestBGRXScanlineToRGBA_MatchesBottomUpStridedLayout(t *testing.T) {
+	// 同一份 bottom-up 2x2 缓冲（含每行 4 字节 padding，absPitch=12）：
+	// 内存低地址 [0..11] 存视觉底行 (y=1)，内存高地址 [12..23] 存视觉顶行 (y=0)。
+	// - IMFMediaBuffer::Lock 返回 pData=&buf[0]，defaultStride=-12；
+	// - IMF2DBuffer::Lock2D 返回 pbScanline0=&buf[12]（视觉顶行），pitch=-12。
+	buf := make([]byte, 24)
+	// visual y=1 (bottom row, offset 0): (0,1)=R=70,G=80,B=90; (1,1)=R=100,G=110,B=120
+	buf[0], buf[1], buf[2], buf[3] = 90, 80, 70, 0
+	buf[4], buf[5], buf[6], buf[7] = 120, 110, 100, 0
+	// visual y=0 (top row, offset 12): (0,0)=R=10,G=20,B=30; (1,0)=R=40,G=50,B=60
+	buf[12], buf[13], buf[14], buf[15] = 30, 20, 10, 0
+	buf[16], buf[17], buf[18], buf[19] = 60, 50, 40, 0
+
+	fromLock, err := bgrxStridedToRGBA(buf, 2, 2, -12)
+	if err != nil {
+		t.Fatalf("bgrxStridedToRGBA failed: %v", err)
+	}
+	fromLock2D, err := bgrxScanlineToRGBA(buf, 12, 2, 2, -12)
+	if err != nil {
+		t.Fatalf("bgrxScanlineToRGBA failed: %v", err)
+	}
+	if !bytes.Equal(fromLock.Pix, fromLock2D.Pix) {
+		t.Fatalf("Lock and Lock2D bottom-up outputs differ:\nLock:   %v\nLock2D: %v", fromLock.Pix, fromLock2D.Pix)
+	}
+	if got := fromLock2D.RGBAAt(0, 0); got != (color.RGBA{10, 20, 30, 255}) {
+		t.Fatalf("top-left pixel = %v, want {10 20 30 255}", got)
+	}
+	if got := fromLock2D.RGBAAt(1, 1); got != (color.RGBA{100, 110, 120, 255}) {
+		t.Fatalf("bottom-right pixel = %v, want {100 110 120 255}", got)
+	}
+}
+
 func TestBGRXStridedToRGBA_RejectsInvalidInputs(t *testing.T) {
 	if _, err := bgrxStridedToRGBA(make([]byte, 16), 0, 2, 8); err == nil {
 		t.Fatal("expected error for zero width")
@@ -58,6 +91,9 @@ func TestBGRXStridedToRGBA_RejectsInvalidInputs(t *testing.T) {
 	}
 	if _, err := bgrxStridedToRGBA(make([]byte, 8), 2, 2, 8); err == nil {
 		t.Fatal("expected error for truncated buffer")
+	}
+	if _, err := bgrxScanlineToRGBA(make([]byte, 16), 4, 2, 2, -8); err == nil {
+		t.Fatal("expected error for out-of-bounds negative pitch scanline")
 	}
 }
 

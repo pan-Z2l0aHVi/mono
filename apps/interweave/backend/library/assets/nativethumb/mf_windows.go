@@ -1,12 +1,13 @@
 //go:build windows
 
-// cspell:ignore mfplat mfreadwrite mfstartup bgrx scanline DFMT DBGRX Strided
+// cspell:ignore mfplat mfreadwrite mfstartup bgrx scanline DFMT DBGRX Strided uninit
 
 package nativethumb
 
 import (
 	"context"
 	"image"
+	"runtime"
 	"sync"
 	"syscall"
 	"unsafe"
@@ -145,6 +146,8 @@ func ensureMFStarted() error {
 }
 
 // shutdownMFIfStarted 仅在 MTA 工作池完全排空后由 closePlatform 调用。
+// Media Foundation 要求 MFShutdown 在已初始化 COM apartment（与 MFStartup 同为 MTA）的线程执行，
+// 因此在独立锁定的 OS 线程上完成 MTA 初始化后再调用 MFShutdown 并配对反初始化，避免污染调用方线程。
 func shutdownMFIfStarted() {
 	mfInitMu.Lock()
 	defer mfInitMu.Unlock()
@@ -152,9 +155,41 @@ func shutdownMFIfStarted() {
 		return
 	}
 	mfStarted = false
-	if procMFShutdown.Find() == nil {
-		_, _, _ = procMFShutdown.Call()
+	if procMFShutdown.Find() != nil {
+		return
 	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		runtime.LockOSThread()
+		defer runtime.UnlockOSThread()
+		usedRo := false
+		needUninit := false
+		if procRoInitialize.Find() == nil {
+			hr, _, _ := procRoInitialize.Call(roInitMultithreaded)
+			if int32(hr) >= 0 {
+				usedRo = true
+				needUninit = true
+			}
+		}
+		if !needUninit {
+			hr, _, _ := procCoInitializeEx.Call(0, coinitMultithreaded)
+			if int32(hr) >= 0 {
+				needUninit = true
+			}
+		}
+		defer func() {
+			if needUninit {
+				if usedRo {
+					_, _, _ = procRoUninitialize.Call()
+				} else {
+					_, _, _ = procCoUninitialize.Call()
+				}
+			}
+		}()
+		_, _, _ = procMFShutdown.Call()
+	}()
+	<-done
 }
 
 type iMFAttributesVtbl struct {
@@ -627,8 +662,14 @@ func sampleToRGBA(sample *iMFSample, vf mfVideoFormat) (*image.RGBA, bool) {
 	return img, true
 }
 
-// copyLocked2DBGRX 直接按 IMF2DBuffer::Lock2D 给出的 scanline0 与有符号 pitch 逐行拷贝到 top-down RGBA。
-// 当 pitch < 0 时，scanline0 指向视觉第 0 行（高地址），每行向低地址递减 |pitch|。
+// copyLocked2DBGRX 按 Microsoft Learn IMF2DBuffer::Lock2D 规范逐行拷贝到 top-down RGBA。
+//
+// IMF2DBuffer::Lock2D 规范：
+//   - pbScanline0 始终指向视觉顶行（第 0 行），即使内存为 bottom-up 排列（此时 pbScanline0 位于最高行地址）；
+//   - 若 p 指向某行首字节，则 p + pitch 指向下一视觉行首字节（bottom-up 时 pitch < 0，向低地址步进）。
+//
+// 相比之下，IMFMediaBuffer::Lock 返回缓冲最低地址（bottom-up 时为视觉底行），因此后备路径
+// bgrxStridedToRGBA 对负 stride 从末尾行反序读取；两者等价性由 native_frame_helpers_test.go 覆盖。
 func copyLocked2DBGRX(scanline0 *byte, width, height, pitch int) (*image.RGBA, error) {
 	if scanline0 == nil || width <= 0 || height <= 0 || width > maxNativeBitmapEdge || height > maxNativeBitmapEdge {
 		return nil, ErrUnsupported
@@ -647,12 +688,7 @@ func copyLocked2DBGRX(scanline0 *byte, width, height, pitch int) (*image.RGBA, e
 		rowPtr := (*byte)(unsafe.Add(base, y*pitch))
 		srcRow := unsafe.Slice(rowPtr, rowBytes)
 		dstRow := dst.Pix[y*dst.Stride : y*dst.Stride+rowBytes]
-		for x := 0; x < rowBytes; x += 4 {
-			dstRow[x+0] = srcRow[x+2] // R
-			dstRow[x+1] = srcRow[x+1] // G
-			dstRow[x+2] = srcRow[x+0] // B
-			dstRow[x+3] = 0xFF        // opaque
-		}
+		copyBGRXRowToRGBA(dstRow, srcRow)
 	}
 	return dst, nil
 }

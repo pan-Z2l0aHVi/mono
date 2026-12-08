@@ -1,4 +1,4 @@
-// cspell:ignore bgrx Strided
+// cspell:ignore bgrx Strided scanline
 
 package nativethumb
 
@@ -11,14 +11,24 @@ import (
 // maxWICDecodePixels 与 assets 层 64 MP 像素上限对齐，防止畸形图片在 WIC 解码阶段触发 OOM。
 const maxWICDecodePixels = 64_000_000
 
-// bgrxStridedToRGBA 将带行步长（支持正 stride top-down 与负 stride bottom-up）的 32-bit BGRX 帧
+// copyBGRXRowToRGBA 将单行 32-bit BGRX（忽略 X 通道，强制 A=0xFF）拷贝到目标 RGBA 行缓冲。
+func copyBGRXRowToRGBA(dstRow, srcRow []byte) {
+	for x := 0; x < len(dstRow); x += 4 {
+		dstRow[x+0] = srcRow[x+2] // R
+		dstRow[x+1] = srcRow[x+1] // G
+		dstRow[x+2] = srcRow[x+0] // B
+		dstRow[x+3] = 0xFF        // opaque
+	}
+}
+
+// bgrxStridedToRGBA 将带行步长（支持正 stride top-down 与负 stride bottom-up）的 32-bit BGRX 连续缓冲
 // 转换为紧凑的 top-down 不透明 RGBA 图像（强制 A=0xFF，适配 Media Foundation MFVideoFormat_RGB32）。
 //
-// 当 stride < 0 时，src 首地址被视为视觉顶行还是底层内存起始地址取决于调用方：
-//   - 若来自 IMF2DBuffer::Lock2D，scanline0 已指向视觉第 0 行，但按负 pitch 往低地址走；调用方需把
-//     底层连续缓冲切片和正/负标志统一转为“首行在 src[0] 或末行在 src[0]”的连续缓冲。
-//   - 本函数约定：src 为完整连续帧内存（len >= abs(stride)*height），stride > 0 表示 src[0] 为顶行（top-down），
-//     stride < 0 表示 src[0] 为底行（bottom-up，需上下翻转）。
+// 内存布局约定（对应 IMFMediaBuffer::Lock 返回缓冲最低地址 pData）：
+//   - stride > 0（top-down）：src[0] 为视觉第 0 行（顶行），向下逐行递增 stride。
+//   - stride < 0（bottom-up）：src[0] 为视觉末行（底行），视觉第 0 行位于 src[(height-1)*|stride|]，需要上下翻转。
+//
+// 注意：与 IMF2DBuffer::Lock2D 的语义区别见 bgrxScanlineToRGBA。
 func bgrxStridedToRGBA(src []byte, width, height, stride int) (*image.RGBA, error) {
 	if width <= 0 || height <= 0 || width > maxNativeBitmapEdge || height > maxNativeBitmapEdge {
 		return nil, errors.New("nativethumb: invalid video frame dimensions")
@@ -33,7 +43,7 @@ func bgrxStridedToRGBA(src []byte, width, height, stride int) (*image.RGBA, erro
 	if absStride < minRowBytes {
 		return nil, errors.New("nativethumb: invalid video frame stride")
 	}
-	required := int64(absStride) * int64(height)
+	required := int64(absStride)*int64(height-1) + int64(minRowBytes)
 	if int64(len(src)) < required {
 		return nil, errors.New("nativethumb: truncated video frame buffer")
 	}
@@ -46,12 +56,39 @@ func bgrxStridedToRGBA(src []byte, width, height, stride int) (*image.RGBA, erro
 		}
 		srcRow := src[srcY*absStride : srcY*absStride+minRowBytes]
 		dstRow := dst.Pix[y*dst.Stride : y*dst.Stride+minRowBytes]
-		for x := 0; x < minRowBytes; x += 4 {
-			dstRow[x+0] = srcRow[x+2] // R
-			dstRow[x+1] = srcRow[x+1] // G
-			dstRow[x+2] = srcRow[x+0] // B
-			dstRow[x+3] = 0xFF        // opaque
+		copyBGRXRowToRGBA(dstRow, srcRow)
+	}
+	return dst, nil
+}
+
+// bgrxScanlineToRGBA 按 IMF2DBuffer::Lock2D 规范从 scanline0Offset + y*pitch 读取 32-bit BGRX 帧并转为 top-down RGBA。
+//
+// 依据 Microsoft Learn IMF2DBuffer::Lock2D 规范：
+//   - pbScanline0 始终指向呈现给观察者的“视觉顶行（第 0 行）”首字节，即使图像在内存中为 bottom-up 排列；
+//   - plPitch 为行步长：当 bottom-up 时 plPitch < 0，scanline0Offset 位于高地址（最后一行），
+//     视觉第 y 行位于 scanline0Offset + y*pitch（逐步向低地址推进）。
+func bgrxScanlineToRGBA(buf []byte, scanline0Offset, width, height, pitch int) (*image.RGBA, error) {
+	if width <= 0 || height <= 0 || width > maxNativeBitmapEdge || height > maxNativeBitmapEdge {
+		return nil, errors.New("nativethumb: invalid video frame dimensions")
+	}
+	absPitch := pitch
+	if absPitch < 0 {
+		absPitch = -absPitch
+	}
+	minRowBytes := width * 4
+	if absPitch < minRowBytes {
+		return nil, errors.New("nativethumb: invalid video frame pitch")
+	}
+
+	dst := image.NewRGBA(image.Rect(0, 0, width, height))
+	for y := 0; y < height; y++ {
+		rowStart := scanline0Offset + y*pitch
+		if rowStart < 0 || rowStart+minRowBytes > len(buf) {
+			return nil, errors.New("nativethumb: scanline row out of bounds")
 		}
+		srcRow := buf[rowStart : rowStart+minRowBytes]
+		dstRow := dst.Pix[y*dst.Stride : y*dst.Stride+minRowBytes]
+		copyBGRXRowToRGBA(dstRow, srcRow)
 	}
 	return dst, nil
 }
