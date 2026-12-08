@@ -1,3 +1,5 @@
+<!-- cspell:ignore purego Pixbuf pdftoppm -->
+
 # ADR-0015: Interweave 媒体元数据、格式探测与封面资产架构
 
 - **Date**: 2026-12-07（2026-12-08 修订：纳入全平台统一缩略图提取、RemoteRangeProxy 安全边界与远程视频/PDF 按需抽取）

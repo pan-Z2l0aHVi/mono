@@ -1,3 +1,4 @@
+// cspell:ignore matroska msvideo sess mdat pnot
 package assets
 
 import (

@@ -1,3 +1,4 @@
+// cspell:ignore sess
 package assets
 
 import (

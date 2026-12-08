@@ -1,3 +1,4 @@
+// cspell:ignore NSEC
 #import <AVFoundation/AVFoundation.h>
 #import <CoreGraphics/CoreGraphics.h>
 #import <CoreMedia/CoreMedia.h>

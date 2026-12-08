@@ -1,3 +1,4 @@
+// cspell:ignore sess EXTM
 package assets
 
 import (
