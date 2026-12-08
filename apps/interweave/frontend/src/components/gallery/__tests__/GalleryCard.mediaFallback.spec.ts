@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
-import { bumpThumbnailVersion, resetThumbnailState } from '@/components/library/thumbnailState'
+import { bumpThumbnailVersion, isThumbnailKnownFailed, resetThumbnailState } from '@/components/library/thumbnailState'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
@@ -99,7 +99,7 @@ describe('GalleryCard：远程图像与视频链接封面兜底', () => {
     }
   })
 
-  it('远程视频链接的后端缩略图 404 时，应回退到轻量 <video preload="metadata"> 展示首帧封面，回填后切回 <img>', async () => {
+  it('远程视频链接的后端缩略图 404 时，直接回退静态视频图标并记录短 TTL 失败态，虚拟滚动复挂不重复请求，回填后切回 <img>', async () => {
     const resource = makeResource(ResourceKind.ResourceKindVideo, {
       id: 'vid-url-1',
       type: 'url',
@@ -115,25 +115,29 @@ describe('GalleryCard：远程图像与视频链接封面兜底', () => {
       await nextTick()
 
       expect(mounted.host.querySelector('img')).toBeNull()
-      const coverVideo = mounted.host.querySelector<HTMLVideoElement>('video[data-video-cover-fallback]')
-      expect(coverVideo).not.toBeNull()
-      expect(coverVideo?.getAttribute('src')).toBe('https://cdn.example.com/clip.mp4#t=0.1')
-      expect(coverVideo?.getAttribute('preload')).toBe('metadata')
-      expect(coverVideo?.hasAttribute('crossorigin')).toBe(false)
+      expect(mounted.host.querySelector('video')).toBeNull()
+      expect(mounted.host.querySelector('web-ui-icon')).not.toBeNull()
+      expect(isThumbnailKnownFailed('vid-url-1', 'https://cdn.example.com/clip.mp4')).toBe(true)
+    } finally {
+      mounted.unmount()
+    }
 
-      Object.defineProperty(coverVideo!, 'readyState', { value: 1, configurable: true })
-      coverVideo!.dispatchEvent(new Event('loadedmetadata'))
-      await nextTick()
-      expect(coverVideo?.classList.contains('opacity-100')).toBe(true)
+    // 20s TTL 内虚拟滚动复挂：直接跳过后端 <img> 请求并展示静态图标
+    const remounted = mountCard(resource, 'medium')
+    try {
+      expect(remounted.host.querySelector('img')).toBeNull()
+      expect(remounted.host.querySelector('video')).toBeNull()
+      expect(remounted.host.querySelector('web-ui-icon')).not.toBeNull()
 
+      // PreviewDrawer 机会性回填或手动刷新递增版本号：清除失败态并切回 <img>
       bumpThumbnailVersion('vid-url-1')
       await nextTick()
 
-      const reloadedImg = mounted.host.querySelector('img')
+      const reloadedImg = remounted.host.querySelector('img')
       expect(reloadedImg?.getAttribute('src')).toBe('/resource-thumbnail/vid-url-1?v=1')
-      expect(mounted.host.querySelector('video[data-video-cover-fallback]')).toBeNull()
+      expect(remounted.host.querySelector('video')).toBeNull()
     } finally {
-      mounted.unmount()
+      remounted.unmount()
     }
   })
 })
