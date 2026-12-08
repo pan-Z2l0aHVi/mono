@@ -104,7 +104,7 @@
           },
           "problem": {
             "type": "string",
-            "description": "The concrete defect or risk, stated as observable behaviour rather than preference."
+            "description": "The concrete defect or risk, stated as observable behavior rather than preference."
           },
           "suggestion": {
             "type": "string",
