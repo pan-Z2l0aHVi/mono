@@ -1340,7 +1340,9 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     )
     const resolveStepText = namedStep(reconcileJobText, 'Resolve latest CI run for PR head')
     assert.match(resolveStepText, /PR_QUEUE_TRIGGER_PATH: \$\{\{ github\.event\.workflow_run\.path \}\}/)
+    assert.match(reconcileJobText, /outputs:\n {6}reconcile_action: \$\{\{ steps\.reconcile\.outputs\.action \}\}/)
     const reconcileStepText = namedStep(reconcileJobText, 'Reconcile PR auto-merge state')
+    assert.match(reconcileStepText, /id: reconcile/)
     assert.match(reconcileStepText, /PR_QUEUE_READ_TOKEN: \$\{\{ github\.token \}\}/)
     assert.match(reconcileStepText, /PR_QUEUE_TRIGGER_PATH: \$\{\{ github\.event\.workflow_run\.path \}\}/)
     assert.match(reconcileStepText, /PR_QUEUE_TRIGGER_RUN_ID: \$\{\{ github\.event\.workflow_run\.id \}\}/)
@@ -1351,8 +1353,8 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     assert.deepEqual(queueJob.permissions, {}, 'advance-queue must not elevate workflow token permissions')
     assert.equal(
       queueJob.if,
-      "${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.path == '.github/workflows/ci.yml')) }}",
-      'advance-queue must run after reconcile-auto-merge and restrict workflow_run triggers to same-repo CI runs'
+      "${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository && (github.event.workflow_run.path == '.github/workflows/ci.yml' || needs.reconcile-auto-merge.outputs.reconcile_action == 'enabled_auto_merge'))) }}",
+      'advance-queue must run after reconcile-auto-merge for same-repo CI runs or when reconcile newly enabled auto-merge'
     )
     const queueJobText = workflowJob(queueText, 'advance-queue')
     assert.match(queueJobText, /group: pr-auto-update-queue\n {6}cancel-in-progress: false/)

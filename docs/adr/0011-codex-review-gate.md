@@ -34,7 +34,7 @@
   - 对同仓、非 `draft`、无 `no-auto-merge` 标签、非 `changeset-release/main` 的 PR，当最新 `CI` 全绿且审查满足 `0 Block / 0 Should fix / 0 Nit / 0 uncovered` 时自动开启原生 `auto-merge`（`SQUASH`），已在 `CLEAN`/`HAS_HOOKS` 时以 `sha` 锁定直接 squash 合并（遇 `405/409` 回退开启 `auto-merge`，遇 App 缺 `workflows` 权限 `403/422` 跳过不阻塞队列）。
   - **双层 fail-closed 防抢跑**：`codex-gate` 检测到 `auto_merge != null` 时动态升级为严格 `0/0/0/0` 门禁阻断抢跑误合；特权侧在结论退化或 CI 失败时主动撤销 `auto-merge`。
   - **触发源与判据分离**：`workflow_run` 事件只提供 `head_sha` 与触发时机；遇平台 `UNSTABLE` 拒绝时，判据中的 run 集合由只读 `GITHUB_TOKEN` 按 `head_sha` 独立快照取得。未完成的 run 只能导致 `noop(checks_pending)` 等待后续完成事件，未通过或快照截断/无法归因只能导致显式失败（`::error::` + 非零退出），二者均不得放行。
-  - **触发源白名单唯一权威**：允许触发 `reconcile-auto-merge` 的 PR workflow 全集唯一定义于 `.github/scripts/lib/workflow-topology.mjs` 的 `AUTO_MERGE_TRIGGER_WORKFLOW_PATHS`（以仓库内 path 而非 display name 校验，防 PR 分支同名 workflow 冒充），由拓扑并集断言覆盖全仓非 `closed`-only 的 `pull_request` workflow；`advance-queue` 仅响应 `ci.yml`、`push` 与 `workflow_dispatch`，`wails-verify.yml` 与 `pr-auto-update-queue.yml` 均纳入 `docs/agents/review.md` 复核清单。
+  - **触发源白名单唯一权威**：允许触发 `reconcile-auto-merge` 的 PR workflow 全集唯一定义于 `.github/scripts/lib/workflow-topology.mjs` 的 `AUTO_MERGE_TRIGGER_WORKFLOW_PATHS`（以仓库内 path 而非 display name 校验，防 PR 分支同名 workflow 冒充），由拓扑并集断言覆盖全仓非 `closed`-only 的 `pull_request` workflow；`advance-queue` 响应 `ci.yml`、`push`、`workflow_dispatch`，以及非 `ci.yml` 触发源刚新开启 `auto-merge`（`reconcile_action == 'enabled_auto_merge'`）时的即时推进，`wails-verify.yml` 与 `pr-auto-update-queue.yml` 均纳入 `docs/agents/review.md` 复核清单。
 
 ## 后果
 
