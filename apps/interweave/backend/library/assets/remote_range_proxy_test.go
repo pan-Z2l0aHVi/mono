@@ -436,7 +436,7 @@ func TestRemoteRangeProxyTinyPrefixProbeBytes0To1(t *testing.T) {
 }
 
 func TestRemoteRangeProxyTinyPrefixProbeRejectsFakeHLS(t *testing.T) {
-	hlsBody := []byte("#EXTM3U\n#EXT-X-VERSION:3\n#EXTINF:6.0,\nseg0.ts\n")
+	hlsBody := []byte("#EXTM3U\n#EXT-X-VERSION:3\n#EXTINF:6.0,\n" + "segment-0.ts\n")
 	resp, _, sess := runBytes0To1Probe(t, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/octet-stream")
 		http.ServeContent(w, r, "fake.mp4", time.Unix(1700000000, 0), bytes.NewReader(hlsBody))
