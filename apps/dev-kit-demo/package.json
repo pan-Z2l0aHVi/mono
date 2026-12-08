@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vue-tsc --build && vp build --mode build && tsc -p tsconfig.examples.json --noEmit",
+    "build": "vue-tsc --build && vp build --mode build",
     "dev": "vp dev",
     "preview": "vp preview",
     "test": "vp test run",

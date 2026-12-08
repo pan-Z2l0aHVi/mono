@@ -336,6 +336,11 @@ function main() {
     mustRun('pnpm', buildArgs, { cwd: repoRoot, env: turboEnv })
   }
 
+  // 生成物片段类型检查消费 workspace 包的 dist，必须排在 build 之后。
+  if (!routing.isDocsOnly) {
+    mustRun('pnpm', ['run', 'check-codeblocks'], { cwd: repoRoot })
+  }
+
   // Step 4: root shared config full upgrade (includes turbo test; replaces redundant incremental steps)
   if (routing.touchesRootFullConfig) {
     mustRun('pnpm', ['run', 'check-cspell'], { cwd: repoRoot })

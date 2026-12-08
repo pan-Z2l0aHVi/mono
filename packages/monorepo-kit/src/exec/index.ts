@@ -1,3 +1,4 @@
+export { defineCodeblockTypecheck, type CodeblockTypecheckOptions } from './codeblock-typecheck'
 export {
   type ExecApi,
   type ExecOptions,

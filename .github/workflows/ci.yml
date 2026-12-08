@@ -317,6 +317,10 @@ jobs:
           TURBO_TEAM: ${{ vars.TURBO_TEAM }}
         run: pnpm exec turbo run build --filter=!@greypan/interweave
 
+      # 片段类型检查依赖 workspace 包的 dist，必须排在 Build 之后。
+      - name: Check generated codeblocks
+        run: pnpm run check-codeblocks
+
       - name: Check shared agent context
         run: pnpm run check-context
 
