@@ -485,8 +485,8 @@ describe('context-menu 长按的宿主侧补发 click 吸收', () => {
 })
 
 // jsdom 未实现原生 dialog 的 modal 语义，这里局部补足 showModal/close 对 open 的影响。
-// 刻意不做成 test-helper 里的全局 shim —— 那会让共享 presence 的 `showModal?.()` 真正执行，
-// 改变 image-preview 等既有用例的观察点。依据见 test-helper.ts 末尾的说明。
+// 刻意不做成 setup 里的全局 shim —— 那会让共享 presence 的 `showModal?.()` 真正执行，
+// 改变 image-preview 等既有用例的观察点。依据见 setup.ts 末尾的说明。
 if (!HTMLDialogElement.prototype.showModal) {
   HTMLDialogElement.prototype.showModal = function () {
     this.setAttribute('open', '')

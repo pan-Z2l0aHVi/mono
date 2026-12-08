@@ -86,6 +86,7 @@ export default {
       'user-server',
       'app-scrollbars',
       'browser-kit',
+      'codeblock-sandbox',
       'deps-reload',
       'doc-demo-kit',
       'js-kit',

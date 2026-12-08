@@ -1,5 +1,5 @@
 import '@/assets/global.css'
-import '@/generated/theme.css'
+import 'virtual:mdm-theme.css'
 
 import { setViewport } from '@greypan/doc-demo-kit/testing.viewport'
 import { mount, type VueWrapper } from '@vue/test-utils'

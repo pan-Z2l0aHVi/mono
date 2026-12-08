@@ -2,7 +2,12 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 
-import { buildTurboTestArgs, classifyChangedFiles, parsePrePushLines } from './check-pre-push.mjs'
+import {
+  buildTurboTestArgs,
+  classifyChangedFiles,
+  parsePrePushLines,
+  shouldCheckCodeblocks
+} from './check-pre-push.mjs'
 
 const repoRoot = path.resolve(import.meta.dirname, '../..')
 const scriptPath = path.join(import.meta.dirname, 'check-pre-push.mjs')
@@ -105,6 +110,49 @@ const scriptPath = path.join(import.meta.dirname, 'check-pre-push.mjs')
     '--affected',
     '--filter=!@greypan/interweave'
   ])
+}
+
+{
+  const incremental = { isDocsOnly: false, touchesRootFullConfig: false }
+
+  // 只有三个文档 demo 进入 affected 集合时，affected build 才保证它们的 dist 已就绪。
+  assert.equal(
+    shouldCheckCodeblocks({ routing: incremental, affectedPackages: new Set(['@greypan/dev-kit-demo']) }),
+    true
+  )
+  assert.equal(
+    shouldCheckCodeblocks({
+      routing: incremental,
+      affectedPackages: new Set(['@greypan/react-web-ui-demo', '@greypan/vue-web-ui-demo'])
+    }),
+    true
+  )
+  assert.equal(
+    shouldCheckCodeblocks({ routing: incremental, affectedPackages: new Set(['@greypan/js-kit', '//']) }),
+    false
+  )
+  assert.equal(
+    shouldCheckCodeblocks({ routing: incremental, affectedPackages: new Set(['//']) }),
+    false,
+    'scripts-only 变更不应因缺失 demo dist 而假红'
+  )
+
+  // 全量模式与 dry-run 失败都保守执行；docs-only 始终跳过。
+  assert.equal(
+    shouldCheckCodeblocks({
+      routing: { isDocsOnly: false, touchesRootFullConfig: true },
+      affectedPackages: null
+    }),
+    true
+  )
+  assert.equal(shouldCheckCodeblocks({ routing: incremental, affectedPackages: null }), true)
+  assert.equal(
+    shouldCheckCodeblocks({
+      routing: { isDocsOnly: true, touchesRootFullConfig: false },
+      affectedPackages: new Set()
+    }),
+    false
+  )
 }
 
 console.log('scripts/checks/check-pre-push.test.mjs: all assertions passed')

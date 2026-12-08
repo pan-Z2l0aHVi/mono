@@ -6,50 +6,33 @@
 
 应用启动时调用一次（幂等单例），订阅 `onCurrentEntryChange` 观察导航变化。下方交互演示运行在独立 iframe 沙箱中，不会影响当前文档页的路由历史。
 
-```ts demo=history-nav-sandbox
+```ts sandbox
 import { defineHistoryNav } from '@greypan/browser-kit'
 
-const nav = defineHistoryNav({ namespace: 'my-app-nav' })
+// --- 1. 核心 API 用法 ---
+const nav = defineHistoryNav({ namespace: 'demo-history-nav' })
+const logs: string[] = []
 
-const unsubscribe = nav.onCurrentEntryChange(event => {
-  console.log(event.navigationType, {
-    from: event.from?.url,
-    current: nav.currentEntry?.url,
-    canGoBack: nav.canGoBack,
-    canGoForward: nav.canGoForward
-  })
-})
+// --- 2. 沙箱交互 DOM ---
+let step = 0
+const status = document.createElement('pre')
+const btn = (label: string, onClick: () => void) =>
+  Object.assign(document.createElement('button'), { type: 'button', textContent: label, onclick: onClick })
 
-history.pushState({ step: 1 }, '', '?step=1')
-history.replaceState({ step: 2 }, '', '?step=2')
+function render(tag?: string) {
+  if (tag) logs.unshift(`[${tag}] url=${nav.currentEntry?.url ?? '-'}`)
+  status.textContent = `canGoBack=${nav.canGoBack} canGoForward=${nav.canGoForward} entries=${nav.entries().length}\n${logs.slice(0, 4).join('\n')}`
+}
 
-console.log(nav.entries().length)
-
-unsubscribe()
-nav.dispose()
-```
-
-```js
-import { defineHistoryNav } from '@greypan/browser-kit'
-
-const nav = defineHistoryNav({ namespace: 'my-app-nav' })
-
-const unsubscribe = nav.onCurrentEntryChange(event => {
-  console.log(event.navigationType, {
-    from: event.from?.url,
-    current: nav.currentEntry?.url,
-    canGoBack: nav.canGoBack,
-    canGoForward: nav.canGoForward
-  })
-})
-
-history.pushState({ step: 1 }, '', '?step=1')
-history.replaceState({ step: 2 }, '', '?step=2')
-
-console.log(nav.entries().length)
-
-unsubscribe()
-nav.dispose()
+nav.onCurrentEntryChange(e => render(e.navigationType))
+render('init')
+document.body.append(
+  btn('Push', () => history.pushState({ step: ++step }, '', `?step=${step}`)),
+  btn('Replace', () => history.replaceState({ step }, '', `?step=${step}&r=1`)),
+  btn('Back', () => history.back()),
+  btn('Forward', () => history.forward()),
+  status
+)
 ```
 
 ## API

@@ -29,8 +29,7 @@ function artifacts(dir: string) {
   const files: GeneratedFile[] = [
     { path: path.join(dir, 'button.meta.js'), content: 'const meta = []\nexport default meta\n' },
     { path: path.join(dir, 'button.meta.d.ts'), content: 'declare const meta: unknown[]\nexport default meta\n' },
-    { path: path.join(codeblock, 'abc123.tsx'), content: 'export default function Demo() {}\n' },
-    { path: path.join(dir, 'theme.css'), content: '.mdm-markdown {}\n' }
+    { path: path.join(codeblock, 'abc123.tsx'), content: 'export default function Demo() {}\n' }
   ]
   return { codeblock, files }
 }

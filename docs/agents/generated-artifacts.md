@@ -1,6 +1,6 @@
 # 生成物清单与审查滤除
 
-判据只有一条：**能否由 generator 完整重建**。入库生成物禁止手写、手改或用格式化/补丁绕过；只能跑对应 generator 产生 diff，并由 `check-generated` 与消费者类型检查证明正确性。
+判据只有一条：**能否由 generator 完整重建**。入库生成物禁止手写、手改或用格式化/补丁绕过；只能跑对应 generator 产生 diff，并由 `check-generated`（新鲜度）证明，其中 `codeblock/*.ts` 片段另由 `check-codeblocks` 独立编译。
 
 ## 入库生成物速查
 

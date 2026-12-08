@@ -48,7 +48,7 @@ describe('runCli 生成与落盘', () => {
           root: path.resolve('apps/a'),
           input: ['docs/*.md'],
           output: path.resolve('apps/a', 'src/generated'),
-          exec: []
+          codeblock: { moduleLangs: [] }
         }
       ],
       [
@@ -56,7 +56,7 @@ describe('runCli 生成与落盘', () => {
           root: path.resolve('apps/b'),
           input: ['docs/*.md'],
           output: path.resolve('apps/b', 'src/generated'),
-          exec: []
+          codeblock: { moduleLangs: [] }
         }
       ]
     ])
@@ -67,17 +67,29 @@ describe('runCli 生成与落盘', () => {
     expect(deps.writeArtifacts).not.toHaveBeenCalled()
   })
 
-  it('校验宿主配置的额外输出', async () => {
+  it('支持 mdToMetaOptions 导出为配置数组', async () => {
     const deps = fakeDeps()
     deps.loadOptions.mockResolvedValue({
-      mdToMetaOptions: OPTIONS,
-      mdToMetaAdditionalOptions: [{ input: 'README.md', output: 'src/generated/readme' }]
+      mdToMetaOptions: [OPTIONS, { input: 'README.md', output: 'src/generated/readme' }]
     })
 
     expect(await runCli(['check', 'apps/a'], deps)).toBe(0)
     expect(deps.generate).toHaveBeenCalledTimes(2)
+    expect(deps.generate.mock.calls[0]?.[0].input).toEqual(['docs/*.md'])
     expect(deps.generate.mock.calls[1]?.[0].input).toEqual(['README.md'])
     expect(deps.checkArtifacts).toHaveBeenCalledTimes(2)
+  })
+
+  it('数组配置中存在重复 output 目录时直接抛错，不执行生成', async () => {
+    const deps = fakeDeps()
+    deps.loadOptions.mockResolvedValue({
+      mdToMetaOptions: [OPTIONS, { input: 'README.md', output: './src/generated' }]
+    })
+
+    await expect(runCli(['check', 'apps/a'], deps)).rejects.toThrow(
+      `md-to-meta: 存在重复的 output 目录：${path.resolve('apps/a', 'src/generated')}`
+    )
+    expect(deps.generate).not.toHaveBeenCalled()
   })
 
   it('write 走落盘而不是校验', async () => {

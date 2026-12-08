@@ -1,11 +1,3 @@
-<route lang="json">
-{
-  "meta": {
-    "title": "Home"
-  }
-}
-</route>
-
 <script setup lang="ts">
 import { NAV_SECTIONS, type NavSectionId } from '@greypan/doc-demo-kit'
 import {
@@ -23,6 +15,10 @@ import { computed, ref } from 'vue'
 
 import Codeblock from '@/components/codeblock/index.vue'
 import QuickLinkCard from '@/components/quick-link-card/index.vue'
+
+definePage({
+  meta: { title: 'Home' }
+})
 
 const INSTALL_COMMANDS = [
   ['npm', 'npm install @greypan/web-ui'],

@@ -16,9 +16,9 @@ import {
   materialSymbolsMotionPhotosAutoOutlineRounded,
   materialSymbolsMotionPhotosOnOutlineRounded
 } from '@greypan/web-ui/icons'
-import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { createHead } from '@unhead/vue/client'
 import { mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 import { defineComponent, nextTick } from 'vue'
@@ -186,7 +186,7 @@ async function mountAppShell() {
   const router = buildRouter()
   wrapper = mount(AppShell, {
     attachTo: document.body,
-    global: { plugins: [router, createHead()] }
+    global: { plugins: [createPinia(), router, createHead()] }
   })
   // memory history 的首次导航由 mount 触发，`isReady()` 只能在挂载之后等。
   await router.isReady()
@@ -757,17 +757,24 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     await setViewport(DESKTOP_VIEWPORT.width, DESKTOP_VIEWPORT.height)
     localStorage.setItem('locale', 'zh-CN')
     await loadDemoLocale('zh-CN')
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [
         { path: '/', redirect: '/home' },
         { path: '/home', component: PageStub },
+        {
+          path: '/slow-page',
+          component: () => new Promise<typeof PageStub>(resolve => setTimeout(() => resolve(PageStub), 350))
+        },
+        {
+          path: '/fail-page',
+          component: () => Promise.reject(new Error('route chunk load failed'))
+        },
         { path: '/changelog', component: PageStub },
         { path: '/:pathMatch(.*)*', component: PageStub }
       ]
     })
-    installRouteGuards(router, queryClient, routeProgress)
+    installRouteGuards(router, routeProgress)
     await router.push('/home')
     await router.isReady()
 
@@ -775,7 +782,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     document.body.append(host)
     const mounted = mount(AppShell, {
       attachTo: host,
-      global: { plugins: [router, createHead(), [VueQueryPlugin, { queryClient }]] }
+      global: { plugins: [createPinia(), router, createHead()] }
     })
 
     try {
@@ -787,18 +794,18 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
       await userEvent.hover(changelogLink)
       expect(document.querySelector('[data-phase]')?.getAttribute('data-visible')).toBe('false')
 
-      // 2) 慢 query：保持旧路径 /home 并显示顶部 progress，完成后切换到 /changelog
-      const navPromise = router.push('/changelog?delay=350')
+      // 2) 慢路由 chunk：保持旧路径 /home 并显示顶部 progress，完成后切换到 /slow-page
+      const navPromise = router.push('/slow-page')
       await vi.waitFor(() => {
         expect(document.querySelector('[data-phase]')?.getAttribute('data-visible')).toBe('true')
         expect(router.currentRoute.value.path).toBe('/home')
       })
       await navPromise
-      expect(router.currentRoute.value.path).toBe('/changelog')
+      expect(router.currentRoute.value.path).toBe('/slow-page')
 
-      // 3) 失败态：留在当前页 /changelog，顶部条收起，弹出错误 toast
+      // 3) 失败态：留在当前页 /home，顶部条收起，弹出错误 toast
       await router.push('/home')
-      await router.push('/changelog?fail=1')
+      await router.push('/fail-page').catch(() => {})
       expect(router.currentRoute.value.path).toBe('/home')
       await vi.waitFor(() => {
         expect(document.querySelector('[data-phase]')?.getAttribute('data-visible')).toBe('false')
@@ -830,7 +837,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     await router.push('/unknown-page-404')
     wrapper = mount(AppShell, {
       attachTo: document.body,
-      global: { plugins: [router, createHead()] }
+      global: { plugins: [createPinia(), router, createHead()] }
     })
     await router.isReady()
     await nextTick()
@@ -862,7 +869,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     await router.push('/components/toast')
     wrapper = mount(AppShell, {
       attachTo: document.body,
-      global: { plugins: [router, createHead()] }
+      global: { plugins: [createPinia(), router, createHead()] }
     })
     await router.isReady()
     await nextTick()
@@ -899,7 +906,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     await router.push('/')
     wrapper = mount(AppShell, {
       attachTo: document.body,
-      global: { plugins: [router, createHead()] }
+      global: { plugins: [createPinia(), router, createHead()] }
     })
     await router.isReady()
     await nextTick()

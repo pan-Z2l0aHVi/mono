@@ -158,6 +158,18 @@ export function classifyChangedFiles(changedFiles, cwd, base, head) {
   }
 }
 
+const CODEBLOCK_APP_PACKAGES = ['@greypan/dev-kit-demo', '@greypan/react-web-ui-demo', '@greypan/vue-web-ui-demo']
+
+/**
+ * `check-codeblocks` 消费三个文档 demo 的构建产物，只有它们进入 affected 集合（源码、依赖包
+ * 或生成物变了）时才保证 dist 已就绪。全量模式与 dry-run 失败都保守执行；docs-only 跳过。
+ */
+export function shouldCheckCodeblocks({ routing, affectedPackages }) {
+  if (routing.isDocsOnly) return false
+  if (routing.touchesRootFullConfig || affectedPackages === null) return true
+  return CODEBLOCK_APP_PACKAGES.some(pkg => affectedPackages.has(pkg))
+}
+
 function mustRun(cmd, args, options = {}) {
   const res = runCmd(cmd, args, { ...options, inherit: true })
   if (res.error) throw res.error
@@ -334,6 +346,11 @@ function main() {
     const buildArgs = ['exec', 'turbo', 'run', 'build', '--affected']
     if (!nativeInterweave) buildArgs.push('--filter=!@greypan/interweave')
     mustRun('pnpm', buildArgs, { cwd: repoRoot, env: turboEnv })
+  }
+
+  // 生成物片段类型检查消费 workspace 包的 dist，必须排在 build 之后。
+  if (shouldCheckCodeblocks({ routing, affectedPackages })) {
+    mustRun('pnpm', ['run', 'check-codeblocks'], { cwd: repoRoot })
   }
 
   // Step 4: root shared config full upgrade (includes turbo test; replaces redundant incremental steps)

@@ -80,10 +80,11 @@ describe('shell 状态机：持久化', () => {
     state.setSidebarOpen(true)
     state.setMobile(true)
     state.setSearchOpen(true)
-    expect(state.getSnapshot().searchOpen).toBe(true)
+    expect(state.getSnapshot()).toMatchObject({ mobile: true, searchOpen: true })
     expect(createShellState().getSnapshot()).toMatchObject({
       sidebarCollapsed: false,
       sidebarOpen: false,
+      mobile: false,
       searchOpen: false
     })
   })

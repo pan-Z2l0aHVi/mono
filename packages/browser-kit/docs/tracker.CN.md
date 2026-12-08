@@ -17,88 +17,36 @@
 
 在测试或演示场景下，传入自定义 `transport` 即可把上报载荷拦截在内存中。同一个域名下存在多个 Tracker 时，为每个实例指定不同的 `persistenceKey`，避免共用同一个 `localStorage` 键（`tracker:queue:<persistenceKey>`）。
 
-```ts demo=tracker-playground
-import {
-  defineBatchTrack,
-  defineLastWords,
-  defineOfflineRestore,
-  definePageErrors,
-  defineTracker
-} from '@greypan/browser-kit'
+```ts sandbox
+import { defineBatchTrack, defineTracker } from '@greypan/browser-kit'
 
-const sent: object[] = []
-
+// --- 1. 核心 API 用法 ---
+const logs: string[] = []
 const tracker = defineTracker({
   url: '/api/track',
-  persistenceKey: 'demo-session',
+  persistenceKey: 'demo:tracker-sandbox',
   transport: async payload => {
-    sent.push(payload)
+    logs.unshift(`sent: ${JSON.stringify(payload)}`)
+    render()
   }
 })
-  .use(defineBatchTrack({ defaultBatchDelay: 500, maxBatchKB: 64 }))
-  .use(defineOfflineRestore())
-  .use(defineLastWords())
-  .use(definePageErrors({ maxErrors: 10, dedupeWindowMs: 5_000 }))
+  .use(defineBatchTrack({ defaultBatchDelay: 400, maxBatchKB: 64 }))
   .make()
 
-// 默认按 500ms 窗口批量聚合
-tracker.track({ event: 'page_view', path: '/docs' })
-
-// 传入 batchDelay <= 0 跳过聚合窗口，立即进入发送队列
-tracker.track({ event: 'checkout_start' }, 0)
-
-// 离线期间暂停发送，恢复在线后继续冲刷
-tracker.pause()
-tracker.track({ event: 'click', target: 'cta' })
-await tracker.resume()
-await tracker.flush()
-
-// 卸载时清理所有插件注册的 window / document 监听
-tracker.stop()
-
-console.log(sent.length)
-```
-
-```js
-import {
-  defineBatchTrack,
-  defineLastWords,
-  defineOfflineRestore,
-  definePageErrors,
-  defineTracker
-} from '@greypan/browser-kit'
-
-const sent = []
-
-const tracker = defineTracker({
-  url: '/api/track',
-  persistenceKey: 'demo-session',
-  transport: async payload => {
-    sent.push(payload)
-  }
-})
-  .use(defineBatchTrack({ defaultBatchDelay: 500, maxBatchKB: 64 }))
-  .use(defineOfflineRestore())
-  .use(defineLastWords())
-  .use(definePageErrors({ maxErrors: 10, dedupeWindowMs: 5_000 }))
-  .make()
-
-// 默认按 500ms 窗口批量聚合
-tracker.track({ event: 'page_view', path: '/docs' })
-
-// 传入 batchDelay <= 0 跳过聚合窗口，立即进入发送队列
-tracker.track({ event: 'checkout_start' }, 0)
-
-// 离线期间暂停发送，恢复在线后继续冲刷
-tracker.pause()
-tracker.track({ event: 'click', target: 'cta' })
-await tracker.resume()
-await tracker.flush()
-
-// 卸载时清理所有插件注册的 window / document 监听
-tracker.stop()
-
-console.log(sent.length)
+// --- 2. 沙箱交互 DOM ---
+const out = document.createElement('pre')
+const btn = (label: string, fn: () => void) =>
+  Object.assign(document.createElement('button'), { type: 'button', textContent: label, onclick: fn })
+const render = () => {
+  out.textContent = logs.slice(0, 4).join('\n') || '(待上报)'
+}
+render()
+document.body.append(
+  btn('批量埋点', () => tracker.track({ event: 'page_view', path: '/docs' })),
+  btn('立即上报', () => tracker.track({ event: 'checkout_start' }, 0)),
+  btn('Flush', () => void tracker.flush()),
+  out
+)
 ```
 
 ## 按需组合与自定义传输
@@ -108,35 +56,6 @@ console.log(sent.length)
 核心队列只有在 `transport` 返回的 Promise 成功后才会移出条目；如果抛错或 reject，条目会保留在队列中等待下次 `resume()` 或 `flush()` 重试。
 
 ```ts
-import { definePageErrors, defineTracker } from '@greypan/browser-kit'
-
-const tracker = defineTracker({
-  url: '/api/events',
-  persistenceKey: 'error-only',
-  transform: data => ({ ...data, appVersion: '1.4.0' }),
-  transport: async item => {
-    const res = await fetch('/api/events', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(item)
-    })
-    if (!res.ok) throw new Error(`Upload failed: ${res.status}`)
-  }
-})
-  .use(
-    definePageErrors({
-      maxErrors: 20,
-      dedupeWindowMs: 5_000,
-      metadata: () => ({ route: location.pathname })
-    })
-  )
-  .make()
-
-tracker.track({ event: 'boot' })
-tracker.stop()
-```
-
-```js
 import { definePageErrors, defineTracker } from '@greypan/browser-kit'
 
 const tracker = defineTracker({

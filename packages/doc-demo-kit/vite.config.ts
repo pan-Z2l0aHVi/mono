@@ -18,6 +18,11 @@ export default {
       dts: true
     },
     {
+      // 构建期 TS→JS 视图衍生器：Node 专属子入口，不进浏览器运行时模块图。
+      entry: 'src/derive-js.ts',
+      dts: true
+    },
+    {
       // 文档版式（标题 permalink 的 # 标记与锚点留白）是三端共享的视觉契约，随包一起发。
       entry: { markdown: 'src/markdown.css' },
       // CSS 入口的产物名默认固定为 style.css；unbundle 保留源码树路径，导出名才可预期。

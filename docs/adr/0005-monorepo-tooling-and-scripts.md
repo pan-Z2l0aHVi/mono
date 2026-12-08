@@ -19,7 +19,7 @@
 复用 `@greypan/js-kit` 已冻结的 `definePlugin()` 函数闭包组合与 `andThen`（Rust `Result::and_then` 语义）范式，不另建注册表或列表聚合协议：
 
 - **唯一组合面与单基座**：`run`（签名 `() => Promise<Result<void, string>>`）是跨插件唯一重名键，每个判定通过 `defineRunner()` 起头并用 `.use()` 自带所需能力（不向触发层暴露未收窄的底层能力），`run` 执行顺序即 `.use()` 顺序，首个 `Err` 短路；仓库事实经 `.make({ root, env })` 注入，判据参数经 `defineXxx(options)` 传入。
-- **归因与分层入口**：失败以域名前缀（`go:`、`git:`、`turbo:`、`md:`、`changeset:`、`pack:`、`script:`、`i18n:`、`deps:`）与链尾 `defineCatch()`（`throw:`）归因；包内禁止直接写 `stdout`/`stderr`，成功静默通过（不维护只读语料指纹报表）。`.vite-hooks/pre-commit` 先以 `vp staged --no-concurrent` 完成暂存文件的 autofix 与 `cspell` 检查，再交由 `check-pre-commit` 单条短路链执行仓级策略；`check-policy` 先跑 `fullCheckout`，再逐项独立收集全部失败以便单轮 CI 暴露所有违规。
+- **归因与分层入口**：失败以域名前缀（`go:`、`git:`、`turbo:`、`md:`、`changeset:`、`pack:`、`script:`、`i18n:`、`theme:`、`ts:`、`deps:`）与链尾 `defineCatch()`（`throw:`）归因；包内禁止直接写 `stdout`/`stderr`，成功静默通过（不维护只读语料指纹报表）。`.vite-hooks/pre-commit` 先以 `vp staged --no-concurrent` 完成暂存文件的 autofix 与 `cspell` 检查，再交由 `check-pre-commit` 单条短路链执行仓级策略；`check-policy` 先跑 `fullCheckout`，再逐项独立收集全部失败以便单轮 CI 暴露所有违规。
 - **确定性端口分槽插件**：`./vite` 导出的 `testPorts` 基于工作区根路径（兼容 linked worktree）的 SHA-256 哈希确定性分槽至 `23410..49140`（10 端口宽槽位，避开 macOS 默认临时端口段），并统一写入 `host: '127.0.0.1'` 与 `strictPort: false` 自动退避兜底，淘汰静态端口表与调用点扫描门禁。
 
 ## 后果

@@ -11,7 +11,7 @@ import { defineComponent, h } from 'vue'
 import { query } from '@/__tests__/test-utils'
 
 import Codeblock from '../components/codeblock/index.vue'
-import { MetaComp } from '../components/meta'
+import MetaComp from '../components/meta/index.vue'
 import readme from '../generated/readme/README.CN.meta'
 import readmeEn from '../generated/readme/README.meta'
 import { loadMeta } from '../i18n/examples'

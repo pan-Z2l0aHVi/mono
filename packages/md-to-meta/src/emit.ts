@@ -5,7 +5,6 @@ import { fail } from './errors'
 import type { GeneratedFile } from './types'
 
 const CODEBLOCK_DIR = 'codeblock'
-const THEME_FILE = 'theme.css'
 
 /**
  * 产物本身就在宿主的构建输入里，无条件覆写会让这次任务改掉自己的输入哈希，从此再也拿不到缓存命中；
@@ -30,7 +29,7 @@ function collectCodeFiles(dir: string): string[] {
 }
 
 /**
- * output 归生成器独占的那部分文件：目录根下的 meta 数据/声明与主题样式，以及 `codeblock/` 里的
+ * output 归生成器独占的那部分文件：目录根下的 meta 数据/声明，以及 `codeblock/` 里的
  * 全部代码文件。宿主自己的其它文件不在清扫面里——引擎只删自己写得出来的东西。
  */
 function ownedFiles(output: string): string[] {
@@ -42,8 +41,7 @@ function ownedFiles(output: string): string[] {
       if (entry.name === CODEBLOCK_DIR) files.push(...collectCodeFiles(full))
       continue
     }
-    if (entry.name === THEME_FILE || entry.name.endsWith('.meta.js') || entry.name.endsWith('.meta.d.ts'))
-      files.push(full)
+    if (entry.name.endsWith('.meta.js') || entry.name.endsWith('.meta.d.ts')) files.push(full)
   }
   return files
 }

@@ -1,5 +1,5 @@
 /**
- * 引擎输出契约的类名与纯文本读取函数：高亮 HTML 与 theme.css 各写一半，宿主（代码卡、复制、
+ * 引擎输出契约的类名与纯文本读取函数：高亮 HTML 与虚拟主题样式（`virtual:mdm-theme.css`）各写一半，宿主（代码卡、复制、
  * 折叠）按这里的导出对齐，不抄字符串。只收「读产物要用的」符号，不收宿主业务知识（ADR-0006）。
  *
  * 本模块是独立 exports 子路径 `@greypan/md-to-meta/contract`，不许引入任何运行时依赖：
@@ -7,23 +7,23 @@
  * 拖进浏览器图。`highlight.ts` 与根入口从这里取 `visibleText` / `lineCountOf`。
  */
 
-/** 围栏 `<pre>` 的主题类名：highlight 并到 shiki 的 `<pre>` 上，theme.css 按它复位自带版式。 */
+/** 围栏 `<pre>` 的主题类名：highlight 并到 shiki 的 `<pre>` 上，主题样式按它复位自带版式。 */
 export const MDM_CODE_CLASS = 'mdm-code'
 
-/** 标题类名：宿主渲染标题节点时挂它，theme.css 给版式。 */
+/** 标题类名：宿主渲染标题节点时挂它，主题样式给版式。 */
 export const MDM_HEADING_CLASS = 'mdm-heading'
 
 /** 正文容器类名：宿主渲染整篇 meta 时挂它。 */
 export const MDM_MARKDOWN_CLASS = 'mdm-markdown'
 
-/** 次要正文类名：在 `.mdm-markdown` 之上再加一档，theme.css 调淡颜色。 */
+/** 次要正文类名：在 `.mdm-markdown` 之上再加一档，主题样式调淡颜色。 */
 export const MDM_MARKDOWN_SECONDARY_CLASS = 'mdm-markdown-secondary'
 
 /** 表格横向滚动容器类名：宿主包裹 `<table>` 时挂它，窄屏不裁切也不破坏原生表格语义。 */
 export const MDM_TABLE_WRAP_CLASS = 'mdm-table-wrap'
 
 /**
- * 行号槽的类名：transformer 写它，`visibleText` 豁免它，theme.css 排版它，宿主摘行号槽按它选。
+ * 行号槽的类名：transformer 写它，`visibleText` 豁免它，主题样式排版它，宿主摘行号槽按它选。
  * 行号由 shiki 官方 transformer 按真实行号注入（空行也占一号）。
  */
 export const LINE_NUMBER_CLASS = 'line-number'

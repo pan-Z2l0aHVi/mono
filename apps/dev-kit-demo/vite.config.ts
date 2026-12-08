@@ -2,8 +2,10 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { codeblockSandboxPlugin } from '@greypan/codeblock-sandbox/vite'
 import depsReload from '@greypan/deps-reload/vite'
-import { mdToMeta, type MdToMetaOptions } from '@greypan/md-to-meta'
+import { deriveJsFromTs } from '@greypan/doc-demo-kit/derive-js'
+import { mdToMetaTheme, mdToMeta, type MdToMetaOptions } from '@greypan/md-to-meta'
 import { devHttpsPlugin, testPorts } from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
 import { webUiOptimizeDeps } from '@greypan/web-ui/vite'
@@ -20,79 +22,40 @@ import { wuchale } from 'wuchale/vite'
 const devCertDir = process.env.GREYPAN_DEV_CERT_DIR ?? join(homedir(), '.config', 'greypan', 'dev-certs')
 const DARK_SELECTOR = "web-ui-theme[resolved-appearance='dark']"
 
-export const mdToMetaOptions: MdToMetaOptions = {
-  input: '../../packages/js-kit/docs/*.md',
-  output: 'src/generated/js-kit',
-  exec: [],
-  darkSelector: DARK_SELECTOR
-}
-
-export const mdToMetaAdditionalOptions: MdToMetaOptions[] = [
+export const mdToMetaOptions: MdToMetaOptions[] = [
+  {
+    input: '../../packages/js-kit/docs/*.md',
+    output: 'src/generated/js-kit',
+    codeblock: { derive: deriveJsFromTs }
+  },
   {
     input: '../../packages/browser-kit/docs/*.md',
     output: 'src/generated/browser-kit',
-    exec: [],
-    darkSelector: DARK_SELECTOR
+    codeblock: { derive: deriveJsFromTs }
   },
   {
     input: '../../packages/deps-reload/docs/*.md',
     output: 'src/generated/deps-reload',
-    exec: [],
-    darkSelector: DARK_SELECTOR
+    codeblock: { derive: deriveJsFromTs }
   },
   {
     input: '../../packages/unplugin-web-components/docs/*.md',
     output: 'src/generated/unplugin-web-components',
-    exec: [],
-    darkSelector: DARK_SELECTOR
+    codeblock: { derive: deriveJsFromTs }
   },
-  {
-    input: '../../packages/js-kit/CHANGELOG.md',
-    output: 'src/generated/changelog/js-kit',
-    exec: [],
-    darkSelector: DARK_SELECTOR
-  },
-  {
-    input: '../../packages/browser-kit/CHANGELOG.md',
-    output: 'src/generated/changelog/browser-kit',
-    exec: [],
-    darkSelector: DARK_SELECTOR
-  },
-  {
-    input: '../../packages/deps-reload/CHANGELOG.md',
-    output: 'src/generated/changelog/deps-reload',
-    exec: [],
-    darkSelector: DARK_SELECTOR
-  },
+  { input: '../../packages/js-kit/CHANGELOG.md', output: 'src/generated/changelog/js-kit' },
+  { input: '../../packages/browser-kit/CHANGELOG.md', output: 'src/generated/changelog/browser-kit' },
+  { input: '../../packages/deps-reload/CHANGELOG.md', output: 'src/generated/changelog/deps-reload' },
   {
     input: '../../packages/unplugin-web-components/CHANGELOG.md',
-    output: 'src/generated/changelog/unplugin-web-components',
-    exec: [],
-    darkSelector: DARK_SELECTOR
+    output: 'src/generated/changelog/unplugin-web-components'
   },
-  {
-    input: '../../packages/js-kit/README*.md',
-    output: 'src/generated/readme/js-kit',
-    exec: [],
-    darkSelector: DARK_SELECTOR
-  },
-  {
-    input: '../../packages/browser-kit/README*.md',
-    output: 'src/generated/readme/browser-kit',
-    exec: [],
-    darkSelector: DARK_SELECTOR
-  },
-  {
-    input: '../../packages/deps-reload/README*.md',
-    output: 'src/generated/readme/deps-reload',
-    exec: [],
-    darkSelector: DARK_SELECTOR
-  },
+  { input: '../../packages/js-kit/README*.md', output: 'src/generated/readme/js-kit' },
+  { input: '../../packages/browser-kit/README*.md', output: 'src/generated/readme/browser-kit' },
+  { input: '../../packages/deps-reload/README*.md', output: 'src/generated/readme/deps-reload' },
   {
     input: '../../packages/unplugin-web-components/README*.md',
-    output: 'src/generated/readme/unplugin-web-components',
-    exec: [],
-    darkSelector: DARK_SELECTOR
+    output: 'src/generated/readme/unplugin-web-components'
   }
 ]
 
@@ -101,13 +64,12 @@ export default defineConfig({
     tsconfigPaths: true
   },
   optimizeDeps: {
-    include: [...webUiOptimizeDeps]
+    include: [...webUiOptimizeDeps, 'pinia']
   },
   build: {
     rollupOptions: {
       input: {
-        main: fileURLToPath(new URL('./index.html', import.meta.url)),
-        historyNavSandbox: fileURLToPath(new URL('./sandbox/history-nav.html', import.meta.url))
+        main: fileURLToPath(new URL('./index.html', import.meta.url))
       }
     }
   },
@@ -119,7 +81,7 @@ export default defineConfig({
         test: {
           name: 'jsdom',
           environment: 'jsdom',
-          setupFiles: ['./test-helper.ts', './src/i18n/__tests__/setup.ts'],
+          setupFiles: ['./src/__tests__/setup.ts', './src/i18n/__tests__/setup.ts'],
           include: ['src/**/*.spec.ts'],
           exclude: ['src/**/*.browser.spec.ts']
         }
@@ -143,8 +105,9 @@ export default defineConfig({
   plugins: [
     testPorts({ project: 'dev-kit-demo', testName: 'browser' }),
     wuchale({ configPath: fileURLToPath(new URL('./wuchale.config.js', import.meta.url)) }),
+    mdToMetaTheme({ darkSelector: DARK_SELECTOR }),
     mdToMeta(mdToMetaOptions),
-    ...mdToMetaAdditionalOptions.map(mdToMeta),
+    codeblockSandboxPlugin(),
     vueRouter({
       importMode: filepath => (/[/\\]pages[/\\]home(?:[/\\]|$)/.test(filepath) ? 'sync' : 'async')
     }),
@@ -159,7 +122,7 @@ export default defineConfig({
       dts: true,
       imports: ['vue', VueRouterAutoImports],
       ignore: ['h'],
-      exclude: [/sandbox[/\\]/, /node_modules/]
+      exclude: [/src[/\\]generated[/\\]/, /node_modules/]
     }),
     unpluginWebComponents({
       tagPrefix: 'web-ui',
@@ -175,6 +138,11 @@ export default defineConfig({
       {
         name: '@greypan/doc-demo-kit',
         path: '../../packages/doc-demo-kit',
+        extensions: ['.mjs']
+      },
+      {
+        name: '@greypan/codeblock-sandbox',
+        path: '../../packages/codeblock-sandbox',
         extensions: ['.mjs']
       },
       {

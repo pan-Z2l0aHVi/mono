@@ -5,7 +5,7 @@ import { unified } from 'unified'
 
 import { fail } from './errors'
 import { highlight } from './highlight'
-import type { CodeFile, MetaNode } from './types'
+import type { CodeFile, FenceDeriveFn, MetaNode } from './types'
 
 interface MdPosition {
   start: { offset: number }
@@ -26,17 +26,18 @@ interface MdNode {
 }
 
 /**
- * 解析一篇 markdown 需要的外部规则：`exec` 决定哪些围栏额外带上加载 thunk；`hash` 决定代码文件的
- * 内容寻址名；`highlight` 决定围栏的高亮实现（含失败策略）。
+ * 解析一篇 markdown 需要的外部规则：`moduleLangs` 决定哪些围栏额外带上宿主动态导入 thunk；
+ * `hash` 决定代码文件的内容寻址名；`highlight` 决定围栏的高亮实现（含失败策略）。
  *
  * `hash` 缺省用内置的纯 JS 48 位哈希（浏览器可用，稳定即可）；生成路径显式注入 Node sha256
  * （`./node-hash`），产物文件名由此保持逐字节不变。`highlight` 缺省是生成期实现（自证失败抛
  * `DocError`）；浏览器消费方应注入 `./runtime` 的 `highlightRuntime`（失配回退纯文本）。
  */
 export interface ParseOptions {
-  exec: readonly string[]
-  hash?: (code: string) => string
-  highlight?: (code: string, lang: string, file: string) => Promise<string>
+  readonly moduleLangs?: readonly string[]
+  readonly hash?: (code: string) => string
+  readonly highlight?: (code: string, lang: string, file: string) => Promise<string>
+  readonly derive?: FenceDeriveFn
 }
 
 /** 一篇 markdown 的解析结果：通用节点树，加上围栏落成的代码文件。 */
@@ -98,7 +99,7 @@ function contentHash48(code: string): string {
 
 /**
  * 内存里的加载标记：序列化时按 `path` 写字面 specifier 的 thunk，宿主拿到的永远是产物里那份。
- * 这里只回答「这条围栏命中了 exec」，不做运行时变量 import。
+ * 这里只回答「这条围栏命中了 moduleLangs」，不做运行时变量 import。
  */
 const LOAD_MARKER = () => Promise.resolve(undefined)
 
@@ -206,12 +207,14 @@ async function blockNodes(nodes: MdNode[], ctx: ParseContext): Promise<MetaNode[
   const out: MetaNode[] = []
   for (const node of nodes) {
     const converted = await blockNode(node, ctx)
-    if (converted) out.push(converted)
+    if (!converted) continue
+    if (Array.isArray(converted)) out.push(...converted)
+    else out.push(converted)
   }
   return out
 }
 
-async function blockNode(node: MdNode, ctx: ParseContext): Promise<MetaNode | undefined> {
+async function blockNode(node: MdNode, ctx: ParseContext): Promise<MetaNode | MetaNode[] | undefined> {
   switch (node.type) {
     case 'heading': {
       const depth = node.depth ?? 1
@@ -251,15 +254,30 @@ async function blockNode(node: MdNode, ctx: ParseContext): Promise<MetaNode | un
       const codeFile = codeFileOf(code, extensionOf(lang, ctx.file), ctx.hash)
       ctx.codeFiles.set(codeFile.path, codeFile)
       const content = await ctx.highlight(code, lang, ctx.file)
-      return {
+      const primary: MetaNode = {
         label: 'codeblock',
         lang,
         ...(meta ? { meta } : {}),
         path: codeFile.path,
         content,
-        // 只有命中 exec 的语言才带 thunk；其余代码文件照常落盘，只是不会被 import。
-        ...(ctx.exec.includes(lang) ? { load: LOAD_MARKER } : {})
+        // 只有命中 moduleLangs 的语言才带 thunk；其余代码文件照常落盘，只是不会被宿主直接 import。
+        ...(ctx.moduleLangs.includes(lang) ? { load: LOAD_MARKER } : {})
       }
+      if (!ctx.derive) return primary
+      const derivedFences = ctx.derive({ lang, code, ...(meta ? { meta } : {}) })
+      if (derivedFences.length === 0) return primary
+      const result: MetaNode[] = [primary]
+      for (const item of derivedFences) {
+        const derivedContent = await ctx.highlight(item.code, item.lang, ctx.file)
+        // 衍生节点不落盘、不继承 meta、不设 path/load，只作为辅助高亮视图供宿主配对展示。
+        result.push({
+          label: 'codeblock',
+          lang: item.lang,
+          content: derivedContent,
+          derived: true
+        })
+      }
+      return result
     }
     case 'html':
       return { label: 'p', content: node.value ?? '' }
@@ -274,9 +292,10 @@ async function blockNode(node: MdNode, ctx: ParseContext): Promise<MetaNode | un
 interface ParseContext {
   file: string
   source: string
-  exec: readonly string[]
+  moduleLangs: readonly string[]
   hash: (code: string) => string
   highlight: (code: string, lang: string, file: string) => Promise<string>
+  derive?: FenceDeriveFn
   headings: number
   codeFiles: Map<string, CodeFile>
 }
@@ -285,14 +304,15 @@ interface ParseContext {
  * markdown → 通用节点树。解析器只认 CommonMark 结构与围栏，不认 frontmatter、不做任何
  * 业务契约（示例小节、API 表、语种）——那些属于宿主。
  */
-export async function parseMarkdown(source: string, file: string, options: ParseOptions): Promise<ParsedMarkdown> {
+export async function parseMarkdown(source: string, file: string, options: ParseOptions = {}): Promise<ParsedMarkdown> {
   const tree = prose.parse(source) as unknown as MdNode
   const context: ParseContext = {
     file,
     source,
-    exec: options.exec,
+    moduleLangs: options.moduleLangs ?? [],
     hash: options.hash ?? contentHash48,
     highlight: options.highlight ?? highlight,
+    derive: options.derive,
     headings: 0,
     codeFiles: new Map()
   }

@@ -8,6 +8,7 @@ import {
   type WebUiTextarea
 } from '@greypan/web-ui'
 import { useElementSize } from '@vueuse/core'
+import { storeToRefs } from 'pinia'
 import {
   computed,
   nextTick,
@@ -46,17 +47,20 @@ import {
 import { useConfirmQueue } from '@/composables/useConfirmQueue'
 import { selectLitEditor } from '@/composables/useEditorFocusRestore'
 import { canGoBack, canGoForward } from '@/composables/useHistoryNav'
-import { useLayoutMobile } from '@/composables/useLayoutMobile'
 import { useLibrarySelection } from '@/composables/useLibrarySelection'
 import { useResourceActions } from '@/composables/useResourceActions'
 import { pendingWindowFileDrops, pendingWindowURLDrops } from '@/composables/windowFileDrop'
 import type { LibraryQueueItem } from '@/services/library'
-import { useLayoutStore } from '@/stores/layout'
 import { useLibraryStore } from '@/stores/library'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
+import { useUiStore } from '@/stores/ui'
+
+definePage({
+  meta: { keepAlive: true }
+})
 
 const router = useRouter()
-const layout = useLayoutStore()
+const ui = useUiStore()
 const store = useLibraryStore()
 
 // 记住整页滚动位置：仅在页面处于激活态时记录 window.scrollY，
@@ -142,12 +146,12 @@ const eventSync = createLibraryEventSync(runtime, store, { reportError })
 const { isLoading, loadResources } = eventSync
 
 // 页面级 overlay（详情/预览 drawer、各类 dialog）跟着壳的移动端判定走，不自己写断点。
-const mobile = useLayoutMobile()
+const { mobile } = storeToRefs(ui)
 const headerRef = ref<HTMLElement | null>(null)
 const { height: headerHeight } = useElementSize(headerRef)
 const filterOpen = computed({
-  get: () => layout.libraryFilterOpen,
-  set: open => layout.setLibraryFilterOpen(open)
+  get: () => ui.libraryFilterOpen,
+  set: open => ui.setLibraryFilterOpen(open)
 })
 const searchOpen = ref(false)
 const activeResourceId = ref<string | null>(null)
@@ -231,7 +235,7 @@ watch(
 
 /*
  * 菜单里落在资源库页上的动作。壳层负责切路由，页面负责执行领域逻辑：
- * 开添加对话框、从剪贴板或链接导入与聚焦搜索（筛选栏展开态由 `useLayoutStore` 统一管理）。
+ * 开添加对话框、从剪贴板或链接导入与聚焦搜索（筛选栏展开态由 `useUiStore` 统一管理）。
  */
 const stopMenuActions = [
   onMenuAction(MENU_ADD_RESOURCE_EVENT, () => importSession.openDialog()),
@@ -781,11 +785,3 @@ onMounted(() => {
 
   <web-ui-back-top />
 </template>
-
-<route lang="json">
-{
-  "meta": {
-    "keepAlive": true
-  }
-}
-</route>

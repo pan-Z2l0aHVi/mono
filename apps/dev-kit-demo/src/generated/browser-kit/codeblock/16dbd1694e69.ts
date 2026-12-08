@@ -1,0 +1,29 @@
+import { defineBatchTrack, defineTracker } from '@greypan/browser-kit'
+
+// --- 1. Core API usage ---
+const logs: string[] = []
+const tracker = defineTracker({
+  url: '/api/track',
+  persistenceKey: 'demo:tracker-sandbox',
+  transport: async payload => {
+    logs.unshift(`sent: ${JSON.stringify(payload)}`)
+    render()
+  }
+})
+  .use(defineBatchTrack({ defaultBatchDelay: 400, maxBatchKB: 64 }))
+  .make()
+
+// --- 2. Sandbox interactive DOM ---
+const out = document.createElement('pre')
+const btn = (label: string, fn: () => void) =>
+  Object.assign(document.createElement('button'), { type: 'button', textContent: label, onclick: fn })
+const render = () => {
+  out.textContent = logs.slice(0, 4).join('\n') || '(idle)'
+}
+render()
+document.body.append(
+  btn('Track batch', () => tracker.track({ event: 'page_view', path: '/docs' })),
+  btn('Track urgent', () => tracker.track({ event: 'checkout_start' }, 0)),
+  btn('Flush', () => void tracker.flush()),
+  out
+)

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 import depsReload from '@greypan/deps-reload/vite'
-import { mdmThemePlugin } from '@greypan/md-to-meta'
+import { mdToMetaTheme } from '@greypan/md-to-meta'
 import { testPorts } from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
 import { webUiOptimizeDeps } from '@greypan/web-ui/vite'
@@ -56,7 +56,7 @@ export default defineConfig({
         test: {
           name: 'jsdom',
           environment: 'jsdom',
-          setupFiles: ['./test-helper.ts', './src/i18n/__tests__/setup.ts'],
+          setupFiles: ['./src/__tests__/setup.ts', './src/i18n/__tests__/setup.ts'],
           include: ['src/**/*.spec.ts'],
           exclude: ['src/**/*.browser.spec.ts']
         }
@@ -72,7 +72,7 @@ export default defineConfig({
             'src/components/__tests__/native-scrollbars.browser.spec.ts',
             'src/components/library/__tests__/resource-long-press.browser.spec.ts'
           ],
-          // test-helper 补的是 jsdom 特有的 localStorage 漏洞，浏览器里有真实实现，不加载。
+          // setup 补的是 jsdom 特有的 localStorage 漏洞，浏览器里有真实实现，不加载。
           setupFiles: ['./src/i18n/__tests__/setup.ts'],
           browser: {
             enabled: true,
@@ -118,7 +118,7 @@ export default defineConfig({
     testPorts({ project: 'interweave-frontend-touch', testName: 'browser-touch' }),
     wuchale({ configPath: fileURLToPath(new URL('./wuchale.config.js', import.meta.url)) }),
     // 预览抽屉的 markdown/代码样式：与生成产物同一份 renderCss（构建期落地，不经运行时注入 head）。
-    mdmThemePlugin({ darkSelector: "web-ui-theme[resolved-appearance='dark']" }),
+    mdToMetaTheme({ darkSelector: "web-ui-theme[resolved-appearance='dark']" }),
     vueRouter({
       // 首屏实际路由为 /library（由 / 重定向而来）：保持同步不拆 chunk，其余路由按页懒加载。
       importMode: filepath => (/[/\\]pages[/\\]library(?:[/\\]|$)/.test(filepath) ? 'sync' : 'async')

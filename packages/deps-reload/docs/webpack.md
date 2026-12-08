@@ -28,26 +28,6 @@ export default {
 }
 ```
 
-```js
-// webpack.config.js
-import depsReload from '@greypan/deps-reload/webpack'
-
-export default {
-  plugins: [
-    depsReload([
-      {
-        name: '@greypan/web-ui',
-        path: '../../packages/web-ui'
-      }
-    ])
-  ],
-  devServer: {
-    hot: false,
-    liveReload: true
-  }
-}
-```
-
 ## How it works
 
 - **`contextDependencies` registration**: On every `thisCompilation` hook, the plugin adds each resolved `outputPath` (`path.resolve(packageRoot, outputDir)`) to `compilation.contextDependencies`.

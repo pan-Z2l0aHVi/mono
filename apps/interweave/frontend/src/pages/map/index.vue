@@ -2,6 +2,7 @@
 import type { WebUiContextMenu, WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui'
 import { lucideArrowRight } from '@greypan/web-ui/icons'
+import { storeToRefs } from 'pinia'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -20,12 +21,12 @@ import MapResourceDrawer from '@/components/map/MapResourceDrawer.vue'
 import { useMapSession, type MapSearchCandidate } from '@/components/map/mapSession'
 import { hasEditableFocus } from '@/composables/plainTextClipboard'
 import { canGoBack, canGoForward } from '@/composables/useHistoryNav'
-import { useLayoutMobile } from '@/composables/useLayoutMobile'
 import { useResourceActions } from '@/composables/useResourceActions'
 import { createLibraryRuntime, type LibraryRuntime, type UniverseDTO } from '@/services/library'
 import { userMessage as userErrorMessage } from '@/services/library/userMessage'
 import { copyShortcutHint as getCopyShortcutHint, isPrimaryModifier } from '@/services/runtime'
 import { toResourceView, useLibraryStore, type ResourceView, type TagColor } from '@/stores/library'
+import { useUiStore } from '@/stores/ui'
 
 const goToLibraryLabel = computed(() => '前往资源库导入')
 
@@ -35,7 +36,7 @@ const props = defineProps<{
 
 const router = useRouter()
 const store = useLibraryStore()
-const mobile = useLayoutMobile()
+const { mobile } = storeToRefs(useUiStore())
 const rt = props.runtime ?? createLibraryRuntime()
 const actions = useResourceActions(rt)
 const {

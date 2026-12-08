@@ -23,6 +23,8 @@ export interface ShellStateSnapshot {
   sidebarWidth: string
   /** 折叠是桌面端的密度偏好：移动端 drawer 恒以展开态呈现（`web-ui-layout` 的契约）。 */
   navCollapsed: boolean
+  /** 当前视口是否处于移动端断点（由宿主 `useUiStore` 写入，不落盘）。 */
+  mobile: boolean
   /** 搜索弹窗开关状态：瞬态交互状态，不落盘。 */
   searchOpen: boolean
 }
@@ -43,8 +45,8 @@ export interface ShellStateController {
   setSidebarOpen: (open: boolean) => void
   setSearchOpen: (open: boolean) => void
   /**
-   * 断点判定留在 app（ADR-0004）：`useMobile` / `useLayoutMobile` 的结论由这里消费，
-   * 只用于派生 `navCollapsed` 与移动端 drawer 宽度，不落盘。
+   * 断点判定留在 app（ADR-0004）：各 app 的 `useUiStore` 将视口断点结论写入此处，
+   * 同步暴露 `mobile` 并派生 `navCollapsed` 与移动端 drawer 宽度，不落盘。
    */
   setMobile: (mobile: boolean) => void
   /** layout 三个 sidebar 事件的统一入口：先过 `isOwnLayoutEvent`，再按事件类型分发。 */
@@ -102,6 +104,7 @@ export function createShellState(): ShellStateController {
       sidebarOpen,
       sidebarWidth: mobile ? MOBILE_SIDEBAR_WIDTH : desktopSidebarWidth,
       navCollapsed: sidebarCollapsed && !mobile,
+      mobile,
       searchOpen
     })
   }

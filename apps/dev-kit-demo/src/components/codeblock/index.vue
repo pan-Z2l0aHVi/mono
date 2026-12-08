@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import appScrollbarsOptions from '@greypan/app-scrollbars'
+import { hasSandboxFlag, resolveSandboxId } from '@greypan/codeblock-sandbox'
 import {
   codeScrollbarsEvents,
   createCodeblockController,
@@ -20,14 +21,17 @@ import {
   lucideChevronDown,
   lucideChevronUp,
   lucideCircleAlert,
-  lucideCopy
+  lucideCopy,
+  lucideRotateCcw
 } from '@greypan/web-ui/icons'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
-import { computed, onBeforeUnmount, shallowRef, useId, watch, type Component } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue'
 
-import { resolveDemoComponent } from '@/demos/registry'
+import { resolveDocSandboxNamespace } from '@/i18n/examples'
 
-import PressDrawIcon from '../PressDrawIcon.vue'
+import PressDrawIcon from '../press-draw-icon/index.vue'
+
+import CodeblockSandbox from './CodeblockSandbox.vue'
 
 const NATIVE_FLAVOR: TsJsFlavor = 'ts'
 const FLAVOR_ORDER: readonly TsJsFlavor[] = TS_JS_FLAVORS
@@ -61,10 +65,24 @@ watch([() => props.nodes, () => props.variants], ([nodes, variants]) => {
 onBeforeUnmount(() => controller.dispose())
 
 const groupInfo = computed(() => fenceGroupInfo(props.nodes, tsJsFlavorOf))
-const demoComponent = computed<Component | null>(() => {
-  if (!props.preview || !props.docKey || !groupInfo.value.demoId) return null
-  return resolveDemoComponent(`${props.docKey}#${groupInfo.value.demoId}`)
+const sandboxId = computed(() => {
+  if (!props.preview || !props.docKey || !hasSandboxFlag(groupInfo.value.meta)) return undefined
+  return resolveSandboxId(resolveDocSandboxNamespace(props.docKey), props.nodes[0]?.path)
 })
+
+const sandboxRef = shallowRef<InstanceType<typeof CodeblockSandbox> | null>(null)
+const reloading = ref(false)
+let reloadFeedbackTimer: ReturnType<typeof setTimeout> | undefined
+onBeforeUnmount(() => clearTimeout(reloadFeedbackTimer))
+
+function reloadSandbox() {
+  sandboxRef.value?.reload()
+  reloading.value = true
+  clearTimeout(reloadFeedbackTimer)
+  reloadFeedbackTimer = setTimeout(() => {
+    reloading.value = false
+  }, 350)
+}
 
 const flavor = computed(() => snapshot.value.flavor)
 const expanded = computed(() => snapshot.value.expanded)
@@ -96,10 +114,10 @@ const copyAnnouncement = () => (copied.value === 'idle' ? '' : copyLabel())
   <article
     class="flex flex-col gap-3 [--codeblock-radius:calc(var(--wui-radius-menu)_+_var(--wui-space-3))]"
     :data-codeblock="active?.lang || 'text'"
-    :data-demo-id="groupInfo.demoId || undefined"
+    :data-sandbox-id="sandboxId || undefined"
   >
-    <div v-if="demoComponent" class="relative z-20 px-1 py-4" data-codeblock-preview>
-      <component :is="demoComponent" />
+    <div v-if="sandboxId" class="relative z-20 px-1 py-4" data-codeblock-preview>
+      <CodeblockSandbox :key="sandboxId" ref="sandboxRef" :sandbox-id="sandboxId" />
     </div>
 
     <div class="isolate">
@@ -170,6 +188,18 @@ const copyAnnouncement = () => (copied.value === 'idle' ? '' : copyLabel())
                       :class="copied === 'failed' ? 'text-(--wui-color-danger)' : ''"
                     />
                   </PressDrawIcon>
+                </web-ui-button>
+              </web-ui-tooltip>
+              <web-ui-tooltip v-if="sandboxId" content="重载示例">
+                <web-ui-button icon variant="ghost" data-reload-sandbox aria-label="重载示例" @click="reloadSandbox()">
+                  <web-ui-icon
+                    :icon="lucideRotateCcw"
+                    :size="15"
+                    :class="[
+                      'motion-reduce:transition-none [[motion=reduced]_&]:transition-none [[motion=reduced]_&]:rotate-0',
+                      reloading ? '-rotate-90 transition-transform duration-300' : 'transition-transform duration-150'
+                    ]"
+                  />
                 </web-ui-button>
               </web-ui-tooltip>
               <web-ui-tooltip v-if="collapsible" :content="expanded ? '收起代码' : '展开代码'">

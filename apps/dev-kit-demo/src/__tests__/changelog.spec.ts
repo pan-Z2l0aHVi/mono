@@ -1,3 +1,4 @@
+import { createHead } from '@unhead/vue/client'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -20,7 +21,7 @@ describe('更新日志页', () => {
     })
     await router.push('/')
     await router.isReady()
-    const wrapper = mount(JsKitChangelog, { global: { plugins: [router] } })
+    const wrapper = mount(JsKitChangelog, { global: { plugins: [router, createHead()] } })
     await flushPromises()
 
     const markup = wrapper.html()
@@ -44,7 +45,7 @@ describe('更新日志页', () => {
     })
     await router.push('/')
     await router.isReady()
-    const wrapper = mount(BrowserKitChangelog, { global: { plugins: [router] } })
+    const wrapper = mount(BrowserKitChangelog, { global: { plugins: [router, createHead()] } })
     await flushPromises()
 
     const markup = wrapper.html()
@@ -67,7 +68,7 @@ describe('更新日志页', () => {
     })
     await router.push('/')
     await router.isReady()
-    const wrapper = mount(DepsReloadChangelog, { global: { plugins: [router] } })
+    const wrapper = mount(DepsReloadChangelog, { global: { plugins: [router, createHead()] } })
     await flushPromises()
 
     const markup = wrapper.html()
@@ -90,7 +91,7 @@ describe('更新日志页', () => {
     })
     await router.push('/')
     await router.isReady()
-    const wrapper = mount(UnpluginWebComponentsChangelog, { global: { plugins: [router] } })
+    const wrapper = mount(UnpluginWebComponentsChangelog, { global: { plugins: [router, createHead()] } })
     await flushPromises()
 
     const markup = wrapper.html()

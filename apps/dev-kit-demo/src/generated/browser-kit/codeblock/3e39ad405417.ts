@@ -1,0 +1,21 @@
+import { copyToClipboard } from '@greypan/browser-kit'
+
+// --- 1. 核心 API 用法 ---
+async function copyText(text: string) {
+  await copyToClipboard(text)
+}
+
+// --- 2. 沙箱交互 DOM ---
+const input = Object.assign(document.createElement('input'), { value: 'Hello from @greypan/browser-kit' })
+const btn = Object.assign(document.createElement('button'), { type: 'button', textContent: '复制文本' })
+const status = document.createElement('pre')
+
+btn.addEventListener('click', async () => {
+  try {
+    await copyText(input.value)
+    status.textContent = `已复制: "${input.value}"`
+  } catch (e) {
+    status.textContent = `复制失败: ${e instanceof Error ? e.message : String(e)}`
+  }
+})
+document.body.append(input, ' ', btn, status)

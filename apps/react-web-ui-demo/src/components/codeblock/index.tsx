@@ -25,7 +25,7 @@ import {
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-react'
 import { Suspense, lazy, useEffect, useId, useState, useSyncExternalStore, type ComponentType } from 'react'
 
-import { PressDrawIcon } from '../PressDrawIcon'
+import { PressDrawIcon } from '../press-draw-icon'
 
 // 本站框架既是切换器的第一项，也是打开页面时显示的源码。
 const NATIVE_FLAVOR: Flavor = 'react'

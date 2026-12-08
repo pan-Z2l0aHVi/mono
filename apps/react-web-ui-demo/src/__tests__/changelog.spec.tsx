@@ -1,17 +1,7 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import type * as tanstackRouter from '@tanstack/react-router'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it, vi } from 'vite-plus/test'
+import { describe, expect, it } from 'vite-plus/test'
 
 import { Changelog } from '../components/changelog'
-
-vi.mock('@tanstack/react-router', async importOriginal => {
-  const actual = await importOriginal<typeof tanstackRouter>()
-  return {
-    ...actual,
-    useSearch: () => ({})
-  }
-})
 
 /*
  * 整份 CHANGELOG.md 有 3k+ 节点，jsdom 挂载在 CI 的负载下会撞默认的 5s。这里只验产出内容，
@@ -19,12 +9,7 @@ vi.mock('@tanstack/react-router', async importOriginal => {
  */
 describe('更新日志页', () => {
   it('从 CHANGELOG.md 原样渲染整份文档', () => {
-    const client = new QueryClient()
-    const markup = renderToStaticMarkup(
-      <QueryClientProvider client={client}>
-        <Changelog />
-      </QueryClientProvider>
-    )
+    const markup = renderToStaticMarkup(<Changelog />)
 
     // 页面壳在 markdown 之外补一个静态 H1；markdown 自带的包名 H1 原样保留。
     expect(markup).toMatch(/<h1 class="mdm-heading">更新日志<\/h1>/)

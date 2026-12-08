@@ -2,7 +2,6 @@
 import appScrollbarsOptions from '@greypan/app-scrollbars'
 import {
   contentEndGutter,
-  createShellState,
   DOC_CONTENT_CLASS,
   isNavActive,
   NAV_ITEM_CLASS,
@@ -27,21 +26,15 @@ import {
   useOverlayScrollbars,
   type OverlayScrollbarsComponentRef
 } from 'overlayscrollbars-vue'
-import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { storeToRefs } from 'pinia'
+import { computed, onMounted, onScopeDispose, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import Search from '@/components/search/index.vue'
-import { bootDegraded, currentDocs, currentLocale, loadDemoLocale, localePending } from '@/i18n/locale'
-import {
-  BROWSER_KIT_NAV_SECTION,
-  DEPS_RELOAD_NAV_SECTION,
-  JS_KIT_NAV_SECTION,
-  UNPLUGIN_WEB_COMPONENTS_NAV_SECTION
-} from '@/nav'
-import { useMobile } from '@/state/mobile'
-import { provideOpenSearch } from '@/state/search'
+import { bootDegraded, currentLocale, loadDemoLocale, localePending } from '@/i18n/locale'
+import { getNavSectionsFromRoutes } from '@/router/meta'
+import { useUiStore } from '@/stores/ui'
 
-import { resolveDevKitPageTitle } from './page-title'
 import RouteProgressBar from './route-progress-bar.vue'
 import SidebarNavGroup from './sidebar-nav-group.vue'
 import SidebarNavLink from './sidebar-nav-link.vue'
@@ -61,46 +54,44 @@ async function updateLocale(event: WebUiEvent<WebUiSelect, 'change'>) {
   }
 }
 
-const shell = createShellState()
-const snapshot = shallowRef(shell.getSnapshot())
-shell.subscribe(() => {
-  snapshot.value = shell.getSnapshot()
-})
-const isMobileSidebarViewport = useMobile()
-watch(isMobileSidebarViewport, mobile => shell.setMobile(mobile), { immediate: true })
-const themeAppearance = computed(() => snapshot.value.appearance)
-const themeMotion = computed(() => snapshot.value.motion)
-const sidebarCollapsed = computed(() => snapshot.value.sidebarCollapsed)
-const sidebarOpen = computed(() => snapshot.value.sidebarOpen)
-const sidebarWidth = computed(() => snapshot.value.sidebarWidth)
-const navCollapsed = computed(() => snapshot.value.navCollapsed)
+const ui = useUiStore()
+onScopeDispose(ui.bindViewport())
+const {
+  mobile: isMobileSidebarViewport,
+  appearance: themeAppearance,
+  motion: themeMotion,
+  sidebarCollapsed,
+  sidebarOpen,
+  sidebarWidth,
+  navCollapsed,
+  searchOpen
+} = storeToRefs(ui)
 
 function updateLayoutEvent(
   event: WebUiEvent<WebUiLayout, 'sidebar-collapsed-change' | 'sidebar-open-change' | 'sidebar-width-change'>
 ) {
-  shell.applyLayoutEvent(event)
+  ui.applyLayoutEvent(event)
 }
 
 function updateThemeAppearance(event: WebUiEvent<WebUiSelect, 'change'>) {
-  shell.setAppearance(event.currentTarget.value)
+  ui.setAppearance(event.currentTarget.value)
 }
 
 function updateThemeMotion(event: WebUiEvent<WebUiSelect, 'change'>) {
-  shell.setMotion(event.currentTarget.value)
+  ui.setMotion(event.currentTarget.value)
 }
 
 function closeSidebar() {
-  shell.setSidebarOpen(false)
+  ui.closeSidebar()
 }
 
 const bannerVisible = ref(true)
-const searchOpen = computed(() => snapshot.value.searchOpen)
-provideOpenSearch(() => shell.setSearchOpen(true))
 const controlsRef = ref<HTMLElement | null>(null)
 const shellLayout = ref<WebUiLayout | null>(null)
 
 const route = useRoute()
 const router = useRouter()
+const navSections = computed(() => getNavSectionsFromRoutes(router.getRoutes()))
 
 const jsKitOpen = ref(true)
 const browserKitOpen = ref(true)
@@ -123,7 +114,7 @@ watch(
   { immediate: true }
 )
 
-useHead({ title: () => resolveDevKitPageTitle(route.path, currentLocale.value, currentDocs.value) })
+useHead({ titleTemplate: title => (title ? `${title} — Dev Kit Demo` : 'Dev Kit Demo') })
 const navSidebar = ref<OverlayScrollbarsComponentRef>()
 const [initPageScrollbars] = useOverlayScrollbars({ options: appScrollbarsOptions })
 
@@ -254,7 +245,7 @@ onUnmounted(() => {
               </web-ui-select>
               <span v-if="localePending" class="sr-only" role="status">正在加载语言</span>
             </div>
-            <Search :open="searchOpen" :controls="controlsRef" @update:open="shell.setSearchOpen" />
+            <Search :open="searchOpen" :controls="controlsRef" @update:open="ui.setSearchOpen" />
           </div>
         </div>
 
@@ -303,7 +294,7 @@ onUnmounted(() => {
                   @navigate="closeSidebar"
                 />
                 <SidebarNavLink
-                  v-for="item in JS_KIT_NAV_SECTION.items"
+                  v-for="item in navSections['js-kit'].items"
                   :key="item.path"
                   :to="item.path"
                   :label="item.label"
@@ -339,7 +330,7 @@ onUnmounted(() => {
                   @navigate="closeSidebar"
                 />
                 <SidebarNavLink
-                  v-for="item in BROWSER_KIT_NAV_SECTION.items"
+                  v-for="item in navSections['browser-kit'].items"
                   :key="item.path"
                   :to="item.path"
                   :label="item.label"
@@ -380,7 +371,7 @@ onUnmounted(() => {
                   @navigate="closeSidebar"
                 />
                 <SidebarNavLink
-                  v-for="item in DEPS_RELOAD_NAV_SECTION.items"
+                  v-for="item in navSections['deps-reload'].items"
                   :key="item.path"
                   :to="item.path"
                   :label="item.label"
@@ -416,7 +407,7 @@ onUnmounted(() => {
                   @navigate="closeSidebar"
                 />
                 <SidebarNavLink
-                  v-for="item in UNPLUGIN_WEB_COMPONENTS_NAV_SECTION.items"
+                  v-for="item in navSections['unplugin-web-components'].items"
                   :key="item.path"
                   :to="item.path"
                   :label="item.label"

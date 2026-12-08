@@ -8,22 +8,29 @@
 
 ### 提取文件扩展名
 
-```ts demo=file-extension
+```ts sandbox
 import { getFileExtension } from '@greypan/js-kit'
 
-const ext1: string = getFileExtension('archive.tar.gz') // 'gz'
-const ext2: string = getFileExtension('INDEX.HTML') // 'html'
+// --- 1. 核心 API 用法 ---
+function resolveExt(filename: string): string {
+  return getFileExtension(filename)
+}
 
-console.log(ext1, ext2)
-```
+// --- 2. 沙箱交互 DOM ---
+const input = Object.assign(document.createElement('input'), { value: 'archive.tar.gz' })
+const output = document.createElement('pre')
 
-```js
-import { getFileExtension } from '@greypan/js-kit'
+function render() {
+  try {
+    output.textContent = `ext => "${resolveExt(input.value)}"`
+  } catch (e) {
+    output.textContent = `Error: ${e instanceof Error ? e.message : String(e)}`
+  }
+}
 
-const ext1 = getFileExtension('archive.tar.gz') // 'gz'
-const ext2 = getFileExtension('INDEX.HTML') // 'html'
-
-console.log(ext1, ext2)
+input.addEventListener('input', render)
+render()
+document.body.append('filename: ', input, output)
 ```
 
 ## API

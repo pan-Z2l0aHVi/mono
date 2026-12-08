@@ -6,30 +6,30 @@
 
 注册带完整事件类型推导的监听器，并在适当时机通过 `off`（或 `AbortSignal`）解绑。
 
-```ts demo=event-shortcut
+```ts sandbox
 import { off, on } from '@greypan/browser-kit'
 
+// --- 1. 核心 API 用法 ---
+const logs: string[] = []
 const handleKeydown = (event: KeyboardEvent) => {
-  console.log('按下按键:', event.key)
+  logs.unshift(`key=${event.key} code=${event.code}`)
+  out.textContent = logs.slice(0, 5).join('\n')
 }
-
 on(window, 'keydown', handleKeydown)
 
-// 不再需要时移除监听
-off(window, 'keydown', handleKeydown)
-```
-
-```js
-import { off, on } from '@greypan/browser-kit'
-
-const handleKeydown = event => {
-  console.log('按下按键:', event.key)
-}
-
-on(window, 'keydown', handleKeydown)
-
-// 不再需要时移除监听
-off(window, 'keydown', handleKeydown)
+// --- 2. 沙箱交互 DOM ---
+const pad = Object.assign(document.createElement('div'), {
+  tabIndex: 0,
+  textContent: '点击此处聚焦后按任意键（支持解绑测试）',
+  style: 'padding:8px;border:1px dashed currentColor;margin-bottom:6px'
+})
+const btn = Object.assign(document.createElement('button'), { type: 'button', textContent: '解绑监听' })
+const out = document.createElement('pre')
+btn.addEventListener('click', () => {
+  off(window, 'keydown', handleKeydown)
+  out.textContent = '已解绑 window keydown 监听'
+})
+document.body.append(pad, btn, out)
 ```
 
 ## API

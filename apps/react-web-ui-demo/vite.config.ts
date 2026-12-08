@@ -2,7 +2,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 import depsReload from '@greypan/deps-reload/vite'
-import { mdToMeta, type MdToMetaOptions } from '@greypan/md-to-meta'
+import { mdToMetaTheme, mdToMeta, type MdToMetaOptions } from '@greypan/md-to-meta'
 import { devHttpsPlugin, testPorts } from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
 import tailwindcss from '@tailwindcss/vite'
@@ -15,25 +15,24 @@ import { wuchale } from 'wuchale/vite'
 // 证书按机器共享：同一台机器的所有 worktree 读同一份，不随 checkout 复制，也不入库。
 const devCertDir = process.env.GREYPAN_DEV_CERT_DIR ?? join(homedir(), '.config', 'greypan', 'dev-certs')
 
+// 深浅外观源是 web-ui-theme 的派生属性；切外观不需要重新生成高亮 HTML。
+const DARK_SELECTOR = "web-ui-theme[resolved-appearance='dark']"
+
 // 具名导出供 scripts/checks/check-md-to-meta-artifacts.mjs 复用：CI 在 Build 步之前以这份配置
 // 只判不改地校验生成物。配置以这里的具名导出为准，不另抄。
-export const mdToMetaOptions: MdToMetaOptions = {
-  // 组件文档与 changelog 使用同一 output；引擎按文件名产出 meta 模块，`.CN.md` 与 `.md` 各自独立（不做语种解释）。
-  input: ['../../packages/web-ui/docs/*.md', '../../packages/web-ui/CHANGELOG.md'],
-  // 组件文档的中英文两份语料落在同一目录，由宿主按文件名里的 `.CN` 判定语种。
-  output: 'src/generated',
-  // 只有 tsx 围栏带 load thunk：React 站把示例挂成真组件；Vue 源码只用于显示。
-  exec: ['tsx'],
-  // 深浅外观源是 web-ui-theme 的派生属性；切外观不需要重新生成高亮 HTML。
-  darkSelector: "web-ui-theme[resolved-appearance='dark']"
-}
-
-// README 里的框架代码是说明片段，不作为可运行示例加载。
-export const mdToMetaAdditionalOptions: MdToMetaOptions[] = [
+export const mdToMetaOptions: MdToMetaOptions[] = [
+  {
+    // 组件文档与 changelog 使用同一 output；引擎按文件名产出 meta 模块，`.CN.md` 与 `.md` 各自独立（不做语种解释）。
+    input: ['../../packages/web-ui/docs/*.md', '../../packages/web-ui/CHANGELOG.md'],
+    // 组件文档的中英文两份语料落在同一目录，由宿主按文件名里的 `.CN` 判定语种。
+    output: 'src/generated',
+    // 只有 tsx 围栏带 load thunk：React 站把示例挂成真组件；Vue 源码只用于显示。
+    codeblock: { moduleLangs: ['tsx'] }
+  },
+  // README 里的框架代码是说明片段，不作为可运行示例加载。
   {
     input: '../../packages/web-ui/README*.md',
-    output: 'src/generated/readme',
-    darkSelector: "web-ui-theme[resolved-appearance='dark']"
+    output: 'src/generated/readme'
   }
 ]
 
@@ -53,7 +52,7 @@ export default defineConfig({
     // 冷缓存（CI fresh clone）下 `react-dom/client` 会被 browser 运行时在中段才发现并预打包，
     // 触发整页 reload，把已挂载的示例全部清空（"示例「基础」没有渲染"连锁失败）。
     // 启动扫描只覆盖路由图，覆盖不到 spec 直接 import 的生成代码块，所以这里显式列出。
-    include: ['react-dom/client']
+    include: ['react-dom/client', 'zustand', 'zustand/react/shallow']
   },
   test: {
     // Vitest 5 把默认附件目录从 `.vitest-attachments` 改成 `.vitest/attachments`；
@@ -65,7 +64,7 @@ export default defineConfig({
         test: {
           name: 'jsdom',
           environment: 'jsdom',
-          setupFiles: ['./test-helper.ts'],
+          setupFiles: ['./src/__tests__/setup.ts'],
           include: ['src/**/*.spec.ts', 'src/**/*.spec.tsx'],
           exclude: ['src/**/*.browser.spec.ts', 'src/**/*.browser.spec.tsx']
         }
@@ -77,9 +76,9 @@ export default defineConfig({
           // 断点与 collapsed state 都是真实浏览器才成立的东西：jsdom 里 media query 是替身、
           // 工具类是一串不生效的字符串。这一档在 Chromium 里读回渲染结果。
           include: ['src/**/*.browser.spec.ts', 'src/**/*.browser.spec.tsx'],
-          // 这一档同样要 act switch（spec 直接 import react 的 `act`）；但 test-helper.ts 里的
+          // 这一档同样要 act switch（spec 直接 import react 的 `act`）；但 setup.ts 里的
           // 滚动替身绝不能进真实浏览器——那会掩盖真实滚动行为，所以只挂 act-setup。
-          setupFiles: ['./act-setup.ts'],
+          setupFiles: ['./src/__tests__/act-setup.ts'],
           browser: {
             enabled: true,
             headless: true,
@@ -104,8 +103,8 @@ export default defineConfig({
     // 生成物同样受版本控制，测试档只判不改（不一致就让这次的测试红）；CI 在 Build 步之前还经
     // `check-generated` 任务以导出的配置只判不改地复验一次（Build 的写盘会把失步产物
     // 治愈，测试档的判据到那时永远空转）。
+    mdToMetaTheme({ darkSelector: DARK_SELECTOR }),
     mdToMeta(mdToMetaOptions),
-    ...mdToMetaAdditionalOptions.map(mdToMeta),
     tanstackRouter({
       target: 'react',
       autoCodeSplitting: true,

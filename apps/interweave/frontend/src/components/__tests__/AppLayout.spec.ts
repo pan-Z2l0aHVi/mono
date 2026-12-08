@@ -10,8 +10,8 @@ import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import { MENU_ADD_RESOURCE_EVENT, MENU_FOCUS_SEARCH_EVENT } from '@/composables/menuActions'
 import { pendingWindowFileDrops } from '@/composables/windowFileDrop'
 import type * as menuStateModule from '@/services/menu/state'
-import { useLayoutStore } from '@/stores/layout'
 import { useSettingsStore } from '@/stores/settings'
+import { useUiStore } from '@/stores/ui'
 
 const fileDrop = vi.hoisted(() => ({ listener: null as ((paths: string[]) => void) | null }))
 const fileMoved = vi.hoisted(() => ({
@@ -194,7 +194,7 @@ async function navigate(path: string) {
   await nextTick()
 }
 
-// AppLayout 经 useLayoutStore 将侧边栏折叠态与宽度持久化到 localStorage；
+// AppLayout 经 useUiStore 将侧边栏折叠态与宽度持久化到 localStorage；
 // 文件级前后统一清空，避免跨用例或跨 describe 的持久化残留导致执行顺序敏感。
 beforeEach(() => {
   localStorage.clear()
@@ -697,21 +697,21 @@ describe('AppLayout：菜单命令', () => {
     expect(router.currentRoute.value.path).toBe('/library')
   })
 
-  it('「切换筛选栏」经 useLayoutStore 命令式切换，「搜索」交给资源库页处理', async () => {
+  it('「切换筛选栏」经 useUiStore 命令式切换，「搜索」交给资源库页处理', async () => {
     await mountLayout()
-    const layout = useLayoutStore()
+    const ui = useUiStore()
     const received: string[] = []
     const onSearch = () => received.push('search')
     document.addEventListener(MENU_FOCUS_SEARCH_EVENT, onSearch)
     try {
-      expect(layout.libraryFilterOpen).toBe(false)
+      expect(ui.libraryFilterOpen).toBe(false)
       menuHandlers_().toggleFilterBar()
       await nextTick()
-      expect(layout.libraryFilterOpen).toBe(true)
+      expect(ui.libraryFilterOpen).toBe(true)
 
       menuHandlers_().toggleFilterBar()
       await nextTick()
-      expect(layout.libraryFilterOpen).toBe(false)
+      expect(ui.libraryFilterOpen).toBe(false)
 
       menuHandlers_().focusSearch()
       await flushUntil(() => received.length === 1, '搜索动作没有派发')

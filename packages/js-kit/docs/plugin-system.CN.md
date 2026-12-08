@@ -9,80 +9,58 @@
 - **方法覆写。** 后注册的插件如果返回与前序插件同名的属性，会覆写最终实例上的该属性，同时仍可通过 `ctx` 调用旧实现。
 - **提取实例类型。** 使用 `PluginMade<typeof defineMyPlugin>` 获取某个插件工厂 `.make()` 后的返回类型。
 
-```ts demo=plugin-compose
+```ts sandbox
 import { definePlugin } from '@greypan/js-kit'
 
-const defineLogger = () =>
-  definePlugin(() => ({
-    log: (msg: string) => `[log] ${msg}`
-  }))
-
+// --- 1. 核心 API 用法 ---
+const defineLogger = () => definePlugin(() => ({ log: (msg: string) => `[log] ${msg}` }))
 const defineAuth = () =>
   definePlugin((ctx: { log: (msg: string) => string }) => ({
-    token: 'demo-token',
-    authLog: (msg: string) => `${ctx.log(msg)} (token: demo-token)`
+    authLog: (msg: string) => `${ctx.log(msg)} (token: demo)`
   }))
-
 const app = defineLogger().use(defineAuth()).make()
 
-console.log(app.authLog('request sent'))
-```
-
-```js
-import { definePlugin } from '@greypan/js-kit'
-
-const defineLogger = () =>
-  definePlugin(() => ({
-    log: msg => `[log] ${msg}`
-  }))
-
-const defineAuth = () =>
-  definePlugin(ctx => ({
-    token: 'demo-token',
-    authLog: msg => `${ctx.log(msg)} (token: demo-token)`
-  }))
-
-const app = defineLogger().use(defineAuth()).make()
-
-console.log(app.authLog('request sent'))
+// --- 2. 沙箱交互 DOM ---
+const input = Object.assign(document.createElement('input'), { value: 'request sent' })
+const out = document.createElement('pre')
+const render = () => {
+  out.textContent = app.authLog(input.value)
+}
+input.addEventListener('input', render)
+render()
+document.body.append('message: ', input, out)
 ```
 
 ## 批量聚合调用
 
 `defineBatchEmitter` 在指定延迟窗口内收集通过 `batchEmit(item, delay)` 写入的条目，到期后一次性调用 `onFlushed(items)`。调用 `flush()` 可立即冲刷当前缓冲。
 
-```ts demo=batch-emitter
+```ts sandbox
 import { defineBatchEmitter } from '@greypan/js-kit'
 
+// --- 1. 核心 API 用法 ---
 const batches: string[][] = []
 const emitter = defineBatchEmitter<string>({
   onFlushed: items => {
-    batches.push(items)
+    batches.unshift(items)
+    render()
   }
 }).make()
 
-void emitter.batchEmit('click', 200)
-void emitter.batchEmit('scroll', 200)
-emitter.flush()
-
-console.log(batches)
-```
-
-```js
-import { defineBatchEmitter } from '@greypan/js-kit'
-
-const batches = []
-const emitter = defineBatchEmitter({
-  onFlushed: items => {
-    batches.push(items)
-  }
-}).make()
-
-void emitter.batchEmit('click', 200)
-void emitter.batchEmit('scroll', 200)
-emitter.flush()
-
-console.log(batches)
+// --- 2. 沙箱交互 DOM ---
+const out = document.createElement('pre')
+const btn = (label: string, fn: () => void) =>
+  Object.assign(document.createElement('button'), { type: 'button', textContent: label, onclick: fn })
+const render = () => {
+  out.textContent = batches.map((b, i) => `#${batches.length - i}: ${JSON.stringify(b)}`).join('\n') || '(空)'
+}
+render()
+document.body.append(
+  btn('Emit click', () => void emitter.batchEmit('click', 300)),
+  btn('Emit scroll', () => void emitter.batchEmit('scroll', 300)),
+  btn('Flush', () => emitter.flush()),
+  out
+)
 ```
 
 ## 至少一次消费队列
@@ -91,40 +69,33 @@ console.log(batches)
 
 如果不需要失败保留与重试语义，可以直接使用 `defineQueue`。
 
-```ts demo=ack-queue
+```ts sandbox
 import { defineAckQueue } from '@greypan/js-kit'
 
-const delivered: string[] = []
+// --- 1. 核心 API 用法 ---
+const logs: string[] = []
+let seq = 0
 const queue = defineAckQueue<string>({
   onConsume: async item => {
-    delivered.push(item)
+    logs.unshift(`consumed: ${item}`)
+    render()
   }
 }).make()
 
-queue.pause()
-await queue.enqueue('job-1')
-await queue.enqueue('job-2')
-await queue.resume()
-
-console.log(delivered)
-```
-
-```js
-import { defineAckQueue } from '@greypan/js-kit'
-
-const delivered = []
-const queue = defineAckQueue({
-  onConsume: async item => {
-    delivered.push(item)
-  }
-}).make()
-
-queue.pause()
-await queue.enqueue('job-1')
-await queue.enqueue('job-2')
-await queue.resume()
-
-console.log(delivered)
+// --- 2. 沙箱交互 DOM ---
+const out = document.createElement('pre')
+const btn = (label: string, fn: () => void) =>
+  Object.assign(document.createElement('button'), { type: 'button', textContent: label, onclick: fn })
+const render = () => {
+  out.textContent = logs.slice(0, 5).join('\n') || '(待入队)'
+}
+render()
+document.body.append(
+  btn('Pause', () => queue.pause()),
+  btn('Enqueue', () => void queue.enqueue(`job-${++seq}`)),
+  btn('Resume', () => void queue.resume()),
+  out
+)
 ```
 
 ## API

@@ -8,7 +8,7 @@
 
 ### 常用类型变换
 
-```ts
+```ts no-derive
 import type {
   ArgumentType,
   ArrayItem,

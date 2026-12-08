@@ -8,24 +8,31 @@
 
 ### 范围夹逼与文件大小格式化
 
-```ts demo=number-helpers
+```ts sandbox
 import { clamp, formatFileSize } from '@greypan/js-kit'
 
-const clamped: number = clamp(120, 0, 100) // 100
-const reversed: number = clamp(50, 100, 0) // 50
-const size: string = formatFileSize(1_572_864, 2) // '1.5 MB'
+// --- 1. 核心 API 用法 ---
+function computeMetrics(val: number, min: number, max: number, bytes: number) {
+  return {
+    clamped: clamp(val, min, max),
+    size: formatFileSize(bytes, 2)
+  }
+}
 
-console.log(clamped, reversed, size)
-```
+// --- 2. 沙箱交互 DOM ---
+const valInput = Object.assign(document.createElement('input'), { type: 'number', value: '120' })
+const bytesInput = Object.assign(document.createElement('input'), { type: 'number', value: '1572864' })
+const output = document.createElement('pre')
 
-```js
-import { clamp, formatFileSize } from '@greypan/js-kit'
+function render() {
+  const res = computeMetrics(Number(valInput.value), 0, 100, Number(bytesInput.value))
+  output.textContent = `clamp(val, 0, 100) => ${res.clamped}\nformatFileSize(bytes, 2) => ${res.size}`
+}
 
-const clamped = clamp(120, 0, 100) // 100
-const reversed = clamp(50, 100, 0) // 50
-const size = formatFileSize(1_572_864, 2) // '1.5 MB'
-
-console.log(clamped, reversed, size)
+valInput.addEventListener('input', render)
+bytesInput.addEventListener('input', render)
+render()
+document.body.append('val: ', valInput, ' bytes: ', bytesInput, output)
 ```
 
 ## API

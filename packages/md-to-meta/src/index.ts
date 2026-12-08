@@ -16,5 +16,22 @@ export { highlight } from './highlight'
 export { parseMarkdown } from './markdown'
 export type { ParseOptions, ParsedMarkdown } from './markdown'
 export { renderCss, renderMetaModule, renderMetaTypes } from './render'
-export type { CodeFile, GeneratedFile, GenerateResult, MdToMetaOptions, MetaNode, ResolvedOptions } from './types'
-export { mdToMeta, mdmThemePlugin, MDM_THEME_MODULE_ID, resolveGenerateOptions } from './vite'
+export type {
+  CodeFile,
+  DerivedFence,
+  FenceDeriveFn,
+  FenceDeriveInput,
+  GeneratedFile,
+  GenerateResult,
+  MdToMetaCodeblockOptions,
+  MdToMetaOptions,
+  MetaNode,
+  ResolvedOptions
+} from './types'
+export {
+  mdToMeta,
+  mdToMetaTheme,
+  MDM_THEME_MODULE_ID,
+  resolveGenerateOptionsList,
+  type MdToMetaThemeOptions
+} from './vite'

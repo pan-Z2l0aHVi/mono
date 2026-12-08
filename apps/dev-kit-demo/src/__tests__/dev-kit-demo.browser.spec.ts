@@ -1,5 +1,5 @@
 import '@/assets/global.css'
-import '@/generated/js-kit/theme.css'
+import 'virtual:mdm-theme.css'
 
 import { setViewport } from '@greypan/doc-demo-kit/testing.viewport'
 import { MDM_TABLE_WRAP_CLASS } from '@greypan/md-to-meta/contract'
@@ -10,6 +10,7 @@ import {
   materialSymbolsMotionPhotosOnOutlineRounded
 } from '@greypan/web-ui/icons'
 import { createHead } from '@unhead/vue/client'
+import { createPinia, disposePinia } from 'pinia'
 import { describe, expect, it } from 'vite-plus/test'
 import { createApp, nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -29,13 +30,15 @@ async function mountAppAt(initialPath: string) {
   })
   await router.push(initialPath)
   await router.isReady()
-  const app = createApp(App).use(router).use(createHead())
+  const pinia = createPinia()
+  const app = createApp(App).use(pinia).use(router).use(createHead())
   app.mount(host)
   return {
     host,
     router,
     cleanup: () => {
       app.unmount()
+      disposePinia(pinia)
       host.remove()
       localStorage.clear()
     }
@@ -190,32 +193,67 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
     }
   })
 
-  it('ts/js 代码块切换不卸载交互演示面板，纯 ts 模块隐藏语言切换器', async () => {
+  it('iframe 沙箱渲染原生控件、ts/js 切换不卸载沙箱、纯 ts 模块隐藏语言切换器', async () => {
     const { host, router, cleanup } = await mountAppAt('/js-kit/number')
     try {
       const codeblock = await waitFor(() => host.querySelector('[data-codeblock]'))
       const triggers = codeblock.querySelectorAll('web-ui-segmented-trigger')
       expect(triggers.length).toBe(2)
 
-      const previewInput = await waitFor(() => codeblock.querySelector<HTMLInputElement>('input'))
-      previewInput.dataset.marker = 'same-instance'
+      const frame = await waitFor(() => codeblock.querySelector<HTMLIFrameElement>('iframe'))
+      const input = await waitFor(() => frame.contentDocument?.querySelector<HTMLInputElement>('input') ?? null)
+      input.dataset.marker = 'same-instance'
+      await waitFor(() => (frame.getBoundingClientRect().height >= 48 ? true : null))
+
       ;(triggers[1] as HTMLElement).click()
       await new Promise(r => setTimeout(r, 50))
-      expect(codeblock.querySelector<HTMLInputElement>('input')?.dataset.marker).toBe('same-instance')
+      expect(codeblock.querySelector<HTMLIFrameElement>('iframe')).toBe(frame)
+      expect(frame.contentDocument?.querySelector<HTMLInputElement>('input')?.dataset.marker).toBe('same-instance')
 
-      // 导航至纯类型模块 utility-types：应仅有 ts 围栏，无语言切换器
+      // 导航至纯类型模块 utility-types：应仅有 ts 围栏（no-derive），无语言切换器
       await router.push('/js-kit/utility-types')
       const utilDoc = await waitFor(() => host.querySelector('[data-example-doc="js-kit/utility-types"]'))
       const utilBlock = await waitFor(() => utilDoc.querySelector('[data-codeblock="ts"]'))
       expect(utilBlock.querySelectorAll('web-ui-segmented-trigger').length).toBe(0)
 
-      // 导航至动态路由模块 date（由 pages/js-kit/[module].vue 承接）：应渲染文档内容与 ts/js 切换器
+      // 导航至动态路由模块 date：应渲染文档内容与自动衍生的 ts/js 切换器
       await router.push('/js-kit/date')
       const dateDoc = await waitFor(() => host.querySelector('[data-example-doc="js-kit/date"]'))
       expect(dateDoc.textContent).toContain('formatRelativeTime')
       expect(dateDoc.textContent).toContain('timestampMilliseconds')
       const dateBlock = await waitFor(() => dateDoc.querySelector('[data-codeblock]'))
       expect(dateBlock.querySelectorAll('web-ui-segmented-trigger').length).toBe(2)
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('history-nav 沙箱 pushState 改写 URL 后点击工具条重载按钮可恢复初始沙箱且不污染宿主路由', async () => {
+    const { host, router, cleanup } = await mountAppAt('/browser-kit/history-nav')
+    try {
+      const codeblock = await waitFor(() => host.querySelector('[data-codeblock]'))
+      const firstFrame = await waitFor(() => codeblock.querySelector<HTMLIFrameElement>('iframe'))
+      const pushBtn = await waitFor(
+        () =>
+          Array.from(firstFrame.contentDocument?.querySelectorAll('button') ?? []).find(
+            b => b.textContent === 'Push'
+          ) ?? null
+      )
+      pushBtn.click()
+      await waitFor(() => (firstFrame.contentWindow?.location.search.includes('step=1') ? true : null))
+      expect(router.currentRoute.value.fullPath).toBe('/browser-kit/history-nav')
+
+      const reloadBtn = await waitFor(() => codeblock.querySelector<HTMLElement>('[data-reload-sandbox]'))
+      reloadBtn.click()
+
+      const nextFrame = await waitFor(() => {
+        const el = codeblock.querySelector<HTMLIFrameElement>('iframe')
+        return el && el !== firstFrame ? el : null
+      })
+      await waitFor(() =>
+        nextFrame.contentDocument?.querySelector('pre')?.textContent?.includes('[init]') ? true : null
+      )
+      expect(nextFrame.contentWindow?.location.search).toContain('id=browser-kit')
     } finally {
       cleanup()
     }
@@ -331,11 +369,11 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
       await waitFor(() => (document.title === '事件简写 · browser-kit — Dev Kit Demo' ? true : null))
 
       await router.push('/browser-kit/tracker')
-      await waitFor(() => (host.textContent?.includes('运行中') ? true : null))
+      await waitFor(() => (host.textContent?.includes('埋点上报') ? true : null))
 
       await loadDemoLocale('en')
       await waitFor(() =>
-        host.textContent?.includes('Running') && !host.textContent?.includes('运行中') ? true : null
+        host.textContent?.includes('Tracker') && !host.textContent?.includes('埋点上报') ? true : null
       )
 
       await router.push('/browser-kit/shortcut')

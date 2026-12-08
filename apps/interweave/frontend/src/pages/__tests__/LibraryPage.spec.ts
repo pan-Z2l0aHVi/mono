@@ -28,8 +28,8 @@ import { stubLayout } from '../../components/library/__tests__/virtualLayout'
 import { MENU_FOCUS_SEARCH_EVENT, MENU_IMPORT_FROM_LINK_EVENT } from '../../composables/menuActions'
 import { queueWindowFileDrop, queueWindowURLDrop } from '../../composables/windowFileDrop'
 import type { LibraryRuntime, SourceAvailabilityEventDTO } from '../../services/library'
-import { useLayoutStore } from '../../stores/layout'
 import { useLibraryStore } from '../../stores/library'
+import { useUiStore } from '../../stores/ui'
 import LibraryPage from '../library/index.vue'
 
 // 页面测试只验证事件接线；原生弹层行为由组件浏览器测试覆盖。
@@ -1451,7 +1451,7 @@ describe('LibraryPage：菜单动作', () => {
 
   it('「切换筛选栏」「搜索」翻开对应面板并持久化筛选栏展开态', async () => {
     const mounted = await mountPage()
-    const layout = useLayoutStore()
+    const ui = useUiStore()
     // 筛选面板是 Toolbar 里的 collapse；搜索框展开时「搜索」按钮本身会消失，用它当判据。
     const filterCollapseOpen = () => {
       const attribute = mounted.host.querySelector('web-ui-collapse')?.getAttribute('open')
@@ -1460,12 +1460,12 @@ describe('LibraryPage：菜单动作', () => {
     const searchButton = () => mounted.host.querySelector('web-ui-button[aria-label="搜索"]')
     try {
       expect(filterCollapseOpen()).toBe(false)
-      layout.toggleLibraryFilterOpen()
+      ui.toggleLibraryFilterOpen()
       await flushMenu()
       expect(filterCollapseOpen()).toBe(true)
 
       // 「切换」是双向的：再调一次要收起。单向展开会让已展开时看起来毫无反应。
-      layout.toggleLibraryFilterOpen()
+      ui.toggleLibraryFilterOpen()
       await flushMenu()
       expect(filterCollapseOpen()).toBe(false)
 

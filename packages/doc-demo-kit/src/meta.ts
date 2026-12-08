@@ -72,18 +72,9 @@ export function groupedMetaNodes(nodes: readonly MetaNode[], options?: FlavorPai
   return groups
 }
 
-/** 从围栏 `meta` 字符串中解析 `demo=<id>` 标识；无匹配时返回 undefined。 */
-export function parseDemoId(meta: string | undefined): string | undefined {
-  if (!meta) return undefined
-  const match = /(?:^|\s)demo=([^\s]+)/.exec(meta)
-  return match?.[1] || undefined
-}
-
 export interface FenceGroupInfo {
   /** 围栏组级 meta（取组内首个非空 meta，与当前选中语言解耦）。 */
   readonly meta: string | undefined
-  /** 从组级 meta 提取的稳定示例标识 `demo=<id>`。 */
-  readonly demoId: string | undefined
   /** 该围栏组是否只包含单一 flavor（用于隐藏无意义的 segmented 切换条）。 */
   readonly singleFlavor: boolean
 }
@@ -104,7 +95,6 @@ export function fenceGroupInfo(
   }
   return {
     meta,
-    demoId: parseDemoId(meta),
     singleFlavor: flavors.size <= 1
   }
 }

@@ -73,8 +73,8 @@ describe('defineWorkspaceDepBoundaries', () => {
         'vite-plus': '1.5.0'
       }
     })
-    writeManifest(root, 'packages/test-kit', {
-      name: '@acme/test-kit',
+    writeManifest(root, 'packages/test-support', {
+      name: '@acme/test-support',
       private: true,
       dependencies: {
         '@acme/core': 'workspace:*'
@@ -96,7 +96,7 @@ describe('defineWorkspaceDepBoundaries', () => {
         '@floating-ui/dom': '^1.8.0'
       },
       devDependencies: {
-        '@acme/test-kit': 'workspace:*',
+        '@acme/test-support': 'workspace:*',
         '@acme/tsconfig': 'workspace:*'
       }
     })
@@ -108,7 +108,7 @@ describe('defineWorkspaceDepBoundaries', () => {
         '@acme/ui': 'workspace:*'
       },
       devDependencies: {
-        '@acme/test-kit': 'workspace:*',
+        '@acme/test-support': 'workspace:*',
         '@acme/tsconfig': 'workspace:*'
       }
     })

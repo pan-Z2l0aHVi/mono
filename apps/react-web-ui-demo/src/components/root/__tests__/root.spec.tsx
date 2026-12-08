@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { loadShellLocale } from '@/i18n/locale'
 import type * as localeModule from '@/i18n/locale'
+import { resetUiStore } from '@/stores/ui'
 
 import { Root } from '..'
 
@@ -72,8 +73,12 @@ const SHELL_TIMEOUT = process.env.CI ? 15_000 : undefined
 describe('应用外壳接线 smoke', () => {
   afterEach(() => {
     cleanup()
-    // locale 是本应用的持久化输入；留在 origin 上会污染同 origin 的其他 spec。
+    // locale 与 shell 持久化键留在 origin 上会污染同 origin 的其他 spec。
     localStorage.removeItem('locale')
+    localStorage.removeItem('theme-appearance')
+    localStorage.removeItem('theme-motion')
+    localStorage.removeItem('sidebar-width')
+    resetUiStore()
     vi.restoreAllMocks()
   })
 

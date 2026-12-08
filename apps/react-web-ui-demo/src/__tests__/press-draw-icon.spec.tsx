@@ -8,7 +8,7 @@ import { cleanup, render, waitFor } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { PressDrawIcon } from '@/components/PressDrawIcon'
+import { PressDrawIcon } from '@/components/press-draw-icon'
 
 afterEach(() => {
   cleanup()

@@ -8,36 +8,34 @@ Parse and build absolute, relative, and protocol-relative URLs with structured q
 
 ### Parse and stringify URLs
 
-```ts demo=url-playground
+```ts sandbox
 import { parseUrl, stringifyUrl } from '@greypan/js-kit'
 
-const parsed = parseUrl('https://example.com/search?q=mono&tag=a&tag=b#top')
-const rebuilt = stringifyUrl(
-  {
-    base: parsed.base,
-    query: { ...parsed.query, page: '2', empty: undefined },
-    hash: parsed.hash
-  },
-  true
-)
+// --- 1. Core API usage ---
+function inspectUrl(raw: string) {
+  const parsed = parseUrl(raw)
+  const rebuilt = stringifyUrl({ base: parsed.base, query: { ...parsed.query, page: '2' }, hash: parsed.hash }, true)
+  return { parsed, rebuilt }
+}
 
-console.log(parsed, rebuilt)
-```
+// --- 2. Sandbox interactive DOM ---
+const input = Object.assign(document.createElement('input'), {
+  value: 'https://example.com/search?q=mono&tag=a&tag=b#top',
+  style: 'width:100%;box-sizing:border-box'
+})
+const output = document.createElement('pre')
 
-```js
-import { parseUrl, stringifyUrl } from '@greypan/js-kit'
+function render() {
+  try {
+    output.textContent = JSON.stringify(inspectUrl(input.value), null, 2)
+  } catch (e) {
+    output.textContent = `Error: ${e instanceof Error ? e.message : String(e)}`
+  }
+}
 
-const parsed = parseUrl('https://example.com/search?q=mono&tag=a&tag=b#top')
-const rebuilt = stringifyUrl(
-  {
-    base: parsed.base,
-    query: { ...parsed.query, page: '2', empty: undefined },
-    hash: parsed.hash
-  },
-  true
-)
-
-console.log(parsed, rebuilt)
+input.addEventListener('input', render)
+render()
+document.body.append(input, output)
 ```
 
 ## API

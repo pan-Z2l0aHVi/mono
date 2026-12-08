@@ -1,5 +1,6 @@
 import { createHead } from '@unhead/vue/client'
 import { mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { defineComponent, nextTick } from 'vue'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
@@ -53,7 +54,7 @@ async function mountAppShell() {
   const router = buildRouter()
   wrapper = mount(AppShell, {
     attachTo: document.body,
-    global: { plugins: [router, createHead()] }
+    global: { plugins: [createPinia(), router, createHead()] }
   })
   // memory history 的首次导航由 mount 触发，`isReady()` 只能在挂载之后等。
   await router.isReady()

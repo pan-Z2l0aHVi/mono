@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 
-import { runHtmlHook, runHtmlInjection, runTransformedCode, runTransform, runTransformRaw } from './harness'
+import { runHtmlHook, runHtmlInjection, runTransformedCode, runTransform, runTransformRaw } from './test-utils'
 
 // 这个插件的可观察行为只有两件：给用到的组件生成正确的 import 语句，以及把 import 放到
 // 不会破坏模块语义的位置（Vue 的 script 块、React 的 directive prologue 之后）。

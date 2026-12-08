@@ -21,6 +21,10 @@
       "types": "./dist/testing.viewport.d.mts",
       "import": "./dist/testing.viewport.mjs"
     },
+    "./derive-js": {
+      "types": "./dist/derive-js.d.mts",
+      "import": "./dist/derive-js.mjs"
+    },
     "./markdown.css": "./dist/markdown.css"
   },
   "sideEffects": [
@@ -39,12 +43,17 @@
   "devDependencies": {
     "@greypan/tsconfig": "workspace:*",
     "@total-typescript/shoehorn": "catalog:",
+    "typescript": "catalog:",
     "vite-plus": "catalog:"
   },
   "peerDependencies": {
+    "typescript": "catalog:",
     "vite-plus": "catalog:"
   },
   "peerDependenciesMeta": {
+    "typescript": {
+      "optional": true
+    },
     "vite-plus": {
       "optional": true
     }

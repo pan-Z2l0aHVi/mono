@@ -55,18 +55,19 @@ function layout(patch: (source: string) => string = source => source) {
   return { root, docs }
 }
 
-function resolve(root: string, input = './docs/*.md', exec: string[] = ['tsx']): ResolvedOptions {
+function resolve(root: string, input = './docs/*.md', moduleLangs: string[] = ['tsx']): ResolvedOptions {
   return {
     root,
     input: [input],
     output: path.join(root, 'out'),
-    exec,
-    darkSelector: "html[data-theme='dark']"
+    codeblock: {
+      moduleLangs
+    }
   }
 }
 
 describe('generate', () => {
-  it('平铺出 meta 模块、类型声明与主题样式，围栏落成代码文件', async () => {
+  it('平铺出 meta 模块与类型声明，围栏落成代码文件（不落盘 theme.css）', async () => {
     const { root } = layout()
     const { files, output } = await generate(resolve(root))
     writeArtifacts(files, output)
@@ -77,7 +78,7 @@ describe('generate', () => {
     expect(module).toContain('export default meta')
     expect(module).toContain("label: 'h1', id: 'section-1'")
     expect(module).toContain("label: 'table'")
-    // 命中 exec 的围栏才带字面 specifier 的加载 thunk。
+    // 命中 moduleLangs 的围栏才带字面 specifier 的加载 thunk。
     expect(module).toMatch(/load: \(\) => import\('\.\/codeblock\/[\da-f]{12}\.tsx'\)/)
     expect(module).not.toMatch(/load: \(\) => import\('\.\/codeblock\/[\da-f]{12}\.vue'\)/)
 
@@ -92,9 +93,7 @@ describe('generate', () => {
     expect(dts).toContain("import type { MetaNode } from '@greypan/md-to-meta'")
     expect(dts).toContain('declare const meta: MetaNode[]')
 
-    const css = readFileSync(path.join(output, 'theme.css'), 'utf8')
-    expect(css).toContain('.mdm-markdown')
-    expect(css).toContain("html[data-theme='dark']")
+    expect(files.some(file => path.basename(file.path) === 'theme.css')).toBe(false)
   })
 
   it('链接图片的 href 一并写进 meta 模块', async () => {
@@ -105,14 +104,14 @@ describe('generate', () => {
     expect(module).toContain('href: "https://example.com/demo"')
   })
 
-  it('不同语言各自落一个扩展名，exec 不参与扩展名映射', async () => {
+  it('不同语言各自落一个扩展名，moduleLangs 不参与扩展名映射', async () => {
     const { root } = layout()
     const { files } = await generate(resolve(root, './docs/*.md', []))
     const module = files.find(file => file.path.endsWith('button.CN.meta.js'))?.content ?? ''
     expect(module).not.toContain('load:')
     // 扩展名就是围栏语言名，不维护第二张映射表。
     expect(files.map(file => path.basename(file.path))).toEqual(
-      expect.arrayContaining([expect.stringMatching(/\.tsx$/), expect.stringMatching(/\.vue$/), 'theme.css'])
+      expect.arrayContaining([expect.stringMatching(/\.tsx$/), expect.stringMatching(/\.vue$/)])
     )
   })
 

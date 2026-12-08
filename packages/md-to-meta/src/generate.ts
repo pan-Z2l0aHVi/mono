@@ -6,10 +6,8 @@ import { glob } from 'tinyglobby'
 import { fail } from './errors'
 import { parseMarkdown } from './markdown'
 import { sha256Prefix12 } from './node-hash'
-import { renderCss, renderMetaModule, renderMetaTypes } from './render'
+import { renderMetaModule, renderMetaTypes } from './render'
 import type { CodeFile, GenerateResult, GeneratedFile, ResolvedOptions } from './types'
-
-const THEME_FILE = 'theme.css'
 
 /** 插件配置里的 glob 允许带 `./`，tinyglobby 的 cwd 匹配不需要它。 */
 function normalizePattern(pattern: string): string {
@@ -50,8 +48,8 @@ function assertUniqueBasenames(files: readonly string[]): Map<string, string> {
  * 编排一次生成：解析 input → 一个 output 的产物集合。
  *
  * 产物的文件名由引擎固定（`<basename>.meta.js` / `<basename>.meta.d.ts`、`codeblock/` 下按内容
- * 寻址的代码文件、一份 `theme.css`）。代码文件逐字节落盘，与围栏原文同源；围栏内容相同就共享
- * 同一个文件，所以同一段代码出现在两篇文档里也只写一份。
+ * 寻址的代码文件）。代码文件逐字节落盘，与围栏原文同源；围栏内容相同就共享同一个文件，
+ * 所以同一段代码出现在两篇文档里也只写一份。主题 CSS 由 `mdToMetaTheme` 经虚拟模块提供，不落盘。
  */
 export async function generate(options: ResolvedOptions): Promise<GenerateResult> {
   const sources = await resolveInputs(options)
@@ -63,9 +61,10 @@ export async function generate(options: ResolvedOptions): Promise<GenerateResult
   for (const source of sources) {
     const base = path.basename(source).slice(0, -'.md'.length)
     const { nodes, codeFiles: docCodeFiles } = await parseMarkdown(await readFile(source, 'utf8'), source, {
-      exec: options.exec,
+      moduleLangs: options.codeblock.moduleLangs,
       // 产物文件名的唯一口径：生成路径固定 Node sha256，与历史产物逐字节一致。
-      hash: sha256Prefix12
+      hash: sha256Prefix12,
+      ...(options.codeblock.derive ? { derive: options.codeblock.derive } : {})
     })
     for (const codeFile of docCodeFiles) if (!codeFiles.has(codeFile.path)) codeFiles.set(codeFile.path, codeFile)
     files.push({ path: path.join(options.output, `${base}.meta.js`), content: renderMetaModule(nodes) })
@@ -74,8 +73,6 @@ export async function generate(options: ResolvedOptions): Promise<GenerateResult
 
   for (const codeFile of [...codeFiles.values()].sort((a, b) => a.path.localeCompare(b.path)))
     files.push({ path: path.join(options.output, normalizePattern(codeFile.path)), content: codeFile.content })
-
-  files.push({ path: path.join(options.output, THEME_FILE), content: renderCss(options.darkSelector) })
 
   const paths = new Set<string>()
   for (const file of files) {

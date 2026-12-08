@@ -2,7 +2,6 @@
 import appScrollbarsOptions from '@greypan/app-scrollbars'
 import {
   contentEndGutter,
-  createShellState,
   DOC_CONTENT_CLASS,
   findComponentRoute,
   findComponentSubdoc,
@@ -31,13 +30,13 @@ import {
   useOverlayScrollbars,
   type OverlayScrollbarsComponentRef
 } from 'overlayscrollbars-vue'
-import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { storeToRefs } from 'pinia'
+import { computed, onMounted, onScopeDispose, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import Search from '@/components/search/index.vue'
 import { bootDegraded, currentLocale, loadDemoLocale, localePending } from '@/i18n/locale'
-import { useMobile } from '@/state/mobile'
-import { provideOpenSearch } from '@/state/search'
+import { useUiStore } from '@/stores/ui'
 
 import RouteProgressBar from './route-progress-bar.vue'
 import SidebarComponentItem from './sidebar-component-item.vue'
@@ -59,55 +58,41 @@ async function updateLocale(event: WebUiEvent<WebUiSelect, 'change'>) {
   }
 }
 
-/*
- * shell 状态（主题 / 动效 / 侧栏 collapsed / open / 宽度的持久化、校验、layout 事件过滤与
- * mobile 派生）由 kit 的 `createShellState` 拥有；这里只把快照接进 Vue 响应式与 `useMobile`
- * 的断点判定（判定留在 app，ADR-0004）。snapshot 只在提交时整体换引用，shallowRef 按引用
- * 比较恰好匹配这个约定。
- */
-const shell = createShellState()
-const snapshot = shallowRef(shell.getSnapshot())
-shell.subscribe(() => {
-  snapshot.value = shell.getSnapshot()
-})
-const isMobileSidebarViewport = useMobile()
-watch(
-  isMobileSidebarViewport,
-  mobile => shell.setMobile(mobile),
-  // immediate：setup 期就把当前断点写进状态机，首帧的 drawer 宽度与展开态就是对的。
-  { immediate: true }
-)
-const themeAppearance = computed(() => snapshot.value.appearance)
-const themeMotion = computed(() => snapshot.value.motion)
-const sidebarCollapsed = computed(() => snapshot.value.sidebarCollapsed)
-const sidebarOpen = computed(() => snapshot.value.sidebarOpen)
-const sidebarWidth = computed(() => snapshot.value.sidebarWidth)
-const navCollapsed = computed(() => snapshot.value.navCollapsed)
+const ui = useUiStore()
+onScopeDispose(ui.bindViewport())
+const {
+  mobile: isMobileSidebarViewport,
+  appearance: themeAppearance,
+  motion: themeMotion,
+  sidebarCollapsed,
+  sidebarOpen,
+  sidebarWidth,
+  navCollapsed,
+  searchOpen
+} = storeToRefs(ui)
 
 // layout 的三个 sidebar 事件统一交给 shell 状态机：事件过滤（只采信自己层的冒泡）与提交都在 kit。
 function updateLayoutEvent(
   event: WebUiEvent<WebUiLayout, 'sidebar-collapsed-change' | 'sidebar-open-change' | 'sidebar-width-change'>
 ) {
-  shell.applyLayoutEvent(event)
+  ui.applyLayoutEvent(event)
 }
 
 // 校验与持久化都在 shell 状态机：非法值静默忽略，受控宿主保持已提交值。
 function updateThemeAppearance(event: WebUiEvent<WebUiSelect, 'change'>) {
-  shell.setAppearance(event.currentTarget.value)
+  ui.setAppearance(event.currentTarget.value)
 }
 
 function updateThemeMotion(event: WebUiEvent<WebUiSelect, 'change'>) {
-  shell.setMotion(event.currentTarget.value)
+  ui.setMotion(event.currentTarget.value)
 }
 
 /** 导航后收起移动端 drawer；回写经 shell 状态机，模板里的快照是只读派生。 */
 function closeSidebar() {
-  shell.setSidebarOpen(false)
+  ui.closeSidebar()
 }
 
 const bannerVisible = ref(true)
-const searchOpen = computed(() => snapshot.value.searchOpen)
-provideOpenSearch(() => shell.setSearchOpen(true))
 const controlsRef = ref<HTMLElement | null>(null)
 const shellLayout = ref<WebUiLayout | null>(null)
 
@@ -295,7 +280,7 @@ onUnmounted(() => {
               </web-ui-select>
               <span v-if="localePending" class="sr-only" role="status">正在加载语言</span>
             </div>
-            <Search :open="searchOpen" :controls="controlsRef" @update:open="shell.setSearchOpen" />
+            <Search :open="searchOpen" :controls="controlsRef" @update:open="ui.setSearchOpen" />
           </div>
         </div>
         <OverlayScrollbarsComponent

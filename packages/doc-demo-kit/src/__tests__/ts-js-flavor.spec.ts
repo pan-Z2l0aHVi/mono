@@ -7,7 +7,6 @@ import {
   fenceGroupInfo,
   groupedMetaNodes,
   isFlavorPair,
-  parseDemoId,
   searchNavigation,
   TS_JS_FLAVORS,
   tsJsFlavorOf,
@@ -39,23 +38,18 @@ describe('TS/JS flavor 与围栏组元数据', () => {
     expect(isFlavorPair(code('js', 'a', 'demo=url'), code('ts', 'b'), opts)).toBe(false)
   })
 
-  it('groupedMetaNodes 保持二维数组返回，fenceGroupInfo 提取组级 demoId 与 singleFlavor', () => {
-    const nodes = [
-      code('ts', 'const a: number = 1', 'demo=parse-url'),
-      code('js', 'const a = 1'),
-      code('ts', 'type X = 1')
-    ]
+  it('groupedMetaNodes 保持二维数组返回，fenceGroupInfo 提取组级 meta 与 singleFlavor', () => {
+    const nodes = [code('ts', 'const a: number = 1', 'sandbox'), code('js', 'const a = 1'), code('ts', 'type X = 1')]
     const groups = groupedMetaNodes(nodes, { flavorOf: tsJsFlavorOf, primaryFlavor: 'ts' })
     expect(groups).toHaveLength(2)
     expect(groups[0]).toHaveLength(2)
     expect(groups[1]).toHaveLength(1)
 
     const pairInfo = fenceGroupInfo(groups[0]!, tsJsFlavorOf)
-    expect(pairInfo).toEqual({ meta: 'demo=parse-url', demoId: 'parse-url', singleFlavor: false })
+    expect(pairInfo).toEqual({ meta: 'sandbox', singleFlavor: false })
 
     const singleInfo = fenceGroupInfo(groups[1]!, tsJsFlavorOf)
-    expect(singleInfo).toEqual({ meta: undefined, demoId: undefined, singleFlavor: true })
-    expect(parseDemoId('foo demo=my-demo bar')).toBe('my-demo')
+    expect(singleInfo).toEqual({ meta: undefined, singleFlavor: true })
   })
 
   it('createCodeblockController 支持自定义 TS/JS flavor 切换', () => {

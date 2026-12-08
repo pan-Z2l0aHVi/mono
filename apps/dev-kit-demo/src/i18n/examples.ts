@@ -56,6 +56,13 @@ export function resolveGeneratedMetaPath(locale: DemoLocale, key: string): strin
   return `../generated/${pkg}/${metaFileOf(locale, name)}`
 }
 
+/** 与 `resolveGeneratedMetaPath` 及 `codeblock-sandbox` 插件同源的沙箱命名空间（相对 `src/generated` 的目录）。 */
+export function resolveDocSandboxNamespace(key: string): string {
+  const rel = resolveGeneratedMetaPath('en', key).replace(/^\.\.\/generated\//, '')
+  const lastSlash = rel.lastIndexOf('/')
+  return lastSlash >= 0 ? rel.slice(0, lastSlash) : ''
+}
+
 const loader = createMetaLoader({
   modules: allModules,
   resolve: resolveGeneratedMetaPath

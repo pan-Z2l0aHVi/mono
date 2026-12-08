@@ -1,6 +1,6 @@
 {
   "extends": "@greypan/tsconfig/react.json",
-  "exclude": ["src/**/__tests__/*", "src/generated/readme/codeblock/**/*"],
+  "exclude": ["src/**/__tests__/*", "src/generated/readme/codeblock/**/*", "src/generated/codeblock/**/*.ts"],
   "include": ["src/**/*", "env.d.ts"],
   "compilerOptions": {
     "paths": {

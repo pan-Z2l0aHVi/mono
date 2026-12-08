@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import depsReload from '@greypan/deps-reload/vite'
-import { mdToMeta, type MdToMetaOptions } from '@greypan/md-to-meta'
+import { mdToMetaTheme, mdToMeta, type MdToMetaOptions } from '@greypan/md-to-meta'
 import { devHttpsPlugin, testPorts } from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
 import { webUiOptimizeDeps } from '@greypan/web-ui/vite'
@@ -20,25 +20,24 @@ import { wuchale } from 'wuchale/vite'
 // 证书按机器共享：同一台机器的所有 worktree 读同一份，不随 checkout 复制，也不入库。
 const devCertDir = process.env.GREYPAN_DEV_CERT_DIR ?? join(homedir(), '.config', 'greypan', 'dev-certs')
 
+// 深浅外观源是 web-ui-theme 的派生属性；切外观不需要重新生成高亮 HTML。
+const DARK_SELECTOR = "web-ui-theme[resolved-appearance='dark']"
+
 // 具名导出供 scripts/checks/check-md-to-meta-artifacts.mjs 复用：CI 在 Build 步之前以这份配置
 // 只判不改地校验生成物。配置以这里的具名导出为准，不另抄。
-export const mdToMetaOptions: MdToMetaOptions = {
-  // 组件文档与 changelog 使用同一 output；引擎按文件名产出 meta 模块，`.CN.md` 与 `.md` 各自独立（不做语种解释）。
-  input: ['../../packages/web-ui/docs/*.md', '../../packages/web-ui/CHANGELOG.md'],
-  // 组件文档的中英文两份语料落在同一目录，由宿主按文件名里的 `.CN` 判定语种。
-  output: 'src/generated',
-  // 只有 vue 围栏带 load thunk：Vue 站把示例挂成真 SFC；React 源码只用于显示。
-  exec: ['vue'],
-  // 深浅外观源是 web-ui-theme 的派生属性；切外观不需要重新生成高亮 HTML。
-  darkSelector: "web-ui-theme[resolved-appearance='dark']"
-}
-
-// README 里的框架代码是说明片段，不作为可运行示例加载。
-export const mdToMetaAdditionalOptions: MdToMetaOptions[] = [
+export const mdToMetaOptions: MdToMetaOptions[] = [
+  {
+    // 组件文档与 changelog 使用同一 output；引擎按文件名产出 meta 模块，`.CN.md` 与 `.md` 各自独立（不做语种解释）。
+    input: ['../../packages/web-ui/docs/*.md', '../../packages/web-ui/CHANGELOG.md'],
+    // 组件文档的中英文两份语料落在同一目录，由宿主按文件名里的 `.CN` 判定语种。
+    output: 'src/generated',
+    // 只有 vue 围栏带 load thunk：Vue 站把示例挂成真 SFC；React 源码只用于显示。
+    codeblock: { moduleLangs: ['vue'] }
+  },
+  // README 里的框架代码是说明片段，不作为可运行示例加载。
   {
     input: '../../packages/web-ui/README*.md',
-    output: 'src/generated/readme',
-    darkSelector: "web-ui-theme[resolved-appearance='dark']"
+    output: 'src/generated/readme'
   }
 ]
 
@@ -59,9 +58,8 @@ export default defineConfig({
     // 37 条里红 8 条，报 `TypeError: Cannot define property form, object is not extensible`
     // （`drawer` 同一条），栈停在 `useTemplateRef`；把这条加回来同一批用例全绿。
     //
-    // 为什么测试里碰得到它：import pinia 的只有 `src/main.ts` 和全仓无人引用的 `src/stores/counter.ts`，
-    // 测试没有一处引 main.ts——main.ts 挂在 `index.html` 的入口 script 上，所以 pinia 在这份 config 的
-    // 依赖图里可达，只是不在启动时那份清单里。
+    // 为什么测试里碰得到它：pinia 由 `src/main.ts` 与 `src/stores/ui.ts` 引入，在依赖图里可达；
+    // 显式加入 optimizeDeps.include 避免冷缓存跑浏览器测试时 mid-run 重打包触发重载。
     //
     // 机制（下面是解释，不是本文件验证过的判据）：重打包让页面同时存在两份 Vue runtime，dev 模式下
     // 冻结的 `EMPTY_OBJ` 两边不是同一个对象，`i.refs === EMPTY_OBJ` 认不出对面那份，转而往对面那份
@@ -78,7 +76,7 @@ export default defineConfig({
         test: {
           name: 'jsdom',
           environment: 'jsdom',
-          setupFiles: ['./test-helper.ts', './src/i18n/__tests__/setup.ts'],
+          setupFiles: ['./src/__tests__/setup.ts', './src/i18n/__tests__/setup.ts'],
           include: ['src/**/*.spec.ts'],
           exclude: ['src/**/*.browser.spec.ts']
         }
@@ -111,8 +109,8 @@ export default defineConfig({
     // 生成物同样受版本控制，测试档只判不改（不一致就让这次的测试红）；CI 在 Build 步之前还经
     // `check-generated` 任务以导出的配置只判不改地复验一次（Build 的写盘会把失步产物
     // 治愈，测试档的判据到那时永远空转）。
+    mdToMetaTheme({ darkSelector: DARK_SELECTOR }),
     mdToMeta(mdToMetaOptions),
-    ...mdToMetaAdditionalOptions.map(mdToMeta),
     vueRouter({
       // 首屏是 /home（由 / 重定向而来，不是文件名 index），保持同步；其余页面各自拆 chunk，
       // 由路由守卫在跳转前预加载。正则同时兼容正反斜杠路径。

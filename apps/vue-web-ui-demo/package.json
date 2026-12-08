@@ -16,7 +16,6 @@
     "@greypan/doc-demo-kit": "workspace:*",
     "@greypan/route-progress": "workspace:*",
     "@greypan/web-ui": "workspace:*",
-    "@tanstack/vue-query": "catalog:",
     "@unhead/vue": "catalog:",
     "lit": "catalog:",
     "overlayscrollbars": "catalog:",

@@ -563,7 +563,7 @@ describe('WebUiTheme 组件', () => {
 })
 
 // jsdom 未实现原生 dialog 的 modal 语义，这里局部补足 showModal/close 对 open 的影响。
-// 与 context-menu spec 里的同名 shim 一样刻意不做成全局：放进 test-helper 会让共享
+// 与 context-menu spec 里的同名 shim 一样刻意不做成全局：放进 setup 会让共享
 // presence 的 `showModal?.()` 真正执行，改变 image-preview 等既有用例的观察点。
 if (!HTMLDialogElement.prototype.showModal) {
   HTMLDialogElement.prototype.showModal = function () {

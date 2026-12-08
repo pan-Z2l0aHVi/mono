@@ -31,6 +31,7 @@ function serializeNode(node: MetaNode, indent: string): string {
   if (node.path !== undefined) fields.push(`path: '${node.path}'`)
   // 字面 specifier 才能被 Rollup 静态分析并按 chunk 切分；路径只来自引擎自己算出的相对路径。
   if (node.load !== undefined && node.path !== undefined) fields.push(`load: () => import('${node.path}')`)
+  if (node.derived === true) fields.push('derived: true')
   if (node.children === undefined) return `${indent}{ ${fields.join(', ')} }`
   const inner = node.children.map(child => serializeNode(child, `${indent}  `)).join(',\n')
   return `${indent}{\n${fields.map(field => `${indent}  ${field}`).join(',\n')},\n${indent}  children: [\n${inner}\n${indent}  ]\n${indent}}`
@@ -64,7 +65,7 @@ export function renderMetaTypes(): string {
  *
  * 代码块外框（圆角、底色、内边距、滚动、字号）留给宿主，所以 `.mdm-code` 把 shiki
  * 自带的 `<pre>` 版式复位成「继承外面那一层」。正文的 `.mdm-markdown` / `.mdm-heading`
- * 在这里统一收口：取值跟随 Notion 的默认阅读版式，所有宿主页面都从同一份 `theme.css`
+ * 在这里统一收口：取值跟随 Notion 的默认阅读版式，所有宿主页面都经 `virtual:mdm-theme.css`
  * 拿到同一套标签、间距、字号与颜色，宿主只负责挂 class。
  *
  * 顺序按 stylelint 的 `no-descending-specificity` 排：先低比重的复位与浅色取色，再正文版式，

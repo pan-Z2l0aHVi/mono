@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vue-tsc --build && vp build --mode build && tsc -p tsconfig.examples.json --noEmit",
+    "build": "vue-tsc --build && vp build --mode build",
     "dev": "vp dev",
     "preview": "vp preview",
     "test": "vp test run",
@@ -13,6 +13,7 @@
   "dependencies": {
     "@greypan/app-scrollbars": "workspace:*",
     "@greypan/browser-kit": "workspace:*",
+    "@greypan/codeblock-sandbox": "workspace:*",
     "@greypan/doc-demo-kit": "workspace:*",
     "@greypan/js-kit": "workspace:*",
     "@greypan/route-progress": "workspace:*",
@@ -21,6 +22,7 @@
     "lit": "catalog:",
     "overlayscrollbars": "catalog:",
     "overlayscrollbars-vue": "catalog:",
+    "pinia": "catalog:",
     "vue": "catalog:",
     "vue-router": "catalog:",
     "wuchale": "catalog:"

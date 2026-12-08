@@ -1,5 +1,4 @@
 import { resolveLegacyComponentRedirect } from '@greypan/doc-demo-kit'
-import type { QueryClient } from '@tanstack/vue-query'
 import { isNavigationFailure, NavigationFailureType } from 'vue-router'
 import type { RouteLocationNormalized, Router } from 'vue-router'
 
@@ -11,10 +10,10 @@ type Progress = typeof routeProgress
 /**
  * 延迟跳转 + 进度收口。全局守卫同时覆盖 RouterLink、router.push/replace 与 popstate：
  * - beforeEach：开始计时；
- * - beforeResolve：此时目标页 chunk 已就绪，再等路由数据，失败则取消导航（留在当前页）；
+ * - beforeResolve：此时目标页 chunk 已就绪，再等文档示例预载，失败则取消导航（留在当前页）；
  * - afterEach / onError：唯一的收口点。
  */
-export function installRouteGuards(router: Router, queryClient: QueryClient, progress: Progress) {
+export function installRouteGuards(router: Router, progress: Progress) {
   const navIds = new WeakMap<RouteLocationNormalized, number>()
   const prefetchErrors = new WeakMap<RouteLocationNormalized, unknown>()
   const settled = new Set<number>()
@@ -43,7 +42,7 @@ export function installRouteGuards(router: Router, queryClient: QueryClient, pro
   router.beforeResolve(async (to, from) => {
     if (to.path === from.path && to.fullPath.split('#')[0] === from.fullPath.split('#')[0]) return
     try {
-      await ensureRouteData(queryClient, to.path, to.query)
+      await ensureRouteData(to.path)
     } catch (error) {
       prefetchErrors.set(to, error)
       return false

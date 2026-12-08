@@ -4,6 +4,7 @@ import { local } from '@greypan/browser-kit'
 import type { WebUiSelect, WebUiTheme, WebUiOption } from '@greypan/web-ui'
 import { createHead } from '@unhead/vue/client'
 import { mount } from '@vue/test-utils'
+import { createPinia } from 'pinia'
 import { beforeEach, expect, it, vi } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 import { nextTick } from 'vue'
@@ -27,7 +28,10 @@ async function mountShell(path: string) {
     ]
   })
   await router.push(path)
-  const wrapper = mount(AppShell, { attachTo: document.body, global: { plugins: [router, createHead()] } })
+  const wrapper = mount(AppShell, {
+    attachTo: document.body,
+    global: { plugins: [createPinia(), router, createHead()] }
+  })
   return { router, wrapper }
 }
 

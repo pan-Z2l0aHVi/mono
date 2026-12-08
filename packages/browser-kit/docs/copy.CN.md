@@ -8,18 +8,28 @@
 
 ### 复制文本或 Blob
 
-```ts demo=copy-text
+```ts sandbox
 import { copyToClipboard } from '@greypan/browser-kit'
 
-await copyToClipboard('Hello from @greypan/browser-kit')
-await copyToClipboard(new Blob(['<b>Hi</b>'], { type: 'text/html' }))
-```
+// --- 1. 核心 API 用法 ---
+async function copyText(text: string) {
+  await copyToClipboard(text)
+}
 
-```js
-import { copyToClipboard } from '@greypan/browser-kit'
+// --- 2. 沙箱交互 DOM ---
+const input = Object.assign(document.createElement('input'), { value: 'Hello from @greypan/browser-kit' })
+const btn = Object.assign(document.createElement('button'), { type: 'button', textContent: '复制文本' })
+const status = document.createElement('pre')
 
-await copyToClipboard('Hello from @greypan/browser-kit')
-await copyToClipboard(new Blob(['<b>Hi</b>'], { type: 'text/html' }))
+btn.addEventListener('click', async () => {
+  try {
+    await copyText(input.value)
+    status.textContent = `已复制: "${input.value}"`
+  } catch (e) {
+    status.textContent = `复制失败: ${e instanceof Error ? e.message : String(e)}`
+  }
+})
+document.body.append(input, ' ', btn, status)
 ```
 
 ## API

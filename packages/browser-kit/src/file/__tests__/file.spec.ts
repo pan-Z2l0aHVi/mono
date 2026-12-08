@@ -2,7 +2,7 @@ import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { base64ToFile, downloadFile, fileToBase64, getImageInfo, isSameFileType, isValidBase64 } from '..'
-import { worker } from '../../../test-helper'
+import { worker } from '../../__tests__/test-utils'
 
 afterEach(() => {
   vi.restoreAllMocks()

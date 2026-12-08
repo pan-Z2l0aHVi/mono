@@ -15,7 +15,8 @@ For each Markdown file, the generator writes:
 - `<basename>.meta.js`, the document as an array of nodes.
 - `<basename>.meta.d.ts`, the type declaration for that module.
 - `codeblock/<hash>.<ext>`, one file per fenced code block. The extension is the fence language, or `.txt` when the fence has no language.
-- `theme.css`, Markdown typography and syntax highlighting styles under the `.mdm-*` prefix.
+
+Markdown typography and syntax highlighting styles (`.mdm-*`) are served via the `virtual:mdm-theme.css` virtual module from `mdToMetaTheme`, rather than written to disk in each output directory.
 
 The generator handles Markdown structure and code fences only. Locales, frameworks, example sections, API tables, and appearance selectors belong to the host app.
 
@@ -23,30 +24,34 @@ The generator handles Markdown structure and code fences only. Locales, framewor
 
 ```ts
 // vite.config.ts
-import { mdToMeta } from '@greypan/md-to-meta'
+import { mdToMetaTheme, mdToMeta } from '@greypan/md-to-meta'
 
 export default {
   plugins: [
+    mdToMetaTheme({ darkSelector: 'html.dark' }),
     mdToMeta({
       input: ['./docs/*.md', './CHANGELOG.md'],
       output: './src/generated',
-      exec: ['tsx'],
-      darkSelector: 'html.dark'
+      codeblock: {
+        moduleLangs: ['tsx']
+      }
     })
   ]
 }
 ```
 
-Paths resolve against the Vite root. During dev and build the plugin writes the artifacts. Under Vitest it only checks that the artifacts are current and writes nothing.
+Then import `virtual:mdm-theme.css` once in your app entry.
+
+Paths resolve against the Vite root. `mdToMeta()` accepts either a single options object or an array of options objects (with distinct `output` directories) so one plugin instance handles multiple outputs with a single watcher. During dev and build the plugin writes the artifacts. Under Vitest it only checks that the artifacts are current and writes nothing.
 
 ## Options
 
-| Option         | Type                 | Default | Description                                                                                 |
-| -------------- | -------------------- | ------- | ------------------------------------------------------------------------------------------- |
-| `input`        | `string \| string[]` | -       | File paths or globs, resolved against the Vite root. Only `.md` files are accepted.         |
-| `output`       | `string`             | -       | Artifact directory, resolved against the Vite root.                                         |
-| `exec`         | `string[]`           | `[]`    | Fence languages that get a `load` function. This does not change which files are written.   |
-| `darkSelector` | `string`             | -       | Ancestor selector for the dark appearance in `theme.css`. Omit it to emit light rules only. |
+| Option                  | Type                 | Default | Description                                                                                                       |
+| ----------------------- | -------------------- | ------- | ----------------------------------------------------------------------------------------------------------------- |
+| `input`                 | `string \| string[]` | -       | File paths or globs, resolved against the Vite root. Only `.md` files are accepted.                               |
+| `output`                | `string`             | -       | Artifact directory, resolved against the Vite root.                                                               |
+| `codeblock.moduleLangs` | `string[]`           | `[]`    | Fence languages that emit a `load: () => import(...)` thunk for host module loading. Does not affect file output. |
+| `codeblock.derive`      | `FenceDeriveFn`      | -       | Optional hook to emit extra highlighted-only derived fences (not written to disk).                                |
 
 Each matched document produces artifacts named after its filename. Two sources with the same basename in one output cause an error. Rename the file or narrow `input`.
 
@@ -77,7 +82,7 @@ export default meta
 - `children` carries structural nesting for lists, tables, and blockquotes.
 - A Markdown image wrapped in a link keeps its `img` node; the link target is stored in `href`.
 - Heading ids are `section-<n>` in document order.
-- `load` is a dynamic import, so the bundler can split it into its own chunk. It exists only when `lang` is listed in `exec`.
+- `load` is a dynamic import, so the bundler can split it into its own chunk. It exists only when `lang` is listed in `codeblock.moduleLangs`.
 - Identical code blocks share one file.
 
 ## Runtime contract
@@ -95,7 +100,7 @@ To parse markdown or highlight code in the browser (not just read generated outp
 - `highlightRuntime(code, lang, options)`: the same dual-theme + line-number pipeline as generation, with the failure strategy switched to falling back to plain text; `options.allowedLangs` constrains highlighting to the host's declared language set.
 - Contract constants and helpers (same as `./contract`).
 
-This subpath's in-package module graph never touches `node:` builtins; for theme CSS, use the root entry's `mdmThemePlugin({ darkSelector })` to serve `virtual:mdm-theme.css`, materialized at build time.
+This subpath's in-package module graph never touches `node:` builtins; for theme CSS, use the root entry's `mdToMetaTheme({ darkSelector })` to serve `virtual:mdm-theme.css`, materialized at build time.
 
 ## CLI
 
@@ -106,10 +111,10 @@ md-to-meta check <app-dir>...
 md-to-meta write <app-dir>...
 ```
 
-Each `<app-dir>/vite.config.ts` must export `mdToMetaOptions` (and optionally `mdToMetaAdditionalOptions`). `check` verifies freshness without writing; `write` regenerates the artifacts on disk.
+Each `<app-dir>/vite.config.ts` must export `mdToMetaOptions` (a single options object or an array of options objects). `check` verifies freshness without writing; `write` regenerates the artifacts on disk.
 
 ## Generated files
 
-Commit the generated files. The host app owns `output/**`. The generator writes the meta modules, the declarations, `theme.css`, and the `codeblock` directory on each run.
+Commit the generated files. The host app owns `output/**`. The generator writes the meta modules, the declarations, and the `codeblock` directory on each run.
 
 Do not edit generated files by hand. Edit the Markdown and let the plugin regenerate them.

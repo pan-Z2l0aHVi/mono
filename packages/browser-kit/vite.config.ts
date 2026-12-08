@@ -75,6 +75,6 @@ export default defineConfig({
       headless: true,
       instances: [{ browser: 'chromium' }]
     },
-    setupFiles: ['./test-helper.ts']
+    setupFiles: ['./src/__tests__/setup.ts']
   }
 })

@@ -6,44 +6,44 @@
 
 Use `set(key, value, ttl?)` to persist structured JSON values with an optional millisecond TTL. Expired entries return the default value and are removed automatically on read.
 
-```ts demo=storage-ttl
+```ts sandbox
 import { defineLocal } from '@greypan/browser-kit'
 
-const store = defineLocal('my-app')
+// --- 1. Core API usage ---
+const store = defineLocal('demo:storage-ttl')
 
-store.set('profile', { name: 'Alice', role: 'admin' })
-const profile = store.get<{ name: string; role: string }>('profile')
+function saveEntry(key: string, val: string, ttlMs: number) {
+  store.set(key, val, ttlMs > 0 ? ttlMs : undefined)
+  return store.get<string>(key)
+}
 
-// Expires in 5 seconds
-store.set('otp', '482910', 5_000)
+// --- 2. Sandbox interactive DOM ---
+const keyInput = Object.assign(document.createElement('input'), { value: 'otp' })
+const valInput = Object.assign(document.createElement('input'), { value: '482910' })
+const out = document.createElement('pre')
+const btn = (label: string, fn: () => void) =>
+  Object.assign(document.createElement('button'), { type: 'button', textContent: label, onclick: fn })
 
-// Cross-tab updates only (native storage event does not fire in the same tab)
-const unwatch = store.watch<string>('otp', (next, prev) => {
-  console.log('otp changed across tabs', { next, prev })
-})
-
-unwatch()
-console.log(profile)
-```
-
-```js
-import { defineLocal } from '@greypan/browser-kit'
-
-const store = defineLocal('my-app')
-
-store.set('profile', { name: 'Alice', role: 'admin' })
-const profile = store.get('profile')
-
-// Expires in 5 seconds
-store.set('otp', '482910', 5_000)
-
-// Cross-tab updates only (native storage event does not fire in the same tab)
-const unwatch = store.watch('otp', (next, prev) => {
-  console.log('otp changed across tabs', { next, prev })
-})
-
-unwatch()
-console.log(profile)
+const refresh = () => {
+  out.textContent = `has=${store.has(keyInput.value)} value=${JSON.stringify(store.get<string>(keyInput.value))}`
+}
+refresh()
+document.body.append(
+  keyInput,
+  ' ',
+  valInput,
+  ' ',
+  btn('Save (5s TTL)', () => {
+    saveEntry(keyInput.value, valInput.value, 5000)
+    refresh()
+  }),
+  btn('Read', refresh),
+  btn('Remove', () => {
+    store.remove(keyInput.value)
+    refresh()
+  }),
+  out
+)
 ```
 
 ## API
