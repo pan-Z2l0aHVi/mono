@@ -299,9 +299,12 @@ func pullGstVideoFrame(ctx context.Context, gst *gstBindings, sink uintptr) (*im
 	defer gst.bufferUnmap(buf, &info)
 
 	raw := unsafe.Slice(info.data, int(info.size))
-	stride := 0
-	if int(h) > 0 && int(info.size)%int(h) == 0 && int(info.size)/int(h) >= int(w)*3 {
-		stride = int(info.size) / int(h)
+	if int(h) <= 0 || int(info.size)%int(h) != 0 {
+		return nil, false
+	}
+	stride := int(info.size) / int(h)
+	if stride < int(w)*3 {
+		return nil, false
 	}
 	img, err := rgb24StridedToRGBA(raw, int(w), int(h), stride)
 	if err != nil {
