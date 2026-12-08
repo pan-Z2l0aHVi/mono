@@ -61,6 +61,16 @@ func bgrxStridedToRGBA(src []byte, width, height, stride int) (*image.RGBA, erro
 	return dst, nil
 }
 
+// scanlineWindow 根据高度、绝对步长、有效行宽与有符号 pitch 计算从缓冲最低地址出发的窗口跨度
+// 以及视觉顶行 scanline0 相对最低地址的字节偏移（正 pitch 为 0；负 pitch 为 (height-1)*absPitch）。
+func scanlineWindow(height, absPitch, rowBytes, pitch int) (scanline0Offset, span int) {
+	span = (height-1)*absPitch + rowBytes
+	if pitch < 0 {
+		scanline0Offset = (height - 1) * absPitch
+	}
+	return scanline0Offset, span
+}
+
 // bgrxScanlineToRGBA 按 IMF2DBuffer::Lock2D 规范从 scanline0Offset + y*pitch 读取 32-bit BGRX 帧并转为 top-down RGBA。
 //
 // 依据 Microsoft Learn IMF2DBuffer::Lock2D 规范：

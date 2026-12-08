@@ -50,6 +50,17 @@ func TestBGRXStridedToRGBA_BottomUpNegativeStride(t *testing.T) {
 	}
 }
 
+func TestScanlineWindow(t *testing.T) {
+	// top-down: height=3, absPitch=12, rowBytes=8 => offset=0, span=2*12+8=32
+	if off, span := scanlineWindow(3, 12, 8, 12); off != 0 || span != 32 {
+		t.Fatalf("top-down scanlineWindow = (%d, %d), want (0, 32)", off, span)
+	}
+	// bottom-up: height=3, absPitch=12, rowBytes=8 => offset=24, span=32
+	if off, span := scanlineWindow(3, 12, 8, -12); off != 24 || span != 32 {
+		t.Fatalf("bottom-up scanlineWindow = (%d, %d), want (24, 32)", off, span)
+	}
+}
+
 func TestBGRXScanlineToRGBA_MatchesBottomUpStridedLayout(t *testing.T) {
 	// 同一份 bottom-up 2x2 缓冲（含每行 4 字节 padding，absPitch=12）：
 	// 内存低地址 [0..11] 存视觉底行 (y=1)，内存高地址 [12..23] 存视觉顶行 (y=0)。

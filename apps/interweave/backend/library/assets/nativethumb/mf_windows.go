@@ -680,14 +680,8 @@ func copyLocked2DBGRX(scanline0 *byte, width, height, pitch int) (*image.RGBA, e
 	if absPitch < rowBytes {
 		return nil, ErrUnsupported
 	}
-	span := (height-1)*absPitch + rowBytes
-	lowest := unsafe.Pointer(scanline0)
-	scanline0Offset := 0
-	if pitch < 0 {
-		// bottom-up：视觉末行位于最低地址 scanline0 - (height-1)*absPitch，不触碰最高行尾部 padding。
-		scanline0Offset = (height - 1) * absPitch
-		lowest = unsafe.Add(lowest, -scanline0Offset)
-	}
+	scanline0Offset, span := scanlineWindow(height, absPitch, rowBytes, pitch)
+	lowest := unsafe.Add(unsafe.Pointer(scanline0), -scanline0Offset)
 	buf := unsafe.Slice((*byte)(lowest), span)
 	img, err := bgrxScanlineToRGBA(buf, scanline0Offset, width, height, pitch)
 	if err != nil {
