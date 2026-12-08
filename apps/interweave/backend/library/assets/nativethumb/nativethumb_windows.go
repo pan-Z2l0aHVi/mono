@@ -1,9 +1,12 @@
 //go:build windows
 
+// cspell:ignore siigbf hbitmap uninit
+
 package nativethumb
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -16,23 +19,19 @@ import (
 )
 
 const (
-	coinitApartmentThreaded = 0x2
-	siigbfBiggerSizeOK      = 0x00000001
-	siigbfThumbnailOnly     = 0x00000008
-	dibRGBColors            = 0
-	biRGB                   = 0
+	siigbfBiggerSizeOK  = 0x00000001
+	siigbfThumbnailOnly = 0x00000008
+	dibRGBColors        = 0
+	biRGB               = 0
 	// windowsNativePoolSize 与 assets 侧默认视频/缩略图并发预算（remoteVideoConcurrency=2）保持一致。
 	windowsNativePoolSize = 2
 )
 
 var (
-	modOle32   = windows.NewLazySystemDLL("ole32.dll")
 	modShell32 = windows.NewLazySystemDLL("shell32.dll")
 	modGdi32   = windows.NewLazySystemDLL("gdi32.dll")
 	modUser32  = windows.NewLazySystemDLL("user32.dll")
 
-	procCoInitializeEx          = modOle32.NewProc("CoInitializeEx")
-	procCoUninitialize          = modOle32.NewProc("CoUninitialize")
 	procSHCreateItemFromParsing = modShell32.NewProc("SHCreateItemFromParsingName")
 	procGetObjectW              = modGdi32.NewProc("GetObjectW")
 	procGetDIBits               = modGdi32.NewProc("GetDIBits")
@@ -114,15 +113,17 @@ func (f *iShellItemImageFactory) GetImage(size winSize, flags uint32) (uintptr, 
 }
 
 var (
-	winPoolMu sync.Mutex
-	winPool   *nativeWorkerPool
+	winPoolMu  sync.Mutex
+	winSTAPool *nativeWorkerPool
+	winMTAPool *nativeWorkerPool
 )
 
-func getWindowsThumbnailPool() *nativeWorkerPool {
+// getWindowsSTAPool 返回绑定 STA COM 线程的工作池，仅供 IShellItemImageFactory 本地兜底使用。
+func getWindowsSTAPool() *nativeWorkerPool {
 	winPoolMu.Lock()
 	defer winPoolMu.Unlock()
-	if winPool == nil {
-		winPool = newNativeWorkerPool(windowsNativePoolSize, func() func() {
+	if winSTAPool == nil {
+		winSTAPool = newNativeWorkerPool(windowsNativePoolSize, func() func() {
 			runtime.LockOSThread()
 			hr, _, _ := procCoInitializeEx.Call(0, coinitApartmentThreaded)
 			needUninit := int32(hr) >= 0
@@ -134,39 +135,144 @@ func getWindowsThumbnailPool() *nativeWorkerPool {
 			}
 		})
 	}
-	return winPool
+	return winSTAPool
+}
+
+// getWindowsMTAPool 返回绑定 MTA WinRT/COM 线程的工作池，供 Media Foundation、WIC 与 Windows.Data.Pdf 使用。
+func getWindowsMTAPool() *nativeWorkerPool {
+	winPoolMu.Lock()
+	defer winPoolMu.Unlock()
+	if winMTAPool == nil {
+		winMTAPool = newNativeWorkerPool(windowsNativePoolSize, func() func() {
+			runtime.LockOSThread()
+			usedRo := false
+			needUninit := false
+			if procRoInitialize.Find() == nil {
+				hr, _, _ := procRoInitialize.Call(roInitMultithreaded)
+				if int32(hr) >= 0 {
+					usedRo = true
+					needUninit = true
+				}
+			}
+			if !needUninit {
+				hr, _, _ := procCoInitializeEx.Call(0, coinitMultithreaded)
+				if int32(hr) >= 0 {
+					needUninit = true
+				}
+			}
+			return func() {
+				if needUninit {
+					if usedRo {
+						_, _, _ = procRoUninitialize.Call()
+					} else {
+						_, _, _ = procCoUninitialize.Call()
+					}
+				}
+				runtime.UnlockOSThread()
+			}
+		})
+	}
+	return winMTAPool
 }
 
 func closePlatform(drainTimeout time.Duration) {
 	winPoolMu.Lock()
-	pool := winPool
-	winPool = nil
+	sta := winSTAPool
+	mta := winMTAPool
+	winSTAPool = nil
+	winMTAPool = nil
 	winPoolMu.Unlock()
-	if pool != nil {
-		pool.Close(drainTimeout)
+
+	var mtaDrained = true
+	var wg sync.WaitGroup
+	if sta != nil {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			sta.Close(drainTimeout)
+		}()
+	}
+	if mta != nil {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			mtaDrained = mta.Close(drainTimeout)
+		}()
+	}
+	wg.Wait()
+
+	// 仅在全部 MTA worker 正常退出后才调用 MFShutdown，防止仍在途的 Media Foundation 调用崩溃。
+	if mtaDrained {
+		shutdownMFIfStarted()
 	}
 }
 
 func extractPlatform(ctx context.Context, in Input, mode Mode, maxEdge int) ([]byte, error) {
-	if in.FilePath == "" {
-		// Windows 远程视频/内存图片/PDF 将在 PR-B（Media Foundation + WIC + Windows.Data.Pdf）补齐。
-		return nil, ErrPlatformUnsupported
-	}
-	originalPath := in.FilePath
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	if maxEdge <= 0 {
 		maxEdge = DefaultMaxEdge
 	}
+
+	var data []byte
+	var err error
+
+	switch mode {
+	case ModeVideoFrame:
+		source := in.FilePath
+		if source == "" {
+			source = in.LoopbackURL
+		}
+		if source == "" {
+			return nil, ErrUnsupported
+		}
+		data, err = getWindowsMTAPool().Submit(ctx, func() ([]byte, error) {
+			return extractWindowsVideoFrameMTA(ctx, source, maxEdge)
+		})
+	case ModeStill:
+		if in.FilePath == "" && len(in.Data) == 0 {
+			return nil, ErrUnsupported
+		}
+		data, err = getWindowsMTAPool().Submit(ctx, func() ([]byte, error) {
+			return extractWindowsStillMTA(ctx, in, maxEdge)
+		})
+	case ModePDFPage:
+		if in.FilePath == "" && len(in.Data) == 0 {
+			return nil, ErrUnsupported
+		}
+		data, err = getWindowsMTAPool().Submit(ctx, func() ([]byte, error) {
+			return extractWindowsPDFPageMTA(ctx, in, maxEdge)
+		})
+	default:
+		return nil, ErrUnsupported
+	}
+
+	if err == nil && len(data) > 0 {
+		return data, nil
+	}
+	// 上下文已取消或工作池已关闭时不再做 Shell 兜底。
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, ErrClosed) {
+		return nil, err
+	}
+	// 仅本地文件允许回退到 STA IShellItemImageFactory（例如本地 Office 文档或第三方 Shell 缩略图扩展）；
+	// LoopbackURL 与内存字节绝不传给 Shell。
+	if in.FilePath == "" {
+		return nil, ErrUnsupported
+	}
+	return extractWindowsShellFallback(ctx, in.FilePath, maxEdge)
+}
+
+func extractWindowsShellFallback(ctx context.Context, originalPath string, maxEdge int) ([]byte, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	cleaned := filepath.Clean(originalPath)
 	// SHCreateItemFromParsingName 不支持 \\?\ 扩展长度前缀（传入会返 E_INVALIDARG），超长路径直接安全降级 404。
 	if strings.HasPrefix(cleaned, `\\?\`) || len(cleaned) >= 260 {
 		return nil, ErrUnsupported
 	}
-
-	pool := getWindowsThumbnailPool()
-	return pool.Submit(ctx, func() ([]byte, error) {
+	return getWindowsSTAPool().Submit(ctx, func() ([]byte, error) {
 		return extractWindowsShellThumbnailSTA(cleaned, maxEdge)
 	})
 }
