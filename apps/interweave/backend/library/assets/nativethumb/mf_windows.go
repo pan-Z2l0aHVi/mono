@@ -662,14 +662,12 @@ func sampleToRGBA(sample *iMFSample, vf mfVideoFormat) (*image.RGBA, bool) {
 	return img, true
 }
 
-// copyLocked2DBGRX 按 Microsoft Learn IMF2DBuffer::Lock2D 规范逐行拷贝到 top-down RGBA。
+// copyLocked2DBGRX 按 Microsoft Learn IMF2DBuffer::Lock2D 规范将锁定表面拷贝到 top-down RGBA，
+// 并将行寻址与像素转换委托给跨平台已测的 bgrxScanlineToRGBA。
 //
 // IMF2DBuffer::Lock2D 规范：
 //   - pbScanline0 始终指向视觉顶行（第 0 行），即使内存为 bottom-up 排列（此时 pbScanline0 位于最高行地址）；
 //   - 若 p 指向某行首字节，则 p + pitch 指向下一视觉行首字节（bottom-up 时 pitch < 0，向低地址步进）。
-//
-// 相比之下，IMFMediaBuffer::Lock 返回缓冲最低地址（bottom-up 时为视觉底行），因此后备路径
-// bgrxStridedToRGBA 对负 stride 从末尾行反序读取；两者等价性由 native_frame_helpers_test.go 覆盖。
 func copyLocked2DBGRX(scanline0 *byte, width, height, pitch int) (*image.RGBA, error) {
 	if scanline0 == nil || width <= 0 || height <= 0 || width > maxNativeBitmapEdge || height > maxNativeBitmapEdge {
 		return nil, ErrUnsupported
@@ -682,13 +680,18 @@ func copyLocked2DBGRX(scanline0 *byte, width, height, pitch int) (*image.RGBA, e
 	if absPitch < rowBytes {
 		return nil, ErrUnsupported
 	}
-	base := unsafe.Pointer(scanline0)
-	dst := image.NewRGBA(image.Rect(0, 0, width, height))
-	for y := 0; y < height; y++ {
-		rowPtr := (*byte)(unsafe.Add(base, y*pitch))
-		srcRow := unsafe.Slice(rowPtr, rowBytes)
-		dstRow := dst.Pix[y*dst.Stride : y*dst.Stride+rowBytes]
-		copyBGRXRowToRGBA(dstRow, srcRow)
+	span := (height-1)*absPitch + rowBytes
+	lowest := unsafe.Pointer(scanline0)
+	scanline0Offset := 0
+	if pitch < 0 {
+		// bottom-up：视觉末行位于最低地址 scanline0 - (height-1)*absPitch，不触碰最高行尾部 padding。
+		scanline0Offset = (height - 1) * absPitch
+		lowest = unsafe.Add(lowest, -scanline0Offset)
 	}
-	return dst, nil
+	buf := unsafe.Slice((*byte)(lowest), span)
+	img, err := bgrxScanlineToRGBA(buf, scanline0Offset, width, height, pitch)
+	if err != nil {
+		return nil, ErrUnsupported
+	}
+	return img, nil
 }
