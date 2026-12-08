@@ -11,7 +11,7 @@
     },
     "context_requests": {
       "type": "array",
-      "description": "When action is fetch_context, list up to 12 read-only lookup requests. When action is final, return an empty array.",
+      "description": "When action is fetch_context, list up to 24 read-only lookup requests. When action is final, return an empty array.",
       "items": {
         "type": "object",
         "additionalProperties": false,
