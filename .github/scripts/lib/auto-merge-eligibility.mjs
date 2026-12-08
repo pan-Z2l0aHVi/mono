@@ -9,6 +9,7 @@ export const DEFAULT_BASE_BRANCH = 'main'
 export const NO_AUTO_MERGE_LABEL = 'no-auto-merge'
 
 const ALREADY_MERGEABLE_GRAPHQL_RE = /is in (?:clean|has_hooks) status/iu
+const UNSTABLE_GRAPHQL_RE = /is in unstable status/iu
 const WORKFLOW_PERMISSION_RE =
   /refusing to allow (?:a github app|an oauth app) to create or update workflow|without `?workflows`? permission/iu
 const HTTP_403_OR_422_RE = /\bHTTP\s+(?:403|422)\b|\b(?:403\s+Forbidden|422\s+Unprocessable)\b/iu
@@ -27,6 +28,10 @@ export function hasNoAutoMergeLabel(pr) {
 
 export function isAlreadyMergeableGraphQlError(error) {
   return ALREADY_MERGEABLE_GRAPHQL_RE.test(diagnosticText(error))
+}
+
+export function isUnstableGraphQlError(error) {
+  return UNSTABLE_GRAPHQL_RE.test(diagnosticText(error))
 }
 
 export function isWorkflowPermissionError(error) {
@@ -170,8 +175,8 @@ export function evaluateAutoMergeEligibility({
 export function formatAutoMergeEligibilityLine(eligibility) {
   const brakeHint = `暂缓合并请设为 Draft 或事前添加 \`${NO_AUTO_MERGE_LABEL}\` 标签（已开启后即时刹车请转回 Draft 或点击 Disable auto-merge）`
   if (eligibility?.eligible) {
-    return `- 自动合并资格（由队列 workflow 异步执行）：**满足条件**（${eligibility.reason}）；${brakeHint}。`
+    return `- 自动合并资格（由队列 workflow 异步执行，以 Queue run 结论为准）：**资格满足**（${eligibility.reason}）；${brakeHint}。`
   }
   const reason = eligibility?.reason || '未满足自动合并条件'
-  return `- 自动合并资格（由队列 workflow 异步执行）：**未自动开启**（原因：${reason}）；${brakeHint}。`
+  return `- 自动合并资格（由队列 workflow 异步执行，以 Queue run 结论为准）：**未自动开启**（原因：${reason}）；${brakeHint}。`
 }

@@ -6,6 +6,7 @@ import {
   hasNoAutoMergeLabel,
   isAlreadyMergeableGraphQlError,
   isMergeConflictOrBehindError,
+  isUnstableGraphQlError,
   isWorkflowPermissionError,
   NO_AUTO_MERGE_LABEL
 } from './auto-merge-eligibility.mjs'
@@ -53,7 +54,7 @@ function makeMeta(overrides = {}) {
   })
   assert.equal(result.eligible, true)
   assert.equal(result.code, 'eligible')
-  assert.match(formatAutoMergeEligibilityLine(result), /\*\*满足条件\*\*/)
+  assert.match(formatAutoMergeEligibilityLine(result), /以 Queue run 结论为准.*\*\*资格满足\*\*/)
 }
 
 // 2. Findings present (Block / Should fix / Nit)
@@ -186,6 +187,9 @@ for (const [severity, label] of [
   assert.equal(isAlreadyMergeableGraphQlError('GraphQL: Pull request is in clean status'), true)
   assert.equal(isAlreadyMergeableGraphQlError('GraphQL: Pull request is in has_hooks status'), true)
   assert.equal(isAlreadyMergeableGraphQlError('GraphQL: Pull request is in unstable status'), false)
+  assert.equal(isUnstableGraphQlError('GraphQL: Pull request is in unstable status'), true)
+  assert.equal(isUnstableGraphQlError('Pull request Pull request is in unstable status'), true)
+  assert.equal(isUnstableGraphQlError('GraphQL: Pull request is in clean status'), false)
   assert.equal(
     isWorkflowPermissionError(
       'gh: refusing to allow a GitHub App to create or update workflow `.github/workflows/ci.yml` without `workflows` permission (HTTP 422)'

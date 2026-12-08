@@ -19,6 +19,7 @@ import {
 } from '../codex-review.mjs'
 
 import {
+  AUTO_MERGE_TRIGGER_WORKFLOW_PATHS,
   CODEX_CONFIG_ENV,
   CODEX_DIRECT_REVIEW_ENV,
   CODEX_GATE_JOB_NAME,
@@ -1253,7 +1254,74 @@ function assertPullRequestValidationIsReadOnly(workflow) {
       'workflow_run'
     ])
     assert.deepEqual(queue.triggers.find(item => item.on === 'workflow_run')?.types, ['completed'])
-    assert.match(queueText, /workflow_run:\n {4}workflows: \[CI\]\n {4}types: \[completed\]/)
+    // 白名单唯一定义与 workflow_run.workflows 双向同步 + 全仓 PR workflow 并集断言（ADR-0011）。
+    const extractWorkflowDisplayName = text =>
+      text
+        .match(/^name:\s*(.+)$/mu)?.[1]
+        ?.trim()
+        .replace(/^['"]|['"]$/gu, '') ?? ''
+    const expectedTriggerNames = AUTO_MERGE_TRIGGER_WORKFLOW_PATHS.map(relPath => {
+      const fullPath = path.join(repoRoot, relPath)
+      assert.ok(fs.existsSync(fullPath), `allowlisted trigger workflow must exist: ${relPath}`)
+      const name = extractWorkflowDisplayName(fs.readFileSync(fullPath, 'utf8'))
+      assert.ok(name, `allowlisted trigger workflow must declare a top-level name: ${relPath}`)
+      return name
+    })
+    const wfRunMatch = queueText.match(/workflow_run:\n {4}workflows:\s*\[([^\]]+)\]\n {4}types:\s*\[completed\]/u)
+    assert.ok(wfRunMatch, 'pr-auto-update-queue.yml must declare workflow_run.workflows and types: [completed]')
+    const actualTriggerNames = wfRunMatch[1]
+      .split(',')
+      .map(entry => entry.trim().replace(/^['"]|['"]$/gu, ''))
+      .filter(Boolean)
+    assert.deepEqual(
+      [...actualTriggerNames].sort(compareStrings),
+      [...expectedTriggerNames].sort(compareStrings),
+      'workflow_run.workflows must exactly match AUTO_MERGE_TRIGGER_WORKFLOW_PATHS display names'
+    )
+
+    // 并集断言（直接按文本正则判定，覆盖 flow 写法 on: [push, pull_request]）：
+    // 任何含 pull_request 触发且 types 非仅 closed 的 workflow 都必须纳入 AUTO_MERGE_TRIGGER_WORKFLOW_PATHS。
+    const triggersNonClosedPullRequest = text => {
+      const onBlockMatch = text.match(/^on:(?:[ \t]*([^\n]*))?\n((?:(?:[ \t]+.*)?\n)*)/mu)
+      const inlineOn = (onBlockMatch?.[1] ?? '').trim()
+      if (inlineOn) {
+        return /\bpull_request\b/u.test(inlineOn)
+      }
+      const onBody = onBlockMatch?.[2] ?? ''
+      const prSectionMatch = onBody.match(/^ {2}pull_request:[ \t]*(?:\n((?:(?: {4}.*|[ \t]*)\n)*))?/mu)
+      if (!prSectionMatch) return false
+      const prBody = prSectionMatch[1] ?? ''
+      const flowTypes = prBody.match(/^ {4}types:\s*\[([^\]]*)\]/mu)
+      if (flowTypes) {
+        const types = flowTypes[1]
+          .split(',')
+          .map(item => item.trim().replace(/^['"]|['"]$/gu, ''))
+          .filter(Boolean)
+        return !(types.length > 0 && types.every(type => type === 'closed'))
+      }
+      const blockTypes = prBody.match(/^ {4}types:\s*\n((?: {6}- [^\n]+\n)+)/mu)
+      if (blockTypes) {
+        const types = [...blockTypes[1].matchAll(/^ {6}- ([^\n]+)$/gmu)].map(m =>
+          m[1].trim().replace(/^['"]|['"]$/gu, '')
+        )
+        return !(types.length > 0 && types.every(type => type === 'closed'))
+      }
+      return true
+    }
+    assert.equal(triggersNonClosedPullRequest('name: Flow\non: [push, pull_request]\njobs:\n  a: {}\n'), true)
+    assert.equal(
+      triggersNonClosedPullRequest('name: Closed\non:\n  pull_request:\n    types: [closed]\njobs:\n  a: {}\n'),
+      false
+    )
+    for (const [file, text] of Object.entries(workflowText)) {
+      if (!triggersNonClosedPullRequest(text)) continue
+      const relPath = `.github/workflows/${file}`
+      assert.ok(
+        AUTO_MERGE_TRIGGER_WORKFLOW_PATHS.includes(relPath),
+        `${relPath} triggers on non-closed pull_request and must be in AUTO_MERGE_TRIGGER_WORKFLOW_PATHS`
+      )
+    }
+
     assert.deepEqual(queue.permissions, { contents: 'read', 'pull-requests': 'read', actions: 'read' })
     assert.ok(!/^concurrency:/mu.test(queueText), 'pr-auto-update-queue.yml must scope concurrency at job level')
 
@@ -1270,14 +1338,21 @@ function assertPullRequestValidationIsReadOnly(workflow) {
       reconcileJobText,
       /group: pr-auto-merge-\$\{\{ github\.event\.workflow_run\.head_branch \}\}\n {6}cancel-in-progress: false/
     )
+    const resolveStepText = namedStep(reconcileJobText, 'Resolve latest CI run for PR head')
+    assert.match(resolveStepText, /PR_QUEUE_TRIGGER_PATH: \$\{\{ github\.event\.workflow_run\.path \}\}/)
+    const reconcileStepText = namedStep(reconcileJobText, 'Reconcile PR auto-merge state')
+    assert.match(reconcileStepText, /PR_QUEUE_READ_TOKEN: \$\{\{ github\.token \}\}/)
+    assert.match(reconcileStepText, /PR_QUEUE_TRIGGER_PATH: \$\{\{ github\.event\.workflow_run\.path \}\}/)
+    assert.match(reconcileStepText, /PR_QUEUE_TRIGGER_RUN_ID: \$\{\{ github\.event\.workflow_run\.id \}\}/)
+    assert.match(reconcileStepText, /PR_QUEUE_TRIGGER_CONCLUSION: \$\{\{ github\.event\.workflow_run\.conclusion \}\}/)
 
     const queueJob = queue.jobs['advance-queue']
     assert.ok(queueJob, 'advance-queue job must exist')
     assert.deepEqual(queueJob.permissions, {}, 'advance-queue must not elevate workflow token permissions')
     assert.equal(
       queueJob.if,
-      "${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository)) }}",
-      'advance-queue must run after reconcile-auto-merge and restrict workflow_run triggers to same-repo PRs'
+      "${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.path == '.github/workflows/ci.yml')) }}",
+      'advance-queue must run after reconcile-auto-merge and restrict workflow_run triggers to same-repo CI runs'
     )
     const queueJobText = workflowJob(queueText, 'advance-queue')
     assert.match(queueJobText, /group: pr-auto-update-queue\n {6}cancel-in-progress: false/)

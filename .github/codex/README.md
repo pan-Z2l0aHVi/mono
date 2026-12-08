@@ -51,6 +51,7 @@ grep -n "AUTO_RETRY_ERROR_CODES\|coverage\|attempt" .github/scripts/codex-review
 - 判据、状态、恢复：`grep -n "AUTO_RETRY_ERROR_CODES\|coverage\|attempt" .github/scripts/codex-review.mjs`
 - 并发：`grep -n "concurrency" .github/workflows/codex-review-report.yml`
 - 写回：`.github/workflows/codex-review-report.yml`
+- 自动合并触发白名单与收敛原因常量：`.github/scripts/lib/workflow-topology.mjs`（`AUTO_MERGE_TRIGGER_WORKFLOW_PATHS`）与 `.github/scripts/pr-auto-update-queue.mjs`
 
 ## 维护约定
 
