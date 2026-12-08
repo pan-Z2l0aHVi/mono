@@ -46,20 +46,20 @@ const SNIPPET_TSC_ARGS = [
   '--noUncheckedSideEffectImports'
 ] as const
 
+const GENERATED_DIR = 'src/generated'
+
 export interface CodeblockTypecheckOptions {
-  /** 相对仓库根的 app 目录；每个 app 的生成物目录下 `codeblock/*.ts` 会被独立编译。 */
+  /** 相对仓库根的 app 目录；每个 app 生成物目录下 `codeblock/*.ts` 会被独立编译。 */
   readonly apps: readonly string[]
-  /** 相对 app 的生成物根，默认 `src/generated`。 */
-  readonly generatedDir?: string
   /**
-   * 相对生成物根的跳过前缀。README 摘录常省略 import，或把多份互斥示例放进同一条围栏，
+   * 相对 `src/generated` 的跳过前缀。README 摘录常省略 import，或把多份互斥示例放进同一条围栏，
    * 不能作为独立模块编译；它们的书写一致性由 readme 契约检查覆盖。
    */
-  readonly excludePrefixes?: readonly string[]
+  readonly excludePrefixes: readonly string[]
 }
 
-function collectSnippets(appDir: string, generatedDir: string, excludePrefixes: readonly string[]): string[] {
-  const base = path.join(appDir, generatedDir)
+function collectSnippets(appDir: string, excludePrefixes: readonly string[]): string[] {
+  const base = path.join(appDir, GENERATED_DIR)
   if (!fs.existsSync(base)) return []
 
   const snippets: string[] = []
@@ -106,13 +106,11 @@ export const defineCodeblockTypecheck = (options: CodeblockTypecheckOptions): Ch
       definePlugin<{ run: Run }, KitCtx & { run: Run } & ExecApi>(ctx => ({
         run: () =>
           andThen(ctx.run(), async () => {
-            const generatedDir = options.generatedDir ?? 'src/generated'
-            const excludePrefixes = options.excludePrefixes ?? []
-
             for (const app of options.apps) {
               const appDir = path.join(ctx.root, app)
-              const snippets = collectSnippets(appDir, generatedDir, excludePrefixes)
-              if (snippets.length === 0) return err(`ts: no generated codeblock .ts files under ${app}/${generatedDir}`)
+              const snippets = collectSnippets(appDir, options.excludePrefixes)
+              if (snippets.length === 0)
+                return err(`ts: no generated codeblock .ts files under ${app}/${GENERATED_DIR}`)
 
               const tsc = resolveTsc(appDir)
               if (tsc === null) return err(`ts: cannot resolve typescript for ${app}`)
