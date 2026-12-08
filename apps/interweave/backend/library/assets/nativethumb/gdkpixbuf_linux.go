@@ -1,6 +1,6 @@
 //go:build linux && (amd64 || arm64)
 
-// cspell:ignore purego dlopen pixbuf rowstride libgobject libglib gerror unref ebitengine gerr libgdk
+// cspell:ignore purego dlopen pixbuf rowstride libgobject libglib gerror unref ebitengine gerr libgdk interp
 
 package nativethumb
 

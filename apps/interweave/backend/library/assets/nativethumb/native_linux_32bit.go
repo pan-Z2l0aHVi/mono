@@ -1,5 +1,7 @@
 //go:build linux && !amd64 && !arm64
 
+// cspell:ignore Pixbuf
+
 package nativethumb
 
 import "context"
