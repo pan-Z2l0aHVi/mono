@@ -199,8 +199,12 @@ type ThumbnailStore struct {
 	urlSaveMu    sync.Mutex
 
 	remoteFetcher   RemoteStreamFetcher
+	rangeProxy      *RemoteRangeProxy
 	remoteSem       chan struct{}
+	remoteVideoSem  chan struct{}
+	remoteDocSem    chan struct{}
 	remoteInflights map[string]*remoteFetchCall
+	remoteMasters   map[string]*remoteMasterCall
 	remoteNegCache  map[string]remoteNegEntry
 	remoteBufMu     sync.Mutex
 	remoteBufBytes  int64
@@ -245,10 +249,13 @@ func (t *ThumbnailStore) ensureInit() {
 		t.inflight = make(map[string]*thumbCall)
 		t.negCache = make(map[string]time.Time)
 		t.remoteInflights = make(map[string]*remoteFetchCall)
+		t.remoteMasters = make(map[string]*remoteMasterCall)
 		t.remoteNegCache = make(map[string]remoteNegEntry)
 		t.urlGen = make(map[string]uint64)
 		t.buildSem = make(chan struct{}, buildConcurrency())
 		t.remoteSem = make(chan struct{}, remoteFetchConcurrency)
+		t.remoteVideoSem = make(chan struct{}, remoteVideoConcurrency)
+		t.remoteDocSem = make(chan struct{}, remoteDocConcurrency)
 		videoCap := t.videoBuildConcurrency
 		if videoCap <= 0 {
 			videoCap = defaultVideoBuildConcurrency()
@@ -340,6 +347,9 @@ func (t *ThumbnailStore) Close() {
 	t.mu.Unlock()
 
 	t.closeCancel()
+	if proxy := t.getRemoteRangeProxy(); proxy != nil {
+		proxy.Close()
+	}
 
 	budget := t.effectiveCloseDrainTimeout()
 	deadline := time.Now().Add(budget)

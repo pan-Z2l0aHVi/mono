@@ -1,6 +1,6 @@
 //go:build windows
 
-package assets
+package nativethumb
 
 import (
 	"context"
@@ -106,7 +106,7 @@ func (f *iShellItemImageFactory) GetImage(size winSize, flags uint32) (uintptr, 
 		uintptr(unsafe.Pointer(&hbitmap)),
 	)
 	if int32(hr) < 0 || hbitmap == 0 {
-		return 0, ErrUnsupportedThumbnail
+		return 0, ErrUnsupported
 	}
 	return hbitmap, nil
 }
@@ -120,7 +120,7 @@ func getWindowsThumbnailPool() *nativeWorkerPool {
 	winPoolMu.Lock()
 	defer winPoolMu.Unlock()
 	if winPool == nil {
-		winPool = newNativeWorkerPool(defaultVideoBuildConcurrency(), func() func() {
+		winPool = newNativeWorkerPool(2, func() func() {
 			runtime.LockOSThread()
 			hr, _, _ := procCoInitializeEx.Call(0, coinitApartmentThreaded)
 			needUninit := int32(hr) >= 0
@@ -135,7 +135,7 @@ func getWindowsThumbnailPool() *nativeWorkerPool {
 	return winPool
 }
 
-func closeNativeThumbnailResourcesPlatform(drainTimeout time.Duration) {
+func closePlatform(drainTimeout time.Duration) {
 	winPoolMu.Lock()
 	pool := winPool
 	winPool = nil
@@ -145,17 +145,22 @@ func closeNativeThumbnailResourcesPlatform(drainTimeout time.Duration) {
 	}
 }
 
-func extractNativeThumbnailPlatform(ctx context.Context, originalPath string, mode nativeThumbMode, maxEdge int) ([]byte, error) {
+func extractPlatform(ctx context.Context, in Input, mode Mode, maxEdge int) ([]byte, error) {
+	if in.FilePath == "" {
+		// Windows 远程视频/内存图片/PDF 将在 PR-B（Media Foundation + WIC + Windows.Data.Pdf）补齐。
+		return nil, ErrUnsupported
+	}
+	originalPath := in.FilePath
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	if maxEdge <= 0 {
-		maxEdge = thumbnailMaxEdge
+		maxEdge = DefaultMaxEdge
 	}
 	cleaned := filepath.Clean(originalPath)
 	// SHCreateItemFromParsingName 不支持 \\?\ 扩展长度前缀（传入会返 E_INVALIDARG），超长路径直接安全降级 404。
 	if strings.HasPrefix(cleaned, `\\?\`) || len(cleaned) >= 260 {
-		return nil, ErrUnsupportedThumbnail
+		return nil, ErrUnsupported
 	}
 
 	pool := getWindowsThumbnailPool()
@@ -167,7 +172,7 @@ func extractNativeThumbnailPlatform(ctx context.Context, originalPath string, mo
 func extractWindowsShellThumbnailSTA(path string, maxEdge int) ([]byte, error) {
 	pathPtr, err := windows.UTF16PtrFromString(path)
 	if err != nil {
-		return nil, ErrUnsupportedThumbnail
+		return nil, ErrUnsupported
 	}
 
 	var factory *iShellItemImageFactory
@@ -178,33 +183,33 @@ func extractWindowsShellThumbnailSTA(path string, maxEdge int) ([]byte, error) {
 		uintptr(unsafe.Pointer(&factory)),
 	)
 	if int32(hr) < 0 || factory == nil {
-		return nil, ErrUnsupportedThumbnail
+		return nil, ErrUnsupported
 	}
 	defer factory.Release()
 
 	size := winSize{cx: int32(maxEdge), cy: int32(maxEdge)}
 	hbitmap, err := factory.GetImage(size, siigbfThumbnailOnly|siigbfBiggerSizeOK)
 	if err != nil {
-		return nil, ErrUnsupportedThumbnail
+		return nil, ErrUnsupported
 	}
 
 	bmp, ok := readWinBitmapHeader(hbitmap)
 	if !ok || bmp.bmWidth <= 0 || bmp.bmHeight <= 0 {
 		_, _, _ = procDeleteObject.Call(hbitmap)
-		return nil, ErrUnsupportedThumbnail
+		return nil, ErrUnsupported
 	}
 	// 超出单边 4096px 上限时去掉 SIIGBF_BIGGERSIZEOK 重试一次，防止异常 Shell 扩展返回超大 DIB。
 	if int(bmp.bmWidth) > maxNativeBitmapEdge || int(bmp.bmHeight) > maxNativeBitmapEdge {
 		_, _, _ = procDeleteObject.Call(hbitmap)
 		hbitmap, err = factory.GetImage(size, siigbfThumbnailOnly)
 		if err != nil {
-			return nil, ErrUnsupportedThumbnail
+			return nil, ErrUnsupported
 		}
 		bmp, ok = readWinBitmapHeader(hbitmap)
 		if !ok || bmp.bmWidth <= 0 || bmp.bmHeight <= 0 ||
 			int(bmp.bmWidth) > maxNativeBitmapEdge || int(bmp.bmHeight) > maxNativeBitmapEdge {
 			_, _, _ = procDeleteObject.Call(hbitmap)
-			return nil, ErrUnsupportedThumbnail
+			return nil, ErrUnsupported
 		}
 	}
 	defer func() {
@@ -215,12 +220,12 @@ func extractWindowsShellThumbnailSTA(path string, maxEdge int) ([]byte, error) {
 	height := int(bmp.bmHeight)
 	byteLen := int64(width) * int64(height) * 4
 	if byteLen <= 0 || byteLen > int64(maxNativeBitmapEdge)*int64(maxNativeBitmapEdge)*4 {
-		return nil, ErrUnsupportedThumbnail
+		return nil, ErrUnsupported
 	}
 
 	hdc, _, _ := procGetDC.Call(0)
 	if hdc == 0 {
-		return nil, ErrUnsupportedThumbnail
+		return nil, ErrUnsupported
 	}
 	defer func() {
 		_, _, _ = procReleaseDC.Call(0, hdc)
@@ -246,7 +251,7 @@ func extractWindowsShellThumbnailSTA(path string, maxEdge int) ([]byte, error) {
 		dibRGBColors,
 	)
 	if scanLines == 0 {
-		return nil, ErrUnsupportedThumbnail
+		return nil, ErrUnsupported
 	}
 
 	return bgraToThumbnailJPEG(pixels, width, height, maxEdge)

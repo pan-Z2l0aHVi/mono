@@ -1,4 +1,4 @@
-package assets
+package nativethumb
 
 import (
 	"bytes"
@@ -49,7 +49,7 @@ func TestBGRAToThumbnailJPEGCompositesPremulBGRAAndGuardsMaxDimension(t *testing
 	if err != nil {
 		t.Fatalf("bgraToThumbnailJPEG premultiplied error: %v", err)
 	}
-	if !validateThumbnailJPEG(jpg) {
+	if _, err := jpeg.Decode(bytes.NewReader(jpg)); err != nil {
 		t.Fatal("expected valid thumbnail jpeg")
 	}
 

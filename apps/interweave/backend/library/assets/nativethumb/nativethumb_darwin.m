@@ -3,6 +3,8 @@
 #import <CoreMedia/CoreMedia.h>
 #import <Foundation/Foundation.h>
 #import <ImageIO/ImageIO.h>
+#import <PDFKit/PDFKit.h>
+#import <QuickLookThumbnailing/QuickLookThumbnailing.h>
 #import <pthread.h>
 #import <stdlib.h>
 #import <string.h>
@@ -160,19 +162,26 @@ static int iw_encode_cgimage_jpeg(CGImageRef img, double quality, unsigned char 
 // 启动两阶段异步视频抽帧：
 // 阶段 1: AVAsynchronousKeyValueLoading 加载 tracks 与 duration
 // 阶段 2: AVAssetImageGenerator generateCGImagesAsynchronouslyForTimes
-void *iw_start_video_thumb(const char *path, int maxEdge, double quality) {
+void *iw_start_video_thumb(const char *pathOrURL, int isURL, int maxEdge, double quality) {
     @autoreleasepool {
-        if (!path || maxEdge <= 0) return NULL;
+        if (!pathOrURL || maxEdge <= 0) return NULL;
         IWThumbTask *task = iw_task_create();
         if (!task) return NULL;
 
-        NSString *nsPath = [NSString stringWithUTF8String:path];
+        NSString *nsPath = [NSString stringWithUTF8String:pathOrURL];
         if (!nsPath) {
             iw_task_finish(task, IW_THUMB_UNSUPPORTED, NULL, 0);
             return task;
         }
-        NSURL *url = [NSURL fileURLWithPath:nsPath];
-        AVURLAsset *asset = [[AVURLAsset alloc] initWithURL:url options:@{AVURLAssetPreferPreciseDurationAndTimingKey: @NO}];
+        NSURL *url = isURL ? [NSURL URLWithString:nsPath] : [NSURL fileURLWithPath:nsPath];
+        if (!url) {
+            iw_task_finish(task, IW_THUMB_UNSUPPORTED, NULL, 0);
+            return task;
+        }
+        AVURLAsset *asset = [[AVURLAsset alloc] initWithURL:url options:@{
+            AVURLAssetPreferPreciseDurationAndTimingKey: @NO,
+            AVURLAssetReferenceRestrictionsKey: @(AVAssetReferenceRestrictionForbidAll),
+        }];
         if (!asset) {
             iw_task_finish(task, IW_THUMB_UNSUPPORTED, NULL, 0);
             return task;
@@ -428,6 +437,136 @@ int iw_extract_image_thumb(const char *path, int maxEdge, double quality, unsign
 
         int ok = iw_encode_cgimage_jpeg(img, quality, outData, outLen);
         CGImageRelease(img);
+        return ok ? IW_THUMB_OK : IW_THUMB_UNSUPPORTED;
+    }
+}
+
+int iw_extract_image_thumb_data(const unsigned char *data, size_t dataLen, int maxEdge, double quality, unsigned char **outData, size_t *outLen) {
+    @autoreleasepool {
+        if (!data || dataLen == 0 || maxEdge <= 0) return IW_THUMB_UNSUPPORTED;
+        NSData *nsData = [NSData dataWithBytesNoCopy:(void *)data length:dataLen freeWhenDone:NO];
+        if (!nsData) return IW_THUMB_UNSUPPORTED;
+        NSDictionary *sourceOpts = @{
+            (NSString *)kCGImageSourceShouldCache: @NO,
+            (NSString *)kCGImageSourceShouldCacheImmediately: @NO,
+        };
+        CGImageSourceRef source = CGImageSourceCreateWithData((CFDataRef)nsData, (CFDictionaryRef)sourceOpts);
+        if (!source) return IW_THUMB_UNSUPPORTED;
+
+        NSDictionary *thumbOpts = @{
+            (NSString *)kCGImageSourceCreateThumbnailFromImageAlways: @YES,
+            (NSString *)kCGImageSourceCreateThumbnailWithTransform: @YES,
+            (NSString *)kCGImageSourceThumbnailMaxPixelSize: @(maxEdge),
+            (NSString *)kCGImageSourceShouldCache: @NO,
+            (NSString *)kCGImageSourceShouldCacheImmediately: @NO,
+        };
+        CGImageRef img = CGImageSourceCreateThumbnailAtIndex(source, 0, (CFDictionaryRef)thumbOpts);
+        CFRelease(source);
+        if (!img) return IW_THUMB_UNSUPPORTED;
+
+        int ok = iw_encode_cgimage_jpeg(img, quality, outData, outLen);
+        CGImageRelease(img);
+        return ok ? IW_THUMB_OK : IW_THUMB_UNSUPPORTED;
+    }
+}
+
+static int iw_render_pdf_doc_page0(PDFDocument *doc, int maxEdge, double quality, unsigned char **outData, size_t *outLen) {
+    if (!doc || [doc pageCount] == 0) return IW_THUMB_UNSUPPORTED;
+    PDFPage *page = [doc pageAtIndex:0];
+    if (!page) return IW_THUMB_UNSUPPORTED;
+
+    CGRect bounds = [page boundsForBox:kPDFDisplayBoxCropBox];
+    if (bounds.size.width <= 0 || bounds.size.height <= 0) {
+        bounds = [page boundsForBox:kPDFDisplayBoxMediaBox];
+    }
+    if (bounds.size.width <= 0 || bounds.size.height <= 0) return IW_THUMB_UNSUPPORTED;
+
+    CGFloat scale = (CGFloat)maxEdge / MAX(bounds.size.width, bounds.size.height);
+    if (scale > 2.0) scale = 2.0;
+    size_t dstW = (size_t)MAX(1.0, round(bounds.size.width * scale));
+    size_t dstH = (size_t)MAX(1.0, round(bounds.size.height * scale));
+
+    CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
+    if (!cs) return IW_THUMB_UNSUPPORTED;
+    CGContextRef ctx = CGBitmapContextCreate(
+        NULL, dstW, dstH, 8, dstW * 4, cs,
+        kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big
+    );
+    CGColorSpaceRelease(cs);
+    if (!ctx) return IW_THUMB_UNSUPPORTED;
+
+    CGContextSetRGBFillColor(ctx, 1.0, 1.0, 1.0, 1.0);
+    CGContextFillRect(ctx, CGRectMake(0, 0, dstW, dstH));
+    CGContextScaleCTM(ctx, (CGFloat)dstW / bounds.size.width, (CGFloat)dstH / bounds.size.height);
+    CGContextTranslateCTM(ctx, -bounds.origin.x, -bounds.origin.y);
+    [page drawWithBox:kPDFDisplayBoxCropBox toContext:ctx];
+
+    CGImageRef cgImg = CGBitmapContextCreateImage(ctx);
+    CGContextRelease(ctx);
+    if (!cgImg) return IW_THUMB_UNSUPPORTED;
+
+    int ok = iw_encode_cgimage_jpeg(cgImg, quality, outData, outLen);
+    CGImageRelease(cgImg);
+    return ok ? IW_THUMB_OK : IW_THUMB_UNSUPPORTED;
+}
+
+int iw_extract_pdf_thumb_file(const char *path, int maxEdge, double quality, unsigned char **outData, size_t *outLen) {
+    @autoreleasepool {
+        if (!path || maxEdge <= 0) return IW_THUMB_UNSUPPORTED;
+        NSString *nsPath = [NSString stringWithUTF8String:path];
+        if (!nsPath) return IW_THUMB_UNSUPPORTED;
+        NSURL *url = [NSURL fileURLWithPath:nsPath];
+        PDFDocument *doc = [[[PDFDocument alloc] initWithURL:url] autorelease];
+        return iw_render_pdf_doc_page0(doc, maxEdge, quality, outData, outLen);
+    }
+}
+
+int iw_extract_pdf_thumb_data(const unsigned char *data, size_t dataLen, int maxEdge, double quality, unsigned char **outData, size_t *outLen) {
+    @autoreleasepool {
+        if (!data || dataLen == 0 || maxEdge <= 0) return IW_THUMB_UNSUPPORTED;
+        NSData *nsData = [NSData dataWithBytesNoCopy:(void *)data length:dataLen freeWhenDone:NO];
+        if (!nsData) return IW_THUMB_UNSUPPORTED;
+        PDFDocument *doc = [[[PDFDocument alloc] initWithData:nsData] autorelease];
+        return iw_render_pdf_doc_page0(doc, maxEdge, quality, outData, outLen);
+    }
+}
+
+int iw_extract_ql_thumb_file(const char *path, int maxEdge, double quality, unsigned char **outData, size_t *outLen) {
+    @autoreleasepool {
+        if (!path || maxEdge <= 0) return IW_THUMB_UNSUPPORTED;
+        NSString *nsPath = [NSString stringWithUTF8String:path];
+        if (!nsPath) return IW_THUMB_UNSUPPORTED;
+        NSURL *url = [NSURL fileURLWithPath:nsPath];
+
+        QLThumbnailGenerationRequest *req = [[[QLThumbnailGenerationRequest alloc]
+            initWithFileAtURL:url
+                         size:CGSizeMake((CGFloat)maxEdge, (CGFloat)maxEdge)
+                        scale:1.0
+          representationTypes:QLThumbnailGenerationRequestRepresentationTypeThumbnail] autorelease];
+        if (!req) return IW_THUMB_UNSUPPORTED;
+
+        dispatch_semaphore_t sem = dispatch_semaphore_create(0);
+        __block CGImageRef resultImg = NULL;
+        [[QLThumbnailGenerator sharedGenerator] generateBestRepresentationForRequest:req
+                                                                   completionHandler:^(QLThumbnailRepresentation * _Nullable rep, NSError * _Nullable err) {
+            (void)err;
+            if (rep && rep.CGImage) {
+                resultImg = CGImageRetain(rep.CGImage);
+            }
+            dispatch_semaphore_signal(sem);
+        }];
+
+        dispatch_time_t timeout = dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5 * NSEC_PER_SEC));
+        if (dispatch_semaphore_wait(sem, timeout) != 0) {
+            [[QLThumbnailGenerator sharedGenerator] cancelRequest:req];
+            dispatch_release(sem);
+            return IW_THUMB_UNSUPPORTED;
+        }
+        dispatch_release(sem);
+        if (!resultImg) return IW_THUMB_UNSUPPORTED;
+
+        int ok = iw_encode_cgimage_jpeg(resultImg, quality, outData, outLen);
+        CGImageRelease(resultImg);
         return ok ? IW_THUMB_OK : IW_THUMB_UNSUPPORTED;
     }
 }
