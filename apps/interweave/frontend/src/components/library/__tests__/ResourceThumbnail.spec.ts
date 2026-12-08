@@ -17,7 +17,12 @@ import type { ResourceSourceView } from '@/stores/library'
 
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import ResourceThumbnail from '../ResourceThumbnail.vue'
-import { bumpThumbnailVersion, isThumbnailKnownCached, resetThumbnailState } from '../thumbnailState'
+import {
+  bumpThumbnailVersion,
+  isThumbnailKnownCached,
+  isThumbnailKnownFailed,
+  resetThumbnailState
+} from '../thumbnailState'
 
 function fileSource(overrides: Partial<ResourceSourceView> = {}): ResourceSourceView {
   return {
@@ -112,16 +117,15 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
       await nextTick()
       expect(mounted.host.querySelector('img')).toBeNull()
 
-      // URL 视频 404 时应回退到轻量 <video preload="metadata"> 展示首帧封面（列表与详情抽屉共用）。
-      const fallbackVideo = mounted.host.querySelector<HTMLVideoElement>('video[data-video-cover-fallback]')
-      expect(fallbackVideo).not.toBeNull()
-      expect(fallbackVideo?.getAttribute('src')).toBe('https://example.com/movie.mp4#t=0.1')
-      expect(fallbackVideo?.getAttribute('preload')).toBe('metadata')
-      expect(fallbackVideo?.hasAttribute('crossorigin')).toBe(false)
+      // URL 视频 404 时直接回退静态视频图标，绝不在列表层挂载 <video>，并记入短 TTL 失败缓存。
+      expect(mounted.host.querySelector('video')).toBeNull()
+      expect(mounted.host.querySelector('web-ui-icon')).not.toBeNull()
+      expect(isThumbnailKnownFailed(source.id, source.location)).toBe(true)
 
-      // PreviewDrawer 机会性回填 204 后递增版本：自动重置失败态并附带 ?v=1 重拉。
+      // PreviewDrawer 机会性回填 204 后递增版本：自动清除失败缓存并附带 ?v=1 重拉。
       bumpThumbnailVersion(source.id)
       await nextTick()
+      expect(isThumbnailKnownFailed(source.id, source.location)).toBe(false)
 
       const reloaded = mounted.host.querySelector('img')
       expect(reloaded?.getAttribute('src')).toBe('/resource-thumbnail/url-vid-1?size=160&v=1')

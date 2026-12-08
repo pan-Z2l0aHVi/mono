@@ -228,3 +228,17 @@ func localOrURLPathExt(location string) string {
 	}
 	return strings.ToLower(filepath.Ext(location))
 }
+
+// URLPDFThumbnailAllowed 判断远程 URL Source 是否为受控开放的 PDF 直链（.pdf 扩展名或 application/pdf Content-Type）。
+func URLPDFThumbnailAllowed(source storage.SourceModel) bool {
+	if source.Type != storage.SourceTypeURL {
+		return false
+	}
+	if parsed, err := url.Parse(source.Location); err == nil {
+		if strings.EqualFold(filepath.Ext(parsed.Path), ".pdf") {
+			return true
+		}
+	}
+	ct := strings.ToLower(strings.TrimSpace(sourceContentType(source)))
+	return ct == "application/pdf" || strings.HasPrefix(ct, "application/pdf;")
+}

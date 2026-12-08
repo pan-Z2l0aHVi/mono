@@ -3,6 +3,7 @@ package assets
 import (
 	"bytes"
 	"context"
+	"errors"
 	"image/jpeg"
 	"io"
 	"net/http"
@@ -284,7 +285,7 @@ func TestRemoteImageFetchDedupsPerLocationHashAndRespectsNegCache(t *testing.T) 
 		defer wg.Done()
 		h.ServeHTTP(recB, httptest.NewRequest(http.MethodGet, ThumbnailPathPrefix+"url-b?size=1280", nil))
 	}()
-	time.Sleep(30 * time.Millisecond)
+	waitForRemoteInflightWaiters(t, thumbs, locationHash("https://cdn.example.com/pic.jpg"), 2)
 	close(gate)
 	wg.Wait()
 
@@ -354,9 +355,11 @@ func TestRemoteBufferCapSharedSingleflightWaiters(t *testing.T) {
 		t.Fatalf("test JPEG too large: %d > %d", len(bigJPEG), maxRemoteImageBytes)
 	}
 
+	var fetchCalls atomic.Int32
 	gate := make(chan struct{})
 	thumbs.SetRemoteFetcher(fakeRemoteFetcher{
 		fn: func(ctx context.Context, targetURL string) (RemoteStreamResult, error) {
+			fetchCalls.Add(1)
 			<-gate
 			return RemoteStreamResult{
 				Body:          io.NopCloser(bytes.NewReader(bigJPEG)),
@@ -397,13 +400,200 @@ func TestRemoteBufferCapSharedSingleflightWaiters(t *testing.T) {
 			h.ServeHTTP(recs[idx], httptest.NewRequest(http.MethodGet, ThumbnailPathPrefix+id+"?size="+tiers[idx], nil))
 		}()
 	}
-	time.Sleep(30 * time.Millisecond)
+	waitForRemoteInflightWaiters(t, thumbs, locationHash("https://cdn.example.com/big.jpg"), n)
 	close(gate)
 	wg.Wait()
 
+	if got := fetchCalls.Load(); got != 1 {
+		t.Fatalf("expected 1 remote fetch across %d shared waiters, got %d", n, got)
+	}
 	for i := 0; i < n; i++ {
 		if recs[i].Code != http.StatusOK {
 			t.Fatalf("request %d (tier %s) status=%d, want 200", i, tiers[i], recs[i].Code)
 		}
+	}
+}
+
+func waitForRemoteInflightWaiters(t *testing.T, thumbs *ThumbnailStore, locHash string, want int) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		thumbs.mu.Lock()
+		call := thumbs.remoteInflights[locHash]
+		waiters := 0
+		if call != nil {
+			waiters = call.waiters
+		}
+		thumbs.mu.Unlock()
+		if waiters >= want {
+			return
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+	t.Fatalf("timed out waiting for %d remote inflight waiters on %s", want, locHash)
+}
+
+func makePaddedTestJPEG(t *testing.T, targetPadBytes int) []byte {
+	t.Helper()
+	baseJPEG := mustJPEGBytes(t, 400, 300)
+	var buf bytes.Buffer
+	buf.Write(baseJPEG[:len(baseJPEG)-2])
+	rem := targetPadBytes
+	for rem > 0 {
+		chunk := rem
+		if chunk > 60000 {
+			chunk = 60000
+		}
+		buf.WriteByte(0xFF)
+		buf.WriteByte(0xFE)
+		segLen := chunk + 2
+		buf.WriteByte(byte(segLen >> 8))
+		buf.WriteByte(byte(segLen))
+		buf.Write(make([]byte, chunk))
+		rem -= chunk
+	}
+	buf.Write([]byte{0xFF, 0xD9})
+	return buf.Bytes()
+}
+
+func TestRemoteBufferCapEnforcesLimitAcrossDistinctURLs(t *testing.T) {
+	dir := t.TempDir()
+	thumbs, err := NewThumbnailStore(filepath.Join(dir, "thumbs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(thumbs.Close)
+
+	bigJPEG := makePaddedTestJPEG(t, (19<<20)+(512<<10))
+	fetcher := fakeRemoteFetcher{
+		fn: func(ctx context.Context, targetURL string) (RemoteStreamResult, error) {
+			return RemoteStreamResult{
+				Body:          io.NopCloser(bytes.NewReader(bigJPEG)),
+				ContentType:   "image/jpeg",
+				ContentLength: int64(len(bigJPEG)),
+				StatusCode:    200,
+			}, nil
+		},
+	}
+
+	// 4 个不同 URL 各自占用 ~19.5 MiB（共 ~78 MiB < 96 MiB），均应成功并持仓
+	releases := make([]func(), 0, 4)
+	for i := 0; i < 4; i++ {
+		u := "https://cdn.example.com/distinct-" + string(rune('a'+i)) + ".jpg"
+		raw, rel, fetchErr := thumbs.awaitRemoteFetch(context.Background(), locationHash(u), u, fetcher)
+		if fetchErr != nil || len(raw) != len(bigJPEG) {
+			t.Fatalf("distinct fetch %d failed: len=%d err=%v", i, len(raw), fetchErr)
+		}
+		releases = append(releases, rel)
+	}
+
+	// 第 5 个不同 URL 推高至 ~97.5 MiB > 96 MiB，必须触发 errRemoteBufferFull 且不写入负缓存
+	u5 := "https://cdn.example.com/distinct-e.jpg"
+	_, rel5, err5 := thumbs.awaitRemoteFetch(context.Background(), locationHash(u5), u5, fetcher)
+	if rel5 != nil {
+		rel5()
+	}
+	if !errors.Is(err5, errRemoteBufferFull) {
+		t.Fatalf("5th distinct fetch err=%v, want errRemoteBufferFull", err5)
+	}
+	if thumbs.isRemoteNegCached(locationHash(u5)) {
+		t.Fatal("errRemoteBufferFull must not poison remote negative cache")
+	}
+
+	// 释放前 4 个缓冲后，全局缓冲归零，第 5 个 URL 重试应恢复成功
+	for _, rel := range releases {
+		rel()
+	}
+	thumbs.remoteBufMu.Lock()
+	remaining := thumbs.remoteBufBytes
+	thumbs.remoteBufMu.Unlock()
+	if remaining != 0 {
+		t.Fatalf("expected remoteBufBytes == 0 after releases, got %d", remaining)
+	}
+
+	raw5, rel5Retry, err5Retry := thumbs.awaitRemoteFetch(context.Background(), locationHash(u5), u5, fetcher)
+	if err5Retry != nil || len(raw5) != len(bigJPEG) {
+		t.Fatalf("retry after buffer release failed: len=%d err=%v", len(raw5), err5Retry)
+	}
+	rel5Retry()
+}
+
+func TestOfflineMultiTierSelectionAndExternalDeleteSelfHeal(t *testing.T) {
+	db := openTestDB(t)
+	dir := t.TempDir()
+	imgPath := filepath.Join(dir, "offline.jpg")
+	if err := os.WriteFile(imgPath, mustJPEGBytes(t, 1200, 1200), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	thumbs, err := NewThumbnailStore(filepath.Join(dir, "thumbs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(thumbs.Close)
+	insertFileSource(t, db, "src-off", imgPath)
+
+	h := NewHandler(storage.SourceStore{}, db.SqlDB(), NewPendingPreviewRegistry(), thumbs, nil)
+	t.Cleanup(h.Close)
+
+	// 在线阶段仅落盘 160 与 640 两档
+	for _, s := range []string{"160", "640"} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, ThumbnailPathPrefix+"src-off?size="+s, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("online ?size=%s status=%d", s, rec.Code)
+		}
+	}
+
+	if _, err := db.SqlDB().Exec(`UPDATE sources SET available = 0 WHERE id = ?`, "src-off"); err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. 离线精确命中 160：返回 160x160 且 Cache-Control: no-cache（不放大到 640 也不打 no-store）
+	rec160 := httptest.NewRecorder()
+	h.ServeHTTP(rec160, httptest.NewRequest(http.MethodGet, ThumbnailPathPrefix+"src-off?size=160", nil))
+	if rec160.Code != http.StatusOK {
+		t.Fatalf("offline 160 status=%d", rec160.Code)
+	}
+	if cc := rec160.Header().Get("Cache-Control"); cc != "no-cache" {
+		t.Fatalf("offline exact tier Cache-Control=%q, want no-cache", cc)
+	}
+	if w, ht := decodeJPEGDimensions(t, rec160.Body.Bytes()); w != 160 || ht != 160 {
+		t.Fatalf("offline 160 dims=%dx%d, want 160x160", w, ht)
+	}
+
+	// 2. 离线请求 320（未落盘）：优先匹配最小高档 min(t > 320) = 640，且标 no-store
+	rec320 := httptest.NewRecorder()
+	h.ServeHTTP(rec320, httptest.NewRequest(http.MethodGet, ThumbnailPathPrefix+"src-off?size=320", nil))
+	if rec320.Code != http.StatusOK || rec320.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("offline 320 status=%d cc=%q", rec320.Code, rec320.Header().Get("Cache-Control"))
+	}
+	if w, ht := decodeJPEGDimensions(t, rec320.Body.Bytes()); w != 640 || ht != 640 {
+		t.Fatalf("offline 320 dims=%dx%d, want 640x640", w, ht)
+	}
+
+	// 3. 外部删除 160 缓存文件后再次离线请求 160：索引应自动剔除失效 160 并降级返回 640
+	entries, err := os.ReadDir(filepath.Join(dir, "thumbs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	removed160 := false
+	for _, e := range entries {
+		if strings.Contains(e.Name(), "-s160.jpg") {
+			if err := os.Remove(filepath.Join(dir, "thumbs", e.Name())); err != nil {
+				t.Fatal(err)
+			}
+			removed160 = true
+		}
+	}
+	if !removed160 {
+		t.Fatal("expected -s160.jpg file to exist before external delete test")
+	}
+	rec160AfterDelete := httptest.NewRecorder()
+	h.ServeHTTP(rec160AfterDelete, httptest.NewRequest(http.MethodGet, ThumbnailPathPrefix+"src-off?size=160", nil))
+	if rec160AfterDelete.Code != http.StatusOK || rec160AfterDelete.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("offline 160 after external delete status=%d cc=%q", rec160AfterDelete.Code, rec160AfterDelete.Header().Get("Cache-Control"))
+	}
+	if w, ht := decodeJPEGDimensions(t, rec160AfterDelete.Body.Bytes()); w != 640 || ht != 640 {
+		t.Fatalf("offline 160 after external delete dims=%dx%d, want 640x640", w, ht)
 	}
 }

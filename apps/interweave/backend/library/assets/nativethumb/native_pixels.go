@@ -1,4 +1,4 @@
-package assets
+package nativethumb
 
 import (
 	"bytes"
@@ -24,7 +24,7 @@ func bgraToThumbnailJPEG(pixels []byte, width, height, maxEdge int) ([]byte, err
 		return nil, errors.New("thumbnail: invalid native bitmap dimensions")
 	}
 	if maxEdge <= 0 {
-		maxEdge = thumbnailMaxEdge
+		maxEdge = DefaultMaxEdge
 	}
 	expectedBytes := int64(width) * int64(height) * 4
 	if int64(len(pixels)) < expectedBytes {
@@ -80,7 +80,7 @@ func bgraToThumbnailJPEG(pixels []byte, width, height, maxEdge int) ([]byte, err
 	}
 
 	var buf bytes.Buffer
-	if err := jpeg.Encode(&buf, outImg, &jpeg.Options{Quality: thumbnailJPEGQuality}); err != nil {
+	if err := jpeg.Encode(&buf, outImg, &jpeg.Options{Quality: DefaultJPEGQuality}); err != nil {
 		return nil, err
 	}
 	return buf.Bytes(), nil

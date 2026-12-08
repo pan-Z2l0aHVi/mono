@@ -1,4 +1,4 @@
-package assets
+package nativethumb
 
 import (
 	"context"
@@ -86,7 +86,7 @@ func (p *nativeWorkerPool) Submit(ctx context.Context, fn func() ([]byte, error)
 	p.mu.Lock()
 	if p.closed {
 		p.mu.Unlock()
-		return nil, errThumbnailClosed
+		return nil, ErrClosed
 	}
 	jobs := p.jobs
 	p.mu.Unlock()
@@ -100,7 +100,7 @@ func (p *nativeWorkerPool) Submit(ctx context.Context, fn func() ([]byte, error)
 	}
 
 	// 投递阶段：非阻塞尝试立即交给空闲 worker，否则等待空闲或取消。
-	// 若 Close 并发关闭 jobs，通过 recover 兜底转成 errThumbnailClosed。
+	// 若 Close 并发关闭 jobs，通过 recover 兜底转成 ErrClosed。
 	submitted, closedErr := p.enqueue(ctx, jobs, job)
 	if closedErr != nil {
 		return nil, closedErr
@@ -121,7 +121,7 @@ func (p *nativeWorkerPool) enqueue(ctx context.Context, jobs chan nativeWorkerJo
 	defer func() {
 		if recover() != nil {
 			submitted = false
-			err = errThumbnailClosed
+			err = ErrClosed
 		}
 	}()
 	select {
