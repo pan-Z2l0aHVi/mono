@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { hasSandboxFlag } from '@greypan/codeblock-sandbox'
+import { hasSandboxFlag, resolveSandboxId } from '@greypan/codeblock-sandbox'
 import { runExampleDocsContractTests, runNavCorpusContractTests } from '@greypan/doc-demo-kit/testing'
 import type { MetaNode } from '@greypan/md-to-meta'
 import { mount } from '@vue/test-utils'
@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import { routes } from 'vue-router/auto-routes'
 
 import MetaComp from '../components/meta/index.vue'
-import { loadMeta } from '../i18n/examples'
+import { loadMeta, resolveDocSandboxNamespace } from '../i18n/examples'
 import { DEV_KIT_PKGS, getNavSectionsFromRoutes } from '../router/meta'
 
 const navSections = getNavSectionsFromRoutes(routes)
@@ -106,6 +106,15 @@ describe('中英文 sandbox 围栏对齐契约', () => {
     }
 
     expect(sandboxCount).toBeGreaterThan(0)
+  })
+
+  it('沙箱命名空间与 src/generated 嵌套输出目录口径一致（扁平模块 / README / CHANGELOG）', () => {
+    expect(resolveDocSandboxNamespace('js-kit/plugin-system')).toBe('js-kit')
+    expect(resolveDocSandboxNamespace('js-kit/README')).toBe('readme/js-kit')
+    expect(resolveDocSandboxNamespace('browser-kit/CHANGELOG')).toBe('changelog/browser-kit')
+    expect(resolveSandboxId(resolveDocSandboxNamespace('js-kit/README'), './codeblock/demo-abc.ts')).toBe(
+      'readme/js-kit/demo-abc'
+    )
   })
 })
 

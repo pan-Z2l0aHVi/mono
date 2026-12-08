@@ -27,6 +27,8 @@ import {
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { computed, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue'
 
+import { resolveDocSandboxNamespace } from '@/i18n/examples'
+
 import PressDrawIcon from '../press-draw-icon/index.vue'
 
 import CodeblockSandbox from './CodeblockSandbox.vue'
@@ -65,8 +67,7 @@ onBeforeUnmount(() => controller.dispose())
 const groupInfo = computed(() => fenceGroupInfo(props.nodes, tsJsFlavorOf))
 const sandboxId = computed(() => {
   if (!props.preview || !props.docKey || !hasSandboxFlag(groupInfo.value.meta)) return undefined
-  const namespace = props.docKey.split('/')[0] ?? ''
-  return resolveSandboxId(namespace, props.nodes[0]?.path)
+  return resolveSandboxId(resolveDocSandboxNamespace(props.docKey), props.nodes[0]?.path)
 })
 
 const sandboxRef = shallowRef<InstanceType<typeof CodeblockSandbox> | null>(null)
@@ -194,9 +195,10 @@ const copyAnnouncement = () => (copied.value === 'idle' ? '' : copyLabel())
                   <web-ui-icon
                     :icon="lucideRotateCcw"
                     :size="15"
-                    :class="
+                    :class="[
+                      'motion-reduce:transition-none [[motion=reduced]_&]:transition-none [[motion=reduced]_&]:rotate-0',
                       reloading ? '-rotate-90 transition-transform duration-300' : 'transition-transform duration-150'
-                    "
+                    ]"
                   />
                 </web-ui-button>
               </web-ui-tooltip>
