@@ -429,7 +429,7 @@ function assertPullRequestValidationIsReadOnly(workflow) {
   const pushWorkflows = Object.entries(parsed)
     .filter(([, workflow]) => workflow.triggers.some(trigger => trigger.on === 'push'))
     .map(([file]) => file)
-  assert.deepEqual(pushWorkflows, ['changeset-version.yml', 'ci.yml', 'pr-auto-update-queue.yml'])
+  assert.deepEqual(pushWorkflows, ['backend-images.yml', 'changeset-version.yml', 'ci.yml', 'pr-auto-update-queue.yml'])
   assert.deepEqual(parsed['ci.yml'].triggers.map(trigger => trigger.on).sort(compareStrings), [
     'pull_request',
     'push',
@@ -642,7 +642,7 @@ function assertPullRequestValidationIsReadOnly(workflow) {
   )
   assert.deepEqual(
     pullRequestValidation.map(([file]) => file).toSorted((a, b) => a.localeCompare(b)),
-    ['ci.yml', 'wails-verify.yml'],
+    ['backend-verify.yml', 'ci.yml', 'wails-verify.yml'],
     'all non-closed pull request workflows must remain in the read-only validation set'
   )
   for (const [file, workflow] of pullRequestValidation) {

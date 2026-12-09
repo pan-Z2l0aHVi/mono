@@ -1,0 +1,145 @@
+name: mono-backend
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '5'
+
+services:
+  caddy:
+    build:
+      context: ./caddy
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    environment:
+      ACME_EMAIL: '${ACME_EMAIL:?ACME_EMAIL is required}'
+      USER_SERVER_DOMAIN: '${USER_SERVER_DOMAIN:?USER_SERVER_DOMAIN is required}'
+      ANALYTICS_SERVER_DOMAIN: '${ANALYTICS_SERVER_DOMAIN:?ANALYTICS_SERVER_DOMAIN is required}'
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - user_edge_net
+      - analytics_edge_net
+    logging: *default-logging
+
+  user-server:
+    image: ghcr.io/pan-z2l0ahvi/mono/user-server:${USER_SERVER_IMAGE_TAG:?USER_SERVER_IMAGE_TAG is required}
+    restart: unless-stopped
+    stop_grace_period: 30s
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 512m
+    environment:
+      APP_ENV: 'production'
+      LOG_LEVEL: '${USER_SERVER_LOG_LEVEL:-info}'
+      HTTP_ADDR: ':8080'
+      HTTP_TRUSTED_PROXIES: '172.28.10.0/24'
+      GRPC_ADDR: ':9090'
+      GRPC_INTERNAL_TOKEN: '${GRPC_INTERNAL_TOKEN:?GRPC_INTERNAL_TOKEN is required}'
+      GRPC_TLS_CERT_FILE: '${GRPC_TLS_CERT_FILE:-}'
+      GRPC_TLS_KEY_FILE: '${GRPC_TLS_KEY_FILE:-}'
+      DATABASE_URL: '${DATABASE_URL:?DATABASE_URL is required}'
+      JWT_SECRET: '${JWT_SECRET:?JWT_SECRET is required}'
+      JWT_ISSUER: '${JWT_ISSUER:-user-server}'
+      ARGON2_MAX_CONCURRENCY: '${ARGON2_MAX_CONCURRENCY:-2}'
+      SHUTDOWN_DRAIN_DELAY: '5s'
+      SHUTDOWN_TIMEOUT: '15s'
+      GOMEMLIMIT: '420MiB'
+    # Optional gRPC TLS certificate mount (files must be readable by distroless nonroot UID 65532):
+    # volumes:
+    #   - ./certs/grpc:/certs/grpc:ro
+    networks:
+      - user_edge_net
+      - db_net
+      - grpc_net
+    logging: *default-logging
+
+  analytics-server:
+    image: ghcr.io/pan-z2l0ahvi/mono/analytics-server:${ANALYTICS_SERVER_IMAGE_TAG:?ANALYTICS_SERVER_IMAGE_TAG is required}
+    restart: unless-stopped
+    stop_grace_period: 40s
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 512m
+    environment:
+      HTTP_ADDR: ':8081'
+      LOG_FORMAT: 'json'
+      LOG_LEVEL: '${ANALYTICS_SERVER_LOG_LEVEL:-info}'
+      CORS_ALLOWED_ORIGINS: '${CORS_ALLOWED_ORIGINS:?CORS_ALLOWED_ORIGINS is required}'
+      MEMORY_SINK_CAPACITY: '${MEMORY_SINK_CAPACITY:-1000}'
+      SHUTDOWN_DRAIN_DELAY: '5s'
+      SHUTDOWN_TIMEOUT: '20s'
+      GOMEMLIMIT: '420MiB'
+    networks:
+      - analytics_edge_net
+    logging: *default-logging
+
+  postgres:
+    image: postgres:17-alpine@sha256:cc4e2396139bef278ab10859a6c70354cdf388d845381a01ca0aadce12f104c0
+    profiles:
+      - local-db
+    restart: unless-stopped
+    mem_limit: 512m
+    shm_size: 128m
+    environment:
+      POSTGRES_USER: '${POSTGRES_USER:-user_server}'
+      POSTGRES_PASSWORD: '${POSTGRES_PASSWORD:-}'
+      POSTGRES_DB: '${POSTGRES_DB:-user_server}'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER:-user_server} -d $${POSTGRES_DB:-user_server}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - db_net
+    logging: *default-logging
+
+networks:
+  user_edge_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.10.0/24
+  analytics_edge_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.11.0/24
+  db_net:
+    driver: bridge
+    internal: true
+  grpc_net:
+    driver: bridge
+    internal: true
+
+volumes:
+  caddy_data:
+  caddy_config:
+  postgres_data:
