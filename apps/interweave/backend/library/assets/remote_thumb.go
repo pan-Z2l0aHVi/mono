@@ -1088,7 +1088,14 @@ func (t *ThumbnailStore) getOrBuildRemoteAudioArtworkThumbnail(
 			t.recordRemoteNegCacheIfGenMatchesWithErr(sourceID, gen, locHash, ErrUnsupportedThumbnail)
 			return nil, ErrUnsupportedThumbnail
 		}
-		return decodeRemoteImageWithFallback(flightCtx, raw, location, remoteMasterTier)
+		decoded, decErr := decodeRemoteImageWithFallback(flightCtx, raw, location, remoteMasterTier)
+		if decErr != nil {
+			if errors.Is(decErr, ErrUnsupportedThumbnail) {
+				t.recordRemoteNegCacheIfGenMatchesWithErr(sourceID, gen, locHash, ErrUnsupportedThumbnail)
+			}
+			return nil, decErr
+		}
+		return decoded, nil
 	})
 	if err != nil {
 		if ctx.Err() != nil {

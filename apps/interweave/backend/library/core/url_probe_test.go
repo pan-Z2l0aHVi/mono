@@ -509,3 +509,23 @@ func TestPendingURLProberCapsLargeRetryAfterAndSkipsWhenExceedsTimeout(t *testin
 		t.Fatalf("expected immediate fallback when cooldown exceeds timeout, got (%q, %v) in %v", kind, ok, time.Since(start))
 	}
 }
+
+func TestPendingURLProberCleansUpHostSemaphoresAfterCompletion(t *testing.T) {
+	prober := newPendingURLProber(&stubURLHeaderProber{
+		fn: func(_ context.Context, _ string) (remote.StreamResult, error) {
+			return remote.StreamResult{StatusCode: http.StatusOK, ContentType: "image/png"}, nil
+		},
+	})
+	for i := 0; i < 5; i++ {
+		kind, ok := prober.Probe(context.Background(), fmt.Sprintf("https://host-%d.example.com/item", i))
+		if !ok || kind != storage.ResourceKindImage {
+			t.Fatalf("Probe host-%d = (%q, %v), want image/true", i, kind, ok)
+		}
+	}
+	prober.mu.Lock()
+	remaining := len(prober.hostSems)
+	prober.mu.Unlock()
+	if remaining != 0 {
+		t.Fatalf("expected hostSems to be cleaned up after completion, got %d entries", remaining)
+	}
+}

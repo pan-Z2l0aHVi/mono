@@ -78,7 +78,7 @@ type pendingURLProber struct {
 	cache         map[string]*list.Element
 	lru           *list.List
 	inflight      map[string]*urlProbeCall
-	hostSems      map[string]chan struct{}
+	hostSems      map[string]*hostSemEntry
 	hostCooldowns map[string]time.Time
 }
 
@@ -100,7 +100,7 @@ func newPendingURLProber(prober URLHeaderProber) *pendingURLProber {
 		cache:              make(map[string]*list.Element, 64),
 		lru:                list.New(),
 		inflight:           make(map[string]*urlProbeCall),
-		hostSems:           make(map[string]chan struct{}),
+		hostSems:           make(map[string]*hostSemEntry),
 		hostCooldowns:      make(map[string]time.Time),
 	}
 }
@@ -158,15 +158,33 @@ func (p *pendingURLProber) storeCache(location string, kind storage.ResourceKind
 	}
 }
 
-func (p *pendingURLProber) hostSemaphore(host string) chan struct{} {
+type hostSemEntry struct {
+	sem  chan struct{}
+	refs int
+}
+
+func (p *pendingURLProber) acquireHostSemaphore(host string) *hostSemEntry {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	sem, ok := p.hostSems[host]
+	entry, ok := p.hostSems[host]
 	if !ok {
-		sem = make(chan struct{}, p.hostConcurrency)
-		p.hostSems[host] = sem
+		entry = &hostSemEntry{sem: make(chan struct{}, p.hostConcurrency)}
+		p.hostSems[host] = entry
 	}
-	return sem
+	entry.refs++
+	return entry
+}
+
+func (p *pendingURLProber) releaseHostSemaphoreRef(host string, entry *hostSemEntry) {
+	if host == "" || entry == nil {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	entry.refs--
+	if entry.refs <= 0 && len(entry.sem) == 0 && p.hostSems[host] == entry {
+		delete(p.hostSems, host)
+	}
 }
 
 func (p *pendingURLProber) hostCooldownRemaining(host string) time.Duration {
@@ -281,7 +299,7 @@ func (p *pendingURLProber) runProbe(probeCtx context.Context, location string) s
 
 	// 若该 host 处于 429 Retry-After 冷却期，在剩余超时预算内短暂等待；超时预算不足则直接跳过本次探测。
 	if wait := p.hostCooldownRemaining(host); wait > 0 {
-		if deadline, ok := probeCtx.Deadline(); ok && p.now().Add(wait).After(deadline) {
+		if deadline, ok := probeCtx.Deadline(); ok && time.Until(deadline) < wait {
 			return storage.ResourceKindWeb
 		}
 		timer := time.NewTimer(wait)
@@ -294,12 +312,12 @@ func (p *pendingURLProber) runProbe(probeCtx context.Context, location string) s
 	}
 
 	// 先申请单域名槽位(6)，再申请全局槽位(12)：避免同一域名占满全部 12 个全局槽位导致其他域名饥饿。
-	var hostSem chan struct{}
 	if host != "" {
-		hostSem = p.hostSemaphore(host)
+		entry := p.acquireHostSemaphore(host)
+		defer p.releaseHostSemaphoreRef(host, entry)
 		select {
-		case hostSem <- struct{}{}:
-			defer func() { <-hostSem }()
+		case entry.sem <- struct{}{}:
+			defer func() { <-entry.sem }()
 		case <-probeCtx.Done():
 			return storage.ResourceKindWeb
 		}

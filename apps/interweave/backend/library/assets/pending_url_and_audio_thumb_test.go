@@ -3,6 +3,7 @@ package assets
 import (
 	"bytes"
 	"context"
+	"errors"
 	"image"
 	"image/color"
 	"image/jpeg"
@@ -167,5 +168,40 @@ func TestHandlerServesExtensionlessPendingURLThumbnailViaProbedKindResolver(t *t
 	}
 	if ct := recAfter.Header().Get("Content-Type"); ct != "image/jpeg" {
 		t.Fatalf("with resolver Content-Type=%q, want image/jpeg", ct)
+	}
+}
+
+func TestGetOrBuildURLThumbnailAudioDecodeFailureRecordsNegativeCache(t *testing.T) {
+	store, err := NewThumbnailStore(t.TempDir())
+	if err != nil {
+		t.Fatalf("NewThumbnailStore: %v", err)
+	}
+	defer store.Close()
+
+	fetcher := &stubRemoteAudioFetcher{artwork: []byte("not-a-valid-image-payload")}
+	store.SetRemoteFetcher(fetcher)
+
+	// 首次请求解码失败，应返回 ErrUnsupportedThumbnail 并记录负缓存。
+	asset, err := store.GetOrBuildURLThumbnail(context.Background(), "src-audio-bad", "https://cdn.example.com/corrupt.mp3", storage.ResourceKindAudio, 256)
+	if !errors.Is(err, ErrUnsupportedThumbnail) {
+		t.Fatalf("corrupt audio artwork err=%v, want ErrUnsupportedThumbnail", err)
+	}
+	if asset != nil {
+		_ = asset.Close()
+	}
+	if fetcher.calls != 1 {
+		t.Fatalf("FetchAudioArtwork calls=%d, want 1", fetcher.calls)
+	}
+
+	// 二次请求应命中负缓存，直接返回 ErrUnsupportedThumbnail 且不再重复拉取整段音频。
+	asset2, err := store.GetOrBuildURLThumbnail(context.Background(), "src-audio-bad", "https://cdn.example.com/corrupt.mp3", storage.ResourceKindAudio, 256)
+	if !errors.Is(err, ErrUnsupportedThumbnail) {
+		t.Fatalf("second corrupt audio artwork err=%v, want ErrUnsupportedThumbnail", err)
+	}
+	if asset2 != nil {
+		_ = asset2.Close()
+	}
+	if fetcher.calls != 1 {
+		t.Fatalf("expected negative cache hit without re-fetching audio, calls=%d, want 1", fetcher.calls)
 	}
 }

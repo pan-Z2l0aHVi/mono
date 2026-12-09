@@ -107,7 +107,7 @@ func WithProxy(proxy ProxyFunc) FetcherOption {
 func NewFetcher(options ...FetcherOption) *Fetcher {
 	f := &Fetcher{client: &http.Client{
 		Timeout:   10 * time.Second,
-		Transport: newPooledTransport(nil),
+		Transport: newPooledTransport(http.ProxyFromEnvironment),
 	}}
 	for _, option := range options {
 		option(f)
