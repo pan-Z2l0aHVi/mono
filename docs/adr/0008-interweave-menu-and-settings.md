@@ -1,3 +1,5 @@
+<!-- cspell:ignore HMENU HTMAXBUTTON -->
+
 # ADR-0008: Interweave 顶部菜单、Go 拥有设置与 Win11 Snap 特殊处理
 
 - **Date**: 2026-11-14

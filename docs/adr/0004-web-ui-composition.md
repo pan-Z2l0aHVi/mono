@@ -33,7 +33,7 @@ Overlay 组件族共享滚动锁定与焦点管理两类横切行为，按组件
 2. **menu 族关闭态隐藏**：通过 slot 属性改写实现「未分配 → 不渲染」，节点留在原位。
 3. **slot 属性边界约束**：组件对消费者节点的写入仅限上述两类，其余公开 DOM 属性一律不得写入。
 
-## 5. Group 管理（`@lit/context` 下行通道）
+## 5. Group 管理（@lit/context 下行通道）
 
 受管子元素组合（segmented、radio-group、checkbox-group、button-group）使用 `ContextProvider` / `ContextConsumer`（`@lit/context`）：
 

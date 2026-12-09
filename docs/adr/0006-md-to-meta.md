@@ -1,4 +1,4 @@
-# ADR-0006: 通用 markdown 结构化引擎 `md-to-meta`
+# ADR-0006: 通用 markdown 结构化引擎 md-to-meta
 
 - **Date**: 2026-11-01
 - **Status**: 已接受
