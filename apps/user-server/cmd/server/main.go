@@ -30,6 +30,11 @@ import (
 	"google.golang.org/grpc/health"
 )
 
+var (
+	version = "dev"
+	commit  = "none"
+)
+
 const (
 	httpReadHeaderTimeout = 5 * time.Second
 	httpReadTimeout       = 10 * time.Second
@@ -62,7 +67,7 @@ func run() error {
 		gin.SetMode(gin.ReleaseMode)
 	}
 
-	logger.Info("starting user-server", "config", cfg)
+	logger.Info("starting user-server", "version", version, "commit", commit, "config", cfg)
 
 	pool, err := initDatabase(context.Background(), cfg, logger)
 	if err != nil {

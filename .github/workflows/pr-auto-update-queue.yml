@@ -9,7 +9,7 @@ on:
   push:
     branches: [main]
   workflow_run:
-    workflows: [CI, Verify Wails Desktop]
+    workflows: [CI, Verify Wails Desktop, Verify Backend Images]
     types: [completed]
   workflow_dispatch:
 

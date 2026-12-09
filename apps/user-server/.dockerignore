@@ -1,0 +1,19 @@
+# Local secrets and environment files
+.env
+.env.*
+
+# Tests, coverage, and local development files
+**/*_test.go
+coverage.*
+*.out
+compose.yaml
+README.md
+package.json
+
+# VCS and editor artifacts
+.git
+.gitignore
+.DS_Store
+*.log
+tmp/
+dist/

@@ -35,6 +35,7 @@ func NewRouter(deps RouterDeps) *gin.Engine {
 	}
 
 	r := gin.New()
+	_ = r.SetTrustedProxies(nil)
 	r.Use(
 		middleware.RequestID(),
 		middleware.Recovery(logger),

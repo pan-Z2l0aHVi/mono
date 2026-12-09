@@ -235,6 +235,19 @@
     "xsel",
     "esac",
     "unreviewed",
-    "uutils"
+    "uutils",
+    // 后端 Go 服务容器化构建、GHCR 与 Docker Compose / Caddy 标识符。
+    "ahvi",
+    "buildx",
+    "elif",
+    "GOMEMLIMIT",
+    "GOTOOLCHAIN",
+    "isready",
+    "ldflags",
+    "mholt",
+    "pids",
+    "TARGETOS",
+    "tmpfs",
+    "xcaddy"
   ]
 }

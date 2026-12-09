@@ -25,6 +25,11 @@ import (
 	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/worker"
 )
 
+var (
+	version = "dev"
+	commit  = "none"
+)
+
 const (
 	httpReadHeaderTimeout = 5 * time.Second
 	httpReadTimeout       = 10 * time.Second
@@ -212,7 +217,7 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger, onListen f
 	}
 
 	errCh := make(chan error, 1)
-	logger.Info("HTTP server listening", "addr", listener.Addr().String(), "storage_driver", cfg.StorageDriver, "run_mode", cfg.RunMode)
+	logger.Info("HTTP server listening", "addr", listener.Addr().String(), "storage_driver", cfg.StorageDriver, "run_mode", cfg.RunMode, "version", version, "commit", commit)
 	if onListen != nil {
 		onListen(listener.Addr().String())
 	}

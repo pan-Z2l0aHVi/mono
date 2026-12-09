@@ -1,0 +1,280 @@
+name: Backend Images
+
+on:
+  push:
+    branches: [main]
+    tags:
+      - '*-server/v*'
+  workflow_dispatch:
+    inputs:
+      service:
+        description: Target backend service to rebuild from main
+        required: true
+        type: choice
+        options:
+          - user-server
+          - analytics-server
+      publish_edge:
+        description: Also move the `edge` tag to this build (default false)
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    outputs:
+      services: ${{ steps.plan.outputs.services }}
+      has_services: ${{ steps.plan.outputs.has_services }}
+      owner_lower: ${{ steps.plan.outputs.owner_lower }}
+      mode: ${{ steps.plan.outputs.mode }}
+      track: ${{ steps.plan.outputs.track }}
+      version: ${{ steps.plan.outputs.version }}
+      short_sha: ${{ steps.plan.outputs.short_sha }}
+      publish_edge: ${{ steps.plan.outputs.publish_edge }}
+      publish_latest: ${{ steps.plan.outputs.publish_latest }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Resolve target services, release semantics, and Go version parity
+        id: plan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          REF_NAME: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+          OWNER: ${{ github.repository_owner }}
+          INPUT_SERVICE: ${{ inputs.service }}
+          INPUT_PUBLISH_EDGE: ${{ inputs.publish_edge }}
+        run: |
+          set -euo pipefail
+
+          ALLOWLIST=("user-server" "analytics-server")
+          is_allowed() {
+            local candidate="$1"
+            for svc in "${ALLOWLIST[@]}"; do
+              if [ "$svc" = "$candidate" ]; then
+                return 0
+              fi
+            done
+            return 1
+          }
+
+          OWNER_LOWER="$(echo "$OWNER" | tr '[:upper:]' '[:lower:]')"
+          SHORT_SHA="$(git rev-parse --short=7 "$SHA")"
+          MODE=""
+          TRACK=""
+          VERSION="sha-${SHORT_SHA}"
+          PUBLISH_EDGE="false"
+          PUBLISH_LATEST="false"
+          SELECTED=()
+
+          if [ "$EVENT_NAME" = "push" ] && [[ "$REF" == refs/heads/main ]]; then
+            MODE="main"
+            TRACK="main"
+            PUBLISH_EDGE="true"
+
+            if [ -z "$BEFORE_SHA" ] || [ "$BEFORE_SHA" = "0000000000000000000000000000000000000000" ]; then
+              CHANGED="$(git diff-tree --no-commit-id --name-only -r "$SHA")"
+            else
+              CHANGED="$(git diff --name-only "${BEFORE_SHA}..${SHA}")"
+            fi
+
+            if echo "$CHANGED" | grep -Eq '^(\.github/workflows/backend-images\.yml|\.mise\.toml)$'; then
+              SELECTED=("${ALLOWLIST[@]}")
+            else
+              for svc in "${ALLOWLIST[@]}"; do
+                if echo "$CHANGED" | grep -q "^apps/${svc}/"; then
+                  SELECTED+=("$svc")
+                fi
+              done
+            fi
+
+          elif [ "$EVENT_NAME" = "push" ] && [[ "$REF" == refs/tags/* ]]; then
+            MODE="tag"
+            TRACK="release"
+
+            TAG_REGEX='^([a-z0-9-]+-server)/v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$'
+            if ! [[ "$REF_NAME" =~ $TAG_REGEX ]]; then
+              echo "::error::Invalid release tag '${REF_NAME}'. Expected '<service>/vX.Y.Z' or '<service>/vX.Y.Z-<prerelease>'."
+              exit 1
+            fi
+
+            SVC="${BASH_REMATCH[1]}"
+            VERSION="${REF_NAME#${SVC}/v}"
+            if ! is_allowed "$SVC"; then
+              echo "::error::Service '${SVC}' is not in backend-images.yml ALLOWLIST"
+              exit 1
+            fi
+
+            # Ensure release tag commit is on main ancestry.
+            git fetch origin main || true
+            if ! git merge-base --is-ancestor "$SHA" origin/main; then
+              echo "::error::Release tag '${REF_NAME}' (${SHA}) is not an ancestor of origin/main"
+              exit 1
+            fi
+
+            SELECTED=("$SVC")
+
+            # Only stable SemVer tags (no prerelease suffix after stripping `<service>/v`)
+            # that are >= the highest existing stable tag for this service may update `latest`.
+            if [[ "$VERSION" != *-* ]]; then
+              STABLE_REGEX="^${SVC}/v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+              HIGHEST_STABLE="$(
+                git tag --list "${SVC}/v*" \
+                  | grep -E "$STABLE_REGEX" \
+                  | sed "s|^${SVC}/v||" \
+                  | sort -V -r \
+                  | head -n 1
+              )"
+              if [ "$HIGHEST_STABLE" = "$VERSION" ]; then
+                PUBLISH_LATEST="true"
+              fi
+            fi
+
+          elif [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            MODE="dispatch"
+            TRACK="main"
+            if [ "$REF" != "refs/heads/main" ]; then
+              echo "::error::workflow_dispatch is only permitted on refs/heads/main (got '${REF}')"
+              exit 1
+            fi
+            if ! is_allowed "$INPUT_SERVICE"; then
+              echo "::error::Invalid service '${INPUT_SERVICE}'"
+              exit 1
+            fi
+            SELECTED=("$INPUT_SERVICE")
+            if [ "$INPUT_PUBLISH_EDGE" = "true" ]; then
+              PUBLISH_EDGE="true"
+            fi
+          fi
+
+          # Go version parity gate: verify Dockerfile builder image matches `.mise.toml` [tools].go.
+          MISE_GO_VERSION="$(
+            awk '
+              /^\[tools\]/ { in_tools=1; next }
+              /^\[/ { in_tools=0 }
+              in_tools && /^go[[:space:]]*=[[:space:]]*"[^"]+"/ {
+                sub(/^[^"]*"/, ""); sub(/".*$/, ""); print; exit
+              }
+            ' .mise.toml
+          )"
+          if [ -z "$MISE_GO_VERSION" ]; then
+            echo "::error::Failed to parse [tools].go from .mise.toml"
+            exit 1
+          fi
+
+          for svc in "${SELECTED[@]}"; do
+            DF="apps/${svc}/Dockerfile"
+            if [ ! -f "$DF" ]; then
+              echo "::error::Missing Dockerfile at ${DF}"
+              exit 1
+            fi
+            if ! grep -Eq "^FROM[[:space:]]+(--platform=[^[:space:]]+[[:space:]]+)?golang:${MISE_GO_VERSION}-alpine(@sha256:[0-9a-f]{64})?[[:space:]]+AS[[:space:]]+builder$" "$DF"; then
+              echo "::error::${DF} Go builder image does not match .mise.toml go=${MISE_GO_VERSION}"
+              exit 1
+            fi
+          done
+
+          if [ "${#SELECTED[@]}" -eq 0 ]; then
+            SERVICES_JSON="[]"
+            HAS_SERVICES="false"
+          else
+            SERVICES_JSON="$(printf '%s\n' "${SELECTED[@]}" | jq -R . | jq -sc .)"
+            HAS_SERVICES="true"
+          fi
+
+          {
+            echo "services=${SERVICES_JSON}"
+            echo "has_services=${HAS_SERVICES}"
+            echo "owner_lower=${OWNER_LOWER}"
+            echo "mode=${MODE}"
+            echo "track=${TRACK}"
+            echo "version=${VERSION}"
+            echo "short_sha=${SHORT_SHA}"
+            echo "publish_edge=${PUBLISH_EDGE}"
+            echo "publish_latest=${PUBLISH_LATEST}"
+          } >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: resolve
+    if: needs.resolve.outputs.has_services == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        service: ${{ fromJson(needs.resolve.outputs.services) }}
+    concurrency:
+      group: backend-images-${{ needs.resolve.outputs.track }}-${{ matrix.service }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify immutable SemVer tag does not already exist in GHCR
+        if: needs.resolve.outputs.mode == 'tag'
+        env:
+          IMAGE_REF: ghcr.io/${{ needs.resolve.outputs.owner_lower }}/mono/${{ matrix.service }}:${{ needs.resolve.outputs.version }}
+        run: |
+          set +e
+          OUT="$(docker buildx imagetools inspect "$IMAGE_REF" 2>&1)"
+          RC=$?
+          set -e
+          if [ "$RC" -eq 0 ]; then
+            echo "::error::Immutable release tag ${IMAGE_REF} already exists in GHCR; refusing to overwrite."
+            exit 1
+          fi
+          if echo "$OUT" | grep -Eqi 'MANIFEST_UNKNOWN|manifest unknown|not found'; then
+            echo "Verified ${IMAGE_REF} does not yet exist in GHCR."
+            exit 0
+          fi
+          echo "::error::Fail-Closed: unexpected error inspecting ${IMAGE_REF}: ${OUT}"
+          exit 1
+
+      - name: Extract OCI metadata (${{ matrix.service }})
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/${{ needs.resolve.outputs.owner_lower }}/mono/${{ matrix.service }}
+          tags: |
+            type=raw,value=sha-${{ needs.resolve.outputs.short_sha }}
+            type=raw,value=edge,enable=${{ needs.resolve.outputs.publish_edge == 'true' }}
+            type=raw,value=${{ needs.resolve.outputs.version }},enable=${{ needs.resolve.outputs.mode == 'tag' }}
+            type=raw,value=latest,enable=${{ needs.resolve.outputs.publish_latest == 'true' }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ needs.resolve.outputs.version }}
+
+      - name: Build and push multi-arch OCI image (${{ matrix.service }})
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: apps/${{ matrix.service }}
+          file: apps/${{ matrix.service }}/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            VERSION=${{ needs.resolve.outputs.version }}
+            COMMIT=${{ needs.resolve.outputs.short_sha }}
+          provenance: mode=max
+          sbom: true
