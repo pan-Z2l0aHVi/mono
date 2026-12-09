@@ -1,5 +1,5 @@
 import type { NavItem, NavSection } from '../nav'
-import { createNavSearchItems, type SearchItem } from '../search'
+import { createNavSearchItems, type SearchItem } from '../search/items'
 
 export type NavSectionId = 'general' | 'layout' | 'form' | 'display' | 'feedback'
 

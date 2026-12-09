@@ -20,7 +20,6 @@ export * from '@/components/grouped-text'
 export * from '@/components/icon'
 export * from '@/components/image-preview'
 export * from '@/components/input'
-export * from '@/shared/expanding-field'
 export * from '@/components/input-number'
 export * from '@/components/layout'
 export * from '@/components/middle-ellipsis'
@@ -43,7 +42,8 @@ export * from '@/components/svg-draw-lines'
 export * from '@/components/switch'
 export * from '@/components/tooltip'
 
-// 公共事件类型：供 Vue 命名 handler 等无法从上下文推导 $event 的位置显式标注。
+// 共享行为原语与公共事件类型：供宿主工具条与 Vue 命名 handler 等位置显式消费。
+export * from '@/shared/expanding-field'
 export type { FieldVariant } from '@/shared/field-variant'
 export type { WebUiEvent, WebUiEventName } from '@/types/utils'
 

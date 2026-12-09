@@ -191,7 +191,7 @@ test('NAV_SECTIONS 声明的组件 slug 唯一且所有 docs 与 subdoc 归属�
       assert.ok(availableDocs.has(doc), `NAV_SECTIONS 条目 ${slug} 引用的文档 ${doc} 不存在于生成语料中`)
     }
   }
-  assert.ok(count > 0, '未从 nav.ts 解析到任何组件条目：契约校验空转')
+  assert.ok(count > 0, '未从 web-ui-catalog/index.ts 解析到任何组件条目：契约校验空转')
 
   const subdocBlock = navSource.match(/COMPONENT_SUBDOC_CATALOG[^=]*=\s*Object\.freeze\(\[([\s\S]*?)\]\)/u)?.[1] ?? ''
   const subdocPattern = /slug:\s*'([a-z0-9-]+)'[^}]*?canonicalParent:\s*'([a-z0-9-]+)'/gu

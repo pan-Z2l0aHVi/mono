@@ -3,6 +3,7 @@ import path from 'node:path'
 
 import { describe, expect, it } from 'vite-plus/test'
 
+// `NavItem`/`NavSection` 是通用导航结构类型，`NAV_SECTIONS` 是 `web-ui` 站点的默认目录数据。
 import type { NavItem, NavSection } from '../nav'
 import { NAV_SECTIONS } from '../web-ui-catalog'
 
