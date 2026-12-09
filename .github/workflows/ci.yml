@@ -390,8 +390,8 @@ jobs:
     # 模型步骤自己带 continue-on-error；job 级不再吞掉预检、落结论与上传的失败。
     # 审查 job 使用 Node 直调 API 两段式引擎（无外部 CLI action / drop-sudo），直接运行在 ubuntu-latest。
     runs-on: ubuntu-latest
-    # 直调两段式引擎实测常规与 60+ 文件大 PR 均在 1–4 分钟内完成；20 分钟兜住最坏重试路径并防网络僵死占队。
-    timeout-minutes: 20
+    # 1M 上下文预算 + effort=high 下大 PR 单轮上限 10 分钟（配合 120s 流式空闲超时防僵死）；45 分钟兜住两轮各重试 1 次（4×10 分钟）及 setup/落结论开销。
+    timeout-minutes: 45
     permissions:
       contents: read
       pull-requests: read

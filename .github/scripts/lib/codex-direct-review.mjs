@@ -28,7 +28,8 @@ export const CONTEXT_GREP_MAX_MATCHES = 40
 export const CONTEXT_GREP_MAX_PER_FILE = 20
 export const CONTEXT_SUBPROCESS_TIMEOUT_MS = 5_000
 
-export const DIRECT_HTTP_TIMEOUT_MS = 300_000
+export const DIRECT_HTTP_TIMEOUT_MS = 600_000
+export const DIRECT_STREAM_IDLE_TIMEOUT_MS = 120_000
 export const DIRECT_TURN_RETRY_LIMIT = 1
 export const DIRECT_RETRY_BACKOFF_MS = 3_000
 export const DIRECT_PROGRESS_INTERVAL_MS = 10_000
@@ -1471,13 +1472,82 @@ export function parseResponsesSsePayload(rawText, { apiKey = '', extraSecrets = 
   return consumer.finalize()
 }
 
-async function readResponsesSseStream(response, { apiKey, extraSecrets = [], onProgress }) {
+function createRequestTimeoutGuard(timeoutMs, idleTimeoutMs) {
+  const controller = new AbortController()
+  const hasTotalTimeout = Number.isFinite(timeoutMs) && timeoutMs > 0
+  const hasIdleTimeout =
+    Number.isFinite(idleTimeoutMs) && idleTimeoutMs > 0 && (!hasTotalTimeout || idleTimeoutMs < timeoutMs)
+  let totalTimer = null
+  let idleTimer = null
+  let cleared = false
+
+  const clear = () => {
+    cleared = true
+    if (totalTimer !== null) {
+      clearTimeout(totalTimer)
+      totalTimer = null
+    }
+    if (idleTimer !== null) {
+      clearTimeout(idleTimer)
+      idleTimer = null
+    }
+  }
+
+  const abortWith = message => {
+    if (controller.signal.aborted) return
+    clear()
+    controller.abort(new DOMException(message, 'TimeoutError'))
+  }
+
+  const resetIdleTimer = () => {
+    if (!hasIdleTimeout || cleared || controller.signal.aborted) return
+    if (idleTimer !== null) clearTimeout(idleTimer)
+    idleTimer = setTimeout(() => {
+      abortWith(`Responses API stream idle timeout after ${idleTimeoutMs}ms`)
+    }, idleTimeoutMs)
+    if (typeof idleTimer.unref === 'function') idleTimer.unref()
+  }
+
+  if (hasTotalTimeout) {
+    totalTimer = setTimeout(() => {
+      abortWith(`Responses API request exceeded total timeout of ${timeoutMs}ms`)
+    }, timeoutMs)
+    if (typeof totalTimer.unref === 'function') totalTimer.unref()
+  }
+  resetIdleTimer()
+
+  return {
+    signal: controller.signal,
+    touch: resetIdleTimer,
+    clear
+  }
+}
+
+async function readResponsesSseStream(response, { apiKey, extraSecrets = [], onProgress, signal, onChunk }) {
   const consumer = createSseResponseConsumer({ apiKey, extraSecrets, onProgress })
   const decoder = new TextDecoder()
+  const iterator = response.body[Symbol.asyncIterator]()
   let buffer = ''
+  let onAbort = null
+  const abortPromise = signal
+    ? new Promise((_, reject) => {
+        if (signal.aborted) {
+          reject(signal.reason ?? new DOMException('The operation was aborted due to timeout', 'TimeoutError'))
+          return
+        }
+        onAbort = () => {
+          reject(signal.reason ?? new DOMException('The operation was aborted due to timeout', 'TimeoutError'))
+        }
+        signal.addEventListener('abort', onAbort, { once: true })
+      })
+    : null
 
   try {
-    for await (const chunk of response.body) {
+    while (true) {
+      const nextStep = abortPromise ? Promise.race([iterator.next(), abortPromise]) : iterator.next()
+      const { value: chunk, done } = await nextStep
+      if (done) break
+      if (typeof onChunk === 'function') onChunk()
       const piece = typeof chunk === 'string' ? chunk : decoder.decode(chunk, { stream: true })
       buffer += piece
       let match
@@ -1489,11 +1559,18 @@ async function readResponsesSseStream(response, { apiKey, extraSecrets = [], onP
     }
     buffer += decoder.decode()
   } catch (failure) {
+    if (typeof iterator.return === 'function') {
+      iterator.return().catch(() => {})
+    }
     const error = new Error(
       `Responses API stream read error: ${sanitizeDirectError(failure, apiKey, 500, extraSecrets)}`
     )
     error.retryable = true
     throw error
+  } finally {
+    if (signal && onAbort) {
+      signal.removeEventListener('abort', onAbort)
+    }
   }
 
   if (buffer.trim() !== '') consumer.consumeFrame(buffer)
@@ -1577,6 +1654,7 @@ export async function callResponsesApi({
   schema,
   stream = true,
   timeoutMs = DIRECT_HTTP_TIMEOUT_MS,
+  idleTimeoutMs = DIRECT_STREAM_IDLE_TIMEOUT_MS,
   onProgress,
   fetchImpl = globalThis.fetch
 }) {
@@ -1643,9 +1721,11 @@ export async function callResponsesApi({
   // Chat Completions 兼容降级：1 次初始请求 + 最多 3 个独立开关（json_schema / reasoning_effort / stream_options）各降级 1 次。
   const maxCompatAttempts = protocol === 'chat-completions' ? 4 : 1
   let response = null
+  let timeoutGuard = null
 
   for (let compatAttempt = 0; compatAttempt < maxCompatAttempts; compatAttempt += 1) {
     const body = buildBody(compatFlags)
+    timeoutGuard = createRequestTimeoutGuard(timeoutMs, idleTimeoutMs)
     try {
       response = await fetchImpl(url, {
         method: 'POST',
@@ -1656,9 +1736,11 @@ export async function callResponsesApi({
           Accept: stream ? 'text/event-stream, application/json' : 'application/json'
         },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(timeoutMs)
+        signal: timeoutGuard.signal
       })
+      timeoutGuard.touch()
     } catch (failure) {
+      timeoutGuard.clear()
       const error = new Error(`Responses API network error: ${sanitizeDirectError(failure, apiKey, 500, extraSecrets)}`)
       error.retryable = true
       throw error
@@ -1671,6 +1753,8 @@ export async function callResponsesApi({
       rawErrorBody = await response.text()
     } catch (failure) {
       rawErrorBody = sanitizeDirectError(failure, apiKey, 500, extraSecrets)
+    } finally {
+      timeoutGuard.clear()
     }
     let detail = rawErrorBody
     try {
@@ -1717,7 +1801,17 @@ export async function callResponsesApi({
     response.body &&
     typeof response.body[Symbol.asyncIterator] === 'function'
   ) {
-    return readResponsesSseStream(response, { apiKey, extraSecrets, onProgress })
+    try {
+      return await readResponsesSseStream(response, {
+        apiKey,
+        extraSecrets,
+        onProgress,
+        signal: timeoutGuard.signal,
+        onChunk: () => timeoutGuard.touch()
+      })
+    } finally {
+      timeoutGuard.clear()
+    }
   }
 
   let rawBody
@@ -1729,6 +1823,8 @@ export async function callResponsesApi({
     )
     error.retryable = true
     throw error
+  } finally {
+    timeoutGuard.clear()
   }
 
   if (/^(?:event|data):/mu.test(rawBody.trimStart())) {
@@ -1907,6 +2003,7 @@ export async function runDirectReview({
   const rawMaxOutput = Number.parseInt(String(env.CODEX_REVIEW_MAX_OUTPUT_TOKENS ?? ''), 10)
   const maxOutputTokens = Number.isInteger(rawMaxOutput) && rawMaxOutput > 0 ? rawMaxOutput : null
   const timeoutMs = limits.httpTimeoutMs ?? DIRECT_HTTP_TIMEOUT_MS
+  const idleTimeoutMs = limits.streamIdleTimeoutMs ?? DIRECT_STREAM_IDLE_TIMEOUT_MS
   const retryLimit = limits.retryLimit ?? DIRECT_TURN_RETRY_LIMIT
   const backoffMs = limits.retryBackoffMs ?? DIRECT_RETRY_BACKOFF_MS
   const progressIntervalMs = limits.progressIntervalMs ?? DIRECT_PROGRESS_INTERVAL_MS
@@ -2029,6 +2126,7 @@ export async function runDirectReview({
           schema,
           stream: true,
           timeoutMs,
+          idleTimeoutMs,
           onProgress: ({ reasoningChars, outputChars }) => {
             const now = nowImpl()
             if (now - lastProgressAt >= progressIntervalMs) {
