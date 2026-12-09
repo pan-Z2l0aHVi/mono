@@ -255,3 +255,22 @@ func TestPgQueryStoreRollupsAndEventsPagination(t *testing.T) {
 		t.Fatalf("unexpected skewedOnly: %+v", skewedOnly)
 	}
 }
+
+func TestCeilUnixMilli(t *testing.T) {
+	t.Parallel()
+
+	exact := time.Date(2026, 12, 1, 0, 0, 0, 500_000_000, time.UTC)
+	if got, want := repository.CeilUnixMilli(exact), exact.UnixMilli(); got != want {
+		t.Fatalf("exact ms: got %d, want %d", got, want)
+	}
+
+	subLow := time.Date(2026, 12, 1, 0, 0, 0, 500_000_001, time.UTC)
+	if got, want := repository.CeilUnixMilli(subLow), exact.UnixMilli()+1; got != want {
+		t.Fatalf("sub-ms +1ns: got %d, want %d", got, want)
+	}
+
+	subHigh := time.Date(2026, 12, 1, 0, 0, 0, 500_999_999, time.UTC)
+	if got, want := repository.CeilUnixMilli(subHigh), exact.UnixMilli()+1; got != want {
+		t.Fatalf("sub-ms +999999ns: got %d, want %d", got, want)
+	}
+}

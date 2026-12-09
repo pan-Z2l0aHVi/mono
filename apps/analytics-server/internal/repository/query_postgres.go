@@ -125,10 +125,8 @@ func (s *PgQueryStore) QueryRollups(ctx context.Context, filter RollupFilter) (R
 }
 
 func (s *PgQueryStore) QueryEvents(ctx context.Context, filter EventFilter) (EventPage, error) {
-	fromUTC := filter.From.UTC()
-	toUTC := filter.To.UTC()
-	fromMs := fromUTC.UnixMilli()
-	toMs := toUTC.UnixMilli()
+	fromMs := CeilUnixMilli(filter.From.UTC())
+	toMs := CeilUnixMilli(filter.To.UTC())
 
 	upperBoundMs := toMs - 1
 	if filter.Cursor != nil && filter.Cursor.ClientTSMs < upperBoundMs {
@@ -138,7 +136,8 @@ func (s *PgQueryStore) QueryEvents(ctx context.Context, filter EventFilter) (Eve
 		return EventPage{Items: []EventItem{}}, nil
 	}
 
-	fromDay := time.Date(fromUTC.Year(), fromUTC.Month(), fromUTC.Day(), 0, 0, 0, 0, time.UTC)
+	fromTime := time.UnixMilli(fromMs).UTC()
+	fromDay := time.Date(fromTime.Year(), fromTime.Month(), fromTime.Day(), 0, 0, 0, 0, time.UTC)
 	upperTime := time.UnixMilli(upperBoundMs).UTC()
 	toDay := time.Date(upperTime.Year(), upperTime.Month(), upperTime.Day(), 0, 0, 0, 0, time.UTC)
 
@@ -237,4 +236,12 @@ func (s *PgQueryStore) QueryEvents(ctx context.Context, filter EventFilter) (Eve
 		Items:      items,
 		NextCursor: nextCursor,
 	}, nil
+}
+
+func CeilUnixMilli(t time.Time) int64 {
+	ms := t.UnixMilli()
+	if t.Nanosecond()%int(time.Millisecond) > 0 {
+		return ms + 1
+	}
+	return ms
 }

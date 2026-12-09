@@ -116,7 +116,9 @@ func rebuildOneDay(ctx context.Context, conn *pgx.Conn, day time.Time) (int64, i
 		return 0, 0, fmt.Errorf("begin rebuild-rollups tx for %s: %w", day.Format("2006-01-02"), err)
 	}
 	defer func() {
-		_ = tx.Rollback(ctx)
+		rollbackCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = tx.Rollback(rollbackCtx)
 	}()
 
 	dayStart := day
