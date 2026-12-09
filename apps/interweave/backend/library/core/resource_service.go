@@ -35,22 +35,28 @@ func isHTTPURLInput(raw string) bool {
 }
 
 // 规范化待添加文件或网络链接并复用 Resource 展示分类；支持缩略图的媒体/文档在已注入预览存储时授予短期预览 token。
+// PendingURLThumbnailKind 判定待预览 HTTP(S) URL 的资源类型及是否允许生成后端缩略图。
+// 同步纯本地判定：基于 URL 扩展名与 PDF 规则，不触发网络探测。
+func PendingURLThumbnailKind(location string) (storage.ResourceKind, bool) {
+	probeSrc := storage.SourceModel{Type: storage.SourceTypeURL, Location: location}
+	kind := ResourceKindForSource(probeSrc)
+	if URLPDFThumbnailAllowed(probeSrc) {
+		return storage.ResourceKindDocument, true
+	}
+	allowed := kind == storage.ResourceKindImage ||
+		kind == storage.ResourceKindVideo ||
+		kind == storage.ResourceKindAudio
+	return kind, allowed
+}
+
 func (s *Library) PrepareFilePreview(inputPath string) (PreparedFilePreview, error) {
 	if isHTTPURLInput(inputPath) {
 		location, err := s.ingest.normalizeInput(inputPath, storage.SourceTypeURL)
 		if err != nil {
 			return PreparedFilePreview{}, err
 		}
-		probeSrc := storage.SourceModel{Type: storage.SourceTypeURL, Location: location}
-		kind := ResourceKindForSource(probeSrc)
-		if URLPDFThumbnailAllowed(probeSrc) {
-			kind = storage.ResourceKindDocument
-		}
+		kind, allowed := PendingURLThumbnailKind(location)
 		prepared := PreparedFilePreview{Location: location, Kind: kind}
-		allowed := kind == storage.ResourceKindImage ||
-			kind == storage.ResourceKindVideo ||
-			kind == storage.ResourceKindAudio ||
-			kind == storage.ResourceKindDocument
 		if allowed && s.previews != nil {
 			token, _, thumbnailURL, err := s.previews.Register(location)
 			if err != nil {

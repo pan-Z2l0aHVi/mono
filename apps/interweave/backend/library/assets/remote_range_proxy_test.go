@@ -518,3 +518,41 @@ func TestRemoteRangeProxyTinyPrefixProbeTruncates200OK(t *testing.T) {
 		t.Fatal("valid MP4 200 OK fallback must not mark deterministic failure")
 	}
 }
+
+func TestRemoteRangeProxy_CustomUserAgent(t *testing.T) {
+	var gotUA string
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotUA = r.Header.Get("User-Agent")
+		w.Header().Set("Content-Type", "video/mp4")
+		w.Header().Set("Content-Range", "bytes 0-1/10")
+		w.WriteHeader(http.StatusPartialContent)
+		_, _ = w.Write([]byte{0x00, 0x00})
+	}))
+	defer upstream.Close()
+
+	proxy, err := NewRemoteRangeProxy(RemoteRangeProxyOptions{
+		Client:    upstream.Client(),
+		UserAgent: "CustomTestUA/1.0",
+	})
+	if err != nil {
+		t.Fatalf("NewRemoteRangeProxy: %v", err)
+	}
+	defer proxy.Close()
+
+	sess, err := proxy.Acquire(context.Background(), upstream.URL+"/clip.mp4", ".mp4")
+	if err != nil {
+		t.Fatalf("Acquire: %v", err)
+	}
+	defer sess.Release()
+
+	req, _ := http.NewRequest(http.MethodGet, sess.URL, nil)
+	req.Header.Set("Range", "bytes=0-1")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("GET proxy: %v", err)
+	}
+	_ = resp.Body.Close()
+	if gotUA != "CustomTestUA/1.0" {
+		t.Fatalf("upstream User-Agent = %q, want %q", gotUA, "CustomTestUA/1.0")
+	}
+}

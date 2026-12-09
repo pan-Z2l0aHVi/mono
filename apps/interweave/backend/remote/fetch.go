@@ -99,7 +99,7 @@ func (f *Fetcher) GetStreamConditional(ctx context.Context, targetURL string, co
 	if err != nil {
 		return StreamResult{}, err
 	}
-	req.Header.Set("User-Agent", userAgent)
+	req.Header.Set("User-Agent", DefaultUserAgent)
 	if cond.IfNoneMatch != "" {
 		req.Header.Set("If-None-Match", cond.IfNoneMatch)
 	}

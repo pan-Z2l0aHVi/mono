@@ -190,15 +190,10 @@ func (h *Handler) servePendingThumbnail(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if isHTTPURL(location) {
-		probeSrc := storage.SourceModel{Type: storage.SourceTypeURL, Location: location}
-		kind := core.ResourceKindForSource(probeSrc)
-		isRemotePDF := core.URLPDFThumbnailAllowed(probeSrc)
-		if !isThumbnailMediaKind(kind) && !isRemotePDF {
+		kind, allowed := core.PendingURLThumbnailKind(location)
+		if !allowed {
 			http.NotFound(w, r)
 			return
-		}
-		if isRemotePDF {
-			kind = storage.ResourceKindDocument
 		}
 		pendingSourceID := "pending-url-" + locationHash(location)
 		size := parseThumbnailSize(r)

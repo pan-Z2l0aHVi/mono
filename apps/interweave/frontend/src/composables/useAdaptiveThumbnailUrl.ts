@@ -395,6 +395,18 @@ export function useAdaptiveThumbnailUrl(options: UseAdaptiveThumbnailOptions) {
     const slot = slots.value[slotIdx]
     if (!el || !slot.src) return
     if (el.getAttribute('src') === slot.src && el.complete && el.naturalWidth > 0) {
+      if (slotIdx !== activeSlot.value && typeof el.decode === 'function') {
+        const expectedSrc = slot.src
+        void el
+          .decode()
+          .catch(() => undefined)
+          .finally(() => {
+            if (slots.value[slotIdx].src === expectedSrc) {
+              onSlotLoad(slotIdx)
+            }
+          })
+        return
+      }
       onSlotLoad(slotIdx)
     }
   }

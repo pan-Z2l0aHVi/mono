@@ -78,6 +78,7 @@ var allowedProgressiveVideoMIMEs = map[string]struct{}{
 // RemoteRangeProxyOptions 配置受控本机 Loopback Range 代理。
 type RemoteRangeProxyOptions struct {
 	Client      *http.Client
+	UserAgent   string
 	MaxBytes    int64
 	MaxRequests int64
 	Timeout     time.Duration
@@ -172,6 +173,7 @@ type RemoteRangeProxy struct {
 	listener    net.Listener
 	addr        string
 	client      *http.Client
+	userAgent   string
 	maxBytes    int64
 	maxRequests int64
 	timeout     time.Duration
@@ -214,12 +216,17 @@ func NewRemoteRangeProxy(opts RemoteRangeProxyOptions) (*RemoteRangeProxy, error
 	if logf == nil {
 		logf = log.Printf
 	}
+	ua := strings.TrimSpace(opts.UserAgent)
+	if ua == "" {
+		ua = rangeProxyUserAgent
+	}
 
 	baseCtx, cancelBase := context.WithCancel(context.Background())
 	p := &RemoteRangeProxy{
 		listener:    ln,
 		addr:        ln.Addr().String(),
 		client:      opts.Client,
+		userAgent:   ua,
 		maxBytes:    maxBytes,
 		maxRequests: maxReq,
 		timeout:     timeout,
@@ -409,7 +416,7 @@ func (p *RemoteRangeProxy) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, http.StatusText(http.StatusBadGateway), http.StatusBadGateway)
 		return
 	}
-	upReq.Header.Set("User-Agent", rangeProxyUserAgent)
+	upReq.Header.Set("User-Agent", p.userAgent)
 	clientRange := strings.TrimSpace(r.Header.Get("Range"))
 	var (
 		expandedPrefixProbe bool

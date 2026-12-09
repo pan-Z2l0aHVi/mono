@@ -542,9 +542,10 @@ onBeforeUnmount(() => {
             v-if="showSkeleton"
             data-thumbnail-loading
             aria-hidden="true"
-            class="absolute inset-0 flex items-center justify-center bg-black/8 dark:bg-white/10 animate-pulse pointer-events-none"
+            class="absolute inset-0 flex items-center justify-center pointer-events-none"
           >
-            <web-ui-spinner :size="18" />
+            <div class="absolute inset-0 bg-black/8 dark:bg-white/10 animate-pulse" />
+            <web-ui-spinner :size="18" class="relative z-[1]" />
           </div>
           <AdaptiveThumbnailSlots
             v-if="serverThumbActive"
@@ -617,9 +618,10 @@ onBeforeUnmount(() => {
           v-if="showSkeleton"
           data-thumbnail-loading
           aria-hidden="true"
-          class="absolute inset-0 flex items-center justify-center bg-black/8 dark:bg-white/10 animate-pulse pointer-events-none"
+          class="absolute inset-0 flex items-center justify-center pointer-events-none"
         >
-          <web-ui-spinner :size="20" />
+          <div class="absolute inset-0 bg-black/8 dark:bg-white/10 animate-pulse" />
+          <web-ui-spinner :size="20" class="relative z-[1]" />
         </div>
 
         <AdaptiveThumbnailSlots

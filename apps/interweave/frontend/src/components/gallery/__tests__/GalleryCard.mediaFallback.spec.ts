@@ -164,7 +164,10 @@ describe('GalleryCard：加载态、胶囊常驻、视频加载态时长与无�
       await nextTick()
       const skeleton = mounted.host.querySelector('[data-thumbnail-loading]')
       expect(skeleton).not.toBeNull()
+      expect(skeleton?.className).not.toContain('animate-pulse')
+      expect(skeleton?.querySelector('.animate-pulse')).not.toBeNull()
       expect(skeleton?.querySelector('web-ui-spinner')).not.toBeNull()
+      expect(skeleton?.querySelector('.animate-pulse web-ui-spinner')).toBeNull()
     } finally {
       mounted.unmount()
     }
