@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -372,5 +373,139 @@ func TestPendingURLProber429RetryAfterCooldownOnlyAffectsTargetHost(t *testing.T
 	}
 	if gap := secondHitAt.Sub(firstHitAt); gap < 100*time.Millisecond {
 		t.Fatalf("expected >=100ms 429 cooldown gap, got %v", gap)
+	}
+}
+
+func TestPrepareFilePreviewFollows302RedirectAndHandles404And500(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/redirect-photo":
+			http.Redirect(w, r, "/cdn/photo-blob", http.StatusFound)
+		case "/cdn/photo-blob":
+			w.Header().Set("Content-Type", "image/jpeg")
+			_, _ = w.Write([]byte("fake-jpeg"))
+		case "/song/outer":
+			http.Redirect(w, r, "/cdn/audio-blob", http.StatusFound)
+		case "/cdn/audio-blob":
+			w.Header().Set("Content-Type", "audio/mpeg")
+			_, _ = w.Write([]byte("fake-mp3"))
+		case "/missing":
+			w.WriteHeader(http.StatusNotFound)
+		case "/broken":
+			w.WriteHeader(http.StatusInternalServerError)
+		default:
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write([]byte("<html></html>"))
+		}
+	}))
+	defer srv.Close()
+
+	lib := NewLibrary(nil, remote.NewFetcher())
+	lib.SetPendingPreviews(newStubPreviewStore())
+
+	// 无扩展名 302 重定向到图片
+	imgRes, err := lib.PrepareFilePreviewContext(context.Background(), srv.URL+"/redirect-photo")
+	if err != nil || imgRes.Kind != storage.ResourceKindImage || imgRes.ThumbnailURL == "" || imgRes.MediaURL == "" {
+		t.Fatalf("302 image probe = (%+v, %v), want image with thumb & mediaURL", imgRes, err)
+	}
+
+	// query 参数含 .mp3 但路径无扩展名的 302 音频链接
+	audioRes, err := lib.PrepareFilePreviewContext(context.Background(), srv.URL+"/song/outer?id=3381543730.mp3")
+	if err != nil || audioRes.Kind != storage.ResourceKindAudio || audioRes.ThumbnailURL == "" {
+		t.Fatalf("302 query-param audio probe = (%+v, %v), want audio with thumb", audioRes, err)
+	}
+
+	// 404 / 500 静默回落 web，不向上抛错
+	for _, path := range []string{"/missing", "/broken"} {
+		res, err := lib.PrepareFilePreviewContext(context.Background(), srv.URL+path)
+		if err != nil || res.Kind != storage.ResourceKindWeb || res.ThumbnailURL != "" {
+			t.Fatalf("%s fallback = (%+v, %v), want web without thumb", path, res, err)
+		}
+	}
+}
+
+func TestPendingURLProberDeadLinkTimeoutDoesNotBlockFastLinkAndRespectsLRUEviction(t *testing.T) {
+	prober := newPendingURLProber(&stubURLHeaderProber{
+		fn: func(ctx context.Context, targetURL string) (remote.StreamResult, error) {
+			if strings.Contains(targetURL, "/hang") {
+				<-ctx.Done()
+				return remote.StreamResult{}, ctx.Err()
+			}
+			return remote.StreamResult{Body: &trackingBody{}, ContentType: "image/jpeg", StatusCode: http.StatusOK}, nil
+		},
+	})
+	prober.timeout = 120 * time.Millisecond
+	prober.cacheMaxEntries = 3
+
+	// 死链超时不阻塞并发快链
+	var wg sync.WaitGroup
+	var fastElapsed time.Duration
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		kind, ok := prober.Probe(context.Background(), "https://slow.example.com/hang")
+		if ok || kind != storage.ResourceKindWeb {
+			t.Errorf("dead link should timeout to web, got (%q, %v)", kind, ok)
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		start := time.Now()
+		kind, ok := prober.Probe(context.Background(), "https://fast.example.com/ok")
+		fastElapsed = time.Since(start)
+		if !ok || kind != storage.ResourceKindImage {
+			t.Errorf("fast link should succeed as image, got (%q, %v)", kind, ok)
+		}
+	}()
+	wg.Wait()
+	if fastElapsed >= 80*time.Millisecond {
+		t.Fatalf("fast link was unexpectedly delayed by dead link: %v", fastElapsed)
+	}
+
+	// LRU 容量上限淘汰最久未使用的条目（cacheMaxEntries=3）
+	prober.storeCache("https://lru.example.com/1", storage.ResourceKindImage, time.Hour)
+	prober.storeCache("https://lru.example.com/2", storage.ResourceKindImage, time.Hour)
+	prober.storeCache("https://lru.example.com/3", storage.ResourceKindImage, time.Hour)
+	// 访问 1 刷新活跃度，再写入 4 时应淘汰 2
+	if _, ok := prober.Lookup("https://lru.example.com/1"); !ok {
+		t.Fatalf("expected item 1 in cache")
+	}
+	prober.storeCache("https://lru.example.com/4", storage.ResourceKindImage, time.Hour)
+	if _, ok := prober.Lookup("https://lru.example.com/2"); ok {
+		t.Fatalf("expected least-recently-used item 2 to be evicted")
+	}
+	for _, keep := range []string{"https://lru.example.com/1", "https://lru.example.com/3", "https://lru.example.com/4"} {
+		if _, ok := prober.Lookup(keep); !ok {
+			t.Fatalf("expected %s to remain in LRU cache", keep)
+		}
+	}
+}
+
+func TestPendingURLProberCapsLargeRetryAfterAndSkipsWhenExceedsTimeout(t *testing.T) {
+	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	prober := newPendingURLProber(&stubURLHeaderProber{
+		fn: func(_ context.Context, targetURL string) (remote.StreamResult, error) {
+			return remote.StreamResult{}, &remote.HTTPStatusError{
+				URL:        targetURL,
+				StatusCode: http.StatusTooManyRequests,
+				RetryAfter: 120 * time.Second,
+			}
+		},
+	})
+	prober.now = func() time.Time { return now }
+	prober.timeout = 2 * time.Second
+
+	// 120s Retry-After 应被截断到 max429Cooldown (5s)
+	prober.Probe(context.Background(), "https://capped.example.com/a")
+	rem := prober.hostCooldownRemaining("capped.example.com")
+	if rem != pendingURLProbeMax429Cooldown {
+		t.Fatalf("cooldown=%v, want capped %v", rem, pendingURLProbeMax429Cooldown)
+	}
+
+	// 剩余冷却(5s)大于单次超时(2s)时，同 host 新链接应立刻回落 web 而不死等
+	start := time.Now()
+	kind, ok := prober.Probe(context.Background(), "https://capped.example.com/b")
+	if ok || kind != storage.ResourceKindWeb || time.Since(start) > 100*time.Millisecond {
+		t.Fatalf("expected immediate fallback when cooldown exceeds timeout, got (%q, %v) in %v", kind, ok, time.Since(start))
 	}
 }

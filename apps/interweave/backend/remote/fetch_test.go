@@ -2,6 +2,7 @@ package remote
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"io"
 	"net/http"
@@ -100,5 +101,30 @@ func TestNewFetcherUsesHTTP2PooledTransportAndParsesRetryAfter(t *testing.T) {
 	statusErr = nil
 	if !errors.As(err, &statusErr) || statusErr.StatusCode != http.StatusTooManyRequests || statusErr.RetryAfter <= 0 || statusErr.RetryAfter > 5*time.Second {
 		t.Fatalf("expected 429 with HTTP-date RetryAfter in (0,5s], got %+v (%v)", statusErr, err)
+	}
+}
+
+func TestPooledTransportNegotiatesHTTP2OverTLS(t *testing.T) {
+	var negotiatedProto string
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		negotiatedProto = r.Proto
+		w.Header().Set("Content-Type", "image/png")
+		_, _ = w.Write([]byte("ok"))
+	}))
+	srv.EnableHTTP2 = true
+	srv.StartTLS()
+	defer srv.Close()
+
+	tr := newPooledTransport(nil)
+	tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
+	f := &Fetcher{client: &http.Client{Timeout: 5 * time.Second, Transport: tr}}
+
+	res, err := f.GetStreamWithMeta(context.Background(), srv.URL+"/asset")
+	if err != nil {
+		t.Fatalf("GetStreamWithMeta HTTP/2 error: %v", err)
+	}
+	_ = res.Body.Close()
+	if negotiatedProto != "HTTP/2.0" {
+		t.Fatalf("negotiatedProto=%q, want HTTP/2.0", negotiatedProto)
 	}
 }
