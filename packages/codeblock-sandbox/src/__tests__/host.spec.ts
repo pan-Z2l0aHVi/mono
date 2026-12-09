@@ -330,4 +330,29 @@ describe('host/plugins (withLoadTimeout & withHostConsoleBridge)', () => {
 
     host.dispose()
   })
+
+  it('插件组合抛错时释放已注册的全局 message 监听与前序插件资源', () => {
+    const addSpy = vi.spyOn(window, 'addEventListener')
+    const removeSpy = vi.spyOn(window, 'removeEventListener')
+    const cleanups: string[] = []
+
+    const beforeFailure = definePlugin<{ ok: () => boolean }, HostPluginContext>(ctx => {
+      ctx.onDispose(() => cleanups.push('cleaned'))
+      return { ok: () => true }
+    })
+    const shadowSubscribe = definePlugin<{ subscribe: () => () => void }, HostPluginContext>(() => ({
+      subscribe: () => () => {}
+    }))
+
+    expect(() => defineSandboxHost({ sandboxId: 'demo' }).use(beforeFailure).use(shadowSubscribe).make()).toThrow(
+      /shadow core method/
+    )
+
+    expect(cleanups).toEqual(['cleaned'])
+    expect(removeSpy.mock.calls.filter(([type]) => type === 'message').length).toBe(
+      addSpy.mock.calls.filter(([type]) => type === 'message').length
+    )
+    addSpy.mockRestore()
+    removeSpy.mockRestore()
+  })
 })

@@ -326,12 +326,18 @@ export function defineSandboxHost(options: SandboxHostBaseOptions): SandboxHostB
       buildWithPlugins<Ext & Next>([...plugins, plugin]),
     make: (): SandboxHost & Ext => {
       const { publicCore, pluginContext, refreshInitialSrc } = createRuntime()
-      const extensions = composeSandboxPlugins({
-        label: 'host',
-        pluginContext,
-        coreKeys: CORE_HOST_KEYS,
-        plugins
-      })
+      let extensions: Record<string, unknown>
+      try {
+        extensions = composeSandboxPlugins({
+          label: 'host',
+          pluginContext,
+          coreKeys: CORE_HOST_KEYS,
+          plugins
+        })
+      } catch (error) {
+        publicCore.dispose()
+        throw error
+      }
       // 先完成插件 setup（收集 addReservedParam），再生成首帧 snapshot.src
       refreshInitialSrc()
       return { ...publicCore, ...extensions } as SandboxHost & Ext

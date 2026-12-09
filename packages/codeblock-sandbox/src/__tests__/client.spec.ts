@@ -242,14 +242,24 @@ describe('client/core & mountSandboxClient', () => {
     client.dispose()
     expect(cleanups).toEqual(['tag'])
 
-    // 同时存在于 pluginContext 的核心方法（getTheme / notifyResize）禁止遮蔽
+    // 同时存在于 pluginContext 的核心方法（getTheme / notifyResize）禁止遮蔽，且抛错时释放已注册监听与前序插件资源
+    const addSpy = vi.spyOn(window, 'addEventListener')
+    const removeSpy = vi.spyOn(window, 'removeEventListener')
+    const leakedCleanups: string[] = []
+    const beforeFailure = definePlugin<{ ok: () => boolean }, ClientPluginContext>(ctx => {
+      ctx.onDispose(() => leakedCleanups.push('cleaned'))
+      return { ok: () => true }
+    })
     const shadowGetTheme = definePlugin<{ getTheme: () => string }, ClientPluginContext>(() => ({
       getTheme: () => 'dark'
     }))
     await expect(
       defineSandboxClient({ demo: async () => {} })
+        .use(beforeFailure)
         .use(shadowGetTheme)
         .start()
     ).rejects.toThrow(/shadow core method/)
+    expect(leakedCleanups).toEqual(['cleaned'])
+    expect(removeSpy.mock.calls.length).toBeGreaterThanOrEqual(addSpy.mock.calls.length)
   })
 })

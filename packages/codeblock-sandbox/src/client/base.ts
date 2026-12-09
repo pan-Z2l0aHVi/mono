@@ -329,12 +329,18 @@ export function defineSandboxClient(
       buildWithPlugins<Ext & Next>([...plugins, plugin]),
     start: async (): Promise<SandboxClientHandle & Ext> => {
       const { publicCore, pluginContext, loadModule } = createRuntime()
-      const extensions = composeSandboxPlugins({
-        label: 'client',
-        pluginContext,
-        coreKeys: CORE_CLIENT_KEYS,
-        plugins
-      })
+      let extensions: Record<string, unknown>
+      try {
+        extensions = composeSandboxPlugins({
+          label: 'client',
+          pluginContext,
+          coreKeys: CORE_CLIENT_KEYS,
+          plugins
+        })
+      } catch (error) {
+        publicCore.dispose()
+        throw error
+      }
       await loadModule()
       return { ...publicCore, ...extensions } as SandboxClientHandle & Ext
     }
