@@ -22,7 +22,7 @@
 - `remote/`、`internal/`、`backend/native/menu/` 与 `backend/mcp/`（见 [ADR-0009](./0009-interweave-mcp-backend.md)）禁止注册 Wails Service，frontend 禁止消费其 bindings。
 - 不建立独立泛化 `bridge/` 目录；前端的「添加 URL」等操作先调 `library/`，由 `library/` 按产品规则调用 `remote/`。
 
-## 3. `library` 内部分层
+## 3. library 内部分层
 
 `backend/library/` 内部保持单向依赖 `service → assets / core`、`assets → core / storage / formatprobe`、`core → storage / remote / formatprobe`、`remote → formatprobe`：
 

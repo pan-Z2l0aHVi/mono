@@ -2,7 +2,7 @@
 
 测试编写判据见 [`.agents/skills/test-authoring/SKILL.md`](../../.agents/skills/test-authoring/SKILL.md)，生成物清单见 [`generated-artifacts.md`](./generated-artifacts.md)。
 
-## 推送前本地门禁（由 `.vite-hooks/pre-push` 自动执行）
+## 推送前本地门禁（由 .vite-hooks/pre-push 自动执行）
 
 执行 `git push` 时，`.vite-hooks/pre-push`（`pnpm run check-pre-push`）自动按双基线完成影响面校验，并在命中根共享配置时自动升级全量；常规推送前无需手工全量重跑 [`ci.yml`](../../.github/workflows/ci.yml)：
 

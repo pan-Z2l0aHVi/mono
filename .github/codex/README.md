@@ -37,7 +37,7 @@ grep -n "AUTO_RETRY_ERROR_CODES\|coverage\|attempt" .github/scripts/codex-review
 - `zero_incremental_diff`：同步 `main` 后三方合并无冲突且滤除生成物后净增量为 0 时，原样继承前次结论（含 `Block` 判定）并在评论中区分标注，不重复调用模型；安全性依赖 Merge 平面 `check` 在新合并树上全量重跑。
 - 配置指纹同时绑定运行引擎、可信基目录下的 `review.md` / `review-direct.md` / `review-findings.schema.json` / `review-turn1.schema.json` 以及可选 `CODEX_REVIEW_EXTRA_HEADERS` 模板哈希，任一契约文件缺失则 fail-closed 拒绝复用；语义边界与设计取舍见 [`review.md`](../../docs/agents/review.md#审查范围与生成物) 与 [ADR-0011](../../docs/adr/0011-codex-review-gate.md)。
 
-## 单仓 PR 自动推进队列（`pr-auto-update-queue`）
+## 单仓 PR 自动推进队列（pr-auto-update-queue）
 
 - 作用：在 `CI` 完成后按共享纯函数 `.github/scripts/lib/auto-merge-eligibility.mjs` 对满足 `0 Block / 0 Should fix / 0 Nit / 0 uncovered` 的同仓 PR 自动开启原生 `auto-merge`（或在已 `CLEAN`/`HAS_HOOKS` 时以 `sha` 锁定原子 squash 合并），不达标时自动撤销；并在下游以单头 FIFO 队列串行调用 `update-branch` 同步 `main`。详见 [ADR-0011](../../docs/adr/0011-codex-review-gate.md#零增量短路与单头-pr-自动推进队列)。
 - 仓库配置要求：
