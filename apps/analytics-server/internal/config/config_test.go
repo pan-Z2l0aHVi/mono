@@ -129,6 +129,40 @@ func TestValidateForCommand(t *testing.T) {
 	if err := cfg.ValidateForCommand("serve"); err != nil {
 		t.Fatalf("unexpected error for serve: %v", err)
 	}
+
+	memWorker := Config{StorageDriver: StorageDriverMemory, RunMode: RunModeWorker}
+	if err := memWorker.ValidateForCommand("serve"); err == nil {
+		t.Fatal("expected error for serve with memory + RUN_MODE=worker")
+	}
+
+	// One-shot CLI commands (migrate/replay) remain valid even with DB_MAX_CONNS=2, while serve enforces pool minimums.
+	pgLowPool := Config{
+		StorageDriver: StorageDriverPostgres,
+		DatabaseURL:   "postgres://u:p@localhost/db",
+		RunMode:       RunModeAll,
+		DBMinConns:    1,
+		DBMaxConns:    2,
+	}
+	if err := pgLowPool.ValidateForCommand("migrate"); err != nil {
+		t.Fatalf("migrate should allow DB_MAX_CONNS=2: %v", err)
+	}
+	if err := pgLowPool.ValidateForCommand("replay"); err != nil {
+		t.Fatalf("replay should allow DB_MAX_CONNS=2: %v", err)
+	}
+	if err := pgLowPool.ValidateForCommand("serve"); err == nil {
+		t.Fatal("expected serve to reject DB_MAX_CONNS=2 in RUN_MODE=all")
+	}
+
+	pgLowWorker := Config{
+		StorageDriver: StorageDriverPostgres,
+		DatabaseURL:   "postgres://u:p@localhost/db",
+		RunMode:       RunModeWorker,
+		DBMinConns:    1,
+		DBMaxConns:    2,
+	}
+	if err := pgLowWorker.ValidateForCommand("serve"); err == nil {
+		t.Fatal("expected serve to reject DB_MAX_CONNS=2 in RUN_MODE=worker")
+	}
 }
 
 func TestLoadValidationErrors(t *testing.T) {
@@ -157,9 +191,6 @@ func TestLoadValidationErrors(t *testing.T) {
 		{name: "negative PARTITION_LOOKBACK_MONTHS", env: map[string]string{"PARTITION_LOOKBACK_MONTHS": "-1"}},
 		{name: "negative PARTITION_LOOKAHEAD_MONTHS", env: map[string]string{"PARTITION_LOOKAHEAD_MONTHS": "-1"}},
 		{name: "invalid RUN_MODE", env: map[string]string{"RUN_MODE": "batch"}},
-		{name: "memory with RUN_MODE=worker", env: map[string]string{"STORAGE_DRIVER": "memory", "RUN_MODE": "worker"}},
-		{name: "postgres RUN_MODE=worker DB_MAX_CONNS<3", env: map[string]string{"STORAGE_DRIVER": "postgres", "DATABASE_URL": "postgres://u:p@localhost/db", "RUN_MODE": "worker", "DB_MIN_CONNS": "1", "DB_MAX_CONNS": "2"}},
-		{name: "postgres RUN_MODE=all DB_MAX_CONNS<4", env: map[string]string{"STORAGE_DRIVER": "postgres", "DATABASE_URL": "postgres://u:p@localhost/db", "RUN_MODE": "all", "DB_MIN_CONNS": "1", "DB_MAX_CONNS": "3"}},
 		{name: "zero WORKER_POLL_INTERVAL", env: map[string]string{"WORKER_POLL_INTERVAL": "0s"}},
 		{name: "WORKER_BATCH_SIZE > 5000", env: map[string]string{"WORKER_BATCH_SIZE": "5001"}},
 		{name: "zero WORKER_SHUTDOWN_TIMEOUT", env: map[string]string{"WORKER_SHUTDOWN_TIMEOUT": "0s"}},

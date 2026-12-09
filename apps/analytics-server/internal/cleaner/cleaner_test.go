@@ -125,4 +125,18 @@ func TestCleanerDeadLetters(t *testing.T) {
 	if dlNul == nil || dlNul.ErrorCode != ErrCodeInvalidJCSPayload {
 		t.Fatalf("NUL json dead letter = %+v, want %s", dlNul, ErrCodeInvalidJCSPayload)
 	}
+
+	_, dlNulKey := c.Clean(RawRow{ID: 14, Event: "e", ClientTSMs: now.UnixMilli(), Payload: []byte(`{"a\u0000b":1}`), ReceivedAt: now})
+	if dlNulKey == nil || dlNulKey.ErrorCode != ErrCodeInvalidJCSPayload {
+		t.Fatalf("NUL key dead letter = %+v, want %s", dlNulKey, ErrCodeInvalidJCSPayload)
+	}
+
+	// Literal text `\u0000` (escaped backslash) must NOT be falsely rejected as a NUL byte.
+	okEv, dlLiteral := c.Clean(RawRow{ID: 15, Event: "e", ClientTSMs: now.UnixMilli(), Payload: []byte(`{"msg":"literal \\u0000 text"}`), ReceivedAt: now})
+	if dlLiteral != nil {
+		t.Fatalf("literal escaped \\u0000 should not be dead-lettered: %+v", dlLiteral)
+	}
+	if string(okEv.Payload) != `{"msg":"literal \\u0000 text"}` {
+		t.Fatalf("unexpected payload: %s", string(okEv.Payload))
+	}
 }

@@ -95,8 +95,8 @@ func (c *Cleaner) Clean(row RawRow) (CleanedEvent, *DeadLetter) {
 		}
 	}
 
-	// Reject NUL bytes in canonicalized payload because PostgreSQL JSONB rejects \u0000.
-	if bytes.Contains(jcsPayload, []byte(`\u0000`)) {
+	// Reject actual U+0000 characters in parsed keys/strings because PostgreSQL JSONB rejects NUL.
+	if containsNUL(obj) {
 		return CleanedEvent{}, &DeadLetter{
 			RawID:       row.ID,
 			ReceivedAt:  row.ReceivedAt.UTC(),
@@ -161,4 +161,24 @@ func NormalizeApp(v any) string {
 		}
 	}
 	return trimmed
+}
+
+func containsNUL(v any) bool {
+	switch val := v.(type) {
+	case string:
+		return strings.IndexByte(val, 0) >= 0
+	case []any:
+		for _, elem := range val {
+			if containsNUL(elem) {
+				return true
+			}
+		}
+	case map[string]any:
+		for k, elem := range val {
+			if strings.IndexByte(k, 0) >= 0 || containsNUL(elem) {
+				return true
+			}
+		}
+	}
+	return false
 }

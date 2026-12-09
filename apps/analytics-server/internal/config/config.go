@@ -163,18 +163,6 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 
-	if cfg.StorageDriver == StorageDriverMemory && cfg.RunMode == RunModeWorker {
-		return Config{}, fmt.Errorf("RUN_MODE=worker is not supported when STORAGE_DRIVER=memory")
-	}
-	if cfg.StorageDriver == StorageDriverPostgres {
-		if cfg.RunMode == RunModeWorker && cfg.DBMaxConns < 3 {
-			return Config{}, fmt.Errorf("DB_MAX_CONNS (%d) must be >= 3 when RUN_MODE=worker", cfg.DBMaxConns)
-		}
-		if cfg.RunMode == RunModeAll && cfg.DBMaxConns < 4 {
-			return Config{}, fmt.Errorf("DB_MAX_CONNS (%d) must be >= 4 when RUN_MODE=all", cfg.DBMaxConns)
-		}
-	}
-
 	allowAll, origins, err := parseCORSOrigins(env("CORS_ALLOWED_ORIGINS", "*"))
 	if err != nil {
 		return Config{}, err
@@ -188,6 +176,17 @@ func Load() (Config, error) {
 func (c Config) ValidateForCommand(cmd string) error {
 	switch cmd {
 	case "", "serve":
+		if c.StorageDriver == StorageDriverMemory && c.RunMode == RunModeWorker {
+			return fmt.Errorf("RUN_MODE=worker is not supported when STORAGE_DRIVER=memory")
+		}
+		if c.StorageDriver == StorageDriverPostgres {
+			if c.RunMode == RunModeWorker && c.DBMaxConns < 3 {
+				return fmt.Errorf("DB_MAX_CONNS (%d) must be >= 3 when RUN_MODE=worker", c.DBMaxConns)
+			}
+			if (c.RunMode == "" || c.RunMode == RunModeAll) && c.DBMaxConns < 4 {
+				return fmt.Errorf("DB_MAX_CONNS (%d) must be >= 4 when RUN_MODE=all", c.DBMaxConns)
+			}
+		}
 		return nil
 	case "migrate", "replay":
 		if c.StorageDriver != StorageDriverPostgres {
