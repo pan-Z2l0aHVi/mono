@@ -1,0 +1,69 @@
+{
+	email {$ACME_EMAIL}
+	order rate_limit before reverse_proxy
+
+	# Direct-to-VPS mode (default):
+	# Caddy treats the direct TCP peer IP as `{http.vars.client_ip}` and overwrites
+	# incoming X-Forwarded-For headers from untrusted clients.
+	#
+	# Behind Cloudflare / CDN mode:
+	# Uncomment and populate `trusted_proxies` with your CDN IP ranges so
+	# `{http.vars.client_ip}` reflects the real end-user IP instead of CDN edge IPs:
+	# servers {
+	# 	trusted_proxies static <cdn-cidr-1> <cdn-cidr-2>
+	# }
+}
+
+{$USER_SERVER_DOMAIN} {
+	# Block external access to /health/ready (prevents unauthenticated DB ping load);
+	# external uptime checks should probe /health/live instead.
+	respond /health/ready 404
+
+	request_body {
+		max_size 64KiB
+	}
+
+	rate_limit {
+		zone user_auth_strict {
+			match {
+				path /v1/auth/login /v1/auth/register /v1/auth/change-password
+			}
+			key {http.vars.client_ip}
+			events 10
+			window 1m
+		}
+		zone user_api_default {
+			key {http.vars.client_ip}
+			events 120
+			window 1m
+		}
+	}
+
+	reverse_proxy user-server:8080 {
+		health_uri /health/ready
+		health_interval 3s
+		health_timeout 2s
+	}
+}
+
+{$ANALYTICS_SERVER_DOMAIN} {
+	respond /health/ready 404
+
+	request_body {
+		max_size 128KiB
+	}
+
+	rate_limit {
+		zone analytics_ingest {
+			key {http.vars.client_ip}
+			events 60
+			window 1m
+		}
+	}
+
+	reverse_proxy analytics-server:8081 {
+		health_uri /health/ready
+		health_interval 3s
+		health_timeout 2s
+	}
+}
