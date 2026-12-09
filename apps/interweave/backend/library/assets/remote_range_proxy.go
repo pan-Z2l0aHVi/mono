@@ -124,6 +124,25 @@ func (s *RangeProxySession) BudgetExhausted() bool {
 	return s.state.budgetExhausted.Load()
 }
 
+// LastUpstreamStatus 返回最近一次上游 HTTP 响应状态码（0 表示尚未收到响应或网络错误）。
+func (s *RangeProxySession) LastUpstreamStatus() int {
+	if s == nil || s.state == nil {
+		return 0
+	}
+	return int(s.state.lastUpstreamStatus.Load())
+}
+
+// LastUpstreamErr 返回最近一次上游出站错误文案，便于定位失败原因。
+func (s *RangeProxySession) LastUpstreamErr() string {
+	if s == nil || s.state == nil {
+		return ""
+	}
+	if v, ok := s.state.lastUpstreamErr.Load().(string); ok {
+		return v
+	}
+	return ""
+}
+
 type rangeProxySessionState struct {
 	token             string
 	targetURL         string
@@ -136,6 +155,8 @@ type rangeProxySessionState struct {
 	deterministicFailure atomic.Bool
 	rangeUnsupported     atomic.Bool
 	budgetExhausted      atomic.Bool
+	lastUpstreamStatus   atomic.Int32
+	lastUpstreamErr      atomic.Value // string
 
 	identityMu         sync.Mutex
 	identityLocked     bool
@@ -410,9 +431,11 @@ func (p *RemoteRangeProxy) serveHTTP(w http.ResponseWriter, r *http.Request) {
 
 	upResp, err := p.client.Do(upReq)
 	if err != nil {
+		sess.lastUpstreamErr.Store(err.Error())
 		http.Error(w, http.StatusText(http.StatusBadGateway), http.StatusBadGateway)
 		return
 	}
+	sess.lastUpstreamStatus.Store(int32(upResp.StatusCode))
 	defer upResp.Body.Close()
 
 	// 绝不透传上游 3xx Location 给本机原生客户端；超过 3 跳重定向或非白名单状态统一拦截。
@@ -499,7 +522,7 @@ func (p *RemoteRangeProxy) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if expandedPrefixProbe && upResp.StatusCode == http.StatusPartialContent {
+	if expandedPrefixProbe && (upResp.StatusCode == http.StatusPartialContent || (upResp.StatusCode == http.StatusOK && upResp.ContentLength > 0)) {
 		if len(peeked) == 0 {
 			sess.deterministicFailure.Store(true)
 			cancelReq()
@@ -510,7 +533,12 @@ func (p *RemoteRangeProxy) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		if int64(len(peeked)) <= clientEnd {
 			clientEnd = int64(len(peeked)) - 1
 		}
-		cr := rewriteZeroPrefixContentRange(upResp.Header.Get("Content-Range"), clientEnd)
+		var cr string
+		if upResp.StatusCode == http.StatusPartialContent {
+			cr = rewriteZeroPrefixContentRange(upResp.Header.Get("Content-Range"), clientEnd)
+		} else {
+			cr = "bytes 0-" + strconv.FormatInt(clientEnd, 10) + "/" + strconv.FormatInt(upResp.ContentLength, 10)
+		}
 		if cr == "" {
 			sess.deterministicFailure.Store(true)
 			cancelReq()

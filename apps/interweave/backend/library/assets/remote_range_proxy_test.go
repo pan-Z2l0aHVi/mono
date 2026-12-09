@@ -492,3 +492,29 @@ func TestRemoteRangeProxyTinyPrefixProbeRejectsMalformedContentRange(t *testing.
 		t.Fatal("malformed Content-Range on bytes=0-1 must mark deterministic failure")
 	}
 }
+
+func TestRemoteRangeProxyTinyPrefixProbeTruncates200OK(t *testing.T) {
+	payload := makeFakeMP4(4096)
+	resp, body, sess := runBytes0To1Probe(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "video/mp4")
+		w.Header().Set("Content-Length", "4096")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(payload)
+	})
+
+	if resp.StatusCode != http.StatusPartialContent {
+		t.Fatalf("200 OK fallback on bytes=0-1 status=%d, want 206", resp.StatusCode)
+	}
+	if !bytes.Equal(body, payload[:2]) {
+		t.Fatalf("200 OK fallback body=%x, want %x", body, payload[:2])
+	}
+	if got := resp.Header.Get("Content-Range"); got != "bytes 0-1/4096" {
+		t.Fatalf("200 OK fallback Content-Range=%q, want %q", got, "bytes 0-1/4096")
+	}
+	if got := resp.Header.Get("Content-Length"); got != "2" {
+		t.Fatalf("200 OK fallback Content-Length=%q, want %q", got, "2")
+	}
+	if sess.DeterministicFailure() {
+		t.Fatal("valid MP4 200 OK fallback must not mark deterministic failure")
+	}
+}

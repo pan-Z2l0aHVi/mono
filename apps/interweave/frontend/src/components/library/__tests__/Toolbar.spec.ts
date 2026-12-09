@@ -146,3 +146,17 @@ describe('Toolbar：搜索框的收起时机', () => {
     }
   })
 })
+
+describe('Toolbar：来源筛选文案', () => {
+  it('来源筛选中的 URL 选项文案为「网络链接」，与相册页保持一致', async () => {
+    const mounted = await mountToolbar(() => undefined)
+    try {
+      const urlOption = mounted.host.querySelector<HTMLElement & { label?: string }>('web-ui-option[value="url"]')
+      expect(urlOption).not.toBeNull()
+      expect(urlOption?.getAttribute('label') ?? urlOption?.label).toBe('网络链接')
+      expect(urlOption?.textContent?.trim()).toBe('网络链接')
+    } finally {
+      mounted.unmount()
+    }
+  })
+})

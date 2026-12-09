@@ -73,7 +73,7 @@ const previewedImage = computed(() => {
       v-else
       data-queue-thumbnail
       :kind="!pending && preview ? preview.kind : item.resourceKind"
-      :source="pending || item.kind === 'url' ? (item.source ?? null) : source"
+      :source="pending ? (item.source ?? null) : (source ?? item.source ?? null)"
       :media-url="pending ? null : (preview?.mediaUrl ?? null)"
       :thumbnail-url="pending ? (item.source?.thumbnailUrl ?? null) : (preview?.thumbnailUrl ?? null)"
     />

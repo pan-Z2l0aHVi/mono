@@ -59,6 +59,17 @@ func (a remoteStreamAdapter) GetStreamConditional(ctx context.Context, targetURL
 	}, nil
 }
 
+func (a remoteStreamAdapter) FetchAudioArtwork(ctx context.Context, targetURL string) ([]byte, error) {
+	meta, _, err := a.fetcher.FetchURL(ctx, targetURL)
+	if err != nil {
+		return nil, err
+	}
+	if meta == nil {
+		return nil, nil
+	}
+	return meta.Artwork, nil
+}
+
 type pendingPreviewAdapter struct {
 	registry *assets.PendingPreviewRegistry
 	urls     assets.URLBuilder

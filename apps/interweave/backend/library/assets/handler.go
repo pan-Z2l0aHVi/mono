@@ -189,6 +189,36 @@ func (h *Handler) servePendingThumbnail(w http.ResponseWriter, r *http.Request) 
 		http.NotFound(w, r)
 		return
 	}
+	if isHTTPURL(location) {
+		probeSrc := storage.SourceModel{Type: storage.SourceTypeURL, Location: location}
+		kind := core.ResourceKindForSource(probeSrc)
+		isRemotePDF := core.URLPDFThumbnailAllowed(probeSrc)
+		if !isThumbnailMediaKind(kind) && !isRemotePDF {
+			http.NotFound(w, r)
+			return
+		}
+		if isRemotePDF {
+			kind = storage.ResourceKindDocument
+		}
+		pendingSourceID := "pending-url-" + locationHash(location)
+		size := parseThumbnailSize(r)
+		if r.Method == http.MethodHead {
+			asset, err := h.thumbs.OpenURLThumbnailWithSize(pendingSourceID, location, size)
+			if err != nil {
+				h.writeCachedThumbnailError(w, r, err)
+				return
+			}
+			h.serveThumbnailAsset(w, r, asset)
+			return
+		}
+		asset, err := h.thumbs.GetOrBuildURLThumbnail(r.Context(), pendingSourceID, location, kind, size)
+		if err != nil {
+			h.writeThumbnailError(w, r, err)
+			return
+		}
+		h.serveThumbnailAsset(w, r, asset)
+		return
+	}
 	if !core.ThumbnailAllowed(core.ResourceKindForFile(location), location) {
 		http.NotFound(w, r)
 		return
@@ -424,8 +454,8 @@ func (h *Handler) servePendingPreview(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	// 文档只允许缩略图路由，pending 原文预览一律拒绝，避免文本类内容经 token 暴露。
-	if core.ResourceKindForFile(location) == storage.ResourceKindDocument {
+	// URL 与文档只允许缩略图路由，pending 原文预览一律拒绝。
+	if isHTTPURL(location) || core.ResourceKindForFile(location) == storage.ResourceKindDocument {
 		http.NotFound(w, r)
 		return
 	}

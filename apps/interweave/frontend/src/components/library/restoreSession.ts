@@ -388,6 +388,7 @@ export function createRestoreSession(input: RestoreSessionInput, ports: RestoreP
     drafts.value[item.id] = value
     prepared.value[item.id] = value
     editingUrlItem.value = null
+    prepareThumbnail(item.id, value, generation)
   }
 
   function closeUrlEditor() {
@@ -454,15 +455,16 @@ export function createRestoreSession(input: RestoreSessionInput, ports: RestoreP
   function previewSource(id: string): ResourceSourceView | null {
     const preview = previews.value[id]
     if (!preview) return null
+    const item = queue.value.find(candidate => candidate.id === id) ?? extraMatchedItems.value[id]
     return {
       id,
-      type: 'file',
+      type: item?.kind ?? 'file',
       location: preview.path,
       available: true,
       isPreferred: true,
       orderIndex: 0,
       mediaUrl: preview.mediaUrl,
-      thumbnailUrl: null,
+      thumbnailUrl: preview.thumbnailUrl ?? null,
       metadata: null
     }
   }
