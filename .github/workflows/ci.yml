@@ -398,7 +398,7 @@ jobs:
         working-directory: apps/analytics-server
         env:
           TEST_DATABASE_URL: postgres://analytics:analytics_test_password@localhost:5432/analytics_test?sslmode=disable
-        run: go test -race -count=1 ./internal/repository/...
+        run: go test -race -count=1 ./internal/repository/... ./internal/worker/...
 
   # Codex 审查 job 全部只读：模型在这里跑，写回（评论）只在 codex-review-report.yml 发生。
   # 两条 job 分开是因为 ci.yml 的 permissions 不变量要求 PR 验证不持有任何写权限。

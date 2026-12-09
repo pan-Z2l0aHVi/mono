@@ -14,6 +14,12 @@ import (
 const (
 	StorageDriverMemory   = "memory"
 	StorageDriverPostgres = "postgres"
+
+	RunModeAll    = "all"
+	RunModeIngest = "ingest"
+	RunModeWorker = "worker"
+
+	MaxWorkerBatchSize = 5000
 )
 
 type Config struct {
@@ -36,6 +42,12 @@ type Config struct {
 	MigrateOnStart           bool
 	PartitionLookbackMonths  int
 	PartitionLookaheadMonths int
+	RunMode                  string
+	WorkerPollInterval       time.Duration
+	WorkerBatchSize          int
+	WorkerShutdownTimeout    time.Duration
+	ClockSkewFutureMax       time.Duration
+	ClockSkewPastMax         time.Duration
 }
 
 func Load() (Config, error) {
@@ -58,6 +70,12 @@ func Load() (Config, error) {
 		MigrateOnStart:           false,
 		PartitionLookbackMonths:  1,
 		PartitionLookaheadMonths: 2,
+		RunMode:                  strings.ToLower(strings.TrimSpace(env("RUN_MODE", RunModeAll))),
+		WorkerPollInterval:       500 * time.Millisecond,
+		WorkerBatchSize:          1000,
+		WorkerShutdownTimeout:    15 * time.Second,
+		ClockSkewFutureMax:       5 * time.Minute,
+		ClockSkewPastMax:         24 * time.Hour,
 	}
 
 	if _, port, err := net.SplitHostPort(cfg.HTTPAddr); err != nil || port == "" {
@@ -123,6 +141,28 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 
+	if cfg.RunMode != RunModeAll && cfg.RunMode != RunModeIngest && cfg.RunMode != RunModeWorker {
+		return Config{}, fmt.Errorf("RUN_MODE must be %s, %s, or %s", RunModeAll, RunModeIngest, RunModeWorker)
+	}
+	if err := loadEnv("WORKER_POLL_INTERVAL", parsePositiveDuration, &cfg.WorkerPollInterval); err != nil {
+		return Config{}, err
+	}
+	if err := loadEnv("WORKER_BATCH_SIZE", parsePositiveInt, &cfg.WorkerBatchSize); err != nil {
+		return Config{}, err
+	}
+	if cfg.WorkerBatchSize > MaxWorkerBatchSize {
+		return Config{}, fmt.Errorf("WORKER_BATCH_SIZE (%d) must be <= %d", cfg.WorkerBatchSize, MaxWorkerBatchSize)
+	}
+	if err := loadEnv("WORKER_SHUTDOWN_TIMEOUT", parsePositiveDuration, &cfg.WorkerShutdownTimeout); err != nil {
+		return Config{}, err
+	}
+	if err := loadEnv("CLOCK_SKEW_FUTURE_MAX", parseNonNegativeDuration, &cfg.ClockSkewFutureMax); err != nil {
+		return Config{}, err
+	}
+	if err := loadEnv("CLOCK_SKEW_PAST_MAX", parseNonNegativeDuration, &cfg.ClockSkewPastMax); err != nil {
+		return Config{}, err
+	}
+
 	allowAll, origins, err := parseCORSOrigins(env("CORS_ALLOWED_ORIGINS", "*"))
 	if err != nil {
 		return Config{}, err
@@ -136,10 +176,21 @@ func Load() (Config, error) {
 func (c Config) ValidateForCommand(cmd string) error {
 	switch cmd {
 	case "", "serve":
+		if c.StorageDriver == StorageDriverMemory && c.RunMode == RunModeWorker {
+			return fmt.Errorf("RUN_MODE=worker is not supported when STORAGE_DRIVER=memory")
+		}
+		if c.StorageDriver == StorageDriverPostgres {
+			if c.RunMode == RunModeWorker && c.DBMaxConns < 3 {
+				return fmt.Errorf("DB_MAX_CONNS (%d) must be >= 3 when RUN_MODE=worker", c.DBMaxConns)
+			}
+			if (c.RunMode == "" || c.RunMode == RunModeAll) && c.DBMaxConns < 4 {
+				return fmt.Errorf("DB_MAX_CONNS (%d) must be >= 4 when RUN_MODE=all", c.DBMaxConns)
+			}
+		}
 		return nil
-	case "migrate":
+	case "migrate", "replay":
 		if c.StorageDriver != StorageDriverPostgres {
-			return fmt.Errorf("migrate command requires STORAGE_DRIVER=postgres")
+			return fmt.Errorf("%s command requires STORAGE_DRIVER=postgres", cmd)
 		}
 		if c.DatabaseURL == "" {
 			return fmt.Errorf("DATABASE_URL is required when STORAGE_DRIVER=postgres")

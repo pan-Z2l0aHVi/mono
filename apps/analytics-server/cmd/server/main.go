@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"log/slog"
 	"net"
@@ -14,11 +15,14 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/cleaner"
 	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/config"
 	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/repository"
 	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/repository/migrations"
 	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/server"
 	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/service"
+	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/worker"
 )
 
 const (
@@ -58,6 +62,27 @@ func main() {
 			os.Exit(1)
 		}
 		logger.Info("database migration completed")
+	case "replay":
+		opts, err := parseReplayFlags(os.Args[2:], cfg.WorkerBatchSize)
+		if err != nil {
+			logger.Error("invalid replay flags", "error", err)
+			os.Exit(1)
+		}
+		cln := cleaner.New(cleaner.Config{
+			ClockSkewFutureMax: cfg.ClockSkewFutureMax,
+			ClockSkewPastMax:   cfg.ClockSkewPastMax,
+		})
+		res, err := worker.ReplayWithURL(ctx, cfg.DatabaseURL, dbConnectTimeout, cln, opts, logger)
+		if err != nil {
+			logger.Error("replay failed", "error", err)
+			os.Exit(1)
+		}
+		logger.Info("replay finished",
+			"scanned", res.ScannedRows,
+			"cleaned", res.CleanedRows,
+			"dead_letters", res.DeadLetterRows,
+			"cleared_dlq", res.ClearedDLQRows,
+		)
 	case "", "serve":
 		gin.SetMode(gin.ReleaseMode)
 		if err := run(ctx, cfg, logger, nil); err != nil {
@@ -70,7 +95,25 @@ func main() {
 	}
 }
 
-func openRawStore(ctx context.Context, cfg config.Config, logger *slog.Logger) (repository.RawEventStore, error) {
+func parseReplayFlags(args []string, defaultBatchSize int) (worker.ReplayOptions, error) {
+	fs := flag.NewFlagSet("replay", flag.ContinueOnError)
+	var opts worker.ReplayOptions
+	fs.Int64Var(&opts.FromID, "from-id", 0, "inclusive starting raw_events.id")
+	fs.Int64Var(&opts.ToID, "to-id", 0, "optional inclusive ending raw_events.id (0 = unbounded)")
+	fs.IntVar(&opts.BatchSize, "batch-size", defaultBatchSize, "number of raw rows per replay transaction")
+	if err := fs.Parse(args); err != nil {
+		return worker.ReplayOptions{}, err
+	}
+	if fs.NArg() > 0 {
+		return worker.ReplayOptions{}, fmt.Errorf("unexpected positional arguments: %v", fs.Args())
+	}
+	if err := worker.ValidateReplayOptions(opts); err != nil {
+		return worker.ReplayOptions{}, err
+	}
+	return opts, nil
+}
+
+func openResources(ctx context.Context, cfg config.Config, logger *slog.Logger) (repository.RawEventStore, *pgxpool.Pool, error) {
 	driver := cfg.StorageDriver
 	if driver == "" {
 		driver = config.StorageDriverMemory
@@ -78,11 +121,11 @@ func openRawStore(ctx context.Context, cfg config.Config, logger *slog.Logger) (
 
 	switch driver {
 	case config.StorageDriverMemory:
-		return repository.NewMemoryRawStore(cfg.MemorySinkCapacity), nil
+		return repository.NewMemoryRawStore(cfg.MemorySinkCapacity), nil, nil
 	case config.StorageDriverPostgres:
 		if cfg.MigrateOnStart {
 			if err := migrations.RunUp(ctx, cfg.DatabaseURL, dbConnectTimeout, cfg.PartitionLookbackMonths, cfg.PartitionLookaheadMonths, logger); err != nil {
-				return nil, fmt.Errorf("migrate on start: %w", err)
+				return nil, nil, fmt.Errorf("migrate on start: %w", err)
 			}
 		}
 		pool, err := repository.NewPGPool(ctx, repository.PGPoolConfig{
@@ -92,20 +135,44 @@ func openRawStore(ctx context.Context, cfg config.Config, logger *slog.Logger) (
 			ConnectTimeout: dbConnectTimeout,
 		})
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		return repository.NewPgRawStore(pool), nil
+		return repository.NewPgRawStore(pool), pool, nil
 	default:
-		return nil, fmt.Errorf("unsupported storage driver %q", driver)
+		return nil, nil, fmt.Errorf("unsupported storage driver %q", driver)
 	}
 }
 
 func run(ctx context.Context, cfg config.Config, logger *slog.Logger, onListen func(addr string)) error {
-	store, err := openRawStore(ctx, cfg, logger)
+	store, pool, err := openResources(ctx, cfg, logger)
 	if err != nil {
 		return err
 	}
-	ingestSvc := service.NewIngestService(store, cfg.MaxBatchSize, cfg.StoreWriteTimeout)
+
+	var ingestSvc service.IngestService
+	if cfg.RunMode != config.RunModeWorker {
+		ingestSvc = service.NewIngestService(store, cfg.MaxBatchSize, cfg.StoreWriteTimeout)
+	}
+
+	var cleanWorker *worker.CleanWorker
+	var workerStatus server.WorkerStatus
+	var cancelWorker context.CancelFunc
+	var workerDone chan error
+
+	shouldRunWorker := pool != nil && (cfg.RunMode == "" || cfg.RunMode == config.RunModeAll || cfg.RunMode == config.RunModeWorker)
+	if shouldRunWorker {
+		cln := cleaner.New(cleaner.Config{
+			ClockSkewFutureMax: cfg.ClockSkewFutureMax,
+			ClockSkewPastMax:   cfg.ClockSkewPastMax,
+		})
+		cleanWorker = worker.NewCleanWorker(pool, cln, worker.Config{
+			PollInterval:             cfg.WorkerPollInterval,
+			BatchSize:                cfg.WorkerBatchSize,
+			PartitionLookbackMonths:  cfg.PartitionLookbackMonths,
+			PartitionLookaheadMonths: cfg.PartitionLookaheadMonths,
+		}, logger)
+		workerStatus = cleanWorker
+	}
 
 	var ready atomic.Bool
 	ready.Store(true)
@@ -116,12 +183,22 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger, onListen f
 		Store:   store,
 		Service: ingestSvc,
 		Ready:   &ready,
+		Worker:  workerStatus,
 	})
 
 	listener, err := net.Listen("tcp", cfg.HTTPAddr)
 	if err != nil {
 		_ = store.Close(context.Background())
 		return err
+	}
+
+	if cleanWorker != nil {
+		var workerCtx context.Context
+		workerCtx, cancelWorker = context.WithCancel(context.Background())
+		workerDone = make(chan error, 1)
+		go func() {
+			workerDone <- cleanWorker.Run(workerCtx)
+		}()
 	}
 
 	httpServer := &http.Server{
@@ -135,7 +212,7 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger, onListen f
 	}
 
 	errCh := make(chan error, 1)
-	logger.Info("HTTP server listening", "addr", listener.Addr().String(), "storage_driver", cfg.StorageDriver)
+	logger.Info("HTTP server listening", "addr", listener.Addr().String(), "storage_driver", cfg.StorageDriver, "run_mode", cfg.RunMode)
 	if onListen != nil {
 		onListen(listener.Addr().String())
 	}
@@ -168,12 +245,29 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger, onListen f
 		_ = httpServer.Close()
 	}
 
-	// Stage 3: close store with an independent timeout budget so HTTP timeout cannot starve cleanup.
+	// Stage 3: stop CleanWorker and wait up to WorkerShutdownTimeout for active batch and lock release.
+	var workerShutdownErr error
+	if cancelWorker != nil {
+		cancelWorker()
+		timeout := cfg.WorkerShutdownTimeout
+		if timeout <= 0 {
+			timeout = 15 * time.Second
+		}
+		timer := time.NewTimer(timeout)
+		select {
+		case workerShutdownErr = <-workerDone:
+			timer.Stop()
+		case <-timer.C:
+			workerShutdownErr = fmt.Errorf("clean worker shutdown timed out after %s", timeout)
+		}
+	}
+
+	// Stage 4: close store with an independent timeout budget so HTTP/worker timeouts cannot starve cleanup.
 	closeCtx, cancelClose := context.WithTimeout(context.Background(), storeCloseTimeout)
 	defer cancelClose()
 	storeCloseErr := store.Close(closeCtx)
 
-	return errors.Join(serveErr, httpShutdownErr, storeCloseErr)
+	return errors.Join(serveErr, httpShutdownErr, workerShutdownErr, storeCloseErr)
 }
 
 func newLogger(format string, level slog.Level) *slog.Logger {

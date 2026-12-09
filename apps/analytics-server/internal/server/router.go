@@ -14,12 +14,18 @@ import (
 	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/service"
 )
 
+type WorkerStatus interface {
+	Role() string
+	Healthy() bool
+}
+
 type RouterDeps struct {
 	Logger  *slog.Logger
 	Config  config.Config
 	Store   repository.RawEventStore
 	Service service.IngestService
 	Ready   *atomic.Bool
+	Worker  WorkerStatus
 }
 
 func NewRouter(deps RouterDeps) *gin.Engine {
@@ -54,17 +60,27 @@ func NewRouter(deps RouterDeps) *gin.Engine {
 				return
 			}
 		}
+		if deps.Worker != nil {
+			if !deps.Worker.Healthy() {
+				httpx.WriteError(c, http.StatusServiceUnavailable, "not_ready", "clean worker not ready")
+				return
+			}
+			c.JSON(http.StatusOK, gin.H{"role": deps.Worker.Role()})
+			return
+		}
 		c.Status(http.StatusOK)
 	})
 
-	ingestHandler := handler.NewIngestHandler(deps.Service, logger, deps.Config.MaxBodyBytes)
-	r.OPTIONS("/v1/ingest", func(c *gin.Context) {
-		c.Header("Access-Control-Allow-Methods", "POST, OPTIONS")
-		c.Header("Access-Control-Allow-Headers", "Content-Type")
-		c.Header("Access-Control-Max-Age", "86400")
-		c.Status(http.StatusNoContent)
-	})
-	r.POST("/v1/ingest", middleware.InflightLimit(deps.Config.MaxInflightRequests), ingestHandler.Handle)
+	if deps.Config.RunMode != config.RunModeWorker && deps.Service != nil {
+		ingestHandler := handler.NewIngestHandler(deps.Service, logger, deps.Config.MaxBodyBytes)
+		r.OPTIONS("/v1/ingest", func(c *gin.Context) {
+			c.Header("Access-Control-Allow-Methods", "POST, OPTIONS")
+			c.Header("Access-Control-Allow-Headers", "Content-Type")
+			c.Header("Access-Control-Max-Age", "86400")
+			c.Status(http.StatusNoContent)
+		})
+		r.POST("/v1/ingest", middleware.InflightLimit(deps.Config.MaxInflightRequests), ingestHandler.Handle)
+	}
 
 	return r
 }
