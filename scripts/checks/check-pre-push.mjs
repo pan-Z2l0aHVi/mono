@@ -359,8 +359,10 @@ function main() {
     mustRun('pnpm', ['exec', 'vp', 'check'], { cwd: repoRoot })
     mustRun('pnpm', ['run', 'check-stylelint'], { cwd: repoRoot })
     if (nativeInterweave) {
+      // check-go discovers all go.mod directories (interweave, user-server, analytics-server)
       mustRun('pnpm', ['run', 'check-go'], { cwd: repoRoot })
     } else {
+      // non-native hosts skip apps/interweave; vet pure-Go services explicitly
       mustRun('go', ['vet', './...'], { cwd: path.join(repoRoot, 'apps/user-server') })
       mustRun('go', ['vet', './...'], { cwd: path.join(repoRoot, 'apps/analytics-server') })
     }

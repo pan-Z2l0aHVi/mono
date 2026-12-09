@@ -45,10 +45,11 @@ func TestRunStartupIngestAndGracefulShutdown(t *testing.T) {
 
 	addr := <-addrCh
 	baseURL := "http://" + addr
+	client := &http.Client{Timeout: 2 * time.Second}
 
 	// 1. Health probes pass.
 	for _, path := range []string{"/health/live", "/health/ready"} {
-		resp, err := http.Get(baseURL + path)
+		resp, err := client.Get(baseURL + path)
 		if err != nil {
 			t.Fatalf("GET %s failed: %v", path, err)
 		}
@@ -59,7 +60,7 @@ func TestRunStartupIngestAndGracefulShutdown(t *testing.T) {
 	}
 
 	// 2. text/plain ingest succeeds with 202.
-	resp, err := http.Post(baseURL+"/v1/ingest", "text/plain", strings.NewReader(`{"event":"pv","timestamp":1765274758000,"payload":{"app":"interweave"}}`))
+	resp, err := client.Post(baseURL+"/v1/ingest", "text/plain", strings.NewReader(`{"event":"pv","timestamp":1765274758000,"payload":{"app":"interweave"}}`))
 	if err != nil {
 		t.Fatalf("POST /v1/ingest failed: %v", err)
 	}
@@ -71,12 +72,13 @@ func TestRunStartupIngestAndGracefulShutdown(t *testing.T) {
 	// 3. Cancel context -> readiness flips to 503 during ShutdownDrainDelay, then clean exit.
 	cancel()
 	time.Sleep(30 * time.Millisecond)
-	readyResp, err := http.Get(baseURL + "/health/ready")
-	if err == nil {
-		_ = readyResp.Body.Close()
-		if readyResp.StatusCode != http.StatusServiceUnavailable {
-			t.Fatalf("GET /health/ready during drain status=%d, want 503", readyResp.StatusCode)
-		}
+	readyResp, err := client.Get(baseURL + "/health/ready")
+	if err != nil {
+		t.Fatalf("GET /health/ready during drain failed: %v", err)
+	}
+	_ = readyResp.Body.Close()
+	if readyResp.StatusCode != http.StatusServiceUnavailable {
+		t.Fatalf("GET /health/ready during drain status=%d, want 503", readyResp.StatusCode)
 	}
 
 	if err := <-doneCh; err != nil {

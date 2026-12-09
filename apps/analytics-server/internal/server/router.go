@@ -23,11 +23,16 @@ type RouterDeps struct {
 }
 
 func NewRouter(deps RouterDeps) *gin.Engine {
+	logger := deps.Logger
+	if logger == nil {
+		logger = slog.New(slog.DiscardHandler)
+	}
+
 	r := gin.New()
 	r.Use(
 		middleware.RequestID(),
-		middleware.Recovery(deps.Logger),
-		middleware.AccessLog(deps.Logger),
+		middleware.Recovery(logger),
+		middleware.AccessLog(logger),
 		middleware.CORS(middleware.CORSConfig{
 			AllowAll:       deps.Config.CORSAllowAll,
 			AllowedOrigins: deps.Config.CORSAllowedOrigins,
@@ -52,7 +57,7 @@ func NewRouter(deps RouterDeps) *gin.Engine {
 		c.Status(http.StatusOK)
 	})
 
-	ingestHandler := handler.NewIngestHandler(deps.Service, deps.Logger, deps.Config.MaxBodyBytes)
+	ingestHandler := handler.NewIngestHandler(deps.Service, logger, deps.Config.MaxBodyBytes)
 	r.OPTIONS("/v1/ingest", func(c *gin.Context) {
 		c.Header("Access-Control-Allow-Methods", "POST, OPTIONS")
 		c.Header("Access-Control-Allow-Headers", "Content-Type")
