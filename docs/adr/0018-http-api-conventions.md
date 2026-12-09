@@ -1,8 +1,8 @@
-# ADR-0017: 前后端 HTTP API 路由、状态码与错误信封规范
+# ADR-0018: 前后端 HTTP API 路由、状态码与错误信封规范
 
 - **状态**：已接受
 - **日期**：2026-12-09
-- **关联文档**：`docs/adr/0013-backend-services-architecture.md`、`docs/adr/0016-user-server-architecture.md`、`docs/research/api-design-http-status-vs-business-code.md`
+- **关联文档**：`docs/adr/0013-backend-services-architecture.md`、`docs/adr/0017-user-server-architecture.md`、`docs/research/api-design-http-status-vs-business-code.md`
 
 ## 背景
 

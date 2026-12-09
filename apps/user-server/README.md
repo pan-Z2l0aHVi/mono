@@ -1,6 +1,6 @@
 # @greypan/user-server
 
-`pan-Z2l0aHVi/mono` 生态级用户与认证中心服务（Go + Gin + gRPC + PostgreSQL）。完整架构决策与安全不变量见 `docs/adr/0016-user-server-architecture.md`。
+`pan-Z2l0aHVi/mono` 生态级用户与认证中心服务（Go + Gin + gRPC + PostgreSQL）。完整架构决策与安全不变量见 `docs/adr/0017-user-server-architecture.md`。
 
 ## 核心能力
 

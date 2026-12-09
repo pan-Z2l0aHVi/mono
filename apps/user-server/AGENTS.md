@@ -1,6 +1,6 @@
 # user-server
 
-生态级用户与认证中心（HTTP 外部接口 + gRPC 内部服务）。架构与接口规范见 [ADR-0016](../../docs/adr/0016-user-server-architecture.md) 与 [ADR-0017](../../docs/adr/0017-http-api-conventions.md)。
+生态级用户与认证中心（HTTP 外部接口 + gRPC 内部服务）。架构与接口规范见 [ADR-0017](../../docs/adr/0017-user-server-architecture.md) 与 [ADR-0018](../../docs/adr/0018-http-api-conventions.md)。
 
 ## 不可绕过的硬不变量
 

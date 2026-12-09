@@ -1,8 +1,8 @@
-# ADR-0016: 用户中心服务 apps/user-server 架构设计
+# ADR-0017: 用户中心服务 apps/user-server 架构设计
 
 - **状态**：已接受
 - **日期**：2026-12-09
-- **关联文档**：`docs/adr/0013-backend-services-architecture.md`、`docs/adr/0017-http-api-conventions.md`
+- **关联文档**：`docs/adr/0013-backend-services-architecture.md`、`docs/adr/0018-http-api-conventions.md`
 
 ## 背景
 

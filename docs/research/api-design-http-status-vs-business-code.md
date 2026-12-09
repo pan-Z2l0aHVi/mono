@@ -119,7 +119,7 @@ Slack Web API 是海外大厂中罕见的非 RESTful 阵营代表。根据 [Slac
 
 ## 面向本项目 apps/user-server 的落地对照建议
 
-对照 `docs/adr/0016-user-server-architecture.md` 中 `apps/user-server` 的现有架构设计，本项目当前的外部 HTTP API 选择已经高度契合海外一线与国内新世代大厂的演进共识，无需推翻重做，只需在若干细节上保持约束与微调：
+对照 `docs/adr/0017-user-server-architecture.md` 中 `apps/user-server` 的现有架构设计，本项目当前的外部 HTTP API 选择已经高度契合海外一线与国内新世代大厂的演进共识，无需推翻重做，只需在若干细节上保持约束与微调：
 
 1. **路由风格：保持当前的「资源 CRUD + 动作 POST」混合风**
    - 现状：认证状态机动作采用 `/v1/auth/{register,login,refresh,logout,logout-all,change-password}`（动作 `POST`），用户资料与活跃会话管理采用 `/v1/users/me`（`GET`/`PATCH`）和 `/v1/users/me/sessions`（`GET`、`DELETE /:id`）。
