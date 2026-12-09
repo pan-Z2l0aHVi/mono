@@ -85,3 +85,18 @@ func TestRunStartupIngestAndGracefulShutdown(t *testing.T) {
 		t.Fatalf("run() returned error on graceful shutdown: %v", err)
 	}
 }
+
+func TestOpenRawStoreFailFastOnUnreachablePostgres(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	_, err := openRawStore(ctx, config.Config{
+		StorageDriver: config.StorageDriverPostgres,
+		DatabaseURL:   "postgres://analytics:pass@127.0.0.1:1/analytics?sslmode=disable",
+		DBMaxConns:    4,
+		DBMinConns:    1,
+	}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err == nil {
+		t.Fatal("expected error for unreachable postgres, got nil")
+	}
+}
