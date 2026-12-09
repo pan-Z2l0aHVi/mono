@@ -203,20 +203,20 @@ func TestFullHTTPAuthAndUserLifecycle(t *testing.T) {
 	_ = json.Unmarshal(l1Rec.Body.Bytes(), &l1)
 	_ = json.Unmarshal(l2Rec.Body.Bytes(), &l2)
 
-	sessRec := doJSON(t, router, http.MethodGet, "/v1/users/me/sessions", l1.AccessToken, nil)
-	if sessRec.Code != http.StatusOK {
-		t.Fatalf("expected 200 sessions, got %d", sessRec.Code)
+	sessionsRec := doJSON(t, router, http.MethodGet, "/v1/users/me/sessions", l1.AccessToken, nil)
+	if sessionsRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 sessions, got %d", sessionsRec.Code)
 	}
-	var sessBody struct {
+	var sessionsBody struct {
 		Sessions []sessionResponse `json:"sessions"`
 	}
-	_ = json.Unmarshal(sessRec.Body.Bytes(), &sessBody)
-	if len(sessBody.Sessions) != 2 {
-		t.Fatalf("expected 2 active sessions, got %d", len(sessBody.Sessions))
+	_ = json.Unmarshal(sessionsRec.Body.Bytes(), &sessionsBody)
+	if len(sessionsBody.Sessions) != 2 {
+		t.Fatalf("expected 2 active sessions, got %d", len(sessionsBody.Sessions))
 	}
 
 	var otherID string
-	for _, s := range sessBody.Sessions {
+	for _, s := range sessionsBody.Sessions {
 		if !s.IsCurrent {
 			otherID = s.ID
 		}

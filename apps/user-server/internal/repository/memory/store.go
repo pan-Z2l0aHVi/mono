@@ -169,9 +169,9 @@ func (s *Store) CreateSessionForVerifiedLogin(_ context.Context, params reposito
 
 	now := s.now()
 	active := make([]domain.Session, 0)
-	for _, sess := range s.sessions {
-		if sess.UserID == params.UserID && sess.RevokedAt == nil && sess.ExpiresAt.After(now) {
-			active = append(active, sess)
+	for _, session := range s.sessions {
+		if session.UserID == params.UserID && session.RevokedAt == nil && session.ExpiresAt.After(now) {
+			active = append(active, session)
 		}
 	}
 	if params.MaxActiveSessions > 0 && len(active) >= params.MaxActiveSessions {
@@ -224,33 +224,33 @@ func (s *Store) RotateRefreshToken(_ context.Context, params repository.RotateRe
 	if !ok {
 		return repository.AuthSessionResult{}, domain.ErrInvalidRefreshToken
 	}
-	sess, ok := s.sessions[tok.sessionID]
+	session, ok := s.sessions[tok.sessionID]
 	if !ok {
 		return repository.AuthSessionResult{}, domain.ErrInvalidRefreshToken
 	}
 
 	now := s.now()
-	if sess.RevokedAt != nil {
+	if session.RevokedAt != nil {
 		return repository.AuthSessionResult{}, domain.ErrInvalidRefreshToken
 	}
 	if tok.rotatedAt != nil {
 		revoked := now
-		sess.RevokedAt = &revoked
-		s.sessions[sess.ID] = sess
+		session.RevokedAt = &revoked
+		s.sessions[session.ID] = session
 		return repository.AuthSessionResult{}, &domain.TokenReusedError{
 			Info: domain.TokenReuseInfo{
-				SessionID:         sess.ID,
-				UserID:            sess.UserID,
+				SessionID:         session.ID,
+				UserID:            session.UserID,
 				RotatedAt:         *tok.rotatedAt,
-				PreviousIPAddress: sess.IPAddress,
-				PreviousUserAgent: sess.UserAgent,
+				PreviousIPAddress: session.IPAddress,
+				PreviousUserAgent: session.UserAgent,
 			},
 		}
 	}
-	if !sess.ExpiresAt.After(now) || !tok.expiresAt.After(now) {
+	if !session.ExpiresAt.After(now) || !tok.expiresAt.After(now) {
 		return repository.AuthSessionResult{}, domain.ErrInvalidRefreshToken
 	}
-	user, ok := s.users[sess.UserID]
+	user, ok := s.users[session.UserID]
 	if !ok {
 		return repository.AuthSessionResult{}, domain.ErrInvalidRefreshToken
 	}
@@ -259,7 +259,7 @@ func (s *Store) RotateRefreshToken(_ context.Context, params repository.RotateRe
 	}
 
 	newExpires := now.Add(params.RefreshTokenTTL)
-	maxExpires := sess.CreatedAt.Add(params.SessionMaxLifetime)
+	maxExpires := session.CreatedAt.Add(params.SessionMaxLifetime)
 	if maxExpires.Before(newExpires) {
 		newExpires = maxExpires
 	}
@@ -273,20 +273,20 @@ func (s *Store) RotateRefreshToken(_ context.Context, params repository.RotateRe
 
 	newTok := refreshTokenRecord{
 		id:        uuid.New(),
-		sessionID: sess.ID,
+		sessionID: session.ID,
 		tokenHash: append([]byte(nil), params.NewTokenHash...),
 		expiresAt: newExpires,
 		createdAt: now,
 	}
 	s.tokensByHash[hex.EncodeToString(params.NewTokenHash)] = newTok
 
-	sess.LastUsedAt = now
-	sess.ExpiresAt = newExpires
-	sess.IPAddress = params.Client.IPAddress
-	sess.UserAgent = params.Client.UserAgent
-	s.sessions[sess.ID] = sess
+	session.LastUsedAt = now
+	session.ExpiresAt = newExpires
+	session.IPAddress = params.Client.IPAddress
+	session.UserAgent = params.Client.UserAgent
+	s.sessions[session.ID] = session
 
-	return repository.AuthSessionResult{User: user, Session: sess}, nil
+	return repository.AuthSessionResult{User: user, Session: session}, nil
 }
 
 func (s *Store) GetActiveSessionWithUser(_ context.Context, sessionID, userID uuid.UUID) (domain.SessionWithUser, error) {
@@ -294,8 +294,8 @@ func (s *Store) GetActiveSessionWithUser(_ context.Context, sessionID, userID uu
 	defer s.mu.Unlock()
 
 	now := s.now()
-	sess, ok := s.sessions[sessionID]
-	if !ok || sess.UserID != userID || sess.RevokedAt != nil || !sess.ExpiresAt.After(now) {
+	session, ok := s.sessions[sessionID]
+	if !ok || session.UserID != userID || session.RevokedAt != nil || !session.ExpiresAt.After(now) {
 		return domain.SessionWithUser{}, domain.ErrUnauthenticated
 	}
 	user, ok := s.users[userID]
@@ -305,23 +305,23 @@ func (s *Store) GetActiveSessionWithUser(_ context.Context, sessionID, userID uu
 	if user.Status != domain.UserStatusActive {
 		return domain.SessionWithUser{}, domain.ErrUserDisabled
 	}
-	return domain.SessionWithUser{Session: sess, User: user}, nil
+	return domain.SessionWithUser{Session: session, User: user}, nil
 }
 
 func (s *Store) RevokeSession(_ context.Context, sessionID, userID uuid.UUID) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	sess, ok := s.sessions[sessionID]
-	if !ok || sess.UserID != userID {
+	session, ok := s.sessions[sessionID]
+	if !ok || session.UserID != userID {
 		return domain.ErrSessionNotFound
 	}
-	if sess.RevokedAt != nil {
+	if session.RevokedAt != nil {
 		return nil
 	}
 	now := s.now()
-	sess.RevokedAt = &now
-	s.sessions[sessionID] = sess
+	session.RevokedAt = &now
+	s.sessions[sessionID] = session
 	return nil
 }
 
@@ -330,11 +330,11 @@ func (s *Store) RevokeAllUserSessions(_ context.Context, userID uuid.UUID) error
 	defer s.mu.Unlock()
 
 	now := s.now()
-	for id, sess := range s.sessions {
-		if sess.UserID == userID && sess.RevokedAt == nil {
+	for id, session := range s.sessions {
+		if session.UserID == userID && session.RevokedAt == nil {
 			revoked := now
-			sess.RevokedAt = &revoked
-			s.sessions[id] = sess
+			session.RevokedAt = &revoked
+			s.sessions[id] = session
 		}
 	}
 	return nil
@@ -366,11 +366,11 @@ func (s *Store) ChangePasswordAndRevokeOthers(_ context.Context, params reposito
 	ident.UpdatedAt = now
 	s.identities[params.UserID] = ident
 
-	for id, sess := range s.sessions {
-		if sess.UserID == params.UserID && id != params.CurrentSessionID && sess.RevokedAt == nil {
+	for id, session := range s.sessions {
+		if session.UserID == params.UserID && id != params.CurrentSessionID && session.RevokedAt == nil {
 			revoked := now
-			sess.RevokedAt = &revoked
-			s.sessions[id] = sess
+			session.RevokedAt = &revoked
+			s.sessions[id] = session
 		}
 	}
 	return nil
@@ -382,9 +382,9 @@ func (s *Store) ListActiveSessions(_ context.Context, userID uuid.UUID) ([]domai
 
 	now := s.now()
 	out := make([]domain.Session, 0)
-	for _, sess := range s.sessions {
-		if sess.UserID == userID && sess.RevokedAt == nil && sess.ExpiresAt.After(now) {
-			out = append(out, sess)
+	for _, session := range s.sessions {
+		if session.UserID == userID && session.RevokedAt == nil && session.ExpiresAt.After(now) {
+			out = append(out, session)
 		}
 	}
 	sort.Slice(out, func(i, j int) bool {
@@ -472,12 +472,12 @@ func (s *Store) CleanupExpired(_ context.Context, retention time.Duration, batch
 			stats.DeletedRefreshTokens++
 		}
 	}
-	for id, sess := range s.sessions {
+	for id, session := range s.sessions {
 		if int(stats.DeletedUserSessions) >= limit {
 			stats.HitBatchLimitPerTable = true
 			break
 		}
-		if sess.ExpiresAt.Before(cutoff) {
+		if session.ExpiresAt.Before(cutoff) {
 			delete(s.sessions, id)
 			stats.DeletedUserSessions++
 		}

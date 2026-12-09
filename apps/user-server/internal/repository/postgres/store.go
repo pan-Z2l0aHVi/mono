@@ -194,14 +194,14 @@ func (s *Store) CreateSessionForVerifiedLogin(ctx context.Context, params reposi
 	if err != nil {
 		return repository.AuthSessionResult{}, fmt.Errorf("lock active sessions: %w", err)
 	}
-	type sessMeta struct {
+	type sessionMeta struct {
 		id         uuid.UUID
 		lastUsedAt time.Time
 		createdAt  time.Time
 	}
-	var active []sessMeta
+	var active []sessionMeta
 	for rows.Next() {
-		var m sessMeta
+		var m sessionMeta
 		if err := rows.Scan(&m.id, &m.lastUsedAt, &m.createdAt); err != nil {
 			rows.Close()
 			return repository.AuthSessionResult{}, fmt.Errorf("scan active session: %w", err)
@@ -283,7 +283,7 @@ func (s *Store) RotateRefreshToken(ctx context.Context, params repository.Rotate
 	}
 
 	// Step 2: lock user_sessions FIRST (canonical lock order: user_sessions -> refresh_tokens).
-	sess, err := scanSession(tx.QueryRow(ctx, `
+	session, err := scanSession(tx.QueryRow(ctx, `
 		SELECT id, user_id, user_agent, ip_address, last_used_at, expires_at, revoked_at, created_at
 		FROM user_sessions
 		WHERE id = $1
@@ -321,14 +321,14 @@ func (s *Store) RotateRefreshToken(ctx context.Context, params repository.Rotate
 
 	// Decision priority:
 	// 1) Already revoked session -> ErrInvalidRefreshToken.
-	if sess.RevokedAt != nil {
+	if session.RevokedAt != nil {
 		return repository.AuthSessionResult{}, domain.ErrInvalidRefreshToken
 	}
 	// 2) Already rotated token -> replay detected! Revoke session, COMMIT, then return TokenReusedError.
 	if rotatedAt != nil {
 		if _, err := tx.Exec(ctx, `
 			UPDATE user_sessions SET revoked_at = $2 WHERE id = $1 AND revoked_at IS NULL
-		`, sess.ID, now); err != nil {
+		`, session.ID, now); err != nil {
 			return repository.AuthSessionResult{}, fmt.Errorf("revoke replayed session: %w", err)
 		}
 		if err := tx.Commit(ctx); err != nil {
@@ -336,16 +336,16 @@ func (s *Store) RotateRefreshToken(ctx context.Context, params repository.Rotate
 		}
 		return repository.AuthSessionResult{}, &domain.TokenReusedError{
 			Info: domain.TokenReuseInfo{
-				SessionID:         sess.ID,
-				UserID:            sess.UserID,
+				SessionID:         session.ID,
+				UserID:            session.UserID,
 				RotatedAt:         *rotatedAt,
-				PreviousIPAddress: sess.IPAddress,
-				PreviousUserAgent: sess.UserAgent,
+				PreviousIPAddress: session.IPAddress,
+				PreviousUserAgent: session.UserAgent,
 			},
 		}
 	}
 	// 3) Expired session or token.
-	if !sess.ExpiresAt.After(now) || !tokenExpiresAt.After(now) {
+	if !session.ExpiresAt.After(now) || !tokenExpiresAt.After(now) {
 		return repository.AuthSessionResult{}, domain.ErrInvalidRefreshToken
 	}
 
@@ -354,7 +354,7 @@ func (s *Store) RotateRefreshToken(ctx context.Context, params repository.Rotate
 		SELECT id, email, display_name, avatar_url, status, email_verified_at, created_at, updated_at
 		FROM users
 		WHERE id = $1
-	`, sess.UserID))
+	`, session.UserID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return repository.AuthSessionResult{}, domain.ErrInvalidRefreshToken
 	}
@@ -367,7 +367,7 @@ func (s *Store) RotateRefreshToken(ctx context.Context, params repository.Rotate
 
 	// 5) Compute sliding expiry capped by absolute session lifetime using DB clock.
 	newExpiresAt := now.Add(params.RefreshTokenTTL)
-	maxExpiresAt := sess.CreatedAt.UTC().Add(params.SessionMaxLifetime)
+	maxExpiresAt := session.CreatedAt.UTC().Add(params.SessionMaxLifetime)
 	if maxExpiresAt.Before(newExpiresAt) {
 		newExpiresAt = maxExpiresAt
 	}
@@ -384,16 +384,16 @@ func (s *Store) RotateRefreshToken(ctx context.Context, params repository.Rotate
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO refresh_tokens (id, session_id, token_hash, expires_at, created_at)
 		VALUES ($1, $2, $3, $4, $5)
-	`, uuid.New(), sess.ID, params.NewTokenHash, newExpiresAt, now); err != nil {
+	`, uuid.New(), session.ID, params.NewTokenHash, newExpiresAt, now); err != nil {
 		return repository.AuthSessionResult{}, fmt.Errorf("insert rotated refresh token: %w", err)
 	}
 
-	sess, err = scanSession(tx.QueryRow(ctx, `
+	session, err = scanSession(tx.QueryRow(ctx, `
 		UPDATE user_sessions
 		SET last_used_at = $2, expires_at = $3, ip_address = $4, user_agent = $5
 		WHERE id = $1
 		RETURNING id, user_id, user_agent, ip_address, last_used_at, expires_at, revoked_at, created_at
-	`, sess.ID, now, newExpiresAt, params.Client.IPAddress, params.Client.UserAgent))
+	`, session.ID, now, newExpiresAt, params.Client.IPAddress, params.Client.UserAgent))
 	if err != nil {
 		return repository.AuthSessionResult{}, fmt.Errorf("update refreshed session: %w", err)
 	}
@@ -401,7 +401,7 @@ func (s *Store) RotateRefreshToken(ctx context.Context, params repository.Rotate
 	if err := tx.Commit(ctx); err != nil {
 		return repository.AuthSessionResult{}, fmt.Errorf("commit rotate tx: %w", err)
 	}
-	return repository.AuthSessionResult{User: user, Session: sess}, nil
+	return repository.AuthSessionResult{User: user, Session: session}, nil
 }
 
 func (s *Store) GetActiveSessionWithUser(ctx context.Context, sessionID, userID uuid.UUID) (domain.SessionWithUser, error) {
@@ -600,11 +600,11 @@ func (s *Store) ListActiveSessions(ctx context.Context, userID uuid.UUID) ([]dom
 
 	sessions := make([]domain.Session, 0)
 	for rows.Next() {
-		sess, err := scanSession(rows)
+		session, err := scanSession(rows)
 		if err != nil {
 			return nil, fmt.Errorf("scan active session: %w", err)
 		}
-		sessions = append(sessions, sess)
+		sessions = append(sessions, session)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate active sessions: %w", err)

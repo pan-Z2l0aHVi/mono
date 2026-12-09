@@ -54,14 +54,14 @@ type Config struct {
 }
 
 func defaultArgon2Concurrency() int {
-	procs := runtime.GOMAXPROCS(0)
-	if procs <= 0 {
+	cpuLimit := runtime.GOMAXPROCS(0)
+	if cpuLimit <= 0 {
 		return 1
 	}
-	if procs > 4 {
+	if cpuLimit > 4 {
 		return 4
 	}
-	return procs
+	return cpuLimit
 }
 
 func LoadFromEnv() (Config, error) {

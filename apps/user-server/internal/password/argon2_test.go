@@ -23,12 +23,12 @@ func TestHashAndVerify(t *testing.T) {
 		t.Fatalf("NewHasher failed: %v", err)
 	}
 
-	hash, err := h.Hash(context.Background(), "Sup3rS3cret!")
+	hash, err := h.Hash(context.Background(), "StrongPass123!")
 	if err != nil {
 		t.Fatalf("Hash failed: %v", err)
 	}
 
-	ok, err := h.Verify(context.Background(), "Sup3rS3cret!", hash)
+	ok, err := h.Verify(context.Background(), "StrongPass123!", hash)
 	if err != nil || !ok {
 		t.Fatalf("Verify expected true, got ok=%v err=%v", ok, err)
 	}
@@ -50,7 +50,7 @@ func TestConcurrencySemaphoreFailFast(t *testing.T) {
 	h.sem <- struct{}{}
 	defer func() { <-h.sem }()
 
-	_, err = h.Hash(context.Background(), "Sup3rS3cret!")
+	_, err = h.Hash(context.Background(), "StrongPass123!")
 	if !errors.Is(err, domain.ErrRateLimited) {
 		t.Fatalf("expected ErrRateLimited when semaphore is full, got %v", err)
 	}
