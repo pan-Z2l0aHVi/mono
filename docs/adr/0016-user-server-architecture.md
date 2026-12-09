@@ -2,7 +2,7 @@
 
 - **状态**：已接受
 - **日期**：2026-12-09
-- **关联文档**：延伸自 `docs/adr/0013-backend-services-architecture.md`
+- **关联文档**：`docs/adr/0013-backend-services-architecture.md`、`docs/adr/0017-http-api-conventions.md`
 
 ## 背景
 

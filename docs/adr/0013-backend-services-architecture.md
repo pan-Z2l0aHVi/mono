@@ -21,7 +21,7 @@
 - 启动模板包含可独立启用的 HTTP 与 gRPC 服务端能力。按服务需求启用监听端点；两者共享应用逻辑与进程生命周期。
 - gRPC 接口以 Protocol Buffers 为契约来源，并由 generator 产生 Go 代码。生成代码不得手写或手改；修改 `.proto` 后运行对应生成器。模板基线注册标准 gRPC health service；注入的认证拦截器必须放行标准 health RPC，供探针调用；业务 RPC 按服务契约添加。
 - 服务间客户端目标地址通过环境变量配置；每次 RPC 必须设置 deadline，默认不自动重试。首版不集成服务发现。
-- HTTP 使用统一错误响应结构；gRPC 使用标准 status code。稳定业务错误码应能在两种传输间映射。
+- HTTP 使用统一错误响应结构（详见 [ADR-0017](./0017-http-api-conventions.md)）；gRPC 使用标准 status code。稳定业务错误码应能在两种传输间映射。
 - 模板提供认证中间件/拦截器接入点，不内置具体 token 校验或身份提供方。gRPC 认证仅作用于业务 RPC；标准 health RPC 不要求认证，必要时由网络层限制 listener 的访问范围。
 
 ### 最小工程骨架
