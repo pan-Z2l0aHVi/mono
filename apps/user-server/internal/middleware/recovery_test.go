@@ -1,7 +1,7 @@
 package middleware
 
 import (
-	"io"
+	"bytes"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -11,18 +11,28 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func TestRecoveryReturnsUniformErrorEnvelope(t *testing.T) {
+func TestRecoveryDoesNotLeakAuthorizationHeader(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	router := gin.New()
-	router.Use(RequestID(), Recovery(slog.New(slog.NewTextHandler(io.Discard, nil))))
-	router.GET("/panic", func(*gin.Context) { panic("unexpected") })
 
-	response := httptest.NewRecorder()
-	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/panic", nil))
-	if response.Code != http.StatusInternalServerError {
-		t.Fatalf("expected status %d, got %d", http.StatusInternalServerError, response.Code)
+	var logBuf bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&logBuf, nil))
+
+	engine := gin.New()
+	engine.Use(RequestID(), Recovery(logger))
+	engine.GET("/boom", func(c *gin.Context) {
+		panic("boom")
+	})
+
+	req := httptest.NewRequest(http.MethodGet, "/boom", nil)
+	req.Header.Set("Authorization", "Bearer super-secret-access-token")
+	rec := httptest.NewRecorder()
+	engine.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500, got %d", rec.Code)
 	}
-	if !strings.Contains(response.Body.String(), `"code":"internal"`) {
-		t.Fatalf("expected uniform internal error envelope, got %q", response.Body.String())
+	logged := logBuf.String()
+	if strings.Contains(logged, "super-secret-access-token") || strings.Contains(logged, "Bearer ") {
+		t.Fatalf("recovery log leaked bearer token: %s", logged)
 	}
 }

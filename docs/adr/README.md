@@ -20,3 +20,4 @@ ADR 持续维护以记录架构设计、技术选型与关键取舍，帮助理�
 | [0014](./0014-interweave-universe-architecture.md)       | 已接受 | Interweave 星系图（Universe）视图与天体渲染架构        | 修改 `/map` 星系布局、`maplayout`、`MapService` 或 Canvas 渲染与 LOD 管线           |
 | [0015](./0015-interweave-media-metadata-architecture.md) | 已接受 | Interweave 媒体元数据、格式探测与封面资产架构          | 修改 `formatprobe`、`library/assets`、媒体字段补全、远程 Range 探测或文档封面白名单 |
 | [0016](./0016-analytics-server-architecture.md)          | 已接受 | Analytics Server 采集契约与两段式数据管线架构          | 新增或修改 `apps/analytics-server` 采集契约、去重边界或清洗汇总管线                 |
+| [0017](./0017-user-server-architecture.md)               | 已接受 | 用户中心服务（`apps/user-server`）认证、会话与 gRPC 架构 | 修改 `apps/user-server` 认证流程、PostgreSQL Schema、迁移、gRPC 契约或优雅停机      |

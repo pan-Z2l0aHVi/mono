@@ -3,132 +3,130 @@ package server
 import (
 	"context"
 	"net"
-	"sync/atomic"
 	"testing"
-	"time"
 
-	"github.com/pan-Z2l0aHVi/mono/apps/user-server/internal/gen/user/v1"
-	"github.com/pan-Z2l0aHVi/mono/apps/user-server/internal/repository"
+	"github.com/google/uuid"
+	"github.com/pan-Z2l0aHVi/mono/apps/user-server/internal/domain"
+	userv1 "github.com/pan-Z2l0aHVi/mono/apps/user-server/internal/gen/user/v1"
+	"github.com/pan-Z2l0aHVi/mono/apps/user-server/internal/repository/memory"
 	"github.com/pan-Z2l0aHVi/mono/apps/user-server/internal/service"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 	"google.golang.org/grpc/test/bufconn"
 )
 
-func TestGRPCHealthAndItemService(t *testing.T) {
-	listener := bufconn.Listen(1024 * 1024)
-	items := service.NewItemService(repository.NewItemMemory())
-	var intercepted atomic.Int32
-	grpcServer, _ := NewGRPCServer(items, GRPCOptions{AuthUnaryInterceptor: func(ctx context.Context, request any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
-		intercepted.Add(1)
-		return handler(ctx, request)
-	}})
-	go func() { _ = grpcServer.Serve(listener) }()
-	t.Cleanup(func() { grpcServer.Stop(); _ = listener.Close() })
+const testInternalToken = "fedcba9876543210fedcba9876543210"
 
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-	defer cancel()
-	connection, err := grpc.NewClient("passthrough:///bufnet",
-		grpc.WithContextDialer(func(context.Context, string) (net.Conn, error) { return listener.Dial() }),
+func setupGRPCTest(t *testing.T) (userv1.AuthServiceClient, userv1.UserServiceClient, healthpb.HealthClient, *service.AuthService, *memory.Store) {
+	t.Helper()
+	store, authSvc, userSvc := newTestServices(t)
+
+	srv, _ := NewGRPCServer(GRPCOptions{
+		AuthService:   authSvc,
+		UserService:   userSvc,
+		InternalToken: testInternalToken,
+	})
+	lis := bufconn.Listen(1024 * 1024)
+	go func() {
+		_ = srv.Serve(lis)
+	}()
+	t.Cleanup(func() {
+		srv.Stop()
+		_ = lis.Close()
+	})
+
+	conn, err := grpc.NewClient("passthrough:///bufnet",
+		grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) {
+			return lis.DialContext(ctx)
+		}),
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 	)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("grpc.NewClient failed: %v", err)
 	}
-	t.Cleanup(func() { _ = connection.Close() })
+	t.Cleanup(func() { _ = conn.Close() })
 
-	health, err := healthpb.NewHealthClient(connection).Check(ctx, &healthpb.HealthCheckRequest{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if health.GetStatus() != healthpb.HealthCheckResponse_SERVING {
-		t.Fatalf("expected serving health status, got %s", health.GetStatus())
-	}
-	namedHealth, err := healthpb.NewHealthClient(connection).Check(ctx, &healthpb.HealthCheckRequest{Service: "user.v1.ItemService"})
-	if err != nil {
-		t.Fatalf("service-specific health check failed: %v", err)
-	}
-	if namedHealth.GetStatus() != healthpb.HealthCheckResponse_SERVING {
-		t.Fatalf("expected item service serving status, got %s", namedHealth.GetStatus())
-	}
-
-	client := userv1.NewItemServiceClient(connection)
-	created, err := client.CreateItem(ctx, &userv1.CreateItemRequest{Id: "grpc-one", Name: "  sample  "})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if created.GetName() != "sample" {
-		t.Fatalf("expected normalized name, got %q", created.GetName())
-	}
-	_, err = client.GetItem(ctx, &userv1.GetItemRequest{Id: "missing"})
-	if status.Code(err) != codes.NotFound {
-		t.Fatalf("expected NotFound, got %v", err)
-	}
-	if intercepted.Load() != 2 {
-		t.Fatalf("expected only the two business RPCs to reach the auth interceptor, saw %d calls", intercepted.Load())
-	}
+	return userv1.NewAuthServiceClient(conn), userv1.NewUserServiceClient(conn), healthpb.NewHealthClient(conn), authSvc, store
 }
 
-func TestGRPCHealthBypassesRejectingAuthInterceptors(t *testing.T) {
-	listener := bufconn.Listen(1024 * 1024)
-	items := service.NewItemService(repository.NewItemMemory())
-	var rejected atomic.Int32
-	reject := func() {
-		rejected.Add(1)
+func withInternalAuth(ctx context.Context, tok string) context.Context {
+	return metadata.NewOutgoingContext(ctx, metadata.Pairs("authorization", "Bearer "+tok))
+}
+
+func TestGRPCAuthInterceptorAndHealthBypass(t *testing.T) {
+	authClient, userClient, healthClient, authSvc, store := setupGRPCTest(t)
+	ctx := context.Background()
+
+	// Health Check bypasses internal token auth
+	hResp, err := healthClient.Check(ctx, &healthpb.HealthCheckRequest{})
+	if err != nil || hResp.GetStatus() != healthpb.HealthCheckResponse_SERVING {
+		t.Fatalf("expected SERVING health without auth, got resp=%v err=%v", hResp, err)
 	}
-	grpcServer, _ := NewGRPCServer(items, GRPCOptions{
-		AuthUnaryInterceptor: func(context.Context, any, *grpc.UnaryServerInfo, grpc.UnaryHandler) (any, error) {
-			reject()
-			return nil, status.Error(codes.Unauthenticated, "authentication required")
-		},
-		AuthStreamInterceptor: func(any, grpc.ServerStream, *grpc.StreamServerInfo, grpc.StreamHandler) error {
-			reject()
-			return status.Error(codes.Unauthenticated, "authentication required")
-		},
+
+	// Missing metadata -> Unauthenticated
+	if _, err := authClient.VerifyToken(ctx, &userv1.VerifyTokenRequest{AccessToken: "abc"}); status.Code(err) != codes.Unauthenticated {
+		t.Fatalf("expected Unauthenticated without metadata, got %v", err)
+	}
+
+	// Multiple authorization headers -> Unauthenticated
+	dupMD := metadata.NewOutgoingContext(ctx, metadata.Pairs(
+		"authorization", "Bearer "+testInternalToken,
+		"authorization", "Bearer "+testInternalToken,
+	))
+	if _, err := authClient.VerifyToken(dupMD, &userv1.VerifyTokenRequest{AccessToken: "abc"}); status.Code(err) != codes.Unauthenticated {
+		t.Fatalf("expected Unauthenticated for multiple authorization headers, got %v", err)
+	}
+
+	// Register a user and verify via gRPC
+	reg, err := authSvc.Register(ctx, service.RegisterInput{
+		Email:       "grpc@example.com",
+		Password:    "StrongPass123!",
+		DisplayName: "GRPC User",
 	})
-	go func() { _ = grpcServer.Serve(listener) }()
-	t.Cleanup(func() { grpcServer.Stop(); _ = listener.Close() })
-
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-	defer cancel()
-	connection, err := grpc.NewClient("passthrough:///bufnet",
-		grpc.WithContextDialer(func(context.Context, string) (net.Conn, error) { return listener.Dial() }),
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
-	)
 	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = connection.Close() })
-
-	healthClient := healthpb.NewHealthClient(connection)
-	check, err := healthClient.Check(ctx, &healthpb.HealthCheckRequest{})
-	if err != nil {
-		t.Fatalf("unauthenticated health Check failed: %v", err)
-	}
-	if check.GetStatus() != healthpb.HealthCheckResponse_SERVING {
-		t.Fatalf("expected health Check to report serving, got %s", check.GetStatus())
+		t.Fatalf("Register failed: %v", err)
 	}
 
-	watch, err := healthClient.Watch(ctx, &healthpb.HealthCheckRequest{})
-	if err != nil {
-		t.Fatalf("unauthenticated health Watch failed: %v", err)
-	}
-	watchResponse, err := watch.Recv()
-	if err != nil {
-		t.Fatalf("unauthenticated health Watch could not receive status: %v", err)
-	}
-	if watchResponse.GetStatus() != healthpb.HealthCheckResponse_SERVING {
-		t.Fatalf("expected health Watch to report serving, got %s", watchResponse.GetStatus())
+	authedCtx := withInternalAuth(ctx, testInternalToken)
+	vtResp, err := authClient.VerifyToken(authedCtx, &userv1.VerifyTokenRequest{AccessToken: reg.AccessToken})
+	if err != nil || vtResp.GetUser().GetId() != reg.User.ID.String() || vtResp.GetSessionId() != reg.Session.ID.String() {
+		t.Fatalf("VerifyToken failed: resp=%v err=%v", vtResp, err)
 	}
 
-	_, err = userv1.NewItemServiceClient(connection).GetItem(ctx, &userv1.GetItemRequest{Id: "missing"})
-	if status.Code(err) != codes.Unauthenticated {
-		t.Fatalf("expected business RPC to remain protected, got %v", err)
+	// GetUser & BatchGetUsers
+	guResp, err := userClient.GetUser(authedCtx, &userv1.GetUserRequest{UserId: reg.User.ID.String()})
+	if err != nil || guResp.GetUser().GetEmail() != "grpc@example.com" {
+		t.Fatalf("GetUser failed: resp=%v err=%v", guResp, err)
 	}
-	if rejected.Load() != 1 {
-		t.Fatalf("expected only the business RPC to reach auth interceptors, got %d calls", rejected.Load())
+	if _, err := userClient.GetUser(authedCtx, &userv1.GetUserRequest{UserId: "not-a-uuid"}); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("expected InvalidArgument for bad UUID, got %v", err)
+	}
+
+	// Empty BatchGetUsers returns empty without error
+	emptyBatch, err := userClient.BatchGetUsers(authedCtx, &userv1.BatchGetUsersRequest{})
+	if err != nil || len(emptyBatch.GetUsers()) != 0 {
+		t.Fatalf("expected empty batch result, got %v err=%v", emptyBatch, err)
+	}
+
+	// Disable user: VerifyToken -> PermissionDenied, GetUser/BatchGetUsers still return disabled user
+	if err := store.SetUserStatus(reg.User.ID, domain.UserStatusDisabled); err != nil {
+		t.Fatalf("SetUserStatus failed: %v", err)
+	}
+	if _, err := authClient.VerifyToken(authedCtx, &userv1.VerifyTokenRequest{AccessToken: reg.AccessToken}); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("expected PermissionDenied for disabled user VerifyToken, got %v", err)
+	}
+	guDisabled, err := userClient.GetUser(authedCtx, &userv1.GetUserRequest{UserId: reg.User.ID.String()})
+	if err != nil || guDisabled.GetUser().GetStatus() != userv1.UserStatus_USER_STATUS_DISABLED {
+		t.Fatalf("expected disabled user from GetUser, got %v err=%v", guDisabled, err)
+	}
+	batchResp, err := userClient.BatchGetUsers(authedCtx, &userv1.BatchGetUsersRequest{
+		UserIds: []string{reg.User.ID.String(), reg.User.ID.String(), uuid.NewString()},
+	})
+	if err != nil || len(batchResp.GetUsers()) != 1 || batchResp.GetUsers()[0].GetStatus() != userv1.UserStatus_USER_STATUS_DISABLED {
+		t.Fatalf("unexpected BatchGetUsers response: %v err=%v", batchResp, err)
 	}
 }
