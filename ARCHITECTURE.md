@@ -26,6 +26,7 @@
 | [`apps/interweave`](apps/interweave)                                   | `@greypan/interweave`              | 私有应用 | Wails 3 桌面应用 Go host                                                 |
 | [`apps/interweave/frontend`](apps/interweave/frontend)                 | `@greypan/interweave-frontend`     | 私有应用 | Interweave Vue WebView 前端                                              |
 | [`apps/user-server`](apps/user-server)                                 | `@greypan/user-server`             | 私有后端 | 公共服务与 Go 最小启动模板（Gin HTTP + 可选 gRPC）                       |
+| [`apps/analytics-server`](apps/analytics-server)                       | `@greypan/analytics-server`        | 私有后端 | 产品分析采集服务（Gin HTTP 零预检上报与两段式管线骨架）                  |
 
 ## 边界分工
 

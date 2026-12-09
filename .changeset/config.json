@@ -12,6 +12,7 @@
     "tag": false
   },
   "ignore": [
+    "@greypan/analytics-server",
     "@greypan/app-scrollbars",
     "@greypan/dev-kit-demo",
     "@greypan/doc-demo-kit",

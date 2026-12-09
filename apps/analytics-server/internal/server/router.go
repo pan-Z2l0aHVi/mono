@@ -1,0 +1,65 @@
+package server
+
+import (
+	"log/slog"
+	"net/http"
+	"sync/atomic"
+
+	"github.com/gin-gonic/gin"
+	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/config"
+	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/handler"
+	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/httpx"
+	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/middleware"
+	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/repository"
+	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/service"
+)
+
+type RouterDeps struct {
+	Logger  *slog.Logger
+	Config  config.Config
+	Store   repository.RawEventStore
+	Service service.IngestService
+	Ready   *atomic.Bool
+}
+
+func NewRouter(deps RouterDeps) *gin.Engine {
+	r := gin.New()
+	r.Use(
+		middleware.RequestID(),
+		middleware.Recovery(deps.Logger),
+		middleware.AccessLog(deps.Logger),
+		middleware.CORS(middleware.CORSConfig{
+			AllowAll:       deps.Config.CORSAllowAll,
+			AllowedOrigins: deps.Config.CORSAllowedOrigins,
+		}),
+	)
+	r.NoRoute(httpx.WriteNotFound)
+
+	r.GET("/health/live", func(c *gin.Context) {
+		c.Status(http.StatusOK)
+	})
+	r.GET("/health/ready", func(c *gin.Context) {
+		if deps.Ready != nil && !deps.Ready.Load() {
+			httpx.WriteError(c, http.StatusServiceUnavailable, "not_ready", "server is shutting down")
+			return
+		}
+		if deps.Store != nil {
+			if err := deps.Store.Ping(c.Request.Context()); err != nil {
+				httpx.WriteError(c, http.StatusServiceUnavailable, "not_ready", "analytics store not ready")
+				return
+			}
+		}
+		c.Status(http.StatusOK)
+	})
+
+	ingestHandler := handler.NewIngestHandler(deps.Service, deps.Logger, deps.Config.MaxBodyBytes)
+	r.OPTIONS("/v1/ingest", func(c *gin.Context) {
+		c.Header("Access-Control-Allow-Methods", "POST, OPTIONS")
+		c.Header("Access-Control-Allow-Headers", "Content-Type")
+		c.Header("Access-Control-Max-Age", "86400")
+		c.Status(http.StatusNoContent)
+	})
+	r.POST("/v1/ingest", middleware.InflightLimit(deps.Config.MaxInflightRequests), ingestHandler.Handle)
+
+	return r
+}

@@ -362,6 +362,7 @@ function main() {
       mustRun('pnpm', ['run', 'check-go'], { cwd: repoRoot })
     } else {
       mustRun('go', ['vet', './...'], { cwd: path.join(repoRoot, 'apps/user-server') })
+      mustRun('go', ['vet', './...'], { cwd: path.join(repoRoot, 'apps/analytics-server') })
     }
     mustRun('pnpm', ['run', 'check-pack'], { cwd: repoRoot })
     mustRun('pnpm', buildTurboTestArgs({ affected: false, nativeInterweave }), { cwd: repoRoot })
@@ -384,6 +385,9 @@ function main() {
     if (routing.goFiles.length > 0) {
       if (routing.goFiles.some(f => f.startsWith('apps/user-server/'))) {
         mustRun('go', ['vet', './...'], { cwd: path.join(repoRoot, 'apps/user-server') })
+      }
+      if (routing.goFiles.some(f => f.startsWith('apps/analytics-server/'))) {
+        mustRun('go', ['vet', './...'], { cwd: path.join(repoRoot, 'apps/analytics-server') })
       }
       if (routing.goFiles.some(f => f.startsWith('apps/interweave/'))) {
         const distExists = fs.existsSync(path.join(repoRoot, 'apps/interweave/frontend/dist'))

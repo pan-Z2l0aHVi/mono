@@ -1,0 +1,28 @@
+package httpx
+
+import (
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+)
+
+type ErrorEnvelope struct {
+	Error ErrorBody `json:"error"`
+}
+
+type ErrorBody struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+func WriteError(c *gin.Context, status int, code, message string) {
+	c.JSON(status, ErrorEnvelope{Error: ErrorBody{Code: code, Message: message}})
+}
+
+func WriteNotFound(c *gin.Context) {
+	WriteError(c, http.StatusNotFound, "not_found", "route not found")
+}
+
+func WriteInternal(c *gin.Context) {
+	WriteError(c, http.StatusInternalServerError, "internal", "internal server error")
+}
