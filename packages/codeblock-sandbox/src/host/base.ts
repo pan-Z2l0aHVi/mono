@@ -1,4 +1,4 @@
-import { definePlugin, type Plugin } from '@greypan/js-kit'
+import type { Plugin } from '@greypan/js-kit'
 
 import {
   buildSandboxSrc,
@@ -12,6 +12,7 @@ import {
   type SandboxStatus,
   type SandboxTheme
 } from '../core'
+import { composeSandboxPlugins, runCleanupsLifo } from '../core/plugin-utils'
 
 export interface SandboxSnapshot {
   readonly reloadKey: number
@@ -73,18 +74,6 @@ let instanceSeq = 0
 function nextInstanceId(): string {
   instanceSeq += 1
   return `sb-${instanceSeq}`
-}
-
-function runCleanupsLifo(cleanups: Array<() => void>): void {
-  const snapshot = [...cleanups]
-  cleanups.length = 0
-  for (let i = snapshot.length - 1; i >= 0; i -= 1) {
-    try {
-      snapshot[i]!()
-    } catch {
-      // 单条清理异常绝不阻断其余资源释放
-    }
-  }
 }
 
 export function defineSandboxHost(options: SandboxHostBaseOptions): SandboxHostBuilder {
@@ -337,39 +326,15 @@ export function defineSandboxHost(options: SandboxHostBaseOptions): SandboxHostB
       buildWithPlugins<Ext & Next>([...plugins, plugin]),
     make: (): SandboxHost & Ext => {
       const { publicCore, pluginContext, refreshInitialSrc } = createRuntime()
-      const contextKeys = new Set(Object.keys(pluginContext))
-      const extensionKeys = new Set<string>()
-
-      let chain = definePlugin<Record<never, never>, HostPluginContext>(() => ({}))
-      for (const plugin of plugins) {
-        const guarded = definePlugin<Record<string, unknown>, HostPluginContext>(ctx => {
-          const produced = plugin.make(ctx) as unknown as Record<string, unknown>
-          const ext: Record<string, unknown> = {}
-          for (const key of Object.keys(produced)) {
-            if (contextKeys.has(key)) continue
-            if (CORE_HOST_KEYS.has(key)) {
-              throw new Error(`Sandbox host plugin cannot shadow core method "${key}".`)
-            }
-            if (extensionKeys.has(key)) {
-              throw new Error(`Sandbox host plugin extension "${key}" conflicts with an existing plugin.`)
-            }
-            extensionKeys.add(key)
-            ext[key] = produced[key]
-          }
-          return ext
-        })
-        chain = chain.use(guarded)
-      }
-
-      const made = chain.make(pluginContext) as unknown as Record<string, unknown>
+      const extensions = composeSandboxPlugins({
+        label: 'host',
+        pluginContext,
+        coreKeys: CORE_HOST_KEYS,
+        plugins
+      })
       // 先完成插件 setup（收集 addReservedParam），再生成首帧 snapshot.src
       refreshInitialSrc()
-
-      const handle: Record<string, unknown> = { ...publicCore }
-      for (const key of extensionKeys) {
-        handle[key] = made[key]
-      }
-      return handle as SandboxHost & Ext
+      return { ...publicCore, ...extensions } as SandboxHost & Ext
     }
   })
 

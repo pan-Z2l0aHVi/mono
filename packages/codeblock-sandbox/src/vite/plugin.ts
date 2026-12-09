@@ -2,7 +2,7 @@ import path from 'node:path'
 
 import type { Plugin, ResolvedConfig } from 'vite'
 
-import { DEFAULT_SANDBOX_FLAG, normalizeSandboxHtmlFile } from '../core'
+import { DEFAULT_SANDBOX_FLAG, normalizeBaseUrl, normalizeSandboxHtmlFile } from '../core'
 
 import { collectImportedCss, escapeHtml, relativeAssetHref, renderSandboxHtml } from './html'
 import {
@@ -176,9 +176,7 @@ export default function codeblockSandbox(options: CodeblockSandboxOptions = {}):
     },
 
     configureServer(server) {
-      const base = config?.base ?? '/'
-      const normalizedBase = base.endsWith('/') ? base : `${base}/`
-      const targetPath = `${normalizedBase}${sandboxHtmlFile}`
+      const targetPath = `${normalizeBaseUrl(config?.base)}${sandboxHtmlFile}`
       const absGeneratedDir = path.resolve(server.config.root, generatedDir)
 
       const shouldInvalidate =

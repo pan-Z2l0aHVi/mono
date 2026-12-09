@@ -226,15 +226,30 @@ describe('client/core & mountSandboxClient', () => {
       ctx.onDispose(() => cleanups.push('tag'))
       return { tag: () => `${ctx.getId()}:${ctx.getInstance()}` }
     })
+    const withExtra = definePlugin<{ extra: () => string }, ClientPluginContext>(() => ({
+      extra: () => 'ok'
+    }))
 
     const client = await defineSandboxClient({ demo: async () => {} })
       .use(withTag)
+      .use(withExtra)
       .start()
     handles.push(client)
 
     expect(client.tag()).toBe('demo:sb-103')
+    expect(client.extra()).toBe('ok')
     expect('postToHost' in client).toBe(false)
     client.dispose()
     expect(cleanups).toEqual(['tag'])
+
+    // 同时存在于 pluginContext 的核心方法（getTheme / notifyResize）禁止遮蔽
+    const shadowGetTheme = definePlugin<{ getTheme: () => string }, ClientPluginContext>(() => ({
+      getTheme: () => 'dark'
+    }))
+    await expect(
+      defineSandboxClient({ demo: async () => {} })
+        .use(shadowGetTheme)
+        .start()
+    ).rejects.toThrow(/shadow core method/)
   })
 })

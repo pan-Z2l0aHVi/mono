@@ -92,7 +92,7 @@ host.setTheme('dark')
 
 > Note: `createSandboxHost` enables `autoHeight` by default (writing `frame.style.height` automatically). If your framework template binds declarative `:style` / `style` for height, pass `autoHeight: false` and bind `host.getSnapshot().height`.
 
-### 3. Composable plugins (`defineSandboxHost` / `defineSandboxClient`)
+### 3. Composable plugins (defineSandboxHost / defineSandboxClient)
 
 ```ts
 import { defineSandboxHost, type HostPluginContext, withAutoHeight, withLoadTimeout } from '@greypan/codeblock-sandbox'

@@ -2,7 +2,13 @@
 import { definePlugin } from '@greypan/js-kit'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { createSandboxHost, defineSandboxHost, type HostPluginContext } from '../index'
+import {
+  createSandboxHost,
+  defineSandboxHost,
+  type HostPluginContext,
+  withAutoHeight,
+  withHostConsoleBridge
+} from '../index'
 
 function createFakeFrame() {
   const posted: Array<{ message: unknown; origin: string }> = []
@@ -152,16 +158,28 @@ describe('host/core & attach', () => {
       ping: () => `pong:${ctx.getInstance()}`
     }))
 
-    const host = defineSandboxHost({ sandboxId: 'demo' }).use(withPing).make()
+    // 多插件链式组合（前序插件导出扩展方法后挂载后序插件）不得误报冲突
+    const host = defineSandboxHost({ sandboxId: 'demo' })
+      .use(withHostConsoleBridge())
+      .use(withAutoHeight())
+      .use(withPing)
+      .make()
     expect(host.ping()).toMatch(/^pong:sb-/)
+    expect(host.getLogs()).toEqual([])
     expect('patchSnapshot' in host).toBe(false)
     expect('postToFrame' in host).toBe(false)
     expect('onDispose' in host).toBe(false)
 
-    const shadowCore = definePlugin<{ reload: () => void }, HostPluginContext>(() => ({
+    const shadowReload = definePlugin<{ reload: () => void }, HostPluginContext>(() => ({
       reload: () => {}
     }))
-    expect(() => defineSandboxHost({ sandboxId: 'demo' }).use(shadowCore).make()).toThrow(/shadow core method/)
+    expect(() => defineSandboxHost({ sandboxId: 'demo' }).use(shadowReload).make()).toThrow(/shadow core method/)
+
+    // 同时存在于 pluginContext 的核心方法（getSnapshot / subscribe）同样禁止遮蔽
+    const shadowSnapshot = definePlugin<{ getSnapshot: () => unknown }, HostPluginContext>(() => ({
+      getSnapshot: () => ({})
+    }))
+    expect(() => defineSandboxHost({ sandboxId: 'demo' }).use(shadowSnapshot).make()).toThrow(/shadow core method/)
 
     const dup1 = definePlugin<{ ping: () => string }, HostPluginContext>(() => ({ ping: () => 'a' }))
     const dup2 = definePlugin<{ ping: () => string }, HostPluginContext>(() => ({ ping: () => 'b' }))

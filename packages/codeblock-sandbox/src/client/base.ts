@@ -1,4 +1,4 @@
-import { definePlugin, type Plugin } from '@greypan/js-kit'
+import type { Plugin } from '@greypan/js-kit'
 
 import {
   isHostMessage,
@@ -7,6 +7,7 @@ import {
   type SandboxHostMessage,
   type SandboxTheme
 } from '../core'
+import { composeSandboxPlugins, runCleanupsLifo } from '../core/plugin-utils'
 
 export type SandboxManifest = Readonly<Record<string, () => Promise<unknown>>>
 
@@ -108,18 +109,6 @@ function ensureStyleElement(id: string, css: string): void {
 
 function measureElementHeight(element: HTMLElement): number {
   return Math.ceil(element.getBoundingClientRect().height)
-}
-
-function runCleanupsLifo(cleanups: Array<() => void>): void {
-  const snapshot = [...cleanups]
-  cleanups.length = 0
-  for (let i = snapshot.length - 1; i >= 0; i -= 1) {
-    try {
-      snapshot[i]!()
-    } catch {
-      // 单条清理异常绝不阻断其余资源释放
-    }
-  }
 }
 
 export function defineSandboxClient(
@@ -340,38 +329,14 @@ export function defineSandboxClient(
       buildWithPlugins<Ext & Next>([...plugins, plugin]),
     start: async (): Promise<SandboxClientHandle & Ext> => {
       const { publicCore, pluginContext, loadModule } = createRuntime()
-      const contextKeys = new Set(Object.keys(pluginContext))
-      const extensionKeys = new Set<string>()
-
-      let chain = definePlugin<Record<never, never>, ClientPluginContext>(() => ({}))
-      for (const plugin of plugins) {
-        const guarded = definePlugin<Record<string, unknown>, ClientPluginContext>(ctx => {
-          const produced = plugin.make(ctx) as unknown as Record<string, unknown>
-          const ext: Record<string, unknown> = {}
-          for (const key of Object.keys(produced)) {
-            if (contextKeys.has(key)) continue
-            if (CORE_CLIENT_KEYS.has(key)) {
-              throw new Error(`Sandbox client plugin cannot shadow core method "${key}".`)
-            }
-            if (extensionKeys.has(key)) {
-              throw new Error(`Sandbox client plugin extension "${key}" conflicts with an existing plugin.`)
-            }
-            extensionKeys.add(key)
-            ext[key] = produced[key]
-          }
-          return ext
-        })
-        chain = chain.use(guarded)
-      }
-
-      const made = chain.make(pluginContext) as unknown as Record<string, unknown>
+      const extensions = composeSandboxPlugins({
+        label: 'client',
+        pluginContext,
+        coreKeys: CORE_CLIENT_KEYS,
+        plugins
+      })
       await loadModule()
-
-      const handle: Record<string, unknown> = { ...publicCore }
-      for (const key of extensionKeys) {
-        handle[key] = made[key]
-      }
-      return handle as SandboxClientHandle & Ext
+      return { ...publicCore, ...extensions } as SandboxClientHandle & Ext
     }
   })
 

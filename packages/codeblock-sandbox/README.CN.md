@@ -92,7 +92,7 @@ host.setTheme('dark')
 
 > 说明：`createSandboxHost` 默认开启 `autoHeight`（自动写 `frame.style.height`）。若宿主框架在模板上使用声明式 `:style` / `style` 绑定高度，请传入 `autoHeight: false` 并读取 `host.getSnapshot().height`。
 
-### 3. 自定义插件组合（`defineSandboxHost` / `defineSandboxClient`）
+### 3. 自定义插件组合（defineSandboxHost / defineSandboxClient）
 
 ```ts
 import { defineSandboxHost, type HostPluginContext, withAutoHeight, withLoadTimeout } from '@greypan/codeblock-sandbox'

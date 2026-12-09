@@ -25,33 +25,42 @@ export function isConsoleLevel(value: unknown): value is ConsoleLevel {
   return typeof value === 'string' && CONSOLE_LEVEL_SET.has(value)
 }
 
-interface Budget {
+interface SerializeContext {
+  readonly maxDepth: number
+  readonly maxKeys: number
+  readonly ancestors: WeakSet<object>
   remaining: number
 }
 
-function appendBudget(parts: string[], text: string, budget: Budget): boolean {
-  if (budget.remaining <= 0) return false
-  if (text.length <= budget.remaining) {
-    parts.push(text)
-    budget.remaining -= text.length
-    return true
+function consumeBudget(text: string, ctx: SerializeContext): string {
+  if (ctx.remaining <= 0) return ''
+  if (text.length <= ctx.remaining) {
+    ctx.remaining -= text.length
+    return text
   }
-  parts.push(`${text.slice(0, budget.remaining)}…`)
-  budget.remaining = 0
-  return false
+  const cut = text.slice(0, ctx.remaining)
+  ctx.remaining = 0
+  return `${cut}…`
 }
 
-function formatError(error: Error, budget: Budget): string {
+function appendBudget(parts: string[], text: string, ctx: SerializeContext): boolean {
+  if (ctx.remaining <= 0) return false
+  const chunk = consumeBudget(text, ctx)
+  if (chunk) parts.push(chunk)
+  return ctx.remaining > 0
+}
+
+function formatError(error: Error, ctx: SerializeContext): string {
   const parts: string[] = []
   try {
     const name = typeof error.name === 'string' && error.name ? error.name : 'Error'
     const message = typeof error.message === 'string' ? error.message : ''
     const head = message ? `${name}: ${message}` : name
-    appendBudget(parts, head, budget)
-    if (budget.remaining > 0 && typeof error.stack === 'string' && error.stack) {
+    appendBudget(parts, head, ctx)
+    if (ctx.remaining > 0 && typeof error.stack === 'string' && error.stack) {
       const stackLines = error.stack.split('\n').slice(1, 3).join('\n')
       if (stackLines) {
-        appendBudget(parts, `\n${stackLines}`, budget)
+        appendBudget(parts, `\n${stackLines}`, ctx)
       }
     }
     return parts.join('')
@@ -69,141 +78,83 @@ function safeTag(value: object): string {
   }
 }
 
-function serializeValue(
-  value: unknown,
-  depth: number,
-  maxDepth: number,
-  maxKeys: number,
-  ancestors: WeakSet<object>,
-  budget: Budget
-): string {
-  if (budget.remaining <= 0) return ''
+function serializeValue(value: unknown, depth: number, ctx: SerializeContext): string {
+  if (ctx.remaining <= 0) return ''
   try {
-    if (value === null) return 'null'
-    if (value === undefined) return 'undefined'
-    if (typeof value === 'string') {
-      if (value.length <= budget.remaining) {
-        budget.remaining -= value.length
-        return value
-      }
-      const cut = value.slice(0, budget.remaining)
-      budget.remaining = 0
-      return `${cut}…`
-    }
-    if (typeof value === 'number' || typeof value === 'boolean') {
-      const text = String(value)
-      budget.remaining = Math.max(0, budget.remaining - text.length)
-      return text
-    }
-    if (typeof value === 'bigint') {
-      const text = `${value.toString()}n`
-      budget.remaining = Math.max(0, budget.remaining - text.length)
-      return text
-    }
-    if (typeof value === 'symbol') {
-      const text = value.toString()
-      budget.remaining = Math.max(0, budget.remaining - text.length)
-      return text
-    }
-    if (typeof value === 'function') {
-      const name = value.name || 'anonymous'
-      const text = `[Function: ${name}]`
-      budget.remaining = Math.max(0, budget.remaining - text.length)
-      return text
-    }
-    if (typeof value !== 'object') {
-      return '[Unknown]'
-    }
+    if (value === null) return consumeBudget('null', ctx)
+    if (value === undefined) return consumeBudget('undefined', ctx)
+    if (typeof value === 'string') return consumeBudget(value, ctx)
+    if (typeof value === 'number' || typeof value === 'boolean') return consumeBudget(String(value), ctx)
+    if (typeof value === 'bigint') return consumeBudget(`${value.toString()}n`, ctx)
+    if (typeof value === 'symbol') return consumeBudget(value.toString(), ctx)
+    if (typeof value === 'function') return consumeBudget(`[Function: ${value.name || 'anonymous'}]`, ctx)
+    if (typeof value !== 'object') return '[Unknown]'
 
-    if (value instanceof Error) {
-      return formatError(value, budget)
-    }
+    if (value instanceof Error) return formatError(value, ctx)
     if (value instanceof Date) {
-      const text = Number.isNaN(value.getTime()) ? 'Invalid Date' : value.toISOString()
-      budget.remaining = Math.max(0, budget.remaining - text.length)
-      return text
+      return consumeBudget(Number.isNaN(value.getTime()) ? 'Invalid Date' : value.toISOString(), ctx)
     }
-    if (value instanceof RegExp) {
-      const text = value.toString()
-      budget.remaining = Math.max(0, budget.remaining - text.length)
-      return text
-    }
+    if (value instanceof RegExp) return consumeBudget(value.toString(), ctx)
 
-    if (ancestors.has(value)) {
-      return '[Circular]'
-    }
-    if (depth >= maxDepth) {
+    if (ctx.ancestors.has(value)) return '[Circular]'
+    if (depth >= ctx.maxDepth) {
       const tag = safeTag(value)
       return tag ? `[${tag}]` : Array.isArray(value) ? '[Array]' : '[Object]'
     }
 
-    ancestors.add(value)
+    ctx.ancestors.add(value)
     try {
       const parts: string[] = []
       if (Array.isArray(value)) {
-        if (!appendBudget(parts, '[', budget)) return parts.join('')
-        const limit = Math.min(value.length, maxKeys)
+        if (!appendBudget(parts, '[', ctx)) return parts.join('')
+        const limit = Math.min(value.length, ctx.maxKeys)
         for (let i = 0; i < limit; i += 1) {
-          if (i > 0 && !appendBudget(parts, ', ', budget)) break
-          const item = serializeNested(value[i], depth + 1, maxDepth, maxKeys, ancestors, budget)
+          if (i > 0 && !appendBudget(parts, ', ', ctx)) break
+          const item = serializeNested(value[i], depth + 1, ctx)
           if (item) parts.push(item)
-          if (budget.remaining <= 0) break
+          if (ctx.remaining <= 0) break
         }
-        if (value.length > limit && budget.remaining > 0) {
-          appendBudget(parts, `, …+${value.length - limit}`, budget)
+        if (value.length > limit && ctx.remaining > 0) {
+          appendBudget(parts, `, …+${value.length - limit}`, ctx)
         }
-        if (budget.remaining > 0) appendBudget(parts, ']', budget)
+        if (ctx.remaining > 0) appendBudget(parts, ']', ctx)
         return parts.join('')
       }
 
       const keys = Object.keys(value)
       if (keys.length === 0) {
-        appendBudget(parts, '{}', budget)
+        appendBudget(parts, '{}', ctx)
         return parts.join('')
       }
-      if (!appendBudget(parts, '{ ', budget)) return parts.join('')
-      const limit = Math.min(keys.length, maxKeys)
+      if (!appendBudget(parts, '{ ', ctx)) return parts.join('')
+      const limit = Math.min(keys.length, ctx.maxKeys)
       for (let i = 0; i < limit; i += 1) {
-        if (i > 0 && !appendBudget(parts, ', ', budget)) break
+        if (i > 0 && !appendBudget(parts, ', ', ctx)) break
         const key = keys[i]!
-        if (!appendBudget(parts, `${key}: `, budget)) break
+        if (!appendBudget(parts, `${key}: `, ctx)) break
         const propVal = (value as Record<string, unknown>)[key]
-        const serialized = serializeNested(propVal, depth + 1, maxDepth, maxKeys, ancestors, budget)
+        const serialized = serializeNested(propVal, depth + 1, ctx)
         if (serialized) parts.push(serialized)
-        if (budget.remaining <= 0) break
+        if (ctx.remaining <= 0) break
       }
-      if (keys.length > limit && budget.remaining > 0) {
-        appendBudget(parts, `, …+${keys.length - limit}`, budget)
+      if (keys.length > limit && ctx.remaining > 0) {
+        appendBudget(parts, `, …+${keys.length - limit}`, ctx)
       }
-      if (budget.remaining > 0) appendBudget(parts, ' }', budget)
+      if (ctx.remaining > 0) appendBudget(parts, ' }', ctx)
       return parts.join('')
     } finally {
-      ancestors.delete(value)
+      ctx.ancestors.delete(value)
     }
   } catch {
     return '[Unserializable]'
   }
 }
 
-function serializeNested(
-  value: unknown,
-  depth: number,
-  maxDepth: number,
-  maxKeys: number,
-  ancestors: WeakSet<object>,
-  budget: Budget
-): string {
+function serializeNested(value: unknown, depth: number, ctx: SerializeContext): string {
   if (typeof value === 'string') {
-    const quoted = JSON.stringify(value)
-    if (quoted.length <= budget.remaining) {
-      budget.remaining -= quoted.length
-      return quoted
-    }
-    const cut = quoted.slice(0, budget.remaining)
-    budget.remaining = 0
-    return `${cut}…`
+    return consumeBudget(JSON.stringify(value), ctx)
   }
-  return serializeValue(value, depth, maxDepth, maxKeys, ancestors, budget)
+  return serializeValue(value, depth, ctx)
 }
 
 /**
@@ -221,7 +172,13 @@ export function serializeConsoleArgs(args: readonly unknown[], limits: Serialize
   const count = Math.min(args.length, Math.max(0, maxArgs))
   const out: string[] = []
   for (let i = 0; i < count; i += 1) {
-    out.push(serializeValue(args[i], 0, maxDepth, maxKeys, new WeakSet<object>(), { remaining: maxStringLength }))
+    const ctx: SerializeContext = {
+      maxDepth,
+      maxKeys,
+      ancestors: new WeakSet<object>(),
+      remaining: maxStringLength
+    }
+    out.push(serializeValue(args[i], 0, ctx))
   }
   if (args.length > count) {
     out.push(`…+${args.length - count} more`)
