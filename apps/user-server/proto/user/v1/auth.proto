@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+package user.v1;
+
+import "user/v1/user.proto";
+
+option go_package = "github.com/pan-Z2l0aHVi/mono/apps/user-server/internal/gen/user/v1;userv1";
+
+service AuthService {
+  rpc VerifyToken(VerifyTokenRequest) returns (VerifyTokenResponse);
+}
+
+message VerifyTokenRequest {
+  string access_token = 1;
+}
+
+message VerifyTokenResponse {
+  User user = 1;
+  string session_id = 2;
+}
