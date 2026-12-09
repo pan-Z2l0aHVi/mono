@@ -15,6 +15,7 @@ import (
 const (
 	pgCheckViolationCode = "23514"
 	pgLockNotAvailCode   = "55P03"
+	pgDeadlockCode       = "40P01"
 )
 
 type partitionedTable struct {
@@ -88,7 +89,7 @@ func ensureMonthPartition(ctx context.Context, conn *pgx.Conn, tbl partitionedTa
 		logger.Info("ensured monthly partition", "parent", tbl.parent, "partition", partName)
 		return nil
 	}
-	if isSQLState(err, pgLockNotAvailCode) {
+	if isSQLState(err, pgLockNotAvailCode) || isSQLState(err, pgDeadlockCode) {
 		logger.Warn("partition creation skipped due to lock timeout", "parent", tbl.parent, "partition", partName)
 		return nil
 	}
@@ -128,7 +129,7 @@ func ensureMonthPartition(ctx context.Context, conn *pgx.Conn, tbl partitionedTa
 	}
 
 	if err := migrateDefaultAndAttach(ctx, conn, tbl, partName, monthStart, monthEnd); err != nil {
-		if isSQLState(err, pgLockNotAvailCode) {
+		if isSQLState(err, pgLockNotAvailCode) || isSQLState(err, pgDeadlockCode) {
 			logger.Warn("default partition migration skipped due to lock timeout", "parent", tbl.parent, "partition", partName)
 			return nil
 		}
@@ -204,8 +205,13 @@ func migrateDefaultAndAttach(ctx context.Context, conn *pgx.Conn, tbl partitione
 	if _, err := tx.Exec(ctx, `SET LOCAL lock_timeout = '2s'`); err != nil {
 		return err
 	}
-	lockSQL := fmt.Sprintf(`LOCK TABLE %s IN ACCESS EXCLUSIVE MODE`, pgx.Identifier{tbl.defaultTable}.Sanitize())
-	if _, err := tx.Exec(ctx, lockSQL); err != nil {
+	// Acquire parent lock before default partition lock to match PostgreSQL INSERT lock order (parent -> child) and prevent AB-BA deadlocks.
+	parentLockSQL := fmt.Sprintf(`LOCK TABLE %s IN ACCESS EXCLUSIVE MODE`, pgx.Identifier{tbl.parent}.Sanitize())
+	if _, err := tx.Exec(ctx, parentLockSQL); err != nil {
+		return err
+	}
+	defaultLockSQL := fmt.Sprintf(`LOCK TABLE %s IN ACCESS EXCLUSIVE MODE`, pgx.Identifier{tbl.defaultTable}.Sanitize())
+	if _, err := tx.Exec(ctx, defaultLockSQL); err != nil {
 		return err
 	}
 

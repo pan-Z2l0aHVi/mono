@@ -58,12 +58,15 @@ func main() {
 			os.Exit(1)
 		}
 		logger.Info("database migration completed")
-	case "serve":
+	case "", "serve":
 		gin.SetMode(gin.ReleaseMode)
 		if err := run(ctx, cfg, logger, nil); err != nil {
 			logger.Error("server stopped with error", "error", err)
 			os.Exit(1)
 		}
+	default:
+		logger.Error("unknown command", "command", cmd)
+		os.Exit(1)
 	}
 }
 
