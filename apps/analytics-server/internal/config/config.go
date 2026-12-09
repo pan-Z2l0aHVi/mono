@@ -11,34 +11,53 @@ import (
 	"time"
 )
 
+const (
+	StorageDriverMemory   = "memory"
+	StorageDriverPostgres = "postgres"
+)
+
 type Config struct {
-	HTTPAddr            string
-	LogFormat           string
-	LogLevel            slog.Level
-	ShutdownTimeout     time.Duration
-	ShutdownDrainDelay  time.Duration
-	StoreWriteTimeout   time.Duration
-	MaxBodyBytes        int64
-	MaxBatchSize        int
-	MaxInflightRequests int
-	CORSAllowAll        bool
-	CORSAllowedOrigins  []string
-	MemorySinkCapacity  int
+	HTTPAddr                 string
+	LogFormat                string
+	LogLevel                 slog.Level
+	ShutdownTimeout          time.Duration
+	ShutdownDrainDelay       time.Duration
+	StoreWriteTimeout        time.Duration
+	MaxBodyBytes             int64
+	MaxBatchSize             int
+	MaxInflightRequests      int
+	CORSAllowAll             bool
+	CORSAllowedOrigins       []string
+	MemorySinkCapacity       int
+	StorageDriver            string
+	DatabaseURL              string
+	DBMaxConns               int32
+	DBMinConns               int32
+	MigrateOnStart           bool
+	PartitionLookbackMonths  int
+	PartitionLookaheadMonths int
 }
 
 func Load() (Config, error) {
 	cfg := Config{
-		HTTPAddr:            env("HTTP_ADDR", ":8081"),
-		LogFormat:           env("LOG_FORMAT", "json"),
-		LogLevel:            slog.LevelInfo,
-		ShutdownTimeout:     20 * time.Second,
-		ShutdownDrainDelay:  0,
-		StoreWriteTimeout:   5 * time.Second,
-		MaxBodyBytes:        131072,
-		MaxBatchSize:        2000,
-		MaxInflightRequests: 256,
-		CORSAllowAll:        true,
-		MemorySinkCapacity:  4000,
+		HTTPAddr:                 env("HTTP_ADDR", ":8081"),
+		LogFormat:                env("LOG_FORMAT", "json"),
+		LogLevel:                 slog.LevelInfo,
+		ShutdownTimeout:          20 * time.Second,
+		ShutdownDrainDelay:       0,
+		StoreWriteTimeout:        5 * time.Second,
+		MaxBodyBytes:             131072,
+		MaxBatchSize:             2000,
+		MaxInflightRequests:      256,
+		CORSAllowAll:             true,
+		MemorySinkCapacity:       4000,
+		StorageDriver:            strings.ToLower(strings.TrimSpace(env("STORAGE_DRIVER", StorageDriverMemory))),
+		DatabaseURL:              strings.TrimSpace(os.Getenv("DATABASE_URL")),
+		DBMaxConns:               16,
+		DBMinConns:               2,
+		MigrateOnStart:           false,
+		PartitionLookbackMonths:  1,
+		PartitionLookaheadMonths: 2,
 	}
 
 	if _, port, err := net.SplitHostPort(cfg.HTTPAddr); err != nil || port == "" {
@@ -77,6 +96,33 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 
+	if cfg.StorageDriver != StorageDriverMemory && cfg.StorageDriver != StorageDriverPostgres {
+		return Config{}, fmt.Errorf("STORAGE_DRIVER must be %s or %s", StorageDriverMemory, StorageDriverPostgres)
+	}
+	if cfg.StorageDriver == StorageDriverPostgres && cfg.DatabaseURL == "" {
+		return Config{}, fmt.Errorf("DATABASE_URL is required when STORAGE_DRIVER=postgres")
+	}
+
+	if err := loadEnv("DB_MAX_CONNS", parsePositiveInt32, &cfg.DBMaxConns); err != nil {
+		return Config{}, err
+	}
+	if err := loadEnv("DB_MIN_CONNS", parsePositiveInt32, &cfg.DBMinConns); err != nil {
+		return Config{}, err
+	}
+	if cfg.DBMaxConns < cfg.DBMinConns {
+		return Config{}, fmt.Errorf("DB_MAX_CONNS (%d) must be >= DB_MIN_CONNS (%d)", cfg.DBMaxConns, cfg.DBMinConns)
+	}
+
+	if err := loadEnv("MIGRATE_ON_START", parseBool, &cfg.MigrateOnStart); err != nil {
+		return Config{}, err
+	}
+	if err := loadEnv("PARTITION_LOOKBACK_MONTHS", parseNonNegativeInt, &cfg.PartitionLookbackMonths); err != nil {
+		return Config{}, err
+	}
+	if err := loadEnv("PARTITION_LOOKAHEAD_MONTHS", parseNonNegativeInt, &cfg.PartitionLookaheadMonths); err != nil {
+		return Config{}, err
+	}
+
 	allowAll, origins, err := parseCORSOrigins(env("CORS_ALLOWED_ORIGINS", "*"))
 	if err != nil {
 		return Config{}, err
@@ -85,6 +131,23 @@ func Load() (Config, error) {
 	cfg.CORSAllowedOrigins = origins
 
 	return cfg, nil
+}
+
+func (c Config) ValidateForCommand(cmd string) error {
+	switch cmd {
+	case "", "serve":
+		return nil
+	case "migrate":
+		if c.StorageDriver != StorageDriverPostgres {
+			return fmt.Errorf("migrate command requires STORAGE_DRIVER=postgres")
+		}
+		if c.DatabaseURL == "" {
+			return fmt.Errorf("DATABASE_URL is required when STORAGE_DRIVER=postgres")
+		}
+		return nil
+	default:
+		return fmt.Errorf("unknown command %q", cmd)
+	}
 }
 
 func loadEnv[T any](key string, parse func(string, string) (T, error), target *T) error {
@@ -146,12 +209,36 @@ func parsePositiveInt(name, raw string) (int, error) {
 	return n, nil
 }
 
+func parseNonNegativeInt(name, raw string) (int, error) {
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 0 {
+		return 0, fmt.Errorf("%s must be a non-negative integer", name)
+	}
+	return n, nil
+}
+
+func parsePositiveInt32(name, raw string) (int32, error) {
+	n, err := strconv.ParseInt(raw, 10, 32)
+	if err != nil || n <= 0 {
+		return 0, fmt.Errorf("%s must be a positive integer", name)
+	}
+	return int32(n), nil
+}
+
 func parsePositiveInt64(name, raw string) (int64, error) {
 	n, err := strconv.ParseInt(raw, 10, 64)
 	if err != nil || n <= 0 {
 		return 0, fmt.Errorf("%s must be a positive integer", name)
 	}
 	return n, nil
+}
+
+func parseBool(name, raw string) (bool, error) {
+	b, err := strconv.ParseBool(strings.TrimSpace(raw))
+	if err != nil {
+		return false, fmt.Errorf("%s must be a boolean", name)
+	}
+	return b, nil
 }
 
 func parseCORSOrigins(raw string) (bool, []string, error) {

@@ -11,7 +11,9 @@ func TestLoadDefaults(t *testing.T) {
 		"HTTP_ADDR", "LOG_FORMAT", "LOG_LEVEL", "SHUTDOWN_TIMEOUT",
 		"SHUTDOWN_DRAIN_DELAY", "STORE_WRITE_TIMEOUT", "MAX_BODY_BYTES",
 		"MAX_BATCH_SIZE", "MAX_INFLIGHT_REQUESTS", "CORS_ALLOWED_ORIGINS",
-		"MEMORY_SINK_CAPACITY",
+		"MEMORY_SINK_CAPACITY", "STORAGE_DRIVER", "DATABASE_URL",
+		"DB_MAX_CONNS", "DB_MIN_CONNS", "MIGRATE_ON_START",
+		"PARTITION_LOOKBACK_MONTHS", "PARTITION_LOOKAHEAD_MONTHS",
 	} {
 		t.Setenv(key, "")
 	}
@@ -35,6 +37,15 @@ func TestLoadDefaults(t *testing.T) {
 	if !cfg.CORSAllowAll || len(cfg.CORSAllowedOrigins) != 0 {
 		t.Fatalf("unexpected CORS defaults: allowAll=%v origins=%v", cfg.CORSAllowAll, cfg.CORSAllowedOrigins)
 	}
+	if cfg.StorageDriver != StorageDriverMemory || cfg.DatabaseURL != "" {
+		t.Fatalf("unexpected storage defaults: driver=%q url=%q", cfg.StorageDriver, cfg.DatabaseURL)
+	}
+	if cfg.DBMaxConns != 16 || cfg.DBMinConns != 2 || cfg.MigrateOnStart {
+		t.Fatalf("unexpected DB defaults: max=%d min=%d migrate=%v", cfg.DBMaxConns, cfg.DBMinConns, cfg.MigrateOnStart)
+	}
+	if cfg.PartitionLookbackMonths != 1 || cfg.PartitionLookaheadMonths != 2 {
+		t.Fatalf("unexpected partition defaults: lookback=%d lookahead=%d", cfg.PartitionLookbackMonths, cfg.PartitionLookaheadMonths)
+	}
 }
 
 func TestLoadAllowlistCORS(t *testing.T) {
@@ -57,6 +68,43 @@ func TestLoadAllowlistCORS(t *testing.T) {
 	}
 }
 
+func TestLoadPostgresConfig(t *testing.T) {
+	t.Setenv("STORAGE_DRIVER", "postgres")
+	t.Setenv("DATABASE_URL", "postgres://user:pass@localhost:5432/analytics?sslmode=disable")
+	t.Setenv("DB_MAX_CONNS", "8")
+	t.Setenv("DB_MIN_CONNS", "1")
+	t.Setenv("MIGRATE_ON_START", "true")
+	t.Setenv("PARTITION_LOOKBACK_MONTHS", "0")
+	t.Setenv("PARTITION_LOOKAHEAD_MONTHS", "3")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() unexpected error: %v", err)
+	}
+	if cfg.StorageDriver != StorageDriverPostgres || cfg.DBMaxConns != 8 || cfg.DBMinConns != 1 || !cfg.MigrateOnStart {
+		t.Fatalf("unexpected postgres config: %+v", cfg)
+	}
+	if cfg.PartitionLookbackMonths != 0 || cfg.PartitionLookaheadMonths != 3 {
+		t.Fatalf("unexpected partition window: %d / %d", cfg.PartitionLookbackMonths, cfg.PartitionLookaheadMonths)
+	}
+	if err := cfg.ValidateForCommand("migrate"); err != nil {
+		t.Fatalf("ValidateForCommand(migrate) unexpected error: %v", err)
+	}
+}
+
+func TestValidateForCommand(t *testing.T) {
+	cfg := Config{StorageDriver: StorageDriverMemory}
+	if err := cfg.ValidateForCommand("migrate"); err == nil {
+		t.Fatal("expected error for migrate with memory driver")
+	}
+	if err := cfg.ValidateForCommand("unknown"); err == nil {
+		t.Fatal("expected error for unknown command")
+	}
+	if err := cfg.ValidateForCommand("serve"); err != nil {
+		t.Fatalf("unexpected error for serve: %v", err)
+	}
+}
+
 func TestLoadValidationErrors(t *testing.T) {
 	cases := []struct {
 		name string
@@ -75,6 +123,13 @@ func TestLoadValidationErrors(t *testing.T) {
 		{name: "mixed wildcard and explicit CORS", env: map[string]string{"CORS_ALLOWED_ORIGINS": "*,https://a.example.com"}},
 		{name: "invalid CORS origin with path", env: map[string]string{"CORS_ALLOWED_ORIGINS": "https://a.example.com/path"}},
 		{name: "empty CORS segment", env: map[string]string{"CORS_ALLOWED_ORIGINS": "https://a.example.com,"}},
+		{name: "invalid STORAGE_DRIVER", env: map[string]string{"STORAGE_DRIVER": "sqlite"}},
+		{name: "postgres missing DATABASE_URL", env: map[string]string{"STORAGE_DRIVER": "postgres", "DATABASE_URL": ""}},
+		{name: "DB_MAX_CONNS less than DB_MIN_CONNS", env: map[string]string{"DB_MAX_CONNS": "1", "DB_MIN_CONNS": "2"}},
+		{name: "non-positive DB_MIN_CONNS", env: map[string]string{"DB_MIN_CONNS": "0"}},
+		{name: "invalid MIGRATE_ON_START", env: map[string]string{"MIGRATE_ON_START": "not_a_bool"}},
+		{name: "negative PARTITION_LOOKBACK_MONTHS", env: map[string]string{"PARTITION_LOOKBACK_MONTHS": "-1"}},
+		{name: "negative PARTITION_LOOKAHEAD_MONTHS", env: map[string]string{"PARTITION_LOOKAHEAD_MONTHS": "-1"}},
 	}
 
 	for _, tc := range cases {

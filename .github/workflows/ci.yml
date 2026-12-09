@@ -211,6 +211,20 @@ jobs:
     # On pushes, schedules, and warm_only dispatches only warm the default-branch cache. For PRs and full dispatches, run check directly.
     if: ${{ github.event_name != 'push' && github.event_name != 'schedule' && !(github.event_name == 'workflow_dispatch' && inputs.warm_only) && !cancelled() }}
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: analytics
+          POSTGRES_PASSWORD: analytics_test_password
+          POSTGRES_DB: analytics_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U analytics -d analytics_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
 
     steps:
       - uses: actions/checkout@v7
@@ -379,6 +393,12 @@ jobs:
         # runner 核数少于本地时，turbo 默认的任务并发会让多个包的浏览器与 Go 测试互相抢占 CPU，
         # 表现为随机的等待预算耗尽。只在 CI 收敛任务并发，本地 `pnpm run test` 保持默认。
         run: pnpm exec turbo test --concurrency=2
+
+      - name: Run analytics-server PostgreSQL integration tests
+        working-directory: apps/analytics-server
+        env:
+          TEST_DATABASE_URL: postgres://analytics:analytics_test_password@localhost:5432/analytics_test?sslmode=disable
+        run: go test -race -count=1 ./internal/repository/...
 
   # Codex 审查 job 全部只读：模型在这里跑，写回（评论）只在 codex-review-report.yml 发生。
   # 两条 job 分开是因为 ci.yml 的 permissions 不变量要求 PR 验证不持有任何写权限。
