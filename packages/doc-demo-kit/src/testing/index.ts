@@ -5,7 +5,7 @@ import type { MetaNode } from '@greypan/md-to-meta'
 import { visibleText } from '@greypan/md-to-meta/contract'
 import { describe, expect, it } from 'vite-plus/test'
 
-import type { DemoLocale } from './examples'
+import type { DemoLocale } from '../content/loader'
 
 /*
  * 语料接线的轻量 contract test：宿主注入 meta loader、语料目录、生成物目录与执行语言。

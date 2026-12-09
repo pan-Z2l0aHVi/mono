@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 
 import codeblockSandbox from '@greypan/codeblock-sandbox/vite'
 import depsReload from '@greypan/deps-reload/vite'
-import { deriveJsFromTs } from '@greypan/doc-demo-kit/derive-js'
+import { tsToJs } from '@greypan/doc-demo-kit/ts-to-js'
 import { mdToMetaTheme, mdToMeta, type MdToMetaOptions } from '@greypan/md-to-meta'
 import { devHttpsPlugin, testPorts } from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
@@ -26,27 +26,27 @@ export const mdToMetaOptions: MdToMetaOptions[] = [
   {
     input: '../../packages/js-kit/docs/*.md',
     output: 'src/generated/js-kit',
-    codeblock: { derive: deriveJsFromTs }
+    codeblock: { derive: tsToJs }
   },
   {
     input: '../../packages/browser-kit/docs/*.md',
     output: 'src/generated/browser-kit',
-    codeblock: { derive: deriveJsFromTs }
+    codeblock: { derive: tsToJs }
   },
   {
     input: '../../packages/deps-reload/docs/*.md',
     output: 'src/generated/deps-reload',
-    codeblock: { derive: deriveJsFromTs }
+    codeblock: { derive: tsToJs }
   },
   {
     input: '../../packages/unplugin-web-components/docs/*.md',
     output: 'src/generated/unplugin-web-components',
-    codeblock: { derive: deriveJsFromTs }
+    codeblock: { derive: tsToJs }
   },
   {
     input: '../../packages/codeblock-sandbox/docs/*.md',
     output: 'src/generated/codeblock-sandbox',
-    codeblock: { derive: deriveJsFromTs }
+    codeblock: { derive: tsToJs }
   },
   { input: '../../packages/js-kit/CHANGELOG.md', output: 'src/generated/changelog/js-kit' },
   { input: '../../packages/browser-kit/CHANGELOG.md', output: 'src/generated/changelog/browser-kit' },

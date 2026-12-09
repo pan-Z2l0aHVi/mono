@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { scrollActiveSidebarLink, type SidebarScrollContainer } from '../sidebar-scroll'
+import { scrollActiveSidebarLink, type SidebarScrollContainer } from '../app-shell/sidebar-scroll'
 
 interface MockViewportOptions {
   scrollTop?: number

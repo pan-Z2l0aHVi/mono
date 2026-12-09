@@ -1088,6 +1088,12 @@ importers:
       '@greypan/md-to-meta':
         specifier: workspace:*
         version: link:../md-to-meta
+      '@greypan/web-ui':
+        specifier: workspace:*
+        version: link:../web-ui
+      '@iconify/types':
+        specifier: 'catalog:'
+        version: 2.0.0
       overlayscrollbars:
         specifier: 'catalog:'
         version: 2.17.1

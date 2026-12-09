@@ -1,4 +1,4 @@
-import { routeExampleDocs } from '@greypan/doc-demo-kit'
+import { routeExampleDocs } from '@greypan/doc-demo-kit/web-ui-catalog'
 import { createRouteProgressStarter } from '@greypan/route-progress'
 import { mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'

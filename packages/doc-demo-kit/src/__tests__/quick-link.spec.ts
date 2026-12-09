@@ -1,7 +1,7 @@
 import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { fadeShadow, pointerOffset, renderTilt, resetTilt, shadowLayer, tiltEnabled } from '../quick-link'
+import { fadeShadow, pointerOffset, renderTilt, resetTilt, shadowLayer, tiltEnabled } from '../tilt'
 
 const GLASS_SHADOW_PROPERTY = '--wui-internal-glass-shadow'
 

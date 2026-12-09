@@ -2,15 +2,15 @@ export type ThemeAppearance = 'light' | 'dark' | 'system'
 export type ThemeMotion = 'full' | 'reduced' | 'system'
 
 /*
- * 存储键与合法值两端相同，读写机制不同：React 直接读写 localStorage 并以 JSON 编解码，
- * Vue 走 `@greypan/browser-kit` 的 `local`。落盘编码不统合，所以这里只放键名与校验。
+ * shell 状态持久化共用的存储键与校验器（`state.ts` 内部实现细节，不从包根入口导出）。
+ * 落盘统一由 `state.ts` 经 `@greypan/browser-kit` 的 `local` 完成，并兼容早期 JSON 编码的旧数据。
  */
 export const THEME_APPEARANCE_STORAGE_KEY = 'theme-appearance'
 export const THEME_MOTION_STORAGE_KEY = 'theme-motion'
 export const SIDEBAR_WIDTH_STORAGE_KEY = 'sidebar-width'
 
 /** 侧栏默认宽度（px）。 */
-export const DEFAULT_SIDEBAR_WIDTH = 240
+const DEFAULT_SIDEBAR_WIDTH = 240
 /** 直接写进 layout `sidebar-width` 的 CSS 长度。 */
 export const DEFAULT_SIDEBAR_WIDTH_PX = `${DEFAULT_SIDEBAR_WIDTH}px`
 

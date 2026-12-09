@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { findComponentRoute } from '@greypan/doc-demo-kit'
+import { findComponentRoute } from '@greypan/doc-demo-kit/web-ui-catalog'
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 

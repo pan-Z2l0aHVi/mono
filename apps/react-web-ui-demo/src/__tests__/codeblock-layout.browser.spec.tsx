@@ -1,7 +1,7 @@
 import '@/assets/global.css'
 import 'virtual:mdm-theme.css'
 
-import { setViewport } from '@greypan/doc-demo-kit/testing.viewport'
+import { setViewport } from '@greypan/doc-demo-kit/testing/viewport'
 import { cleanup, render, waitFor } from '@testing-library/react'
 import { act } from 'react'
 import { afterEach, describe, expect, it } from 'vite-plus/test'

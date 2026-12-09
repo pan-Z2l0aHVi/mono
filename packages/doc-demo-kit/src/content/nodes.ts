@@ -1,11 +1,25 @@
 import type { MetaNode } from '@greypan/md-to-meta'
 
-import { flavorOf as defaultFlavorOf } from './flavor'
-import type { CodeblockVariant } from './install'
+import type { CodeblockVariant } from '../codeblock'
+import { flavorOf as defaultFlavorOf } from '../codeblock/flavor'
+
+/** 吸顶 header 52px + 20px 呼吸间距：标题 hash 落点与 CSS scroll-margin-top 同值。 */
+export const DOC_HEADING_SCROLL_MARGIN = 72
 
 /** 标题节点由宿主挂 `mdm-heading`（类名契约在 `@greypan/md-to-meta`），分发按这个判据。 */
 export function isHeadingLabel(label: MetaNode['label']): boolean {
   return /^h[1-6]$/.test(label)
+}
+
+/**
+ * 标题左侧 permalink 图标的级别：h1–h6 都有，非标题节点返回 null。
+ *
+ * 图标本身来自 `@greypan/web-ui/icons` 的生成资产（coolicons:heading-1-bulk … 6-bulk）；
+ * 这里只集中 label→level 判定，具体图标与级别的对应关系仍由各宿主维护。
+ */
+export function headingMarkLevel(label: string): 1 | 2 | 3 | 4 | 5 | 6 | null {
+  const level = Number(label.slice(1))
+  return level === 1 || level === 2 || level === 3 || level === 4 || level === 5 || level === 6 ? level : null
 }
 
 export interface FlavorPairOptions {

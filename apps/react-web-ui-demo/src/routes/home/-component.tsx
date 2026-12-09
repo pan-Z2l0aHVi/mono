@@ -1,4 +1,4 @@
-import { NAV_SECTIONS, type NavSectionId } from '@greypan/doc-demo-kit'
+import { NAV_SECTIONS, type NavSectionId } from '@greypan/doc-demo-kit/web-ui-catalog'
 import {
   lucideAccessibility,
   lucideBoxes,

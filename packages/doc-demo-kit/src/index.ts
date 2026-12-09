@@ -1,17 +1,100 @@
-export * from './codeblock'
-export * from './detect'
-export * from './examples'
-export * from './flavor'
-export * from './layout'
-export * from './locale'
-export * from './meta'
-export * from './nav'
-export * from './quick-link'
-export * from './theme'
+export {
+  contentEndGutter,
+  createAppShellState,
+  DOC_CONTENT_CLASS,
+  scrollActiveSidebarLink,
+  type AppShellState,
+  type AppShellStateSnapshot,
+  type OverlayScrollbarsElementsLike,
+  type OverlayScrollbarsInstanceLike,
+  type ScrollActiveSidebarLinkOptions,
+  type SidebarScrollBlock,
+  type SidebarScrollContainer,
+  type ThemeAppearance,
+  type ThemeMotion
+} from './app-shell'
 
-export * from './search'
-export * from './readme'
-export * from './install'
-export * from './package-manager-icons'
-export * from './shell'
-export * from './sidebar-scroll'
+export {
+  createBrowserLocaleDependencies,
+  createLocaleController,
+  createShellLocaleLoader,
+  detectLocale,
+  type BrowserLocaleDependenciesOptions,
+  type LocaleController,
+  type LocaleDependencies,
+  type LocaleDetectDependencies,
+  type LocaleSnapshot
+} from './locale'
+
+export {
+  codeScrollbarsEvents,
+  createCodeblockController,
+  createThunkCache,
+  FLAVOR_ICON_CLASS,
+  FLAVOR_ICONS,
+  FLAVOR_LABELS,
+  FLAVORS,
+  PACKAGE_MANAGER_ICONS,
+  PEEK_HEIGHT,
+  TS_JS_FLAVOR_ICON_CLASS,
+  TS_JS_FLAVOR_ICONS,
+  TS_JS_FLAVOR_LABELS,
+  TS_JS_FLAVORS,
+  tsJsFlavorOf,
+  type CodeblockController,
+  type CodeblockControllerOptions,
+  type CodeblockInputs,
+  type CodeblockSnapshot,
+  type CodeblockVariant,
+  type CopyFeedbackSnapshot,
+  type CopyStatus,
+  type DemoThunk,
+  type Flavor,
+  type TsJsFlavor
+} from './codeblock'
+
+export {
+  isComponentGroupActive,
+  isNavActive,
+  NAV_ITEM_CLASS,
+  NAV_SECTION_TITLE_CLASS,
+  type NavItem,
+  type NavSection
+} from './nav'
+
+export {
+  createSearchController,
+  searchNavigation,
+  type SearchController,
+  type SearchControllerOptions,
+  type SearchElements,
+  type SearchItem,
+  type SearchSnapshot,
+  type SearchUpdatableElement
+} from './search'
+
+export {
+  createDemoMetaLoader,
+  createMetaLoader,
+  DOC_HEADING_SCROLL_MARGIN,
+  fenceGroupInfo,
+  fenceGroupVariants,
+  getResolvedDemo,
+  groupedMetaNodes,
+  headingMarkLevel,
+  isHeadingLabel,
+  metaFileOf,
+  prepareExamples,
+  resolveReadmeLinks,
+  type DemoLocale,
+  type DemoMetaLoader,
+  type DemoMetaLoaderOptions,
+  type FenceGroupInfo,
+  type FlavorPairOptions,
+  type MetaDocs,
+  type MetaLoader,
+  type MetaLoaderOptions,
+  type MetaModuleMap
+} from './content'
+
+export { DEFAULT_DURATION_MS, pointerOffset, renderTilt, resetTilt, tiltEnabled } from './tilt'

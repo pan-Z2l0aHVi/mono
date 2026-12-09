@@ -1,7 +1,7 @@
 import type { MetaNode } from '@greypan/md-to-meta'
 import { describe, expect, it, vi } from 'vite-plus/test'
 
-import { createMetaLoader, getResolvedDemo, loadDemoModule, metaFileOf, prepareExamples } from '../examples'
+import { createMetaLoader, getResolvedDemo, loadDemoModule, metaFileOf, prepareExamples } from '../content/loader'
 
 const moduleOf = (nodes: MetaNode[]) => async () => ({ default: nodes })
 

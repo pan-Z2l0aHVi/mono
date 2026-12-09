@@ -4,7 +4,12 @@ import { LINE_NUMBER_CLASS, lineCountOf } from '@greypan/md-to-meta/contract'
 import { OverlayScrollbars } from 'overlayscrollbars'
 
 import { FLAVORS, flavorOf, type Flavor } from './flavor'
-import type { CodeblockVariant } from './install'
+
+export interface CodeblockVariant {
+  value: string
+  label: string
+  node: MetaNode
+}
 
 /** 生成器写进 meta 的字面加载 thunk；同一份 meta 模块里引用同一个函数，可作缓存键。 */
 export type DemoThunk = NonNullable<MetaNode['load']>
@@ -18,12 +23,12 @@ export const COPY_IDLE_DELAY = 1600
  * 每行 24px 来自代码区的 `leading-6`，底部内边距 12px 来自 `pb-3`。
  */
 export const PEEK_HEIGHT = 128
-export const CODE_LINE_HEIGHT = 24
-export const CODE_PADDING_HEIGHT = 12
-export const PEEK_LINES = Math.floor((PEEK_HEIGHT - CODE_PADDING_HEIGHT) / CODE_LINE_HEIGHT)
+const CODE_LINE_HEIGHT = 24
+const CODE_PADDING_HEIGHT = 12
+const PEEK_LINES = Math.floor((PEEK_HEIGHT - CODE_PADDING_HEIGHT) / CODE_LINE_HEIGHT)
 
 /** 超过 peek 能露出的行数才挂折叠：更短的代码没有可裁掉的部分，渐隐只会盖住正文。 */
-export function isCodeCollapsible(content: string): boolean {
+function isCodeCollapsible(content: string): boolean {
   return lineCountOf(content) > PEEK_LINES
 }
 
@@ -32,7 +37,7 @@ export function isCodeCollapsible(content: string): boolean {
  * 真正滚动的是实例的 viewport 元素，所以滚动复位必须打在它上面。
  * 实例还没建好（首帧、jsdom）时退回 host 本身，此时 host 上的 `overflow-auto` 就是它自身的原生滚动。
  */
-export function resetCodeScroll(panel: HTMLElement): void {
+function resetCodeScroll(panel: HTMLElement): void {
   const scroller = OverlayScrollbars(panel)?.elements().viewport ?? panel
   scroller.scrollTop = 0
   scroller.scrollLeft = 0
@@ -53,7 +58,7 @@ export const codeScrollbarsEvents = {
  * 剪贴板是双通道的：安全上下文且有焦点时走 Async Clipboard API；非安全上下文、
  * 文档失焦或权限被拒时它会直接抛，落到 textarea + execCommand 的同步通道。
  */
-export async function writeClipboard(text: string): Promise<boolean> {
+async function writeClipboard(text: string): Promise<boolean> {
   try {
     if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(text)
@@ -90,7 +95,7 @@ export async function writeClipboard(text: string): Promise<boolean> {
  * 取代码卡里 `<pre>` 的围栏原文。行号槽是生成期塞在每行前面的文本，剪贴板要的是围栏原文，
  * 所以克隆一份、按 `@greypan/md-to-meta` 的行号类名摘掉它再取文本。
  */
-export function codeFrameText(panel: HTMLElement): string {
+function codeFrameText(panel: HTMLElement): string {
   const pre = panel.querySelector<HTMLElement>('pre')
   const frame = pre?.cloneNode(true) as HTMLElement | undefined
   frame?.querySelectorAll(`.${LINE_NUMBER_CLASS}`).forEach(node => node.remove())
@@ -349,3 +354,18 @@ export function createCodeblockController<F extends string = Flavor>(
     dispose: () => copyFeedback.dispose()
   }
 }
+
+export {
+  FLAVOR_ICON_CLASS,
+  FLAVOR_ICONS,
+  FLAVOR_LABELS,
+  FLAVORS,
+  TS_JS_FLAVOR_ICON_CLASS,
+  TS_JS_FLAVOR_ICONS,
+  TS_JS_FLAVOR_LABELS,
+  TS_JS_FLAVORS,
+  tsJsFlavorOf,
+  type Flavor,
+  type TsJsFlavor
+} from './flavor'
+export { PACKAGE_MANAGER_ICONS } from './package-manager-icons'

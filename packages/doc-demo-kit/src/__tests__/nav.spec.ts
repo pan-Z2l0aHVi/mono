@@ -1,15 +1,14 @@
 import { describe, expect, it } from 'vite-plus/test'
 
+import { isComponentGroupActive, isNavActive } from '../nav'
 import {
   COMPONENT_SUBDOC_CATALOG,
   findComponentRoute,
   findComponentSubdoc,
-  isComponentGroupActive,
-  isNavActive,
   NAV_SECTIONS,
   resolveLegacyComponentRedirect,
   routeExampleDocs
-} from '../nav'
+} from '../web-ui-catalog'
 
 const COMPONENT_PATHS = [
   '/components/button',

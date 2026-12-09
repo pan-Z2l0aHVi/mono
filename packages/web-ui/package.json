@@ -26,6 +26,10 @@
       "types": "./dist/components/*/index.d.ts",
       "import": "./dist/components/*/index.js"
     },
+    "./expanding-field": {
+      "types": "./dist/shared/expanding-field.d.ts",
+      "import": "./dist/shared/expanding-field.js"
+    },
     "./icons": {
       "types": "./dist/icons/index.d.ts",
       "import": "./dist/icons/index.js"

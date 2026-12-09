@@ -1,4 +1,4 @@
-import type { DemoLocale } from './examples'
+import type { DemoLocale } from '../content/loader'
 
 export interface LocaleDetectDependencies {
   readPreference: () => string | null

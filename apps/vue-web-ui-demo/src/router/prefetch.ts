@@ -1,4 +1,4 @@
-import { routeExampleDocs } from '@greypan/doc-demo-kit'
+import { routeExampleDocs } from '@greypan/doc-demo-kit/web-ui-catalog'
 import type { Router, RouteLocationRaw } from 'vue-router'
 
 import { ensureExampleDocs } from '@/i18n/locale'

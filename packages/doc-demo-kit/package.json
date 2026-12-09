@@ -13,22 +13,26 @@
       "types": "./dist/index.d.mts",
       "import": "./dist/index.mjs"
     },
+    "./web-ui-catalog": {
+      "types": "./dist/web-ui-catalog/index.d.mts",
+      "import": "./dist/web-ui-catalog/index.mjs"
+    },
+    "./ts-to-js": {
+      "types": "./dist/ts-to-js/index.d.mts",
+      "import": "./dist/ts-to-js/index.mjs"
+    },
     "./testing": {
-      "types": "./dist/testing.d.mts",
-      "import": "./dist/testing.mjs"
+      "types": "./dist/testing/index.d.mts",
+      "import": "./dist/testing/index.mjs"
     },
-    "./testing.viewport": {
-      "types": "./dist/testing.viewport.d.mts",
-      "import": "./dist/testing.viewport.mjs"
+    "./testing/viewport": {
+      "types": "./dist/testing/viewport.d.mts",
+      "import": "./dist/testing/viewport.mjs"
     },
-    "./derive-js": {
-      "types": "./dist/derive-js.d.mts",
-      "import": "./dist/derive-js.mjs"
-    },
-    "./markdown.css": "./dist/markdown.css"
+    "./styles/markdown.css": "./dist/styles/markdown.css"
   },
   "sideEffects": [
-    "./dist/markdown.css"
+    "./dist/styles/markdown.css"
   ],
   "scripts": {
     "build": "vp pack",
@@ -38,6 +42,8 @@
   "dependencies": {
     "@greypan/browser-kit": "workspace:*",
     "@greypan/md-to-meta": "workspace:*",
+    "@greypan/web-ui": "workspace:*",
+    "@iconify/types": "catalog:",
     "overlayscrollbars": "catalog:"
   },
   "devDependencies": {

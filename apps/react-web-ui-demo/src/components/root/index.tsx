@@ -2,17 +2,19 @@ import appScrollbarsOptions from '@greypan/app-scrollbars'
 import {
   contentEndGutter,
   DOC_CONTENT_CLASS,
-  findComponentRoute,
-  findComponentSubdoc,
   isComponentGroupActive,
   isNavActive,
   NAV_ITEM_CLASS,
-  NAV_SECTIONS,
   NAV_SECTION_TITLE_CLASS,
   scrollActiveSidebarLink,
-  type NavItem,
-  type NavSectionId
+  type NavItem
 } from '@greypan/doc-demo-kit'
+import {
+  findComponentRoute,
+  findComponentSubdoc,
+  NAV_SECTIONS,
+  type NavSectionId
+} from '@greypan/doc-demo-kit/web-ui-catalog'
 import { toast, type WebUiCollapse, type WebUiSelect } from '@greypan/web-ui'
 import {
   icOutlineMotionPhotosOff,

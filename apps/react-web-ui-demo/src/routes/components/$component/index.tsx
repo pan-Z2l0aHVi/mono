@@ -1,4 +1,4 @@
-import { findComponentRoute, resolveLegacyComponentRedirect } from '@greypan/doc-demo-kit'
+import { findComponentRoute, resolveLegacyComponentRedirect } from '@greypan/doc-demo-kit/web-ui-catalog'
 import { createFileRoute, notFound, redirect } from '@tanstack/react-router'
 
 import ExampleDoc from '@/components/example-doc'

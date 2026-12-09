@@ -1,7 +1,8 @@
-import { detectLocale } from './detect'
-import type { DemoLocale, MetaDocs } from './examples'
+import type { DemoLocale, MetaDocs } from '../content/loader'
 
-export type { DemoLocale }
+import { detectLocale, type LocaleDetectDependencies } from './detect'
+
+export { detectLocale, type DemoLocale, type LocaleDetectDependencies }
 
 export interface LocaleSnapshot {
   locale: DemoLocale

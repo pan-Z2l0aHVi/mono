@@ -485,6 +485,8 @@ export default function Demo() {
 
 `form.reset()` 按挂载时的初值回填。
 
+对于工具条中的展开式输入字段（如可收起的搜索框），若希望点击同级控件时不提前收起并在点击后归还焦点、焦点移出容器或进入独立弹层时自动关闭并支持 `Escape` 退出，可使用 `bindExpandingField({ close, onEscapeClose? })`，通过 `attachField()` / `attachControls()` 绑定字段与控件容器。可从 `@greypan/web-ui` 或无副作用子路径 `@greypan/web-ui/expanding-field` 导入。
+
 ### 布局
 
 宿主是 inline-block，`full` 时铺满父容器。输入区高度取 `--wui-control-size`（`36px`），圆角取 `--wui-radius-control`（胶囊）；`variant="secondary"` 改用浅灰实体底色，`variant="ghost"` 去掉边框、背景与描边环。

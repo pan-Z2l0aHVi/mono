@@ -1,4 +1,5 @@
 import { createSearchController } from '@greypan/doc-demo-kit'
+import { WEB_UI_SEARCH_ITEMS } from '@greypan/doc-demo-kit/web-ui-catalog'
 import { navigatePopoverLinks, type WebUiInput, type WebUiPopover } from '@greypan/web-ui'
 import { lucideSearch } from '@greypan/web-ui/icons'
 import { Link } from '@tanstack/react-router'
@@ -20,6 +21,7 @@ export function Search({
 
   const [controller] = useState(() =>
     createSearchController({
+      items: WEB_UI_SEARCH_ITEMS,
       onOpenChange: () => {},
       navigateLinks: navigatePopoverLinks
     })

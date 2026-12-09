@@ -2,9 +2,8 @@ import type { MetaNode } from '@greypan/md-to-meta'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { flavorOf, FLAVORS, FLAVOR_LABELS } from '../flavor'
-import { headingMarkLevel } from '../layout'
-import { fenceGroupVariants, groupedMetaNodes, isFlavorPair, isHeadingLabel } from '../meta'
+import { flavorOf, FLAVORS, FLAVOR_LABELS } from '../codeblock/flavor'
+import { fenceGroupVariants, groupedMetaNodes, headingMarkLevel, isFlavorPair, isHeadingLabel } from '../content/nodes'
 
 const fence = (lang: string): MetaNode => ({ label: 'codeblock', lang })
 

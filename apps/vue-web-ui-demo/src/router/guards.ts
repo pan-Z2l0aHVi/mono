@@ -1,4 +1,4 @@
-import { resolveLegacyComponentRedirect } from '@greypan/doc-demo-kit'
+import { resolveLegacyComponentRedirect } from '@greypan/doc-demo-kit/web-ui-catalog'
 import { isNavigationFailure, NavigationFailureType } from 'vue-router'
 import type { RouteLocationNormalized, Router } from 'vue-router'
 

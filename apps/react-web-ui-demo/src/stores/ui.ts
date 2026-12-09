@@ -1,4 +1,4 @@
-import { createShellState, type ShellStateController, type ShellStateSnapshot } from '@greypan/doc-demo-kit'
+import { createAppShellState, type AppShellState, type AppShellStateSnapshot } from '@greypan/doc-demo-kit'
 import { create } from 'zustand'
 
 const MOBILE_MEDIA_QUERY = '(width <= 640px)'
@@ -9,7 +9,7 @@ function readInitialMobile(): boolean {
     : false
 }
 
-export interface UiStore extends ShellStateSnapshot {
+export interface UiStore extends AppShellStateSnapshot {
   /** 根壳在 `useLayoutEffect` 中调用并返回清理函数。 */
   bindViewport: () => () => void
   setAppearance: (value: unknown) => void
@@ -20,14 +20,14 @@ export interface UiStore extends ShellStateSnapshot {
   applyLayoutEvent: (event: Event) => void
 }
 
-let shell: ShellStateController = createInitializedShell()
+let shell: AppShellState = createInitializedShell()
 let unsubscribeShell: (() => void) | null = null
 let mediaQuery: MediaQueryList | null = null
 let viewportBindings = 0
 let viewportEpoch = 0
 
-function createInitializedShell(): ShellStateController {
-  const next = createShellState()
+function createInitializedShell(): AppShellState {
+  const next = createAppShellState()
   next.setMobile(readInitialMobile())
   return next
 }

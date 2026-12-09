@@ -1,4 +1,4 @@
-import { createShellState } from '@greypan/doc-demo-kit'
+import { createAppShellState } from '@greypan/doc-demo-kit'
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, shallowRef } from 'vue'
 
@@ -11,7 +11,7 @@ function readInitialMobile(): boolean {
 }
 
 export const useUiStore = defineStore('ui', () => {
-  const shell = createShellState()
+  const shell = createAppShellState()
   shell.setMobile(readInitialMobile())
 
   const snapshot = shallowRef(shell.getSnapshot())

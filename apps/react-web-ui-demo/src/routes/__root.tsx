@@ -1,4 +1,4 @@
-import { routeExampleDocs } from '@greypan/doc-demo-kit'
+import { routeExampleDocs } from '@greypan/doc-demo-kit/web-ui-catalog'
 import { createRootRoute } from '@tanstack/react-router'
 
 import { NotFound } from '@/components/not-found'

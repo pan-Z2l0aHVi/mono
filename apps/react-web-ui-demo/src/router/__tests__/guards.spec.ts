@@ -1,4 +1,4 @@
-import { findComponentRoute, routeExampleDocs } from '@greypan/doc-demo-kit'
+import { findComponentRoute, routeExampleDocs } from '@greypan/doc-demo-kit/web-ui-catalog'
 import { createRouteProgressStarter } from '@greypan/route-progress'
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, notFound } from '@tanstack/react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'

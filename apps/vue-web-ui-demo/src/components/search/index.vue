@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { createSearchController } from '@greypan/doc-demo-kit'
+import { WEB_UI_SEARCH_ITEMS } from '@greypan/doc-demo-kit/web-ui-catalog'
 import { navigatePopoverLinks, type WebUiEvent, type WebUiInput, type WebUiPopover } from '@greypan/web-ui'
 import { lucideSearch } from '@greypan/web-ui/icons'
 import { onMounted, onScopeDispose, onUpdated, ref, shallowRef, watch } from 'vue'
@@ -19,6 +20,7 @@ const results = ref<HTMLDivElement>()
 const popover = ref<WebUiPopover>()
 
 const controller = createSearchController({
+  items: WEB_UI_SEARCH_ITEMS,
   onOpenChange: next => emit('update:open', next),
   navigateLinks: navigatePopoverLinks
 })

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { NAV_SECTIONS } from '../nav'
-import { createSearchController, searchNavigation, SHELL_NAV_PAGES } from '../search'
+import { createSearchController, searchNavigation } from '../search'
+import { NAV_SECTIONS, WEB_UI_SEARCH_ITEMS, WEB_UI_SHELL_PAGES } from '../web-ui-catalog'
 
 const pages = [{ path: '/getting-started', zh: '快速开始', en: 'Getting Started' }]
 
@@ -12,39 +12,43 @@ afterEach(() => {
 
 describe('导航搜索', () => {
   it('忽略大小写并匹配中英文页面及组件名称', () => {
-    expect(searchNavigation('GETTING', pages).map(item => item.path)).toContain('/getting-started')
-    expect(searchNavigation('快速开始', pages).map(item => item.path)).toContain('/getting-started')
-    expect(searchNavigation('INPUT', pages).map(item => item.path)).toContain('/components/input')
-    expect(searchNavigation('输入框', pages).map(item => item.path)).toContain('/components/input')
+    expect(searchNavigation('GETTING', pages, NAV_SECTIONS).map(item => item.path)).toContain('/getting-started')
+    expect(searchNavigation('快速开始', pages, NAV_SECTIONS).map(item => item.path)).toContain('/getting-started')
+    expect(searchNavigation('INPUT', pages, NAV_SECTIONS).map(item => item.path)).toContain('/components/input')
+    expect(searchNavigation('输入框', pages, NAV_SECTIONS).map(item => item.path)).toContain('/components/input')
   })
 
   it('空白查询不返回结果，没有匹配时返回空数组', () => {
-    expect(searchNavigation('  ', pages)).toEqual([])
-    expect(searchNavigation('不存在的组件', pages)).toEqual([])
+    expect(searchNavigation('  ', WEB_UI_SEARCH_ITEMS)).toEqual([])
+    expect(searchNavigation('不存在的组件', WEB_UI_SEARCH_ITEMS)).toEqual([])
   })
 
   it('中文关键词来自 NAV_SECTIONS 的 zhName，与中文文案同源', () => {
-    const button = searchNavigation('按钮').find(item => item.path === '/components/button')
+    const button = searchNavigation('按钮', WEB_UI_SEARCH_ITEMS).find(item => item.path === '/components/button')
     expect(button).toMatchObject({ path: '/components/button', zh: 'Button', keywords: '按钮' })
     // zhName 覆盖每个组件：改了 nav 漏了搜索关键词会在这里暴露。
     for (const section of NAV_SECTIONS) {
       for (const item of section.items) {
-        expect(searchNavigation(item.zhName).map(result => result.path)).toContain(item.path)
+        expect(searchNavigation(item.zhName, WEB_UI_SEARCH_ITEMS).map(result => result.path)).toContain(item.path)
       }
     }
   })
 
-  it('pages 缺省用 kit 收敛的壳页全集', () => {
-    expect(searchNavigation('组件总览').map(item => item.path)).toContain('/home')
-    expect(searchNavigation('Changelog').map(item => item.path)).toContain('/changelog')
-    expect(SHELL_NAV_PAGES.map(item => item.path)).toEqual(['/home', '/getting-started', '/changelog'])
+  it('WEB_UI_SEARCH_ITEMS 包含壳页全集', () => {
+    expect(searchNavigation('组件总览', WEB_UI_SEARCH_ITEMS).map(item => item.path)).toContain('/home')
+    expect(searchNavigation('Changelog', WEB_UI_SEARCH_ITEMS).map(item => item.path)).toContain('/changelog')
+    expect(WEB_UI_SHELL_PAGES.map(item => item.path)).toEqual(['/home', '/getting-started', '/changelog'])
   })
 
   it('仅收录 8 个唯一子组件规范路径，搜索 Option 不重复且包含另一父组件关键词', () => {
-    const optionResults = searchNavigation('Option').filter(item => item.zh === 'Option')
+    const optionResults = searchNavigation('Option', WEB_UI_SEARCH_ITEMS).filter(item => item.zh === 'Option')
     expect(optionResults.map(item => item.path)).toEqual(['/components/select/option'])
-    expect(searchNavigation('Autocomplete').map(item => item.path)).toContain('/components/select/option')
-    expect(searchNavigation('ContextMenu').map(item => item.path)).toContain('/components/dropdown/dropdown-item')
+    expect(searchNavigation('Autocomplete', WEB_UI_SEARCH_ITEMS).map(item => item.path)).toContain(
+      '/components/select/option'
+    )
+    expect(searchNavigation('ContextMenu', WEB_UI_SEARCH_ITEMS).map(item => item.path)).toContain(
+      '/components/dropdown/dropdown-item'
+    )
   })
 })
 
@@ -60,7 +64,7 @@ describe('SearchController', () => {
     document.body.append(controls)
 
     const onOpenChange = vi.fn<(open: boolean) => void>()
-    const controller = createSearchController({ onOpenChange })
+    const controller = createSearchController({ items: WEB_UI_SEARCH_ITEMS, onOpenChange })
     controller.syncElements({ controls, input, results })
     controller.syncOpen(true)
 
@@ -95,7 +99,7 @@ describe('SearchController', () => {
     document.body.append(controls, outsideBtn)
 
     const onOpenChange = vi.fn<(open: boolean) => void>()
-    const controller = createSearchController({ onOpenChange })
+    const controller = createSearchController({ items: WEB_UI_SEARCH_ITEMS, onOpenChange })
     controller.syncElements({ controls, input })
     controller.syncOpen(true)
 
@@ -128,7 +132,7 @@ describe('SearchController', () => {
     document.body.append(controls, outsideBtn)
 
     const onOpenChange = vi.fn<(open: boolean) => void>()
-    const controller = createSearchController({ onOpenChange })
+    const controller = createSearchController({ items: WEB_UI_SEARCH_ITEMS, onOpenChange })
     controller.syncElements({ controls, input })
     controller.syncOpen(true)
 
@@ -143,7 +147,7 @@ describe('SearchController', () => {
 
   it('syncOpen 切换状态时同步更新快照并通知订阅者，dispose 重置 open 为 false', () => {
     const listener = vi.fn<() => void>()
-    const controller = createSearchController({ onOpenChange: () => {} })
+    const controller = createSearchController({ items: WEB_UI_SEARCH_ITEMS, onOpenChange: () => {} })
     const unsubscribe = controller.subscribe(listener)
 
     controller.setQuery('button')
@@ -173,7 +177,7 @@ describe('SearchController', () => {
 
   it('handleResultClick 仅在普通左键点击时关闭，修饰键不关闭', () => {
     const onOpenChange = vi.fn<(open: boolean) => void>()
-    const controller = createSearchController({ onOpenChange })
+    const controller = createSearchController({ items: WEB_UI_SEARCH_ITEMS, onOpenChange })
 
     controller.handleResultClick(new MouseEvent('click', { button: 0, metaKey: true }))
     controller.handleResultClick(new MouseEvent('click', { button: 1 }))
@@ -194,7 +198,7 @@ describe('SearchController', () => {
     document.body.append(input)
     const focusSpy = vi.spyOn(input, 'focus')
 
-    const controller = createSearchController({ onOpenChange: () => {} })
+    const controller = createSearchController({ items: WEB_UI_SEARCH_ITEMS, onOpenChange: () => {} })
     controller.syncElements({ input })
     controller.syncOpen(true)
     expect(focusSpy).not.toHaveBeenCalled()
@@ -272,7 +276,7 @@ describe('SearchController', () => {
     controls.append(input, popover, results)
     document.body.append(controls)
 
-    const controller = createSearchController({ onOpenChange: () => {} })
+    const controller = createSearchController({ items: WEB_UI_SEARCH_ITEMS, onOpenChange: () => {} })
     controller.syncElements({ controls, input, popover, results })
     controller.syncOpen(true)
     controller.setQuery('button')
@@ -326,7 +330,7 @@ describe('SearchController', () => {
     const navigateLinks = vi.fn<
       (event: KeyboardEvent, el: HTMLElement, links: readonly HTMLAnchorElement[]) => boolean
     >(() => true)
-    const controller = createSearchController({ onOpenChange: () => {}, navigateLinks })
+    const controller = createSearchController({ items: WEB_UI_SEARCH_ITEMS, onOpenChange: () => {}, navigateLinks })
     controller.syncElements({ input, results })
     controller.syncOpen(true)
     controller.setQuery('button')
@@ -350,7 +354,7 @@ describe('SearchController', () => {
     document.body.append(controls, overlayFocusTarget)
 
     const onOpenChange = vi.fn<(open: boolean) => void>()
-    const controller = createSearchController({ onOpenChange })
+    const controller = createSearchController({ items: WEB_UI_SEARCH_ITEMS, onOpenChange })
     controller.syncElements({ controls, input })
     controller.syncOpen(true)
 
@@ -375,7 +379,7 @@ describe('SearchController', () => {
     document.body.append(controlsA, controlsB)
 
     const onOpenChange = vi.fn<(open: boolean) => void>()
-    const controller = createSearchController({ onOpenChange })
+    const controller = createSearchController({ items: WEB_UI_SEARCH_ITEMS, onOpenChange })
     controller.syncElements({ controls: controlsA, input: inputA })
     controller.syncOpen(true)
 
