@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/internal/proxyfallback"
@@ -40,6 +42,7 @@ type StreamResult struct {
 type HTTPStatusError struct {
 	URL        string
 	StatusCode int
+	RetryAfter time.Duration
 }
 
 func (e *HTTPStatusError) Error() string {
@@ -51,6 +54,40 @@ func (e *HTTPStatusError) HTTPStatus() int {
 	return e.StatusCode
 }
 
+const defaultMaxIdleConnsPerHost = 6
+
+func newPooledTransport(proxy ProxyFunc) *http.Transport {
+	var tr *http.Transport
+	if base, ok := http.DefaultTransport.(*http.Transport); ok {
+		tr = base.Clone()
+	} else {
+		tr = &http.Transport{}
+	}
+	tr.ForceAttemptHTTP2 = true
+	tr.MaxIdleConnsPerHost = defaultMaxIdleConnsPerHost
+	tr.Proxy = proxy
+	return tr
+}
+
+func parseRetryAfter(raw string, now time.Time) time.Duration {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return 0
+	}
+	if secs, err := strconv.Atoi(trimmed); err == nil {
+		if secs <= 0 {
+			return 0
+		}
+		return time.Duration(secs) * time.Second
+	}
+	if until, err := http.ParseTime(trimmed); err == nil {
+		if d := until.Sub(now); d > 0 {
+			return d
+		}
+	}
+	return 0
+}
+
 // WithProxy 注入系统代理解析。读取 OS 设置的能力在 backend/native（见 native.SystemProxy），
 // remote 只接收注入：出站 HTTP 的边界在 remote，OS 边界在 native，装配在 main.go。
 // 代理进程退出后残留的系统配置不应拖垮抓取：代理连接失败时 GET 请求回退直连。
@@ -60,15 +97,18 @@ func WithProxy(proxy ProxyFunc) FetcherOption {
 		// Transport 的 Proxy 每个请求都会被调用，系统设置变化因此按请求生效；
 		// 单例 Transport 保住连接池，不为每次请求重建。
 		f.client.Transport = proxyfallback.New(
-			&http.Transport{Proxy: f.proxy},
-			&http.Transport{},
+			newPooledTransport(f.proxy),
+			newPooledTransport(nil),
 		)
 	}
 }
 
 // NewFetcher 建立Fetcher：默认 10 秒总时限（纳入预算的产品规则），可经 FetcherOption 定制。
 func NewFetcher(options ...FetcherOption) *Fetcher {
-	f := &Fetcher{client: &http.Client{Timeout: 10 * time.Second}}
+	f := &Fetcher{client: &http.Client{
+		Timeout:   10 * time.Second,
+		Transport: newPooledTransport(http.ProxyFromEnvironment),
+	}}
 	for _, option := range options {
 		option(f)
 	}
@@ -99,7 +139,7 @@ func (f *Fetcher) GetStreamConditional(ctx context.Context, targetURL string, co
 	if err != nil {
 		return StreamResult{}, err
 	}
-	req.Header.Set("User-Agent", userAgent)
+	req.Header.Set("User-Agent", DefaultUserAgent)
 	if cond.IfNoneMatch != "" {
 		req.Header.Set("If-None-Match", cond.IfNoneMatch)
 	}
@@ -121,8 +161,16 @@ func (f *Fetcher) GetStreamConditional(ctx context.Context, targetURL string, co
 		}, nil
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 400 {
+		var retryAfter time.Duration
+		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusServiceUnavailable {
+			retryAfter = parseRetryAfter(resp.Header.Get("Retry-After"), time.Now())
+		}
 		resp.Body.Close()
-		return StreamResult{}, &HTTPStatusError{URL: targetURL, StatusCode: resp.StatusCode}
+		return StreamResult{}, &HTTPStatusError{
+			URL:        targetURL,
+			StatusCode: resp.StatusCode,
+			RetryAfter: retryAfter,
+		}
 	}
 	return StreamResult{
 		Body:          resp.Body,

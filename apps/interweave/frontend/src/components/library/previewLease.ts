@@ -6,8 +6,23 @@ import type { ResourceKind } from '../../../bindings/github.com/pan-Z2l0aHVi/mon
 
 type LeaseRuntime = Pick<LibraryRuntime, 'isAvailable' | 'resources' | 'events'>
 
-/** 并发上限：大批次导入时按 FIFO（顶部优先）节流，避免瞬间打爆后端 IPC 与 LRU 缓存。 */
-const DEFAULT_MAX_PREPARE_CONCURRENCY = 4
+/** 并发上限：大批次导入时按域名分桶轮转（同桶 FIFO）节流，兼顾跨域名吞吐与 UI 流畅。 */
+const DEFAULT_MAX_PREPARE_CONCURRENCY = 12
+
+const LOCAL_BUCKET_KEY = '__local__'
+const FALLBACK_URL_BUCKET_KEY = '__url__'
+
+function previewQueueBucketKey(path: string): string {
+  const trimmed = path.trim()
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      return new URL(trimmed).hostname.toLowerCase() || FALLBACK_URL_BUCKET_KEY
+    } catch {
+      return FALLBACK_URL_BUCKET_KEY
+    }
+  }
+  return LOCAL_BUCKET_KEY
+}
 
 /** 一次 pending 预览授权：token 由后端签发，mediaUrl 是可直接渲染的临时地址。 */
 export interface PreviewLeaseEntry {
@@ -24,7 +39,7 @@ export interface PreviewLeaseEntry {
  * 预览 token 是后端有界缓存里的短期资源：要么由持有方显式释放，要么被容量淘汰。
  * 两个入口共用同一条结算纪律：prepare 返回后逐条重判是否仍然有效。lease 把四者收敛到一处：
  *
- * - 有界并发调度（FIFO 顶部优先）：限制同时在途的 prepareFilePreview 数量，取消时直接丢弃排队任务；
+ * - 有界并发调度（按域名分桶轮转，同桶 FIFO）：限制同时在途的 prepareFilePreview 数量，避免单个慢域名队头阻塞；
  * - 版本化 prepare：生效前重新校验 validity，过期结果立即释放，不落 entries；
  * - 驱逐对账：订阅后端 `library:previews-revoked`，被淘汰的 token 从 entries 移除，
  *   渲染方据此回落 fallback，而不是把 404 当成文件消失；
@@ -62,7 +77,8 @@ export function createPreviewLease(runtime: LeaseRuntime, options: { maxConcurre
   // per-key 版本让同一 key 的新一轮 prepare 作废旧一轮；全局代次让 clear() 作废所有在途请求。
   const versions = new Map<string, number>()
   const preparations = new Map<string, Promise<PreviewLeaseEntry | null>>()
-  const pendingQueue: QueuedPrepare[] = []
+  const bucketOrder: string[] = []
+  const pendingBuckets = new Map<string, QueuedPrepare[]>()
   let activeCount = 0
   // 已被后端驱逐、但对应 prepare 还没兑现的 token。驱逐事件只按 entries 对账，
   // 突发入队时 token 可能先被 LRU 淘汰、prepare 的响应后到；没有这份 tombstone
@@ -91,19 +107,62 @@ export function createPreviewLease(runtime: LeaseRuntime, options: { maxConcurre
     delete entries.value[key]
   }
 
+  function enqueuePending(task: QueuedPrepare) {
+    const bucketKey = previewQueueBucketKey(task.path)
+    const bucket = pendingBuckets.get(bucketKey)
+    if (bucket) {
+      bucket.push(task)
+      return
+    }
+    pendingBuckets.set(bucketKey, [task])
+    bucketOrder.push(bucketKey)
+  }
+
+  function dequeuePending(): QueuedPrepare | undefined {
+    while (bucketOrder.length > 0) {
+      const bucketKey = bucketOrder.shift()!
+      const bucket = pendingBuckets.get(bucketKey)
+      if (!bucket || bucket.length === 0) {
+        pendingBuckets.delete(bucketKey)
+        continue
+      }
+      const task = bucket.shift()!
+      if (bucket.length > 0) {
+        bucketOrder.push(bucketKey)
+      } else {
+        pendingBuckets.delete(bucketKey)
+      }
+      return task
+    }
+    return undefined
+  }
+
   function dropQueuedForKey(key: string) {
-    for (let i = pendingQueue.length - 1; i >= 0; i--) {
-      const queued = pendingQueue[i]!
-      if (queued.key === key) {
-        pendingQueue.splice(i, 1)
-        queued.resolve(null)
+    for (let i = bucketOrder.length - 1; i >= 0; i--) {
+      const bucketKey = bucketOrder[i]!
+      const bucket = pendingBuckets.get(bucketKey)
+      if (!bucket) {
+        bucketOrder.splice(i, 1)
+        continue
+      }
+      for (let j = bucket.length - 1; j >= 0; j--) {
+        const queued = bucket[j]!
+        if (queued.key === key) {
+          bucket.splice(j, 1)
+          queued.resolve(null)
+        }
+      }
+      if (bucket.length === 0) {
+        pendingBuckets.delete(bucketKey)
+        bucketOrder.splice(i, 1)
       }
     }
   }
 
   function pumpQueue() {
-    while (activeCount < maxConcurrency && pendingQueue.length > 0) {
-      const task = pendingQueue.shift()!
+    while (activeCount < maxConcurrency && bucketOrder.length > 0) {
+      const task = dequeuePending()
+      if (!task) break
       if (task.startedAt !== generation || versions.get(task.key) !== task.version || !task.validity()) {
         task.resolve(null)
         continue
@@ -167,15 +226,20 @@ export function createPreviewLease(runtime: LeaseRuntime, options: { maxConcurre
     void preparation.then(() => {
       if (preparations.get(key) === preparation) preparations.delete(key)
     })
-    pendingQueue.push({ key, path, version, startedAt, validity, resolve: resolveTask })
+    enqueuePending({ key, path, version, startedAt, validity, resolve: resolveTask })
     pumpQueue()
     return preparation
   }
 
   function cancelPending() {
-    for (const queued of pendingQueue.splice(0)) {
-      queued.resolve(null)
+    for (const bucketKey of bucketOrder.splice(0)) {
+      const bucket = pendingBuckets.get(bucketKey)
+      if (!bucket) continue
+      for (const queued of bucket) {
+        queued.resolve(null)
+      }
     }
+    pendingBuckets.clear()
   }
 
   async function revoke(key: string) {

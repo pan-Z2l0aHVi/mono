@@ -454,4 +454,50 @@ describe('restoreSession', () => {
     expect(formatMatchReason('name')).toBe('文件名一致')
     expect(formatMatchReason('custom')).toBe('可能匹配')
   })
+
+  it('找回 URL 填写新链接后应触发预览准备并保留 url 来源类型', async () => {
+    const { lease, prepareFilePreview } = createTestLease()
+    const session = createRestoreSession(
+      { allUnavailableFiles: () => [] },
+      {
+        chooseFilePath: async () => null,
+        chooseDirectory: async () => null,
+        startScan: async () => 'scan-1',
+        pollScan: async () => doneUpdate(),
+        cancelScan: async () => undefined,
+        discardScan: async () => undefined,
+        replaceSource: async () => undefined,
+        replaceScannedFileSource: async () => undefined,
+        lease
+      }
+    )
+
+    try {
+      const urlItem: LibraryRestoreQueueItem = {
+        id: 'u1',
+        sourceId: 'u1',
+        resourceId: 'res-u1',
+        replacementLocation: '',
+        resourceTitle: 'Remote Image',
+        resourceKind: ResourceKind.ResourceKindImage,
+        kind: 'url',
+        location: 'https://old.example.com/a.jpg'
+      }
+      session.openWith([urlItem])
+      await session.prepare(urlItem)
+      session.completeUrl('https://new.example.com/b.jpg')
+
+      await vi.waitFor(() => expect(prepareFilePreview).toHaveBeenCalledWith('https://new.example.com/b.jpg'))
+      await vi.waitFor(() =>
+        expect(session.previewSource('u1')).toMatchObject({
+          id: 'u1',
+          type: 'url',
+          location: 'https://new.example.com/b.jpg'
+        })
+      )
+    } finally {
+      session.dispose()
+      lease.dispose()
+    }
+  })
 })

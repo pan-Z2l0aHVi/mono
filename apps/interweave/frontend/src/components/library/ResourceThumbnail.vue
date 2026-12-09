@@ -259,6 +259,7 @@ function handleMediaError() {
         :slots="adaptive.slots.value"
         :active-slot="adaptive.activeSlot.value"
         :ready="serverThumbIsReady"
+        :suppress-fade="adaptive.hasDisplayed.value"
         img-class="absolute inset-0 size-full object-cover [-webkit-user-drag:none]"
         @img-ref="setSlotImgRef"
         @load="adaptive.onSlotLoad"

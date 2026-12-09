@@ -675,7 +675,7 @@ describe('GalleryPage 浏览器冒烟测试', () => {
       )
       expect(mockAudioPlayed).toBe(true)
       const audioBadgeWrap = audioCard.querySelector<HTMLElement>('[data-audio-time-badge]')!
-      expect(audioBadgeWrap.classList.contains('opacity-100')).toBe(true)
+      expect(getComputedStyle(audioBadgeWrap).opacity).toBe('1')
       expect(audioBadgeWrap.textContent?.trim()).toBe('00:12 / 01:35')
 
       // 音频进度条未 hover 时遮罩透明、圆形端点 scale-0；hover 后遮罩显现（高度减半为 40px）、间距与视频一致（px-5 pb-2.5）

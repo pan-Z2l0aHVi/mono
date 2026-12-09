@@ -216,8 +216,8 @@ export function createLibraryAddQueue(runtime: PreviewRuntime, lease: PreviewLea
     const stored = queue.value[queue.value.length - 1]!
     queueById.set(stored.id, stored)
     queued.add(location)
-    // 只有文件能本地准备预览，URL 的入口要等后端抓过才知道它是什么。
-    if (kind === 'file') prepareItem(item)
+    // 文件与网络链接统一走预览租约：后端按路径/链接识别类型并签发短期缩略图路由。
+    prepareItem(item)
   }
 
   async function enqueueLocations(kind: QueueKind, locations: string[], startedAt: number) {

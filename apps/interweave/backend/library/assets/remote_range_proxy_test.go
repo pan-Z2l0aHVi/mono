@@ -492,3 +492,67 @@ func TestRemoteRangeProxyTinyPrefixProbeRejectsMalformedContentRange(t *testing.
 		t.Fatal("malformed Content-Range on bytes=0-1 must mark deterministic failure")
 	}
 }
+
+func TestRemoteRangeProxyTinyPrefixProbeTruncates200OK(t *testing.T) {
+	payload := makeFakeMP4(4096)
+	resp, body, sess := runBytes0To1Probe(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "video/mp4")
+		w.Header().Set("Content-Length", "4096")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(payload)
+	})
+
+	if resp.StatusCode != http.StatusPartialContent {
+		t.Fatalf("200 OK fallback on bytes=0-1 status=%d, want 206", resp.StatusCode)
+	}
+	if !bytes.Equal(body, payload[:2]) {
+		t.Fatalf("200 OK fallback body=%x, want %x", body, payload[:2])
+	}
+	if got := resp.Header.Get("Content-Range"); got != "bytes 0-1/4096" {
+		t.Fatalf("200 OK fallback Content-Range=%q, want %q", got, "bytes 0-1/4096")
+	}
+	if got := resp.Header.Get("Content-Length"); got != "2" {
+		t.Fatalf("200 OK fallback Content-Length=%q, want %q", got, "2")
+	}
+	if sess.DeterministicFailure() {
+		t.Fatal("valid MP4 200 OK fallback must not mark deterministic failure")
+	}
+}
+
+func TestRemoteRangeProxy_CustomUserAgent(t *testing.T) {
+	var gotUA string
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotUA = r.Header.Get("User-Agent")
+		w.Header().Set("Content-Type", "video/mp4")
+		w.Header().Set("Content-Range", "bytes 0-1/10")
+		w.WriteHeader(http.StatusPartialContent)
+		_, _ = w.Write([]byte{0x00, 0x00})
+	}))
+	defer upstream.Close()
+
+	proxy, err := NewRemoteRangeProxy(RemoteRangeProxyOptions{
+		Client:    upstream.Client(),
+		UserAgent: "CustomTestUA/1.0",
+	})
+	if err != nil {
+		t.Fatalf("NewRemoteRangeProxy: %v", err)
+	}
+	defer proxy.Close()
+
+	sess, err := proxy.Acquire(context.Background(), upstream.URL+"/clip.mp4", ".mp4")
+	if err != nil {
+		t.Fatalf("Acquire: %v", err)
+	}
+	defer sess.Release()
+
+	req, _ := http.NewRequest(http.MethodGet, sess.URL, nil)
+	req.Header.Set("Range", "bytes=0-1")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("GET proxy: %v", err)
+	}
+	_ = resp.Body.Close()
+	if gotUA != "CustomTestUA/1.0" {
+		t.Fatalf("upstream User-Agent = %q, want %q", gotUA, "CustomTestUA/1.0")
+	}
+}

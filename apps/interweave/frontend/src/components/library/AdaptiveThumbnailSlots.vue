@@ -3,10 +3,12 @@ import type { ThumbnailSlotState } from '@/composables/useAdaptiveThumbnailUrl'
 
 import { isCrossOriginMediaUrl } from './thumbnail'
 
-defineProps<{
+const props = defineProps<{
   slots: readonly [ThumbnailSlotState, ThumbnailSlotState]
   activeSlot: 0 | 1
   ready: boolean
+  /** 换档无缝替换时关闭透明过渡，避免旧槽位卸载瞬间新图从 opacity-0 淡入导致闪烁。 */
+  suppressFade?: boolean
   alt?: string
   imgClass?: string
 }>()
@@ -23,6 +25,23 @@ function slotCrossOrigin(src: string | null) {
 
 function handleRef(el: unknown, slotIdx: 0 | 1) {
   emit('imgRef', el instanceof HTMLImageElement ? el : null, slotIdx)
+}
+
+function handleLoad(event: Event, slotIdx: 0 | 1) {
+  const img = event.currentTarget instanceof HTMLImageElement ? event.currentTarget : null
+  const expectedSrc = props.slots[slotIdx].src
+  if (slotIdx !== props.activeSlot && img && typeof img.decode === 'function') {
+    void img
+      .decode()
+      .catch(() => undefined)
+      .finally(() => {
+        if (props.slots[slotIdx].src === expectedSrc) {
+          emit('load', slotIdx)
+        }
+      })
+    return
+  }
+  emit('load', slotIdx)
 }
 </script>
 
@@ -41,13 +60,14 @@ function handleRef(el: unknown, slotIdx: 0 | 1) {
       draggable="false"
       :class="[
         imgClass,
+        suppressFade ? '!transition-none' : '',
         slotIdx === activeSlot
           ? ready
             ? 'opacity-100'
             : 'pointer-events-none opacity-0'
           : 'pointer-events-none absolute inset-0 opacity-0'
       ]"
-      @load="emit('load', slotIdx)"
+      @load="handleLoad($event, slotIdx)"
       @error="emit('error', slotIdx)"
     />
   </template>

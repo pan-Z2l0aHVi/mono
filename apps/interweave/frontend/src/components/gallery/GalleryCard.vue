@@ -202,7 +202,7 @@ const currentVideoTimeText = computed(() => {
 
 const videoBadgeText = computed(() => {
   if (!durationText.value) return ''
-  if (canPlayHoverVideo.value) {
+  if (canPlayHoverVideo.value && videoPlaying.value) {
     return `${currentVideoTimeText.value} / ${durationText.value}`
   }
   return durationText.value
@@ -540,14 +540,19 @@ onBeforeUnmount(() => {
         >
           <div
             v-if="showSkeleton"
+            data-thumbnail-loading
             aria-hidden="true"
-            class="absolute inset-0 bg-black/8 dark:bg-white/10 animate-pulse pointer-events-none"
-          />
+            class="absolute inset-0 flex items-center justify-center pointer-events-none"
+          >
+            <div class="absolute inset-0 bg-black/8 dark:bg-white/10 animate-pulse" />
+            <web-ui-spinner :size="18" class="relative z-[1]" />
+          </div>
           <AdaptiveThumbnailSlots
             v-if="serverThumbActive"
             :slots="adaptive.slots.value"
             :active-slot="adaptive.activeSlot.value"
             :ready="adaptive.isReady.value"
+            :suppress-fade="adaptive.hasDisplayed.value"
             :alt="resource.title"
             img-class="w-full h-full object-cover transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
             @img-ref="setAdaptiveImgRef"
@@ -608,18 +613,23 @@ onBeforeUnmount(() => {
 
       <!-- 图像/视频卡片：全幅封面 -->
       <template v-else>
-        <!-- 防闪烁灰色骨架屏（250ms 延迟） -->
+        <!-- 防闪烁灰色骨架屏 + 居中加载指示器（250ms 延迟） -->
         <div
           v-if="showSkeleton"
+          data-thumbnail-loading
           aria-hidden="true"
-          class="absolute inset-0 bg-black/8 dark:bg-white/10 animate-pulse pointer-events-none"
-        />
+          class="absolute inset-0 flex items-center justify-center pointer-events-none"
+        >
+          <div class="absolute inset-0 bg-black/8 dark:bg-white/10 animate-pulse" />
+          <web-ui-spinner :size="20" class="relative z-[1]" />
+        </div>
 
         <AdaptiveThumbnailSlots
           v-if="serverThumbActive"
           :slots="adaptive.slots.value"
           :active-slot="adaptive.activeSlot.value"
           :ready="adaptive.isReady.value"
+          :suppress-fade="adaptive.hasDisplayed.value"
           :alt="resource.title"
           img-class="w-full h-full object-cover transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
           @img-ref="setAdaptiveImgRef"
@@ -737,14 +747,11 @@ onBeforeUnmount(() => {
         </web-ui-theme>
       </div>
 
-      <!-- 音频右上角深色玻璃时长胶囊（top=8px, right=8px；播放/激活时常驻展示 当前进度 / 总时长） -->
+      <!-- 音频右上角常驻深色玻璃时长胶囊（top=8px, right=8px；播放/激活时展示 当前进度 / 总时长） -->
       <div
         v-if="isAudio && audioBadgeText"
         data-audio-time-badge
-        class="absolute top-2 right-2 z-[6] flex pointer-events-none transition-opacity duration-150"
-        :class="
-          audioActive ? 'opacity-100' : 'opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100'
-        "
+        class="absolute top-2 right-2 z-[6] flex pointer-events-none"
       >
         <web-ui-theme appearance="dark" no-reveal class="flex">
           <web-ui-button
@@ -759,10 +766,11 @@ onBeforeUnmount(() => {
         </web-ui-theme>
       </div>
 
-      <!-- 图像悬停时右上角深色玻璃分辨率胶囊（top=8px, right=8px） -->
+      <!-- 图像右上角常驻深色玻璃分辨率胶囊（top=8px, right=8px） -->
       <div
         v-if="isImage && resolutionText"
-        class="absolute top-2 right-2 flex pointer-events-none opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 transition-opacity duration-150"
+        data-image-resolution-badge
+        class="absolute top-2 right-2 flex pointer-events-none"
       >
         <web-ui-theme appearance="dark" no-reveal class="flex">
           <web-ui-button

@@ -59,6 +59,17 @@ func (a remoteStreamAdapter) GetStreamConditional(ctx context.Context, targetURL
 	}, nil
 }
 
+func (a remoteStreamAdapter) FetchAudioArtwork(ctx context.Context, targetURL string) ([]byte, error) {
+	meta, _, err := a.fetcher.FetchURL(ctx, targetURL)
+	if err != nil {
+		return nil, err
+	}
+	if meta == nil {
+		return nil, nil
+	}
+	return meta.Artwork, nil
+}
+
 type pendingPreviewAdapter struct {
 	registry *assets.PendingPreviewRegistry
 	urls     assets.URLBuilder
@@ -228,7 +239,8 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 			return offline, nil
 		})
 		if rangeProxy, proxyErr := assets.NewRemoteRangeProxy(assets.RemoteRangeProxyOptions{
-			Client: fetcher.RangeProxyClient(10 * time.Second),
+			Client:    fetcher.RangeProxyClient(10 * time.Second),
+			UserAgent: remote.DefaultUserAgent,
 		}); proxyErr != nil {
 			log.Printf("interweave: remote range proxy unavailable: %v", proxyErr)
 		} else {
@@ -244,6 +256,7 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 		thumbs,
 		media404Router{core: coreLib, gate: gate, syncCoord: syncCoordinator},
 	)
+	mediaHandler.SetPendingURLKindResolver(coreLib.LookupProbedURLKind)
 
 	var localServer *assets.LocalServer
 	var urlBuilder assets.URLBuilder

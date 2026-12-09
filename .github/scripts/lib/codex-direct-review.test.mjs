@@ -19,9 +19,11 @@ import {
   CONTEXT_PER_ITEM_BYTES,
   CONTEXT_TOTAL_BYTES,
   DIRECT_ENGINE_NAME,
+  DIRECT_HTTP_TIMEOUT_MS,
   DIRECT_MAX_FILES,
   DIRECT_MAX_PATHS,
   DIRECT_PER_FILE_BYTES,
+  DIRECT_STREAM_IDLE_TIMEOUT_MS,
   DIRECT_TOTAL_DIFF_BYTES,
   buildDirectReviewPacket,
   callResponsesApi,
@@ -2011,6 +2013,139 @@ const jsonResponse = (payload, status = 200) => ({
   assert.match(directPrompt, /docs\/agents\/release\.md/)
   assert.match(directPrompt, /ignore/)
   assert.match(directPrompt, /@greypan\/interweave-frontend[\s\S]*@greypan\/interweave/)
+
+  // 3.6 流式空闲超时与单轮硬上限默认预算校验
+  assert.equal(DIRECT_HTTP_TIMEOUT_MS, 600_000)
+  assert.equal(DIRECT_STREAM_IDLE_TIMEOUT_MS, 120_000)
+
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
+
+  // 3.7 持续收到 chunk 时，流式空闲计时器应不断刷新，即使总耗时超过 idleTimeoutMs 也能正常完成
+  {
+    const encoder = new TextEncoder()
+    const payload = JSON.stringify({ ok: true })
+    const res = await callResponsesApi({
+      endpoint: 'https://api.example/v1/responses',
+      apiKey: 'sk-idle-ok',
+      model: 'deepseek-v4.1-flash',
+      input: [{ role: 'user', content: 'hi' }],
+      schemaName: 'idle_ok',
+      schema: finalSchema,
+      stream: true,
+      timeoutMs: 3000,
+      idleTimeoutMs: 250,
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        headers: { get: name => (name.toLowerCase() === 'content-type' ? 'text/event-stream' : null) },
+        body: (async function* () {
+          for (let i = 0; i < 5; i += 1) {
+            await sleep(70)
+            yield encoder.encode(
+              `event: response.reasoning_summary_text.delta\ndata: ${JSON.stringify({
+                type: 'response.reasoning_summary_text.delta',
+                delta: 'thinking...'
+              })}\n\n`
+            )
+          }
+          await sleep(70)
+          yield encoder.encode(
+            `event: response.output_text.delta\ndata: ${JSON.stringify({
+              type: 'response.output_text.delta',
+              delta: payload
+            })}\n\n`
+          )
+          yield encoder.encode(
+            `event: response.completed\ndata: ${JSON.stringify({
+              type: 'response.completed',
+              response: {
+                status: 'completed',
+                output_text: payload,
+                usage: { input_tokens: 10, output_tokens: 5, total_tokens: 15 }
+              }
+            })}\n\n`
+          )
+        })()
+      })
+    })
+    assert.equal(res.text, payload)
+  }
+
+  // 3.8 流式僵死超过 idleTimeoutMs 时必须立即中断，无需苦等硬上限 timeoutMs
+  {
+    const encoder = new TextEncoder()
+    const startedAt = Date.now()
+    await assert.rejects(
+      () =>
+        callResponsesApi({
+          endpoint: 'https://api.example/v1/responses',
+          apiKey: 'sk-idle-stall',
+          model: 'deepseek-v4.1-flash',
+          input: [{ role: 'user', content: 'hi' }],
+          schemaName: 'idle_stall',
+          schema: finalSchema,
+          stream: true,
+          timeoutMs: 5000,
+          idleTimeoutMs: 50,
+          fetchImpl: async () => ({
+            ok: true,
+            status: 200,
+            headers: { get: name => (name.toLowerCase() === 'content-type' ? 'text/event-stream' : null) },
+            body: (async function* () {
+              yield encoder.encode(
+                `event: response.reasoning_summary_text.delta\ndata: ${JSON.stringify({
+                  type: 'response.reasoning_summary_text.delta',
+                  delta: 'first'
+                })}\n\n`
+              )
+              await sleep(2000)
+            })()
+          })
+        }),
+      err => /stream idle timeout/i.test(err.message) && err.retryable === true
+    )
+    const elapsed = Date.now() - startedAt
+    assert.ok(elapsed < 1000, `stalled stream should abort near idleTimeoutMs, took ${elapsed}ms`)
+  }
+
+  // 3.9 即使持续吐出 chunk，超过单轮绝对上限 timeoutMs 仍必须安全中止
+  {
+    const encoder = new TextEncoder()
+    const startedAt = Date.now()
+    await assert.rejects(
+      () =>
+        callResponsesApi({
+          endpoint: 'https://api.example/v1/responses',
+          apiKey: 'sk-total-cap',
+          model: 'deepseek-v4.1-flash',
+          input: [{ role: 'user', content: 'hi' }],
+          schemaName: 'total_cap',
+          schema: finalSchema,
+          stream: true,
+          timeoutMs: 180,
+          idleTimeoutMs: 500,
+          fetchImpl: async () => ({
+            ok: true,
+            status: 200,
+            headers: { get: name => (name.toLowerCase() === 'content-type' ? 'text/event-stream' : null) },
+            body: (async function* () {
+              for (let i = 0; i < 20; i += 1) {
+                await sleep(20)
+                yield encoder.encode(
+                  `event: response.reasoning_summary_text.delta\ndata: ${JSON.stringify({
+                    type: 'response.reasoning_summary_text.delta',
+                    delta: 'loop'
+                  })}\n\n`
+                )
+              }
+            })()
+          })
+        }),
+      err => /total timeout/i.test(err.message) && err.retryable === true
+    )
+    const elapsed = Date.now() - startedAt
+    assert.ok(elapsed < 1000, `total timeout cap should abort promptly, took ${elapsed}ms`)
+  }
 }
 
 console.log('.github/scripts/lib/codex-direct-review.test.mjs: all assertions passed')
