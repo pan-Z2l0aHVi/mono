@@ -1147,7 +1147,7 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     assert.equal(parsed['ci.yml'].steps['Apply review gate'], undefined, 'the gate step must run unconditionally')
     assert.equal(parsed['ci.yml'].stepContinueOnError['Record review conclusion'], undefined)
     // 直调两段式审查常规与大 PR 实测 1–4 分钟，20 分钟兜住最坏重试并防僵死。
-    assert.match(workflowJob(ci, 'codex-review'), /timeout-minutes: 20/)
+    assert.match(workflowJob(ci, 'codex-review'), /timeout-minutes: 30/)
     assert.match(workflowJob(ci, 'codex-gate'), /timeout-minutes: 10/, 'the gate does no model work and stays short')
     assert.match(workflowJob(ci, 'codex-review'), /uses: \.\/\.github\/actions\/stage-codex-inputs/)
     assert.ok(
