@@ -22,7 +22,7 @@ export default {
     dts: {
       sourcemap: true
     },
-    tsconfig: './tsconfig.app.json'
+    tsconfig: './tsconfig.node.json'
   },
   test: {
     // git 夹具（git-hooks-status / changeset-required）每个用例都要 spawn

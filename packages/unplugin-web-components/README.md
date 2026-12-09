@@ -30,6 +30,8 @@ bun add @greypan/unplugin-web-components
 
 ## Quick start
 
+### Vite
+
 ```ts
 // vite.config.ts
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
@@ -45,7 +47,22 @@ export default defineConfig({
 })
 ```
 
-For Webpack, import from `@greypan/unplugin-web-components/webpack` with the same options.
+### Webpack
+
+```ts
+// webpack.config.ts
+import unpluginWebComponents from '@greypan/unplugin-web-components/webpack'
+
+export default {
+  plugins: [
+    unpluginWebComponents({
+      tagPrefix: 'web-ui',
+      packageName: '@greypan/web-ui',
+      sideEffects: true
+    })
+  ]
+}
+```
 
 When you use `<web-ui-button>` in a Vue template, React JSX/TSX, or a Vite HTML entry, the matching import is injected automatically:
 

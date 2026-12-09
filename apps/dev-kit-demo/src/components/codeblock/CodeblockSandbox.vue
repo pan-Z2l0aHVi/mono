@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { createSandboxController, type SandboxTheme } from '@greypan/codeblock-sandbox'
+import { createSandboxHost, type SandboxTheme } from '@greypan/codeblock-sandbox'
 import { onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 
 const props = defineProps<{
@@ -12,24 +12,24 @@ function readHostTheme(): SandboxTheme {
   return themeEl?.getAttribute('resolved-appearance') === 'dark' ? 'dark' : 'light'
 }
 
-const controller = createSandboxController({
+const host = createSandboxHost({
   baseUrl: import.meta.env.BASE_URL,
   sandboxId: props.sandboxId,
   initialTheme: readHostTheme()
 })
 
-const snapshot = shallowRef(controller.getSnapshot())
-const unsubscribe = controller.subscribe(() => {
-  snapshot.value = controller.getSnapshot()
+const snapshot = shallowRef(host.getSnapshot())
+const unsubscribe = host.subscribe(() => {
+  snapshot.value = host.getSnapshot()
 })
 
 const frameRef = shallowRef<HTMLIFrameElement | null>(null)
 
 watch(
-  [frameRef, () => snapshot.value.height],
-  ([frame, height]) => {
-    controller.bindFrame(frame)
-    if (frame) frame.style.height = `${height}px`
+  frameRef,
+  (frame, _, onCleanup) => {
+    const detach = host.attach(frame)
+    onCleanup(detach)
   },
   { flush: 'post' }
 )
@@ -39,7 +39,7 @@ onMounted(() => {
   const themeEl = document.querySelector('web-ui-theme')
   if (themeEl) {
     observer = new MutationObserver(() => {
-      controller.setTheme(readHostTheme())
+      host.setTheme(readHostTheme())
     })
     observer.observe(themeEl, { attributes: true, attributeFilter: ['resolved-appearance'] })
   }
@@ -48,11 +48,11 @@ onMounted(() => {
 onBeforeUnmount(() => {
   observer?.disconnect()
   unsubscribe()
-  controller.dispose()
+  host.dispose()
 })
 
 defineExpose({
-  reload: () => controller.reload()
+  reload: () => host.reload()
 })
 </script>
 
@@ -64,6 +64,5 @@ defineExpose({
     title="代码运行沙箱"
     allow="clipboard-read; clipboard-write"
     class="w-full overflow-hidden rounded-md border border-(--wui-color-border) bg-(--wui-color-page)"
-    @load="controller.notifyFrameLoaded()"
   />
 </template>

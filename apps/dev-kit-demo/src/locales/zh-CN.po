@@ -73,8 +73,11 @@ msgstr "总览"
 #: src/app/index.vue
 #: src/app/index.vue
 #: src/app/index.vue
+#: src/app/index.vue
 #: src/pages/browser-kit/getting-started.vue
+#: src/pages/codeblock-sandbox/getting-started.vue
 #: src/pages/deps-reload/getting-started.vue
+#: src/pages/home/index.vue
 #: src/pages/home/index.vue
 #: src/pages/home/index.vue
 #: src/pages/home/index.vue
@@ -88,9 +91,12 @@ msgstr "快速开始"
 #: src/app/index.vue
 #: src/app/index.vue
 #: src/app/index.vue
+#: src/app/index.vue
 #: src/components/changelog/index.vue
 #: src/pages/browser-kit/changelog.vue
+#: src/pages/codeblock-sandbox/changelog.vue
 #: src/pages/deps-reload/changelog.vue
+#: src/pages/home/index.vue
 #: src/pages/home/index.vue
 #: src/pages/home/index.vue
 #: src/pages/home/index.vue
@@ -290,6 +296,7 @@ msgstr "本地依赖构建产物变化时自动刷新页面，支持 Vite 与 We
 
 #: src/pages/home/index.vue
 #: src/pages/home/index.vue
+#: src/pages/home/index.vue
 msgid "浏览文档"
 msgstr "浏览文档"
 
@@ -399,3 +406,11 @@ msgstr "HTML 注入 · unplugin-web-components"
 #: src/pages/unplugin-web-components/module-transforms.vue
 msgid "模块转换 · unplugin-web-components"
 msgstr "模块转换 · unplugin-web-components"
+
+#: src/pages/home/index.vue
+msgid "3 篇文档"
+msgstr "3 篇文档"
+
+#: src/pages/home/index.vue
+msgid "框架无关的同源 iframe 代码块沙箱：协议核、无头 Host SDK、Guest 运行时与 Vite 按需分包插件。"
+msgstr "框架无关的同源 iframe 代码块沙箱：协议核、无头 Host SDK、Guest 运行时与 Vite 按需分包插件。"

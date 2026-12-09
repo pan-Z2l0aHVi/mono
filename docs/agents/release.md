@@ -4,8 +4,8 @@
 
 ## Changesets
 
-- **版本化范围**：仅 **6 个对外交付物**参与版本管理与 CHANGELOG 生成——5 个公开 npm 包（`@greypan/web-ui`、`@greypan/js-kit`、`@greypan/browser-kit`、`@greypan/deps-reload`、`@greypan/unplugin-web-components`）与桌面端宿主应用 `@greypan/interweave`。其余内部私有包与 demo 均位于 [`.changeset/config.json`](../../.changeset/config.json) 的 `ignore` 表中，严禁在 changeset 中声明它们。
-- **空壳 changeset 边界**：仅改内部私有包、独立 demo、docs、test、chore、根配置或注释（未改变上述 6 个交付物的用户可见行为）时，写空壳 changeset（正文仅两行 `---`，**不得写任何正文**）。
+- **版本化范围**：仅 **7 个对外交付物**参与版本管理与 CHANGELOG 生成——6 个公开 npm 包（`@greypan/web-ui`、`@greypan/js-kit`、`@greypan/browser-kit`、`@greypan/deps-reload`、`@greypan/unplugin-web-components`、`@greypan/codeblock-sandbox`）与桌面端宿主应用 `@greypan/interweave`。其余内部私有包与 demo 均位于 [`.changeset/config.json`](../../.changeset/config.json) 的 `ignore` 表中，严禁在 changeset 中声明它们。
+- **空壳 changeset 边界**：仅改内部私有包、独立 demo、docs、test、chore、根配置或注释（未改变上述 7 个交付物的用户可见行为）时，写空壳 changeset（正文仅两行 `---`，**不得写任何正文**）。新增公开 npm 包通过 `pnpm publish-new-pack` 手动完成首次 `1.0.0` 发版的 PR 同理使用空壳 changeset，避免合入 `main` 后被 Changesets 重复升版。
 - **一包一 changeset（门禁强制）与视角隔离（审查必检）**：
   - 每个非空壳 `.changeset/*.md` 的 frontmatter **只能声明 1 个包**（由 `check-changeset` 机检拦截）；跨包联动 PR 必须拆分为多个独立 `.changeset/*.md` 文件。
   - 每份 changeset 正文**只允许描述目标包自身的变化**（由 PR review 核对）：公开 npm 包的 changeset 严禁提及 Interweave、demo 站点或其他包的变更；`@greypan/interweave` 的 changeset 严禁混入上游组件库或 demo 的实现细节。
@@ -14,7 +14,7 @@
 
 ## 双轨版本号定级矩阵
 
-### Library 轨道（5 个公开 npm 包）
+### Library 轨道（6 个公开 npm 包）
 
 | 层级        | 适用范围                                                            | 典型示例                                                                      |
 | :---------- | :------------------------------------------------------------------ | :---------------------------------------------------------------------------- |

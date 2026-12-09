@@ -30,6 +30,8 @@ bun add @greypan/unplugin-web-components
 
 ## 快速开始
 
+### Vite
+
 ```ts
 // vite.config.ts
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
@@ -45,7 +47,22 @@ export default defineConfig({
 })
 ```
 
-使用 Webpack 时，将入口改为 `@greypan/unplugin-web-components/webpack`，选项完全一致。
+### Webpack
+
+```ts
+// webpack.config.ts
+import unpluginWebComponents from '@greypan/unplugin-web-components/webpack'
+
+export default {
+  plugins: [
+    unpluginWebComponents({
+      tagPrefix: 'web-ui',
+      packageName: '@greypan/web-ui',
+      sideEffects: true
+    })
+  ]
+}
+```
 
 在 Vue 模板、React JSX/TSX 或 Vite HTML 入口中使用 `<web-ui-button>` 时，会自动注入对应组件导入：
 

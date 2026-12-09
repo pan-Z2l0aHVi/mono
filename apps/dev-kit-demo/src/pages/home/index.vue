@@ -17,7 +17,7 @@ definePage({
     search: {
       zh: '总览',
       en: 'Overview',
-      keywords: 'home js-kit browser-kit deps-reload unplugin-web-components',
+      keywords: 'home js-kit browser-kit deps-reload unplugin-web-components codeblock-sandbox',
       order: 10
     }
   }
@@ -233,6 +233,38 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
                 浏览文档
               </web-ui-button>
               <web-ui-button variant="ghost" size="32" @click="go('/unplugin-web-components/changelog')">
+                更新日志
+              </web-ui-button>
+            </div>
+          </article>
+
+          <article
+            class="wui-glass flex min-w-0 flex-col justify-between gap-5 rounded-3xl p-4 [--wui-glass-corner-radius:24px] sm:p-6"
+          >
+            <div class="flex flex-col gap-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="min-w-0 break-words text-xl font-semibold text-(--wui-color-text)">
+                  @greypan/codeblock-sandbox
+                </h3>
+                <span
+                  class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-(--wui-color-surface-control) px-2.5 py-0.5 text-xs text-(--wui-color-text-secondary)"
+                >
+                  <web-ui-icon :icon="lucideBoxes" :size="12"></web-ui-icon>
+                  3 篇文档
+                </span>
+              </div>
+              <p class="text-sm leading-relaxed text-(--wui-color-text-secondary)">
+                框架无关的同源 iframe 代码块沙箱：协议核、无头 Host SDK、Guest 运行时与 Vite 按需分包插件。
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <web-ui-button variant="primary" size="32" @click="go('/codeblock-sandbox/getting-started')">
+                快速开始
+              </web-ui-button>
+              <web-ui-button variant="secondary" size="32" @click="go('/codeblock-sandbox/host')">
+                浏览文档
+              </web-ui-button>
+              <web-ui-button variant="ghost" size="32" @click="go('/codeblock-sandbox/changelog')">
                 更新日志
               </web-ui-button>
             </div>

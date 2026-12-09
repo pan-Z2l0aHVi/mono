@@ -4,11 +4,13 @@ export default {
   pack: [
     {
       entry: 'src/vite.ts',
-      dts: true
+      dts: true,
+      tsconfig: './tsconfig.node.json'
     },
     {
       entry: 'src/webpack.ts',
-      dts: true
+      dts: true,
+      tsconfig: './tsconfig.node.json'
     }
   ]
 } satisfies UserConfig

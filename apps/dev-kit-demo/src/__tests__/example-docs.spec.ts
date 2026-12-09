@@ -21,6 +21,7 @@ const unpluginWebComponentsDocsDir = path.resolve(
   import.meta.dirname,
   '../../../../packages/unplugin-web-components/docs'
 )
+const codeblockSandboxDocsDir = path.resolve(import.meta.dirname, '../../../../packages/codeblock-sandbox/docs')
 
 runExampleDocsContractTests({
   loadMeta: (locale, name) => loadMeta(locale, `js-kit/${name}`),
@@ -50,6 +51,13 @@ runExampleDocsContractTests({
   execLanguage: null
 })
 
+runExampleDocsContractTests({
+  loadMeta: (locale, name) => loadMeta(locale, `codeblock-sandbox/${name}`),
+  docsDir: codeblockSandboxDocsDir,
+  generatedDir: path.resolve(import.meta.dirname, '../generated/codeblock-sandbox'),
+  execLanguage: null
+})
+
 runNavCorpusContractTests({
   docsDir: jsKitDocsDir,
   sections: [navSections['js-kit']],
@@ -71,6 +79,12 @@ runNavCorpusContractTests({
 runNavCorpusContractTests({
   docsDir: unpluginWebComponentsDocsDir,
   sections: [navSections['unplugin-web-components']],
+  basenameOf: item => item.path.split('/').at(-1)!
+})
+
+runNavCorpusContractTests({
+  docsDir: codeblockSandboxDocsDir,
+  sections: [navSections['codeblock-sandbox']],
   basenameOf: item => item.path.split('/').at(-1)!
 })
 
