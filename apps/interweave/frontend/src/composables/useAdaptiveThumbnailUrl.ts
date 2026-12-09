@@ -271,6 +271,7 @@ export function useAdaptiveThumbnailUrl(options: UseAdaptiveThumbnailOptions) {
   const activeSlot = ref<0 | 1>(0)
   const pendingSlot = ref<0 | 1 | null>(null)
   const failed = ref(false)
+  const hasDisplayed = ref(false)
 
   const targetUrl = computed(() => {
     if (toValue(options.skip)) return null
@@ -296,6 +297,7 @@ export function useAdaptiveThumbnailUrl(options: UseAdaptiveThumbnailOptions) {
 
       if (idChanged) {
         failed.value = false
+        hasDisplayed.value = false
         pendingSlot.value = null
         activeSlot.value = 0
         slots.value[0] = {
@@ -359,12 +361,14 @@ export function useAdaptiveThumbnailUrl(options: UseAdaptiveThumbnailOptions) {
         ready: false
       }
       failed.value = false
+      hasDisplayed.value = true
       options.onLoad?.()
       return
     }
 
     if (slotIdx === activeSlot.value) {
       failed.value = false
+      hasDisplayed.value = true
       options.onLoad?.()
     }
   }
@@ -391,6 +395,18 @@ export function useAdaptiveThumbnailUrl(options: UseAdaptiveThumbnailOptions) {
     const slot = slots.value[slotIdx]
     if (!el || !slot.src) return
     if (el.getAttribute('src') === slot.src && el.complete && el.naturalWidth > 0) {
+      if (slotIdx !== activeSlot.value && typeof el.decode === 'function') {
+        const expectedSrc = slot.src
+        void el
+          .decode()
+          .catch(() => undefined)
+          .finally(() => {
+            if (slots.value[slotIdx].src === expectedSrc) {
+              onSlotLoad(slotIdx)
+            }
+          })
+        return
+      }
       onSlotLoad(slotIdx)
     }
   }
@@ -415,6 +431,7 @@ export function useAdaptiveThumbnailUrl(options: UseAdaptiveThumbnailOptions) {
     pendingSlot,
     activeSrc,
     isReady,
+    hasDisplayed,
     failed,
     onSlotLoad,
     onSlotError,

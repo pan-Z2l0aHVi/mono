@@ -59,14 +59,16 @@ func (r *PendingPreviewRegistry) SetEvictHandler(handler func(token string)) {
 	r.evictHandle = handler
 }
 
-// Register 授权读取一个已存在的普通文件；容量不足时淘汰最久未使用的授权。
+// Register 授权读取一个已存在的普通文件或待预览的 HTTP(S) 链接；容量不足时淘汰最久未使用的授权。
 func (r *PendingPreviewRegistry) Register(location string) (string, error) {
-	switch verdict, _ := core.ProbeFileServability(location); verdict {
-	case core.FileServable:
-	case core.FileDefinitelyUnavailable:
-		return "", errors.New("pending preview is not an existing regular file")
-	default:
-		return "", errors.New("pending preview is unreadable right now")
+	if !isHTTPURL(location) {
+		switch verdict, _ := core.ProbeFileServability(location); verdict {
+		case core.FileServable:
+		case core.FileDefinitelyUnavailable:
+			return "", errors.New("pending preview is not an existing regular file")
+		default:
+			return "", errors.New("pending preview is unreadable right now")
+		}
 	}
 
 	for {

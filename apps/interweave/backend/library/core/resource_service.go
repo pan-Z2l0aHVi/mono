@@ -29,8 +29,58 @@ type ResourceLocationMatch struct {
 	Location   string
 }
 
-// 规范化待添加文件并复用 Resource 展示分类；图片、视频与音乐在已注入预览存储时授予短期媒体读取 token（音乐用于提取内嵌封面）。
+func isHTTPURLInput(raw string) bool {
+	trimmed := strings.ToLower(strings.TrimSpace(raw))
+	return strings.HasPrefix(trimmed, "http://") || strings.HasPrefix(trimmed, "https://")
+}
+
+// 规范化待添加文件或网络链接并复用 Resource 展示分类；支持缩略图的媒体/文档在已注入预览存储时授予短期预览 token。
+// PendingURLThumbnailKind 判定待预览 HTTP(S) URL 的资源类型及是否允许生成后端缩略图。
+// 同步纯本地判定：基于 URL 扩展名与 PDF 规则，不触发网络探测。
+func PendingURLThumbnailKind(location string) (storage.ResourceKind, bool) {
+	probeSrc := storage.SourceModel{Type: storage.SourceTypeURL, Location: location}
+	kind := ResourceKindForSource(probeSrc)
+	if URLPDFThumbnailAllowed(probeSrc) {
+		return storage.ResourceKindDocument, true
+	}
+	allowed := kind == storage.ResourceKindImage ||
+		kind == storage.ResourceKindVideo ||
+		kind == storage.ResourceKindAudio
+	return kind, allowed
+}
+
 func (s *Library) PrepareFilePreview(inputPath string) (PreparedFilePreview, error) {
+	return s.PrepareFilePreviewContext(context.Background(), inputPath)
+}
+
+// PrepareFilePreviewContext 在 PrepareFilePreview 基础上透传调用上下文，供无扩展名 HTTP(S) URL 做可取消的并发读头探测。
+func (s *Library) PrepareFilePreviewContext(ctx context.Context, inputPath string) (PreparedFilePreview, error) {
+	if isHTTPURLInput(inputPath) {
+		location, err := s.ingest.normalizeInput(inputPath, storage.SourceTypeURL)
+		if err != nil {
+			return PreparedFilePreview{}, err
+		}
+		kind, allowed := PendingURLThumbnailKind(location)
+		if !allowed && s.urlProber != nil {
+			if probedKind, probedAllowed := s.urlProber.Probe(ctx, location); probedAllowed {
+				kind = probedKind
+				allowed = true
+			}
+		}
+		prepared := PreparedFilePreview{Location: location, Kind: kind}
+		if allowed && s.previews != nil {
+			token, _, thumbnailURL, err := s.previews.Register(location)
+			if err != nil {
+				return PreparedFilePreview{}, err
+			}
+			prepared.Token = token
+			prepared.ThumbnailURL = thumbnailURL
+			if kind == storage.ResourceKindImage {
+				prepared.MediaURL = location
+			}
+		}
+		return prepared, nil
+	}
 	location, err := s.ingest.normalizeInput(inputPath, storage.SourceTypeFile)
 	if err != nil {
 		return PreparedFilePreview{}, err

@@ -44,11 +44,12 @@ type AvailabilityReporter interface {
 }
 
 type Handler struct {
-	sources  sourceStore
-	query    storage.Queryer
-	previews *PendingPreviewRegistry
-	thumbs   *ThumbnailStore
-	reporter AvailabilityReporter
+	sources                sourceStore
+	query                  storage.Queryer
+	previews               *PendingPreviewRegistry
+	thumbs                 *ThumbnailStore
+	reporter               AvailabilityReporter
+	pendingURLKindResolver func(location string) (storage.ResourceKind, bool)
 
 	unavailableMu     sync.Mutex
 	unavailableClosed bool
@@ -73,6 +74,11 @@ func NewHandler(sources sourceStore, query storage.Queryer, previews *PendingPre
 	}
 	go h.drainUnavailable()
 	return h
+}
+
+// SetPendingURLKindResolver 注入待预览无扩展名 URL 的探测缓存查询函数，使 servePendingThumbnail 复用 PrepareFilePreview 的探测结论。
+func (h *Handler) SetPendingURLKindResolver(resolver func(location string) (storage.ResourceKind, bool)) {
+	h.pendingURLKindResolver = resolver
 }
 
 // Close 关闭回写队列并等待在途回写结束，避免应用退出时丢结论；同时关停缩略图存储，
@@ -187,6 +193,37 @@ func (h *Handler) servePendingThumbnail(w http.ResponseWriter, r *http.Request) 
 	location, exists := h.previews.Get(token)
 	if !exists {
 		http.NotFound(w, r)
+		return
+	}
+	if isHTTPURL(location) {
+		kind, allowed := core.PendingURLThumbnailKind(location)
+		if !allowed && h.pendingURLKindResolver != nil {
+			if probedKind, ok := h.pendingURLKindResolver(location); ok && core.PendingURLThumbnailAllowedKind(probedKind) {
+				kind = probedKind
+				allowed = true
+			}
+		}
+		if !allowed {
+			http.NotFound(w, r)
+			return
+		}
+		pendingSourceID := "pending-url-" + locationHash(location)
+		size := parseThumbnailSize(r)
+		if r.Method == http.MethodHead {
+			asset, err := h.thumbs.OpenURLThumbnailWithSize(pendingSourceID, location, size)
+			if err != nil {
+				h.writeCachedThumbnailError(w, r, err)
+				return
+			}
+			h.serveThumbnailAsset(w, r, asset)
+			return
+		}
+		asset, err := h.thumbs.GetOrBuildURLThumbnail(r.Context(), pendingSourceID, location, kind, size)
+		if err != nil {
+			h.writeThumbnailError(w, r, err)
+			return
+		}
+		h.serveThumbnailAsset(w, r, asset)
 		return
 	}
 	if !core.ThumbnailAllowed(core.ResourceKindForFile(location), location) {
@@ -424,8 +461,8 @@ func (h *Handler) servePendingPreview(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	// 文档只允许缩略图路由，pending 原文预览一律拒绝，避免文本类内容经 token 暴露。
-	if core.ResourceKindForFile(location) == storage.ResourceKindDocument {
+	// URL 与文档只允许缩略图路由，pending 原文预览一律拒绝。
+	if isHTTPURL(location) || core.ResourceKindForFile(location) == storage.ResourceKindDocument {
 		http.NotFound(w, r)
 		return
 	}

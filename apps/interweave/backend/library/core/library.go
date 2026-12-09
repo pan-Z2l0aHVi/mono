@@ -144,6 +144,7 @@ type Library struct {
 	mediaMetaAttempted map[string]struct{}
 	onOpenProbeMiss    map[string]time.Time
 	urlArtworkMiss     map[string]struct{}
+	urlProber          *pendingURLProber
 }
 
 // NewLibrary 构造核心资源库领域服务，保持领域规则与持久化实现解耦。
@@ -166,6 +167,9 @@ func NewLibrary(db *storage.DB, fetcher *remote.Fetcher) *Library {
 	lib.mediaMetaAttempted = make(map[string]struct{})
 	lib.onOpenProbeMiss = make(map[string]time.Time)
 	lib.urlArtworkMiss = make(map[string]struct{})
+	if fetcher != nil {
+		lib.urlProber = newPendingURLProber(fetcher)
+	}
 	return lib
 }
 
@@ -187,6 +191,19 @@ func (s *Library) SetMediaMetaProber(prober MediaMetaProber) {
 // SetURLArtworkSink 注入远程音频封面落盘端口，由 library.NewRuntime 装配；nil 时跳过。
 func (s *Library) SetURLArtworkSink(sink URLArtworkSink) {
 	s.ingest.artworkSink = sink
+}
+
+// SetURLHeaderProber 替换待预览无扩展名 URL 的响应头探测器（默认在 NewLibrary 中使用 fetcher；供测试注入）。
+func (s *Library) SetURLHeaderProber(prober URLHeaderProber) {
+	s.urlProber = newPendingURLProber(prober)
+}
+
+// LookupProbedURLKind 查询进程内待预览 URL 探测缓存中已确认的资源类型，供 assets.Handler 复用。
+func (s *Library) LookupProbedURLKind(location string) (storage.ResourceKind, bool) {
+	if s == nil || s.urlProber == nil {
+		return storage.ResourceKindWeb, false
+	}
+	return s.urlProber.Lookup(location)
 }
 
 // claimMediaMetaAttempt 标记某个 Source 在本次进程内已探测过；重复调用返回 false。

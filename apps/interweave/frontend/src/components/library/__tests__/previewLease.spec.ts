@@ -231,4 +231,55 @@ describe('preview lease', () => {
     expect(await p3).toMatchObject({ token: 't3' })
     expect(calls).toEqual(['/tmp/1.png', '/tmp/2.png', '/tmp/3.png'])
   })
+
+  it('默认并发上限为 12，且跨域名 URL 排队时按域名分桶轮转出队避免队头阻塞', async () => {
+    const calls: string[] = []
+    const gates = new Map<string, ReturnType<typeof deferred<Awaited<ReturnType<PreparePreview>>>>>()
+    const prepareFilePreview = vi.fn<PreparePreview>(path => {
+      calls.push(path)
+      const gate = deferred<Awaited<ReturnType<PreparePreview>>>()
+      gates.set(path, gate)
+      return gate.promise
+    })
+    const { lease } = createLease(prepareFilePreview)
+
+    // 先填满默认的 12 个在途并发槽位
+    const initial: Promise<unknown>[] = []
+    for (let i = 1; i <= 12; i++) {
+      initial.push(lease.prepare(`init-${i}`, `https://init${i}.example.com/item`, () => true))
+    }
+    expect(calls).toHaveLength(12)
+
+    // 再入队 3 条 a.com、1 条 b.com、1 条 c.com：它们全部进入等待队列
+    const queued = [
+      lease.prepare('a1', 'https://a.example.com/1', () => true),
+      lease.prepare('a2', 'https://a.example.com/2', () => true),
+      lease.prepare('a3', 'https://a.example.com/3', () => true),
+      lease.prepare('b1', 'https://b.example.com/1', () => true),
+      lease.prepare('c1', 'https://c.example.com/1', () => true)
+    ]
+    expect(calls).toHaveLength(12)
+
+    // 释放前 3 个在途槽位：应按 a1 -> b1 -> c1 轮转出队，而不是 a1 -> a2 -> a3
+    for (let i = 1; i <= 3; i++) {
+      const path = `https://init${i}.example.com/item`
+      gates.get(path)!.resolve(preview(path, `t-init-${i}`))
+    }
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(calls.slice(12)).toEqual(['https://a.example.com/1', 'https://b.example.com/1', 'https://c.example.com/1'])
+
+    // 释放剩余全部槽位，验证 a2、a3 随后完成
+    for (let i = 4; i <= 12; i++) {
+      const path = `https://init${i}.example.com/item`
+      gates.get(path)!.resolve(preview(path, `t-init-${i}`))
+    }
+    await Promise.resolve()
+    await Promise.resolve()
+    for (const [path, gate] of gates.entries()) {
+      gate.resolve(preview(path, `tok-${path}`))
+    }
+    await Promise.all([...initial, ...queued])
+    expect(calls.slice(15)).toEqual(['https://a.example.com/2', 'https://a.example.com/3'])
+  })
 })

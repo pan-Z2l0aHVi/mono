@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
 import { bumpThumbnailVersion, isThumbnailKnownFailed, resetThumbnailState } from '@/components/library/thumbnailState'
@@ -138,6 +138,126 @@ describe('GalleryCard：远程图像与视频链接封面兜底', () => {
       expect(remounted.host.querySelector('video')).toBeNull()
     } finally {
       remounted.unmount()
+    }
+  })
+})
+
+describe('GalleryCard：加载态、胶囊常驻、视频加载态时长与无闪烁换档', () => {
+  beforeEach(() => {
+    resetThumbnailState()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    document.body.innerHTML = ''
+  })
+
+  it('缩略图加载延迟触发时应展示居中 web-ui-spinner', async () => {
+    vi.useFakeTimers()
+    const resource = makeResource(ResourceKind.ResourceKindImage, {
+      id: 'img-loading-1',
+      thumbnailUrl: '/resource-thumbnail/img-loading-1'
+    })
+    const mounted = mountCard(resource, 'medium')
+    try {
+      vi.advanceTimersByTime(300)
+      await nextTick()
+      const skeleton = mounted.host.querySelector('[data-thumbnail-loading]')
+      expect(skeleton).not.toBeNull()
+      expect(skeleton?.className).not.toContain('animate-pulse')
+      expect(skeleton?.querySelector('.animate-pulse')).not.toBeNull()
+      expect(skeleton?.querySelector('web-ui-spinner')).not.toBeNull()
+      expect(skeleton?.querySelector('.animate-pulse web-ui-spinner')).toBeNull()
+    } finally {
+      mounted.unmount()
+    }
+  })
+
+  it('首次展示完成后缩略图切换档位应关闭淡入过渡，避免露出灰底闪烁', async () => {
+    const resource = makeResource(ResourceKind.ResourceKindImage, {
+      id: 'img-tier-1',
+      thumbnailUrl: '/resource-thumbnail/img-tier-1'
+    })
+    const mounted = mountCard(resource, 'medium')
+    try {
+      const img = mounted.host.querySelector('img')!
+      expect(img.className).not.toContain('!transition-none')
+      img.dispatchEvent(new Event('load'))
+      await nextTick()
+      expect(img.className).toContain('!transition-none')
+    } finally {
+      mounted.unmount()
+    }
+  })
+
+  it('视频悬停加载中右上角仅展示总时长，开始播放后再展示 当前时间 / 总时长', async () => {
+    const resource = makeResource(ResourceKind.ResourceKindVideo, {
+      id: 'vid-badge-1',
+      type: 'file',
+      location: '/tmp/sample.mp4',
+      mediaUrl: '/resource-media/vid-badge-1',
+      thumbnailUrl: '/resource-thumbnail/vid-badge-1',
+      durationMs: 5000
+    })
+    const host = document.createElement('div')
+    document.body.append(host)
+    const app = createApp({
+      render: () =>
+        h(GalleryCard, {
+          resource,
+          cardSize: 'medium',
+          selectionMode: false,
+          checked: false,
+          hoverVideoActive: true,
+          audioPlaying: false,
+          audioActive: false,
+          audioProgress: 0
+        })
+    })
+    app.mount(host)
+    try {
+      await nextTick()
+      expect(host.textContent).toContain('00:05')
+      expect(host.textContent).not.toContain('00:00 / 00:05')
+
+      const video = host.querySelector('video')!
+      video.dispatchEvent(new Event('playing'))
+      await nextTick()
+      expect(host.textContent).toContain('00:00 / 00:05')
+    } finally {
+      app.unmount()
+      host.remove()
+    }
+  })
+
+  it('图像与音频右上角胶囊常驻展示且无 opacity transition', async () => {
+    const imgRes = makeResource(ResourceKind.ResourceKindImage, {
+      id: 'img-pill-1',
+      width: 1920,
+      height: 1080
+    })
+    const imgMounted = mountCard(imgRes, 'medium')
+    try {
+      const pill = imgMounted.host.querySelector('[data-image-resolution-badge]')
+      expect(pill).not.toBeNull()
+      expect(pill?.className).not.toContain('opacity-0')
+      expect(pill?.className).not.toContain('transition-opacity')
+    } finally {
+      imgMounted.unmount()
+    }
+
+    const audioRes = makeResource(ResourceKind.ResourceKindAudio, {
+      id: 'audio-pill-1',
+      durationMs: 120000
+    })
+    const audioMounted = mountCard(audioRes, 'medium')
+    try {
+      const pill = audioMounted.host.querySelector('[data-audio-time-badge]')
+      expect(pill).not.toBeNull()
+      expect(pill?.className).not.toContain('opacity-0')
+      expect(pill?.className).not.toContain('transition-opacity')
+    } finally {
+      audioMounted.unmount()
     }
   })
 })
