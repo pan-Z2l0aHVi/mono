@@ -50,12 +50,23 @@ func PendingURLThumbnailKind(location string) (storage.ResourceKind, bool) {
 }
 
 func (s *Library) PrepareFilePreview(inputPath string) (PreparedFilePreview, error) {
+	return s.PrepareFilePreviewContext(context.Background(), inputPath)
+}
+
+// PrepareFilePreviewContext 在 PrepareFilePreview 基础上透传调用上下文，供无扩展名 HTTP(S) URL 做可取消的并发读头探测。
+func (s *Library) PrepareFilePreviewContext(ctx context.Context, inputPath string) (PreparedFilePreview, error) {
 	if isHTTPURLInput(inputPath) {
 		location, err := s.ingest.normalizeInput(inputPath, storage.SourceTypeURL)
 		if err != nil {
 			return PreparedFilePreview{}, err
 		}
 		kind, allowed := PendingURLThumbnailKind(location)
+		if !allowed && s.urlProber != nil {
+			if probedKind, probedAllowed := s.urlProber.Probe(ctx, location); probedAllowed {
+				kind = probedKind
+				allowed = true
+			}
+		}
 		prepared := PreparedFilePreview{Location: location, Kind: kind}
 		if allowed && s.previews != nil {
 			token, _, thumbnailURL, err := s.previews.Register(location)

@@ -44,11 +44,12 @@ type AvailabilityReporter interface {
 }
 
 type Handler struct {
-	sources  sourceStore
-	query    storage.Queryer
-	previews *PendingPreviewRegistry
-	thumbs   *ThumbnailStore
-	reporter AvailabilityReporter
+	sources                sourceStore
+	query                  storage.Queryer
+	previews               *PendingPreviewRegistry
+	thumbs                 *ThumbnailStore
+	reporter               AvailabilityReporter
+	pendingURLKindResolver func(location string) (storage.ResourceKind, bool)
 
 	unavailableMu     sync.Mutex
 	unavailableClosed bool
@@ -73,6 +74,11 @@ func NewHandler(sources sourceStore, query storage.Queryer, previews *PendingPre
 	}
 	go h.drainUnavailable()
 	return h
+}
+
+// SetPendingURLKindResolver 注入待预览无扩展名 URL 的探测缓存查询函数，使 servePendingThumbnail 复用 PrepareFilePreview 的探测结论。
+func (h *Handler) SetPendingURLKindResolver(resolver func(location string) (storage.ResourceKind, bool)) {
+	h.pendingURLKindResolver = resolver
 }
 
 // Close 关闭回写队列并等待在途回写结束，避免应用退出时丢结论；同时关停缩略图存储，
@@ -191,6 +197,12 @@ func (h *Handler) servePendingThumbnail(w http.ResponseWriter, r *http.Request) 
 	}
 	if isHTTPURL(location) {
 		kind, allowed := core.PendingURLThumbnailKind(location)
+		if !allowed && h.pendingURLKindResolver != nil {
+			if probedKind, ok := h.pendingURLKindResolver(location); ok && core.PendingURLThumbnailAllowedKind(probedKind) {
+				kind = probedKind
+				allowed = true
+			}
+		}
 		if !allowed {
 			http.NotFound(w, r)
 			return

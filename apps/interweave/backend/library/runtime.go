@@ -256,6 +256,7 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 		thumbs,
 		media404Router{core: coreLib, gate: gate, syncCoord: syncCoordinator},
 	)
+	mediaHandler.SetPendingURLKindResolver(coreLib.LookupProbedURLKind)
 
 	var localServer *assets.LocalServer
 	var urlBuilder assets.URLBuilder
