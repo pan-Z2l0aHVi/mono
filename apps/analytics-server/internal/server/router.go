@@ -20,12 +20,13 @@ type WorkerStatus interface {
 }
 
 type RouterDeps struct {
-	Logger  *slog.Logger
-	Config  config.Config
-	Store   repository.RawEventStore
-	Service service.IngestService
-	Ready   *atomic.Bool
-	Worker  WorkerStatus
+	Logger     *slog.Logger
+	Config     config.Config
+	Store      repository.RawEventStore
+	QueryStore repository.QueryStore
+	Service    service.IngestService
+	Ready      *atomic.Bool
+	Worker     WorkerStatus
 }
 
 func NewRouter(deps RouterDeps) *gin.Engine {
@@ -80,6 +81,16 @@ func NewRouter(deps RouterDeps) *gin.Engine {
 			c.Status(http.StatusNoContent)
 		})
 		r.POST("/v1/ingest", middleware.InflightLimit(deps.Config.MaxInflightRequests), ingestHandler.Handle)
+	}
+
+	if deps.Config.RunMode != config.RunModeWorker &&
+		deps.Config.StorageDriver == config.StorageDriverPostgres &&
+		deps.Config.QueryAPIToken != "" &&
+		deps.QueryStore != nil {
+		queryHandler := handler.NewQueryHandler(deps.QueryStore, logger)
+		queryGroup := r.Group("/v1", handler.BearerAuth(deps.Config.QueryAPIToken))
+		queryGroup.GET("/rollups", queryHandler.HandleRollups)
+		queryGroup.GET("/events", queryHandler.HandleEvents)
 	}
 
 	return r

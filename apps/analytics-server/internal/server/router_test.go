@@ -323,3 +323,69 @@ func TestWorkerModeRouterHidesIngestAndReportsRole(t *testing.T) {
 		t.Fatalf("GET /health/ready unhealthy status=%d, want 503", w3.Code)
 	}
 }
+
+type stubRouterQueryStore struct{}
+
+func (stubRouterQueryStore) QueryRollups(context.Context, repository.RollupFilter) (repository.RollupPage, error) {
+	return repository.RollupPage{Items: []repository.RollupItem{}}, nil
+}
+
+func (stubRouterQueryStore) QueryEvents(context.Context, repository.EventFilter) (repository.EventPage, error) {
+	return repository.EventPage{Items: []repository.EventItem{}}, nil
+}
+
+func TestQueryRoutesMountingAndAuth(t *testing.T) {
+	cases := []struct {
+		name      string
+		driver    string
+		runMode   string
+		token     string
+		wantMount bool
+	}{
+		{name: "memory hides query routes even with token", driver: config.StorageDriverMemory, runMode: config.RunModeAll, token: "sec", wantMount: false},
+		{name: "postgres empty token hides query routes", driver: config.StorageDriverPostgres, runMode: config.RunModeAll, token: "", wantMount: false},
+		{name: "worker mode hides query routes", driver: config.StorageDriverPostgres, runMode: config.RunModeWorker, token: "sec", wantMount: false},
+		{name: "postgres all mode with token mounts query routes", driver: config.StorageDriverPostgres, runMode: config.RunModeAll, token: "sec", wantMount: true},
+		{name: "postgres ingest mode with token mounts query routes", driver: config.StorageDriverPostgres, runMode: config.RunModeIngest, token: "sec", wantMount: true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := testConfig()
+			cfg.StorageDriver = tc.driver
+			cfg.RunMode = tc.runMode
+			cfg.QueryAPIToken = tc.token
+
+			r := NewRouter(RouterDeps{
+				Logger:     testLogger(),
+				Config:     cfg,
+				QueryStore: stubRouterQueryStore{},
+			})
+
+			for _, path := range []string{
+				"/v1/rollups?granularity=1d&from=2026-12-01&to=2026-12-02",
+				"/v1/events?from=2026-12-01T00:00:00Z&to=2026-12-02T00:00:00Z",
+			} {
+				recNoAuth := httptest.NewRecorder()
+				r.ServeHTTP(recNoAuth, httptest.NewRequest(http.MethodGet, path, nil))
+				if !tc.wantMount {
+					if recNoAuth.Code != http.StatusNotFound {
+						t.Fatalf("GET %s without auth status=%d, want 404", path, recNoAuth.Code)
+					}
+					continue
+				}
+				if recNoAuth.Code != http.StatusUnauthorized {
+					t.Fatalf("GET %s without auth status=%d, want 401", path, recNoAuth.Code)
+				}
+
+				reqAuth := httptest.NewRequest(http.MethodGet, path, nil)
+				reqAuth.Header.Set("Authorization", "Bearer sec")
+				recAuth := httptest.NewRecorder()
+				r.ServeHTTP(recAuth, reqAuth)
+				if recAuth.Code != http.StatusOK {
+					t.Fatalf("GET %s with auth status=%d body=%s, want 200", path, recAuth.Code, recAuth.Body.String())
+				}
+			}
+		})
+	}
+}

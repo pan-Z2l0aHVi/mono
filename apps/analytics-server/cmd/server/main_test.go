@@ -116,3 +116,28 @@ func TestParseReplayFlags(t *testing.T) {
 		t.Fatal("expected error for unexpected positional arg")
 	}
 }
+
+func TestParseRebuildRollupsFlags(t *testing.T) {
+	opts, err := parseRebuildRollupsFlags([]string{"--from=2026-12-01", "--to=2026-12-03"})
+	if err != nil {
+		t.Fatalf("parseRebuildRollupsFlags unexpected error: %v", err)
+	}
+	wantFrom := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	wantTo := time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)
+	if !opts.From.Equal(wantFrom) || !opts.To.Equal(wantTo) {
+		t.Fatalf("unexpected opts: %+v", opts)
+	}
+
+	for _, badArgs := range [][]string{
+		{},
+		{"--from=2026-12-01"},
+		{"--from=2026-12-03", "--to=2026-12-03"},
+		{"--from=2026-12-04", "--to=2026-12-03"},
+		{"--from=2026-12-01T00:00:00Z", "--to=2026-12-03"},
+		{"--from=2026-12-01", "--to=2026-12-03", "extra"},
+	} {
+		if _, err := parseRebuildRollupsFlags(badArgs); err == nil {
+			t.Fatalf("expected error for args %v, got nil", badArgs)
+		}
+	}
+}

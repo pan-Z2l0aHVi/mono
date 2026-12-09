@@ -16,6 +16,7 @@ func TestLoadDefaults(t *testing.T) {
 		"PARTITION_LOOKBACK_MONTHS", "PARTITION_LOOKAHEAD_MONTHS",
 		"RUN_MODE", "WORKER_POLL_INTERVAL", "WORKER_BATCH_SIZE",
 		"WORKER_SHUTDOWN_TIMEOUT", "CLOCK_SKEW_FUTURE_MAX", "CLOCK_SKEW_PAST_MAX",
+		"QUERY_API_TOKEN",
 	} {
 		t.Setenv(key, "")
 	}
@@ -54,6 +55,9 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.ClockSkewFutureMax != 5*time.Minute || cfg.ClockSkewPastMax != 24*time.Hour {
 		t.Fatalf("unexpected clock skew defaults: future=%v past=%v", cfg.ClockSkewFutureMax, cfg.ClockSkewPastMax)
 	}
+	if cfg.QueryAPIToken != "" {
+		t.Fatalf("QueryAPIToken = %q, want empty", cfg.QueryAPIToken)
+	}
 }
 
 func TestLoadAllowlistCORS(t *testing.T) {
@@ -90,6 +94,7 @@ func TestLoadPostgresConfig(t *testing.T) {
 	t.Setenv("WORKER_SHUTDOWN_TIMEOUT", "10s")
 	t.Setenv("CLOCK_SKEW_FUTURE_MAX", "2m")
 	t.Setenv("CLOCK_SKEW_PAST_MAX", "12h")
+	t.Setenv("QUERY_API_TOKEN", "  secret-token-123  ")
 
 	cfg, err := Load()
 	if err != nil {
@@ -107,11 +112,17 @@ func TestLoadPostgresConfig(t *testing.T) {
 	if cfg.ClockSkewFutureMax != 2*time.Minute || cfg.ClockSkewPastMax != 12*time.Hour {
 		t.Fatalf("unexpected clock skew: %v / %v", cfg.ClockSkewFutureMax, cfg.ClockSkewPastMax)
 	}
+	if cfg.QueryAPIToken != "secret-token-123" {
+		t.Fatalf("QueryAPIToken = %q, want secret-token-123", cfg.QueryAPIToken)
+	}
 	if err := cfg.ValidateForCommand("migrate"); err != nil {
 		t.Fatalf("ValidateForCommand(migrate) unexpected error: %v", err)
 	}
 	if err := cfg.ValidateForCommand("replay"); err != nil {
 		t.Fatalf("ValidateForCommand(replay) unexpected error: %v", err)
+	}
+	if err := cfg.ValidateForCommand("rebuild-rollups"); err != nil {
+		t.Fatalf("ValidateForCommand(rebuild-rollups) unexpected error: %v", err)
 	}
 }
 
@@ -122,6 +133,9 @@ func TestValidateForCommand(t *testing.T) {
 	}
 	if err := cfg.ValidateForCommand("replay"); err == nil {
 		t.Fatal("expected error for replay with memory driver")
+	}
+	if err := cfg.ValidateForCommand("rebuild-rollups"); err == nil {
+		t.Fatal("expected error for rebuild-rollups with memory driver")
 	}
 	if err := cfg.ValidateForCommand("unknown"); err == nil {
 		t.Fatal("expected error for unknown command")
@@ -135,7 +149,7 @@ func TestValidateForCommand(t *testing.T) {
 		t.Fatal("expected error for serve with memory + RUN_MODE=worker")
 	}
 
-	// One-shot CLI commands (migrate/replay) remain valid even with DB_MAX_CONNS=2, while serve enforces pool minimums.
+	// One-shot CLI commands (migrate/replay/rebuild-rollups) remain valid even with DB_MAX_CONNS=2, while serve enforces pool minimums.
 	pgLowPool := Config{
 		StorageDriver: StorageDriverPostgres,
 		DatabaseURL:   "postgres://u:p@localhost/db",
@@ -148,6 +162,9 @@ func TestValidateForCommand(t *testing.T) {
 	}
 	if err := pgLowPool.ValidateForCommand("replay"); err != nil {
 		t.Fatalf("replay should allow DB_MAX_CONNS=2: %v", err)
+	}
+	if err := pgLowPool.ValidateForCommand("rebuild-rollups"); err != nil {
+		t.Fatalf("rebuild-rollups should allow DB_MAX_CONNS=2: %v", err)
 	}
 	if err := pgLowPool.ValidateForCommand("serve"); err == nil {
 		t.Fatal("expected serve to reject DB_MAX_CONNS=2 in RUN_MODE=all")

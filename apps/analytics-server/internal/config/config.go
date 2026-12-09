@@ -48,6 +48,7 @@ type Config struct {
 	WorkerShutdownTimeout    time.Duration
 	ClockSkewFutureMax       time.Duration
 	ClockSkewPastMax         time.Duration
+	QueryAPIToken            string
 }
 
 func Load() (Config, error) {
@@ -76,6 +77,7 @@ func Load() (Config, error) {
 		WorkerShutdownTimeout:    15 * time.Second,
 		ClockSkewFutureMax:       5 * time.Minute,
 		ClockSkewPastMax:         24 * time.Hour,
+		QueryAPIToken:            strings.TrimSpace(os.Getenv("QUERY_API_TOKEN")),
 	}
 
 	if _, port, err := net.SplitHostPort(cfg.HTTPAddr); err != nil || port == "" {
@@ -188,7 +190,7 @@ func (c Config) ValidateForCommand(cmd string) error {
 			}
 		}
 		return nil
-	case "migrate", "replay":
+	case "migrate", "replay", "rebuild-rollups":
 		if c.StorageDriver != StorageDriverPostgres {
 			return fmt.Errorf("%s command requires STORAGE_DRIVER=postgres", cmd)
 		}
