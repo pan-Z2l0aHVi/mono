@@ -6,6 +6,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { ensureExampleDoc } from '@/i18n/locale'
 
 import BrowserKitChangelog from '../pages/browser-kit/changelog.vue'
+import CodeblockSandboxChangelog from '../pages/codeblock-sandbox/changelog.vue'
 import DepsReloadChangelog from '../pages/deps-reload/changelog.vue'
 import JsKitChangelog from '../pages/js-kit/changelog.vue'
 import UnpluginWebComponentsChangelog from '../pages/unplugin-web-components/changelog.vue'
@@ -98,6 +99,29 @@ describe('更新日志页', () => {
     expect(markup).toMatch(/<h1 class="mdm-heading">更新日志<\/h1>/)
     expect(markup).toMatch(
       /<h1[^>]*>\s*<a[^>]*href="#section-1"[^>]*>\s*<web-ui-icon[^>]*class="mdm-heading-mark"[^>]*>\s*<\/web-ui-icon>\s*<span>@greypan\/unplugin-web-components<\/span>\s*<\/a>\s*<\/h1>/
+    )
+    expect(markup).toMatch(
+      /<h2[^>]*>\s*<a[^>]*href="#section-2"[^>]*>\s*<web-ui-icon[^>]*class="mdm-heading-mark"[^>]*>\s*<\/web-ui-icon>\s*<span>\d+\.\d+\.\d+<\/span>\s*<\/a>\s*<\/h2>/
+    )
+    expect(markup).toContain('mdm-heading')
+    wrapper.unmount()
+  })
+
+  it('从 codeblock-sandbox CHANGELOG.md 原样渲染文档', async () => {
+    await ensureExampleDoc('codeblock-sandbox/CHANGELOG')
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/', component: CodeblockSandboxChangelog }]
+    })
+    await router.push('/')
+    await router.isReady()
+    const wrapper = mount(CodeblockSandboxChangelog, { global: { plugins: [router, createHead()] } })
+    await flushPromises()
+
+    const markup = wrapper.html()
+    expect(markup).toMatch(/<h1 class="mdm-heading">更新日志<\/h1>/)
+    expect(markup).toMatch(
+      /<h1[^>]*>\s*<a[^>]*href="#section-1"[^>]*>\s*<web-ui-icon[^>]*class="mdm-heading-mark"[^>]*>\s*<\/web-ui-icon>\s*<span>@greypan\/codeblock-sandbox<\/span>\s*<\/a>\s*<\/h1>/
     )
     expect(markup).toMatch(
       /<h2[^>]*>\s*<a[^>]*href="#section-2"[^>]*>\s*<web-ui-icon[^>]*class="mdm-heading-mark"[^>]*>\s*<\/web-ui-icon>\s*<span>\d+\.\d+\.\d+<\/span>\s*<\/a>\s*<\/h2>/

@@ -2,7 +2,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { codeblockSandboxPlugin } from '@greypan/codeblock-sandbox/vite'
+import codeblockSandbox from '@greypan/codeblock-sandbox/vite'
 import depsReload from '@greypan/deps-reload/vite'
 import { deriveJsFromTs } from '@greypan/doc-demo-kit/derive-js'
 import { mdToMetaTheme, mdToMeta, type MdToMetaOptions } from '@greypan/md-to-meta'
@@ -43,6 +43,11 @@ export const mdToMetaOptions: MdToMetaOptions[] = [
     output: 'src/generated/unplugin-web-components',
     codeblock: { derive: deriveJsFromTs }
   },
+  {
+    input: '../../packages/codeblock-sandbox/docs/*.md',
+    output: 'src/generated/codeblock-sandbox',
+    codeblock: { derive: deriveJsFromTs }
+  },
   { input: '../../packages/js-kit/CHANGELOG.md', output: 'src/generated/changelog/js-kit' },
   { input: '../../packages/browser-kit/CHANGELOG.md', output: 'src/generated/changelog/browser-kit' },
   { input: '../../packages/deps-reload/CHANGELOG.md', output: 'src/generated/changelog/deps-reload' },
@@ -50,12 +55,20 @@ export const mdToMetaOptions: MdToMetaOptions[] = [
     input: '../../packages/unplugin-web-components/CHANGELOG.md',
     output: 'src/generated/changelog/unplugin-web-components'
   },
+  {
+    input: '../../packages/codeblock-sandbox/CHANGELOG.md',
+    output: 'src/generated/changelog/codeblock-sandbox'
+  },
   { input: '../../packages/js-kit/README*.md', output: 'src/generated/readme/js-kit' },
   { input: '../../packages/browser-kit/README*.md', output: 'src/generated/readme/browser-kit' },
   { input: '../../packages/deps-reload/README*.md', output: 'src/generated/readme/deps-reload' },
   {
     input: '../../packages/unplugin-web-components/README*.md',
     output: 'src/generated/readme/unplugin-web-components'
+  },
+  {
+    input: '../../packages/codeblock-sandbox/README*.md',
+    output: 'src/generated/readme/codeblock-sandbox'
   }
 ]
 
@@ -107,7 +120,7 @@ export default defineConfig({
     wuchale({ configPath: fileURLToPath(new URL('./wuchale.config.js', import.meta.url)) }),
     mdToMetaTheme({ darkSelector: DARK_SELECTOR }),
     mdToMeta(mdToMetaOptions),
-    codeblockSandboxPlugin(),
+    codeblockSandbox(),
     vueRouter({
       importMode: filepath => (/[/\\]pages[/\\]home(?:[/\\]|$)/.test(filepath) ? 'sync' : 'async')
     }),

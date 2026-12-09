@@ -122,6 +122,48 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/codeblock-sandbox/': RouteRecordInfo<
+      '/codeblock-sandbox/',
+      '/codeblock-sandbox',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/codeblock-sandbox/changelog': RouteRecordInfo<
+      '/codeblock-sandbox/changelog',
+      '/codeblock-sandbox/changelog',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/codeblock-sandbox/client': RouteRecordInfo<
+      '/codeblock-sandbox/client',
+      '/codeblock-sandbox/client',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/codeblock-sandbox/getting-started': RouteRecordInfo<
+      '/codeblock-sandbox/getting-started',
+      '/codeblock-sandbox/getting-started',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/codeblock-sandbox/host': RouteRecordInfo<
+      '/codeblock-sandbox/host',
+      '/codeblock-sandbox/host',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/codeblock-sandbox/vite': RouteRecordInfo<
+      '/codeblock-sandbox/vite',
+      '/codeblock-sandbox/vite',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/deps-reload/': RouteRecordInfo<
       '/deps-reload/',
       '/deps-reload',
@@ -395,6 +437,54 @@ declare module 'vue-router/auto-routes' {
     'src/pages/browser-kit/tracker.vue': {
       routes:
         | '/browser-kit/tracker'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/codeblock-sandbox/index.vue': {
+      routes:
+        | '/codeblock-sandbox/'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/codeblock-sandbox/changelog.vue': {
+      routes:
+        | '/codeblock-sandbox/changelog'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/codeblock-sandbox/client.vue': {
+      routes:
+        | '/codeblock-sandbox/client'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/codeblock-sandbox/getting-started.vue': {
+      routes:
+        | '/codeblock-sandbox/getting-started'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/codeblock-sandbox/host.vue': {
+      routes:
+        | '/codeblock-sandbox/host'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/codeblock-sandbox/vite.vue': {
+      routes:
+        | '/codeblock-sandbox/vite'
       views:
         | never
       pathParamNames:

@@ -10,13 +10,15 @@
 
 [English](./README.md) | 简体中文
 
+**在线文档：** [Dev Kit Demo](https://pan-z2l0ahvi.github.io/mono/dev-kit-demo/codeblock-sandbox/getting-started)
+
 ## 特性
 
 - **SDK 四层架构**：
   - `@greypan/codeblock-sandbox/core`：平台无关协议类型与守卫、URL 参数编解码、高度钳制与安全 console 序列化。
   - `@greypan/codeblock-sandbox`：无头 Host SDK（`createSandboxHost` / `defineSandboxHost`），提供一体化 `attach(frame)`、内置 `withAutoHeight`、`withLoadTimeout` 与 `withHostConsoleBridge`。
   - `@greypan/codeblock-sandbox/client`：Guest iframe 运行时（`mountSandboxClient` / `defineSandboxClient`），启动参数一次性快照、`ResizeObserver`、错误捕获与 `withClientConsoleBridge`。
-  - `@greypan/codeblock-sandbox/vite`：Vite 按需分包与沙箱 HTML 生成插件（`codeblockSandboxPlugin`）。
+  - `@greypan/codeblock-sandbox/vite`：Vite 按需分包与沙箱 HTML 生成插件（`codeblockSandbox`）。
 - **基于 `@greypan/js-kit` `definePlugin` 插件化**：90% 场景用 `createSandboxHost` / `mountSandboxClient` 开箱即用，进阶场景用 `defineSandboxHost` / `defineSandboxClient` 自由组合。
 - **Console 桥接按需协商**：Host 侧开启 `consoleBridge` 后自动注入 `console=1` 协商参数，Guest 侧按需激活拦截，未开启时零拦截副作用。
 
@@ -42,12 +44,12 @@ bun add @greypan/codeblock-sandbox
 
 ```ts
 // vite.config.ts
-import { codeblockSandboxPlugin } from '@greypan/codeblock-sandbox/vite'
+import codeblockSandbox from '@greypan/codeblock-sandbox/vite'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
   plugins: [
-    codeblockSandboxPlugin({
+    codeblockSandbox({
       entries: [
         { id: 'counter', importPath: '/src/sandboxes/counter.ts' },
         { id: 'timer', importPath: '/src/sandboxes/timer.ts' }
@@ -116,4 +118,10 @@ host.ping()
 | `@greypan/codeblock-sandbox`        | Browser     | `createSandboxHost`、`defineSandboxHost`、`withAutoHeight`、`withLoadTimeout`、`withHostConsoleBridge`、常用 core 工具                      |
 | `@greypan/codeblock-sandbox/core`   | Universal   | 协议类型与守卫、`buildSandboxSrc`、`parseSandboxParams`、`clampSandboxHeight`、`serializeConsoleArgs`、`hasSandboxFlag`、`resolveSandboxId` |
 | `@greypan/codeblock-sandbox/client` | Browser     | `mountSandboxClient`、`defineSandboxClient`、`withClientConsoleBridge`                                                                      |
-| `@greypan/codeblock-sandbox/vite`   | Node / Vite | `codeblockSandboxPlugin`、`extractSandboxEntriesFromMetaSource`、`SANDBOX_MANIFEST_ID`                                                      |
+| `@greypan/codeblock-sandbox/vite`   | Node / Vite | `codeblockSandbox`（默认导出）、`extractSandboxEntriesFromMetaSource`、`SANDBOX_MANIFEST_ID`                                                |
+
+## 文档导航
+
+- [Host SDK](./docs/host.CN.md) — `createSandboxHost`、一体化 `attach`、`withLoadTimeout` 与 `withHostConsoleBridge`
+- [Client 运行时](./docs/client.CN.md) — `mountSandboxClient`、延迟 `ready` 握手与 `withClientConsoleBridge`
+- [Vite 插件](./docs/vite.CN.md) — 自定义 `entries`、`*.meta.js` 扫描与 `clientEntry` 路径规范化

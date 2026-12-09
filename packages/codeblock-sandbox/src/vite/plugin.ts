@@ -22,7 +22,7 @@ const RESOLVED_ENTRY_ID = `\0${SANDBOX_ENTRY_ID}`
 const RELATIVE_SPECIFIER_RE = /^\.\.?(?:[/\\]|$)/
 const WINDOWS_ABS_RE = /^[A-Za-z]:[/\\]/
 
-export interface CodeblockSandboxPluginOptions {
+export interface CodeblockSandboxOptions {
   /** 生成物根目录（相对 Vite root），用于内置 `*.meta.js` 扫描模式，默认 `src/generated`。 */
   readonly generatedDir?: string
   /** 围栏 `meta` 中识别沙箱代码块的标记名，默认 `sandbox`。 */
@@ -97,7 +97,7 @@ function renderBootstrapSource(clientEntry: string | undefined, config: Resolved
  * - 支持自定义 `entries`（任意 Vite 项目）与内置 `*.meta.js` 扫描（`md-to-meta` 零配置）；
  * - 严格区分 `config.command === 'build'` 与 dev 中间件，支持任意 `base`、嵌套 HTML 路径与按需分包。
  */
-export function codeblockSandboxPlugin(options: CodeblockSandboxPluginOptions = {}): Plugin {
+export default function codeblockSandbox(options: CodeblockSandboxOptions = {}): Plugin {
   const generatedDir = options.generatedDir ?? 'src/generated'
   const flag = options.flag ?? DEFAULT_SANDBOX_FLAG
   const sandboxHtmlFile = normalizeSandboxHtmlFile(options.sandboxHtmlFile)

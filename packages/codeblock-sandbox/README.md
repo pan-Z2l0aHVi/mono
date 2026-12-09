@@ -10,13 +10,15 @@
 
 English | [简体中文](./README.CN.md)
 
+**Online Docs:** [Dev Kit Demo](https://pan-z2l0ahvi.github.io/mono/dev-kit-demo/codeblock-sandbox/getting-started)
+
 ## Features
 
 - **Layered SDK architecture**:
   - `@greypan/codeblock-sandbox/core`: Platform-agnostic protocol types, runtime guards, URL builders, height clamping, and safe console serialization.
   - `@greypan/codeblock-sandbox`: Headless Host SDK (`createSandboxHost` & `defineSandboxHost`) with single-call `attach(frame)` lifecycle, `withAutoHeight`, `withLoadTimeout`, and `withHostConsoleBridge`.
   - `@greypan/codeblock-sandbox/client`: Guest iframe runtime (`mountSandboxClient` & `defineSandboxClient`) with one-time URL parameter snapshotting, `ResizeObserver`, error capture, and `withClientConsoleBridge`.
-  - `@greypan/codeblock-sandbox/vite`: Vite plugin (`codeblockSandboxPlugin`) for on-demand chunk splitting and sandbox HTML generation.
+  - `@greypan/codeblock-sandbox/vite`: Vite plugin (`codeblockSandbox`) for on-demand chunk splitting and sandbox HTML generation.
 - **Composable via `@greypan/js-kit` `definePlugin`**: Use `createSandboxHost` / `mountSandboxClient` out of the box, or compose custom capabilities with `defineSandboxHost` / `defineSandboxClient`.
 - **Automatic console negotiation**: Enable `consoleBridge: true` (or `{ onConsole }`) on the Host to automatically negotiate `console=1` with the Guest without touching the Vite config.
 
@@ -42,12 +44,12 @@ bun add @greypan/codeblock-sandbox
 
 ```ts
 // vite.config.ts
-import { codeblockSandboxPlugin } from '@greypan/codeblock-sandbox/vite'
+import codeblockSandbox from '@greypan/codeblock-sandbox/vite'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
   plugins: [
-    codeblockSandboxPlugin({
+    codeblockSandbox({
       entries: [
         { id: 'counter', importPath: '/src/sandboxes/counter.ts' },
         { id: 'timer', importPath: '/src/sandboxes/timer.ts' }
@@ -116,4 +118,10 @@ host.ping()
 | `@greypan/codeblock-sandbox`        | Browser     | `createSandboxHost`, `defineSandboxHost`, `withAutoHeight`, `withLoadTimeout`, `withHostConsoleBridge`, core helpers                               |
 | `@greypan/codeblock-sandbox/core`   | Universal   | Protocol types/guards, `buildSandboxSrc`, `parseSandboxParams`, `clampSandboxHeight`, `serializeConsoleArgs`, `hasSandboxFlag`, `resolveSandboxId` |
 | `@greypan/codeblock-sandbox/client` | Browser     | `mountSandboxClient`, `defineSandboxClient`, `withClientConsoleBridge`                                                                             |
-| `@greypan/codeblock-sandbox/vite`   | Node / Vite | `codeblockSandboxPlugin`, `extractSandboxEntriesFromMetaSource`, `SANDBOX_MANIFEST_ID`                                                             |
+| `@greypan/codeblock-sandbox/vite`   | Node / Vite | `codeblockSandbox` (default), `extractSandboxEntriesFromMetaSource`, `SANDBOX_MANIFEST_ID`                                                         |
+
+## Documentation
+
+- [Host SDK](./docs/host.md) — `createSandboxHost`, single-call `attach`, `withLoadTimeout`, and `withHostConsoleBridge`
+- [Client Runtime](./docs/client.md) — `mountSandboxClient`, deferred `ready` handshake, and `withClientConsoleBridge`
+- [Vite Plugin](./docs/vite.md) — Custom `entries`, `*.meta.js` scanning, and `clientEntry` normalization

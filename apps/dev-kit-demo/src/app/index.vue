@@ -97,11 +97,13 @@ const jsKitOpen = ref(true)
 const browserKitOpen = ref(true)
 const depsReloadOpen = ref(true)
 const unpluginWebComponentsOpen = ref(true)
+const codeblockSandboxOpen = ref(true)
 
 const isJsKitActive = computed(() => route.path.startsWith('/js-kit/'))
 const isBrowserKitActive = computed(() => route.path.startsWith('/browser-kit/'))
 const isDepsReloadActive = computed(() => route.path.startsWith('/deps-reload/'))
 const isUnpluginWebComponentsActive = computed(() => route.path.startsWith('/unplugin-web-components/'))
+const isCodeblockSandboxActive = computed(() => route.path.startsWith('/codeblock-sandbox/'))
 
 watch(
   () => route.path,
@@ -110,6 +112,7 @@ watch(
     if (path.startsWith('/browser-kit/')) browserKitOpen.value = true
     if (path.startsWith('/deps-reload/')) depsReloadOpen.value = true
     if (path.startsWith('/unplugin-web-components/')) unpluginWebComponentsOpen.value = true
+    if (path.startsWith('/codeblock-sandbox/')) codeblockSandboxOpen.value = true
   },
   { immediate: true }
 )
@@ -408,6 +411,42 @@ onUnmounted(() => {
                 />
                 <SidebarNavLink
                   v-for="item in navSections['unplugin-web-components'].items"
+                  :key="item.path"
+                  :to="item.path"
+                  :label="item.label"
+                  :active="isNavActive(route.path, item.path)"
+                  :collapsed="navCollapsed"
+                  :item-class="NAV_ITEM_CLASS"
+                  @navigate="closeSidebar"
+                />
+              </SidebarNavGroup>
+
+              <SidebarNavGroup
+                v-model:open="codeblockSandboxOpen"
+                group-id="codeblock-sandbox"
+                label="codeblock-sandbox"
+                :active="isCodeblockSandboxActive"
+                :collapsed="navCollapsed"
+                :item-class="NAV_ITEM_CLASS"
+              >
+                <SidebarNavLink
+                  to="/codeblock-sandbox/getting-started"
+                  label="快速开始"
+                  :active="isNavActive(route.path, '/codeblock-sandbox/getting-started')"
+                  :collapsed="navCollapsed"
+                  :item-class="NAV_ITEM_CLASS"
+                  @navigate="closeSidebar"
+                />
+                <SidebarNavLink
+                  to="/codeblock-sandbox/changelog"
+                  label="更新日志"
+                  :active="isNavActive(route.path, '/codeblock-sandbox/changelog')"
+                  :collapsed="navCollapsed"
+                  :item-class="NAV_ITEM_CLASS"
+                  @navigate="closeSidebar"
+                />
+                <SidebarNavLink
+                  v-for="item in navSections['codeblock-sandbox'].items"
                   :key="item.path"
                   :to="item.path"
                   :label="item.label"

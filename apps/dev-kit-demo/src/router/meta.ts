@@ -1,13 +1,14 @@
 import type { NavItem, NavSection, SearchItem } from '@greypan/doc-demo-kit'
 import type { RouteMeta, RouteRecordNormalized, RouteRecordRaw } from 'vue-router'
 
-export type DevKitPkg = 'js-kit' | 'browser-kit' | 'deps-reload' | 'unplugin-web-components'
+export type DevKitPkg = 'js-kit' | 'browser-kit' | 'deps-reload' | 'unplugin-web-components' | 'codeblock-sandbox'
 
 export const DEV_KIT_PKGS: readonly DevKitPkg[] = Object.freeze([
   'js-kit',
   'browser-kit',
   'deps-reload',
-  'unplugin-web-components'
+  'unplugin-web-components',
+  'codeblock-sandbox'
 ])
 
 export interface RouteNavMeta {
@@ -80,7 +81,8 @@ export function getNavSectionsFromRoutes(
     'js-kit': [],
     'browser-kit': [],
     'deps-reload': [],
-    'unplugin-web-components': []
+    'unplugin-web-components': [],
+    'codeblock-sandbox': []
   }
 
   for (const { path, meta } of collectRouteEntries(routes)) {

@@ -2,7 +2,7 @@ import { renderMetaModule } from '@greypan/md-to-meta'
 import type { ResolvedConfig, Rollup } from 'vite'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { codeblockSandboxPlugin, extractSandboxEntriesFromMetaSource, SANDBOX_MANIFEST_ID } from '../vite'
+import codeblockSandbox, { extractSandboxEntriesFromMetaSource, SANDBOX_MANIFEST_ID } from '../vite'
 
 function createResolvedConfig(overrides: Partial<ResolvedConfig> = {}): ResolvedConfig {
   return {
@@ -64,9 +64,9 @@ describe('extractSandboxEntriesFromMetaSource', () => {
   })
 })
 
-describe('codeblockSandboxPlugin', () => {
+describe('codeblockSandbox', () => {
   it('支持自定义 entries 提供器与自定义 clientEntry（不依赖 md-to-meta）', async () => {
-    const plugin = codeblockSandboxPlugin({
+    const plugin = codeblockSandbox({
       entries: async ({ command }) => [
         { id: 'b-demo', importPath: 'src/demos/b.ts' },
         { id: 'a-demo', importPath: `/src/demos/${command}.ts` }
@@ -107,7 +107,7 @@ describe('codeblockSandboxPlugin', () => {
     ]
 
     for (const c of cases) {
-      const plugin = codeblockSandboxPlugin({ clientEntry: c.input })
+      const plugin = codeblockSandbox({ clientEntry: c.input })
       const configResolved = plugin.configResolved as (config: ResolvedConfig) => void
       const resolveId = plugin.resolveId as (id: string) => string | null
       const load = plugin.load as (id: string) => Promise<string | null>
@@ -118,7 +118,7 @@ describe('codeblockSandboxPlugin', () => {
   })
 
   it('在嵌套 sandboxHtmlFile 下生成正确的相对 script/css 路径与自定义 head', () => {
-    const plugin = codeblockSandboxPlugin({
+    const plugin = codeblockSandbox({
       sandboxHtmlFile: '/sandbox/frame.html',
       title: 'My Sandbox',
       lang: 'zh-CN',
