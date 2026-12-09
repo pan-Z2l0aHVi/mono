@@ -61,6 +61,8 @@ export default defineConfig({
 
 如果使用 `*.meta.js` 生成物（如 `@greypan/md-to-meta`），省略 `entries` 并将 `generatedDir` 指向生成目录即可（默认 `src/generated`）。
 
+> 非 Vite 构建工具（如 Webpack）：`.`、`./core` 与 `./client` 均与打包器无关，可直接配置一个独立的沙箱 HTML 入口并调用 `@greypan/codeblock-sandbox/client` 的 `mountSandboxClient(manifest)` 接入。
+
 ### 2. 挂载 Host SDK
 
 ```ts

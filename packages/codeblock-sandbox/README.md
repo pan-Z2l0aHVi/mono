@@ -61,6 +61,8 @@ export default defineConfig({
 
 For generated `*.meta.js` manifests (e.g. `@greypan/md-to-meta`), omit `entries` and point `generatedDir` to the generated directory (defaults to `src/generated`).
 
+> Non-Vite bundlers (such as Webpack): `.`, `./core`, and `./client` are bundler-agnostic. Configure a separate HTML entry for the sandbox page and call `mountSandboxClient(manifest)` from `@greypan/codeblock-sandbox/client` directly.
+
 ### 2. Mount the Host SDK
 
 ```ts
