@@ -273,3 +273,53 @@ func TestRecoveryReturns500Envelope(t *testing.T) {
 		t.Fatalf("status=%d, want 500", rec.Code)
 	}
 }
+
+type stubWorkerStatus struct {
+	role    string
+	healthy bool
+}
+
+func (s stubWorkerStatus) Role() string  { return s.role }
+func (s stubWorkerStatus) Healthy() bool { return s.healthy }
+
+func TestWorkerModeRouterHidesIngestAndReportsRole(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	cfg := testConfig()
+	cfg.RunMode = config.RunModeWorker
+
+	store := repository.NewMemoryRawStore(16)
+	r := NewRouter(RouterDeps{
+		Config: cfg,
+		Store:  store,
+		Worker: stubWorkerStatus{role: "standby", healthy: true},
+	})
+
+	// /v1/ingest must return 404 in worker mode.
+	req := httptest.NewRequest(http.MethodPost, "/v1/ingest", strings.NewReader(`{"event":"pv","timestamp":1765274758000,"payload":{}}`))
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("POST /v1/ingest in worker mode status=%d, want 404", w.Code)
+	}
+
+	// /health/ready returns 200 with role JSON.
+	req2 := httptest.NewRequest(http.MethodGet, "/health/ready", nil)
+	w2 := httptest.NewRecorder()
+	r.ServeHTTP(w2, req2)
+	if w2.Code != http.StatusOK || !strings.Contains(w2.Body.String(), `"role":"standby"`) {
+		t.Fatalf("GET /health/ready status=%d body=%s", w2.Code, w2.Body.String())
+	}
+
+	// Unhealthy worker returns 503.
+	rUnhealthy := NewRouter(RouterDeps{
+		Config: cfg,
+		Store:  store,
+		Worker: stubWorkerStatus{role: "standby", healthy: false},
+	})
+	req3 := httptest.NewRequest(http.MethodGet, "/health/ready", nil)
+	w3 := httptest.NewRecorder()
+	rUnhealthy.ServeHTTP(w3, req3)
+	if w3.Code != http.StatusServiceUnavailable {
+		t.Fatalf("GET /health/ready unhealthy status=%d, want 503", w3.Code)
+	}
+}

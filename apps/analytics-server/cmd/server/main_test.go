@@ -90,7 +90,7 @@ func TestOpenRawStoreFailFastOnUnreachablePostgres(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 
-	_, err := openRawStore(ctx, config.Config{
+	_, _, err := openResources(ctx, config.Config{
 		StorageDriver: config.StorageDriverPostgres,
 		DatabaseURL:   "postgres://analytics:pass@127.0.0.1:1/analytics?sslmode=disable",
 		DBMaxConns:    4,
@@ -98,5 +98,21 @@ func TestOpenRawStoreFailFastOnUnreachablePostgres(t *testing.T) {
 	}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err == nil {
 		t.Fatal("expected error for unreachable postgres, got nil")
+	}
+}
+
+func TestParseReplayFlags(t *testing.T) {
+	opts, err := parseReplayFlags([]string{"--from-id=10", "--to-id=20", "--batch-size=500"}, 1000)
+	if err != nil {
+		t.Fatalf("parseReplayFlags unexpected error: %v", err)
+	}
+	if opts.FromID != 10 || opts.ToID != 20 || opts.BatchSize != 500 {
+		t.Fatalf("unexpected opts: %+v", opts)
+	}
+	if _, err := parseReplayFlags([]string{"--from-id=0"}, 1000); err == nil {
+		t.Fatal("expected error for --from-id=0")
+	}
+	if _, err := parseReplayFlags([]string{"--from-id=10", "extra"}, 1000); err == nil {
+		t.Fatal("expected error for unexpected positional arg")
 	}
 }
