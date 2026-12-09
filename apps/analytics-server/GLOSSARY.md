@@ -35,13 +35,21 @@ _Avoid_: Chunk, Request, List
 _Avoid_: Staging record, Unprocessed log
 
 **Canonical Hash**:
-对 **Event** 的名称、**Client Timestamp** 与键序规范化后的 **Payload** 计算出的内容摘要，用于在无客户端唯一标识时识别重复投递。
+对 **Event** 的名称、**Client Timestamp** 与经 RFC 8785 (JCS) 规范化后的 **Payload** 计算出的带版本前缀的内容摘要（`v1:<sha256-hex>`），用于在无客户端唯一标识时识别重复投递。
 _Avoid_: Event ID, Request ID, Signature
 
 **Cleaned Event**:
-**Raw Event** 经 **Canonical Hash** 去重、来源归类与字段规范化后形成的可分析明细事件。
+**Raw Event** 经 **Canonical Hash** 去重、`payload.app` 规范化与时钟偏移打标后形成的可分析明细事件。
 _Avoid_: Processed record, Normalized log
 
+**Dead Letter**:
+因确定性数据错误（如 `client_ts_ms` 越界或无法满足 RFC 8785 JCS 序列化约束）被隔离至 `raw_event_dead_letters` 的不可清洗 **Raw Event**，不阻塞主消费游标推进，可通过修复后执行 `replay` 重放清除。
+_Avoid_: Poison pill, Failed log, Error event
+
+**Clock Skewed**:
+当 **Client Timestamp** 超出服务端 **Received At** 的非对称允许窗口（`CLOCK_SKEW_FUTURE_MAX` / `CLOCK_SKEW_PAST_MAX`）时赋予 **Cleaned Event** 的布尔标记；该事件仍保留在明细与 **Rollup** 中。
+_Avoid_: Invalid timestamp, Dropped event
+
 **Rollup**:
-基于 **Cleaned Event** 按时间粒度与业务维度聚合而成的产品分析指标。
+基于 **Cleaned Event** 按 UTC 小时（`1h`）或 UTC 日（`1d`）时间桶与 `(app, event)` 维度聚合而成的产品分析计数指标。
 _Avoid_: Report, Dashboard, Stats, Summary

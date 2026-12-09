@@ -88,6 +88,22 @@ func main() {
 			"dead_letters", res.DeadLetterRows,
 			"cleared_dlq", res.ClearedDLQRows,
 		)
+	case "rebuild-rollups":
+		opts, err := parseRebuildRollupsFlags(os.Args[2:])
+		if err != nil {
+			logger.Error("invalid rebuild-rollups flags", "error", err)
+			os.Exit(1)
+		}
+		res, err := worker.RebuildRollupsWithURL(ctx, cfg.DatabaseURL, dbConnectTimeout, opts, logger)
+		if err != nil {
+			logger.Error("rebuild-rollups failed", "error", err)
+			os.Exit(1)
+		}
+		logger.Info("rebuild-rollups finished",
+			"days_processed", res.DaysProcessed,
+			"daily_rows", res.DailyRows,
+			"hourly_rows", res.HourlyRows,
+		)
 	case "", "serve":
 		gin.SetMode(gin.ReleaseMode)
 		if err := run(ctx, cfg, logger, nil); err != nil {
@@ -114,6 +130,38 @@ func parseReplayFlags(args []string, defaultBatchSize int) (worker.ReplayOptions
 	}
 	if err := worker.ValidateReplayOptions(opts); err != nil {
 		return worker.ReplayOptions{}, err
+	}
+	return opts, nil
+}
+
+func parseRebuildRollupsFlags(args []string) (worker.RebuildRollupsOptions, error) {
+	fs := flag.NewFlagSet("rebuild-rollups", flag.ContinueOnError)
+	var fromRaw, toRaw string
+	fs.StringVar(&fromRaw, "from", "", "inclusive UTC start date (YYYY-MM-DD)")
+	fs.StringVar(&toRaw, "to", "", "exclusive UTC end date (YYYY-MM-DD)")
+	if err := fs.Parse(args); err != nil {
+		return worker.RebuildRollupsOptions{}, err
+	}
+	if fs.NArg() > 0 {
+		return worker.RebuildRollupsOptions{}, fmt.Errorf("unexpected positional arguments: %v", fs.Args())
+	}
+	if fromRaw == "" || toRaw == "" {
+		return worker.RebuildRollupsOptions{}, fmt.Errorf("--from and --to are required in YYYY-MM-DD format")
+	}
+	from, err := time.Parse("2006-01-02", fromRaw)
+	if err != nil {
+		return worker.RebuildRollupsOptions{}, fmt.Errorf("invalid --from date %q: must be YYYY-MM-DD", fromRaw)
+	}
+	to, err := time.Parse("2006-01-02", toRaw)
+	if err != nil {
+		return worker.RebuildRollupsOptions{}, fmt.Errorf("invalid --to date %q: must be YYYY-MM-DD", toRaw)
+	}
+	opts := worker.RebuildRollupsOptions{
+		From: from.UTC(),
+		To:   to.UTC(),
+	}
+	if err := worker.ValidateRebuildRollupsOptions(opts); err != nil {
+		return worker.RebuildRollupsOptions{}, err
 	}
 	return opts, nil
 }
@@ -159,6 +207,11 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger, onListen f
 		ingestSvc = service.NewIngestService(store, cfg.MaxBatchSize, cfg.StoreWriteTimeout)
 	}
 
+	var queryStore repository.QueryStore
+	if pool != nil && cfg.RunMode != config.RunModeWorker && cfg.QueryAPIToken != "" {
+		queryStore = repository.NewPgQueryStore(pool)
+	}
+
 	var cleanWorker *worker.CleanWorker
 	var workerStatus server.WorkerStatus
 	var cancelWorker context.CancelFunc
@@ -183,12 +236,13 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger, onListen f
 	ready.Store(true)
 
 	router := server.NewRouter(server.RouterDeps{
-		Logger:  logger,
-		Config:  cfg,
-		Store:   store,
-		Service: ingestSvc,
-		Ready:   &ready,
-		Worker:  workerStatus,
+		Logger:     logger,
+		Config:     cfg,
+		Store:      store,
+		QueryStore: queryStore,
+		Service:    ingestSvc,
+		Ready:      &ready,
+		Worker:     workerStatus,
 	})
 
 	listener, err := net.Listen("tcp", cfg.HTTPAddr)

@@ -344,6 +344,25 @@ func cleanAndPreDedupe(cln *cleaner.Cleaner, rows []cleaner.RawRow) ([]cleaner.C
 	return cleaned, deadLetters
 }
 
+type rollupInput struct {
+	ClientTSMs int64
+	App        string
+	Event      string
+}
+
+type rollupKey struct {
+	Bucket time.Time
+	App    string
+	Event  string
+}
+
+type rollupRow struct {
+	Bucket time.Time
+	App    string
+	Event  string
+	Count  int64
+}
+
 func insertCleanedBatch(ctx context.Context, tx pgx.Tx, events []cleaner.CleanedEvent) error {
 	if len(events) == 0 {
 		return nil
@@ -371,7 +390,7 @@ func insertCleanedBatch(ctx context.Context, tx pgx.Tx, events []cleaner.Cleaned
 		payloads[i] = ev.Payload
 	}
 
-	_, err := tx.Exec(ctx, `
+	pgRows, err := tx.Query(ctx, `
 		INSERT INTO cleaned_events (
 			event_day, canonical_hash, raw_id, event, app,
 			client_ts_ms, received_at, clock_skewed, payload
@@ -382,8 +401,116 @@ func insertCleanedBatch(ctx context.Context, tx pgx.Tx, events []cleaner.Cleaned
 			$6::bigint[], $7::timestamptz[], $8::boolean[], $9::jsonb[]
 		)
 		ON CONFLICT (event_day, canonical_hash) DO NOTHING
+		RETURNING client_ts_ms, app, event
 	`, eventDays, hashes, rawIDs, evNames, apps, clientTS, receivedAt, clockSkewed, payloads)
-	return err
+	if err != nil {
+		return err
+	}
+
+	inserted := make([]rollupInput, 0, len(events))
+	for pgRows.Next() {
+		var r rollupInput
+		if err := pgRows.Scan(&r.ClientTSMs, &r.App, &r.Event); err != nil {
+			pgRows.Close()
+			return err
+		}
+		inserted = append(inserted, r)
+	}
+	if err := pgRows.Err(); err != nil {
+		pgRows.Close()
+		return err
+	}
+	pgRows.Close()
+
+	return upsertRollupsBatch(ctx, tx, inserted)
+}
+
+func upsertRollupsBatch(ctx context.Context, tx pgx.Tx, inserted []rollupInput) error {
+	if len(inserted) == 0 {
+		return nil
+	}
+
+	hourlyMap := make(map[rollupKey]int64, len(inserted))
+	dailyMap := make(map[rollupKey]int64, len(inserted))
+
+	for _, r := range inserted {
+		ts := time.UnixMilli(r.ClientTSMs).UTC()
+		hourBucket := ts.Truncate(time.Hour)
+		dayBucket := time.Date(ts.Year(), ts.Month(), ts.Day(), 0, 0, 0, 0, time.UTC)
+
+		hourlyMap[rollupKey{Bucket: hourBucket, App: r.App, Event: r.Event}]++
+		dailyMap[rollupKey{Bucket: dayBucket, App: r.App, Event: r.Event}]++
+	}
+
+	hourlyRows := sortedRollupRows(hourlyMap)
+	hourlyBuckets := make([]time.Time, len(hourlyRows))
+	hourlyApps := make([]string, len(hourlyRows))
+	hourlyEvents := make([]string, len(hourlyRows))
+	hourlyCounts := make([]int64, len(hourlyRows))
+	for i, row := range hourlyRows {
+		hourlyBuckets[i] = row.Bucket
+		hourlyApps[i] = row.App
+		hourlyEvents[i] = row.Event
+		hourlyCounts[i] = row.Count
+	}
+
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO rollups_hourly (bucket_utc, app, event, event_count)
+		SELECT *
+		FROM UNNEST($1::timestamptz[], $2::text[], $3::text[], $4::bigint[])
+		ON CONFLICT (bucket_utc, app, event) DO UPDATE SET
+			event_count = rollups_hourly.event_count + EXCLUDED.event_count,
+			updated_at  = now()
+	`, hourlyBuckets, hourlyApps, hourlyEvents, hourlyCounts); err != nil {
+		return fmt.Errorf("upsert rollups_hourly: %w", err)
+	}
+
+	dailyRows := sortedRollupRows(dailyMap)
+	dailyBuckets := make([]time.Time, len(dailyRows))
+	dailyApps := make([]string, len(dailyRows))
+	dailyEvents := make([]string, len(dailyRows))
+	dailyCounts := make([]int64, len(dailyRows))
+	for i, row := range dailyRows {
+		dailyBuckets[i] = row.Bucket
+		dailyApps[i] = row.App
+		dailyEvents[i] = row.Event
+		dailyCounts[i] = row.Count
+	}
+
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO rollups_daily (bucket_date, app, event, event_count)
+		SELECT *
+		FROM UNNEST($1::date[], $2::text[], $3::text[], $4::bigint[])
+		ON CONFLICT (bucket_date, app, event) DO UPDATE SET
+			event_count = rollups_daily.event_count + EXCLUDED.event_count,
+			updated_at  = now()
+	`, dailyBuckets, dailyApps, dailyEvents, dailyCounts); err != nil {
+		return fmt.Errorf("upsert rollups_daily: %w", err)
+	}
+
+	return nil
+}
+
+func sortedRollupRows(m map[rollupKey]int64) []rollupRow {
+	rows := make([]rollupRow, 0, len(m))
+	for k, count := range m {
+		rows = append(rows, rollupRow{
+			Bucket: k.Bucket,
+			App:    k.App,
+			Event:  k.Event,
+			Count:  count,
+		})
+	}
+	sort.Slice(rows, func(i, j int) bool {
+		if !rows[i].Bucket.Equal(rows[j].Bucket) {
+			return rows[i].Bucket.Before(rows[j].Bucket)
+		}
+		if rows[i].App != rows[j].App {
+			return rows[i].App < rows[j].App
+		}
+		return rows[i].Event < rows[j].Event
+	})
+	return rows
 }
 
 func upsertDeadLettersBatch(ctx context.Context, tx pgx.Tx, deadLetters []cleaner.DeadLetter) error {

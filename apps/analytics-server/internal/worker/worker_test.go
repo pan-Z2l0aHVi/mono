@@ -96,7 +96,25 @@ func TestValidateReplayOptions(t *testing.T) {
 	}
 }
 
-func TestCleanWorkerDedupeDeadLetterAndLeaderFailover(t *testing.T) {
+func TestValidateRebuildRollupsOptions(t *testing.T) {
+	d1 := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	d2 := time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)
+
+	if err := worker.ValidateRebuildRollupsOptions(worker.RebuildRollupsOptions{}); err == nil {
+		t.Fatal("expected error for zero dates")
+	}
+	if err := worker.ValidateRebuildRollupsOptions(worker.RebuildRollupsOptions{From: d1, To: d1}); err == nil {
+		t.Fatal("expected error for from == to")
+	}
+	if err := worker.ValidateRebuildRollupsOptions(worker.RebuildRollupsOptions{From: d2, To: d1}); err == nil {
+		t.Fatal("expected error for from > to")
+	}
+	if err := worker.ValidateRebuildRollupsOptions(worker.RebuildRollupsOptions{From: d1, To: d2}); err != nil {
+		t.Fatalf("unexpected error for valid options: %v", err)
+	}
+}
+
+func TestCleanWorkerDedupeRollupsDeadLetterAndLeaderFailover(t *testing.T) {
 	pool, _, _ := openWorkerTestPool(t)
 	ctx := context.Background()
 	now := time.Now().UTC().Truncate(time.Millisecond)
@@ -168,19 +186,23 @@ func TestCleanWorkerDedupeDeadLetterAndLeaderFailover(t *testing.T) {
 		t.Fatalf("w2 state while w1 active: role=%q healthy=%v, want standby/true", w2.Role(), w2.Healthy())
 	}
 
-	// Verify replay fails fast while leader holds lock.
+	// Verify replay and rebuild-rollups fail fast while leader holds lock.
 	conn, err := pool.Acquire(ctx)
 	if err != nil {
-		t.Fatalf("acquire conn for replay check: %v", err)
+		t.Fatalf("acquire conn for lock check: %v", err)
 	}
 	_, replayErr := worker.ReplayWithConn(ctx, conn.Conn(), cln, worker.ReplayOptions{FromID: 1, BatchSize: 100}, nil)
+	_, rebuildErr := worker.RebuildRollupsWithConn(ctx, conn.Conn(), worker.RebuildRollupsOptions{
+		From: now.UTC().Truncate(24 * time.Hour),
+		To:   now.UTC().Truncate(24*time.Hour).AddDate(0, 0, 1),
+	}, nil)
 	conn.Release()
-	if !errors.Is(replayErr, worker.ErrWorkerLeaderActive) {
+	if !errors.Is(replayErr, worker.ErrWorkerLeaderActive) || !errors.Is(rebuildErr, worker.ErrWorkerLeaderActive) {
 		cancel1()
 		cancel2()
 		<-done1
 		<-done2
-		t.Fatalf("replay while worker active err = %v, want ErrWorkerLeaderActive", replayErr)
+		t.Fatalf("expected ErrWorkerLeaderActive, got replay=%v rebuild=%v", replayErr, rebuildErr)
 	}
 
 	// Stop w1 -> w2 must take over as leader.
@@ -215,6 +237,18 @@ func TestCleanWorkerDedupeDeadLetterAndLeaderFailover(t *testing.T) {
 		t.Fatalf("counts: cleaned=%d skewed=%d dlq=%d, want 2/1/1", cleanCount, skewedCount, dlqCount)
 	}
 
+	// Verify incremental rollups include deduplicated page_view (=1) and clock-skewed skewed_ev (=1).
+	var hourlyTotal, dailyTotal int64
+	if err := pool.QueryRow(ctx, `SELECT COALESCE(SUM(event_count), 0) FROM rollups_hourly`).Scan(&hourlyTotal); err != nil {
+		t.Fatalf("query rollups_hourly: %v", err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT COALESCE(SUM(event_count), 0) FROM rollups_daily`).Scan(&dailyTotal); err != nil {
+		t.Fatalf("query rollups_daily: %v", err)
+	}
+	if hourlyTotal != 2 || dailyTotal != 2 {
+		t.Fatalf("rollup totals after worker: hourly=%d daily=%d, want 2/2", hourlyTotal, dailyTotal)
+	}
+
 	// Verify checkpoint advanced.
 	var lastRawID int64
 	if err := pool.QueryRow(ctx, `SELECT last_raw_id FROM worker_checkpoints WHERE consumer_name = $1`, worker.ConsumerName).Scan(&lastRawID); err != nil {
@@ -225,10 +259,16 @@ func TestCleanWorkerDedupeDeadLetterAndLeaderFailover(t *testing.T) {
 	}
 
 	// Test ReplayWithConn when no leader is active:
-	// Delete cleaned_events, seed a stale DLQ entry for a valid raw_id=1, run replay -> must restore cleaned_events,
-	// clear stale DLQ for raw_id=1, keep DLQ for bad raw_id=3, and NOT alter worker_checkpoints.
+	// Clear cleaned_events & rollups, seed stale DLQ, run replay -> restores cleaned_events + rollups.
+	// Running replay a second time must NOT double-count rollups.
 	if _, err := pool.Exec(ctx, `DELETE FROM cleaned_events`); err != nil {
 		t.Fatalf("clear cleaned_events: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM rollups_hourly`); err != nil {
+		t.Fatalf("clear rollups_hourly: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM rollups_daily`); err != nil {
+		t.Fatalf("clear rollups_daily: %v", err)
 	}
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO raw_event_dead_letters (raw_id, received_at, error_code, error_detail, raw_event, client_ts_ms, raw_payload)
@@ -252,11 +292,95 @@ func TestCleanWorkerDedupeDeadLetterAndLeaderFailover(t *testing.T) {
 		t.Fatalf("unexpected replay result: %+v", res)
 	}
 
+	// Re-run replay immediately -> ON CONFLICT DO NOTHING RETURNING returns 0 rows, so rollups remain 2.
+	if _, err := worker.ReplayWithConn(ctx, conn2.Conn(), cln, worker.ReplayOptions{FromID: 1, ToID: 100, BatchSize: 2}, nil); err != nil {
+		t.Fatalf("second ReplayWithConn failed: %v", err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT COALESCE(SUM(event_count), 0) FROM rollups_hourly`).Scan(&hourlyTotal); err != nil {
+		t.Fatalf("query rollups_hourly after replay: %v", err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT COALESCE(SUM(event_count), 0) FROM rollups_daily`).Scan(&dailyTotal); err != nil {
+		t.Fatalf("query rollups_daily after replay: %v", err)
+	}
+	if hourlyTotal != 2 || dailyTotal != 2 {
+		t.Fatalf("rollup totals after idempotent replay: hourly=%d daily=%d, want 2/2", hourlyTotal, dailyTotal)
+	}
+
 	var afterRawID int64
 	if err := pool.QueryRow(ctx, `SELECT last_raw_id FROM worker_checkpoints WHERE consumer_name = $1`, worker.ConsumerName).Scan(&afterRawID); err != nil {
 		t.Fatalf("query checkpoint after replay: %v", err)
 	}
 	if afterRawID != lastRawID {
 		t.Fatalf("replay modified checkpoint: got %d, want %d", afterRawID, lastRawID)
+	}
+}
+
+func TestRebuildRollupsFromCleanedEvents(t *testing.T) {
+	pool, _, _ := openWorkerTestPool(t)
+	ctx := context.Background()
+
+	now := time.Now().UTC()
+	d1 := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	d2 := d1.AddDate(0, 0, 1)
+	d3 := d1.AddDate(0, 0, 2)
+
+	// Ensure partitions exist for d1..d3 (already covered by openWorkerTestPool lookahead=2).
+	t1a := d1.Add(2*time.Hour + 15*time.Minute)
+	t1b := d1.Add(2*time.Hour + 45*time.Minute)
+	t2a := d2.Add(5 * time.Hour)
+
+	_, err := pool.Exec(ctx, `
+		INSERT INTO cleaned_events (event_day, canonical_hash, raw_id, event, app, client_ts_ms, received_at, clock_skewed, payload) VALUES
+			($1, 'v1:h1', 1, 'pv', '', $2, $3, false, '{}'::jsonb),
+			($1, 'v1:h2', 2, 'pv', '', $4, $5, true, '{}'::jsonb),
+			($6, 'v1:h3', 3, 'click', 'web', $7, $8, false, '{}'::jsonb)
+	`, d1, t1a.UnixMilli(), t1a, t1b.UnixMilli(), t1b, d2, t2a.UnixMilli(), t2a)
+	if err != nil {
+		t.Fatalf("seed cleaned_events: %v", err)
+	}
+
+	// Seed stale wrong rollup rows for d1 and d2.
+	_, err = pool.Exec(ctx, `
+		INSERT INTO rollups_daily (bucket_date, app, event, event_count) VALUES ($1, 'stale', 'old', 999)
+	`, d1)
+	if err != nil {
+		t.Fatalf("seed stale daily: %v", err)
+	}
+	_, err = pool.Exec(ctx, `
+		INSERT INTO rollups_hourly (bucket_utc, app, event, event_count) VALUES ($1, 'stale', 'old', 999)
+	`, d1.Add(3*time.Hour))
+	if err != nil {
+		t.Fatalf("seed stale hourly: %v", err)
+	}
+
+	conn, err := pool.Acquire(ctx)
+	if err != nil {
+		t.Fatalf("acquire conn: %v", err)
+	}
+	defer conn.Release()
+
+	res, err := worker.RebuildRollupsWithConn(ctx, conn.Conn(), worker.RebuildRollupsOptions{
+		From: d1,
+		To:   d3,
+	}, nil)
+	if err != nil {
+		t.Fatalf("RebuildRollupsWithConn: %v", err)
+	}
+	if res.DaysProcessed != 2 || res.DailyRows != 2 || res.HourlyRows != 2 {
+		t.Fatalf("unexpected rebuild result: %+v", res)
+	}
+
+	var d1Count, d2Count, staleCount int64
+	if err := pool.QueryRow(ctx, `SELECT event_count FROM rollups_daily WHERE bucket_date=$1 AND app='' AND event='pv'`, d1).Scan(&d1Count); err != nil {
+		t.Fatalf("query d1 daily: %v", err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT event_count FROM rollups_daily WHERE bucket_date=$1 AND app='web' AND event='click'`, d2).Scan(&d2Count); err != nil {
+		t.Fatalf("query d2 daily: %v", err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM rollups_daily WHERE app='stale'`).Scan(&staleCount); err != nil {
+		t.Fatalf("query stale daily: %v", err)
+	}
+	if d1Count != 2 || d2Count != 1 || staleCount != 0 {
+		t.Fatalf("rebuilt daily counts: d1=%d d2=%d stale=%d, want 2/1/0", d1Count, d2Count, staleCount)
 	}
 }
