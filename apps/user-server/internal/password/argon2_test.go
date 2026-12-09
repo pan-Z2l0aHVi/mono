@@ -55,3 +55,17 @@ func TestConcurrencySemaphoreFailFast(t *testing.T) {
 		t.Fatalf("expected ErrRateLimited when semaphore is full, got %v", err)
 	}
 }
+
+func TestVerifyRejectsExcessiveParameters(t *testing.T) {
+	fast := Params{MemoryKiB: 1024, Iterations: 1, Parallelism: 1, SaltLength: 16, KeyLength: 32}
+	h, err := NewHasher(fast, 2, time.Second, nil)
+	if err != nil {
+		t.Fatalf("NewHasher failed: %v", err)
+	}
+
+	malicious := "$argon2id$v=19$m=4194304,t=3,p=1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+	ok, err := h.Verify(context.Background(), "StrongPass123!", malicious)
+	if err == nil || ok {
+		t.Fatalf("expected error rejecting excessive memory parameter, got ok=%v err=%v", ok, err)
+	}
+}

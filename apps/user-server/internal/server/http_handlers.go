@@ -166,6 +166,7 @@ func (h *httpHandlers) healthLive(c *gin.Context) {
 
 func (h *httpHandlers) healthReady(c *gin.Context) {
 	if h.draining != nil && h.draining.Load() {
+		c.Header("Retry-After", "5")
 		httpx.WriteError(c, http.StatusServiceUnavailable, "service_unavailable", "server is shutting down")
 		return
 	}
@@ -173,6 +174,7 @@ func (h *httpHandlers) healthReady(c *gin.Context) {
 		ctx, cancel := context.WithTimeout(c.Request.Context(), ReadyCheckTimeout)
 		defer cancel()
 		if err := h.readyCheck(ctx); err != nil {
+			c.Header("Retry-After", "5")
 			httpx.WriteError(c, http.StatusServiceUnavailable, "service_unavailable", "database is not ready")
 			return
 		}

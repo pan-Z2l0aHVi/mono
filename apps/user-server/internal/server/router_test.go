@@ -300,3 +300,38 @@ func TestNoStoreHeadersOnAuthErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestLogoutAllEndpoint(t *testing.T) {
+	router, _, _, _ := setupHTTPTest(t)
+
+	rec := doJSON(t, router, http.MethodPost, "/v1/auth/register", "", map[string]any{
+		"email":        "logoutall@example.com",
+		"password":     "Password123!",
+		"display_name": "LogoutAll",
+	})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("expected 201 register, got %d", rec.Code)
+	}
+	var first authTokensResponse
+	_ = json.Unmarshal(rec.Body.Bytes(), &first)
+
+	rec = doJSON(t, router, http.MethodPost, "/v1/auth/login", "", map[string]any{
+		"email":    "logoutall@example.com",
+		"password": "Password123!",
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 login, got %d", rec.Code)
+	}
+	var second authTokensResponse
+	_ = json.Unmarshal(rec.Body.Bytes(), &second)
+
+	if rec := doJSON(t, router, http.MethodPost, "/v1/auth/logout-all", first.AccessToken, nil); rec.Code != http.StatusNoContent {
+		t.Fatalf("expected 204 logout-all, got %d body=%s", rec.Code, rec.Body.String())
+	}
+	if rec := doJSON(t, router, http.MethodGet, "/v1/users/me", first.AccessToken, nil); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 on first session after logout-all, got %d", rec.Code)
+	}
+	if rec := doJSON(t, router, http.MethodGet, "/v1/users/me", second.AccessToken, nil); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 on second session after logout-all, got %d", rec.Code)
+	}
+}

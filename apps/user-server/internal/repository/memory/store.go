@@ -482,8 +482,11 @@ func (s *Store) CleanupExpired(_ context.Context, retention time.Duration, batch
 			stats.DeletedUserSessions++
 		}
 	}
-	if stats.DeletedRefreshTokens > 0 || stats.DeletedUserSessions > 0 {
-		stats.BatchesExecuted = 1
+	if stats.DeletedRefreshTokens > 0 {
+		stats.BatchesExecuted += int((stats.DeletedRefreshTokens + int64(batchSize) - 1) / int64(batchSize))
+	}
+	if stats.DeletedUserSessions > 0 {
+		stats.BatchesExecuted += int((stats.DeletedUserSessions + int64(batchSize) - 1) / int64(batchSize))
 	}
 	return stats, nil
 }

@@ -25,11 +25,14 @@ func setupGRPCTest(t *testing.T) (userv1.AuthServiceClient, userv1.UserServiceCl
 	t.Helper()
 	store, authSvc, userSvc := newTestServices(t)
 
-	srv, _ := NewGRPCServer(GRPCOptions{
+	srv, _, err := NewGRPCServer(GRPCOptions{
 		AuthService:   authSvc,
 		UserService:   userSvc,
 		InternalToken: testInternalToken,
 	})
+	if err != nil {
+		t.Fatalf("NewGRPCServer failed: %v", err)
+	}
 	lis := bufconn.Listen(1024 * 1024)
 	go func() {
 		_ = srv.Serve(lis)
@@ -128,5 +131,23 @@ func TestGRPCAuthInterceptorAndHealthBypass(t *testing.T) {
 	})
 	if err != nil || len(batchResp.GetUsers()) != 1 || batchResp.GetUsers()[0].GetStatus() != userv1.UserStatus_USER_STATUS_DISABLED {
 		t.Fatalf("unexpected BatchGetUsers response: %v err=%v", batchResp, err)
+	}
+}
+
+func TestNewGRPCServerRejectsShortToken(t *testing.T) {
+	_, authSvc, userSvc := newTestServices(t)
+	if _, _, err := NewGRPCServer(GRPCOptions{
+		AuthService:   authSvc,
+		UserService:   userSvc,
+		InternalToken: "",
+	}); err == nil {
+		t.Fatal("expected NewGRPCServer to reject empty InternalToken")
+	}
+	if _, _, err := NewGRPCServer(GRPCOptions{
+		AuthService:   authSvc,
+		UserService:   userSvc,
+		InternalToken: "too-short",
+	}); err == nil {
+		t.Fatal("expected NewGRPCServer to reject short InternalToken")
 	}
 }

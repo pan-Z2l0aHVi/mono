@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -37,7 +38,12 @@ type GRPCOptions struct {
 	ServerOptions []grpc.ServerOption
 }
 
-func NewGRPCServer(opts GRPCOptions) (*grpc.Server, *health.Server) {
+const minGRPCInternalTokenBytes = 32
+
+func NewGRPCServer(opts GRPCOptions) (*grpc.Server, *health.Server, error) {
+	if len(opts.InternalToken) < minGRPCInternalTokenBytes {
+		return nil, nil, fmt.Errorf("internal token must be at least %d bytes", minGRPCInternalTokenBytes)
+	}
 	if opts.Logger == nil {
 		opts.Logger = slog.Default()
 	}
@@ -59,7 +65,7 @@ func NewGRPCServer(opts GRPCOptions) (*grpc.Server, *health.Server) {
 	userv1.RegisterAuthServiceServer(grpcServer, &grpcAuthServer{auth: opts.AuthService})
 	userv1.RegisterUserServiceServer(grpcServer, &grpcUserServer{users: opts.UserService})
 
-	return grpcServer, healthServer
+	return grpcServer, healthServer, nil
 }
 
 func SetGRPCHealthServing(healthServer *health.Server, serving bool) {

@@ -203,13 +203,17 @@ func buildGRPCServer(
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("listen gRPC %s: %w", cfg.GRPCAddr, err)
 	}
-	grpcServer, grpcHealth := server.NewGRPCServer(server.GRPCOptions{
+	grpcServer, grpcHealth, err := server.NewGRPCServer(server.GRPCOptions{
 		AuthService:   authSvc,
 		UserService:   userSvc,
 		InternalToken: cfg.GRPCInternalToken,
 		Logger:        logger,
 		ServerOptions: grpcServerOpts,
 	})
+	if err != nil {
+		_ = grpcListener.Close()
+		return nil, nil, nil, fmt.Errorf("init gRPC server: %w", err)
+	}
 	return grpcServer, grpcHealth, grpcListener, nil
 }
 

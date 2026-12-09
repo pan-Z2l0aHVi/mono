@@ -170,11 +170,14 @@ func (s *Store) CreateSessionForVerifiedLogin(ctx context.Context, params reposi
 		WHERE user_id = $1 AND provider = $2
 		FOR SHARE
 	`, params.UserID, domain.ProviderPassword).Scan(&currentHash)
-	if errors.Is(err, pgx.ErrNoRows) || currentHash != params.ExpectedCredHash {
+	if errors.Is(err, pgx.ErrNoRows) {
 		return repository.AuthSessionResult{}, domain.ErrInvalidCredentials
 	}
 	if err != nil {
 		return repository.AuthSessionResult{}, fmt.Errorf("recheck password identity: %w", err)
+	}
+	if currentHash != params.ExpectedCredHash {
+		return repository.AuthSessionResult{}, domain.ErrInvalidCredentials
 	}
 
 	var now time.Time
@@ -519,11 +522,14 @@ func (s *Store) ChangePasswordAndRevokeOthers(ctx context.Context, params reposi
 		WHERE user_id = $1 AND provider = $2
 		FOR UPDATE
 	`, params.UserID, domain.ProviderPassword).Scan(&identID, &currentHash)
-	if errors.Is(err, pgx.ErrNoRows) || currentHash != params.ExpectedOldHash {
+	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.ErrInvalidCredentials
 	}
 	if err != nil {
 		return fmt.Errorf("lock password identity: %w", err)
+	}
+	if currentHash != params.ExpectedOldHash {
+		return domain.ErrInvalidCredentials
 	}
 
 	// Step 3: lock all active user_sessions ordered by id ASC and verify current_session_id is still active.

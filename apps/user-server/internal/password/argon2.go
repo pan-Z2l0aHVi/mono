@@ -155,8 +155,16 @@ func verifyRaw(password, encodedHash string) (bool, error) {
 			return false, fmt.Errorf("unknown argon2id parameter")
 		}
 	}
+	const (
+		maxVerifyMemoryKiB   = 256 * 1024
+		maxVerifyIterations  = 16
+		maxVerifyParallelism = 8
+	)
 	if memory == 0 || iterations == 0 || parallelism == 0 {
 		return false, fmt.Errorf("incomplete argon2id parameters")
+	}
+	if memory > maxVerifyMemoryKiB || iterations > maxVerifyIterations || parallelism > maxVerifyParallelism {
+		return false, fmt.Errorf("invalid argon2id parameters")
 	}
 
 	salt, err := base64.RawStdEncoding.DecodeString(parts[4])

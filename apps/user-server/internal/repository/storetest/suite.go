@@ -100,8 +100,8 @@ func RunSuite(t *testing.T, factory Factory) {
 		if err != nil {
 			t.Fatalf("ListActiveSessions failed: %v", err)
 		}
-		if len(active) > capLimit {
-			t.Fatalf("active sessions exceeded cap %d: got %d", capLimit, len(active))
+		if len(active) != capLimit {
+			t.Fatalf("expected exactly %d active sessions after cap eviction, got %d", capLimit, len(active))
 		}
 	})
 
@@ -297,6 +297,106 @@ func RunSuite(t *testing.T, factory Factory) {
 		}
 		if err := store.RevokeSession(ctx, u1.Session.ID, u1.User.ID); err != nil {
 			t.Fatalf("expected second RevokeSession idempotent nil, got %v", err)
+		}
+	})
+
+	t.Run("RevokeAllUserSessionsRevokesEveryActiveSession", func(t *testing.T) {
+		store, _ := factory(t)
+		ctx := context.Background()
+		u1, err := store.CreateUserWithPassword(ctx, repository.CreateUserWithPasswordParams{
+			Email:            fmt.Sprintf("frank-%s@example.com", uuid.NewString()),
+			DisplayName:      "Frank",
+			CredentialHash:   "hash-frank",
+			RefreshTokenHash: hashOf("f-init"),
+			RefreshTokenTTL:  time.Hour,
+		})
+		if err != nil {
+			t.Fatalf("register failed: %v", err)
+		}
+		for i := 0; i < 2; i++ {
+			if _, err := store.CreateSessionForVerifiedLogin(ctx, repository.CreateSessionForVerifiedLoginParams{
+				UserID:            u1.User.ID,
+				ExpectedCredHash:  "hash-frank",
+				RefreshTokenHash:  hashOf(fmt.Sprintf("f-login-%d", i)),
+				RefreshTokenTTL:   time.Hour,
+				MaxActiveSessions: 10,
+			}); err != nil {
+				t.Fatalf("login %d failed: %v", i, err)
+			}
+		}
+
+		active, err := store.ListActiveSessions(ctx, u1.User.ID)
+		if err != nil || len(active) != 3 {
+			t.Fatalf("expected 3 active sessions before revoke-all, got %d err=%v", len(active), err)
+		}
+		if err := store.RevokeAllUserSessions(ctx, u1.User.ID); err != nil {
+			t.Fatalf("RevokeAllUserSessions failed: %v", err)
+		}
+		active, err = store.ListActiveSessions(ctx, u1.User.ID)
+		if err != nil || len(active) != 0 {
+			t.Fatalf("expected 0 active sessions after revoke-all, got %d err=%v", len(active), err)
+		}
+	})
+
+	t.Run("CleanupExpiredKeepsRetentionAndReportsStats", func(t *testing.T) {
+		store, _ := factory(t)
+		ctx := context.Background()
+
+		// Create 3 expired sessions (TTL 1ms) and 1 long-lived active session (TTL 1h).
+		u, err := store.CreateUserWithPassword(ctx, repository.CreateUserWithPasswordParams{
+			Email:            fmt.Sprintf("grace-%s@example.com", uuid.NewString()),
+			DisplayName:      "Grace",
+			CredentialHash:   "hash-grace",
+			RefreshTokenHash: hashOf("g-keep"),
+			RefreshTokenTTL:  time.Hour,
+		})
+		if err != nil {
+			t.Fatalf("register failed: %v", err)
+		}
+		for i := 0; i < 3; i++ {
+			if _, err := store.CreateSessionForVerifiedLogin(ctx, repository.CreateSessionForVerifiedLoginParams{
+				UserID:            u.User.ID,
+				ExpectedCredHash:  "hash-grace",
+				RefreshTokenHash:  hashOf(fmt.Sprintf("g-exp-%d", i)),
+				RefreshTokenTTL:   2 * time.Millisecond,
+				MaxActiveSessions: 10,
+			}); err != nil {
+				t.Fatalf("create short-lived session %d failed: %v", i, err)
+			}
+		}
+		time.Sleep(15 * time.Millisecond)
+
+		// With large retention window, nothing should be deleted.
+		statsKeep, err := store.CleanupExpired(ctx, time.Hour, 2, 10)
+		if err != nil {
+			t.Fatalf("CleanupExpired(retention=1h) failed: %v", err)
+		}
+		if !statsKeep.AcquiredLock || statsKeep.DeletedRefreshTokens != 0 || statsKeep.DeletedUserSessions != 0 {
+			t.Fatalf("expected lock acquired and 0 deletions within retention window, got %+v", statsKeep)
+		}
+
+		// With retention=0 and batchSize=2, maxBatches=1 -> hits batch limit on the 3 expired items.
+		statsBounded, err := store.CleanupExpired(ctx, 0, 2, 1)
+		if err != nil {
+			t.Fatalf("CleanupExpired(bounded) failed: %v", err)
+		}
+		if !statsBounded.AcquiredLock || !statsBounded.HitBatchLimitPerTable || statsBounded.BatchesExecuted < 2 {
+			t.Fatalf("expected batch limit hit and >=2 batches across tables, got %+v", statsBounded)
+		}
+
+		// Drain remaining expired items with higher maxBatches.
+		statsDrain, err := store.CleanupExpired(ctx, 0, 10, 10)
+		if err != nil {
+			t.Fatalf("CleanupExpired(drain) failed: %v", err)
+		}
+		if !statsDrain.AcquiredLock || statsDrain.HitBatchLimitPerTable {
+			t.Fatalf("expected clean drain without hitting limit, got %+v", statsDrain)
+		}
+
+		// Long-lived session remains intact.
+		active, err := store.ListActiveSessions(ctx, u.User.ID)
+		if err != nil || len(active) != 1 || active[0].ID != u.Session.ID {
+			t.Fatalf("expected initial long-lived session intact, got %+v err=%v", active, err)
 		}
 	})
 }
