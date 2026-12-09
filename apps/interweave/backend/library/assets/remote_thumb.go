@@ -52,6 +52,11 @@ type RemoteStreamFetcher interface {
 	GetStreamWithMeta(ctx context.Context, targetURL string) (RemoteStreamResult, error)
 }
 
+// RemoteAudioArtworkFetcher 是可选接口：按需提取远程音频的内嵌封面字节。
+type RemoteAudioArtworkFetcher interface {
+	FetchAudioArtwork(ctx context.Context, targetURL string) ([]byte, error)
+}
+
 type remoteFetchMeta struct {
 	etag         string
 	lastModified string
@@ -309,6 +314,12 @@ func (t *ThumbnailStore) GetOrBuildURLThumbnail(ctx context.Context, sourceID st
 			}
 		case storage.ResourceKindDocument:
 			if asset, ok, err := t.getOrBuildRemotePDFThumbnail(ctx, sourceID, location, locHash, tier); err != nil {
+				return nil, err
+			} else if ok {
+				return asset, nil
+			}
+		case storage.ResourceKindAudio:
+			if asset, ok, err := t.getOrBuildRemoteAudioArtworkThumbnail(ctx, sourceID, location, locHash, tier); err != nil {
 				return nil, err
 			} else if ok {
 				return asset, nil
@@ -868,6 +879,8 @@ func (t *ThumbnailStore) getOrBuildRemoteVideoThumbnail(
 				log.Printf("interweave: remote video thumb failed with zero loopback hits (possible system PAC/proxy hijack) for %s: %v", sourceID, extErr)
 				return nil, extErr
 			}
+			log.Printf("interweave: remote video thumb failed for %s (hits=%d upstreamStatus=%d upstreamErr=%q deterministic=%v): %v",
+				sourceID, sess.LocalHits(), sess.LastUpstreamStatus(), sess.LastUpstreamErr(), sess.DeterministicFailure(), extErr)
 			if errors.Is(extErr, ErrUnsupportedThumbnail) || sess.DeterministicFailure() {
 				t.recordRemoteNegCacheIfGenMatches(sourceID, gen, locHash)
 			}
@@ -1040,4 +1053,82 @@ func decodeRemoteImageWithFallback(ctx context.Context, raw []byte, location str
 		}, nativethumb.ModeStill, tier)
 	}
 	return out, err
+}
+
+func (t *ThumbnailStore) getOrBuildRemoteAudioArtworkThumbnail(
+	ctx context.Context,
+	sourceID, location, locHash string,
+	tier int,
+) (*ThumbnailAsset, bool, error) {
+	artFetcher, ok := t.getRemoteFetcher().(RemoteAudioArtworkFetcher)
+	if !ok || artFetcher == nil {
+		return nil, false, nil
+	}
+	gen := t.currentURLGen(sourceID)
+	sfKey := "url-audio-art|" + sourceID + "|" + locHash
+
+	artworkData, err := t.awaitRemoteMaster(ctx, sfKey, remoteFetchTimeout, func(flightCtx context.Context) ([]byte, error) {
+		select {
+		case t.remoteSem <- struct{}{}:
+			defer func() { <-t.remoteSem }()
+		case <-flightCtx.Done():
+			return nil, flightCtx.Err()
+		case <-t.closeCh:
+			return nil, errThumbnailClosed
+		}
+
+		raw, fetchErr := artFetcher.FetchAudioArtwork(flightCtx, location)
+		if fetchErr != nil {
+			if flightCtx.Err() != nil {
+				return nil, flightCtx.Err()
+			}
+			return nil, fetchErr
+		}
+		if len(raw) == 0 {
+			t.recordRemoteNegCacheIfGenMatchesWithErr(sourceID, gen, locHash, ErrUnsupportedThumbnail)
+			return nil, ErrUnsupportedThumbnail
+		}
+		decoded, decErr := decodeRemoteImageWithFallback(flightCtx, raw, location, remoteMasterTier)
+		if decErr != nil {
+			if errors.Is(decErr, ErrUnsupportedThumbnail) {
+				t.recordRemoteNegCacheIfGenMatchesWithErr(sourceID, gen, locHash, ErrUnsupportedThumbnail)
+			}
+			return nil, decErr
+		}
+		return decoded, nil
+	})
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, false, ctx.Err()
+		}
+		if t.currentURLGen(sourceID) != gen {
+			if asset, rereadOK := t.rereadURLCacheAfterGenBump(ctx, sourceID, location, locHash, tier); rereadOK {
+				return asset, true, nil
+			}
+		}
+		return nil, false, nil
+	}
+
+	baseVer := urlArtworkVersion(location)
+	masterTarget := t.urlArtworkPathWithTier(sourceID, location, remoteMasterTier)
+	t.recordThumbFileIfGenMatchesWithFlags(sourceID, gen, masterTarget, artworkData, ThumbFlagRemote|ThumbFlagArtwork)
+	if tier == remoteMasterTier {
+		if asset, openErr := t.openURLFile(masterTarget, baseVer, tier); openErr == nil {
+			return asset, true, nil
+		}
+		return t.openOrMemoryAsset(masterTarget, etagWithTier(baseVer, tier), artworkData, false), true, nil
+	}
+
+	tierTarget := t.urlArtworkPathWithTier(sourceID, location, tier)
+	downData, downErr := t.awaitFuncBuild(ctx, "url-art-down|"+sourceID+"|"+locHash+"|s"+strconv.Itoa(tier), func() ([]byte, error) {
+		return buildThumbnailFromBytesWithSize(artworkData, tier)
+	})
+	if downErr != nil {
+		return nil, false, nil
+	}
+	t.recordThumbFileIfGenMatchesWithFlags(sourceID, gen, tierTarget, downData, ThumbFlagRemote|ThumbFlagArtwork)
+	if asset, openErr := t.openURLFile(tierTarget, baseVer, tier); openErr == nil {
+		return asset, true, nil
+	}
+	return t.openOrMemoryAsset(tierTarget, etagWithTier(baseVer, tier), downData, false), true, nil
 }

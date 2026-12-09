@@ -505,23 +505,30 @@ describe('library add queue duplicate confirmation', () => {
  * 队列里预填的猜测值会在提交时把那个名字覆盖掉。
  */
 describe('library add queue url entries', () => {
-  it('链接入队为 url 类型，重复检查走 URL 来源且不准备文件预览', async () => {
-    const prepareFilePreview = vi.fn<LibraryRuntime['resources']['prepareFilePreview']>()
+  it('链接入队为 url 类型，重复检查走 URL 来源并准备待导入链接预览', async () => {
+    const prepareFilePreview = vi.fn<LibraryRuntime['resources']['prepareFilePreview']>(async location => ({
+      kind: location.endsWith('.jpg') ? ResourceKind.ResourceKindImage : ResourceKind.ResourceKindWeb,
+      token: location.endsWith('.jpg') ? 'tok-url-img' : '',
+      media_url: location.endsWith('.jpg') ? location : '',
+      thumbnail_url: location.endsWith('.jpg') ? '/pending-resource-thumbnail/tok-url-img' : ''
+    }))
     const findLocationMatches = vi.fn<LibraryRuntime['resources']['findLocationMatches']>(async () => [])
     const queue = createQueue(createRuntime({ prepareFilePreview, findLocationMatches }))
 
-    await queue.enqueueURL('https://example.com/article')
+    await queue.enqueueURL('https://example.com/photo.jpg')
+    await Promise.resolve()
 
-    expect(findLocationMatches).toHaveBeenCalledWith('https://example.com/article', SourceType.SourceTypeURL)
-    expect(prepareFilePreview).not.toHaveBeenCalled()
+    expect(findLocationMatches).toHaveBeenCalledWith('https://example.com/photo.jpg', SourceType.SourceTypeURL)
+    expect(prepareFilePreview).toHaveBeenCalledWith('https://example.com/photo.jpg')
     expect(queue.queue.value).toHaveLength(1)
     expect(queue.queue.value[0]).toMatchObject({
       kind: 'url',
-      resourceKind: ResourceKind.ResourceKindWeb,
+      resourceKind: ResourceKind.ResourceKindImage,
       title: '',
-      location: 'https://example.com/article',
-      previewToken: null,
-      mediaUrl: null
+      location: 'https://example.com/photo.jpg',
+      previewToken: 'tok-url-img',
+      mediaUrl: 'https://example.com/photo.jpg',
+      thumbnailUrl: '/pending-resource-thumbnail/tok-url-img'
     })
   })
 

@@ -2,11 +2,13 @@ package remote
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 func TestGetStreamConditionalHeadersAnd304(t *testing.T) {
@@ -65,5 +67,64 @@ func TestGetStreamConditionalHeadersAnd304(t *testing.T) {
 	var statusErr *HTTPStatusError
 	if !errors.As(err, &statusErr) || statusErr.HTTPStatus() != http.StatusForbidden {
 		t.Fatalf("expected HTTPStatusError 403, got %v", err)
+	}
+}
+
+func TestNewFetcherUsesHTTP2PooledTransportAndParsesRetryAfter(t *testing.T) {
+	f := NewFetcher()
+	tr, ok := f.client.Transport.(*http.Transport)
+	if !ok {
+		t.Fatalf("expected *http.Transport, got %T", f.client.Transport)
+	}
+	if !tr.ForceAttemptHTTP2 || tr.MaxIdleConnsPerHost != defaultMaxIdleConnsPerHost {
+		t.Fatalf("unexpected transport settings: ForceAttemptHTTP2=%v MaxIdleConnsPerHost=%d", tr.ForceAttemptHTTP2, tr.MaxIdleConnsPerHost)
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/seconds" {
+			w.Header().Set("Retry-After", "4")
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		w.Header().Set("Retry-After", time.Now().Add(3*time.Second).UTC().Format(http.TimeFormat))
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	defer srv.Close()
+
+	_, err := f.GetStreamWithMeta(context.Background(), srv.URL+"/seconds")
+	var statusErr *HTTPStatusError
+	if !errors.As(err, &statusErr) || statusErr.StatusCode != http.StatusTooManyRequests || statusErr.RetryAfter != 4*time.Second {
+		t.Fatalf("expected 429 with RetryAfter=4s, got %+v (%v)", statusErr, err)
+	}
+
+	_, err = f.GetStreamWithMeta(context.Background(), srv.URL+"/httpdate")
+	statusErr = nil
+	if !errors.As(err, &statusErr) || statusErr.StatusCode != http.StatusTooManyRequests || statusErr.RetryAfter <= 0 || statusErr.RetryAfter > 5*time.Second {
+		t.Fatalf("expected 429 with HTTP-date RetryAfter in (0,5s], got %+v (%v)", statusErr, err)
+	}
+}
+
+func TestPooledTransportNegotiatesHTTP2OverTLS(t *testing.T) {
+	var negotiatedProto string
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		negotiatedProto = r.Proto
+		w.Header().Set("Content-Type", "image/png")
+		_, _ = w.Write([]byte("ok"))
+	}))
+	srv.EnableHTTP2 = true
+	srv.StartTLS()
+	defer srv.Close()
+
+	tr := newPooledTransport(nil)
+	tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
+	f := &Fetcher{client: &http.Client{Timeout: 5 * time.Second, Transport: tr}}
+
+	res, err := f.GetStreamWithMeta(context.Background(), srv.URL+"/asset")
+	if err != nil {
+		t.Fatalf("GetStreamWithMeta HTTP/2 error: %v", err)
+	}
+	_ = res.Body.Close()
+	if negotiatedProto != "HTTP/2.0" {
+		t.Fatalf("negotiatedProto=%q, want HTTP/2.0", negotiatedProto)
 	}
 }

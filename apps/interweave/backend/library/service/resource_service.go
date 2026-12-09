@@ -72,8 +72,8 @@ func (s *ResourceService) emitEvent(name string, data any) {
 }
 
 // 准备待添加文件的展示分类与短期媒体/缩略图读取授权（由 core 决定授权类型）。
-func (s *ResourceService) PrepareFilePreview(_ context.Context, inputPath string) (*FilePreviewDTO, error) {
-	prepared, err := s.core.PrepareFilePreview(inputPath)
+func (s *ResourceService) PrepareFilePreview(ctx context.Context, inputPath string) (*FilePreviewDTO, error) {
+	prepared, err := s.core.PrepareFilePreviewContext(ctx, inputPath)
 	if err != nil {
 		return nil, err
 	}

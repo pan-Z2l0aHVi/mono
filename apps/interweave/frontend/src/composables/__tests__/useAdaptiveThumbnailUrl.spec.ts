@@ -181,4 +181,43 @@ describe('useAdaptiveThumbnailUrl', () => {
       host.remove()
     }
   })
+
+  it('syncCachedComplete waits for img.decode() on non-active tier-swap slot', async () => {
+    const targetRef = ref<HTMLElement | null>(null)
+    const width = ref(200)
+    const height = ref(150)
+    const { slots, activeSlot, onSlotLoad, syncCachedComplete } = useAdaptiveThumbnailUrl({
+      targetRef,
+      baseUrl: () => '/resource-thumbnail/src-cache-decode',
+      fallbackWidth: width,
+      fallbackHeight: height
+    })
+    onSlotLoad(activeSlot.value)
+    const prevActive = activeSlot.value
+
+    width.value = 900
+    height.value = 600
+    await nextTick()
+    const nextSlot: 0 | 1 = prevActive === 0 ? 1 : 0
+    const nextSrc = slots.value[nextSlot].src!
+
+    let resolveDecode!: () => void
+    const decodePromise = new Promise<void>(resolve => {
+      resolveDecode = resolve
+    })
+    const fakeImg = {
+      getAttribute: (name: string) => (name === 'src' ? nextSrc : null),
+      complete: true,
+      naturalWidth: 960,
+      decode: () => decodePromise
+    } as unknown as HTMLImageElement
+
+    syncCachedComplete(fakeImg, nextSlot)
+    expect(activeSlot.value).toBe(prevActive)
+
+    resolveDecode()
+    await decodePromise
+    await nextTick()
+    expect(activeSlot.value).toBe(nextSlot)
+  })
 })

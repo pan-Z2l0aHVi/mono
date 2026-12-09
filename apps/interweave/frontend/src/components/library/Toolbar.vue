@@ -296,7 +296,7 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
           >
             <web-ui-option value="all" label="全部来源">全部来源</web-ui-option>
             <web-ui-option value="file" label="本地文件">本地文件</web-ui-option>
-            <web-ui-option value="url" label="链接">链接</web-ui-option>
+            <web-ui-option value="url" label="网络链接">网络链接</web-ui-option>
           </web-ui-select>
         </label>
 

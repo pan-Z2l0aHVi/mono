@@ -18,11 +18,12 @@ import (
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/internal/formatprobe"
 )
 
-// 常规浏览器请求头：避免站点因自定义 UA 后缀或缺失 Accept 头直接 403 拒绝探测。
+// 常规浏览器请求头：使用 Safari UA（不携带 Chrome Sec-CH-UA 也不会触发 Cloudflare 403 challenge），
+// 同时避免站点因自定义 UA 后缀或缺失 Accept 头直接 403 拒绝探测。
 const (
-	userAgent      = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-	acceptHeader   = "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8"
-	acceptLanguage = "zh-CN,zh;q=0.9,en;q=0.8"
+	DefaultUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Safari/605.1.15"
+	acceptHeader     = "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8"
+	acceptLanguage   = "zh-CN,zh;q=0.9,en;q=0.8"
 )
 
 // 只保存 URL 的基础展示上下文，不保存远程正文。
@@ -74,7 +75,7 @@ func (f *Fetcher) FetchURL(ctx context.Context, targetURL string) (*URLMetadata,
 		return nil, ReachabilityUnknown, err
 	}
 
-	req.Header.Set("User-Agent", userAgent)
+	req.Header.Set("User-Agent", DefaultUserAgent)
 	req.Header.Set("Accept", acceptHeader)
 	req.Header.Set("Accept-Language", acceptLanguage)
 
@@ -89,8 +90,9 @@ func (f *Fetcher) FetchURL(ctx context.Context, targetURL string) (*URLMetadata,
 		// 不应将正常链接直接标为「失效」；404/410/5xx 等仍判为明确不可用。
 		switch resp.StatusCode {
 		case http.StatusUnauthorized, http.StatusForbidden, http.StatusMethodNotAllowed, http.StatusTeapot, http.StatusTooManyRequests:
+			// 401/403/405/418/429 的响应体通常是错误页或 WAF challenge（text/html），
+			// 不能写入 ContentType，否则会污染 .mp4/.jpg/.mp3 等直链的类型判定。
 			meta := &URLMetadata{
-				ContentType:  mediaTypeOf(resp.Header.Get("Content-Type")),
 				EmbedBlocked: isEmbedBlocked(resp.Header),
 			}
 			return meta, ReachabilityAvailable, nil
@@ -444,7 +446,7 @@ func (r *remoteRangeReader) fetch(pos int64, want int) ([]byte, error) {
 	if err != nil {
 		return nil, io.EOF
 	}
-	req.Header.Set("User-Agent", userAgent)
+	req.Header.Set("User-Agent", DefaultUserAgent)
 	req.Header.Set("Accept", acceptHeader)
 	req.Header.Set("Accept-Language", acceptLanguage)
 	req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", start, end))

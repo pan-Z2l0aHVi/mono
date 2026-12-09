@@ -266,8 +266,8 @@ func TestFetcher_FetchURL_AntiBotStatusRemainsAvailable(t *testing.T) {
 			if reachability != remote.ReachabilityAvailable {
 				t.Fatalf("expected ReachabilityAvailable for %d, got %v", status, reachability)
 			}
-			if meta == nil || meta.ContentType != "text/html" {
-				t.Fatalf("expected metadata with content_type text/html, got %+v", meta)
+			if meta == nil || meta.ContentType != "" {
+				t.Fatalf("expected empty content_type for %d error/challenge page, got %+v", status, meta)
 			}
 		})
 	}
