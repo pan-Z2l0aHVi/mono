@@ -1,13 +1,32 @@
 {
   "name": "@greypan/codeblock-sandbox",
-  "version": "0.0.0",
-  "description": "框架无关的同源 iframe 代码块沙箱：Host 状态机、Guest 引导与 Vite 按需分包插件",
+  "version": "1.0.0",
+  "description": "Framework-agnostic same-origin iframe codeblock sandbox: core protocol, host SDK, client runtime, and Vite plugin",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pan-Z2l0aHVi/mono.git"
+  },
+  "keywords": [
+    "sandbox",
+    "iframe",
+    "codeblock",
+    "vite",
+    "vite-plugin",
+    "docs"
+  ],
   "type": "module",
+  "files": [
+    "dist"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.mts",
       "import": "./dist/index.mjs"
+    },
+    "./core": {
+      "types": "./dist/core.d.mts",
+      "import": "./dist/core.mjs"
     },
     "./client": {
       "types": "./dist/client.d.mts",
@@ -19,10 +38,17 @@
     }
   },
   "sideEffects": false,
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "scripts": {
     "build": "vp pack",
     "test": "vp test run",
     "dev": "vp pack --watch --clean=false"
+  },
+  "dependencies": {
+    "@greypan/js-kit": "workspace:*"
   },
   "devDependencies": {
     "@greypan/md-to-meta": "workspace:*",
@@ -38,7 +64,6 @@
       "optional": true
     }
   },
-  "private": true,
   "engines": {
     "node": ">=20.11.0"
   }

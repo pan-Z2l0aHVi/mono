@@ -1,18 +1,13 @@
 import type { UserConfig } from 'vite-plus'
 
 export default {
-  pack: [
-    {
-      entry: 'src/index.ts',
-      dts: true
+  pack: {
+    entry: {
+      index: 'src/index.ts',
+      core: 'src/core/index.ts',
+      client: 'src/client/index.ts',
+      vite: 'src/vite/index.ts'
     },
-    {
-      entry: 'src/client.ts',
-      dts: true
-    },
-    {
-      entry: 'src/vite.ts',
-      dts: true
-    }
-  ]
+    dts: true
+  }
 } satisfies UserConfig
