@@ -2032,15 +2032,15 @@ const jsonResponse = (payload, status = 200) => ({
       schemaName: 'idle_ok',
       schema: finalSchema,
       stream: true,
-      timeoutMs: 500,
-      idleTimeoutMs: 60,
+      timeoutMs: 3000,
+      idleTimeoutMs: 250,
       fetchImpl: async () => ({
         ok: true,
         status: 200,
         headers: { get: name => (name.toLowerCase() === 'content-type' ? 'text/event-stream' : null) },
         body: (async function* () {
-          for (let i = 0; i < 4; i += 1) {
-            await sleep(25)
+          for (let i = 0; i < 5; i += 1) {
+            await sleep(70)
             yield encoder.encode(
               `event: response.reasoning_summary_text.delta\ndata: ${JSON.stringify({
                 type: 'response.reasoning_summary_text.delta',
@@ -2048,7 +2048,7 @@ const jsonResponse = (payload, status = 200) => ({
               })}\n\n`
             )
           }
-          await sleep(25)
+          await sleep(70)
           yield encoder.encode(
             `event: response.output_text.delta\ndata: ${JSON.stringify({
               type: 'response.output_text.delta',
@@ -2122,8 +2122,8 @@ const jsonResponse = (payload, status = 200) => ({
           schemaName: 'total_cap',
           schema: finalSchema,
           stream: true,
-          timeoutMs: 90,
-          idleTimeoutMs: 200,
+          timeoutMs: 180,
+          idleTimeoutMs: 500,
           fetchImpl: async () => ({
             ok: true,
             status: 200,
