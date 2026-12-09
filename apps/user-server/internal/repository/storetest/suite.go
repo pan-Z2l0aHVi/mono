@@ -380,8 +380,9 @@ func RunSuite(t *testing.T, factory Factory) {
 		if err != nil {
 			t.Fatalf("CleanupExpired(bounded) failed: %v", err)
 		}
-		if !statsBounded.AcquiredLock || !statsBounded.HitBatchLimitPerTable || statsBounded.BatchesExecuted < 2 {
-			t.Fatalf("expected batch limit hit and >=2 batches across tables, got %+v", statsBounded)
+		if !statsBounded.AcquiredLock || !statsBounded.HitBatchLimitPerTable ||
+			statsBounded.DeletedRefreshTokens != 2 || statsBounded.DeletedUserSessions != 2 || statsBounded.BatchesExecuted != 2 {
+			t.Fatalf("expected batch limit hit with 2 deleted per table and 2 batches, got %+v", statsBounded)
 		}
 
 		// Drain remaining expired items with higher maxBatches.
@@ -389,8 +390,9 @@ func RunSuite(t *testing.T, factory Factory) {
 		if err != nil {
 			t.Fatalf("CleanupExpired(drain) failed: %v", err)
 		}
-		if !statsDrain.AcquiredLock || statsDrain.HitBatchLimitPerTable {
-			t.Fatalf("expected clean drain without hitting limit, got %+v", statsDrain)
+		if !statsDrain.AcquiredLock || statsDrain.HitBatchLimitPerTable ||
+			statsDrain.DeletedRefreshTokens != 1 || statsDrain.DeletedUserSessions != 1 || statsDrain.BatchesExecuted != 2 {
+			t.Fatalf("expected clean drain of remaining 1 item per table in 2 batches, got %+v", statsDrain)
 		}
 
 		// Long-lived session remains intact.

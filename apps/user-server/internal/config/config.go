@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	minSecretBytes = 32
+	MinSecretBytes = 32
 	redactedValue  = "[REDACTED]"
 )
 
@@ -171,16 +171,16 @@ func (c Config) Validate() error {
 	if strings.TrimSpace(c.DatabaseURL) == "" {
 		return fmt.Errorf("DATABASE_URL is required")
 	}
-	if len(c.JWTSecret) < minSecretBytes {
-		return fmt.Errorf("JWT_SECRET must be at least %d bytes", minSecretBytes)
+	if len(c.JWTSecret) < MinSecretBytes {
+		return fmt.Errorf("JWT_SECRET must be at least %d bytes", MinSecretBytes)
 	}
 	if strings.TrimSpace(c.JWTIssuer) == "" {
 		return fmt.Errorf("JWT_ISSUER must not be empty")
 	}
 
 	if c.GRPCAddr != "" {
-		if len(c.GRPCInternalToken) < minSecretBytes {
-			return fmt.Errorf("GRPC_INTERNAL_TOKEN must be at least %d bytes when GRPC_ADDR is enabled", minSecretBytes)
+		if len(c.GRPCInternalToken) < MinSecretBytes {
+			return fmt.Errorf("GRPC_INTERNAL_TOKEN must be at least %d bytes when GRPC_ADDR is enabled", MinSecretBytes)
 		}
 		if c.GRPCInternalToken == c.JWTSecret {
 			return fmt.Errorf("GRPC_INTERNAL_TOKEN must not equal JWT_SECRET")

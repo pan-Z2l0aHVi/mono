@@ -325,6 +325,10 @@ func TestLogoutAllEndpoint(t *testing.T) {
 	var second authTokensResponse
 	_ = json.Unmarshal(rec.Body.Bytes(), &second)
 
+	if rec := doJSON(t, router, http.MethodGet, "/v1/users/me", first.AccessToken, nil); rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on first session before logout-all, got %d body=%s", rec.Code, rec.Body.String())
+	}
+
 	if rec := doJSON(t, router, http.MethodPost, "/v1/auth/logout-all", first.AccessToken, nil); rec.Code != http.StatusNoContent {
 		t.Fatalf("expected 204 logout-all, got %d body=%s", rec.Code, rec.Body.String())
 	}

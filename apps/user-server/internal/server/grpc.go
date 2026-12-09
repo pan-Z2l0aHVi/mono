@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/pan-Z2l0aHVi/mono/apps/user-server/internal/config"
 	"github.com/pan-Z2l0aHVi/mono/apps/user-server/internal/domain"
 	userv1 "github.com/pan-Z2l0aHVi/mono/apps/user-server/internal/gen/user/v1"
 	"github.com/pan-Z2l0aHVi/mono/apps/user-server/internal/service"
@@ -38,11 +39,9 @@ type GRPCOptions struct {
 	ServerOptions []grpc.ServerOption
 }
 
-const minGRPCInternalTokenBytes = 32
-
 func NewGRPCServer(opts GRPCOptions) (*grpc.Server, *health.Server, error) {
-	if len(opts.InternalToken) < minGRPCInternalTokenBytes {
-		return nil, nil, fmt.Errorf("internal token must be at least %d bytes", minGRPCInternalTokenBytes)
+	if len(opts.InternalToken) < config.MinSecretBytes {
+		return nil, nil, fmt.Errorf("internal token must be at least %d bytes", config.MinSecretBytes)
 	}
 	if opts.Logger == nil {
 		opts.Logger = slog.Default()
