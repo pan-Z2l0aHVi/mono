@@ -3,15 +3,17 @@
 	order rate_limit before reverse_proxy
 
 	# Direct-to-VPS mode (default):
-	# Caddy treats the direct TCP peer IP as `{http.vars.client_ip}` and overwrites
-	# incoming X-Forwarded-For headers from untrusted clients.
+	# Rate-limit zones below key on `{remote_host}` (the direct TCP peer IP), so no
+	# `trusted_proxies` block is required and untrusted `X-Forwarded-For` headers are
+	# ignored for rate limiting.
 	#
 	# Behind Cloudflare / CDN mode:
-	# Uncomment and populate `trusted_proxies` with your CDN IP ranges so
-	# `{http.vars.client_ip}` reflects the real end-user IP instead of CDN edge IPs:
+	# 1. Uncomment and populate `trusted_proxies` with your CDN IP ranges:
 	# servers {
 	# 	trusted_proxies static <cdn-cidr-1> <cdn-cidr-2>
 	# }
+	# 2. Switch `key {remote_host}` in every `rate_limit` zone below to
+	#    `key {http.vars.client_ip}` so limits apply per end-user IP rather than CDN edge IP.
 }
 
 {$USER_SERVER_DOMAIN} {
@@ -28,12 +30,12 @@
 			match {
 				path /v1/auth/login /v1/auth/register /v1/auth/change-password
 			}
-			key {http.vars.client_ip}
+			key {remote_host}
 			events 10
 			window 1m
 		}
 		zone user_api_default {
-			key {http.vars.client_ip}
+			key {remote_host}
 			events 120
 			window 1m
 		}
@@ -55,7 +57,7 @@
 
 	rate_limit {
 		zone analytics_ingest {
-			key {http.vars.client_ip}
+			key {remote_host}
 			events 60
 			window 1m
 		}

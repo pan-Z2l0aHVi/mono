@@ -7,6 +7,7 @@ on:
       - 'apps/*-server/**'
       - '.github/workflows/backend-verify.yml'
       - '.github/workflows/backend-images.yml'
+      - '.mise.toml'
 
 permissions:
   contents: read
@@ -54,12 +55,26 @@ jobs:
               echo "::error::Service '${svc}' is missing from backend-images.yml ALLOWLIST"
               exit 1
             fi
+            if ! awk '
+              /^[[:space:]]*options:[[:space:]]*$/ { in_opts=1; next }
+              in_opts && /^[[:space:]]*-[[:space:]]+/ {
+                gsub(/^[[:space:]]*-[[:space:]]+/, "")
+                gsub(/[[:space:]]*$/, "")
+                if ($0 == svc) { found=1; exit 0 }
+                next
+              }
+              in_opts { in_opts=0 }
+              END { exit(found ? 0 : 1) }
+            ' svc="${svc}" .github/workflows/backend-images.yml; then
+              echo "::error::Service '${svc}' is missing from backend-images.yml workflow_dispatch.inputs.service.options"
+              exit 1
+            fi
           done
 
           git fetch origin "$BASE_REF" || true
           CHANGED="$(git diff --name-only "origin/${BASE_REF}...HEAD")"
           SELECTED=()
-          if echo "$CHANGED" | grep -Eq '^\.github/workflows/backend-(verify|images)\.yml$'; then
+          if echo "$CHANGED" | grep -Eq '^(\.github/workflows/backend-(verify|images)\.yml|\.mise\.toml)$'; then
             SELECTED=("${ALLOWLIST[@]}")
           else
             for svc in "${ALLOWLIST[@]}"; do

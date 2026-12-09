@@ -87,7 +87,7 @@ jobs:
               CHANGED="$(git diff --name-only "${BEFORE_SHA}..${SHA}")"
             fi
 
-            if echo "$CHANGED" | grep -qx '.github/workflows/backend-images.yml'; then
+            if echo "$CHANGED" | grep -Eq '^(\.github/workflows/backend-images\.yml|\.mise\.toml)$'; then
               SELECTED=("${ALLOWLIST[@]}")
             else
               for svc in "${ALLOWLIST[@]}"; do
