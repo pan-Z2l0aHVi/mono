@@ -90,7 +90,7 @@ func ensureMonthPartition(ctx context.Context, conn *pgx.Conn, tbl partitionedTa
 		return nil
 	}
 	if isSQLState(err, pgLockNotAvailCode) || isSQLState(err, pgDeadlockCode) {
-		logger.Warn("partition creation skipped due to lock timeout", "parent", tbl.parent, "partition", partName)
+		logger.Warn("partition creation skipped due to lock contention", "parent", tbl.parent, "partition", partName, "sqlstate", sqlState(err), "error", err)
 		return nil
 	}
 	if !isSQLState(err, pgCheckViolationCode) {
@@ -130,7 +130,7 @@ func ensureMonthPartition(ctx context.Context, conn *pgx.Conn, tbl partitionedTa
 
 	if err := migrateDefaultAndAttach(ctx, conn, tbl, partName, monthStart, monthEnd); err != nil {
 		if isSQLState(err, pgLockNotAvailCode) || isSQLState(err, pgDeadlockCode) {
-			logger.Warn("default partition migration skipped due to lock timeout", "parent", tbl.parent, "partition", partName)
+			logger.Warn("default partition migration skipped due to lock contention", "parent", tbl.parent, "partition", partName, "sqlstate", sqlState(err), "error", err)
 			return nil
 		}
 		return fmt.Errorf("migrate default partition into %s: %w", partName, err)
@@ -277,6 +277,13 @@ func releaseLock(conn *pgx.Conn, lockID int64) error {
 }
 
 func isSQLState(err error, code string) bool {
+	return sqlState(err) == code
+}
+
+func sqlState(err error) string {
 	var pgErr *pgconn.PgError
-	return errors.As(err, &pgErr) && pgErr.Code == code
+	if errors.As(err, &pgErr) {
+		return pgErr.Code
+	}
+	return ""
 }
