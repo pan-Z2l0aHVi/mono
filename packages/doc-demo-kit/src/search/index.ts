@@ -1,5 +1,6 @@
-import { createExpandingFieldController } from './expanding-field'
-import { COMPONENT_SUBDOC_CATALOG, NAV_SECTIONS, type NavSection } from './nav'
+import { bindExpandingField } from '@greypan/web-ui/expanding-field'
+
+import type { NavSection } from '../nav'
 
 export interface SearchItem {
   path: string
@@ -7,17 +8,6 @@ export interface SearchItem {
   en: string
   keywords?: string
 }
-
-/**
- * 壳页（首页 / 快速开始 / 更新日志）的搜索条目：两端曾各硬编码一份，收进 kit 后
- * `searchNavigation` 直接以此为默认 pages，接线只剩一次调用。中文是数据（搜索索引），
- * 不进 wuchale。
- */
-export const SHELL_NAV_PAGES: readonly SearchItem[] = Object.freeze([
-  { path: '/home', zh: '组件总览', en: 'Components' },
-  { path: '/getting-started', zh: '快速开始', en: 'Getting Started', keywords: 'quick start' },
-  { path: '/changelog', zh: '更新日志', en: 'Changelog' }
-])
 
 /** 将任意导航树展平为搜索索引条目。 */
 export function createNavSearchItems<Id extends string>(sections: readonly NavSection<Id>[]): SearchItem[] {
@@ -31,26 +21,16 @@ export function createNavSearchItems<Id extends string>(sections: readonly NavSe
   )
 }
 
-const componentItems: SearchItem[] = [
-  ...createNavSearchItems(NAV_SECTIONS),
-  ...COMPONENT_SUBDOC_CATALOG.map(sub => ({
-    path: `/components/${sub.canonicalParent}/${sub.slug}`,
-    zh: sub.title,
-    en: sub.title,
-    keywords: sub.extraKeywords ? `${sub.zhName} ${sub.extraKeywords}` : sub.zhName
-  }))
-]
-
-/** 搜索导航项目；空查询不产生结果。pages 缺省用壳页 + 组件导航的全集。 */
+/** 搜索导航项目；空查询不产生结果。支持传入平铺 `items` 与可选导航树 `sections`。 */
 export function searchNavigation<Id extends string = never>(
   query: string,
-  pages: readonly SearchItem[] = SHELL_NAV_PAGES,
+  items: readonly SearchItem[],
   sections?: readonly NavSection<Id>[]
 ): SearchItem[] {
   const needle = query.trim().toLocaleLowerCase()
   if (!needle) return []
-  const items = sections ? createNavSearchItems(sections) : componentItems
-  return [...pages, ...items].filter(item =>
+  const corpus = sections ? [...items, ...createNavSearchItems(sections)] : items
+  return corpus.filter(item =>
     [item.zh, item.en, item.keywords].some(value => value?.toLocaleLowerCase().includes(needle))
   )
 }
@@ -77,7 +57,8 @@ export interface SearchSnapshot {
 }
 
 export interface SearchControllerOptions {
-  pages?: readonly SearchItem[]
+  /** 搜索条目源：支持静态列表或每次重算时读取的 getter（如从路由器实时读取）。 */
+  items: readonly SearchItem[] | (() => readonly SearchItem[])
   onOpenChange: (open: boolean) => void
   navigateLinks?: (event: KeyboardEvent, input: HTMLElement, links: readonly HTMLAnchorElement[]) => boolean | void
 }
@@ -101,10 +82,11 @@ const ARROW_DOWN_KEY = 'ArrowDown'
 /**
  * demo 头部搜索栏的共享状态机与交互控制器：
  * 统一持有 query/displayQuery/panelOpen 状态、expanding-field 焦点/外点/Escape 策略、
- * 结果面板键盘导航与点击收起判定。React 与 Vue 宿主仅保留薄视图与框架事件绑定。
+ * 结果面板键盘导航与点击收起判定。宿主仅保留薄视图与框架事件绑定。
  */
 export function createSearchController(options: SearchControllerOptions): SearchController {
-  const pages = options.pages ?? SHELL_NAV_PAGES
+  const { items } = options
+  const readItems: () => readonly SearchItem[] = typeof items === 'function' ? items : () => items
   const listeners = new Set<() => void>()
   let onOpenChange = options.onOpenChange
 
@@ -131,9 +113,7 @@ export function createSearchController(options: SearchControllerOptions): Search
 
   let snapshot: SearchSnapshot = computeSnapshot()
 
-  const expandingField = createExpandingFieldController({
-    getField: () => inputEl,
-    getControls: () => controlsEl,
+  const expandingField = bindExpandingField({
     close: () => onOpenChange(false)
   })
 
@@ -146,7 +126,7 @@ export function createSearchController(options: SearchControllerOptions): Search
       panelOpen,
       hasQuery,
       popoverOpen: open && panelOpen && hasQuery,
-      matches: Object.freeze(searchNavigation(displayQuery, pages))
+      matches: Object.freeze(searchNavigation(displayQuery, readItems()))
     })
   }
 

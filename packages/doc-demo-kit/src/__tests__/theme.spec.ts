@@ -7,7 +7,7 @@ import {
   SIDEBAR_WIDTH_STORAGE_KEY,
   THEME_APPEARANCE_STORAGE_KEY,
   THEME_MOTION_STORAGE_KEY
-} from '../theme'
+} from '../app-shell/theme'
 
 describe('主题存储键', () => {
   it('键名是两端共同的落盘键，改动等于丢掉已有偏好', () => {

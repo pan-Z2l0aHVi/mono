@@ -1,27 +1,25 @@
 const ESCAPE_KEY = 'Escape'
 
 export interface ExpandingFieldBinding {
-  getField(): HTMLElement | null | undefined
-  getControls(): HTMLElement | null | undefined
   close(): void
   onEscapeClose?: () => void
 }
 
-export interface ExpandingFieldController {
+export interface ExpandingFieldHandle {
   attachControls(element: HTMLElement | null | undefined): void
   attachField(element: HTMLElement | null | undefined): void
   dispose(): void
 }
 
 /**
- * 头部工具条里「展开式字段」（搜索框）的开关与焦点收尾策略（框架无关内部原语）。
+ * 工具条里「展开式字段」（如搜索框、筛选框）的开关与焦点收尾原语。
  *
  * 1. 按在 `controls`（字段与同级控件容器）内时不收起，保证同级控件点击照常派发；
  *    按在容器外或键盘 Tab 离开时收起；
  * 2. 容器内点击结束后把焦点交还字段；若动作弹出独立层（焦点移出容器），字段收起让位；
  * 3. 字段本体的 Escape 触发关闭。
  */
-export function createExpandingFieldController(binding: ExpandingFieldBinding): ExpandingFieldController {
+export function bindExpandingField(binding: ExpandingFieldBinding): ExpandingFieldHandle {
   let pressedInsideControls = false
   let listeningWindowPointer = false
   let currentControls: HTMLElement | null = null
@@ -60,8 +58,7 @@ export function createExpandingFieldController(binding: ExpandingFieldBinding): 
   }
 
   function onControlsPointerDown(event: Event) {
-    const fieldElement = binding.getField()
-    if (fieldElement && event.target instanceof Node && fieldElement.contains(event.target)) return
+    if (currentField && event.target instanceof Node && currentField.contains(event.target)) return
     pressedInsideControls = true
     attachWindowPointerListeners()
   }
@@ -74,20 +71,17 @@ export function createExpandingFieldController(binding: ExpandingFieldBinding): 
   function onControlsClick() {
     detachWindowPointerListeners()
     pressedInsideControls = false
-    const fieldElement = binding.getField()
-    const controlsElement = binding.getControls()
     const activeElement = document.activeElement
     if (
       activeElement !== null &&
       activeElement !== document.body &&
-      controlsElement !== null &&
-      controlsElement !== undefined &&
-      !controlsElement.contains(activeElement)
+      currentControls !== null &&
+      !currentControls.contains(activeElement)
     ) {
       binding.close()
       return
     }
-    fieldElement?.focus()
+    currentField?.focus()
   }
 
   function onFieldFocusOut(event: FocusEvent) {
@@ -95,8 +89,7 @@ export function createExpandingFieldController(binding: ExpandingFieldBinding): 
       pressedInsideControls = false
       return
     }
-    const controlsElement = binding.getControls()
-    if (event.relatedTarget instanceof Node && controlsElement?.contains(event.relatedTarget)) return
+    if (event.relatedTarget instanceof Node && currentControls?.contains(event.relatedTarget)) return
     binding.close()
   }
 

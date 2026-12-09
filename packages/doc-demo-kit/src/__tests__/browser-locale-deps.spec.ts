@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vite-plus/test'
 
-import { detectLocale } from '../detect'
 import { createBrowserLocaleDependencies } from '../locale'
+import { detectLocale } from '../locale/detect'
 
 /*
  * 两端逐字重复的浏览器默认值（偏好读写、navigator 语言、document.lang）收进 kit 后，

@@ -131,7 +131,7 @@ export function classifyChangedFiles(changedFiles, cwd, base, head) {
       /^apps\/[^/]+-demo\//.test(file) ||
       file.startsWith('packages/md-to-meta/') ||
       /^packages\/[^/]+\/docs\//.test(file) ||
-      file === 'packages/doc-demo-kit/src/nav.ts' ||
+      file === 'packages/doc-demo-kit/src/web-ui-catalog/index.ts' ||
       /^packages\/[^/]+\/(?:README(?:\.[A-Z]+)?\.md|CHANGELOG\.md)$/.test(file)
   )
 

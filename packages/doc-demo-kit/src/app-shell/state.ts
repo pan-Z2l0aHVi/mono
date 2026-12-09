@@ -12,10 +12,12 @@ import {
   type ThemeMotion
 } from './theme'
 
+export type { ThemeAppearance, ThemeMotion }
+
 /** 移动端 drawer 的宽度：shell 状态统一派生，两端不再各写一份字面量。 */
 export const MOBILE_SIDEBAR_WIDTH = 'min(320px, 80vw)'
 
-export interface ShellStateSnapshot {
+export interface AppShellStateSnapshot {
   appearance: ThemeAppearance
   motion: ThemeMotion
   sidebarCollapsed: boolean
@@ -29,12 +31,12 @@ export interface ShellStateSnapshot {
   searchOpen: boolean
 }
 
-export interface ShellStateController {
+export interface AppShellState {
   /**
    * 状态快照：整体引用只在提交时更换，框架侧按引用相等跳过无关渲染
    * （React `useSyncExternalStore` 要求 getSnapshot 稳定，Vue 侧按同一约定同步 ref）。
    */
-  getSnapshot: () => ShellStateSnapshot
+  getSnapshot: () => AppShellStateSnapshot
   subscribe: (listener: () => void) => () => void
   /** select 的 change 值原样进来：合法才提交并持久化，非法静默忽略（受控宿主保持已提交值）。 */
   setAppearance: (value: unknown) => void
@@ -79,7 +81,7 @@ function readStoredValue(key: string): unknown {
 }
 
 /** 创建 shell 状态机：appearance / motion / sidebar 的持久化、校验、事件过滤与派生都在这一份实现里。 */
-export function createShellState(): ShellStateController {
+export function createAppShellState(): AppShellState {
   function readValidated<T>(key: string, validate: (value: unknown) => value is T, fallback: T): T {
     const value = readStoredValue(key)
     return validate(value) ? value : fallback
@@ -93,7 +95,7 @@ export function createShellState(): ShellStateController {
   let desktopSidebarWidth = readValidated(SIDEBAR_WIDTH_STORAGE_KEY, isSidebarWidth, DEFAULT_SIDEBAR_WIDTH_PX)
   let mobile = false
 
-  let snapshot: ShellStateSnapshot
+  let snapshot: AppShellStateSnapshot
   const listeners = new Set<() => void>()
 
   function recompute() {

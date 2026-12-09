@@ -1,5 +1,7 @@
 import type { MetaNode } from '@greypan/md-to-meta'
 
+import type { DemoThunk } from '../codeblock'
+
 import { resolveReadmeLinks } from './readme'
 /** demo 站的语种：中文是源语种，英文没有文件名后缀。 */
 export type DemoLocale = 'zh-CN' | 'en'
@@ -55,8 +57,6 @@ export function createMetaLoader({ modules, resolve }: MetaLoaderOptions): MetaL
   }
   return { loadMeta, loadMetaDocs }
 }
-
-import type { DemoThunk } from './codeblock'
 
 const resolvedDemos = new WeakMap<DemoThunk, unknown>()
 const pendingDemoLoads = new WeakMap<DemoThunk, Promise<unknown>>()

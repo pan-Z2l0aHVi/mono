@@ -217,7 +217,7 @@ function hasExecutableTokens(code: string): boolean {
  * - 保留空行、注释与 2 空格无分号风格，并通过公开 `reportDiagnostics` 校验衍生 JS 语法合法性；
  * - 纯类型片段（擦除后无有效 JS token）自动返回空数组。
  */
-export function deriveJsFromTs(fence: FenceDeriveInput): readonly DerivedFence[] {
+export function tsToJs(fence: FenceDeriveInput): readonly DerivedFence[] {
   if (fence.lang !== 'ts') return []
   if (fence.meta && NO_DERIVE_RE.test(fence.meta)) return []
 
@@ -248,7 +248,7 @@ export function deriveJsFromTs(fence: FenceDeriveInput): readonly DerivedFence[]
   })
   if (check.diagnostics && check.diagnostics.length > 0) {
     const messages = check.diagnostics.map(d => ts.flattenDiagnosticMessageText(d.messageText, '\n')).join('; ')
-    throw new Error(`deriveJsFromTs 产出非法 JS 语法：${messages}`)
+    throw new Error(`tsToJs 产出非法 JS 语法：${messages}`)
   }
 
   return [{ lang: 'js', code: formatted }]

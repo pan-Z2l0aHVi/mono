@@ -1,9 +1,9 @@
-export const TILT_MAX_DEGREES = 8
-export const TILT_PERSPECTIVE_PX = 800
+const TILT_MAX_DEGREES = 8
+const TILT_PERSPECTIVE_PX = 800
 export const DEFAULT_DURATION_MS = 300
 
 /** 阴影颜色既可能是 #RRGGBBAA，也可能是 rgb()/rgba()，两种都要能按比例调浅。只用于 `fadeShadow` 的 replace。 */
-export const SHADOW_COLOR = /#[0-9a-f]{3,8}|rgba?\([^)]*\)/gi
+const SHADOW_COLOR = /#[0-9a-f]{3,8}|rgba?\([^)]*\)/gi
 
 /** 只有精确指针设备才启用倾斜；触屏与「减少动态效果」偏好下保持静态。 */
 export function tiltEnabled(disabled = false, reducedMotion?: boolean): boolean {

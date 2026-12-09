@@ -1,6 +1,6 @@
 import '@/assets/global.css'
 
-import { setViewport } from '@greypan/doc-demo-kit/testing.viewport'
+import { setViewport } from '@greypan/doc-demo-kit/testing/viewport'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { defineComponent, h, nextTick } from 'vue'

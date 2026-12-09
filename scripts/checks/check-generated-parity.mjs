@@ -166,7 +166,10 @@ test('React 与 Vue 组件页均收敛为无同级 layout 的嵌套动态路由'
 })
 
 test('NAV_SECTIONS 声明的组件 slug 唯一且所有 docs 与 subdoc 归属均有效', () => {
-  const navSource = fs.readFileSync(path.join(root, 'packages', 'doc-demo-kit', 'src', 'nav.ts'), 'utf8')
+  const navSource = fs.readFileSync(
+    path.join(root, 'packages', 'doc-demo-kit', 'src', 'web-ui-catalog', 'index.ts'),
+    'utf8'
+  )
   const entryPattern = /\{\s*path:\s*'\/components\/([a-z0-9-]+)'[^}]*?(?:docs:\s*\[([^\]]+)\])?\s*\}/gu
   const seenSlugs = new Set()
   const docsBySlug = new Map()

@@ -3,15 +3,13 @@ import appScrollbarsOptions from '@greypan/app-scrollbars'
 import {
   contentEndGutter,
   DOC_CONTENT_CLASS,
-  findComponentRoute,
-  findComponentSubdoc,
   isComponentGroupActive,
   isNavActive,
   NAV_ITEM_CLASS,
-  NAV_SECTIONS,
   NAV_SECTION_TITLE_CLASS,
   scrollActiveSidebarLink
 } from '@greypan/doc-demo-kit'
+import { findComponentRoute, findComponentSubdoc, NAV_SECTIONS } from '@greypan/doc-demo-kit/web-ui-catalog'
 import type { WebUiEvent, WebUiLayout, WebUiSelect } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui'
 import {

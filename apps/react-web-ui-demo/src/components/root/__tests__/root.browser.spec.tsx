@@ -1,6 +1,6 @@
 import '@/assets/global.css'
 
-import { setViewport } from '@greypan/doc-demo-kit/testing.viewport'
+import { setViewport } from '@greypan/doc-demo-kit/testing/viewport'
 import {
   toast,
   type WebUiIcon,

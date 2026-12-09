@@ -3,7 +3,8 @@ import path from 'node:path'
 
 import { describe, expect, it } from 'vite-plus/test'
 
-import { NAV_SECTIONS, type NavItem, type NavSection } from './nav'
+import type { NavItem, NavSection } from '../nav'
+import { NAV_SECTIONS } from '../web-ui-catalog'
 
 /** 宿主注入的语料目录；kit 不硬编码仓库路径。 */
 export interface NavCorpusContractOptions<Id extends string = string> {

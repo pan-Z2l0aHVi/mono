@@ -19,7 +19,7 @@
  * 等价实现在 `packages/web-ui/src/shared/test-utils/viewport.ts`。`test-utils` 不在
  * `@greypan/web-ui` 的 `exports` 里（那是内部测试基础设施，不是发布面），而把它加进
  * exports 会把测试辅助代码变成公开契约。两个 demo 的同名副本已收敛到本文件
- * （`@greypan/doc-demo-kit/testing.viewport`）；web-ui 自己的那份留在包内 test-utils，
+ * （`@greypan/doc-demo-kit/testing/viewport`）；web-ui 自己的那份留在包内 test-utils，
  * 等待语义、预算与错误文案以本文件为对齐基准，改语义要两边一起改。
  */
 import { page } from 'vite-plus/test/browser'

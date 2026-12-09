@@ -3,10 +3,8 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import {
   createCodeblockController,
-  createRouteExampleDocs,
   fenceGroupInfo,
   groupedMetaNodes,
-  isFlavorPair,
   searchNavigation,
   TS_JS_FLAVORS,
   tsJsFlavorOf,
@@ -29,13 +27,13 @@ describe('TS/JS flavor 与围栏组元数据', () => {
     expect(tsJsFlavorOf('bash')).toBeNull()
   })
 
-  it('isFlavorPair 仅允许 meta 相等或主 flavor 在前单边带 meta 配对', () => {
+  it('groupedMetaNodes 仅允许 meta 相等或主 flavor 在前单边带 meta 配对', () => {
     const opts = { flavorOf: tsJsFlavorOf, primaryFlavor: 'ts' }
-    expect(isFlavorPair(code('ts', 'a', 'demo=url'), code('js', 'b'), opts)).toBe(true)
-    expect(isFlavorPair(code('ts', 'a', 'demo=url'), code('js', 'b', 'demo=url'), opts)).toBe(true)
-    expect(isFlavorPair(code('ts', 'a', 'demo=url'), code('js', 'b', 'demo=other'), opts)).toBe(false)
-    expect(isFlavorPair(code('ts', 'a'), code('js', 'b', 'demo=url'), opts)).toBe(false)
-    expect(isFlavorPair(code('js', 'a', 'demo=url'), code('ts', 'b'), opts)).toBe(false)
+    expect(groupedMetaNodes([code('ts', 'a', 'demo=url'), code('js', 'b')], opts)).toHaveLength(1)
+    expect(groupedMetaNodes([code('ts', 'a', 'demo=url'), code('js', 'b', 'demo=url')], opts)).toHaveLength(1)
+    expect(groupedMetaNodes([code('ts', 'a', 'demo=url'), code('js', 'b', 'demo=other')], opts)).toHaveLength(2)
+    expect(groupedMetaNodes([code('ts', 'a'), code('js', 'b', 'demo=url')], opts)).toHaveLength(2)
+    expect(groupedMetaNodes([code('js', 'a', 'demo=url'), code('ts', 'b')], opts)).toHaveLength(2)
   })
 
   it('groupedMetaNodes 保持二维数组返回，fenceGroupInfo 提取组级 meta 与 singleFlavor', () => {
@@ -73,14 +71,11 @@ describe('TS/JS flavor 与围栏组元数据', () => {
     controller.dispose()
   })
 
-  it('createRouteExampleDocs 与 searchNavigation 支持自定义命名空间导航树', () => {
+  it('searchNavigation 支持自定义命名空间导航树', () => {
     const sections: readonly NavSection<'js-kit' | 'browser-kit'>[] = [
       { id: 'js-kit', items: [{ path: '/js-kit/shortcut', label: 'shortcut', zhName: '安全调用' }] },
       { id: 'browser-kit', items: [{ path: '/browser-kit/shortcut', label: 'shortcut', zhName: '事件监听' }] }
     ]
-    const resolveDocs = createRouteExampleDocs(sections, item => item.path.replace(/^\//, ''))
-    expect(resolveDocs('/js-kit/shortcut')).toEqual(['js-kit/shortcut'])
-    expect(resolveDocs('/browser-kit/shortcut')).toEqual(['browser-kit/shortcut'])
 
     const hits = searchNavigation('事件', [], sections)
     expect(hits).toHaveLength(1)

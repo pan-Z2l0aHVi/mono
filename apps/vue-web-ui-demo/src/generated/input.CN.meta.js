@@ -294,6 +294,7 @@ const meta = [
   { label: 'p', content: "<code>disabled</code> 与表单级禁用（外层 <code>&lt;fieldset disabled></code>）都让输入与校验退出：<code>required</code> 与 <code>type=\"email\"</code> 的判定（<code>valueMissing</code> / <code>typeMismatch</code>）交给宿主 <code>&lt;form></code>，禁用时不拦截提交。" },
   { label: 'p', content: "<code>readonly</code> 同样让校验退出：<code>required readonly</code> 的空值拦不下提交。" },
   { label: 'p', content: "<code>form.reset()</code> 按挂载时的初值回填。" },
+  { label: 'p', content: "对于工具条中的展开式输入字段（如可收起的搜索框），若希望点击同级控件时不提前收起并在点击后归还焦点、焦点移出容器或进入独立弹层时自动关闭并支持 <code>Escape</code> 退出，可使用 <code>bindExpandingField({ close, onEscapeClose? })</code>，通过 <code>attachField()</code> / <code>attachControls()</code> 绑定字段与控件容器。可从 <code>@greypan/web-ui</code> 或无副作用子路径 <code>@greypan/web-ui/expanding-field</code> 导入。" },
   { label: 'h3', id: 'section-20', content: "布局" },
   { label: 'p', content: "宿主是 inline-block，<code>full</code> 时铺满父容器。输入区高度取 <code>--wui-control-size</code>（<code>36px</code>），圆角取 <code>--wui-radius-control</code>（胶囊）；<code>variant=\"secondary\"</code> 改用浅灰实体底色，<code>variant=\"ghost\"</code> 去掉边框、背景与描边环。" },
   { label: 'p', content: "文字取 <code>--wui-font-size</code>，粗指针设备上不小于 <code>16px</code>，避免 iOS Safari 聚焦时缩放页面。" },

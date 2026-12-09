@@ -1,8 +1,7 @@
+import type { IconifyIcon } from '@iconify/types'
+
 // Brand artwork: https://github.com/gilbarbara/logos
-export const PACKAGE_MANAGER_ICONS: Record<
-  string,
-  { body: string; width: number; height: number; left?: number; top?: number }
-> = {
+export const PACKAGE_MANAGER_ICONS: Readonly<Record<string, IconifyIcon>> = {
   npm: {
     body: '<g> <polygon fill="#C12127" points="0 256 0 0 256 0 256 256"></polygon> <polygon fill="#FFFFFF" points="48 48 208 48 208 208 176 208 176 80 128 80 128 208 48 208"></polygon> </g>',
     left: 0,

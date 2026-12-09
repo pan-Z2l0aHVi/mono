@@ -1,7 +1,7 @@
 import '@/assets/global.css'
 import 'virtual:mdm-theme.css'
 
-import { setViewport } from '@greypan/doc-demo-kit/testing.viewport'
+import { setViewport } from '@greypan/doc-demo-kit/testing/viewport'
 import { MDM_TABLE_WRAP_CLASS } from '@greypan/md-to-meta/contract'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vite-plus/test'

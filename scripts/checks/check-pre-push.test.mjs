@@ -63,6 +63,14 @@ const scriptPath = path.join(import.meta.dirname, 'check-pre-push.mjs')
   const generatedSource = classifyChangedFiles(['packages/web-ui/docs/button.md'], repoRoot, 'HEAD', 'HEAD')
   assert.equal(generatedSource.touchesGeneratedSources, true)
 
+  const navSource = classifyChangedFiles(
+    ['packages/doc-demo-kit/src/web-ui-catalog/index.ts'],
+    repoRoot,
+    'HEAD',
+    'HEAD'
+  )
+  assert.equal(navSource.touchesGeneratedSources, true)
+
   const rootConfig = classifyChangedFiles(['vite.config.ts'], repoRoot, 'HEAD', 'HEAD')
   assert.equal(rootConfig.touchesRootFullConfig, true)
 

@@ -4,9 +4,9 @@ import type { MetaNode } from '@greypan/md-to-meta'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vite-plus/test'
 
-import { detectLocale, type LocaleDetectDependencies } from '../detect'
-import type { DemoLocale, MetaDocs } from '../examples'
+import type { DemoLocale, MetaDocs } from '../content/loader'
 import { createLocaleController, createShellLocaleLoader } from '../locale'
+import { detectLocale, type LocaleDetectDependencies } from '../locale/detect'
 
 const docs: MetaDocs = new Map([['button', [fromPartial<MetaNode>({ label: 'p', content: 'button' })]]])
 

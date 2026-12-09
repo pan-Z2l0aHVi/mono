@@ -3,7 +3,7 @@
  * `@greypan/web-ui/icons` 的 coolicons:heading-*-bulk 生成资产）。
  * 图标绝对定位悬挂进左侧 gutter，标题文字起始位置保持不变。
  *
- * scroll-margin-top 与 `DOC_HEADING_SCROLL_MARGIN`（layout.ts）同值：前者给原生锚点落点，
+ * scroll-margin-top 与 `DOC_HEADING_SCROLL_MARGIN`（content/nodes.ts）同值：前者给原生锚点落点，
  * 后者给 vue-router 的 hash 滚动。
  */
 .mdm-markdown .mdm-heading {

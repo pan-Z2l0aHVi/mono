@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vite-plus/test'
 
-import { deriveJsFromTs } from '../derive-js'
+import { tsToJs } from '../ts-to-js'
 
-describe('deriveJsFromTs', () => {
+describe('tsToJs', () => {
   it('忽略非 ts 围栏与带 no-derive 标记的围栏', () => {
-    expect(deriveJsFromTs({ lang: 'js', code: 'const a = 1' })).toEqual([])
-    expect(deriveJsFromTs({ lang: 'bash', code: 'pnpm build' })).toEqual([])
-    expect(deriveJsFromTs({ lang: 'ts', meta: 'no-derive', code: 'class Service { x = 1 }' })).toEqual([])
-    expect(deriveJsFromTs({ lang: 'ts', meta: 'sandbox no-derive', code: 'const x: number = 1' })).toEqual([])
+    expect(tsToJs({ lang: 'js', code: 'const a = 1' })).toEqual([])
+    expect(tsToJs({ lang: 'bash', code: 'pnpm build' })).toEqual([])
+    expect(tsToJs({ lang: 'ts', meta: 'no-derive', code: 'class Service { x = 1 }' })).toEqual([])
+    expect(tsToJs({ lang: 'ts', meta: 'sandbox no-derive', code: 'const x: number = 1' })).toEqual([])
   })
 
   it('纯类型声明与纯注释擦除后返回空数组（自动豁免）', () => {
@@ -20,7 +20,7 @@ describe('deriveJsFromTs', () => {
       '',
       'type Id = User["id"]'
     ].join('\n')
-    expect(deriveJsFromTs({ lang: 'ts', code: pureTypes })).toEqual([])
+    expect(tsToJs({ lang: 'ts', code: pureTypes })).toEqual([])
   })
 
   it('擦除混合类型导入、泛型、断言并保留段落空行与 2 空格无分号风格', () => {
@@ -38,7 +38,7 @@ describe('deriveJsFromTs', () => {
       'console.log(value)'
     ].join('\n')
 
-    const result = deriveJsFromTs({ lang: 'ts', meta: 'sandbox', code: tsCode })
+    const result = tsToJs({ lang: 'ts', meta: 'sandbox', code: tsCode })
     expect(result).toHaveLength(1)
     expect(result[0]?.lang).toBe('js')
     expect(result[0]?.code).toBe(
@@ -70,7 +70,7 @@ describe('deriveJsFromTs', () => {
       '[1, 2].forEach(n => console.log(n, msg))'
     ].join('\n')
 
-    const result = deriveJsFromTs({ lang: 'ts', code: tsCode })
+    const result = tsToJs({ lang: 'ts', code: tsCode })
     expect(result).toHaveLength(1)
     expect(result[0]?.code).toContain('const a = 1;')
     expect(result[0]?.code).toContain('`head ${x}\n\nmid ${y}\n\ntail`')

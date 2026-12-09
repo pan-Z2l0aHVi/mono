@@ -1,25 +1,13 @@
-export interface NavItem {
-  readonly path: string
-  /** 组件名（Button / Input …），两版都不译。 */
-  readonly label: string
-  /** 中文关键词（按钮 / 输入框 …）：搜索用，不是渲染文案（wuchale 只扫宿主 src，见下）。 */
-  readonly zhName: string
-  /** 该路由及其子路由允许挂载的 ExampleDoc 组件列表；缺省时由路径尾段推导为 `[basename]`。 */
-  readonly docs?: readonly string[]
-}
+import type { NavItem, NavSection } from '../nav'
+import { createNavSearchItems, type SearchItem } from '../search'
 
 export type NavSectionId = 'general' | 'layout' | 'form' | 'display' | 'feedback'
-
-export interface NavSection<Id extends string = NavSectionId> {
-  readonly id: Id
-  readonly items: readonly NavItem[]
-}
 
 /**
  * 章节标题的中文文案（通用 / 布局 / 表单 / 展示 / 反馈）留在宿主：wuchale 只扫宿主 src，
  * 文案进了共享包就既提取不到、也翻译不了。这里只给结构与顺序。
  */
-function section(id: NavSectionId, items: NavItem[]): NavSection {
+function section(id: NavSectionId, items: NavItem[]): NavSection<NavSectionId> {
   return Object.freeze({
     id,
     items: Object.freeze(
@@ -28,8 +16,8 @@ function section(id: NavSectionId, items: NavItem[]): NavSection {
   })
 }
 
-/** 两端渲染的是同一份导航数据，冻结后一端误改会立即暴露，而不是静默改掉另一端的导航。 */
-export const NAV_SECTIONS: readonly NavSection[] = Object.freeze([
+/** `react-web-ui-demo` 与 `vue-web-ui-demo` 共享的组件导航目录；冻结防止一端误改。 */
+export const NAV_SECTIONS: readonly NavSection<NavSectionId>[] = Object.freeze([
   section('general', [
     { path: '/components/button', label: 'Button', zhName: '按钮', docs: ['button', 'button-group'] },
     { path: '/components/icon', label: 'Icon', zhName: '图标' }
@@ -137,7 +125,7 @@ export const COMPONENT_SUBDOC_CATALOG: readonly ComponentSubdocMeta[] = Object.f
 
 const SUBDOC_META_BY_SLUG = new Map(COMPONENT_SUBDOC_CATALOG.map(meta => [meta.slug, meta] as const))
 
-export const LEGACY_COMPONENT_REDIRECTS: ReadonlyMap<string, string> = new Map(
+const LEGACY_COMPONENT_REDIRECTS: ReadonlyMap<string, string> = new Map(
   COMPONENT_SUBDOC_CATALOG.map(meta => [meta.slug, `/components/${meta.canonicalParent}/${meta.slug}`] as const)
 )
 
@@ -221,20 +209,6 @@ const COMPONENT_ROUTES_BY_SLUG = (() => {
   return map
 })()
 
-/** 根据任意导航树构造路由到 ExampleDoc 文档键集合的查询器。 */
-export function createRouteExampleDocs<Id extends string>(
-  sections: readonly NavSection<Id>[],
-  defaultKeyOf: (item: NavItem) => string = item => item.path.split('/').at(-1)!
-): (pathname: string) => readonly string[] {
-  const routeDocsMap = new Map<string, readonly string[]>(
-    sections.flatMap(s => s.items.map(item => [item.path, Object.freeze(item.docs ?? [defaultKeyOf(item)])] as const))
-  )
-  return (pathname: string): readonly string[] => {
-    const normalized = pathname.length > 1 ? pathname.replace(/\/$/, '') : pathname
-    return routeDocsMap.get(normalized) ?? []
-  }
-}
-
 /**
  * 按组件 slug（如 `button`）或路径（`/components/button`、`/components/button/`）查找组件页条目；
  * 仅做精确匹配（不做 trim 或大小写归一化），未登记返回 undefined。
@@ -280,22 +254,21 @@ export function routeExampleDocs(pathname: string): readonly string[] {
   return subdoc ? [subdoc.doc] : []
 }
 
-/** 章节标题的排版类；折叠时宿主自行追加 `sr-only`，只保留给读屏的标题。 */
-export const NAV_SECTION_TITLE_CLASS =
-  'px-2.5 pt-3 pb-1 text-[12px] font-medium tracking-wide text-(--wui-color-text-secondary)'
+/** `web-ui` 文档站壳页（首页 / 快速开始 / 更新日志）的搜索条目。 */
+export const WEB_UI_SHELL_PAGES: readonly SearchItem[] = Object.freeze([
+  { path: '/home', zh: '组件总览', en: 'Components' },
+  { path: '/getting-started', zh: '快速开始', en: 'Getting Started', keywords: 'quick start' },
+  { path: '/changelog', zh: '更新日志', en: 'Changelog' }
+])
 
-// active 浅色底色由 control 档与 #1b1b30 混合：默认 92%，hover 86%，按下 75%，越按越深；
-// 深色不跟——sidebar 在深色是 #2c2c2e，亮灰会读成一条高亮带，仍走 control 档。
-// 底色不参与过渡：hover / active / selected 之间直接切换，点下与选中的落点立刻可见。
-export const NAV_ITEM_CLASS =
-  'flex items-center gap-2 min-w-9 min-h-9 px-2.5 border-0 rounded-full cursor-pointer text-left text-(--wui-color-text) active:bg-[rgb(27_27_48/0.12)] dark:active:bg-white/15 data-[active=true]:bg-[color-mix(in_srgb,var(--wui-color-surface-control,#e5e5eb)_92%,#1b1b30)] data-[active=true]:hover:bg-[color-mix(in_srgb,var(--wui-color-surface-control,#e5e5eb)_86%,#1b1b30)] data-[active=true]:active:bg-[color-mix(in_srgb,var(--wui-color-surface-control,#e5e5eb)_75%,#1b1b30)] dark:data-[active=true]:bg-[color-mix(in_srgb,var(--wui-color-surface-control,#dfdfdf)_90%,var(--wui-color-text,#1b1b1b))] dark:data-[active=true]:hover:bg-[color-mix(in_srgb,var(--wui-color-surface-control,#dfdfdf)_90%,var(--wui-color-text,#1b1b1b))] dark:data-[active=true]:active:bg-[color-mix(in_srgb,var(--wui-color-surface-control,#dfdfdf)_70%,var(--wui-color-text,#1b1b1b))]'
-
-/** 精确匹配当前路径，或匹配它的尾斜杠写法。 */
-export function isNavActive(pathname: string, path: string): boolean {
-  return pathname === path || pathname === `${path}/`
-}
-
-/** 命中父组件路径或其任一子文档路径时返回 true（用于侧栏折叠组自动展开）。 */
-export function isComponentGroupActive(pathname: string, path: string): boolean {
-  return isNavActive(pathname, path) || pathname.startsWith(`${path}/`)
-}
+/** `web-ui` 文档站全量搜索索引（壳页 + 组件导航 + 子组件文档）。 */
+export const WEB_UI_SEARCH_ITEMS: readonly SearchItem[] = Object.freeze([
+  ...WEB_UI_SHELL_PAGES,
+  ...createNavSearchItems(NAV_SECTIONS),
+  ...COMPONENT_SUBDOC_CATALOG.map(sub => ({
+    path: `/components/${sub.canonicalParent}/${sub.slug}`,
+    zh: sub.title,
+    en: sub.title,
+    keywords: sub.extraKeywords ? `${sub.zhName} ${sub.extraKeywords}` : sub.zhName
+  }))
+])

@@ -1,6 +1,6 @@
 {
   "extends": "@greypan/tsconfig/node.json",
-  "include": ["vite.config.*", "src/testing.ts", "src/nav-corpus.ts", "src/derive-js.ts"],
+  "include": ["vite.config.*", "src/testing/index.ts", "src/testing/nav-corpus.ts", "src/ts-to-js/**/*"],
   "compilerOptions": {
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.node.tsbuildinfo"
   }

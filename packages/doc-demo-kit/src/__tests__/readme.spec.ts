@@ -1,7 +1,7 @@
 import type { MetaNode } from '@greypan/md-to-meta'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { resolveReadmeLinks } from '../readme'
+import { resolveReadmeLinks } from '../content/readme'
 
 const MARKER = '<span aria-hidden="true">↗</span>'
 

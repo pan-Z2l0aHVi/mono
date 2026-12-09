@@ -1,4 +1,4 @@
-import { findComponentSubdoc } from '@greypan/doc-demo-kit'
+import { findComponentSubdoc } from '@greypan/doc-demo-kit/web-ui-catalog'
 import { createFileRoute, notFound } from '@tanstack/react-router'
 
 import ExampleDoc from '@/components/example-doc'

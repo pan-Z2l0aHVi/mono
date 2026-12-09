@@ -6,6 +6,6 @@
 - **全围栏落盘与 `codeblock.moduleLangs` 分离**：所有围栏都按内容 hash 落盘到 `codeblock/<hash>.<ext>`（拒绝含路径分隔符或空白的语言名）；`codeblock.moduleLangs` 只控制是否在 meta 里注入静态字面 `load: () => import(...)`（禁止动态变量 `import(path)` 以保 Rollup 切 chunk）。
 - **逐字节一致与高亮自证**：落盘代码为围栏 `trimEnd() + '\n'`，不参与 lint/format；生成期高亮自证（剥行号槽与标签后逐字等于输入）失败即 `fail`，运行时 `./runtime` 的 `highlightRuntime` 失配则回退纯文本。类名常量统一从 [`src/contract.ts`](./src/contract.ts) 导出，不抄字符串。
 - **浏览器入口零 Node 依赖**：`./runtime` 模块图不得触及 `node:` 内建（由 `runtime-graph` 测试钉住）；Node 依赖全部留在 `./generate`、`./vite`、`./node-hash`。
-- **防构建死循环与测试只读**：落盘必须经 `writeIfChanged`（无条件覆写会破坏 Turbo 缓存并在 dev 触发 watcher 死循环）；插件实例化时将 `VITEST` 解析为固定 `mode: 'check' | 'write'`，测试期只判不改；不要让 spec import 整个宿主 `vite.config.ts`。
+- **防构建死循环与测试只读**：落盘必须经 `writeIfChanged`（无条件覆写会破坏 Turbo 缓存并在 dev 触发 watcher 死循环）；插件实例化时将 `VITEST` 解析为固定 `mode: 'check' | 'write'`，测试期只判不改；spec 直接构造最小测试配置，避免 import 宿主 `vite.config.ts`。
 - **meta 模块 lint-clean**：禁止匿名 default export（写 `const meta = [...]` + `export default meta`）。
 - **深色选择器权重**：`darkSelector` 由宿主传入，深色块选择器权重更高，浅色侧需跨外观生效的属性须在深色块同值声明。

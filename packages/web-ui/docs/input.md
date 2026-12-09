@@ -500,6 +500,8 @@ The clear button triggers the same discrete change, dispatching `input` and `cha
 
 `form.reset()` restores the value from mount time.
 
+For an expandable toolbar field (such as a collapsible search input) whose sibling controls must stay clickable without prematurely collapsing the field, use `bindExpandingField({ close, onEscapeClose? })` and attach the field and its controls container via `attachField()` / `attachControls()`. It keeps the field open and restores focus when clicking sibling controls, closes when focus leaves the container or moves into an external overlay, and handles `Escape`. Import it from `@greypan/web-ui` or the side-effect-free `@greypan/web-ui/expanding-field` subpath.
+
 ### Layout
 
 The host is inline-block; with `full` it fills the parent. The input area takes its height from `--wui-control-size` (`36px`) and its radius from `--wui-radius-control` (pill); `variant="secondary"` uses a soft gray filled background, and `variant="ghost"` removes the border, background, backdrop blur, shadow, and ring.

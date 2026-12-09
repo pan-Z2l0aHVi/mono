@@ -3,9 +3,8 @@ import type { MetaNode } from '@greypan/md-to-meta'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { COPY_IDLE_DELAY, createCodeblockController, createCopyFeedback } from '../codeblock'
-import type { Flavor } from '../flavor'
-import type { CodeblockVariant } from '../install'
+import { COPY_IDLE_DELAY, createCodeblockController, createCopyFeedback, type CodeblockVariant } from '../codeblock'
+import type { Flavor } from '../codeblock/flavor'
 
 describe('复制反馈', () => {
   beforeEach(() => {
