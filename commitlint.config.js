@@ -83,6 +83,7 @@ export default {
       'react-web-ui-demo',
       'vue-web-ui-demo',
       'dev-kit-demo',
+      'analytics-server',
       'user-server',
       'app-scrollbars',
       'browser-kit',

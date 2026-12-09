@@ -1,0 +1,11 @@
+{
+  "name": "@greypan/analytics-server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "go build -o bin/analytics-server ./cmd/server",
+    "dev": "go run ./cmd/server",
+    "test": "go test -race -count=1 ./..."
+  }
+}

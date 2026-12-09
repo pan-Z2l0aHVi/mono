@@ -359,9 +359,12 @@ function main() {
     mustRun('pnpm', ['exec', 'vp', 'check'], { cwd: repoRoot })
     mustRun('pnpm', ['run', 'check-stylelint'], { cwd: repoRoot })
     if (nativeInterweave) {
+      // check-go discovers all go.mod directories (interweave, user-server, analytics-server)
       mustRun('pnpm', ['run', 'check-go'], { cwd: repoRoot })
     } else {
+      // non-native hosts skip apps/interweave; vet pure-Go services explicitly
       mustRun('go', ['vet', './...'], { cwd: path.join(repoRoot, 'apps/user-server') })
+      mustRun('go', ['vet', './...'], { cwd: path.join(repoRoot, 'apps/analytics-server') })
     }
     mustRun('pnpm', ['run', 'check-pack'], { cwd: repoRoot })
     mustRun('pnpm', buildTurboTestArgs({ affected: false, nativeInterweave }), { cwd: repoRoot })
@@ -384,6 +387,9 @@ function main() {
     if (routing.goFiles.length > 0) {
       if (routing.goFiles.some(f => f.startsWith('apps/user-server/'))) {
         mustRun('go', ['vet', './...'], { cwd: path.join(repoRoot, 'apps/user-server') })
+      }
+      if (routing.goFiles.some(f => f.startsWith('apps/analytics-server/'))) {
+        mustRun('go', ['vet', './...'], { cwd: path.join(repoRoot, 'apps/analytics-server') })
       }
       if (routing.goFiles.some(f => f.startsWith('apps/interweave/'))) {
         const distExists = fs.existsSync(path.join(repoRoot, 'apps/interweave/frontend/dist'))
