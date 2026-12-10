@@ -20,8 +20,11 @@ export const AUTO_MERGE_TRIGGER_WORKFLOW_PATHS = Object.freeze([
 export const WAILS_VERIFY_SCOPED_WORKSPACE_PATHS = Object.freeze({
   '@greypan/monorepo-kit': Object.freeze([
     'packages/monorepo-kit/package.json',
+    'packages/monorepo-kit/vite.config.ts',
     'packages/monorepo-kit/src/vite/**',
-    '!packages/monorepo-kit/src/vite/__tests__/**'
+    '!packages/monorepo-kit/src/vite/__tests__/**',
+    'packages/monorepo-kit/src/shared/**',
+    '!packages/monorepo-kit/src/shared/__tests__/**'
   ])
 })
 

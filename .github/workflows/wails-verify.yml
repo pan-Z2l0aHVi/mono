@@ -24,12 +24,15 @@ on:
       - 'packages/js-kit/**'
       - 'packages/deps-reload/**'
       # 前端 vite.config.ts 仅在配置求值期静态导入 @greypan/monorepo-kit/vite（build 阶段 config hook
-      # 为 no-op）；收窄到 package.json 与 src/vite/**（并排除 __tests__），避免修改 turbo/workspace/policy
-      # 或 vite 单测时误触发三端原生 Wails 构建；其传递依赖 src/shared/{errors,workspace-root} 与
-      # packages/monorepo-kit/vite.config.ts 的破坏性改动由 ci.yml Build 兜底（详见 workflow-topology.mjs）。
+      # 为 no-op）；收窄到 package.json、vite.config.ts、src/vite/** 与其传递依赖 src/shared/**（并排除
+      # 各自 __tests__），既覆盖 Windows/macOS 跨平台路径解析回归，又避免修改 turbo/workspace/policy 等
+      # 无关源码或单测时误触发三端原生 Wails 构建（收窄白名单与拓扑校验见 workflow-topology.mjs）。
       - 'packages/monorepo-kit/package.json'
+      - 'packages/monorepo-kit/vite.config.ts'
       - 'packages/monorepo-kit/src/vite/**'
       - '!packages/monorepo-kit/src/vite/__tests__/**'
+      - 'packages/monorepo-kit/src/shared/**'
+      - '!packages/monorepo-kit/src/shared/__tests__/**'
       - 'packages/tsconfig/**'
       - 'packages/unplugin-web-components/**'
       - 'packages/wuchale-vue/**'

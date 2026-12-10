@@ -1586,10 +1586,19 @@ function workspaceDependencies(manifest) {
     const scopedPaths = WAILS_VERIFY_SCOPED_WORKSPACE_PATHS[name]
     if (scopedPaths) {
       assert.ok(
+        scopedPaths.some(pattern => !pattern.startsWith('!')),
+        `WAILS_VERIFY_SCOPED_WORKSPACE_PATHS[${name}] must declare at least one positive trigger path`
+      )
+      assert.ok(
         !trigger.paths.includes(`${directory}/**`),
         `Wails verification must not use broad ${directory}/** when scoped paths are configured for ${name}`
       )
       for (const requiredPath of scopedPaths) {
+        const barePath = requiredPath.startsWith('!') ? requiredPath.slice(1) : requiredPath
+        assert.ok(
+          barePath.startsWith(`${directory}/`),
+          `Scoped path ${requiredPath} for ${name} must stay within ${directory}/`
+        )
         assert.ok(
           trigger.paths.includes(requiredPath),
           `Wails verification must trigger for scoped dependency path ${requiredPath}`
@@ -1623,6 +1632,21 @@ function workspaceDependencies(manifest) {
     matchesWorkflowTriggerPaths('packages/monorepo-kit/package.json', trigger.paths),
     true,
     'packages/monorepo-kit/package.json changes must still trigger wails-verify.yml'
+  )
+  assert.equal(
+    matchesWorkflowTriggerPaths('packages/monorepo-kit/vite.config.ts', trigger.paths),
+    true,
+    'packages/monorepo-kit/vite.config.ts changes must still trigger wails-verify.yml'
+  )
+  assert.equal(
+    matchesWorkflowTriggerPaths('packages/monorepo-kit/src/shared/workspace-root.ts', trigger.paths),
+    true,
+    'transitive shared helpers imported by monorepo-kit/vite must still trigger wails-verify.yml'
+  )
+  assert.equal(
+    matchesWorkflowTriggerPaths('packages/monorepo-kit/src/shared/__tests__/workspace-root.spec.ts', trigger.paths),
+    false,
+    'shared unit test changes in packages/monorepo-kit must not spuriously trigger wails-verify.yml'
   )
   assert.equal(
     matchesWorkflowTriggerPaths('apps/interweave/main.go', trigger.paths),
