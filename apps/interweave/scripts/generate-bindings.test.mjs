@@ -1,3 +1,4 @@
+// cspell:ignore buildvcs
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -83,6 +84,7 @@ const bindingTaskStart = taskfile.indexOf('  generate:bindings:\n')
 const bindingTaskEnd = taskfile.indexOf('\n  generate:icons:', bindingTaskStart)
 const bindingTask = bindingTaskStart < 0 || bindingTaskEnd < 0 ? '' : taskfile.slice(bindingTaskStart, bindingTaskEnd)
 assert.match(bindingTask, /\n {4}run: once\n/)
+assert.match(bindingTask, /generate-bindings\.mjs --skip-if-frontend-built/)
 assert.doesNotMatch(bindingTask, /\n {4}(?:sources|generates):/)
 
 const appTurbo = JSON.parse(fs.readFileSync(path.join(repoRoot, 'apps/interweave/turbo.json'), 'utf8'))
@@ -269,6 +271,86 @@ try {
   }
   console.log('  6 -d=<dir> and -d <dir> both anchor the guard to the given directory')
 
+  // 7. --skip-if-frontend-built 守卫矩阵与复杂 BUILD_FLAGS 引号透传。
+  {
+    const skipAppRoot = path.join(fixture, 'skip-guard-app')
+    const skipScript = path.join(skipAppRoot, 'scripts', 'generate-bindings.mjs')
+    const skipBindings = path.join(skipAppRoot, 'frontend', 'bindings')
+    const skipDistIndex = path.join(skipAppRoot, 'frontend', 'dist', 'index.html')
+    fs.mkdirSync(path.dirname(skipScript), { recursive: true })
+    fs.mkdirSync(path.join(skipBindings, path.dirname(victim)), { recursive: true })
+    fs.writeFileSync(path.join(skipBindings, victim), 'victim\n')
+    fs.copyFileSync(guardScript, skipScript)
+
+    const runSkipCase = (extraArgs, { skipFrontend = false, withDist = false } = {}) => {
+      if (withDist) {
+        fs.mkdirSync(path.dirname(skipDistIndex), { recursive: true })
+        fs.writeFileSync(skipDistIndex, '<html></html>\n')
+      } else {
+        fs.rmSync(skipDistIndex, { force: true })
+      }
+      fs.rmSync(argsFile, { force: true })
+      const env = {
+        ...process.env,
+        PATH: `${shimDir}${path.delimiter}${process.env.PATH}`,
+        FAKE_MODE: 'normal',
+        FAKE_ARGS_FILE: argsFile,
+        FAKE_DIR_FILE: dirFile
+      }
+      if (skipFrontend) env.SKIP_FRONTEND = '1'
+      else delete env.SKIP_FRONTEND
+      return execFileSync(process.execPath, [skipScript, ...extraArgs], {
+        cwd: skipAppRoot,
+        env,
+        encoding: 'utf8',
+        stdio: 'pipe'
+      })
+    }
+
+    // 7a. SKIP_FRONTEND=1 + dist/index.html 存在 + --skip-if-frontend-built => 跳过 wails3。
+    runSkipCase(['--skip-if-frontend-built', '-f', '-tags production'], { skipFrontend: true, withDist: true })
+    assert.equal(fs.existsSync(argsFile), false, 'skip guard must skip wails3 when dist/index.html exists')
+
+    // 7b. dist/index.html 缺失 => 回退运行 wails3，且不透传 --skip-if-frontend-built。
+    runSkipCase(['--skip-if-frontend-built', '-f', '-tags production'], { skipFrontend: true, withDist: false })
+    assert.equal(fs.existsSync(argsFile), true, 'missing dist/index.html must fall back to running wails3')
+    assert.equal(
+      forwardedArgs().includes('--skip-if-frontend-built'),
+      false,
+      '--skip-if-frontend-built must be consumed and never forwarded to wails3'
+    )
+
+    // 7c. -obfuscated / -obfuscated=true 永不跳过，且原样透传。
+    for (const obfFlag of ['-obfuscated', '-obfuscated=true']) {
+      runSkipCase(['--skip-if-frontend-built', '-f', '-tags production', obfFlag], {
+        skipFrontend: true,
+        withDist: true
+      })
+      assert.equal(fs.existsSync(argsFile), true, `${obfFlag} must never skip wails3`)
+      assert.ok(forwardedArgs().includes(obfFlag), `${obfFlag} must be forwarded to wails3`)
+    }
+
+    // 7d. -obfuscated=false 仍允许跳过。
+    runSkipCase(['--skip-if-frontend-built', '-f', '-tags production', '-obfuscated=false'], {
+      skipFrontend: true,
+      withDist: true
+    })
+    assert.equal(fs.existsSync(argsFile), false, '-obfuscated=false must allow skipping wails3')
+
+    // 7e. 未传 --skip-if-frontend-built 时即使 SKIP_FRONTEND=1 且 dist 存在也永不跳过。
+    runSkipCase(['-f', '-tags production'], { skipFrontend: true, withDist: true })
+    assert.equal(fs.existsSync(argsFile), true, 'omitting --skip-if-frontend-built must never skip wails3')
+
+    // 7f. 含双引号的 BUILD_FLAGS 原样透传无损坏。
+    const complexFlags = '-tags production -trimpath -buildvcs=false -ldflags="-w -s"'
+    runSkipCase(['--skip-if-frontend-built', '-f', complexFlags], { skipFrontend: false, withDist: true })
+    const forwarded = forwardedArgs()
+    const fIndex = forwarded.indexOf('-f')
+    assert.ok(fIndex >= 0, '-f flag must be forwarded')
+    assert.equal(forwarded[fIndex + 1], complexFlags, 'complex quoted BUILD_FLAGS must be forwarded intact')
+    console.log('  7 --skip-if-frontend-built guard matrix and complex quoted BUILD_FLAGS forwarding verified')
+  }
+
   // Wails 的 source checksum 不含 BUILD_FLAGS / OBFUSCATED，因此 bindings generation 必须在每次 native
   // invocation 里运行一次。真实 Task runner + 隔离 stub 驱动模式切换，确认 frontend bundle 不会复用旧绑定。
   {
@@ -306,19 +388,31 @@ tasks:
       path.join(repoRoot, 'apps/interweave/build/Taskfile.yml'),
       path.join(taskRoot, 'build/Taskfile.yml')
     )
-    fs.writeFileSync(path.join(taskRoot, 'scripts/generate-bindings.mjs'), '// fixture entrypoint\n')
+    const realWails3 = (process.env.PATH ?? '')
+      .split(path.delimiter)
+      .map(dir => path.join(dir, 'wails3'))
+      .find(candidate => {
+        try {
+          fs.accessSync(candidate, fs.constants.X_OK)
+          return true
+        } catch {
+          return false
+        }
+      })
+    assert.ok(realWails3, 'wails3 must be available on PATH to run the Taskfile fixture')
+    fs.copyFileSync(guardScript, path.join(taskRoot, 'scripts/generate-bindings.mjs'))
     fs.writeFileSync(path.join(taskRoot, 'frontend/bindings/service.ts'), 'initial\n')
     fs.writeFileSync(path.join(taskRoot, 'go.mod'), 'module taskfixture\n')
     fs.writeFileSync(path.join(taskRoot, 'go.sum'), '')
     fs.writeFileSync(path.join(taskRoot, 'main.go'), 'package main\n')
     fs.writeFileSync(path.join(tools, 'go'), '#!/bin/sh\nexit 0\n')
     fs.writeFileSync(
-      path.join(tools, 'node'),
+      path.join(tools, 'wails3'),
       `#!/bin/sh
-# Taskfile 的 node -e 守卫交给真实 node 执行，只 stub 它调用的 pnpm：
-# skip / fallback 与 PRODUCTION 选择必须由 Taskfile 里的内联代码自身决定。
-if [ "$1" = "-e" ]; then
-  exec "$REAL_NODE" "$@"
+# Taskfile 与真实 generate-bindings.mjs 全部走真实 node 执行：
+# 仅在 wails3 generate bindings 阶段拦截记录，验证 Taskfile 与脚本的联合 skip / fallback 行为。
+if [ "$1" = "task" ]; then
+  exec "$REAL_WAILS3" "$@"
 fi
 printf '%s\\n' "$*" >> "$GENERATOR_CALLS"
 mode=production
@@ -341,7 +435,7 @@ printf '%s|%s\\n' "$command" "$mode" > dist/bundle.txt
 printf '%s|%s\\n' "$command" "$mode" >> "$BUNDLE_CALLS"
 `
     )
-    for (const tool of ['go', 'node', 'pnpm']) fs.chmodSync(path.join(tools, tool), 0o755)
+    for (const tool of ['go', 'wails3', 'pnpm']) fs.chmodSync(path.join(tools, tool), 0o755)
 
     const env = {
       ...process.env,
@@ -350,7 +444,7 @@ printf '%s|%s\\n' "$command" "$mode" >> "$BUNDLE_CALLS"
       TMPDIR: path.join(taskRoot, 'tmp'),
       GENERATOR_CALLS: generatorCalls,
       BUNDLE_CALLS: bundleCalls,
-      REAL_NODE: process.execPath
+      REAL_WAILS3: realWails3
     }
     delete env.SKIP_FRONTEND
     fs.mkdirSync(env.XDG_CACHE_HOME, { recursive: true })
@@ -409,7 +503,7 @@ printf '%s|%s\\n' "$command" "$mode" >> "$BUNDLE_CALLS"
         'multi-architecture dependencies must consume the current production bindings'
       )
 
-      // turbo 已产出 dist 后，wails 内部 bundle 必须让位；但 bindings 依赖仍照常运行。
+      // turbo 已产出 dist 后，wails 内部 bundle 与非混淆 bindings 生成必须一起让位。
       fs.writeFileSync(path.join(taskRoot, 'frontend/index.ts'), 'changed\n')
       fs.writeFileSync(path.join(taskRoot, 'frontend/dist/index.html'), 'already built\n')
       const generatorCallsBeforeSkip = fs.readFileSync(generatorCalls, 'utf8').trim().split('\n').length
@@ -426,11 +520,11 @@ printf '%s|%s\\n' "$command" "$mode" >> "$BUNDLE_CALLS"
       )
       assert.equal(
         fs.readFileSync(generatorCalls, 'utf8').trim().split('\n').length,
-        generatorCallsBeforeSkip + 1,
-        'the bindings dependency must still run when the frontend bundle is skipped'
+        generatorCallsBeforeSkip,
+        'a turbo-built dist must also skip duplicate non-obfuscated bindings generation when SKIP_FRONTEND is set'
       )
 
-      // 兜底：信号成立但 dist 已被移除时仍须照常 bundle，否则会把没有前端资源的二进制当成成功。
+      // 兜底：信号成立但 dist 已被移除时，bindings 生成与 bundle 都必须照常运行。
       fs.rmSync(path.join(taskRoot, 'frontend/dist/index.html'))
       const bundleCallsBeforeFallback = fs.readFileSync(bundleCalls, 'utf8').trim().split('\n').length
       const generatorCallsBeforeFallback = fs.readFileSync(generatorCalls, 'utf8').trim().split('\n').length
@@ -448,6 +542,26 @@ printf '%s|%s\\n' "$command" "$mode" >> "$BUNDLE_CALLS"
         fs.readFileSync(generatorCalls, 'utf8').trim().split('\n').length,
         generatorCallsBeforeFallback + 1,
         'the bindings dependency must run in the fallback path too'
+      )
+
+      // 混淆构建安全闸门：即使 SKIP_FRONTEND=1 且 dist/index.html 存在，OBFUSCATED=true 也必须重新生成 bindings。
+      fs.writeFileSync(path.join(taskRoot, 'frontend/dist/index.html'), 'already built\n')
+      const bundleCallsBeforeObfuscated = fs.readFileSync(bundleCalls, 'utf8').trim().split('\n').length
+      const generatorCallsBeforeObfuscated = fs.readFileSync(generatorCalls, 'utf8').trim().split('\n').length
+      execFileSync(
+        'wails3',
+        ['task', 'common:build:frontend', 'BUILD_FLAGS=-tags wails_obfuscated', 'DEV=false', 'OBFUSCATED=true'],
+        { cwd: taskRoot, env: { ...env, SKIP_FRONTEND: '1' }, encoding: 'utf8', stdio: 'pipe' }
+      )
+      assert.equal(
+        fs.readFileSync(bundleCalls, 'utf8').trim().split('\n').length,
+        bundleCallsBeforeObfuscated,
+        'SKIP_FRONTEND=1 with dist/index.html still skips the frontend bundle'
+      )
+      assert.equal(
+        fs.readFileSync(generatorCalls, 'utf8').trim().split('\n').length,
+        generatorCallsBeforeObfuscated + 1,
+        'OBFUSCATED=true must never skip bindings generation even when SKIP_FRONTEND=1 and dist/index.html exists'
       )
     } finally {
       fs.rmSync(taskRoot, { recursive: true, force: true })

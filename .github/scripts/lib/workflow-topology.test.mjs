@@ -1,4 +1,4 @@
-// cspell:ignore buildvcs ldflags noprofile norc unreviewed GOMODCACHE gomod gobuild libwebkitgtk
+// cspell:ignore buildvcs ldflags noprofile norc unreviewed GOMODCACHE gomod gobuild libwebkitgtk mmacosx
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -294,37 +294,64 @@ function assertPullRequestValidationIsReadOnly(workflow) {
   const pushPathsBlock = ci.match(/ {2}push:\n[\s\S]*? {4}paths:\n((?: {6}- '[^']+'\n)+)/)?.[1] ?? ''
   const pushPaths = [...pushPathsBlock.matchAll(/ {6}- '([^']+)'/g)].map(match => match[1])
   assert.ok(!pushPaths.includes('apps/interweave/**/*.go'), 'ci.yml push.paths must not trigger on every Go file edit')
+  assert.ok(
+    !pushPaths.includes('apps/interweave/build/**'),
+    'ci.yml push.paths must narrow apps/interweave/build/** to Taskfile.yml only so version bumps do not trigger cache warmups'
+  )
   for (const requiredPushPath of [
     '.mise.toml',
     'pnpm-lock.yaml',
     'cspell.json',
     'apps/*/go.mod',
     'apps/*/go.sum',
-    'apps/interweave/build/**',
+    'apps/interweave/build/**/Taskfile.yml',
     '.github/actions/setup-deps/action.yml',
     '.github/workflows/ci.yml',
     '.github/workflows/wails-verify.yml'
   ]) {
     assert.ok(pushPaths.includes(requiredPushPath), `ci.yml push.paths must include ${requiredPushPath}`)
   }
+  const setupDepsAction = fs.readFileSync(path.join(repoRoot, '.github/actions/setup-deps/action.yml'), 'utf8')
+  assert.match(
+    setupDepsAction,
+    /TASKFILE_HASH: \$\{\{ hashFiles\('apps\/interweave\/build\/\*\*\/Taskfile\.yml'\) \}\}/,
+    'ci.yml push.paths must stay aligned with setup-deps TASKFILE_HASH glob'
+  )
   const scopeStep = namedStep(prepareWarm, 'Determine Wails warmup scope')
   for (const wailsPath of [
     '.mise.toml',
     'pnpm-lock.yaml',
     'apps/interweave/go.mod',
     'apps/interweave/go.sum',
-    'apps/interweave/build/',
     '.github/actions/setup-deps/action.yml',
     '.github/workflows/wails-verify.yml'
   ]) {
     const escaped = wailsPath.replaceAll('.', '\\.')
     assert.ok(scopeStep.includes(escaped), `prepare-warm Wails scope must include ${wailsPath}`)
-    const matchingPushPath = wailsPath.endsWith('/') ? `${wailsPath}**` : wailsPath
     const coveredByPushPaths =
-      pushPaths.includes(matchingPushPath) ||
+      pushPaths.includes(wailsPath) ||
       (wailsPath.startsWith('apps/interweave/go.') &&
         pushPaths.includes(wailsPath.replace('apps/interweave/', 'apps/*/')))
     assert.ok(coveredByPushPaths, `prepare-warm Wails path ${wailsPath} must be covered by ci.yml push.paths`)
+  }
+  const scopeRegexMatch = scopeStep.match(/grep -Eq '([^']+)'/)
+  assert.ok(scopeRegexMatch, 'prepare-warm Wails scope must declare a grep -Eq path filter')
+  const scopeRegex = new RegExp(scopeRegexMatch[1])
+  for (const shouldMatch of [
+    'apps/interweave/build/Taskfile.yml',
+    'apps/interweave/build/darwin/Taskfile.yml',
+    'apps/interweave/build/linux/Taskfile.yml',
+    'apps/interweave/build/windows/Taskfile.yml'
+  ]) {
+    assert.ok(scopeRegex.test(shouldMatch), `prepare-warm Wails scope regex must match ${shouldMatch}`)
+  }
+  for (const shouldNotMatch of [
+    'apps/interweave/build/config.yml',
+    'apps/interweave/build/darwin/Info.plist',
+    'apps/interweave/build/windows/info.json',
+    'apps/interweave/build/linux/nfpm/nfpm.yaml'
+  ]) {
+    assert.ok(!scopeRegex.test(shouldNotMatch), `prepare-warm Wails scope regex must not match ${shouldNotMatch}`)
   }
   assert.match(cacheWarmup, /wails: 'true'/)
   assert.match(cacheWarmup, /go-cache: 'true'/)
@@ -2058,6 +2085,55 @@ for (const file of ['wails-verify.yml', 'wails-release.yml']) {
     namedStep(workflowText[file], 'Build native artifact'),
     /SKIP_FRONTEND: '1'/,
     `${file} native build must consume the turbo-built frontend dist`
+  )
+}
+
+// wails-verify.yml 的 Go data directory variants 测试必须与各平台 Taskfile 的编译参数保持一致，
+// 才能复用前置原生构建已经预热好的 GOCACHE，不触发 macOS CGO / Windows CGO 重复编译。
+{
+  const verifyTestStep = namedStep(workflowText['wails-verify.yml'], 'Test Go data directory variants')
+  assert.match(verifyTestStep, /shell: bash/, 'Test Go data directory variants must use shell: bash')
+  assert.match(
+    verifyTestStep,
+    /pnpm --filter @greypan\/interweave exec go test -trimpath -buildvcs=false -count=1 \./,
+    'wails-verify dev variant test must pass -trimpath -buildvcs=false to reuse GOCACHE'
+  )
+  assert.match(
+    verifyTestStep,
+    /pnpm --filter @greypan\/interweave exec go test -tags production -trimpath -buildvcs=false -count=1 \./,
+    'wails-verify production variant test must pass -trimpath -buildvcs=false to reuse GOCACHE'
+  )
+
+  const darwinTaskfile = fs.readFileSync(path.join(repoRoot, 'apps/interweave/build/darwin/Taskfile.yml'), 'utf8')
+  const darwinMinVerMatch = darwinTaskfile.match(/MACOSX_DEPLOYMENT_TARGET:\s*'([^']+)'/)
+  assert.ok(darwinMinVerMatch, 'darwin Taskfile.yml must declare MACOSX_DEPLOYMENT_TARGET')
+  const darwinMinVer = darwinMinVerMatch[1]
+  assert.ok(
+    verifyTestStep.includes(`export CGO_CFLAGS='-mmacosx-version-min=${darwinMinVer}'`),
+    `wails-verify macOS test CGO_CFLAGS must match darwin Taskfile.yml (${darwinMinVer})`
+  )
+  assert.ok(
+    verifyTestStep.includes(`export CGO_LDFLAGS='-mmacosx-version-min=${darwinMinVer}'`),
+    `wails-verify macOS test CGO_LDFLAGS must match darwin Taskfile.yml (${darwinMinVer})`
+  )
+  assert.ok(
+    verifyTestStep.includes(`export MACOSX_DEPLOYMENT_TARGET='${darwinMinVer}'`),
+    `wails-verify macOS test MACOSX_DEPLOYMENT_TARGET must match darwin Taskfile.yml (${darwinMinVer})`
+  )
+  assert.ok(
+    verifyTestStep.includes('export CGO_ENABLED=1'),
+    'wails-verify macOS test must set CGO_ENABLED=1 to match darwin Taskfile.yml'
+  )
+
+  const windowsTaskfile = fs.readFileSync(path.join(repoRoot, 'apps/interweave/build/windows/Taskfile.yml'), 'utf8')
+  assert.match(
+    windowsTaskfile,
+    /CGO_ENABLED:\s*'\{\{\.CGO_ENABLED \| default "0"\}\}'/,
+    'windows Taskfile.yml must default CGO_ENABLED to 0'
+  )
+  assert.ok(
+    verifyTestStep.includes('export CGO_ENABLED=0'),
+    'wails-verify Windows test must set CGO_ENABLED=0 to match windows Taskfile.yml'
   )
 }
 
