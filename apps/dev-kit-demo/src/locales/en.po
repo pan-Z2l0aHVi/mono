@@ -309,9 +309,6 @@ msgstr "Automatically inject Web Components imports by tag in Vue, React (JSX/TS
 msgid "2 篇文档"
 msgstr "2 docs"
 
-#~ msgid "开发工具库与构建插件文档站"
-#~ msgstr "Developer Toolkits & Build Plugins Documentation"
-
 #: src/app/index.vue
 msgid "语言切换失败"
 msgstr "Language switch failed."

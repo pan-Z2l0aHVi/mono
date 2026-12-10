@@ -206,16 +206,16 @@ onUnmounted(() => {
         <div
           v-if="bannerVisible"
           slot="banner"
-          class="grid grid-cols-[minmax(0,1fr)_24px] items-center gap-2 bg-(--wui-color-accent) px-3 py-1.5 text-xs text-(--wui-color-on-accent) sm:grid-cols-[24px_minmax(0,1fr)_24px] sm:px-4 sm:py-2 sm:text-sm"
+          class="grid grid-cols-[24px_minmax(0,1fr)_24px] items-center gap-2 bg-(--wui-color-accent) px-3 py-1.5 text-xs text-(--wui-color-on-accent) sm:px-4 sm:py-2 sm:text-sm"
         >
           <RouterLink
             to="/changelog"
-            class="col-start-1 row-start-1 text-left text-(--wui-color-on-accent) underline underline-offset-2 hover:opacity-90 sm:col-start-2 sm:text-center"
+            class="col-start-2 row-start-1 text-center text-(--wui-color-on-accent) underline underline-offset-2 hover:opacity-90"
           >
             Web UI Vue 3 · 查看更新日志 →
           </RouterLink>
           <web-ui-button
-            class="col-start-2 row-start-1 justify-self-end sm:col-start-3"
+            class="col-start-3 row-start-1 justify-self-end"
             size="24"
             icon
             variant="ghost"
@@ -301,6 +301,7 @@ onUnmounted(() => {
             <web-ui-tooltip v-if="navCollapsed" portal placement="right" content="Web UI · Vue">
               <RouterLink
                 to="/home"
+                data-brand-masthead
                 class="demo-nav-link mb-1 flex items-center justify-center rounded-xl py-2"
                 aria-label="Web UI · Vue"
                 @click="closeSidebar"
@@ -311,6 +312,7 @@ onUnmounted(() => {
             <RouterLink
               v-else
               to="/home"
+              data-brand-masthead
               class="demo-nav-link mb-1 flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-(--wui-color-text)"
               @click="closeSidebar"
             >

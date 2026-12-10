@@ -30,9 +30,6 @@ msgstr "Collapse code"
 msgid "展开代码"
 msgstr "Expand code"
 
-#~ msgid "🎉 欢迎使用 web-ui 组件库！"
-#~ msgstr "🎉 Welcome to the web-ui component library!"
-
 #: src/components/root/index.tsx
 #: src/components/root/index.tsx
 msgid "完整动效"
@@ -127,9 +124,6 @@ msgstr "Accessibility"
 #: src/routes/home/-component.tsx
 msgid "快速预览"
 msgstr "Quick preview"
-
-#~ msgid "以 Web Components 为内核的跨框架 UI 组件库。轻量、精致，适配 React、Vue。"
-#~ msgstr "A cross-framework UI component library built on Web Components. Lightweight and refined, with support for React and Vue."
 
 #: src/routes/home/-component.tsx
 msgid "跨框架一致"
@@ -300,12 +294,6 @@ msgstr "Page Not Found"
 #: src/components/not-found/index.tsx
 msgid "你要找的页面不存在，可能已被移动或链接有误。"
 msgstr "The page you are looking for does not exist. It may have been moved or the link may be incorrect."
-
-#~ msgid "Page Not Found — Web UI Demo"
-#~ msgstr "Page Not Found — Web UI Demo"
-
-#~ msgid "页面未找到 — Web UI Demo"
-#~ msgstr "Page Not Found — Web UI Demo"
 
 #. 0: item.label
 #: src/components/root/index.tsx

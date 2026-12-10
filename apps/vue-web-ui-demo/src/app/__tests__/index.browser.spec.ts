@@ -159,7 +159,7 @@ function isDrawerMode() {
 
 /** collapsed state 居中显示完整导航名（放不下由 CSS 省略），expanded state 左对齐。 */
 function navItemAlignment() {
-  const link = navRoot().querySelector('a')
+  const link = navRoot().querySelector('a:not([data-brand-masthead])')
   if (!link) throw new Error('nav link not found')
   const label = link.querySelector('span')
   if (!label) throw new Error('nav label not found')
@@ -311,7 +311,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
         throw new Error('搜索输入框尚未出现')
     })
 
-    const outside = document.querySelector<HTMLElement>('[slot="banner"] span')
+    const outside = document.querySelector<HTMLElement>('[slot="banner"] a')
     if (!outside) throw new Error('banner 文案未找到')
     await userEvent.click(outside)
     await vi.waitFor(() =>
@@ -466,7 +466,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     const banner = document.querySelector<HTMLElement>('[slot="banner"]')
     if (!banner) throw new Error('banner not found')
     const button = bannerCloseButton()
-    const label = banner.querySelector<HTMLElement>('span')
+    const label = banner.querySelector<HTMLElement>('a')
     if (!label) throw new Error('banner label not found')
 
     // 距中线的有符号距离：靠右取按钮左边减中线，应为正；同时校验按钮与文案的垂直居中和文案居中。
@@ -618,13 +618,15 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
 
   it('桌面端 collapsed state 沿用完整导航名、超出部分省略，并通过 tooltip 提供完整 label', async () => {
     await mountAppShell()
-    const expandedLinks = [...navRoot().querySelectorAll<HTMLAnchorElement>('a:not(web-ui-collapse a)')]
+    const expandedLinks = [
+      ...navRoot().querySelectorAll<HTMLAnchorElement>('a:not([data-brand-masthead]):not(web-ui-collapse a)')
+    ]
     const expandedLabels = expandedLinks.map(link => link.querySelector('span')?.textContent?.trim() ?? '')
     expect(expandedLinks.length).toBeGreaterThan(0)
 
     await requestCollapse(true)
 
-    const collapsedLinks = [...navRoot().querySelectorAll<HTMLAnchorElement>('a')]
+    const collapsedLinks = [...navRoot().querySelectorAll<HTMLAnchorElement>('a:not([data-brand-masthead])')]
     const collapsedEntries = collapsedLinks.map(link => {
       const label = link.querySelector('span')
 
@@ -652,7 +654,9 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
 
     await requestCollapse(false)
 
-    const restoredLinks = [...navRoot().querySelectorAll<HTMLAnchorElement>('a:not(web-ui-collapse a)')]
+    const restoredLinks = [
+      ...navRoot().querySelectorAll<HTMLAnchorElement>('a:not([data-brand-masthead]):not(web-ui-collapse a)')
+    ]
     expect(restoredLinks.map(link => link.querySelector('span')?.textContent?.trim() ?? '')).toEqual(expandedLabels)
     expect(restoredLinks.every(link => link.closest('web-ui-tooltip') === null)).toBe(true)
     expect(restoredLinks.slice(3).every(link => !link.hasAttribute('title'))).toBe(true)

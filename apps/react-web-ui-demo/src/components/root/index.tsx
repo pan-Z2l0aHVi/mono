@@ -366,16 +366,16 @@ export function Root() {
             {bannerVisible ? (
               <div
                 slot="banner"
-                className="grid grid-cols-[minmax(0,1fr)_24px] items-center gap-2 bg-(--wui-color-accent) px-3 py-1.5 text-xs text-(--wui-color-on-accent) sm:grid-cols-[24px_minmax(0,1fr)_24px] sm:px-4 sm:py-2 sm:text-sm"
+                className="grid grid-cols-[24px_minmax(0,1fr)_24px] items-center gap-2 bg-(--wui-color-accent) px-3 py-1.5 text-xs text-(--wui-color-on-accent) sm:px-4 sm:py-2 sm:text-sm"
               >
                 <Link
                   to="/changelog"
-                  className="col-start-1 row-start-1 text-left text-(--wui-color-on-accent) underline underline-offset-2 hover:opacity-90 sm:col-start-2 sm:text-center"
+                  className="col-start-2 row-start-1 text-center text-(--wui-color-on-accent) underline underline-offset-2 hover:opacity-90"
                 >
                   Web UI React 19 · 查看更新日志 →
                 </Link>
                 <web-ui-button
-                  className="col-start-2 row-start-1 justify-self-end sm:col-start-3"
+                  className="col-start-3 row-start-1 justify-self-end"
                   size="24"
                   icon
                   variant="ghost"
@@ -484,6 +484,7 @@ export function Root() {
                   <web-ui-tooltip portal placement="right" content={/* @wc-ignore */ 'Web UI · React'}>
                     <Link
                       to="/home"
+                      data-brand-masthead=""
                       className="demo-nav-link mb-1 flex items-center justify-center rounded-xl py-2"
                       aria-label={/* @wc-ignore */ 'Web UI · React'}
                       onClick={closeSidebar}
@@ -494,6 +495,7 @@ export function Root() {
                 ) : (
                   <Link
                     to="/home"
+                    data-brand-masthead=""
                     className="demo-nav-link mb-1 flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-(--wui-color-text)"
                     onClick={closeSidebar}
                   >
