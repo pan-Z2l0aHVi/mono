@@ -51,8 +51,10 @@ const emit = defineEmits<{
   /** 用系统默认应用打开该资源；由父级经由 runtime 交给操作系统。 */
   openDefault: [resource: ResourceView]
   showInFileManager: [source: ResourceSourceView]
-  /** 把资源复制到系统剪贴板（本地文件复制文件对象，链接复制 URL）。 */
+  /** 把资源复制到系统剪贴板（本地文件复制文件对象；快捷键下网络链接复制 URL）。 */
   copy: [resource: ResourceView]
+  /** 将网络链接资源下载到本地文件。 */
+  download: [resource: ResourceView]
   /** 把首选可用来源的文件路径或链接地址文本复制到剪贴板。 */
   copyLocation: [source: ResourceSourceView]
   /** 设为桌面壁纸；由父级经 runtime 交后端（URL 先下载缓存）。 */
@@ -124,6 +126,7 @@ const interactions = useResourceListInteractions({
   onOpenDefault: resource => emit('openDefault', resource),
   onShowInFileManager: source => emit('showInFileManager', source),
   onCopy: resource => emit('copy', resource),
+  onDownload: resource => emit('download', resource),
   onCopyLocation: source => emit('copyLocation', source),
   onSetWallpaper: resource => emit('setWallpaper', resource),
   onStartRename: resource => emit('startRename', resource),
@@ -147,6 +150,7 @@ const {
   handleOpenDefault,
   handleShowInFileManager,
   handleCopy,
+  handleDownload,
   handleCopyLocation,
   handleSetWallpaper,
   handleStartRename,
@@ -262,6 +266,7 @@ function handleRenameChange(resource: ResourceView, event: WebUiEvent<WebUiEdita
       @open-default="handleOpenDefault"
       @show-in-file-manager="handleShowInFileManager"
       @copy="handleCopy"
+      @download="handleDownload"
       @copy-location="handleCopyLocation"
       @set-wallpaper="handleSetWallpaper"
       @start-rename="handleStartRename"

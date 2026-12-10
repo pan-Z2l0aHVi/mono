@@ -5,6 +5,7 @@ import {
   akarIconsPlay,
   codiconEye,
   icOutlineContentCopy,
+  lucideDownload,
   lucideExternalLink,
   lucidePenLine,
   lucideRefreshCw
@@ -23,6 +24,8 @@ import { arrowUpRight } from './icons'
 import { useDefaultOpenWith } from './openWith'
 import {
   availableFileSource,
+  canCopyResource,
+  downloadableUrlSource,
   fileManagerIcon,
   fileManagerLabel,
   formatSize,
@@ -63,6 +66,7 @@ const emit = defineEmits<{
   openDefault: [resource: ResourceView]
   showInFileManager: [source: ResourceSourceView]
   copy: [resource: ResourceView]
+  download: [resource: ResourceView]
 }>()
 const placement = computed(() => (props.mobile ? 'bottom' : 'right'))
 const renderedResource = useLingering(() => props.resource)
@@ -252,7 +256,23 @@ const quickButtonClass =
                 }}
               </web-ui-dropdown-item>
             </web-ui-dropdown>
-            <button type="button" :class="quickButtonClass" @click="emit('copy', renderedResource)">
+            <button
+              v-if="downloadableUrlSource(renderedResource)"
+              type="button"
+              :class="quickButtonClass"
+              @click="emit('download', renderedResource)"
+            >
+              <span class="grid size-[22px] place-items-center" aria-hidden="true">
+                <web-ui-icon :icon="lucideDownload" :size="17" />
+              </span>
+              <span>下载</span>
+            </button>
+            <button
+              v-else-if="canCopyResource(renderedResource)"
+              type="button"
+              :class="quickButtonClass"
+              @click="emit('copy', renderedResource)"
+            >
               <span class="grid size-[22px] place-items-center" aria-hidden="true">
                 <web-ui-icon :icon="icOutlineContentCopy" :size="17" />
               </span>

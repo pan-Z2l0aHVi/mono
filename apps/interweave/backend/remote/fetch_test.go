@@ -128,3 +128,20 @@ func TestPooledTransportNegotiatesHTTP2OverTLS(t *testing.T) {
 		t.Fatalf("negotiatedProto=%q, want HTTP/2.0", negotiatedProto)
 	}
 }
+
+func TestGetDownloadStreamRejectsUnhandled3xx(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusFound)
+	}))
+	defer srv.Close()
+
+	fetcher := NewFetcher()
+	body, err := fetcher.GetDownloadStream(context.Background(), srv.URL)
+	if body != nil {
+		body.Close()
+	}
+	var statusErr *HTTPStatusError
+	if !errors.As(err, &statusErr) || statusErr.StatusCode != http.StatusFound {
+		t.Fatalf("expected HTTPStatusError(302), got body=%v err=%v", body, err)
+	}
+}

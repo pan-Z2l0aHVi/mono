@@ -12,7 +12,12 @@ import ConfirmDialog from '@/components/library/ConfirmDialog.vue'
 import DetailDrawer from '@/components/library/DetailDrawer.vue'
 import EditTagsDialog from '@/components/library/EditTagsDialog.vue'
 import PreviewDrawer from '@/components/library/PreviewDrawer.vue'
-import { DRAWER_TITLE_EDITOR_KEY, type NameEditorRef } from '@/components/library/rename'
+import {
+  createOptimisticRename,
+  DRAWER_TITLE_EDITOR_KEY,
+  normalizeRenameTitle,
+  type NameEditorRef
+} from '@/components/library/rename'
 import { createLibraryEventSync } from '@/composables/libraryEventSync'
 import { useConfirmQueue } from '@/composables/useConfirmQueue'
 import { selectLitEditor } from '@/composables/useEditorFocusRestore'
@@ -44,6 +49,7 @@ const {
   showInFileManager,
   copyResource,
   copyLocation: copyResourceLocation,
+  downloadResource,
   setWallpaper: setWallpaperFor,
   saveSourceThumbnail,
   resolveDefaultOpenWith,
@@ -242,19 +248,22 @@ function startResourceRename(resource: ResourceView) {
   })
 }
 
+const commitResourceRename = createOptimisticRename<Awaited<ReturnType<typeof renameResource>>>()
+
 async function handleResourceNameChange(resource: ResourceView, event: WebUiEvent<WebUiEditableText, 'change'>) {
+  const nextTitle = normalizeRenameTitle(event.currentTarget, resource.title)
   stopResourceRename()
-  const editor = event.currentTarget
-  const title = editor.value.trim()
-  const nextTitle = title || resource.title
-  if (editor.value !== nextTitle) editor.value = nextTitle
   if (nextTitle === resource.title) return
-  try {
-    const updated = await renameResource(resource.id, nextTitle)
-    if (updated) libraryStore.upsertResource(updated)
-  } catch {
-    // 错误由 reportError 呈现，详情 drawer 保持当前 Resource。
-  }
+  await commitResourceRename({
+    id: resource.id,
+    previousTitle: resource.title,
+    nextTitle,
+    applyTitle: value => libraryStore.patchResourceTitle(resource.id, value),
+    persist: () => renameResource(resource.id, nextTitle),
+    onSuccess: updated => {
+      if (updated) libraryStore.upsertResource(updated)
+    }
+  })
 }
 
 async function handleResourceNoteChange(resource: ResourceView, note: string, editor: WebUiTextarea | null) {
@@ -459,6 +468,7 @@ function goForward() {
         @open-default="openResource"
         @show-in-file-manager="showInFileManager"
         @copy="copyResource"
+        @download="downloadResource"
         @copy-location="copyResourceLocation"
         @set-wallpaper="setWallpaperFor"
         @detail="openResourceDetail"
@@ -586,6 +596,7 @@ function goForward() {
       @open-default="openResource"
       @show-in-file-manager="showInFileManager"
       @copy="copyResource"
+      @download="downloadResource"
       @start-rename="startResourceRename"
       @rename-change="handleResourceNameChange"
       @cancel-rename="stopResourceRename"
@@ -609,6 +620,7 @@ function goForward() {
       @detail="openResourceDetail"
       @show-in-file-manager="showInFileManager"
       @copy="copyResource"
+      @download="downloadResource"
       @copy-location="copyResourceLocation"
     />
 

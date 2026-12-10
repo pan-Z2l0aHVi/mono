@@ -274,7 +274,7 @@ func (c *Controller) TriggerCheck() {
 		SessionID:      sid,
 		State:          StateChecking,
 		Title:          i18n.T(c.locale(), i18n.KeyUpdaterCheckingTitle),
-		Message:        i18n.Tf(c.locale(), i18n.KeyUpdaterCheckingMessage, c.currentVersion.String()),
+		Message:        i18n.TData(c.locale(), i18n.KeyUpdaterCheckingMessage, i18n.Data{"Version": c.currentVersion.String()}),
 		CurrentVersion: c.currentVersion.String(),
 		Indeterminate:  true,
 	}
@@ -358,7 +358,7 @@ func (c *Controller) runCheck(ctx context.Context, sid uint64, silent bool) {
 			SessionID:      sid,
 			State:          StateUpToDate,
 			Title:          i18n.T(c.locale(), i18n.KeyUpdaterUpToDateTitle),
-			Message:        i18n.Tf(c.locale(), i18n.KeyUpdaterUpToDateMessage, c.currentVersion.String()),
+			Message:        i18n.TData(c.locale(), i18n.KeyUpdaterUpToDateMessage, i18n.Data{"Version": c.currentVersion.String()}),
 			CurrentVersion: c.currentVersion.String(),
 			TargetVersion:  info.Version.String(),
 			ReleaseURL:     c.releasePageURL(info),
@@ -378,7 +378,7 @@ func (c *Controller) runCheck(ctx context.Context, sid uint64, silent bool) {
 	snap := UISnapshot{
 		SessionID:      sid,
 		State:          StateAvailable,
-		Title:          i18n.Tf(c.locale(), i18n.KeyUpdaterAvailableTitle, info.Version.String()),
+		Title:          i18n.TData(c.locale(), i18n.KeyUpdaterAvailableTitle, i18n.Data{"Version": info.Version.String()}),
 		Message:        c.availableMessage(info.Version.String()),
 		CurrentVersion: c.currentVersion.String(),
 		TargetVersion:  info.Version.String(),
@@ -469,7 +469,7 @@ func (c *Controller) startDownload(sid uint64, release *ReleaseInfo) {
 	snap := UISnapshot{
 		SessionID:      sid,
 		State:          StateDownloading,
-		Title:          i18n.Tf(c.locale(), i18n.KeyUpdaterDownloadingTitle, release.Version.String()),
+		Title:          i18n.TData(c.locale(), i18n.KeyUpdaterDownloadingTitle, i18n.Data{"Version": release.Version.String()}),
 		Message:        formatDownloadProgressForLocale(c.locale(), 0, release.AssetSize),
 		CurrentVersion: c.currentVersion.String(),
 		TargetVersion:  release.Version.String(),
@@ -499,7 +499,7 @@ func (c *Controller) startDownload(sid uint64, release *ReleaseInfo) {
 			progressSnap := UISnapshot{
 				SessionID:       sid,
 				State:           StateDownloading,
-				Title:           i18n.Tf(c.locale(), i18n.KeyUpdaterDownloadingTitle, release.Version.String()),
+				Title:           i18n.TData(c.locale(), i18n.KeyUpdaterDownloadingTitle, i18n.Data{"Version": release.Version.String()}),
 				Message:         formatDownloadProgressForLocale(c.locale(), p.Downloaded, p.Total),
 				CurrentVersion:  c.currentVersion.String(),
 				TargetVersion:   release.Version.String(),
@@ -526,7 +526,7 @@ func (c *Controller) startDownload(sid uint64, release *ReleaseInfo) {
 				if errors.Is(err, context.Canceled) {
 					return
 				}
-				c.failSession(sid, i18n.Tf(c.locale(), i18n.KeyUpdaterErrVerifyFailed, err), c.releasePageURL(release))
+				c.failSession(sid, i18n.TData(c.locale(), i18n.KeyUpdaterErrVerifyFailed, i18n.Data{"Err": err}), c.releasePageURL(release))
 				return
 			}
 		}
@@ -607,13 +607,13 @@ func (c *Controller) startInstall(sid uint64) {
 		// 先判物理只读，再判权限不足。
 		status, reason, err := c.installer.CheckTargetWritable()
 		if err != nil {
-			c.failSession(sid, i18n.Tf(c.locale(), i18n.KeyUpdaterErrCheckPermFailed, err), c.releasePageURL(staged.release))
+			c.failSession(sid, i18n.TData(c.locale(), i18n.KeyUpdaterErrCheckPermFailed, i18n.Data{"Err": err}), c.releasePageURL(staged.release))
 			return
 		}
 		if status == TargetExternalInstaller {
 			openedPath, openErr := c.installer.OpenDownloadedPackage(context.Background(), staged.filePath)
 			if openErr != nil {
-				c.failSession(sid, i18n.Tf(c.locale(), i18n.KeyUpdaterErrInstallFailed, openErr), c.releasePageURL(staged.release))
+				c.failSession(sid, i18n.TData(c.locale(), i18n.KeyUpdaterErrInstallFailed, i18n.Data{"Err": openErr}), c.releasePageURL(staged.release))
 				return
 			}
 			c.mu.Lock()
@@ -626,7 +626,7 @@ func (c *Controller) startInstall(sid uint64) {
 				SessionID:      sid,
 				State:          StateExternalPackageOpened,
 				Title:          i18n.T(c.locale(), i18n.KeyUpdaterExternalOpenedTitle),
-				Message:        i18n.Tf(c.locale(), i18n.KeyUpdaterExternalOpenedMessage, openedPath),
+				Message:        i18n.TData(c.locale(), i18n.KeyUpdaterExternalOpenedMessage, i18n.Data{"Path": openedPath}),
 				CurrentVersion: c.currentVersion.String(),
 				TargetVersion:  staged.release.Version.String(),
 				ReleaseURL:     c.releasePageURL(staged.release),
@@ -672,7 +672,7 @@ func (c *Controller) startInstall(sid uint64) {
 				return
 			}
 			c.updatingInProgress.Store(false)
-			c.failSession(sid, i18n.Tf(c.locale(), i18n.KeyUpdaterErrInstallFailed, err), c.releasePageURL(staged.release))
+			c.failSession(sid, i18n.TData(c.locale(), i18n.KeyUpdaterErrInstallFailed, i18n.Data{"Err": err}), c.releasePageURL(staged.release))
 		}
 	}()
 }
@@ -710,7 +710,7 @@ func (c *Controller) buildReadySnapshotLocked(sid uint64, release *ReleaseInfo) 
 	return UISnapshot{
 		SessionID:          sid,
 		State:              StateReadyToInstall,
-		Title:              i18n.Tf(loc, i18n.KeyUpdaterReadyTitle, release.Version.String()),
+		Title:              i18n.TData(loc, i18n.KeyUpdaterReadyTitle, i18n.Data{"Version": release.Version.String()}),
 		Message:            msg,
 		CurrentVersion:     c.currentVersion.String(),
 		TargetVersion:      release.Version.String(),
@@ -849,11 +849,10 @@ func (c *Controller) State() State {
 }
 
 func (c *Controller) availableMessage(targetVersion string) string {
-	loc := c.locale()
-	if loc == i18n.En {
-		return i18n.Tf(loc, i18n.KeyUpdaterAvailableMessage, targetVersion, c.currentVersion.String())
-	}
-	return i18n.Tf(loc, i18n.KeyUpdaterAvailableMessage, c.currentVersion.String(), targetVersion)
+	return i18n.TData(c.locale(), i18n.KeyUpdaterAvailableMessage, i18n.Data{
+		"Current": c.currentVersion.String(),
+		"Target":  targetVersion,
+	})
 }
 
 func formatDownloadProgress(downloaded, total int64) string {
@@ -862,13 +861,13 @@ func formatDownloadProgress(downloaded, total int64) string {
 
 func formatDownloadProgressForLocale(locale i18n.Locale, downloaded, total int64) string {
 	if total <= 0 {
-		return i18n.Tf(locale, i18n.KeyUpdaterDownloadProgressUnknown, formatBytes(downloaded))
+		return i18n.TData(locale, i18n.KeyUpdaterDownloadProgressUnknown, i18n.Data{"Downloaded": formatBytes(downloaded)})
 	}
 	pct := int((downloaded * 100) / total)
 	if pct > 100 {
 		pct = 100
 	}
-	return i18n.Tf(locale, i18n.KeyUpdaterDownloadProgressKnown, formatBytes(downloaded), formatBytes(total), pct)
+	return i18n.TData(locale, i18n.KeyUpdaterDownloadProgressKnown, i18n.Data{"Downloaded": formatBytes(downloaded), "Total": formatBytes(total), "Percent": pct})
 }
 
 func formatBytes(n int64) string {

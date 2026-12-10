@@ -204,7 +204,7 @@ func (s *Service) UpdateSettings(ctx context.Context, patch SettingsPatch) (Snap
 		resolved := s.resolvedLocale
 		snapshot := s.snapshotLocked(false)
 		s.mu.Unlock()
-		return snapshot, i18n.Errorf(resolved, i18n.KeySettingsErrInvalidMCPPort, *patch.MCPPort)
+		return snapshot, i18n.ErrorData(resolved, i18n.KeySettingsErrInvalidMCPPort, i18n.Data{"Port": *patch.MCPPort})
 	}
 	return s.update(func(current Settings) Settings {
 		if patch.Locale != nil {
@@ -266,7 +266,7 @@ func (s *Service) update(apply func(Settings) Settings) (Snapshot, error) {
 			snapshot := s.snapshotLocked(false)
 			s.mu.Unlock()
 			s.writeMu.Unlock()
-			return snapshot, i18n.Errorf(resolved, i18n.KeySettingsErrAutoLaunchFailed, err)
+			return snapshot, i18n.WrapError(resolved, i18n.KeySettingsErrAutoLaunchFailed, err)
 		}
 	}
 	if err := s.store.Save(normalized); err != nil {
@@ -280,7 +280,7 @@ func (s *Service) update(apply func(Settings) Settings) (Snapshot, error) {
 		snapshot := s.snapshotLocked(false)
 		s.mu.Unlock()
 		s.writeMu.Unlock()
-		return snapshot, i18n.Errorf(resolved, i18n.KeySettingsErrSaveFailed, err)
+		return snapshot, i18n.WrapError(resolved, i18n.KeySettingsErrSaveFailed, err)
 	}
 
 	s.mu.Lock()

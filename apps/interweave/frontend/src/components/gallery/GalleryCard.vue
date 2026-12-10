@@ -9,6 +9,7 @@ import {
   markThumbnailKnownCached,
   markThumbnailKnownFailed
 } from '@/components/library/thumbnailState'
+import { hasEditableFocus } from '@/composables/plainTextClipboard'
 import { useAdaptiveThumbnailUrl } from '@/composables/useAdaptiveThumbnailUrl'
 import { useDelayedLoading } from '@/composables/useDelayedLoading'
 import { formatMediaDuration, GALLERY_CARD_SIZE_WIDTH, type GalleryCardSize } from '@/stores/gallery'
@@ -41,6 +42,7 @@ const emit = defineEmits<{
   cardContextMenu: [resource: ResourceView, event: MouseEvent]
 }>()
 
+const cardRef = ref<HTMLElement | null>(null)
 const mediaCoverRef = ref<HTMLElement | null>(null)
 const audioCoverRef = ref<HTMLElement | null>(null)
 const thumbTargetRef = ref<HTMLElement | null>(null)
@@ -254,7 +256,23 @@ function handleCardContextMenu(event: MouseEvent) {
   emit('cardContextMenu', props.resource, event)
 }
 
-function handlePointerEnter() {
+function hasOverlayFocus(): boolean {
+  let current: Element | null = document.activeElement
+  while (current) {
+    if (current.closest('dialog[open], [role="dialog"], [role="alertdialog"], [role="menu"]')) return true
+    if (current.shadowRoot?.querySelector('dialog[open], [role="menu"]')) return true
+    current = current.shadowRoot?.activeElement ?? null
+  }
+  return false
+}
+
+function handlePointerEnter(event: PointerEvent) {
+  if (event.pointerType !== 'touch') {
+    const card = cardRef.value
+    if (card && !card.contains(document.activeElement) && !hasEditableFocus() && !hasOverlayFocus()) {
+      card.focus({ preventScroll: true })
+    }
+  }
   if (!props.selectionMode && isVideo.value && props.resource.available && originalMediaUrl.value) {
     emit('hoverEnter', props.resource.id)
   }
@@ -309,6 +327,7 @@ const mediaBadgeClass =
 
 <template>
   <article
+    ref="cardRef"
     data-gallery-card
     :data-resource-id="resource.id"
     tabindex="0"
@@ -323,7 +342,7 @@ const mediaBadgeClass =
     @pointerenter="handlePointerEnter"
     @pointerleave="handlePointerLeave"
   >
-    <!-- 无边框封面区：保持四角 18px 圆角，内容铺满无黑边/白边，聚焦态仅显示纯内环高亮不缩放不跳变 -->
+    <!-- 无边框封面区：保持四角 18px 圆角，内容铺满无黑边/白边，不画聚焦色环不缩放不跳变 -->
     <div
       ref="mediaCoverRef"
       data-gallery-card-cover
@@ -485,21 +504,17 @@ const mediaBadgeClass =
         aria-hidden="true"
         class="absolute top-2 left-2 pointer-events-none [--wui-checkbox-radius:9999px]"
       />
-
-      <!-- 键盘聚焦态 3px 玻璃内高光层（方案 B：对齐全局 --wui-focus-ring-width，100% 收在 18px 圆角内，仅 :focus-visible 显示） -->
-      <div
-        data-gallery-focus-bevel
-        aria-hidden="true"
-        class="pointer-events-none absolute inset-0 z-[10] rounded-[inherit] opacity-0 group-focus-visible:opacity-100 transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none shadow-[inset_0_0_0_3px_color-mix(in_srgb,var(--wui-color-accent)_72%,transparent)] dark:shadow-[inset_0_0_0_3px_color-mix(in_srgb,var(--wui-color-accent)_80%,transparent)]"
-      />
     </div>
 
-    <!-- 统一封面下方常驻 12px 多行完整标题（强制允许长无空格文件名换行，避免溢出重叠） -->
+    <!-- 统一封面下方常驻 12px 多行完整标题（强制允许长无空格文件名换行；聚焦态维持原文字色，通过 ::before 4px 全圆角色块叠在文字下半部分后方并从左向右 scaleX 展开） -->
     <div class="pt-1.5 px-0.5 min-w-0">
-      <p
-        class="min-w-0 w-full text-xs leading-snug font-medium text-(--wui-color-text) transition-colors duration-150 group-focus-visible:text-(--wui-color-accent) [overflow-wrap:anywhere] break-words m-0"
-      >
-        {{ resource.title }}
+      <p class="min-w-0 w-full text-xs leading-snug font-medium text-(--wui-color-text) m-0">
+        <span
+          data-gallery-focus-underline
+          class="relative isolate inline-block max-w-full align-top [overflow-wrap:anywhere] break-words before:content-[''] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-[1px] before:-z-10 before:h-[4px] before:rounded-full before:bg-(--wui-color-accent)/45 dark:before:bg-(--wui-color-accent)/55 before:origin-left before:[transform:scaleX(0)] before:transition-transform before:duration-200 before:ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:before:transition-none group-focus:before:[transform:scaleX(1)]"
+        >
+          {{ resource.title }}
+        </span>
       </p>
     </div>
   </article>

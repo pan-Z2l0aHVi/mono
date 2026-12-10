@@ -46,6 +46,7 @@ export interface UseResourceListInteractionsOptions {
   onOpenDefault: (resource: ResourceView) => void
   onShowInFileManager: (source: ResourceSourceView) => void
   onCopy: (resource: ResourceView) => void
+  onDownload: (resource: ResourceView) => void
   onCopyLocation: (source: ResourceSourceView) => void
   onSetWallpaper: (resource: ResourceView) => void
   onStartRename: (resource: ResourceView) => void
@@ -155,6 +156,7 @@ export function useResourceListInteractions(options: UseResourceListInteractions
   const handleShowInFileManager = (source: ResourceSourceView | null) =>
     runSingleAction(source, options.onShowInFileManager)
   const handleCopy = (resource: ResourceView | null) => runSingleAction(resource, options.onCopy)
+  const handleDownload = (resource: ResourceView | null) => runSingleAction(resource, options.onDownload)
   const handleCopyLocation = (source: ResourceSourceView | null) => runSingleAction(source, options.onCopyLocation)
   const handleSetWallpaper = (resource: ResourceView | null) =>
     runSingleAction(wallpaperCapableResource(resource), options.onSetWallpaper)
@@ -186,6 +188,7 @@ export function useResourceListInteractions(options: UseResourceListInteractions
     handleOpenDefault,
     handleShowInFileManager,
     handleCopy,
+    handleDownload,
     handleCopyLocation,
     handleSetWallpaper,
     handleStartRename,

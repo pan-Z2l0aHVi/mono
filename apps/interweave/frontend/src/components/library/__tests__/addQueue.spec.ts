@@ -128,7 +128,9 @@ function createRuntime(
       },
       setWallpaper: async () => {
         throw new Error('未使用')
-      }
+      },
+      chooseSavePath: async () => null,
+      downloadURLToPath: async () => {}
     }
   }
 }
