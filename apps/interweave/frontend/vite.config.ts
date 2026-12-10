@@ -38,9 +38,11 @@ export default defineConfig({
     include: [
       ...webUiOptimizeDeps,
       ...externalRuntimeDeps,
-      // shiki 经 @greypan/md-to-meta 传递进来，不在 manifest 里；不显式列出会在冷缓存的
-      // browser test 中途发现它并触发 re-optimize + reload。
-      'shiki',
+      // shiki/core 与纯 JS 引擎经 @greypan/md-to-meta/runtime 传递进来，不在本包 manifest 里；
+      // 按深路径显式预构建，避免冷缓存 browser test 中途触发 re-optimize + reload，也不拉入全量 shiki。
+      '@greypan/md-to-meta > shiki/core',
+      '@greypan/md-to-meta > shiki/engine/javascript',
+      '@greypan/md-to-meta > @shikijs/transformers',
       // 资源长按的 browser spec 经它拿 CDP 会话派发真实触控（镜像 web-ui 的 realTouchPress）。
       // 冷缓存下同样会在用例中途触发 re-optimize + reload，把 spec 的收集直接打断。
       'vite-plus/test/browser-playwright/context'
@@ -120,6 +122,8 @@ export default defineConfig({
     // 预览抽屉的 markdown/代码样式：与生成产物同一份 renderCss（构建期落地，不经运行时注入 head）。
     mdToMetaTheme({ darkSelector: "web-ui-theme[resolved-appearance='dark']" }),
     vueRouter({
+      // 显式保持不区分大小写，消除 vue-router/vite v5 默认变更提示 [VUE_ROUTER_B0030]。
+      caseSensitive: false,
       // 首屏实际路由为 /library（由 / 重定向而来）：保持同步不拆 chunk，其余路由按页懒加载。
       importMode: filepath => (/[/\\]pages[/\\]library(?:[/\\]|$)/.test(filepath) ? 'sync' : 'async')
     }),
