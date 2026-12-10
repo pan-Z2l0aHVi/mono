@@ -1,61 +1,22 @@
 <script setup lang="ts">
-import type { WebUiDrawer, WebUiDropdown, WebUiEvent } from '@greypan/web-ui'
-import {
-  akarIconsMoreHorizontal,
-  hugeiconsNoInternet,
-  icOutlineContentCopy,
-  lucideArrowRight,
-  lucideExternalLink,
-  lucideInfo,
-  lucideRotateCcw,
-  lucideRotateCw,
-  lucideUndo2,
-  lucideZoomIn,
-  lucideZoomOut
-} from '@greypan/web-ui/icons'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import type { WebUiDrawer, WebUiEvent } from '@greypan/web-ui'
+import { hugeiconsNoInternet, lucideArrowRight, lucideExternalLink, lucideInfo } from '@greypan/web-ui/icons'
+import { computed, onBeforeUnmount, ref } from 'vue'
 
 import ConvergeButton from '@/components/ConvergeButton.vue'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 
-import { arrowUpRight } from './icons'
 import { useDefaultOpenWith } from './openWith'
-import {
-  availableFileSource,
-  copyableSource,
-  copyLocationLabel,
-  fileManagerIcon,
-  fileManagerLabel,
-  resourceIcon,
-  unavailableResourceIcon
-} from './presentation'
+import { copyableSource, resourceIcon, unavailableResourceIcon } from './presentation'
 import PreviewCode from './PreviewCode.vue'
 import PreviewImage from './PreviewImage.vue'
+import PreviewImageControls from './PreviewImageControls.vue'
 import PreviewMarkdown from './PreviewMarkdown.vue'
+import PreviewMoreMenu from './PreviewMoreMenu.vue'
 import { createPreviewSession } from './previewSession'
 import ResourceThumbnail from './ResourceThumbnail.vue'
-import SystemAppIcon from './SystemAppIcon.vue'
-import {
-  SAMPLE_CANVAS_EDGE,
-  THUMBNAIL_JPEG_QUALITY,
-  THUMBNAIL_MAX_EDGE,
-  canvasToJpegBlob,
-  isBlackFrame
-} from './thumbnail'
-import {
-  bumpThumbnailVersion,
-  isThumbnailBackfillAttempted,
-  isThumbnailKnownCached,
-  markThumbnailBackfillAttempted,
-  markThumbnailKnownCached
-} from './thumbnailState'
-
-const VIDEO_CAPTURE_MAX_ATTEMPTS = 4
-const VIDEO_CAPTURE_RETRY_INTERVAL_MS = 1000
-const VIDEO_SEEK_STEP_SECONDS = 5
-const VIDEO_SEEK_LARGE_STEP_SECONDS = 10
-const INTERACTIVE_SHORTCUT_SELECTOR =
-  'button, a[href], input, textarea, select, [contenteditable="true"], web-ui-button'
+import { useVideoPreviewShortcuts } from './useVideoPreviewShortcuts'
+import { useVideoThumbnailBackfill } from './useVideoThumbnailBackfill'
 
 const props = defineProps<{
   open: boolean
@@ -75,8 +36,6 @@ const props = defineProps<{
 
 const recoverResourceLabel = computed(() => '找回资源')
 const openInBrowserLabel = computed(() => '在浏览器中打开')
-const openWithMenuLabel = computed(() => '打开方式')
-const defaultOpenWithAppLabel = computed(() => '系统默认应用')
 
 const emit = defineEmits<{
   'update:open': [value: boolean]
@@ -118,7 +77,6 @@ const emptyExternalActionLabel = computed(() =>
     ? openInBrowserLabel.value
     : openInDefaultAppLabel.value
 )
-const moreDropdownRef = ref<WebUiDropdown | null>(null)
 const moreMenuSource = computed(() => {
   if (!props.resource || state.value.kind === 'closed') return null
   if (state.value.kind === 'empty' && !state.value.canOpenExternal) return null
@@ -141,32 +99,6 @@ const failedPreviewAction = computed(() => {
   }
 })
 
-function handleMoreDetail() {
-  moreDropdownRef.value?.hide?.({ instant: true })
-  if (props.resource) emit('detail', props.resource)
-}
-
-function handleMoreOpenExternal() {
-  moreDropdownRef.value?.hide?.()
-  if (moreMenuSource.value?.location) void props.openExternal(moreMenuSource.value.location)
-}
-
-function handleMoreShowInFileManager() {
-  moreDropdownRef.value?.hide?.()
-  const source = availableFileSource(props.resource)
-  if (source) emit('showInFileManager', source)
-}
-
-function handleMoreCopy() {
-  moreDropdownRef.value?.hide?.()
-  if (props.resource) emit('copy', props.resource)
-}
-
-function handleMoreCopyLocation() {
-  moreDropdownRef.value?.hide?.()
-  if (moreMenuSource.value) emit('copyLocation', moreMenuSource.value)
-}
-
 /*
  * 图像预览的玻璃控制组（缩小/放大、逆/顺时针旋转、复原）。控制状态读 PreviewImage
  * 暴露的响应式布尔：mediaKey 换图时组件重建，变换与禁用态随之自然归零。
@@ -176,297 +108,21 @@ const imageCanZoomOut = computed(() => previewImageRef.value?.canZoomOut ?? fals
 const imageCanZoomIn = computed(() => previewImageRef.value?.canZoomIn ?? false)
 const imagePristine = computed(() => previewImageRef.value?.pristine ?? true)
 
-interface VideoBackfillContext {
-  mediaKey: string
-  sourceId: string
-  location: string
-  thumbnailUrl: string
-  expectedSrc: string
-  headChecked: boolean
-  needsBackfill: boolean
-  videoLoaded: boolean
-  videoEl: HTMLVideoElement | null
-  attempts: number
-  lastAttemptAt: number
-  uploading: boolean
-  terminal: boolean
-  abortController: AbortController
-}
+const videoBackfill = useVideoThumbnailBackfill({
+  state,
+  source: session.source,
+  saveThumbnail: () => props.saveThumbnail
+})
 
-let unmounted = false
-let activeBackfill: VideoBackfillContext | null = null
-
-function resetActiveBackfill() {
-  if (activeBackfill) {
-    activeBackfill.abortController.abort()
-    activeBackfill = null
-  }
-}
-
-watch(
-  [() => state.value.kind, () => (state.value.kind === 'video' ? state.value.mediaKey : '')] as const,
-  ([kind, mediaKey]) => {
-    resetActiveBackfill()
-    if (kind !== 'video' || !mediaKey) return
-    const source = session.source.value
-    if (!source?.id || !source.thumbnailUrl) return
-    if (
-      isThumbnailKnownCached(source.id, source.location) ||
-      isThumbnailBackfillAttempted(source.id, source.location)
-    ) {
-      return
-    }
-    const ctx: VideoBackfillContext = {
-      mediaKey,
-      sourceId: source.id,
-      location: source.location,
-      thumbnailUrl: source.thumbnailUrl,
-      expectedSrc: state.value.kind === 'video' ? state.value.src : '',
-      headChecked: false,
-      needsBackfill: false,
-      videoLoaded: false,
-      videoEl: null,
-      attempts: 0,
-      lastAttemptAt: 0,
-      uploading: false,
-      terminal: false,
-      abortController: new AbortController()
-    }
-    activeBackfill = ctx
-    void checkThumbnailCacheHead(ctx)
-  },
-  { immediate: true }
-)
-
-async function checkThumbnailCacheHead(ctx: VideoBackfillContext) {
-  try {
-    const response = await fetch(ctx.thumbnailUrl, {
-      method: 'HEAD',
-      signal: ctx.abortController.signal
-    })
-    if (unmounted || activeBackfill !== ctx || ctx.terminal) return
-    ctx.headChecked = true
-    if (response.ok) {
-      ctx.needsBackfill = false
-      ctx.terminal = true
-      markThumbnailKnownCached(ctx.sourceId, ctx.location)
-      return
-    }
-    if (response.status === 404) {
-      ctx.needsBackfill = true
-      if (ctx.videoLoaded && ctx.videoEl) {
-        void tryCaptureVideoFrame(ctx, ctx.videoEl)
-      }
-    }
-  } catch {
-    // 网络抖动或主动中止：不标记 attemptedBackfillKeys，允许后续重新打开时再探测。
-  }
-}
-
-function isSameActiveVideo(ctx: VideoBackfillContext, video: HTMLVideoElement): boolean {
-  if (unmounted || activeBackfill !== ctx || ctx.terminal) return false
-  if (state.value.kind !== 'video' || state.value.mediaKey !== ctx.mediaKey) return false
-  if (session.source.value?.id !== ctx.sourceId) return false
-  if (!video.isConnected) return false
-  if (ctx.expectedSrc && video.getAttribute('src') !== ctx.expectedSrc && video.currentSrc !== ctx.expectedSrc) {
-    return false
-  }
-  return true
-}
-
-function sampleVideoIsBlack(video: HTMLVideoElement): boolean | 'tainted' {
-  if (typeof document === 'undefined') return 'tainted'
-  const sampleCanvas = document.createElement('canvas')
-  sampleCanvas.width = SAMPLE_CANVAS_EDGE
-  sampleCanvas.height = SAMPLE_CANVAS_EDGE
-  const context = sampleCanvas.getContext('2d', { willReadFrequently: true })
-  if (!context) return false
-  try {
-    context.drawImage(video, 0, 0, SAMPLE_CANVAS_EDGE, SAMPLE_CANVAS_EDGE)
-    const { data } = context.getImageData(0, 0, SAMPLE_CANVAS_EDGE, SAMPLE_CANVAS_EDGE)
-    return isBlackFrame(data)
-  } catch (error) {
-    if (error instanceof DOMException && error.name === 'SecurityError') {
-      return 'tainted'
-    }
-    return 'tainted'
-  }
-}
-
-async function uploadCapturedBlob(thumbnailUrl: string, blob: Blob): Promise<boolean> {
-  if (props.saveThumbnail) {
-    const result = await props.saveThumbnail(thumbnailUrl, blob)
-    return result !== false
-  }
-  try {
-    const response = await fetch(thumbnailUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'image/jpeg' },
-      body: blob
-    })
-    return response.ok
-  } catch {
-    return false
-  }
-}
-
-async function tryCaptureVideoFrame(ctx: VideoBackfillContext, video: HTMLVideoElement) {
-  if (!ctx.headChecked || !ctx.needsBackfill || ctx.uploading || ctx.terminal) return
-  if (!isSameActiveVideo(ctx, video)) return
-  if (video.readyState < 2 || video.videoWidth <= 0 || video.videoHeight <= 0) return
-
-  const now = Date.now()
-  if (ctx.attempts > 0 && now - ctx.lastAttemptAt < VIDEO_CAPTURE_RETRY_INTERVAL_MS) return
-  ctx.attempts += 1
-  ctx.lastAttemptAt = now
-
-  const blackCheck = sampleVideoIsBlack(video)
-  if (blackCheck === 'tainted') {
-    // 跨域视频无 CORS 头触发 canvas 污染：静默放弃并记终态，绝不破坏播放。
-    ctx.terminal = true
-    markThumbnailBackfillAttempted(ctx.sourceId, ctx.location)
-    return
-  }
-
-  if (blackCheck && ctx.attempts < VIDEO_CAPTURE_MAX_ATTEMPTS) {
-    // 片头黑帧：等待后续 timeupdate 节流重试。
-    return
-  }
-
-  if (typeof document === 'undefined') return
-  const canvas = document.createElement('canvas')
-  const scale = Math.min(1, THUMBNAIL_MAX_EDGE / Math.max(video.videoWidth, video.videoHeight))
-  canvas.width = Math.max(1, Math.round(video.videoWidth * scale))
-  canvas.height = Math.max(1, Math.round(video.videoHeight * scale))
-  const context = canvas.getContext('2d')
-  if (!context) return
-
-  try {
-    context.drawImage(video, 0, 0, canvas.width, canvas.height)
-  } catch {
-    ctx.terminal = true
-    markThumbnailBackfillAttempted(ctx.sourceId, ctx.location)
-    return
-  }
-
-  ctx.uploading = true
-  try {
-    const blob = await canvasToJpegBlob(canvas, THUMBNAIL_JPEG_QUALITY)
-    if (!blob || !isSameActiveVideo(ctx, video)) return
-    const saved = await uploadCapturedBlob(ctx.thumbnailUrl, blob)
-    if (unmounted || activeBackfill !== ctx) return
-    if (saved) {
-      ctx.terminal = true
-      markThumbnailKnownCached(ctx.sourceId, ctx.location)
-      markThumbnailBackfillAttempted(ctx.sourceId, ctx.location)
-      bumpThumbnailVersion(ctx.sourceId)
-    } else if (ctx.attempts >= VIDEO_CAPTURE_MAX_ATTEMPTS) {
-      ctx.terminal = true
-      markThumbnailBackfillAttempted(ctx.sourceId, ctx.location)
-    }
-  } finally {
-    ctx.uploading = false
-  }
-}
-
-function isInteractiveEventTarget(event: Event): boolean {
-  return event
-    .composedPath()
-    .some(
-      node => node instanceof HTMLElement && (node.isContentEditable || node.matches(INTERACTIVE_SHORTCUT_SELECTOR))
-    )
-}
-
-function seekVideo(video: HTMLVideoElement, deltaSeconds: number) {
-  const nextTime = video.currentTime + deltaSeconds
-  const maxTime = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : Infinity
-  video.currentTime = Math.min(Math.max(0, nextTime), maxTime)
-}
-
-function toggleVideoPlayback(video: HTMLVideoElement) {
-  if (video.paused || video.ended) {
-    void Promise.resolve(video.play?.()).catch(() => {})
-  } else {
-    video.pause()
-  }
-}
-
-function handleVideoShortcutKeydown(event: KeyboardEvent) {
-  if (!props.open || state.value.kind !== 'video' || state.value.status === 'failed') return
-  const video = videoRef.value
-  if (!video || !video.isConnected) return
-  if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
-
-  const drawer = drawerRef.value
-  const active = document.activeElement
-  if (drawer && active && active !== document.body && active !== document.documentElement && !drawer.contains(active)) {
-    return
-  }
-  if (isInteractiveEventTarget(event)) return
-
-  const key = event.key
-  if (key === ' ' || event.code === 'Space' || key === 'k' || key === 'K') {
-    event.preventDefault()
-    if (!event.repeat) toggleVideoPlayback(video)
-    return
-  }
-  if (key === 'ArrowLeft') {
-    event.preventDefault()
-    seekVideo(video, -VIDEO_SEEK_STEP_SECONDS)
-    return
-  }
-  if (key === 'ArrowRight') {
-    event.preventDefault()
-    seekVideo(video, VIDEO_SEEK_STEP_SECONDS)
-    return
-  }
-  if (key === 'j' || key === 'J') {
-    event.preventDefault()
-    seekVideo(video, -VIDEO_SEEK_LARGE_STEP_SECONDS)
-    return
-  }
-  if (key === 'l' || key === 'L') {
-    event.preventDefault()
-    seekVideo(video, VIDEO_SEEK_LARGE_STEP_SECONDS)
-    return
-  }
-  if (key === 'Home') {
-    event.preventDefault()
-    video.currentTime = 0
-    return
-  }
-  if (key === 'End' && Number.isFinite(video.duration) && video.duration > 0) {
-    event.preventDefault()
-    video.currentTime = video.duration
-  }
-}
-
-watch(
-  [
-    () => props.open,
-    () => state.value.kind,
-    () => (state.value.kind === 'video' ? state.value.status : ''),
-    () => (state.value.kind === 'video' ? state.value.mediaKey : '')
-  ] as const,
-  ([open, kind, status]) => {
-    if (!open || kind !== 'video' || status !== 'ready') return
-    void nextTick(() => {
-      const video = videoRef.value
-      if (!video || !video.isConnected || !props.open) return
-      video.focus({ preventScroll: true })
-    })
-  },
-  { immediate: true }
-)
-
-onMounted(() => {
-  window.addEventListener('keydown', handleVideoShortcutKeydown)
+useVideoPreviewShortcuts({
+  open: () => props.open,
+  state,
+  drawerRef,
+  videoRef
 })
 
 onBeforeUnmount(() => {
-  window.removeEventListener('keydown', handleVideoShortcutKeydown)
-  unmounted = true
-  resetActiveBackfill()
+  videoBackfill.dispose()
   session.dispose()
 })
 
@@ -486,22 +142,15 @@ function handleMediaLoaded(mediaKey: string, event: Event) {
   if (element instanceof HTMLMediaElement && element.paused) {
     void Promise.resolve(element.play?.()).catch(() => {})
   }
-  if (element instanceof HTMLVideoElement && activeBackfill && activeBackfill.mediaKey === mediaKey) {
-    activeBackfill.videoLoaded = true
-    activeBackfill.videoEl = element
-    if (activeBackfill.headChecked && activeBackfill.needsBackfill) {
-      void tryCaptureVideoFrame(activeBackfill, element)
-    }
+  if (element instanceof HTMLVideoElement) {
+    videoBackfill.onVideoLoaded(mediaKey, element)
   }
 }
 
 function handleVideoTimeUpdate(mediaKey: string, event: Event) {
   const video = event.target
-  if (!(video instanceof HTMLVideoElement)) return
-  if (!activeBackfill || activeBackfill.mediaKey !== mediaKey) return
-  if (activeBackfill.headChecked && activeBackfill.needsBackfill && !activeBackfill.terminal) {
-    activeBackfill.videoEl = video
-    void tryCaptureVideoFrame(activeBackfill, video)
+  if (video instanceof HTMLVideoElement) {
+    videoBackfill.onVideoTimeUpdate(mediaKey, video)
   }
 }
 
@@ -607,50 +256,17 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           @load="session.onMediaLoaded(state.mediaKey)"
           @error="session.onMediaError(state.mediaKey)"
         />
-        <!--
-          图像资源的玻璃控制组：布局为 [缩小/放大] [逆时针/顺时针] [复原] 三段，均带 tooltip。
-          缩放/旋转是视图变换，不落库不改变原文件；按钮与手势（滚轮/双指/双击）共用同一变换状态。
-          pointer-events-none 外框让空隙透传给舞台手势，pointer-events-auto 只给按钮组。
-          桌面贴右下角；移动端是底部抽屉，控制组水平居中贴底。
-        -->
-        <div
+        <PreviewImageControls
           v-if="state.status !== 'failed'"
-          data-preview-controls
-          class="pointer-events-none absolute bottom-4 z-10 flex items-center gap-2"
-          :class="mobile ? 'left-1/2 -translate-x-1/2' : 'right-15'"
-        >
-          <web-ui-button-group aria-label="缩放图像" class="pointer-events-auto">
-            <web-ui-tooltip portal content="缩小">
-              <web-ui-button icon aria-label="缩小" :disabled="!imageCanZoomOut" @click="previewImageRef?.zoomOut()">
-                <web-ui-icon :icon="lucideZoomOut" :size="15" />
-              </web-ui-button>
-            </web-ui-tooltip>
-            <web-ui-tooltip portal content="放大">
-              <web-ui-button icon aria-label="放大" :disabled="!imageCanZoomIn" @click="previewImageRef?.zoomIn()">
-                <web-ui-icon :icon="lucideZoomIn" :size="15" />
-              </web-ui-button>
-            </web-ui-tooltip>
-          </web-ui-button-group>
-          <web-ui-button-group aria-label="旋转图像" class="pointer-events-auto">
-            <web-ui-tooltip portal content="逆时针旋转">
-              <web-ui-button icon aria-label="逆时针旋转" @click="previewImageRef?.rotateBy(-90)">
-                <web-ui-icon :icon="lucideRotateCcw" :size="15" />
-              </web-ui-button>
-            </web-ui-tooltip>
-            <web-ui-tooltip portal content="顺时针旋转">
-              <web-ui-button icon aria-label="顺时针旋转" @click="previewImageRef?.rotateBy(90)">
-                <web-ui-icon :icon="lucideRotateCw" :size="15" />
-              </web-ui-button>
-            </web-ui-tooltip>
-          </web-ui-button-group>
-          <web-ui-button-group aria-label="复原视图" class="pointer-events-auto">
-            <web-ui-tooltip portal content="复原">
-              <web-ui-button icon aria-label="复原" :disabled="imagePristine" @click="previewImageRef?.reset()">
-                <web-ui-icon :icon="lucideUndo2" :size="15" />
-              </web-ui-button>
-            </web-ui-tooltip>
-          </web-ui-button-group>
-        </div>
+          :mobile="mobile"
+          :can-zoom-out="imageCanZoomOut"
+          :can-zoom-in="imageCanZoomIn"
+          :pristine="imagePristine"
+          @zoom-out="previewImageRef?.zoomOut()"
+          @zoom-in="previewImageRef?.zoomIn()"
+          @rotate="previewImageRef?.rotateBy($event)"
+          @reset="previewImageRef?.reset()"
+        />
         <div
           v-if="state.status === 'loading'"
           class="absolute inset-0 grid place-items-center"
@@ -858,37 +474,19 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
         </div>
       </div>
 
-      <div v-if="moreMenuSource" data-preview-more class="fixed right-4 bottom-4 z-20">
-        <web-ui-dropdown ref="moreDropdownRef" placement="top-end">
-          <web-ui-button slot="trigger" icon aria-label="更多操作">
-            <web-ui-icon :icon="akarIconsMoreHorizontal" />
-          </web-ui-button>
-          <web-ui-dropdown-item @click="handleMoreDetail">
-            <web-ui-icon slot="prefix" :icon="lucideInfo" :size="14" />
-            详情
-          </web-ui-dropdown-item>
-          <web-ui-dropdown-item submenu>
-            <web-ui-icon slot="prefix" :icon="arrowUpRight" :size="14" />
-            {{ openWithMenuLabel }}
-            <web-ui-dropdown-item @click="handleMoreOpenExternal">
-              <SystemAppIcon :icon-url="defaultOpenWithIconUrl" :fallback-icon="lucideExternalLink" />
-              {{ defaultOpenWithName || defaultOpenWithAppLabel }}
-            </web-ui-dropdown-item>
-            <web-ui-dropdown-item v-if="availableFileSource(resource)" @click="handleMoreShowInFileManager">
-              <SystemAppIcon :icon-url="fileManagerIconUrl" :fallback-icon="fileManagerIcon()" />
-              {{ fileManagerLabel() }}
-            </web-ui-dropdown-item>
-          </web-ui-dropdown-item>
-          <web-ui-dropdown-item @click="handleMoreCopy">
-            <web-ui-icon slot="prefix" :icon="icOutlineContentCopy" :size="14" />
-            拷贝
-          </web-ui-dropdown-item>
-          <web-ui-dropdown-item @click="handleMoreCopyLocation">
-            <web-ui-icon slot="prefix" :icon="icOutlineContentCopy" :size="14" />
-            {{ copyLocationLabel(moreMenuSource) }}
-          </web-ui-dropdown-item>
-        </web-ui-dropdown>
-      </div>
+      <PreviewMoreMenu
+        v-if="moreMenuSource"
+        :resource="resource"
+        :source="moreMenuSource"
+        :default-open-with-name="defaultOpenWithName"
+        :default-open-with-icon-url="defaultOpenWithIconUrl"
+        :file-manager-icon-url="fileManagerIconUrl"
+        @detail="emit('detail', $event)"
+        @open-external="openExternal($event)"
+        @show-in-file-manager="emit('showInFileManager', $event)"
+        @copy="emit('copy', $event)"
+        @copy-location="emit('copyLocation', $event)"
+      />
     </div>
   </web-ui-drawer>
 </template>
