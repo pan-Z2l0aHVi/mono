@@ -1,5 +1,38 @@
 # @greypan/interweave
 
+## 0.3.0
+
+### Minor Changes
+
+- a09dc43: - Add dynamic `?size=<px>` compressed thumbnail tiering (`160/320/640/960/1280`, shrink-only JPEG q82) across local resources, pending previews, and remote image URLs with multi-tier disk caching, descending local downsampling, shared 96 MiB inflight buffer capping, and `Cache-Control: no-store` on mismatched-tier fallbacks.
+  - Introduce shared adaptive thumbnail loading (`useAdaptiveThumbnailUrl` + `AdaptiveThumbnailSlots`) across `ResourceThumbnail`, `GalleryCard` (removing large-card original-image bypass), and Map Canvas (`renderer.ts`) based on rendered dimensions and DPR with dual-slot zero-flicker transitions.
+  - Remove the minimum screen-radius clamp on Universe Map stars so they scale naturally with the canvas, and add deterministic per-planet orbital angular speed variation in `maplayout`.
+- 0085d02: Add Linux desktop build, `dev`, `.deb` packaging, and native OS integration support (XDG autostart, Wayland/X11 text/HTML/file-URI clipboard, CLI-probed video and PDF thumbnails, GTK4 native updater dialog with `.deb` external installer flow, and separated file/folder picker menus).
+- 8a15603: Add controlled loopback `RemoteRangeProxy` and `nativethumb` subpackage to support remote video frame extraction, remote PDF first-page rendering, and macOS native memory/PDF/QuickLook thumbnails, remove grid `<video>` cover fallbacks in favor of 20s TTL failed-thumbnail state, and resolve PR #839 review findings.
+- 74e5fd4: Implement Linux native thumbnail extraction (PR-C) using zero-cgo `purego` GStreamer static pipeline templates (with `g_object_set` URI injection and two-point black-frame skipping), `purego` GDK image still image decoding, and `pdftoppm` local and in-memory PDF page-0 rendering (removing external `ffmpeg` / `ffmpegthumbnailer` dependencies).
+- 8d32836: Implement zero-cgo Windows native thumbnail extraction (PR-B) with dual STA/MTA COM worker pools, Media Foundation video frame extraction (local and controlled loopback URLs with two-point black-frame skipping and rotation), WIC still image decoding, and WinRT `Windows.Data.Pdf` first-page rendering.
+- acf6068: Replace the `/map` tag graph with the interactive Universe view (ADR-0014): switch `MapService` to `GetUniverse` with regenerated Wails bindings, render multi-star spiral systems with S-type/P-type elliptical orbits and a 360-degree outer comet belt across three hysteresis LOD tiers with zero-CPU idle pausing, add unified star/planet/comet search with tiered fly-to navigation and motion toggle, and connect planets and comets directly to `PreviewDrawer`, `DetailDrawer`, and the resource context menu.
+- 29600e6: Consolidate media format knowledge into a pure-Go `internal/formatprobe` package, rename `library/media` to `library/assets`, and make the backend authoritative for media metadata: audio durations for M4A/FLAC/WAV/MP3 Xing, video duration and track-aware metadata, embedded artwork for audio/video and whitelisted ZIP documents, remote audio metadata and artwork via ranged reads, and fill-only frontend metadata reporting that never overwrites backend values.
+
+### Patch Changes
+
+- 29600e6: Fall back to a direct connection when the configured system or environment proxy is unreachable, so residual proxy settings from a stopped proxy app no longer break URL metadata fetching or update checks. Proxy HTTP responses (including authentication errors) are still honored.
+- 5724ebc: Add a "Launch at Startup" switch under the General settings tab (registering macOS LaunchAgent and Windows HKEY_CURRENT_USER Run entries, and starting directly in Light Mode when "Minimize to Tray on Close" is enabled), and introduce a Network group in General settings with a "Check for Updates Automatically" switch that silently checks for updates on launch and opens the native update dialog when a newer version is available.
+- eff0e2a: Fix gallery minimum card width on narrow layouts, stack gallery header segmented control based on header width to prevent overlap, fix scoped CSS `:global(...)` rule that hid `<web-ui-theme>` when reduced motion was enabled, and disable native `<video>` fullscreen in the preview drawer on Windows WebView2.
+- e2a4422: Support press-and-drag sweep selection in Gallery selection mode by reusing the shared sweep-scroll controller, and keep Gallery video/audio card top-right time pills aligned with real playback time instead of static hover or drag scrub positions.
+- 6d27d77: Complete English translations for Gallery and Galaxy Map views, widen the Gallery source filter dropdown to prevent English text truncation, tighten the Import Resources English subtitle, and pass `EXTRA_TAGS` through Turbo `dev` task.
+- 4435f5a: - Refactor map engine `GlowSpriteCache` and `MapCanvasRenderer` from classes into `definePlugin` factories (`defineGlowSpriteCache` / `defineMapCanvasRenderer`).
+  - Remove unedited auto-synced resources and emit `SyncBatchEvent` when adding sync folder exclusions while keeping manually edited items as `manual=true`.
+  - Add remote image URL fallback (`referrerpolicy="no-referrer"`) in `GalleryCard` and lightweight `<video preload="metadata">` first-frame cover fallback for remote video URLs across `ResourceThumbnail` and `GalleryCard`.
+- bff147a: Allow MCP clients built on Node's fetch to connect to the embedded server: the browser-request guard now rejects only requests carrying `Sec-Fetch-Site` (sent by every browser request, never by fetch-based clients) instead of any `Sec-Fetch-*` header. `Sec-Fetch-Mode` and `Sec-Fetch-Dest` are injected by spec-compliant non-browser clients such as undici, so rejecting them refused connections from fetch-based agents while the same requests were never a browser signal.
+- b652c88: Fix remote URL audio playback in Gallery cards, tiny-prefix `Range` probe handling (`bytes=0-1`) for remote video thumbnail extraction, and loading spinner/icon centering in `ResourceThumbnail`.
+- 0a4e741: Fix Interweave remote media/UI bugs (audio cover thumbnails, video proxy 200-OK handling, Cloudflare UA/4xx poisoning, GalleryCard spinner/flicker/pills, source filter label) and add bounded Go concurrent header probing with per-host Round-Robin scheduling for extensionless URL previews.
+- 617d5ef: Add a persistent `thumbnails/cache.db` metadata index with two-stage LRU disk
+  quota management (`1 GiB` high water to `850 MiB` low water), persistent
+  deterministic remote failure caching, and optimistic stale-while-revalidate
+  (`7d` to `30d`) revalidation for remote image thumbnails.
+- 29600e6: Restructure `backend/native` into capability subpackages (`clipboard`, `openwith`, `wallpaper`, `systemproxy`, `autostart`, `scopedpicker`, `opener`) while keeping the Wails `OSService` facade and its public API unchanged.
+
 ## 0.2.4
 
 ### Patch Changes

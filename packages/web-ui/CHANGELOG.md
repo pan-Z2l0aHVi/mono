@@ -1,5 +1,16 @@
 # @greypan/web-ui
 
+## 16.3.0
+
+### Minor Changes
+
+- 28d6be2: Add the `bindExpandingField` DOM primitive (with `ExpandingFieldBinding` and `ExpandingFieldHandle` types) for managing focus, outside-click, sibling-control click, and Escape-key dismissal on expandable toolbar fields. Exported from both the root entrypoint (`@greypan/web-ui`) and the side-effect-free `@greypan/web-ui/expanding-field` subpath.
+- e2a4422: Upgrade `.wui-glow` to a general-purpose seamless edge-blending utility with center-outward radial diffusion by default and directional modifier classes (`.wui-glow-bottom`, `.wui-glow-top`, `.wui-glow-left`, `.wui-glow-right`), unify `web-ui-layout` `header-glow` onto single-layer `.wui-glow.wui-glow-bottom` without extra DOM spans, and update the default `.wui-glass` and `web-ui-collapse` peek-edge backdrop blur from `4px` to `8px`.
+
+### Patch Changes
+
+- 0eb595f: Refresh generated Iconify icons (`andrsrxn-inbox`, `lucide-circle-question-mark`, `lucide-clipboard-paste`, `lucide-link`) from updated `@iconify-json/*` catalogs and replace the bare `offsetWidth` layout flush in `commit-layout.ts` with `getBoundingClientRect()` for `oxlint@1.96` compliance.
+
 ## 16.2.2
 
 ### Patch Changes
