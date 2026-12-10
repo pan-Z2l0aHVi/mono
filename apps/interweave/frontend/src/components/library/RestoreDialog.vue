@@ -167,7 +167,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
         <template v-for="column in ['pending', 'ready']" :key="column">
           <section :class="resourceDialogColumnClass" :aria-label="column === 'pending' ? '待找回' : '已找到'">
             <div class="flex h-7 min-w-0 items-center justify-between gap-2">
-              <h3 class="m-0 text-[14px] font-semibold text-(--wui-color-text)">
+              <h3 class="m-0 text-sm leading-6 font-semibold text-(--wui-color-text)">
                 {{ column === 'pending' ? '待找回' : '已找到' }}
               </h3>
               <span class="text-xs text-(--wui-color-text-secondary)"
@@ -381,7 +381,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
       <li v-for="candidate in candidates[renderedCandidateItem.id]" :key="candidate.path">
         <button
           type="button"
-          class="candidate-option flex w-full cursor-pointer items-center gap-3 rounded-xl border-0 bg-(--wui-color-surface-raised,white) p-3 text-left text-(--wui-color-text) hover:bg-[color-mix(in_srgb,var(--wui-color-accent)_10%,var(--wui-color-surface-raised,white))] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-focus-ring)"
+          class="candidate-option flex w-full cursor-pointer items-center gap-3 rounded-xl border-0 bg-(--wui-color-surface-raised) p-3 text-left text-(--wui-color-text) hover:bg-[color-mix(in_srgb,var(--wui-color-accent)_10%,var(--wui-color-surface-raised))] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-focus-ring)"
           @click="session.chooseCandidate(candidate)"
         >
           <span
@@ -403,7 +403,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
               >
             </strong>
             <span class="block wrap-anywhere text-xs text-(--wui-color-text-secondary)">{{ candidate.path }}</span>
-            <span class="block text-xs text-(--interweave-text-tertiary)"
+            <span class="block text-xs text-(--wui-color-text-secondary)"
               ><MonoDigits :text="formatSize(candidate.size)" whole /> ·
               <span><MonoDigits :text="formatDate(candidate.modifiedAt)" /></span>
               · {{ formatListJoin(candidate.matchReasons.map(formatMatchReason)) }}</span
@@ -447,7 +447,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
   animation: scan-shimmer 1.1s linear infinite;
 }
 
-:global(.dark .scan-status-active::after) {
+:global(web-ui-theme[resolved-appearance='dark'] .scan-status-active::after) {
   background: linear-gradient(105deg, transparent 25%, rgb(255 255 255 / 0.14) 50%, transparent 75%);
 }
 
@@ -459,11 +459,6 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
   to {
     transform: translateX(100%);
   }
-}
-
-.motion-reduced.scan-status-active::after {
-  content: none;
-  animation: none;
 }
 
 :global(web-ui-theme[motion='reduced'] .scan-status-active::after) {

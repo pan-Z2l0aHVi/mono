@@ -21,6 +21,7 @@ import MapResourceDrawer from '@/components/map/MapResourceDrawer.vue'
 import { useMapSession, type MapSearchCandidate } from '@/components/map/mapSession'
 import { hasEditableFocus } from '@/composables/plainTextClipboard'
 import { canGoBack, canGoForward } from '@/composables/useHistoryNav'
+import { useReducedMotion } from '@/composables/useReducedMotion'
 import { useResourceActions } from '@/composables/useResourceActions'
 import { createLibraryRuntime, type LibraryRuntime, type UniverseDTO } from '@/services/library'
 import { userMessage as userErrorMessage } from '@/services/library/userMessage'
@@ -58,9 +59,11 @@ const headerCompRef = ref<InstanceType<typeof MapHeader> | null>(null)
 const canvasCompRef = ref<InstanceType<typeof MapCanvas> | null>(null)
 
 const searchPreviewIds = ref<ReadonlySet<string>>(new Set())
-const prefersReducedMotion =
-  typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-const motionEnabled = ref(!prefersReducedMotion)
+const reducedMotion = useReducedMotion()
+const motionEnabled = ref(!reducedMotion.value)
+watch(reducedMotion, reduced => {
+  motionEnabled.value = !reduced
+})
 const thumbVersion = ref(0)
 
 // ==================== 资源叠层与交互状态 ====================
@@ -472,7 +475,7 @@ const noopEditorRef = () => {}
       class="grid h-full place-items-center"
       :style="{ paddingTop: `${headerHeight}px` }"
     >
-      <span class="text-sm text-[#8a8a94] dark:text-(--wui-color-text-secondary)">正在构建星系图谱…</span>
+      <span class="text-sm text-(--wui-color-text-secondary)">正在构建星系图谱…</span>
     </div>
 
     <div
@@ -494,29 +497,29 @@ const noopEditorRef = () => {}
       </web-ui-empty>
     </div>
 
-    <MapCanvas
-      v-else
-      ref="canvasCompRef"
-      :universe="renderUniverse"
-      :focused-target="focusedTarget"
-      :search-preview-ids="searchPreviewIds"
-      :motion-enabled="motionEnabled"
-      :paused-by-overlay="hasAnyModalOpen"
-      :thumb-version="thumbVersion"
-      :top-inset="headerHeight"
-      @focus-target="focusTarget($event)"
-      @clear-focus="clearFocus()"
-      @open-star-drawer="openStarDrawer"
-      @open-gravity-link-drawer="openGravityLinkDrawer"
-      @preview-resource="handlePreviewResourceById"
-      @contextmenu-resource="handleCanvasContextMenuResource"
-    />
+    <template v-else-if="hasLoadedOnce">
+      <MapCanvas
+        ref="canvasCompRef"
+        :universe="renderUniverse"
+        :focused-target="focusedTarget"
+        :search-preview-ids="searchPreviewIds"
+        :motion-enabled="motionEnabled"
+        :paused-by-overlay="hasAnyModalOpen"
+        :thumb-version="thumbVersion"
+        :top-inset="headerHeight"
+        @focus-target="focusTarget($event)"
+        @clear-focus="clearFocus()"
+        @open-star-drawer="openStarDrawer"
+        @open-gravity-link-drawer="openGravityLinkDrawer"
+        @preview-resource="handlePreviewResourceById"
+        @contextmenu-resource="handleCanvasContextMenuResource"
+      />
 
-    <!-- 四周半透明 glow 景深边框 -->
-    <div aria-hidden="true" class="map-edge-glow map-edge-glow-top" />
-    <div aria-hidden="true" class="map-edge-glow map-edge-glow-bottom" />
-    <div aria-hidden="true" class="map-edge-glow map-edge-glow-left" />
-    <div aria-hidden="true" class="map-edge-glow map-edge-glow-right" />
+      <!-- 双层同心椭圆渐进景深 + 顶部轻融色（严格锁定 z-index: 5，低于 MapCanvas z-10 悬浮胶囊） -->
+      <div aria-hidden="true" class="map-dof-layer map-dof-inner" />
+      <div aria-hidden="true" class="map-dof-layer map-dof-outer" />
+      <div aria-hidden="true" class="map-dof-top-scrim" />
+    </template>
 
     <!-- 资源探索抽屉 -->
     <MapResourceDrawer
@@ -631,77 +634,54 @@ const noopEditorRef = () => {}
 </template>
 
 <style scoped>
-/* 图谱内容区四周半透明 glow 景深边缘（模拟镜头景深过渡） */
-.map-edge-glow {
+/*
+ * 图谱周围渐进景深：双层同心椭圆反相遮罩 + 顶栏轻量融色托底。
+ * 锁定 z-index: 5（低于 MapCanvas z-10 聚焦胶囊与悬停提示条）。
+ */
+.map-dof-layer {
   pointer-events: none;
-  isolation: isolate;
   position: absolute;
   z-index: 5;
-}
-
-.map-edge-glow::before,
-.map-edge-glow::after {
-  pointer-events: none;
-  content: '';
-  position: absolute;
   inset: 0;
 }
 
-.map-edge-glow::before {
-  background: linear-gradient(
-    var(--map-glow-dir, to bottom),
-    color-mix(in srgb, var(--wui-color-page, #fff) 92%, transparent) 0%,
-    color-mix(in srgb, var(--wui-color-page, #fff) 54%, transparent) 44%,
-    transparent 100%
-  );
-}
-
-.map-edge-glow::after {
-  backdrop-filter: blur(28px);
-  mask-image: linear-gradient(
-    var(--map-glow-dir, to bottom),
-    black 0%,
-    rgb(0 0 0 / 0.86) 30%,
-    rgb(0 0 0 / 0.36) 66%,
-    transparent 100%
-  );
+.map-dof-inner {
+  backdrop-filter: blur(6px);
+  mask-image: radial-gradient(ellipse 66% 62% at 50% 52%, transparent 56%, rgb(0 0 0 / 0.6) 76%, black 84%);
   mask-repeat: no-repeat;
   mask-size: 100% 100%;
 }
 
-.map-edge-glow-top {
-  --map-glow-dir: to bottom;
+.map-dof-outer {
+  background: radial-gradient(
+    ellipse 76% 72% at 50% 52%,
+    transparent 62%,
+    color-mix(in srgb, var(--wui-color-page) 42%, transparent) 86%,
+    color-mix(in srgb, var(--wui-color-page) 84%, transparent) 100%
+  );
+  backdrop-filter: blur(18px);
 
+  mask-image: radial-gradient(ellipse 74% 70% at 50% 52%, transparent 74%, rgb(0 0 0 / 0.72) 90%, black 100%);
+  mask-repeat: no-repeat;
+  mask-size: 100% 100%;
+}
+
+.map-dof-top-scrim {
+  pointer-events: none;
+
+  position: absolute;
+  z-index: 5;
   top: 0;
   right: 0;
   left: 0;
-  height: calc(var(--map-header-height, 60px) + 72px);
-}
 
-.map-edge-glow-bottom {
-  --map-glow-dir: to top;
+  height: calc(var(--map-header-height, 60px) + 40px);
 
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 96px;
-}
-
-.map-edge-glow-left {
-  --map-glow-dir: to right;
-
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 96px;
-}
-
-.map-edge-glow-right {
-  --map-glow-dir: to left;
-
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 96px;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--wui-color-page) 86%, transparent) 0%,
+    color-mix(in srgb, var(--wui-color-page) 40%, transparent) 55%,
+    transparent 100%
+  );
 }
 </style>

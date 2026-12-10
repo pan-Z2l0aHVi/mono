@@ -251,12 +251,13 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     expect(segmented?.querySelector('web-ui-icon')).toBeNull()
     expect(host.querySelector('header[slot="header"]')?.textContent).not.toContain('3 / 3')
 
-    // 图像分辨率胶囊、视频/音频时长胶囊均以 dark theme + size="20" 呈现，音频 glass icon 播放键存在
+    // 图像分辨率徽章、视频/音频时长徽章均以轻量纯 HTML span 呈现，不额外挂载 web-ui-theme
     expect(host.textContent).toContain('1200 × 800')
     expect(host.textContent).toContain('00:12')
     expect(host.textContent).toContain('01:35')
-    const darkBadges = host.querySelectorAll('article web-ui-theme[appearance="dark"] web-ui-button[size="20"]')
-    expect(darkBadges.length).toBeGreaterThanOrEqual(3)
+    const mediaBadges = host.querySelectorAll('article [data-gallery-media-badge]')
+    expect(mediaBadges.length).toBeGreaterThanOrEqual(3)
+    expect(host.querySelectorAll('article web-ui-theme').length).toBe(0)
     const audioPlayBtn = host.querySelector('web-ui-button[icon][variant="glass"][aria-label*="播放 雨夜白噪音"]')
     expect(audioPlayBtn).toBeTruthy()
 
@@ -375,7 +376,7 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     // 右上角视频时长胶囊距离封面顶边与右边均为 8px
     const vidCard = host.querySelector<HTMLElement>('article[aria-label="溪流延时"]')!
     const coverEl = vidCard.firstElementChild as HTMLElement
-    const badgeBtn = vidCard.querySelector<HTMLElement>('web-ui-theme[appearance="dark"] web-ui-button[size="20"]')!
+    const badgeBtn = vidCard.querySelector<HTMLElement>('[data-gallery-media-badge]')!
     const coverRect = coverEl.getBoundingClientRect()
     const badgeRect = badgeBtn.getBoundingClientRect()
     expect(Math.abs(badgeRect.top - coverRect.top - 8)).toBeLessThanOrEqual(1.5)
@@ -573,7 +574,10 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     const runtime = makeRuntime([])
     const { host, router } = await mountGallery(runtime, [1280, 800])
 
-    await waitFor(() => host.textContent?.includes('相册暂无有效多媒体资源') ?? false, '渲染空库引导文案')
+    await waitFor(
+      () => host.querySelector('web-ui-empty')?.getAttribute('title') === '相册还是空的',
+      '渲染空库引导文案'
+    )
     const goLibBtn = Array.from(host.querySelectorAll('button, web-ui-button')).find(btn =>
       btn.textContent?.includes('前往资源库添加')
     ) as HTMLElement | undefined
@@ -615,16 +619,13 @@ describe('GalleryPage 浏览器冒烟测试', () => {
       expect(getComputedStyle(titleEl).fontWeight).toBe(weightBefore)
     }
 
-    // 右上角胶囊为 12px 等宽字体且水平垂直居中
-    const badge = host.querySelector('article web-ui-theme[appearance="dark"] web-ui-button[size="20"]')!
-    const badgeInner = badge.shadowRoot!.querySelector('button')!
-    const badgeLabel = badge.shadowRoot!.querySelector('.label')!
-    const badgeCS = getComputedStyle(badgeInner)
+    // 右上角轻量徽章为 12px 无衬线等宽数字（tabular-nums）且垂直居中
+    const badge = host.querySelector<HTMLElement>('article [data-gallery-media-badge]')!
+    const badgeCS = getComputedStyle(badge)
     expect(badgeCS.fontSize).toBe('12px')
-    expect(badgeCS.fontFamily.toLowerCase()).toContain('mono')
-    const btnRect = badgeInner.getBoundingClientRect()
-    const labelRect = badgeLabel.getBoundingClientRect()
-    expect(Math.abs(labelRect.top - btnRect.top - (btnRect.bottom - labelRect.bottom))).toBeLessThanOrEqual(0.5)
+    expect(badgeCS.fontVariantNumeric).toContain('tabular-nums')
+    expect(badgeCS.display).toBe('flex')
+    expect(badgeCS.alignItems).toBe('center')
 
     // web-ui-layout header-glow 复用单层 .wui-glow.wui-glow-bottom（8px 模糊 + 零额外 DOM 合成层）
     const layout = host.querySelector('web-ui-layout')!

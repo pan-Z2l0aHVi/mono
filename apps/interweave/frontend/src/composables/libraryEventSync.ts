@@ -24,6 +24,7 @@ export function createLibraryEventSync(
   options?: LibraryEventSyncOptions
 ) {
   const isLoading = ref(false)
+  const loadFailed = ref(false)
   let disposed = false
   let initialLoadInFlight = false
   let dirtyWhileLoading = false
@@ -70,6 +71,7 @@ export function createLibraryEventSync(
 
   async function loadResources() {
     if (!runtime.isAvailable) {
+      loadFailed.value = false
       store.setResources([])
       return
     }
@@ -83,8 +85,10 @@ export function createLibraryEventSync(
       if (!disposed && seq >= appliedFullRefreshSeq) {
         appliedFullRefreshSeq = seq
         store.setResources(resources)
+        loadFailed.value = false
       }
     } catch (cause) {
+      loadFailed.value = true
       options?.reportError?.(cause)
       throw cause
     } finally {
@@ -158,6 +162,7 @@ export function createLibraryEventSync(
 
   return {
     isLoading,
+    loadFailed,
     loadResources,
     dispose
   }

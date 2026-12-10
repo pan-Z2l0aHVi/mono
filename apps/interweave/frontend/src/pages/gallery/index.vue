@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { WebUiDrawer, WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
+import type { WebUiDrawer, WebUiEditableText, WebUiEvent, WebUiSegmented, WebUiTextarea } from '@greypan/web-ui'
 import { lucideImage, lucideListRestart } from '@greypan/web-ui/icons'
 import { useElementSize } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
@@ -21,7 +21,7 @@ import { canGoBack, canGoForward } from '@/composables/useHistoryNav'
 import { useLibrarySelection } from '@/composables/useLibrarySelection'
 import { useResourceActions } from '@/composables/useResourceActions'
 import { createLibraryRuntime, type LibraryRuntime } from '@/services/library'
-import { useGalleryStore } from '@/stores/gallery'
+import { useGalleryStore, type GalleryTagMatchMode } from '@/stores/gallery'
 import { useLibraryStore, type ResourceSourceView, type ResourceView } from '@/stores/library'
 import { useUiStore } from '@/stores/ui'
 
@@ -219,6 +219,10 @@ function setDetailOpen(open: boolean) {
   if (!open) stopResourceRename()
 }
 
+function handleTagMatchModeChange(event: WebUiEvent<WebUiSegmented, 'change'>) {
+  galleryStore.tagMatchMode = event.target.value as GalleryTagMatchMode
+}
+
 function handleAdvancedFilterOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
   if (event.target !== event.currentTarget) return
   advancedFilterOpen.value = event.detail.open
@@ -409,25 +413,22 @@ function goForward() {
         <web-ui-spinner />
       </div>
 
-      <div
-        v-else-if="allGalleryResources.length === 0"
-        class="flex-1 flex flex-col items-center justify-center gap-3 py-20 text-center"
-      >
-        <web-ui-icon :icon="lucideImage" :size="40" class="text-(--wui-color-text-muted)" />
-        <p class="text-sm font-medium text-(--wui-color-text)">相册暂无有效多媒体资源</p>
-        <p class="text-xs text-(--wui-color-text-muted)">
-          先去资源库添加有效且包含宽高信息的图像、视频或音频，相册会自动汇总展示。
-        </p>
-        <web-ui-button variant="primary" @click="router.push('/library')">前往资源库添加</web-ui-button>
+      <div v-else-if="allGalleryResources.length === 0" class="grid flex-1 place-items-center py-12">
+        <web-ui-empty
+          title="相册还是空的"
+          description="暂无可展示的媒体文件，前往资源库添加图片、视频或音频后会自动出现在这里。"
+          :size="72"
+        >
+          <web-ui-button slot="action" variant="primary" @click="router.push('/library')">
+            前往资源库添加
+          </web-ui-button>
+        </web-ui-empty>
       </div>
 
-      <div
-        v-else-if="visibleResources.length === 0"
-        class="flex-1 flex flex-col items-center justify-center gap-3 py-20 text-center"
-      >
-        <web-ui-icon :icon="lucideListRestart" :size="36" class="text-(--wui-color-text-muted)" />
-        <p class="text-sm font-medium text-(--wui-color-text)">没有符合当前筛选条件的媒体</p>
-        <web-ui-button @click="galleryStore.resetFilters()">清空筛选</web-ui-button>
+      <div v-else-if="visibleResources.length === 0" class="grid flex-1 place-items-center py-12">
+        <web-ui-empty title="没有符合当前筛选条件的媒体" description="试试放宽标签、格式或类型筛选条件。" :size="64">
+          <web-ui-button slot="action" @click="galleryStore.resetFilters()">清空筛选</web-ui-button>
+        </web-ui-empty>
       </div>
 
       <GalleryMasonry
@@ -490,7 +491,7 @@ function goForward() {
           <button
             v-if="galleryStore.hasActiveFilter"
             type="button"
-            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs text-(--wui-color-text-muted) hover:text-(--wui-color-text) cursor-pointer bg-transparent border-0"
+            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs text-(--wui-color-text-secondary) hover:text-(--wui-color-text) cursor-pointer bg-transparent border-0"
             @click="galleryStore.resetFilters()"
           >
             <web-ui-icon :icon="lucideListRestart" :size="12" />
@@ -499,48 +500,32 @@ function goForward() {
         </div>
 
         <section class="grid gap-2.5">
-          <div class="flex flex-wrap items-center gap-2 text-xs text-(--wui-color-text-muted)">
+          <div class="flex flex-wrap items-center gap-2 text-xs text-(--wui-color-text-secondary)">
             <span class="text-sm font-medium text-(--wui-color-text) mr-auto">标签</span>
-            <div class="inline-flex rounded-full bg-(--wui-color-surface-control) p-0.5">
-              <button
-                type="button"
-                class="px-2 py-0.5 rounded-full text-[11px] cursor-pointer border-0"
-                :class="
-                  galleryStore.tagMatchMode === 'and'
-                    ? 'bg-(--wui-color-bg) text-(--wui-color-text) shadow-xs'
-                    : 'bg-transparent text-(--wui-color-text-muted)'
-                "
-                @click="galleryStore.tagMatchMode = 'and'"
-              >
-                交集 (AND)
-              </button>
-              <button
-                type="button"
-                class="px-2 py-0.5 rounded-full text-[11px] cursor-pointer border-0"
-                :class="
-                  galleryStore.tagMatchMode === 'or'
-                    ? 'bg-(--wui-color-bg) text-(--wui-color-text) shadow-xs'
-                    : 'bg-transparent text-(--wui-color-text-muted)'
-                "
-                @click="galleryStore.tagMatchMode = 'or'"
-              >
-                并集 (OR)
-              </button>
-            </div>
+            <web-ui-segmented
+              variant="inset"
+              aria-label="标签匹配模式"
+              class="[--wui-control-size:28px] [--wui-font-size:12px]"
+              :value="galleryStore.tagMatchMode"
+              @change="handleTagMatchModeChange"
+            >
+              <web-ui-segmented-trigger value="and">交集 (AND)</web-ui-segmented-trigger>
+              <web-ui-segmented-trigger value="or">并集 (OR)</web-ui-segmented-trigger>
+            </web-ui-segmented>
             <button
               type="button"
-              class="px-2.5 py-0.5 rounded-full text-[11px] cursor-pointer border"
+              class="px-2.5 py-0.5 rounded-full text-xs cursor-pointer border"
               :class="
                 galleryStore.untaggedOnly
                   ? 'bg-(--wui-color-accent) text-(--wui-color-on-accent) border-transparent'
-                  : 'bg-transparent text-(--wui-color-text-muted) border-(--wui-color-border)'
+                  : 'bg-transparent text-(--wui-color-text-secondary) border-(--wui-color-border)'
               "
               @click="galleryStore.setUntaggedOnly(!galleryStore.untaggedOnly)"
             >
               仅未打标
             </button>
           </div>
-          <p class="m-0 text-[11px] text-(--wui-color-text-muted)">左键包含 / 右键排除</p>
+          <p class="m-0 text-xs text-(--wui-color-text-secondary)">左键包含 / 右键排除</p>
 
           <div v-if="allTagNames.length > 0" class="flex flex-wrap gap-1.5">
             <button
@@ -561,7 +546,7 @@ function goForward() {
               {{ galleryStore.excludeTags.includes(tag) ? `− ${tag}` : `#${tag}` }}
             </button>
           </div>
-          <span v-else class="text-xs text-(--wui-color-text-muted)">暂无可用标签</span>
+          <span v-else class="text-xs text-(--wui-color-text-secondary)">暂无可用标签</span>
         </section>
 
         <section class="grid gap-2.5">
@@ -582,7 +567,7 @@ function goForward() {
               .{{ fmt }}
             </button>
           </div>
-          <span v-else class="text-xs text-(--wui-color-text-muted)">暂无可用格式</span>
+          <span v-else class="text-xs text-(--wui-color-text-secondary)">暂无可用格式</span>
         </section>
       </div>
     </web-ui-drawer>

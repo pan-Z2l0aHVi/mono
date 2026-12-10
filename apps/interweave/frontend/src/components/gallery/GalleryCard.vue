@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { lucideFilm, lucideImage, lucideMusic, lucidePlay } from '@greypan/web-ui/icons'
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { lucideFilm, lucideImage, lucideMusic } from '@greypan/web-ui/icons'
+import { computed, nextTick, ref, watch } from 'vue'
 
 import AdaptiveThumbnailSlots from '@/components/library/AdaptiveThumbnailSlots.vue'
 import {
@@ -11,9 +11,12 @@ import {
 } from '@/components/library/thumbnailState'
 import { useAdaptiveThumbnailUrl } from '@/composables/useAdaptiveThumbnailUrl'
 import { useDelayedLoading } from '@/composables/useDelayedLoading'
-import { releaseVideoElement } from '@/composables/useGalleryMediaControllers'
 import { formatMediaDuration, GALLERY_CARD_SIZE_WIDTH, type GalleryCardSize } from '@/stores/gallery'
 import type { ResourceView } from '@/stores/library'
+
+import GalleryCardAudioControls from './GalleryCardAudioControls.vue'
+import GalleryCardAudioScrubBar from './GalleryCardAudioScrubBar.vue'
+import GalleryCardVideoOverlay from './GalleryCardVideoOverlay.vue'
 
 const props = defineProps<{
   resource: ResourceView
@@ -42,34 +45,14 @@ const mediaCoverRef = ref<HTMLElement | null>(null)
 const audioCoverRef = ref<HTMLElement | null>(null)
 const thumbTargetRef = ref<HTMLElement | null>(null)
 const fallbackImgRef = ref<HTMLImageElement | null>(null)
+const videoOverlayRef = ref<InstanceType<typeof GalleryCardVideoOverlay> | null>(null)
 const fallbackLoaded = ref(false)
 const fallbackFailed = ref(false)
-const videoElRef = ref<HTMLVideoElement | null>(null)
-const videoProgress = ref(0)
 const videoCurrentTimeSec = ref(0)
 const videoDurationSec = ref(0)
 const videoPlaying = ref(false)
 const localDimensions = ref<{ width: number; height: number } | null>(null)
 const localDurationMs = ref(0)
-
-const AUDIO_RIPPLE_LAYERS = [0, 1, 2, 3] as const
-
-// 视频进度条 hover scrub 状态
-const scrubHovering = ref(false)
-const scrubPreviewRatio = ref(0)
-const audioTrackRef = ref<HTMLElement | null>(null)
-const audioScrubHovering = ref(false)
-const audioDragging = ref(false)
-const audioDragRatio = ref(0)
-let audioDragPointerId: number | null = null
-let scrubDebounceTimer: ReturnType<typeof setTimeout> | null = null
-
-function clearScrubTimer() {
-  if (scrubDebounceTimer !== null) {
-    clearTimeout(scrubDebounceTimer)
-    scrubDebounceTimer = null
-  }
-}
 
 const isImage = computed(() => props.resource.kind === 'image')
 const isAudio = computed(() => props.resource.kind === 'audio')
@@ -208,9 +191,6 @@ const videoBadgeText = computed(() => {
   return durationText.value
 })
 
-const displayedAudioProgress = computed(() => (audioDragging.value ? audioDragRatio.value : props.audioProgress))
-const audioScrubActive = computed(() => (audioScrubHovering.value || audioDragging.value) && !props.selectionMode)
-
 const currentAudioTimeText = computed(() => {
   const rawMs = props.audioCurrentTimeMs ?? 0
   const currentMs =
@@ -229,15 +209,6 @@ const audioBadgeText = computed(() => {
 const resolutionText = computed(() => {
   const dims = effectiveDimensions.value
   return dims ? `${dims.width} × ${dims.height}` : ''
-})
-
-const displayedVideoProgress = computed(() => (scrubHovering.value ? scrubPreviewRatio.value : videoProgress.value))
-
-const scrubTargetTimeText = computed(() => {
-  const totalMs = effectiveDurationMs.value
-  if (totalMs <= 0) return '00:00'
-  const targetMs = Math.round(scrubPreviewRatio.value * totalMs)
-  return formatMediaDuration(targetMs) || '00:00'
 })
 
 // 图像/视频按原始宽高比渲染；音频卡片固定为 2:1 严格左右 55 分（左侧 1:1 封面 + 右侧 1:1 控制区）
@@ -263,18 +234,6 @@ const fallbackIconSize = computed(() => {
   if (props.cardSize === 'small') return 36
   if (props.cardSize === 'large') return 58
   return 46
-})
-
-const audioPlayButtonSize = computed(() => {
-  if (props.cardSize === 'small') return 36
-  if (props.cardSize === 'large') return 54
-  return 44
-})
-
-const audioPlayIconSize = computed(() => {
-  if (props.cardSize === 'small') return 16
-  if (props.cardSize === 'large') return 24
-  return 20
 })
 
 function handleCardClick() {
@@ -303,8 +262,7 @@ function handlePointerEnter() {
 
 function handlePointerLeave() {
   if (isVideo.value) {
-    scrubHovering.value = false
-    clearScrubTimer()
+    videoOverlayRef.value?.resetScrub()
     emit('hoverLeave', props.resource.id)
   }
 }
@@ -329,16 +287,9 @@ function handleFallbackImageLoad(event: Event) {
   }
 }
 
-function handleVideoLoadedMetadata(event: Event) {
-  const video = event.target as HTMLVideoElement | null
-  if (!video) return
+function handleVideoMetaObserved(w: number, h: number, dur: number) {
   const preferred = props.resource.preferred
   if (!preferred) return
-  const w = video.videoWidth || 0
-  const h = video.videoHeight || 0
-  const durSec = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0
-  const dur = durSec > 0 ? Math.round(durSec * 1000) : 0
-  if (durSec > 0) videoDurationSec.value = durSec
   if (w > 0 && h > 0) localDimensions.value = { width: w, height: h }
   if (dur > 0) localDurationMs.value = dur
   if ((w > 0 && (preferred.width ?? 0) <= 0) || (dur > 0 && (preferred.durationMs ?? 0) <= 0)) {
@@ -346,156 +297,14 @@ function handleVideoLoadedMetadata(event: Event) {
   }
 }
 
-function handleVideoPlaying() {
-  videoPlaying.value = true
+function handleVideoPlaybackChange(payload: { playing: boolean; currentTimeSec: number; durationSec: number }) {
+  videoPlaying.value = payload.playing
+  videoCurrentTimeSec.value = payload.currentTimeSec
+  videoDurationSec.value = payload.durationSec
 }
 
-function handleVideoWaiting() {
-  videoPlaying.value = false
-}
-
-function handleVideoTimeUpdate(event: Event) {
-  const video = event.target as HTMLVideoElement | null
-  if (!video || !Number.isFinite(video.duration) || video.duration <= 0) return
-  videoDurationSec.value = video.duration
-  videoCurrentTimeSec.value = video.currentTime
-  if (video.currentTime > 0 && !video.paused) {
-    videoPlaying.value = true
-  }
-  if (!scrubHovering.value) {
-    videoProgress.value = Math.min(1, Math.max(0, video.currentTime / video.duration))
-  }
-}
-
-function updateScrubRatio(event: PointerEvent) {
-  const bar = event.currentTarget as HTMLElement | null
-  if (!bar) return
-  const rect = bar.getBoundingClientRect()
-  if (rect.width <= 0) return
-  const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
-  scrubPreviewRatio.value = ratio
-
-  clearScrubTimer()
-  scrubDebounceTimer = setTimeout(() => {
-    scrubDebounceTimer = null
-    const video = videoElRef.value
-    if (!video || !Number.isFinite(video.duration) || video.duration <= 0) return
-    video.currentTime = ratio * video.duration
-    videoCurrentTimeSec.value = video.currentTime
-    videoProgress.value = ratio
-    if (video.paused) {
-      void video.play().catch(() => {})
-    }
-  }, 30)
-}
-
-function computeAudioSeekRatio(event: PointerEvent, fallbackEl: HTMLElement | null) {
-  const track = audioTrackRef.value ?? fallbackEl
-  if (!track) return null
-  const rect = track.getBoundingClientRect()
-  if (rect.width <= 0) return null
-  return Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
-}
-
-function handleAudioScrubDown(event: PointerEvent) {
-  if (props.selectionMode || event.button !== 0) return
-  event.preventDefault()
-  const bar = event.currentTarget as HTMLElement | null
-  const ratio = computeAudioSeekRatio(event, bar)
-  if (ratio === null) return
-  audioDragging.value = true
-  audioDragPointerId = event.pointerId
-  audioDragRatio.value = ratio
-  try {
-    bar?.setPointerCapture?.(event.pointerId)
-  } catch {
-    // 测试环境合成 PointerEvent 无活跃指针 ID，忽略 capture 异常
-  }
-}
-
-function handleAudioScrubMove(event: PointerEvent) {
-  if (!audioDragging.value || event.pointerId !== audioDragPointerId) return
-  const ratio = computeAudioSeekRatio(event, event.currentTarget as HTMLElement | null)
-  if (ratio === null) return
-  audioDragRatio.value = ratio
-}
-
-function finishAudioDrag(bar: HTMLElement | null, commit: boolean, event?: PointerEvent) {
-  if (!audioDragging.value) return
-  if (event && event.pointerId !== audioDragPointerId) return
-  const finalRatio = event ? (computeAudioSeekRatio(event, bar) ?? audioDragRatio.value) : audioDragRatio.value
-  const pointerId = audioDragPointerId
-  audioDragging.value = false
-  audioDragPointerId = null
-  if (pointerId !== null) {
-    try {
-      if (bar?.hasPointerCapture?.(pointerId)) {
-        bar.releasePointerCapture(pointerId)
-      }
-    } catch {
-      // 静默兜底
-    }
-  }
-  if (commit) {
-    emit('seekAudio', props.resource, finalRatio)
-  }
-}
-
-function handleAudioScrubUp(event: PointerEvent) {
-  finishAudioDrag(event.currentTarget as HTMLElement | null, true, event)
-}
-
-function handleAudioScrubCancel(event: PointerEvent) {
-  finishAudioDrag(event.currentTarget as HTMLElement | null, false, event)
-}
-
-function handleScrubEnter(event: PointerEvent) {
-  scrubHovering.value = true
-  updateScrubRatio(event)
-}
-
-function handleScrubMove(event: PointerEvent) {
-  if (!scrubHovering.value) scrubHovering.value = true
-  updateScrubRatio(event)
-}
-
-function handleScrubLeave() {
-  scrubHovering.value = false
-  clearScrubTimer()
-}
-
-watch(canPlayHoverVideo, active => {
-  if (!active) {
-    scrubHovering.value = false
-    videoPlaying.value = false
-    videoCurrentTimeSec.value = 0
-    clearScrubTimer()
-    if (videoElRef.value) {
-      releaseVideoElement(videoElRef.value)
-      videoProgress.value = 0
-    }
-  } else {
-    videoPlaying.value = false
-    videoCurrentTimeSec.value = 0
-  }
-})
-
-watch(
-  () => props.audioActive && !props.selectionMode,
-  enabled => {
-    if (!enabled) {
-      audioDragging.value = false
-      audioDragPointerId = null
-    }
-  }
-)
-
-onBeforeUnmount(() => {
-  audioDragging.value = false
-  audioDragPointerId = null
-  clearScrubTimer()
-  releaseVideoElement(videoElRef.value)
-})
+const mediaBadgeClass =
+  'pointer-events-none absolute top-2 right-2 flex h-5 items-center rounded-full bg-black/55 px-2 text-xs leading-none font-medium text-white/95 tabular-nums backdrop-blur-md'
 </script>
 
 <template>
@@ -523,7 +332,7 @@ onBeforeUnmount(() => {
         isAudio
           ? 'items-stretch bg-gradient-to-br from-[color-mix(in_srgb,var(--wui-color-accent)_12%,var(--wui-color-surface))] to-[color-mix(in_srgb,var(--wui-color-accent)_4%,var(--wui-color-surface))]'
           : 'items-center justify-center bg-black/5 dark:bg-white/5',
-        checked ? 'ring-2 ring-(--wui-color-accent) ring-offset-2 ring-offset-(--wui-color-bg)' : ''
+        checked ? 'ring-2 ring-(--wui-color-accent) ring-offset-2 ring-offset-(--wui-color-page)' : ''
       ]"
       :style="mediaAspectStyle"
     >
@@ -567,48 +376,13 @@ onBeforeUnmount(() => {
           />
         </div>
 
-        <div class="relative z-[4] w-1/2 h-full shrink-0 flex items-center justify-center">
-          <div
-            v-if="resource.available && originalMediaUrl && !selectionMode"
-            class="relative inline-flex items-center justify-center"
-          >
-            <template v-if="audioPlaying">
-              <span
-                v-for="layer in AUDIO_RIPPLE_LAYERS"
-                :key="layer"
-                data-audio-play-ripple
-                aria-hidden="true"
-                class="gallery-audio-ripple pointer-events-none absolute inset-0 rounded-full"
-                :class="layer > 0 ? 'gallery-audio-ripple-extra' : ''"
-                :style="layer > 0 ? { animationDelay: `${layer * 0.6}s` } : undefined"
-              />
-            </template>
-            <web-ui-button
-              icon
-              variant="glass"
-              class="relative z-[1] [--wui-button-color:var(--wui-color-accent)] [--wui-icon-color:var(--wui-color-accent)]"
-              :style="{
-                '--wui-control-size': `${audioPlayButtonSize}px`,
-                '--wui-button-width': `${audioPlayButtonSize}px`
-              }"
-              :aria-label="audioPlaying ? `暂停 ${resource.title}` : `播放 ${resource.title}`"
-              @click.stop="emit('toggleAudio', resource)"
-            >
-              <svg
-                v-if="audioPlaying"
-                :width="audioPlayIconSize"
-                :height="audioPlayIconSize"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-                aria-hidden="true"
-              >
-                <rect x="6" y="5" width="4" height="14" rx="1" />
-                <rect x="14" y="5" width="4" height="14" rx="1" />
-              </svg>
-              <web-ui-icon v-else :icon="lucidePlay" :size="audioPlayIconSize" />
-            </web-ui-button>
-          </div>
-        </div>
+        <GalleryCardAudioControls
+          :title="resource.title"
+          :card-size="cardSize"
+          :visible="Boolean(resource.available && originalMediaUrl && !selectionMode)"
+          :playing="audioPlaying"
+          @toggle="emit('toggleAudio', resource)"
+        />
       </template>
 
       <!-- 图像/视频卡片：全幅封面 -->
@@ -652,182 +426,56 @@ onBeforeUnmount(() => {
           @error="fallbackFailed = true"
         />
 
-        <div v-else class="flex flex-col items-center justify-center gap-2 p-4 text-(--wui-color-text-muted)">
+        <div v-else class="flex flex-col items-center justify-center gap-2 p-4 text-(--wui-color-text-secondary)">
           <web-ui-icon :icon="fallbackIcon" :size="fallbackIconSize" />
         </div>
       </template>
 
-      <!-- 视频悬停静音循环预览（object-cover 铺满去黑边） -->
-      <video
-        v-if="canPlayHoverVideo"
-        ref="videoElRef"
-        :src="originalMediaUrl || undefined"
-        muted
-        playsinline
-        loop
-        autoplay
-        preload="auto"
-        class="absolute inset-0 w-full h-full object-cover"
-        @loadedmetadata="handleVideoLoadedMetadata"
-        @playing="handleVideoPlaying"
-        @waiting="handleVideoWaiting"
-        @timeupdate="handleVideoTimeUpdate"
+      <GalleryCardVideoOverlay
+        ref="videoOverlayRef"
+        :active="canPlayHoverVideo"
+        :src="originalMediaUrl"
+        :effective-duration-ms="effectiveDurationMs"
+        @meta-observed="handleVideoMetaObserved"
+        @playback-change="handleVideoPlaybackChange"
       />
 
-      <!-- 视频悬停预加载/缓冲中遮罩 -->
-      <div
-        v-if="canPlayHoverVideo && !videoPlaying"
-        aria-hidden="true"
-        class="absolute inset-0 flex items-center justify-center bg-black/25 pointer-events-none"
-      >
-        <web-ui-spinner :size="24" color="#fff" />
-      </div>
+      <!-- 视频右上角常驻深色磨砂时长徽章（top=8px, right=8px；hover 预览时展示 当前进度 / 总时长） -->
+      <span v-if="isVideo && videoBadgeText" data-gallery-media-badge aria-hidden="true" :class="mediaBadgeClass">
+        {{ videoBadgeText }}
+      </span>
 
-      <!-- 视频进度条 hover 时整张卡片底部的大阴影遮罩 -->
-      <div
-        v-if="canPlayHoverVideo"
-        data-video-progress-scrim
-        aria-hidden="true"
-        class="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/75 via-black/35 to-transparent transition-opacity duration-200"
-        :class="scrubHovering ? 'opacity-100' : 'opacity-0'"
-      />
-
-      <!-- 视频悬停可交互进度条：左右留白缩窄 + 浅灰 track + hover 圆形端点 scale 出现 + 目标时间提示 + debounce seek -->
-      <div
-        v-if="canPlayHoverVideo"
-        class="absolute inset-x-0 bottom-0 h-8 flex items-end px-5 bg-gradient-to-t from-black/35 to-transparent"
-        @click.stop
-      >
-        <div
-          class="relative w-full h-6 flex items-end pb-2.5 cursor-ew-resize"
-          @pointerenter="handleScrubEnter"
-          @pointermove="handleScrubMove"
-          @pointerleave="handleScrubLeave"
-        >
-          <div
-            v-if="scrubHovering"
-            class="absolute bottom-6 -translate-x-1/2 px-2 py-0.5 rounded-full bg-black/80 text-white text-[10px] font-medium tabular-nums shadow-md pointer-events-none whitespace-nowrap"
-            :style="{ left: `${Math.min(92, Math.max(8, Math.round(scrubPreviewRatio * 100)))}%` }"
-          >
-            {{ scrubTargetTimeText }}
-          </div>
-          <div class="relative w-full flex items-center">
-            <div
-              class="w-full rounded-full bg-(--wui-color-surface-secondary,#e4e4ec) overflow-hidden transition-[height] duration-150"
-              :class="scrubHovering ? 'h-2' : 'h-1'"
-            >
-              <div
-                class="h-full bg-(--wui-color-accent) rounded-full"
-                :style="{ width: `${displayedVideoProgress * 100}%` }"
-              />
-            </div>
-            <div
-              data-video-progress-thumb
-              aria-hidden="true"
-              class="wui-glass pointer-events-none absolute z-[2] top-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full [--wui-glass-corner-radius:8px] shadow-[inset_0_0_0_0.5px_rgba(255,255,255,0.78),inset_0_1px_1px_rgba(255,255,255,0.65),0_2px_8px_rgba(0,0,0,0.34)] transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
-              :class="scrubHovering ? 'scale-100' : 'scale-0'"
-              :style="{ left: `${displayedVideoProgress * 100}%` }"
-            />
-          </div>
-        </div>
-      </div>
-
-      <!-- 视频右上角常驻深色玻璃时长胶囊（top=8px, right=8px；hover 预览时展示 当前进度 / 总时长） -->
-      <div v-if="isVideo && videoBadgeText" class="absolute top-2 right-2 flex pointer-events-none">
-        <web-ui-theme appearance="dark" no-reveal class="flex">
-          <web-ui-button
-            variant="glass"
-            size="20"
-            tabindex="-1"
-            aria-hidden="true"
-            class="[--wui-button-px:8px] [--wui-font-size:12px] font-mono font-medium tabular-nums"
-          >
-            {{ videoBadgeText }}
-          </web-ui-button>
-        </web-ui-theme>
-      </div>
-
-      <!-- 音频右上角常驻深色玻璃时长胶囊（top=8px, right=8px；播放/激活时展示 当前进度 / 总时长） -->
-      <div
+      <!-- 音频右上角常驻深色磨砂时长徽章（top=8px, right=8px；播放/激活时展示 当前进度 / 总时长） -->
+      <span
         v-if="isAudio && audioBadgeText"
+        data-gallery-media-badge
         data-audio-time-badge
-        class="absolute top-2 right-2 z-[6] flex pointer-events-none"
-      >
-        <web-ui-theme appearance="dark" no-reveal class="flex">
-          <web-ui-button
-            variant="glass"
-            size="20"
-            tabindex="-1"
-            aria-hidden="true"
-            class="[--wui-button-px:8px] [--wui-font-size:12px] font-mono font-medium tabular-nums"
-          >
-            {{ audioBadgeText }}
-          </web-ui-button>
-        </web-ui-theme>
-      </div>
-
-      <!-- 图像右上角常驻深色玻璃分辨率胶囊（top=8px, right=8px） -->
-      <div
-        v-if="isImage && resolutionText"
-        data-image-resolution-badge
-        class="absolute top-2 right-2 flex pointer-events-none"
-      >
-        <web-ui-theme appearance="dark" no-reveal class="flex">
-          <web-ui-button
-            variant="glass"
-            size="20"
-            tabindex="-1"
-            aria-hidden="true"
-            class="[--wui-button-px:8px] [--wui-font-size:12px] font-mono font-medium tabular-nums"
-          >
-            {{ resolutionText }}
-          </web-ui-button>
-        </web-ui-theme>
-      </div>
-
-      <!-- 音频进度条 hover/拖拽时整张卡片底部的阴影遮罩 -->
-      <div
-        v-if="isAudio && audioActive"
-        data-audio-progress-scrim
         aria-hidden="true"
-        class="pointer-events-none absolute inset-x-0 bottom-0 z-[3] h-10 bg-gradient-to-t from-black/55 via-black/22 to-transparent transition-opacity duration-200"
-        :class="audioScrubActive ? 'opacity-100' : 'opacity-0'"
-      />
-
-      <!-- 音频试听进度条：间距与视频进度条一致（px-5 pb-2.5），支持点击与圆点跟手拖拽跳转 -->
-      <div
-        v-if="isAudio && audioActive"
-        data-audio-progress-bar
-        class="absolute inset-x-0 bottom-0 z-[6] flex items-end h-8 px-5 pb-2.5 touch-none"
-        :class="selectionMode ? 'pointer-events-none' : audioDragging ? 'cursor-grabbing' : 'cursor-pointer'"
-        @click.stop
-        @pointerdown.stop="handleAudioScrubDown"
-        @pointermove="handleAudioScrubMove"
-        @pointerup="handleAudioScrubUp"
-        @pointercancel="handleAudioScrubCancel"
-        @lostpointercapture="handleAudioScrubCancel"
-        @pointerenter="audioScrubHovering = true"
-        @pointerleave="audioScrubHovering = false"
+        :class="[mediaBadgeClass, 'z-[6]']"
       >
-        <div ref="audioTrackRef" class="relative w-full flex items-center">
-          <div
-            class="w-full rounded-full bg-(--wui-color-surface-secondary,#e4e4ec) overflow-hidden transition-[height] duration-150"
-            :class="audioScrubActive ? 'h-2' : 'h-1'"
-          >
-            <div
-              class="h-full bg-(--wui-color-accent) rounded-full"
-              :style="{ width: `${displayedAudioProgress * 100}%` }"
-            />
-          </div>
-          <div
-            data-audio-progress-thumb
-            aria-hidden="true"
-            class="wui-glass pointer-events-none absolute z-[2] top-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full [--wui-glass-corner-radius:8px] shadow-[inset_0_0_0_0.5px_rgba(255,255,255,0.78),inset_0_1px_1px_rgba(255,255,255,0.65),0_2px_8px_rgba(0,0,0,0.34)] transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
-            :class="audioScrubActive ? 'scale-100' : 'scale-0'"
-            :style="{ left: `${displayedAudioProgress * 100}%` }"
-          />
-        </div>
-      </div>
+        {{ audioBadgeText }}
+      </span>
+
+      <!-- 图像右上角深色磨砂分辨率徽章（默认隐藏，hover 或卡片聚焦时渐显，减少画面遮挡） -->
+      <span
+        v-if="isImage && resolutionText"
+        data-gallery-media-badge
+        data-image-resolution-badge
+        aria-hidden="true"
+        :class="[
+          mediaBadgeClass,
+          'opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none'
+        ]"
+      >
+        {{ resolutionText }}
+      </span>
+
+      <GalleryCardAudioScrubBar
+        :active="isAudio && audioActive"
+        :selection-mode="selectionMode"
+        :progress="audioProgress"
+        @seek="emit('seekAudio', resource, $event)"
+      />
 
       <!-- 选择态全圆角 web-ui-checkbox 指示 -->
       <web-ui-checkbox
@@ -835,7 +483,7 @@ onBeforeUnmount(() => {
         :checked="checked"
         tabindex="-1"
         aria-hidden="true"
-        class="absolute top-2 left-2 pointer-events-none [--wui-internal-checkbox-radius:9999px]"
+        class="absolute top-2 left-2 pointer-events-none [--wui-checkbox-radius:9999px]"
       />
 
       <!-- 键盘聚焦态 3px 玻璃内高光层（方案 B：对齐全局 --wui-focus-ring-width，100% 收在 18px 圆角内，仅 :focus-visible 显示） -->
@@ -849,53 +497,10 @@ onBeforeUnmount(() => {
     <!-- 统一封面下方常驻 12px 多行完整标题（强制允许长无空格文件名换行，避免溢出重叠） -->
     <div class="pt-1.5 px-0.5 min-w-0">
       <p
-        class="min-w-0 w-full text-[12px] leading-snug font-medium text-(--wui-color-text) transition-colors duration-150 group-focus-visible:text-(--wui-color-accent) [overflow-wrap:anywhere] break-words m-0"
+        class="min-w-0 w-full text-xs leading-snug font-medium text-(--wui-color-text) transition-colors duration-150 group-focus-visible:text-(--wui-color-accent) [overflow-wrap:anywhere] break-words m-0"
       >
         {{ resource.title }}
       </p>
     </div>
   </article>
 </template>
-
-<style scoped>
-@keyframes gallery-audio-ripple {
-  0% {
-    transform: scale(1);
-    opacity: 0.45;
-  }
-
-  100% {
-    transform: scale(2.05);
-    opacity: 0;
-  }
-}
-
-.gallery-audio-ripple {
-  will-change: transform, opacity;
-  border: 1.5px solid color-mix(in srgb, var(--wui-color-accent) 52%, transparent);
-  background: color-mix(in srgb, var(--wui-color-accent) 14%, transparent);
-  animation: gallery-audio-ripple 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .gallery-audio-ripple {
-    transform: scale(1.22);
-    opacity: 0.28;
-    animation: none;
-  }
-
-  .gallery-audio-ripple-extra {
-    display: none;
-  }
-}
-
-:global(web-ui-theme[motion='reduced'] .gallery-audio-ripple) {
-  transform: scale(1.22);
-  opacity: 0.28;
-  animation: none;
-}
-
-:global(web-ui-theme[motion='reduced'] .gallery-audio-ripple-extra) {
-  display: none;
-}
-</style>

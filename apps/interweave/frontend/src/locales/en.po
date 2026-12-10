@@ -1409,22 +1409,17 @@ msgstr "Deleting “{0}” cannot be undone."
 msgid "删除选中的 {0} 个资源后无法恢复。"
 msgstr "Deleting the {0} selected resources cannot be undone."
 
-#: src/components/gallery/GalleryToolbar.vue
-#: src/components/library/Toolbar.vue
+#: src/components/PageHistoryNav.vue
 msgid "页面导航"
 msgstr "Page Navigation"
 
-#: src/components/gallery/GalleryToolbar.vue
-#: src/components/library/Toolbar.vue
-#: src/components/map/MapHeader.vue
-#: src/components/map/MapHeader.vue
+#: src/components/PageHistoryNav.vue
+#: src/components/PageHistoryNav.vue
 msgid "后退"
 msgstr "Back"
 
-#: src/components/gallery/GalleryToolbar.vue
-#: src/components/library/Toolbar.vue
-#: src/components/map/MapHeader.vue
-#: src/components/map/MapHeader.vue
+#: src/components/PageHistoryNav.vue
+#: src/components/PageHistoryNav.vue
 msgid "前进"
 msgstr "Forward"
 
@@ -1475,11 +1470,6 @@ msgstr "Search resources"
 #: src/components/library/Toolbar.vue
 msgid "全部来源"
 msgstr "All Sources"
-
-#: src/components/library/Toolbar.vue
-#: src/components/library/Toolbar.vue
-msgid "链接"
-msgstr "Links"
 
 #: src/components/library/Toolbar.vue
 #: src/components/library/Toolbar.vue
@@ -1651,30 +1641,6 @@ msgstr "Canvas view controls"
 msgid "适应画布"
 msgstr "Fit to view"
 
-#~ msgid "图谱历史操作"
-#~ msgstr "Map history"
-
-#~ msgid "撤销"
-#~ msgstr "Undo"
-
-#~ msgid "重做"
-#~ msgstr "Redo"
-
-#~ msgid "搜索标签…"
-#~ msgstr "Search tags…"
-
-#~ msgid "标签搜索结果"
-#~ msgstr "Tag search results"
-
-#~ msgid "未找到匹配的标签"
-#~ msgstr "No matching tags found"
-
-#~ msgid "搜索标签"
-#~ msgstr "Search tags"
-
-#~ msgid "未标记资源"
-#~ msgstr "Untagged resources"
-
 #: src/components/map/MapResourceDrawer.vue
 msgid "关联标签"
 msgstr "Related tags"
@@ -1687,32 +1653,14 @@ msgstr "Loading resources…"
 msgid "图谱关联资源列表"
 msgstr "Connected resources"
 
-#~ msgid "加载关系图谱失败"
-#~ msgstr "Failed to load map"
-
 #: src/components/map/mapSession.ts
 msgid "加载资源列表失败"
 msgstr "Failed to load resources"
-
-#~ msgid "正在构建关系图谱…"
-#~ msgstr "Building map…"
-
-#~ msgid "关系图谱还是空的"
-#~ msgstr "Your map is empty"
-
-#~ msgid "查看 {0} 项未标记资源"
-#~ msgstr "View {0} untagged resources"
 
 #. 0: `${(deleteTarget.title)}`
 #: src/pages/map/index.vue
 msgid "确定删除「{0}」吗？此操作无法撤销。"
 msgstr "Delete \"{0}\"? This action cannot be undone."
-
-#~ msgid "离开关系图谱？"
-#~ msgstr "Leave Map?"
-
-#~ msgid "留在此页"
-#~ msgstr "Stay"
 
 #. 0: `${(res.skipped_outside_count)}`
 #: src/components/SyncFoldersSettings.vue
@@ -1794,9 +1742,6 @@ msgstr "Open in system default app"
 #: src/components/library/PreviewDrawer.vue
 msgid "更多操作"
 msgstr "More actions"
-
-#~ msgid "未标记资源 #{0}"
-#~ msgstr "Untagged resource #{0}"
 
 #. 0: `${(res.skipped_missing_count)}`
 #: src/components/SyncFoldersSettings.vue
@@ -1944,9 +1889,6 @@ msgstr "Removed"
 msgid "已排除的文件和文件夹"
 msgstr "Excluded files and folders"
 
-#~ msgid "选中的文件或文件夹将跳过自动同步，不会删除本地文件；已导入资源会保留在资源库中。隐藏文件与临时文件默认自动忽略。"
-#~ msgstr "Selected files or folders will be skipped during automatic sync without deleting local files; imported resources remain in your library. Hidden and temporary files are ignored automatically."
-
 #: src/components/SyncFoldersSettings.vue
 msgid "排除列表说明"
 msgstr "Excluded list help"
@@ -1978,18 +1920,6 @@ msgstr "No removed files"
 #: src/components/SyncFoldersSettings.vue
 msgid "在资源库中移除的同步文件会记录在这里，避免再次自动导回。"
 msgstr "Synced files removed from your library are recorded here to avoid re-importing them automatically."
-
-#~ msgid "您刚手动调整了节点位置，是否在本会话内保留当前排布？（重启应用后将恢复默认布局）"
-#~ msgstr "You manually adjusted node positions. Keep this layout for the current session? (Resets to default after restarting the app.)"
-
-#~ msgid "保存并离开"
-#~ msgstr "Save and leave"
-
-#~ msgid "不保存并离开"
-#~ msgstr "Leave without saving"
-
-#~ msgid "先在资源库中导入内容并打上标签，主题关联网络会在这里自动生成。"
-#~ msgstr "Import items and add tags in Library first, and the topic network will take shape here automatically."
 
 #: src/pages/library/index.vue
 msgid "没有匹配的资源"
@@ -2075,10 +2005,11 @@ msgstr "Selected files or folders will be skipped during automatic sync without 
 #: src/components/gallery/GalleryToolbar.vue
 #: src/components/gallery/GalleryToolbar.vue
 #: src/components/gallery/GalleryToolbar.vue
+#: src/components/library/Toolbar.vue
+#: src/components/library/Toolbar.vue
 msgid "网络链接"
 msgstr "Web Links"
 
-#: src/components/gallery/GalleryToolbar.vue
 #: src/components/gallery/GalleryToolbar.vue
 msgid "媒体类型筛选"
 msgstr "Filter by media type"
@@ -2155,10 +2086,6 @@ msgid "清空筛选"
 msgstr "Clear Filters"
 
 #: src/components/map/MapHeader.vue
-msgid "页面历史导航"
-msgstr "Page history navigation"
-
-#: src/components/map/MapHeader.vue
 msgid "暂停公转"
 msgstr "Pause orbit"
 
@@ -2225,14 +2152,6 @@ msgid "正在批量移除…"
 msgstr "Removing selected…"
 
 #: src/pages/gallery/index.vue
-msgid "相册暂无有效多媒体资源"
-msgstr "No valid media in Gallery yet"
-
-#: src/pages/gallery/index.vue
-msgid "先去资源库添加有效且包含宽高信息的图像、视频或音频，相册会自动汇总展示。"
-msgstr "Add valid images, videos, or audio with dimensions to your Library first, and they will appear here automatically."
-
-#: src/pages/gallery/index.vue
 msgid "前往资源库添加"
 msgstr "Go to Library"
 
@@ -2292,3 +2211,19 @@ msgstr "Your galaxy map is empty"
 #: src/pages/map/index.vue
 msgid "先在资源库中导入内容，标签与资源会在这里自动汇成星系。"
 msgstr "Import items in your Library first, and tags and resources will form a galaxy here automatically."
+
+#: src/pages/gallery/index.vue
+msgid "相册还是空的"
+msgstr "Gallery is still empty"
+
+#: src/pages/gallery/index.vue
+msgid "暂无可展示的媒体文件，前往资源库添加图片、视频或音频后会自动出现在这里。"
+msgstr "No media to display yet. Add images, videos, or audio in your Library and they will appear here automatically."
+
+#: src/pages/gallery/index.vue
+msgid "试试放宽标签、格式或类型筛选条件。"
+msgstr "Try broadening your tag, format, or type filters."
+
+#: src/pages/gallery/index.vue
+msgid "标签匹配模式"
+msgstr "Tag match mode"

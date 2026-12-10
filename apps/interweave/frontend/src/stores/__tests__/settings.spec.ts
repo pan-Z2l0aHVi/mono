@@ -253,6 +253,44 @@ describe('settings store', () => {
     expect(store.error).toBe('读取失败')
     expect(store.appearance).toBe('system')
     expect(store.loaded).toBe(false)
+    expect(store.loadSettled).toBe(true)
+  })
+
+  it('冷启动拉取失败且异常消息为空时仍置 loadSettled 与非空 error', async () => {
+    const { runtime } = fakeRuntime(snapshot())
+    runtime.get = async () => {
+      throw {}
+    }
+    const store = useSettingsStore()
+
+    expect(store.loadSettled).toBe(false)
+    await store.load(runtime)
+
+    expect(store.loaded).toBe(false)
+    expect(store.loadSettled).toBe(true)
+    expect(store.error.length).toBeGreaterThan(0)
+  })
+
+  it('applySnapshot 先于 load 到达时也会同步置 loadSettled', () => {
+    const store = useSettingsStore()
+    expect(store.loadSettled).toBe(false)
+    store.applySnapshot(snapshot({ appearance: 'dark' }))
+    expect(store.loaded).toBe(true)
+    expect(store.loadSettled).toBe(true)
+  })
+
+  it('takeError() 提前消费加载错误后 loadSettled 仍保持 true', async () => {
+    const { runtime } = fakeRuntime(snapshot())
+    runtime.get = async () => {
+      throw new Error('config read failed')
+    }
+    const store = useSettingsStore()
+
+    await store.load(runtime)
+    expect(store.loadSettled).toBe(true)
+    expect(store.takeError()).toContain('config read failed')
+    expect(store.error).toBe('')
+    expect(store.loadSettled).toBe(true)
   })
 })
 

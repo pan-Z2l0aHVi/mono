@@ -50,14 +50,14 @@ const previewedImage = computed(() => {
     :class="[
       resourceDialogRowClass,
       isLast ? 'after:hidden' : '',
-      active ? 'bg-[color-mix(in_srgb,var(--wui-color-accent,#08f)_6%,transparent)]' : ''
+      active ? 'bg-[color-mix(in_srgb,var(--wui-color-accent)_6%,transparent)]' : ''
     ]"
   >
     <button
       v-if="previewedImage"
       data-queue-thumbnail
       type="button"
-      class="grid size-10 shrink-0 cursor-zoom-in place-items-center overflow-hidden rounded-[10px] p-0 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-focus-ring,rgb(0_136_255/0.4))"
+      class="grid size-10 shrink-0 cursor-zoom-in place-items-center overflow-hidden rounded-[10px] p-0 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-focus-ring)"
       :aria-label="`预览 ${item.resourceTitle}`"
       aria-haspopup="dialog"
       @click="emit('previewThumbnail')"
@@ -79,7 +79,7 @@ const previewedImage = computed(() => {
     />
     <div class="grid min-w-0 flex-[1_1_auto] grid-cols-[minmax(0,1fr)] content-between gap-0.5 self-stretch">
       <web-ui-middle-ellipsis
-        class="min-w-0 text-[14px] font-medium leading-[1.35] text-(--wui-color-text)"
+        class="min-w-0 text-sm font-medium leading-[1.35] text-(--wui-color-text)"
         :text="item.resourceTitle"
         :aria-label="item.resourceTitle"
         role="text"
@@ -92,7 +92,7 @@ const previewedImage = computed(() => {
           pending ? item.location : location
         }}</span></span
       >
-      <span v-if="!pending && matchReasons.length" class="text-xs text-(--interweave-text-tertiary)"
+      <span v-if="!pending && matchReasons.length" class="text-xs text-(--wui-color-text-secondary)"
         >匹配依据：{{ formattedMatchReasons }}</span
       >
       <button
@@ -118,7 +118,7 @@ const previewedImage = computed(() => {
             <web-ui-icon
               :icon="pending ? (item.kind === 'file' ? lucideFolderOpen : lucideLink) : radixIconsReset"
               :size="16"
-              :class="pending ? '' : 'text-(--wui-color-danger,#e43535)'"
+              :class="pending ? '' : 'text-(--wui-color-danger)'"
             />
           </web-ui-button>
         </web-ui-tooltip>
@@ -126,7 +126,7 @@ const previewedImage = computed(() => {
       <span
         v-if="active"
         role="status"
-        class="absolute inset-y-0 right-0 inline-flex items-center gap-1.5 whitespace-nowrap rounded-md bg-[color-mix(in_srgb,var(--wui-color-accent,#08f)_10%,var(--wui-color-surface-raised,white))] px-2 text-xs font-medium text-(--wui-color-accent)"
+        class="absolute inset-y-0 right-0 inline-flex items-center gap-1.5 whitespace-nowrap rounded-md bg-[color-mix(in_srgb,var(--wui-color-accent)_10%,var(--wui-color-surface-raised))] px-2 text-xs font-medium text-(--wui-color-accent)"
       >
         <web-ui-spinner :size="12" />
         <span>找回中</span>

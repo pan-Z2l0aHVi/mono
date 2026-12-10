@@ -218,22 +218,18 @@ describe('SyncFoldersSettings 焦点与卡片几何（浏览器）', () => {
             open: true,
             closable: true,
             class:
-              '[--wui-dialog-width:min(90vw,480px)] [--wui-dialog-inline-padding:20px] [--wui-dialog-padding:initial] [--wui-dialog-padding-top:20px] [--wui-dialog-padding-bottom:14px] [--wui-dialog-desc-focus-padding:6px] [--wui-dialog-desc-gap:6px] [--wui-dialog-max-height:max(0px,calc(min(90vh,520px)_-_160px))]'
+              '[--wui-dialog-width:min(90vw,480px)] [--wui-dialog-inline-padding:20px] [--wui-dialog-padding:initial] [--wui-dialog-padding-top:20px] [--wui-dialog-padding-bottom:14px] [--wui-dialog-desc-focus-padding:6px] [--wui-dialog-desc-gap:6px] [--wui-dialog-max-height:max(0px,calc(min(90vh,520px)_-_108px))]'
           },
           [
-            h(
-              'div',
-              { slot: 'header', class: 'relative z-1 -mr-[38px] flex w-[calc(100%+38px)] flex-col gap-4 font-normal' },
-              [
-                h('h2', { class: 'm-0 font-semibold text-(--wui-color-text)' }, '设置'),
-                h('web-ui-segmented', { value: 'library' }, [
-                  h('web-ui-segmented-trigger', { value: 'general' }, '常规'),
-                  h('web-ui-segmented-trigger', { value: 'appearance' }, '外观'),
-                  h('web-ui-segmented-trigger', { value: 'library' }, '资源库')
-                ])
-              ]
-            ),
-            h('div', { class: 'flex min-h-(--wui-dialog-max-height) flex-col' }, [h(SyncFoldersSettings, { runtime })])
+            h('h2', { slot: 'header', class: 'm-0 font-semibold text-(--wui-color-text)' }, '设置'),
+            h('div', { class: 'flex h-(--wui-dialog-max-height) min-h-0 flex-col gap-3' }, [
+              h('web-ui-segmented', { class: 'shrink-0', value: 'library' }, [
+                h('web-ui-segmented-trigger', { value: 'general' }, '常规'),
+                h('web-ui-segmented-trigger', { value: 'appearance' }, '外观'),
+                h('web-ui-segmented-trigger', { value: 'library' }, '资源库')
+              ]),
+              h(SyncFoldersSettings, { runtime })
+            ])
           ]
         )
     })

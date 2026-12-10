@@ -108,19 +108,19 @@ function handleConfirm() {
     @open-change="handleOpenChange"
   >
     <span slot="header" class="flex items-center gap-2">
-      <web-ui-icon :icon="lucideTriangleAlert" class="text-[#b45309] dark:text-[#fcd34d]" />
+      <web-ui-icon :icon="lucideTriangleAlert" class="text-(--wui-color-warning)" />
       <MonoDigits v-if="isBatch" :text="`${activeItems.length} 个原文件已移动`" />
       <template v-else>原文件已移动</template>
     </span>
 
     <template v-if="singleItem">
-      <p class="m-0 text-[14px] leading-6 text-(--wui-color-text-secondary)">
+      <p class="m-0 text-sm leading-6 text-(--wui-color-text-secondary)">
         「{{ singleItem.resource_title }}」的原文件位置已变更。更新路径后可继续使用，取消后该资源将立即失效。
       </p>
 
       <div class="mt-3 grid gap-2 rounded-xl bg-[#1b1b20]/3 p-3 dark:bg-white/5">
         <div class="grid gap-0.5">
-          <span class="text-[11px] font-medium text-(--interweave-text-tertiary)">原路径</span>
+          <span class="text-xs font-medium text-(--wui-color-text-secondary)">原路径</span>
           <span
             class="flex min-w-0 items-center gap-1 text-xs leading-5 text-(--wui-color-text-secondary)"
             :title="singleItem.old_location"
@@ -142,7 +142,7 @@ function handleConfirm() {
           </span>
         </div>
         <div class="grid gap-0.5 border-t border-(--interweave-divider) pt-2">
-          <span class="flex items-center gap-1 text-[11px] font-medium text-(--wui-color-primary)">
+          <span class="flex items-center gap-1 text-xs font-medium text-(--wui-color-accent)">
             <web-ui-icon :icon="lucideArrowRight" :size="12" />
             新路径
           </span>
@@ -170,7 +170,7 @@ function handleConfirm() {
     </template>
 
     <template v-else-if="isBatch">
-      <p class="m-0 text-[14px] leading-6 text-(--wui-color-text-secondary)">
+      <p class="m-0 text-sm leading-6 text-(--wui-color-text-secondary)">
         以下资源的原文件位置已变更。确认更新后将继续保持可用，未更新的条目将立即失效。
       </p>
 
@@ -196,13 +196,13 @@ function handleConfirm() {
             />
             <div class="grid min-w-0 flex-1 gap-0.5">
               <web-ui-middle-ellipsis
-                class="min-w-0 text-[14px] leading-5 font-medium text-(--wui-color-text)"
+                class="min-w-0 text-sm leading-5 font-medium text-(--wui-color-text)"
                 :text="item.resource_title"
                 :aria-label="item.resource_title"
                 role="text"
               />
               <span
-                class="min-w-0 truncate text-xs leading-5 text-(--interweave-text-tertiary) line-through"
+                class="min-w-0 truncate text-xs leading-5 text-(--wui-color-text-secondary) line-through"
                 :title="item.old_location"
               >
                 {{ item.old_location }}
@@ -211,7 +211,7 @@ function handleConfirm() {
                 class="flex min-w-0 items-center gap-1 text-xs leading-5 text-(--wui-color-text-secondary)"
                 :title="item.new_location"
               >
-                <web-ui-icon :icon="lucideArrowRight" :size="12" class="shrink-0 text-(--wui-color-primary)" />
+                <web-ui-icon :icon="lucideArrowRight" :size="12" class="shrink-0 text-(--wui-color-accent)" />
                 <span class="min-w-0 truncate">{{ item.new_location }}</span>
               </span>
             </div>

@@ -213,7 +213,7 @@ function reset() {
 
 ### 布局
 
-宿主高度由内容撑开，不继承页面行高；`--wui-selection-control-size`（`18px`）决定 indicator 宽高，与相邻文字按 `vertical-align: middle` 对齐。
+宿主高度由内容撑开，不继承页面行高；`--wui-selection-control-size`（`18px`）决定 indicator 宽高，与相邻文字按 `vertical-align: middle` 对齐。可通过 `--wui-checkbox-radius`（默认 `6px`）覆盖 indicator 圆角（例如设为 `9999px` 呈现圆形多选角标）。
 
 `<web-ui-radio>` 共用同一套规则。
 

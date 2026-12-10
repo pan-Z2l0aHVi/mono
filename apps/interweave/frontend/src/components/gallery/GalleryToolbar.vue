@@ -5,8 +5,6 @@ import {
   heroiconsBarsArrowDown16Solid,
   heroiconsBarsArrowUp16Solid,
   keylineIconsFilter,
-  lucideChevronLeft,
-  lucideChevronRight,
   lucideLayoutGrid,
   lucideListRestart,
   lucideRotateCwClock,
@@ -15,9 +13,9 @@ import {
   tablerClockPlus,
   tablerSortAscendingLetters
 } from '@greypan/web-ui/icons'
-import { useElementSize } from '@vueuse/core'
 import { computed, nextTick, ref } from 'vue'
 
+import PageHistoryNav from '@/components/PageHistoryNav.vue'
 import { focusLitControl } from '@/composables/useEditorFocusRestore'
 import { useExpandingField } from '@/composables/useExpandingField'
 import { webUiClearLabel } from '@/i18n'
@@ -67,24 +65,11 @@ const emit = defineEmits<{
   forward: []
 }>()
 
-const toolbarRef = ref<HTMLElement>()
 const searchInputRef = ref<WebUiInput>()
 const searchButtonRef = ref<HTMLElement>()
 const controlsRef = ref<HTMLElement>()
 const selectButtonRef = ref<HTMLElement>()
 const confirmButtonRef = ref<HTMLElement>()
-
-// 按 header 自身宽度决定分段控制器是否独占一行，避免桌面端侧边栏展开时与右侧工具簇重叠
-const HEADER_SEGMENTED_STACK_WIDTH = 720
-const HEADER_SEGMENTED_STACK_SEARCH_WIDTH = 1040
-const { width: toolbarWidth } = useElementSize(toolbarRef)
-const stackSegmented = computed(() => {
-  if (props.mobile) return true
-  const width = toolbarWidth.value
-  if (width <= 0) return false
-  const threshold = props.searchOpen ? HEADER_SEGMENTED_STACK_SEARCH_WIDTH : HEADER_SEGMENTED_STACK_WIDTH
-  return width < threshold
-})
 
 const advancedFilterCount = computed(
   () =>
@@ -163,30 +148,28 @@ function formatSourceLabel(value: SourceType) {
 </script>
 
 <template>
-  <div ref="toolbarRef" class="w-full">
-    <!-- 主 Header 行：桌面端左侧导航 + 中间居中分段控制器 + 右侧工具簇；移动端仅保留右侧工具簇 -->
+  <div class="w-full @container/gallery-toolbar">
+    <!-- 主 Header 网格：通过 CSS 容器查询在单行三列与两行居中之间切换，零 ResizeObserver 与零重复 DOM -->
     <div
-      class="relative isolate flex gap-3 items-center px-8 py-3 mobile:px-3 mobile:pl-[calc(var(--wui-layout-mobile-toggle-left,8px)+44px)]"
+      class="gallery-toolbar-grid relative isolate grid items-center gap-x-4 gap-y-2 px-8 py-3 mobile:px-3"
+      :data-search-open="searchOpen ? '' : undefined"
+      :data-mobile="mobile ? '' : undefined"
     >
       <div data-window-drag aria-hidden="true" class="absolute inset-0 -z-10 select-none" />
 
       <div
-        v-if="!mobile"
-        class="pointer-events-none [&>*]:pointer-events-auto flex items-center gap-2 shrink-0 flex-1 min-w-0"
+        class="gallery-toolbar-left pointer-events-none [&>*]:pointer-events-auto flex items-center gap-2 shrink-0 min-w-0 mobile:hidden"
       >
-        <web-ui-button-group aria-label="页面导航">
-          <web-ui-button icon variant="glass" aria-label="后退" :disabled="!canGoBack" @click="emit('back')">
-            <web-ui-icon :icon="lucideChevronLeft" />
-          </web-ui-button>
-          <web-ui-button icon variant="glass" aria-label="前进" :disabled="!canGoForward" @click="emit('forward')">
-            <web-ui-icon :icon="lucideChevronRight" />
-          </web-ui-button>
-        </web-ui-button-group>
+        <PageHistoryNav
+          :can-go-back="canGoBack"
+          :can-go-forward="canGoForward"
+          @back="emit('back')"
+          @forward="emit('forward')"
+        />
       </div>
 
       <div
-        v-if="!stackSegmented"
-        class="pointer-events-none [&>*]:pointer-events-auto flex items-center justify-center shrink-0 min-w-0"
+        class="gallery-toolbar-center pointer-events-none [&>*]:pointer-events-auto flex items-center justify-center shrink-0 min-w-0"
       >
         <web-ui-segmented
           variant="inset"
@@ -204,7 +187,7 @@ function formatSourceLabel(value: SourceType) {
 
       <div
         ref="controlsRef"
-        class="pointer-events-none [&>*]:pointer-events-auto flex min-w-0 gap-2.5 items-center justify-end flex-1"
+        class="gallery-toolbar-right pointer-events-none [&>*]:pointer-events-auto flex min-w-0 gap-3 items-center justify-end mobile:pl-[calc(var(--wui-layout-mobile-toggle-left,8px)+44px)]"
       >
         <template v-if="!selectionMode">
           <web-ui-button v-if="!(searchOpen && mobile)" ref="selectButtonRef" @click="handleSelectionToggle">
@@ -283,23 +266,6 @@ function formatSourceLabel(value: SourceType) {
           <web-ui-icon slot="prefix" :icon="lucideSearch" />
         </web-ui-input>
       </div>
-    </div>
-
-    <!-- 窄 header 或移动端时分段控制器独占一行，避免与右上角工具簇重叠 -->
-    <div v-if="stackSegmented" class="relative isolate flex justify-center px-8 mobile:px-3 pb-2">
-      <div data-window-drag aria-hidden="true" class="absolute inset-0 -z-10 select-none" />
-      <web-ui-segmented
-        variant="inset"
-        aria-label="媒体类型筛选"
-        class="[--wui-color-surface:var(--wui-color-surface-glass)]"
-        :value="selectedKind"
-        :disabled="selectionMode"
-        @change="handleKindChange"
-      >
-        <web-ui-segmented-trigger v-for="tab in kindOptions" :key="tab.value" :value="tab.value">
-          {{ tab.label }}
-        </web-ui-segmented-trigger>
-      </web-ui-segmented>
     </div>
 
     <!-- 常驻紧凑单行筛选栏（排序交互对齐资源库 icon select） -->
@@ -435,7 +401,7 @@ function formatSourceLabel(value: SourceType) {
 
         <button
           type="button"
-          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs text-(--wui-color-text-muted) hover:text-(--wui-color-text) cursor-pointer bg-transparent border-0"
+          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs text-(--wui-color-text-secondary) hover:text-(--wui-color-text) cursor-pointer bg-transparent border-0"
           @click="emit('reset')"
         >
           <web-ui-icon :icon="lucideListRestart" :size="12" />
@@ -445,3 +411,46 @@ function formatSourceLabel(value: SourceType) {
     </div>
   </div>
 </template>
+
+<style scoped>
+.gallery-toolbar-grid {
+  grid-template-areas:
+    'left right'
+    'center center';
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.gallery-toolbar-left {
+  grid-area: left;
+}
+
+.gallery-toolbar-center {
+  grid-area: center;
+  justify-self: center;
+}
+
+.gallery-toolbar-right {
+  grid-area: right;
+}
+
+.gallery-toolbar-grid[data-mobile] {
+  grid-template-areas:
+    'right'
+    'center';
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@container gallery-toolbar (min-width: 720px) {
+  .gallery-toolbar-grid:not([data-mobile], [data-search-open]) {
+    grid-template-areas: 'left center right';
+    grid-template-columns: 1fr auto 1fr;
+  }
+}
+
+@container gallery-toolbar (min-width: 1040px) {
+  .gallery-toolbar-grid:not([data-mobile])[data-search-open] {
+    grid-template-areas: 'left center right';
+    grid-template-columns: 1fr auto 1fr;
+  }
+}
+</style>

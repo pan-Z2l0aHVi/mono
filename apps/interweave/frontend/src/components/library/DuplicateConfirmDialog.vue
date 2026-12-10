@@ -122,7 +122,7 @@ function handleConfirm() {
     </span>
 
     <template v-if="isBatch">
-      <p class="m-0 text-[14px] leading-6 text-(--wui-color-text-secondary)">
+      <p class="m-0 text-sm leading-6 text-(--wui-color-text-secondary)">
         以下待导入项目在资源库中已存在。勾选需要继续导入的条目，未勾选条目将被跳过。
       </p>
 
@@ -147,13 +147,13 @@ function handleConfirm() {
             />
             <div class="grid min-w-0 flex-1 gap-0.5">
               <web-ui-middle-ellipsis
-                class="min-w-0 text-[14px] leading-5 font-medium text-(--wui-color-text)"
+                class="min-w-0 text-sm leading-5 font-medium text-(--wui-color-text)"
                 :text="item.matches[0]?.title || item.location"
                 :aria-label="item.matches[0]?.title || item.location"
                 role="text"
               />
               <span
-                class="flex min-w-0 items-center gap-1 text-xs leading-5 text-(--interweave-text-tertiary)"
+                class="flex min-w-0 items-center gap-1 text-xs leading-5 text-(--wui-color-text-secondary)"
                 :title="item.location"
               >
                 <CopyIconButton
@@ -174,7 +174,7 @@ function handleConfirm() {
     </template>
 
     <template v-else>
-      <p class="m-0 text-[14px] leading-6 text-(--wui-color-text-secondary)">
+      <p class="m-0 text-sm leading-6 text-(--wui-color-text-secondary)">
         继续导入会创建一条新的资源记录，库中将存在多个指向同一位置的条目。
       </p>
 
@@ -204,13 +204,13 @@ function handleConfirm() {
             class="grid min-w-0 gap-0.5 px-3 py-2 not-last:border-b not-last:border-(--interweave-divider)"
           >
             <web-ui-middle-ellipsis
-              class="min-w-0 text-[14px] leading-5 font-medium text-(--wui-color-text)"
+              class="min-w-0 text-sm leading-5 font-medium text-(--wui-color-text)"
               :text="match.title"
               :aria-label="match.title"
               role="text"
             />
             <span
-              class="flex min-w-0 items-center gap-1 text-xs leading-5 text-(--interweave-text-tertiary)"
+              class="flex min-w-0 items-center gap-1 text-xs leading-5 text-(--wui-color-text-secondary)"
               :title="match.location"
             >
               <CopyIconButton

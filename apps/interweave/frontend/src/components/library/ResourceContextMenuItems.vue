@@ -134,7 +134,7 @@ const canSetWallpaper = computed(() => Boolean(wallpaperCapableResource(props.re
     <web-ui-dropdown-divider v-if="resource || isBatch" />
     <web-ui-dropdown-item
       v-if="resource || isBatch"
-      style="--wui-icon-color: var(--wui-color-danger, #dc2626); color: var(--wui-color-danger, #dc2626)"
+      style="--wui-icon-color: var(--wui-color-danger); color: var(--wui-color-danger)"
       @click="emit('delete', resource)"
     >
       <web-ui-icon slot="prefix" class="[--wui-icon-color:var(--wui-color-danger)]" :icon="octiconTrash16" />

@@ -133,7 +133,7 @@ const meta = [
   { label: 'p', content: "未选中的项不写进 <code>FormData</code>；<code>value</code> 为空时提交 <code>'on'</code>，与原生复选框一致。" },
   { label: 'p', content: "组内成员自己派发的 <code>input</code> / <code>change</code> 不会传出去，事件由组在宿主上统一派发一次，所以宿主外面只听到一组事件。" },
   { label: 'h3', id: 'section-11', content: "布局" },
-  { label: 'p', content: "宿主高度由内容撑开，不继承页面行高；<code>--wui-selection-control-size</code>（<code>18px</code>）决定 indicator 宽高，与相邻文字按 <code>vertical-align: middle</code> 对齐。" },
+  { label: 'p', content: "宿主高度由内容撑开，不继承页面行高；<code>--wui-selection-control-size</code>（<code>18px</code>）决定 indicator 宽高，与相邻文字按 <code>vertical-align: middle</code> 对齐。可通过 <code>--wui-checkbox-radius</code>（默认 <code>6px</code>）覆盖 indicator 圆角（例如设为 <code>9999px</code> 呈现圆形多选角标）。" },
   { label: 'p', content: "<code>&lt;web-ui-radio></code> 共用同一套规则。" },
   { label: 'p', content: "默认插槽没画出东西时（空着，或只放了视觉隐藏的无障碍名，如 <code>.sr-only</code> 的 span），indicator 与标签之间的间距收起，宿主宽度等于 indicator。" },
   { label: 'p', content: "空不空按渲染宽度判定，有指派但不画盒的无障碍名也算空；不要用 <code>display: none</code> 收掉标签，那会把它从无障碍树里拿掉。" },

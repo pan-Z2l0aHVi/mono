@@ -1,0 +1,91 @@
+<script setup lang="ts">
+import type { WebUiDropdown } from '@greypan/web-ui'
+import { akarIconsMoreHorizontal, icOutlineContentCopy, lucideExternalLink, lucideInfo } from '@greypan/web-ui/icons'
+import { computed, ref } from 'vue'
+
+import type { ResourceSourceView, ResourceView } from '@/stores/library'
+
+import { arrowUpRight } from './icons'
+import { availableFileSource, copyLocationLabel, fileManagerIcon, fileManagerLabel } from './presentation'
+import SystemAppIcon from './SystemAppIcon.vue'
+
+const props = defineProps<{
+  resource: ResourceView
+  source: ResourceSourceView
+  defaultOpenWithName: string
+  defaultOpenWithIconUrl: string | null
+  fileManagerIconUrl?: string | null
+}>()
+
+const emit = defineEmits<{
+  detail: [resource: ResourceView]
+  openExternal: [target: string]
+  showInFileManager: [source: ResourceSourceView]
+  copy: [resource: ResourceView]
+  copyLocation: [source: ResourceSourceView]
+}>()
+
+const openWithMenuLabel = computed(() => '打开方式')
+const defaultOpenWithAppLabel = computed(() => '系统默认应用')
+const moreDropdownRef = ref<WebUiDropdown | null>(null)
+
+function handleDetail() {
+  moreDropdownRef.value?.hide?.({ instant: true })
+  emit('detail', props.resource)
+}
+
+function handleOpenExternal() {
+  moreDropdownRef.value?.hide?.()
+  if (props.source.location) emit('openExternal', props.source.location)
+}
+
+function handleShowInFileManager() {
+  moreDropdownRef.value?.hide?.()
+  const source = availableFileSource(props.resource)
+  if (source) emit('showInFileManager', source)
+}
+
+function handleCopy() {
+  moreDropdownRef.value?.hide?.()
+  emit('copy', props.resource)
+}
+
+function handleCopyLocation() {
+  moreDropdownRef.value?.hide?.()
+  emit('copyLocation', props.source)
+}
+</script>
+
+<template>
+  <div data-preview-more class="fixed right-4 bottom-4 z-20">
+    <web-ui-dropdown ref="moreDropdownRef" placement="top-end">
+      <web-ui-button slot="trigger" icon aria-label="更多操作">
+        <web-ui-icon :icon="akarIconsMoreHorizontal" />
+      </web-ui-button>
+      <web-ui-dropdown-item @click="handleDetail">
+        <web-ui-icon slot="prefix" :icon="lucideInfo" :size="14" />
+        详情
+      </web-ui-dropdown-item>
+      <web-ui-dropdown-item submenu>
+        <web-ui-icon slot="prefix" :icon="arrowUpRight" :size="14" />
+        {{ openWithMenuLabel }}
+        <web-ui-dropdown-item @click="handleOpenExternal">
+          <SystemAppIcon :icon-url="defaultOpenWithIconUrl" :fallback-icon="lucideExternalLink" />
+          {{ defaultOpenWithName || defaultOpenWithAppLabel }}
+        </web-ui-dropdown-item>
+        <web-ui-dropdown-item v-if="availableFileSource(resource)" @click="handleShowInFileManager">
+          <SystemAppIcon :icon-url="fileManagerIconUrl" :fallback-icon="fileManagerIcon()" />
+          {{ fileManagerLabel() }}
+        </web-ui-dropdown-item>
+      </web-ui-dropdown-item>
+      <web-ui-dropdown-item @click="handleCopy">
+        <web-ui-icon slot="prefix" :icon="icOutlineContentCopy" :size="14" />
+        拷贝
+      </web-ui-dropdown-item>
+      <web-ui-dropdown-item @click="handleCopyLocation">
+        <web-ui-icon slot="prefix" :icon="icOutlineContentCopy" :size="14" />
+        {{ copyLocationLabel(source) }}
+      </web-ui-dropdown-item>
+    </web-ui-dropdown>
+  </div>
+</template>

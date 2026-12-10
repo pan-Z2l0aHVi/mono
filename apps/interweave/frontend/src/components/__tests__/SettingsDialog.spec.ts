@@ -169,11 +169,10 @@ describe('SettingsDialog', () => {
   })
 
   /*
-   * 结构守卫：「设置分区」必须挂在 dialog 的固定 chrome（title slot）里，内容区不套
-   * 应用自己的滚动宿主。按住时胶囊会横向越出 track 9px，任何 overflow 非 visible 的祖先
-   * 都会在 padding box 上把它切平——把 tab 行放回滚动区就是把这个缺陷请回来。
+   * 结构守卫：「设置分区」位于默认内容区顶部固定区，不放进 header slot（Segmented 位于弹窗主体顶部，与主滚动区同构排布。
+   * 也不放进下方滚动视口内。按住时胶囊会横向越出 track 9px，保持在滚动容器之外才不会被裁切。
    */
-  it('设置分区挂在标题 chrome，内容区不再套滚动宿主', async () => {
+  it('设置分区位于内容区固定顶部且独立于滚动视口，header 仅承载标题', async () => {
     const mounted = mountDialog(() => {})
 
     try {
@@ -182,15 +181,15 @@ describe('SettingsDialog', () => {
       const titleChrome = mounted.host.querySelector('[slot="header"]')
       const segmented = segmentedByLabel(mounted.host, '设置分区')
 
-      expect(titleChrome, 'title slot 应渲染标题 chrome').toBeTruthy()
-      expect(titleChrome?.contains(segmented), '设置分区应落在 title chrome 内').toBe(true)
+      expect(titleChrome, 'header slot 应渲染标题 chrome').toBeTruthy()
+      expect(titleChrome?.contains(segmented), '设置分区不应混入 header slot').toBe(false)
 
-      // 内容区（默认 slot）里只剩 panel：没有 OverlayScrollbars / overflow-y-auto 宿主。
-      const panel = dialog.querySelector(':scope > div:not([slot])')
-      expect(panel, 'panel 应是 dialog 的直系子节点').toBeTruthy()
-      expect(panel?.contains(segmented), 'panel 不应再包住 tab 行').toBe(false)
-      expect(dialog.querySelector('.overflow-y-auto'), '内容区不应再有应用自套的滚动宿主').toBeNull()
-      expect(dialog.querySelector('[data-overlayscrollbars-viewport]'), '内容区不应再有 OS 视口').toBeNull()
+      const body = dialog.querySelector(':scope > div:not([slot])')
+      const scrollHost = body?.querySelector('.overflow-y-auto')
+      expect(body, '内容区应是 dialog 的直系子节点').toBeTruthy()
+      expect(body?.contains(segmented), '设置分区应落在内容区顶部').toBe(true)
+      expect(scrollHost, '下方内容区应挂载独立滚动宿主').toBeTruthy()
+      expect(scrollHost?.contains(segmented), '设置分区不应落在滚动宿主内').toBe(false)
     } finally {
       mounted.close()
     }
@@ -524,7 +523,7 @@ describe('SettingsDialog', () => {
     try {
       await nextTick()
       const dialog = dialogElement(mounted.host)
-      const generalTab = dialog.querySelector(':scope > div:not([slot]) > div')
+      const generalTab = dialog.querySelector('.overflow-y-auto .flex.min-h-full.flex-col > div')
       expect(generalTab?.firstElementChild?.textContent?.trim()).toBe('通用')
       const firstRow = generalTab?.querySelector(':scope > div')
       expect(firstRow?.textContent).toContain('语言')

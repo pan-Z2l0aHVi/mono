@@ -163,7 +163,7 @@ function handleNameChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
     <button
       v-if="thumbnailPreviewable"
       type="button"
-      class="grid size-10 shrink-0 cursor-zoom-in place-items-center overflow-hidden rounded-[10px] p-0 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-focus-ring,rgb(0_136_255/0.4))"
+      class="grid size-10 shrink-0 cursor-zoom-in place-items-center overflow-hidden rounded-[10px] p-0 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-focus-ring)"
       :aria-label="`预览 ${resource.title}`"
       aria-haspopup="dialog"
       @click.stop="emit('thumbnailPreview', resource)"
@@ -212,7 +212,7 @@ function handleNameChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
           :ref="editorRef"
           :value="resource.title"
           :class="resourceNameClass"
-          class="caret-(--wui-color-accent,#08f) select-text [-webkit-touch-callout:default]"
+          class="caret-(--wui-color-accent) select-text [-webkit-touch-callout:default]"
           :aria-label="`修改 ${resource.title} 的标题`"
           @click.stop
           @change="handleNameChange"
@@ -222,22 +222,22 @@ function handleNameChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
 
       <div class="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-(--wui-color-text-secondary)">
         <span v-if="source" class="inline-flex min-w-0 items-center gap-1">
-          <web-ui-icon :icon="sourceTypeIcon(source)" :size="12" class="shrink-0 text-(--interweave-text-tertiary)" />
+          <web-ui-icon :icon="sourceTypeIcon(source)" :size="12" class="shrink-0 text-(--wui-color-text-secondary)" />
           <span>{{ sourceTypeLabel(source) }}</span>
         </span>
         <template v-if="source && fileExtension(source.location)">
-          <span aria-hidden="true" class="text-(--interweave-text-tertiary)">·</span>
+          <span aria-hidden="true" class="text-(--wui-color-text-tertiary)">·</span>
           <span>{{ fileExtension(source.location) }}</span>
         </template>
         <template v-if="size">
-          <span aria-hidden="true" class="text-(--interweave-text-tertiary)">·</span>
+          <span aria-hidden="true" class="text-(--wui-color-text-tertiary)">·</span>
           <MonoDigits :text="size" whole />
         </template>
-        <span aria-hidden="true" class="text-(--interweave-text-tertiary)">·</span>
+        <span aria-hidden="true" class="text-(--wui-color-text-tertiary)">·</span>
         <time :datetime="new Date(timestampMilliseconds(resource.createdAt)).toISOString()"
           ><MonoDigits :text="formatDate(resource.createdAt)"
         /></time>
-        <span v-if="resource.sources.length > 1" aria-hidden="true" class="text-(--interweave-text-tertiary)"> · </span>
+        <span v-if="resource.sources.length > 1" aria-hidden="true" class="text-(--wui-color-text-tertiary)"> · </span>
         <span v-if="resource.sources.length > 1"
           ><MonoDigits :text="resource.sources.length" whole />{{ sourcesCountSuffix }}</span
         >

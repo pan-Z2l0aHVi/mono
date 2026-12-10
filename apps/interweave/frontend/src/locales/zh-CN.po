@@ -1409,22 +1409,17 @@ msgstr "删除「{0}」后无法恢复。"
 msgid "删除选中的 {0} 个资源后无法恢复。"
 msgstr "删除选中的 {0} 个资源后无法恢复。"
 
-#: src/components/gallery/GalleryToolbar.vue
-#: src/components/library/Toolbar.vue
+#: src/components/PageHistoryNav.vue
 msgid "页面导航"
 msgstr "页面导航"
 
-#: src/components/gallery/GalleryToolbar.vue
-#: src/components/library/Toolbar.vue
-#: src/components/map/MapHeader.vue
-#: src/components/map/MapHeader.vue
+#: src/components/PageHistoryNav.vue
+#: src/components/PageHistoryNav.vue
 msgid "后退"
 msgstr "后退"
 
-#: src/components/gallery/GalleryToolbar.vue
-#: src/components/library/Toolbar.vue
-#: src/components/map/MapHeader.vue
-#: src/components/map/MapHeader.vue
+#: src/components/PageHistoryNav.vue
+#: src/components/PageHistoryNav.vue
 msgid "前进"
 msgstr "前进"
 
@@ -1475,11 +1470,6 @@ msgstr "搜索资源"
 #: src/components/library/Toolbar.vue
 msgid "全部来源"
 msgstr "全部来源"
-
-#: src/components/library/Toolbar.vue
-#: src/components/library/Toolbar.vue
-msgid "链接"
-msgstr "链接"
 
 #: src/components/library/Toolbar.vue
 #: src/components/library/Toolbar.vue
@@ -1651,30 +1641,6 @@ msgstr "画布视图控制"
 msgid "适应画布"
 msgstr "适应画布"
 
-#~ msgid "图谱历史操作"
-#~ msgstr "图谱历史操作"
-
-#~ msgid "撤销"
-#~ msgstr "撤销"
-
-#~ msgid "重做"
-#~ msgstr "重做"
-
-#~ msgid "搜索标签…"
-#~ msgstr "搜索标签…"
-
-#~ msgid "标签搜索结果"
-#~ msgstr "标签搜索结果"
-
-#~ msgid "未找到匹配的标签"
-#~ msgstr "未找到匹配的标签"
-
-#~ msgid "搜索标签"
-#~ msgstr "搜索标签"
-
-#~ msgid "未标记资源"
-#~ msgstr "未标记资源"
-
 #: src/components/map/MapResourceDrawer.vue
 msgid "关联标签"
 msgstr "关联标签"
@@ -1687,32 +1653,14 @@ msgstr "正在加载资源…"
 msgid "图谱关联资源列表"
 msgstr "图谱关联资源列表"
 
-#~ msgid "加载关系图谱失败"
-#~ msgstr "加载关系图谱失败"
-
 #: src/components/map/mapSession.ts
 msgid "加载资源列表失败"
 msgstr "加载资源列表失败"
-
-#~ msgid "正在构建关系图谱…"
-#~ msgstr "正在构建关系图谱…"
-
-#~ msgid "关系图谱还是空的"
-#~ msgstr "关系图谱还是空的"
-
-#~ msgid "查看 {0} 项未标记资源"
-#~ msgstr "查看 {0} 项未标记资源"
 
 #. 0: `${(deleteTarget.title)}`
 #: src/pages/map/index.vue
 msgid "确定删除「{0}」吗？此操作无法撤销。"
 msgstr "确定删除「{0}」吗？此操作无法撤销。"
-
-#~ msgid "离开关系图谱？"
-#~ msgstr "离开关系图谱？"
-
-#~ msgid "留在此页"
-#~ msgstr "留在此页"
 
 #. 0: `${(res.skipped_outside_count)}`
 #: src/components/SyncFoldersSettings.vue
@@ -1794,9 +1742,6 @@ msgstr "在系统默认应用中打开"
 #: src/components/library/PreviewDrawer.vue
 msgid "更多操作"
 msgstr "更多操作"
-
-#~ msgid "未标记资源 #{0}"
-#~ msgstr "未标记资源 #{0}"
 
 #. 0: `${(res.skipped_missing_count)}`
 #: src/components/SyncFoldersSettings.vue
@@ -1944,9 +1889,6 @@ msgstr "已移除"
 msgid "已排除的文件和文件夹"
 msgstr "已排除的文件和文件夹"
 
-#~ msgid "选中的文件或文件夹将跳过自动同步，不会删除本地文件；已导入资源会保留在资源库中。隐藏文件与临时文件默认自动忽略。"
-#~ msgstr "选中的文件或文件夹将跳过自动同步，不会删除本地文件；已导入资源会保留在资源库中。隐藏文件与临时文件默认自动忽略。"
-
 #: src/components/SyncFoldersSettings.vue
 msgid "排除列表说明"
 msgstr "排除列表说明"
@@ -1978,18 +1920,6 @@ msgstr "暂无已移除文件"
 #: src/components/SyncFoldersSettings.vue
 msgid "在资源库中移除的同步文件会记录在这里，避免再次自动导回。"
 msgstr "在资源库中移除的同步文件会记录在这里，避免再次自动导回。"
-
-#~ msgid "您刚手动调整了节点位置，是否在本会话内保留当前排布？（重启应用后将恢复默认布局）"
-#~ msgstr "您刚手动调整了节点位置，是否在本会话内保留当前排布？（重启应用后将恢复默认布局）"
-
-#~ msgid "保存并离开"
-#~ msgstr "保存并离开"
-
-#~ msgid "不保存并离开"
-#~ msgstr "不保存并离开"
-
-#~ msgid "先在资源库中导入内容并打上标签，主题关联网络会在这里自动生成。"
-#~ msgstr "先在资源库中导入内容并打上标签，主题关联网络会在这里自动生成。"
 
 #: src/pages/library/index.vue
 msgid "没有匹配的资源"
@@ -2075,10 +2005,11 @@ msgstr "选中的文件或文件夹将跳过自动同步，不会删除本地文
 #: src/components/gallery/GalleryToolbar.vue
 #: src/components/gallery/GalleryToolbar.vue
 #: src/components/gallery/GalleryToolbar.vue
+#: src/components/library/Toolbar.vue
+#: src/components/library/Toolbar.vue
 msgid "网络链接"
 msgstr "网络链接"
 
-#: src/components/gallery/GalleryToolbar.vue
 #: src/components/gallery/GalleryToolbar.vue
 msgid "媒体类型筛选"
 msgstr "媒体类型筛选"
@@ -2155,10 +2086,6 @@ msgid "清空筛选"
 msgstr "清空筛选"
 
 #: src/components/map/MapHeader.vue
-msgid "页面历史导航"
-msgstr "页面历史导航"
-
-#: src/components/map/MapHeader.vue
 msgid "暂停公转"
 msgstr "暂停公转"
 
@@ -2225,14 +2152,6 @@ msgid "正在批量移除…"
 msgstr "正在批量移除…"
 
 #: src/pages/gallery/index.vue
-msgid "相册暂无有效多媒体资源"
-msgstr "相册暂无有效多媒体资源"
-
-#: src/pages/gallery/index.vue
-msgid "先去资源库添加有效且包含宽高信息的图像、视频或音频，相册会自动汇总展示。"
-msgstr "先去资源库添加有效且包含宽高信息的图像、视频或音频，相册会自动汇总展示。"
-
-#: src/pages/gallery/index.vue
 msgid "前往资源库添加"
 msgstr "前往资源库添加"
 
@@ -2292,3 +2211,19 @@ msgstr "星系图谱还是空的"
 #: src/pages/map/index.vue
 msgid "先在资源库中导入内容，标签与资源会在这里自动汇成星系。"
 msgstr "先在资源库中导入内容，标签与资源会在这里自动汇成星系。"
+
+#: src/pages/gallery/index.vue
+msgid "相册还是空的"
+msgstr "相册还是空的"
+
+#: src/pages/gallery/index.vue
+msgid "暂无可展示的媒体文件，前往资源库添加图片、视频或音频后会自动出现在这里。"
+msgstr "暂无可展示的媒体文件，前往资源库添加图片、视频或音频后会自动出现在这里。"
+
+#: src/pages/gallery/index.vue
+msgid "试试放宽标签、格式或类型筛选条件。"
+msgstr "试试放宽标签、格式或类型筛选条件。"
+
+#: src/pages/gallery/index.vue
+msgid "标签匹配模式"
+msgstr "标签匹配模式"

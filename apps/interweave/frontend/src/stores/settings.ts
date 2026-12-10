@@ -51,8 +51,10 @@ export const useSettingsStore = defineStore('settings', {
     snapshot: PLACEHOLDER_SNAPSHOT as Snapshot,
     /** 内嵌 MCP 服务的实时运行态（非持久化，由 Go 经查询与事件推送同步）。 */
     mcpStatus: PLACEHOLDER_MCP_STATUS as MCPStatus,
-    /** 是否已经拿到过 Go 的快照。启动层的退场判据之一。 */
+    /** 是否已经拿到过 Go 的快照。 */
     loaded: false,
+    /** 启动首次拉取是否已落定（成功或失败，或已先收到事件快照）。启动层与语种加载的唯一门控。 */
+    loadSettled: false,
     /** 最近一次写入失败的原因；界面据此提示，成功后清空。 */
     error: ''
   }),
@@ -79,6 +81,7 @@ export const useSettingsStore = defineStore('settings', {
     applySnapshot(snapshot: Snapshot) {
       this.snapshot = snapshot
       this.loaded = true
+      this.loadSettled = true
     },
     /** 用 Go 推送或拉取的运行态覆盖本地缓存。 */
     applyMCPStatus(status: MCPStatus) {
@@ -102,7 +105,10 @@ export const useSettingsStore = defineStore('settings', {
         this.applySnapshot(await runtime.get())
       } catch (cause) {
         // 读不到就按本地兜底继续启动：界面上以默认外观呈现，原因记在 error 里。
-        this.error = describeError(cause, '读取设置失败')
+        // 冷启动阶段 wuchale 语言包尚未就绪时译文兜底可能为空串，需保证静态非空回退。
+        this.error = describeError(cause, '读取设置失败') || 'Failed to load settings'
+      } finally {
+        this.loadSettled = true
       }
     },
     async loadMCPStatus(runtime: SettingsRuntime = createSettingsRuntime()) {

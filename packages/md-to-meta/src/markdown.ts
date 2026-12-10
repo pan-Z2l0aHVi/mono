@@ -4,7 +4,7 @@ import remarkRehype from 'remark-rehype'
 import { unified } from 'unified'
 
 import { fail } from './errors'
-import { highlight } from './highlight'
+import { highlightRuntime } from './runtime-highlight'
 import type { CodeFile, FenceDeriveFn, MetaNode } from './types'
 
 interface MdPosition {
@@ -30,8 +30,8 @@ interface MdNode {
  * `hash` 决定代码文件的内容寻址名；`highlight` 决定围栏的高亮实现（含失败策略）。
  *
  * `hash` 缺省用内置的纯 JS 48 位哈希（浏览器可用，稳定即可）；生成路径显式注入 Node sha256
- * （`./node-hash`），产物文件名由此保持逐字节不变。`highlight` 缺省是生成期实现（自证失败抛
- * `DocError`）；浏览器消费方应注入 `./runtime` 的 `highlightRuntime`（失配回退纯文本）。
+ * （`./node-hash`），产物文件名由此保持逐字节不变。`highlight` 缺省用浏览器安全的 `./runtime-highlight`
+ * （基于 `shiki/core`，失配回退纯文本）；生成路径（`./generate`）显式注入全量 `highlight`（自证失败抛 `DocError`）。
  */
 export interface ParseOptions {
   readonly moduleLangs?: readonly string[]
@@ -311,7 +311,7 @@ export async function parseMarkdown(source: string, file: string, options: Parse
     source,
     moduleLangs: options.moduleLangs ?? [],
     hash: options.hash ?? contentHash48,
-    highlight: options.highlight ?? highlight,
+    highlight: options.highlight ?? ((code, lang) => highlightRuntime(code, lang)),
     derive: options.derive,
     headings: 0,
     codeFiles: new Map()

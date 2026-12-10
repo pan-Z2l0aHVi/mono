@@ -267,7 +267,7 @@ export function resourceKindClass(kind: ResourceKind) {
 }
 
 export function resourceKindTextClass(kind: ResourceKind) {
-  return KIND_TEXT[kind] ?? 'text-(--interweave-text-tertiary)'
+  return KIND_TEXT[kind] ?? 'text-(--wui-color-text-secondary)'
 }
 
 /**

@@ -4,6 +4,7 @@ import path from 'node:path'
 import { glob } from 'tinyglobby'
 
 import { fail } from './errors'
+import { highlight } from './highlight'
 import { parseMarkdown } from './markdown'
 import { sha256Prefix12 } from './node-hash'
 import { renderMetaModule, renderMetaTypes } from './render'
@@ -64,6 +65,8 @@ export async function generate(options: ResolvedOptions): Promise<GenerateResult
       moduleLangs: options.codeblock.moduleLangs,
       // 产物文件名的唯一口径：生成路径固定 Node sha256，与历史产物逐字节一致。
       hash: sha256Prefix12,
+      // 生成路径固定全量 shiki 与自证报错策略，与浏览器侧 runtime-highlight 解耦。
+      highlight,
       ...(options.codeblock.derive ? { derive: options.codeblock.derive } : {})
     })
     for (const codeFile of docCodeFiles) if (!codeFiles.has(codeFile.path)) codeFiles.set(codeFile.path, codeFile)

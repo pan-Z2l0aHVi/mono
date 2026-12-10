@@ -183,7 +183,7 @@ function removeTag(tag: string) {
         </div>
         <div
           v-else
-          class="flex min-h-10 items-center rounded-[18px] bg-white px-3 py-1.5 text-sm text-(--interweave-text-tertiary) dark:bg-(--wui-color-surface-raised)"
+          class="flex min-h-10 items-center rounded-[18px] bg-white px-3 py-1.5 text-sm text-(--wui-color-text-secondary) dark:bg-(--wui-color-surface-raised)"
         >
           暂无标签
         </div>
