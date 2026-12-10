@@ -1,0 +1,157 @@
+package server
+
+import (
+	"context"
+	"io"
+	"log/slog"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+	healthpb "google.golang.org/grpc/health/grpc_health_v1"
+)
+
+func TestIsNonLoopbackAddr(t *testing.T) {
+	cases := []struct {
+		addr        string
+		nonLoopback bool
+	}{
+		{"127.0.0.1:9090", false},
+		{"localhost:9090", false},
+		{"[::1]:9090", false},
+		{":9090", true},
+		{"0.0.0.0:9090", true},
+		{"[::]:9090", true},
+		{"10.0.0.5:9090", true},
+	}
+	for _, tc := range cases {
+		if got := isNonLoopbackAddr(tc.addr); got != tc.nonLoopback {
+			t.Fatalf("isNonLoopbackAddr(%q) = %v, want %v", tc.addr, got, tc.nonLoopback)
+		}
+	}
+}
+
+func TestRuntimeGracefulShutdownNormalAndDrainDelay(t *testing.T) {
+	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
+	_, core := newTestCore(t)
+
+	var workerExited atomic.Bool
+	rt, err := NewRuntime(RuntimeOptions{
+		Core:               core,
+		HTTPAddr:           "127.0.0.1:0",
+		GRPCAddr:           "127.0.0.1:0",
+		GRPCInternalToken:  testInternalToken,
+		ShutdownDrainDelay: 35 * time.Millisecond,
+		ShutdownTimeout:    2 * time.Second,
+		BackgroundTasks: []func(ctx context.Context){
+			func(ctx context.Context) {
+				<-ctx.Done()
+				time.Sleep(15 * time.Millisecond)
+				workerExited.Store(true)
+			},
+		},
+		Logger: logger,
+	})
+	if err != nil {
+		t.Fatalf("NewRuntime failed: %v", err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	runDone := make(chan error, 1)
+	go func() {
+		runDone <- rt.Run(ctx)
+	}()
+
+	// Verify gRPC health is serving before shutdown.
+	conn, err := grpc.NewClient(rt.GRPCAddr(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatalf("dial grpc: %v", err)
+	}
+	defer conn.Close()
+	resp, err := healthpb.NewHealthClient(conn).Check(context.Background(), &healthpb.HealthCheckRequest{})
+	if err != nil || resp.GetStatus() != healthpb.HealthCheckResponse_SERVING {
+		t.Fatalf("expected SERVING before shutdown, got resp=%v err=%v", resp, err)
+	}
+
+	started := time.Now()
+	cancel()
+	if err := <-runDone; err != nil {
+		t.Fatalf("Run returned unexpected error: %v", err)
+	}
+	elapsed := time.Since(started)
+
+	if !rt.Draining() {
+		t.Fatalf("expected draining flag to be true")
+	}
+	if !workerExited.Load() {
+		t.Fatalf("expected Run shutdown to wait for background task exit")
+	}
+	if elapsed < 35*time.Millisecond {
+		t.Fatalf("expected shutdown to wait at least drain delay 35ms, elapsed=%v", elapsed)
+	}
+	if resp, err := rt.grpcHealth.Check(context.Background(), &healthpb.HealthCheckRequest{}); err == nil && resp.Status == healthpb.HealthCheckResponse_SERVING {
+		t.Fatalf("expected gRPC health to stop serving after Shutdown()")
+	}
+}
+
+func TestRuntimeGracefulShutdownTimeoutForcesGRPCStop(t *testing.T) {
+	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
+	_, core := newTestCore(t)
+
+	rt, err := NewRuntime(RuntimeOptions{
+		Core:               core,
+		HTTPAddr:           "127.0.0.1:0",
+		GRPCAddr:           "127.0.0.1:0",
+		GRPCInternalToken:  testInternalToken,
+		ShutdownDrainDelay: 0,
+		ShutdownTimeout:    50 * time.Millisecond,
+		Logger:             logger,
+	})
+	if err != nil {
+		t.Fatalf("NewRuntime failed: %v", err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	runDone := make(chan error, 1)
+	go func() {
+		runDone <- rt.Run(ctx)
+	}()
+
+	// Open an active server-streaming Watch RPC so GracefulStop blocks until Stop() is forced.
+	conn, err := grpc.NewClient(rt.GRPCAddr(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatalf("dial grpc: %v", err)
+	}
+	defer conn.Close()
+
+	watchCtx, watchCancel := context.WithCancel(context.Background())
+	defer watchCancel()
+	stream, err := healthpb.NewHealthClient(conn).Watch(watchCtx, &healthpb.HealthCheckRequest{})
+	if err != nil {
+		t.Fatalf("start health Watch stream: %v", err)
+	}
+	if _, err := stream.Recv(); err != nil {
+		t.Fatalf("receive initial Watch status: %v", err)
+	}
+
+	started := time.Now()
+	cancel()
+	select {
+	case err := <-runDone:
+		if err != nil {
+			t.Fatalf("Run returned unexpected error: %v", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatalf("Run did not exit after forced gRPC Stop()")
+	}
+	elapsed := time.Since(started)
+
+	if elapsed < 50*time.Millisecond {
+		t.Fatalf("expected shutdown to hit timeout 50ms, elapsed=%v", elapsed)
+	}
+	if elapsed > time.Second {
+		t.Fatalf("expected Stop() to abort blocked stream promptly, took %v", elapsed)
+	}
+}

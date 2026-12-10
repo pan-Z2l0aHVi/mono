@@ -19,8 +19,7 @@ import (
 )
 
 type httpHandlers struct {
-	auth       *service.AuthService
-	users      *service.UserService
+	core       *service.Core
 	draining   *atomic.Bool
 	readyCheck func(ctx context.Context) error
 	logger     *slog.Logger
@@ -143,7 +142,7 @@ func (h *httpHandlers) requireAuth() gin.HandlerFunc {
 			return
 		}
 		rawToken := strings.TrimPrefix(rawHeader, "Bearer ")
-		authCtx, err := h.auth.VerifyAccessToken(c.Request.Context(), rawToken)
+		authCtx, err := h.core.VerifyAccessToken(c.Request.Context(), rawToken)
 		if err != nil {
 			h.writeDomainError(c, err)
 			c.Abort()
@@ -193,7 +192,7 @@ func (h *httpHandlers) register(c *gin.Context) {
 		return
 	}
 
-	res, err := h.auth.Register(c.Request.Context(), service.RegisterInput{
+	res, err := h.core.Register(c.Request.Context(), service.RegisterInput{
 		Email:       req.Email,
 		Password:    req.Password,
 		DisplayName: req.DisplayName,
@@ -217,7 +216,7 @@ func (h *httpHandlers) login(c *gin.Context) {
 		return
 	}
 
-	res, err := h.auth.Login(c.Request.Context(), service.LoginInput{
+	res, err := h.core.Login(c.Request.Context(), service.LoginInput{
 		Email:    req.Email,
 		Password: req.Password,
 		Client:   clientMeta(c),
@@ -239,7 +238,7 @@ func (h *httpHandlers) refresh(c *gin.Context) {
 		return
 	}
 
-	res, err := h.auth.Refresh(c.Request.Context(), service.RefreshInput{
+	res, err := h.core.Refresh(c.Request.Context(), service.RefreshInput{
 		RefreshToken: req.RefreshToken,
 		Client:       clientMeta(c),
 	})
@@ -253,7 +252,7 @@ func (h *httpHandlers) refresh(c *gin.Context) {
 
 func (h *httpHandlers) logout(c *gin.Context) {
 	authCtx := mustAuthContext(c)
-	if err := h.auth.Logout(c.Request.Context(), authCtx.Session.ID, authCtx.User.ID); err != nil {
+	if err := h.core.Logout(c.Request.Context(), authCtx.Session.ID, authCtx.User.ID); err != nil {
 		h.writeDomainError(c, err)
 		return
 	}
@@ -262,7 +261,7 @@ func (h *httpHandlers) logout(c *gin.Context) {
 
 func (h *httpHandlers) logoutAll(c *gin.Context) {
 	authCtx := mustAuthContext(c)
-	if err := h.auth.LogoutAll(c.Request.Context(), authCtx.User.ID); err != nil {
+	if err := h.core.LogoutAll(c.Request.Context(), authCtx.User.ID); err != nil {
 		h.writeDomainError(c, err)
 		return
 	}
@@ -279,7 +278,7 @@ func (h *httpHandlers) changePassword(c *gin.Context) {
 		return
 	}
 
-	if err := h.auth.ChangePassword(c.Request.Context(), service.ChangePasswordInput{
+	if err := h.core.ChangePassword(c.Request.Context(), service.ChangePasswordInput{
 		UserID:           authCtx.User.ID,
 		CurrentSessionID: authCtx.Session.ID,
 		OldPassword:      req.OldPassword,
@@ -306,7 +305,7 @@ func (h *httpHandlers) patchMe(c *gin.Context) {
 		return
 	}
 
-	updated, err := h.users.UpdateProfile(c.Request.Context(), service.UpdateProfileInput{
+	updated, err := h.core.UpdateProfile(c.Request.Context(), service.UpdateProfileInput{
 		UserID:      authCtx.User.ID,
 		DisplayName: req.DisplayName,
 		AvatarURL:   req.AvatarURL,
@@ -320,7 +319,7 @@ func (h *httpHandlers) patchMe(c *gin.Context) {
 
 func (h *httpHandlers) listSessions(c *gin.Context) {
 	authCtx := mustAuthContext(c)
-	sessions, err := h.users.ListActiveSessions(c.Request.Context(), authCtx.User.ID)
+	sessions, err := h.core.ListActiveSessions(c.Request.Context(), authCtx.User.ID)
 	if err != nil {
 		h.writeDomainError(c, err)
 		return
@@ -347,7 +346,7 @@ func (h *httpHandlers) revokeSession(c *gin.Context) {
 		httpx.WriteError(c, http.StatusBadRequest, "invalid_request", "invalid session id")
 		return
 	}
-	if err := h.users.RevokeSession(c.Request.Context(), targetID, authCtx.User.ID); err != nil {
+	if err := h.core.RevokeSession(c.Request.Context(), targetID, authCtx.User.ID); err != nil {
 		h.writeDomainError(c, err)
 		return
 	}
