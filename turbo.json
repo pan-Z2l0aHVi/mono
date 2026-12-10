@@ -29,9 +29,7 @@
       "outputs": []
     },
     "generate:proto": {
-      "cache": false,
-      "inputs": ["proto/**", "buf.yaml", "buf.gen.yaml", "go.mod", "go.sum"],
-      "outputs": ["internal/gen/**"]
+      "cache": false
     },
     "//#check-generated-parity": {
       "cache": true,
@@ -41,7 +39,7 @@
         "apps/react-web-ui-demo/src/routes/components/**",
         "apps/vue-web-ui-demo/src/generated/**",
         "apps/vue-web-ui-demo/src/pages/components/**",
-        "packages/doc-demo-kit/src/nav.ts"
+        "packages/doc-demo-kit/src/web-ui-catalog/index.ts"
       ],
       "outputs": []
     },

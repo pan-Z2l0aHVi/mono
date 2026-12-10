@@ -17,13 +17,16 @@ const { andThen, err, ok } = rust
 // turbo 对指向不存在文件的正模式输入不报错：它只是收不到任何文件，于是「改了这份实现就重跑这个
 // 任务」这条失效链静默消失，测试继续命中旧缓存给出绿色。目录改名最容易踩到它，所以这条判断常驻
 // 提交边界。要扫的配置从 `pnpm-workspace.yaml` 派生（每个 workspace 清单所在目录的 `turbo.json`
-// 加根 `turbo.json`），待判条目是配置里所有以 `$TURBO_ROOT$` 开头的字符串，本包不写仓库路径。
-// 判定对 Git 索引做，不对工作区磁盘做：稀疏检出隐藏的是工作区文件，不是 tracked 路径，扫磁盘会把
-// cone 外的输入误报成失配；cone 外的配置也从 index 补读，隐藏包的跨界输入同样在射程内。输入只认
-// tracked 文件——`$TURBO_DEFAULT$` 本身就尊重 Git 跟踪，指向未跟踪文件的配置同样是失效链断裂。
-// `!$TURBO_ROOT$/…` 排除项不判：排除项落空只会让任务多失效，方向保守，不是本守卫要防的失效。
+// 加根 `turbo.json`），待判条目包括：
+// 1. 任意配置里以 `$TURBO_ROOT$` 开头的字符串；
+// 2. 根 `turbo.json` 中 `//#*` 根任务的 `inputs` 里不以 `!` 或 `$` 开头的仓库相对路径。
+// 本包不写仓库路径。判定对 Git 索引做，不对工作区磁盘做：稀疏检出隐藏的是工作区文件，不是 tracked
+// 路径，扫磁盘会把 cone 外的输入误报成失配；cone 外的配置也从 index 补读，隐藏包的跨界输入同样在
+// 射程内。输入只认 tracked 文件——`$TURBO_DEFAULT$` 本身就尊重 Git 跟踪，指向未跟踪文件的配置同样
+// 是失效链断裂。`!` 排除项不判：排除项落空只会让任务多失效，方向保守，不是本守卫要防的失效。
 
 const ROOT_PREFIX = '$TURBO_ROOT$'
+const ROOT_TASK_PREFIX = '//#'
 const GLOB_METACHARACTERS = /[*?[\]{}]/
 // `dot: true` 对齐 turbo 的口径：点开头的文件同样是任务输入。minimatch 的段语义与 turbo 一致：
 // `*` 不跨 `/`，`**/` 可匹配零段，`?` 与字符类只落在单段内。
@@ -34,8 +37,10 @@ interface InputPath {
   readonly file: string
   /** 配置里的位置，例如 `tasks.test.inputs[1]` */
   readonly trail: string
-  /** 原样的条目，含 `$TURBO_ROOT$` 前缀 */
+  /** 原样的条目，含 `$TURBO_ROOT$` 前缀或根任务仓库相对路径 */
   readonly entry: string
+  /** 去掉前缀与前导斜杠后的仓库相对路径/glob */
+  readonly target: string
 }
 
 function collect(value: unknown, file: string, trail: string, found: InputPath[]): void {
@@ -47,7 +52,35 @@ function collect(value: unknown, file: string, trail: string, found: InputPath[]
     for (const [key, item] of Object.entries(value)) collect(item, file, trail ? `${trail}.${key}` : key, found)
     return
   }
-  if (typeof value === 'string' && value.startsWith(ROOT_PREFIX)) found.push({ file, trail, entry: value })
+  if (typeof value === 'string' && value.startsWith(ROOT_PREFIX)) {
+    found.push({
+      file,
+      trail,
+      entry: value,
+      target: value.slice(ROOT_PREFIX.length).replace(/^\/+/, '')
+    })
+  }
+}
+
+/** 根 `turbo.json` 的 `//#*` 根任务 `inputs` 直接相对仓库根解析，不带 `$TURBO_ROOT$` 前缀。 */
+function collectRootTaskInputs(parsed: unknown, file: string, found: InputPath[]): void {
+  if (file !== 'turbo.json' || !parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return
+  const tasks = (parsed as { tasks?: unknown }).tasks
+  if (!tasks || typeof tasks !== 'object' || Array.isArray(tasks)) return
+  for (const [taskName, taskConfig] of Object.entries(tasks)) {
+    if (!taskName.startsWith(ROOT_TASK_PREFIX) || !taskConfig || typeof taskConfig !== 'object') continue
+    const taskInputs = (taskConfig as { inputs?: unknown }).inputs
+    if (!Array.isArray(taskInputs)) continue
+    taskInputs.forEach((item, index) => {
+      if (typeof item !== 'string' || item.startsWith('!') || item.startsWith('$')) return
+      found.push({
+        file,
+        trail: `tasks.${taskName}.inputs[${index}]`,
+        entry: item,
+        target: item.replace(/^(\.?\/)+/, '')
+      })
+    })
+  }
 }
 
 /** tracked 的 workspace 清单：按 `pnpm-workspace.yaml` 模式对 Git 索引匹配，含磁盘上看不到的清单。 */
@@ -73,7 +106,7 @@ function parseIndexConfig(source: string, file: string): unknown {
 }
 
 /**
- * `$TURBO_ROOT$` 输入路径的判定，链上以 `turbo: ` 起头归因。一份配置都扫不到时按失败报：
+ * `$TURBO_ROOT$` 与根 `//#*` 任务输入路径的判定，链上以 `turbo: ` 起头归因。一份配置都扫不到时按失败报：
  * 那时「没有失配」只是这道门禁空转。
  */
 export const defineTurboInputPaths = (): Chain =>
@@ -111,19 +144,18 @@ export const defineTurboInputPaths = (): Chain =>
             if (configs.length === 0) return err('turbo: no turbo.json found: this check would idle')
 
             const inputs: InputPath[] = []
-            for (const { file, parsed } of configs) collect(parsed, file, '', inputs)
+            for (const { file, parsed } of configs) {
+              collect(parsed, file, '', inputs)
+              collectRootTaskInputs(parsed, file, inputs)
+            }
 
             const misses = inputs
-              .filter(({ entry }) => {
-                const target = entry.slice(ROOT_PREFIX.length).replace(/^\/+/, '')
-                if (!target) return true
-                return !matchesTracked(target)
-              })
+              .filter(({ target }) => !target || !matchesTracked(target))
               .map(({ file, trail, entry }) => `  ${file} ${trail}: ${entry}`)
 
             if (misses.length > 0)
               return err(
-                `turbo: these $TURBO_ROOT$ inputs match no tracked file, so the tasks that list them stop invalidating silently:\n` +
+                `turbo: these turbo inputs match no tracked file, so the tasks that list them stop invalidating silently:\n` +
                   `${misses.join('\n')}\n` +
                   `point them at the moved files or drop them — turbo does not fail on an input that matches nothing`
               )

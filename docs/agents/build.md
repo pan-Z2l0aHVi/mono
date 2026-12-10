@@ -19,6 +19,7 @@
 - **`vp pack` 陷阱**：含通配子路径导出的包须保持产物与源码树一一对应、扩展名对齐 `exports`（`.js`/`.d.ts`）、CSS 入口显式列出；纯转发 barrel（`export * from`）会被拍平进叶子模块，子目录入口键必须写成 `<dir>/index`（写成 `<dir>` 会落为 `<dir>.js`）；纯类型入口逐个显式列出，不用目录 glob（会导致声明生成慢数倍）。
 - **外部化**：真打包的包用正则同时外部化 `@greypan/*`（含子路径）与 Node 内置模块；按源码树产出的包加 `external` 正则无实际效果。
 - **共享 `tsconfig`**：修改 [`packages/tsconfig/`](../../packages/tsconfig/) 共享 profile 会影响所有继承方（`pre-push` 会自动升级全量校验）。
+- **React vs Vue 应用类型检查不对称**：根 [`vite.config.ts`](../../vite.config.ts) 开启了 `vp check` 的 `typeAware: true, typeCheck: true`，已完整覆盖纯 `.ts`/`.tsx` 应用（如 `apps/react-web-ui-demo`）的类型检查，因此其 `build` 脚本只跑 `vp build`，无需额外 `tsc -b`；Vue 应用（`apps/vue-web-ui-demo`、`apps/dev-kit-demo`、`apps/interweave/frontend`）的 `.vue` SFC 模板不在 `vp check` 类型检查范围内，故在 `build` 前显式串联 `vue-tsc --build`。
 - **浏览器目标**：消费方 manifest 的 `browserslist` 是声明事实源——`@greypan/web-ui`、`@greypan/browser-kit`、`@greypan/react-web-ui-demo`、`@greypan/vue-web-ui-demo`、`@greypan/dev-kit-demo`、`@greypan/interweave-frontend`；纯 Node 包不纳入。`@greypan/web-ui` 的 [`vite.config.ts`](../../packages/web-ui/vite.config.ts) `pack.target` 是构建投影（产物实际生效的是它），改目标时两处必须同提交同步。查目标读 manifest，不在此处复制版本号。
 
 ## 浏览器测试端口与本地 HTTPS

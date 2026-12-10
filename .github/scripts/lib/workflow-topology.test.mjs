@@ -26,11 +26,13 @@ import {
   CODEX_REVIEW_JOB_NAME,
   RELEASE_BRANCH,
   REQUIRED_CONTEXT,
+  WAILS_VERIFY_SCOPED_WORKSPACE_PATHS,
   codexDirectEnvViolations,
   crossRunArtifactViolations,
   ghTokenStepViolations,
   jobEnvContextViolations,
   localActionBootstrapViolations,
+  matchesWorkflowTriggerPaths,
   parseWorkflow,
   requiredPolicyStep
 } from './workflow-topology.mjs'
@@ -1384,6 +1386,11 @@ function assertPullRequestValidationIsReadOnly(workflow) {
   }
 
   const version = workflowText['changeset-version.yml']
+  assert.match(
+    version,
+    /uses: changesets\/action@ae32849d5ba541f9ae29e40e22a623bc13562f51(?: # v2\.\d+\.\d+)?\n/,
+    'changeset-version.yml must pin changesets/action to exact 40-char commit SHA'
+  )
   assert.ok(!version.includes('cache-seed'), 'the extra main cache-seed job must stay removed')
   assert.ok(!version.includes('actions/cache@'), 'versioning must not add a replacement cache-seed job')
   assert.ok(workflowJob(version, 'version').includes('ref: main'))
@@ -1576,8 +1583,57 @@ function workspaceDependencies(manifest) {
   const trigger = parsed['wails-verify.yml'].triggers.find(item => item.on === 'pull_request')
   for (const name of closure) {
     const directory = packages.get(name).directory
-    assert.ok(trigger.paths.includes(`${directory}/**`), `Wails verification must trigger for ${directory}`)
+    const scopedPaths = WAILS_VERIFY_SCOPED_WORKSPACE_PATHS[name]
+    if (scopedPaths) {
+      assert.ok(
+        !trigger.paths.includes(`${directory}/**`),
+        `Wails verification must not use broad ${directory}/** when scoped paths are configured for ${name}`
+      )
+      for (const requiredPath of scopedPaths) {
+        assert.ok(
+          trigger.paths.includes(requiredPath),
+          `Wails verification must trigger for scoped dependency path ${requiredPath}`
+        )
+      }
+    } else {
+      assert.ok(trigger.paths.includes(`${directory}/**`), `Wails verification must trigger for ${directory}`)
+    }
   }
+  assert.equal(
+    matchesWorkflowTriggerPaths('packages/monorepo-kit/src/turbo/turbo-inputs.ts', trigger.paths),
+    false,
+    'non-Vite changes in packages/monorepo-kit must not spuriously trigger wails-verify.yml'
+  )
+  assert.equal(
+    matchesWorkflowTriggerPaths('packages/monorepo-kit/src/workspace/context-corpus.ts', trigger.paths),
+    false,
+    'policy/workspace changes in packages/monorepo-kit must not spuriously trigger wails-verify.yml'
+  )
+  assert.equal(
+    matchesWorkflowTriggerPaths('packages/monorepo-kit/src/vite/__tests__/ports.spec.ts', trigger.paths),
+    false,
+    'vite unit test changes in packages/monorepo-kit must not spuriously trigger wails-verify.yml'
+  )
+  assert.equal(
+    matchesWorkflowTriggerPaths('packages/monorepo-kit/src/vite/ports.ts', trigger.paths),
+    true,
+    'Vite subpath changes in packages/monorepo-kit must still trigger wails-verify.yml'
+  )
+  assert.equal(
+    matchesWorkflowTriggerPaths('packages/monorepo-kit/package.json', trigger.paths),
+    true,
+    'packages/monorepo-kit/package.json changes must still trigger wails-verify.yml'
+  )
+  assert.equal(
+    matchesWorkflowTriggerPaths('apps/interweave/main.go', trigger.paths),
+    true,
+    'real interweave changes must still trigger wails-verify.yml'
+  )
+  assert.equal(
+    matchesWorkflowTriggerPaths('apps/interweave/frontend/src/App.vue', trigger.paths),
+    true,
+    'real interweave frontend changes must still trigger wails-verify.yml'
+  )
 }
 
 // Verification and release use the same native matrix. Keep one comparison, not a third copy of every field.
@@ -1717,7 +1773,10 @@ function matrixEntries(text) {
   const goModRestoreStart = setup.indexOf('    - name: Restore Go modules\n')
   const goBuildCacheStart = setup.indexOf('    - name: Cache Go build artifacts\n')
   const goBuildRestoreStart = setup.indexOf('    - name: Restore Go build artifacts\n')
-  const miseActionStart = setup.indexOf('    - uses: jdx/mise-action@v4\n')
+  const miseActionPin = 'jdx\\/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c(?: # v4\\.\\d+\\.\\d+)?'
+  const miseActionMatch = new RegExp(` {4}- uses: ${miseActionPin}\\n`).exec(setup)
+  assert.ok(miseActionMatch, 'setup-deps must pin jdx/mise-action to exact 40-char commit SHA')
+  const miseActionStart = miseActionMatch.index
   assert.ok(goModCacheStart > miseActionStart, 'Go module cache setup must run after mise installs Go')
   assert.ok(goModRestoreStart > goModCacheStart, 'Go module restore step must follow save step')
   assert.ok(goBuildCacheStart > goModRestoreStart, 'Go build cache setup must follow Go module cache setup')
@@ -1751,7 +1810,9 @@ function matrixEntries(text) {
   assert.match(setup, /pnpm_restore_prefix=\$\{RUNNER_OS\}-pnpm-/)
   assert.match(
     setup,
-    /uses: jdx\/mise-action@v4\n\s+if: inputs\.skip-mise != 'true'[\s\S]*?cache_save: \$\{\{ inputs\.cache-save \}\}/
+    new RegExp(
+      `uses: ${miseActionPin}\\n\\s+if: inputs\\.skip-mise != 'true'[\\s\\S]*?cache_save: \\$\\{\\{ inputs\\.cache-save \\}\\}`
+    )
   )
   // 读写双步骤共用同一组 outputs，且严格由 inputs.cache-save 互斥分流。
   for (const { saveName, restoreName, keyOut, restoreOuts } of [

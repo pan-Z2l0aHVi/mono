@@ -36,7 +36,6 @@ catalog:
   '@shadcn/lint': ^0.2.5
   '@shikijs/transformers': ^4.6.0
   '@tailwindcss/vite': ^4.3.5
-  '@tanstack/react-query': ^5.108.5
   '@tanstack/react-router': ^1.171.0
   '@tanstack/router-plugin': ^1.170.1
   '@tanstack/vue-form': ^1.33.6
@@ -56,7 +55,6 @@ catalog:
   # vitest 生态版本由 vite-plus 统一供给：browser-playwright 对 vitest 是精确 peer,
   # 必须与 vite-plus 内置的 vitest 版本一字不差，禁止 semver 漂移（否则双 runner 共存）
   '@vitest/browser-playwright': 5.1.2
-  '@vue/devtools-api': ^8.0.0
   '@vue/compiler-dom': ^3.5.47
   '@vue/compiler-sfc': ^3.5.47
   '@vue/test-utils': ^2.4.11
@@ -93,7 +91,6 @@ catalog:
   react: ^19.2.7
   react-dom: ^19.2.7
   react-error-boundary: ^6.1.2
-  react-hook-form: ^7.86.0
   remeda: ^2.62.4
   remark-parse: ^11.0.0
   remark-rehype: ^11.1.2
@@ -111,7 +108,6 @@ catalog:
   unified: ^11.0.5
   unplugin: ^3.7.0
   unplugin-auto-import: ^21.0.0
-  vee-validate: ^4.15.1
   virtua: ^0.56.0
   vite: npm:@voidzero-dev/vite-plus-core@8.4.0
   vite-plus: 1.9.0
@@ -125,13 +121,13 @@ catalog:
   wuchale: ^0.26.7
   zod: ^4.6.7
   zustand: ^5.1.0
-  '@iconify-json/icon-park-outline': ^1.2.4
+  '@iconify-json/carbon': ^1.2.30
   '@iconify-json/ci': ^1.2.4
   '@iconify-json/codex': ^1.2.6
-  '@iconify-json/carbon': ^1.2.30
   '@iconify-json/codicon': ^1.2.79
   '@iconify-json/coolicons': ^1.2.6
   '@iconify-json/hugeicons': ^1.2.36
+  '@iconify-json/icon-park-outline': ^1.2.4
   '@iconify-json/wordpress': ^1.2.33
 
 catalogMode: prefer

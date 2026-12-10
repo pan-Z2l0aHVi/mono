@@ -9,3 +9,4 @@ workflow 的触发面、权限、job 拓扑与矩阵直接以 `.github/workflows
 - **Pages 深层链接契约**：Pages demo 的 History 路由深层链接依赖 404 回退，应用须在建路由器前恢复 `redirect`。
 - **npm Trusted Publishing 路径绑定**：[`npm-publish.yml`](../../.github/workflows/npm-publish.yml) 与 npm 侧 Trusted Publishing 绑定了 workflow 文件路径，重命名须同步更新 npm 侧注册。
 - **PR 元数据重跑成本**：编辑 PR 标题或元数据会触发完整 CI 重跑；修改 PR 标题或合并/发布操作须遵守 [`workflow.md`](./workflow.md#授权边界与-pr-自动跟进)。Codex 审查判据见 [`review.md`](./review.md)、[ADR-0011](../adr/0011-codex-review-gate.md) 与 [`.github/codex/README.md`](../../.github/codex/README.md)。
+- **第三方 Action 固定 SHA 维护**：工作流与复合 action 中的第三方 GitHub Action 均固定为 40 位 commit SHA；当前未配置自动轮换机器人，后续升级需人工解析 tag 对应的提交 SHA 并同步更新 `workflow-topology.test.mjs`。
