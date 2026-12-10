@@ -56,12 +56,6 @@ func loadBundle(srcFS fs.FS) (*goi18n.Bundle, error) {
 	return bundle, nil
 }
 
-// Bundle 返回已加载内嵌资源的只读 go-i18n/v2 Bundle。
-// 注意：请勿在运行期修改返回的 Bundle，以保持并发读安全。
-func Bundle() *goi18n.Bundle {
-	return defaultBundle
-}
-
 // NewLocalizer 返回对应语种的 go-i18n/v2 Localizer；未知语种按 zh-CN 回落。
 func NewLocalizer(locale Locale) *goi18n.Localizer {
 	if loc, ok := localeTable[locale]; ok {
@@ -81,15 +75,6 @@ func T(locale Locale, key Key) string {
 func TData(locale Locale, key Key, data Data) string {
 	return localize(locale, &goi18n.LocalizeConfig{
 		MessageID:    string(key),
-		TemplateData: data,
-	})
-}
-
-// TPlural 使用 标准复数规则与可选命名参数渲染指定语种的文案。
-func TPlural(locale Locale, key Key, count any, data Data) string {
-	return localize(locale, &goi18n.LocalizeConfig{
-		MessageID:    string(key),
-		PluralCount:  count,
 		TemplateData: data,
 	})
 }
