@@ -403,7 +403,7 @@ jobs:
           set -euo pipefail
           if [ "${GITHUB_EVENT_NAME}" = "pull_request" ] && [ -n "${PR_BASE_SHA}" ] && [ -n "${PR_HEAD_SHA}" ]; then
             CHANGED="$(git diff --name-only "${PR_BASE_SHA}...${PR_HEAD_SHA}")"
-            if ! echo "$CHANGED" | grep -Eq '^(apps/analytics-server/|\.mise\.toml$|\.github/workflows/ci\.yml$)'; then
+            if ! echo "$CHANGED" | grep -Eq '^(apps/analytics-server/|go\.(work|work\.sum|mod|sum)$|\.?mise\.(toml|lock)$|\.github/workflows/ci\.yml$)'; then
               echo "Skipping analytics-server PostgreSQL integration tests (no relevant files changed)."
               exit 0
             fi

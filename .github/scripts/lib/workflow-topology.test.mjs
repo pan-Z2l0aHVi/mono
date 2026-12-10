@@ -2330,14 +2330,23 @@ for (const file of ['wails-verify.yml', 'wails-release.yml']) {
   )
   assert.match(
     pgStep,
-    /go test -race -count=1 -p 1 \.\/internal\/repository\/\.\.\. \.\/internal\/worker\/\.\.\./,
+    /go test[^\n]*-race[^\n]*-count=1[^\n]*-p 1/,
     'analytics-server PostgreSQL integration tests must serialize packages with -p 1 to avoid database-wide advisory lock races'
   )
-  assert.match(
-    pgStep,
-    /apps\/analytics-server\//,
-    'analytics-server PostgreSQL integration tests must gate PR execution on relevant paths'
-  )
+  for (const requiredFragment of [
+    'GITHUB_EVENT_NAME',
+    'PR_BASE_SHA',
+    'PR_HEAD_SHA',
+    'apps/analytics-server/',
+    'go\\.(work|work\\.sum|mod|sum)$',
+    '\\.?mise\\.(toml|lock)$',
+    '\\.github/workflows/ci\\.yml$'
+  ]) {
+    assert.ok(
+      pgStep.includes(requiredFragment),
+      `analytics-server PostgreSQL integration test gate must include ${requiredFragment}`
+    )
+  }
 }
 
 console.log('.github/scripts/lib/workflow-topology.test.mjs: all assertions passed')
