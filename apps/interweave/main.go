@@ -113,7 +113,7 @@ func appDescription(version string) string {
 }
 
 func appDescriptionForLocale(version string, locale i18n.Locale) string {
-	return i18n.Tf(locale, i18n.KeyAppDescription, version)
+	return i18n.TData(locale, i18n.KeyAppDescription, i18n.Data{"Version": version})
 }
 
 // dataDir 返回应用数据目录，并在需要时创建。

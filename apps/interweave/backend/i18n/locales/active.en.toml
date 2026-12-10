@@ -1,0 +1,386 @@
+# App
+["app.description"]
+other = "Interweave {{.Version}} Desktop App"
+
+# Tray
+["tray.mainWindow"]
+other = "Main Window"
+
+["tray.lightMode"]
+other = "Light Mode"
+
+["tray.enableMCP"]
+other = "Enable MCP Server"
+
+["tray.quit"]
+other = "Quit Interweave"
+
+# Menu
+["menu.about"]
+other = "About Interweave"
+
+["menu.checkForUpdates"]
+other = "Check for Updates…"
+
+["menu.services"]
+other = "Services"
+
+["menu.settings"]
+other = "Settings…"
+
+["menu.hideApp"]
+other = "Hide Interweave"
+
+["menu.hideOthers"]
+other = "Hide Others"
+
+["menu.showAll"]
+other = "Show All"
+
+["menu.quit"]
+other = "Quit Interweave"
+
+["menu.file"]
+other = "File"
+
+["menu.importResource"]
+other = "Import Resource"
+
+["menu.importFrom"]
+other = "Import From"
+
+["menu.clipboard"]
+other = "Clipboard"
+
+["menu.link"]
+other = "Link"
+
+["menu.export"]
+other = "Export…"
+
+["menu.edit"]
+other = "Edit"
+
+["menu.undo"]
+other = "Undo"
+
+["menu.redo"]
+other = "Redo"
+
+["menu.cut"]
+other = "Cut"
+
+["menu.copy"]
+other = "Copy"
+
+["menu.copyAsPlainText"]
+other = "Copy as Plain Text"
+
+["menu.paste"]
+other = "Paste"
+
+["menu.pasteAsPlainText"]
+other = "Paste as Plain Text"
+
+["menu.delete"]
+other = "Delete"
+
+["menu.selectAll"]
+other = "Select All"
+
+["menu.view"]
+other = "View"
+
+["menu.reload"]
+other = "Reload"
+
+["menu.zoomIn"]
+other = "Zoom In"
+
+["menu.zoomOut"]
+other = "Zoom Out"
+
+["menu.zoomReset"]
+other = "Actual Size"
+
+["menu.toggleSidebar"]
+other = "Toggle Sidebar"
+
+["menu.toggleFilterBar"]
+other = "Toggle Filter Bar"
+
+["menu.search"]
+other = "Search"
+
+["menu.back"]
+other = "Back"
+
+["menu.forward"]
+other = "Forward"
+
+["menu.window"]
+other = "Window"
+
+["menu.toggleWindowMode"]
+other = "Toggle Window Mode"
+
+["menu.minimise"]
+other = "Minimize"
+
+["menu.maximise"]
+other = "Maximize"
+
+["menu.closeWindow"]
+other = "Close Window"
+
+["menu.zoomWindow"]
+other = "Zoom"
+
+["menu.fullscreen"]
+other = "Enter Full Screen"
+
+["menu.bringAllToFront"]
+other = "Bring All to Front"
+
+["menu.help"]
+other = "Help"
+
+["menu.documentation"]
+other = "Interweave Documentation"
+
+# Settings presets & warnings
+["settings.accent.blue"]
+other = "Blue"
+
+["settings.accent.purple"]
+other = "Purple"
+
+["settings.accent.pink"]
+other = "Pink"
+
+["settings.accent.red"]
+other = "Red"
+
+["settings.accent.orange"]
+other = "Orange"
+
+["settings.accent.yellow"]
+other = "Yellow"
+
+["settings.accent.green"]
+other = "Green"
+
+["settings.accent.gray"]
+other = "Gray"
+
+["settings.zoom.90"]
+other = "Compact"
+
+["settings.zoom.100"]
+other = "Standard"
+
+["settings.zoom.110"]
+other = "Comfortable"
+
+["settings.zoom.120"]
+other = "Large"
+
+["settings.warn.appearance"]
+other = 'Appearance setting {{printf "%q" .Value}} is invalid and has been reset to {{.Fallback}}'
+
+["settings.warn.accent"]
+other = 'Accent color {{printf "%q" .Value}} is not in the palette and has been reset to the default'
+
+["settings.warn.zoom"]
+other = "Interface zoom {{.Value}}% is invalid and has been reset to {{.Fallback}}%"
+
+["settings.warn.locale"]
+other = 'Interface language {{printf "%q" .Value}} is invalid and has been reset to {{.Fallback}}'
+
+["settings.warn.readFailed"]
+other = "Failed to read settings, reverted to defaults: {{.Err}}"
+
+["settings.warn.parseError"]
+other = "Failed to parse settings, reverted to defaults: {{.Err}}"
+
+["settings.warn.mcpPort"]
+other = "MCP port {{.Value}} is out of range (1024-65535) and has been reset to {{.Fallback}}"
+
+["settings.err.saveFailed"]
+other = "Failed to save settings: {{.Err}}"
+
+["settings.err.invalidMCPPort"]
+other = "MCP port must be between 1024 and 65535 (got {{.Port}})"
+
+["settings.err.autoLaunchFailed"]
+other = "Failed to update launch at startup setting: {{.Err}}"
+
+# Library & Sync
+["library.err.urlProbeInconclusive"]
+other = "Unable to check right now (network unreachable); previous status kept"
+
+["library.sync.err.folderNotFound"]
+other = "Sync folder not found"
+
+["library.sync.err.rootInvalid"]
+other = "Selected path is not an accessible directory"
+
+["library.sync.err.rootIsFilesystemRoot"]
+other = "Cannot sync the filesystem root directory"
+
+["library.sync.err.rootOverlapsExisting"]
+other = "This folder overlaps with an existing sync folder"
+
+["library.sync.err.rootOverlapsInternalDir"]
+other = "Cannot sync a folder that overlaps with Interweave internal data directory"
+
+["library.sync.err.exclusionOutsideRoot"]
+other = "Please choose a subdirectory inside this sync folder"
+
+["library.sync.err.exclusionPatternEmpty"]
+other = "Exclusion pattern cannot be empty"
+
+["library.sync.err.recoveryGenerationStale"]
+other = "Missing file snapshot has changed; please review the updated count and confirm again"
+
+["library.sync.picker.dirTitle"]
+other = "Choose subfolders to exclude"
+
+["library.sync.picker.dirInvalid"]
+other = "Please choose a subfolder inside this sync folder"
+
+["library.sync.picker.fileTitle"]
+other = "Choose files to exclude"
+
+["library.sync.picker.fileInvalid"]
+other = "Please choose a file inside this sync folder"
+
+["library.sync.picker.anyTitle"]
+other = "Choose files or subfolders to exclude"
+
+["library.sync.picker.anyInvalid"]
+other = "Please choose a file or subfolder inside this sync folder"
+
+# Updater UI & state machine
+["updater.windowTitle"]
+other = "Software Update"
+
+["updater.btn.cancel"]
+other = "Cancel"
+
+["updater.btn.ok"]
+other = "OK"
+
+["updater.btn.installUpdate"]
+other = "Install Update"
+
+["updater.btn.later"]
+other = "Later"
+
+["updater.btn.restartAndInstall"]
+other = "Install & Restart"
+
+["updater.btn.openPackage"]
+other = "Open Package"
+
+["updater.btn.openDownloads"]
+other = "Open Downloads"
+
+["updater.btn.close"]
+other = "Close"
+
+["updater.link.fullNotes"]
+other = "View Full Release Notes"
+
+["updater.checking.title"]
+other = "Checking for Updates…"
+
+["updater.checking.message"]
+other = "Current version v{{.Version}}"
+
+["updater.upToDate.title"]
+other = "Interweave is Up to Date"
+
+["updater.upToDate.message"]
+other = "Version v{{.Version}} is the latest release."
+
+["updater.defaultNotes"]
+other = "This update includes stability improvements and bug fixes."
+
+["updater.available.title"]
+other = "Interweave v{{.Version}} is Available"
+
+["updater.available.message"]
+other = "Version v{{.Target}} is available (you have v{{.Current}})."
+
+["updater.downloading.title"]
+other = "Downloading Interweave v{{.Version}}…"
+
+["updater.downloading.progressUnknown"]
+other = "Downloaded {{.Downloaded}}…"
+
+["updater.downloading.progressKnown"]
+other = "Downloaded {{.Downloaded}} / {{.Total}} ({{.Percent}}%)"
+
+["updater.installing.title"]
+other = "Preparing to Install Update…"
+
+["updater.installing.message"]
+other = "Please wait. Confirm any administrator prompt to complete the installation."
+
+["updater.ready.title"]
+other = "Interweave v{{.Version}} is Ready to Install"
+
+["updater.ready.message"]
+other = "The update package passed verification. Restart to use the new version."
+
+["updater.ready.externalMessage"]
+other = "The update package passed verification. Click Open Package to launch your system installer."
+
+["updater.externalOpened.title"]
+other = "Installer Package Opened"
+
+["updater.externalOpened.message"]
+other = "The package has been saved to {{.Path}}. Follow your system installer to finish updating."
+
+["updater.error.title"]
+other = "Update Failed"
+
+["updater.err.notInitialized"]
+other = "Update service is not initialized"
+
+["updater.err.devBuild"]
+other = "In-place updates are not supported in development builds. Please rebuild from source."
+
+["updater.err.verifyFailed"]
+other = "Failed to verify update package: {{.Err}}"
+
+["updater.err.unsupportedPlatform"]
+other = "Automatic in-place installation is not supported on this platform. Please download manually from the releases page."
+
+["updater.err.checkPermFailed"]
+other = "Failed to check installation directory permissions: {{.Err}}"
+
+["updater.err.readOnlyTarget"]
+other = "Running from a read-only volume or translocated path, so in-place update is unavailable. The downloaded installer has been opened for manual installation."
+
+["updater.err.installFailed"]
+other = "Failed to install update: {{.Err}}"
+
+["updater.err.rateLimited"]
+other = "GitHub API rate limit exceeded. Please try again later or download from the releases page."
+
+["updater.err.noReleaseFound"]
+other = "No recent Interweave release found. Please check the releases page."
+
+["updater.err.incompleteRelease"]
+other = "The latest release assets are still being uploaded. Please try again later."
+
+["updater.err.platformAssetUnavailable"]
+other = "The latest release does not include an installer for this platform yet. Please check the releases page."
+
+["updater.err.insufficientDisk"]
+other = "Insufficient disk space. Please free up space and try again."
+
+["updater.err.authCanceled"]
+other = "Administrator authorization was canceled."

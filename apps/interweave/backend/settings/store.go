@@ -65,7 +65,7 @@ func (s *Store) Load() (Settings, []string) {
 
 	fallbackLocale := i18n.Resolve(i18n.PreferenceSystem)
 	if err := s.kvs.Load(); err != nil {
-		return Defaults(), []string{i18n.Tf(fallbackLocale, i18n.KeySettingsWarnReadFailed, err)}
+		return Defaults(), []string{i18n.TData(fallbackLocale, i18n.KeySettingsWarnReadFailed, i18n.Data{"Err": err})}
 	}
 	value := s.kvs.Get(settingsKey)
 	if value == nil {
@@ -73,11 +73,11 @@ func (s *Store) Load() (Settings, []string) {
 	}
 	raw, err := json.Marshal(value)
 	if err != nil {
-		return Defaults(), []string{i18n.Tf(fallbackLocale, i18n.KeySettingsWarnParseError, err)}
+		return Defaults(), []string{i18n.TData(fallbackLocale, i18n.KeySettingsWarnParseError, i18n.Data{"Err": err})}
 	}
 	var loaded Settings
 	if err := json.Unmarshal(raw, &loaded); err != nil {
-		return Defaults(), []string{i18n.Tf(fallbackLocale, i18n.KeySettingsWarnParseError, err)}
+		return Defaults(), []string{i18n.TData(fallbackLocale, i18n.KeySettingsWarnParseError, i18n.Data{"Err": err})}
 	}
 	if loaded == (Settings{}) {
 		// 文件在但不是一份真设置（空对象）：等同从未保存，不报字段修正警告。

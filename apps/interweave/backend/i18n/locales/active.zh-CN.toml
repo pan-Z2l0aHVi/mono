@@ -1,0 +1,386 @@
+# App
+["app.description"]
+other = "Interweave {{.Version}} 桌面应用"
+
+# Tray
+["tray.mainWindow"]
+other = "主界面"
+
+["tray.lightMode"]
+other = "轻量模式"
+
+["tray.enableMCP"]
+other = "启用 MCP 服务"
+
+["tray.quit"]
+other = "退出 Interweave"
+
+# Menu
+["menu.about"]
+other = "关于 Interweave"
+
+["menu.checkForUpdates"]
+other = "检查更新"
+
+["menu.services"]
+other = "服务"
+
+["menu.settings"]
+other = "设置…"
+
+["menu.hideApp"]
+other = "隐藏 Interweave"
+
+["menu.hideOthers"]
+other = "隐藏其他"
+
+["menu.showAll"]
+other = "全部显示"
+
+["menu.quit"]
+other = "退出 Interweave"
+
+["menu.file"]
+other = "文件"
+
+["menu.importResource"]
+other = "导入资源"
+
+["menu.importFrom"]
+other = "导入来自…"
+
+["menu.clipboard"]
+other = "剪切板"
+
+["menu.link"]
+other = "链接"
+
+["menu.export"]
+other = "导出…"
+
+["menu.edit"]
+other = "编辑"
+
+["menu.undo"]
+other = "撤销"
+
+["menu.redo"]
+other = "重做"
+
+["menu.cut"]
+other = "剪切"
+
+["menu.copy"]
+other = "复制"
+
+["menu.copyAsPlainText"]
+other = "复制为纯文本"
+
+["menu.paste"]
+other = "粘贴"
+
+["menu.pasteAsPlainText"]
+other = "粘贴为纯文本"
+
+["menu.delete"]
+other = "删除"
+
+["menu.selectAll"]
+other = "全选"
+
+["menu.view"]
+other = "显示"
+
+["menu.reload"]
+other = "刷新"
+
+["menu.zoomIn"]
+other = "放大"
+
+["menu.zoomOut"]
+other = "缩小"
+
+["menu.zoomReset"]
+other = "默认缩放"
+
+["menu.toggleSidebar"]
+other = "切换侧边栏"
+
+["menu.toggleFilterBar"]
+other = "切换筛选栏"
+
+["menu.search"]
+other = "搜索"
+
+["menu.back"]
+other = "后退"
+
+["menu.forward"]
+other = "前进"
+
+["menu.window"]
+other = "窗口"
+
+["menu.toggleWindowMode"]
+other = "切换窗口模式"
+
+["menu.minimise"]
+other = "最小化"
+
+["menu.maximise"]
+other = "最大化"
+
+["menu.closeWindow"]
+other = "关闭窗口"
+
+["menu.zoomWindow"]
+other = "缩放"
+
+["menu.fullscreen"]
+other = "全屏"
+
+["menu.bringAllToFront"]
+other = "前置全部窗口"
+
+["menu.help"]
+other = "帮助"
+
+["menu.documentation"]
+other = "Interweave 文档"
+
+# Settings presets & warnings
+["settings.accent.blue"]
+other = "蓝"
+
+["settings.accent.purple"]
+other = "紫"
+
+["settings.accent.pink"]
+other = "粉"
+
+["settings.accent.red"]
+other = "红"
+
+["settings.accent.orange"]
+other = "橙"
+
+["settings.accent.yellow"]
+other = "黄"
+
+["settings.accent.green"]
+other = "绿"
+
+["settings.accent.gray"]
+other = "灰"
+
+["settings.zoom.90"]
+other = "高效"
+
+["settings.zoom.100"]
+other = "标准"
+
+["settings.zoom.110"]
+other = "舒适"
+
+["settings.zoom.120"]
+other = "关怀"
+
+["settings.warn.appearance"]
+other = '外观设置 {{printf "%q" .Value}} 不在允许范围内，已回落到 {{.Fallback}}'
+
+["settings.warn.accent"]
+other = '强调色 {{printf "%q" .Value}} 不在色板内，已回落到默认色'
+
+["settings.warn.zoom"]
+other = "界面缩放 {{.Value}}% 不在档位内，已回落到 {{.Fallback}}%"
+
+["settings.warn.locale"]
+other = '界面语言 {{printf "%q" .Value}} 不在允许范围内，已回落到 {{.Fallback}}'
+
+["settings.warn.readFailed"]
+other = "读取设置失败，已回落到默认设置：{{.Err}}"
+
+["settings.warn.parseError"]
+other = "设置内容无法解析，已回落到默认设置：{{.Err}}"
+
+["settings.warn.mcpPort"]
+other = "MCP 端口 {{.Value}} 不在允许范围内（1024–65535），已回落到默认端口 {{.Fallback}}"
+
+["settings.err.saveFailed"]
+other = "保存设置失败：{{.Err}}"
+
+["settings.err.invalidMCPPort"]
+other = "MCP 端口必须在 1024 到 65535 之间（收到 {{.Port}}）"
+
+["settings.err.autoLaunchFailed"]
+other = "更新开机自启设置失败：{{.Err}}"
+
+# Library & Sync
+["library.err.urlProbeInconclusive"]
+other = "暂时无法检测（网络不可达），已保留原状态"
+
+["library.sync.err.folderNotFound"]
+other = "未找到该同步文件夹"
+
+["library.sync.err.rootInvalid"]
+other = "所选路径不是可访问的文件夹"
+
+["library.sync.err.rootIsFilesystemRoot"]
+other = "不能将系统根目录设为同步文件夹"
+
+["library.sync.err.rootOverlapsExisting"]
+other = "该目录与已有同步文件夹存在重复或嵌套包含关系"
+
+["library.sync.err.rootOverlapsInternalDir"]
+other = "不能将与 Interweave 内部数据目录重叠的文件夹设为同步文件夹"
+
+["library.sync.err.exclusionOutsideRoot"]
+other = "请选择位于该同步文件夹内部的子目录"
+
+["library.sync.err.exclusionPatternEmpty"]
+other = "排除规则不能为空"
+
+["library.sync.err.recoveryGenerationStale"]
+other = "缺失文件快照已更新，请核对最新数量后再次确认"
+
+["library.sync.picker.dirTitle"]
+other = "选择要排除的子文件夹"
+
+["library.sync.picker.dirInvalid"]
+other = "请选择当前同步文件夹内的子文件夹"
+
+["library.sync.picker.fileTitle"]
+other = "选择要排除的文件"
+
+["library.sync.picker.fileInvalid"]
+other = "请选择当前同步文件夹内的文件"
+
+["library.sync.picker.anyTitle"]
+other = "选择要排除的文件或子文件夹"
+
+["library.sync.picker.anyInvalid"]
+other = "请选择当前同步文件夹内的文件或子文件夹"
+
+# Updater UI & state machine
+["updater.windowTitle"]
+other = "软件更新"
+
+["updater.btn.cancel"]
+other = "取消"
+
+["updater.btn.ok"]
+other = "好"
+
+["updater.btn.installUpdate"]
+other = "安装更新"
+
+["updater.btn.later"]
+other = "稍后"
+
+["updater.btn.restartAndInstall"]
+other = "安装并重启"
+
+["updater.btn.openPackage"]
+other = "打开安装包"
+
+["updater.btn.openDownloads"]
+other = "打开下载页"
+
+["updater.btn.close"]
+other = "关闭"
+
+["updater.link.fullNotes"]
+other = "查看完整更新日志"
+
+["updater.checking.title"]
+other = "正在检查更新…"
+
+["updater.checking.message"]
+other = "当前版本 v{{.Version}}"
+
+["updater.upToDate.title"]
+other = "Interweave 已是最新版本"
+
+["updater.upToDate.message"]
+other = "当前版本 v{{.Version}} 已是最新正式版。"
+
+["updater.defaultNotes"]
+other = "本次更新包含稳定性改进与问题修复。"
+
+["updater.available.title"]
+other = "发现新版本 Interweave v{{.Version}}"
+
+["updater.available.message"]
+other = "当前版本 v{{.Current}}，新版本 v{{.Target}} 已可供安装。"
+
+["updater.downloading.title"]
+other = "正在下载 Interweave v{{.Version}}…"
+
+["updater.downloading.progressUnknown"]
+other = "已下载 {{.Downloaded}}…"
+
+["updater.downloading.progressKnown"]
+other = "已下载 {{.Downloaded}} / {{.Total}}（{{.Percent}}%）"
+
+["updater.installing.title"]
+other = "正在准备安装更新…"
+
+["updater.installing.message"]
+other = "请稍候，如弹出系统管理员授权框请确认以完成替换。"
+
+["updater.ready.title"]
+other = "Interweave v{{.Version}} 已准备就绪"
+
+["updater.ready.message"]
+other = "安装包已通过完整性校验，重启后即可使用新版本。"
+
+["updater.ready.externalMessage"]
+other = "安装包已通过完整性校验，点击「打开安装包」交由系统安装器安装。"
+
+["updater.externalOpened.title"]
+other = "已打开安装包"
+
+["updater.externalOpened.message"]
+other = "安装包已保存至 {{.Path}}，请按系统安装器提示完成更新。"
+
+["updater.error.title"]
+other = "更新失败"
+
+["updater.err.notInitialized"]
+other = "更新服务未初始化"
+
+["updater.err.devBuild"]
+other = "当前为开发态构建，不支持原地替换更新，请通过源码重新构建。"
+
+["updater.err.verifyFailed"]
+other = "校验安装包内容失败: {{.Err}}"
+
+["updater.err.unsupportedPlatform"]
+other = "当前平台不支持原地自动安装，请前往发布页手动下载。"
+
+["updater.err.checkPermFailed"]
+other = "检查安装目录权限失败: {{.Err}}"
+
+["updater.err.readOnlyTarget"]
+other = "当前从只读卷或隔离路径运行，无法原地替换。已为您打开下载好的安装包，请手动完成安装。"
+
+["updater.err.installFailed"]
+other = "安装更新失败: {{.Err}}"
+
+["updater.err.rateLimited"]
+other = "GitHub API 请求频率超限，请稍后重试或直接打开发布页下载"
+
+["updater.err.noReleaseFound"]
+other = "未在最近发布记录中找到 Interweave 正式版，请打开发布页确认"
+
+["updater.err.incompleteRelease"]
+other = "最新版本发布文件尚未上传完整，请稍后重试"
+
+["updater.err.platformAssetUnavailable"]
+other = "最新版本暂未提供当前平台的安装包，请前往发布页查看。"
+
+["updater.err.insufficientDisk"]
+other = "磁盘可用空间不足，请清理空间后重试"
+
+["updater.err.authCanceled"]
+other = "用户已取消管理员授权"
