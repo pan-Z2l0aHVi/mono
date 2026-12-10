@@ -429,7 +429,7 @@ function assertPullRequestValidationIsReadOnly(workflow) {
   const pushWorkflows = Object.entries(parsed)
     .filter(([, workflow]) => workflow.triggers.some(trigger => trigger.on === 'push'))
     .map(([file]) => file)
-  assert.deepEqual(pushWorkflows, ['backend-images.yml', 'changeset-version.yml', 'ci.yml', 'pr-auto-update-queue.yml'])
+  assert.deepEqual(pushWorkflows, ['changeset-version.yml', 'ci.yml', 'pr-auto-update-queue.yml'])
   assert.deepEqual(parsed['ci.yml'].triggers.map(trigger => trigger.on).sort(compareStrings), [
     'pull_request',
     'push',
@@ -1470,6 +1470,34 @@ function assertPullRequestValidationIsReadOnly(workflow) {
         .includes('ref: ${{ needs.prepare.outputs.merge-sha }}')
     )
   )
+  const backendText = workflowText['backend-images.yml']
+  const backendTrigger = parsed['backend-images.yml'].triggers.find(item => item.on === 'pull_request')
+  assert.deepEqual(backendTrigger.types, ['closed'])
+  const expectedBackendPrepareGuard = `${expectedPrepareGuard} && github.event.pull_request.head.repo.full_name == github.repository`
+  assert.equal(
+    parsed['backend-images.yml'].jobs.prepare.if,
+    expectedBackendPrepareGuard,
+    'backend-images.yml must publish only merged same-repo version PRs'
+  )
+  assert.notEqual(
+    parsed['backend-images.yml'].jobs.prepare.permissions.contents,
+    'write',
+    'backend-images.yml prepare must not receive write access'
+  )
+  assert.deepEqual(parsed['backend-images.yml'].jobs.publish.needs, ['prepare'])
+  assert.equal(parsed['backend-images.yml'].jobs.publish.if, "needs.prepare.outputs.has-services == 'true'")
+  assert.deepEqual(parsed['backend-images.yml'].jobs.publish.permissions, { contents: 'write', packages: 'write' })
+  assert.deepEqual(parsed['backend-images.yml'].permissions, { contents: 'read' })
+  assertCheckoutRef(backendText, 'prepare', '${{ github.event.pull_request.merge_commit_sha }}')
+  assertCheckoutRef(backendText, 'publish', '${{ needs.prepare.outputs.merge-sha }}')
+  assert.ok(workflowJob(backendText, 'publish').includes('node .github/scripts/publish-backend-release.mjs publish'))
+
+  assert.deepEqual(
+    parsed['backend-deploy.yml'].triggers.map(trigger => trigger.on),
+    ['workflow_dispatch']
+  )
+  assert.deepEqual(parsed['backend-deploy.yml'].permissions, { contents: 'read' })
+
   assert.ok(!/cache-seed|receipt/i.test(workflowText['changeset-version.yml']))
 }
 

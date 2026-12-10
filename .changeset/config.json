@@ -12,7 +12,6 @@
     "tag": false
   },
   "ignore": [
-    "@greypan/analytics-server",
     "@greypan/app-scrollbars",
     "@greypan/dev-kit-demo",
     "@greypan/doc-demo-kit",
@@ -23,7 +22,6 @@
     "@greypan/react-web-ui-demo",
     "@greypan/route-progress",
     "@greypan/tsconfig",
-    "@greypan/user-server",
     "@greypan/vue-web-ui-demo",
     "@greypan/wuchale-vue"
   ]
