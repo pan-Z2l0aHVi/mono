@@ -197,7 +197,7 @@ const meta = [
   },
   { label: 'h3', id: 'section-17', content: "行为说明" },
   { label: 'p', content: "点击时光标落在点击处；键盘聚焦时落在文本末尾。" },
-  { label: 'p', content: "<code>Enter</code> 与 <code>blur</code> 均提交草稿并恰好派发一次 <code>change</code>：<code>Enter</code> 不插入换行，并把焦点交还宿主；<code>blur</code> 不干预焦点，焦点留在用户移往的位置。" },
+  { label: 'p', content: "<code>Enter</code> 与 <code>blur</code> 均提交草稿并恰好派发一次 <code>change</code>：<code>Enter</code> 不插入换行，并把焦点交还宿主；<code>blur</code> 不干预焦点，焦点留在用户移往的位置。编辑态保持原生无框体验（仅展示强调色光标）；退出编辑把焦点交还宿主后，非编辑态宿主会显示统一的键盘焦点环。" },
   { label: 'p', content: "只有 <code>Escape</code> 取消：值回到进入编辑时的状态，派发 <code>cancel</code> 而不派发 <code>change</code>，焦点交还宿主。这次按键由组件接管，外层 overlay（抽屉、菜单）不会因同一次按键关闭。" },
   { label: 'p', content: "<code>cancel</code> 不冒泡也不组合，只在组件本身派发，所以监听一律挂在组件本身。" },
   { label: 'p', content: "值里已有的换行仍按多行渲染，只是不能再靠输入 <code>Enter</code> 增加换行。空值继续显示 placeholder。空草稿或纯空格草稿在宿主自身宽度会收缩的场合（flex 项 <code>min-width: 0</code>、表格单元格）也仍有承接光标的位置。" },

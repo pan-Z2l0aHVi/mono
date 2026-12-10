@@ -185,7 +185,7 @@ web-ui-theme[motion='reduced'] {
 web-ui-theme {
   --interweave-divider: rgb(60 60 67 / 0.12);
 
-  /* 第三层浅灰文案：比 --wui-color-text-secondary (#6a6a70 / #a1a1a6) 再轻一档，兼顾辅助元信息可读性。 */
+  /* 第三层浅灰文案：比 --wui-color-text-secondary 再轻一档，兼顾辅助元信息可读性。 */
   --interweave-text-tertiary: #8e8e93;
 }
 

@@ -49,7 +49,7 @@
   background-color: var(--wui-color-surface-track, #eeeef3);
 
   &:focus-visible {
-    outline-color: var(--wui-color-focus-ring, color-mix(in srgb, var(--wui-color-accent, #0088fe) 40%, transparent));
+    outline-color: var(--wui-color-focus-ring, color-mix(in srgb, var(--wui-color-accent, #0088fe) 55%, transparent));
   }
 
   &.is-disabled {
@@ -189,7 +189,7 @@
       0 0 1px rgb(0 0 0 / 0.08);
   }
 
-  &.is-pressed:not(.is-dragging) {
+  &:is(.is-pressed, .is-dragging) {
     /* 环底色随按压/拖拽态转 transparent（理由见 menu-portal.css）。 */
     --wui-color-glass-ring: transparent;
     transform: translate(-50%, -50%) scale(1.5);
@@ -205,19 +205,7 @@
   }
 
   &.is-dragging {
-    --wui-color-glass-ring: transparent;
     cursor: grabbing;
-
-    transform: translate(-50%, -50%) scale(1.5);
-
-    width: var(--wui-slider-thumb-length, 24px);
-
-    background-color: transparent;
-    box-shadow:
-      inset 0 0 0 0.5px color-mix(in srgb, var(--wui-color-glass-highlight, rgb(255 255 255 / 0.9)) 38%, transparent),
-      inset 0 1px 0.5px color-mix(in srgb, var(--wui-color-glass-highlight, rgb(255 255 255 / 0.9)) 52%, transparent),
-      inset 0 -0.5px 1px rgb(0 0 0 / 0.03),
-      0 2px 20px rgb(0 0 0 / 0.2);
   }
 }
 
@@ -227,16 +215,10 @@
   left: 50%;
   transform: translate(-50%, 50%) scale(1);
 
-  &.is-pressed:not(.is-dragging) {
+  &:is(.is-pressed, .is-dragging) {
     transform: translate(-50%, 50%) scale(1.5);
 
     /* 纵向 slider 的长边走高度方向：厚度不变，长边仍是 --wui-slider-thumb-length。 */
-    width: var(--wui-slider-thumb-thickness, 20px);
-    height: var(--wui-slider-thumb-length, 24px);
-  }
-
-  &.is-dragging {
-    transform: translate(-50%, 50%) scale(1.5);
     width: var(--wui-slider-thumb-thickness, 20px);
     height: var(--wui-slider-thumb-length, 24px);
   }
@@ -257,9 +239,8 @@
   }
 
   .wui-slider-thumb,
-  .wui-slider-thumb.is-dragging,
   .wui-slider-thumb:not(.is-pressed, .is-dragging),
-  .wui-slider-thumb.is-pressed:not(.is-dragging) {
+  .wui-slider-thumb:is(.is-pressed, .is-dragging) {
     background-color: Canvas;
     outline: 1px solid ButtonText;
     outline-offset: -1px;

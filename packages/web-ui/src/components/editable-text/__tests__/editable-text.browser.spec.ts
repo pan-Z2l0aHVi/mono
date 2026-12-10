@@ -1374,3 +1374,32 @@ describe('WebUiEditableText 表单关联（浏览器）', () => {
     cleanupElement(form)
   })
 })
+
+describe('WebUiEditableText 宿主键盘焦点环（浏览器）', () => {
+  it('编辑态保持无框；Escape 交还焦点给宿主后，焦点环绘制在 .layers 而非宿主', async () => {
+    const el = mount({ value: 'hello' })
+    await waitForUpdate(el)
+    const layers = query<HTMLElement>(el.shadowRoot, '.layers')
+    const editor = editorOf(el)
+
+    el.focus()
+    await waitForUpdate(el)
+    expect(el.hasAttribute('editing')).toBe(true)
+    expect(getComputedStyle(layers).outlineStyle, '编辑态不画 .layers 焦点环').toBe('none')
+    expect(getComputedStyle(editor).outlineStyle, '编辑态保持原生无框体验').toBe('none')
+
+    await userEvent.keyboard('{Escape}')
+    await waitForUpdate(el)
+
+    expect(el.hasAttribute('editing')).toBe(false)
+    expect(document.activeElement).toBe(el)
+    expect(el.matches(':focus-visible')).toBe(true)
+    expect(getComputedStyle(el).outlineStyle, '宿主自身压掉默认 UA 焦点环').toBe('none')
+    const layersOutline = getComputedStyle(layers)
+    expect(layersOutline.outlineStyle, '非编辑态宿主键盘聚焦时 .layers 绘制焦点环').toBe('solid')
+    expect(layersOutline.outlineWidth).toBe('3px')
+    expect(layersOutline.outlineColor).not.toBe('rgba(0, 0, 0, 0)')
+
+    cleanupElement(el)
+  })
+})

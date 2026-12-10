@@ -23,7 +23,7 @@
 
 - 首次创建 PR、手动合并 PR（squash 锁定已审 head，不用 `--admin` 或无条件 `--auto`）、修改 PR 标题/base 等元数据。注：同仓非 `draft`、无 `no-auto-merge` 标签且非 `changeset-release/main` 的 PR 在满足 `0 Block / 0 Should fix / 0 Nit / 0 uncovered` 且 `CI` 全绿时，视为已预授权由 `pr-auto-update-queue` 自动开启 `auto-merge` 或原子 squash 合并；需人工验收后再合并的 PR 须以 Draft 创建或事前附加 `no-auto-merge` 标签（已开启后即时刹车转回 Draft 或手动点击 `Disable auto-merge`）。
 - 改写已推送分支历史（`force-push` / `rebase` 已推分支）、删除远端分支或变更 tag（PR 自动跟进闭环内的常规追加推送除外）。
-- 发布或对外交付（npm / Wails release）。
+- 发布或对外交付（npm / Wails release / 后端容器发布与部署）。
 - 变更依赖与供应链配置（`package.json` 依赖、`pnpm-workspace.yaml` 策略、`.npmrc`、`.mise.toml`）或 CI workflow 定义。
 - 读写凭证/密钥、修改共享客户端权限配置，或不可逆删除非临时数据。
 
