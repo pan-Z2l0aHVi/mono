@@ -34,7 +34,7 @@ const INSTALL_COMMANDS = [
 const PRODUCT_NAME = 'Web UI'
 const LOGO_ALT = 'Bo Logo'
 
-// 精选模式展示 16 张卡（每组 2 或 4 张），在 sm:grid-cols-2 与 lg:grid-cols-4 下不留孤行。
+// 精选模式展示 16 张卡（4 组 × 4 张），在 sm:grid-cols-2 与 lg:grid-cols-4 下不留孤行。
 const FEATURED_COMPONENT_PATHS = new Set([
   '/components/button',
   '/components/icon',
@@ -69,6 +69,11 @@ function Home() {
     form: { title: () => '表单', description: () => '输入、选择与开关' },
     display: { title: () => '展示', description: () => '信息呈现与排版' },
     feedback: { title: () => '反馈', description: () => '浮层、菜单与状态' }
+  }
+
+  const coreGroupMeta = {
+    title: () => '核心基础',
+    description: () => '基础交互、布局与主题'
   }
 
   const componentDescriptions: Record<string, () => string> = {
@@ -108,20 +113,44 @@ function Home() {
     '/components/progress': () => '线性任务完成度指示'
   }
 
-  const quickLinkGroups = NAV_SECTIONS.map(section => {
-    const meta = sectionMeta[section.id]
-    const items = showAll ? section.items : section.items.filter(item => FEATURED_COMPONENT_PATHS.has(item.path))
-    return {
-      id: section.id,
-      title: meta.title,
-      description: meta.description,
-      links: items.map(item => ({
-        path: item.path,
-        label: item.label,
-        desc: componentDescriptions[item.path] ?? (() => item.zhName)
-      }))
-    }
-  })
+  const mapLinks = (items: (typeof NAV_SECTIONS)[number]['items']) =>
+    items.map(item => ({
+      path: item.path,
+      label: item.label,
+      desc: componentDescriptions[item.path] ?? (() => item.zhName)
+    }))
+
+  const quickLinkGroups = showAll
+    ? NAV_SECTIONS.map(section => {
+        const meta = sectionMeta[section.id]
+        return {
+          id: section.id,
+          title: meta.title,
+          description: meta.description,
+          links: mapLinks(section.items)
+        }
+      })
+    : [
+        {
+          id: 'core',
+          title: coreGroupMeta.title,
+          description: coreGroupMeta.description,
+          links: mapLinks(
+            NAV_SECTIONS.filter(section => section.id === 'general' || section.id === 'layout').flatMap(section =>
+              section.items.filter(item => FEATURED_COMPONENT_PATHS.has(item.path))
+            )
+          )
+        },
+        ...NAV_SECTIONS.filter(section => section.id !== 'general' && section.id !== 'layout').map(section => {
+          const meta = sectionMeta[section.id]
+          return {
+            id: section.id,
+            title: meta.title,
+            description: meta.description,
+            links: mapLinks(section.items.filter(item => FEATURED_COMPONENT_PATHS.has(item.path)))
+          }
+        })
+      ]
 
   // 能力项与卡片文案同一理由：在渲染体内求值，wuchale runtime 才是组件的依赖。
   const features = [
@@ -138,17 +167,17 @@ function Home() {
   return (
     <div className="max-w-4xl mx-auto px-6 py-12 flex flex-col items-center text-center">
       <div className="group relative mb-7">
-        <div className="absolute -inset-1.5 rounded-[36px] bg-linear-to-tr from-[#d96bd9] via-[#9076f5] to-[#4e7ef5] opacity-35 blur-xl transition-all duration-[calc(var(--wui-duration-focus,200ms)*2.5)] group-hover:opacity-65"></div>
+        <div className="absolute -inset-1.5 rounded-[34px] bg-linear-to-tr from-[#d96bd9] via-[#9076f5] to-[#4e7ef5] opacity-35 blur-xl transition-opacity duration-[calc(var(--wui-duration-focus,200ms)*2.5)] group-hover:opacity-65 motion-reduce:transition-none sm:rounded-[38px]"></div>
         <img
           src={`${import.meta.env.BASE_URL}bo-transparent.png`}
           alt={LOGO_ALT}
-          className="relative h-28 w-28 rounded-[28px] border border-(--wui-color-border) bg-(--wui-color-surface) object-contain p-3.5 shadow-xl transition-transform duration-[calc(var(--wui-duration-focus,200ms)*1.5)] group-hover:scale-105 sm:h-36 sm:w-36 sm:rounded-[32px] sm:p-4"
+          className="relative h-28 w-28 rounded-[28px] border border-(--wui-color-border) bg-(--wui-color-surface) object-contain p-3.5 shadow-xl transition-transform duration-[calc(var(--wui-duration-focus,200ms)*1.5)] group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100 sm:h-36 sm:w-36 sm:rounded-[32px] sm:p-4"
         />
       </div>
 
       <h1 className="text-[32px] font-bold tracking-tight text-(--wui-color-text) mb-4 text-balance">{PRODUCT_NAME}</h1>
-      <p className="text-base md:text-lg text-(--wui-color-text-secondary) max-w-2xl leading-relaxed mb-8 text-pretty">
-        以 Web Components 为内核的跨框架 UI 组件库。轻量、精致，适配 React、Vue。
+      <p className="text-sm text-(--wui-color-text-secondary) max-w-2xl leading-relaxed mb-8 text-pretty">
+        基于 Web Components 的跨框架 UI 组件库 · React 19 交互示例与文档
       </p>
 
       <section className="mb-12 w-full text-left" aria-label="安装">
@@ -166,7 +195,7 @@ function Home() {
 
       <div className="w-full text-left">
         <div className="flex flex-col items-center gap-1.5 mb-10">
-          <div className="flex items-center justify-center gap-2 text-[16px] font-semibold uppercase tracking-wider text-(--wui-color-text-secondary)">
+          <div className="flex items-center justify-center gap-2 text-sm font-semibold text-(--wui-color-text-secondary)">
             <web-ui-icon icon={lucideLayoutGrid}></web-ui-icon>
             <span>快速预览</span>
           </div>

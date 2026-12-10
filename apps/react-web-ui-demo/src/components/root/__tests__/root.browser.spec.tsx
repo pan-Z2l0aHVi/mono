@@ -11,6 +11,7 @@ import {
 } from '@greypan/web-ui'
 import {
   lucideContrast,
+  lucideMoon,
   lucideSun,
   materialSymbolsMotionPhotosAutoOutlineRounded,
   materialSymbolsMotionPhotosOnOutlineRounded
@@ -511,11 +512,16 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     await pick('Global motion', 'system')
     expect(iconOf('Global motion')?.icon).toBe(materialSymbolsMotionPhotosAutoOutlineRounded)
 
-    await pick('Global theme', 'system')
     expect(iconOf('Global theme')?.icon).toBe(lucideContrast)
+
+    await pick('Global theme', 'dark')
+    expect(iconOf('Global theme')?.icon).toBe(lucideMoon)
 
     await pick('Global theme', 'light')
     expect(iconOf('Global theme')?.icon).toBe(lucideSun)
+
+    await pick('Global theme', 'system')
+    expect(iconOf('Global theme')?.icon).toBe(lucideContrast)
   })
 
   it('挂载时已有 toast，banner 和 header 保持原高度且 toast 贴视口定位', async () => {
@@ -834,7 +840,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
       if (document.querySelector('h1')?.textContent !== '页面未找到') throw new Error('404 heading not rendered')
     })
     expect(document.body.textContent).toContain('404')
-    expect(document.title).toBe('页面未找到 — Web UI Demo')
+    expect(document.title).toBe('页面未找到 · Web UI (React)')
 
     const buttons = Array.from(document.querySelectorAll<WebUiButton>('web-ui-button'))
     const searchBtn = buttons.find(btn => btn.textContent?.includes('搜索文档'))
@@ -896,7 +902,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
       })
     })
     await waitFor(() => {
-      if (document.title !== 'ButtonGroup') throw new Error(`unexpected title: ${document.title}`)
+      if (document.title !== 'ButtonGroup · Web UI (React)') throw new Error(`unexpected title: ${document.title}`)
     })
 
     const buttonGroup = navRoot().querySelector('[data-nav-group="/components/button"]')

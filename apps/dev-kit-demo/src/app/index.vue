@@ -117,7 +117,8 @@ watch(
   { immediate: true }
 )
 
-useHead({ titleTemplate: title => (title ? `${title} — Dev Kit Demo` : 'Dev Kit Demo') })
+const brandLogoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
+useHead({ titleTemplate: title => (title ? `${title} · Dev Kit` : 'Dev Kit') })
 const navSidebar = ref<OverlayScrollbarsComponentRef>()
 const [initPageScrollbars] = useOverlayScrollbars({ options: appScrollbarsOptions })
 
@@ -160,7 +161,7 @@ onUnmounted(() => {
       <RouteProgressBar />
       <web-ui-layout
         ref="shellLayout"
-        class="mobile:[--wui-layout-sidebar-content-padding:8px_20px_8px_8px] mobile:[--wui-layout-sidebar-radius:calc(18px_+_8px)]"
+        class="[--wui-glow-blur:12px] [--wui-glow-gradient:linear-gradient(to_bottom,var(--wui-color-page)_0%,var(--wui-color-page)_42%,color-mix(in_srgb,var(--wui-color-page)_78%,transparent)_64%,color-mix(in_srgb,var(--wui-color-page)_36%,transparent)_84%,transparent_100%)] mobile:[--wui-layout-sidebar-content-padding:8px_20px_8px_8px] mobile:[--wui-layout-sidebar-radius:calc(18px_+_8px)]"
         header-glow
         sidebar-collapsible
         :mobile="isMobileSidebarViewport"
@@ -177,10 +178,16 @@ onUnmounted(() => {
         <div
           v-if="bannerVisible"
           slot="banner"
-          class="relative grid grid-cols-[24px_minmax(0,1fr)_24px] items-center gap-2 bg-(--wui-color-accent) px-4 py-2 text-sm text-(--wui-color-on-accent)"
+          class="grid grid-cols-[minmax(0,1fr)_24px] items-center gap-2 bg-(--wui-color-accent) px-3 py-1.5 text-xs text-(--wui-color-on-accent) sm:grid-cols-[24px_minmax(0,1fr)_24px] sm:px-4 sm:py-2 sm:text-sm"
         >
+          <RouterLink
+            to="/codeblock-sandbox/getting-started"
+            class="col-start-1 row-start-1 text-left text-(--wui-color-on-accent) underline underline-offset-2 hover:opacity-90 sm:col-start-2 sm:text-center"
+          >
+            新增 codeblock-sandbox · 快速开始 →
+          </RouterLink>
           <web-ui-button
-            class="absolute top-1/2 right-4 -translate-y-1/2"
+            class="col-start-2 row-start-1 justify-self-end sm:col-start-3"
             size="24"
             icon
             variant="ghost"
@@ -189,7 +196,6 @@ onUnmounted(() => {
           >
             <web-ui-icon class="text-(--wui-color-on-accent)" :icon="lucideX"></web-ui-icon>
           </web-ui-button>
-          <span class="col-start-2 text-center">开发工具库与构建插件文档站</span>
         </div>
 
         <div
@@ -256,10 +262,29 @@ onUnmounted(() => {
           slot="sidebar"
           ref="navSidebar"
           :options="appScrollbarsOptions"
-          class="relative z-20 h-full min-h-0 overflow-y-auto p-2 mobile:p-0"
+          class="relative z-20 h-full min-h-0 overflow-y-auto p-2 [--wui-glow-blur:initial] [--wui-glow-gradient:initial] mobile:p-0"
           aria-label="应用导航"
         >
           <nav class="grid min-w-0 grid-cols-1 gap-1" aria-label="主导航">
+            <web-ui-tooltip v-if="navCollapsed" portal placement="right" content="Dev Kit">
+              <RouterLink
+                to="/home"
+                class="demo-nav-link mb-1 flex items-center justify-center rounded-xl py-2"
+                aria-label="Dev Kit"
+                @click="closeSidebar"
+              >
+                <img :src="brandLogoSrc" alt="" class="h-5 w-5 shrink-0 object-contain" />
+              </RouterLink>
+            </web-ui-tooltip>
+            <RouterLink
+              v-else
+              to="/home"
+              class="demo-nav-link mb-1 flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-(--wui-color-text)"
+              @click="closeSidebar"
+            >
+              <img :src="brandLogoSrc" alt="" class="h-5 w-5 shrink-0 object-contain" />
+              <span class="truncate">Dev Kit</span>
+            </RouterLink>
             <SidebarNavLink
               to="/home"
               label="总览"

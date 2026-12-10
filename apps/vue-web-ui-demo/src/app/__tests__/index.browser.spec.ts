@@ -12,6 +12,7 @@ import {
 import {
   lucideContrast,
   lucideLanguages,
+  lucideMoon,
   lucideSun,
   materialSymbolsMotionPhotosAutoOutlineRounded,
   materialSymbolsMotionPhotosOnOutlineRounded
@@ -583,12 +584,17 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     await pick('Global motion', 'system')
     expect(iconOf('Global motion')?.icon).toBe(materialSymbolsMotionPhotosAutoOutlineRounded)
 
-    await pick('Global theme', 'system')
     expect(iconOf('Global theme')?.icon).toBe(lucideContrast)
     expect(iconOf('Global language')?.icon).toBe(lucideLanguages)
 
+    await pick('Global theme', 'dark')
+    expect(iconOf('Global theme')?.icon).toBe(lucideMoon)
+
     await pick('Global theme', 'light')
     expect(iconOf('Global theme')?.icon).toBe(lucideSun)
+
+    await pick('Global theme', 'system')
+    expect(iconOf('Global theme')?.icon).toBe(lucideContrast)
   })
 
   it('320px 下搜索和全局选择器留在视口内，page 不产生横向滚动', async () => {
@@ -845,7 +851,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
 
     await vi.waitFor(() => expect(document.querySelector('h1')?.textContent).toBe('Page Not Found'))
     expect(document.body.textContent).toContain('404')
-    await vi.waitFor(() => expect(document.title).toBe('Page Not Found — Web UI Demo'))
+    await vi.waitFor(() => expect(document.title).toBe('Page Not Found · Web UI (Vue)'))
 
     const buttons = Array.from(document.querySelectorAll<WebUiButton>('web-ui-button'))
     const searchBtn = buttons.find(btn => btn.textContent?.includes('Search Docs'))
@@ -884,7 +890,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
 
     await router.push('/components/button/button-group')
     await nextTick()
-    await vi.waitFor(() => expect(document.title).toBe('ButtonGroup'))
+    await vi.waitFor(() => expect(document.title).toBe('ButtonGroup · Web UI (Vue)'))
 
     const buttonGroup = sidebar.querySelector('[data-nav-group="/components/button"]')
     expect(buttonGroup).toBeTruthy()
