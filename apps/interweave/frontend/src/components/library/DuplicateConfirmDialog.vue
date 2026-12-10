@@ -153,7 +153,7 @@ function handleConfirm() {
                 role="text"
               />
               <span
-                class="flex min-w-0 items-center gap-1 text-xs leading-5 text-(--interweave-text-tertiary)"
+                class="flex min-w-0 items-center gap-1 text-xs leading-5 text-(--wui-color-text-secondary)"
                 :title="item.location"
               >
                 <CopyIconButton
@@ -210,7 +210,7 @@ function handleConfirm() {
               role="text"
             />
             <span
-              class="flex min-w-0 items-center gap-1 text-xs leading-5 text-(--interweave-text-tertiary)"
+              class="flex min-w-0 items-center gap-1 text-xs leading-5 text-(--wui-color-text-secondary)"
               :title="match.location"
             >
               <CopyIconButton

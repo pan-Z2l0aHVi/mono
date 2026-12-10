@@ -108,7 +108,7 @@ function handleConfirm() {
     @open-change="handleOpenChange"
   >
     <span slot="header" class="flex items-center gap-2">
-      <web-ui-icon :icon="lucideTriangleAlert" class="text-[#b45309] dark:text-[#fcd34d]" />
+      <web-ui-icon :icon="lucideTriangleAlert" class="text-(--wui-color-warning)" />
       <MonoDigits v-if="isBatch" :text="`${activeItems.length} 个原文件已移动`" />
       <template v-else>原文件已移动</template>
     </span>
@@ -120,7 +120,7 @@ function handleConfirm() {
 
       <div class="mt-3 grid gap-2 rounded-xl bg-[#1b1b20]/3 p-3 dark:bg-white/5">
         <div class="grid gap-0.5">
-          <span class="text-[11px] font-medium text-(--interweave-text-tertiary)">原路径</span>
+          <span class="text-[11px] font-medium text-(--wui-color-text-secondary)">原路径</span>
           <span
             class="flex min-w-0 items-center gap-1 text-xs leading-5 text-(--wui-color-text-secondary)"
             :title="singleItem.old_location"
@@ -202,7 +202,7 @@ function handleConfirm() {
                 role="text"
               />
               <span
-                class="min-w-0 truncate text-xs leading-5 text-(--interweave-text-tertiary) line-through"
+                class="min-w-0 truncate text-xs leading-5 text-(--wui-color-text-secondary) line-through"
                 :title="item.old_location"
               >
                 {{ item.old_location }}

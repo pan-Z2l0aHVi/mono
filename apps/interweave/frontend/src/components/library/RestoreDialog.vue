@@ -403,7 +403,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
               >
             </strong>
             <span class="block wrap-anywhere text-xs text-(--wui-color-text-secondary)">{{ candidate.path }}</span>
-            <span class="block text-xs text-(--interweave-text-tertiary)"
+            <span class="block text-xs text-(--wui-color-text-secondary)"
               ><MonoDigits :text="formatSize(candidate.size)" whole /> ·
               <span><MonoDigits :text="formatDate(candidate.modifiedAt)" /></span>
               · {{ formatListJoin(candidate.matchReasons.map(formatMatchReason)) }}</span
@@ -447,7 +447,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
   animation: scan-shimmer 1.1s linear infinite;
 }
 
-:global(.dark .scan-status-active::after) {
+:global(web-ui-theme[resolved-appearance='dark'] .scan-status-active::after) {
   background: linear-gradient(105deg, transparent 25%, rgb(255 255 255 / 0.14) 50%, transparent 75%);
 }
 
@@ -459,11 +459,6 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
   to {
     transform: translateX(100%);
   }
-}
-
-.motion-reduced.scan-status-active::after {
-  content: none;
-  animation: none;
 }
 
 :global(web-ui-theme[motion='reduced'] .scan-status-active::after) {

@@ -3,8 +3,6 @@ import type { WebUiAutocomplete, WebUiEvent, WebUiInput, WebUiSelect } from '@gr
 import {
   heroiconsBarsArrowDown16Solid,
   heroiconsBarsArrowUp16Solid,
-  lucideChevronLeft,
-  lucideChevronRight,
   lucideChevronUp,
   lucideListFilter,
   lucideListRestart,
@@ -19,6 +17,7 @@ import {
 } from '@greypan/web-ui/icons'
 import { computed, nextTick, ref } from 'vue'
 
+import PageHistoryNav from '@/components/PageHistoryNav.vue'
 import { focusLitControl } from '@/composables/useEditorFocusRestore'
 import { useExpandingField } from '@/composables/useExpandingField'
 import { webUiClearLabel } from '@/i18n'
@@ -45,6 +44,7 @@ const props = defineProps<{
   canGoBack: boolean
   canGoForward: boolean
   canRestore: boolean
+  unavailable?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -157,14 +157,13 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
     >
       <div data-window-drag aria-hidden="true" class="absolute inset-0 -z-10 select-none" />
 
-      <web-ui-button-group aria-label="页面导航" class="mobile:hidden">
-        <web-ui-button icon variant="glass" aria-label="后退" :disabled="!canGoBack" @click="emit('back')">
-          <web-ui-icon :icon="lucideChevronLeft" />
-        </web-ui-button>
-        <web-ui-button icon variant="glass" aria-label="前进" :disabled="!canGoForward" @click="emit('forward')">
-          <web-ui-icon :icon="lucideChevronRight" />
-        </web-ui-button>
-      </web-ui-button-group>
+      <PageHistoryNav
+        class="mobile:hidden"
+        :can-go-back="canGoBack"
+        :can-go-forward="canGoForward"
+        @back="emit('back')"
+        @forward="emit('forward')"
+      />
 
       <!--
        * 搜索框展开时这一组会超出 header 宽度，而 header 是 overflow-x: clip：
@@ -184,11 +183,15 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
       <div ref="controlsRef" class="flex min-w-0 gap-3 items-center ml-auto">
         <template v-if="!selectionMode">
           <web-ui-tooltip v-if="!(searchOpen && mobile)" content="导入资源" portal>
-            <web-ui-button icon variant="primary" aria-label="导入资源" @click="emit('add')">
+            <web-ui-button icon variant="primary" aria-label="导入资源" :disabled="unavailable" @click="emit('add')">
               <web-ui-icon :icon="lucidePlus" />
             </web-ui-button>
           </web-ui-tooltip>
-          <web-ui-button v-if="!(searchOpen && mobile)" ref="selectButtonRef" @click="handleSelectionToggle"
+          <web-ui-button
+            v-if="!(searchOpen && mobile)"
+            ref="selectButtonRef"
+            :disabled="unavailable"
+            @click="handleSelectionToggle"
             >选择</web-ui-button
           >
           <web-ui-tooltip v-if="!(searchOpen && mobile)" content="筛选和排序" portal>

@@ -698,7 +698,7 @@ function statusDotClass(folder: SyncFolderDTO): string {
   if (isMissingRoot(folder) || folder.status === 'paused_mass_delete') {
     return 'bg-(--wui-color-danger,#e43535)'
   }
-  if (!folder.enabled) return 'bg-(--interweave-text-tertiary)'
+  if (!folder.enabled) return 'bg-(--wui-color-text-tertiary)'
   if (folder.status === 'degraded') return 'bg-(--wui-color-warning,#e69500)'
   return 'bg-(--wui-color-success,#18895e)'
 }
@@ -786,14 +786,14 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
 
         <div class="flex min-w-0 items-center justify-between gap-2">
           <span
-            class="min-w-0 text-left font-mono text-xs leading-4 break-all text-(--interweave-text-tertiary)"
+            class="min-w-0 text-left font-mono text-xs leading-4 break-all text-(--wui-color-text-secondary)"
             :class="isMissingRoot(folder) ? 'opacity-50' : ''"
             >{{ folder.root_path }}</span
           >
           <span
             class="inline-flex shrink-0 items-center gap-1.5 text-xs leading-4 tabular-nums"
             :class="
-              folder.status === 'paused_mass_delete' ? 'text-(--wui-color-danger)' : 'text-(--interweave-text-tertiary)'
+              folder.status === 'paused_mass_delete' ? 'text-(--wui-color-danger)' : 'text-(--wui-color-text-secondary)'
             "
           >
             <span class="inline-block size-1.5 rounded-full" :class="statusDotClass(folder)" aria-hidden="true" />
@@ -923,7 +923,7 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
             <h2 class="m-0 shrink-0 font-semibold text-(--wui-color-text)">过滤规则</h2>
             <web-ui-middle-ellipsis
               v-if="renderedExclusionsFolder"
-              class="min-w-0 flex-1 text-xs font-normal text-(--interweave-text-tertiary)"
+              class="min-w-0 flex-1 text-xs font-normal text-(--wui-color-text-secondary)"
               :text="folderDisplayName(renderedExclusionsFolder.root_path)"
               :aria-label="folderDisplayName(renderedExclusionsFolder.root_path)"
               role="text"
@@ -983,7 +983,7 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
                   />
                   <span
                     v-else
-                    class="grid size-8 shrink-0 place-items-center rounded-[8px] bg-[#1b1b20]/[0.05] text-(--interweave-text-tertiary) dark:bg-white/8"
+                    class="grid size-8 shrink-0 place-items-center rounded-[8px] bg-[#1b1b20]/[0.05] text-(--wui-color-text-secondary) dark:bg-white/8"
                   >
                     <web-ui-icon :icon="lucideListFilter" :size="15" />
                   </span>

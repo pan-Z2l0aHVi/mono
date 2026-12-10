@@ -75,4 +75,8 @@ onBeforeUnmount(() => {
     transition: none;
   }
 }
+
+:global(web-ui-theme[motion='reduced']) .press-draw-icon {
+  transition: none;
+}
 </style>

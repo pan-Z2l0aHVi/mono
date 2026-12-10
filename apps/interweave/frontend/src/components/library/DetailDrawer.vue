@@ -222,7 +222,7 @@ function copyLocation(location: string) {
           <template v-if="renderedResource.available">
             <button
               type="button"
-              class="detail-quick-button grid h-16 w-full flex-1 cursor-pointer box-border content-center justify-items-center gap-[3px] rounded-[18px] border-0 bg-(--wui-color-surface,#fff) p-2 text-(--wui-color-accent) [font:inherit] disabled:cursor-default disabled:opacity-40 enabled:hover:bg-[color-mix(in_srgb,var(--wui-color-text,#1c1c1e)_5%,var(--wui-color-surface,#fff))] enabled:active:bg-[color-mix(in_srgb,var(--wui-color-text,#1c1c1e)_10%,var(--wui-color-surface,#fff))]"
+              class="detail-quick-button grid h-16 w-full flex-1 cursor-pointer box-border content-center justify-items-center gap-[3px] rounded-[18px] border-0 bg-(--wui-color-surface) p-2 text-(--wui-color-accent) [font:inherit] disabled:cursor-default disabled:opacity-40 enabled:hover:bg-[color-mix(in_srgb,var(--wui-color-text,#1c1c1e)_5%,var(--wui-color-surface))] enabled:active:bg-[color-mix(in_srgb,var(--wui-color-text,#1c1c1e)_10%,var(--wui-color-surface))]"
               @click="emit('preview', renderedResource)"
             >
               <span class="grid size-[22px] place-items-center" aria-hidden="true">
@@ -239,7 +239,7 @@ function copyLocation(location: string) {
               <button
                 slot="trigger"
                 type="button"
-                class="detail-quick-button grid h-16 w-full flex-1 cursor-pointer box-border content-center justify-items-center gap-[3px] rounded-[18px] border-0 bg-(--wui-color-surface,#fff) p-2 text-(--wui-color-accent) [font:inherit] disabled:cursor-default disabled:opacity-40 enabled:hover:bg-[color-mix(in_srgb,var(--wui-color-text,#1c1c1e)_5%,var(--wui-color-surface,#fff))] enabled:active:bg-[color-mix(in_srgb,var(--wui-color-text,#1c1c1e)_10%,var(--wui-color-surface,#fff))]"
+                class="detail-quick-button grid h-16 w-full flex-1 cursor-pointer box-border content-center justify-items-center gap-[3px] rounded-[18px] border-0 bg-(--wui-color-surface) p-2 text-(--wui-color-accent) [font:inherit] disabled:cursor-default disabled:opacity-40 enabled:hover:bg-[color-mix(in_srgb,var(--wui-color-text,#1c1c1e)_5%,var(--wui-color-surface))] enabled:active:bg-[color-mix(in_srgb,var(--wui-color-text,#1c1c1e)_10%,var(--wui-color-surface))]"
               >
                 <span class="grid size-[22px] place-items-center" aria-hidden="true">
                   <web-ui-icon :icon="arrowUpRight" :size="17" />
@@ -259,7 +259,7 @@ function copyLocation(location: string) {
             </web-ui-dropdown>
             <button
               type="button"
-              class="detail-quick-button grid h-16 w-full flex-1 cursor-pointer box-border content-center justify-items-center gap-[3px] rounded-[18px] border-0 bg-(--wui-color-surface,#fff) p-2 text-(--wui-color-accent) [font:inherit] disabled:cursor-default disabled:opacity-40 enabled:hover:bg-[color-mix(in_srgb,var(--wui-color-text,#1c1c1e)_5%,var(--wui-color-surface,#fff))] enabled:active:bg-[color-mix(in_srgb,var(--wui-color-text,#1c1c1e)_10%,var(--wui-color-surface,#fff))]"
+              class="detail-quick-button grid h-16 w-full flex-1 cursor-pointer box-border content-center justify-items-center gap-[3px] rounded-[18px] border-0 bg-(--wui-color-surface) p-2 text-(--wui-color-accent) [font:inherit] disabled:cursor-default disabled:opacity-40 enabled:hover:bg-[color-mix(in_srgb,var(--wui-color-text,#1c1c1e)_5%,var(--wui-color-surface))] enabled:active:bg-[color-mix(in_srgb,var(--wui-color-text,#1c1c1e)_10%,var(--wui-color-surface))]"
               @click="emit('copy', renderedResource)"
             >
               <span class="grid size-[22px] place-items-center" aria-hidden="true">
@@ -271,7 +271,7 @@ function copyLocation(location: string) {
           <button
             v-else
             type="button"
-            class="detail-quick-button grid h-16 w-full flex-1 cursor-pointer box-border content-center justify-items-center gap-[3px] rounded-[18px] border-0 bg-(--wui-color-surface,#fff) p-2 text-(--wui-color-accent) [font:inherit] disabled:cursor-default disabled:opacity-40 enabled:hover:bg-[color-mix(in_srgb,var(--wui-color-text,#1c1c1e)_5%,var(--wui-color-surface,#fff))] enabled:active:bg-[color-mix(in_srgb,var(--wui-color-text,#1c1c1e)_10%,var(--wui-color-surface,#fff))] col-span-full"
+            class="detail-quick-button grid h-16 w-full flex-1 cursor-pointer box-border content-center justify-items-center gap-[3px] rounded-[18px] border-0 bg-(--wui-color-surface) p-2 text-(--wui-color-accent) [font:inherit] disabled:cursor-default disabled:opacity-40 enabled:hover:bg-[color-mix(in_srgb,var(--wui-color-text,#1c1c1e)_5%,var(--wui-color-surface))] enabled:active:bg-[color-mix(in_srgb,var(--wui-color-text,#1c1c1e)_10%,var(--wui-color-surface))] col-span-full"
             :disabled="!unavailableSource || replacingSourceIds.includes(unavailableSource?.id ?? '')"
             @click="restoreResource"
           >
@@ -282,7 +282,7 @@ function copyLocation(location: string) {
           </button>
         </div>
         <p class="detail-caption mx-3.5 mt-4 mb-1.5 text-xs text-(--wui-color-text-secondary)">来源</p>
-        <div class="detail-group mb-3 overflow-hidden rounded-[18px] bg-(--wui-color-surface,#fff)">
+        <div class="detail-group mb-3 overflow-hidden rounded-[18px] bg-(--wui-color-surface)">
           <div
             v-for="itemSource in renderedResource.sources"
             :key="itemSource.id"
@@ -293,11 +293,11 @@ function copyLocation(location: string) {
             }}</strong>
             <em
               class="justify-self-center text-xs not-italic"
-              :class="itemSource.available ? 'text-[#18895e]' : 'text-(--wui-color-danger,#e43535)'"
+              :class="itemSource.available ? 'text-(--wui-color-success)' : 'text-(--wui-color-danger)'"
               >{{ itemSource.available ? '正常' : '已失效' }}</em
             >
             <small
-              class="min-w-0 wrap-anywhere text-xs text-(--interweave-text-tertiary)"
+              class="min-w-0 wrap-anywhere text-xs text-(--wui-color-text-secondary)"
               :class="{ 'text-(--wui-color-accent)! underline': itemSource.type === 'url' }"
               >{{ itemSource.location }}</small
             >
@@ -317,10 +317,10 @@ function copyLocation(location: string) {
           </div>
         </div>
         <p class="detail-caption mx-3.5 mt-4 mb-1.5 text-xs text-(--wui-color-text-secondary)">详细信息</p>
-        <div class="detail-group mb-3 overflow-hidden rounded-[18px] bg-(--wui-color-surface,#fff)">
+        <div class="detail-group mb-3 overflow-hidden rounded-[18px] bg-(--wui-color-surface)">
           <div class="detail-row relative box-border flex min-h-10 items-center gap-2.5 px-[15px] py-2 text-xs">
             <span class="flex-1 text-sm text-(--wui-color-text)">类型</span
-            ><small class="text-right text-(--interweave-text-tertiary) [font-size:inherit]">{{
+            ><small class="text-right text-(--wui-color-text-secondary) [font-size:inherit]">{{
               resourceKindLabel(renderedResource.kind)
             }}</small>
           </div>
@@ -329,29 +329,29 @@ function copyLocation(location: string) {
             class="detail-row relative box-border flex min-h-10 items-center gap-2.5 px-[15px] py-2 text-xs"
           >
             <span class="flex-1 text-sm text-(--wui-color-text)">大小</span
-            ><small :class="['text-right text-(--interweave-text-tertiary) [font-size:inherit]', MONO_DIGITS_CLASS]">{{
+            ><small :class="['text-right text-(--wui-color-text-secondary) [font-size:inherit]', MONO_DIGITS_CLASS]">{{
               formatSize(renderedResource.sizeBytes)
             }}</small>
           </div>
           <div class="detail-row relative box-border flex min-h-10 items-center gap-2.5 px-[15px] py-2 text-xs">
             <span class="flex-1 text-sm text-(--wui-color-text)">创建于</span
-            ><small class="text-right text-(--interweave-text-tertiary) [font-size:inherit]"
+            ><small class="text-right text-(--wui-color-text-secondary) [font-size:inherit]"
               ><MonoDigits :text="formatDate(renderedResource.createdAt)"
             /></small>
           </div>
           <div class="detail-row relative box-border flex min-h-10 items-center gap-2.5 px-[15px] py-2 text-xs">
             <span class="flex-1 text-sm text-(--wui-color-text)">最后修改于</span
-            ><small class="text-right text-(--interweave-text-tertiary) [font-size:inherit]"
+            ><small class="text-right text-(--wui-color-text-secondary) [font-size:inherit]"
               ><MonoDigits :text="formatDate(renderedResource.updatedAt)"
             /></small>
           </div>
         </div>
         <p class="detail-caption mx-3.5 mt-4 mb-1.5 text-xs text-(--wui-color-text-secondary)">标签</p>
         <div
-          class="detail-group mb-3 overflow-hidden rounded-[18px] bg-(--wui-color-surface,#fff) detail-tags flex min-h-10 box-border items-center gap-1.5 px-[15px] py-1.5"
+          class="detail-group mb-3 overflow-hidden rounded-[18px] bg-(--wui-color-surface) detail-tags flex min-h-10 box-border items-center gap-1.5 px-[15px] py-1.5"
         >
           <div class="detail-tags-list flex min-w-0 flex-1 flex-wrap gap-1.5">
-            <span v-if="!renderedResource.tags.length" class="text-sm text-(--interweave-text-tertiary)"
+            <span v-if="!renderedResource.tags.length" class="text-sm text-(--wui-color-text-secondary)"
               >暂未添加标签</span
             >
             <ResourceTag v-for="tag in renderedResource.tags" :key="tag.id" :name="tag.name" :color="tag.color" />
@@ -367,7 +367,7 @@ function copyLocation(location: string) {
         </div>
         <p class="detail-caption mx-3.5 mt-4 mb-1.5 text-xs text-(--wui-color-text-secondary)">备注</p>
         <web-ui-textarea
-          class="mb-3 rounded-[18px] bg-(--wui-color-surface,#fff) caret-(--detail-accent) transition-[background-color] duration-(--wui-duration-press) hover:bg-[color-mix(in_srgb,black_5%,var(--wui-color-surface,#fff))] dark:hover:bg-[color-mix(in_srgb,white_8%,var(--wui-color-surface,#fff))] [--wui-space-3:15px] [--wui-color-accent:transparent] [--wui-color-focus-ring:transparent]"
+          class="mb-3 rounded-[18px] bg-(--wui-color-surface) caret-(--detail-accent) transition-[background-color] duration-(--wui-duration-press) hover:bg-[color-mix(in_srgb,black_5%,var(--wui-color-surface))] dark:hover:bg-[color-mix(in_srgb,white_8%,var(--wui-color-surface))] [--wui-space-3:15px] [--wui-color-accent:transparent] [--wui-color-focus-ring:transparent]"
           variant="ghost"
           :value="renderedResource.note"
           :rows="2"
@@ -378,10 +378,10 @@ function copyLocation(location: string) {
           @input="handleNoteInput($event)"
           @change="handleNoteChange($event)"
         />
-        <div class="detail-group mb-3 rounded-[18px] bg-(--wui-color-surface,#fff) detail-delete">
+        <div class="detail-group mb-3 rounded-[18px] bg-(--wui-color-surface) detail-delete">
           <button
             type="button"
-            class="min-h-10 w-full rounded-[18px] border-0 bg-transparent px-[15px] py-2 text-left text-[#e43535] [font:inherit] hover:bg-black/5 active:bg-black/10"
+            class="min-h-10 w-full rounded-[18px] border-0 bg-transparent px-[15px] py-2 text-left text-(--wui-color-danger) [font:inherit] hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)"
             @click="emit('delete', renderedResource)"
           >
             删除资源

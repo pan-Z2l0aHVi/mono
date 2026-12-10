@@ -409,25 +409,22 @@ function goForward() {
         <web-ui-spinner />
       </div>
 
-      <div
-        v-else-if="allGalleryResources.length === 0"
-        class="flex-1 flex flex-col items-center justify-center gap-3 py-20 text-center"
-      >
-        <web-ui-icon :icon="lucideImage" :size="40" class="text-(--wui-color-text-secondary)" />
-        <p class="text-sm font-medium text-(--wui-color-text)">相册暂无有效多媒体资源</p>
-        <p class="text-xs text-(--wui-color-text-secondary)">
-          先去资源库添加有效且包含宽高信息的图像、视频或音频，相册会自动汇总展示。
-        </p>
-        <web-ui-button variant="primary" @click="router.push('/library')">前往资源库添加</web-ui-button>
+      <div v-else-if="allGalleryResources.length === 0" class="grid flex-1 place-items-center py-12">
+        <web-ui-empty
+          title="相册还是空的"
+          description="暂无可展示的媒体文件，前往资源库添加图片、视频或音频后会自动出现在这里。"
+          :size="72"
+        >
+          <web-ui-button slot="action" variant="primary" @click="router.push('/library')">
+            前往资源库添加
+          </web-ui-button>
+        </web-ui-empty>
       </div>
 
-      <div
-        v-else-if="visibleResources.length === 0"
-        class="flex-1 flex flex-col items-center justify-center gap-3 py-20 text-center"
-      >
-        <web-ui-icon :icon="lucideListRestart" :size="36" class="text-(--wui-color-text-secondary)" />
-        <p class="text-sm font-medium text-(--wui-color-text)">没有符合当前筛选条件的媒体</p>
-        <web-ui-button @click="galleryStore.resetFilters()">清空筛选</web-ui-button>
+      <div v-else-if="visibleResources.length === 0" class="grid flex-1 place-items-center py-12">
+        <web-ui-empty title="没有符合当前筛选条件的媒体" description="试试放宽标签、格式或类型筛选条件。" :size="64">
+          <web-ui-button slot="action" @click="galleryStore.resetFilters()">清空筛选</web-ui-button>
+        </web-ui-empty>
       </div>
 
       <GalleryMasonry

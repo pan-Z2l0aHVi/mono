@@ -18,6 +18,33 @@
 /* 应用将全局移动端状态传入 layout，样式跟随反射的属性。 */
 @custom-variant mobile (&:where(web-ui-layout[mobile], web-ui-layout[mobile] *));
 
+/*
+ * `motion-reduce:` 同时响应系统偏好与应用内 `web-ui-theme[motion='reduced']`。
+ * 沿用 :where() 零特异性写法，保持与常规工具类同级权重，且可命中 theme 宿主自身与全部后代。
+ */
+@custom-variant motion-reduce {
+  /* stylelint-disable-next-line nesting-selector-no-missing-scoping-root -- Tailwind v4 @custom-variant 块语法 */
+  &:where(web-ui-theme[motion='reduced'], web-ui-theme[motion='reduced'] *) {
+    @slot;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    @slot;
+  }
+}
+
+@layer utilities {
+  :where(web-ui-theme[motion='reduced']) .animate-pulse {
+    animation: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .animate-pulse {
+      animation: none;
+    }
+  }
+}
+
 html,
 body,
 #app,
@@ -184,14 +211,10 @@ web-ui-theme[motion='reduced'] {
  */
 web-ui-theme {
   --interweave-divider: rgb(60 60 67 / 0.12);
-
-  /* 第三层浅灰文案：比 --wui-color-text-secondary 再轻一档，兼顾辅助元信息可读性。 */
-  --interweave-text-tertiary: #8e8e93;
 }
 
 web-ui-theme[resolved-appearance='dark'] {
   --interweave-divider: rgb(255 255 255 / 0.14);
-  --interweave-text-tertiary: #76767d;
 }
 
 web-ui-dropdown-divider {

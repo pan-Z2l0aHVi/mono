@@ -130,7 +130,7 @@ const mcpStatusDotClass = computed(() => {
     return mcpStatus.value.lastError ? 'bg-(--wui-color-warning,#e69500)' : 'bg-(--wui-color-success,#18895e)'
   }
   if (mcpStatus.value.state === 'error') return 'bg-(--wui-color-danger,#e43535)'
-  return 'bg-(--interweave-text-tertiary)'
+  return 'bg-(--wui-color-text-tertiary)'
 })
 
 function isLocalePreference(value: string): value is LocalePreference {
@@ -522,7 +522,7 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
                 @change="handleZoomChange"
               />
               <div
-                class="absolute inset-x-0.5 top-full mt-3.5 h-4 cursor-default text-xs text-(--interweave-text-tertiary)"
+                class="absolute inset-x-0.5 top-full mt-3.5 h-4 cursor-default text-xs text-(--wui-color-text-secondary)"
               >
                 <span
                   v-for="preset in zoomPresets"

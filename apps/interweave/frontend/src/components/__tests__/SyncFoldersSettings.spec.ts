@@ -220,7 +220,7 @@ describe('SyncFoldersSettings', () => {
       const statusSpan = [...missingOption.querySelectorAll<HTMLElement>('span')].find(el =>
         el.textContent?.includes('目录不可用')
       )!
-      expect(statusSpan.className).toContain('text-(--interweave-text-tertiary)')
+      expect(statusSpan.className).toContain('text-(--wui-color-text-secondary)')
       expect(statusSpan.className).not.toContain('opacity-50')
       expect(statusSpan.parentElement?.className).not.toContain('opacity-50')
       const statusDot = statusSpan.querySelector<HTMLElement>('span')!

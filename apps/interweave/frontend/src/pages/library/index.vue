@@ -597,6 +597,7 @@ onMounted(() => {
       :can-go-back="canGoBack"
       :can-go-forward="canGoForward"
       :can-restore="canRestore"
+      :unavailable="!runtime.isAvailable"
       @update:search-query="store.searchQuery = $event"
       @update:filter-source="store.filterSource = $event"
       @update:filter-kind="store.filterKind = $event"

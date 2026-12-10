@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import type { WebUiEvent, WebUiInput, WebUiPopover } from '@greypan/web-ui'
 import {
-  lucideChevronLeft,
-  lucideChevronRight,
   icOutlineMotionPhotosOff,
   icOutlineMotionPhotosOn,
   lucideSearch,
@@ -14,6 +12,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 
 import { resourceIcon, tagClass } from '@/components/library/presentation'
 import type { MapSearchCandidate } from '@/components/map/mapSession'
+import PageHistoryNav from '@/components/PageHistoryNav.vue'
 import { focusLitControl } from '@/composables/useEditorFocusRestore'
 import { useExpandingField } from '@/composables/useExpandingField'
 import { webUiClearLabel } from '@/i18n'
@@ -186,32 +185,15 @@ defineExpose({
       <div data-window-drag aria-hidden="true" class="absolute inset-0 -z-10 select-none" />
 
       <!-- 全局浏览器后退/前进导航（与其他页面保持一致） -->
-      <web-ui-button-group aria-label="页面历史导航">
-        <web-ui-tooltip content="后退" portal>
-          <web-ui-button
-            icon
-            variant="glass"
-            aria-label="后退"
-            data-testid="map-nav-back-btn"
-            :disabled="!canGoBack"
-            @click="emit('goBack')"
-          >
-            <web-ui-icon :icon="lucideChevronLeft" />
-          </web-ui-button>
-        </web-ui-tooltip>
-        <web-ui-tooltip content="前进" portal>
-          <web-ui-button
-            icon
-            variant="glass"
-            aria-label="前进"
-            data-testid="map-nav-forward-btn"
-            :disabled="!canGoForward"
-            @click="emit('goForward')"
-          >
-            <web-ui-icon :icon="lucideChevronRight" />
-          </web-ui-button>
-        </web-ui-tooltip>
-      </web-ui-button-group>
+      <PageHistoryNav
+        class="mobile:hidden"
+        :can-go-back="canGoBack"
+        :can-go-forward="canGoForward"
+        back-test-id="map-nav-back-btn"
+        forward-test-id="map-nav-forward-btn"
+        @back="emit('goBack')"
+        @forward="emit('goForward')"
+      />
 
       <div ref="controlsRef" class="relative ml-auto flex min-w-0 items-center gap-3">
         <web-ui-button-group v-if="!(searchOpen && mobile)" aria-label="画布视图控制" data-testid="map-view-controls">
@@ -307,7 +289,7 @@ defineExpose({
               <template v-if="starCandidates.length > 0">
                 <div
                   v-if="searchQuery.trim()"
-                  class="px-2.5 pt-1.5 pb-1 text-[11px] font-medium text-[#8a8a94] dark:text-neutral-400"
+                  class="px-2.5 pt-1.5 pb-1 text-[11px] font-medium text-(--wui-color-text-secondary)"
                 >
                   标签
                 </div>
@@ -321,8 +303,8 @@ defineExpose({
                   class="map-search-option flex w-full items-center justify-between gap-2 text-left text-xs transition-colors"
                   :class="
                     idx === activeIndex
-                      ? 'bg-[#1b1b20]/8 text-[#18181f] dark:bg-white/12 dark:text-white'
-                      : 'text-[#3c3c46] hover:bg-[#1b1b20]/5 dark:text-neutral-200 dark:hover:bg-white/8'
+                      ? 'bg-(--wui-color-state-layer-active) text-(--wui-color-text)'
+                      : 'text-(--wui-color-text) hover:bg-(--wui-color-state-layer-hover)'
                   "
                   @mouseenter="activeIndex = idx"
                   @click="selectCandidate(item)"
@@ -336,14 +318,14 @@ defineExpose({
                     </span>
                     <span class="truncate font-medium">{{ item.name }}</span>
                   </span>
-                  <span class="flex shrink-0 items-center gap-1.5 text-[11px] text-[#8a8a94] dark:text-neutral-400">
+                  <span class="flex shrink-0 items-center gap-1.5 text-[11px] text-(--wui-color-text-secondary)">
                     <span class="tabular-nums">{{ item.resourceCount }}</span>
                   </span>
                 </button>
               </template>
 
               <template v-if="resourceCandidates.length > 0">
-                <div class="px-2.5 pt-2 pb-1 text-[11px] font-medium text-[#8a8a94] dark:text-neutral-400">资源</div>
+                <div class="px-2.5 pt-2 pb-1 text-[11px] font-medium text-(--wui-color-text-secondary)">资源</div>
                 <button
                   v-for="(item, rIdx) in resourceCandidates"
                   :key="`res-${item.id}`"
@@ -354,8 +336,8 @@ defineExpose({
                   class="map-search-option flex w-full items-center justify-between gap-2 text-left text-xs transition-colors"
                   :class="
                     starCandidates.length + rIdx === activeIndex
-                      ? 'bg-[#1b1b20]/8 text-[#18181f] dark:bg-white/12 dark:text-white'
-                      : 'text-[#3c3c46] hover:bg-[#1b1b20]/5 dark:text-neutral-200 dark:hover:bg-white/8'
+                      ? 'bg-(--wui-color-state-layer-active) text-(--wui-color-text)'
+                      : 'text-(--wui-color-text) hover:bg-(--wui-color-state-layer-hover)'
                   "
                   @mouseenter="activeIndex = starCandidates.length + rIdx"
                   @click="selectCandidate(item)"
@@ -364,7 +346,7 @@ defineExpose({
                     <web-ui-icon :icon="resourceIcon(item.resourceKind)" :size="14" class="shrink-0 opacity-75" />
                     <span class="truncate font-medium">{{ item.title }}</span>
                   </span>
-                  <span class="shrink-0 text-[11px] text-[#8a8a94] dark:text-neutral-400">
+                  <span class="shrink-0 text-[11px] text-(--wui-color-text-secondary)">
                     {{ item.kind === 'comet' ? '未标记' : item.shared ? '共享' : '资源' }}
                   </span>
                 </button>

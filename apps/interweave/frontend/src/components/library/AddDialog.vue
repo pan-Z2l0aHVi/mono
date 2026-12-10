@@ -653,7 +653,7 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
                   </div>
                   <div class="flex min-w-0 flex-wrap items-center gap-1.5">
                     <span
-                      class="min-w-0 wrap-anywhere text-xs leading-4 text-(--interweave-text-tertiary)"
+                      class="min-w-0 wrap-anywhere text-xs leading-4 text-(--wui-color-text-secondary)"
                       :title="item.location"
                       :class="item.kind === 'url' ? 'text-(--wui-color-accent) underline' : ''"
                     >

@@ -5,8 +5,6 @@ import {
   heroiconsBarsArrowDown16Solid,
   heroiconsBarsArrowUp16Solid,
   keylineIconsFilter,
-  lucideChevronLeft,
-  lucideChevronRight,
   lucideLayoutGrid,
   lucideListRestart,
   lucideRotateCwClock,
@@ -18,6 +16,7 @@ import {
 import { useElementSize } from '@vueuse/core'
 import { computed, nextTick, ref } from 'vue'
 
+import PageHistoryNav from '@/components/PageHistoryNav.vue'
 import { focusLitControl } from '@/composables/useEditorFocusRestore'
 import { useExpandingField } from '@/composables/useExpandingField'
 import { webUiClearLabel } from '@/i18n'
@@ -166,22 +165,19 @@ function formatSourceLabel(value: SourceType) {
   <div ref="toolbarRef" class="w-full">
     <!-- 主 Header 行：桌面端左侧导航 + 中间居中分段控制器 + 右侧工具簇；移动端仅保留右侧工具簇 -->
     <div
-      class="relative isolate flex gap-3 items-center px-8 py-3 mobile:px-3 mobile:pl-[calc(var(--wui-layout-mobile-toggle-left,8px)+44px)]"
+      class="relative isolate flex gap-4 items-center px-8 py-3 mobile:px-3 mobile:pl-[calc(var(--wui-layout-mobile-toggle-left,8px)+44px)]"
     >
       <div data-window-drag aria-hidden="true" class="absolute inset-0 -z-10 select-none" />
 
       <div
-        v-if="!mobile"
-        class="pointer-events-none [&>*]:pointer-events-auto flex items-center gap-2 shrink-0 flex-1 min-w-0"
+        class="pointer-events-none [&>*]:pointer-events-auto flex items-center gap-2 shrink-0 flex-1 min-w-0 mobile:hidden"
       >
-        <web-ui-button-group aria-label="页面导航">
-          <web-ui-button icon variant="glass" aria-label="后退" :disabled="!canGoBack" @click="emit('back')">
-            <web-ui-icon :icon="lucideChevronLeft" />
-          </web-ui-button>
-          <web-ui-button icon variant="glass" aria-label="前进" :disabled="!canGoForward" @click="emit('forward')">
-            <web-ui-icon :icon="lucideChevronRight" />
-          </web-ui-button>
-        </web-ui-button-group>
+        <PageHistoryNav
+          :can-go-back="canGoBack"
+          :can-go-forward="canGoForward"
+          @back="emit('back')"
+          @forward="emit('forward')"
+        />
       </div>
 
       <div
@@ -204,7 +200,7 @@ function formatSourceLabel(value: SourceType) {
 
       <div
         ref="controlsRef"
-        class="pointer-events-none [&>*]:pointer-events-auto flex min-w-0 gap-2.5 items-center justify-end flex-1"
+        class="pointer-events-none [&>*]:pointer-events-auto flex min-w-0 gap-3 items-center justify-end flex-1"
       >
         <template v-if="!selectionMode">
           <web-ui-button v-if="!(searchOpen && mobile)" ref="selectButtonRef" @click="handleSelectionToggle">
