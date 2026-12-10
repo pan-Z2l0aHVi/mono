@@ -720,7 +720,7 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
 
     <div
       v-if="!loading && folders.length === 0"
-      class="flex flex-1 items-center justify-center rounded-[18px] bg-(--wui-color-surface,#fff) px-[15px] py-6"
+      class="flex flex-1 items-center justify-center rounded-[18px] bg-(--wui-color-surface,#fff) px-4 py-6"
     >
       <web-ui-empty
         title="尚未添加同步文件夹"
@@ -915,21 +915,27 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
         closable
         aria-dialog-label="过滤规则"
         :aria-close-label="webUiCloseLabel()"
-        class="[--wui-dialog-width:min(90vw,480px)] [--wui-dialog-inline-padding:20px] [--wui-dialog-padding:initial] [--wui-dialog-padding-top:20px] [--wui-dialog-padding-bottom:14px] [--wui-dialog-desc-focus-padding:6px] [--wui-dialog-desc-gap:16px] [--wui-dialog-title-gap:8px] [--wui-dialog-max-height:max(0px,calc(min(90vh,520px)_-_162px_-_var(--wui-control-size,36px)))]"
+        class="[--wui-dialog-width:min(90vw,480px)] [--wui-dialog-inline-padding:20px] [--wui-dialog-padding:initial] [--wui-dialog-padding-top:20px] [--wui-dialog-padding-bottom:14px] [--wui-dialog-desc-focus-padding:6px] [--wui-dialog-desc-gap:16px] [--wui-dialog-title-gap:8px] [--wui-dialog-max-height:max(0px,calc(min(90vh,520px)_-_110px_-_var(--wui-control-size,36px)))]"
         @open-change="handleExclusionsOpenChange"
       >
-        <div slot="header" class="relative z-1 -mr-[38px] flex w-[calc(100%+38px)] flex-col gap-4 font-normal">
-          <div class="flex min-w-0 items-baseline gap-2 pr-10">
-            <h2 class="m-0 shrink-0 font-semibold text-(--wui-color-text)">过滤规则</h2>
-            <web-ui-middle-ellipsis
-              v-if="renderedExclusionsFolder"
-              class="min-w-0 flex-1 text-xs font-normal text-(--wui-color-text-secondary)"
-              :text="folderDisplayName(renderedExclusionsFolder.root_path)"
-              :aria-label="folderDisplayName(renderedExclusionsFolder.root_path)"
-              role="text"
-            />
-          </div>
-          <web-ui-segmented :value="exclusionsTab" aria-label="过滤规则分区" @change="handleExclusionsTabChange">
+        <div slot="header" class="flex min-w-0 items-baseline gap-2 font-normal">
+          <h2 class="m-0 shrink-0 font-semibold text-(--wui-color-text)">过滤规则</h2>
+          <web-ui-middle-ellipsis
+            v-if="renderedExclusionsFolder"
+            class="min-w-0 flex-1 text-xs font-normal text-(--wui-color-text-secondary)"
+            :text="folderDisplayName(renderedExclusionsFolder.root_path)"
+            :aria-label="folderDisplayName(renderedExclusionsFolder.root_path)"
+            role="text"
+          />
+        </div>
+
+        <div v-if="renderedExclusionsFolder" class="flex h-(--wui-dialog-max-height) min-h-0 flex-col gap-3">
+          <web-ui-segmented
+            class="shrink-0"
+            :value="exclusionsTab"
+            aria-label="过滤规则分区"
+            @change="handleExclusionsTabChange"
+          >
             <web-ui-segmented-trigger value="manual">
               <span class="inline-block w-[calc((min(90vw,480px)_-_96px)/2)] text-center">排除列表</span>
             </web-ui-segmented-trigger>
@@ -939,9 +945,6 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
               }}</span>
             </web-ui-segmented-trigger>
           </web-ui-segmented>
-        </div>
-
-        <div v-if="renderedExclusionsFolder" class="flex h-(--wui-dialog-max-height) min-h-0 flex-col">
           <div v-if="exclusionsTab === 'manual'" class="flex min-h-0 flex-1 flex-col">
             <div class="mx-3.5 mb-1.5 flex shrink-0 items-center gap-1">
               <span class="text-xs text-(--wui-color-text-secondary)">已排除的文件和文件夹</span>
@@ -953,7 +956,7 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
 
             <div
               v-if="manualExclusions.length === 0"
-              class="flex min-h-0 flex-1 items-center justify-center rounded-[18px] bg-(--wui-color-surface,#fff) px-[15px] py-6"
+              class="flex min-h-0 flex-1 items-center justify-center rounded-[18px] bg-(--wui-color-surface,#fff) px-4 py-6"
             >
               <web-ui-empty
                 title="暂无排除项"
@@ -969,7 +972,7 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
               <div
                 v-for="item in manualExclusions"
                 :key="item.id"
-                class="exclusion-card-row relative box-border flex min-h-11 items-center justify-between gap-2.5 px-[15px] py-1.5"
+                class="exclusion-card-row relative box-border flex min-h-11 items-center justify-between gap-2.5 px-4 py-1.5"
               >
                 <div class="flex min-w-0 flex-1 items-center gap-2.5">
                   <FolderTileIcon v-if="item.kind === 'dir'" />
@@ -1020,7 +1023,7 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
 
             <div
               v-if="deletedFileExclusions.length === 0"
-              class="flex min-h-0 flex-1 items-center justify-center rounded-[18px] bg-(--wui-color-surface,#fff) px-[15px] py-6"
+              class="flex min-h-0 flex-1 items-center justify-center rounded-[18px] bg-(--wui-color-surface,#fff) px-4 py-6"
             >
               <web-ui-empty
                 title="暂无已移除文件"
@@ -1036,7 +1039,7 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
               <div
                 v-for="item in deletedFileExclusions"
                 :key="item.id"
-                class="exclusion-card-row relative box-border flex min-h-11 items-center justify-between gap-2.5 px-[15px] py-1.5"
+                class="exclusion-card-row relative box-border flex min-h-11 items-center justify-between gap-2.5 px-4 py-1.5"
               >
                 <div class="flex min-w-0 flex-1 items-center gap-2.5">
                   <ResourceThumbnail
@@ -1163,8 +1166,8 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
 
   position: absolute;
   top: 0;
-  right: 15px;
-  left: 15px;
+  right: 16px;
+  left: 16px;
 
   height: 1px;
 

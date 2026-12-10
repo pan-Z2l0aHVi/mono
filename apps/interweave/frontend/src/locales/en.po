@@ -2011,7 +2011,6 @@ msgid "网络链接"
 msgstr "Web Links"
 
 #: src/components/gallery/GalleryToolbar.vue
-#: src/components/gallery/GalleryToolbar.vue
 msgid "媒体类型筛选"
 msgstr "Filter by media type"
 
@@ -2224,3 +2223,7 @@ msgstr "No media to display yet. Add images, videos, or audio in your Library an
 #: src/pages/gallery/index.vue
 msgid "试试放宽标签、格式或类型筛选条件。"
 msgstr "Try broadening your tag, format, or type filters."
+
+#: src/pages/gallery/index.vue
+msgid "标签匹配模式"
+msgstr "Tag match mode"

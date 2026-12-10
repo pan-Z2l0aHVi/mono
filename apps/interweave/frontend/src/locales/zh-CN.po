@@ -2011,7 +2011,6 @@ msgid "网络链接"
 msgstr "网络链接"
 
 #: src/components/gallery/GalleryToolbar.vue
-#: src/components/gallery/GalleryToolbar.vue
 msgid "媒体类型筛选"
 msgstr "媒体类型筛选"
 
@@ -2224,3 +2223,7 @@ msgstr "暂无可展示的媒体文件，前往资源库添加图片、视频或
 #: src/pages/gallery/index.vue
 msgid "试试放宽标签、格式或类型筛选条件。"
 msgstr "试试放宽标签、格式或类型筛选条件。"
+
+#: src/pages/gallery/index.vue
+msgid "标签匹配模式"
+msgstr "标签匹配模式"

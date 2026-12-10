@@ -219,7 +219,7 @@ The `input` / `change` dispatched by group members are not forwarded; the group 
 
 ### Layout
 
-The host height is set by its content and does not inherit the page line height; `--wui-selection-control-size` (`18px`) sets the indicator width and height, and alignment with adjacent text is fixed at `vertical-align: middle`.
+The host height is set by its content and does not inherit the page line height; `--wui-selection-control-size` (`18px`) sets the indicator width and height, and alignment with adjacent text is fixed at `vertical-align: middle`. Override `--wui-checkbox-radius` (default `6px`) to customize the indicator corner radius (for example `9999px` for a circular selection badge).
 
 `<web-ui-radio>` follows the same rules.
 

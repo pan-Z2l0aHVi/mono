@@ -182,7 +182,7 @@ function copyLocation(location: string) {
         资源详情
       </div>
       <div class="detail-scroll pb-4">
-        <div class="detail-profile flex items-center gap-[15px] py-3">
+        <div class="detail-profile flex items-center gap-4 py-3">
           <ResourceThumbnail
             class="!size-[76px] !rounded-[18px]"
             :kind="renderedResource.kind"
@@ -286,7 +286,7 @@ function copyLocation(location: string) {
           <div
             v-for="itemSource in renderedResource.sources"
             :key="itemSource.id"
-            class="detail-source grid grid-cols-[minmax(0,1fr)_36px] items-center gap-x-2 gap-y-[5px] px-[15px] py-2.5 [&+.detail-source]:border-t [&+.detail-source]:border-(--interweave-divider)"
+            class="detail-source grid grid-cols-[minmax(0,1fr)_36px] items-center gap-x-2 gap-y-[5px] px-4 py-2.5 [&+.detail-source]:border-t [&+.detail-source]:border-(--interweave-divider)"
           >
             <strong class="text-sm font-normal text-(--wui-color-text)">{{
               sourceTypeDisplayLabel(itemSource)
@@ -318,7 +318,7 @@ function copyLocation(location: string) {
         </div>
         <p class="detail-caption mx-3.5 mt-4 mb-1.5 text-xs text-(--wui-color-text-secondary)">详细信息</p>
         <div class="detail-group mb-3 overflow-hidden rounded-[18px] bg-(--wui-color-surface)">
-          <div class="detail-row relative box-border flex min-h-10 items-center gap-2.5 px-[15px] py-2 text-xs">
+          <div class="detail-row relative box-border flex min-h-10 items-center gap-2.5 px-4 py-2 text-xs">
             <span class="flex-1 text-sm text-(--wui-color-text)">类型</span
             ><small class="text-right text-(--wui-color-text-secondary) [font-size:inherit]">{{
               resourceKindLabel(renderedResource.kind)
@@ -326,20 +326,20 @@ function copyLocation(location: string) {
           </div>
           <div
             v-if="renderedResource.sizeBytes !== null"
-            class="detail-row relative box-border flex min-h-10 items-center gap-2.5 px-[15px] py-2 text-xs"
+            class="detail-row relative box-border flex min-h-10 items-center gap-2.5 px-4 py-2 text-xs"
           >
             <span class="flex-1 text-sm text-(--wui-color-text)">大小</span
             ><small :class="['text-right text-(--wui-color-text-secondary) [font-size:inherit]', MONO_DIGITS_CLASS]">{{
               formatSize(renderedResource.sizeBytes)
             }}</small>
           </div>
-          <div class="detail-row relative box-border flex min-h-10 items-center gap-2.5 px-[15px] py-2 text-xs">
+          <div class="detail-row relative box-border flex min-h-10 items-center gap-2.5 px-4 py-2 text-xs">
             <span class="flex-1 text-sm text-(--wui-color-text)">创建于</span
             ><small class="text-right text-(--wui-color-text-secondary) [font-size:inherit]"
               ><MonoDigits :text="formatDate(renderedResource.createdAt)"
             /></small>
           </div>
-          <div class="detail-row relative box-border flex min-h-10 items-center gap-2.5 px-[15px] py-2 text-xs">
+          <div class="detail-row relative box-border flex min-h-10 items-center gap-2.5 px-4 py-2 text-xs">
             <span class="flex-1 text-sm text-(--wui-color-text)">最后修改于</span
             ><small class="text-right text-(--wui-color-text-secondary) [font-size:inherit]"
               ><MonoDigits :text="formatDate(renderedResource.updatedAt)"
@@ -348,7 +348,7 @@ function copyLocation(location: string) {
         </div>
         <p class="detail-caption mx-3.5 mt-4 mb-1.5 text-xs text-(--wui-color-text-secondary)">标签</p>
         <div
-          class="detail-group mb-3 overflow-hidden rounded-[18px] bg-(--wui-color-surface) detail-tags flex min-h-10 box-border items-center gap-1.5 px-[15px] py-1.5"
+          class="detail-group mb-3 overflow-hidden rounded-[18px] bg-(--wui-color-surface) detail-tags flex min-h-10 box-border items-center gap-1.5 px-4 py-1.5"
         >
           <div class="detail-tags-list flex min-w-0 flex-1 flex-wrap gap-1.5">
             <span v-if="!renderedResource.tags.length" class="text-sm text-(--wui-color-text-secondary)"
@@ -367,7 +367,7 @@ function copyLocation(location: string) {
         </div>
         <p class="detail-caption mx-3.5 mt-4 mb-1.5 text-xs text-(--wui-color-text-secondary)">备注</p>
         <web-ui-textarea
-          class="mb-3 rounded-[18px] bg-(--wui-color-surface) caret-(--detail-accent) transition-[background-color] duration-(--wui-duration-press) hover:bg-[color-mix(in_srgb,black_5%,var(--wui-color-surface))] dark:hover:bg-[color-mix(in_srgb,white_8%,var(--wui-color-surface))] [--wui-space-3:15px] [--wui-color-accent:transparent] [--wui-color-focus-ring:transparent]"
+          class="mb-3 rounded-[18px] bg-(--wui-color-surface) caret-(--detail-accent) transition-[background-color] duration-(--wui-duration-press) hover:bg-[color-mix(in_srgb,black_5%,var(--wui-color-surface))] dark:hover:bg-[color-mix(in_srgb,white_8%,var(--wui-color-surface))] [--wui-space-3:16px] [--wui-color-accent:transparent] [--wui-color-focus-ring:transparent]"
           variant="ghost"
           :value="renderedResource.note"
           :rows="2"
@@ -381,7 +381,7 @@ function copyLocation(location: string) {
         <div class="detail-group mb-3 rounded-[18px] bg-(--wui-color-surface) detail-delete">
           <button
             type="button"
-            class="min-h-10 w-full rounded-[18px] border-0 bg-transparent px-[15px] py-2 text-left text-(--wui-color-danger) [font:inherit] hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)"
+            class="min-h-10 w-full rounded-[18px] border-0 bg-transparent px-4 py-2 text-left text-(--wui-color-danger) [font:inherit] hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)"
             @click="emit('delete', renderedResource)"
           >
             删除资源
@@ -398,8 +398,8 @@ function copyLocation(location: string) {
 
   position: absolute;
   top: 0;
-  right: 15px;
-  left: 15px;
+  right: 16px;
+  left: 16px;
 
   height: 1px;
 

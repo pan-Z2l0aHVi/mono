@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import appScrollbarsOptions from '@greypan/app-scrollbars'
 import type {
   WebUiDialog,
   WebUiEvent,
@@ -10,6 +11,7 @@ import type {
 } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui'
 import { lucideRefreshCw } from '@greypan/web-ui/icons'
+import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { storeToRefs } from 'pinia'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 
@@ -49,7 +51,7 @@ const {
 const settingsGroupClass = 'mb-3 overflow-hidden rounded-[18px] bg-(--wui-color-surface,#fff) last:mb-0'
 const settingsCaptionClass = 'mx-3.5 mt-3 mb-1.5 text-xs text-(--wui-color-text-secondary) first:mt-1'
 const settingsRowClass =
-  'settings-card-row relative box-border flex min-h-10 items-center justify-between gap-4 px-[15px] py-1'
+  'settings-card-row relative box-border flex min-h-10 items-center justify-between gap-4 px-4 py-1'
 
 type SettingsTab = 'general' | 'appearance' | 'library'
 
@@ -282,270 +284,276 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
     closable
     aria-dialog-label="设置"
     :aria-close-label="webUiCloseLabel()"
-    class="[--wui-dialog-width:min(90vw,480px)] [--wui-dialog-inline-padding:20px] [--wui-dialog-padding:initial] [--wui-dialog-padding-top:20px] [--wui-dialog-padding-bottom:14px] [--wui-dialog-desc-focus-padding:6px] [--wui-dialog-desc-gap:6px] [--wui-dialog-max-height:max(0px,calc(min(90vh,520px)_-_160px))]"
+    class="[--wui-dialog-width:min(90vw,480px)] [--wui-dialog-inline-padding:20px] [--wui-dialog-padding:initial] [--wui-dialog-padding-top:20px] [--wui-dialog-padding-bottom:14px] [--wui-dialog-desc-focus-padding:6px] [--wui-dialog-desc-gap:6px] [--wui-dialog-max-height:max(0px,calc(min(90vh,520px)_-_108px))]"
     @open-change="handleOpenChange"
   >
-    <div slot="header" class="relative z-1 -mr-[38px] flex w-[calc(100%+38px)] flex-col gap-4 font-normal">
-      <h2 class="m-0 font-semibold text-(--wui-color-text)">设置</h2>
-      <web-ui-segmented :value="activeTab" aria-label="设置分区" @change="handleTabChange">
+    <h2 slot="header" class="m-0 font-semibold text-(--wui-color-text)">设置</h2>
+
+    <div class="flex h-(--wui-dialog-max-height) min-h-0 flex-col gap-3">
+      <web-ui-segmented class="shrink-0" :value="activeTab" aria-label="设置分区" @change="handleTabChange">
         <web-ui-segmented-trigger v-for="tab in TABS" :key="tab.value" :value="tab.value">
           <span class="inline-block w-[calc((min(90vw,480px)_-_120px)/3)] text-center">{{ tab.label }}</span>
         </web-ui-segmented-trigger>
       </web-ui-segmented>
-    </div>
 
-    <div class="flex min-h-(--wui-dialog-max-height) flex-col">
-      <!-- 通用：「语言」放在首位，其下为托盘行为与可折叠的本地 MCP 服务配置。 -->
-      <div v-if="activeTab === 'general'" class="flex flex-col">
-        <p :class="settingsCaptionClass">通用</p>
-        <div :class="settingsGroupClass">
-          <div :class="settingsRowClass">
-            <span class="text-sm text-(--wui-color-text)">语言</span>
-            <web-ui-select
-              portal
-              variant="ghost"
-              align="right"
-              placement="bottom-end"
-              :value="locale"
-              aria-label="语言"
-              class="[--wui-input-width:auto]"
-              @change="handleLocaleChange"
-            >
-              <web-ui-option v-for="item in LOCALE_OPTIONS" :key="item.value" :value="item.value">
-                {{ item.label }}
-              </web-ui-option>
-            </web-ui-select>
-          </div>
-
-          <div :class="settingsRowClass">
-            <span class="text-sm text-(--wui-color-text)">关闭时最小化到托盘</span>
-            <web-ui-switch
-              :checked="minimizeToTrayOnClose"
-              aria-label="关闭时最小化到托盘"
-              @change="handleMinimizeToTrayOnCloseChange"
-            />
-          </div>
-
-          <div :class="settingsRowClass">
-            <div class="flex min-w-0 items-center gap-1">
-              <span class="text-sm text-(--wui-color-text)">开机自启</span>
-              <HelpTooltip
-                content="在 macOS 和 Windows 开机登录后自动启动应用；若已开启「关闭时最小化到托盘」，将以轻量模式在托盘后台启动，不打开主窗口"
-                label="开机自启说明"
-              />
-            </div>
-            <web-ui-switch :checked="autoLaunch" aria-label="开机自启" @change="handleAutoLaunchChange" />
-          </div>
-        </div>
-
-        <p :class="settingsCaptionClass">网络</p>
-        <div :class="settingsGroupClass">
-          <div :class="settingsRowClass">
-            <div class="flex min-w-0 items-center gap-1">
-              <span class="text-sm text-(--wui-color-text)">自动检查更新</span>
-              <HelpTooltip
-                content="每次启动应用时在后台检查是否有新版本，发现新版本时自动弹出更新提示"
-                label="自动检查更新说明"
-              />
-            </div>
-            <web-ui-switch
-              :checked="autoCheckUpdates"
-              aria-label="自动检查更新"
-              @change="handleAutoCheckUpdatesChange"
-            />
-          </div>
-        </div>
-
-        <p :class="settingsCaptionClass">MCP 服务</p>
-        <div :class="settingsGroupClass">
-          <div :class="settingsRowClass">
-            <div class="flex min-w-0 items-center gap-1">
-              <span class="text-sm text-(--wui-color-text)">启用 MCP 服务</span>
-              <HelpTooltip
-                content="允许外部 AI 客户端通过本地 MCP 协议连接本 APP。仅建议在受信任的环境开启"
-                label="启用 MCP 服务说明"
-              />
-            </div>
-            <web-ui-switch :checked="mcpEnabled" aria-label="启用 MCP 服务" @change="handleMCPEnabledChange" />
-          </div>
-
-          <web-ui-collapse :open="mcpEnabled">
-            <div slot="content" class="text-[12px]">
-              <div
-                class="settings-card-row relative box-border flex min-h-10 min-w-0 flex-col justify-center gap-1.5 px-[15px] py-1.5"
-              >
-                <div class="flex min-w-0 items-center justify-between gap-3">
-                  <span class="text-sm text-(--wui-color-text)">服务状态</span>
-                  <div class="flex min-w-0 items-center gap-2">
-                    <span
-                      class="inline-flex items-center gap-1.5 text-[12px] font-medium text-(--wui-color-text-secondary)"
-                    >
-                      <span
-                        class="inline-block size-1.5 shrink-0 rounded-full"
-                        :class="mcpStatusDotClass"
-                        aria-hidden="true"
-                      />
-                      <span>{{ mcpStatusLabel }}</span>
-                    </span>
-                    <web-ui-button
-                      v-if="mcpStatus.lastError"
-                      variant="ghost"
-                      size="24"
-                      class="[--wui-font-size:12px]"
-                      :loading="mcpRetrying"
-                      aria-label="重试启动 MCP 服务"
-                      @click="handleRetryMCP"
-                    >
-                      <web-ui-icon slot="prefix" :icon="lucideRefreshCw" :size="12" />
-                      重试
-                    </web-ui-button>
-                  </div>
-                </div>
-                <p
-                  v-if="mcpStatus.lastError"
-                  class="m-0 min-w-0 break-all text-[12px] leading-4 text-(--wui-color-danger,#e43535)"
+      <OverlayScrollbarsComponent
+        :options="appScrollbarsOptions"
+        class="min-h-0 flex-1 overflow-y-auto [--app-scrollbar-padding-axis:12px]"
+      >
+        <div class="flex min-h-full flex-col">
+          <!-- 通用：「语言」放在首位，其下为托盘行为与可折叠的本地 MCP 服务配置。 -->
+          <div v-if="activeTab === 'general'" class="flex flex-col">
+            <p :class="settingsCaptionClass">通用</p>
+            <div :class="settingsGroupClass">
+              <div :class="settingsRowClass">
+                <span class="text-sm text-(--wui-color-text)">语言</span>
+                <web-ui-select
+                  portal
+                  variant="ghost"
+                  align="right"
+                  placement="bottom-end"
+                  :value="locale"
+                  aria-label="语言"
+                  class="[--wui-input-width:auto]"
+                  @change="handleLocaleChange"
                 >
-                  {{ mcpStatus.lastError }}
-                </p>
+                  <web-ui-option v-for="item in LOCALE_OPTIONS" :key="item.value" :value="item.value">
+                    {{ item.label }}
+                  </web-ui-option>
+                </web-ui-select>
               </div>
 
-              <div
-                class="settings-card-row relative box-border flex min-h-10 min-w-0 items-center justify-between gap-3 px-[15px] py-1"
-              >
-                <span class="text-sm text-(--wui-color-text)">监听端口</span>
-                <web-ui-input-number
-                  variant="ghost"
-                  :value="mcpPortDraft"
-                  :min="1024"
-                  :max="65535"
-                  :step="1"
-                  aria-label="MCP 端口"
-                  class="[--wui-input-width:136px]"
-                  @input="handleMCPPortInput"
-                  @change="handleMCPPortChange"
+              <div :class="settingsRowClass">
+                <span class="text-sm text-(--wui-color-text)">关闭时最小化到托盘</span>
+                <web-ui-switch
+                  :checked="minimizeToTrayOnClose"
+                  aria-label="关闭时最小化到托盘"
+                  @change="handleMinimizeToTrayOnCloseChange"
                 />
               </div>
 
-              <div
-                v-if="mcpEndpointUrl"
-                class="settings-card-row relative box-border flex min-h-10 min-w-0 items-center justify-between gap-3 px-[15px] py-1"
-              >
-                <span class="shrink-0 text-sm text-(--wui-color-text)">服务地址</span>
+              <div :class="settingsRowClass">
                 <div class="flex min-w-0 items-center gap-1">
-                  <code
-                    class="min-w-0 truncate rounded-full bg-black/5 px-1 py-0 font-mono text-[12px] text-(--wui-color-text-secondary) dark:bg-white/8"
-                    >{{ mcpEndpointUrl }}</code
-                  >
-                  <CopyIconButton
-                    :copied="mcpEndpointCopied"
-                    :tooltip="mcpEndpointCopied ? '已复制' : '复制地址'"
-                    :label="mcpEndpointCopied ? '已复制 MCP 服务地址' : '复制 MCP 服务地址'"
-                    @copy="copyMCPEndpoint"
+                  <span class="text-sm text-(--wui-color-text)">开机自启</span>
+                  <HelpTooltip
+                    content="在 macOS 和 Windows 开机登录后自动启动应用；若已开启「关闭时最小化到托盘」，将以轻量模式在托盘后台启动，不打开主窗口"
+                    label="开机自启说明"
                   />
                 </div>
+                <web-ui-switch :checked="autoLaunch" aria-label="开机自启" @change="handleAutoLaunchChange" />
               </div>
             </div>
-          </web-ui-collapse>
-        </div>
-      </div>
 
-      <div v-else-if="activeTab === 'appearance'" class="flex flex-col">
-        <!--
+            <p :class="settingsCaptionClass">网络</p>
+            <div :class="settingsGroupClass">
+              <div :class="settingsRowClass">
+                <div class="flex min-w-0 items-center gap-1">
+                  <span class="text-sm text-(--wui-color-text)">自动检查更新</span>
+                  <HelpTooltip
+                    content="每次启动应用时在后台检查是否有新版本，发现新版本时自动弹出更新提示"
+                    label="自动检查更新说明"
+                  />
+                </div>
+                <web-ui-switch
+                  :checked="autoCheckUpdates"
+                  aria-label="自动检查更新"
+                  @change="handleAutoCheckUpdatesChange"
+                />
+              </div>
+            </div>
+
+            <p :class="settingsCaptionClass">MCP 服务</p>
+            <div :class="settingsGroupClass">
+              <div :class="settingsRowClass">
+                <div class="flex min-w-0 items-center gap-1">
+                  <span class="text-sm text-(--wui-color-text)">启用 MCP 服务</span>
+                  <HelpTooltip
+                    content="允许外部 AI 客户端通过本地 MCP 协议连接本 APP。仅建议在受信任的环境开启"
+                    label="启用 MCP 服务说明"
+                  />
+                </div>
+                <web-ui-switch :checked="mcpEnabled" aria-label="启用 MCP 服务" @change="handleMCPEnabledChange" />
+              </div>
+
+              <web-ui-collapse :open="mcpEnabled">
+                <div slot="content" class="text-xs">
+                  <div
+                    class="settings-card-row relative box-border flex min-h-10 min-w-0 flex-col justify-center gap-1.5 px-4 py-1.5"
+                  >
+                    <div class="flex min-w-0 items-center justify-between gap-3">
+                      <span class="text-sm text-(--wui-color-text)">服务状态</span>
+                      <div class="flex min-w-0 items-center gap-2">
+                        <span
+                          class="inline-flex items-center gap-1.5 text-xs font-medium text-(--wui-color-text-secondary)"
+                        >
+                          <span
+                            class="inline-block size-1.5 shrink-0 rounded-full"
+                            :class="mcpStatusDotClass"
+                            aria-hidden="true"
+                          />
+                          <span>{{ mcpStatusLabel }}</span>
+                        </span>
+                        <web-ui-button
+                          v-if="mcpStatus.lastError"
+                          variant="ghost"
+                          size="24"
+                          class="[--wui-font-size:12px]"
+                          :loading="mcpRetrying"
+                          aria-label="重试启动 MCP 服务"
+                          @click="handleRetryMCP"
+                        >
+                          <web-ui-icon slot="prefix" :icon="lucideRefreshCw" :size="12" />
+                          重试
+                        </web-ui-button>
+                      </div>
+                    </div>
+                    <p
+                      v-if="mcpStatus.lastError"
+                      class="m-0 min-w-0 break-all text-xs leading-4 text-(--wui-color-danger,#e43535)"
+                    >
+                      {{ mcpStatus.lastError }}
+                    </p>
+                  </div>
+
+                  <div
+                    class="settings-card-row relative box-border flex min-h-10 min-w-0 items-center justify-between gap-3 px-4 py-1"
+                  >
+                    <span class="text-sm text-(--wui-color-text)">监听端口</span>
+                    <web-ui-input-number
+                      variant="ghost"
+                      :value="mcpPortDraft"
+                      :min="1024"
+                      :max="65535"
+                      :step="1"
+                      aria-label="MCP 端口"
+                      class="[--wui-input-width:136px]"
+                      @input="handleMCPPortInput"
+                      @change="handleMCPPortChange"
+                    />
+                  </div>
+
+                  <div
+                    v-if="mcpEndpointUrl"
+                    class="settings-card-row relative box-border flex min-h-10 min-w-0 items-center justify-between gap-3 px-4 py-1"
+                  >
+                    <span class="shrink-0 text-sm text-(--wui-color-text)">服务地址</span>
+                    <div class="flex min-w-0 items-center gap-1">
+                      <code
+                        class="min-w-0 truncate rounded-full bg-black/5 px-1 py-0 font-mono text-xs text-(--wui-color-text-secondary) dark:bg-white/8"
+                        >{{ mcpEndpointUrl }}</code
+                      >
+                      <CopyIconButton
+                        :copied="mcpEndpointCopied"
+                        :tooltip="mcpEndpointCopied ? '已复制' : '复制地址'"
+                        :label="mcpEndpointCopied ? '已复制 MCP 服务地址' : '复制 MCP 服务地址'"
+                        @copy="copyMCPEndpoint"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </web-ui-collapse>
+            </div>
+          </div>
+
+          <div v-else-if="activeTab === 'appearance'" class="flex flex-col">
+            <!--
           主题三态切到 system 时 web-ui-theme 走自己的圆形揭示过渡：那个动画跟着
           resolved appearance 的变化跑，宿主只改 appearance attribute，不绕过它。
         -->
-        <p :class="settingsCaptionClass">显示</p>
-        <div :class="settingsGroupClass">
-          <div :class="settingsRowClass">
-            <span class="text-sm text-(--wui-color-text)">主题</span>
-            <web-ui-segmented
-              :value="appearance"
-              aria-label="主题模式"
-              variant="raised"
-              @change="handleAppearanceChange"
-            >
-              <web-ui-segmented-trigger v-for="item in THEME_APPEARANCES" :key="item.value" :value="item.value">
-                {{ item.label }}
-              </web-ui-segmented-trigger>
-            </web-ui-segmented>
-          </div>
+            <p :class="settingsCaptionClass">显示</p>
+            <div :class="settingsGroupClass">
+              <div :class="settingsRowClass">
+                <span class="text-sm text-(--wui-color-text)">主题</span>
+                <web-ui-segmented
+                  :value="appearance"
+                  aria-label="主题模式"
+                  variant="raised"
+                  @change="handleAppearanceChange"
+                >
+                  <web-ui-segmented-trigger v-for="item in THEME_APPEARANCES" :key="item.value" :value="item.value">
+                    {{ item.label }}
+                  </web-ui-segmented-trigger>
+                </web-ui-segmented>
+              </div>
 
-          <fieldset
-            class="settings-card-row relative box-border m-0 flex min-h-10 flex-wrap items-center justify-between gap-3 border-0 px-[15px] py-1"
-          >
-            <legend class="sr-only">颜色</legend>
-            <span class="text-sm text-(--wui-color-text)" aria-hidden="true">颜色</span>
-            <div class="flex flex-wrap items-center justify-end">
-              <label
-                v-for="preset in presets"
-                :key="preset.value"
-                class="relative grid size-8 shrink-0 cursor-pointer place-items-center"
+              <fieldset
+                class="settings-card-row relative box-border m-0 flex min-h-10 flex-wrap items-center justify-between gap-3 border-0 px-4 py-1"
               >
-                <input
-                  type="radio"
-                  name="accent"
-                  :value="preset.value"
-                  :checked="accent === preset.value"
-                  :tabindex="accent === preset.value ? 0 : -1"
-                  :aria-label="`强调色 ${preset.label}`"
-                  class="peer absolute inset-0 size-full cursor-pointer opacity-0"
-                  @change="pickAccent(preset.value)"
-                />
-                <span
-                  class="size-5 rounded-full peer-checked:outline-2 peer-checked:outline-offset-2 peer-checked:outline-(--wui-color-accent) peer-focus-visible:ring-3 peer-focus-visible:ring-(--wui-color-focus-ring) peer-focus-visible:ring-offset-4"
-                  :style="{ backgroundColor: preset.value }"
-                  aria-hidden="true"
-                />
-              </label>
-            </div>
-          </fieldset>
+                <legend class="sr-only">颜色</legend>
+                <span class="text-sm text-(--wui-color-text)" aria-hidden="true">颜色</span>
+                <div class="flex flex-wrap items-center justify-end">
+                  <label
+                    v-for="preset in presets"
+                    :key="preset.value"
+                    class="relative grid size-8 shrink-0 cursor-pointer place-items-center"
+                  >
+                    <input
+                      type="radio"
+                      name="accent"
+                      :value="preset.value"
+                      :checked="accent === preset.value"
+                      :tabindex="accent === preset.value ? 0 : -1"
+                      :aria-label="`强调色 ${preset.label}`"
+                      class="peer absolute inset-0 size-full cursor-pointer opacity-0"
+                      @change="pickAccent(preset.value)"
+                    />
+                    <span
+                      class="size-5 rounded-full peer-checked:outline-2 peer-checked:outline-offset-2 peer-checked:outline-(--wui-color-accent) peer-focus-visible:ring-3 peer-focus-visible:ring-(--wui-color-focus-ring) peer-focus-visible:ring-offset-4"
+                      :style="{ backgroundColor: preset.value }"
+                      aria-hidden="true"
+                    />
+                  </label>
+                </div>
+              </fieldset>
 
-          <!--
+              <!--
             与其它设置行同一布局：标题与轨道同行，控件在右侧。轨道宽 224px，右端从内容右缘
             左移 10px（文案半宽 12px 减去刻度点 2px 内缩），于是最后一个刻度文案的右缘正好
             落在内容右缘，与其它控件的右缘对齐。文案以刻度点中心对齐，与刻度点相隔 8px，
             只写档位名，悬停时不显示文本光标。
           -->
-          <div
-            class="settings-card-row relative box-border flex min-h-10 items-center justify-between gap-4 px-[15px] pt-2 pb-7"
-          >
-            <span class="text-sm text-(--wui-color-text)">界面缩放</span>
-            <div class="relative mr-2.5 w-56 shrink-0">
-              <web-ui-slider
-                class="block [--wui-slider-width:100%]"
-                :min="zoomMin"
-                :max="zoomMax"
-                :step="zoomStep"
-                :value="zoom"
-                marks
-                aria-label="界面缩放"
-                @change="handleZoomChange"
-              />
               <div
-                class="absolute inset-x-0.5 top-full mt-3.5 h-4 cursor-default text-xs text-(--wui-color-text-secondary)"
+                class="settings-card-row relative box-border flex min-h-10 items-center justify-between gap-4 px-4 pt-2 pb-7"
               >
-                <span
-                  v-for="preset in zoomPresets"
-                  :key="preset.value"
-                  class="absolute top-0 whitespace-nowrap"
-                  :style="zoomTickStyle(preset.value)"
-                  >{{ preset.label }}</span
-                >
+                <span class="text-sm text-(--wui-color-text)">界面缩放</span>
+                <div class="relative mr-2.5 w-56 shrink-0">
+                  <web-ui-slider
+                    class="block [--wui-slider-width:100%]"
+                    :min="zoomMin"
+                    :max="zoomMax"
+                    :step="zoomStep"
+                    :value="zoom"
+                    marks
+                    aria-label="界面缩放"
+                    @change="handleZoomChange"
+                  />
+                  <div
+                    class="absolute inset-x-0.5 top-full mt-3.5 h-4 cursor-default text-xs text-(--wui-color-text-secondary)"
+                  >
+                    <span
+                      v-for="preset in zoomPresets"
+                      :key="preset.value"
+                      class="absolute top-0 whitespace-nowrap"
+                      :style="zoomTickStyle(preset.value)"
+                      >{{ preset.label }}</span
+                    >
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <p :class="settingsCaptionClass">无障碍</p>
+            <div :class="settingsGroupClass">
+              <div :class="settingsRowClass">
+                <span class="text-sm text-(--wui-color-text)">减少动画</span>
+                <web-ui-switch :checked="reducedMotion" aria-label="减少动画" @change="handleReducedMotionChange" />
               </div>
             </div>
           </div>
-        </div>
 
-        <p :class="settingsCaptionClass">无障碍</p>
-        <div :class="settingsGroupClass">
-          <div :class="settingsRowClass">
-            <span class="text-sm text-(--wui-color-text)">减少动画</span>
-            <web-ui-switch :checked="reducedMotion" aria-label="减少动画" @change="handleReducedMotionChange" />
-          </div>
+          <SyncFoldersSettings v-else />
         </div>
-      </div>
-
-      <SyncFoldersSettings v-else />
+      </OverlayScrollbarsComponent>
     </div>
   </web-ui-dialog>
 </template>
@@ -557,8 +565,8 @@ web-ui-collapse .settings-card-row::before,
 
   position: absolute;
   top: 0;
-  right: 15px;
-  left: 15px;
+  right: 16px;
+  left: 16px;
 
   height: 1px;
 

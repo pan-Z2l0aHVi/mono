@@ -79,7 +79,7 @@ const previewedImage = computed(() => {
     />
     <div class="grid min-w-0 flex-[1_1_auto] grid-cols-[minmax(0,1fr)] content-between gap-0.5 self-stretch">
       <web-ui-middle-ellipsis
-        class="min-w-0 text-[14px] font-medium leading-[1.35] text-(--wui-color-text)"
+        class="min-w-0 text-sm font-medium leading-[1.35] text-(--wui-color-text)"
         :text="item.resourceTitle"
         :aria-label="item.resourceTitle"
         role="text"

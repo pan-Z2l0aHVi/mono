@@ -121,7 +121,7 @@ const keepMountedIndices = computed(() => {
 })
 
 /* 静态态与编辑态共用排版，长名称在两态下保持相同换行。 */
-const queueNameClass = 'min-w-0 flex-1 wrap-anywhere text-[14px] font-medium leading-[1.35] text-(--wui-color-text)'
+const queueNameClass = 'min-w-0 flex-1 wrap-anywhere text-sm font-medium leading-[1.35] text-(--wui-color-text)'
 
 /**
  * 加载中的确认按钮直接给「已导入数 / 总数」：长流程的反馈就落在按钮上，
@@ -375,7 +375,7 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
     >
       <section :class="resourceDialogColumnClass">
         <div class="flex h-7 min-w-0 items-center justify-between gap-2">
-          <p class="m-0 min-w-0 truncate text-[14px] leading-6 text-(--wui-color-text-secondary)">
+          <p class="m-0 min-w-0 truncate text-sm leading-6 text-(--wui-color-text-secondary)">
             支持本地文件与远程链接，支持拖入或粘贴
           </p>
           <div class="flex shrink-0 items-center gap-2">
@@ -433,7 +433,7 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
                   />
                 </g>
               </svg>
-              <span class="text-[16px] font-semibold leading-[1.4] text-(--wui-color-text) mobile:text-[13px]">
+              <span class="text-[16px] font-semibold leading-[1.4] text-(--wui-color-text) mobile:text-readout">
                 拖入文件或文件夹，或点按选择
               </span>
               <span slot="description" class="grid gap-0.5 text-xs leading-[1.4] text-(--wui-color-text-secondary)">
@@ -481,7 +481,7 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
                 />
               </g>
             </svg>
-            <span class="text-[16px] font-semibold leading-[1.4] text-(--wui-color-text) mobile:text-[13px]">
+            <span class="text-[16px] font-semibold leading-[1.4] text-(--wui-color-text) mobile:text-readout">
               拖入文件或文件夹，或点按选择
             </span>
             <!--
@@ -508,7 +508,7 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
         <div class="flex h-7 min-w-0 items-center justify-between gap-2">
           <h3
             id="library-add-queue-title"
-            class="m-0 flex items-center gap-1.5 text-[14px] font-semibold text-(--wui-color-text)"
+            class="m-0 flex items-center gap-1.5 text-sm font-semibold text-(--wui-color-text)"
           >
             待导入
           </h3>
@@ -678,7 +678,7 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
         <div v-else :class="resourceDialogEmptyClass">
           <web-ui-empty class="[--wui-empty-min-height:0] [--wui-empty-padding:0] [--wui-empty-icon-size:40px]">
             <web-ui-icon slot="icon" :icon="andrsrxnInbox" :size="40" />
-            <span class="text-[16px] font-semibold leading-[1.4] text-(--wui-color-text) mobile:text-[13px]">
+            <span class="text-[16px] font-semibold leading-[1.4] text-(--wui-color-text) mobile:text-readout">
               暂无待导入资源
             </span>
             <span slot="description" class="grid gap-0.5 text-xs leading-[1.4] text-(--wui-color-text-secondary)">

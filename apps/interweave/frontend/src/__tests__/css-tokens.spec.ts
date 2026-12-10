@@ -6,11 +6,7 @@ import { describe, expect, it } from 'vite-plus/test'
 const FRONTEND_SRC = resolve(import.meta.dirname, '..')
 const WEB_UI_SRC = resolve(import.meta.dirname, '../../../../../packages/web-ui/src')
 
-/**
- * PR 1 过渡豁免：GalleryCard.vue:838 尚依赖 --wui-internal-checkbox-radius。
- * TODO(PR3): packages/web-ui 公开 --wui-checkbox-radius 并迁移 GalleryCard.vue 后清空此集合。
- */
-const TRANSITIONAL_INTERNAL_EXEMPTIONS = new Set<string>(['--wui-internal-checkbox-radius'])
+const TRANSITIONAL_INTERNAL_EXEMPTIONS = new Set<string>()
 
 function collectFiles(dir: string, extensions: Set<string>): string[] {
   const results: string[] = []

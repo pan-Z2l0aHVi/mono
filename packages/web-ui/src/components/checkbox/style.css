@@ -1,5 +1,5 @@
 .wui-checkbox-box {
-  border-radius: var(--wui-internal-checkbox-radius, 6px);
+  border-radius: var(--wui-checkbox-radius, 6px);
 }
 
 .is-checked .wui-checkbox-box {

@@ -706,7 +706,7 @@ onBeforeUnmount(() => {
         >
           <div
             v-if="scrubHovering"
-            class="absolute bottom-6 -translate-x-1/2 px-2 py-0.5 rounded-full bg-black/80 text-white text-[10px] font-medium tabular-nums shadow-md pointer-events-none whitespace-nowrap"
+            class="absolute bottom-6 -translate-x-1/2 px-2 py-0.5 rounded-full bg-black/80 text-white text-xs font-medium tabular-nums shadow-md pointer-events-none whitespace-nowrap"
             :style="{ left: `${Math.min(92, Math.max(8, Math.round(scrubPreviewRatio * 100)))}%` }"
           >
             {{ scrubTargetTimeText }}
@@ -732,58 +732,37 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <!-- 视频右上角常驻深色玻璃时长胶囊（top=8px, right=8px；hover 预览时展示 当前进度 / 总时长） -->
-      <div v-if="isVideo && videoBadgeText" class="absolute top-2 right-2 flex pointer-events-none">
-        <web-ui-theme appearance="dark" no-reveal class="flex">
-          <web-ui-button
-            variant="glass"
-            size="20"
-            tabindex="-1"
-            aria-hidden="true"
-            class="[--wui-button-px:8px] [--wui-font-size:12px] font-mono font-medium tabular-nums"
-          >
-            {{ videoBadgeText }}
-          </web-ui-button>
-        </web-ui-theme>
-      </div>
+      <!-- 视频右上角常驻深色磨砂时长徽章（top=8px, right=8px；hover 预览时展示 当前进度 / 总时长） -->
+      <span
+        v-if="isVideo && videoBadgeText"
+        data-gallery-media-badge
+        aria-hidden="true"
+        class="pointer-events-none absolute top-2 right-2 inline-flex h-5 items-center rounded-full bg-black/55 px-2 text-xs leading-none font-medium text-white/95 tabular-nums backdrop-blur-md"
+      >
+        {{ videoBadgeText }}
+      </span>
 
-      <!-- 音频右上角常驻深色玻璃时长胶囊（top=8px, right=8px；播放/激活时展示 当前进度 / 总时长） -->
-      <div
+      <!-- 音频右上角常驻深色磨砂时长徽章（top=8px, right=8px；播放/激活时展示 当前进度 / 总时长） -->
+      <span
         v-if="isAudio && audioBadgeText"
+        data-gallery-media-badge
         data-audio-time-badge
-        class="absolute top-2 right-2 z-[6] flex pointer-events-none"
+        aria-hidden="true"
+        class="pointer-events-none absolute top-2 right-2 z-[6] inline-flex h-5 items-center rounded-full bg-black/55 px-2 text-xs leading-none font-medium text-white/95 tabular-nums backdrop-blur-md"
       >
-        <web-ui-theme appearance="dark" no-reveal class="flex">
-          <web-ui-button
-            variant="glass"
-            size="20"
-            tabindex="-1"
-            aria-hidden="true"
-            class="[--wui-button-px:8px] [--wui-font-size:12px] font-mono font-medium tabular-nums"
-          >
-            {{ audioBadgeText }}
-          </web-ui-button>
-        </web-ui-theme>
-      </div>
+        {{ audioBadgeText }}
+      </span>
 
-      <!-- 图像右上角常驻深色玻璃分辨率胶囊（top=8px, right=8px） -->
-      <div
+      <!-- 图像右上角深色磨砂分辨率徽章（默认隐藏，hover 或卡片聚焦时渐显，减少画面遮挡） -->
+      <span
         v-if="isImage && resolutionText"
+        data-gallery-media-badge
         data-image-resolution-badge
-        class="absolute top-2 right-2 flex pointer-events-none"
+        aria-hidden="true"
+        class="pointer-events-none absolute top-2 right-2 inline-flex h-5 items-center rounded-full bg-black/55 px-2 text-xs leading-none font-medium text-white/95 tabular-nums backdrop-blur-md opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none"
       >
-        <web-ui-theme appearance="dark" no-reveal class="flex">
-          <web-ui-button
-            variant="glass"
-            size="20"
-            tabindex="-1"
-            aria-hidden="true"
-            class="[--wui-button-px:8px] [--wui-font-size:12px] font-mono font-medium tabular-nums"
-          >
-            {{ resolutionText }}
-          </web-ui-button>
-        </web-ui-theme>
-      </div>
+        {{ resolutionText }}
+      </span>
 
       <!-- 音频进度条 hover/拖拽时整张卡片底部的阴影遮罩 -->
       <div
@@ -835,7 +814,7 @@ onBeforeUnmount(() => {
         :checked="checked"
         tabindex="-1"
         aria-hidden="true"
-        class="absolute top-2 left-2 pointer-events-none [--wui-internal-checkbox-radius:9999px]"
+        class="absolute top-2 left-2 pointer-events-none [--wui-checkbox-radius:9999px]"
       />
 
       <!-- 键盘聚焦态 3px 玻璃内高光层（方案 B：对齐全局 --wui-focus-ring-width，100% 收在 18px 圆角内，仅 :focus-visible 显示） -->
@@ -849,7 +828,7 @@ onBeforeUnmount(() => {
     <!-- 统一封面下方常驻 12px 多行完整标题（强制允许长无空格文件名换行，避免溢出重叠） -->
     <div class="pt-1.5 px-0.5 min-w-0">
       <p
-        class="min-w-0 w-full text-[12px] leading-snug font-medium text-(--wui-color-text) transition-colors duration-150 group-focus-visible:text-(--wui-color-accent) [overflow-wrap:anywhere] break-words m-0"
+        class="min-w-0 w-full text-xs leading-snug font-medium text-(--wui-color-text) transition-colors duration-150 group-focus-visible:text-(--wui-color-accent) [overflow-wrap:anywhere] break-words m-0"
       >
         {{ resource.title }}
       </p>

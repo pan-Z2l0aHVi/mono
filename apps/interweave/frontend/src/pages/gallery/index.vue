@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { WebUiDrawer, WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
+import type { WebUiDrawer, WebUiEditableText, WebUiEvent, WebUiSegmented, WebUiTextarea } from '@greypan/web-ui'
 import { lucideImage, lucideListRestart } from '@greypan/web-ui/icons'
 import { useElementSize } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
@@ -21,7 +21,7 @@ import { canGoBack, canGoForward } from '@/composables/useHistoryNav'
 import { useLibrarySelection } from '@/composables/useLibrarySelection'
 import { useResourceActions } from '@/composables/useResourceActions'
 import { createLibraryRuntime, type LibraryRuntime } from '@/services/library'
-import { useGalleryStore } from '@/stores/gallery'
+import { useGalleryStore, type GalleryTagMatchMode } from '@/stores/gallery'
 import { useLibraryStore, type ResourceSourceView, type ResourceView } from '@/stores/library'
 import { useUiStore } from '@/stores/ui'
 
@@ -217,6 +217,10 @@ function openAdvancedFilter() {
 function setDetailOpen(open: boolean) {
   detailOpen.value = open
   if (!open) stopResourceRename()
+}
+
+function handleTagMatchModeChange(event: WebUiEvent<WebUiSegmented, 'change'>) {
+  galleryStore.tagMatchMode = event.target.value as GalleryTagMatchMode
 }
 
 function handleAdvancedFilterOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
@@ -498,35 +502,19 @@ function goForward() {
         <section class="grid gap-2.5">
           <div class="flex flex-wrap items-center gap-2 text-xs text-(--wui-color-text-secondary)">
             <span class="text-sm font-medium text-(--wui-color-text) mr-auto">标签</span>
-            <div class="inline-flex rounded-full bg-(--wui-color-surface-control) p-0.5">
-              <button
-                type="button"
-                class="px-2 py-0.5 rounded-full text-[11px] cursor-pointer border-0"
-                :class="
-                  galleryStore.tagMatchMode === 'and'
-                    ? 'bg-(--wui-color-surface) text-(--wui-color-text) shadow-xs'
-                    : 'bg-transparent text-(--wui-color-text-secondary)'
-                "
-                @click="galleryStore.tagMatchMode = 'and'"
-              >
-                交集 (AND)
-              </button>
-              <button
-                type="button"
-                class="px-2 py-0.5 rounded-full text-[11px] cursor-pointer border-0"
-                :class="
-                  galleryStore.tagMatchMode === 'or'
-                    ? 'bg-(--wui-color-surface) text-(--wui-color-text) shadow-xs'
-                    : 'bg-transparent text-(--wui-color-text-secondary)'
-                "
-                @click="galleryStore.tagMatchMode = 'or'"
-              >
-                并集 (OR)
-              </button>
-            </div>
+            <web-ui-segmented
+              variant="inset"
+              aria-label="标签匹配模式"
+              class="[--wui-control-size:28px] [--wui-font-size:12px]"
+              :value="galleryStore.tagMatchMode"
+              @change="handleTagMatchModeChange"
+            >
+              <web-ui-segmented-trigger value="and">交集 (AND)</web-ui-segmented-trigger>
+              <web-ui-segmented-trigger value="or">并集 (OR)</web-ui-segmented-trigger>
+            </web-ui-segmented>
             <button
               type="button"
-              class="px-2.5 py-0.5 rounded-full text-[11px] cursor-pointer border"
+              class="px-2.5 py-0.5 rounded-full text-xs cursor-pointer border"
               :class="
                 galleryStore.untaggedOnly
                   ? 'bg-(--wui-color-accent) text-(--wui-color-on-accent) border-transparent'
@@ -537,7 +525,7 @@ function goForward() {
               仅未打标
             </button>
           </div>
-          <p class="m-0 text-[11px] text-(--wui-color-text-secondary)">左键包含 / 右键排除</p>
+          <p class="m-0 text-xs text-(--wui-color-text-secondary)">左键包含 / 右键排除</p>
 
           <div v-if="allTagNames.length > 0" class="flex flex-wrap gap-1.5">
             <button

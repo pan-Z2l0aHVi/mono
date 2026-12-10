@@ -2,6 +2,17 @@
 @import '@greypan/web-ui/classes.css' layer(components);
 
 /*
+ * 将 Tailwind 字号语义工具类直接绑定到 web-ui 的 px 字号令牌（使用 @theme inline 避免 :root 层 变量失效）。
+ * 4 档字阶：text-xs(12px) / text-readout(13px) / text-sm(14px) / text-title(18px)。
+ */
+@theme inline {
+  --text-xs: var(--wui-font-size-caption, 12px);
+  --text-readout: var(--wui-font-size-readout, 13px);
+  --text-sm: var(--wui-font-size, 14px);
+  --text-title: var(--wui-font-size-title, 18px);
+}
+
+/*
  * `dark:` 跟随 web-ui 的 resolved-appearance，不跟随 prefers-color-scheme。
  *
  * Tailwind v4 的 dark 变体默认只认操作系统偏好，但 interweave 的外观是用户可设的

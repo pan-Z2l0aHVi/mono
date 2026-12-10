@@ -289,7 +289,7 @@ defineExpose({
               <template v-if="starCandidates.length > 0">
                 <div
                   v-if="searchQuery.trim()"
-                  class="px-2.5 pt-1.5 pb-1 text-[11px] font-medium text-(--wui-color-text-secondary)"
+                  class="px-2.5 pt-1.5 pb-1 text-xs font-medium text-(--wui-color-text-secondary)"
                 >
                   标签
                 </div>
@@ -311,21 +311,21 @@ defineExpose({
                 >
                   <span class="flex min-w-0 items-center gap-2">
                     <span
-                      class="inline-flex shrink-0 items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium"
+                      class="inline-flex shrink-0 items-center rounded-md px-1.5 py-0.5 text-xs font-medium"
                       :class="tagClass(item.color)"
                     >
                       #
                     </span>
                     <span class="truncate font-medium">{{ item.name }}</span>
                   </span>
-                  <span class="flex shrink-0 items-center gap-1.5 text-[11px] text-(--wui-color-text-secondary)">
+                  <span class="flex shrink-0 items-center gap-1.5 text-xs text-(--wui-color-text-secondary)">
                     <span class="tabular-nums">{{ item.resourceCount }}</span>
                   </span>
                 </button>
               </template>
 
               <template v-if="resourceCandidates.length > 0">
-                <div class="px-2.5 pt-2 pb-1 text-[11px] font-medium text-(--wui-color-text-secondary)">资源</div>
+                <div class="px-2.5 pt-2 pb-1 text-xs font-medium text-(--wui-color-text-secondary)">资源</div>
                 <button
                   v-for="(item, rIdx) in resourceCandidates"
                   :key="`res-${item.id}`"
@@ -346,7 +346,7 @@ defineExpose({
                     <web-ui-icon :icon="resourceIcon(item.resourceKind)" :size="14" class="shrink-0 opacity-75" />
                     <span class="truncate font-medium">{{ item.title }}</span>
                   </span>
-                  <span class="shrink-0 text-[11px] text-(--wui-color-text-secondary)">
+                  <span class="shrink-0 text-xs text-(--wui-color-text-secondary)">
                     {{ item.kind === 'comet' ? '未标记' : item.shared ? '共享' : '资源' }}
                   </span>
                 </button>

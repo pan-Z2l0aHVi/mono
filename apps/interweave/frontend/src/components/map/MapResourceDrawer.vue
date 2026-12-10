@@ -102,7 +102,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
         <p class="mx-3.5 mt-4 mb-1.5 shrink-0 text-xs text-[#777780] dark:text-(--wui-color-text-secondary)">
           关联标签
         </p>
-        <div class="shrink-0 overflow-hidden rounded-[18px] bg-(--wui-color-surface,#fff) px-[15px] py-3">
+        <div class="shrink-0 overflow-hidden rounded-[18px] bg-(--wui-color-surface,#fff) px-4 py-3">
           <div class="flex flex-wrap gap-2">
             <button
               v-for="tag in cooccurringTags"
