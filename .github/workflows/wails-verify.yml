@@ -1,3 +1,4 @@
+# cspell:ignore mmacosx LDFLAGS buildvcs elif
 name: Verify Wails Desktop
 
 on:
@@ -24,18 +25,28 @@ on:
       - 'packages/js-kit/**'
       - 'packages/deps-reload/**'
       # 前端 vite.config.ts 仅在配置求值期静态导入 @greypan/monorepo-kit/vite（build 阶段 config hook
-      # 为 no-op）；收窄到 package.json、vite.config.ts、src/vite/** 与其传递依赖 src/shared/**（并排除
-      # 各自 __tests__），既覆盖 Windows/macOS 跨平台路径解析回归，又避免修改 turbo/workspace/policy 等
-      # 无关源码或单测时误触发三端原生 Wails 构建（收窄白名单与拓扑校验见 workflow-topology.mjs）。
+      # 为 no-op）；收窄到 package.json、vite.config.ts、src/vite/** 与其传递依赖 src/shared/**，
+      # 既覆盖 Windows/macOS 跨平台路径解析回归，又避免修改 turbo/workspace/policy 等无关源码时误触发
+      # 三端原生 Wails 构建（收窄白名单与拓扑校验见 workflow-topology.mjs）。
       - 'packages/monorepo-kit/package.json'
       - 'packages/monorepo-kit/vite.config.ts'
       - 'packages/monorepo-kit/src/vite/**'
-      - '!packages/monorepo-kit/src/vite/__tests__/**'
       - 'packages/monorepo-kit/src/shared/**'
-      - '!packages/monorepo-kit/src/shared/__tests__/**'
       - 'packages/tsconfig/**'
       - 'packages/unplugin-web-components/**'
       - 'packages/wuchale-vue/**'
+      # 全局非构建产物排除（须位于全部正向路径之后，按 GitHub Actions 顺序求值覆盖）：
+      # 与 turbo.json tasks.build.inputs 保持同源契约，文档与 JS/TS 单测由 ci.yml 覆盖；
+      # 根目录 apps/interweave/*_test.go 不排除，因为下方在三端执行 `go test .`。
+      - '!**/*.md'
+      - '!**/__tests__/**'
+      - '!**/*.spec.ts'
+      - '!**/*.spec.tsx'
+      - '!**/*.spec.mjs'
+      - '!**/*.test.ts'
+      - '!**/*.test.tsx'
+      - '!**/*.test.mjs'
+      - '!apps/interweave/backend/**/*_test.go'
   workflow_dispatch:
 
 permissions:
@@ -118,8 +129,16 @@ jobs:
       - name: Test Go data directory variants
         shell: bash
         run: |
-          pnpm --filter @greypan/interweave exec go test -count=1 .
-          pnpm --filter @greypan/interweave exec go test -tags production -count=1 .
+          if [ "$RUNNER_OS" = 'macOS' ]; then
+            export CGO_ENABLED=1
+            export CGO_CFLAGS='-mmacosx-version-min=12.0'
+            export CGO_LDFLAGS='-mmacosx-version-min=12.0'
+            export MACOSX_DEPLOYMENT_TARGET='12.0'
+          elif [ "$RUNNER_OS" = 'Windows' ]; then
+            export CGO_ENABLED=0
+          fi
+          pnpm --filter @greypan/interweave exec go test -trimpath -buildvcs=false -count=1 .
+          pnpm --filter @greypan/interweave exec go test -tags production -trimpath -buildvcs=false -count=1 .
 
       - name: Upload verification artifact
         uses: actions/upload-artifact@v6

@@ -13,6 +13,32 @@ export const AUTO_MERGE_TRIGGER_WORKFLOW_PATHS = Object.freeze([
   '.github/workflows/backend-verify.yml'
 ])
 
+// 重型构建验证 workflow 与 Turbo/Docker 共享的非构建输入排除契约（唯一权威定义）：
+// 文档与单测由 `ci.yml` 全量覆盖；重型构建验证 workflow 须在全部正向 `paths` 之后追加对应的全局排除，
+// 避免改文档或单测时误触发三端原生打包或双架构容器构建。
+export const NON_BUILD_DOC_EXCLUSIONS = Object.freeze(['!**/*.md'])
+
+export const JS_TEST_EXCLUSIONS = Object.freeze([
+  '!**/__tests__/**',
+  '!**/*.spec.ts',
+  '!**/*.spec.tsx',
+  '!**/*.spec.mjs',
+  '!**/*.test.ts',
+  '!**/*.test.tsx',
+  '!**/*.test.mjs'
+])
+
+export const TURBO_BUILD_NON_INPUT_EXCLUSIONS = Object.freeze([...NON_BUILD_DOC_EXCLUSIONS, ...JS_TEST_EXCLUSIONS])
+
+// `wails-verify.yml` 仅在三端执行根目录 `go test .`（验证数据目录变体），不跑 `backend/**` Go 单测。
+export const WAILS_VERIFY_NON_BUILD_EXCLUSIONS = Object.freeze([
+  ...TURBO_BUILD_NON_INPUT_EXCLUSIONS,
+  '!apps/interweave/backend/**/*_test.go'
+])
+
+// `backend-verify.yml` 仅验证多架构 Docker 构建，与 `apps/*-server/.dockerignore` 同源排除文档与 Go 单测。
+export const BACKEND_VERIFY_NON_BUILD_EXCLUSIONS = Object.freeze([...NON_BUILD_DOC_EXCLUSIONS, '!**/*_test.go'])
+
 // `wails-verify.yml` 的 workspace 依赖触发路径收窄表：默认对 `@greypan/interweave-frontend`
 // 依赖图闭包里的每个 workspace 包要求 `<dir>/**`；仅当包内只有特定子路径会被前端 `vite.config.ts`
 // 在构建期求值导入（其余源码属于仓库门禁/策略脚本，不参与原生打包）时，在此显式声明所需触发路径，
@@ -22,21 +48,41 @@ export const WAILS_VERIFY_SCOPED_WORKSPACE_PATHS = Object.freeze({
     'packages/monorepo-kit/package.json',
     'packages/monorepo-kit/vite.config.ts',
     'packages/monorepo-kit/src/vite/**',
-    '!packages/monorepo-kit/src/vite/__tests__/**',
-    'packages/monorepo-kit/src/shared/**',
-    '!packages/monorepo-kit/src/shared/__tests__/**'
+    'packages/monorepo-kit/src/shared/**'
   ])
 })
 
-function matchSinglePattern(normalized, pattern) {
-  if (pattern.endsWith('/**')) {
-    const prefix = pattern.slice(0, -2)
-    return normalized.startsWith(prefix)
+function globToRegExp(pattern) {
+  let regex = '^'
+  for (let i = 0; i < pattern.length; i += 1) {
+    const ch = pattern[i]
+    if (ch === '*') {
+      if (pattern[i + 1] === '*') {
+        if (pattern[i + 2] === '/') {
+          regex += '(?:.*/)?'
+          i += 2
+        } else {
+          regex += '.*'
+          i += 1
+        }
+      } else {
+        regex += '[^/]*'
+      }
+    } else if (ch === '?') {
+      regex += '[^/]'
+    } else {
+      regex += ch.replace(/[.+^${}()|[\]\\]/g, '\\$&')
+    }
   }
-  return normalized === pattern
+  regex += '$'
+  return new RegExp(regex)
 }
 
-/** 按 GitHub Actions `paths` 顺序求值语义判定文件路径是否命中规则集合（支持精确路径、`/**` 通配与 `!` 否定排除）。 */
+function matchSinglePattern(normalized, pattern) {
+  return globToRegExp(pattern).test(normalized)
+}
+
+/** 按 GitHub Actions `paths` 顺序求值语义判定文件路径是否命中规则集合（支持 `**`、`*`、`?` 通配与 `!` 否定排除）。 */
 export function matchesWorkflowTriggerPaths(filePath, patterns) {
   const normalized = filePath.replaceAll('\\', '/').replace(/^\.\//, '')
   let matched = false

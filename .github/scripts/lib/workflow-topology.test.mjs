@@ -1,4 +1,4 @@
-// cspell:ignore buildvcs ldflags noprofile norc unreviewed GOMODCACHE gomod gobuild libwebkitgtk
+// cspell:ignore buildvcs ldflags noprofile norc unreviewed GOMODCACHE gomod gobuild libwebkitgtk mmacosx
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -26,6 +26,9 @@ import {
   CODEX_REVIEW_JOB_NAME,
   RELEASE_BRANCH,
   REQUIRED_CONTEXT,
+  BACKEND_VERIFY_NON_BUILD_EXCLUSIONS,
+  TURBO_BUILD_NON_INPUT_EXCLUSIONS,
+  WAILS_VERIFY_NON_BUILD_EXCLUSIONS,
   WAILS_VERIFY_SCOPED_WORKSPACE_PATHS,
   codexDirectEnvViolations,
   crossRunArtifactViolations,
@@ -294,37 +297,64 @@ function assertPullRequestValidationIsReadOnly(workflow) {
   const pushPathsBlock = ci.match(/ {2}push:\n[\s\S]*? {4}paths:\n((?: {6}- '[^']+'\n)+)/)?.[1] ?? ''
   const pushPaths = [...pushPathsBlock.matchAll(/ {6}- '([^']+)'/g)].map(match => match[1])
   assert.ok(!pushPaths.includes('apps/interweave/**/*.go'), 'ci.yml push.paths must not trigger on every Go file edit')
+  assert.ok(
+    !pushPaths.includes('apps/interweave/build/**'),
+    'ci.yml push.paths must narrow apps/interweave/build/** to Taskfile.yml only so version bumps do not trigger cache warmups'
+  )
   for (const requiredPushPath of [
     '.mise.toml',
     'pnpm-lock.yaml',
     'cspell.json',
     'apps/*/go.mod',
     'apps/*/go.sum',
-    'apps/interweave/build/**',
+    'apps/interweave/build/**/Taskfile.yml',
     '.github/actions/setup-deps/action.yml',
     '.github/workflows/ci.yml',
     '.github/workflows/wails-verify.yml'
   ]) {
     assert.ok(pushPaths.includes(requiredPushPath), `ci.yml push.paths must include ${requiredPushPath}`)
   }
+  const setupDepsAction = fs.readFileSync(path.join(repoRoot, '.github/actions/setup-deps/action.yml'), 'utf8')
+  assert.match(
+    setupDepsAction,
+    /TASKFILE_HASH: \$\{\{ hashFiles\('apps\/interweave\/build\/\*\*\/Taskfile\.yml'\) \}\}/,
+    'ci.yml push.paths must stay aligned with setup-deps TASKFILE_HASH glob'
+  )
   const scopeStep = namedStep(prepareWarm, 'Determine Wails warmup scope')
   for (const wailsPath of [
     '.mise.toml',
     'pnpm-lock.yaml',
     'apps/interweave/go.mod',
     'apps/interweave/go.sum',
-    'apps/interweave/build/',
     '.github/actions/setup-deps/action.yml',
     '.github/workflows/wails-verify.yml'
   ]) {
     const escaped = wailsPath.replaceAll('.', '\\.')
     assert.ok(scopeStep.includes(escaped), `prepare-warm Wails scope must include ${wailsPath}`)
-    const matchingPushPath = wailsPath.endsWith('/') ? `${wailsPath}**` : wailsPath
     const coveredByPushPaths =
-      pushPaths.includes(matchingPushPath) ||
+      pushPaths.includes(wailsPath) ||
       (wailsPath.startsWith('apps/interweave/go.') &&
         pushPaths.includes(wailsPath.replace('apps/interweave/', 'apps/*/')))
     assert.ok(coveredByPushPaths, `prepare-warm Wails path ${wailsPath} must be covered by ci.yml push.paths`)
+  }
+  const scopeRegexMatch = scopeStep.match(/grep -Eq '([^']+)'/)
+  assert.ok(scopeRegexMatch, 'prepare-warm Wails scope must declare a grep -Eq path filter')
+  const scopeRegex = new RegExp(scopeRegexMatch[1])
+  for (const shouldMatch of [
+    'apps/interweave/build/Taskfile.yml',
+    'apps/interweave/build/darwin/Taskfile.yml',
+    'apps/interweave/build/linux/Taskfile.yml',
+    'apps/interweave/build/windows/Taskfile.yml'
+  ]) {
+    assert.ok(scopeRegex.test(shouldMatch), `prepare-warm Wails scope regex must match ${shouldMatch}`)
+  }
+  for (const shouldNotMatch of [
+    'apps/interweave/build/config.yml',
+    'apps/interweave/build/darwin/Info.plist',
+    'apps/interweave/build/windows/info.json',
+    'apps/interweave/build/linux/nfpm/nfpm.yaml'
+  ]) {
+    assert.ok(!scopeRegex.test(shouldNotMatch), `prepare-warm Wails scope regex must not match ${shouldNotMatch}`)
   }
   assert.match(cacheWarmup, /wails: 'true'/)
   assert.match(cacheWarmup, /go-cache: 'true'/)
@@ -1658,6 +1688,116 @@ function workspaceDependencies(manifest) {
     true,
     'real interweave frontend changes must still trigger wails-verify.yml'
   )
+
+  // 全局非构建排除必须位于全部正向路径之后，防止后续正向规则重新吞回被排除的文档与单测。
+  const lastPositiveIndex = trigger.paths.findLastIndex(pattern => !pattern.startsWith('!'))
+  assert.notEqual(lastPositiveIndex, -1, 'wails-verify.yml must declare positive trigger paths')
+  for (const exclusion of WAILS_VERIFY_NON_BUILD_EXCLUSIONS) {
+    const index = trigger.paths.indexOf(exclusion)
+    assert.ok(
+      index > lastPositiveIndex,
+      `wails-verify.yml must place global non-build exclusion ${exclusion} after all positive paths`
+    )
+  }
+
+  for (const ignoredFile of [
+    'apps/interweave/AGENTS.md',
+    'apps/interweave/README.md',
+    'apps/interweave/CHANGELOG.md',
+    'apps/interweave/frontend/src/App.spec.ts',
+    'apps/interweave/frontend/src/__tests__/app.spec.ts',
+    'apps/interweave/backend/library/core/ingest_test.go',
+    'packages/web-ui/docs/button.md',
+    'packages/web-ui/AGENTS.md',
+    'packages/web-ui/src/components/drawer/__tests__/full.browser.spec.ts',
+    'packages/web-ui/src/components/button/button.spec.tsx',
+    'packages/js-kit/src/result.test.ts',
+    'packages/browser-kit/src/dom.spec.mjs'
+  ]) {
+    assert.equal(
+      matchesWorkflowTriggerPaths(ignoredFile, trigger.paths),
+      false,
+      `non-build file ${ignoredFile} must not trigger wails-verify.yml`
+    )
+  }
+
+  for (const requiredFile of [
+    'apps/interweave/main_test.go',
+    'apps/interweave/main_prod_test.go',
+    'apps/interweave/backend/library/core/ingest.go',
+    'packages/web-ui/src/components/button/index.ts',
+    'packages/js-kit/src/index.ts'
+  ]) {
+    assert.equal(
+      matchesWorkflowTriggerPaths(requiredFile, trigger.paths),
+      true,
+      `build-or-native-test file ${requiredFile} must still trigger wails-verify.yml`
+    )
+  }
+
+  // Turbo 构建输入排除与重型验证 workflow 的文档/JS 单测排除保持同源。
+  for (const turboConfigRel of ['turbo.json', 'apps/interweave/frontend/turbo.json']) {
+    const turboConfig = JSON.parse(fs.readFileSync(path.join(repoRoot, turboConfigRel), 'utf8'))
+    const buildInputs = turboConfig.tasks?.build?.inputs ?? []
+    for (const exclusion of TURBO_BUILD_NON_INPUT_EXCLUSIONS) {
+      assert.ok(
+        buildInputs.includes(exclusion),
+        `${turboConfigRel} tasks.build.inputs must include shared non-build exclusion ${exclusion}`
+      )
+    }
+  }
+
+  // backend-verify.yml 触发面、resolve 过滤脚本与各服务 .dockerignore 保持同源非构建排除。
+  const backendTrigger = parsed['backend-verify.yml'].triggers.find(item => item.on === 'pull_request')
+  const backendLastPositive = backendTrigger.paths.findLastIndex(pattern => !pattern.startsWith('!'))
+  assert.notEqual(backendLastPositive, -1, 'backend-verify.yml must declare positive trigger paths')
+  for (const exclusion of BACKEND_VERIFY_NON_BUILD_EXCLUSIONS) {
+    const index = backendTrigger.paths.indexOf(exclusion)
+    assert.ok(
+      index > backendLastPositive,
+      `backend-verify.yml must place global non-build exclusion ${exclusion} after all positive paths`
+    )
+  }
+  for (const ignoredBackendFile of [
+    'apps/user-server/README.md',
+    'apps/user-server/AGENTS.md',
+    'apps/analytics-server/CHANGELOG.md',
+    'apps/user-server/internal/auth/service_test.go',
+    'apps/analytics-server/cmd/server/main_test.go'
+  ]) {
+    assert.equal(
+      matchesWorkflowTriggerPaths(ignoredBackendFile, backendTrigger.paths),
+      false,
+      `non-build backend file ${ignoredBackendFile} must not trigger backend-verify.yml`
+    )
+  }
+  for (const requiredBackendFile of [
+    'apps/user-server/cmd/server/main.go',
+    'apps/analytics-server/Dockerfile',
+    'apps/user-server/go.mod',
+    '.mise.toml'
+  ]) {
+    assert.equal(
+      matchesWorkflowTriggerPaths(requiredBackendFile, backendTrigger.paths),
+      true,
+      `build-affecting backend file ${requiredBackendFile} must still trigger backend-verify.yml`
+    )
+  }
+  assert.match(
+    workflowJob(workflowText['backend-verify.yml'], 'resolve'),
+    /grep -Evq '\(\\.md\|_test\\.go\)\$'/,
+    'backend-verify.yml resolve job must exclude .md and _test.go when selecting per-service builds'
+  )
+  for (const serviceDir of fs
+    .readdirSync(path.join(repoRoot, 'apps'), { withFileTypes: true })
+    .filter(entry => entry.isDirectory() && entry.name.endsWith('-server'))
+    .map(entry => entry.name)
+    .toSorted(compareStrings)) {
+    const dockerignore = fs.readFileSync(path.join(repoRoot, 'apps', serviceDir, '.dockerignore'), 'utf8')
+    const lines = dockerignore.split(/\r?\n/).map(line => line.trim())
+    assert.ok(lines.includes('**/*.md'), `apps/${serviceDir}/.dockerignore must exclude **/*.md`)
+    assert.ok(lines.includes('**/*_test.go'), `apps/${serviceDir}/.dockerignore must exclude **/*_test.go`)
+  }
 }
 
 // Verification and release use the same native matrix. Keep one comparison, not a third copy of every field.
@@ -2058,6 +2198,55 @@ for (const file of ['wails-verify.yml', 'wails-release.yml']) {
     namedStep(workflowText[file], 'Build native artifact'),
     /SKIP_FRONTEND: '1'/,
     `${file} native build must consume the turbo-built frontend dist`
+  )
+}
+
+// wails-verify.yml 的 Go data directory variants 测试必须与各平台 Taskfile 的编译参数保持一致，
+// 才能复用前置原生构建已经预热好的 GOCACHE，不触发 macOS CGO / Windows CGO 重复编译。
+{
+  const verifyTestStep = namedStep(workflowText['wails-verify.yml'], 'Test Go data directory variants')
+  assert.match(verifyTestStep, /shell: bash/, 'Test Go data directory variants must use shell: bash')
+  assert.match(
+    verifyTestStep,
+    /pnpm --filter @greypan\/interweave exec go test -trimpath -buildvcs=false -count=1 \./,
+    'wails-verify dev variant test must pass -trimpath -buildvcs=false to reuse GOCACHE'
+  )
+  assert.match(
+    verifyTestStep,
+    /pnpm --filter @greypan\/interweave exec go test -tags production -trimpath -buildvcs=false -count=1 \./,
+    'wails-verify production variant test must pass -trimpath -buildvcs=false to reuse GOCACHE'
+  )
+
+  const darwinTaskfile = fs.readFileSync(path.join(repoRoot, 'apps/interweave/build/darwin/Taskfile.yml'), 'utf8')
+  const darwinMinVerMatch = darwinTaskfile.match(/MACOSX_DEPLOYMENT_TARGET:\s*'([^']+)'/)
+  assert.ok(darwinMinVerMatch, 'darwin Taskfile.yml must declare MACOSX_DEPLOYMENT_TARGET')
+  const darwinMinVer = darwinMinVerMatch[1]
+  assert.ok(
+    verifyTestStep.includes(`export CGO_CFLAGS='-mmacosx-version-min=${darwinMinVer}'`),
+    `wails-verify macOS test CGO_CFLAGS must match darwin Taskfile.yml (${darwinMinVer})`
+  )
+  assert.ok(
+    verifyTestStep.includes(`export CGO_LDFLAGS='-mmacosx-version-min=${darwinMinVer}'`),
+    `wails-verify macOS test CGO_LDFLAGS must match darwin Taskfile.yml (${darwinMinVer})`
+  )
+  assert.ok(
+    verifyTestStep.includes(`export MACOSX_DEPLOYMENT_TARGET='${darwinMinVer}'`),
+    `wails-verify macOS test MACOSX_DEPLOYMENT_TARGET must match darwin Taskfile.yml (${darwinMinVer})`
+  )
+  assert.ok(
+    verifyTestStep.includes('export CGO_ENABLED=1'),
+    'wails-verify macOS test must set CGO_ENABLED=1 to match darwin Taskfile.yml'
+  )
+
+  const windowsTaskfile = fs.readFileSync(path.join(repoRoot, 'apps/interweave/build/windows/Taskfile.yml'), 'utf8')
+  assert.match(
+    windowsTaskfile,
+    /CGO_ENABLED:\s*'\{\{\.CGO_ENABLED \| default "0"\}\}'/,
+    'windows Taskfile.yml must default CGO_ENABLED to 0'
+  )
+  assert.ok(
+    verifyTestStep.includes('export CGO_ENABLED=0'),
+    'wails-verify Windows test must set CGO_ENABLED=0 to match windows Taskfile.yml'
   )
 }
 

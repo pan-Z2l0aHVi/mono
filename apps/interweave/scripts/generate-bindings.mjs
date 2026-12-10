@@ -25,9 +25,10 @@
 //     一个「wails3 若改了语义就报警」的哨兵，而不是一个会误报的闸门。陈旧生成物不由守卫处理：
 //     改名 / 删 Service 后留下的旧文件需要人工 `git rm`（守卫只因「少了文件」报警，不因「多了陈旧文件」报警）。
 //
-// 用法：node scripts/generate-bindings.mjs [-f <build flags>] [-obfuscated] [-d <output dir>]
+// 用法：node scripts/generate-bindings.mjs [--skip-if-frontend-built] [-f <build flags>] [-obfuscated] [-d <output dir>]
 // 其余参数原样转发给 `wails3 generate bindings`。`-clean` 与 `-ts` 由本脚本固定提供，调用方
-// 不要再传（即使误传也会被剔除，不变量不受调用方影响）。
+// 不要再传（即使误传也会被剔除，不变量不受调用方影响）。`--skip-if-frontend-built` 仅供共享
+// Taskfile 使用：当 `SKIP_FRONTEND` 成立、`frontend/dist/index.html` 已存在且非混淆构建时跳过重复生成。
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -37,14 +38,21 @@ import { fileURLToPath } from 'node:url'
 // 与调用方当时在哪个目录无关。
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const defaultBindingsDir = path.join(appRoot, 'frontend', 'bindings')
+const defaultFrontendIndex = path.join(appRoot, 'frontend', 'dist', 'index.html')
 
-// 解析转发参数：取出 `-d/--d` 指定的输出目录（相对 appRoot 解析），并剔除脚本自己固定的
-// `-clean` / `-ts`——调用方哪怕误传 `-clean=true` 也翻不动这条不变量。
+// 解析转发参数：取出 `-d/--d` 指定的输出目录（相对 appRoot 解析），消费 `--skip-if-frontend-built`，
+// 识别 `-obfuscated`（仍原样转发），并剔除脚本自己固定的 `-clean` / `-ts`——调用方哪怕误传 `-clean=true` 也翻不动这条不变量。
 export function parseArgs(argv) {
   const forwarded = []
   let outputDir
+  let skipIfFrontendBuilt = false
+  let obfuscated = false
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]
+    if (arg === '--skip-if-frontend-built') {
+      skipIfFrontendBuilt = true
+      continue
+    }
     if (arg === '-ts' || arg === '--ts') continue
     if (/^--?ts=/.test(arg)) continue
     if (arg === '-clean' || arg === '--clean') {
@@ -53,6 +61,12 @@ export function parseArgs(argv) {
       continue
     }
     if (/^--?clean=/.test(arg)) continue
+    const obfuscatedMatch = /^--?obfuscated(?:=(.*))?$/i.exec(arg)
+    if (obfuscatedMatch) {
+      obfuscated = obfuscatedMatch[1] === undefined || obfuscatedMatch[1].toLowerCase() !== 'false'
+      forwarded.push(arg)
+      continue
+    }
     const equalsDir = /^--?d=(.*)$/.exec(arg)
     if (arg === '-d' || arg === '--d') {
       outputDir = argv[index + 1]
@@ -67,7 +81,7 @@ export function parseArgs(argv) {
     }
     forwarded.push(arg)
   }
-  return { forwarded, outputDir }
+  return { forwarded, outputDir, skipIfFrontendBuilt, obfuscated }
 }
 
 // 快照目录下所有普通文件：相对路径 -> 内容字节。目录不存在时返回空 Map（首次生成）。
@@ -116,7 +130,12 @@ function pruneEmptyDirs(dir) {
 }
 
 function run(argv = process.argv.slice(2)) {
-  const { forwarded, outputDir } = parseArgs(argv)
+  const { forwarded, outputDir, skipIfFrontendBuilt, obfuscated } = parseArgs(argv)
+  if (skipIfFrontendBuilt && !obfuscated && process.env.SKIP_FRONTEND && fs.existsSync(defaultFrontendIndex)) {
+    console.log('bindings generation skipped: frontend dist already built')
+    process.exit(0)
+  }
+
   const bindingsDir = outputDir ? path.resolve(appRoot, outputDir) : defaultBindingsDir
   const before = snapshotDir(bindingsDir)
 
