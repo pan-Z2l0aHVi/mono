@@ -3,6 +3,7 @@ import '@/components/button'
 import '@/components/checkbox'
 import '@/components/dialog'
 import '@/components/drawer'
+import '@/components/editable-text'
 import '@/components/input'
 import '@/components/popover'
 import '@/components/progress'
@@ -16,9 +17,11 @@ import '@/components/toast'
 import '@/components/tooltip'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
+import { userEvent } from 'vite-plus/test/browser'
 
 import type { WebUiButton } from '@/components/button'
 import type { WebUiCheckbox } from '@/components/checkbox'
+import type { WebUiEditableText } from '@/components/editable-text'
 import type { WebUiInput } from '@/components/input'
 import type { WebUiPopover } from '@/components/popover'
 import type { WebUiRadio } from '@/components/radio'
@@ -209,5 +212,33 @@ describe('强制色回退（浏览器）', () => {
     const panel = getThemedPortalPanel(theme)!
     expectOutline(panel, '1px')
     expect(getComputedStyle(panel).outlineColor, 'portal 面板轮廓应取系统前景色').toBe(readSystemColors().buttonText)
+  })
+
+  it('editable-text 在编辑态与非编辑态宿主聚焦间互斥显示 Highlight 轮廓', async () => {
+    const colors = readSystemColors()
+    const theme = await mountTheme()
+
+    const editable = document.createElement('web-ui-editable-text') as WebUiEditableText
+    editable.value = 'hello'
+    theme.append(editable)
+    await editable.updateComplete
+
+    const layers = query<HTMLElement>(editable.shadowRoot, '.layers')
+    const editor = query<HTMLTextAreaElement>(editable.shadowRoot, '.editor')
+
+    editable.focus()
+    await editable.updateComplete
+    expect(editable.hasAttribute('editing')).toBe(true)
+    expectOutline(editor, '2px')
+    expect(getComputedStyle(editor).outlineColor).toBe(colors.highlight)
+    expect(getComputedStyle(layers).outlineStyle, '编辑态 .layers 不重复画轮廓').toBe('none')
+
+    await userEvent.keyboard('{Escape}')
+    await editable.updateComplete
+    expect(editable.hasAttribute('editing')).toBe(false)
+    expect(editable.matches(':focus-visible')).toBe(true)
+    expectOutline(layers, '2px')
+    expect(getComputedStyle(layers).outlineColor).toBe(colors.highlight)
+    expect(getComputedStyle(editor).outlineStyle, '非编辑态 .editor 不重复画轮廓').toBe('none')
   })
 })
