@@ -86,6 +86,7 @@ func main() {
 		logger.Info("replay finished",
 			"scanned", res.ScannedRows,
 			"cleaned", res.CleanedRows,
+			"inserted", res.InsertedRows,
 			"dead_letters", res.DeadLetterRows,
 			"cleared_dlq", res.ClearedDLQRows,
 		)

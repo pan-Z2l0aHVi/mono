@@ -23,6 +23,7 @@ type ReplayOptions struct {
 type ReplayResult struct {
 	ScannedRows    int64
 	CleanedRows    int64
+	InsertedRows   int64
 	DeadLetterRows int64
 	ClearedDLQRows int64
 }
@@ -92,6 +93,7 @@ func replayWithLease(ctx context.Context, conn *pgx.Conn, cln *cleaner.Cleaner, 
 		}
 		res.ScannedRows += batchRes.ScannedRows
 		res.CleanedRows += batchRes.CleanedRows
+		res.InsertedRows += batchRes.InsertedRows
 		res.DeadLetterRows += batchRes.DeadLetterRows
 		res.ClearedDLQRows += batchRes.ClearedDLQRows
 
@@ -110,6 +112,7 @@ func replayWithLease(ctx context.Context, conn *pgx.Conn, cln *cleaner.Cleaner, 
 		"to_id", opts.ToID,
 		"scanned", res.ScannedRows,
 		"cleaned", res.CleanedRows,
+		"inserted", res.InsertedRows,
 		"dead_letters", res.DeadLetterRows,
 		"cleared_dlq", res.ClearedDLQRows,
 	)
@@ -171,7 +174,8 @@ func replayOneBatch(ctx context.Context, conn *pgx.Conn, pipeline *batchPipeline
 	nextID := rows[len(rows)-1].ID + 1
 	return ReplayResult{
 		ScannedRows:    stats.Scanned,
-		CleanedRows:    stats.InsertedCleaned,
+		CleanedRows:    stats.CandidateCleaned,
+		InsertedRows:   stats.InsertedCleaned,
 		DeadLetterRows: stats.DeadLetters,
 		ClearedDLQRows: stats.ClearedDLQ,
 	}, nextID, len(rows), nil

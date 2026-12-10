@@ -104,9 +104,10 @@ func ensureMonthPartition(ctx context.Context, conn *pgx.Conn, tbl partitionedTa
 	if unlockErr := releaseLock(conn, PartitionLockID); unlockErr != nil {
 		logger.Warn("failed to unlock partition advisory lock; closing connection", "partition", partName, "error", unlockErr)
 		closeConn(conn)
-		if err == nil {
-			err = unlockErr
+		if err != nil {
+			return fmt.Errorf("attach partition %s: %w (unlock failed: %v)", partName, err, unlockErr)
 		}
+		return fmt.Errorf("unlock partition advisory lock for %s: %w", partName, unlockErr)
 	}
 
 	if err == nil {

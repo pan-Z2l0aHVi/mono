@@ -288,7 +288,7 @@ func TestCleanWorkerDedupeRollupsDeadLetterAndLeaderFailover(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReplayWithConn failed: %v", err)
 	}
-	if res.ScannedRows != 4 || res.CleanedRows != 2 || res.DeadLetterRows != 1 || res.ClearedDLQRows != 1 {
+	if res.ScannedRows != 4 || res.CleanedRows != 2 || res.InsertedRows != 2 || res.DeadLetterRows != 1 || res.ClearedDLQRows != 1 {
 		t.Fatalf("unexpected replay result: %+v", res)
 	}
 
@@ -297,8 +297,8 @@ func TestCleanWorkerDedupeRollupsDeadLetterAndLeaderFailover(t *testing.T) {
 	if err != nil {
 		t.Fatalf("second ReplayWithConn failed: %v", err)
 	}
-	if res2.CleanedRows != 0 {
-		t.Fatalf("second idempotent replay CleanedRows = %d, want 0", res2.CleanedRows)
+	if res2.CleanedRows != 2 || res2.InsertedRows != 0 {
+		t.Fatalf("second idempotent replay CleanedRows=%d InsertedRows=%d, want 2/0", res2.CleanedRows, res2.InsertedRows)
 	}
 	if err := pool.QueryRow(ctx, `SELECT COALESCE(SUM(event_count), 0) FROM rollups_hourly`).Scan(&hourlyTotal); err != nil {
 		t.Fatalf("query rollups_hourly after replay: %v", err)
