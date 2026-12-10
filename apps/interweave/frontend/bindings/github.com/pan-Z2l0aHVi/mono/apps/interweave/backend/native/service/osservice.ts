@@ -36,7 +36,6 @@ export function DefaultOpenWithIcon(target: string): $CancellablePromise<string>
 
 /**
  * DownloadURLToPath 将远端 http/https 链接流式下载到用户指定的本地路径。
- * 下载先写入同目录临时文件，全部写完后再原子替换目标路径，避免失败时留下半截或损坏文件。
  */
 export function DownloadURLToPath(rawURL: string, destinationPath: string): $CancellablePromise<void> {
     return $Call.ByID(944779241, rawURL, destinationPath);

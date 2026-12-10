@@ -127,7 +127,18 @@ describe('DetailDrawer', () => {
   })
 
   it('可用资源在操作区展示拷贝按钮，点击发出 copy', async () => {
-    const resource = resourceView({ available: true })
+    const source: ResourceSourceView = {
+      id: 'source-file-1',
+      type: 'file',
+      location: '/assets/sample.png',
+      available: true,
+      isPreferred: true,
+      orderIndex: 0,
+      mediaUrl: null,
+      thumbnailUrl: null,
+      metadata: null
+    }
+    const resource = resourceView({ available: true, preferred: source, sources: [source] })
     const copy = vi.fn<(target: ResourceView) => void>()
     const mounted = mountDrawer(resource, { onCopy: copy })
 
