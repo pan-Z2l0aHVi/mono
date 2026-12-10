@@ -4,9 +4,11 @@ import { createPinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, nextTick, type App as VueApp } from 'vue'
 
+import type * as I18nModule from '@/i18n'
 import type * as SettingsModule from '@/services/settings'
 import type { SettingsRuntime, Snapshot } from '@/services/settings'
 import { PLACEHOLDER_SNAPSHOT } from '@/services/settings'
+import { useSettingsStore } from '@/stores/settings'
 
 import App from '../App.vue'
 
@@ -58,7 +60,19 @@ function themeElement(host: HTMLElement): Element | null {
 }
 
 const runtimeStub = vi.hoisted(() => ({ current: undefined as unknown }))
+const applyLocaleSpy = vi.hoisted(() => vi.fn<(locale: Parameters<typeof I18nModule.applyLocale>[0]) => void>())
 const mounted: VueApp[] = []
+
+vi.mock('@/i18n', async importOriginal => {
+  const actual = await importOriginal<typeof I18nModule>()
+  return {
+    ...actual,
+    applyLocale: (locale: Parameters<typeof actual.applyLocale>[0]) => {
+      applyLocaleSpy(locale)
+      return actual.applyLocale(locale)
+    }
+  }
+})
 
 vi.mock('@/services/settings', async importOriginal => {
   const actual = await importOriginal<typeof SettingsModule>()
@@ -117,6 +131,7 @@ function mountApp(host: HTMLElement, snapshot: Snapshot) {
 
 beforeEach(() => {
   runtimeStub.current = undefined
+  applyLocaleSpy.mockClear()
   // 主题组件 / root-sync 会读系统偏好媒体查询。
   vi.stubGlobal('matchMedia', () => ({
     matches: false,
@@ -212,10 +227,11 @@ describe('App 模板：no-reveal 绑定', () => {
     flush()
     await nextTick()
     await nextTick()
+    expect(applyLocaleSpy).toHaveBeenCalledWith(PLACEHOLDER_SNAPSHOT.resolvedLocale)
     expect(theme!.hasAttribute('no-reveal')).toBe(false)
   })
 
-  it('冷启动时 onChanged 事件先于 get() 推送快照也能撤除启动层', async () => {
+  it('冷启动时 onChanged 事件先于 get() 推送快照也能触发语种加载并撤除启动层', async () => {
     mountLayer()
     const { flush } = stubRaf()
     const host = document.createElement('div')
@@ -253,6 +269,56 @@ describe('App 模板：no-reveal 绑定', () => {
     flush()
     await nextTick()
     await nextTick()
+    expect(applyLocaleSpy).toHaveBeenCalledWith(PLACEHOLDER_SNAPSHOT.resolvedLocale)
+    expect(theme!.hasAttribute('no-reveal')).toBe(false)
+  })
+
+  it('冷启动读取失败后在提交前被 takeError 消费错误，仍触发语种加载并撤除启动层', async () => {
+    mountLayer()
+    const { flush } = stubRaf()
+    const host = document.createElement('div')
+    document.body.append(host)
+
+    let rejectGet!: (reason?: unknown) => void
+    runtimeStub.current = {
+      isAvailable: true,
+      get: () =>
+        new Promise<Snapshot>((_, reject) => {
+          rejectGet = reject
+        }),
+      update: async () => PLACEHOLDER_SNAPSHOT,
+      onChanged: () => () => {},
+      getMCPStatus: async () => ({
+        state: 'stopped',
+        listenAddr: '',
+        desiredPort: PLACEHOLDER_SNAPSHOT.mcpPort,
+        lastError: '',
+        updatedAt: ''
+      }),
+      retryMCP: async () => {},
+      onMCPStatusChanged: () => () => {}
+    }
+    const pinia = createPinia()
+    const app = createApp(App)
+    app.use(pinia)
+    mounted.push(app)
+    app.mount(host)
+
+    const theme = themeElement(host)
+    expect(theme!.hasAttribute('no-reveal')).toBe(true)
+
+    rejectGet(new Error('boom'))
+    await Promise.resolve()
+    const store = useSettingsStore(pinia)
+    expect(store.takeError()).toBe('boom')
+    expect(store.error).toBe('')
+    expect(store.loadSettled).toBe(true)
+
+    await settle()
+    flush()
+    await nextTick()
+    await nextTick()
+    expect(applyLocaleSpy).toHaveBeenCalledWith(PLACEHOLDER_SNAPSHOT.resolvedLocale)
     expect(theme!.hasAttribute('no-reveal')).toBe(false)
   })
 })

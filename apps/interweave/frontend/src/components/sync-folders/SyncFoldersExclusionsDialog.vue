@@ -146,45 +146,46 @@ async function pickExclusionsWith(picker: () => Promise<string[]>) {
   await addExclusionPaths(folder, chosen)
 }
 
-function handlePickExclusionsAny() {
+type ExclusionPickMode = 'any' | 'dir' | 'file'
+
+function pickExclusions(mode: ExclusionPickMode, closeDropdown = false) {
+  if (closeDropdown) closeExclusionPickerDropdown()
   const folder = props.folder
   if (!folder) return
-  void pickExclusionsWith(() =>
-    props.runtime.sync.chooseExclusionPaths
-      ? props.runtime.sync.chooseExclusionPaths(folder.id, 'any')
-      : props.runtime.system.chooseFilePaths({
-          title: '选择要排除的文件或文件夹',
-          defaultDirectory: folder.root_path
-        })
-  )
+  void pickExclusionsWith(() => {
+    if (props.runtime.sync.chooseExclusionPaths) {
+      return props.runtime.sync.chooseExclusionPaths(folder.id, mode)
+    }
+    const defaultDirectory = folder.root_path
+    if (mode === 'any') {
+      return props.runtime.system.chooseFilePaths({
+        title: '选择要排除的文件或文件夹',
+        defaultDirectory
+      })
+    }
+    if (mode === 'dir') {
+      return props.runtime.system.chooseDirectories({
+        title: '选择要排除的文件夹',
+        defaultDirectory
+      })
+    }
+    return props.runtime.system.chooseFilesOnly({
+      title: '选择要排除的文件',
+      defaultDirectory
+    })
+  })
+}
+
+function handlePickExclusionsAny() {
+  pickExclusions('any')
 }
 
 function handlePickExclusionDirectories() {
-  closeExclusionPickerDropdown()
-  const folder = props.folder
-  if (!folder) return
-  void pickExclusionsWith(() =>
-    props.runtime.sync.chooseExclusionPaths
-      ? props.runtime.sync.chooseExclusionPaths(folder.id, 'dir')
-      : props.runtime.system.chooseDirectories({
-          title: '选择要排除的文件夹',
-          defaultDirectory: folder.root_path
-        })
-  )
+  pickExclusions('dir', true)
 }
 
 function handlePickExclusionFiles() {
-  closeExclusionPickerDropdown()
-  const folder = props.folder
-  if (!folder) return
-  void pickExclusionsWith(() =>
-    props.runtime.sync.chooseExclusionPaths
-      ? props.runtime.sync.chooseExclusionPaths(folder.id, 'file')
-      : props.runtime.system.chooseFilesOnly({
-          title: '选择要排除的文件',
-          defaultDirectory: folder.root_path
-        })
-  )
+  pickExclusions('file', true)
 }
 
 function openRemoveExclusionDialog(item: SyncExclusionDTO) {

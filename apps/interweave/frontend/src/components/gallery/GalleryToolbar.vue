@@ -426,6 +426,7 @@ function formatSourceLabel(value: SourceType) {
 
 .gallery-toolbar-center {
   grid-area: center;
+  justify-self: center;
 }
 
 .gallery-toolbar-right {

@@ -497,7 +497,7 @@ const noopEditorRef = () => {}
       </web-ui-empty>
     </div>
 
-    <template v-else>
+    <template v-else-if="hasLoadedOnce">
       <MapCanvas
         ref="canvasCompRef"
         :universe="renderUniverse"
