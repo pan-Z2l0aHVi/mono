@@ -36,7 +36,7 @@ const tracker = defineTracker({
 // --- 2. Sandbox interactive DOM ---
 const out = document.createElement('pre')
 const btn = (label: string, fn: () => void) =>
-  Object.assign(document.createElement('button'), { type: 'button', textContent: label, onclick: fn })
+  Object.assign(document.createElement('web-ui-button'), { textContent: label, onclick: fn })
 const render = () => {
   out.textContent = logs.slice(0, 4).join('\n') || '(idle)'
 }

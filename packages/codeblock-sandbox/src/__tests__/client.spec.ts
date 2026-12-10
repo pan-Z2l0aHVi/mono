@@ -304,4 +304,59 @@ describe('client/core & mountSandboxClient', () => {
     expect(innerMount.hasAttribute('data-codeblock-sandbox-root')).toBe(false)
     expect(innerMount.parentElement).toBe(outerTheme)
   })
+  it('默认引入完整 @greypan/web-ui barrel 并复用容器页面预置的 <web-ui-theme> 与根节点', async () => {
+    window.history.replaceState({}, '', '/__codeblock-sandbox.html?id=demo&theme=dark&instance=sb-105')
+    vi.spyOn(window, 'parent', 'get').mockReturnValue({
+      postMessage: () => {}
+    } as unknown as Window)
+
+    expect(customElements.get('web-ui-theme')).toBeDefined()
+    expect(customElements.get('web-ui-button')).toBeDefined()
+    expect(customElements.get('web-ui-input')).toBeDefined()
+
+    const preTheme = document.createElement('web-ui-theme')
+    preTheme.id = 'codeblock-sandbox-theme'
+    preTheme.setAttribute('no-reveal', '')
+    const preRoot = document.createElement('div')
+    preRoot.id = 'codeblock-sandbox-root'
+    preTheme.append(preRoot)
+    document.body.append(preTheme)
+
+    const handle = await mountSandboxClient({ demo: async () => {} })
+    handles.push(handle)
+
+    expect(document.querySelectorAll('web-ui-theme')).toHaveLength(1)
+    expect(preTheme.getAttribute('appearance')).toBe('dark')
+
+    handle.dispose()
+    expect(document.getElementById('codeblock-sandbox-theme')).toBe(preTheme)
+    expect(document.getElementById('codeblock-sandbox-root')).toBe(preRoot)
+  })
+  it('injectBaseStyle: false 仍同步预置 <web-ui-theme> 并将异步 body 追加归拢到根节点', async () => {
+    window.history.replaceState({}, '', '/__codeblock-sandbox.html?id=demo&theme=dark&instance=sb-106')
+    vi.spyOn(window, 'parent', 'get').mockReturnValue({
+      postMessage: () => {}
+    } as unknown as Window)
+
+    const preTheme = document.createElement('web-ui-theme')
+    preTheme.id = 'codeblock-sandbox-theme'
+    const preRoot = document.createElement('div')
+    preRoot.id = 'codeblock-sandbox-root'
+    preTheme.append(preRoot)
+    document.body.append(preTheme)
+
+    const handle = await mountSandboxClient({ demo: async () => {} }, { injectBaseStyle: false })
+    handles.push(handle)
+
+    expect(document.getElementById('codeblock-sandbox-base-style')).toBeNull()
+    expect(preTheme.getAttribute('appearance')).toBe('dark')
+
+    const lateEl = document.createElement('div')
+    lateEl.textContent = 'late-node'
+    document.body.append(lateEl)
+    await new Promise(r => setTimeout(r, 20))
+    expect(lateEl.parentElement).toBe(preRoot)
+
+    handle.dispose()
+  })
 })

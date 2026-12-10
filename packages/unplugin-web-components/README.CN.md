@@ -14,18 +14,20 @@
 
 ## 安装
 
-```bash
-# npm
+```npm
 npm install @greypan/unplugin-web-components
+```
 
-# pnpm
+```pnpm
 pnpm add @greypan/unplugin-web-components
+```
 
-# yarn
-yarn add @greypan/unplugin-web-components
-
-# bun
+```bun
 bun add @greypan/unplugin-web-components
+```
+
+```yarn
+yarn add @greypan/unplugin-web-components
 ```
 
 ## 快速开始

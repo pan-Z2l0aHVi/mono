@@ -20,8 +20,8 @@ function computeMetrics(val: number, min: number, max: number, bytes: number) {
 }
 
 // --- 2. 沙箱交互 DOM ---
-const valInput = Object.assign(document.createElement('input'), { type: 'number', value: '120' })
-const bytesInput = Object.assign(document.createElement('input'), { type: 'number', value: '1572864' })
+const valInput = Object.assign(document.createElement('web-ui-input'), { type: 'number', value: '120' })
+const bytesInput = Object.assign(document.createElement('web-ui-input'), { type: 'number', value: '1572864' })
 const output = document.createElement('pre')
 
 function render() {

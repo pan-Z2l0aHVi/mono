@@ -17,8 +17,12 @@ async function copyText(text: string) {
 }
 
 // --- 2. 沙箱交互 DOM ---
-const input = Object.assign(document.createElement('input'), { value: 'Hello from @greypan/browser-kit' })
-const btn = Object.assign(document.createElement('button'), { type: 'button', textContent: '复制文本' })
+const input = Object.assign(document.createElement('web-ui-input'), {
+  value: 'Hello from @greypan/browser-kit',
+  placeholder: '待复制文本',
+  clearable: true
+})
+const btn = Object.assign(document.createElement('web-ui-button'), { textContent: '复制文本' })
 const status = document.createElement('pre')
 
 btn.addEventListener('click', async () => {

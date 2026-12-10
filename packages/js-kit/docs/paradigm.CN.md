@@ -18,7 +18,7 @@ function parsePositive(raw: string): Result<number, string> {
 }
 
 // --- 2. 沙箱交互 DOM ---
-const input = Object.assign(document.createElement('input'), { value: '42' })
+const input = Object.assign(document.createElement('web-ui-input'), { value: '42' })
 const output = document.createElement('pre')
 
 async function render() {

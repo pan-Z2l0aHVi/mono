@@ -193,7 +193,7 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
     }
   })
 
-  it('iframe 沙箱渲染原生控件、ts/js 切换不卸载沙箱、纯 ts 模块隐藏语言切换器', async () => {
+  it('iframe 沙箱渲染 web-ui 控件、ts/js 切换不卸载沙箱、纯 ts 模块隐藏语言切换器', async () => {
     const { host, router, cleanup } = await mountAppAt('/js-kit/number')
     try {
       const codeblock = await waitFor(() => host.querySelector('[data-codeblock]'))
@@ -201,14 +201,14 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
       expect(triggers.length).toBe(2)
 
       const frame = await waitFor(() => codeblock.querySelector<HTMLIFrameElement>('iframe'))
-      const input = await waitFor(() => frame.contentDocument?.querySelector<HTMLInputElement>('input') ?? null)
+      const input = await waitFor(() => frame.contentDocument?.querySelector<HTMLElement>('web-ui-input') ?? null)
       input.dataset.marker = 'same-instance'
       await waitFor(() => (frame.getBoundingClientRect().height >= 48 ? true : null))
 
       ;(triggers[1] as HTMLElement).click()
       await new Promise(r => setTimeout(r, 50))
       expect(codeblock.querySelector<HTMLIFrameElement>('iframe')).toBe(frame)
-      expect(frame.contentDocument?.querySelector<HTMLInputElement>('input')?.dataset.marker).toBe('same-instance')
+      expect(frame.contentDocument?.querySelector<HTMLElement>('web-ui-input')?.dataset.marker).toBe('same-instance')
 
       // 导航至纯类型模块 utility-types：应仅有 ts 围栏（no-derive），无语言切换器
       await router.push('/js-kit/utility-types')
@@ -235,7 +235,7 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
       const firstFrame = await waitFor(() => codeblock.querySelector<HTMLIFrameElement>('iframe'))
       const pushBtn = await waitFor(
         () =>
-          Array.from(firstFrame.contentDocument?.querySelectorAll('button') ?? []).find(
+          Array.from(firstFrame.contentDocument?.querySelectorAll<HTMLElement>('web-ui-button') ?? []).find(
             b => b.textContent === 'Push'
           ) ?? null
       )
@@ -492,6 +492,83 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
     } finally {
       cleanup()
       await setViewport(1280, 800)
+    }
+  })
+  it('全部五个工具包与插件的安装代码块均渲染 npm/pnpm/bun/yarn segmented 切换器', async () => {
+    const packages = ['js-kit', 'browser-kit', 'deps-reload', 'unplugin-web-components', 'codeblock-sandbox']
+    const { host, router, cleanup } = await mountAppAt('/js-kit/getting-started')
+    try {
+      for (const pkg of packages) {
+        await router.push(`/${pkg}/getting-started`)
+        const doc = await waitFor(() => host.querySelector(`[data-example-doc="${pkg}/README"]`))
+        const installBlock = await waitFor(() => doc.querySelector('[data-codeblock]'))
+        const triggers = Array.from(installBlock.querySelectorAll('web-ui-segmented-trigger')).map(el =>
+          (el.textContent ?? '').trim()
+        )
+        expect(triggers, `${pkg} 安装代码块 segmented 项`).toEqual(['npm', 'pnpm', 'bun', 'yarn'])
+      }
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('点击「重载示例」采用双缓冲无缝切换，重载期间无空白闪烁且高度零跳变', async () => {
+    const { host, cleanup } = await mountAppAt('/browser-kit/history-nav')
+    try {
+      const codeblock = await waitFor(() => host.querySelector<HTMLElement>('[data-codeblock]'))
+      const firstFrame = await waitFor(() => codeblock.querySelector<HTMLIFrameElement>('iframe'))
+      await waitFor(() =>
+        firstFrame.contentDocument?.querySelector('pre')?.textContent?.includes('[init]') ? true : null
+      )
+      await new Promise(r => setTimeout(r, 150))
+
+      const blockHeights: number[] = []
+      const visibleFrameHeights: number[] = []
+      let blankFrames = 0
+      let running = true
+
+      const sample = () => {
+        blockHeights.push(Math.round(codeblock.getBoundingClientRect().height))
+        const frames = Array.from(codeblock.querySelectorAll<HTMLIFrameElement>('iframe'))
+        const visibleFrame = frames.find(f => getComputedStyle(f).opacity !== '0')
+        if (visibleFrame) {
+          visibleFrameHeights.push(Math.round(visibleFrame.getBoundingClientRect().height))
+          const text = visibleFrame.contentDocument?.body?.textContent?.trim() ?? ''
+          if (text.length === 0) blankFrames += 1
+        } else {
+          blankFrames += 1
+        }
+        if (running) requestAnimationFrame(sample)
+      }
+
+      const ro = new ResizeObserver(() => {
+        blockHeights.push(Math.round(codeblock.getBoundingClientRect().height))
+      })
+      ro.observe(codeblock)
+      requestAnimationFrame(sample)
+
+      const reloadBtn = await waitFor(() => codeblock.querySelector<HTMLElement>('[data-reload-sandbox]'))
+      reloadBtn.click()
+
+      const nextFrame = await waitFor(() => {
+        const frames = Array.from(codeblock.querySelectorAll<HTMLIFrameElement>('iframe'))
+        return frames.length === 1 && frames[0] !== firstFrame ? frames[0] : null
+      })
+      await waitFor(() =>
+        nextFrame.contentDocument?.querySelector('pre')?.textContent?.includes('[init]') ? true : null
+      )
+      await new Promise(r => setTimeout(r, 100))
+      running = false
+      ro.disconnect()
+
+      expect(blankFrames, '重载期间不应出现空白帧').toBe(0)
+      expect(Math.max(...blockHeights) - Math.min(...blockHeights), '重载期间代码块高度不应跳变').toBeLessThanOrEqual(2)
+      expect(
+        Math.max(...visibleFrameHeights) - Math.min(...visibleFrameHeights),
+        '重载期间可见沙箱高度不应跳变'
+      ).toBeLessThanOrEqual(2)
+    } finally {
+      cleanup()
     }
   })
 })

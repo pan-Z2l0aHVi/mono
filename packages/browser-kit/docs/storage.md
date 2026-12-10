@@ -18,11 +18,19 @@ function saveEntry(key: string, val: string, ttlMs: number) {
 }
 
 // --- 2. Sandbox interactive DOM ---
-const keyInput = Object.assign(document.createElement('input'), { value: 'otp' })
-const valInput = Object.assign(document.createElement('input'), { value: '482910' })
+const keyInput = Object.assign(document.createElement('web-ui-input'), {
+  value: 'otp',
+  placeholder: 'Key',
+  clearable: true
+})
+const valInput = Object.assign(document.createElement('web-ui-input'), {
+  value: '482910',
+  placeholder: 'Value',
+  clearable: true
+})
 const out = document.createElement('pre')
 const btn = (label: string, fn: () => void) =>
-  Object.assign(document.createElement('button'), { type: 'button', textContent: label, onclick: fn })
+  Object.assign(document.createElement('web-ui-button'), { textContent: label, onclick: fn })
 
 const refresh = () => {
   out.textContent = `has=${store.has(keyInput.value)} value=${JSON.stringify(store.get<string>(keyInput.value))}`

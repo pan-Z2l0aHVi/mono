@@ -21,7 +21,7 @@ const defineAuth = () =>
 const app = defineLogger().use(defineAuth()).make()
 
 // --- 2. Sandbox interactive DOM ---
-const input = Object.assign(document.createElement('input'), { value: 'request sent' })
+const input = Object.assign(document.createElement('web-ui-input'), { value: 'request sent' })
 const out = document.createElement('pre')
 const render = () => {
   out.textContent = app.authLog(input.value)
@@ -50,7 +50,7 @@ const emitter = defineBatchEmitter<string>({
 // --- 2. Sandbox interactive DOM ---
 const out = document.createElement('pre')
 const btn = (label: string, fn: () => void) =>
-  Object.assign(document.createElement('button'), { type: 'button', textContent: label, onclick: fn })
+  Object.assign(document.createElement('web-ui-button'), { textContent: label, onclick: fn })
 const render = () => {
   out.textContent = batches.map((b, i) => `#${batches.length - i}: ${JSON.stringify(b)}`).join('\n') || '(empty)'
 }
@@ -85,7 +85,7 @@ const queue = defineAckQueue<string>({
 // --- 2. Sandbox interactive DOM ---
 const out = document.createElement('pre')
 const btn = (label: string, fn: () => void) =>
-  Object.assign(document.createElement('button'), { type: 'button', textContent: label, onclick: fn })
+  Object.assign(document.createElement('web-ui-button'), { textContent: label, onclick: fn })
 const render = () => {
   out.textContent = logs.slice(0, 5).join('\n') || '(pending)'
 }

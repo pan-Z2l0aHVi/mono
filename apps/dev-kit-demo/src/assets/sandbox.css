@@ -1,0 +1,112 @@
+/* stylelint-disable custom-property-pattern */
+@import 'tailwindcss';
+@import '@greypan/web-ui/classes.css';
+
+@source '../../../../packages/browser-kit/docs';
+@source '../../../../packages/js-kit/docs';
+@source '../../../../packages/codeblock-sandbox/docs';
+@source '../../../../packages/deps-reload/docs';
+@source '../../../../packages/unplugin-web-components/docs';
+
+@custom-variant dark (&:where(web-ui-theme[resolved-appearance='dark'] *));
+
+@theme {
+  --spacing: 4px;
+
+  --font-sans:
+    'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-mono: 'SF Mono', ui-monospace, menlo, consolas, 'Roboto Mono', monospace;
+
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+}
+
+@layer base {
+  html {
+    overflow-y: hidden;
+    height: auto;
+    min-height: 0;
+  }
+
+  body {
+    display: flow-root;
+
+    height: auto;
+    margin: 0;
+
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--wui-color-text, #18181b);
+
+    background: var(--wui-color-page, #fff);
+  }
+
+  :root[data-theme='dark'] body {
+    color: var(--wui-color-text, #f4f4f5);
+    background: var(--wui-color-page, #141416);
+  }
+
+  :not(:defined) {
+    display: none;
+  }
+
+  #codeblock-sandbox-theme {
+    display: block;
+    color: var(--wui-color-text);
+    background: var(--wui-color-page);
+  }
+
+  #codeblock-sandbox-root {
+    display: flow-root;
+    padding: 14px 16px;
+    color: var(--wui-color-text);
+    background: var(--wui-color-page);
+  }
+
+  #codeblock-sandbox-root:empty {
+    display: none;
+  }
+
+  :where(button, input, textarea, select) {
+    margin: 0 6px 8px 0;
+    vertical-align: middle;
+  }
+
+  :where(
+    web-ui-button,
+    web-ui-input,
+    web-ui-input-number,
+    web-ui-textarea,
+    web-ui-select,
+    web-ui-switch,
+    web-ui-checkbox,
+    web-ui-radio
+  ) {
+    margin: 0 6px 8px 0;
+    vertical-align: middle;
+  }
+
+  :where(web-ui-input[full], web-ui-textarea[full], web-ui-button[full]) {
+    margin: 0 0 8px;
+  }
+
+  :where(pre) {
+    overflow-x: auto;
+
+    margin: 6px 0 0;
+    padding: 10px 12px;
+    border: 1px solid var(--wui-color-border);
+    border-radius: 8px;
+
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.55;
+
+    background: var(--wui-color-surface);
+  }
+}

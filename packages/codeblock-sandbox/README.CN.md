@@ -24,18 +24,20 @@
 
 ## 安装
 
-```bash
-# npm
+```npm
 npm install @greypan/codeblock-sandbox
+```
 
-# pnpm
+```pnpm
 pnpm add @greypan/codeblock-sandbox
+```
 
-# yarn
-yarn add @greypan/codeblock-sandbox
-
-# bun
+```bun
 bun add @greypan/codeblock-sandbox
+```
+
+```yarn
+yarn add @greypan/codeblock-sandbox
 ```
 
 ## 快速开始

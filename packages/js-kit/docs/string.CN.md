@@ -17,7 +17,11 @@ function resolveExt(filename: string): string {
 }
 
 // --- 2. 沙箱交互 DOM ---
-const input = Object.assign(document.createElement('input'), { value: 'archive.tar.gz' })
+const input = Object.assign(document.createElement('web-ui-input'), {
+  value: 'archive.tar.gz',
+  placeholder: '文件名',
+  clearable: true
+})
 const output = document.createElement('pre')
 
 function render() {

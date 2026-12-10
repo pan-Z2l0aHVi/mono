@@ -25,7 +25,8 @@
       "files": [
         "apps/vue-web-ui-demo/src/assets/global.css",
         "apps/react-web-ui-demo/src/assets/global.css",
-        "apps/dev-kit-demo/src/assets/global.css"
+        "apps/dev-kit-demo/src/assets/global.css",
+        "apps/dev-kit-demo/src/assets/sandbox.css"
       ],
       "rules": {
         "at-rule-no-unknown": [
