@@ -126,6 +126,18 @@ func (f *Fetcher) GetStream(ctx context.Context, targetURL string) (io.ReadClose
 	return res.Body, nil
 }
 
+// GetDownloadStream 面向用户主动触发的文件下载：复用连接池与系统代理回退，
+// 不施加 Fetcher 的 10 秒短总时限，改为完全由调用方 ctx 控制超时与取消；
+// 仅接受最终 2xx 响应，避免未自动跳转的 3xx 空体被当成完整文件落盘。
+func (f *Fetcher) GetDownloadStream(ctx context.Context, targetURL string) (io.ReadCloser, error) {
+	client := &http.Client{Transport: f.client.Transport}
+	res, err := f.doStreamRequest(ctx, client, targetURL, ConditionalHeaders{}, http.StatusMultipleChoices)
+	if err != nil {
+		return nil, err
+	}
+	return res.Body, nil
+}
+
 // GetStreamWithMeta 发起一次 GET 并返回响应体、Content-Type、Content-Length、缓存验证头与状态码；
 // 非 2xx/3xx 响应会关闭 Body 并返回 *HTTPStatusError。
 func (f *Fetcher) GetStreamWithMeta(ctx context.Context, targetURL string) (StreamResult, error) {
@@ -135,6 +147,16 @@ func (f *Fetcher) GetStreamWithMeta(ctx context.Context, targetURL string) (Stre
 // GetStreamConditional 发起带可选条件请求头（If-None-Match / If-Modified-Since）的 GET 请求。
 // 若上游返回 304 Not Modified，立即关闭响应体并返回 Body=nil 与最新响应头（ETag / Last-Modified / Cache-Control）。
 func (f *Fetcher) GetStreamConditional(ctx context.Context, targetURL string, cond ConditionalHeaders) (StreamResult, error) {
+	return f.doStreamRequest(ctx, f.client, targetURL, cond, http.StatusBadRequest)
+}
+
+func (f *Fetcher) doStreamRequest(
+	ctx context.Context,
+	client *http.Client,
+	targetURL string,
+	cond ConditionalHeaders,
+	maxSuccessExclusive int,
+) (StreamResult, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
 	if err != nil {
 		return StreamResult{}, err
@@ -146,11 +168,11 @@ func (f *Fetcher) GetStreamConditional(ctx context.Context, targetURL string, co
 	if cond.IfModifiedSince != "" {
 		req.Header.Set("If-Modified-Since", cond.IfModifiedSince)
 	}
-	resp, err := f.client.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		return StreamResult{}, err
 	}
-	if resp.StatusCode == http.StatusNotModified {
+	if maxSuccessExclusive > http.StatusNotModified && resp.StatusCode == http.StatusNotModified {
 		resp.Body.Close()
 		return StreamResult{
 			Body:         nil,
@@ -160,7 +182,7 @@ func (f *Fetcher) GetStreamConditional(ctx context.Context, targetURL string, co
 			CacheControl: resp.Header.Get("Cache-Control"),
 		}, nil
 	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 400 {
+	if resp.StatusCode < 200 || resp.StatusCode >= maxSuccessExclusive {
 		var retryAfter time.Duration
 		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusServiceUnavailable {
 			retryAfter = parseRetryAfter(resp.Header.Get("Retry-After"), time.Now())

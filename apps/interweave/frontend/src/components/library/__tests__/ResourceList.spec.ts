@@ -68,7 +68,8 @@ async function mountList(
   const host = document.createElement('div')
   document.body.append(host)
   // activeResourceId 需要响应式更新：navigateToIndex 会 emit activate，测试需模拟父级更新该 prop。
-  const activeResourceId = ref<string | null>((overrides.activeResourceId as string | null) ?? null)
+  const { activeResourceId: initialActiveResourceId, ...restOverrides } = overrides
+  const activeResourceId = ref<string | null>((initialActiveResourceId as string | null) ?? null)
   const listRef = ref<{ focusNearest(index: number): void }>()
   const app = createApp({
     render: () =>
@@ -89,7 +90,7 @@ async function mountList(
         onActivate: (resource: ResourceView) => {
           activeResourceId.value = resource.id
         },
-        ...overrides,
+        ...restOverrides,
         ...handlers
       })
   })
@@ -1905,6 +1906,50 @@ describe('ResourceList：键盘导航与预览入口', () => {
     }
   })
 
+  it('没有活动行时，容器上 ArrowUp 激活并聚焦末行', async () => {
+    const mounted = await mountList(['a', 'b', 'c'].map(id => resource({ id })))
+    try {
+      const container = mounted.container!
+      container.focus()
+      const event = keydown(container, { key: 'ArrowUp' })
+      await flushRenders()
+
+      expect(event.defaultPrevented).toBe(true)
+      expect(mounted.activeId()).toBe('c')
+      expect(document.activeElement).toBe(mounted.rows[2])
+    } finally {
+      mounted.unmount()
+    }
+  })
+
+  it('已有活动行时，容器聚焦后按 ArrowDown / ArrowUp 直接切换当前激活项并聚焦', async () => {
+    const mounted = await mountList(
+      ['a', 'b', 'c'].map(id => resource({ id })),
+      [],
+      { activeResourceId: 'b' }
+    )
+    try {
+      const container = mounted.container!
+      container.focus()
+      const downEvent = keydown(container, { key: 'ArrowDown' })
+      await flushRenders()
+
+      expect(downEvent.defaultPrevented).toBe(true)
+      expect(mounted.activeId()).toBe('c')
+      expect(document.activeElement).toBe(mounted.rows[2])
+
+      container.focus()
+      const upEvent = keydown(container, { key: 'ArrowUp' })
+      await flushRenders()
+
+      expect(upEvent.defaultPrevented).toBe(true)
+      expect(mounted.activeId()).toBe('b')
+      expect(document.activeElement).toBe(mounted.rows[1])
+    } finally {
+      mounted.unmount()
+    }
+  })
+
   it('容器自己只承接「进列表」这一跳，方向键之外不解释按键', async () => {
     const select = vi.fn<RowHandler>()
     const detail = vi.fn<RowHandler>()
@@ -2346,7 +2391,8 @@ describe('ResourceList：设为桌面壁纸菜单', () => {
 
       await openMenuOn(mounted, 1)
       const urlLabels = labelsOf(mounted.host)
-      expect(urlLabels.indexOf('拷贝链接')).toBe(urlLabels.indexOf('拷贝') + 1)
+      expect(urlLabels).not.toContain('拷贝')
+      expect(urlLabels.indexOf('拷贝链接')).toBe(urlLabels.indexOf('下载') + 1)
     } finally {
       mounted.unmount()
     }

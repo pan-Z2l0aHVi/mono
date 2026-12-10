@@ -329,28 +329,28 @@ func (s Settings) normalize() (Settings, i18n.Locale, []string) {
 	}
 	resolved := ResolveLocale(s.Locale)
 	if invalidLocale != "" {
-		warnings = append(warnings, i18n.Tf(resolved, i18n.KeySettingsWarnLocale, invalidLocale, LocaleSystem))
+		warnings = append(warnings, i18n.TData(resolved, i18n.KeySettingsWarnLocale, i18n.Data{"Value": invalidLocale, "Fallback": LocaleSystem}))
 	}
 	if !isAppearance(s.Appearance) {
-		warnings = append(warnings, i18n.Tf(resolved, i18n.KeySettingsWarnAppearance, s.Appearance, AppearanceSystem))
+		warnings = append(warnings, i18n.TData(resolved, i18n.KeySettingsWarnAppearance, i18n.Data{"Value": s.Appearance, "Fallback": AppearanceSystem}))
 		s.Appearance = AppearanceSystem
 	}
 	if !isAccentPreset(s.Accent) {
-		warnings = append(warnings, i18n.Tf(resolved, i18n.KeySettingsWarnAccent, s.Accent))
+		warnings = append(warnings, i18n.TData(resolved, i18n.KeySettingsWarnAccent, i18n.Data{"Value": s.Accent}))
 		s.Accent = defaultAccent
 	}
 	// 0 是设置文件里没有 zoom 键时的零值：按缺省档补齐，不当成用户改坏的值报警告。
 	if s.Zoom == 0 {
 		s.Zoom = defaultZoom
 	} else if !isZoomPreset(s.Zoom) {
-		warnings = append(warnings, i18n.Tf(resolved, i18n.KeySettingsWarnZoom, s.Zoom, defaultZoom))
+		warnings = append(warnings, i18n.TData(resolved, i18n.KeySettingsWarnZoom, i18n.Data{"Value": s.Zoom, "Fallback": defaultZoom}))
 		s.Zoom = defaultZoom
 	}
 	// 0 是旧版设置文件缺少 mcpPort 键时的零值：静默补齐为当前构建默认端口，不报警告。
 	if s.MCPPort == 0 {
 		s.MCPPort = defaultMCPPort
 	} else if !IsValidMCPPort(s.MCPPort) {
-		warnings = append(warnings, i18n.Tf(resolved, i18n.KeySettingsWarnMCPPort, s.MCPPort, defaultMCPPort))
+		warnings = append(warnings, i18n.TData(resolved, i18n.KeySettingsWarnMCPPort, i18n.Data{"Value": s.MCPPort, "Fallback": defaultMCPPort}))
 		s.MCPPort = defaultMCPPort
 	}
 	return s, resolved, warnings

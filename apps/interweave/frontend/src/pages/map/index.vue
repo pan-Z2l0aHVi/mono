@@ -12,7 +12,7 @@ import DetailDrawer from '@/components/library/DetailDrawer.vue'
 import EditTagsDialog from '@/components/library/EditTagsDialog.vue'
 import { wallpaperCapableResource } from '@/components/library/presentation'
 import PreviewDrawer from '@/components/library/PreviewDrawer.vue'
-import { DRAWER_TITLE_EDITOR_KEY } from '@/components/library/rename'
+import { createOptimisticRename, DRAWER_TITLE_EDITOR_KEY, normalizeRenameTitle } from '@/components/library/rename'
 import ResourceContextMenuItems from '@/components/library/ResourceContextMenuItems.vue'
 import type { UniverseFocusTarget } from '@/components/map/engine'
 import MapCanvas from '@/components/map/MapCanvas.vue'
@@ -46,6 +46,7 @@ const {
   openResource: handleOpenDefault,
   showInFileManager: handleShowInFileManager,
   copyResource: handleCopyResource,
+  downloadResource: handleDownloadResource,
   copyLocation: handleCopyLocation,
   resolveDefaultOpenWith,
   resolveDefaultOpenWithIcon,
@@ -327,17 +328,28 @@ async function handleSaveTags(resourceId: string, tagNames: string[]) {
   }
 }
 
+const commitResourceRename = createOptimisticRename<Awaited<ReturnType<typeof actions.renameResource>>>()
+
 async function handleRenameChange(resource: ResourceView, event: WebUiEvent<WebUiEditableText, 'change'>) {
-  const nextTitle = event.target.value.trim()
+  const nextTitle = normalizeRenameTitle(event.currentTarget, resource.title)
   detailEditingKey.value = null
-  if (!nextTitle || nextTitle === resource.title) return
-  try {
-    const saved = await actions.renameResource(resource.id, nextTitle)
-    syncUpdatedResourceToStore(saved)
-    await session.refreshAllSilent()
-  } catch {
-    // 错误已由 actions.reportError 统一呈现。
-  }
+  if (nextTitle === resource.title) return
+  await commitResourceRename({
+    id: resource.id,
+    previousTitle: resource.title,
+    nextTitle,
+    applyTitle: value => {
+      if (store.hasLoaded) store.patchResourceTitle(resource.id, value)
+      if (detailResource.value?.id === resource.id) {
+        detailResource.value = { ...detailResource.value, title: value }
+      }
+    },
+    persist: () => actions.renameResource(resource.id, nextTitle),
+    onSuccess: saved => {
+      syncUpdatedResourceToStore(saved)
+      void session.refreshAllSilent()
+    }
+  })
 }
 
 async function handleNoteChange(resource: ResourceView, note: string, editor: WebUiTextarea | null) {
@@ -559,6 +571,7 @@ const noopEditorRef = () => {}
       @detail="openDetail"
       @show-in-file-manager="handleShowInFileManager"
       @copy="handleCopyResource"
+      @download="handleDownloadResource"
       @copy-location="handleCopyLocation"
     />
 
@@ -583,6 +596,7 @@ const noopEditorRef = () => {}
       @open-default="handleOpenDefault"
       @show-in-file-manager="handleShowInFileManager"
       @copy="handleCopyResource"
+      @download="handleDownloadResource"
     />
 
     <!-- 叠层编辑标签弹窗 -->
@@ -623,6 +637,7 @@ const noopEditorRef = () => {}
         @open-default="res => runContextAction(() => handleOpenDefault(res))"
         @show-in-file-manager="source => runContextAction(() => handleShowInFileManager(source))"
         @copy="res => runContextAction(() => handleCopyResource(res))"
+        @download="res => runContextAction(() => handleDownloadResource(res))"
         @copy-location="source => runContextAction(() => handleCopyLocation(source))"
         @set-wallpaper="res => handleSetWallpaperFromContext(res)"
         @start-rename="res => startRenameFromContext(res)"

@@ -128,6 +128,8 @@ function createRuntime(
       openExternal: async () => {},
       showInFileManager: async () => {},
       setWallpaper: async () => {},
+      chooseSavePath: async () => null,
+      downloadURLToPath: async () => {},
       ...overrides.system
     }
   }
@@ -379,5 +381,58 @@ describe('useResourceActions', () => {
 
     await expect(actions.openExternal('https://example.com')).rejects.toThrow('无法打开外部链接')
     expect(notifier.error).toHaveBeenCalledWith('无法打开外部链接')
+  })
+
+  it('downloadResource：选择保存路径后下载远端链接并提示成功；取消保存时静默返回；失败时提示警告', async () => {
+    const chooseSavePath = vi.fn<LibraryRuntime['system']['chooseSavePath']>()
+    const downloadURLToPath = vi.fn<LibraryRuntime['system']['downloadURLToPath']>(async () => {})
+    const notifier = createNotifier()
+    const actions = useResourceActions(createRuntime({ system: { chooseSavePath, downloadURLToPath } }), { notifier })
+
+    const urlRes = toResourceView(
+      createResource({
+        id: 'res-dl-url',
+        title: '壁纸原图',
+        kind: ResourceKind.ResourceKindImage,
+        sources: [
+          {
+            id: 'src-dl-url',
+            resource_id: 'res-dl-url',
+            type: SourceType.SourceTypeURL,
+            location: 'https://cdn.example.com/images/hero.webp?size=full',
+            available: true,
+            is_preferred: true,
+            order_index: 0,
+            created_at: 0,
+            updated_at: 0,
+            metadata: null
+          }
+        ]
+      })
+    )
+
+    // 取消保存对话框：不触发下载也不提示
+    chooseSavePath.mockResolvedValueOnce(null)
+    await actions.downloadResource(urlRes)
+    expect(chooseSavePath).toHaveBeenCalledWith({ filename: '壁纸原图.webp' })
+    expect(downloadURLToPath).not.toHaveBeenCalled()
+    expect(notifier.success).not.toHaveBeenCalled()
+
+    // 正常下载完成
+    chooseSavePath.mockResolvedValueOnce('/tmp/壁纸原图.webp')
+    await actions.downloadResource(urlRes)
+    expect(downloadURLToPath).toHaveBeenCalledExactlyOnceWith(
+      'https://cdn.example.com/images/hero.webp?size=full',
+      '/tmp/壁纸原图.webp'
+    )
+    expect(notifier.success).toHaveBeenCalledExactlyOnceWith('下载完成')
+
+    // 下载异常时提示警告
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    chooseSavePath.mockResolvedValueOnce('/tmp/壁纸原图.webp')
+    downloadURLToPath.mockRejectedValueOnce(new Error('network down'))
+    await actions.downloadResource(urlRes)
+    expect(notifier.warning).toHaveBeenCalledExactlyOnceWith('下载失败，请稍后重试')
+    consoleError.mockRestore()
   })
 })

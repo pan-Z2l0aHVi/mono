@@ -1,12 +1,25 @@
 <script setup lang="ts">
 import type { WebUiDropdown } from '@greypan/web-ui'
-import { akarIconsMoreHorizontal, icOutlineContentCopy, lucideExternalLink, lucideInfo } from '@greypan/web-ui/icons'
+import {
+  akarIconsMoreHorizontal,
+  icOutlineContentCopy,
+  lucideDownload,
+  lucideExternalLink,
+  lucideInfo
+} from '@greypan/web-ui/icons'
 import { computed, ref } from 'vue'
 
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 
 import { arrowUpRight } from './icons'
-import { availableFileSource, copyLocationLabel, fileManagerIcon, fileManagerLabel } from './presentation'
+import {
+  availableFileSource,
+  canCopyResource,
+  copyLocationLabel,
+  downloadableUrlSource,
+  fileManagerIcon,
+  fileManagerLabel
+} from './presentation'
 import SystemAppIcon from './SystemAppIcon.vue'
 
 const props = defineProps<{
@@ -22,12 +35,15 @@ const emit = defineEmits<{
   openExternal: [target: string]
   showInFileManager: [source: ResourceSourceView]
   copy: [resource: ResourceView]
+  download: [resource: ResourceView]
   copyLocation: [source: ResourceSourceView]
 }>()
 
 const openWithMenuLabel = computed(() => '打开方式')
 const defaultOpenWithAppLabel = computed(() => '系统默认应用')
 const moreDropdownRef = ref<WebUiDropdown | null>(null)
+const canCopy = computed(() => canCopyResource(props.resource))
+const canDownload = computed(() => Boolean(downloadableUrlSource(props.resource)))
 
 function handleDetail() {
   moreDropdownRef.value?.hide?.({ instant: true })
@@ -48,6 +64,11 @@ function handleShowInFileManager() {
 function handleCopy() {
   moreDropdownRef.value?.hide?.()
   emit('copy', props.resource)
+}
+
+function handleDownload() {
+  moreDropdownRef.value?.hide?.()
+  emit('download', props.resource)
 }
 
 function handleCopyLocation() {
@@ -78,9 +99,13 @@ function handleCopyLocation() {
           {{ fileManagerLabel() }}
         </web-ui-dropdown-item>
       </web-ui-dropdown-item>
-      <web-ui-dropdown-item @click="handleCopy">
+      <web-ui-dropdown-item v-if="canCopy" @click="handleCopy">
         <web-ui-icon slot="prefix" :icon="icOutlineContentCopy" :size="14" />
         拷贝
+      </web-ui-dropdown-item>
+      <web-ui-dropdown-item v-if="canDownload" @click="handleDownload">
+        <web-ui-icon slot="prefix" :icon="lucideDownload" :size="14" />
+        下载
       </web-ui-dropdown-item>
       <web-ui-dropdown-item @click="handleCopyLocation">
         <web-ui-icon slot="prefix" :icon="icOutlineContentCopy" :size="14" />

@@ -39,48 +39,24 @@ func (s *SyncService) mapError(err error) error {
 	if err == nil {
 		return nil
 	}
-	en := s.currentLocale() == i18n.En
+	loc := s.currentLocale()
 	switch {
 	case errors.Is(err, core.ErrSyncFolderNotFound):
-		if en {
-			return errors.New("Sync folder not found")
-		}
-		return errors.New("未找到该同步文件夹")
+		return i18n.Error(loc, i18n.KeyLibrarySyncErrFolderNotFound)
 	case errors.Is(err, core.ErrSyncRootInvalid):
-		if en {
-			return errors.New("Selected path is not an accessible directory")
-		}
-		return errors.New("所选路径不是可访问的文件夹")
+		return i18n.Error(loc, i18n.KeyLibrarySyncErrRootInvalid)
 	case errors.Is(err, core.ErrSyncRootIsFilesystemRoot):
-		if en {
-			return errors.New("Cannot sync the filesystem root directory")
-		}
-		return errors.New("不能将系统根目录设为同步文件夹")
+		return i18n.Error(loc, i18n.KeyLibrarySyncErrRootIsFilesystemRoot)
 	case errors.Is(err, core.ErrSyncRootOverlapsExisting):
-		if en {
-			return errors.New("This folder overlaps with an existing sync folder")
-		}
-		return errors.New("该目录与已有同步文件夹存在重复或嵌套包含关系")
+		return i18n.Error(loc, i18n.KeyLibrarySyncErrRootOverlapsExisting)
 	case errors.Is(err, core.ErrSyncRootOverlapsInternalDir):
-		if en {
-			return errors.New("Cannot sync a folder that overlaps with Interweave internal data directory")
-		}
-		return errors.New("不能将与 Interweave 内部数据目录重叠的文件夹设为同步文件夹")
+		return i18n.Error(loc, i18n.KeyLibrarySyncErrRootOverlapsInternalDir)
 	case errors.Is(err, core.ErrSyncExclusionOutsideRoot):
-		if en {
-			return errors.New("Please choose a subdirectory inside this sync folder")
-		}
-		return errors.New("请选择位于该同步文件夹内部的子目录")
+		return i18n.Error(loc, i18n.KeyLibrarySyncErrExclusionOutsideRoot)
 	case errors.Is(err, core.ErrSyncExclusionPatternEmpty):
-		if en {
-			return errors.New("Exclusion pattern cannot be empty")
-		}
-		return errors.New("排除规则不能为空")
+		return i18n.Error(loc, i18n.KeyLibrarySyncErrExclusionPatternEmpty)
 	case errors.Is(err, core.ErrSyncRecoveryGenerationStale):
-		if en {
-			return errors.New("Missing file snapshot has changed; please review the updated count and confirm again")
-		}
-		return errors.New("缺失文件快照已更新，请核对最新数量后再次确认")
+		return i18n.Error(loc, i18n.KeyLibrarySyncErrRecoveryGenerationStale)
 	default:
 		return err
 	}
@@ -218,8 +194,7 @@ func (s *SyncService) ChooseSyncExclusionPaths(
 	case "dir", "file":
 		normalizedMode = mode
 	}
-	en := s.currentLocale() == i18n.En
-	title, invalidMessage := exclusionPickerCopy(normalizedMode, en)
+	title, invalidMessage := exclusionPickerCopy(normalizedMode, s.currentLocale())
 	paths, err := s.exclusionPicker(ctx, ExclusionPickerRequest{
 		RootPath:       target.RootPath,
 		Title:          title,
@@ -232,23 +207,14 @@ func (s *SyncService) ChooseSyncExclusionPaths(
 	return nonNilStrings(paths), nil
 }
 
-func exclusionPickerCopy(mode string, en bool) (title string, invalidMessage string) {
+func exclusionPickerCopy(mode string, locale i18n.Locale) (title string, invalidMessage string) {
 	switch mode {
 	case "dir":
-		if en {
-			return "Choose subfolders to exclude", "Please choose a subfolder inside this sync folder"
-		}
-		return "选择要排除的子文件夹", "请选择当前同步文件夹内的子文件夹"
+		return i18n.T(locale, i18n.KeyLibrarySyncPickerDirTitle), i18n.T(locale, i18n.KeyLibrarySyncPickerDirInvalid)
 	case "file":
-		if en {
-			return "Choose files to exclude", "Please choose a file inside this sync folder"
-		}
-		return "选择要排除的文件", "请选择当前同步文件夹内的文件"
+		return i18n.T(locale, i18n.KeyLibrarySyncPickerFileTitle), i18n.T(locale, i18n.KeyLibrarySyncPickerFileInvalid)
 	default:
-		if en {
-			return "Choose files or subfolders to exclude", "Please choose a file or subfolder inside this sync folder"
-		}
-		return "选择要排除的文件或子文件夹", "请选择当前同步文件夹内的文件或子文件夹"
+		return i18n.T(locale, i18n.KeyLibrarySyncPickerAnyTitle), i18n.T(locale, i18n.KeyLibrarySyncPickerAnyInvalid)
 	}
 }
 

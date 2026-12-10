@@ -48,7 +48,9 @@ import {
   type SyncFolderEventDTO
 } from './types'
 
-function fileDialogTitle(kind: 'importAny' | 'importFiles' | 'importFolders' | 'replaceFile' | 'scanFolder'): string {
+function fileDialogTitle(
+  kind: 'importAny' | 'importFiles' | 'importFolders' | 'replaceFile' | 'scanFolder' | 'downloadResource'
+): string {
   switch (kind) {
     case 'importAny':
       return '选择要导入的文件或文件夹'
@@ -60,6 +62,8 @@ function fileDialogTitle(kind: 'importAny' | 'importFiles' | 'importFolders' | '
       return '选择替换后的文件'
     case 'scanFolder':
       return '选择扫描文件夹'
+    case 'downloadResource':
+      return '下载资源'
   }
 }
 
@@ -353,6 +357,17 @@ class WailsLibraryRuntime implements LibraryRuntime {
     },
     setWallpaper: async (location: string, remote: boolean) => {
       await OSService.SetWallpaper(location, remote)
+    },
+    chooseSavePath: async (options?: { filename?: string; title?: string }) => {
+      const selected = await Dialogs.SaveFile({
+        Title: options?.title ?? fileDialogTitle('downloadResource'),
+        Filename: options?.filename,
+        CanCreateDirectories: true
+      })
+      return selected ? selected : null
+    },
+    downloadURLToPath: async (url: string, destinationPath: string) => {
+      await OSService.DownloadURLToPath(url, destinationPath)
     }
   }
 }
