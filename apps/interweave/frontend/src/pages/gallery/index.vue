@@ -12,7 +12,12 @@ import ConfirmDialog from '@/components/library/ConfirmDialog.vue'
 import DetailDrawer from '@/components/library/DetailDrawer.vue'
 import EditTagsDialog from '@/components/library/EditTagsDialog.vue'
 import PreviewDrawer from '@/components/library/PreviewDrawer.vue'
-import { createOptimisticRename, DRAWER_TITLE_EDITOR_KEY, type NameEditorRef } from '@/components/library/rename'
+import {
+  createOptimisticRename,
+  DRAWER_TITLE_EDITOR_KEY,
+  normalizeRenameTitle,
+  type NameEditorRef
+} from '@/components/library/rename'
 import { createLibraryEventSync } from '@/composables/libraryEventSync'
 import { useConfirmQueue } from '@/composables/useConfirmQueue'
 import { selectLitEditor } from '@/composables/useEditorFocusRestore'
@@ -245,10 +250,7 @@ function startResourceRename(resource: ResourceView) {
 const commitResourceRename = createOptimisticRename<Awaited<ReturnType<typeof renameResource>>>()
 
 async function handleResourceNameChange(resource: ResourceView, event: WebUiEvent<WebUiEditableText, 'change'>) {
-  const editor = event.currentTarget
-  const title = editor.value.trim()
-  const nextTitle = title || resource.title
-  if (editor.value !== nextTitle) editor.value = nextTitle
+  const nextTitle = normalizeRenameTitle(event.currentTarget, resource.title)
   stopResourceRename()
   if (nextTitle === resource.title) return
   await commitResourceRename({

@@ -10,9 +10,10 @@ const ROW_NAVIGATION_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End'])
 
 /*
  * 容器自己也是 tab stop，所以键盘用户能停在「整个列表」这一层。进列表的键位里带
- * ContextMenu：焦点在容器上时先交给行，事件继续冒泡到宿主后 menu 既锚在行上、也讲这一行的事。
+ * ContextMenu：焦点在容器上时先交给行，事件继续冒泡到宿主后 menu 既锚在行上、也讲这一行的事；
+ * 方向键（ArrowDown / ArrowUp / Home / End）则直接激活并聚焦对应列表项。
  */
-const ENTER_LIST_KEYS = new Set(['Enter', ' ', 'ArrowDown', 'ContextMenu'])
+const ENTER_LIST_KEYS = new Set(['Enter', ' ', 'ContextMenu'])
 
 export interface UseResourceListKeyboardOptions {
   rowsRef: Ref<HTMLElement | null>
@@ -63,6 +64,23 @@ export function useResourceListKeyboard(options: UseResourceListKeyboardOptions)
   }
 
   function enterList(event: KeyboardEvent) {
+    if (ROW_NAVIGATION_KEYS.has(event.key)) {
+      const list = options.resources()
+      if (!list.length) return
+      const lastIndex = list.length - 1
+      const active = list.findIndex(resource => resource.id === options.activeResourceId())
+      const targetIndex =
+        active >= 0
+          ? rowFocusTarget(event.key, active, lastIndex)
+          : event.key === 'ArrowUp' || event.key === 'End'
+            ? lastIndex
+            : 0
+      event.preventDefault()
+      void (active >= 0 && targetIndex === active
+        ? navigator.focusIndex(active)
+        : navigator.navigateToIndex(targetIndex))
+      return
+    }
     if (!ENTER_LIST_KEYS.has(event.key)) return
     if (event.key === ' ' && event.shiftKey) return
     const list = options.resources()

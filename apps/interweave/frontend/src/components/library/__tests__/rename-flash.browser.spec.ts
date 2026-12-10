@@ -17,7 +17,7 @@ import {
   SourceType
 } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import DetailDrawer from '../DetailDrawer.vue'
-import { createOptimisticRename, DRAWER_TITLE_EDITOR_KEY, type NameEditorRef } from '../rename'
+import { createOptimisticRename, DRAWER_TITLE_EDITOR_KEY, normalizeRenameTitle, type NameEditorRef } from '../rename'
 import ResourceList from '../ResourceList.vue'
 
 function makeResourceDTO(overrides: Partial<ResourceDTO> = {}): ResourceDTO {
@@ -51,12 +51,42 @@ function makeResourceDTO(overrides: Partial<ResourceDTO> = {}): ResourceDTO {
   }
 }
 
-async function waitFor(condition: () => boolean, label: string, maxFrames = 180): Promise<void> {
+async function waitFor(
+  condition: () => boolean,
+  label: string,
+  describeState?: () => string,
+  maxFrames = 180
+): Promise<void> {
+  const startedAt = performance.now()
   for (let i = 0; i < maxFrames; i++) {
     if (condition()) return
     await new Promise(resolve => requestAnimationFrame(() => resolve(null)))
   }
-  throw new Error(`条件在 ${maxFrames} 帧内未成立：${label}`)
+  const elapsedMs = Math.round(performance.now() - startedAt)
+  const detail = describeState ? `（最后读数：${describeState()}）` : ''
+  throw new Error(`条件在 ${maxFrames} 帧 / ${elapsedMs}ms 内未成立：${label}${detail}`)
+}
+
+function createTestRenameHandler(
+  store: ReturnType<typeof useLibraryStore>,
+  editingNameKey: ReturnType<typeof ref<string | null>>,
+  persist: () => Promise<ResourceDTO>
+) {
+  const commitRename = createOptimisticRename<ResourceDTO>()
+  return (target: ResourceView, event: WebUiEvent<WebUiEditableText, 'change'>) => {
+    const nextTitle = normalizeRenameTitle(event.currentTarget, target.title)
+    if (nextTitle !== target.title) {
+      void commitRename({
+        id: target.id,
+        previousTitle: target.title,
+        nextTitle,
+        applyTitle: value => store.patchResourceTitle(target.id, value),
+        persist,
+        onSuccess: updated => store.upsertResource(updated)
+      })
+    }
+    editingNameKey.value = null
+  }
 }
 
 const hosts: HTMLElement[] = []
@@ -79,36 +109,14 @@ describe('interweave editable-text 重命名提交时不闪回旧名称', () => 
     store.setResources([makeResourceDTO()])
 
     const editingNameKey = ref<string | null>(null)
-    const editors = new Map<string, WebUiEditableText | null>()
-    const editorRef = (id: string): NameEditorRef => {
-      return element => {
-        editors.set(id, element instanceof Element ? (element as WebUiEditableText) : null)
-      }
-    }
+    const editorRef = (): NameEditorRef => () => {}
 
     let rejectRename!: (reason?: unknown) => void
     const renamePending = new Promise<ResourceDTO>((_, reject) => {
       rejectRename = reject
     })
 
-    const commitRename = createOptimisticRename<ResourceDTO>()
-    const onRenameChange = (target: ResourceView, event: WebUiEvent<WebUiEditableText, 'change'>) => {
-      const editor = event.currentTarget
-      const title = editor.value.trim()
-      const nextTitle = title || target.title
-      if (editor.value !== nextTitle) editor.value = nextTitle
-      if (nextTitle !== target.title) {
-        void commitRename({
-          id: target.id,
-          previousTitle: target.title,
-          nextTitle,
-          applyTitle: value => store.patchResourceTitle(target.id, value),
-          persist: () => renamePending,
-          onSuccess: updated => store.upsertResource(updated)
-        })
-      }
-      editingNameKey.value = null
-    }
+    const onRenameChange = createTestRenameHandler(store, editingNameKey, () => renamePending)
 
     const app = createApp({
       render: () =>
@@ -177,24 +185,7 @@ describe('interweave editable-text 重命名提交时不闪回旧名称', () => 
       resolveRename = resolve
     })
 
-    const commitRename = createOptimisticRename<ResourceDTO>()
-    const onRenameChange = (target: ResourceView, event: WebUiEvent<WebUiEditableText, 'change'>) => {
-      const editor = event.currentTarget
-      const title = editor.value.trim()
-      const nextTitle = title || target.title
-      if (editor.value !== nextTitle) editor.value = nextTitle
-      if (nextTitle !== target.title) {
-        void commitRename({
-          id: target.id,
-          previousTitle: target.title,
-          nextTitle,
-          applyTitle: value => store.patchResourceTitle(target.id, value),
-          persist: () => renamePending,
-          onSuccess: updated => store.upsertResource(updated)
-        })
-      }
-      editingNameKey.value = null
-    }
+    const onRenameChange = createTestRenameHandler(store, editingNameKey, () => renamePending)
 
     const app = createApp({
       render: () =>
@@ -236,9 +227,9 @@ describe('interweave editable-text 重命名提交时不闪回旧名称', () => 
     await nextTick()
     await new Promise(resolve => requestAnimationFrame(() => resolve(null)))
 
-    const displayText = editorInstance!.shadowRoot?.querySelector('.text')?.textContent?.trim() ?? editorInstance!.value
+    const displayEl = query<HTMLElement>(editorInstance!.shadowRoot, '[part="display"], .display, .text, span')
     expect(editorInstance!.value, 'editable-text.value 不应被 prop 刷回旧名称').toBe('新名称')
-    expect(displayText, 'editable-text 展示层不应闪回旧名称').toBe('新名称')
+    expect(displayEl.textContent?.trim(), 'editable-text 展示层不应闪回旧名称').toBe('新名称')
 
     resolveRename(makeResourceDTO({ title: '新名称' }))
     await nextTick()

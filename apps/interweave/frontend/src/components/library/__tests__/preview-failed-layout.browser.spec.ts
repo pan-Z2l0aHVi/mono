@@ -10,11 +10,13 @@ import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/
 import PreviewDrawer from '../PreviewDrawer.vue'
 
 async function waitFor(predicate: () => boolean, label: string, maxFrames = 300) {
+  const startedAt = performance.now()
   for (let frame = 0; frame < maxFrames; frame++) {
     if (predicate()) return
     await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
   }
-  throw new Error(`Timed out waiting for: ${label}`)
+  const elapsedMs = Math.round(performance.now() - startedAt)
+  throw new Error(`Timed out waiting for: ${label} (after ${maxFrames} frames / ${elapsedMs}ms)`)
 }
 
 describe('PreviewDrawer 失败态空视图垂直居中布局', () => {

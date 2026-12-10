@@ -30,7 +30,12 @@ import EditTagsDialog from '@/components/library/EditTagsDialog.vue'
 import { createImportSession } from '@/components/library/importSession'
 import PreviewDrawer from '@/components/library/PreviewDrawer.vue'
 import { createPreviewLease } from '@/components/library/previewLease'
-import { createOptimisticRename, DRAWER_TITLE_EDITOR_KEY, type NameEditorRef } from '@/components/library/rename'
+import {
+  createOptimisticRename,
+  DRAWER_TITLE_EDITOR_KEY,
+  normalizeRenameTitle,
+  type NameEditorRef
+} from '@/components/library/rename'
 import ResourceList from '@/components/library/ResourceList.vue'
 import { createLibraryRestoreQueue, createLibraryRestoreQueueItem } from '@/components/library/restore'
 import RestoreDialog from '@/components/library/RestoreDialog.vue'
@@ -509,10 +514,7 @@ function handleRename(resource: ResourceView, nextTitle: string) {
 }
 
 function handleResourceNameChange(resource: ResourceView, event: WebUiEvent<WebUiEditableText, 'change'>) {
-  const editor = event.currentTarget
-  const title = editor.value.trim()
-  const nextTitle = title || resource.title
-  if (editor.value !== nextTitle) editor.value = nextTitle
+  const nextTitle = normalizeRenameTitle(event.currentTarget, resource.title)
   if (nextTitle !== resource.title) void handleRename(resource, nextTitle)
   stopResourceRename()
 }

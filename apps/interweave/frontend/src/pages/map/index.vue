@@ -12,7 +12,7 @@ import DetailDrawer from '@/components/library/DetailDrawer.vue'
 import EditTagsDialog from '@/components/library/EditTagsDialog.vue'
 import { wallpaperCapableResource } from '@/components/library/presentation'
 import PreviewDrawer from '@/components/library/PreviewDrawer.vue'
-import { createOptimisticRename, DRAWER_TITLE_EDITOR_KEY } from '@/components/library/rename'
+import { createOptimisticRename, DRAWER_TITLE_EDITOR_KEY, normalizeRenameTitle } from '@/components/library/rename'
 import ResourceContextMenuItems from '@/components/library/ResourceContextMenuItems.vue'
 import type { UniverseFocusTarget } from '@/components/map/engine'
 import MapCanvas from '@/components/map/MapCanvas.vue'
@@ -330,10 +330,7 @@ async function handleSaveTags(resourceId: string, tagNames: string[]) {
 const commitResourceRename = createOptimisticRename<Awaited<ReturnType<typeof actions.renameResource>>>()
 
 async function handleRenameChange(resource: ResourceView, event: WebUiEvent<WebUiEditableText, 'change'>) {
-  const editor = event.currentTarget
-  const title = editor.value.trim()
-  const nextTitle = title || resource.title
-  if (editor.value !== nextTitle) editor.value = nextTitle
+  const nextTitle = normalizeRenameTitle(event.currentTarget, resource.title)
   detailEditingKey.value = null
   if (nextTitle === resource.title) return
   await commitResourceRename({
