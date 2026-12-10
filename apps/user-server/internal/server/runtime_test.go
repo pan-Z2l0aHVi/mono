@@ -70,7 +70,9 @@ func TestRuntimeGracefulShutdownNormalAndDrainDelay(t *testing.T) {
 		t.Fatalf("dial grpc: %v", err)
 	}
 	defer conn.Close()
-	resp, err := healthpb.NewHealthClient(conn).Check(context.Background(), &healthpb.HealthCheckRequest{})
+	checkCtx, checkCancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer checkCancel()
+	resp, err := healthpb.NewHealthClient(conn).Check(checkCtx, &healthpb.HealthCheckRequest{})
 	if err != nil || resp.GetStatus() != healthpb.HealthCheckResponse_SERVING {
 		t.Fatalf("expected SERVING before shutdown, got resp=%v err=%v", resp, err)
 	}
@@ -126,7 +128,7 @@ func TestRuntimeGracefulShutdownTimeoutForcesGRPCStop(t *testing.T) {
 	}
 	defer conn.Close()
 
-	watchCtx, watchCancel := context.WithCancel(context.Background())
+	watchCtx, watchCancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer watchCancel()
 	stream, err := healthpb.NewHealthClient(conn).Watch(watchCtx, &healthpb.HealthCheckRequest{})
 	if err != nil {
