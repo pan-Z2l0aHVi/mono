@@ -435,7 +435,7 @@ function formatSourceLabel(value: SourceType) {
 
         <button
           type="button"
-          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs text-(--wui-color-text-muted) hover:text-(--wui-color-text) cursor-pointer bg-transparent border-0"
+          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs text-(--wui-color-text-secondary) hover:text-(--wui-color-text) cursor-pointer bg-transparent border-0"
           @click="emit('reset')"
         >
           <web-ui-icon :icon="lucideListRestart" :size="12" />

@@ -28,9 +28,9 @@ onScopeDispose(stopMCPStatusChanges)
 // 跟随 Go 下发的生效语种加载并提交 catalog、同步 document.documentElement.lang。
 // 启动期等首个快照到达并完成对应 catalog 提交后，启动层才退场，避免首屏先闪中文再切英文。
 watch(
-  () => [settings.loaded, settings.error, settings.resolvedLocale] as const,
-  ([loaded, error, resolvedLocale]) => {
-    if (!loaded && error === '') return
+  () => [settings.loadSettled, settings.resolvedLocale] as const,
+  ([loadSettled, resolvedLocale]) => {
+    if (!loadSettled) return
     void applyLocale(resolvedLocale).catch(cause => {
       console.error('[i18n] failed to apply locale:', cause)
     })
@@ -40,9 +40,7 @@ watch(
 
 // 启动层退场与启动期揭示压制都由 useStartupRevealSuppression 编排；绑定的
 // 「存在/移除」契约与摘除条件见它的 docblock。
-const { suppressed } = useStartupRevealSuppression(
-  () => (settings.loaded || settings.error !== '') && localeReady.value
-)
+const { suppressed } = useStartupRevealSuppression(() => settings.loadSettled && localeReady.value)
 
 // 整页 scrollbar 接管的是 document 的滚动元素，不是某个 DOM 容器，所以没有可渲染的宿主元素，
 // 只能直接初始化 body。资源库列表的 virtua WindowVirtualizer 读的是 document.scrollingElement

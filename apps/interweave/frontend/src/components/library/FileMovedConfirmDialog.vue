@@ -142,7 +142,7 @@ function handleConfirm() {
           </span>
         </div>
         <div class="grid gap-0.5 border-t border-(--interweave-divider) pt-2">
-          <span class="flex items-center gap-1 text-[11px] font-medium text-(--wui-color-primary)">
+          <span class="flex items-center gap-1 text-[11px] font-medium text-(--wui-color-accent)">
             <web-ui-icon :icon="lucideArrowRight" :size="12" />
             新路径
           </span>
@@ -211,7 +211,7 @@ function handleConfirm() {
                 class="flex min-w-0 items-center gap-1 text-xs leading-5 text-(--wui-color-text-secondary)"
                 :title="item.new_location"
               >
-                <web-ui-icon :icon="lucideArrowRight" :size="12" class="shrink-0 text-(--wui-color-primary)" />
+                <web-ui-icon :icon="lucideArrowRight" :size="12" class="shrink-0 text-(--wui-color-accent)" />
                 <span class="min-w-0 truncate">{{ item.new_location }}</span>
               </span>
             </div>

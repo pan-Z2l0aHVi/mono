@@ -523,7 +523,7 @@ onBeforeUnmount(() => {
         isAudio
           ? 'items-stretch bg-gradient-to-br from-[color-mix(in_srgb,var(--wui-color-accent)_12%,var(--wui-color-surface))] to-[color-mix(in_srgb,var(--wui-color-accent)_4%,var(--wui-color-surface))]'
           : 'items-center justify-center bg-black/5 dark:bg-white/5',
-        checked ? 'ring-2 ring-(--wui-color-accent) ring-offset-2 ring-offset-(--wui-color-bg)' : ''
+        checked ? 'ring-2 ring-(--wui-color-accent) ring-offset-2 ring-offset-(--wui-color-page)' : ''
       ]"
       :style="mediaAspectStyle"
     >
@@ -652,7 +652,7 @@ onBeforeUnmount(() => {
           @error="fallbackFailed = true"
         />
 
-        <div v-else class="flex flex-col items-center justify-center gap-2 p-4 text-(--wui-color-text-muted)">
+        <div v-else class="flex flex-col items-center justify-center gap-2 p-4 text-(--wui-color-text-secondary)">
           <web-ui-icon :icon="fallbackIcon" :size="fallbackIconSize" />
         </div>
       </template>

@@ -176,4 +176,42 @@ describe('App 模板：no-reveal 绑定', () => {
     await settle()
     expect(theme!.hasAttribute('no-reveal')).toBe(false)
   })
+
+  it('冷启动读取设置失败且错误消息为空时仍触发语种加载并立即撤除启动层', async () => {
+    mountLayer()
+    const { flush } = stubRaf()
+    const host = document.createElement('div')
+    document.body.append(host)
+
+    runtimeStub.current = {
+      isAvailable: true,
+      get: async () => {
+        throw {}
+      },
+      update: async () => PLACEHOLDER_SNAPSHOT,
+      onChanged: () => () => {},
+      getMCPStatus: async () => ({
+        state: 'stopped',
+        listenAddr: '',
+        desiredPort: PLACEHOLDER_SNAPSHOT.mcpPort,
+        lastError: '',
+        updatedAt: ''
+      }),
+      retryMCP: async () => {},
+      onMCPStatusChanged: () => () => {}
+    }
+    const app = createApp(App)
+    app.use(createPinia())
+    mounted.push(app)
+    app.mount(host)
+
+    const theme = themeElement(host)
+    expect(theme!.hasAttribute('no-reveal')).toBe(true)
+
+    await settle()
+    flush()
+    await nextTick()
+    await nextTick()
+    expect(theme!.hasAttribute('no-reveal')).toBe(false)
+  })
 })
