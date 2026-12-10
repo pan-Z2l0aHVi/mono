@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   icOutlineContentCopy,
+  lucideDownload,
   lucideExternalLink,
   lucideImage,
   lucideInfo,
@@ -16,8 +17,10 @@ import type { ResourceSourceView, ResourceView } from '@/stores/library'
 import { arrowUpRight } from './icons'
 import {
   availableFileSource,
+  canCopyResource,
   copyableSource,
   copyLocationLabel,
+  downloadableUrlSource,
   fileManagerIcon,
   fileManagerLabel,
   unavailableResourceSource,
@@ -48,6 +51,7 @@ const emit = defineEmits<{
   openDefault: [resource: ResourceView]
   showInFileManager: [source: ResourceSourceView]
   copy: [resource: ResourceView]
+  download: [resource: ResourceView]
   copyLocation: [source: ResourceSourceView]
   setWallpaper: [resource: ResourceView]
   startRename: [resource: ResourceView]
@@ -61,6 +65,8 @@ const openWithMenuLabel = '打开方式'
 const defaultOpenWithAppLabel = '系统默认应用'
 const deleteMenuLabel = computed(() => (isBatch.value ? '批量删除' : '删除'))
 const copySource = computed(() => copyableSource(props.resource))
+const canCopy = computed(() => canCopyResource(props.resource))
+const downloadSource = computed(() => downloadableUrlSource(props.resource))
 const fileSource = computed(() => availableFileSource(props.resource))
 const unavailableSource = computed(() => (props.showRecover ? unavailableResourceSource(props.resource) : null))
 const canSetWallpaper = computed(() => Boolean(wallpaperCapableResource(props.resource)))
@@ -92,10 +98,14 @@ const canSetWallpaper = computed(() => Boolean(wallpaperCapableResource(props.re
         {{ fileManagerLabel() }}
       </web-ui-dropdown-item>
     </web-ui-dropdown-item>
-    <web-ui-dropdown-item v-if="resource?.available" :disabled="isBatch" @click="!isBatch && emit('copy', resource)">
+    <web-ui-dropdown-item v-if="canCopy" :disabled="isBatch" @click="!isBatch && emit('copy', resource!)">
       <web-ui-icon slot="prefix" :icon="icOutlineContentCopy" :size="14" />
       拷贝
       <span slot="suffix" class="text-xs text-(--wui-color-text-tertiary)">{{ copyShortcutHint }}</span>
+    </web-ui-dropdown-item>
+    <web-ui-dropdown-item v-if="downloadSource" :disabled="isBatch" @click="!isBatch && emit('download', resource!)">
+      <web-ui-icon slot="prefix" :icon="lucideDownload" :size="14" />
+      下载
     </web-ui-dropdown-item>
     <web-ui-dropdown-item v-if="copySource" :disabled="isBatch" @click="!isBatch && emit('copyLocation', copySource)">
       <web-ui-icon slot="prefix" :icon="icOutlineContentCopy" :size="14" />

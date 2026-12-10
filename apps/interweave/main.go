@@ -290,6 +290,7 @@ func run() error {
 
 	osService := nativeService.NewOSService(
 		nativeService.WithStreamFetcher(fetcher.GetStream),
+		nativeService.WithDownloadFetcher(fetcher.GetDownloadStream),
 		nativeService.WithWallpaperCacheDir(filepath.Join(dir, "cache", "wallpapers")),
 	)
 	safeWallpaperFetcher := remote.NewSSRFSafeFetcher(20 * time.Second)

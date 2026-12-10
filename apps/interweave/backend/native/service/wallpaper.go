@@ -25,6 +25,7 @@ type OSServiceOption func(*OSService)
 // WithStreamFetcher 注入壁纸下载的流式读取。main.go 装配；nil 时远程壁纸不可用。
 func WithStreamFetcher(fetcher StreamFetcher) OSServiceOption {
 	return func(s *OSService) {
+		s.streamFetcher = fetcher
 		s.wallpaperOptions = append(s.wallpaperOptions, wallpaper.WithStreamFetcher(fetcher))
 	}
 }

@@ -267,6 +267,8 @@ function createRuntime(overrides: RuntimeOverrides = {}): LibraryRuntime {
       showInFileManager: async () => {},
       openExternal: async () => {},
       setWallpaper: async () => {},
+      chooseSavePath: async () => null,
+      downloadURLToPath: async () => {},
       ...overrides.system
     }
   }
@@ -1586,7 +1588,7 @@ describe('LibraryPage：拷贝资源与滚动位置记忆', () => {
     runtimeStub.current = null
   })
 
-  it('右键菜单与详情抽屉的「拷贝」分别复制本地文件或网页链接到剪贴板', async () => {
+  it('本地文件走右键/详情「拷贝」，网络链接走右键「拷贝链接」与右键/详情「下载」', async () => {
     const writeClipboardFilePath = vi.fn<(path: string) => Promise<void>>(async () => {})
     const writeClipboardText = vi.fn<(text: string) => Promise<void>>(async () => {})
     const fileRes = resource({
@@ -1617,9 +1619,11 @@ describe('LibraryPage：拷贝资源与滚动位置记忆', () => {
         })
       ]
     })
+    const chooseSavePath = vi.fn<LibraryRuntime['system']['chooseSavePath']>(async () => '/tmp/docs.html')
+    const downloadURLToPath = vi.fn<LibraryRuntime['system']['downloadURLToPath']>(async () => {})
     runtimeStub.current = createRuntime({
       resources: { list: async () => [fileRes, urlRes] },
-      system: { writeClipboardFilePath, writeClipboardText }
+      system: { writeClipboardFilePath, writeClipboardText, chooseSavePath, downloadURLToPath }
     })
 
     const mounted = await mountPage()
@@ -1628,8 +1632,13 @@ describe('LibraryPage：拷贝资源与滚动位置记忆', () => {
       expect(writeClipboardFilePath).toHaveBeenCalledWith('/tmp/demo.png')
       expect(toastSuccess).toHaveBeenCalledWith('已复制到剪贴板', { position: 'top-center' })
 
-      await openContextMenuAction(mounted.host, 'res-url', '拷贝')
+      await openContextMenuAction(mounted.host, 'res-url', '拷贝链接')
       expect(writeClipboardText).toHaveBeenCalledWith('https://example.com/docs')
+
+      await openContextMenuAction(mounted.host, 'res-url', '下载')
+      expect(chooseSavePath).toHaveBeenCalledWith({ filename: '参考文档.html' })
+      expect(downloadURLToPath).toHaveBeenCalledWith('https://example.com/docs', '/tmp/docs.html')
+      expect(toastSuccess).toHaveBeenCalledWith('下载完成', { position: 'top-center' })
 
       await openContextMenuAction(mounted.host, 'res-file', '详情')
       await nextTick()
@@ -1640,6 +1649,16 @@ describe('LibraryPage：拷贝资源与滚动位置记忆', () => {
       copyButton!.click()
       await nextTick()
       expect(writeClipboardFilePath).toHaveBeenCalledTimes(2)
+
+      await openContextMenuAction(mounted.host, 'res-url', '详情')
+      await nextTick()
+      const downloadButton = [...mounted.host.querySelectorAll<HTMLButtonElement>('.detail-quick button')].find(
+        el => el.textContent?.trim() === '下载'
+      )
+      expect(downloadButton).toBeDefined()
+      downloadButton!.click()
+      await nextTick()
+      expect(downloadURLToPath).toHaveBeenCalledTimes(2)
     } finally {
       await mounted.close()
     }
@@ -1689,7 +1708,7 @@ describe('LibraryPage：拷贝资源与滚动位置记忆', () => {
     const mounted = await mountPage()
     try {
       await openContextMenuAction(mounted.host, 'res-file-fail', '拷贝')
-      await openContextMenuAction(mounted.host, 'res-url-fail', '拷贝')
+      await openContextMenuAction(mounted.host, 'res-url-fail', '拷贝链接')
       expect(toastWarning).toHaveBeenCalledTimes(2)
       expect(toastWarning).toHaveBeenCalledWith('无法复制到剪贴板，请稍后重试', { position: 'top-center' })
       expect(toastSuccess).not.toHaveBeenCalled()

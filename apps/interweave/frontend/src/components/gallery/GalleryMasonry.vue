@@ -40,6 +40,7 @@ const emit = defineEmits<{
   openDefault: [resource: ResourceView]
   showInFileManager: [source: ResourceSourceView]
   copy: [resource: ResourceView]
+  download: [resource: ResourceView]
   copyLocation: [source: ResourceSourceView]
   setWallpaper: [resource: ResourceView]
   detail: [resource: ResourceView]
@@ -316,6 +317,7 @@ const checkedSet = computed(() => new Set(props.checkedIds))
       @open-default="resource => runSingleContextAction(() => emit('openDefault', resource))"
       @show-in-file-manager="source => runSingleContextAction(() => emit('showInFileManager', source))"
       @copy="resource => runSingleContextAction(() => emit('copy', resource))"
+      @download="resource => runSingleContextAction(() => emit('download', resource))"
       @copy-location="source => runSingleContextAction(() => emit('copyLocation', source))"
       @set-wallpaper="resource => runSingleContextAction(() => emit('setWallpaper', resource))"
       @start-rename="resource => runSingleContextAction(() => emit('startRename', resource))"

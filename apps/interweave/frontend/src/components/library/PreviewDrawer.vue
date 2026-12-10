@@ -43,6 +43,7 @@ const emit = defineEmits<{
   detail: [resource: ResourceView]
   showInFileManager: [source: ResourceSourceView]
   copy: [resource: ResourceView]
+  download: [resource: ResourceView]
   copyLocation: [source: ResourceSourceView]
 }>()
 
@@ -453,6 +454,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
         @open-external="openExternal($event)"
         @show-in-file-manager="emit('showInFileManager', $event)"
         @copy="emit('copy', $event)"
+        @download="emit('download', $event)"
         @copy-location="emit('copyLocation', $event)"
       />
     </div>

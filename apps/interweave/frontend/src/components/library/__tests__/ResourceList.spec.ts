@@ -2391,7 +2391,8 @@ describe('ResourceList：设为桌面壁纸菜单', () => {
 
       await openMenuOn(mounted, 1)
       const urlLabels = labelsOf(mounted.host)
-      expect(urlLabels.indexOf('拷贝链接')).toBe(urlLabels.indexOf('拷贝') + 1)
+      expect(urlLabels).not.toContain('拷贝')
+      expect(urlLabels.indexOf('拷贝链接')).toBe(urlLabels.indexOf('下载') + 1)
     } finally {
       mounted.unmount()
     }

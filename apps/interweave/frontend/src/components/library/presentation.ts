@@ -334,8 +334,7 @@ export function primarySource(resource: ResourceView) {
  */
 export function copyableSource(resource: ResourceView | null | undefined): ResourceSourceView | null {
   if (!resource) return null
-  if (resource.preferred?.available && resource.preferred.location) return resource.preferred
-  const available = resource.sources.find(source => source.available && source.location)
+  const available = activeAvailableSource(resource)
   if (available) return available
   const primary = primarySource(resource)
   if (primary?.type === 'url' && primary.location) return primary
@@ -344,6 +343,73 @@ export function copyableSource(resource: ResourceView | null | undefined): Resou
 
 export function copyLocationLabel(source: ResourceSourceView) {
   return source.type === 'file' ? '拷贝文件路径' : '拷贝链接'
+}
+
+/**
+ * 选取资源当前主动作对应的可用来源：优先首选可用来源，其次任一可用来源。
+ */
+export function activeAvailableSource(resource: ResourceView | null | undefined): ResourceSourceView | null {
+  if (!resource || !resource.available) return null
+  if (resource.preferred?.available && resource.preferred.location) return resource.preferred
+  return resource.sources.find(source => source.available && source.location) ?? null
+}
+
+/**
+ * 当资源当前主动作来源为网络链接时返回该来源，用于菜单与详情操作栏展示「下载」并隐藏重复的「拷贝」。
+ */
+export function downloadableUrlSource(resource: ResourceView | null | undefined): ResourceSourceView | null {
+  const source = activeAvailableSource(resource)
+  if (!source || source.type !== 'url') return null
+  return source
+}
+
+/**
+ * 判断资源是否应展示「拷贝」动作：仅本地文件类可用资源展示；网络链接资源改用「下载」+「拷贝链接」。
+ */
+export function canCopyResource(resource: ResourceView | null | undefined): boolean {
+  const source = activeAvailableSource(resource)
+  return Boolean(source && source.type !== 'url')
+}
+
+function sanitizeFilenameSegment(raw: string): string {
+  return Array.from(raw, ch => (ch.charCodeAt(0) < 32 ? '_' : ch))
+    .join('')
+    .replace(/[\\/:*?"<>|]/g, '_')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function extractUrlBasename(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl)
+    const segment = parsed.pathname.split('/').filter(Boolean).at(-1) ?? ''
+    return sanitizeFilenameSegment(decodeURIComponent(segment))
+  } catch {
+    return ''
+  }
+}
+
+function extractExtension(filename: string): string {
+  const dot = filename.lastIndexOf('.')
+  if (dot <= 0 || dot === filename.length - 1) return ''
+  const ext = filename.slice(dot)
+  return /^\.[a-zA-Z0-9]{1,12}$/.test(ext) ? ext : ''
+}
+
+/**
+ * 为远端网络链接资源推导保存对话框的默认文件名：优先使用资源标题，并尽量补齐链接路径中的扩展名。
+ */
+export function suggestedDownloadFilename(resource: ResourceView, source: ResourceSourceView): string {
+  const urlBase = extractUrlBasename(source.location)
+  const urlExt = extractExtension(urlBase)
+  const cleanTitle = sanitizeFilenameSegment(resource.title)
+  if (cleanTitle) {
+    if (extractExtension(cleanTitle)) return cleanTitle
+    if (urlExt) return `${cleanTitle}${urlExt}`
+    return resource.kind === 'web' ? `${cleanTitle}.html` : cleanTitle
+  }
+  if (urlBase) return urlBase
+  return resource.kind === 'web' ? 'page.html' : 'download'
 }
 
 /**

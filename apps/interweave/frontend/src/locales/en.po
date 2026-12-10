@@ -8,7 +8,7 @@ msgstr ""
 "Plural-Forms: nplurals=2\n"
 "X-Plurals-Order: one, other\n"
 
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/utils.ts
 #: src/composables/useConfirmQueue.ts
 #: src/composables/useResourceActions.ts
 msgid "操作失败，请稍后重试"
@@ -605,23 +605,20 @@ msgstr "Enable sync for {0}"
 msgid "确认变更并继续"
 msgstr "Confirm changes & resume"
 
-#: src/components/SyncFoldersSettings.vue
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersPreAddDialog.vue
+#: src/components/sync-folders/SyncFoldersPreAddDialog.vue
 msgid "确认添加同步文件夹"
 msgstr "Confirm Sync Folder"
 
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersPreAddDialog.vue
 msgid "勾选需要同步的子目录"
 msgstr "Select subdirectories to sync"
 
 #. 0: sub.file_count
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersPreAddDialog.vue
 msgid "{0} 个文件"
 msgstr "{0} files"
 
-#: src/components/SyncFoldersSettings.vue
-#: src/components/SyncFoldersSettings.vue
-#: src/components/SyncFoldersSettings.vue
 #: src/components/library/AddDialog.vue
 #: src/components/library/ConfirmDialog.vue
 #: src/components/library/EditTagsDialog.vue
@@ -630,52 +627,55 @@ msgstr "{0} files"
 #: src/components/library/RestoreDialog.vue
 #: src/components/library/RestoreDialog.vue
 #: src/components/library/RestoreDialog.vue
+#: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
+#: src/components/sync-folders/SyncFoldersPreAddDialog.vue
+#: src/components/sync-folders/SyncFoldersRemoveDialog.vue
 msgid "取消"
 msgstr "Cancel"
 
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersPreAddDialog.vue
 msgid "开始同步"
 msgstr "Start syncing"
 
 #: src/components/SyncFoldersSettings.vue
-#: src/components/SyncFoldersSettings.vue
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
+#: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 msgid "过滤规则"
 msgstr "Filter Rules"
 
 #. 0: `${(item.pattern)}`
 #. 0: `${(item.pattern)}`
-#: src/components/SyncFoldersSettings.vue
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
+#: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 msgid "规则：{0}"
 msgstr "Pattern: {0}"
 
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 msgid "全部恢复"
 msgstr "Restore all"
 
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 msgid "恢复同步"
 msgstr "Resume sync"
 
 #: src/components/SyncFoldersSettings.vue
 #: src/components/SyncFoldersSettings.vue
-#: src/components/SyncFoldersSettings.vue
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersRemoveDialog.vue
+#: src/components/sync-folders/SyncFoldersRemoveDialog.vue
 msgid "移除同步文件夹"
 msgstr "Remove Sync Folder"
 
 #. 0: folderDisplayName(renderedRemovingFolder.root_path)
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersRemoveDialog.vue
 msgid "移除后将停止监听「{0}」。默认保留已同步的资源，且不会删除本地文件。"
 msgstr "Removing stops watching \"{0}\". Synced resources stay in your library by default, and local files are never deleted."
 
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersRemoveDialog.vue
 msgid "同时移除此目录自动导入且未编辑的资源"
 msgstr "Also remove unedited resources auto-imported from this folder"
 
-#: src/components/SyncFoldersSettings.vue
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
+#: src/components/sync-folders/SyncFoldersRemoveDialog.vue
 #: src/pages/gallery/index.vue
 #: src/pages/gallery/index.vue
 msgid "移除"
@@ -905,7 +905,7 @@ msgid "更新标签"
 msgstr "Update Tags"
 
 #: src/components/library/DetailDrawer.vue
-#: src/components/library/PreviewDrawer.vue
+#: src/components/library/PreviewMoreMenu.vue
 msgid "系统默认应用"
 msgstr "System Default App"
 
@@ -931,7 +931,7 @@ msgid "打开"
 msgstr "Open"
 
 #: src/components/library/DetailDrawer.vue
-#: src/components/library/PreviewDrawer.vue
+#: src/components/library/PreviewMoreMenu.vue
 msgid "拷贝"
 msgstr "Copy"
 
@@ -1019,44 +1019,44 @@ msgstr "Unable to display this image"
 msgid "文件可能已被移动、损坏或格式不受支持，可尝试找回或在默认应用中打开。"
 msgstr "The file may have been moved, corrupted, or use an unsupported format. Try restoring it or opening it in your default app."
 
-#: src/components/library/PreviewDrawer.vue
+#: src/components/library/PreviewImageControls.vue
 msgid "缩放图像"
 msgstr "Zoom image"
 
-#: src/components/library/PreviewDrawer.vue
-#: src/components/library/PreviewDrawer.vue
+#: src/components/library/PreviewImageControls.vue
+#: src/components/library/PreviewImageControls.vue
 #: src/components/map/MapHeader.vue
 #: src/components/map/MapHeader.vue
 msgid "缩小"
 msgstr "Zoom Out"
 
-#: src/components/library/PreviewDrawer.vue
-#: src/components/library/PreviewDrawer.vue
+#: src/components/library/PreviewImageControls.vue
+#: src/components/library/PreviewImageControls.vue
 #: src/components/map/MapHeader.vue
 #: src/components/map/MapHeader.vue
 msgid "放大"
 msgstr "Zoom In"
 
-#: src/components/library/PreviewDrawer.vue
+#: src/components/library/PreviewImageControls.vue
 msgid "旋转图像"
 msgstr "Rotate image"
 
-#: src/components/library/PreviewDrawer.vue
-#: src/components/library/PreviewDrawer.vue
+#: src/components/library/PreviewImageControls.vue
+#: src/components/library/PreviewImageControls.vue
 msgid "逆时针旋转"
 msgstr "Rotate Counterclockwise"
 
-#: src/components/library/PreviewDrawer.vue
-#: src/components/library/PreviewDrawer.vue
+#: src/components/library/PreviewImageControls.vue
+#: src/components/library/PreviewImageControls.vue
 msgid "顺时针旋转"
 msgstr "Rotate Clockwise"
 
-#: src/components/library/PreviewDrawer.vue
+#: src/components/library/PreviewImageControls.vue
 msgid "复原视图"
 msgstr "Reset view"
 
-#: src/components/library/PreviewDrawer.vue
-#: src/components/library/PreviewDrawer.vue
+#: src/components/library/PreviewImageControls.vue
+#: src/components/library/PreviewImageControls.vue
 msgid "复原"
 msgstr "Reset"
 
@@ -1091,7 +1091,7 @@ msgstr "{0} webpage preview"
 msgid "暂时无法打开资源库"
 msgstr "Unable to open library right now"
 
-#: src/components/library/PreviewDrawer.vue
+#: src/components/library/PreviewMoreMenu.vue
 msgid "打开方式"
 msgstr "Open With"
 
@@ -1099,7 +1099,7 @@ msgstr "Open With"
 msgid "正在载入资源库"
 msgstr "Loading library"
 
-#: src/components/library/PreviewDrawer.vue
+#: src/components/library/PreviewMoreMenu.vue
 #: src/components/library/ResourceContextMenuItems.vue
 msgid "详情"
 msgstr "Details"
@@ -1663,41 +1663,41 @@ msgid "确定删除「{0}」吗？此操作无法撤销。"
 msgstr "Delete \"{0}\"? This action cannot be undone."
 
 #. 0: `${(res.skipped_outside_count)}`
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 msgid "已跳过 {0} 项不在当前同步文件夹内的路径"
 msgstr "Skipped {0} items outside the current sync folder"
 
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 msgid "选择要排除的文件或文件夹"
 msgstr "Choose files or folders to exclude"
 
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 msgid "选择要排除的文件夹"
 msgstr "Choose folders to exclude"
 
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 msgid "选择要排除的文件"
 msgstr "Choose files to exclude"
 
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 msgid "过滤规则分区"
 msgstr "Filter rule sections"
 
 #. 0: `${(item.pattern)}`
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 msgid "移除排除项 {0}"
 msgstr "Remove exclusion {0}"
 
-#: src/components/SyncFoldersSettings.vue
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
+#: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 msgid "添加排除项"
 msgstr "Add Exclusion"
 
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 msgid "排除文件夹"
 msgstr "Exclude Folders"
 
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 msgid "排除文件"
 msgstr "Exclude Files"
 
@@ -1717,16 +1717,16 @@ msgstr "Copy file path"
 msgid "拷贝链接"
 msgstr "Copy link"
 
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 msgid "确认移除排除项"
 msgstr "Confirm removing exclusion"
 
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 msgid "移除排除项"
 msgstr "Remove exclusion"
 
 #. 0: renderedRemovingExclusion.kind === 'glob' ? `规则：${renderedRemovingExclusion.pattern}` \\: renderedRemovingExclusion.pattern
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 msgid "移除后，「{0}」将重新参与自动同步。"
 msgstr "Once removed, \"{0}\" will participate in auto-sync again."
 
@@ -1739,12 +1739,12 @@ msgstr "Open with {0}"
 msgid "在系统默认应用中打开"
 msgstr "Open in system default app"
 
-#: src/components/library/PreviewDrawer.vue
+#: src/components/library/PreviewMoreMenu.vue
 msgid "更多操作"
 msgstr "More actions"
 
 #. 0: `${(res.skipped_missing_count)}`
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 msgid "已跳过 {0} 项不存在或无法读取的路径"
 msgstr "Skipped {0} missing or unreadable paths"
 
@@ -1872,52 +1872,52 @@ msgstr "View in Library"
 msgid "前往资源库导入"
 msgstr "Import in Library"
 
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 msgid "排除列表"
 msgstr "Excluded"
 
 #. 0: `${(deletedFileExclusions.length)}`
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 msgid "已移除（{0}）"
 msgstr "Removed ({0})"
 
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 msgid "已移除"
 msgstr "Removed"
 
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 msgid "已排除的文件和文件夹"
 msgstr "Excluded files and folders"
 
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 msgid "排除列表说明"
 msgstr "Excluded list help"
 
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 msgid "暂无排除项"
 msgstr "No exclusions yet"
 
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 msgid "点击下方按钮，选择不需要同步的文件或文件夹。"
 msgstr "Click the button below to choose files or folders you don't want to sync."
 
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 msgid "在资源库中移除的同步文件"
 msgstr "Synced files removed from your library"
 
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 msgid "在资源库中移除自动同步导入的文件后，系统会记录在此，避免下次再次自动导回；点击「恢复同步」可重新纳入。"
 msgstr "Synced files removed from your library are recorded here so they won't be re-imported automatically; click \"Resume sync\" to include them again."
 
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 msgid "已移除文件说明"
 msgstr "Removed files help"
 
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 msgid "暂无已移除文件"
 msgstr "No removed files"
 
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 msgid "在资源库中移除的同步文件会记录在这里，避免再次自动导回。"
 msgstr "Synced files removed from your library are recorded here to avoid re-importing them automatically."
 
@@ -1988,17 +1988,17 @@ msgstr "Failed to load galaxy map"
 msgid "相册"
 msgstr "Gallery"
 
-#. 0: `${(resource.title)}`
-#: src/components/gallery/GalleryCard.vue
+#. 0: `${(title)}`
+#: src/components/gallery/GalleryCardAudioControls.vue
 msgid "暂停 {0}"
 msgstr "Pause {0}"
 
-#. 0: `${(resource.title)}`
-#: src/components/gallery/GalleryCard.vue
+#. 0: `${(title)}`
+#: src/components/gallery/GalleryCardAudioControls.vue
 msgid "播放 {0}"
 msgstr "Play {0}"
 
-#: src/components/SyncFoldersSettings.vue
+#: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 msgid "选中的文件或文件夹将跳过自动同步，不会删除本地文件；未编辑的自动同步资源会从资源库中移除，已手动编辑的资源将保留。隐藏文件与临时文件默认自动忽略。"
 msgstr "Selected files or folders will be skipped during automatic sync without deleting local files; unedited auto-synced resources will be removed from the library while manually edited ones are kept. Hidden and temporary files are ignored automatically."
 
@@ -2227,3 +2227,21 @@ msgstr "Try broadening your tag, format, or type filters."
 #: src/pages/gallery/index.vue
 msgid "标签匹配模式"
 msgstr "Tag match mode"
+
+#: src/composables/useResourceActions.ts
+msgid "下载完成"
+msgstr "Download complete"
+
+#: src/composables/useResourceActions.ts
+msgid "下载失败，请稍后重试"
+msgstr "Download failed. Please try again later"
+
+#: src/services/library/wails.ts
+msgid "下载资源"
+msgstr "Download resource"
+
+#: src/components/library/DetailDrawer.vue
+#: src/components/library/PreviewMoreMenu.vue
+#: src/components/library/ResourceContextMenuItems.vue
+msgid "下载"
+msgstr "Download"

@@ -35,6 +35,14 @@ export function DefaultOpenWithIcon(target: string): $CancellablePromise<string>
 }
 
 /**
+ * DownloadURLToPath 将远端 http/https 链接流式下载到用户指定的本地路径。
+ * 下载先写入同目录临时文件，全部写完后再原子替换目标路径，避免失败时留下半截或损坏文件。
+ */
+export function DownloadURLToPath(rawURL: string, destinationPath: string): $CancellablePromise<void> {
+    return $Call.ByID(944779241, rawURL, destinationPath);
+}
+
+/**
  * FileManagerIcon 返回系统文件管理器（macOS 为访达）的应用图标 PNG data URL。
  * 
  * 供「在访达中打开」菜单项展示真实图标；未实现图标能力的平台返回错误，由前端回落抽象图标。

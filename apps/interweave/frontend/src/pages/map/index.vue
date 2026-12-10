@@ -46,6 +46,7 @@ const {
   openResource: handleOpenDefault,
   showInFileManager: handleShowInFileManager,
   copyResource: handleCopyResource,
+  downloadResource: handleDownloadResource,
   copyLocation: handleCopyLocation,
   resolveDefaultOpenWith,
   resolveDefaultOpenWithIcon,
@@ -570,6 +571,7 @@ const noopEditorRef = () => {}
       @detail="openDetail"
       @show-in-file-manager="handleShowInFileManager"
       @copy="handleCopyResource"
+      @download="handleDownloadResource"
       @copy-location="handleCopyLocation"
     />
 
@@ -594,6 +596,7 @@ const noopEditorRef = () => {}
       @open-default="handleOpenDefault"
       @show-in-file-manager="handleShowInFileManager"
       @copy="handleCopyResource"
+      @download="handleDownloadResource"
     />
 
     <!-- 叠层编辑标签弹窗 -->
@@ -634,6 +637,7 @@ const noopEditorRef = () => {}
         @open-default="res => runContextAction(() => handleOpenDefault(res))"
         @show-in-file-manager="source => runContextAction(() => handleShowInFileManager(source))"
         @copy="res => runContextAction(() => handleCopyResource(res))"
+        @download="res => runContextAction(() => handleDownloadResource(res))"
         @copy-location="source => runContextAction(() => handleCopyLocation(source))"
         @set-wallpaper="res => handleSetWallpaperFromContext(res)"
         @start-rename="res => startRenameFromContext(res)"

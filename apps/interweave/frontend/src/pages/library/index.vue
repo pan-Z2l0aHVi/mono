@@ -142,6 +142,7 @@ const {
   showInFileManager,
   copyResource,
   copyLocation: copyResourceLocation,
+  downloadResource,
   setWallpaper: setWallpaperFor,
   saveSourceThumbnail,
   probeURLSourceOnOpen
@@ -664,6 +665,7 @@ onMounted(() => {
         @open-default="openResource"
         @show-in-file-manager="showInFileManager"
         @copy="copyResource"
+        @download="downloadResource"
         @copy-location="copyResourceLocation"
         @set-wallpaper="setWallpaperFor"
         @select="selectResource"
@@ -699,6 +701,7 @@ onMounted(() => {
       @open-default="openResource"
       @show-in-file-manager="showInFileManager"
       @copy="copyResource"
+      @download="downloadResource"
       @start-rename="startResourceRename($event, 'drawer')"
       @rename-change="handleResourceNameChange"
       @cancel-rename="stopResourceRename"
@@ -721,6 +724,7 @@ onMounted(() => {
       @detail="openResourceDetail"
       @show-in-file-manager="showInFileManager"
       @copy="copyResource"
+      @download="downloadResource"
       @copy-location="copyResourceLocation"
     />
   </div>

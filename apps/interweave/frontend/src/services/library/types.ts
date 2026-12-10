@@ -233,6 +233,10 @@ export interface LibrarySystemCapabilities {
   showInFileManager(path: string): Promise<void>
   /** 设为桌面壁纸：location 为原始路径或链接；remote=true 时后端先下载到缓存再设置。 */
   setWallpaper(location: string, remote: boolean): Promise<void>
+  /** 弹出系统保存对话框选择保存路径；用户取消时返回 null。 */
+  chooseSavePath(options?: { filename?: string; title?: string }): Promise<string | null>
+  /** 将远端网络链接流式下载到指定本地路径。 */
+  downloadURLToPath(url: string, destinationPath: string): Promise<void>
 }
 
 /**

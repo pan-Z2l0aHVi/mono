@@ -13,6 +13,8 @@ import (
 type OSService struct {
 	wallpaper        *wallpaper.Service
 	wallpaperOptions []wallpaper.Option
+	streamFetcher    StreamFetcher
+	downloadFetcher  StreamFetcher
 }
 
 // 保持原生能力与 Wails 注册边界集中。

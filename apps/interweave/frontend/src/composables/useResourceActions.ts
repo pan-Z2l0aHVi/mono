@@ -1,7 +1,7 @@
 import { toast } from '@greypan/web-ui'
 import { computed, ref } from 'vue'
 
-import { primarySource } from '@/components/library/presentation'
+import { downloadableUrlSource, primarySource, suggestedDownloadFilename } from '@/components/library/presentation'
 import { clearThumbnailStateForSource } from '@/components/library/thumbnailState'
 import { createLibraryRuntime, type LibraryRuntime } from '@/services/library'
 import { userMessage } from '@/services/library/userMessage'
@@ -302,6 +302,22 @@ export function useResourceActions(injectedRuntime?: LibraryRuntime, options?: R
     }
   }
 
+  async function downloadResource(resource: ResourceView): Promise<void> {
+    const source = downloadableUrlSource(resource)
+    if (!source) return
+    try {
+      const destinationPath = await runtime.system.chooseSavePath({
+        filename: suggestedDownloadFilename(resource, source)
+      })
+      if (!destinationPath) return
+      await runtime.system.downloadURLToPath(source.location, destinationPath)
+      notifier.success('下载完成')
+    } catch (cause) {
+      console.error('下载资源失败', cause)
+      notifier.warning('下载失败，请稍后重试')
+    }
+  }
+
   /**
    * 打开详情时的 URL 探测：不可用来源必探测；可用但媒体字段不全的直链也会补探。
    * 结论为 available/unavailable 时返回最新 ResourceDTO；inconclusive 时返回 null，
@@ -372,6 +388,7 @@ export function useResourceActions(injectedRuntime?: LibraryRuntime, options?: R
     showInFileManager,
     copyResource,
     copyLocation,
+    downloadResource,
     setWallpaper,
     probeURLSourceOnOpen,
     saveSourceThumbnail

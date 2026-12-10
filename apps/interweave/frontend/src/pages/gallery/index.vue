@@ -49,6 +49,7 @@ const {
   showInFileManager,
   copyResource,
   copyLocation: copyResourceLocation,
+  downloadResource,
   setWallpaper: setWallpaperFor,
   saveSourceThumbnail,
   resolveDefaultOpenWith,
@@ -467,6 +468,7 @@ function goForward() {
         @open-default="openResource"
         @show-in-file-manager="showInFileManager"
         @copy="copyResource"
+        @download="downloadResource"
         @copy-location="copyResourceLocation"
         @set-wallpaper="setWallpaperFor"
         @detail="openResourceDetail"
@@ -594,6 +596,7 @@ function goForward() {
       @open-default="openResource"
       @show-in-file-manager="showInFileManager"
       @copy="copyResource"
+      @download="downloadResource"
       @start-rename="startResourceRename"
       @rename-change="handleResourceNameChange"
       @cancel-rename="stopResourceRename"
@@ -617,6 +620,7 @@ function goForward() {
       @detail="openResourceDetail"
       @show-in-file-manager="showInFileManager"
       @copy="copyResource"
+      @download="downloadResource"
       @copy-location="copyResourceLocation"
     />
 
