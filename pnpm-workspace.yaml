@@ -10,6 +10,7 @@ catalog:
   '@commitlint/config-conventional': ^21.3.0
   '@cspell/dict-lorem-ipsum': ^4.0.5
   '@floating-ui/dom': ^1.8.0
+  '@fontsource-variable/inter': ^5.3.1
   '@iconify-json/akar-icons': ^1.2.7
   '@iconify-json/andrsrxn': ^1.2.6
   '@iconify-json/ant-design': ^1.2.9

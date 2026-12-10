@@ -87,7 +87,7 @@ export function createAppShellState(): AppShellState {
     return validate(value) ? value : fallback
   }
 
-  let appearance = readValidated(THEME_APPEARANCE_STORAGE_KEY, isThemeAppearance, 'light' as const)
+  let appearance = readValidated(THEME_APPEARANCE_STORAGE_KEY, isThemeAppearance, 'system' as const)
   let motion = readValidated(THEME_MOTION_STORAGE_KEY, isThemeMotion, 'system' as const)
   let sidebarCollapsed = false
   let sidebarOpen = false

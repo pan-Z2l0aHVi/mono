@@ -130,7 +130,7 @@ describe('网格列数基线（浏览器）', () => {
     await setViewport(BREAKPOINTS[0]!, VIEWPORT_HEIGHT)
   })
 
-  it('home 页快速预览网格在九档视口下保持 1/2/2/3/3/3/3/3/3 列', async () => {
+  it('home 页快速预览网格在九档视口下保持 1/2/2/2/4/4/4/4/4 列', async () => {
     await mountPage(Home, 'home-quick-links-grid')
 
     expect(await columnsAcrossBreakpoints('home-quick-links-grid')).toEqual(HOME_QUICK_LINKS_COLUMNS)

@@ -97,8 +97,11 @@ const shellLayout = ref<WebUiLayout | null>(null)
 const route = useRoute()
 const router = useRouter()
 
+const brandLogoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
+
 useHead({
   title: () => {
+    if (route.meta.title === 'Home') return currentLocale.value === 'en' ? 'Components' : '组件总览'
     if (route.meta.title) return route.meta.title
     const slug =
       'component' in route.params && typeof route.params.component === 'string' ? route.params.component : undefined
@@ -110,8 +113,9 @@ useHead({
       const entry = findComponentRoute(slug)
       if (entry) return entry.title
     }
-    return currentLocale.value === 'en' ? 'Page Not Found — Web UI Demo' : '页面未找到 — Web UI Demo'
-  }
+    return currentLocale.value === 'en' ? 'Page Not Found' : '页面未找到'
+  },
+  titleTemplate: title => (title ? `${title} · Web UI (Vue)` : 'Web UI (Vue)')
 })
 const navSidebar = ref<OverlayScrollbarsComponentRef>()
 
@@ -185,7 +189,7 @@ onUnmounted(() => {
       -->
       <web-ui-layout
         ref="shellLayout"
-        class="mobile:[--wui-layout-sidebar-content-padding:8px_20px_8px_8px] mobile:[--wui-layout-sidebar-radius:calc(18px_+_8px)]"
+        class="[--wui-glow-blur:12px] [--wui-glow-gradient:linear-gradient(to_bottom,var(--wui-color-page)_0%,var(--wui-color-page)_42%,color-mix(in_srgb,var(--wui-color-page)_78%,transparent)_64%,color-mix(in_srgb,var(--wui-color-page)_36%,transparent)_84%,transparent_100%)] mobile:[--wui-layout-sidebar-content-padding:8px_20px_8px_8px] mobile:[--wui-layout-sidebar-radius:calc(18px_+_8px)]"
         header-glow
         sidebar-collapsible
         :mobile="isMobileSidebarViewport"
@@ -202,10 +206,16 @@ onUnmounted(() => {
         <div
           v-if="bannerVisible"
           slot="banner"
-          class="relative grid grid-cols-[24px_minmax(0,1fr)_24px] items-center gap-2 bg-(--wui-color-accent) px-4 py-2 text-sm text-(--wui-color-on-accent)"
+          class="grid grid-cols-[24px_minmax(0,1fr)_24px] items-center gap-2 bg-(--wui-color-accent) px-3 py-1.5 text-xs text-(--wui-color-on-accent) sm:px-4 sm:py-2 sm:text-sm"
         >
+          <RouterLink
+            to="/changelog"
+            class="col-start-2 row-start-1 text-center text-(--wui-color-on-accent) underline underline-offset-2 hover:opacity-90"
+          >
+            Web UI Vue 3 · 查看更新日志 →
+          </RouterLink>
           <web-ui-button
-            class="absolute top-1/2 right-4 -translate-y-1/2"
+            class="col-start-3 row-start-1 justify-self-end"
             size="24"
             icon
             variant="ghost"
@@ -214,7 +224,6 @@ onUnmounted(() => {
           >
             <web-ui-icon class="text-(--wui-color-on-accent)" :icon="lucideX"></web-ui-icon>
           </web-ui-button>
-          <span class="col-start-2 text-center">🎉 欢迎使用 web-ui 组件库！</span>
         </div>
         <!--
           移动端为前置导航区预留 60px，与 collapsed sidebar 使用同一基准。
@@ -285,10 +294,32 @@ onUnmounted(() => {
           slot="sidebar"
           ref="navSidebar"
           :options="appScrollbarsOptions"
-          class="relative z-20 h-full min-h-0 overflow-y-auto p-2 mobile:p-0"
+          class="relative z-20 h-full min-h-0 overflow-y-auto p-2 [--wui-glow-blur:initial] [--wui-glow-gradient:initial] mobile:p-0"
           aria-label="应用导航"
         >
           <nav class="grid min-w-0 grid-cols-1 gap-1" aria-label="主导航">
+            <web-ui-tooltip v-if="navCollapsed" portal placement="right" content="Web UI · Vue">
+              <RouterLink
+                to="/home"
+                data-brand-masthead
+                class="demo-nav-link mb-1 flex items-center justify-center rounded-xl py-2"
+                aria-label="Web UI · Vue"
+                @click="closeSidebar"
+              >
+                <img :src="brandLogoSrc" alt="" class="h-5 w-5 shrink-0 object-contain" />
+              </RouterLink>
+            </web-ui-tooltip>
+            <RouterLink
+              v-else
+              to="/home"
+              data-brand-masthead
+              class="demo-nav-link mb-1 flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-(--wui-color-text)"
+              @click="closeSidebar"
+            >
+              <img :src="brandLogoSrc" alt="" class="h-5 w-5 shrink-0 object-contain" />
+              <span class="truncate">Web UI</span>
+              <span class="text-xs font-normal text-(--wui-color-text-secondary)">Vue</span>
+            </RouterLink>
             <SidebarNavLink
               to="/home"
               label="组件总览"

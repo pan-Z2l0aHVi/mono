@@ -310,10 +310,6 @@ msgid "2 篇文档"
 msgstr "2 篇文档"
 
 #: src/app/index.vue
-msgid "开发工具库与构建插件文档站"
-msgstr "开发工具库与构建插件文档站"
-
-#: src/app/index.vue
 msgid "语言切换失败"
 msgstr "语言切换失败"
 
@@ -414,3 +410,7 @@ msgstr "3 篇文档"
 #: src/pages/home/index.vue
 msgid "框架无关的同源 iframe 代码块沙箱：协议核、无头 Host SDK、Guest 运行时与 Vite 按需分包插件。"
 msgstr "框架无关的同源 iframe 代码块沙箱：协议核、无头 Host SDK、Guest 运行时与 Vite 按需分包插件。"
+
+#: src/app/index.vue
+msgid "新增 codeblock-sandbox · 快速开始 →"
+msgstr "新增 codeblock-sandbox · 快速开始 →"

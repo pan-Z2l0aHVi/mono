@@ -334,7 +334,14 @@ export function Root() {
   // 拖拽调宽的受控回写 + 持久化（仅桌面端生效）都由 shell 状态机处理。
   const updateSidebarWidth = (event: CustomEvent<{ width: string }>) => applyLayoutEvent(event)
 
-  const resolvedTitle = routeTitle ?? (locale === 'en' ? 'Page Not Found — Web UI Demo' : '页面未找到 — Web UI Demo')
+  const baseTitle =
+    routeTitle === 'Home'
+      ? locale === 'en'
+        ? 'Components'
+        : '组件总览'
+      : (routeTitle ?? (locale === 'en' ? 'Page Not Found' : '页面未找到'))
+  const resolvedTitle = `${baseTitle} · Web UI (React)`
+  const brandLogoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
 
   return (
     <ErrorBoundary FallbackComponent={RootErrorFallback}>
@@ -343,7 +350,7 @@ export function Root() {
           <title>{resolvedTitle}</title>
           <web-ui-layout
             mobile={isMobileSidebar}
-            className="mobile:[--wui-layout-sidebar-content-padding:8px_20px_8px_8px] mobile:[--wui-layout-sidebar-radius:calc(18px_+_8px)]"
+            className="[--wui-glow-blur:12px] [--wui-glow-gradient:linear-gradient(to_bottom,var(--wui-color-page)_0%,var(--wui-color-page)_42%,color-mix(in_srgb,var(--wui-color-page)_78%,transparent)_64%,color-mix(in_srgb,var(--wui-color-page)_36%,transparent)_84%,transparent_100%)] mobile:[--wui-layout-sidebar-content-padding:8px_20px_8px_8px] mobile:[--wui-layout-sidebar-radius:calc(18px_+_8px)]"
             sidebarCollapsible
             header-glow
             sidebarCollapsed={sidebarCollapsed}
@@ -359,10 +366,16 @@ export function Root() {
             {bannerVisible ? (
               <div
                 slot="banner"
-                className="relative grid grid-cols-[24px_minmax(0,1fr)_24px] items-center gap-2 bg-(--wui-color-accent) px-4 py-2 text-sm text-(--wui-color-on-accent)"
+                className="grid grid-cols-[24px_minmax(0,1fr)_24px] items-center gap-2 bg-(--wui-color-accent) px-3 py-1.5 text-xs text-(--wui-color-on-accent) sm:px-4 sm:py-2 sm:text-sm"
               >
+                <Link
+                  to="/changelog"
+                  className="col-start-2 row-start-1 text-center text-(--wui-color-on-accent) underline underline-offset-2 hover:opacity-90"
+                >
+                  Web UI React 19 · 查看更新日志 →
+                </Link>
                 <web-ui-button
-                  className="absolute top-1/2 right-4 -translate-y-1/2"
+                  className="col-start-3 row-start-1 justify-self-end"
                   size="24"
                   icon
                   variant="ghost"
@@ -371,7 +384,6 @@ export function Root() {
                 >
                   <web-ui-icon className="text-(--wui-color-on-accent)" icon={lucideX}></web-ui-icon>
                 </web-ui-button>
-                <span className="col-start-2 text-center">🎉 欢迎使用 web-ui 组件库！</span>
               </div>
             ) : null}
             {/* 移动端为前置导航区预留 60px，与 collapsed sidebar 使用同一基准。
@@ -464,10 +476,36 @@ export function Root() {
               slot="sidebar"
               ref={navSidebarRef}
               options={appScrollbarsOptions}
-              className="relative z-20 h-full min-h-0 overflow-y-auto p-2 mobile:p-0"
+              className="relative z-20 h-full min-h-0 overflow-y-auto p-2 [--wui-glow-blur:initial] [--wui-glow-gradient:initial] mobile:p-0"
               aria-label="应用导航"
             >
               <nav className="grid min-w-0 grid-cols-1 gap-1" aria-label="主导航">
+                {navCollapsed ? (
+                  <web-ui-tooltip portal placement="right" content={/* @wc-ignore */ 'Web UI · React'}>
+                    <Link
+                      to="/home"
+                      data-brand-masthead=""
+                      className="demo-nav-link mb-1 flex items-center justify-center rounded-xl py-2"
+                      aria-label={/* @wc-ignore */ 'Web UI · React'}
+                      onClick={closeSidebar}
+                    >
+                      <img src={brandLogoSrc} alt="" className="h-5 w-5 shrink-0 object-contain" />
+                    </Link>
+                  </web-ui-tooltip>
+                ) : (
+                  <Link
+                    to="/home"
+                    data-brand-masthead=""
+                    className="demo-nav-link mb-1 flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-(--wui-color-text)"
+                    onClick={closeSidebar}
+                  >
+                    <img src={brandLogoSrc} alt="" className="h-5 w-5 shrink-0 object-contain" />
+                    <span className="truncate">{/* @wc-ignore */ 'Web UI'}</span>
+                    <span className="text-xs font-normal text-(--wui-color-text-secondary)">
+                      {/* @wc-ignore */ 'React'}
+                    </span>
+                  </Link>
+                )}
                 <SidebarNavLink
                   to="/home"
                   label="组件总览"

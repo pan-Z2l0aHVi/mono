@@ -153,7 +153,7 @@ function Codeblock({ nodes, preview, variants, switchLabel }: CodeblockProps) {
           <div
             className={
               collapsible && expanded
-                ? 'sticky top-[52px] z-10 flex flex-wrap items-center justify-between gap-3 rounded-t-[var(--codeblock-radius)] p-3'
+                ? 'sticky top-[52px] z-10 flex flex-wrap items-center justify-between gap-3 rounded-t-[var(--codeblock-radius)] border-b border-(--wui-color-border) bg-(--wui-color-page) p-3'
                 : 'relative z-10 flex flex-wrap items-center justify-between gap-3 rounded-t-[var(--codeblock-radius)] p-3'
             }
           >
@@ -199,7 +199,7 @@ function Codeblock({ nodes, preview, variants, switchLabel }: CodeblockProps) {
                 ))}
               </web-ui-segmented>
             ) : (
-              <span className="pl-3 pr-1 font-mono text-[11px] leading-none tracking-wide text-(--wui-color-text-secondary) uppercase">
+              <span className="pl-3 pr-1 font-mono text-xs leading-none tracking-wide text-(--wui-color-text-secondary)">
                 {active.lang || 'text'}
               </span>
             )}
@@ -209,7 +209,7 @@ function Codeblock({ nodes, preview, variants, switchLabel }: CodeblockProps) {
                 {copyAnnouncement}
               </span>
               <web-ui-button-group>
-                <web-ui-tooltip content={copyLabel}>
+                <web-ui-tooltip portal content={copyLabel}>
                   <web-ui-button
                     icon
                     variant="ghost"
@@ -235,7 +235,7 @@ function Codeblock({ nodes, preview, variants, switchLabel }: CodeblockProps) {
                   </web-ui-button>
                 </web-ui-tooltip>
                 {collapsible ? (
-                  <web-ui-tooltip content={expanded ? '收起代码' : '展开代码'}>
+                  <web-ui-tooltip portal content={expanded ? '收起代码' : '展开代码'}>
                     <web-ui-button
                       icon
                       variant="ghost"

@@ -40,7 +40,7 @@
 }
 
 /* 窄屏正文 gutter 只有 12–32px，放不下图标，不展示左侧标记。 */
-@media (width < 64rem) {
+@media (width < 1024px) {
   .mdm-markdown .mdm-heading-mark {
     display: none;
   }
@@ -56,4 +56,22 @@ web-ui-theme[resolved-appearance='dark'] .mdm-markdown .mdm-heading-mark {
     outline: 1px solid ButtonText;
     outline-offset: -1px;
   }
+}
+
+/*
+ * 演示站统一 3 档字号体系（12px 辅助 / 14px 正文 / 20px 分组标题）：
+ * 以高于 md-to-meta 默认规则的特异性覆盖其 85%（11.9px）与 24/20/18px 标题阶梯。
+ */
+.mdm-markdown.mdm-markdown :not(pre) > code,
+.mdm-markdown.mdm-markdown pre:not(.mdm-code) {
+  font-size: 12px;
+}
+
+.mdm-markdown h2.mdm-heading {
+  font-size: 20px;
+}
+
+.mdm-markdown :is(h3, h4).mdm-heading {
+  font-size: 14px;
+  font-weight: 600;
 }

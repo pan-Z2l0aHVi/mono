@@ -31,10 +31,6 @@ msgid "展开代码"
 msgstr "Expand code"
 
 #: src/components/root/index.tsx
-msgid "🎉 欢迎使用 web-ui 组件库！"
-msgstr "🎉 Welcome to the web-ui component library!"
-
-#: src/components/root/index.tsx
 #: src/components/root/index.tsx
 msgid "完整动效"
 msgstr "Full motion"
@@ -130,10 +126,6 @@ msgid "快速预览"
 msgstr "Quick preview"
 
 #: src/routes/home/-component.tsx
-msgid "以 Web Components 为内核的跨框架 UI 组件库。轻量、精致，适配 React、Vue。"
-msgstr "A cross-framework UI component library built on Web Components. Lightweight and refined, with support for React and Vue."
-
-#: src/routes/home/-component.tsx
 msgid "跨框架一致"
 msgstr "Cross-framework"
 
@@ -179,7 +171,7 @@ msgstr "Multi-image preview, swipe switching, gesture zoom"
 
 #: src/routes/home/-component.tsx
 msgid "深浅外观、动效偏好"
-msgstr "Light and dark appearance, motion preferences"
+msgstr "Light/dark appearance & motion"
 
 #: src/routes/home/-component.tsx
 msgid "TypeScript 类型安全"
@@ -218,6 +210,7 @@ msgstr "Display"
 msgid "反馈"
 msgstr "Feedback"
 
+#: src/components/root/index.tsx
 #: src/components/root/index.tsx
 #: src/components/root/index.tsx
 msgid "组件总览"
@@ -294,20 +287,13 @@ msgid "搜索文档"
 msgstr "Search Docs"
 
 #: src/components/not-found/index.tsx
+#: src/components/root/index.tsx
 msgid "页面未找到"
 msgstr "Page Not Found"
 
 #: src/components/not-found/index.tsx
 msgid "你要找的页面不存在，可能已被移动或链接有误。"
 msgstr "The page you are looking for does not exist. It may have been moved or the link may be incorrect."
-
-#: src/components/root/index.tsx
-msgid "Page Not Found — Web UI Demo"
-msgstr "Page Not Found — Web UI Demo"
-
-#: src/components/root/index.tsx
-msgid "页面未找到 — Web UI Demo"
-msgstr "Page Not Found — Web UI Demo"
 
 #. 0: item.label
 #: src/components/root/index.tsx
@@ -438,3 +424,36 @@ msgstr "Collapse"
 #: src/routes/home/-component.tsx
 msgid "查看全部 34 个组件"
 msgstr "View all 34 components"
+
+#: src/components/root/index.tsx
+msgid "Home"
+msgstr "Home"
+
+#: src/components/root/index.tsx
+msgid "Components"
+msgstr "Components"
+
+#: src/components/root/index.tsx
+msgid "Page Not Found"
+msgstr "Page Not Found"
+
+#. 0: baseTitle
+#: src/components/root/index.tsx
+msgid "{0} · Web UI (React)"
+msgstr "{0} · Web UI (React)"
+
+#: src/components/root/index.tsx
+msgid "Web UI React 19 · 查看更新日志 →"
+msgstr "Web UI for React 19 · View changelog →"
+
+#: src/routes/home/-component.tsx
+msgid "核心基础"
+msgstr "Core foundations"
+
+#: src/routes/home/-component.tsx
+msgid "基础交互、布局与主题"
+msgstr "Core interactions, layout & theming"
+
+#: src/routes/home/-component.tsx
+msgid "基于 Web Components 的跨框架 UI 组件库 · React 19 交互示例与文档"
+msgstr "Cross-framework UI library built on Web Components · React 19 demos & docs"

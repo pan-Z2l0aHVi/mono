@@ -179,6 +179,9 @@ catalogs:
     '@floating-ui/dom':
       specifier: ^1.8.0
       version: 1.8.0
+    '@fontsource-variable/inter':
+      specifier: ^5.3.1
+      version: 5.3.1
     '@iconify-json/akar-icons':
       specifier: ^1.2.7
       version: 1.2.7
@@ -601,6 +604,9 @@ importers:
 
   apps/dev-kit-demo:
     dependencies:
+      '@fontsource-variable/inter':
+        specifier: 'catalog:'
+        version: 5.3.1
       '@greypan/app-scrollbars':
         specifier: workspace:*
         version: link:../../packages/app-scrollbars
@@ -807,6 +813,9 @@ importers:
 
   apps/react-web-ui-demo:
     dependencies:
+      '@fontsource-variable/inter':
+        specifier: 'catalog:'
+        version: 5.3.1
       '@greypan/app-scrollbars':
         specifier: workspace:*
         version: link:../../packages/app-scrollbars
@@ -903,6 +912,9 @@ importers:
 
   apps/vue-web-ui-demo:
     dependencies:
+      '@fontsource-variable/inter':
+        specifier: 'catalog:'
+        version: 5.3.1
       '@greypan/app-scrollbars':
         specifier: workspace:*
         version: link:../../packages/app-scrollbars
@@ -1041,6 +1053,9 @@ importers:
       '@greypan/js-kit':
         specifier: workspace:*
         version: link:../js-kit
+      '@greypan/web-ui':
+        specifier: workspace:*
+        version: link:../web-ui
       vite:
         specifier: npm:@voidzero-dev/vite-plus-core@8.4.0
         version: '@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.30(typescript@6.0.3))(@vue/language-core@3.3.13)(jiti@2.7.0)(terser@5.51.2)(tsrs@7.1.0-beta.tsrs7)(typescript@6.0.3)(vue-tsc@3.3.13(typescript@6.0.3))(yaml@2.9.1)'
@@ -1051,6 +1066,9 @@ importers:
       '@greypan/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
+      lit:
+        specifier: 'catalog:'
+        version: 3.3.3
       vite-plus:
         specifier: 'catalog:'
         version: 1.9.0(@types/node@26.6.11)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(@volar/typescript@2.4.30(typescript@6.0.3))(@vue/language-core@3.3.13)(jiti@2.7.0)(jsdom@31.0.1)(msw@3.0.9(@types/node@26.6.11)(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.30(typescript@6.0.3))(@vue/language-core@3.3.13)(jiti@2.7.0)(terser@5.51.2)(tsrs@7.1.0-beta.tsrs7)(typescript@6.0.3)(vue-tsc@3.3.13(typescript@6.0.3))(yaml@2.9.1))(graphql@16.14.2)(supports-color@10.2.2)(typescript@6.0.3))(playwright@1.65.0)(terser@5.51.2)(typescript@6.0.3)(vue-tsc@3.3.13(typescript@6.0.3))(yaml@2.9.1)
@@ -2415,6 +2433,9 @@ packages:
 
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
+
+  '@fontsource-variable/inter@5.3.1':
+    resolution: {integrity: sha512-McJ04rv2/XRd98ijTMKdCTKTDn3DLEiKQ3ZwZ2/DZ+SZPLDVyBkmECYEOV322SwIljiiUzis+IZ6NxZ7+bUPQQ==}
 
   '@iconify-json/akar-icons@1.2.7':
     resolution: {integrity: sha512-cw44dCnZgGhm6Tywxm0WALAnDB9AyGkDk7kiLMo2B/Ayt7duZu/uyrsqb55weWUN8Ge2sQAOl8MRtT6bFcLzPg==}
@@ -8002,6 +8023,8 @@ snapshots:
       '@floating-ui/utils': 0.2.12
 
   '@floating-ui/utils@0.2.12': {}
+
+  '@fontsource-variable/inter@5.3.1': {}
 
   '@iconify-json/akar-icons@1.2.7':
     dependencies:

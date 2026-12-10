@@ -11,6 +11,7 @@ import {
 } from '@greypan/web-ui'
 import {
   lucideContrast,
+  lucideMoon,
   lucideSun,
   materialSymbolsMotionPhotosAutoOutlineRounded,
   materialSymbolsMotionPhotosOnOutlineRounded
@@ -80,7 +81,7 @@ function isDrawerMode() {
  * 与文案变化——用例守的是「collapsed state 换成居中排布、expanded state 保持左对齐」这个结构，不是某个具体像素值。
  */
 function navItemAlignment() {
-  const link = navRoot().querySelector('a')
+  const link = navRoot().querySelector('a:not([data-brand-masthead])')
   if (!link) throw new Error('nav link not found')
   const label = link.querySelector('span')
   if (!label) throw new Error('nav label not found')
@@ -299,7 +300,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
       if (!document.querySelector('web-ui-input[aria-label="搜索页面和组件"]')) throw new Error('搜索输入框尚未出现')
     })
 
-    const outside = document.querySelector<HTMLElement>('[slot="banner"] span')
+    const outside = document.querySelector<HTMLElement>('[slot="banner"] a')
     if (!outside) throw new Error('banner 文案未找到')
     await act(async () => {
       await userEvent.click(outside)
@@ -406,7 +407,9 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     await changeViewport({ width: 1440, height: 900 })
     await mountAppShell()
 
-    const links = [...navRoot().querySelectorAll<HTMLAnchorElement>('a:not(web-ui-collapse a)')]
+    const links = [
+      ...navRoot().querySelectorAll<HTMLAnchorElement>('a:not([data-brand-masthead]):not(web-ui-collapse a)')
+    ]
     const fullLabels = links.map(link => link.getAttribute('aria-label'))
     expect(links).toHaveLength(37)
     expect(links.map(link => link.querySelector('span')?.textContent?.trim())).toEqual(fullLabels)
@@ -417,7 +420,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
 
     // 折叠导轨的可见文字仍是完整导航名，放不下交给 CSS 省略；可访问名保持全名，
     // 悬停提示由 web-ui-tooltip 提供，不再写同义的 title。
-    const collapsedLinks = [...navRoot().querySelectorAll<HTMLAnchorElement>('a')]
+    const collapsedLinks = [...navRoot().querySelectorAll<HTMLAnchorElement>('a:not([data-brand-masthead])')]
     expect(collapsedLinks.map(link => link.querySelector('span')?.textContent?.trim())).toEqual(fullLabels)
     expect(collapsedLinks.map(link => link.getAttribute('aria-label'))).toEqual(fullLabels)
     expect(collapsedLinks.every(link => link.title === '')).toBe(true)
@@ -436,7 +439,9 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
 
     await requestCollapse(false)
 
-    const expandedLinks = [...navRoot().querySelectorAll<HTMLAnchorElement>('a:not(web-ui-collapse a)')]
+    const expandedLinks = [
+      ...navRoot().querySelectorAll<HTMLAnchorElement>('a:not([data-brand-masthead]):not(web-ui-collapse a)')
+    ]
     expect(expandedLinks.map(link => link.querySelector('span')?.textContent?.trim())).toEqual(fullLabels)
     expect(expandedLinks.every(link => link.closest('web-ui-tooltip') === null)).toBe(true)
     expect(expandedLinks.slice(3).every(link => link.title === '')).toBe(true)
@@ -511,11 +516,16 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     await pick('Global motion', 'system')
     expect(iconOf('Global motion')?.icon).toBe(materialSymbolsMotionPhotosAutoOutlineRounded)
 
-    await pick('Global theme', 'system')
     expect(iconOf('Global theme')?.icon).toBe(lucideContrast)
+
+    await pick('Global theme', 'dark')
+    expect(iconOf('Global theme')?.icon).toBe(lucideMoon)
 
     await pick('Global theme', 'light')
     expect(iconOf('Global theme')?.icon).toBe(lucideSun)
+
+    await pick('Global theme', 'system')
+    expect(iconOf('Global theme')?.icon).toBe(lucideContrast)
   })
 
   it('挂载时已有 toast，banner 和 header 保持原高度且 toast 贴视口定位', async () => {
@@ -623,7 +633,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     await mountAppShell()
     const banner = layoutRoot().querySelector<HTMLElement>('[slot="banner"]')
     const button = banner?.querySelector<WebUiButton>('web-ui-button')
-    const label = banner?.querySelector<HTMLElement>('span')
+    const label = banner?.querySelector<HTMLElement>('a')
     if (!banner || !button || !label) throw new Error('banner close button not found')
 
     // 距中线的有符号距离：靠右取按钮左边减中线，应为正；同时校验按钮与文案的垂直居中和文案居中。
@@ -834,7 +844,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
       if (document.querySelector('h1')?.textContent !== '页面未找到') throw new Error('404 heading not rendered')
     })
     expect(document.body.textContent).toContain('404')
-    expect(document.title).toBe('页面未找到 — Web UI Demo')
+    expect(document.title).toBe('页面未找到 · Web UI (React)')
 
     const buttons = Array.from(document.querySelectorAll<WebUiButton>('web-ui-button'))
     const searchBtn = buttons.find(btn => btn.textContent?.includes('搜索文档'))
@@ -896,7 +906,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
       })
     })
     await waitFor(() => {
-      if (document.title !== 'ButtonGroup') throw new Error(`unexpected title: ${document.title}`)
+      if (document.title !== 'ButtonGroup · Web UI (React)') throw new Error(`unexpected title: ${document.title}`)
     })
 
     const buttonGroup = navRoot().querySelector('[data-nav-group="/components/button"]')

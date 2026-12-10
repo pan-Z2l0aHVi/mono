@@ -97,7 +97,7 @@ export default function QuickLinkCard({
   return (
     <Link
       to={path}
-      className="demo-quick-link relative block rounded-3xl text-left"
+      className="demo-quick-link-card relative block rounded-3xl text-left"
       onPointerEnter={handlePointerEnter}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
@@ -112,12 +112,10 @@ export default function QuickLinkCard({
         ].join(' ')}
       >
         <div>
-          <div className="font-semibold text-(--wui-color-text)">{label}</div>
+          <div className="text-sm font-semibold text-(--wui-color-text)">{label}</div>
           <p className="mt-2 text-xs leading-relaxed text-(--wui-color-text-secondary) line-clamp-2">{desc}</p>
         </div>
-        <div className="mt-4 flex items-center gap-1 text-xs font-medium text-(--wui-color-accent) opacity-70">
-          查看演示 →
-        </div>
+        <div className="mt-4 flex items-center gap-1 text-xs font-medium text-(--wui-color-accent)">查看演示 →</div>
       </div>
     </Link>
   )

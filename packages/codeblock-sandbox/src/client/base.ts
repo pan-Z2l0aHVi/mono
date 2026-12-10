@@ -1,3 +1,5 @@
+import '@greypan/web-ui/components/theme'
+
 import type { Plugin } from '@greypan/js-kit'
 
 import {
@@ -61,20 +63,23 @@ export interface SandboxClientBuilder<Ext extends object = Record<never, never>>
 const CORE_CLIENT_KEYS = new Set<string>(['notifyResize', 'getTheme', 'dispose'])
 const STYLE_ELEMENT_ID = 'codeblock-sandbox-base-style'
 const EXTRA_STYLE_ELEMENT_ID = 'codeblock-sandbox-extra-style'
+const THEME_ELEMENT_ID = 'codeblock-sandbox-theme'
+const ROOT_ELEMENT_ID = 'codeblock-sandbox-root'
+const ROOT_MARKER_ATTR = 'data-codeblock-sandbox-root'
 
 const BASE_STYLE = `
 :root {
   color-scheme: light;
-  --sb-bg: #ffffff;
-  --sb-fg: #18181b;
+  --sb-bg: var(--wui-color-page, #ffffff);
+  --sb-fg: var(--wui-color-text, #18181b);
   --sb-error-bg: #fef2f2;
   --sb-error-fg: #b91c1c;
   --sb-error-border: #fecaca;
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --sb-bg: #141416;
-  --sb-fg: #f4f4f5;
+  --sb-bg: var(--wui-color-page, #141416);
+  --sb-fg: var(--wui-color-text, #f4f4f5);
   --sb-error-bg: #2a1215;
   --sb-error-fg: #fca5a5;
   --sb-error-border: #7f1d1d;
@@ -88,10 +93,69 @@ body {
   display: flow-root;
   height: auto;
   margin: 0;
-  padding: 12px;
   background: var(--sb-bg);
   color: var(--sb-fg);
-  font: 13px/1.5 ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font: 14px/1.5 ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+#${ROOT_ELEMENT_ID},
+[${ROOT_MARKER_ATTR}] {
+  display: flow-root;
+  padding: 12px;
+  background: var(--wui-color-page, var(--sb-bg));
+  color: var(--wui-color-text, var(--sb-fg));
+}
+:where(input, textarea, select) {
+  box-sizing: border-box;
+  border: 1px solid var(--wui-color-border, #d4d4d8);
+  border-radius: 8px;
+  padding: 4px 10px;
+  background: var(--wui-color-surface, transparent);
+  color: var(--wui-color-text, inherit);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  outline: none;
+}
+:where(input, textarea, select):focus-visible {
+  border-color: var(--wui-color-accent, #06c);
+  box-shadow: 0 0 0 2px var(--wui-color-focus-ring, rgb(0 102 204 / 0.25));
+}
+:where(button) {
+  box-sizing: border-box;
+  border: 1px solid var(--wui-color-border, #d4d4d8);
+  border-radius: 8px;
+  padding: 4px 10px;
+  background: var(--wui-color-surface-control, #f4f4f5);
+  color: var(--wui-color-text, inherit);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+:where(button):hover {
+  background: var(--wui-color-surface-control-hover, var(--wui-color-surface-control, #e4e4e7));
+}
+:where(button):focus-visible {
+  outline: 2px solid var(--wui-color-focus-ring, rgb(0 102 204 / 0.35));
+  outline-offset: 1px;
+}
+:where(pre, code) {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+:where(pre) {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--wui-color-surface, rgb(127 127 127 / 0.08));
+}
+:where(label) {
+  color: var(--wui-color-text-secondary, inherit);
+  font-size: 12px;
+}
+:where(hr) {
+  border: none;
+  border-top: 1px solid var(--wui-color-border, #e4e4e7);
 }
 `
 
@@ -118,7 +182,6 @@ export function defineSandboxClient(
   const createRuntime = () => {
     // 一次性快照启动查询参数：防止 history.pushState 改写 URL 后通信断联或参数丢失。
     const { id, instance, theme: initialTheme, consoleEnabled, params } = parseSandboxParams(window.location.search)
-    const container = options.mountElement ?? document.body
     const injectBaseStyle = options.injectBaseStyle ?? true
     const renderDefaultError = options.renderDefaultError ?? true
 
@@ -130,9 +193,66 @@ export function defineSandboxClient(
     const hostMessageHandlers = new Set<(message: SandboxHostMessage) => void>()
     const disposeCleanups: Array<() => void> = []
 
+    let themeEl: HTMLElement | null = null
+    let container: HTMLElement = options.mountElement ?? document.body
+
+    if (injectBaseStyle) {
+      if (!options.mountElement || options.mountElement === document.body) {
+        const createdTheme = document.createElement('web-ui-theme')
+        createdTheme.id = THEME_ELEMENT_ID
+        createdTheme.setAttribute('no-reveal', '')
+        createdTheme.setAttribute('appearance', initialTheme)
+
+        const rootEl = document.createElement('div')
+        rootEl.id = ROOT_ELEMENT_ID
+        createdTheme.append(rootEl)
+        document.body.append(createdTheme)
+
+        themeEl = createdTheme
+        container = rootEl
+        disposeCleanups.push(() => {
+          createdTheme.remove()
+        })
+      } else {
+        const mountEl = options.mountElement
+        const hadRootMarker = mountEl.hasAttribute(ROOT_MARKER_ATTR)
+        if (!hadRootMarker) {
+          mountEl.setAttribute(ROOT_MARKER_ATTR, '')
+          disposeCleanups.push(() => {
+            mountEl.removeAttribute(ROOT_MARKER_ATTR)
+          })
+        }
+
+        const existingTheme = mountEl.closest('web-ui-theme')
+        if (existingTheme) {
+          themeEl = existingTheme as HTMLElement
+        } else {
+          const parentNode = mountEl.parentNode
+          if (parentNode) {
+            const createdTheme = document.createElement('web-ui-theme')
+            createdTheme.id = THEME_ELEMENT_ID
+            createdTheme.setAttribute('no-reveal', '')
+            createdTheme.setAttribute('appearance', initialTheme)
+
+            parentNode.insertBefore(createdTheme, mountEl)
+            createdTheme.append(mountEl)
+
+            themeEl = createdTheme
+            disposeCleanups.push(() => {
+              if (createdTheme.parentNode && mountEl.parentNode === createdTheme) {
+                createdTheme.parentNode.insertBefore(mountEl, createdTheme)
+              }
+              createdTheme.remove()
+            })
+          }
+        }
+      }
+    }
+
     const applyTheme = (nextTheme: SandboxTheme): void => {
       currentTheme = nextTheme
       document.documentElement.dataset.theme = nextTheme
+      themeEl?.setAttribute('appearance', nextTheme)
       options.onThemeChange?.(nextTheme)
     }
 
