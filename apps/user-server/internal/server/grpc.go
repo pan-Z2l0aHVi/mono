@@ -32,8 +32,7 @@ const (
 )
 
 type GRPCOptions struct {
-	AuthService   *service.AuthService
-	UserService   *service.UserService
+	Core          *service.Core
 	InternalToken string
 	Logger        *slog.Logger
 	ServerOptions []grpc.ServerOption
@@ -61,8 +60,8 @@ func NewGRPCServer(opts GRPCOptions) (*grpc.Server, *health.Server, error) {
 	SetGRPCHealthServing(healthServer, true)
 
 	healthpb.RegisterHealthServer(grpcServer, healthServer)
-	userv1.RegisterAuthServiceServer(grpcServer, &grpcAuthServer{auth: opts.AuthService})
-	userv1.RegisterUserServiceServer(grpcServer, &grpcUserServer{users: opts.UserService})
+	userv1.RegisterAuthServiceServer(grpcServer, &grpcAuthServer{core: opts.Core})
+	userv1.RegisterUserServiceServer(grpcServer, &grpcUserServer{core: opts.Core})
 
 	return grpcServer, healthServer, nil
 }
@@ -182,14 +181,14 @@ func streamInternalAuthAndLog(expectedTokenHash [32]byte, logger *slog.Logger) g
 
 type grpcAuthServer struct {
 	userv1.UnimplementedAuthServiceServer
-	auth *service.AuthService
+	core *service.Core
 }
 
 func (s *grpcAuthServer) VerifyToken(ctx context.Context, req *userv1.VerifyTokenRequest) (*userv1.VerifyTokenResponse, error) {
 	if req == nil || strings.TrimSpace(req.GetAccessToken()) == "" {
 		return nil, status.Error(codes.Unauthenticated, "access_token is required")
 	}
-	authCtx, err := s.auth.VerifyAccessToken(ctx, req.GetAccessToken())
+	authCtx, err := s.core.VerifyAccessToken(ctx, req.GetAccessToken())
 	if err != nil {
 		return nil, mapGRPCError(err)
 	}
@@ -201,7 +200,7 @@ func (s *grpcAuthServer) VerifyToken(ctx context.Context, req *userv1.VerifyToke
 
 type grpcUserServer struct {
 	userv1.UnimplementedUserServiceServer
-	users *service.UserService
+	core *service.Core
 }
 
 func (s *grpcUserServer) GetUser(ctx context.Context, req *userv1.GetUserRequest) (*userv1.GetUserResponse, error) {
@@ -212,7 +211,7 @@ func (s *grpcUserServer) GetUser(ctx context.Context, req *userv1.GetUserRequest
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, "user_id must be a valid UUID")
 	}
-	user, err := s.users.GetUser(ctx, uid)
+	user, err := s.core.GetUser(ctx, uid)
 	if err != nil {
 		return nil, mapGRPCError(err)
 	}
@@ -224,9 +223,6 @@ func (s *grpcUserServer) BatchGetUsers(ctx context.Context, req *userv1.BatchGet
 		return &userv1.BatchGetUsersResponse{Users: []*userv1.User{}}, nil
 	}
 	rawIDs := req.GetUserIds()
-	if len(rawIDs) > service.MaxBatchGetUsers {
-		return nil, status.Errorf(codes.InvalidArgument, "user_ids must contain at most %d entries", service.MaxBatchGetUsers)
-	}
 	ids := make([]uuid.UUID, 0, len(rawIDs))
 	for _, raw := range rawIDs {
 		uid, err := uuid.Parse(raw)
@@ -235,7 +231,7 @@ func (s *grpcUserServer) BatchGetUsers(ctx context.Context, req *userv1.BatchGet
 		}
 		ids = append(ids, uid)
 	}
-	users, err := s.users.BatchGetUsers(ctx, ids)
+	users, err := s.core.BatchGetUsers(ctx, ids)
 	if err != nil {
 		return nil, mapGRPCError(err)
 	}

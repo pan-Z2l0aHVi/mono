@@ -37,6 +37,10 @@ type Manager struct {
 }
 
 func NewManager(secret, issuer string, accessTokenTTL time.Duration) (*Manager, error) {
+	return NewManagerWithClock(secret, issuer, accessTokenTTL, nil)
+}
+
+func NewManagerWithClock(secret, issuer string, accessTokenTTL time.Duration, now func() time.Time) (*Manager, error) {
 	if len(secret) < 32 {
 		return nil, fmt.Errorf("jwt secret must be at least 32 bytes")
 	}
@@ -46,11 +50,14 @@ func NewManager(secret, issuer string, accessTokenTTL time.Duration) (*Manager, 
 	if accessTokenTTL <= 0 {
 		return nil, fmt.Errorf("accessTokenTTL must be positive")
 	}
+	if now == nil {
+		now = time.Now
+	}
 	return &Manager{
 		secret:         []byte(secret),
 		issuer:         issuer,
 		accessTokenTTL: accessTokenTTL,
-		now:            time.Now,
+		now:            now,
 	}, nil
 }
 
