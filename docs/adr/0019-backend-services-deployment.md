@@ -1,67 +1,55 @@
-# ADR-0019: 后端 Go 服务容器化打包、GHCR 发布与 Linux VPS 生产部署
+# ADR-0019: 后端 Go 服务容器化打包、Changesets 纯 SemVer 发布与一键部署
 
 - **状态**：已接受
-- **日期**：2026-12-09
+- **日期**：2026-12-09（2026-12-10 演进为 Changesets 纯 SemVer 发版 + `Deploy Backend` 一键部署）
 - **关联文档**：`docs/adr/0002-release-planes.md`、`docs/adr/0013-backend-services-architecture.md`、`docs/adr/0016-analytics-server-architecture.md`、`docs/adr/0017-user-server-architecture.md`、`docs/agents/ci.md`、`docs/agents/release.md`
 
 ## 背景
 
-`apps/user-server` 与 `apps/analytics-server` 已完成核心业务逻辑与本地测试闭环，需要建立一套统一的容器化打包、多架构镜像发布与 Linux VPS 生产部署规范，同时沉淀为面向未来所有 `apps/*-server` 后端 Go 服务的可复用模板，并与 npm Changesets / Wails 桌面端发布平面保持完全隔离。
+`apps/user-server` 与 `apps/analytics-server` 已完成容器化与 Linux VPS 编排基础，需要进一步实现：自动递增语义版本号、GHCR 对外仅暴露干净的 SemVer 版本镜像标签、以及支持一键上线与按 tag 指定版本部署/回退的标准化运维链路。
 
 ## 决策
 
 ### 1. 产物形态、镜像命名与构建模板
 
-- **产物唯一形态**：仅构建并推送多架构（`linux/amd64` + `linux/arm64`）OCI 容器镜像至 GHCR，不发布 GitHub Release 二进制压缩包。
-- **全小写仓库路径**：因仓库 owner `pan-Z2l0aHVi` 含大写字母而 OCI/GHCR 规范要求全小写，镜像统一推送至 `ghcr.io/pan-z2l0ahvi/mono/<service>`（CI 内自动对 `github.repository_owner` 做小写规范化）。
+- **产物唯一形态**：构建并推送多架构（`linux/amd64` + `linux/arm64`）OCI 容器镜像至 GHCR，并同步创建 `<service>/vX.Y.Z` annotated Git tag 与 GitHub Release（附带对应服务 `CHANGELOG.md` 变更摘要，不附二进制压缩包）。
+- **全小写仓库路径**：统一推送至 `ghcr.io/pan-z2l0ahvi/mono/<service>`（CI 自动对 `github.repository_owner` 做小写规范化），GHCR 包设为 **Public** 供 VPS 免密 `docker pull`。
 - **原生交叉编译与精简运行时**：
-  - Builder 阶段使用 `FROM --platform=$BUILDPLATFORM golang:<ver>-alpine@sha256:<index-digest>`，设置 `ENV GOTOOLCHAIN=local`，通过 `CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT}" -o /out/server ./cmd/server` 原生交叉编译，避免慢速 QEMU 模拟。
-  - `ARG VERSION` / `ARG COMMIT` 置于最终 `RUN go build` 之前以保护 `go mod download` 与源码层缓存；明文禁止通过 `ARG` 传凭据（因 `provenance: mode=max` 会记录 `build-args`，私仓凭据须使用 `--mount=type=secret`）。
-  - Runtime 阶段统一使用 `gcr.io/distroless/static-debian12:nonroot@sha256:<index-digest>`（UID `65532`），exec 形式 `ENTRYPOINT ["/server"]` 保障 PID 1 直收 `SIGTERM`。
-  - 所有基础镜像必须钉死**多架构 OCI Image Index（manifest list）digest**，并定期（或通过 Dependabot `docker` 生态）刷新以获取安全与根证书更新。
-- **构建上下文边界**：严格限定 `context: apps/<service>`、`file: apps/<service>/Dockerfile`，使各服务 `apps/<service>/.dockerignore` 原生生效；若未来出现跨服务共享 Go 模块，再演进为仓库根 context + `<Dockerfile>.dockerignore`。
+  - Builder 使用 `FROM --platform=$BUILDPLATFORM golang:<ver>-alpine@sha256:<index-digest>`，`ENV GOTOOLCHAIN=local`，`CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT}" -o /out/server ./cmd/server`。
+  - Runtime 使用 `gcr.io/distroless/static-debian12:nonroot@sha256:<index-digest>`（UID `65532`），exec 形式 `ENTRYPOINT ["/server"]`；所有基础镜像钉死多架构 OCI Image Index digest。
+  - 构建上下文限定 `context: apps/<service>`、`file: apps/<service>/Dockerfile`。
 
-### 2. 发布平面与 GitHub Actions 流水线
+### 2. Changesets 纯 SemVer 发布平面与 GitHub Actions 流水线
 
-- **与 npm Changesets 发布平面隔离**：后端 Go 服务不参与 npm 包版本发布与发版变更日志；按 `CONTRIBUTING.md` 与 `docs/agents/release.md`，仅修改内部私有 Go 服务、部署配置或文档的 PR 仍须附带仅含两行 `---` 的空壳 `.changeset/*.md` 以通过 `check-changeset` 门禁。
-- **只读 PR 验证与发布平面双工作流隔离**：对齐仓库既有 `wails-verify.yml` / `wails-release.yml` 拓扑不变量（所有 `pull_request` workflow 必须全文件零写权限并登记至 `AUTO_MERGE_TRIGGER_WORKFLOW_PATHS` 与 `pr-auto-update-queue.yml`）：
-  - `.github/workflows/backend-verify.yml`（`Verify Backend Images`）：仅响应 `pull_request`（`branches: [main]`），全程仅 `contents: read`，执行 Go 版本一致性门禁（比对 `.mise.toml` `[tools].go` 与 `Dockerfile`）、白名单完整性断言与单架构（`linux/amd64`）干跑构建（`push: false`）。
-  - `.github/workflows/backend-images.yml`（`Backend Images`）：仅响应 `push`（`branches: [main]`、`tags: ['*-server/v*']`）与 `workflow_dispatch`，顶层 `contents: read`，仅 `publish` Job 授予 `packages: write`（不授予 `id-token: write`）；第三方 Action 全部固定 40 位 commit SHA + 版本注释。
-- **触发与 Tag 语义**：
-  - `push` 到 `main`：由 `resolve` Job 按路径精确计算变更服务（workflow 自身变更触发全量白名单服务），推送 `sha-<short>` + `edge`。
-  - `push` 匹配 `tags: ['*-server/v*']`：强校验 `<service>/vX.Y.Z`（含可选 `-prerelease`）与 `origin/main` 祖先血缘，推送精确 `X.Y.Z`（不含 `v` 前缀，不推送可变 `X.Y`/`X`）+ `sha-<short>`；仅当稳定版 tag 为该服务全量稳定版中的最高版本时更新 `latest`。
-  - `workflow_dispatch`：仅允许在 `refs/heads/main` 上触发，提供 `service` 与 `publish_edge`（默认 `false`），不开放 `publish_latest`，防止伪造无 Git tag 的 `latest`。
-- **Fail-Closed 不可变防覆盖与并发队列**：
-  - 仅针对 SemVer 发布 tag（`X.Y.Z`），在 `docker/login-action` 之后执行 `docker buildx imagetools inspect`；仅明确返回 `MANIFEST_UNKNOWN` / `manifest unknown` / `not found` 时放行，已存在或鉴权/网络错误均 Fail-Closed 失败（不拦截同 commit 已推送的 `sha-<short>`）。
-  - `push(main)` 与 `workflow_dispatch` 共用 `backend-images-main-<service>` 并发组，tag 发布使用 `backend-images-release-<service>` 并发组，均设 `cancel-in-progress: false`（注：GitHub Actions 单组上限为 1 运行 + 1 排队，勿在短时间内对同一服务连续推送 `>=3` 个 release tag）。
-- **供应链与干净构建**：启用 Buildx `provenance: mode=max` 与 `sbom: true`；遵循 `docs/agents/ci.md` 的 GitHub Actions 缓存单写多读边界，后端构建与发布 workflow 不写入共享 GHA 缓存，始终从源码干净构建。
+- **纳入仓库 Changesets 体系（与 Wails 桌面端同构）**：
+  - 从 `.changeset/config.json` 的 `ignore` 中移除 `@greypan/user-server` 和 `@greypan/analytics-server`，并在 `scripts/policies/changeset-ignore-coverage.mjs` 的 `allowedPrivateVersioned` 中显式放行（沿用 `privatePackages: { version: true, tag: false }`，两服务保持 `"private": true`，不会被 `npm-publish.yml` 发布到 npm）。
+  - 修改后端服务源码的 PR 需附带对应 changeset，由 `Create Version PR` 自动聚合并更新 `package.json` 与 `CHANGELOG.md`。
+- **三工作流职责清晰分离**：
+  - `.github/workflows/backend-verify.yml`（`Verify Backend Images`）：`pull_request` 只读门禁（`contents: read`，登记在 `AUTO_MERGE_TRIGGER_WORKFLOW_PATHS`），校验 Go 版本一致性（`.mise.toml` vs `Dockerfile`）、白名单与 `backend-deploy.yml` 选项一致性、`deploy/scripts/deploy-remote.sh` 的 `bash -n` 语法检查，以及多架构干跑构建（`push: false`）。
+  - `.github/workflows/backend-images.yml`（`Backend Images`）：仅响应 `pull_request: types: [closed]`（`branches: [main]`，`paths: ['apps/*-server/package.json']`），由 `prepare`（只读）守卫 `merged == true && head.ref == 'changeset-release/main' && head.repo.full_name == github.repository`，对比 `MERGE_SHA^1` 筛出版本号变化的服务；`publish`（`contents: write`、`packages: write`，单服务串行并发锁，显式检出 `merge-sha`）执行纯 SemVer 推送（仅打 `X.Y.Z` 与最高稳定版 `latest`，取消 `push main` 的 `sha-<short>` / `edge`）。
+  - **多架构不可变保护与幂等 Re-run 恢复**：构建写入顶层 OCI Index annotation `index:org.opencontainers.image.revision=${MERGE_SHA}`；推送前执行 `docker buildx imagetools inspect --raw`，不存在（`MANIFEST_UNKNOWN`/`not found`）才构建推送；若已存在且顶层 `revision == MERGE_SHA` 则跳过重推并幂等补齐 `latest`、annotated Git tag（`<service>/vX.Y.Z`）与 GitHub Release，其余情况一律 Fail-Closed 拒绝覆写。稳定版 `latest` 判定通过 `git ls-remote --tags` + 带单测的 Node 脚本（`.github/scripts/publish-backend-release.mjs`）完成，禁止吞错。
+  - `.github/workflows/backend-deploy.yml`（`Deploy Backend`）：`workflow_dispatch` 手动一键部署与回退入口，绑定 `production` Environment（强前置配置 `Deployment branches = main`），支持 `service`（`user-server` / `analytics-server` / `all`）、`tag`（留空取 `main` 各服务 `package.json` 版本；填 `tag` 时禁止 `service=all`，拒绝跨服务前缀与 `+` 元数据并匿名 `imagetools inspect` 验证 Public 镜像存在）与 `skip_config_sync`（紧急旧 tag 回退时可跳过 `deploy/` 同步）；在生产 VPS 尚未就绪前，工作流中的 SSH 执行步骤保持注释占位并在 runner 侧校验后显式失败退出（fail-closed），待取消注释后正式启用。
+- **供应链与干净构建**：启用 Buildx `provenance: mode=max`、`sbom: true`；遵循 `docs/agents/ci.md` 共享缓存单写多读原则，后端构建不写共享 GHA 缓存。
 
-### 3. Linux VPS 生产编排与运行时安全
+### 3. Linux VPS 生产编排、两阶段 SSH 部署与运行时安全
 
-- **目录职责**：根目录 `deploy/` 存放生产 `compose.yaml`、`Caddyfile`、`.env.example`、`README.md` 与 `caddy/Dockerfile`；各服务目录保留 `Dockerfile` 与 `.dockerignore`。
-- **定制 Caddy 网关**：通过 `deploy/caddy/Dockerfile` 使用 `xcaddy` 编译固定版本的 `github.com/mholt/caddy-ratelimit`，配置全局 `order rate_limit before reverse_proxy`、按 `{http.vars.client_ip}` 分级限流（含 `user-server` Argon2id 认证接口独立严格限流区与 `analytics-server` 按 IP 限流）、字节级对齐的 `request_body`（`64KiB` / `128KiB`）、外网屏蔽 `/health/ready`（返回 `404`）而内部主动探活 `/health/ready`（`3s` 周期），并挂载 `caddy_data` / `caddy_config` 命名卷。
-- **四层逻辑网络隔离**：
-  - `user_edge_net`（`172.28.10.0/24`）：仅 `caddy` + `user-server`（`HTTP_TRUSTED_PROXIES=172.28.10.0/24`）。
-  - `analytics_edge_net`（`172.28.11.0/24`）：仅 `caddy` + `analytics-server`（两后端服务互相不可见；`analytics-server` 路由显式 `SetTrustedProxies(nil)`）。
-  - `db_net`（`internal: true`）：仅 `user-server` + `postgres`。
-  - `grpc_net`（`internal: true`）：`user-server`（`GRPC_ADDR=:9090` + 强制 `GRPC_INTERNAL_TOKEN` + 可选 gRPC TLS）+ 未来内部 gRPC 调用方。
-- **内存配额与停机预算对齐**：
-  - `user-server`：`ARGON2_MAX_CONCURRENCY=2`、`mem_limit: 512m`、`GOMEMLIMIT=420MiB`、`SHUTDOWN_DRAIN_DELAY=5s`、`SHUTDOWN_TIMEOUT=15s`、`stop_grace_period: 30s`、`APP_ENV=production`。
-  - `analytics-server`：`MEMORY_SINK_CAPACITY=1000`、`mem_limit: 512m`、`GOMEMLIMIT=420MiB`、`SHUTDOWN_DRAIN_DELAY=5s`、`SHUTDOWN_TIMEOUT=20s`（+ 5s `storeCloseTimeout`）、`stop_grace_period: 40s`、强制显式配置 `CORS_ALLOWED_ORIGINS`。
-- **数据库切换与容器加固**：`postgres:17-alpine` 置于 `profiles: ["local-db"]`，清空 `COMPOSE_PROFILES=` 即可无痛切换外部托管 PostgreSQL（需开启 `sslmode=require` 或 `verify-full`）；双 Go 服务均为 `read_only: true`、`cap_drop: [ALL]`、`no-new-privileges:true`；生产 `.env` 强制固定不可变 tag，升级遵循 `pg_dump` 备份 + **expand-contract** 向前兼容迁移纪律。
+- **两阶段 SSH 编排（`deploy/scripts/deploy-remote.sh`）**：
+  1. **Phase 1（SSH `pre-sync`）**：依赖检查（`docker`/`rsync`/`curl`/`awk`）、`realpath -m` 路径防误删与 `.env` + `compose.yaml` 哨兵校验、重建 `0700` `.rollback-prev/` 快照并记录 `Caddyfile`/`caddy/` SHA-256 哈希、对运行中 Caddy 镜像打 `mono-backend-caddy:rollback-prev` 回滚 tag。
+  2. **Runner `rsync`**（`skip_config_sync != true`）：使用与 SSH 一致的严格 `-e` 参数推送 `deploy/`，显式排除 `.env`、`compose.override.yaml`、`caddy.local/`、`backups/`、`certs/` 与 `.rollback-prev/`。
+  3. **Phase 2（SSH `apply`）**：`docker compose config -q` 预检 → 按需 stdin `caddy validate` + `--build` / `--force-recreate caddy`（规避单文件 bind mount inode 滞后）→ 逐服务顺序部署（先 `docker pull` 再 `umask 077` `mktemp`+`awk`+`mv` 原子更新 `.env`，`docker compose up -d --no-deps <svc>` 避免误伤 `postgres` 或其他服务）→ 分层健康检查（crash-loop fail-fast → 宿主机直探 `mono-backend_*_edge_net` 容器 IP `/health/live` & `/health/ready` → `curl --resolve "${DOMAIN}:443:127.0.0.1"` 重试冒烟 Caddy TLS）→ 失败自动回滚（必要时还原 `.rollback-prev/` 并 `docker tag mono-backend-caddy:rollback-prev <caddy-image>` + `--no-build --force-recreate` 恢复旧 Caddy）→ 成功后删除 `.rollback-prev/`。
+- **四层逻辑网络隔离与资源配额**：保持 `user_edge_net`（`172.28.10.0/24`）、`analytics_edge_net`（`172.28.11.0/24`）、`db_net`（`internal: true`）、`grpc_net`（`internal: true`）隔离，双 Go 服务 `read_only: true`、`cap_drop: [ALL]`、`no-new-privileges:true`，`postgres:17-alpine` 位于 `profiles: ["local-db"]`，`Caddyfile` 默认直连模式使用 `{remote_host}` 限流并对公网屏蔽 `/health/ready`（404）。
+- **数据库与配置兼容纪律**：Deploy workflow 不执行自动 down-migration，schema 与 `compose.yaml`/`Caddyfile` 变更均遵守 N/N-1 **expand-contract** 向后兼容原则。
 
-### 4. Phase 1 非目标（Non-goals）
+### 4. 非目标（Non-goals）
 
 - 不引入 Kubernetes / Docker Swarm / HashiCorp Vault 或外部 Prometheus/Grafana 监控栈。
-- 不为 Go 二进制新增 `--healthcheck` 子命令（由 Caddy 内部主动探测 `/health/ready` 负责流量摘除 + 外部监控探测 `/health/live`）。
-- 不独立推送 Caddy 镜像至 GHCR（VPS 侧通过 `docker compose build caddy` 构建）。
-- 不引入 Trivy/Grype 阻塞式漏洞门禁与 `attestations: write`，不自动定时清理 GHCR 历史 `sha-*` 镜像（先以文档约定保留策略）。
+- 不为 `backend-images.yml` 保留第二个 `workflow_dispatch` 发版入口（以幂等 Re-run 替代）。
+- 不为 Go 二进制新增 `--healthcheck` 子命令，也不独立推送 Caddy 镜像至 GHCR。
 
 ## 新增后端 Go 服务接入清单
 
-1. **忽略 Changesets**：按 [ADR-0013](./0013-backend-services-architecture.md) 在 `.changeset/config.json` 的 `ignore` 中登记该服务包名。
-2. **补齐构建模板**：从 `apps/analytics-server/` 或 `apps/user-server/` 复制 `Dockerfile` 与 `.dockerignore`，确保入口为 `./cmd/server`、`Go` 版本与 `.mise.toml` 一致，并在 `cmd/server/main.go` 声明 `version`/`commit` 变量输出启动日志。
-3. **注册发布白名单**：在 `.github/workflows/backend-verify.yml` 的 `ALLOWLIST` 与 `.github/workflows/backend-images.yml` 的 `workflow_dispatch.inputs.service.options`、`ALLOWLIST` 中添加新服务名。
-4. **编排独立网络与资源配额**：在 `deploy/compose.yaml` 新增服务定义，为其分配独立 `<service>_edge_net` 子网，按峰值内存与停机链设置 `mem_limit`、`GOMEMLIMIT`、`SHUTDOWN_DRAIN_DELAY` 与 `stop_grace_period`。
-5. **配置网关防护与环境变量**：在 `deploy/Caddyfile` 新增域名站点、`respond /health/ready 404`、`request_body` 上限、`rate_limit` 规则与 `reverse_proxy` 主动探活；在 `deploy/.env.example` 新增不可变 `<SERVICE>_IMAGE_TAG` 及必填项。
-6. **验证流水线与本地构建**：附带空壳 changeset 提交 PR，验证 `backend-verify.yml` 门禁与干跑通过。
+1. **接入 Changesets**：确认新服务不在 `.changeset/config.json` 的 `ignore` 中，并在 `scripts/policies/changeset-ignore-coverage.mjs` 的 `allowedPrivateVersioned` 登记。
+2. **补齐构建模板**：复制 `Dockerfile` 与 `.dockerignore`，确保 `Go` 版本与 `.mise.toml` 一致，在 `cmd/server/main.go` 声明 `version`/`commit` 变量输出启动日志。
+3. **注册发版与部署白名单**：在 `backend-verify.yml`、`backend-images.yml`、`backend-deploy.yml`（`ALLOWLIST` 与 `inputs.service.options`）及 `deploy/scripts/deploy-remote.sh` 中登记新服务名与端口/网络映射。
+4. **编排网络、网关与环境变量**：在 `deploy/compose.yaml` 分配独立 `<service>_edge_net` 与配额，在 `deploy/Caddyfile` 新增站点、`/health/ready` 404 拦截与限流规则，在 `deploy/.env.example` 新增 `<SERVICE>_IMAGE_TAG`。
+5. **首次发版与验证**：附带 `minor` changeset 提交 PR，验证 `backend-verify.yml` 门禁通过；合入 Version PR 后将新 GHCR 包设为 Public。

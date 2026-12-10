@@ -1,159 +1,72 @@
 name: Backend Images
 
 on:
-  push:
+  pull_request:
     branches: [main]
-    tags:
-      - '*-server/v*'
-  workflow_dispatch:
-    inputs:
-      service:
-        description: Target backend service to rebuild from main
-        required: true
-        type: choice
-        options:
-          - user-server
-          - analytics-server
-      publish_edge:
-        description: Also move the `edge` tag to this build (default false)
-        required: false
-        type: boolean
-        default: false
+    types: [closed]
+    paths:
+      - 'apps/*-server/package.json'
 
 permissions:
   contents: read
 
 jobs:
-  resolve:
+  prepare:
+    name: Detect backend service releases
+    if: github.event.pull_request.merged == true && github.event.pull_request.head.ref == 'changeset-release/main' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       services: ${{ steps.plan.outputs.services }}
-      has_services: ${{ steps.plan.outputs.has_services }}
-      owner_lower: ${{ steps.plan.outputs.owner_lower }}
-      mode: ${{ steps.plan.outputs.mode }}
-      track: ${{ steps.plan.outputs.track }}
-      version: ${{ steps.plan.outputs.version }}
-      short_sha: ${{ steps.plan.outputs.short_sha }}
-      publish_edge: ${{ steps.plan.outputs.publish_edge }}
-      publish_latest: ${{ steps.plan.outputs.publish_latest }}
+      has-services: ${{ steps.plan.outputs.has-services }}
+      merge-sha: ${{ steps.plan.outputs.merge-sha }}
+      short-sha: ${{ steps.plan.outputs.short-sha }}
+      owner-lower: ${{ steps.plan.outputs.owner-lower }}
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
-          fetch-tags: true
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          fetch-depth: 2
 
-      - name: Resolve target services, release semantics, and Go version parity
-        id: plan
+      - uses: ./.github/actions/setup-deps
+        with:
+          mise-install: 'node'
+          skip-install: 'true'
+
+      - id: plan
+        name: Resolve bumped backend services and verify Go parity
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          REF: ${{ github.ref }}
-          REF_NAME: ${{ github.ref_name }}
-          SHA: ${{ github.sha }}
-          BEFORE_SHA: ${{ github.event.before }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
           OWNER: ${{ github.repository_owner }}
-          INPUT_SERVICE: ${{ inputs.service }}
-          INPUT_PUBLISH_EDGE: ${{ inputs.publish_edge }}
+        shell: bash
         run: |
           set -euo pipefail
 
           ALLOWLIST=("user-server" "analytics-server")
-          is_allowed() {
-            local candidate="$1"
-            for svc in "${ALLOWLIST[@]}"; do
-              if [ "$svc" = "$candidate" ]; then
-                return 0
-              fi
-            done
-            return 1
-          }
-
+          BASE_SHA="$(git rev-parse "${MERGE_SHA}^1")"
+          SHORT_SHA="$(git rev-parse --short=7 "$MERGE_SHA")"
           OWNER_LOWER="$(echo "$OWNER" | tr '[:upper:]' '[:lower:]')"
-          SHORT_SHA="$(git rev-parse --short=7 "$SHA")"
-          MODE=""
-          TRACK=""
-          VERSION="sha-${SHORT_SHA}"
-          PUBLISH_EDGE="false"
-          PUBLISH_LATEST="false"
-          SELECTED=()
 
-          if [ "$EVENT_NAME" = "push" ] && [[ "$REF" == refs/heads/main ]]; then
-            MODE="main"
-            TRACK="main"
-            PUBLISH_EDGE="true"
-
-            if [ -z "$BEFORE_SHA" ] || [ "$BEFORE_SHA" = "0000000000000000000000000000000000000000" ]; then
-              CHANGED="$(git diff-tree --no-commit-id --name-only -r "$SHA")"
-            else
-              CHANGED="$(git diff --name-only "${BEFORE_SHA}..${SHA}")"
+          SELECTED_ENTRIES=()
+          for svc in "${ALLOWLIST[@]}"; do
+            PKG="apps/${svc}/package.json"
+            [ -f "$PKG" ] || continue
+            NEW_VER="$(node .github/scripts/read-json-version.mjs "./${PKG}")"
+            OLD_VER="$(git show "${BASE_SHA}:${PKG}" | node .github/scripts/read-json-version.mjs)"
+            if [ "$NEW_VER" != "$OLD_VER" ]; then
+              SELECTED_ENTRIES+=("$(jq -nc --arg service "$svc" --arg version "$NEW_VER" '{service: $service, version: $version}')")
             fi
+          done
 
-            if echo "$CHANGED" | grep -Eq '^(\.github/workflows/backend-images\.yml|\.mise\.toml)$'; then
-              SELECTED=("${ALLOWLIST[@]}")
-            else
-              for svc in "${ALLOWLIST[@]}"; do
-                if echo "$CHANGED" | grep -q "^apps/${svc}/"; then
-                  SELECTED+=("$svc")
-                fi
-              done
-            fi
-
-          elif [ "$EVENT_NAME" = "push" ] && [[ "$REF" == refs/tags/* ]]; then
-            MODE="tag"
-            TRACK="release"
-
-            TAG_REGEX='^([a-z0-9-]+-server)/v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$'
-            if ! [[ "$REF_NAME" =~ $TAG_REGEX ]]; then
-              echo "::error::Invalid release tag '${REF_NAME}'. Expected '<service>/vX.Y.Z' or '<service>/vX.Y.Z-<prerelease>'."
-              exit 1
-            fi
-
-            SVC="${BASH_REMATCH[1]}"
-            VERSION="${REF_NAME#${SVC}/v}"
-            if ! is_allowed "$SVC"; then
-              echo "::error::Service '${SVC}' is not in backend-images.yml ALLOWLIST"
-              exit 1
-            fi
-
-            # Ensure release tag commit is on main ancestry.
-            git fetch origin main || true
-            if ! git merge-base --is-ancestor "$SHA" origin/main; then
-              echo "::error::Release tag '${REF_NAME}' (${SHA}) is not an ancestor of origin/main"
-              exit 1
-            fi
-
-            SELECTED=("$SVC")
-
-            # Only stable SemVer tags (no prerelease suffix after stripping `<service>/v`)
-            # that are >= the highest existing stable tag for this service may update `latest`.
-            if [[ "$VERSION" != *-* ]]; then
-              STABLE_REGEX="^${SVC}/v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
-              HIGHEST_STABLE="$(
-                git tag --list "${SVC}/v*" \
-                  | grep -E "$STABLE_REGEX" \
-                  | sed "s|^${SVC}/v||" \
-                  | sort -V -r \
-                  | head -n 1
-              )"
-              if [ "$HIGHEST_STABLE" = "$VERSION" ]; then
-                PUBLISH_LATEST="true"
-              fi
-            fi
-
-          elif [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            MODE="dispatch"
-            TRACK="main"
-            if [ "$REF" != "refs/heads/main" ]; then
-              echo "::error::workflow_dispatch is only permitted on refs/heads/main (got '${REF}')"
-              exit 1
-            fi
-            if ! is_allowed "$INPUT_SERVICE"; then
-              echo "::error::Invalid service '${INPUT_SERVICE}'"
-              exit 1
-            fi
-            SELECTED=("$INPUT_SERVICE")
-            if [ "$INPUT_PUBLISH_EDGE" = "true" ]; then
-              PUBLISH_EDGE="true"
-            fi
+          if [ "${#SELECTED_ENTRIES[@]}" -eq 0 ]; then
+            {
+              echo "services=[]"
+              echo "has-services=false"
+              echo "merge-sha=${MERGE_SHA}"
+              echo "short-sha=${SHORT_SHA}"
+              echo "owner-lower=${OWNER_LOWER}"
+            } >> "$GITHUB_OUTPUT"
+            exit 0
           fi
 
           # Go version parity gate: verify Dockerfile builder image matches `.mise.toml` [tools].go.
@@ -171,7 +84,8 @@ jobs:
             exit 1
           fi
 
-          for svc in "${SELECTED[@]}"; do
+          for entry in "${SELECTED_ENTRIES[@]}"; do
+            svc="$(echo "$entry" | jq -r '.service')"
             DF="apps/${svc}/Dockerfile"
             if [ ! -f "$DF" ]; then
               echo "::error::Missing Dockerfile at ${DF}"
@@ -183,42 +97,41 @@ jobs:
             fi
           done
 
-          if [ "${#SELECTED[@]}" -eq 0 ]; then
-            SERVICES_JSON="[]"
-            HAS_SERVICES="false"
-          else
-            SERVICES_JSON="$(printf '%s\n' "${SELECTED[@]}" | jq -R . | jq -sc .)"
-            HAS_SERVICES="true"
-          fi
-
+          SERVICES_JSON="$(printf '%s\n' "${SELECTED_ENTRIES[@]}" | jq -sc '.')"
           {
             echo "services=${SERVICES_JSON}"
-            echo "has_services=${HAS_SERVICES}"
-            echo "owner_lower=${OWNER_LOWER}"
-            echo "mode=${MODE}"
-            echo "track=${TRACK}"
-            echo "version=${VERSION}"
-            echo "short_sha=${SHORT_SHA}"
-            echo "publish_edge=${PUBLISH_EDGE}"
-            echo "publish_latest=${PUBLISH_LATEST}"
+            echo "has-services=true"
+            echo "merge-sha=${MERGE_SHA}"
+            echo "short-sha=${SHORT_SHA}"
+            echo "owner-lower=${OWNER_LOWER}"
           } >> "$GITHUB_OUTPUT"
 
   publish:
-    needs: resolve
-    if: needs.resolve.outputs.has_services == 'true'
+    name: Publish ${{ matrix.service }} v${{ matrix.version }}
+    needs: prepare
+    if: needs.prepare.outputs.has-services == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
-      contents: read
+      contents: write
       packages: write
     strategy:
       fail-fast: false
       matrix:
-        service: ${{ fromJson(needs.resolve.outputs.services) }}
+        include: ${{ fromJson(needs.prepare.outputs.services) }}
     concurrency:
-      group: backend-images-${{ needs.resolve.outputs.track }}-${{ matrix.service }}
+      group: backend-images-release-${{ matrix.service }}
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.merge-sha }}
+          fetch-depth: 1
+
+      - uses: ./.github/actions/setup-deps
+        with:
+          mise-install: 'node'
+          skip-install: 'true'
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
@@ -229,42 +142,61 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Verify immutable SemVer tag does not already exist in GHCR
-        if: needs.resolve.outputs.mode == 'tag'
+      - id: check
+        name: Verify immutable SemVer image and idempotent re-run state
         env:
-          IMAGE_REF: ghcr.io/${{ needs.resolve.outputs.owner_lower }}/mono/${{ matrix.service }}:${{ needs.resolve.outputs.version }}
+          IMAGE_REF: ghcr.io/${{ needs.prepare.outputs.owner-lower }}/mono/${{ matrix.service }}:${{ matrix.version }}
+          MERGE_SHA: ${{ needs.prepare.outputs.merge-sha }}
+          SERVICE: ${{ matrix.service }}
+          VERSION: ${{ matrix.version }}
+        shell: bash
         run: |
+          set -euo pipefail
+
+          PUBLISH_LATEST="$(node .github/scripts/publish-backend-release.mjs latest-check "$SERVICE" "$VERSION")"
+          echo "publish-latest=${PUBLISH_LATEST}" >> "$GITHUB_OUTPUT"
+
           set +e
-          OUT="$(docker buildx imagetools inspect "$IMAGE_REF" 2>&1)"
+          OUT="$(docker buildx imagetools inspect --raw "$IMAGE_REF" 2>&1)"
           RC=$?
           set -e
-          if [ "$RC" -eq 0 ]; then
-            echo "::error::Immutable release tag ${IMAGE_REF} already exists in GHCR; refusing to overwrite."
+
+          if [ "$RC" -ne 0 ]; then
+            if echo "$OUT" | grep -Eqi 'MANIFEST_UNKNOWN|manifest unknown|not found'; then
+              echo "Verified ${IMAGE_REF} does not yet exist in GHCR."
+              echo "skip-push=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "::error::Fail-Closed: unexpected error inspecting ${IMAGE_REF}: ${OUT}"
             exit 1
           fi
-          if echo "$OUT" | grep -Eqi 'MANIFEST_UNKNOWN|manifest unknown|not found'; then
-            echo "Verified ${IMAGE_REF} does not yet exist in GHCR."
+
+          EXISTING_REV="$(printf '%s' "$OUT" | node .github/scripts/publish-backend-release.mjs parse-revision)"
+          if [ "$EXISTING_REV" = "$MERGE_SHA" ]; then
+            echo "Image ${IMAGE_REF} already published for merge commit ${MERGE_SHA}; skipping rebuild to finish release idempotently."
+            echo "skip-push=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          echo "::error::Fail-Closed: unexpected error inspecting ${IMAGE_REF}: ${OUT}"
+
+          echo "::error::Immutable release image ${IMAGE_REF} already exists with revision '${EXISTING_REV:-<missing>}' (expected '${MERGE_SHA}'); refusing to overwrite."
           exit 1
 
-      - name: Extract OCI metadata (${{ matrix.service }})
-        id: meta
+      - id: meta
+        name: Extract OCI metadata (${{ matrix.service }})
+        if: steps.check.outputs.skip-push == 'false'
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
-          images: ghcr.io/${{ needs.resolve.outputs.owner_lower }}/mono/${{ matrix.service }}
+          images: ghcr.io/${{ needs.prepare.outputs.owner-lower }}/mono/${{ matrix.service }}
           tags: |
-            type=raw,value=sha-${{ needs.resolve.outputs.short_sha }}
-            type=raw,value=edge,enable=${{ needs.resolve.outputs.publish_edge == 'true' }}
-            type=raw,value=${{ needs.resolve.outputs.version }},enable=${{ needs.resolve.outputs.mode == 'tag' }}
-            type=raw,value=latest,enable=${{ needs.resolve.outputs.publish_latest == 'true' }}
+            type=raw,value=${{ matrix.version }}
+            type=raw,value=latest,enable=${{ steps.check.outputs.publish-latest == 'true' }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
-            org.opencontainers.image.version=${{ needs.resolve.outputs.version }}
+            org.opencontainers.image.revision=${{ needs.prepare.outputs.merge-sha }}
+            org.opencontainers.image.version=${{ matrix.version }}
 
       - name: Build and push multi-arch OCI image (${{ matrix.service }})
+        if: steps.check.outputs.skip-push == 'false'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: apps/${{ matrix.service }}
@@ -273,8 +205,37 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          annotations: |
+            index:org.opencontainers.image.revision=${{ needs.prepare.outputs.merge-sha }}
+            index:org.opencontainers.image.version=${{ matrix.version }}
+            index:org.opencontainers.image.source=https://github.com/${{ github.repository }}
           build-args: |
-            VERSION=${{ needs.resolve.outputs.version }}
-            COMMIT=${{ needs.resolve.outputs.short_sha }}
+            VERSION=${{ matrix.version }}
+            COMMIT=${{ needs.prepare.outputs.short-sha }}
           provenance: mode=max
           sbom: true
+
+      - name: Ensure latest tag points to published version on idempotent re-run
+        if: steps.check.outputs.skip-push == 'true' && steps.check.outputs.publish-latest == 'true'
+        env:
+          REPO_IMAGE: ghcr.io/${{ needs.prepare.outputs.owner-lower }}/mono/${{ matrix.service }}
+          VERSION: ${{ matrix.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          VER_DIGEST="$(docker buildx imagetools inspect --format '{{json .Manifest.Digest}}' "${REPO_IMAGE}:${VERSION}" | tr -d '"')"
+          LATEST_DIGEST="$(docker buildx imagetools inspect --format '{{json .Manifest.Digest}}' "${REPO_IMAGE}:latest" 2>/dev/null | tr -d '"' || true)"
+          if [ "$LATEST_DIGEST" != "$VER_DIGEST" ]; then
+            echo "Syncing ${REPO_IMAGE}:latest to ${VERSION} (${VER_DIGEST})"
+            docker buildx imagetools create -t "${REPO_IMAGE}:latest" "${REPO_IMAGE}:${VERSION}"
+          fi
+
+      - name: Create annotated Git tag and GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          SERVICE: ${{ matrix.service }}
+          VERSION: ${{ matrix.version }}
+          MERGE_SHA: ${{ needs.prepare.outputs.merge-sha }}
+        shell: bash
+        run: node .github/scripts/publish-backend-release.mjs publish

@@ -1,0 +1,240 @@
+name: Deploy Backend
+
+on:
+  workflow_dispatch:
+    inputs:
+      service:
+        description: Target backend service to deploy or roll back
+        required: true
+        type: choice
+        options:
+          - user-server
+          - analytics-server
+          - all
+      tag:
+        description: Optional SemVer tag to deploy or roll back to (leave empty for current main package.json version; single service only)
+        required: false
+        type: string
+        default: ''
+      skip_config_sync:
+        description: Skip syncing deploy/ config files from main (recommended true for emergency old-tag rollbacks)
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Validate and deploy backend services
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Hard security prerequisite: in GitHub repository Settings -> Environments -> production,
+    # configure Deployment branches = Selected branches -> main (prevents feature branches from accessing SSH secrets).
+    environment: production
+    steps:
+      - name: Enforce main branch deployment guard
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+            echo "::error::Deploy Backend may only run from refs/heads/main (got '${GITHUB_REF}')"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - uses: ./.github/actions/setup-deps
+        with:
+          mise-install: 'node'
+          skip-install: 'true'
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - id: plan
+        name: Resolve target services, validate SemVer tags, and verify Public GHCR images
+        env:
+          INPUT_SERVICE: ${{ inputs.service }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_SKIP_CONFIG_SYNC: ${{ inputs.skip_config_sync }}
+          OWNER: ${{ github.repository_owner }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          ALLOWLIST=("user-server" "analytics-server")
+          OWNER_LOWER="$(echo "$OWNER" | tr '[:upper:]' '[:lower:]')"
+          SEMVER_RE='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$'
+
+          TRIMMED_TAG="$(printf '%s' "$INPUT_TAG" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+
+          if [ -n "$TRIMMED_TAG" ] && [ "$INPUT_SERVICE" = "all" ]; then
+            echo "::error::Explicit tag '${TRIMMED_TAG}' cannot be used with service=all because services version independently. Select a single service."
+            exit 1
+          fi
+
+          TARGETS=()
+          if [ "$INPUT_SERVICE" = "all" ]; then
+            TARGETS=("${ALLOWLIST[@]}")
+          else
+            FOUND="false"
+            for svc in "${ALLOWLIST[@]}"; do
+              if [ "$svc" = "$INPUT_SERVICE" ]; then
+                FOUND="true"
+                break
+              fi
+            done
+            if [ "$FOUND" != "true" ]; then
+              echo "::error::Unsupported service '${INPUT_SERVICE}'"
+              exit 1
+            fi
+            TARGETS=("$INPUT_SERVICE")
+          fi
+
+          DEPLOY_SPECS=()
+          for svc in "${TARGETS[@]}"; do
+            if [ -z "$TRIMMED_TAG" ]; then
+              RESOLVED_TAG="$(node .github/scripts/read-json-version.mjs "./apps/${svc}/package.json")"
+              if [ "$RESOLVED_TAG" = "0.0.0" ]; then
+                echo "::error::Service '${svc}' is still at unreleased baseline 0.0.0. Complete its first Changesets release or deploy a single released service."
+                exit 1
+              fi
+            else
+              RESOLVED_TAG="$TRIMMED_TAG"
+              if [[ "$RESOLVED_TAG" == */* ]]; then
+                if [[ "$RESOLVED_TAG" == "${svc}/v"* ]]; then
+                  RESOLVED_TAG="${RESOLVED_TAG#${svc}/v}"
+                else
+                  echo "::error::Tag '${TRIMMED_TAG}' does not match selected service '${svc}'"
+                  exit 1
+                fi
+              elif [[ "$RESOLVED_TAG" == v* ]]; then
+                RESOLVED_TAG="${RESOLVED_TAG#v}"
+              fi
+            fi
+
+            if ! [[ "$RESOLVED_TAG" =~ $SEMVER_RE ]]; then
+              echo "::error::Invalid SemVer tag '${RESOLVED_TAG}' (build metadata '+' is not allowed in OCI tags)"
+              exit 1
+            fi
+
+            IMAGE_REF="ghcr.io/${OWNER_LOWER}/mono/${svc}:${RESOLVED_TAG}"
+            echo "Verifying Public GHCR image (anonymous inspect): ${IMAGE_REF}"
+            if ! docker buildx imagetools inspect "$IMAGE_REF" >/dev/null; then
+              echo "::error::Public GHCR image ${IMAGE_REF} not found or not publicly pullable. Ensure the version was published and the GHCR package visibility is set to Public."
+              exit 1
+            fi
+
+            DEPLOY_SPECS+=("${svc}=${RESOLVED_TAG}")
+          done
+
+          echo "specs=${DEPLOY_SPECS[*]}" >> "$GITHUB_OUTPUT"
+          echo "skip-config-sync=${INPUT_SKIP_CONFIG_SYNC}" >> "$GITHUB_OUTPUT"
+
+      - name: VPS SSH deployment (placeholder until production VPS is provisioned)
+        env:
+          DEPLOY_SPECS: ${{ steps.plan.outputs.specs }}
+          SKIP_CONFIG_SYNC: ${{ steps.plan.outputs.skip-config-sync }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "=================================================================="
+          echo "Validated deployment plan (SSH execution is currently a placeholder):"
+          echo "  Targets:          ${DEPLOY_SPECS}"
+          echo "  Skip config sync: ${SKIP_CONFIG_SYNC}"
+          echo "  Remote script:    deploy/scripts/deploy-remote.sh"
+          echo ""
+          echo "To enable live VPS deployment:"
+          echo "  1. Configure production Environment with Deployment branches = main."
+          echo "  2. Set Secrets: VPS_HOST, VPS_PORT, VPS_USER, VPS_SSH_KEY, VPS_HOST_KEY, VPS_DEPLOY_DIR."
+          echo "  3. Uncomment the two-phase SSH steps below (pre-sync -> rsync -> apply -> cleanup)."
+          echo "=================================================================="
+          echo "::error::SSH deployment steps are commented out as placeholders until a production VPS is provisioned; no remote deployment or rollback was executed."
+          exit 1
+
+      # =========================================================================
+      # PLACEHOLDER: Uncomment the steps below once a real Linux VPS is provisioned
+      # and production Environment Secrets are configured.
+      #
+      # - name: Prepare SSH credentials and validate VPS_DEPLOY_DIR
+      #   env:
+      #     VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+      #     VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
+      #     VPS_DEPLOY_DIR: ${{ secrets.VPS_DEPLOY_DIR }}
+      #   shell: bash
+      #   run: |
+      #     set -euo pipefail
+      #     if [ -z "$VPS_DEPLOY_DIR" ] || [ "$VPS_DEPLOY_DIR" = "/" ] || [[ "$VPS_DEPLOY_DIR" == *".."* ]] || ! [[ "$VPS_DEPLOY_DIR" =~ ^/[A-Za-z0-9._/-]+$ ]]; then
+      #       echo "::error::Invalid VPS_DEPLOY_DIR"
+      #       exit 1
+      #     fi
+      #     umask 077
+      #     printf '%s\n' "$VPS_SSH_KEY" > "${RUNNER_TEMP}/vps_id_ed25519"
+      #     printf '%s\n' "$VPS_HOST_KEY" > "${RUNNER_TEMP}/vps_known_hosts"
+      #
+      # - name: Phase 1 — VPS pre-sync sentinel, snapshot, and Caddy rollback tag
+      #   env:
+      #     VPS_HOST: ${{ secrets.VPS_HOST }}
+      #     VPS_PORT: ${{ secrets.VPS_PORT }}
+      #     VPS_USER: ${{ secrets.VPS_USER }}
+      #     VPS_DEPLOY_DIR: ${{ secrets.VPS_DEPLOY_DIR }}
+      #   shell: bash
+      #   run: |
+      #     set -euo pipefail
+      #     ssh -i "${RUNNER_TEMP}/vps_id_ed25519" -p "${VPS_PORT:-22}" \
+      #       -o StrictHostKeyChecking=yes -o UserKnownHostsFile="${RUNNER_TEMP}/vps_known_hosts" \
+      #       -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 \
+      #       "${VPS_USER}@${VPS_HOST}" \
+      #       bash -s -- pre-sync "$VPS_DEPLOY_DIR" < deploy/scripts/deploy-remote.sh
+      #
+      # - name: Sync deploy/ configuration to VPS (preserving local .env, overrides, certs, backups)
+      #   if: steps.plan.outputs.skip-config-sync != 'true'
+      #   env:
+      #     VPS_HOST: ${{ secrets.VPS_HOST }}
+      #     VPS_PORT: ${{ secrets.VPS_PORT }}
+      #     VPS_USER: ${{ secrets.VPS_USER }}
+      #     VPS_DEPLOY_DIR: ${{ secrets.VPS_DEPLOY_DIR }}
+      #   shell: bash
+      #   run: |
+      #     set -euo pipefail
+      #     SSH_CMD="ssh -i ${RUNNER_TEMP}/vps_id_ed25519 -p ${VPS_PORT:-22} -o StrictHostKeyChecking=yes -o UserKnownHostsFile=${RUNNER_TEMP}/vps_known_hosts -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15"
+      #     rsync -av --delete \
+      #       --exclude='.env' \
+      #       --exclude='compose.override.yaml' \
+      #       --exclude='caddy.local/' \
+      #       --exclude='backups/' \
+      #       --exclude='certs/' \
+      #       --exclude='.rollback-prev/' \
+      #       -e "$SSH_CMD" \
+      #       deploy/ "${VPS_USER}@${VPS_HOST}:${VPS_DEPLOY_DIR%/}/"
+      #
+      # - name: Phase 2 — Apply config, pull/deploy services sequentially, healthcheck, and auto-rollback
+      #   env:
+      #     VPS_HOST: ${{ secrets.VPS_HOST }}
+      #     VPS_PORT: ${{ secrets.VPS_PORT }}
+      #     VPS_USER: ${{ secrets.VPS_USER }}
+      #     VPS_DEPLOY_DIR: ${{ secrets.VPS_DEPLOY_DIR }}
+      #     DEPLOY_SPECS: ${{ steps.plan.outputs.specs }}
+      #     SKIP_CONFIG_SYNC: ${{ steps.plan.outputs.skip-config-sync }}
+      #   shell: bash
+      #   run: |
+      #     set -euo pipefail
+      #     read -r -a SPEC_ARGS <<< "$DEPLOY_SPECS"
+      #     ssh -i "${RUNNER_TEMP}/vps_id_ed25519" -p "${VPS_PORT:-22}" \
+      #       -o StrictHostKeyChecking=yes -o UserKnownHostsFile="${RUNNER_TEMP}/vps_known_hosts" \
+      #       -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 \
+      #       "${VPS_USER}@${VPS_HOST}" \
+      #       bash -s -- apply "$VPS_DEPLOY_DIR" "$SKIP_CONFIG_SYNC" "${SPEC_ARGS[@]}" < deploy/scripts/deploy-remote.sh
+      #
+      # - name: Clean up temporary SSH credentials
+      #   if: always()
+      #   shell: bash
+      #   run: rm -f "${RUNNER_TEMP}/vps_id_ed25519" "${RUNNER_TEMP}/vps_known_hosts"
+      # =========================================================================
