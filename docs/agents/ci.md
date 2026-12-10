@@ -10,3 +10,4 @@ workflow 的触发面、权限、job 拓扑与矩阵直接以 `.github/workflows
 - **npm Trusted Publishing 路径绑定**：[`npm-publish.yml`](../../.github/workflows/npm-publish.yml) 与 npm 侧 Trusted Publishing 绑定了 workflow 文件路径，重命名须同步更新 npm 侧注册。
 - **PR 元数据重跑成本**：编辑 PR 标题或元数据会触发完整 CI 重跑；修改 PR 标题或合并/发布操作须遵守 [`workflow.md`](./workflow.md#授权边界与-pr-自动跟进)。Codex 审查判据见 [`review.md`](./review.md)、[ADR-0011](../adr/0011-codex-review-gate.md) 与 [`.github/codex/README.md`](../../.github/codex/README.md)。
 - **第三方 Action 固定 SHA 维护**：工作流与复合 action 中的第三方 GitHub Action 均固定为 40 位 commit SHA；当前未配置自动轮换机器人，后续升级需人工解析 tag 对应的提交 SHA 并同步更新 `workflow-topology.test.mjs`。
+- **重型构建验证非构建输入排除**：`wails-verify.yml` 与 `backend-verify.yml` 在全部正向 `paths` 之后追加全局文档/单测排除（与 `turbo.json` `tasks.build.inputs`、`apps/*-server/.dockerignore` 同源，由 `workflow-topology.test.mjs` 守卫）；`apps/interweave/*_test.go` 因三端 `go test .` 校验保留触发，后续若有包将 `.md` 作为构建期输入须在其后显式加回正向路径。

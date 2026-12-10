@@ -26,6 +26,9 @@ import {
   CODEX_REVIEW_JOB_NAME,
   RELEASE_BRANCH,
   REQUIRED_CONTEXT,
+  BACKEND_VERIFY_NON_BUILD_EXCLUSIONS,
+  TURBO_BUILD_NON_INPUT_EXCLUSIONS,
+  WAILS_VERIFY_NON_BUILD_EXCLUSIONS,
   WAILS_VERIFY_SCOPED_WORKSPACE_PATHS,
   codexDirectEnvViolations,
   crossRunArtifactViolations,
@@ -1685,6 +1688,116 @@ function workspaceDependencies(manifest) {
     true,
     'real interweave frontend changes must still trigger wails-verify.yml'
   )
+
+  // 全局非构建排除必须位于全部正向路径之后，防止后续正向规则重新吞回被排除的文档与单测。
+  const lastPositiveIndex = trigger.paths.findLastIndex(pattern => !pattern.startsWith('!'))
+  assert.notEqual(lastPositiveIndex, -1, 'wails-verify.yml must declare positive trigger paths')
+  for (const exclusion of WAILS_VERIFY_NON_BUILD_EXCLUSIONS) {
+    const index = trigger.paths.indexOf(exclusion)
+    assert.ok(
+      index > lastPositiveIndex,
+      `wails-verify.yml must place global non-build exclusion ${exclusion} after all positive paths`
+    )
+  }
+
+  for (const ignoredFile of [
+    'apps/interweave/AGENTS.md',
+    'apps/interweave/README.md',
+    'apps/interweave/CHANGELOG.md',
+    'apps/interweave/frontend/src/App.spec.ts',
+    'apps/interweave/frontend/src/__tests__/app.spec.ts',
+    'apps/interweave/backend/library/core/ingest_test.go',
+    'packages/web-ui/docs/button.md',
+    'packages/web-ui/AGENTS.md',
+    'packages/web-ui/src/components/drawer/__tests__/full.browser.spec.ts',
+    'packages/web-ui/src/components/button/button.spec.tsx',
+    'packages/js-kit/src/result.test.ts',
+    'packages/browser-kit/src/dom.spec.mjs'
+  ]) {
+    assert.equal(
+      matchesWorkflowTriggerPaths(ignoredFile, trigger.paths),
+      false,
+      `non-build file ${ignoredFile} must not trigger wails-verify.yml`
+    )
+  }
+
+  for (const requiredFile of [
+    'apps/interweave/main_test.go',
+    'apps/interweave/main_prod_test.go',
+    'apps/interweave/backend/library/core/ingest.go',
+    'packages/web-ui/src/components/button/index.ts',
+    'packages/js-kit/src/index.ts'
+  ]) {
+    assert.equal(
+      matchesWorkflowTriggerPaths(requiredFile, trigger.paths),
+      true,
+      `build-or-native-test file ${requiredFile} must still trigger wails-verify.yml`
+    )
+  }
+
+  // Turbo 构建输入排除与重型验证 workflow 的文档/JS 单测排除保持同源。
+  for (const turboConfigRel of ['turbo.json', 'apps/interweave/frontend/turbo.json']) {
+    const turboConfig = JSON.parse(fs.readFileSync(path.join(repoRoot, turboConfigRel), 'utf8'))
+    const buildInputs = turboConfig.tasks?.build?.inputs ?? []
+    for (const exclusion of TURBO_BUILD_NON_INPUT_EXCLUSIONS) {
+      assert.ok(
+        buildInputs.includes(exclusion),
+        `${turboConfigRel} tasks.build.inputs must include shared non-build exclusion ${exclusion}`
+      )
+    }
+  }
+
+  // backend-verify.yml 触发面、resolve 过滤脚本与各服务 .dockerignore 保持同源非构建排除。
+  const backendTrigger = parsed['backend-verify.yml'].triggers.find(item => item.on === 'pull_request')
+  const backendLastPositive = backendTrigger.paths.findLastIndex(pattern => !pattern.startsWith('!'))
+  assert.notEqual(backendLastPositive, -1, 'backend-verify.yml must declare positive trigger paths')
+  for (const exclusion of BACKEND_VERIFY_NON_BUILD_EXCLUSIONS) {
+    const index = backendTrigger.paths.indexOf(exclusion)
+    assert.ok(
+      index > backendLastPositive,
+      `backend-verify.yml must place global non-build exclusion ${exclusion} after all positive paths`
+    )
+  }
+  for (const ignoredBackendFile of [
+    'apps/user-server/README.md',
+    'apps/user-server/AGENTS.md',
+    'apps/analytics-server/CHANGELOG.md',
+    'apps/user-server/internal/auth/service_test.go',
+    'apps/analytics-server/cmd/server/main_test.go'
+  ]) {
+    assert.equal(
+      matchesWorkflowTriggerPaths(ignoredBackendFile, backendTrigger.paths),
+      false,
+      `non-build backend file ${ignoredBackendFile} must not trigger backend-verify.yml`
+    )
+  }
+  for (const requiredBackendFile of [
+    'apps/user-server/cmd/server/main.go',
+    'apps/analytics-server/Dockerfile',
+    'apps/user-server/go.mod',
+    '.mise.toml'
+  ]) {
+    assert.equal(
+      matchesWorkflowTriggerPaths(requiredBackendFile, backendTrigger.paths),
+      true,
+      `build-affecting backend file ${requiredBackendFile} must still trigger backend-verify.yml`
+    )
+  }
+  assert.match(
+    workflowJob(workflowText['backend-verify.yml'], 'resolve'),
+    /grep -Evq '\(\\.md\|_test\\.go\)\$'/,
+    'backend-verify.yml resolve job must exclude .md and _test.go when selecting per-service builds'
+  )
+  for (const serviceDir of fs
+    .readdirSync(path.join(repoRoot, 'apps'), { withFileTypes: true })
+    .filter(entry => entry.isDirectory() && entry.name.endsWith('-server'))
+    .map(entry => entry.name)
+    .toSorted(compareStrings)) {
+    const dockerignore = fs.readFileSync(path.join(repoRoot, 'apps', serviceDir, '.dockerignore'), 'utf8')
+    const lines = dockerignore.split(/\r?\n/).map(line => line.trim())
+    assert.ok(lines.includes('**/*.md'), `apps/${serviceDir}/.dockerignore must exclude **/*.md`)
+    assert.ok(lines.includes('**/*_test.go'), `apps/${serviceDir}/.dockerignore must exclude **/*_test.go`)
+  }
 }
 
 // Verification and release use the same native matrix. Keep one comparison, not a third copy of every field.

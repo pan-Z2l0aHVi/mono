@@ -4,10 +4,10 @@
 
 # Tests, coverage, and local development files
 **/*_test.go
+**/*.md
 coverage.*
 *.out
 compose.yaml
-README.md
 package.json
 
 # VCS and editor artifacts
