@@ -304,7 +304,7 @@ function handleVideoPlaybackChange(payload: { playing: boolean; currentTimeSec: 
 }
 
 const mediaBadgeClass =
-  'pointer-events-none absolute top-2 right-2 inline-flex h-5 items-center rounded-full bg-black/55 px-2 text-xs leading-none font-medium text-white/95 tabular-nums backdrop-blur-md'
+  'pointer-events-none absolute top-2 right-2 flex h-5 items-center rounded-full bg-black/55 px-2 text-xs leading-none font-medium text-white/95 tabular-nums backdrop-blur-md'
 </script>
 
 <template>

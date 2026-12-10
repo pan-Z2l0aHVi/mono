@@ -96,7 +96,7 @@ Browser code and tests that only read generated output should import from `@grey
 
 To parse markdown or highlight code in the browser (not just read generated output), import from `@greypan/md-to-meta/runtime`:
 
-- `parseMarkdown(source, file, options)`: the same parser as the generation path; `options.hash` injects the content-addressing hash (default: a built-in pure-JS 48-bit hash, browser-safe), and `options.highlight` injects the highlighter (default: the generation one, which throws on mismatch).
+- `parseMarkdown(source, file, options)`: the same parser as the generation path; `options.hash` injects the content-addressing hash (default: a built-in pure-JS 48-bit hash, browser-safe), and `options.highlight` injects the highlighter (default: `highlightRuntime`, which falls back to plain text on unsupported languages; `./generate` explicitly injects the full generation `highlight`, which throws `DocError` on failure).
 - `highlightRuntime(code, lang, options)`: the same dual-theme + line-number pipeline as generation, with the failure strategy switched to falling back to plain text; `options.allowedLangs` constrains highlighting to the host's declared language set.
 - Contract constants and helpers (same as `./contract`).
 

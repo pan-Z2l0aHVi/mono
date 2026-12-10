@@ -96,7 +96,7 @@ export default meta
 
 要在浏览器里解析 markdown 或高亮代码（而不只是读取生成产物），从 `@greypan/md-to-meta/runtime` 导入：
 
-- `parseMarkdown(source, file, options)`：与生成路径同一条解析器；`options.hash` 可注入内容寻址哈希（缺省内置纯 JS 48 位，浏览器可用），`options.highlight` 可注入高亮实现（缺省是生成期实现，失败抛错）。
+- `parseMarkdown(source, file, options)`：与生成路径同一条解析器；`options.hash` 可注入内容寻址哈希（缺省内置纯 JS 48 位，浏览器可用），`options.highlight` 可注入高亮实现（缺省是 `highlightRuntime`，不支持语言时回退纯文本；生成路径 `./generate` 会显式注入全量 `highlight`，失败抛 `DocError`）。
 - `highlightRuntime(code, lang, options)`：与生成期同一条双主题 + 行号管线，失败策略换成回退纯文本；`options.allowedLangs` 把着色收敛到宿主声明的语言集合。
 - 契约常量与辅助函数（同 `./contract`）。
 

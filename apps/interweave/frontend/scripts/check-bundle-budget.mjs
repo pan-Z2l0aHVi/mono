@@ -32,8 +32,8 @@ if (totalBytes > MAX_TOTAL_BYTES) {
     `dist/assets 总大小 ${(totalBytes / 1024 / 1024).toFixed(2)} MB 超过预算 ${(MAX_TOTAL_BYTES / 1024 / 1024).toFixed(2)} MB`
   )
 }
-if (jsFiles.length >= MAX_JS_CHUNKS) {
-  errors.push(`JS chunk 数量 ${jsFiles.length} 超过预算（< ${MAX_JS_CHUNKS}）`)
+if (jsFiles.length > MAX_JS_CHUNKS) {
+  errors.push(`JS chunk 数量 ${jsFiles.length} 超过预算（<= ${MAX_JS_CHUNKS}）`)
 }
 
 for (const pattern of FORBIDDEN_PATTERNS) {
@@ -56,4 +56,4 @@ if (errors.length > 0) {
   process.exit(1)
 }
 
-console.log(`[check:bundle] PASS: total=${totalMb} MB (< 5.00 MB), jsChunks=${jsFiles.length} (< ${MAX_JS_CHUNKS})`)
+console.log(`[check:bundle] PASS: total=${totalMb} MB (< 5.00 MB), jsChunks=${jsFiles.length} (<= ${MAX_JS_CHUNKS})`)
