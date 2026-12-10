@@ -49,10 +49,23 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /*
+   * 直接读取公共 --wui-duration-float-* 并兜底 0ms，绕过 menu-portal / autocomplete / select
+   * 上自带 240ms/160ms 兜底的 --wui-internal-duration-float-*：
+   *   - motion="reduced" / motion="system"+OS reduce / 无 theme+OS reduce → 0ms 瞬切、无缩放
+   *   - motion="full"+OS reduce → 仍按主题正时长与 --wui-scale-enter (0.9) 完整播放
+   */
   .wui-floating-panel,
+  .wui-floating-panel[data-wui-presence='entering'] {
+    transition-duration: var(--wui-duration-float-enter, 0ms);
+  }
+
+  .wui-floating-panel[data-wui-presence='closing'] {
+    transition-duration: var(--wui-duration-float-exit, 0ms);
+  }
+
   .wui-floating-panel[data-wui-presence='entering'],
   .wui-floating-panel[data-wui-presence='closing'] {
-    transform: none;
-    transition-duration: 120ms;
+    transform: scale(var(--wui-scale-enter, 1));
   }
 }

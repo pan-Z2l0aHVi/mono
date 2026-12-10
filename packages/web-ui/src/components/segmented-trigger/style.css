@@ -49,7 +49,7 @@
 
   &:focus-visible {
     outline: var(--wui-focus-ring-width, 3px) solid
-      var(--wui-color-focus-ring, color-mix(in srgb, var(--wui-color-accent, #0088fe) 40%, transparent));
+      var(--wui-color-focus-ring, color-mix(in srgb, var(--wui-color-accent, #0088fe) 55%, transparent));
     outline-offset: 2px;
   }
 }

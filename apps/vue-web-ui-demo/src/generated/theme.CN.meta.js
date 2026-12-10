@@ -777,7 +777,7 @@ const meta = [
       { label: 'td', content: "<code>--wui-color-text-secondary</code>" },
       { label: 'td', content: "次要文本" },
       { label: 'td', content: "<code>#6a6a70</code>" },
-      { label: 'td', content: "<code>#a1a1a6</code>" }
+      { label: 'td', content: "<code>#a6a6ac</code>" }
       ]
     },
     {
@@ -803,8 +803,8 @@ const meta = [
       children: [
       { label: 'td', content: "<code>--wui-color-text-placeholder</code>" },
       { label: 'td', content: "输入类与选择器占位提示文本" },
-      { label: 'td', content: "<code>#8e8e93</code>" },
-      { label: 'td', content: "<code>#76767d</code>" }
+      { label: 'td', content: "<code>#828288</code>" },
+      { label: 'td', content: "<code>#84848c</code>" }
       ]
     },
     {
@@ -965,7 +965,7 @@ const meta = [
       children: [
       { label: 'td', content: "<code>--wui-color-focus-ring</code>" },
       { label: 'td', content: "focus indicator 颜色，由 accent 派生" },
-      { label: 'td', content: "<code>color-mix(in srgb, var(--wui-color-accent, #0088fe) 40%, transparent)</code>" },
+      { label: 'td', content: "<code>color-mix(in srgb, var(--wui-color-accent, #0088fe) 55%, transparent)</code>" },
       { label: 'td', content: "<code>color-mix(in srgb, var(--wui-color-accent, #0a84ff) 62%, var(--wui-color-text) 38%)</code>" }
       ]
     },
