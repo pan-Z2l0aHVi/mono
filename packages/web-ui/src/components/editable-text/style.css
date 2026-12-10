@@ -88,7 +88,7 @@
   caret-color: var(--wui-color-accent, #0088fe);
 
   &::placeholder {
-    color: var(--wui-color-text-placeholder, #8e8e93);
+    color: var(--wui-color-text-placeholder, #828288);
   }
 }
 
@@ -110,4 +110,24 @@
 
 :host([disabled]) {
   cursor: not-allowed;
+}
+
+/* 宿主仅抑制默认 UA 焦点环（遵守 ADR-0003）；可见焦点环绘制在 shadow 内部 .layers 上，
+   且仅在非编辑态（如 Enter / Escape 交还焦点给宿主后）显示，编辑态保持原生无框体验。 */
+:host(:focus-visible) {
+  outline: none;
+}
+
+:host(:focus-visible:not([editing])) .layers {
+  border-radius: 2px;
+  outline: var(--wui-focus-ring-width, 3px) solid
+    var(--wui-color-focus-ring, color-mix(in srgb, var(--wui-color-accent, #0088fe) 55%, transparent));
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  :host(:focus-visible:not([editing])) .layers,
+  :host([editing]) .editor {
+    outline: 2px solid Highlight;
+  }
 }
