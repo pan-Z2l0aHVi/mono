@@ -167,7 +167,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
         <template v-for="column in ['pending', 'ready']" :key="column">
           <section :class="resourceDialogColumnClass" :aria-label="column === 'pending' ? '待找回' : '已找到'">
             <div class="flex h-7 min-w-0 items-center justify-between gap-2">
-              <h3 class="m-0 text-sm font-semibold text-(--wui-color-text)">
+              <h3 class="m-0 text-sm leading-6 font-semibold text-(--wui-color-text)">
                 {{ column === 'pending' ? '待找回' : '已找到' }}
               </h3>
               <span class="text-xs text-(--wui-color-text-secondary)"

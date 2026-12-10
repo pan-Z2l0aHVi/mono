@@ -506,7 +506,7 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
         <div class="flex h-7 min-w-0 items-center justify-between gap-2">
           <h3
             id="library-add-queue-title"
-            class="m-0 flex items-center gap-1.5 text-sm font-semibold text-(--wui-color-text)"
+            class="m-0 flex items-center gap-1.5 text-sm leading-6 font-semibold text-(--wui-color-text)"
           >
             待导入
           </h3>
