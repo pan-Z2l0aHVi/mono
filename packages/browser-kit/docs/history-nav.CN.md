@@ -17,7 +17,7 @@ const logs: string[] = []
 let step = 0
 const status = document.createElement('pre')
 const btn = (label: string, onClick: () => void) =>
-  Object.assign(document.createElement('button'), { type: 'button', textContent: label, onclick: onClick })
+  Object.assign(document.createElement('web-ui-button'), { textContent: label, onclick: onClick })
 
 function render(tag?: string) {
   if (tag) logs.unshift(`[${tag}] url=${nav.currentEntry?.url ?? '-'}`)

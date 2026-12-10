@@ -17,8 +17,12 @@ async function copyText(text: string) {
 }
 
 // --- 2. Sandbox interactive DOM ---
-const input = Object.assign(document.createElement('input'), { value: 'Hello from @greypan/browser-kit' })
-const btn = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Copy text' })
+const input = Object.assign(document.createElement('web-ui-input'), {
+  value: 'Hello from @greypan/browser-kit',
+  placeholder: 'Text to copy',
+  clearable: true
+})
+const btn = Object.assign(document.createElement('web-ui-button'), { textContent: 'Copy text' })
 const status = document.createElement('pre')
 
 btn.addEventListener('click', async () => {

@@ -2,6 +2,8 @@ import path from 'node:path'
 
 import type { Rollup } from 'vite'
 
+import { SANDBOX_ROOT_ELEMENT_ID, SANDBOX_THEME_ELEMENT_ID } from '../core'
+
 export function escapeHtml(value: string): string {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 }
@@ -37,6 +39,17 @@ export function renderSandboxHtml(
     <title>${escapeHtml(options.title)}</title>
 ${extraHead}  </head>
   <body>
+    <web-ui-theme id="${SANDBOX_THEME_ELEMENT_ID}" appearance="light" motion="system" no-reveal>
+      <div id="${SANDBOX_ROOT_ELEMENT_ID}"></div>
+    </web-ui-theme>
+    <script>
+      ;(() => {
+        const theme = new URLSearchParams(window.location.search).get('theme') === 'dark' ? 'dark' : 'light'
+        document.documentElement.dataset.theme = theme
+        const el = document.getElementById('${SANDBOX_THEME_ELEMENT_ID}')
+        if (el) el.setAttribute('appearance', theme)
+      })()
+    </script>
 ${bodyScript}
   </body>
 </html>

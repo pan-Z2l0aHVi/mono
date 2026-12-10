@@ -304,4 +304,85 @@ describe('client/core & mountSandboxClient', () => {
     expect(innerMount.hasAttribute('data-codeblock-sandbox-root')).toBe(false)
     expect(innerMount.parentElement).toBe(outerTheme)
   })
+  it('默认引入 web-ui-theme 并在复用预置 <web-ui-theme> 时保留且在 dispose 后还原原有属性', async () => {
+    window.history.replaceState({}, '', '/__codeblock-sandbox.html?id=demo&theme=dark&instance=sb-105')
+    vi.spyOn(window, 'parent', 'get').mockReturnValue({
+      postMessage: () => {}
+    } as unknown as Window)
+
+    expect(customElements.get('web-ui-theme')).toBeDefined()
+
+    const preTheme = document.createElement('web-ui-theme')
+    preTheme.id = 'codeblock-sandbox-theme'
+    preTheme.setAttribute('appearance', 'light')
+    const preRoot = document.createElement('div')
+    preRoot.id = 'codeblock-sandbox-root'
+    preTheme.append(preRoot)
+    document.body.append(preTheme)
+
+    const handle = await mountSandboxClient({ demo: async () => {} })
+    handles.push(handle)
+
+    expect(document.querySelectorAll('web-ui-theme')).toHaveLength(1)
+    expect(preTheme.getAttribute('appearance')).toBe('dark')
+    expect(preTheme.hasAttribute('no-reveal')).toBe(true)
+
+    handle.dispose()
+    expect(document.getElementById('codeblock-sandbox-theme')).toBe(preTheme)
+    expect(document.getElementById('codeblock-sandbox-root')).toBe(preRoot)
+    expect(preTheme.getAttribute('appearance')).toBe('light')
+    expect(preTheme.hasAttribute('no-reveal')).toBe(false)
+  })
+  it('injectBaseStyle: false 无预置容器且未开启 wrapBodyContent 时保持 container 为 document.body', async () => {
+    window.history.replaceState({}, '', '/__codeblock-sandbox.html?id=demo&theme=light&instance=sb-105b')
+    vi.spyOn(window, 'parent', 'get').mockReturnValue({
+      postMessage: () => {}
+    } as unknown as Window)
+
+    let mountedContainer: HTMLElement | null = null
+    const handle = await mountSandboxClient(
+      {
+        demo: async () => {}
+      },
+      {
+        injectBaseStyle: false,
+        execute: (_mod, ctx) => {
+          mountedContainer = ctx.container
+        }
+      }
+    )
+    handles.push(handle)
+
+    expect(mountedContainer).toBe(document.body)
+    expect(document.getElementById('codeblock-sandbox-theme')).toBeNull()
+    expect(document.getElementById('codeblock-sandbox-root')).toBeNull()
+    handle.dispose()
+  })
+  it('injectBaseStyle: false 仍同步预置 <web-ui-theme> 并将异步 body 追加归拢到根节点', async () => {
+    window.history.replaceState({}, '', '/__codeblock-sandbox.html?id=demo&theme=dark&instance=sb-106')
+    vi.spyOn(window, 'parent', 'get').mockReturnValue({
+      postMessage: () => {}
+    } as unknown as Window)
+
+    const preTheme = document.createElement('web-ui-theme')
+    preTheme.id = 'codeblock-sandbox-theme'
+    const preRoot = document.createElement('div')
+    preRoot.id = 'codeblock-sandbox-root'
+    preTheme.append(preRoot)
+    document.body.append(preTheme)
+
+    const handle = await mountSandboxClient({ demo: async () => {} }, { injectBaseStyle: false })
+    handles.push(handle)
+
+    expect(document.getElementById('codeblock-sandbox-base-style')).toBeNull()
+    expect(preTheme.getAttribute('appearance')).toBe('dark')
+
+    const lateEl = document.createElement('div')
+    lateEl.textContent = 'late-node'
+    document.body.append(lateEl)
+    await new Promise(r => setTimeout(r, 20))
+    expect(lateEl.parentElement).toBe(preRoot)
+
+    handle.dispose()
+  })
 })

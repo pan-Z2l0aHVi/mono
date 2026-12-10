@@ -20,18 +20,20 @@ async function inspectFile(file: File) {
 }
 
 // --- 2. Sandbox interactive DOM ---
-const input = Object.assign(document.createElement('input'), { type: 'file' })
-const btn = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Inspect 1x1 PNG' })
+const input = Object.assign(document.createElement('input'), { type: 'file', hidden: true })
+const pickBtn = Object.assign(document.createElement('web-ui-button'), { textContent: 'Choose file' })
+const btn = Object.assign(document.createElement('web-ui-button'), { textContent: 'Inspect 1x1 PNG' })
 const out = document.createElement('pre')
 
 const show = async (file: File) => {
   out.textContent = JSON.stringify(await inspectFile(file), null, 2)
 }
+pickBtn.addEventListener('click', () => input.click())
 btn.addEventListener('click', () => void show(base64ToFile(samplePng, 'pixel.png')))
 input.addEventListener('change', () => {
   if (input.files?.[0]) void show(input.files[0])
 })
-document.body.append(btn, ' ', input, out)
+document.body.append(btn, pickBtn, input, out)
 ```
 
 ## API

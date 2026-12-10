@@ -17,7 +17,11 @@ function resolveExt(filename: string): string {
 }
 
 // --- 2. Sandbox interactive DOM ---
-const input = Object.assign(document.createElement('input'), { value: 'archive.tar.gz' })
+const input = Object.assign(document.createElement('web-ui-input'), {
+  value: 'archive.tar.gz',
+  placeholder: 'Filename',
+  clearable: true
+})
 const output = document.createElement('pre')
 
 function render() {

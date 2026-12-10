@@ -120,7 +120,7 @@ export default defineConfig({
     wuchale({ configPath: fileURLToPath(new URL('./wuchale.config.js', import.meta.url)) }),
     mdToMetaTheme({ darkSelector: DARK_SELECTOR }),
     mdToMeta(mdToMetaOptions),
-    codeblockSandbox(),
+    codeblockSandbox({ clientEntry: '/src/sandbox-client.ts' }),
     vueRouter({
       importMode: filepath => (/[/\\]pages[/\\]home(?:[/\\]|$)/.test(filepath) ? 'sync' : 'async')
     }),

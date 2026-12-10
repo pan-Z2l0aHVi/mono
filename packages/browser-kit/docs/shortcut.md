@@ -21,9 +21,10 @@ on(window, 'keydown', handleKeydown)
 const pad = Object.assign(document.createElement('div'), {
   tabIndex: 0,
   textContent: 'Click here to focus and press any key',
-  style: 'padding:8px;border:1px dashed currentColor;margin-bottom:6px'
+  className:
+    'mb-2 rounded-lg border border-dashed border-(--wui-color-border) px-3 py-2 text-xs text-(--wui-color-text-secondary)'
 })
-const btn = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Detach listener' })
+const btn = Object.assign(document.createElement('web-ui-button'), { textContent: 'Detach listener' })
 const out = document.createElement('pre')
 btn.addEventListener('click', () => {
   off(window, 'keydown', handleKeydown)

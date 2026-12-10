@@ -171,5 +171,8 @@ describe('codeblockSandbox', () => {
     expect(source).toContain('<meta name="robots" content="noindex" />')
     expect(source).toContain('<link rel="stylesheet" href="../assets/codeblock-sandbox.css" />')
     expect(source).toContain('<script type="module" src="../assets/codeblock-sandbox.js"></script>')
+    expect(source).toContain('<web-ui-theme id="codeblock-sandbox-theme" appearance="light" motion="system" no-reveal>')
+    expect(source).toContain('<div id="codeblock-sandbox-root"></div>')
+    expect(source).toContain("new URLSearchParams(window.location.search).get('theme') === 'dark'")
   })
 })

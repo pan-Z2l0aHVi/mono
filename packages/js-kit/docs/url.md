@@ -19,9 +19,9 @@ function inspectUrl(raw: string) {
 }
 
 // --- 2. Sandbox interactive DOM ---
-const input = Object.assign(document.createElement('input'), {
+const input = Object.assign(document.createElement('web-ui-input'), {
   value: 'https://example.com/search?q=mono&tag=a&tag=b#top',
-  style: 'width:100%;box-sizing:border-box'
+  full: true
 })
 const output = document.createElement('pre')
 

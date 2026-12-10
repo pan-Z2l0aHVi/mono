@@ -5,6 +5,8 @@ import type { Plugin } from '@greypan/js-kit'
 import {
   isHostMessage,
   parseSandboxParams,
+  SANDBOX_ROOT_ELEMENT_ID,
+  SANDBOX_THEME_ELEMENT_ID,
   type SandboxGuestMessage,
   type SandboxHostMessage,
   type SandboxTheme
@@ -24,6 +26,7 @@ export interface SandboxExecuteContext {
 
 export interface SandboxClientBaseOptions {
   readonly injectBaseStyle?: boolean
+  readonly wrapBodyContent?: boolean
   readonly extraStyle?: string
   readonly mountElement?: HTMLElement
   readonly renderDefaultError?: boolean
@@ -63,8 +66,8 @@ export interface SandboxClientBuilder<Ext extends object = Record<never, never>>
 const CORE_CLIENT_KEYS = new Set<string>(['notifyResize', 'getTheme', 'dispose'])
 const STYLE_ELEMENT_ID = 'codeblock-sandbox-base-style'
 const EXTRA_STYLE_ELEMENT_ID = 'codeblock-sandbox-extra-style'
-const THEME_ELEMENT_ID = 'codeblock-sandbox-theme'
-const ROOT_ELEMENT_ID = 'codeblock-sandbox-root'
+const THEME_ELEMENT_ID = SANDBOX_THEME_ELEMENT_ID
+const ROOT_ELEMENT_ID = SANDBOX_ROOT_ELEMENT_ID
 const ROOT_MARKER_ATTR = 'data-codeblock-sandbox-root'
 
 const BASE_STYLE = `
@@ -97,12 +100,18 @@ body {
   color: var(--sb-fg);
   font: 14px/1.5 ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
+#${THEME_ELEMENT_ID} {
+  display: block;
+}
 #${ROOT_ELEMENT_ID},
 [${ROOT_MARKER_ATTR}] {
   display: flow-root;
   padding: 12px;
   background: var(--wui-color-page, var(--sb-bg));
   color: var(--wui-color-text, var(--sb-fg));
+}
+#${ROOT_ELEMENT_ID}:empty {
+  display: none;
 }
 :where(input, textarea, select) {
   box-sizing: border-box;
@@ -196,55 +205,90 @@ export function defineSandboxClient(
     let themeEl: HTMLElement | null = null
     let container: HTMLElement = options.mountElement ?? document.body
 
-    if (injectBaseStyle) {
-      if (!options.mountElement || options.mountElement === document.body) {
-        const createdTheme = document.createElement('web-ui-theme')
-        createdTheme.id = THEME_ELEMENT_ID
-        createdTheme.setAttribute('no-reveal', '')
-        createdTheme.setAttribute('appearance', initialTheme)
+    const useDefaultBodyMount = !options.mountElement || options.mountElement === document.body
+    const prebuiltTheme = useDefaultBodyMount ? (document.getElementById(THEME_ELEMENT_ID) as HTMLElement | null) : null
+    const prebuiltRoot = useDefaultBodyMount ? (document.getElementById(ROOT_ELEMENT_ID) as HTMLElement | null) : null
+    const hasPrebuiltShell = Boolean(prebuiltTheme && prebuiltRoot && prebuiltTheme.contains(prebuiltRoot))
+    const shouldWrapBody = options.wrapBodyContent ?? (injectBaseStyle || hasPrebuiltShell)
 
-        const rootEl = document.createElement('div')
-        rootEl.id = ROOT_ELEMENT_ID
-        createdTheme.append(rootEl)
-        document.body.append(createdTheme)
-
-        themeEl = createdTheme
-        container = rootEl
+    if (useDefaultBodyMount && shouldWrapBody) {
+      const existingTheme = prebuiltTheme
+      const resolvedTheme = existingTheme ?? document.createElement('web-ui-theme')
+      if (!existingTheme) {
+        resolvedTheme.id = THEME_ELEMENT_ID
+        document.body.append(resolvedTheme)
         disposeCleanups.push(() => {
-          createdTheme.remove()
+          resolvedTheme.remove()
         })
       } else {
-        const mountEl = options.mountElement
-        const hadRootMarker = mountEl.hasAttribute(ROOT_MARKER_ATTR)
-        if (!hadRootMarker) {
-          mountEl.setAttribute(ROOT_MARKER_ATTR, '')
-          disposeCleanups.push(() => {
-            mountEl.removeAttribute(ROOT_MARKER_ATTR)
-          })
-        }
-
-        const existingTheme = mountEl.closest('web-ui-theme')
-        if (existingTheme) {
-          themeEl = existingTheme as HTMLElement
-        } else {
-          const parentNode = mountEl.parentNode
-          if (parentNode) {
-            const createdTheme = document.createElement('web-ui-theme')
-            createdTheme.id = THEME_ELEMENT_ID
-            createdTheme.setAttribute('no-reveal', '')
-            createdTheme.setAttribute('appearance', initialTheme)
-
-            parentNode.insertBefore(createdTheme, mountEl)
-            createdTheme.append(mountEl)
-
-            themeEl = createdTheme
-            disposeCleanups.push(() => {
-              if (createdTheme.parentNode && mountEl.parentNode === createdTheme) {
-                createdTheme.parentNode.insertBefore(mountEl, createdTheme)
-              }
-              createdTheme.remove()
-            })
+        const hadNoReveal = existingTheme.hasAttribute('no-reveal')
+        const prevAppearance = existingTheme.getAttribute('appearance')
+        disposeCleanups.push(() => {
+          if (!hadNoReveal) existingTheme.removeAttribute('no-reveal')
+          if (prevAppearance === null) {
+            existingTheme.removeAttribute('appearance')
+          } else {
+            existingTheme.setAttribute('appearance', prevAppearance)
           }
+        })
+      }
+      if (!resolvedTheme.hasAttribute('no-reveal')) {
+        resolvedTheme.setAttribute('no-reveal', '')
+      }
+      resolvedTheme.setAttribute('appearance', initialTheme)
+      themeEl = resolvedTheme
+
+      const existingRoot = prebuiltRoot
+      if (existingRoot && resolvedTheme.contains(existingRoot)) {
+        container = existingRoot
+      } else {
+        const rootEl = document.createElement('div')
+        rootEl.id = ROOT_ELEMENT_ID
+        resolvedTheme.append(rootEl)
+        container = rootEl
+        disposeCleanups.push(() => {
+          rootEl.remove()
+        })
+      }
+    } else if (!useDefaultBodyMount && injectBaseStyle && options.mountElement) {
+      const mountEl = options.mountElement
+      const hadRootMarker = mountEl.hasAttribute(ROOT_MARKER_ATTR)
+      if (!hadRootMarker) {
+        mountEl.setAttribute(ROOT_MARKER_ATTR, '')
+        disposeCleanups.push(() => {
+          mountEl.removeAttribute(ROOT_MARKER_ATTR)
+        })
+      }
+
+      const existingTheme = mountEl.closest('web-ui-theme') as HTMLElement | null
+      if (existingTheme) {
+        const prevAppearance = existingTheme.getAttribute('appearance')
+        disposeCleanups.push(() => {
+          if (prevAppearance === null) {
+            existingTheme.removeAttribute('appearance')
+          } else {
+            existingTheme.setAttribute('appearance', prevAppearance)
+          }
+        })
+        themeEl = existingTheme
+      } else {
+        const parentNode = mountEl.parentNode
+        if (parentNode) {
+          const createdTheme = document.createElement('web-ui-theme')
+          createdTheme.id = THEME_ELEMENT_ID
+          createdTheme.setAttribute('no-reveal', '')
+          createdTheme.setAttribute('appearance', initialTheme)
+
+          parentNode.insertBefore(createdTheme, mountEl)
+          createdTheme.append(mountEl)
+
+          themeEl = createdTheme
+          disposeCleanups.push(() => {
+            if (createdTheme.parentNode && mountEl.parentNode === createdTheme) {
+              createdTheme.parentNode.insertBefore(mountEl, createdTheme)
+            }
+            createdTheme.remove()
+          })
         }
       }
     }
@@ -273,11 +317,17 @@ export function defineSandboxClient(
       }
     }
 
-    let lastHeight = measureElementHeight(container)
+    const measureCurrentHeight = (): number => {
+      const containerHeight = measureElementHeight(container)
+      if (!useDefaultBodyMount || container === document.body) return containerHeight
+      return Math.max(containerHeight, measureElementHeight(document.body))
+    }
+
+    let lastHeight = measureCurrentHeight()
 
     const notifyResize = (): void => {
       if (disposed) return
-      const next = measureElementHeight(container)
+      const next = measureCurrentHeight()
       if (next !== lastHeight) {
         lastHeight = next
         if (loadState === 'ready') {
@@ -298,16 +348,16 @@ export function defineSandboxClient(
         alert.style.margin = '8px 0 0'
         alert.style.padding = '8px 10px'
         alert.style.borderRadius = '6px'
-        alert.style.border = '1px solid var(--sb-error-border)'
-        alert.style.background = 'var(--sb-error-bg)'
-        alert.style.color = 'var(--sb-error-fg)'
+        alert.style.border = '1px solid var(--sb-error-border, #fecaca)'
+        alert.style.background = 'var(--sb-error-bg, #fef2f2)'
+        alert.style.color = 'var(--sb-error-fg, #b91c1c)'
         alert.style.whiteSpace = 'pre-wrap'
         alert.style.fontFamily = 'ui-monospace, monospace'
         alert.style.fontSize = '12px'
         alert.textContent = message
         container.append(alert)
       }
-      const nextHeight = measureElementHeight(container)
+      const nextHeight = measureCurrentHeight()
       lastHeight = nextHeight
       postToHost({ type: 'codeblock-sandbox:error', instance, message, height: nextHeight })
     }
@@ -324,11 +374,11 @@ export function defineSandboxClient(
         applyTheme(event.data.theme)
       } else if (event.data.type === 'codeblock-sandbox:sync') {
         if (loadState === 'ready') {
-          const nextHeight = measureElementHeight(container)
+          const nextHeight = measureCurrentHeight()
           lastHeight = nextHeight
           postToHost({ type: 'codeblock-sandbox:ready', instance, height: nextHeight })
         } else if (loadState === 'error') {
-          const nextHeight = measureElementHeight(container)
+          const nextHeight = measureCurrentHeight()
           lastHeight = nextHeight
           postToHost({ type: 'codeblock-sandbox:error', instance, message: lastErrorMessage, height: nextHeight })
         }
@@ -355,6 +405,9 @@ export function defineSandboxClient(
     if (typeof ResizeObserver !== 'undefined') {
       observer = new ResizeObserver(notifyResize)
       observer.observe(container)
+      if (useDefaultBodyMount && container !== document.body) {
+        observer.observe(document.body)
+      }
     }
 
     const publicCore: SandboxClientHandle = {
@@ -380,7 +433,7 @@ export function defineSandboxClient(
       isDisposed: () => disposed,
       getParams: () => new URLSearchParams(params.toString()),
       getContainer: () => container,
-      measureHeight: () => measureElementHeight(container),
+      measureHeight: () => measureCurrentHeight(),
       notifyResize,
       postToHost,
       onHostMessage(handler) {
@@ -428,9 +481,35 @@ export function defineSandboxClient(
             notifyResize
           })
         }
+        const adoptBodyNodes = (): void => {
+          if (disposed || !useDefaultBodyMount || !themeEl || container === document.body) return
+          for (const node of Array.from(document.body.childNodes)) {
+            if (node === themeEl) continue
+            if (
+              node.nodeType === Node.ELEMENT_NODE &&
+              ['SCRIPT', 'STYLE', 'LINK'].includes((node as HTMLElement).tagName)
+            ) {
+              continue
+            }
+            if (node.nodeType === Node.TEXT_NODE && !(node.textContent ?? '').trim()) continue
+            container.append(node)
+          }
+        }
+        adoptBodyNodes()
+        if (
+          !disposed &&
+          useDefaultBodyMount &&
+          themeEl &&
+          container !== document.body &&
+          typeof MutationObserver !== 'undefined'
+        ) {
+          const bodyObserver = new MutationObserver(() => adoptBodyNodes())
+          bodyObserver.observe(document.body, { childList: true })
+          disposeCleanups.push(() => bodyObserver.disconnect())
+        }
         if (!disposed && loadState === 'loading') {
           loadState = 'ready'
-          const nextHeight = measureElementHeight(container)
+          const nextHeight = measureCurrentHeight()
           lastHeight = nextHeight
           postToHost({ type: 'codeblock-sandbox:ready', instance, height: nextHeight })
         }

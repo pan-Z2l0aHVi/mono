@@ -33,7 +33,7 @@ function pushLog(msg: string) {
   out.textContent = logs.slice(0, 5).join('\n')
 }
 const btn = (label: string, fn: () => void) =>
-  Object.assign(document.createElement('button'), { type: 'button', textContent: label, onclick: fn })
+  Object.assign(document.createElement('web-ui-button'), { textContent: label, onclick: fn })
 
 document.body.append(btn('触发同步异常', runSyncFail), ' ', btn('触发异步异常', runAsyncFail), out)
 ```

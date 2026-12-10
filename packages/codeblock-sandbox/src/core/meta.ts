@@ -1,4 +1,6 @@
 export const DEFAULT_SANDBOX_FLAG = 'sandbox'
+export const SANDBOX_THEME_ELEMENT_ID = 'codeblock-sandbox-theme'
+export const SANDBOX_ROOT_ELEMENT_ID = 'codeblock-sandbox-root'
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
