@@ -47,7 +47,7 @@ func TestIsAllowedURLProduction(t *testing.T) {
 	c := NewReleaseClient(ReleaseClientOptions{GOOS: "darwin", GOARCH: "arm64"})
 	allowed := []string{
 		"https://api.github.com/repos/pan-Z2l0aHVi/mono/releases",
-		"https://github.com/pan-Z2l0aHVi/mono/releases/download/interweave-v0.4.0/interweave-0.4.0-macos-arm64.dmg",
+		"https://github.com/pan-Z2l0aHVi/mono/releases/download/interweave/v0.4.0/interweave-0.4.0-macos-arm64.dmg",
 		"https://objects.githubusercontent.com/github-production-release-asset/123",
 	}
 	for _, raw := range allowed {
@@ -87,14 +87,14 @@ func TestFetchLatestStablePaginationAndETagCache(t *testing.T) {
 			// 第 1 页全是 npm release 与 prerelease 噪音
 			_ = json.NewEncoder(w).Encode([]githubReleaseDTO{
 				{TagName: "@greypan/web-ui@0.9.0"},
-				{TagName: "interweave-v0.5.0-beta.1", Prerelease: true},
-				{TagName: "interweave-v0.6.0", Draft: true},
+				{TagName: "interweave/v0.5.0-beta.1", Prerelease: true},
+				{TagName: "interweave/v0.6.0", Draft: true},
 			})
 		case "2":
 			_ = json.NewEncoder(w).Encode([]githubReleaseDTO{
 				{
-					TagName: "interweave-v0.4.0",
-					HTMLURL: srv.URL + "/releases/tag/interweave-v0.4.0",
+					TagName: "interweave/v0.4.0",
+					HTMLURL: srv.URL + "/releases/tag/interweave/v0.4.0",
 					Body:    "## 更新\n- 支持检查更新",
 					Assets: []githubAssetDTO{
 						{Name: "interweave-0.4.0-macos-arm64.dmg", BrowserDownloadURL: srv.URL + "/dmg", Size: 1024},
@@ -102,8 +102,8 @@ func TestFetchLatestStablePaginationAndETagCache(t *testing.T) {
 					},
 				},
 				{
-					TagName: "interweave-v0.3.1",
-					HTMLURL: srv.URL + "/releases/tag/interweave-v0.3.1",
+					TagName: "interweave/v0.3.1",
+					HTMLURL: srv.URL + "/releases/tag/interweave/v0.3.1",
 				},
 			})
 		default:
@@ -154,8 +154,8 @@ func TestFetchLatestStableFallsBackToDirectWhenProxyUnreachable(t *testing.T) {
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode([]githubReleaseDTO{
 			{
-				TagName: "interweave-v0.4.0",
-				HTMLURL: srv.URL + "/releases/tag/interweave-v0.4.0",
+				TagName: "interweave/v0.4.0",
+				HTMLURL: srv.URL + "/releases/tag/interweave/v0.4.0",
 				Assets: []githubAssetDTO{
 					{Name: "interweave-0.4.0-macos-arm64.dmg", BrowserDownloadURL: srv.URL + "/dmg", Size: 1024},
 					{Name: "checksums.txt", BrowserDownloadURL: srv.URL + "/checksums", Size: 128},
@@ -263,7 +263,7 @@ func TestDownloadAndVerifySuccessAndMismatch(t *testing.T) {
 	})
 	info := &ReleaseInfo{
 		Version:      SemVer{0, 4, 0},
-		TagName:      "interweave-v0.4.0",
+		TagName:      "interweave/v0.4.0",
 		AssetName:    "interweave-0.4.0-windows-x64.exe",
 		AssetURL:     srv.URL + "/asset.exe",
 		AssetSize:    int64(len(payload)),
@@ -325,8 +325,8 @@ func TestFetchLatestStableFallsBackToWebFeedOnRateLimit(t *testing.T) {
 			_, _ = w.Write([]byte(`<?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
   <entry>
-    <id>tag:github.com,2008:Repository/1/interweave-v0.5.0-beta.1</id>
-    <link rel="alternate" type="text/html" href="https://github.com/pan-Z2l0aHVi/mono/releases/tag/interweave-v0.5.0-beta.1"/>
+    <id>tag:github.com,2008:Repository/1/interweave/v0.5.0-beta.1</id>
+    <link rel="alternate" type="text/html" href="https://github.com/pan-Z2l0aHVi/mono/releases/tag/interweave%2Fv0.5.0-beta.1"/>
     <title>Interweave v0.5.0-beta.1</title>
   </entry>
   <entry>
@@ -335,17 +335,17 @@ func TestFetchLatestStableFallsBackToWebFeedOnRateLimit(t *testing.T) {
     <title>@greypan/web-ui v16.2.0</title>
   </entry>
   <entry>
-    <id>tag:github.com,2008:Repository/1/interweave-v0.4.0</id>
-    <link rel="alternate" type="text/html" href="https://github.com/pan-Z2l0aHVi/mono/releases/tag/interweave-v0.4.0"/>
+    <id>tag:github.com,2008:Repository/1/interweave/v0.4.0</id>
+    <link rel="alternate" type="text/html" href="https://github.com/pan-Z2l0aHVi/mono/releases/tag/interweave%2Fv0.4.0"/>
     <title>Interweave v0.4.0</title>
     <content type="html">&lt;h2&gt;更新&lt;/h2&gt;&lt;ul&gt;&lt;li&gt;修复限流问题&lt;/li&gt;&lt;/ul&gt;</content>
   </entry>
 </feed>`))
-		case "/pan-Z2l0aHVi/mono/releases/expanded_assets/interweave-v0.4.0":
+		case "/pan-Z2l0aHVi/mono/releases/expanded_assets/interweave/v0.4.0":
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			_, _ = w.Write([]byte(`<ul>
-  <li><a href="/pan-Z2l0aHVi/mono/releases/download/interweave-v0.4.0/checksums.txt">checksums.txt</a></li>
-  <li><a href="/pan-Z2l0aHVi/mono/releases/download/interweave-v0.4.0/interweave-0.4.0-windows-x64.exe">interweave-0.4.0-windows-x64.exe</a></li>
+  <li><a href="/pan-Z2l0aHVi/mono/releases/download/interweave/v0.4.0/checksums.txt">checksums.txt</a></li>
+  <li><a href="/pan-Z2l0aHVi/mono/releases/download/interweave/v0.4.0/interweave-0.4.0-windows-x64.exe">interweave-0.4.0-windows-x64.exe</a></li>
 </ul>`))
 		default:
 			w.WriteHeader(http.StatusNotFound)
@@ -365,16 +365,16 @@ func TestFetchLatestStableFallsBackToWebFeedOnRateLimit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("expected web feed fallback to succeed, got %v", err)
 	}
-	if info.Version.String() != "0.4.0" || info.TagName != "interweave-v0.4.0" {
+	if info.Version.String() != "0.4.0" || info.TagName != "interweave/v0.4.0" {
 		t.Fatalf("unexpected version/tag: %+v", info)
 	}
 	if info.AssetName != "interweave-0.4.0-windows-x64.exe" {
 		t.Fatalf("unexpected asset name: %s", info.AssetName)
 	}
-	if info.AssetURL != webSrv.URL+"/pan-Z2l0aHVi/mono/releases/download/interweave-v0.4.0/interweave-0.4.0-windows-x64.exe" {
+	if info.AssetURL != webSrv.URL+"/pan-Z2l0aHVi/mono/releases/download/interweave/v0.4.0/interweave-0.4.0-windows-x64.exe" {
 		t.Fatalf("unexpected asset URL: %s", info.AssetURL)
 	}
-	if info.ChecksumsURL != webSrv.URL+"/pan-Z2l0aHVi/mono/releases/download/interweave-v0.4.0/checksums.txt" {
+	if info.ChecksumsURL != webSrv.URL+"/pan-Z2l0aHVi/mono/releases/download/interweave/v0.4.0/checksums.txt" {
 		t.Fatalf("unexpected checksums URL: %s", info.ChecksumsURL)
 	}
 	if !strings.Contains(info.Body, "修复限流问题") {
@@ -407,5 +407,18 @@ func TestFetchLatestStableWebFallbackPropagatesContextCancel(t *testing.T) {
 	_, err := client.FetchLatestStable(ctx)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected context.Canceled, got %v", err)
+	}
+}
+
+func TestExtractAtomReleaseTagWithSlashFallback(t *testing.T) {
+	tag, htmlURL := extractAtomReleaseTag(atomEntryDTO{
+		ID: "tag:github.com,2008:Repository/1143238665/interweave/v0.4.0",
+	}, "https://github.com", "pan-Z2l0aHVi/mono")
+	if tag != "interweave/v0.4.0" {
+		t.Fatalf("expected tag interweave/v0.4.0, got %q", tag)
+	}
+	wantURL := "https://github.com/pan-Z2l0aHVi/mono/releases/tag/interweave%2Fv0.4.0"
+	if htmlURL != wantURL {
+		t.Fatalf("expected htmlURL %q, got %q", wantURL, htmlURL)
 	}
 }

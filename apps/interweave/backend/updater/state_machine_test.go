@@ -178,8 +178,8 @@ func TestControllerFullFlowAndLaterCacheReuse(t *testing.T) {
 	fetcher := &fakeFetcher{
 		release: &ReleaseInfo{
 			Version:   SemVer{0, 4, 0},
-			TagName:   "interweave-v0.4.0",
-			HTMLURL:   "https://github.com/pan-Z2l0aHVi/mono/releases/tag/interweave-v0.4.0",
+			TagName:   "interweave/v0.4.0",
+			HTMLURL:   "https://github.com/pan-Z2l0aHVi/mono/releases/tag/interweave/v0.4.0",
 			Body:      "## 新功能\n- 一键更新",
 			AssetName: "interweave-0.4.0-macos-arm64.dmg",
 			AssetSize: 16,
@@ -254,7 +254,7 @@ func TestControllerDevBuildBlocksInstallAndReadOnlyFallsBack(t *testing.T) {
 	fetcher := &fakeFetcher{
 		release: &ReleaseInfo{
 			Version:   SemVer{0, 4, 0},
-			TagName:   "interweave-v0.4.0",
+			TagName:   "interweave/v0.4.0",
 			AssetName: "interweave-0.4.0-windows-x64.exe",
 			AssetSize: 8,
 		},
@@ -317,7 +317,7 @@ func TestController_LocaleSnapshot(t *testing.T) {
 	fetcher := &fakeFetcher{
 		release: &ReleaseInfo{
 			Version:   SemVer{0, 4, 0},
-			TagName:   "interweave-v0.4.0",
+			TagName:   "interweave/v0.4.0",
 			AssetName: "interweave-0.4.0-windows-x64.exe",
 			AssetSize: 8,
 		},

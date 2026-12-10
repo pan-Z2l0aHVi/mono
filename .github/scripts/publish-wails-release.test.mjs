@@ -17,7 +17,7 @@ const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wails-release-test-'))
 const repository = 'greypan/mono'
 const version = '1.2.3'
 const mergeSha = 'a'.repeat(40)
-const tag = `interweave-v${version}`
+const tag = `interweave/v${version}`
 const expectedNames = [
   `interweave-${version}-macos-arm64.dmg`,
   `interweave-${version}-windows-x64.exe`,
