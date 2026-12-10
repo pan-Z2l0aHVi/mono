@@ -455,6 +455,23 @@ function prependPath(bin) {
     }),
     null
   )
+  // fast-check + Codex review 均成功但并行 check 单测失败时，仍可作为下一提交增量审查的基线
+  assert.deepEqual(
+    findPriorReviewRun({
+      adapter: {
+        ...adapter,
+        runJobs: () => [
+          { name: 'fast-check', conclusion: 'success' },
+          { name: 'check', conclusion: 'failure' },
+          { name: 'Codex review', conclusion: 'success' }
+        ]
+      },
+      pullNumber: 42,
+      headSha,
+      currentRunId: 6
+    }),
+    { runId: '5', headSha: otherSha }
+  )
   assert.equal(
     findPriorReviewRun({
       adapter: {
@@ -1403,6 +1420,41 @@ for (const [label, value] of [
     findReusableRun({ adapter: adapter([runEntry(30)], []), headSha, currentRunId: '40' }),
     null,
     'a run without the findings artifact is not reusable'
+  )
+  // 同 head 重跑时，若前次 CI 仅因 check 单测失败导致 run=failure，但 fast-check 与 Codex review 均成功，应复用结论（0 token）
+  assert.deepEqual(
+    findReusableRun({
+      adapter: {
+        runs: () => [{ ...runEntry(35), conclusion: 'failure' }],
+        runJobs: () => [
+          { name: 'fast-check', conclusion: 'success' },
+          { name: 'check', conclusion: 'failure' },
+          { name: 'Codex review', conclusion: 'success' }
+        ],
+        artifacts: () => [{ name: FINDINGS_ARTIFACT, id: 9 }]
+      },
+      headSha,
+      currentRunId: '40'
+    }),
+    { runId: '35', artifactId: 9 },
+    'same-head rerun must reuse findings when fast-check and Codex review passed despite check test failure'
+  )
+  assert.equal(
+    findReusableRun({
+      adapter: {
+        runs: () => [{ ...runEntry(36), conclusion: 'failure' }],
+        runJobs: () => [
+          { name: 'fast-check', conclusion: 'success' },
+          { name: 'check', conclusion: 'success' },
+          { name: 'Codex review', conclusion: 'failure' }
+        ],
+        artifacts: () => [{ name: FINDINGS_ARTIFACT, id: 10 }]
+      },
+      headSha,
+      currentRunId: '40'
+    }),
+    null,
+    'a failed Codex review job must not be reused'
   )
 }
 

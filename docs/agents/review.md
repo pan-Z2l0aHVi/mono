@@ -4,7 +4,7 @@
 
 ## 自动审查结论的效力
 
-CI 的 `check` 之后运行 `Codex review gate`，按三档输出发现并写回 PR 持久评论。是否列为 required 以仓库 ruleset 为准（`gh api repos/<owner>/<repo>/rulesets`）。
+CI 的 `fast-check` 通过后并行运行 `check` 与 `Codex review`，最终由 `Codex review gate` 收口，按三档输出发现并写回 PR 持久评论。是否列为 required 以仓库 ruleset 为准（`gh api repos/<owner>/<repo>/rulesets`）。
 
 - **结论绑定 head**：`reviewed` 仅覆盖对应 head SHA；head 变更后旧结论过期，`stale`、`unreviewed`、`error`、`not_applicable` 均不代表已审。`reviewed` + `Block > 0`（评论状态 `blocked`）、`error`、`unreviewed` 均判红。
 - **结论即 review**：存在可审源码改动、生成物已核对、`coverage.uncovered` 为空、reviewed SHA 等于当前 head、`Block == 0` 且 required `check` 绿时，PR review 完成，无需人工逐行重看。

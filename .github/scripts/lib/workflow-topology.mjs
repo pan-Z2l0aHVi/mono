@@ -1,5 +1,6 @@
 export const RELEASE_BRANCH = 'changeset-release/main'
 export const REQUIRED_CONTEXT = 'check'
+export const FAST_CHECK_JOB_NAME = 'fast-check'
 // 防雪崩忙碌判定要看的审查链 check run 名；与 ci.yml 两条 job 的 name 一致，
 // gate 升 required 后 review/gate 在途同样代表审查证据未落定。
 export const CODEX_REVIEW_JOB_NAME = 'Codex review'
@@ -116,7 +117,7 @@ export const CODEX_CONFIG_ENV = Object.freeze([
 // `staged-clean` 由 `check-code` 的 `vp check` 覆盖，不在 required job 里重复执行。
 export const requiredPolicyStep = {
   name: 'Check repository policies',
-  job: REQUIRED_CONTEXT,
+  job: FAST_CHECK_JOB_NAME,
   shell: 'bash',
   runs: ['pnpm run check-policy']
 }

@@ -17,7 +17,13 @@ import {
   sanitizeDirectError
 } from './lib/codex-direct-review.mjs'
 import { SPAWN_MAX_BUFFER, commandError, createGhClient, isHttp403, resolvePullNumber, run } from './lib/github.mjs'
-import { CODEX_CONFIG_ENV, CODEX_GATE_JOB_NAME, RELEASE_BRANCH } from './lib/workflow-topology.mjs'
+import {
+  CODEX_CONFIG_ENV,
+  CODEX_GATE_JOB_NAME,
+  FAST_CHECK_JOB_NAME,
+  RELEASE_BRANCH,
+  REQUIRED_CONTEXT
+} from './lib/workflow-topology.mjs'
 
 const BASE_BRANCH = 'main'
 
@@ -1255,7 +1261,17 @@ export function createGhReviewAdapter({ repository, spawn = spawnSync, cwd = pro
   }
 }
 
-/** 同 head 已有可信结论时复用，避免标题编辑与手动重跑重复消耗模型调用。 */
+/** 校验一次 CI run 是否具备可信审查前置（fast-check 或历史单段 check）且 Codex review 成功。 */
+function hasPassedReviewPrecheckAndModel(jobs) {
+  if (!Array.isArray(jobs)) return false
+  const reviewOk = jobs.some(job => job?.name === REVIEW_JOB_NAME && job?.conclusion === 'success')
+  const precheckOk = jobs.some(
+    job => (job?.name === FAST_CHECK_JOB_NAME || job?.name === REQUIRED_CONTEXT) && job?.conclusion === 'success'
+  )
+  return reviewOk && precheckOk
+}
+
+/** 同 head 已有可信结论时复用，避免标题编辑、单测偶发失败重跑与手动重跑重复消耗模型调用。 */
 export function findReusableRun({ adapter, headSha, currentRunId }) {
   const candidates = adapter
     .runs(headSha)
@@ -1263,12 +1279,15 @@ export function findReusableRun({ adapter, headSha, currentRunId }) {
       entry =>
         entry?.name === 'CI' &&
         entry?.head_sha === headSha &&
-        entry?.conclusion === 'success' &&
+        (entry?.conclusion === 'success' || entry?.conclusion === 'failure') &&
         String(entry?.id) !== String(currentRunId)
     )
     .sort((left, right) => Number(right.id) - Number(left.id))
 
   for (const entry of candidates) {
+    if (entry.conclusion !== 'success') {
+      if (typeof adapter.runJobs !== 'function' || !hasPassedReviewPrecheckAndModel(adapter.runJobs(entry.id))) continue
+    }
     const artifact = adapter.artifacts(entry.id).find(item => item?.name === FINDINGS_ARTIFACT)
     if (artifact) return { runId: String(entry.id), artifactId: artifact.id }
   }
@@ -1295,10 +1314,7 @@ export function findPriorReviewRun({ adapter, pullNumber, headSha, currentRunId 
       .sort((a, b) => Number(b.id) - Number(a.id))
     for (const entry of runs) {
       const jobs = adapter.runJobs(entry.id)
-      if (
-        !['check', REVIEW_JOB_NAME].every(name => jobs.some(job => job.name === name && job.conclusion === 'success'))
-      )
-        continue
+      if (!hasPassedReviewPrecheckAndModel(jobs)) continue
       if (adapter.artifacts(entry.id).some(item => item?.name === FINDINGS_ARTIFACT))
         return { runId: String(entry.id), headSha: priorHead }
     }

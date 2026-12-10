@@ -20,6 +20,7 @@ import {
   AUTO_MERGE_TRIGGER_WORKFLOW_PATHS,
   CODEX_GATE_JOB_NAME,
   CODEX_REVIEW_JOB_NAME,
+  FAST_CHECK_JOB_NAME,
   REQUIRED_CONTEXT
 } from './lib/workflow-topology.mjs'
 
@@ -169,6 +170,7 @@ export function selectNextPrToUpdate(
 
   const entries = eligible.map(pr => ({
     pr,
+    fastCheckRun: resolveRequiredCheck(checkStatusBySha, pr.head.sha, FAST_CHECK_JOB_NAME),
     checkRun: resolveRequiredCheck(checkStatusBySha, pr.head.sha, checkName),
     // gate 升 required 后，审查链的 review/gate 在途同样代表该 head 的证据尚未落定：
     // 此时抢跑 update-branch 会触发 per-branch cancel-in-progress 取消在途审查，反复全量重跑。
@@ -176,11 +178,13 @@ export function selectNextPrToUpdate(
     gateRun: resolveRequiredCheck(checkStatusBySha, pr.head.sha, CODEX_GATE_JOB_NAME)
   }))
 
-  // 只要队列中已有非 dirty 且未被排除的 PR 在跑 required check 或审查链任一环，立即停在 noop——behind 也算：
-  // update-branch 会以新 head 取代该 head，正在进行的审查随之被取消、白跑一轮。等它跑完再推进。
-  for (const { pr, checkRun, reviewRun, gateRun } of entries) {
+  // 只要队列中已有非 dirty 且未被排除的 PR 在跑 fast-check / required check / 审查链任一环，立即停在 noop——behind 也算：
+  // update-branch 会以新 head 取代该 head，正在进行的检查或审查随之被取消、白跑一轮。等它跑完再推进。
+  for (const { pr, fastCheckRun, checkRun, reviewRun, gateRun } of entries) {
     if (excludedNumbers.has(pr.number)) continue
-    const runningRun = [checkRun, reviewRun, gateRun].find(run => RUNNING_CHECK_STATUSES.includes(run?.status))
+    const runningRun = [fastCheckRun, checkRun, reviewRun, gateRun].find(run =>
+      RUNNING_CHECK_STATUSES.includes(run?.status)
+    )
     if (pr.mergeable_state !== 'dirty' && runningRun) {
       const skipped = entries
         .filter(item => item.pr.number !== pr.number)

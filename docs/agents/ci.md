@@ -3,6 +3,7 @@
 workflow 的触发面、权限、job 拓扑与矩阵直接以 `.github/workflows/*.yml` 为准；本文只记无法从配置直接推导的约束。
 
 - **跨 workflow 拓扑门禁**：[`.github/scripts/lib/workflow-topology.mjs`](../../.github/scripts/lib/workflow-topology.mjs) 及其测试断言跨 workflow 不变量（含 Wails 发布矩阵为验证矩阵子集：当前 release 仅发 macOS/Windows，verify 覆盖 macOS/Windows/Linux），改 workflow 须同步通过 `test-scripts`。
+- **CI 两段式并行拓扑**：`check` 是 ruleset 注册的唯一测试类 required context，须对前置 `fast-check` 保持 fail-closed（`fast-check` 失败时 `check` 必须标红而非被 GitHub 计为 skipped 放行），不可擅自改为纯 `needs` 默认跳过语义。
 - **CI 测试并发上限**：`ci.yml` 的 `turbo test --concurrency=2` 用于避免 runner CPU 争抢导致等待超时，勿轻易调高。
 - **GitHub Actions 缓存单写多读**：仅 `ci.yml` 预热 job 写共享缓存基线，其余 PR、验证与发布 workflow 保持只读，不写 PR 私有大副本。冷缓存超时时先在 `main` 触发 `workflow_dispatch`（`warm_only: true`）预热，或将大依赖 / `.mise.toml` 升级拆独立小 PR 合入 `main` 预热，不盲目拉大 `timeout-minutes`。
 - **发布流禁用未签名 Remote Cache**：`wails-release.yml`、`npm-publish.yml` 与 `deploy-pages.yml` 不得接入共享 Vercel Remote Cache，始终从源码干净构建。

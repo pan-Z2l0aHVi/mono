@@ -592,7 +592,9 @@ export function buildDirectReviewPacket({
     `- 源码 diff：\`${diffBytes}\` bytes · \`changed_paths\`：\`${ranked.length}\` 个文件 · \`empty_diff\`：\`${emptyDiff}\``,
     `- 本轮预打包 diff：\`${preloadedPaths.length}/${ranked.length}\` 个文件（完整 \`${preloadedPaths.length - truncatedPaths.length}\`，截断 \`${truncatedPaths.length}\`，未预注入 \`${omittedPaths.length}\`）`,
     ...(preCheckPassed === true
-      ? ['- 前置检查：`check` job（单测、类型检查、lint、policy）已在当前 head 实测通过']
+      ? [
+          '- 前置检查：`fast-check`（构建、类型检查、lint、Go vet、policy、changeset、脚本单测）已在当前 head 实测通过（`check` 单测与集成测试并行执行中）'
+        ]
       : [])
   ]
 
