@@ -1,0 +1,44 @@
+<script setup lang="ts">
+import type { WebUiIcon } from '@greypan/web-ui'
+import { lucideArrowRight } from '@greypan/web-ui/icons'
+import { computed } from 'vue'
+
+import ConvergeButton from '@/components/ConvergeButton.vue'
+
+const props = withDefaults(
+  defineProps<{
+    title: string
+    description?: string
+    icon: WebUiIcon['icon']
+    actionLabel?: string | null
+    fill?: 'full' | 'min-full' | 'document'
+  }>(),
+  {
+    fill: 'full'
+  }
+)
+
+const emit = defineEmits<{
+  action: []
+}>()
+
+const containerSizeClass = computed(() => {
+  if (props.fill === 'document') return 'min-h-[calc(100vh-40px)] mobile:min-h-(--wui-drawer-height)'
+  if (props.fill === 'min-full') return 'min-h-full'
+  return 'size-full'
+})
+</script>
+
+<template>
+  <div class="grid place-items-center p-6" :class="containerSizeClass">
+    <web-ui-empty :size="72" :title="title" :description="description">
+      <web-ui-icon slot="icon" :icon="icon" :size="40" />
+      <ConvergeButton v-if="actionLabel" slot="action" variant="primary" @click="emit('action')">
+        <template #suffix>
+          <web-ui-icon :icon="lucideArrowRight" :size="16" />
+        </template>
+        {{ actionLabel }}
+      </ConvergeButton>
+    </web-ui-empty>
+  </div>
+</template>

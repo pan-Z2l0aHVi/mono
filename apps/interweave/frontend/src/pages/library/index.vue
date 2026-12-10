@@ -30,7 +30,7 @@ import EditTagsDialog from '@/components/library/EditTagsDialog.vue'
 import { createImportSession } from '@/components/library/importSession'
 import PreviewDrawer from '@/components/library/PreviewDrawer.vue'
 import { createPreviewLease } from '@/components/library/previewLease'
-import { DRAWER_TITLE_EDITOR_KEY, type NameEditorRef } from '@/components/library/rename'
+import { createOptimisticRename, DRAWER_TITLE_EDITOR_KEY, type NameEditorRef } from '@/components/library/rename'
 import ResourceList from '@/components/library/ResourceList.vue'
 import { createLibraryRestoreQueue, createLibraryRestoreQueueItem } from '@/components/library/restore'
 import RestoreDialog from '@/components/library/RestoreDialog.vue'
@@ -495,12 +495,17 @@ function renameQueueItem(itemId: string, title: string) {
   importSession.renameItem(itemId, title)
 }
 
-async function handleRename(resourceId: string, title: string) {
-  try {
-    store.upsertResource(await renameResource(resourceId, title))
-  } catch {
-    // 错误由 reportError 呈现，详情 drawer 保持当前 Resource。
-  }
+const commitResourceRename = createOptimisticRename<Awaited<ReturnType<typeof renameResource>>>()
+
+function handleRename(resource: ResourceView, nextTitle: string) {
+  return commitResourceRename({
+    id: resource.id,
+    previousTitle: resource.title,
+    nextTitle,
+    applyTitle: title => store.patchResourceTitle(resource.id, title),
+    persist: () => renameResource(resource.id, nextTitle),
+    onSuccess: updated => store.upsertResource(updated)
+  })
 }
 
 function handleResourceNameChange(resource: ResourceView, event: WebUiEvent<WebUiEditableText, 'change'>) {
@@ -508,7 +513,7 @@ function handleResourceNameChange(resource: ResourceView, event: WebUiEvent<WebU
   const title = editor.value.trim()
   const nextTitle = title || resource.title
   if (editor.value !== nextTitle) editor.value = nextTitle
-  if (nextTitle !== resource.title) void handleRename(resource.id, nextTitle)
+  if (nextTitle !== resource.title) void handleRename(resource, nextTitle)
   stopResourceRename()
 }
 

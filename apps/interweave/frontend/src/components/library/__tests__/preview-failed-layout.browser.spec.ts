@@ -1,0 +1,153 @@
+import '@/assets/global.css'
+import '@greypan/web-ui'
+
+import { describe, expect, it } from 'vite-plus/test'
+import { createApp, h, nextTick } from 'vue'
+
+import { query } from '@/__tests__/test-utils'
+
+import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import PreviewDrawer from '../PreviewDrawer.vue'
+
+async function waitFor(predicate: () => boolean, label: string, maxFrames = 300) {
+  for (let frame = 0; frame < maxFrames; frame++) {
+    if (predicate()) return
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+  }
+  throw new Error(`Timed out waiting for: ${label}`)
+}
+
+describe('PreviewDrawer 失败态空视图垂直居中布局', () => {
+  it('图片加载失败（404/无效链接）时，web-ui-empty 应在预览容器内垂直居中且图标不被顶边裁切', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const source = {
+      id: 's-404',
+      type: 'url' as const,
+      location: 'https://example.invalid/nonexistent.webp',
+      available: true,
+      isPreferred: true,
+      orderIndex: 0,
+      mediaUrl: 'data:image/webp;base64,INVALID_CORRUPT_PAYLOAD',
+      thumbnailUrl: null,
+      metadata: null
+    }
+    const app = createApp({
+      render: () =>
+        h(PreviewDrawer, {
+          open: true,
+          mobile: false,
+          openExternal: async () => {},
+          resource: {
+            id: 'r-404',
+            title: '【无效-404】不存在的 WebP 图片',
+            note: '',
+            createdAt: 0,
+            updatedAt: 0,
+            sources: [source],
+            preferred: source,
+            tags: [],
+            tagNames: [],
+            available: true,
+            kind: ResourceKind.ResourceKindImage,
+            sizeBytes: null
+          }
+        })
+    })
+    try {
+      app.mount(host)
+      await nextTick()
+
+      const drawer = host.querySelector('web-ui-drawer')!
+      const panel = query<HTMLDialogElement>(drawer.shadowRoot, 'dialog')
+      await waitFor(() => panel.open, 'drawer panel open')
+      await waitFor(
+        () => host.querySelector('web-ui-empty')?.getAttribute('title') === '无法显示这张图像',
+        'image failed empty state'
+      )
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+
+      const empty = host.querySelector<HTMLElement>('web-ui-empty')!
+      const container = empty.parentElement!
+      const containerRect = container.getBoundingClientRect()
+      const emptyRect = empty.getBoundingClientRect()
+
+      const containerCenterY = containerRect.top + containerRect.height / 2
+      const emptyCenterY = emptyRect.top + emptyRect.height / 2
+
+      // 垂直居中且距离顶边有合理留白（不会贴顶或被裁切）
+      expect(containerRect.height).toBeGreaterThan(300)
+      expect(emptyRect.top - containerRect.top).toBeGreaterThan(40)
+      expect(Math.abs(emptyCenterY - containerCenterY)).toBeLessThan(20)
+    } finally {
+      app.unmount()
+      host.remove()
+    }
+  })
+
+  it('文本文件读取失败时，web-ui-empty 应在预览容器内垂直居中且不被顶边裁切', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const source = {
+      id: 's-txt-404',
+      type: 'file' as const,
+      location: '/tmp/unreadable.txt',
+      available: true,
+      isPreferred: true,
+      orderIndex: 0,
+      mediaUrl: 'http://127.0.0.1:1/nonexistent.txt',
+      thumbnailUrl: null,
+      metadata: null
+    }
+    const app = createApp({
+      render: () =>
+        h(PreviewDrawer, {
+          open: true,
+          mobile: false,
+          openExternal: async () => {},
+          fetchText: async () => new Response('Not Found', { status: 404 }),
+          resource: {
+            id: 'r-txt-404',
+            title: '无法读取的文本',
+            note: '',
+            createdAt: 0,
+            updatedAt: 0,
+            sources: [source],
+            preferred: source,
+            tags: [],
+            tagNames: [],
+            available: true,
+            kind: ResourceKind.ResourceKindDocument,
+            sizeBytes: null
+          }
+        })
+    })
+    try {
+      app.mount(host)
+      await nextTick()
+
+      const drawer = host.querySelector('web-ui-drawer')!
+      const panel = query<HTMLDialogElement>(drawer.shadowRoot, 'dialog')
+      await waitFor(() => panel.open, 'drawer panel open')
+      await waitFor(
+        () => host.querySelector('web-ui-empty')?.getAttribute('title') === '无法读取这个文件',
+        'text failed empty state'
+      )
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+
+      const empty = host.querySelector<HTMLElement>('web-ui-empty')!
+      const panelRect = panel.getBoundingClientRect()
+      const emptyRect = empty.getBoundingClientRect()
+
+      const panelCenterY = panelRect.top + panelRect.height / 2
+      const emptyCenterY = emptyRect.top + emptyRect.height / 2
+
+      expect(panelRect.height).toBeGreaterThan(300)
+      expect(emptyRect.top - panelRect.top).toBeGreaterThan(40)
+      expect(Math.abs(emptyCenterY - panelCenterY)).toBeLessThan(20)
+    } finally {
+      app.unmount()
+      host.remove()
+    }
+  })
+})

@@ -276,6 +276,11 @@ export const useLibraryStore = defineStore('library', {
       }
       this.resources = next
     },
+    /** 就地更新标题，用于重命名提交瞬间的乐观展示与失败回滚。 */
+    patchResourceTitle(id: string, title: string) {
+      const target = this.resources.find(item => item.id === id)
+      if (target) target.title = title
+    },
     removeResources(ids: string[]) {
       const removedIds = new Set(ids)
       this.resources = this.resources.filter(resource => !removedIds.has(resource.id))

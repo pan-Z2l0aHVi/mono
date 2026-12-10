@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import type { WebUiDrawer, WebUiEvent } from '@greypan/web-ui'
-import { hugeiconsNoInternet, lucideArrowRight, lucideExternalLink, lucideInfo } from '@greypan/web-ui/icons'
+import { hugeiconsNoInternet, lucideExternalLink, lucideInfo } from '@greypan/web-ui/icons'
 import { computed, onBeforeUnmount, ref } from 'vue'
 
-import ConvergeButton from '@/components/ConvergeButton.vue'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 
 import { useDefaultOpenWith } from './openWith'
 import { copyableSource, resourceIcon, unavailableResourceIcon } from './presentation'
 import PreviewCode from './PreviewCode.vue'
+import PreviewEmptyState from './PreviewEmptyState.vue'
 import PreviewImage from './PreviewImage.vue'
 import PreviewImageControls from './PreviewImageControls.vue'
 import PreviewMarkdown from './PreviewMarkdown.vue'
@@ -81,6 +81,25 @@ const moreMenuSource = computed(() => {
   if (!props.resource || state.value.kind === 'closed') return null
   if (state.value.kind === 'empty' && !state.value.canOpenExternal) return null
   return copyableSource(props.resource)
+})
+const emptyStateAction = computed(() => {
+  if (state.value.kind !== 'empty') return null
+  const current = state.value
+  if (current.canRecover && current.source) {
+    const source = current.source
+    return {
+      label: recoverResourceLabel.value,
+      run: () => emit('recover', source)
+    }
+  }
+  if (current.canOpenExternal && current.externalTarget) {
+    const target = current.externalTarget
+    return {
+      label: emptyExternalActionLabel.value,
+      run: () => props.openExternal(target)
+    }
+  }
+  return null
 })
 const failedPreviewAction = computed(() => {
   const resource = props.resource
@@ -192,60 +211,31 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
       "
     >
       <div v-if="state.kind === 'empty'" class="min-h-0 overflow-y-auto">
-        <div class="grid min-h-full place-items-center">
-          <web-ui-empty :size="72" :title="state.title" :description="state.description">
-            <web-ui-icon
-              slot="icon"
-              :icon="
-                state.reason === 'embed-blocked'
-                  ? hugeiconsNoInternet
-                  : !resource.available || state.reason === 'source-unavailable'
-                    ? unavailableResourceIcon(resource.kind, state.source)
-                    : resourceIcon(resource.kind)
-              "
-              :size="40"
-            />
-            <ConvergeButton
-              v-if="state.canRecover && state.source"
-              slot="action"
-              variant="primary"
-              @click="emit('recover', state.source)"
-            >
-              <template #suffix>
-                <web-ui-icon :icon="lucideArrowRight" :size="16" />
-              </template>
-              {{ recoverResourceLabel }}
-            </ConvergeButton>
-            <ConvergeButton
-              v-else-if="state.canOpenExternal && state.externalTarget"
-              slot="action"
-              variant="primary"
-              @click="openExternal(state.externalTarget)"
-            >
-              <template #suffix>
-                <web-ui-icon :icon="lucideArrowRight" :size="16" />
-              </template>
-              {{ emptyExternalActionLabel }}
-            </ConvergeButton>
-          </web-ui-empty>
-        </div>
+        <PreviewEmptyState
+          fill="min-full"
+          :title="state.title"
+          :description="state.description"
+          :icon="
+            state.reason === 'embed-blocked'
+              ? hugeiconsNoInternet
+              : !resource.available || state.reason === 'source-unavailable'
+                ? unavailableResourceIcon(resource.kind, state.source)
+                : resourceIcon(resource.kind)
+          "
+          :action-label="emptyStateAction?.label"
+          @action="emptyStateAction?.run()"
+        />
       </div>
 
       <div v-else-if="state.kind === 'image'" class="relative min-h-0 overflow-hidden">
-        <web-ui-empty
+        <PreviewEmptyState
           v-if="state.status === 'failed'"
-          :size="72"
           title="无法显示这张图像"
           description="文件可能已被移动、损坏或格式不受支持，可尝试找回或在默认应用中打开。"
-        >
-          <web-ui-icon slot="icon" :icon="unavailableResourceIcon(resource.kind, session.source.value)" :size="40" />
-          <ConvergeButton v-if="failedPreviewAction" slot="action" variant="primary" @click="failedPreviewAction.run()">
-            <template #suffix>
-              <web-ui-icon :icon="lucideArrowRight" :size="16" />
-            </template>
-            {{ failedPreviewAction.label }}
-          </ConvergeButton>
-        </web-ui-empty>
+          :icon="unavailableResourceIcon(resource.kind, session.source.value)"
+          :action-label="failedPreviewAction?.label"
+          @action="failedPreviewAction?.run()"
+        />
         <PreviewImage
           v-else
           ref="previewImageRef"
@@ -279,25 +269,14 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
 
       <div v-else-if="state.kind === 'video'" class="relative min-h-0 overflow-hidden">
         <div class="relative grid size-full place-items-center overflow-hidden">
-          <web-ui-empty
+          <PreviewEmptyState
             v-if="state.status === 'failed'"
-            :size="72"
             title="无法播放这个视频"
             description="文件可能已被移动或编码不受支持，可尝试找回或在默认应用中播放。"
-          >
-            <web-ui-icon slot="icon" :icon="unavailableResourceIcon(resource.kind, session.source.value)" :size="40" />
-            <ConvergeButton
-              v-if="failedPreviewAction"
-              slot="action"
-              variant="primary"
-              @click="failedPreviewAction.run()"
-            >
-              <template #suffix>
-                <web-ui-icon :icon="lucideArrowRight" :size="16" />
-              </template>
-              {{ failedPreviewAction.label }}
-            </ConvergeButton>
-          </web-ui-empty>
+            :icon="unavailableResourceIcon(resource.kind, session.source.value)"
+            :action-label="failedPreviewAction?.label"
+            @action="failedPreviewAction?.run()"
+          />
           <video
             v-else
             ref="videoRef"
@@ -329,22 +308,16 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
         </div>
       </div>
 
-      <div v-else-if="state.kind === 'audio'" class="relative grid min-h-0 place-items-center overflow-hidden p-6">
-        <web-ui-empty
+      <div v-else-if="state.kind === 'audio'" class="relative grid min-h-0 place-items-center overflow-hidden">
+        <PreviewEmptyState
           v-if="state.status === 'failed'"
-          :size="72"
           title="无法播放这段音频"
           description="文件可能已被移动或编码不受支持，可尝试找回或在默认应用中播放。"
-        >
-          <web-ui-icon slot="icon" :icon="unavailableResourceIcon(resource.kind, session.source.value)" :size="40" />
-          <ConvergeButton v-if="failedPreviewAction" slot="action" variant="primary" @click="failedPreviewAction.run()">
-            <template #suffix>
-              <web-ui-icon :icon="lucideArrowRight" :size="16" />
-            </template>
-            {{ failedPreviewAction.label }}
-          </ConvergeButton>
-        </web-ui-empty>
-        <div v-else class="grid w-full max-w-md justify-items-center gap-5">
+          :icon="unavailableResourceIcon(resource.kind, session.source.value)"
+          :action-label="failedPreviewAction?.label"
+          @action="failedPreviewAction?.run()"
+        />
+        <div v-else class="grid w-full max-w-md justify-items-center gap-5 p-6">
           <ResourceThumbnail
             class="!size-24 !rounded-3xl"
             :kind="resource.kind"
@@ -398,20 +371,15 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
         >
           {{ state.error }}
         </div>
-        <web-ui-empty
+        <PreviewEmptyState
           v-else-if="state.status === 'failed'"
-          :size="72"
+          fill="document"
           title="无法读取这个文件"
           :description="state.error"
-        >
-          <web-ui-icon slot="icon" :icon="unavailableResourceIcon(resource.kind, session.source.value)" :size="40" />
-          <ConvergeButton v-if="failedPreviewAction" slot="action" variant="primary" @click="failedPreviewAction.run()">
-            <template #suffix>
-              <web-ui-icon :icon="lucideArrowRight" :size="16" />
-            </template>
-            {{ failedPreviewAction.label }}
-          </ConvergeButton>
-        </web-ui-empty>
+          :icon="unavailableResourceIcon(resource.kind, session.source.value)"
+          :action-label="failedPreviewAction?.label"
+          @action="failedPreviewAction?.run()"
+        />
         <template v-else>
           <div
             v-if="state.notice"

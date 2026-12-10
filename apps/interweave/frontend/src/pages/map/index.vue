@@ -12,7 +12,7 @@ import DetailDrawer from '@/components/library/DetailDrawer.vue'
 import EditTagsDialog from '@/components/library/EditTagsDialog.vue'
 import { wallpaperCapableResource } from '@/components/library/presentation'
 import PreviewDrawer from '@/components/library/PreviewDrawer.vue'
-import { DRAWER_TITLE_EDITOR_KEY } from '@/components/library/rename'
+import { createOptimisticRename, DRAWER_TITLE_EDITOR_KEY } from '@/components/library/rename'
 import ResourceContextMenuItems from '@/components/library/ResourceContextMenuItems.vue'
 import type { UniverseFocusTarget } from '@/components/map/engine'
 import MapCanvas from '@/components/map/MapCanvas.vue'
@@ -327,17 +327,31 @@ async function handleSaveTags(resourceId: string, tagNames: string[]) {
   }
 }
 
+const commitResourceRename = createOptimisticRename<Awaited<ReturnType<typeof actions.renameResource>>>()
+
 async function handleRenameChange(resource: ResourceView, event: WebUiEvent<WebUiEditableText, 'change'>) {
-  const nextTitle = event.target.value.trim()
+  const editor = event.currentTarget
+  const title = editor.value.trim()
+  const nextTitle = title || resource.title
+  if (editor.value !== nextTitle) editor.value = nextTitle
   detailEditingKey.value = null
-  if (!nextTitle || nextTitle === resource.title) return
-  try {
-    const saved = await actions.renameResource(resource.id, nextTitle)
-    syncUpdatedResourceToStore(saved)
-    await session.refreshAllSilent()
-  } catch {
-    // 错误已由 actions.reportError 统一呈现。
-  }
+  if (nextTitle === resource.title) return
+  await commitResourceRename({
+    id: resource.id,
+    previousTitle: resource.title,
+    nextTitle,
+    applyTitle: value => {
+      if (store.hasLoaded) store.patchResourceTitle(resource.id, value)
+      if (detailResource.value?.id === resource.id) {
+        detailResource.value = { ...detailResource.value, title: value }
+      }
+    },
+    persist: () => actions.renameResource(resource.id, nextTitle),
+    onSuccess: saved => {
+      syncUpdatedResourceToStore(saved)
+      void session.refreshAllSilent()
+    }
+  })
 }
 
 async function handleNoteChange(resource: ResourceView, note: string, editor: WebUiTextarea | null) {
