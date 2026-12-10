@@ -1,6 +1,7 @@
 {
   "extends": "@greypan/tsconfig/dom.json",
-  "include": ["src/contract.ts", "src/runtime.ts", "src/runtime-highlight.ts", "src/scrollable-wrap.ts"],
+  "exclude": ["src/highlight/node.ts"],
+  "include": ["src/contract.ts", "src/markdown.ts", "src/highlight/**/*", "src/browser/**/*"],
   "compilerOptions": {
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo"
   }

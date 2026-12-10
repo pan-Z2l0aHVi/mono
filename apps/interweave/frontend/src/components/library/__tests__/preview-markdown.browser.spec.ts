@@ -10,7 +10,7 @@ import { createPreviewSession, type PreviewTextResponse } from '../previewSessio
 
 /*
  * markdown / 代码预览渲染管线的浏览器冒烟：经真实 createPreviewSession +
- * createDefaultPreviewRenderer（@greypan/md-to-meta/runtime、shiki wasm）在 Chromium 里出结果。
+ * createDefaultPreviewRenderer（@greypan/md-to-meta/browser、shiki wasm）在 Chromium 里出结果。
  */
 
 async function waitFor(condition: () => boolean, message: string) {

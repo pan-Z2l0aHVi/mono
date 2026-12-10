@@ -1,18 +1,16 @@
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
+import { checkArtifacts, writeArtifacts } from './emit'
+import { generate, resolveGenerateOptionsList } from './generate'
 import type { MdToMetaOptions } from './types'
-import { resolveGenerateOptionsList } from './vite'
-
-import { checkArtifacts, generate, writeArtifacts } from './index'
 
 /*
- * headless 入口的实现：CI 的新鲜度校验与版本 PR 的产物追平都从这里跑同一份生成逻辑，
- * 不用各自再写一遍「读包 manifest → 动态 import ESM 入口」的技巧——本模块经打包静态
- * 并入 cli.mjs。唯一保留的动态 import 是宿主的 vite.config.ts：options 的单一来源在
- * 宿主配置里（具名导出 mdToMetaOptions，支持单份配置对象或配置数组），整文件求值会把插件工厂跑一遍，一次性进程里可接受。
+ * headless CLI 的可测逻辑：CI 的新鲜度校验与版本 PR 的产物追平都从这里跑同一份生成逻辑，
+ * 经打包静态并入 cli-exec.mjs。唯一保留的动态 import 是宿主的 vite.config.ts：options 的
+ * 单一来源在宿主配置里（具名导出 mdToMetaOptions，支持单份配置对象或配置数组）。
  *
- * 与入口文件分开是为了能被测试直接调用：入口在模块求值时就执行命令行，import 它会顺带跑一遍。
+ * 与可执行入口 cli-exec.ts 分开是为了能被测试直接调用而不触发 process.argv/process.exit。
  */
 
 export const CLI_USAGE = '用法：md-to-meta <check|write> <app-dir>...'

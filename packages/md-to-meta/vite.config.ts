@@ -2,34 +2,45 @@ import type { UserConfig } from 'vite-plus'
 
 export default {
   pack: [
+    // 根入口：纯类型导出（兼容全仓已入库 *.meta.d.ts 的 `import type { MetaNode }`）。
     {
       entry: 'src/index.ts',
       dts: true,
       tsconfig: './tsconfig.node.json'
     },
-    // 纯契约子路径：类名常量与 visibleText/lineCountOf，零运行时依赖，
-    // 宿主运行时与浏览器测试只引它，不经根入口拖入 shiki/tinyglobby。
+    // 纯契约子路径：类名常量、visibleText/lineCountOf、DocError 与节点类型，零运行时依赖。
     {
       entry: 'src/contract.ts',
       dts: true,
       tsconfig: './tsconfig.app.json'
     },
-    // 浏览器表格横向滚动容器辅助：零运行时依赖，供宿主按溢出态同步 tabindex 与区域语义。
+    // 浏览器表格横向滚动容器辅助：零第三方依赖，供宿主按溢出态同步 tabindex 与区域语义。
     {
-      entry: 'src/scrollable-wrap.ts',
+      entry: { 'scrollable-table': 'src/browser/scrollable-table.ts' },
       dts: true,
       tsconfig: './tsconfig.app.json'
     },
-    // 浏览器运行时子路径：parseMarkdown（hash/highlight 可注入）+ highlightRuntime + 契约常量。
-    // 模块图不得触及 node: 与 vite/fs——`runtime-graph` 测试钉住这条边界。
+    // 浏览器运行时子路径：parseMarkdown + highlightRuntime + contract，模块图不得触及 node: 与 vite/fs。
     {
-      entry: 'src/runtime.ts',
+      entry: { 'browser/index': 'src/browser/index.ts' },
       dts: true,
       tsconfig: './tsconfig.app.json'
     },
-    // headless CLI：`md-to-meta check|write <app-dir>`，bin 指到 dist/cli.mjs。
+    // Node 运行面：生成编排、meta 序列化、落盘/校验与 CLI 函数。
     {
-      entry: 'src/cli.ts',
+      entry: { 'node/index': 'src/node/index.ts' },
+      dts: true,
+      tsconfig: './tsconfig.node.json'
+    },
+    // Vite 插件薄适配层：mdToMeta 生成插件 + mdToMetaTheme 虚拟主题插件。
+    {
+      entry: 'src/vite.ts',
+      dts: true,
+      tsconfig: './tsconfig.node.json'
+    },
+    // headless CLI 可执行入口：`md-to-meta check|write <app-dir>`，bin 指到 dist/cli-exec.mjs。
+    {
+      entry: { 'cli-exec': 'src/node/cli-exec.ts' },
       tsconfig: './tsconfig.node.json'
     }
   ]

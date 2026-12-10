@@ -24,7 +24,7 @@
 
 ```ts
 // vite.config.ts
-import { mdToMetaTheme, mdToMeta } from '@greypan/md-to-meta'
+import { mdToMetaTheme, mdToMeta } from '@greypan/md-to-meta/vite'
 
 export default {
   plugins: [
@@ -85,22 +85,15 @@ export default meta
 - `load` 是动态 import，方便打包器单独切分。只有 `lang` 出现在 `codeblock.moduleLangs` 中时才存在。
 - 相同内容的代码围栏共享一个文件。
 
-## 运行时契约
+## 运行时契约与子路径
 
-只读取生成产物的浏览器代码与测试应从 `@greypan/md-to-meta/contract` 导入，而不是根入口。该子路径零运行时依赖（不会把 `shiki`、`tinyglobby` 拖进浏览器图），导出：
+根入口 `@greypan/md-to-meta` 仅导出跨环境纯类型（含 `MetaNode`）；按运行面提供以下子路径：
 
-- 类名常量：`MDM_CODE_CLASS`、`MDM_HEADING_CLASS`、`MDM_MARKDOWN_CLASS`、`MDM_MARKDOWN_SECONDARY_CLASS`、`LINE_NUMBER_CLASS`、`LINE_CLASS`
-- 辅助函数：`visibleText(html)` 与 `lineCountOf(html)`
-
-## 浏览器运行时
-
-要在浏览器里解析 markdown 或高亮代码（而不只是读取生成产物），从 `@greypan/md-to-meta/runtime` 导入：
-
-- `parseMarkdown(source, file, options)`：与生成路径同一条解析器；`options.hash` 可注入内容寻址哈希（缺省内置纯 JS 48 位，浏览器可用），`options.highlight` 可注入高亮实现（缺省是 `highlightRuntime`，不支持语言时回退纯文本；生成路径 `./generate` 会显式注入全量 `highlight`，失败抛 `DocError`）。
-- `highlightRuntime(code, lang, options)`：与生成期同一条双主题 + 行号管线，失败策略换成回退纯文本；`options.allowedLangs` 把着色收敛到宿主声明的语言集合。
-- 契约常量与辅助函数（同 `./contract`）。
-
-该子路径的包内模块图不触及 `node:` 内建；主题 CSS 用根入口导出的 `mdToMetaTheme({ darkSelector })` 挂成 `virtual:mdm-theme.css`，构建期落地。
+- `@greypan/md-to-meta/contract`：零运行时依赖，导出类名常量（`MDM_CODE_CLASS`、`MDM_HEADING_CLASS`、`MDM_MARKDOWN_CLASS`、`MDM_MARKDOWN_SECONDARY_CLASS`、`MDM_TABLE_WRAP_CLASS`、`LINE_NUMBER_CLASS`、`LINE_CLASS`）、文本辅助（`visibleText(html)`、`lineCountOf(html)`）与 `DocError`/`fail`。
+- `@greypan/md-to-meta/scrollable-table`：零第三方依赖的浏览器 DOM 辅助（`bindScrollableWrap`、`syncScrollableTabIndex`），按 `.mdm-table-wrap` 横向溢出态同步 `tabindex` 与无障碍区域语义。
+- `@greypan/md-to-meta/browser`：浏览器实时解析与高亮运行时（基于 `shiki/core` + 纯 JS 正则引擎，不触及 `node:`、全量 `shiki` 或 Oniguruma WASM），导出 `parseMarkdown`（默认走 `highlightRuntime`）、`highlightRuntime`、`RUNTIME_LANG_IDS` 与契约符号。
+- `@greypan/md-to-meta/node`：Node 侧生成编排（`generate` 显式注入全量 `highlight` 与 sha256、`resolveGenerateOptionsList`、`sha256Prefix12`）、meta 序列化（`renderMetaModule`、`renderMetaTypes`）、主题 CSS（`renderCss`）、磁盘落盘/校验（`writeArtifacts`、`checkArtifacts`、`writeIfChanged`）与 `runCli`。
+- `@greypan/md-to-meta/vite`：Vite 生成插件 `mdToMeta` 与虚拟主题插件 `mdToMetaTheme`（`virtual:mdm-theme.css`）。
 
 ## 命令行
 

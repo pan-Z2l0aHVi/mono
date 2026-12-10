@@ -6,7 +6,8 @@ import path from 'node:path'
 import type { Plugin, ResolvedConfig, ViteDevServer } from 'vite'
 import { describe, expect, it, vi } from 'vite-plus/test'
 
-import { MDM_THEME_MODULE_ID, mdToMeta, mdToMetaTheme, resolveArtifactsMode, resolveGenerateOptionsList } from '../vite'
+import { resolveGenerateOptionsList } from '../node/generate'
+import { MDM_THEME_MODULE_ID, mdToMeta, mdToMetaTheme, resolveArtifactsMode } from '../vite'
 
 function unwrapHook<F extends (...args: never[]) => unknown>(hook: F | { handler: F } | undefined, name: string): F {
   if (!hook) throw new Error(`missing ${name} hook`)

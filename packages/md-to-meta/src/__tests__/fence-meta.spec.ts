@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 
 import { parseMarkdown } from '../markdown'
-import { renderMetaModule } from '../render'
+import { renderMetaModule } from '../node/render-meta'
 
 describe('围栏 meta 透传与序列化', () => {
   it('无围栏 meta 时省略 meta 字段，保持序列化产出不含 meta 键', async () => {

@@ -4,9 +4,9 @@ import path from 'node:path'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { writeArtifacts } from '../emit'
-import { generate } from '../generate'
-import type { ResolvedOptions } from '../types'
+import { writeArtifacts } from '../node/emit'
+import { generate } from '../node/generate'
+import type { ResolvedOptions } from '../node/types'
 
 /*
  * `generate()` 这条端到端路径：一份语料 → 一个 output 的产物集合。`markdown.spec.ts` 判的是结构投影，

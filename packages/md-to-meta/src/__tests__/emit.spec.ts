@@ -4,8 +4,8 @@ import path from 'node:path'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { checkArtifacts, writeArtifacts, writeIfChanged } from '../emit'
-import type { GeneratedFile } from '../types'
+import { checkArtifacts, writeArtifacts, writeIfChanged } from '../node/emit'
+import type { GeneratedFile } from '../node/types'
 
 /*
  * 落盘与「只判不改」共用同一份产出集合，也共用同一个「什么算差异」的谓词（内容是否变了）。

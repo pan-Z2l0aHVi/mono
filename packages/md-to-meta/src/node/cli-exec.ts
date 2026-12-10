@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-import { runCli } from './cli-run'
+import { runCli } from './cli'
 
-// 入口只负责把退出码翻译成进程状态；命令行语义与依赖装配见 cli-run.ts。
+// 可执行入口只负责把退出码翻译成进程状态；命令行语义与依赖装配见 cli.ts。
 runCli(process.argv.slice(2)).then(
   code => {
     if (code !== 0) process.exit(code)

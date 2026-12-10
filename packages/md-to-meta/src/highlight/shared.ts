@@ -1,8 +1,7 @@
 import { transformerRenderLineNumber } from '@shikijs/transformers'
 import type { HighlighterCore } from 'shiki/core'
 
-import { LINE_NUMBER_CLASS, MDM_CODE_CLASS } from './contract'
-import { fail } from './errors'
+import { LINE_NUMBER_CLASS, MDM_CODE_CLASS, fail } from '../contract'
 
 export type ThemePair = {
   readonly light: string
@@ -25,7 +24,7 @@ function escapeHtml(text: string): string {
 /**
  * 双主题输出：`defaultColor: false` 让 shiki 把颜色写成 `--shiki-light` / `--shiki-dark` 变量，
  * 由生成的 CSS 按宿主的外观源选用，深浅色切换不需要重新生成。行号由 `TRANSFORMERS` 写进 HTML。
- * 生成期与 `./runtime` 共用这一条管线，只分叉失败策略（见 `highlight` 与 `highlightRuntime`）。
+ * 生成期与 `./browser` 共用这一条管线，只分叉失败策略（见 `highlight` 与 `highlightRuntime`）。
  */
 export function codeToHtmlWithLineNumbers(
   hl: Pick<HighlighterCore, 'codeToHtml'>,
