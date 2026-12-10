@@ -34,7 +34,7 @@ const INSTALL_COMMANDS = [
 const PRODUCT_NAME = 'Web UI'
 const LOGO_ALT = 'Bo Logo'
 
-// 精选模式展示 16 张卡（4 组 × 4 张），在 sm:grid-cols-2 与 lg:grid-cols-4 下不留孤行。
+// 精选模式展示 16 张卡（4 组 × 4 张：core=general+layout、form、display、feedback），在 sm:grid-cols-2 与 lg:grid-cols-4 下不留孤行。
 const FEATURED_COMPONENT_PATHS = new Set([
   '/components/button',
   '/components/icon',

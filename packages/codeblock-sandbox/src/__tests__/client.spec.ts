@@ -262,4 +262,46 @@ describe('client/core & mountSandboxClient', () => {
     expect(leakedCleanups).toEqual(['cleaned'])
     expect(removeSpy.mock.calls.length).toBeGreaterThanOrEqual(addSpy.mock.calls.length)
   })
+
+  it('自定义 mountElement 在 injectBaseStyle 启用时保留内边距标记并在 dispose 时清理', async () => {
+    window.history.replaceState({}, '', '/__codeblock-sandbox.html?id=demo&theme=dark&instance=sb-104')
+    vi.spyOn(window, 'parent', 'get').mockReturnValue({
+      postMessage: () => {}
+    } as unknown as Window)
+
+    // 情况 1：mountElement 外层无 web-ui-theme
+    const customMount = document.createElement('div')
+    document.body.append(customMount)
+
+    const handle1 = await mountSandboxClient({ demo: async () => {} }, { mountElement: customMount })
+    handles.push(handle1)
+
+    const createdTheme = customMount.closest('web-ui-theme')
+    expect(createdTheme?.getAttribute('appearance')).toBe('dark')
+    expect(customMount.hasAttribute('data-codeblock-sandbox-root')).toBe(true)
+    expect(document.getElementById('codeblock-sandbox-base-style')?.textContent).toContain(
+      '[data-codeblock-sandbox-root]'
+    )
+
+    handle1.dispose()
+    expect(customMount.hasAttribute('data-codeblock-sandbox-root')).toBe(false)
+    expect(customMount.parentElement).toBe(document.body)
+    expect(document.querySelector('web-ui-theme')).toBeNull()
+
+    // 情况 2：mountElement 已位于外层 web-ui-theme 内
+    const outerTheme = document.createElement('web-ui-theme')
+    const innerMount = document.createElement('div')
+    outerTheme.append(innerMount)
+    document.body.append(outerTheme)
+
+    const handle2 = await mountSandboxClient({ demo: async () => {} }, { mountElement: innerMount })
+    handles.push(handle2)
+
+    expect(outerTheme.getAttribute('appearance')).toBe('dark')
+    expect(innerMount.hasAttribute('data-codeblock-sandbox-root')).toBe(true)
+
+    handle2.dispose()
+    expect(innerMount.hasAttribute('data-codeblock-sandbox-root')).toBe(false)
+    expect(innerMount.parentElement).toBe(outerTheme)
+  })
 })

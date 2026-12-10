@@ -65,6 +65,7 @@ const STYLE_ELEMENT_ID = 'codeblock-sandbox-base-style'
 const EXTRA_STYLE_ELEMENT_ID = 'codeblock-sandbox-extra-style'
 const THEME_ELEMENT_ID = 'codeblock-sandbox-theme'
 const ROOT_ELEMENT_ID = 'codeblock-sandbox-root'
+const ROOT_MARKER_ATTR = 'data-codeblock-sandbox-root'
 
 const BASE_STYLE = `
 :root {
@@ -96,7 +97,8 @@ body {
   color: var(--sb-fg);
   font: 14px/1.5 ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
-#${ROOT_ELEMENT_ID} {
+#${ROOT_ELEMENT_ID},
+[${ROOT_MARKER_ATTR}] {
   display: flow-root;
   padding: 12px;
   background: var(--wui-color-page, var(--sb-bg));
@@ -211,28 +213,39 @@ export function defineSandboxClient(
         disposeCleanups.push(() => {
           createdTheme.remove()
         })
-      } else if (!options.mountElement.closest('web-ui-theme')) {
+      } else {
         const mountEl = options.mountElement
-        const parentNode = mountEl.parentNode
-        if (parentNode) {
-          const createdTheme = document.createElement('web-ui-theme')
-          createdTheme.id = THEME_ELEMENT_ID
-          createdTheme.setAttribute('no-reveal', '')
-          createdTheme.setAttribute('appearance', initialTheme)
-
-          parentNode.insertBefore(createdTheme, mountEl)
-          createdTheme.append(mountEl)
-
-          themeEl = createdTheme
+        const hadRootMarker = mountEl.hasAttribute(ROOT_MARKER_ATTR)
+        if (!hadRootMarker) {
+          mountEl.setAttribute(ROOT_MARKER_ATTR, '')
           disposeCleanups.push(() => {
-            if (createdTheme.parentNode && mountEl.parentNode === createdTheme) {
-              createdTheme.parentNode.insertBefore(mountEl, createdTheme)
-            }
-            createdTheme.remove()
+            mountEl.removeAttribute(ROOT_MARKER_ATTR)
           })
         }
-      } else {
-        themeEl = options.mountElement.closest('web-ui-theme')
+
+        const existingTheme = mountEl.closest('web-ui-theme')
+        if (existingTheme) {
+          themeEl = existingTheme as HTMLElement
+        } else {
+          const parentNode = mountEl.parentNode
+          if (parentNode) {
+            const createdTheme = document.createElement('web-ui-theme')
+            createdTheme.id = THEME_ELEMENT_ID
+            createdTheme.setAttribute('no-reveal', '')
+            createdTheme.setAttribute('appearance', initialTheme)
+
+            parentNode.insertBefore(createdTheme, mountEl)
+            createdTheme.append(mountEl)
+
+            themeEl = createdTheme
+            disposeCleanups.push(() => {
+              if (createdTheme.parentNode && mountEl.parentNode === createdTheme) {
+                createdTheme.parentNode.insertBefore(mountEl, createdTheme)
+              }
+              createdTheme.remove()
+            })
+          }
+        }
       }
     }
 
