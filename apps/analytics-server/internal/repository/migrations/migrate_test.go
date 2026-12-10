@@ -113,7 +113,7 @@ func TestMigrationsIdempotentAndDefaultPartitionMigration(t *testing.T) {
 	}
 	defer func() { _ = leaderConn.Close(context.Background()) }()
 
-	if err := pgcoord.WithExclusiveLeaderConn(ctx, leaderConn, nil, func(lease *pgcoord.LeaderLease) error {
+	if err := pgcoord.WithExclusiveLeaderConnBlocking(ctx, leaderConn, nil, func(lease *pgcoord.LeaderLease) error {
 		// Should skip without error when leader holds lock.
 		if err := pgcoord.EnsurePartitionsBestEffort(ctx, conn, futureTS, 0, 0, nil); err != nil {
 			t.Fatalf("EnsurePartitionsBestEffort non-leader skip failed: %v", err)

@@ -114,6 +114,25 @@ func WithExclusiveLeaderConn(ctx context.Context, conn *pgx.Conn, logger *slog.L
 	return fn(lease)
 }
 
+// WithExclusiveLeaderConnBlocking acquires WorkerLeaderLockID blockingly on an existing
+// connection and invokes fn. Intended for tests that run concurrently against a shared
+// database and must wait for an active leader lock rather than failing immediately.
+func WithExclusiveLeaderConnBlocking(ctx context.Context, conn *pgx.Conn, logger *slog.Logger, fn func(*LeaderLease) error) error {
+	if logger == nil {
+		logger = slog.New(slog.DiscardHandler)
+	}
+	if err := acquireLock(ctx, conn, WorkerLeaderLockID); err != nil {
+		return fmt.Errorf("acquire worker leader advisory lock: %w", err)
+	}
+	lease := &LeaderLease{
+		conn:   conn,
+		logger: logger,
+	}
+	defer lease.Release()
+
+	return fn(lease)
+}
+
 // WithMigrationConn opens a dedicated connection and invokes fn under MigrationLockID.
 func WithMigrationConn(ctx context.Context, databaseURL string, connectTimeout time.Duration, logger *slog.Logger, fn func(*pgx.Conn) error) error {
 	conn, err := connectExclusive(ctx, databaseURL, connectTimeout)
