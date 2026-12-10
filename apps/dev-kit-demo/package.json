@@ -11,6 +11,7 @@
     "check-generated": "node ../../scripts/checks/check-md-to-meta-artifacts.mjs ."
   },
   "dependencies": {
+    "@fontsource-variable/inter": "catalog:",
     "@greypan/app-scrollbars": "workspace:*",
     "@greypan/browser-kit": "workspace:*",
     "@greypan/codeblock-sandbox": "workspace:*",

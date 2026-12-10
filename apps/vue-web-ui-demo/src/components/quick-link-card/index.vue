@@ -111,12 +111,10 @@ function handlePointerLeave() {
   >
     <div ref="visualRef" :class="visualClass">
       <div>
-        <div class="font-semibold text-(--wui-color-text)">{{ label }}</div>
+        <div class="text-sm font-semibold text-(--wui-color-text)">{{ label }}</div>
         <p class="mt-2 text-xs leading-relaxed text-(--wui-color-text-secondary) line-clamp-2">{{ desc }}</p>
       </div>
-      <div class="mt-4 flex items-center gap-1 text-xs font-medium text-(--wui-color-accent) opacity-70">
-        查看演示 →
-      </div>
+      <div class="mt-4 flex items-center gap-1 text-xs font-medium text-(--wui-color-accent)">查看演示 →</div>
     </div>
   </RouterLink>
 </template>

@@ -151,7 +151,11 @@ const copyAnnouncement = () => (copied.value === 'idle' ? '' : copyLabel())
         -->
         <div
           class="z-10 flex flex-wrap items-center justify-between gap-3 rounded-t-[var(--codeblock-radius)] p-3"
-          :class="collapsible && expanded ? 'sticky top-[52px]' : 'relative'"
+          :class="
+            collapsible && expanded
+              ? 'sticky top-[52px] border-b border-(--wui-color-border) bg-(--wui-color-page)'
+              : 'relative'
+          "
         >
           <web-ui-segmented
             v-if="variants && variants.length > 1"
@@ -189,17 +193,14 @@ const copyAnnouncement = () => (copied.value === 'idle' ? '' : copyLabel())
             </web-ui-segmented-trigger>
           </web-ui-segmented>
 
-          <span
-            v-else
-            class="pl-3 pr-1 font-mono text-[11px] leading-none tracking-wide text-(--wui-color-text-secondary) uppercase"
-          >
+          <span v-else class="pl-3 pr-1 font-mono text-xs leading-none tracking-wide text-(--wui-color-text-secondary)">
             {{ active?.lang || 'text' }}
           </span>
 
           <div class="flex items-center">
             <span class="sr-only" aria-live="polite">{{ copyAnnouncement() }}</span>
             <web-ui-button-group>
-              <web-ui-tooltip :content="copyLabel()">
+              <web-ui-tooltip portal :content="copyLabel()">
                 <web-ui-button icon variant="ghost" data-copy :aria-label="copyLabel()" @click="copyCode()">
                   <PressDrawIcon>
                     <web-ui-icon
@@ -217,7 +218,7 @@ const copyAnnouncement = () => (copied.value === 'idle' ? '' : copyLabel())
                   </PressDrawIcon>
                 </web-ui-button>
               </web-ui-tooltip>
-              <web-ui-tooltip v-if="collapsible" :content="expanded ? '收起代码' : '展开代码'">
+              <web-ui-tooltip v-if="collapsible" portal :content="expanded ? '收起代码' : '展开代码'">
                 <web-ui-button
                   icon
                   variant="ghost"

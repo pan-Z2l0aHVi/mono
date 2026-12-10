@@ -179,6 +179,9 @@ catalogs:
     '@floating-ui/dom':
       specifier: ^1.8.0
       version: 1.8.0
+    '@fontsource-variable/inter':
+      specifier: ^5.3.1
+      version: 5.3.1
     '@iconify-json/akar-icons':
       specifier: ^1.2.7
       version: 1.2.7
@@ -601,6 +604,9 @@ importers:
 
   apps/dev-kit-demo:
     dependencies:
+      '@fontsource-variable/inter':
+        specifier: 'catalog:'
+        version: 5.3.1
       '@greypan/app-scrollbars':
         specifier: workspace:*
         version: link:../../packages/app-scrollbars
@@ -807,6 +813,9 @@ importers:
 
   apps/react-web-ui-demo:
     dependencies:
+      '@fontsource-variable/inter':
+        specifier: 'catalog:'
+        version: 5.3.1
       '@greypan/app-scrollbars':
         specifier: workspace:*
         version: link:../../packages/app-scrollbars
@@ -903,6 +912,9 @@ importers:
 
   apps/vue-web-ui-demo:
     dependencies:
+      '@fontsource-variable/inter':
+        specifier: 'catalog:'
+        version: 5.3.1
       '@greypan/app-scrollbars':
         specifier: workspace:*
         version: link:../../packages/app-scrollbars
@@ -2421,6 +2433,9 @@ packages:
 
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
+
+  '@fontsource-variable/inter@5.3.1':
+    resolution: {integrity: sha512-McJ04rv2/XRd98ijTMKdCTKTDn3DLEiKQ3ZwZ2/DZ+SZPLDVyBkmECYEOV322SwIljiiUzis+IZ6NxZ7+bUPQQ==}
 
   '@iconify-json/akar-icons@1.2.7':
     resolution: {integrity: sha512-cw44dCnZgGhm6Tywxm0WALAnDB9AyGkDk7kiLMo2B/Ayt7duZu/uyrsqb55weWUN8Ge2sQAOl8MRtT6bFcLzPg==}
@@ -8008,6 +8023,8 @@ snapshots:
       '@floating-ui/utils': 0.2.12
 
   '@floating-ui/utils@0.2.12': {}
+
+  '@fontsource-variable/inter@5.3.1': {}
 
   '@iconify-json/akar-icons@1.2.7':
     dependencies:
