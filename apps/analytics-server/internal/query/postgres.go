@@ -1,5 +1,5 @@
 // cspell:ignore timestamptz
-package repository
+package query
 
 import (
 	"context"
@@ -11,15 +11,19 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type PgQueryStore struct {
+type PgExecutor struct {
 	pool *pgxpool.Pool
 }
 
-func NewPgQueryStore(pool *pgxpool.Pool) *PgQueryStore {
-	return &PgQueryStore{pool: pool}
+func NewPgExecutor(pool *pgxpool.Pool) *PgExecutor {
+	return &PgExecutor{pool: pool}
 }
 
-func (s *PgQueryStore) QueryRollups(ctx context.Context, filter RollupFilter) (RollupPage, error) {
+func NewPgService(pool *pgxpool.Pool) *Service {
+	return NewService(NewPgExecutor(pool))
+}
+
+func (e *PgExecutor) FetchRollups(ctx context.Context, filter RollupFilter) (RollupPage, error) {
 	var (
 		table     string
 		bucketCol string
@@ -54,15 +58,15 @@ func (s *PgQueryStore) QueryRollups(ctx context.Context, filter RollupFilter) (R
 		args = append(args, *filter.Event)
 		fmt.Fprintf(&where, " AND event = $%d", len(args))
 	}
-	if filter.Cursor != nil {
-		args = append(args, filter.Cursor.Bucket.UTC(), filter.Cursor.App, filter.Cursor.Event)
+	if filter.cursor != nil {
+		args = append(args, filter.cursor.Bucket.UTC(), filter.cursor.App, filter.cursor.Event)
 		idx := len(args) - 2
 		fmt.Fprintf(&where, " AND (%s, app, event) > ($%d::%s, $%d, $%d)", bucketCol, idx, cast, idx+1, idx+2)
 	}
 
 	limit := filter.Limit
 	if limit <= 0 {
-		limit = 500
+		limit = defaultRollupLimit
 	}
 	args = append(args, limit+1)
 	limitIdx := len(args)
@@ -75,7 +79,7 @@ func (s *PgQueryStore) QueryRollups(ctx context.Context, filter RollupFilter) (R
 		LIMIT $%d
 	`, bucketCol, table, where.String(), bucketCol, limitIdx)
 
-	pgRows, err := s.pool.Query(ctx, query, args...)
+	pgRows, err := e.pool.Query(ctx, query, args...)
 	if err != nil {
 		return RollupPage{}, fmt.Errorf("query %s: %w", table, err)
 	}
@@ -102,7 +106,7 @@ func (s *PgQueryStore) QueryRollups(ctx context.Context, filter RollupFilter) (R
 	var nextCursor string
 	if len(rows) > limit {
 		last := rows[limit-1]
-		encoded, err := EncodeRollupCursor(RollupCursor{
+		encoded, err := encodeRollupCursor(rollupCursor{
 			Bucket: last.bucket,
 			App:    last.item.App,
 			Event:  last.item.Event,
@@ -124,24 +128,13 @@ func (s *PgQueryStore) QueryRollups(ctx context.Context, filter RollupFilter) (R
 	}, nil
 }
 
-func (s *PgQueryStore) QueryEvents(ctx context.Context, filter EventFilter) (EventPage, error) {
-	fromMs := CeilUnixMilli(filter.From.UTC())
-	toMs := CeilUnixMilli(filter.To.UTC())
-
-	upperBoundMs := toMs - 1
-	if filter.Cursor != nil && filter.Cursor.ClientTSMs < upperBoundMs {
-		upperBoundMs = filter.Cursor.ClientTSMs
-	}
-	if upperBoundMs < fromMs {
+func (e *PgExecutor) FetchEvents(ctx context.Context, filter EventFilter) (EventPage, error) {
+	scanWin := computeEventScanWindow(filter.From, filter.To, filter.cursor)
+	if scanWin.empty {
 		return EventPage{Items: []EventItem{}}, nil
 	}
 
-	fromTime := time.UnixMilli(fromMs).UTC()
-	fromDay := time.Date(fromTime.Year(), fromTime.Month(), fromTime.Day(), 0, 0, 0, 0, time.UTC)
-	upperTime := time.UnixMilli(upperBoundMs).UTC()
-	toDay := time.Date(upperTime.Year(), upperTime.Month(), upperTime.Day(), 0, 0, 0, 0, time.UTC)
-
-	args := []any{fromDay, toDay, fromMs, toMs}
+	args := []any{scanWin.fromDay, scanWin.toDay, scanWin.fromMs, scanWin.toMs}
 	var where strings.Builder
 	where.WriteString("event_day >= $1::date AND event_day <= $2::date AND client_ts_ms >= $3 AND client_ts_ms < $4")
 
@@ -157,15 +150,15 @@ func (s *PgQueryStore) QueryEvents(ctx context.Context, filter EventFilter) (Eve
 		args = append(args, *filter.ClockSkewed)
 		fmt.Fprintf(&where, " AND clock_skewed = $%d", len(args))
 	}
-	if filter.Cursor != nil {
-		args = append(args, filter.Cursor.ClientTSMs, filter.Cursor.CanonicalHash)
+	if filter.cursor != nil {
+		args = append(args, filter.cursor.ClientTSMs, filter.cursor.CanonicalHash)
 		idx := len(args) - 1
 		fmt.Fprintf(&where, " AND (client_ts_ms, canonical_hash) < ($%d, $%d)", idx, idx+1)
 	}
 
 	limit := filter.Limit
 	if limit <= 0 {
-		limit = 50
+		limit = defaultEventLimit
 	}
 	args = append(args, limit+1)
 	limitIdx := len(args)
@@ -179,7 +172,7 @@ func (s *PgQueryStore) QueryEvents(ctx context.Context, filter EventFilter) (Eve
 		LIMIT $%d
 	`, where.String(), limitIdx)
 
-	pgRows, err := s.pool.Query(ctx, query, args...)
+	pgRows, err := e.pool.Query(ctx, query, args...)
 	if err != nil {
 		return EventPage{}, fmt.Errorf("query cleaned_events: %w", err)
 	}
@@ -221,7 +214,7 @@ func (s *PgQueryStore) QueryEvents(ctx context.Context, filter EventFilter) (Eve
 	var nextCursor string
 	if len(items) > limit {
 		last := items[limit-1]
-		encoded, err := EncodeEventCursor(EventCursor{
+		encoded, err := encodeEventCursor(eventCursor{
 			ClientTSMs:    last.ClientTSMs,
 			CanonicalHash: last.CanonicalHash,
 		})
@@ -236,12 +229,4 @@ func (s *PgQueryStore) QueryEvents(ctx context.Context, filter EventFilter) (Eve
 		Items:      items,
 		NextCursor: nextCursor,
 	}, nil
-}
-
-func CeilUnixMilli(t time.Time) int64 {
-	ms := t.UnixMilli()
-	if t.Nanosecond()%int(time.Millisecond) > 0 {
-		return ms + 1
-	}
-	return ms
 }

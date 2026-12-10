@@ -1,3 +1,4 @@
+// cspell:ignore pgcoord
 package worker
 
 import (
@@ -7,7 +8,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/repository/migrations"
+	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/pgcoord"
 )
 
 type RebuildRollupsOptions struct {
@@ -36,50 +37,40 @@ func ValidateRebuildRollupsOptions(opts RebuildRollupsOptions) error {
 	return nil
 }
 
-// RebuildRollupsWithURL connects to PostgreSQL, acquires the non-blocking WorkerLeaderLockID,
+// RebuildRollupsWithURL connects to PostgreSQL, acquires an exclusive leader lease,
 // and recomputes rollups_daily and rollups_hourly one UTC day per transaction across [From, To).
 func RebuildRollupsWithURL(ctx context.Context, databaseURL string, connectTimeout time.Duration, opts RebuildRollupsOptions, logger *slog.Logger) (RebuildRollupsResult, error) {
 	if err := ValidateRebuildRollupsOptions(opts); err != nil {
 		return RebuildRollupsResult{}, err
 	}
-	connCfg, err := pgx.ParseConfig(databaseURL)
-	if err != nil {
-		return RebuildRollupsResult{}, fmt.Errorf("parse rebuild-rollups database url: %w", err)
-	}
-	if connectTimeout > 0 {
-		connCfg.ConnectTimeout = connectTimeout
-	}
-	conn, err := pgx.ConnectConfig(ctx, connCfg)
-	if err != nil {
-		return RebuildRollupsResult{}, fmt.Errorf("connect rebuild-rollups database: %w", err)
-	}
-	defer conn.Close(context.Background())
-
-	return RebuildRollupsWithConn(ctx, conn, opts, logger)
+	var res RebuildRollupsResult
+	err := pgcoord.WithExclusiveLeader(ctx, databaseURL, connectTimeout, logger, func(lease *pgcoord.LeaderLease) error {
+		var runErr error
+		res, runErr = rebuildRollupsWithLease(ctx, lease.Conn(), opts, logger)
+		return runErr
+	})
+	return res, err
 }
 
 // RebuildRollupsWithConn recomputes rollups_daily and rollups_hourly across [From, To)
-// on an existing PostgreSQL connection under non-blocking WorkerLeaderLockID.
+// on an existing PostgreSQL connection under an exclusive leader lease.
 func RebuildRollupsWithConn(ctx context.Context, conn *pgx.Conn, opts RebuildRollupsOptions, logger *slog.Logger) (RebuildRollupsResult, error) {
-	if logger == nil {
-		logger = slog.New(slog.DiscardHandler)
-	}
 	if err := ValidateRebuildRollupsOptions(opts); err != nil {
 		return RebuildRollupsResult{}, err
 	}
+	var res RebuildRollupsResult
+	err := pgcoord.WithExclusiveLeaderConn(ctx, conn, logger, func(lease *pgcoord.LeaderLease) error {
+		var runErr error
+		res, runErr = rebuildRollupsWithLease(ctx, lease.Conn(), opts, logger)
+		return runErr
+	})
+	return res, err
+}
 
-	var acquired bool
-	if err := conn.QueryRow(ctx, `SELECT pg_try_advisory_lock($1)`, migrations.WorkerLeaderLockID).Scan(&acquired); err != nil {
-		return RebuildRollupsResult{}, fmt.Errorf("try worker leader lock for rebuild-rollups: %w", err)
+func rebuildRollupsWithLease(ctx context.Context, conn *pgx.Conn, opts RebuildRollupsOptions, logger *slog.Logger) (RebuildRollupsResult, error) {
+	if logger == nil {
+		logger = slog.New(slog.DiscardHandler)
 	}
-	if !acquired {
-		return RebuildRollupsResult{}, ErrWorkerLeaderActive
-	}
-	defer func() {
-		unlockCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		_, _ = conn.Exec(unlockCtx, `SELECT pg_advisory_unlock($1)`, migrations.WorkerLeaderLockID)
-	}()
 
 	fromDay := truncateUTCDay(opts.From)
 	toDay := truncateUTCDay(opts.To)
