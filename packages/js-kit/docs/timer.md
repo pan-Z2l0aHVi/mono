@@ -31,7 +31,7 @@ const timer = defineControllableInterval({
 }).make()
 
 // --- 2. Sandbox interactive DOM ---
-const input = Object.assign(document.createElement('web-ui-input'), { placeholder: 'Type to test debounce' })
+const input = Object.assign(document.createElement('web-ui-input'), { placeholder: 'Type to test debounce', value: '' })
 const out = document.createElement('pre')
 const btn = (label: string, fn: () => void) =>
   Object.assign(document.createElement('web-ui-button'), { textContent: label, onclick: fn })
