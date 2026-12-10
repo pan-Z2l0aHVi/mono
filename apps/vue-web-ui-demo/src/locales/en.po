@@ -30,9 +30,8 @@ msgstr "Collapse code"
 msgid "展开代码"
 msgstr "Expand code"
 
-#: src/app/index.vue
-msgid "🎉 欢迎使用 web-ui 组件库！"
-msgstr "🎉 Welcome to the web-ui component library!"
+#~ msgid "🎉 欢迎使用 web-ui 组件库！"
+#~ msgstr "🎉 Welcome to the web-ui component library!"
 
 #: src/app/index.vue
 #: src/app/index.vue
@@ -113,9 +112,8 @@ msgstr "Responsive layout"
 msgid "无障碍"
 msgstr "Accessibility"
 
-#: src/pages/home/index.vue
-msgid "以 Web Components 为内核的跨框架 UI 组件库。轻量、精致，适配 React、Vue。"
-msgstr "A cross-framework UI component library built on Web Components. Lightweight and refined, with support for React and Vue."
+#~ msgid "以 Web Components 为内核的跨框架 UI 组件库。轻量、精致，适配 React、Vue。"
+#~ msgstr "A cross-framework UI component library built on Web Components. Lightweight and refined, with support for React and Vue."
 
 #: src/pages/home/index.vue
 msgid "快速预览"
@@ -167,7 +165,7 @@ msgstr "Multi-image preview, swipe switching, gesture zoom"
 
 #: src/pages/home/index.vue
 msgid "深浅外观、动效偏好"
-msgstr "Light and dark appearance, motion preferences"
+msgstr "Light/dark appearance & motion"
 
 #: src/pages/home/index.vue
 msgid "TypeScript 类型安全"
@@ -206,6 +204,7 @@ msgstr "Display"
 msgid "反馈"
 msgstr "Feedback"
 
+#: src/app/index.vue
 #: src/app/index.vue
 #: src/app/index.vue
 msgid "组件总览"
@@ -285,10 +284,10 @@ msgstr "Failed to load the target language."
 msgid "已回退到默认语言"
 msgstr "Fell back to the default language."
 
-#: src/app/index.vue
-msgid "页面未找到 — Web UI Demo"
-msgstr "Page Not Found — Web UI Demo"
+#~ msgid "页面未找到 — Web UI Demo"
+#~ msgstr "Page Not Found — Web UI Demo"
 
+#: src/app/index.vue
 #: src/components/not-found/index.vue
 msgid "页面未找到"
 msgstr "Page Not Found"
@@ -434,3 +433,19 @@ msgstr "Collapse"
 #: src/pages/home/index.vue
 msgid "查看全部 34 个组件"
 msgstr "View all 34 components"
+
+#: src/app/index.vue
+msgid "Web UI Vue 3 · 查看更新日志 →"
+msgstr "Web UI for Vue 3 · View changelog →"
+
+#: src/pages/home/index.vue
+msgid "核心基础"
+msgstr "Core foundations"
+
+#: src/pages/home/index.vue
+msgid "基础交互、布局与主题"
+msgstr "Core interactions, layout & theming"
+
+#: src/pages/home/index.vue
+msgid "基于 Web Components 的跨框架 UI 组件库 · Vue 3 交互示例与文档"
+msgstr "Cross-framework UI library built on Web Components · Vue 3 demos & docs"
