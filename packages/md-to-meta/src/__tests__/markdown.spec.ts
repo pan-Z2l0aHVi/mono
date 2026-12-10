@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 
 import { parseMarkdown } from '../markdown'
-import { renderMetaModule } from '../render'
+import { renderMetaModule } from '../node/render-meta'
 
 /*
  * 解析器的判据只有一条：markdown 的结构原样变成 meta。这里不测任何宿主的业务契约——

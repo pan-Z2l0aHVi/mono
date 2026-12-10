@@ -37,7 +37,7 @@ export type RuntimeModule = {
 let runtime: Promise<RuntimeModule> | null = null
 
 const defaultRuntimeLoader = (): Promise<RuntimeModule> =>
-  import('@greypan/md-to-meta/runtime') as Promise<RuntimeModule>
+  import('@greypan/md-to-meta/browser') as Promise<RuntimeModule>
 
 export function loadPreviewRuntime(
   loader: () => Promise<RuntimeModule> = defaultRuntimeLoader

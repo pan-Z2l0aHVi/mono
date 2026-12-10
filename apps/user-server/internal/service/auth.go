@@ -3,42 +3,13 @@ package service
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/pan-Z2l0aHVi/mono/apps/user-server/internal/domain"
-	"github.com/pan-Z2l0aHVi/mono/apps/user-server/internal/password"
 	"github.com/pan-Z2l0aHVi/mono/apps/user-server/internal/repository"
-	"github.com/pan-Z2l0aHVi/mono/apps/user-server/internal/token"
+	"github.com/pan-Z2l0aHVi/mono/apps/user-server/internal/service/internal/token"
 )
-
-type AuthOptions struct {
-	RefreshTokenTTL          time.Duration
-	SessionMaxLifetime       time.Duration
-	MaxActiveSessionsPerUser int
-}
-
-type AuthService struct {
-	store  repository.Store
-	hasher *password.Hasher
-	tokens *token.Manager
-	opts   AuthOptions
-	logger *slog.Logger
-}
-
-func NewAuthService(store repository.Store, hasher *password.Hasher, tokens *token.Manager, opts AuthOptions, logger *slog.Logger) *AuthService {
-	if logger == nil {
-		logger = slog.Default()
-	}
-	return &AuthService{
-		store:  store,
-		hasher: hasher,
-		tokens: tokens,
-		opts:   opts,
-		logger: logger,
-	}
-}
 
 type RegisterInput struct {
 	Email       string
@@ -80,7 +51,7 @@ func sanitizeClient(c domain.ClientMeta) domain.ClientMeta {
 	}
 }
 
-func (s *AuthService) Register(ctx context.Context, in RegisterInput) (AuthTokens, error) {
+func (c *Core) Register(ctx context.Context, in RegisterInput) (AuthTokens, error) {
 	email, err := domain.NormalizeAndValidateEmail(in.Email)
 	if err != nil {
 		return AuthTokens{}, err
@@ -93,7 +64,7 @@ func (s *AuthService) Register(ctx context.Context, in RegisterInput) (AuthToken
 		return AuthTokens{}, err
 	}
 
-	credHash, err := s.hasher.Hash(ctx, in.Password)
+	credHash, err := c.hasher.Hash(ctx, in.Password)
 	if err != nil {
 		return AuthTokens{}, err
 	}
@@ -102,22 +73,22 @@ func (s *AuthService) Register(ctx context.Context, in RegisterInput) (AuthToken
 		return AuthTokens{}, err
 	}
 
-	res, err := s.store.CreateUserWithPassword(ctx, repository.CreateUserWithPasswordParams{
+	res, err := c.store.CreateUserWithPassword(ctx, repository.CreateUserWithPasswordParams{
 		Email:            email,
 		DisplayName:      displayName,
 		CredentialHash:   credHash,
 		Client:           sanitizeClient(in.Client),
 		RefreshTokenHash: refreshHash,
-		RefreshTokenTTL:  s.opts.RefreshTokenTTL,
+		RefreshTokenTTL:  c.refreshTokenTTL,
 	})
 	if err != nil {
 		return AuthTokens{}, err
 	}
 
-	return s.issueAccessToken(res, rawRefresh)
+	return c.issueAccessToken(res, rawRefresh)
 }
 
-func (s *AuthService) Login(ctx context.Context, in LoginInput) (AuthTokens, error) {
+func (c *Core) Login(ctx context.Context, in LoginInput) (AuthTokens, error) {
 	email, err := domain.NormalizeAndValidateEmail(in.Email)
 	if err != nil {
 		return AuthTokens{}, domain.ErrInvalidCredentials
@@ -126,9 +97,9 @@ func (s *AuthService) Login(ctx context.Context, in LoginInput) (AuthTokens, err
 		return AuthTokens{}, domain.ErrInvalidCredentials
 	}
 
-	rec, err := s.store.GetUserWithPasswordByEmail(ctx, email)
+	rec, err := c.store.GetUserWithPasswordByEmail(ctx, email)
 	if errors.Is(err, domain.ErrUserNotFound) {
-		if dummyErr := s.hasher.VerifyDummy(ctx, in.Password); dummyErr != nil {
+		if dummyErr := c.hasher.VerifyDummy(ctx, in.Password); dummyErr != nil {
 			return AuthTokens{}, dummyErr
 		}
 		return AuthTokens{}, domain.ErrInvalidCredentials
@@ -137,7 +108,7 @@ func (s *AuthService) Login(ctx context.Context, in LoginInput) (AuthTokens, err
 		return AuthTokens{}, err
 	}
 
-	ok, err := s.hasher.Verify(ctx, in.Password, rec.CredentialHash)
+	ok, err := c.hasher.Verify(ctx, in.Password, rec.CredentialHash)
 	if err != nil {
 		return AuthTokens{}, err
 	}
@@ -154,22 +125,22 @@ func (s *AuthService) Login(ctx context.Context, in LoginInput) (AuthTokens, err
 		return AuthTokens{}, err
 	}
 
-	res, err := s.store.CreateSessionForVerifiedLogin(ctx, repository.CreateSessionForVerifiedLoginParams{
+	res, err := c.store.CreateSessionForVerifiedLogin(ctx, repository.CreateSessionForVerifiedLoginParams{
 		UserID:            rec.User.ID,
 		ExpectedCredHash:  rec.CredentialHash,
 		Client:            sanitizeClient(in.Client),
 		RefreshTokenHash:  refreshHash,
-		RefreshTokenTTL:   s.opts.RefreshTokenTTL,
-		MaxActiveSessions: s.opts.MaxActiveSessionsPerUser,
+		RefreshTokenTTL:   c.refreshTokenTTL,
+		MaxActiveSessions: c.maxActiveSessionsPerUser,
 	})
 	if err != nil {
 		return AuthTokens{}, err
 	}
 
-	return s.issueAccessToken(res, rawRefresh)
+	return c.issueAccessToken(res, rawRefresh)
 }
 
-func (s *AuthService) Refresh(ctx context.Context, in RefreshInput) (AuthTokens, error) {
+func (c *Core) Refresh(ctx context.Context, in RefreshInput) (AuthTokens, error) {
 	if in.RefreshToken == "" || len(in.RefreshToken) > 256 {
 		return AuthTokens{}, domain.ErrInvalidRefreshToken
 	}
@@ -180,17 +151,17 @@ func (s *AuthService) Refresh(ctx context.Context, in RefreshInput) (AuthTokens,
 	}
 
 	client := sanitizeClient(in.Client)
-	res, err := s.store.RotateRefreshToken(ctx, repository.RotateRefreshTokenParams{
+	res, err := c.store.RotateRefreshToken(ctx, repository.RotateRefreshTokenParams{
 		CurrentTokenHash:   token.HashRefreshToken(in.RefreshToken),
 		NewTokenHash:       newRefreshHash,
 		Client:             client,
-		RefreshTokenTTL:    s.opts.RefreshTokenTTL,
-		SessionMaxLifetime: s.opts.SessionMaxLifetime,
+		RefreshTokenTTL:    c.refreshTokenTTL,
+		SessionMaxLifetime: c.sessionMaxLifetime,
 	})
 	if err != nil {
 		var reusedErr *domain.TokenReusedError
 		if errors.As(err, &reusedErr) {
-			s.logger.Warn("refresh token reuse detected; session revoked",
+			c.logger.Warn("refresh token reuse detected; session revoked",
 				"session_id", reusedErr.Info.SessionID.String(),
 				"user_id", reusedErr.Info.UserID.String(),
 				"elapsed_since_rotation_ms", time.Since(reusedErr.Info.RotatedAt).Milliseconds(),
@@ -201,26 +172,26 @@ func (s *AuthService) Refresh(ctx context.Context, in RefreshInput) (AuthTokens,
 		return AuthTokens{}, err
 	}
 
-	return s.issueAccessToken(res, newRawRefresh)
+	return c.issueAccessToken(res, newRawRefresh)
 }
 
-func (s *AuthService) VerifyAccessToken(ctx context.Context, rawToken string) (domain.SessionWithUser, error) {
-	claims, err := s.tokens.VerifyAccessToken(rawToken)
+func (c *Core) VerifyAccessToken(ctx context.Context, rawToken string) (domain.SessionWithUser, error) {
+	claims, err := c.tokens.VerifyAccessToken(rawToken)
 	if err != nil {
 		return domain.SessionWithUser{}, domain.ErrUnauthenticated
 	}
-	return s.store.GetActiveSessionWithUser(ctx, claims.SessionID, claims.UserID)
+	return c.store.GetActiveSessionWithUser(ctx, claims.SessionID, claims.UserID)
 }
 
-func (s *AuthService) Logout(ctx context.Context, sessionID, userID uuid.UUID) error {
-	return s.store.RevokeSession(ctx, sessionID, userID)
+func (c *Core) Logout(ctx context.Context, sessionID, userID uuid.UUID) error {
+	return c.store.RevokeSession(ctx, sessionID, userID)
 }
 
-func (s *AuthService) LogoutAll(ctx context.Context, userID uuid.UUID) error {
-	return s.store.RevokeAllUserSessions(ctx, userID)
+func (c *Core) LogoutAll(ctx context.Context, userID uuid.UUID) error {
+	return c.store.RevokeAllUserSessions(ctx, userID)
 }
 
-func (s *AuthService) ChangePassword(ctx context.Context, in ChangePasswordInput) error {
+func (c *Core) ChangePassword(ctx context.Context, in ChangePasswordInput) error {
 	if err := domain.ValidatePassword(in.OldPassword); err != nil {
 		return domain.ErrInvalidCredentials
 	}
@@ -228,7 +199,7 @@ func (s *AuthService) ChangePassword(ctx context.Context, in ChangePasswordInput
 		return err
 	}
 
-	rec, err := s.store.GetUserWithPasswordByID(ctx, in.UserID)
+	rec, err := c.store.GetUserWithPasswordByID(ctx, in.UserID)
 	if errors.Is(err, domain.ErrUserNotFound) {
 		return domain.ErrUnauthenticated
 	}
@@ -236,7 +207,7 @@ func (s *AuthService) ChangePassword(ctx context.Context, in ChangePasswordInput
 		return err
 	}
 
-	ok, err := s.hasher.Verify(ctx, in.OldPassword, rec.CredentialHash)
+	ok, err := c.hasher.Verify(ctx, in.OldPassword, rec.CredentialHash)
 	if err != nil {
 		return err
 	}
@@ -244,12 +215,12 @@ func (s *AuthService) ChangePassword(ctx context.Context, in ChangePasswordInput
 		return domain.ErrInvalidCredentials
 	}
 
-	newHash, err := s.hasher.Hash(ctx, in.NewPassword)
+	newHash, err := c.hasher.Hash(ctx, in.NewPassword)
 	if err != nil {
 		return err
 	}
 
-	return s.store.ChangePasswordAndRevokeOthers(ctx, repository.ChangePasswordParams{
+	return c.store.ChangePasswordAndRevokeOthers(ctx, repository.ChangePasswordParams{
 		UserID:           in.UserID,
 		CurrentSessionID: in.CurrentSessionID,
 		ExpectedOldHash:  rec.CredentialHash,
@@ -257,8 +228,8 @@ func (s *AuthService) ChangePassword(ctx context.Context, in ChangePasswordInput
 	})
 }
 
-func (s *AuthService) issueAccessToken(res repository.AuthSessionResult, rawRefresh string) (AuthTokens, error) {
-	accessToken, _, err := s.tokens.SignAccessToken(res.User.ID, res.Session.ID)
+func (c *Core) issueAccessToken(res repository.AuthSessionResult, rawRefresh string) (AuthTokens, error) {
+	accessToken, _, err := c.tokens.SignAccessToken(res.User.ID, res.Session.ID)
 	if err != nil {
 		return AuthTokens{}, err
 	}
@@ -267,6 +238,6 @@ func (s *AuthService) issueAccessToken(res repository.AuthSessionResult, rawRefr
 		Session:      res.Session,
 		AccessToken:  accessToken,
 		RefreshToken: rawRefresh,
-		ExpiresIn:    int64(s.tokens.AccessTokenTTL().Seconds()),
+		ExpiresIn:    int64(c.tokens.AccessTokenTTL().Seconds()),
 	}, nil
 }

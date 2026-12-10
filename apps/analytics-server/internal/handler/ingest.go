@@ -20,7 +20,7 @@ import (
 const defaultLogBurstPerSecond = 5
 
 type IngestHandler struct {
-	service      service.IngestService
+	service      *service.IngestService
 	logger       *slog.Logger
 	maxBodyBytes int64
 	limiter      *logRateLimiter
@@ -33,7 +33,7 @@ type ingestLogMeta struct {
 	latencyMs int64
 }
 
-func NewIngestHandler(svc service.IngestService, logger *slog.Logger, maxBodyBytes int64) *IngestHandler {
+func NewIngestHandler(svc *service.IngestService, logger *slog.Logger, maxBodyBytes int64) *IngestHandler {
 	return &IngestHandler{
 		service:      svc,
 		logger:       logger,
@@ -44,7 +44,7 @@ func NewIngestHandler(svc service.IngestService, logger *slog.Logger, maxBodyByt
 
 func (h *IngestHandler) Handle(c *gin.Context) {
 	started := time.Now()
-	requestID := c.GetString("request_id")
+	requestID := c.GetString(httpx.RequestIDContextKey)
 
 	if !isAllowedContentType(c.GetHeader("Content-Type")) {
 		httpx.WriteError(c, http.StatusUnsupportedMediaType, "unsupported_media_type", "Content-Type must be text/plain or application/json")

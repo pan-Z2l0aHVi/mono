@@ -13,17 +13,25 @@
       "types": "./dist/contract.d.mts",
       "import": "./dist/contract.mjs"
     },
-    "./scrollable-wrap": {
-      "types": "./dist/scrollable-wrap.d.mts",
-      "import": "./dist/scrollable-wrap.mjs"
+    "./scrollable-table": {
+      "types": "./dist/scrollable-table.d.mts",
+      "import": "./dist/scrollable-table.mjs"
     },
-    "./runtime": {
-      "types": "./dist/runtime.d.mts",
-      "import": "./dist/runtime.mjs"
+    "./browser": {
+      "types": "./dist/browser/index.d.mts",
+      "import": "./dist/browser/index.mjs"
+    },
+    "./node": {
+      "types": "./dist/node/index.d.mts",
+      "import": "./dist/node/index.mjs"
+    },
+    "./vite": {
+      "types": "./dist/vite.d.mts",
+      "import": "./dist/vite.mjs"
     }
   },
   "bin": {
-    "md-to-meta": "./dist/cli.mjs"
+    "md-to-meta": "./dist/cli-exec.mjs"
   },
   "sideEffects": false,
   "scripts": {

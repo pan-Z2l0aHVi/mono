@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 import depsReload from '@greypan/deps-reload/vite'
-import { mdToMetaTheme } from '@greypan/md-to-meta'
+import { mdToMetaTheme } from '@greypan/md-to-meta/vite'
 import { testPorts } from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
 import { webUiOptimizeDeps } from '@greypan/web-ui/vite'

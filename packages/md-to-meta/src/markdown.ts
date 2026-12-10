@@ -3,9 +3,8 @@ import remarkParse from 'remark-parse'
 import remarkRehype from 'remark-rehype'
 import { unified } from 'unified'
 
-import { fail } from './errors'
-import { highlightRuntime } from './runtime-highlight'
-import type { CodeFile, FenceDeriveFn, MetaNode } from './types'
+import { fail, type CodeFile, type FenceDeriveFn, type MetaNode } from './contract'
+import { highlightRuntime } from './highlight/runtime'
 
 interface MdPosition {
   start: { offset: number }
@@ -30,8 +29,8 @@ interface MdNode {
  * `hash` 决定代码文件的内容寻址名；`highlight` 决定围栏的高亮实现（含失败策略）。
  *
  * `hash` 缺省用内置的纯 JS 48 位哈希（浏览器可用，稳定即可）；生成路径显式注入 Node sha256
- * （`./node-hash`），产物文件名由此保持逐字节不变。`highlight` 缺省用浏览器安全的 `./runtime-highlight`
- * （基于 `shiki/core`，失配回退纯文本）；生成路径（`./generate`）显式注入全量 `highlight`（自证失败抛 `DocError`）。
+ * （`./node/generate`），产物文件名由此保持逐字节不变。`highlight` 缺省用浏览器安全的 `./highlight/runtime`
+ * （基于 `shiki/core`，失配回退纯文本）；生成路径（`./node/generate`）显式注入全量 `highlight`（自证失败抛 `DocError`）。
  */
 export interface ParseOptions {
   readonly moduleLangs?: readonly string[]

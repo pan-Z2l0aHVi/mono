@@ -1,5 +1,5 @@
 import { MDM_TABLE_WRAP_CLASS } from '@greypan/md-to-meta/contract'
-import { bindScrollableWrap } from '@greypan/md-to-meta/scrollable-wrap'
+import { bindScrollableWrap } from '@greypan/md-to-meta/scrollable-table'
 import { defineComponent, h, type PropType, type VNode } from 'vue'
 
 import { SANITIZED_LINK_ATTRIBUTE } from './markdown-html'

@@ -140,3 +140,15 @@ func TestCleanerDeadLetters(t *testing.T) {
 		t.Fatalf("unexpected payload: %s", string(okEv.Payload))
 	}
 }
+
+func TestUTCBucketHelpers(t *testing.T) {
+	ts := time.Date(2026, 12, 10, 15, 42, 59, 999_000_000, time.UTC).UnixMilli()
+	wantDay := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+	wantHour := time.Date(2026, 12, 10, 15, 0, 0, 0, time.UTC)
+	if got := UTCDay(ts); !got.Equal(wantDay) {
+		t.Fatalf("UTCDay = %v, want %v", got, wantDay)
+	}
+	if got := UTCHour(ts); !got.Equal(wantHour) {
+		t.Fatalf("UTCHour = %v, want %v", got, wantHour)
+	}
+}

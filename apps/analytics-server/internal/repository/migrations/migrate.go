@@ -1,4 +1,4 @@
-// cspell:ignore TIMESTAMPTZ
+// cspell:ignore TIMESTAMPTZ pgcoord
 package migrations
 
 import (
@@ -12,12 +12,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-)
-
-const (
-	MigrationLockID    int64 = 0x616e616c79740001 // analytics migration lock
-	PartitionLockID    int64 = 0x616e616c79740002 // analytics partition lock
-	WorkerLeaderLockID int64 = 0x616e616c79740003 // analytics worker leader lock
+	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/pgcoord"
 )
 
 //go:embed *.sql
@@ -29,22 +24,9 @@ func RunUp(ctx context.Context, databaseURL string, connectTimeout time.Duration
 	if logger == nil {
 		logger = slog.New(slog.DiscardHandler)
 	}
-
-	connCfg, err := pgx.ParseConfig(databaseURL)
-	if err != nil {
-		return fmt.Errorf("parse migration database url: %w", err)
-	}
-	if connectTimeout > 0 {
-		connCfg.ConnectTimeout = connectTimeout
-	}
-
-	conn, err := pgx.ConnectConfig(ctx, connCfg)
-	if err != nil {
-		return fmt.Errorf("connect migration database: %w", err)
-	}
-	defer conn.Close(context.Background())
-
-	return RunUpWithConn(ctx, conn, time.Now().UTC(), lookbackMonths, lookaheadMonths, logger)
+	return pgcoord.WithMigrationConn(ctx, databaseURL, connectTimeout, logger, func(conn *pgx.Conn) error {
+		return applyLocked(ctx, conn, time.Now().UTC(), lookbackMonths, lookaheadMonths, logger)
+	})
 }
 
 // RunUpWithConn applies all embedded SQL migrations on an existing connection
@@ -53,16 +35,12 @@ func RunUpWithConn(ctx context.Context, conn *pgx.Conn, nowUTC time.Time, lookba
 	if logger == nil {
 		logger = slog.New(slog.DiscardHandler)
 	}
+	return pgcoord.WithMigrationLock(ctx, conn, logger, func() error {
+		return applyLocked(ctx, conn, nowUTC, lookbackMonths, lookaheadMonths, logger)
+	})
+}
 
-	if _, err := conn.Exec(ctx, `SELECT pg_advisory_lock($1)`, MigrationLockID); err != nil {
-		return fmt.Errorf("acquire migration advisory lock: %w", err)
-	}
-	defer func() {
-		unlockCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		_, _ = conn.Exec(unlockCtx, `SELECT pg_advisory_unlock($1)`, MigrationLockID)
-	}()
-
+func applyLocked(ctx context.Context, conn *pgx.Conn, nowUTC time.Time, lookbackMonths, lookaheadMonths int, logger *slog.Logger) error {
 	if _, err := conn.Exec(ctx, `
 		CREATE TABLE IF NOT EXISTS schema_migrations (
 			version    TEXT PRIMARY KEY,
@@ -110,7 +88,7 @@ func RunUpWithConn(ctx context.Context, conn *pgx.Conn, nowUTC time.Time, lookba
 		logger.Info("applied database migration", "version", name)
 	}
 
-	if err := EnsurePartitions(ctx, conn, nowUTC, lookbackMonths, lookaheadMonths, false, logger); err != nil {
+	if err := pgcoord.EnsurePartitionsBestEffort(ctx, conn, nowUTC, lookbackMonths, lookaheadMonths, logger); err != nil {
 		return fmt.Errorf("ensure partitions: %w", err)
 	}
 	return nil

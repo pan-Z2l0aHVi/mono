@@ -1,11 +1,100 @@
 /**
- * 引擎输出契约的类名与纯文本读取函数：高亮 HTML 与虚拟主题样式（`virtual:mdm-theme.css`）各写一半，宿主（代码卡、复制、
- * 折叠）按这里的导出对齐，不抄字符串。只收「读产物要用的」符号，不收宿主业务知识（ADR-0006）。
+ * 引擎输出契约：类名常量、纯文本读取函数、错误类型与通用节点类型。
+ * 高亮 HTML 与虚拟主题样式（`virtual:mdm-theme.css`）各写一半，宿主（代码卡、复制、折叠）按这里的导出对齐，
+ * 不抄字符串。只收「跨环境共享、零第三方依赖」的契约符号，不收宿主业务知识（ADR-0006）。
  *
- * 本模块是独立 exports 子路径 `@greypan/md-to-meta/contract`，不许引入任何运行时依赖：
- * demo 的 codeblock 与浏览器测试只读契约，从根入口 import 会把生成期依赖（shiki、tinyglobby）
- * 拖进浏览器图。`highlight.ts` 与根入口从这里取 `visibleText` / `lineCountOf`。
+ * 本模块是独立 exports 子路径 `@greypan/md-to-meta/contract`，严禁引入任何第三方运行时依赖或 `node:` 内建。
  */
+
+/**
+ * 一篇 markdown 落成的通用结构节点。`label` 是块级标签名，唯一例外是 `codeblock`。
+ *
+ * 行内内容（加粗、链接、行内代码……）在解析期已渲染成 HTML 字符串放在 `content` 里；
+ * `children` 只承载结构嵌套（列表、表格、引用块）。宿主按 `label` 决定用哪个元素渲染。
+ */
+export interface MetaNode {
+  /** 块级标签名；`codeblock` 是围栏代码块的专用标签。 */
+  label:
+    | 'h1'
+    | 'h2'
+    | 'h3'
+    | 'h4'
+    | 'h5'
+    | 'h6'
+    | 'p'
+    | 'ul'
+    | 'ol'
+    | 'li'
+    | 'blockquote'
+    | 'hr'
+    | 'table'
+    | 'tr'
+    | 'th'
+    | 'td'
+    | 'img'
+    | 'codeblock'
+  /** 标题锚点，`section-<n>`；只有 `h1`–`h6` 有。 */
+  id?: string
+  /** 行内 HTML；`codeblock` 时是高亮后的整段 HTML。 */
+  content?: string
+  /** 结构嵌套（列表、表格、引用块）或列表项里的嵌套块。 */
+  children?: MetaNode[]
+  /** `img` 的源地址。 */
+  src?: string
+  /** `img` 的替代文本。 */
+  alt?: string
+  /** `img` 外层的链接地址；Markdown 链接包裹图片时存在。 */
+  href?: string
+  /** `codeblock` 的围栏语言名；无语言时为空串。 */
+  lang?: string
+  /** `codeblock` 的围栏元信息（如 `demo=parse-url`）；无元信息时省略。 */
+  meta?: string
+  /** `codeblock` 的代码文件相对路径，只用于显示与报错定位。 */
+  path?: string
+  /** `codeblock` 的加载 thunk，仅当 `lang` 命中 `codeblock.moduleLangs` 时存在。
+   * 生成的模块里是字面 specifier 的动态 import，宿主可以直接调用它拿到可执行模块。
+   */
+  load?: () => Promise<unknown>
+  /** 是否由构建期 `derive` 钩子自动衍生（非 Markdown 显式围栏，不落盘且不参与同源围栏数对齐）。 */
+  derived?: boolean
+}
+
+/** 围栏落成的代码文件；`path` 是相对 meta 模块的路径。 */
+export interface CodeFile {
+  path: string
+  content: string
+}
+
+/** 传给 `derive` 钩子的单节点围栏输入。 */
+export interface FenceDeriveInput {
+  readonly lang: string
+  readonly code: string
+  readonly meta?: string
+}
+
+/** `derive` 钩子产出的衍生代码块。 */
+export interface DerivedFence {
+  readonly lang: string
+  readonly code: string
+}
+
+/** 可选的围栏衍生钩子：按单条围栏额外生成无需落盘的高亮节点（如 ts → js）。 */
+export type FenceDeriveFn = (fence: FenceDeriveInput) => readonly DerivedFence[]
+
+/**
+ * 生成失败一律抛这个错误：Vite 插件把它变成一次失败的构建，CLI 把它转成「一句原因 + 非零退出」。
+ * 不静默补默认值，也不让表格里空着的一格或多出来的一节悄悄过去，这是本引擎存在的理由。
+ */
+export class DocError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'DocError'
+  }
+}
+
+export function fail(message: string): never {
+  throw new DocError(message)
+}
 
 /** 围栏 `<pre>` 的主题类名：highlight 并到 shiki 的 `<pre>` 上，主题样式按它复位自带版式。 */
 export const MDM_CODE_CLASS = 'mdm-code'

@@ -24,7 +24,7 @@ The generator handles Markdown structure and code fences only. Locales, framewor
 
 ```ts
 // vite.config.ts
-import { mdToMetaTheme, mdToMeta } from '@greypan/md-to-meta'
+import { mdToMetaTheme, mdToMeta } from '@greypan/md-to-meta/vite'
 
 export default {
   plugins: [
@@ -85,22 +85,15 @@ export default meta
 - `load` is a dynamic import, so the bundler can split it into its own chunk. It exists only when `lang` is listed in `codeblock.moduleLangs`.
 - Identical code blocks share one file.
 
-## Runtime contract
+## Runtime contract & subpaths
 
-Browser code and tests that only read generated output should import from `@greypan/md-to-meta/contract` instead of the root entry. This subpath has zero runtime dependencies (it does not pull in `shiki` or `tinyglobby`) and exports:
+The root entry `@greypan/md-to-meta` exports cross-environment types only (including `MetaNode`); runtime and tooling capabilities are split by surface:
 
-- Class constants: `MDM_CODE_CLASS`, `MDM_HEADING_CLASS`, `MDM_MARKDOWN_CLASS`, `MDM_MARKDOWN_SECONDARY_CLASS`, `LINE_NUMBER_CLASS`, `LINE_CLASS`
-- Helpers: `visibleText(html)` and `lineCountOf(html)`
-
-## Browser runtime
-
-To parse markdown or highlight code in the browser (not just read generated output), import from `@greypan/md-to-meta/runtime`:
-
-- `parseMarkdown(source, file, options)`: the same parser as the generation path; `options.hash` injects the content-addressing hash (default: a built-in pure-JS 48-bit hash, browser-safe), and `options.highlight` injects the highlighter (default: `highlightRuntime`, which falls back to plain text on unsupported languages; `./generate` explicitly injects the full generation `highlight`, which throws `DocError` on failure).
-- `highlightRuntime(code, lang, options)`: the same dual-theme + line-number pipeline as generation, with the failure strategy switched to falling back to plain text; `options.allowedLangs` constrains highlighting to the host's declared language set.
-- Contract constants and helpers (same as `./contract`).
-
-This subpath's in-package module graph never touches `node:` builtins; for theme CSS, use the root entry's `mdToMetaTheme({ darkSelector })` to serve `virtual:mdm-theme.css`, materialized at build time.
+- `@greypan/md-to-meta/contract`: zero runtime dependencies; exports class constants (`MDM_CODE_CLASS`, `MDM_HEADING_CLASS`, `MDM_MARKDOWN_CLASS`, `MDM_MARKDOWN_SECONDARY_CLASS`, `MDM_TABLE_WRAP_CLASS`, `LINE_NUMBER_CLASS`, `LINE_CLASS`), helpers (`visibleText(html)`, `lineCountOf(html)`), and `DocError`/`fail`.
+- `@greypan/md-to-meta/scrollable-table`: zero third-party dependency browser DOM helper (`bindScrollableWrap`, `syncScrollableTabIndex`) that toggles `tabindex` and region semantics on `.mdm-table-wrap` overflow.
+- `@greypan/md-to-meta/browser`: browser runtime for live markdown parsing and syntax highlighting (powered by `shiki/core` + JS regex engine; never touches `node:`, full `shiki`, or Oniguruma WASM); exports `parseMarkdown` (defaults to `highlightRuntime`), `highlightRuntime`, `RUNTIME_LANG_IDS`, and contract symbols.
+- `@greypan/md-to-meta/node`: Node generation orchestration (`generate` injects full `highlight` and sha256, `resolveGenerateOptionsList`, `sha256Prefix12`), meta serialization (`renderMetaModule`, `renderMetaTypes`), theme CSS (`renderCss`), disk emit/check (`writeArtifacts`, `checkArtifacts`, `writeIfChanged`), and `runCli`.
+- `@greypan/md-to-meta/vite`: Vite plugins `mdToMeta` and `mdToMetaTheme` (`virtual:mdm-theme.css`).
 
 ## CLI
 

@@ -15,50 +15,47 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/pan-Z2l0aHVi/mono/apps/user-server/internal/domain"
-	"github.com/pan-Z2l0aHVi/mono/apps/user-server/internal/password"
 	"github.com/pan-Z2l0aHVi/mono/apps/user-server/internal/repository/memory"
 	"github.com/pan-Z2l0aHVi/mono/apps/user-server/internal/service"
-	"github.com/pan-Z2l0aHVi/mono/apps/user-server/internal/token"
 )
 
-func newTestServices(t *testing.T) (*memory.Store, *service.AuthService, *service.UserService) {
+func newTestCore(t *testing.T) (*memory.Store, *service.Core) {
 	t.Helper()
 	store := memory.NewStore()
-	hasher, err := password.NewHasher(password.Params{
-		MemoryKiB:   1024,
-		Iterations:  1,
-		Parallelism: 1,
-		SaltLength:  16,
-		KeyLength:   32,
-	}, 4, time.Second, nil)
-	if err != nil {
-		t.Fatalf("NewHasher failed: %v", err)
-	}
-	mgr, err := token.NewManager("0123456789abcdef0123456789abcdef", "user-server", 15*time.Minute)
-	if err != nil {
-		t.Fatalf("NewManager failed: %v", err)
-	}
-	authSvc := service.NewAuthService(store, hasher, mgr, service.AuthOptions{
+	core, err := service.NewCore(store, service.CoreConfig{
+		JWTSecret:                "0123456789abcdef0123456789abcdef",
+		JWTIssuer:                "user-server",
+		AccessTokenTTL:           15 * time.Minute,
 		RefreshTokenTTL:          7 * 24 * time.Hour,
 		SessionMaxLifetime:       30 * 24 * time.Hour,
 		MaxActiveSessionsPerUser: 10,
+		Argon2MaxConcurrency:     4,
+		Argon2QueueTimeout:       time.Second,
+		PasswordParams: &service.PasswordParams{
+			MemoryKiB:   1024,
+			Iterations:  1,
+			Parallelism: 1,
+			SaltLength:  16,
+			KeyLength:   32,
+		},
 	}, nil)
-	userSvc := service.NewUserService(store)
-	return store, authSvc, userSvc
+	if err != nil {
+		t.Fatalf("NewCore failed: %v", err)
+	}
+	return store, core
 }
 
 func setupHTTPTest(t *testing.T) (*gin.Engine, *memory.Store, *atomic.Bool, *atomic.Bool) {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 
-	store, authSvc, userSvc := newTestServices(t)
+	store, core := newTestCore(t)
 
 	draining := &atomic.Bool{}
 	dbDown := &atomic.Bool{}
 	router, err := NewRouter(RouterOptions{
-		AuthService: authSvc,
-		UserService: userSvc,
-		Draining:    draining,
+		Core:     core,
+		Draining: draining,
 		ReadyCheck: func(ctx context.Context) error {
 			if dbDown.Load() {
 				return errors.New("db unavailable")

@@ -6,6 +6,11 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+const (
+	RequestIDContextKey = "request_id"
+	ErrorCodeContextKey = "error_code"
+)
+
 type ErrorEnvelope struct {
 	Error ErrorBody `json:"error"`
 }
@@ -16,6 +21,7 @@ type ErrorBody struct {
 }
 
 func WriteError(c *gin.Context, status int, code, message string) {
+	c.Set(ErrorCodeContextKey, code)
 	c.JSON(status, ErrorEnvelope{Error: ErrorBody{Code: code, Message: message}})
 }
 

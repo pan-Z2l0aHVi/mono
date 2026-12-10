@@ -141,3 +141,45 @@ func TestParseRebuildRollupsFlags(t *testing.T) {
 		}
 	}
 }
+
+func TestResolveCapabilities(t *testing.T) {
+	cases := []struct {
+		name string
+		cfg  config.Config
+		want serverCapabilities
+	}{
+		{
+			name: "memory default enables only ingest",
+			cfg:  config.Config{StorageDriver: config.StorageDriverMemory, RunMode: config.RunModeAll, QueryAPIToken: "sec"},
+			want: serverCapabilities{Ingest: true, Query: false, Worker: false},
+		},
+		{
+			name: "postgres all without token enables ingest and worker",
+			cfg:  config.Config{StorageDriver: config.StorageDriverPostgres, RunMode: config.RunModeAll},
+			want: serverCapabilities{Ingest: true, Query: false, Worker: true},
+		},
+		{
+			name: "postgres all with token enables ingest query and worker",
+			cfg:  config.Config{StorageDriver: config.StorageDriverPostgres, RunMode: config.RunModeAll, QueryAPIToken: "sec"},
+			want: serverCapabilities{Ingest: true, Query: true, Worker: true},
+		},
+		{
+			name: "postgres ingest with token enables ingest and query only",
+			cfg:  config.Config{StorageDriver: config.StorageDriverPostgres, RunMode: config.RunModeIngest, QueryAPIToken: "sec"},
+			want: serverCapabilities{Ingest: true, Query: true, Worker: false},
+		},
+		{
+			name: "postgres worker hides ingest and query even with token",
+			cfg:  config.Config{StorageDriver: config.StorageDriverPostgres, RunMode: config.RunModeWorker, QueryAPIToken: "sec"},
+			want: serverCapabilities{Ingest: false, Query: false, Worker: true},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := resolveCapabilities(tc.cfg); got != tc.want {
+				t.Fatalf("resolveCapabilities() = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}

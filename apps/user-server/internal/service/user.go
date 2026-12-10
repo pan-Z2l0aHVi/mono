@@ -10,25 +10,17 @@ import (
 
 const MaxBatchGetUsers = 100
 
-type UserService struct {
-	store repository.Store
-}
-
-func NewUserService(store repository.Store) *UserService {
-	return &UserService{store: store}
-}
-
 type UpdateProfileInput struct {
 	UserID      uuid.UUID
 	DisplayName *string
 	AvatarURL   *string
 }
 
-func (s *UserService) GetUser(ctx context.Context, userID uuid.UUID) (domain.User, error) {
-	return s.store.GetUserByID(ctx, userID)
+func (c *Core) GetUser(ctx context.Context, userID uuid.UUID) (domain.User, error) {
+	return c.store.GetUserByID(ctx, userID)
 }
 
-func (s *UserService) BatchGetUsers(ctx context.Context, userIDs []uuid.UUID) ([]domain.User, error) {
+func (c *Core) BatchGetUsers(ctx context.Context, userIDs []uuid.UUID) ([]domain.User, error) {
 	if len(userIDs) == 0 {
 		return []domain.User{}, nil
 	}
@@ -44,10 +36,10 @@ func (s *UserService) BatchGetUsers(ctx context.Context, userIDs []uuid.UUID) ([
 		seen[id] = struct{}{}
 		dedup = append(dedup, id)
 	}
-	return s.store.BatchGetUsersByIDs(ctx, dedup)
+	return c.store.BatchGetUsersByIDs(ctx, dedup)
 }
 
-func (s *UserService) UpdateProfile(ctx context.Context, in UpdateProfileInput) (domain.User, error) {
+func (c *Core) UpdateProfile(ctx context.Context, in UpdateProfileInput) (domain.User, error) {
 	if in.DisplayName == nil && in.AvatarURL == nil {
 		return domain.User{}, domain.NewValidationError("at least one updatable field is required")
 	}
@@ -67,13 +59,13 @@ func (s *UserService) UpdateProfile(ctx context.Context, in UpdateProfileInput) 
 		}
 		params.AvatarURL = &validated
 	}
-	return s.store.UpdateUserProfile(ctx, params)
+	return c.store.UpdateUserProfile(ctx, params)
 }
 
-func (s *UserService) ListActiveSessions(ctx context.Context, userID uuid.UUID) ([]domain.Session, error) {
-	return s.store.ListActiveSessions(ctx, userID)
+func (c *Core) ListActiveSessions(ctx context.Context, userID uuid.UUID) ([]domain.Session, error) {
+	return c.store.ListActiveSessions(ctx, userID)
 }
 
-func (s *UserService) RevokeSession(ctx context.Context, sessionID, userID uuid.UUID) error {
-	return s.store.RevokeSession(ctx, sessionID, userID)
+func (c *Core) RevokeSession(ctx context.Context, sessionID, userID uuid.UUID) error {
+	return c.store.RevokeSession(ctx, sessionID, userID)
 }

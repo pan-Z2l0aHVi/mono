@@ -21,13 +21,12 @@ import (
 
 const testInternalToken = "fedcba9876543210fedcba9876543210"
 
-func setupGRPCTest(t *testing.T) (userv1.AuthServiceClient, userv1.UserServiceClient, healthpb.HealthClient, *service.AuthService, *memory.Store) {
+func setupGRPCTest(t *testing.T) (userv1.AuthServiceClient, userv1.UserServiceClient, healthpb.HealthClient, *service.Core, *memory.Store) {
 	t.Helper()
-	store, authSvc, userSvc := newTestServices(t)
+	store, core := newTestCore(t)
 
 	srv, _, err := NewGRPCServer(GRPCOptions{
-		AuthService:   authSvc,
-		UserService:   userSvc,
+		Core:          core,
 		InternalToken: testInternalToken,
 	})
 	if err != nil {
@@ -53,7 +52,7 @@ func setupGRPCTest(t *testing.T) (userv1.AuthServiceClient, userv1.UserServiceCl
 	}
 	t.Cleanup(func() { _ = conn.Close() })
 
-	return userv1.NewAuthServiceClient(conn), userv1.NewUserServiceClient(conn), healthpb.NewHealthClient(conn), authSvc, store
+	return userv1.NewAuthServiceClient(conn), userv1.NewUserServiceClient(conn), healthpb.NewHealthClient(conn), core, store
 }
 
 func withInternalAuth(ctx context.Context, tok string) context.Context {
@@ -61,7 +60,7 @@ func withInternalAuth(ctx context.Context, tok string) context.Context {
 }
 
 func TestGRPCAuthInterceptorAndHealthBypass(t *testing.T) {
-	authClient, userClient, healthClient, authSvc, store := setupGRPCTest(t)
+	authClient, userClient, healthClient, core, store := setupGRPCTest(t)
 	ctx := context.Background()
 
 	// Health Check bypasses internal token auth
@@ -85,7 +84,7 @@ func TestGRPCAuthInterceptorAndHealthBypass(t *testing.T) {
 	}
 
 	// Register a user and verify via gRPC
-	reg, err := authSvc.Register(ctx, service.RegisterInput{
+	reg, err := core.Register(ctx, service.RegisterInput{
 		Email:       "grpc@example.com",
 		Password:    "StrongPass123!",
 		DisplayName: "GRPC User",
@@ -115,6 +114,15 @@ func TestGRPCAuthInterceptorAndHealthBypass(t *testing.T) {
 		t.Fatalf("expected empty batch result, got %v err=%v", emptyBatch, err)
 	}
 
+	// Oversized BatchGetUsers returns InvalidArgument via service.Core
+	tooMany := make([]string, service.MaxBatchGetUsers+1)
+	for i := range tooMany {
+		tooMany[i] = uuid.NewString()
+	}
+	if _, err := userClient.BatchGetUsers(authedCtx, &userv1.BatchGetUsersRequest{UserIds: tooMany}); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("expected InvalidArgument for oversized batch, got %v", err)
+	}
+
 	// Disable user: VerifyToken -> PermissionDenied, GetUser/BatchGetUsers still return disabled user
 	if err := store.SetUserStatus(reg.User.ID, domain.UserStatusDisabled); err != nil {
 		t.Fatalf("SetUserStatus failed: %v", err)
@@ -135,17 +143,15 @@ func TestGRPCAuthInterceptorAndHealthBypass(t *testing.T) {
 }
 
 func TestNewGRPCServerRejectsShortToken(t *testing.T) {
-	_, authSvc, userSvc := newTestServices(t)
+	_, core := newTestCore(t)
 	if _, _, err := NewGRPCServer(GRPCOptions{
-		AuthService:   authSvc,
-		UserService:   userSvc,
+		Core:          core,
 		InternalToken: "",
 	}); err == nil {
 		t.Fatal("expected NewGRPCServer to reject empty InternalToken")
 	}
 	if _, _, err := NewGRPCServer(GRPCOptions{
-		AuthService:   authSvc,
-		UserService:   userSvc,
+		Core:          core,
 		InternalToken: "too-short",
 	}); err == nil {
 		t.Fatal("expected NewGRPCServer to reject short InternalToken")

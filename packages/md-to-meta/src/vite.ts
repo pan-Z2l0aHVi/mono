@@ -2,47 +2,22 @@ import path from 'node:path'
 
 import type { Plugin, ViteDevServer } from 'vite'
 
-import { checkArtifacts, writeArtifacts } from './emit'
-import { generate } from './generate'
-import { renderCss } from './render'
-import type { GenerateResult, MdToMetaOptions, ResolvedOptions } from './types'
+import type { DerivedFence, FenceDeriveFn, FenceDeriveInput } from './contract'
+import { renderCss } from './highlight/theme-css'
+import { checkArtifacts, writeArtifacts } from './node/emit'
+import { generate, resolveGenerateOptionsList } from './node/generate'
+import type { GenerateResult, MdToMetaCodeblockOptions, MdToMetaOptions, ResolvedOptions } from './node/types'
 
 /** markdown 常被编辑器连写保存，一次改动会连着来几串事件；合成一次生成就够了。 */
 const REGEN_DEBOUNCE_MS = 50
 
-/**
- * Vite 侧配置 → 生成器配置：把相对 root 的路径解析成绝对路径。CI 的 check-generated 也调这一处，
- * 配置解析只有这一个口径。
- */
-function resolveGenerateOptions(root: string, options: MdToMetaOptions): ResolvedOptions {
-  return {
-    root,
-    input: typeof options.input === 'string' ? [options.input] : [...options.input],
-    output: path.resolve(root, options.output),
-    codeblock: {
-      moduleLangs: options.codeblock?.moduleLangs ? [...options.codeblock.moduleLangs] : [],
-      ...(options.codeblock?.derive ? { derive: options.codeblock.derive } : {})
-    }
-  }
-}
-
-/**
- * 归一化单份或数组配置并校验 `output` 无重复：Vite 插件与 CLI 共用同一份口径。
- */
-export function resolveGenerateOptionsList(
-  root: string,
-  options: MdToMetaOptions | readonly MdToMetaOptions[]
-): ResolvedOptions[] {
-  const list = Array.isArray(options) ? options : [options]
-  const resolvedList = list.map(item => resolveGenerateOptions(root, item))
-  const seenOutputs = new Set<string>()
-  for (const item of resolvedList) {
-    if (seenOutputs.has(item.output)) {
-      throw new Error(`md-to-meta: 存在重复的 output 目录：${item.output}`)
-    }
-    seenOutputs.add(item.output)
-  }
-  return resolvedList
+export type {
+  DerivedFence,
+  FenceDeriveFn,
+  FenceDeriveInput,
+  MdToMetaCodeblockOptions,
+  MdToMetaOptions,
+  ResolvedOptions
 }
 
 /**
@@ -95,7 +70,7 @@ export function mdToMetaTheme(options: MdToMetaThemeOptions = {}): Plugin {
  * 由下一次生成收敛。支持传入单份配置或配置数组，多组配置共享同一套 watcher 监听并在 `buildStart`
  * 内并行生成。
  *
- * 测试期只判不改（`checkArtifacts`），理由见 `emit.ts`；dev 与 build 期落盘（`writeArtifacts`）。
+ * 测试期只判不改（`checkArtifacts`），理由见 `node/emit.ts`；dev 与 build 期落盘（`writeArtifacts`）。
  * 测试档的判定在 `resolveArtifactsMode`，插件实例化时解析一次。
  */
 export function mdToMeta(options: MdToMetaOptions | readonly MdToMetaOptions[]): Plugin {

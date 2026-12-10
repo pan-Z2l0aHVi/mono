@@ -19,8 +19,7 @@ const (
 )
 
 type RouterOptions struct {
-	AuthService    *service.AuthService
-	UserService    *service.UserService
+	Core           *service.Core
 	TrustedProxies []string
 	Draining       *atomic.Bool
 	ReadyCheck     func(ctx context.Context) error
@@ -45,8 +44,7 @@ func NewRouter(opts RouterOptions) (*gin.Engine, error) {
 	)
 
 	h := &httpHandlers{
-		auth:       opts.AuthService,
-		users:      opts.UserService,
+		core:       opts.Core,
 		draining:   opts.Draining,
 		readyCheck: opts.ReadyCheck,
 		logger:     opts.Logger,
