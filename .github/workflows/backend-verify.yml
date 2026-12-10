@@ -10,6 +10,10 @@ on:
       - '.github/workflows/backend-deploy.yml'
       - 'deploy/scripts/deploy-remote.sh'
       - '.mise.toml'
+      # 全局非构建产物排除（须位于全部正向路径之后，与各服务 .dockerignore 保持同源）：
+      # 文档与 Go 单测由 ci.yml 覆盖，不参与多架构容器镜像构建。
+      - '!**/*.md'
+      - '!**/*_test.go'
 
 permissions:
   contents: read
@@ -92,7 +96,7 @@ jobs:
             SELECTED=("${ALLOWLIST[@]}")
           else
             for svc in "${ALLOWLIST[@]}"; do
-              if echo "$CHANGED" | grep -q "^apps/${svc}/"; then
+              if echo "$CHANGED" | grep -E "^apps/${svc}/" | grep -Evq '(\.md|_test\.go)$'; then
                 SELECTED+=("$svc")
               fi
             done
