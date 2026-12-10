@@ -81,17 +81,40 @@ function reconcileLayers(next: SandboxSnapshot) {
   }
 
   // 重载且已有就绪帧：保留旧帧在原位显示，新帧在底层透明预加载，就绪后再原子切换
-  if (hasReadyFrame && currentActive && currentActive.key !== next.reloadKey) {
-    layers.value = [
-      { ...currentActive, role: 'outgoing' },
-      {
-        key: next.reloadKey,
-        src: next.src,
-        role: 'incoming',
-        height: currentActive.height
+  if (hasReadyFrame && currentActive) {
+    const outgoing = prev.find(layer => layer.role === 'outgoing')
+    if (outgoing) {
+      const incoming = prev.find(layer => layer.role === 'incoming')
+      if (next.reloadKey !== outgoing.key) {
+        layers.value = [
+          outgoing,
+          {
+            key: next.reloadKey,
+            src: next.src,
+            role: 'incoming',
+            height: outgoing.height
+          }
+        ]
+      } else if (incoming) {
+        layers.value = [outgoing, { ...incoming, src: next.src, height: outgoing.height }]
+      } else {
+        layers.value = [outgoing]
       }
-    ]
-    return
+      return
+    }
+
+    if (currentActive.key !== next.reloadKey) {
+      layers.value = [
+        { ...currentActive, role: 'outgoing' },
+        {
+          key: next.reloadKey,
+          src: next.src,
+          role: 'incoming',
+          height: currentActive.height
+        }
+      ]
+      return
+    }
   }
 
   layers.value = [createActiveLayer(next)]

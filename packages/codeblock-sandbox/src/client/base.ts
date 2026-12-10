@@ -1,4 +1,4 @@
-import '@greypan/web-ui'
+import '@greypan/web-ui/components/theme'
 
 import type { Plugin } from '@greypan/js-kit'
 
@@ -26,6 +26,7 @@ export interface SandboxExecuteContext {
 
 export interface SandboxClientBaseOptions {
   readonly injectBaseStyle?: boolean
+  readonly wrapBodyContent?: boolean
   readonly extraStyle?: string
   readonly mountElement?: HTMLElement
   readonly renderDefaultError?: boolean
@@ -205,8 +206,13 @@ export function defineSandboxClient(
     let container: HTMLElement = options.mountElement ?? document.body
 
     const useDefaultBodyMount = !options.mountElement || options.mountElement === document.body
-    if (useDefaultBodyMount) {
-      const existingTheme = document.getElementById(THEME_ELEMENT_ID) as HTMLElement | null
+    const prebuiltTheme = useDefaultBodyMount ? (document.getElementById(THEME_ELEMENT_ID) as HTMLElement | null) : null
+    const prebuiltRoot = useDefaultBodyMount ? (document.getElementById(ROOT_ELEMENT_ID) as HTMLElement | null) : null
+    const hasPrebuiltShell = Boolean(prebuiltTheme && prebuiltRoot && prebuiltTheme.contains(prebuiltRoot))
+    const shouldWrapBody = options.wrapBodyContent ?? (injectBaseStyle || hasPrebuiltShell)
+
+    if (useDefaultBodyMount && shouldWrapBody) {
+      const existingTheme = prebuiltTheme
       const resolvedTheme = existingTheme ?? document.createElement('web-ui-theme')
       if (!existingTheme) {
         resolvedTheme.id = THEME_ELEMENT_ID
@@ -214,12 +220,25 @@ export function defineSandboxClient(
         disposeCleanups.push(() => {
           resolvedTheme.remove()
         })
+      } else {
+        const hadNoReveal = existingTheme.hasAttribute('no-reveal')
+        const prevAppearance = existingTheme.getAttribute('appearance')
+        disposeCleanups.push(() => {
+          if (!hadNoReveal) existingTheme.removeAttribute('no-reveal')
+          if (prevAppearance === null) {
+            existingTheme.removeAttribute('appearance')
+          } else {
+            existingTheme.setAttribute('appearance', prevAppearance)
+          }
+        })
       }
-      resolvedTheme.setAttribute('no-reveal', '')
+      if (!resolvedTheme.hasAttribute('no-reveal')) {
+        resolvedTheme.setAttribute('no-reveal', '')
+      }
       resolvedTheme.setAttribute('appearance', initialTheme)
       themeEl = resolvedTheme
 
-      const existingRoot = document.getElementById(ROOT_ELEMENT_ID) as HTMLElement | null
+      const existingRoot = prebuiltRoot
       if (existingRoot && resolvedTheme.contains(existingRoot)) {
         container = existingRoot
       } else {
@@ -231,7 +250,7 @@ export function defineSandboxClient(
           rootEl.remove()
         })
       }
-    } else if (injectBaseStyle && options.mountElement) {
+    } else if (!useDefaultBodyMount && injectBaseStyle && options.mountElement) {
       const mountEl = options.mountElement
       const hadRootMarker = mountEl.hasAttribute(ROOT_MARKER_ATTR)
       if (!hadRootMarker) {
@@ -241,9 +260,17 @@ export function defineSandboxClient(
         })
       }
 
-      const existingTheme = mountEl.closest('web-ui-theme')
+      const existingTheme = mountEl.closest('web-ui-theme') as HTMLElement | null
       if (existingTheme) {
-        themeEl = existingTheme as HTMLElement
+        const prevAppearance = existingTheme.getAttribute('appearance')
+        disposeCleanups.push(() => {
+          if (prevAppearance === null) {
+            existingTheme.removeAttribute('appearance')
+          } else {
+            existingTheme.setAttribute('appearance', prevAppearance)
+          }
+        })
+        themeEl = existingTheme
       } else {
         const parentNode = mountEl.parentNode
         if (parentNode) {
