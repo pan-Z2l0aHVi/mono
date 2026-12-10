@@ -32,7 +32,7 @@
 - **片段独立编译在 Build 后**：`check-codeblocks` 检查三个文档 demo 的 `src/generated/**/codeblock/*.ts`，片段 import 的 workspace 包导出 `dist`，所以 CI 与 pre-push 都排在 Build 之后；README 摘录与 `.tsx`/`.vue`/`.js` 不在检查面内，失败以 `ts:` 归因。
 - **语料与 `test.inputs`**：动 `packages/web-ui/docs/` 布局须同步 [`packages/web-ui/turbo.json`](../../packages/web-ui/turbo.json) 的 `test.inputs`（由 `web-ui-docs-inputs` 策略守护）。
 - **读写顺序与缓存防 miss**：读生成物的 `test` 必须通过 `dependsOn` 依赖对应 `build`（`inputs` 不建立先后）；同一 workspace 的 `build` 会重写 tracked 生成物时，必须将该产物排除出同类 `inputs`，仅保留真正上游源文件。
-- **壳文案（wuchale）**：源码只写中文，PO 是入库译文源；dev/build 只编译不抽取。**增删壳文案后必须在对应应用目录运行 `pnpm exec wuchale --clean`**（严禁用 `--modify`），由各应用 `catalog.spec.ts` 校验中英同步与无废弃条目。Vue build 显式传 `--mode build`。
+- **壳文案（wuchale）**：源码只写中文，PO 是入库译文源；dev/build 只编译不抽取。**增删壳文案后必须在对应应用目录运行 `pnpm exec wuchale --clean`**（严禁用 `--modify`），由各应用 `catalog.spec.ts` 校验中英同步与无废弃条目。Vue 文档站 build 显式传 `--mode build`。
 
 ## Lint 与格式化盲区
 
