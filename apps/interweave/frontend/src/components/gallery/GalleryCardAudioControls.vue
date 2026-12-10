@@ -6,6 +6,12 @@ import type { GalleryCardSize } from '@/stores/gallery'
 
 const AUDIO_RIPPLE_LAYERS = [0, 1, 2, 3] as const
 
+const AUDIO_PLAY_METRICS: Record<GalleryCardSize, { button: number; icon: number }> = {
+  small: { button: 36, icon: 16 },
+  medium: { button: 44, icon: 20 },
+  large: { button: 54, icon: 24 }
+}
+
 const props = defineProps<{
   title: string
   cardSize: GalleryCardSize
@@ -17,17 +23,7 @@ const emit = defineEmits<{
   toggle: []
 }>()
 
-const audioPlayButtonSize = computed(() => {
-  if (props.cardSize === 'small') return 36
-  if (props.cardSize === 'large') return 54
-  return 44
-})
-
-const audioPlayIconSize = computed(() => {
-  if (props.cardSize === 'small') return 16
-  if (props.cardSize === 'large') return 24
-  return 20
-})
+const playMetrics = computed(() => AUDIO_PLAY_METRICS[props.cardSize])
 </script>
 
 <template>
@@ -49,16 +45,16 @@ const audioPlayIconSize = computed(() => {
         variant="glass"
         class="relative z-[1] [--wui-button-color:var(--wui-color-accent)] [--wui-icon-color:var(--wui-color-accent)]"
         :style="{
-          '--wui-control-size': `${audioPlayButtonSize}px`,
-          '--wui-button-width': `${audioPlayButtonSize}px`
+          '--wui-control-size': `${playMetrics.button}px`,
+          '--wui-button-width': `${playMetrics.button}px`
         }"
         :aria-label="playing ? `暂停 ${title}` : `播放 ${title}`"
         @click.stop="emit('toggle')"
       >
         <svg
           v-if="playing"
-          :width="audioPlayIconSize"
-          :height="audioPlayIconSize"
+          :width="playMetrics.icon"
+          :height="playMetrics.icon"
           viewBox="0 0 24 24"
           fill="currentColor"
           aria-hidden="true"
@@ -66,7 +62,7 @@ const audioPlayIconSize = computed(() => {
           <rect x="6" y="5" width="4" height="14" rx="1" />
           <rect x="14" y="5" width="4" height="14" rx="1" />
         </svg>
-        <web-ui-icon v-else :icon="lucidePlay" :size="audioPlayIconSize" />
+        <web-ui-icon v-else :icon="lucidePlay" :size="playMetrics.icon" />
       </web-ui-button>
     </div>
   </div>

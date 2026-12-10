@@ -6,8 +6,6 @@ import { describe, expect, it } from 'vite-plus/test'
 const FRONTEND_SRC = resolve(import.meta.dirname, '..')
 const WEB_UI_SRC = resolve(import.meta.dirname, '../../../../../packages/web-ui/src')
 
-const TRANSITIONAL_INTERNAL_EXEMPTIONS = new Set<string>()
-
 function collectFiles(dir: string, extensions: Set<string>): string[] {
   const results: string[] = []
   for (const entry of readdirSync(dir)) {
@@ -63,9 +61,7 @@ describe('CSS --wui-* 令牌静态门禁', () => {
         const token = match[0]
         if (token.endsWith('-')) continue
         if (token.startsWith('--wui-internal-')) {
-          if (!TRANSITIONAL_INTERNAL_EXEMPTIONS.has(token)) {
-            violations.push(`${rel}: 禁止引用私有令牌 ${token}`)
-          }
+          violations.push(`${rel}: 禁止引用私有令牌 ${token}`)
           continue
         }
         if (!whitelist.has(token)) {

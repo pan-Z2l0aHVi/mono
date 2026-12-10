@@ -48,7 +48,7 @@ const {
   zoom,
   zoomPresets
 } = storeToRefs(settings)
-const settingsGroupClass = 'mb-3 overflow-hidden rounded-[18px] bg-(--wui-color-surface,#fff) last:mb-0'
+const settingsGroupClass = 'mb-3 overflow-hidden rounded-[18px] bg-(--wui-color-surface) last:mb-0'
 const settingsCaptionClass = 'mx-3.5 mt-3 mb-1.5 text-xs text-(--wui-color-text-secondary) first:mt-1'
 const settingsRowClass =
   'settings-card-row relative box-border flex min-h-10 items-center justify-between gap-4 px-4 py-1'
@@ -129,9 +129,9 @@ const mcpStatusLabel = computed(() => {
 
 const mcpStatusDotClass = computed(() => {
   if (mcpStatus.value.state === 'running') {
-    return mcpStatus.value.lastError ? 'bg-(--wui-color-warning,#e69500)' : 'bg-(--wui-color-success,#18895e)'
+    return mcpStatus.value.lastError ? 'bg-(--wui-color-warning)' : 'bg-(--wui-color-success)'
   }
-  if (mcpStatus.value.state === 'error') return 'bg-(--wui-color-danger,#e43535)'
+  if (mcpStatus.value.state === 'error') return 'bg-(--wui-color-danger)'
   return 'bg-(--wui-color-text-tertiary)'
 })
 
@@ -300,7 +300,7 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
         :options="appScrollbarsOptions"
         class="min-h-0 flex-1 overflow-y-auto [--app-scrollbar-padding-axis:12px]"
       >
-        <div class="flex min-h-full flex-col">
+        <div class="flex min-h-full flex-col p-[6px]">
           <!-- 通用：「语言」放在首位，其下为托盘行为与可折叠的本地 MCP 服务配置。 -->
           <div v-if="activeTab === 'general'" class="flex flex-col">
             <p :class="settingsCaptionClass">通用</p>
@@ -409,7 +409,7 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
                     </div>
                     <p
                       v-if="mcpStatus.lastError"
-                      class="m-0 min-w-0 break-all text-xs leading-4 text-(--wui-color-danger,#e43535)"
+                      class="m-0 min-w-0 break-all text-xs leading-4 text-(--wui-color-danger)"
                     >
                       {{ mcpStatus.lastError }}
                     </p>

@@ -145,47 +145,25 @@ export function useResourceListInteractions(options: UseResourceListInteractions
   const isBatchContextMenu = computed(() => options.selectionMode() && options.checkedIds().length > 0)
   const batchContextCount = computed(() => (options.selectionMode() ? options.checkedIds().length : 0))
 
-  function handleOpenDefault(resource: ResourceView | null) {
+  function runSingleAction<T>(value: T | null, action: (item: T) => void) {
     if (isBatchContextMenu.value) return
-    if (resource) options.onOpenDefault(resource)
+    if (value) action(value)
     contextMenu.close()
   }
 
-  function handleShowInFileManager(source: ResourceSourceView | null) {
+  const handleOpenDefault = (resource: ResourceView | null) => runSingleAction(resource, options.onOpenDefault)
+  const handleShowInFileManager = (source: ResourceSourceView | null) => {
     if (!isBatchContextMenu.value && source) options.onShowInFileManager(source)
     contextMenu.close()
   }
-
-  function handleCopy(resource: ResourceView | null) {
-    if (isBatchContextMenu.value) return
-    if (resource) options.onCopy(resource)
-    contextMenu.close()
-  }
-
-  function handleCopyLocation(source: ResourceSourceView | null) {
-    if (isBatchContextMenu.value) return
-    if (source) options.onCopyLocation(source)
-    contextMenu.close()
-  }
-
-  function handleSetWallpaper(resource: ResourceView | null) {
-    if (isBatchContextMenu.value) return
-    const target = wallpaperCapableResource(resource)
-    if (target) options.onSetWallpaper(target)
-    contextMenu.close()
-  }
-
-  function handleStartRename(resource: ResourceView | null) {
-    if (isBatchContextMenu.value) return
-    if (resource) options.onStartRename(resource)
-    contextMenu.close()
-  }
-
-  function handleTags(resource: ResourceView | null) {
-    if (isBatchContextMenu.value) return
-    if (resource) options.onEditTags(resource)
-    contextMenu.close()
-  }
+  const handleCopy = (resource: ResourceView | null) => runSingleAction(resource, options.onCopy)
+  const handleCopyLocation = (source: ResourceSourceView | null) => runSingleAction(source, options.onCopyLocation)
+  const handleSetWallpaper = (resource: ResourceView | null) =>
+    runSingleAction(wallpaperCapableResource(resource), options.onSetWallpaper)
+  const handleStartRename = (resource: ResourceView | null) => runSingleAction(resource, options.onStartRename)
+  const handleTags = (resource: ResourceView | null) => runSingleAction(resource, options.onEditTags)
+  const handleDetail = (resource: ResourceView | null) => runSingleAction(resource, options.onDetail)
+  const handleRecover = (source: ResourceSourceView | null) => runSingleAction(source, options.onRecover)
 
   function handleDelete(resource: ResourceView | null) {
     if (isBatchContextMenu.value) {
@@ -194,18 +172,6 @@ export function useResourceListInteractions(options: UseResourceListInteractions
       return
     }
     if (resource) options.onDelete(resource)
-    contextMenu.close()
-  }
-
-  function handleDetail(resource: ResourceView | null) {
-    if (isBatchContextMenu.value) return
-    if (resource) options.onDetail(resource)
-    contextMenu.close()
-  }
-
-  function handleRecover(source: ResourceSourceView | null) {
-    if (isBatchContextMenu.value) return
-    if (source) options.onRecover(source)
     contextMenu.close()
   }
 

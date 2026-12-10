@@ -1,4 +1,4 @@
-import { createHighlighterCore, type HighlighterCore, type LanguageInput } from 'shiki/core'
+import { createHighlighterCore, type HighlighterCore, type LanguageInput, type ThemeInput } from 'shiki/core'
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
 
 import { visibleText } from './contract'
@@ -43,7 +43,9 @@ const RUNTIME_LANG_LOADERS = {
   yaml: () => import('shiki/langs/yaml.mjs')
 } as const satisfies Record<string, LanguageInput>
 
-type RuntimeLangId = keyof typeof RUNTIME_LANG_LOADERS
+export type RuntimeLangId = keyof typeof RUNTIME_LANG_LOADERS
+
+export const RUNTIME_LANG_IDS = Object.keys(RUNTIME_LANG_LOADERS) as readonly RuntimeLangId[]
 
 /** 常见语言别名与包管理器命令围栏别名，统一归一到 `RUNTIME_LANG_LOADERS` 的规范 ID。 */
 const RUNTIME_LANG_ALIASES: Record<string, RuntimeLangId> = {
@@ -74,10 +76,11 @@ const RUNTIME_LANG_ALIASES: Record<string, RuntimeLangId> = {
   patch: 'diff'
 }
 
-function normalizeRuntimeLang(lang: string): RuntimeLangId | undefined {
+function normalizeRuntimeLang(lang: string, extraLangLoaders?: Record<string, LanguageInput>): string | undefined {
   const key = lang.trim().toLowerCase()
   if (!key) return undefined
-  if (Object.hasOwn(RUNTIME_LANG_LOADERS, key)) return key as RuntimeLangId
+  if (extraLangLoaders && Object.hasOwn(extraLangLoaders, key)) return key
+  if (Object.hasOwn(RUNTIME_LANG_LOADERS, key)) return key
   return RUNTIME_LANG_ALIASES[key]
 }
 
@@ -89,21 +92,32 @@ function normalizeRuntimeLang(lang: string): RuntimeLangId | undefined {
  * 按需加载，未用到的语言不会被拉进内存。
  */
 let ready: Promise<HighlighterCore> | undefined
-const loadingLangs = new Map<RuntimeLangId, Promise<void>>()
+const loadingLangs = new Map<string, Promise<void>>()
+
+const DEFAULT_THEMES: ThemeInput[] = [import('shiki/themes/github-light.mjs'), import('shiki/themes/github-dark.mjs')]
 
 function highlighter(): Promise<HighlighterCore> {
   return (ready ??= createHighlighterCore({
-    themes: [import('shiki/themes/github-light.mjs'), import('shiki/themes/github-dark.mjs')],
+    themes: DEFAULT_THEMES,
     langs: [],
     engine: createJavaScriptRegexEngine()
   }))
 }
 
-async function ensureLanguageLoaded(hl: HighlighterCore, lang: RuntimeLangId): Promise<void> {
+async function ensureLanguageLoaded(
+  hl: HighlighterCore,
+  lang: string,
+  loader: LanguageInput,
+  sharedCache: boolean
+): Promise<void> {
   if (hl.getLoadedLanguages().includes(lang)) return
+  if (!sharedCache) {
+    await hl.loadLanguage(loader)
+    return
+  }
   let pending = loadingLangs.get(lang)
   if (!pending) {
-    pending = hl.loadLanguage(RUNTIME_LANG_LOADERS[lang]).catch(err => {
+    pending = hl.loadLanguage(loader).catch(err => {
       loadingLangs.delete(lang)
       throw err
     })
@@ -118,6 +132,10 @@ export interface RuntimeHighlightOptions {
    * 不触发语言加载；浏览器宿主用它把运行时着色收敛到自己声明的语言集合。
    */
   allowedLangs?: readonly string[]
+  /** 可选扩展语言加载器，按语言 ID 补充或覆盖内置按需加载表。 */
+  langLoaders?: Record<string, LanguageInput>
+  /** 可选扩展主题加载器；传入时使用独立 highlighter 实例加载自定义主题。 */
+  themeLoaders?: ThemeInput[]
 }
 
 export async function highlightRuntime(
@@ -125,19 +143,39 @@ export async function highlightRuntime(
   lang: string,
   options: RuntimeHighlightOptions = {}
 ): Promise<string> {
-  const canonical = normalizeRuntimeLang(lang)
+  const canonical = normalizeRuntimeLang(lang, options.langLoaders)
   if (!canonical) return plain(code)
   if (options.allowedLangs) {
-    const allowed = new Set(options.allowedLangs.map(normalizeRuntimeLang).filter(Boolean))
+    const allowed = new Set(
+      options.allowedLangs.map(item => normalizeRuntimeLang(item, options.langLoaders)).filter(Boolean)
+    )
     if (!allowed.has(canonical)) return plain(code)
   }
+  const customLoader =
+    options.langLoaders && Object.hasOwn(options.langLoaders, canonical) ? options.langLoaders[canonical] : undefined
+  const builtinLoader = Object.hasOwn(RUNTIME_LANG_LOADERS, canonical)
+    ? RUNTIME_LANG_LOADERS[canonical as RuntimeLangId]
+    : undefined
+  const loader = customLoader ?? builtinLoader
+  if (!loader) return plain(code)
+
+  const useScopedHighlighter = Boolean(options.themeLoaders?.length || customLoader)
+  let scopedHl: HighlighterCore | undefined
   try {
-    const hl = await highlighter()
-    await ensureLanguageLoaded(hl, canonical)
+    const hl = useScopedHighlighter
+      ? (scopedHl = await createHighlighterCore({
+          themes: options.themeLoaders?.length ? options.themeLoaders : DEFAULT_THEMES,
+          langs: [],
+          engine: createJavaScriptRegexEngine()
+        }))
+      : await highlighter()
+    await ensureLanguageLoaded(hl, canonical, loader, !useScopedHighlighter)
     const framed = framePre(codeToHtmlWithLineNumbers(hl, code, canonical), 'runtime')
     // 与生成期同一条自证，只是失败策略不同：原文被着色器改动时回退纯文本。
     return visibleText(framed) === code ? framed : plain(code)
   } catch {
     return plain(code)
+  } finally {
+    scopedHl?.dispose()
   }
 }

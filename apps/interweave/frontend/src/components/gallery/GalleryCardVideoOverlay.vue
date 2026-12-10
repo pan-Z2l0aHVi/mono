@@ -4,6 +4,8 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { releaseVideoElement } from '@/composables/useGalleryMediaControllers'
 import { formatMediaDuration } from '@/stores/gallery'
 
+import GalleryCardProgressTrack from './GalleryCardProgressTrack.vue'
+
 const props = defineProps<{
   active: boolean
   src: string
@@ -213,24 +215,7 @@ onBeforeUnmount(() => {
       >
         {{ scrubTargetTimeText }}
       </div>
-      <div class="relative w-full flex items-center">
-        <div
-          class="w-full rounded-full bg-(--wui-color-surface-secondary,#e4e4ec) overflow-hidden transition-[height] duration-150"
-          :class="scrubHovering ? 'h-2' : 'h-1'"
-        >
-          <div
-            class="h-full bg-(--wui-color-accent) rounded-full"
-            :style="{ width: `${displayedVideoProgress * 100}%` }"
-          />
-        </div>
-        <div
-          data-video-progress-thumb
-          aria-hidden="true"
-          class="wui-glass pointer-events-none absolute z-[2] top-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full [--wui-glass-corner-radius:8px] shadow-[inset_0_0_0_0.5px_rgba(255,255,255,0.78),inset_0_1px_1px_rgba(255,255,255,0.65),0_2px_8px_rgba(0,0,0,0.34)] transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
-          :class="scrubHovering ? 'scale-100' : 'scale-0'"
-          :style="{ left: `${displayedVideoProgress * 100}%` }"
-        />
-      </div>
+      <GalleryCardProgressTrack :progress="displayedVideoProgress" :active="scrubHovering" thumb-data-attr="video" />
     </div>
   </div>
 </template>

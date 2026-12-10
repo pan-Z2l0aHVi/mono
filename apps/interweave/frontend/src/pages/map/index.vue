@@ -635,9 +635,8 @@ const noopEditorRef = () => {}
 
 <style scoped>
 /*
- * 图谱周围渐进景深（方案 B：双层同心椭圆反相遮罩 + 顶栏轻量融色托底）。
- * 相比旧版 4 条矩形边框：减少 50% backdrop-filter 层数、彻底消除四角十字接缝，
- * 并锁定 z-index: 5（低于 MapCanvas z-10 聚焦胶囊与悬停提示条）。
+ * 图谱周围渐进景深：双层同心椭圆反相遮罩 + 顶栏轻量融色托底。
+ * 锁定 z-index: 5（低于 MapCanvas z-10 聚焦胶囊与悬停提示条）。
  */
 .map-dof-layer {
   pointer-events: none;

@@ -278,6 +278,20 @@ describe('settings store', () => {
     expect(store.loaded).toBe(true)
     expect(store.loadSettled).toBe(true)
   })
+
+  it('takeError() 提前消费加载错误后 loadSettled 仍保持 true', async () => {
+    const { runtime } = fakeRuntime(snapshot())
+    runtime.get = async () => {
+      throw new Error('config read failed')
+    }
+    const store = useSettingsStore()
+
+    await store.load(runtime)
+    expect(store.loadSettled).toBe(true)
+    expect(store.takeError()).toContain('config read failed')
+    expect(store.error).toBe('')
+    expect(store.loadSettled).toBe(true)
+  })
 })
 
 describe('accent foreground', () => {

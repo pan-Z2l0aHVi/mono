@@ -224,7 +224,7 @@ describe('SyncFoldersSettings', () => {
       expect(statusSpan.className).not.toContain('opacity-50')
       expect(statusSpan.parentElement?.className).not.toContain('opacity-50')
       const statusDot = statusSpan.querySelector<HTMLElement>('span')!
-      expect(statusDot.className).toContain('bg-(--wui-color-danger,#e43535)')
+      expect(statusDot.className).toContain('bg-(--wui-color-danger)')
 
       // 目录不可用时无法 focus 与 select，底部「-」保持禁用
       missingOption.click()

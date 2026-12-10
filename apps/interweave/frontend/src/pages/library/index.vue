@@ -143,7 +143,7 @@ const {
 } = useResourceActions()
 
 const eventSync = createLibraryEventSync(runtime, store, { reportError })
-const { isLoading, loadResources } = eventSync
+const { isLoading, loadFailed, loadResources } = eventSync
 
 // 页面级 overlay（详情/预览 drawer、各类 dialog）跟着壳的移动端判定走，不自己写断点。
 const { mobile } = storeToRefs(ui)
@@ -597,7 +597,7 @@ onMounted(() => {
       :can-go-back="canGoBack"
       :can-go-forward="canGoForward"
       :can-restore="canRestore"
-      :unavailable="!runtime.isAvailable"
+      :unavailable="!runtime.isAvailable || loadFailed"
       @update:search-query="store.searchQuery = $event"
       @update:filter-source="store.filterSource = $event"
       @update:filter-kind="store.filterKind = $event"

@@ -286,7 +286,7 @@ async function handleClearDeletedFiles() {
 
         <div
           v-if="manualExclusions.length === 0"
-          class="flex min-h-0 flex-1 items-center justify-center rounded-[18px] bg-(--wui-color-surface,#fff) px-4 py-6"
+          class="flex min-h-0 flex-1 items-center justify-center rounded-[18px] bg-(--wui-color-surface) px-4 py-6"
         >
           <web-ui-empty
             title="暂无排除项"
@@ -297,7 +297,7 @@ async function handleClearDeletedFiles() {
         <OverlayScrollbarsComponent
           v-else
           :options="appScrollbarsOptions"
-          class="min-h-0 flex-1 overflow-y-auto rounded-[18px] bg-(--wui-color-surface,#fff) [--app-scrollbar-padding-axis:12px]"
+          class="min-h-0 flex-1 overflow-y-auto rounded-[18px] bg-(--wui-color-surface) [--app-scrollbar-padding-axis:12px]"
         >
           <div
             v-for="item in manualExclusions"
@@ -353,7 +353,7 @@ async function handleClearDeletedFiles() {
 
         <div
           v-if="deletedFileExclusions.length === 0"
-          class="flex min-h-0 flex-1 items-center justify-center rounded-[18px] bg-(--wui-color-surface,#fff) px-4 py-6"
+          class="flex min-h-0 flex-1 items-center justify-center rounded-[18px] bg-(--wui-color-surface) px-4 py-6"
         >
           <web-ui-empty
             title="暂无已移除文件"
@@ -364,7 +364,7 @@ async function handleClearDeletedFiles() {
         <OverlayScrollbarsComponent
           v-else
           :options="appScrollbarsOptions"
-          class="min-h-0 flex-1 overflow-y-auto rounded-[18px] bg-(--wui-color-surface,#fff) [--app-scrollbar-padding-axis:12px]"
+          class="min-h-0 flex-1 overflow-y-auto rounded-[18px] bg-(--wui-color-surface) [--app-scrollbar-padding-axis:12px]"
         >
           <div
             v-for="item in deletedFileExclusions"

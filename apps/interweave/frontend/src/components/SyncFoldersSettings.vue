@@ -360,13 +360,13 @@ function statusSummary(folder: SyncFolderDTO): string {
 
 function statusDotClass(folder: SyncFolderDTO): string {
   const progress = progressByFolderId.value[folder.id]
-  if (progress?.syncing) return 'bg-(--wui-color-accent,#0088fe)'
+  if (progress?.syncing) return 'bg-(--wui-color-accent)'
   if (isMissingRoot(folder) || folder.status === 'paused_mass_delete') {
-    return 'bg-(--wui-color-danger,#e43535)'
+    return 'bg-(--wui-color-danger)'
   }
   if (!folder.enabled) return 'bg-(--wui-color-text-tertiary)'
-  if (folder.status === 'degraded') return 'bg-(--wui-color-warning,#e69500)'
-  return 'bg-(--wui-color-success,#18895e)'
+  if (folder.status === 'degraded') return 'bg-(--wui-color-warning)'
+  return 'bg-(--wui-color-success)'
 }
 
 function hasRecoverySection(folder: SyncFolderDTO): boolean {
@@ -386,7 +386,7 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
 
     <div
       v-if="!loading && folders.length === 0"
-      class="flex flex-1 items-center justify-center rounded-[18px] bg-(--wui-color-surface,#fff) px-4 py-6"
+      class="flex flex-1 items-center justify-center rounded-[18px] bg-(--wui-color-surface) px-4 py-6"
     >
       <web-ui-empty
         title="尚未添加同步文件夹"
@@ -414,7 +414,7 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
         :data-disabled="isMissingRoot(folder) ? '' : undefined"
         :aria-disabled="isMissingRoot(folder) ? 'true' : undefined"
         :aria-selected="!isMissingRoot(folder) && selectedFolderId === folder.id"
-        class="box-border flex cursor-default flex-col gap-1.5 rounded-[18px] bg-(--wui-color-surface,#fff) p-3 ring-2 ring-transparent transition-[box-shadow] duration-(--wui-duration-press)"
+        class="box-border flex cursor-default flex-col gap-1.5 rounded-[18px] bg-(--wui-color-surface) p-3 ring-2 ring-transparent transition-[box-shadow] duration-(--wui-duration-press)"
         :class="isMissingRoot(folder) ? '' : 'focus-within:ring-(--wui-color-accent)/45'"
         @click="selectFolder(folder)"
         @focusin="selectFolder(folder)"
