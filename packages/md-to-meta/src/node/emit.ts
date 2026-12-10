@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
-import { fail } from './errors'
+import { fail } from '../contract'
+
 import type { GeneratedFile } from './types'
 
 const CODEBLOCK_DIR = 'codeblock'

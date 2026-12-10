@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 
 import { LINE_NUMBER_CLASS, MDM_CODE_CLASS, visibleText } from '../contract'
-import { highlightRuntime, RUNTIME_LANG_IDS, type RuntimeLangId } from '../runtime-highlight'
+import { highlightRuntime, RUNTIME_LANG_IDS, type RuntimeLangId } from '../highlight/runtime'
 
 const SMOKE_SAMPLES: Record<RuntimeLangId, string> = {
   c: 'int main(void) { return 0; }\n',
@@ -35,7 +35,6 @@ const SMOKE_SAMPLES: Record<RuntimeLangId, string> = {
   xml: '<root><item id="1" /></root>\n',
   yaml: 'name: demo\nversion: 1\n'
 }
-
 describe('highlightRuntime', () => {
   it('按语言着色：双主题变量、行号槽与 .mdm-code 类名都并进输出', async () => {
     const html = await highlightRuntime('const answer = 42\n', 'ts')

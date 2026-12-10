@@ -1,4 +1,4 @@
-import { renderMetaModule } from '@greypan/md-to-meta'
+import { renderMetaModule } from '@greypan/md-to-meta/node'
 import type { ResolvedConfig, Rollup } from 'vite'
 import { describe, expect, it } from 'vite-plus/test'
 

@@ -1,8 +1,9 @@
 import { createHighlighterCore, type HighlighterCore, type LanguageInput, type ThemeInput } from 'shiki/core'
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
 
-import { visibleText } from './contract'
-import { codeToHtmlWithLineNumbers, framePre, plain, THEMES, type ThemePair } from './highlight-shared'
+import { visibleText } from '../contract'
+
+import { codeToHtmlWithLineNumbers, framePre, plain, THEMES, type ThemePair } from './shared'
 
 /**
  * 浏览器运行时允许按需加载的语言集合（规范 shiki 语言 ID -> 静态枚举的动态 import）。
@@ -85,7 +86,7 @@ function normalizeRuntimeLang(lang: string, extraLangLoaders?: Record<string, La
 }
 
 /**
- * 运行时高亮：与生成期共用同一条双主题 + 行号管线（`./highlight-shared`），只把失败策略从「报错」换成
+ * 运行时高亮：与生成期共用同一条双主题 + 行号管线（`./shared`），只把失败策略从「报错」换成
  * 「回退纯文本」——预览是尽力而为的展示面，任何失配都不该让预览崩掉。
  *
  * 单例 highlighter：基于 `shiki/core` + JS regex 引擎，仅打包两套主题与显式声明的 30 种语言 chunk，

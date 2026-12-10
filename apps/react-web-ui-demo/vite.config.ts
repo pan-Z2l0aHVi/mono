@@ -2,7 +2,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 import depsReload from '@greypan/deps-reload/vite'
-import { mdToMetaTheme, mdToMeta, type MdToMetaOptions } from '@greypan/md-to-meta'
+import { mdToMetaTheme, mdToMeta, type MdToMetaOptions } from '@greypan/md-to-meta/vite'
 import { devHttpsPlugin, testPorts } from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
 import tailwindcss from '@tailwindcss/vite'

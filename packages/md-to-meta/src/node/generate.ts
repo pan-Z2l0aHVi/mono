@@ -1,18 +1,58 @@
+import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 
 import { glob } from 'tinyglobby'
 
-import { fail } from './errors'
-import { highlight } from './highlight'
-import { parseMarkdown } from './markdown'
-import { sha256Prefix12 } from './node-hash'
-import { renderMetaModule, renderMetaTypes } from './render'
-import type { CodeFile, GenerateResult, GeneratedFile, ResolvedOptions } from './types'
+import { fail, type CodeFile } from '../contract'
+import { highlight } from '../highlight/node'
+import { parseMarkdown } from '../markdown'
 
-/** 插件配置里的 glob 允许带 `./`，tinyglobby 的 cwd 匹配不需要它。 */
+import { renderMetaModule, renderMetaTypes } from './render-meta'
+import type { GenerateResult, GeneratedFile, MdToMetaOptions, ResolvedOptions } from './types'
+
+/**
+ * 生成器的内容寻址哈希：sha256 前 12 位 hex，codeblock 文件名由它稳定。只在 Node 侧的生成路径
+ * 注入；`./browser` 与浏览器模块图不经此文件——`markdown.ts` 不静态依赖 `node:crypto`。
+ */
+export function sha256Prefix12(code: string): string {
+  return createHash('sha256').update(code).digest('hex').slice(0, 12)
+}
+
+/** 配置里的 glob 允许带 `./`，tinyglobby 的 cwd 匹配不需要它。 */
 function normalizePattern(pattern: string): string {
   return pattern.replace(/^\.\//, '')
+}
+
+function resolveGenerateOptions(root: string, options: MdToMetaOptions): ResolvedOptions {
+  return {
+    root,
+    input: typeof options.input === 'string' ? [options.input] : [...options.input],
+    output: path.resolve(root, options.output),
+    codeblock: {
+      moduleLangs: options.codeblock?.moduleLangs ? [...options.codeblock.moduleLangs] : [],
+      ...(options.codeblock?.derive ? { derive: options.codeblock.derive } : {})
+    }
+  }
+}
+
+/**
+ * 归一化单份或数组配置并校验 `output` 无重复：Vite 插件与 CLI 共用同一份口径。
+ */
+export function resolveGenerateOptionsList(
+  root: string,
+  options: MdToMetaOptions | readonly MdToMetaOptions[]
+): ResolvedOptions[] {
+  const list = Array.isArray(options) ? options : [options]
+  const resolvedList = list.map(item => resolveGenerateOptions(root, item))
+  const seenOutputs = new Set<string>()
+  for (const item of resolvedList) {
+    if (seenOutputs.has(item.output)) {
+      throw new Error(`md-to-meta: 存在重复的 output 目录：${item.output}`)
+    }
+    seenOutputs.add(item.output)
+  }
+  return resolvedList
 }
 
 /**

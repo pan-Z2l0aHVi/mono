@@ -1,10 +1,10 @@
 import { createHighlighter, type Highlighter } from 'shiki'
 
-import { visibleText } from './contract'
-import { fail } from './errors'
-import { codeToHtmlWithLineNumbers, framePre, plain, THEMES } from './highlight-shared'
+import { fail, visibleText } from '../contract'
 
-export { codeToHtmlWithLineNumbers, framePre, plain } from './highlight-shared'
+import { codeToHtmlWithLineNumbers, framePre, plain, THEMES } from './shared'
+
+export { codeToHtmlWithLineNumbers, framePre, plain } from './shared'
 
 let ready: Promise<Highlighter> | undefined
 

@@ -2,8 +2,8 @@ import path from 'node:path'
 
 import { describe, expect, it, vi } from 'vite-plus/test'
 
-import { CLI_USAGE, runCli, type CliDeps } from '../cli-run'
-import type { GenerateResult, MdToMetaOptions } from '../types'
+import { CLI_USAGE, runCli, type CliDeps } from '../node/cli'
+import type { GenerateResult, MdToMetaOptions } from '../node/types'
 
 const OPTIONS: MdToMetaOptions = { input: 'docs/*.md', output: 'src/generated' }
 const RESULT: GenerateResult = { files: [{ path: '/tmp/out/a.meta.js', content: '' }], output: '/tmp/out' }

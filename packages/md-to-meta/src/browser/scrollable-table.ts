@@ -2,7 +2,7 @@ const scrollableWrapObservers = new WeakMap<HTMLElement, ResizeObserver>()
 const DEFAULT_TABLE_REGION_LABEL = 'Scrollable table'
 
 /**
- * 同步横向滚动容器的键盘可聚焦性与无障碍语义：仅当内容横向溢出时设置
+ * 同步横向滚动表格容器的键盘可聚焦性与无障碍语义：仅当内容横向溢出时设置
  * `tabindex="0"`、`role="region"` 与可访问名称；无溢出时移除，避免桌面端
  * 引入多余的 Tab 停靠点或多余 landmark。
  */
