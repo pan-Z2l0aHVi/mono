@@ -1,9 +1,8 @@
-package repository_test
+package query_test
 
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -12,44 +11,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/repository"
+	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/query"
 	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/repository/migrations"
 )
-
-func TestCursorEncodeDecode(t *testing.T) {
-	rc := repository.RollupCursor{
-		Bucket: time.Date(2026, 12, 9, 14, 0, 0, 0, time.FixedZone("JST", 9*3600)),
-		App:    "web",
-		Event:  "page_view",
-	}
-	enc, err := repository.EncodeRollupCursor(rc)
-	if err != nil {
-		t.Fatalf("EncodeRollupCursor: %v", err)
-	}
-	dec, err := repository.DecodeRollupCursor(enc, repository.Granularity1h)
-	if err != nil {
-		t.Fatalf("DecodeRollupCursor(1h): %v", err)
-	}
-	if !dec.Bucket.Equal(rc.Bucket.UTC()) || dec.App != "web" || dec.Event != "page_view" {
-		t.Fatalf("decoded rollup cursor = %+v", dec)
-	}
-	if _, err := repository.DecodeRollupCursor(enc, repository.Granularity1d); !errors.Is(err, repository.ErrInvalidCursor) {
-		t.Fatalf("expected ErrInvalidCursor for non-midnight 1d cursor, got %v", err)
-	}
-
-	ec := repository.EventCursor{ClientTSMs: 1765274758000, CanonicalHash: "v1:abc"}
-	encE, err := repository.EncodeEventCursor(ec)
-	if err != nil {
-		t.Fatalf("EncodeEventCursor: %v", err)
-	}
-	decE, err := repository.DecodeEventCursor(encE)
-	if err != nil {
-		t.Fatalf("DecodeEventCursor: %v", err)
-	}
-	if decE.ClientTSMs != ec.ClientTSMs || decE.CanonicalHash != ec.CanonicalHash {
-		t.Fatalf("decoded event cursor = %+v", decE)
-	}
-}
 
 func openQueryTestPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
@@ -113,10 +77,12 @@ func openQueryTestPool(t *testing.T) *pgxpool.Pool {
 	return pool
 }
 
-func TestPgQueryStoreRollupsAndEventsPagination(t *testing.T) {
+func ptr(v string) *string { return &v }
+
+func TestPgServiceRollupsAndEventsPagination(t *testing.T) {
 	pool := openQueryTestPool(t)
 	ctx := context.Background()
-	store := repository.NewPgQueryStore(pool)
+	svc := query.NewPgService(pool)
 
 	h1 := time.Date(2026, 12, 8, 22, 0, 0, 0, time.UTC)
 	h2 := time.Date(2026, 12, 9, 1, 0, 0, 0, time.UTC)
@@ -142,12 +108,12 @@ func TestPgQueryStoreRollupsAndEventsPagination(t *testing.T) {
 		t.Fatalf("seed rollups_daily: %v", err)
 	}
 
-	// Paginate 1h rollups with limit=2.
-	page1, err := store.QueryRollups(ctx, repository.RollupFilter{
-		Granularity: repository.Granularity1h,
-		From:        h1,
-		To:          h2.Add(time.Hour),
-		Limit:       2,
+	// Paginate 1h rollups with limit=2 using opaque NextCursor.
+	page1, err := svc.QueryRollups(ctx, query.RollupRequest{
+		Granularity: string(query.Granularity1h),
+		From:        h1.Format(time.RFC3339),
+		To:          h2.Add(time.Hour).Format(time.RFC3339),
+		Limit:       ptr("2"),
 	})
 	if err != nil {
 		t.Fatalf("QueryRollups(1h) page1: %v", err)
@@ -155,16 +121,12 @@ func TestPgQueryStoreRollupsAndEventsPagination(t *testing.T) {
 	if len(page1.Items) != 2 || page1.NextCursor == "" {
 		t.Fatalf("unexpected page1: %+v", page1)
 	}
-	cur1, err := repository.DecodeRollupCursor(page1.NextCursor, repository.Granularity1h)
-	if err != nil {
-		t.Fatalf("decode page1 cursor: %v", err)
-	}
-	page2, err := store.QueryRollups(ctx, repository.RollupFilter{
-		Granularity: repository.Granularity1h,
-		From:        h1,
-		To:          h2.Add(time.Hour),
-		Limit:       2,
-		Cursor:      cur1,
+	page2, err := svc.QueryRollups(ctx, query.RollupRequest{
+		Granularity: string(query.Granularity1h),
+		From:        h1.Format(time.RFC3339),
+		To:          h2.Add(time.Hour).Format(time.RFC3339),
+		Limit:       ptr("2"),
+		Cursor:      ptr(page1.NextCursor),
 	})
 	if err != nil {
 		t.Fatalf("QueryRollups(1h) page2: %v", err)
@@ -174,13 +136,12 @@ func TestPgQueryStoreRollupsAndEventsPagination(t *testing.T) {
 	}
 
 	// Filter 1d rollups by explicit empty app="".
-	emptyApp := ""
-	dailyEmptyApp, err := store.QueryRollups(ctx, repository.RollupFilter{
-		Granularity: repository.Granularity1d,
-		From:        d1,
-		To:          d2.AddDate(0, 0, 1),
-		App:         &emptyApp,
-		Limit:       10,
+	dailyEmptyApp, err := svc.QueryRollups(ctx, query.RollupRequest{
+		Granularity: string(query.Granularity1d),
+		From:        d1.Format("2006-01-02"),
+		To:          d2.AddDate(0, 0, 1).Format("2006-01-02"),
+		App:         ptr(""),
+		Limit:       ptr("10"),
 	})
 	if err != nil {
 		t.Fatalf("QueryRollups(1d, app=''): %v", err)
@@ -192,7 +153,6 @@ func TestPgQueryStoreRollupsAndEventsPagination(t *testing.T) {
 	// Seed cleaned_events across 2026-12-08 and 2026-12-09.
 	t1 := time.Date(2026, 12, 8, 22, 10, 0, 0, time.UTC)
 	t2 := time.Date(2026, 12, 9, 1, 15, 0, 0, time.UTC)
-	t3 := time.Date(2026, 12, 9, 1, 15, 0, 0, time.UTC) // same ts, different hash
 	_, err = pool.Exec(ctx, `
 		INSERT INTO cleaned_events (event_day, canonical_hash, raw_id, event, app, client_ts_ms, received_at, clock_skewed, payload) VALUES
 			($1, 'v1:aaa', 1, 'pv', '', $2, $3, false, '{"k":1}'::jsonb),
@@ -202,12 +162,11 @@ func TestPgQueryStoreRollupsAndEventsPagination(t *testing.T) {
 	if err != nil {
 		t.Fatalf("seed cleaned_events: %v", err)
 	}
-	_ = t3
 
-	evPage1, err := store.QueryEvents(ctx, repository.EventFilter{
-		From:  t1,
-		To:    t2.Add(time.Minute),
-		Limit: 2,
+	evPage1, err := svc.QueryEvents(ctx, query.EventRequest{
+		From:  t1.Format(time.RFC3339),
+		To:    t2.Add(time.Minute).Format(time.RFC3339),
+		Limit: ptr("2"),
 	})
 	if err != nil {
 		t.Fatalf("QueryEvents page1: %v", err)
@@ -220,15 +179,11 @@ func TestPgQueryStoreRollupsAndEventsPagination(t *testing.T) {
 		t.Fatalf("unexpected evPage1 order: %+v", evPage1.Items)
 	}
 
-	evCur, err := repository.DecodeEventCursor(evPage1.NextCursor)
-	if err != nil {
-		t.Fatalf("decode evPage1 cursor: %v", err)
-	}
-	evPage2, err := store.QueryEvents(ctx, repository.EventFilter{
-		From:   t1,
-		To:     t2.Add(time.Minute),
-		Limit:  2,
-		Cursor: evCur,
+	evPage2, err := svc.QueryEvents(ctx, query.EventRequest{
+		From:   t1.Format(time.RFC3339),
+		To:     t2.Add(time.Minute).Format(time.RFC3339),
+		Limit:  ptr("2"),
+		Cursor: ptr(evPage1.NextCursor),
 	})
 	if err != nil {
 		t.Fatalf("QueryEvents page2: %v", err)
@@ -241,36 +196,16 @@ func TestPgQueryStoreRollupsAndEventsPagination(t *testing.T) {
 		t.Fatalf("unexpected payload in evPage2: %s", string(evPage2.Items[0].Payload))
 	}
 
-	skewTrue := true
-	skewedOnly, err := store.QueryEvents(ctx, repository.EventFilter{
-		From:        t1,
-		To:          t2.Add(time.Minute),
-		ClockSkewed: &skewTrue,
-		Limit:       10,
+	skewedOnly, err := svc.QueryEvents(ctx, query.EventRequest{
+		From:        t1.Format(time.RFC3339),
+		To:          t2.Add(time.Minute).Format(time.RFC3339),
+		ClockSkewed: ptr("true"),
+		Limit:       ptr("10"),
 	})
 	if err != nil {
 		t.Fatalf("QueryEvents skewed: %v", err)
 	}
 	if len(skewedOnly.Items) != 1 || skewedOnly.Items[0].CanonicalHash != "v1:bbb" {
 		t.Fatalf("unexpected skewedOnly: %+v", skewedOnly)
-	}
-}
-
-func TestCeilUnixMilli(t *testing.T) {
-	t.Parallel()
-
-	exact := time.Date(2026, 12, 1, 0, 0, 0, 500_000_000, time.UTC)
-	if got, want := repository.CeilUnixMilli(exact), exact.UnixMilli(); got != want {
-		t.Fatalf("exact ms: got %d, want %d", got, want)
-	}
-
-	subLow := time.Date(2026, 12, 1, 0, 0, 0, 500_000_001, time.UTC)
-	if got, want := repository.CeilUnixMilli(subLow), exact.UnixMilli()+1; got != want {
-		t.Fatalf("sub-ms +1ns: got %d, want %d", got, want)
-	}
-
-	subHigh := time.Date(2026, 12, 1, 0, 0, 0, 500_999_999, time.UTC)
-	if got, want := repository.CeilUnixMilli(subHigh), exact.UnixMilli()+1; got != want {
-		t.Fatalf("sub-ms +999999ns: got %d, want %d", got, want)
 	}
 }

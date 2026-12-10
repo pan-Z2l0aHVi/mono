@@ -293,8 +293,12 @@ func TestCleanWorkerDedupeRollupsDeadLetterAndLeaderFailover(t *testing.T) {
 	}
 
 	// Re-run replay immediately -> ON CONFLICT DO NOTHING RETURNING returns 0 rows, so rollups remain 2.
-	if _, err := worker.ReplayWithConn(ctx, conn2.Conn(), cln, worker.ReplayOptions{FromID: 1, ToID: 100, BatchSize: 2}, nil); err != nil {
+	res2, err := worker.ReplayWithConn(ctx, conn2.Conn(), cln, worker.ReplayOptions{FromID: 1, ToID: 100, BatchSize: 2}, nil)
+	if err != nil {
 		t.Fatalf("second ReplayWithConn failed: %v", err)
+	}
+	if res2.CleanedRows != 0 {
+		t.Fatalf("second idempotent replay CleanedRows = %d, want 0", res2.CleanedRows)
 	}
 	if err := pool.QueryRow(ctx, `SELECT COALESCE(SUM(event_count), 0) FROM rollups_hourly`).Scan(&hourlyTotal); err != nil {
 		t.Fatalf("query rollups_hourly after replay: %v", err)

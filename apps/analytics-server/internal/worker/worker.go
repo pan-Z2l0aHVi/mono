@@ -1,18 +1,17 @@
-// cspell:ignore bytea jsonb timestamptz
+// cspell:ignore pgcoord
 package worker
 
 import (
 	"context"
 	"fmt"
 	"log/slog"
-	"sort"
 	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/cleaner"
-	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/repository/migrations"
+	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/pgcoord"
 )
 
 const (
@@ -36,11 +35,11 @@ type Config struct {
 }
 
 type CleanWorker struct {
-	pool    *pgxpool.Pool
-	cleaner *cleaner.Cleaner
-	cfg     Config
-	logger  *slog.Logger
-	now     func() time.Time
+	pool     *pgxpool.Pool
+	pipeline *batchPipeline
+	cfg      Config
+	logger   *slog.Logger
+	now      func() time.Time
 
 	role    atomic.Value // string: RoleStandby | RoleLeader
 	healthy atomic.Bool
@@ -60,11 +59,11 @@ func NewCleanWorker(pool *pgxpool.Pool, cln *cleaner.Cleaner, cfg Config, logger
 		cfg.PartitionEnsureInterval = defaultPartitionEnsureInterval
 	}
 	w := &CleanWorker{
-		pool:    pool,
-		cleaner: cln,
-		cfg:     cfg,
-		logger:  logger,
-		now:     time.Now,
+		pool:     pool,
+		pipeline: newBatchPipeline(cln),
+		cfg:      cfg,
+		logger:   logger,
+		now:      time.Now,
 	}
 	w.role.Store(RoleStandby)
 	return w
@@ -82,8 +81,8 @@ func (w *CleanWorker) Healthy() bool {
 }
 
 // Run executes the leader election and batch cleaning loop until ctx is canceled.
-// The leader holds WorkerLeaderLockID on a single persistent *pgxpool.Conn and runs
-// all batch transactions and periodic EnsurePartitions directly on that same connection.
+// The leader holds a pgcoord.LeaderLease on a single persistent session and runs
+// all batch transactions and periodic EnsurePartitions directly on that lease.
 func (w *CleanWorker) Run(ctx context.Context) error {
 	defer func() {
 		w.role.Store(RoleStandby)
@@ -92,29 +91,13 @@ func (w *CleanWorker) Run(ctx context.Context) error {
 
 	backoff := initialBackoff
 	for ctx.Err() == nil {
-		conn, err := w.pool.Acquire(ctx)
+		lease, acquired, err := pgcoord.TryAcquireLeader(ctx, w.pool, w.logger)
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil
 			}
 			w.healthy.Store(false)
-			w.logger.Warn("worker failed to acquire db connection", "error", err)
-			if !sleepCtx(ctx, backoff) {
-				return nil
-			}
-			backoff = nextBackoff(backoff)
-			continue
-		}
-
-		var acquired bool
-		err = conn.QueryRow(ctx, `SELECT pg_try_advisory_lock($1)`, migrations.WorkerLeaderLockID).Scan(&acquired)
-		if err != nil {
-			destroyConn(conn)
-			if ctx.Err() != nil {
-				return nil
-			}
-			w.healthy.Store(false)
-			w.logger.Warn("worker failed to try advisory lock", "error", err)
+			w.logger.Warn("worker failed to acquire leader lease", "error", err)
 			if !sleepCtx(ctx, backoff) {
 				return nil
 			}
@@ -127,7 +110,6 @@ func (w *CleanWorker) Run(ctx context.Context) error {
 
 		if !acquired {
 			w.role.Store(RoleStandby)
-			conn.Release()
 			if !sleepCtx(ctx, w.cfg.PollInterval) {
 				return nil
 			}
@@ -136,35 +118,32 @@ func (w *CleanWorker) Run(ctx context.Context) error {
 
 		w.role.Store(RoleLeader)
 		w.logger.Info("clean worker acquired leader lock")
-		w.runLeaderLoop(ctx, conn)
+		w.runLeaderLoop(ctx, lease)
 		w.role.Store(RoleStandby)
-		releaseLeaderConn(conn, w.logger)
+		lease.Release()
 	}
 
 	return nil
 }
 
-func (w *CleanWorker) runLeaderLoop(ctx context.Context, conn *pgxpool.Conn) {
+func (w *CleanWorker) runLeaderLoop(ctx context.Context, lease *pgcoord.LeaderLease) {
 	var lastPartitionEnsure time.Time
 	backoff := initialBackoff
 
 	for ctx.Err() == nil {
 		now := w.now().UTC()
 		if lastPartitionEnsure.IsZero() || now.Sub(lastPartitionEnsure) >= w.cfg.PartitionEnsureInterval {
-			if err := migrations.EnsurePartitions(
+			if err := lease.EnsurePartitions(
 				ctx,
-				conn.Conn(),
 				now,
 				w.cfg.PartitionLookbackMonths,
 				w.cfg.PartitionLookaheadMonths,
-				true,
-				w.logger,
 			); err != nil {
 				if ctx.Err() != nil {
 					return
 				}
 				w.logger.Warn("leader periodic EnsurePartitions failed", "error", err)
-				if conn.Conn().IsClosed() {
+				if lease.Conn().IsClosed() {
 					return
 				}
 			} else {
@@ -172,18 +151,18 @@ func (w *CleanWorker) runLeaderLoop(ctx context.Context, conn *pgxpool.Conn) {
 			}
 		}
 
-		processed, err := w.processOneBatch(ctx, conn)
+		processed, err := w.processOneBatch(ctx, lease.Conn())
 		if err != nil {
 			if ctx.Err() != nil {
 				return
 			}
 			w.logger.Error("clean worker batch failed", "error", err)
-			if conn.Conn().IsClosed() {
+			if lease.Conn().IsClosed() {
 				w.healthy.Store(false)
 				return
 			}
 			pingCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
-			pingErr := conn.Ping(pingCtx)
+			pingErr := lease.Conn().Ping(pingCtx)
 			cancel()
 			if pingErr != nil {
 				w.healthy.Store(false)
@@ -205,7 +184,7 @@ func (w *CleanWorker) runLeaderLoop(ctx context.Context, conn *pgxpool.Conn) {
 	}
 }
 
-func (w *CleanWorker) processOneBatch(ctx context.Context, conn *pgxpool.Conn) (int, error) {
+func (w *CleanWorker) processOneBatch(ctx context.Context, conn *pgx.Conn) (int, error) {
 	tx, err := conn.Begin(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("begin clean batch tx: %w", err)
@@ -239,12 +218,9 @@ func (w *CleanWorker) processOneBatch(ctx context.Context, conn *pgxpool.Conn) (
 		return 0, nil
 	}
 
-	cleaned, deadLetters := cleanAndPreDedupe(w.cleaner, rows)
-	if err := insertCleanedBatch(ctx, tx, cleaned); err != nil {
-		return 0, fmt.Errorf("insert cleaned_events: %w", err)
-	}
-	if err := upsertDeadLettersBatch(ctx, tx, deadLetters); err != nil {
-		return 0, fmt.Errorf("upsert dead letters: %w", err)
+	stats, err := w.pipeline.processTx(ctx, tx, rows, false)
+	if err != nil {
+		return 0, err
 	}
 
 	lastRow := rows[len(rows)-1]
@@ -272,9 +248,10 @@ func (w *CleanWorker) processOneBatch(ctx context.Context, conn *pgxpool.Conn) (
 
 	w.logger.Debug(
 		"processed clean worker batch",
-		"raw_count", len(rows),
-		"cleaned_candidates", len(cleaned),
-		"dead_letters", len(deadLetters),
+		"raw_count", stats.Scanned,
+		"cleaned_candidates", stats.CandidateCleaned,
+		"cleaned_inserted", stats.InsertedCleaned,
+		"dead_letters", stats.DeadLetters,
 		"last_raw_id", lastRow.ID,
 	)
 	return len(rows), nil
@@ -307,275 +284,6 @@ func fetchRawBatch(ctx context.Context, tx pgx.Tx, windowStart time.Time, lastTx
 		return nil, err
 	}
 	return result, nil
-}
-
-type dedupeKey struct {
-	eventDay      string
-	canonicalHash string
-}
-
-// cleanAndPreDedupe cleans each raw row and deduplicates identical (event_day, canonical_hash)
-// entries in memory, deterministically keeping the lowest raw_id.
-func cleanAndPreDedupe(cln *cleaner.Cleaner, rows []cleaner.RawRow) ([]cleaner.CleanedEvent, []cleaner.DeadLetter) {
-	sorted := make([]cleaner.RawRow, len(rows))
-	copy(sorted, rows)
-	sort.Slice(sorted, func(i, j int) bool { return sorted[i].ID < sorted[j].ID })
-
-	cleaned := make([]cleaner.CleanedEvent, 0, len(sorted))
-	deadLetters := make([]cleaner.DeadLetter, 0)
-	seen := make(map[dedupeKey]struct{}, len(sorted))
-
-	for _, row := range sorted {
-		ev, dl := cln.Clean(row)
-		if dl != nil {
-			deadLetters = append(deadLetters, *dl)
-			continue
-		}
-		key := dedupeKey{
-			eventDay:      ev.EventDay.Format("2006-01-02"),
-			canonicalHash: ev.CanonicalHash,
-		}
-		if _, dup := seen[key]; dup {
-			continue
-		}
-		seen[key] = struct{}{}
-		cleaned = append(cleaned, ev)
-	}
-	return cleaned, deadLetters
-}
-
-type rollupInput struct {
-	ClientTSMs int64
-	App        string
-	Event      string
-}
-
-type rollupKey struct {
-	Bucket time.Time
-	App    string
-	Event  string
-}
-
-type rollupRow struct {
-	Bucket time.Time
-	App    string
-	Event  string
-	Count  int64
-}
-
-func insertCleanedBatch(ctx context.Context, tx pgx.Tx, events []cleaner.CleanedEvent) error {
-	if len(events) == 0 {
-		return nil
-	}
-
-	eventDays := make([]time.Time, len(events))
-	hashes := make([]string, len(events))
-	rawIDs := make([]int64, len(events))
-	evNames := make([]string, len(events))
-	apps := make([]string, len(events))
-	clientTS := make([]int64, len(events))
-	receivedAt := make([]time.Time, len(events))
-	clockSkewed := make([]bool, len(events))
-	payloads := make([][]byte, len(events))
-
-	for i, ev := range events {
-		eventDays[i] = ev.EventDay
-		hashes[i] = ev.CanonicalHash
-		rawIDs[i] = ev.RawID
-		evNames[i] = ev.Event
-		apps[i] = ev.App
-		clientTS[i] = ev.ClientTSMs
-		receivedAt[i] = ev.ReceivedAt
-		clockSkewed[i] = ev.ClockSkewed
-		payloads[i] = ev.Payload
-	}
-
-	pgRows, err := tx.Query(ctx, `
-		INSERT INTO cleaned_events (
-			event_day, canonical_hash, raw_id, event, app,
-			client_ts_ms, received_at, clock_skewed, payload
-		)
-		SELECT *
-		FROM UNNEST(
-			$1::date[], $2::text[], $3::bigint[], $4::text[], $5::text[],
-			$6::bigint[], $7::timestamptz[], $8::boolean[], $9::jsonb[]
-		)
-		ON CONFLICT (event_day, canonical_hash) DO NOTHING
-		RETURNING client_ts_ms, app, event
-	`, eventDays, hashes, rawIDs, evNames, apps, clientTS, receivedAt, clockSkewed, payloads)
-	if err != nil {
-		return err
-	}
-
-	inserted := make([]rollupInput, 0, len(events))
-	for pgRows.Next() {
-		var r rollupInput
-		if err := pgRows.Scan(&r.ClientTSMs, &r.App, &r.Event); err != nil {
-			pgRows.Close()
-			return err
-		}
-		inserted = append(inserted, r)
-	}
-	if err := pgRows.Err(); err != nil {
-		pgRows.Close()
-		return err
-	}
-	pgRows.Close()
-
-	return upsertRollupsBatch(ctx, tx, inserted)
-}
-
-func upsertRollupsBatch(ctx context.Context, tx pgx.Tx, inserted []rollupInput) error {
-	if len(inserted) == 0 {
-		return nil
-	}
-
-	hourlyMap := make(map[rollupKey]int64, len(inserted))
-	dailyMap := make(map[rollupKey]int64, len(inserted))
-
-	for _, r := range inserted {
-		ts := time.UnixMilli(r.ClientTSMs).UTC()
-		hourBucket := ts.Truncate(time.Hour)
-		dayBucket := time.Date(ts.Year(), ts.Month(), ts.Day(), 0, 0, 0, 0, time.UTC)
-
-		hourlyMap[rollupKey{Bucket: hourBucket, App: r.App, Event: r.Event}]++
-		dailyMap[rollupKey{Bucket: dayBucket, App: r.App, Event: r.Event}]++
-	}
-
-	hourlyRows := sortedRollupRows(hourlyMap)
-	hourlyBuckets := make([]time.Time, len(hourlyRows))
-	hourlyApps := make([]string, len(hourlyRows))
-	hourlyEvents := make([]string, len(hourlyRows))
-	hourlyCounts := make([]int64, len(hourlyRows))
-	for i, row := range hourlyRows {
-		hourlyBuckets[i] = row.Bucket
-		hourlyApps[i] = row.App
-		hourlyEvents[i] = row.Event
-		hourlyCounts[i] = row.Count
-	}
-
-	if _, err := tx.Exec(ctx, `
-		INSERT INTO rollups_hourly (bucket_utc, app, event, event_count)
-		SELECT *
-		FROM UNNEST($1::timestamptz[], $2::text[], $3::text[], $4::bigint[])
-		ON CONFLICT (bucket_utc, app, event) DO UPDATE SET
-			event_count = rollups_hourly.event_count + EXCLUDED.event_count,
-			updated_at  = now()
-	`, hourlyBuckets, hourlyApps, hourlyEvents, hourlyCounts); err != nil {
-		return fmt.Errorf("upsert rollups_hourly: %w", err)
-	}
-
-	dailyRows := sortedRollupRows(dailyMap)
-	dailyBuckets := make([]time.Time, len(dailyRows))
-	dailyApps := make([]string, len(dailyRows))
-	dailyEvents := make([]string, len(dailyRows))
-	dailyCounts := make([]int64, len(dailyRows))
-	for i, row := range dailyRows {
-		dailyBuckets[i] = row.Bucket
-		dailyApps[i] = row.App
-		dailyEvents[i] = row.Event
-		dailyCounts[i] = row.Count
-	}
-
-	if _, err := tx.Exec(ctx, `
-		INSERT INTO rollups_daily (bucket_date, app, event, event_count)
-		SELECT *
-		FROM UNNEST($1::date[], $2::text[], $3::text[], $4::bigint[])
-		ON CONFLICT (bucket_date, app, event) DO UPDATE SET
-			event_count = rollups_daily.event_count + EXCLUDED.event_count,
-			updated_at  = now()
-	`, dailyBuckets, dailyApps, dailyEvents, dailyCounts); err != nil {
-		return fmt.Errorf("upsert rollups_daily: %w", err)
-	}
-
-	return nil
-}
-
-func sortedRollupRows(m map[rollupKey]int64) []rollupRow {
-	rows := make([]rollupRow, 0, len(m))
-	for k, count := range m {
-		rows = append(rows, rollupRow{
-			Bucket: k.Bucket,
-			App:    k.App,
-			Event:  k.Event,
-			Count:  count,
-		})
-	}
-	sort.Slice(rows, func(i, j int) bool {
-		if !rows[i].Bucket.Equal(rows[j].Bucket) {
-			return rows[i].Bucket.Before(rows[j].Bucket)
-		}
-		if rows[i].App != rows[j].App {
-			return rows[i].App < rows[j].App
-		}
-		return rows[i].Event < rows[j].Event
-	})
-	return rows
-}
-
-func upsertDeadLettersBatch(ctx context.Context, tx pgx.Tx, deadLetters []cleaner.DeadLetter) error {
-	if len(deadLetters) == 0 {
-		return nil
-	}
-
-	rawIDs := make([]int64, len(deadLetters))
-	receivedAt := make([]time.Time, len(deadLetters))
-	codes := make([]string, len(deadLetters))
-	details := make([]string, len(deadLetters))
-	rawEvents := make([]string, len(deadLetters))
-	clientTS := make([]int64, len(deadLetters))
-	rawPayloads := make([][]byte, len(deadLetters))
-
-	for i, dl := range deadLetters {
-		rawIDs[i] = dl.RawID
-		receivedAt[i] = dl.ReceivedAt
-		codes[i] = dl.ErrorCode
-		details[i] = dl.ErrorDetail
-		rawEvents[i] = dl.RawEvent
-		clientTS[i] = dl.ClientTSMs
-		rawPayloads[i] = dl.RawPayload
-	}
-
-	_, err := tx.Exec(ctx, `
-		INSERT INTO raw_event_dead_letters (
-			raw_id, received_at, error_code, error_detail, raw_event, client_ts_ms, raw_payload
-		)
-		SELECT *
-		FROM UNNEST(
-			$1::bigint[], $2::timestamptz[], $3::text[], $4::text[], $5::text[], $6::bigint[], $7::bytea[]
-		)
-		ON CONFLICT (raw_id) DO UPDATE SET
-			received_at  = EXCLUDED.received_at,
-			error_code   = EXCLUDED.error_code,
-			error_detail = EXCLUDED.error_detail,
-			raw_event    = EXCLUDED.raw_event,
-			client_ts_ms = EXCLUDED.client_ts_ms,
-			raw_payload  = EXCLUDED.raw_payload,
-			failed_at    = now()
-	`, rawIDs, receivedAt, codes, details, rawEvents, clientTS, rawPayloads)
-	return err
-}
-
-func releaseLeaderConn(conn *pgxpool.Conn, logger *slog.Logger) {
-	if conn.Conn().IsClosed() {
-		conn.Release()
-		return
-	}
-	unlockCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if _, err := conn.Exec(unlockCtx, `SELECT pg_advisory_unlock($1)`, migrations.WorkerLeaderLockID); err != nil {
-		logger.Warn("failed to unlock worker leader advisory lock; closing connection", "error", err)
-		destroyConn(conn)
-		return
-	}
-	conn.Release()
-}
-
-func destroyConn(conn *pgxpool.Conn) {
-	closeCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-	_ = conn.Conn().Close(closeCtx)
-	conn.Release()
 }
 
 func nextBackoff(current time.Duration) time.Duration {

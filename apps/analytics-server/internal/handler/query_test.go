@@ -3,54 +3,56 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/repository"
+	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/middleware"
+	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/query"
 )
 
 func init() {
 	gin.SetMode(gin.TestMode)
 }
 
-type stubQueryStore struct {
-	lastRollupFilter repository.RollupFilter
-	lastEventFilter  repository.EventFilter
-	rollupPage       repository.RollupPage
-	eventPage        repository.EventPage
+type stubQueryExecutor struct {
+	lastRollupFilter query.RollupFilter
+	lastEventFilter  query.EventFilter
+	rollupPage       query.RollupPage
+	eventPage        query.EventPage
+	err              error
 }
 
-func (s *stubQueryStore) QueryRollups(_ context.Context, filter repository.RollupFilter) (repository.RollupPage, error) {
+func (s *stubQueryExecutor) FetchRollups(_ context.Context, filter query.RollupFilter) (query.RollupPage, error) {
 	s.lastRollupFilter = filter
-	if s.rollupPage.Items == nil {
-		return repository.RollupPage{Items: []repository.RollupItem{}}, nil
+	if s.err != nil {
+		return query.RollupPage{}, s.err
 	}
 	return s.rollupPage, nil
 }
 
-func (s *stubQueryStore) QueryEvents(_ context.Context, filter repository.EventFilter) (repository.EventPage, error) {
+func (s *stubQueryExecutor) FetchEvents(_ context.Context, filter query.EventFilter) (query.EventPage, error) {
 	s.lastEventFilter = filter
-	if s.eventPage.Items == nil {
-		return repository.EventPage{Items: []repository.EventItem{}}, nil
+	if s.err != nil {
+		return query.EventPage{}, s.err
 	}
 	return s.eventPage, nil
 }
 
-func newTestQueryEngine(store repository.QueryStore, token string) *gin.Engine {
+func newTestQueryEngine(exec query.Executor, token string) *gin.Engine {
 	r := gin.New()
-	h := NewQueryHandler(store, nil)
-	g := r.Group("/v1", BearerAuth(token))
+	h := NewQueryHandler(query.NewService(exec), nil)
+	g := r.Group("/v1", middleware.BearerAuth(token))
 	g.GET("/rollups", h.HandleRollups)
 	g.GET("/events", h.HandleEvents)
 	return r
 }
 
 func TestBearerAuth(t *testing.T) {
-	store := &stubQueryStore{}
-	r := newTestQueryEngine(store, "super-secret")
+	exec := &stubQueryExecutor{}
+	r := newTestQueryEngine(exec, "super-secret")
 
 	cases := []struct {
 		name       string
@@ -79,94 +81,52 @@ func TestBearerAuth(t *testing.T) {
 	}
 }
 
-func TestHandleRollupsValidationAndAppFilter(t *testing.T) {
-	store := &stubQueryStore{}
-	r := newTestQueryEngine(store, "tok")
+func TestHandleRollupsHTTPBindingAndErrorMapping(t *testing.T) {
+	exec := &stubQueryExecutor{}
+	r := newTestQueryEngine(exec, "tok")
 
-	badRequests := []string{
-		"/v1/rollups",
-		"/v1/rollups?granularity=5m&from=2026-12-01&to=2026-12-02",
-		"/v1/rollups?granularity=1d&from=2026-12-02&to=2026-12-02",
-		"/v1/rollups?granularity=1d&from=2026-12-03&to=2026-12-02",
-		"/v1/rollups?granularity=1d&from=2025-01-01&to=2026-01-03",                     // > 366d
-		"/v1/rollups?granularity=1h&from=2026-12-01T00:30:00Z&to=2026-12-01T02:00:00Z", // non-hour
-		"/v1/rollups?granularity=1h&from=2026-11-01T00:00:00Z&to=2026-12-03T00:00:00Z", // > 31d
-		"/v1/rollups?granularity=1d&from=2026-12-01&to=2026-12-02&limit=0",
-		"/v1/rollups?granularity=1d&from=2026-12-01&to=2026-12-02&limit=2001",
-		"/v1/rollups?granularity=1d&from=2026-12-01&to=2026-12-02&cursor=",
-		"/v1/rollups?granularity=1d&from=2026-12-01&to=2026-12-02&cursor=not-valid-b64",
+	// Validation error -> 400 invalid_query.
+	reqBad := httptest.NewRequest(http.MethodGet, "/v1/rollups?granularity=5m&from=2026-12-01&to=2026-12-02", nil)
+	reqBad.Header.Set("Authorization", "Bearer tok")
+	recBad := httptest.NewRecorder()
+	r.ServeHTTP(recBad, reqBad)
+	if recBad.Code != http.StatusBadRequest {
+		t.Fatalf("bad request status=%d body=%s, want 400", recBad.Code, recBad.Body.String())
 	}
 
-	for _, path := range badRequests {
-		req := httptest.NewRequest(http.MethodGet, path, nil)
-		req.Header.Set("Authorization", "Bearer tok")
-		rec := httptest.NewRecorder()
-		r.ServeHTTP(rec, req)
-		if rec.Code != http.StatusBadRequest {
-			t.Fatalf("GET %s status=%d body=%s, want 400", path, rec.Code, rec.Body.String())
-		}
-	}
-
-	// Mismatched 1h cursor on 1d endpoint must be rejected.
-	c1h, _ := repository.EncodeRollupCursor(repository.RollupCursor{
-		Bucket: time.Date(2026, 12, 1, 5, 0, 0, 0, time.UTC),
-		App:    "web",
-		Event:  "pv",
-	})
-	reqMismatch := httptest.NewRequest(http.MethodGet, "/v1/rollups?granularity=1d&from=2026-12-01&to=2026-12-02&cursor="+c1h, nil)
-	reqMismatch.Header.Set("Authorization", "Bearer tok")
-	recMismatch := httptest.NewRecorder()
-	r.ServeHTTP(recMismatch, reqMismatch)
-	if recMismatch.Code != http.StatusBadRequest {
-		t.Fatalf("mismatched cursor status=%d, want 400", recMismatch.Code)
-	}
-
-	// Omitted app -> nil; ?app= -> empty string pointer; ?app=web -> "web" pointer.
-	reqOmitted := httptest.NewRequest(http.MethodGet, "/v1/rollups?granularity=1h&from=2026-12-01T00:00:00Z&to=2026-12-01T02:00:00Z", nil)
-	reqOmitted.Header.Set("Authorization", "Bearer tok")
-	recOmitted := httptest.NewRecorder()
-	r.ServeHTTP(recOmitted, reqOmitted)
-	if recOmitted.Code != http.StatusOK {
-		t.Fatalf("valid 1h status=%d body=%s", recOmitted.Code, recOmitted.Body.String())
-	}
-	if store.lastRollupFilter.App != nil || store.lastRollupFilter.Limit != 500 {
-		t.Fatalf("expected nil App and default limit 500, got app=%v limit=%d", store.lastRollupFilter.App, store.lastRollupFilter.Limit)
-	}
-
+	// Empty ?app= preserves empty string pointer distinct from omitted.
 	reqEmptyApp := httptest.NewRequest(http.MethodGet, "/v1/rollups?granularity=1d&from=2026-12-01&to=2026-12-02&app=&limit=10", nil)
 	reqEmptyApp.Header.Set("Authorization", "Bearer tok")
 	recEmptyApp := httptest.NewRecorder()
 	r.ServeHTTP(recEmptyApp, reqEmptyApp)
 	if recEmptyApp.Code != http.StatusOK {
-		t.Fatalf("valid ?app= status=%d", recEmptyApp.Code)
+		t.Fatalf("valid ?app= status=%d body=%s", recEmptyApp.Code, recEmptyApp.Body.String())
 	}
-	if store.lastRollupFilter.App == nil || *store.lastRollupFilter.App != "" || store.lastRollupFilter.Limit != 10 {
-		t.Fatalf("expected non-nil empty App and limit 10, got app=%v limit=%d", store.lastRollupFilter.App, store.lastRollupFilter.Limit)
+	if exec.lastRollupFilter.App == nil || *exec.lastRollupFilter.App != "" || exec.lastRollupFilter.Limit != 10 {
+		t.Fatalf("expected non-nil empty App and limit 10, got app=%v limit=%d", exec.lastRollupFilter.App, exec.lastRollupFilter.Limit)
+	}
+
+	// Backend failure -> 500 internal.
+	exec.err = errors.New("db down")
+	reqErr := httptest.NewRequest(http.MethodGet, "/v1/rollups?granularity=1d&from=2026-12-01&to=2026-12-02", nil)
+	reqErr.Header.Set("Authorization", "Bearer tok")
+	recErr := httptest.NewRecorder()
+	r.ServeHTTP(recErr, reqErr)
+	if recErr.Code != http.StatusInternalServerError {
+		t.Fatalf("backend error status=%d body=%s, want 500", recErr.Code, recErr.Body.String())
 	}
 }
 
-func TestHandleEventsValidation(t *testing.T) {
-	store := &stubQueryStore{}
-	r := newTestQueryEngine(store, "tok")
+func TestHandleEventsHTTPBindingAndErrorMapping(t *testing.T) {
+	exec := &stubQueryExecutor{}
+	r := newTestQueryEngine(exec, "tok")
 
-	badRequests := []string{
-		"/v1/events",
-		"/v1/events?from=2026-12-01T00:00:00Z",
-		"/v1/events?from=2026-12-02T00:00:00Z&to=2026-12-01T00:00:00Z",
-		"/v1/events?from=2026-12-01T00:00:00Z&to=2026-12-09T00:00:00Z", // > 7d
-		"/v1/events?from=2026-12-01T00:00:00Z&to=2026-12-02T00:00:00Z&clock_skewed=yes",
-		"/v1/events?from=2026-12-01T00:00:00Z&to=2026-12-02T00:00:00Z&limit=201",
-		"/v1/events?from=2026-12-01T00:00:00Z&to=2026-12-02T00:00:00Z&cursor=invalid",
-	}
-
-	for _, path := range badRequests {
-		req := httptest.NewRequest(http.MethodGet, path, nil)
-		req.Header.Set("Authorization", "Bearer tok")
-		rec := httptest.NewRecorder()
-		r.ServeHTTP(rec, req)
-		if rec.Code != http.StatusBadRequest {
-			t.Fatalf("GET %s status=%d body=%s, want 400", path, rec.Code, rec.Body.String())
-		}
+	reqBad := httptest.NewRequest(http.MethodGet, "/v1/events?from=2026-12-01T00:00:00Z&to=2026-12-02T00:00:00Z&clock_skewed=yes", nil)
+	reqBad.Header.Set("Authorization", "Bearer tok")
+	recBad := httptest.NewRecorder()
+	r.ServeHTTP(recBad, reqBad)
+	if recBad.Code != http.StatusBadRequest {
+		t.Fatalf("bad events request status=%d body=%s, want 400", recBad.Code, recBad.Body.String())
 	}
 
 	reqOK := httptest.NewRequest(http.MethodGet, "/v1/events?from=2026-12-01T00:00:00Z&to=2026-12-02T00:00:00Z&app=&clock_skewed=true", nil)
@@ -176,21 +136,27 @@ func TestHandleEventsValidation(t *testing.T) {
 	if recOK.Code != http.StatusOK {
 		t.Fatalf("GET /v1/events status=%d body=%s", recOK.Code, recOK.Body.String())
 	}
-	if store.lastEventFilter.App == nil || *store.lastEventFilter.App != "" {
-		t.Fatalf("expected empty App pointer, got %v", store.lastEventFilter.App)
+	if exec.lastEventFilter.App == nil || *exec.lastEventFilter.App != "" {
+		t.Fatalf("expected empty App pointer, got %v", exec.lastEventFilter.App)
 	}
-	if store.lastEventFilter.ClockSkewed == nil || !*store.lastEventFilter.ClockSkewed {
-		t.Fatalf("expected ClockSkewed=true, got %v", store.lastEventFilter.ClockSkewed)
-	}
-	if store.lastEventFilter.Limit != 50 {
-		t.Fatalf("expected default limit 50, got %d", store.lastEventFilter.Limit)
+	if exec.lastEventFilter.ClockSkewed == nil || !*exec.lastEventFilter.ClockSkewed {
+		t.Fatalf("expected ClockSkewed=true, got %v", exec.lastEventFilter.ClockSkewed)
 	}
 
-	var body eventsResponse
+	var body query.EventResponse
 	if err := json.Unmarshal(recOK.Body.Bytes(), &body); err != nil {
 		t.Fatalf("unmarshal response: %v", err)
 	}
 	if body.Items == nil {
 		t.Fatal("expected non-nil empty items slice in JSON")
+	}
+
+	exec.err = errors.New("db down")
+	reqErr := httptest.NewRequest(http.MethodGet, "/v1/events?from=2026-12-01T00:00:00Z&to=2026-12-02T00:00:00Z", nil)
+	reqErr.Header.Set("Authorization", "Bearer tok")
+	recErr := httptest.NewRecorder()
+	r.ServeHTTP(recErr, reqErr)
+	if recErr.Code != http.StatusInternalServerError {
+		t.Fatalf("backend error status=%d body=%s, want 500", recErr.Code, recErr.Body.String())
 	}
 }

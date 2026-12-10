@@ -1,18 +1,18 @@
+// cspell:ignore pgcoord
 package worker
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/cleaner"
-	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/repository/migrations"
+	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/pgcoord"
 )
 
-var ErrWorkerLeaderActive = errors.New("active worker leader holds lock; stop or scale down worker before running replay")
+var ErrWorkerLeaderActive = pgcoord.ErrWorkerLeaderActive
 
 type ReplayOptions struct {
 	FromID    int64
@@ -43,49 +43,40 @@ func ValidateReplayOptions(opts ReplayOptions) error {
 	return nil
 }
 
-// ReplayWithURL connects to PostgreSQL, acquires the non-blocking WorkerLeaderLockID,
+// ReplayWithURL connects to PostgreSQL, acquires an exclusive leader lease,
 // and replays raw_events in [FromID, ToID] in short transactions without modifying worker_checkpoints.
 func ReplayWithURL(ctx context.Context, databaseURL string, connectTimeout time.Duration, cln *cleaner.Cleaner, opts ReplayOptions, logger *slog.Logger) (ReplayResult, error) {
 	if err := ValidateReplayOptions(opts); err != nil {
 		return ReplayResult{}, err
 	}
-	connCfg, err := pgx.ParseConfig(databaseURL)
-	if err != nil {
-		return ReplayResult{}, fmt.Errorf("parse replay database url: %w", err)
-	}
-	if connectTimeout > 0 {
-		connCfg.ConnectTimeout = connectTimeout
-	}
-	conn, err := pgx.ConnectConfig(ctx, connCfg)
-	if err != nil {
-		return ReplayResult{}, fmt.Errorf("connect replay database: %w", err)
-	}
-	defer conn.Close(context.Background())
-
-	return ReplayWithConn(ctx, conn, cln, opts, logger)
+	var res ReplayResult
+	err := pgcoord.WithExclusiveLeader(ctx, databaseURL, connectTimeout, logger, func(lease *pgcoord.LeaderLease) error {
+		var runErr error
+		res, runErr = replayWithLease(ctx, lease.Conn(), cln, opts, logger)
+		return runErr
+	})
+	return res, err
 }
 
-// ReplayWithConn runs replay on an existing PostgreSQL connection under non-blocking WorkerLeaderLockID.
+// ReplayWithConn runs replay on an existing PostgreSQL connection under an exclusive leader lease.
 func ReplayWithConn(ctx context.Context, conn *pgx.Conn, cln *cleaner.Cleaner, opts ReplayOptions, logger *slog.Logger) (ReplayResult, error) {
-	if logger == nil {
-		logger = slog.New(slog.DiscardHandler)
-	}
 	if err := ValidateReplayOptions(opts); err != nil {
 		return ReplayResult{}, err
 	}
+	var res ReplayResult
+	err := pgcoord.WithExclusiveLeaderConn(ctx, conn, logger, func(lease *pgcoord.LeaderLease) error {
+		var runErr error
+		res, runErr = replayWithLease(ctx, lease.Conn(), cln, opts, logger)
+		return runErr
+	})
+	return res, err
+}
 
-	var acquired bool
-	if err := conn.QueryRow(ctx, `SELECT pg_try_advisory_lock($1)`, migrations.WorkerLeaderLockID).Scan(&acquired); err != nil {
-		return ReplayResult{}, fmt.Errorf("try worker leader lock for replay: %w", err)
+func replayWithLease(ctx context.Context, conn *pgx.Conn, cln *cleaner.Cleaner, opts ReplayOptions, logger *slog.Logger) (ReplayResult, error) {
+	if logger == nil {
+		logger = slog.New(slog.DiscardHandler)
 	}
-	if !acquired {
-		return ReplayResult{}, ErrWorkerLeaderActive
-	}
-	defer func() {
-		unlockCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		_, _ = conn.Exec(unlockCtx, `SELECT pg_advisory_unlock($1)`, migrations.WorkerLeaderLockID)
-	}()
+	pipeline := newBatchPipeline(cln)
 
 	var res ReplayResult
 	cursorID := opts.FromID
@@ -95,7 +86,7 @@ func ReplayWithConn(ctx context.Context, conn *pgx.Conn, cln *cleaner.Cleaner, o
 			return res, ctx.Err()
 		}
 
-		batchRes, nextID, count, err := replayOneBatch(ctx, conn, cln, cursorID, opts.ToID, opts.BatchSize)
+		batchRes, nextID, count, err := replayOneBatch(ctx, conn, pipeline, cursorID, opts.ToID, opts.BatchSize)
 		if err != nil {
 			return res, err
 		}
@@ -125,7 +116,7 @@ func ReplayWithConn(ctx context.Context, conn *pgx.Conn, cln *cleaner.Cleaner, o
 	return res, nil
 }
 
-func replayOneBatch(ctx context.Context, conn *pgx.Conn, cln *cleaner.Cleaner, cursorID, toID int64, limit int) (ReplayResult, int64, int, error) {
+func replayOneBatch(ctx context.Context, conn *pgx.Conn, pipeline *batchPipeline, cursorID, toID int64, limit int) (ReplayResult, int64, int, error) {
 	tx, err := conn.Begin(ctx)
 	if err != nil {
 		return ReplayResult{}, 0, 0, fmt.Errorf("begin replay batch tx: %w", err)
@@ -168,34 +159,9 @@ func replayOneBatch(ctx context.Context, conn *pgx.Conn, cln *cleaner.Cleaner, c
 		return ReplayResult{}, cursorID, 0, nil
 	}
 
-	cleaned, deadLetters := cleanAndPreDedupe(cln, rows)
-	if err := insertCleanedBatch(ctx, tx, cleaned); err != nil {
-		return ReplayResult{}, 0, 0, fmt.Errorf("replay insert cleaned_events: %w", err)
-	}
-
-	// Collect all raw IDs in this batch that did NOT fail cleaning so any stale DLQ entry is cleared.
-	deadIDSet := make(map[int64]struct{}, len(deadLetters))
-	for _, dl := range deadLetters {
-		deadIDSet[dl.RawID] = struct{}{}
-	}
-	succeededIDs := make([]int64, 0, len(rows)-len(deadLetters))
-	for _, r := range rows {
-		if _, isDead := deadIDSet[r.ID]; !isDead {
-			succeededIDs = append(succeededIDs, r.ID)
-		}
-	}
-
-	var clearedDLQ int64
-	if len(succeededIDs) > 0 {
-		tag, err := tx.Exec(ctx, `DELETE FROM raw_event_dead_letters WHERE raw_id = ANY($1::bigint[])`, succeededIDs)
-		if err != nil {
-			return ReplayResult{}, 0, 0, fmt.Errorf("replay clear dead letters: %w", err)
-		}
-		clearedDLQ = tag.RowsAffected()
-	}
-
-	if err := upsertDeadLettersBatch(ctx, tx, deadLetters); err != nil {
-		return ReplayResult{}, 0, 0, fmt.Errorf("replay upsert dead letters: %w", err)
+	stats, err := pipeline.processTx(ctx, tx, rows, true)
+	if err != nil {
+		return ReplayResult{}, 0, 0, fmt.Errorf("replay batch: %w", err)
 	}
 
 	if err := tx.Commit(ctx); err != nil {
@@ -204,9 +170,9 @@ func replayOneBatch(ctx context.Context, conn *pgx.Conn, cln *cleaner.Cleaner, c
 
 	nextID := rows[len(rows)-1].ID + 1
 	return ReplayResult{
-		ScannedRows:    int64(len(rows)),
-		CleanedRows:    int64(len(cleaned)),
-		DeadLetterRows: int64(len(deadLetters)),
-		ClearedDLQRows: clearedDLQ,
+		ScannedRows:    stats.Scanned,
+		CleanedRows:    stats.InsertedCleaned,
+		DeadLetterRows: stats.DeadLetters,
+		ClearedDLQRows: stats.ClearedDLQ,
 	}, nextID, len(rows), nil
 }

@@ -1,3 +1,4 @@
+// cspell:ignore pgcoord
 package migrations_test
 
 import (
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/pgcoord"
 	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/repository/migrations"
 )
 
@@ -111,18 +113,16 @@ func TestMigrationsIdempotentAndDefaultPartitionMigration(t *testing.T) {
 	}
 	defer func() { _ = leaderConn.Close(context.Background()) }()
 
-	if _, err := leaderConn.Exec(ctx, `SELECT pg_advisory_lock($1)`, migrations.WorkerLeaderLockID); err != nil {
-		t.Fatalf("acquire leader lock: %v", err)
-	}
+	if err := pgcoord.WithExclusiveLeaderConn(ctx, leaderConn, nil, func(lease *pgcoord.LeaderLease) error {
+		// Should skip without error when leader holds lock.
+		if err := pgcoord.EnsurePartitionsBestEffort(ctx, conn, futureTS, 0, 0, nil); err != nil {
+			t.Fatalf("EnsurePartitionsBestEffort non-leader skip failed: %v", err)
+		}
 
-	// Should skip without error when leader holds lock.
-	if err := migrations.EnsurePartitions(ctx, conn, futureTS, 0, 0, false, nil); err != nil {
-		t.Fatalf("EnsurePartitions non-leader skip failed: %v", err)
-	}
-
-	// Now leader executes EnsurePartitions(isWorkerLeader=true) -> must losslessly move DEFAULT rows!
-	if err := migrations.EnsurePartitions(ctx, leaderConn, futureTS, 0, 0, true, nil); err != nil {
-		t.Fatalf("EnsurePartitions leader migration failed: %v", err)
+		// Now leader executes lease.EnsurePartitions -> must losslessly move DEFAULT rows!
+		return lease.EnsurePartitions(ctx, futureTS, 0, 0)
+	}); err != nil {
+		t.Fatalf("leader EnsurePartitions migration failed: %v", err)
 	}
 
 	var defaultRawCount, partRawCount int

@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/cleaner"
 	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/config"
+	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/query"
 	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/repository"
 	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/repository/migrations"
 	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/server"
@@ -202,14 +203,19 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger, onListen f
 		return err
 	}
 
-	var ingestSvc service.IngestService
-	if cfg.RunMode != config.RunModeWorker {
+	caps := resolveCapabilities(cfg)
+
+	var ingestSvc *service.IngestService
+	if caps.Ingest {
 		ingestSvc = service.NewIngestService(store, cfg.MaxBatchSize, cfg.StoreWriteTimeout)
 	}
 
-	var queryStore repository.QueryStore
-	if pool != nil && cfg.RunMode != config.RunModeWorker && cfg.QueryAPIToken != "" {
-		queryStore = repository.NewPgQueryStore(pool)
+	var queryCap *server.QueryCapability
+	if caps.Query && pool != nil {
+		queryCap = &server.QueryCapability{
+			Service: query.NewPgService(pool),
+			Token:   cfg.QueryAPIToken,
+		}
 	}
 
 	var cleanWorker *worker.CleanWorker
@@ -217,8 +223,7 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger, onListen f
 	var cancelWorker context.CancelFunc
 	var workerDone chan error
 
-	shouldRunWorker := pool != nil && (cfg.RunMode == "" || cfg.RunMode == config.RunModeAll || cfg.RunMode == config.RunModeWorker)
-	if shouldRunWorker {
+	if caps.Worker && pool != nil {
 		cln := cleaner.New(cleaner.Config{
 			ClockSkewFutureMax: cfg.ClockSkewFutureMax,
 			ClockSkewPastMax:   cfg.ClockSkewPastMax,
@@ -236,13 +241,18 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger, onListen f
 	ready.Store(true)
 
 	router := server.NewRouter(server.RouterDeps{
-		Logger:     logger,
-		Config:     cfg,
-		Store:      store,
-		QueryStore: queryStore,
-		Service:    ingestSvc,
-		Ready:      &ready,
-		Worker:     workerStatus,
+		Logger: logger,
+		HTTP: server.HTTPConfig{
+			CORSAllowAll:        cfg.CORSAllowAll,
+			CORSAllowedOrigins:  cfg.CORSAllowedOrigins,
+			MaxBodyBytes:        cfg.MaxBodyBytes,
+			MaxInflightRequests: cfg.MaxInflightRequests,
+		},
+		StorePing: store.Ping,
+		Ingest:    ingestSvc,
+		Query:     queryCap,
+		Ready:     &ready,
+		Worker:    workerStatus,
 	})
 
 	listener, err := net.Listen("tcp", cfg.HTTPAddr)
@@ -335,4 +345,27 @@ func newLogger(format string, level slog.Level) *slog.Logger {
 		return slog.New(slog.NewTextHandler(os.Stdout, opts))
 	}
 	return slog.New(slog.NewJSONHandler(os.Stdout, opts))
+}
+
+type serverCapabilities struct {
+	Ingest bool
+	Query  bool
+	Worker bool
+}
+
+func resolveCapabilities(cfg config.Config) serverCapabilities {
+	driver := cfg.StorageDriver
+	if driver == "" {
+		driver = config.StorageDriverMemory
+	}
+	mode := cfg.RunMode
+	if mode == "" {
+		mode = config.RunModeAll
+	}
+	isPostgres := driver == config.StorageDriverPostgres
+	return serverCapabilities{
+		Ingest: mode != config.RunModeWorker,
+		Query:  isPostgres && mode != config.RunModeWorker && cfg.QueryAPIToken != "",
+		Worker: isPostgres && (mode == config.RunModeAll || mode == config.RunModeWorker),
+	}
 }

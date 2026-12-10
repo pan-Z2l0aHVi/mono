@@ -15,8 +15,8 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/config"
 	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/domain"
+	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/query"
 	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/repository"
 	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/service"
 )
@@ -29,29 +29,22 @@ func testLogger() *slog.Logger {
 	return slog.New(slog.NewTextHandler(io.Discard, nil))
 }
 
-func testConfig() config.Config {
-	return config.Config{
-		HTTPAddr:            ":8081",
-		LogFormat:           "json",
-		LogLevel:            slog.LevelInfo,
-		ShutdownTimeout:     20 * time.Second,
-		StoreWriteTimeout:   5 * time.Second,
-		MaxBodyBytes:        1024,
-		MaxBatchSize:        100,
-		MaxInflightRequests: 4,
+func testHTTPConfig() HTTPConfig {
+	return HTTPConfig{
 		CORSAllowAll:        true,
-		MemorySinkCapacity:  100,
+		MaxBodyBytes:        1024,
+		MaxInflightRequests: 4,
 	}
 }
 
 func TestIngestContentTypesAndRequestID(t *testing.T) {
-	cfg := testConfig()
-	store := repository.NewMemoryRawStore(cfg.MemorySinkCapacity)
-	svc := service.NewIngestService(store, cfg.MaxBatchSize, cfg.StoreWriteTimeout)
+	httpCfg := testHTTPConfig()
+	store := repository.NewMemoryRawStore(100)
+	svc := service.NewIngestService(store, 100, 5*time.Second)
 	var ready atomic.Bool
 	ready.Store(true)
 
-	router := NewRouter(RouterDeps{Logger: testLogger(), Config: cfg, Store: store, Service: svc, Ready: &ready})
+	router := NewRouter(RouterDeps{Logger: testLogger(), HTTP: httpCfg, StorePing: store.Ping, Ingest: svc, Ready: &ready})
 	validBody := `{"event":"pv","timestamp":1765274758000,"payload":{"app":"demo"}}`
 
 	for _, ct := range []string{"text/plain", "text/plain; charset=utf-8", "application/json", "APPLICATION/JSON; charset=utf-8", ""} {
@@ -89,13 +82,13 @@ func TestIngestContentTypesAndRequestID(t *testing.T) {
 }
 
 func TestCORSAllowlistAndVaryOrigin(t *testing.T) {
-	cfg := testConfig()
-	cfg.CORSAllowAll = false
-	cfg.CORSAllowedOrigins = []string{"https://a.example.com", "https://b.example.com"}
+	httpCfg := testHTTPConfig()
+	httpCfg.CORSAllowAll = false
+	httpCfg.CORSAllowedOrigins = []string{"https://a.example.com", "https://b.example.com"}
 
-	store := repository.NewMemoryRawStore(cfg.MemorySinkCapacity)
-	svc := service.NewIngestService(store, cfg.MaxBatchSize, cfg.StoreWriteTimeout)
-	router := NewRouter(RouterDeps{Logger: testLogger(), Config: cfg, Store: store, Service: svc})
+	store := repository.NewMemoryRawStore(100)
+	svc := service.NewIngestService(store, 100, 5*time.Second)
+	router := NewRouter(RouterDeps{Logger: testLogger(), HTTP: httpCfg, StorePing: store.Ping, Ingest: svc})
 
 	// Preflight from allowed origin.
 	req := httptest.NewRequest(http.MethodOptions, "/v1/ingest", nil)
@@ -141,11 +134,11 @@ func TestCORSAllowlistAndVaryOrigin(t *testing.T) {
 }
 
 func TestMaxBodyBytesReturns413(t *testing.T) {
-	cfg := testConfig()
-	cfg.MaxBodyBytes = 64
-	store := repository.NewMemoryRawStore(cfg.MemorySinkCapacity)
-	svc := service.NewIngestService(store, cfg.MaxBatchSize, cfg.StoreWriteTimeout)
-	router := NewRouter(RouterDeps{Logger: testLogger(), Config: cfg, Store: store, Service: svc})
+	httpCfg := testHTTPConfig()
+	httpCfg.MaxBodyBytes = 64
+	store := repository.NewMemoryRawStore(100)
+	svc := service.NewIngestService(store, 100, 5*time.Second)
+	router := NewRouter(RouterDeps{Logger: testLogger(), HTTP: httpCfg, StorePing: store.Ping, Ingest: svc})
 
 	large := `{"event":"pv","timestamp":1765274758000,"payload":{"data":"` + strings.Repeat("x", 128) + `"}}`
 	req := httptest.NewRequest(http.MethodPost, "/v1/ingest", strings.NewReader(large))
@@ -158,32 +151,32 @@ func TestMaxBodyBytesReturns413(t *testing.T) {
 	}
 }
 
-type blockingService struct {
+type blockingRawStore struct {
 	started chan struct{}
 	release chan struct{}
 	err     error
 }
 
-func (b *blockingService) Ingest(context.Context, []byte, string) (domain.IngestResult, error) {
+func (b *blockingRawStore) AppendBatch(_ context.Context, _ []domain.RawEvent) error {
 	if b.started != nil {
 		b.started <- struct{}{}
 		<-b.release
 	}
-	if b.err != nil {
-		return domain.IngestResult{}, b.err
-	}
-	return domain.IngestResult{Accepted: 1}, nil
+	return b.err
 }
 
+func (b *blockingRawStore) Ping(context.Context) error  { return nil }
+func (b *blockingRawStore) Close(context.Context) error { return nil }
+
 func TestInflightLimitIsolatesHealthProbes(t *testing.T) {
-	cfg := testConfig()
-	cfg.MaxInflightRequests = 1
-	store := repository.NewMemoryRawStore(cfg.MemorySinkCapacity)
-	svc := &blockingService{started: make(chan struct{}, 1), release: make(chan struct{})}
+	httpCfg := testHTTPConfig()
+	httpCfg.MaxInflightRequests = 1
+	store := &blockingRawStore{started: make(chan struct{}, 1), release: make(chan struct{})}
+	svc := service.NewIngestService(store, 100, 5*time.Second)
 	var ready atomic.Bool
 	ready.Store(true)
 
-	router := NewRouter(RouterDeps{Logger: testLogger(), Config: cfg, Store: store, Service: svc, Ready: &ready})
+	router := NewRouter(RouterDeps{Logger: testLogger(), HTTP: httpCfg, StorePing: store.Ping, Ingest: svc, Ready: &ready})
 
 	done := make(chan int, 1)
 	go func() {
@@ -193,7 +186,7 @@ func TestInflightLimitIsolatesHealthProbes(t *testing.T) {
 		done <- rec.Code
 	}()
 
-	<-svc.started
+	<-store.started
 
 	// Second ingest hits 429.
 	req2 := httptest.NewRequest(http.MethodPost, "/v1/ingest", bytes.NewBufferString(`{"event":"pv","timestamp":1765274758000,"payload":{}}`))
@@ -213,20 +206,21 @@ func TestInflightLimitIsolatesHealthProbes(t *testing.T) {
 		}
 	}
 
-	close(svc.release)
+	close(store.release)
 	if code := <-done; code != http.StatusAccepted {
 		t.Fatalf("first ingest status=%d, want 202", code)
 	}
 }
 
 func TestStoreUnavailableReturns503AndReadyFlag(t *testing.T) {
-	cfg := testConfig()
-	store := repository.NewMemoryRawStore(cfg.MemorySinkCapacity)
-	svc := &blockingService{err: domain.ErrStoreUnavailable}
+	httpCfg := testHTTPConfig()
+	memStore := repository.NewMemoryRawStore(100)
+	failingStore := &blockingRawStore{err: errors.New("disk full")}
+	svc := service.NewIngestService(failingStore, 100, 5*time.Second)
 	var ready atomic.Bool
 	ready.Store(false)
 
-	router := NewRouter(RouterDeps{Logger: testLogger(), Config: cfg, Store: store, Service: svc, Ready: &ready})
+	router := NewRouter(RouterDeps{Logger: testLogger(), HTTP: httpCfg, StorePing: memStore.Ping, Ingest: svc, Ready: &ready})
 
 	req := httptest.NewRequest(http.MethodPost, "/v1/ingest", strings.NewReader(`{"event":"pv","timestamp":1765274758000,"payload":{}}`))
 	rec := httptest.NewRecorder()
@@ -249,7 +243,7 @@ func TestStoreUnavailableReturns503AndReadyFlag(t *testing.T) {
 
 	// Ready=true but closed store also returns 503.
 	ready.Store(true)
-	_ = store.Close(context.Background())
+	_ = memStore.Close(context.Background())
 	hRec2 := httptest.NewRecorder()
 	router.ServeHTTP(hRec2, httptest.NewRequest(http.MethodGet, "/health/ready", nil))
 	if hRec2.Code != http.StatusServiceUnavailable {
@@ -257,18 +251,21 @@ func TestStoreUnavailableReturns503AndReadyFlag(t *testing.T) {
 	}
 }
 
-type panicService struct{}
+type panicRawStore struct{}
 
-func (panicService) Ingest(context.Context, []byte, string) (domain.IngestResult, error) {
+func (panicRawStore) AppendBatch(context.Context, []domain.RawEvent) error {
 	panic(errors.New("boom"))
 }
+func (panicRawStore) Ping(context.Context) error  { return nil }
+func (panicRawStore) Close(context.Context) error { return nil }
 
 func TestRecoveryReturns500Envelope(t *testing.T) {
-	cfg := testConfig()
-	router := NewRouter(RouterDeps{Logger: testLogger(), Config: cfg, Service: panicService{}})
+	httpCfg := testHTTPConfig()
+	svc := service.NewIngestService(panicRawStore{}, 100, 5*time.Second)
+	router := NewRouter(RouterDeps{Logger: testLogger(), HTTP: httpCfg, Ingest: svc})
 
 	rec := httptest.NewRecorder()
-	router.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/ingest", strings.NewReader(`{}`)))
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/ingest", strings.NewReader(`{"event":"pv","timestamp":1765274758000,"payload":{}}`)))
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("status=%d, want 500", rec.Code)
 	}
@@ -283,23 +280,20 @@ func (s stubWorkerStatus) Role() string  { return s.role }
 func (s stubWorkerStatus) Healthy() bool { return s.healthy }
 
 func TestWorkerModeRouterHidesIngestAndReportsRole(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	cfg := testConfig()
-	cfg.RunMode = config.RunModeWorker
-
+	httpCfg := testHTTPConfig()
 	store := repository.NewMemoryRawStore(16)
 	r := NewRouter(RouterDeps{
-		Config: cfg,
-		Store:  store,
-		Worker: stubWorkerStatus{role: "standby", healthy: true},
+		HTTP:      httpCfg,
+		StorePing: store.Ping,
+		Worker:    stubWorkerStatus{role: "standby", healthy: true},
 	})
 
-	// /v1/ingest must return 404 in worker mode.
+	// /v1/ingest must return 404 when Ingest capability is omitted.
 	req := httptest.NewRequest(http.MethodPost, "/v1/ingest", strings.NewReader(`{"event":"pv","timestamp":1765274758000,"payload":{}}`))
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req)
 	if w.Code != http.StatusNotFound {
-		t.Fatalf("POST /v1/ingest in worker mode status=%d, want 404", w.Code)
+		t.Fatalf("POST /v1/ingest without Ingest status=%d, want 404", w.Code)
 	}
 
 	// /health/ready returns 200 with role JSON.
@@ -312,9 +306,9 @@ func TestWorkerModeRouterHidesIngestAndReportsRole(t *testing.T) {
 
 	// Unhealthy worker returns 503.
 	rUnhealthy := NewRouter(RouterDeps{
-		Config: cfg,
-		Store:  store,
-		Worker: stubWorkerStatus{role: "standby", healthy: false},
+		HTTP:      httpCfg,
+		StorePing: store.Ping,
+		Worker:    stubWorkerStatus{role: "standby", healthy: false},
 	})
 	req3 := httptest.NewRequest(http.MethodGet, "/health/ready", nil)
 	w3 := httptest.NewRecorder()
@@ -324,42 +318,35 @@ func TestWorkerModeRouterHidesIngestAndReportsRole(t *testing.T) {
 	}
 }
 
-type stubRouterQueryStore struct{}
+type stubRouterQueryExecutor struct{}
 
-func (stubRouterQueryStore) QueryRollups(context.Context, repository.RollupFilter) (repository.RollupPage, error) {
-	return repository.RollupPage{Items: []repository.RollupItem{}}, nil
+func (stubRouterQueryExecutor) FetchRollups(context.Context, query.RollupFilter) (query.RollupPage, error) {
+	return query.RollupPage{Items: []query.RollupItem{}}, nil
 }
 
-func (stubRouterQueryStore) QueryEvents(context.Context, repository.EventFilter) (repository.EventPage, error) {
-	return repository.EventPage{Items: []repository.EventItem{}}, nil
+func (stubRouterQueryExecutor) FetchEvents(context.Context, query.EventFilter) (query.EventPage, error) {
+	return query.EventPage{Items: []query.EventItem{}}, nil
 }
 
 func TestQueryRoutesMountingAndAuth(t *testing.T) {
+	querySvc := query.NewService(stubRouterQueryExecutor{})
 	cases := []struct {
 		name      string
-		driver    string
-		runMode   string
-		token     string
+		query     *QueryCapability
 		wantMount bool
 	}{
-		{name: "memory hides query routes even with token", driver: config.StorageDriverMemory, runMode: config.RunModeAll, token: "sec", wantMount: false},
-		{name: "postgres empty token hides query routes", driver: config.StorageDriverPostgres, runMode: config.RunModeAll, token: "", wantMount: false},
-		{name: "worker mode hides query routes", driver: config.StorageDriverPostgres, runMode: config.RunModeWorker, token: "sec", wantMount: false},
-		{name: "postgres all mode with token mounts query routes", driver: config.StorageDriverPostgres, runMode: config.RunModeAll, token: "sec", wantMount: true},
-		{name: "postgres ingest mode with token mounts query routes", driver: config.StorageDriverPostgres, runMode: config.RunModeIngest, token: "sec", wantMount: true},
+		{name: "nil query capability hides query routes", query: nil, wantMount: false},
+		{name: "empty token hides query routes", query: &QueryCapability{Service: querySvc, Token: ""}, wantMount: false},
+		{name: "nil service hides query routes", query: &QueryCapability{Service: nil, Token: "sec"}, wantMount: false},
+		{name: "service and token mounts query routes", query: &QueryCapability{Service: querySvc, Token: "sec"}, wantMount: true},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			cfg := testConfig()
-			cfg.StorageDriver = tc.driver
-			cfg.RunMode = tc.runMode
-			cfg.QueryAPIToken = tc.token
-
 			r := NewRouter(RouterDeps{
-				Logger:     testLogger(),
-				Config:     cfg,
-				QueryStore: stubRouterQueryStore{},
+				Logger: testLogger(),
+				HTTP:   testHTTPConfig(),
+				Query:  tc.query,
 			})
 
 			for _, path := range []string{
