@@ -2,7 +2,7 @@ import { createHighlighterCore, type HighlighterCore, type LanguageInput, type T
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
 
 import { visibleText } from './contract'
-import { codeToHtmlWithLineNumbers, framePre, plain } from './highlight-shared'
+import { codeToHtmlWithLineNumbers, framePre, plain, THEMES, type ThemePair } from './highlight-shared'
 
 /**
  * 浏览器运行时允许按需加载的语言集合（规范 shiki 语言 ID -> 静态枚举的动态 import）。
@@ -126,6 +126,17 @@ async function ensureLanguageLoaded(
   await pending
 }
 
+function resolveThemePair(hl: HighlighterCore, explicit?: ThemePair, hasCustomThemes?: boolean): ThemePair {
+  if (explicit) return explicit
+  if (!hasCustomThemes) return THEMES
+  const loaded = hl.getLoadedThemes()
+  if (loaded.length === 0) return THEMES
+  return {
+    light: loaded[0],
+    dark: loaded[1] ?? loaded[0]
+  }
+}
+
 export interface RuntimeHighlightOptions {
   /**
    * 允许着色的语言白名单（输入与白名单双向做别名归一化后比对）。给出时白名单之外一律回退纯文本，
@@ -134,8 +145,10 @@ export interface RuntimeHighlightOptions {
   allowedLangs?: readonly string[]
   /** 可选扩展语言加载器，按语言 ID 补充或覆盖内置按需加载表。 */
   langLoaders?: Record<string, LanguageInput>
-  /** 可选扩展主题加载器；传入时使用独立 highlighter 实例加载自定义主题。 */
+  /** 可选扩展主题加载器；传入时使用独立 highlighter 实例加载自定义主题（默认按 `[light, dark]` 顺序映射）。 */
   themeLoaders?: ThemeInput[]
+  /** 可选显式指定亮/暗主题名（配合 `themeLoaders` 使用，未提供时按已加载主题顺序推断）。 */
+  themes?: ThemePair
 }
 
 export async function highlightRuntime(
@@ -159,18 +172,20 @@ export async function highlightRuntime(
   const loader = customLoader ?? builtinLoader
   if (!loader) return plain(code)
 
-  const useScopedHighlighter = Boolean(options.themeLoaders?.length || customLoader)
+  const hasCustomThemes = Boolean(options.themeLoaders?.length)
+  const useScopedHighlighter = Boolean(hasCustomThemes || customLoader)
   let scopedHl: HighlighterCore | undefined
   try {
     const hl = useScopedHighlighter
       ? (scopedHl = await createHighlighterCore({
-          themes: options.themeLoaders?.length ? options.themeLoaders : DEFAULT_THEMES,
+          themes: hasCustomThemes ? options.themeLoaders! : DEFAULT_THEMES,
           langs: [],
           engine: createJavaScriptRegexEngine()
         }))
       : await highlighter()
     await ensureLanguageLoaded(hl, canonical, loader, !useScopedHighlighter)
-    const framed = framePre(codeToHtmlWithLineNumbers(hl, code, canonical), 'runtime')
+    const themes = resolveThemePair(hl, options.themes, hasCustomThemes)
+    const framed = framePre(codeToHtmlWithLineNumbers(hl, code, canonical, themes), 'runtime')
     // 与生成期同一条自证，只是失败策略不同：原文被着色器改动时回退纯文本。
     return visibleText(framed) === code ? framed : plain(code)
   } catch {

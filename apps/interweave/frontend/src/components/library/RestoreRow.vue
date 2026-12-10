@@ -50,14 +50,14 @@ const previewedImage = computed(() => {
     :class="[
       resourceDialogRowClass,
       isLast ? 'after:hidden' : '',
-      active ? 'bg-[color-mix(in_srgb,var(--wui-color-accent,#08f)_6%,transparent)]' : ''
+      active ? 'bg-[color-mix(in_srgb,var(--wui-color-accent)_6%,transparent)]' : ''
     ]"
   >
     <button
       v-if="previewedImage"
       data-queue-thumbnail
       type="button"
-      class="grid size-10 shrink-0 cursor-zoom-in place-items-center overflow-hidden rounded-[10px] p-0 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-focus-ring,rgb(0_136_255/0.4))"
+      class="grid size-10 shrink-0 cursor-zoom-in place-items-center overflow-hidden rounded-[10px] p-0 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-focus-ring)"
       :aria-label="`预览 ${item.resourceTitle}`"
       aria-haspopup="dialog"
       @click="emit('previewThumbnail')"
@@ -118,7 +118,7 @@ const previewedImage = computed(() => {
             <web-ui-icon
               :icon="pending ? (item.kind === 'file' ? lucideFolderOpen : lucideLink) : radixIconsReset"
               :size="16"
-              :class="pending ? '' : 'text-(--wui-color-danger,#e43535)'"
+              :class="pending ? '' : 'text-(--wui-color-danger)'"
             />
           </web-ui-button>
         </web-ui-tooltip>
@@ -126,7 +126,7 @@ const previewedImage = computed(() => {
       <span
         v-if="active"
         role="status"
-        class="absolute inset-y-0 right-0 inline-flex items-center gap-1.5 whitespace-nowrap rounded-md bg-[color-mix(in_srgb,var(--wui-color-accent,#08f)_10%,var(--wui-color-surface-raised,white))] px-2 text-xs font-medium text-(--wui-color-accent)"
+        class="absolute inset-y-0 right-0 inline-flex items-center gap-1.5 whitespace-nowrap rounded-md bg-[color-mix(in_srgb,var(--wui-color-accent)_10%,var(--wui-color-surface-raised))] px-2 text-xs font-medium text-(--wui-color-accent)"
       >
         <web-ui-spinner :size="12" />
         <span>找回中</span>

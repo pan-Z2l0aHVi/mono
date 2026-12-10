@@ -95,14 +95,14 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
     </div>
 
     <div
-      class="map-drawer-body flex h-full flex-col overflow-hidden text-left font-[system-ui,sans-serif] text-[length:var(--wui-font-size,14px)] leading-[1.4] text-(--wui-color-text,#1c1c1e)"
+      class="map-drawer-body flex h-full flex-col overflow-hidden text-left font-[system-ui,sans-serif] text-[length:var(--wui-font-size,14px)] leading-[1.4] text-(--wui-color-text)"
     >
       <!-- 关联标签 iOS 卡片 -->
       <template v-if="mode?.kind === 'tag' && cooccurringTags.length > 0">
         <p class="mx-3.5 mt-4 mb-1.5 shrink-0 text-xs text-[#777780] dark:text-(--wui-color-text-secondary)">
           关联标签
         </p>
-        <div class="shrink-0 overflow-hidden rounded-[18px] bg-(--wui-color-surface,#fff) px-4 py-3">
+        <div class="shrink-0 overflow-hidden rounded-[18px] bg-(--wui-color-surface) px-4 py-3">
           <div class="flex flex-wrap gap-2">
             <button
               v-for="tag in cooccurringTags"
@@ -130,14 +130,14 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
 
       <div
         v-if="loading && resources.length === 0"
-        class="flex min-h-0 flex-1 items-center justify-center rounded-[18px] bg-(--wui-color-surface,#fff) py-12"
+        class="flex min-h-0 flex-1 items-center justify-center rounded-[18px] bg-(--wui-color-surface) py-12"
       >
         <span class="text-xs text-[#777780] dark:text-(--wui-color-text-secondary)">正在加载资源…</span>
       </div>
 
       <div
         v-else-if="resources.length === 0"
-        class="flex min-h-0 flex-1 items-center justify-center rounded-[18px] bg-(--wui-color-surface,#fff) py-10"
+        class="flex min-h-0 flex-1 items-center justify-center rounded-[18px] bg-(--wui-color-surface) py-10"
       >
         <web-ui-empty title="暂无关联资源" description="当前主题下还没有可展示的资源。" :size="56" />
       </div>
@@ -146,7 +146,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
         v-else
         :options="appScrollbarsOptions"
         :class="[
-          'min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-[18px] bg-(--wui-color-surface,#fff) p-1.5 [--app-scrollbar-padding-axis:12px]',
+          'min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-[18px] bg-(--wui-color-surface) p-1.5 [--app-scrollbar-padding-axis:12px]',
           resourceDialogScrollbarFocusClass
         ]"
         @os-initialized="handleListScrollbarsInitialized"

@@ -152,10 +152,8 @@ export function useResourceListInteractions(options: UseResourceListInteractions
   }
 
   const handleOpenDefault = (resource: ResourceView | null) => runSingleAction(resource, options.onOpenDefault)
-  const handleShowInFileManager = (source: ResourceSourceView | null) => {
-    if (!isBatchContextMenu.value && source) options.onShowInFileManager(source)
-    contextMenu.close()
-  }
+  const handleShowInFileManager = (source: ResourceSourceView | null) =>
+    runSingleAction(source, options.onShowInFileManager)
   const handleCopy = (resource: ResourceView | null) => runSingleAction(resource, options.onCopy)
   const handleCopyLocation = (source: ResourceSourceView | null) => runSingleAction(source, options.onCopyLocation)
   const handleSetWallpaper = (resource: ResourceView | null) =>

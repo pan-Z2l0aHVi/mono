@@ -163,7 +163,7 @@ function handleNameChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
     <button
       v-if="thumbnailPreviewable"
       type="button"
-      class="grid size-10 shrink-0 cursor-zoom-in place-items-center overflow-hidden rounded-[10px] p-0 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-focus-ring,rgb(0_136_255/0.4))"
+      class="grid size-10 shrink-0 cursor-zoom-in place-items-center overflow-hidden rounded-[10px] p-0 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-focus-ring)"
       :aria-label="`预览 ${resource.title}`"
       aria-haspopup="dialog"
       @click.stop="emit('thumbnailPreview', resource)"
@@ -212,7 +212,7 @@ function handleNameChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
           :ref="editorRef"
           :value="resource.title"
           :class="resourceNameClass"
-          class="caret-(--wui-color-accent,#08f) select-text [-webkit-touch-callout:default]"
+          class="caret-(--wui-color-accent) select-text [-webkit-touch-callout:default]"
           :aria-label="`修改 ${resource.title} 的标题`"
           @click.stop
           @change="handleNameChange"

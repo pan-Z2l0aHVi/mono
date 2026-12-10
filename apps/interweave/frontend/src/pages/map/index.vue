@@ -647,7 +647,7 @@ const noopEditorRef = () => {}
 
 .map-dof-inner {
   backdrop-filter: blur(6px);
-  mask-image: radial-gradient(ellipse 66% 62% at 50% 52%, transparent 56%, rgb(0 0 0 / 0.6) 76%, black 88%);
+  mask-image: radial-gradient(ellipse 66% 62% at 50% 52%, transparent 56%, rgb(0 0 0 / 0.6) 76%, black 84%);
   mask-repeat: no-repeat;
   mask-size: 100% 100%;
 }

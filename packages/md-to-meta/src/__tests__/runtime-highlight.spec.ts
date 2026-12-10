@@ -75,7 +75,7 @@ describe('highlightRuntime', () => {
     expect(visibleText(yamlHtml)).toBe('key: value\n')
   })
 
-  it('支持通过 langLoaders 与 themeLoaders 扩展自定义语言和主题加载器', async () => {
+  it('支持通过 langLoaders 与 themeLoaders 扩展自定义语言和自定义主题名', async () => {
     const html = await highlightRuntime('{"custom": 1}\n', 'custom-json', {
       langLoaders: {
         'custom-json': async () => {
@@ -84,9 +84,19 @@ describe('highlightRuntime', () => {
           return [{ ...grammar, name: 'custom-json' }]
         }
       },
-      themeLoaders: [import('shiki/themes/github-light.mjs'), import('shiki/themes/github-dark.mjs')]
+      themeLoaders: [
+        async () => {
+          const mod = await import('shiki/themes/github-light.mjs')
+          return { ...mod.default, name: 'custom-light' }
+        },
+        async () => {
+          const mod = await import('shiki/themes/github-dark.mjs')
+          return { ...mod.default, name: 'custom-dark' }
+        }
+      ]
     })
     expect(html).toContain('--shiki-light')
+    expect(html).toContain('--shiki-dark')
     expect(visibleText(html)).toBe('{"custom": 1}\n')
   })
 

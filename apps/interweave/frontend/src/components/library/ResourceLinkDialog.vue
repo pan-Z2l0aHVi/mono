@@ -169,14 +169,12 @@ function submit() {
       <div v-if="mode === 'add' && (candidates.length || invalid.length)" class="grid gap-1.5">
         <p class="m-0 text-xs leading-4 text-(--wui-color-text-secondary)">
           <MonoDigits :text="recognizedSummary" /><span v-if="duplicates"><MonoDigits :text="dedupedSummary" /></span
-          ><span v-if="invalid.length" class="text-(--wui-color-danger,#dc2626)"
-            ><MonoDigits :text="invalidSummary"
-          /></span>
+          ><span v-if="invalid.length" class="text-(--wui-color-danger)"><MonoDigits :text="invalidSummary" /></span>
         </p>
         <OverlayScrollbarsComponent
           v-if="candidates.length"
           :options="appScrollbarsOptions"
-          class="max-h-56 overflow-auto rounded-[14px] bg-[#f5f5f7] p-1 [--app-scrollbar-padding-axis:9px] dark:bg-[color-mix(in_srgb,var(--wui-color-text,#1b1b20)_6%,transparent)]"
+          class="max-h-56 overflow-auto rounded-[14px] bg-[#f5f5f7] p-1 [--app-scrollbar-padding-axis:9px] dark:bg-[color-mix(in_srgb,var(--wui-color-text)_6%,transparent)]"
           data-link-preview
           @os-initialized="handlePreviewScrollbarsInitialized"
           @os-destroyed="handlePreviewScrollbarsDestroyed"
@@ -219,7 +217,7 @@ function submit() {
           <li
             v-for="raw in invalid.slice(0, 3)"
             :key="raw"
-            class="truncate font-mono text-xs text-(--wui-color-danger,#dc2626)"
+            class="truncate font-mono text-xs text-(--wui-color-danger)"
             :title="raw"
           >
             无法识别：{{ raw }}

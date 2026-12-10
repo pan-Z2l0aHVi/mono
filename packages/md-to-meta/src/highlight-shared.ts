@@ -4,7 +4,12 @@ import type { HighlighterCore } from 'shiki/core'
 import { LINE_NUMBER_CLASS, MDM_CODE_CLASS } from './contract'
 import { fail } from './errors'
 
-export const THEMES = { light: 'github-light', dark: 'github-dark' } as const
+export type ThemePair = {
+  readonly light: string
+  readonly dark: string
+}
+
+export const THEMES: ThemePair = { light: 'github-light', dark: 'github-dark' }
 
 export const TRANSFORMERS = [transformerRenderLineNumber({ classLineNumber: LINE_NUMBER_CLASS })]
 
@@ -25,11 +30,12 @@ function escapeHtml(text: string): string {
 export function codeToHtmlWithLineNumbers(
   hl: Pick<HighlighterCore, 'codeToHtml'>,
   code: string,
-  highlightLang: string
+  highlightLang: string,
+  themes: ThemePair = THEMES
 ): string {
   return hl.codeToHtml(code, {
     lang: highlightLang,
-    themes: THEMES,
+    themes,
     defaultColor: false,
     tokenizeTimeLimit: 0,
     transformers: TRANSFORMERS

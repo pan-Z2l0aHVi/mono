@@ -214,4 +214,45 @@ describe('App 模板：no-reveal 绑定', () => {
     await nextTick()
     expect(theme!.hasAttribute('no-reveal')).toBe(false)
   })
+
+  it('冷启动时 onChanged 事件先于 get() 推送快照也能撤除启动层', async () => {
+    mountLayer()
+    const { flush } = stubRaf()
+    const host = document.createElement('div')
+    document.body.append(host)
+
+    let emitChanged: ((snapshot: Snapshot) => void) | undefined
+    runtimeStub.current = {
+      isAvailable: true,
+      get: () => new Promise<Snapshot>(() => {}),
+      update: async () => PLACEHOLDER_SNAPSHOT,
+      onChanged: (handler: (snapshot: Snapshot) => void) => {
+        emitChanged = handler
+        return () => {}
+      },
+      getMCPStatus: async () => ({
+        state: 'stopped',
+        listenAddr: '',
+        desiredPort: PLACEHOLDER_SNAPSHOT.mcpPort,
+        lastError: '',
+        updatedAt: ''
+      }),
+      retryMCP: async () => {},
+      onMCPStatusChanged: () => () => {}
+    }
+    const app = createApp(App)
+    app.use(createPinia())
+    mounted.push(app)
+    app.mount(host)
+
+    const theme = themeElement(host)
+    expect(theme!.hasAttribute('no-reveal')).toBe(true)
+
+    emitChanged?.({ ...PLACEHOLDER_SNAPSHOT, appearance: 'dark' })
+    await settle()
+    flush()
+    await nextTick()
+    await nextTick()
+    expect(theme!.hasAttribute('no-reveal')).toBe(false)
+  })
 })

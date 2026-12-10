@@ -37,10 +37,10 @@ function handleTopMenuPointerEnter(event: PointerEvent) {
 }
 
 const triggerButtonClass =
-  'inline-flex h-7 items-center rounded-md border-0 bg-transparent px-2 text-xs leading-none text-(--wui-color-text) cursor-pointer hover:bg-[#1b1b30]/6 active:bg-[#1b1b30]/10 [&[aria-expanded=true]]:bg-[#1b1b30]/10 dark:hover:bg-white/10 dark:active:bg-white/15 dark:[&[aria-expanded=true]]:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--wui-color-focus-ring,rgb(0_136_255/0.4))'
+  'inline-flex h-7 items-center rounded-md border-0 bg-transparent px-2 text-xs leading-none text-(--wui-color-text) cursor-pointer hover:bg-[#1b1b30]/6 active:bg-[#1b1b30]/10 [&[aria-expanded=true]]:bg-[#1b1b30]/10 dark:hover:bg-white/10 dark:active:bg-white/15 dark:[&[aria-expanded=true]]:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--wui-color-focus-ring)'
 
 const captionButtonClass =
-  'inline-flex h-9 w-[46px] shrink-0 items-center justify-center border-0 bg-transparent p-0 text-(--wui-color-text) cursor-pointer transition-colors duration-100 hover:bg-[#1b1b30]/7 active:bg-[#1b1b30]/12 dark:hover:bg-white/10 dark:active:bg-white/15 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--wui-color-focus-ring,rgb(0_136_255/0.4))'
+  'inline-flex h-9 w-[46px] shrink-0 items-center justify-center border-0 bg-transparent p-0 text-(--wui-color-text) cursor-pointer transition-colors duration-100 hover:bg-[#1b1b30]/7 active:bg-[#1b1b30]/12 dark:hover:bg-white/10 dark:active:bg-white/15 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--wui-color-focus-ring)'
 </script>
 
 <template>
@@ -128,7 +128,7 @@ const captionButtonClass =
       </button>
       <button
         type="button"
-        class="inline-flex h-9 w-[46px] shrink-0 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-(--wui-color-text) transition-colors duration-100 hover:bg-[#e81123] hover:text-white active:bg-[#c50f1f] active:text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--wui-color-focus-ring,rgb(0_136_255/0.4))"
+        class="inline-flex h-9 w-[46px] shrink-0 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-(--wui-color-text) transition-colors duration-100 hover:bg-[#e81123] hover:text-white active:bg-[#c50f1f] active:text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--wui-color-focus-ring)"
         aria-label="关闭"
         @click="controller.close"
       >

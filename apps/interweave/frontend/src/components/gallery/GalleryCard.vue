@@ -302,6 +302,9 @@ function handleVideoPlaybackChange(payload: { playing: boolean; currentTimeSec: 
   videoCurrentTimeSec.value = payload.currentTimeSec
   videoDurationSec.value = payload.durationSec
 }
+
+const mediaBadgeClass =
+  'pointer-events-none absolute top-2 right-2 inline-flex h-5 items-center rounded-full bg-black/55 px-2 text-xs leading-none font-medium text-white/95 tabular-nums backdrop-blur-md'
 </script>
 
 <template>
@@ -438,12 +441,7 @@ function handleVideoPlaybackChange(payload: { playing: boolean; currentTimeSec: 
       />
 
       <!-- 视频右上角常驻深色磨砂时长徽章（top=8px, right=8px；hover 预览时展示 当前进度 / 总时长） -->
-      <span
-        v-if="isVideo && videoBadgeText"
-        data-gallery-media-badge
-        aria-hidden="true"
-        class="pointer-events-none absolute top-2 right-2 inline-flex h-5 items-center rounded-full bg-black/55 px-2 text-xs leading-none font-medium text-white/95 tabular-nums backdrop-blur-md"
-      >
+      <span v-if="isVideo && videoBadgeText" data-gallery-media-badge aria-hidden="true" :class="mediaBadgeClass">
         {{ videoBadgeText }}
       </span>
 
@@ -453,7 +451,7 @@ function handleVideoPlaybackChange(payload: { playing: boolean; currentTimeSec: 
         data-gallery-media-badge
         data-audio-time-badge
         aria-hidden="true"
-        class="pointer-events-none absolute top-2 right-2 z-[6] inline-flex h-5 items-center rounded-full bg-black/55 px-2 text-xs leading-none font-medium text-white/95 tabular-nums backdrop-blur-md"
+        :class="[mediaBadgeClass, 'z-[6]']"
       >
         {{ audioBadgeText }}
       </span>
@@ -464,7 +462,10 @@ function handleVideoPlaybackChange(payload: { playing: boolean; currentTimeSec: 
         data-gallery-media-badge
         data-image-resolution-badge
         aria-hidden="true"
-        class="pointer-events-none absolute top-2 right-2 inline-flex h-5 items-center rounded-full bg-black/55 px-2 text-xs leading-none font-medium text-white/95 tabular-nums backdrop-blur-md opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none"
+        :class="[
+          mediaBadgeClass,
+          'opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none'
+        ]"
       >
         {{ resolutionText }}
       </span>

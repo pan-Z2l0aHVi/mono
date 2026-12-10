@@ -405,11 +405,9 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
           <button
             slot="trigger"
             type="button"
-            class="grid h-full w-full place-content-center justify-items-center gap-3 rounded-[18px] border-0 bg-[#f0f0f4] px-6 py-7 text-center transition-[background-color] duration-(--wui-duration-trigger) hover:bg-[#e9e9ee] file-drop-target-active:scale-[1.005] file-drop-target-active:bg-[color-mix(in_srgb,var(--wui-color-accent,#08f)_9%,transparent)] dark:bg-[color-mix(in_srgb,var(--wui-color-text,#1b1b20)_4%,transparent)] dark:hover:bg-[color-mix(in_srgb,var(--wui-color-text,#1b1b20)_7%,transparent)] dark:file-drop-target-active:bg-[color-mix(in_srgb,var(--wui-color-text,#1b1b20)_7%,transparent)] mobile:gap-2 mobile:px-4 mobile:py-2"
+            class="grid h-full w-full place-content-center justify-items-center gap-3 rounded-[18px] border-0 bg-[#f0f0f4] px-6 py-7 text-center transition-[background-color] duration-(--wui-duration-trigger) hover:bg-[#e9e9ee] file-drop-target-active:scale-[1.005] file-drop-target-active:bg-[color-mix(in_srgb,var(--wui-color-accent)_9%,transparent)] dark:bg-[color-mix(in_srgb,var(--wui-color-text)_4%,transparent)] dark:hover:bg-[color-mix(in_srgb,var(--wui-color-text)_7%,transparent)] dark:file-drop-target-active:bg-[color-mix(in_srgb,var(--wui-color-text)_7%,transparent)] mobile:gap-2 mobile:px-4 mobile:py-2"
             data-file-drop-target="library-add-files"
-            :class="
-              dragActive ? 'scale-[1.005] bg-[color-mix(in_srgb,var(--wui-color-accent,#08f)_9%,transparent)]' : ''
-            "
+            :class="dragActive ? 'scale-[1.005] bg-[color-mix(in_srgb,var(--wui-color-accent)_9%,transparent)]' : ''"
             @dragenter.prevent="dragActive = true"
             @dragover.prevent="dragActive = true"
             @dragleave.prevent="dragActive = false"
@@ -454,9 +452,9 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
         <button
           v-else
           type="button"
-          class="grid h-full select-none place-content-center justify-items-center gap-3 rounded-[18px] border-0 bg-[#f0f0f4] px-6 py-7 text-center transition-[background-color] duration-(--wui-duration-trigger) hover:bg-[#e9e9ee] file-drop-target-active:scale-[1.005] file-drop-target-active:bg-[color-mix(in_srgb,var(--wui-color-accent,#08f)_9%,transparent)] dark:bg-[color-mix(in_srgb,var(--wui-color-text,#1b1b20)_4%,transparent)] dark:hover:bg-[color-mix(in_srgb,var(--wui-color-text,#1b1b20)_7%,transparent)] dark:file-drop-target-active:bg-[color-mix(in_srgb,var(--wui-color-text,#1b1b20)_7%,transparent)] mobile:gap-2 mobile:px-4 mobile:py-2"
+          class="grid h-full select-none place-content-center justify-items-center gap-3 rounded-[18px] border-0 bg-[#f0f0f4] px-6 py-7 text-center transition-[background-color] duration-(--wui-duration-trigger) hover:bg-[#e9e9ee] file-drop-target-active:scale-[1.005] file-drop-target-active:bg-[color-mix(in_srgb,var(--wui-color-accent)_9%,transparent)] dark:bg-[color-mix(in_srgb,var(--wui-color-text)_4%,transparent)] dark:hover:bg-[color-mix(in_srgb,var(--wui-color-text)_7%,transparent)] dark:file-drop-target-active:bg-[color-mix(in_srgb,var(--wui-color-text)_7%,transparent)] mobile:gap-2 mobile:px-4 mobile:py-2"
           data-file-drop-target="library-add-files"
-          :class="dragActive ? 'scale-[1.005] bg-[color-mix(in_srgb,var(--wui-color-accent,#08f)_9%,transparent)]' : ''"
+          :class="dragActive ? 'scale-[1.005] bg-[color-mix(in_srgb,var(--wui-color-accent)_9%,transparent)]' : ''"
           @click="emit('pickFiles')"
           @dragenter.prevent="dragActive = true"
           @dragover.prevent="dragActive = true"
@@ -550,16 +548,14 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
                 :class="[
                   resourceDialogRowClass,
                   itemIndex === queue.length - 1 ? 'after:hidden' : '',
-                  item.status === 'importing'
-                    ? 'bg-[color-mix(in_srgb,var(--wui-color-accent,#08f)_6%,transparent)]'
-                    : ''
+                  item.status === 'importing' ? 'bg-[color-mix(in_srgb,var(--wui-color-accent)_6%,transparent)]' : ''
                 ]"
               >
                 <button
                   v-if="isImagePreviewItem(item)"
                   data-queue-thumbnail
                   type="button"
-                  class="grid size-10 shrink-0 cursor-zoom-in place-items-center overflow-hidden rounded-[10px] p-0 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-focus-ring,rgb(0_136_255/0.4))"
+                  class="grid size-10 shrink-0 cursor-zoom-in place-items-center overflow-hidden rounded-[10px] p-0 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-focus-ring)"
                   :aria-label="`预览 ${item.title}`"
                   aria-haspopup="dialog"
                   @click="openImagePreview(item, $event)"
@@ -586,7 +582,7 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
                       :ref="setNameEditorRef(item.id)"
                       :value="queueItemTitle(item)"
                       :class="queueNameClass"
-                      class="caret-(--wui-color-accent,#08f) select-text"
+                      class="caret-(--wui-color-accent) select-text"
                       :aria-label="`修改 ${queueItemTitle(item)} 的名称`"
                       @click.stop
                       @change="handleRenameChange(item, $event)"
@@ -629,7 +625,7 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
                         </web-ui-tooltip>
                         <web-ui-tooltip portal content="移除待导入资源" :placement="itemIndex < 5 ? 'bottom' : 'top'">
                           <web-ui-button
-                            class="[--wui-button-color:var(--wui-color-danger,#dc2626)]"
+                            class="[--wui-button-color:var(--wui-color-danger)]"
                             icon
                             variant="ghost"
                             size="24"
@@ -644,7 +640,7 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
                       <span
                         v-if="item.status === 'importing'"
                         role="status"
-                        class="absolute inset-y-0 right-0 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-(--wui-color-surface-secondary,#eeeef4) px-2.5 text-xs font-medium text-(--wui-color-text-secondary)"
+                        class="absolute inset-y-0 right-0 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-(--wui-color-surface-secondary) px-2.5 text-xs font-medium text-(--wui-color-text-secondary)"
                       >
                         <web-ui-spinner :size="12" />
                         <span>导入中</span>
@@ -661,7 +657,7 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
                     </span>
                     <span
                       v-if="item.status === 'failed'"
-                      class="min-w-0 flex-[0_0_100%] wrap-anywhere text-xs leading-4 text-(--wui-color-danger,#dc2626)"
+                      class="min-w-0 flex-[0_0_100%] wrap-anywhere text-xs leading-4 text-(--wui-color-danger)"
                     >
                       导入失败{{ item.error ? `：${item.error}` : '' }}
                     </span>
