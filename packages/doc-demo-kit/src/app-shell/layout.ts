@@ -1,12 +1,13 @@
 /**
- * 文档正文容器的共享版式：三端同一套左右 gutter 与底部留白。
+ * 文档正文容器的共享版式：三端同一套左右 gutter 与底部留白，同时重置顶栏 header-glow 变量防止泄漏到文档内嵌示例。
  *
  * `xl:pr-(--demo-content-end-gutter)` 只登记类名，具体值由宿主用
  * `contentEndGutter()` 写到该自定义属性上（侧栏宽度是运行时状态）。
  */
-export const DOC_CONTENT_CLASS = 'p-3 pb-12 sm:px-6 sm:pb-16 md:px-8 lg:px-16 xl:pr-(--demo-content-end-gutter)'
+export const DOC_CONTENT_CLASS =
+  'p-3 pb-12 sm:px-6 sm:pb-16 md:px-8 lg:px-16 xl:pr-(--demo-content-end-gutter) [--wui-glow-blur:initial] [--wui-glow-gradient:initial]'
 
-/** 宽屏右侧留白镜像侧栏的一半，再叠加与左侧一致的 4rem 正文 gutter。 */
+/** 宽屏右侧留白镜像侧栏的一半，再叠加与左侧一致的 64px 正文 gutter。 */
 export function contentEndGutter(sidebarWidth: string, navCollapsed: boolean): string {
-  return `calc(${navCollapsed ? '60px' : sidebarWidth} / 2 + 4rem)`
+  return `calc(${navCollapsed ? '60px' : sidebarWidth} / 2 + 64px)`
 }

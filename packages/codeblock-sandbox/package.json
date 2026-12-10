@@ -37,7 +37,10 @@
       "import": "./dist/vite.mjs"
     }
   },
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/*.mjs",
+    "./src/client/**"
+  ],
   "publishConfig": {
     "access": "public",
     "registry": "https://registry.npmjs.org/"
@@ -48,15 +51,18 @@
     "dev": "vp pack --watch --clean=false"
   },
   "dependencies": {
-    "@greypan/js-kit": "workspace:*"
+    "@greypan/js-kit": "workspace:*",
+    "@greypan/web-ui": "workspace:*"
   },
   "devDependencies": {
     "@greypan/md-to-meta": "workspace:*",
     "@greypan/tsconfig": "workspace:*",
+    "lit": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"
   },
   "peerDependencies": {
+    "lit": "catalog:",
     "vite": "catalog:"
   },
   "peerDependenciesMeta": {

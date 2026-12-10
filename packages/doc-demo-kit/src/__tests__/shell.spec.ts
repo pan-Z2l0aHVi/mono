@@ -75,7 +75,7 @@ describe('shell 状态机：持久化', () => {
 
   it('损坏的落盘数据退回默认值', () => {
     localStorage.setItem(THEME_APPEARANCE_STORAGE_KEY, 'not-json{{')
-    expect(createAppShellState().getSnapshot().appearance).toBe('light')
+    expect(createAppShellState().getSnapshot().appearance).toBe('system')
     expect(createAppShellState().getSnapshot().sidebarWidth).toBe(DEFAULT_SIDEBAR_WIDTH_PX)
   })
 
@@ -102,7 +102,7 @@ describe('shell 状态机：校验', () => {
     state.setMotion('none')
     state.setSidebarWidth('240')
     expect(state.getSnapshot()).toMatchObject({
-      appearance: 'light',
+      appearance: 'system',
       motion: 'system',
       sidebarWidth: DEFAULT_SIDEBAR_WIDTH_PX
     })
