@@ -1,6 +1,6 @@
 ---
 name: apps-sparse-checkout
-description: 仅当用户明确要求物理隔离其他 apps/* 兄弟应用时调用：按 apps/<dir-name> 收缩或恢复 git sparse checkout（packages/ 与根级目录永不稀疏）。
+description: 按 apps/<dir-name> 收缩或恢复 git sparse checkout，物理隔离其他 apps/* 兄弟应用（packages/ 与根级目录永不稀疏）。
 disable-model-invocation: true
 ---
 
