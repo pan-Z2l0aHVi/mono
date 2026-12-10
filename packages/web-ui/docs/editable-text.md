@@ -598,7 +598,7 @@ const spacing = 'Whitespace is preserved as-is\npre-wrap by default'
 
 Clicking puts the caret at the click position; keyboard focus puts it at the end of the text.
 
-Both `Enter` and `blur` commit the draft and dispatch exactly one `change`: `Enter` inserts no newline and returns focus to the host; `blur` does not touch focus, which stays where the user moved it.
+Both `Enter` and `blur` commit the draft and dispatch exactly one `change`: `Enter` inserts no newline and returns focus to the host; `blur` does not touch focus, which stays where the user moved it. While editing, the input stays borderless (showing only the accent caret); once focus returns to the host outside edit mode, the host shows the standard keyboard focus ring.
 
 Only `Escape` cancels: the value returns to the state it had when editing began, `cancel` is dispatched instead of `change`, and focus goes back to the host. The component handles this key press, so an outer overlay (drawer, menu) does not close on the same key press.
 

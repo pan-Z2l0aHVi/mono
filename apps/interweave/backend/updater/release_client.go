@@ -40,7 +40,7 @@ const (
 var (
 	// ErrRateLimited 表示 GitHub API 触发匿名限流（HTTP 403/429）。
 	ErrRateLimited = errors.New("GitHub API 请求频率超限，请稍后重试或直接打开发布页下载")
-	// ErrNoReleaseFound 表示翻页上限内未检索到任何 interweave-v* 正式版 Release。
+	// ErrNoReleaseFound 表示翻页上限内未检索到任何 interweave/v* 正式版 Release。
 	ErrNoReleaseFound = errors.New("未在最近发布记录中找到 Interweave 正式版，请打开发布页确认")
 	// ErrIncompleteRelease 表示最新版本缺少 checksums.txt 或发布文件尚未上传完整。
 	ErrIncompleteRelease = errors.New("最新版本发布文件尚未上传完整，请稍后重试")
@@ -385,7 +385,7 @@ type atomTextDTO struct {
 
 // fetchLatestStableFromWeb 在 GitHub REST API 触发匿名限流（403/429）时，
 // 降级读取 github.com 官方 releases.atom 与 expanded_assets 页面以绕开 API 60次/小时限制。
-// 稳定版契约前提：本仓预发布一律带 -alpha/-beta/-rc 后缀，正式形态 tag（interweave-vX.Y.Z）
+// 稳定版契约前提：本仓预发布一律带 -alpha/-beta/-rc 后缀，正式形态 tag（interweave/vX.Y.Z）
 // 不用于 GitHub prerelease，因此 ParseInterweaveReleaseTag 的正则过滤与 API 路径等价。
 func (c *ReleaseClient) fetchLatestStableFromWeb(ctx context.Context) (*ReleaseInfo, error) {
 	feedURL := fmt.Sprintf("%s/%s/releases.atom", c.webBaseURL, c.repo)
@@ -526,8 +526,15 @@ func extractAtomReleaseTag(entry atomEntryDTO, webBaseURL string, repo string) (
 			return tag, htmlURL
 		}
 	}
-	if idx := strings.LastIndex(entry.ID, "/"); idx >= 0 && idx+1 < len(entry.ID) {
+	if idx := strings.Index(entry.ID, "Repository/"); idx >= 0 {
+		rest := entry.ID[idx+len("Repository/"):]
+		if slash := strings.Index(rest, "/"); slash >= 0 && slash+1 < len(rest) {
+			tag = strings.TrimSpace(rest[slash+1:])
+		}
+	} else if idx := strings.LastIndex(entry.ID, "/"); idx >= 0 && idx+1 < len(entry.ID) {
 		tag = strings.TrimSpace(entry.ID[idx+1:])
+	}
+	if tag != "" {
 		htmlURL = fmt.Sprintf("%s/%s/releases/tag/%s", webBaseURL, repo, url.PathEscape(tag))
 	}
 	return tag, htmlURL

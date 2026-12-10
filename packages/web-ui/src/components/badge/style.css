@@ -34,6 +34,7 @@
 
   font-size: var(--wui-font-size-caption, 12px);
   font-weight: var(--wui-font-weight-medium, 500);
+  font-variant-numeric: tabular-nums;
   line-height: 1;
   color: var(--wui-color-on-danger, #fff);
   white-space: nowrap;

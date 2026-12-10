@@ -57,7 +57,7 @@ Native builds are written to `apps/interweave/bin/`:
 
 ## Releases
 
-Add a Changeset for `@greypan/interweave`. Once the Version Packages pull request merges to `main`, GitHub Actions builds both native targets and creates an `interweave-vX.Y.Z` GitHub Release with the DMG, EXE, and SHA-256 checksums.
+Add a Changeset for `@greypan/interweave`. Once the Version Packages pull request merges to `main`, GitHub Actions builds both native targets and creates an `interweave/vX.Y.Z` GitHub Release with the DMG, EXE, and SHA-256 checksums.
 
 ## Wails APIs
 

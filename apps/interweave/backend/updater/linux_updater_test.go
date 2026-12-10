@@ -44,11 +44,11 @@ func TestExpectedAssetNameLinuxAndPlatformAssetUnavailable(t *testing.T) {
 		GOARCH: "amd64",
 	})
 	dto := &githubReleaseDTO{
-		TagName: "interweave-v0.3.0",
-		HTMLURL: "https://github.com/pan-Z2l0aHVi/mono/releases/tag/interweave-v0.3.0",
+		TagName: "interweave/v0.3.0",
+		HTMLURL: "https://github.com/pan-Z2l0aHVi/mono/releases/tag/interweave/v0.3.0",
 		Assets: []githubAssetDTO{
-			{Name: "interweave-0.3.0-macos-arm64.dmg", BrowserDownloadURL: "https://github.com/pan-Z2l0aHVi/mono/releases/download/interweave-v0.3.0/interweave-0.3.0-macos-arm64.dmg", Size: 100},
-			{Name: "checksums.txt", BrowserDownloadURL: "https://github.com/pan-Z2l0aHVi/mono/releases/download/interweave-v0.3.0/checksums.txt", Size: 64},
+			{Name: "interweave-0.3.0-macos-arm64.dmg", BrowserDownloadURL: "https://github.com/pan-Z2l0aHVi/mono/releases/download/interweave/v0.3.0/interweave-0.3.0-macos-arm64.dmg", Size: 100},
+			{Name: "checksums.txt", BrowserDownloadURL: "https://github.com/pan-Z2l0aHVi/mono/releases/download/interweave/v0.3.0/checksums.txt", Size: 64},
 		},
 	}
 	if _, err := client.buildReleaseInfo(dto, v); !errors.Is(err, ErrPlatformAssetUnavailable) {
@@ -167,8 +167,8 @@ func TestControllerExternalInstallerFlow(t *testing.T) {
 	ui := newFakeUI()
 	rel := &ReleaseInfo{
 		Version:   SemVer{Major: 0, Minor: 3, Patch: 0},
-		TagName:   "interweave-v0.3.0",
-		HTMLURL:   "https://github.com/pan-Z2l0aHVi/mono/releases/tag/interweave-v0.3.0",
+		TagName:   "interweave/v0.3.0",
+		HTMLURL:   "https://github.com/pan-Z2l0aHVi/mono/releases/tag/interweave/v0.3.0",
 		AssetName: "interweave-0.3.0-linux-x64.deb",
 		AssetSize: 16,
 	}

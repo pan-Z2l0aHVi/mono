@@ -1,7 +1,7 @@
 name: 'interweave'
 arch: ${GOARCH}
 platform: 'linux'
-version: '0.3.0'
+version: '0.0.1'
 section: 'utils'
 priority: 'optional'
 maintainer: 'greypan <dev@greypan.local>'
