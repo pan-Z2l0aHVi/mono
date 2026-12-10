@@ -417,7 +417,7 @@ describe('WebUiDrawer fullable 拖拽全屏（浏览器）', () => {
     })
 
     pressEscape(getDialog(el))
-    await waitFor(() => !el.open)
+    await waitFor(() => !el.open && !getDialog(el).open)
     await waitFor(() => getDialog(el).getAnimations({ subtree: true }).length === 0)
 
     // 退出动画全程保持 full 宽度（闭合基线百分比随自身宽度解析）：期间无尺寸过渡。
@@ -1063,7 +1063,7 @@ describe('WebUiDrawer fullable 拖拽全屏（浏览器）', () => {
       { x: 700, y: 300, at: 2400 }
     ])
     await releaseAt(el, 700, 300, 2600)
-    await waitFor(() => !el.open)
+    await waitFor(() => !el.open && !getDialog(el).open)
 
     expect(events.map(event => event.detail.open)).toEqual([false])
     expect(getDialog(el).open).toBe(false)
@@ -1094,7 +1094,7 @@ describe('WebUiDrawer fullable 拖拽全屏（浏览器）', () => {
       { x: 600, y: 300, at: 2048 }
     ])
     await releaseAt(el, 600, 300, 2064)
-    await waitFor(() => !el.open)
+    await waitFor(() => !el.open && !getDialog(el).open)
 
     expect(events.map(event => event.detail.open)).toEqual([false])
     expect(getDialog(el).open).toBe(false)

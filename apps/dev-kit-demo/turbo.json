@@ -3,6 +3,7 @@
   "extends": ["//"],
   "tasks": {
     "build": {
+      "env": ["GITHUB_BASE_PATH"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "!**/*.md",

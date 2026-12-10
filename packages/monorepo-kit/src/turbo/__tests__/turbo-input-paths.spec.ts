@@ -103,14 +103,14 @@ it('turbo-input-paths fails on inputs that match nothing', async () => {
   stage(literalMiss)
   assert.match(
     await failure(literalMiss),
-    /^turbo: these \$TURBO_ROOT\$ inputs match no tracked file[\s\S]*apps\/demo\/turbo\.json tasks\.test\.inputs\[0\]: \$TURBO_ROOT\$\/packages\/kit\/index\.ts/
+    /^turbo: these turbo inputs match no tracked file[\s\S]*apps\/demo\/turbo\.json tasks\.test\.inputs\[0\]: \$TURBO_ROOT\$\/packages\/kit\/index\.ts/
   )
 
   const globMiss = packageInputs(fixture(), ['$TURBO_ROOT$/packages/kit/**/*.go'])
   stage(globMiss)
   assert.match(
     await failure(globMiss),
-    /^turbo: these \$TURBO_ROOT\$ inputs match no tracked file[\s\S]*packages\/kit\/\*\*\/\*\.go/
+    /^turbo: these turbo inputs match no tracked file[\s\S]*packages\/kit\/\*\*\/\*\.go/
   )
 
   const emptyTarget = packageInputs(fixture(), ['$TURBO_ROOT$'])
@@ -124,6 +124,70 @@ it('turbo-input-paths fails on inputs that match nothing', async () => {
   const exclusionOnly = packageInputs(fixture(), ['!$TURBO_ROOT$/packages/kit/**/*.go'])
   stage(exclusionOnly)
   assert.ok((await run(exclusionOnly)).ok)
+})
+
+it('turbo-input-paths validates root //# task repo-relative inputs', async () => {
+  const validRootTask = fixture()
+  touch(validRootTask, 'scripts/checks/parity.mjs')
+  touch(validRootTask, 'packages/doc-demo-kit/src/web-ui-catalog/index.ts')
+  write(validRootTask, 'turbo.json', {
+    tasks: {
+      build: {
+        inputs: ['$TURBO_DEFAULT$', 'src/**']
+      },
+      '//#check-generated-parity': {
+        inputs: [
+          '$TURBO_DEFAULT$',
+          './scripts/checks/**',
+          'packages/doc-demo-kit/src/web-ui-catalog/index.ts',
+          '!scripts/checks/ignored.mjs',
+          '$TURBO_ROOT$/packages/doc-demo-kit/src/web-ui-catalog/index.ts'
+        ]
+      }
+    }
+  })
+  stage(validRootTask)
+  assert.ok((await run(validRootTask)).ok)
+
+  const missingLiteral = fixture()
+  touch(missingLiteral, 'scripts/checks/parity.mjs')
+  write(missingLiteral, 'turbo.json', {
+    tasks: {
+      '//#check-generated-parity': {
+        inputs: ['scripts/checks/**', 'packages/doc-demo-kit/src/nav.ts']
+      }
+    }
+  })
+  stage(missingLiteral)
+  assert.match(
+    await failure(missingLiteral),
+    /^turbo: these turbo inputs match no tracked file[\s\S]*turbo\.json tasks\.\/\/#check-generated-parity\.inputs\[1\]: packages\/doc-demo-kit\/src\/nav\.ts/
+  )
+
+  const missingGlob = fixture()
+  write(missingGlob, 'turbo.json', {
+    tasks: {
+      '//#check-generated-parity': {
+        inputs: ['scripts/nonexistent/**']
+      }
+    }
+  })
+  stage(missingGlob)
+  assert.match(
+    await failure(missingGlob),
+    /turbo\.json tasks\.\/\/#check-generated-parity\.inputs\[0\]: scripts\/nonexistent\/\*\*/
+  )
+
+  const emptyRootInput = fixture()
+  write(emptyRootInput, 'turbo.json', {
+    tasks: {
+      '//#check-generated-parity': {
+        inputs: ['']
+      }
+    }
+  })
+  stage(emptyRootInput)
+  assert.match(await failure(emptyRootInput), /turbo\.json tasks\.\/\/#check-generated-parity\.inputs\[0\]: \n/)
 })
 
 it('turbo-input-paths counts index entries that are missing from disk (sparse checkout)', async () => {

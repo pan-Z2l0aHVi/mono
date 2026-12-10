@@ -13,6 +13,43 @@ export const AUTO_MERGE_TRIGGER_WORKFLOW_PATHS = Object.freeze([
   '.github/workflows/backend-verify.yml'
 ])
 
+// `wails-verify.yml` 的 workspace 依赖触发路径收窄表：默认对 `@greypan/interweave-frontend`
+// 依赖图闭包里的每个 workspace 包要求 `<dir>/**`；仅当包内只有特定子路径会被前端 `vite.config.ts`
+// 在构建期求值导入（其余源码属于仓库门禁/策略脚本，不参与原生打包）时，在此显式声明所需触发路径，
+// 避免无关改动误触发三端原生 Wails 构建。
+export const WAILS_VERIFY_SCOPED_WORKSPACE_PATHS = Object.freeze({
+  '@greypan/monorepo-kit': Object.freeze([
+    'packages/monorepo-kit/package.json',
+    'packages/monorepo-kit/vite.config.ts',
+    'packages/monorepo-kit/src/vite/**',
+    '!packages/monorepo-kit/src/vite/__tests__/**',
+    'packages/monorepo-kit/src/shared/**',
+    '!packages/monorepo-kit/src/shared/__tests__/**'
+  ])
+})
+
+function matchSinglePattern(normalized, pattern) {
+  if (pattern.endsWith('/**')) {
+    const prefix = pattern.slice(0, -2)
+    return normalized.startsWith(prefix)
+  }
+  return normalized === pattern
+}
+
+/** 按 GitHub Actions `paths` 顺序求值语义判定文件路径是否命中规则集合（支持精确路径、`/**` 通配与 `!` 否定排除）。 */
+export function matchesWorkflowTriggerPaths(filePath, patterns) {
+  const normalized = filePath.replaceAll('\\', '/').replace(/^\.\//, '')
+  let matched = false
+  for (const rawPattern of patterns) {
+    if (rawPattern.startsWith('!')) {
+      if (matched && matchSinglePattern(normalized, rawPattern.slice(1))) matched = false
+    } else if (!matched && matchSinglePattern(normalized, rawPattern)) {
+      matched = true
+    }
+  }
+  return matched
+}
+
 // 模型参数只能来自 GitHub 后台。CI 定义里的字面量或 `||` 兜底会让后台配置永远不生效。
 // `CODEX_DIRECT_REVIEW_ENV` 约束直调审查引擎 `codex-review`（step 级 env:）。
 export const CODEX_DIRECT_REVIEW_ENV = Object.freeze({

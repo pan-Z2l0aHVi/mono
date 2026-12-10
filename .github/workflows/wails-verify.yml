@@ -23,9 +23,16 @@ on:
       - 'packages/browser-kit/**'
       - 'packages/js-kit/**'
       - 'packages/deps-reload/**'
-      # 构建配置期依赖，不进产物；闭包按 manifest 图算，包含 devDependencies，所以它也在这份
-      # 清单里。想让它不触发原生构建，得改拓扑测试的闭包判据，而不是从这里删掉。
-      - 'packages/monorepo-kit/**'
+      # 前端 vite.config.ts 仅在配置求值期静态导入 @greypan/monorepo-kit/vite（build 阶段 config hook
+      # 为 no-op）；收窄到 package.json、vite.config.ts、src/vite/** 与其传递依赖 src/shared/**（并排除
+      # 各自 __tests__），既覆盖 Windows/macOS 跨平台路径解析回归，又避免修改 turbo/workspace/policy 等
+      # 无关源码或单测时误触发三端原生 Wails 构建（收窄白名单与拓扑校验见 workflow-topology.mjs）。
+      - 'packages/monorepo-kit/package.json'
+      - 'packages/monorepo-kit/vite.config.ts'
+      - 'packages/monorepo-kit/src/vite/**'
+      - '!packages/monorepo-kit/src/vite/__tests__/**'
+      - 'packages/monorepo-kit/src/shared/**'
+      - '!packages/monorepo-kit/src/shared/__tests__/**'
       - 'packages/tsconfig/**'
       - 'packages/unplugin-web-components/**'
       - 'packages/wuchale-vue/**'

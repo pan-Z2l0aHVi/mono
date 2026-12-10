@@ -5,4 +5,9 @@ if [ -z "$message" ]; then
   exit 1
 fi
 
+if ! command -v mise >/dev/null 2>&1; then
+  printf '%s\n' 'commit-msg needs mise on PATH: install mise or put its shim/bin directory on PATH, then retry the commit' >&2
+  exit 1
+fi
+
 exec mise exec -- pnpm exec commitlint --edit "$1"

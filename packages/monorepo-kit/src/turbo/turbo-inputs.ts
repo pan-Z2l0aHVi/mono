@@ -106,56 +106,62 @@ export const defineTurboInputs = (options: TurboInputsOptions): Chain => {
                 TURBO_TELEMETRY_DISABLED: '1'
               }
 
-              function taskHash(task: string): rust.Result<string, string> {
+              function hashes(): rust.Result<readonly string[], string> {
                 const result = ctx.exec(
                   process.execPath,
-                  [turboCli, 'run', task, `--filter=${packageName}`, '--dry=json'],
-                  { cwd: fixtureRoot, env: fixtureEnv }
+                  [turboCli, 'run', ...TASKS, `--filter=${packageName}`, '--dry=json'],
+                  { cwd: fixtureRoot, env: fixtureEnv, stdio: 'pipe' }
                 )
-                if (!result.ok) return err(`turbo: turbo ${task} dry-run failed: ${ctx.failureEvidence(result)}`)
+                if (!result.ok)
+                  return err(`turbo: turbo ${TASKS.join(' ')} dry-run failed: ${ctx.failureEvidence(result)}`)
                 let output: { tasks?: Array<{ taskId: string; hash: string }> }
                 try {
                   output = JSON.parse(result.stdout) as { tasks?: Array<{ taskId: string; hash: string }> }
                 } catch {
-                  return err(`turbo: turbo ${task} dry-run printed no JSON`)
+                  return err(`turbo: turbo ${TASKS.join(' ')} dry-run printed no JSON`)
                 }
-                const target = (output.tasks ?? []).find(item => item.taskId === `${packageName}#${task}`)
-                return target ? ok(target.hash) : err(`turbo: turbo dry-run must contain ${packageName}#${task}`)
-              }
-
-              function hashes(): rust.Result<string[], string> {
                 const values: string[] = []
                 for (const task of TASKS) {
-                  const hash = taskHash(task)
-                  if (!hash.ok) return err(hash.error)
-                  values.push(hash.value)
+                  const target = (output.tasks ?? []).find(item => item.taskId === `${packageName}#${task}`)
+                  if (!target) return err(`turbo: turbo dry-run must contain ${packageName}#${task}`)
+                  values.push(target.hash)
                 }
                 return ok(values)
               }
 
-              for (const input of requiredInputs) {
-                const before = hashes()
-                if (!before.ok) return err(before.error)
-                writeFixture(fixtureRoot, input.path, input.change)
-                for (const [index, task] of TASKS.entries()) {
-                  const after = taskHash(task)
-                  if (!after.ok) return err(after.error)
-                  if (after.value === before.value[index]) return err(`turbo: ${input.label} must invalidate ${task}`)
+              const baseline = hashes()
+              if (!baseline.ok) return err(baseline.error)
+              const baselineHashes = baseline.value
+
+              function checkInputs(
+                inputs: readonly TurboInput[],
+                expectInvalidate: boolean
+              ): rust.Result<undefined, string> {
+                for (const input of inputs) {
+                  writeFixture(fixtureRoot, input.path, input.change)
+                  try {
+                    const after = hashes()
+                    if (!after.ok) return err(after.error)
+                    for (const [index, task] of TASKS.entries()) {
+                      const unchanged = after.value[index] === baselineHashes[index]
+                      if (expectInvalidate ? unchanged : !unchanged) {
+                        return err(
+                          `turbo: ${input.label} ${expectInvalidate ? 'must invalidate' : 'must not invalidate'} ${task}`
+                        )
+                      }
+                    }
+                  } finally {
+                    writeFixture(fixtureRoot, input.path, input.contents)
+                  }
                 }
-                writeFixture(fixtureRoot, input.path, input.contents)
+                return ok(undefined)
               }
 
-              for (const input of ignoredInputs) {
-                const before = hashes()
-                if (!before.ok) return err(before.error)
-                writeFixture(fixtureRoot, input.path, input.change)
-                for (const [index, task] of TASKS.entries()) {
-                  const after = taskHash(task)
-                  if (!after.ok) return err(after.error)
-                  if (after.value !== before.value[index])
-                    return err(`turbo: ${input.label} must not invalidate ${task}`)
-                }
-              }
+              const requiredCheck = checkInputs(requiredInputs, true)
+              if (!requiredCheck.ok) return err(requiredCheck.error)
+
+              const ignoredCheck = checkInputs(ignoredInputs, false)
+              if (!ignoredCheck.ok) return err(ignoredCheck.error)
 
               return ok(undefined)
             } finally {

@@ -23,9 +23,16 @@ if (!args.includes('--dry=json')) {
   console.error('stub: only --dry=json is supported')
   process.exit(2)
 }
-const task = args[1]
+if (args.includes('--skip-infer')) {
+  console.error('stub: --skip-infer is not supported')
+  process.exit(2)
+}
+const tasks = args.slice(1).filter(arg => !arg.startsWith('--'))
 const filter = args.find(arg => arg.startsWith('--filter='))?.slice('--filter='.length) ?? ''
 const root = process.cwd()
+if (process.env.TURBO_STUB_LOG) {
+  fs.appendFileSync(process.env.TURBO_STUB_LOG, JSON.stringify({ args, cwd: root }) + '\\n')
+}
 // pnpm-workspace.yaml 的 packages 列表指到包目录；哈希范围 = turbo.json + 包目录全部文件。
 const workspace = fs.readFileSync(path.join(root, 'pnpm-workspace.yaml'), 'utf8')
 const packageDirs = [...workspace.matchAll(/^\\s*-\\s*(\\S+)/gm)].map(match => match[1])
@@ -43,7 +50,7 @@ const hashOf = relative => {
   return crypto.createHash('sha256').update(fs.readFileSync(absolute)).digest('hex').slice(0, 16)
 }
 const hash = JSON.stringify(['turbo.json', ...packageDirs].map(hashOf))
-console.log(JSON.stringify({ tasks: [{ taskId: filter + '#' + task, hash }] }))
+console.log(JSON.stringify({ tasks: tasks.map(task => ({ taskId: filter + '#' + task, hash })) }))
 `
 
 const OPTIONS: TurboInputsOptions = {
@@ -70,8 +77,10 @@ function makeFixtureRoot(): string {
   return root
 }
 
-function run(options: TurboInputsOptions, root: string) {
-  return defineTurboInputs(options).make({ root, env: process.env }).run()
+function run(options: TurboInputsOptions, root: string, extraEnv?: Record<string, string>) {
+  return defineTurboInputs(options)
+    .make({ root, env: { ...process.env, ...extraEnv } })
+    .run()
 }
 
 const fixtureRoots: string[] = []
@@ -84,10 +93,63 @@ describe('defineTurboInputs（真实子进程）', () => {
   it('范围内输入失效、范围外输入不失效：整条链跑通返回 ok', async () => {
     const root = makeFixtureRoot()
     fixtureRoots.push(root)
+    const logPath = path.join(root, 'stub.log')
 
-    const result = await run(OPTIONS, root)
+    const result = await run(OPTIONS, root, { TURBO_STUB_LOG: logPath })
 
     expect(result).toEqual({ ok: true, value: undefined })
+    const calls = fs
+      .readFileSync(logPath, 'utf8')
+      .trim()
+      .split('\n')
+      .map(line => JSON.parse(line) as { args: string[] })
+    // 1 次 baseline + 1 次 required + 1 次 ignored = 3 次合并 spawn（每次同时查 build test）
+    expect(calls).toHaveLength(3)
+    for (const call of calls) {
+      expect(call.args).toEqual(['run', 'build', 'test', '--filter=@scope/demo', '--dry=json'])
+    }
+  })
+
+  it('ignoredInputs 逐条在 try/finally 中还原，避免残留改动污染后续检查', async () => {
+    const root = makeFixtureRoot()
+    fixtureRoots.push(root)
+    const snapshotPath = path.join(root, 'ignored-snapshots.log')
+    const snapshotStub = `
+const fs = require('node:fs')
+const path = require('node:path')
+const args = process.argv.slice(2)
+const tasks = args.slice(1).filter(arg => !arg.startsWith('--'))
+const filter = args.find(arg => arg.startsWith('--filter='))?.slice('--filter='.length) ?? ''
+const root = process.cwd()
+const a = fs.readFileSync(path.join(root, 'docs/a.md'), 'utf8').trim()
+const b = fs.readFileSync(path.join(root, 'docs/b.md'), 'utf8').trim()
+fs.appendFileSync(${JSON.stringify(snapshotPath)}, JSON.stringify({ a, b }) + '\\n')
+console.log(JSON.stringify({ tasks: tasks.map(task => ({ taskId: filter + '#' + task, hash: 'stable' })) }))
+`
+    fs.writeFileSync(path.join(root, 'node_modules/turbo/bin/turbo'), snapshotStub)
+
+    const multiIgnored: TurboInputsOptions = {
+      ...OPTIONS,
+      requiredInputs: [],
+      ignoredInputs: [
+        { path: 'docs/a.md', label: 'docs/a.md', contents: 'a-orig\n', change: 'a-changed\n' },
+        { path: 'docs/b.md', label: 'docs/b.md', contents: 'b-orig\n', change: 'b-changed\n' }
+      ]
+    }
+
+    const result = await run(multiIgnored, root)
+
+    expect(result).toEqual({ ok: true, value: undefined })
+    const snapshots = fs
+      .readFileSync(snapshotPath, 'utf8')
+      .trim()
+      .split('\n')
+      .map(line => JSON.parse(line) as { a: string; b: string })
+    expect(snapshots).toEqual([
+      { a: 'a-orig', b: 'b-orig' },
+      { a: 'a-changed', b: 'b-orig' },
+      { a: 'a-orig', b: 'b-changed' }
+    ])
   })
 
   it('必失效输入没有让任务失效时，以输入 label 呈现 Err', async () => {
@@ -144,7 +206,7 @@ describe('defineTurboInputs（真实子进程）', () => {
     const result = await run(OPTIONS, root)
 
     expect(result.ok).toBe(false)
-    assert.match(!result.ok ? result.error : '', /^turbo: turbo build dry-run printed no JSON/)
+    assert.match(!result.ok ? result.error : '', /^turbo: turbo build test dry-run printed no JSON/)
   })
 
   it('dry-run 输出缺目标任务的 hash 时归因 Err', async () => {
