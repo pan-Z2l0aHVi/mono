@@ -17,7 +17,7 @@ on:
       - 'cspell.json'
       - 'apps/*/go.mod'
       - 'apps/*/go.sum'
-      - 'apps/interweave/build/**'
+      - 'apps/interweave/build/**/Taskfile.yml'
       - '.github/actions/setup-deps/action.yml'
       - '.github/workflows/ci.yml'
       - '.github/workflows/wails-verify.yml'
@@ -82,7 +82,7 @@ jobs:
             exit 0
           fi
           changed="$(git diff --name-only "$BEFORE_SHA" "$GITHUB_SHA")"
-          if printf '%s\n' "$changed" | grep -Eq '^((\.mise\.toml|pnpm-lock\.yaml|apps/interweave/go\.mod|apps/interweave/go\.sum|\.github/actions/setup-deps/action\.yml|\.github/workflows/wails-verify\.yml)$|apps/interweave/build/)'; then
+          if printf '%s\n' "$changed" | grep -Eq '^((\.mise\.toml|pnpm-lock\.yaml|apps/interweave/go\.mod|apps/interweave/go\.sum|\.github/actions/setup-deps/action\.yml|\.github/workflows/wails-verify\.yml)$|apps/interweave/build/(.*/)?Taskfile\.yml$)'; then
             echo "run_wails=true" >> "$GITHUB_OUTPUT"
           else
             echo "run_wails=false" >> "$GITHUB_OUTPUT"
