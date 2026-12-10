@@ -81,7 +81,9 @@ docker compose ps
 
 ### One-Click Deploy or Tag Rollback (`Deploy Backend`)
 
-Trigger **Actions → Deploy Backend** from `main`:
+> **Current status**: The SSH execution steps in `.github/workflows/backend-deploy.yml` are commented placeholders until a Linux VPS is provisioned. Until uncommented, running the workflow validates inputs and verifies Public GHCR image availability, then exits non-zero (fail-closed) so a placeholder run is never mistaken for a live deployment.
+
+Once the VPS is provisioned and SSH steps are uncommented, trigger **Actions → Deploy Backend** from `main`:
 
 - **Deploy latest released version**: Choose `service` (`user-server`, `analytics-server`, or `all`) and leave `tag` empty (reads each service's current `package.json` version on `main`).
 - **Deploy or roll back to a specific version**: Choose a single `service` (`user-server` or `analytics-server`) and enter `tag` (accepts `0.1.0`, `v0.1.0`, or `<service>/v0.1.0`). For emergency rollbacks to an older version, set `skip_config_sync: true` to switch only the image tag without syncing newer `deploy/` files from `main`.

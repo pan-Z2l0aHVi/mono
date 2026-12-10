@@ -134,6 +134,27 @@ await test('publishBackendRelease rejects conflicting SHA or lightweight tag', a
       }),
     /lightweight/
   )
+
+  await assert.rejects(
+    () =>
+      publishBackendRelease({
+        repository: 'pan-Z2l0aHVi/mono',
+        service: 'analytics-server',
+        version: '0.1.0',
+        mergeSha,
+        adapter: {
+          resolveTag: async () => ({ annotated: true, sha: mergeSha }),
+          createAnnotatedTag: async () => {},
+          getRelease: async () => ({
+            draft: false,
+            tag_name: 'analytics-server/v0.1.0',
+            target_commitish: otherSha
+          }),
+          createRelease: async () => {}
+        }
+      }),
+    /targets 1111/
+  )
 })
 
 console.log('.github/scripts/publish-backend-release.test.mjs: all assertions passed')

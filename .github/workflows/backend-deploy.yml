@@ -156,6 +156,8 @@ jobs:
           echo "  2. Set Secrets: VPS_HOST, VPS_PORT, VPS_USER, VPS_SSH_KEY, VPS_HOST_KEY, VPS_DEPLOY_DIR."
           echo "  3. Uncomment the two-phase SSH steps below (pre-sync -> rsync -> apply -> cleanup)."
           echo "=================================================================="
+          echo "::error::SSH deployment steps are commented out as placeholders until a production VPS is provisioned; no remote deployment or rollback was executed."
+          exit 1
 
       # =========================================================================
       # PLACEHOLDER: Uncomment the steps below once a real Linux VPS is provisioned

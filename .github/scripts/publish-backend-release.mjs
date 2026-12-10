@@ -174,6 +174,16 @@ export async function publishBackendRelease({ repository, service, version, merg
     if (existingRelease.draft !== false) {
       throw new Error(`GitHub release ${tag} exists as a draft; refusing to overwrite`)
     }
+    if (existingRelease.tag_name && existingRelease.tag_name !== tag) {
+      throw new Error(`GitHub release tag ${existingRelease.tag_name} does not match expected ${tag}`)
+    }
+    if (
+      typeof existingRelease.target_commitish === 'string' &&
+      /^[a-f\d]{40}$/i.test(existingRelease.target_commitish) &&
+      existingRelease.target_commitish.toLowerCase() !== mergeSha.toLowerCase()
+    ) {
+      throw new Error(`GitHub release ${tag} targets ${existingRelease.target_commitish}, expected ${mergeSha}`)
+    }
     return { tag, createdRelease: false }
   }
 

@@ -41,4 +41,4 @@
 - **禁止直接 `npm publish`**：首次发布新包必须用 `pnpm publish-new-pack <package-dir-name>`；后续发布统一走版本 PR 与 [`npm-publish.yml`](../../.github/workflows/npm-publish.yml)。
 - **npm release-notes 取舍**：`publish` 成功即创建 GitHub Release，不轮询 npm registry 可见性；重跑按当前 merge commit 幂等跳过已存在且同 SHA 的 published release，指向其它 SHA 或 draft 时失败。
 - **Wails desktop release 不可自动重建**：native build 前只读核对 release 不存在且 tag 为空或指向当前 merge SHA；`publish` 阶段若 release 已创建后失败，重跑会被拒绝，须人工核对 tag、release 与资产后处置。
-- **后端容器发布与部署解耦**：版本 PR 合入 `main` 后由 [`backend-images.yml`](../../.github/workflows/backend-images.yml) 仅推送纯 SemVer GHCR 镜像（`X.Y.Z` 及最高稳定版 `latest`）并幂等创建 `<service>/vX.Y.Z` annotated tag 与 GitHub Release；生产上线与按 tag 回滚统一通过 [`backend-deploy.yml`](../../.github/workflows/backend-deploy.yml) 手动触发。
+- **后端容器发布与部署解耦**：版本 PR 合入 `main` 后由 [`backend-images.yml`](../../.github/workflows/backend-images.yml) 仅推送纯 SemVer GHCR 镜像（`X.Y.Z` 及最高稳定版 `latest`）并幂等创建 `<service>/vX.Y.Z` annotated tag 与 GitHub Release；生产上线与按 tag 回滚统一通过 [`backend-deploy.yml`](../../.github/workflows/backend-deploy.yml) 手动触发（当前 SSH 执行步骤在生产 VPS 就绪前处于注释占位状态，运行完 runner 侧校验后按 fail-closed 退出，避免假绿）。
