@@ -1,6 +1,6 @@
 {
   "extends": "@greypan/tsconfig/node.json",
-  "exclude": ["src/**/__tests__/*", "src/scrollable-wrap.ts"],
+  "exclude": ["src/**/__tests__/*", "src/browser/scrollable-table.ts"],
   "include": ["vite.config.*", "src/**/*"],
   "compilerOptions": {
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.node.tsbuildinfo"

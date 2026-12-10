@@ -23,7 +23,7 @@ func RequestID() gin.HandlerFunc {
 			}
 			id = hex.EncodeToString(value[:])
 		}
-		c.Set("request_id", id)
+		c.Set(httpx.RequestIDContextKey, id)
 		c.Header(RequestIDHeader, id)
 		c.Next()
 	}

@@ -1,16 +1,16 @@
 package server
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"sync/atomic"
 
 	"github.com/gin-gonic/gin"
-	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/config"
 	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/handler"
 	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/httpx"
 	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/middleware"
-	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/repository"
+	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/query"
 	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/service"
 )
 
@@ -19,14 +19,26 @@ type WorkerStatus interface {
 	Healthy() bool
 }
 
+type HTTPConfig struct {
+	CORSAllowAll        bool
+	CORSAllowedOrigins  []string
+	MaxBodyBytes        int64
+	MaxInflightRequests int
+}
+
+type QueryCapability struct {
+	Service *query.Service
+	Token   string
+}
+
 type RouterDeps struct {
-	Logger     *slog.Logger
-	Config     config.Config
-	Store      repository.RawEventStore
-	QueryStore repository.QueryStore
-	Service    service.IngestService
-	Ready      *atomic.Bool
-	Worker     WorkerStatus
+	Logger    *slog.Logger
+	HTTP      HTTPConfig
+	StorePing func(context.Context) error
+	Ingest    *service.IngestService
+	Query     *QueryCapability
+	Ready     *atomic.Bool
+	Worker    WorkerStatus
 }
 
 func NewRouter(deps RouterDeps) *gin.Engine {
@@ -39,11 +51,11 @@ func NewRouter(deps RouterDeps) *gin.Engine {
 	_ = r.SetTrustedProxies(nil)
 	r.Use(
 		middleware.RequestID(),
-		middleware.Recovery(logger),
 		middleware.AccessLog(logger),
+		middleware.Recovery(logger),
 		middleware.CORS(middleware.CORSConfig{
-			AllowAll:       deps.Config.CORSAllowAll,
-			AllowedOrigins: deps.Config.CORSAllowedOrigins,
+			AllowAll:       deps.HTTP.CORSAllowAll,
+			AllowedOrigins: deps.HTTP.CORSAllowedOrigins,
 		}),
 	)
 	r.NoRoute(httpx.WriteNotFound)
@@ -56,8 +68,8 @@ func NewRouter(deps RouterDeps) *gin.Engine {
 			httpx.WriteError(c, http.StatusServiceUnavailable, "not_ready", "server is shutting down")
 			return
 		}
-		if deps.Store != nil {
-			if err := deps.Store.Ping(c.Request.Context()); err != nil {
+		if deps.StorePing != nil {
+			if err := deps.StorePing(c.Request.Context()); err != nil {
 				httpx.WriteError(c, http.StatusServiceUnavailable, "not_ready", "analytics store not ready")
 				return
 			}
@@ -73,23 +85,20 @@ func NewRouter(deps RouterDeps) *gin.Engine {
 		c.Status(http.StatusOK)
 	})
 
-	if deps.Config.RunMode != config.RunModeWorker && deps.Service != nil {
-		ingestHandler := handler.NewIngestHandler(deps.Service, logger, deps.Config.MaxBodyBytes)
+	if deps.Ingest != nil {
+		ingestHandler := handler.NewIngestHandler(deps.Ingest, logger, deps.HTTP.MaxBodyBytes)
 		r.OPTIONS("/v1/ingest", func(c *gin.Context) {
 			c.Header("Access-Control-Allow-Methods", "POST, OPTIONS")
 			c.Header("Access-Control-Allow-Headers", "Content-Type")
 			c.Header("Access-Control-Max-Age", "86400")
 			c.Status(http.StatusNoContent)
 		})
-		r.POST("/v1/ingest", middleware.InflightLimit(deps.Config.MaxInflightRequests), ingestHandler.Handle)
+		r.POST("/v1/ingest", middleware.InflightLimit(deps.HTTP.MaxInflightRequests), ingestHandler.Handle)
 	}
 
-	if deps.Config.RunMode != config.RunModeWorker &&
-		deps.Config.StorageDriver == config.StorageDriverPostgres &&
-		deps.Config.QueryAPIToken != "" &&
-		deps.QueryStore != nil {
-		queryHandler := handler.NewQueryHandler(deps.QueryStore, logger)
-		queryGroup := r.Group("/v1", handler.BearerAuth(deps.Config.QueryAPIToken))
+	if deps.Query != nil && deps.Query.Service != nil && deps.Query.Token != "" {
+		queryHandler := handler.NewQueryHandler(deps.Query.Service, logger)
+		queryGroup := r.Group("/v1", middleware.BearerAuth(deps.Query.Token))
 		queryGroup.GET("/rollups", queryHandler.HandleRollups)
 		queryGroup.GET("/events", queryHandler.HandleEvents)
 	}

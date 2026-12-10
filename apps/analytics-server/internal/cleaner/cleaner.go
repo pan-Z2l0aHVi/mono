@@ -115,8 +115,7 @@ func (c *Cleaner) Clean(row RawRow) (CleanedEvent, *DeadLetter) {
 	receivedMs := receivedAtUTC.UnixMilli()
 	clockSkewed := row.ClientTSMs > receivedMs+c.futureMaxMs || row.ClientTSMs < receivedMs-c.pastMaxMs
 
-	eventTime := time.UnixMilli(row.ClientTSMs).UTC()
-	eventDay := time.Date(eventTime.Year(), eventTime.Month(), eventTime.Day(), 0, 0, 0, 0, time.UTC)
+	eventDay := UTCDay(row.ClientTSMs)
 
 	return CleanedEvent{
 		EventDay:      eventDay,
@@ -181,4 +180,15 @@ func containsNUL(v any) bool {
 		}
 	}
 	return false
+}
+
+// UTCDay returns the UTC midnight DATE bucket for a millisecond client timestamp.
+func UTCDay(clientTSMs int64) time.Time {
+	t := time.UnixMilli(clientTSMs).UTC()
+	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
+}
+
+// UTCHour returns the UTC truncated hour bucket for a millisecond client timestamp.
+func UTCHour(clientTSMs int64) time.Time {
+	return time.UnixMilli(clientTSMs).UTC().Truncate(time.Hour)
 }

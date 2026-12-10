@@ -24,19 +24,15 @@ const (
 
 var utf8BOM = []byte{0xEF, 0xBB, 0xBF}
 
-type IngestService interface {
-	Ingest(ctx context.Context, rawBody []byte, requestID string) (domain.IngestResult, error)
-}
-
-type DefaultIngestService struct {
+type IngestService struct {
 	store        repository.RawEventStore
 	maxBatchSize int
 	writeTimeout time.Duration
 	now          func() time.Time
 }
 
-func NewIngestService(store repository.RawEventStore, maxBatchSize int, writeTimeout time.Duration) *DefaultIngestService {
-	return &DefaultIngestService{
+func NewIngestService(store repository.RawEventStore, maxBatchSize int, writeTimeout time.Duration) *IngestService {
+	return &IngestService{
 		store:        store,
 		maxBatchSize: maxBatchSize,
 		writeTimeout: writeTimeout,
@@ -44,7 +40,7 @@ func NewIngestService(store repository.RawEventStore, maxBatchSize int, writeTim
 	}
 }
 
-func (s *DefaultIngestService) Ingest(ctx context.Context, rawBody []byte, requestID string) (domain.IngestResult, error) {
+func (s *IngestService) Ingest(ctx context.Context, rawBody []byte, requestID string) (domain.IngestResult, error) {
 	items, err := splitBatch(rawBody, s.maxBatchSize)
 	if err != nil {
 		return domain.IngestResult{}, domain.ErrInvalidPayload

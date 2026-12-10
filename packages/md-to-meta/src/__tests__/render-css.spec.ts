@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 
-import { renderCss } from '../render'
+import { renderCss } from '../highlight/theme-css'
 
 type Rgb = readonly [number, number, number]
 
