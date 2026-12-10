@@ -395,10 +395,23 @@ jobs:
         run: pnpm exec turbo test --concurrency=2
 
       - name: Run analytics-server PostgreSQL integration tests
-        working-directory: apps/analytics-server
         env:
           TEST_DATABASE_URL: postgres://analytics:analytics_test_password@localhost:5432/analytics_test?sslmode=disable
-        run: go test -race -count=1 ./internal/repository/... ./internal/worker/...
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ] && [ -n "${PR_BASE_SHA}" ] && [ -n "${PR_HEAD_SHA}" ]; then
+            CHANGED="$(git diff --name-only "${PR_BASE_SHA}...${PR_HEAD_SHA}")"
+            if ! echo "$CHANGED" | grep -Eq '^(apps/analytics-server/|\.mise\.toml$|\.github/workflows/ci\.yml$)'; then
+              echo "Skipping analytics-server PostgreSQL integration tests (no relevant files changed)."
+              exit 0
+            fi
+          fi
+          # PostgreSQL advisory locks (WorkerLeaderLockID / MigrationLockID) are database-wide rather than schema-scoped;
+          # -p 1 serializes test packages sharing analytics_test so migrations, repository, and worker never race on the lock.
+          cd apps/analytics-server
+          go test -race -count=1 -p 1 ./internal/repository/... ./internal/worker/...
 
   # Codex 审查 job 全部只读：模型在这里跑，写回（评论）只在 codex-review-report.yml 发生。
   # 两条 job 分开是因为 ci.yml 的 permissions 不变量要求 PR 验证不持有任何写权限。

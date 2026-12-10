@@ -2323,4 +2323,21 @@ for (const file of ['wails-verify.yml', 'wails-release.yml']) {
   )
 }
 
+{
+  const pgStep = namedStep(
+    workflowJob(workflowText['ci.yml'], REQUIRED_CONTEXT),
+    'Run analytics-server PostgreSQL integration tests'
+  )
+  assert.match(
+    pgStep,
+    /go test -race -count=1 -p 1 \.\/internal\/repository\/\.\.\. \.\/internal\/worker\/\.\.\./,
+    'analytics-server PostgreSQL integration tests must serialize packages with -p 1 to avoid database-wide advisory lock races'
+  )
+  assert.match(
+    pgStep,
+    /apps\/analytics-server\//,
+    'analytics-server PostgreSQL integration tests must gate PR execution on relevant paths'
+  )
+}
+
 console.log('.github/scripts/lib/workflow-topology.test.mjs: all assertions passed')
