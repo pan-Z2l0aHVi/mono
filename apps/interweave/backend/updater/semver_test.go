@@ -27,7 +27,7 @@ func TestParseStableSemVer(t *testing.T) {
 		"0.3.0-beta.1",
 		"0.3.0-rc.1",
 		"0.3.0+build.1",
-		"interweave-v0.3.0",
+		"interweave/v0.3.0",
 		"abc",
 	}
 	for _, raw := range invalid {
@@ -38,23 +38,24 @@ func TestParseStableSemVer(t *testing.T) {
 }
 
 func TestParseInterweaveReleaseTag(t *testing.T) {
-	// 固化 Web 限流降级路径的稳定版契约：正式版仅匹配 interweave-vX.Y.Z，预发布后缀一律拒绝。
+	// 固化 Web 限流降级路径的稳定版契约：正式版仅匹配 interweave/vX.Y.Z，预发布后缀一律拒绝。
 	cases := []struct {
 		tag     string
 		wantVer SemVer
 		wantOK  bool
 	}{
-		{tag: "interweave-v0.5.0", wantVer: SemVer{0, 5, 0}, wantOK: true},
-		{tag: "interweave-v1.4.2", wantVer: SemVer{1, 4, 2}, wantOK: true},
+		{tag: "interweave/v0.5.0", wantVer: SemVer{0, 5, 0}, wantOK: true},
+		{tag: "interweave/v1.4.2", wantVer: SemVer{1, 4, 2}, wantOK: true},
+		{tag: "interweave-v0.5.0", wantOK: false},
 		{tag: "v1.4.2", wantOK: false},
 		{tag: "@greypan/web-ui@0.5.0", wantOK: false},
-		{tag: "interweave-v0.5.0-alpha.1", wantOK: false},
-		{tag: "interweave-v0.5.0-beta.1", wantOK: false},
-		{tag: "interweave-v0.5.0-rc.1", wantOK: false},
-		{tag: "interweave-v1.4.2-beta.1", wantOK: false},
-		{tag: "interweave-v1.4.2-rc.1", wantOK: false},
-		{tag: "interweave-1.4.2", wantOK: false},
-		{tag: "interweave-v1.4", wantOK: false},
+		{tag: "interweave/v0.5.0-alpha.1", wantOK: false},
+		{tag: "interweave/v0.5.0-beta.1", wantOK: false},
+		{tag: "interweave/v0.5.0-rc.1", wantOK: false},
+		{tag: "interweave/v1.4.2-beta.1", wantOK: false},
+		{tag: "interweave/v1.4.2-rc.1", wantOK: false},
+		{tag: "interweave/1.4.2", wantOK: false},
+		{tag: "interweave/v1.4", wantOK: false},
 	}
 	for _, tc := range cases {
 		got, ok := ParseInterweaveReleaseTag(tc.tag)

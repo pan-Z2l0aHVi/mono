@@ -9,6 +9,7 @@ import { buildReleaseNotes as buildSharedReleaseNotes, extractChangelogSection }
 export { extractChangelogSection }
 
 const DEFAULT_CHANGELOG_PATH = 'apps/interweave/CHANGELOG.md'
+const TAG_PREFIX = 'interweave/v'
 
 function expectedAssets(version) {
   return [`interweave-${version}-macos-arm64.dmg`, `interweave-${version}-windows-x64.exe`, 'checksums.txt']
@@ -81,7 +82,7 @@ export function createGhWailsAdapter({
   const { resolveTag, getRelease } = github
 
   const createAnnotatedTag = tag => {
-    const title = tag.replace(/^interweave-v/, 'Interweave v')
+    const title = tag.startsWith(TAG_PREFIX) ? `Interweave v${tag.slice(TAG_PREFIX.length)}` : tag
     run(
       'git',
       [
@@ -156,7 +157,7 @@ function verifyReleaseAssets(release, tag, version, localAssets) {
 
 export async function inspectExistingWailsRelease({ repository, version, mergeSha, adapter }) {
   validateReleaseIdentity({ repository, version, mergeSha })
-  const tag = `interweave-v${version}`
+  const tag = `${TAG_PREFIX}${version}`
   const release = await adapter.getRelease(tag)
   const tagState = await adapter.resolveTag(tag)
 

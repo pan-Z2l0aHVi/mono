@@ -16,7 +16,7 @@ type SemVer struct {
 
 var (
 	stableSemVerPattern = regexp.MustCompile(`^v?(\d+)\.(\d+)\.(\d+)$`)
-	releaseTagPattern   = regexp.MustCompile(`^interweave-v(\d+)\.(\d+)\.(\d+)$`)
+	releaseTagPattern   = regexp.MustCompile(`^interweave/v(\d+)\.(\d+)\.(\d+)$`)
 )
 
 // ParseStableSemVer 解析正式稳定版版本号（如 "0.3.0" 或 "v0.3.0"）。
@@ -30,7 +30,7 @@ func ParseStableSemVer(raw string) (SemVer, error) {
 	return parseMatchedSemVer(matches[1], matches[2], matches[3], raw)
 }
 
-// ParseInterweaveReleaseTag 解析 monorepo 中的 Interweave 正式版 Release tag（严格匹配 interweave-vX.Y.Z）。
+// ParseInterweaveReleaseTag 解析 monorepo 中的 Interweave 正式版 Release tag（严格匹配 interweave/vX.Y.Z）。
 func ParseInterweaveReleaseTag(tag string) (SemVer, bool) {
 	matches := releaseTagPattern.FindStringSubmatch(strings.TrimSpace(tag))
 	if matches == nil {
