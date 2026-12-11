@@ -1204,8 +1204,9 @@ export function createGhReviewAdapter({ repository, spawn = spawnSync, cwd = pro
     artifacts: runId => client.apiJson(`actions/runs/${runId}/artifacts`)?.artifacts ?? [],
     // 仅在失败 run 候选且 gate 未成功时按需下载产物读取 meta.status，判断是否为可信的 reviewed（含 Block 判红）结论。
     readArtifactMeta: runId => {
-      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-reuse-meta-'))
+      let tmpDir = ''
       try {
+        tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-reuse-meta-'))
         client.execRaw([
           'run',
           'download',
@@ -1221,7 +1222,7 @@ export function createGhReviewAdapter({ repository, spawn = spawnSync, cwd = pro
       } catch {
         return null
       } finally {
-        fs.rmSync(tmpDir, { recursive: true, force: true })
+        if (tmpDir) fs.rmSync(tmpDir, { recursive: true, force: true })
       }
     },
     // jobs 只返回最新 attempt 的那一套；结论评论要的模型 job 错误就在这一套里。

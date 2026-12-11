@@ -1460,7 +1460,7 @@ for (const [label, value] of [
     { runId: '38', artifactId: 12 },
     'a failed run whose gate blocked on real reviewed findings must still be reused'
   )
-  // 模型瞬时错误因 continue-on-error 使 Codex review job 仍为 success，但产物 meta.status=error：不得复用该不可信结论，也不得遮蔽更早的可信 run
+  // 模型瞬时错误因 continue-on-error 使 Codex review job 仍为 success，但产物 meta.status=error：不得复用
   assert.equal(
     findReusableRun({
       adapter: {
@@ -1479,6 +1479,26 @@ for (const [label, value] of [
     }),
     null,
     'a failed run whose artifact meta.status is error must not be reused'
+  )
+  // 产物下载或解析失败（readArtifactMeta 返回 null）：不得复用，fail-closed 回落到模型调用
+  assert.equal(
+    findReusableRun({
+      adapter: {
+        runs: () => [{ ...runEntry(39), conclusion: 'failure' }],
+        runJobs: () => [
+          { name: 'fast-check', conclusion: 'success' },
+          { name: 'check', conclusion: 'success' },
+          { name: 'Codex review', conclusion: 'success' },
+          { name: 'Codex review gate', conclusion: 'failure' }
+        ],
+        artifacts: () => [{ name: FINDINGS_ARTIFACT, id: 13 }],
+        readArtifactMeta: () => null
+      },
+      headSha,
+      currentRunId: '40'
+    }),
+    null,
+    'a failed run whose findings artifact cannot be read must not be reused'
   )
   assert.deepEqual(
     findReusableRun({
