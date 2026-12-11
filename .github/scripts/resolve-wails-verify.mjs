@@ -9,36 +9,45 @@ import { matchesWorkflowTriggerPaths, parseWorkflow } from './lib/workflow-topol
 const WAILS_WORKFLOW_REL_PATH = '.github/workflows/wails-verify.yml'
 const HEX_SHA_PATTERN = /^[0-9a-f]{40,64}$/iu
 
-export const ALLOWED_SEMANTIC_FILES = Object.freeze(new Set(['package.json', 'turbo.json']))
+export const ALLOWED_SEMANTIC_FILES = Object.freeze(['package.json', 'turbo.json'])
 
-export const PACKAGE_JSON_PURE_METADATA_KEYS = Object.freeze(
-  new Set(['description', 'keywords', 'author', 'license', 'homepage', 'repository', 'bugs', 'funding'])
-)
+export const PACKAGE_JSON_PURE_METADATA_KEYS = Object.freeze([
+  'description',
+  'keywords',
+  'author',
+  'license',
+  'homepage',
+  'repository',
+  'bugs',
+  'funding'
+])
 
-export const PACKAGE_JSON_LIFECYCLE_SCRIPTS = Object.freeze(
-  new Set([
-    'preinstall',
-    'install',
-    'postinstall',
-    'preprepare',
-    'prepare',
-    'postprepare',
-    'pnpm:devPreinstall',
-    'prepack',
-    'pack',
-    'postpack',
-    'prepublish',
-    'prepublishOnly',
-    'publish',
-    'postpublish'
-  ])
-)
+export const PACKAGE_JSON_LIFECYCLE_SCRIPTS = Object.freeze([
+  'preinstall',
+  'install',
+  'postinstall',
+  'preprepare',
+  'prepare',
+  'postprepare',
+  'pnpm:devPreinstall',
+  'prepack',
+  'pack',
+  'postpack',
+  'prepublish',
+  'prepublishOnly',
+  'publish',
+  'postpublish'
+])
 
-export const TURBO_JSON_ALLOWED_TOP_KEYS = Object.freeze(new Set(['$schema', 'ui']))
+export const TURBO_JSON_ALLOWED_TOP_KEYS = Object.freeze(['$schema', 'ui'])
 
-export const TURBO_JSON_ALLOWED_NON_BUILD_TASKS = Object.freeze(
-  new Set(['test', 'dev', '//#check-generated-parity', 'check-generated', 'generate:proto'])
-)
+export const TURBO_JSON_ALLOWED_NON_BUILD_TASKS = Object.freeze([
+  'test',
+  'dev',
+  '//#check-generated-parity',
+  'check-generated',
+  'generate:proto'
+])
 
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -96,10 +105,12 @@ export function evaluateRootPackageJsonDiff(baseJson, headJson) {
     return { skippable: false, reason: 'root package.json is not a plain JSON object' }
   }
 
+  const pureMetadataKeys = new Set(PACKAGE_JSON_PURE_METADATA_KEYS)
+  const lifecycleScripts = new Set(PACKAGE_JSON_LIFECYCLE_SCRIPTS)
   const topKeys = new Set([...Object.keys(baseJson), ...Object.keys(headJson)])
   for (const key of topKeys) {
     if (deepEqual(baseJson[key], headJson[key])) continue
-    if (PACKAGE_JSON_PURE_METADATA_KEYS.has(key)) continue
+    if (pureMetadataKeys.has(key)) continue
     if (key === 'scripts') {
       const baseScripts = baseJson.scripts === undefined ? {} : baseJson.scripts
       const headScripts = headJson.scripts === undefined ? {} : headJson.scripts
@@ -109,7 +120,7 @@ export function evaluateRootPackageJsonDiff(baseJson, headJson) {
       const scriptNames = new Set([...Object.keys(baseScripts), ...Object.keys(headScripts)])
       for (const scriptName of scriptNames) {
         if (deepEqual(baseScripts[scriptName], headScripts[scriptName])) continue
-        if (PACKAGE_JSON_LIFECYCLE_SCRIPTS.has(scriptName)) {
+        if (lifecycleScripts.has(scriptName)) {
           return {
             skippable: false,
             reason: `root package.json modified lifecycle script "${scriptName}"`
@@ -200,7 +211,16 @@ export function evaluateRootTurboJsonDiff(baseJson, headJson, { repoRoot, subpac
       collectBuildDependsOn(cfg, buildDependsOnTasks)
     }
   } else if (repoRoot) {
-    for (const cfgPath of discoverSubpackageTurboConfigs(repoRoot)) {
+    let configPaths
+    try {
+      configPaths = discoverSubpackageTurboConfigs(repoRoot)
+    } catch (error) {
+      return {
+        skippable: false,
+        reason: `failed to scan subpackage turbo.json files: ${error instanceof Error ? error.message : String(error)}`
+      }
+    }
+    for (const cfgPath of configPaths) {
       let parsed
       try {
         parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf8'))
@@ -220,10 +240,12 @@ export function evaluateRootTurboJsonDiff(baseJson, headJson, { repoRoot, subpac
     }
   }
 
+  const allowedTopKeys = new Set(TURBO_JSON_ALLOWED_TOP_KEYS)
+  const allowedNonBuildTasks = new Set(TURBO_JSON_ALLOWED_NON_BUILD_TASKS)
   const topKeys = new Set([...Object.keys(baseJson), ...Object.keys(headJson)])
   for (const key of topKeys) {
     if (deepEqual(baseJson[key], headJson[key])) continue
-    if (TURBO_JSON_ALLOWED_TOP_KEYS.has(key)) continue
+    if (allowedTopKeys.has(key)) continue
     if (key === 'tasks') {
       const baseTasks = baseJson.tasks === undefined ? {} : baseJson.tasks
       const headTasks = headJson.tasks === undefined ? {} : headJson.tasks
@@ -236,7 +258,7 @@ export function evaluateRootTurboJsonDiff(baseJson, headJson, { repoRoot, subpac
         if (taskName === 'build' || taskName.endsWith('#build')) {
           return { skippable: false, reason: `root turbo.json modified build task "${taskName}"` }
         }
-        if (!TURBO_JSON_ALLOWED_NON_BUILD_TASKS.has(taskName)) {
+        if (!allowedNonBuildTasks.has(taskName)) {
           return { skippable: false, reason: `root turbo.json modified non-allowlisted task "${taskName}"` }
         }
         if (buildDependsOnTasks.has(taskName)) {
@@ -383,7 +405,8 @@ export function resolveWailsVerify({ env = process.env, repoRoot = process.cwd()
     })
   }
 
-  const nonSemanticFiles = triggeredFiles.filter(file => !ALLOWED_SEMANTIC_FILES.has(file))
+  const allowedSemanticFiles = new Set(ALLOWED_SEMANTIC_FILES)
+  const nonSemanticFiles = triggeredFiles.filter(file => !allowedSemanticFiles.has(file))
   if (nonSemanticFiles.length > 0) {
     return buildDecision({
       shouldBuild: true,
@@ -449,7 +472,15 @@ export function resolveWailsVerify({ env = process.env, repoRoot = process.cwd()
 }
 
 export function runResolveWailsVerify({ runtime = createActionsRuntime(), spawn = spawnSync } = {}) {
-  const decision = resolveWailsVerify({ env: runtime.env, repoRoot: runtime.cwd, spawn })
+  let decision
+  try {
+    decision = resolveWailsVerify({ env: runtime.env, repoRoot: runtime.cwd, spawn })
+  } catch (error) {
+    decision = buildDecision({
+      shouldBuild: true,
+      detail: `unexpected error while resolving Wails build scope (fail-closed): ${error instanceof Error ? error.message : String(error)}`
+    })
+  }
   runtime.writeOutputs({
     should_build: decision.shouldBuild ? 'true' : 'false',
     skip_reason: decision.skipReason

@@ -6,6 +6,11 @@ import path from 'node:path'
 
 import { createMemoryActionsRuntime } from './lib/actions-runtime.mjs'
 import {
+  ALLOWED_SEMANTIC_FILES,
+  PACKAGE_JSON_LIFECYCLE_SCRIPTS,
+  PACKAGE_JSON_PURE_METADATA_KEYS,
+  TURBO_JSON_ALLOWED_NON_BUILD_TASKS,
+  TURBO_JSON_ALLOWED_TOP_KEYS,
   evaluateRootPackageJsonDiff,
   evaluateRootTurboJsonDiff,
   parseCommitParents,
@@ -448,5 +453,62 @@ withShallowPrMergeRepo(
     assert.equal(dispatch.shouldBuild, true, 'workflow_dispatch must always run full build')
   }
 )
+
+// 5. Exported allowlists are genuinely immutable frozen arrays
+for (const list of [
+  ALLOWED_SEMANTIC_FILES,
+  PACKAGE_JSON_PURE_METADATA_KEYS,
+  PACKAGE_JSON_LIFECYCLE_SCRIPTS,
+  TURBO_JSON_ALLOWED_TOP_KEYS,
+  TURBO_JSON_ALLOWED_NON_BUILD_TASKS
+]) {
+  assert.equal(Array.isArray(list), true, 'exported allowlist must be an array')
+  assert.equal(Object.isFrozen(list), true, 'exported allowlist must be frozen')
+  assert.throws(
+    () => {
+      list.push('injected')
+    },
+    TypeError,
+    'mutating frozen allowlist must throw TypeError'
+  )
+}
+
+// 6. Filesystem error during subpackage turbo.json discovery & unexpected runtime error -> fail-closed
+{
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wails-gate-fs-err-'))
+  try {
+    // Create a file at `packages` where a directory is expected so readdirSync throws ENOTDIR
+    fs.writeFileSync(path.join(tmpDir, 'packages'), 'not-a-directory', 'utf8')
+    const verdict = evaluateRootTurboJsonDiff(
+      BASE_TURBO_JSON,
+      { ...BASE_TURBO_JSON, ui: 'stream' },
+      { repoRoot: tmpDir }
+    )
+    assert.equal(verdict.skippable, false, 'readdirSync failure must fail-closed to non-skippable')
+    assert.match(verdict.reason, /failed to scan subpackage turbo\.json files/u)
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true })
+  }
+}
+
+{
+  const runtime = createMemoryActionsRuntime({
+    cwd: '/nonexistent',
+    env: {
+      GITHUB_EVENT_NAME: 'pull_request',
+      PR_BASE_SHA: 'a'.repeat(40),
+      PR_HEAD_SHA: 'b'.repeat(40)
+    }
+  })
+  const decision = runResolveWailsVerify({
+    runtime,
+    spawn: () => {
+      throw new Error('simulated spawn crash')
+    }
+  })
+  assert.equal(decision.shouldBuild, true, 'unexpected error in runResolveWailsVerify must fail-closed')
+  assert.equal(runtime.outputs.should_build, 'true')
+  assert.match(decision.detail, /simulated spawn crash/u)
+}
 
 console.log('.github/scripts/resolve-wails-verify.test.mjs: all assertions passed')
