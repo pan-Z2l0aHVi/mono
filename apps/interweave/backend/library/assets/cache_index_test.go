@@ -435,3 +435,77 @@ func TestRebuildBackfillProtectsRemoteMasterFromLRU(t *testing.T) {
 		t.Fatalf("expected non-master high-tier entry evicted, statErr=%v", statErr)
 	}
 }
+
+func TestClearRemoteNegIfVersionChanged(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
+	idx, _, err := openCacheIndex(dir, cacheIndexOptions{
+		nowFn: func() time.Time { return now },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer idx.Close(time.Second)
+
+	ctx := context.Background()
+	locHash := "abcdef0123456789"
+	if err := idx.UpsertURLRemoteState(ctx, urlRemoteStateRow{
+		LocationHash: locHash,
+		UpstreamETag: `"v1"`,
+		LastModified: "Mon, 01 Jun 2026 00:00:00 GMT",
+		ContentHash:  "sha256-aaa",
+		NegUntil:     now.Add(time.Hour).UnixMilli(),
+		FailReason:   "status_404",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// 首次升级自未记录 app_version 的旧库：清空 neg_until/fail_reason，保留有效验证器字段。
+	cleared, err := idx.ClearRemoteNegIfVersionChanged(ctx, "0.1.5")
+	if err != nil {
+		t.Fatalf("ClearRemoteNegIfVersionChanged(0.1.5): %v", err)
+	}
+	if cleared != 1 {
+		t.Fatalf("cleared=%d, want 1", cleared)
+	}
+	state, ok := idx.GetURLRemoteState(locHash)
+	if !ok {
+		t.Fatal("expected url_remote_state row preserved")
+	}
+	if state.NegUntil != 0 || state.FailReason != "" {
+		t.Fatalf("expected neg cache cleared, got NegUntil=%d FailReason=%q", state.NegUntil, state.FailReason)
+	}
+	if state.UpstreamETag != `"v1"` || state.ContentHash != "sha256-aaa" {
+		t.Fatalf("expected validators preserved, got ETag=%q ContentHash=%q", state.UpstreamETag, state.ContentHash)
+	}
+
+	// 同版本重启：保留新写入的负缓存，不清空。
+	negUntil := now.Add(time.Hour).UnixMilli()
+	if err := idx.RecordRemoteNeg(ctx, locHash, time.UnixMilli(negUntil), "unsupported"); err != nil {
+		t.Fatal(err)
+	}
+	cleared, err = idx.ClearRemoteNegIfVersionChanged(ctx, "0.1.5")
+	if err != nil {
+		t.Fatalf("ClearRemoteNegIfVersionChanged(same 0.1.5): %v", err)
+	}
+	if cleared != 0 {
+		t.Fatalf("same-version cleared=%d, want 0", cleared)
+	}
+	state, _ = idx.GetURLRemoteState(locHash)
+	if state.NegUntil != negUntil || state.FailReason != "unsupported" {
+		t.Fatalf("expected same-version neg cache intact, got NegUntil=%d FailReason=%q", state.NegUntil, state.FailReason)
+	}
+
+	// 版本升级：自动清空负缓存并刷新热缓存。
+	cleared, err = idx.ClearRemoteNegIfVersionChanged(ctx, "0.1.6")
+	if err != nil {
+		t.Fatalf("ClearRemoteNegIfVersionChanged(0.1.6): %v", err)
+	}
+	if cleared != 1 {
+		t.Fatalf("upgrade cleared=%d, want 1", cleared)
+	}
+	state, _ = idx.GetURLRemoteState(locHash)
+	if state.NegUntil != 0 || state.FailReason != "" {
+		t.Fatalf("expected upgrade to clear neg cache, got NegUntil=%d FailReason=%q", state.NegUntil, state.FailReason)
+	}
+}

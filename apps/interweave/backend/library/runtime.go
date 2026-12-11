@@ -134,6 +134,8 @@ type RuntimeOptions struct {
 	EnableLocalMediaServer bool
 	// IsProduction 传递给 LocalServer 决定 CORS Origin 白名单（生产态仅放行 Wails Origin）。
 	IsProduction bool
+	// AppVersion 为当前应用版本号；非空且相对 cache.db 记录发生变化时自动清空持久化远程负缓存。
+	AppVersion string
 }
 
 // Runtime 统一拥有资源库后端的装配与有序关停：
@@ -224,6 +226,9 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 		}
 	}
 	if thumbs != nil {
+		if opts.AppVersion != "" {
+			thumbs.SyncAppVersion(opts.AppVersion)
+		}
 		thumbs.SetRemoteFetcher(remoteStreamAdapter{fetcher: fetcher})
 		thumbs.SetOfflineSourceLister(func(ctx context.Context) (map[string]struct{}, error) {
 			all, err := storage.SourceStore{}.ListAllSources(ctx, db.SqlDB())

@@ -273,6 +273,7 @@ func run() error {
 		Fetcher:                fetcher,
 		EnableLocalMediaServer: runtime.GOOS == "windows",
 		IsProduction:           isProductionBuild,
+		AppVersion:             version,
 	})
 	if err != nil {
 		return err

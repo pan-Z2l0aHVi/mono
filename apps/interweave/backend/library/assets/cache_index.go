@@ -21,8 +21,9 @@ import (
 )
 
 const (
-	cacheDBFilename    = "cache.db"
-	cacheSchemaVersion = "1"
+	cacheDBFilename        = "cache.db"
+	cacheSchemaVersion     = "1"
+	cacheMetaAppVersionKey = "app_version"
 
 	defaultCacheHighWaterBytes int64 = 1 << 30   // 1 GiB
 	defaultCacheLowWaterBytes  int64 = 850 << 20 // 850 MiB
@@ -932,6 +933,65 @@ func (c *cacheIndex) ClearRemoteNeg(ctx context.Context, locHash string) error {
 	existing.NegUntil = 0
 	existing.FailReason = ""
 	return c.UpsertURLRemoteState(ctx, existing)
+}
+
+// ClearRemoteNegIfVersionChanged 在应用版本变更（含首次升级自未记录版本的旧库）时清空持久化负缓存，
+// 保留已落盘缩略图与有效 SWR 验证器字段；同版本重启仅走只读快路径，零写入。
+func (c *cacheIndex) ClearRemoteNegIfVersionChanged(ctx context.Context, appVersion string) (int64, error) {
+	version := strings.TrimSpace(appVersion)
+	if c == nil || version == "" {
+		return 0, nil
+	}
+	if !c.acquireCommit() {
+		return 0, nil
+	}
+	defer c.releaseCommit()
+
+	var cancel context.CancelFunc
+	ctx, cancel = fallbackWriteCtx(ctx)
+	defer cancel()
+
+	var prev string
+	if err := c.readDB.QueryRowContext(ctx, `SELECT value FROM cache_meta WHERE key = ?`, cacheMetaAppVersionKey).Scan(&prev); err == nil && prev == version {
+		return 0, nil
+	}
+
+	tx, err := c.writeDB.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	prev = ""
+	err = tx.QueryRowContext(ctx, `SELECT value FROM cache_meta WHERE key = ?`, cacheMetaAppVersionKey).Scan(&prev)
+	if err == nil && prev == version {
+		return 0, nil
+	}
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return 0, err
+	}
+
+	res, err := tx.ExecContext(ctx, `UPDATE url_remote_state SET neg_until = 0, fail_reason = '' WHERE neg_until != 0 OR fail_reason != ''`)
+	if err != nil {
+		return 0, err
+	}
+	cleared, _ := res.RowsAffected()
+
+	if _, err := tx.ExecContext(ctx, `INSERT INTO cache_meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, cacheMetaAppVersionKey, version); err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+
+	c.hotMu.Lock()
+	c.hotRemote = make(map[string]cachedRemoteEntry)
+	c.hotMu.Unlock()
+
+	if cleared > 0 {
+		log.Printf("interweave: cleared %d persisted remote thumbnail negative cache entries on app version change (%q -> %q)", cleared, prev, version)
+	}
+	return cleared, nil
 }
 
 // AddPendingDelete 记录 Windows 共享冲突未删掉的旧文件（绑定 ModTime+Size 防 ABA）。
