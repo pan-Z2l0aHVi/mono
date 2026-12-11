@@ -1768,6 +1768,49 @@ function workspaceDependencies(manifest) {
     'real interweave frontend changes must still trigger wails-verify.yml'
   )
 
+  // wails-verify.yml 轻量语义门禁：metadata 输出 should_build、build 按 != 'false' fail-closed 门控，
+  // 且 resolve-wails-verify.mjs 及其全部本地相对导入模块都必须位于正向触发路径内。
+  {
+    const wailsWf = parsed['wails-verify.yml']
+    const wailsText = workflowText['wails-verify.yml']
+    assert.deepEqual(wailsWf.jobs.build.needs, ['metadata'])
+    assert.equal(
+      wailsWf.jobs.build.if,
+      "${{ needs.metadata.outputs.should_build != 'false' }}",
+      'wails-verify.yml build job must fail-closed on metadata should_build output'
+    )
+    const metaJobText = workflowJob(wailsText, 'metadata')
+    assert.match(
+      metaJobText,
+      /outputs:\n {6}should_build: \$\{\{ steps\.scope\.outputs\.should_build \}\}/,
+      'wails-verify.yml metadata job must expose should_build from steps.scope'
+    )
+    const scopeStepText = namedStep(metaJobText, 'Resolve Wails build scope')
+    assert.match(scopeStepText, /id: scope/)
+    assert.match(scopeStepText, /PR_BASE_SHA: \$\{\{ github\.event\.pull_request\.base\.sha \}\}/)
+    assert.match(scopeStepText, /PR_HEAD_SHA: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/)
+    assert.match(scopeStepText, /run: node \.github\/scripts\/resolve-wails-verify\.mjs/)
+
+    const collectLocalImports = (entryRel, visited = new Set()) => {
+      if (visited.has(entryRel)) return visited
+      visited.add(entryRel)
+      const fullPath = path.join(repoRoot, entryRel)
+      const source = fs.readFileSync(fullPath, 'utf8')
+      for (const match of source.matchAll(/\bfrom\s+['"](\.{1,2}\/[^'"]+)['"]/gu)) {
+        const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(entryRel), match[1]))
+        collectLocalImports(resolved, visited)
+      }
+      return visited
+    }
+    const gateModules = collectLocalImports('.github/scripts/resolve-wails-verify.mjs')
+    for (const relModule of gateModules) {
+      assert.ok(
+        trigger.paths.includes(relModule),
+        `wails-verify.yml pull_request.paths must include semantic gate module ${relModule}`
+      )
+    }
+  }
+
   // 全局非构建排除必须位于全部正向路径之后，防止后续正向规则重新吞回被排除的文档与单测。
   const lastPositiveIndex = trigger.paths.findLastIndex(pattern => !pattern.startsWith('!'))
   assert.notEqual(lastPositiveIndex, -1, 'wails-verify.yml must declare positive trigger paths')
