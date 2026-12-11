@@ -2,6 +2,7 @@
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 
 import { createActionsRuntime, oneLine as oneLineBase, runCli } from './lib/actions-runtime.mjs'
@@ -17,7 +18,13 @@ import {
   sanitizeDirectError
 } from './lib/codex-direct-review.mjs'
 import { SPAWN_MAX_BUFFER, commandError, createGhClient, isHttp403, resolvePullNumber, run } from './lib/github.mjs'
-import { CODEX_CONFIG_ENV, CODEX_GATE_JOB_NAME, RELEASE_BRANCH } from './lib/workflow-topology.mjs'
+import {
+  CODEX_CONFIG_ENV,
+  CODEX_GATE_JOB_NAME,
+  FAST_CHECK_JOB_NAME,
+  RELEASE_BRANCH,
+  REQUIRED_CONTEXT
+} from './lib/workflow-topology.mjs'
 
 const BASE_BRANCH = 'main'
 
@@ -1195,6 +1202,29 @@ export function createGhReviewAdapter({ repository, spawn = spawnSync, cwd = pro
     rerunFailed: runId =>
       client.execRaw(['api', '-X', 'POST', `repos/${repository}/actions/runs/${runId}/rerun-failed-jobs`]),
     artifacts: runId => client.apiJson(`actions/runs/${runId}/artifacts`)?.artifacts ?? [],
+    // 仅在失败 run 候选且 gate 未成功时按需下载产物读取 meta.status，判断是否为可信的 reviewed（含 Block 判红）结论。
+    readArtifactMeta: runId => {
+      let tmpDir = ''
+      try {
+        tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-reuse-meta-'))
+        client.execRaw([
+          'run',
+          'download',
+          String(runId),
+          '--name',
+          FINDINGS_ARTIFACT,
+          '--dir',
+          tmpDir,
+          '--repo',
+          repository
+        ])
+        return readConclusion(tmpDir)?.meta ?? null
+      } catch {
+        return null
+      } finally {
+        if (tmpDir) fs.rmSync(tmpDir, { recursive: true, force: true })
+      }
+    },
     // jobs 只返回最新 attempt 的那一套；结论评论要的模型 job 错误就在这一套里。
     runJobs: runId => client.listRunJobs(runId),
     // job 日志含 ANSI 转义序列，不加 --allow-escape-sequences 会被 gh 拒绝。
@@ -1255,7 +1285,17 @@ export function createGhReviewAdapter({ repository, spawn = spawnSync, cwd = pro
   }
 }
 
-/** 同 head 已有可信结论时复用，避免标题编辑与手动重跑重复消耗模型调用。 */
+/** 校验一次 CI run 是否具备可信审查前置（fast-check 或历史单段 check）且 Codex review 成功。 */
+function hasPassedReviewPrecheckAndModel(jobs) {
+  if (!Array.isArray(jobs)) return false
+  const reviewOk = jobs.some(job => job?.name === REVIEW_JOB_NAME && job?.conclusion === 'success')
+  const precheckOk = jobs.some(
+    job => (job?.name === FAST_CHECK_JOB_NAME || job?.name === REQUIRED_CONTEXT) && job?.conclusion === 'success'
+  )
+  return reviewOk && precheckOk
+}
+
+/** 同 head 已有可信结论时复用，避免标题编辑、单测偶发失败重跑与手动重跑重复消耗模型调用。 */
 export function findReusableRun({ adapter, headSha, currentRunId }) {
   const candidates = adapter
     .runs(headSha)
@@ -1263,14 +1303,29 @@ export function findReusableRun({ adapter, headSha, currentRunId }) {
       entry =>
         entry?.name === 'CI' &&
         entry?.head_sha === headSha &&
-        entry?.conclusion === 'success' &&
+        (entry?.conclusion === 'success' || entry?.conclusion === 'failure') &&
         String(entry?.id) !== String(currentRunId)
     )
     .sort((left, right) => Number(right.id) - Number(left.id))
 
   for (const entry of candidates) {
+    let gatePassed = entry.conclusion === 'success'
+    if (!gatePassed) {
+      if (typeof adapter.runJobs !== 'function') continue
+      const jobs = adapter.runJobs(entry.id)
+      if (!hasPassedReviewPrecheckAndModel(jobs)) continue
+      gatePassed = jobs.some(job => job?.name === CODEX_GATE_JOB_NAME && job?.conclusion === 'success')
+    }
     const artifact = adapter.artifacts(entry.id).find(item => item?.name === FINDINGS_ARTIFACT)
-    if (artifact) return { runId: String(entry.id), artifactId: artifact.id }
+    if (!artifact) continue
+    if (!gatePassed) {
+      // gate 未通过时可能是正常 Block 发现（meta.status === 'reviewed'）或 continue-on-error 模型异常（error/unreviewed）：
+      // 仅当产物本身记录为 reviewed 时复用，排除 error/unreviewed 与不可读产物。
+      if (typeof adapter.readArtifactMeta !== 'function') continue
+      const meta = adapter.readArtifactMeta(entry.id)
+      if (meta?.status !== 'reviewed') continue
+    }
+    return { runId: String(entry.id), artifactId: artifact.id }
   }
   return null
 }
@@ -1295,10 +1350,7 @@ export function findPriorReviewRun({ adapter, pullNumber, headSha, currentRunId 
       .sort((a, b) => Number(b.id) - Number(a.id))
     for (const entry of runs) {
       const jobs = adapter.runJobs(entry.id)
-      if (
-        !['check', REVIEW_JOB_NAME].every(name => jobs.some(job => job.name === name && job.conclusion === 'success'))
-      )
-        continue
+      if (!hasPassedReviewPrecheckAndModel(jobs)) continue
       if (adapter.artifacts(entry.id).some(item => item?.name === FINDINGS_ARTIFACT))
         return { runId: String(entry.id), headSha: priorHead }
     }

@@ -2,7 +2,7 @@
 name: CI
 
 # main push（环境/依赖/词典/Wails 构建配置路径变动）、每 4 天 schedule 与 workflow_dispatch(warm_only=true) 预热默认分支三端基线缓存；
-# pull_request 直接进入 check 验证 GitHub 生成的合并对象，标题更新也触发检查。
+# pull_request 先进入 fast-check 验证静态/构建与仓库规则，通过后并行运行 check 与 Codex review，标题更新也触发检查。
 # strict 只要求 PR 分支跟上 base；squash 会创建新提交，不能据此断言合并提交与先前测试对象完全相同。
 # trunk 全量复检走 workflow_dispatch（默认 warm_only=false）。
 on:
@@ -206,25 +206,13 @@ jobs:
             fi
           )
 
-  check:
+  fast-check:
     runs-on: ubuntu-latest
-    # On pushes, schedules, and warm_only dispatches only warm the default-branch cache. For PRs and full dispatches, run check directly.
+    # On pushes, schedules, and warm_only dispatches only warm the default-branch cache.
+    # For PRs and full dispatches, run fast-check first so build/lint/typecheck/policies fail fast
+    # and unlock parallel test (`check`) + `codex-review` without wasting model tokens on broken PRs.
     if: ${{ github.event_name != 'push' && github.event_name != 'schedule' && !(github.event_name == 'workflow_dispatch' && inputs.warm_only) && !cancelled() }}
     timeout-minutes: 15
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: analytics
-          POSTGRES_PASSWORD: analytics_test_password
-          POSTGRES_DB: analytics_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd="pg_isready -U analytics -d analytics_test"
-          --health-interval=5s
-          --health-timeout=5s
-          --health-retries=10
 
     steps:
       - uses: actions/checkout@v7
@@ -338,7 +326,7 @@ jobs:
       - name: Check shared agent context
         run: pnpm run check-context
 
-      # 纳入唯一 required context；check-policy 先校验 fullCheckout，随后逐项独立运行各 policy 并默认收集全部失败（传 --fail-fast 可首错即停），任一 Err 使 job 失败。
+      # 位于前置 fast-check（由唯一 required context check fail-closed 承接）；check-policy 先校验 fullCheckout，随后逐项独立运行各 policy 并默认收集全部失败（传 --fail-fast 可首错即停），任一 Err 使 job 失败。
       - name: Check repository policies
         shell: bash
         run: |
@@ -369,6 +357,45 @@ jobs:
 
       - name: Format + Lint + Type-check + Go vet
         run: pnpm run check-code
+
+  # 保持 ruleset 注册的唯一 required context 名称 `check`；fail-closed 依赖 `fast-check`：
+  # `fast-check` 失败时用 `always()` 进入本 job 并在第一步立刻 exit 1，避免 GitHub 将 skipped 的 required check 计为通过（fail-open）。
+  check:
+    needs: fast-check
+    runs-on: ubuntu-latest
+    if: ${{ always() && github.event_name != 'push' && github.event_name != 'schedule' && !(github.event_name == 'workflow_dispatch' && inputs.warm_only) && !cancelled() }}
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: analytics
+          POSTGRES_PASSWORD: analytics_test_password
+          POSTGRES_DB: analytics_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U analytics -d analytics_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - name: Require fast-check
+        if: needs.fast-check.result != 'success'
+        shell: bash
+        run: |
+          echo "fast-check did not succeed (result: ${{ needs.fast-check.result }}); failing required check closed." >&2
+          exit 1
+
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: ./.github/actions/setup-deps
+        with:
+          wails: 'true'
+          go-cache: 'true'
 
       - name: Resolve Playwright version
         id: playwright-version
@@ -417,9 +444,9 @@ jobs:
   # 两条 job 分开是因为 ci.yml 的 permissions 不变量要求 PR 验证不持有任何写权限。
   codex-review:
     name: Codex review
-    needs: check
+    needs: fast-check
     # 审查 job 保留版本分支排除；codex-gate 的判据自 2026-11-23 起分道（见其 if 注释）。
-    if: ${{ !cancelled() && needs.check.result == 'success' && github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'changeset-release/main' }}
+    if: ${{ !cancelled() && needs.fast-check.result == 'success' && github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'changeset-release/main' }}
     # 模型步骤自己带 continue-on-error；job 级不再吞掉预检、落结论与上传的失败。
     # 审查 job 使用 Node 直调 API 两段式引擎（无外部 CLI action / drop-sudo），直接运行在 ubuntu-latest。
     runs-on: ubuntu-latest
@@ -523,7 +550,7 @@ jobs:
           CODEX_REVIEW_PRIOR_DIR: ${{ runner.temp }}/codex-review-prior
           CODEX_REVIEW_DIFF_PATH: ${{ runner.temp }}/pr.diff
           CODEX_REVIEW_OUTPUT_PATH: ${{ runner.temp }}/codex-final-message.json
-          CODEX_REVIEW_PRE_CHECK_PASSED: ${{ needs.check.result == 'success' }}
+          CODEX_REVIEW_PRE_CHECK_PASSED: ${{ needs.fast-check.result == 'success' }}
         run: node "$RUNNER_TEMP/trusted/scripts/codex-review.mjs" run
 
       - name: Record review conclusion
@@ -559,8 +586,8 @@ jobs:
 
   codex-gate:
     name: Codex review gate
-    needs: [check, codex-review]
-    # 门禁只判已有结论，不跑模型；check 或 review 谁失败都不该让它缺席。
+    needs: [fast-check, check, codex-review]
+    # 门禁只判已有结论，不跑模型；fast-check、check 或 review 谁失败都不该让它缺席。
     # gate 是 required check（ruleset main protection），自 2026-11-23 起不再排除任何 PR：
     # GitHub 会为被 if 跳过的 job 上报 skipped check run，而 required 把 skipped 计为通过——
     # 任何排除都是 fail-open。fork 与版本分支因此都在 gate 覆盖内：fork 的 review skip 经
@@ -611,10 +638,10 @@ jobs:
           CODEX_REVIEW_TRUSTED_BASE_SHA: ${{ steps.stage.outputs.trusted_base_sha }}
           CODEX_REVIEW_DECISION_DIR: ${{ runner.temp }}/codex-gate-decision
           # not_applicable 只对同仓 PR 成立，且只认两种合法 skip：版本分支（review 按设计不跑），
-          # 以及 check 未成功（review 的 needs 不满足；合并已由红的 required check 拦住）。
-          # 同仓条件是整条表达式的前提：fork 的 review 必然 skip，若不先排除 fork，只要 check 未成功
+          # 以及 fast-check 未成功（review 的 needs 不满足；合并已由 fail-closed 判红的 required check 拦住）。
+          # 同仓条件是整条表达式的前提：fork 的 review 必然 skip，若不先排除 fork，只要 fast-check 未成功
           # 就连 fork 也拿到绿 gate——skipped 的 required check 会被 GitHub 计为通过，那正是 fail-open。
-          CODEX_REVIEW_NOT_APPLICABLE: ${{ needs.codex-review.result == 'skipped' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'changeset-release/main' || needs.check.result != 'success') }}
+          CODEX_REVIEW_NOT_APPLICABLE: ${{ needs.codex-review.result == 'skipped' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'changeset-release/main' || needs.fast-check.result != 'success') }}
         run: node "$RUNNER_TEMP/trusted/scripts/codex-review.mjs" gate
 
       - name: Upload gate override decision

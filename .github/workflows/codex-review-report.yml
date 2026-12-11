@@ -107,7 +107,7 @@ jobs:
             echo ''
             echo "触发 run [#$WORKFLOW_RUN_ID]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$WORKFLOW_RUN_ID) 没有 \`codex-review-findings\` 产物，因此本次没有任何结论可写回（run 结论：\`$WORKFLOW_RUN_CONCLUSION\`）。"
             echo ''
-            echo '- 常见原因：`check` 先失败，`Codex review` 没有运行；或审查 job 自己没跑成。'
+            echo '- 常见原因：`fast-check` 先失败，`Codex review` 没有运行；或审查 job 自己没跑成。'
             echo '- 结论是否拦合并由该 CI run 里的 `Codex review gate` 判定，与本运行的颜色无关。'
             echo '- 排查顺序见 `.github/codex/README.md` 的「排查顺序」。'
           } >> "$GITHUB_STEP_SUMMARY"

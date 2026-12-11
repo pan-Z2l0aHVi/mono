@@ -1675,7 +1675,7 @@ const jsonResponse = (payload, status = 200) => ({
     assert.deepEqual(expandedPacket.preloadedPaths, ['packages/core/src/large.ts', 'apps/interweave/中文_test.go'])
     assert.deepEqual(expandedPacket.truncatedPaths, [])
     assert.ok(expandedPacket.markdown.includes('<untrusted-test-content path="apps/interweave/中文_test.go">'))
-    assert.ok(expandedPacket.markdown.includes('前置检查：`check` job'))
+    assert.ok(expandedPacket.markdown.includes('前置检查：`fast-check`'))
 
     // 显式收紧单文件上限时，超限文件仍附带 L1–L<shown> / 共 <total> 行 截断锚点，且 preCheckPassed 默认 false 不注入前置检查
     const largePacket = buildDirectReviewPacket({
@@ -1691,7 +1691,7 @@ const jsonResponse = (payload, status = 200) => ({
     })
     assert.deepEqual(largePacket.preloadedPaths, ['packages/core/src/large.ts', 'apps/interweave/中文_test.go'])
     assert.deepEqual(largePacket.truncatedPaths, ['packages/core/src/large.ts'])
-    assert.ok(!largePacket.markdown.includes('前置检查：`check` job'))
+    assert.ok(!largePacket.markdown.includes('前置检查：`fast-check`'))
     assert.match(largePacket.markdown, /已截断：显示 L1–L\d+ \/ 共 \d+ 行（\d+\/\d+ bytes）/)
 
     // 两阶段公平配额回归：同风险等级内 Phase 2 优先补齐「可一次性完整容纳」的轻度超限文件

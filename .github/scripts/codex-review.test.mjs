@@ -455,6 +455,23 @@ function prependPath(bin) {
     }),
     null
   )
+  // fast-check + Codex review 均成功但并行 check 单测失败时，仍可作为下一提交增量审查的基线
+  assert.deepEqual(
+    findPriorReviewRun({
+      adapter: {
+        ...adapter,
+        runJobs: () => [
+          { name: 'fast-check', conclusion: 'success' },
+          { name: 'check', conclusion: 'failure' },
+          { name: 'Codex review', conclusion: 'success' }
+        ]
+      },
+      pullNumber: 42,
+      headSha,
+      currentRunId: 6
+    }),
+    { runId: '5', headSha: otherSha }
+  )
   assert.equal(
     findPriorReviewRun({
       adapter: {
@@ -1403,6 +1420,131 @@ for (const [label, value] of [
     findReusableRun({ adapter: adapter([runEntry(30)], []), headSha, currentRunId: '40' }),
     null,
     'a run without the findings artifact is not reusable'
+  )
+  // 同 head 重跑时，若前次 CI 仅因 check 单测失败导致 run=failure，但 fast-check、Codex review 与 Codex review gate 均成功，应复用结论（0 token）
+  assert.deepEqual(
+    findReusableRun({
+      adapter: {
+        runs: () => [{ ...runEntry(35), conclusion: 'failure' }],
+        runJobs: () => [
+          { name: 'fast-check', conclusion: 'success' },
+          { name: 'check', conclusion: 'failure' },
+          { name: 'Codex review', conclusion: 'success' },
+          { name: 'Codex review gate', conclusion: 'success' }
+        ],
+        artifacts: () => [{ name: FINDINGS_ARTIFACT, id: 9 }]
+      },
+      headSha,
+      currentRunId: '40'
+    }),
+    { runId: '35', artifactId: 9 },
+    'same-head rerun must reuse findings when fast-check, Codex review, and gate passed despite check test failure'
+  )
+  // gate 因 Block 发现判红但结论产物为 reviewed（派生 blocked）：仍应复用，避免标题编辑或重跑重复消耗模型调用
+  assert.deepEqual(
+    findReusableRun({
+      adapter: {
+        runs: () => [{ ...runEntry(38), conclusion: 'failure' }],
+        runJobs: () => [
+          { name: 'fast-check', conclusion: 'success' },
+          { name: 'check', conclusion: 'success' },
+          { name: 'Codex review', conclusion: 'success' },
+          { name: 'Codex review gate', conclusion: 'failure' }
+        ],
+        artifacts: () => [{ name: FINDINGS_ARTIFACT, id: 12 }],
+        readArtifactMeta: () => ({ status: 'reviewed' })
+      },
+      headSha,
+      currentRunId: '40'
+    }),
+    { runId: '38', artifactId: 12 },
+    'a failed run whose gate blocked on real reviewed findings must still be reused'
+  )
+  // 模型瞬时错误因 continue-on-error 使 Codex review job 仍为 success，但产物 meta.status=error：不得复用
+  assert.equal(
+    findReusableRun({
+      adapter: {
+        runs: () => [{ ...runEntry(37), conclusion: 'failure' }],
+        runJobs: () => [
+          { name: 'fast-check', conclusion: 'success' },
+          { name: 'check', conclusion: 'success' },
+          { name: 'Codex review', conclusion: 'success' },
+          { name: 'Codex review gate', conclusion: 'failure' }
+        ],
+        artifacts: () => [{ name: FINDINGS_ARTIFACT, id: 11 }],
+        readArtifactMeta: () => ({ status: 'error' })
+      },
+      headSha,
+      currentRunId: '40'
+    }),
+    null,
+    'a failed run whose artifact meta.status is error must not be reused'
+  )
+  // 产物下载或解析失败（readArtifactMeta 返回 null）：不得复用，fail-closed 回落到模型调用
+  assert.equal(
+    findReusableRun({
+      adapter: {
+        runs: () => [{ ...runEntry(39), conclusion: 'failure' }],
+        runJobs: () => [
+          { name: 'fast-check', conclusion: 'success' },
+          { name: 'check', conclusion: 'success' },
+          { name: 'Codex review', conclusion: 'success' },
+          { name: 'Codex review gate', conclusion: 'failure' }
+        ],
+        artifacts: () => [{ name: FINDINGS_ARTIFACT, id: 13 }],
+        readArtifactMeta: () => null
+      },
+      headSha,
+      currentRunId: '40'
+    }),
+    null,
+    'a failed run whose findings artifact cannot be read must not be reused'
+  )
+  assert.deepEqual(
+    findReusableRun({
+      adapter: {
+        runs: () => [
+          { ...runEntry(35), conclusion: 'failure' },
+          { ...runEntry(37), conclusion: 'failure' }
+        ],
+        runJobs: id =>
+          String(id) === '37'
+            ? [
+                { name: 'fast-check', conclusion: 'success' },
+                { name: 'check', conclusion: 'success' },
+                { name: 'Codex review', conclusion: 'success' },
+                { name: 'Codex review gate', conclusion: 'failure' }
+              ]
+            : [
+                { name: 'fast-check', conclusion: 'success' },
+                { name: 'check', conclusion: 'failure' },
+                { name: 'Codex review', conclusion: 'success' },
+                { name: 'Codex review gate', conclusion: 'success' }
+              ],
+        artifacts: id => [{ name: FINDINGS_ARTIFACT, id: Number(id) }]
+      },
+      headSha,
+      currentRunId: '40'
+    }),
+    { runId: '35', artifactId: 35 },
+    'a newer failed-gate run must not shadow an earlier valid reviewed run'
+  )
+  assert.equal(
+    findReusableRun({
+      adapter: {
+        runs: () => [{ ...runEntry(36), conclusion: 'failure' }],
+        runJobs: () => [
+          { name: 'fast-check', conclusion: 'success' },
+          { name: 'check', conclusion: 'success' },
+          { name: 'Codex review', conclusion: 'failure' }
+        ],
+        artifacts: () => [{ name: FINDINGS_ARTIFACT, id: 10 }]
+      },
+      headSha,
+      currentRunId: '40'
+    }),
+    null,
+    'a failed Codex review job must not be reused'
   )
 }
 

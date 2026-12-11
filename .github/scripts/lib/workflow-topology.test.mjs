@@ -24,6 +24,7 @@ import {
   CODEX_DIRECT_REVIEW_ENV,
   CODEX_GATE_JOB_NAME,
   CODEX_REVIEW_JOB_NAME,
+  FAST_CHECK_JOB_NAME,
   RELEASE_BRANCH,
   REQUIRED_CONTEXT,
   BACKEND_VERIFY_NON_BUILD_EXCLUSIONS,
@@ -98,30 +99,85 @@ function runTexts(block) {
     .filter(Boolean)
 }
 
-const EXPECTED_CHECK_IF =
+const EXPECTED_FAST_CHECK_IF =
   "${{ github.event_name != 'push' && github.event_name != 'schedule' && !(github.event_name == 'workflow_dispatch' && inputs.warm_only) && !cancelled() }}"
+const EXPECTED_CHECK_IF =
+  "${{ always() && github.event_name != 'push' && github.event_name != 'schedule' && !(github.event_name == 'workflow_dispatch' && inputs.warm_only) && !cancelled() }}"
+
+function assertRequiredCheckRequiresFastCheck(text) {
+  const workflow = parseWorkflow(text)
+  const fastCheck = workflow.jobs[FAST_CHECK_JOB_NAME]
+  const requiredCheck = workflow.jobs[REQUIRED_CONTEXT]
+  assert.ok(fastCheck, 'fast-check job must exist')
+  assert.deepEqual(fastCheck.needs, [], 'fast-check must run first with no upstream needs')
+  assert.equal(
+    fastCheck.if,
+    EXPECTED_FAST_CHECK_IF,
+    'fast-check must skip cache-only pushes, schedules, and warm-only dispatches while honoring cancellation'
+  )
+  assert.equal(fastCheck.continueOnError, undefined, 'fast-check must propagate failures')
+  assert.ok(
+    fastCheck.name === undefined || fastCheck.name === FAST_CHECK_JOB_NAME,
+    'fast-check display name must stay equal to FAST_CHECK_JOB_NAME for queue busy detection'
+  )
+  assert.deepEqual(fastCheck.permissions, {}, 'fast-check must not elevate PR permissions')
+
+  assert.deepEqual(
+    requiredCheck.needs,
+    [FAST_CHECK_JOB_NAME],
+    'required check must depend on fast-check so fast-check is transitively required'
+  )
+  assert.equal(
+    requiredCheck.if,
+    EXPECTED_CHECK_IF,
+    'required check must use always() so fast-check failures fail check closed instead of marking it skipped'
+  )
+  assert.equal(requiredCheck.continueOnError, undefined, 'required check must propagate failures')
+
+  const checkBlock = workflowJob(text, REQUIRED_CONTEXT)
+  const guardName = 'Require fast-check'
+  const guardStep = namedStep(checkBlock, guardName)
+  assert.equal(workflow.stepJobs[guardName], REQUIRED_CONTEXT)
+  assert.equal(workflow.steps[guardName], "needs.fast-check.result != 'success'")
+  assert.equal(workflow.stepShells[guardName], 'bash')
+  assert.equal(workflow.stepContinueOnError[guardName], undefined)
+  assert.ok(runTexts(guardStep).includes('exit 1'), 'Require fast-check must exit non-zero')
+  const stepsStart = checkBlock.indexOf('\n    steps:\n')
+  assert.notEqual(stepsStart, -1, 'check job must declare steps')
+  const firstStepIdx = checkBlock.indexOf('      - ', stepsStart)
+  assert.equal(
+    checkBlock.indexOf(`      - name: ${guardName}\n`, stepsStart),
+    firstStepIdx,
+    'Require fast-check must be the very first step of check'
+  )
+}
 
 function assertPolicyStepContract(text) {
   const workflow = parseWorkflow(text)
   const policy = requiredPolicyStep
-  assert.equal(workflow.stepJobs[policy.name], policy.job, 'policy step must belong to the required context job')
+  assert.equal(workflow.stepJobs[policy.name], policy.job, 'policy step must belong to fast-check')
   assert.equal(workflow.stepShells[policy.name], policy.shell, 'policy step must use fail-fast Bash')
   assert.equal(workflow.steps[policy.name], undefined, 'policy step must always run')
   assert.equal(workflow.stepContinueOnError[policy.name], undefined, 'policy errors must fail the step')
   assert.equal(
     workflow.jobs[policy.job]?.if,
-    EXPECTED_CHECK_IF,
-    'required job must skip cache-only pushes, schedules, and warm-only dispatches while honoring cancellation'
+    EXPECTED_FAST_CHECK_IF,
+    'fast-check job must skip cache-only pushes, schedules, and warm-only dispatches while honoring cancellation'
   )
-  assert.equal(workflow.jobs[policy.job]?.continueOnError, undefined, 'required job must propagate failures')
+  assert.equal(workflow.jobs[policy.job]?.continueOnError, undefined, 'fast-check job must propagate failures')
   assert.deepEqual(runTexts(namedStep(text, policy.name)), policy.runs)
+  assertRequiredCheckRequiresFastCheck(text)
 }
 
 function assertChangesetStepContract(text) {
   const workflow = parseWorkflow(text)
   const name = 'Check changesets'
   const step = namedStep(text, name)
-  assert.equal(workflow.stepJobs[name], REQUIRED_CONTEXT, 'changeset validation must run in the required context')
+  assert.equal(
+    workflow.stepJobs[name],
+    FAST_CHECK_JOB_NAME,
+    'changeset validation must run in fast-check (transitively required by check)'
+  )
   assert.equal(
     workflow.steps[name],
     `github.event_name == 'pull_request' && github.head_ref != '${RELEASE_BRANCH}'`,
@@ -135,16 +191,20 @@ function assertChangesetStepContract(text) {
 
 function assertPrTitleStepContract(text) {
   const workflow = parseWorkflow(text)
-  const requiredCheckJob = workflowJob(text, REQUIRED_CONTEXT)
+  const fastCheckJob = workflowJob(text, FAST_CHECK_JOB_NAME)
   const readerName = 'Read PR title'
-  const reader = namedStep(requiredCheckJob, readerName)
+  const reader = namedStep(fastCheckJob, readerName)
   const prepareName = 'Prepare base PR title rule'
-  const prepare = namedStep(requiredCheckJob, prepareName)
+  const prepare = namedStep(fastCheckJob, prepareName)
   const checkerName = 'Check PR title'
-  const checker = namedStep(requiredCheckJob, checkerName)
-  const setup = requiredCheckJob.indexOf('      - uses: ./.github/actions/setup-deps\n')
+  const checker = namedStep(fastCheckJob, checkerName)
+  const setup = fastCheckJob.indexOf('      - uses: ./.github/actions/setup-deps\n')
 
-  assert.equal(workflow.stepJobs[readerName], REQUIRED_CONTEXT, 'PR title lookup must belong to the required context')
+  assert.equal(
+    workflow.stepJobs[readerName],
+    FAST_CHECK_JOB_NAME,
+    'PR title lookup must belong to fast-check (transitively required by check)'
+  )
   assert.equal(workflow.steps[readerName], "github.event_name == 'pull_request'", 'title lookup must run only for PRs')
   assert.equal(workflow.permissions['pull-requests'], 'read', 'title lookup must have read-only PR permission')
   assert.ok(reader.includes('.pull_request.base.sha // empty'), 'title lookup must read the PR base SHA')
@@ -162,8 +222,8 @@ function assertPrTitleStepContract(text) {
 
   assert.equal(
     workflow.stepJobs[prepareName],
-    REQUIRED_CONTEXT,
-    'trusted checker preparation must belong to the required context'
+    FAST_CHECK_JOB_NAME,
+    'trusted checker preparation must belong to fast-check'
   )
   assert.equal(
     workflow.steps[prepareName],
@@ -180,20 +240,20 @@ function assertPrTitleStepContract(text) {
     prepare.includes('cp .github/scripts/check-pr-title.mjs "$RUNNER_TEMP/check-pr-title.mjs"'),
     'the first rollout must be able to introduce its checker'
   )
-  assert.equal(workflow.stepJobs[checkerName], REQUIRED_CONTEXT, 'PR title check must belong to the required context')
+  assert.equal(workflow.stepJobs[checkerName], FAST_CHECK_JOB_NAME, 'PR title check must belong to fast-check')
   assert.equal(workflow.steps[checkerName], "github.event_name == 'pull_request'", 'title check must run only for PRs')
   assert.ok(checker.includes('COMMITLINT_CONFIG_PATH: ${{ runner.temp }}/commitlint.config.mjs'))
   assert.deepEqual(runTexts(checker), ['node "$RUNNER_TEMP/check-pr-title.mjs"'])
   assert.ok(
-    setup > -1 && requiredCheckJob.indexOf(`      - name: ${readerName}\n`) < setup,
+    setup > -1 && fastCheckJob.indexOf(`      - name: ${readerName}\n`) < setup,
     'title lookup must run before dependency setup'
   )
   assert.ok(
-    requiredCheckJob.indexOf(`      - name: ${prepareName}\n`) < setup,
+    fastCheckJob.indexOf(`      - name: ${prepareName}\n`) < setup,
     'trusted checker preparation must run before dependency setup'
   )
   assert.ok(
-    requiredCheckJob.indexOf(`      - name: ${checkerName}\n`) < setup,
+    fastCheckJob.indexOf(`      - name: ${checkerName}\n`) < setup,
     'title check must run before dependency setup'
   )
 
@@ -270,11 +330,15 @@ function assertPullRequestValidationIsReadOnly(workflow) {
   const prepareWarm = workflowJob(ci, 'prepare-warm')
   const cacheWarmup = workflowJob(ci, 'warm-ci-caches')
   const wailsWarmup = workflowJob(ci, 'warm-wails-caches')
-  assert.deepEqual(ciWorkflow.jobs.check.needs, [])
+  assert.deepEqual(ciWorkflow.jobs[FAST_CHECK_JOB_NAME].needs, [])
+  assert.deepEqual(ciWorkflow.jobs.check.needs, [FAST_CHECK_JOB_NAME])
+  assert.deepEqual(ciWorkflow.jobs['codex-review'].needs, [FAST_CHECK_JOB_NAME])
+  assert.deepEqual(ciWorkflow.jobs['codex-gate'].needs, [FAST_CHECK_JOB_NAME, REQUIRED_CONTEXT, 'codex-review'])
   assert.equal(ciWorkflow.jobs['prepare-warm'].if, expectedWarmIf)
   assert.equal(ciWorkflow.jobs['warm-ci-caches'].if, expectedWarmIf)
   assert.deepEqual(ciWorkflow.jobs['warm-wails-caches'].needs, ['prepare-warm'])
   assert.equal(ciWorkflow.jobs['warm-wails-caches'].if, "${{ needs.prepare-warm.outputs.run_wails == 'true' }}")
+  assert.equal(ciWorkflow.jobs[FAST_CHECK_JOB_NAME].if, EXPECTED_FAST_CHECK_IF)
   assert.equal(ciWorkflow.jobs.check.if, EXPECTED_CHECK_IF)
   assert.match(prepareWarm, /timeout-minutes: 5/)
   assert.match(cacheWarmup, /timeout-minutes: 35/)
@@ -438,8 +502,21 @@ function assertPullRequestValidationIsReadOnly(workflow) {
   assert.throws(() =>
     assertPolicyStepContract(mutateOnce(ci, marker, `${marker}        id: repository-policies\n        if: false\n`))
   )
-  assert.throws(() => assertPolicyStepContract(mutateOnce(ci, `    if: ${EXPECTED_CHECK_IF}\n`, '    if: false\n')))
+  assert.throws(() =>
+    assertPolicyStepContract(mutateOnce(ci, `    if: ${EXPECTED_FAST_CHECK_IF}\n`, '    if: false\n'))
+  )
+  assert.throws(() =>
+    assertPolicyStepContract(mutateOnce(ci, `    if: ${EXPECTED_CHECK_IF}\n`, `    if: ${EXPECTED_FAST_CHECK_IF}\n`))
+  )
+  assert.throws(() =>
+    assertPolicyStepContract(mutateOnce(ci, '  fast-check:\n', '  fast-check:\n    continue-on-error: true\n'))
+  )
   assert.throws(() => assertPolicyStepContract(mutateOnce(ci, '  check:\n', '  check:\n    continue-on-error: true\n')))
+  assert.throws(() =>
+    assertRequiredCheckRequiresFastCheck(
+      mutateOnce(ci, "        if: needs.fast-check.result != 'success'\n", '        if: false\n')
+    )
+  )
 
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-policy-fail-fast-'))
   try {
@@ -687,14 +764,16 @@ function assertPullRequestValidationIsReadOnly(workflow) {
         ),
       `${file} must reject workflow-level write access`
     )
-    const jobId = file === 'ci.yml' ? REQUIRED_CONTEXT : 'build'
-    assert.throws(
-      () =>
-        assertPullRequestValidationIsReadOnly(
-          parseWorkflow(original.replace(`  ${jobId}:\n`, `  ${jobId}:\n    permissions:\n      contents: write\n`))
-        ),
-      `${file}:${jobId} must reject job-level write access`
-    )
+    const jobIds = file === 'ci.yml' ? [FAST_CHECK_JOB_NAME, REQUIRED_CONTEXT] : ['build']
+    for (const jobId of jobIds) {
+      assert.throws(
+        () =>
+          assertPullRequestValidationIsReadOnly(
+            parseWorkflow(original.replace(`  ${jobId}:\n`, `  ${jobId}:\n    permissions:\n      contents: write\n`))
+          ),
+        `${file}:${jobId} must reject job-level write access`
+      )
+    }
   }
 
   // Codex 审查门：模型只在 ci.yml 的只读 job 里跑，评论写回与单次空壳自动重跑在 codex-review-report.yml；
@@ -1041,12 +1120,12 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     const assertNotApplicableIsDerived = text =>
       assert.match(
         namedStep(text, 'Apply review gate'),
-        /CODEX_REVIEW_NOT_APPLICABLE: \$\{\{ needs\.codex-review\.result == 'skipped' && github\.event\.pull_request\.head\.repo\.full_name == github\.repository && \(github\.head_ref == 'changeset-release\/main' \|\| needs\.check\.result != 'success'\) \}\}/,
+        /CODEX_REVIEW_NOT_APPLICABLE: \$\{\{ needs\.codex-review\.result == 'skipped' && github\.event\.pull_request\.head\.repo\.full_name == github\.repository && \(github\.head_ref == 'changeset-release\/main' \|\| needs\.fast-check\.result != 'success'\) \}\}/,
         'not-applicable must be derived from the review job result and narrowed to same-repo legitimate skips, never hardcoded'
       )
     assertNotApplicableIsDerived(ci)
     const derivedNotApplicable =
-      "CODEX_REVIEW_NOT_APPLICABLE: ${{ needs.codex-review.result == 'skipped' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'changeset-release/main' || needs.check.result != 'success') }}"
+      "CODEX_REVIEW_NOT_APPLICABLE: ${{ needs.codex-review.result == 'skipped' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'changeset-release/main' || needs.fast-check.result != 'success') }}"
     assert.equal(
       ci.split(derivedNotApplicable).length - 1,
       1,
@@ -1057,7 +1136,7 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     for (const fragment of [
       'github.event.pull_request.head.repo.full_name == github.repository && ',
       "github.head_ref == 'changeset-release/main' || ",
-      " || needs.check.result != 'success'"
+      " || needs.fast-check.result != 'success'"
     ]) {
       assert.throws(
         () =>
@@ -1888,21 +1967,29 @@ function matrixEntries(text) {
 // Keep the shared cache inputs that reduce repeated package/native work; do not make tests mirror all YAML fields.
 {
   const ci = workflowText['ci.yml']
-  const checkJob = workflowJob(ci, 'check')
-  const checkHeader = checkJob.slice(0, checkJob.indexOf('\n    steps:\n'))
-  assert.doesNotMatch(checkHeader, /TURBO_CACHE_DIR|TURBO_TOKEN/)
+  const fastCheckJob = workflowJob(ci, FAST_CHECK_JOB_NAME)
+  const checkJob = workflowJob(ci, REQUIRED_CONTEXT)
   assert.doesNotMatch(ci, /uses: actions\/cache@v5[\s\S]*?path: \.turbo/)
 
   // Remote Cache 凭据只注入执行 turbo 的步骤，严禁放进 job 级 env，也不得进入发布/部署流。
-  const ciTurboSteps = ['Check generated artifacts', 'Check generated parity', 'Build', 'Test']
-  for (const stepName of ciTurboSteps) {
-    const step = namedStep(checkJob, stepName)
-    assert.match(step, /TURBO_TOKEN: \$\{\{ secrets\.TURBO_TOKEN \}\}/, `${stepName} must inject TURBO_TOKEN`)
-    assert.match(step, /TURBO_TEAM: \$\{\{ vars\.TURBO_TEAM \}\}/, `${stepName} must inject TURBO_TEAM`)
+  const ciTurboJobs = [
+    [fastCheckJob, ['Check generated artifacts', 'Check generated parity', 'Build']],
+    [checkJob, ['Test']]
+  ]
+  let ciTurboStepCount = 0
+  for (const [jobBlock, turboSteps] of ciTurboJobs) {
+    const jobHeader = jobBlock.slice(0, jobBlock.indexOf('\n    steps:\n'))
+    assert.doesNotMatch(jobHeader, /TURBO_CACHE_DIR|TURBO_TOKEN/)
+    for (const stepName of turboSteps) {
+      const step = namedStep(jobBlock, stepName)
+      assert.match(step, /TURBO_TOKEN: \$\{\{ secrets\.TURBO_TOKEN \}\}/, `${stepName} must inject TURBO_TOKEN`)
+      assert.match(step, /TURBO_TEAM: \$\{\{ vars\.TURBO_TEAM \}\}/, `${stepName} must inject TURBO_TEAM`)
+      ciTurboStepCount += 1
+    }
   }
   assert.equal(
     (ci.match(/TURBO_TOKEN:/g) ?? []).length,
-    ciTurboSteps.length,
+    ciTurboStepCount,
     'ci.yml must inject TURBO_TOKEN only in Turbo steps'
   )
 
@@ -2062,15 +2149,15 @@ function matrixEntries(text) {
   assert.doesNotMatch(setup, /if: always\(\)[^\n]*wails-apt/)
   assert.match(setup, /uses: actions\/cache\/restore@v5[\s\S]*uses: actions\/cache\/save@v5/)
 
-  // check job 只读恢复 cspell 与 Playwright 缓存；cspell 仅恢复同 cspell.json 哈希前缀，词典变更时不跨哈希复用旧缓存。
-  const checkCspellRestore = namedStep(checkJob, 'Restore cspell results')
-  assert.match(checkCspellRestore, /uses: actions\/cache\/restore@v5/)
+  // fast-check 与 check 只读恢复 cspell 与 Playwright 缓存；cspell 仅恢复同 cspell.json 哈希前缀，词典变更时不跨哈希复用旧缓存。
+  const fastCheckCspellRestore = namedStep(fastCheckJob, 'Restore cspell results')
+  assert.match(fastCheckCspellRestore, /uses: actions\/cache\/restore@v5/)
   assert.match(
-    checkCspellRestore,
+    fastCheckCspellRestore,
     /key: \$\{\{ runner\.os \}\}-cspell-\$\{\{ hashFiles\('cspell\.json'\) \}\}-\$\{\{ github\.sha \}\}/
   )
   assert.match(
-    checkCspellRestore,
+    fastCheckCspellRestore,
     /restore-keys: \|\n\s+\$\{\{ runner\.os \}\}-cspell-\$\{\{ hashFiles\('cspell\.json'\) \}\}-\s*$/
   )
   const checkPlaywrightRestore = namedStep(checkJob, 'Restore Playwright browsers')
