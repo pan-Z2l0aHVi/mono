@@ -21,7 +21,7 @@ permissions:
 jobs:
   reconcile-auto-merge:
     name: Reconcile PR auto-merge state
-    if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch != 'changeset-release/main' }}
+    if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch != 'changeset-release/main' && !(github.event.workflow_run.path == '.github/workflows/ci.yml' && (github.event.workflow_run.conclusion == 'cancelled' || github.event.workflow_run.conclusion == 'skipped')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
@@ -111,7 +111,7 @@ jobs:
   advance-queue:
     name: Advance PR auto-update queue
     needs: [reconcile-auto-merge]
-    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository && (github.event.workflow_run.path == '.github/workflows/ci.yml' || needs.reconcile-auto-merge.outputs.reconcile_action == 'enabled_auto_merge'))) }}
+    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository && needs.reconcile-auto-merge.outputs.reconcile_action != 'merged_clean_pr' && ((github.event.workflow_run.path == '.github/workflows/ci.yml' && github.event.workflow_run.conclusion != 'skipped') || needs.reconcile-auto-merge.outputs.reconcile_action == 'enabled_auto_merge'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:

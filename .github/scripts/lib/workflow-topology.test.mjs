@@ -17,6 +17,7 @@ import {
   priorConclusionDirectory,
   resolveAutoRetryState
 } from '../codex-review.mjs'
+import { RECONCILE_ACTION_MERGED_CLEAN_PR } from '../pr-auto-update-queue.mjs'
 
 import {
   AUTO_MERGE_TRIGGER_WORKFLOW_PATHS,
@@ -1441,8 +1442,8 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     assert.deepEqual(reconcileJob.permissions, {}, 'reconcile-auto-merge must not elevate workflow token permissions')
     assert.equal(
       reconcileJob.if,
-      "${{ github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch != 'changeset-release/main' }}",
-      'reconcile-auto-merge must restrict workflow_run triggers to same-repo non-release PRs'
+      "${{ github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch != 'changeset-release/main' && !(github.event.workflow_run.path == '.github/workflows/ci.yml' && (github.event.workflow_run.conclusion == 'cancelled' || github.event.workflow_run.conclusion == 'skipped')) }}",
+      'reconcile-auto-merge must filter ci.yml cancelled/skipped while preserving wails-verify/backend-verify cancelled reporting'
     )
     const reconcileJobText = workflowJob(queueText, 'reconcile-auto-merge')
     assert.match(
@@ -1462,10 +1463,13 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     const queueJob = queue.jobs['advance-queue']
     assert.ok(queueJob, 'advance-queue job must exist')
     assert.deepEqual(queueJob.permissions, {}, 'advance-queue must not elevate workflow token permissions')
+    // 当 ci.yml 以 cancelled 结束时，reconcile-auto-merge 被跳过（outputs.reconcile_action 为空），
+    // 但 advance-queue 通过 always() 与 conclusion != 'skipped' 仍须运行，防止队头 PR 关闭/转 Draft/手动取消后队列饥饿；
+    // 当 reconcile_action == RECONCILE_ACTION_MERGED_CLEAN_PR 时，原子 squash 由 GitHub App token 触发 push: main 推进队列，无需在本 run 重复跑 advance-queue。
     assert.equal(
       queueJob.if,
-      "${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository && (github.event.workflow_run.path == '.github/workflows/ci.yml' || needs.reconcile-auto-merge.outputs.reconcile_action == 'enabled_auto_merge'))) }}",
-      'advance-queue must run after reconcile-auto-merge for same-repo CI runs or when reconcile newly enabled auto-merge'
+      `\${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository && needs.reconcile-auto-merge.outputs.reconcile_action != '${RECONCILE_ACTION_MERGED_CLEAN_PR}' && ((github.event.workflow_run.path == '.github/workflows/ci.yml' && github.event.workflow_run.conclusion != 'skipped') || needs.reconcile-auto-merge.outputs.reconcile_action == 'enabled_auto_merge'))) }}`,
+      'advance-queue must skip ci.yml skipped and merged_clean_pr while still running on ci.yml cancelled when reconcile-auto-merge is skipped'
     )
     const queueJobText = workflowJob(queueText, 'advance-queue')
     assert.match(queueJobText, /group: pr-auto-update-queue\n {6}cancel-in-progress: false/)
