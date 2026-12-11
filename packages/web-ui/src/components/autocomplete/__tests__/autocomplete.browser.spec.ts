@@ -105,6 +105,39 @@ function appendIsolated(node: HTMLElement): void {
 }
 
 describe('WebUiAutocomplete 组件（浏览器）', () => {
+  it('默认 option 高度对齐 --wui-control-size（36px），面板圆角同心对齐（22px），并转发 --wui-control-size 与覆写优先级', async () => {
+    const openPortalOption = async (vars: Record<string, string>) => {
+      const theme = document.createElement('web-ui-theme')
+      theme.setAttribute('appearance', 'light')
+      const el = document.createElement('web-ui-autocomplete')
+      el.portal = true
+      for (const [key, value] of Object.entries(vars)) el.style.setProperty(key, value)
+      el.innerHTML = '<web-ui-option value="apple" label="Apple"></web-ui-option>'
+      theme.append(el)
+      appendIsolated(theme)
+      await theme.updateComplete
+      await el.updateComplete
+      clickTrigger(el)
+      const panel = await waitForPortalPanel(theme)
+      const option = query<WebUiOption>(panel, 'web-ui-option')
+      await option.updateComplete
+      return { theme, panel, option }
+    }
+
+    const base = await openPortalOption({})
+    expect(query<HTMLElement>(base.option.shadowRoot, '.option-label').offsetHeight).toBe(36)
+    expect(getComputedStyle(base.panel).borderRadius).toBe('22px')
+    base.theme.remove()
+
+    const sized = await openPortalOption({ '--wui-control-size': '40px' })
+    expect(query<HTMLElement>(sized.option.shadowRoot, '.option-label').offsetHeight).toBe(40)
+    sized.theme.remove()
+
+    const overridden = await openPortalOption({ '--wui-control-size': '40px', '--wui-menu-item-height': '44px' })
+    expect(query<HTMLElement>(overridden.option.shadowRoot, '.option-label').offsetHeight).toBe(44)
+    overridden.theme.remove()
+  })
+
   it('full 让默认输入框撑满容器', async () => {
     const container = document.createElement('div')
     container.style.width = '420px'

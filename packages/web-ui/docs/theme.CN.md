@@ -842,7 +842,7 @@ Portal 类组件在未显式传入 `overlayContainer` 时，会解析到最近�
 | 名称                   | 说明                                            | 默认值                 |
 | ---------------------- | ----------------------------------------------- | ---------------------- |
 | `--wui-radius-control` | 小型控件的胶囊圆角（按钮、输入框、开关、选项…） | `calc(infinity * 1px)` |
-| `--wui-radius-menu`    | 菜单 / popover 浮动面板、多行 textarea 与 toast | `18px`                 |
+| `--wui-radius-menu`    | 菜单 / popover 浮动面板与 toast                 | `22px`                 |
 | `--wui-radius-overlay` | 大型覆盖层：dialog、抽屉、布局侧边栏            | `28px`                 |
 
 ### 层级 token
@@ -959,7 +959,7 @@ duration 默认值：
 
 `--wui-glass-brightness` 浅色模式为 `1.06`，深色模式为 `1.02`。
 
-`--wui-glass-corner-radius` 默认值为 `32px`。非胶囊玻璃表面会用自身的语义圆角覆盖它（`--wui-radius-menu` / `--wui-radius-overlay`，抽屉为 `--wui-drawer-radius`），这样对角描边的光影会跟随 token 覆盖一起变化。
+`--wui-glass-corner-radius` 默认值为 `32px`。非胶囊玻璃表面会用自身的语义圆角覆盖它（menu / popover / tooltip / toast 取 `--wui-radius-menu`，`textarea` 取 `calc(var(--wui-control-size) / 2)` 且不受 `--wui-radius-menu` 影响，浮层取 `--wui-radius-overlay`，抽屉取 `--wui-drawer-radius`），这样对角描边的光影会跟随 token 覆盖一起变化。
 
 胶囊控件是例外：光影渐变需要物理尺寸，所以继续使用由控件实际尺寸推导出的有限圆角值。
 

@@ -455,8 +455,8 @@ const meta = [
       label: 'tr',
       children: [
       { label: 'td', content: "<code>--wui-radius-menu</code>" },
-      { label: 'td', content: "菜单 / popover 浮动面板、多行 textarea 与 toast" },
-      { label: 'td', content: "<code>18px</code>" }
+      { label: 'td', content: "菜单 / popover 浮动面板与 toast" },
+      { label: 'td', content: "<code>22px</code>" }
       ]
     },
     {
@@ -1025,7 +1025,7 @@ const meta = [
   },
   { label: 'h3', id: 'section-29', content: "玻璃效果 token" },
   { label: 'p', content: "<code>--wui-glass-brightness</code> 浅色模式为 <code>1.06</code>，深色模式为 <code>1.02</code>。" },
-  { label: 'p', content: "<code>--wui-glass-corner-radius</code> 默认值为 <code>32px</code>。非胶囊玻璃表面会用自身的语义圆角覆盖它（<code>--wui-radius-menu</code> / <code>--wui-radius-overlay</code>，抽屉为 <code>--wui-drawer-radius</code>），这样对角描边的光影会跟随 token 覆盖一起变化。" },
+  { label: 'p', content: "<code>--wui-glass-corner-radius</code> 默认值为 <code>32px</code>。非胶囊玻璃表面会用自身的语义圆角覆盖它（menu / popover / tooltip / toast 取 <code>--wui-radius-menu</code>，<code>textarea</code> 取 <code>calc(var(--wui-control-size) / 2)</code> 且不受 <code>--wui-radius-menu</code> 影响，浮层取 <code>--wui-radius-overlay</code>，抽屉取 <code>--wui-drawer-radius</code>），这样对角描边的光影会跟随 token 覆盖一起变化。" },
   { label: 'p', content: "胶囊控件是例外：光影渐变需要物理尺寸，所以继续使用由控件实际尺寸推导出的有限圆角值。" },
   { label: 'h3', id: 'section-30', content: "内部自定义属性（wui-internal）" },
   { label: 'p', content: "以 <code>--wui-internal-*</code> 为前缀的变量不属于公共 token API，调用方不应覆盖。" },

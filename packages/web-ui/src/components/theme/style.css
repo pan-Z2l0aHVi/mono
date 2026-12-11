@@ -135,7 +135,7 @@
 
   /* control=胶囊控件、menu=浮动 menu panel、overlay=大型覆盖层卡片 */
   --wui-radius-control: calc(infinity * 1px);
-  --wui-radius-menu: 18px;
+  --wui-radius-menu: 22px;
   --wui-radius-overlay: 28px;
 
   /* contents：主题宿主不生成盒、不绘制页面背景，嵌入方保留对宿主背景的完全控制

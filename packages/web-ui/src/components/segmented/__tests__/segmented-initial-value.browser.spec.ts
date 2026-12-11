@@ -11,6 +11,31 @@ import type { WebUiSegmentedTrigger } from '../../segmented-trigger'
 afterEach(() => document.body.replaceChildren())
 
 describe('WebUiSegmented 初始 value 与子 trigger 升级时序（浏览器）', () => {
+  it('indicator 的 --wui-glass-corner-radius 随 --wui-control-size 同心计算', async () => {
+    await import('../../segmented-trigger')
+    const group = document.createElement('web-ui-segmented')
+    group.value = 'a'
+    group.innerHTML =
+      '<web-ui-segmented-trigger value="a">A</web-ui-segmented-trigger><web-ui-segmented-trigger value="b">B</web-ui-segmented-trigger>'
+    document.body.append(group)
+    await waitForUpdate(group)
+    const indicator = query<HTMLElement>(group.shadowRoot, '.wui-segmented-indicator')
+    const resolveGlassCornerRadiusPx = (el: HTMLElement) => {
+      const probe = document.createElement('div')
+      probe.style.width = 'var(--wui-glass-corner-radius)'
+      el.append(probe)
+      const px = Number.parseFloat(getComputedStyle(probe).width)
+      probe.remove()
+      return px
+    }
+    expect(resolveGlassCornerRadiusPx(indicator)).toBeCloseTo(indicator.getBoundingClientRect().height / 2, 1)
+
+    group.style.setProperty('--wui-control-size', '44px')
+    await waitForFrame()
+    expect(indicator.getBoundingClientRect().height).toBeCloseTo(36, 1)
+    expect(resolveGlassCornerRadiusPx(indicator)).toBeCloseTo(indicator.getBoundingClientRect().height / 2, 1)
+  })
+
   it('缩放的祖先内，选中背景仍对齐选中项', async () => {
     await import('../../segmented-trigger')
     const wrapper = document.createElement('div')

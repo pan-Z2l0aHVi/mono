@@ -108,7 +108,7 @@ function confirmAddFolder() {
         <span class="text-xs font-medium text-(--wui-color-text)">勾选需要同步的子目录</span>
         <OverlayScrollbarsComponent
           :options="appScrollbarsOptions"
-          class="max-h-40 overflow-y-auto rounded-(--wui-radius-menu,18px) bg-[#1b1b20]/[0.03] px-3.5 py-2.5 [--app-scrollbar-padding-axis:12px] dark:bg-white/[0.04]"
+          class="max-h-40 overflow-y-auto rounded-(--wui-radius-menu,22px) bg-[#1b1b20]/[0.03] px-3.5 py-2.5 [--app-scrollbar-padding-axis:12px] dark:bg-white/[0.04]"
         >
           <div class="flex flex-col gap-1.5">
             <label

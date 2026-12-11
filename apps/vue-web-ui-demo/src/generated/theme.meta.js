@@ -455,8 +455,8 @@ const meta = [
       label: 'tr',
       children: [
       { label: 'td', content: "<code>--wui-radius-menu</code>" },
-      { label: 'td', content: "menu/Popover floating panel, multi-line textarea, and toast" },
-      { label: 'td', content: "<code>18px</code>" }
+      { label: 'td', content: "menu/Popover floating panel and toast" },
+      { label: 'td', content: "<code>22px</code>" }
       ]
     },
     {
@@ -1025,7 +1025,7 @@ const meta = [
   },
   { label: 'h3', id: 'section-29', content: "Glass effect notes" },
   { label: 'p', content: "<code>--wui-glass-brightness</code> is <code>1.06</code> in light mode and <code>1.02</code> in dark mode." },
-  { label: 'p', content: "<code>--wui-glass-corner-radius</code> defaults to <code>32px</code>. Non-pill glass surfaces override it with their own semantic radius (<code>--wui-radius-menu</code> / <code>--wui-radius-overlay</code>, and <code>--wui-drawer-radius</code> for the drawer), so the diagonal stroke light and shade follow the token override." },
+  { label: 'p', content: "<code>--wui-glass-corner-radius</code> defaults to <code>32px</code>. Non-pill glass surfaces override it with their own semantic radius (<code>--wui-radius-menu</code> for menus, popovers, tooltips, and toasts; <code>calc(var(--wui-control-size) / 2)</code> for <code>textarea</code>, unaffected by <code>--wui-radius-menu</code>; <code>--wui-radius-overlay</code> for modal overlays; and <code>--wui-drawer-radius</code> for the drawer), so the diagonal stroke light and shade follow the token override." },
   { label: 'p', content: "Pill controls are the exception: the light and shade gradient needs physical dimensions, so they keep using a finite radius derived from the control's actual size." },
   { label: 'h3', id: 'section-30', content: "Internal tokens" },
   { label: 'p', content: "Variables prefixed with <code>--wui-internal-*</code> are not part of the public token API, and callers should not override them." },

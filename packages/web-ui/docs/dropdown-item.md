@@ -126,7 +126,7 @@ export default function Demo() {
 
 ### Custom size
 
-Set `--wui-dropdown-item-height` for item height; it falls back to `--wui-menu-item-height` (default 32px). Set either on the dropdown or individual item.
+Set `--wui-dropdown-item-height` for item height; it falls back to `--wui-menu-item-height`, then `--wui-control-size` (default 36px). Set any of them on the dropdown or individual item.
 
 ```tsx
 export default function Demo() {

@@ -1,7 +1,7 @@
 import menuPortalStyle from '@/assets/menu-portal.css?inline'
 import overlayMotion from '@/assets/overlay-motion.css?inline'
 import glass from '@/classes/glass.css?inline'
-import { applyOverlayVariables, resolveOverlayContainer } from '@/shared/overlay/portal'
+import { applyOverlayVariables, MENU_ITEM_OVERLAY_VARIABLES, resolveOverlayContainer } from '@/shared/overlay/portal'
 import { scrollbarStyle } from '@/shared/scrollbar'
 
 export interface MenuPortalOverlay {
@@ -32,7 +32,7 @@ export function createMenuPortalOverlay(className: string, target?: Element, scr
   // 与 blur 插值一起过渡（见 overlay-motion.css），无需 blur/surface 双层。
   panel.className = `wui-menu-portal-overlay wui-floating-panel wui-glass ${className}`
   panel.dataset.wuiPresence = 'entering'
-  if (target) applyOverlayVariables(panel, target, ['--wui-menu-item-height', '--wui-dropdown-item-height'])
+  if (target) applyOverlayVariables(panel, target, [...MENU_ITEM_OVERLAY_VARIABLES, '--wui-dropdown-item-height'])
   const scroll = document.createElement('div')
   scroll.className = 'wui-menu-scroll wui-scroll'
   const content = document.createElement('div')

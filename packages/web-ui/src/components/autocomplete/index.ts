@@ -14,7 +14,7 @@ import { FormAssociated, defineFormAssociation, FormAssociationController } from
 import { defineLabelledbyBridge } from '@/shared/labelledby-bridge'
 import { normalizeLiteral } from '@/shared/normalize'
 import { FLOATING_PLACEMENTS } from '@/shared/overlay/placement-props'
-import type { OverlayContainer } from '@/shared/overlay/portal'
+import { MENU_ITEM_OVERLAY_VARIABLES, type OverlayContainer } from '@/shared/overlay/portal'
 import { defineOverlayDelayProps } from '@/shared/overlay/trigger-delay-props'
 import { isTriggerNone, normalizeTriggerSet } from '@/shared/overlay/trigger-props'
 import { scrollbarStyle } from '@/shared/scrollbar'
@@ -32,7 +32,7 @@ const OVERLAY_VARIABLES = [
   '--wui-overlay-min-width',
   '--wui-autocomplete-max-width',
   '--wui-autocomplete-max-height',
-  '--wui-menu-item-height',
+  ...MENU_ITEM_OVERLAY_VARIABLES,
   '--wui-option-height'
 ] as const
 

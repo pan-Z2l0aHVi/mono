@@ -35,4 +35,26 @@ describe('WebUiTextarea variant（浏览器）', () => {
       theme.remove()
     }
   })
+
+  it('圆角跟随 --wui-control-size 的一半（18px），不受 --wui-radius-menu 影响', async () => {
+    const theme = document.createElement('web-ui-theme')
+    theme.setAttribute('appearance', 'light')
+    theme.style.setProperty('--wui-radius-menu', '28px')
+    const el = document.createElement('web-ui-textarea')
+    theme.append(el)
+    document.body.append(theme)
+
+    try {
+      await waitForUpdate(el)
+      const inner = query<HTMLElement>(el.shadowRoot, '.wui-textarea-inner')
+      expect(getComputedStyle(inner).borderRadius).toBe('18px')
+
+      el.style.setProperty('--wui-control-size', '40px')
+      await waitForUpdate(el)
+      expect(getComputedStyle(inner).borderRadius).toBe('20px')
+    } finally {
+      cleanupElement(el)
+      theme.remove()
+    }
+  })
 })

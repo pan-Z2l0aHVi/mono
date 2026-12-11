@@ -16,7 +16,7 @@ import { installPointerFocusSuppression } from '@/shared/focus/pointer-focus'
 import { FormAssociated, defineFormAssociation, FormAssociationController } from '@/shared/form-association'
 import { normalizeLiteral } from '@/shared/normalize'
 import { FLOATING_PLACEMENTS } from '@/shared/overlay/placement-props'
-import type { OverlayContainer } from '@/shared/overlay/portal'
+import { MENU_ITEM_OVERLAY_VARIABLES, type OverlayContainer } from '@/shared/overlay/portal'
 import { defineOverlayDelayProps } from '@/shared/overlay/trigger-delay-props'
 import { isTriggerNone, normalizeTriggerSet } from '@/shared/overlay/trigger-props'
 import { scrollbarStyle } from '@/shared/scrollbar'
@@ -34,7 +34,7 @@ const OVERLAY_VARIABLES = [
   '--wui-overlay-min-width',
   '--wui-select-max-width',
   '--wui-select-max-height',
-  '--wui-menu-item-height',
+  ...MENU_ITEM_OVERLAY_VARIABLES,
   '--wui-option-height'
 ] as const
 

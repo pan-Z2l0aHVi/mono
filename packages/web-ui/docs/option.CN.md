@@ -102,7 +102,7 @@ export default function Demo() {
 
 ### 自定义尺寸
 
-用 `--wui-option-height` 设置选项高度，未设置时回退到 `--wui-menu-item-height`（默认 32px）。变量可设置在 select、autocomplete 或单个 option 上。
+用 `--wui-option-height` 设置选项高度，未设置时依次回退到 `--wui-menu-item-height`、`--wui-control-size`（默认 36px）。变量可设置在 select、autocomplete 或单个 option 上。
 
 ```tsx
 export default function Demo() {

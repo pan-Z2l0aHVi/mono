@@ -9,10 +9,10 @@
   --wui-internal-glass-shadow: var(--wui-shadow-panel, 0 3px 9px rgb(0 0 0 / 0.27));
   --wui-internal-duration-float-enter: var(--wui-duration-float-enter, 240ms);
   --wui-internal-duration-float-exit: var(--wui-duration-float-exit, 160ms);
-  --wui-glass-corner-radius: var(--wui-radius-menu, 18px);
+  --wui-glass-corner-radius: var(--wui-radius-menu, 22px);
 
   /* menu 族 panel 把环底色转 transparent。底色是环里唯一覆盖长边中段的一层（见 glass.css
-     的说明），而 menu panel 宽远大于角半径 18px——按几何它只负责很短的一段，读出来却像
+     的说明），而 menu panel 宽远大于角半径 22px——按几何它只负责很短的一段，读出来却像
      一条比四角更重的直边描边，边界感比四角强。转 transparent 后环只剩四段角弧，
      斜向受光/背光光影（sheen + shade 的两枚对角 radial）完整保留，边界改由这两层
      承担。handle 类玻璃面（switch/slider/segmented thumb）只在按压/拖拽态做同样处理：
@@ -30,7 +30,7 @@
   min-width: var(--wui-overlay-min-width, 200px);
   max-width: 90vw;
   max-height: 80vh;
-  border-radius: var(--wui-radius-menu, 18px);
+  border-radius: var(--wui-radius-menu, 22px);
 
   color: var(--wui-color-text, #1b1b20);
 

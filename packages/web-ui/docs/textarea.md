@@ -261,7 +261,7 @@ export default function Demo() {
 
 ### Variants
 
-`variant` supports `glass` (default), `secondary` (soft gray fill), and `ghost` (removes border, background, backdrop blur, and shadow while keeping padding and the focus ring); the radius still comes from `--wui-radius-menu`.
+`variant` supports `glass` (default), `secondary` (soft gray fill), and `ghost` (removes border, background, backdrop blur, and shadow while keeping padding and the focus ring); the radius still comes from `calc(var(--wui-control-size) / 2)` (`18px`).
 
 ```tsx
 export default function Demo() {
@@ -584,7 +584,7 @@ The visible text in the `prefix` slot does not become the control's accessible n
 
 ### Layout
 
-The host is a block box; the width comes from `--wui-textarea-width` (`200px`), and `full` fills the parent. The minimum height comes from `--wui-control-size` (`36px`) and the radius from `--wui-radius-menu` (`18px`); `variant="secondary"` uses a soft gray filled background, and `variant="ghost"` removes the border, background, backdrop blur, shadow, and ring.
+The host is a block box; the width comes from `--wui-textarea-width` (`200px`), and `full` fills the parent. The minimum height comes from `--wui-control-size` (`36px`) and the radius from `calc(var(--wui-control-size) / 2)` (`18px`); `variant="secondary"` uses a soft gray filled background, and `variant="ghost"` removes the border, background, backdrop blur, shadow, and ring.
 
 When `autosize` is off, the native resize handle is available.
 

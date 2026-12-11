@@ -878,7 +878,7 @@ An overlay without a theme scope cannot read the spacing scale and falls back to
 | Name                   | Description                                                     | Default                |
 | ---------------------- | --------------------------------------------------------------- | ---------------------- |
 | `--wui-radius-control` | Pill radius for small controls (button, input, switch, option…) | `calc(infinity * 1px)` |
-| `--wui-radius-menu`    | menu/Popover floating panel, multi-line textarea, and toast     | `18px`                 |
+| `--wui-radius-menu`    | menu/Popover floating panel and toast                           | `22px`                 |
 | `--wui-radius-overlay` | Large overlays: dialog, drawer, layout sidebar                  | `28px`                 |
 
 ### Layer tokens
@@ -995,7 +995,7 @@ In `.wui-scroll` containers the token applies only on fine-pointer devices; coar
 
 `--wui-glass-brightness` is `1.06` in light mode and `1.02` in dark mode.
 
-`--wui-glass-corner-radius` defaults to `32px`. Non-pill glass surfaces override it with their own semantic radius (`--wui-radius-menu` / `--wui-radius-overlay`, and `--wui-drawer-radius` for the drawer), so the diagonal stroke light and shade follow the token override.
+`--wui-glass-corner-radius` defaults to `32px`. Non-pill glass surfaces override it with their own semantic radius (`--wui-radius-menu` for menus, popovers, tooltips, and toasts; `calc(var(--wui-control-size) / 2)` for `textarea`, unaffected by `--wui-radius-menu`; `--wui-radius-overlay` for modal overlays; and `--wui-drawer-radius` for the drawer), so the diagonal stroke light and shade follow the token override.
 
 Pill controls are the exception: the light and shade gradient needs physical dimensions, so they keep using a finite radius derived from the control's actual size.
 
