@@ -8,6 +8,9 @@ on:
       - '.github/workflows/wails-verify.yml'
       - '.github/actions/setup-deps/action.yml'
       - '.github/scripts/check-macos-sdk.sh'
+      - '.github/scripts/resolve-wails-verify.mjs'
+      - '.github/scripts/lib/actions-runtime.mjs'
+      - '.github/scripts/lib/workflow-topology.mjs'
       - '.mise.toml'
       - 'package.json'
       - 'pnpm-lock.yaml'
@@ -61,6 +64,8 @@ jobs:
     name: Validate Wails metadata
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      should_build: ${{ steps.scope.outputs.should_build }}
 
     steps:
       - uses: actions/checkout@v7
@@ -76,9 +81,17 @@ jobs:
       - name: Validate shared build tasks are host-neutral
         run: node apps/interweave/scripts/check-taskfile-paths.mjs
 
+      - name: Resolve Wails build scope
+        id: scope
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node .github/scripts/resolve-wails-verify.mjs
+
   build:
     name: ${{ matrix.name }}
     needs: metadata
+    if: ${{ needs.metadata.outputs.should_build != 'false' }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     strategy:
