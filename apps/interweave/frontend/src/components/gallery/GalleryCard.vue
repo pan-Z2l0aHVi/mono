@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { lucideFilm, lucideImage, lucideMusic } from '@greypan/web-ui/icons'
+import { lucideFilm, lucideMusic, vadivamImage, vadivamImageOff } from '@greypan/web-ui/icons'
 import { computed, nextTick, ref, watch } from 'vue'
 
 import AdaptiveThumbnailSlots from '@/components/library/AdaptiveThumbnailSlots.vue'
@@ -228,7 +228,7 @@ const mediaAspectStyle = computed(() => {
 const fallbackIcon = computed(() => {
   if (props.resource.kind === 'video') return lucideFilm
   if (props.resource.kind === 'audio') return lucideMusic
-  return lucideImage
+  return !props.resource.available || fallbackFailed.value ? vadivamImageOff : vadivamImage
 })
 
 const fallbackIconSize = computed(() => {

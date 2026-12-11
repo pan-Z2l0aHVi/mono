@@ -1,5 +1,4 @@
 import {
-  carbonNoImage,
   cooliconsBoxOffRound,
   cooliconsBoxTaped,
   fluentFolder24Filled,
@@ -8,7 +7,9 @@ import {
   hugeiconsLicenseNo,
   hugeiconsNoInternet,
   iconParkOutlineMacFinder,
-  tablerMovieOff
+  tablerMovieOff,
+  vadivamImage,
+  vadivamImageOff
 } from '@greypan/web-ui/icons'
 import { describe, expect, it, vi } from 'vite-plus/test'
 
@@ -32,7 +33,8 @@ import {
 
 describe('library presentation', () => {
   it('失效资源按类型选择图标，未知文件回退到文件未找到', () => {
-    expect(unavailableResourceIcon(ResourceKind.ResourceKindImage)).toBe(carbonNoImage)
+    expect(resourceIcon(ResourceKind.ResourceKindImage)).toBe(vadivamImage)
+    expect(unavailableResourceIcon(ResourceKind.ResourceKindImage)).toBe(vadivamImageOff)
     expect(unavailableResourceIcon(ResourceKind.ResourceKindVideo)).toBe(tablerMovieOff)
     expect(unavailableResourceIcon(ResourceKind.ResourceKindAudio)).toBe(fluentMusicNoteOff220Regular)
     expect(unavailableResourceIcon(ResourceKind.ResourceKindDocument)).toBe(hugeiconsLicenseNo)

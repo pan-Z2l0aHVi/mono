@@ -18,6 +18,8 @@ import codiconEye from './codicon-eye'
 import cooliconsBox from './coolicons-box'
 import cooliconsBoxOffRound from './coolicons-box-off-round'
 import cooliconsBoxTaped from './coolicons-box-taped'
+import cooliconsCirclePause from './coolicons-circle-pause'
+import cooliconsCirclePlaySharp from './coolicons-circle-play-sharp'
 import cooliconsHeading1Bulk from './coolicons-heading-1-bulk'
 import cooliconsHeading2Bulk from './coolicons-heading-2-bulk'
 import cooliconsHeading3Bulk from './coolicons-heading-3-bulk'
@@ -78,6 +80,7 @@ import lucideFilm from './lucide-film'
 import lucideFolder from './lucide-folder'
 import lucideFolderOpen from './lucide-folder-open'
 import lucideGalaxy from './lucide-galaxy'
+import lucideGalleryVerticalEnd from './lucide-gallery-vertical-end'
 import lucideGlobe from './lucide-globe'
 import lucideHeadphones from './lucide-headphones'
 import lucideHeart from './lucide-heart'
@@ -137,11 +140,23 @@ import oouiClose from './ooui-close'
 import radixIconsPanelLeftMinimized from './radix-icons-panel-left-minimized'
 import radixIconsReset from './radix-icons-reset'
 import radixIconsTrash from './radix-icons-trash'
+import skillIconsReactDark from './skill-icons-react-dark'
 import tablerBrandTypescript from './tabler-brand-typescript'
 import tablerClockPlus from './tabler-clock-plus'
 import tablerMovieOff from './tabler-movie-off'
 import tablerSortAscendingLetters from './tabler-sort-ascending-letters'
 import tablerTagPlus from './tabler-tag-plus'
+import vadivamGalaxy from './vadivam-galaxy'
+import vadivamImage from './vadivam-image'
+import vadivamImageOff from './vadivam-image-off'
+import vscodeIconsFileTypeBun from './vscode-icons-file-type-bun'
+import vscodeIconsFileTypeJsOfficial from './vscode-icons-file-type-js-official'
+import vscodeIconsFileTypeLightPnpm from './vscode-icons-file-type-light-pnpm'
+import vscodeIconsFileTypeNpm from './vscode-icons-file-type-npm'
+import vscodeIconsFileTypeTypescriptOfficial from './vscode-icons-file-type-typescript-official'
+import vscodeIconsFileTypeVue from './vscode-icons-file-type-vue'
+import vscodeIconsFileTypeYarn from './vscode-icons-file-type-yarn'
+import withiconsShapes from './withicons-shapes'
 import wordpressDashboard from './wordpress-dashboard'
 
 export const iconGallery: Record<string, IconifyIcon> = {
@@ -162,6 +177,8 @@ export const iconGallery: Record<string, IconifyIcon> = {
   cooliconsBox,
   cooliconsBoxOffRound,
   cooliconsBoxTaped,
+  cooliconsCirclePause,
+  cooliconsCirclePlaySharp,
   cooliconsHeading1Bulk,
   cooliconsHeading2Bulk,
   cooliconsHeading3Bulk,
@@ -222,6 +239,7 @@ export const iconGallery: Record<string, IconifyIcon> = {
   lucideFolder,
   lucideFolderOpen,
   lucideGalaxy,
+  lucideGalleryVerticalEnd,
   lucideGlobe,
   lucideHeadphones,
   lucideHeart,
@@ -281,10 +299,22 @@ export const iconGallery: Record<string, IconifyIcon> = {
   radixIconsPanelLeftMinimized,
   radixIconsReset,
   radixIconsTrash,
+  skillIconsReactDark,
   tablerBrandTypescript,
   tablerClockPlus,
   tablerMovieOff,
   tablerSortAscendingLetters,
   tablerTagPlus,
+  vadivamGalaxy,
+  vadivamImage,
+  vadivamImageOff,
+  vscodeIconsFileTypeBun,
+  vscodeIconsFileTypeJsOfficial,
+  vscodeIconsFileTypeLightPnpm,
+  vscodeIconsFileTypeNpm,
+  vscodeIconsFileTypeTypescriptOfficial,
+  vscodeIconsFileTypeVue,
+  vscodeIconsFileTypeYarn,
+  withiconsShapes,
   wordpressDashboard
 }

@@ -266,9 +266,21 @@ catalogs:
     '@iconify-json/si':
       specifier: ^1.2.17
       version: 1.2.17
+    '@iconify-json/skill-icons':
+      specifier: ^1.2.4
+      version: 1.2.4
     '@iconify-json/tabler':
       specifier: ^1.2.49
       version: 1.2.49
+    '@iconify-json/vadivam':
+      specifier: ^1.2.10
+      version: 1.2.10
+    '@iconify-json/vscode-icons':
+      specifier: ^1.2.105
+      version: 1.2.105
+    '@iconify-json/withicons':
+      specifier: ^1.2.3
+      version: 1.2.3
     '@iconify-json/wordpress':
       specifier: ^1.2.33
       version: 1.2.33
@@ -1380,9 +1392,21 @@ importers:
       '@iconify-json/si':
         specifier: 'catalog:'
         version: 1.2.17
+      '@iconify-json/skill-icons':
+        specifier: 'catalog:'
+        version: 1.2.4
       '@iconify-json/tabler':
         specifier: 'catalog:'
         version: 1.2.49
+      '@iconify-json/vadivam':
+        specifier: 'catalog:'
+        version: 1.2.10
+      '@iconify-json/vscode-icons':
+        specifier: 'catalog:'
+        version: 1.2.105
+      '@iconify-json/withicons':
+        specifier: 'catalog:'
+        version: 1.2.3
       '@iconify-json/wordpress':
         specifier: 'catalog:'
         version: 1.2.33
@@ -2521,8 +2545,20 @@ packages:
   '@iconify-json/si@1.2.17':
     resolution: {integrity: sha512-Jzz3DlAhQCjIhTvLA7PQ/cFhHp4mAS4rzbwwWPOlIqUeYotfocy0VFQjaKGsSk9rLmM5mOuEocyqZpf3sYHDvw==}
 
+  '@iconify-json/skill-icons@1.2.4':
+    resolution: {integrity: sha512-S6iRKHGlGCb/zfx3Isv1TBe5PunbDE5FEwJcaXji60+yRZMrcFFtYEI1xivKqaGKXyVZ508yjGDItsehQdJmSg==}
+
   '@iconify-json/tabler@1.2.49':
     resolution: {integrity: sha512-vcMsNoJUwvAMpAhkdpz0p8f7t6ch9AqZ3RkOGiLxuMkck4QoJxoJvyhVw5Mb5EB7laFltHCfjaWOtkD7IQghEw==}
+
+  '@iconify-json/vadivam@1.2.10':
+    resolution: {integrity: sha512-emdyqgVI4d2SKqdmaluWaO6WCFUBB/hkPdismvY8LZp5ufOVJD1y9J/sQxU5TIVIeU3D/MJj1BLIR3Gjqpx7gw==}
+
+  '@iconify-json/vscode-icons@1.2.105':
+    resolution: {integrity: sha512-NHiHqkRCptAYUNxIw+MoEab9BJciZI+f7opqslEWpHEFCTwALI87haHRzkwDf7j2l+FyKo8aFhkiB4lYQjVd6Q==}
+
+  '@iconify-json/withicons@1.2.3':
+    resolution: {integrity: sha512-46orBIBMXnFn4p7fX+ChesxSjN4/0vvuu4GboTkWGHmpAOeKk3kvEdF2mo8zDGhkkU3cbvg+jk56Dncbqn2KrA==}
 
   '@iconify-json/wordpress@1.2.33':
     resolution: {integrity: sha512-9XS1fLpdfuLNayHc1WdRo3ys+i4l2VP+AqcT2Zdr72oXsYeOVue7qHw3CtWP4L+V26BI0/cGIQ+7fsU0eKOQdA==}
@@ -8138,7 +8174,23 @@ snapshots:
     dependencies:
       '@iconify/types': 2.0.0
 
+  '@iconify-json/skill-icons@1.2.4':
+    dependencies:
+      '@iconify/types': 2.0.0
+
   '@iconify-json/tabler@1.2.49':
+    dependencies:
+      '@iconify/types': 2.0.0
+
+  '@iconify-json/vadivam@1.2.10':
+    dependencies:
+      '@iconify/types': 2.0.0
+
+  '@iconify-json/vscode-icons@1.2.105':
+    dependencies:
+      '@iconify/types': 2.0.0
+
+  '@iconify-json/withicons@1.2.3':
     dependencies:
       '@iconify/types': 2.0.0
 
