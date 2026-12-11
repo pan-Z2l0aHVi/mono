@@ -153,4 +153,28 @@ describe('GalleryAdvancedFilterDrawer', () => {
       mounted.close()
     }
   })
+
+  it('标签 chip 暴露非颜色无障碍状态（aria-pressed 与 aria-label）', async () => {
+    const view = mountFilterDrawer({
+      allTagNames: ['photo', 'draft', 'archive'],
+      includeTags: ['photo'],
+      excludeTags: ['draft']
+    })
+    try {
+      await nextTick()
+      const buttons = [...view.host.querySelectorAll('button')]
+      const photoBtn = buttons.find(b => b.textContent?.trim() === '#photo')
+      const draftBtn = buttons.find(b => b.textContent?.trim() === '− draft')
+      const archiveBtn = buttons.find(b => b.textContent?.trim() === '#archive')
+
+      expect(photoBtn?.getAttribute('aria-pressed')).toBe('true')
+      expect(photoBtn?.getAttribute('aria-label')).toContain('已包含')
+      expect(draftBtn?.getAttribute('aria-pressed')).toBe('mixed')
+      expect(draftBtn?.getAttribute('aria-label')).toContain('已排除')
+      expect(archiveBtn?.getAttribute('aria-pressed')).toBe('false')
+      expect(archiveBtn?.getAttribute('aria-label')).toContain('未选中')
+    } finally {
+      view.close()
+    }
+  })
 })

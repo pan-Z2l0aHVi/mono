@@ -102,6 +102,18 @@ function tagDotClass(tag: string): string | null {
   return TAG_DOT_COLORS[color]
 }
 
+function tagAriaPressed(tag: string): 'true' | 'mixed' | 'false' {
+  if (props.includeTags.includes(tag)) return 'true'
+  if (props.excludeTags.includes(tag)) return 'mixed'
+  return 'false'
+}
+
+function tagAriaLabel(tag: string): string {
+  if (props.includeTags.includes(tag)) return `标签 ${tag}（已包含）`
+  if (props.excludeTags.includes(tag)) return `标签 ${tag}（已排除）`
+  return `标签 ${tag}（未选中）`
+}
+
 function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
   if (event.target !== event.currentTarget) return
   emit('update:open', event.detail.open)
@@ -255,6 +267,8 @@ function handleTagClick(tag: string) {
                     v-for="tag in filteredTagNames"
                     :key="tag"
                     type="button"
+                    :aria-pressed="tagAriaPressed(tag)"
+                    :aria-label="tagAriaLabel(tag)"
                     class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border-0 px-2.5 py-1 text-xs font-medium transition-colors"
                     :class="
                       includeTags.includes(tag)
