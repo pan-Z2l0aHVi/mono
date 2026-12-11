@@ -11,6 +11,26 @@ import type { WebUiSegmentedTrigger } from '../../segmented-trigger'
 afterEach(() => document.body.replaceChildren())
 
 describe('WebUiSegmented 初始 value 与子 trigger 升级时序（浏览器）', () => {
+  it('indicator 的 --wui-glass-corner-radius 随 --wui-control-size 同心计算', async () => {
+    await import('../../segmented-trigger')
+    const group = document.createElement('web-ui-segmented')
+    group.value = 'a'
+    group.innerHTML =
+      '<web-ui-segmented-trigger value="a">A</web-ui-segmented-trigger><web-ui-segmented-trigger value="b">B</web-ui-segmented-trigger>'
+    document.body.append(group)
+    await waitForUpdate(group)
+    const indicator = query<HTMLElement>(group.shadowRoot, '.wui-segmented-indicator')
+    expect(getComputedStyle(indicator).getPropertyValue('--wui-glass-corner-radius').trim()).toBe(
+      'calc((36px - 8px) / 2)'
+    )
+
+    group.style.setProperty('--wui-control-size', '44px')
+    await waitForFrame()
+    expect(getComputedStyle(indicator).getPropertyValue('--wui-glass-corner-radius').trim()).toBe(
+      'calc((44px - 8px) / 2)'
+    )
+  })
+
   it('缩放的祖先内，选中背景仍对齐选中项', async () => {
     await import('../../segmented-trigger')
     const wrapper = document.createElement('div')

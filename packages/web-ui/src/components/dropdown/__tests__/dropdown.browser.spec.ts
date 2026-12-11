@@ -156,6 +156,18 @@ describe('WebUiDropdown 组件（浏览器）', () => {
     const sizedItem = openRootItems()[0]!
     await sizedItem.updateComplete
     expect(query<HTMLElement>(sizedItem.shadowRoot, '.item-inner').offsetHeight).toBe(40)
+
+    sized.remove()
+    await waitForMenuPanels(0)
+    const overridden = createDropdown(SIMPLE)
+    overridden.style.setProperty('--wui-control-size', '40px')
+    overridden.style.setProperty('--wui-menu-item-height', '44px')
+    await overridden.updateComplete
+    overridden.querySelector<HTMLElement>('[slot="trigger"]')!.click()
+    await waitFor(() => openRootItems().length === 1, 'overridden 菜单项没有迁入 portal')
+    const overriddenItem = openRootItems()[0]!
+    await overriddenItem.updateComplete
+    expect(query<HTMLElement>(overriddenItem.shadowRoot, '.item-inner').offsetHeight).toBe(44)
   })
 
   it('直接设置 open 时根 menu 就位且带 menu 语义', async () => {

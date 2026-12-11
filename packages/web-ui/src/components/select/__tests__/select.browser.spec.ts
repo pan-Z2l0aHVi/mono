@@ -72,6 +72,20 @@ describe('WebUiSelect 组件（浏览器）', () => {
     const sizedOption = query<WebUiOption>(getPortalPanel('listbox'), 'web-ui-option')
     await sizedOption.updateComplete
     expect(query<HTMLElement>(sizedOption.shadowRoot, '.option-label').offsetHeight).toBe(40)
+
+    sized.remove()
+    const overridden = document.createElement('web-ui-select')
+    overridden.portal = true
+    overridden.style.setProperty('--wui-control-size', '40px')
+    overridden.style.setProperty('--wui-menu-item-height', '44px')
+    overridden.innerHTML = '<web-ui-option value="a">Apple</web-ui-option>'
+    document.body.append(overridden)
+    await overridden.updateComplete
+    query<HTMLElement>(overridden.shadowRoot, '[role="combobox"]').click()
+    await pollUntil(() => Boolean(getPortalPanel('listbox')), 'overridden portal 面板没有挂载')
+    const overriddenOption = query<WebUiOption>(getPortalPanel('listbox'), 'web-ui-option')
+    await overriddenOption.updateComplete
+    expect(query<HTMLElement>(overriddenOption.shadowRoot, '.option-label').offsetHeight).toBe(44)
   })
 
   it('host aria-label gives the combobox an accessible name', async () => {

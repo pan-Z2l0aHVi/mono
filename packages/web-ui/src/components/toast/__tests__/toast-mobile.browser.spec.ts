@@ -70,6 +70,22 @@ describe('WebUiToast 移动端适配（浏览器）', () => {
     }
   })
 
+  it('min-height 跟随 --wui-control-size，默认圆角对齐 --wui-radius-menu（22px）', async () => {
+    const el = document.createElement('web-ui-toast')
+    el.message = 'size check'
+    el.visible = true
+    document.body.append(el)
+    await el.updateComplete
+    const surface = el.shadowRoot?.querySelector<HTMLElement>('.toast')
+    if (!surface) throw new Error('toast surface not rendered')
+    expect(getComputedStyle(surface).minHeight).toBe('36px')
+    expect(getComputedStyle(surface).borderRadius).toBe('22px')
+
+    el.style.setProperty('--wui-control-size', '44px')
+    await waitForFrame()
+    expect(getComputedStyle(surface).minHeight).toBe('44px')
+  })
+
   it('窄视口下不撑出横向滚动', async () => {
     await setViewport(320, 568)
     const el = document.createElement('web-ui-toast')
