@@ -150,12 +150,15 @@ describe('WebUiDropdown 组件（浏览器）', () => {
     await waitForMenuPanels(0)
     const sized = createDropdown(SIMPLE)
     sized.style.setProperty('--wui-control-size', '40px')
+    sized.style.setProperty('--wui-radius-control', '8px')
     await sized.updateComplete
     sized.querySelector<HTMLElement>('[slot="trigger"]')!.click()
     await waitFor(() => openRootItems().length === 1, 'sized 菜单项没有迁入 portal')
     const sizedItem = openRootItems()[0]!
     await sizedItem.updateComplete
-    expect(query<HTMLElement>(sizedItem.shadowRoot, '.item-inner').offsetHeight).toBe(40)
+    const sizedInner = query<HTMLElement>(sizedItem.shadowRoot, '.item-inner')
+    expect(sizedInner.offsetHeight).toBe(40)
+    expect(getComputedStyle(sizedInner).borderRadius).toBe('8px')
 
     sized.remove()
     await waitForMenuPanels(0)

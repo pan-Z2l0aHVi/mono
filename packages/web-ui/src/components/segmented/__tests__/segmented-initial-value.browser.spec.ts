@@ -20,15 +20,20 @@ describe('WebUiSegmented 初始 value 与子 trigger 升级时序（浏览器）
     document.body.append(group)
     await waitForUpdate(group)
     const indicator = query<HTMLElement>(group.shadowRoot, '.wui-segmented-indicator')
-    expect(getComputedStyle(indicator).getPropertyValue('--wui-glass-corner-radius').trim()).toBe(
-      'calc((36px - 8px) / 2)'
-    )
+    const resolveGlassCornerRadiusPx = (el: HTMLElement) => {
+      const probe = document.createElement('div')
+      probe.style.width = 'var(--wui-glass-corner-radius)'
+      el.append(probe)
+      const px = Number.parseFloat(getComputedStyle(probe).width)
+      probe.remove()
+      return px
+    }
+    expect(resolveGlassCornerRadiusPx(indicator)).toBeCloseTo(indicator.getBoundingClientRect().height / 2, 1)
 
     group.style.setProperty('--wui-control-size', '44px')
     await waitForFrame()
-    expect(getComputedStyle(indicator).getPropertyValue('--wui-glass-corner-radius').trim()).toBe(
-      'calc((44px - 8px) / 2)'
-    )
+    expect(indicator.getBoundingClientRect().height).toBeCloseTo(36, 1)
+    expect(resolveGlassCornerRadiusPx(indicator)).toBeCloseTo(indicator.getBoundingClientRect().height / 2, 1)
   })
 
   it('缩放的祖先内，选中背景仍对齐选中项', async () => {

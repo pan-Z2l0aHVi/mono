@@ -959,7 +959,7 @@ duration 默认值：
 
 `--wui-glass-brightness` 浅色模式为 `1.06`，深色模式为 `1.02`。
 
-`--wui-glass-corner-radius` 默认值为 `32px`。非胶囊玻璃表面会用自身的语义圆角覆盖它（`--wui-radius-menu` / `--wui-radius-overlay`，抽屉为 `--wui-drawer-radius`），这样对角描边的光影会跟随 token 覆盖一起变化。
+`--wui-glass-corner-radius` 默认值为 `32px`。非胶囊玻璃表面会用自身的语义圆角覆盖它（menu / popover / tooltip / toast 取 `--wui-radius-menu`，`textarea` 取 `calc(var(--wui-control-size) / 2)` 且不受 `--wui-radius-menu` 影响，浮层取 `--wui-radius-overlay`，抽屉取 `--wui-drawer-radius`），这样对角描边的光影会跟随 token 覆盖一起变化。
 
 胶囊控件是例外：光影渐变需要物理尺寸，所以继续使用由控件实际尺寸推导出的有限圆角值。
 

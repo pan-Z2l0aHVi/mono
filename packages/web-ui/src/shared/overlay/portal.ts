@@ -40,8 +40,12 @@ export interface OverlayPortal {
   remove(): void
 }
 
-/** menu / listbox 类 portal 共享的尺寸变量，确保局部覆写穿透到独立 shadow root 内的 panel。 */
-export const MENU_ITEM_OVERLAY_VARIABLES = ['--wui-control-size', '--wui-menu-item-height'] as const
+/** menu / listbox 类 portal 共享的控件尺寸与圆角变量，确保局部覆写穿透到独立 shadow root 内的 panel。 */
+export const MENU_ITEM_OVERLAY_VARIABLES = [
+  '--wui-control-size',
+  '--wui-menu-item-height',
+  '--wui-radius-control'
+] as const
 
 /**
  * Portal panel 位于独立 shadow root，宿主上的 CSS 自定义属性不会沿渲染树继承到 panel。
