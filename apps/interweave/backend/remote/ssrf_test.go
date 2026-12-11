@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -191,4 +192,82 @@ type roundTripperFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripperFunc) RoundTrip(r *http.Request) (*http.Response, error) {
 	return f(r)
+}
+
+func TestSSRFSafeRangeClient_AllowsSystemProxyWithoutLocalDNSFailure(t *testing.T) {
+	var proxyHits atomic.Int32
+	proxySrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		proxyHits.Add(1)
+		w.WriteHeader(http.StatusPartialContent)
+	}))
+	defer proxySrv.Close()
+
+	proxyURL, err := url.Parse(proxySrv.URL)
+	if err != nil {
+		t.Fatalf("parse proxy url: %v", err)
+	}
+
+	// 模拟本机 DNS 为 Fake-IP（198.18.0.42）或本地解析失败；命中系统代理时应交给代理做远端解析而非本地误杀。
+	client := newSSRFSafeRangeClientWithLookup(
+		3*time.Second,
+		func(*http.Request) (*url.URL, error) { return proxyURL, nil },
+		func(_ context.Context, _ string) ([]net.IPAddr, error) {
+			return []net.IPAddr{{IP: net.ParseIP("198.18.0.42")}}, nil
+		},
+		nil,
+	)
+
+	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://cdn.example.test/video.mp4", nil)
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("expected proxied domain request to succeed, got %v", err)
+	}
+	resp.Body.Close()
+	if proxyHits.Load() != 1 {
+		t.Fatalf("expected 1 proxy hit, got %d", proxyHits.Load())
+	}
+
+	// 即使走了系统代理，localhost 与私网/Fake-IP 字面量地址仍必须被 SSRF 拦截。
+	for _, blockedURL := range []string{
+		"http://localhost/secret.mp4",
+		"http://127.0.0.1/secret.mp4",
+		"http://198.18.0.42/secret.mp4",
+	} {
+		badReq, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, blockedURL, nil)
+		if _, err := client.Do(badReq); !errors.Is(err, ErrSSRFBlocked) {
+			t.Fatalf("expected ErrSSRFBlocked for %s via proxy, got %v", blockedURL, err)
+		}
+	}
+}
+
+func TestSSRFSafeRangeClient_AllowsDomainResolvedTUNFakeIPAndMultiHopRedirects(t *testing.T) {
+	if err := validateRangeResolvedIP(net.ParseIP("198.18.0.42")); err != nil {
+		t.Fatalf("expected domain-resolved TUN Fake-IP to be allowed, got %v", err)
+	}
+	for _, raw := range []string{"127.0.0.1", "10.0.0.1", "192.168.1.1", "169.254.169.254"} {
+		if err := validateRangeResolvedIP(net.ParseIP(raw)); !errors.Is(err, ErrSSRFBlocked) {
+			t.Fatalf("expected %s to remain blocked, got %v", raw, err)
+		}
+	}
+
+	// 字面量 Fake-IP 在直连模式下仍被拒绝。
+	directClient := NewSSRFSafeRangeClient(2*time.Second, nil)
+	litReq, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://198.18.0.42/v.mp4", nil)
+	if _, err := directClient.Do(litReq); !errors.Is(err, ErrSSRFBlocked) {
+		t.Fatalf("expected literal Fake-IP to be blocked, got %v", err)
+	}
+
+	// Range 客户端允许最多 8 跳重定向，第 9 跳拒绝。
+	hopReq, _ := http.NewRequest(http.MethodGet, "https://edge.example.test/v.mp4", nil)
+	via5 := []*http.Request{hopReq, hopReq, hopReq, hopReq, hopReq}
+	if err := directClient.CheckRedirect(hopReq, via5); err != nil {
+		t.Fatalf("expected 5 redirects to be allowed for range client, got %v", err)
+	}
+	via9 := make([]*http.Request, 9)
+	for i := range via9 {
+		via9[i] = hopReq
+	}
+	if err := directClient.CheckRedirect(hopReq, via9); !errors.Is(err, ErrSSRFBlocked) {
+		t.Fatalf("expected 9 redirects to be blocked for range client, got %v", err)
+	}
 }

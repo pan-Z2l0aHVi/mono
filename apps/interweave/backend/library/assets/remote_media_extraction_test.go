@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -349,5 +351,113 @@ func TestRemoteVideoPlatformUnsupportedNegCaches(t *testing.T) {
 	}
 	if got := extractCalls.Load(); got != 1 {
 		t.Fatalf("expected second call to hit neg cache (1 extraction call), got %d", got)
+	}
+}
+
+func TestRemoteVideo403DoesNotPersistToCacheDB(t *testing.T) {
+	dir := t.TempDir()
+	thumbs, err := NewThumbnailStore(filepath.Join(dir, "thumbs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(thumbs.Close)
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "403") {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	t.Cleanup(upstream.Close)
+
+	proxy, err := NewRemoteRangeProxy(RemoteRangeProxyOptions{Client: upstream.Client()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(proxy.Close)
+	thumbs.SetRemoteRangeProxy(proxy)
+
+	stubNativeInputExtractor(t, func(ctx context.Context, in nativethumb.Input, mode nativethumb.Mode, maxEdge int) ([]byte, error) {
+		resp, reqErr := http.Get(in.LoopbackURL)
+		if reqErr == nil {
+			resp.Body.Close()
+		}
+		return nil, nativethumb.ErrUnsupported
+	})
+
+	ctx := context.Background()
+	url403 := upstream.URL + "/token-403.mp4"
+	if _, err := thumbs.GetOrBuildURLThumbnail(ctx, "src-403", url403, storage.ResourceKindVideo, 320); !errors.Is(err, ErrUnsupportedThumbnail) {
+		t.Fatalf("403 call: err=%v, want ErrUnsupportedThumbnail", err)
+	}
+	if state, exists := thumbs.cacheIdx.GetURLRemoteState(locationHash(url403)); exists && state.NegUntil > 0 {
+		t.Fatalf("403 must not persist neg_until in cache.db, got %+v", state)
+	}
+
+	url404 := upstream.URL + "/missing-404.mp4"
+	if _, err := thumbs.GetOrBuildURLThumbnail(ctx, "src-404", url404, storage.ResourceKindVideo, 320); !errors.Is(err, ErrUnsupportedThumbnail) {
+		t.Fatalf("404 call: err=%v, want ErrUnsupportedThumbnail", err)
+	}
+	if state, exists := thumbs.cacheIdx.GetURLRemoteState(locationHash(url404)); !exists || state.NegUntil <= 0 {
+		t.Fatalf("404 must persist neg_until in cache.db, got exists=%v state=%+v", exists, state)
+	}
+}
+
+func TestRemoteVideoBurstQueueDoesNotBurnExecutionTimeout(t *testing.T) {
+	dir := t.TempDir()
+	thumbs, err := NewThumbnailStore(filepath.Join(dir, "thumbs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(thumbs.Close)
+
+	payload := makeFakeMP4(2048)
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "video/mp4")
+		http.ServeContent(w, r, "clip.mp4", time.Unix(1700000000, 0), bytes.NewReader(payload))
+	}))
+	t.Cleanup(upstream.Close)
+
+	proxy, err := NewRemoteRangeProxy(RemoteRangeProxyOptions{Client: upstream.Client()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(proxy.Close)
+	thumbs.SetRemoteRangeProxy(proxy)
+
+	stubNativeInputExtractor(t, func(ctx context.Context, in nativethumb.Input, mode nativethumb.Mode, maxEdge int) ([]byte, error) {
+		deadline, ok := ctx.Deadline()
+		if !ok {
+			return nil, errors.New("missing execution deadline")
+		}
+		// 拿到信号量槽位后才启动超时预算，因此每个任务进入执行时剩余预算应接近 remoteVideoTimeout。
+		if remaining := time.Until(deadline); remaining < remoteVideoTimeout-2*time.Second {
+			return nil, fmt.Errorf("execution timeout already burned in queue: remaining=%v", remaining)
+		}
+		time.Sleep(80 * time.Millisecond)
+		return mustJPEGBytes(t, 320, 180), nil
+	})
+
+	const total = 9
+	var wg sync.WaitGroup
+	errs := make(chan error, total)
+	for i := 0; i < total; i++ {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			loc := fmt.Sprintf("%s/burst-%d.mp4", upstream.URL, idx)
+			asset, buildErr := thumbs.GetOrBuildURLThumbnail(context.Background(), fmt.Sprintf("src-burst-%d", idx), loc, storage.ResourceKindVideo, 320)
+			if buildErr != nil {
+				errs <- fmt.Errorf("video %d: %w", idx, buildErr)
+				return
+			}
+			_ = asset.Close()
+		}(i)
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Fatal(err)
 	}
 }

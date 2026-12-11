@@ -239,7 +239,7 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 			return offline, nil
 		})
 		if rangeProxy, proxyErr := assets.NewRemoteRangeProxy(assets.RemoteRangeProxyOptions{
-			Client:    fetcher.RangeProxyClient(10 * time.Second),
+			Client:    fetcher.RangeProxyClient(20 * time.Second),
 			UserAgent: remote.DefaultUserAgent,
 		}); proxyErr != nil {
 			log.Printf("interweave: remote range proxy unavailable: %v", proxyErr)
