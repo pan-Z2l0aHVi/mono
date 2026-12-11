@@ -455,8 +455,8 @@ const meta = [
       label: 'tr',
       children: [
       { label: 'td', content: "<code>--wui-radius-menu</code>" },
-      { label: 'td', content: "menu/Popover floating panel, multi-line textarea, and toast" },
-      { label: 'td', content: "<code>18px</code>" }
+      { label: 'td', content: "menu/Popover floating panel and toast" },
+      { label: 'td', content: "<code>22px</code>" }
       ]
     },
     {

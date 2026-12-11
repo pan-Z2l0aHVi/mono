@@ -45,6 +45,35 @@ describe('WebUiSelect 组件（浏览器）', () => {
     expect(query<HTMLElement>(option.shadowRoot, '.option-label').offsetHeight).toBe(44)
   })
 
+  it('默认 option 高度对齐 --wui-control-size（36px），面板圆角同心对齐（22px），并转发 --wui-control-size', async () => {
+    const select = document.createElement('web-ui-select')
+    select.portal = true
+    select.innerHTML = '<web-ui-option value="a">Apple</web-ui-option>'
+    document.body.append(select)
+    await select.updateComplete
+    query<HTMLElement>(select.shadowRoot, '[role="combobox"]').click()
+    await pollUntil(() => Boolean(getPortalPanel('listbox')), 'portal 面板没有挂载')
+    const panel = getPortalPanel('listbox')!
+    const option = query<WebUiOption>(panel, 'web-ui-option')
+    await option.updateComplete
+    expect(query<HTMLElement>(option.shadowRoot, '.option-label').offsetHeight).toBe(36)
+    expect(getComputedStyle(panel).borderRadius).toBe('22px')
+
+    // 关闭并改写 --wui-control-size，验证转发到 portal；--wui-menu-item-height 优先级高于 --wui-control-size
+    select.remove()
+    const sized = document.createElement('web-ui-select')
+    sized.portal = true
+    sized.style.setProperty('--wui-control-size', '40px')
+    sized.innerHTML = '<web-ui-option value="a">Apple</web-ui-option>'
+    document.body.append(sized)
+    await sized.updateComplete
+    query<HTMLElement>(sized.shadowRoot, '[role="combobox"]').click()
+    await pollUntil(() => Boolean(getPortalPanel('listbox')), 'sized portal 面板没有挂载')
+    const sizedOption = query<WebUiOption>(getPortalPanel('listbox'), 'web-ui-option')
+    await sizedOption.updateComplete
+    expect(query<HTMLElement>(sizedOption.shadowRoot, '.option-label').offsetHeight).toBe(40)
+  })
+
   it('host aria-label gives the combobox an accessible name', async () => {
     const select = document.createElement('web-ui-select')
     select.setAttribute('aria-label', 'Global theme')

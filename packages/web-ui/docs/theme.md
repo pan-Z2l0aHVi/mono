@@ -878,7 +878,7 @@ An overlay without a theme scope cannot read the spacing scale and falls back to
 | Name                   | Description                                                     | Default                |
 | ---------------------- | --------------------------------------------------------------- | ---------------------- |
 | `--wui-radius-control` | Pill radius for small controls (button, input, switch, option…) | `calc(infinity * 1px)` |
-| `--wui-radius-menu`    | menu/Popover floating panel, multi-line textarea, and toast     | `18px`                 |
+| `--wui-radius-menu`    | menu/Popover floating panel and toast                           | `22px`                 |
 | `--wui-radius-overlay` | Large overlays: dialog, drawer, layout sidebar                  | `28px`                 |
 
 ### Layer tokens

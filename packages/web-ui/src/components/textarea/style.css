@@ -18,7 +18,7 @@
 }
 
 .wui-textarea-inner {
-  --wui-glass-corner-radius: var(--wui-radius-menu, 18px);
+  --wui-glass-corner-radius: calc(var(--wui-control-size, 36px) / 2);
   position: relative;
 
   display: flex;
@@ -30,7 +30,7 @@
   min-width: var(--wui-control-size, 36px);
   min-height: var(--wui-control-size, 36px);
   padding: 7.5px var(--wui-space-3, 12px);
-  border-radius: var(--wui-radius-menu, 18px);
+  border-radius: calc(var(--wui-control-size, 36px) / 2);
 }
 
 :host([full]) .wui-textarea-inner {

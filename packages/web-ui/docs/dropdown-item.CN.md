@@ -126,7 +126,7 @@ export default function Demo() {
 
 ### 自定义尺寸
 
-用 `--wui-dropdown-item-height` 设置菜单项高度，未设置时回退到 `--wui-menu-item-height`（默认 32px）。变量可设置在 dropdown 或单个菜单项上。
+用 `--wui-dropdown-item-height` 设置菜单项高度，未设置时依次回退到 `--wui-menu-item-height`、`--wui-control-size`（默认 36px）。变量可设置在 dropdown 或单个菜单项上。
 
 ```tsx
 export default function Demo() {

@@ -214,7 +214,7 @@ export default function Demo() {
 
 ### 外观变体
 
-`variant` 支持 `glass`（默认玻璃态）、`secondary`（浅灰实体填充）与 `ghost`（移除边框、背景、模糊与阴影，只留内边距与焦点环），圆角仍取 `--wui-radius-menu`。
+`variant` 支持 `glass`（默认玻璃态）、`secondary`（浅灰实体填充）与 `ghost`（移除边框、背景、模糊与阴影，只留内边距与焦点环），圆角仍取 `calc(var(--wui-control-size) / 2)`（`18px`）。
 
 ```tsx
 export default function Demo() {
@@ -535,7 +535,7 @@ export default function Demo() {
 
 ### 布局
 
-宿主是块级盒，宽度取 `--wui-textarea-width`（`200px`），`full` 时铺满父容器；最小高度取 `--wui-control-size`（`36px`），圆角取 `--wui-radius-menu`（`18px`）；`variant="secondary"` 改用浅灰实体底色，`variant="ghost"` 去掉边框、背景与描边环。
+宿主是块级盒，宽度取 `--wui-textarea-width`（`200px`），`full` 时铺满父容器；最小高度取 `--wui-control-size`（`36px`），圆角取 `calc(var(--wui-control-size) / 2)`（`18px`）；`variant="secondary"` 改用浅灰实体底色，`variant="ghost"` 去掉边框、背景与描边环。
 
 未开 `autosize` 时原生 resize handle 可用。
 

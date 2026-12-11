@@ -32,6 +32,7 @@ const OVERLAY_VARIABLES = [
   '--wui-overlay-min-width',
   '--wui-autocomplete-max-width',
   '--wui-autocomplete-max-height',
+  '--wui-control-size',
   '--wui-menu-item-height',
   '--wui-option-height'
 ] as const

@@ -455,8 +455,8 @@ const meta = [
       label: 'tr',
       children: [
       { label: 'td', content: "<code>--wui-radius-menu</code>" },
-      { label: 'td', content: "菜单 / popover 浮动面板、多行 textarea 与 toast" },
-      { label: 'td', content: "<code>18px</code>" }
+      { label: 'td', content: "菜单 / popover 浮动面板与 toast" },
+      { label: 'td', content: "<code>22px</code>" }
       ]
     },
     {

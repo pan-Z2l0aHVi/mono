@@ -842,7 +842,7 @@ Portal 类组件在未显式传入 `overlayContainer` 时，会解析到最近�
 | 名称                   | 说明                                            | 默认值                 |
 | ---------------------- | ----------------------------------------------- | ---------------------- |
 | `--wui-radius-control` | 小型控件的胶囊圆角（按钮、输入框、开关、选项…） | `calc(infinity * 1px)` |
-| `--wui-radius-menu`    | 菜单 / popover 浮动面板、多行 textarea 与 toast | `18px`                 |
+| `--wui-radius-menu`    | 菜单 / popover 浮动面板与 toast                 | `22px`                 |
 | `--wui-radius-overlay` | 大型覆盖层：dialog、抽屉、布局侧边栏            | `28px`                 |
 
 ### 层级 token

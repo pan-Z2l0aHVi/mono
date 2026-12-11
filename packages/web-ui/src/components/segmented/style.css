@@ -66,8 +66,8 @@
 }
 
 .wui-segmented-indicator {
-  /* 玻璃描边的角点半径与控件圆角同源：胶囊取短边一半（switch thumb 同法）。 */
-  --wui-glass-corner-radius: calc(var(--wui-control-size, 36px) / 2);
+  /* 玻璃描边的角点半径与指示器自身圆角同源：胶囊取短边一半（扣除上下各 4px 内缩）。 */
+  --wui-glass-corner-radius: calc((var(--wui-control-size, 36px) - 8px) / 2);
 
   position: absolute;
 

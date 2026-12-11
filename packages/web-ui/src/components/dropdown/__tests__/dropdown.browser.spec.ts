@@ -136,6 +136,28 @@ describe('WebUiDropdown 组件（浏览器）', () => {
     expect(query<HTMLElement>(item.shadowRoot, '.item-inner').offsetHeight).toBe(44)
   })
 
+  it('默认菜单项高度对齐 --wui-control-size（36px），面板圆角同心对齐（22px），并转发 --wui-control-size', async () => {
+    const menu = createDropdown(SIMPLE)
+    await menu.updateComplete
+    menu.querySelector<HTMLElement>('[slot="trigger"]')!.click()
+    const [panel] = await waitForMenuPanels(1)
+    const item = openRootItems()[0]!
+    await item.updateComplete
+    expect(query<HTMLElement>(item.shadowRoot, '.item-inner').offsetHeight).toBe(36)
+    expect(getComputedStyle(panel!).borderRadius).toBe('22px')
+
+    menu.remove()
+    await waitForMenuPanels(0)
+    const sized = createDropdown(SIMPLE)
+    sized.style.setProperty('--wui-control-size', '40px')
+    await sized.updateComplete
+    sized.querySelector<HTMLElement>('[slot="trigger"]')!.click()
+    await waitFor(() => openRootItems().length === 1, 'sized 菜单项没有迁入 portal')
+    const sizedItem = openRootItems()[0]!
+    await sizedItem.updateComplete
+    expect(query<HTMLElement>(sizedItem.shadowRoot, '.item-inner').offsetHeight).toBe(40)
+  })
+
   it('直接设置 open 时根 menu 就位且带 menu 语义', async () => {
     const menu = createDropdown(SIMPLE)
     await menu.updateComplete

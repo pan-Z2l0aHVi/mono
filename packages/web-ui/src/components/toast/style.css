@@ -17,7 +17,7 @@
    blur，因此 toast 直接 opacity + backdrop-filter + transform 同步过渡，无需双层。 */
 .toast {
   --wui-internal-glass-shadow: var(--wui-shadow-panel, 0 3px 9px rgb(0 0 0 / 0.27));
-  --wui-glass-corner-radius: var(--wui-radius-menu, 18px);
+  --wui-glass-corner-radius: var(--wui-radius-menu, 22px);
   position: relative;
   transform: translate(var(--toast-slide-x, 0), var(--toast-slide-y, -8px)) scale(var(--wui-scale-enter, 0.9));
 
@@ -25,9 +25,9 @@
   gap: var(--wui-space-2, 8px);
 
   width: min(320px, calc(100dvw - 2 * var(--wui-toast-viewport-gap, 16px)));
-  min-height: 36px;
+  min-height: var(--wui-control-size, 36px);
   padding: var(--wui-space-2, 8px);
-  border-radius: var(--wui-radius-menu, 18px);
+  border-radius: var(--wui-radius-menu, 22px);
 
   font-size: var(--wui-font-size, 14px);
   line-height: var(--wui-line-height-normal, 1.5);
