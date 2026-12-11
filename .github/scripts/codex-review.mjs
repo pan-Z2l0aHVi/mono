@@ -1261,14 +1261,16 @@ export function createGhReviewAdapter({ repository, spawn = spawnSync, cwd = pro
   }
 }
 
-/** 校验一次 CI run 是否具备可信审查前置（fast-check 或历史单段 check）且 Codex review 成功。 */
-function hasPassedReviewPrecheckAndModel(jobs) {
+/** 校验一次 CI run 是否具备可信审查前置（fast-check 或历史单段 check）且 Codex review 成功；同 head 失败 run 复用还须要求 Codex review gate 通过，排除 continue-on-error 落盘的 error/unreviewed 结论。 */
+function hasPassedReviewPrecheckAndModel(jobs, { requireGateSuccess = false } = {}) {
   if (!Array.isArray(jobs)) return false
   const reviewOk = jobs.some(job => job?.name === REVIEW_JOB_NAME && job?.conclusion === 'success')
   const precheckOk = jobs.some(
     job => (job?.name === FAST_CHECK_JOB_NAME || job?.name === REQUIRED_CONTEXT) && job?.conclusion === 'success'
   )
-  return reviewOk && precheckOk
+  const gateOk =
+    !requireGateSuccess || jobs.some(job => job?.name === CODEX_GATE_JOB_NAME && job?.conclusion === 'success')
+  return reviewOk && precheckOk && gateOk
 }
 
 /** 同 head 已有可信结论时复用，避免标题编辑、单测偶发失败重跑与手动重跑重复消耗模型调用。 */
@@ -1286,7 +1288,11 @@ export function findReusableRun({ adapter, headSha, currentRunId }) {
 
   for (const entry of candidates) {
     if (entry.conclusion !== 'success') {
-      if (typeof adapter.runJobs !== 'function' || !hasPassedReviewPrecheckAndModel(adapter.runJobs(entry.id))) continue
+      if (
+        typeof adapter.runJobs !== 'function' ||
+        !hasPassedReviewPrecheckAndModel(adapter.runJobs(entry.id), { requireGateSuccess: true })
+      )
+        continue
     }
     const artifact = adapter.artifacts(entry.id).find(item => item?.name === FINDINGS_ARTIFACT)
     if (artifact) return { runId: String(entry.id), artifactId: artifact.id }

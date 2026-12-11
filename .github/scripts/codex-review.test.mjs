@@ -1421,7 +1421,7 @@ for (const [label, value] of [
     null,
     'a run without the findings artifact is not reusable'
   )
-  // 同 head 重跑时，若前次 CI 仅因 check 单测失败导致 run=failure，但 fast-check 与 Codex review 均成功，应复用结论（0 token）
+  // 同 head 重跑时，若前次 CI 仅因 check 单测失败导致 run=failure，但 fast-check、Codex review 与 Codex review gate 均成功，应复用结论（0 token）
   assert.deepEqual(
     findReusableRun({
       adapter: {
@@ -1429,7 +1429,8 @@ for (const [label, value] of [
         runJobs: () => [
           { name: 'fast-check', conclusion: 'success' },
           { name: 'check', conclusion: 'failure' },
-          { name: 'Codex review', conclusion: 'success' }
+          { name: 'Codex review', conclusion: 'success' },
+          { name: 'Codex review gate', conclusion: 'success' }
         ],
         artifacts: () => [{ name: FINDINGS_ARTIFACT, id: 9 }]
       },
@@ -1437,7 +1438,55 @@ for (const [label, value] of [
       currentRunId: '40'
     }),
     { runId: '35', artifactId: 9 },
-    'same-head rerun must reuse findings when fast-check and Codex review passed despite check test failure'
+    'same-head rerun must reuse findings when fast-check, Codex review, and gate passed despite check test failure'
+  )
+  // 模型瞬时错误因 continue-on-error 使 Codex review job 仍为 success，但 Codex review gate 判红：不得复用该不可信结论，也不得遮蔽更早的可信 run
+  assert.equal(
+    findReusableRun({
+      adapter: {
+        runs: () => [{ ...runEntry(37), conclusion: 'failure' }],
+        runJobs: () => [
+          { name: 'fast-check', conclusion: 'success' },
+          { name: 'check', conclusion: 'success' },
+          { name: 'Codex review', conclusion: 'success' },
+          { name: 'Codex review gate', conclusion: 'failure' }
+        ],
+        artifacts: () => [{ name: FINDINGS_ARTIFACT, id: 11 }]
+      },
+      headSha,
+      currentRunId: '40'
+    }),
+    null,
+    'a failed run whose Codex review gate failed (e.g. continue-on-error model error) must not be reused'
+  )
+  assert.deepEqual(
+    findReusableRun({
+      adapter: {
+        runs: () => [
+          { ...runEntry(35), conclusion: 'failure' },
+          { ...runEntry(37), conclusion: 'failure' }
+        ],
+        runJobs: id =>
+          String(id) === '37'
+            ? [
+                { name: 'fast-check', conclusion: 'success' },
+                { name: 'check', conclusion: 'success' },
+                { name: 'Codex review', conclusion: 'success' },
+                { name: 'Codex review gate', conclusion: 'failure' }
+              ]
+            : [
+                { name: 'fast-check', conclusion: 'success' },
+                { name: 'check', conclusion: 'failure' },
+                { name: 'Codex review', conclusion: 'success' },
+                { name: 'Codex review gate', conclusion: 'success' }
+              ],
+        artifacts: id => [{ name: FINDINGS_ARTIFACT, id: Number(id) }]
+      },
+      headSha,
+      currentRunId: '40'
+    }),
+    { runId: '35', artifactId: 35 },
+    'a newer failed-gate run must not shadow an earlier valid reviewed run'
   )
   assert.equal(
     findReusableRun({
