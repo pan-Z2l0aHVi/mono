@@ -112,7 +112,7 @@ const copyAnnouncement = () => (copied.value === 'idle' ? '' : copyLabel())
 
 <template>
   <article
-    class="flex flex-col gap-3 [--codeblock-radius:calc(var(--wui-radius-menu)_+_var(--wui-space-3))]"
+    class="flex flex-col gap-3 [--codeblock-radius:calc(var(--wui-control-size,36px)_/_2_+_var(--wui-space-3,12px))]"
     :data-codeblock="active?.lang || 'text'"
     :data-sandbox-id="sandboxId || undefined"
   >

@@ -29,6 +29,7 @@ describe('classes/glow.css & glass.css', () => {
       expect(before.bottom).toBe('-28px')
       expect(before.left).toBe('-28px')
       expect(before.backgroundImage).toContain('radial-gradient(')
+      expect(before.backgroundImage).toContain('0.78')
 
       expect(after.top).toBe('-28px')
       expect(after.bottom).toBe('-28px')
@@ -66,6 +67,7 @@ describe('classes/glow.css & glass.css', () => {
         expect([before.top, before.right, before.bottom, before.left]).toEqual(item.expectedInset)
         expect([after.top, after.right, after.bottom, after.left]).toEqual(item.expectedInset)
         expect(before.backgroundImage).toContain('linear-gradient(')
+        expect(before.backgroundImage).toContain('0.78')
         expect(after.backdropFilter).toContain('blur(8px)')
         expect(after.maskImage).toContain('linear-gradient(')
 
