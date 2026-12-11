@@ -451,3 +451,45 @@ func TestControllerSilentCheckAvailableShowsUpdateDialog(t *testing.T) {
 		t.Fatalf("expected only StateAvailable render (no StateChecking flash), got %+v", snapshots)
 	}
 }
+
+func TestControllerCleanupAllStaleCacheRemovesRecentSessions(t *testing.T) {
+	cacheDir := t.TempDir()
+	recentSession := filepath.Join(cacheDir, "session-recent")
+	activeSession := filepath.Join(cacheDir, "session-active")
+	for _, dir := range []string{recentSession, activeSession} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "pkg.bin"), []byte("payload"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	ctrl := NewController(ControllerConfig{
+		CurrentVersion: "1.0.1",
+		IsProduction:   true,
+		ReleasesURL:    "https://example.com/releases",
+		CacheDir:       cacheDir,
+		UI:             newFakeUI(),
+	})
+	defer ctrl.Shutdown()
+
+	ctrl.mu.Lock()
+	ctrl.staged = &stagedPackage{sessionDir: activeSession}
+	ctrl.mu.Unlock()
+
+	// 默认 24h 清理保留刚创建的 session-recent。
+	ctrl.CleanupStaleCache()
+	if _, err := os.Stat(recentSession); err != nil {
+		t.Fatalf("expected CleanupStaleCache to preserve recent session: %v", err)
+	}
+
+	// 版本升级后的立即清理移除 session-recent，但仍跳过当前活跃 session-active。
+	ctrl.CleanupAllStaleCache()
+	if _, err := os.Stat(recentSession); !os.IsNotExist(err) {
+		t.Fatalf("expected CleanupAllStaleCache to remove recent session, stat err=%v", err)
+	}
+	if _, err := os.Stat(activeSession); err != nil {
+		t.Fatalf("expected CleanupAllStaleCache to preserve active session: %v", err)
+	}
+}

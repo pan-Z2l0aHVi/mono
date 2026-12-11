@@ -935,15 +935,22 @@ func (c *cacheIndex) ClearRemoteNeg(ctx context.Context, locHash string) error {
 	return c.UpsertURLRemoteState(ctx, existing)
 }
 
-// ClearRemoteNegIfVersionChanged 在应用版本变更（含首次升级自未记录版本的旧库）时清空持久化负缓存，
-// 保留已落盘缩略图与有效 SWR 验证器字段；同版本重启仅走只读快路径，零写入。
-func (c *cacheIndex) ClearRemoteNegIfVersionChanged(ctx context.Context, appVersion string) (int64, error) {
+type versionSyncResult struct {
+	VersionChanged bool
+	ClearedNeg     int64
+	ResetSWRErrors int64
+}
+
+// ClearRemoteNegIfVersionChanged 在应用版本变更（含首次升级自未记录版本的旧库）时清空持久化负缓存
+// 并重置处于错误退避区间的 SWR 调度状态（6h–24h），保留已落盘缩略图、有效验证器、swr_disabled
+// 及正常未变更退避（7d–30d）；同版本重启仅走只读快路径，零写入。
+func (c *cacheIndex) ClearRemoteNegIfVersionChanged(ctx context.Context, appVersion string) (versionSyncResult, error) {
 	version := strings.TrimSpace(appVersion)
 	if c == nil || version == "" {
-		return 0, nil
+		return versionSyncResult{}, nil
 	}
 	if !c.acquireCommit() {
-		return 0, nil
+		return versionSyncResult{}, nil
 	}
 	defer c.releaseCommit()
 
@@ -953,45 +960,57 @@ func (c *cacheIndex) ClearRemoteNegIfVersionChanged(ctx context.Context, appVers
 
 	var prev string
 	if err := c.readDB.QueryRowContext(ctx, `SELECT value FROM cache_meta WHERE key = ?`, cacheMetaAppVersionKey).Scan(&prev); err == nil && prev == version {
-		return 0, nil
+		return versionSyncResult{}, nil
 	}
 
 	tx, err := c.writeDB.BeginTx(ctx, nil)
 	if err != nil {
-		return 0, err
+		return versionSyncResult{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
 
 	prev = ""
 	err = tx.QueryRowContext(ctx, `SELECT value FROM cache_meta WHERE key = ?`, cacheMetaAppVersionKey).Scan(&prev)
 	if err == nil && prev == version {
-		return 0, nil
+		return versionSyncResult{}, nil
 	}
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return 0, err
+		return versionSyncResult{}, err
 	}
 
-	res, err := tx.ExecContext(ctx, `UPDATE url_remote_state SET neg_until = 0, fail_reason = '' WHERE neg_until != 0 OR fail_reason != ''`)
+	negRes, err := tx.ExecContext(ctx, `UPDATE url_remote_state SET neg_until = 0, fail_reason = '' WHERE neg_until != 0 OR fail_reason != ''`)
 	if err != nil {
-		return 0, err
+		return versionSyncResult{}, err
 	}
-	cleared, _ := res.RowsAffected()
+	clearedNeg, _ := negRes.RowsAffected()
+
+	// 仅重置 SWR 错误退避（6h/24h），不动正常 7d/30d 未变更退避与 immutable swr_disabled 行。
+	maxErrBackoffSec := int64(swrErrorBackoffMax / time.Second)
+	swrRes, err := tx.ExecContext(ctx, `UPDATE url_remote_state SET backoff_sec = 0, next_check_at = 0 WHERE swr_disabled = 0 AND backoff_sec > 0 AND backoff_sec <= ?`, maxErrBackoffSec)
+	if err != nil {
+		return versionSyncResult{}, err
+	}
+	resetSWR, _ := swrRes.RowsAffected()
 
 	if _, err := tx.ExecContext(ctx, `INSERT INTO cache_meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, cacheMetaAppVersionKey, version); err != nil {
-		return 0, err
+		return versionSyncResult{}, err
 	}
 	if err := tx.Commit(); err != nil {
-		return 0, err
+		return versionSyncResult{}, err
 	}
 
 	c.hotMu.Lock()
 	c.hotRemote = make(map[string]cachedRemoteEntry)
 	c.hotMu.Unlock()
 
-	if cleared > 0 {
-		log.Printf("interweave: cleared %d persisted remote thumbnail negative cache entries on app version change (%q -> %q)", cleared, prev, version)
+	if clearedNeg > 0 || resetSWR > 0 {
+		log.Printf("interweave: cleared %d remote negative cache and reset %d SWR error backoff entries on app version change (%q -> %q)", clearedNeg, resetSWR, prev, version)
 	}
-	return cleared, nil
+	return versionSyncResult{
+		VersionChanged: true,
+		ClearedNeg:     clearedNeg,
+		ResetSWRErrors: resetSWR,
+	}, nil
 }
 
 // AddPendingDelete 记录 Windows 共享冲突未删掉的旧文件（绑定 ModTime+Size 防 ABA）。

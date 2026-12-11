@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/i18n"
 )
@@ -793,8 +794,17 @@ func (c *Controller) render(snap UISnapshot) {
 	}
 }
 
-// CleanupStaleCache 清理历史过期暂存目录，跳过当前活跃会话。
+// CleanupStaleCache 清理超过 24 小时的历史过期暂存目录，跳过当前活跃会话。
 func (c *Controller) CleanupStaleCache() {
+	c.cleanupStaleCache(staleSessionAge)
+}
+
+// CleanupAllStaleCache 立即清理全部非活跃历史暂存目录（用于版本升级完成后的首次冷启动回收旧安装包）。
+func (c *Controller) CleanupAllStaleCache() {
+	c.cleanupStaleCache(0)
+}
+
+func (c *Controller) cleanupStaleCache(maxAge time.Duration) {
 	c.mu.Lock()
 	activeDir := ""
 	if c.staged != nil {
@@ -802,7 +812,7 @@ func (c *Controller) CleanupStaleCache() {
 	}
 	cacheDir := c.cacheDir
 	c.mu.Unlock()
-	_ = CleanupStaleSessions(cacheDir, activeDir, staleSessionAge)
+	_ = CleanupStaleSessions(cacheDir, activeDir, maxAge)
 }
 
 // Shutdown 在应用退出钩子中调用：关闭原生更新弹窗，并在非「更新重启」场景下清理暂存目录。
