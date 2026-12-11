@@ -44,7 +44,7 @@ grep -n "AUTO_RETRY_ERROR_CODES\|coverage\|attempt" .github/scripts/codex-review
   1. 在仓库 Settings 开启 **Allow auto-merge**。
   2. 创建一个仅安装到本仓库的 GitHub App，最小权限设为 **Contents: Read and write** 与 **Pull requests: Read and write**。
   3. 在仓库 Secrets 配置 `PR_QUEUE_APP_ID`（App ID / Client ID）与 `PR_QUEUE_APP_PRIVATE_KEY`（私钥 PEM）。未配置时工作流会优雅跳过并在 Step Summary 输出提示（exit 0）。
-- 安全围栏与状态机：全仓零 `pull_request_target`；双 token 分离（`GITHUB_TOKEN` 只读查最新 `CI` run 与下载 artifact，单仓 App token 仅写 PR）与双 job 并发隔离（`reconcile-auto-merge` 按分支隔离，`advance-queue` 全局单头串行锁）。仅纳入 `open`、base 为 `main`、非 `draft`、无 `no-auto-merge` 标签、非 `changeset-release/main` 且同仓的 PR；事前刹车用 Draft 或 `no-auto-merge` 标签，已开启后即时刹车转回 Draft 或点击 `Disable auto-merge`；遇 App 缺 `workflows` 权限（`403/422`）安全跳过不阻塞后续队列。实现见 [`.github/scripts/pr-auto-update-queue.mjs`](../scripts/pr-auto-update-queue.mjs) 与 [`.github/workflows/pr-auto-update-queue.yml`](../workflows/pr-auto-update-queue.yml)。
+- 安全围栏与状态机：全仓零 `pull_request_target`；双 token 分离（`GITHUB_TOKEN` 只读查最新 `CI` run 与下载 artifact，单仓 App token 仅写 PR）与双 job 并发隔离（`reconcile-auto-merge` 按分支隔离，`advance-queue` 全局单头串行锁）。仅纳入 `open`、base 为 `main`、非 `draft`、无 `no-auto-merge` 标签、非 `changeset-release/main` 且同仓的 PR；事前刹车用 Draft 或 `no-auto-merge` 标签，已开启后即时刹车转回 Draft 或点击 `Disable auto-merge`；遇 App 缺 `workflows` 权限（`403/422`）安全跳过不阻塞后续队列；冗余 `workflow_run` 收敛上，`reconcile-auto-merge` 仅对 `ci.yml` 跳过 `cancelled`/`skipped`（保留重型验证 `cancelled` 报错），`advance-queue` 跳过 `ci.yml` `skipped` 与 `merged_clean_pr`（保留 `ci.yml` `cancelled` 防止队列饥饿）。实现见 [`.github/scripts/pr-auto-update-queue.mjs`](../scripts/pr-auto-update-queue.mjs) 与 [`.github/workflows/pr-auto-update-queue.yml`](../workflows/pr-auto-update-queue.yml)。
 
 ## 文件级指针
 

@@ -9,6 +9,7 @@ import {
   FAILED_CHECK_CONCLUSIONS,
   createGhQueueAdapter,
   NO_AUTO_MERGE_LABEL,
+  RECONCILE_ACTION_MERGED_CLEAN_PR,
   RUNNING_CHECK_STATUSES,
   isEligibleQueuePr,
   isHttp422,
@@ -535,7 +536,8 @@ esac
         squashMergePull: (num, expectedSha) => mergedCalls.push({ num, expectedSha })
       }
     })
-    assert.equal(resClean.action, 'merged_clean_pr')
+    assert.equal(resClean.action, RECONCILE_ACTION_MERGED_CLEAN_PR)
+    assert.equal(rtClean.outputs.action, RECONCILE_ACTION_MERGED_CLEAN_PR)
     assert.deepEqual(mergedCalls, [{ num: 50, expectedSha: sha }])
 
     // 3c. squash merge 遇 405 (main 刚前进) -> 回退重试 enableAutoMerge

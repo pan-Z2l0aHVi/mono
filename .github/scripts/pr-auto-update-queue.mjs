@@ -37,6 +37,7 @@ export const FAILED_RUN_CONCLUSIONS = Object.freeze([
   'stale'
 ])
 export const IGNORED_RECONCILE_CONCLUSIONS = Object.freeze(['cancelled', 'skipped'])
+export const RECONCILE_ACTION_MERGED_CLEAN_PR = 'merged_clean_pr'
 
 const PULLS_PER_PAGE = 100
 const MAX_PULL_PAGES = 10
@@ -769,7 +770,7 @@ export function runReconcileAutoMerge({
           `已通过 sha 锁定执行 squash 合并（${expectedHeadSha}）`
         )
         return writeSummary({
-          action: 'merged_clean_pr',
+          action: RECONCILE_ACTION_MERGED_CLEAN_PR,
           reason: 'already_clean_squash_merge',
           prNumber: pullNumber,
           headSha: expectedHeadSha,
