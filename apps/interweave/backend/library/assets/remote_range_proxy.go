@@ -450,7 +450,7 @@ func (p *RemoteRangeProxy) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		upReq.Header.Set("User-Agent", p.userAgent)
 		upReq.Header.Set("Accept", "*/*")
 		upReq.Header.Set("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8")
-		if ref := originRefererForURL(sess.targetURL); ref != "" {
+		if ref := originRefererForTarget(sess.targetURL, target); ref != "" {
 			upReq.Header.Set("Referer", ref)
 		}
 		if expandedPrefixProbe {
@@ -472,11 +472,18 @@ func (p *RemoteRangeProxy) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	upResp, err := p.client.Do(upReq)
-	if err != nil && usedResolved {
-		// 若缓存的重定向边缘节点临时不可达，清空缓存并回退原始入口重试一次。
+	needResolvedFallback := usedResolved && (err != nil ||
+		upResp.StatusCode == http.StatusUnauthorized ||
+		upResp.StatusCode == http.StatusForbidden ||
+		upResp.StatusCode == http.StatusNotFound ||
+		upResp.StatusCode == http.StatusGone)
+	if needResolvedFallback {
+		// 缓存的重定向边缘节点不可达或签名失效时，清空缓存并回退原始入口重试一次。
+		if upResp != nil && upResp.Body != nil {
+			_ = upResp.Body.Close()
+		}
 		sess.clearResolvedURL()
 		if retryReq, retryBuildErr := buildUpstreamReq(sess.targetURL); retryBuildErr == nil {
-			usedResolved = false
 			upResp, err = p.client.Do(retryReq)
 		}
 	}
@@ -484,22 +491,6 @@ func (p *RemoteRangeProxy) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		sess.lastUpstreamErr.Store(err.Error())
 		http.Error(w, http.StatusText(http.StatusBadGateway), http.StatusBadGateway)
 		return
-	}
-	if usedResolved && (upResp.StatusCode == http.StatusUnauthorized ||
-		upResp.StatusCode == http.StatusForbidden ||
-		upResp.StatusCode == http.StatusNotFound ||
-		upResp.StatusCode == http.StatusGone) {
-		_ = upResp.Body.Close()
-		sess.clearResolvedURL()
-		if retryReq, retryBuildErr := buildUpstreamReq(sess.targetURL); retryBuildErr == nil {
-			if retryResp, retryErr := p.client.Do(retryReq); retryErr == nil {
-				upResp = retryResp
-			} else {
-				sess.lastUpstreamErr.Store(retryErr.Error())
-				http.Error(w, http.StatusText(http.StatusBadGateway), http.StatusBadGateway)
-				return
-			}
-		}
 	}
 	sess.lastUpstreamStatus.Store(int32(upResp.StatusCode))
 	defer upResp.Body.Close()
@@ -706,12 +697,18 @@ func (s *rangeProxySessionState) clearResolvedURL() {
 	s.resolvedMu.Unlock()
 }
 
-func originRefererForURL(raw string) string {
-	u, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil || u.Scheme == "" || u.Host == "" {
+func originRefererForTarget(originURL, targetURL string) string {
+	orig, err := url.Parse(strings.TrimSpace(originURL))
+	if err != nil || orig.Scheme == "" || orig.Host == "" {
 		return ""
 	}
-	return u.Scheme + "://" + u.Host + "/"
+	if strings.EqualFold(orig.Scheme, "https") {
+		if tgt, err := url.Parse(strings.TrimSpace(targetURL)); err == nil && strings.EqualFold(tgt.Scheme, "http") {
+			// 遵循 Referrer-Policy（strict-origin-when-cross-origin）：HTTPS 降级到 HTTP 时不发送 Referer。
+			return ""
+		}
+	}
+	return orig.Scheme + "://" + orig.Host + "/"
 }
 
 func (s *rangeProxySessionState) checkOrLockIdentity(etag, lastMod string) bool {

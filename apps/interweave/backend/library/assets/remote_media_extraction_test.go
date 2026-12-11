@@ -461,3 +461,63 @@ func TestRemoteVideoBurstQueueDoesNotBurnExecutionTimeout(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestRemoteVideoBudgetExhaustionAndTimeoutDoNotPersistToCacheDB(t *testing.T) {
+	dir := t.TempDir()
+	thumbs, err := NewThumbnailStore(filepath.Join(dir, "thumbs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(thumbs.Close)
+
+	payload := makeFakeMP4(2048)
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "video/mp4")
+		http.ServeContent(w, r, "clip.mp4", time.Unix(1700000000, 0), bytes.NewReader(payload))
+	}))
+	t.Cleanup(upstream.Close)
+
+	proxy, err := NewRemoteRangeProxy(RemoteRangeProxyOptions{
+		Client:      upstream.Client(),
+		MaxRequests: 1,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(proxy.Close)
+	thumbs.SetRemoteRangeProxy(proxy)
+
+	// Case 1: 预算耗尽（第 2 次请求触发 429）仅进内存负缓存，绝不落 cache.db。
+	stubNativeInputExtractor(t, func(ctx context.Context, in nativethumb.Input, mode nativethumb.Mode, maxEdge int) ([]byte, error) {
+		for i := 0; i < 2; i++ {
+			resp, reqErr := http.Head(in.LoopbackURL)
+			if reqErr == nil {
+				resp.Body.Close()
+			}
+		}
+		return nil, nativethumb.ErrUnsupported
+	})
+	urlBudget := upstream.URL + "/budget.mp4"
+	if _, err := thumbs.GetOrBuildURLThumbnail(context.Background(), "src-budget", urlBudget, storage.ResourceKindVideo, 320); !errors.Is(err, ErrUnsupportedThumbnail) {
+		t.Fatalf("budget call: err=%v, want ErrUnsupportedThumbnail", err)
+	}
+	if state, exists := thumbs.cacheIdx.GetURLRemoteState(locationHash(urlBudget)); exists && state.NegUntil > 0 {
+		t.Fatalf("budget exhaustion must not persist neg_until in cache.db, got %+v", state)
+	}
+
+	// Case 2: 原生抽帧超时（context.DeadlineExceeded）不落 cache.db。
+	stubNativeInputExtractor(t, func(ctx context.Context, in nativethumb.Input, mode nativethumb.Mode, maxEdge int) ([]byte, error) {
+		resp, reqErr := http.Head(in.LoopbackURL)
+		if reqErr == nil {
+			resp.Body.Close()
+		}
+		return nil, context.DeadlineExceeded
+	})
+	urlTimeout := upstream.URL + "/timeout.mp4"
+	if _, err := thumbs.GetOrBuildURLThumbnail(context.Background(), "src-timeout", urlTimeout, storage.ResourceKindVideo, 320); !errors.Is(err, ErrUnsupportedThumbnail) {
+		t.Fatalf("timeout call: err=%v, want ErrUnsupportedThumbnail", err)
+	}
+	if state, exists := thumbs.cacheIdx.GetURLRemoteState(locationHash(urlTimeout)); exists && state.NegUntil > 0 {
+		t.Fatalf("native timeout must not persist neg_until in cache.db, got %+v", state)
+	}
+}

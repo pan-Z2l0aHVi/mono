@@ -230,7 +230,9 @@ func TestSSRFSafeRangeClient_AllowsSystemProxyWithoutLocalDNSFailure(t *testing.
 	// 即使走了系统代理，localhost 与私网/Fake-IP 字面量地址仍必须被 SSRF 拦截。
 	for _, blockedURL := range []string{
 		"http://localhost/secret.mp4",
+		"http://nas.local/secret.mp4",
 		"http://127.0.0.1/secret.mp4",
+		"http://169.254.169.254/latest/meta-data/",
 		"http://198.18.0.42/secret.mp4",
 	} {
 		badReq, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, blockedURL, nil)
@@ -269,5 +271,47 @@ func TestSSRFSafeRangeClient_AllowsDomainResolvedTUNFakeIPAndMultiHopRedirects(t
 	}
 	if err := directClient.CheckRedirect(hopReq, via9); !errors.Is(err, ErrSSRFBlocked) {
 		t.Fatalf("expected 9 redirects to be blocked for range client, got %v", err)
+	}
+}
+
+func TestSSRFSafeRangeClient_BlocksLocalHostsUnderDirectTUNFakeIPAndNoDuplicateDirectDial(t *testing.T) {
+	// 1. 直连模式下即使本地 TUN Fake-IP 解析器把 localhost / .local 映射到 198.18.0.x，仍必须在 DialContext 被拦截。
+	var lookupCalls atomic.Int32
+	fakeIPDirect := newSSRFSafeRangeClientWithLookup(
+		2*time.Second,
+		nil,
+		func(_ context.Context, _ string) ([]net.IPAddr, error) {
+			lookupCalls.Add(1)
+			return []net.IPAddr{{IP: net.ParseIP("198.18.0.42")}}, nil
+		},
+		&net.Dialer{Timeout: 50 * time.Millisecond},
+	)
+	for _, localURL := range []string{"http://localhost/v.mp4", "http://printer.local/v.mp4"} {
+		req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, localURL, nil)
+		if _, err := fakeIPDirect.Do(req); !errors.Is(err, ErrSSRFBlocked) {
+			t.Fatalf("expected ErrSSRFBlocked for %s under direct TUN Fake-IP, got %v", localURL, err)
+		}
+	}
+	if lookupCalls.Load() != 0 {
+		t.Fatalf("expected disallowed local hosts to fail before DNS lookup, got %d lookups", lookupCalls.Load())
+	}
+
+	// 2. 当 proxy 函数返回 (nil, nil)（直连）且直连失败时，只应拨号一次，不得经 proxyfallback 重复直连重试。
+	var directLookups atomic.Int32
+	clientWithNilProxy := newSSRFSafeRangeClientWithLookup(
+		2*time.Second,
+		func(*http.Request) (*url.URL, error) { return nil, nil },
+		func(_ context.Context, _ string) ([]net.IPAddr, error) {
+			directLookups.Add(1)
+			return nil, &net.DNSError{Err: "no such host", Name: "unreachable.example.test", IsNotFound: true}
+		},
+		&net.Dialer{Timeout: 50 * time.Millisecond},
+	)
+	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://unreachable.example.test/v.mp4", nil)
+	if _, err := clientWithNilProxy.Do(req); err == nil {
+		t.Fatal("expected DNS error for unreachable host")
+	}
+	if got := directLookups.Load(); got != 1 {
+		t.Fatalf("expected exactly 1 direct lookup (no duplicate proxyfallback retry), got %d", got)
 	}
 }

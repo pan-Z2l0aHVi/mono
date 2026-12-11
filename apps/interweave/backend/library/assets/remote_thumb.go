@@ -30,6 +30,7 @@ const (
 	remoteDocConcurrency         = 2
 	remoteFetchTimeout           = 8 * time.Second
 	remoteVideoTimeout           = 20 * time.Second
+	noRemoteMasterQueueTimeout   = time.Duration(0)
 	remoteDocTimeout             = 10 * time.Second
 	remoteMasterTier             = 1280
 	remoteNegCacheTTL            = 5 * time.Minute
@@ -860,7 +861,7 @@ func (t *ThumbnailStore) getOrBuildRemoteVideoThumbnail(
 	sfKey := "url-video|" + sourceID + "|" + locHash
 
 	// 超时预算必须从拿到并发槽位后起算，避免多视频并发加载时在 remoteVideoSem 排队阶段就把超时耗光。
-	masterData, err := t.awaitRemoteMaster(ctx, sfKey, 0, func(flightCtx context.Context) ([]byte, error) {
+	masterData, err := t.awaitRemoteMaster(ctx, sfKey, noRemoteMasterQueueTimeout, func(flightCtx context.Context) ([]byte, error) {
 		select {
 		case t.remoteVideoSem <- struct{}{}:
 			defer func() { <-t.remoteVideoSem }()
