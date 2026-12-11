@@ -137,8 +137,9 @@ export function inspectCoreArtifacts(repoRoot) {
 
 export function canRunInterweaveNative() {
   if (process.platform !== 'linux') return true
+  // Align with apps/interweave/build/linux/Taskfile.yml (Wails v3.1.0 CGO requires GTK >= 4.14)
   // cspell:ignore webkitgtk
-  const result = spawnSync('pkg-config', ['--exists', 'gtk4', 'webkitgtk-6.0', 'libsoup-3.0'], {
+  const result = spawnSync('pkg-config', ['--exists', 'gtk4 >= 4.14', 'webkitgtk-6.0', 'libsoup-3.0'], {
     stdio: 'ignore'
   })
   return !result.error && result.status === 0
