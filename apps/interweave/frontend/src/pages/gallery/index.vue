@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import type { WebUiDrawer, WebUiEditableText, WebUiEvent, WebUiSegmented, WebUiTextarea } from '@greypan/web-ui'
-import { lucideImage, lucideListRestart } from '@greypan/web-ui/icons'
+import type { WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
 import { useElementSize } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onDeactivated, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 
+import GalleryAdvancedFilterDrawer from '@/components/gallery/GalleryAdvancedFilterDrawer.vue'
 import GalleryMasonry from '@/components/gallery/GalleryMasonry.vue'
 import GalleryToolbar from '@/components/gallery/GalleryToolbar.vue'
 import ConfirmDialog from '@/components/library/ConfirmDialog.vue'
@@ -26,7 +26,7 @@ import { canGoBack, canGoForward } from '@/composables/useHistoryNav'
 import { useLibrarySelection } from '@/composables/useLibrarySelection'
 import { useResourceActions } from '@/composables/useResourceActions'
 import { createLibraryRuntime, type LibraryRuntime } from '@/services/library'
-import { useGalleryStore, type GalleryTagMatchMode } from '@/stores/gallery'
+import { useGalleryStore } from '@/stores/gallery'
 import { useLibraryStore, type ResourceSourceView, type ResourceView } from '@/stores/library'
 import { useUiStore } from '@/stores/ui'
 
@@ -225,13 +225,14 @@ function setDetailOpen(open: boolean) {
   if (!open) stopResourceRename()
 }
 
-function handleTagMatchModeChange(event: WebUiEvent<WebUiSegmented, 'change'>) {
-  galleryStore.tagMatchMode = event.target.value as GalleryTagMatchMode
+function clearTagFilters() {
+  galleryStore.untaggedOnly = false
+  galleryStore.includeTags = []
+  galleryStore.excludeTags = []
 }
 
-function handleAdvancedFilterOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
-  if (event.target !== event.currentTarget) return
-  advancedFilterOpen.value = event.detail.open
+function clearFormatFilters() {
+  galleryStore.selectedFormats = []
 }
 
 function startResourceRename(resource: ResourceView) {
@@ -480,107 +481,31 @@ function goForward() {
       />
     </main>
 
-    <web-ui-drawer
-      page-shift
-      :open="advancedFilterOpen"
-      :placement="mobile ? 'bottom' : 'right'"
-      aria-dialog-label="高级筛选"
-      :draggable="mobile || undefined"
-      controlled
-      data-gallery-advanced-filter-drawer
-      class="[--wui-drawer-width:360px] mobile:[--wui-drawer-height:70vh] mobile:[--wui-drawer-inset:0px]"
-      @open-change="handleAdvancedFilterOpenChange"
-    >
-      <div class="flex flex-col gap-5 text-left text-(--wui-color-text)">
-        <div class="flex items-center justify-between gap-2 -mt-1">
-          <div
-            class="font-semibold text-[length:var(--wui-font-size-title,18px)] leading-[var(--wui-line-height-tight,1.2)]"
-          >
-            高级筛选
-          </div>
-          <button
-            v-if="galleryStore.hasActiveFilter"
-            type="button"
-            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs text-(--wui-color-text-secondary) hover:text-(--wui-color-text) cursor-pointer bg-transparent border-0"
-            @click="galleryStore.resetFilters()"
-          >
-            <web-ui-icon :icon="lucideListRestart" :size="12" />
-            <span>清空筛选</span>
-          </button>
-        </div>
-
-        <section class="grid gap-2.5">
-          <div class="flex flex-wrap items-center gap-2 text-xs text-(--wui-color-text-secondary)">
-            <span class="text-sm font-medium text-(--wui-color-text) mr-auto">标签</span>
-            <web-ui-segmented
-              variant="inset"
-              aria-label="标签匹配模式"
-              class="[--wui-control-size:28px] [--wui-font-size:12px]"
-              :value="galleryStore.tagMatchMode"
-              @change="handleTagMatchModeChange"
-            >
-              <web-ui-segmented-trigger value="and">交集 (AND)</web-ui-segmented-trigger>
-              <web-ui-segmented-trigger value="or">并集 (OR)</web-ui-segmented-trigger>
-            </web-ui-segmented>
-            <button
-              type="button"
-              class="px-2.5 py-0.5 rounded-full text-xs cursor-pointer border"
-              :class="
-                galleryStore.untaggedOnly
-                  ? 'bg-(--wui-color-accent) text-(--wui-color-on-accent) border-transparent'
-                  : 'bg-transparent text-(--wui-color-text-secondary) border-(--wui-color-border)'
-              "
-              @click="galleryStore.setUntaggedOnly(!galleryStore.untaggedOnly)"
-            >
-              仅未打标
-            </button>
-          </div>
-          <p class="m-0 text-xs text-(--wui-color-text-secondary)">左键包含 / 右键排除</p>
-
-          <div v-if="allTagNames.length > 0" class="flex flex-wrap gap-1.5">
-            <button
-              v-for="tag in allTagNames"
-              :key="tag"
-              type="button"
-              class="px-2.5 py-1 rounded-full text-xs cursor-pointer border transition-colors"
-              :class="
-                galleryStore.includeTags.includes(tag)
-                  ? 'bg-(--wui-color-accent) text-(--wui-color-on-accent) border-transparent'
-                  : galleryStore.excludeTags.includes(tag)
-                    ? 'bg-[color-mix(in_srgb,var(--wui-color-danger)_18%,transparent)] text-(--wui-color-danger) border-(--wui-color-danger)'
-                    : 'bg-(--wui-color-surface-control) text-(--wui-color-text) border-transparent hover:border-(--wui-color-border)'
-              "
-              @click="galleryStore.toggleIncludeTag(tag)"
-              @contextmenu.prevent="galleryStore.toggleExcludeTag(tag)"
-            >
-              {{ galleryStore.excludeTags.includes(tag) ? `− ${tag}` : `#${tag}` }}
-            </button>
-          </div>
-          <span v-else class="text-xs text-(--wui-color-text-secondary)">暂无可用标签</span>
-        </section>
-
-        <section class="grid gap-2.5">
-          <span class="text-sm font-medium text-(--wui-color-text)">格式</span>
-          <div v-if="availableFormats.length > 0" class="flex flex-wrap gap-1.5">
-            <button
-              v-for="fmt in availableFormats"
-              :key="fmt"
-              type="button"
-              class="px-2.5 py-1 rounded-full text-xs uppercase cursor-pointer border transition-colors"
-              :class="
-                galleryStore.selectedFormats.includes(fmt)
-                  ? 'bg-(--wui-color-accent) text-(--wui-color-on-accent) border-transparent'
-                  : 'bg-(--wui-color-surface-control) text-(--wui-color-text) border-transparent hover:border-(--wui-color-border)'
-              "
-              @click="galleryStore.toggleFormat(fmt)"
-            >
-              .{{ fmt }}
-            </button>
-          </div>
-          <span v-else class="text-xs text-(--wui-color-text-secondary)">暂无可用格式</span>
-        </section>
-      </div>
-    </web-ui-drawer>
+    <GalleryAdvancedFilterDrawer
+      v-model:open="advancedFilterOpen"
+      :mobile="mobile"
+      :filter-source="galleryStore.filterSource"
+      :include-tags="galleryStore.includeTags"
+      :exclude-tags="galleryStore.excludeTags"
+      :tag-match-mode="galleryStore.tagMatchMode"
+      :untagged-only="galleryStore.untaggedOnly"
+      :selected-formats="galleryStore.selectedFormats"
+      :all-tag-names="allTagNames"
+      :tag-colors="libraryStore.tagColors"
+      :available-formats="availableFormats"
+      :has-active-filter="galleryStore.hasActiveFilter"
+      :matched-count="visibleResources.length"
+      :total-count="allGalleryResources.length"
+      @update:filter-source="galleryStore.filterSource = $event"
+      @update:tag-match-mode="galleryStore.tagMatchMode = $event"
+      @update:untagged-only="galleryStore.setUntaggedOnly($event)"
+      @toggle-include-tag="galleryStore.toggleIncludeTag($event)"
+      @toggle-exclude-tag="galleryStore.toggleExcludeTag($event)"
+      @clear-tags="clearTagFilters"
+      @toggle-format="galleryStore.toggleFormat($event)"
+      @clear-formats="clearFormatFilters"
+      @reset="galleryStore.resetFilters()"
+    />
 
     <DetailDrawer
       :open="detailOpen"

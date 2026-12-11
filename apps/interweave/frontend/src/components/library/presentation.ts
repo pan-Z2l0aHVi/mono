@@ -1,6 +1,5 @@
 import { formatRelativeTime, timestampMilliseconds } from '@greypan/js-kit'
 import {
-  carbonNoImage,
   cooliconsBoxOffRound,
   cooliconsBoxTaped,
   fluentMusicNoteOff220Regular,
@@ -16,9 +15,10 @@ import {
   lucideFileText,
   lucideFilm,
   lucideGlobe,
-  lucideImage,
   lucideLink,
-  lucideMusic
+  lucideMusic,
+  vadivamImage,
+  vadivamImageOff
 } from '@greypan/web-ui/icons'
 
 import { currentLocale } from '@/i18n'
@@ -27,7 +27,7 @@ import type { ResourceKind, ResourceSourceView, ResourceView, TagColor } from '@
 import { ResourceKind as StorageResourceKind } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 
 const KIND_ICONS: Partial<Record<string, typeof lucideFile>> = {
-  image: lucideImage,
+  image: vadivamImage,
   video: lucideFilm,
   audio: lucideMusic,
   document: lucideFileText,
@@ -243,7 +243,7 @@ export function unavailableResourceIcon(kind: ResourceKind, source?: ResourceSou
   if (source?.type === 'url' || kind === 'web') return hugeiconsNoInternet
   switch (kind) {
     case 'image':
-      return carbonNoImage
+      return vadivamImageOff
     case 'video':
       return tablerMovieOff
     case 'audio':

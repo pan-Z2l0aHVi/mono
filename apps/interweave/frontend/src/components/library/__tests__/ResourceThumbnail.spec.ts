@@ -1,7 +1,7 @@
 import type { WebUiIcon } from '@greypan/web-ui'
 // @vitest-environment jsdom
 import {
-  carbonNoImage,
+  vadivamImageOff,
   cooliconsBoxOffRound,
   fluentMusicNoteOff220Regular,
   hugeiconsFileNotFound,
@@ -188,7 +188,7 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
 
   it('所有资源类型与来源在失效时（列表缩略图与详情抽屉）均展示显式 no-* 不可用回退图标', async () => {
     const expectedFileIcons: Partial<Record<ResourceKind, unknown>> = {
-      [ResourceKind.ResourceKindImage]: carbonNoImage,
+      [ResourceKind.ResourceKindImage]: vadivamImageOff,
       [ResourceKind.ResourceKindVideo]: tablerMovieOff,
       [ResourceKind.ResourceKindAudio]: fluentMusicNoteOff220Regular,
       [ResourceKind.ResourceKindDocument]: hugeiconsLicenseNo,
@@ -255,7 +255,7 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
       try {
         const iconEl = mounted.host.querySelector('web-ui-icon')
         expect(iconEl).not.toBeNull()
-        expect(iconEl?.icon).toBe(carbonNoImage)
+        expect(iconEl?.icon).toBe(vadivamImageOff)
       } finally {
         mounted.unmount()
       }
