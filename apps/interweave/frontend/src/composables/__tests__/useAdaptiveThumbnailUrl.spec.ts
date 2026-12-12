@@ -70,6 +70,8 @@ describe('useAdaptiveThumbnailUrl', () => {
     })
     if (origDevicePixelRatio) {
       Object.defineProperty(window, 'devicePixelRatio', origDevicePixelRatio)
+    } else {
+      Reflect.deleteProperty(window, 'devicePixelRatio')
     }
     vi.useRealTimers()
     document.body.innerHTML = ''

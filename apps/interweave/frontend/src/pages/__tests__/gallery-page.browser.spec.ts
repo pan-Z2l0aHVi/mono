@@ -321,14 +321,17 @@ describe('GalleryPage 浏览器冒烟测试', () => {
       el.textContent?.includes('maintaining_a_consistent_skin_tone')
     )
     expect(longTitleEl).toBeTruthy()
-    const cardRect = longTitleEl!.closest('article')!.getBoundingClientRect()
+    const cardEl = longTitleEl!.closest('article')
+    expect(cardEl).toBeTruthy()
+    const cardRect = cardEl!.getBoundingClientRect()
     expect(longTitleEl!.scrollWidth).toBeLessThanOrEqual(Math.ceil(cardRect.width) + 1)
 
     // 进入选择态
-    const selectBtn = (host.querySelector<HTMLElement>('[aria-label="选择"]') ??
-      Array.from(host.querySelectorAll('button, web-ui-button')).find(btn => btn.textContent?.includes('选择'))) as
-      | HTMLElement
-      | undefined
+    const selectBtn =
+      host.querySelector<HTMLElement>('[aria-label="选择"]') ??
+      Array.from(host.querySelectorAll<HTMLElement>('button, web-ui-button')).find(btn =>
+        btn.textContent?.includes('选择')
+      )
     expect(selectBtn).toBeTruthy()
     selectBtn!.click()
     await nextTick()

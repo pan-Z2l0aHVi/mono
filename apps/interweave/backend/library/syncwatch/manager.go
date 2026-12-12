@@ -299,7 +299,6 @@ func (w *folderWorker) triggerDebouncedRecheck() {
 }
 
 func (w *folderWorker) run() {
-	defer w.markReady()
 	defer close(w.done)
 
 	folder, err := w.lib.GetSyncFolder(w.ctx, w.folderID)

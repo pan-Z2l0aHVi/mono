@@ -409,7 +409,8 @@ func TestRebuildBackfillProtectsRemoteMasterFromLRU(t *testing.T) {
 		t.Fatal("expected corrupted cache.db to trigger rebuild")
 	}
 	wantTotal := int64(len(masterBytes) + len(candidateBytes))
-	deadline := time.Now().Add(3 * time.Second)
+	start := time.Now()
+	deadline := start.Add(3 * time.Second)
 	for time.Now().Before(deadline) {
 		if idx.TotalBytes() == wantTotal {
 			break
@@ -417,7 +418,7 @@ func TestRebuildBackfillProtectsRemoteMasterFromLRU(t *testing.T) {
 		time.Sleep(15 * time.Millisecond)
 	}
 	if got := idx.TotalBytes(); got != wantTotal {
-		t.Fatalf("backfilled TotalBytes=%d, want %d", got, wantTotal)
+		t.Fatalf("timed out after %v waiting for rebuild backfill: TotalBytes=%d, want %d", time.Since(start), got, wantTotal)
 	}
 
 	var masterFlags int64

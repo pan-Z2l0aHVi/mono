@@ -1,6 +1,6 @@
+// @vitest-environment jsdom
 import type { WebUiContextMenu, WebUiDropdownItem } from '@greypan/web-ui'
 import { fromPartial } from '@total-typescript/shoehorn'
-// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref } from 'vue'
 
@@ -2457,7 +2457,9 @@ describe('ResourceList：设为桌面壁纸菜单', () => {
       mounted.rows[0].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
       await nextTick()
 
-      const items = [...mounted.host.querySelectorAll('web-ui-context-menu > .contents > web-ui-dropdown-item')]
+      const items = [
+        ...mounted.host.querySelectorAll<HTMLElement>('web-ui-context-menu > .contents > web-ui-dropdown-item')
+      ]
       const deleteItem = items.at(-1)!
       expect(deleteItem.textContent?.trim()).toBe('批量删除')
       expect(deleteItem.hasAttribute('disabled')).toBe(false)
@@ -2465,7 +2467,7 @@ describe('ResourceList：设为桌面壁纸菜单', () => {
         expect(item.hasAttribute('disabled')).toBe(true)
       }
 
-      ;(deleteItem as HTMLElement).click()
+      deleteItem.click()
       await nextTick()
       expect(onDeleteSelected).toHaveBeenCalledOnce()
       expect(onDelete).not.toHaveBeenCalled()
@@ -2487,7 +2489,9 @@ describe('ResourceList：设为桌面壁纸菜单', () => {
       mounted.rows[0].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
       await nextTick()
 
-      const items = [...mounted.host.querySelectorAll('web-ui-context-menu > .contents > web-ui-dropdown-item')]
+      const items = [
+        ...mounted.host.querySelectorAll<HTMLElement>('web-ui-context-menu > .contents > web-ui-dropdown-item')
+      ]
       const deleteItem = items.at(-1)!
       expect(deleteItem.textContent?.trim()).toBe('批量删除')
       expect(deleteItem.hasAttribute('disabled')).toBe(false)
@@ -2496,7 +2500,7 @@ describe('ResourceList：设为桌面壁纸菜单', () => {
         expect(item.hasAttribute('disabled')).toBe(true)
       }
 
-      ;(deleteItem as HTMLElement).click()
+      deleteItem.click()
       await nextTick()
       expect(onDeleteSelected).toHaveBeenCalledOnce()
       expect(onDelete).not.toHaveBeenCalled()
