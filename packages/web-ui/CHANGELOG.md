@@ -1,5 +1,29 @@
 # @greypan/web-ui
 
+## 16.4.0
+
+### Minor Changes
+
+- 0a4a2d7: Promote `--wui-checkbox-radius` (default `6px`) to a public CSS custom property on `<web-ui-checkbox>` so callers can customize indicator corner radius without relying on internal tokens.
+- 6f9b1d2: Raise default overlay menu max-height to 280px, expose menu/dropdown/context-menu max-height CSS custom properties (`--wui-menu-max-height`, `--wui-dropdown-max-height`, `--wui-context-menu-max-height`), and add `--wui-segmented-trigger-color-checked` for customizing checked segmented trigger text color.
+- ab70269: - Export `webUiCodeSplittingGroups()` and `WebUiCodeSplittingGroup` from `@greypan/web-ui/vite` to merge initial-entry Lit runtime, icon, and shared chunks in Vite 8+ (Rolldown) builds without pulling lazy route modules into the initial bundle.
+  - Export `navigatePopoverLinks` directly from `@greypan/web-ui/components/popover` so on-demand consumers can import it without pulling the root barrel.
+  - Support single-line placeholder ellipsis on `web-ui-input`, `web-ui-textarea`, and `web-ui-input-number`, unify the default overlay scroll `max-height` to `240px` across `web-ui-select`, `web-ui-autocomplete`, `web-ui-dropdown`, and `web-ui-context-menu`, refine default panel shadows, and add `loading="lazy"` and `decoding="async"` to `web-ui-avatar` images.
+- a77ff08: Expose public CSS custom properties `--wui-glass-shadow`, `--wui-glow-inset`, `--wui-glow-direction`, and `--wui-textarea-padding`, replacing internal `--wui-internal-*` references for `.wui-glass` and `.wui-glow`, and ensure default `<web-ui-button>` without an explicit `variant` attribute receives the default `glass` button color and hover/active tokens.
+
+### Patch Changes
+
+- d75605e: Add Iconify icon exports for `thesvg-color:vue`, `catppuccin:typescript-react`, and `gg:size`.
+- c271d9e: Polish visual contrast, focus feedback, reduced-motion consistency, and tabular digit alignment across `@greypan/web-ui`:
+  
+  - Adjust light `--wui-color-focus-ring` baseline from 40% to 55% accent opacity (synced across component fallbacks), dark `--wui-color-text-secondary` to `#a6a6ac`, and `--wui-color-text-placeholder` to `#828288` (light) / `#84848c` (dark).
+  - Unify `overlay-motion.css` reduced-motion behavior to follow `--wui-duration-float-enter` / `--wui-duration-float-exit` (`0ms` fallback) and `--wui-scale-enter` (`1` fallback).
+  - Render a keyboard focus ring on `web-ui-editable-text` when focus returns to the non-editing host, with mutually exclusive `Highlight` outlines in `forced-colors` mode.
+  - Add `font-variant-numeric: tabular-nums` to `web-ui-input-number` and `web-ui-badge`, deepen clear-button hover/keyboard-focus feedback on `web-ui-input` and `web-ui-textarea`, and deduplicate `web-ui-slider` pressed/dragging thumb rules.
+- 93399e7: Lighten `.wui-glow` default color-veil stops so `header-glow` and other `.wui-glow` surfaces remain visibly translucent and frosted over scrolled content instead of washing out behind a near-opaque page-color scrim.
+- f35fb38: Add new Iconify icons (`lucide:gallery-vertical-end`, `vadivam:galaxy`, `vadivam:image`, `vadivam:image-off`, `withicons:shapes`, `coolicons:circle-pause`, `coolicons:circle-play-sharp`, `skill-icons:react-dark`, and `vscode-icons` brand icons) to `@greypan/web-ui`.
+- 2e7b4ab: Align menu items (`option` and `dropdown-item`) to default to `--wui-control-size` (`36px`) with concentric overlay panel corners (`--wui-radius-menu: 22px`), forward `--wui-control-size` into menu and combobox portals, decouple `textarea` border radius from `--wui-radius-menu`, bind `toast` `min-height` to `--wui-control-size`, and align `segmented` indicator glass corner radius to its inset height.
+
 ## 16.3.0
 
 ### Minor Changes

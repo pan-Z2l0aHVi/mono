@@ -4,8 +4,44 @@
 
 const meta = [
   { label: 'h1', id: 'section-1', content: "@greypan/codeblock-sandbox" },
-  { label: 'h2', id: 'section-2', content: "1.0.0" },
-  { label: 'h3', id: 'section-3', content: "Major Changes" },
+  { label: 'h2', id: 'section-2', content: "1.1.0" },
+  { label: 'h3', id: 'section-3', content: "Minor Changes" },
+  {
+    label: 'ul',
+    children: [
+    { label: 'li', content: "0024151: Wrap the generated sandbox HTML container directly in <code>&lt;web-ui-theme></code>, sync <code>?theme=</code> before first paint, add <code>wrapBodyContent</code> option (defaulting to true when <code>injectBaseStyle</code> is enabled or a prebuilt <code>#codeblock-sandbox-theme</code> + <code>#codeblock-sandbox-root</code> shell is present, preserving <code>document.body</code> when <code>injectBaseStyle: false</code> is used standalone), adopt late <code>document.body</code> appends into <code>#codeblock-sandbox-root</code>, restore pre-existing <code>&lt;web-ui-theme></code> attributes on <code>dispose()</code>, and update README install blocks to segmented package-manager fences." },
+    { label: 'li', content: "7c645f2: Mount <code>&lt;web-ui-theme></code> internally in the sandbox guest client, sync its <code>appearance</code> attribute with host theme changes, and derive base guest control styles from <code>--wui-*</code> design tokens. Adds <code>@greypan/web-ui</code> as a runtime dependency and requires <code>lit</code> as a peerDependency to back the <code>&lt;web-ui-theme></code> custom element." }
+    ]
+  },
+  { label: 'h3', id: 'section-4', content: "Patch Changes" },
+  {
+    label: 'ul',
+    children: [
+    { label: 'li', content: "a77ff08: Replace nonexistent <code>--wui-color-surface-control-hover</code> with <code>--wui-color-surface-secondary</code> and remove redundant default <code>motion=\"system\"</code> on <code>&lt;web-ui-theme></code>." },
+    { label: 'li', content: "Updated dependencies [d75605e]" },
+    { label: 'li', content: "Updated dependencies [0a4a2d7]" },
+    { label: 'li', content: "Updated dependencies [c271d9e]" },
+    { label: 'li', content: "Updated dependencies [93399e7]" },
+    { label: 'li', content: "Updated dependencies [f35fb38]" },
+    { label: 'li', content: "Updated dependencies [2e7b4ab]" },
+    { label: 'li', content: "Updated dependencies [6f9b1d2]" },
+    { label: 'li', content: "Updated dependencies [ab70269]" },
+    {
+      label: 'li',
+      children: [
+      { label: 'p', content: "Updated dependencies [a77ff08]" },
+      {
+        label: 'ul',
+        children: [
+        { label: 'li', content: "@greypan/web-ui@16.4.0" }
+        ]
+      }
+      ]
+    }
+    ]
+  },
+  { label: 'h2', id: 'section-5', content: "1.0.0" },
+  { label: 'h3', id: 'section-6', content: "Major Changes" },
   {
     label: 'ul',
     children: [
