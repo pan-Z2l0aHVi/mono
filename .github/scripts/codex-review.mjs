@@ -13,6 +13,7 @@ import {
   DIRECT_ERROR_PREFIX,
   DIRECT_RUNTIME_FILE,
   DIRECT_UNUSABLE_FILE,
+  classifyDirectPathRisk,
   pickDirectRuntimeMetrics,
   runDirectReview,
   sanitizeDirectError
@@ -33,16 +34,17 @@ export const CONCLUSION_MARKER = 'codex-review-conclusion'
 export const FINDINGS_FILE = 'review-findings.json'
 export const META_FILE = 'review-meta.json'
 export const SCOPE_FILE = 'review-scope.json'
-export const PRELOAD_FILE = 'review-preload.md'
+export const SPEC_FILE = 'review-spec.json'
 export const CONFIG_FILE = 'codex-config.json'
 export const SEVERITIES = Object.freeze(['Block', 'Should fix', 'Nit'])
-export const RISK_TIERS = Object.freeze(['high', 'medium', 'low'])
-export const PRELOAD_START_MARKER = '<!-- codex-review-preload:start -->'
-export const PRELOAD_END_MARKER = '<!-- codex-review-preload:end -->'
-export const PRELOAD_MAX_PATHS = 30
-export const PRELOAD_MAX_FILES = 8
-export const PRELOAD_PER_FILE_BYTES = 4 * 1024
-export const PRELOAD_TOTAL_DIFF_BYTES = 24 * 1024
+export const ADVISORY_AXES = Object.freeze(['standards', 'spec'])
+export const ADVISORY_MAX_ITEMS = 3
+export const SPEC_ISSUE_TIMEOUT_MS = 4000
+export const SPEC_PER_ITEM_BYTES = 4 * 1024
+export const SPEC_TOTAL_BYTES = 8 * 1024
+export const SPEC_ADR_READ_LIMIT_BYTES = 64 * 1024
+export const SPEC_MAX_ISSUES = 2
+export const SPEC_MAX_ADRS = 2
 export const REPO_QUERY_TIMEOUT_MS = 10_000
 export const REPO_QUERY_MAX_PATHS = 200
 
@@ -255,9 +257,31 @@ export function parseReviewFindings(raw) {
     }
   })
 
+  const advisory = parseAdvisoryList(value.advisory)
   const counts = emptyCounts()
   for (const finding of findings) counts[finding.severity] += 1
-  return { summary, coverage, findings, counts, sanitized: steps }
+  return { summary, coverage, findings, advisory, counts, sanitized: steps }
+}
+
+function parseAdvisoryList(rawAdvisory) {
+  if (!Array.isArray(rawAdvisory)) return []
+  const items = []
+  for (const entry of rawAdvisory) {
+    if (items.length >= ADVISORY_MAX_ITEMS) break
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue
+    if (!ADVISORY_AXES.includes(entry.axis)) continue
+    if (typeof entry.file !== 'string' || typeof entry.note !== 'string') continue
+    const note = entry.note.trim()
+    if (!note) continue
+    if (!Number.isInteger(entry.line) || entry.line < 0) continue
+    items.push({
+      axis: entry.axis,
+      file: entry.file.trim(),
+      line: entry.line,
+      note
+    })
+  }
+  return items
 }
 
 function extractUncoveredPath(entry) {
@@ -411,41 +435,29 @@ export function readConclusion(directory) {
   if (!fs.existsSync(findingsPath)) return { meta, findings: null }
   const findings = parseReviewFindings(fs.readFileSync(findingsPath, 'utf8'))
   return {
-    meta: { ...meta, findings: findings.findings, summary: findings.summary, coverage: findings.coverage },
+    meta: {
+      ...meta,
+      findings: findings.findings,
+      advisory: findings.advisory,
+      summary: findings.summary,
+      coverage: findings.coverage
+    },
     findings
   }
 }
 
-function stripPreloadBlock(promptText) {
-  const start = promptText.indexOf(PRELOAD_START_MARKER)
-  const end = promptText.indexOf(PRELOAD_END_MARKER)
-  if (start !== -1 && end !== -1 && end > start) {
-    return `${promptText.slice(0, start)}${PRELOAD_START_MARKER}\n${PRELOAD_END_MARKER}${promptText.slice(end + PRELOAD_END_MARKER.length)}`
-  }
-  return promptText
-}
-
 function readTrustedAssetHashes(trustedRoot) {
-  const promptFile = path.join(trustedRoot, 'codex/prompts/review.md')
   const directPromptFile = path.join(trustedRoot, 'codex/prompts/review-direct.md')
   const schemaFile = path.join(trustedRoot, 'codex/schemas/review-findings.schema.json')
   const turn1SchemaFile = path.join(trustedRoot, 'codex/schemas/review-turn1.schema.json')
-  if (
-    !fs.existsSync(promptFile) ||
-    !fs.existsSync(directPromptFile) ||
-    !fs.existsSync(schemaFile) ||
-    !fs.existsSync(turn1SchemaFile)
-  ) {
+  if (!fs.existsSync(directPromptFile) || !fs.existsSync(schemaFile) || !fs.existsSync(turn1SchemaFile)) {
     return null
   }
   try {
-    // 剥掉 prepare 运行时注入的 PR 预注入区块，让同一模板在 prepare 前后算出同一指纹。
-    const promptText = stripPreloadBlock(fs.readFileSync(promptFile, 'utf8'))
     const directPromptText = fs.readFileSync(directPromptFile, 'utf8')
     const schemaText = fs.readFileSync(schemaFile, 'utf8')
     const turn1SchemaText = fs.readFileSync(turn1SchemaFile, 'utf8')
     return {
-      review_prompt_sha256: createHash('sha256').update(promptText).digest('hex'),
       review_direct_prompt_sha256: createHash('sha256').update(directPromptText).digest('hex'),
       review_schema_sha256: createHash('sha256').update(schemaText).digest('hex'),
       review_turn1_schema_sha256: createHash('sha256').update(turn1SchemaText).digest('hex')
@@ -992,6 +1004,20 @@ export function renderConclusion({
     lines.push(`- **${finding.severity}** ${codeSpan(location(finding))} — ${richText(finding.problem)}`)
     if (finding.suggestion) lines.push(`  - 建议：${richText(finding.suggestion)}`)
   }
+  const advisoryItems =
+    conclusion.status === 'reviewed' && Array.isArray(meta?.advisory) ? parseAdvisoryList(meta.advisory) : []
+  if (advisoryItems.length > 0) {
+    lines.push(
+      '',
+      '<details>',
+      `<summary>非阻断建议（advisory，共 ${advisoryItems.length} 条，不影响自动合并）</summary>`,
+      ''
+    )
+    for (const item of advisoryItems) {
+      lines.push(`- **[${plainText(item.axis)}]** ${codeSpan(location(item))} — ${richText(item.note)}`)
+    }
+    lines.push('', '</details>')
+  }
   if (
     conclusion.status === 'reviewed' &&
     conclusion.blocking &&
@@ -1385,12 +1411,8 @@ export function scopePath(env = process.env) {
   return path.join(conclusionDirectory(env), SCOPE_FILE)
 }
 
-export function preloadPath(env = process.env) {
-  return path.join(conclusionDirectory(env), PRELOAD_FILE)
-}
-
-export function trustedPromptPath(env = process.env) {
-  return env.CODEX_REVIEW_PROMPT_PATH ?? path.join(env.RUNNER_TEMP ?? '.', 'trusted/codex/prompts/review.md')
+export function specPath(env = process.env) {
+  return path.join(conclusionDirectory(env), SPEC_FILE)
 }
 
 export function trustedDirectPromptPath(env = process.env) {
@@ -1434,59 +1456,6 @@ export function trustedRepoQueryPath(env = process.env) {
 
 export function trustedSkillPath(skillName, env = process.env) {
   return path.join(env.RUNNER_TEMP ?? '.', 'trusted/skills', skillName, 'SKILL.md')
-}
-
-/**
- * 按审查风险给改动路径定档，供 prepare 预注入排序：
- * - high (rank 0): CI/工作流、根脚本与配置、权限与代理配置、包 manifest、包公共入口 barrel
- * - high (rank 1): packages/ 与 apps/ 下的非测试运行时源码
- * - medium (rank 2): 测试用例、ADR、agent 指令与规则文档
- * - low (rank 3): 其余文档、样式、changeset 与静态资源
- *
- * @param {string} filePath 仓库相对路径。
- * @returns {{rank: number, tier: 'high'|'medium'|'low', category: string}} 风险分级与类别。
- */
-export function classifyPathRisk(filePath) {
-  const normalized = String(filePath).trim().replace(/^\.\//u, '')
-  const isTest =
-    /(?:\.|\/)(?:test|spec)\.[^/]+$/u.test(normalized) ||
-    /(?:^|\/)(?:__tests__|e2e)\//u.test(normalized) ||
-    /_test\.go$/iu.test(normalized)
-  const isDocOrStyle = /\.(?:md|mdx|css|txt|svg|png|jpg|jpeg|webp|ico)$/iu.test(normalized)
-  if (
-    !isTest &&
-    (/^(?:\.github|scripts|\.claude|\.codex)\//u.test(normalized) ||
-      /^(?:\.agents|skills)\/.*\.(?:mjs|cjs|js|ts|sh)$/u.test(normalized) ||
-      /(?:^|\/)(?:package\.json|turbo\.json|tsconfig(?:\.[^/]+)?\.json|vite\.config\.[^/]+)$/u.test(normalized) ||
-      /^(?:pnpm-(?:lock|workspace)\.yaml|\.mise\.toml)$/u.test(normalized) ||
-      /^packages\/[^/]+\/(?:src\/)?index\.[^/]+$/u.test(normalized))
-  ) {
-    return { rank: 0, tier: 'high', category: 'contract-or-infra' }
-  }
-  if (!isTest && !isDocOrStyle && /^(?:packages|apps|src)\//u.test(normalized)) {
-    return { rank: 1, tier: 'high', category: 'runtime-source' }
-  }
-  if (
-    isTest ||
-    /^(?:docs\/(?:adr|agents)|\.agents|skills)\//u.test(normalized) ||
-    /(?:^|\/)AGENTS\.md$/u.test(normalized) ||
-    /^ARCHITECTURE\.md$/u.test(normalized)
-  ) {
-    return { rank: 2, tier: 'medium', category: isTest ? 'test' : 'policy-or-adr' }
-  }
-  return { rank: 3, tier: 'low', category: 'other' }
-}
-
-/**
- * 按风险升序排列改动路径；同档位保留 git diff 的原始相对顺序。
- *
- * @param {string[]} changedPaths 滤除生成物后的改动路径列表。
- * @returns {Array<{path: string, index: number, rank: number, tier: 'high'|'medium'|'low', category: string}>}
- */
-export function rankChangedPaths(changedPaths) {
-  return (Array.isArray(changedPaths) ? changedPaths : [])
-    .map((filePath, index) => ({ path: filePath, index, ...classifyPathRisk(filePath) }))
-    .sort((left, right) => left.rank - right.rank || left.index - right.index)
 }
 
 function decodeGitQuoted(inner) {
@@ -1727,7 +1696,7 @@ export function selectReviewSkills(range, { diffByPath } = {}) {
 
   const testPaths = changedPaths.filter(
     filePath =>
-      classifyPathRisk(filePath).category === 'test' ||
+      classifyDirectPathRisk(filePath).category === 'test' ||
       (TEST_HELPER_PATTERN.test(filePath) && !DOC_EXTENSION_PATTERN.test(filePath))
   )
   if (testPaths.length > 0) {
@@ -1744,13 +1713,13 @@ export function selectReviewSkills(range, { diffByPath } = {}) {
   const publicBoundaryPaths = changedPaths.filter(
     filePath =>
       PUBLIC_BOUNDARY_PATTERN.test(filePath) &&
-      classifyPathRisk(filePath).category !== 'test' &&
+      classifyDirectPathRisk(filePath).category !== 'test' &&
       !DOC_EXTENSION_PATTERN.test(filePath)
   )
   const workspaceCodePaths = changedPaths.filter(
     filePath =>
       extractWorkspaceRoot(filePath) &&
-      classifyPathRisk(filePath).category !== 'test' &&
+      classifyDirectPathRisk(filePath).category !== 'test' &&
       !DOC_EXTENSION_PATTERN.test(filePath)
   )
   const touchedWorkspaces = [...new Set(workspaceCodePaths.map(extractWorkspaceRoot).filter(Boolean))]
@@ -1772,7 +1741,7 @@ export function selectReviewSkills(range, { diffByPath } = {}) {
   }
 
   const frontendSourcePaths = changedPaths.filter(
-    filePath => FRONTEND_SOURCE_PATTERN.test(filePath) && classifyPathRisk(filePath).category !== 'test'
+    filePath => FRONTEND_SOURCE_PATTERN.test(filePath) && classifyDirectPathRisk(filePath).category !== 'test'
   )
   const animationPaths = []
   const gesturePaths = []
@@ -2024,194 +1993,231 @@ function readTrustedSkillBody(skillName, { env, trustedSkills } = {}) {
   return raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/u, '').trim()
 }
 
+const SPEC_COLLABORATOR_ASSOCIATIONS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR'])
+const ADR_PATH_PATTERN = /^docs\/adr\/[0-9]{4}-[a-z0-9-]+\.md$/u
+const SPEC_ISSUE_REF_PATTERN = /(?:^|[\s([,])(closes|fixes|resolves|refs)(?:\s*:\s*|\s+)#(\d+)\b/giu
+const SPEC_ADR_PATH_SCAN_PATTERN = /(?:^|[\s(`"'[])(docs\/adr\/[0-9]{4}-[a-z0-9-]+\.md)(?=$|[\s)`"'\],.;:])/gu
+
 /**
- * 生成预注入到审查 prompt 开头的内容：判据速览 + 按需 Skill 路由 + 按风险排序的 changed_paths + 高风险 diff 片段。
- * 模型启动即看到判据、按需路由的 skill 与高风险源码改动，不再需要先 sed 整篇 docs/agents/review.md 才去找 diff。
+ * 提取 Issue / ADR 引用前剥离 fenced code blocks 与 HTML 注释，避免 PR 模板注释或代码示例误触发抓取。
  *
- * @param {object} range resolveReviewRange 的输出或同形状对象。
- * @param {object} [limits] 截断阈值覆盖与可选影响面预计算结果（供单测验证边界）。
- * @returns {{
- *   markdown: string,
- *   rankedPaths: Array<{path: string, tier: string, category: string}>,
- *   routedSkills: Array<{name: string, mode: 'trusted'|'pointer', trustedRelativePath?: string, pointerFiles?: string[], reason: string, paths: string[], focus: string}>,
- *   preloadedPaths: string[],
- *   truncatedPaths: string[],
- *   omittedPaths: string[],
- *   preloadBytes: number
- * }}
+ * @param {string} markdown
+ * @returns {string}
  */
-export function buildReviewPreload(
-  range,
-  {
-    maxPaths = PRELOAD_MAX_PATHS,
-    maxFiles = PRELOAD_MAX_FILES,
-    perFileBytes = PRELOAD_PER_FILE_BYTES,
-    totalDiffBytes = PRELOAD_TOTAL_DIFF_BYTES,
-    impactAnalysis = null,
-    env = null,
-    trustedSkills = null
-  } = {}
-) {
-  const diff = String(range?.diff ?? '')
-  const diffBytes = Buffer.byteLength(diff, 'utf8')
-  const ranked = rankChangedPaths(range?.changedPaths ?? [])
-  const emptyDiff = diffBytes === 0 || ranked.length === 0
-  const diffByPath = emptyDiff
-    ? new Map()
-    : splitDiffByPath(
-        diff,
-        ranked.map(entry => entry.path)
-      )
-  const routedSkills = emptyDiff ? [] : selectReviewSkills(range, { diffByPath })
-  const preloaded = []
-  const preloadedPaths = []
-  const truncatedPaths = []
-  let remainingBudget = totalDiffBytes
+export function stripMarkdownNoise(markdown) {
+  return String(markdown ?? '')
+    .replace(/(^|\r?\n)([ \t]*)(`{3,}|~{3,})[^\r\n]*\r?\n[\s\S]*?(?:\r?\n\2\3[ \t]*(?=\r?\n|$)|$)/gu, '$1')
+    .replace(/<!--[\s\S]*?-->/gu, ' ')
+}
 
-  if (!emptyDiff) {
-    for (const entry of ranked) {
-      if (preloaded.length >= maxFiles || remainingBudget <= 0) break
-      // 测试文件常含构造出来的非法 JSON、空壳样例或提示词片段（如 codex-review.test.mjs），
-      // 预注入到提示词开头会诱导模型在结构化输出中直接复读测试夹具；测试改动留在 changed_paths 按需读取。
-      if (entry.category === 'test') continue
-      const rawBlock = diffByPath.get(entry.path)
-      if (!rawBlock) continue
-      const budget = Math.min(perFileBytes, remainingBudget)
-      const slice = truncateUtf8ByLines(rawBlock, budget)
-      if (slice.shownBytes === 0) break
-      preloaded.push({ ...entry, ...slice })
-      preloadedPaths.push(entry.path)
-      if (slice.truncated) truncatedPaths.push(entry.path)
-      remainingBudget -= slice.shownBytes
+/**
+ * 从 PR 正文提取显式同仓关联 Issue（区分 closes 与 reference_only）与白名单 ADR 路径。
+ * 拒绝跨仓写法（如 other/repo#42）、HTML 注释与代码块内的示例编号。
+ *
+ * @param {string} body
+ * @returns {{issues: Array<{number: number, relation: 'closes'|'reference_only'}>, adrPaths: string[]}}
+ */
+export function extractSpecReferences(body) {
+  const cleaned = stripMarkdownNoise(body)
+  const issueMap = new Map()
+  for (const match of cleaned.matchAll(SPEC_ISSUE_REF_PATTERN)) {
+    const keyword = match[1].toLowerCase()
+    const num = Number.parseInt(match[2], 10)
+    if (!Number.isInteger(num) || num <= 0) continue
+    const relation = keyword === 'refs' ? 'reference_only' : 'closes'
+    const existing = issueMap.get(num)
+    if (!existing) {
+      if (issueMap.size >= SPEC_MAX_ISSUES) continue
+      issueMap.set(num, relation)
+    } else if (relation === 'closes') {
+      issueMap.set(num, 'closes')
     }
   }
+  const issues = [...issueMap.entries()].map(([number, relation]) => ({ number, relation }))
 
-  const preloadedSet = new Set(preloadedPaths)
-  const truncatedSet = new Set(truncatedPaths)
-  const omittedPaths = ranked.filter(entry => !preloadedSet.has(entry.path)).map(entry => entry.path)
-
-  const lines = [
-    '### 判据速览（权威来源：`docs/agents/review.md`）',
-    '',
-    '- **三档标准**：`Block`（运行失败、回归、公共契约破坏、权限/注入漏洞、竞态/资源泄漏、或让检查/门禁假绿的阻断缺陷）；`Should fix`（需求或规范偏离、失败路径未兜住、测试或文档与实现失步等应修问题）；`Nit`（非阻断改进，不冒充阻断）。',
-    '- **审查维度**：需求与验收、行为与失败路径、公共契约与兼容性、测试质量（异步完成信号、失败语义、负向断言边界、退出清理）、权限与用户输入安全、竞态与资源管理、文档与机检一致性；指令/context 改动另核 ADR-0012 四条判据（不写前沿模型已内化的通用常识、不抄可从代码/配置/workflow 直接推导的事实、唯一权威且有入口路由覆盖、删除内容有落点）。',
-    '- **范围与收口**：入库生成物已由 `excluded_pathspecs` 滤除，不读、不评注、不进 `inspected` 或 `uncovered`；`changed_paths` 每条均按待审源码处理。证据足够定档或高风险面查完即可交卷；未判断处写成 `path:line 原因` 列入 `coverage.uncovered`（合法收口，交人工逐项复核），`coverage.inspected` 只写真实读过的改动文件。'
-  ]
-
-  if (!emptyDiff) {
-    lines.push('', '### 按需 Skill 路由', '')
-    if (routedSkills.length === 0) {
-      lines.push('- 本轮改动未命中专项 skill 路由，按上述通用判据审查；禁用实施流程型 skills。')
-    } else {
-      lines.push('> 仅采纳命中 skill 的缺陷判据与核查要点；最终只输出符合 schema 的 JSON。')
-      for (const skill of routedSkills) {
-        const hitList = skill.paths
-          .slice(0, 6)
-          .map(item => `\`${item}\``)
-          .join('、')
-        const hitMore = skill.paths.length > 6 ? ` 等 ${skill.paths.length} 个文件` : ''
-        if (skill.mode === 'trusted') {
-          const stagedLocation = `$RUNNER_TEMP/trusted/${skill.trustedRelativePath ?? `skills/${skill.name}/SKILL.md`}`
-          lines.push(
-            `- **\`${skill.name}\`**（可信副本：\`${stagedLocation}\`；触发依据：${skill.reason}；命中：${hitList}${hitMore}）：${skill.focus}`
-          )
-          const body = readTrustedSkillBody(skill.name, { env, trustedSkills })
-          if (body) {
-            lines.push('', wrapCodeFence(body, 'markdown'))
-          }
-          if (skill.name === 'monorepo-change-impact') {
-            lines.push(...formatImpactSummary(impactAnalysis))
-          }
-        } else {
-          const pointers = (skill.pointerFiles ?? []).map(item => `\`${item}\``).join('、')
-          lines.push(
-            `- **\`${skill.name}\`**（按需指针：${pointers}；触发依据：${skill.reason}；命中：${hitList}${hitMore}）：${skill.focus}`
-          )
-        }
-      }
-    }
+  const adrSet = new Set()
+  for (const match of cleaned.matchAll(SPEC_ADR_PATH_SCAN_PATTERN)) {
+    const candidate = match[1]
+    if (!ADR_PATH_PATTERN.test(candidate)) continue
+    adrSet.add(candidate)
   }
+  return { issues, adrPaths: [...adrSet] }
+}
 
-  lines.push(
-    '',
-    '### 本次范围与风险排序清单',
-    '',
-    `- 范围：\`${range?.startSha ?? range?.mergeBaseSha ?? 'unknown'}..${range?.headSha ?? 'unknown'}\`（base \`${range?.baseSha ?? 'unknown'}\`${range?.diffBaseSha ? ` · diff base \`${range.diffBaseSha}\`` : ''}）`,
-    `- 源码 diff：\`${diffBytes}\` bytes · \`changed_paths\`：\`${ranked.length}\` 个文件 · \`empty_diff\`：\`${emptyDiff}\``,
-    `- 预注入 diff：\`${preloadedPaths.length}/${ranked.length}\` 个文件（完整 \`${preloadedPaths.length - truncatedPaths.length}\`，截断 \`${truncatedPaths.length}\`，未预注入 \`${omittedPaths.length}\`）`
-  )
-
-  if (emptyDiff) {
-    lines.push(
-      '',
-      '本次无待审源码改动（`empty_diff: true`）：无需运行 `git diff` 或读取文件，直接按输出契约返回空 `findings` 与空 `coverage.inspected`。'
-    )
-  } else {
-    lines.push('', '**按风险排序的 `changed_paths`**：')
-    const shownPaths = ranked.slice(0, maxPaths)
-    for (const entry of shownPaths) {
-      const status = !preloadedSet.has(entry.path)
-        ? '未预注入，按需 git diff'
-        : truncatedSet.has(entry.path)
-          ? '已预注入截断 diff'
-          : '已预注入完整 diff'
-      lines.push(`- \`[${entry.tier}]\` \`${entry.path}\`（${status}）`)
+function readPullRequestMetadataFromEvent(env = process.env) {
+  const eventPath = (env.GITHUB_EVENT_PATH ?? '').trim()
+  if (!eventPath || !fs.existsSync(eventPath)) return null
+  try {
+    const payload = JSON.parse(fs.readFileSync(eventPath, 'utf8'))
+    const pr = payload?.pull_request
+    if (!pr || typeof pr !== 'object') return null
+    return {
+      title: typeof pr.title === 'string' ? pr.title.trim() : '',
+      body: typeof pr.body === 'string' ? pr.body.trim() : ''
     }
-    if (ranked.length > shownPaths.length) {
-      lines.push(
-        `- … 其余 ${ranked.length - shownPaths.length} 个路径见 \`$RUNNER_TEMP/codex-review/review-scope.json\``
-      )
-    }
-
-    if (preloaded.length > 0) {
-      lines.push('', '### 高风险改动 diff 预注入', '')
-      for (const item of preloaded) {
-        const tag = item.truncated
-          ? `已截断：显示前 ${item.shownBytes}/${item.totalBytes} bytes`
-          : `完整 diff：${item.totalBytes} bytes`
-        lines.push(`#### \`${item.path}\`（\`${item.tier}\`，${tag}）`, '', wrapCodeFence(item.text, 'diff'))
-        if (item.truncated) {
-          const diffRef =
-            range?.diffBaseSha || range?.startSha ? '$CODEX_REVIEW_START_SHA' : '$CODEX_REVIEW_MERGE_BASE_SHA'
-          lines.push('', `其余部分按需读取：\`git diff ${diffRef} $CODEX_REVIEW_HEAD_SHA -- "${item.path}"\``)
-        }
-        lines.push('')
-      }
-      if (lines.at(-1) === '') lines.pop()
-    }
+  } catch {
+    return null
   }
+}
 
-  const markdown = lines.join('\n')
-  return {
-    markdown,
-    rankedPaths: ranked.map(({ path: filePath, tier, category }) => ({ path: filePath, tier, category })),
-    routedSkills,
-    preloadedPaths,
-    truncatedPaths,
-    omittedPaths,
-    preloadBytes: Buffer.byteLength(markdown, 'utf8')
+async function fetchSameRepoIssue(number, { repo, token, fetchImpl }) {
+  if (!repo || !token || typeof fetchImpl !== 'function') return null
+  const url = `https://api.github.com/repos/${repo}/issues/${number}`
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), SPEC_ISSUE_TIMEOUT_MS)
+  try {
+    const response = await fetchImpl(url, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+        'User-Agent': 'mono-codex-review'
+      },
+      signal: controller.signal
+    })
+    if (!response?.ok) return null
+    const data = await response.json()
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return null
+    // 强校验跳过误指向其他 PR 的编号
+    if (data.pull_request) return null
+    return {
+      number,
+      title: typeof data.title === 'string' ? data.title.trim() : '',
+      body: typeof data.body === 'string' ? data.body.trim() : '',
+      author_association: String(data.author_association ?? '').toUpperCase()
+    }
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timer)
   }
 }
 
 /**
- * 把预注入区块幂等写进提示词模板：存在起止标记时替换标记内部，重复执行不会叠加第二份预注入。
- *
- * @param {string} promptText 提示词模板原文。
- * @param {string} preloadMarkdown buildReviewPreload 生成的 Markdown。
- * @returns {string}
+ * 在 commandRun 阶段按需采集 PR Spec（title/body、同仓协作者 Issue、PR base 白名单 ADR）。
+ * - 增量模式零网络、零 git show，仅产出轻量 Spec 锚点；
+ * - 全量模式只读抓取最多 2 条同仓 Issue（非协作者不注正文，失败静默降级）与最多 2 份 PR base ADR（64 KB 读取上限、4 KB 截断、8 KB 总预算）。
  */
-export function injectPreloadIntoPrompt(promptText, preloadMarkdown) {
-  const safeBody = String(preloadMarkdown ?? '')
-    .trim()
-    .replaceAll(PRELOAD_START_MARKER, '<!-- codex-review-preload:start (escaped) -->')
-    .replaceAll(PRELOAD_END_MARKER, '<!-- codex-review-preload:end (escaped) -->')
-  const block = `${PRELOAD_START_MARKER}\n${safeBody}\n${PRELOAD_END_MARKER}`
-  const start = promptText.indexOf(PRELOAD_START_MARKER)
-  const end = promptText.indexOf(PRELOAD_END_MARKER)
-  if (start !== -1 && end !== -1 && end > start) {
-    return `${promptText.slice(0, start)}${block}${promptText.slice(end + PRELOAD_END_MARKER.length)}`
+export async function collectReviewSpec({
+  env = process.env,
+  scope = {},
+  range = {},
+  repoRoot = process.cwd(),
+  prEvent = null,
+  fetchImpl = globalThis.fetch,
+  spawn = spawnSync
+} = {}) {
+  const pr = prEvent ?? readPullRequestMetadataFromEvent(env)
+  if (!pr) return null
+  const title = typeof pr.title === 'string' ? pr.title.trim() : ''
+  const rawBody = typeof pr.body === 'string' ? pr.body.trim() : ''
+  if (!title && !rawBody) return null
+
+  const { issues, adrPaths } = extractSpecReferences(rawBody)
+  const changedSet = new Set(
+    (Array.isArray(range?.changedPaths) ? range.changedPaths : (scope?.changed_paths ?? [])).map(p =>
+      String(p).trim().replace(/^\.\//u, '')
+    )
+  )
+  const modifiedAdrPaths = adrPaths.filter(adrPath => changedSet.has(adrPath))
+  const candidateAdrPaths = adrPaths.filter(adrPath => !changedSet.has(adrPath)).slice(0, SPEC_MAX_ADRS)
+
+  if (scope?.incremental) {
+    return {
+      mode: 'incremental',
+      title,
+      linked_issues: issues.map(item => ({ number: item.number, relation: item.relation })),
+      adr_paths: candidateAdrPaths,
+      modified_adr_paths: modifiedAdrPaths
+    }
   }
-  return `${promptText.trimEnd()}\n\n${block}\n`
+
+  let remainingBudget = SPEC_TOTAL_BYTES
+  let body = ''
+  if (rawBody && remainingBudget > 0) {
+    const slice = truncateUtf8ByLines(rawBody, Math.min(SPEC_PER_ITEM_BYTES, remainingBudget))
+    body = slice.text
+    remainingBudget = Math.max(0, remainingBudget - slice.shownBytes)
+  }
+
+  const repo = (env.GITHUB_REPOSITORY ?? '').trim()
+  const token = (env.GH_TOKEN ?? '').trim()
+  const linkedIssues = []
+  for (const ref of issues) {
+    const fetched = await fetchSameRepoIssue(ref.number, { repo, token, fetchImpl })
+    if (!fetched) continue
+    const isCollaborator = SPEC_COLLABORATOR_ASSOCIATIONS.has(fetched.author_association)
+    if (!isCollaborator) {
+      linkedIssues.push({
+        number: fetched.number,
+        relation: ref.relation,
+        title: fetched.title,
+        author_association: fetched.author_association,
+        body_included: false,
+        omitted_reason: 'non-collaborator author'
+      })
+      continue
+    }
+    if (!fetched.body || remainingBudget <= 0) {
+      linkedIssues.push({
+        number: fetched.number,
+        relation: ref.relation,
+        title: fetched.title,
+        author_association: fetched.author_association,
+        body_included: false,
+        omitted_reason: fetched.body ? 'budget exhausted' : 'empty body'
+      })
+      continue
+    }
+    const slice = truncateUtf8ByLines(fetched.body, Math.min(SPEC_PER_ITEM_BYTES, remainingBudget))
+    remainingBudget = Math.max(0, remainingBudget - slice.shownBytes)
+    linkedIssues.push({
+      number: fetched.number,
+      relation: ref.relation,
+      title: fetched.title,
+      author_association: fetched.author_association,
+      body_included: true,
+      body: slice.text,
+      truncated: slice.truncated
+    })
+  }
+
+  const baseSha = (range?.baseSha ?? scope?.base_sha ?? '').trim()
+  const referencedAdrs = []
+  if (baseSha && SHA_PATTERN.test(baseSha)) {
+    for (const adrPath of candidateAdrPaths) {
+      if (remainingBudget <= 0) break
+      const res = spawn('git', ['show', `${baseSha}:${adrPath}`], {
+        cwd: repoRoot,
+        encoding: 'utf8',
+        maxBuffer: SPEC_ADR_READ_LIMIT_BYTES + 1024
+      })
+      if (res.error || res.status !== 0 || typeof res.stdout !== 'string' || !res.stdout.trim()) continue
+      const capped =
+        Buffer.byteLength(res.stdout, 'utf8') > SPEC_ADR_READ_LIMIT_BYTES
+          ? truncateUtf8ByLines(res.stdout, SPEC_ADR_READ_LIMIT_BYTES).text
+          : res.stdout
+      const slice = truncateUtf8ByLines(capped, Math.min(SPEC_PER_ITEM_BYTES, remainingBudget))
+      if (slice.shownBytes === 0) continue
+      remainingBudget = Math.max(0, remainingBudget - slice.shownBytes)
+      referencedAdrs.push({
+        path: adrPath,
+        relation: 'reference_only',
+        content: slice.text,
+        truncated: slice.truncated || Buffer.byteLength(res.stdout, 'utf8') > SPEC_ADR_READ_LIMIT_BYTES
+      })
+    }
+  }
+
+  return {
+    mode: 'full',
+    title,
+    body,
+    linked_issues: linkedIssues,
+    referenced_adrs: referencedAdrs,
+    modified_adr_paths: modifiedAdrPaths
+  }
 }
 
 /**
@@ -2272,7 +2278,12 @@ function writeConclusion(directory, { findings, meta }) {
   fs.writeFileSync(
     path.join(directory, FINDINGS_FILE),
     `${JSON.stringify(
-      { summary: findings.summary, coverage: findings.coverage, findings: findings.findings },
+      {
+        summary: findings.summary,
+        coverage: findings.coverage,
+        findings: findings.findings,
+        advisory: Array.isArray(findings.advisory) ? findings.advisory : []
+      },
       null,
       2
     )}\n`
@@ -2375,7 +2386,8 @@ function logDirectRuntimeSummary(metrics, uncoveredCount, runtime = createAction
     `duration_ms=${metrics.duration_ms ?? 0}`,
     `tokens=${metrics.total_tokens ?? 'n/a'}`,
     `direct_preloaded=${metrics.direct_preloaded_files ?? 0}`,
-    `direct_truncated=${metrics.direct_truncated_files ?? 0}`
+    `direct_truncated=${metrics.direct_truncated_files ?? 0}`,
+    `advisory=${metrics.advisory_count ?? 0}`
   ]
   if (Number.isInteger(uncoveredCount)) parts.push(`uncovered=${uncoveredCount}`)
   runtime.error(`codex-review metrics: ${parts.join(' ')}`)
@@ -2417,19 +2429,9 @@ export function commandPreflight({ runtime, env } = {}) {
   rt.log(`codex configuration complete (fingerprint ${config.fingerprint}); values are never logged`)
 }
 
-export function commandPrepare({
-  runtime,
-  env,
-  command = run,
-  priorHeadSha,
-  repoRoot,
-  repoQueryPath,
-  timeoutMs = REPO_QUERY_TIMEOUT_MS,
-  spawn = spawnSync
-} = {}) {
+export function commandPrepare({ runtime, env, command = run, priorHeadSha } = {}) {
   const rt = resolveRuntime(runtime, env)
   const effectiveEnv = rt.env
-  const effectiveRepoRoot = repoRoot ?? rt.cwd
   const required = rt.requireEnv(['CODEX_REVIEW_BASE_SHA', 'CODEX_REVIEW_HEAD_SHA', 'RUNNER_TEMP'])
   const range = resolveReviewRange({
     baseSha: required.CODEX_REVIEW_BASE_SHA,
@@ -2439,24 +2441,10 @@ export function commandPrepare({
   })
   const directory = conclusionDirectory(effectiveEnv)
   fs.mkdirSync(directory, { recursive: true })
+  const diffBytes = Buffer.byteLength(range.diff)
+  const emptyDiff = diffBytes === 0
   fs.writeFileSync(path.join(required.RUNNER_TEMP, 'pr.diff'), range.diff)
-  const routed = selectReviewSkills(range)
-  const impactAnalysis = routed.some(skill => skill.name === 'monorepo-change-impact')
-    ? runRepoImpactQuery(range, {
-        env: effectiveEnv,
-        repoRoot: effectiveRepoRoot,
-        repoQueryPath: repoQueryPath ?? trustedRepoQueryPath(effectiveEnv),
-        timeoutMs,
-        spawn
-      })
-    : null
-  const preload = buildReviewPreload(range, { impactAnalysis, env: effectiveEnv })
-  fs.writeFileSync(preloadPath(effectiveEnv), `${preload.markdown}\n`)
-  const promptFile = trustedPromptPath(effectiveEnv)
-  if (fs.existsSync(promptFile)) {
-    const currentPrompt = fs.readFileSync(promptFile, 'utf8')
-    fs.writeFileSync(promptFile, injectPreloadIntoPrompt(currentPrompt, preload.markdown))
-  }
+  const routedSkills = emptyDiff ? [] : selectReviewSkills(range)
   fs.writeFileSync(
     scopePath(effectiveEnv),
     `${JSON.stringify(
@@ -2471,12 +2459,10 @@ export function commandPrepare({
               incremental: true
             }
           : {}),
-        diff_bytes: Buffer.byteLength(range.diff),
-        empty_diff: Buffer.byteLength(range.diff) === 0,
+        diff_bytes: diffBytes,
+        empty_diff: emptyDiff,
         changed_paths: range.changedPaths,
-        preloaded_paths: preload.preloadedPaths,
-        preload_bytes: preload.preloadBytes,
-        routed_skills: preload.routedSkills.map(item => item.name),
+        routed_skills: routedSkills.map(item => item.name),
         excluded_pathspecs: REVIEW_EXCLUDE_PATHSPECS
       },
       null,
@@ -2491,13 +2477,12 @@ export function commandPrepare({
     // diffBaseSha，使单文件 git diff 与 pr.diff / changed_paths 的起点一致；review-scope.json 仍记前次 head。
     review_start_sha: range.diffBaseSha ?? range.startSha ?? range.mergeBaseSha,
     diff_path: path.join(required.RUNNER_TEMP, 'pr.diff'),
-    diff_bytes: String(Buffer.byteLength(range.diff)),
-    preload_path: preloadPath(effectiveEnv)
+    diff_bytes: String(diffBytes)
   })
   rt.log(
-    `review range ${range.startSha ?? range.mergeBaseSha}..${range.headSha} (${Buffer.byteLength(range.diff)} bytes, preloaded ${preload.preloadedPaths.length}/${range.changedPaths.length} files, routed ${preload.routedSkills.length} skills)`
+    `review range ${range.startSha ?? range.mergeBaseSha}..${range.headSha} (${diffBytes} bytes, ${range.changedPaths.length} files, routed ${routedSkills.length} skills)`
   )
-  return { range, preload, impactAnalysis }
+  return { range, routedSkills }
 }
 
 export function validateIncrementalBaseline({ prior, priorScope, expectedHead, expectedBase, config, isBaseAncestor }) {
@@ -2528,18 +2513,9 @@ export function validateIncrementalBaseline({ prior, priorScope, expectedHead, e
   if (reuseCoverageGap(prior.findings, priorScope)) throw new Error('prior conclusion lacks coverage evidence')
 }
 
-export function commandPrepareIncremental({
-  runtime,
-  env,
-  command = run,
-  repoRoot,
-  repoQueryPath,
-  timeoutMs = REPO_QUERY_TIMEOUT_MS,
-  spawn = spawnSync
-} = {}) {
+export function commandPrepareIncremental({ runtime, env, command = run } = {}) {
   const rt = resolveRuntime(runtime, env)
   const effectiveEnv = rt.env
-  const effectiveRepoRoot = repoRoot ?? rt.cwd
   const required = rt.requireEnv(['CODEX_REVIEW_HEAD_SHA', 'CODEX_REVIEW_BASE_SHA', 'RUNNER_TEMP'])
   const directory = conclusionDirectory(effectiveEnv)
   try {
@@ -2595,8 +2571,6 @@ export function commandPrepareIncremental({
             diff_bytes: 0,
             empty_diff: true,
             changed_paths: [],
-            preloaded_paths: [],
-            preload_bytes: 0,
             routed_skills: [],
             excluded_pathspecs: REVIEW_EXCLUDE_PATHSPECS
           },
@@ -2642,14 +2616,14 @@ export function commandPrepareIncremental({
       return { incremental: true, reused: true, range }
     }
     for (const name of [FINDINGS_FILE, META_FILE]) fs.rmSync(path.join(directory, name), { force: true })
-    commandPrepare({ runtime: rt, command, priorHeadSha, repoRoot: effectiveRepoRoot, repoQueryPath, timeoutMs, spawn })
+    commandPrepare({ runtime: rt, command, priorHeadSha })
     rt.writeOutputs({ incremental: 'true', reused: 'false' })
     rt.log(`incremental baseline ${priorHeadSha}`)
     return { incremental: true, reused: false, range }
   } catch (error) {
     // prepare 原先生成的全量范围仍是安全的回退；重新生成也防止部分写入留下混合状态。
     for (const name of [FINDINGS_FILE, META_FILE]) fs.rmSync(path.join(directory, name), { force: true })
-    commandPrepare({ runtime: rt, command, repoRoot: effectiveRepoRoot, repoQueryPath, timeoutMs, spawn })
+    commandPrepare({ runtime: rt, command })
     rt.writeOutputs({ incremental: 'false', reused: 'false' })
     rt.log(`using full review: ${error.message}`)
     return { incremental: false, reused: false }
@@ -2766,6 +2740,22 @@ export async function commandRun({
     fs.rmSync(stale, { force: true })
   }
 
+  const collectRunExtraSecrets = () => {
+    const secrets = []
+    try {
+      const parsedExtra = JSON.parse(String(resolvedEnv.CODEX_REVIEW_EXTRA_HEADERS ?? '').trim() || '{}')
+      if (parsedExtra && typeof parsedExtra === 'object' && !Array.isArray(parsedExtra)) {
+        secrets.push(...Object.values(parsedExtra).filter(value => typeof value === 'string'))
+      }
+    } catch {
+      // ignore malformed extra headers JSON during sanitization
+    }
+    if (typeof resolvedEnv.GH_TOKEN === 'string' && resolvedEnv.GH_TOKEN.trim() !== '') {
+      secrets.push(resolvedEnv.GH_TOKEN.trim())
+    }
+    return secrets
+  }
+
   try {
     const scope = readScope(resolvedEnv)
     const diffPath = resolvedEnv.CODEX_REVIEW_DIFF_PATH ?? path.join(required.RUNNER_TEMP, 'pr.diff')
@@ -2812,6 +2802,20 @@ export async function commandRun({
     const impactAnalysis = routedSkills.some(skill => skill.name === 'monorepo-change-impact')
       ? runRepoImpactQuery(range, { env: resolvedEnv, repoRoot: resolvedRepoRoot, spawn })
       : null
+    const reviewSpec = scope.empty_diff
+      ? null
+      : await collectReviewSpec({
+          env: resolvedEnv,
+          scope,
+          range,
+          repoRoot: resolvedRepoRoot,
+          fetchImpl,
+          spawn
+        })
+    if (reviewSpec) {
+      fs.mkdirSync(conclusionDirectory(resolvedEnv), { recursive: true })
+      fs.writeFileSync(specPath(resolvedEnv), `${JSON.stringify(reviewSpec, null, 2)}\n`)
+    }
 
     const result = await runDirectReview({
       env: resolvedEnv,
@@ -2820,6 +2824,7 @@ export async function commandRun({
       priorConclusion,
       routedSkills,
       impactAnalysis,
+      reviewSpec,
       promptText,
       turn1Schema,
       finalSchema,
@@ -2846,7 +2851,12 @@ export async function commandRun({
 
     fs.writeFileSync(runtimeFile, `${JSON.stringify(result.runtime, null, 2)}\n`)
     if (result.kind === 'model_failed') {
-      const sanitized = sanitizeDirectError(result.errorMessage, resolvedEnv.CODEX_REVIEW_API_KEY ?? '')
+      const sanitized = sanitizeDirectError(
+        result.errorMessage,
+        resolvedEnv.CODEX_REVIEW_API_KEY ?? '',
+        500,
+        collectRunExtraSecrets()
+      )
       fs.writeFileSync(errorFile, `${sanitized}\n`)
       rt.error(`${DIRECT_ERROR_PREFIX} ${sanitized}`)
       rt.setExitCode(1)
@@ -2866,7 +2876,12 @@ export async function commandRun({
         `${JSON.stringify(
           {
             error_code: result.errorCode === 'missing_coverage' ? 'missing_coverage' : 'unusable_output',
-            error: result.errorMessage || 'direct review output failed contract validation',
+            error: sanitizeDirectError(
+              result.errorMessage || 'direct review output failed contract validation',
+              resolvedEnv.CODEX_REVIEW_API_KEY ?? '',
+              500,
+              collectRunExtraSecrets()
+            ),
             raw_output: typeof result.rawOutput === 'string' ? result.rawOutput : null
           },
           null,
@@ -2879,16 +2894,12 @@ export async function commandRun({
     )
     return result
   } catch (failure) {
-    let extraSecrets = []
-    try {
-      const parsedExtra = JSON.parse(String(resolvedEnv.CODEX_REVIEW_EXTRA_HEADERS ?? '').trim() || '{}')
-      if (parsedExtra && typeof parsedExtra === 'object' && !Array.isArray(parsedExtra)) {
-        extraSecrets = Object.values(parsedExtra).filter(value => typeof value === 'string')
-      }
-    } catch {
-      extraSecrets = []
-    }
-    const sanitized = sanitizeDirectError(failure, resolvedEnv.CODEX_REVIEW_API_KEY ?? '', 500, extraSecrets)
+    const sanitized = sanitizeDirectError(
+      failure,
+      resolvedEnv.CODEX_REVIEW_API_KEY ?? '',
+      500,
+      collectRunExtraSecrets()
+    )
     try {
       fs.writeFileSync(errorFile, `${sanitized}\n`)
     } catch {

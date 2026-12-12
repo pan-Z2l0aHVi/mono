@@ -11,8 +11,6 @@ import {
   AUTO_RETRY_LIMIT,
   AUTO_RETRY_STATES,
   CONFIG_ENV,
-  PRELOAD_END_MARKER,
-  PRELOAD_START_MARKER,
   autoRetryDecision,
   priorConclusionDirectory,
   resolveAutoRetryState
@@ -1341,11 +1339,28 @@ function assertPullRequestValidationIsReadOnly(workflow) {
         fs.existsSync(path.join(repoRoot, '.github/codex/schemas/review-turn1.schema.json')),
       'direct review prompt and turn1 schema must exist in repository'
     )
-    const reviewPromptText = fs.readFileSync(path.join(repoRoot, '.github/codex/prompts/review.md'), 'utf8')
+    assert.equal(
+      fs.existsSync(path.join(repoRoot, '.github/codex/prompts/review.md')),
+      false,
+      'legacy CLI review.md prompt must be removed'
+    )
     assert.ok(
-      reviewPromptText.includes(PRELOAD_START_MARKER) &&
-        reviewPromptText.indexOf(PRELOAD_END_MARKER) > reviewPromptText.indexOf(PRELOAD_START_MARKER),
-      'the review prompt template must carry the preload markers in order'
+      stageActionText.includes('git cat-file -e "$source_ref:.github/codex/prompts/review.md"'),
+      'stage-codex-inputs must conditionally extract legacy review.md only when present in PR base'
+    )
+    assert.match(
+      reviewJobText,
+      /permissions:[\s\S]*?issues: read/,
+      'codex-review job must declare read-only issues: read permission for same-repo spec lookup'
+    )
+    assert.ok(
+      !/GH_TOKEN:/u.test(namedStep(reviewJobText, 'Prepare review range')),
+      'Prepare review range must remain local-only without GH_TOKEN'
+    )
+    assert.match(
+      reviewStep,
+      /GH_TOKEN: \$\{\{ github\.token \}\}/,
+      'Review pull request with Codex (run) step must receive step-level GH_TOKEN'
     )
 
     // 全仓零 pull_request_target（2026-12-02 起公共仓默认拦截）与单高权入口不变量。

@@ -49,7 +49,6 @@ runs:
         fi
         git cat-file -e "$source_ref^{commit}"
         for tracked in \
-          .github/codex/prompts/review.md \
           .github/codex/prompts/review-direct.md \
           .github/codex/schemas/review-findings.schema.json \
           .github/codex/schemas/review-turn1.schema.json \
@@ -77,6 +76,11 @@ runs:
             echo "::warning::$tracked is absent from $source_ref; the workspace copy is staged for this rollout only"
           fi
         done
+        # TODO(cleanup): P0 移除 review.md 的自举过渡分支；合入 main 后可在下个清理 PR 删除。
+        if git cat-file -e "$source_ref:.github/codex/prompts/review.md" 2>/dev/null; then
+          mkdir -p "$RUNNER_TEMP/trusted/codex/prompts"
+          git show "$source_ref:.github/codex/prompts/review.md" > "$RUNNER_TEMP/trusted/codex/prompts/review.md"
+        fi
         # 额外整目录提取可信基线中的 .github/scripts/**/*.mjs 与可选白名单，防重构新增 helper 时漏提。
         while IFS= read -r extra_path; do
           [[ -z "$extra_path" ]] && continue

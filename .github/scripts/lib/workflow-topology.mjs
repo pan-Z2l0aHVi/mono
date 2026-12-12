@@ -401,9 +401,9 @@ export function localActionBootstrapViolations(text) {
   return violations
 }
 
-// 需要向 GitHub 开口才要凭据，所以表里记的是命令而不是脚本：prepare 只读本地文件。
+// 需要向 GitHub 开口才要凭据，所以表里记的是命令而不是脚本：prepare 只读本地文件，run 需只读抓取同仓关联 Issue。
 const ghCommands = {
-  'codex-review.mjs': ['prior-run', 'gate', 'resolve-pull', 'report']
+  'codex-review.mjs': ['prior-run', 'run', 'gate', 'resolve-pull', 'report']
 }
 
 // gh 只认 GH_TOKEN，runner 不会替普通步骤注入 GITHUB_TOKEN：缺凭据不是「跳过这一步」，

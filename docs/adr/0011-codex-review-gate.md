@@ -34,9 +34,15 @@
   - 对同仓、非 `draft`、无 `no-auto-merge` 标签、非 `changeset-release/main` 的 PR，当最新 `CI` 全绿且审查满足 `0 Block / 0 Should fix / 0 Nit / 0 uncovered` 时自动开启原生 `auto-merge`（`SQUASH`），已在 `CLEAN`/`HAS_HOOKS` 时以 `sha` 锁定直接 squash 合并（遇 `405/409` 回退开启 `auto-merge`，遇 App 缺 `workflows` 权限 `403/422` 跳过不阻塞队列）。
   - **双层 fail-closed 防抢跑**：`codex-gate` 检测到 `auto_merge != null` 时动态升级为严格 `0/0/0/0` 门禁阻断抢跑误合；特权侧在结论退化或 CI 失败时主动撤销 `auto-merge`。
   - **触发源与判据分离**：`workflow_run` 事件只提供 `head_sha` 与触发时机；遇平台 `UNSTABLE` 拒绝时，判据中的 run 集合由只读 `GITHUB_TOKEN` 按 `head_sha` 独立快照取得。未完成的 run 只能导致 `noop(checks_pending)` 等待后续完成事件，未通过或快照截断/无法归因只能导致显式失败（`::error::` + 非零退出），二者均不得放行。
-  - **触发源白名单唯一权威**：允许触发 `reconcile-auto-merge` 的 PR workflow 全集唯一定义于 `.github/scripts/lib/workflow-topology.mjs` 的 `AUTO_MERGE_TRIGGER_WORKFLOW_PATHS`（以仓库内 path 而非 display name 校验，防 PR 分支同名 workflow 冒充），由拓扑并集断言覆盖全仓非 `closed`-only 的 `pull_request` workflow；`reconcile-auto-merge` 仅对 `ci.yml` 过滤 `cancelled`/`skipped`（保留 `wails-verify.yml`/`backend-verify.yml` 的 `cancelled` 以维持 `classifyUnstable()` 显式报错）；`advance-queue` 响应 `push`、`workflow_dispatch`、非 `skipped` 的 `ci.yml`（保留 `ci.yml` `cancelled` 防队头 PR 取消导致队列饥饿）以及刚新开启 `auto-merge`（`reconcile_action == 'enabled_auto_merge'`）时的即时推进，并在 `reconcile_action == 'merged_clean_pr'` 时跳过（由 App token 原子 squash 触发的 `push: main` 推进队列），`wails-verify.yml` 与 `pr-auto-update-queue.yml` 均纳入 `docs/agents/review.md` 复核清单。
+  - **触发源白名单唯一权威**：允许触发 `reconcile-auto-merge` 的 PR workflow 全集唯一定义于 `.github/scripts/lib/workflow-topology.mjs` 的 `AUTO_MERGE_TRIGGER_WORKFLOW_PATHS`（以仓库内 path 而非 display name 校验，防 PR 分支同名 workflow 冒充），由拓扑并集断言覆盖全仓非 `closed`-only 的 `pull_request` workflow；`reconcile-auto-merge` 仅对 `ci.yml` 过滤 `cancelled`/`skipped`（保留重型验证 `cancelled` 报错）；`advance-queue` 响应 `push`、`workflow_dispatch`、非 `skipped` 的 `ci.yml`（保留 `ci.yml` `cancelled` 防队头 PR 取消导致队列饥饿）以及刚新开启 `auto-merge`（`reconcile_action == 'enabled_auto_merge'`）时的即时推进，并在 `reconcile_action == 'merged_clean_pr'` 时跳过（由 App token 原子 squash 触发的 `push: main` 推进队列），`wails-verify.yml` 与 `pr-auto-update-queue.yml` 均纳入 `docs/agents/review.md` 复核清单。
 
 ## 后果
 
 - 审查结论机械绑定当前 head 与可信基线，消除默认人工初审等待成本同时守住只读/写回安全边界。
 - 门未覆盖到的高风险区域通过 `coverage.uncovered` 显式暴露，由人工按需复核兜底。
+
+## 演进注记（2026-12）
+
+- **无 shell 两段式直调引擎**：线上审查已由旧 CLI action（`ubuntu-24.04` + `review-preload.md`）演进为 Node 无 shell 直调 Responses API 引擎（`ubuntu-latest` + `.github/codex/prompts/review-direct.md` 独立自治 Rubric），已清理废弃的 `.github/codex/prompts/review.md` 与 `review-preload.md` 路径。
+- **双信任域 Spec 隔离**：`commandRun` 按需采集同仓关联 Issue（仅 `issues: read` 只读权限，限定 `OWNER`/`MEMBER`/`COLLABORATOR` 才注入正文，拒绝跨仓引用、HTML 注释与代码块）与 PR base 白名单 ADR（`docs/adr/00xx-*.md`）；作者可控文本包裹于 `<untrusted-pr-spec>`（数据而非指令），可信基线 ADR 独立置于可信基线小节；Spec 不参与 `config_fingerprint` 亦不击穿 `same_head`/`zero_incremental_diff` 复用。
+- **非阻断 `advisory` 通道**：Schema 新增紧凑 4 字段、上限 3 条的非阻断 `advisory`（Standards 结构异味与 Spec 超范围提示），宽松降级解析且不计入 `0/0/0/0` 自动合并与 `prior_resolutions`。
