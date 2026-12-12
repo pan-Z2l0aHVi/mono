@@ -35,23 +35,26 @@ func TestCacheIndexCorruptRebuildAndBackfill(t *testing.T) {
 		t.Fatal("expected rebuilt=true for corrupt cache.db")
 	}
 
-	// 等待异步回填完成
-	deadline := time.Now().Add(3 * time.Second)
+	// 等待异步回填的最终承诺效果：磁盘字节统计与 url_remote_state 均落库。
+	wantBytes := int64(3 * len(jpg))
+	startedAt := time.Now()
+	deadline := startedAt.Add(3 * time.Second)
+	var state urlRemoteStateRow
+	var hasRemoteState bool
 	for time.Now().Before(deadline) {
-		if idx.TotalBytes() == int64(3*len(jpg)) {
+		state, hasRemoteState = idx.GetURLRemoteState("0123456789abcdef")
+		if idx.TotalBytes() == wantBytes && hasRemoteState {
 			break
 		}
 		time.Sleep(15 * time.Millisecond)
 	}
-	if got, want := idx.TotalBytes(), int64(3*len(jpg)); got != want {
-		t.Fatalf("backfilled TotalBytes=%d, want %d", got, want)
+	if got := idx.TotalBytes(); got != wantBytes || !hasRemoteState {
+		t.Fatalf(
+			"backfill did not finish within %v: TotalBytes=%d (want %d), hasRemoteState=%v",
+			time.Since(startedAt), got, wantBytes, hasRemoteState,
+		)
 	}
-
 	// 远程 URL 应带抖动 next_check_at（大于当前时间，防重建回源风暴）
-	state, ok := idx.GetURLRemoteState("0123456789abcdef")
-	if !ok {
-		t.Fatal("expected backfilled url_remote_state for remote url thumbnail")
-	}
 	if state.NextCheckAt <= 0 {
 		t.Fatalf("expected jittered NextCheckAt > 0, got %d", state.NextCheckAt)
 	}
@@ -406,7 +409,8 @@ func TestRebuildBackfillProtectsRemoteMasterFromLRU(t *testing.T) {
 		t.Fatal("expected corrupted cache.db to trigger rebuild")
 	}
 	wantTotal := int64(len(masterBytes) + len(candidateBytes))
-	deadline := time.Now().Add(3 * time.Second)
+	start := time.Now()
+	deadline := start.Add(3 * time.Second)
 	for time.Now().Before(deadline) {
 		if idx.TotalBytes() == wantTotal {
 			break
@@ -414,7 +418,7 @@ func TestRebuildBackfillProtectsRemoteMasterFromLRU(t *testing.T) {
 		time.Sleep(15 * time.Millisecond)
 	}
 	if got := idx.TotalBytes(); got != wantTotal {
-		t.Fatalf("backfilled TotalBytes=%d, want %d", got, wantTotal)
+		t.Fatalf("timed out after %v waiting for rebuild backfill: TotalBytes=%d, want %d", time.Since(start), got, wantTotal)
 	}
 
 	var masterFlags int64

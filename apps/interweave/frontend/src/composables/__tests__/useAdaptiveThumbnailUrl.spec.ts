@@ -1,5 +1,6 @@
 /* oxlint-disable react-hooks/rules-of-hooks */
 // @vitest-environment jsdom
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { defineComponent, h, nextTick, ref, createApp } from 'vue'
 
@@ -32,19 +33,20 @@ class MockResizeObserver {
       [
         {
           target,
-          contentRect: { width, height } as DOMRectReadOnly,
+          contentRect: fromPartial<DOMRectReadOnly>({ width, height }),
           borderBoxSize: [],
           contentBoxSize: [],
           devicePixelContentBoxSize: []
         }
       ],
-      this as unknown as ResizeObserver
+      fromAny<ResizeObserver, unknown>(this)
     )
   }
 }
 
 describe('useAdaptiveThumbnailUrl', () => {
   const origResizeObserver = window.ResizeObserver
+  const origDevicePixelRatio = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio')
 
   beforeEach(() => {
     vi.useFakeTimers()
@@ -66,6 +68,11 @@ describe('useAdaptiveThumbnailUrl', () => {
       configurable: true,
       value: origResizeObserver
     })
+    if (origDevicePixelRatio) {
+      Object.defineProperty(window, 'devicePixelRatio', origDevicePixelRatio)
+    } else {
+      Reflect.deleteProperty(window, 'devicePixelRatio')
+    }
     vi.useRealTimers()
     document.body.innerHTML = ''
   })
@@ -205,12 +212,12 @@ describe('useAdaptiveThumbnailUrl', () => {
     const decodePromise = new Promise<void>(resolve => {
       resolveDecode = resolve
     })
-    const fakeImg = {
+    const fakeImg = fromPartial<HTMLImageElement>({
       getAttribute: (name: string) => (name === 'src' ? nextSrc : null),
       complete: true,
       naturalWidth: 960,
       decode: () => decodePromise
-    } as unknown as HTMLImageElement
+    })
 
     syncCachedComplete(fakeImg, nextSlot)
     expect(activeSlot.value).toBe(prevActive)

@@ -142,6 +142,7 @@ func (m *Manager) StartWorker(folderID string, opts WorkerStartOptions) {
 		cancel:               wCancel,
 		cmds:                 make(chan folderCmd, 32),
 		recheckCh:            make(chan struct{}, 1),
+		ready:                make(chan struct{}),
 		done:                 make(chan struct{}),
 	}
 	m.workers[folderID] = w
@@ -269,7 +270,15 @@ type folderWorker struct {
 	cancel               context.CancelFunc
 	cmds                 chan folderCmd
 	recheckCh            chan struct{}
-	done                 chan struct{}
+	readyOnce            sync.Once
+	// ready 仅在首扫与监听注册成功、即将进入事件循环时关闭一次；早退或出错分支不会关闭 ready，等待方须同时 select done。
+	ready chan struct{}
+	done  chan struct{}
+}
+
+// markReady 标记 worker 已完成首扫与监听注册并即将进入事件循环；早退路径不调用此方法。
+func (w *folderWorker) markReady() {
+	w.readyOnce.Do(func() { close(w.ready) })
 }
 
 func (w *folderWorker) stop() {
@@ -351,6 +360,8 @@ func (w *folderWorker) run() {
 			return
 		}
 	}
+
+	w.markReady()
 
 	var debounceTimer *time.Timer
 	var debounceC <-chan time.Time
