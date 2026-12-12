@@ -31,7 +31,7 @@ const (
 	gstMapRead = 1
 
 	gstPrerollPollSlice = 100 * time.Millisecond
-	gstPrerollMaxWait   = 8 * time.Second
+	gstPrerollMaxWait   = 15 * time.Second
 	gstPullSampleWait   = 3 * time.Second
 )
 
@@ -250,7 +250,7 @@ func waitGstPreroll(ctx context.Context, gst *gstBindings, pipeline uintptr, max
 			return ErrUnsupported
 		case gstStateChangeAsync:
 			if time.Now().After(deadline) {
-				return ErrUnsupported
+				return context.DeadlineExceeded
 			}
 		default:
 			return ErrUnsupported

@@ -1,8 +1,8 @@
 import {
-  skillIconsReactDark,
+  catppuccinTypescriptReact,
+  thesvgColorVue,
   vscodeIconsFileTypeJsOfficial,
-  vscodeIconsFileTypeTypescriptOfficial,
-  vscodeIconsFileTypeVue
+  vscodeIconsFileTypeTypescriptOfficial
 } from '@greypan/web-ui/icons'
 import type { IconifyIcon } from '@iconify/types'
 
@@ -22,12 +22,12 @@ export function flavorOf(lang: string | undefined): Flavor | null {
 
 /**
  * 框架切换器的品牌图标，统一来自 `@greypan/web-ui/icons` 的 Iconify 资产：
- * - React 使用 `skill-icons:react-dark`（自带深色圆角底，浅/深色主题下都清晰可见）
- * - Vue 使用 `vscode-icons:file-type-vue`（官方双色标）
+ * - React 使用 `catppuccin:typescript-react`
+ * - Vue 使用 `thesvg-color:vue`
  */
 export const FLAVOR_ICONS: Readonly<Record<Flavor, IconifyIcon>> = {
-  vue: vscodeIconsFileTypeVue,
-  react: skillIconsReactDark
+  vue: thesvgColorVue,
+  react: catppuccinTypescriptReact
 }
 
 /** 两个图标都自带完整配色，无需宿主追加文字颜色类。 */

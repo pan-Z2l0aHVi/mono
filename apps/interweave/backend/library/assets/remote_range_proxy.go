@@ -14,6 +14,7 @@ import (
 	"mime"
 	"net"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -24,9 +25,9 @@ import (
 const (
 	rangeProxyPathPrefix         = "/t/"
 	rangeProxyTokenBytes         = 32
-	rangeProxyDefaultMaxBytes    = 12 << 20 // 12 MiB
-	rangeProxyDefaultMaxRequests = 32
-	rangeProxyDefaultTimeout     = 10 * time.Second
+	rangeProxyDefaultMaxBytes    = 24 << 20 // 24 MiB
+	rangeProxyDefaultMaxRequests = 64
+	rangeProxyDefaultTimeout     = 20 * time.Second
 	rangeProxyReadHeaderTimeout  = 5 * time.Second
 	rangeProxyIdleTimeout        = 30 * time.Second
 	rangeProxyShutdownTimeout    = 300 * time.Millisecond
@@ -71,7 +72,12 @@ var allowedProgressiveVideoMIMEs = map[string]struct{}{
 	"video/mp2t":               {},
 	"video/x-flv":              {},
 	"video/x-ms-wmv":           {},
+	"video/x-m4v":              {},
+	"video/3gpp":               {},
+	"video/3gpp2":              {},
+	"application/mp4":          {},
 	"application/octet-stream": {},
+	"binary/octet-stream":      {},
 	"":                         {},
 }
 
@@ -108,6 +114,15 @@ func (s *RangeProxySession) DeterministicFailure() bool {
 		return false
 	}
 	return s.state.deterministicFailure.Load()
+}
+
+// PersistentFailure 报告该会话是否触发了可跨重启持久化负缓存的永久性失败（仅限 404/410、非视频 MIME 或非视频魔数）；
+// 403（可能为签名过期或防盗链瞬时拒绝）、预算耗尽与 ETag 漂移不属于持久化失败。
+func (s *RangeProxySession) PersistentFailure() bool {
+	if s == nil || s.state == nil {
+		return false
+	}
+	return s.state.persistentFailure.Load()
 }
 
 // RangeUnsupported 报告上游源是否声明不支持字节 Range 请求（如 Accept-Ranges: none 或非零 Range 返回 200）。
@@ -155,10 +170,14 @@ type rangeProxySessionState struct {
 	localHits         atomic.Int64
 
 	deterministicFailure atomic.Bool
+	persistentFailure    atomic.Bool
 	rangeUnsupported     atomic.Bool
 	budgetExhausted      atomic.Bool
 	lastUpstreamStatus   atomic.Int32
 	lastUpstreamErr      atomic.Value // string
+
+	resolvedMu  sync.RWMutex
+	resolvedURL string
 
 	identityMu         sync.Mutex
 	identityLocked     bool
@@ -411,12 +430,6 @@ func (p *RemoteRangeProxy) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		cancelReq()
 	}()
 
-	upReq, err := http.NewRequestWithContext(reqCtx, r.Method, sess.targetURL, nil)
-	if err != nil {
-		http.Error(w, http.StatusText(http.StatusBadGateway), http.StatusBadGateway)
-		return
-	}
-	upReq.Header.Set("User-Agent", p.userAgent)
 	clientRange := strings.TrimSpace(r.Header.Get("Range"))
 	var (
 		expandedPrefixProbe bool
@@ -428,16 +441,52 @@ func (p *RemoteRangeProxy) serveHTTP(w http.ResponseWriter, r *http.Request) {
 			requestedPrefixEnd = end
 		}
 	}
-	if expandedPrefixProbe {
-		upReq.Header.Set("Range", fmt.Sprintf("bytes=0-%d", rangeProxyMagicPeekBytes-1))
-	} else if clientRange != "" {
-		upReq.Header.Set("Range", clientRange)
+
+	buildUpstreamReq := func(target string) (*http.Request, error) {
+		upReq, reqErr := http.NewRequestWithContext(reqCtx, r.Method, target, nil)
+		if reqErr != nil {
+			return nil, reqErr
+		}
+		upReq.Header.Set("User-Agent", p.userAgent)
+		upReq.Header.Set("Accept", "*/*")
+		upReq.Header.Set("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8")
+		if ref := originRefererForTarget(sess.targetURL, target); ref != "" {
+			upReq.Header.Set("Referer", ref)
+		}
+		if expandedPrefixProbe {
+			upReq.Header.Set("Range", fmt.Sprintf("bytes=0-%d", rangeProxyMagicPeekBytes-1))
+		} else if clientRange != "" {
+			upReq.Header.Set("Range", clientRange)
+		}
+		if ifRange := strings.TrimSpace(r.Header.Get("If-Range")); ifRange != "" {
+			upReq.Header.Set("If-Range", ifRange)
+		}
+		return upReq, nil
 	}
-	if ifRange := strings.TrimSpace(r.Header.Get("If-Range")); ifRange != "" {
-		upReq.Header.Set("If-Range", ifRange)
+
+	upstreamURL, usedResolved := sess.currentUpstreamURL()
+	upReq, err := buildUpstreamReq(upstreamURL)
+	if err != nil {
+		http.Error(w, http.StatusText(http.StatusBadGateway), http.StatusBadGateway)
+		return
 	}
 
 	upResp, err := p.client.Do(upReq)
+	needResolvedFallback := usedResolved && (err != nil ||
+		upResp.StatusCode == http.StatusUnauthorized ||
+		upResp.StatusCode == http.StatusForbidden ||
+		upResp.StatusCode == http.StatusNotFound ||
+		upResp.StatusCode == http.StatusGone)
+	if needResolvedFallback {
+		// 缓存的重定向边缘节点不可达或签名失效时，清空缓存并回退原始入口重试一次。
+		if upResp != nil && upResp.Body != nil {
+			_ = upResp.Body.Close()
+		}
+		sess.clearResolvedURL()
+		if retryReq, retryBuildErr := buildUpstreamReq(sess.targetURL); retryBuildErr == nil {
+			upResp, err = p.client.Do(retryReq)
+		}
+	}
 	if err != nil {
 		sess.lastUpstreamErr.Store(err.Error())
 		http.Error(w, http.StatusText(http.StatusBadGateway), http.StatusBadGateway)
@@ -446,12 +495,19 @@ func (p *RemoteRangeProxy) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	sess.lastUpstreamStatus.Store(int32(upResp.StatusCode))
 	defer upResp.Body.Close()
 
-	// 绝不透传上游 3xx Location 给本机原生客户端；超过 3 跳重定向或非白名单状态统一拦截。
+	// 绝不透传上游 3xx Location 给本机原生客户端；超过跳数上限或非白名单状态统一拦截。
 	switch upResp.StatusCode {
 	case http.StatusOK, http.StatusPartialContent, http.StatusRequestedRangeNotSatisfiable:
-		// allowed
-	case http.StatusForbidden, http.StatusNotFound, http.StatusGone:
+		if upResp.Request != nil && upResp.Request.URL != nil {
+			sess.cacheResolvedURL(upResp.Request.URL.String())
+		}
+	case http.StatusForbidden:
 		sess.deterministicFailure.Store(true)
+		http.Error(w, http.StatusText(upResp.StatusCode), upResp.StatusCode)
+		return
+	case http.StatusNotFound, http.StatusGone:
+		sess.deterministicFailure.Store(true)
+		sess.persistentFailure.Store(true)
 		http.Error(w, http.StatusText(upResp.StatusCode), upResp.StatusCode)
 		return
 	default:
@@ -467,6 +523,7 @@ func (p *RemoteRangeProxy) serveHTTP(w http.ResponseWriter, r *http.Request) {
 
 	if !isAllowedProgressiveVideoMIME(upResp.Header.Get("Content-Type")) {
 		sess.deterministicFailure.Store(true)
+		sess.persistentFailure.Store(true)
 		http.Error(w, http.StatusText(http.StatusUnsupportedMediaType), http.StatusUnsupportedMediaType)
 		return
 	}
@@ -524,13 +581,14 @@ func (p *RemoteRangeProxy) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		if !isAllowedProgressiveVideoMagic(peeked) {
 			sess.deterministicFailure.Store(true)
+			sess.persistentFailure.Store(true)
 			cancelReq()
 			http.Error(w, http.StatusText(http.StatusUnsupportedMediaType), http.StatusUnsupportedMediaType)
 			return
 		}
 	}
 
-	if expandedPrefixProbe && (upResp.StatusCode == http.StatusPartialContent || (upResp.StatusCode == http.StatusOK && upResp.ContentLength > 0)) {
+	if expandedPrefixProbe && (upResp.StatusCode == http.StatusPartialContent || upResp.StatusCode == http.StatusOK) {
 		if len(peeked) == 0 {
 			sess.deterministicFailure.Store(true)
 			cancelReq()
@@ -544,8 +602,10 @@ func (p *RemoteRangeProxy) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		var cr string
 		if upResp.StatusCode == http.StatusPartialContent {
 			cr = rewriteZeroPrefixContentRange(upResp.Header.Get("Content-Range"), clientEnd)
-		} else {
+		} else if upResp.ContentLength > 0 {
 			cr = "bytes 0-" + strconv.FormatInt(clientEnd, 10) + "/" + strconv.FormatInt(upResp.ContentLength, 10)
+		} else {
+			cr = "bytes 0-" + strconv.FormatInt(clientEnd, 10) + "/*"
 		}
 		if cr == "" {
 			sess.deterministicFailure.Store(true)
@@ -609,6 +669,46 @@ func (p *RemoteRangeProxy) lookupSessionConstantTime(token string) *rangeProxySe
 		}
 	}
 	return matched
+}
+
+func (s *rangeProxySessionState) currentUpstreamURL() (string, bool) {
+	s.resolvedMu.RLock()
+	defer s.resolvedMu.RUnlock()
+	if s.resolvedURL != "" {
+		return s.resolvedURL, true
+	}
+	return s.targetURL, false
+}
+
+func (s *rangeProxySessionState) cacheResolvedURL(finalURL string) {
+	if finalURL == "" || finalURL == s.targetURL || !isHTTPURL(finalURL) {
+		return
+	}
+	s.resolvedMu.Lock()
+	if s.resolvedURL == "" {
+		s.resolvedURL = finalURL
+	}
+	s.resolvedMu.Unlock()
+}
+
+func (s *rangeProxySessionState) clearResolvedURL() {
+	s.resolvedMu.Lock()
+	s.resolvedURL = ""
+	s.resolvedMu.Unlock()
+}
+
+func originRefererForTarget(originURL, targetURL string) string {
+	orig, err := url.Parse(strings.TrimSpace(originURL))
+	if err != nil || orig.Scheme == "" || orig.Host == "" {
+		return ""
+	}
+	if strings.EqualFold(orig.Scheme, "https") {
+		if tgt, err := url.Parse(strings.TrimSpace(targetURL)); err == nil && strings.EqualFold(tgt.Scheme, "http") {
+			// 遵循 Referrer-Policy（strict-origin-when-cross-origin）：HTTPS 降级到 HTTP 时不发送 Referer。
+			return ""
+		}
+	}
+	return orig.Scheme + "://" + orig.Host + "/"
 }
 
 func (s *rangeProxySessionState) checkOrLockIdentity(etag, lastMod string) bool {

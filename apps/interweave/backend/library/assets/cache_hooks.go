@@ -15,6 +15,26 @@ import (
 // OfflineSourceLister 返回当前库内所有离线本地源的 source_id 集合（只读回调，不反向依赖 core/，不改 sources.available）。
 type OfflineSourceLister func(ctx context.Context) (map[string]struct{}, error)
 
+// SyncAppVersion 在应用版本变更时清空持久化的远程负缓存并重置 SWR 错误退避（同版本重启无操作）。
+// 返回值表示本次启动是否检测到应用版本变化，供上层按需回收升级残留缓存。
+func (t *ThumbnailStore) SyncAppVersion(appVersion string) bool {
+	t.ensureInit()
+	if t.cacheIdx == nil || strings.TrimSpace(appVersion) == "" {
+		return false
+	}
+	res, err := t.cacheIdx.ClearRemoteNegIfVersionChanged(t.closeCtx, appVersion)
+	if err != nil {
+		log.Printf("interweave: sync thumbnail cache app version failed: %v", err)
+		return false
+	}
+	if res.VersionChanged {
+		t.mu.Lock()
+		t.remoteNegCache = make(map[string]remoteNegEntry)
+		t.mu.Unlock()
+	}
+	return res.VersionChanged
+}
+
 // SetOfflineSourceLister 注入只读离线本地源查询回调，供 LRU 淘汰豁免使用。
 func (t *ThumbnailStore) SetOfflineSourceLister(fn OfflineSourceLister) {
 	t.ensureInit()

@@ -435,3 +435,132 @@ func TestRebuildBackfillProtectsRemoteMasterFromLRU(t *testing.T) {
 		t.Fatalf("expected non-master high-tier entry evicted, statErr=%v", statErr)
 	}
 }
+
+func TestClearRemoteNegIfVersionChanged(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
+	idx, _, err := openCacheIndex(dir, cacheIndexOptions{
+		nowFn: func() time.Time { return now },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer idx.Close(time.Second)
+
+	ctx := context.Background()
+	negHash := "abcdef0123456789"
+	swrErrHash := "1111222233334444"
+	swrUnchangedHash := "5555666677778888"
+	swrDisabledHash := "9999aaaabbbbcccc"
+
+	if err := idx.UpsertURLRemoteState(ctx, urlRemoteStateRow{
+		LocationHash: negHash,
+		UpstreamETag: `"v1"`,
+		LastModified: "Mon, 01 Jun 2026 00:00:00 GMT",
+		ContentHash:  "sha256-aaa",
+		NegUntil:     now.Add(time.Hour).UnixMilli(),
+		FailReason:   "status_404",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// SWR 错误退避（24h）：应在版本升级时重置 backoff_sec 与 next_check_at，保留验证器。
+	if err := idx.UpsertURLRemoteState(ctx, urlRemoteStateRow{
+		LocationHash: swrErrHash,
+		UpstreamETag: `"v2"`,
+		ContentHash:  "sha256-bbb",
+		NextCheckAt:  now.Add(swrErrorBackoffMax).UnixMilli(),
+		BackoffSec:   int64(swrErrorBackoffMax / time.Second),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// SWR 正常未变更退避（7d）：升级时应保留。
+	unchangedNext := now.Add(swrUnchangedBackoffFirst).UnixMilli()
+	if err := idx.UpsertURLRemoteState(ctx, urlRemoteStateRow{
+		LocationHash: swrUnchangedHash,
+		NextCheckAt:  unchangedNext,
+		BackoffSec:   int64(swrUnchangedBackoffFirst / time.Second),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// immutable 禁用 SWR 行：升级时应保留。
+	disabledNext := now.Add(maxSWRInterval).UnixMilli()
+	if err := idx.UpsertURLRemoteState(ctx, urlRemoteStateRow{
+		LocationHash: swrDisabledHash,
+		NextCheckAt:  disabledNext,
+		BackoffSec:   int64(swrErrorBackoffFirst / time.Second),
+		SWRDisabled:  true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// 首次升级自未记录 app_version 的旧库：清空负缓存 + 重置 SWR 错误退避。
+	res, err := idx.ClearRemoteNegIfVersionChanged(ctx, "0.1.5")
+	if err != nil {
+		t.Fatalf("ClearRemoteNegIfVersionChanged(0.1.5): %v", err)
+	}
+	if !res.VersionChanged || res.ClearedNeg != 1 || res.ResetSWRErrors != 1 {
+		t.Fatalf("unexpected result: %+v", res)
+	}
+	state, ok := idx.GetURLRemoteState(negHash)
+	if !ok || state.NegUntil != 0 || state.FailReason != "" || state.UpstreamETag != `"v1"` || state.ContentHash != "sha256-aaa" {
+		t.Fatalf("unexpected negHash state after upgrade: ok=%v state=%+v", ok, state)
+	}
+	errState, ok := idx.GetURLRemoteState(swrErrHash)
+	if !ok || errState.BackoffSec != 0 || errState.NextCheckAt != 0 || errState.UpstreamETag != `"v2"` || errState.ContentHash != "sha256-bbb" {
+		t.Fatalf("expected SWR error backoff reset with validators preserved, got ok=%v state=%+v", ok, errState)
+	}
+	unchangedState, _ := idx.GetURLRemoteState(swrUnchangedHash)
+	if unchangedState.NextCheckAt != unchangedNext || unchangedState.BackoffSec != int64(swrUnchangedBackoffFirst/time.Second) {
+		t.Fatalf("expected 7d unchanged backoff preserved, got %+v", unchangedState)
+	}
+	disabledState, _ := idx.GetURLRemoteState(swrDisabledHash)
+	if !disabledState.SWRDisabled || disabledState.NextCheckAt != disabledNext {
+		t.Fatalf("expected swr_disabled row preserved, got %+v", disabledState)
+	}
+
+	// 同版本重启：不清空新写入的负缓存与 SWR 错误退避。
+	negUntil := now.Add(time.Hour).UnixMilli()
+	if err := idx.RecordRemoteNeg(ctx, negHash, time.UnixMilli(negUntil), "unsupported"); err != nil {
+		t.Fatal(err)
+	}
+	errNext := now.Add(swrErrorBackoffFirst).UnixMilli()
+	if err := idx.UpsertURLRemoteState(ctx, urlRemoteStateRow{
+		LocationHash: swrErrHash,
+		NextCheckAt:  errNext,
+		BackoffSec:   int64(swrErrorBackoffFirst / time.Second),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	res, err = idx.ClearRemoteNegIfVersionChanged(ctx, "0.1.5")
+	if err != nil {
+		t.Fatalf("ClearRemoteNegIfVersionChanged(same 0.1.5): %v", err)
+	}
+	if res.VersionChanged || res.ClearedNeg != 0 || res.ResetSWRErrors != 0 {
+		t.Fatalf("expected no-op on same version, got %+v", res)
+	}
+	state, _ = idx.GetURLRemoteState(negHash)
+	if state.NegUntil != negUntil {
+		t.Fatalf("expected same-version neg cache intact, got %+v", state)
+	}
+	errState, _ = idx.GetURLRemoteState(swrErrHash)
+	if errState.NextCheckAt != errNext || errState.BackoffSec != int64(swrErrorBackoffFirst/time.Second) {
+		t.Fatalf("expected same-version SWR error backoff intact, got %+v", errState)
+	}
+
+	// 版本升级：自动清空负缓存并重置 6h SWR 错误退避。
+	res, err = idx.ClearRemoteNegIfVersionChanged(ctx, "0.1.6")
+	if err != nil {
+		t.Fatalf("ClearRemoteNegIfVersionChanged(0.1.6): %v", err)
+	}
+	if !res.VersionChanged || res.ClearedNeg != 1 || res.ResetSWRErrors != 1 {
+		t.Fatalf("unexpected upgrade result: %+v", res)
+	}
+	state, _ = idx.GetURLRemoteState(negHash)
+	if state.NegUntil != 0 || state.FailReason != "" {
+		t.Fatalf("expected upgrade to clear neg cache, got %+v", state)
+	}
+	errState, _ = idx.GetURLRemoteState(swrErrHash)
+	if errState.BackoffSec != 0 || errState.NextCheckAt != 0 {
+		t.Fatalf("expected upgrade to reset SWR error backoff, got %+v", errState)
+	}
+}

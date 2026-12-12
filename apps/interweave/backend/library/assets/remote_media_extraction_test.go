@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -349,5 +351,182 @@ func TestRemoteVideoPlatformUnsupportedNegCaches(t *testing.T) {
 	}
 	if got := extractCalls.Load(); got != 1 {
 		t.Fatalf("expected second call to hit neg cache (1 extraction call), got %d", got)
+	}
+}
+
+func TestRemoteVideo403DoesNotPersistToCacheDB(t *testing.T) {
+	dir := t.TempDir()
+	thumbs, err := NewThumbnailStore(filepath.Join(dir, "thumbs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(thumbs.Close)
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "403") {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	t.Cleanup(upstream.Close)
+
+	proxy, err := NewRemoteRangeProxy(RemoteRangeProxyOptions{Client: upstream.Client()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(proxy.Close)
+	thumbs.SetRemoteRangeProxy(proxy)
+
+	stubNativeInputExtractor(t, func(ctx context.Context, in nativethumb.Input, mode nativethumb.Mode, maxEdge int) ([]byte, error) {
+		resp, reqErr := http.Get(in.LoopbackURL)
+		if reqErr == nil {
+			resp.Body.Close()
+		}
+		return nil, nativethumb.ErrUnsupported
+	})
+
+	ctx := context.Background()
+	url403 := upstream.URL + "/token-403.mp4"
+	if _, err := thumbs.GetOrBuildURLThumbnail(ctx, "src-403", url403, storage.ResourceKindVideo, 320); !errors.Is(err, ErrUnsupportedThumbnail) {
+		t.Fatalf("403 call: err=%v, want ErrUnsupportedThumbnail", err)
+	}
+	if state, exists := thumbs.cacheIdx.GetURLRemoteState(locationHash(url403)); exists && state.NegUntil > 0 {
+		t.Fatalf("403 must not persist neg_until in cache.db, got %+v", state)
+	}
+
+	url404 := upstream.URL + "/missing-404.mp4"
+	if _, err := thumbs.GetOrBuildURLThumbnail(ctx, "src-404", url404, storage.ResourceKindVideo, 320); !errors.Is(err, ErrUnsupportedThumbnail) {
+		t.Fatalf("404 call: err=%v, want ErrUnsupportedThumbnail", err)
+	}
+	if state, exists := thumbs.cacheIdx.GetURLRemoteState(locationHash(url404)); !exists || state.NegUntil <= 0 {
+		t.Fatalf("404 must persist neg_until in cache.db, got exists=%v state=%+v", exists, state)
+	}
+}
+
+func TestRemoteVideoBurstQueueDoesNotBurnExecutionTimeout(t *testing.T) {
+	dir := t.TempDir()
+	thumbs, err := NewThumbnailStore(filepath.Join(dir, "thumbs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(thumbs.Close)
+
+	payload := makeFakeMP4(2048)
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "video/mp4")
+		http.ServeContent(w, r, "clip.mp4", time.Unix(1700000000, 0), bytes.NewReader(payload))
+	}))
+	t.Cleanup(upstream.Close)
+
+	proxy, err := NewRemoteRangeProxy(RemoteRangeProxyOptions{Client: upstream.Client()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(proxy.Close)
+	thumbs.SetRemoteRangeProxy(proxy)
+
+	stubNativeInputExtractor(t, func(ctx context.Context, in nativethumb.Input, mode nativethumb.Mode, maxEdge int) ([]byte, error) {
+		deadline, ok := ctx.Deadline()
+		if !ok {
+			return nil, errors.New("missing execution deadline")
+		}
+		// 拿到信号量槽位后才启动超时预算，因此每个任务进入执行时剩余预算应接近 remoteVideoTimeout。
+		if remaining := time.Until(deadline); remaining < remoteVideoTimeout-2*time.Second {
+			return nil, fmt.Errorf("execution timeout already burned in queue: remaining=%v", remaining)
+		}
+		time.Sleep(80 * time.Millisecond)
+		return mustJPEGBytes(t, 320, 180), nil
+	})
+
+	const total = 9
+	var wg sync.WaitGroup
+	errs := make(chan error, total)
+	for i := 0; i < total; i++ {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			loc := fmt.Sprintf("%s/burst-%d.mp4", upstream.URL, idx)
+			asset, buildErr := thumbs.GetOrBuildURLThumbnail(context.Background(), fmt.Sprintf("src-burst-%d", idx), loc, storage.ResourceKindVideo, 320)
+			if buildErr != nil {
+				errs <- fmt.Errorf("video %d: %w", idx, buildErr)
+				return
+			}
+			_ = asset.Close()
+		}(i)
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Fatal(err)
+	}
+}
+
+func TestRemoteVideoBudgetExhaustionAndTimeoutDoNotPersistToCacheDB(t *testing.T) {
+	dir := t.TempDir()
+	thumbs, err := NewThumbnailStore(filepath.Join(dir, "thumbs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(thumbs.Close)
+
+	payload := makeFakeMP4(2048)
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "video/mp4")
+		http.ServeContent(w, r, "clip.mp4", time.Unix(1700000000, 0), bytes.NewReader(payload))
+	}))
+	t.Cleanup(upstream.Close)
+
+	proxy, err := NewRemoteRangeProxy(RemoteRangeProxyOptions{
+		Client:      upstream.Client(),
+		MaxRequests: 1,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(proxy.Close)
+	thumbs.SetRemoteRangeProxy(proxy)
+
+	// Case 1: 预算耗尽（第 2 次请求触发 429）仅进内存负缓存，绝不落 cache.db。
+	stubNativeInputExtractor(t, func(ctx context.Context, in nativethumb.Input, mode nativethumb.Mode, maxEdge int) ([]byte, error) {
+		for i := 0; i < 2; i++ {
+			resp, reqErr := http.Head(in.LoopbackURL)
+			if reqErr == nil {
+				resp.Body.Close()
+			}
+		}
+		return nil, nativethumb.ErrUnsupported
+	})
+	urlBudget := upstream.URL + "/budget.mp4"
+	if _, err := thumbs.GetOrBuildURLThumbnail(context.Background(), "src-budget", urlBudget, storage.ResourceKindVideo, 320); !errors.Is(err, ErrUnsupportedThumbnail) {
+		t.Fatalf("budget call: err=%v, want ErrUnsupportedThumbnail", err)
+	}
+	if state, exists := thumbs.cacheIdx.GetURLRemoteState(locationHash(urlBudget)); exists && state.NegUntil > 0 {
+		t.Fatalf("budget exhaustion must not persist neg_until in cache.db, got %+v", state)
+	}
+
+	// Case 2: 原生抽帧内部超时（context.DeadlineExceeded 且 execCtx 未取消）仅进内存短负缓存，不落 cache.db。
+	var timeoutExtractCalls atomic.Int32
+	stubNativeInputExtractor(t, func(ctx context.Context, in nativethumb.Input, mode nativethumb.Mode, maxEdge int) ([]byte, error) {
+		timeoutExtractCalls.Add(1)
+		resp, reqErr := http.Head(in.LoopbackURL)
+		if reqErr == nil {
+			resp.Body.Close()
+		}
+		return nil, context.DeadlineExceeded
+	})
+	urlTimeout := upstream.URL + "/timeout.mp4"
+	if _, err := thumbs.GetOrBuildURLThumbnail(context.Background(), "src-timeout", urlTimeout, storage.ResourceKindVideo, 320); !errors.Is(err, ErrUnsupportedThumbnail) {
+		t.Fatalf("timeout call: err=%v, want ErrUnsupportedThumbnail", err)
+	}
+	if state, exists := thumbs.cacheIdx.GetURLRemoteState(locationHash(urlTimeout)); exists && state.NegUntil > 0 {
+		t.Fatalf("native timeout must not persist neg_until in cache.db, got %+v", state)
+	}
+	// 第二次同源请求应直接命中 5 分钟内存负缓存，不再重复触发抽帧。
+	if _, err := thumbs.GetOrBuildURLThumbnail(context.Background(), "src-timeout", urlTimeout, storage.ResourceKindVideo, 320); !errors.Is(err, ErrUnsupportedThumbnail) {
+		t.Fatalf("second timeout call: err=%v, want ErrUnsupportedThumbnail", err)
+	}
+	if got := timeoutExtractCalls.Load(); got != 1 {
+		t.Fatalf("expected native timeout to enter in-memory negative cache (1 extract call), got %d", got)
 	}
 }

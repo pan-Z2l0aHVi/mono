@@ -273,6 +273,7 @@ func run() error {
 		Fetcher:                fetcher,
 		EnableLocalMediaServer: runtime.GOOS == "windows",
 		IsProduction:           isProductionBuild,
+		AppVersion:             version,
 	})
 	if err != nil {
 		return err
@@ -449,7 +450,11 @@ func run() error {
 		QuitApp:      requestAppQuit,
 		Locale:       settingsService.ResolvedLocale,
 	})
-	go updaterCtrl.CleanupStaleCache()
+	if rt.AppVersionChanged() {
+		go updaterCtrl.CleanupAllStaleCache()
+	} else {
+		go updaterCtrl.CleanupStaleCache()
+	}
 
 	desktopShell := shell.NewDesktopShell(
 		host,

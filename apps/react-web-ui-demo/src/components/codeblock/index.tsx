@@ -153,7 +153,7 @@ function Codeblock({ nodes, preview, variants, switchLabel }: CodeblockProps) {
           <div
             className={
               collapsible && expanded
-                ? 'sticky top-[52px] z-10 flex flex-wrap items-center justify-between gap-3 rounded-t-[var(--codeblock-radius)] border-b border-(--wui-color-border) bg-(--wui-color-page) p-3'
+                ? 'sticky top-[52px] z-10 flex flex-wrap items-center justify-between gap-3 rounded-t-[var(--codeblock-radius)] bg-(--wui-color-page) p-3'
                 : 'relative z-10 flex flex-wrap items-center justify-between gap-3 rounded-t-[var(--codeblock-radius)] p-3'
             }
           >

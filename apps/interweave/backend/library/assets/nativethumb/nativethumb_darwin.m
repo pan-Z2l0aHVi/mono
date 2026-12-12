@@ -230,6 +230,7 @@ void *iw_start_video_thumb(const char *pathOrURL, int isURL, int maxEdge, double
                         if (primary > 1.0) primary = 1.0;
                         [times addObject:[NSValue valueWithCMTime:CMTimeMakeWithSeconds(primary, 600)]];
                         double fallback = (sec >= 4.0) ? (sec * 0.25) : 0.0;
+                        if (fallback > 3.0) fallback = 3.0;
                         if (fallback != primary) {
                             [times addObject:[NSValue valueWithCMTime:CMTimeMakeWithSeconds(fallback, 600)]];
                         }

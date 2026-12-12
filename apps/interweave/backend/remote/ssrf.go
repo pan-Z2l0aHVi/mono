@@ -1,4 +1,4 @@
-// cspell:ignore CGNAT SIIT
+// cspell:ignore CGNAT SIIT Mihomo NXDOMAIN
 
 package remote
 
@@ -19,7 +19,13 @@ import (
 // ErrSSRFBlocked 表示目标 URL 或其解析出的 IP 命中受限内网/环回/保留网段或非法协议。
 var ErrSSRFBlocked = errors.New("outbound request blocked by SSRF policy")
 
-const maxSSRFRedirects = 3
+const (
+	maxSSRFRedirects       = 3
+	maxRangeProxyRedirects = 8
+)
+
+// tunFakeIPPrefix 对应 RFC 2544 网段，桌面端 Clash/Mihomo/Surge/Sing-box 等 TUN Fake-IP 模式普遍使用该网段映射域名。
+var tunFakeIPPrefix = netip.MustParsePrefix("198.18.0.0/15")
 
 var blockedPrefixes = mustParsePrefixes(
 	"0.0.0.0/8",       // RFC 1122 "this network"
@@ -89,14 +95,30 @@ func NewSSRFSafeClient(timeout time.Duration) *http.Client {
 	return newSSRFSafeClientWithLookup(timeout, nil, nil)
 }
 
-func newSSRFSafeClientWithLookup(
-	timeout time.Duration,
+func isDisallowedLocalHost(host string) bool {
+	h := strings.ToLower(strings.TrimSpace(host))
+	return h == "localhost" || strings.HasSuffix(h, ".localhost") || strings.HasSuffix(h, ".local")
+}
+
+func newSSRFCheckRedirect(maxRedirects int) func(*http.Request, []*http.Request) error {
+	return func(req *http.Request, via []*http.Request) error {
+		if len(via) > maxRedirects {
+			return fmt.Errorf("%w: too many redirects (max %d)", ErrSSRFBlocked, maxRedirects)
+		}
+		scheme := strings.ToLower(strings.TrimSpace(req.URL.Scheme))
+		if scheme != "http" && scheme != "https" {
+			return fmt.Errorf("%w: disallowed redirect scheme %q", ErrSSRFBlocked, req.URL.Scheme)
+		}
+		return nil
+	}
+}
+
+func newSSRFDirectTransport(
 	lookup ipLookupFunc,
 	dialer *net.Dialer,
-) *http.Client {
-	if timeout <= 0 {
-		timeout = 8 * time.Second
-	}
+	disableCompression bool,
+	resolvedIPValidator func(net.IP) error,
+) *http.Transport {
 	if lookup == nil {
 		lookup = net.DefaultResolver.LookupIPAddr
 	}
@@ -106,9 +128,13 @@ func newSSRFSafeClientWithLookup(
 			KeepAlive: 30 * time.Second,
 		}
 	}
+	if resolvedIPValidator == nil {
+		resolvedIPValidator = ValidatePublicIP
+	}
 
-	transport := &http.Transport{
+	return &http.Transport{
 		Proxy:                 nil, // 显式禁止环境变量代理穿透内网拦截
+		DisableCompression:    disableCompression,
 		ForceAttemptHTTP2:     true,
 		MaxIdleConns:          16,
 		IdleConnTimeout:       30 * time.Second,
@@ -119,7 +145,10 @@ func newSSRFSafeClientWithLookup(
 			if err != nil {
 				return nil, fmt.Errorf("%w: invalid address %q", ErrSSRFBlocked, addr)
 			}
-			// 字面量 IP 直接校验；域名先解析再校验全部返回的 IP。
+			if isDisallowedLocalHost(host) {
+				return nil, fmt.Errorf("%w: disallowed local host %q", ErrSSRFBlocked, host)
+			}
+			// 字面量 IP 始终走 ValidatePublicIP；域名先解析再按策略校验全部返回的 IP。
 			var validIPs []net.IP
 			if parsed := net.ParseIP(host); parsed != nil {
 				if err := ValidatePublicIP(parsed); err != nil {
@@ -136,7 +165,7 @@ func newSSRFSafeClientWithLookup(
 				}
 				validIPs = make([]net.IP, 0, len(addrs))
 				for _, ipAddr := range addrs {
-					if err := ValidatePublicIP(ipAddr.IP); err != nil {
+					if err := resolvedIPValidator(ipAddr.IP); err != nil {
 						return nil, err
 					}
 					validIPs = append(validIPs, ipAddr.IP)
@@ -154,20 +183,20 @@ func newSSRFSafeClientWithLookup(
 			return nil, lastErr
 		},
 	}
+}
 
+func newSSRFSafeClientWithLookup(
+	timeout time.Duration,
+	lookup ipLookupFunc,
+	dialer *net.Dialer,
+) *http.Client {
+	if timeout <= 0 {
+		timeout = 8 * time.Second
+	}
 	return &http.Client{
-		Timeout:   timeout,
-		Transport: transport,
-		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			if len(via) > maxSSRFRedirects {
-				return fmt.Errorf("%w: too many redirects (max %d)", ErrSSRFBlocked, maxSSRFRedirects)
-			}
-			scheme := strings.ToLower(strings.TrimSpace(req.URL.Scheme))
-			if scheme != "http" && scheme != "https" {
-				return fmt.Errorf("%w: disallowed redirect scheme %q", ErrSSRFBlocked, req.URL.Scheme)
-			}
-			return nil
-		},
+		Timeout:       timeout,
+		Transport:     newSSRFDirectTransport(lookup, dialer, false, ValidatePublicIP),
+		CheckRedirect: newSSRFCheckRedirect(maxSSRFRedirects),
 	}
 }
 
@@ -184,23 +213,44 @@ func ValidateTargetURL(ctx context.Context, rawURL *url.URL) error {
 	return validateTargetURLWithLookup(ctx, rawURL, net.DefaultResolver.LookupIPAddr)
 }
 
-func validateTargetURLWithLookup(ctx context.Context, rawURL *url.URL, lookup ipLookupFunc) error {
+// validateRangeResolvedIP 专供 RangeProxy 域名解析结果校验：
+// 在严格拦截环回/私网/链路本地/保留段的基础上，放行域名解析出的 TUN Fake-IP（198.18.0.0/15）；
+// 字面量 IP 仍走 ValidatePublicIP，不允许直接请求 http://198.18.x.x。
+func validateRangeResolvedIP(ip net.IP) error {
+	if err := ValidatePublicIP(ip); err != nil {
+		if addr, ok := netip.AddrFromSlice(ip); ok && tunFakeIPPrefix.Contains(addr.Unmap()) {
+			return nil
+		}
+		return err
+	}
+	return nil
+}
+
+func validateTargetURLSyntaxAndLiteralIP(rawURL *url.URL) (host string, isLiteralIP bool, err error) {
 	if rawURL == nil {
-		return fmt.Errorf("%w: nil target URL", ErrSSRFBlocked)
+		return "", false, fmt.Errorf("%w: nil target URL", ErrSSRFBlocked)
 	}
 	scheme := strings.ToLower(strings.TrimSpace(rawURL.Scheme))
 	if scheme != "http" && scheme != "https" {
-		return fmt.Errorf("%w: disallowed scheme %q", ErrSSRFBlocked, rawURL.Scheme)
+		return "", false, fmt.Errorf("%w: disallowed scheme %q", ErrSSRFBlocked, rawURL.Scheme)
 	}
-	host := strings.ToLower(strings.TrimSpace(rawURL.Hostname()))
+	host = strings.ToLower(strings.TrimSpace(rawURL.Hostname()))
 	if host == "" {
-		return fmt.Errorf("%w: empty host", ErrSSRFBlocked)
+		return "", false, fmt.Errorf("%w: empty host", ErrSSRFBlocked)
 	}
-	if host == "localhost" || strings.HasSuffix(host, ".localhost") || strings.HasSuffix(host, ".local") {
-		return fmt.Errorf("%w: disallowed local host %q", ErrSSRFBlocked, host)
+	if isDisallowedLocalHost(host) {
+		return "", false, fmt.Errorf("%w: disallowed local host %q", ErrSSRFBlocked, host)
 	}
 	if parsed := net.ParseIP(host); parsed != nil {
-		return ValidatePublicIP(parsed)
+		return host, true, ValidatePublicIP(parsed)
+	}
+	return host, false, nil
+}
+
+func validateTargetURLWithLookup(ctx context.Context, rawURL *url.URL, lookup ipLookupFunc) error {
+	host, isLiteralIP, err := validateTargetURLSyntaxAndLiteralIP(rawURL)
+	if err != nil || isLiteralIP {
+		return err
 	}
 	if lookup == nil {
 		lookup = net.DefaultResolver.LookupIPAddr
@@ -221,29 +271,57 @@ func validateTargetURLWithLookup(ctx context.Context, rawURL *url.URL, lookup ip
 }
 
 type ssrfProxyPrecheckTransport struct {
-	base   http.RoundTripper
-	lookup ipLookupFunc
+	proxied http.RoundTripper
+	direct  http.RoundTripper
+	proxy   ProxyFunc
+	lookup  ipLookupFunc
 }
 
 func (t *ssrfProxyPrecheckTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	if err := validateTargetURLWithLookup(req.Context(), req.URL, t.lookup); err != nil {
+	// 无论是否命中系统代理，都先强校验协议、localhost/.local 与字面量 IP。
+	host, isLiteralIP, err := validateTargetURLSyntaxAndLiteralIP(req.URL)
+	if err != nil {
 		return nil, err
 	}
-	return t.base.RoundTrip(req)
+	// 仅在请求实际命中系统代理时才走 proxied（含 proxyfallback 单次回退直连）。
+	// 命中代理前对域名做一次尽力而为的本地 DNS 预检：若本地解析出私网/回环/链路本地 IP
+	// 则拦截（放行 TUN Fake-IP 198.18.0.0/15）；若本地解析失败则放行给代理执行远端解析。
+	if t.proxy != nil {
+		if proxyURL, err := t.proxy(req); err == nil && proxyURL != nil {
+			if !isLiteralIP {
+				lookup := t.lookup
+				if lookup == nil {
+					lookup = net.DefaultResolver.LookupIPAddr
+				}
+				if addrs, lookupErr := lookup(req.Context(), host); lookupErr == nil {
+					for _, ipAddr := range addrs {
+						if err := validateRangeResolvedIP(ipAddr.IP); err != nil {
+							return nil, err
+						}
+					}
+				}
+			}
+			return t.proxied.RoundTrip(req)
+		}
+	}
+	// 未命中系统代理（直连/绕过列表）直接走 direct 一次，避免经 proxyfallback 重复拨号。
+	return t.direct.RoundTrip(req)
 }
 
 func (t *ssrfProxyPrecheckTransport) CloseIdleConnections() {
-	if closer, ok := t.base.(interface{ CloseIdleConnections() }); ok {
+	if closer, ok := t.proxied.(interface{ CloseIdleConnections() }); ok {
+		closer.CloseIdleConnections()
+	}
+	if closer, ok := t.direct.(interface{ CloseIdleConnections() }); ok {
 		closer.CloseIdleConnections()
 	}
 }
 
 // NewSSRFSafeRangeClient 构建专用于 RemoteRangeProxy 的受控 Range 出站客户端：
 //   - DisableCompression: true，避免自动解压破坏字节偏移与 Content-Length；
-//   - 直连路径（含代理建连失败回退直连）：沿用 DialContext 全解析 IP 校验并直连已校验字面量 IP；
-//   - 系统代理路径（proxy != nil）：放行代理服务器自身地址拨号，同时在发往代理前对初始请求与每一跳重定向
-//     强制执行目标 URL 与 DNS 预解析公网 IP 校验；
-//   - CheckRedirect 限制 <= 3 跳且每跳重检协议。
+//   - 直连路径（含代理建连失败回退直连）：DialContext 校验公网 IP 并拦截 localhost/.local（放行域名解析出的 TUN Fake-IP 198.18.0.0/15）；
+//   - 系统代理路径（proxy != nil）：强校验协议、localhost/.local 与字面量 IP，命中代理时交给代理执行远端 DNS，未命中代理时直走 direct 避免重复拨号；
+//   - CheckRedirect 限制 <= 8 跳且每跳重检协议，兼容多级 CDN 签名重定向。
 func NewSSRFSafeRangeClient(timeout time.Duration, proxy ProxyFunc) *http.Client {
 	return newSSRFSafeRangeClientWithLookup(timeout, proxy, nil, nil)
 }
@@ -254,9 +332,10 @@ func newSSRFSafeRangeClientWithLookup(
 	lookup ipLookupFunc,
 	dialer *net.Dialer,
 ) *http.Client {
-	directClient := newSSRFSafeClientWithLookup(timeout, lookup, dialer)
-	directTransport := directClient.Transport.(*http.Transport)
-	directTransport.DisableCompression = true
+	if timeout <= 0 {
+		timeout = 10 * time.Second
+	}
+	directTransport := newSSRFDirectTransport(lookup, dialer, true, validateRangeResolvedIP)
 
 	var rt http.RoundTripper = directTransport
 	if proxy != nil {
@@ -277,16 +356,17 @@ func newSSRFSafeRangeClientWithLookup(
 			ExpectContinueTimeout: 1 * time.Second,
 			DialContext:           proxyDialer.DialContext,
 		}
-		precheckedProxy := &ssrfProxyPrecheckTransport{
-			base:   rawProxyTransport,
-			lookup: lookup,
+		rt = &ssrfProxyPrecheckTransport{
+			proxied: proxyfallback.New(rawProxyTransport, directTransport),
+			direct:  directTransport,
+			proxy:   proxy,
+			lookup:  lookup,
 		}
-		rt = proxyfallback.New(precheckedProxy, directTransport)
 	}
 
 	return &http.Client{
-		Timeout:       directClient.Timeout,
+		Timeout:       timeout,
 		Transport:     rt,
-		CheckRedirect: directClient.CheckRedirect,
+		CheckRedirect: newSSRFCheckRedirect(maxRangeProxyRedirects),
 	}
 }

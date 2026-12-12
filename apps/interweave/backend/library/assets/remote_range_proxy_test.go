@@ -556,3 +556,240 @@ func TestRemoteRangeProxy_CustomUserAgent(t *testing.T) {
 		t.Fatalf("upstream User-Agent = %q, want %q", gotUA, "CustomTestUA/1.0")
 	}
 }
+
+func TestRemoteRangeProxyCachesResolvedRedirectURLAndSendsReferer(t *testing.T) {
+	payload := makeFakeMP4(4096)
+	var redirectHits atomic.Int32
+	var edgeHits atomic.Int32
+	var gotReferer atomic.Value
+	var gotAccept atomic.Value
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/get_file/") {
+			if redirectHits.Add(1) > 1 {
+				// 模拟一次性或高延迟签名跳转入口：若后续 Range 重复打入口则拒绝。
+				w.WriteHeader(http.StatusForbidden)
+				return
+			}
+			http.Redirect(w, r, "/edge/node1/clip.mp4", http.StatusFound)
+			return
+		}
+		if r.URL.Path == "/edge/node1/clip.mp4" {
+			edgeHits.Add(1)
+			gotReferer.Store(r.Header.Get("Referer"))
+			gotAccept.Store(r.Header.Get("Accept"))
+			w.Header().Set("Content-Type", "video/mp4")
+			w.Header().Set("ETag", `"edge-node-1"`)
+			http.ServeContent(w, r, "clip.mp4", time.Unix(1700000000, 0), bytes.NewReader(payload))
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	t.Cleanup(upstream.Close)
+
+	proxy, err := NewRemoteRangeProxy(RemoteRangeProxyOptions{
+		Client:      upstream.Client(),
+		MaxBytes:    16384,
+		MaxRequests: 16,
+		Timeout:     5 * time.Second,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(proxy.Close)
+
+	sess, err := proxy.Acquire(context.Background(), upstream.URL+"/get_file/51/abc/clip_1080p.mp4?v-acctoken=tok&rnd=123", ".mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sess.Release()
+
+	// 第 1 次 Range 探测（bytes=0-1）走 302 并缓存边缘节点 URL。
+	req1, _ := http.NewRequest(http.MethodGet, sess.URL, nil)
+	req1.Header.Set("Range", "bytes=0-1")
+	resp1, err := http.DefaultClient.Do(req1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body1, _ := io.ReadAll(resp1.Body)
+	resp1.Body.Close()
+	if resp1.StatusCode != http.StatusPartialContent || !bytes.Equal(body1, payload[:2]) {
+		t.Fatalf("first range probe failed: status=%d len=%d", resp1.StatusCode, len(body1))
+	}
+
+	// 第 2 次 Range 请求应直打缓存的边缘节点，不再重打 /get_file/ 入口。
+	req2, _ := http.NewRequest(http.MethodGet, sess.URL, nil)
+	req2.Header.Set("Range", "bytes=1024-2047")
+	resp2, err := http.DefaultClient.Do(req2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body2, _ := io.ReadAll(resp2.Body)
+	resp2.Body.Close()
+	if resp2.StatusCode != http.StatusPartialContent || !bytes.Equal(body2, payload[1024:2048]) {
+		t.Fatalf("second range failed: status=%d len=%d", resp2.StatusCode, len(body2))
+	}
+
+	if redirectHits.Load() != 1 {
+		t.Fatalf("expected redirect to be hit once, got %d", redirectHits.Load())
+	}
+	if edgeHits.Load() != 2 {
+		t.Fatalf("expected 2 edge hits, got %d", edgeHits.Load())
+	}
+	if got, _ := gotReferer.Load().(string); got != upstream.URL+"/" {
+		t.Fatalf("Referer=%q, want %q", got, upstream.URL+"/")
+	}
+	if got, _ := gotAccept.Load().(string); got != "*/*" {
+		t.Fatalf("Accept=%q, want */*", got)
+	}
+}
+
+func TestRemoteRangeProxy403NotPersistentVs404Persistent(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "forbidden") {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	t.Cleanup(upstream.Close)
+
+	proxy, err := NewRemoteRangeProxy(RemoteRangeProxyOptions{Client: upstream.Client()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(proxy.Close)
+
+	sess403, err := proxy.Acquire(context.Background(), upstream.URL+"/forbidden.mp4", ".mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sess403.Release()
+	resp403, err := http.Get(sess403.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp403.Body.Close()
+	if resp403.StatusCode != http.StatusForbidden || !sess403.DeterministicFailure() || sess403.PersistentFailure() {
+		t.Fatalf("403 state mismatch: status=%d det=%v persist=%v", resp403.StatusCode, sess403.DeterministicFailure(), sess403.PersistentFailure())
+	}
+
+	sess404, err := proxy.Acquire(context.Background(), upstream.URL+"/missing.mp4", ".mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sess404.Release()
+	resp404, err := http.Get(sess404.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp404.Body.Close()
+	if resp404.StatusCode != http.StatusNotFound || !sess404.DeterministicFailure() || !sess404.PersistentFailure() {
+		t.Fatalf("404 state mismatch: status=%d det=%v persist=%v", resp404.StatusCode, sess404.DeterministicFailure(), sess404.PersistentFailure())
+	}
+}
+
+func TestRemoteRangeProxyAllowsBinaryOctetStreamAndChunked200PrefixProbe(t *testing.T) {
+	payload := makeFakeMP4(4096)
+	resp, body, sess := runBytes0To1Probe(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "binary/octet-stream")
+		// 不写 Content-Length 并 Flush，触发 chunked 200 OK（ContentLength == -1）。
+		flusher, _ := w.(http.Flusher)
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(payload[:1024])
+		if flusher != nil {
+			flusher.Flush()
+		}
+	})
+	if resp.StatusCode != http.StatusPartialContent {
+		t.Fatalf("chunked 200 bytes=0-1 status=%d, want 206", resp.StatusCode)
+	}
+	if !bytes.Equal(body, payload[:2]) {
+		t.Fatalf("chunked 200 bytes=0-1 body=%x, want %x", body, payload[:2])
+	}
+	if got := resp.Header.Get("Content-Range"); got != "bytes 0-1/*" {
+		t.Fatalf("chunked 200 bytes=0-1 Content-Range=%q, want bytes 0-1/*", got)
+	}
+	if sess.DeterministicFailure() {
+		t.Fatal("valid binary/octet-stream chunked 200 must not mark deterministic failure")
+	}
+}
+
+func TestRemoteRangeProxyFallsBackToTargetWhenCachedEdgeExpiresAndDropsDowngradeReferer(t *testing.T) {
+	if got := originRefererForTarget("https://origin.example.com/get_file/v.mp4", "http://edge.example.com/v.mp4"); got != "" {
+		t.Fatalf("HTTPS->HTTP downgrade must omit Referer, got %q", got)
+	}
+	if got := originRefererForTarget("https://origin.example.com/get_file/v.mp4", "https://edge.example.com/v.mp4"); got != "https://origin.example.com/" {
+		t.Fatalf("HTTPS->HTTPS Referer=%q, want https://origin.example.com/", got)
+	}
+
+	payload := makeFakeMP4(4096)
+	var redirectCalls atomic.Int32
+	var edge1Hits atomic.Int32
+	var edge2Hits atomic.Int32
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/entry/clip.mp4":
+			if redirectCalls.Add(1) == 1 {
+				http.Redirect(w, r, "/edge1/clip.mp4", http.StatusFound)
+			} else {
+				http.Redirect(w, r, "/edge2/clip.mp4", http.StatusFound)
+			}
+		case "/edge1/clip.mp4":
+			if edge1Hits.Add(1) == 1 {
+				w.Header().Set("Content-Type", "video/mp4")
+				http.ServeContent(w, r, "clip.mp4", time.Unix(1700000000, 0), bytes.NewReader(payload))
+				return
+			}
+			// 模拟已缓存边缘节点的短时签名失效：第 2 次访问返回 403。
+			w.WriteHeader(http.StatusForbidden)
+		case "/edge2/clip.mp4":
+			edge2Hits.Add(1)
+			w.Header().Set("Content-Type", "video/mp4")
+			http.ServeContent(w, r, "clip.mp4", time.Unix(1700000000, 0), bytes.NewReader(payload))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(upstream.Close)
+
+	proxy, err := NewRemoteRangeProxy(RemoteRangeProxyOptions{Client: upstream.Client()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(proxy.Close)
+
+	sess, err := proxy.Acquire(context.Background(), upstream.URL+"/entry/clip.mp4", ".mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sess.Release()
+
+	req1, _ := http.NewRequest(http.MethodGet, sess.URL, nil)
+	req1.Header.Set("Range", "bytes=0-1")
+	resp1, err := http.DefaultClient.Do(req1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp1.Body.Close()
+	if resp1.StatusCode != http.StatusPartialContent {
+		t.Fatalf("first range status=%d, want 206", resp1.StatusCode)
+	}
+
+	// 第 2 次请求先命中缓存的 edge1 返回 403，代理应自动清空缓存并回退 /entry/clip.mp4 -> edge2 成功返回 206。
+	req2, _ := http.NewRequest(http.MethodGet, sess.URL, nil)
+	req2.Header.Set("Range", "bytes=1024-2047")
+	resp2, err := http.DefaultClient.Do(req2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body2, _ := io.ReadAll(resp2.Body)
+	_ = resp2.Body.Close()
+	if resp2.StatusCode != http.StatusPartialContent || !bytes.Equal(body2, payload[1024:2048]) {
+		t.Fatalf("fallback range failed: status=%d len=%d", resp2.StatusCode, len(body2))
+	}
+	if redirectCalls.Load() != 2 || edge1Hits.Load() != 2 || edge2Hits.Load() != 1 {
+		t.Fatalf("unexpected hit counts: redirect=%d edge1=%d edge2=%d", redirectCalls.Load(), edge1Hits.Load(), edge2Hits.Load())
+	}
+}
