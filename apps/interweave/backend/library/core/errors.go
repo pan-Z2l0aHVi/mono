@@ -33,12 +33,27 @@ var (
 	ErrConflictingTagParams = errors.New("conflicting tag parameters")
 	// 锁外探测期间目标 Source 的位置或类型发生了并发变更。
 	ErrSourceLocationDrifted = errors.New("source location changed during refresh")
+	// 本地文件不存在、为目录或不可读，拒绝用作替换/找回目标。
+	ErrFileNotServable = errors.New("file does not exist or is not readable")
+	// 当前资源已包含同一归一化位置，禁止同资源重复或自接管。
+	ErrDuplicateSourceOnResource = errors.New("source location already exists on this resource")
+	// 来源已被置空（无位置），不支持按原路径刷新或设为首选。
+	ErrEmptySourceLocation = errors.New("source has no location")
 )
 
-// LocationConflictError 表示归一化位置已存在于库内某个资源，携带已有 resourceId 供调用方串联。
+// SourceLocationConflict 描述单条与目标位置冲突的存量 Source 及其所属资源信息。
+type SourceLocationConflict struct {
+	ResourceID    string
+	ResourceTitle string
+	SourceID      string
+	Location      string
+}
+
+// LocationConflictError 表示归一化位置已存在于库内某个或多个资源，携带已有 resourceId 与完整冲突列表。
 type LocationConflictError struct {
 	ExistingResourceID string
 	Location           string
+	Conflicts          []SourceLocationConflict
 }
 
 func (e *LocationConflictError) Error() string {

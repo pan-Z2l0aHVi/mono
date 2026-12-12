@@ -288,7 +288,7 @@ export function tagClass(color: TagColor | string | null | undefined) {
 }
 
 export function sourceTypeLabel(source: ResourceSourceView) {
-  return source.type === 'file' ? '本地文件' : '网页链接'
+  return source.type === 'file' ? '本地文件' : '网络链接'
 }
 
 export function sourceTypeIcon(source: ResourceSourceView) {
@@ -296,7 +296,7 @@ export function sourceTypeIcon(source: ResourceSourceView) {
 }
 
 export function sourceTypeDisplayLabel(source: ResourceSourceView) {
-  return source.type === 'file' ? '本地文件' : '网页链接'
+  return source.type === 'file' ? '本地文件' : '网络链接'
 }
 
 export function availableFileSource(resource: ResourceView | null | undefined) {
@@ -330,7 +330,7 @@ export function primarySource(resource: ResourceView) {
 }
 
 /**
- * 选取复制/查看位置动作的目标来源：首选有效可用来源，其次任一可用来源，再次带 location 的网页链接。
+ * 选取复制/查看位置动作的目标来源：首选有效可用来源，其次任一可用来源，再次带 location 的网络链接。
  */
 export function copyableSource(resource: ResourceView | null | undefined): ResourceSourceView | null {
   if (!resource) return null
@@ -431,9 +431,14 @@ export function wallpaperCapableResource(resource: ResourceView | null | undefin
   return source.available ? resource : null
 }
 
-/** 查找资源中第一个不可用的来源（供右键菜单「找回资源」入口使用）。 */
+/** 判断来源是否已被清空为无地址占位（被强制接管后保留的空壳来源）。 */
+export function isEmptySource(source: ResourceSourceView | null | undefined): boolean {
+  return !source || !source.location.trim()
+}
+
+/** 查找资源中第一个不可用且带原始地址的来源（空占位来源走「更换资源」而非「找回资源」）。 */
 export function unavailableResourceSource(resource: ResourceView | null | undefined): ResourceSourceView | null {
-  return resource?.sources.find(source => !source.available) ?? null
+  return resource?.sources.find(source => !source.available && !isEmptySource(source)) ?? null
 }
 
 export { timestampMilliseconds }

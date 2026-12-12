@@ -69,7 +69,7 @@ func (SourceStore) ListByResources(ctx context.Context, q Queryer, resourceIDs [
 // 返回库内全部文件 Source 的位置；文件可用性监听以此为权威目标集合全量重建，
 // 因此不按批次分片。
 func (SourceStore) ListFileSourceLocations(ctx context.Context, q Queryer) ([]string, error) {
-	rows, err := q.QueryContext(ctx, `SELECT location FROM sources WHERE type = 'file'`)
+	rows, err := q.QueryContext(ctx, `SELECT location FROM sources WHERE type = 'file' AND location != ''`)
 	if err != nil {
 		return nil, err
 	}
@@ -79,7 +79,7 @@ func (SourceStore) ListFileSourceLocations(ctx context.Context, q Queryer) ([]st
 
 // 返回库内全部文件 Source 的完整模型；指纹回填等仅面向本地文件的后台任务以此为名单。
 func (SourceStore) ListFileSources(ctx context.Context, q Queryer) ([]SourceModel, error) {
-	rows, err := q.QueryContext(ctx, sourceSelectFrom+`WHERE s.type = 'file'`)
+	rows, err := q.QueryContext(ctx, sourceSelectFrom+`WHERE s.type = 'file' AND s.location != ''`)
 	if err != nil {
 		return nil, err
 	}
@@ -98,21 +98,27 @@ func (SourceStore) ListAllSources(ctx context.Context, q Queryer) ([]SourceModel
 	return collectRows(rows, scanSource)
 }
 
-// 按位置与类型反查 Source。重复 Source 不做去重（apps/interweave/AGENTS.md「重复 Source」）：
-// 同一位置天然返回全部对应记录，调用方按各自需要决定是否折叠。
+// 按位置与类型反查非空 Source（忽略空占位 location == ""）。
+// 兼容历史库中可能存在的重复记录，返回全部命中条目供冲突检测与调用方裁决。
 func (SourceStore) ListSourcesByLocations(ctx context.Context, q Queryer, srcType SourceType, locations []string) ([]SourceModel, error) {
-	if len(locations) == 0 {
+	nonEmpty := make([]string, 0, len(locations))
+	for _, location := range locations {
+		if location != "" {
+			nonEmpty = append(nonEmpty, location)
+		}
+	}
+	if len(nonEmpty) == 0 {
 		return []SourceModel{}, nil
 	}
 
-	result := make([]SourceModel, 0, len(locations))
-	for _, chunk := range chunkValues(locations, locationQueryBatch) {
+	result := make([]SourceModel, 0, len(nonEmpty))
+	for _, chunk := range chunkValues(nonEmpty, locationQueryBatch) {
 		args := make([]any, 0, len(chunk)+1)
 		args = append(args, srcType)
 		for _, location := range chunk {
 			args = append(args, location)
 		}
-		rows, err := q.QueryContext(ctx, sourceSelectFrom+`WHERE s.type = ? AND s.location IN (`+placeholders(len(chunk))+`)`, args...)
+		rows, err := q.QueryContext(ctx, sourceSelectFrom+`WHERE s.type = ? AND s.location != '' AND s.location IN (`+placeholders(len(chunk))+`)`, args...)
 		if err != nil {
 			return nil, err
 		}
@@ -139,6 +145,15 @@ func (SourceStore) Replace(ctx context.Context, q Queryer, id string, srcType So
 		SET type = ?, location = ?, available = ?, metadata_json = ?, updated_at = ?
 		WHERE id = ?
 	`, srcType, location, boolToInt(available), metadataJSON, now, id)
+}
+
+// ClearToEmptyUnavailable 将被强制接管的唯一 Source 置空失效，保留其身份、类型、顺位与首选角色作为空来源占位。
+func (SourceStore) ClearToEmptyUnavailable(ctx context.Context, q Queryer, id string, now int64) error {
+	return execAffected(ctx, q, ErrSourceNotFound, `
+		UPDATE sources
+		SET location = '', available = 0, metadata_json = '', updated_at = ?
+		WHERE id = ?
+	`, now, id)
 }
 
 // UpdateLocation 在目录内重命名/移动时原位更新文件 Source 的路径，保留顺位、首选角色与原 available（可用性翻转统一走 AvailabilityGate）。
@@ -179,6 +194,18 @@ func (SourceStore) NextPreferredID(ctx context.Context, q Queryer, resourceID st
 	var id string
 	err := q.QueryRowContext(ctx, `
 		SELECT id FROM sources WHERE resource_id = ? ORDER BY order_index ASC LIMIT 1
+	`, resourceID).Scan(&id)
+	return id, err
+}
+
+// NextPreferredNonEmptyID 优先选择非空、可用的下一个 Source，避免多来源切换首选时退回空或失效来源。
+func (SourceStore) NextPreferredNonEmptyID(ctx context.Context, q Queryer, resourceID string) (string, error) {
+	var id string
+	err := q.QueryRowContext(ctx, `
+		SELECT id FROM sources
+		WHERE resource_id = ?
+		ORDER BY (location != '') DESC, available DESC, order_index ASC
+		LIMIT 1
 	`, resourceID).Scan(&id)
 	return id, err
 }

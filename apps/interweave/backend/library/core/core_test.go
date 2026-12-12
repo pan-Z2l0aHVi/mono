@@ -183,9 +183,16 @@ func TestFindResourceLocationMatchesNormalizesBeforeComparing(t *testing.T) {
 		t.Error("expected a normalize error for a schemeless URL, got nil")
 	}
 
-	// 同一 Resource 在同一位置登记多条 Source（apps/interweave/AGENTS.md「重复 Source」）时按 Resource 去重。
-	if _, err := srcService.AddSource(ctx, view.Resource.ID, storage.SourceTypeFile, path); err != nil {
-		t.Fatalf("AddSource error: %v", err)
+	// 全局唯一约束：同一 Resource 重复登记同一位置应返回 ErrDuplicateSourceOnResource。
+	if _, err := srcService.AddSource(ctx, view.Resource.ID, storage.SourceTypeFile, path); !errors.Is(err, core.ErrDuplicateSourceOnResource) {
+		t.Fatalf("expected ErrDuplicateSourceOnResource, got: %v", err)
+	}
+	// 兼容历史库内同一 Resource 存在多条相同位置 Source 时按 Resource 去重。
+	if _, err := db.SqlDB().ExecContext(ctx,
+		`INSERT INTO sources (id, resource_id, type, location, available, is_preferred, order_index, metadata_json, created_at, updated_at) VALUES (?, ?, ?, ?, 1, 0, 1, '', 1, 1)`,
+		"legacy-dup-src", view.Resource.ID, string(storage.SourceTypeFile), view.Sources[0].Location,
+	); err != nil {
+		t.Fatalf("seed legacy duplicate source: %v", err)
 	}
 	deduped, err := resService.FindResourceLocationMatches(ctx, path, storage.SourceTypeFile)
 	if err != nil {
@@ -242,13 +249,21 @@ func TestFindResourceLocationMatchesOrdersNewestFirst(t *testing.T) {
 	ctx := context.Background()
 
 	path := tempFile(t, "shared-*.txt")
+	otherPath := tempFile(t, "shared-other-*.txt")
 	older, err := addFileResource(ctx, resService, path)
 	if err != nil {
 		t.Fatalf("addFileResource error: %v", err)
 	}
-	newer, err := addFileResource(ctx, resService, path)
+	// 全局唯一约束下直接导入同路径会被拒绝；模拟历史存量重复记录以验证排序逻辑。
+	if _, err := addFileResource(ctx, resService, path); err == nil {
+		t.Fatalf("expected duplicate CreateResource to fail with LocationConflictError")
+	}
+	newer, err := addFileResource(ctx, resService, otherPath)
 	if err != nil {
-		t.Fatalf("addFileResource error: %v", err)
+		t.Fatalf("addFileResource other error: %v", err)
+	}
+	if _, err := db.SqlDB().ExecContext(ctx, `UPDATE sources SET location = ? WHERE resource_id = ?`, older.Sources[0].Location, newer.Resource.ID); err != nil {
+		t.Fatalf("seed legacy duplicate resource location: %v", err)
 	}
 
 	for id, createdAt := range map[string]int64{older.Resource.ID: 1, newer.Resource.ID: 2} {

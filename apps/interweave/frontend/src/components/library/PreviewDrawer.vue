@@ -18,27 +18,39 @@ import ResourceThumbnail from './ResourceThumbnail.vue'
 import { useVideoPreviewShortcuts } from './useVideoPreviewShortcuts'
 import { useVideoThumbnailBackfill } from './useVideoThumbnailBackfill'
 
-const props = defineProps<{
-  open: boolean
-  resource: ResourceView | null
-  mobile: boolean
-  /** markdown 链接点击的出口：交系统浏览器打开（WebView 不自行导航）。 */
-  openExternal: (target: string) => Promise<void>
-  /** 视频播放首帧机会性回填出口；缺省时回退直接 POST。 */
-  saveThumbnail?: ((thumbnailUrl: string, jpeg: Blob) => Promise<boolean | void>) | null
-  /** 解析「打开方式」默认应用显示名；缺省时回落通用文案。 */
-  resolveDefaultOpenWith?: (resource: ResourceView) => Promise<string>
-  /** 「打开方式」默认应用的真实图标（PNG data URL）；null 时回落抽象图标。 */
-  resolveDefaultOpenWithIcon?: (resource: ResourceView) => Promise<string | null>
-  /** 系统文件管理器的真实图标（PNG data URL）；null 时回落抽象图标。 */
-  fileManagerIconUrl?: string | null
-}>()
+const previewLoadingScrimClass =
+  'absolute inset-0 z-[5] grid place-items-center bg-black/20 backdrop-blur-[2px] dark:bg-black/45'
+
+const props = withDefaults(
+  defineProps<{
+    open: boolean
+    resource: ResourceView | null
+    mobile: boolean
+    /** markdown 链接点击的出口：交系统浏览器打开（WebView 不自行导航）。 */
+    openExternal: (target: string) => Promise<void>
+    /** 视频播放首帧机会性回填出口；缺省时回退直接 POST。 */
+    saveThumbnail?: ((thumbnailUrl: string, jpeg: Blob) => Promise<boolean | void>) | null
+    /** 解析「打开方式」默认应用显示名；缺省时回落通用文案。 */
+    resolveDefaultOpenWith?: (resource: ResourceView) => Promise<string>
+    /** 「打开方式」默认应用的真实图标（PNG data URL）；null 时回落抽象图标。 */
+    resolveDefaultOpenWithIcon?: (resource: ResourceView) => Promise<string | null>
+    /** 系统文件管理器的真实图标（PNG data URL）；null 时回落抽象图标。 */
+    fileManagerIconUrl?: string | null
+    /** 是否展示「找回资源」入口（图谱页未挂载找回弹窗时传 false）。 */
+    showRecover?: boolean
+  }>(),
+  {
+    showRecover: true
+  }
+)
 
 const recoverResourceLabel = computed(() => '找回资源')
+const replaceResourceLabel = computed(() => '更换资源')
 
 const emit = defineEmits<{
   'update:open': [value: boolean]
   recover: [source: ResourceSourceView]
+  replaceSource: [source: ResourceSourceView]
   detail: [resource: ResourceView]
   showInFileManager: [source: ResourceSourceView]
   copy: [resource: ResourceView]
@@ -80,7 +92,14 @@ const moreMenuSource = computed(() => {
 const emptyStateAction = computed(() => {
   if (state.value.kind !== 'empty') return null
   const current = state.value
-  if (current.canRecover && current.source) {
+  if (current.canReplace && current.source) {
+    const source = current.source
+    return {
+      label: replaceResourceLabel.value,
+      run: () => emit('replaceSource', source)
+    }
+  }
+  if (current.canRecover && current.source && props.showRecover !== false) {
     const source = current.source
     return {
       label: recoverResourceLabel.value,
@@ -100,7 +119,7 @@ const failedPreviewAction = computed(() => {
   const resource = props.resource
   const source = session.source.value
   if (!resource || !source) return null
-  if (!resource.available && source.type === 'file') {
+  if (!resource.available && source.type === 'file' && props.showRecover !== false) {
     return {
       label: recoverResourceLabel.value,
       run: () => emit('recover', source)
@@ -240,7 +259,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           @error="session.onMediaError(state.mediaKey)"
         />
         <PreviewImageControls
-          v-if="state.status !== 'failed'"
+          v-if="state.status === 'ready'"
           :mobile="mobile"
           :can-zoom-out="imageCanZoomOut"
           :can-zoom-in="imageCanZoomIn"
@@ -252,11 +271,11 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
         />
         <div
           v-if="state.status === 'loading'"
-          class="absolute inset-0 grid place-items-center"
+          :class="previewLoadingScrimClass"
           role="status"
           aria-label="正在加载预览"
         >
-          <web-ui-spinner :size="28" />
+          <web-ui-spinner :size="44" />
         </div>
       </div>
 
@@ -292,11 +311,11 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           ></video>
           <div
             v-if="state.status === 'loading'"
-            class="absolute inset-0 grid place-items-center"
+            :class="previewLoadingScrimClass"
             role="status"
             aria-label="正在加载预览"
           >
-            <web-ui-spinner :size="28" />
+            <web-ui-spinner :size="44" />
           </div>
         </div>
       </div>
@@ -341,11 +360,11 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
         </div>
         <div
           v-if="state.status === 'loading'"
-          class="absolute inset-0 grid place-items-center"
+          :class="previewLoadingScrimClass"
           role="status"
           aria-label="正在加载预览"
         >
-          <web-ui-spinner :size="28" />
+          <web-ui-spinner :size="44" />
         </div>
       </div>
 
@@ -356,7 +375,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           role="status"
           aria-label="正在加载预览"
         >
-          <web-ui-spinner :size="28" />
+          <web-ui-spinner :size="44" />
         </div>
         <div
           v-else-if="state.kind === 'markdown' && state.status === 'failed' && state.fallbackText !== undefined"

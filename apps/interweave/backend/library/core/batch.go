@@ -92,7 +92,8 @@ func (s *Library) CreateResourceBatch(
 					continue
 				}
 				view, err := s.createResourceNoNotify(ctx, inputs[index], createConfig{
-					origin: origin,
+					origin:                origin,
+					enforceUniqueLocation: true,
 				})
 				results[index] = CreateResourceBatchResult{Index: index, View: view, Err: err}
 				if onResult != nil {

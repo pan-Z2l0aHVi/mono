@@ -42,6 +42,7 @@ const emit = defineEmits<{
   delete: [resource: ResourceView]
   deleteSelected: []
   recover: [source: ResourceSourceView]
+  replaceSource: [source: ResourceSourceView]
   toggle: [resourceId: string]
   setChecked: [resourceId: string, checked: boolean]
   selectAll: []
@@ -134,7 +135,8 @@ const interactions = useResourceListInteractions({
   onDelete: resource => emit('delete', resource),
   onDeleteSelected: () => emit('deleteSelected'),
   onDetail: resource => emit('detail', resource),
-  onRecover: source => emit('recover', source)
+  onRecover: source => emit('recover', source),
+  onReplaceSource: source => emit('replaceSource', source)
 })
 
 const {
@@ -157,7 +159,8 @@ const {
   handleTags,
   handleDelete,
   handleDetail,
-  handleRecover
+  handleRecover,
+  handleReplaceSource
 } = interactions
 
 defineExpose({ focusNearest })
@@ -270,6 +273,7 @@ function handleRenameChange(resource: ResourceView, event: WebUiEvent<WebUiEdita
       @copy-location="handleCopyLocation"
       @set-wallpaper="handleSetWallpaper"
       @start-rename="handleStartRename"
+      @replace-source="handleReplaceSource"
       @recover="handleRecover"
       @edit-tags="handleTags"
       @delete="handleDelete"

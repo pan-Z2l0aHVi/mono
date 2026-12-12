@@ -77,7 +77,7 @@ function doneUpdate(overrides: Partial<RecoveryScanUpdate> = {}): RecoveryScanUp
 describe('restoreSession', () => {
   it('手动文件/链接准备、撤回草稿保留与提交载荷正确', async () => {
     const { lease, releaseFilePreview } = createTestLease()
-    const replaceSource = vi.fn<RestorePorts['replaceSource']>(async () => undefined)
+    const replaceSource = vi.fn<NonNullable<RestorePorts['replaceSource']>>(async () => undefined)
     const replaceScannedFileSource = vi.fn<RestorePorts['replaceScannedFileSource']>(async () => undefined)
 
     const chooseFilePath = vi
@@ -281,7 +281,7 @@ describe('restoreSession', () => {
     const savedOk = fromPartial<ResourceDTO>({ id: 'res-ok' })
     const savedExtra = fromPartial<ResourceDTO>({ id: 'res-extra' })
     const savedBad = fromPartial<ResourceDTO>({ id: 'res-bad' })
-    const replaceSource = vi.fn<RestorePorts['replaceSource']>(async () => savedOk)
+    const replaceSource = vi.fn<NonNullable<RestorePorts['replaceSource']>>(async () => savedOk)
     const replaceScannedFileSource = vi
       .fn<RestorePorts['replaceScannedFileSource']>()
       .mockRejectedValueOnce(new Error('snapshot mismatch'))
@@ -498,6 +498,83 @@ describe('restoreSession', () => {
     } finally {
       session.dispose()
       lease.dispose()
+    }
+  })
+
+  it('单项找回遇位置冲突弹出接管确认，确认后以 forceTakeover=true 重试并回流；批量找回遇冲突直接跳过', async () => {
+    const { lease } = createTestLease()
+    const notifyWarning = vi.fn<(message: string) => void>()
+    const upsertResources = vi.fn<(resources: unknown[]) => void>()
+    const replaceResourceSource =
+      vi.fn<NonNullable<Parameters<typeof createRestoreSession>[1]['replaceResourceSource']>>()
+    replaceResourceSource
+      .mockResolvedValueOnce({
+        resource: null,
+        conflicts: [
+          { resource_id: 'other-1', resource_title: '冲突资源', source_id: 'other-src', location: '/taken/a.png' }
+        ],
+        displaced_resources: []
+      })
+      .mockResolvedValueOnce({
+        resource: fromPartial<ResourceDTO>({ id: 'res-1' }),
+        conflicts: [],
+        displaced_resources: [fromPartial<ResourceDTO>({ id: 'other-1' })]
+      })
+      .mockResolvedValueOnce({
+        resource: null,
+        conflicts: [
+          { resource_id: 'other-2', resource_title: '冲突2', source_id: 'other-src-2', location: '/taken/b.png' }
+        ],
+        displaced_resources: []
+      })
+      .mockResolvedValueOnce({
+        resource: fromPartial<ResourceDTO>({ id: 'res-2' }),
+        conflicts: [],
+        displaced_resources: []
+      })
+
+    const session = createRestoreSession(
+      { allUnavailableFiles: () => [] },
+      {
+        chooseFilePath: async () => '/taken/a.png',
+        chooseDirectory: async () => null,
+        startScan: async () => 'scan-1',
+        pollScan: async () => doneUpdate(),
+        cancelScan: async () => undefined,
+        discardScan: async () => undefined,
+        replaceResourceSource,
+        replaceScannedFileSource: async () => undefined,
+        upsertResources,
+        notifyWarning,
+        lease
+      }
+    )
+
+    try {
+      const single = fileItem('f1')
+      session.openWith([single])
+      await session.prepare(single)
+      await session.submit()
+
+      expect(session.conflictPrompt.value?.conflicts).toHaveLength(1)
+      expect(session.open.value).toBe(true)
+
+      await session.confirmConflictTakeover()
+      expect(replaceResourceSource).toHaveBeenNthCalledWith(2, 'f1', 'file', '/taken/a.png', true)
+      expect(session.conflictPrompt.value).toBeNull()
+      expect(upsertResources).toHaveBeenCalledWith([{ id: 'res-1' }, { id: 'other-1' }])
+      expect(session.open.value).toBe(false)
+
+      const b1 = fileItem('b1')
+      const b2 = fileItem('b2')
+      session.openWith([b1, b2])
+      session.prepared.value = { b1: '/taken/b.png', b2: '/ok/c.png' }
+      await session.submit()
+
+      expect(session.conflictPrompt.value).toBeNull()
+      expect(notifyWarning).toHaveBeenCalledWith('有 1 项目标位置已被其他资源占用，已跳过')
+    } finally {
+      session.dispose()
     }
   })
 })

@@ -30,7 +30,7 @@ const {
 } = useOverlayScrollbarsViewport()
 
 const linkFormSchema = z.object({
-  draft: z.string().trim().min(1, '请输入有效的网页链接')
+  draft: z.string().trim().min(1, '请输入有效的网络链接')
 })
 
 const form = useForm({
@@ -44,7 +44,7 @@ const form = useForm({
     if (props.mode === 'restore') {
       const url = normalizeLibraryURL(value.draft)
       if (!url) {
-        toast.error('请输入有效的网页链接', { position: 'top-center' })
+        toast.error('请输入有效的网络链接', { position: 'top-center' })
         return
       }
       emit('submit', [url])
@@ -94,7 +94,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
 
 const dialogTitle = computed(() => (props.mode === 'add' ? '导入链接' : '新资源链接'))
 const dialogDescription = computed(() =>
-  props.mode === 'add' ? '粘贴一段文字即可提取其中的全部链接，每行一条也可以' : '输入或粘贴新的网页链接以替换失效来源'
+  props.mode === 'add' ? '粘贴一段文字即可提取其中的全部链接，每行一条也可以' : '输入或粘贴新的网络链接以替换失效来源'
 )
 const linkInputPlaceholder = computed(() =>
   props.mode === 'add' ? 'https://example.com/page 或其他包含链接的文字' : 'https://example.com/page'

@@ -239,7 +239,7 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 			}
 			offline := make(map[string]struct{})
 			for _, src := range all {
-				if src.Type == storage.SourceTypeFile && !src.Available {
+				if src.Type == storage.SourceTypeFile && !src.Available && src.Location != "" {
 					offline[src.ID] = struct{}{}
 				}
 			}
@@ -254,6 +254,7 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 			thumbs.SetRemoteRangeProxy(rangeProxy)
 		}
 		coreLib.SetURLArtworkSink(urlArtworkSink{store: thumbs})
+		coreLib.SetThumbnailInvalidator(thumbs.InvalidateSource)
 	}
 
 	mediaHandler := assets.NewHandler(
@@ -264,6 +265,7 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 		media404Router{core: coreLib, gate: gate, syncCoord: syncCoordinator},
 	)
 	mediaHandler.SetPendingURLKindResolver(coreLib.LookupProbedURLKind)
+	mediaHandler.SetMediaMetaReporter(coreLib.ReportSourceMediaMeta)
 
 	var localServer *assets.LocalServer
 	var urlBuilder assets.URLBuilder

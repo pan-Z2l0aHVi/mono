@@ -19,6 +19,7 @@ import {
   normalizeRenameTitle,
   type NameEditorRef
 } from '@/components/library/rename'
+import RestoreDialog from '@/components/library/RestoreDialog.vue'
 import { createLibraryEventSync } from '@/composables/libraryEventSync'
 import { useConfirmQueue } from '@/composables/useConfirmQueue'
 import { selectLitEditor } from '@/composables/useEditorFocusRestore'
@@ -26,6 +27,7 @@ import { useGalleryAudioController, useVideoHoverController } from '@/composable
 import { canGoBack, canGoForward } from '@/composables/useHistoryNav'
 import { useLibrarySelection } from '@/composables/useLibrarySelection'
 import { useResourceActions } from '@/composables/useResourceActions'
+import { useRestoreDialogHost } from '@/composables/useRestoreDialogHost'
 import { createLibraryRuntime, type LibraryRuntime } from '@/services/library'
 import { useGalleryStore } from '@/stores/gallery'
 import { useLibraryStore, type ResourceSourceView, type ResourceView } from '@/stores/library'
@@ -60,7 +62,8 @@ const {
   updateResourceNote,
   saveTags,
   deleteResources,
-  refreshSource,
+  replaceResourceSource,
+  replaceScannedFileSource,
   reportError
 } = useResourceActions(runtime)
 
@@ -302,10 +305,13 @@ async function handleSaveTags(resourceId: string, names: string[]) {
   }
 }
 
-async function handleRecoverSource(source: ResourceSourceView) {
-  const updated = await refreshSource(source)
-  if (updated) libraryStore.upsertResource(updated)
-}
+const { restoreSession, combinedReplacingSourceIds, handleReplaceSource, handleRecoverSource } = useRestoreDialogHost({
+  runtime,
+  replacingSourceIds,
+  replaceResourceSource,
+  replaceScannedFileSource,
+  reportError
+})
 
 // ==================== 删除确认队列 ====================
 const confirmQueue = useConfirmQueue({ reportError })
@@ -485,6 +491,7 @@ function goForward() {
         @edit-tags="editResourceTags"
         @delete="requestDeleteResource"
         @delete-selected="requestDeleteSelected"
+        @replace-source="handleReplaceSource"
         @recover="handleRecoverSource"
       />
     </main>
@@ -521,7 +528,7 @@ function goForward() {
       :mobile="mobile"
       :editing-name-key="editingNameKey"
       :editor-ref="setNameEditorRef(DRAWER_TITLE_EDITOR_KEY)"
-      :replacing-source-ids="replacingSourceIds"
+      :replacing-source-ids="combinedReplacingSourceIds"
       :resolve-default-open-with="resolveDefaultOpenWith"
       :resolve-default-open-with-icon="resolveDefaultOpenWithIcon"
       :file-manager-icon-url="fileManagerIconUrl"
@@ -537,6 +544,7 @@ function goForward() {
       @edit-tags="editResourceTags"
       @delete="requestDeleteResource"
       @preview="openPreview"
+      @replace-source="handleReplaceSource"
       @recover="handleRecoverSource"
     />
 
@@ -549,6 +557,7 @@ function goForward() {
       :resolve-default-open-with="resolveDefaultOpenWith"
       :resolve-default-open-with-icon="resolveDefaultOpenWithIcon"
       :file-manager-icon-url="fileManagerIconUrl"
+      @replace-source="handleReplaceSource"
       @recover="handleRecoverSource"
       @detail="openResourceDetail"
       @show-in-file-manager="showInFileManager"
@@ -577,6 +586,13 @@ function goForward() {
       :compact="confirmRequest?.compact ?? false"
       @confirm="confirmQueue.confirm()"
       @cancel="confirmQueue.cancel()"
+    />
+
+    <RestoreDialog
+      :open="restoreSession.open.value"
+      :mobile="mobile"
+      :session="restoreSession"
+      @update:open="restoreSession.setOpen($event)"
     />
   </div>
 

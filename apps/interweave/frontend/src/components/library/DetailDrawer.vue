@@ -8,7 +8,8 @@ import {
   lucideDownload,
   lucideExternalLink,
   lucidePenLine,
-  lucideRefreshCw
+  lucideRefreshCw,
+  lucideTriangleAlert
 } from '@greypan/web-ui/icons'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 
@@ -30,27 +31,37 @@ import {
   fileManagerLabel,
   formatSize,
   formatDate,
+  isEmptySource,
+  primarySource,
   resourceKindLabel,
-  sourceTypeDisplayLabel
+  sourceTypeDisplayLabel,
+  unavailableResourceSource
 } from './presentation'
 import { DRAWER_TITLE_EDITOR_KEY, type NameEditorRef } from './rename'
 import ResourceTag from './ResourceTag.vue'
 import ResourceThumbnail from './ResourceThumbnail.vue'
 import SystemAppIcon from './SystemAppIcon.vue'
 
-const props = defineProps<{
-  open: boolean
-  resource: ResourceView | null
-  mobile: boolean
-  editingNameKey: string | null
-  editorRef: NameEditorRef
-  replacingSourceIds: string[]
-  resolveDefaultOpenWith: (resource: ResourceView) => Promise<string>
-  /** 「打开方式」菜单项的真实应用图标（PNG data URL）；null 时回落抽象图标。 */
-  resolveDefaultOpenWithIcon: (resource: ResourceView) => Promise<string | null>
-  /** 系统文件管理器的真实图标（PNG data URL）；null 时回落抽象图标。 */
-  fileManagerIconUrl: string | null
-}>()
+const props = withDefaults(
+  defineProps<{
+    open: boolean
+    resource: ResourceView | null
+    mobile: boolean
+    editingNameKey: string | null
+    editorRef: NameEditorRef
+    replacingSourceIds: string[]
+    resolveDefaultOpenWith: (resource: ResourceView) => Promise<string>
+    /** 「打开方式」菜单项的真实应用图标（PNG data URL）；null 时回落抽象图标。 */
+    resolveDefaultOpenWithIcon: (resource: ResourceView) => Promise<string | null>
+    /** 系统文件管理器的真实图标（PNG data URL）；null 时回落抽象图标。 */
+    fileManagerIconUrl: string | null
+    /** 是否展示「找回资源」入口（图谱页未挂载找回弹窗时传 false）。 */
+    showRecover?: boolean
+  }>(),
+  {
+    showRecover: true
+  }
+)
 const defaultOpenWithAppLabel = computed(() => '系统默认应用')
 
 const emit = defineEmits<{
@@ -63,6 +74,7 @@ const emit = defineEmits<{
   delete: [resource: ResourceView]
   preview: [resource: ResourceView]
   recover: [source: ResourceSourceView]
+  replaceSource: [source: ResourceSourceView]
   openDefault: [resource: ResourceView]
   showInFileManager: [source: ResourceSourceView]
   copy: [resource: ResourceView]
@@ -70,7 +82,12 @@ const emit = defineEmits<{
 }>()
 const placement = computed(() => (props.mobile ? 'bottom' : 'right'))
 const renderedResource = useLingering(() => props.resource)
-const unavailableSource = computed(() => renderedResource.value?.sources.find(source => !source.available) ?? null)
+const unavailableSource = computed(() => unavailableResourceSource(renderedResource.value))
+const allSourcesEmpty = computed(() => {
+  const sources = renderedResource.value?.sources ?? []
+  return sources.length > 0 && sources.every(source => isEmptySource(source))
+})
+const primaryResourceSource = computed(() => (renderedResource.value ? primarySource(renderedResource.value) : null))
 const editingTitle = computed(() => props.editingNameKey === DRAWER_TITLE_EDITOR_KEY)
 const renameButtonRef = ref<HTMLElement>()
 const openWithDropdownRef = ref<WebUiDropdown | null>(null)
@@ -153,6 +170,10 @@ watch(
 
 function restoreResource() {
   if (unavailableSource.value) emit('recover', unavailableSource.value)
+}
+
+function replacePrimarySource() {
+  if (primaryResourceSource.value) emit('replaceSource', primaryResourceSource.value)
 }
 
 const { copiedKey: copiedLocation, markCopied } = useCopiedState(1200)
@@ -280,6 +301,18 @@ const quickButtonClass =
             </button>
           </template>
           <button
+            v-else-if="allSourcesEmpty || showRecover === false"
+            type="button"
+            :class="[quickButtonClass, 'col-span-full']"
+            :disabled="!primaryResourceSource || replacingSourceIds.includes(primaryResourceSource?.id ?? '')"
+            @click="replacePrimarySource"
+          >
+            <span class="grid size-[22px] place-items-center" aria-hidden="true">
+              <web-ui-icon :icon="lucideRefreshCw" :size="18" />
+            </span>
+            <span>更换资源</span>
+          </button>
+          <button
             v-else
             type="button"
             :class="[quickButtonClass, 'col-span-full']"
@@ -297,34 +330,73 @@ const quickButtonClass =
           <div
             v-for="itemSource in renderedResource.sources"
             :key="itemSource.id"
-            class="detail-source grid grid-cols-[minmax(0,1fr)_36px] items-center gap-x-2 gap-y-[5px] px-4 py-2.5 [&+.detail-source]:border-t [&+.detail-source]:border-(--interweave-divider)"
+            class="detail-source [&+.detail-source]:border-t [&+.detail-source]:border-(--interweave-divider)"
           >
-            <strong class="text-sm font-normal text-(--wui-color-text)">{{
-              sourceTypeDisplayLabel(itemSource)
-            }}</strong>
-            <em
-              class="justify-self-center text-xs not-italic"
-              :class="itemSource.available ? 'text-(--wui-color-success)' : 'text-(--wui-color-danger)'"
-              >{{ itemSource.available ? '正常' : '已失效' }}</em
-            >
-            <small
-              class="min-w-0 wrap-anywhere text-xs text-(--wui-color-text-secondary)"
-              :class="{ 'text-(--wui-color-accent)! underline': itemSource.type === 'url' }"
-              >{{ itemSource.location }}</small
-            >
-            <CopyIconButton
-              v-if="itemSource.location"
-              class="justify-self-end"
-              button-class="detail-copy"
-              :copied="copiedLocation === itemSource.location"
-              :tooltip="copiedLocation === itemSource.location ? '已复制' : '复制路径'"
-              :label="
-                copiedLocation === itemSource.location ? `已复制 ${itemSource.location}` : `复制 ${itemSource.location}`
-              "
-              :icon-size="15"
-              :portal="false"
-              @copy="copyLocation(itemSource.location)"
-            />
+            <div v-if="isEmptySource(itemSource)" data-testid="detail-empty-source" class="grid gap-2.5 px-4 py-3">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex min-w-0 items-center gap-2">
+                  <span
+                    class="grid size-6 shrink-0 place-items-center rounded-full bg-[#b45309]/10 text-[#b45309] dark:bg-[#fcd34d]/15 dark:text-[#fcd34d]"
+                    aria-hidden="true"
+                  >
+                    <web-ui-icon :icon="lucideTriangleAlert" :size="13" />
+                  </span>
+                  <strong class="text-sm font-medium text-(--wui-color-text)">未关联来源</strong>
+                </div>
+                <web-ui-button
+                  class="detail-replace-source -mr-2 [--wui-button-color:var(--wui-color-accent)] [--wui-font-size:13px]"
+                  variant="ghost"
+                  size="24"
+                  :disabled="replacingSourceIds.includes(itemSource.id)"
+                  @click="emit('replaceSource', itemSource)"
+                  >更换资源</web-ui-button
+                >
+              </div>
+              <p class="m-0 text-xs leading-5 text-(--wui-color-text-secondary)">
+                该资源的来源已清空，可重新指定本地文件或网络链接，原有名称、标签与备注均会保留。
+              </p>
+            </div>
+            <div v-else class="grid gap-1.5 px-4 py-2.5">
+              <div class="flex items-center gap-2">
+                <strong class="text-sm font-normal text-(--wui-color-text)">{{
+                  sourceTypeDisplayLabel(itemSource)
+                }}</strong>
+                <em
+                  class="text-xs not-italic"
+                  :class="itemSource.available ? 'text-(--wui-color-success)' : 'text-(--wui-color-danger)'"
+                  >{{ itemSource.available ? '正常' : '已失效' }}</em
+                >
+                <web-ui-button
+                  class="detail-replace-source ml-auto -mr-2 [--wui-button-color:var(--wui-color-accent)] [--wui-font-size:13px]"
+                  variant="ghost"
+                  size="24"
+                  :disabled="replacingSourceIds.includes(itemSource.id)"
+                  @click="emit('replaceSource', itemSource)"
+                  >更换资源</web-ui-button
+                >
+              </div>
+              <div class="grid grid-cols-[minmax(0,1fr)_36px] items-center gap-x-2">
+                <small
+                  class="min-w-0 wrap-anywhere text-xs text-(--wui-color-text-secondary)"
+                  :class="{ 'text-(--wui-color-accent)! underline': itemSource.type === 'url' }"
+                  >{{ itemSource.location }}</small
+                >
+                <CopyIconButton
+                  class="justify-self-end"
+                  button-class="detail-copy"
+                  :copied="copiedLocation === itemSource.location"
+                  :tooltip="copiedLocation === itemSource.location ? '已复制' : '复制路径'"
+                  :label="
+                    copiedLocation === itemSource.location
+                      ? `已复制 ${itemSource.location}`
+                      : `复制 ${itemSource.location}`
+                  "
+                  :icon-size="15"
+                  :portal="false"
+                  @copy="copyLocation(itemSource.location)"
+                />
+              </div>
+            </div>
           </div>
         </div>
         <p class="detail-caption mx-3.5 mt-4 mb-1.5 text-xs text-(--wui-color-text-secondary)">详细信息</p>

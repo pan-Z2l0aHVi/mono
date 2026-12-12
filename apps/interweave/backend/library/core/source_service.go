@@ -44,45 +44,64 @@ func (s *Library) AddSource(
 	opts ...CreateOption,
 ) (*ResourceView, error) {
 	cfg := resolveCreateConfig(opts)
-	location, err := s.ingest.normalizeInput(input, srcType)
-	if err != nil {
-		return nil, err
-	}
 	// 归属目标的存在性是产品规则，不依赖外键约束兜底。
 	if err := s.requireResource(ctx, resourceID); err != nil {
 		return nil, err
 	}
 
-	outcome, probeErr := s.probeForOrigin(ctx, location, srcType, cfg.origin)
-	if probeErr != nil {
-		return nil, probeErr
+	location, outcome, err := s.prepareSourceInput(ctx, input, srcType, cfg.origin, sourceInputOptions{
+		requireServableFile: false,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	// 若目标资源当前仅剩唯一空 Source 占位，原位填充该空 Source（保留 is_preferred=1）避免遗留僵尸空行。
+	existingByRes, err := s.sources.ListByResources(ctx, s.db.SqlDB(), []string{resourceID})
+	if err != nil {
+		return nil, err
+	}
+	var emptyOnlySourceID string
+	if list := existingByRes[resourceID]; len(list) == 1 && list[0].Location == "" {
+		emptyOnlySourceID = list[0].ID
 	}
 
 	var beforeTx func(tx *sql.Tx) error
 	if cfg.enforceUniqueLocation {
 		beforeTx = func(tx *sql.Tx) error {
-			existing, err := s.sources.ListSourcesByLocations(ctx, tx, srcType, []string{location})
+			conflicts, err := s.findConflictingSourcesTx(ctx, tx, srcType, location, emptyOnlySourceID)
 			if err != nil {
 				return err
 			}
-			if len(existing) > 0 {
-				return &LocationConflictError{
-					ExistingResourceID: existing[0].ResourceID,
-					Location:           location,
+			for _, c := range conflicts {
+				if c.ResourceID == resourceID {
+					return ErrDuplicateSourceOnResource
 				}
+			}
+			if len(conflicts) > 0 {
+				return s.buildLocationConflictErrorTx(ctx, tx, location, conflicts)
 			}
 			return nil
 		}
 	}
 
-	if _, err := s.ingest.write(ctx, ingestWrite{
+	writeReq := ingestWrite{
 		mode:       ingestAppendSource,
 		resourceID: resourceID,
 		srcType:    srcType,
 		location:   location,
 		probe:      outcome,
 		beforeTx:   beforeTx,
-	}); err != nil {
+	}
+	if emptyOnlySourceID != "" {
+		writeReq.mode = ingestReplaceSource
+		writeReq.sourceID = emptyOnlySourceID
+		writeReq.afterCommit = func(ingestResult) {
+			s.invalidateSourceThumbnails(emptyOnlySourceID)
+			s.clearMediaProbeState(emptyOnlySourceID)
+		}
+	}
+	if _, err := s.ingest.write(ctx, writeReq); err != nil {
 		return nil, err
 	}
 
@@ -95,46 +114,161 @@ func (s *Library) AddSource(
 	return s.GetResource(ctx, resourceID)
 }
 
-// ReplaceSource 用新输入找回失效入口，保留其身份、顺位与首选角色；它不是同位置刷新。
-// 类型由存量行派生：行是类型的权威，替换不会把文件入口变成 URL 入口。
+// ReplaceSourceOptions 控制更换来源的目标类型、强制接管与本地文件可用性校验。
+type ReplaceSourceOptions struct {
+	// TargetType 留空时默认沿用原 Source 的类型。
+	TargetType storage.SourceType
+	// ForceTakeover 为 true 时，在同一事务内置空/移除占用同一位置的其他资源 Source。
+	ForceTakeover bool
+	// RequireServableFile 为 true 时，目标为本地文件但不可服务直接返回 ErrFileNotServable。
+	RequireServableFile bool
+}
+
+// ReplaceSourceOutcome 携带更换后的当前资源视图及强行接管波及的原资源视图。
+type ReplaceSourceOutcome struct {
+	Resource           *ResourceView
+	DisplacedResources []*ResourceView
+	DisplacedSourceIDs []string
+}
+
+// ReplaceSource 用新输入替换同类型入口（兼容既有调用方）；强约束唯一性与本地文件可读性。
 func (s *Library) ReplaceSource(ctx context.Context, sourceID string, input string, opts ...MutationOption) (*ResourceView, error) {
+	res, err := s.ReplaceSourceWithOptions(ctx, sourceID, input, ReplaceSourceOptions{
+		RequireServableFile: true,
+	}, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return res.Resource, nil
+}
+
+// ReplaceSourceWithOptions 支持同类型或跨类型（file <-> url）更换来源，继承资源全部应用内数据（不覆写标题），
+// 并在全局唯一性约束下支持检测冲突或同事务强制接管。
+func (s *Library) ReplaceSourceWithOptions(
+	ctx context.Context,
+	sourceID string,
+	input string,
+	cfg ReplaceSourceOptions,
+	opts ...MutationOption,
+) (*ReplaceSourceOutcome, error) {
 	origin := resolveMutationOrigin(opts)
 	existing, err := s.getSource(ctx, sourceID)
 	if err != nil {
 		return nil, err
 	}
-	location, err := s.ingest.normalizeInput(input, existing.Type)
+	targetType := cfg.TargetType
+	if targetType == "" {
+		targetType = existing.Type
+	}
+	location, outcome, err := s.prepareSourceInput(ctx, input, targetType, origin, sourceInputOptions{
+		requireServableFile: cfg.RequireServableFile,
+	})
 	if err != nil {
 		return nil, err
 	}
 
-	outcome, probeErr := s.probeForOrigin(ctx, location, existing.Type, origin)
-	if probeErr != nil {
-		return nil, probeErr
+	// 幂等保护：目标与当前 (type, location) 完全一致且非空时走同位置刷新，不误解除 sync_source_links。
+	if existing.Location != "" && targetType == existing.Type && location == existing.Location {
+		refreshRes, refreshErr := s.RefreshSource(ctx, sourceID, opts...)
+		if refreshErr != nil {
+			return nil, refreshErr
+		}
+		return &ReplaceSourceOutcome{Resource: refreshRes.Resource}, nil
 	}
 
-	// 若原 Source 为自动同步入口，用户显式 ReplaceSource 视为人工接管：
+	// 若原 Source 为自动同步入口，用户显式更换为其他路径视为人工接管：
 	// 解除 sync_source_links（失去全部同步链接则删 sync_resource_meta 转 manual=true），
-	// 且仅当原路径在磁盘上仍可服务时才写 deleted_file 防回流（失效找回场景不写）。
+	// 且仅当原路径非空且磁盘上仍可服务时才写 deleted_file 防回流（失效找回/空占位不写）。
 	origServable := false
-	if existing.Type == storage.SourceTypeFile {
+	if existing.Type == storage.SourceTypeFile && existing.Location != "" {
 		if verdict, _ := ProbeFileServability(existing.Location); verdict == FileServable {
 			origServable = true
 		}
 	}
-	var detachedFolderID string
+
+	var detachedFolderIDs []string
+	var displacedResourceIDs []string
+	var displacedSourceIDs []string
+	fpStore := storage.FingerprintStore{}
+
 	if _, err := s.ingest.write(ctx, ingestWrite{
 		mode:     ingestReplaceSource,
 		sourceID: sourceID,
-		srcType:  existing.Type,
+		srcType:  targetType,
 		location: location,
 		probe:    outcome,
+		beforeTx: func(tx *sql.Tx) error {
+			conflicts, findErr := s.findConflictingSourcesTx(ctx, tx, targetType, location, sourceID)
+			if findErr != nil {
+				return findErr
+			}
+			if len(conflicts) == 0 {
+				return nil
+			}
+			for _, c := range conflicts {
+				if c.ResourceID == existing.ResourceID {
+					return ErrDuplicateSourceOnResource
+				}
+			}
+			if !cfg.ForceTakeover {
+				return s.buildLocationConflictErrorTx(ctx, tx, location, conflicts)
+			}
+
+			now := time.Now().UnixMilli()
+			for _, c := range conflicts {
+				count, cntErr := s.sources.CountByResource(ctx, tx, c.ResourceID)
+				if cntErr != nil {
+					return cntErr
+				}
+				if err := s.sources.DeleteMediaMeta(ctx, tx, c.ID); err != nil {
+					return err
+				}
+				if err := fpStore.Delete(ctx, tx, c.ID); err != nil {
+					return err
+				}
+				// 被接管的原同步来源：文件仍在库内（归属转移至当前资源），只解绑不写 deleted_file。
+				if link, ok, lErr := s.sync.GetSourceLink(ctx, tx, c.ID); lErr != nil {
+					return lErr
+				} else if ok {
+					detachedFolderIDs = append(detachedFolderIDs, link.FolderID)
+					if err := s.sync.DeleteSourceLink(ctx, tx, c.ID); err != nil {
+						return err
+					}
+				}
+				if count > 1 {
+					if err := s.sources.Delete(ctx, tx, c.ID); err != nil {
+						return err
+					}
+					if c.IsPreferred {
+						nextID, nErr := s.sources.NextPreferredNonEmptyID(ctx, tx, c.ResourceID)
+						if nErr != nil {
+							return nErr
+						}
+						if err := s.sources.SetPreferred(ctx, tx, nextID, c.ResourceID, now); err != nil {
+							return err
+						}
+					}
+				} else {
+					if err := s.sources.ClearToEmptyUnavailable(ctx, tx, c.ID, now); err != nil {
+						return err
+					}
+				}
+				displacedSourceIDs = append(displacedSourceIDs, c.ID)
+				displacedResourceIDs = append(displacedResourceIDs, c.ResourceID)
+			}
+			return s.sync.CleanupOrphanResourceMeta(ctx, tx)
+		},
 		afterTx: func(tx *sql.Tx, now int64) error {
+			if existing.Type == storage.SourceTypeFile && targetType != storage.SourceTypeFile {
+				if err := fpStore.Delete(ctx, tx, sourceID); err != nil {
+					return err
+				}
+			}
 			link, ok, err := s.sync.GetSourceLink(ctx, tx, sourceID)
 			if err != nil || !ok {
 				return err
 			}
-			detachedFolderID = link.FolderID
+			detachedFolderIDs = append(detachedFolderIDs, link.FolderID)
 			if origServable {
 				if folder, fErr := s.sync.GetFolder(ctx, tx, link.FolderID); fErr == nil {
 					if rel, relOK := SyncRelativePath(folder.RootPath, existing.Location); relOK {
@@ -149,21 +283,44 @@ func (s *Library) ReplaceSource(ctx context.Context, sourceID string, input stri
 			}
 			return s.sync.CleanupOrphanResourceMeta(ctx, tx)
 		},
+		afterCommit: func(ingestResult) {
+			affectedSources := append([]string{sourceID}, displacedSourceIDs...)
+			s.invalidateSourceThumbnails(affectedSources...)
+			for _, sid := range affectedSources {
+				s.clearMediaProbeState(sid)
+			}
+		},
 	}); err != nil {
 		return nil, err
 	}
 
-	s.clearMediaProbeState(sourceID)
 	s.resyncIndex()
-	if detachedFolderID != "" {
-		s.emitSyncFolderChangedPostCommit(ctx, detachedFolderID)
+	for _, folderID := range dedupStrings(detachedFolderIDs) {
+		s.emitSyncFolderChangedPostCommit(ctx, folderID)
 	}
+	uniqueDisplacedIDs := dedupStrings(displacedResourceIDs)
+	changedResourceIDs := dedupStrings(append([]string{existing.ResourceID}, uniqueDisplacedIDs...))
 	s.notifyLibraryChanged(LibraryChangeEvent{
 		Scope:       LibraryChangeScopeResources,
-		ResourceIDs: []string{existing.ResourceID},
+		ResourceIDs: changedResourceIDs,
 		Origin:      origin,
 	})
-	return s.GetResource(ctx, existing.ResourceID)
+
+	currentView, err := s.GetResource(ctx, existing.ResourceID)
+	if err != nil {
+		return nil, err
+	}
+	displacedViews := make([]*ResourceView, 0, len(uniqueDisplacedIDs))
+	for _, rid := range uniqueDisplacedIDs {
+		if v, gErr := s.GetResource(ctx, rid); gErr == nil && v != nil {
+			displacedViews = append(displacedViews, v)
+		}
+	}
+	return &ReplaceSourceOutcome{
+		Resource:           currentView,
+		DisplacedResources: displacedViews,
+		DisplacedSourceIDs: displacedSourceIDs,
+	}, nil
 }
 
 // RefreshSource 重新检查同一位置的可用性与展示信息，不改变 location，不回写 Resource 标题；
@@ -173,6 +330,9 @@ func (s *Library) RefreshSource(ctx context.Context, sourceID string, opts ...Mu
 	src, err := s.getSource(ctx, sourceID)
 	if err != nil {
 		return RefreshSourceResult{}, err
+	}
+	if src.Location == "" {
+		return RefreshSourceResult{}, ErrEmptySourceLocation
 	}
 
 	outcome, probeErr := s.probeForOrigin(ctx, src.Location, src.Type, origin)
@@ -234,6 +394,25 @@ func (s *Library) RefreshSource(ctx context.Context, sourceID string, opts ...Mu
 func (s *Library) SetPreferredSource(ctx context.Context, resourceID string, sourceID string, opts ...MutationOption) (*ResourceView, error) {
 	now := time.Now().UnixMilli()
 	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
+		byRes, listErr := s.sources.ListByResources(ctx, tx, []string{resourceID})
+		if listErr != nil {
+			return listErr
+		}
+		var target *Source
+		for i := range byRes[resourceID] {
+			item := byRes[resourceID][i]
+			if item.ID == sourceID {
+				copyItem := item
+				target = &copyItem
+				break
+			}
+		}
+		if target == nil {
+			return ErrSourceNotFoundOnResource
+		}
+		if target.IsEmpty() {
+			return ErrEmptySourceLocation
+		}
 		// 先清除旧选择，维持唯一首选的不变量。
 		if err := s.sources.ClearPreferred(ctx, tx, resourceID, now); err != nil {
 			return err
@@ -336,6 +515,9 @@ func (s *Library) ProbeURLSourceOnOpen(ctx context.Context, sourceID string) (UR
 	if src.Type != storage.SourceTypeURL {
 		return URLProbeResult{Outcome: ProbeOutcomeInconclusive}, ErrOnlyURLSourceRefreshable
 	}
+	if src.Location == "" {
+		return URLProbeResult{Source: src, Outcome: ProbeOutcomeInconclusive}, nil
+	}
 
 	fetchCtx, cancel := context.WithTimeout(ctx, probeBudgetOnOpen)
 	defer cancel()
@@ -385,23 +567,44 @@ func (s *Library) ProbeURLSourceOnOpen(ctx context.Context, sourceID string) (UR
 	fieldsAdded := mediaMetaAdds(fields, current, probed)
 
 	wrote := false
+	drifted := false
 	if availabilityChanged || metadataChanged || fieldsAdded {
 		if _, err := s.ingest.write(ctx, ingestWrite{
 			mode:          ingestRefreshSource,
 			sourceID:      sourceID,
 			probe:         probeOutcome{available: reachability == remote.ReachabilityAvailable, metadataJSON: metadataJSON, media: probed},
 			mediaMetaMode: mediaMetaFill,
+			beforeTx: func(tx *sql.Tx) error {
+				cur, gErr := s.sources.Get(ctx, tx, sourceID)
+				if gErr != nil {
+					return mapNotFound(gErr)
+				}
+				if cur.Location == "" || cur.Location != src.Location || cur.Type != src.Type {
+					return ErrSourceLocationDrifted
+				}
+				return nil
+			},
 		}); err != nil {
-			return URLProbeResult{Outcome: outcome}, err
+			if errors.Is(err, ErrSourceLocationDrifted) {
+				drifted = true
+			} else {
+				return URLProbeResult{Outcome: outcome}, err
+			}
+		} else {
+			s.clearOnOpenProbeMiss(sourceID)
+			wrote = true
 		}
-		s.clearOnOpenProbeMiss(sourceID)
-		wrote = true
 	} else if mediaKind {
 		s.markOnOpenProbeMiss(sourceID, now)
 	}
+	if drifted {
+		return URLProbeResult{Source: src, Outcome: ProbeOutcomeInconclusive}, nil
+	}
 	if len(artwork) > 0 {
-		if saved := s.ingest.saveURLArtwork(ctx, sourceID, src.Location, artwork); saved {
-			wrote = true
+		if cur, gErr := s.sources.Get(ctx, s.db.SqlDB(), sourceID); gErr == nil && cur.Location != "" && cur.Location == src.Location && cur.Type == src.Type {
+			if saved := s.ingest.saveURLArtwork(ctx, sourceID, src.Location, artwork); saved {
+				wrote = true
+			}
 		}
 	}
 

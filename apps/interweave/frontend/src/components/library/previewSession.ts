@@ -33,6 +33,7 @@ export type PreviewState =
       description: string
       source: ResourceSourceView | null
       canRecover: boolean
+      canReplace: boolean
       canOpenExternal: boolean
       externalTarget: string | null
     }
@@ -96,7 +97,10 @@ const EXTERNAL_OPEN_EMPTY_REASONS = new Set<PreviewEmptyReason>(['unsupported-ki
 function getEmptyCopy(reason: PreviewEmptyReason): { title: string; description: string } {
   const map: Record<PreviewEmptyReason, { title: string; description: string }> = {
     'no-source': { title: '暂无可用来源', description: '该资源未关联有效文件或链接，请在详情中检查或删除此条目。' },
-    'empty-location': { title: '链接地址为空', description: '该链接来源缺少有效地址，请在详情中更新链接后再试。' },
+    'empty-location': {
+      title: '暂无有效来源',
+      description: '当前来源地址已清空，点击下方「更换资源」重新指定本地文件或网络链接。'
+    },
     'source-unavailable': {
       title: '原文件已失效',
       description: '文件可能已被移动或重命名，点击下方「找回资源」重新定位。'
@@ -206,7 +210,7 @@ export function createPreviewSession(
     computed(() => {
       const source = target.value.source
       const locationPart = source?.type === 'file' ? `|${source.location}` : ''
-      return `${source?.id ?? ''}|${effectiveSrc.value}${locationPart}`
+      return `${source?.id ?? ''}|${source?.type ?? ''}|${input.resource()?.updatedAt ?? 0}|${effectiveSrc.value}${locationPart}`
     })
   )!
   const state = scope.run(() => computed(() => currentState.value))!
@@ -319,7 +323,9 @@ export function createPreviewSession(
           target.value.mode,
           effectiveSrc.value,
           target.value.source?.id ?? null,
+          target.value.source?.type ?? null,
           target.value.source?.location ?? '',
+          input.resource()?.updatedAt ?? 0,
           target.value.emptyReason ?? null,
           target.value.language ?? ''
         ] as const,
@@ -339,6 +345,7 @@ export function createPreviewSession(
             description: copy.description,
             source: resolved.source,
             canRecover: resolved.emptyReason === 'source-unavailable' && resolved.source !== null,
+            canReplace: resolved.emptyReason === 'empty-location' && resolved.source !== null,
             canOpenExternal: EXTERNAL_OPEN_EMPTY_REASONS.has(resolved.emptyReason) && Boolean(resolved.externalTarget),
             externalTarget: resolved.externalTarget
           }

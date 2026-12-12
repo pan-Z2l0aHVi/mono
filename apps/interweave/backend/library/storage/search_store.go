@@ -59,7 +59,7 @@ func (ResourceStore) Search(ctx context.Context, q Queryer, filter ResourceSearc
 	if filter.SourceType != "" {
 		conditions = append(conditions, `EXISTS (
 			SELECT 1 FROM sources s
-			WHERE s.resource_id = r.id AND s.type = ?
+			WHERE s.resource_id = r.id AND s.type = ? AND s.location != ''
 		)`)
 		args = append(args, string(filter.SourceType))
 	}

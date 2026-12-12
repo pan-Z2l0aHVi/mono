@@ -3,10 +3,8 @@ import appScrollbarsOptions from '@greypan/app-scrollbars'
 import { copyToClipboard } from '@greypan/browser-kit'
 import type { WebUiDialog, WebUiEvent } from '@greypan/web-ui'
 import { lucideTriangleAlert } from '@greypan/web-ui/icons'
-import { useForm } from '@tanstack/vue-form'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { computed, watch } from 'vue'
-import { z } from 'zod'
 
 import { MonoDigits } from '@/components/mono-digits'
 import { useCopiedState } from '@/composables/useCopiedState'
@@ -21,12 +19,12 @@ const props = defineProps<{
   open: boolean
   prompt?: LibraryDuplicatePrompt | null
   prompts?: LibraryDuplicatePrompt[]
+  canLocate?: boolean
 }>()
 
 const emit = defineEmits<{
-  accept: []
-  acceptBatch: [locations: string[]]
   cancel: []
+  locate: [resourceId: string]
 }>()
 
 const incomingPrompts = computed<LibraryDuplicatePrompt[]>(() => {
@@ -45,46 +43,6 @@ const duplicateHeaderTitle = computed(() =>
 
 const { copiedKey: copiedResourceId, markCopied, reset: clearCopiedState } = useCopiedState(1200)
 
-const duplicateConfirmSchema = z.object({
-  selectedLocations: z.array(z.string())
-})
-
-const form = useForm({
-  defaultValues: {
-    selectedLocations: [] as string[]
-  },
-  validators: {
-    onSubmit: duplicateConfirmSchema
-  },
-  onSubmit: ({ value }) => {
-    if (isBatch.value) {
-      emit('acceptBatch', [...value.selectedLocations])
-      return
-    }
-    emit('accept')
-  }
-})
-
-const selectedLocationList = form.useSelector(state => state.values.selectedLocations)
-const selectedLocations = computed(() => new Set(selectedLocationList.value))
-
-watch(
-  incomingPrompts,
-  next => {
-    form.reset({ selectedLocations: next.map(item => item.location) })
-  },
-  { immediate: true }
-)
-
-const selectedCount = computed(() => selectedLocations.value.size)
-
-function toggleSelected(location: string, checked: boolean) {
-  const next = new Set(selectedLocations.value)
-  if (checked) next.add(location)
-  else next.delete(location)
-  form.setFieldValue('selectedLocations', [...next])
-}
-
 function copyLocation(resourceId: string, location: string) {
   void copyToClipboard(location)
   markCopied(resourceId)
@@ -100,10 +58,6 @@ watch(
 function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
   if (event.target !== event.currentTarget) return
   if (!event.detail.open) emit('cancel')
-}
-
-function handleConfirm() {
-  void form.handleSubmit()
 }
 </script>
 
@@ -123,7 +77,7 @@ function handleConfirm() {
 
     <template v-if="isBatch">
       <p class="m-0 text-sm leading-6 text-(--wui-color-text-secondary)">
-        以下待导入项目在资源库中已存在。勾选需要继续导入的条目，未勾选条目将被跳过。
+        以下待导入项目在资源库中已存在，已自动跳过，避免重复导入同一来源。
       </p>
 
       <OverlayScrollbarsComponent
@@ -139,12 +93,6 @@ function handleConfirm() {
             :key="item.location"
             class="flex items-start gap-2.5 px-3 py-2.5 not-last:border-b not-last:border-(--interweave-divider)"
           >
-            <web-ui-checkbox
-              class="mt-0.5 shrink-0"
-              :checked="selectedLocations.has(item.location)"
-              :aria-label="`继续导入 ${item.location}`"
-              @change="toggleSelected(item.location, Boolean($event.target?.checked))"
-            />
             <div class="grid min-w-0 flex-1 gap-0.5">
               <web-ui-middle-ellipsis
                 class="min-w-0 text-sm leading-5 font-medium text-(--wui-color-text)"
@@ -175,7 +123,7 @@ function handleConfirm() {
 
     <template v-else>
       <p class="m-0 text-sm leading-6 text-(--wui-color-text-secondary)">
-        继续导入会创建一条新的资源记录，库中将存在多个指向同一位置的条目。
+        资源库中已存在指向同一位置的条目，已自动跳过重复导入。
       </p>
 
       <!--
@@ -230,13 +178,14 @@ function handleConfirm() {
     </template>
 
     <div slot="footer" class="flex justify-end gap-2">
-      <web-ui-button variant="secondary" :disabled="isBatch && selectedCount === 0" @click="handleConfirm">
-        <MonoDigits v-if="isBatch" :text="`仍要导入 (${selectedCount})`" />
-        <template v-else>仍要导入</template>
+      <web-ui-button
+        v-if="!isBatch && canLocate && renderedPrompt?.matches[0]"
+        variant="secondary"
+        @click="emit('locate', renderedPrompt.matches[0].resource_id)"
+      >
+        定位已有资源
       </web-ui-button>
-      <web-ui-button variant="primary" @click="emit('cancel')">
-        {{ isBatch ? '全部跳过' : '跳过' }}
-      </web-ui-button>
+      <web-ui-button variant="primary" @click="emit('cancel')"> 知道了 </web-ui-button>
     </div>
   </web-ui-dialog>
 </template>

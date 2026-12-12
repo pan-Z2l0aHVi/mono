@@ -47,7 +47,7 @@ func (s *Library) ScanRecovery(ctx context.Context, sourceIDs []string, director
 		if err != nil {
 			return err
 		}
-		if src.Type != storage.SourceTypeFile || src.Available {
+		if src.Type != storage.SourceTypeFile || src.Available || src.Location == "" {
 			continue
 		}
 		fp, err := s.ingest.fingerprints.Get(ctx, id)
@@ -58,6 +58,26 @@ func (s *Library) ScanRecovery(ctx context.Context, sourceIDs []string, director
 	}
 	if len(targets) == 0 {
 		return nil
+	}
+	allFiles, err := s.sources.ListFileSources(ctx, s.db.SqlDB())
+	if err != nil {
+		return err
+	}
+	targetIDs := make(map[string]bool, len(targets))
+	for _, t := range targets {
+		targetIDs[t.source.ID] = true
+	}
+	occupiedOwners := make(map[string]string, len(allFiles))
+	for _, f := range allFiles {
+		if f.Location == "" {
+			continue
+		}
+		key := PlatformPathKey(ResolvePathForSyncComparison(f.Location))
+		if prev, exists := occupiedOwners[key]; exists && prev != f.ID {
+			occupiedOwners[key] = ""
+		} else {
+			occupiedOwners[key] = f.ID
+		}
 	}
 	var roots []string
 	excluded := map[string]bool{}
@@ -106,7 +126,7 @@ func (s *Library) ScanRecovery(ctx context.Context, sourceIDs []string, director
 		workerWg.Add(1)
 		go runScanHashWorker(ctx, hashCh, resCh, &workerWg)
 	}
-	agg := newScanAggregator(ctx, targets, byIdentity, byHash, byName, report)
+	agg := newScanAggregator(ctx, targets, byIdentity, byHash, byName, occupiedOwners, report)
 	aggDone := make(chan struct{})
 	go func() {
 		defer close(aggDone)
@@ -156,6 +176,9 @@ func (s *Library) ScanRecovery(ctx context.Context, sourceIDs []string, director
 				return nil
 			}
 			visitedPaths[path] = true
+			if owner, taken := occupiedOwners[PlatformPathKey(ResolvePathForSyncComparison(path))]; taken && !targetIDs[owner] {
+				return nil
+			}
 			state := fingerprintInfo(path, info)
 			fileKey := "path:" + path
 			if state.Identity != "" {
@@ -268,11 +291,12 @@ type recoveryHit struct {
 // scanAggregator 是唯一的扫描状态拥有者：progress、visitedFiles、matched、候选与全部
 // report() 调用都收敛在这一个 goroutine，回调方无需任何同步。
 type scanAggregator struct {
-	ctx        context.Context
-	targets    []recoveryTarget
-	byIdentity map[string][]int
-	byHash     map[string][]int
-	byName     map[string][]int
+	ctx            context.Context
+	targets        []recoveryTarget
+	byIdentity     map[string][]int
+	byHash         map[string][]int
+	byName         map[string][]int
+	occupiedOwners map[string]string
 
 	progress     RecoveryProgress
 	visitedFiles map[string]bool
@@ -285,9 +309,9 @@ type scanAggregator struct {
 	report     func(RecoveryProgress, *RecoveryCandidate)
 }
 
-func newScanAggregator(ctx context.Context, targets []recoveryTarget, byIdentity, byHash, byName map[string][]int, report func(RecoveryProgress, *RecoveryCandidate)) *scanAggregator {
+func newScanAggregator(ctx context.Context, targets []recoveryTarget, byIdentity, byHash, byName map[string][]int, occupiedOwners map[string]string, report func(RecoveryProgress, *RecoveryCandidate)) *scanAggregator {
 	return &scanAggregator{
-		ctx: ctx, targets: targets, byIdentity: byIdentity, byHash: byHash, byName: byName,
+		ctx: ctx, targets: targets, byIdentity: byIdentity, byHash: byHash, byName: byName, occupiedOwners: occupiedOwners,
 		visitedFiles: map[string]bool{},
 		matched:      map[string]map[string]bool{},
 		resolved:     map[string]hashOutcome{},
@@ -393,7 +417,11 @@ func (a *scanAggregator) evaluatePrechecked(item scanItem, hash string, statOK b
 func (a *scanAggregator) collectReasons(item scanItem, hash string) []recoveryHit {
 	var hits []recoveryHit
 	pos := map[int]int{}
+	pathOwner, pathTaken := a.occupiedOwners[PlatformPathKey(ResolvePathForSyncComparison(item.path))]
 	add := func(i int, reason string) {
+		if pathTaken && pathOwner != a.targets[i].source.ID {
+			return
+		}
 		if p, ok := pos[i]; ok {
 			hits[p].reasons = append(hits[p].reasons, reason)
 			return
@@ -470,7 +498,7 @@ func (s *Library) ReplaceScannedFileSource(ctx context.Context, sourceID, path, 
 	if err != nil {
 		return nil, err
 	}
-	if src.Type != storage.SourceTypeFile || src.Available {
+	if src.Type != storage.SourceTypeFile || src.Available || src.Location == "" {
 		return nil, errors.New("source is no longer an unavailable file")
 	}
 	return s.ReplaceSource(ctx, sourceID, path)

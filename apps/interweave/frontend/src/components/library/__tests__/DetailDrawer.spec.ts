@@ -373,4 +373,34 @@ describe('DetailDrawer', () => {
       mounted.close()
     }
   })
+
+  it('空来源资源展示重新设计的空来源占位卡片，点击「更换资源」触发 replaceSource', async () => {
+    const emptySource = {
+      id: 'source-empty',
+      type: 'file' as const,
+      location: '',
+      available: false,
+      isPreferred: true,
+      orderIndex: 0,
+      mediaUrl: null,
+      thumbnailUrl: null,
+      metadata: null
+    }
+    const resource = resourceView({ available: false, preferred: emptySource, sources: [emptySource] })
+    const onReplaceSource = vi.fn<(source: ResourceSourceView) => void>()
+    const mounted = mountDrawer(resource, { onReplaceSource })
+    try {
+      await nextTick()
+      const emptyCard = mounted.host.querySelector('[data-testid="detail-empty-source"]')
+      expect(emptyCard).not.toBeNull()
+      expect(emptyCard?.textContent).toContain('未关联来源')
+      const replaceBtn = emptyCard?.querySelector<WebUiButton>('.detail-replace-source')
+      expect(replaceBtn).not.toBeNull()
+      expect(replaceBtn?.textContent?.trim()).toBe('更换资源')
+      replaceBtn!.click()
+      expect(onReplaceSource).toHaveBeenCalledExactlyOnceWith(emptySource)
+    } finally {
+      mounted.close()
+    }
+  })
 })

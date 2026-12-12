@@ -427,4 +427,32 @@ describe('PreviewDrawer', () => {
     failAction!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     expect(openExternal).toHaveBeenCalledWith('/tmp/bad.mp4')
   })
+
+  it('图片加载中显示 44px spinner 与遮罩层，且隐藏底部图片缩放控制栏，加载完成后显示控制栏', async () => {
+    const image = resourceOf(
+      fileSource({
+        id: 'src-img-load',
+        location: '/tmp/photo.png',
+        available: true,
+        mediaUrl: '/resource-media/src-img-load'
+      }),
+      ResourceKind.ResourceKindImage
+    )
+    const { host } = await mountDrawer(image)
+    await nextTick()
+
+    const spinner = host.querySelector('web-ui-spinner')
+    expect(spinner).not.toBeNull()
+    expect(spinner?.getAttribute('size')).toBe('44')
+    expect(spinner?.parentElement?.className).toContain('z-[5]')
+    expect(spinner?.parentElement?.className).toContain('backdrop-blur-[2px]')
+    expect(host.querySelector('[data-preview-image-controls]')).toBeNull()
+
+    const img = host.querySelector('img')
+    expect(img).not.toBeNull()
+    img!.dispatchEvent(new Event('load'))
+    await nextTick()
+
+    expect(host.querySelector('web-ui-spinner')).toBeNull()
+  })
 })
