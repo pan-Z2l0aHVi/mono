@@ -505,8 +505,10 @@ func TestRemoteVideoBudgetExhaustionAndTimeoutDoNotPersistToCacheDB(t *testing.T
 		t.Fatalf("budget exhaustion must not persist neg_until in cache.db, got %+v", state)
 	}
 
-	// Case 2: 原生抽帧超时（context.DeadlineExceeded）不落 cache.db。
+	// Case 2: 原生抽帧内部超时（context.DeadlineExceeded 且 execCtx 未取消）仅进内存短负缓存，不落 cache.db。
+	var timeoutExtractCalls atomic.Int32
 	stubNativeInputExtractor(t, func(ctx context.Context, in nativethumb.Input, mode nativethumb.Mode, maxEdge int) ([]byte, error) {
+		timeoutExtractCalls.Add(1)
 		resp, reqErr := http.Head(in.LoopbackURL)
 		if reqErr == nil {
 			resp.Body.Close()
@@ -519,5 +521,12 @@ func TestRemoteVideoBudgetExhaustionAndTimeoutDoNotPersistToCacheDB(t *testing.T
 	}
 	if state, exists := thumbs.cacheIdx.GetURLRemoteState(locationHash(urlTimeout)); exists && state.NegUntil > 0 {
 		t.Fatalf("native timeout must not persist neg_until in cache.db, got %+v", state)
+	}
+	// 第二次同源请求应直接命中 5 分钟内存负缓存，不再重复触发抽帧。
+	if _, err := thumbs.GetOrBuildURLThumbnail(context.Background(), "src-timeout", urlTimeout, storage.ResourceKindVideo, 320); !errors.Is(err, ErrUnsupportedThumbnail) {
+		t.Fatalf("second timeout call: err=%v, want ErrUnsupportedThumbnail", err)
+	}
+	if got := timeoutExtractCalls.Load(); got != 1 {
+		t.Fatalf("expected native timeout to enter in-memory negative cache (1 extract call), got %d", got)
 	}
 }

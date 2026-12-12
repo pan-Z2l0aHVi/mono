@@ -27,7 +27,7 @@ func (t *ThumbnailStore) SyncAppVersion(appVersion string) bool {
 		log.Printf("interweave: sync thumbnail cache app version failed: %v", err)
 		return false
 	}
-	if res.ClearedNeg > 0 {
+	if res.VersionChanged {
 		t.mu.Lock()
 		t.remoteNegCache = make(map[string]remoteNegEntry)
 		t.mu.Unlock()

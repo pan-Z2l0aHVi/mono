@@ -315,3 +315,55 @@ func TestSSRFSafeRangeClient_BlocksLocalHostsUnderDirectTUNFakeIPAndNoDuplicateD
 		t.Fatalf("expected exactly 1 direct lookup (no duplicate proxyfallback retry), got %d", got)
 	}
 }
+
+func TestSSRFSafeRangeClient_ProxyPrecheckBlocksPrivateDNSAndAllowsLookupFailure(t *testing.T) {
+	var proxyHits atomic.Int32
+	proxySrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		proxyHits.Add(1)
+		w.WriteHeader(http.StatusPartialContent)
+	}))
+	defer proxySrv.Close()
+
+	proxyURL, err := url.Parse(proxySrv.URL)
+	if err != nil {
+		t.Fatalf("parse proxy url: %v", err)
+	}
+
+	// 1. 代理启用时，域名解析到私网/回环/元数据 IP 必须在转发给代理前被拦截。
+	for _, privateIP := range []string{"10.0.0.5", "169.254.169.254", "127.0.0.1"} {
+		client := newSSRFSafeRangeClientWithLookup(
+			3*time.Second,
+			func(*http.Request) (*url.URL, error) { return proxyURL, nil },
+			func(_ context.Context, _ string) ([]net.IPAddr, error) {
+				return []net.IPAddr{{IP: net.ParseIP(privateIP)}}, nil
+			},
+			nil,
+		)
+		req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://internal.example.test/video.mp4", nil)
+		if _, err := client.Do(req); !errors.Is(err, ErrSSRFBlocked) {
+			t.Fatalf("expected ErrSSRFBlocked when host resolves to %s via proxy, got %v", privateIP, err)
+		}
+	}
+	if got := proxyHits.Load(); got != 0 {
+		t.Fatalf("expected 0 proxy hits for private-resolved hosts, got %d", got)
+	}
+
+	// 2. 本地 DNS 解析失败（仅代理侧可解析的域名）仍允许转发给代理执行远端解析。
+	fallbackClient := newSSRFSafeRangeClientWithLookup(
+		3*time.Second,
+		func(*http.Request) (*url.URL, error) { return proxyURL, nil },
+		func(_ context.Context, host string) ([]net.IPAddr, error) {
+			return nil, &net.DNSError{Err: "no such host", Name: host, IsNotFound: true}
+		},
+		nil,
+	)
+	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://proxy-only.example.test/video.mp4", nil)
+	resp, err := fallbackClient.Do(req)
+	if err != nil {
+		t.Fatalf("expected proxy-only host to succeed when local DNS fails, got %v", err)
+	}
+	resp.Body.Close()
+	if got := proxyHits.Load(); got != 1 {
+		t.Fatalf("expected 1 proxy hit when local DNS fails, got %d", got)
+	}
+}

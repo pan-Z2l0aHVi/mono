@@ -906,8 +906,8 @@ func (t *ThumbnailStore) getOrBuildRemoteVideoThumbnail(
 			if sess.PersistentFailure() {
 				// 仅 404/410/非视频 MIME 或魔数写入跨重启 1h 持久化负缓存。
 				t.recordRemoteNegCacheIfGenMatches(sourceID, gen, locHash)
-			} else if errors.Is(extErr, ErrUnsupportedThumbnail) || sess.DeterministicFailure() {
-				// 403（可能为签名过期/防盗链）、预算耗尽或解码瞬时失败仅进 5 分钟内存负缓存，不落 cache.db。
+			} else if errors.Is(extErr, ErrUnsupportedThumbnail) || errors.Is(extErr, context.DeadlineExceeded) || sess.DeterministicFailure() {
+				// 403（可能为签名过期/防盗链）、预算耗尽或解码瞬时失败（含内部 preroll 超时）仅进 5 分钟内存负缓存，不落 cache.db。
 				t.recordRemoteMemNegCacheIfGenMatches(sourceID, gen, locHash)
 			}
 			return nil, extErr

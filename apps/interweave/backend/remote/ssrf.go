@@ -274,17 +274,33 @@ type ssrfProxyPrecheckTransport struct {
 	proxied http.RoundTripper
 	direct  http.RoundTripper
 	proxy   ProxyFunc
+	lookup  ipLookupFunc
 }
 
 func (t *ssrfProxyPrecheckTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	// 无论是否命中系统代理，都先强校验协议、localhost/.local 与字面量 IP。
-	if _, _, err := validateTargetURLSyntaxAndLiteralIP(req.URL); err != nil {
+	host, isLiteralIP, err := validateTargetURLSyntaxAndLiteralIP(req.URL)
+	if err != nil {
 		return nil, err
 	}
-	// 仅在请求实际命中系统代理时才走 proxied（含 proxyfallback 单次回退直连），
-	// 由代理侧执行远端 DNS 解析，避免本地 Fake-IP（198.18.0.0/15）或 DNS 污染误杀合法视频源。
+	// 仅在请求实际命中系统代理时才走 proxied（含 proxyfallback 单次回退直连）。
+	// 命中代理前对域名做一次尽力而为的本地 DNS 预检：若本地解析出私网/回环/链路本地 IP
+	// 则拦截（放行 TUN Fake-IP 198.18.0.0/15）；若本地解析失败则放行给代理执行远端解析。
 	if t.proxy != nil {
 		if proxyURL, err := t.proxy(req); err == nil && proxyURL != nil {
+			if !isLiteralIP {
+				lookup := t.lookup
+				if lookup == nil {
+					lookup = net.DefaultResolver.LookupIPAddr
+				}
+				if addrs, lookupErr := lookup(req.Context(), host); lookupErr == nil {
+					for _, ipAddr := range addrs {
+						if err := validateRangeResolvedIP(ipAddr.IP); err != nil {
+							return nil, err
+						}
+					}
+				}
+			}
 			return t.proxied.RoundTrip(req)
 		}
 	}
@@ -344,6 +360,7 @@ func newSSRFSafeRangeClientWithLookup(
 			proxied: proxyfallback.New(rawProxyTransport, directTransport),
 			direct:  directTransport,
 			proxy:   proxy,
+			lookup:  lookup,
 		}
 	}
 
