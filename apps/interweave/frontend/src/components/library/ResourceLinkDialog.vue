@@ -162,7 +162,7 @@ function submit() {
             aria-label="粘贴链接"
             @click.stop="pasteClipboard"
           >
-            <web-ui-icon :icon="lucideClipboardPaste" :size="16" />
+            <web-ui-icon :icon="lucideClipboardPaste" />
           </web-ui-button>
         </web-ui-tooltip>
       </web-ui-textarea>

@@ -78,7 +78,7 @@ function prefetchNav(path: string) {
       </button>
     </nav>
 
-    <web-ui-dropdown-divider class="mt-auto [--wui-space-1:8px]" />
+    <div role="separator" class="mt-auto mb-2 h-px shrink-0 bg-(--interweave-divider)" />
     <button
       type="button"
       :class="[navItemClass, 'hover:bg-[#1b1b30]/4 dark:hover:bg-white/6']"

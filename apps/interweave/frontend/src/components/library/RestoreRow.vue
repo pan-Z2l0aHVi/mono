@@ -117,7 +117,6 @@ const previewedImage = computed(() => {
           >
             <web-ui-icon
               :icon="pending ? (item.kind === 'file' ? lucideFolderOpen : lucideLink) : radixIconsReset"
-              :size="16"
               :class="pending ? '' : 'text-(--wui-color-danger)'"
             />
           </web-ui-button>

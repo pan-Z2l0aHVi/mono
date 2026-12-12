@@ -184,7 +184,7 @@ onBeforeUnmount(() => {
     aria-hidden="true"
     class="absolute inset-0 flex items-center justify-center bg-black/25 pointer-events-none"
   >
-    <web-ui-spinner :size="24" color="#fff" />
+    <web-ui-spinner color="#fff" />
   </div>
 
   <!-- 视频进度条 hover 时整张卡片底部的大阴影遮罩 -->

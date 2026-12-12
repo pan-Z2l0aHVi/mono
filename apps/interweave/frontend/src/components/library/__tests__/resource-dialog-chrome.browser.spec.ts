@@ -72,7 +72,11 @@ describe('双栏 dialog 的 chrome 收紧', () => {
       const dialog = host.querySelector('web-ui-dialog')!
       // token 直接落在宿主 inline style：值本身即契约，不随字体度量漂移。
       expect(dialog.style.getPropertyValue('--wui-dialog-title-gap')).toBe('8px')
-      expect(getComputedStyle(dialog).getPropertyValue('--wui-dialog-padding').trim()).toBe('16px 20px 24px')
+      expect(getComputedStyle(dialog).getPropertyValue('--wui-dialog-padding-top').trim()).toBe('16px')
+      const body = query<HTMLElement>(dialog.shadowRoot, '.wui-dialog-body')
+      const bodyStyle = getComputedStyle(body)
+      expect(bodyStyle.paddingTop).toBe('16px')
+      expect(bodyStyle.paddingBottom).toBe('24px')
       expect(dialog.style.getPropertyValue('--wui-dialog-max-height')).toBe('calc(min(82vh, 560px) - 130px)')
 
       // 几何护栏：header 底到栏标题顶的实距上限，锁住「token 收紧确实落到布局」。

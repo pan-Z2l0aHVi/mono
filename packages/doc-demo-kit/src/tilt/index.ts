@@ -52,7 +52,7 @@ export function pointerOffset(
  * 倾斜时阴影落在抬起的一侧，同时按 lift 把主题原始阴影整体调浅：下压侧只剩一层很淡的
  * 底影，比平稳时更浅；抬起侧由附加层加深。指针停在正中时 lift 为 0，与未 hover 一致。
  *
- * 只覆盖 --wui-internal-glass-shadow（玻璃的投影槽），玻璃自身的 inset 高光不受影响。
+ * 只覆盖 --wui-glass-shadow（玻璃的投影槽），玻璃自身的 inset 高光不受影响。
  */
 export function renderTilt(visual: HTMLElement, x: number, y: number, baseShadow: string): void {
   const rotateX = -y * TILT_MAX_DEGREES * 2
@@ -66,13 +66,13 @@ export function renderTilt(visual: HTMLElement, x: number, y: number, baseShadow
   ].join(' ')
   const tiltShadow = shadowLayer(-x * 40, -y * 40 + 2, 12 + lift * 10, lift * 0.07)
   const base = fadeShadow(baseShadow, 1 - lift * 0.65)
-  visual.style.setProperty('--wui-internal-glass-shadow', base ? tiltShadow + ', ' + base : tiltShadow)
+  visual.style.setProperty('--wui-glass-shadow', base ? tiltShadow + ', ' + base : tiltShadow)
 }
 
 /** 立刻回到未倾斜状态；只在确实写过内联样式时动手，避免无谓地打断正在播放的过渡。 */
 export function resetTilt(visual: HTMLElement): void {
-  if (!visual.style.transform && !visual.style.getPropertyValue('--wui-internal-glass-shadow')) return
+  if (!visual.style.transform && !visual.style.getPropertyValue('--wui-glass-shadow')) return
   visual.style.transitionDuration = '0s'
   visual.style.transform = ''
-  visual.style.removeProperty('--wui-internal-glass-shadow')
+  visual.style.removeProperty('--wui-glass-shadow')
 }

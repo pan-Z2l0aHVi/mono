@@ -5,6 +5,19 @@
 }
 
 :host {
+  /* 默认态即 glass（.wui-glass 样式由 @/classes/glass.css 提供），不依赖宿主反射 variant="glass" 属性 */
+  --wui-button-color: var(--wui-color-text, #1b1b20);
+
+  /* standalone glass 底色由 .wui-glass 提供；hover/active 需要还原玻璃底，避免被 button 状态色整块替换 */
+  --wui-button-bg: transparent;
+  --wui-button-bg-hover: var(
+    --wui-color-surface-glass-hover,
+    color-mix(in srgb, var(--wui-color-text, #1b1b20) 6%, var(--wui-color-surface-glass, rgb(250 250 253 / 0.34)))
+  );
+  --wui-button-bg-active: var(
+    --wui-color-surface-glass-active,
+    color-mix(in srgb, var(--wui-color-text, #1b1b20) 15%, var(--wui-color-surface-glass, rgb(250 250 253 / 0.34)))
+  );
   position: relative;
 
   /* inline-flex 让内层 button 在宿主内完全居中，避免继承的行高撑高宿主、导致 icon 偏移 */
@@ -138,22 +151,6 @@ button:active:not(:disabled, [data-pointer-outside]) {
   --wui-button-bg: color-mix(in srgb, var(--wui-button-color) 28%, var(--wui-color-surface, #fff));
   --wui-button-bg-hover: color-mix(in srgb, var(--wui-button-color) 34%, var(--wui-color-surface, #fff));
   --wui-button-bg-active: color-mix(in srgb, var(--wui-button-color) 40%, var(--wui-color-surface, #fff));
-}
-
-/* .wui-glass 样式由 @/classes/glass.css 提供 */
-:host([variant='glass']) {
-  --wui-button-color: var(--wui-color-text, #1b1b20);
-
-  /* standalone glass 底色由 .wui-glass 提供；hover/active 需要还原玻璃底，避免被 button 状态色整块替换 */
-  --wui-button-bg: transparent;
-  --wui-button-bg-hover: var(
-    --wui-color-surface-glass-hover,
-    color-mix(in srgb, var(--wui-color-text, #1b1b20) 6%, var(--wui-color-surface-glass, rgb(250 250 253 / 0.34)))
-  );
-  --wui-button-bg-active: var(
-    --wui-color-surface-glass-active,
-    color-mix(in srgb, var(--wui-color-text, #1b1b20) 15%, var(--wui-color-surface-glass, rgb(250 250 253 / 0.34)))
-  );
 }
 
 button.is-grouped {

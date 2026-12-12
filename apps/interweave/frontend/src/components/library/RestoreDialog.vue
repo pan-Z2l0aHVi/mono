@@ -315,15 +315,13 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
       class="mr-auto shrink-0 [--wui-button-color:var(--wui-color-danger)]"
       :disabled="stopping"
       @click="session.requestStopScan()"
-      ><web-ui-icon slot="prefix" :icon="emojioneMonotoneStopButton" :size="16" />{{
-        stopScanButtonLabel
-      }}</web-ui-button
+      ><web-ui-icon slot="prefix" :icon="emojioneMonotoneStopButton" />{{ stopScanButtonLabel }}</web-ui-button
     >
     <web-ui-button
       slot="footer"
       :full="mobile"
       variant="secondary"
-      class="cancel-button"
+      class="[--wui-button-width:76px]"
       :disabled="!canClose"
       @click="emit('update:open', false)"
       >取消</web-ui-button
@@ -409,7 +407,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
               · {{ formatListJoin(candidate.matchReasons.map(formatMatchReason)) }}</span
             >
           </span>
-          <web-ui-icon :icon="lucideChevronRight" :size="16" class="shrink-0 text-(--wui-color-text-secondary)" />
+          <web-ui-icon :icon="lucideChevronRight" class="shrink-0 text-(--wui-color-text-secondary)" />
         </button>
       </li>
     </ul>
@@ -429,10 +427,6 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
 </template>
 
 <style scoped>
-.cancel-button::part(button) {
-  min-width: 76px;
-}
-
 .scan-status-active::after {
   pointer-events: none;
   content: '';

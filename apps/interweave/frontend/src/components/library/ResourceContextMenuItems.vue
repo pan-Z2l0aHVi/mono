@@ -147,7 +147,7 @@ const canSetWallpaper = computed(() => Boolean(wallpaperCapableResource(props.re
       style="--wui-icon-color: var(--wui-color-danger); color: var(--wui-color-danger)"
       @click="emit('delete', resource)"
     >
-      <web-ui-icon slot="prefix" class="[--wui-icon-color:var(--wui-color-danger)]" :icon="octiconTrash16" />
+      <web-ui-icon slot="prefix" :icon="octiconTrash16" />
       {{ deleteMenuLabel }}
     </web-ui-dropdown-item>
   </div>

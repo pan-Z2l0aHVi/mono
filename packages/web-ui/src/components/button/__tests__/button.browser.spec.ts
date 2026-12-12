@@ -108,6 +108,46 @@ describe('WebUiButton 组件（浏览器）', () => {
     }
   )
 
+  it('省略 variant 属性时默认命中 glass 态 token，颜色与悬停反馈同显式 variant="glass"', async () => {
+    const theme = document.createElement('web-ui-theme')
+    theme.setAttribute('appearance', 'light')
+    theme.setAttribute('motion', 'reduced')
+    theme.style.padding = '64px'
+
+    const implicitGlass = document.createElement('web-ui-button')
+    implicitGlass.textContent = 'Implicit'
+    const explicitGlass = document.createElement('web-ui-button')
+    explicitGlass.setAttribute('variant', 'glass')
+    explicitGlass.textContent = 'Explicit'
+    const outside = document.createElement('div')
+    outside.textContent = 'Outside'
+    outside.style.cssText = 'width: 100px; height: 40px; margin-top: 48px'
+
+    theme.append(implicitGlass, explicitGlass, outside)
+    document.body.append(theme)
+    await Promise.all([waitForUpdate(theme), waitForUpdate(implicitGlass), waitForUpdate(explicitGlass)])
+
+    expect(implicitGlass.variant).toBe('glass')
+    // 移除属性后 :host 默认规则仍继续提供 glass 态 token（不依赖属性反射）
+    implicitGlass.removeAttribute('variant')
+    expect(implicitGlass.getAttribute('variant')).toBeNull()
+    const implicitInner = query(implicitGlass.shadowRoot, 'button')
+    const explicitInner = query(explicitGlass.shadowRoot, 'button')
+
+    await userEvent.hover(outside)
+    const implicitRestColor = getComputedStyle(implicitInner).color
+    const implicitRestBg = getComputedStyle(implicitInner).backgroundColor
+    expect(implicitRestColor).toBe(getComputedStyle(explicitInner).color)
+    expect(implicitRestBg).toBe(getComputedStyle(explicitInner).backgroundColor)
+
+    await userEvent.hover(implicitGlass)
+    const implicitHoverBg = getComputedStyle(implicitInner).backgroundColor
+    expect(implicitHoverBg).not.toBe(implicitRestBg)
+
+    await userEvent.hover(explicitGlass)
+    expect(implicitHoverBg).toBe(getComputedStyle(explicitInner).backgroundColor)
+  })
+
   it('接受裸 px 数值与带单位的 CSS 长度，并保持 icon button 正方形', async () => {
     const numeric = mountElement<WebUiButton>('web-ui-button', { attrs: { size: '32' } })
     const decimal = mountElement<WebUiButton>('web-ui-button', { attrs: { size: '.5' } })

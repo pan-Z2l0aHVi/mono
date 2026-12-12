@@ -160,7 +160,6 @@ function Codeblock({ nodes, preview, variants, switchLabel }: CodeblockProps) {
             {variants && variants.length > 1 ? (
               <web-ui-segmented
                 value={flavor}
-                variant="inset"
                 aria-label={switchLabel}
                 className="[--wui-font-size:12px] [--wui-segmented-trigger-px:6px]"
                 onInput={event => controller.selectFlavor(event.currentTarget.value)}
@@ -179,7 +178,6 @@ function Codeblock({ nodes, preview, variants, switchLabel }: CodeblockProps) {
             ) : nodes.length > 1 ? (
               <web-ui-segmented
                 value={flavor}
-                variant="inset"
                 data-flavor-switch
                 aria-label="示例代码框架"
                 className="[--wui-font-size:12px] [--wui-segmented-trigger-px:10px]"

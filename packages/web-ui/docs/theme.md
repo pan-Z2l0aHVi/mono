@@ -993,7 +993,7 @@ In `.wui-scroll` containers the token applies only on fine-pointer devices; coar
 
 ### Glass effect notes
 
-`--wui-glass-brightness` is `1.06` in light mode and `1.02` in dark mode.
+`--wui-glass-brightness` is `1.06` in light mode and `1.02` in dark mode; `--wui-glass-shadow` defaults to `--wui-shadow-glass` and can be overridden on an individual `.wui-glass` element to customize its outer shadow without affecting inset highlights or nested glass surfaces.
 
 `--wui-glass-corner-radius` defaults to `32px`. Non-pill glass surfaces override it with their own semantic radius (`--wui-radius-menu` for menus, popovers, tooltips, and toasts; `calc(var(--wui-control-size) / 2)` for `textarea`, unaffected by `--wui-radius-menu`; `--wui-radius-overlay` for modal overlays; and `--wui-drawer-radius` for the drawer), so the diagonal stroke light and shade follow the token override.
 

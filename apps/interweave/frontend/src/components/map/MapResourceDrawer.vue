@@ -77,7 +77,6 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
         <web-ui-tooltip content="在资源库中查看">
           <web-ui-button
             icon
-            variant="glass"
             aria-label="在资源库中查看"
             data-testid="map-drawer-open-library"
             @click="emit('openInLibrary', mode.tagName)"

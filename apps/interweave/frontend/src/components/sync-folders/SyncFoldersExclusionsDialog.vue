@@ -246,7 +246,7 @@ async function handleClearDeletedFiles() {
     closable
     aria-dialog-label="过滤规则"
     :aria-close-label="webUiCloseLabel()"
-    class="[--wui-dialog-width:min(90vw,480px)] [--wui-dialog-inline-padding:20px] [--wui-dialog-padding:initial] [--wui-dialog-padding-top:20px] [--wui-dialog-padding-bottom:14px] [--wui-dialog-desc-focus-padding:6px] [--wui-dialog-desc-gap:16px] [--wui-dialog-title-gap:8px] [--wui-dialog-max-height:max(0px,calc(min(90vh,520px)_-_110px_-_var(--wui-control-size,36px)))]"
+    class="[--wui-dialog-width:min(90vw,480px)] [--wui-dialog-padding-top:20px] [--wui-dialog-padding-bottom:14px] [--wui-dialog-desc-focus-padding:6px] [--wui-dialog-desc-gap:16px] [--wui-dialog-title-gap:8px] [--wui-dialog-max-height:max(0px,calc(min(90vh,520px)_-_110px_-_var(--wui-control-size,36px)))]"
     @open-change="handleExclusionsOpenChange"
   >
     <div slot="header" class="flex min-w-0 items-baseline gap-2 font-normal">
