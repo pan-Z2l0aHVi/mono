@@ -110,7 +110,7 @@ func TestPrepareFilePreviewProbesExtensionlessMediaAndCaches24h(t *testing.T) {
 		{"https://cdn.example.com/clip-456", storage.ResourceKindVideo, true, false},
 		{"https://cdn.example.com/track-789", storage.ResourceKindAudio, true, false},
 		{"https://docs.example.com/paper-001", storage.ResourceKindDocument, true, false},
-		{"https://blog.example.com/article-42", storage.ResourceKindWeb, false, false},
+		{"https://blog.example.com/article-42", storage.ResourceKindWeb, true, false},
 	}
 
 	for _, tc := range cases {
@@ -463,14 +463,14 @@ func TestPendingURLProberDeadLinkTimeoutDoesNotBlockFastLinkAndRespectsLRUEvicti
 	}
 
 	// LRU 容量上限淘汰最久未使用的条目（cacheMaxEntries=3）
-	prober.storeCache("https://lru.example.com/1", storage.ResourceKindImage, time.Hour)
-	prober.storeCache("https://lru.example.com/2", storage.ResourceKindImage, time.Hour)
-	prober.storeCache("https://lru.example.com/3", storage.ResourceKindImage, time.Hour)
+	prober.storeCache("https://lru.example.com/1", storage.ResourceKindImage, true, time.Hour)
+	prober.storeCache("https://lru.example.com/2", storage.ResourceKindImage, true, time.Hour)
+	prober.storeCache("https://lru.example.com/3", storage.ResourceKindImage, true, time.Hour)
 	// 访问 1 刷新活跃度，再写入 4 时应淘汰 2
 	if _, ok := prober.Lookup("https://lru.example.com/1"); !ok {
 		t.Fatalf("expected item 1 in cache")
 	}
-	prober.storeCache("https://lru.example.com/4", storage.ResourceKindImage, time.Hour)
+	prober.storeCache("https://lru.example.com/4", storage.ResourceKindImage, true, time.Hour)
 	if _, ok := prober.Lookup("https://lru.example.com/2"); ok {
 		t.Fatalf("expected least-recently-used item 2 to be evicted")
 	}

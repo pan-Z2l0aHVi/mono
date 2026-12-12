@@ -145,6 +145,14 @@ const meta = [
       { label: 'td', content: "Trigger pressed background" },
       { label: 'td', content: "<code>--wui-color-state-layer-active</code>" }
       ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-segmented-trigger-color-checked</code>" },
+      { label: 'td', content: "Checked trigger text color" },
+      { label: 'td', content: "<code>--wui-color-text</code>" }
+      ]
     }
     ]
   }

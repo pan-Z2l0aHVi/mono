@@ -124,7 +124,7 @@ func sourceToDTOWithURLs(src core.Source, urls assets.URLBuilder) SourceDTO {
 			}
 		} else if src.Type == storage.SourceTypeURL {
 			kind := core.ResourceKindForSource(src)
-			if kind == storage.ResourceKindImage || kind == storage.ResourceKindVideo || kind == storage.ResourceKindAudio || core.URLPDFThumbnailAllowed(src) {
+			if kind == storage.ResourceKindImage || kind == storage.ResourceKindVideo || kind == storage.ResourceKindAudio || kind == storage.ResourceKindWeb || core.URLPDFThumbnailAllowed(src) {
 				dto.ThumbnailURL = versionedThumbnailURL(urls.SourceThumbnailURL(src.ID), src.UpdatedAt)
 			}
 		}

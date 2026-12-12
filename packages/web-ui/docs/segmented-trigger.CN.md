@@ -109,8 +109,9 @@ const view = ref('list')
 
 ### CSS 自定义属性
 
-| 名称                                | 说明           | 默认值                           |
-| ----------------------------------- | -------------- | -------------------------------- |
-| `--wui-segmented-trigger-px`        | 水平内边距     | `12px`                           |
-| `--wui-segmented-trigger-bg-hover`  | 触发器悬停背景 | `--wui-color-state-layer-hover`  |
-| `--wui-segmented-trigger-bg-active` | 触发器按下背景 | `--wui-color-state-layer-active` |
+| 名称                                    | 说明               | 默认值                           |
+| --------------------------------------- | ------------------ | -------------------------------- |
+| `--wui-segmented-trigger-px`            | 水平内边距         | `12px`                           |
+| `--wui-segmented-trigger-bg-hover`      | 触发器悬停背景     | `--wui-color-state-layer-hover`  |
+| `--wui-segmented-trigger-bg-active`     | 触发器按下背景     | `--wui-color-state-layer-active` |
+| `--wui-segmented-trigger-color-checked` | 选中项触发器文字色 | `--wui-color-text`               |

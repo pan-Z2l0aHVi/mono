@@ -22,7 +22,7 @@ import { getMenuPanels, pollUntil, waitForSettledLayout, waitForUpdate } from '@
  * 上列数字按 `--wui-scale-enter: 0.9` 换算得出。实测的是同一组输入（456px menu、896px
  * 视口、8px 边距）与缺陷形态，算式也没变。
  *
- * panel 自身 `overflow: hidden` 且内部 `.wui-menu-scroll` 受 `max-height: 240px` 限高滚动；若 panel 自身越出视口下缘，即便滚到底部，最下面一项仍会被视口裁掉而点不到。
+ * panel 自身 `overflow: hidden` 且内部 `.wui-menu-scroll` 受 `max-height: 280px` 限高滚动；若 panel 自身越出视口下缘，即便滚到底部，最下面一项仍会被视口裁掉而点不到。
  *
  * **横向是同一个缺陷**：夹取的宽高取自同一个 rect，所以贴右缘打开时横向也少算了 10% 宽度，
  * 右缘同样越界。两个方向各有守卫——只钉纵向的话，用 getBoundingClientRect 算夹取时横向回归
@@ -149,7 +149,7 @@ describe('WebUiContextMenu 贴视口边缘的夹取（浏览器）', () => {
     if (!last) throw new Error('未找到 menu 末项')
     const lastRect = last.getBoundingClientRect()
 
-    // 菜单内部超出 max-height（240px）时通过 .wui-menu-scroll 滚动；滚到底部后，
+    // 菜单内部超出 max-height（280px）时通过 .wui-menu-scroll 滚动；滚到底部后，
     // 末项仍须完整落在 panel 与视口内，避免 panel 下缘越界导致末项被视口裁掉。
     expect(
       lastRect.bottom,
@@ -194,5 +194,28 @@ describe('WebUiContextMenu 贴视口边缘的夹取（浏览器）', () => {
       rect.right,
       `menuLeft=${rect.left} menuWidth=${rect.width} innerWidth=${window.innerWidth}`
     ).toBeLessThanOrEqual(window.innerWidth)
+  })
+
+  it('默认 .wui-menu-scroll 最大高度为 280px，并支持经 --wui-menu-max-height 与 --wui-context-menu-max-height 穿透覆写', async () => {
+    await openAtEdge(14, 200, 120)
+    const defaultPanel = getMenuPanels('Context menu')[0]!
+    const defaultScroll = defaultPanel.querySelector<HTMLElement>('.wui-menu-scroll')!
+    expect(getComputedStyle(defaultScroll).maxHeight).toBe('280px')
+
+    document.body.replaceChildren()
+
+    const el = document.createElement('web-ui-context-menu')
+    el.style.setProperty('--wui-menu-max-height', '340px')
+    el.style.setProperty('--wui-context-menu-max-height', 'none')
+    el.innerHTML = menuItems(14)
+    document.body.appendChild(el)
+    await waitForUpdate(el)
+
+    el.openAt(200, 120)
+    await pollUntil(() => Boolean(getMenuPanels('Context menu')[0]), '上下文 menu panel 未渲染')
+    const customPanel = getMenuPanels('Context menu')[0]!
+    await waitForSettledLayout([customPanel])
+    const customScroll = customPanel.querySelector<HTMLElement>('.wui-menu-scroll')!
+    expect(getComputedStyle(customScroll).maxHeight).toBe('none')
   })
 })

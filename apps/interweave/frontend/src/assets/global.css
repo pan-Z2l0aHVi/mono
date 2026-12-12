@@ -222,6 +222,8 @@ web-ui-theme[motion='reduced'] {
  */
 web-ui-theme {
   --interweave-divider: rgb(60 60 67 / 0.12);
+  --wui-context-menu-max-height: none;
+  --wui-dropdown-max-height: none;
 }
 
 web-ui-theme[resolved-appearance='dark'] {

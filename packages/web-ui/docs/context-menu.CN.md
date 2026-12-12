@@ -253,7 +253,7 @@ function onOpenChange(event: WebUiEvent<WebUiContextMenu, 'open-change'>) {
 
 ### 长列表滚动
 
-菜单面板默认最大高度为 `240px`。菜单项较少时按内容高度自适应且不出现滚动条，超出后自动启用纵向滚动。
+菜单面板默认最大高度为 `280px`。菜单项较少时按内容高度自适应且不出现滚动条，超出后自动启用纵向滚动。
 
 ```tsx
 const actions = [
@@ -287,7 +287,7 @@ export default function Demo() {
 
       <web-ui-context-menu className="w-full">
         <div className="flex h-28 w-full items-center justify-center rounded-xl border border-dashed border-(--wui-color-border) bg-(--wui-color-state-layer-hover) text-sm text-(--wui-color-text)">
-          长菜单（右键，超出 240px 滚动）
+          长菜单（右键，超出 280px 滚动）
         </div>
         {actions.map(action => (
           <web-ui-dropdown-item key={action}>{action}</web-ui-dropdown-item>
@@ -316,7 +316,7 @@ export default function Demo() {
       <div
         class="flex h-28 w-full items-center justify-center rounded-xl border border-dashed border-(--wui-color-border) bg-(--wui-color-state-layer-hover) text-sm text-(--wui-color-text)"
       >
-        长菜单（右键，超出 240px 滚动）
+        长菜单（右键，超出 280px 滚动）
       </div>
       <web-ui-dropdown-item v-for="action in actions" :key="action">{{ action }}</web-ui-dropdown-item>
     </web-ui-context-menu>
@@ -375,9 +375,11 @@ const actions = [
 
 ### CSS 自定义属性
 
-| 名称                                  | 说明                         | 默认值                             |
-| ------------------------------------- | ---------------------------- | ---------------------------------- |
-| `--wui-context-menu-safe-area-bottom` | 触屏菜单需要避开的底部内边距 | `env(safe-area-inset-bottom, 0px)` |
+| 名称                                  | 说明                                                           | 默认值                              |
+| ------------------------------------- | -------------------------------------------------------------- | ----------------------------------- |
+| `--wui-context-menu-safe-area-bottom` | 触屏菜单需要避开的底部内边距                                   | `env(safe-area-inset-bottom, 0px)`  |
+| `--wui-menu-max-height`               | 菜单滚动区域共享最大高度（适用于 `dropdown` / `context-menu`） | `280px`                             |
+| `--wui-context-menu-max-height`       | 上下文菜单滚动区域最大高度（覆盖 `--wui-menu-max-height`）     | `var(--wui-menu-max-height, 280px)` |
 
 ### 行为说明
 

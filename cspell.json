@@ -262,6 +262,16 @@
     "riid",
     "uintptrescapes",
     "unpositioned",
-    "webkitgtk"
+    "webkitgtk",
+    // Interweave 远程下载扩展名推断、魔数探测与测试 URL 术语
+    "matroska",
+    "msvideo",
+    "wordprocessingml",
+    "spreadsheetml",
+    "presentationml",
+    "heix",
+    "isom",
+    "hevx",
+    "twimg"
   ]
 }

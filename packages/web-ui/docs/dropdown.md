@@ -454,7 +454,7 @@ const menu = useTemplateRef<WebUiDropdown>('menu')
 
 ### Scrollable long list
 
-The dropdown panel defaults to a maximum height of `240px`. Short menus size to fit with no scrollbar, while longer menus scroll vertically inside the panel.
+The dropdown panel defaults to a maximum height of `280px`. Short menus size to fit with no scrollbar, while longer menus scroll vertically inside the panel.
 
 ```tsx
 const timezones = [
@@ -488,7 +488,7 @@ export default function Demo() {
 
       <web-ui-dropdown>
         <web-ui-button slot="trigger" variant="secondary">
-          Long menu (scrolls past 240px)
+          Long menu (scrolls past 280px)
         </web-ui-button>
         {timezones.map(tz => (
           <web-ui-dropdown-item key={tz} value={tz}>
@@ -512,7 +512,7 @@ export default function Demo() {
     </web-ui-dropdown>
 
     <web-ui-dropdown>
-      <web-ui-button slot="trigger" variant="secondary">Long menu (scrolls past 240px)</web-ui-button>
+      <web-ui-button slot="trigger" variant="secondary">Long menu (scrolls past 280px)</web-ui-button>
       <web-ui-dropdown-item v-for="tz in timezones" :key="tz" :value="tz">{{ tz }}</web-ui-dropdown-item>
     </web-ui-dropdown>
   </div>
@@ -574,6 +574,13 @@ const timezones = [
 | `show()`   | Opens the menu and dispatches `open-change`; available under `none` as well. |
 | `hide()`   | Closes all levels and dispatches `open-change`.                              |
 | `toggle()` | Toggles according to the current `open` and dispatches `open-change`.        |
+
+### CSS Custom Properties
+
+| Name                        | Description                                                                    | Default                             |
+| --------------------------- | ------------------------------------------------------------------------------ | ----------------------------------- |
+| `--wui-menu-max-height`     | Shared maximum height for menu scroll containers (`dropdown`, `context-menu`)  | `280px`                             |
+| `--wui-dropdown-max-height` | Maximum height of the dropdown scroll area (overrides `--wui-menu-max-height`) | `var(--wui-menu-max-height, 280px)` |
 
 ### Behavior
 

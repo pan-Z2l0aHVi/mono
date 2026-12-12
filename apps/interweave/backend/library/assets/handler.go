@@ -341,7 +341,7 @@ func (h *Handler) serveThumbnailRoute(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) serveURLThumbnailRoute(w http.ResponseWriter, r *http.Request, source storage.SourceModel) {
 	kind := core.ResourceKindForSource(source)
 	isRemotePDF := core.URLPDFThumbnailAllowed(source)
-	if !isThumbnailMediaKind(kind) && !isRemotePDF {
+	if !isThumbnailMediaKind(kind) && !isRemotePDF && kind != storage.ResourceKindWeb {
 		http.NotFound(w, r)
 		return
 	}

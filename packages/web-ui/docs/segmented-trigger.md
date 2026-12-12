@@ -109,8 +109,9 @@ It is not a form-associated component; the parent segmented handles form submiss
 
 ### CSS Custom Properties
 
-| Name                                | Description                | Default                          |
-| ----------------------------------- | -------------------------- | -------------------------------- |
-| `--wui-segmented-trigger-px`        | Horizontal padding         | `12px`                           |
-| `--wui-segmented-trigger-bg-hover`  | Trigger hover background   | `--wui-color-state-layer-hover`  |
-| `--wui-segmented-trigger-bg-active` | Trigger pressed background | `--wui-color-state-layer-active` |
+| Name                                    | Description                | Default                          |
+| --------------------------------------- | -------------------------- | -------------------------------- |
+| `--wui-segmented-trigger-px`            | Horizontal padding         | `12px`                           |
+| `--wui-segmented-trigger-bg-hover`      | Trigger hover background   | `--wui-color-state-layer-hover`  |
+| `--wui-segmented-trigger-bg-active`     | Trigger pressed background | `--wui-color-state-layer-active` |
+| `--wui-segmented-trigger-color-checked` | Checked trigger text color | `--wui-color-text`               |

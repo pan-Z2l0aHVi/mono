@@ -396,20 +396,37 @@ function extractExtension(filename: string): string {
   return /^\.[a-zA-Z0-9]{1,12}$/.test(ext) ? ext : ''
 }
 
+function extractQueryExtension(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl)
+    for (const key of ['fm', 'format', 'ext']) {
+      const raw = parsed.searchParams.get(key)?.trim().replace(/^\./, '').toLowerCase() ?? ''
+      if (raw && /^[a-z0-9]{1,12}$/.test(raw)) {
+        return `.${raw}`
+      }
+    }
+    return ''
+  } catch {
+    return ''
+  }
+}
+
 /**
- * 为远端网络链接资源推导保存对话框的默认文件名：优先使用资源标题，并尽量补齐链接路径中的扩展名。
+ * 为远端网络链接资源推导保存对话框的默认文件名：优先使用资源标题，并尽量补齐链接路径或查询参数中的扩展名。
  */
 export function suggestedDownloadFilename(resource: ResourceView, source: ResourceSourceView): string {
   const urlBase = extractUrlBasename(source.location)
-  const urlExt = extractExtension(urlBase)
+  const urlExt = extractExtension(urlBase) || extractQueryExtension(source.location)
   const cleanTitle = sanitizeFilenameSegment(resource.title)
   if (cleanTitle) {
     if (extractExtension(cleanTitle)) return cleanTitle
     if (urlExt) return `${cleanTitle}${urlExt}`
     return resource.kind === 'web' ? `${cleanTitle}.html` : cleanTitle
   }
-  if (urlBase) return urlBase
-  return resource.kind === 'web' ? 'page.html' : 'download'
+  if (urlBase) {
+    return extractExtension(urlBase) || !urlExt ? urlBase : `${urlBase}${urlExt}`
+  }
+  return resource.kind === 'web' ? 'page.html' : `download${urlExt}`
 }
 
 /**

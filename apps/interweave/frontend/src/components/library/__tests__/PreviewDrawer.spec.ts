@@ -2,7 +2,7 @@
 
 import type { WebUiButton, WebUiDropdown } from '@greypan/web-ui'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
-import { createApp, h, nextTick, ref, type App } from 'vue'
+import { KeepAlive, createApp, h, nextTick, ref, type App } from 'vue'
 
 import { query } from '@/__tests__/test-utils'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
@@ -323,10 +323,14 @@ describe('PreviewDrawer', () => {
     expect(pause).toHaveBeenCalledTimes(1)
     btn.remove()
 
-    // 关闭 drawer 后不再响应
+    // 关闭 drawer 时主动停止播放，且之后不再响应快捷键
     await setOpen(false)
+    const pauseCallsAfterClose = pause.mock.calls.length
+    expect(pauseCallsAfterClose).toBeGreaterThanOrEqual(2)
+    const playCallsAfterClose = play.mock.calls.length
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', bubbles: true, cancelable: true }))
-    expect(pause).toHaveBeenCalledTimes(1)
+    expect(pause).toHaveBeenCalledTimes(pauseCallsAfterClose)
+    expect(play).toHaveBeenCalledTimes(playCallsAfterClose)
   })
 
   it('暂不支持应用内预览的空态展示默认应用打开按钮，并按需渲染右下角 more 菜单', async () => {
@@ -428,7 +432,7 @@ describe('PreviewDrawer', () => {
     expect(openExternal).toHaveBeenCalledWith('/tmp/bad.mp4')
   })
 
-  it('图片加载中显示 44px spinner 与遮罩层，且隐藏底部图片缩放控制栏，加载完成后显示控制栏', async () => {
+  it('图片加载中显示 40px spinner 与主题自适应遮罩层，且隐藏底部图片缩放控制栏，加载完成后显示控制栏', async () => {
     const image = resourceOf(
       fileSource({
         id: 'src-img-load',
@@ -443,9 +447,10 @@ describe('PreviewDrawer', () => {
 
     const spinner = host.querySelector('web-ui-spinner')
     expect(spinner).not.toBeNull()
-    expect(spinner?.getAttribute('size')).toBe('44')
+    expect(spinner?.getAttribute('size')).toBe('40')
     expect(spinner?.parentElement?.className).toContain('z-[5]')
-    expect(spinner?.parentElement?.className).toContain('backdrop-blur-[2px]')
+    expect(spinner?.parentElement?.className).toContain('bg-[color-mix(in_srgb,var(--wui-color-page)_72%,transparent)]')
+    expect(spinner?.parentElement?.className).toContain('backdrop-blur-[4px]')
     expect(host.querySelector('[data-preview-controls]')).toBeNull()
 
     const img = host.querySelector('img')
@@ -455,5 +460,109 @@ describe('PreviewDrawer', () => {
 
     expect(host.querySelector('web-ui-spinner')).toBeNull()
     expect(host.querySelector('[data-preview-controls]')).not.toBeNull()
+  })
+
+  it('关闭抽屉、切换媒体或卸载时立即停止 video 与 audio 播放并清空 src', async () => {
+    const firstVideo = resourceOf(
+      fileSource({ id: 'src-v1', location: '/tmp/v1.mp4', mediaUrl: '/resource-media/src-v1' }),
+      ResourceKind.ResourceKindVideo
+    )
+    const { host, setResource, setOpen } = await mountDrawer(firstVideo)
+    const videoEl = host.querySelector('video')!
+    const videoPause = vi.fn<() => void>()
+    const videoLoad = vi.fn<() => void>()
+    Object.defineProperties(videoEl, {
+      pause: { value: videoPause, configurable: true },
+      load: { value: videoLoad, configurable: true }
+    })
+
+    // 切换资源到音频时立即停止旧视频
+    const audioRes = resourceOf(
+      fileSource({ id: 'src-a1', location: '/tmp/a1.mp3', mediaUrl: '/resource-media/src-a1' }),
+      ResourceKind.ResourceKindAudio
+    )
+    await setResource(audioRes)
+    expect(videoPause).toHaveBeenCalledTimes(1)
+    expect(videoLoad).toHaveBeenCalledTimes(1)
+    expect(videoEl.getAttribute('src')).toBeNull()
+
+    // 关闭抽屉时立即停止音频
+    const audioEl = host.querySelector('audio')!
+    const audioPause = vi.fn<() => void>()
+    const audioLoad = vi.fn<() => void>()
+    Object.defineProperties(audioEl, {
+      pause: { value: audioPause, configurable: true },
+      load: { value: audioLoad, configurable: true }
+    })
+    await setOpen(false)
+    expect(audioPause).toHaveBeenCalledTimes(1)
+    expect(audioLoad).toHaveBeenCalledTimes(1)
+    expect(audioEl.getAttribute('src')).toBeNull()
+  })
+
+  it('KeepAlive 失活时停播媒体，重新激活后恢复 src 并响应 loadeddata', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const active = ref(true)
+    const videoRes = resourceOf(
+      fileSource({ id: 'src-ka-v1', location: '/tmp/ka.mp4', mediaUrl: '/resource-media/src-ka-v1' }),
+      ResourceKind.ResourceKindVideo
+    )
+    const app = createApp({
+      setup() {
+        return () =>
+          h(KeepAlive, null, {
+            default: () =>
+              active.value
+                ? h(PreviewDrawer, {
+                    open: true,
+                    resource: videoRes,
+                    mobile: false,
+                    openExternal: async () => {}
+                  })
+                : null
+          })
+      }
+    })
+    app.mount(host)
+    mounted.push({
+      host,
+      app,
+      setResource: async () => {},
+      setOpen: async () => {}
+    })
+    await nextTick()
+
+    const firstVideo = host.querySelector('video')!
+    expect(firstVideo.getAttribute('src')).toBe('/resource-media/src-ka-v1')
+    const pauseSpy = vi.fn<() => void>()
+    const loadSpy = vi.fn<() => void>()
+    Object.defineProperties(firstVideo, {
+      pause: { value: pauseSpy, configurable: true },
+      load: { value: loadSpy, configurable: true }
+    })
+
+    // KeepAlive 失活时立即停播并清空 src
+    active.value = false
+    await nextTick()
+    await nextTick()
+    expect(pauseSpy).toHaveBeenCalledTimes(1)
+    expect(loadSpy).toHaveBeenCalledTimes(1)
+    expect(firstVideo.getAttribute('src')).toBeNull()
+
+    // 重新激活后恢复 src，且 loadeddata 正常触发自动播放
+    active.value = true
+    await nextTick()
+    await nextTick()
+    const reactivatedVideo = host.querySelector('video')!
+    expect(reactivatedVideo.getAttribute('src')).toBe('/resource-media/src-ka-v1')
+    const playSpy = vi.fn<() => Promise<void>>(async () => {})
+    Object.defineProperties(reactivatedVideo, {
+      paused: { value: true, configurable: true },
+      play: { value: playSpy, configurable: true }
+    })
+    reactivatedVideo.dispatchEvent(new Event('loadeddata'))
+    await nextTick()
+    expect(playSpy).toHaveBeenCalledTimes(1)
   })
 })

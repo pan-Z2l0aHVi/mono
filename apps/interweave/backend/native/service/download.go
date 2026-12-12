@@ -13,8 +13,18 @@ func WithDownloadFetcher(fetcher StreamFetcher) OSServiceOption {
 	}
 }
 
+// WithDownloadMetaFetcher 注入带响应头元数据（Content-Type / Content-Disposition）的下载流式读取器。
+func WithDownloadMetaFetcher(fetcher download.MetaStreamFetcher) OSServiceOption {
+	return func(s *OSService) {
+		s.downloadMetaFetcher = fetcher
+	}
+}
+
 // DownloadURLToPath 将远端 http/https 链接流式下载到用户指定的本地路径。
 func (s *OSService) DownloadURLToPath(ctx context.Context, rawURL string, destinationPath string) error {
+	if s.downloadMetaFetcher != nil {
+		return download.URLToPathWithMeta(ctx, rawURL, destinationPath, s.downloadMetaFetcher)
+	}
 	fetcher := s.downloadFetcher
 	if fetcher == nil {
 		fetcher = s.streamFetcher

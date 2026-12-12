@@ -23,7 +23,12 @@ const emit = defineEmits<{
     </web-ui-dropdown-item>
     <web-ui-dropdown-item v-else :disabled="item.disabled || undefined" @click="!item.disabled && emit('select', item)">
       {{ item.label }}
-      <span v-if="item.accelerator" slot="suffix" class="ml-4 font-mono text-xs text-(--wui-color-text-secondary)">
+      <span
+        v-if="item.accelerator"
+        slot="suffix"
+        class="ml-4 font-mono text-xs text-(--wui-color-text-secondary)"
+        style="font-size: 12px"
+      >
         {{ formatWindowsAccelerator(item.accelerator) }}
       </span>
     </web-ui-dropdown-item>

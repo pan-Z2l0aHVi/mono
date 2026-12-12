@@ -58,6 +58,11 @@ type RemoteAudioArtworkFetcher interface {
 	FetchAudioArtwork(ctx context.Context, targetURL string) ([]byte, error)
 }
 
+// RemoteWebFaviconFetcher 是可选接口：按需发现并抓取网页的光栅 favicon 字节。
+type RemoteWebFaviconFetcher interface {
+	FetchWebFavicon(ctx context.Context, pageURL string) ([]byte, string, error)
+}
+
 type remoteFetchMeta struct {
 	etag         string
 	lastModified string
@@ -323,6 +328,12 @@ func (t *ThumbnailStore) GetOrBuildURLThumbnail(ctx context.Context, sourceID st
 			}
 		case storage.ResourceKindAudio:
 			if asset, ok, err := t.getOrBuildRemoteAudioArtworkThumbnail(ctx, sourceID, location, locHash, tier); err != nil {
+				return nil, err
+			} else if ok {
+				return asset, nil
+			}
+		case storage.ResourceKindWeb:
+			if asset, ok, err := t.getOrBuildRemoteWebFaviconThumbnail(ctx, sourceID, location, locHash, tier); err != nil {
 				return nil, err
 			} else if ok {
 				return asset, nil
@@ -1155,6 +1166,87 @@ func (t *ThumbnailStore) getOrBuildRemoteAudioArtworkThumbnail(
 		return nil, false, nil
 	}
 	t.recordThumbFileIfGenMatchesWithFlags(sourceID, gen, tierTarget, downData, ThumbFlagRemote|ThumbFlagArtwork)
+	if asset, openErr := t.openURLFile(tierTarget, baseVer, tier); openErr == nil {
+		return asset, true, nil
+	}
+	return t.openOrMemoryAsset(tierTarget, etagWithTier(baseVer, tier), downData, false), true, nil
+}
+
+func (t *ThumbnailStore) getOrBuildRemoteWebFaviconThumbnail(
+	ctx context.Context,
+	sourceID, location, locHash string,
+	tier int,
+) (*ThumbnailAsset, bool, error) {
+	faviconFetcher, ok := t.getRemoteFetcher().(RemoteWebFaviconFetcher)
+	if !ok || faviconFetcher == nil {
+		return nil, false, nil
+	}
+	gen := t.currentURLGen(sourceID)
+	sfKey := "url-web-favicon|" + sourceID + "|" + locHash
+
+	masterData, err := t.awaitRemoteMaster(ctx, sfKey, remoteFetchTimeout, func(flightCtx context.Context) ([]byte, error) {
+		select {
+		case t.remoteSem <- struct{}{}:
+			defer func() { <-t.remoteSem }()
+		case <-flightCtx.Done():
+			return nil, flightCtx.Err()
+		case <-t.closeCh:
+			return nil, errThumbnailClosed
+		}
+
+		raw, _, fetchErr := faviconFetcher.FetchWebFavicon(flightCtx, location)
+		if fetchErr != nil {
+			if flightCtx.Err() != nil {
+				return nil, flightCtx.Err()
+			}
+			if errors.Is(fetchErr, ErrUnsupportedThumbnail) || isDeterministicRemoteError(fetchErr) {
+				t.recordRemoteNegCacheIfGenMatchesWithErr(sourceID, gen, locHash, ErrUnsupportedThumbnail)
+			}
+			return nil, fetchErr
+		}
+		if len(raw) == 0 {
+			t.recordRemoteNegCacheIfGenMatchesWithErr(sourceID, gen, locHash, ErrUnsupportedThumbnail)
+			return nil, ErrUnsupportedThumbnail
+		}
+		decoded, decErr := buildFaviconThumbnailFromBytes(raw, remoteMasterTier)
+		if decErr != nil {
+			if errors.Is(decErr, ErrUnsupportedThumbnail) {
+				t.recordRemoteNegCacheIfGenMatchesWithErr(sourceID, gen, locHash, ErrUnsupportedThumbnail)
+			}
+			return nil, decErr
+		}
+		return decoded, nil
+	})
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, false, ctx.Err()
+		}
+		if t.currentURLGen(sourceID) != gen {
+			if asset, rereadOK := t.rereadURLCacheAfterGenBump(ctx, sourceID, location, locHash, tier); rereadOK {
+				return asset, true, nil
+			}
+		}
+		return nil, false, nil
+	}
+
+	baseVer := urlThumbnailVersion(location)
+	masterTarget := t.urlPathWithTier(sourceID, location, remoteMasterTier)
+	t.recordThumbFileIfGenMatchesWithFlags(sourceID, gen, masterTarget, masterData, ThumbFlagRemote)
+	if tier == remoteMasterTier {
+		if asset, openErr := t.openURLFile(masterTarget, baseVer, tier); openErr == nil {
+			return asset, true, nil
+		}
+		return t.openOrMemoryAsset(masterTarget, etagWithTier(baseVer, tier), masterData, false), true, nil
+	}
+
+	tierTarget := t.urlPathWithTier(sourceID, location, tier)
+	downData, downErr := t.awaitFuncBuild(ctx, "url-web-down|"+sourceID+"|"+locHash+"|s"+strconv.Itoa(tier), func() ([]byte, error) {
+		return buildThumbnailFromBytesWithSize(masterData, tier)
+	})
+	if downErr != nil {
+		return nil, false, nil
+	}
+	t.recordThumbFileIfGenMatchesWithFlags(sourceID, gen, tierTarget, downData, ThumbFlagRemote)
 	if asset, openErr := t.openURLFile(tierTarget, baseVer, tier); openErr == nil {
 		return asset, true, nil
 	}

@@ -454,7 +454,7 @@ const menu = useTemplateRef<WebUiDropdown>('menu')
 
 ### 长列表滚动
 
-下拉菜单默认最大高度为 `240px`，选项较少时无滚动条，超出最大高度后内部垂直滚动。
+下拉菜单默认最大高度为 `280px`，选项较少时无滚动条，超出最大高度后内部垂直滚动。
 
 ```tsx
 const timezones = [
@@ -488,7 +488,7 @@ export default function Demo() {
 
       <web-ui-dropdown>
         <web-ui-button slot="trigger" variant="secondary">
-          长列表菜单（超出 240px 滚动）
+          长列表菜单（超出 280px 滚动）
         </web-ui-button>
         {timezones.map(tz => (
           <web-ui-dropdown-item key={tz} value={tz}>
@@ -512,7 +512,7 @@ export default function Demo() {
     </web-ui-dropdown>
 
     <web-ui-dropdown>
-      <web-ui-button slot="trigger" variant="secondary">长列表菜单（超出 240px 滚动）</web-ui-button>
+      <web-ui-button slot="trigger" variant="secondary">长列表菜单（超出 280px 滚动）</web-ui-button>
       <web-ui-dropdown-item v-for="tz in timezones" :key="tz" :value="tz">{{ tz }}</web-ui-dropdown-item>
     </web-ui-dropdown>
   </div>
@@ -574,6 +574,13 @@ const timezones = [
 | `show()`   | 打开菜单并派发 `open-change`；`none` 下同样可用。 |
 | `hide()`   | 关闭全部层级并派发 `open-change`。                |
 | `toggle()` | 按当前 `open` 切换，并派发 `open-change`。        |
+
+### CSS 自定义属性
+
+| 名称                        | 说明                                                           | 默认值                              |
+| --------------------------- | -------------------------------------------------------------- | ----------------------------------- |
+| `--wui-menu-max-height`     | 菜单滚动区域共享最大高度（适用于 `dropdown` / `context-menu`） | `280px`                             |
+| `--wui-dropdown-max-height` | 下拉菜单滚动区域最大高度（覆盖 `--wui-menu-max-height`）       | `var(--wui-menu-max-height, 280px)` |
 
 ### 行为说明
 

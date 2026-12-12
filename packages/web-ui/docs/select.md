@@ -592,7 +592,7 @@ export default function Demo() {
 
 ### Scrollable long list
 
-The dropdown scroll area defaults to a maximum height of `240px`. Short option lists size to fit with no scrollbar, while longer lists scroll vertically inside the panel.
+The dropdown scroll area defaults to a maximum height of `280px`. Short option lists size to fit with no scrollbar, while longer lists scroll vertically inside the panel.
 
 ```tsx
 const cities = [
@@ -620,7 +620,7 @@ export default function Demo() {
         <web-ui-option value="seoul" label="Seoul"></web-ui-option>
         <web-ui-option value="singapore" label="Singapore"></web-ui-option>
       </web-ui-select>
-      <web-ui-select aria-label="Long city list" placeholder="Select city (scrolls past 240px)">
+      <web-ui-select aria-label="Long city list" placeholder="Select city (scrolls past 280px)">
         {cities.map(city => (
           <web-ui-option key={city.value} value={city.value} label={city.label}></web-ui-option>
         ))}
@@ -638,7 +638,7 @@ export default function Demo() {
       <web-ui-option value="seoul" label="Seoul"></web-ui-option>
       <web-ui-option value="singapore" label="Singapore"></web-ui-option>
     </web-ui-select>
-    <web-ui-select aria-label="Long city list" placeholder="Select city (scrolls past 240px)">
+    <web-ui-select aria-label="Long city list" placeholder="Select city (scrolls past 280px)">
       <web-ui-option v-for="city in cities" :key="city.value" :value="city.value" :label="city.label"></web-ui-option>
     </web-ui-select>
   </div>
@@ -731,7 +731,7 @@ A Portal panel reads these variables as resolved on the host when it is created;
 | Name                      | Description                                   | Default            |
 | ------------------------- | --------------------------------------------- | ------------------ |
 | `--wui-select-max-width`  | Maximum dropdown width                        | `500px`            |
-| `--wui-select-max-height` | Maximum height of the scrolling dropdown area | `240px`            |
+| `--wui-select-max-height` | Maximum height of the scrolling dropdown area | `280px`            |
 | `--wui-overlay-min-width` | Minimum dropdown width                        | `200px`            |
 | `--wui-select-bg`         | Trigger background color                      | Depends on variant |
 | `--wui-select-bg-hover`   | Trigger hover background                      | Depends on variant |

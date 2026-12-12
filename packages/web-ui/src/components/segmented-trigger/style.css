@@ -68,6 +68,10 @@
   background-color: var(--wui-segmented-trigger-bg-active);
 }
 
+.wui-segmented-trigger.is-checked {
+  color: var(--wui-segmented-trigger-color-checked, var(--wui-color-text, #1b1b20));
+}
+
 .wui-segmented-trigger.is-disabled {
   cursor: not-allowed;
   opacity: 0.4;
