@@ -2,7 +2,7 @@
   "type": "object",
   "description": "Turn 1 response for the two-phase direct Codex PR review: either finalize the review immediately or request a single batch of read-only context lookups.",
   "additionalProperties": false,
-  "required": ["action", "context_requests", "coverage", "prior_resolutions", "findings", "summary"],
+  "required": ["action", "context_requests", "coverage", "prior_resolutions", "findings", "advisory", "summary"],
   "properties": {
     "action": {
       "type": "string",
@@ -109,6 +109,34 @@
           "suggestion": {
             "type": "string",
             "description": "The smallest change that removes the problem."
+          }
+        }
+      }
+    },
+    "advisory": {
+      "type": "array",
+      "description": "When action is final, optional non-blocking observations (at most 3 items) for high-value structural smells or scope-creep notes; when action is fetch_context or for routine clean PRs, return an empty array.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["axis", "file", "line", "note"],
+        "properties": {
+          "axis": {
+            "type": "string",
+            "enum": ["standards", "spec"],
+            "description": "Whether the advisory observation came from the standards axis or the spec axis."
+          },
+          "file": {
+            "type": "string",
+            "description": "Repository-relative path the observation points at, or an empty string when it concerns the whole change."
+          },
+          "line": {
+            "type": "integer",
+            "description": "Line number in the file as it exists in the reviewed head snapshot, or 0 when not tied to one line."
+          },
+          "note": {
+            "type": "string",
+            "description": "Concise, concrete non-blocking observation and optional refactoring or scope note."
           }
         }
       }

@@ -2,7 +2,7 @@
   "type": "object",
   "description": "A read-only Codex review conclusion for one pull request head snapshot.",
   "additionalProperties": false,
-  "required": ["coverage", "prior_resolutions", "findings", "summary"],
+  "required": ["coverage", "prior_resolutions", "findings", "advisory", "summary"],
   "properties": {
     "coverage": {
       "type": "object",
@@ -68,6 +68,34 @@
           "suggestion": {
             "type": "string",
             "description": "The smallest change that removes the problem."
+          }
+        }
+      }
+    },
+    "advisory": {
+      "type": "array",
+      "description": "Optional non-blocking observations (at most 3 items) for high-value structural smells or scope-creep notes that do not block merge or auto-merge. Return an empty array for routine clean PRs.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["axis", "file", "line", "note"],
+        "properties": {
+          "axis": {
+            "type": "string",
+            "enum": ["standards", "spec"],
+            "description": "Whether the advisory observation came from the standards axis or the spec axis."
+          },
+          "file": {
+            "type": "string",
+            "description": "Repository-relative path the observation points at, or an empty string when it concerns the whole change."
+          },
+          "line": {
+            "type": "integer",
+            "description": "Line number in the file as it exists in the reviewed head snapshot, or 0 when not tied to one line."
+          },
+          "note": {
+            "type": "string",
+            "description": "Concise, concrete non-blocking observation and optional refactoring or scope note."
           }
         }
       }

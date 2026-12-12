@@ -455,6 +455,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      issues: read
       actions: read
     env:
       CODEX_REVIEW_BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -551,6 +552,8 @@ jobs:
           CODEX_REVIEW_DIFF_PATH: ${{ runner.temp }}/pr.diff
           CODEX_REVIEW_OUTPUT_PATH: ${{ runner.temp }}/codex-final-message.json
           CODEX_REVIEW_PRE_CHECK_PASSED: ${{ needs.fast-check.result == 'success' }}
+          # 仅用于 run 步骤全量审查时只读抓取同仓关联 Issue（issues: read），绝不透传至 LLM 请求。
+          GH_TOKEN: ${{ github.token }}
         run: node "$RUNNER_TEMP/trusted/scripts/codex-review.mjs" run
 
       - name: Record review conclusion
