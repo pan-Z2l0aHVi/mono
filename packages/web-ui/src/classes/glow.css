@@ -64,11 +64,11 @@
     --wui-glow-gradient,
     radial-gradient(
       closest-side,
-      var(--wui-glow-color, var(--wui-color-page, #fff)) 0%,
-      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 82%, transparent) 32%,
-      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 52%, transparent) 58%,
-      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 22%, transparent) 78%,
-      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 6%, transparent) 91%,
+      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 78%, transparent) 0%,
+      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 50%, transparent) 32%,
+      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 24%, transparent) 58%,
+      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 8%, transparent) 78%,
+      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 2%, transparent) 91%,
       transparent 100%
     )
   );
@@ -119,11 +119,11 @@
     --wui-glow-gradient,
     linear-gradient(
       var(--wui-glow-gradient-direction, var(--wui-internal-glow-dir)),
-      var(--wui-glow-color, var(--wui-color-page, #fff)) 0%,
-      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 82%, transparent) 30%,
-      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 52%, transparent) 55%,
-      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 22%, transparent) 76%,
-      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 6%, transparent) 90%,
+      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 78%, transparent) 0%,
+      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 50%, transparent) 30%,
+      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 24%, transparent) 55%,
+      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 8%, transparent) 76%,
+      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 2%, transparent) 90%,
       transparent 100%
     )
   );

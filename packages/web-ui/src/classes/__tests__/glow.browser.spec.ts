@@ -3,6 +3,32 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 import glassCSS from '../glass.css?inline'
 import glowCSS from '../glow.css?inline'
 
+const RADIAL_VEIL_STOPS: ReadonlyArray<readonly [string, string]> = [
+  ['0.78', '0%'],
+  ['0.5', '32%'],
+  ['0.24', '58%'],
+  ['0.08', '78%'],
+  ['0.02', '91%']
+]
+
+const DIRECTIONAL_VEIL_STOPS: ReadonlyArray<readonly [string, string]> = [
+  ['0.78', '0%'],
+  ['0.5', '30%'],
+  ['0.24', '55%'],
+  ['0.08', '76%'],
+  ['0.02', '90%']
+]
+
+function expectVeilStops(backgroundImage: string, stops: ReadonlyArray<readonly [string, string]>) {
+  let cursor = 0
+  for (const [alpha, position] of stops) {
+    const token = `/ ${alpha}) ${position}`
+    const index = backgroundImage.indexOf(token, cursor)
+    expect(index, `expected "${token}" after offset ${cursor} in ${backgroundImage}`).toBeGreaterThan(-1)
+    cursor = index + token.length
+  }
+}
+
 function mountWith(styles: string) {
   const style = document.createElement('style')
   style.textContent = styles
@@ -29,6 +55,7 @@ describe('classes/glow.css & glass.css', () => {
       expect(before.bottom).toBe('-28px')
       expect(before.left).toBe('-28px')
       expect(before.backgroundImage).toContain('radial-gradient(')
+      expectVeilStops(before.backgroundImage, RADIAL_VEIL_STOPS)
 
       expect(after.top).toBe('-28px')
       expect(after.bottom).toBe('-28px')
@@ -66,6 +93,7 @@ describe('classes/glow.css & glass.css', () => {
         expect([before.top, before.right, before.bottom, before.left]).toEqual(item.expectedInset)
         expect([after.top, after.right, after.bottom, after.left]).toEqual(item.expectedInset)
         expect(before.backgroundImage).toContain('linear-gradient(')
+        expectVeilStops(before.backgroundImage, DIRECTIONAL_VEIL_STOPS)
         expect(after.backdropFilter).toContain('blur(8px)')
         expect(after.maskImage).toContain('linear-gradient(')
 
