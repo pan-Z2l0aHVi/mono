@@ -96,21 +96,28 @@ export async function generate(options: ResolvedOptions): Promise<GenerateResult
   const sources = await resolveInputs(options)
   assertUniqueBasenames(sources)
 
+  const parsedDocs = await Promise.all(
+    sources.map(async source => {
+      const base = path.basename(source).slice(0, -'.md'.length)
+      const parsed = await parseMarkdown(await readFile(source, 'utf8'), source, {
+        moduleLangs: options.codeblock.moduleLangs,
+        // 产物文件名的唯一口径：生成路径固定 Node sha256，与历史产物逐字节一致。
+        hash: sha256Prefix12,
+        // 生成路径固定全量 shiki 与自证报错策略，与浏览器侧 runtime-highlight 解耦。
+        highlight,
+        ...(options.codeblock.derive ? { derive: options.codeblock.derive } : {})
+      })
+      return { base, parsed }
+    })
+  )
+
   const files: GeneratedFile[] = []
   const codeFiles = new Map<string, CodeFile>()
 
-  for (const source of sources) {
-    const base = path.basename(source).slice(0, -'.md'.length)
-    const { nodes, codeFiles: docCodeFiles } = await parseMarkdown(await readFile(source, 'utf8'), source, {
-      moduleLangs: options.codeblock.moduleLangs,
-      // 产物文件名的唯一口径：生成路径固定 Node sha256，与历史产物逐字节一致。
-      hash: sha256Prefix12,
-      // 生成路径固定全量 shiki 与自证报错策略，与浏览器侧 runtime-highlight 解耦。
-      highlight,
-      ...(options.codeblock.derive ? { derive: options.codeblock.derive } : {})
-    })
-    for (const codeFile of docCodeFiles) if (!codeFiles.has(codeFile.path)) codeFiles.set(codeFile.path, codeFile)
-    files.push({ path: path.join(options.output, `${base}.meta.js`), content: renderMetaModule(nodes) })
+  // 按排序后的 sources 顺序归并，保证并发解析下产物列表与 codeFiles 逐字节确定。
+  for (const { base, parsed } of parsedDocs) {
+    for (const codeFile of parsed.codeFiles) if (!codeFiles.has(codeFile.path)) codeFiles.set(codeFile.path, codeFile)
+    files.push({ path: path.join(options.output, `${base}.meta.js`), content: renderMetaModule(parsed.nodes) })
     files.push({ path: path.join(options.output, `${base}.meta.d.ts`), content: renderMetaTypes() })
   }
 

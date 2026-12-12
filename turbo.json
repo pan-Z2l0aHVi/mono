@@ -27,7 +27,7 @@
     },
     "check-generated": {
       "dependsOn": ["^build"],
-      "cache": false,
+      "cache": true,
       "outputs": []
     },
     "generate:proto": {

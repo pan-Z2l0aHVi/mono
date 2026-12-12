@@ -15,6 +15,7 @@ const root = fs.mkdtempSync(path.join(os.tmpdir(), 'greypan-script-tests-'))
 const nonGitRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'greypan-script-tests-nongit-'))
 const quietRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'greypan-script-tests-quiet-'))
 const evidenceRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'greypan-script-tests-evidence-'))
+const timeoutRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'greypan-script-tests-timeout-'))
 
 function init(repo: string): void {
   execFileSync('git', ['init', '-b', 'main'], { cwd: repo, stdio: 'pipe' })
@@ -30,15 +31,15 @@ function add(repo: string, ...names: readonly string[]): void {
 
 // 链里会 spawn git 与 node，env 显式给一份不依赖开发者 shell 的副本。
 // 链尾带 defineCatch：git 不可用是抛出的装配故障，走 `throw: ` 而不是某个域名前缀。
-function kit(repo: string) {
+function kit(repo: string, chain = scriptTests) {
   return defineRunner()
-    .use(scriptTests)
+    .use(chain)
     .use(defineCatch())
     .make({ root: repo, env: { ...process.env } })
 }
 
-async function failure(repo: string): Promise<string> {
-  const result = await kit(repo).run()
+async function failure(repo: string, chain = scriptTests): Promise<string> {
+  const result = await kit(repo, chain).run()
   if (result.ok) assert.fail('expected script-tests to fail')
   return result.error
 }
@@ -70,13 +71,16 @@ it('script-tests requires its own completion line', async () => {
     /^script: script test printed no completion line: silent\.test\.mjs \(expected "silent\.test\.mjs: all assertions passed" on stdout\)/
   )
 
-  // 抄来的完成行不算：文件名必须是被发现的那一个。a-copy 排在 silent 之前，先被判定。
-  write(quietRoot, 'a-copy.test.mjs', "console.log('silent.test.mjs: all assertions passed')\n")
+  // 抄来的完成行不算：文件名必须是被发现的那一个。故意延迟 a-copy 让 silent 先退出，
+  // 严格证明并发乱序完成时仍按字典序先归因 a-copy。
+  write(quietRoot, 'a-copy.test.mjs', "setTimeout(() => console.log('silent.test.mjs: all assertions passed'), 120)\n")
   add(quietRoot, 'a-copy.test.mjs')
+  const multiMessage = await failure(quietRoot, defineScriptTests({ concurrency: 2 }))
   assert.match(
-    await failure(quietRoot),
+    multiMessage,
     /^script: script test printed no completion line: a-copy\.test\.mjs \(expected "a-copy\.test\.mjs: all assertions passed" on stdout\)/
   )
+  assert.match(multiMessage, /script: script test printed no completion line: silent\.test\.mjs/)
 
   write(quietRoot, 'a-copy.test.mjs', "console.log('a-copy.test.mjs: all assertions passed')\n")
   add(quietRoot, 'a-copy.test.mjs')
@@ -94,9 +98,20 @@ it('script-tests carries the failing script own output in the verdict', async ()
   assert.match(message, /boom: assertion failed/)
 })
 
+it('script-tests reports timeout with clear attribution', async () => {
+  init(timeoutRoot)
+  write(timeoutRoot, 'hang.test.mjs', 'setTimeout(() => {}, 10_000)\n')
+  add(timeoutRoot, 'hang.test.mjs')
+
+  const message = await failure(timeoutRoot, defineScriptTests({ concurrency: 2, timeout: 150 }))
+  assert.match(message, /^script: script test failed: hang\.test\.mjs \(no exit code\)/)
+  assert.match(message, /\[timeout after 150ms/)
+})
+
 afterAll(() => {
   fs.rmSync(root, { recursive: true, force: true })
   fs.rmSync(nonGitRoot, { recursive: true, force: true })
   fs.rmSync(quietRoot, { recursive: true, force: true })
   fs.rmSync(evidenceRoot, { recursive: true, force: true })
+  fs.rmSync(timeoutRoot, { recursive: true, force: true })
 })

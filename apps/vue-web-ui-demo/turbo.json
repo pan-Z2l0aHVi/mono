@@ -17,6 +17,17 @@
         "$TURBO_ROOT$/packages/web-ui/README*.md"
       ]
     },
+    "check-generated": {
+      "inputs": [
+        "package.json",
+        "vite.config.ts",
+        "src/generated/**",
+        "$TURBO_ROOT$/scripts/checks/check-md-to-meta-artifacts.mjs",
+        "$TURBO_ROOT$/packages/web-ui/docs/**",
+        "$TURBO_ROOT$/packages/web-ui/CHANGELOG.md",
+        "$TURBO_ROOT$/packages/web-ui/README*.md"
+      ]
+    },
     "test": {
       "inputs": [
         "$TURBO_DEFAULT$",

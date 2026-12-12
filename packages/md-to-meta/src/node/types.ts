@@ -7,7 +7,10 @@ export interface MdToMetaCodeblockOptions {
    * 不影响围栏代码文件的落盘与扩展名映射；iframe 沙箱与纯展示文档无需配置。
    */
   readonly moduleLangs?: readonly string[]
-  /** 可选，单节点围栏衍生钩子（仅生成额外高亮节点，不落盘、不带 `load`/`meta`/`path`）。 */
+  /**
+   * 可选，单节点围栏衍生钩子（仅生成额外高亮节点，不落盘、不带 `load`/`meta`/`path`）。
+   * 会被跨多篇 Markdown 并发调用，实现必须无状态且不依赖调用顺序。
+   */
   readonly derive?: FenceDeriveFn
 }
 
