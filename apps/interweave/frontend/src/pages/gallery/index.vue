@@ -11,6 +11,7 @@ import GalleryToolbar from '@/components/gallery/GalleryToolbar.vue'
 import ConfirmDialog from '@/components/library/ConfirmDialog.vue'
 import DetailDrawer from '@/components/library/DetailDrawer.vue'
 import EditTagsDialog from '@/components/library/EditTagsDialog.vue'
+import { resolveWebPreviewTarget } from '@/components/library/preview'
 import PreviewDrawer from '@/components/library/PreviewDrawer.vue'
 import {
   createOptimisticRename,
@@ -45,6 +46,7 @@ const {
   replacingSourceIds,
   fileManagerIconUrl,
   openExternal,
+  openWebPreview,
   openResource,
   showInFileManager,
   copyResource,
@@ -201,6 +203,11 @@ onMounted(() => {
 
 // ==================== 交互动作 ====================
 function openPreview(resource: ResourceView) {
+  const webTarget = resolveWebPreviewTarget(resource)
+  if (webTarget) {
+    void openWebPreview(webTarget.url, webTarget.title)
+    return
+  }
   activeResourceId.value = resource.id
   detailOpen.value = false
   advancedFilterOpen.value = false

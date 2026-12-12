@@ -289,10 +289,12 @@ func run() error {
 	var windowController atomic.Pointer[windowSlot]
 	var appController atomic.Pointer[application.App]
 
+	webPreviews := newWebPreviewWindowManager(&appController, &windowController)
 	osService := nativeService.NewOSService(
 		nativeService.WithStreamFetcher(fetcher.GetStream),
 		nativeService.WithDownloadFetcher(fetcher.GetDownloadStream),
 		nativeService.WithWallpaperCacheDir(filepath.Join(dir, "cache", "wallpapers")),
+		nativeService.WithWebPreviewOpener(webPreviews.Open),
 	)
 	safeWallpaperFetcher := remote.NewSSRFSafeFetcher(20 * time.Second)
 

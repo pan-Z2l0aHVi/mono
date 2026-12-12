@@ -48,29 +48,6 @@ function imageResource(): ResourceView {
   }
 }
 
-function urlResource(): ResourceView {
-  const preferred = imageSource({
-    id: 'source-url',
-    type: 'url',
-    location: 'data:text/html,<p>example</p>',
-    mediaUrl: null
-  })
-  return {
-    id: 'resource-url',
-    title: '网页目标',
-    note: '',
-    createdAt: 0,
-    updatedAt: 0,
-    sources: [preferred],
-    preferred,
-    tags: [],
-    tagNames: [],
-    available: true,
-    kind: ResourceKind.ResourceKindWeb,
-    sizeBytes: null
-  }
-}
-
 const hosts: HTMLElement[] = []
 const apps: { unmount: () => void }[] = []
 
@@ -174,35 +151,6 @@ describe('图像预览抽屉的控制组', () => {
     const area = stage.getBoundingClientRect()
     expect(Math.abs((box.left + box.right) / 2 - (area.left + area.right) / 2)).toBeLessThan(1.5)
     expect(Math.abs(box.left - area.left - (area.right - box.right))).toBeLessThan(1.5)
-  })
-
-  /*
-   * 网页预览的外跳入口与图像控制组同一套放置逻辑：桌面贴右下（16px），移动端水平居中贴底。
-   */
-  it('网页预览外跳按钮：桌面右下、移动端居中', async () => {
-    const desktop = await mountOpenDrawer({ resource: urlResource() })
-    const desktopControls = desktop.host.querySelector<HTMLElement>('[data-preview-link]')
-    const desktopMore = desktop.host.querySelector<HTMLElement>('[data-preview-more]')
-    const desktopArea = desktopControls?.parentElement
-    if (!desktopControls || !desktopMore || !desktopArea) throw new Error('缺少网页预览控制组')
-    const desktopBox = desktopControls.getBoundingClientRect()
-    const desktopMoreBox = desktopMore.getBoundingClientRect()
-    const desktopBounds = desktopArea.getBoundingClientRect()
-    expect(Math.abs(desktopBounds.right - desktopMoreBox.right - 16)).toBeLessThan(1.5)
-    expect(Math.abs(desktopBounds.bottom - desktopMoreBox.bottom - 16)).toBeLessThan(1.5)
-    expect(Math.abs(desktopBounds.right - desktopBox.right - 60)).toBeLessThan(1.5)
-    expect(Math.abs(desktopBounds.bottom - desktopBox.bottom - 16)).toBeLessThan(1.5)
-
-    const mobile = await mountOpenDrawer({ resource: urlResource(), mobile: true })
-    const mobileControls = mobile.host.querySelector<HTMLElement>('[data-preview-link]')
-    const mobileArea = mobileControls?.parentElement
-    if (!mobileControls || !mobileArea) throw new Error('缺少网页预览外跳入口')
-    const mobileBox = mobileControls.getBoundingClientRect()
-    const mobileBounds = mobileArea.getBoundingClientRect()
-    expect(
-      Math.abs((mobileBox.left + mobileBox.right) / 2 - (mobileBounds.left + mobileBounds.right) / 2)
-    ).toBeLessThan(1.5)
-    expect(Math.abs(mobileBounds.bottom - mobileBox.bottom - 16)).toBeLessThan(1.5)
   })
 
   it('视频预览禁用原生全屏（controlsList 包含 nodownload 与 nofullscreen）', async () => {

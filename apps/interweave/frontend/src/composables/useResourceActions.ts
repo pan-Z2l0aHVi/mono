@@ -242,6 +242,19 @@ export function useResourceActions(injectedRuntime?: LibraryRuntime, options?: R
     }
   }
 
+  async function openWebPreview(url: string, title?: string): Promise<void> {
+    try {
+      if (runtime.system.openWebPreview) {
+        await runtime.system.openWebPreview(url, title)
+      } else {
+        await runtime.system.openExternal(url)
+      }
+    } catch (cause) {
+      reportError(cause)
+      throw cause
+    }
+  }
+
   async function openResource(resource: ResourceView): Promise<void> {
     const preferred = resource.preferred
     if (!preferred?.location) return
@@ -384,6 +397,7 @@ export function useResourceActions(injectedRuntime?: LibraryRuntime, options?: R
     resolveDefaultOpenWith,
     resolveDefaultOpenWithIcon,
     openExternal,
+    openWebPreview,
     openResource,
     showInFileManager,
     copyResource,

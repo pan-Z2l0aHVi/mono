@@ -68,6 +68,13 @@ export function OpenExternal(target: string): $CancellablePromise<void> {
 }
 
 /**
+ * OpenWebPreview 打开一个独立原生网页窗口预览外部 HTTP(S) 页面，避免 iframe 受 X-Frame-Options / CSP 限制。
+ */
+export function OpenWebPreview(targetURL: string, title: string): $CancellablePromise<void> {
+    return $Call.ByID(3434174420, targetURL, title);
+}
+
+/**
  * ReadClipboardContent 一次读取文本与 HTML；HTML 读取失败不阻断文本粘贴。
  * 纯文本仍走既有平台实现，HTML 是额外能力，因此在 Linux 等未实现平台只是缺省为空。
  */

@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 
-import type { WebUiButton, WebUiDropdown, WebUiIcon } from '@greypan/web-ui'
-import { hugeiconsNoInternet } from '@greypan/web-ui/icons'
+import type { WebUiButton, WebUiDropdown } from '@greypan/web-ui'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref, type App } from 'vue'
 
@@ -225,70 +224,22 @@ describe('PreviewDrawer', () => {
     await flush()
     expect(text.host.querySelector('pre')?.textContent).toBe('内容')
 
+    // 网页 iframe 已退役，抽屉不再挂载 iframe。
     const url = await mountDrawer(
       resourceOf(
         fileSource({ id: 'source-url', type: 'url', location: 'https://example.com/x', mediaUrl: null }),
         ResourceKind.ResourceKindWeb
       )
     )
-    const frame = url.host.querySelector('iframe')
-    expect(frame?.getAttribute('src')).toBe('https://example.com/x')
-    expect(frame?.getAttribute('sandbox')).toBe(
-      'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox'
-    )
-    // 外跳按钮与图像控制组共同给右下角 more 按钮让位：桌面 right-15，玻璃按钮（默认 variant）。
-    const linkControls = url.host.querySelector<HTMLElement>('[data-preview-link]')
-    expect(linkControls?.className).toContain('right-15')
-    expect(linkControls?.querySelector('web-ui-button')?.getAttribute('variant') ?? 'glass').toBe('glass')
+    expect(url.host.querySelector('iframe')).toBeNull()
   })
 
-  it('移动端网页预览的外跳按钮改为水平居中', async () => {
-    const url = await mountDrawer(
-      resourceOf(
-        fileSource({ id: 'source-url', type: 'url', location: 'https://example.com/x', mediaUrl: null }),
-        ResourceKind.ResourceKindWeb
-      ),
-      { mobile: true }
-    )
-    const linkControls = url.host.querySelector<HTMLElement>('[data-preview-link]')
-    expect(linkControls?.className).toContain('left-1/2')
-    expect(linkControls?.className).toContain('-translate-x-1/2')
-    expect(linkControls?.className).not.toContain('right-4')
-  })
-
-  it('预览未打开时不挂载媒体节点与 iframe', async () => {
+  it('预览未打开时不挂载媒体节点', async () => {
     const video = await mountDrawer(
       resourceOf(fileSource({ location: '/tmp/a.mp4' }), ResourceKind.ResourceKindVideo),
       { open: false }
     )
     expect(video.host.querySelector('video')).toBeNull()
-
-    const url = await mountDrawer(
-      resourceOf(
-        fileSource({ id: 'source-url', type: 'url', location: 'https://example.com/x', mediaUrl: null }),
-        ResourceKind.ResourceKindWeb
-      ),
-      { open: false }
-    )
-    expect(url.host.querySelector('iframe')).toBeNull()
-  })
-
-  it('网页不支持内嵌预览时显示 hugeicons:no-internet 图标', async () => {
-    const blocked = await mountDrawer(
-      resourceOf(
-        fileSource({
-          id: 'source-blocked',
-          type: 'url',
-          location: 'https://example.com/blocked',
-          mediaUrl: null,
-          metadata: { title: '', siteName: '', description: '', faviconUrl: '', embedBlocked: true }
-        }),
-        ResourceKind.ResourceKindWeb
-      )
-    )
-    expect(blocked.host.querySelector('web-ui-empty')?.getAttribute('title')).toBe('该网页不支持内嵌预览')
-    const iconEl = blocked.host.querySelector<WebUiIcon>('web-ui-icon[slot="icon"]')
-    expect(iconEl?.icon).toBe(hugeiconsNoInternet)
   })
 
   it('视频预览打开后聚焦视频，并支持快捷键控制播放暂停与进度跳转', async () => {

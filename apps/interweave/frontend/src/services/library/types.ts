@@ -230,6 +230,8 @@ export interface LibrarySystemCapabilities {
   /** 系统文件管理器（macOS 为访达）的真实图标（PNG data URL）；未实现平台返回 null。 */
   fileManagerIcon(): Promise<string | null>
   openExternal(target: string): Promise<void>
+  /** 在独立原生网页窗口中打开 HTTP(S) 页面（退役 iframe，规避 X-Frame-Options / CSP 限制）。 */
+  openWebPreview?(url: string, title?: string): Promise<void>
   showInFileManager(path: string): Promise<void>
   /** 设为桌面壁纸：location 为原始路径或链接；remote=true 时后端先下载到缓存再设置。 */
   setWallpaper(location: string, remote: boolean): Promise<void>

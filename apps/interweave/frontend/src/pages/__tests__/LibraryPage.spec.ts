@@ -484,14 +484,16 @@ describe('LibraryPage：可用性感知接线', () => {
    * ——composable 层已逐分支覆盖，页面层不重复。这里只守页面接线：
    * 左键走预览 drawer、不踩详情那一路的探测。
    */
-  it('左键行进的是预览 drawer，不开详情也不探测', async ({ onTestFailed }) => {
+  it('左键网页行直接打开独立网页新窗口，不弹预览 drawer、不开详情也不探测', async ({ onTestFailed }) => {
     const started = performance.now()
     const stages: { stage: string; elapsed: number }[] = []
     const mark = (stage: string) => stages.push({ stage, elapsed: Math.round(performance.now() - started) })
     onTestFailed(() => console.error('LibraryPage first-case phases', JSON.stringify(stages)))
     const probeOnOpen = vi.fn<LibraryRuntime['sources']['probeOnOpen']>()
+    const openWebPreview = vi.fn<NonNullable<LibraryRuntime['system']['openWebPreview']>>().mockResolvedValue(undefined)
     runtimeStub.current = createRuntime({
       sources: { probeOnOpen },
+      system: { openWebPreview },
       resources: {
         list: async () => {
           mark('listResources:return')
@@ -510,13 +512,9 @@ describe('LibraryPage：可用性感知接线', () => {
       await nextTick()
       mark('click:tick2')
 
-      expect(drawerOpen(mounted.host, '资源预览')).toBe(true)
+      expect(openWebPreview).toHaveBeenCalledWith('https://example.com/dead', '失效链接')
+      expect(drawerOpen(mounted.host, '资源预览')).toBe(false)
       expect(drawerOpen(mounted.host, '资源详情')).toBe(false)
-      const preview = mounted.host.querySelector<HTMLIFrameElement>(
-        'web-ui-drawer[aria-dialog-label="资源预览"] iframe'
-      )
-      expect(preview?.getAttribute('src')).toBe('https://example.com/dead')
-      expect(preview?.getAttribute('title')).toBe('失效链接 网页预览')
       expect(probeOnOpen).not.toHaveBeenCalled()
       mark('assertions:end')
     } finally {
