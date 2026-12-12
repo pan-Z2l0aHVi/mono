@@ -446,7 +446,7 @@ describe('PreviewDrawer', () => {
     expect(spinner?.getAttribute('size')).toBe('44')
     expect(spinner?.parentElement?.className).toContain('z-[5]')
     expect(spinner?.parentElement?.className).toContain('backdrop-blur-[2px]')
-    expect(host.querySelector('[data-preview-image-controls]')).toBeNull()
+    expect(host.querySelector('[data-preview-controls]')).toBeNull()
 
     const img = host.querySelector('img')
     expect(img).not.toBeNull()
@@ -454,5 +454,6 @@ describe('PreviewDrawer', () => {
     await nextTick()
 
     expect(host.querySelector('web-ui-spinner')).toBeNull()
+    expect(host.querySelector('[data-preview-controls]')).not.toBeNull()
   })
 })
