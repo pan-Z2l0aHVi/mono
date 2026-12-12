@@ -49,7 +49,7 @@ jobs:
               echo "## PR 自动合并状态收敛（已跳过）"
               echo ""
               echo "- 未配置 \`PR_QUEUE_APP_ID\` 或 \`PR_QUEUE_APP_PRIVATE_KEY\`，已跳过自动合并状态收敛。"
-              echo "- 配置说明见 \`.github/codex/README.md\`。"
+              echo "- 配置说明见 \`.github/pr-review/README.md\`。"
             } >> "$GITHUB_STEP_SUMMARY"
             echo "PR queue GitHub App secrets are not configured; skipping"
             exit 0
@@ -77,11 +77,23 @@ jobs:
         continue-on-error: true
         uses: actions/download-artifact@v7
         with:
+          name: pr-review-findings
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.latest_ci.outputs.latest_run_id }}
+          repository: ${{ github.repository }}
+          path: ${{ runner.temp }}/pr-review
+
+      - name: Download legacy review findings
+        id: findings_legacy
+        if: success() && steps.app_config.outputs.configured == 'true' && steps.latest_ci.outputs.should_download_artifact == 'true' && steps.findings.outcome != 'success'
+        continue-on-error: true
+        uses: actions/download-artifact@v7
+        with:
           name: codex-review-findings
           github-token: ${{ github.token }}
           run-id: ${{ steps.latest_ci.outputs.latest_run_id }}
           repository: ${{ github.repository }}
-          path: ${{ runner.temp }}/codex-review
+          path: ${{ runner.temp }}/pr-review
 
       - name: Create GitHub App token
         id: app_token
@@ -102,7 +114,7 @@ jobs:
           PR_QUEUE_PULL_NUMBER: ${{ steps.latest_ci.outputs.pull_number }}
           PR_QUEUE_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           PR_QUEUE_CI_CONCLUSION: ${{ steps.latest_ci.outputs.latest_run_conclusion }}
-          PR_QUEUE_CONCLUSION_DIR: ${{ steps.findings.outcome == 'success' && format('{0}/codex-review', runner.temp) || '' }}
+          PR_QUEUE_CONCLUSION_DIR: ${{ (steps.findings.outcome == 'success' || steps.findings_legacy.outcome == 'success') && format('{0}/pr-review', runner.temp) || '' }}
           PR_QUEUE_TRIGGER_PATH: ${{ github.event.workflow_run.path }}
           PR_QUEUE_TRIGGER_RUN_ID: ${{ github.event.workflow_run.id }}
           PR_QUEUE_TRIGGER_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
@@ -137,7 +149,7 @@ jobs:
               echo "## PR 自动推进队列（已跳过）"
               echo ""
               echo "- 未配置 \`PR_QUEUE_APP_ID\` 或 \`PR_QUEUE_APP_PRIVATE_KEY\`，已跳过自动更新队列。"
-              echo "- 配置说明见 \`.github/codex/README.md\`。"
+              echo "- 配置说明见 \`.github/pr-review/README.md\`。"
             } >> "$GITHUB_STEP_SUMMARY"
             echo "PR queue GitHub App secrets are not configured; skipping"
             exit 0

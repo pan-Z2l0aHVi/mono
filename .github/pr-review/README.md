@@ -1,6 +1,6 @@
-# Codex 审查运行手册
+# PR 审查运行手册
 
-本文只做导航：结论怎么读、出故障时按什么顺序查、到哪里找当前事实。门禁效力、输出契约与实施 Agent PR 跟进纪律见 [`review.md`](../../docs/agents/review.md)，线上审查器独立 Rubric 见 [`.github/codex/prompts/review-direct.md`](./prompts/review-direct.md)，机制与安全不变量以 [ADR-0011](../../docs/adr/0011-codex-review-gate.md) 与脚本为准；本文不维护状态全集、错误码表、重试次数、并发数与计数字段。
+本文只做导航：结论怎么读、出故障时按什么顺序查、到哪里找当前事实。门禁效力、输出契约与实施 Agent PR 跟进纪律见 [`review.md`](../../docs/agents/review.md)，线上审查器独立 Rubric 见 [`.github/pr-review/prompts/review-direct.md`](./prompts/review-direct.md)，机制与安全不变量以 [ADR-0011](../../docs/adr/0011-codex-review-gate.md) 与脚本为准；本文不维护状态全集、错误码表、重试次数、并发数与计数字段。
 
 ## 结论怎么读
 
@@ -19,7 +19,7 @@
 [`review.md`](../../docs/agents/review.md#自动审查结论的效力) 定义，本文不重复。
 
 ```bash
-grep -n "AUTO_RETRY_ERROR_CODES\|coverage\|attempt" .github/scripts/codex-review.mjs
+grep -n "AUTO_RETRY_ERROR_CODES\|coverage\|attempt" .github/scripts/pr-review.mjs
 ```
 
 某类故障是否重跑、重跑几次、`状态轨迹` 保留几条，同样读该常量与判定逻辑；人工不要凭记忆加次数。
@@ -35,7 +35,7 @@ grep -n "AUTO_RETRY_ERROR_CODES\|coverage\|attempt" .github/scripts/codex-review
 
 - `same_head`：同一 head 且配置指纹一致、旧结论为 `reviewed` 且带完整 `coverage` 时直接复用。
 - `zero_incremental_diff`：同步 `main` 后三方合并无冲突且滤除生成物后净增量为 0 时，原样继承前次结论（含 `Block` 判定）并在评论中区分标注，不重复调用模型；安全性依赖 Merge 平面 `check` 在新合并树上全量重跑。
-- 配置指纹同时绑定运行引擎、可信基目录下的 `review-direct.md` / `review-findings.schema.json` / `review-turn1.schema.json` 以及可选 `CODEX_REVIEW_EXTRA_HEADERS` 模板哈希，任一契约文件缺失则 fail-closed 拒绝复用；Spec 载荷不纳入配置指纹，也不击穿 `same_head` / `zero_incremental_diff` 复用。语义边界与设计取舍见 [`review.md`](../../docs/agents/review.md#审查范围与生成物) 与 [ADR-0011](../../docs/adr/0011-codex-review-gate.md)。
+- 配置指纹同时绑定运行引擎、可信基目录下的 `review-direct.md` / `review-findings.schema.json` / `review-turn1.schema.json` 以及可选 `PR_REVIEW_EXTRA_HEADERS` 模板哈希，任一契约文件缺失则 fail-closed 拒绝复用；Spec 载荷不纳入配置指纹，也不击穿 `same_head` / `zero_incremental_diff` 复用。语义边界与设计取舍见 [`review.md`](../../docs/agents/review.md#审查范围与生成物) 与 [ADR-0011](../../docs/adr/0011-codex-review-gate.md)。
 
 ## 单仓 PR 自动推进队列（pr-auto-update-queue）
 
@@ -48,9 +48,9 @@ grep -n "AUTO_RETRY_ERROR_CODES\|coverage\|attempt" .github/scripts/codex-review
 
 ## 文件级指针
 
-- 判据、状态、恢复：`grep -n "AUTO_RETRY_ERROR_CODES\|coverage\|attempt" .github/scripts/codex-review.mjs`
-- 并发：`grep -n "concurrency" .github/workflows/codex-review-report.yml`
-- 写回：`.github/workflows/codex-review-report.yml`
+- 判据、状态、恢复：`grep -n "AUTO_RETRY_ERROR_CODES\|coverage\|attempt" .github/scripts/pr-review.mjs`
+- 并发：`grep -n "concurrency" .github/workflows/pr-review-report.yml`
+- 写回：`.github/workflows/pr-review-report.yml`
 - 自动合并触发白名单与收敛原因常量：`.github/scripts/lib/workflow-topology.mjs`（`AUTO_MERGE_TRIGGER_WORKFLOW_PATHS`）与 `.github/scripts/pr-auto-update-queue.mjs`
 
 ## 维护约定
@@ -58,6 +58,6 @@ grep -n "AUTO_RETRY_ERROR_CODES\|coverage\|attempt" .github/scripts/codex-review
 改动相关文件时，必须同时核对下面两条，它们与脚本和测试一起构成同步断言：
 
 1. `codex-review` 使用无 shell 直调 API 引擎并在 `ubuntu-latest` 运行，全仓不再调用 `openai/codex-action` 或固定 `ubuntu-24.04`。
-2. `.github/codex/prompts/review-direct.md` 为独立自治的线上审查 Rubric 模块，不再要求与 `docs/agents/review.md` 手工双边同步，但必须严格遵守对外输出契约（`Block` / `Should fix` / `Nit`、`advisory`、`coverage`、`prior_resolutions`、`summary`）。
+2. `.github/pr-review/prompts/review-direct.md` 为独立自治的线上审查 Rubric 模块，不再要求与 `docs/agents/review.md` 手工双边同步，但必须严格遵守对外输出契约（`Block` / `Should fix` / `Nit`、`advisory`、`coverage`、`prior_resolutions`、`summary`）。
 
 本手册只做导航，不新增门禁。

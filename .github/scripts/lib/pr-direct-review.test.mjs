@@ -11,7 +11,7 @@ import {
   normalizeReviewOutput,
   parseReviewFindings,
   splitDiffByPath
-} from '../codex-review.mjs'
+} from '../pr-review.mjs'
 
 import {
   CONTEXT_GIT_DIFF_PER_ITEM_BYTES,
@@ -43,7 +43,7 @@ import {
   runDirectReview,
   sanitizeDirectError,
   summarizeDiffStat
-} from './codex-direct-review.mjs'
+} from './pr-direct-review.mjs'
 
 const baseSha = '1111111111111111111111111111111111111111'
 const headSha = '2222222222222222222222222222222222222222'
@@ -52,12 +52,12 @@ const diffBaseSha = '4444444444444444444444444444444444444444'
 
 const repoRootDir = path.resolve(import.meta.dirname, '../../..')
 const turn1Schema = JSON.parse(
-  fs.readFileSync(path.join(repoRootDir, '.github/codex/schemas/review-turn1.schema.json'), 'utf8')
+  fs.readFileSync(path.join(repoRootDir, '.github/pr-review/schemas/review-turn1.schema.json'), 'utf8')
 )
 const finalSchema = JSON.parse(
-  fs.readFileSync(path.join(repoRootDir, '.github/codex/schemas/review-findings.schema.json'), 'utf8')
+  fs.readFileSync(path.join(repoRootDir, '.github/pr-review/schemas/review-findings.schema.json'), 'utf8')
 )
-const directPrompt = fs.readFileSync(path.join(repoRootDir, '.github/codex/prompts/review-direct.md'), 'utf8')
+const directPrompt = fs.readFileSync(path.join(repoRootDir, '.github/pr-review/prompts/review-direct.md'), 'utf8')
 
 const sharedHelpers = {
   splitDiffByPath,
@@ -159,9 +159,9 @@ const jsonResponse = (payload, status = 200) => ({
   )
   // 关键回归：文本 hunk 正文包含 +'Binary files ' 与 +'+++ foo' 不得误判为二进制，且必须计入 added
   const selfDiff = [
-    'diff --git a/.github/scripts/lib/codex-direct-review.mjs b/.github/scripts/lib/codex-direct-review.mjs',
-    '--- a/.github/scripts/lib/codex-direct-review.mjs',
-    '+++ b/.github/scripts/lib/codex-direct-review.mjs',
+    'diff --git a/.github/scripts/lib/pr-direct-review.mjs b/.github/scripts/lib/pr-direct-review.mjs',
+    '--- a/.github/scripts/lib/pr-direct-review.mjs',
+    '+++ b/.github/scripts/lib/pr-direct-review.mjs',
     '@@ -1,2 +1,4 @@',
     ' const keep = true',
     "+const marker = 'Binary files a and b differ'",
@@ -231,9 +231,9 @@ const jsonResponse = (payload, status = 200) => ({
   assert.equal(isExcludedGeneratedPath('packages/web-ui/src/icons/index.ts'), true)
   assert.equal(isExcludedGeneratedPath('packages/web-ui/src/button.ts'), false)
 
-  const tempRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-direct-sandbox-repo-'))
-  const tempOutside = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-direct-sandbox-outside-'))
-  const tempTrusted = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-direct-sandbox-trusted-'))
+  const tempRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-direct-sandbox-repo-'))
+  const tempOutside = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-direct-sandbox-outside-'))
+  const tempTrusted = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-direct-sandbox-trusted-'))
   try {
     fs.mkdirSync(path.join(tempRepo, 'packages/web-ui/src'), { recursive: true })
     fs.mkdirSync(path.join(tempRepo, '.agents/skills/test-authoring'), { recursive: true })
@@ -477,10 +477,10 @@ const jsonResponse = (payload, status = 200) => ({
 // 6. 两段式编排 runDirectReview：empty_diff、Turn 1 final、Turn 1->2、5xx/incomplete/空壳自愈、二次失败收敛与增量核实
 {
   const baseEnv = {
-    CODEX_REVIEW_API_KEY: 'sk-test-key',
-    CODEX_RESPONSES_ENDPOINT: 'https://gateway.example/v1',
-    CODEX_REVIEW_MODEL: 'deepseek-v4.1-flash',
-    CODEX_REVIEW_EFFORT: 'high'
+    PR_REVIEW_API_KEY: 'sk-test-key',
+    PR_REVIEW_ENDPOINT: 'https://gateway.example/v1',
+    PR_REVIEW_MODEL: 'deepseek-v4.1-flash',
+    PR_REVIEW_EFFORT: 'high'
   }
   const sampleFile = 'packages/web-ui/src/button.ts'
   const sampleRange = {
@@ -546,7 +546,7 @@ const jsonResponse = (payload, status = 200) => ({
   assert.deepEqual(parseReviewFindings(turn1FinalResult.rawOutput).coverage.inspected, [sampleFile])
 
   // 6c. Turn 1 fetch_context -> 沙箱代查 -> Turn 2 final（2 次 API 调用）
-  const tempRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-direct-turn2-'))
+  const tempRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-direct-turn2-'))
   try {
     fs.mkdirSync(path.join(tempRepo, 'packages/web-ui/src'), { recursive: true })
     fs.writeFileSync(path.join(tempRepo, sampleFile), 'export const a = 2\n')
@@ -564,7 +564,7 @@ const jsonResponse = (payload, status = 200) => ({
         callIndex += 1
         const payload = JSON.parse(init.body)
         if (callIndex === 1) {
-          assert.equal(payload.text.format.name, 'codex_review_turn1')
+          assert.equal(payload.text.format.name, 'pr_review_turn1')
           return jsonResponse({
             output_text: JSON.stringify({
               action: 'fetch_context',
@@ -579,7 +579,7 @@ const jsonResponse = (payload, status = 200) => ({
             usage: { input_tokens: 1000, output_tokens: 100, total_tokens: 1100 }
           })
         }
-        assert.equal(payload.text.format.name, 'codex_review_findings')
+        assert.equal(payload.text.format.name, 'pr_review_findings')
         assert.match(payload.input.at(-1).content, /L1: export const a = 2/)
         return jsonResponse({
           output_text: JSON.stringify(validFinal),
@@ -737,7 +737,7 @@ const jsonResponse = (payload, status = 200) => ({
   assert.equal(healedInc.runtime.retry_count, 1)
 }
 
-// 7. pickDirectRuntimeMetrics 白名单与契约静态检查（schema + prompt + stage-codex-inputs 预登记）
+// 7. pickDirectRuntimeMetrics 白名单与契约静态检查（schema + prompt + stage-pr-review-inputs 预登记）
 {
   assert.deepEqual(
     pickDirectRuntimeMetrics({
@@ -835,19 +835,22 @@ const jsonResponse = (payload, status = 200) => ({
   assert.match(directPrompt, /`reason`/)
   assert.match(directPrompt, /coverage\.inspected/)
 
-  const stageAction = fs.readFileSync(path.join(repoRootDir, '.github/actions/stage-codex-inputs/action.yml'), 'utf8')
+  const stageAction = fs.readFileSync(
+    path.join(repoRootDir, '.github/actions/stage-pr-review-inputs/action.yml'),
+    'utf8'
+  )
   for (const requiredStaged of [
-    '.github/codex/prompts/review-direct.md',
-    '.github/codex/schemas/review-turn1.schema.json',
-    '.github/scripts/lib/codex-direct-review.mjs'
+    '.github/pr-review/prompts/review-direct.md',
+    '.github/pr-review/schemas/review-turn1.schema.json',
+    '.github/scripts/lib/pr-direct-review.mjs'
   ]) {
-    assert.ok(stageAction.includes(requiredStaged), `stage-codex-inputs must stage ${requiredStaged}`)
+    assert.ok(stageAction.includes(requiredStaged), `stage-pr-review-inputs must stage ${requiredStaged}`)
   }
 }
 
 // 8. 真实 Git 仓库验证 git_diff / git_grep 无 shell 沙箱执行
 {
-  const gitRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-direct-git-'))
+  const gitRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-direct-git-'))
   const git = (...args) => {
     const res = spawnSync('git', args, { cwd: gitRepo, encoding: 'utf8' })
     if (res.status !== 0) throw new Error(res.stderr || res.stdout)
@@ -971,10 +974,10 @@ const jsonResponse = (payload, status = 200) => ({
   const logs = []
   const recovered = await runDirectReview({
     env: {
-      CODEX_REVIEW_API_KEY: 'sk-timeout-retry',
-      CODEX_RESPONSES_ENDPOINT: 'https://api.deepseek.com',
-      CODEX_REVIEW_MODEL: 'deepseek-flash',
-      CODEX_REVIEW_EFFORT: 'high'
+      PR_REVIEW_API_KEY: 'sk-timeout-retry',
+      PR_REVIEW_ENDPOINT: 'https://api.deepseek.com',
+      PR_REVIEW_MODEL: 'deepseek-flash',
+      PR_REVIEW_EFFORT: 'high'
     },
     range: {
       baseSha,
@@ -1037,7 +1040,7 @@ const jsonResponse = (payload, status = 200) => ({
   assert.ok(logs.some(line => line.includes('Turn 1 retrying (transient)')))
 }
 
-// 10. 通用可选自定义请求头 CODEX_REVIEW_EXTRA_HEADERS（校验、占位符展开、保留头拦截、CRLF 防护与脱敏）
+// 10. 通用可选自定义请求头 PR_REVIEW_EXTRA_HEADERS（校验、占位符展开、保留头拦截、CRLF 防护与脱敏）
 {
   assert.deepEqual(parseExtraHeaders(''), {})
   assert.deepEqual(parseExtraHeaders(undefined), {})
@@ -1097,14 +1100,14 @@ const jsonResponse = (payload, status = 200) => ({
   assert.equal(capturedHeaders['X-Title'], 'mono-review')
   assert.equal(capturedHeaders.Authorization, 'Bearer sk-main-secret')
 
-  // runDirectReview：畸形 CODEX_REVIEW_EXTRA_HEADERS 收敛为 model_failed；合法配置在 Turn 1/2 透传一致的 run_id
+  // runDirectReview：畸形 PR_REVIEW_EXTRA_HEADERS 收敛为 model_failed；合法配置在 Turn 1/2 透传一致的 run_id
   const sampleFile = 'packages/web-ui/src/button.ts'
   const malformedResult = await runDirectReview({
     env: {
-      CODEX_REVIEW_API_KEY: 'sk-test-key',
-      CODEX_RESPONSES_ENDPOINT: 'https://gateway.example/v1',
-      CODEX_REVIEW_MODEL: 'deepseek-flash',
-      CODEX_REVIEW_EXTRA_HEADERS: '{invalid-json'
+      PR_REVIEW_API_KEY: 'sk-test-key',
+      PR_REVIEW_ENDPOINT: 'https://gateway.example/v1',
+      PR_REVIEW_MODEL: 'deepseek-flash',
+      PR_REVIEW_EXTRA_HEADERS: '{invalid-json'
     },
     range: {
       baseSha,
@@ -1130,7 +1133,7 @@ const jsonResponse = (payload, status = 200) => ({
   })
   assert.equal(malformedResult.ok, false)
   assert.equal(malformedResult.kind, 'model_failed')
-  assert.match(malformedResult.errorMessage, /CODEX_REVIEW_EXTRA_HEADERS/)
+  assert.match(malformedResult.errorMessage, /PR_REVIEW_EXTRA_HEADERS/)
 }
 
 // 11. /chat/completions 端点自动识别、流式 SSE 与非流式解析、finish_reason=length 截断及 400 自动降级兼容
@@ -1167,7 +1170,7 @@ const jsonResponse = (payload, status = 200) => ({
       { role: 'developer', content: 'sys rule' },
       { role: 'user', content: 'diff body' }
     ],
-    schemaName: 'codex_review_findings',
+    schemaName: 'pr_review_findings',
     schema: finalSchema,
     onProgress: stats => chatProgress.push(stats),
     fetchImpl: async (url, init) => {
@@ -1206,7 +1209,7 @@ const jsonResponse = (payload, status = 200) => ({
       { role: 'developer', content: 'sys' },
       { role: 'user', content: 'usr' }
     ],
-    schemaName: 'codex_review_findings',
+    schemaName: 'pr_review_findings',
     schema: finalSchema,
     fetchImpl: async (_url, init) => {
       const parsed = JSON.parse(init.body)
@@ -1257,10 +1260,10 @@ const jsonResponse = (payload, status = 200) => ({
   const chatLogs = []
   const chatDirect = await runDirectReview({
     env: {
-      CODEX_REVIEW_API_KEY: 'sk-chat-key',
-      CODEX_RESPONSES_ENDPOINT: 'https://api.deepseek.com/v1/chat/completions',
-      CODEX_REVIEW_MODEL: 'deepseek-chat',
-      CODEX_REVIEW_EFFORT: 'high'
+      PR_REVIEW_API_KEY: 'sk-chat-key',
+      PR_REVIEW_ENDPOINT: 'https://api.deepseek.com/v1/chat/completions',
+      PR_REVIEW_MODEL: 'deepseek-chat',
+      PR_REVIEW_EFFORT: 'high'
     },
     range: {
       baseSha,
@@ -1308,8 +1311,8 @@ const jsonResponse = (payload, status = 200) => ({
 
 // 10. PR #624 审查回归：git_grep 隔离测试夹具与排除子目录 .env*、pointer skill 路径映射、3 连兼容降级、read_file 有界读取与容错
 {
-  const fixtureDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-direct-hardening-'))
-  const trustedDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-direct-hardening-trusted-'))
+  const fixtureDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-direct-hardening-'))
+  const trustedDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-direct-hardening-trusted-'))
   try {
     // 准备真实 Git 仓库：含正常源码、测试夹具（含注入文案）、子目录 .env.local、超大文件与损坏软链
     fs.mkdirSync(path.join(fixtureDir, 'packages/app/src'), { recursive: true })
@@ -1505,8 +1508,8 @@ const jsonResponse = (payload, status = 200) => ({
   }
 
   // 1.1 仓内符号链接指向黑名单目标、仓库根与测试文件的沙箱复核
-  const symRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-direct-sym-'))
-  const symTrusted = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-direct-sym-trusted-'))
+  const symRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-direct-sym-'))
+  const symTrusted = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-direct-sym-trusted-'))
   try {
     fs.mkdirSync(path.join(symRepo, '.git'), { recursive: true })
     fs.writeFileSync(path.join(symRepo, '.git/config'), '[core]\n')
@@ -1583,7 +1586,7 @@ const jsonResponse = (payload, status = 200) => ({
   }
 
   // 1.1 & 3.1 真实 Git 仓库验证：非 ASCII 路径 git_grep 隔离、36 KB git_diff、行号锚点与 start_line/end_line 全边界
-  const gitHardeningRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-direct-hardening-git-'))
+  const gitHardeningRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-direct-hardening-git-'))
   try {
     const git = (...args) => {
       const res = spawnSync('git', args, { cwd: gitHardeningRepo, encoding: 'utf8' })
@@ -1826,9 +1829,9 @@ const jsonResponse = (payload, status = 200) => ({
   }))
   const roleAltResult = await runDirectReview({
     env: {
-      CODEX_REVIEW_API_KEY: 'sk-alt-key',
-      CODEX_RESPONSES_ENDPOINT: 'https://strict.example/v1/chat/completions',
-      CODEX_REVIEW_MODEL: 'strict-model'
+      PR_REVIEW_API_KEY: 'sk-alt-key',
+      PR_REVIEW_ENDPOINT: 'https://strict.example/v1/chat/completions',
+      PR_REVIEW_MODEL: 'strict-model'
     },
     range: {
       baseSha,
@@ -1978,9 +1981,9 @@ const jsonResponse = (payload, status = 200) => ({
   // 3.4 Turn 1 带推理块/围栏直接收口时，runtime 必须保留 output_sanitized: string[]
   const turn1WrappedResult = await runDirectReview({
     env: {
-      CODEX_REVIEW_API_KEY: 'sk-san-key',
-      CODEX_RESPONSES_ENDPOINT: 'https://api.example/v1',
-      CODEX_REVIEW_MODEL: 'gpt-test'
+      PR_REVIEW_API_KEY: 'sk-san-key',
+      PR_REVIEW_ENDPOINT: 'https://api.example/v1',
+      PR_REVIEW_MODEL: 'gpt-test'
     },
     range: {
       baseSha,
@@ -2151,10 +2154,10 @@ const jsonResponse = (payload, status = 200) => ({
 
 // P1: 双信任域 Spec 注入、增量轻量化、advisory 4 字段契约（无 maxItems）与 advisory_count 指标。
 {
-  const finalSchemaPath = path.resolve(import.meta.dirname, '../../codex/schemas/review-findings.schema.json')
+  const finalSchemaPath = path.resolve(import.meta.dirname, '../../pr-review/schemas/review-findings.schema.json')
   const finalSchemaObj = JSON.parse(fs.readFileSync(finalSchemaPath, 'utf8'))
   const turn1SchemaObj = JSON.parse(
-    fs.readFileSync(path.resolve(import.meta.dirname, '../../codex/schemas/review-turn1.schema.json'), 'utf8')
+    fs.readFileSync(path.resolve(import.meta.dirname, '../../pr-review/schemas/review-turn1.schema.json'), 'utf8')
   )
   for (const [label, schemaObj] of [
     ['final', finalSchemaObj],
@@ -2264,10 +2267,10 @@ const jsonResponse = (payload, status = 200) => ({
 
   const turn1WithAdvisory = await runDirectReview({
     env: {
-      CODEX_REVIEW_API_KEY: 'sk-test',
-      CODEX_RESPONSES_ENDPOINT: 'https://example.test/v1/responses',
-      CODEX_REVIEW_MODEL: 'gpt-test',
-      CODEX_REVIEW_EFFORT: 'high'
+      PR_REVIEW_API_KEY: 'sk-test',
+      PR_REVIEW_ENDPOINT: 'https://example.test/v1/responses',
+      PR_REVIEW_MODEL: 'gpt-test',
+      PR_REVIEW_EFFORT: 'high'
     },
     range: {
       baseSha: 'a'.repeat(40),
@@ -2313,4 +2316,4 @@ const jsonResponse = (payload, status = 200) => ({
   assert.equal(JSON.parse(turn1WithAdvisory.rawOutput).advisory.length, 2)
 }
 
-console.log('.github/scripts/lib/codex-direct-review.test.mjs: all assertions passed')
+console.log('.github/scripts/lib/pr-direct-review.test.mjs: all assertions passed')

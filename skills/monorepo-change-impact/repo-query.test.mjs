@@ -155,7 +155,7 @@ assert.throws(() =>
 )
 
 // staged 副本场景：把 repo-query.mjs 复制到仓库外的临时目录执行时，--root <repoRoot>
-// 必须与原地执行产出同一份结果（stage-codex-inputs 把脚本放到 $RUNNER_TEMP/trusted/ 下运行）。
+// 必须与原地执行产出同一份结果（stage-pr-review-inputs 把脚本放到 $RUNNER_TEMP/trusted/ 下运行）。
 const stagedRootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'greypan-repo-query-staged-'))
 try {
   const copiedScript = path.join(stagedRootDir, 'repo-query.mjs')

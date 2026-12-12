@@ -1,16 +1,16 @@
 # cspell:ignore xdigit
-# 复合 action：把 Codex 的 prompt、schema、判定脚本与生成物禁令清单固定到可信来源。
+# 复合 action：把 PR review 的 prompt、schema、判定脚本与生成物禁令清单固定到可信来源。
 # 用法：
-#   - uses: ./.github/actions/stage-codex-inputs
+#   - uses: ./.github/actions/stage-pr-review-inputs
 #       with:
 #         base-sha: ${{ github.event.pull_request.base.sha }}   # PR job 传 base；默认分支 job 留空用 HEAD
 # 落点在 $RUNNER_TEMP/trusted，后续步骤只执行这里的副本。
-name: 'Stage trusted Codex inputs'
-description: 'Pin the Codex prompts, schema and gate scripts to the PR base commit so a reviewed change cannot rewrite the script contents the gate executes.'
+name: 'Stage trusted PR review inputs'
+description: 'Pin the PR review prompts, schema and gate scripts to the PR base commit so a reviewed change cannot rewrite the script contents the gate executes.'
 
 inputs:
   base-sha:
-    description: 'Commit that owns the trusted Codex inputs. Empty uses the checked out HEAD.'
+    description: 'Commit that owns the trusted PR review inputs. Empty uses the checked out HEAD.'
     required: false
     default: ''
   base-ref:
@@ -20,13 +20,13 @@ inputs:
 
 outputs:
   trusted_base_sha:
-    description: 'Resolved commit SHA used as the trusted Codex inputs source.'
+    description: 'Resolved commit SHA used as the trusted PR review inputs source.'
     value: ${{ steps.stage.outputs.trusted_base_sha }}
 
 runs:
   using: composite
   steps:
-    - name: Stage Codex inputs
+    - name: Stage PR review inputs
       id: stage
       shell: bash
       env:
@@ -44,16 +44,16 @@ runs:
           source_ref="${BASE_SHA:-$(git rev-parse HEAD)}"
         fi
         if [[ ! "$source_ref" =~ ^[[:xdigit:]]{40,64}$ ]]; then
-          echo "Codex input source is not a commit SHA: $source_ref" >&2
+          echo "PR review input source is not a commit SHA: $source_ref" >&2
           exit 1
         fi
         git cat-file -e "$source_ref^{commit}"
         for tracked in \
-          .github/codex/prompts/review-direct.md \
-          .github/codex/schemas/review-findings.schema.json \
-          .github/codex/schemas/review-turn1.schema.json \
-          .github/scripts/codex-review.mjs \
-          .github/scripts/lib/codex-direct-review.mjs \
+          .github/pr-review/prompts/review-direct.md \
+          .github/pr-review/schemas/review-findings.schema.json \
+          .github/pr-review/schemas/review-turn1.schema.json \
+          .github/scripts/pr-review.mjs \
+          .github/scripts/lib/pr-direct-review.mjs \
           .github/scripts/lib/github.mjs \
           .github/scripts/lib/actions-runtime.mjs \
           .github/scripts/lib/auto-merge-eligibility.mjs \
@@ -76,17 +76,12 @@ runs:
             echo "::warning::$tracked is absent from $source_ref; the workspace copy is staged for this rollout only"
           fi
         done
-        # TODO(cleanup): P0 移除 review.md 的自举过渡分支；合入 main 后可在下个清理 PR 删除。
-        if git cat-file -e "$source_ref:.github/codex/prompts/review.md" 2>/dev/null; then
-          mkdir -p "$RUNNER_TEMP/trusted/codex/prompts"
-          git show "$source_ref:.github/codex/prompts/review.md" > "$RUNNER_TEMP/trusted/codex/prompts/review.md"
-        fi
         # 额外整目录提取可信基线中的 .github/scripts/**/*.mjs 与可选白名单，防重构新增 helper 时漏提。
         while IFS= read -r extra_path; do
           [[ -z "$extra_path" ]] && continue
           target="$RUNNER_TEMP/trusted/${extra_path#.github/}"
           mkdir -p "$(dirname "$target")"
           git show "$source_ref:$extra_path" > "$target"
-        done < <(git ls-tree -r --name-only "$source_ref" -- .github/scripts .github/codex/override-maintainers.json 2>/dev/null | grep -E '(\.mjs|override-maintainers\.json)$' || true)
+        done < <(git ls-tree -r --name-only "$source_ref" -- .github/scripts .github/pr-review/override-maintainers.json 2>/dev/null | grep -E '(\.mjs|override-maintainers\.json)$' || true)
         echo "trusted_base_sha=$source_ref" >> "$GITHUB_OUTPUT"
-        echo "Codex inputs staged from $source_ref"
+        echo "PR review inputs staged from $source_ref"

@@ -5,8 +5,8 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { inspectReviewOutput, runCheckReviewOutput, shouldRejectReviewOutput } from './check-review-output.mjs'
-import { coverageGap, parseReviewFindings } from './codex-review.mjs'
 import { createMemoryActionsRuntime } from './lib/actions-runtime.mjs'
+import { coverageGap, parseReviewFindings } from './pr-review.mjs'
 
 const scriptPath = path.join(import.meta.dirname, 'check-review-output.mjs')
 const nonEmptyScope = { empty_diff: false, diff_bytes: 4096, changed_paths: ['packages/web-ui/src/button.ts'] }
@@ -120,7 +120,7 @@ const cases = [
 
 function runCli({ output, scope, meta, withScope = true }) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'check-review-output-'))
-  const outputPath = path.join(directory, 'codex-final-message.json')
+  const outputPath = path.join(directory, 'pr-review-final-message.json')
   const scopePath = path.join(directory, 'review-scope.json')
   const metaPath = path.join(directory, 'review-meta.json')
   if (output !== undefined) fs.writeFileSync(outputPath, payload(output))
@@ -130,9 +130,9 @@ function runCli({ output, scope, meta, withScope = true }) {
     encoding: 'utf8',
     env: {
       ...process.env,
-      CODEX_REVIEW_OUTPUT_PATH: outputPath,
-      CODEX_REVIEW_SCOPE_PATH: scopePath,
-      CODEX_REVIEW_META_PATH: metaPath
+      PR_REVIEW_OUTPUT_PATH: outputPath,
+      PR_REVIEW_SCOPE_PATH: scopePath,
+      PR_REVIEW_META_PATH: metaPath
     }
   })
   fs.rmSync(directory, { recursive: true, force: true })
@@ -171,7 +171,7 @@ function runCli({ output, scope, meta, withScope = true }) {
   assert.equal(
     runCli({
       output: undefined,
-      meta: { status: 'error', error_code: 'config_missing', error: 'CODEX_REVIEW_API_KEY is missing' }
+      meta: { status: 'error', error_code: 'config_missing', error: 'PR_REVIEW_API_KEY is missing' }
     }).status,
     0,
     'non-model_failed error meta stays untouched by check-review-output'
@@ -217,12 +217,12 @@ function runCli({ output, scope, meta, withScope = true }) {
 {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'check-review-output-mem-'))
   try {
-    const outputPath = path.join(temp, 'codex-final-message.json')
+    const outputPath = path.join(temp, 'pr-review-final-message.json')
     const scopePath = path.join(temp, 'review-scope.json')
     fs.writeFileSync(outputPath, '{bad json')
     fs.writeFileSync(scopePath, JSON.stringify({ empty_diff: false, changed_paths: ['a.ts'] }))
     const runtime = createMemoryActionsRuntime({
-      env: { CODEX_REVIEW_OUTPUT_PATH: outputPath, CODEX_REVIEW_SCOPE_PATH: scopePath }
+      env: { PR_REVIEW_OUTPUT_PATH: outputPath, PR_REVIEW_SCOPE_PATH: scopePath }
     })
     const verdict = runCheckReviewOutput({ runtime })
     assert.equal(verdict.rejected, true)

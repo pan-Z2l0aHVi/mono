@@ -7,6 +7,7 @@ import path from 'node:path'
 
 import { createActionsRuntime, oneLine as oneLineBase, runCli } from './lib/actions-runtime.mjs'
 import { evaluateAutoMergeEligibility, formatAutoMergeEligibilityLine } from './lib/auto-merge-eligibility.mjs'
+import { SPAWN_MAX_BUFFER, commandError, createGhClient, isHttp403, resolvePullNumber, run } from './lib/github.mjs'
 import {
   DIRECT_ENGINE_NAME,
   DIRECT_ERROR_FILE,
@@ -17,25 +18,24 @@ import {
   pickDirectRuntimeMetrics,
   runDirectReview,
   sanitizeDirectError
-} from './lib/codex-direct-review.mjs'
-import { SPAWN_MAX_BUFFER, commandError, createGhClient, isHttp403, resolvePullNumber, run } from './lib/github.mjs'
-import {
-  CODEX_CONFIG_ENV,
-  CODEX_GATE_JOB_NAME,
-  FAST_CHECK_JOB_NAME,
-  RELEASE_BRANCH,
-  REQUIRED_CONTEXT
-} from './lib/workflow-topology.mjs'
+} from './lib/pr-direct-review.mjs'
+import * as topology from './lib/workflow-topology.mjs'
+
+const { FAST_CHECK_JOB_NAME, RELEASE_BRANCH, REQUIRED_CONTEXT } = topology
 
 const BASE_BRANCH = 'main'
 
-export const FINDINGS_ARTIFACT = 'codex-review-findings'
-export const CONCLUSION_MARKER = 'codex-review-conclusion'
+export const FINDINGS_ARTIFACT = 'pr-review-findings'
+export const LEGACY_FINDINGS_ARTIFACT = 'codex-review-findings'
+const FINDINGS_ARTIFACT_NAMES = Object.freeze([FINDINGS_ARTIFACT, LEGACY_FINDINGS_ARTIFACT])
+export const CONCLUSION_MARKER = 'pr-review-conclusion'
+export const LEGACY_CONCLUSION_MARKER = 'codex-review-conclusion'
+const CONCLUSION_MARKERS = Object.freeze([CONCLUSION_MARKER, LEGACY_CONCLUSION_MARKER])
 export const FINDINGS_FILE = 'review-findings.json'
 export const META_FILE = 'review-meta.json'
 export const SCOPE_FILE = 'review-scope.json'
 export const SPEC_FILE = 'review-spec.json'
-export const CONFIG_FILE = 'codex-config.json'
+export const CONFIG_FILE = 'pr-review-config.json'
 export const SEVERITIES = Object.freeze(['Block', 'Should fix', 'Nit'])
 export const ADVISORY_AXES = Object.freeze(['standards', 'spec'])
 export const ADVISORY_MAX_ITEMS = 3
@@ -49,7 +49,9 @@ export const REPO_QUERY_TIMEOUT_MS = 10_000
 export const REPO_QUERY_MAX_PATHS = 200
 
 // 顺序即诊断输出顺序，与 CI 拓扑断言共用同一份名单。密钥只判「有没有」，值从不写进快照、日志或 PR 评论。
-export const CONFIG_ENV = CODEX_CONFIG_ENV
+export const CONFIG_ENV =
+  topology.PR_REVIEW_CONFIG_ENV ??
+  Object.freeze(['PR_REVIEW_API_KEY', 'PR_REVIEW_ENDPOINT', 'PR_REVIEW_MODEL', 'PR_REVIEW_EFFORT'])
 
 // 入库生成物整批滤出审查输入：它们由 generator 完整重建，没有需要人判断的改动，既不需要 diff
 // 也不需要逐行 review，留在 pr.diff 与 changed_paths 里只会淹没真实源码、吃掉大 PR 的审查预算。
@@ -81,7 +83,11 @@ const TRAJECTORY_PREFIX = '- 状态轨迹：'
 const TRAJECTORY_CODE_PATTERN = /^[A-Za-z0-9_-]{1,40}$/u
 
 // 模型 job 的原始错误只在 CI run 的 job 日志里；写回 job 读它来做分流指引，job 名与 ci.yml 的 `name:` 一致。
-const REVIEW_JOB_NAME = 'Codex review'
+const REVIEW_JOB_NAME = topology.PR_REVIEW_JOB_NAME ?? topology.CODEX_REVIEW_JOB_NAME
+const GATE_JOB_NAME = topology.PR_REVIEW_GATE_JOB_NAME ?? topology.CODEX_GATE_JOB_NAME
+const REVIEW_JOB_NAMES = topology.PR_REVIEW_JOB_NAMES ?? Object.freeze(['PR review', topology.CODEX_REVIEW_JOB_NAME])
+const GATE_JOB_NAMES =
+  topology.PR_REVIEW_GATE_JOB_NAMES ?? Object.freeze(['PR review gate', topology.CODEX_GATE_JOB_NAME])
 // 日志里的 `ERROR:` 被颜色码包住（`ESC[1mESC[31mERROR:`），不先剥掉就找不到 JSON 载荷。
 // 匹配对象就是 ESC 控制字符本身，这里的 no-control-regex 告警是误报。
 // eslint-disable-next-line no-control-regex
@@ -108,10 +114,10 @@ export function normalizeAutoRetryState(value) {
  * 后者依赖 Actions 表达式「&& / || 返回操作数」这一未明文记录的语义，脚本内判定可做求值级单测。
  */
 export function resolveAutoRetryState(env = process.env) {
-  const state = normalizeAutoRetryState(env.CODEX_REVIEW_AUTO_RETRY_STATE)
+  const state = normalizeAutoRetryState(env.PR_REVIEW_AUTO_RETRY_STATE)
   if (state !== 'none') return state
   // 进程级崩溃导致 output 没写出来时，失败步骤的 outcome 仍是 failure；被跳过的步骤是 skipped。
-  return env.CODEX_REVIEW_AUTO_RETRY_OUTCOME === 'failure' ? 'failed' : 'none'
+  return env.PR_REVIEW_AUTO_RETRY_OUTCOME === 'failure' ? 'failed' : 'none'
 }
 
 function emptyCounts() {
@@ -447,9 +453,9 @@ export function readConclusion(directory) {
 }
 
 function readTrustedAssetHashes(trustedRoot) {
-  const directPromptFile = path.join(trustedRoot, 'codex/prompts/review-direct.md')
-  const schemaFile = path.join(trustedRoot, 'codex/schemas/review-findings.schema.json')
-  const turn1SchemaFile = path.join(trustedRoot, 'codex/schemas/review-turn1.schema.json')
+  const directPromptFile = path.join(trustedRoot, 'pr-review/prompts/review-direct.md')
+  const schemaFile = path.join(trustedRoot, 'pr-review/schemas/review-findings.schema.json')
+  const turn1SchemaFile = path.join(trustedRoot, 'pr-review/schemas/review-turn1.schema.json')
   if (!fs.existsSync(directPromptFile) || !fs.existsSync(schemaFile) || !fs.existsSync(turn1SchemaFile)) {
     return null
   }
@@ -472,14 +478,14 @@ export function inspectConfig(env = process.env, { trustedRoot = path.resolve(im
   const text = name => (env[name] ?? '').trim()
   const missing = CONFIG_ENV.filter(name => text(name) === '')
   const values = {
-    endpoint: text('CODEX_RESPONSES_ENDPOINT'),
-    model: text('CODEX_REVIEW_MODEL'),
-    effort: text('CODEX_REVIEW_EFFORT'),
-    key_present: text('CODEX_REVIEW_API_KEY') !== ''
+    endpoint: text('PR_REVIEW_ENDPOINT'),
+    model: text('PR_REVIEW_MODEL'),
+    effort: text('PR_REVIEW_EFFORT'),
+    key_present: text('PR_REVIEW_API_KEY') !== ''
   }
   // 排除清单、可信 prompt/schema 与附加请求头模板（仅取哈希，绝不落明文到配置快照）也是审查输入：
   // 任意项变更或契约文件缺失（fail-closed 返回空指纹）都不能让旧结论借复用回到绿色。
-  const extraHeadersRaw = text('CODEX_REVIEW_EXTRA_HEADERS')
+  const extraHeadersRaw = text('PR_REVIEW_EXTRA_HEADERS')
   const extraHeadersSha256 = extraHeadersRaw ? createHash('sha256').update(extraHeadersRaw).digest('hex') : ''
   const assetHashes = readTrustedAssetHashes(trustedRoot)
   const fingerprint = assetHashes
@@ -518,7 +524,7 @@ export function deriveConclusion({ meta, findings, liveHeadSha, error, notApplic
   if (meta?.status === 'error') {
     return {
       status: 'error',
-      reason: meta.error ?? 'the Codex review failed',
+      reason: meta.error ?? 'the PR review failed',
       code: meta.error_code ?? 'unknown',
       counts,
       blocking: true
@@ -724,7 +730,9 @@ function parseTrajectory(body) {
   if (typeof body !== 'string' || body === '') return []
   // 只认 marker 行。可见的 `- 状态轨迹：` 前缀模型能在 `summary` 或一条 `uncovered` 里原样写出来，
   // 而 marker 需要字面量 `<!--`：所有模型可控文本都过 escapeHtml，产不出这个前缀。
-  const markerLine = body.split('\n').find(line => line.startsWith(`<!-- ${CONCLUSION_MARKER} `))
+  const markerLine = body
+    .split('\n')
+    .find(line => CONCLUSION_MARKERS.some(marker => line.startsWith(`<!-- ${marker} `)))
   if (!markerLine) return []
   const field = markerLine.match(MARKER_TRAJECTORY_FIELD)
   if (!field) return []
@@ -772,7 +780,8 @@ const CODEX_PLAIN_ERROR_LINE =
   // eslint-disable-next-line no-control-regex
   /^(?:\d{4}-\d{2}-\d{2}T\S+\s+)?(?:\u001b\[[0-9;]*m)*\u001b\[(?:[0-9;]*;)?31mERROR:\u001b\[0m/u
 const PLAIN_MODEL_ERROR_LINE = /^(?:\d{4}-\d{2}-\d{2}T\S+\s+)?ERROR:\s*(.+)$/u
-const DIRECT_ENGINE_ERROR_LINE = new RegExp(`^(?:\\d{4}-\\d{2}-\\d{2}T\\S+\\s+)?${DIRECT_ERROR_PREFIX}\\s*(.+)$`, 'u')
+const DIRECT_ENGINE_ERROR_LINE =
+  /^(?:\d{4}-\d{2}-\d{2}T\S+\s+)?(?:PR_REVIEW_DIRECT_ERROR:|CODEX_DIRECT_ERROR:)\s*(.+)$/u
 
 function sliceCodexExecLog(log) {
   const start = log.indexOf(RUN_CODEX_START_MARKER)
@@ -828,7 +837,7 @@ export function firstModelErrorLine(log) {
 export function readModelLegError(adapter, runId) {
   if (typeof runId !== 'string' || !/^\d+$/u.test(runId)) return ''
   try {
-    const jobId = adapter.runJobs(runId).find(job => job?.name === REVIEW_JOB_NAME)?.id
+    const jobId = adapter.runJobs(runId).find(job => REVIEW_JOB_NAMES.includes(job?.name))?.id
     return jobId === undefined ? '' : firstModelErrorLine(adapter.jobLog(jobId))
   } catch {
     return ''
@@ -841,7 +850,7 @@ export function readModelLegError(adapter, runId) {
  */
 function errorGuidance(code) {
   if (code === 'model_failed') {
-    return '本次审查没有跑成：模型 job 自己没跑完。先看 `Codex review` job 里 `Review pull request with Codex` 的日志——网关 5xx、输出截断或瞬时错误可直接重跑失败 job（`gh run rerun --failed`）或重跑整条 run，只有日志指向配置或模型侧拒绝才改 GitHub 后台。'
+    return `本次审查没有跑成：模型 job 自己没跑完。先看 \`${REVIEW_JOB_NAME}\` job 里 \`Review pull request\` 的日志——网关 5xx、输出截断或瞬时错误可直接重跑失败 job（\`gh run rerun --failed\`）或重跑整条 run，只有日志指向配置或模型侧拒绝才改 GitHub 后台。`
   }
   if (code === 'config_missing') {
     return '本次审查没有跑成：检查 GitHub 后台的 secrets/variables 与 CI 日志，配置齐全后重跑。'
@@ -849,7 +858,7 @@ function errorGuidance(code) {
   if (code === 'artifact_missing') {
     return '本次审查没有跑成：门禁没拿到审查产物。先核对审查 job 的 `Upload review findings` 与写回 job 的 `Download review findings`，再重跑整条 run。'
   }
-  return '本次审查没有跑成：先看 `Codex review` job 的日志定位故障，再重跑整条 run；只有日志指向后台配置才改 secrets/variables。'
+  return `本次审查没有跑成：先看 \`${REVIEW_JOB_NAME}\` job 的日志定位故障，再重跑整条 run；只有日志指向后台配置才改 secrets/variables。`
 }
 
 export function renderConclusion({
@@ -882,20 +891,20 @@ export function renderConclusion({
       trajectory.length > 0 ? ` traj=${trajectory.join('|')}` : ''
     } -->`,
     '',
-    '## Codex PR 审查',
+    '## PR 审查',
     '',
     `- 结论：**${labels[conclusion.status]}**${conclusion.reason ? `（原因：${richText(conclusion.reason)}）` : ''}`,
     `- 审查快照：\`${meta?.head_sha ?? '无'}\``,
     // 全 0 的档位统计出现在故障或未审查结论上，会被读成「审过了、没问题」。只有结论确实覆盖当前 head，
     // 或清单里本来就有非零档位（空壳结论会带着模型看到的 findings）时才列。
     ...(countsTotal > 0 || conclusion.status === 'reviewed' || conclusion.status === 'stale' ? [countsLine] : []),
-    '- 合并判据：`Block`、`error` 与「未审查」让 `codex-gate` 变红；已过时与不适用不拦合并，但结论不覆盖当前 head。',
+    `- 合并判据：\`Block\`、\`error\` 与「未审查」让 \`${GATE_JOB_NAME}\` 变红；已过时与不适用不拦合并，但结论不覆盖当前 head。`,
     // ruleset 的 required 状态是仓库设置，会随配置变化：评论只写判据本身，不硬编码远端状态。
-    '- 合并前以当前 head 上 `Codex review gate` 的结论为准；本评论是审查轨迹与发现明细，auto-merge 路径上可能落后于最新 head。',
+    `- 合并前以当前 head 上 \`${GATE_JOB_NAME}\` 的结论为准；本评论是审查轨迹与发现明细，auto-merge 路径上可能落后于最新 head。`,
     ...(autoMergeEligibility ? [formatAutoMergeEligibilityLine(autoMergeEligibility)] : []),
     ...(gateOverride
       ? [
-          `- 人工误判豁免：**已放行 \`Codex review gate\`**（维护者 \`@${gateOverride.actor}\` · head \`${gateOverride.headSha}\`${
+          `- 人工误判豁免：**已放行 \`${GATE_JOB_NAME}\`**（维护者 \`@${gateOverride.actor}\` · head \`${gateOverride.headSha}\`${
             gateOverride.trustedBaseSha ? ` · base \`${gateOverride.trustedBaseSha.slice(0, 10)}\`` : ''
           }）${gateOverride.commentUrl ? `（[核实评论](${gateOverride.commentUrl})）` : ''}；理由：${codeSpan(gateOverride.reason)}（不触发自动合并，需人工合并）。`
         ]
@@ -1030,17 +1039,19 @@ export function renderConclusion({
       '如经人工核实上述 `Block` 确属误判，维护者可在 PR 下发表首行指令评论后对当前 CI run 点击 **Re-run failed jobs** 解封（不触发自动合并）：',
       '',
       '```text',
-      `/codex-override ${meta.head_sha} <误判核实依据，至少10字>`,
+      `/pr-review-override ${meta.head_sha} <误判核实依据，至少10字>`,
       '```',
       ...(runUrl ? ['', `- 当前 CI run：${runUrl}`] : [])
     )
   }
-  lines.push('', `PR #${pullNumber} 只保留这一条结论 comment，由 \`codex-review-report.yml\` 持续更新。`)
+  lines.push('', `PR #${pullNumber} 只保留这一条结论 comment，由 \`pr-review-report.yml\` 持续更新。`)
   return lines.join('\n')
 }
 
-export const OVERRIDE_COMMAND_PATTERN = /^\/codex-override\s+([0-9a-f]{40})\s+(.+)$/iu
-export const OVERRIDE_DECISION_PREFIX = 'codex-gate-decision-attempt-'
+export const OVERRIDE_COMMAND_PATTERN = /^\/(?:pr-review|codex)-override\s+([0-9a-f]{40})\s+(.+)$/iu
+export const OVERRIDE_DECISION_PREFIX = 'pr-review-gate-decision-attempt-'
+export const LEGACY_OVERRIDE_DECISION_PREFIX = 'codex-gate-decision-attempt-'
+const OVERRIDE_DECISION_PREFIXES = Object.freeze([OVERRIDE_DECISION_PREFIX, LEGACY_OVERRIDE_DECISION_PREFIX])
 export const OVERRIDE_DECISION_FILE = 'decision.json'
 export const OVERRIDE_MAX_COMMENT_PAGES = 10
 export const OVERRIDE_MIN_REASON_LENGTH = 10
@@ -1050,7 +1061,7 @@ function isPositiveSafeInt(value) {
   return Number.isSafeInteger(value) && value > 0
 }
 
-/** 解析单条评论首行的 `/codex-override <40位head_sha> <理由>` 指令。 */
+/** 解析单条评论首行的 `/pr-review-override <40位head_sha> <理由>`（兼容旧 `/codex-override`）指令。 */
 export function parseOverrideCommand(body) {
   if (typeof body !== 'string' || body === '') return null
   const firstLine = body.replace(/\r\n/gu, '\n').split('\n')[0].trimEnd()
@@ -1066,7 +1077,7 @@ export function parseOverrideCommand(body) {
 /** 从 PR base 可信目录加载可选的维护者白名单（存在但解析/schema 失败时严格 fail-closed 抛错）。 */
 export function loadOverrideMaintainers(trustedRoot) {
   if (!trustedRoot) return null
-  const filePath = path.join(trustedRoot, 'codex', OVERRIDE_MAINTAINERS_FILE)
+  const filePath = path.join(trustedRoot, 'pr-review', OVERRIDE_MAINTAINERS_FILE)
   if (!fs.existsSync(filePath)) return null
   let parsed
   try {
@@ -1123,7 +1134,9 @@ export function evaluateOverrideComments({
       return cmd !== null && cmd.sha === liveHeadSha
     })
     if (hasCandidate) {
-      throw new Error(`organization repository requires ${OVERRIDE_MAINTAINERS_FILE} in PR base for /codex-override`)
+      throw new Error(
+        `organization repository requires ${OVERRIDE_MAINTAINERS_FILE} in PR base for /pr-review-override`
+      )
     }
     return null
   }
@@ -1170,7 +1183,7 @@ export function evaluateOverrideComments({
   return valid.at(-1)
 }
 
-/** 写回侧强校验 codex-gate 决策 artifact，防止伪造或错配评论。 */
+/** 写回侧强校验门禁豁免决策 artifact，防止伪造或错配评论。 */
 export function validateGateOverrideDecision({ decision, expectedHeadSha, repository, status, meta }) {
   if (!decision || typeof decision !== 'object') return null
   if (decision.status !== 'overridden') return null
@@ -1200,8 +1213,9 @@ export function selectLatestGateDecisionArtifact({ artifacts = [], runAttempt })
   for (const item of artifacts) {
     if (!item || item.expired) continue
     const name = String(item.name ?? '')
-    if (!name.startsWith(OVERRIDE_DECISION_PREFIX)) continue
-    const suffix = name.slice(OVERRIDE_DECISION_PREFIX.length)
+    const matchedPrefix = OVERRIDE_DECISION_PREFIXES.find(prefix => name.startsWith(prefix))
+    if (!matchedPrefix) continue
+    const suffix = name.slice(matchedPrefix.length)
     if (!/^\d+$/u.test(suffix)) continue
     const attempt = Number.parseInt(suffix, 10)
     if (Number.isInteger(maxAttempt) && maxAttempt > 0 && attempt > maxAttempt) continue
@@ -1229,16 +1243,16 @@ export function createGhReviewAdapter({ repository, spawn = spawnSync, cwd = pro
       client.execRaw(['api', '-X', 'POST', `repos/${repository}/actions/runs/${runId}/rerun-failed-jobs`]),
     artifacts: runId => client.apiJson(`actions/runs/${runId}/artifacts`)?.artifacts ?? [],
     // 仅在失败 run 候选且 gate 未成功时按需下载产物读取 meta.status，判断是否为可信的 reviewed（含 Block 判红）结论。
-    readArtifactMeta: runId => {
+    readArtifactMeta: (runId, artifactName = FINDINGS_ARTIFACT) => {
       let tmpDir = ''
       try {
-        tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-reuse-meta-'))
+        tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-reuse-meta-'))
         client.execRaw([
           'run',
           'download',
           String(runId),
           '--name',
-          FINDINGS_ARTIFACT,
+          artifactName,
           '--dir',
           tmpDir,
           '--repo',
@@ -1312,9 +1326,18 @@ export function createGhReviewAdapter({ repository, spawn = spawnSync, cwd = pro
 }
 
 /** 校验一次 CI run 是否具备可信审查前置（fast-check 或历史单段 check）且 Codex review 成功。 */
+function findFindingsArtifact(artifacts) {
+  if (!Array.isArray(artifacts)) return null
+  for (const targetName of FINDINGS_ARTIFACT_NAMES) {
+    const found = artifacts.find(item => item?.name === targetName)
+    if (found) return found
+  }
+  return null
+}
+
 function hasPassedReviewPrecheckAndModel(jobs) {
   if (!Array.isArray(jobs)) return false
-  const reviewOk = jobs.some(job => job?.name === REVIEW_JOB_NAME && job?.conclusion === 'success')
+  const reviewOk = jobs.some(job => REVIEW_JOB_NAMES.includes(job?.name) && job?.conclusion === 'success')
   const precheckOk = jobs.some(
     job => (job?.name === FAST_CHECK_JOB_NAME || job?.name === REQUIRED_CONTEXT) && job?.conclusion === 'success'
   )
@@ -1340,18 +1363,18 @@ export function findReusableRun({ adapter, headSha, currentRunId }) {
       if (typeof adapter.runJobs !== 'function') continue
       const jobs = adapter.runJobs(entry.id)
       if (!hasPassedReviewPrecheckAndModel(jobs)) continue
-      gatePassed = jobs.some(job => job?.name === CODEX_GATE_JOB_NAME && job?.conclusion === 'success')
+      gatePassed = jobs.some(job => GATE_JOB_NAMES.includes(job?.name) && job?.conclusion === 'success')
     }
-    const artifact = adapter.artifacts(entry.id).find(item => item?.name === FINDINGS_ARTIFACT)
+    const artifact = findFindingsArtifact(adapter.artifacts(entry.id))
     if (!artifact) continue
     if (!gatePassed) {
       // gate 未通过时可能是正常 Block 发现（meta.status === 'reviewed'）或 continue-on-error 模型异常（error/unreviewed）：
       // 仅当产物本身记录为 reviewed 时复用，排除 error/unreviewed 与不可读产物。
       if (typeof adapter.readArtifactMeta !== 'function') continue
-      const meta = adapter.readArtifactMeta(entry.id)
+      const meta = adapter.readArtifactMeta(entry.id, artifact.name)
       if (meta?.status !== 'reviewed') continue
     }
-    return { runId: String(entry.id), artifactId: artifact.id }
+    return { runId: String(entry.id), artifactId: artifact.id, artifactName: artifact.name }
   }
   return null
 }
@@ -1363,7 +1386,7 @@ export function findPriorReviewRun({ adapter, pullNumber, headSha, currentRunId 
   for (const comment of [...comments].reverse()) {
     if (comment?.user?.login !== 'github-actions[bot]') continue
     const marker = String(comment.body ?? '').match(
-      /<!-- codex-review-conclusion sha=([0-9a-f]{40,64}) status=(?:reviewed|blocked|stale)\b/iu
+      /<!-- (?:pr-review|codex-review)-conclusion sha=([0-9a-f]{40,64}) status=(?:reviewed|blocked|stale)\b/iu
     )
     const priorHead = marker?.[1]
     if (!priorHead || priorHead === headSha) continue
@@ -1377,8 +1400,8 @@ export function findPriorReviewRun({ adapter, pullNumber, headSha, currentRunId 
     for (const entry of runs) {
       const jobs = adapter.runJobs(entry.id)
       if (!hasPassedReviewPrecheckAndModel(jobs)) continue
-      if (adapter.artifacts(entry.id).some(item => item?.name === FINDINGS_ARTIFACT))
-        return { runId: String(entry.id), headSha: priorHead }
+      const priorArtifact = findFindingsArtifact(adapter.artifacts(entry.id))
+      if (priorArtifact) return { runId: String(entry.id), headSha: priorHead, artifactName: priorArtifact.name }
     }
   }
   return null
@@ -1400,7 +1423,7 @@ export function findPullForHead({ adapter, headSha }) {
 }
 
 export function conclusionDirectory(env = process.env) {
-  return env.CODEX_REVIEW_CONCLUSION_DIR ?? path.join(env.RUNNER_TEMP ?? '.', 'codex-review')
+  return env.PR_REVIEW_CONCLUSION_DIR ?? path.join(env.RUNNER_TEMP ?? '.', 'pr-review')
 }
 
 /**
@@ -1417,21 +1440,21 @@ export function specPath(env = process.env) {
 
 export function trustedDirectPromptPath(env = process.env) {
   return (
-    env.CODEX_REVIEW_DIRECT_PROMPT_PATH ?? path.join(env.RUNNER_TEMP ?? '.', 'trusted/codex/prompts/review-direct.md')
+    env.PR_REVIEW_DIRECT_PROMPT_PATH ?? path.join(env.RUNNER_TEMP ?? '.', 'trusted/pr-review/prompts/review-direct.md')
   )
 }
 
 export function trustedTurn1SchemaPath(env = process.env) {
   return (
-    env.CODEX_REVIEW_TURN1_SCHEMA_PATH ??
-    path.join(env.RUNNER_TEMP ?? '.', 'trusted/codex/schemas/review-turn1.schema.json')
+    env.PR_REVIEW_TURN1_SCHEMA_PATH ??
+    path.join(env.RUNNER_TEMP ?? '.', 'trusted/pr-review/schemas/review-turn1.schema.json')
   )
 }
 
 export function trustedFinalSchemaPath(env = process.env) {
   return (
-    env.CODEX_REVIEW_FINAL_SCHEMA_PATH ??
-    path.join(env.RUNNER_TEMP ?? '.', 'trusted/codex/schemas/review-findings.schema.json')
+    env.PR_REVIEW_FINAL_SCHEMA_PATH ??
+    path.join(env.RUNNER_TEMP ?? '.', 'trusted/pr-review/schemas/review-findings.schema.json')
   )
 }
 
@@ -1449,7 +1472,7 @@ export function directUnusablePath(env = process.env) {
 
 export function trustedRepoQueryPath(env = process.env) {
   return (
-    env.CODEX_REVIEW_REPO_QUERY_PATH ??
+    env.PR_REVIEW_REPO_QUERY_PATH ??
     path.join(env.RUNNER_TEMP ?? '.', 'trusted/skills/monorepo-change-impact/repo-query.mjs')
   )
 }
@@ -2072,7 +2095,7 @@ async function fetchSameRepoIssue(number, { repo, token, fetchImpl }) {
         Authorization: `Bearer ${token}`,
         Accept: 'application/vnd.github+json',
         'X-GitHub-Api-Version': '2022-11-28',
-        'User-Agent': 'mono-codex-review'
+        'User-Agent': 'mono-pr-review'
       },
       signal: controller.signal
     })
@@ -2226,7 +2249,7 @@ export async function collectReviewSpec({
  * 覆盖判定于是拿到一份对不上当前 diff 的 scope。
  */
 export function priorConclusionDirectory(env = process.env) {
-  return env.CODEX_REVIEW_PRIOR_DIR ?? `${conclusionDirectory(env)}-prior`
+  return env.PR_REVIEW_PRIOR_DIR ?? `${conclusionDirectory(env)}-prior`
 }
 
 /**
@@ -2300,8 +2323,8 @@ function identityFromEnv(env = process.env) {
   const scope = readScope(env)
   const config = readConfig(env)
   return {
-    head_sha: env.CODEX_REVIEW_HEAD_SHA ?? '',
-    base_sha: env.CODEX_REVIEW_BASE_SHA ?? '',
+    head_sha: env.PR_REVIEW_HEAD_SHA ?? '',
+    base_sha: env.PR_REVIEW_BASE_SHA ?? '',
     // 评论是就地更新的，创建时间永远停在第一次写回那一刻；结论自己的生成时间只能记在这里。
     generated_at: new Date().toISOString(),
     merge_base_sha: scope.merge_base_sha ?? '',
@@ -2353,7 +2376,7 @@ function readDirectEngineError(env = process.env) {
   if (!fs.existsSync(file)) return ''
   try {
     const raw = fs.readFileSync(file, 'utf8').trim()
-    return raw ? sanitizeDirectError(raw, env.CODEX_REVIEW_API_KEY ?? '') : ''
+    return raw ? sanitizeDirectError(raw, env.PR_REVIEW_API_KEY ?? '') : ''
   } catch {
     return ''
   }
@@ -2390,9 +2413,9 @@ function logDirectRuntimeSummary(metrics, uncoveredCount, runtime = createAction
     `advisory=${metrics.advisory_count ?? 0}`
   ]
   if (Number.isInteger(uncoveredCount)) parts.push(`uncovered=${uncoveredCount}`)
-  runtime.error(`codex-review metrics: ${parts.join(' ')}`)
+  runtime.error(`pr-review metrics: ${parts.join(' ')}`)
   runtime.appendSummary([
-    '## Codex direct review runtime',
+    '## PR review direct runtime',
     '',
     `- Engine: \`${metrics.engine}\``,
     `- API calls: \`${metrics.api_calls ?? 0}\` (turns \`${metrics.turns ?? 0}\`, context lookups \`${metrics.context_requests ?? 0}\`, retries \`${metrics.retry_count ?? 0}\`)`,
@@ -2415,27 +2438,23 @@ export function commandPreflight({ runtime, env } = {}) {
     const reason = `missing repository configuration: ${missing.join(', ')}`
     writeErrorMeta(directory, identityFromEnv(rt.env), 'config_missing', reason, missing)
     rt.writeOutputs({ configured: 'false', missing: missing.join(','), fingerprint: '' })
-    rt.appendSummary(['## Codex review configuration', '', `- Status: **incomplete** — ${reason}`])
-    rt.error(`codex configuration is incomplete: ${missing.join(', ')} (values are never logged)`)
+    rt.appendSummary(['## PR review configuration', '', `- Status: **incomplete** — ${reason}`])
+    rt.error(`PR review configuration is incomplete: ${missing.join(', ')} (values are never logged)`)
     return
   }
   fs.writeFileSync(configPath, `${JSON.stringify(config, null, 2)}\n`)
   rt.writeOutputs({ configured: 'true', missing: '', fingerprint: config.fingerprint })
-  rt.appendSummary([
-    '## Codex review configuration',
-    '',
-    `- Status: **complete** (fingerprint \`${config.fingerprint}\`)`
-  ])
-  rt.log(`codex configuration complete (fingerprint ${config.fingerprint}); values are never logged`)
+  rt.appendSummary(['## PR review configuration', '', `- Status: **complete** (fingerprint \`${config.fingerprint}\`)`])
+  rt.log(`PR review configuration complete (fingerprint ${config.fingerprint}); values are never logged`)
 }
 
 export function commandPrepare({ runtime, env, command = run, priorHeadSha } = {}) {
   const rt = resolveRuntime(runtime, env)
   const effectiveEnv = rt.env
-  const required = rt.requireEnv(['CODEX_REVIEW_BASE_SHA', 'CODEX_REVIEW_HEAD_SHA', 'RUNNER_TEMP'])
+  const required = rt.requireEnv(['PR_REVIEW_BASE_SHA', 'PR_REVIEW_HEAD_SHA', 'RUNNER_TEMP'])
   const range = resolveReviewRange({
-    baseSha: required.CODEX_REVIEW_BASE_SHA,
-    headSha: required.CODEX_REVIEW_HEAD_SHA,
+    baseSha: required.PR_REVIEW_BASE_SHA,
+    headSha: required.PR_REVIEW_HEAD_SHA,
     priorHeadSha,
     command
   })
@@ -2473,7 +2492,7 @@ export function commandPrepare({ runtime, env, command = run, priorHeadSha } = {
     base_sha: range.baseSha,
     head_sha: range.headSha,
     merge_base_sha: range.mergeBaseSha,
-    // 注入 CODEX_REVIEW_START_SHA 供模型按文件执行 git diff：分支合入更新后的 base 时使用合成三方合并树
+    // 注入 PR_REVIEW_START_SHA 供模型按文件执行 git diff：分支合入更新后的 base 时使用合成三方合并树
     // diffBaseSha，使单文件 git diff 与 pr.diff / changed_paths 的起点一致；review-scope.json 仍记前次 head。
     review_start_sha: range.diffBaseSha ?? range.startSha ?? range.mergeBaseSha,
     diff_path: path.join(required.RUNNER_TEMP, 'pr.diff'),
@@ -2516,10 +2535,10 @@ export function validateIncrementalBaseline({ prior, priorScope, expectedHead, e
 export function commandPrepareIncremental({ runtime, env, command = run } = {}) {
   const rt = resolveRuntime(runtime, env)
   const effectiveEnv = rt.env
-  const required = rt.requireEnv(['CODEX_REVIEW_HEAD_SHA', 'CODEX_REVIEW_BASE_SHA', 'RUNNER_TEMP'])
+  const required = rt.requireEnv(['PR_REVIEW_HEAD_SHA', 'PR_REVIEW_BASE_SHA', 'RUNNER_TEMP'])
   const directory = conclusionDirectory(effectiveEnv)
   try {
-    const priorHeadSha = effectiveEnv.CODEX_REVIEW_PRIOR_HEAD_SHA
+    const priorHeadSha = effectiveEnv.PR_REVIEW_PRIOR_HEAD_SHA
     if (!priorHeadSha) throw new Error('no prior review head')
     const priorDir = priorConclusionDirectory(effectiveEnv)
     const prior = readConclusion(priorDir)
@@ -2544,13 +2563,13 @@ export function commandPrepareIncremental({ runtime, env, command = run } = {}) 
       prior,
       priorScope,
       expectedHead: priorHeadSha,
-      expectedBase: required.CODEX_REVIEW_BASE_SHA,
+      expectedBase: required.PR_REVIEW_BASE_SHA,
       config,
       isBaseAncestor
     })
     const range = resolveReviewRange({
-      baseSha: required.CODEX_REVIEW_BASE_SHA,
-      headSha: required.CODEX_REVIEW_HEAD_SHA,
+      baseSha: required.PR_REVIEW_BASE_SHA,
+      headSha: required.PR_REVIEW_HEAD_SHA,
       priorHeadSha,
       command
     })
@@ -2578,7 +2597,7 @@ export function commandPrepareIncremental({ runtime, env, command = run } = {}) 
           2
         )}\n`
       )
-      const priorRunId = effectiveEnv.CODEX_REVIEW_PRIOR_RUN_ID ?? ''
+      const priorRunId = effectiveEnv.PR_REVIEW_PRIOR_RUN_ID ?? ''
       const reusedMeta = {
         head_sha: range.headSha,
         base_sha: range.baseSha,
@@ -2632,27 +2651,27 @@ export function commandPrepareIncremental({ runtime, env, command = run } = {}) 
 
 export function commandResolvePull({ runtime, env, adapter } = {}) {
   const rt = resolveRuntime(runtime, env)
-  const required = rt.requireEnv(['GITHUB_REPOSITORY', 'CODEX_REVIEW_HEAD_SHA'])
+  const required = rt.requireEnv(['GITHUB_REPOSITORY', 'PR_REVIEW_HEAD_SHA'])
   const pull = findPullForHead({
     adapter: adapter ?? createGhReviewAdapter({ repository: required.GITHUB_REPOSITORY, cwd: rt.cwd, env: rt.env }),
-    headSha: required.CODEX_REVIEW_HEAD_SHA
+    headSha: required.PR_REVIEW_HEAD_SHA
   })
   // pull_state 给写回 workflow 的 checkout/apply 两步用：closed（含合并）时整体 no-op。
   rt.writeOutputs({ pull_number: String(pull?.number ?? ''), pull_state: String(pull?.state ?? '') })
   rt.log(
     pull
-      ? `head ${required.CODEX_REVIEW_HEAD_SHA} belongs to pull request #${pull.number} (${pull.state})`
+      ? `head ${required.PR_REVIEW_HEAD_SHA} belongs to pull request #${pull.number} (${pull.state})`
       : 'no pull request owns this head'
   )
 }
 
 export function commandPriorRun({ runtime, env, adapter } = {}) {
   const rt = resolveRuntime(runtime, env)
-  const required = rt.requireEnv(['GITHUB_REPOSITORY', 'GITHUB_RUN_ID', 'CODEX_REVIEW_HEAD_SHA'])
+  const required = rt.requireEnv(['GITHUB_REPOSITORY', 'GITHUB_RUN_ID', 'PR_REVIEW_HEAD_SHA'])
   const gh = adapter ?? createGhReviewAdapter({ repository: required.GITHUB_REPOSITORY, cwd: rt.cwd, env: rt.env })
   const reuse = findReusableRun({
     adapter: gh,
-    headSha: required.CODEX_REVIEW_HEAD_SHA,
+    headSha: required.PR_REVIEW_HEAD_SHA,
     currentRunId: required.GITHUB_RUN_ID
   })
   const incremental = reuse
@@ -2660,12 +2679,13 @@ export function commandPriorRun({ runtime, env, adapter } = {}) {
     : findPriorReviewRun({
         adapter: gh,
         pullNumber: pullNumber({ env: rt.env }),
-        headSha: required.CODEX_REVIEW_HEAD_SHA,
+        headSha: required.PR_REVIEW_HEAD_SHA,
         currentRunId: required.GITHUB_RUN_ID
       })
   rt.writeOutputs({
     prior_run_id: reuse?.runId ?? incremental?.runId ?? '',
-    prior_head_sha: incremental?.headSha ?? ''
+    prior_head_sha: incremental?.headSha ?? '',
+    prior_artifact_name: reuse?.artifactName ?? incremental?.artifactName ?? ''
   })
   rt.log(reuse ? `earlier conclusion available in run ${reuse.runId}` : 'no earlier conclusion for this head')
 }
@@ -2676,7 +2696,7 @@ export function commandPriorRun({ runtime, env, adapter } = {}) {
  */
 export function commandReuse({ runtime, env } = {}) {
   const rt = resolveRuntime(runtime, env)
-  const required = rt.requireEnv(['CODEX_REVIEW_HEAD_SHA'])
+  const required = rt.requireEnv(['PR_REVIEW_HEAD_SHA'])
   // 读上一轮的 artifact，写回本轮的目录；两者的 scope 不能混用。
   const prior = priorConclusionDirectory(rt.env)
   const directory = conclusionDirectory(rt.env)
@@ -2686,8 +2706,8 @@ export function commandReuse({ runtime, env } = {}) {
   try {
     const conclusion = readConclusion(prior)
     if (!conclusion?.findings) failure = 'no usable conclusion'
-    else if (conclusion.meta.head_sha !== required.CODEX_REVIEW_HEAD_SHA) failure = ''
-    else if (rt.env.CODEX_REVIEW_BASE_SHA && conclusion.meta.base_sha !== rt.env.CODEX_REVIEW_BASE_SHA)
+    else if (conclusion.meta.head_sha !== required.PR_REVIEW_HEAD_SHA) failure = ''
+    else if (rt.env.PR_REVIEW_BASE_SHA && conclusion.meta.base_sha !== rt.env.PR_REVIEW_BASE_SHA)
       failure = 'the PR base changed'
     else if (!config) failure = 'the configuration snapshot is missing'
     else if (!config.fingerprint) failure = 'the review contract fingerprint is missing'
@@ -2710,7 +2730,7 @@ export function commandReuse({ runtime, env } = {}) {
     findings: reusable.findings,
     meta: {
       ...reusable.meta,
-      reused_from: rt.env.CODEX_REVIEW_PRIOR_RUN_ID ?? '',
+      reused_from: rt.env.PR_REVIEW_PRIOR_RUN_ID ?? '',
       reuse_reason: 'same_head'
     }
   })
@@ -2732,7 +2752,8 @@ export async function commandRun({
   const resolvedEnv = rt.env
   const resolvedRepoRoot = repoRoot ?? rt.cwd
   const required = rt.requireEnv(['RUNNER_TEMP'])
-  const outputPath = resolvedEnv.CODEX_REVIEW_OUTPUT_PATH ?? path.join(required.RUNNER_TEMP, 'codex-final-message.json')
+  const outputPath =
+    resolvedEnv.PR_REVIEW_OUTPUT_PATH ?? path.join(required.RUNNER_TEMP, 'pr-review-final-message.json')
   const runtimeFile = directRuntimePath(resolvedEnv)
   const errorFile = directErrorPath(resolvedEnv)
   const unusableFile = directUnusablePath(resolvedEnv)
@@ -2743,7 +2764,7 @@ export async function commandRun({
   const collectRunExtraSecrets = () => {
     const secrets = []
     try {
-      const parsedExtra = JSON.parse(String(resolvedEnv.CODEX_REVIEW_EXTRA_HEADERS ?? '').trim() || '{}')
+      const parsedExtra = JSON.parse(String(resolvedEnv.PR_REVIEW_EXTRA_HEADERS ?? '').trim() || '{}')
       if (parsedExtra && typeof parsedExtra === 'object' && !Array.isArray(parsedExtra)) {
         secrets.push(...Object.values(parsedExtra).filter(value => typeof value === 'string'))
       }
@@ -2758,12 +2779,12 @@ export async function commandRun({
 
   try {
     const scope = readScope(resolvedEnv)
-    const diffPath = resolvedEnv.CODEX_REVIEW_DIFF_PATH ?? path.join(required.RUNNER_TEMP, 'pr.diff')
+    const diffPath = resolvedEnv.PR_REVIEW_DIFF_PATH ?? path.join(required.RUNNER_TEMP, 'pr.diff')
     const diff = fs.existsSync(diffPath) ? fs.readFileSync(diffPath, 'utf8') : ''
     const range = {
-      baseSha: scope.base_sha ?? resolvedEnv.CODEX_REVIEW_BASE_SHA ?? '',
-      headSha: scope.head_sha ?? resolvedEnv.CODEX_REVIEW_HEAD_SHA ?? '',
-      mergeBaseSha: scope.merge_base_sha ?? resolvedEnv.CODEX_REVIEW_MERGE_BASE_SHA ?? '',
+      baseSha: scope.base_sha ?? resolvedEnv.PR_REVIEW_BASE_SHA ?? '',
+      headSha: scope.head_sha ?? resolvedEnv.PR_REVIEW_HEAD_SHA ?? '',
+      mergeBaseSha: scope.merge_base_sha ?? resolvedEnv.PR_REVIEW_MERGE_BASE_SHA ?? '',
       ...(scope.review_start_sha ? { startSha: scope.review_start_sha } : {}),
       ...(scope.diff_base_sha ? { diffBaseSha: scope.diff_base_sha } : {}),
       diff,
@@ -2775,14 +2796,14 @@ export async function commandRun({
       if (fs.existsSync(preferred)) return preferred
       return path.resolve(import.meta.dirname, fallbackRelative)
     }
-    const promptFile = resolveAsset(trustedDirectPromptPath(resolvedEnv), '../codex/prompts/review-direct.md')
+    const promptFile = resolveAsset(trustedDirectPromptPath(resolvedEnv), '../pr-review/prompts/review-direct.md')
     const turn1SchemaFile = resolveAsset(
       trustedTurn1SchemaPath(resolvedEnv),
-      '../codex/schemas/review-turn1.schema.json'
+      '../pr-review/schemas/review-turn1.schema.json'
     )
     const finalSchemaFile = resolveAsset(
       trustedFinalSchemaPath(resolvedEnv),
-      '../codex/schemas/review-findings.schema.json'
+      '../pr-review/schemas/review-findings.schema.json'
     )
     const promptText = fs.readFileSync(promptFile, 'utf8')
     const turn1Schema = JSON.parse(fs.readFileSync(turn1SchemaFile, 'utf8'))
@@ -2853,7 +2874,7 @@ export async function commandRun({
     if (result.kind === 'model_failed') {
       const sanitized = sanitizeDirectError(
         result.errorMessage,
-        resolvedEnv.CODEX_REVIEW_API_KEY ?? '',
+        resolvedEnv.PR_REVIEW_API_KEY ?? '',
         500,
         collectRunExtraSecrets()
       )
@@ -2878,7 +2899,7 @@ export async function commandRun({
             error_code: result.errorCode === 'missing_coverage' ? 'missing_coverage' : 'unusable_output',
             error: sanitizeDirectError(
               result.errorMessage || 'direct review output failed contract validation',
-              resolvedEnv.CODEX_REVIEW_API_KEY ?? '',
+              resolvedEnv.PR_REVIEW_API_KEY ?? '',
               500,
               collectRunExtraSecrets()
             ),
@@ -2894,12 +2915,7 @@ export async function commandRun({
     )
     return result
   } catch (failure) {
-    const sanitized = sanitizeDirectError(
-      failure,
-      resolvedEnv.CODEX_REVIEW_API_KEY ?? '',
-      500,
-      collectRunExtraSecrets()
-    )
+    const sanitized = sanitizeDirectError(failure, resolvedEnv.PR_REVIEW_API_KEY ?? '', 500, collectRunExtraSecrets())
     try {
       fs.writeFileSync(errorFile, `${sanitized}\n`)
     } catch {
@@ -2919,7 +2935,7 @@ export async function commandRun({
 
 export function commandValidate({ runtime, env } = {}) {
   const rt = resolveRuntime(runtime, env)
-  const required = rt.requireEnv(['CODEX_REVIEW_HEAD_SHA', 'CODEX_REVIEW_BASE_SHA', 'RUNNER_TEMP'])
+  const required = rt.requireEnv(['PR_REVIEW_HEAD_SHA', 'PR_REVIEW_BASE_SHA', 'RUNNER_TEMP'])
   const directory = conclusionDirectory(rt.env)
   fs.mkdirSync(directory, { recursive: true })
   const identity = identityFromEnv(rt.env)
@@ -2936,7 +2952,7 @@ export function commandValidate({ runtime, env } = {}) {
       rt.error(`review is error: ${existing.error}`)
       return
     }
-    writeErrorMeta(directory, identity, 'config_missing', 'the Codex configuration preflight did not run')
+    writeErrorMeta(directory, identity, 'config_missing', 'the PR review configuration preflight did not run')
     rt.writeOutputs({ blocks: '0', reason: 'configuration missing' })
     rt.error('review is error: configuration preflight did not run')
     return
@@ -2962,7 +2978,7 @@ export function commandValidate({ runtime, env } = {}) {
     const reusedFrom =
       typeof prior.reused_from === 'string' && prior.reused_from !== ''
         ? prior.reused_from
-        : (rt.env.CODEX_REVIEW_PRIOR_RUN_ID ?? '')
+        : (rt.env.PR_REVIEW_PRIOR_RUN_ID ?? '')
     const meta = {
       ...identity,
       status: 'reviewed',
@@ -2986,9 +3002,9 @@ export function commandValidate({ runtime, env } = {}) {
     return
   }
 
-  const stepOutcome = (rt.env.CODEX_REVIEW_STEP_OUTCOME ?? '').trim()
+  const stepOutcome = (rt.env.PR_REVIEW_STEP_OUTCOME ?? '').trim()
   const reviewStepAborted = REVIEW_STEP_ABORTED_OUTCOMES.has(stepOutcome)
-  const outputPath = path.join(required.RUNNER_TEMP, 'codex-final-message.json')
+  const outputPath = path.join(required.RUNNER_TEMP, 'pr-review-final-message.json')
   const directUnusable = !fs.existsSync(outputPath) ? readDirectUnusableOutput(rt.env) : null
   if (directUnusable && !reviewStepAborted) {
     const reason = directUnusable.error || 'direct review output failed contract validation'
@@ -3178,7 +3194,7 @@ export function commandValidate({ runtime, env } = {}) {
 
 function pullNumber({ allowRefFallback = true, env = process.env } = {}) {
   return resolvePullNumber({
-    explicit: env.CODEX_REVIEW_PULL_NUMBER,
+    explicit: env.PR_REVIEW_PULL_NUMBER,
     ref: env.GITHUB_REF,
     allowRefFallback
   })
@@ -3202,7 +3218,7 @@ function evaluateGate(
     if (!conclusion) {
       if (!number) readError = 'CI did not run for a pull request'
       else {
-        const runConclusion = env.CODEX_REVIEW_RUN_CONCLUSION ?? ''
+        const runConclusion = env.PR_REVIEW_RUN_CONCLUSION ?? ''
         readError = runConclusion
           ? `the review artifact is missing (CI run ${runConclusion})`
           : 'the review artifact is missing'
@@ -3211,7 +3227,7 @@ function evaluateGate(
       readError = conclusion.meta.error ?? 'the review conclusion carries no findings'
     }
   }
-  let liveHeadSha = env.CODEX_REVIEW_LIVE_HEAD_SHA ?? ''
+  let liveHeadSha = env.PR_REVIEW_LIVE_HEAD_SHA ?? ''
   let livePull = pull
   if (number && (!liveHeadSha || (hasLiveToken && typeof adapter?.pull === 'function'))) {
     livePull = livePull ?? adapter.pull(number)
@@ -3229,7 +3245,7 @@ function evaluateGate(
       findings: conclusion?.findings ?? null,
       liveHeadSha: liveHeadSha || conclusion?.meta?.head_sha || 'unknown',
       error: readError,
-      notApplicable: env.CODEX_REVIEW_NOT_APPLICABLE === 'true'
+      notApplicable: env.PR_REVIEW_NOT_APPLICABLE === 'true'
     })
   }
 }
@@ -3245,9 +3261,9 @@ export function commandGate({ runtime, env, adapter } = {}) {
   const { conclusion, liveHeadSha, pull: livePull } = evaluated
   let { status } = evaluated
   let overrideDecision = null
-  const eventHeadSha = String(rt.env.CODEX_REVIEW_HEAD_SHA ?? '').trim()
-  const eventBaseRef = String(rt.env.CODEX_REVIEW_BASE_REF ?? '').trim()
-  const trustedBaseSha = String(rt.env.CODEX_REVIEW_TRUSTED_BASE_SHA ?? '').trim()
+  const eventHeadSha = String(rt.env.PR_REVIEW_HEAD_SHA ?? '').trim()
+  const eventBaseRef = String(rt.env.PR_REVIEW_BASE_REF ?? '').trim()
+  const trustedBaseSha = String(rt.env.PR_REVIEW_TRUSTED_BASE_SHA ?? '').trim()
   const runId = String(rt.env.GITHUB_RUN_ID ?? '').trim()
   const serverUrl = String(rt.env.GITHUB_SERVER_URL ?? 'https://github.com').replace(/\/$/u, '')
   const runUrl = runId ? `${serverUrl}/${required.GITHUB_REPOSITORY}/actions/runs/${runId}` : ''
@@ -3270,7 +3286,7 @@ export function commandGate({ runtime, env, adapter } = {}) {
     const baseRefConsistent = !eventBaseRef || livePull.base?.ref === eventBaseRef
     if (sameRepo && headConsistent && baseRefConsistent) {
       const trustedRoot =
-        rt.env.CODEX_REVIEW_TRUSTED_ROOT || (rt.env.RUNNER_TEMP ? path.join(rt.env.RUNNER_TEMP, 'trusted') : '')
+        rt.env.PR_REVIEW_TRUSTED_ROOT || (rt.env.RUNNER_TEMP ? path.join(rt.env.RUNNER_TEMP, 'trusted') : '')
       const maintainersConfig = loadOverrideMaintainers(trustedRoot)
       const {
         comments,
@@ -3284,7 +3300,10 @@ export function commandGate({ runtime, env, adapter } = {}) {
         status = {
           ...status,
           code: status.code || 'override_timestamp_unbound',
-          reason: [status.reason, '结论缺少可用 generated_at，/codex-override 已按 fail-closed 禁用；请重跑审查后再试']
+          reason: [
+            status.reason,
+            '结论缺少可用 generated_at，/pr-review-override 已按 fail-closed 禁用；请重跑审查后再试'
+          ]
             .filter(Boolean)
             .join('；')
         }
@@ -3305,7 +3324,7 @@ export function commandGate({ runtime, env, adapter } = {}) {
             ...status,
             blocking: true,
             code: 'override_auto_merge_blocked',
-            reason: '命中 /codex-override 豁免但 PR 已开启 auto-merge；请先关闭 auto-merge 再重跑 Codex review gate'
+            reason: `命中 /pr-review-override 豁免但 PR 已开启 auto-merge；请先关闭 auto-merge 再重跑 ${GATE_JOB_NAME}`
           }
         } else {
           overrideDecision = {
@@ -3322,8 +3341,8 @@ export function commandGate({ runtime, env, adapter } = {}) {
             decided_at: new Date().toISOString()
           }
           const decisionDir =
-            rt.env.CODEX_REVIEW_DECISION_DIR ||
-            (rt.env.RUNNER_TEMP ? path.join(rt.env.RUNNER_TEMP, 'codex-gate-decision') : '')
+            rt.env.PR_REVIEW_DECISION_DIR ||
+            (rt.env.RUNNER_TEMP ? path.join(rt.env.RUNNER_TEMP, 'pr-review-gate-decision') : '')
           if (decisionDir) {
             fs.mkdirSync(decisionDir, { recursive: true })
             fs.writeFileSync(
@@ -3346,7 +3365,7 @@ export function commandGate({ runtime, env, adapter } = {}) {
         status: 'stale',
         blocking: true,
         code: 'base_ref_changed',
-        reason: `PR base branch changed (${eventBaseRef} -> ${livePull.base?.ref ?? 'unknown'}); /codex-override rejected`
+        reason: `PR base branch changed (${eventBaseRef} -> ${livePull.base?.ref ?? 'unknown'}); /pr-review-override rejected`
       }
     }
   }
@@ -3369,12 +3388,12 @@ export function commandGate({ runtime, env, adapter } = {}) {
         ...status,
         blocking: true,
         code: 'auto_merge_strict_gate',
-        reason: `auto-merge 已开启，触发严格 0/0/0/0 门禁（${strict.reason}）；撤销 auto-merge 后若需人工合并，重跑 Codex review gate 即可`
+        reason: `auto-merge 已开启，触发严格 0/0/0/0 门禁（${strict.reason}）；撤销 auto-merge 后若需人工合并，重跑 ${GATE_JOB_NAME} 即可`
       }
     }
   }
   rt.appendSummary([
-    '## Codex review gate',
+    `## ${GATE_JOB_NAME}`,
     '',
     `- Status: **${status.status}**`,
     ...(status.code ? [`- Code: \`${plainText(status.code)}\``] : []),
@@ -3395,19 +3414,19 @@ export function commandGate({ runtime, env, adapter } = {}) {
           '如经核实确属误判，维护者可发表首行指令评论后对本 run 点击 **Re-run failed jobs**：',
           '',
           '```text',
-          `/codex-override ${liveHeadSha} <误判核实依据，至少10字>`,
+          `/pr-review-override ${liveHeadSha} <误判核实依据，至少10字>`,
           '```',
           ...(runUrl ? [`- Run URL: ${runUrl}`] : [])
         ]
       : [])
   ])
-  rt.log(`codex gate: ${status.status} (Block ${status.counts.Block})${status.reason ? `: ${status.reason}` : ''}`)
+  rt.log(`pr review gate: ${status.status} (Block ${status.counts.Block})${status.reason ? `: ${status.reason}` : ''}`)
   if (status.blocking) {
     if (status.status === 'error') {
-      rt.error(`Codex review failed (${status.code}): ${status.reason}`)
+      rt.error(`PR review failed (${status.code}): ${status.reason}`)
       rt.error('Fix the repository configuration or the model invocation, then rerun CI.')
     } else if (status.status === 'unreviewed') {
-      rt.error(`Codex review produced no usable conclusion (${status.code}): ${status.reason}`)
+      rt.error(`PR review produced no usable conclusion (${status.code}): ${status.reason}`)
       // missing_coverage 与 unusable_output 都会由 check-review-output.mjs 让审查 job 一并判红，
       // 统一提示用 --failed 重跑审查与门禁 job。
       rt.error(
@@ -3415,7 +3434,7 @@ export function commandGate({ runtime, env, adapter } = {}) {
       )
     } else if (status.code === 'auto_merge_strict_gate') {
       rt.error(`Strict auto-merge gate blocked merge at ${liveHeadSha}: ${status.reason}`)
-      rt.error('Disable auto-merge and rerun `Codex review gate` if you want to merge manually with 0 Block findings.')
+      rt.error(`Disable auto-merge and rerun \`${GATE_JOB_NAME}\` if you want to merge manually with 0 Block findings.`)
     } else {
       rt.error(`Block findings must be fixed before merge: ${status.counts.Block} at ${liveHeadSha}`)
     }
@@ -3432,7 +3451,7 @@ export function commandVerifyNoAutomerge({ runtime, env, adapter } = {}) {
   if (!number) throw new Error('pull number is missing for verify-no-automerge')
   const gh = adapter ?? createGhReviewAdapter({ repository: required.GITHUB_REPOSITORY, cwd: rt.cwd, env: rt.env })
   const livePull = gh.pull(number)
-  const expectedHeadSha = String(rt.env.CODEX_REVIEW_HEAD_SHA ?? '').trim()
+  const expectedHeadSha = String(rt.env.PR_REVIEW_HEAD_SHA ?? '').trim()
   if (expectedHeadSha && livePull?.head?.sha !== expectedHeadSha) {
     rt.error(
       `PR #${number} head advanced during override gate (${expectedHeadSha} -> ${livePull?.head?.sha ?? 'unknown'})`
@@ -3457,10 +3476,10 @@ export function commandResolveGateDecision({ runtime, env, adapter } = {}) {
   const required = rt.requireEnv(['GITHUB_REPOSITORY', 'WORKFLOW_RUN_ID'])
   const gh = adapter ?? createGhReviewAdapter({ repository: required.GITHUB_REPOSITORY, cwd: rt.cwd, env: rt.env })
   const jobs = gh.runJobs(required.WORKFLOW_RUN_ID) ?? []
-  const gateJob = jobs.find(job => job?.name === CODEX_GATE_JOB_NAME)
+  const gateJob = jobs.find(job => GATE_JOB_NAMES.includes(job?.name))
   if (!gateJob || gateJob.conclusion !== 'success') {
     rt.writeOutputs({ decision_artifact_name: '' })
-    rt.log(`resolve-gate-decision: ${CODEX_GATE_JOB_NAME} conclusion is ${gateJob?.conclusion ?? 'missing'}; skipping`)
+    rt.log(`resolve-gate-decision: ${GATE_JOB_NAME} conclusion is ${gateJob?.conclusion ?? 'missing'}; skipping`)
     return null
   }
   const artifacts = gh.artifacts(required.WORKFLOW_RUN_ID) ?? []
@@ -3499,7 +3518,7 @@ function appendReportSummary({ number, status, meta, outcome, runtime }) {
   const counts = status?.counts
   const autoRetry = resolveAutoRetryState(runtime.env)
   runtime.appendSummary([
-    '## Codex 审查结论写回',
+    '## PR 审查结论写回',
     '',
     `- PR：#${number}`,
     `- 结果：${outcome}`,
@@ -3511,7 +3530,7 @@ function appendReportSummary({ number, status, meta, outcome, runtime }) {
         ]
       : []),
     ...(autoRetry === 'none' ? [] : [`- 自动恢复：\`${plainText(autoRetry)}\``]),
-    '- 本运行只写回既有结论；是否拦合并由 CI run 的 `Codex review gate` 判定。'
+    `- 本运行只写回既有结论；是否拦合并由 CI run 的 \`${GATE_JOB_NAME}\` 判定。`
   ])
 }
 
@@ -3540,7 +3559,7 @@ export function commandAutoRetry({ runtime, env, adapter } = {}) {
     decision = autoRetryDecision({
       meta,
       runAttempt: effectiveEnv.WORKFLOW_RUN_ATTEMPT,
-      runConclusion: effectiveEnv.CODEX_REVIEW_RUN_CONCLUSION,
+      runConclusion: effectiveEnv.PR_REVIEW_RUN_CONCLUSION,
       reportAttempt: effectiveEnv.WORKFLOW_REPORT_ATTEMPT
     })
     if (decision.action === 'rerun') {
@@ -3552,11 +3571,11 @@ export function commandAutoRetry({ runtime, env, adapter } = {}) {
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     decision = { action: 'skip', state: 'failed', reason: `auto retry failed: ${oneLine(message)}` }
-    rt.error(`::error title=Codex auto retry failed::${oneLine(message)}`)
+    rt.error(`::error title=PR review auto retry failed::${oneLine(message)}`)
   }
   rt.writeOutputs({ retried: decision.action === 'rerun' ? 'true' : 'false', state: decision.state })
   rt.appendSummary([
-    '## Codex 空壳结论自动恢复',
+    '## PR 审查空壳结论自动恢复',
     '',
     `- 触发 run：\`${runId || 'unknown'}\`（CI attempt \`${plainText(attempt)}\` / 写回 run attempt \`${plainText(reportAttempt)}\`）`,
     `- 动作：**${decision.action === 'rerun' ? '已重跑失败 job 一次' : '跳过'}**`,
@@ -3605,7 +3624,7 @@ export function commandReport({ runtime, env, adapter } = {}) {
   const rt = resolveRuntime(runtime, env)
   const required = rt.requireEnv(['GITHUB_REPOSITORY'])
   const number = pullNumber({ allowRefFallback: false, env: rt.env })
-  if (!number) throw new Error('CODEX_REVIEW_PULL_NUMBER is missing')
+  if (!number) throw new Error('PR_REVIEW_PULL_NUMBER is missing')
   const gh = adapter ?? createGhReviewAdapter({ repository: required.GITHUB_REPOSITORY, cwd: rt.cwd, env: rt.env })
   const call = withPermissionDiagnosis(number)
   const pull = call(() => gh.pull(number))
@@ -3630,7 +3649,9 @@ export function commandReport({ runtime, env, adapter } = {}) {
     return
   }
   const autoRetry = resolveAutoRetryState(rt.env)
-  const existing = call(() => gh.listComments(number)).find(comment => (comment.body ?? '').includes(CONCLUSION_MARKER))
+  const existing = call(() => gh.listComments(number)).find(comment =>
+    CONCLUSION_MARKERS.some(marker => (comment.body ?? '').includes(marker))
+  )
   const extras = conclusionRenderExtras({ adapter: gh, status, meta, existing, autoRetry, env: rt.env })
   const autoMergeEligibility =
     pull.state === 'open'
@@ -3639,12 +3660,12 @@ export function commandReport({ runtime, env, adapter } = {}) {
           meta,
           pr: pull,
           expectedHeadSha: target.headSha,
-          workflowConclusion: rt.env.CODEX_REVIEW_RUN_CONCLUSION || undefined,
+          workflowConclusion: rt.env.PR_REVIEW_RUN_CONCLUSION || undefined,
           repository: required.GITHUB_REPOSITORY
         })
       : null
   let gateOverride = null
-  const decisionDir = rt.env.CODEX_REVIEW_DECISION_DIR || ''
+  const decisionDir = rt.env.PR_REVIEW_DECISION_DIR || ''
   if (decisionDir && fs.existsSync(path.join(decisionDir, OVERRIDE_DECISION_FILE))) {
     try {
       const rawDecision = JSON.parse(fs.readFileSync(path.join(decisionDir, OVERRIDE_DECISION_FILE), 'utf8'))
@@ -3706,7 +3727,7 @@ const commands = {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   try {
-    await runCli(commands, { scriptName: 'codex-review.mjs' })
+    await runCli(commands, { scriptName: 'pr-review.mjs' })
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error))
     process.exitCode = 1
