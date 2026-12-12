@@ -7,9 +7,9 @@ import { SPAWN_MAX_BUFFER } from './github.mjs'
 
 export const DIRECT_ENGINE_NAME = 'direct-responses-api'
 export const DIRECT_ERROR_PREFIX = 'CODEX_DIRECT_ERROR:'
-export const DIRECT_RUNTIME_FILE = 'codex-review-runtime.json'
-export const DIRECT_ERROR_FILE = 'codex-review-engine-error.txt'
-export const DIRECT_UNUSABLE_FILE = 'codex-review-unusable-output.json'
+export const DIRECT_RUNTIME_FILE = 'pr-review-runtime.json'
+export const DIRECT_ERROR_FILE = 'pr-review-engine-error.txt'
+export const DIRECT_UNUSABLE_FILE = 'pr-review-unusable-output.json'
 
 export const DIRECT_MAX_PATHS = 250
 export const DIRECT_MAX_FILES = 150
@@ -214,7 +214,7 @@ export function sanitizeDirectError(raw, apiKey = '', maxLength = 500, extraSecr
 }
 
 /**
- * 解析可选环境变量 `CODEX_REVIEW_EXTRA_HEADERS`（JSON 对象），供接入需要额外请求头的
+ * 解析可选环境变量 `PR_REVIEW_EXTRA_HEADERS`（JSON 对象），供接入需要额外请求头的
  * 标准 OpenAI 兼容网关（如 OpenRouter、Cloudflare AI Gateway、企业路由/租户网关）。
  * 拒绝保留协议头与 CRLF 注入，并支持 `{{head_sha}}`、`{{run_id}}` 标准上下文占位符展开。
  *
@@ -230,27 +230,27 @@ export function parseExtraHeaders(rawJson, { variables = {} } = {}) {
   try {
     parsed = JSON.parse(trimmed)
   } catch {
-    throw new Error('CODEX_REVIEW_EXTRA_HEADERS must be a valid JSON object')
+    throw new Error('PR_REVIEW_EXTRA_HEADERS must be a valid JSON object')
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new Error('CODEX_REVIEW_EXTRA_HEADERS must be a flat JSON object of header names to strings')
+    throw new Error('PR_REVIEW_EXTRA_HEADERS must be a flat JSON object of header names to strings')
   }
   const headers = {}
   const seenLower = new Set()
   for (const [rawName, rawValue] of Object.entries(parsed)) {
     const name = rawName.trim()
     if (!HTTP_HEADER_NAME_PATTERN.test(name)) {
-      throw new Error(`CODEX_REVIEW_EXTRA_HEADERS contains an invalid header name: ${name || '(empty)'}`)
+      throw new Error(`PR_REVIEW_EXTRA_HEADERS contains an invalid header name: ${name || '(empty)'}`)
     }
     const lower = name.toLowerCase()
     if (RESERVED_HTTP_HEADERS.has(lower)) {
-      throw new Error(`CODEX_REVIEW_EXTRA_HEADERS cannot override reserved header: ${name}`)
+      throw new Error(`PR_REVIEW_EXTRA_HEADERS cannot override reserved header: ${name}`)
     }
     if (seenLower.has(lower)) {
-      throw new Error(`CODEX_REVIEW_EXTRA_HEADERS contains duplicate header: ${name}`)
+      throw new Error(`PR_REVIEW_EXTRA_HEADERS contains duplicate header: ${name}`)
     }
     if (typeof rawValue !== 'string' || rawValue.trim() === '') {
-      throw new Error(`CODEX_REVIEW_EXTRA_HEADERS value for ${name} must be a non-empty string`)
+      throw new Error(`PR_REVIEW_EXTRA_HEADERS value for ${name} must be a non-empty string`)
     }
     let expanded = rawValue.trim()
     for (const [token, replacement] of Object.entries(variables)) {
@@ -259,7 +259,7 @@ export function parseExtraHeaders(rawJson, { variables = {} } = {}) {
       }
     }
     if (expanded.includes('\u0000') || /[\r\n]/u.test(expanded)) {
-      throw new Error(`CODEX_REVIEW_EXTRA_HEADERS value for ${name} contains illegal control characters`)
+      throw new Error(`PR_REVIEW_EXTRA_HEADERS value for ${name} contains illegal control characters`)
     }
     seenLower.add(lower)
     headers[name] = expanded
@@ -296,7 +296,7 @@ export function pickDirectRuntimeMetrics(source) {
 }
 
 /**
- * 判断仓库相对路径是否属于入库生成物（与 codex-review.mjs 的 REVIEW_EXCLUDE_PATHSPECS 语义对齐）。
+ * 判断仓库相对路径是否属于入库生成物（与 pr-review.mjs 的 REVIEW_EXCLUDE_PATHSPECS 语义对齐）。
  *
  * @param {string} normalizedPath 归一化后的仓库相对路径。
  * @returns {boolean}
@@ -590,7 +590,7 @@ export function buildDirectReviewPacket({
 
   // 两阶段公平配额：先纯计算每文件最终字节配额（Phase 1 保底 perFileBytes 避免头部大文件饿死尾部，
   // Phase 2 若仍有剩余总预算，同风险等级内优先补齐可一次性完整容纳的轻度超限文件，再贪心回填至 maxPerFileBytes），
-  // 最后单遍按行/UTF-8 安全边界执行截断与拼装。任何 PR comments（含 /codex-override）永不进入模型上下文。
+  // 最后单遍按行/UTF-8 安全边界执行截断与拼装。任何 PR comments（含 /pr-review-override）永不进入模型上下文。
   if (!emptyDiff) {
     const candidates = []
     for (const entry of ranked) {
@@ -1290,18 +1290,18 @@ export function executeContextRequests(
 }
 
 /**
- * 根据 CODEX_RESPONSES_ENDPOINT 自动判定协议类型与完整请求 URL：
+ * 根据 PR_REVIEW_ENDPOINT 自动判定协议类型与完整请求 URL：
  * - 以 `/chat/completions` 结尾 → `chat-completions` 协议（原样使用）
  * - 以 `/responses` 结尾或仅给基址 → `responses` 协议（缺省自动拼接 `/responses`）
  *
- * @param {string} endpoint 后台配置的 CODEX_RESPONSES_ENDPOINT。
+ * @param {string} endpoint 后台配置的 PR_REVIEW_ENDPOINT。
  * @returns {{protocol: 'responses'|'chat-completions', url: string}}
  */
 export function resolveEndpointSpec(endpoint) {
   const trimmed = String(endpoint ?? '')
     .trim()
     .replace(/\/+$/u, '')
-  if (trimmed === '') throw new Error('CODEX_RESPONSES_ENDPOINT is missing')
+  if (trimmed === '') throw new Error('PR_REVIEW_ENDPOINT is missing')
   if (/\/chat\/completions$/iu.test(trimmed)) {
     return { protocol: 'chat-completions', url: trimmed }
   }
@@ -1314,7 +1314,7 @@ export function resolveEndpointSpec(endpoint) {
 /**
  * 规范化 Responses API 完整端点 URL（兼容旧导出，底层复用 resolveEndpointSpec）。
  *
- * @param {string} endpoint 后台配置的 CODEX_RESPONSES_ENDPOINT。
+ * @param {string} endpoint 后台配置的 PR_REVIEW_ENDPOINT。
  * @returns {string}
  */
 export function resolveResponsesUrl(endpoint) {
@@ -1744,7 +1744,7 @@ function buildChatCompletionsBody({
 }
 
 /**
- * 向 CODEX_RESPONSES_ENDPOINT 发起单次模型请求：
+ * 向 PR_REVIEW_ENDPOINT 发起单次模型请求：
  * - 按端点路径自动识别 `/responses` 与 `/chat/completions` 两种协议；
  * - 默认启用 SSE 流式接收，显式检测 HTTP 错误、流式读取超时与截断（`incomplete` / `finish_reason: length`）；
  * - `/chat/completions` 下若兼容网关拒绝 `json_schema`、`reasoning_effort` 或 `stream_options`，自动平滑降级重试。
@@ -1769,12 +1769,12 @@ export async function callResponsesApi({
   fetchImpl = globalThis.fetch
 }) {
   if (!apiKey || String(apiKey).trim() === '') {
-    const error = new Error('CODEX_REVIEW_API_KEY is missing')
+    const error = new Error('PR_REVIEW_API_KEY is missing')
     error.retryable = false
     throw error
   }
   if (!model || String(model).trim() === '') {
-    const error = new Error('CODEX_REVIEW_MODEL is missing')
+    const error = new Error('PR_REVIEW_MODEL is missing')
     error.retryable = false
     throw error
   }
@@ -2109,11 +2109,11 @@ export async function runDirectReview({
   limits = {}
 }) {
   const startedAt = nowImpl()
-  const apiKey = (env.CODEX_REVIEW_API_KEY ?? '').trim()
-  const endpoint = (env.CODEX_RESPONSES_ENDPOINT ?? '').trim()
-  const model = (env.CODEX_REVIEW_MODEL ?? '').trim()
-  const effort = (env.CODEX_REVIEW_EFFORT ?? '').trim()
-  const rawMaxOutput = Number.parseInt(String(env.CODEX_REVIEW_MAX_OUTPUT_TOKENS ?? ''), 10)
+  const apiKey = (env.PR_REVIEW_API_KEY ?? '').trim()
+  const endpoint = (env.PR_REVIEW_ENDPOINT ?? '').trim()
+  const model = (env.PR_REVIEW_MODEL ?? '').trim()
+  const effort = (env.PR_REVIEW_EFFORT ?? '').trim()
+  const rawMaxOutput = Number.parseInt(String(env.PR_REVIEW_MAX_OUTPUT_TOKENS ?? ''), 10)
   const maxOutputTokens = Number.isInteger(rawMaxOutput) && rawMaxOutput > 0 ? rawMaxOutput : null
   const timeoutMs = limits.httpTimeoutMs ?? DIRECT_HTTP_TIMEOUT_MS
   const idleTimeoutMs = limits.streamIdleTimeoutMs ?? DIRECT_STREAM_IDLE_TIMEOUT_MS
@@ -2165,8 +2165,8 @@ export async function runDirectReview({
   let extraHeaders = {}
   try {
     const runId = (env.GITHUB_RUN_ID ?? '').trim() || randomUUID()
-    const headShaValue = (scope?.head_sha ?? range?.headSha ?? env.CODEX_REVIEW_HEAD_SHA ?? '').trim()
-    extraHeaders = parseExtraHeaders(env.CODEX_REVIEW_EXTRA_HEADERS, {
+    const headShaValue = (scope?.head_sha ?? range?.headSha ?? env.PR_REVIEW_HEAD_SHA ?? '').trim()
+    extraHeaders = parseExtraHeaders(env.PR_REVIEW_EXTRA_HEADERS, {
       variables: { run_id: runId, head_sha: headShaValue }
     })
   } catch (failure) {
@@ -2189,7 +2189,7 @@ export async function runDirectReview({
     routedSkills,
     impactAnalysis,
     reviewSpec,
-    preCheckPassed: env.CODEX_REVIEW_PRE_CHECK_PASSED === 'true',
+    preCheckPassed: env.PR_REVIEW_PRE_CHECK_PASSED === 'true',
     diffByPath,
     helpers,
     limits
@@ -2227,7 +2227,7 @@ export async function runDirectReview({
       let lastProgressAt = callStartedAt
       runtime.api_calls += 1
       emitLog(
-        `[codex-direct] ${turnLabel} attempt ${attempts + 1} -> ${model || 'unknown'} (protocol=${resolvedProtocol}, effort=${effort || 'default'}, stream=true)`
+        `[pr-review-direct] ${turnLabel} attempt ${attempts + 1} -> ${model || 'unknown'} (protocol=${resolvedProtocol}, effort=${effort || 'default'}, stream=true)`
       )
       let response
       try {
@@ -2250,7 +2250,7 @@ export async function runDirectReview({
               lastProgressAt = now
               const elapsedSec = Math.round((now - callStartedAt) / 1000)
               emitLog(
-                `[codex-direct] ${turnLabel} streaming... ${elapsedSec}s (reasoning=${reasoningChars} chars, output=${outputChars} chars)`
+                `[pr-review-direct] ${turnLabel} streaming... ${elapsedSec}s (reasoning=${reasoningChars} chars, output=${outputChars} chars)`
               )
             }
           },
@@ -2259,11 +2259,11 @@ export async function runDirectReview({
       } catch (failure) {
         const cleaned = sanitizeDirectError(failure, apiKey, 500, extraHeaderSecrets)
         const elapsedMs = Math.max(0, Math.round(nowImpl() - callStartedAt))
-        emitLog(`[codex-direct] ${turnLabel} failed in ${elapsedMs}ms: ${cleaned}`)
+        emitLog(`[pr-review-direct] ${turnLabel} failed in ${elapsedMs}ms: ${cleaned}`)
         if (failure?.retryable && attempts < retryLimit) {
           attempts += 1
           runtime.retry_count += 1
-          emitLog(`[codex-direct] ${turnLabel} retrying (${failure.incomplete ? 'incomplete' : 'transient'})`)
+          emitLog(`[pr-review-direct] ${turnLabel} retrying (${failure.incomplete ? 'incomplete' : 'transient'})`)
           if (!failure.incomplete && backoffMs > 0) await sleepImpl(backoffMs)
           correctionNote = failure.incomplete
             ? '上一次输出因长度限制被截断（max_output_tokens）。请保持结论简洁，仅报告确凿缺陷并完整闭合 JSON。'
@@ -2278,7 +2278,7 @@ export async function runDirectReview({
       lastRawOutput = response.text
       const evaluated = evaluator(response.text)
       emitLog(
-        `[codex-direct] ${turnLabel} response in ${callElapsedMs}ms (tokens=${response.usage.total_tokens ?? 'n/a'}, valid=${evaluated.ok}${evaluated.action ? `, action=${evaluated.action}` : ''})`
+        `[pr-review-direct] ${turnLabel} response in ${callElapsedMs}ms (tokens=${response.usage.total_tokens ?? 'n/a'}, valid=${evaluated.ok}${evaluated.action ? `, action=${evaluated.action}` : ''})`
       )
       if (evaluated.ok) {
         return { fatal: false, passed: true, ...evaluated }
@@ -2289,7 +2289,7 @@ export async function runDirectReview({
       if (attempts < retryLimit) {
         attempts += 1
         runtime.retry_count += 1
-        emitLog(`[codex-direct] ${turnLabel} contract retry: ${evaluated.reason}`)
+        emitLog(`[pr-review-direct] ${turnLabel} contract retry: ${evaluated.reason}`)
         correctionNote =
           `你上一次的输出未通过契约校验：${evaluated.reason}。` +
           '请修正并严格输出符合 Schema 的纯 JSON（diff 非空且载荷已提供完整 diff 时，coverage.inspected 必须列出你实际审阅过的 changed_paths 原始相对路径）。'
@@ -2312,7 +2312,7 @@ export async function runDirectReview({
   // Turn 1
   runtime.turns = 1
   emitLog(
-    `[codex-direct] packet ready: ${packet.preloadedFilesCount} files (${packet.preloadBytes} bytes, truncated=${packet.truncatedFilesCount})`
+    `[pr-review-direct] packet ready: ${packet.preloadedFilesCount} files (${packet.preloadBytes} bytes, truncated=${packet.truncatedFilesCount})`
   )
   const turn1Messages = [
     { role: 'developer', content: promptText },
@@ -2322,7 +2322,7 @@ export async function runDirectReview({
   const turn1Result = await invokeWithCorrection({
     turnLabel: 'Turn 1',
     baseMessages: turn1Messages,
-    schemaName: 'codex_review_turn1',
+    schemaName: 'pr_review_turn1',
     schema: turn1Schema,
     evaluator: rawText => {
       let parsedTurn1
@@ -2423,7 +2423,7 @@ export async function runDirectReview({
   })
   const lookupElapsedMs = Math.max(0, Math.round(nowImpl() - lookupStartedAt))
   emitLog(
-    `[codex-direct] context lookups done in ${lookupElapsedMs}ms (executed=${contextResult.executedCount}, dropped=${contextResult.droppedCount}, bytes=${contextResult.totalBytes})`
+    `[pr-review-direct] context lookups done in ${lookupElapsedMs}ms (executed=${contextResult.executedCount}, dropped=${contextResult.droppedCount}, bytes=${contextResult.totalBytes})`
   )
   runtime.context_requests = contextResult.executedCount
   runtime.turns = 2
@@ -2443,7 +2443,7 @@ export async function runDirectReview({
   const turn2Result = await invokeWithCorrection({
     turnLabel: 'Turn 2',
     baseMessages: turn2Messages,
-    schemaName: 'codex_review_findings',
+    schemaName: 'pr_review_findings',
     schema: finalSchema,
     evaluator: rawText => {
       let validated

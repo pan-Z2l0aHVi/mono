@@ -1,5 +1,5 @@
 // Shared auto-merge eligibility and GitHub API error classifiers.
-// Consumed by codex-gate (read-only), codex-review-report (read-only comment summary),
+// Consumed by review gate (read-only), pr-review-report (read-only comment summary),
 // and pr-auto-update-queue (privileged auto-merge / atomic squash merge / revocation).
 
 import { RELEASE_BRANCH } from './workflow-topology.mjs'

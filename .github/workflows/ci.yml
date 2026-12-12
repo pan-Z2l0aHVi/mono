@@ -440,7 +440,7 @@ jobs:
           cd apps/analytics-server
           go test -race -count=1 -p 1 ./internal/repository/... ./internal/worker/...
 
-  # Codex 审查 job 全部只读：模型在这里跑，写回（评论）只在 codex-review-report.yml 发生。
+  # Codex 审查 job 全部只读：模型在这里跑，写回（评论）只在 pr-review-report.yml 发生。
   # 两条 job 分开是因为 ci.yml 的 permissions 不变量要求 PR 验证不持有任何写权限。
   codex-review:
     name: Codex review
@@ -458,8 +458,8 @@ jobs:
       issues: read
       actions: read
     env:
-      CODEX_REVIEW_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-      CODEX_REVIEW_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      PR_REVIEW_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      PR_REVIEW_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
 
     steps:
       - uses: actions/checkout@v7
@@ -474,27 +474,27 @@ jobs:
           mise-install: 'node'
           skip-install: 'true'
 
-      - uses: ./.github/actions/stage-codex-inputs
+      - uses: ./.github/actions/stage-pr-review-inputs
         with:
           base-sha: ${{ github.event.pull_request.base.sha }}
 
       - name: Prepare review range
         id: prepare
-        run: node "$RUNNER_TEMP/trusted/scripts/codex-review.mjs" prepare
+        run: node "$RUNNER_TEMP/trusted/scripts/pr-review.mjs" prepare
 
       # 密钥只在 preflight 与直调步骤的 step 级 env 出现，绝不下放 job 级 env。
       # 四项配置全部由 GitHub 后台提供，CI 定义里不留任何默认值或兜底表达式；
-      # 可选变量 vars.CODEX_REVIEW_EXTRA_HEADERS 仅用于非密钥网关路由头（引擎拒绝 Authorization/Cookie 等敏感头），
+      # 可选变量 vars.PR_REVIEW_EXTRA_HEADERS 仅用于非密钥网关路由头（引擎拒绝 Authorization/Cookie 等敏感头），
       # 且仅以哈希参与指纹、不落明文到配置快照。
-      - name: Validate Codex configuration
+      - name: Validate PR review configuration
         id: config
         env:
-          CODEX_REVIEW_API_KEY: ${{ secrets.CODEX_REVIEW_API_KEY }}
-          CODEX_RESPONSES_ENDPOINT: ${{ vars.CODEX_RESPONSES_ENDPOINT }}
-          CODEX_REVIEW_MODEL: ${{ vars.CODEX_REVIEW_MODEL }}
-          CODEX_REVIEW_EFFORT: ${{ vars.CODEX_REVIEW_EFFORT }}
-          CODEX_REVIEW_EXTRA_HEADERS: ${{ vars.CODEX_REVIEW_EXTRA_HEADERS }}
-        run: node "$RUNNER_TEMP/trusted/scripts/codex-review.mjs" preflight
+          PR_REVIEW_API_KEY: ${{ secrets.PR_REVIEW_API_KEY }}
+          PR_REVIEW_ENDPOINT: ${{ vars.PR_REVIEW_ENDPOINT }}
+          PR_REVIEW_MODEL: ${{ vars.PR_REVIEW_MODEL }}
+          PR_REVIEW_EFFORT: ${{ vars.PR_REVIEW_EFFORT }}
+          PR_REVIEW_EXTRA_HEADERS: ${{ vars.PR_REVIEW_EXTRA_HEADERS }}
+        run: node "$RUNNER_TEMP/trusted/scripts/pr-review.mjs" preflight
 
       - name: Find reusable conclusion
         id: prior
@@ -504,71 +504,71 @@ jobs:
         env:
           # gh 只读 GH_TOKEN/GH_HOST，runner 不会替步骤注入 GITHUB_TOKEN；github 上下文在 step 级 env 可用。
           GH_TOKEN: ${{ github.token }}
-        run: node "$RUNNER_TEMP/trusted/scripts/codex-review.mjs" prior-run
+        run: node "$RUNNER_TEMP/trusted/scripts/pr-review.mjs" prior-run
 
       - name: Download prior conclusion
-        if: steps.prior.outputs.prior_run_id != ''
+        if: steps.prior.outputs.prior_run_id != '' && steps.prior.outputs.prior_artifact_name != ''
         continue-on-error: true
         uses: actions/download-artifact@v7
         with:
-          name: codex-review-findings
+          name: ${{ steps.prior.outputs.prior_artifact_name }}
           # 复用的是另一个 run 的 artifact，v7 必须显式给 token 才会用 run-id。
           github-token: ${{ github.token }}
           run-id: ${{ steps.prior.outputs.prior_run_id }}
           repository: ${{ github.repository }}
           # 上一轮 artifact 必须解到独立目录：它带着上一轮的 review-scope.json，
           # 与本次 prepare 写的同名文件同目录会覆盖本次范围。
-          path: ${{ runner.temp }}/codex-review-prior
+          path: ${{ runner.temp }}/pr-review-prior
 
       - name: Reuse prior conclusion
         id: reuse
         if: steps.config.outputs.configured == 'true'
         env:
-          CODEX_REVIEW_PRIOR_RUN_ID: ${{ steps.prior.outputs.prior_run_id }}
-        run: node "$RUNNER_TEMP/trusted/scripts/codex-review.mjs" reuse
+          PR_REVIEW_PRIOR_RUN_ID: ${{ steps.prior.outputs.prior_run_id }}
+        run: node "$RUNNER_TEMP/trusted/scripts/pr-review.mjs" reuse
 
       - name: Prepare incremental review
         id: incremental
         if: steps.config.outputs.configured == 'true' && steps.reuse.outputs.reused != 'true' && steps.prior.outputs.prior_head_sha != ''
         env:
-          CODEX_REVIEW_PRIOR_HEAD_SHA: ${{ steps.prior.outputs.prior_head_sha }}
-          CODEX_REVIEW_PRIOR_RUN_ID: ${{ steps.prior.outputs.prior_run_id }}
-        run: node "$RUNNER_TEMP/trusted/scripts/codex-review.mjs" prepare-incremental
+          PR_REVIEW_PRIOR_HEAD_SHA: ${{ steps.prior.outputs.prior_head_sha }}
+          PR_REVIEW_PRIOR_RUN_ID: ${{ steps.prior.outputs.prior_run_id }}
+        run: node "$RUNNER_TEMP/trusted/scripts/pr-review.mjs" prepare-incremental
 
-      - name: Review pull request with Codex
+      - name: Review pull request
         id: review
         if: steps.config.outputs.configured == 'true' && steps.reuse.outputs.reused != 'true' && steps.incremental.outputs.reused != 'true'
         # continue-on-error 只让 validate 有机会落结论；outcome 仍是 failure，由 validate 判成 error 并让 gate 变红。
         continue-on-error: true
         env:
-          CODEX_REVIEW_API_KEY: ${{ secrets.CODEX_REVIEW_API_KEY }}
-          CODEX_RESPONSES_ENDPOINT: ${{ vars.CODEX_RESPONSES_ENDPOINT }}
-          CODEX_REVIEW_MODEL: ${{ vars.CODEX_REVIEW_MODEL }}
-          CODEX_REVIEW_EFFORT: ${{ vars.CODEX_REVIEW_EFFORT }}
-          CODEX_REVIEW_EXTRA_HEADERS: ${{ vars.CODEX_REVIEW_EXTRA_HEADERS }}
-          CODEX_REVIEW_MERGE_BASE_SHA: ${{ steps.prepare.outputs.merge_base_sha }}
-          CODEX_REVIEW_START_SHA: ${{ steps.incremental.outputs.review_start_sha }}
-          CODEX_REVIEW_PRIOR_DIR: ${{ runner.temp }}/codex-review-prior
-          CODEX_REVIEW_DIFF_PATH: ${{ runner.temp }}/pr.diff
-          CODEX_REVIEW_OUTPUT_PATH: ${{ runner.temp }}/codex-final-message.json
-          CODEX_REVIEW_PRE_CHECK_PASSED: ${{ needs.fast-check.result == 'success' }}
+          PR_REVIEW_API_KEY: ${{ secrets.PR_REVIEW_API_KEY }}
+          PR_REVIEW_ENDPOINT: ${{ vars.PR_REVIEW_ENDPOINT }}
+          PR_REVIEW_MODEL: ${{ vars.PR_REVIEW_MODEL }}
+          PR_REVIEW_EFFORT: ${{ vars.PR_REVIEW_EFFORT }}
+          PR_REVIEW_EXTRA_HEADERS: ${{ vars.PR_REVIEW_EXTRA_HEADERS }}
+          PR_REVIEW_MERGE_BASE_SHA: ${{ steps.prepare.outputs.merge_base_sha }}
+          PR_REVIEW_START_SHA: ${{ steps.incremental.outputs.review_start_sha }}
+          PR_REVIEW_PRIOR_DIR: ${{ runner.temp }}/pr-review-prior
+          PR_REVIEW_DIFF_PATH: ${{ runner.temp }}/pr.diff
+          PR_REVIEW_OUTPUT_PATH: ${{ runner.temp }}/pr-review-final-message.json
+          PR_REVIEW_PRE_CHECK_PASSED: ${{ needs.fast-check.result == 'success' }}
           # 仅用于 run 步骤全量审查时只读抓取同仓关联 Issue（issues: read），绝不透传至 LLM 请求。
           GH_TOKEN: ${{ github.token }}
-        run: node "$RUNNER_TEMP/trusted/scripts/codex-review.mjs" run
+        run: node "$RUNNER_TEMP/trusted/scripts/pr-review.mjs" run
 
       - name: Record review conclusion
         if: always()
         env:
-          CODEX_REVIEW_STEP_OUTCOME: ${{ steps.review.outcome }}
-          CODEX_REVIEW_PRIOR_RUN_ID: ${{ steps.prior.outputs.prior_run_id }}
-        run: node "$RUNNER_TEMP/trusted/scripts/codex-review.mjs" validate
+          PR_REVIEW_STEP_OUTCOME: ${{ steps.review.outcome }}
+          PR_REVIEW_PRIOR_RUN_ID: ${{ steps.prior.outputs.prior_run_id }}
+        run: node "$RUNNER_TEMP/trusted/scripts/pr-review.mjs" validate
 
       - name: Upload review findings
         if: always()
         uses: actions/upload-artifact@v6
         with:
           name: codex-review-findings
-          path: ${{ runner.temp }}/codex-review
+          path: ${{ runner.temp }}/pr-review
           # --failed 重跑审查 job 时会在同一 run 内再传一次同名产物，不覆盖会撞 409。
           overwrite: true
 
@@ -583,8 +583,8 @@ jobs:
       - name: Reject empty review output
         if: ${{ always() && steps.config.outputs.configured == 'true' && steps.reuse.outputs.reused != 'true' && steps.incremental.outputs.reused != 'true' && hashFiles('.github/scripts/check-review-output.mjs') != '' }}
         env:
-          CODEX_REVIEW_OUTPUT_PATH: ${{ runner.temp }}/codex-final-message.json
-          CODEX_REVIEW_SCOPE_PATH: ${{ runner.temp }}/codex-review/review-scope.json
+          PR_REVIEW_OUTPUT_PATH: ${{ runner.temp }}/pr-review-final-message.json
+          PR_REVIEW_SCOPE_PATH: ${{ runner.temp }}/pr-review/review-scope.json
         run: node .github/scripts/check-review-output.mjs
 
   codex-gate:
@@ -618,7 +618,7 @@ jobs:
           skip-install: 'true'
 
       - id: stage
-        uses: ./.github/actions/stage-codex-inputs
+        uses: ./.github/actions/stage-pr-review-inputs
         with:
           base-sha: ${{ github.event.pull_request.base.sha }}
           base-ref: ${{ github.event.pull_request.base.ref }}
@@ -629,30 +629,30 @@ jobs:
         uses: actions/download-artifact@v7
         with:
           name: codex-review-findings
-          path: ${{ runner.temp }}/codex-review
+          path: ${{ runner.temp }}/pr-review
 
       - name: Apply review gate
         id: gate
         env:
           # 判定要读 live PR head，所以这一步必须有凭据：runner 不会替步骤注入 GITHUB_TOKEN，gh 只认 GH_TOKEN。
           GH_TOKEN: ${{ github.token }}
-          CODEX_REVIEW_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          CODEX_REVIEW_BASE_REF: ${{ github.event.pull_request.base.ref }}
-          CODEX_REVIEW_TRUSTED_BASE_SHA: ${{ steps.stage.outputs.trusted_base_sha }}
-          CODEX_REVIEW_DECISION_DIR: ${{ runner.temp }}/codex-gate-decision
+          PR_REVIEW_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_REVIEW_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PR_REVIEW_TRUSTED_BASE_SHA: ${{ steps.stage.outputs.trusted_base_sha }}
+          PR_REVIEW_DECISION_DIR: ${{ runner.temp }}/pr-review-gate-decision
           # not_applicable 只对同仓 PR 成立，且只认两种合法 skip：版本分支（review 按设计不跑），
           # 以及 fast-check 未成功（review 的 needs 不满足；合并已由 fail-closed 判红的 required check 拦住）。
           # 同仓条件是整条表达式的前提：fork 的 review 必然 skip，若不先排除 fork，只要 fast-check 未成功
           # 就连 fork 也拿到绿 gate——skipped 的 required check 会被 GitHub 计为通过，那正是 fail-open。
-          CODEX_REVIEW_NOT_APPLICABLE: ${{ needs.codex-review.result == 'skipped' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'changeset-release/main' || needs.fast-check.result != 'success') }}
-        run: node "$RUNNER_TEMP/trusted/scripts/codex-review.mjs" gate
+          PR_REVIEW_NOT_APPLICABLE: ${{ needs.codex-review.result == 'skipped' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'changeset-release/main' || needs.fast-check.result != 'success') }}
+        run: node "$RUNNER_TEMP/trusted/scripts/pr-review.mjs" gate
 
       - name: Upload gate override decision
         if: steps.gate.outputs.gate_overridden == 'true'
         uses: actions/upload-artifact@v6
         with:
           name: codex-gate-decision-attempt-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/codex-gate-decision/decision.json
+          path: ${{ runner.temp }}/pr-review-gate-decision/decision.json
           if-no-files-found: error
           retention-days: 14
 
@@ -660,5 +660,5 @@ jobs:
         if: steps.gate.outputs.gate_overridden == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          CODEX_REVIEW_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: node "$RUNNER_TEMP/trusted/scripts/codex-review.mjs" verify-no-automerge
+          PR_REVIEW_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node "$RUNNER_TEMP/trusted/scripts/pr-review.mjs" verify-no-automerge

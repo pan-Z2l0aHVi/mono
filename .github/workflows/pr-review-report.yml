@@ -1,4 +1,4 @@
-name: Codex Review Report
+name: PR Review Report
 
 # 写回 workflow：ci.yml 的只读不变量不允许任何写操作，所以审查结论评论与单次空壳自动重跑住在这里。
 # 模型一次都不跑在本文件里；它只在 ci.yml 的 contents: read job 里执行。
@@ -41,15 +41,15 @@ jobs:
           mise-install: 'node'
           skip-install: 'true'
 
-      - uses: ./.github/actions/stage-codex-inputs
+      - uses: ./.github/actions/stage-pr-review-inputs
 
       - name: Resolve pull request
         id: pull
         env:
-          CODEX_REVIEW_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          PR_REVIEW_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           # runner 不会替步骤注入 GITHUB_TOKEN，gh 只认 GH_TOKEN。
           GH_TOKEN: ${{ github.token }}
-        run: node "$RUNNER_TEMP/trusted/scripts/codex-review.mjs" resolve-pull
+        run: node "$RUNNER_TEMP/trusted/scripts/pr-review.mjs" resolve-pull
 
       - name: Download review findings
         id: findings
@@ -59,18 +59,30 @@ jobs:
         continue-on-error: true
         uses: actions/download-artifact@v7
         with:
-          name: codex-review-findings
+          name: pr-review-findings
           # v7 只在显式给 token 时才用 repository/run-id 跨 run 查找；缺它只查当前 run。
           github-token: ${{ github.token }}
           run-id: ${{ github.event.workflow_run.id }}
           repository: ${{ github.repository }}
-          path: ${{ runner.temp }}/codex-review
+          path: ${{ runner.temp }}/pr-review
+
+      - name: Download legacy review findings
+        id: findings_legacy
+        if: success() && steps.pull.outputs.pull_number != '' && steps.findings.outcome != 'success'
+        continue-on-error: true
+        uses: actions/download-artifact@v7
+        with:
+          name: codex-review-findings
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
+          repository: ${{ github.repository }}
+          path: ${{ runner.temp }}/pr-review
 
       - name: Explain the skipped report
         # 这一步不判审查结论的颜色，只判写回 job 自己的健康度：
         # 「没有产物」是合法跳过，写清原因后保持绿色；「有产物却下载不下来」是本 job 故障，判红。
         # 守卫按 resolve-pull 的成功与否取，不按 pull_number：解析不到 PR 本身也是一种要写明的跳过。
-        if: always() && steps.pull.outcome == 'success' && steps.findings.outcome != 'success'
+        if: always() && steps.pull.outcome == 'success' && steps.findings.outcome != 'success' && steps.findings_legacy.outcome != 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
@@ -86,35 +98,35 @@ jobs:
               echo ''
               echo '- 常见原因：PR 已关闭或已合并，或 head 被后续推送覆盖。'
             } >> "$GITHUB_STEP_SUMMARY"
-            echo "::notice title=Codex review report skipped::run $WORKFLOW_RUN_ID has no open pull request for its head"
+            echo "::notice title=PR review report skipped::run $WORKFLOW_RUN_ID has no open pull request for its head"
             exit 0
           fi
           artifacts=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$WORKFLOW_RUN_ID/artifacts?per_page=100" \
             --jq '[.artifacts[].name] | join(" ")')
-          if [[ " $artifacts " == *" codex-review-findings "* ]]; then
+          if [[ " $artifacts " == *" pr-review-findings "* || " $artifacts " == *" codex-review-findings "* ]]; then
             {
-              echo '## Codex 审查结论写回失败'
+              echo '## PR 审查结论写回失败'
               echo ''
-              echo "触发 run [#$WORKFLOW_RUN_ID]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$WORKFLOW_RUN_ID) 上传了 \`codex-review-findings\`，但本运行没能下载。"
+              echo "触发 run [#$WORKFLOW_RUN_ID]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$WORKFLOW_RUN_ID) 上传了审查产物，但本运行没能下载。"
               echo ''
               echo '- 这不是「没有结论」，是写回 job 自己的故障：先看 `Download review findings` 的 error 注释。'
             } >> "$GITHUB_STEP_SUMMARY"
-            echo "::error title=Codex review artifacts unreadable::run $WORKFLOW_RUN_ID has codex-review-findings but this run could not download it"
+            echo "::error title=PR review artifacts unreadable::run $WORKFLOW_RUN_ID has review findings artifact but this run could not download it"
             exit 1
           fi
           {
-            echo '## Codex 审查结论未写回'
+            echo '## PR 审查结论未写回'
             echo ''
-            echo "触发 run [#$WORKFLOW_RUN_ID]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$WORKFLOW_RUN_ID) 没有 \`codex-review-findings\` 产物，因此本次没有任何结论可写回（run 结论：\`$WORKFLOW_RUN_CONCLUSION\`）。"
+            echo "触发 run [#$WORKFLOW_RUN_ID]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$WORKFLOW_RUN_ID) 没有审查产物，因此本次没有任何结论可写回（run 结论：\`$WORKFLOW_RUN_CONCLUSION\`）。"
             echo ''
             echo '- 常见原因：`fast-check` 先失败，`Codex review` 没有运行；或审查 job 自己没跑成。'
             echo '- 结论是否拦合并由该 CI run 里的 `Codex review gate` 判定，与本运行的颜色无关。'
-            echo '- 排查顺序见 `.github/codex/README.md` 的「排查顺序」。'
+            echo '- 排查顺序见 `.github/pr-review/README.md` 的「排查顺序」。'
           } >> "$GITHUB_STEP_SUMMARY"
-          echo "::notice title=Codex review report skipped::run $WORKFLOW_RUN_ID has no codex-review-findings artifact, so there is no conclusion to write back"
+          echo "::notice title=PR review report skipped::run $WORKFLOW_RUN_ID has no review findings artifact, so there is no conclusion to write back"
 
       - name: Probe comment permission
-        if: success() && steps.pull.outputs.pull_number != '' && steps.findings.outcome == 'success'
+        if: success() && steps.pull.outputs.pull_number != '' && (steps.findings.outcome == 'success' || steps.findings_legacy.outcome == 'success')
         # 探测只是诊断，失败不阻断结论评论步骤的 403 排查清单。
         continue-on-error: true
         env:
@@ -132,26 +144,26 @@ jobs:
         # CI run 的 attempt 挡住重跑后的新事件，写回 run 自身的 attempt 挡住人工 re-run 这次写回 run。
         # 这条 job 只触发重跑，不调用模型，也不改判结论。脚本把异常收敛成 failed 档并正常退出，
         # continue-on-error 再兜住进程级崩溃，保证下游结论评论始终能读到恢复状态。
-        if: success() && steps.pull.outputs.pull_number != '' && steps.findings.outcome == 'success'
+        if: success() && steps.pull.outputs.pull_number != '' && (steps.findings.outcome == 'success' || steps.findings_legacy.outcome == 'success')
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
           WORKFLOW_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           WORKFLOW_REPORT_ATTEMPT: ${{ github.run_attempt }}
-          CODEX_REVIEW_RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
-          CODEX_REVIEW_CONCLUSION_DIR: ${{ runner.temp }}/codex-review
-        run: node "$RUNNER_TEMP/trusted/scripts/codex-review.mjs" auto-retry
+          PR_REVIEW_RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          PR_REVIEW_CONCLUSION_DIR: ${{ runner.temp }}/pr-review
+        run: node "$RUNNER_TEMP/trusted/scripts/pr-review.mjs" auto-retry
 
       - name: Resolve gate override decision
         id: gate_decision
-        if: always() && steps.pull.outputs.pull_number != '' && steps.findings.outcome == 'success'
+        if: always() && steps.pull.outputs.pull_number != '' && (steps.findings.outcome == 'success' || steps.findings_legacy.outcome == 'success')
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
           WORKFLOW_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
-        run: node "$RUNNER_TEMP/trusted/scripts/codex-review.mjs" resolve-gate-decision
+        run: node "$RUNNER_TEMP/trusted/scripts/pr-review.mjs" resolve-gate-decision
 
       - name: Download gate override decision
         if: always() && steps.gate_decision.outputs.decision_artifact_name != ''
@@ -162,20 +174,20 @@ jobs:
           github-token: ${{ github.token }}
           run-id: ${{ github.event.workflow_run.id }}
           repository: ${{ github.repository }}
-          path: ${{ runner.temp }}/codex-gate-decision
+          path: ${{ runner.temp }}/pr-review-gate-decision
 
       - name: Post conclusion comment
-        if: always() && steps.pull.outputs.pull_number != '' && steps.findings.outcome == 'success'
+        if: always() && steps.pull.outputs.pull_number != '' && (steps.findings.outcome == 'success' || steps.findings_legacy.outcome == 'success')
         env:
-          CODEX_REVIEW_PULL_NUMBER: ${{ steps.pull.outputs.pull_number }}
-          CODEX_REVIEW_RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          PR_REVIEW_PULL_NUMBER: ${{ steps.pull.outputs.pull_number }}
+          PR_REVIEW_RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           # 模型 job 故障时按需读取那条 CI run 的 job 日志，把原始错误抄进结论评论；读不到就退回通用指引。
           WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
           # 恢复状态由脚本解析：步骤被跳过是 none，进程级崩溃没写出 output 时由 outcome 兜成 failed。
           # 不用 `state || (outcome == 'failure' && 'failed') || 'none'`，避免依赖 Actions 表达式返回操作数的语义。
-          CODEX_REVIEW_AUTO_RETRY_STATE: ${{ steps.auto_retry.outputs.state }}
-          CODEX_REVIEW_AUTO_RETRY_OUTCOME: ${{ steps.auto_retry.outcome }}
-          CODEX_REVIEW_CONCLUSION_DIR: ${{ runner.temp }}/codex-review
-          CODEX_REVIEW_DECISION_DIR: ${{ runner.temp }}/codex-gate-decision
+          PR_REVIEW_AUTO_RETRY_STATE: ${{ steps.auto_retry.outputs.state }}
+          PR_REVIEW_AUTO_RETRY_OUTCOME: ${{ steps.auto_retry.outcome }}
+          PR_REVIEW_CONCLUSION_DIR: ${{ runner.temp }}/pr-review
+          PR_REVIEW_DECISION_DIR: ${{ runner.temp }}/pr-review-gate-decision
           GH_TOKEN: ${{ github.token }}
-        run: node "$RUNNER_TEMP/trusted/scripts/codex-review.mjs" report
+        run: node "$RUNNER_TEMP/trusted/scripts/pr-review.mjs" report

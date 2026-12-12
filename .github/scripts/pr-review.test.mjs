@@ -5,6 +5,11 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
+import { createMemoryActionsRuntime } from './lib/actions-runtime.mjs'
+import { evaluateAutoMergeEligibility } from './lib/auto-merge-eligibility.mjs'
+import { SPAWN_MAX_BUFFER, commandError, run } from './lib/github.mjs'
+import { classifyDirectPathRisk } from './lib/pr-direct-review.mjs'
+import { RELEASE_BRANCH } from './lib/workflow-topology.mjs'
 import {
   ADVISORY_AXES,
   ADVISORY_MAX_ITEMS,
@@ -70,19 +75,14 @@ import {
   trustedRepoQueryPath,
   withPermissionDiagnosis,
   wrapCodeFence
-} from './codex-review.mjs'
-import { createMemoryActionsRuntime } from './lib/actions-runtime.mjs'
-import { evaluateAutoMergeEligibility } from './lib/auto-merge-eligibility.mjs'
-import { classifyDirectPathRisk } from './lib/codex-direct-review.mjs'
-import { SPAWN_MAX_BUFFER, commandError, run } from './lib/github.mjs'
-import { RELEASE_BRANCH } from './lib/workflow-topology.mjs'
+} from './pr-review.mjs'
 
 // 显式码元比较，既满足 require-array-sort-compare，也保持 `.sort()` 默认的排序结果。
 const compareStrings = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
 
 const headSha = 'a'.repeat(40)
 const otherSha = 'b'.repeat(40)
-const scriptPath = path.join(import.meta.dirname, 'codex-review.mjs')
+const scriptPath = path.join(import.meta.dirname, 'pr-review.mjs')
 const configFingerprint = '0123456789abcdef'
 const configuredEnv = Object.fromEntries(CONFIG_ENV.map(name => [name, `value-for-${name}`]))
 
@@ -179,17 +179,17 @@ function prependPath(bin) {
       )
       const env = testEnv({
         RUNNER_TEMP: temp,
-        CODEX_REVIEW_PRIOR_DIR: priorDir,
-        CODEX_REVIEW_BASE_SHA: base,
-        CODEX_REVIEW_HEAD_SHA: third,
-        CODEX_REVIEW_PRIOR_HEAD_SHA: second,
+        PR_REVIEW_PRIOR_DIR: priorDir,
+        PR_REVIEW_BASE_SHA: base,
+        PR_REVIEW_HEAD_SHA: third,
+        PR_REVIEW_PRIOR_HEAD_SHA: second,
         GITHUB_OUTPUT: path.join(temp, 'output')
       })
       const prepare = () =>
         spawnSync(process.execPath, [scriptPath, 'prepare-incremental'], { cwd: directory, env, encoding: 'utf8' })
       let result = prepare()
       assert.equal(result.status, 0, result.stderr)
-      let scope = JSON.parse(fs.readFileSync(path.join(temp, 'codex-review', 'review-scope.json'), 'utf8'))
+      let scope = JSON.parse(fs.readFileSync(path.join(temp, 'pr-review', 'review-scope.json'), 'utf8'))
       assert.equal(scope.review_start_sha, second)
       assert.equal(scope.incremental, true)
       writeFixtures(
@@ -202,7 +202,7 @@ function prependPath(bin) {
         metaOf({ head_sha: second, base_sha: base })
       )
       fs.writeFileSync(
-        path.join(temp, 'codex-final-message.json'),
+        path.join(temp, 'pr-review-final-message.json'),
         JSON.stringify({
           summary: '复审',
           findings: [],
@@ -216,8 +216,8 @@ function prependPath(bin) {
         encoding: 'utf8'
       })
       assert.equal(validation.status, 0, validation.stderr)
-      const carried = JSON.parse(fs.readFileSync(path.join(temp, 'codex-review', 'review-findings.json'), 'utf8'))
-      const carriedMeta = JSON.parse(fs.readFileSync(path.join(temp, 'codex-review', 'review-meta.json'), 'utf8'))
+      const carried = JSON.parse(fs.readFileSync(path.join(temp, 'pr-review', 'review-findings.json'), 'utf8'))
+      const carriedMeta = JSON.parse(fs.readFileSync(path.join(temp, 'pr-review', 'review-meta.json'), 'utf8'))
       assert.equal(carried.findings[0].severity, 'Block')
       assert.deepEqual(carried.coverage.uncovered, ['src/b:1 待核对'])
       assert.equal(carriedMeta.review_lineage[0].head_sha, second)
@@ -227,7 +227,7 @@ function prependPath(bin) {
       )
       result = prepare()
       assert.equal(result.status, 0, result.stderr)
-      scope = JSON.parse(fs.readFileSync(path.join(temp, 'codex-review', 'review-scope.json'), 'utf8'))
+      scope = JSON.parse(fs.readFileSync(path.join(temp, 'pr-review', 'review-scope.json'), 'utf8'))
       assert.equal(scope.incremental, undefined)
       assert.match(fs.readFileSync(path.join(temp, 'pr.diff'), 'utf8'), /first/)
 
@@ -300,9 +300,9 @@ function prependPath(bin) {
       )
       const mergedEnv = {
         ...env,
-        CODEX_REVIEW_BASE_SHA: advancedBase,
-        CODEX_REVIEW_HEAD_SHA: postMergeHead,
-        CODEX_REVIEW_PRIOR_HEAD_SHA: third
+        PR_REVIEW_BASE_SHA: advancedBase,
+        PR_REVIEW_HEAD_SHA: postMergeHead,
+        PR_REVIEW_PRIOR_HEAD_SHA: third
       }
       const mergedPrep = spawnSync(process.execPath, [scriptPath, 'prepare-incremental'], {
         cwd: directory,
@@ -310,7 +310,7 @@ function prependPath(bin) {
         encoding: 'utf8'
       })
       assert.equal(mergedPrep.status, 0, mergedPrep.stderr)
-      const mergedScope = JSON.parse(fs.readFileSync(path.join(temp, 'codex-review', 'review-scope.json'), 'utf8'))
+      const mergedScope = JSON.parse(fs.readFileSync(path.join(temp, 'pr-review', 'review-scope.json'), 'utf8'))
       assert.equal(mergedScope.incremental, true, 'prepare-incremental must preserve baseline across clean base merge')
       assert.equal(mergedScope.review_start_sha, third)
       assert.equal(mergedScope.diff_base_sha, postMergeRange.diffBaseSha)
@@ -435,7 +435,8 @@ function prependPath(bin) {
   }
   assert.deepEqual(findPriorReviewRun({ adapter, pullNumber: 42, headSha, currentRunId: 6 }), {
     runId: '5',
-    headSha: otherSha
+    headSha: otherSha,
+    artifactName: FINDINGS_ARTIFACT
   })
   assert.equal(findPriorReviewRun({ adapter, pullNumber: 43, headSha, currentRunId: 6 }), null)
   assert.equal(
@@ -462,7 +463,7 @@ function prependPath(bin) {
       headSha,
       currentRunId: 6
     }),
-    { runId: '5', headSha: otherSha }
+    { runId: '5', headSha: otherSha, artifactName: FINDINGS_ARTIFACT }
   )
   assert.equal(
     findPriorReviewRun({
@@ -782,7 +783,7 @@ for (const [label, value] of [
     [
       'config error',
       {
-        meta: metaOf({ status: 'error', error_code: 'config_missing', error: 'missing CODEX_REVIEW_MODEL' }),
+        meta: metaOf({ status: 'error', error_code: 'config_missing', error: 'missing PR_REVIEW_MODEL' }),
         findings: null,
         liveHeadSha: headSha,
         error: ''
@@ -796,7 +797,7 @@ for (const [label, value] of [
   }
 
   const configError = deriveConclusion({
-    meta: metaOf({ status: 'error', error_code: 'config_missing', error: 'missing CODEX_REVIEW_MODEL' }),
+    meta: metaOf({ status: 'error', error_code: 'config_missing', error: 'missing PR_REVIEW_MODEL' }),
     findings: parsedConclusion('Block'),
     liveHeadSha: headSha,
     error: ''
@@ -828,30 +829,30 @@ for (const [label, value] of [
   assert.equal(complete.present, true)
   assert.deepEqual(complete.missing, [])
   assert.equal(complete.config.key_present, true)
-  const incomplete = inspectConfig({ ...configuredEnv, CODEX_REVIEW_MODEL: '', CODEX_REVIEW_EFFORT: ' ' })
-  assert.deepEqual(incomplete.missing, ['CODEX_REVIEW_MODEL', 'CODEX_REVIEW_EFFORT'])
+  const incomplete = inspectConfig({ ...configuredEnv, PR_REVIEW_MODEL: '', PR_REVIEW_EFFORT: ' ' })
+  assert.deepEqual(incomplete.missing, ['PR_REVIEW_MODEL', 'PR_REVIEW_EFFORT'])
   assert.equal(
-    inspectConfig({ ...configuredEnv, CODEX_REVIEW_MODEL: 'other-model' }).config.fingerprint ===
+    inspectConfig({ ...configuredEnv, PR_REVIEW_MODEL: 'other-model' }).config.fingerprint ===
       complete.config.fingerprint,
     false,
     'changing the model must change the fingerprint'
   )
   assert.equal(
-    JSON.stringify(complete.config).includes(configuredEnv.CODEX_REVIEW_API_KEY),
+    JSON.stringify(complete.config).includes(configuredEnv.PR_REVIEW_API_KEY),
     false,
     'the config snapshot must never carry the API key value'
   )
   const padded = inspectConfig({
     ...configuredEnv,
-    CODEX_REVIEW_MODEL: `  ${configuredEnv.CODEX_REVIEW_MODEL}  `
+    PR_REVIEW_MODEL: `  ${configuredEnv.PR_REVIEW_MODEL}  `
   })
-  assert.equal(padded.config.model, configuredEnv.CODEX_REVIEW_MODEL)
+  assert.equal(padded.config.model, configuredEnv.PR_REVIEW_MODEL)
   assert.equal(
     padded.config.fingerprint,
     complete.config.fingerprint,
     'whitespace padding must not look like a configuration change'
   )
-  assert.equal(inspectConfig({ ...configuredEnv, CODEX_REVIEW_API_KEY: '   ' }).present, false)
+  assert.equal(inspectConfig({ ...configuredEnv, PR_REVIEW_API_KEY: '   ' }).present, false)
 }
 
 {
@@ -1052,12 +1053,12 @@ for (const [label, value] of [
 
   const failed = renderConclusion({
     conclusion: deriveConclusion({
-      meta: metaOf({ status: 'error', error_code: 'config_missing', error: 'missing CODEX_REVIEW_MODEL' }),
+      meta: metaOf({ status: 'error', error_code: 'config_missing', error: 'missing PR_REVIEW_MODEL' }),
       findings: null,
       liveHeadSha: headSha,
       error: ''
     }),
-    meta: metaOf({ status: 'error', error_code: 'config_missing', error: 'missing CODEX_REVIEW_MODEL' }),
+    meta: metaOf({ status: 'error', error_code: 'config_missing', error: 'missing PR_REVIEW_MODEL' }),
     pullNumber: 54
   })
   assert.match(failed, /status=error blocks=0/)
@@ -1249,7 +1250,7 @@ for (const [label, value] of [
 
   // 恢复状态的最终解析在脚本里求值，不依赖 Actions 表达式的 && / || 返回操作数语义。
   const resolve = (state, outcome) =>
-    resolveAutoRetryState({ CODEX_REVIEW_AUTO_RETRY_STATE: state, CODEX_REVIEW_AUTO_RETRY_OUTCOME: outcome })
+    resolveAutoRetryState({ PR_REVIEW_AUTO_RETRY_STATE: state, PR_REVIEW_AUTO_RETRY_OUTCOME: outcome })
   for (const outcome of ['success', 'failure', 'skipped']) {
     for (const value of AUTO_RETRY_STATES.filter(state => state !== 'none')) {
       assert.equal(resolve(value, outcome), value, `an explicit ${value} state wins over ${outcome}`)
@@ -1285,8 +1286,8 @@ for (const [label, value] of [
     WORKFLOW_RUN_ID: '42',
     WORKFLOW_RUN_ATTEMPT: '1',
     WORKFLOW_REPORT_ATTEMPT: '1',
-    CODEX_REVIEW_RUN_CONCLUSION: 'failure',
-    CODEX_REVIEW_CONCLUSION_DIR: conclusionDir
+    PR_REVIEW_RUN_CONCLUSION: 'failure',
+    PR_REVIEW_CONCLUSION_DIR: conclusionDir
   }
   const invoke = ({ env = baseEnv, adapter, meta = emptyMeta } = {}) => {
     fs.writeFileSync(outputPath, '')
@@ -1337,7 +1338,7 @@ for (const [label, value] of [
     // CI 已成功 + 写回 run 被 re-run：总闸门先判，不再误报 exhausted。
     const ciSucceeded = invoke({
       adapter,
-      env: { ...baseEnv, WORKFLOW_REPORT_ATTEMPT: '2', CODEX_REVIEW_RUN_CONCLUSION: 'success' }
+      env: { ...baseEnv, WORKFLOW_REPORT_ATTEMPT: '2', PR_REVIEW_RUN_CONCLUSION: 'success' }
     })
     assert.equal(ciSucceeded.result.state, 'none')
     assert.deepEqual(reruns, ['42'], 'a successful CI run must not be recovered')
@@ -1400,7 +1401,7 @@ for (const [label, value] of [
       headSha,
       currentRunId: '60'
     }),
-    { runId: '30', artifactId: 7 },
+    { runId: '30', artifactId: 7, artifactName: FINDINGS_ARTIFACT },
     'the newest successful CI run on this head wins'
   )
   assert.equal(
@@ -1429,7 +1430,7 @@ for (const [label, value] of [
       headSha,
       currentRunId: '40'
     }),
-    { runId: '35', artifactId: 9 },
+    { runId: '35', artifactId: 9, artifactName: FINDINGS_ARTIFACT },
     'same-head rerun must reuse findings when fast-check, Codex review, and gate passed despite check test failure'
   )
   // gate 因 Block 发现判红但结论产物为 reviewed（派生 blocked）：仍应复用，避免标题编辑或重跑重复消耗模型调用
@@ -1449,7 +1450,7 @@ for (const [label, value] of [
       headSha,
       currentRunId: '40'
     }),
-    { runId: '38', artifactId: 12 },
+    { runId: '38', artifactId: 12, artifactName: FINDINGS_ARTIFACT },
     'a failed run whose gate blocked on real reviewed findings must still be reused'
   )
   // 模型瞬时错误因 continue-on-error 使 Codex review job 仍为 success，但产物 meta.status=error：不得复用
@@ -1518,7 +1519,7 @@ for (const [label, value] of [
       headSha,
       currentRunId: '40'
     }),
-    { runId: '35', artifactId: 35 },
+    { runId: '35', artifactId: 35, artifactName: FINDINGS_ARTIFACT },
     'a newer failed-gate run must not shadow an earlier valid reviewed run'
   )
   assert.equal(
@@ -1604,7 +1605,7 @@ esac
     return runCli('resolve-pull', {
       env: {
         PATH: prependPath(bin),
-        CODEX_REVIEW_HEAD_SHA: headSha,
+        PR_REVIEW_HEAD_SHA: headSha,
         FAKE_RESOLVE_SHA: headSha,
         FAKE_RESOLVE_PULLS: pullsPath
       },
@@ -1775,7 +1776,7 @@ function runCli(command, { env = {}, conclusionDir }) {
       GITHUB_REPOSITORY: 'owner/repo',
       GITHUB_REF: 'refs/pull/54/merge',
       RUNNER_TEMP: conclusionDir,
-      CODEX_REVIEW_CONCLUSION_DIR: conclusionDir,
+      PR_REVIEW_CONCLUSION_DIR: conclusionDir,
       ...env
     })
   })
@@ -1792,31 +1793,31 @@ function runCli(command, { env = {}, conclusionDir }) {
 {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-review-gate-'))
 
-  const missing = runCli('gate', { env: { CODEX_REVIEW_LIVE_HEAD_SHA: headSha }, conclusionDir: directory })
+  const missing = runCli('gate', { env: { PR_REVIEW_LIVE_HEAD_SHA: headSha }, conclusionDir: directory })
   assert.equal(missing.result.status, 1, 'a missing conclusion is an error, never a silent green gate')
   assert.match(missing.summary, /Status: \*\*error\*\*/)
   assert.match(missing.summary, /review artifact is missing/)
 
   const skipped = runCli('gate', {
-    env: { CODEX_REVIEW_LIVE_HEAD_SHA: headSha, CODEX_REVIEW_NOT_APPLICABLE: 'true' },
+    env: { PR_REVIEW_LIVE_HEAD_SHA: headSha, PR_REVIEW_NOT_APPLICABLE: 'true' },
     conclusionDir: directory
   })
   assert.equal(skipped.result.status, 0, 'a skipped review job is not applicable, not a failure')
   assert.match(skipped.summary, /Status: \*\*not_applicable\*\*/)
 
   writeFixtures(directory, conclusionOf('Block'), metaOf())
-  const blocking = runCli('gate', { env: { CODEX_REVIEW_LIVE_HEAD_SHA: headSha }, conclusionDir: directory })
+  const blocking = runCli('gate', { env: { PR_REVIEW_LIVE_HEAD_SHA: headSha }, conclusionDir: directory })
   assert.equal(blocking.result.status, 1, 'a fresh Block must fail the gate')
   assert.match(blocking.summary, /Status: \*\*reviewed\*\*/)
   assert.match(blocking.summary, /Block 1 · Should fix 0 · Nit 0/)
   assert.match(blocking.summary, new RegExp(`Reviewed head: \`${headSha}\``))
 
-  const stale = runCli('gate', { env: { CODEX_REVIEW_LIVE_HEAD_SHA: otherSha }, conclusionDir: directory })
+  const stale = runCli('gate', { env: { PR_REVIEW_LIVE_HEAD_SHA: otherSha }, conclusionDir: directory })
   assert.equal(stale.result.status, 0, 'the same Block must not gate a head the review never saw')
   assert.match(stale.summary, /Status: \*\*stale\*\*/)
 
   writeFixtures(directory, conclusionOf('Nit'), metaOf())
-  const clean = runCli('gate', { env: { CODEX_REVIEW_LIVE_HEAD_SHA: headSha }, conclusionDir: directory })
+  const clean = runCli('gate', { env: { PR_REVIEW_LIVE_HEAD_SHA: headSha }, conclusionDir: directory })
   assert.equal(clean.result.status, 0)
   fs.rmSync(directory, { recursive: true, force: true })
 }
@@ -1829,14 +1830,14 @@ function runCli(command, { env = {}, conclusionDir }) {
   fs.mkdirSync(conclusionDir, { recursive: true })
   const validateEnv = {
     RUNNER_TEMP: runnerTemp,
-    CODEX_REVIEW_CONCLUSION_DIR: conclusionDir,
-    CODEX_REVIEW_HEAD_SHA: headSha,
-    CODEX_REVIEW_BASE_SHA: otherSha,
-    CODEX_REVIEW_STEP_OUTCOME: 'success'
+    PR_REVIEW_CONCLUSION_DIR: conclusionDir,
+    PR_REVIEW_HEAD_SHA: headSha,
+    PR_REVIEW_BASE_SHA: otherSha,
+    PR_REVIEW_STEP_OUTCOME: 'success'
   }
   writeConfig(runnerTemp)
   fs.writeFileSync(
-    path.join(runnerTemp, 'codex-final-message.json'),
+    path.join(runnerTemp, 'pr-review-final-message.json'),
     JSON.stringify({
       summary: '有两处要改。',
       coverage: { inspected: ['src/app.ts'], uncovered: [] },
@@ -1853,7 +1854,7 @@ function runCli(command, { env = {}, conclusionDir }) {
   assert.equal(persisted.meta.status, 'reviewed')
   assert.equal(persisted.findings.counts['Should fix'], 1)
 
-  fs.rmSync(path.join(runnerTemp, 'codex-final-message.json'))
+  fs.rmSync(path.join(runnerTemp, 'pr-review-final-message.json'))
   fs.rmSync(path.join(conclusionDir, 'review-findings.json'))
   fs.rmSync(path.join(conclusionDir, 'review-meta.json'))
   const broken = runCli('validate', { env: validateEnv, conclusionDir })
@@ -1862,24 +1863,24 @@ function runCli(command, { env = {}, conclusionDir }) {
   assert.match(broken.outputs.reason, /no output file/)
   assert.equal(fs.existsSync(path.join(conclusionDir, 'review-findings.json')), false)
   assert.equal(readConclusion(conclusionDir).meta.status, 'unreviewed')
-  const gateAfterBreak = runCli('gate', { env: { CODEX_REVIEW_LIVE_HEAD_SHA: headSha }, conclusionDir })
+  const gateAfterBreak = runCli('gate', { env: { PR_REVIEW_LIVE_HEAD_SHA: headSha }, conclusionDir })
   assert.equal(gateAfterBreak.result.status, 1, 'no usable conclusion must not look like a green review')
   assert.match(gateAfterBreak.summary, /Status: \*\*unreviewed\*\*/)
   assert.match(gateAfterBreak.summary, /unusable_output/)
 
   // 同一个「没有输出文件」，outcome=failure 说明 action 崩了，必须让 gate 变红。
   const crashed = runCli('validate', {
-    env: { ...validateEnv, CODEX_REVIEW_STEP_OUTCOME: 'failure' },
+    env: { ...validateEnv, PR_REVIEW_STEP_OUTCOME: 'failure' },
     conclusionDir
   })
   assert.equal(crashed.result.status, 0)
-  const gateAfterCrash = runCli('gate', { env: { CODEX_REVIEW_LIVE_HEAD_SHA: headSha }, conclusionDir })
+  const gateAfterCrash = runCli('gate', { env: { PR_REVIEW_LIVE_HEAD_SHA: headSha }, conclusionDir })
   assert.equal(gateAfterCrash.result.status, 1, 'a crashed model action must not be masked by continue-on-error')
   assert.match(gateAfterCrash.summary, /Status: \*\*error\*\*/)
 
   // 模型给了 findings 但 summary 是空串：结论照样成立，不会退化成 unreviewed。
   fs.writeFileSync(
-    path.join(runnerTemp, 'codex-final-message.json'),
+    path.join(runnerTemp, 'pr-review-final-message.json'),
     JSON.stringify({
       summary: '',
       coverage: { inspected: ['src/app.ts'], uncovered: [] },
@@ -1892,7 +1893,7 @@ function runCli(command, { env = {}, conclusionDir }) {
   assert.equal(readConclusion(conclusionDir).meta.status, 'reviewed')
   assert.equal(readConclusion(conclusionDir).findings.counts['Should fix'], 1)
   const gateAfterMissingSummary = runCli('gate', {
-    env: { CODEX_REVIEW_LIVE_HEAD_SHA: headSha },
+    env: { PR_REVIEW_LIVE_HEAD_SHA: headSha },
     conclusionDir
   })
   assert.equal(gateAfterMissingSummary.result.status, 0, 'a cosmetic gap must not invalidate the findings')
@@ -1902,13 +1903,13 @@ function runCli(command, { env = {}, conclusionDir }) {
   fs.rmSync(path.join(runnerTemp, CONFIG_FILE))
   const unconfigured = runCli('validate', { env: validateEnv, conclusionDir })
   assert.equal(unconfigured.result.status, 0)
-  const gateUnconfigured = runCli('gate', { env: { CODEX_REVIEW_LIVE_HEAD_SHA: headSha }, conclusionDir })
+  const gateUnconfigured = runCli('gate', { env: { PR_REVIEW_LIVE_HEAD_SHA: headSha }, conclusionDir })
   assert.equal(gateUnconfigured.result.status, 1)
   assert.match(gateUnconfigured.summary, /Status: \*\*error\*\*/)
 
   writeConfig(runnerTemp)
   fs.writeFileSync(
-    path.join(runnerTemp, 'codex-final-message.json'),
+    path.join(runnerTemp, 'pr-review-final-message.json'),
     '{"summary":"ok","findings":[{"severity":"Blocker","file":"","line":0,"problem":"x","suggestion":"y"}]}'
   )
   const wrongSeverity = runCli('validate', { env: validateEnv, conclusionDir })
@@ -1926,24 +1927,24 @@ function runCli(command, { env = {}, conclusionDir }) {
   assert.equal(ready.outputs.missing, '')
   assert.ok(fs.existsSync(path.join(directory, CONFIG_FILE)))
   assert.ok(
-    !fs.readFileSync(path.join(directory, CONFIG_FILE), 'utf8').includes('value-for-CODEX_REVIEW_API_KEY'),
+    !fs.readFileSync(path.join(directory, CONFIG_FILE), 'utf8').includes('value-for-PR_REVIEW_API_KEY'),
     'the config snapshot must never persist the API key'
   )
 
   fs.rmSync(path.join(directory, CONFIG_FILE))
   const incomplete = runCli('preflight', {
-    env: { ...configuredEnv, CODEX_RESPONSES_ENDPOINT: '', CODEX_REVIEW_EFFORT: '' },
+    env: { ...configuredEnv, PR_REVIEW_ENDPOINT: '', PR_REVIEW_EFFORT: '' },
     conclusionDir: directory
   })
   assert.equal(incomplete.result.status, 0, 'a missing configuration is a red gate, not a crashed step')
   assert.equal(incomplete.outputs.configured, 'false')
-  assert.equal(incomplete.outputs.missing, 'CODEX_RESPONSES_ENDPOINT,CODEX_REVIEW_EFFORT')
+  assert.equal(incomplete.outputs.missing, 'PR_REVIEW_ENDPOINT,PR_REVIEW_EFFORT')
   assert.equal(fs.existsSync(path.join(directory, CONFIG_FILE)), false)
   const meta = JSON.parse(fs.readFileSync(path.join(directory, 'review-meta.json'), 'utf8'))
   assert.equal(meta.status, 'error')
   assert.equal(meta.error_code, 'config_missing')
-  assert.deepEqual(meta.missing, ['CODEX_RESPONSES_ENDPOINT', 'CODEX_REVIEW_EFFORT'])
-  const gate = runCli('gate', { env: { CODEX_REVIEW_LIVE_HEAD_SHA: headSha }, conclusionDir: directory })
+  assert.deepEqual(meta.missing, ['PR_REVIEW_ENDPOINT', 'PR_REVIEW_EFFORT'])
+  const gate = runCli('gate', { env: { PR_REVIEW_LIVE_HEAD_SHA: headSha }, conclusionDir: directory })
   assert.equal(gate.result.status, 1)
   assert.match(gate.summary, /Status: \*\*error\*\*/)
   fs.rmSync(directory, { recursive: true, force: true })
@@ -1954,9 +1955,9 @@ function runCli(command, { env = {}, conclusionDir }) {
   // 上一轮 artifact 解在独立目录：它与本轮结论目录各有自己的 review-scope.json。
   const priorDirectory = `${directory}-prior`
   const reuseEnv = {
-    CODEX_REVIEW_HEAD_SHA: headSha,
-    CODEX_REVIEW_PRIOR_RUN_ID: '4321',
-    CODEX_REVIEW_PRIOR_DIR: priorDirectory,
+    PR_REVIEW_HEAD_SHA: headSha,
+    PR_REVIEW_PRIOR_RUN_ID: '4321',
+    PR_REVIEW_PRIOR_DIR: priorDirectory,
     RUNNER_TEMP: directory
   }
   writeConfig(directory)
@@ -1970,10 +1971,10 @@ function runCli(command, { env = {}, conclusionDir }) {
   const sameHeadValidated = runCli('validate', {
     env: {
       RUNNER_TEMP: directory,
-      CODEX_REVIEW_CONCLUSION_DIR: directory,
-      CODEX_REVIEW_HEAD_SHA: headSha,
-      CODEX_REVIEW_BASE_SHA: otherSha,
-      CODEX_REVIEW_STEP_OUTCOME: 'skipped'
+      PR_REVIEW_CONCLUSION_DIR: directory,
+      PR_REVIEW_HEAD_SHA: headSha,
+      PR_REVIEW_BASE_SHA: otherSha,
+      PR_REVIEW_STEP_OUTCOME: 'skipped'
     },
     conclusionDir: directory
   })
@@ -2075,7 +2076,7 @@ function runCli(command, { env = {}, conclusionDir }) {
     JSON.stringify({ empty_diff: false, diff_bytes: 4096 })
   )
   const ran = runCli('reuse', {
-    env: { CODEX_REVIEW_HEAD_SHA: headSha, CODEX_REVIEW_PRIOR_DIR: priorDirectory, RUNNER_TEMP: directory },
+    env: { PR_REVIEW_HEAD_SHA: headSha, PR_REVIEW_PRIOR_DIR: priorDirectory, RUNNER_TEMP: directory },
     conclusionDir: directory
   })
   assert.equal(ran.outputs.reused, 'true', ran.result.stderr)
@@ -2163,8 +2164,8 @@ esac
   writeFixtures(directory, conclusionOf('Nit'), metaOf())
   const reportEnv = failAt => ({
     PATH: prependPath(bin),
-    CODEX_REVIEW_PULL_NUMBER: '54',
-    CODEX_REVIEW_LIVE_HEAD_SHA: headSha,
+    PR_REVIEW_PULL_NUMBER: '54',
+    PR_REVIEW_LIVE_HEAD_SHA: headSha,
     FAKE_GH_FAIL_AT: failAt,
     FAKE_GH_ERROR: 'Resource not accessible by integration (HTTP 403)'
   })
@@ -2244,14 +2245,14 @@ exit 2
     'api repos/owner/repo/pulls/54'
   ])
 
-  // gate 同时收到显式 CODEX_REVIEW_PULL_NUMBER=77 与 GITHUB_REF=refs/pull/54/merge 时，显式优先。
+  // gate 同时收到显式 PR_REVIEW_PULL_NUMBER=77 与 GITHUB_REF=refs/pull/54/merge 时，显式优先。
   fs.writeFileSync(callsPath, '')
   const gateConflict = runCli('gate', {
     env: {
       PATH: prependPath(bin),
       FAKE_GH_CALLS: callsPath,
       FAKE_EXPECTED_PR: '77',
-      CODEX_REVIEW_PULL_NUMBER: '77',
+      PR_REVIEW_PULL_NUMBER: '77',
       GITHUB_REF: 'refs/pull/54/merge'
     },
     conclusionDir: directory
@@ -2261,7 +2262,7 @@ exit 2
     'api repos/owner/repo/pulls/77'
   ])
 
-  // report 只有 GITHUB_REF、缺少 CODEX_REVIEW_PULL_NUMBER 时必须失败，且零 gh 调用。
+  // report 只有 GITHUB_REF、缺少 PR_REVIEW_PULL_NUMBER 时必须失败，且零 gh 调用。
   fs.writeFileSync(callsPath, '')
   const reportMissingExplicit = runCli('report', {
     env: {
@@ -2269,15 +2270,15 @@ exit 2
       FAKE_GH_CALLS: callsPath,
       FAKE_EXPECTED_PR: '54',
       GITHUB_REF: 'refs/pull/54/merge',
-      CODEX_REVIEW_LIVE_HEAD_SHA: headSha
+      PR_REVIEW_LIVE_HEAD_SHA: headSha
     },
     conclusionDir: directory
   })
   assert.equal(reportMissingExplicit.result.status, 1)
-  assert.match(reportMissingExplicit.result.stderr, /CODEX_REVIEW_PULL_NUMBER is missing/)
+  assert.match(reportMissingExplicit.result.stderr, /PR_REVIEW_PULL_NUMBER is missing/)
   assert.deepEqual(fs.readFileSync(callsPath, 'utf8').trim().split('\n').filter(Boolean), [])
 
-  // report 收到非法 CODEX_REVIEW_PULL_NUMBER（0 / bad）即使 ref 合法也直接失败，且零 gh 调用。
+  // report 收到非法 PR_REVIEW_PULL_NUMBER（0 / bad）即使 ref 合法也直接失败，且零 gh 调用。
   for (const invalidPull of ['0', 'bad']) {
     fs.writeFileSync(callsPath, '')
     const reportInvalid = runCli('report', {
@@ -2285,7 +2286,7 @@ exit 2
         PATH: prependPath(bin),
         FAKE_GH_CALLS: callsPath,
         FAKE_EXPECTED_PR: '54',
-        CODEX_REVIEW_PULL_NUMBER: invalidPull,
+        PR_REVIEW_PULL_NUMBER: invalidPull,
         GITHUB_REF: 'refs/pull/54/merge'
       },
       conclusionDir: directory
@@ -2295,14 +2296,14 @@ exit 2
     assert.deepEqual(fs.readFileSync(callsPath, 'utf8').trim().split('\n').filter(Boolean), [])
   }
 
-  // report 同时收到 CODEX_REVIEW_PULL_NUMBER=77 与 GITHUB_REF=refs/pull/54/merge：严格 fake gh 验证全部请求落在 PR 77。
+  // report 同时收到 PR_REVIEW_PULL_NUMBER=77 与 GITHUB_REF=refs/pull/54/merge：严格 fake gh 验证全部请求落在 PR 77。
   fs.writeFileSync(callsPath, '')
   const reportConflict = runCli('report', {
     env: {
       PATH: prependPath(bin),
       FAKE_GH_CALLS: callsPath,
       FAKE_EXPECTED_PR: '77',
-      CODEX_REVIEW_PULL_NUMBER: '77',
+      PR_REVIEW_PULL_NUMBER: '77',
       GITHUB_REF: 'refs/pull/54/merge'
     },
     conclusionDir: directory
@@ -2371,13 +2372,13 @@ exit 2
   const parsed = parseReviewFindings(
     JSON.stringify({
       summary: '把审查契约补上覆盖清单。',
-      coverage: { inspected: [' .github/scripts/codex-review.mjs ', 'docs/agents/review.md'], uncovered: [] },
+      coverage: { inspected: [' .github/scripts/pr-review.mjs ', 'docs/agents/review.md'], uncovered: [] },
       findings: []
     })
   )
   assert.deepEqual(
     parsed.coverage,
-    { inspected: ['.github/scripts/codex-review.mjs', 'docs/agents/review.md'], uncovered: [] },
+    { inspected: ['.github/scripts/pr-review.mjs', 'docs/agents/review.md'], uncovered: [] },
     'coverage entries are trimmed and kept in order'
   )
   assert.equal(
@@ -2499,9 +2500,9 @@ exit 2
 
 {
   // 独立 Rubric（review-direct.md）、Schema（含非阻断 advisory）与门禁纪律（docs/agents/review.md）契约核对。
-  const prompt = fs.readFileSync(path.join(import.meta.dirname, '../codex/prompts/review-direct.md'), 'utf8')
+  const prompt = fs.readFileSync(path.join(import.meta.dirname, '../pr-review/prompts/review-direct.md'), 'utf8')
   assert.ok(
-    !fs.existsSync(path.join(import.meta.dirname, '../codex/prompts/review.md')),
+    !fs.existsSync(path.join(import.meta.dirname, '../pr-review/prompts/review.md')),
     'legacy prompts/review.md must stay deleted'
   )
   for (const phrase of [
@@ -2516,7 +2517,7 @@ exit 2
     assert.ok(prompt.includes(phrase), `review-direct.md must mention ${phrase}`)
   }
   const schema = JSON.parse(
-    fs.readFileSync(path.join(import.meta.dirname, '../codex/schemas/review-findings.schema.json'), 'utf8')
+    fs.readFileSync(path.join(import.meta.dirname, '../pr-review/schemas/review-findings.schema.json'), 'utf8')
   )
   assert.deepEqual(
     schema.required,
@@ -2754,10 +2755,10 @@ exit 2
   // 的归属由 validateIncrementalBaseline 的 scope 交叉核对行为化承担（excluded_pathspecs
   // 不匹配即拒绝复用，见上方 /scope/ 用例），不经配方镜像证明。
   const env = {
-    CODEX_RESPONSES_ENDPOINT: 'e',
-    CODEX_REVIEW_MODEL: 'm',
-    CODEX_REVIEW_EFFORT: 'high',
-    CODEX_REVIEW_API_KEY: 'k'
+    PR_REVIEW_ENDPOINT: 'e',
+    PR_REVIEW_MODEL: 'm',
+    PR_REVIEW_EFFORT: 'high',
+    PR_REVIEW_API_KEY: 'k'
   }
   const { config } = inspectConfig(env)
   assert.equal(
@@ -2766,7 +2767,7 @@ exit 2
     'the same environment must derive the same fingerprint'
   )
   assert.notEqual(
-    inspectConfig({ ...env, CODEX_REVIEW_EFFORT: 'low' }).config.fingerprint,
+    inspectConfig({ ...env, PR_REVIEW_EFFORT: 'low' }).config.fingerprint,
     config.fingerprint,
     'changing a review input must change the fingerprint'
   )
@@ -2778,12 +2779,12 @@ exit 2
   writeConfig(directory)
   const runValidate = () =>
     runCli('validate', {
-      env: { CODEX_REVIEW_HEAD_SHA: headSha, CODEX_REVIEW_BASE_SHA: otherSha, CODEX_REVIEW_STEP_OUTCOME: 'success' },
+      env: { PR_REVIEW_HEAD_SHA: headSha, PR_REVIEW_BASE_SHA: otherSha, PR_REVIEW_STEP_OUTCOME: 'success' },
       conclusionDir: directory
     })
   const metaAfter = () => JSON.parse(fs.readFileSync(path.join(directory, 'review-meta.json'), 'utf8'))
   const writeOutput = payload => {
-    fs.writeFileSync(path.join(directory, 'codex-final-message.json'), JSON.stringify(payload))
+    fs.writeFileSync(path.join(directory, 'pr-review-final-message.json'), JSON.stringify(payload))
     for (const name of ['review-meta.json', 'review-findings.json'])
       fs.rmSync(path.join(directory, name), { force: true })
   }
@@ -2907,7 +2908,7 @@ exit 2
   assert.equal(metaAfter().status, 'reviewed', 'an empty diff needs no coverage evidence')
 
   // 复用路径的兜底：即使别的写入口塞进一份没有覆盖清单的旧结论，也不能让它变绿。
-  fs.rmSync(path.join(directory, 'codex-final-message.json'), { force: true })
+  fs.rmSync(path.join(directory, 'pr-review-final-message.json'), { force: true })
   fs.writeFileSync(
     path.join(directory, 'review-scope.json'),
     JSON.stringify({ empty_diff: false, diff_bytes: 4096, changed_paths: ['src/app.ts'] })
@@ -3046,9 +3047,9 @@ exit 2
     fs.writeFileSync(outputFile, '')
 
     const diffText = [
-      'diff --git a/.github/scripts/codex-review.mjs b/.github/scripts/codex-review.mjs',
-      '--- a/.github/scripts/codex-review.mjs',
-      '+++ b/.github/scripts/codex-review.mjs',
+      'diff --git a/.github/scripts/pr-review.mjs b/.github/scripts/pr-review.mjs',
+      '--- a/.github/scripts/pr-review.mjs',
+      '+++ b/.github/scripts/pr-review.mjs',
       '@@ -1 +1 @@',
       '-const oldVal = 1',
       '+const newVal = 2',
@@ -3064,7 +3065,7 @@ exit 2
     const fakeGit = (_name, args) => {
       if (args[0] === 'merge-base') return `${otherSha}\n`
       if (args[0] === 'diff' && args.includes('--name-only')) {
-        return 'packages/web-ui/src/button.ts\u0000.github/scripts/codex-review.mjs\u0000'
+        return 'packages/web-ui/src/button.ts\u0000.github/scripts/pr-review.mjs\u0000'
       }
       if (args[0] === 'diff') return diffText
       return ''
@@ -3072,8 +3073,8 @@ exit 2
 
     const env = {
       RUNNER_TEMP: tempRoot,
-      CODEX_REVIEW_BASE_SHA: otherSha,
-      CODEX_REVIEW_HEAD_SHA: headSha,
+      PR_REVIEW_BASE_SHA: otherSha,
+      PR_REVIEW_HEAD_SHA: headSha,
       GITHUB_OUTPUT: outputFile
     }
 
@@ -3081,7 +3082,7 @@ exit 2
     assert.equal('impactAnalysis' in prepared, false, 'commandPrepare must not run redundant repo-query')
 
     const scope = JSON.parse(fs.readFileSync(scopePath(env), 'utf8'))
-    assert.deepEqual(scope.changed_paths, ['packages/web-ui/src/button.ts', '.github/scripts/codex-review.mjs'])
+    assert.deepEqual(scope.changed_paths, ['packages/web-ui/src/button.ts', '.github/scripts/pr-review.mjs'])
     assert.equal('preloaded_paths' in scope, false, 'scope must not include dead preloaded_paths')
     assert.equal('preload_bytes' in scope, false, 'scope must not include dead preload_bytes')
     assert.ok(Array.isArray(scope.routed_skills))
@@ -3124,7 +3125,7 @@ exit 2
   // error 的四种故障码各有各的下一步，一刀切文案会把「改后台」推给只想重跑的读者。
   const guidance = code =>
     renderOf(metaOf({ status: 'error', ...(code ? { error_code: code } : {}), error: 'the review failed' }))
-  assert.match(guidance('model_failed'), /先看 `Codex review` job 里 `Review pull request with Codex` 的日志/)
+  assert.match(guidance('model_failed'), /先看 `Codex review` job 里 `Review pull request` 的日志/)
   assert.match(guidance('model_failed'), /重跑整条 run/)
   assert.ok(
     !/检查 GitHub 后台的 secrets\/variables/.test(guidance('model_failed')),
@@ -3437,8 +3438,8 @@ exit 2
 
 {
   // Skills 分流契约：review-direct.md 必须禁用实施流程型 skills、允许命中路由的审校类 skills，
-  // 并且明确覆写所有 skill 自带的输出格式；stage-codex-inputs 必须 stage repo-query 与自撰审校 SKILL.md。
-  const prompt = fs.readFileSync(path.join(import.meta.dirname, '../codex/prompts/review-direct.md'), 'utf8')
+  // 并且明确覆写所有 skill 自带的输出格式；stage-pr-review-inputs 必须 stage repo-query 与自撰审校 SKILL.md。
+  const prompt = fs.readFileSync(path.join(import.meta.dirname, '../pr-review/prompts/review-direct.md'), 'utf8')
   for (const forbidden of ['apps-sparse-checkout']) {
     assert.ok(prompt.includes(forbidden), `review-direct.md must explicitly forbid workflow skill ${forbidden}`)
   }
@@ -3457,7 +3458,7 @@ exit 2
   assert.match(prompt, /忽略其内部输出格式与问候要求/)
 
   const stageAction = fs.readFileSync(
-    path.join(import.meta.dirname, '../actions/stage-codex-inputs/action.yml'),
+    path.join(import.meta.dirname, '../actions/stage-pr-review-inputs/action.yml'),
     'utf8'
   )
   for (const stagedSkillFile of [
@@ -3469,7 +3470,7 @@ exit 2
     '.agents/skills-vendored/emil-design-eng/SKILL.md',
     '.agents/skills-vendored/apple-design/SKILL.md'
   ]) {
-    assert.ok(stageAction.includes(stagedSkillFile), `stage-codex-inputs must stage ${stagedSkillFile}`)
+    assert.ok(stageAction.includes(stagedSkillFile), `stage-pr-review-inputs must stage ${stagedSkillFile}`)
   }
 }
 
@@ -3692,8 +3693,8 @@ exit 2
     }
     const env = {
       RUNNER_TEMP: tempRoot,
-      CODEX_REVIEW_BASE_SHA: headCommit,
-      CODEX_REVIEW_HEAD_SHA: headCommit,
+      PR_REVIEW_BASE_SHA: headCommit,
+      PR_REVIEW_HEAD_SHA: headCommit,
       GITHUB_OUTPUT: outputFile
     }
 
@@ -3753,9 +3754,9 @@ exit 2
   // 零增量短路复用在 Block === 0 与 Block > 0 时均原样保留结论并区分文案，非零净增量与异常基线回退。
   const trustedRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-trusted-fingerprint-'))
   try {
-    const directPromptFile = path.join(trustedRoot, 'codex/prompts/review-direct.md')
-    const schemaFile = path.join(trustedRoot, 'codex/schemas/review-findings.schema.json')
-    const turn1SchemaFile = path.join(trustedRoot, 'codex/schemas/review-turn1.schema.json')
+    const directPromptFile = path.join(trustedRoot, 'pr-review/prompts/review-direct.md')
+    const schemaFile = path.join(trustedRoot, 'pr-review/schemas/review-findings.schema.json')
+    const turn1SchemaFile = path.join(trustedRoot, 'pr-review/schemas/review-turn1.schema.json')
     fs.mkdirSync(path.dirname(directPromptFile), { recursive: true })
     fs.mkdirSync(path.dirname(schemaFile), { recursive: true })
     fs.writeFileSync(directPromptFile, '# Direct Review v1\n')
@@ -3792,17 +3793,17 @@ exit 2
 
     fs.writeFileSync(turn1SchemaFile, '{"type":"object","turn1":1}\n')
     const headerInspect = inspectConfig(
-      { ...configuredEnv, CODEX_REVIEW_EXTRA_HEADERS: '{"x-opencode-session":"codex-{{run_id}}"}' },
+      { ...configuredEnv, PR_REVIEW_EXTRA_HEADERS: '{"x-opencode-session":"codex-{{run_id}}"}' },
       { trustedRoot }
     )
     assert.notEqual(
       headerInspect.config.fingerprint,
       baseInspect.config.fingerprint,
-      'changing CODEX_REVIEW_EXTRA_HEADERS must change config.fingerprint'
+      'changing PR_REVIEW_EXTRA_HEADERS must change config.fingerprint'
     )
     assert.ok(
       !JSON.stringify(headerInspect.config).includes('x-opencode-session'),
-      'CODEX_REVIEW_EXTRA_HEADERS must never be written into config snapshot'
+      'PR_REVIEW_EXTRA_HEADERS must never be written into config snapshot'
     )
 
     // 任一可信契约文件缺失时 fail-closed 返回空指纹，即使上一轮也是空指纹也拒绝增量基线复用。
@@ -3910,20 +3911,20 @@ exit 2
       )
     }
 
-    const priorDir = path.join(tempRoot, 'codex-review-prior')
-    const conclusionDir = path.join(tempRoot, 'codex-review')
+    const priorDir = path.join(tempRoot, 'pr-review-prior')
+    const conclusionDir = path.join(tempRoot, 'pr-review')
     const outputFile = path.join(tempRoot, 'output')
     const runPrepInc = overrides => {
       fs.rmSync(conclusionDir, { recursive: true, force: true })
       fs.writeFileSync(outputFile, '')
       const env = testEnv({
         RUNNER_TEMP: tempRoot,
-        CODEX_REVIEW_PRIOR_DIR: priorDir,
-        CODEX_REVIEW_CONCLUSION_DIR: conclusionDir,
-        CODEX_REVIEW_BASE_SHA: advancedBase,
-        CODEX_REVIEW_HEAD_SHA: syncedPrHead,
-        CODEX_REVIEW_PRIOR_HEAD_SHA: prHead1,
-        CODEX_REVIEW_PRIOR_RUN_ID: '8801',
+        PR_REVIEW_PRIOR_DIR: priorDir,
+        PR_REVIEW_CONCLUSION_DIR: conclusionDir,
+        PR_REVIEW_BASE_SHA: advancedBase,
+        PR_REVIEW_HEAD_SHA: syncedPrHead,
+        PR_REVIEW_PRIOR_HEAD_SHA: prHead1,
+        PR_REVIEW_PRIOR_RUN_ID: '8801',
         GITHUB_OUTPUT: outputFile,
         ...overrides
       })
@@ -3982,9 +3983,9 @@ exit 2
     const cleanValidated = runCli('validate', {
       env: {
         RUNNER_TEMP: tempRoot,
-        CODEX_REVIEW_BASE_SHA: advancedBase,
-        CODEX_REVIEW_HEAD_SHA: syncedPrHead,
-        CODEX_REVIEW_STEP_OUTCOME: 'skipped'
+        PR_REVIEW_BASE_SHA: advancedBase,
+        PR_REVIEW_HEAD_SHA: syncedPrHead,
+        PR_REVIEW_STEP_OUTCOME: 'skipped'
       },
       conclusionDir
     })
@@ -4006,7 +4007,7 @@ exit 2
         config: { fingerprint: realFingerprint }
       })
     )
-    const cleanGate = runCli('gate', { env: { CODEX_REVIEW_LIVE_HEAD_SHA: syncedPrHead }, conclusionDir })
+    const cleanGate = runCli('gate', { env: { PR_REVIEW_LIVE_HEAD_SHA: syncedPrHead }, conclusionDir })
     assert.equal(cleanGate.result.status, 0, 'zero-diff reuse with Block 0 passes the gate')
     const cleanComment = renderConclusion({
       conclusion: deriveConclusion({
@@ -4035,7 +4036,7 @@ exit 2
         review_lineage: [{ head_sha: baseSha, findings: [], resolutions: [] }]
       }
     })
-    const blockReuse = runPrepInc({ CODEX_REVIEW_PRIOR_RUN_ID: '8802' })
+    const blockReuse = runPrepInc({ PR_REVIEW_PRIOR_RUN_ID: '8802' })
     assert.equal(blockReuse.outcome.incremental, true)
     assert.equal(blockReuse.outcome.reused, true)
     assert.match(blockReuse.outputs, new RegExp(`^review_start_sha=${prHead1}$`, 'mu'))
@@ -4046,9 +4047,9 @@ exit 2
     const blockValidated = runCli('validate', {
       env: {
         RUNNER_TEMP: tempRoot,
-        CODEX_REVIEW_BASE_SHA: advancedBase,
-        CODEX_REVIEW_HEAD_SHA: syncedPrHead,
-        CODEX_REVIEW_STEP_OUTCOME: 'skipped'
+        PR_REVIEW_BASE_SHA: advancedBase,
+        PR_REVIEW_HEAD_SHA: syncedPrHead,
+        PR_REVIEW_STEP_OUTCOME: 'skipped'
       },
       conclusionDir
     })
@@ -4067,7 +4068,7 @@ exit 2
         config: { fingerprint: realFingerprint }
       })
     )
-    const blockGate = runCli('gate', { env: { CODEX_REVIEW_LIVE_HEAD_SHA: syncedPrHead }, conclusionDir })
+    const blockGate = runCli('gate', { env: { PR_REVIEW_LIVE_HEAD_SHA: syncedPrHead }, conclusionDir })
     assert.equal(blockGate.result.status, 1, 'zero-diff reuse carrying prior Block must still block merge')
     const blockComment = renderConclusion({
       conclusion: deriveConclusion({
@@ -4088,7 +4089,7 @@ exit 2
     git('add', '.')
     commit('post-sync edit')
     const postSyncHead = git('rev-parse', 'HEAD').trim()
-    const nonZeroInc = runPrepInc({ CODEX_REVIEW_HEAD_SHA: postSyncHead })
+    const nonZeroInc = runPrepInc({ PR_REVIEW_HEAD_SHA: postSyncHead })
     assert.equal(nonZeroInc.outcome.incremental, true)
     assert.equal(nonZeroInc.outcome.reused, false)
     assert.match(nonZeroInc.outputs, /^reused=false$/mu)
@@ -4123,8 +4124,8 @@ exit 2
     )
     const resolvedConflictHead = git('rev-parse', 'HEAD').trim()
     const conflictFallback = runPrepInc({
-      CODEX_REVIEW_BASE_SHA: conflictBase,
-      CODEX_REVIEW_HEAD_SHA: resolvedConflictHead
+      PR_REVIEW_BASE_SHA: conflictBase,
+      PR_REVIEW_HEAD_SHA: resolvedConflictHead
     })
     assert.equal(conflictFallback.outcome.incremental, false)
     assert.equal(conflictFallback.outcome.reused, false)
@@ -4237,7 +4238,7 @@ exit 2
   // 3. commandRun + validate 端到端集成（正常 reviewed、model_failed 诊断落盘、复用透传）
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-direct-validate-'))
   try {
-    const conclusionDir = path.join(tempRoot, 'codex-review')
+    const conclusionDir = path.join(tempRoot, 'pr-review')
     fs.mkdirSync(conclusionDir, { recursive: true })
     const summaryFile = path.join(tempRoot, 'summary.md')
     fs.writeFileSync(summaryFile, '')
@@ -4278,12 +4279,12 @@ exit 2
 
     const runEnv = {
       RUNNER_TEMP: tempRoot,
-      CODEX_REVIEW_BASE_SHA: otherSha,
-      CODEX_REVIEW_HEAD_SHA: headSha,
-      CODEX_REVIEW_API_KEY: 'sk-direct-secret-999',
-      CODEX_RESPONSES_ENDPOINT: 'https://gateway.example/v1',
-      CODEX_REVIEW_MODEL: 'deepseek-v4.1-flash',
-      CODEX_REVIEW_EFFORT: 'high'
+      PR_REVIEW_BASE_SHA: otherSha,
+      PR_REVIEW_HEAD_SHA: headSha,
+      PR_REVIEW_API_KEY: 'sk-direct-secret-999',
+      PR_REVIEW_ENDPOINT: 'https://gateway.example/v1',
+      PR_REVIEW_MODEL: 'deepseek-v4.1-flash',
+      PR_REVIEW_EFFORT: 'high'
     }
 
     const okRun = await commandRun({
@@ -4308,18 +4309,18 @@ exit 2
     assert.equal(okRun.ok, true)
     assert.equal(fs.existsSync(directRuntimePath(runEnv)), true)
 
-    const validateOk = spawnSync(process.execPath, [path.join(import.meta.dirname, 'codex-review.mjs'), 'validate'], {
+    const validateOk = spawnSync(process.execPath, [path.join(import.meta.dirname, 'pr-review.mjs'), 'validate'], {
       encoding: 'utf8',
       env: {
         ...testEnv(),
         RUNNER_TEMP: tempRoot,
-        CODEX_REVIEW_BASE_SHA: otherSha,
-        CODEX_REVIEW_HEAD_SHA: headSha,
+        PR_REVIEW_BASE_SHA: otherSha,
+        PR_REVIEW_HEAD_SHA: headSha,
         GITHUB_STEP_SUMMARY: summaryFile
       }
     })
     assert.equal(validateOk.status, 0, validateOk.stderr)
-    assert.match(validateOk.stderr, /codex-review metrics: engine=direct-responses-api calls=1 turns=1/)
+    assert.match(validateOk.stderr, /pr-review metrics: engine=direct-responses-api calls=1 turns=1/)
     const reviewedMeta = JSON.parse(fs.readFileSync(path.join(conclusionDir, 'review-meta.json'), 'utf8'))
     assert.equal(reviewedMeta.status, 'reviewed')
     assert.equal(reviewedMeta.engine, 'direct-responses-api')
@@ -4330,23 +4331,19 @@ exit 2
     assert.ok(reviewedMeta.direct_preload_bytes > 0)
     assert.equal(reviewedMeta.direct_truncated_files, 0)
     assert.equal(reviewedMeta.uncovered_count, 1)
-    assert.match(fs.readFileSync(summaryFile, 'utf8'), /Codex direct review runtime/)
+    assert.match(fs.readFileSync(summaryFile, 'utf8'), /PR review direct runtime/)
 
     // 复用分支透传直调指标（reusedPath 存在时）
-    const validateReused = spawnSync(
-      process.execPath,
-      [path.join(import.meta.dirname, 'codex-review.mjs'), 'validate'],
-      {
-        encoding: 'utf8',
-        env: {
-          ...testEnv(),
-          RUNNER_TEMP: tempRoot,
-          CODEX_REVIEW_BASE_SHA: otherSha,
-          CODEX_REVIEW_HEAD_SHA: headSha,
-          CODEX_REVIEW_PRIOR_RUN_ID: '777'
-        }
+    const validateReused = spawnSync(process.execPath, [path.join(import.meta.dirname, 'pr-review.mjs'), 'validate'], {
+      encoding: 'utf8',
+      env: {
+        ...testEnv(),
+        RUNNER_TEMP: tempRoot,
+        PR_REVIEW_BASE_SHA: otherSha,
+        PR_REVIEW_HEAD_SHA: headSha,
+        PR_REVIEW_PRIOR_RUN_ID: '777'
       }
-    )
+    })
     assert.equal(validateReused.status, 0, validateReused.stderr)
     const reusedMeta = JSON.parse(fs.readFileSync(path.join(conclusionDir, 'review-meta.json'), 'utf8'))
     assert.equal(reusedMeta.reused_from, '777')
@@ -4373,20 +4370,16 @@ exit 2
     assert.equal(fs.existsSync(directErrorPath(runEnv)), true)
     assert.ok(!fs.readFileSync(directErrorPath(runEnv), 'utf8').includes('sk-direct-secret-999'))
 
-    const validateFailed = spawnSync(
-      process.execPath,
-      [path.join(import.meta.dirname, 'codex-review.mjs'), 'validate'],
-      {
-        encoding: 'utf8',
-        env: {
-          ...testEnv(),
-          RUNNER_TEMP: tempRoot,
-          CODEX_REVIEW_BASE_SHA: otherSha,
-          CODEX_REVIEW_HEAD_SHA: headSha,
-          CODEX_REVIEW_STEP_OUTCOME: 'failure'
-        }
+    const validateFailed = spawnSync(process.execPath, [path.join(import.meta.dirname, 'pr-review.mjs'), 'validate'], {
+      encoding: 'utf8',
+      env: {
+        ...testEnv(),
+        RUNNER_TEMP: tempRoot,
+        PR_REVIEW_BASE_SHA: otherSha,
+        PR_REVIEW_HEAD_SHA: headSha,
+        PR_REVIEW_STEP_OUTCOME: 'failure'
       }
-    )
+    })
     assert.equal(validateFailed.status, 0, validateFailed.stderr)
     const failedMeta = JSON.parse(fs.readFileSync(path.join(conclusionDir, 'review-meta.json'), 'utf8'))
     assert.equal(failedMeta.status, 'error')
@@ -4413,7 +4406,7 @@ exit 2
     assert.match(renderedFail, /- 模型 job 错误：<code>Responses API HTTP 503: gateway timeout \[REDACTED\]<\/code>/)
 
     // Block 1 回归：Turn 1 协议失败（缺 action 或 fetch_context 空请求）但正文恰好含合法 findings/coverage 时，
-    // commandRun 绝不写 codex-final-message.json，commandValidate 必须落 unreviewed，不能假绿。
+    // commandRun 绝不写 pr-review-final-message.json，commandValidate 必须落 unreviewed，不能假绿。
     for (const badPayload of [
       {
         coverage: { inspected: [sampleFile], uncovered: [] },
@@ -4442,26 +4435,22 @@ exit 2
       assert.equal(badRun.kind, 'unusable_or_missing_coverage')
       assert.equal(badRun.errorCode, 'unusable_output')
       assert.equal(
-        fs.existsSync(path.join(tempRoot, 'codex-final-message.json')),
+        fs.existsSync(path.join(tempRoot, 'pr-review-final-message.json')),
         false,
-        'unusable_or_missing_coverage must not write codex-final-message.json'
+        'unusable_or_missing_coverage must not write pr-review-final-message.json'
       )
       assert.equal(fs.existsSync(directUnusablePath(runEnv)), true)
 
-      const validateBad = spawnSync(
-        process.execPath,
-        [path.join(import.meta.dirname, 'codex-review.mjs'), 'validate'],
-        {
-          encoding: 'utf8',
-          env: {
-            ...testEnv(),
-            RUNNER_TEMP: tempRoot,
-            CODEX_REVIEW_BASE_SHA: otherSha,
-            CODEX_REVIEW_HEAD_SHA: headSha,
-            CODEX_REVIEW_STEP_OUTCOME: 'success'
-          }
+      const validateBad = spawnSync(process.execPath, [path.join(import.meta.dirname, 'pr-review.mjs'), 'validate'], {
+        encoding: 'utf8',
+        env: {
+          ...testEnv(),
+          RUNNER_TEMP: tempRoot,
+          PR_REVIEW_BASE_SHA: otherSha,
+          PR_REVIEW_HEAD_SHA: headSha,
+          PR_REVIEW_STEP_OUTCOME: 'success'
         }
-      )
+      })
       assert.equal(validateBad.status, 0, validateBad.stderr)
       const badMeta = JSON.parse(fs.readFileSync(path.join(conclusionDir, 'review-meta.json'), 'utf8'))
       assert.equal(badMeta.status, 'unreviewed')
@@ -4492,18 +4481,18 @@ exit 2
     })
     assert.equal(missingCovRun.kind, 'unusable_or_missing_coverage')
     assert.equal(missingCovRun.errorCode, 'missing_coverage')
-    assert.equal(fs.existsSync(path.join(tempRoot, 'codex-final-message.json')), false)
+    assert.equal(fs.existsSync(path.join(tempRoot, 'pr-review-final-message.json')), false)
     const validateMissingCov = spawnSync(
       process.execPath,
-      [path.join(import.meta.dirname, 'codex-review.mjs'), 'validate'],
+      [path.join(import.meta.dirname, 'pr-review.mjs'), 'validate'],
       {
         encoding: 'utf8',
         env: {
           ...testEnv(),
           RUNNER_TEMP: tempRoot,
-          CODEX_REVIEW_BASE_SHA: otherSha,
-          CODEX_REVIEW_HEAD_SHA: headSha,
-          CODEX_REVIEW_STEP_OUTCOME: 'success'
+          PR_REVIEW_BASE_SHA: otherSha,
+          PR_REVIEW_HEAD_SHA: headSha,
+          PR_REVIEW_STEP_OUTCOME: 'success'
         }
       }
     )
@@ -4534,21 +4523,21 @@ exit 2
 
     // 2.1 commandValidate 对 cancelled 与 skipped 必须落 status=error, error_code=model_failed 且不触发 auto-retry
     for (const abortedOutcome of ['cancelled', 'skipped']) {
-      fs.rmSync(path.join(tempRoot, 'codex-final-message.json'), { force: true })
+      fs.rmSync(path.join(tempRoot, 'pr-review-final-message.json'), { force: true })
       fs.rmSync(directUnusablePath(runEnv), { force: true })
       fs.rmSync(path.join(conclusionDir, 'review-findings.json'), { force: true })
       fs.rmSync(path.join(conclusionDir, 'review-meta.json'), { force: true })
       const validateAborted = spawnSync(
         process.execPath,
-        [path.join(import.meta.dirname, 'codex-review.mjs'), 'validate'],
+        [path.join(import.meta.dirname, 'pr-review.mjs'), 'validate'],
         {
           encoding: 'utf8',
           env: {
             ...testEnv(),
             RUNNER_TEMP: tempRoot,
-            CODEX_REVIEW_BASE_SHA: otherSha,
-            CODEX_REVIEW_HEAD_SHA: headSha,
-            CODEX_REVIEW_STEP_OUTCOME: abortedOutcome
+            PR_REVIEW_BASE_SHA: otherSha,
+            PR_REVIEW_HEAD_SHA: headSha,
+            PR_REVIEW_STEP_OUTCOME: abortedOutcome
           }
         }
       )
@@ -4593,15 +4582,15 @@ exit 2
     assert.deepEqual(sanitizedRun.runtime.output_sanitized, ['reasoning-block'])
     const validateSanitized = spawnSync(
       process.execPath,
-      [path.join(import.meta.dirname, 'codex-review.mjs'), 'validate'],
+      [path.join(import.meta.dirname, 'pr-review.mjs'), 'validate'],
       {
         encoding: 'utf8',
         env: {
           ...testEnv(),
           RUNNER_TEMP: tempRoot,
-          CODEX_REVIEW_BASE_SHA: otherSha,
-          CODEX_REVIEW_HEAD_SHA: headSha,
-          CODEX_REVIEW_STEP_OUTCOME: 'success'
+          PR_REVIEW_BASE_SHA: otherSha,
+          PR_REVIEW_HEAD_SHA: headSha,
+          PR_REVIEW_STEP_OUTCOME: 'success'
         }
       }
     )
@@ -4623,23 +4612,23 @@ exit 2
     // 2.2 commandRun 前置准备异常（如损坏 review-scope.json）：外层捕获、脱敏写 errorFile 并打印 CODEX_DIRECT_ERROR:
     const brokenTemp = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-direct-broken-'))
     try {
-      const brokenDir = path.join(brokenTemp, 'codex-review')
+      const brokenDir = path.join(brokenTemp, 'pr-review')
       fs.mkdirSync(brokenDir, { recursive: true })
       fs.writeFileSync(path.join(brokenDir, 'review-scope.json'), '{not-valid-json')
-      const brokenRun = spawnSync(process.execPath, [path.join(import.meta.dirname, 'codex-review.mjs'), 'run'], {
+      const brokenRun = spawnSync(process.execPath, [path.join(import.meta.dirname, 'pr-review.mjs'), 'run'], {
         encoding: 'utf8',
         env: {
           ...testEnv(),
           RUNNER_TEMP: brokenTemp,
-          CODEX_REVIEW_API_KEY: 'sk-topsecret-broken-key',
-          CODEX_RESPONSES_ENDPOINT: 'https://api.example/v1',
-          CODEX_REVIEW_MODEL: 'gpt-test'
+          PR_REVIEW_API_KEY: 'sk-topsecret-broken-key',
+          PR_REVIEW_ENDPOINT: 'https://api.example/v1',
+          PR_REVIEW_MODEL: 'gpt-test'
         }
       })
       assert.equal(brokenRun.status, 1)
       assert.match(brokenRun.stderr, /CODEX_DIRECT_ERROR:/)
       assert.ok(!brokenRun.stderr.includes('sk-topsecret-broken-key'))
-      const persistedErr = fs.readFileSync(path.join(brokenTemp, 'codex-review-engine-error.txt'), 'utf8').trim()
+      const persistedErr = fs.readFileSync(path.join(brokenTemp, 'pr-review-engine-error.txt'), 'utf8').trim()
       assert.ok(persistedErr.length > 0)
       assert.ok(!persistedErr.includes('sk-topsecret-broken-key'))
     } finally {
@@ -4660,7 +4649,7 @@ exit 2
     assert.ok(preflightRt.summaries.some(text => text.includes('incomplete')))
 
     const resolveRt = createMemoryActionsRuntime({
-      env: { GITHUB_REPOSITORY: 'owner/mono', CODEX_REVIEW_HEAD_SHA: 'b'.repeat(40) }
+      env: { GITHUB_REPOSITORY: 'owner/mono', PR_REVIEW_HEAD_SHA: 'b'.repeat(40) }
     })
     commandResolvePull({
       runtime: resolveRt,
@@ -4670,7 +4659,7 @@ exit 2
     assert.equal(resolveRt.outputs.pull_state, 'open')
 
     const priorRt = createMemoryActionsRuntime({
-      env: { GITHUB_REPOSITORY: 'owner/mono', GITHUB_RUN_ID: '200', CODEX_REVIEW_HEAD_SHA: 'b'.repeat(40) }
+      env: { GITHUB_REPOSITORY: 'owner/mono', GITHUB_RUN_ID: '200', PR_REVIEW_HEAD_SHA: 'b'.repeat(40) }
     })
     commandPriorRun({
       runtime: priorRt,
@@ -4682,8 +4671,8 @@ exit 2
       env: {
         GITHUB_REPOSITORY: 'owner/mono',
         RUNNER_TEMP: temp,
-        CODEX_REVIEW_PULL_NUMBER: '55',
-        CODEX_REVIEW_LIVE_HEAD_SHA: 'b'.repeat(40)
+        PR_REVIEW_PULL_NUMBER: '55',
+        PR_REVIEW_LIVE_HEAD_SHA: 'b'.repeat(40)
       }
     })
     const gateStatus = commandGate({ runtime: gateRt, adapter: {} })
@@ -4695,7 +4684,7 @@ exit 2
       env: {
         GITHUB_REPOSITORY: 'owner/mono',
         RUNNER_TEMP: temp,
-        CODEX_REVIEW_PULL_NUMBER: '55'
+        PR_REVIEW_PULL_NUMBER: '55'
       }
     })
     commandReport({
@@ -4725,8 +4714,8 @@ exit 2
       env: {
         GITHUB_REPOSITORY: 'owner/mono',
         RUNNER_TEMP: temp,
-        CODEX_REVIEW_PULL_NUMBER: '56',
-        CODEX_REVIEW_CONCLUSION_DIR: mergedDir
+        PR_REVIEW_PULL_NUMBER: '56',
+        PR_REVIEW_CONCLUSION_DIR: mergedDir
       }
     })
     commandReport({
@@ -4760,8 +4749,8 @@ exit 2
       env: {
         GITHUB_REPOSITORY: 'owner/mono',
         RUNNER_TEMP: temp,
-        CODEX_REVIEW_PULL_NUMBER: '57',
-        CODEX_REVIEW_CONCLUSION_DIR: mergedDir
+        PR_REVIEW_PULL_NUMBER: '57',
+        PR_REVIEW_CONCLUSION_DIR: mergedDir
       }
     })
     commandReport({
@@ -4840,8 +4829,8 @@ exit 2
       env: {
         GITHUB_REPOSITORY: 'owner/mono',
         RUNNER_TEMP: temp,
-        CODEX_REVIEW_PULL_NUMBER: '88',
-        CODEX_REVIEW_CONCLUSION_DIR: dir
+        PR_REVIEW_PULL_NUMBER: '88',
+        PR_REVIEW_CONCLUSION_DIR: dir
       }
     })
     const strictStatus = commandGate({
@@ -4857,8 +4846,8 @@ exit 2
       env: {
         GITHUB_REPOSITORY: 'owner/mono',
         RUNNER_TEMP: temp,
-        CODEX_REVIEW_PULL_NUMBER: '88',
-        CODEX_REVIEW_CONCLUSION_DIR: dir
+        PR_REVIEW_PULL_NUMBER: '88',
+        PR_REVIEW_CONCLUSION_DIR: dir
       }
     })
     const normalStatus = commandGate({
@@ -4874,9 +4863,9 @@ exit 2
       env: {
         GITHUB_REPOSITORY: 'owner/mono',
         RUNNER_TEMP: temp,
-        CODEX_REVIEW_PULL_NUMBER: '88',
-        CODEX_REVIEW_RUN_CONCLUSION: 'success',
-        CODEX_REVIEW_CONCLUSION_DIR: dir
+        PR_REVIEW_PULL_NUMBER: '88',
+        PR_REVIEW_RUN_CONCLUSION: 'success',
+        PR_REVIEW_CONCLUSION_DIR: dir
       }
     })
     commandReport({
@@ -4921,8 +4910,8 @@ exit 2
       env: {
         GITHUB_REPOSITORY: 'owner/mono',
         RUNNER_TEMP: temp,
-        CODEX_REVIEW_PULL_NUMBER: '88',
-        CODEX_REVIEW_CONCLUSION_DIR: dir
+        PR_REVIEW_PULL_NUMBER: '88',
+        PR_REVIEW_CONCLUSION_DIR: dir
       }
     })
     const cleanStatus = commandGate({
@@ -4953,16 +4942,19 @@ exit 2
   // 2. loadOverrideMaintainers: fail-closed 校验
   const tmpTrusted = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-override-maintainers-'))
   try {
-    fs.mkdirSync(path.join(tmpTrusted, 'codex'), { recursive: true })
+    fs.mkdirSync(path.join(tmpTrusted, 'pr-review'), { recursive: true })
     assert.equal(loadOverrideMaintainers(tmpTrusted), null)
     fs.writeFileSync(
-      path.join(tmpTrusted, 'codex', 'override-maintainers.json'),
+      path.join(tmpTrusted, 'pr-review', 'override-maintainers.json'),
       JSON.stringify({ user_ids: [101, 202] })
     )
     assert.deepEqual([...loadOverrideMaintainers(tmpTrusted).ids], [101, 202])
-    fs.writeFileSync(path.join(tmpTrusted, 'codex', 'override-maintainers.json'), '{bad json')
+    fs.writeFileSync(path.join(tmpTrusted, 'pr-review', 'override-maintainers.json'), '{bad json')
     assert.throws(() => loadOverrideMaintainers(tmpTrusted), /invalid override-maintainers\.json/)
-    fs.writeFileSync(path.join(tmpTrusted, 'codex', 'override-maintainers.json'), JSON.stringify({ user_ids: ['101'] }))
+    fs.writeFileSync(
+      path.join(tmpTrusted, 'pr-review', 'override-maintainers.json'),
+      JSON.stringify({ user_ids: ['101'] })
+    )
     assert.throws(() => loadOverrideMaintainers(tmpTrusted), /positive safe integers/)
   } finally {
     fs.rmSync(tmpTrusted, { recursive: true, force: true })
@@ -5112,7 +5104,7 @@ exit 2
     runUrl: 'https://github.com/owner/mono/actions/runs/999'
   })
   assert.ok(
-    blockedBody.includes(`/codex-override ${sha40}`),
+    blockedBody.includes(`/pr-review-override ${sha40}`),
     'blocked report must render full 40-char override template'
   )
   assert.ok(blockedBody.includes('https://github.com/owner/mono/actions/runs/999'))
@@ -5149,16 +5141,16 @@ exit 2
   }
   const rtOk = noopRuntime({
     GITHUB_REPOSITORY: 'owner/mono',
-    CODEX_REVIEW_PULL_NUMBER: '798',
-    CODEX_REVIEW_HEAD_SHA: sha40
+    PR_REVIEW_PULL_NUMBER: '798',
+    PR_REVIEW_HEAD_SHA: sha40
   })
   commandVerifyNoAutomerge({ runtime: rtOk, adapter: { pull: () => livePull } })
   assert.equal(rtOk.getExitCode(), 0)
 
   const rtBlocked = noopRuntime({
     GITHUB_REPOSITORY: 'owner/mono',
-    CODEX_REVIEW_PULL_NUMBER: '798',
-    CODEX_REVIEW_HEAD_SHA: sha40
+    PR_REVIEW_PULL_NUMBER: '798',
+    PR_REVIEW_HEAD_SHA: sha40
   })
   commandVerifyNoAutomerge({
     runtime: rtBlocked,
@@ -5264,13 +5256,13 @@ exit 2
 
     const rtGate = noopRuntime({
       GITHUB_REPOSITORY: 'owner/mono',
-      CODEX_REVIEW_PULL_NUMBER: '798',
-      CODEX_REVIEW_HEAD_SHA: sha40,
-      CODEX_REVIEW_BASE_REF: 'main',
-      CODEX_REVIEW_TRUSTED_BASE_SHA: other40,
-      CODEX_REVIEW_CONCLUSION_DIR: conclusionDir,
-      CODEX_REVIEW_DECISION_DIR: decisionDir,
-      CODEX_REVIEW_TRUSTED_ROOT: trustedDir
+      PR_REVIEW_PULL_NUMBER: '798',
+      PR_REVIEW_HEAD_SHA: sha40,
+      PR_REVIEW_BASE_REF: 'main',
+      PR_REVIEW_TRUSTED_BASE_SHA: other40,
+      PR_REVIEW_CONCLUSION_DIR: conclusionDir,
+      PR_REVIEW_DECISION_DIR: decisionDir,
+      PR_REVIEW_TRUSTED_ROOT: trustedDir
     })
     const gateStatus = commandGate({
       runtime: rtGate,
@@ -5306,13 +5298,13 @@ exit 2
     fs.writeFileSync(path.join(conclusionNoTsDir, 'review-meta.json'), JSON.stringify(metaNoTs))
     const rtGateNoTs = noopRuntime({
       GITHUB_REPOSITORY: 'owner/mono',
-      CODEX_REVIEW_PULL_NUMBER: '798',
-      CODEX_REVIEW_HEAD_SHA: sha40,
-      CODEX_REVIEW_BASE_REF: 'main',
-      CODEX_REVIEW_TRUSTED_BASE_SHA: other40,
-      CODEX_REVIEW_CONCLUSION_DIR: conclusionNoTsDir,
-      CODEX_REVIEW_DECISION_DIR: decisionNoTsDir,
-      CODEX_REVIEW_TRUSTED_ROOT: trustedDir
+      PR_REVIEW_PULL_NUMBER: '798',
+      PR_REVIEW_HEAD_SHA: sha40,
+      PR_REVIEW_BASE_REF: 'main',
+      PR_REVIEW_TRUSTED_BASE_SHA: other40,
+      PR_REVIEW_CONCLUSION_DIR: conclusionNoTsDir,
+      PR_REVIEW_DECISION_DIR: decisionNoTsDir,
+      PR_REVIEW_TRUSTED_ROOT: trustedDir
     })
     const gateNoTsStatus = commandGate({
       runtime: rtGateNoTs,
@@ -5331,9 +5323,9 @@ exit 2
     let postedComment = ''
     const rtReportOk = noopRuntime({
       GITHUB_REPOSITORY: 'owner/mono',
-      CODEX_REVIEW_PULL_NUMBER: '798',
-      CODEX_REVIEW_CONCLUSION_DIR: conclusionDir,
-      CODEX_REVIEW_DECISION_DIR: decisionDir,
+      PR_REVIEW_PULL_NUMBER: '798',
+      PR_REVIEW_CONCLUSION_DIR: conclusionDir,
+      PR_REVIEW_DECISION_DIR: decisionDir,
       WORKFLOW_RUN_ID: '999'
     })
     commandReport({
@@ -5354,9 +5346,9 @@ exit 2
     fs.writeFileSync(path.join(decisionDir, 'decision.json'), JSON.stringify({ ...writtenDecision, head_sha: other40 }))
     const rtReportMismatch = noopRuntime({
       GITHUB_REPOSITORY: 'owner/mono',
-      CODEX_REVIEW_PULL_NUMBER: '798',
-      CODEX_REVIEW_CONCLUSION_DIR: conclusionDir,
-      CODEX_REVIEW_DECISION_DIR: decisionDir,
+      PR_REVIEW_PULL_NUMBER: '798',
+      PR_REVIEW_CONCLUSION_DIR: conclusionDir,
+      PR_REVIEW_DECISION_DIR: decisionDir,
       WORKFLOW_RUN_ID: '999'
     })
     commandReport({
@@ -5671,7 +5663,7 @@ exit 2
   })
   assert.ok(reviewedBody.includes('非阻断建议（advisory，共 1 条，不影响自动合并）'))
   assert.equal(
-    (reviewedBody.match(/<!-- codex-review-conclusion /gu) ?? []).length,
+    (reviewedBody.match(/<!-- pr-review-conclusion /gu) ?? []).length,
     1,
     'advisory note must never inject a second conclusion marker'
   )
@@ -5722,21 +5714,21 @@ exit 2
   // P1：commandRun 落盘 review-spec.json 并在失败时脱敏 GH_TOKEN。
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-review-run-spec-'))
   try {
-    const conclusionDir = path.join(tempRoot, 'codex-review')
+    const conclusionDir = path.join(tempRoot, 'pr-review')
     const trustedDir = path.join(tempRoot, 'trusted/codex')
     fs.mkdirSync(conclusionDir, { recursive: true })
     fs.mkdirSync(path.join(trustedDir, 'prompts'), { recursive: true })
     fs.mkdirSync(path.join(trustedDir, 'schemas'), { recursive: true })
     fs.copyFileSync(
-      path.join(import.meta.dirname, '../codex/prompts/review-direct.md'),
+      path.join(import.meta.dirname, '../pr-review/prompts/review-direct.md'),
       path.join(trustedDir, 'prompts/review-direct.md')
     )
     fs.copyFileSync(
-      path.join(import.meta.dirname, '../codex/schemas/review-findings.schema.json'),
+      path.join(import.meta.dirname, '../pr-review/schemas/review-findings.schema.json'),
       path.join(trustedDir, 'schemas/review-findings.schema.json')
     )
     fs.copyFileSync(
-      path.join(import.meta.dirname, '../codex/schemas/review-turn1.schema.json'),
+      path.join(import.meta.dirname, '../pr-review/schemas/review-turn1.schema.json'),
       path.join(trustedDir, 'schemas/review-turn1.schema.json')
     )
     const diff = 'diff --git a/src/a.ts b/src/a.ts\n--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1 +1 @@\n-1\n+2\n'
@@ -5770,13 +5762,13 @@ exit 2
       RUNNER_TEMP: tempRoot,
       GITHUB_REPOSITORY: 'owner/mono',
       GITHUB_EVENT_PATH: eventPath,
-      CODEX_REVIEW_PULL_NUMBER: '99',
-      CODEX_REVIEW_BASE_SHA: otherSha,
-      CODEX_REVIEW_HEAD_SHA: headSha,
-      CODEX_REVIEW_API_KEY: 'sk-direct-secret-111',
-      CODEX_RESPONSES_ENDPOINT: 'https://gateway.example/v1',
-      CODEX_REVIEW_MODEL: 'deepseek-v4.1-flash',
-      CODEX_REVIEW_EFFORT: 'high',
+      PR_REVIEW_PULL_NUMBER: '99',
+      PR_REVIEW_BASE_SHA: otherSha,
+      PR_REVIEW_HEAD_SHA: headSha,
+      PR_REVIEW_API_KEY: 'sk-direct-secret-111',
+      PR_REVIEW_ENDPOINT: 'https://gateway.example/v1',
+      PR_REVIEW_MODEL: 'deepseek-v4.1-flash',
+      PR_REVIEW_EFFORT: 'high',
       GH_TOKEN: fakeGhToken
     }
 
@@ -5809,7 +5801,7 @@ exit 2
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-review-trusted-skill-'))
   try {
     const headRepoDir = path.join(tempRoot, 'head-repo')
-    const conclusionDir = path.join(tempRoot, 'codex-review')
+    const conclusionDir = path.join(tempRoot, 'pr-review')
     const trustedDir = path.join(tempRoot, 'trusted/codex')
     const trustedSkillDir = path.join(tempRoot, 'trusted/skills/test-authoring')
     fs.mkdirSync(conclusionDir, { recursive: true })
@@ -5821,15 +5813,15 @@ exit 2
     fs.mkdirSync(path.join(headRepoDir, '.agents/skills-vendored/test-authoring'), { recursive: true })
 
     fs.copyFileSync(
-      path.join(import.meta.dirname, '../codex/prompts/review-direct.md'),
+      path.join(import.meta.dirname, '../pr-review/prompts/review-direct.md'),
       path.join(trustedDir, 'prompts/review-direct.md')
     )
     fs.copyFileSync(
-      path.join(import.meta.dirname, '../codex/schemas/review-findings.schema.json'),
+      path.join(import.meta.dirname, '../pr-review/schemas/review-findings.schema.json'),
       path.join(trustedDir, 'schemas/review-findings.schema.json')
     )
     fs.copyFileSync(
-      path.join(import.meta.dirname, '../codex/schemas/review-turn1.schema.json'),
+      path.join(import.meta.dirname, '../pr-review/schemas/review-turn1.schema.json'),
       path.join(trustedDir, 'schemas/review-turn1.schema.json')
     )
 
@@ -5872,13 +5864,13 @@ exit 2
     const runEnv = {
       RUNNER_TEMP: tempRoot,
       GITHUB_REPOSITORY: 'owner/mono',
-      CODEX_REVIEW_PULL_NUMBER: '100',
-      CODEX_REVIEW_BASE_SHA: otherSha,
-      CODEX_REVIEW_HEAD_SHA: headSha,
-      CODEX_REVIEW_API_KEY: 'sk-trusted-skill-test',
-      CODEX_RESPONSES_ENDPOINT: 'https://gateway.example/v1',
-      CODEX_REVIEW_MODEL: 'deepseek-v4.1-flash',
-      CODEX_REVIEW_EFFORT: 'high'
+      PR_REVIEW_PULL_NUMBER: '100',
+      PR_REVIEW_BASE_SHA: otherSha,
+      PR_REVIEW_HEAD_SHA: headSha,
+      PR_REVIEW_API_KEY: 'sk-trusted-skill-test',
+      PR_REVIEW_ENDPOINT: 'https://gateway.example/v1',
+      PR_REVIEW_MODEL: 'deepseek-v4.1-flash',
+      PR_REVIEW_EFFORT: 'high'
     }
     const runtime = createMemoryActionsRuntime({ env: runEnv })
     const result = await commandRun({
@@ -5929,4 +5921,104 @@ exit 2
   }
 }
 
-console.log('.github/scripts/codex-review.test.mjs: all assertions passed')
+// PR 1 零中断双名兼容回归：新旧产物名、新旧 job 名、新旧评论标记、新旧覆盖指令/决策产物前缀与错误日志前缀。
+{
+  const legacySha = '1234567890abcdef1234567890abcdef12345678'
+  const curSha = 'fedcba0987654321fedcba0987654321fedcba09'
+
+  // 1. 双产物名：新产物 pr-review-findings 优先，缺省回退 codex-review-findings，并返回 artifactName
+  const preferNew = findReusableRun({
+    adapter: {
+      runs: () => [{ id: 101, name: 'CI', head_sha: curSha, conclusion: 'success' }],
+      artifacts: () => [
+        { id: 1, name: 'codex-review-findings' },
+        { id: 2, name: 'pr-review-findings' }
+      ]
+    },
+    headSha: curSha,
+    currentRunId: '200'
+  })
+  assert.deepEqual(preferNew, { runId: '101', artifactId: 2, artifactName: 'pr-review-findings' })
+
+  const fallbackLegacy = findReusableRun({
+    adapter: {
+      runs: () => [{ id: 102, name: 'CI', head_sha: curSha, conclusion: 'success' }],
+      artifacts: () => [{ id: 3, name: 'codex-review-findings' }]
+    },
+    headSha: curSha,
+    currentRunId: '200'
+  })
+  assert.deepEqual(fallbackLegacy, { runId: '102', artifactId: 3, artifactName: 'codex-review-findings' })
+
+  // 2. 双 job 名：PR review / PR review gate 与 Codex review / Codex review gate 均可识别
+  const reuseNewJobNames = findReusableRun({
+    adapter: {
+      runs: () => [{ id: 103, name: 'CI', head_sha: curSha, conclusion: 'failure' }],
+      runJobs: () => [
+        { name: 'fast-check', conclusion: 'success' },
+        { name: 'check', conclusion: 'failure' },
+        { name: 'PR review', conclusion: 'success' },
+        { name: 'PR review gate', conclusion: 'success' }
+      ],
+      artifacts: () => [{ id: 4, name: 'pr-review-findings' }]
+    },
+    headSha: curSha,
+    currentRunId: '200'
+  })
+  assert.deepEqual(reuseNewJobNames, { runId: '103', artifactId: 4, artifactName: 'pr-review-findings' })
+
+  const priorNewMarkerAndJob = findPriorReviewRun({
+    adapter: {
+      listComments: () => [
+        {
+          user: { login: 'github-actions[bot]' },
+          body: `<!-- pr-review-conclusion sha=${legacySha} status=reviewed blocks=0 -->`
+        }
+      ],
+      pulls: () => [{ number: 88 }],
+      runs: () => [{ id: 104, name: 'CI', head_sha: legacySha, pull_requests: [] }],
+      runJobs: () => [
+        { name: 'fast-check', conclusion: 'success' },
+        { name: 'PR review', conclusion: 'success' }
+      ],
+      artifacts: () => [{ name: 'codex-review-findings' }]
+    },
+    pullNumber: 88,
+    headSha: curSha,
+    currentRunId: 200
+  })
+  assert.deepEqual(priorNewMarkerAndJob, {
+    runId: '104',
+    headSha: legacySha,
+    artifactName: 'codex-review-findings'
+  })
+
+  // 3. 双覆盖指令与双决策产物前缀
+  assert.deepEqual(parseOverrideCommand(`/pr-review-override ${curSha} 经源码核实为误判原因说明`), {
+    sha: curSha,
+    reason: '经源码核实为误判原因说明'
+  })
+  assert.deepEqual(parseOverrideCommand(`/codex-override ${curSha} 兼容旧覆盖指令原因说明`), {
+    sha: curSha,
+    reason: '兼容旧覆盖指令原因说明'
+  })
+  assert.equal(
+    selectLatestGateDecisionArtifact({
+      artifacts: [
+        { id: 1, name: 'codex-gate-decision-attempt-1', expired: false },
+        { id: 2, name: 'pr-review-gate-decision-attempt-2', expired: false }
+      ],
+      runAttempt: 2
+    })?.name,
+    'pr-review-gate-decision-attempt-2'
+  )
+
+  // 4. 双错误日志前缀
+  assert.equal(firstModelErrorLine('2026-12-12T01:02:03.000Z PR_REVIEW_DIRECT_ERROR: upstream 503'), 'upstream 503')
+  assert.equal(
+    firstModelErrorLine('2026-12-12T01:02:03.000Z CODEX_DIRECT_ERROR: legacy upstream 502'),
+    'legacy upstream 502'
+  )
+}
+
+console.log('.github/scripts/pr-review.test.mjs: all assertions passed')

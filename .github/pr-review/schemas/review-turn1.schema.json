@@ -1,6 +1,6 @@
 {
   "type": "object",
-  "description": "Turn 1 response for the two-phase direct Codex PR review: either finalize the review immediately or request a single batch of read-only context lookups.",
+  "description": "Turn 1 response for the two-phase direct PR review: either finalize the review immediately or request a single batch of read-only context lookups.",
   "additionalProperties": false,
   "required": ["action", "context_requests", "coverage", "prior_resolutions", "findings", "advisory", "summary"],
   "properties": {
