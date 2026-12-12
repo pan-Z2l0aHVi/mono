@@ -680,6 +680,7 @@ describe('GalleryPage 浏览器冒烟测试', () => {
       removeAttribute() {}
       load() {}
     }
+    const origAudio = window.Audio
     vi.stubGlobal('Audio', fromAny<typeof Audio, unknown>(MockAudio))
     try {
       const audioCard = Array.from(host.querySelectorAll<HTMLElement>('article')).find(a =>
@@ -771,7 +772,7 @@ describe('GalleryPage 浏览器冒烟测试', () => {
       await nextTick()
       expect(audioCard.querySelectorAll('[data-audio-play-ripple]').length).toBe(0)
     } finally {
-      vi.unstubAllGlobals()
+      vi.stubGlobal('Audio', origAudio)
     }
   })
 
