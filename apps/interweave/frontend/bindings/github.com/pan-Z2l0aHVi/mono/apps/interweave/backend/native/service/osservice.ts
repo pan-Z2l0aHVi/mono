@@ -215,7 +215,7 @@ export function WebPreviewStop(tabID: string): $CancellablePromise<void> {
     return $Call.ByID(3466529884, tabID);
 }
 
-export function WebPreviewWindowAction(action: string): $CancellablePromise<void> {
+export function WebPreviewWindowAction(action: webbrowser$0.WindowAction): $CancellablePromise<void> {
     return $Call.ByID(296008370, action);
 }
 

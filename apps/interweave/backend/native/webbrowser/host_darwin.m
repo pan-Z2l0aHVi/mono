@@ -112,6 +112,12 @@ static WKProcessPool *iwSharedProcessPool(void) {
     return [super performKeyEquivalent:event];
 }
 
+- (void)cancelOperation:(id)sender {
+    (void)sender;
+    // 仅在网页未消费 Escape 时由 AppKit 响应链触发关闭预览窗。
+    goDarwinOnShortcut(self.hostID, "close_window");
+}
+
 @end
 
 @interface IWDarwinHost : NSObject <WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate>
@@ -640,76 +646,52 @@ void *iw_wb_host_create(
     return (void *)CFBridgingRetain(host);
 }
 
-bool iw_wb_host_sync_bounds(
-    void *host_ptr,
+bool iw_wb_host_get_parent_bounds(
     void *main_ns_window,
-    int inset_dip,
-    int min_w,
-    int min_h
+    int *px, int *py, int *pw, int *ph,
+    int *vx, int *vy, int *vw, int *vh,
+    bool *has_work_area
 ) {
-    if (host_ptr == NULL || main_ns_window == NULL) {
+    if (main_ns_window == NULL) {
         return false;
     }
-    IWDarwinHost *host = (__bridge IWDarwinHost *)host_ptr;
-    NSWindow *previewWin = host.previewWindow;
     NSWindow *mainWin = (__bridge NSWindow *)main_ns_window;
-    if (previewWin == nil || mainWin == nil) {
+    if (mainWin == nil) {
         return false;
     }
-
     NSRect parentFrame = mainWin.frame;
     if (parentFrame.size.width <= 0 || parentFrame.size.height <= 0) {
         return false;
     }
-
-    CGFloat inset = (CGFloat)(inset_dip > 0 ? inset_dip : 0);
-    CGFloat minWidth = (CGFloat)(min_w > 0 ? min_w : 360);
-    CGFloat minHeight = (CGFloat)(min_h > 0 ? min_h : 320);
-
-    CGFloat targetW = parentFrame.size.width - 2.0 * inset;
-    if (targetW < minWidth) {
-        targetW = fmin(parentFrame.size.width, minWidth);
-    }
-    CGFloat targetH = parentFrame.size.height - 2.0 * inset;
-    if (targetH < minHeight) {
-        targetH = fmin(parentFrame.size.height, minHeight);
-    }
-
-    CGFloat targetX = parentFrame.origin.x + floor((parentFrame.size.width - targetW) / 2.0);
-    CGFloat targetY = parentFrame.origin.y + floor((parentFrame.size.height - targetH) / 2.0);
+    *px = (int)llround(parentFrame.origin.x);
+    *py = (int)llround(parentFrame.origin.y);
+    *pw = (int)llround(parentFrame.size.width);
+    *ph = (int)llround(parentFrame.size.height);
 
     NSScreen *screen = mainWin.screen ?: [NSScreen mainScreen];
     if (screen != nil) {
         NSRect visible = screen.visibleFrame;
-        if (targetW > visible.size.width) {
-            targetW = visible.size.width;
-        }
-        if (targetH > visible.size.height) {
-            targetH = visible.size.height;
-        }
-        if (targetX < visible.origin.x) {
-            targetX = visible.origin.x;
-        } else if (targetX + targetW > visible.origin.x + visible.size.width) {
-            targetX = visible.origin.x + visible.size.width - targetW;
-        }
-        if (targetY < visible.origin.y) {
-            targetY = visible.origin.y;
-        } else if (targetY + targetH > visible.origin.y + visible.size.height) {
-            targetY = visible.origin.y + visible.size.height - targetH;
-        }
+        *vx = (int)llround(visible.origin.x);
+        *vy = (int)llround(visible.origin.y);
+        *vw = (int)llround(visible.size.width);
+        *vh = (int)llround(visible.size.height);
+        *has_work_area = true;
+    } else {
+        *has_work_area = false;
     }
-
-    NSRect targetRect = NSMakeRect(targetX, targetY, targetW, targetH);
-    [previewWin setFrame:targetRect display:YES animate:NO];
     return true;
 }
 
-void iw_wb_host_set_top_inset(void *host_ptr, int top_inset_dip) {
+void iw_wb_host_set_frame(void *host_ptr, int x, int y, int w, int h) {
     if (host_ptr == NULL) {
         return;
     }
     IWDarwinHost *host = (__bridge IWDarwinHost *)host_ptr;
-    host.topConstraint.constant = (CGFloat)top_inset_dip;
+    NSWindow *previewWin = host.previewWindow;
+    if (previewWin == nil) {
+        return;
+    }
+    [previewWin setFrame:NSMakeRect((CGFloat)x, (CGFloat)y, (CGFloat)w, (CGFloat)h) display:YES animate:NO];
 }
 
 void iw_wb_host_set_dark_appearance(void *host_ptr, bool dark) {

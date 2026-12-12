@@ -43,12 +43,11 @@ type TabState struct {
 type NoticeKind string
 
 const (
-	NoticeKindDownloadBlocked   NoticeKind = "download_blocked"
-	NoticeKindTabEvicted        NoticeKind = "tab_evicted"
-	NoticeKindNavigationBlocked NoticeKind = "navigation_blocked"
+	NoticeKindDownloadBlocked NoticeKind = "download_blocked"
+	NoticeKindTabEvicted      NoticeKind = "tab_evicted"
 )
 
-// Notice 描述需要向预览窗 Chrome 展示的一次性提示（例如下载拦截提示外部打开）。
+// Notice 描述需要向预览窗 Chrome 展示的一次性提示（例如下载拦截提示外部打开、标签达上限淘汰提示）。
 type Notice struct {
 	Kind      NoticeKind `json:"kind"`
 	Message   string     `json:"message"`
@@ -76,6 +75,15 @@ type BrowserSnapshot struct {
 	MaxTabs          int        `json:"maxTabs"`
 	Notice           *Notice    `json:"notice,omitempty"`
 }
+
+// WindowAction 标识预览窗顶栏自定义窗口控制按钮触发的窗口操作。
+type WindowAction string
+
+const (
+	WindowActionMinimize       WindowAction = "minimize"
+	WindowActionToggleMaximize WindowAction = "toggle_maximize"
+	WindowActionClose          WindowAction = "close"
+)
 
 // ShortcutAction 标识三端原生宿主从子 WebView 截获的浏览器级快捷键动作。
 type ShortcutAction string

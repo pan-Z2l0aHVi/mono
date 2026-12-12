@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/webbrowser"
@@ -51,5 +52,23 @@ func TestActiveTabHasVisibleContent(t *testing.T) {
 	snap.Tabs[0].Status = webbrowser.TabStatusReady
 	if activeTabHasVisibleContent(snap) {
 		t.Fatalf("expected hidden window to report content not visible")
+	}
+}
+
+func TestCollectBlockedPreviewOrigins(t *testing.T) {
+	got := collectBlockedPreviewOrigins(
+		"/media/source/s1",
+		"http://127.0.0.1:45678/media/source/s1",
+		"HTTP://127.0.0.1:45678/other",
+		"http://localhost:9245/",
+		"not-a-url",
+		"",
+	)
+	want := []string{
+		"http://127.0.0.1:45678",
+		"http://localhost:9245",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("collectBlockedPreviewOrigins = %v, want %v", got, want)
 	}
 }

@@ -154,7 +154,10 @@ static gboolean on_decide_policy(WebKitWebView *wv, WebKitPolicyDecision *decisi
         WebKitNavigationAction *action = webkit_navigation_policy_decision_get_navigation_action(nav_dec);
         WebKitURIRequest *req = webkit_navigation_action_get_request(action);
         const char *uri = req ? webkit_uri_request_get_uri(req) : "";
-        if (!goLinuxIsAllowedURL(host->host_id, uri ? uri : "", true)) {
+        const char *frame_name = action ? webkit_navigation_action_get_frame_name(action) : NULL;
+        bool is_main_frame = (type == WEBKIT_POLICY_DECISION_TYPE_NEW_WINDOW_ACTION) ||
+                             (frame_name == NULL || frame_name[0] == '\0');
+        if (!goLinuxIsAllowedURL(host->host_id, uri ? uri : "", is_main_frame)) {
             webkit_policy_decision_ignore(decision);
             return TRUE;
         }
@@ -284,6 +287,10 @@ static gboolean on_key_pressed(GtkEventControllerKey *ctrl, guint keyval, guint 
             goLinuxOnShortcut(host->host_id, "next_tab");
             return TRUE;
         }
+        if (keyval == GDK_KEY_plus || keyval == GDK_KEY_equal || keyval == GDK_KEY_KP_Add) {
+            goLinuxOnShortcut(host->host_id, "zoom_in");
+            return TRUE;
+        }
         if (!has_shift) {
             switch (keyval) {
                 case GDK_KEY_w:
@@ -298,11 +305,6 @@ static gboolean on_key_pressed(GtkEventControllerKey *ctrl, guint keyval, guint 
                 case GDK_KEY_L:
                     goLinuxOnShortcut(host->host_id, "copy_url");
                     return TRUE;
-                case GDK_KEY_plus:
-                case GDK_KEY_equal:
-                case GDK_KEY_KP_Add:
-                    goLinuxOnShortcut(host->host_id, "zoom_in");
-                    return TRUE;
                 case GDK_KEY_minus:
                 case GDK_KEY_KP_Subtract:
                     goLinuxOnShortcut(host->host_id, "zoom_out");
@@ -313,6 +315,18 @@ static gboolean on_key_pressed(GtkEventControllerKey *ctrl, guint keyval, guint 
                     return TRUE;
             }
         }
+    }
+    return FALSE;
+}
+
+static gboolean on_escape_bubble(GtkEventControllerKey *ctrl, guint keyval, guint keycode, GdkModifierType state, gpointer user_data) {
+    (void)ctrl;
+    (void)keycode;
+    IWLinuxHost *host = (IWLinuxHost *)user_data;
+    bool has_mod = (state & (GDK_CONTROL_MASK | GDK_SHIFT_MASK | GDK_ALT_MASK)) != 0;
+    if (keyval == GDK_KEY_Escape && !has_mod) {
+        goLinuxOnShortcut(host->host_id, "close_window");
+        return TRUE;
     }
     return FALSE;
 }
@@ -373,6 +387,11 @@ void *iw_linux_host_create(
     g_signal_connect(host->key_controller, "key-pressed", G_CALLBACK(on_key_pressed), host);
     gtk_widget_add_controller(GTK_WIDGET(preview_win), host->key_controller);
 
+    GtkEventController *esc_ctrl = gtk_event_controller_key_new();
+    gtk_event_controller_set_propagation_phase(esc_ctrl, GTK_PHASE_BUBBLE);
+    g_signal_connect(esc_ctrl, "key-pressed", G_CALLBACK(on_escape_bubble), host);
+    gtk_widget_add_controller(GTK_WIDGET(preview_win), esc_ctrl);
+
     if (iw_is_wayland_session() && main_gtk_window != NULL) {
         gtk_window_set_transient_for(preview_win, GTK_WINDOW(main_gtk_window));
     }
@@ -392,17 +411,6 @@ void iw_linux_host_set_pinned(void *host_ptr, bool pinned, void *main_gtk_window
         gtk_window_set_transient_for(host->preview_window, NULL);
     } else if (main_gtk_window != NULL) {
         gtk_window_set_transient_for(host->preview_window, GTK_WINDOW(main_gtk_window));
-    }
-}
-
-void iw_linux_host_set_top_inset(void *host_ptr, int top_inset_dip) {
-    if (host_ptr == NULL) {
-        return;
-    }
-    IWLinuxHost *host = (IWLinuxHost *)host_ptr;
-    host->top_inset_dip = top_inset_dip;
-    if (host->stack != NULL) {
-        gtk_widget_set_margin_top(host->stack, top_inset_dip);
     }
 }
 

@@ -59,7 +59,7 @@ export class BrowserSnapshot {
 }
 
 /**
- * Notice 描述需要向预览窗 Chrome 展示的一次性提示（例如下载拦截提示外部打开）。
+ * Notice 描述需要向预览窗 Chrome 展示的一次性提示（例如下载拦截提示外部打开、标签达上限淘汰提示）。
  */
 export class Notice {
     "kind": NoticeKind;
@@ -102,7 +102,6 @@ export enum NoticeKind {
 
     NoticeKindDownloadBlocked = "download_blocked",
     NoticeKindTabEvicted = "tab_evicted",
-    NoticeKindNavigationBlocked = "navigation_blocked",
 };
 
 /**
@@ -214,6 +213,20 @@ export enum TabStatus {
     TabStatusLoading = "loading",
     TabStatusReady = "ready",
     TabStatusError = "error",
+};
+
+/**
+ * WindowAction 标识预览窗顶栏自定义窗口控制按钮触发的窗口操作。
+ */
+export enum WindowAction {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    WindowActionMinimize = "minimize",
+    WindowActionToggleMaximize = "toggle_maximize",
+    WindowActionClose = "close",
 };
 
 // Private type creation functions

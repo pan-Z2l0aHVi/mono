@@ -144,4 +144,10 @@ const (
 	KeyUpdaterErrPlatformAssetUnavailable Key = "updater.err.platformAssetUnavailable"
 	KeyUpdaterErrInsufficientDisk         Key = "updater.err.insufficientDisk"
 	KeyUpdaterErrAuthCanceled             Key = "updater.err.authCanceled"
+
+	// Web Preview tab context menu
+	KeyWebPreviewMenuCopyLink       Key = "webPreview.menu.copyLink"
+	KeyWebPreviewMenuOpenInBrowser  Key = "webPreview.menu.openInBrowser"
+	KeyWebPreviewMenuCloseTab       Key = "webPreview.menu.closeTab"
+	KeyWebPreviewMenuCloseOtherTabs Key = "webPreview.menu.closeOtherTabs"
 )

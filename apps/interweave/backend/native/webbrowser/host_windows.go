@@ -332,12 +332,6 @@ func (h *windowsHost) SetPinned(_ bool, _ unsafe.Pointer) error {
 	return nil
 }
 
-func (h *windowsHost) SetTopInset(topInsetDIP int) error {
-	h.topInsetDIP = topInsetDIP
-	h.layoutContainer()
-	return nil
-}
-
 func (h *windowsHost) backgroundColor() wv2Color {
 	if h.darkAppearance {
 		return wv2Color{A: 255, R: 23, G: 23, B: 26}
@@ -533,9 +527,16 @@ func (h *windowsHost) wireTabEvents(tab *winTab) {
 		args.PutCancel(true)
 		args.PutHandled(true)
 		filePath := args.GetResultFilePath()
-		srcURL := wv.GetSource()
+		downloadURL := ""
+		if op := args.GetDownloadOperation(); op != nil {
+			downloadURL = op.GetURI()
+			op.Release()
+		}
+		if downloadURL == "" {
+			downloadURL = wv.GetSource()
+		}
 		if h.callbacks.OnDownloadBlocked != nil {
-			go h.callbacks.OnDownloadBlocked(tab.id, srcURL, filepath.Base(filePath))
+			go h.callbacks.OnDownloadBlocked(tab.id, downloadURL, filepath.Base(filePath))
 		}
 		return 0
 	}))
@@ -633,6 +634,9 @@ func mapWindowsShortcut(vk uint32) (ShortcutAction, bool) {
 	shift := isKeyDown(vkShift)
 	alt := isKeyDown(vkMenu)
 
+	if vk == vkEscape && !ctrl && !alt && !shift {
+		return ShortcutCloseWindow, true
+	}
 	if vk == vkF5 && !ctrl && !alt {
 		return ShortcutReload, true
 	}
@@ -651,6 +655,9 @@ func mapWindowsShortcut(vk uint32) (ShortcutAction, bool) {
 		if !shift && vk == vkTab {
 			return ShortcutNextTab, true
 		}
+		if vk == vkOemPlus || vk == vkAdd {
+			return ShortcutZoomIn, true
+		}
 		if !shift {
 			switch vk {
 			case vkKeyW:
@@ -659,8 +666,6 @@ func mapWindowsShortcut(vk uint32) (ShortcutAction, bool) {
 				return ShortcutReload, true
 			case vkKeyL:
 				return ShortcutCopyURL, true
-			case vkOemPlus, vkAdd:
-				return ShortcutZoomIn, true
 			case vkOemMin, vkSub:
 				return ShortcutZoomOut, true
 			case vkKey0:

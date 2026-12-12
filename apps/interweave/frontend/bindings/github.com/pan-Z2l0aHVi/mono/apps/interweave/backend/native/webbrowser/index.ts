@@ -7,5 +7,6 @@ export {
     NoticeKind,
     TabError,
     TabState,
-    TabStatus
+    TabStatus,
+    WindowAction
 } from "./models.js";

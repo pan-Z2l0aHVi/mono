@@ -37,7 +37,6 @@ type HostConfig struct {
 type Host interface {
 	SyncBoundsToParent(mainNativeWindow unsafe.Pointer, insetDIP, minW, minH int) (applied bool, err error)
 	SetPinned(pinned bool, mainNativeWindow unsafe.Pointer) error
-	SetTopInset(topInsetDIP int) error
 	SetDarkAppearance(dark bool) error
 	SetContentVisible(visible bool) error
 

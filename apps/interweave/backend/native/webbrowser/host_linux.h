@@ -20,7 +20,6 @@ void *iw_linux_host_create(
 );
 
 void iw_linux_host_set_pinned(void *host_ptr, bool pinned, void *main_gtk_window);
-void iw_linux_host_set_top_inset(void *host_ptr, int top_inset_dip);
 void iw_linux_host_set_dark_appearance(void *host_ptr, bool dark);
 void iw_linux_host_set_content_visible(void *host_ptr, bool visible);
 

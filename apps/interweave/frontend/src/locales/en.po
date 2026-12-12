@@ -136,14 +136,6 @@ msgid "当前文件格式无法直接预览，可在系统默认应用中打开�
 msgstr "This file format cannot be previewed here. Open it in your default app to view it."
 
 #: src/components/library/previewSession.ts
-msgid "该网页不支持内嵌预览"
-msgstr "Embedded Preview Blocked"
-
-#: src/components/library/previewSession.ts
-msgid "目标网站限制了应用内嵌入显示，点击下方按钮在默认浏览器中打开。"
-msgstr "This site blocks embedded display. Click the button below to open it in your default browser."
-
-#: src/components/library/previewSession.ts
 msgid "部分文件的文字可能无法正常显示。"
 msgstr "Text in some files may not display properly."
 
@@ -526,6 +518,7 @@ msgid "窗口控制"
 msgstr "Window Controls"
 
 #: src/components/WindowsTitleBar.vue
+#: src/web-preview/WebPreviewApp.vue
 msgid "最小化"
 msgstr "Minimize"
 
@@ -534,6 +527,7 @@ msgid "还原"
 msgstr "Restore"
 
 #: src/components/WindowsTitleBar.vue
+#: src/web-preview/WebPreviewApp.vue
 msgid "最大化"
 msgstr "Maximize"
 
@@ -1395,11 +1389,13 @@ msgstr "Page Navigation"
 
 #: src/components/PageHistoryNav.vue
 #: src/components/PageHistoryNav.vue
+#: src/web-preview/WebPreviewApp.vue
 msgid "后退"
 msgstr "Back"
 
 #: src/components/PageHistoryNav.vue
 #: src/components/PageHistoryNav.vue
+#: src/web-preview/WebPreviewApp.vue
 msgid "前进"
 msgstr "Forward"
 
@@ -1550,6 +1546,7 @@ msgid "重试启动 MCP 服务"
 msgstr "Retry starting MCP server"
 
 #: src/components/SettingsDialog.vue
+#: src/web-preview/WebPreviewApp.vue
 msgid "重试"
 msgstr "Retry"
 
@@ -2460,3 +2457,88 @@ msgstr "After taking over, conflicting sources in the following resources will b
 #: src/components/library/RestoreDialog.vue
 msgid "仍要接管"
 msgstr "Take over anyway"
+
+#: src/web-preview/WebPreviewApp.vue
+msgid "标签页"
+msgstr "Tabs"
+
+#: src/web-preview/WebPreviewApp.vue
+msgid "网页预览"
+msgstr "Web Preview"
+
+#: src/web-preview/WebPreviewApp.vue
+msgid "关闭标签页"
+msgstr "Close Tab"
+
+#: src/web-preview/WebPreviewApp.vue
+msgid "已固定（切换列表项不会自动关闭）"
+msgstr "Pinned (stays open when switching items)"
+
+#: src/web-preview/WebPreviewApp.vue
+msgid "固定窗口（避免切换列表项时自动关闭）"
+msgstr "Pin window (keep open when switching items)"
+
+#: src/web-preview/WebPreviewApp.vue
+msgid "已固定"
+msgstr "Pinned"
+
+#: src/web-preview/WebPreviewApp.vue
+msgid "固定"
+msgstr "Pin"
+
+#: src/web-preview/WebPreviewApp.vue
+msgid "关闭窗口"
+msgstr "Close Window"
+
+#: src/web-preview/WebPreviewApp.vue
+msgid "停止加载"
+msgstr "Stop Loading"
+
+#: src/web-preview/WebPreviewApp.vue
+msgid "刷新"
+msgstr "Reload"
+
+#. 0: snapshot.notice.message ? `（${snapshot.notice.message}）` \\: ''
+#: src/web-preview/WebPreviewApp.vue
+msgid "预览窗不支持直接下载{0}"
+msgstr "Downloads are blocked in preview{0}"
+
+#: src/web-preview/WebPreviewApp.vue
+#: src/web-preview/WebPreviewApp.vue
+msgid "外部打开"
+msgstr "Open Externally"
+
+#: src/web-preview/WebPreviewApp.vue
+#: src/web-preview/WebPreviewApp.vue
+msgid "关闭提示"
+msgstr "Dismiss Notice"
+
+#. 0: snapshot.notice.message ? `（${snapshot.notice.message}）` \\: ''
+#: src/web-preview/WebPreviewApp.vue
+msgid "标签页已达上限，已自动关闭最早标签{0}"
+msgstr "Tab limit reached; oldest tab closed{0}"
+
+#: src/web-preview/WebPreviewApp.vue
+msgid "点击复制当前链接"
+msgstr "Click to copy current URL"
+
+#: src/web-preview/WebPreviewApp.vue
+msgid "已复制链接"
+msgstr "Link Copied"
+
+#: src/web-preview/WebPreviewApp.vue
+#: src/web-preview/WebPreviewApp.vue
+msgid "复制链接"
+msgstr "Copy Link"
+
+#: src/web-preview/WebPreviewApp.vue
+msgid "在系统浏览器中打开"
+msgstr "Open in Default Browser"
+
+#: src/web-preview/WebPreviewApp.vue
+msgid "无法加载此网页"
+msgstr "Unable to load this page"
+
+#: src/web-preview/WebPreviewApp.vue
+msgid "系统浏览器打开"
+msgstr "Open in Browser"

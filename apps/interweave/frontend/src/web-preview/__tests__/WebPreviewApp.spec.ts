@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
-import { NoticeKind, TabStatus, type BrowserSnapshot, type WebPreviewBridge } from '../types'
+import { NoticeKind, TabStatus, WindowAction, type BrowserSnapshot, type WebPreviewBridge } from '../types'
 import WebPreviewApp from '../WebPreviewApp.vue'
 
 function makeSnapshot(overrides: Partial<BrowserSnapshot> = {}): BrowserSnapshot {
@@ -217,6 +217,37 @@ describe('WebPreviewApp', () => {
       mounted.host.querySelector<HTMLButtonElement>('[data-error-external]')?.click()
       await flushUi()
       expect(mounted.bridge.openTabExternal).toHaveBeenCalledWith('tab-err')
+    } finally {
+      mounted.unmount()
+    }
+  })
+
+  it('标签数达上限淘汰提示在 70px 顶栏内渲染并可关闭，窗口控制按钮传递强类型枚举', async () => {
+    const snap = makeSnapshot({
+      notice: {
+        kind: NoticeKind.NoticeKindTabEvicted,
+        message: 'Old Tab',
+        timestamp: 456
+      }
+    })
+    const mounted = await mountPreview(snap, false)
+    try {
+      const notice = mounted.host.querySelector('[data-web-preview-notice]')
+      expect(notice?.textContent).toContain('Old Tab')
+      expect(mounted.host.querySelector('[data-notice-open-external]')).toBeNull()
+
+      mounted.host.querySelector<HTMLButtonElement>('[data-notice-dismiss]')?.click()
+      await flushUi()
+      expect(mounted.bridge.dismissNotice).toHaveBeenCalled()
+
+      const controls = mounted.host.querySelectorAll<HTMLButtonElement>('[data-web-preview-window-controls] button')
+      expect(controls).toHaveLength(3)
+      controls[0]?.click()
+      controls[1]?.click()
+      controls[2]?.click()
+      expect(mounted.bridge.windowAction).toHaveBeenNthCalledWith(1, WindowAction.WindowActionMinimize)
+      expect(mounted.bridge.windowAction).toHaveBeenNthCalledWith(2, WindowAction.WindowActionToggleMaximize)
+      expect(mounted.bridge.windowAction).toHaveBeenNthCalledWith(3, WindowAction.WindowActionClose)
     } finally {
       mounted.unmount()
     }

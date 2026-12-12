@@ -8,12 +8,13 @@ import (
 )
 
 type stubWebPreviewController struct {
-	lastURL        string
-	lastTitle      string
-	lastResourceID string
-	focusedID      string
-	pinned         bool
-	closeUnpinned  bool
+	lastURL          string
+	lastTitle        string
+	lastResourceID   string
+	focusedID        string
+	pinned           bool
+	closeUnpinned    bool
+	lastWindowAction webbrowser.WindowAction
 }
 
 func (s *stubWebPreviewController) Open(_ context.Context, targetURL, title, resourceID string) error {
@@ -56,8 +57,11 @@ func (s *stubWebPreviewController) OpenTabExternal(_ context.Context, _ string) 
 func (s *stubWebPreviewController) DismissNotice(_ context.Context) (webbrowser.BrowserSnapshot, error) {
 	return webbrowser.BrowserSnapshot{Tabs: []webbrowser.TabState{}}, nil
 }
-func (s *stubWebPreviewController) SetTheme(_ context.Context, _ bool) error       { return nil }
-func (s *stubWebPreviewController) WindowAction(_ context.Context, _ string) error { return nil }
+func (s *stubWebPreviewController) SetTheme(_ context.Context, _ bool) error { return nil }
+func (s *stubWebPreviewController) WindowAction(_ context.Context, action webbrowser.WindowAction) error {
+	s.lastWindowAction = action
+	return nil
+}
 
 func TestOSService_OpenWebPreview_ValidatesURLAndDelegates(t *testing.T) {
 	stub := &stubWebPreviewController{}
@@ -96,6 +100,13 @@ func TestOSService_OpenWebPreview_ValidatesURLAndDelegates(t *testing.T) {
 	}
 	if !stub.closeUnpinned {
 		t.Fatal("expected CloseIfUnpinned called")
+	}
+
+	if err := svc.WebPreviewWindowAction(context.Background(), webbrowser.WindowActionToggleMaximize); err != nil {
+		t.Fatalf("WebPreviewWindowAction: %v", err)
+	}
+	if stub.lastWindowAction != webbrowser.WindowActionToggleMaximize {
+		t.Fatalf("lastWindowAction = %q, want %q", stub.lastWindowAction, webbrowser.WindowActionToggleMaximize)
 	}
 }
 

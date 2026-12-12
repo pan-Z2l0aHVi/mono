@@ -17,15 +17,13 @@ void *iw_wb_host_create(
     bool dev_tools_enabled
 );
 
-bool iw_wb_host_sync_bounds(
-    void *host_ptr,
+bool iw_wb_host_get_parent_bounds(
     void *main_ns_window,
-    int inset_dip,
-    int min_w,
-    int min_h
+    int *px, int *py, int *pw, int *ph,
+    int *vx, int *vy, int *vw, int *vh,
+    bool *has_work_area
 );
-
-void iw_wb_host_set_top_inset(void *host_ptr, int top_inset_dip);
+void iw_wb_host_set_frame(void *host_ptr, int x, int y, int w, int h);
 void iw_wb_host_set_dark_appearance(void *host_ptr, bool dark);
 void iw_wb_host_set_content_visible(void *host_ptr, bool visible);
 

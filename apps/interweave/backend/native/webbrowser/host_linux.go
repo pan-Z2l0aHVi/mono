@@ -96,13 +96,6 @@ func (h *linuxHost) SetPinned(pinned bool, mainNativeWindow unsafe.Pointer) erro
 	return nil
 }
 
-func (h *linuxHost) SetTopInset(topInsetDIP int) error {
-	if h.ptr != nil {
-		C.iw_linux_host_set_top_inset(h.ptr, C.int(topInsetDIP))
-	}
-	return nil
-}
-
 func (h *linuxHost) SetDarkAppearance(dark bool) error {
 	if h.ptr != nil {
 		C.iw_linux_host_set_dark_appearance(h.ptr, C.bool(dark))

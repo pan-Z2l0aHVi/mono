@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"net/url"
 	"runtime"
 	"strings"
 	"sync"
@@ -11,10 +12,12 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/i18n"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/clipboard"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/opener"
 	nativeService "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/service"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/webbrowser"
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/settings"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
@@ -60,12 +63,41 @@ func webPreviewWindowOptionsFor(goos, title string, w, h, minW, minH int, dark b
 	}
 }
 
+// collectBlockedPreviewOrigins 从本地媒体服务或开发服务器 URL 提取 origin，防止子 WebView 回跳到应用内部服务。
+func collectBlockedPreviewOrigins(rawURLs ...string) []string {
+	seen := make(map[string]struct{}, len(rawURLs))
+	origins := make([]string, 0, len(rawURLs))
+	for _, raw := range rawURLs {
+		trimmed := strings.TrimSpace(raw)
+		if trimmed == "" {
+			continue
+		}
+		parsed, err := url.Parse(trimmed)
+		if err != nil {
+			continue
+		}
+		scheme := strings.ToLower(strings.TrimSpace(parsed.Scheme))
+		if (scheme != "http" && scheme != "https") || strings.TrimSpace(parsed.Host) == "" {
+			continue
+		}
+		origin := scheme + "://" + strings.ToLower(parsed.Host)
+		if _, exists := seen[origin]; exists {
+			continue
+		}
+		seen[origin] = struct{}{}
+		origins = append(origins, origin)
+	}
+	return origins
+}
+
 // webPreviewManager 编排单实例保活的迷你浏览器 Chrome 窗口、纯 Go 多标签状态机与三端原生子 WebView 宿主。
 type webPreviewManager struct {
 	app            *atomic.Pointer[application.App]
 	windows        *atomic.Pointer[windowSlot]
 	storageDir     string
 	storageScopeID string
+	blockedOrigins []string
+	localeProvider func() i18n.Locale
 	session        *webbrowser.Session
 
 	mu              sync.Mutex
@@ -85,15 +117,49 @@ func newWebPreviewManager(
 	windows *atomic.Pointer[windowSlot],
 	storageDir string,
 	storageScopeID string,
+	blockedOrigins []string,
+	localeProvider func() i18n.Locale,
 ) *webPreviewManager {
 	return &webPreviewManager{
 		app:            app,
 		windows:        windows,
 		storageDir:     storageDir,
 		storageScopeID: storageScopeID,
+		blockedOrigins: append([]string(nil), blockedOrigins...),
+		localeProvider: localeProvider,
 		session:        webbrowser.NewSession(webbrowser.DefaultMaxTabs),
 		dark:           true,
 	}
+}
+
+func (m *webPreviewManager) currentLocale() i18n.Locale {
+	if m.localeProvider != nil {
+		if loc := m.localeProvider(); loc != "" {
+			return loc
+		}
+	}
+	return i18n.ZhCN
+}
+
+func (m *webPreviewManager) withHostSync(fn func(host webbrowser.Host)) {
+	application.InvokeSync(func() {
+		m.mu.Lock()
+		h := m.host
+		m.mu.Unlock()
+		if h != nil {
+			fn(h)
+		}
+	})
+}
+
+func (m *webPreviewManager) withWindowAndHostSync(fn func(win *application.WebviewWindow, host webbrowser.Host)) {
+	application.InvokeSync(func() {
+		m.mu.Lock()
+		win := m.win
+		h := m.host
+		m.mu.Unlock()
+		fn(win, h)
+	})
 }
 
 func (m *webPreviewManager) mainNativeWindow() unsafe.Pointer {
@@ -110,14 +176,22 @@ func (m *webPreviewManager) Open(_ context.Context, targetURL, title, resourceID
 	if app == nil {
 		return errors.New("application is not ready")
 	}
+	normalizedURL, _, _, err := webbrowser.ValidateExternalURL(targetURL, m.blockedOrigins...)
+	if err != nil {
+		return err
+	}
 
-	action := m.session.Open(targetURL, title, resourceID)
+	action := m.session.Open(normalizedURL, title, resourceID)
 
 	var openErr error
 	application.InvokeSync(func() {
-		win, host, err := m.ensureWindowAndHostLockedUI(app, title)
-		if err != nil {
-			openErr = err
+		win, host, initErr := m.ensureWindowAndHostLockedUI(app, title)
+		if initErr != nil {
+			openErr = initErr
+			return
+		}
+		if host == nil {
+			openErr = webbrowser.ErrUnsupportedHost
 			return
 		}
 
@@ -126,26 +200,21 @@ func (m *webPreviewManager) Open(_ context.Context, targetURL, title, resourceID
 			m.syncWindowGeometryUI(win, host)
 		}
 
-		if host != nil {
-			_ = host.SetPinned(action.Snapshot.Pinned, m.mainNativeWindow())
-			_ = host.SetContentVisible(true)
-			if action.ResetAll {
-				_ = host.CloseAllTabs()
+		_ = host.SetPinned(action.Snapshot.Pinned, m.mainNativeWindow())
+		_ = host.SetContentVisible(true)
+		if action.ResetAll {
+			_ = host.CloseAllTabs()
+		}
+		if action.EvictedTabID != "" {
+			_ = host.CloseTab(action.EvictedTabID)
+		}
+		if action.CreatedTabID != "" {
+			if err := host.CreateTab(action.CreatedTabID, action.InitialURL); err != nil {
+				log.Printf("interweave: create web preview tab failed (%s): %v", webbrowser.SanitizeURLForLog(action.InitialURL), err)
 			}
-			if action.EvictedTabID != "" {
-				_ = host.CloseTab(action.EvictedTabID)
-			}
-			if action.CreatedTabID != "" {
-				if err := host.CreateTab(action.CreatedTabID, action.InitialURL); err != nil {
-					log.Printf("interweave: create web preview tab failed (%s): %v", webbrowser.SanitizeURLForLog(action.InitialURL), err)
-				}
-			}
-			if action.ActivatedTabID != "" {
-				_ = host.ActivateTab(action.ActivatedTabID)
-			}
-		} else {
-			// purego/降级构建兜底
-			win.SetURL(action.InitialURL)
+		}
+		if action.ActivatedTabID != "" {
+			_ = host.ActivateTab(action.ActivatedTabID)
 		}
 
 		win.SetTitle(title)
@@ -153,8 +222,13 @@ func (m *webPreviewManager) Open(_ context.Context, targetURL, title, resourceID
 		win.Focus()
 	})
 
+	if openErr != nil {
+		m.session.HideAndClear()
+		return openErr
+	}
+
 	m.emitSnapshotImmediate(action.Snapshot)
-	return openErr
+	return nil
 }
 
 func (m *webPreviewManager) ensureWindowAndHostLockedUI(app *application.App, title string) (*application.WebviewWindow, webbrowser.Host, error) {
@@ -222,10 +296,21 @@ func (m *webPreviewManager) ensureWindowAndHostLockedUI(app *application.App, ti
 		TopInsetDIP:         webbrowser.DefaultTopInsetDIP,
 		DarkAppearance:      dark,
 		DevToolsEnabled:     !isProductionBuild,
+		BlockedOrigins:      m.blockedOrigins,
 		Callbacks:           m.buildHostCallbacks(),
 	})
-	if hostErr != nil && !errors.Is(hostErr, webbrowser.ErrUnsupportedHost) {
-		log.Printf("interweave: web preview native host init failed: %v", hostErr)
+	if hostErr != nil {
+		if !errors.Is(hostErr, webbrowser.ErrUnsupportedHost) {
+			log.Printf("interweave: web preview native host init failed: %v", hostErr)
+		}
+		m.mu.Lock()
+		m.destroying = true
+		m.mu.Unlock()
+		win.Close()
+		m.mu.Lock()
+		m.destroying = false
+		m.mu.Unlock()
+		return nil, nil, hostErr
 	}
 
 	m.mu.Lock()
@@ -237,27 +322,53 @@ func (m *webPreviewManager) ensureWindowAndHostLockedUI(app *application.App, ti
 }
 
 func (m *webPreviewManager) registerTabContextMenu(app *application.App) {
+	locale := m.currentLocale()
 	menu := app.ContextMenu.New()
-	menu.Add("Copy Link").OnClick(func(ctx *application.Context) {
+	menu.Add(i18n.T(locale, i18n.KeyWebPreviewMenuCopyLink)).OnClick(func(ctx *application.Context) {
 		tabID := strings.TrimSpace(ctx.ContextMenuData())
 		if tab, ok := m.session.TabByID(tabID); ok && tab.URL != "" {
 			_ = clipboard.WriteText(context.Background(), tab.URL)
 		}
 	})
-	menu.Add("Open in Browser").OnClick(func(ctx *application.Context) {
+	menu.Add(i18n.T(locale, i18n.KeyWebPreviewMenuOpenInBrowser)).OnClick(func(ctx *application.Context) {
 		tabID := strings.TrimSpace(ctx.ContextMenuData())
 		_ = m.OpenTabExternal(context.Background(), tabID)
 	})
 	menu.AddSeparator()
-	menu.Add("Close Tab").OnClick(func(ctx *application.Context) {
+	menu.Add(i18n.T(locale, i18n.KeyWebPreviewMenuCloseTab)).OnClick(func(ctx *application.Context) {
 		tabID := strings.TrimSpace(ctx.ContextMenuData())
 		_, _ = m.CloseTab(context.Background(), tabID)
 	})
-	menu.Add("Close Other Tabs").OnClick(func(ctx *application.Context) {
+	menu.Add(i18n.T(locale, i18n.KeyWebPreviewMenuCloseOtherTabs)).OnClick(func(ctx *application.Context) {
 		tabID := strings.TrimSpace(ctx.ContextMenuData())
 		_, _ = m.CloseOtherTabs(context.Background(), tabID)
 	})
 	app.ContextMenu.Add(webPreviewContextMenuName, menu)
+}
+
+// RefreshLocale 在应用语言切换后重新注册标签右键菜单，确保原生菜单项与当前语言一致。
+func (m *webPreviewManager) RefreshLocale() {
+	app := m.app.Load()
+	if app == nil {
+		return
+	}
+	m.mu.Lock()
+	menuInit := m.contextMenuInit
+	m.mu.Unlock()
+	if !menuInit {
+		return
+	}
+	m.registerTabContextMenu(app)
+}
+
+// EmitSettingsChanged 将设置快照同步推送到已创建的预览窗口，便于前端动态响应语言与外观变更。
+func (m *webPreviewManager) EmitSettingsChanged(snapshot settings.Snapshot) {
+	m.mu.Lock()
+	win := m.win
+	m.mu.Unlock()
+	if win != nil {
+		win.EmitEvent(settings.SettingsChangedEventName, snapshot)
+	}
 }
 
 func (m *webPreviewManager) computeParentBoundsUI() (webbrowser.Bounds, bool, *application.Screen) {
@@ -544,11 +655,7 @@ func (m *webPreviewManager) CloseIfUnpinned(ctx context.Context) error {
 
 func (m *webPreviewManager) Close(_ context.Context) error {
 	_, snap := m.session.HideAndClear()
-	application.InvokeSync(func() {
-		m.mu.Lock()
-		win := m.win
-		h := m.host
-		m.mu.Unlock()
+	m.withWindowAndHostSync(func(win *application.WebviewWindow, h webbrowser.Host) {
 		if h != nil {
 			_ = h.CloseAllTabs()
 			_ = h.SetPinned(false, m.mainNativeWindow())
@@ -563,13 +670,8 @@ func (m *webPreviewManager) Close(_ context.Context) error {
 
 func (m *webPreviewManager) SetPinned(_ context.Context, pinned bool) (webbrowser.BrowserSnapshot, error) {
 	snap := m.session.SetPinned(pinned)
-	application.InvokeSync(func() {
-		m.mu.Lock()
-		h := m.host
-		m.mu.Unlock()
-		if h != nil {
-			_ = h.SetPinned(pinned, m.mainNativeWindow())
-		}
+	m.withHostSync(func(h webbrowser.Host) {
+		_ = h.SetPinned(pinned, m.mainNativeWindow())
 	})
 	m.emitSnapshotImmediate(snap)
 	return snap, nil
@@ -580,14 +682,9 @@ func (m *webPreviewManager) ActivateTab(_ context.Context, tabID string) (webbro
 	if !ok {
 		return snap, nil
 	}
-	application.InvokeSync(func() {
-		m.mu.Lock()
-		h := m.host
-		m.mu.Unlock()
-		if h != nil {
-			_ = h.ActivateTab(tabID)
-			_ = h.SetContentVisible(activeTabHasVisibleContent(snap))
-		}
+	m.withHostSync(func(h webbrowser.Host) {
+		_ = h.ActivateTab(tabID)
+		_ = h.SetContentVisible(activeTabHasVisibleContent(snap))
 	})
 	m.emitSnapshotImmediate(snap)
 	return snap, nil
@@ -598,11 +695,7 @@ func (m *webPreviewManager) CloseTab(_ context.Context, tabID string) (webbrowse
 	if !action.Closed {
 		return action.Snapshot, nil
 	}
-	application.InvokeSync(func() {
-		m.mu.Lock()
-		win := m.win
-		h := m.host
-		m.mu.Unlock()
+	m.withWindowAndHostSync(func(win *application.WebviewWindow, h webbrowser.Host) {
 		if h != nil {
 			_ = h.CloseTab(tabID)
 			if action.ShouldHideWindow {
@@ -625,42 +718,27 @@ func (m *webPreviewManager) CloseOtherTabs(_ context.Context, tabID string) (web
 	if !ok {
 		return snap, nil
 	}
-	application.InvokeSync(func() {
-		m.mu.Lock()
-		h := m.host
-		m.mu.Unlock()
-		if h != nil {
-			for _, id := range closedIDs {
-				_ = h.CloseTab(id)
-			}
-			_ = h.ActivateTab(tabID)
-			_ = h.SetContentVisible(activeTabHasVisibleContent(snap))
+	m.withHostSync(func(h webbrowser.Host) {
+		for _, id := range closedIDs {
+			_ = h.CloseTab(id)
 		}
+		_ = h.ActivateTab(tabID)
+		_ = h.SetContentVisible(activeTabHasVisibleContent(snap))
 	})
 	m.emitSnapshotImmediate(snap)
 	return snap, nil
 }
 
 func (m *webPreviewManager) GoBack(_ context.Context, tabID string) error {
-	application.InvokeSync(func() {
-		m.mu.Lock()
-		h := m.host
-		m.mu.Unlock()
-		if h != nil {
-			_ = h.GoBack(tabID)
-		}
+	m.withHostSync(func(h webbrowser.Host) {
+		_ = h.GoBack(tabID)
 	})
 	return nil
 }
 
 func (m *webPreviewManager) GoForward(_ context.Context, tabID string) error {
-	application.InvokeSync(func() {
-		m.mu.Lock()
-		h := m.host
-		m.mu.Unlock()
-		if h != nil {
-			_ = h.GoForward(tabID)
-		}
+	m.withHostSync(func(h webbrowser.Host) {
+		_ = h.GoForward(tabID)
 	})
 	return nil
 }
@@ -669,26 +747,16 @@ func (m *webPreviewManager) Reload(_ context.Context, tabID string) error {
 	if snap, ok := m.session.ClearTabError(tabID); ok {
 		m.emitSnapshotImmediate(snap)
 	}
-	application.InvokeSync(func() {
-		m.mu.Lock()
-		h := m.host
-		m.mu.Unlock()
-		if h != nil {
-			_ = h.SetContentVisible(true)
-			_ = h.Reload(tabID)
-		}
+	m.withHostSync(func(h webbrowser.Host) {
+		_ = h.SetContentVisible(true)
+		_ = h.Reload(tabID)
 	})
 	return nil
 }
 
 func (m *webPreviewManager) Stop(_ context.Context, tabID string) error {
-	application.InvokeSync(func() {
-		m.mu.Lock()
-		h := m.host
-		m.mu.Unlock()
-		if h != nil {
-			_ = h.Stop(tabID)
-		}
+	m.withHostSync(func(h webbrowser.Host) {
+		_ = h.Stop(tabID)
 	})
 	return nil
 }
@@ -705,17 +773,12 @@ func (m *webPreviewManager) RetryTab(_ context.Context, tabID string) error {
 	if snap, updated := m.session.ClearTabError(tabID); updated {
 		m.emitSnapshotImmediate(snap)
 	}
-	application.InvokeSync(func() {
-		m.mu.Lock()
-		h := m.host
-		m.mu.Unlock()
-		if h != nil {
-			_ = h.SetContentVisible(true)
-			if targetURL != "" {
-				_ = h.Navigate(tabID, targetURL)
-			} else {
-				_ = h.Reload(tabID)
-			}
+	m.withHostSync(func(h webbrowser.Host) {
+		_ = h.SetContentVisible(true)
+		if targetURL != "" {
+			_ = h.Navigate(tabID, targetURL)
+		} else {
+			_ = h.Reload(tabID)
 		}
 	})
 	return nil
@@ -754,27 +817,21 @@ func (m *webPreviewManager) SetTheme(_ context.Context, dark bool) error {
 	return nil
 }
 
-func (m *webPreviewManager) WindowAction(ctx context.Context, action string) error {
-	switch strings.ToLower(strings.TrimSpace(action)) {
-	case "minimize":
-		application.InvokeSync(func() {
-			m.mu.Lock()
-			win := m.win
-			m.mu.Unlock()
+func (m *webPreviewManager) WindowAction(ctx context.Context, action webbrowser.WindowAction) error {
+	switch action {
+	case webbrowser.WindowActionMinimize:
+		m.withWindowAndHostSync(func(win *application.WebviewWindow, _ webbrowser.Host) {
 			if win != nil {
 				win.Minimise()
 			}
 		})
-	case "toggle_maximize":
-		application.InvokeSync(func() {
-			m.mu.Lock()
-			win := m.win
-			m.mu.Unlock()
+	case webbrowser.WindowActionToggleMaximize:
+		m.withWindowAndHostSync(func(win *application.WebviewWindow, _ webbrowser.Host) {
 			if win != nil {
 				win.ToggleMaximise()
 			}
 		})
-	case "close":
+	case webbrowser.WindowActionClose:
 		return m.Close(ctx)
 	}
 	return nil

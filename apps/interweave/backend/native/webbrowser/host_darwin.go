@@ -87,19 +87,27 @@ func (h *darwinHost) SyncBoundsToParent(mainNativeWindow unsafe.Pointer, insetDI
 	if h.ptr == nil || mainNativeWindow == nil {
 		return false, nil
 	}
-	applied := bool(C.iw_wb_host_sync_bounds(h.ptr, mainNativeWindow, C.int(insetDIP), C.int(minW), C.int(minH)))
-	return applied, nil
+	var px, py, pw, ph, vx, vy, vw, vh C.int
+	var hasWorkArea C.bool
+	if !bool(C.iw_wb_host_get_parent_bounds(mainNativeWindow, &px, &py, &pw, &ph, &vx, &vy, &vw, &vh, &hasWorkArea)) {
+		return false, nil
+	}
+	parent := Bounds{X: int(px), Y: int(py), Width: int(pw), Height: int(ph)}
+	var workArea *Bounds
+	if bool(hasWorkArea) {
+		wa := Bounds{X: int(vx), Y: int(vy), Width: int(vw), Height: int(vh)}
+		workArea = &wa
+	}
+	target, ok := ComputeCenteredBounds(parent, workArea, insetDIP, minW, minH)
+	if !ok {
+		return false, nil
+	}
+	C.iw_wb_host_set_frame(h.ptr, C.int(target.X), C.int(target.Y), C.int(target.Width), C.int(target.Height))
+	return true, nil
 }
 
 func (h *darwinHost) SetPinned(_ bool, _ unsafe.Pointer) error {
 	// macOS Pin 仅豁免自动关闭，不修改窗口层级（NSNormalWindowLevel）。
-	return nil
-}
-
-func (h *darwinHost) SetTopInset(topInsetDIP int) error {
-	if h.ptr != nil {
-		C.iw_wb_host_set_top_inset(h.ptr, C.int(topInsetDIP))
-	}
 	return nil
 }
 

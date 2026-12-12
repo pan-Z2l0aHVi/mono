@@ -290,7 +290,18 @@ func run() error {
 	var windowController atomic.Pointer[windowSlot]
 	var appController atomic.Pointer[application.App]
 
-	webPreviews := newWebPreviewManager(&appController, &windowController, dir, singleInstanceUniqueID())
+	blockedPreviewOrigins := collectBlockedPreviewOrigins(
+		rt.MediaURLBuilder().SourceMediaURL("_"),
+		os.Getenv("FRONTEND_DEVSERVER_URL"),
+	)
+	webPreviews := newWebPreviewManager(
+		&appController,
+		&windowController,
+		dir,
+		singleInstanceUniqueID(),
+		blockedPreviewOrigins,
+		settingsService.ResolvedLocale,
+	)
 	osService := nativeService.NewOSService(
 		nativeService.WithStreamFetcher(fetcher.GetStream),
 		nativeService.WithDownloadFetcher(fetcher.GetDownloadStream),
@@ -508,12 +519,14 @@ func run() error {
 			if next.Locale != lastLocalePref {
 				lastLocalePref = next.Locale
 				i18n.SyncPlatformAppLocale(i18n.Preference(next.Locale))
+				webPreviews.RefreshLocale()
 			}
 			desktopShell.SyncSettings()
 		})
 	})
 	settingsService.SetEmitter(func(snapshot settings.Snapshot) {
 		emitToCurrentWindow(windows, settings.SettingsChangedEventName, snapshot)
+		webPreviews.EmitSettingsChanged(snapshot)
 	})
 
 	app.Event.OnApplicationEvent(events.Common.ApplicationOpenedWithFile, func(event *application.ApplicationEvent) {

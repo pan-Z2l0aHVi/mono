@@ -4,7 +4,15 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { isMacPlatform, isPrimaryModifier } from '@/services/runtime'
 
 import { createWailsWebPreviewBridge } from './bridge'
-import { createEmptySnapshot, type BrowserSnapshot, type TabState, type WebPreviewBridge } from './types'
+import {
+  createEmptySnapshot,
+  NoticeKind,
+  TabStatus,
+  WindowAction,
+  type BrowserSnapshot,
+  type TabState,
+  type WebPreviewBridge
+} from './types'
 
 const props = defineProps<{
   bridge?: WebPreviewBridge
@@ -26,10 +34,10 @@ const activeTab = computed<TabState | null>(() => {
   return tabs.find(t => t.id === snapshot.value.activeTabId) ?? tabs[0] ?? null
 })
 
-const isLoading = computed(() => activeTab.value?.status === 'loading')
-const isError = computed(() => activeTab.value?.status === 'error')
+const isLoading = computed(() => activeTab.value?.status === TabStatus.TabStatusLoading)
+const isError = computed(() => activeTab.value?.status === TabStatus.TabStatusError)
 const progressPercent = computed(() => {
-  if (!activeTab.value || activeTab.value.status !== 'loading') return 0
+  if (!activeTab.value || activeTab.value.status !== TabStatus.TabStatusLoading) return 0
   const clamped = Math.max(0.05, Math.min(1, activeTab.value.progress || 0.05))
   return Math.round(clamped * 100)
 })
@@ -123,15 +131,15 @@ async function dismissNotice() {
 }
 
 function onMinimize() {
-  void bridge.windowAction('minimize')
+  void bridge.windowAction(WindowAction.WindowActionMinimize)
 }
 
 function onToggleMaximize() {
-  void bridge.windowAction('toggle_maximize')
+  void bridge.windowAction(WindowAction.WindowActionToggleMaximize)
 }
 
 function onCloseWindow() {
-  void bridge.windowAction('close')
+  void bridge.windowAction(WindowAction.WindowActionClose)
 }
 
 function handleKeydown(event: KeyboardEvent) {
@@ -203,7 +211,7 @@ const captionButtonClass =
       <div
         data-web-preview-tabbar
         class="relative flex h-9 w-full items-end gap-1"
-        :class="isMac ? 'pl-[76px] pr-2' : 'pl-2 pr-0'"
+        :class="isMac ? 'pl-19 pr-2' : 'pl-2 pr-0'"
       >
         <div data-window-drag aria-hidden="true" class="absolute inset-0 -z-10" @dblclick="onToggleMaximize" />
 
@@ -231,7 +239,7 @@ const captionButtonClass =
             @auxclick.middle.prevent="closeTab(tab.id)"
           >
             <span
-              v-if="tab.status === 'loading'"
+              v-if="tab.status === TabStatus.TabStatusLoading"
               data-tab-loading
               class="h-2.5 w-2.5 shrink-0 animate-spin rounded-full border-[1.5px] border-current border-t-transparent opacity-80"
               aria-hidden="true"
@@ -387,7 +395,7 @@ const captionButtonClass =
 
         <!-- 下载拦截内联提示（严格留在 70px Chrome 区域内，零 Airspace 穿帮） -->
         <div
-          v-if="snapshot.notice?.kind === 'download_blocked'"
+          v-if="snapshot.notice?.kind === NoticeKind.NoticeKindDownloadBlocked"
           data-web-preview-notice
           class="flex h-6 min-w-0 flex-1 items-center gap-2 rounded-full bg-amber-500/15 px-3 text-xs text-amber-800 dark:bg-amber-400/15 dark:text-amber-200"
         >
@@ -402,6 +410,26 @@ const captionButtonClass =
           >
             外部打开
           </button>
+          <button
+            type="button"
+            data-notice-dismiss
+            aria-label="关闭提示"
+            class="inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-sm border-0 bg-transparent text-current opacity-70 hover:opacity-100"
+            @click="dismissNotice"
+          >
+            ×
+          </button>
+        </div>
+
+        <!-- 标签数达上限自动淘汰提示（留在 70px Chrome 区域内） -->
+        <div
+          v-else-if="snapshot.notice?.kind === NoticeKind.NoticeKindTabEvicted"
+          data-web-preview-notice
+          class="flex h-6 min-w-0 flex-1 items-center gap-2 rounded-full bg-blue-500/12 px-3 text-xs text-blue-800 dark:bg-blue-400/15 dark:text-blue-200"
+        >
+          <span class="min-w-0 flex-1 truncate">
+            标签页已达上限，已自动关闭最早标签{{ snapshot.notice.message ? `（${snapshot.notice.message}）` : '' }}
+          </span>
           <button
             type="button"
             data-notice-dismiss

@@ -384,3 +384,16 @@ other = "磁盘可用空间不足，请清理空间后重试"
 
 ["updater.err.authCanceled"]
 other = "用户已取消管理员授权"
+
+# Web Preview tab context menu
+["webPreview.menu.copyLink"]
+other = "复制链接"
+
+["webPreview.menu.openInBrowser"]
+other = "在默认浏览器中打开"
+
+["webPreview.menu.closeTab"]
+other = "关闭标签页"
+
+["webPreview.menu.closeOtherTabs"]
+other = "关闭其他标签页"

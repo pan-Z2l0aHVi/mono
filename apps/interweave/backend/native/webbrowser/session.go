@@ -82,42 +82,23 @@ func (s *Session) Open(targetURL, title, resourceID string) OpenAction {
 
 	s.notice = nil
 
-	if !s.visible {
+	if s.visible && !s.pinned && trimmedResourceID != "" && trimmedResourceID == s.sourceResourceID {
+		if idx := s.findTabByURLLocked(normalizedURL); idx >= 0 {
+			s.activeTabID = s.tabs[idx].ID
+			return OpenAction{
+				ActivatedTabID: s.activeTabID,
+				ReusedExisting: true,
+				InitialURL:     normalizedURL,
+				Snapshot:       s.snapshotLocked(),
+			}
+		}
+	}
+
+	if !s.visible || !s.pinned {
 		closed := s.collectTabIDsLocked()
 		s.tabs = s.tabs[:0]
 		s.visible = true
 		s.pinned = false
-		s.sourceResourceID = trimmedResourceID
-
-		tab := s.newTabLocked(normalizedURL, host, resolvedTitle, isSecure)
-		s.tabs = append(s.tabs, tab)
-		s.activeTabID = tab.ID
-
-		return OpenAction{
-			ResetAll:       true,
-			ClosedTabIDs:   closed,
-			CreatedTabID:   tab.ID,
-			ActivatedTabID: tab.ID,
-			InitialURL:     normalizedURL,
-			Snapshot:       s.snapshotLocked(),
-		}
-	}
-
-	if !s.pinned {
-		if trimmedResourceID != "" && trimmedResourceID == s.sourceResourceID {
-			if idx := s.findTabByURLLocked(normalizedURL); idx >= 0 {
-				s.activeTabID = s.tabs[idx].ID
-				return OpenAction{
-					ActivatedTabID: s.activeTabID,
-					ReusedExisting: true,
-					InitialURL:     normalizedURL,
-					Snapshot:       s.snapshotLocked(),
-				}
-			}
-		}
-
-		closed := s.collectTabIDsLocked()
-		s.tabs = s.tabs[:0]
 		s.sourceResourceID = trimmedResourceID
 
 		tab := s.newTabLocked(normalizedURL, host, resolvedTitle, isSecure)

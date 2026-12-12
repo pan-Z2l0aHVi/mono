@@ -3,7 +3,6 @@
 package webbrowser
 
 import (
-	"math"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -194,7 +193,7 @@ func (c *iCoreWebView2Controller) GetZoomFactor() (float64, error) {
 }
 
 func (c *iCoreWebView2Controller) PutZoomFactor(factor float64) error {
-	hr, _, _ := c.Vtbl.PutZoomFactor.Call(uintptr(unsafe.Pointer(c)), uintptr(math.Float64bits(factor)))
+	hr := callDoubleCOM(uintptr(c.Vtbl.PutZoomFactor), uintptr(unsafe.Pointer(c)), factor)
 	if hr != 0 {
 		return syscall.Errno(hr)
 	}
@@ -617,8 +616,51 @@ type iCoreWebView2DownloadStartingEventArgsVtbl struct {
 	GetDeferral          comProc
 }
 
+type iCoreWebView2DownloadOperationVtbl struct {
+	iUnknownVtbl
+	AddBytesReceivedChanged       comProc
+	RemoveBytesReceivedChanged    comProc
+	AddEstimatedEndTimeChanged    comProc
+	RemoveEstimatedEndTimeChanged comProc
+	AddStateChanged               comProc
+	RemoveStateChanged            comProc
+	GetUri                        comProc
+}
+
+type iCoreWebView2DownloadOperation struct {
+	Vtbl *iCoreWebView2DownloadOperationVtbl
+}
+
+func (o *iCoreWebView2DownloadOperation) GetURI() string {
+	if o == nil {
+		return ""
+	}
+	var p *uint16
+	hr, _, _ := o.Vtbl.GetUri.Call(uintptr(unsafe.Pointer(o)), uintptr(unsafe.Pointer(&p)))
+	if hr != 0 || p == nil {
+		return ""
+	}
+	defer procCoTaskFree.Call(uintptr(unsafe.Pointer(p)))
+	return windows.UTF16PtrToString(p)
+}
+
+func (o *iCoreWebView2DownloadOperation) Release() {
+	if o != nil {
+		o.Vtbl.Release.Call(uintptr(unsafe.Pointer(o)))
+	}
+}
+
 type iCoreWebView2DownloadStartingEventArgs struct {
 	Vtbl *iCoreWebView2DownloadStartingEventArgsVtbl
+}
+
+func (a *iCoreWebView2DownloadStartingEventArgs) GetDownloadOperation() *iCoreWebView2DownloadOperation {
+	var op *iCoreWebView2DownloadOperation
+	hr, _, _ := a.Vtbl.GetDownloadOperation.Call(uintptr(unsafe.Pointer(a)), uintptr(unsafe.Pointer(&op)))
+	if hr != 0 {
+		return nil
+	}
+	return op
 }
 
 func (a *iCoreWebView2DownloadStartingEventArgs) PutCancel(cancel bool) {

@@ -1,16 +1,15 @@
 import {
   NoticeKind,
   TabStatus,
+  WindowAction,
   type BrowserSnapshot,
   type Notice,
   type TabError,
   type TabState
 } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/webbrowser/models'
 
-export { NoticeKind, TabStatus }
+export { NoticeKind, TabStatus, WindowAction }
 export type { BrowserSnapshot, Notice, TabError, TabState }
-
-export type WebPreviewWindowAction = 'minimize' | 'toggle_maximize' | 'close'
 
 export interface WebPreviewBridge {
   getState(): Promise<BrowserSnapshot>
@@ -29,7 +28,7 @@ export interface WebPreviewBridge {
   copyText(text: string): Promise<void>
   dismissNotice(): Promise<BrowserSnapshot>
   setTheme(dark: boolean): Promise<void>
-  windowAction(action: WebPreviewWindowAction): Promise<void>
+  windowAction(action: WindowAction): Promise<void>
 }
 
 export function createEmptySnapshot(): BrowserSnapshot {

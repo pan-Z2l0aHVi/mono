@@ -27,7 +27,7 @@ type WebPreviewController interface {
 	OpenTabExternal(ctx context.Context, tabID string) error
 	DismissNotice(ctx context.Context) (webbrowser.BrowserSnapshot, error)
 	SetTheme(ctx context.Context, dark bool) error
-	WindowAction(ctx context.Context, action string) error
+	WindowAction(ctx context.Context, action webbrowser.WindowAction) error
 }
 
 // WithWebPreviewController 注入应用内迷你浏览器预览窗口控制器。
@@ -197,7 +197,7 @@ func (s *OSService) SetWebPreviewTheme(ctx context.Context, dark bool) error {
 	return ctrl.SetTheme(ctx, dark)
 }
 
-func (s *OSService) WebPreviewWindowAction(ctx context.Context, action string) error {
+func (s *OSService) WebPreviewWindowAction(ctx context.Context, action webbrowser.WindowAction) error {
 	ctrl, err := s.requireWebPreview()
 	if err != nil {
 		return err

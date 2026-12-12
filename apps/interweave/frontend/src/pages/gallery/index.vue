@@ -75,6 +75,7 @@ onScopeDispose(() => {
 })
 
 const headerRef = ref<HTMLElement>()
+const contentRef = ref<HTMLElement | null>(null)
 const { height: headerHeight } = useElementSize(headerRef)
 
 const searchOpen = ref(Boolean(galleryStore.searchQuery.trim()))
@@ -153,7 +154,8 @@ function handleMediaMetaObserved(sourceId: string, width: number, height: number
 
 useWebPreviewSync({
   activeResourceId,
-  closeTriggers: [previewOpen, detailOpen, selectionMode]
+  closeTriggers: [previewOpen, detailOpen, selectionMode],
+  containerRef: contentRef
 })
 
 watch(previewOpen, open => {
@@ -436,6 +438,7 @@ function goForward() {
     :style="{ minHeight: `calc(var(--wui-layout-viewport-height, 100dvh) - ${headerHeight}px)` }"
   >
     <main
+      ref="contentRef"
       class="flex flex-col flex-1 min-w-0 px-8 mobile:px-3 pb-[max(24px,env(safe-area-inset-bottom))] pt-2"
       @contextmenu.prevent
     >
