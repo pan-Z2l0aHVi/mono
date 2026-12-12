@@ -197,7 +197,7 @@
 
 .select-scroll {
   overflow-y: auto;
-  max-height: var(--wui-select-max-height, 240px);
+  max-height: var(--wui-select-max-height, 280px);
 }
 
 .select-content {

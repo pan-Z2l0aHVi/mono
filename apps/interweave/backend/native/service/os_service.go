@@ -5,17 +5,19 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/download"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/opener"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/wallpaper"
 )
 
 // 将操作系统能力限制在明确、可审查的桌面入口。壁纸下载与缓存目录由 main.go 装配（见 wallpaper.go）。
 type OSService struct {
-	wallpaper        *wallpaper.Service
-	wallpaperOptions []wallpaper.Option
-	streamFetcher    StreamFetcher
-	downloadFetcher  StreamFetcher
-	webPreview       WebPreviewController
+	wallpaper           *wallpaper.Service
+	wallpaperOptions    []wallpaper.Option
+	streamFetcher       StreamFetcher
+	downloadFetcher     StreamFetcher
+	downloadMetaFetcher download.MetaStreamFetcher
+	webPreview          WebPreviewController
 }
 
 // 保持原生能力与 Wails 注册边界集中。

@@ -231,4 +231,16 @@ describe('WebUiSegmented 可辨度（浏览器）', () => {
       expect(indicatorBg, `${appearance}: indicator ${indicatorBg} 应等于 control ${controlBg}`).toBe(controlBg)
     }
   })
+
+  it('--wui-segmented-trigger-color-checked 仅覆盖选中项文字色，未选中项保持主文本色', async () => {
+    const { triggers } = await mount('light')
+    const segmented = triggers[0]!.parentElement as HTMLElement
+    const unselectedBefore = textColorOf(triggers[1]!)
+    segmented.style.setProperty('--wui-duration-focus', '0ms')
+    segmented.style.setProperty('--wui-segmented-trigger-color-checked', 'rgb(0, 136, 254)')
+    await waitForUpdate(triggers[0]!)
+
+    expect(textColorOf(triggers[0]!)).toBe('rgb(0, 136, 254)')
+    expect(textColorOf(triggers[1]!)).toBe(unselectedBefore)
+  })
 })

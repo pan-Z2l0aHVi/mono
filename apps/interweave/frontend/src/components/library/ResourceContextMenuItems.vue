@@ -104,7 +104,9 @@ const canSetWallpaper = computed(() => Boolean(wallpaperCapableResource(props.re
     <web-ui-dropdown-item v-if="canCopy" :disabled="isBatch" @click="!isBatch && emit('copy', resource!)">
       <web-ui-icon slot="prefix" :icon="icOutlineContentCopy" :size="14" />
       拷贝
-      <span slot="suffix" class="text-xs text-(--wui-color-text-tertiary)">{{ copyShortcutHint }}</span>
+      <span slot="suffix" class="text-xs text-(--wui-color-text-tertiary)" style="font-size: 12px">{{
+        copyShortcutHint
+      }}</span>
     </web-ui-dropdown-item>
     <web-ui-dropdown-item v-if="downloadSource" :disabled="isBatch" @click="!isBatch && emit('download', resource!)">
       <web-ui-icon slot="prefix" :icon="lucideDownload" :size="14" />

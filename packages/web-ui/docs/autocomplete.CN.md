@@ -564,7 +564,7 @@ export default function Demo() {
 
 ### 长列表滚动
 
-默认候选项滚动区域最大高度为 `240px`，候选项较少时无滚动条，超出最大高度后内部垂直滚动。
+默认候选项滚动区域最大高度为 `280px`，候选项较少时无滚动条，超出最大高度后内部垂直滚动。
 
 ```tsx
 const languages = [
@@ -592,7 +592,7 @@ export default function Demo() {
         <web-ui-option value="rust" label="Rust"></web-ui-option>
         <web-ui-option value="go" label="Go"></web-ui-option>
       </web-ui-autocomplete>
-      <web-ui-autocomplete aria-label="编程语言长列表" placeholder="搜索语言（超出 240px 滚动）">
+      <web-ui-autocomplete aria-label="编程语言长列表" placeholder="搜索语言（超出 280px 滚动）">
         {languages.map(lang => (
           <web-ui-option key={lang.value} value={lang.value} label={lang.label}></web-ui-option>
         ))}
@@ -610,7 +610,7 @@ export default function Demo() {
       <web-ui-option value="rust" label="Rust"></web-ui-option>
       <web-ui-option value="go" label="Go"></web-ui-option>
     </web-ui-autocomplete>
-    <web-ui-autocomplete aria-label="编程语言长列表" placeholder="搜索语言（超出 240px 滚动）">
+    <web-ui-autocomplete aria-label="编程语言长列表" placeholder="搜索语言（超出 280px 滚动）">
       <web-ui-option
         v-for="lang in languages"
         :key="lang.value"
@@ -755,5 +755,5 @@ const languages = [
 | 名称                            | 说明                 | 默认值  |
 | ------------------------------- | -------------------- | ------- |
 | `--wui-autocomplete-max-width`  | 下拉框最大宽度       | `500px` |
-| `--wui-autocomplete-max-height` | 下拉滚动区域最大高度 | `240px` |
+| `--wui-autocomplete-max-height` | 下拉滚动区域最大高度 | `280px` |
 | `--wui-overlay-min-width`       | 下拉框最小宽度       | `200px` |

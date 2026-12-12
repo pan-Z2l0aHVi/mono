@@ -447,4 +447,35 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
       Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: origDpr })
     }
   })
+
+  it('网页资源优先走后端 favicon 缩略图并在 404 时回退 metadata.faviconUrl', async () => {
+    const webSource = fileSource({
+      id: 'web-1',
+      type: 'url',
+      location: 'https://example.com/article',
+      mediaUrl: null,
+      thumbnailUrl: '/resource-thumbnail/web-1',
+      metadata: {
+        title: 'Example',
+        siteName: 'Example',
+        description: '',
+        faviconUrl: 'https://example.com/fallback.png'
+      }
+    })
+    const mounted = mountThumbnail({
+      kind: ResourceKind.ResourceKindWeb,
+      source: webSource,
+      mediaUrl: null,
+      thumbnailUrl: webSource.thumbnailUrl
+    })
+    try {
+      const thumbImg = mounted.host.querySelector('img')
+      expect(thumbImg?.getAttribute('src')).toBe('/resource-thumbnail/web-1?size=160')
+      thumbImg?.dispatchEvent(new Event('error'))
+      await nextTick()
+      expect(mounted.host.querySelector('img')?.getAttribute('src')).toBe('https://example.com/fallback.png')
+    } finally {
+      mounted.unmount()
+    }
+  })
 })

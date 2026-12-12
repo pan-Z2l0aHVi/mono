@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { WebUiDrawer, WebUiEvent } from '@greypan/web-ui'
 import { lucideInfo } from '@greypan/web-ui/icons'
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
 
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 
@@ -19,7 +19,7 @@ import { useVideoPreviewShortcuts } from './useVideoPreviewShortcuts'
 import { useVideoThumbnailBackfill } from './useVideoThumbnailBackfill'
 
 const previewLoadingScrimClass =
-  'absolute inset-0 z-[5] grid place-items-center bg-black/20 backdrop-blur-[2px] dark:bg-black/45'
+  'absolute inset-0 z-[5] grid place-items-center bg-[color-mix(in_srgb,var(--wui-color-page)_72%,transparent)] backdrop-blur-[4px]'
 
 const props = withDefaults(
   defineProps<{
@@ -68,6 +68,29 @@ const { defaultOpenWithName, defaultOpenWithIconUrl } = useDefaultOpenWith(
 const placement = computed(() => (props.mobile ? 'bottom' : 'right'))
 const drawerRef = ref<WebUiDrawer | null>(null)
 const videoRef = ref<HTMLVideoElement | null>(null)
+const audioRef = ref<HTMLAudioElement | null>(null)
+const stoppedMediaElements = new WeakSet<HTMLMediaElement>()
+
+function stopMediaElement(element: HTMLMediaElement | null | undefined) {
+  if (!element || stoppedMediaElements.has(element)) return
+  stoppedMediaElements.add(element)
+  try {
+    element.pause()
+  } catch {
+    // 忽略部分 WebView/jsdom 媒体暂停异常
+  }
+  element.removeAttribute('src')
+  try {
+    element.load()
+  } catch {
+    // 忽略部分 WebView/jsdom 媒体重置异常
+  }
+}
+
+function stopActiveMedia() {
+  stopMediaElement(videoRef.value)
+  stopMediaElement(audioRef.value)
+}
 const session = createPreviewSession(
   {
     open: () => props.open,
@@ -154,7 +177,28 @@ useVideoPreviewShortcuts({
   videoRef
 })
 
+watch(
+  () => props.open,
+  open => {
+    if (!open) stopActiveMedia()
+  },
+  { flush: 'sync' }
+)
+
+watch(
+  () => (state.value.kind === 'video' || state.value.kind === 'audio' ? state.value.mediaKey : null),
+  (nextKey, prevKey) => {
+    if (nextKey !== prevKey) stopActiveMedia()
+  },
+  { flush: 'sync' }
+)
+
+onDeactivated(() => {
+  stopActiveMedia()
+})
+
 onBeforeUnmount(() => {
+  stopActiveMedia()
   videoBackfill.dispose()
   session.dispose()
 })
@@ -170,8 +214,9 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
 }
 
 function handleMediaLoaded(mediaKey: string, event: Event) {
-  session.onMediaLoaded(mediaKey)
   const element = event.target
+  if (!props.open || (element instanceof HTMLMediaElement && stoppedMediaElements.has(element))) return
+  session.onMediaLoaded(mediaKey)
   if (element instanceof HTMLMediaElement && element.paused) {
     void Promise.resolve(element.play?.()).catch(() => {})
   }
@@ -275,7 +320,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           role="status"
           aria-label="正在加载预览"
         >
-          <web-ui-spinner :size="44" />
+          <web-ui-spinner :size="40" />
         </div>
       </div>
 
@@ -315,7 +360,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
             role="status"
             aria-label="正在加载预览"
           >
-            <web-ui-spinner :size="44" />
+            <web-ui-spinner :size="40" />
           </div>
         </div>
       </div>
@@ -346,6 +391,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
             role="text"
           />
           <audio
+            ref="audioRef"
             :key="state.mediaKey"
             :src="state.src || undefined"
             class="w-full"
@@ -364,7 +410,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           role="status"
           aria-label="正在加载预览"
         >
-          <web-ui-spinner :size="44" />
+          <web-ui-spinner :size="40" />
         </div>
       </div>
 
@@ -375,7 +421,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           role="status"
           aria-label="正在加载预览"
         >
-          <web-ui-spinner :size="44" />
+          <web-ui-spinner :size="40" />
         </div>
         <div
           v-else-if="state.kind === 'markdown' && state.status === 'failed' && state.fallbackText !== undefined"

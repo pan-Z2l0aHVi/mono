@@ -29,13 +29,14 @@ type ConditionalHeaders struct {
 // StreamResult 描述 GetStreamWithMeta / GetStreamConditional 返回的流式响应及元数据。
 // 当 StatusCode == http.StatusNotModified (304) 时 Body 为 nil，调用方无需关闭响应体。
 type StreamResult struct {
-	Body          io.ReadCloser
-	ContentType   string
-	ContentLength int64
-	StatusCode    int
-	ETag          string
-	LastModified  string
-	CacheControl  string
+	Body               io.ReadCloser
+	ContentType        string
+	ContentDisposition string
+	ContentLength      int64
+	StatusCode         int
+	ETag               string
+	LastModified       string
+	CacheControl       string
 }
 
 // HTTPStatusError 表示远端返回了非 2xx/3xx 的 HTTP 状态码，供调用方区分确定性失败（如 404/410）与瞬时故障。
@@ -130,12 +131,18 @@ func (f *Fetcher) GetStream(ctx context.Context, targetURL string) (io.ReadClose
 // 不施加 Fetcher 的 10 秒短总时限，改为完全由调用方 ctx 控制超时与取消；
 // 仅接受最终 2xx 响应，避免未自动跳转的 3xx 空体被当成完整文件落盘。
 func (f *Fetcher) GetDownloadStream(ctx context.Context, targetURL string) (io.ReadCloser, error) {
-	client := &http.Client{Transport: f.client.Transport}
-	res, err := f.doStreamRequest(ctx, client, targetURL, ConditionalHeaders{}, http.StatusMultipleChoices)
+	res, err := f.GetDownloadStreamWithMeta(ctx, targetURL)
 	if err != nil {
 		return nil, err
 	}
 	return res.Body, nil
+}
+
+// GetDownloadStreamWithMeta 与 GetDownloadStream 相同，额外返回 Content-Type 与 Content-Disposition 响应头，
+// 供下载器在用户保存路径缺少扩展名时推导补齐。
+func (f *Fetcher) GetDownloadStreamWithMeta(ctx context.Context, targetURL string) (StreamResult, error) {
+	client := &http.Client{Transport: f.client.Transport}
+	return f.doStreamRequest(ctx, client, targetURL, ConditionalHeaders{}, http.StatusMultipleChoices)
 }
 
 // GetStreamWithMeta 发起一次 GET 并返回响应体、Content-Type、Content-Length、缓存验证头与状态码；
@@ -195,13 +202,14 @@ func (f *Fetcher) doStreamRequest(
 		}
 	}
 	return StreamResult{
-		Body:          resp.Body,
-		ContentType:   resp.Header.Get("Content-Type"),
-		ContentLength: resp.ContentLength,
-		StatusCode:    resp.StatusCode,
-		ETag:          resp.Header.Get("ETag"),
-		LastModified:  resp.Header.Get("Last-Modified"),
-		CacheControl:  resp.Header.Get("Cache-Control"),
+		Body:               resp.Body,
+		ContentType:        resp.Header.Get("Content-Type"),
+		ContentDisposition: resp.Header.Get("Content-Disposition"),
+		ContentLength:      resp.ContentLength,
+		StatusCode:         resp.StatusCode,
+		ETag:               resp.Header.Get("ETag"),
+		LastModified:       resp.Header.Get("Last-Modified"),
+		CacheControl:       resp.Header.Get("Cache-Control"),
 	}, nil
 }
 

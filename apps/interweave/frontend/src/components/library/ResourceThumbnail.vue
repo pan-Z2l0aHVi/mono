@@ -50,7 +50,12 @@ const thumbVersion = computed(() => getThumbnailVersion(props.source?.id))
 const fallbackEdge = computed(() => (props.hintSize && props.hintSize > 0 ? props.hintSize : props.detail ? 96 : 40))
 
 const isSupportedServerThumbKind = computed(
-  () => props.kind === 'image' || props.kind === 'video' || props.kind === 'audio' || props.kind === 'document'
+  () =>
+    props.kind === 'image' ||
+    props.kind === 'video' ||
+    props.kind === 'audio' ||
+    props.kind === 'document' ||
+    props.kind === 'web'
 )
 
 const skipServerThumb = computed(
@@ -260,7 +265,11 @@ function handleMediaError() {
         :active-slot="adaptive.activeSlot.value"
         :ready="serverThumbIsReady"
         :suppress-fade="adaptive.hasDisplayed.value"
-        img-class="absolute inset-0 size-full object-cover [-webkit-user-drag:none]"
+        :img-class="
+          kind === 'web'
+            ? 'absolute inset-0 size-full bg-white object-contain p-1 [-webkit-user-drag:none]'
+            : 'absolute inset-0 size-full object-cover [-webkit-user-drag:none]'
+        "
         @img-ref="setSlotImgRef"
         @load="adaptive.onSlotLoad"
         @error="adaptive.onSlotError"

@@ -145,6 +145,14 @@ const meta = [
       { label: 'td', content: "触发器按下背景" },
       { label: 'td', content: "<code>--wui-color-state-layer-active</code>" }
       ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-segmented-trigger-color-checked</code>" },
+      { label: 'td', content: "选中项触发器文字色" },
+      { label: 'td', content: "<code>--wui-color-text</code>" }
+      ]
     }
     ]
   }

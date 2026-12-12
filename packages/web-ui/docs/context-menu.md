@@ -253,7 +253,7 @@ function onOpenChange(event: WebUiEvent<WebUiContextMenu, 'open-change'>) {
 
 ### Scrollable long list
 
-The context menu panel defaults to a maximum height of `240px`. Short menus size to fit with no scrollbar, while longer menus scroll vertically inside the panel.
+The context menu panel defaults to a maximum height of `280px`. Short menus size to fit with no scrollbar, while longer menus scroll vertically inside the panel.
 
 ```tsx
 const actions = [
@@ -287,7 +287,7 @@ export default function Demo() {
 
       <web-ui-context-menu className="w-full">
         <div className="flex h-28 w-full items-center justify-center rounded-xl border border-dashed border-(--wui-color-border) bg-(--wui-color-state-layer-hover) text-sm text-(--wui-color-text)">
-          Long menu (right-click, scrolls past 240px)
+          Long menu (right-click, scrolls past 280px)
         </div>
         {actions.map(action => (
           <web-ui-dropdown-item key={action}>{action}</web-ui-dropdown-item>
@@ -316,7 +316,7 @@ export default function Demo() {
       <div
         class="flex h-28 w-full items-center justify-center rounded-xl border border-dashed border-(--wui-color-border) bg-(--wui-color-state-layer-hover) text-sm text-(--wui-color-text)"
       >
-        Long menu (right-click, scrolls past 240px)
+        Long menu (right-click, scrolls past 280px)
       </div>
       <web-ui-dropdown-item v-for="action in actions" :key="action">{{ action }}</web-ui-dropdown-item>
     </web-ui-context-menu>
@@ -375,9 +375,11 @@ const actions = [
 
 ### CSS Custom Properties
 
-| Name                                  | Description                                    | Default                            |
-| ------------------------------------- | ---------------------------------------------- | ---------------------------------- |
-| `--wui-context-menu-safe-area-bottom` | Bottom inset that a touch menu must leave free | `env(safe-area-inset-bottom, 0px)` |
+| Name                                  | Description                                                                        | Default                             |
+| ------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------- |
+| `--wui-context-menu-safe-area-bottom` | Bottom inset that a touch menu must leave free                                     | `env(safe-area-inset-bottom, 0px)`  |
+| `--wui-menu-max-height`               | Shared maximum height for menu scroll containers (`dropdown`, `context-menu`)      | `280px`                             |
+| `--wui-context-menu-max-height`       | Maximum height of the context menu scroll area (overrides `--wui-menu-max-height`) | `var(--wui-menu-max-height, 280px)` |
 
 ### Behavior
 

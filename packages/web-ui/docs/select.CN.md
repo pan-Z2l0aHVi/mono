@@ -586,7 +586,7 @@ export default function Demo() {
 
 ### 长列表滚动
 
-默认下拉面板最大高度为 `240px`，选项较少时自适应高度不出现滚动条，超出最大高度后内部垂直滚动。
+默认下拉面板最大高度为 `280px`，选项较少时自适应高度不出现滚动条，超出最大高度后内部垂直滚动。
 
 ```tsx
 const cities = [
@@ -614,7 +614,7 @@ export default function Demo() {
         <web-ui-option value="shanghai" label="上海"></web-ui-option>
         <web-ui-option value="hangzhou" label="杭州"></web-ui-option>
       </web-ui-select>
-      <web-ui-select aria-label="城市长列表" placeholder="选择城市（超出 240px 滚动）">
+      <web-ui-select aria-label="城市长列表" placeholder="选择城市（超出 280px 滚动）">
         {cities.map(city => (
           <web-ui-option key={city.value} value={city.value} label={city.label}></web-ui-option>
         ))}
@@ -632,7 +632,7 @@ export default function Demo() {
       <web-ui-option value="shanghai" label="上海"></web-ui-option>
       <web-ui-option value="hangzhou" label="杭州"></web-ui-option>
     </web-ui-select>
-    <web-ui-select aria-label="城市长列表" placeholder="选择城市（超出 240px 滚动）">
+    <web-ui-select aria-label="城市长列表" placeholder="选择城市（超出 280px 滚动）">
       <web-ui-option v-for="city in cities" :key="city.value" :value="city.value" :label="city.label"></web-ui-option>
     </web-ui-select>
   </div>
@@ -725,7 +725,7 @@ const cities = [
 | 名称                      | 说明                 | 默认值  |
 | ------------------------- | -------------------- | ------- |
 | `--wui-select-max-width`  | 下拉框最大宽度       | `500px` |
-| `--wui-select-max-height` | 下拉滚动区域最大高度 | `240px` |
+| `--wui-select-max-height` | 下拉滚动区域最大高度 | `280px` |
 | `--wui-overlay-min-width` | 下拉框最小宽度       | `200px` |
 | `--wui-select-bg`         | 触发器背景色         | 随变体  |
 | `--wui-select-bg-hover`   | 触发器悬停背景       | 随变体  |

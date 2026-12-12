@@ -28,7 +28,8 @@ import {
   resourceKindLabel,
   unavailableResourceIcon,
   tagClass,
-  formatBatchTimeEstimate
+  formatBatchTimeEstimate,
+  suggestedDownloadFilename
 } from '../presentation'
 
 describe('library presentation', () => {
@@ -149,6 +150,45 @@ describe('library presentation', () => {
     const classes = real.map(color => tagClass(color))
     expect(new Set(classes).size).toBe(real.length)
   })
+  it('suggestedDownloadFilename 能从 URL 查询参数 fm/format/ext 补齐无扩展名远端资源后缀', () => {
+    const mkSource = (location: string) => ({
+      id: 'src-1',
+      type: 'url' as const,
+      location,
+      available: true,
+      isPreferred: true,
+      orderIndex: 0,
+      mediaUrl: null,
+      thumbnailUrl: null,
+      metadata: null
+    })
+    const mkRes = (title: string, location: string) => {
+      const source = mkSource(location)
+      return {
+        id: 'res-1',
+        title,
+        note: '',
+        createdAt: 0,
+        updatedAt: 0,
+        sources: [source],
+        preferred: source,
+        tags: [],
+        tagNames: [],
+        available: true,
+        kind: ResourceKind.ResourceKindImage,
+        sizeBytes: null
+      }
+    }
+    const twimg = mkRes('tweet-photo', 'https://pbs.twimg.com/media/AbCdEf?format=jpg&name=large')
+    expect(suggestedDownloadFilename(twimg, twimg.preferred!)).toBe('tweet-photo.jpg')
+
+    const unsplash = mkRes('mountain', 'https://images.unsplash.com/photo-12345?auto=format&fm=webp')
+    expect(suggestedDownloadFilename(unsplash, unsplash.preferred!)).toBe('mountain.webp')
+
+    const custom = mkRes('', 'https://cdn.example.com/assets/9981?ext=png')
+    expect(suggestedDownloadFilename(custom, custom.preferred!)).toBe('9981.png')
+  })
+
   it('formatBatchTimeEstimate 低于 10 秒不提示，达到阈值按秒/分钟估算', () => {
     expect(formatBatchTimeEstimate(0)).toBeNull()
     expect(formatBatchTimeEstimate(20)).toBeNull()

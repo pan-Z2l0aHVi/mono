@@ -35,31 +35,46 @@ func PendingURLThumbnailAllowedKind(kind storage.ResourceKind) bool {
 	return kind == storage.ResourceKindImage ||
 		kind == storage.ResourceKindVideo ||
 		kind == storage.ResourceKindAudio ||
-		kind == storage.ResourceKindDocument
+		kind == storage.ResourceKindDocument ||
+		kind == storage.ResourceKindWeb
+}
+
+func isHTMLContentType(contentType string) bool {
+	ct := strings.ToLower(strings.TrimSpace(contentType))
+	return ct == "text/html" ||
+		strings.HasPrefix(ct, "text/html;") ||
+		ct == "application/xhtml+xml" ||
+		strings.HasPrefix(ct, "application/xhtml+xml;")
 }
 
 // PendingURLThumbnailKindForContentType 基于已探测的 HTTP Content-Type 判定待预览 URL 的资源类型及缩略图资格。
+// 网页类型仅在明确返回 text/html / application/xhtml+xml 时开放 favicon 缩略图，避免 404/非 HTML 触发无效抓取。
 func PendingURLThumbnailKindForContentType(location string, contentType string) (storage.ResourceKind, bool) {
 	ct := strings.ToLower(strings.TrimSpace(contentType))
 	if ct == "application/pdf" || strings.HasPrefix(ct, "application/pdf;") {
 		return storage.ResourceKindDocument, true
 	}
 	kind := resourceKindForURLParts(location, ct)
+	if kind == storage.ResourceKindWeb {
+		return kind, isHTMLContentType(ct)
+	}
 	return kind, PendingURLThumbnailAllowedKind(kind)
 }
 
 type urlProbeCacheEntry struct {
-	location  string
-	kind      storage.ResourceKind
-	expiresAt time.Time
+	location     string
+	kind         storage.ResourceKind
+	thumbAllowed bool
+	expiresAt    time.Time
 }
 
 type urlProbeCall struct {
-	done     chan struct{}
-	cancel   context.CancelFunc
-	waiters  int
-	finished bool
-	kind     storage.ResourceKind
+	done         chan struct{}
+	cancel       context.CancelFunc
+	waiters      int
+	finished     bool
+	kind         storage.ResourceKind
+	thumbAllowed bool
 }
 
 type pendingURLProber struct {
@@ -105,29 +120,37 @@ func newPendingURLProber(prober URLHeaderProber) *pendingURLProber {
 	}
 }
 
-// Lookup 读取未过期的探测缓存结果；命中时刷新 LRU 位置。
+// Lookup 读取未过期的探测缓存结果；仅返回缩略图被允许（媒体/PDF/HTML 网页）的命中项，避免错误回退项通过路由。
 func (p *pendingURLProber) Lookup(location string) (storage.ResourceKind, bool) {
-	if p == nil || location == "" {
+	kind, allowed, hit := p.lookupEntry(location)
+	if !hit || !allowed {
 		return storage.ResourceKindWeb, false
+	}
+	return kind, true
+}
+
+func (p *pendingURLProber) lookupEntry(location string) (storage.ResourceKind, bool, bool) {
+	if p == nil || location == "" {
+		return storage.ResourceKindWeb, false, false
 	}
 	now := p.now()
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	elem, ok := p.cache[location]
 	if !ok {
-		return storage.ResourceKindWeb, false
+		return storage.ResourceKindWeb, false, false
 	}
 	entry := elem.Value.(*urlProbeCacheEntry)
 	if now.After(entry.expiresAt) {
 		p.lru.Remove(elem)
 		delete(p.cache, location)
-		return storage.ResourceKindWeb, false
+		return storage.ResourceKindWeb, false, false
 	}
 	p.lru.MoveToBack(elem)
-	return entry.kind, true
+	return entry.kind, entry.thumbAllowed, true
 }
 
-func (p *pendingURLProber) storeCache(location string, kind storage.ResourceKind, ttl time.Duration) {
+func (p *pendingURLProber) storeCache(location string, kind storage.ResourceKind, thumbAllowed bool, ttl time.Duration) {
 	if p == nil || location == "" || ttl <= 0 {
 		return
 	}
@@ -137,14 +160,16 @@ func (p *pendingURLProber) storeCache(location string, kind storage.ResourceKind
 	if elem, ok := p.cache[location]; ok {
 		entry := elem.Value.(*urlProbeCacheEntry)
 		entry.kind = kind
+		entry.thumbAllowed = thumbAllowed
 		entry.expiresAt = expiresAt
 		p.lru.MoveToBack(elem)
 		return
 	}
 	elem := p.lru.PushBack(&urlProbeCacheEntry{
-		location:  location,
-		kind:      kind,
-		expiresAt: expiresAt,
+		location:     location,
+		kind:         kind,
+		thumbAllowed: thumbAllowed,
+		expiresAt:    expiresAt,
 	})
 	p.cache[location] = elem
 	for p.cacheMaxEntries > 0 && p.lru.Len() > p.cacheMaxEntries {
@@ -231,8 +256,8 @@ func (p *pendingURLProber) Probe(ctx context.Context, location string) (storage.
 	if p == nil || p.prober == nil || location == "" {
 		return storage.ResourceKindWeb, false
 	}
-	if kind, ok := p.Lookup(location); ok {
-		return kind, PendingURLThumbnailAllowedKind(kind)
+	if kind, allowed, hit := p.lookupEntry(location); hit {
+		return kind, allowed
 	}
 	if ctx == nil {
 		ctx = context.Background()
@@ -247,8 +272,9 @@ func (p *pendingURLProber) Probe(ctx context.Context, location string) (storage.
 		if !p.now().After(entry.expiresAt) {
 			p.lru.MoveToBack(elem)
 			kind := entry.kind
+			allowed := entry.thumbAllowed
 			p.mu.Unlock()
-			return kind, PendingURLThumbnailAllowedKind(kind)
+			return kind, allowed
 		}
 		p.lru.Remove(elem)
 		delete(p.cache, location)
@@ -271,7 +297,7 @@ func (p *pendingURLProber) Probe(ctx context.Context, location string) (storage.
 
 	select {
 	case <-call.done:
-		return call.kind, PendingURLThumbnailAllowedKind(call.kind)
+		return call.kind, call.thumbAllowed
 	case <-ctx.Done():
 		p.mu.Lock()
 		call.waiters--
@@ -284,9 +310,10 @@ func (p *pendingURLProber) Probe(ctx context.Context, location string) (storage.
 }
 
 func (p *pendingURLProber) executeCall(probeCtx context.Context, location string, call *urlProbeCall) {
-	kind := p.runProbe(probeCtx, location)
+	kind, thumbAllowed := p.runProbe(probeCtx, location)
 	p.mu.Lock()
 	call.kind = kind
+	call.thumbAllowed = thumbAllowed
 	call.finished = true
 	call.cancel()
 	delete(p.inflight, location)
@@ -294,20 +321,20 @@ func (p *pendingURLProber) executeCall(probeCtx context.Context, location string
 	p.mu.Unlock()
 }
 
-func (p *pendingURLProber) runProbe(probeCtx context.Context, location string) storage.ResourceKind {
+func (p *pendingURLProber) runProbe(probeCtx context.Context, location string) (storage.ResourceKind, bool) {
 	host := probeHostKey(location)
 
 	// 若该 host 处于 429 Retry-After 冷却期，在剩余超时预算内短暂等待；超时预算不足则直接跳过本次探测。
 	if wait := p.hostCooldownRemaining(host); wait > 0 {
 		if deadline, ok := probeCtx.Deadline(); ok && time.Until(deadline) < wait {
-			return storage.ResourceKindWeb
+			return storage.ResourceKindWeb, false
 		}
 		timer := time.NewTimer(wait)
 		select {
 		case <-timer.C:
 		case <-probeCtx.Done():
 			timer.Stop()
-			return storage.ResourceKindWeb
+			return storage.ResourceKindWeb, false
 		}
 	}
 
@@ -319,7 +346,7 @@ func (p *pendingURLProber) runProbe(probeCtx context.Context, location string) s
 		case entry.sem <- struct{}{}:
 			defer func() { <-entry.sem }()
 		case <-probeCtx.Done():
-			return storage.ResourceKindWeb
+			return storage.ResourceKindWeb, false
 		}
 	}
 
@@ -327,7 +354,7 @@ func (p *pendingURLProber) runProbe(probeCtx context.Context, location string) s
 	case p.globalSem <- struct{}{}:
 		defer func() { <-p.globalSem }()
 	case <-probeCtx.Done():
-		return storage.ResourceKindWeb
+		return storage.ResourceKindWeb, false
 	}
 
 	res, err := p.prober.GetStreamWithMeta(probeCtx, location)
@@ -338,18 +365,18 @@ func (p *pendingURLProber) runProbe(probeCtx context.Context, location string) s
 		}
 		// 仅由调用方主动取消（如关闭导入弹窗）触发的 context.Canceled 不写负缓存。
 		if !(errors.Is(err, context.Canceled) && errors.Is(probeCtx.Err(), context.Canceled)) {
-			p.storeCache(location, storage.ResourceKindWeb, p.transientTTL)
+			p.storeCache(location, storage.ResourceKindWeb, false, p.transientTTL)
 		}
-		return storage.ResourceKindWeb
+		return storage.ResourceKindWeb, false
 	}
 	if res.Body != nil {
 		_ = res.Body.Close()
 	}
 
-	kind, _ := PendingURLThumbnailKindForContentType(location, res.ContentType)
-	// 确定性结果（正缓存媒体/PDF 与明确返回 text/html 等非媒体的网页）统一 24h 长期缓存。
-	p.storeCache(location, kind, p.deterministicTTL)
-	return kind
+	kind, thumbAllowed := PendingURLThumbnailKindForContentType(location, res.ContentType)
+	// 确定性结果（正缓存媒体/PDF/HTML 网页与明确返回非 HTML 的链接）统一 24h 长期缓存。
+	p.storeCache(location, kind, thumbAllowed, p.deterministicTTL)
+	return kind, thumbAllowed
 }
 
 func probeHostKey(location string) string {

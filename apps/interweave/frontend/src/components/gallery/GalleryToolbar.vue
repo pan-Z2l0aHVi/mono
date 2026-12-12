@@ -173,7 +173,7 @@ function formatSourceLabel(value: SourceType) {
       >
         <web-ui-segmented
           aria-label="媒体类型筛选"
-          class="[--wui-color-surface:var(--wui-color-surface-glass)]"
+          class="[--wui-color-surface:var(--wui-color-surface-glass)] [--wui-segmented-trigger-color-checked:var(--wui-color-accent)]"
           :value="selectedKind"
           :disabled="selectionMode"
           @change="handleKindChange"

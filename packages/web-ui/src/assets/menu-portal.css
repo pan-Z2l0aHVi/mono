@@ -45,7 +45,7 @@
 
   & .wui-menu-scroll {
     overflow-y: auto;
-    max-height: 240px;
+    max-height: var(--wui-menu-max-height, 280px);
   }
 
   & .wui-menu-content {
@@ -53,8 +53,19 @@
   }
 
   &.dropdown-overlay {
+    & .wui-menu-scroll {
+      max-height: var(--wui-dropdown-max-height, var(--wui-menu-max-height, 280px));
+    }
+
     &[data-level]:not([data-level='0']) {
       z-index: var(--wui-layer-menu-nested, 1100);
+    }
+  }
+
+  &.context-menu,
+  &.context-submenu {
+    & .wui-menu-scroll {
+      max-height: var(--wui-context-menu-max-height, var(--wui-menu-max-height, 280px));
     }
   }
 

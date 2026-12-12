@@ -25,6 +25,7 @@ import (
 	libraryService "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service"
 	interweaveMCP "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/mcp"
 	menucontract "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/menu"
+	nativeDownload "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/download"
 	nativeService "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/service"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/remote"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/settings"
@@ -305,6 +306,16 @@ func run() error {
 	osService := nativeService.NewOSService(
 		nativeService.WithStreamFetcher(fetcher.GetStream),
 		nativeService.WithDownloadFetcher(fetcher.GetDownloadStream),
+		nativeService.WithDownloadMetaFetcher(func(ctx context.Context, rawURL string) (io.ReadCloser, nativeDownload.Meta, error) {
+			res, err := fetcher.GetDownloadStreamWithMeta(ctx, rawURL)
+			if err != nil {
+				return nil, nativeDownload.Meta{}, err
+			}
+			return res.Body, nativeDownload.Meta{
+				ContentType:        res.ContentType,
+				ContentDisposition: res.ContentDisposition,
+			}, nil
+		}),
 		nativeService.WithWallpaperCacheDir(filepath.Join(dir, "cache", "wallpapers")),
 		nativeService.WithWebPreviewController(webPreviews),
 	)

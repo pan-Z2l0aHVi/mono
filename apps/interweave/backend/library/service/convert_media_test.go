@@ -21,11 +21,14 @@ func TestSourceDTOMediaURLsMatchHandlerRoutes(t *testing.T) {
 	}
 }
 
-// 普通网页 url Source 没有本地字节可读，不应暴露会被 404 的媒体或缩略图地址。
+// 普通网页 url Source 不暴露本地 MediaURL，但暴露后端缓存的 favicon ThumbnailURL。
 func TestSourceDTOOmitsMediaURLsForWebURLSources(t *testing.T) {
 	dto := sourceToDTO(core.Source{ID: "source-uuid", Type: storage.SourceTypeURL, Location: "https://example.com/article"})
-	if dto.MediaURL != "" || dto.ThumbnailURL != "" {
-		t.Errorf("expected no local media urls, got %q / %q", dto.MediaURL, dto.ThumbnailURL)
+	if dto.MediaURL != "" {
+		t.Errorf("expected empty media url, got %q", dto.MediaURL)
+	}
+	if dto.ThumbnailURL != assets.SourceThumbnailURL("source-uuid") {
+		t.Errorf("expected thumbnail url %q, got %q", assets.SourceThumbnailURL("source-uuid"), dto.ThumbnailURL)
 	}
 }
 

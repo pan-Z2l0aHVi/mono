@@ -127,3 +127,89 @@ func TestURLToPath_Guards(t *testing.T) {
 		t.Fatal("expected error when fetcher is nil")
 	}
 }
+
+func TestURLToPathWithMeta_InfersMissingExtension(t *testing.T) {
+	t.Run("URL query param format", func(t *testing.T) {
+		dir := t.TempDir()
+		dest := filepath.Join(dir, "photo")
+		err := URLToPathWithMeta(context.Background(), "https://pbs.twimg.com/media/abc?format=jpg&name=large", dest, func(context.Context, string) (io.ReadCloser, Meta, error) {
+			return io.NopCloser(strings.NewReader("jpeg-bytes")), Meta{}, nil
+		})
+		if err != nil {
+			t.Fatalf("URLToPathWithMeta failed: %v", err)
+		}
+		if _, err := os.Stat(dest + ".jpg"); err != nil {
+			t.Fatalf("expected inferred .jpg file, stat err: %v", err)
+		}
+	})
+
+	t.Run("Content-Disposition filename", func(t *testing.T) {
+		dir := t.TempDir()
+		dest := filepath.Join(dir, "report")
+		err := URLToPathWithMeta(context.Background(), "https://example.com/files/42", dest, func(context.Context, string) (io.ReadCloser, Meta, error) {
+			return io.NopCloser(strings.NewReader("doc-bytes")), Meta{
+				ContentDisposition: `attachment; filename="quarterly.pdf"`,
+			}, nil
+		})
+		if err != nil {
+			t.Fatalf("URLToPathWithMeta failed: %v", err)
+		}
+		if _, err := os.Stat(dest + ".pdf"); err != nil {
+			t.Fatalf("expected inferred .pdf file, stat err: %v", err)
+		}
+	})
+
+	t.Run("Content-Type Office OOXML and Matroska", func(t *testing.T) {
+		cases := []struct {
+			name string
+			ct   string
+			want string
+		}{
+			{"docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ".docx"},
+			{"xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ".xlsx"},
+			{"pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation", ".pptx"},
+			{"mkv", "video/x-matroska", ".mkv"},
+			{"avi", "video/x-msvideo", ".avi"},
+		}
+		for _, tc := range cases {
+			dir := t.TempDir()
+			dest := filepath.Join(dir, tc.name)
+			err := URLToPathWithMeta(context.Background(), "https://example.com/blob", dest, func(context.Context, string) (io.ReadCloser, Meta, error) {
+				return io.NopCloser(strings.NewReader("payload")), Meta{ContentType: tc.ct}, nil
+			})
+			if err != nil {
+				t.Fatalf("%s: URLToPathWithMeta failed: %v", tc.name, err)
+			}
+			if _, err := os.Stat(dest + tc.want); err != nil {
+				t.Fatalf("%s: expected %s file, stat err: %v", tc.name, tc.want, err)
+			}
+		}
+	})
+
+	t.Run("Magic bytes ISO BMFF heix and PNG", func(t *testing.T) {
+		dir := t.TempDir()
+		heicDest := filepath.Join(dir, "live")
+		heicPayload := append([]byte{0x00, 0x00, 0x00, 0x18, 'f', 't', 'y', 'p', 'h', 'e', 'i', 'x'}, make([]byte, 16)...)
+		err := URLToPathWithMeta(context.Background(), "https://example.com/media/1", heicDest, func(context.Context, string) (io.ReadCloser, Meta, error) {
+			return io.NopCloser(strings.NewReader(string(heicPayload))), Meta{ContentType: "application/octet-stream"}, nil
+		})
+		if err != nil {
+			t.Fatalf("heix download failed: %v", err)
+		}
+		if _, err := os.Stat(heicDest + ".heic"); err != nil {
+			t.Fatalf("expected .heic file, stat err: %v", err)
+		}
+
+		pngDest := filepath.Join(dir, "img")
+		pngPayload := []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 0, 0, 0, 0}
+		err = URLToPathWithMeta(context.Background(), "https://example.com/media/2", pngDest, func(context.Context, string) (io.ReadCloser, Meta, error) {
+			return io.NopCloser(strings.NewReader(string(pngPayload))), Meta{}, nil
+		})
+		if err != nil {
+			t.Fatalf("png download failed: %v", err)
+		}
+		if _, err := os.Stat(pngDest + ".png"); err != nil {
+			t.Fatalf("expected .png file, stat err: %v", err)
+		}
+	})
+}

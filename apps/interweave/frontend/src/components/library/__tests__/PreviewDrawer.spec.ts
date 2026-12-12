@@ -323,10 +323,14 @@ describe('PreviewDrawer', () => {
     expect(pause).toHaveBeenCalledTimes(1)
     btn.remove()
 
-    // 关闭 drawer 后不再响应
+    // 关闭 drawer 时主动停止播放，且之后不再响应快捷键
     await setOpen(false)
+    const pauseCallsAfterClose = pause.mock.calls.length
+    expect(pauseCallsAfterClose).toBeGreaterThanOrEqual(2)
+    const playCallsAfterClose = play.mock.calls.length
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', bubbles: true, cancelable: true }))
-    expect(pause).toHaveBeenCalledTimes(1)
+    expect(pause).toHaveBeenCalledTimes(pauseCallsAfterClose)
+    expect(play).toHaveBeenCalledTimes(playCallsAfterClose)
   })
 
   it('暂不支持应用内预览的空态展示默认应用打开按钮，并按需渲染右下角 more 菜单', async () => {
@@ -428,7 +432,7 @@ describe('PreviewDrawer', () => {
     expect(openExternal).toHaveBeenCalledWith('/tmp/bad.mp4')
   })
 
-  it('图片加载中显示 44px spinner 与遮罩层，且隐藏底部图片缩放控制栏，加载完成后显示控制栏', async () => {
+  it('图片加载中显示 40px spinner 与主题自适应遮罩层，且隐藏底部图片缩放控制栏，加载完成后显示控制栏', async () => {
     const image = resourceOf(
       fileSource({
         id: 'src-img-load',
@@ -443,9 +447,10 @@ describe('PreviewDrawer', () => {
 
     const spinner = host.querySelector('web-ui-spinner')
     expect(spinner).not.toBeNull()
-    expect(spinner?.getAttribute('size')).toBe('44')
+    expect(spinner?.getAttribute('size')).toBe('40')
     expect(spinner?.parentElement?.className).toContain('z-[5]')
-    expect(spinner?.parentElement?.className).toContain('backdrop-blur-[2px]')
+    expect(spinner?.parentElement?.className).toContain('bg-[color-mix(in_srgb,var(--wui-color-page)_72%,transparent)]')
+    expect(spinner?.parentElement?.className).toContain('backdrop-blur-[4px]')
     expect(host.querySelector('[data-preview-controls]')).toBeNull()
 
     const img = host.querySelector('img')
@@ -455,5 +460,43 @@ describe('PreviewDrawer', () => {
 
     expect(host.querySelector('web-ui-spinner')).toBeNull()
     expect(host.querySelector('[data-preview-controls]')).not.toBeNull()
+  })
+
+  it('关闭抽屉、切换媒体或卸载时立即停止 video 与 audio 播放并清空 src', async () => {
+    const firstVideo = resourceOf(
+      fileSource({ id: 'src-v1', location: '/tmp/v1.mp4', mediaUrl: '/resource-media/src-v1' }),
+      ResourceKind.ResourceKindVideo
+    )
+    const { host, setResource, setOpen } = await mountDrawer(firstVideo)
+    const videoEl = host.querySelector('video')!
+    const videoPause = vi.fn<() => void>()
+    const videoLoad = vi.fn<() => void>()
+    Object.defineProperties(videoEl, {
+      pause: { value: videoPause, configurable: true },
+      load: { value: videoLoad, configurable: true }
+    })
+
+    // 切换资源到音频时立即停止旧视频
+    const audioRes = resourceOf(
+      fileSource({ id: 'src-a1', location: '/tmp/a1.mp3', mediaUrl: '/resource-media/src-a1' }),
+      ResourceKind.ResourceKindAudio
+    )
+    await setResource(audioRes)
+    expect(videoPause).toHaveBeenCalledTimes(1)
+    expect(videoLoad).toHaveBeenCalledTimes(1)
+    expect(videoEl.getAttribute('src')).toBeNull()
+
+    // 关闭抽屉时立即停止音频
+    const audioEl = host.querySelector('audio')!
+    const audioPause = vi.fn<() => void>()
+    const audioLoad = vi.fn<() => void>()
+    Object.defineProperties(audioEl, {
+      pause: { value: audioPause, configurable: true },
+      load: { value: audioLoad, configurable: true }
+    })
+    await setOpen(false)
+    expect(audioPause).toHaveBeenCalledTimes(1)
+    expect(audioLoad).toHaveBeenCalledTimes(1)
+    expect(audioEl.getAttribute('src')).toBeNull()
   })
 })

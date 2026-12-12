@@ -70,6 +70,10 @@ func (a remoteStreamAdapter) FetchAudioArtwork(ctx context.Context, targetURL st
 	return meta.Artwork, nil
 }
 
+func (a remoteStreamAdapter) FetchWebFavicon(ctx context.Context, pageURL string) ([]byte, string, error) {
+	return a.fetcher.FetchWebFavicon(ctx, pageURL)
+}
+
 type pendingPreviewAdapter struct {
 	registry *assets.PendingPreviewRegistry
 	urls     assets.URLBuilder
