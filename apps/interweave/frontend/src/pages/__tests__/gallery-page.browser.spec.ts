@@ -135,7 +135,8 @@ function makeRuntime(initialResources: ResourceDTO[]): LibraryRuntime {
     events: {
       onLibraryChanged: vi.fn<() => () => void>(() => () => {}),
       onSourceAvailability: vi.fn<() => () => void>(() => () => {}),
-      onSyncBatchApplied: vi.fn<() => () => void>(() => () => {})
+      onSyncBatchApplied: vi.fn<() => () => void>(() => () => {}),
+      onPreviewRevoked: vi.fn<() => () => void>(() => () => {})
     }
   })
 }

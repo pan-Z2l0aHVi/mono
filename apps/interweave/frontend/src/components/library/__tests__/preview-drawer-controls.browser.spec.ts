@@ -81,6 +81,11 @@ async function mountOpenDrawer(options: { mobile?: boolean; resource?: ResourceV
   const drawer = host.querySelector('web-ui-drawer')!
   const dialog = () => query<HTMLDialogElement>(drawer.shadowRoot, 'dialog')
   await vi.waitFor(() => expect(dialog().open).toBe(true))
+  if (!options.resource) {
+    await vi.waitFor(() => {
+      if (!host.querySelector('[data-preview-controls]')) throw new Error('preview controls not ready')
+    })
+  }
   return { host, dialog, open }
 }
 
