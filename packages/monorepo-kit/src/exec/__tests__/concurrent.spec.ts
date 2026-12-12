@@ -78,12 +78,14 @@ describe('runConcurrent', () => {
 })
 
 describe('execAsync', () => {
-  it('force-kills SIGTERM-ignoring child and grandchild holding stdio pipes on timeout', async () => {
+  it('settles on timeout even when a SIGTERM-ignoring detached grandchild keeps stdio pipes open', async () => {
+    const grandchildScript = "process.on('SIGTERM', () => {}); setTimeout(() => process.exit(0), 5000);"
     const stubbornScript = [
       "const { spawn } = require('node:child_process');",
       "process.on('SIGTERM', () => {});",
-      "const grandchild = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'inherit' });",
+      `const grandchild = spawn(process.execPath, ['-e', ${JSON.stringify(grandchildScript)}], { stdio: 'inherit', detached: true });`,
       "grandchild.on('error', () => {});",
+      'grandchild.unref();',
       'setInterval(() => {}, 1000);'
     ].join(' ')
 
@@ -97,6 +99,10 @@ describe('execAsync', () => {
     assert.equal(result.ok, false)
     assert.equal(result.status, undefined)
     assert.match(result.stderr ?? '', /\[timeout after 100ms/)
-    assert.ok(elapsedMs < 3_000, `expected timeout to settle quickly, got ${Math.round(elapsedMs)}ms`)
+    // 孙进程脱离进程组且自身 5000ms 才退出；必须在 forceKillDelayMs 量级内收敛，证明管道销毁生效。
+    assert.ok(
+      elapsedMs < 2_500,
+      `expected timeout to settle before detached grandchild exits, got ${Math.round(elapsedMs)}ms`
+    )
   })
 })

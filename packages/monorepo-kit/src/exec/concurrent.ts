@@ -25,9 +25,18 @@ let signalHandlersAttached = false
 /**
  * 容错终止子进程及其派生进程树：
  * - POSIX 下以负 PID 向整个进程组发送信号；
- * - Windows 下调用 `taskkill /pid <pid> /T /F` 整树终止，避免 `cmd.exe` 退出后孙进程继续持有 stdio 管道导致挂死。
+ * - Windows 下调用 `taskkill /pid <pid> /T /F` 整树终止，避免 `cmd.exe` 退出后孙进程继续持有 stdio 管道导致挂死；
+ *   若 `taskkill` 启动失败（异步 `error` 事件或同步异常），回退到 `child.kill(signal)`。
  */
 function terminateProcessTree(child: ChildProcess, signal: NodeJS.Signals): void {
+  const fallbackKill = (): void => {
+    try {
+      child.kill(signal)
+    } catch {
+      // 子进程可能已退出，忽略竞态错误。
+    }
+  }
+
   if (typeof child.pid === 'number') {
     if (process.platform === 'win32') {
       try {
@@ -36,11 +45,12 @@ function terminateProcessTree(child: ChildProcess, signal: NodeJS.Signals): void
           windowsHide: true,
           detached: true
         })
-        killer.on('error', () => {})
+        killer.on('error', fallbackKill)
         killer.unref()
         return
       } catch {
-        // taskkill 不可用时回退到直接终止子进程。
+        fallbackKill()
+        return
       }
     } else {
       try {
@@ -51,11 +61,7 @@ function terminateProcessTree(child: ChildProcess, signal: NodeJS.Signals): void
       }
     }
   }
-  try {
-    child.kill(signal)
-  } catch {
-    // 子进程可能已退出，忽略竞态错误。
-  }
+  fallbackKill()
 }
 
 function terminateActiveChildren(signal: NodeJS.Signals): void {
