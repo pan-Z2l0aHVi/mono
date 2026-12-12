@@ -297,10 +297,12 @@ func TestPR2_OSToolsSecurityGuardsAndExecution(t *testing.T) {
 	tmpDir := t.TempDir()
 	safeImg := filepath.Join(tmpDir, "photo.png")
 	scriptFile := filepath.Join(tmpDir, "evil.sh")
+	scriptTarget := filepath.Join(tmpDir, "evil_target.sh")
 	symlinkToScript := filepath.Join(tmpDir, "disguised.png")
 	_ = os.WriteFile(safeImg, []byte("png"), 0o644)
 	_ = os.WriteFile(scriptFile, []byte("#!/bin/sh\necho hi"), 0o755)
-	_ = os.Symlink(scriptFile, symlinkToScript)
+	_ = os.WriteFile(scriptTarget, []byte("#!/bin/sh\necho hi"), 0o755)
+	_ = os.Symlink(scriptTarget, symlinkToScript)
 
 	safeRes, err := lib.CreateResource(ctx, core.CreateResourceInput{
 		Kind: storage.SourceTypeFile, Location: safeImg,

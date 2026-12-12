@@ -240,7 +240,9 @@ export function createImportSession(
       const item = items[event.index]
       if (!item) return
       if (event.status === 'created') addQueue.setItemStatus(item.id, 'created')
-      else addQueue.setItemStatus(item.id, 'failed', event.error ?? '导入失败')
+      else if (event.status === 'skipped') {
+        addQueue.setItemStatus(item.id, 'failed', event.error || '资源库中已存在同一来源，已自动跳过')
+      } else addQueue.setItemStatus(item.id, 'failed', event.error ?? '导入失败')
     })
     const done = (async () => {
       try {
@@ -250,6 +252,10 @@ export function createImportSession(
           if (!item) return
           if (result.cancelled) {
             settle(item.id, { ok: false, cancelled: true })
+            return
+          }
+          if (result.skipped) {
+            settle(item.id, { ok: false, error: result.error || '资源库中已存在同一来源，已自动跳过' })
             return
           }
           settle(item.id, { ok: Boolean(result.resource) && !result.error, error: result.error })

@@ -265,13 +265,8 @@ export function createLibraryAddQueue(runtime: PreviewRuntime, lease: PreviewLea
     }
 
     if (batchDuplicates.length > 0 && startedAt === generation) {
-      const accepted = await askDuplicateBatch(batchDuplicates)
-      if (startedAt !== generation) return
-      for (const prompt of batchDuplicates) {
-        if (accepted.has(prompt.location) && !queued.has(prompt.location)) {
-          pushQueueItem(prompt.kind, prompt.location, queued)
-        }
-      }
+      // 全局唯一约束下重复项一律跳过，仅弹出提示供用户知晓。
+      await askDuplicateBatch(batchDuplicates)
     }
   }
 

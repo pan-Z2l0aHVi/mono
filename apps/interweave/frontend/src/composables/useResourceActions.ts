@@ -3,12 +3,13 @@ import { computed, ref } from 'vue'
 
 import { downloadableUrlSource, primarySource, suggestedDownloadFilename } from '@/components/library/presentation'
 import { clearThumbnailStateForSource } from '@/components/library/thumbnailState'
-import { createLibraryRuntime, type LibraryRuntime } from '@/services/library'
+import { createLibraryRuntime, type LibraryRuntime, type ReplaceSourceResultDTO } from '@/services/library'
 import { userMessage } from '@/services/library/userMessage'
 import type { ResourceKind, ResourceSourceView, ResourceView } from '@/stores/library'
 
 import { SourceProbeOutcome } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
 import type { ResourceDTO } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
+import type { SourceType } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 
 export interface ResourceActionsNotifier {
   error: (message: string) => void
@@ -174,12 +175,22 @@ export function useResourceActions(injectedRuntime?: LibraryRuntime, options?: R
     }
   }
 
-  async function replaceSource(sourceId: string, input: string): Promise<ResourceDTO> {
+  async function replaceResourceSource(
+    sourceId: string,
+    targetType: SourceType,
+    input: string,
+    forceTakeover = false
+  ): Promise<ReplaceSourceResultDTO> {
     replacingSourceIds.value = [...new Set([...replacingSourceIds.value, sourceId])]
     try {
-      const updated = await runtime.sources.replaceSource(sourceId, input)
-      clearThumbnailStateForSource(sourceId)
-      return updated
+      const result = await runtime.sources.replaceResourceSource(sourceId, targetType, input, forceTakeover)
+      if (!result.conflicts || result.conflicts.length === 0) {
+        clearThumbnailStateForSource(sourceId)
+        for (const displaced of result.displaced_resources ?? []) {
+          for (const src of displaced.sources) clearThumbnailStateForSource(src.id)
+        }
+      }
+      return result
     } catch (cause) {
       reportError(cause)
       throw cause
@@ -389,7 +400,7 @@ export function useResourceActions(injectedRuntime?: LibraryRuntime, options?: R
     saveTags,
     deleteResources,
     refreshSource,
-    replaceSource,
+    replaceResourceSource,
     replaceScannedFileSource,
     defaultOpenWith,
     defaultOpenWithIcon,

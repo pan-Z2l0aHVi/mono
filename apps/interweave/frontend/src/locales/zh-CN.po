@@ -83,17 +83,13 @@ msgstr "其他"
 #: src/components/gallery/GalleryToolbar.vue
 #: src/components/gallery/GalleryToolbar.vue
 #: src/components/gallery/GalleryToolbar.vue
+#: src/components/library/ReplaceResourceDialog.vue
 #: src/components/library/Toolbar.vue
 #: src/components/library/Toolbar.vue
 #: src/components/library/presentation.ts
 #: src/components/library/presentation.ts
 msgid "本地文件"
 msgstr "本地文件"
-
-#: src/components/library/presentation.ts
-#: src/components/library/presentation.ts
-msgid "网页链接"
-msgstr "网页链接"
 
 #: src/components/library/presentation.ts
 msgid "在访达中打开"
@@ -114,14 +110,6 @@ msgstr "暂无可用来源"
 #: src/components/library/previewSession.ts
 msgid "该资源未关联有效文件或链接，请在详情中检查或删除此条目。"
 msgstr "该资源未关联有效文件或链接，请在详情中检查或删除此条目。"
-
-#: src/components/library/previewSession.ts
-msgid "链接地址为空"
-msgstr "链接地址为空"
-
-#: src/components/library/previewSession.ts
-msgid "该链接来源缺少有效地址，请在详情中更新链接后再试。"
-msgstr "该链接来源缺少有效地址，请在详情中更新链接后再试。"
 
 #: src/components/library/previewSession.ts
 msgid "原文件已失效"
@@ -213,6 +201,7 @@ msgid "选择文件夹失败，请重试"
 msgstr "选择文件夹失败，请重试"
 
 #: src/components/library/restoreSession.ts
+#: src/composables/useReplaceResourceHost.ts
 msgid "选择文件失败，请重试"
 msgstr "选择文件失败，请重试"
 
@@ -406,6 +395,7 @@ msgid "请先把光标放到可输入的位置"
 msgstr "请先把光标放到可输入的位置"
 
 #: src/components/AppLayout.vue
+#: src/components/library/ReplaceResourceDialog.vue
 msgid "剪贴板中没有文本"
 msgstr "剪贴板中没有文本"
 
@@ -623,7 +613,9 @@ msgstr "{0} 个文件"
 #: src/components/library/ConfirmDialog.vue
 #: src/components/library/EditTagsDialog.vue
 #: src/components/library/FileMovedConfirmDialog.vue
+#: src/components/library/ReplaceResourceDialog.vue
 #: src/components/library/ResourceLinkDialog.vue
+#: src/components/library/RestoreDialog.vue
 #: src/components/library/RestoreDialog.vue
 #: src/components/library/RestoreDialog.vue
 #: src/components/library/RestoreDialog.vue
@@ -681,9 +673,11 @@ msgstr "同时移除此目录自动导入且未编辑的资源"
 msgid "移除"
 msgstr "移除"
 
+#. 0: `${(props.totalCount)}`
 #. 0: `${(props.queue.length)}`
 #. 0: `${(count)}`
 #. 0: `${(total)}`
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
 #: src/components/library/AddDialog.vue
 #: src/components/library/RestoreDialog.vue
 #: src/components/map/MapResourceDrawer.vue
@@ -812,10 +806,6 @@ msgstr "资源库中已有这个链接"
 msgid "资源库中已有这个文件"
 msgstr "资源库中已有这个文件"
 
-#: src/components/library/DuplicateConfirmDialog.vue
-msgid "继续导入会创建一条新的资源记录，库中将存在多个指向同一位置的条目。"
-msgstr "继续导入会创建一条新的资源记录，库中将存在多个指向同一位置的条目。"
-
 #: src/components/SettingsDialog.vue
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/DuplicateConfirmDialog.vue
@@ -859,17 +849,13 @@ msgstr "已复制 {0}"
 msgid "复制 {0}"
 msgstr "复制 {0}"
 
-#: src/components/library/DuplicateConfirmDialog.vue
-msgid "仍要导入"
-msgstr "仍要导入"
-
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/EditTagsDialog.vue
 #: src/components/library/ResourceContextMenuItems.vue
 #: src/components/library/Toolbar.vue
 #: src/components/library/Toolbar.vue
 #: src/components/map/MapHeader.vue
-#: src/pages/gallery/index.vue
 msgid "标签"
 msgstr "标签"
 
@@ -942,6 +928,7 @@ msgstr "拷贝"
 msgid "找回资源"
 msgstr "找回资源"
 
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
 #: src/components/library/DetailDrawer.vue
 msgid "来源"
 msgstr "来源"
@@ -1142,10 +1129,6 @@ msgid "粘贴一段文字即可提取其中的全部链接，每行一条也可�
 msgstr "粘贴一段文字即可提取其中的全部链接，每行一条也可以"
 
 #: src/components/library/ResourceLinkDialog.vue
-msgid "输入或粘贴新的网页链接以替换失效来源"
-msgstr "输入或粘贴新的网页链接以替换失效来源"
-
-#: src/components/library/ResourceLinkDialog.vue
 msgid "https://example.com/page 或其他包含链接的文字"
 msgstr "https://example.com/page 或其他包含链接的文字"
 
@@ -1194,13 +1177,10 @@ msgid "请手动粘贴链接"
 msgstr "请手动粘贴链接"
 
 #: src/components/library/ResourceLinkDialog.vue
-msgid "请输入有效的网页链接"
-msgstr "请输入有效的网页链接"
-
-#: src/components/library/ResourceLinkDialog.vue
 msgid "新链接"
 msgstr "新链接"
 
+#: src/components/library/ReplaceResourceDialog.vue
 #: src/components/library/ResourceLinkDialog.vue
 msgid "粘贴链接"
 msgstr "粘贴链接"
@@ -1770,24 +1750,6 @@ msgstr "移除此文件夹"
 msgid "资源库中已有 {0} 个重复项"
 msgstr "资源库中已有 {0} 个重复项"
 
-#: src/components/library/DuplicateConfirmDialog.vue
-msgid "以下待导入项目在资源库中已存在。勾选需要继续导入的条目，未勾选条目将被跳过。"
-msgstr "以下待导入项目在资源库中已存在。勾选需要继续导入的条目，未勾选条目将被跳过。"
-
-#. 0: `${(item.location)}`
-#: src/components/library/DuplicateConfirmDialog.vue
-msgid "继续导入 {0}"
-msgstr "继续导入 {0}"
-
-#: src/components/library/DuplicateConfirmDialog.vue
-msgid "全部跳过"
-msgstr "全部跳过"
-
-#. 0: `${(selectedCount)}`
-#: src/components/library/DuplicateConfirmDialog.vue
-msgid "仍要导入 ({0})"
-msgstr "仍要导入 ({0})"
-
 #. 0: `${(activeItems.length)}`
 #: src/components/library/FileMovedConfirmDialog.vue
 msgid "{0} 个原文件已移动"
@@ -1833,16 +1795,13 @@ msgid "更新路径"
 msgstr "更新路径"
 
 #: src/components/AppLayout.vue
+#: src/components/AppLayout.vue
 msgid "更新原文件路径失败"
 msgstr "更新原文件路径失败"
 
 #: src/components/AppLayout.vue
 msgid "更新资源状态失败"
 msgstr "更新资源状态失败"
-
-#: src/components/library/DuplicateConfirmDialog.vue
-msgid "跳过"
-msgstr "跳过"
 
 #: src/components/AppNav.vue
 msgid "图谱"
@@ -2005,8 +1964,11 @@ msgstr "选中的文件或文件夹将跳过自动同步，不会删除本地文
 #: src/components/gallery/GalleryToolbar.vue
 #: src/components/gallery/GalleryToolbar.vue
 #: src/components/gallery/GalleryToolbar.vue
+#: src/components/library/ReplaceResourceDialog.vue
 #: src/components/library/Toolbar.vue
 #: src/components/library/Toolbar.vue
+#: src/components/library/presentation.ts
+#: src/components/library/presentation.ts
 msgid "网络链接"
 msgstr "网络链接"
 
@@ -2054,8 +2016,9 @@ msgstr "按来源筛选"
 msgid "高级筛选{0}"
 msgstr "高级筛选{0}"
 
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
 #: src/components/gallery/GalleryToolbar.vue
-#: src/pages/gallery/index.vue
 msgid "仅未打标"
 msgstr "仅未打标"
 
@@ -2079,8 +2042,8 @@ msgstr "来源: {0}"
 msgid "关键词: {0}"
 msgstr "关键词: {0}"
 
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
 #: src/components/gallery/GalleryToolbar.vue
-#: src/pages/gallery/index.vue
 #: src/pages/gallery/index.vue
 msgid "清空筛选"
 msgstr "清空筛选"
@@ -2159,32 +2122,28 @@ msgstr "前往资源库添加"
 msgid "没有符合当前筛选条件的媒体"
 msgstr "没有符合当前筛选条件的媒体"
 
-#: src/pages/gallery/index.vue
-#: src/pages/gallery/index.vue
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
 msgid "高级筛选"
 msgstr "高级筛选"
 
-#: src/pages/gallery/index.vue
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
 msgid "交集 (AND)"
 msgstr "交集 (AND)"
 
-#: src/pages/gallery/index.vue
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
 msgid "并集 (OR)"
 msgstr "并集 (OR)"
 
-#: src/pages/gallery/index.vue
-msgid "左键包含 / 右键排除"
-msgstr "左键包含 / 右键排除"
-
-#: src/pages/gallery/index.vue
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
 msgid "暂无可用标签"
 msgstr "暂无可用标签"
 
-#: src/pages/gallery/index.vue
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
 msgid "格式"
 msgstr "格式"
 
-#: src/pages/gallery/index.vue
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
 msgid "暂无可用格式"
 msgstr "暂无可用格式"
 
@@ -2224,7 +2183,7 @@ msgstr "暂无可展示的媒体文件，前往资源库添加图片、视频或
 msgid "试试放宽标签、格式或类型筛选条件。"
 msgstr "试试放宽标签、格式或类型筛选条件。"
 
-#: src/pages/gallery/index.vue
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
 msgid "标签匹配模式"
 msgstr "标签匹配模式"
 
@@ -2245,3 +2204,259 @@ msgstr "下载资源"
 #: src/components/library/ResourceContextMenuItems.vue
 msgid "下载"
 msgstr "下载"
+
+#: src/composables/useReplaceResourceHost.ts
+msgid "已更换资源"
+msgstr "已更换资源"
+
+#: src/composables/useReplaceResourceHost.ts
+msgid "更换资源失败，请重试"
+msgstr "更换资源失败，请重试"
+
+#: src/components/library/importSession.ts
+#: src/components/library/importSession.ts
+msgid "资源库中已存在同一来源，已自动跳过"
+msgstr "资源库中已存在同一来源，已自动跳过"
+
+#: src/components/library/previewSession.ts
+msgid "暂无有效来源"
+msgstr "暂无有效来源"
+
+#: src/components/library/previewSession.ts
+msgid "当前来源地址已清空，点击下方「更换资源」重新指定本地文件或网络链接。"
+msgstr "当前来源地址已清空，点击下方「更换资源」重新指定本地文件或网络链接。"
+
+#: src/services/library/userMessage.ts
+msgid "所选本地文件不存在或无法读取"
+msgstr "所选本地文件不存在或无法读取"
+
+#: src/services/library/userMessage.ts
+msgid "该资源已包含相同的来源位置"
+msgstr "该资源已包含相同的来源位置"
+
+#: src/services/library/userMessage.ts
+msgid "当前来源地址为空，请先更换资源"
+msgstr "当前来源地址为空，请先更换资源"
+
+#: src/services/library/userMessage.ts
+msgid "该位置已被资源库中的其他资源占用"
+msgstr "该位置已被资源库中的其他资源占用"
+
+#. 0: `${(conflictCount)}`
+#: src/components/AppLayout.vue
+msgid "有 {0} 项移动后的目标路径已被其他资源占用，已跳过更新"
+msgstr "有 {0} 项移动后的目标路径已被其他资源占用，已跳过更新"
+
+#. 0: `${(failedCount)}`
+#: src/components/AppLayout.vue
+msgid "有 {0} 项原文件路径更新失败"
+msgstr "有 {0} 项原文件路径更新失败"
+
+#. 0: `${(props.includeTags.length)}`
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
+msgid "包含 {0}"
+msgstr "包含 {0}"
+
+#. 0: `${(props.excludeTags.length)}`
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
+msgid "排除 {0}"
+msgstr "排除 {0}"
+
+#. 0: `${(props.matchedCount)}`; 1: `${(props.totalCount)}`
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
+msgid "{0} / {1} 项"
+msgstr "{0} / {1} 项"
+
+#. 0: `${(tag)}`
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
+msgid "标签 {0}（已包含）"
+msgstr "标签 {0}（已包含）"
+
+#. 0: `${(tag)}`
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
+msgid "标签 {0}（已排除）"
+msgstr "标签 {0}（已排除）"
+
+#. 0: `${(tag)}`
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
+msgid "标签 {0}（未选中）"
+msgstr "标签 {0}（未选中）"
+
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
+msgid "资源来源"
+msgstr "资源来源"
+
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
+msgid "来源筛选"
+msgstr "来源筛选"
+
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
+msgid "全部"
+msgstr "全部"
+
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
+msgid "本地"
+msgstr "本地"
+
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
+msgid "链接"
+msgstr "链接"
+
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
+msgid "清除"
+msgstr "清除"
+
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
+msgid "仅看未打标"
+msgstr "仅看未打标"
+
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
+msgid "匹配方式"
+msgstr "匹配方式"
+
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
+msgid "点选操作"
+msgstr "点选操作"
+
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
+msgid "标签点选操作"
+msgstr "标签点选操作"
+
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
+msgid "包含"
+msgstr "包含"
+
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
+msgid "排除"
+msgstr "排除"
+
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
+msgid "筛选标签"
+msgstr "筛选标签"
+
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
+msgid "没有匹配的标签"
+msgstr "没有匹配的标签"
+
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
+msgid "切换上方「包含 / 排除」后点选标签"
+msgstr "切换上方「包含 / 排除」后点选标签"
+
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
+msgid "右键点击标签可快速切换排除"
+msgstr "右键点击标签可快速切换排除"
+
+#. 0: `${(selectedFormats.length)}`
+#: src/components/gallery/GalleryAdvancedFilterDrawer.vue
+msgid "已选 {0}"
+msgstr "已选 {0}"
+
+#: src/components/library/DetailDrawer.vue
+#: src/components/library/DetailDrawer.vue
+#: src/components/library/DetailDrawer.vue
+#: src/components/library/PreviewDrawer.vue
+#: src/components/library/ReplaceResourceDialog.vue
+#: src/components/library/ResourceContextMenuItems.vue
+msgid "更换资源"
+msgstr "更换资源"
+
+#: src/components/library/DetailDrawer.vue
+msgid "未关联来源"
+msgstr "未关联来源"
+
+#: src/components/library/DetailDrawer.vue
+msgid "该资源的来源已清空，可重新指定本地文件或网络链接，原有名称、标签与备注均会保留。"
+msgstr "该资源的来源已清空，可重新指定本地文件或网络链接，原有名称、标签与备注均会保留。"
+
+#: src/components/library/DuplicateConfirmDialog.vue
+msgid "以下待导入项目在资源库中已存在，已自动跳过，避免重复导入同一来源。"
+msgstr "以下待导入项目在资源库中已存在，已自动跳过，避免重复导入同一来源。"
+
+#: src/components/library/DuplicateConfirmDialog.vue
+msgid "资源库中已存在指向同一位置的条目，已自动跳过重复导入。"
+msgstr "资源库中已存在指向同一位置的条目，已自动跳过重复导入。"
+
+#: src/components/library/DuplicateConfirmDialog.vue
+msgid "知道了"
+msgstr "知道了"
+
+#: src/components/library/ReplaceResourceDialog.vue
+#: src/components/library/ResourceLinkDialog.vue
+msgid "请输入有效的网络链接"
+msgstr "请输入有效的网络链接"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "新来源类型"
+msgstr "新来源类型"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "请选择新的本地文件"
+msgstr "请选择新的本地文件"
+
+#. 0: source.location
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "当前路径：{0}"
+msgstr "当前路径：{0}"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "新网络链接"
+msgstr "新网络链接"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "粘贴"
+msgstr "粘贴"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "支持 http:// 或 https:// 链接，更换后将自动刷新资源类型与预览。"
+msgstr "支持 http:// 或 https:// 链接，更换后将自动刷新资源类型与预览。"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "该来源已被以下资源占用"
+msgstr "该来源已被以下资源占用"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "确认接管后，该来源将转移到当前资源；上述原资源的对应来源会被清空（单来源）或移除（多来源）。"
+msgstr "确认接管后，该来源将转移到当前资源；上述原资源的对应来源会被清空（单来源）或移除（多来源）。"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "返回修改"
+msgstr "返回修改"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "确认接管并更换"
+msgstr "确认接管并更换"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "确认更换"
+msgstr "确认更换"
+
+#: src/components/library/ResourceLinkDialog.vue
+msgid "输入或粘贴新的网络链接以替换失效来源"
+msgstr "输入或粘贴新的网络链接以替换失效来源"
+
+#. 0: skippedConflictIds.length
+#: src/components/library/restoreSession.ts
+msgid "有 {0} 项目标位置已被其他资源占用，已跳过"
+msgstr "有 {0} 项目标位置已被其他资源占用，已跳过"
+
+#: src/components/library/restoreSession.ts
+msgid "找回资源失败，请重试"
+msgstr "找回资源失败，请重试"
+
+#: src/components/library/DuplicateConfirmDialog.vue
+msgid "定位已有资源"
+msgstr "定位已有资源"
+
+#: src/components/library/RestoreDialog.vue
+msgid "目标位置已被其他资源占用"
+msgstr "目标位置已被其他资源占用"
+
+#: src/components/library/RestoreDialog.vue
+msgid "确认接管后，以下资源中的冲突来源将被清空或移除（仅单来源的资源会变为未关联来源占位，名称、标签与备注保留）："
+msgstr "确认接管后，以下资源中的冲突来源将被清空或移除（仅单来源的资源会变为未关联来源占位，名称、标签与备注保留）："
+
+#: src/components/library/RestoreDialog.vue
+msgid "仍要接管"
+msgstr "仍要接管"

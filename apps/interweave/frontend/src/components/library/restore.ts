@@ -1,5 +1,7 @@
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 
+import { isEmptySource } from './presentation'
+
 export interface LibraryRestoreQueueItem {
   id: string
   sourceId: string
@@ -43,7 +45,7 @@ export function createLibraryRestoreQueueItem(
 
 export function createLibraryRestoreQueue(resources: ResourceView[]): LibraryRestoreQueueItem[] {
   return resources.flatMap(resource => {
-    const source = resource.sources.find(item => !item.available)
+    const source = resource.sources.find(item => !item.available && !isEmptySource(item))
     return source ? [createLibraryRestoreQueueItem(resource, source)] : []
   })
 }

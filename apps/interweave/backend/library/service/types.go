@@ -82,6 +82,22 @@ type ResourceLocationMatchDTO struct {
 	Location string `json:"location"`
 }
 
+// SourceLocationConflictDTO 描述更换来源或找回时与库内既有资源发生位置冲突的明细。
+type SourceLocationConflictDTO struct {
+	ResourceID    string `json:"resource_id"`
+	ResourceTitle string `json:"resource_title"`
+	SourceID      string `json:"source_id"`
+	Location      string `json:"location"`
+}
+
+// ReplaceSourceResultDTO 承载更换来源的结果：成功时返回更新后的资源与被强占波及的原资源，
+// 发生位置冲突且未开启强占时返回结构化 Conflicts 供前端二次确认。
+type ReplaceSourceResultDTO struct {
+	Resource           *ResourceDTO                `json:"resource,omitempty"`
+	DisplacedResources []ResourceDTO               `json:"displaced_resources,omitempty"`
+	Conflicts          []SourceLocationConflictDTO `json:"conflicts,omitempty"`
+}
+
 // ImportExpansionDTO 是一次批量导入展开的结果：文件清单 + 实际递归展开的顶层文件夹数。
 // 前端用 Folders 区分「文件夹递归展开」与「纯文件多选」，只在确有展开时补那句说明。
 type ImportExpansionDTO struct {

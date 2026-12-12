@@ -141,9 +141,11 @@ export function resolveWebPreviewTarget(resource: ResourceView | null): WebPrevi
 export function resolvePreviewTarget(resource: ResourceView | null): PreviewTarget {
   const source = resource ? primarySource(resource) : null
   if (!resource || !source) return emptyTarget(null, 'no-source')
+  if (!source.location.trim()) return emptyTarget(source, 'empty-location')
 
   if (source.type === 'url') {
-    if (!source.location) return emptyTarget(source, 'empty-location')
+    // url 分支刻意排在 available 检查之前：available 只反映上次抓取元数据是否成功，
+    // 不代表直链此刻是否可访问；网页页面资源由调用方经 resolveWebPreviewTarget 另开原生窗口。
     if (resource.kind === 'image') {
       return { mode: 'image', source, mediaUrl: source.location, externalTarget: source.location, emptyReason: null }
     }

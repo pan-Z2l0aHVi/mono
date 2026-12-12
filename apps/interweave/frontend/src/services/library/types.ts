@@ -15,10 +15,12 @@ import type {
   LocalMapDTO,
   OrbitDTO,
   PlanetDTO,
+  ReplaceSourceResultDTO,
   ResourceBatchProgressDTO,
   ResourceDTO,
   ResourceLocationMatchDTO,
   SourceAvailabilityEventDTO,
+  SourceLocationConflictDTO,
   SourceProbeResultDTO,
   StarDTO,
   StarSystemDTO,
@@ -48,7 +50,7 @@ import type { ClipboardContentDTO } from '../../../bindings/github.com/pan-Z2l0a
  * size_bytes 只在翻转的正是该 Resource 的首选 file source 时有值——size 由首选
  * source 派生，带上它可以让前端不必为刷新一个数字再往返一次。
  */
-export type { SourceAvailabilityEventDTO }
+export type { ReplaceSourceResultDTO, SourceAvailabilityEventDTO, SourceLocationConflictDTO }
 
 /** 批量纳入的逐项结果与逐项进度；类型取生成绑定，前后端契约只有 Go 一份源。 */
 export type { CreateResourceBatchResultDTO, ResourceBatchProgressDTO }
@@ -140,7 +142,12 @@ export interface LibraryResourceCapabilities {
 export interface LibrarySourceCapabilities {
   /** 类型由后端按存量入口派生，调用方不再区分文件与网页。 */
   refreshSource(sourceId: string): Promise<ResourceDTO>
-  replaceSource(sourceId: string, input: string): Promise<ResourceDTO>
+  replaceResourceSource(
+    sourceId: string,
+    targetType: SourceType,
+    input: string,
+    forceTakeover?: boolean
+  ): Promise<ReplaceSourceResultDTO>
   markSourceUnavailable?(sourceId: string): Promise<void>
   reportSourceMediaMeta?(
     sourceId: string,

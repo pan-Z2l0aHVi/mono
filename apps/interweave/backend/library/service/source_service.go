@@ -47,6 +47,50 @@ func (s *SourceService) ReplaceSource(ctx context.Context, sourceID string, inpu
 	return resourceViewToDTOWithURLs(view, s.urls), nil
 }
 
+// ReplaceResourceSource 支持同类型或跨类型（file <-> url）更换来源，保留资源 ID/标题/备注/标签/图谱关系；
+// 若目标位置已被其他资源占用且 forceTakeover 为 false，返回结构化 Conflicts 供前端确认。
+func (s *SourceService) ReplaceResourceSource(
+	ctx context.Context,
+	sourceID string,
+	targetType storage.SourceType,
+	input string,
+	forceTakeover bool,
+) (*ReplaceSourceResultDTO, error) {
+	outcome, err := s.core.ReplaceSourceWithOptions(ctx, sourceID, input, core.ReplaceSourceOptions{
+		TargetType:          targetType,
+		ForceTakeover:       forceTakeover,
+		RequireServableFile: true,
+	})
+	if err != nil {
+		var conflictErr *core.LocationConflictError
+		if errors.As(err, &conflictErr) {
+			conflicts := make([]SourceLocationConflictDTO, 0, len(conflictErr.Conflicts))
+			for _, c := range conflictErr.Conflicts {
+				conflicts = append(conflicts, SourceLocationConflictDTO{
+					ResourceID:    c.ResourceID,
+					ResourceTitle: c.ResourceTitle,
+					SourceID:      c.SourceID,
+					Location:      c.Location,
+				})
+			}
+			return &ReplaceSourceResultDTO{
+				Conflicts: conflicts,
+			}, nil
+		}
+		return nil, err
+	}
+	displaced := make([]ResourceDTO, 0, len(outcome.DisplacedResources))
+	for _, view := range outcome.DisplacedResources {
+		if dto := resourceViewToDTOWithURLs(view, s.urls); dto != nil {
+			displaced = append(displaced, *dto)
+		}
+	}
+	return &ReplaceSourceResultDTO{
+		Resource:           resourceViewToDTOWithURLs(outcome.Resource, s.urls),
+		DisplacedResources: displaced,
+	}, nil
+}
+
 // 首选入口是用户的明确选择，不能出现多个候选。
 func (s *SourceService) SetPreferredSource(ctx context.Context, resourceID string, sourceID string) (*ResourceDTO, error) {
 	view, err := s.core.SetPreferredSource(ctx, resourceID, sourceID)

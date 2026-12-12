@@ -46,3 +46,8 @@ export {
   type UniverseBoundsDTO,
   type UniverseDTO
 } from './types'
+
+export type {
+  ReplaceSourceResultDTO,
+  SourceLocationConflictDTO
+} from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'

@@ -115,16 +115,18 @@ func sourceToDTOWithURLs(src core.Source, urls assets.URLBuilder) SourceDTO {
 		CreatedAt:   src.CreatedAt,
 		UpdatedAt:   src.UpdatedAt,
 	}
-	if src.Type == storage.SourceTypeFile {
-		dto.MediaURL = urls.SourceMediaURL(src.ID)
-		kind := core.ResourceKindForFile(src.Location)
-		if core.ThumbnailAllowed(kind, src.Location) {
-			dto.ThumbnailURL = versionedThumbnailURL(urls.SourceThumbnailURL(src.ID), src.UpdatedAt)
-		}
-	} else if src.Type == storage.SourceTypeURL {
-		kind := core.ResourceKindForSource(src)
-		if kind == storage.ResourceKindImage || kind == storage.ResourceKindVideo || kind == storage.ResourceKindAudio || core.URLPDFThumbnailAllowed(src) {
-			dto.ThumbnailURL = versionedThumbnailURL(urls.SourceThumbnailURL(src.ID), src.UpdatedAt)
+	if src.Location != "" {
+		if src.Type == storage.SourceTypeFile {
+			dto.MediaURL = urls.SourceMediaURL(src.ID)
+			kind := core.ResourceKindForFile(src.Location)
+			if core.ThumbnailAllowed(kind, src.Location) {
+				dto.ThumbnailURL = versionedThumbnailURL(urls.SourceThumbnailURL(src.ID), src.UpdatedAt)
+			}
+		} else if src.Type == storage.SourceTypeURL {
+			kind := core.ResourceKindForSource(src)
+			if kind == storage.ResourceKindImage || kind == storage.ResourceKindVideo || kind == storage.ResourceKindAudio || core.URLPDFThumbnailAllowed(src) {
+				dto.ThumbnailURL = versionedThumbnailURL(urls.SourceThumbnailURL(src.ID), src.UpdatedAt)
+			}
 		}
 	}
 	return dto

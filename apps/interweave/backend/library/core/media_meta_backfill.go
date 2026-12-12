@@ -42,7 +42,7 @@ func (s *Library) BackfillMissingMediaMeta(ctx context.Context) {
 	var targets []target
 	indexed := make(map[string]struct{}, len(sources))
 	for _, src := range sources {
-		if !src.Available {
+		if !src.Available || src.Location == "" {
 			continue
 		}
 		kind := ResourceKindForSource(src)
@@ -67,7 +67,7 @@ func (s *Library) BackfillMissingMediaMeta(ctx context.Context) {
 			if limit <= 0 {
 				break
 			}
-			if src.Type != storage.SourceTypeURL || !src.Available {
+			if src.Type != storage.SourceTypeURL || !src.Available || src.Location == "" {
 				continue
 			}
 			if _, done := indexed[src.ID]; done {
@@ -101,7 +101,10 @@ func (s *Library) BackfillMissingMediaMeta(ctx context.Context) {
 	type probedResult struct {
 		resourceID string
 		sourceID   string
+		sourceType storage.SourceType
+		location   string
 		meta       MediaMeta
+		artwork    []byte
 	}
 	results := make(chan probedResult, len(targets))
 	artworkChanged := make(chan probedResult, len(targets))
@@ -138,6 +141,8 @@ func (s *Library) BackfillMissingMediaMeta(ctx context.Context) {
 								results <- probedResult{
 									resourceID: item.source.ResourceID,
 									sourceID:   item.source.ID,
+									sourceType: item.source.Type,
+									location:   item.source.Location,
 									meta:       meta,
 								}
 							}
@@ -162,17 +167,20 @@ func (s *Library) BackfillMissingMediaMeta(ctx context.Context) {
 									results <- probedResult{
 										resourceID: item.source.ResourceID,
 										sourceID:   item.source.ID,
+										sourceType: item.source.Type,
+										location:   item.source.Location,
 										meta:       meta,
 									}
 								}
 							}
 							if item.kind == storage.ResourceKindAudio && len(urlMeta.Artwork) > 0 {
-								// 封面在 worker 内直接落盘，不进入结果通道。
-								if s.saveURLArtwork(item.source, urlMeta.Artwork) {
-									artworkChanged <- probedResult{
-										resourceID: item.source.ResourceID,
-										sourceID:   item.source.ID,
-									}
+								// 封面延后到提交阶段校验源未发生更换后再落盘，避免并发更换时写脏旧封面。
+								artworkChanged <- probedResult{
+									resourceID: item.source.ResourceID,
+									sourceID:   item.source.ID,
+									sourceType: item.source.Type,
+									location:   item.source.Location,
+									artwork:    urlMeta.Artwork,
 								}
 							}
 						}
@@ -208,20 +216,42 @@ dispatchLoop:
 		return
 	}
 
+	// 先核对库内当前 Source 未被并发更换或清空，再落盘远程封面。
+	var savedArtwork []probedResult
+	for _, item := range artworkResults {
+		cur, err := s.sources.Get(ctx, s.db.SqlDB(), item.sourceID)
+		if err != nil || cur.Location == "" || cur.Location != item.location || cur.Type != item.sourceType {
+			continue
+		}
+		if s.saveURLArtwork(cur, item.artwork) {
+			savedArtwork = append(savedArtwork, item)
+		}
+	}
+	if len(collected) == 0 && len(savedArtwork) == 0 {
+		return
+	}
+
 	now := time.Now().UnixMilli()
-	updatedResourceIDs := make([]string, 0, len(collected)+len(artworkResults))
+	updatedResourceIDs := make([]string, 0, len(collected)+len(savedArtwork))
 	if err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
 		for _, item := range collected {
+			cur, err := s.sources.Get(ctx, tx, item.sourceID)
+			if err != nil || cur.Location == "" || cur.Location != item.location || cur.Type != item.sourceType {
+				continue
+			}
 			if err := s.sources.UpsertMediaMeta(ctx, tx, item.sourceID, item.meta.Width, item.meta.Height, item.meta.DurationMs, now); err != nil {
 				return err
 			}
+			updatedResourceIDs = append(updatedResourceIDs, item.resourceID)
 		}
-		for _, item := range artworkResults {
+		for _, item := range savedArtwork {
+			cur, err := s.sources.Get(ctx, tx, item.sourceID)
+			if err != nil || cur.Location == "" || cur.Location != item.location || cur.Type != item.sourceType {
+				continue
+			}
 			if err := s.sources.TouchUpdatedAt(ctx, tx, item.sourceID, now); err != nil {
 				return err
 			}
-		}
-		for _, item := range append(collected, artworkResults...) {
 			updatedResourceIDs = append(updatedResourceIDs, item.resourceID)
 		}
 		return nil

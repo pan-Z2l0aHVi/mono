@@ -80,7 +80,7 @@ function createRuntime(
     },
     sources: fromPartial<LibraryRuntime['sources']>({
       refreshSource: async () => createResource(),
-      replaceSource: async () => createResource(),
+      replaceResourceSource: async () => ({ resource: createResource(), conflicts: [], displaced_resources: [] }),
       replaceScannedFile: async () => createResource(),
       startRecoveryScan: async () => 'scan-1',
       pollRecoveryScan: async () => ({
@@ -304,13 +304,19 @@ describe('useResourceActions', () => {
     expect(notifier.error).toHaveBeenCalledTimes(1)
   })
 
-  it('refreshSource / replaceSource / replaceScannedFileSource：维护在途簿记并在替换成功后清理缩略图缓存', async () => {
-    const replaceSource = vi.fn<LibraryRuntime['sources']['replaceSource']>(async () => createResource())
+  it('refreshSource / replaceResourceSource / replaceScannedFileSource：维护在途簿记并在替换成功后清理缩略图缓存', async () => {
+    const replaceResourceSource = vi.fn<LibraryRuntime['sources']['replaceResourceSource']>(async () => ({
+      resource: createResource(),
+      conflicts: [],
+      displaced_resources: []
+    }))
     const replaceScannedFile = vi.fn<LibraryRuntime['sources']['replaceScannedFile']>(async () => createResource())
     const notifier = createNotifier()
-    const actions = useResourceActions(createRuntime({ sources: { replaceSource, replaceScannedFile } }), { notifier })
+    const actions = useResourceActions(createRuntime({ sources: { replaceResourceSource, replaceScannedFile } }), {
+      notifier
+    })
 
-    await actions.replaceSource('source-1', '/new/a.png')
+    await actions.replaceResourceSource('source-1', SourceType.SourceTypeFile, '/new/a.png', false)
     expect(clearThumbnailStateForSource).toHaveBeenCalledWith('source-1')
     expect(actions.replacingSourceIds.value).toEqual([])
 

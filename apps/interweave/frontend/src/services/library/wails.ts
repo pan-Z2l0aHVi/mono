@@ -120,8 +120,11 @@ class WailsLibraryRuntime implements LibraryRuntime {
   readonly sources = {
     refreshSource: async (sourceId: string) =>
       requireResourceDTO(await SourceService.RefreshSource(sourceId), '检查入口'),
-    replaceSource: async (sourceId: string, input: string) =>
-      requireResourceDTO(await SourceService.ReplaceSource(sourceId, input), '更新入口位置'),
+    replaceResourceSource: async (sourceId: string, targetType: SourceType, input: string, forceTakeover = false) => {
+      const result = await SourceService.ReplaceResourceSource(sourceId, targetType, input, forceTakeover)
+      if (!result) throw new Error('更换资源未返回结果')
+      return result
+    },
     markSourceUnavailable: async (sourceId: string) => {
       await SourceService.MarkSourceUnavailable(sourceId)
     },
@@ -150,7 +153,7 @@ class WailsLibraryRuntime implements LibraryRuntime {
     replaceScannedFile: async (sourceId: string, path: string, snapshot: string) =>
       requireResourceDTO(await SourceService.ReplaceScannedFileSource(sourceId, path, snapshot), '更新文件位置'),
     probeOnOpen: async (sourceId: string) =>
-      requireSourceProbeResultDTO(await SourceService.ProbeURLSourceOnOpen(sourceId), '检查网页链接')
+      requireSourceProbeResultDTO(await SourceService.ProbeURLSourceOnOpen(sourceId), '检查网络链接')
   }
 
   readonly sync = {

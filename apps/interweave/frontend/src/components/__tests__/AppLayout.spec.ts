@@ -25,7 +25,13 @@ const fileMoved = vi.hoisted(() => ({
       }) => void)
     | null
 }))
-const replaceSource = vi.hoisted(() => vi.fn<() => Promise<void>>(async () => {}))
+const replaceResourceSource = vi.hoisted(() =>
+  vi.fn<() => Promise<{ resource: null; conflicts: never[]; displaced_resources: never[] }>>(async () => ({
+    resource: null,
+    conflicts: [],
+    displaced_resources: []
+  }))
+)
 /** 截获壳注册的菜单命令处理函数，让测试直接驱动「命令到达」这一侧。 */
 const menuHandlers = vi.hoisted(() => ({
   handlers: null as Record<string, () => void> | null
@@ -74,7 +80,7 @@ vi.mock('@/services/library', () => ({
         }
       }
     },
-    sources: { replaceSource, markSourceUnavailable: vi.fn<() => Promise<void>>(async () => {}) },
+    sources: { replaceResourceSource, markSourceUnavailable: vi.fn<() => Promise<void>>(async () => {}) },
     system: { openExternal, writeClipboardText }
   })
 }))

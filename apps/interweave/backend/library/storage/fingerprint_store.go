@@ -146,6 +146,12 @@ func (FingerprintStore) UpdateLocation(ctx context.Context, q Queryer, sourceID,
 	return err
 }
 
+// Delete 移除指定 Source 的指纹记录（用于跨类型切为 URL 或强行接管置空原来源）。
+func (FingerprintStore) Delete(ctx context.Context, q Queryer, sourceID string) error {
+	_, err := q.ExecContext(ctx, `DELETE FROM source_fingerprints WHERE source_id = ?`, sourceID)
+	return err
+}
+
 // ListMissingHashes 返回全部已可用且尚无内容哈希（无指纹行或 hash=”）的文件 Source 及其既有快照，
 // 供增量哈希回填精准处理缺哈希子集，避免全库扫描触发 Windows CreateFile 风暴。
 type MissingHashCandidate struct {

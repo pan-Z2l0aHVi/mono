@@ -1,9 +1,11 @@
 import { computed, effectScope, ref, watch, type ComputedRef, type Ref } from 'vue'
 
+import type { ReplaceSourceResultDTO, SourceLocationConflictDTO } from '@/services/library'
 import { userMessage } from '@/services/library/userMessage'
 import type { ResourceSourceView } from '@/stores/library'
 
 import type { ResourceDTO } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
+import { SourceType } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 
 import type { PreviewLease, PreviewLeaseEntry } from './previewLease'
 import { createRecoveryScanController, type RecoveryScanTimers } from './recoveryScan'
@@ -60,11 +62,18 @@ export interface RestorePorts {
   pollScan(id: string): Promise<RecoveryScanUpdate>
   cancelScan(id: string): Promise<void>
   discardScan(id: string): Promise<void>
-  replaceSource(sourceId: string, input: string): Promise<unknown>
+  replaceSource?: (sourceId: string, input: string) => Promise<unknown>
+  replaceResourceSource?: (
+    sourceId: string,
+    targetType: SourceType,
+    input: string,
+    forceTakeover?: boolean
+  ) => Promise<ReplaceSourceResultDTO>
   replaceScannedFileSource(sourceId: string, inputPath: string, snapshot: string): Promise<unknown>
   upsertResources?: (resources: ResourceDTO[]) => void
   lease: PreviewLease
   notifyInfo?: (message: string) => void
+  notifyWarning?: (message: string) => void
   notifyError?: (message: string) => void
   reportError?: (cause: unknown, fallback: string) => void
   timers?: RecoveryScanTimers
@@ -74,8 +83,15 @@ export interface RestoreSessionInput {
   allUnavailableFiles: () => LibraryRestoreQueueItem[]
 }
 
+export interface RestoreConflictPrompt {
+  item: LibraryRestoreQueueItem
+  replacementLocation: string
+  conflicts: SourceLocationConflictDTO[]
+}
+
 export interface RestoreSession {
   open: Ref<boolean>
+  conflictPrompt: Ref<RestoreConflictPrompt | null>
   queue: Ref<LibraryRestoreQueueItem[]>
   busy: Ref<boolean>
   activeItemId: Ref<string | null>
@@ -113,6 +129,8 @@ export interface RestoreSession {
   closeUrlEditor(): void
   cancelPrepare(item: LibraryRestoreQueueItem): void
   submit(): Promise<void>
+  confirmConflictTakeover(): Promise<void>
+  dismissConflictPrompt(): void
   previewSource(id: string): ResourceSourceView | null
   matchReasonsFor(id: string): string[]
   dispose(): void
@@ -142,6 +160,7 @@ export function createRestoreSession(input: RestoreSessionInput, ports: RestoreP
   const picking = ref<string | null>(null)
   const editingUrlItem = ref<LibraryRestoreQueueItem | null>(null)
   const urlDraft = ref('')
+  const conflictPrompt = ref<RestoreConflictPrompt | null>(null)
   /** 本次顺带扫描命中的「非原队列」失效文件；撤回时直接移出，不退回左侧「待找回」。 */
   const extraMatchedItems = ref<Record<string, LibraryRestoreQueueItem>>({})
   /** 本次扫描顺带纳入的「非原队列」候选池，仅在真正命中时才转入 extraMatchedItems。 */
@@ -234,6 +253,7 @@ export function createRestoreSession(input: RestoreSessionInput, ports: RestoreP
     scanChoiceOpen.value = false
     candidateItem.value = null
     editingUrlItem.value = null
+    conflictPrompt.value = null
     extraScanPool = new Map()
     if (isOpen) {
       includeOtherUnavailable.value = true
@@ -410,6 +430,11 @@ export function createRestoreSession(input: RestoreSessionInput, ports: RestoreP
     manual.value[item.id] = true
   }
 
+  function collectResultUpserts(result: ReplaceSourceResultDTO, target: ResourceDTO[]) {
+    if (result.resource) target.push(result.resource)
+    if (result.displaced_resources?.length) target.push(...result.displaced_resources)
+  }
+
   async function submit() {
     if (locked.value || scanning.value || !readyItems.value.length) return
     const items = readyItems.value.map(item => ({
@@ -417,13 +442,36 @@ export function createRestoreSession(input: RestoreSessionInput, ports: RestoreP
       replacementLocation: prepared.value[item.id] ?? '',
       scanSnapshot: snapshots.value[item.id]
     }))
+    const itemBySourceId = new Map(items.map(item => [item.sourceId, item]))
+    const isSingleManual = items.length === 1 && !items[0]!.scanSnapshot
     busy.value = true
     activeItemId.value = null
     const pendingUpserts: ResourceDTO[] = []
+    const skippedConflictIds: string[] = []
+    let pendingConflict: RestoreConflictPrompt | null = null
     try {
       const result = await restoreLibraryQueue(items, {
         replaceSource: async (sourceId, locationInput) => {
-          const updated = await ports.replaceSource(sourceId, locationInput)
+          const current = itemBySourceId.get(sourceId)
+          if (ports.replaceResourceSource) {
+            const targetType = current?.kind === 'url' ? SourceType.SourceTypeURL : SourceType.SourceTypeFile
+            const replaced = await ports.replaceResourceSource(sourceId, targetType, locationInput, false)
+            if (replaced.conflicts && replaced.conflicts.length > 0) {
+              if (isSingleManual && current) {
+                pendingConflict = {
+                  item: current,
+                  replacementLocation: locationInput,
+                  conflicts: replaced.conflicts
+                }
+              } else if (current) {
+                skippedConflictIds.push(current.id)
+              }
+              return
+            }
+            collectResultUpserts(replaced, pendingUpserts)
+            return
+          }
+          const updated = await ports.replaceSource?.(sourceId, locationInput)
           if (isResourceDTO(updated)) pendingUpserts.push(updated)
         },
         replaceScannedFileSource: async (sourceId, inputPath, snapshot) => {
@@ -434,9 +482,20 @@ export function createRestoreSession(input: RestoreSessionInput, ports: RestoreP
           activeItemId.value = itemId
         }
       })
-      const completedIds = new Set(result.completedIds)
+      if (pendingConflict) {
+        conflictPrompt.value = pendingConflict
+        return
+      }
+      const skippedSet = new Set(skippedConflictIds)
+      const completedIds = new Set(result.completedIds.filter(id => !skippedSet.has(id)))
       queue.value = queue.value.filter(item => !completedIds.has(item.id))
       for (const id of completedIds) clearItemState(id)
+      for (const id of skippedConflictIds) clearItemState(id)
+      if (skippedConflictIds.length) {
+        const message = `有 ${skippedConflictIds.length} 项目标位置已被其他资源占用，已跳过`
+        if (ports.notifyWarning) ports.notifyWarning(message)
+        else ports.notifyInfo?.(message)
+      }
       if (result.failures.length) {
         for (const failure of result.failures) clearItemState(failure.item.id)
         const fallback = `有 ${result.failures.length} 项找回失败，请重试`
@@ -450,6 +509,41 @@ export function createRestoreSession(input: RestoreSessionInput, ports: RestoreP
       activeItemId.value = null
       busy.value = false
     }
+  }
+
+  async function confirmConflictTakeover() {
+    const prompt = conflictPrompt.value
+    if (!prompt || busy.value || !ports.replaceResourceSource) return
+    busy.value = true
+    activeItemId.value = prompt.item.id
+    const pendingUpserts: ResourceDTO[] = []
+    try {
+      const targetType = prompt.item.kind === 'url' ? SourceType.SourceTypeURL : SourceType.SourceTypeFile
+      const replaced = await ports.replaceResourceSource(
+        prompt.item.sourceId,
+        targetType,
+        prompt.replacementLocation,
+        true
+      )
+      collectResultUpserts(replaced, pendingUpserts)
+      conflictPrompt.value = null
+      queue.value = queue.value.filter(item => item.id !== prompt.item.id)
+      clearItemState(prompt.item.id)
+      if (!queue.value.length && !readyItems.value.length) open.value = false
+    } catch (cause) {
+      const fallback = '找回资源失败，请重试'
+      if (ports.reportError) ports.reportError(cause, fallback)
+      else ports.notifyError?.(userMessage(cause, fallback))
+    } finally {
+      if (pendingUpserts.length) ports.upsertResources?.(pendingUpserts)
+      activeItemId.value = null
+      busy.value = false
+    }
+  }
+
+  function dismissConflictPrompt() {
+    if (busy.value) return
+    conflictPrompt.value = null
   }
 
   function previewSource(id: string): ResourceSourceView | null {
@@ -484,6 +578,7 @@ export function createRestoreSession(input: RestoreSessionInput, ports: RestoreP
 
   return {
     open,
+    conflictPrompt,
     queue,
     busy,
     activeItemId,
@@ -521,6 +616,8 @@ export function createRestoreSession(input: RestoreSessionInput, ports: RestoreP
     closeUrlEditor,
     cancelPrepare,
     submit,
+    confirmConflictTakeover,
+    dismissConflictPrompt,
     previewSource,
     matchReasonsFor,
     dispose

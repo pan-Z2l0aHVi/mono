@@ -63,7 +63,7 @@ function createRuntime(
       refreshSource: async () => {
         throw new Error('未使用')
       },
-      replaceSource: async () => {
+      replaceResourceSource: async () => {
         throw new Error('未使用')
       },
       probeOnOpen: async () => {
@@ -360,7 +360,7 @@ describe('library add queue duplicate confirmation', () => {
     expect(queue.queue.value).toEqual([])
   })
 
-  it('选「仍要添加」时该项照常入队', async () => {
+  it('全局唯一约束下即便传入 accept=true 也不会把重复项加入队列', async () => {
     const queue = createQueue(createRuntime({ findLocationMatches: async () => [match()] }))
 
     const enqueued = queue.enqueueFileLocations(['/tmp/photo.png'])
@@ -370,10 +370,11 @@ describe('library add queue duplicate confirmation', () => {
     queue.resolveDuplicate(true)
     await enqueued
 
-    expect(queue.queue.value.map(item => item.location)).toEqual(['/tmp/photo.png'])
+    expect(queue.duplicatePrompt.value).toBeNull()
+    expect(queue.queue.value).toEqual([])
   })
 
-  it('多文件含多个重复时合并为单次批量弹窗，按勾选集合分别裁决', async () => {
+  it('多文件含多个重复时合并为单次批量提示，仅未重复项入队', async () => {
     const queue = createQueue(
       createRuntime({
         findLocationMatches: async location => (location === '/tmp/plain.png' ? [] : [match({ location })])
@@ -384,16 +385,15 @@ describe('library add queue duplicate confirmation', () => {
       expect(queue.duplicatePrompts.value).toHaveLength(2)
     })
     expect(queue.duplicatePrompts.value.map(item => item.location)).toEqual(['/tmp/first.png', '/tmp/second.png'])
-    // 第一个重复项跳过，第二个重复项仍要导入。
     queue.resolveDuplicates(['/tmp/second.png'])
     await enqueued
-    // 跳过的第一项不入队，未命中的中间项与放行的最后一项照常入队。
+    // 重复项全部跳过，仅未命中的中间项入队。
     expect(queue.duplicatePrompt.value).toBeNull()
     expect(queue.duplicatePrompts.value).toEqual([])
-    expect(queue.queue.value.map(item => item.location)).toEqual(['/tmp/plain.png', '/tmp/second.png'])
+    expect(queue.queue.value.map(item => item.location)).toEqual(['/tmp/plain.png'])
   })
 
-  it('同一批次内重复出现的位置只弹一次', async () => {
+  it('同一批次内重复出现的位置只弹一次且均跳过', async () => {
     const findLocationMatches = vi.fn<LibraryRuntime['resources']['findLocationMatches']>(async () => [match()])
     const queue = createQueue(createRuntime({ findLocationMatches }))
 
@@ -401,11 +401,11 @@ describe('library add queue duplicate confirmation', () => {
     await vi.waitFor(() => {
       expect(queue.duplicatePrompt.value).not.toBeNull()
     })
-    queue.resolveDuplicate(true)
+    queue.resolveDuplicate(false)
     await enqueued
 
     expect(findLocationMatches).toHaveBeenCalledTimes(1)
-    expect(queue.queue.value.map(item => item.location)).toEqual(['/tmp/photo.png'])
+    expect(queue.queue.value).toEqual([])
   })
 
   it('同一批次内重复位置的取消裁决延续到后续重复项', async () => {

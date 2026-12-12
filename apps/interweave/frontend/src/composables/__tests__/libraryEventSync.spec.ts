@@ -88,7 +88,7 @@ function createHarness(
     },
     sources: fromPartial<LibraryRuntime['sources']>({
       refreshSource: async () => createResource('r1'),
-      replaceSource: async () => createResource('r1'),
+      replaceResourceSource: async () => ({ resource: createResource('r1'), conflicts: [], displaced_resources: [] }),
       replaceScannedFile: async () => createResource('r1'),
       probeOnOpen: async () =>
         SourceProbeResultDTO.createFrom({ outcome: SourceProbeOutcome.SourceProbeOutcomeAvailable, message: '' })

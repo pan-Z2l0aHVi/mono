@@ -89,6 +89,16 @@ export function RemoveSource(sourceID: string): $CancellablePromise<$models.Reso
 }
 
 /**
+ * ReplaceResourceSource 支持同类型或跨类型（file <-> url）更换来源，保留资源 ID/标题/备注/标签/图谱关系；
+ * 若目标位置已被其他资源占用且 forceTakeover 为 false，返回结构化 Conflicts 供前端确认。
+ */
+export function ReplaceResourceSource(sourceID: string, targetType: storage$0.SourceType, input: string, forceTakeover: boolean): $CancellablePromise<$models.ReplaceSourceResultDTO | null> {
+    return $Call.ByID(300919534, sourceID, targetType, input, forceTakeover).then(($result: any) => {
+        return $$createType7($result);
+    });
+}
+
+/**
  * ReplaceScannedFileSource verifies the scan snapshot before replacing the source.
  */
 export function ReplaceScannedFileSource(sourceID: string, path: string, snapshot: string): $CancellablePromise<$models.ResourceDTO | null> {
@@ -137,3 +147,5 @@ const $$createType2 = $models.RecoveryScanUpdateDTO.createFrom;
 const $$createType3 = $Create.Nullable($$createType2);
 const $$createType4 = $models.SourceProbeResultDTO.createFrom;
 const $$createType5 = $Create.Nullable($$createType4);
+const $$createType6 = $models.ReplaceSourceResultDTO.createFrom;
+const $$createType7 = $Create.Nullable($$createType6);

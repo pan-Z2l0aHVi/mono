@@ -29,6 +29,7 @@ func TestGetResourceTagTopology_EmptyAndFullSnapshot(t *testing.T) {
 	// 准备两个临时本地文件用于验证文件类型与首选 Source 派生。
 	tmpDir := t.TempDir()
 	txtFile := filepath.Join(tmpDir, "secondary.txt")
+	txtFile2 := filepath.Join(tmpDir, "untagged.txt")
 	pngFile := filepath.Join(tmpDir, "cover.png")
 	mp4File := filepath.Join(tmpDir, "demo.mp4")
 	if err := os.WriteFile(mp4File, []byte("mp4"), 0o600); err != nil {
@@ -36,6 +37,9 @@ func TestGetResourceTagTopology_EmptyAndFullSnapshot(t *testing.T) {
 	}
 	if err := os.WriteFile(txtFile, []byte("hello"), 0o600); err != nil {
 		t.Fatalf("write txtFile failed: %v", err)
+	}
+	if err := os.WriteFile(txtFile2, []byte("untagged"), 0o600); err != nil {
+		t.Fatalf("write txtFile2 failed: %v", err)
 	}
 	if err := os.WriteFile(pngFile, []byte("png"), 0o600); err != nil {
 		t.Fatalf("write pngFile failed: %v", err)
@@ -87,7 +91,7 @@ func TestGetResourceTagTopology_EmptyAndFullSnapshot(t *testing.T) {
 
 	rUntagged, err := lib.CreateResource(ctx, CreateResourceInput{
 		Kind:         storage.SourceTypeFile,
-		Location:     txtFile,
+		Location:     txtFile2,
 		InitialTitle: "未标记文档",
 	})
 	if err != nil {

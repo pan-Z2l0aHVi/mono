@@ -16,6 +16,7 @@ type ResourceBatchStatus string
 
 const (
 	ResourceBatchStatusCreated   ResourceBatchStatus = "created"
+	ResourceBatchStatusSkipped   ResourceBatchStatus = "skipped"
 	ResourceBatchStatusFailed    ResourceBatchStatus = "failed"
 	ResourceBatchStatusCancelled ResourceBatchStatus = "cancelled"
 )
@@ -26,6 +27,7 @@ type CreateResourceBatchResultDTO struct {
 	Index     int          `json:"index"`
 	Resource  *ResourceDTO `json:"resource,omitempty"`
 	Error     string       `json:"error,omitempty"`
+	Skipped   bool         `json:"skipped,omitempty"`
 	Cancelled bool         `json:"cancelled,omitempty"`
 }
 
@@ -107,6 +109,10 @@ func (s *ResourceService) batchResultDTO(result core.CreateResourceBatchResult) 
 	case errors.Is(result.Err, context.Canceled):
 		dto.Cancelled = true
 	case result.Err != nil:
+		var conflictErr *core.LocationConflictError
+		if errors.As(result.Err, &conflictErr) {
+			dto.Skipped = true
+		}
 		dto.Error = result.Err.Error()
 	}
 	return dto
@@ -125,7 +131,12 @@ func (s *ResourceService) progressDTO(
 	case errors.Is(result.Err, context.Canceled):
 		dto.Status = ResourceBatchStatusCancelled
 	case result.Err != nil:
-		dto.Status = ResourceBatchStatusFailed
+		var conflictErr *core.LocationConflictError
+		if errors.As(result.Err, &conflictErr) {
+			dto.Status = ResourceBatchStatusSkipped
+		} else {
+			dto.Status = ResourceBatchStatusFailed
+		}
 		dto.Error = result.Err.Error()
 	default:
 		// 理论上不可达：core 的单项结果要么带视图要么带错误。保留显式状态而不是空串。

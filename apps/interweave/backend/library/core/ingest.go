@@ -195,9 +195,10 @@ type ingestWrite struct {
 	// mediaMetaMode 仅 ingestRefreshSource 使用；零值为 merge。
 	mediaMetaMode mediaMetaMode
 	// tagNames 仅 ingestNewResource 使用：随 Resource 一次建齐的初始标签名（原始输入，事务内归一化）。
-	tagNames []string
-	beforeTx func(tx *sql.Tx) error
-	afterTx  func(tx *sql.Tx, now int64) error
+	tagNames    []string
+	beforeTx    func(tx *sql.Tx) error
+	afterTx     func(tx *sql.Tx, now int64) error
+	afterCommit func(result ingestResult)
 }
 
 // ingestResult 返回事务写入确定的稳定身份，供调用方回读视图。
@@ -325,6 +326,9 @@ func (ing *ingestion) write(ctx context.Context, w ingestWrite) (ingestResult, e
 	})
 	if err != nil {
 		return ingestResult{}, err
+	}
+	if w.afterCommit != nil {
+		w.afterCommit(result)
 	}
 	if w.srcType == storage.SourceTypeFile && w.probe.available && w.mode != ingestRefreshSource {
 		ing.fingerprints.Record(result.sourceID, w.location)
