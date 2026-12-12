@@ -985,11 +985,11 @@ In `.wui-scroll` containers the token applies only on fine-pointer devices; coar
 
 ### Shadow tokens
 
-| Name                   | Description                 | Light default                                                                                                                                | Dark default                         |
-| ---------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| `--wui-shadow-overlay` | Modal/Drawer shadow         | `2px 16px 40px rgb(0 0 0 / 0.4)`                                                                                                             | `0 18px 48px rgb(0 0 0 / 0.48)`      |
-| `--wui-shadow-panel`   | Small floating panel shadow | `0 3px 9px rgb(0 0 0 / 0.27)`                                                                                                                | `0 4px 16px rgb(0 0 0 / 0.32)`       |
-| `--wui-shadow-glass`   | Liquid glass base shadow    | `0 0.5px 1px rgb(0 0 0 / 0.009), 0 3px 6px -1px rgb(0 0 0 / 0.011), 0 5px 12px -2px rgb(0 0 0 / 0.009), 0 10px 24px -3px rgb(0 0 0 / 0.006)` | `0 12px 24px -4px rgb(0 0 0 / 0.08)` |
+| Name                   | Description                 | Light default                                                                                                                                | Dark default                                                                                 |
+| ---------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `--wui-shadow-overlay` | Modal/Drawer shadow         | `2px 16px 40px rgb(0 0 0 / 0.4)`                                                                                                             | `0 18px 48px rgb(0 0 0 / 0.48)`                                                              |
+| `--wui-shadow-panel`   | Small floating panel shadow | `0 0 0 0.5px rgb(0 0 0 / 0.08), 0 4px 12px rgb(0 0 0 / 0.08), 0 12px 28px rgb(0 0 0 / 0.14)`                                                 | `0 0 0 0.5px rgb(0 0 0 / 0.36), 0 4px 12px rgb(0 0 0 / 0.22), 0 12px 28px rgb(0 0 0 / 0.38)` |
+| `--wui-shadow-glass`   | Liquid glass base shadow    | `0 0.5px 1px rgb(0 0 0 / 0.009), 0 3px 6px -1px rgb(0 0 0 / 0.011), 0 5px 12px -2px rgb(0 0 0 / 0.009), 0 10px 24px -3px rgb(0 0 0 / 0.006)` | `0 12px 24px -4px rgb(0 0 0 / 0.08)`                                                         |
 
 ### Glass effect notes
 

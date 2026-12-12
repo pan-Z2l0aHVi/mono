@@ -104,6 +104,11 @@ describe('代码卡布局（浏览器）', () => {
     // 修复前 pre 自己被撑到 616px（越过卡片）；修复后盒子收在卡片内，但内容宽度不变、靠横向滚动看。
     // 不顺手断言页面级滚动宽度：这里裸挂载示例文档、没有页面壳，其余正文（表格等）的溢出不属于本判据。
     expect(pre.scrollWidth).toBeGreaterThan(pre.clientWidth)
+    const surface = card.querySelector<HTMLElement>('[data-codeblock-surface]')
+    expect(surface?.classList.contains('wui-glass')).toBe(true)
+    const surfaceStyle = getComputedStyle(surface!)
+    expect(surfaceStyle.borderTopWidth).toBe('0px')
+    expect(surfaceStyle.backdropFilter).not.toBe('none')
     const tooltips = Array.from(card.querySelectorAll('web-ui-tooltip'))
     expect(tooltips.length).toBeGreaterThan(0)
     expect(tooltips.every(el => el.hasAttribute('portal'))).toBe(true)

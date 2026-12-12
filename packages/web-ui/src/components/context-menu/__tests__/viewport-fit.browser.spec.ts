@@ -22,7 +22,7 @@ import { getMenuPanels, pollUntil, waitForSettledLayout, waitForUpdate } from '@
  * 上列数字按 `--wui-scale-enter: 0.9` 换算得出。实测的是同一组输入（456px menu、896px
  * 视口、8px 边距）与缺陷形态，算式也没变。
  *
- * panel 自身 `overflow-y: hidden`，越出去的那一截不会被滚动救回来——最下面一项直接点不到。
+ * panel 自身 `overflow: hidden` 且内部 `.wui-menu-scroll` 受 `max-height: 240px` 限高滚动；若 panel 自身越出视口下缘，即便滚到底部，最下面一项仍会被视口裁掉而点不到。
  *
  * **横向是同一个缺陷**：夹取的宽高取自同一个 rect，所以贴右缘打开时横向也少算了 10% 宽度，
  * 右缘同样越界。两个方向各有守卫——只钉纵向的话，用 getBoundingClientRect 算夹取时横向回归
@@ -139,13 +139,22 @@ describe('WebUiContextMenu 贴视口边缘的夹取（浏览器）', () => {
 
   it('最下面一项完整落在视口内（用户点得到的实际后果）', async () => {
     const { rect } = await openAtEdge(14, 200, window.innerHeight - 10)
-    const items = getMenuPanels('Context menu')[0]?.querySelectorAll<WebUiDropdownItem>('web-ui-dropdown-item')
+    const panel = getMenuPanels('Context menu')[0]
+    const scroll = panel?.querySelector<HTMLElement>('.wui-menu-scroll')
+    if (scroll) {
+      scroll.scrollTop = scroll.scrollHeight
+    }
+    const items = panel?.querySelectorAll<WebUiDropdownItem>('web-ui-dropdown-item')
     const last = items?.[items.length - 1]
     if (!last) throw new Error('未找到 menu 末项')
     const lastRect = last.getBoundingClientRect()
 
-    // panel overflow-y: hidden，越出视口的那一截不会被滚动救回来，所以这条直接钉用户后果：
-    // 末项必须整条可见可点，而不是「panel 大部分在视口内就行」。
+    // 菜单内部超出 max-height（240px）时通过 .wui-menu-scroll 滚动；滚到底部后，
+    // 末项仍须完整落在 panel 与视口内，避免 panel 下缘越界导致末项被视口裁掉。
+    expect(
+      lastRect.bottom,
+      `末项 top=${lastRect.top} bottom=${lastRect.bottom} panelBottom=${rect.bottom}`
+    ).toBeLessThanOrEqual(rect.bottom)
     expect(
       lastRect.bottom,
       `末项 top=${lastRect.top} bottom=${lastRect.bottom} innerHeight=${window.innerHeight}`

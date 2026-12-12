@@ -16,7 +16,12 @@
    插值（none↔blur 不可插值，直接切换会跳变），own opacity 过渡不禁用自身
    blur，因此 toast 直接 opacity + backdrop-filter + transform 同步过渡，无需双层。 */
 .toast {
-  --wui-glass-shadow: var(--wui-shadow-panel, 0 3px 9px rgb(0 0 0 / 0.27));
+  --wui-glass-shadow: var(
+    --wui-shadow-panel,
+    0 0 0 0.5px rgb(0 0 0 / 0.08),
+    0 4px 12px rgb(0 0 0 / 0.08),
+    0 12px 28px rgb(0 0 0 / 0.14)
+  );
   --wui-glass-corner-radius: var(--wui-radius-menu, 22px);
   position: relative;
   transform: translate(var(--toast-slide-x, 0), var(--toast-slide-y, -8px)) scale(var(--wui-scale-enter, 0.9));

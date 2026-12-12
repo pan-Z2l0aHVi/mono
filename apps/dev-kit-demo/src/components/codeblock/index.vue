@@ -140,10 +140,17 @@ const reloadAnnouncement = () => (reloadStatus.value === 'idle' ? '' : reloadLab
     </div>
 
     <div class="isolate">
-      <div class="rounded-[var(--codeblock-radius)] border border-(--wui-color-border)">
+      <div
+        data-codeblock-surface
+        class="wui-glass rounded-[var(--codeblock-radius)] [--wui-glass-corner-radius:var(--codeblock-radius)]"
+      >
         <div
           class="z-10 flex flex-wrap items-center justify-between gap-3 rounded-t-[var(--codeblock-radius)] p-3"
-          :class="collapsible && expanded ? 'sticky top-[52px] bg-(--wui-color-page)' : 'relative'"
+          :class="
+            collapsible && expanded
+              ? 'sticky top-[52px] bg-(--wui-color-surface-glass) backdrop-blur-[var(--wui-glass-blur,8px)]'
+              : 'relative'
+          "
         >
           <web-ui-segmented
             v-if="variants && variants.length > 1"
@@ -250,7 +257,7 @@ const reloadAnnouncement = () => (reloadStatus.value === 'idle' ? '' : reloadLab
           v-if="collapsible"
           :open="expanded"
           :peek="`${PEEK_HEIGHT}px`"
-          class="rounded-b-[var(--codeblock-radius)] bg-(--wui-color-page) [--wui-collapse-peek-edge-ratio:0.6]"
+          class="rounded-b-[var(--codeblock-radius)] [--wui-collapse-peek-edge-color:transparent] [--wui-collapse-peek-edge-ratio:0.6]"
           @click="expandFromPeek()"
         >
           <OverlayScrollbarsComponent
@@ -258,7 +265,7 @@ const reloadAnnouncement = () => (reloadStatus.value === 'idle' ? '' : reloadLab
             :id="panelId"
             :options="appScrollbarsOptions"
             :events="codeScrollbarsEvents"
-            class="contain-inline-size overflow-x-auto rounded-b-[var(--codeblock-radius)] bg-(--wui-color-page) p-3 pt-0 font-mono text-xs leading-6"
+            class="contain-inline-size overflow-x-auto rounded-b-[var(--codeblock-radius)] p-3 pt-0 font-mono text-xs leading-6"
             data-code
           >
             <div v-html="active?.content ?? ''"></div>
@@ -270,7 +277,7 @@ const reloadAnnouncement = () => (reloadStatus.value === 'idle' ? '' : reloadLab
           :id="panelId"
           :options="appScrollbarsOptions"
           :events="codeScrollbarsEvents"
-          class="overflow-x-auto rounded-b-[var(--codeblock-radius)] bg-(--wui-color-page) p-3 pt-0 font-mono text-xs leading-6"
+          class="overflow-x-auto rounded-b-[var(--codeblock-radius)] p-3 pt-0 font-mono text-xs leading-6"
           data-code
         >
           <div v-html="active?.content ?? ''"></div>

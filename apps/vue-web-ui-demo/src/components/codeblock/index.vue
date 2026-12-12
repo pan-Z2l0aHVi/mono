@@ -139,19 +139,26 @@ const copyAnnouncement = () => (copied.value === 'idle' ? '' : copyLabel())
     -->
     <div class="isolate">
       <!--
-        这一层只画边框和圆角，**不裁剪**：工具条里的控件才能把按压态画全。
+        这一层画玻璃表面和圆角，**不裁剪**：工具条里的控件才能把按压态画全。
 
         外框圆角按同心半径取：内圈胶囊半径（`--wui-control-size / 2`）+ 卡片横向内边距
         （`--wui-space-3`），两圈曲率才贴合。
       -->
-      <div class="rounded-[var(--codeblock-radius)] border border-(--wui-color-border)">
+      <div
+        data-codeblock-surface
+        class="wui-glass rounded-[var(--codeblock-radius)] [--wui-glass-corner-radius:var(--codeblock-radius)]"
+      >
         <!--
           工具条左右两件对齐到同一条中线：切换器用组件默认高度（track 36px、内圈 28px），
           单围栏的语言标签做成同高的 36px 胶囊，两者都靠 `items-center`；横向 12px 与代码区一致。
         -->
         <div
           class="z-10 flex flex-wrap items-center justify-between gap-3 rounded-t-[var(--codeblock-radius)] p-3"
-          :class="collapsible && expanded ? 'sticky top-[52px] bg-(--wui-color-page)' : 'relative'"
+          :class="
+            collapsible && expanded
+              ? 'sticky top-[52px] bg-(--wui-color-surface-glass) backdrop-blur-[var(--wui-glass-blur,8px)]'
+              : 'relative'
+          "
         >
           <web-ui-segmented
             v-if="variants && variants.length > 1"
@@ -246,7 +253,7 @@ const copyAnnouncement = () => (copied.value === 'idle' ? '' : copyLabel())
           v-if="collapsible"
           :open="expanded"
           :peek="`${PEEK_HEIGHT}px`"
-          class="rounded-b-[var(--codeblock-radius)] bg-(--wui-color-page) [--wui-collapse-peek-edge-ratio:0.6]"
+          class="rounded-b-[var(--codeblock-radius)] [--wui-collapse-peek-edge-color:transparent] [--wui-collapse-peek-edge-ratio:0.6]"
           @click="expandFromPeek()"
         >
           <OverlayScrollbarsComponent
@@ -254,7 +261,7 @@ const copyAnnouncement = () => (copied.value === 'idle' ? '' : copyLabel())
             :id="panelId"
             :options="appScrollbarsOptions"
             :events="codeScrollbarsEvents"
-            class="contain-inline-size overflow-x-auto rounded-b-[var(--codeblock-radius)] bg-(--wui-color-page) p-3 pt-0 font-mono text-xs leading-6"
+            class="contain-inline-size overflow-x-auto rounded-b-[var(--codeblock-radius)] p-3 pt-0 font-mono text-xs leading-6"
             data-code
           >
             <!-- 生成期的高亮 HTML，不是运行时拼的用户输入。 -->
@@ -267,7 +274,7 @@ const copyAnnouncement = () => (copied.value === 'idle' ? '' : copyLabel())
           :id="panelId"
           :options="appScrollbarsOptions"
           :events="codeScrollbarsEvents"
-          class="overflow-x-auto rounded-b-[var(--codeblock-radius)] bg-(--wui-color-page) p-3 pt-0 font-mono text-xs leading-6"
+          class="overflow-x-auto rounded-b-[var(--codeblock-radius)] p-3 pt-0 font-mono text-xs leading-6"
           data-code
         >
           <!-- 生成期的高亮 HTML，不是运行时拼的用户输入。 -->

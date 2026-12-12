@@ -595,6 +595,11 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
         Math.max(...visibleFrameHeights) - Math.min(...visibleFrameHeights),
         '重载期间可见沙箱高度不应跳变'
       ).toBeLessThanOrEqual(2)
+      const surface = codeblock.querySelector<HTMLElement>('[data-codeblock-surface]')
+      expect(surface?.classList.contains('wui-glass'), '代码块卡片应启用 wui-glass').toBe(true)
+      const surfaceStyle = getComputedStyle(surface!)
+      expect(surfaceStyle.borderTopWidth, '代码块卡片不应有实体边框').toBe('0px')
+      expect(surfaceStyle.backdropFilter, '代码块卡片应生效玻璃模糊').not.toBe('none')
       expect(getComputedStyle(nextFrame).borderTopWidth, '沙箱 iframe 不应有边框').toBe('0px')
       expect(reloadBtn.querySelector('web-ui-svg-draw-lines'), '重载按钮应复用 PressDrawIcon 动效').toBeTruthy()
       await waitFor(() => (reloadBtn.getAttribute('aria-label') === '已重载' ? true : null))

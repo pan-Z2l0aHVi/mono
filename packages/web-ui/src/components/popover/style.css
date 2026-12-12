@@ -22,7 +22,12 @@
 }
 
 .popover-panel {
-  --wui-glass-shadow: var(--wui-shadow-panel, 0 3px 9px rgb(0 0 0 / 0.27));
+  --wui-glass-shadow: var(
+    --wui-shadow-panel,
+    0 0 0 0.5px rgb(0 0 0 / 0.08),
+    0 4px 12px rgb(0 0 0 / 0.08),
+    0 12px 28px rgb(0 0 0 / 0.14)
+  );
   --wui-glass-corner-radius: var(--wui-radius-menu, 22px);
 
   /* panel 宽远大于角半径，环底色铺出的整圈铺底会在长边中段读成一条比四角更重的
