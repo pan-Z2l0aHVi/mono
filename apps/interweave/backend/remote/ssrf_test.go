@@ -1,3 +1,5 @@
+// cspell:ignore CGNAT
+
 package remote
 
 import (
@@ -365,5 +367,96 @@ func TestSSRFSafeRangeClient_ProxyPrecheckBlocksPrivateDNSAndAllowsLookupFailure
 	resp.Body.Close()
 	if got := proxyHits.Load(); got != 1 {
 		t.Fatalf("expected 1 proxy hit when local DNS fails, got %d", got)
+	}
+}
+
+func TestSSRFSafeRangeClient_ProxyPrecheckAllowsPoisonedNonPrivateDNS(t *testing.T) {
+	var proxyHits atomic.Int32
+	proxySrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		proxyHits.Add(1)
+		w.WriteHeader(http.StatusPartialContent)
+	}))
+	defer proxySrv.Close()
+
+	proxyURL, err := url.Parse(proxySrv.URL)
+	if err != nil {
+		t.Fatalf("parse proxy url: %v", err)
+	}
+
+	// 1. 命中系统代理时，本地 DNS 污染返回的非内网保留/过渡段（如 Teredo 2001::/32 与公网 IPv4 混排）
+	//    不得阻断代理远端解析。
+	poisonedCases := [][]string{
+		{"162.125.2.5", "2001::9df0:b28"},
+		{"2001::629f:6c3a"},
+		{"2002::1"},
+		{"2001:db8::1"},
+		{"192.0.2.1"},
+		{"198.51.100.1"},
+		{"203.0.113.1"},
+		{"100::1"},
+		{"240.0.0.1"},
+	}
+	for i, ips := range poisonedCases {
+		resolved := make([]net.IPAddr, 0, len(ips))
+		for _, raw := range ips {
+			resolved = append(resolved, net.IPAddr{IP: net.ParseIP(raw)})
+		}
+		client := newSSRFSafeRangeClientWithLookup(
+			3*time.Second,
+			func(*http.Request) (*url.URL, error) { return proxyURL, nil },
+			func(_ context.Context, _ string) ([]net.IPAddr, error) { return resolved, nil },
+			nil,
+		)
+		req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://poisoned.example.test/video.mp4", nil)
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatalf("case %d (%v): expected proxied request to bypass local DNS pollution, got %v", i, ips, err)
+		}
+		resp.Body.Close()
+	}
+	if got := int(proxyHits.Load()); got != len(poisonedCases) {
+		t.Fatalf("expected %d proxy hits, got %d", len(poisonedCases), got)
+	}
+
+	// 2. 即使走系统代理，字面量 Teredo IP 仍必须在入口被拦截。
+	litClient := newSSRFSafeRangeClientWithLookup(
+		3*time.Second,
+		func(*http.Request) (*url.URL, error) { return proxyURL, nil },
+		nil,
+		nil,
+	)
+	litReq, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://[2001::9df0:b28]/video.mp4", nil)
+	if _, err := litClient.Do(litReq); !errors.Is(err, ErrSSRFBlocked) {
+		t.Fatalf("expected literal Teredo IP to remain blocked via proxy, got %v", err)
+	}
+
+	// 3. 即使走系统代理，CGNAT/ULA/Link-Local/Loopback 等内网地址仍必须被本地预检拦截。
+	for _, internalIP := range []string{"127.0.0.1", "::1", "10.0.0.5", "192.168.1.1", "169.254.169.254", "100.64.0.1", "fc00::1", "fe80::1", "::127.0.0.1"} {
+		client := newSSRFSafeRangeClientWithLookup(
+			3*time.Second,
+			func(*http.Request) (*url.URL, error) { return proxyURL, nil },
+			func(_ context.Context, _ string) ([]net.IPAddr, error) {
+				return []net.IPAddr{{IP: net.ParseIP(internalIP)}}, nil
+			},
+			nil,
+		)
+		req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://internal.example.test/video.mp4", nil)
+		if _, err := client.Do(req); !errors.Is(err, ErrSSRFBlocked) {
+			t.Fatalf("expected internal IP %s to remain blocked via proxy, got %v", internalIP, err)
+		}
+	}
+
+	// 4. 直连模式下（无系统代理），域名解析出 2001::/32 仍必须被拦截。
+	directClient := newSSRFSafeRangeClientWithLookup(
+		2*time.Second,
+		nil,
+		func(_ context.Context, _ string) ([]net.IPAddr, error) {
+			return []net.IPAddr{{IP: net.ParseIP("2001::9df0:b28")}}, nil
+		},
+		&net.Dialer{Timeout: 50 * time.Millisecond},
+	)
+	directReq, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://poisoned.example.test/video.mp4", nil)
+	if _, err := directClient.Do(directReq); !errors.Is(err, ErrSSRFBlocked) {
+		t.Fatalf("expected direct mode to block Teredo IP, got %v", err)
 	}
 }

@@ -520,7 +520,7 @@ func classifyRemoteMedia(contentType string, targetURL string) remoteMediaKind {
 	}
 	ext := ""
 	if parsed, err := url.Parse(targetURL); err == nil && parsed != nil {
-		ext = strings.ToLower(path.Ext(parsed.Path))
+		ext = strings.ToLower(path.Ext(strings.TrimRight(parsed.Path, "/")))
 	}
 	switch ext {
 	case ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".tiff", ".tif", ".avif", ".heic", ".heif":

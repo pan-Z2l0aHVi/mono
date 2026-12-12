@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"net/url"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -224,7 +225,7 @@ func ThumbnailUploadAllowed(kind storage.ResourceKind) bool {
 
 func localOrURLPathExt(location string) string {
 	if parsed, err := url.Parse(location); err == nil && parsed.Scheme != "" {
-		return strings.ToLower(filepath.Ext(parsed.Path))
+		return strings.ToLower(path.Ext(strings.TrimRight(parsed.Path, "/")))
 	}
 	return strings.ToLower(filepath.Ext(location))
 }
@@ -235,7 +236,7 @@ func URLPDFThumbnailAllowed(source storage.SourceModel) bool {
 		return false
 	}
 	if parsed, err := url.Parse(source.Location); err == nil {
-		if strings.EqualFold(filepath.Ext(parsed.Path), ".pdf") {
+		if strings.EqualFold(path.Ext(strings.TrimRight(parsed.Path, "/")), ".pdf") {
 			return true
 		}
 	}
