@@ -49,6 +49,7 @@ import { canGoBack, canGoForward } from '@/composables/useHistoryNav'
 import { useLibrarySelection } from '@/composables/useLibrarySelection'
 import { useResourceActions } from '@/composables/useResourceActions'
 import { useRestoreDialogHost } from '@/composables/useRestoreDialogHost'
+import { useWebPreviewSync } from '@/composables/useWebPreviewSync'
 import { pendingWindowFileDrops, pendingWindowURLDrops } from '@/composables/windowFileDrop'
 import type { LibraryQueueItem } from '@/services/library'
 import { useLibraryStore } from '@/stores/library'
@@ -270,6 +271,11 @@ const {
   stopResourceRename
 })
 // 标题与描述遵循同一判据，避免筛选无结果或服务未连接时出现自相矛盾的空态文案。
+useWebPreviewSync({
+  activeResourceId,
+  closeTriggers: [previewOpen, detailOpen, selectionMode]
+})
+
 const emptyTitle = computed(() => {
   if (!runtime.isAvailable) return '暂时无法打开资源库'
   return store.hasActiveFilter ? '没有匹配的资源' : '资源库还是空的'
@@ -345,7 +351,7 @@ function previewResource(resource: ResourceView) {
   if (webTarget) {
     previewOpen.value = false
     if (detailOpen.value) setDetailOpen(false)
-    void openWebPreview(webTarget.url, webTarget.title)
+    void openWebPreview(webTarget.url, webTarget.title, resource.id)
     return
   }
   if (previewOpen.value && detailOpen.value) {

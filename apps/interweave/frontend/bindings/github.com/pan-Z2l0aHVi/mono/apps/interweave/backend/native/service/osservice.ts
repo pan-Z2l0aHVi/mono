@@ -12,7 +12,52 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as webbrowser$0 from "../webbrowser/models.js";
+
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as $models from "./models.js";
+
+/**
+ * ActivateWebPreviewTab 切换激活指定标签页。
+ */
+export function ActivateWebPreviewTab(tabID: string): $CancellablePromise<webbrowser$0.BrowserSnapshot> {
+    return $Call.ByID(456363800, tabID).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
+ * CloseOtherWebPreviewTabs 关闭除指定标签页外的其余全部标签页。
+ */
+export function CloseOtherWebPreviewTabs(tabID: string): $CancellablePromise<webbrowser$0.BrowserSnapshot> {
+    return $Call.ByID(3985291454, tabID).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
+ * CloseWebPreview 立即隐藏预览窗并销毁所有子标签页。
+ */
+export function CloseWebPreview(): $CancellablePromise<void> {
+    return $Call.ByID(1957671888);
+}
+
+/**
+ * CloseWebPreviewIfUnpinned 在主窗口打开抽屉、进入多选或切换路由时自动隐藏未 Pin 的预览窗。
+ */
+export function CloseWebPreviewIfUnpinned(): $CancellablePromise<void> {
+    return $Call.ByID(121036330);
+}
+
+/**
+ * CloseWebPreviewTab 关闭指定标签页（若为末标签页则同时隐藏窗口）。
+ */
+export function CloseWebPreviewTab(tabID: string): $CancellablePromise<webbrowser$0.BrowserSnapshot> {
+    return $Call.ByID(2387204975, tabID).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
 
 /**
  * DefaultOpenWith 返回操作系统为 target 选定的默认应用显示名。
@@ -32,6 +77,12 @@ export function DefaultOpenWith(target: string): $CancellablePromise<string> {
  */
 export function DefaultOpenWithIcon(target: string): $CancellablePromise<string> {
     return $Call.ByID(3882016910, target);
+}
+
+export function DismissWebPreviewNotice(): $CancellablePromise<webbrowser$0.BrowserSnapshot> {
+    return $Call.ByID(3388994300).then(($result: any) => {
+        return $$createType0($result);
+    });
 }
 
 /**
@@ -56,8 +107,24 @@ export function FileManagerIcon(): $CancellablePromise<string> {
  */
 export function GetClipboardFilePaths(): $CancellablePromise<string[]> {
     return $Call.ByID(3002030334).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/**
+ * GetWebPreviewState 返回当前迷你浏览器会话快照，供预览窗 Chrome 首次挂载拉取。
+ */
+export function GetWebPreviewState(): $CancellablePromise<webbrowser$0.BrowserSnapshot> {
+    return $Call.ByID(2061494117).then(($result: any) => {
         return $$createType0($result);
     });
+}
+
+/**
+ * NotifyWebPreviewFocusedResource 通知后端主窗口当前聚焦资源变更；未 Pin 且目标不同时自动隐藏预览窗。
+ */
+export function NotifyWebPreviewFocusedResource(resourceID: string): $CancellablePromise<void> {
+    return $Call.ByID(3389633442, resourceID);
 }
 
 /**
@@ -68,10 +135,14 @@ export function OpenExternal(target: string): $CancellablePromise<void> {
 }
 
 /**
- * OpenWebPreview 打开一个独立原生网页窗口预览外部 HTTP(S) 页面，避免 iframe 受 X-Frame-Options / CSP 限制。
+ * OpenWebPreview 在独立迷你浏览器窗口中预览外部 HTTP(S) 页面，避免 iframe 受 X-Frame-Options / CSP 限制。
  */
-export function OpenWebPreview(targetURL: string, title: string): $CancellablePromise<void> {
-    return $Call.ByID(3434174420, targetURL, title);
+export function OpenWebPreview(targetURL: string, title: string, resourceID: string): $CancellablePromise<void> {
+    return $Call.ByID(3434174420, targetURL, title, resourceID);
+}
+
+export function OpenWebPreviewTabExternal(tabID: string): $CancellablePromise<void> {
+    return $Call.ByID(4198905952, tabID);
 }
 
 /**
@@ -80,7 +151,7 @@ export function OpenWebPreview(targetURL: string, title: string): $CancellablePr
  */
 export function ReadClipboardContent(): $CancellablePromise<$models.ClipboardContentDTO | null> {
     return $Call.ByID(2752130029).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType3($result);
     });
 }
 
@@ -105,10 +176,47 @@ export function SetWallpaper(location: string, remote: boolean): $CancellablePro
 }
 
 /**
+ * SetWebPreviewPinned 切换预览窗 Pin（固定）状态；Pin 仅豁免自动关闭、不强制置顶。
+ */
+export function SetWebPreviewPinned(pinned: boolean): $CancellablePromise<webbrowser$0.BrowserSnapshot> {
+    return $Call.ByID(3671767758, pinned).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+export function SetWebPreviewTheme(dark: boolean): $CancellablePromise<void> {
+    return $Call.ByID(678432921, dark);
+}
+
+/**
  * 只定位外部文件，不修改文件系统内容。
  */
 export function ShowInFileManager(filePath: string): $CancellablePromise<void> {
     return $Call.ByID(2523750525, filePath);
+}
+
+export function WebPreviewGoBack(tabID: string): $CancellablePromise<void> {
+    return $Call.ByID(847559441, tabID);
+}
+
+export function WebPreviewGoForward(tabID: string): $CancellablePromise<void> {
+    return $Call.ByID(3285955343, tabID);
+}
+
+export function WebPreviewReload(tabID: string): $CancellablePromise<void> {
+    return $Call.ByID(816908793, tabID);
+}
+
+export function WebPreviewRetryTab(tabID: string): $CancellablePromise<void> {
+    return $Call.ByID(2726900733, tabID);
+}
+
+export function WebPreviewStop(tabID: string): $CancellablePromise<void> {
+    return $Call.ByID(3466529884, tabID);
+}
+
+export function WebPreviewWindowAction(action: string): $CancellablePromise<void> {
+    return $Call.ByID(296008370, action);
 }
 
 /**
@@ -129,6 +237,7 @@ export function WriteClipboardText(text: string): $CancellablePromise<void> {
 }
 
 // Private type creation functions
-const $$createType0 = $Create.Array($Create.Any);
-const $$createType1 = $models.ClipboardContentDTO.createFrom;
-const $$createType2 = $Create.Nullable($$createType1);
+const $$createType0 = webbrowser$0.BrowserSnapshot.createFrom;
+const $$createType1 = $Create.Array($Create.Any);
+const $$createType2 = $models.ClipboardContentDTO.createFrom;
+const $$createType3 = $Create.Nullable($$createType2);

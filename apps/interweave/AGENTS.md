@@ -5,7 +5,7 @@
 ## 架构与 Wails 硬边界
 
 - **Wails Service Allowlist**：只有 `library`、`native`、`settings` 与 `menu` 可注册 Wails Service 并暴露给前端；`backend/remote/` 与 `backend/internal/` **禁止注册 Service 或被前端直接调用**，`backend/native/menu/` 只由 `main.go` 装配。公开 Go API 变更后跑 `pnpm exec turbo build --filter=@greypan/interweave-frontend` 重生 `frontend/bindings/`（见 [`generated-artifacts.md`](../../docs/agents/generated-artifacts.md)）。
-- **native 子能力边界**：`backend/native/` 按能力拆为 `clipboard`、`openwith`、`wallpaper`、`systemproxy`、`autostart`、`scopedpicker` 与 `opener` 子包；`backend/native/service/` 只保留 Wails Service facade 与 `OSService` 组合，子包不注册 Wails Service，也不被前端直接调用。
+- **native 子能力边界**：`backend/native/` 按能力拆为 `clipboard`、`openwith`、`wallpaper`、`systemproxy`、`autostart`、`scopedpicker`、`opener` 与 `webbrowser` 子包；`backend/native/service/` 只保留 Wails Service facade 与 `OSService` 组合，子包不注册 Wails Service，也不被前端直接调用。
 - **媒体元数据与封面边界**：格式知识只存在于 `backend/internal/formatprobe/`（`Probe` / `ExtractArtwork` / `JPEGOrientation`），`library/assets/` 只做展示资产与降级策略，`library/core/` 只做字段白名单、补全判定与写入模式；两边都不得再实现容器遍历、EXIF 或封面定位。宽高与时长以后端为权威，前端回写仅补缺且必须带 location。文档封面仅对 `.pdf`、`.epub`、`.docx`、`.pptx`、`.xlsx`、`.odt`、`.odp`、`.ods` 开放，其余文档不产生 `ThumbnailURL`、不能上传缩略图、pending 不暴露原文；不支持的远程媒体格式在打开详情时直接短路，不发起抓取。详见 [ADR-0015](../../docs/adr/0015-interweave-media-metadata-architecture.md)。
 - **单应用壳**：[`frontend/src/components/AppLayout.vue`](./frontend/src/components/AppLayout.vue) 独占 `web-ui-layout`，页面需要顶栏时在根节点写 `slot="header"`，不得自带 `web-ui-layout` 或按 route meta 分叉壳（会重建 sidebar 并掐断 icon 动画）。不保留泛化 `@api/*` / `@bindings/*` alias。
 - **Runtime 注入时序**：Go 在 `WebViewDidFinishNavigation` 后才注入 `window._wails`，启动序在挂载前等待 runtime 就绪后再一次性读取平台与 bindings，不改成先渲染再响应式重读。

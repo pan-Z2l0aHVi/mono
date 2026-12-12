@@ -28,6 +28,7 @@ import { canGoBack, canGoForward } from '@/composables/useHistoryNav'
 import { useLibrarySelection } from '@/composables/useLibrarySelection'
 import { useResourceActions } from '@/composables/useResourceActions'
 import { useRestoreDialogHost } from '@/composables/useRestoreDialogHost'
+import { useWebPreviewSync } from '@/composables/useWebPreviewSync'
 import { createLibraryRuntime, type LibraryRuntime } from '@/services/library'
 import { useGalleryStore } from '@/stores/gallery'
 import { useLibraryStore, type ResourceSourceView, type ResourceView } from '@/stores/library'
@@ -150,6 +151,11 @@ function handleMediaMetaObserved(sourceId: string, width: number, height: number
   })
 }
 
+useWebPreviewSync({
+  activeResourceId,
+  closeTriggers: [previewOpen, detailOpen, selectionMode]
+})
+
 watch(previewOpen, open => {
   if (open) {
     cancelHover()
@@ -212,7 +218,7 @@ function openPreview(resource: ResourceView) {
   const webTarget = resolveWebPreviewTarget(resource)
   if (webTarget) {
     previewOpen.value = false
-    void openWebPreview(webTarget.url, webTarget.title)
+    void openWebPreview(webTarget.url, webTarget.title, resource.id)
     return
   }
   previewOpen.value = true
