@@ -1,5 +1,26 @@
 # @greypan/codeblock-sandbox
 
+## 1.1.0
+
+### Minor Changes
+
+- 0024151: Wrap the generated sandbox HTML container directly in `<web-ui-theme>`, sync `?theme=` before first paint, add `wrapBodyContent` option (defaulting to true when `injectBaseStyle` is enabled or a prebuilt `#codeblock-sandbox-theme` + `#codeblock-sandbox-root` shell is present, preserving `document.body` when `injectBaseStyle: false` is used standalone), adopt late `document.body` appends into `#codeblock-sandbox-root`, restore pre-existing `<web-ui-theme>` attributes on `dispose()`, and update README install blocks to segmented package-manager fences.
+- 7c645f2: Mount `<web-ui-theme>` internally in the sandbox guest client, sync its `appearance` attribute with host theme changes, and derive base guest control styles from `--wui-*` design tokens. Adds `@greypan/web-ui` as a runtime dependency and requires `lit` as a peerDependency to back the `<web-ui-theme>` custom element.
+
+### Patch Changes
+
+- a77ff08: Replace nonexistent `--wui-color-surface-control-hover` with `--wui-color-surface-secondary` and remove redundant default `motion="system"` on `<web-ui-theme>`.
+- Updated dependencies [d75605e]
+- Updated dependencies [0a4a2d7]
+- Updated dependencies [c271d9e]
+- Updated dependencies [93399e7]
+- Updated dependencies [f35fb38]
+- Updated dependencies [2e7b4ab]
+- Updated dependencies [6f9b1d2]
+- Updated dependencies [ab70269]
+- Updated dependencies [a77ff08]
+  - @greypan/web-ui@16.4.0
+
 ## 1.0.0
 
 ### Major Changes
