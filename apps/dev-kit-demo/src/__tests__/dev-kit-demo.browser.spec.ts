@@ -504,9 +504,10 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
       const viewport = await waitFor(() => sidebar.querySelector<HTMLElement>('[data-overlayscrollbars-viewport]'))
 
       expect(viewport.contains(masthead)).toBe(false)
+      await waitFor(() => (viewport.scrollHeight > viewport.clientHeight ? viewport : null))
       const beforeTop = masthead.getBoundingClientRect().top
       viewport.scrollTop = 160
-      await new Promise(resolve => requestAnimationFrame(() => resolve(null)))
+      await waitFor(() => (viewport.scrollTop > 0 ? viewport : null))
       expect(viewport.scrollTop).toBeGreaterThan(0)
       expect(masthead.getBoundingClientRect().top).toBeCloseTo(beforeTop, 1)
 
