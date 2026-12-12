@@ -1,6 +1,6 @@
 import '@greypan/web-ui'
 
-import { describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
@@ -60,6 +60,32 @@ function findDropdownItem(root: ParentNode, label: string): HTMLElement | undefi
   return [...root.querySelectorAll<HTMLElement>('web-ui-dropdown-item')].find(el => dropdownItemText(el) === label)
 }
 
+const cleanups: Array<() => void> = []
+
+afterEach(() => {
+  for (const cleanup of cleanups.splice(0).reverse()) cleanup()
+})
+
+function createTrackedHost(): HTMLDivElement {
+  const host = document.createElement('div')
+  document.body.append(host)
+  cleanups.push(() => host.remove())
+  return host
+}
+
+function mountTracked(host: HTMLElement, render: () => ReturnType<typeof h>) {
+  const app = createApp({ render })
+  let unmounted = false
+  const unmount = () => {
+    if (unmounted) return
+    unmounted = true
+    app.unmount()
+  }
+  cleanups.push(unmount)
+  app.mount(host)
+  return { unmount }
+}
+
 describe('网络链接资源：隐藏拷贝并展示下载入口', () => {
   const urlSource = makeSource({
     id: 'src-url',
@@ -87,22 +113,19 @@ describe('网络链接资源：隐藏拷贝并展示下载入口', () => {
   it('ResourceContextMenuItems（资源列表与相册卡片右键菜单）：URL 资源隐藏拷贝、展示下载与拷贝链接', async () => {
     const onDownload = vi.fn<(resource: ResourceView) => void>()
     const onCopy = vi.fn<(resource: ResourceView) => void>()
-    const host = document.createElement('div')
-    document.body.append(host)
+    const host = createTrackedHost()
 
-    const appUrl = createApp({
-      render: () =>
-        h(ResourceContextMenuItems, {
-          resource: urlResource,
-          defaultOpenWithName: 'Safari',
-          defaultOpenWithIconUrl: null,
-          fileManagerIconUrl: null,
-          copyShortcutHint: '⌘C',
-          onDownload,
-          onCopy
-        })
-    })
-    appUrl.mount(host)
+    const appUrl = mountTracked(host, () =>
+      h(ResourceContextMenuItems, {
+        resource: urlResource,
+        defaultOpenWithName: 'Safari',
+        defaultOpenWithIconUrl: null,
+        fileManagerIconUrl: null,
+        copyShortcutHint: '⌘C',
+        onDownload,
+        onCopy
+      })
+    )
     await nextTick()
 
     const urlLabels = dropdownItemLabels(host)
@@ -116,19 +139,17 @@ describe('网络链接资源：隐藏拷贝并展示下载入口', () => {
 
     appUrl.unmount()
 
-    const appFile = createApp({
-      render: () =>
-        h(ResourceContextMenuItems, {
-          resource: fileResource,
-          defaultOpenWithName: 'Preview',
-          defaultOpenWithIconUrl: null,
-          fileManagerIconUrl: null,
-          copyShortcutHint: '⌘C',
-          onDownload,
-          onCopy
-        })
-    })
-    appFile.mount(host)
+    const appFile = mountTracked(host, () =>
+      h(ResourceContextMenuItems, {
+        resource: fileResource,
+        defaultOpenWithName: 'Preview',
+        defaultOpenWithIconUrl: null,
+        fileManagerIconUrl: null,
+        copyShortcutHint: '⌘C',
+        onDownload,
+        onCopy
+      })
+    )
     await nextTick()
 
     const fileLabels = dropdownItemLabels(host)
@@ -136,27 +157,23 @@ describe('网络链接资源：隐藏拷贝并展示下载入口', () => {
     expect(fileLabels).toContain('拷贝文件路径')
     expect(fileLabels).not.toContain('下载')
     appFile.unmount()
-    host.remove()
   })
 
   it('PreviewMoreMenu（预览 drawer 更多菜单）：URL 来源隐藏拷贝、展示下载与拷贝链接', async () => {
     const onDownload = vi.fn<(resource: ResourceView) => void>()
     const onCopy = vi.fn<(resource: ResourceView) => void>()
-    const host = document.createElement('div')
-    document.body.append(host)
+    const host = createTrackedHost()
 
-    const appUrl = createApp({
-      render: () =>
-        h(PreviewMoreMenu, {
-          resource: urlResource,
-          source: urlSource,
-          defaultOpenWithName: 'Safari',
-          defaultOpenWithIconUrl: null,
-          onDownload,
-          onCopy
-        })
-    })
-    appUrl.mount(host)
+    const appUrl = mountTracked(host, () =>
+      h(PreviewMoreMenu, {
+        resource: urlResource,
+        source: urlSource,
+        defaultOpenWithName: 'Safari',
+        defaultOpenWithIconUrl: null,
+        onDownload,
+        onCopy
+      })
+    )
     await nextTick()
 
     const urlLabels = dropdownItemLabels(host)
@@ -169,18 +186,16 @@ describe('网络链接资源：隐藏拷贝并展示下载入口', () => {
 
     appUrl.unmount()
 
-    const appFile = createApp({
-      render: () =>
-        h(PreviewMoreMenu, {
-          resource: fileResource,
-          source: fileSource,
-          defaultOpenWithName: 'Preview',
-          defaultOpenWithIconUrl: null,
-          onDownload,
-          onCopy
-        })
-    })
-    appFile.mount(host)
+    const appFile = mountTracked(host, () =>
+      h(PreviewMoreMenu, {
+        resource: fileResource,
+        source: fileSource,
+        defaultOpenWithName: 'Preview',
+        defaultOpenWithIconUrl: null,
+        onDownload,
+        onCopy
+      })
+    )
     await nextTick()
 
     const fileLabels = dropdownItemLabels(host)
@@ -202,18 +217,16 @@ describe('网络链接资源：隐藏拷贝并展示下载入口', () => {
       sources: [unavailableUrlSource],
       preferred: unavailableUrlSource
     })
-    const appDead = createApp({
-      render: () =>
-        h(PreviewMoreMenu, {
-          resource: unavailableUrlResource,
-          source: unavailableUrlSource,
-          defaultOpenWithName: 'Safari',
-          defaultOpenWithIconUrl: null,
-          onDownload,
-          onCopy
-        })
-    })
-    appDead.mount(host)
+    const appDead = mountTracked(host, () =>
+      h(PreviewMoreMenu, {
+        resource: unavailableUrlResource,
+        source: unavailableUrlSource,
+        defaultOpenWithName: 'Safari',
+        defaultOpenWithIconUrl: null,
+        onDownload,
+        onCopy
+      })
+    )
     await nextTick()
 
     const deadLabels = dropdownItemLabels(host)
@@ -221,32 +234,28 @@ describe('网络链接资源：隐藏拷贝并展示下载入口', () => {
     expect(deadLabels).not.toContain('拷贝')
     expect(deadLabels).toContain('拷贝链接')
     appDead.unmount()
-    host.remove()
   })
 
   it('DetailDrawer（详情 action button）：URL 资源将拷贝按钮替换为下载按钮，本地文件保持拷贝', async () => {
     const onDownload = vi.fn<(resource: ResourceView) => void>()
     const onCopy = vi.fn<(resource: ResourceView) => void>()
-    const host = document.createElement('div')
-    document.body.append(host)
+    const host = createTrackedHost()
 
-    const appUrl = createApp({
-      render: () =>
-        h(DetailDrawer, {
-          open: true,
-          resource: urlResource,
-          mobile: false,
-          editingNameKey: null,
-          editorRef: () => {},
-          replacingSourceIds: [],
-          resolveDefaultOpenWith: async () => 'Safari',
-          resolveDefaultOpenWithIcon: async () => null,
-          fileManagerIconUrl: null,
-          onDownload,
-          onCopy
-        })
-    })
-    appUrl.mount(host)
+    const appUrl = mountTracked(host, () =>
+      h(DetailDrawer, {
+        open: true,
+        resource: urlResource,
+        mobile: false,
+        editingNameKey: null,
+        editorRef: () => {},
+        replacingSourceIds: [],
+        resolveDefaultOpenWith: async () => 'Safari',
+        resolveDefaultOpenWithIcon: async () => null,
+        fileManagerIconUrl: null,
+        onDownload,
+        onCopy
+      })
+    )
     await nextTick()
 
     const urlQuickButtons = [...host.querySelectorAll<HTMLButtonElement>('.detail-quick button')]
@@ -259,23 +268,21 @@ describe('网络链接资源：隐藏拷贝并展示下载入口', () => {
 
     appUrl.unmount()
 
-    const appFile = createApp({
-      render: () =>
-        h(DetailDrawer, {
-          open: true,
-          resource: fileResource,
-          mobile: false,
-          editingNameKey: null,
-          editorRef: () => {},
-          replacingSourceIds: [],
-          resolveDefaultOpenWith: async () => 'Preview',
-          resolveDefaultOpenWithIcon: async () => null,
-          fileManagerIconUrl: null,
-          onDownload,
-          onCopy
-        })
-    })
-    appFile.mount(host)
+    const appFile = mountTracked(host, () =>
+      h(DetailDrawer, {
+        open: true,
+        resource: fileResource,
+        mobile: false,
+        editingNameKey: null,
+        editorRef: () => {},
+        replacingSourceIds: [],
+        resolveDefaultOpenWith: async () => 'Preview',
+        resolveDefaultOpenWithIcon: async () => null,
+        fileManagerIconUrl: null,
+        onDownload,
+        onCopy
+      })
+    )
     await nextTick()
 
     const fileQuickButtons = [...host.querySelectorAll<HTMLButtonElement>('.detail-quick button')]
@@ -286,6 +293,5 @@ describe('网络链接资源：隐藏拷贝并展示下载入口', () => {
     expect(onCopy).toHaveBeenCalledExactlyOnceWith(fileResource)
 
     appFile.unmount()
-    host.remove()
   })
 })

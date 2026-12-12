@@ -1,3 +1,4 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { effectScope } from 'vue'
 
@@ -112,7 +113,7 @@ describe('useGalleryMediaControllers', () => {
     const pause = vi.fn<() => void>()
     const removeAttribute = vi.fn<(name: string) => void>()
     const load = vi.fn<() => void>()
-    releaseVideoElement({ pause, removeAttribute, load } as unknown as HTMLVideoElement)
+    releaseVideoElement(fromPartial<HTMLVideoElement>({ pause, removeAttribute, load }))
     expect(pause).toHaveBeenCalledTimes(1)
     expect(removeAttribute).toHaveBeenCalledWith('src')
     expect(load).toHaveBeenCalledTimes(1)

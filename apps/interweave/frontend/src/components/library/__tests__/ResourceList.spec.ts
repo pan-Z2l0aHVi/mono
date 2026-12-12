@@ -1,9 +1,10 @@
-// @vitest-environment jsdom
-
 import type { WebUiContextMenu, WebUiDropdownItem } from '@greypan/web-ui'
+import { fromPartial } from '@total-typescript/shoehorn'
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref } from 'vue'
 
+import { query } from '@/__tests__/test-utils'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
@@ -2441,9 +2442,10 @@ describe('ResourceList：设为桌面壁纸菜单', () => {
       { onDeleteSelected, onDelete }
     )
     try {
-      const ctxMenu = mounted.host.querySelector('web-ui-context-menu') as HTMLElement & {
-        openAt: (x: number, y: number) => void
-      }
+      const ctxMenu = query<HTMLElement & { openAt: (x: number, y: number) => void }>(
+        mounted.host,
+        'web-ui-context-menu'
+      )
       const openSpy = vi.spyOn(ctxMenu, 'openAt').mockImplementation(() => {})
 
       // 未勾选的 r2 禁用右键菜单
@@ -2506,9 +2508,11 @@ describe('ResourceList：设为桌面壁纸菜单', () => {
   it('存在文本选区时点击行不触发 select', async () => {
     const onSelect = vi.fn<() => void>()
     const mounted = await mountList([resource({ id: 'r1' })], [], {}, { onSelect })
-    const getSelectionSpy = vi.spyOn(window, 'getSelection').mockReturnValue({
-      toString: () => 'selected text'
-    } as unknown as Selection)
+    const getSelectionSpy = vi.spyOn(window, 'getSelection').mockReturnValue(
+      fromPartial<Selection>({
+        toString: () => 'selected text'
+      })
+    )
     try {
       mounted.rows[0].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
       await nextTick()

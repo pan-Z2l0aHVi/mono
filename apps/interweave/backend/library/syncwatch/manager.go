@@ -142,6 +142,7 @@ func (m *Manager) StartWorker(folderID string, opts WorkerStartOptions) {
 		cancel:               wCancel,
 		cmds:                 make(chan folderCmd, 32),
 		recheckCh:            make(chan struct{}, 1),
+		ready:                make(chan struct{}),
 		done:                 make(chan struct{}),
 	}
 	m.workers[folderID] = w
@@ -269,7 +270,13 @@ type folderWorker struct {
 	cancel               context.CancelFunc
 	cmds                 chan folderCmd
 	recheckCh            chan struct{}
+	readyOnce            sync.Once
+	ready                chan struct{}
 	done                 chan struct{}
+}
+
+func (w *folderWorker) markReady() {
+	w.readyOnce.Do(func() { close(w.ready) })
 }
 
 func (w *folderWorker) stop() {
@@ -292,6 +299,7 @@ func (w *folderWorker) triggerDebouncedRecheck() {
 }
 
 func (w *folderWorker) run() {
+	defer w.markReady()
 	defer close(w.done)
 
 	folder, err := w.lib.GetSyncFolder(w.ctx, w.folderID)
@@ -351,6 +359,8 @@ func (w *folderWorker) run() {
 			return
 		}
 	}
+
+	w.markReady()
 
 	var debounceTimer *time.Timer
 	var debounceC <-chan time.Time

@@ -1,13 +1,14 @@
 import '@/assets/global.css'
 import '@greypan/web-ui'
 
-import { fromPartial } from '@total-typescript/shoehorn'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { createPinia, disposePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { page, userEvent } from 'vite-plus/test/browser'
 import { createApp, defineComponent, h, nextTick, onScopeDispose } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 
+import { query } from '@/__tests__/test-utils'
 import type { LibraryRuntime } from '@/services/library'
 import { useUiStore } from '@/stores/ui'
 
@@ -138,13 +139,15 @@ function makeRuntime(initialResources: ResourceDTO[]): LibraryRuntime {
   })
 }
 
-async function waitFor(predicate: () => boolean, description: string, timeoutMs = 4000) {
-  const start = Date.now()
-  while (Date.now() - start < timeoutMs) {
+async function waitFor(predicate: () => boolean, description: string, timeoutMs = 4000, describeState?: () => string) {
+  const start = performance.now()
+  while (performance.now() - start < timeoutMs) {
     if (predicate()) return
     await new Promise(resolve => setTimeout(resolve, 40))
   }
-  throw new Error(`等待超时：${description}`)
+  const elapsedMs = Math.round(performance.now() - start)
+  const detail = describeState ? `（最后读数：${describeState()}）` : ''
+  throw new Error(`等待超时（${elapsedMs}ms）：${description}${detail}`)
 }
 
 const cleanups: Array<() => void> = []
@@ -467,9 +470,19 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     expect(initialRenderMs).toBeLessThan(3000)
 
     // 滚动到页面中段，验证虚拟窗口推进且挂载节点数持续受控
+    const initialFirstId = host.querySelector('article[data-gallery-card]')?.getAttribute('data-resource-id')
     const tScroll = performance.now()
     window.scrollTo(0, 6000)
-    await new Promise(resolve => setTimeout(resolve, 250))
+    await waitFor(
+      () => {
+        const cards = host.querySelectorAll('article[data-gallery-card]')
+        const firstId = cards[0]?.getAttribute('data-resource-id')
+        return window.scrollY >= 5000 && cards.length > 0 && firstId !== initialFirstId
+      },
+      '滚动至页面中段后虚拟窗口推进',
+      4000,
+      () => `scrollY=${Math.round(window.scrollY)}, count=${host.querySelectorAll('article[data-gallery-card]').length}`
+    )
     const scrollMs = performance.now() - tScroll
     const afterScrollMounted = host.querySelectorAll('article').length
     expect(afterScrollMounted).toBeGreaterThan(0)
@@ -485,7 +498,7 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     const { host } = await mountGallery(runtime, [1280, 800])
     await waitFor(() => host.querySelectorAll('article[data-gallery-card]').length === 3, '渲染 3 张卡片')
 
-    const ctxMenu = host.querySelector('web-ui-context-menu') as HTMLElement & { isOpen?: boolean }
+    const ctxMenu = query<HTMLElement & { isOpen?: boolean }>(host, 'web-ui-context-menu')
     const card = host.querySelector<HTMLElement>('article[data-gallery-card]')!
 
     // Bug #1 复现：滚动冷却期或空白区触发 contextmenu 时，不应弹出只有分割线的空菜单
@@ -578,9 +591,9 @@ describe('GalleryPage 浏览器冒烟测试', () => {
       () => host.querySelector('web-ui-empty')?.getAttribute('title') === '相册还是空的',
       '渲染空库引导文案'
     )
-    const goLibBtn = Array.from(host.querySelectorAll('button, web-ui-button')).find(btn =>
+    const goLibBtn = Array.from(host.querySelectorAll<HTMLElement>('button, web-ui-button')).find(btn =>
       btn.textContent?.includes('前往资源库添加')
-    ) as HTMLElement | undefined
+    )
     expect(goLibBtn).toBeTruthy()
     goLibBtn!.click()
     await waitFor(() => router.currentRoute.value.path === '/library', '跳转到 /library')
@@ -632,13 +645,12 @@ describe('GalleryPage 浏览器冒烟测试', () => {
 
     // web-ui-layout header-glow 复用单层 .wui-glow.wui-glow-bottom（8px 模糊 + 零额外 DOM 合成层）
     const layout = host.querySelector('web-ui-layout')!
-    const layoutHeader = layout.shadowRoot!.querySelector('header.wui-glow')!
+    const layoutHeader = query<HTMLElement>(layout.shadowRoot, 'header.wui-glow')
     expect(layoutHeader.classList.contains('wui-glow-bottom')).toBe(true)
     expect(getComputedStyle(layoutHeader, '::after').backdropFilter).toContain('blur(8px)')
     expect(layoutHeader.querySelectorAll('.header-glow-layer').length).toBe(0)
 
     // 音频卡片播放时右上角常驻展示「当前进度 / 总时长」
-    const OrigAudio = window.Audio
     let mockAudioPlayed = false
     class MockAudio {
       src = ''
@@ -665,7 +677,7 @@ describe('GalleryPage 浏览器冒烟测试', () => {
       removeAttribute() {}
       load() {}
     }
-    ;(window as unknown as { Audio: typeof Audio }).Audio = MockAudio as unknown as typeof Audio
+    vi.stubGlobal('Audio', fromAny<typeof Audio, unknown>(MockAudio))
     try {
       const audioCard = Array.from(host.querySelectorAll<HTMLElement>('article')).find(a =>
         a.textContent?.includes('雨夜白噪音')
@@ -756,7 +768,7 @@ describe('GalleryPage 浏览器冒烟测试', () => {
       await nextTick()
       expect(audioCard.querySelectorAll('[data-audio-play-ripple]').length).toBe(0)
     } finally {
-      ;(window as unknown as { Audio: typeof Audio }).Audio = OrigAudio
+      vi.unstubAllGlobals()
     }
   })
 
@@ -853,8 +865,18 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     // 窗口 700px（大于移动端断点 640px，侧边栏 240px 展开），主区宽约 460px、瀑布流容器约 396px
     const { host } = await mountGallery(runtime, [700, 800])
 
-    await waitFor(() => host.querySelectorAll('article').length === 3, '渲染 3 张卡片')
-    await new Promise(resolve => setTimeout(resolve, 150))
+    await waitFor(
+      () => {
+        const cards = Array.from(host.querySelectorAll<HTMLElement>('article'))
+        return cards.length === 3 && cards.every(card => Math.round(card.getBoundingClientRect().width) >= 200)
+      },
+      '窄桌面主区渲染 3 张卡片且宽度收敛至 >= 200px',
+      4000,
+      () =>
+        Array.from(host.querySelectorAll<HTMLElement>('article'))
+          .map(card => Math.round(card.getBoundingClientRect().width))
+          .join(',')
+    )
 
     // 卡片宽度不得跌破 small 最小宽度 200px（396px 应退化为 1 列，而非强行 2 列压到 190px）
     const cards = Array.from(host.querySelectorAll<HTMLElement>('article'))

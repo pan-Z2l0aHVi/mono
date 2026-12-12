@@ -36,8 +36,16 @@ func TestSyncWatchLiveCreateRenameAndDelete(t *testing.T) {
 	}
 	mgr.StartWorker(folder.ID, WorkerStartOptions{IsInitial: true})
 
-	// 等待首扫就绪后在目录内新建子目录与文件。
-	time.Sleep(100 * time.Millisecond)
+	// 等待首扫完成且实时监听进入事件循环后再在目录内新建子目录与文件。
+	w := mgr.activeWorker(folder.ID)
+	if w == nil {
+		t.Fatal("expected active worker for sync folder")
+	}
+	select {
+	case <-w.ready:
+	case <-time.After(3 * time.Second):
+		t.Fatal("timed out waiting for sync folder worker initial scan and watcher ready")
+	}
 	subDir := filepath.Join(root, "photos")
 	if err := os.MkdirAll(subDir, 0o755); err != nil {
 		t.Fatalf("mkdir: %v", err)

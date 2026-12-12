@@ -1,5 +1,6 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
 
 import {
   extractSourceFormat,
@@ -12,7 +13,7 @@ import {
 import { useLibraryStore, type ResourceKind, type ResourceView } from '../library'
 
 function makeResource(overrides: Partial<ResourceView> = {}): ResourceView {
-  const kind = overrides.kind ?? 'image'
+  const kind = overrides.kind ?? ('image' as ResourceKind)
   const id = overrides.id ?? 'res-1'
   const sourceType = overrides.preferred?.type ?? 'file'
   const location = overrides.preferred?.location ?? `/tmp/${id}.jpg`
@@ -32,7 +33,7 @@ function makeResource(overrides: Partial<ResourceView> = {}): ResourceView {
     height: 600,
     durationMs: 0
   }
-  return {
+  return fromPartial<ResourceView>({
     id,
     title: overrides.title ?? `Title ${id}`,
     note: overrides.note ?? '',
@@ -43,16 +44,19 @@ function makeResource(overrides: Partial<ResourceView> = {}): ResourceView {
     tags: overrides.tags ?? [],
     tagNames: overrides.tagNames ?? [],
     available,
-    manual: true,
     kind,
     sizeBytes: overrides.sizeBytes ?? 1024
-  } as ResourceView
+  })
 }
 
 describe('gallery store & helpers', () => {
   beforeEach(() => {
     window.localStorage.clear()
     setActivePinia(createPinia())
+  })
+
+  afterEach(() => {
+    window.localStorage.clear()
   })
 
   it('includes only image, video, audio kinds based on Resource.kind', () => {

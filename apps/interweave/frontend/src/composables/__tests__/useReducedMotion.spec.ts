@@ -1,3 +1,4 @@
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { effectScope } from 'vue'
@@ -23,18 +24,18 @@ function createMockMediaQuery(initialMatches: boolean) {
       }
     }
   )
-  const mql = {
+  const mql = fromAny<MediaQueryList, unknown>({
     get matches() {
       return matches
     },
     media: '(prefers-reduced-motion: reduce)',
     addEventListener,
     removeEventListener
-  } as unknown as MediaQueryList
+  })
 
   function emit(next: boolean) {
     matches = next
-    const event = { matches: next, media: mql.media } as MediaQueryListEvent
+    const event = fromPartial<MediaQueryListEvent>({ matches: next, media: mql.media })
     for (const listener of listeners) listener(event)
   }
 
@@ -66,23 +67,25 @@ describe('useReducedMotion', () => {
 
     const settings = useSettingsStore()
     const scope = effectScope()
-    const reduced = scope.run(() => useReducedMotion())!
+    try {
+      const reduced = scope.run(() => useReducedMotion())!
 
-    expect(reduced.value).toBe(false)
+      expect(reduced.value).toBe(false)
 
-    settings.applySnapshot({ ...settings.snapshot, reducedMotion: true })
-    expect(reduced.value).toBe(true)
+      settings.applySnapshot({ ...settings.snapshot, reducedMotion: true })
+      expect(reduced.value).toBe(true)
 
-    settings.applySnapshot({ ...settings.snapshot, reducedMotion: false })
-    expect(reduced.value).toBe(false)
+      settings.applySnapshot({ ...settings.snapshot, reducedMotion: false })
+      expect(reduced.value).toBe(false)
 
-    mock.emit(true)
-    expect(reduced.value).toBe(true)
+      mock.emit(true)
+      expect(reduced.value).toBe(true)
 
-    mock.emit(false)
-    expect(reduced.value).toBe(false)
-
-    scope.stop()
+      mock.emit(false)
+      expect(reduced.value).toBe(false)
+    } finally {
+      scope.stop()
+    }
     expect(mock.removeEventListener).toHaveBeenCalledTimes(1)
   })
 
@@ -95,9 +98,11 @@ describe('useReducedMotion', () => {
     })
 
     const scope = effectScope()
-    const reduced = scope.run(() => useReducedMotion())!
-
-    expect(reduced.value).toBe(true)
-    scope.stop()
+    try {
+      const reduced = scope.run(() => useReducedMotion())!
+      expect(reduced.value).toBe(true)
+    } finally {
+      scope.stop()
+    }
   })
 })
