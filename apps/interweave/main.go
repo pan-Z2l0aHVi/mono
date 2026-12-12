@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -289,10 +290,12 @@ func run() error {
 	var windowController atomic.Pointer[windowSlot]
 	var appController atomic.Pointer[application.App]
 
+	webPreviews := newWebPreviewWindowManager(&appController, &windowController)
 	osService := nativeService.NewOSService(
 		nativeService.WithStreamFetcher(fetcher.GetStream),
 		nativeService.WithDownloadFetcher(fetcher.GetDownloadStream),
 		nativeService.WithWallpaperCacheDir(filepath.Join(dir, "cache", "wallpapers")),
+		nativeService.WithWebPreviewOpener(webPreviews.Open),
 	)
 	safeWallpaperFetcher := remote.NewSSRFSafeFetcher(20 * time.Second)
 
@@ -376,8 +379,10 @@ func run() error {
 		Description: appDescriptionForLocale(version, settingsService.ResolvedLocale()),
 		Services:    services,
 		Assets: application.AssetOptions{
-			Handler:    application.AssetFileServerFS(assets),
-			Middleware: rt.MediaHandler().Middleware,
+			Handler: application.AssetFileServerFS(assets),
+			Middleware: func(next http.Handler) http.Handler {
+				return blockWebPreviewAssetServer(rt.MediaHandler().Middleware(next))
+			},
 		},
 		SingleInstance: &application.SingleInstanceOptions{
 			UniqueID: singleInstanceUniqueID(),

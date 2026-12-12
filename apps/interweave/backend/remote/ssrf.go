@@ -213,6 +213,46 @@ func ValidateTargetURL(ctx context.Context, rawURL *url.URL) error {
 	return validateTargetURLWithLookup(ctx, rawURL, net.DefaultResolver.LookupIPAddr)
 }
 
+// proxyPrecheckBlockedPrefixes 专供系统代理路径的本地 DNS 预检：
+// 仅拦截可能指向本机/内网/运营商内网或内嵌 IPv4 转换段的地址，
+// 放行非内网保留/过渡段（如 DNS 污染常见的 Teredo 2001::/32、6to4、TEST-NET），交给代理按原始域名执行远端解析；
+// 若代理建连失败回退直连，directTransport 仍会用完整的 validateRangeResolvedIP 校验。
+var proxyPrecheckBlockedPrefixes = mustParsePrefixes(
+	"0.0.0.0/8",       // RFC 1122 "this network"
+	"100.64.0.0/10",   // RFC 6598 CGNAT
+	"::/96",           // RFC 4291 deprecated IPv4-compatible IPv6 (e.g. ::127.0.0.1)
+	"::ffff:0:0:0/96", // RFC 2765 SIIT IPv4-translated
+	"64:ff9b::/96",    // RFC 6052 NAT64 well-known prefix
+	"64:ff9b:1::/48",  // RFC 8215 NAT64 local-use prefix
+	"fec0::/10",       // RFC 3879 deprecated IPv6 site-local
+)
+
+// validateProxyPrecheckIP 专供命中系统代理时的本地 DNS 预检：
+// 仅拦截环回/私网/链路本地/元数据/组播/未指定及内网转换段，避免本地 DNS 污染（如返回 2001::/32 Teredo 假地址）误杀代理出站。
+func validateProxyPrecheckIP(ip net.IP) error {
+	addr, ok := netip.AddrFromSlice(ip)
+	if !ok {
+		return fmt.Errorf("%w: invalid IP address", ErrSSRFBlocked)
+	}
+	addr = addr.Unmap()
+	if !addr.IsValid() ||
+		addr.IsLoopback() ||
+		addr.IsPrivate() ||
+		addr.IsLinkLocalUnicast() ||
+		addr.IsLinkLocalMulticast() ||
+		addr.IsMulticast() ||
+		addr.IsUnspecified() ||
+		addr.IsInterfaceLocalMulticast() {
+		return fmt.Errorf("%w: non-public IP %s", ErrSSRFBlocked, addr.String())
+	}
+	for _, prefix := range proxyPrecheckBlockedPrefixes {
+		if prefix.Contains(addr) {
+			return fmt.Errorf("%w: blocked range IP %s", ErrSSRFBlocked, addr.String())
+		}
+	}
+	return nil
+}
+
 // validateRangeResolvedIP 专供 RangeProxy 域名解析结果校验：
 // 在严格拦截环回/私网/链路本地/保留段的基础上，放行域名解析出的 TUN Fake-IP（198.18.0.0/15）；
 // 字面量 IP 仍走 ValidatePublicIP，不允许直接请求 http://198.18.x.x。
@@ -284,8 +324,9 @@ func (t *ssrfProxyPrecheckTransport) RoundTrip(req *http.Request) (*http.Respons
 		return nil, err
 	}
 	// 仅在请求实际命中系统代理时才走 proxied（含 proxyfallback 单次回退直连）。
-	// 命中代理前对域名做一次尽力而为的本地 DNS 预检：若本地解析出私网/回环/链路本地 IP
-	// 则拦截（放行 TUN Fake-IP 198.18.0.0/15）；若本地解析失败则放行给代理执行远端解析。
+	// 命中代理前对域名做一次尽力而为的本地 DNS 预检：若本地解析出私网/回环/链路本地/内网转换段 IP
+	// 则拦截；放行 TUN Fake-IP（198.18.0.0/15）与 DNS 污染常见的非内网保留/过渡段（如 2001::/32 Teredo）
+	// 以及本地解析失败场景，交给代理按原始域名执行远端解析。
 	if t.proxy != nil {
 		if proxyURL, err := t.proxy(req); err == nil && proxyURL != nil {
 			if !isLiteralIP {
@@ -295,7 +336,7 @@ func (t *ssrfProxyPrecheckTransport) RoundTrip(req *http.Request) (*http.Respons
 				}
 				if addrs, lookupErr := lookup(req.Context(), host); lookupErr == nil {
 					for _, ipAddr := range addrs {
-						if err := validateRangeResolvedIP(ipAddr.IP); err != nil {
+						if err := validateProxyPrecheckIP(ipAddr.IP); err != nil {
 							return nil, err
 						}
 					}

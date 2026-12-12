@@ -2,7 +2,7 @@ import type { ResourceKind, ResourceSourceView, ResourceView } from '@/stores/li
 
 import { fileExtension, primarySource } from './presentation'
 
-export type PreviewMode = 'image' | 'video' | 'audio' | 'text' | 'markdown' | 'code' | 'url' | 'empty'
+export type PreviewMode = 'image' | 'video' | 'audio' | 'text' | 'markdown' | 'code' | 'empty'
 
 export type PreviewEmptyReason =
   | 'no-source'
@@ -10,12 +10,16 @@ export type PreviewEmptyReason =
   | 'source-unavailable'
   | 'media-unavailable'
   | 'unsupported-kind'
-  | 'embed-blocked'
+
+export interface WebPreviewTarget {
+  url: string
+  title: string
+}
 
 export interface PreviewTarget {
   mode: PreviewMode
   source: ResourceSourceView | null
-  /** 本地 file 来源经后端返回的 media_url 读取；url 来源由 iframe 直接使用 source.location。 */
+  /** 本地 file 来源经后端返回的 media_url 读取；直链媒体 URL 使用 source.location。 */
   mediaUrl: string | null
   /** 可交还系统默认应用打开的目标；两者都没有可用入口时为 null。 */
   externalTarget: string | null
@@ -111,20 +115,35 @@ function emptyTarget(
 }
 
 /**
- * 把 Resource 解析成一种预览形态。file 来源只能经后端给的媒体地址读取，url 来源的
- * iframe 直接指向原始地址；空态按原因分类，让 drawer 能给出可行动的文案而不是一句通用失败。
+ * 判定资源触发预览时是否应直接打开独立网页新窗口（退役 iframe，不弹出预览抽屉）：
+ * 仅命中非直链媒体（非 image/video/audio）且地址合法的 HTTP(S) URL 来源。
+ */
+export function resolveWebPreviewTarget(resource: ResourceView | null): WebPreviewTarget | null {
+  const source = resource ? primarySource(resource) : null
+  if (!resource || !source || source.type !== 'url' || !source.location) return null
+  if (resource.kind === 'image' || resource.kind === 'video' || resource.kind === 'audio') return null
+  try {
+    const parsed = new URL(source.location)
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
+  } catch {
+    return null
+  }
+  return {
+    url: source.location,
+    title: resource.title
+  }
+}
+
+/**
+ * 把 Resource 解析成抽屉内的预览形态。file 来源只能经后端给的媒体地址读取，直链媒体 URL
+ * 直接使用原始地址；网页页面资源由调用方经 resolveWebPreviewTarget 直接打开独立网页新窗口。
  */
 export function resolvePreviewTarget(resource: ResourceView | null): PreviewTarget {
   const source = resource ? primarySource(resource) : null
   if (!resource || !source) return emptyTarget(null, 'no-source')
 
   if (source.type === 'url') {
-    // url 分支刻意排在 available 检查之前：iframe 直接指向原始地址，
-    // available 只反映上次抓取元数据是否成功，不代表链接此刻是否可访问，
-    // 用它拦截会误伤「上次抓取失败但链接仍可打开」的资源。
     if (!source.location) return emptyTarget(source, 'empty-location')
-    // 直链图片 URL 展示层归为 image：预览用 <img> 而非 iframe——大图在 iframe 里是「一篇文档」，
-    // 尺寸与滚动都不是图片预览的形状；媒体地址就是原始链接本身。
     if (resource.kind === 'image') {
       return { mode: 'image', source, mediaUrl: source.location, externalTarget: source.location, emptyReason: null }
     }
@@ -134,10 +153,7 @@ export function resolvePreviewTarget(resource: ResourceView | null): PreviewTarg
     if (resource.kind === 'audio') {
       return { mode: 'audio', source, mediaUrl: source.location, externalTarget: source.location, emptyReason: null }
     }
-    if (source.metadata?.embedBlocked) {
-      return emptyTarget(source, 'embed-blocked', source.location)
-    }
-    return { mode: 'url', source, mediaUrl: null, externalTarget: source.location, emptyReason: null }
+    return emptyTarget(source, 'unsupported-kind', source.location)
   }
 
   // 失效的本地文件交给系统只会报错，不提供外跳入口。

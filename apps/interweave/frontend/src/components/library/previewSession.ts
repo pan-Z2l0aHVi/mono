@@ -39,7 +39,6 @@ export type PreviewState =
   | { kind: 'image'; mediaKey: string; src: string; status: 'loading' | 'ready' | 'failed' }
   | { kind: 'video'; mediaKey: string; src: string; status: 'loading' | 'ready' | 'failed'; portrait: boolean }
   | { kind: 'audio'; mediaKey: string; src: string; status: 'loading' | 'ready' | 'failed' }
-  | { kind: 'url'; mediaKey: string; src: string; status: 'loading' | 'ready' }
   | { kind: 'text'; status: 'loading' }
   | { kind: 'text'; status: 'failed'; error: string }
   | { kind: 'text'; status: 'ready'; text: string; truncated: boolean; notice: string }
@@ -92,11 +91,7 @@ export interface PreviewSession {
 
 const DEFAULT_HIGHLIGHT_BYTE_LIMIT = 128 * 1024
 const DEFAULT_HIGHLIGHT_LINE_LIMIT = 5000
-const EXTERNAL_OPEN_EMPTY_REASONS = new Set<PreviewEmptyReason>([
-  'embed-blocked',
-  'unsupported-kind',
-  'media-unavailable'
-])
+const EXTERNAL_OPEN_EMPTY_REASONS = new Set<PreviewEmptyReason>(['unsupported-kind', 'media-unavailable'])
 
 function getEmptyCopy(reason: PreviewEmptyReason): { title: string; description: string } {
   const map: Record<PreviewEmptyReason, { title: string; description: string }> = {
@@ -110,10 +105,6 @@ function getEmptyCopy(reason: PreviewEmptyReason): { title: string; description:
     'unsupported-kind': {
       title: '暂不支持应用内预览',
       description: '当前文件格式无法直接预览，可在系统默认应用中打开查看。'
-    },
-    'embed-blocked': {
-      title: '该网页不支持内嵌预览',
-      description: '目标网站限制了应用内嵌入显示，点击下方按钮在默认浏览器中打开。'
     }
   }
   return map[reason]
@@ -381,15 +372,6 @@ export function createPreviewSession(
           }
           return
         }
-        if (resolved.mode === 'url') {
-          currentState.value = {
-            kind: 'url',
-            mediaKey: currentMediaKey.value,
-            src: effectiveSrc.value,
-            status: 'loading'
-          }
-          return
-        }
         if (
           (resolved.mode === 'text' || resolved.mode === 'markdown' || resolved.mode === 'code') &&
           resolved.mediaUrl
@@ -403,10 +385,7 @@ export function createPreviewSession(
 
   function onMediaLoaded(mediaKey: string) {
     const state = currentState.value
-    if (
-      (state.kind === 'image' || state.kind === 'video' || state.kind === 'audio' || state.kind === 'url') &&
-      state.mediaKey === mediaKey
-    ) {
+    if ((state.kind === 'image' || state.kind === 'video' || state.kind === 'audio') && state.mediaKey === mediaKey) {
       currentState.value = { ...state, status: 'ready' }
     }
   }

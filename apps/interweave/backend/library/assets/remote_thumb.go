@@ -1066,7 +1066,7 @@ func extHintFromURL(raw string) string {
 	if err != nil {
 		return ""
 	}
-	return strings.ToLower(path.Ext(u.Path))
+	return strings.ToLower(path.Ext(strings.TrimRight(u.Path, "/")))
 }
 
 func decodeRemoteImageWithFallback(ctx context.Context, raw []byte, location string, tier int) ([]byte, error) {

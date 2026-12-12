@@ -61,13 +61,10 @@ func URL(input string) (string, error) {
 		parsed.Host = host
 	}
 
+	// HTTP 路径末尾的 `/` 具有路由与签名语义（如 `/file.mp4/?token=...` 去掉 `/` 会触发 404），
+	// 仅在空路径时补根路径 `/`，绝不剥离非根路径的尾部 `/`。
 	if parsed.Path == "" {
 		parsed.Path = "/"
-	} else if len(parsed.Path) > 1 && strings.HasSuffix(parsed.Path, "/") {
-		parsed.Path = strings.TrimRight(parsed.Path, "/")
-		if parsed.Path == "" {
-			parsed.Path = "/"
-		}
 	}
 
 	if parsed.RawQuery != "" {

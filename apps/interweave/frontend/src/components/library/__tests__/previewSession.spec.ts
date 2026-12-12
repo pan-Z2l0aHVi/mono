@@ -104,40 +104,40 @@ describe('createPreviewSession', () => {
     }
   })
 
-  it('url 模式同 source.id 经 ReplaceSource 替换 location 时重建 mediaKey 与 src', async () => {
+  it('直链图片模式同 source.id 经 ReplaceSource 替换 location 时重建 mediaKey 与 src', async () => {
     const resource = ref<ResourceView | null>(
       resourceOf(
-        fileSource({ id: 'src-url', type: 'url', location: 'https://example.com/v1', mediaUrl: null }),
-        ResourceKind.ResourceKindWeb
+        fileSource({ id: 'src-url', type: 'url', location: 'https://example.com/v1.png', mediaUrl: null }),
+        ResourceKind.ResourceKindImage
       )
     )
     const session = createPreviewSession({ open: () => true, resource: () => resource.value })
 
     try {
       expect(session.state.value).toEqual({
-        kind: 'url',
-        mediaKey: 'src-url|https://example.com/v1',
-        src: 'https://example.com/v1',
+        kind: 'image',
+        mediaKey: 'src-url|https://example.com/v1.png',
+        src: 'https://example.com/v1.png',
         status: 'loading'
       })
-      session.onMediaLoaded('src-url|https://example.com/v1')
-      expect(session.state.value).toMatchObject({ kind: 'url', status: 'ready' })
+      session.onMediaLoaded('src-url|https://example.com/v1.png')
+      expect(session.state.value).toMatchObject({ kind: 'image', status: 'ready' })
 
       resource.value = resourceOf(
-        fileSource({ id: 'src-url', type: 'url', location: 'https://example.com/v2', mediaUrl: null }),
-        ResourceKind.ResourceKindWeb
+        fileSource({ id: 'src-url', type: 'url', location: 'https://example.com/v2.png', mediaUrl: null }),
+        ResourceKind.ResourceKindImage
       )
       await nextTick()
 
       expect(session.state.value).toEqual({
-        kind: 'url',
-        mediaKey: 'src-url|https://example.com/v2',
-        src: 'https://example.com/v2',
+        kind: 'image',
+        mediaKey: 'src-url|https://example.com/v2.png',
+        src: 'https://example.com/v2.png',
         status: 'loading'
       })
       // 迟到的旧 mediaKey 事件必须被丢弃。
-      session.onMediaLoaded('src-url|https://example.com/v1')
-      expect(session.state.value).toMatchObject({ kind: 'url', status: 'loading' })
+      session.onMediaLoaded('src-url|https://example.com/v1.png')
+      expect(session.state.value).toMatchObject({ kind: 'image', status: 'loading' })
     } finally {
       session.dispose()
     }

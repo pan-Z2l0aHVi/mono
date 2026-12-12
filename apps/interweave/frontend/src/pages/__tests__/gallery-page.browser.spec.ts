@@ -5,6 +5,7 @@ import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { createPinia, disposePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { page, userEvent } from 'vite-plus/test/browser'
+import { cdp } from 'vite-plus/test/browser-playwright/context'
 import { createApp, defineComponent, h, nextTick, onScopeDispose } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 
@@ -365,6 +366,35 @@ describe('GalleryPage 浏览器冒烟测试', () => {
 
   it('大图模式走高档位动态压缩图、右上角胶囊距顶/右均为 8px、多选右键仅启用批量删除', async () => {
     window.localStorage.setItem('interweave.gallery.cardSize', 'large')
+    const cdpClient = fromAny<
+      {
+        send(method: string, params?: Record<string, unknown>): Promise<unknown>
+        on(event: string, handler: (payload: { requestId: string; request: { url: string } }) => void): void
+        off(event: string, handler: (payload: { requestId: string; request: { url: string } }) => void): void
+      },
+      unknown
+    >(cdp())
+    const onRequestPaused = ({ requestId, request }: { requestId: string; request: { url: string } }) => {
+      if (request.url.includes('/resource-thumbnail/src-img')) {
+        void cdpClient.send('Fetch.fulfillRequest', {
+          requestId,
+          responseCode: 200,
+          responseHeaders: [{ name: 'Content-Type', value: 'image/png' }],
+          body: PNG_1X1.slice('data:image/png;base64,'.length)
+        })
+        return
+      }
+      void cdpClient.send('Fetch.continueRequest', { requestId })
+    }
+    cdpClient.on('Fetch.requestPaused', onRequestPaused)
+    await cdpClient.send('Fetch.enable', {
+      patterns: [{ urlPattern: '*/resource-thumbnail/src-img*' }]
+    })
+    cleanups.push(() => {
+      cdpClient.off('Fetch.requestPaused', onRequestPaused)
+      void cdpClient.send('Fetch.disable')
+    })
+
     const resources = makeResources()
     // 使用后端缩略图路由以验证大图模式请求高档位压缩图（非直接拉原图）
     resources[0].sources[0].thumbnail_url = '/resource-thumbnail/src-img'

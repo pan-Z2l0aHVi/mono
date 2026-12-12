@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { WebUiDrawer, WebUiEvent } from '@greypan/web-ui'
-import { hugeiconsNoInternet, lucideExternalLink, lucideInfo } from '@greypan/web-ui/icons'
+import { lucideInfo } from '@greypan/web-ui/icons'
 import { computed, onBeforeUnmount, ref } from 'vue'
 
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
@@ -35,7 +35,6 @@ const props = defineProps<{
 }>()
 
 const recoverResourceLabel = computed(() => '找回资源')
-const openInBrowserLabel = computed(() => '在浏览器中打开')
 
 const emit = defineEmits<{
   'update:open': [value: boolean]
@@ -73,11 +72,6 @@ const isDocumentMode = computed(
 const openInDefaultAppLabel = computed(() =>
   defaultOpenWithName.value ? `使用 ${defaultOpenWithName.value} 打开` : '在系统默认应用中打开'
 )
-const emptyExternalActionLabel = computed(() =>
-  state.value.kind === 'empty' && state.value.reason === 'embed-blocked'
-    ? openInBrowserLabel.value
-    : openInDefaultAppLabel.value
-)
 const moreMenuSource = computed(() => {
   if (!props.resource || state.value.kind === 'closed') return null
   if (state.value.kind === 'empty' && !state.value.canOpenExternal) return null
@@ -96,7 +90,7 @@ const emptyStateAction = computed(() => {
   if (current.canOpenExternal && current.externalTarget) {
     const target = current.externalTarget
     return {
-      label: emptyExternalActionLabel.value,
+      label: openInDefaultAppLabel.value,
       run: () => props.openExternal(target)
     }
   }
@@ -217,11 +211,9 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           :title="state.title"
           :description="state.description"
           :icon="
-            state.reason === 'embed-blocked'
-              ? hugeiconsNoInternet
-              : !resource.available || state.reason === 'source-unavailable'
-                ? unavailableResourceIcon(resource.kind, state.source)
-                : resourceIcon(resource.kind)
+            !resource.available || state.reason === 'source-unavailable'
+              ? unavailableResourceIcon(resource.kind, state.source)
+              : resourceIcon(resource.kind)
           "
           :action-label="emptyStateAction?.label"
           @action="emptyStateAction?.run()"
@@ -406,41 +398,6 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
             :over-highlight-limit="state.overHighlightLimit"
           />
         </template>
-      </div>
-
-      <div v-else-if="state.kind === 'url'" class="relative size-full">
-        <!--
-          外跳入口与图像控制组同一套放置逻辑：玻璃按钮浮在内容上，桌面右下、移动端水平居中贴底。
-          容器 pointer-events-none，只有按钮接收点击，其余区域照常交给 iframe。
-        -->
-        <div
-          data-preview-link
-          class="pointer-events-none absolute bottom-4 z-10 flex items-center"
-          :class="mobile ? 'left-1/2 -translate-x-1/2' : 'right-15'"
-        >
-          <web-ui-button class="pointer-events-auto" @click="openExternal(state.src)">
-            <web-ui-icon slot="prefix" :icon="lucideExternalLink" :size="14" />
-            在浏览器中打开
-          </web-ui-button>
-        </div>
-        <iframe
-          :key="state.mediaKey"
-          class="size-full border-0 bg-white"
-          :class="{ invisible: state.status === 'loading' }"
-          :src="state.src || undefined"
-          :title="`${resource.title} 网页预览`"
-          sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
-          referrerpolicy="no-referrer"
-          @load="session.onMediaLoaded(state.mediaKey)"
-        ></iframe>
-        <div
-          v-if="state.status === 'loading'"
-          class="absolute inset-0 grid place-items-center"
-          role="status"
-          aria-label="正在加载预览"
-        >
-          <web-ui-spinner :size="28" />
-        </div>
       </div>
 
       <PreviewMoreMenu

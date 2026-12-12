@@ -11,6 +11,7 @@ import ConfirmDialog from '@/components/library/ConfirmDialog.vue'
 import DetailDrawer from '@/components/library/DetailDrawer.vue'
 import EditTagsDialog from '@/components/library/EditTagsDialog.vue'
 import { wallpaperCapableResource } from '@/components/library/presentation'
+import { resolveWebPreviewTarget } from '@/components/library/preview'
 import PreviewDrawer from '@/components/library/PreviewDrawer.vue'
 import { createOptimisticRename, DRAWER_TITLE_EDITOR_KEY, normalizeRenameTitle } from '@/components/library/rename'
 import ResourceContextMenuItems from '@/components/library/ResourceContextMenuItems.vue'
@@ -43,6 +44,7 @@ const actions = useResourceActions(rt)
 const {
   fileManagerIconUrl,
   openExternal,
+  openWebPreview,
   openResource: handleOpenDefault,
   showInFileManager: handleShowInFileManager,
   copyResource: handleCopyResource,
@@ -208,6 +210,13 @@ function handleOpenInLibrary(tagName: string) {
 // ==================== 资源操作（复用资源库叠层抽屉与弹窗） ====================
 function openPreview(resource: ResourceView) {
   selectedResourceId.value = resource.id
+  const webTarget = resolveWebPreviewTarget(resource)
+  if (webTarget) {
+    previewOpen.value = false
+    detailOpen.value = false
+    void openWebPreview(webTarget.url, webTarget.title)
+    return
+  }
   previewResource.value = resource
   if (previewOpen.value && detailOpen.value) {
     detailOpen.value = false

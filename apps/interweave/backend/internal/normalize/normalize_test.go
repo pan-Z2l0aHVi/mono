@@ -71,7 +71,8 @@ func TestURL_IPv6AndCanonical(t *testing.T) {
 		{"http://[2001:DB8::1]/x", "http://[2001:db8::1]/x", false},
 		{"https://[::ffff:127.0.0.1]:443/x", "https://[::ffff:127.0.0.1]/x", false},
 		{"http://[::1]:80", "http://[::1]/", false},
-		{"https://example.com/path/", "https://example.com/path", false},
+		{"https://example.com/path/", "https://example.com/path/", false},
+		{"https://example.com/get_file/58/hash/4775540_1080p.mp4/?v-acctoken=abc&rnd=123", "https://example.com/get_file/58/hash/4775540_1080p.mp4/?v-acctoken=abc&rnd=123", false},
 		{"https://example.com/path?utm_source=x&id=1", "https://example.com/path?id=1", false},
 		{"https://example.com/path?utm_medium=social", "https://example.com/path", false},
 	}

@@ -28,6 +28,7 @@ import DetailDrawer from '@/components/library/DetailDrawer.vue'
 import DuplicateConfirmDialog from '@/components/library/DuplicateConfirmDialog.vue'
 import EditTagsDialog from '@/components/library/EditTagsDialog.vue'
 import { createImportSession } from '@/components/library/importSession'
+import { resolveWebPreviewTarget } from '@/components/library/preview'
 import PreviewDrawer from '@/components/library/PreviewDrawer.vue'
 import { createPreviewLease } from '@/components/library/previewLease'
 import {
@@ -138,6 +139,7 @@ const {
   resolveDefaultOpenWith,
   resolveDefaultOpenWithIcon,
   openExternal,
+  openWebPreview,
   openResource,
   showInFileManager,
   copyResource,
@@ -359,6 +361,13 @@ function openResourceDetail(resource: ResourceView) {
 
 function previewResource(resource: ResourceView) {
   activeResourceId.value = resource.id
+  const webTarget = resolveWebPreviewTarget(resource)
+  if (webTarget) {
+    previewOpen.value = false
+    if (detailOpen.value) setDetailOpen(false)
+    void openWebPreview(webTarget.url, webTarget.title)
+    return
+  }
   if (previewOpen.value && detailOpen.value) {
     setDetailOpen(false)
     return

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vite-plus/test'
 
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import type { ResourceSourceView, ResourceView } from '../../../stores/library'
-import { readTextPreview, resolvePreviewTarget, type TextPreviewBody } from '../preview'
+import { readTextPreview, resolvePreviewTarget, resolveWebPreviewTarget, type TextPreviewBody } from '../preview'
 
 function source(overrides: Partial<ResourceSourceView> = {}): ResourceSourceView {
   const base: ResourceSourceView = {
@@ -143,45 +143,26 @@ describe('resolvePreviewTarget', () => {
     ).toMatchObject({ mode: 'empty', emptyReason: 'unsupported-kind' })
   })
 
-  it('URL 来源交给 iframe 直连原始地址，不读媒体地址；直链图片 URL 则走 image 模式', () => {
+  it('网页 URL 由 resolveWebPreviewTarget 路由到独立原生新窗口；直链媒体 URL 仍在抽屉内走对应媒体模式', () => {
     const urlSource = source({ id: 'source-url', type: 'url', location: 'https://example.com/a' })
     const urlResource = resource({
+      title: '示例网页',
       kind: ResourceKind.ResourceKindWeb,
       preferred: urlSource,
       sources: [urlSource]
     })
 
+    expect(resolveWebPreviewTarget(urlResource)).toEqual({
+      url: 'https://example.com/a',
+      title: '示例网页'
+    })
     expect(resolvePreviewTarget(urlResource)).toMatchObject({
-      mode: 'url',
-      mediaUrl: null,
+      mode: 'empty',
+      emptyReason: 'unsupported-kind',
       externalTarget: 'https://example.com/a'
     })
 
-    // 直链图片 URL 展示层归为 image：预览用 <img>（媒体地址即原始链接），不用 iframe。
-    const imageSource = source({ id: 'source-image-url', type: 'url', location: 'https://example.com/pic.png' })
-    const imageResource = resource({
-      kind: ResourceKind.ResourceKindImage,
-      preferred: imageSource,
-      sources: [imageSource],
-      available: false
-    })
-    expect(resolvePreviewTarget(imageResource)).toMatchObject({
-      mode: 'image',
-      mediaUrl: 'https://example.com/pic.png',
-      externalTarget: 'https://example.com/pic.png'
-    })
-
-    const videoSource = source({ id: 'source-video-url', type: 'url', location: 'https://example.com/clip.mp4' })
-    expect(
-      resolvePreviewTarget(
-        resource({ kind: ResourceKind.ResourceKindVideo, preferred: videoSource, sources: [videoSource] })
-      )
-    ).toMatchObject({
-      mode: 'video',
-      mediaUrl: 'https://example.com/clip.mp4',
-      externalTarget: 'https://example.com/clip.mp4'
-    })
-
+    // 即使源站标注 embedBlocked，独立网页新窗口也不受 iframe 限制，照常返回网页预览目标。
     const blockedSource = source({
       id: 'source-blocked-url',
       type: 'url',
@@ -189,14 +170,57 @@ describe('resolvePreviewTarget', () => {
       metadata: { title: 'DeepSeek', siteName: 'DeepSeek', description: '', faviconUrl: '', embedBlocked: true }
     })
     expect(
-      resolvePreviewTarget(
-        resource({ kind: ResourceKind.ResourceKindWeb, preferred: blockedSource, sources: [blockedSource] })
+      resolveWebPreviewTarget(
+        resource({
+          title: 'DeepSeek',
+          kind: ResourceKind.ResourceKindWeb,
+          preferred: blockedSource,
+          sources: [blockedSource]
+        })
       )
-    ).toMatchObject({
-      mode: 'empty',
-      emptyReason: 'embed-blocked',
-      externalTarget: 'https://chat.deepseek.com'
+    ).toEqual({
+      url: 'https://chat.deepseek.com',
+      title: 'DeepSeek'
     })
+
+    // 直链图片/视频/音频 URL 仍在抽屉内预览，不走独立网页窗口。
+    const imageSource = source({ id: 'source-image-url', type: 'url', location: 'https://example.com/pic.png' })
+    const imageResource = resource({
+      kind: ResourceKind.ResourceKindImage,
+      preferred: imageSource,
+      sources: [imageSource],
+      available: false
+    })
+    expect(resolveWebPreviewTarget(imageResource)).toBeNull()
+    expect(resolvePreviewTarget(imageResource)).toMatchObject({
+      mode: 'image',
+      mediaUrl: 'https://example.com/pic.png',
+      externalTarget: 'https://example.com/pic.png'
+    })
+
+    const videoSource = source({ id: 'source-video-url', type: 'url', location: 'https://example.com/clip.mp4' })
+    const videoResource = resource({
+      kind: ResourceKind.ResourceKindVideo,
+      preferred: videoSource,
+      sources: [videoSource]
+    })
+    expect(resolveWebPreviewTarget(videoResource)).toBeNull()
+    expect(resolvePreviewTarget(videoResource)).toMatchObject({
+      mode: 'video',
+      mediaUrl: 'https://example.com/clip.mp4',
+      externalTarget: 'https://example.com/clip.mp4'
+    })
+
+    // 本地文件、空地址与非 HTTP(S) 协议不走独立网页窗口。
+    expect(resolveWebPreviewTarget(resource())).toBeNull()
+    expect(
+      resolveWebPreviewTarget(
+        resource({
+          kind: ResourceKind.ResourceKindWeb,
+          preferred: source({ type: 'url', location: 'javascript:alert(1)' })
+        })
+      )
+    ).toBeNull()
   })
 
   it('失效来源、缺来源与缺媒体地址各自给出可区分的空态', () => {

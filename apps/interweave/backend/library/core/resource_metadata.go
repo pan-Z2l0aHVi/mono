@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -225,7 +226,7 @@ func resourceKindForURL(source *Source) storage.ResourceKind {
 
 func resourceKindForURLParts(location string, contentType string) storage.ResourceKind {
 	if parsed, err := url.Parse(location); err == nil {
-		ext := strings.ToLower(filepath.Ext(parsed.Path))
+		ext := strings.ToLower(path.Ext(strings.TrimRight(parsed.Path, "/")))
 		switch resourceKindByExtension[ext] {
 		case storage.ResourceKindImage:
 			return storage.ResourceKindImage
