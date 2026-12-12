@@ -1,4 +1,4 @@
-import { toast } from '@greypan/web-ui'
+import { toast } from '@greypan/web-ui/components/toast'
 import { computed, ref } from 'vue'
 
 import { primarySource } from '@/components/library/presentation'
