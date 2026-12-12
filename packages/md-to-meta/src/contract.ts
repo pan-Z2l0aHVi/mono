@@ -78,7 +78,12 @@ export interface DerivedFence {
   readonly code: string
 }
 
-/** 可选的围栏衍生钩子：按单条围栏额外生成无需落盘的高亮节点（如 ts → js）。 */
+/**
+ * 可选的围栏衍生钩子：按单条围栏额外生成无需落盘的高亮节点（如 ts → js）。
+ *
+ * `generate()` 会跨多篇 Markdown 文档并发调用本钩子，实现必须保持纯函数语义、
+ * 不依赖调用顺序且不读写跨文件共享可变状态。
+ */
 export type FenceDeriveFn = (fence: FenceDeriveInput) => readonly DerivedFence[]
 
 /**

@@ -78,16 +78,16 @@ if (isMainModule(import.meta.url)) {
     .run()
   if (!checkoutVerdict.ok) {
     process.stderr.write(`${checkoutVerdict.error}\n`)
-    process.exit(1)
-  }
-
-  const verdict = await runCheckCode({ root, env: process.env })
-  for (const { task, result, durationMs } of verdict.outcomes) {
-    const icon = result.ok ? '✓' : '✗'
-    process.stdout.write(`${icon} ${task.name} (${(durationMs / 1000).toFixed(2)}s)\n`)
-  }
-  if (!verdict.ok) {
-    process.stderr.write(`\n${verdict.error}\n`)
-    process.exit(1)
+    process.exitCode = 1
+  } else {
+    const verdict = await runCheckCode({ root, env: process.env })
+    for (const { task, result, durationMs } of verdict.outcomes) {
+      const icon = result.ok ? '✓' : '✗'
+      process.stdout.write(`${icon} ${task.name} (${(durationMs / 1000).toFixed(2)}s)\n`)
+    }
+    if (!verdict.ok) {
+      process.stderr.write(`\n${verdict.error}\n`)
+      process.exitCode = 1
+    }
   }
 }

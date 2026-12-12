@@ -8,6 +8,8 @@ export interface ExecAsyncOptions {
   env?: Record<string, string | undefined>
   /** 单个子进程超时上限（毫秒）；超时后终止子进程树并在 stderr 附上明确归因。 */
   timeout?: number
+  /** 超时发出 SIGTERM 后等待强制 SIGKILL 的宽限期（毫秒），默认 5000。 */
+  forceKillDelayMs?: number
 }
 
 export interface RunConcurrentOptions {
@@ -15,20 +17,38 @@ export interface RunConcurrentOptions {
   concurrency?: number
 }
 
+const DEFAULT_FORCE_KILL_DELAY_MS = 5_000
+
 const activeChildren = new Set<ChildProcess>()
 let signalHandlersAttached = false
 
 /**
- * 容错终止子进程及其派生进程树：POSIX 下以负 PID 向整个进程组发送信号，
- * 避免 `pnpm run ...` 或测试脚本在超时/中断时遗留孤儿孙进程。
+ * 容错终止子进程及其派生进程树：
+ * - POSIX 下以负 PID 向整个进程组发送信号；
+ * - Windows 下调用 `taskkill /pid <pid> /T /F` 整树终止，避免 `cmd.exe` 退出后孙进程继续持有 stdio 管道导致挂死。
  */
 function terminateProcessTree(child: ChildProcess, signal: NodeJS.Signals): void {
-  if (process.platform !== 'win32' && typeof child.pid === 'number') {
-    try {
-      process.kill(-child.pid, signal)
-      return
-    } catch {
-      // 进程组可能已退出或未独立建组，回退到直接终止子进程。
+  if (typeof child.pid === 'number') {
+    if (process.platform === 'win32') {
+      try {
+        const killer = spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], {
+          stdio: 'ignore',
+          windowsHide: true,
+          detached: true
+        })
+        killer.on('error', () => {})
+        killer.unref()
+        return
+      } catch {
+        // taskkill 不可用时回退到直接终止子进程。
+      }
+    } else {
+      try {
+        process.kill(-child.pid, signal)
+        return
+      } catch {
+        // 进程组可能已退出或未独立建组，回退到直接终止子进程。
+      }
     }
   }
   try {
@@ -122,12 +142,16 @@ export function execAsync(
     child.stderr?.on('data', (chunk: Buffer) => stderrChunks.push(chunk))
 
     if (options.timeout && options.timeout > 0) {
+      const forceKillDelayMs = Math.max(0, options.forceKillDelayMs ?? DEFAULT_FORCE_KILL_DELAY_MS)
       killTimer = setTimeout(() => {
         timedOut = true
         terminateProcessTree(child, 'SIGTERM')
         forceKillTimer = setTimeout(() => {
           terminateProcessTree(child, 'SIGKILL')
-        }, 5_000)
+          // 显式关闭父进程侧管道句柄，避免脱离进程组的孤儿孙进程长期拖住 close 事件。
+          child.stdout?.destroy()
+          child.stderr?.destroy()
+        }, forceKillDelayMs)
         forceKillTimer.unref()
       }, options.timeout)
       killTimer.unref()
