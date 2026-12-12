@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 
 import { downloadableUrlSource, primarySource, suggestedDownloadFilename } from '@/components/library/presentation'
 import { clearThumbnailStateForSource } from '@/components/library/thumbnailState'
+import { clearResourceDownloadProgress, setResourceDownloadProgress } from '@/composables/downloadProgress'
 import { createLibraryRuntime, type LibraryRuntime, type ReplaceSourceResultDTO } from '@/services/library'
 import { userMessage } from '@/services/library/userMessage'
 import type { ResourceKind, ResourceSourceView, ResourceView } from '@/stores/library'
@@ -329,16 +330,38 @@ export function useResourceActions(injectedRuntime?: LibraryRuntime, options?: R
   async function downloadResource(resource: ResourceView): Promise<void> {
     const source = downloadableUrlSource(resource)
     if (!source) return
+    let stopListening: (() => void) | null = null
+    let tracking = false
     try {
       const destinationPath = await runtime.system.chooseSavePath({
         filename: suggestedDownloadFilename(resource, source)
       })
       if (!destinationPath) return
-      await runtime.system.downloadURLToPath(source.location, destinationPath)
+      tracking = true
+      setResourceDownloadProgress(resource.id, { bytesWritten: 0, totalBytes: -1, percent: null })
+      stopListening =
+        runtime.events.onDownloadProgress?.(event => {
+          if (event.resource_id !== resource.id) return
+          if (event.status === 'completed' || event.status === 'failed') {
+            clearResourceDownloadProgress(resource.id)
+            return
+          }
+          setResourceDownloadProgress(resource.id, {
+            bytesWritten: event.bytes_written,
+            totalBytes: event.total_bytes,
+            percent: event.percent >= 0 ? Math.min(100, Math.max(0, Math.round(event.percent))) : null
+          })
+        }) ?? null
+      await runtime.system.downloadURLToPath(source.location, destinationPath, resource.id)
       notifier.success('下载完成')
     } catch (cause) {
       console.error('下载资源失败', cause)
       notifier.warning('下载失败，请稍后重试')
+    } finally {
+      stopListening?.()
+      if (tracking) {
+        clearResourceDownloadProgress(resource.id)
+      }
     }
   }
 

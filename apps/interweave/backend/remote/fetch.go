@@ -138,11 +138,84 @@ func (f *Fetcher) GetDownloadStream(ctx context.Context, targetURL string) (io.R
 	return res.Body, nil
 }
 
-// GetDownloadStreamWithMeta 与 GetDownloadStream 相同，额外返回 Content-Type 与 Content-Disposition 响应头，
-// 供下载器在用户保存路径缺少扩展名时推导补齐。
+func originRefererForDownload(originURL, targetURL string) string {
+	orig, err := url.Parse(strings.TrimSpace(originURL))
+	if err != nil || orig.Host == "" {
+		return ""
+	}
+	origScheme := strings.ToLower(orig.Scheme)
+	if origScheme != "http" && origScheme != "https" {
+		return ""
+	}
+	if target, err := url.Parse(strings.TrimSpace(targetURL)); err == nil && target.Scheme != "" {
+		if origScheme == "https" && strings.EqualFold(target.Scheme, "http") {
+			return ""
+		}
+	}
+	return origScheme + "://" + orig.Host + "/"
+}
+
+// GetDownloadStreamWithMeta 与 GetDownloadStream 相同，额外返回 Content-Type、Content-Disposition 与 Content-Length，
+// 并附带与浏览器一致的 Accept / Accept-Language / Referer 请求头（跨重定向遵循 strict-origin-when-cross-origin），
+// 避免防盗链媒体 CDN 返回 403 或 HTML 拦截页。
 func (f *Fetcher) GetDownloadStreamWithMeta(ctx context.Context, targetURL string) (StreamResult, error) {
-	client := &http.Client{Transport: f.client.Transport}
-	return f.doStreamRequest(ctx, client, targetURL, ConditionalHeaders{}, http.StatusMultipleChoices)
+	client := &http.Client{
+		Transport: f.client.Transport,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= 10 {
+				return fmt.Errorf("stopped after 10 redirects")
+			}
+			req.Header.Set("User-Agent", DefaultUserAgent)
+			req.Header.Set("Accept", "*/*")
+			req.Header.Set("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8")
+			if ref := originRefererForDownload(targetURL, req.URL.String()); ref != "" {
+				req.Header.Set("Referer", ref)
+			} else {
+				req.Header.Del("Referer")
+			}
+			return nil
+		},
+	}
+	return f.doDownloadStreamRequest(ctx, client, targetURL)
+}
+
+func (f *Fetcher) doDownloadStreamRequest(ctx context.Context, client *http.Client, targetURL string) (StreamResult, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
+	if err != nil {
+		return StreamResult{}, err
+	}
+	req.Header.Set("User-Agent", DefaultUserAgent)
+	req.Header.Set("Accept", "*/*")
+	req.Header.Set("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8")
+	if ref := originRefererForDownload(targetURL, targetURL); ref != "" {
+		req.Header.Set("Referer", ref)
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return StreamResult{}, err
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= http.StatusMultipleChoices {
+		var retryAfter time.Duration
+		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusServiceUnavailable {
+			retryAfter = parseRetryAfter(resp.Header.Get("Retry-After"), time.Now())
+		}
+		resp.Body.Close()
+		return StreamResult{}, &HTTPStatusError{
+			URL:        targetURL,
+			StatusCode: resp.StatusCode,
+			RetryAfter: retryAfter,
+		}
+	}
+	return StreamResult{
+		Body:               resp.Body,
+		ContentType:        resp.Header.Get("Content-Type"),
+		ContentDisposition: resp.Header.Get("Content-Disposition"),
+		ContentLength:      resp.ContentLength,
+		StatusCode:         resp.StatusCode,
+		ETag:               resp.Header.Get("ETag"),
+		LastModified:       resp.Header.Get("Last-Modified"),
+		CacheControl:       resp.Header.Get("Cache-Control"),
+	}, nil
 }
 
 // GetStreamWithMeta 发起一次 GET 并返回响应体、Content-Type、Content-Length、缓存验证头与状态码；

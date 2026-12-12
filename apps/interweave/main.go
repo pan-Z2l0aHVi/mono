@@ -314,7 +314,13 @@ func run() error {
 			return res.Body, nativeDownload.Meta{
 				ContentType:        res.ContentType,
 				ContentDisposition: res.ContentDisposition,
+				ContentLength:      res.ContentLength,
 			}, nil
+		}),
+		nativeService.WithDownloadEventEmitter(func(name string, data any) {
+			if controller := windowController.Load(); controller != nil {
+				emitToCurrentWindow(controller, name, data)
+			}
 		}),
 		nativeService.WithWallpaperCacheDir(filepath.Join(dir, "cache", "wallpapers")),
 		nativeService.WithWebPreviewController(webPreviews),

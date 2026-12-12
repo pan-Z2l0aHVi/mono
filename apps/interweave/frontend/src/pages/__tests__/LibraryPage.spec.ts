@@ -1638,7 +1638,7 @@ describe('LibraryPage：拷贝资源与滚动位置记忆', () => {
 
       await openContextMenuAction(mounted.host, 'res-url', '下载')
       expect(chooseSavePath).toHaveBeenCalledWith({ filename: '参考文档.html' })
-      expect(downloadURLToPath).toHaveBeenCalledWith('https://example.com/docs', '/tmp/docs.html')
+      expect(downloadURLToPath).toHaveBeenCalledWith('https://example.com/docs', '/tmp/docs.html', 'res-url')
       expect(toastSuccess).toHaveBeenCalledWith('下载完成', { position: 'top-center' })
 
       await openContextMenuAction(mounted.host, 'res-file', '详情')

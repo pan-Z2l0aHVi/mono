@@ -94,7 +94,86 @@ export function isPrimaryModifier(event: MouseEvent | KeyboardEvent, options: { 
   return isMacPlatform() ? event.metaKey && !event.ctrlKey && altOk : event.ctrlKey && !event.metaKey && altOk
 }
 
+// cspell:ignore cmdorctrl optionoralt
+
+const MAC_KEY_SYMBOLS: Record<string, string> = {
+  backspace: '⌫',
+  delete: '⌦',
+  del: '⌦',
+  enter: '↩',
+  return: '↩',
+  escape: '⎋',
+  esc: '⎋',
+  plus: '+',
+  space: 'Space'
+}
+
+const STANDARD_KEY_LABELS: Record<string, string> = {
+  backspace: 'Backspace',
+  delete: 'Del',
+  del: 'Del',
+  enter: 'Enter',
+  return: 'Enter',
+  escape: 'Esc',
+  esc: 'Esc',
+  plus: '+',
+  space: 'Space'
+}
+
+/**
+ * 将 Wails / 通用快捷键表达式（如 `CmdOrCtrl+Shift+V`、`CmdOrCtrl+C`）
+ * 转为指定平台的展示文案：macOS 用 `⌃⌥⇧⌘` 符号序列，Windows/Linux 用 `Ctrl+Alt+Shift+...`。
+ */
+export function formatPlatformAccelerator(accelerator?: string, mac = isMacPlatform()): string {
+  if (!accelerator) return ''
+  const rawParts = accelerator
+    .split('+')
+    .map(part => part.trim())
+    .filter(Boolean)
+  if (rawParts.length === 0) return ''
+
+  let hasCtrl = false
+  let hasAlt = false
+  let hasShift = false
+  let hasMeta = false
+  let keyPart = ''
+
+  for (const part of rawParts) {
+    const normalized = part.toLowerCase()
+    if (normalized === 'cmdorctrl') {
+      if (mac) hasMeta = true
+      else hasCtrl = true
+    } else if (normalized === 'cmd' || normalized === 'command' || normalized === 'meta' || normalized === 'super') {
+      hasMeta = true
+    } else if (normalized === 'ctrl' || normalized === 'control') {
+      hasCtrl = true
+    } else if (normalized === 'optionoralt' || normalized === 'alt' || normalized === 'option') {
+      hasAlt = true
+    } else if (normalized === 'shift') {
+      hasShift = true
+    } else {
+      keyPart = part
+    }
+  }
+
+  const normalizedKey = keyPart.toLowerCase()
+  if (mac) {
+    const formattedKey = MAC_KEY_SYMBOLS[normalizedKey] ?? (keyPart.length === 1 ? keyPart.toUpperCase() : keyPart)
+    return `${hasCtrl ? '⌃' : ''}${hasAlt ? '⌥' : ''}${hasShift ? '⇧' : ''}${hasMeta ? '⌘' : ''}${formattedKey}`
+  }
+
+  const tokens: string[] = []
+  if (hasCtrl) tokens.push('Ctrl')
+  if (hasAlt) tokens.push('Alt')
+  if (hasShift) tokens.push('Shift')
+  if (hasMeta) tokens.push('Win')
+  if (keyPart) {
+    tokens.push(STANDARD_KEY_LABELS[normalizedKey] ?? (keyPart.length === 1 ? keyPart.toUpperCase() : keyPart))
+  }
+  return tokens.join('+')
+}
+
 /** 返回当前平台对应的复制快捷键提示文案。 */
 export function copyShortcutHint(): string {
-  return isMacPlatform() ? '⌘C' : 'Ctrl+C'
+  return formatPlatformAccelerator('CmdOrCtrl+C')
 }

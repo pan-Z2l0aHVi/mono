@@ -28,7 +28,7 @@ import { useResourceActions } from '@/composables/useResourceActions'
 import { useWebPreviewSync } from '@/composables/useWebPreviewSync'
 import { createLibraryRuntime, type LibraryRuntime, type UniverseDTO } from '@/services/library'
 import { userMessage as userErrorMessage } from '@/services/library/userMessage'
-import { copyShortcutHint as getCopyShortcutHint, isPrimaryModifier } from '@/services/runtime'
+import { isPrimaryModifier } from '@/services/runtime'
 import { toResourceView, useLibraryStore, type ResourceView, type TagColor } from '@/stores/library'
 import { useUiStore } from '@/stores/ui'
 
@@ -105,8 +105,6 @@ const contextResource = ref<ResourceView | null>(null)
 const defaultOpenWithName = ref<string | null>(null)
 const defaultOpenWithIconUrl = ref<string | null>(null)
 let contextMenuOpenVersion = 0
-
-const copyShortcutHint = computed(() => getCopyShortcutHint())
 
 const hasExternalModalOpen = computed(
   () => deleteDialogOpen.value || editTagsOpen.value || detailOpen.value || previewOpen.value
@@ -664,7 +662,6 @@ const noopEditorRef = () => {}
         :default-open-with-name="defaultOpenWithName"
         :default-open-with-icon-url="defaultOpenWithIconUrl"
         :file-manager-icon-url="fileManagerIconUrl"
-        :copy-shortcut-hint="copyShortcutHint"
         :show-recover="false"
         tags-test-id="map-context-tags"
         @detail="res => runContextAction(() => openDetail(res))"

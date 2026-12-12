@@ -523,6 +523,7 @@ msgid "最小化"
 msgstr "最小化"
 
 #: src/components/WindowsTitleBar.vue
+#: src/web-preview/WebPreviewApp.vue
 msgid "还原"
 msgstr "还原"
 
@@ -983,10 +984,8 @@ msgstr "添加备注"
 msgid "删除资源"
 msgstr "删除资源"
 
-#: src/components/library/PreviewDrawer.vue
-#: src/components/library/PreviewDrawer.vue
-msgid "在浏览器中打开"
-msgstr "在浏览器中打开"
+#~ msgid "在浏览器中打开"
+#~ msgstr "在浏览器中打开"
 
 #: src/components/library/PreviewDrawer.vue
 msgid "资源预览"
@@ -1045,7 +1044,6 @@ msgstr "复原"
 #: src/components/library/PreviewDrawer.vue
 #: src/components/library/PreviewDrawer.vue
 #: src/components/library/PreviewDrawer.vue
-#: src/components/library/PreviewDrawer.vue
 msgid "正在加载预览"
 msgstr "正在加载预览"
 
@@ -1062,10 +1060,8 @@ msgstr "文件可能已被移动或编码不受支持，可尝试找回或在默
 msgid "无法读取这个文件"
 msgstr "无法读取这个文件"
 
-#. 0: `${(resource.title)}`
-#: src/components/library/PreviewDrawer.vue
-msgid "{0} 网页预览"
-msgstr "{0} 网页预览"
+#~ msgid "{0} 网页预览"
+#~ msgstr "{0} 网页预览"
 
 #: src/components/library/ResourceList.vue
 #: src/pages/library/index.vue
@@ -2542,3 +2538,15 @@ msgstr "无法加载此网页"
 #: src/web-preview/WebPreviewApp.vue
 msgid "系统浏览器打开"
 msgstr "系统浏览器打开"
+
+#: src/components/gallery/GalleryCard.vue
+#: src/components/library/ResourceRow.vue
+msgid "下载中"
+msgstr "下载中"
+
+#. 0: `${(resource.title)}`
+#. 0: `${(resource.title)}`
+#: src/components/gallery/GalleryCard.vue
+#: src/components/library/ResourceRow.vue
+msgid "正在下载 {0}"
+msgstr "正在下载 {0}"

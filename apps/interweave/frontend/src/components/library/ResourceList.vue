@@ -3,6 +3,7 @@ import type { WebUiContextMenu, WebUiEditableText, WebUiEvent } from '@greypan/w
 import { WindowVirtualizer } from 'virtua/vue'
 import { computed, ref } from 'vue'
 
+import { getResourceDownloadProgress } from '@/composables/downloadProgress'
 import { copyShortcutHint as getCopyShortcutHint } from '@/services/runtime'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 
@@ -245,6 +246,7 @@ function handleRenameChange(resource: ResourceView, event: WebUiEvent<WebUiEdita
                 :editing-name-key="editingNameKey"
                 :editor-ref="editorRefFor(resource.id)"
                 :tabbable="index === activeIndex"
+                :download-progress="getResourceDownloadProgress(resource.id)"
                 @select="onRowSelect"
                 @contextmenu="openContextMenu"
                 @thumbnail-preview="emit('thumbnailPreview', $event)"

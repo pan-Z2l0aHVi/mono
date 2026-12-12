@@ -5,6 +5,7 @@ import {
   codeScrollbarsEvents,
   createCodeblockController,
   fenceGroupInfo,
+  observeStickyToolbar,
   PACKAGE_MANAGER_ICONS,
   PEEK_HEIGHT,
   TS_JS_FLAVOR_ICON_CLASS,
@@ -25,7 +26,7 @@ import {
   lucideRotateCcw
 } from '@greypan/web-ui/icons'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
-import { computed, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, useId, watch, watchEffect } from 'vue'
 
 import { resolveDocSandboxNamespace } from '@/i18n/examples'
 
@@ -96,6 +97,20 @@ const flavor = computed(() => snapshot.value.flavor)
 const expanded = computed(() => snapshot.value.expanded)
 const active = computed(() => snapshot.value.active)
 const collapsible = computed(() => snapshot.value.collapsible)
+const surfaceRef = shallowRef<HTMLElement | null>(null)
+const toolbarRef = shallowRef<HTMLElement | null>(null)
+const toolbarStuck = ref(false)
+watchEffect(onCleanup => {
+  if (!collapsible.value || !expanded.value || !surfaceRef.value || !toolbarRef.value) {
+    toolbarStuck.value = false
+    return
+  }
+  onCleanup(
+    observeStickyToolbar(surfaceRef.value, toolbarRef.value, stuck => {
+      toolbarStuck.value = stuck
+    })
+  )
+})
 const copied = computed(() => snapshot.value.copy.status)
 const showFlavorSwitch = computed(() => !props.variants && !groupInfo.value.singleFlavor && props.nodes.length > 1)
 
@@ -141,14 +156,20 @@ const reloadAnnouncement = () => (reloadStatus.value === 'idle' ? '' : reloadLab
 
     <div class="isolate">
       <div
+        ref="surfaceRef"
         data-codeblock-surface
         class="wui-glass rounded-[var(--codeblock-radius)] [--wui-glass-corner-radius:var(--codeblock-radius)]"
       >
         <div
+          ref="toolbarRef"
+          data-codeblock-toolbar
+          :data-stuck="toolbarStuck ? 'true' : undefined"
           class="z-10 flex flex-wrap items-center justify-between gap-3 rounded-t-[var(--codeblock-radius)] p-3"
           :class="
             collapsible && expanded
-              ? 'sticky top-[52px] bg-(--wui-color-surface-glass) backdrop-blur-[var(--wui-glass-blur,8px)]'
+              ? toolbarStuck
+                ? 'sticky top-[52px] bg-(--wui-color-surface-glass) backdrop-blur-[var(--wui-glass-blur,8px)]'
+                : 'sticky top-[52px]'
               : 'relative'
           "
         >

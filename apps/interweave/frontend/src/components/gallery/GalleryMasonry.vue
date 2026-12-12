@@ -5,8 +5,8 @@ import { WindowMasonry } from 'virtua/vue'
 import { computed, nextTick, onMounted, onScopeDispose, ref, watch } from 'vue'
 
 import ResourceContextMenuItems from '@/components/library/ResourceContextMenuItems.vue'
+import { getResourceDownloadProgress } from '@/composables/downloadProgress'
 import { SweepScrollController } from '@/composables/sweepScroll'
-import { copyShortcutHint as getCopyShortcutHint } from '@/services/runtime'
 import { GALLERY_CARD_SIZE_WIDTH, type GalleryCardSize } from '@/stores/gallery'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 
@@ -120,7 +120,6 @@ function handleWindowScroll(event: Event) {
 }
 
 // 共享单实例右键菜单（复用 ResourceContextMenuItems，对齐资源库多选批量删除交互并减少每卡 DOM 开销）
-const copyShortcutHint = computed(() => getCopyShortcutHint())
 const contextResource = ref<ResourceView | null>(null)
 const defaultOpenWithName = ref<string | null>(null)
 const defaultOpenWithIconUrl = ref<string | null>(null)
@@ -294,6 +293,7 @@ const checkedSet = computed(() => new Set(props.checkedIds))
             :audio-active="playingAudioId === item.id"
             :audio-progress="playingAudioId === item.id ? audioProgress : 0"
             :audio-current-time-ms="playingAudioId === item.id ? (audioCurrentTimeMs ?? 0) : 0"
+            :download-progress="getResourceDownloadProgress(item.id)"
             @open-preview="emit('openPreview', $event)"
             @toggle-checked="handleCardToggleChecked"
             @hover-enter="emit('hoverEnter', $event)"
@@ -313,7 +313,6 @@ const checkedSet = computed(() => new Set(props.checkedIds))
       :default-open-with-name="defaultOpenWithName"
       :default-open-with-icon-url="defaultOpenWithIconUrl"
       :file-manager-icon-url="fileManagerIconUrl"
-      :copy-shortcut-hint="copyShortcutHint"
       @detail="resource => runSingleContextAction(() => emit('detail', resource))"
       @open-default="resource => runSingleContextAction(() => emit('openDefault', resource))"
       @show-in-file-manager="source => runSingleContextAction(() => emit('showInFileManager', source))"

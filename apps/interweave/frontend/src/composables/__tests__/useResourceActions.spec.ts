@@ -2,6 +2,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { clearThumbnailStateForSource } from '@/components/library/thumbnailState'
+import { getResourceDownloadProgress, resetAllResourceDownloadProgress } from '@/composables/downloadProgress'
 import type { LibraryRuntime } from '@/services/library'
 import { toResourceView, type ResourceSourceView } from '@/stores/library'
 
@@ -56,6 +57,7 @@ function createRuntime(
     resources?: Partial<LibraryRuntime['resources']>
     sources?: Partial<LibraryRuntime['sources']>
     media?: Partial<LibraryRuntime['media']>
+    events?: Partial<LibraryRuntime['events']>
     system?: Partial<LibraryRuntime['system']>
   } = {}
 ): LibraryRuntime {
@@ -109,7 +111,9 @@ function createRuntime(
       onResourceBatchProgress: () => () => {},
       onSyncBatchApplied: () => () => {},
       onLibraryChanged: () => () => {},
-      onSyncFolderChanged: () => () => {}
+      onSyncFolderChanged: () => () => {},
+      onDownloadProgress: () => () => {},
+      ...overrides.events
     },
     system: {
       chooseFilePaths: async () => [],
@@ -429,7 +433,8 @@ describe('useResourceActions', () => {
     await actions.downloadResource(urlRes)
     expect(downloadURLToPath).toHaveBeenCalledExactlyOnceWith(
       'https://cdn.example.com/images/hero.webp?size=full',
-      '/tmp/壁纸原图.webp'
+      '/tmp/壁纸原图.webp',
+      'res-dl-url'
     )
     expect(notifier.success).toHaveBeenCalledExactlyOnceWith('下载完成')
 
@@ -440,5 +445,82 @@ describe('useResourceActions', () => {
     await actions.downloadResource(urlRes)
     expect(notifier.warning).toHaveBeenCalledExactlyOnceWith('下载失败，请稍后重试')
     consoleError.mockRestore()
+  })
+
+  it('downloadResource：下载期间实时同步下载进度并在完成后清理状态', async () => {
+    resetAllResourceDownloadProgress()
+    const listenerHolder: { fn: Parameters<NonNullable<LibraryRuntime['events']['onDownloadProgress']>>[0] | null } = {
+      fn: null
+    }
+    let resolveDownload!: () => void
+    const downloadPromise = new Promise<void>(resolve => {
+      resolveDownload = resolve
+    })
+    const chooseSavePath = vi.fn<LibraryRuntime['system']['chooseSavePath']>(async () => '/tmp/video.mp4')
+    const downloadURLToPath = vi.fn<LibraryRuntime['system']['downloadURLToPath']>(() => downloadPromise)
+    const notifier = createNotifier()
+    const actions = useResourceActions(
+      createRuntime({
+        events: {
+          onDownloadProgress: listener => {
+            listenerHolder.fn = listener
+            return () => {
+              listenerHolder.fn = null
+            }
+          }
+        },
+        system: { chooseSavePath, downloadURLToPath }
+      }),
+      { notifier }
+    )
+
+    const urlRes = toResourceView(
+      createResource({
+        id: 'res-dl-progress',
+        title: '演示视频',
+        kind: ResourceKind.ResourceKindVideo,
+        sources: [
+          {
+            id: 'src-dl-progress',
+            resource_id: 'res-dl-progress',
+            type: SourceType.SourceTypeURL,
+            location: 'https://cdn.example.com/video.mp4',
+            available: true,
+            is_preferred: true,
+            order_index: 0,
+            created_at: 0,
+            updated_at: 0,
+            metadata: null
+          }
+        ]
+      })
+    )
+
+    const pending = actions.downloadResource(urlRes)
+    await vi.waitFor(() => {
+      expect(getResourceDownloadProgress('res-dl-progress')).toEqual({
+        bytesWritten: 0,
+        totalBytes: -1,
+        percent: null
+      })
+    })
+
+    listenerHolder.fn?.({
+      resource_id: 'res-dl-progress',
+      bytes_written: 512,
+      total_bytes: 1024,
+      percent: 50,
+      status: 'downloading'
+    })
+    expect(getResourceDownloadProgress('res-dl-progress')).toEqual({
+      bytesWritten: 512,
+      totalBytes: 1024,
+      percent: 50
+    })
+
+    resolveDownload()
+    await pending
+    expect(getResourceDownloadProgress('res-dl-progress')).toBeNull()
+    expect(listenerHolder.fn).toBeNull()
   })
 })

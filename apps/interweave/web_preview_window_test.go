@@ -2,7 +2,9 @@ package main
 
 import (
 	"slices"
+	"sync/atomic"
 	"testing"
+	"unsafe"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/webbrowser"
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -70,5 +72,88 @@ func TestCollectBlockedPreviewOrigins(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("collectBlockedPreviewOrigins = %v, want %v", got, want)
+	}
+}
+
+type threadCheckingPreviewHost struct {
+	onUIThread     *atomic.Bool
+	closeAllCalled bool
+	setPinnedFalse bool
+	violation      string
+}
+
+func (h *threadCheckingPreviewHost) checkUI(op string) {
+	if !h.onUIThread.Load() && h.violation == "" {
+		h.violation = op + " called off UI thread"
+	}
+}
+
+func (h *threadCheckingPreviewHost) SyncBoundsToParent(unsafe.Pointer, int, int, int) (bool, error) {
+	return false, nil
+}
+func (h *threadCheckingPreviewHost) SetPinned(pinned bool, _ unsafe.Pointer) error {
+	h.checkUI("SetPinned")
+	if !pinned {
+		h.setPinnedFalse = true
+	}
+	return nil
+}
+func (h *threadCheckingPreviewHost) SetDarkAppearance(bool) error   { return nil }
+func (h *threadCheckingPreviewHost) SetContentVisible(bool) error   { return nil }
+func (h *threadCheckingPreviewHost) CreateTab(string, string) error { return nil }
+func (h *threadCheckingPreviewHost) ActivateTab(string) error       { return nil }
+func (h *threadCheckingPreviewHost) CloseTab(string) error          { return nil }
+func (h *threadCheckingPreviewHost) CloseAllTabs() error {
+	h.checkUI("CloseAllTabs")
+	h.closeAllCalled = true
+	return nil
+}
+func (h *threadCheckingPreviewHost) Navigate(string, string) error { return nil }
+func (h *threadCheckingPreviewHost) GoBack(string) error           { return nil }
+func (h *threadCheckingPreviewHost) GoForward(string) error        { return nil }
+func (h *threadCheckingPreviewHost) Reload(string) error           { return nil }
+func (h *threadCheckingPreviewHost) Stop(string) error             { return nil }
+func (h *threadCheckingPreviewHost) AdjustZoom(string, int) error  { return nil }
+func (h *threadCheckingPreviewHost) Destroy() error                { return nil }
+
+func TestWebPreviewWindowClosingDispatchesHostTeardownOnUIThread(t *testing.T) {
+	var appPtr atomic.Pointer[application.App]
+	var winPtr atomic.Pointer[windowSlot]
+	mgr := newWebPreviewManager(&appPtr, &winPtr, t.TempDir(), "test.scope", nil, nil)
+
+	var onUIThread atomic.Bool
+	mgr.invokeSync = func(fn func()) {
+		onUIThread.Store(true)
+		defer onUIThread.Store(false)
+		fn()
+	}
+	host := &threadCheckingPreviewHost{onUIThread: &onUIThread}
+	mgr.host = host
+	mgr.session.Open("https://example.com", "Example", "res-1")
+
+	cancelled := false
+	// Simulate Wails WindowClosing hook firing on a background goroutine (onUIThread == false).
+	mgr.handleWindowClosing(func() { cancelled = true })
+
+	if !cancelled {
+		t.Fatalf("expected WindowClosing to cancel native close when not destroying")
+	}
+	if host.violation != "" {
+		t.Fatalf("native host teardown violated UI thread contract: %s", host.violation)
+	}
+	if !host.closeAllCalled || !host.setPinnedFalse {
+		t.Fatalf("expected CloseAllTabs and SetPinned(false) to be invoked, got closeAll=%v setPinnedFalse=%v", host.closeAllCalled, host.setPinnedFalse)
+	}
+	if snap := mgr.session.Snapshot(); snap.Visible || len(snap.Tabs) != 0 {
+		t.Fatalf("expected session hidden and cleared, got %+v", snap)
+	}
+
+	// When destroying=true, WindowClosing must pass through without cancelling or calling invokeSync.
+	mgr.destroying = true
+	cancelled = false
+	host.closeAllCalled = false
+	mgr.handleWindowClosing(func() { cancelled = true })
+	if cancelled || host.closeAllCalled {
+		t.Fatalf("expected destroying WindowClosing to pass through without cancel or teardown")
 	}
 }

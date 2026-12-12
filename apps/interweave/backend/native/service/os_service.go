@@ -12,12 +12,13 @@ import (
 
 // 将操作系统能力限制在明确、可审查的桌面入口。壁纸下载与缓存目录由 main.go 装配（见 wallpaper.go）。
 type OSService struct {
-	wallpaper           *wallpaper.Service
-	wallpaperOptions    []wallpaper.Option
-	streamFetcher       StreamFetcher
-	downloadFetcher     StreamFetcher
-	downloadMetaFetcher download.MetaStreamFetcher
-	webPreview          WebPreviewController
+	wallpaper            *wallpaper.Service
+	wallpaperOptions     []wallpaper.Option
+	streamFetcher        StreamFetcher
+	downloadFetcher      StreamFetcher
+	downloadMetaFetcher  download.MetaStreamFetcher
+	downloadEventEmitter func(name string, data any)
+	webPreview           WebPreviewController
 }
 
 // 保持原生能力与 Wails 注册边界集中。

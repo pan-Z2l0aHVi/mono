@@ -523,6 +523,7 @@ msgid "最小化"
 msgstr "Minimize"
 
 #: src/components/WindowsTitleBar.vue
+#: src/web-preview/WebPreviewApp.vue
 msgid "还原"
 msgstr "Restore"
 
@@ -983,10 +984,8 @@ msgstr "Add note"
 msgid "删除资源"
 msgstr "Delete Resource"
 
-#: src/components/library/PreviewDrawer.vue
-#: src/components/library/PreviewDrawer.vue
-msgid "在浏览器中打开"
-msgstr "Open in Browser"
+#~ msgid "在浏览器中打开"
+#~ msgstr "Open in Browser"
 
 #: src/components/library/PreviewDrawer.vue
 msgid "资源预览"
@@ -1045,7 +1044,6 @@ msgstr "Reset"
 #: src/components/library/PreviewDrawer.vue
 #: src/components/library/PreviewDrawer.vue
 #: src/components/library/PreviewDrawer.vue
-#: src/components/library/PreviewDrawer.vue
 msgid "正在加载预览"
 msgstr "Loading preview"
 
@@ -1062,10 +1060,8 @@ msgstr "The file may have been moved or use an unsupported codec. Try restoring 
 msgid "无法读取这个文件"
 msgstr "Unable to read this file"
 
-#. 0: `${(resource.title)}`
-#: src/components/library/PreviewDrawer.vue
-msgid "{0} 网页预览"
-msgstr "{0} webpage preview"
+#~ msgid "{0} 网页预览"
+#~ msgstr "{0} webpage preview"
 
 #: src/components/library/ResourceList.vue
 #: src/pages/library/index.vue
@@ -2542,3 +2538,15 @@ msgstr "Unable to load this page"
 #: src/web-preview/WebPreviewApp.vue
 msgid "系统浏览器打开"
 msgstr "Open in Browser"
+
+#: src/components/gallery/GalleryCard.vue
+#: src/components/library/ResourceRow.vue
+msgid "下载中"
+msgstr "Downloading"
+
+#. 0: `${(resource.title)}`
+#. 0: `${(resource.title)}`
+#: src/components/gallery/GalleryCard.vue
+#: src/components/library/ResourceRow.vue
+msgid "正在下载 {0}"
+msgstr "Downloading {0}"

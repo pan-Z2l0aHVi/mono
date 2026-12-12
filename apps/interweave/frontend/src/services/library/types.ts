@@ -185,6 +185,14 @@ export interface LibraryMediaCapabilities {
   saveThumbnail(thumbnailUrl: string, jpeg: Blob): Promise<void>
 }
 
+export interface DownloadProgressEventDTO {
+  resource_id: string
+  bytes_written: number
+  total_bytes: number
+  percent: number
+  status: 'downloading' | 'completed' | 'failed'
+}
+
 /** 订阅返回 unsubscribe；不可用的运行时返回空 disposer，调用方无需自行判空。 */
 export interface LibraryEventCapabilities {
   onFilesDropped(listener: (paths: string[]) => void): () => void
@@ -200,6 +208,8 @@ export interface LibraryEventCapabilities {
   onLibraryChanged(listener: (event: LibraryChangedEventDTO) => void): () => void
   /** 同步文件夹状态、进度与诊断信息变更事件。 */
   onSyncFolderChanged(listener: (event: SyncFolderEventDTO) => void): () => void
+  /** 网络链接资源的实时下载进度事件。 */
+  onDownloadProgress?(listener: (event: DownloadProgressEventDTO) => void): () => void
 }
 
 export interface FilePickerOptions {
@@ -249,7 +259,7 @@ export interface LibrarySystemCapabilities {
   /** 弹出系统保存对话框选择保存路径；用户取消时返回 null。 */
   chooseSavePath(options?: { filename?: string; title?: string }): Promise<string | null>
   /** 将远端网络链接流式下载到指定本地路径。 */
-  downloadURLToPath(url: string, destinationPath: string): Promise<void>
+  downloadURLToPath(url: string, destinationPath: string, resourceId?: string): Promise<void>
 }
 
 /**
@@ -385,3 +395,18 @@ export function isFileMovedEvent(value: unknown): value is FileMovedEventDTO {
 }
 
 export type { FileMovedEventDTO }
+
+/** 下载进度事件载荷守卫：字段缺失或类型不对时静默忽略。 */
+export function isDownloadProgressEvent(value: unknown): value is DownloadProgressEventDTO {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
+  const event = value as Record<string, unknown>
+  if (typeof event.resource_id !== 'string' || !event.resource_id) return false
+  if (
+    typeof event.bytes_written !== 'number' ||
+    typeof event.total_bytes !== 'number' ||
+    typeof event.percent !== 'number'
+  ) {
+    return false
+  }
+  return event.status === 'downloading' || event.status === 'completed' || event.status === 'failed'
+}

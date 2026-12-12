@@ -109,6 +109,13 @@ describe('代码卡布局（浏览器）', () => {
     const surfaceStyle = getComputedStyle(surface!)
     expect(surfaceStyle.borderTopWidth).toBe('0px')
     expect(surfaceStyle.backdropFilter).not.toBe('none')
+    const toolbar = card.querySelector<HTMLElement>('[data-codeblock-toolbar]')
+    expect(toolbar).not.toBeNull()
+    const toolbarStyle = getComputedStyle(toolbar!)
+    // 展开后未吸顶时不叠第二层玻璃背景，避免工具条发暗。
+    expect(toolbar!.hasAttribute('data-stuck')).toBe(false)
+    expect(toolbarStyle.backgroundColor).toBe('rgba(0, 0, 0, 0)')
+    expect(toolbarStyle.backdropFilter).toBe('none')
     const tooltips = Array.from(card.querySelectorAll('web-ui-tooltip'))
     expect(tooltips.length).toBeGreaterThan(0)
     expect(tooltips.every(el => el.hasAttribute('portal'))).toBe(true)

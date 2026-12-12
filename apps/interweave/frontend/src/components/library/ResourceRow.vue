@@ -3,6 +3,7 @@ import type { WebUiCheckbox, WebUiEditableText, WebUiEvent } from '@greypan/web-
 import { computed } from 'vue'
 
 import { MonoDigits } from '@/components/mono-digits'
+import type { ResourceDownloadProgress } from '@/composables/downloadProgress'
 import { isPrimaryModifier } from '@/services/runtime'
 import type { ResourceView } from '@/stores/library'
 
@@ -48,6 +49,7 @@ const props = defineProps<{
    * 不是要把行内控件也一并藏起来。
    */
   tabbable: boolean
+  downloadProgress?: ResourceDownloadProgress | null
 }>()
 
 const sourcesCountSuffix = computed(() => ' 个来源')
@@ -71,6 +73,13 @@ const thumbnailPreviewable = computed(
 
 const source = computed(() => primarySource(props.resource))
 const size = computed(() => formatSize(props.resource.sizeBytes))
+const downloadProgressLabel = computed(() => {
+  const progress = props.downloadProgress
+  if (!progress) return ''
+  if (progress.percent !== null) return `${progress.percent}%`
+  if (progress.bytesWritten > 0) return formatSize(progress.bytesWritten)
+  return '下载中'
+})
 const resourceNameClass = computed(() => [
   'min-w-0 flex-1 text-sm font-medium leading-snug',
   props.resource.available ? 'text-(--wui-color-text)' : 'text-(--wui-color-text-disabled) line-through'
@@ -242,6 +251,27 @@ function handleNameChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
           ><MonoDigits :text="resource.sources.length" whole />{{ sourcesCountSuffix }}</span
         >
       </div>
+    </div>
+
+    <div
+      v-if="downloadProgress"
+      data-resource-download-progress
+      class="flex shrink-0 items-center gap-2 rounded-full bg-(--wui-color-accent)/10 px-2.5 py-1 text-xs font-medium text-(--wui-color-accent)"
+      role="progressbar"
+      :aria-valuenow="downloadProgress.percent ?? undefined"
+      aria-valuemin="0"
+      aria-valuemax="100"
+      :aria-label="`正在下载 ${resource.title}`"
+    >
+      <span class="relative h-1.5 w-16 overflow-hidden rounded-full bg-(--wui-color-accent)/20">
+        <span
+          v-if="downloadProgress.percent !== null"
+          class="block h-full rounded-full bg-(--wui-color-accent) transition-[width] duration-150 ease-out"
+          :style="{ width: `${downloadProgress.percent}%` }"
+        />
+        <span v-else class="block h-full w-1/2 animate-pulse rounded-full bg-(--wui-color-accent)" />
+      </span>
+      <MonoDigits :text="downloadProgressLabel" whole class="min-w-[3ch] text-right text-[11px] leading-none" />
     </div>
 
     <div v-if="resource.tags.length" class="flex max-w-[25%] flex-wrap justify-end gap-1.5">

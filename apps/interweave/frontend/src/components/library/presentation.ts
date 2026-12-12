@@ -396,6 +396,16 @@ function extractExtension(filename: string): string {
   return /^\.[a-zA-Z0-9]{1,12}$/.test(ext) ? ext : ''
 }
 
+function isKnownFileExtension(ext: string): boolean {
+  const key = ext.replace(/^\./, '').toLowerCase()
+  return Object.hasOwn(EXTENSION_KIND_MAP, key)
+}
+
+function extractKnownExtension(filename: string): string {
+  const ext = extractExtension(filename)
+  return ext && isKnownFileExtension(ext) ? ext : ''
+}
+
 function extractQueryExtension(rawUrl: string): string {
   try {
     const parsed = new URL(rawUrl)
@@ -416,15 +426,15 @@ function extractQueryExtension(rawUrl: string): string {
  */
 export function suggestedDownloadFilename(resource: ResourceView, source: ResourceSourceView): string {
   const urlBase = extractUrlBasename(source.location)
-  const urlExt = extractExtension(urlBase) || extractQueryExtension(source.location)
+  const urlExt = extractKnownExtension(urlBase) || extractQueryExtension(source.location)
   const cleanTitle = sanitizeFilenameSegment(resource.title)
   if (cleanTitle) {
-    if (extractExtension(cleanTitle)) return cleanTitle
+    if (extractKnownExtension(cleanTitle)) return cleanTitle
     if (urlExt) return `${cleanTitle}${urlExt}`
     return resource.kind === 'web' ? `${cleanTitle}.html` : cleanTitle
   }
   if (urlBase) {
-    return extractExtension(urlBase) || !urlExt ? urlBase : `${urlBase}${urlExt}`
+    return extractKnownExtension(urlBase) || !urlExt ? urlBase : `${urlBase}${urlExt}`
   }
   return resource.kind === 'web' ? 'page.html' : `download${urlExt}`
 }
