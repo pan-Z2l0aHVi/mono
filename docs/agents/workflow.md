@@ -37,7 +37,7 @@
   bash scripts/workflow/commit.sh <type> <scope> "<subject>" --dry
   ```
 - **推送前变基 `origin/main`**：
-  - **首次推送新分支前**：提交完成后执行 `git fetch origin main && git rebase origin/main`，推送时由 `.vite-hooks/pre-push` 自动执行[`推送前本地门禁`](./verification.md#推送前本地门禁由-vite-hookspre-push-自动执行)，保证基线最新、提交线性且验证覆盖最终待推树。
+  - **首次推送新分支前**：提交完成后执行 `git fetch origin main && git rebase origin/main`，推送时由 `.vite-hooks/pre-push` 自动执行[`推送前本地门禁`](./verification.md#推送前本地门禁由-vite-hookspre-push-自动执行)（含只读基线新鲜度守卫兜底，落后于远端 `main` 时 fail-fast 阻断），保证基线最新、提交线性且验证覆盖最终待推树。
   - **已推送分支再推送（含 PR 自动跟进闭环）**：在既有 PR 上仅追加提交时常规追加推送；若因 `origin/main` 前进需要变基，按上方「需逐次用户明确授权」取得用户同意后执行 `git fetch origin main && git rebase origin/main`，通过 `pre-push` 门禁后再使用 `--force-with-lease` 推送。
 - **署名**：由 agent 创建的 commit 使用实际执行体的官方名称与邮箱（用户显式指定时优先）；不捏造邮箱、不冒用其他 agent、不改写 Git 配置。`Co-authored-by` 只记录实际参与的 agent。
-- **Hooks 与 fixer**：pre-commit 先执行 `vp staged --no-concurrent`（按根 `vite.config.ts` 的 `staged` 配置对暂存文件自动修复格式化/lint 并阻断 `cspell` 拼写错误），再执行 `check-pre-commit`（仓级策略校验，会先构建 `@greypan/monorepo-kit` 产物）；`fix-code` 可能改写多文件但**不会自动暂存**，运行后核对 diff 再只暂存预期文件。缺 hook dispatcher 时运行 `node scripts/maintenance/install-git-hooks.mjs`。**严禁**使用 `--no-verify`、`--no-gpg-sign`、`HUSKY=0`、`VP_GIT_HOOKS=0`、`VITE_GIT_HOOKS=0` 绕过检查。
+- **Hooks 与 fixer**：pre-commit 先执行 `vp staged --no-concurrent`（按根 `vite.config.ts` 的 `staged` 配置对暂存文件自动修复格式化/lint 并阻断 `cspell` 拼写错误），再执行 `check-pre-commit`（仓级策略校验，会先构建 `@greypan/monorepo-kit` 产物）；`fix-code` 可能改写多文件但**不会自动暂存**，运行后核对 diff 再只暂存预期文件。缺 hook dispatcher 时运行 `node scripts/maintenance/install-git-hooks.mjs`。**严禁**使用 `--no-verify`、`--no-gpg-sign`、`HUSKY=0`、`VP_GIT_HOOKS=0`、`VITE_GIT_HOOKS=0` 绕过检查，且**严禁 Agent 擅自启用 `PRE_PUSH_ALLOW_STALE_BASE=1`**（仅限用户显式授权的 stacked PR / hotfix / backport 等合法非 `main` 基线分支）。

@@ -22,7 +22,8 @@ function runCmd(cmd, args, options = {}) {
     cwd: options.cwd,
     env: options.env ?? process.env,
     encoding: 'utf8',
-    stdio: options.inherit ? 'inherit' : 'pipe'
+    stdio: options.inherit ? 'inherit' : 'pipe',
+    ...(options.timeout !== undefined ? { timeout: options.timeout } : {})
   })
 }
 
@@ -77,6 +78,234 @@ export function resolveDefaultBase(cwd, remoteName = 'origin') {
     if (resolved) return candidate
   }
   return null
+}
+
+export function extractDefaultBranchName(defaultBase, remoteName = 'origin') {
+  if (typeof defaultBase !== 'string') return 'main'
+  const trimmed = defaultBase.trim()
+  if (!trimmed) return 'main'
+
+  const prefixes = []
+  if (remoteName) prefixes.push(`refs/remotes/${remoteName}/`)
+  prefixes.push('refs/remotes/origin/')
+  if (remoteName) prefixes.push(`${remoteName}/`)
+  prefixes.push('origin/', 'refs/heads/')
+
+  for (const prefix of prefixes) {
+    if (trimmed.startsWith(prefix)) {
+      return trimmed.slice(prefix.length) || 'main'
+    }
+  }
+  return trimmed
+}
+
+function isNamedRemoteTrackingBase(remoteName, defaultBase, defaultBranch) {
+  if (!remoteName) return false
+  if (/^(?:https?:\/\/|ssh:\/\/|git:\/\/|file:\/\/|git@|\/|\.\.?\/)/.test(remoteName) || remoteName.includes(':')) {
+    return false
+  }
+  return (
+    defaultBase === `${remoteName}/${defaultBranch}` || defaultBase === `refs/remotes/${remoteName}/${defaultBranch}`
+  )
+}
+
+function isFirstPushRef(remoteSha) {
+  return !remoteSha || remoteSha === ZERO_SHA
+}
+
+function resolveRemoteBranchSha(cwd, remoteName, branchName, options = {}) {
+  const { timeoutMs = 3000, env = process.env } = options
+  const queryEnv = {
+    ...env,
+    GIT_TERMINAL_PROMPT: '0',
+    GCM_INTERACTIVE: 'never',
+    SSH_ASKPASS_REQUIRE: 'never'
+  }
+  if (!env?.GIT_SSH_COMMAND && !env?.GIT_SSH) {
+    const sshConfigRes = runCmd('git', ['config', '--get', 'core.sshCommand'], { cwd, env })
+    const hasCoreSshCommand = sshConfigRes.status === 0 && Boolean((sshConfigRes.stdout || '').trim())
+    if (!hasCoreSshCommand) {
+      queryEnv.GIT_SSH_COMMAND = 'ssh -o BatchMode=yes'
+    }
+  }
+
+  const targetRef = `refs/heads/${branchName}`
+  const res = runCmd('git', ['ls-remote', '--heads', remoteName, targetRef], {
+    cwd,
+    env: queryEnv,
+    timeout: timeoutMs
+  })
+  if (res.error || res.status !== 0) return null
+
+  for (const rawLine of (res.stdout || '').split(/\r?\n/)) {
+    const line = rawLine.trim()
+    if (!line) continue
+    const cols = line.split(/\s+/)
+    if (cols.length >= 2 && cols[1] === targetRef && /^[0-9a-f]{40}$/i.test(cols[0])) {
+      return cols[0].toLowerCase()
+    }
+  }
+  return null
+}
+
+function checkAncestorStatus(cwd, ancestorSha, descendantSha, env = process.env) {
+  const catRes = runCmd('git', ['cat-file', '-e', `${ancestorSha}^{commit}`], { cwd, env })
+  if (catRes.error || catRes.status === null) {
+    return {
+      status: 'error',
+      stderr: (catRes.stderr || catRes.error?.message || 'git cat-file failed').trim()
+    }
+  }
+  if (catRes.status !== 0) {
+    return { status: 'behind' }
+  }
+
+  const mbRes = runCmd('git', ['merge-base', '--is-ancestor', ancestorSha, descendantSha], { cwd, env })
+  if (mbRes.status === 0) return { status: 'up-to-date' }
+  if (mbRes.status === 1) return { status: 'behind' }
+  return {
+    status: 'error',
+    stderr: (mbRes.stderr || mbRes.error?.message || `git merge-base exited with status ${mbRes.status}`).trim()
+  }
+}
+
+export function evaluateBaseFreshness({
+  remoteName = 'origin',
+  defaultBase,
+  defaultBranch = 'main',
+  remoteRef,
+  remoteSha,
+  targetBaseSha,
+  targetSource = 'local',
+  ancestorStatus,
+  ancestorError,
+  isCiReleaseBranch = false,
+  allowStaleBase = false
+}) {
+  if (isCiReleaseBranch || remoteRef === `refs/heads/${defaultBranch}`) {
+    return { action: 'skip', warnings: [] }
+  }
+  if (allowStaleBase) {
+    return {
+      action: 'skip',
+      warnings: ['pre-push: warning: skipping base freshness check (PRE_PUSH_ALLOW_STALE_BASE=1).']
+    }
+  }
+  if (ancestorStatus === 'error') {
+    return {
+      action: 'pass',
+      warnings: [
+        `pre-push: warning: unable to verify base freshness against ${defaultBase} (${ancestorError || 'git error'}); continuing push.`
+      ]
+    }
+  }
+  if (ancestorStatus === 'up-to-date') {
+    return { action: 'pass', warnings: [] }
+  }
+
+  const shortSha =
+    typeof targetBaseSha === 'string' && targetBaseSha.length >= 7
+      ? targetBaseSha.slice(0, 7)
+      : targetBaseSha || 'unknown'
+
+  if (!isFirstPushRef(remoteSha)) {
+    return {
+      action: 'notice',
+      warnings: [],
+      message: `pre-push: notice: branch is behind local ${defaultBase} (${shortSha}); continuing incremental push (no action needed; PR auto-update queue will align ${defaultBranch}).`
+    }
+  }
+
+  const isLocalFallback = targetSource === 'local'
+  const behindLabel = isLocalFallback
+    ? `${defaultBase} (${shortSha}, local fallback)`
+    : `${remoteName}/${defaultBranch} (${shortSha})`
+  const rebaseCmd = isLocalFallback
+    ? `git rebase ${defaultBase}`
+    : isNamedRemoteTrackingBase(remoteName, defaultBase, defaultBranch)
+      ? `git fetch ${remoteName} ${defaultBranch} && git rebase ${remoteName}/${defaultBranch}`
+      : `git fetch ${remoteName} ${defaultBranch} && git rebase FETCH_HEAD`
+
+  return {
+    action: 'block',
+    warnings: [],
+    message: [
+      `pre-push: new branch is behind ${behindLabel}.`,
+      `Run \`${rebaseCmd}\` before your first push.`,
+      `(Only for intentional non-${defaultBranch} base such as stacked PR/hotfix: PRE_PUSH_ALLOW_STALE_BASE=1)`
+    ].join('\n')
+  }
+}
+
+export function checkBaseFreshness({
+  cwd,
+  remoteName = 'origin',
+  defaultBase,
+  localSha,
+  remoteRef,
+  remoteSha,
+  isCiReleaseBranch = false,
+  env = process.env,
+  timeoutMs = 3000
+}) {
+  const defaultBranch = extractDefaultBranchName(defaultBase, remoteName)
+  const allowStaleBase = env?.PRE_PUSH_ALLOW_STALE_BASE === '1'
+  const baseContext = {
+    remoteName,
+    defaultBase,
+    defaultBranch,
+    remoteRef,
+    remoteSha,
+    isCiReleaseBranch,
+    allowStaleBase
+  }
+
+  if (isCiReleaseBranch || remoteRef === `refs/heads/${defaultBranch}` || allowStaleBase) {
+    return evaluateBaseFreshness(baseContext)
+  }
+
+  const warnings = []
+  let targetBaseSha = null
+  let targetSource = 'local'
+
+  if (isFirstPushRef(remoteSha)) {
+    const remoteBranchSha = resolveRemoteBranchSha(cwd, remoteName, defaultBranch, { timeoutMs, env })
+    if (remoteBranchSha) {
+      targetBaseSha = remoteBranchSha
+      targetSource = 'remote'
+    } else {
+      warnings.push(
+        `pre-push: warning: unable to query ${remoteName}/${defaultBranch} (offline or timeout); falling back to local ${defaultBase}.`
+      )
+    }
+  }
+
+  if (!targetBaseSha) {
+    const localRes = runCmd('git', ['rev-parse', '--verify', '--quiet', `${defaultBase}^{commit}`], { cwd, env })
+    if (localRes.error || localRes.status !== 0 || !(localRes.stdout || '').trim()) {
+      const errDetail = (localRes.stderr || localRes.error?.message || `cannot resolve ${defaultBase}`).trim()
+      const fallbackResult = evaluateBaseFreshness({
+        ...baseContext,
+        targetBaseSha: null,
+        targetSource: 'local',
+        ancestorStatus: 'error',
+        ancestorError: errDetail
+      })
+      return { ...fallbackResult, warnings: [...warnings, ...fallbackResult.warnings] }
+    }
+    targetBaseSha = localRes.stdout.trim()
+    targetSource = 'local'
+  }
+
+  const ancestor = checkAncestorStatus(cwd, targetBaseSha, localSha, env)
+  const result = evaluateBaseFreshness({
+    ...baseContext,
+    targetBaseSha,
+    targetSource,
+    ancestorStatus: ancestor.status,
+    ancestorError: ancestor.stderr
+  })
+  return { ...result, warnings: [...warnings, ...result.warnings] }
 }
 
 export function resolveIncrementalBase(cwd, localSha, remoteSha, defaultBase) {
@@ -284,6 +513,27 @@ function main() {
     process.exit(1)
   }
 
+  const isCiReleaseBranch = process.env.CI === 'true' && remoteRef === 'refs/heads/changeset-release/main'
+  const freshness = checkBaseFreshness({
+    cwd: repoRoot,
+    remoteName,
+    defaultBase,
+    localSha,
+    remoteRef,
+    remoteSha,
+    isCiReleaseBranch
+  })
+  for (const warning of freshness.warnings) {
+    process.stderr.write(`${warning}\n`)
+  }
+  if (freshness.action === 'block') {
+    process.stderr.write(`${freshness.message}\n`)
+    process.exit(1)
+  }
+  if (freshness.action === 'notice' && freshness.message) {
+    process.stderr.write(`${freshness.message}\n`)
+  }
+
   const incBase = resolveIncrementalBase(repoRoot, localSha, remoteSha, defaultBase)
   const diffRaw = runGit(['diff', '--name-only', `${incBase}..${localSha}`], repoRoot, {
     strict: true
@@ -301,7 +551,6 @@ function main() {
   }
 
   const routing = classifyChangedFiles(changedFiles, repoRoot, incBase, localSha)
-  const isCiReleaseBranch = process.env.CI === 'true' && remoteRef === 'refs/heads/changeset-release/main'
 
   // Step 1: check-changeset (always fixed against defaultBase) + check-policy
   if (!isCiReleaseBranch) {
