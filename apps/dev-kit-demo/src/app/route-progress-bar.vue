@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { toast } from '@greypan/web-ui'
+import { toast } from '@greypan/web-ui/components/toast'
 import { onScopeDispose, shallowRef } from 'vue'
 
 import { routeProgress } from '@/router/progress'

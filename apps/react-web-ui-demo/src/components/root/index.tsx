@@ -15,7 +15,8 @@ import {
   NAV_SECTIONS,
   type NavSectionId
 } from '@greypan/doc-demo-kit/web-ui-catalog'
-import { toast, type WebUiCollapse, type WebUiSelect } from '@greypan/web-ui'
+import type { WebUiCollapse, WebUiSelect } from '@greypan/web-ui'
+import { toast } from '@greypan/web-ui/components/toast'
 import {
   icOutlineMotionPhotosOff,
   lucideChevronRight,

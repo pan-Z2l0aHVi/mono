@@ -54,6 +54,8 @@ import '@greypan/web-ui/components/button'
 import '@greypan/web-ui/components/input'
 ```
 
+按需加载时，命令式 API（如 `toast`、`imagePreview`、`shake`）也应从对应的 `@greypan/web-ui/components/*` 子路径导入；直接从根入口 `@greypan/web-ui` 做值导入会因组件注册副作用拉入全量组件（`import type` 纯类型导入不受影响）。在 Vite 8+（Rolldown）项目中，还可配合 `@greypan/web-ui/vite` 导出的 `webUiCodeSplittingGroups()` 收拢共享基础块。
+
 ### 框架版本支持说明
 
 框架对 custom element 的支持程度取决于框架本身的版本能力，而不是本包限制了 React 19 或 Vue 3.5。

@@ -54,6 +54,8 @@ import '@greypan/web-ui/components/button'
 import '@greypan/web-ui/components/input'
 ```
 
+When using on-demand imports, also import imperative APIs (such as `toast`, `imagePreview`, and `shake`) from their `@greypan/web-ui/components/*` subpaths—value imports from the root `@greypan/web-ui` barrel pull in all component registrations via side effects (`import type` is unaffected). For Vite 8+ (Rolldown) projects, `@greypan/web-ui/vite` also exports `webUiCodeSplittingGroups()` to consolidate shared runtime chunks.
+
 ### Framework version support
 
 How a custom element receives properties and emits events depends on the host framework version, not a restriction of this package.

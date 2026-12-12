@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
-import { toast, type WebUiDialog } from '@greypan/web-ui'
+import type { WebUiDialog } from '@greypan/web-ui'
+import { toast } from '@greypan/web-ui/components/toast'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'

@@ -1,4 +1,4 @@
-import { toast } from '@greypan/web-ui'
+import { toast } from '@greypan/web-ui/components/toast'
 import { useEffect, useSyncExternalStore } from 'react'
 
 import { routeProgress } from '@/router/progress'

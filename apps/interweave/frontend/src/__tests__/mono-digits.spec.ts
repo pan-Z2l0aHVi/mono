@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { toast } from '@greypan/web-ui'
+import { toast } from '@greypan/web-ui/components/toast'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, type App as VueApp } from 'vue'

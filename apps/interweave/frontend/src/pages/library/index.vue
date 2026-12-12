@@ -1,12 +1,7 @@
 <script setup lang="ts">
-import {
-  toast,
-  imagePreview,
-  type ImagePreviewHandle,
-  type WebUiEditableText,
-  type WebUiEvent,
-  type WebUiTextarea
-} from '@greypan/web-ui'
+import type { ImagePreviewHandle, WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
+import { imagePreview } from '@greypan/web-ui/components/image-preview'
+import { toast } from '@greypan/web-ui/components/toast'
 import { useElementSize } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import {

@@ -1,14 +1,8 @@
 import '@/assets/global.css'
 
 import { setViewport } from '@greypan/doc-demo-kit/testing/viewport'
-import {
-  toast,
-  type WebUiIcon,
-  type WebUiToast,
-  type WebUiButton,
-  type WebUiInput,
-  type WebUiSelect
-} from '@greypan/web-ui'
+import type { WebUiIcon, WebUiToast, WebUiButton, WebUiInput, WebUiSelect } from '@greypan/web-ui'
+import { toast } from '@greypan/web-ui/components/toast'
 import {
   lucideContrast,
   lucideMoon,

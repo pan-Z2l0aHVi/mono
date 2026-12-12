@@ -9,7 +9,7 @@ import type {
   WebUiSlider,
   WebUiSwitch
 } from '@greypan/web-ui'
-import { toast } from '@greypan/web-ui'
+import { toast } from '@greypan/web-ui/components/toast'
 import { lucideRefreshCw } from '@greypan/web-ui/icons'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { storeToRefs } from 'pinia'

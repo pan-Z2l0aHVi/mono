@@ -8,7 +8,7 @@ import { tsToJs } from '@greypan/doc-demo-kit/ts-to-js'
 import { mdToMetaTheme, mdToMeta, type MdToMetaOptions } from '@greypan/md-to-meta/vite'
 import { devHttpsPlugin, testPorts } from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
-import { webUiOptimizeDeps } from '@greypan/web-ui/vite'
+import { webUiCodeSplittingGroups, webUiOptimizeDeps } from '@greypan/web-ui/vite'
 import tailwindcss from '@tailwindcss/vite'
 import legacy from '@vitejs/plugin-legacy'
 import vue from '@vitejs/plugin-vue'
@@ -80,9 +80,14 @@ export default defineConfig({
     include: [...webUiOptimizeDeps, 'pinia']
   },
   build: {
-    rollupOptions: {
+    rolldownOptions: {
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url))
+      },
+      output: {
+        codeSplitting: {
+          groups: webUiCodeSplittingGroups()
+        }
       }
     }
   },
