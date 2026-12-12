@@ -423,7 +423,7 @@ dialog.is-dragging .wui-drawer-drag-zone {
 }
 
 .wui-drawer-body {
-  --wui-internal-glass-shadow: var(--wui-shadow-overlay, 2px 16px 40px rgb(0 0 0 / 0.4));
+  --wui-glass-shadow: var(--wui-shadow-overlay, 2px 16px 40px rgb(0 0 0 / 0.4));
   --wui-glass-corner-radius: var(--wui-drawer-radius, var(--wui-radius-overlay, 28px));
   display: flex;
   flex-direction: column;

@@ -34,7 +34,7 @@ const INSTALL_COMMANDS = [
 const PRODUCT_NAME = 'Web UI'
 const LOGO_ALT = 'Bo Logo'
 
-// 精选模式展示 16 张卡（4 组 × 4 张：core=general+layout、form、display、feedback），在 sm:grid-cols-2 与 lg:grid-cols-4 下不留孤行。
+// 精选模式展示 16 张卡（4 组 × 4 张：core=general+layout、form、display、feedback），在 sm:grid-cols-2 与 2xl:grid-cols-3 下提供更宽的卡片阅读宽度。
 const FEATURED_COMPONENT_PATHS = new Set([
   '/components/button',
   '/components/icon',
@@ -202,7 +202,7 @@ function Home() {
           <span className="text-xs text-(--wui-color-text-tertiary)">{showAll ? '全部组件' : '精选组件'}</span>
         </div>
 
-        <div data-testid="home-quick-links-grid" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div data-testid="home-quick-links-grid" className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-6">
           {quickLinkGroups.map(group => (
             <Fragment key={group.id}>
               <div className="col-span-full flex flex-col items-start gap-y-2 pt-4 first:pt-0">

@@ -35,7 +35,7 @@ const INSTALL_COMMANDS = [
   }
 }))
 
-// 精选模式展示 16 张卡（4 组 × 4 张：core=general+layout、form、display、feedback），在 sm:grid-cols-2 与 lg:grid-cols-4 下不留孤行。
+// 精选模式展示 16 张卡（4 组 × 4 张：core=general+layout、form、display、feedback），在 sm:grid-cols-2 与 2xl:grid-cols-3 下提供更宽的卡片阅读宽度。
 const FEATURED_COMPONENT_PATHS = new Set([
   '/components/button',
   '/components/icon',
@@ -213,7 +213,7 @@ const logoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
         <span class="text-xs text-(--wui-color-text-tertiary)">{{ showAll ? '全部组件' : '精选组件' }}</span>
       </div>
 
-      <div data-testid="home-quick-links-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div data-testid="home-quick-links-grid" class="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-6">
         <template v-for="group in quickLinkGroups" :key="group.id">
           <div class="col-span-full flex flex-col items-start gap-y-2 pt-4 first:pt-0">
             <h2 class="text-[20px] font-semibold text-(--wui-color-text)">{{ group.title() }}</h2>

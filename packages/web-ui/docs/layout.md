@@ -529,7 +529,7 @@ Both the color scrim and blur layer extend `28px` downward (`--wui-glow-overhang
 
 It never extends horizontally beyond the header box, while the vertical tail blends content within `28px` below the header.
 
-It can be tuned through `--wui-glow-overhang`, `--wui-glow-fade`, `--wui-glow-blur`, `--wui-glow-gradient`, and `--wui-glow-gradient-direction`; setting `--wui-glow-gradient: none` keeps only the blur.
+It can be tuned through `--wui-glow-overhang`, `--wui-glow-fade`, `--wui-glow-blur`, `--wui-glow-inset`, `--wui-glow-direction`, `--wui-glow-gradient`, and `--wui-glow-gradient-direction`; setting `--wui-glow-gradient: none` keeps only the blur.
 
 See the Classes section of the package README for the full token table.
 

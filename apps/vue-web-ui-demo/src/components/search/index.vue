@@ -56,7 +56,7 @@ function onInput(event: WebUiEvent<WebUiInput, 'input'>) {
 <template>
   <div class="relative min-w-0" @keydown="controller.handleKeydown">
     <web-ui-tooltip v-if="!open" content="搜索" portal>
-      <web-ui-button icon variant="glass" aria-label="搜索" @click="controller.openSearch()">
+      <web-ui-button icon aria-label="搜索" @click="controller.openSearch()">
         <web-ui-icon :icon="lucideSearch" />
       </web-ui-button>
     </web-ui-tooltip>

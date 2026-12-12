@@ -35,7 +35,7 @@ const containerSizeClass = computed(() => {
       <web-ui-icon slot="icon" :icon="icon" :size="40" />
       <ConvergeButton v-if="actionLabel" slot="action" variant="primary" @click="emit('action')">
         <template #suffix>
-          <web-ui-icon :icon="lucideArrowRight" :size="16" />
+          <web-ui-icon :icon="lucideArrowRight" />
         </template>
         {{ actionLabel }}
       </ConvergeButton>

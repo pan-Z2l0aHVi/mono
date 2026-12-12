@@ -42,8 +42,7 @@ const playMetrics = computed(() => AUDIO_PLAY_METRICS[props.cardSize])
       </template>
       <web-ui-button
         icon
-        variant="glass"
-        class="relative z-[1] [--wui-button-color:var(--wui-color-accent)] [--wui-icon-color:var(--wui-color-accent)]"
+        class="relative z-[1] [--wui-button-color:var(--wui-color-accent)]"
         :style="{
           '--wui-control-size': `${playMetrics.button}px`,
           '--wui-button-width': `${playMetrics.button}px`

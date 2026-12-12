@@ -1024,7 +1024,7 @@ const meta = [
     ]
   },
   { label: 'h3', id: 'section-29', content: "Glass effect notes" },
-  { label: 'p', content: "<code>--wui-glass-brightness</code> is <code>1.06</code> in light mode and <code>1.02</code> in dark mode." },
+  { label: 'p', content: "<code>--wui-glass-brightness</code> is <code>1.06</code> in light mode and <code>1.02</code> in dark mode; <code>--wui-glass-shadow</code> defaults to <code>--wui-shadow-glass</code> and can be overridden on an individual <code>.wui-glass</code> element to customize its outer shadow without affecting inset highlights or nested glass surfaces." },
   { label: 'p', content: "<code>--wui-glass-corner-radius</code> defaults to <code>32px</code>. Non-pill glass surfaces override it with their own semantic radius (<code>--wui-radius-menu</code> for menus, popovers, tooltips, and toasts; <code>calc(var(--wui-control-size) / 2)</code> for <code>textarea</code>, unaffected by <code>--wui-radius-menu</code>; <code>--wui-radius-overlay</code> for modal overlays; and <code>--wui-drawer-radius</code> for the drawer), so the diagonal stroke light and shade follow the token override." },
   { label: 'p', content: "Pill controls are the exception: the light and shade gradient needs physical dimensions, so they keep using a finite radius derived from the control's actual size." },
   { label: 'h3', id: 'section-30', content: "Internal tokens" },

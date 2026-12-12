@@ -65,7 +65,7 @@ export function Search({
     <div className="relative min-w-0" onKeyDown={event => controller.handleKeydown(event.nativeEvent)}>
       {!open ? (
         <web-ui-tooltip content="搜索" portal>
-          <web-ui-button icon variant="glass" aria-label="搜索" onClick={() => controller.openSearch()}>
+          <web-ui-button icon aria-label="搜索" onClick={() => controller.openSearch()}>
             <web-ui-icon icon={lucideSearch} />
           </web-ui-button>
         </web-ui-tooltip>

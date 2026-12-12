@@ -109,7 +109,7 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
         :key="feature.id"
         class="flex min-w-0 items-center justify-start gap-2 px-1.5 py-1.5 text-left text-sm text-(--wui-color-text-secondary)"
       >
-        <web-ui-icon :icon="feature.icon" class="shrink-0 text-(--wui-color-accent)" :size="16"></web-ui-icon>
+        <web-ui-icon :icon="feature.icon" class="shrink-0 text-(--wui-color-accent)"></web-ui-icon>
         <span class="font-medium text-(--wui-color-text)">{{ feature.label() }}</span>
       </div>
     </div>
@@ -295,7 +295,7 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
 
     <section class="w-full" aria-label="模块清单">
       <div class="mb-8 flex items-center justify-center gap-2 text-sm font-semibold text-(--wui-color-text-secondary)">
-        <web-ui-icon :icon="lucideLayoutGrid" :size="16"></web-ui-icon>
+        <web-ui-icon :icon="lucideLayoutGrid"></web-ui-icon>
         模块清单
       </div>
 

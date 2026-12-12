@@ -507,7 +507,7 @@ const open = ref(false)
 
 横向不越出头部盒，纵向尾巴自然融合头部下方 `28px` 内的内容。
 
-可通过 `--wui-glow-overhang`、`--wui-glow-fade`、`--wui-glow-blur`、`--wui-glow-gradient` 与 `--wui-glow-gradient-direction` 调整；设为 `--wui-glow-gradient: none` 只保留模糊。
+可通过 `--wui-glow-overhang`、`--wui-glow-fade`、`--wui-glow-blur`、`--wui-glow-inset`、`--wui-glow-direction`、`--wui-glow-gradient` 与 `--wui-glow-gradient-direction` 调整；设为 `--wui-glow-gradient: none` 只保留模糊。
 
 完整 token 表见包根 README 的 Classes 小节。
 

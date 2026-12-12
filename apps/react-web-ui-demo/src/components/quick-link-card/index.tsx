@@ -43,7 +43,7 @@ export default function QuickLinkCard({
     const visual = visualRef.current
     if (!visual) return null
     if (!baseShadowRef.current) {
-      baseShadowRef.current = getComputedStyle(visual).getPropertyValue('--wui-internal-glass-shadow').trim()
+      baseShadowRef.current = getComputedStyle(visual).getPropertyValue('--wui-glass-shadow').trim()
     }
     return visual
   }

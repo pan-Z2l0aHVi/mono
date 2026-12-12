@@ -197,7 +197,6 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
           <web-ui-tooltip v-if="!(searchOpen && mobile)" content="筛选和排序" portal>
             <web-ui-button
               icon
-              variant="glass"
               aria-label="筛选和排序"
               aria-controls="library-filter-panel"
               :aria-expanded="filterOpen"
@@ -210,13 +209,7 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
             </web-ui-button>
           </web-ui-tooltip>
           <web-ui-tooltip v-if="!searchOpen" content="搜索" portal>
-            <web-ui-button
-              ref="searchButtonRef"
-              icon
-              variant="glass"
-              aria-label="搜索"
-              @click="emit('update:searchOpen', true)"
-            >
+            <web-ui-button ref="searchButtonRef" icon aria-label="搜索" @click="emit('update:searchOpen', true)">
               <web-ui-icon :icon="lucideSearch" />
             </web-ui-button>
           </web-ui-tooltip>

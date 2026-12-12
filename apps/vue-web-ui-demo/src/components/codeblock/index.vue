@@ -156,7 +156,6 @@ const copyAnnouncement = () => (copied.value === 'idle' ? '' : copyLabel())
           <web-ui-segmented
             v-if="variants && variants.length > 1"
             :value="flavor"
-            variant="inset"
             :aria-label="switchLabel"
             class="[--wui-font-size:12px] [--wui-segmented-trigger-px:6px]"
             @input="selectFlavorFromEvent"
@@ -175,7 +174,6 @@ const copyAnnouncement = () => (copied.value === 'idle' ? '' : copyLabel())
           <web-ui-segmented
             v-else-if="nodes.length > 1"
             :value="flavor"
-            variant="inset"
             data-flavor-switch
             aria-label="示例代码框架"
             class="[--wui-font-size:12px] [--wui-segmented-trigger-px:10px]"

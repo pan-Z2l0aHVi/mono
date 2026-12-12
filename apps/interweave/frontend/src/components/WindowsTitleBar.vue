@@ -57,7 +57,7 @@ const captionButtonClass =
     <div data-window-drag aria-hidden="true" class="absolute inset-0 -z-10" @dblclick="controller.toggleMaximise" />
 
     <nav aria-label="顶部菜单" class="relative z-10 flex min-w-0 items-center gap-0.5 pl-2">
-      <web-ui-dropdown v-if="mobile" placement="bottom-start">
+      <web-ui-dropdown v-if="mobile">
         <button
           slot="trigger"
           type="button"
@@ -77,7 +77,6 @@ const captionButtonClass =
         <web-ui-dropdown
           v-for="topItem in menuItems"
           :key="topItem.label"
-          placement="bottom-start"
           data-windows-top-menu
           @open-change="handleTopMenuOpenChange"
           @pointerenter="handleTopMenuPointerEnter"

@@ -284,7 +284,7 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
     closable
     aria-dialog-label="设置"
     :aria-close-label="webUiCloseLabel()"
-    class="[--wui-dialog-width:min(90vw,480px)] [--wui-dialog-inline-padding:20px] [--wui-dialog-padding:initial] [--wui-dialog-padding-top:20px] [--wui-dialog-padding-bottom:14px] [--wui-dialog-desc-focus-padding:6px] [--wui-dialog-desc-gap:6px] [--wui-dialog-max-height:max(0px,calc(min(90vh,520px)_-_108px))]"
+    class="[--wui-dialog-width:min(90vw,480px)] [--wui-dialog-padding-top:20px] [--wui-dialog-padding-bottom:14px] [--wui-dialog-desc-focus-padding:6px] [--wui-dialog-desc-gap:6px] [--wui-dialog-max-height:max(0px,calc(min(90vh,520px)_-_108px))]"
     @open-change="handleOpenChange"
   >
     <h2 slot="header" class="m-0 font-semibold text-(--wui-color-text)">设置</h2>
@@ -424,7 +424,6 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
                       :value="mcpPortDraft"
                       :min="1024"
                       :max="65535"
-                      :step="1"
                       aria-label="MCP 端口"
                       class="[--wui-input-width:136px]"
                       @input="handleMCPPortInput"

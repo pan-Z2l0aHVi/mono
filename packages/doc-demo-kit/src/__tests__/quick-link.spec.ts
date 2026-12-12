@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { fadeShadow, pointerOffset, renderTilt, resetTilt, shadowLayer, tiltEnabled } from '../tilt'
 
-const GLASS_SHADOW_PROPERTY = '--wui-internal-glass-shadow'
+const GLASS_SHADOW_PROPERTY = '--wui-glass-shadow'
 
 /** 只替身倾斜数学真正写到的 inline style；断言的是写进去的几何值。 */
 function fakeVisual() {

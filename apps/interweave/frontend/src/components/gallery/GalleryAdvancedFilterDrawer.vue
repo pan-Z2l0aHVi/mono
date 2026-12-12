@@ -185,7 +185,6 @@ function handleTagClick(tag: string) {
           <div :class="cardRowClass">
             <span class="text-sm text-(--wui-color-text)">资源来源</span>
             <web-ui-segmented
-              variant="inset"
               aria-label="来源筛选"
               class="[--wui-control-size:28px] [--wui-font-size:12px]"
               :value="filterSource"
@@ -223,7 +222,6 @@ function handleTagClick(tag: string) {
               <div :class="cardRowClass">
                 <span class="text-sm text-(--wui-color-text)">匹配方式</span>
                 <web-ui-segmented
-                  variant="inset"
                   aria-label="标签匹配模式"
                   class="[--wui-control-size:28px] [--wui-font-size:12px]"
                   :value="tagMatchMode"
@@ -237,7 +235,6 @@ function handleTagClick(tag: string) {
               <div :class="cardRowClass">
                 <span class="text-sm text-(--wui-color-text)">点选操作</span>
                 <web-ui-segmented
-                  variant="inset"
                   aria-label="标签点选操作"
                   class="[--wui-control-size:28px] [--wui-font-size:12px]"
                   :value="tagClickAction"
