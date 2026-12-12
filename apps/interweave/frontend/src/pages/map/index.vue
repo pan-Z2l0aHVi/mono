@@ -77,16 +77,15 @@ const previewOpen = ref(false)
 const detailResource = ref<ResourceView | null>(null)
 
 watch(
-  () => store.resources,
-  resources => {
-    if (previewResource.value) {
-      const fresh = resources.find(item => item.id === previewResource.value?.id)
-      if (fresh) previewResource.value = fresh
-    }
-    if (detailResource.value) {
-      const fresh = resources.find(item => item.id === detailResource.value?.id)
-      if (fresh) detailResource.value = fresh
-    }
+  () => ({
+    preview: previewResource.value
+      ? (store.resources.find(item => item.id === previewResource.value?.id) ?? null)
+      : null,
+    detail: detailResource.value ? (store.resources.find(item => item.id === detailResource.value?.id) ?? null) : null
+  }),
+  ({ preview, detail }) => {
+    if (preview && preview !== previewResource.value) previewResource.value = preview
+    if (detail && detail !== detailResource.value) detailResource.value = detail
   }
 )
 const detailOpen = ref(false)
