@@ -85,6 +85,11 @@ runs:
         sudo apt-get \
           -o "Dir::Cache::archives=${RUNNER_TEMP}/wails-apt-archives" \
           -o APT::Keep-Downloaded-Packages=true \
+          -o Dpkg::Options::="--force-unsafe-io" \
+          -o Dpkg::Options::="--path-exclude=/usr/share/doc/*" \
+          -o Dpkg::Options::="--path-include=/usr/share/doc/*/copyright" \
+          -o Dpkg::Options::="--path-exclude=/usr/share/man/*" \
+          -o Dpkg::Options::="--path-exclude=/usr/share/info/*" \
           install -y --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev
 
     - name: Prepare Wails Linux package archives for caching

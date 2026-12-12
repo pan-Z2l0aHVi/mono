@@ -18,7 +18,7 @@
     "check-context": "node scripts/checks/check-context.mjs",
     "check-pack": "node scripts/checks/check-pack.mjs",
     "check-generated-parity": "node scripts/checks/check-generated-parity.mjs",
-    "check-code": "pnpm run check-cspell && vp check && pnpm run check-go && pnpm run check-stylelint",
+    "check-code": "node scripts/checks/check-code.mjs",
     "check-go": "node scripts/checks/check-go.mjs",
     "check-stylelint": "pnpm exec stylelint --allow-empty-input \"**/*.{css,scss,less,html,vue}\"",
     "check-cspell": "pnpm exec cspell --cache --cache-strategy content --no-progress --no-must-find-files \"**/*.{js,ts,jsx,tsx,mjs,cjs,html,vue,css,less,scss,go}\"",

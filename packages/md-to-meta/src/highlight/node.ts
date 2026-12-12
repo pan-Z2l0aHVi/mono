@@ -7,9 +7,25 @@ import { codeToHtmlWithLineNumbers, framePre, plain, THEMES } from './shared'
 export { codeToHtmlWithLineNumbers, framePre, plain } from './shared'
 
 let ready: Promise<Highlighter> | undefined
+const loadedLanguages = new Map<string, Promise<boolean>>()
 
 function highlighter(): Promise<Highlighter> {
   return (ready ??= createHighlighter({ themes: Object.values(THEMES), langs: [] }))
+}
+
+function ensureLanguageLoaded(hl: Highlighter, lang: string): Promise<boolean> {
+  const existing = loadedLanguages.get(lang)
+  if (existing) return existing
+  const pending = (async () => {
+    try {
+      await hl.loadLanguage(lang as never)
+      return true
+    } catch {
+      return false
+    }
+  })()
+  loadedLanguages.set(lang, pending)
+  return pending
 }
 
 /**
@@ -20,11 +36,7 @@ export async function highlight(code: string, lang: string, file: string): Promi
   if (!lang) return plain(code)
   const highlightLang = ['npm', 'pnpm', 'bun', 'yarn'].includes(lang) ? 'bash' : lang
   const hl = await highlighter()
-  try {
-    await hl.loadLanguage(highlightLang as never)
-  } catch {
-    return plain(code)
-  }
+  if (!(await ensureLanguageLoaded(hl, highlightLang))) return plain(code)
   // 仓库文档的生成结果必须完整、可重建；分词不按机器负载截断着色。
   const framed = framePre(codeToHtmlWithLineNumbers(hl, code, highlightLang), file)
   assertHtmlPreservesSource(code, framed, file)
