@@ -359,7 +359,6 @@ msgid "代码运行沙箱"
 msgstr "Codeblock sandbox"
 
 #: src/components/codeblock/index.vue
-#: src/components/codeblock/index.vue
 msgid "重载示例"
 msgstr "Reload example"
 
@@ -414,3 +413,11 @@ msgstr "Framework-agnostic same-origin iframe codeblock sandbox: protocol core, 
 #: src/app/index.vue
 msgid "新增 codeblock-sandbox · 快速开始 →"
 msgstr "New: codeblock-sandbox · Getting started →"
+
+#: src/components/codeblock/index.vue
+msgid "已重载"
+msgstr "Reloaded"
+
+#: src/components/codeblock/index.vue
+msgid "重载失败"
+msgstr "Reload failed"

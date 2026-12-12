@@ -40,7 +40,7 @@
 
   & .wui-menu-scroll {
     overflow-y: auto;
-    max-height: 80vh;
+    max-height: 240px;
   }
 
   & .wui-menu-content {
@@ -48,10 +48,6 @@
   }
 
   &.dropdown-overlay {
-    & .wui-menu-scroll {
-      max-height: 320px;
-    }
-
     &[data-level]:not([data-level='0']) {
       z-index: var(--wui-layer-menu-nested, 1100);
     }

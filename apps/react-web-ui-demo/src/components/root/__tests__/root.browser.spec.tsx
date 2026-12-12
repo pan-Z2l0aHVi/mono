@@ -300,7 +300,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
       if (!document.querySelector('web-ui-input[aria-label="搜索页面和组件"]')) throw new Error('搜索输入框尚未出现')
     })
 
-    const outside = document.querySelector<HTMLElement>('[slot="banner"] a')
+    const outside = document.querySelector<HTMLElement>('[slot="banner"] web-ui-button:not([aria-label="关闭横幅"])')
     if (!outside) throw new Error('banner 文案未找到')
     await act(async () => {
       await userEvent.click(outside)
@@ -632,8 +632,8 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
   it('banner 关闭按钮桌面端与移动端都靠右', async () => {
     await mountAppShell()
     const banner = layoutRoot().querySelector<HTMLElement>('[slot="banner"]')
-    const button = banner?.querySelector<WebUiButton>('web-ui-button')
-    const label = banner?.querySelector<HTMLElement>('a')
+    const button = banner?.querySelector<WebUiButton>('web-ui-button[icon]')
+    const label = banner?.querySelector<WebUiButton>('web-ui-button:not([icon])')
     if (!banner || !button || !label) throw new Error('banner close button not found')
 
     // 距中线的有符号距离：靠右取按钮左边减中线，应为正；同时校验按钮与文案的垂直居中和文案居中。
@@ -962,5 +962,36 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
       firstNavLink!.getBoundingClientRect().height / 2 + paddingLeft,
       0
     )
+  })
+
+  it('侧边栏 brand 区域固定在顶部不随导航滚动', async () => {
+    await setViewport(DESKTOP_VIEWPORT.width, 420)
+    await mountAppShell()
+
+    const masthead = navRoot().querySelector<HTMLElement>('[data-brand-masthead]')
+    const viewport = navRoot().querySelector<HTMLElement>('[data-overlayscrollbars-viewport]')
+    expect(masthead).toBeTruthy()
+    expect(viewport).toBeTruthy()
+
+    // brand 区域在滚动容器之外，滚下导航后顶部位置保持不变
+    expect(viewport!.contains(masthead!)).toBe(false)
+    const beforeTop = masthead!.getBoundingClientRect().top
+    viewport!.scrollTop = 160
+    await nextFrame()
+    expect(viewport!.scrollTop).toBeGreaterThan(0)
+    expect(masthead!.getBoundingClientRect().top).toBeCloseTo(beforeTop, 1)
+  })
+
+  it('banner 文案包裹在 web-ui-button ghost 变体中', async () => {
+    await mountAppShell()
+
+    const banner = document.querySelector<HTMLElement>('[slot="banner"]')
+    expect(banner).toBeTruthy()
+    expect(banner!.querySelector('a')).toBeNull()
+
+    const actionBtn = banner!.querySelector<WebUiButton>('web-ui-button:not([aria-label="关闭横幅"])')
+    expect(actionBtn).toBeTruthy()
+    expect(actionBtn!.getAttribute('variant')).toBe('ghost')
+    expect(actionBtn!.textContent?.trim()).toContain('更新日志')
   })
 })

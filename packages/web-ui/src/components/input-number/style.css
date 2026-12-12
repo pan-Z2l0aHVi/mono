@@ -98,8 +98,16 @@ input {
      颜色在这里声明，避免占位文本落在 UA 默认色上（浅/深两档都是 #757575），
      与同系列其它控件的 secondary text token 不一致。 */
   &::placeholder {
+    overflow: hidden;
+
     font: inherit;
     color: var(--wui-color-text-placeholder, #828288);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &:placeholder-shown {
+    text-overflow: ellipsis;
   }
 
   &[type='number'] {

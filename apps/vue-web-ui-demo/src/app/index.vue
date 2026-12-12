@@ -208,12 +208,14 @@ onUnmounted(() => {
           slot="banner"
           class="grid grid-cols-[24px_minmax(0,1fr)_24px] items-center gap-2 bg-(--wui-color-accent) px-3 py-1.5 text-xs text-(--wui-color-on-accent) sm:px-4 sm:py-2 sm:text-sm"
         >
-          <RouterLink
-            to="/changelog"
-            class="col-start-2 row-start-1 text-center text-(--wui-color-on-accent) underline underline-offset-2 hover:opacity-90"
+          <web-ui-button
+            class="col-start-2 row-start-1 justify-self-center [--wui-button-color:var(--wui-color-on-accent)] [--wui-font-size:12px] sm:[--wui-font-size:14px]"
+            size="24"
+            variant="ghost"
+            @click="router.push('/changelog')"
           >
             Web UI Vue 3 · 查看更新日志 →
-          </RouterLink>
+          </web-ui-button>
           <web-ui-button
             class="col-start-3 row-start-1 justify-self-end"
             size="24"
@@ -290,19 +292,13 @@ onUnmounted(() => {
             <Search :open="searchOpen" :controls="controlsRef" @update:open="ui.setSearchOpen" />
           </div>
         </div>
-        <OverlayScrollbarsComponent
-          slot="sidebar"
-          ref="navSidebar"
-          :options="appScrollbarsOptions"
-          class="relative z-20 h-full min-h-0 overflow-y-auto p-2 mobile:p-0"
-          aria-label="应用导航"
-        >
-          <nav class="grid min-w-0 grid-cols-1 gap-1" aria-label="主导航">
+        <div slot="sidebar" class="relative z-20 flex h-full min-h-0 flex-col" aria-label="应用导航">
+          <div class="shrink-0 px-2 pt-2 pb-1 mobile:px-0 mobile:pt-0">
             <web-ui-tooltip v-if="navCollapsed" portal placement="right" content="Web UI · Vue">
               <RouterLink
                 to="/home"
                 data-brand-masthead
-                class="demo-nav-link mb-1 flex items-center justify-center rounded-xl py-2"
+                class="demo-nav-link flex items-center justify-center rounded-xl py-2"
                 aria-label="Web UI · Vue"
                 @click="closeSidebar"
               >
@@ -313,73 +309,81 @@ onUnmounted(() => {
               v-else
               to="/home"
               data-brand-masthead
-              class="demo-nav-link mb-1 flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-(--wui-color-text)"
+              class="demo-nav-link flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-(--wui-color-text)"
               @click="closeSidebar"
             >
               <img :src="brandLogoSrc" alt="" class="h-5 w-5 shrink-0 object-contain" />
               <span class="truncate">Web UI</span>
               <span class="text-xs font-normal text-(--wui-color-text-secondary)">Vue</span>
             </RouterLink>
-            <SidebarNavLink
-              to="/home"
-              label="组件总览"
-              :active="isNavActive(route.path, '/home')"
-              :collapsed="navCollapsed"
-              :item-class="NAV_ITEM_CLASS"
-              :title="navCollapsed ? undefined : '组件总览'"
-              @navigate="closeSidebar"
-            />
-            <SidebarNavLink
-              to="/getting-started"
-              label="快速开始"
-              :active="isNavActive(route.path, '/getting-started')"
-              :collapsed="navCollapsed"
-              :item-class="NAV_ITEM_CLASS"
-              :title="navCollapsed ? undefined : '快速开始'"
-              @navigate="closeSidebar"
-            />
-            <SidebarNavLink
-              to="/changelog"
-              label="更新日志"
-              :active="isNavActive(route.path, '/changelog')"
-              :collapsed="navCollapsed"
-              :item-class="NAV_ITEM_CLASS"
-              :title="navCollapsed ? undefined : '更新日志'"
-              @navigate="closeSidebar"
-            />
-            <div
-              v-for="(section, index) in NAV_SECTIONS"
-              :key="section.id"
-              role="group"
-              :aria-labelledby="`nav-section-${section.id}`"
-              class="grid gap-1"
-            >
-              <div
-                v-if="navCollapsed && index > 0"
-                class="mx-2 my-1 h-px bg-(--wui-color-border)"
-                aria-hidden="true"
-              ></div>
-              <h2 :id="`nav-section-${section.id}`" :class="[NAV_SECTION_TITLE_CLASS, navCollapsed ? 'sr-only' : '']">
-                <template v-if="section.id === 'general'">通用</template>
-                <template v-else-if="section.id === 'layout'">布局</template>
-                <template v-else-if="section.id === 'form'">表单</template>
-                <template v-else-if="section.id === 'display'">展示</template>
-                <template v-else>反馈</template>
-              </h2>
-              <SidebarComponentItem
-                v-for="item in section.items"
-                :key="item.path"
-                :item="item"
-                :pathname="route.path"
+          </div>
+          <OverlayScrollbarsComponent
+            ref="navSidebar"
+            :options="appScrollbarsOptions"
+            class="min-h-0 flex-1 overflow-y-auto px-2 pt-1 pb-2 mobile:px-0 mobile:pb-0"
+          >
+            <nav class="grid min-w-0 grid-cols-1 gap-1" aria-label="主导航">
+              <SidebarNavLink
+                to="/home"
+                label="组件总览"
+                :active="isNavActive(route.path, '/home')"
                 :collapsed="navCollapsed"
-                :expanded="Boolean(expandedGroups[item.path])"
                 :item-class="NAV_ITEM_CLASS"
-                @toggle="toggleGroup"
+                :title="navCollapsed ? undefined : '组件总览'"
                 @navigate="closeSidebar"
               />
-            </div>
-          </nav>
-        </OverlayScrollbarsComponent>
+              <SidebarNavLink
+                to="/getting-started"
+                label="快速开始"
+                :active="isNavActive(route.path, '/getting-started')"
+                :collapsed="navCollapsed"
+                :item-class="NAV_ITEM_CLASS"
+                :title="navCollapsed ? undefined : '快速开始'"
+                @navigate="closeSidebar"
+              />
+              <SidebarNavLink
+                to="/changelog"
+                label="更新日志"
+                :active="isNavActive(route.path, '/changelog')"
+                :collapsed="navCollapsed"
+                :item-class="NAV_ITEM_CLASS"
+                :title="navCollapsed ? undefined : '更新日志'"
+                @navigate="closeSidebar"
+              />
+              <div
+                v-for="(section, index) in NAV_SECTIONS"
+                :key="section.id"
+                role="group"
+                :aria-labelledby="`nav-section-${section.id}`"
+                class="grid gap-1"
+              >
+                <div
+                  v-if="navCollapsed && index > 0"
+                  class="mx-2 my-1 h-px bg-(--wui-color-border)"
+                  aria-hidden="true"
+                ></div>
+                <h2 :id="`nav-section-${section.id}`" :class="[NAV_SECTION_TITLE_CLASS, navCollapsed ? 'sr-only' : '']">
+                  <template v-if="section.id === 'general'">通用</template>
+                  <template v-else-if="section.id === 'layout'">布局</template>
+                  <template v-else-if="section.id === 'form'">表单</template>
+                  <template v-else-if="section.id === 'display'">展示</template>
+                  <template v-else>反馈</template>
+                </h2>
+                <SidebarComponentItem
+                  v-for="item in section.items"
+                  :key="item.path"
+                  :item="item"
+                  :pathname="route.path"
+                  :collapsed="navCollapsed"
+                  :expanded="Boolean(expandedGroups[item.path])"
+                  :item-class="NAV_ITEM_CLASS"
+                  @toggle="toggleGroup"
+                  @navigate="closeSidebar"
+                />
+              </div>
+            </nav>
+          </OverlayScrollbarsComponent>
+        </div>
         <div
           :class="DOC_CONTENT_CLASS"
           :style="{ '--demo-content-end-gutter': contentEndGutter(sidebarWidth, navCollapsed) }"

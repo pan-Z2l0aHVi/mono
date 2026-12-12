@@ -70,9 +70,17 @@ textarea {
   outline: none;
 
   &::placeholder {
+    overflow: hidden;
+
     /* 同 input：占位文本的排版属于控件，不在这里另写一份 */
     font: inherit;
     color: var(--wui-color-text-placeholder, #828288);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &:placeholder-shown {
+    text-overflow: ellipsis;
   }
 
   &:disabled {
