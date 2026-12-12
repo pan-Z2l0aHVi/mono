@@ -1,105 +1,74 @@
 package main
 
 import (
-	"net/http"
-	"net/http/httptest"
+	"slices"
 	"testing"
+
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/webbrowser"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
-func TestComputeWebPreviewBounds(t *testing.T) {
-	tests := []struct {
-		name                               string
-		parentX, parentY, parentW, parentH int
-		wantX, wantY, wantW, wantH         int
-		wantPositioned                     bool
-	}{
-		{
-			name:           "standard desktop window insets 40px on all four sides",
-			parentX:        100,
-			parentY:        80,
-			parentW:        1200,
-			parentH:        800,
-			wantX:          140,
-			wantY:          120,
-			wantW:          1120,
-			wantH:          720,
-			wantPositioned: true,
-		},
-		{
-			name:           "narrow window clamps to minimum width while staying centered",
-			parentX:        50,
-			parentY:        60,
-			parentW:        400,
-			parentH:        700,
-			wantX:          70,
-			wantY:          100,
-			wantW:          360,
-			wantH:          620,
-			wantPositioned: true,
-		},
-		{
-			name:           "tiny window below minimum does not exceed parent size",
-			parentX:        20,
-			parentY:        30,
-			parentW:        300,
-			parentH:        280,
-			wantX:          20,
-			wantY:          30,
-			wantW:          300,
-			wantH:          280,
-			wantPositioned: true,
-		},
-		{
-			name:           "missing parent falls back to default centered size",
-			parentX:        0,
-			parentY:        0,
-			parentW:        0,
-			parentH:        0,
-			wantX:          0,
-			wantY:          0,
-			wantW:          webPreviewDefaultWidth,
-			wantH:          webPreviewDefaultHeight,
-			wantPositioned: false,
-		},
+func TestWebPreviewWindowOptionsForPlatforms(t *testing.T) {
+	macOpts := webPreviewWindowOptionsFor("darwin", "Docs", 960, 680, 360, 320, true)
+	if macOpts.Frameless {
+		t.Fatalf("darwin preview window must use MacTitleBarHiddenInset, not Frameless")
+	}
+	if macOpts.Mac.TitleBar != application.MacTitleBarHiddenInset {
+		t.Fatalf("darwin TitleBar = %v, want MacTitleBarHiddenInset", macOpts.Mac.TitleBar)
+	}
+	if macOpts.URL != "/web-preview" || macOpts.Name != webPreviewWindowName {
+		t.Fatalf("unexpected mac URL/Name: %q / %q", macOpts.URL, macOpts.Name)
 	}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			x, y, w, h, positioned := computeWebPreviewBounds(tt.parentX, tt.parentY, tt.parentW, tt.parentH)
-			if x != tt.wantX || y != tt.wantY || w != tt.wantW || h != tt.wantH || positioned != tt.wantPositioned {
-				t.Fatalf("computeWebPreviewBounds(%d,%d,%d,%d) = (%d,%d,%d,%d,%v), want (%d,%d,%d,%d,%v)",
-					tt.parentX, tt.parentY, tt.parentW, tt.parentH,
-					x, y, w, h, positioned,
-					tt.wantX, tt.wantY, tt.wantW, tt.wantH, tt.wantPositioned,
-				)
-			}
-		})
+	winOpts := webPreviewWindowOptionsFor("windows", "Docs", 960, 680, 360, 320, false)
+	if !winOpts.Frameless || !winOpts.Windows.NonClientRegionSupport {
+		t.Fatalf("windows preview window must enable Frameless + NonClientRegionSupport")
+	}
+
+	linuxOpts := webPreviewWindowOptionsFor("linux", "Docs", 960, 680, 360, 320, true)
+	if !linuxOpts.Frameless || linuxOpts.UseApplicationMenu {
+		t.Fatalf("linux preview window must enable Frameless and disable application menu")
 	}
 }
 
-func TestBlockWebPreviewAssetServer(t *testing.T) {
-	calledNext := false
-	handler := blockWebPreviewAssetServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		calledNext = true
-		w.WriteHeader(http.StatusOK)
-	}))
-
-	blockedReq := httptest.NewRequest(http.MethodPost, "/wails/runtime", nil)
-	blockedReq.Header.Set("X-Wails-Window-Name", webPreviewWindowName)
-	blockedRec := httptest.NewRecorder()
-	handler.ServeHTTP(blockedRec, blockedReq)
-	if blockedRec.Code != http.StatusForbidden {
-		t.Fatalf("status = %d, want 403", blockedRec.Code)
+func TestActiveTabHasVisibleContent(t *testing.T) {
+	snap := webbrowser.BrowserSnapshot{
+		Visible:     true,
+		ActiveTabID: "tab-1",
+		Tabs: []webbrowser.TabState{
+			{ID: "tab-1", Status: webbrowser.TabStatusReady},
+		},
 	}
-	if calledNext {
-		t.Fatal("next handler must not be called for web-preview window")
+	if !activeTabHasVisibleContent(snap) {
+		t.Fatalf("expected ready tab content visible")
 	}
 
-	mainReq := httptest.NewRequest(http.MethodPost, "/wails/runtime", nil)
-	mainReq.Header.Set("X-Wails-Window-Name", "main")
-	mainRec := httptest.NewRecorder()
-	handler.ServeHTTP(mainRec, mainReq)
-	if mainRec.Code != http.StatusOK || !calledNext {
-		t.Fatalf("main window request should pass through, got status=%d calledNext=%v", mainRec.Code, calledNext)
+	snap.Tabs[0].Status = webbrowser.TabStatusError
+	if activeTabHasVisibleContent(snap) {
+		t.Fatalf("expected error tab to hide native child container and expose Chrome error page")
+	}
+
+	snap.Visible = false
+	snap.Tabs[0].Status = webbrowser.TabStatusReady
+	if activeTabHasVisibleContent(snap) {
+		t.Fatalf("expected hidden window to report content not visible")
+	}
+}
+
+func TestCollectBlockedPreviewOrigins(t *testing.T) {
+	got := collectBlockedPreviewOrigins(
+		"/media/source/s1",
+		"http://127.0.0.1:45678/media/source/s1",
+		"HTTP://127.0.0.1:45678/other",
+		"http://localhost:9245/",
+		"not-a-url",
+		"",
+	)
+	want := []string{
+		"http://127.0.0.1:45678",
+		"http://localhost:9245",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("collectBlockedPreviewOrigins = %v, want %v", got, want)
 	}
 }

@@ -49,6 +49,7 @@ import { canGoBack, canGoForward } from '@/composables/useHistoryNav'
 import { useLibrarySelection } from '@/composables/useLibrarySelection'
 import { useResourceActions } from '@/composables/useResourceActions'
 import { useRestoreDialogHost } from '@/composables/useRestoreDialogHost'
+import { useWebPreviewSync } from '@/composables/useWebPreviewSync'
 import { pendingWindowFileDrops, pendingWindowURLDrops } from '@/composables/windowFileDrop'
 import type { LibraryQueueItem } from '@/services/library'
 import { useLibraryStore } from '@/stores/library'
@@ -150,6 +151,7 @@ const { isLoading, loadFailed, loadResources } = eventSync
 // 页面级 overlay（详情/预览 drawer、各类 dialog）跟着壳的移动端判定走，不自己写断点。
 const { mobile } = storeToRefs(ui)
 const headerRef = ref<HTMLElement | null>(null)
+const contentRef = ref<HTMLElement | null>(null)
 const { height: headerHeight } = useElementSize(headerRef)
 const filterOpen = computed({
   get: () => ui.libraryFilterOpen,
@@ -270,6 +272,12 @@ const {
   stopResourceRename
 })
 // 标题与描述遵循同一判据，避免筛选无结果或服务未连接时出现自相矛盾的空态文案。
+useWebPreviewSync({
+  activeResourceId,
+  closeTriggers: [previewOpen, detailOpen, selectionMode],
+  containerRef: contentRef
+})
+
 const emptyTitle = computed(() => {
   if (!runtime.isAvailable) return '暂时无法打开资源库'
   return store.hasActiveFilter ? '没有匹配的资源' : '资源库还是空的'
@@ -345,7 +353,7 @@ function previewResource(resource: ResourceView) {
   if (webTarget) {
     previewOpen.value = false
     if (detailOpen.value) setDetailOpen(false)
-    void openWebPreview(webTarget.url, webTarget.title)
+    void openWebPreview(webTarget.url, webTarget.title, resource.id)
     return
   }
   if (previewOpen.value && detailOpen.value) {
@@ -638,6 +646,7 @@ onMounted(() => {
       offsetParent 链量出列表到文档顶的距离，本页只提供整页滚动的布局，不参与行定位。
     -->
     <main
+      ref="contentRef"
       class="flex flex-col flex-1 min-w-0 px-8 mobile:px-3 pb-[max(64px,env(safe-area-inset-bottom))] pt-2"
       @contextmenu.capture.prevent
     >

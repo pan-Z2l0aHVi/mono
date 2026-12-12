@@ -15,7 +15,7 @@ type OSService struct {
 	wallpaperOptions []wallpaper.Option
 	streamFetcher    StreamFetcher
 	downloadFetcher  StreamFetcher
-	webPreviewOpener WebPreviewOpener
+	webPreview       WebPreviewController
 }
 
 // 保持原生能力与 Wails 注册边界集中。

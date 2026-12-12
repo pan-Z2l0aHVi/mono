@@ -24,10 +24,11 @@ import (
 //     均假定在启动主协程或 Wails main queue 调用（不在内部同步阻塞等待主队列）；
 //   - MenuHost.SnapshotMenu 是无 UI 副作用、不触碰 Wails app/window 的并发安全纯只读构建。
 type wailsDesktopHost struct {
-	app       *application.App
-	windows   *windowSlot
-	tray      *wailsTrayAdapter
-	osService *nativeService.OSService
+	app         *application.App
+	windows     *windowSlot
+	tray        *wailsTrayAdapter
+	osService   *nativeService.OSService
+	webPreviews *webPreviewManager
 	// quit 由宿主注入，退出前先排空 Dock 调用；缺省时保持直接退出。
 	quit func()
 	// presence 只在 macOS 上异步切换 Dock 可见性（通过 serialDispatcher 避开主线程 dispatch_sync 死锁）。
@@ -101,6 +102,9 @@ func (h *wailsDesktopHost) HideWindow() {
 }
 
 func (h *wailsDesktopHost) DestroyWindow(windowID uint64) {
+	if h.webPreviews != nil {
+		h.webPreviews.Destroy()
+	}
 	if h.windows != nil {
 		h.windows.Destroy(windowID)
 	}

@@ -25,6 +25,7 @@ import { canGoBack, canGoForward } from '@/composables/useHistoryNav'
 import { useReducedMotion } from '@/composables/useReducedMotion'
 import { openReplaceResource, useReplaceResourceHost } from '@/composables/useReplaceResourceHost'
 import { useResourceActions } from '@/composables/useResourceActions'
+import { useWebPreviewSync } from '@/composables/useWebPreviewSync'
 import { createLibraryRuntime, type LibraryRuntime, type UniverseDTO } from '@/services/library'
 import { userMessage as userErrorMessage } from '@/services/library/userMessage'
 import { copyShortcutHint as getCopyShortcutHint, isPrimaryModifier } from '@/services/runtime'
@@ -223,13 +224,18 @@ function handleOpenInLibrary(tagName: string) {
 }
 
 // ==================== 资源操作（复用资源库叠层抽屉与弹窗） ====================
+useWebPreviewSync({
+  activeResourceId: selectedResourceId,
+  closeTriggers: [previewOpen, detailOpen]
+})
+
 function openPreview(resource: ResourceView) {
   selectedResourceId.value = resource.id
   const webTarget = resolveWebPreviewTarget(resource)
   if (webTarget) {
     previewOpen.value = false
     detailOpen.value = false
-    void openWebPreview(webTarget.url, webTarget.title)
+    void openWebPreview(webTarget.url, webTarget.title, resource.id)
     return
   }
   previewResource.value = resource

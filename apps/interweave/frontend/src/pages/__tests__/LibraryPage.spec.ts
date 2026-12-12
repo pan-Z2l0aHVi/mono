@@ -515,7 +515,7 @@ describe('LibraryPage：可用性感知接线', () => {
       await nextTick()
       mark('click:tick2')
 
-      expect(openWebPreview).toHaveBeenCalledWith('https://example.com/dead', '失效链接')
+      expect(openWebPreview).toHaveBeenCalledWith('https://example.com/dead', '失效链接', 'resource-1')
       expect(drawerOpen(mounted.host, '资源预览')).toBe(false)
       expect(drawerOpen(mounted.host, '资源详情')).toBe(false)
       expect(probeOnOpen).not.toHaveBeenCalled()

@@ -384,3 +384,16 @@ other = "Insufficient disk space. Please free up space and try again."
 
 ["updater.err.authCanceled"]
 other = "Administrator authorization was canceled."
+
+# Web Preview tab context menu
+["webPreview.menu.copyLink"]
+other = "Copy Link"
+
+["webPreview.menu.openInBrowser"]
+other = "Open in Browser"
+
+["webPreview.menu.closeTab"]
+other = "Close Tab"
+
+["webPreview.menu.closeOtherTabs"]
+other = "Close Other Tabs"

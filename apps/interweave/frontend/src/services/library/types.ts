@@ -238,7 +238,11 @@ export interface LibrarySystemCapabilities {
   fileManagerIcon(): Promise<string | null>
   openExternal(target: string): Promise<void>
   /** 在独立原生网页窗口中打开 HTTP(S) 页面（退役 iframe，规避 X-Frame-Options / CSP 限制）。 */
-  openWebPreview?(url: string, title?: string): Promise<void>
+  openWebPreview?(url: string, title?: string, resourceId?: string): Promise<void>
+  /** 通知迷你浏览器主窗口当前聚焦资源变更；未 Pin 且目标不同时自动隐藏。 */
+  notifyWebPreviewFocusedResource?(resourceId: string): Promise<void>
+  /** 打开抽屉、进入多选或切路由时关闭未 Pin 的迷你浏览器预览窗。 */
+  closeWebPreviewIfUnpinned?(): Promise<void>
   showInFileManager(path: string): Promise<void>
   /** 设为桌面壁纸：location 为原始路径或链接；remote=true 时后端先下载到缓存再设置。 */
   setWallpaper(location: string, remote: boolean): Promise<void>

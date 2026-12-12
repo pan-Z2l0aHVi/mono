@@ -290,12 +290,23 @@ func run() error {
 	var windowController atomic.Pointer[windowSlot]
 	var appController atomic.Pointer[application.App]
 
-	webPreviews := newWebPreviewWindowManager(&appController, &windowController)
+	blockedPreviewOrigins := collectBlockedPreviewOrigins(
+		rt.MediaURLBuilder().SourceMediaURL("_"),
+		os.Getenv("FRONTEND_DEVSERVER_URL"),
+	)
+	webPreviews := newWebPreviewManager(
+		&appController,
+		&windowController,
+		dir,
+		singleInstanceUniqueID(),
+		blockedPreviewOrigins,
+		settingsService.ResolvedLocale,
+	)
 	osService := nativeService.NewOSService(
 		nativeService.WithStreamFetcher(fetcher.GetStream),
 		nativeService.WithDownloadFetcher(fetcher.GetDownloadStream),
 		nativeService.WithWallpaperCacheDir(filepath.Join(dir, "cache", "wallpapers")),
-		nativeService.WithWebPreviewOpener(webPreviews.Open),
+		nativeService.WithWebPreviewController(webPreviews),
 	)
 	safeWallpaperFetcher := remote.NewSSRFSafeFetcher(20 * time.Second)
 
@@ -381,7 +392,7 @@ func run() error {
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
 			Middleware: func(next http.Handler) http.Handler {
-				return blockWebPreviewAssetServer(rt.MediaHandler().Middleware(next))
+				return rt.MediaHandler().Middleware(next)
 			},
 		},
 		SingleInstance: &application.SingleInstanceOptions{
@@ -414,12 +425,13 @@ func run() error {
 		}
 	})
 	host := &wailsDesktopHost{
-		app:       app,
-		windows:   windows,
-		tray:      tray,
-		osService: osService,
-		presence:  dockPresence,
-		quit:      drainAndQuit,
+		app:         app,
+		windows:     windows,
+		tray:        tray,
+		osService:   osService,
+		webPreviews: webPreviews,
+		presence:    dockPresence,
+		quit:        drainAndQuit,
 	}
 
 	// 所有应用级退出入口统一路由到 desktopShell.Quit()，保证退出排空期进入严格吸收态，
@@ -507,12 +519,14 @@ func run() error {
 			if next.Locale != lastLocalePref {
 				lastLocalePref = next.Locale
 				i18n.SyncPlatformAppLocale(i18n.Preference(next.Locale))
+				webPreviews.RefreshLocale()
 			}
 			desktopShell.SyncSettings()
 		})
 	})
 	settingsService.SetEmitter(func(snapshot settings.Snapshot) {
 		emitToCurrentWindow(windows, settings.SettingsChangedEventName, snapshot)
+		webPreviews.EmitSettingsChanged(snapshot)
 	})
 
 	app.Event.OnApplicationEvent(events.Common.ApplicationOpenedWithFile, func(event *application.ApplicationEvent) {
@@ -589,6 +603,7 @@ func run() error {
 		mcpServer.Reconcile(initialSettings.MCPEnabled, initialSettings.MCPPort)
 	}
 	app.OnShutdown(func() {
+		webPreviews.Destroy()
 		updaterCtrl.Shutdown()
 		if mcpServer != nil {
 			mcpServer.Close()

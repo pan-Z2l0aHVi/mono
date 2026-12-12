@@ -254,6 +254,14 @@
     "pids",
     "TARGETOS",
     "tmpfs",
-    "xcaddy"
+    "xcaddy",
+    // Interweave 独立网页预览原生宿主（ObjC/COM/WebKitGTK/Wails 绑定）标识符。
+    "comctl",
+    "fobjc",
+    "osservice",
+    "riid",
+    "uintptrescapes",
+    "unpositioned",
+    "webkitgtk"
   ]
 }
