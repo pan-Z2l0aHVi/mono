@@ -112,7 +112,7 @@ function Codeblock({ nodes, preview, variants, switchLabel }: CodeblockProps) {
 
   return (
     <article
-      className="flex flex-col gap-3 [--codeblock-radius:calc(var(--wui-radius-menu)_+_var(--wui-space-3))]"
+      className="flex flex-col gap-3 [--codeblock-radius:calc(var(--wui-control-size,36px)_/_2_+_var(--wui-space-3,12px))]"
       data-codeblock={active.lang || 'text'}
     >
       {/*
@@ -142,7 +142,7 @@ function Codeblock({ nodes, preview, variants, switchLabel }: CodeblockProps) {
         {/*
           这一层只画边框和圆角，**不裁剪**：工具条里的控件才能把按压态画全。
 
-          外框圆角按同心半径取：内圈小圆角（`--wui-radius-menu`）+ 卡片横向内边距
+          外框圆角按同心半径取：内圈胶囊半径（`--wui-control-size / 2`）+ 卡片横向内边距
           （`--wui-space-3`），两圈曲率才贴合。
         */}
         <div className="rounded-[var(--codeblock-radius)] border border-(--wui-color-border)">

@@ -189,7 +189,7 @@ onUnmounted(() => {
       -->
       <web-ui-layout
         ref="shellLayout"
-        class="[--wui-glow-blur:12px] [--wui-glow-gradient:linear-gradient(to_bottom,var(--wui-color-page)_0%,var(--wui-color-page)_42%,color-mix(in_srgb,var(--wui-color-page)_78%,transparent)_64%,color-mix(in_srgb,var(--wui-color-page)_36%,transparent)_84%,transparent_100%)] mobile:[--wui-layout-sidebar-content-padding:8px_20px_8px_8px] mobile:[--wui-layout-sidebar-radius:calc(18px_+_8px)]"
+        class="mobile:[--wui-layout-sidebar-content-padding:8px_20px_8px_8px] mobile:[--wui-layout-sidebar-radius:calc(18px_+_8px)]"
         header-glow
         sidebar-collapsible
         :mobile="isMobileSidebarViewport"
@@ -294,7 +294,7 @@ onUnmounted(() => {
           slot="sidebar"
           ref="navSidebar"
           :options="appScrollbarsOptions"
-          class="relative z-20 h-full min-h-0 overflow-y-auto p-2 [--wui-glow-blur:initial] [--wui-glow-gradient:initial] mobile:p-0"
+          class="relative z-20 h-full min-h-0 overflow-y-auto p-2 mobile:p-0"
           aria-label="应用导航"
         >
           <nav class="grid min-w-0 grid-cols-1 gap-1" aria-label="主导航">
