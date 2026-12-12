@@ -6,7 +6,7 @@
 
 执行 `git push` 时，`.vite-hooks/pre-push`（`pnpm run check-pre-push`）自动按双基线完成影响面校验，并在命中根共享配置时自动升级全量；常规推送前无需手工全量重跑 [`ci.yml`](../../.github/workflows/ci.yml)：
 
-- **自动前置守卫**：要求工作区干净（无未提交或非忽略未跟踪文件）且为完整检出树（若启用过 [`apps-sparse-checkout`](../../.agents/skills/apps-sparse-checkout/SKILL.md)，须先 `--restore`）。
+- **自动前置守卫**：要求工作区干净（无未提交或非忽略未跟踪文件）且为完整检出树（若启用过 [`apps-sparse-checkout`](../../.agents/skills/apps-sparse-checkout/SKILL.md)，须先 `--restore`）。同时在耗时门禁前执行只读基线新鲜度守卫：首次推送新分支时探测远端主干（不可达时自动降级本地基线），落后即 fail-fast 阻断并提示 rebase 命令（绝不自动 rebase；豁免边界见 [`workflow.md`](./workflow.md#git-提交与-hooks)）；已推送分支零联网，仅在本地已知落后时输出只读 `notice` 后放行。
 - **双基线自动执行**：具体门禁项、执行顺序与触发条件以 [`scripts/checks/check-pre-push.mjs`](../../scripts/checks/check-pre-push.mjs) 为准（changeset/policy 固定锚定默认主干基线，其余按增量区间路由，触及根共享配置时自动升级全量）。
 - **已跟踪面注意**：`test-scripts` 与 `check-context` 依赖 `git ls-files`，新增脚本、测试或文档须提交进入跟踪面后由门禁复核。
 - **Linux 沙盒自动降级**：缺少 GTK4 / WebKitGTK 原生开发库（`pkg-config` 探测不满足）时，自动排除 `@greypan/interweave` CGO 项并打印跳过声明，由 CI 兜底。
