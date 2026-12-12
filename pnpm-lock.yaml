@@ -197,6 +197,9 @@ catalogs:
     '@iconify-json/carbon':
       specifier: ^1.2.30
       version: 1.2.30
+    '@iconify-json/catppuccin':
+      specifier: ^1.2.17
+      version: 1.2.17
     '@iconify-json/ci':
       specifier: ^1.2.4
       version: 1.2.4
@@ -215,6 +218,9 @@ catalogs:
     '@iconify-json/fluent':
       specifier: ^1.2.62
       version: 1.2.62
+    '@iconify-json/gg':
+      specifier: ^1.2.2
+      version: 1.2.2
     '@iconify-json/gravity-ui':
       specifier: ^1.2.16
       version: 1.2.16
@@ -272,6 +278,9 @@ catalogs:
     '@iconify-json/tabler':
       specifier: ^1.2.49
       version: 1.2.49
+    '@iconify-json/thesvg-color':
+      specifier: ^1.2.36
+      version: 1.2.36
     '@iconify-json/vadivam':
       specifier: ^1.2.10
       version: 1.2.10
@@ -1323,6 +1332,9 @@ importers:
       '@iconify-json/carbon':
         specifier: 'catalog:'
         version: 1.2.30
+      '@iconify-json/catppuccin':
+        specifier: 'catalog:'
+        version: 1.2.17
       '@iconify-json/ci':
         specifier: 'catalog:'
         version: 1.2.4
@@ -1341,6 +1353,9 @@ importers:
       '@iconify-json/fluent':
         specifier: 'catalog:'
         version: 1.2.62
+      '@iconify-json/gg':
+        specifier: 'catalog:'
+        version: 1.2.2
       '@iconify-json/gravity-ui':
         specifier: 'catalog:'
         version: 1.2.16
@@ -1398,6 +1413,9 @@ importers:
       '@iconify-json/tabler':
         specifier: 'catalog:'
         version: 1.2.49
+      '@iconify-json/thesvg-color':
+        specifier: 'catalog:'
+        version: 1.2.36
       '@iconify-json/vadivam':
         specifier: 'catalog:'
         version: 1.2.10
@@ -2476,6 +2494,9 @@ packages:
   '@iconify-json/carbon@1.2.30':
     resolution: {integrity: sha512-54GoLfi17qzhbdwOAbYvzpRBz2QNYAekghLyEHv1GpQN/Jmd3c/la8T71109n8lfmyWknPcLi/+OTAIT1VL0IA==}
 
+  '@iconify-json/catppuccin@1.2.17':
+    resolution: {integrity: sha512-l1pFOADEUlw+j7V+yfFzBowdE4deeMuI4amqfKaN+7uTI9B0Ho24C86DitQk5zb62NkEM9poOyfuG7WS2bw6jg==}
+
   '@iconify-json/ci@1.2.4':
     resolution: {integrity: sha512-6qDbPRVWEb9W5yJnbnVaUBNC3O6wWh+7qR34UdGD3Wu8C4W/y7GPieCxQTvCGtcXRGJLYQE5EIgWLRT94o33BA==}
 
@@ -2493,6 +2514,9 @@ packages:
 
   '@iconify-json/fluent@1.2.62':
     resolution: {integrity: sha512-KCwk3D5pjLPjOWRkCKCndVNHqMVzgpBPQppumZu3vnrFKJ3eg1AVsWmNmF1w4zC7HzC1CMAByr/8Fzs5CYIoRA==}
+
+  '@iconify-json/gg@1.2.2':
+    resolution: {integrity: sha512-8iQh8+Tdb/0jakNYy0+t2GVubjhbaJbuYoPsRhFw8IAs00IQV2BjE9GoB2kGF/UObaJCqvCelB3qRaUdizkrmg==}
 
   '@iconify-json/gravity-ui@1.2.16':
     resolution: {integrity: sha512-z5i93eyCVcWr40n6Ob0rppyX0sJQdSvRMQV2TQiCAyEUEy+6Ej/9VUhRVy9tP/24Am1BTBE+6+pMYLq6A3ryyg==}
@@ -2550,6 +2574,9 @@ packages:
 
   '@iconify-json/tabler@1.2.49':
     resolution: {integrity: sha512-vcMsNoJUwvAMpAhkdpz0p8f7t6ch9AqZ3RkOGiLxuMkck4QoJxoJvyhVw5Mb5EB7laFltHCfjaWOtkD7IQghEw==}
+
+  '@iconify-json/thesvg-color@1.2.36':
+    resolution: {integrity: sha512-kiXC7gilfHziCl3kMysVqjCQPmvM8lfT25ljW3nNUvD4EuLWYxQDiQTkir2I+qS7Xh+kEDnWrsX97Uuq9ohetQ==}
 
   '@iconify-json/vadivam@1.2.10':
     resolution: {integrity: sha512-emdyqgVI4d2SKqdmaluWaO6WCFUBB/hkPdismvY8LZp5ufOVJD1y9J/sQxU5TIVIeU3D/MJj1BLIR3Gjqpx7gw==}
@@ -8082,6 +8109,10 @@ snapshots:
     dependencies:
       '@iconify/types': 2.0.0
 
+  '@iconify-json/catppuccin@1.2.17':
+    dependencies:
+      '@iconify/types': 2.0.0
+
   '@iconify-json/ci@1.2.4':
     dependencies:
       '@iconify/types': 2.0.0
@@ -8103,6 +8134,10 @@ snapshots:
       '@iconify/types': 2.0.0
 
   '@iconify-json/fluent@1.2.62':
+    dependencies:
+      '@iconify/types': 2.0.0
+
+  '@iconify-json/gg@1.2.2':
     dependencies:
       '@iconify/types': 2.0.0
 
@@ -8179,6 +8214,10 @@ snapshots:
       '@iconify/types': 2.0.0
 
   '@iconify-json/tabler@1.2.49':
+    dependencies:
+      '@iconify/types': 2.0.0
+
+  '@iconify-json/thesvg-color@1.2.36':
     dependencies:
       '@iconify/types': 2.0.0
 

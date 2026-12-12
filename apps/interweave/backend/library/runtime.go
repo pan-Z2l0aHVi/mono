@@ -134,6 +134,8 @@ type RuntimeOptions struct {
 	EnableLocalMediaServer bool
 	// IsProduction 传递给 LocalServer 决定 CORS Origin 白名单（生产态仅放行 Wails Origin）。
 	IsProduction bool
+	// AppVersion 为当前应用版本号；非空且相对 cache.db 记录发生变化时自动清空持久化远程负缓存。
+	AppVersion string
 }
 
 // Runtime 统一拥有资源库后端的装配与有序关停：
@@ -142,16 +144,17 @@ type RuntimeOptions struct {
 // 关停排空序严格遵循 v4 规范：
 // localServer → media/thumbs → watcher & syncCoordinator → hashBackfill → core.ShutdownRecoveryScans() → db.Close()。
 type Runtime struct {
-	db              *storage.DB
-	core            *core.Library
-	previews        *assets.PendingPreviewRegistry
-	gate            *watch.AvailabilityGate
-	watcher         *watch.Watcher
-	syncCoordinator *SyncCoordinator
-	thumbs          *assets.ThumbnailStore
-	media           *assets.Handler
-	localServer     *assets.LocalServer
-	urlBuilder      assets.URLBuilder
+	db                *storage.DB
+	core              *core.Library
+	previews          *assets.PendingPreviewRegistry
+	gate              *watch.AvailabilityGate
+	watcher           *watch.Watcher
+	syncCoordinator   *SyncCoordinator
+	thumbs            *assets.ThumbnailStore
+	media             *assets.Handler
+	localServer       *assets.LocalServer
+	urlBuilder        assets.URLBuilder
+	appVersionChanged bool
 
 	stateMu   sync.Mutex
 	started   bool
@@ -223,7 +226,11 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 			thumbs = store
 		}
 	}
+	appVersionChanged := false
 	if thumbs != nil {
+		if opts.AppVersion != "" {
+			appVersionChanged = thumbs.SyncAppVersion(opts.AppVersion)
+		}
 		thumbs.SetRemoteFetcher(remoteStreamAdapter{fetcher: fetcher})
 		thumbs.SetOfflineSourceLister(func(ctx context.Context) (map[string]struct{}, error) {
 			all, err := storage.SourceStore{}.ListAllSources(ctx, db.SqlDB())
@@ -239,7 +246,7 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 			return offline, nil
 		})
 		if rangeProxy, proxyErr := assets.NewRemoteRangeProxy(assets.RemoteRangeProxyOptions{
-			Client:    fetcher.RangeProxyClient(10 * time.Second),
+			Client:    fetcher.RangeProxyClient(20 * time.Second),
 			UserAgent: remote.DefaultUserAgent,
 		}); proxyErr != nil {
 			log.Printf("interweave: remote range proxy unavailable: %v", proxyErr)
@@ -276,16 +283,17 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 	coreLib.SetPendingPreviews(pendingPreviewAdapter{registry: previews, urls: urlBuilder})
 
 	return &Runtime{
-		db:              db,
-		core:            coreLib,
-		previews:        previews,
-		gate:            gate,
-		watcher:         watcher,
-		syncCoordinator: syncCoordinator,
-		thumbs:          thumbs,
-		media:           mediaHandler,
-		localServer:     localServer,
-		urlBuilder:      urlBuilder,
+		db:                db,
+		core:              coreLib,
+		previews:          previews,
+		gate:              gate,
+		watcher:           watcher,
+		syncCoordinator:   syncCoordinator,
+		thumbs:            thumbs,
+		media:             mediaHandler,
+		localServer:       localServer,
+		urlBuilder:        urlBuilder,
+		appVersionChanged: appVersionChanged,
 	}, nil
 }
 
@@ -300,6 +308,9 @@ func (r *Runtime) MediaHandler() *assets.Handler { return r.media }
 
 // MediaURLBuilder 返回当前运行时对应的媒体/缩略图 URL 构造器。
 func (r *Runtime) MediaURLBuilder() assets.URLBuilder { return r.urlBuilder }
+
+// AppVersionChanged 返回本次启动是否检测到应用版本变化（用于触发一次性升级后缓存回收）。
+func (r *Runtime) AppVersionChanged() bool { return r.appVersionChanged }
 
 // SetPreviewEvictHandler 晚绑定 pending 预览 LRU 驱逐回调。
 func (r *Runtime) SetPreviewEvictHandler(handler func(token string)) {

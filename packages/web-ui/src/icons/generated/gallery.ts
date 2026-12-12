@@ -11,6 +11,7 @@ import antDesignSyncOutlined from './ant-design-sync-outlined'
 import biCheck from './bi-check'
 import biCheckLg from './bi-check-lg'
 import carbonNoImage from './carbon-no-image'
+import catppuccinTypescriptReact from './catppuccin-typescript-react'
 import ciSettingsFuture from './ci-settings-future'
 import codexCheck from './codex-check'
 import codexSidebar from './codex-sidebar'
@@ -30,6 +31,7 @@ import emojioneMonotoneStopButton from './emojione-monotone-stop-button'
 import fluentFolder24Filled from './fluent-folder-24-filled'
 import fluentMusicNoteOff220Regular from './fluent-music-note-off-2-20-regular'
 import fluentTagSearch24Regular from './fluent-tag-search-24-regular'
+import ggSize from './gg-size'
 import gravityUiLayoutSplitSideContentLeft from './gravity-ui-layout-split-side-content-left'
 import heroiconsBarsArrowDown16Solid from './heroicons-bars-arrow-down-16-solid'
 import heroiconsBarsArrowUp16Solid from './heroicons-bars-arrow-up-16-solid'
@@ -146,6 +148,7 @@ import tablerClockPlus from './tabler-clock-plus'
 import tablerMovieOff from './tabler-movie-off'
 import tablerSortAscendingLetters from './tabler-sort-ascending-letters'
 import tablerTagPlus from './tabler-tag-plus'
+import thesvgColorVue from './thesvg-color-vue'
 import vadivamGalaxy from './vadivam-galaxy'
 import vadivamImage from './vadivam-image'
 import vadivamImageOff from './vadivam-image-off'
@@ -170,6 +173,7 @@ export const iconGallery: Record<string, IconifyIcon> = {
   biCheck,
   biCheckLg,
   carbonNoImage,
+  catppuccinTypescriptReact,
   ciSettingsFuture,
   codexCheck,
   codexSidebar,
@@ -189,6 +193,7 @@ export const iconGallery: Record<string, IconifyIcon> = {
   fluentFolder24Filled,
   fluentMusicNoteOff220Regular,
   fluentTagSearch24Regular,
+  ggSize,
   gravityUiLayoutSplitSideContentLeft,
   heroiconsBarsArrowDown16Solid,
   heroiconsBarsArrowUp16Solid,
@@ -305,6 +310,7 @@ export const iconGallery: Record<string, IconifyIcon> = {
   tablerMovieOff,
   tablerSortAscendingLetters,
   tablerTagPlus,
+  thesvgColorVue,
   vadivamGalaxy,
   vadivamImage,
   vadivamImageOff,

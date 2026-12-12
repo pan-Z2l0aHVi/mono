@@ -211,5 +211,8 @@ func (f *Fetcher) RangeProxyClient(timeout time.Duration) *http.Client {
 	if f != nil {
 		proxy = f.proxy
 	}
+	if proxy == nil {
+		proxy = http.ProxyFromEnvironment
+	}
 	return NewSSRFSafeRangeClient(timeout, proxy)
 }

@@ -26,10 +26,11 @@ const (
 	maxRemotePDFBytes            = 16 << 20 // 16 MiB
 	maxRemoteInflightBufferBytes = 96 << 20 // 远程图片与 PDF 共享在途字节缓冲总上限
 	remoteFetchConcurrency       = 4
-	remoteVideoConcurrency       = 2
+	remoteVideoConcurrency       = 3
 	remoteDocConcurrency         = 2
 	remoteFetchTimeout           = 8 * time.Second
-	remoteVideoTimeout           = 10 * time.Second
+	remoteVideoTimeout           = 20 * time.Second
+	noRemoteMasterQueueTimeout   = time.Duration(0)
 	remoteDocTimeout             = 10 * time.Second
 	remoteMasterTier             = 1280
 	remoteNegCacheTTL            = 5 * time.Minute
@@ -671,6 +672,13 @@ func (t *ThumbnailStore) recordRemoteNegCacheIfGenMatchesWithErr(sourceID string
 	t.recordRemoteNegForError(locHash, err)
 }
 
+func (t *ThumbnailStore) recordRemoteMemNegCacheIfGenMatches(sourceID string, expectedGen uint64, locHash string) {
+	if t.currentURLGen(sourceID) != expectedGen {
+		return
+	}
+	t.recordRemoteNegCache(locHash)
+}
+
 // rereadURLCacheAfterGenBump 在 singleflight 期间检测到 urlGen 递增（如 PreviewDrawer POST 回填成功）时，
 // 丢弃本次构建结果并回退读盘（Step 1 精确命中 -> Step 2 高档位下采样）。
 func (t *ThumbnailStore) rereadURLCacheAfterGenBump(ctx context.Context, sourceID, location, locHash string, tier int) (*ThumbnailAsset, bool) {
@@ -726,7 +734,15 @@ func (t *ThumbnailStore) awaitRemoteMaster(
 		}
 		call, exists := t.remoteMasters[key]
 		if !exists {
-			flightCtx, cancel := context.WithTimeout(t.closeCtx, timeout)
+			var (
+				flightCtx context.Context
+				cancel    context.CancelFunc
+			)
+			if timeout > 0 {
+				flightCtx, cancel = context.WithTimeout(t.closeCtx, timeout)
+			} else {
+				flightCtx, cancel = context.WithCancel(t.closeCtx)
+			}
 			call = &remoteMasterCall{
 				done:    make(chan struct{}),
 				cancel:  cancel,
@@ -844,7 +860,8 @@ func (t *ThumbnailStore) getOrBuildRemoteVideoThumbnail(
 	gen := t.currentURLGen(sourceID)
 	sfKey := "url-video|" + sourceID + "|" + locHash
 
-	masterData, err := t.awaitRemoteMaster(ctx, sfKey, remoteVideoTimeout, func(flightCtx context.Context) ([]byte, error) {
+	// 超时预算必须从拿到并发槽位后起算，避免多视频并发加载时在 remoteVideoSem 排队阶段就把超时耗光。
+	masterData, err := t.awaitRemoteMaster(ctx, sfKey, noRemoteMasterQueueTimeout, func(flightCtx context.Context) ([]byte, error) {
 		select {
 		case t.remoteVideoSem <- struct{}{}:
 			defer func() { <-t.remoteVideoSem }()
@@ -854,24 +871,29 @@ func (t *ThumbnailStore) getOrBuildRemoteVideoThumbnail(
 			return nil, errThumbnailClosed
 		}
 
+		execCtx, execCancel := context.WithTimeout(flightCtx, remoteVideoTimeout)
+		defer execCancel()
+
 		extHint := extHintFromURL(location)
-		sess, acqErr := proxy.Acquire(flightCtx, location, extHint)
+		sess, acqErr := proxy.Acquire(execCtx, location, extHint)
 		if acqErr != nil {
 			return nil, acqErr
 		}
 		defer sess.Release()
 
-		data, extErr := extractNativeInputFn(flightCtx, nativethumb.Input{
+		data, extErr := extractNativeInputFn(execCtx, nativethumb.Input{
 			LoopbackURL: sess.URL,
 			ExtHint:     extHint,
 		}, nativethumb.ModeVideoFrame, remoteMasterTier)
 		if extErr != nil {
-			if flightCtx.Err() != nil {
-				return nil, flightCtx.Err()
+			if execCtx.Err() != nil {
+				log.Printf("interweave: remote video thumb timed out/canceled for %s (hits=%d upstreamStatus=%d upstreamErr=%q): %v",
+					sourceID, sess.LocalHits(), sess.LastUpstreamStatus(), sess.LastUpstreamErr(), execCtx.Err())
+				return nil, execCtx.Err()
 			}
-			// 平台本身尚未实现远程视频抽帧时直接写负缓存并快速降级，不误报 PAC/代理劫持。
+			// 平台本身尚未实现远程视频抽帧时仅写内存短负缓存，不落跨重启 cache.db。
 			if errors.Is(extErr, errPlatformNativeUnsupported) || errors.Is(extErr, nativethumb.ErrPlatformUnsupported) {
-				t.recordRemoteNegCacheIfGenMatches(sourceID, gen, locHash)
+				t.recordRemoteMemNegCacheIfGenMatches(sourceID, gen, locHash)
 				return nil, ErrUnsupportedThumbnail
 			}
 			// 若本机回环命中为 0（如系统 PAC 劫持未到达回环），绝不写 5 分钟负缓存。
@@ -879,10 +901,14 @@ func (t *ThumbnailStore) getOrBuildRemoteVideoThumbnail(
 				log.Printf("interweave: remote video thumb failed with zero loopback hits (possible system PAC/proxy hijack) for %s: %v", sourceID, extErr)
 				return nil, extErr
 			}
-			log.Printf("interweave: remote video thumb failed for %s (hits=%d upstreamStatus=%d upstreamErr=%q deterministic=%v): %v",
-				sourceID, sess.LocalHits(), sess.LastUpstreamStatus(), sess.LastUpstreamErr(), sess.DeterministicFailure(), extErr)
-			if errors.Is(extErr, ErrUnsupportedThumbnail) || sess.DeterministicFailure() {
+			log.Printf("interweave: remote video thumb failed for %s (hits=%d upstreamStatus=%d upstreamErr=%q deterministic=%v persistent=%v): %v",
+				sourceID, sess.LocalHits(), sess.LastUpstreamStatus(), sess.LastUpstreamErr(), sess.DeterministicFailure(), sess.PersistentFailure(), extErr)
+			if sess.PersistentFailure() {
+				// 仅 404/410/非视频 MIME 或魔数写入跨重启 1h 持久化负缓存。
 				t.recordRemoteNegCacheIfGenMatches(sourceID, gen, locHash)
+			} else if errors.Is(extErr, ErrUnsupportedThumbnail) || errors.Is(extErr, context.DeadlineExceeded) || sess.DeterministicFailure() {
+				// 403（可能为签名过期/防盗链）、预算耗尽或解码瞬时失败（含内部 preroll 超时）仅进 5 分钟内存负缓存，不落 cache.db。
+				t.recordRemoteMemNegCacheIfGenMatches(sourceID, gen, locHash)
 			}
 			return nil, extErr
 		}

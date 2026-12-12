@@ -124,11 +124,7 @@ const copyAnnouncement = () => (copied.value === 'idle' ? '' : copyLabel())
       <div class="rounded-[var(--codeblock-radius)] border border-(--wui-color-border)">
         <div
           class="z-10 flex flex-wrap items-center justify-between gap-3 rounded-t-[var(--codeblock-radius)] p-3"
-          :class="
-            collapsible && expanded
-              ? 'sticky top-[52px] border-b border-(--wui-color-border) bg-(--wui-color-page)'
-              : 'relative'
-          "
+          :class="collapsible && expanded ? 'sticky top-[52px] bg-(--wui-color-page)' : 'relative'"
         >
           <web-ui-segmented
             v-if="variants && variants.length > 1"

@@ -230,7 +230,7 @@ describe('GalleryCard：加载态、胶囊常驻、视频加载态时长与无�
     }
   })
 
-  it('图像分辨率徽章仅在 hover/聚焦时渐显，音频时长徽章常驻，且均采用轻量纯 HTML 渲染', async () => {
+  it('图像分辨率与音频时长徽章均常驻、使用等宽字体，标题为 14px 且下划线为 300ms 非线性过渡', async () => {
     const imgRes = makeResource(ResourceKind.ResourceKindImage, {
       id: 'img-pill-1',
       width: 1920,
@@ -241,10 +241,17 @@ describe('GalleryCard：加载态、胶囊常驻、视频加载态时长与无�
       const pill = imgMounted.host.querySelector('[data-image-resolution-badge]')
       expect(pill).not.toBeNull()
       expect(pill?.tagName).toBe('SPAN')
-      expect(pill?.className).toContain('opacity-0')
-      expect(pill?.className).toContain('group-hover:opacity-100')
-      expect(pill?.className).toContain('group-focus-within:opacity-100')
+      expect(pill?.className).toContain('font-mono')
+      expect(pill?.className).not.toContain('opacity-0')
+      expect(pill?.className).not.toContain('group-hover:opacity-100')
+      expect(pill?.className).not.toContain('group-focus-within:opacity-100')
       expect(imgMounted.host.querySelectorAll('web-ui-theme').length).toBe(0)
+
+      const title = imgMounted.host.querySelector('p')
+      expect(title?.className).toContain('text-sm')
+      const underline = imgMounted.host.querySelector('[data-gallery-focus-underline]')
+      expect(underline?.className).toContain('before:duration-300')
+      expect(underline?.className).toContain('before:ease-[cubic-bezier(0.22,1,0.36,1)]')
     } finally {
       imgMounted.unmount()
     }
@@ -258,6 +265,7 @@ describe('GalleryCard：加载态、胶囊常驻、视频加载态时长与无�
       const pill = audioMounted.host.querySelector('[data-audio-time-badge]')
       expect(pill).not.toBeNull()
       expect(pill?.tagName).toBe('SPAN')
+      expect(pill?.className).toContain('font-mono')
       expect(pill?.className).not.toContain('opacity-0')
       expect(pill?.className).not.toContain('transition-opacity')
       expect(audioMounted.host.querySelectorAll('web-ui-theme').length).toBe(0)

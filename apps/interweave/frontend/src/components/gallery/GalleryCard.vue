@@ -322,7 +322,7 @@ function handleVideoPlaybackChange(payload: { playing: boolean; currentTimeSec: 
 }
 
 const mediaBadgeClass =
-  'pointer-events-none absolute top-2 right-2 flex h-5 items-center rounded-full bg-black/55 px-2 text-xs leading-none font-medium text-white/95 tabular-nums backdrop-blur-md'
+  'pointer-events-none absolute top-2 right-2 flex h-5 items-center rounded-full bg-black/55 px-2 font-mono text-xs leading-none font-medium text-white/95 tabular-nums backdrop-blur-md'
 </script>
 
 <template>
@@ -475,16 +475,13 @@ const mediaBadgeClass =
         {{ audioBadgeText }}
       </span>
 
-      <!-- 图像右上角深色磨砂分辨率徽章（默认隐藏，hover 或卡片聚焦时渐显，减少画面遮挡） -->
+      <!-- 图像右上角常驻深色磨砂分辨率徽章（top=8px, right=8px） -->
       <span
         v-if="isImage && resolutionText"
         data-gallery-media-badge
         data-image-resolution-badge
         aria-hidden="true"
-        :class="[
-          mediaBadgeClass,
-          'opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none'
-        ]"
+        :class="mediaBadgeClass"
       >
         {{ resolutionText }}
       </span>
@@ -506,12 +503,12 @@ const mediaBadgeClass =
       />
     </div>
 
-    <!-- 统一封面下方常驻 12px 多行完整标题（强制允许长无空格文件名换行；聚焦态维持原文字色，通过 ::before 4px 全圆角色块叠在文字下半部分后方并从左向右 scaleX 展开） -->
+    <!-- 统一封面下方常驻 14px 多行完整标题（强制允许长无空格文件名换行；聚焦态维持原文字色，通过 ::before 4px 全圆角色块叠在文字下半部分后方并从左向右 scaleX 展开） -->
     <div class="pt-1.5 px-0.5 min-w-0">
-      <p class="min-w-0 w-full text-xs leading-snug font-medium text-(--wui-color-text) m-0">
+      <p class="min-w-0 w-full text-sm leading-snug font-medium text-(--wui-color-text) m-0">
         <span
           data-gallery-focus-underline
-          class="relative isolate inline-block max-w-full align-top [overflow-wrap:anywhere] break-words before:content-[''] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-[1px] before:-z-10 before:h-[4px] before:rounded-full before:bg-(--wui-color-accent)/45 dark:before:bg-(--wui-color-accent)/55 before:origin-left before:[transform:scaleX(0)] before:transition-transform before:duration-200 before:ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:before:transition-none group-focus:before:[transform:scaleX(1)]"
+          class="relative isolate inline-block max-w-full align-top [overflow-wrap:anywhere] break-words before:content-[''] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-[1px] before:-z-10 before:h-[4px] before:rounded-full before:bg-(--wui-color-accent)/45 dark:before:bg-(--wui-color-accent)/55 before:origin-left before:[transform:scaleX(0)] before:transition-transform before:duration-300 before:ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:before:transition-none group-focus:before:[transform:scaleX(1)]"
         >
           {{ resource.title }}
         </span>

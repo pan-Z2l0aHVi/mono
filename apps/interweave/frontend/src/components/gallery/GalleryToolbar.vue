@@ -2,10 +2,10 @@
 import type { WebUiEvent, WebUiInput, WebUiSegmented, WebUiSelect } from '@greypan/web-ui'
 import {
   cooliconsBox,
+  ggSize,
   heroiconsBarsArrowDown16Solid,
   heroiconsBarsArrowUp16Solid,
   keylineIconsFilter,
-  lucideLayoutGrid,
   lucideListRestart,
   lucideRotateCwClock,
   lucideSearch,
@@ -201,7 +201,7 @@ function formatSourceLabel(value: SourceType) {
             :value="cardSize"
             @change="handleCardSizeChange"
           >
-            <web-ui-icon slot="trigger" :icon="lucideLayoutGrid" />
+            <web-ui-icon slot="trigger" :icon="ggSize" />
             <web-ui-option value="small" label="小">小</web-ui-option>
             <web-ui-option value="medium" label="标准">标准</web-ui-option>
             <web-ui-option value="large" label="大">大</web-ui-option>

@@ -134,6 +134,9 @@ catalog:
   '@iconify-json/hugeicons': ^1.2.36
   '@iconify-json/icon-park-outline': ^1.2.4
   '@iconify-json/wordpress': ^1.2.33
+  '@iconify-json/catppuccin': ^1.2.17
+  '@iconify-json/gg': ^1.2.2
+  '@iconify-json/thesvg-color': ^1.2.36
 
 catalogMode: prefer
 
