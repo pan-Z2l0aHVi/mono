@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"net/http"
+	"net/http/httptest"
+	"testing"
+)
 
 func TestComputeWebPreviewBounds(t *testing.T) {
 	tests := []struct {
@@ -70,5 +74,32 @@ func TestComputeWebPreviewBounds(t *testing.T) {
 				)
 			}
 		})
+	}
+}
+
+func TestBlockWebPreviewAssetServer(t *testing.T) {
+	calledNext := false
+	handler := blockWebPreviewAssetServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calledNext = true
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	blockedReq := httptest.NewRequest(http.MethodPost, "/wails/runtime", nil)
+	blockedReq.Header.Set("X-Wails-Window-Name", webPreviewWindowName)
+	blockedRec := httptest.NewRecorder()
+	handler.ServeHTTP(blockedRec, blockedReq)
+	if blockedRec.Code != http.StatusForbidden {
+		t.Fatalf("status = %d, want 403", blockedRec.Code)
+	}
+	if calledNext {
+		t.Fatal("next handler must not be called for web-preview window")
+	}
+
+	mainReq := httptest.NewRequest(http.MethodPost, "/wails/runtime", nil)
+	mainReq.Header.Set("X-Wails-Window-Name", "main")
+	mainRec := httptest.NewRecorder()
+	handler.ServeHTTP(mainRec, mainReq)
+	if mainRec.Code != http.StatusOK || !calledNext {
+		t.Fatalf("main window request should pass through, got status=%d calledNext=%v", mainRec.Code, calledNext)
 	}
 }

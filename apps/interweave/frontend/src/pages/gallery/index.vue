@@ -203,14 +203,15 @@ onMounted(() => {
 
 // ==================== 交互动作 ====================
 function openPreview(resource: ResourceView) {
-  const webTarget = resolveWebPreviewTarget(resource)
-  if (webTarget) {
-    void openWebPreview(webTarget.url, webTarget.title)
-    return
-  }
   activeResourceId.value = resource.id
   detailOpen.value = false
   advancedFilterOpen.value = false
+  const webTarget = resolveWebPreviewTarget(resource)
+  if (webTarget) {
+    previewOpen.value = false
+    void openWebPreview(webTarget.url, webTarget.title)
+    return
+  }
   previewOpen.value = true
 }
 

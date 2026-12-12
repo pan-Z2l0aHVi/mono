@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -378,8 +379,10 @@ func run() error {
 		Description: appDescriptionForLocale(version, settingsService.ResolvedLocale()),
 		Services:    services,
 		Assets: application.AssetOptions{
-			Handler:    application.AssetFileServerFS(assets),
-			Middleware: rt.MediaHandler().Middleware,
+			Handler: application.AssetFileServerFS(assets),
+			Middleware: func(next http.Handler) http.Handler {
+				return blockWebPreviewAssetServer(rt.MediaHandler().Middleware(next))
+			},
 		},
 		SingleInstance: &application.SingleInstanceOptions{
 			UniqueID: singleInstanceUniqueID(),

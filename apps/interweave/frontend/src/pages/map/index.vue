@@ -209,12 +209,14 @@ function handleOpenInLibrary(tagName: string) {
 
 // ==================== 资源操作（复用资源库叠层抽屉与弹窗） ====================
 function openPreview(resource: ResourceView) {
+  selectedResourceId.value = resource.id
   const webTarget = resolveWebPreviewTarget(resource)
   if (webTarget) {
+    previewOpen.value = false
+    detailOpen.value = false
     void openWebPreview(webTarget.url, webTarget.title)
     return
   }
-  selectedResourceId.value = resource.id
   previewResource.value = resource
   if (previewOpen.value && detailOpen.value) {
     detailOpen.value = false

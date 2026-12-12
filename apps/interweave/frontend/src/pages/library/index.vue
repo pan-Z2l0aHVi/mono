@@ -360,12 +360,14 @@ function openResourceDetail(resource: ResourceView) {
 }
 
 function previewResource(resource: ResourceView) {
+  activeResourceId.value = resource.id
   const webTarget = resolveWebPreviewTarget(resource)
   if (webTarget) {
+    previewOpen.value = false
+    if (detailOpen.value) setDetailOpen(false)
     void openWebPreview(webTarget.url, webTarget.title)
     return
   }
-  activeResourceId.value = resource.id
   if (previewOpen.value && detailOpen.value) {
     setDetailOpen(false)
     return
