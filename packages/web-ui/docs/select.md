@@ -590,6 +590,80 @@ export default function Demo() {
 </template>
 ```
 
+### Scrollable long list
+
+The dropdown scroll area defaults to a maximum height of `240px`. Short option lists size to fit with no scrollbar, while longer lists scroll vertically inside the panel.
+
+```tsx
+const cities = [
+  { value: 'tokyo', label: 'Tokyo' },
+  { value: 'seoul', label: 'Seoul' },
+  { value: 'singapore', label: 'Singapore' },
+  { value: 'sydney', label: 'Sydney' },
+  { value: 'london', label: 'London' },
+  { value: 'paris', label: 'Paris' },
+  { value: 'berlin', label: 'Berlin' },
+  { value: 'amsterdam', label: 'Amsterdam' },
+  { value: 'zurich', label: 'Zurich' },
+  { value: 'new-york', label: 'New York' },
+  { value: 'san-francisco', label: 'San Francisco' },
+  { value: 'seattle', label: 'Seattle' },
+  { value: 'toronto', label: 'Toronto' },
+  { value: 'vancouver', label: 'Vancouver' }
+]
+
+export default function Demo() {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <web-ui-select aria-label="Few options" placeholder="Short list (no scrollbar)">
+        <web-ui-option value="tokyo" label="Tokyo"></web-ui-option>
+        <web-ui-option value="seoul" label="Seoul"></web-ui-option>
+        <web-ui-option value="singapore" label="Singapore"></web-ui-option>
+      </web-ui-select>
+      <web-ui-select aria-label="Long city list" placeholder="Select city (scrolls past 240px)">
+        {cities.map(city => (
+          <web-ui-option key={city.value} value={city.value} label={city.label}></web-ui-option>
+        ))}
+      </web-ui-select>
+    </div>
+  )
+}
+```
+
+```vue
+<template>
+  <div class="flex flex-wrap items-center gap-3">
+    <web-ui-select aria-label="Few options" placeholder="Short list (no scrollbar)">
+      <web-ui-option value="tokyo" label="Tokyo"></web-ui-option>
+      <web-ui-option value="seoul" label="Seoul"></web-ui-option>
+      <web-ui-option value="singapore" label="Singapore"></web-ui-option>
+    </web-ui-select>
+    <web-ui-select aria-label="Long city list" placeholder="Select city (scrolls past 240px)">
+      <web-ui-option v-for="city in cities" :key="city.value" :value="city.value" :label="city.label"></web-ui-option>
+    </web-ui-select>
+  </div>
+</template>
+
+<script setup lang="ts">
+const cities = [
+  { value: 'tokyo', label: 'Tokyo' },
+  { value: 'seoul', label: 'Seoul' },
+  { value: 'singapore', label: 'Singapore' },
+  { value: 'sydney', label: 'Sydney' },
+  { value: 'london', label: 'London' },
+  { value: 'paris', label: 'Paris' },
+  { value: 'berlin', label: 'Berlin' },
+  { value: 'amsterdam', label: 'Amsterdam' },
+  { value: 'zurich', label: 'Zurich' },
+  { value: 'new-york', label: 'New York' },
+  { value: 'san-francisco', label: 'San Francisco' },
+  { value: 'seattle', label: 'Seattle' },
+  { value: 'toronto', label: 'Toronto' },
+  { value: 'vancouver', label: 'Vancouver' }
+]
+</script>
+```
+
 ## API
 
 ### Props
@@ -657,7 +731,7 @@ A Portal panel reads these variables as resolved on the host when it is created;
 | Name                      | Description                                   | Default            |
 | ------------------------- | --------------------------------------------- | ------------------ |
 | `--wui-select-max-width`  | Maximum dropdown width                        | `500px`            |
-| `--wui-select-max-height` | Maximum height of the scrolling dropdown area | `200px`            |
+| `--wui-select-max-height` | Maximum height of the scrolling dropdown area | `240px`            |
 | `--wui-overlay-min-width` | Minimum dropdown width                        | `200px`            |
 | `--wui-select-bg`         | Trigger background color                      | Depends on variant |
 | `--wui-select-bg-hover`   | Trigger hover background                      | Depends on variant |

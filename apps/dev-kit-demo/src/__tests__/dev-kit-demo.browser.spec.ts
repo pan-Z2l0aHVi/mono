@@ -494,6 +494,35 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
       await setViewport(1280, 800)
     }
   })
+
+  it('侧边栏 brand 区域固定在顶部不随导航滚动，且 banner 文案使用 ghost button', async () => {
+    const { host, cleanup } = await mountAppAt('/home')
+    try {
+      await setViewport(1280, 420)
+      const sidebar = await waitFor(() => host.querySelector<HTMLElement>('[slot="sidebar"]'))
+      const masthead = await waitFor(() => sidebar.querySelector<HTMLElement>('[data-brand-masthead]'))
+      const viewport = await waitFor(() => sidebar.querySelector<HTMLElement>('[data-overlayscrollbars-viewport]'))
+
+      expect(viewport.contains(masthead)).toBe(false)
+      await waitFor(() => (viewport.scrollHeight > viewport.clientHeight ? viewport : null))
+      const beforeTop = masthead.getBoundingClientRect().top
+      viewport.scrollTop = 160
+      await waitFor(() => (viewport.scrollTop > 0 ? viewport : null))
+      expect(viewport.scrollTop).toBeGreaterThan(0)
+      expect(masthead.getBoundingClientRect().top).toBeCloseTo(beforeTop, 1)
+
+      const banner = await waitFor(() => host.querySelector<HTMLElement>('[slot="banner"]'))
+      expect(banner.querySelector('a')).toBeNull()
+      const actionBtn = banner.querySelector<HTMLElement>('web-ui-button:not([aria-label="关闭横幅"])')
+      expect(actionBtn).toBeTruthy()
+      expect(actionBtn!.getAttribute('variant')).toBe('ghost')
+      expect(actionBtn!.textContent?.trim()).toContain('codeblock-sandbox')
+    } finally {
+      cleanup()
+      await setViewport(1280, 800)
+    }
+  })
+
   it('全部五个工具包与插件的安装代码块均渲染 npm/pnpm/bun/yarn segmented 切换器', async () => {
     const packages = ['js-kit', 'browser-kit', 'deps-reload', 'unplugin-web-components', 'codeblock-sandbox']
     const { host, router, cleanup } = await mountAppAt('/js-kit/getting-started')
@@ -567,6 +596,18 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
         Math.max(...visibleFrameHeights) - Math.min(...visibleFrameHeights),
         '重载期间可见沙箱高度不应跳变'
       ).toBeLessThanOrEqual(2)
+      const surface = codeblock.querySelector<HTMLElement>('[data-codeblock-surface]')
+      expect(surface?.classList.contains('wui-glass'), '代码块卡片应启用 wui-glass').toBe(true)
+      const surfaceStyle = getComputedStyle(surface!)
+      expect(surfaceStyle.borderTopWidth, '代码块卡片不应有实体边框').toBe('0px')
+      expect(surfaceStyle.backdropFilter, '代码块卡片应生效玻璃模糊').not.toBe('none')
+      expect(getComputedStyle(nextFrame).borderTopWidth, '沙箱 iframe 不应有边框').toBe('0px')
+      expect(reloadBtn.querySelector('web-ui-svg-draw-lines'), '重载按钮应复用 PressDrawIcon 动效').toBeTruthy()
+      await waitFor(() => (reloadBtn.getAttribute('aria-label') === '已重载' ? true : null))
+      expect(
+        reloadBtn.querySelector('web-ui-icon')?.classList.contains('text-(--wui-color-success)'),
+        '重载成功后应展示绿色成功对勾图标'
+      ).toBe(true)
     } finally {
       cleanup()
     }

@@ -1008,8 +1008,8 @@ const meta = [
       children: [
       { label: 'td', content: "<code>--wui-shadow-panel</code>" },
       { label: 'td', content: "小型浮动面板阴影" },
-      { label: 'td', content: "<code>0 3px 9px rgb(0 0 0 / 0.27)</code>" },
-      { label: 'td', content: "<code>0 4px 16px rgb(0 0 0 / 0.32)</code>" }
+      { label: 'td', content: "<code>0 0 0 0.5px rgb(0 0 0 / 0.08), 0 4px 12px rgb(0 0 0 / 0.08), 0 12px 28px rgb(0 0 0 / 0.14)</code>" },
+      { label: 'td', content: "<code>0 0 0 0.5px rgb(0 0 0 / 0.36), 0 4px 12px rgb(0 0 0 / 0.22), 0 12px 28px rgb(0 0 0 / 0.38)</code>" }
       ]
     },
     {

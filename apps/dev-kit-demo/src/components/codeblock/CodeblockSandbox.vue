@@ -18,6 +18,11 @@ const props = defineProps<{
   sandboxId: string
 }>()
 
+const emit = defineEmits<{
+  reloaded: []
+  reloadError: []
+}>()
+
 function readHostTheme(): SandboxTheme {
   if (typeof document === 'undefined') return 'light'
   const themeEl = document.querySelector('web-ui-theme')
@@ -120,11 +125,22 @@ function reconcileLayers(next: SandboxSnapshot) {
   layers.value = [createActiveLayer(next)]
 }
 
+let pendingReloadKey: number | null = null
+
 const unsubscribe = host.subscribe(() => {
   const next = host.getSnapshot()
   snapshot.value = next
   reconcileLayers(next)
   syncTargetFrame()
+  if (pendingReloadKey !== null && next.reloadKey === pendingReloadKey) {
+    if (next.status === 'ready') {
+      pendingReloadKey = null
+      emit('reloaded')
+    } else if (next.status === 'error') {
+      pendingReloadKey = null
+      emit('reloadError')
+    }
+  }
 })
 
 watch(
@@ -162,7 +178,10 @@ onBeforeUnmount(() => {
 })
 
 defineExpose({
-  reload: () => host.reload()
+  reload: () => {
+    pendingReloadKey = host.getSnapshot().reloadKey + 1
+    host.reload()
+  }
 })
 </script>
 
@@ -178,7 +197,7 @@ defineExpose({
       :tabindex="layer.role === 'incoming' ? -1 : undefined"
       allow="clipboard-read; clipboard-write"
       :style="{ height: `${layer.height}px` }"
-      class="block w-full overflow-hidden rounded-md border border-(--wui-color-border) bg-(--wui-color-page)"
+      class="block w-full overflow-hidden rounded-md bg-(--wui-color-page)"
       :class="layer.role === 'incoming' ? 'pointer-events-none absolute inset-0 opacity-0' : ''"
     />
   </div>

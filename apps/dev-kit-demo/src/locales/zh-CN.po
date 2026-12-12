@@ -359,7 +359,6 @@ msgid "代码运行沙箱"
 msgstr "代码运行沙箱"
 
 #: src/components/codeblock/index.vue
-#: src/components/codeblock/index.vue
 msgid "重载示例"
 msgstr "重载示例"
 
@@ -414,3 +413,11 @@ msgstr "框架无关的同源 iframe 代码块沙箱：协议核、无头 Host S
 #: src/app/index.vue
 msgid "新增 codeblock-sandbox · 快速开始 →"
 msgstr "新增 codeblock-sandbox · 快速开始 →"
+
+#: src/components/codeblock/index.vue
+msgid "已重载"
+msgstr "已重载"
+
+#: src/components/codeblock/index.vue
+msgid "重载失败"
+msgstr "重载失败"

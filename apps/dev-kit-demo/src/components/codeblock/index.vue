@@ -71,17 +71,25 @@ const sandboxId = computed(() => {
 })
 
 const sandboxRef = shallowRef<InstanceType<typeof CodeblockSandbox> | null>(null)
-const reloading = ref(false)
+const reloadIconRef = shallowRef<InstanceType<typeof PressDrawIcon> | null>(null)
+const reloadStatus = ref<'idle' | 'reloaded' | 'failed'>('idle')
+const RELOAD_IDLE_DELAY = 1600
 let reloadFeedbackTimer: ReturnType<typeof setTimeout> | undefined
 onBeforeUnmount(() => clearTimeout(reloadFeedbackTimer))
 
 function reloadSandbox() {
+  clearTimeout(reloadFeedbackTimer)
+  reloadStatus.value = 'idle'
   sandboxRef.value?.reload()
-  reloading.value = true
+}
+
+function setReloadFeedback(status: 'reloaded' | 'failed') {
+  reloadStatus.value = status
+  reloadIconRef.value?.replay()
   clearTimeout(reloadFeedbackTimer)
   reloadFeedbackTimer = setTimeout(() => {
-    reloading.value = false
-  }, 350)
+    reloadStatus.value = 'idle'
+  }, RELOAD_IDLE_DELAY)
 }
 
 const flavor = computed(() => snapshot.value.flavor)
@@ -108,6 +116,11 @@ function copyCode() {
 const copyLabel = () => (copied.value === 'copied' ? '已复制' : copied.value === 'failed' ? '复制失败' : '复制代码')
 const copyIcon = () => (copied.value === 'failed' ? lucideCircleAlert : lucideCopy)
 const copyAnnouncement = () => (copied.value === 'idle' ? '' : copyLabel())
+
+const reloadLabel = () =>
+  reloadStatus.value === 'reloaded' ? '已重载' : reloadStatus.value === 'failed' ? '重载失败' : '重载示例'
+const reloadIcon = () => (reloadStatus.value === 'failed' ? lucideCircleAlert : lucideRotateCcw)
+const reloadAnnouncement = () => (reloadStatus.value === 'idle' ? '' : reloadLabel())
 </script>
 
 <template>
@@ -117,14 +130,27 @@ const copyAnnouncement = () => (copied.value === 'idle' ? '' : copyLabel())
     :data-sandbox-id="sandboxId || undefined"
   >
     <div v-if="sandboxId" class="relative z-20 px-1 py-4" data-codeblock-preview>
-      <CodeblockSandbox :key="sandboxId" ref="sandboxRef" :sandbox-id="sandboxId" />
+      <CodeblockSandbox
+        :key="sandboxId"
+        ref="sandboxRef"
+        :sandbox-id="sandboxId"
+        @reloaded="setReloadFeedback('reloaded')"
+        @reload-error="setReloadFeedback('failed')"
+      />
     </div>
 
     <div class="isolate">
-      <div class="rounded-[var(--codeblock-radius)] border border-(--wui-color-border)">
+      <div
+        data-codeblock-surface
+        class="wui-glass rounded-[var(--codeblock-radius)] [--wui-glass-corner-radius:var(--codeblock-radius)]"
+      >
         <div
           class="z-10 flex flex-wrap items-center justify-between gap-3 rounded-t-[var(--codeblock-radius)] p-3"
-          :class="collapsible && expanded ? 'sticky top-[52px] bg-(--wui-color-page)' : 'relative'"
+          :class="
+            collapsible && expanded
+              ? 'sticky top-[52px] bg-(--wui-color-surface-glass) backdrop-blur-[var(--wui-glass-blur,8px)]'
+              : 'relative'
+          "
         >
           <web-ui-segmented
             v-if="variants && variants.length > 1"
@@ -166,6 +192,7 @@ const copyAnnouncement = () => (copied.value === 'idle' ? '' : copyLabel())
 
           <div class="flex items-center">
             <span class="sr-only" aria-live="polite">{{ copyAnnouncement() }}</span>
+            <span class="sr-only" aria-live="polite">{{ reloadAnnouncement() }}</span>
             <web-ui-button-group>
               <web-ui-tooltip portal :content="copyLabel()">
                 <web-ui-button icon variant="ghost" data-copy :aria-label="copyLabel()" @click="copyCode()">
@@ -185,16 +212,28 @@ const copyAnnouncement = () => (copied.value === 'idle' ? '' : copyLabel())
                   </PressDrawIcon>
                 </web-ui-button>
               </web-ui-tooltip>
-              <web-ui-tooltip v-if="sandboxId" portal content="重载示例">
-                <web-ui-button icon variant="ghost" data-reload-sandbox aria-label="重载示例" @click="reloadSandbox()">
-                  <web-ui-icon
-                    :icon="lucideRotateCcw"
-                    :size="15"
-                    :class="[
-                      'motion-reduce:transition-none [[motion=reduced]_&]:transition-none [[motion=reduced]_&]:rotate-0',
-                      reloading ? '-rotate-90 transition-transform duration-300' : 'transition-transform duration-150'
-                    ]"
-                  />
+              <web-ui-tooltip v-if="sandboxId" portal :content="reloadLabel()">
+                <web-ui-button
+                  icon
+                  variant="ghost"
+                  data-reload-sandbox
+                  :aria-label="reloadLabel()"
+                  @click="reloadSandbox()"
+                >
+                  <PressDrawIcon ref="reloadIconRef">
+                    <web-ui-icon
+                      v-if="reloadStatus === 'reloaded'"
+                      :icon="akarIconsCircleCheck"
+                      :size="15"
+                      class="text-(--wui-color-success)"
+                    />
+                    <web-ui-icon
+                      v-else
+                      :icon="reloadIcon()"
+                      :size="15"
+                      :class="reloadStatus === 'failed' ? 'text-(--wui-color-danger)' : ''"
+                    />
+                  </PressDrawIcon>
                 </web-ui-button>
               </web-ui-tooltip>
               <web-ui-tooltip v-if="collapsible" portal :content="expanded ? '收起代码' : '展开代码'">
@@ -218,7 +257,7 @@ const copyAnnouncement = () => (copied.value === 'idle' ? '' : copyLabel())
           v-if="collapsible"
           :open="expanded"
           :peek="`${PEEK_HEIGHT}px`"
-          class="rounded-b-[var(--codeblock-radius)] bg-(--wui-color-page) [--wui-collapse-peek-edge-ratio:0.6]"
+          class="rounded-b-[var(--codeblock-radius)] [--wui-collapse-peek-edge-color:transparent] [--wui-collapse-peek-edge-ratio:0.6]"
           @click="expandFromPeek()"
         >
           <OverlayScrollbarsComponent
@@ -226,7 +265,7 @@ const copyAnnouncement = () => (copied.value === 'idle' ? '' : copyLabel())
             :id="panelId"
             :options="appScrollbarsOptions"
             :events="codeScrollbarsEvents"
-            class="contain-inline-size overflow-x-auto rounded-b-[var(--codeblock-radius)] bg-(--wui-color-page) p-3 pt-0 font-mono text-xs leading-6"
+            class="contain-inline-size overflow-x-auto rounded-b-[var(--codeblock-radius)] p-3 pt-0 font-mono text-xs leading-6"
             data-code
           >
             <div v-html="active?.content ?? ''"></div>
@@ -238,7 +277,7 @@ const copyAnnouncement = () => (copied.value === 'idle' ? '' : copyLabel())
           :id="panelId"
           :options="appScrollbarsOptions"
           :events="codeScrollbarsEvents"
-          class="overflow-x-auto rounded-b-[var(--codeblock-radius)] bg-(--wui-color-page) p-3 pt-0 font-mono text-xs leading-6"
+          class="overflow-x-auto rounded-b-[var(--codeblock-radius)] p-3 pt-0 font-mono text-xs leading-6"
           data-code
         >
           <div v-html="active?.content ?? ''"></div>

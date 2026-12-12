@@ -314,6 +314,34 @@ export default {
         rules: {
           '@typescript-eslint/unbound-method': 'off'
         }
+      },
+      {
+        files: [
+          'apps/vue-web-ui-demo/src/**/*.{js,ts,jsx,tsx,vue}',
+          'apps/react-web-ui-demo/src/**/*.{js,ts,jsx,tsx,vue}',
+          'apps/dev-kit-demo/src/**/*.{js,ts,jsx,tsx,vue}',
+          'apps/interweave/frontend/src/**/*.{js,ts,jsx,tsx,vue}'
+        ],
+        excludeFiles: [
+          '**/*.{test,spec}.{js,ts,jsx,tsx}',
+          // codeblock-sandbox 的 iframe 运行时入口需要向沙箱全量注册 web-ui 自定义元素。
+          'apps/dev-kit-demo/src/sandbox-client.ts'
+        ],
+        rules: {
+          'no-restricted-imports': [
+            'error',
+            {
+              paths: [
+                {
+                  name: '@greypan/web-ui',
+                  allowTypeImports: true,
+                  message:
+                    '禁止从 @greypan/web-ui 根入口做值导入或副作用导入（会触发全量组件注册），请改用 @greypan/web-ui/components/* 子路径；仅 import type 允许从根入口导入。'
+                }
+              ]
+            }
+          ]
+        }
       }
     ],
     options: {

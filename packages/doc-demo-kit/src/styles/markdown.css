@@ -12,7 +12,12 @@
   position: relative;
 }
 
-.mdm-markdown .mdm-heading-link {
+/*
+ * 比重 (0, 3, 0) 必须高于 @greypan/md-to-meta 的深色链接规则
+ * `web-ui-theme[resolved-appearance='dark'] .mdm-markdown a` (0, 2, 2)，
+ * 否则深色模式下标题内的 permalink `<a>` 会被刷成 accent 链接色。
+ */
+.mdm-markdown .mdm-heading .mdm-heading-link {
   color: inherit;
   text-decoration: none;
 }

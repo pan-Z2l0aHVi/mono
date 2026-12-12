@@ -36,3 +36,77 @@ export const webUiOptimizeDeps: string[] = [
   '@greypan/web-ui > lit/directives/style-map.js',
   '@greypan/web-ui > lit/directives/unsafe-svg.js'
 ]
+
+/**
+ * Rolldown `output.codeSplitting.groups` 条目的最小结构定义，避免消费方耦合特定 Rolldown 内部类型。
+ */
+export interface WebUiCodeSplittingGroup {
+  name: string
+  test: RegExp
+  priority?: number
+  tags?: '$initial'[]
+  includeDependenciesRecursively?: boolean
+  minShareCount?: number
+  maxModuleSize?: number
+}
+
+const WEB_UI_DIST_PREFIX = String.raw`^(?!\0).*[\\/](?:packages[\\/]web-ui|@greypan[\\/]web-ui)[\\/]dist[\\/]`
+const JS_MODULE_SUFFIX = String.raw`\.m?js(?:\?[^#]*)?$`
+
+function createWebUiDistMatcher(subpathPattern: string): RegExp {
+  return new RegExp(`${WEB_UI_DIST_PREFIX}${subpathPattern}${JS_MODULE_SUFFIX}`)
+}
+
+/**
+ * 适用于 Vite 8+（Rolldown）消费方的推荐分包分组，用于合并多路由按需引入 `@greypan/web-ui` 时
+ * 首屏产生的细碎 Lit 运行时、图标与内部共享模块 chunk。
+ *
+ * 所有分组均限定 `tags: ['$initial']` 与 `includeDependenciesRecursively: false`，仅合并首屏入口
+ * 静态依赖链中已引用的模块，绝不把懒加载路由的图标或重型共享模块拉进首屏，也不吞并业务组件与
+ * `dist/icons/generated/gallery.js` 等大目录模块。
+ *
+ * ```ts
+ * import { webUiCodeSplittingGroups } from '@greypan/web-ui/vite'
+ *
+ * export default {
+ *   build: {
+ *     rolldownOptions: {
+ *       output: {
+ *         codeSplitting: {
+ *           groups: webUiCodeSplittingGroups()
+ *         }
+ *       }
+ *     }
+ *   }
+ * }
+ * ```
+ */
+export function webUiCodeSplittingGroups(): WebUiCodeSplittingGroup[] {
+  return [
+    {
+      name: 'lit',
+      test: /^(?!\0).*[\\/]node_modules[\\/](?:(?:lit|lit-html|lit-element)[\\/]|@lit(?:-labs)?[\\/])/,
+      priority: 30,
+      tags: ['$initial'],
+      includeDependenciesRecursively: false
+    },
+    {
+      name: 'web-ui-icons',
+      // 排除 `dist/icons/gallery.js` 与 `dist/icons/.../gallery.js`，不误排 `lucide-gallery-vertical-end.js` 等真实图标。
+      test: createWebUiDistMatcher(String.raw`icons[\\/](?!(?:.*[\\/])?gallery\.m?js(?:\?|$)).*`),
+      priority: 25,
+      tags: ['$initial'],
+      includeDependenciesRecursively: false,
+      minShareCount: 2,
+      maxModuleSize: 16 * 1024
+    },
+    {
+      name: 'web-ui-shared',
+      test: createWebUiDistMatcher(String.raw`(?:shared|classes|assets)[\\/].*`),
+      priority: 20,
+      tags: ['$initial'],
+      includeDependenciesRecursively: false,
+      minShareCount: 2
+    }
+  ]
+}

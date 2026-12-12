@@ -132,5 +132,24 @@ describe('文本控件占位文本排版契约（浏览器）', () => {
         document.body.replaceChildren()
       }
     })
+
+    it(`${tag}：占位文本溢出时启用单行省略`, async () => {
+      const theme = await createTheme()
+      const control = await mountIn(theme, tag)
+      control.setAttribute('placeholder', '这是一段非常长的占位提示文本用于验证输入框单行省略效果'.repeat(3))
+      control.style.width = '120px'
+      await waitForUpdate(control)
+      const native = nativeIn(control, path) as HTMLInputElement | HTMLTextAreaElement
+      // input-number 默认 value=0，清空后才进入 :placeholder-shown 状态。
+      if (native.value) native.value = ''
+
+      const placeholderStyle = getComputedStyle(native, '::placeholder')
+      expect(placeholderStyle.textOverflow, `${tag} ::placeholder 应设置 text-overflow: ellipsis`).toBe('ellipsis')
+      expect(placeholderStyle.whiteSpace, `${tag} ::placeholder 应设置 white-space: nowrap`).toBe('nowrap')
+      expect(placeholderStyle.overflow, `${tag} ::placeholder 应设置 overflow: hidden`).toBe('hidden')
+      expect(getComputedStyle(native).textOverflow, `${tag} :placeholder-shown 应设置 text-overflow: ellipsis`).toBe(
+        'ellipsis'
+      )
+    })
   }
 })

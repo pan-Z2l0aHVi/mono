@@ -15,7 +15,8 @@ import {
   NAV_SECTIONS,
   type NavSectionId
 } from '@greypan/doc-demo-kit/web-ui-catalog'
-import { toast, type WebUiCollapse, type WebUiSelect } from '@greypan/web-ui'
+import type { WebUiCollapse, WebUiSelect } from '@greypan/web-ui'
+import { toast } from '@greypan/web-ui/components/toast'
 import {
   icOutlineMotionPhotosOff,
   lucideChevronRight,
@@ -27,7 +28,7 @@ import {
   materialSymbolsMotionPhotosAutoOutlineRounded,
   materialSymbolsMotionPhotosOnOutlineRounded
 } from '@greypan/web-ui/icons'
-import { Link, Outlet, useRouterState } from '@tanstack/react-router'
+import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
 import {
   OverlayScrollbarsComponent,
   useOverlayScrollbars,
@@ -242,6 +243,7 @@ export function Root() {
       applyLayoutEvent: s.applyLayoutEvent
     }))
   )
+  const navigate = useNavigate()
   const [bannerVisible, setBannerVisible] = useState(true)
   const controlsRef = useRef<HTMLDivElement>(null)
   const navSidebarRef = useRef<OverlayScrollbarsComponentRef<'div'> | null>(null)
@@ -368,12 +370,14 @@ export function Root() {
                 slot="banner"
                 className="grid grid-cols-[24px_minmax(0,1fr)_24px] items-center gap-2 bg-(--wui-color-accent) px-3 py-1.5 text-xs text-(--wui-color-on-accent) sm:px-4 sm:py-2 sm:text-sm"
               >
-                <Link
-                  to="/changelog"
-                  className="col-start-2 row-start-1 text-center text-(--wui-color-on-accent) underline underline-offset-2 hover:opacity-90"
+                <web-ui-button
+                  className="col-start-2 row-start-1 justify-self-center [--wui-button-color:var(--wui-color-on-accent)] [--wui-font-size:12px] sm:[--wui-font-size:14px]"
+                  size="24"
+                  variant="ghost"
+                  onClick={() => void navigate({ to: '/changelog' })}
                 >
                   Web UI React 19 · 查看更新日志 →
-                </Link>
+                </web-ui-button>
                 <web-ui-button
                   className="col-start-3 row-start-1 justify-self-end"
                   size="24"
@@ -472,20 +476,14 @@ export function Root() {
                 <Search controls={controlsRef} open={searchOpen} onOpenChange={setSearchOpen} />
               </div>
             </div>
-            <OverlayScrollbarsComponent
-              slot="sidebar"
-              ref={navSidebarRef}
-              options={appScrollbarsOptions}
-              className="relative z-20 h-full min-h-0 overflow-y-auto p-2 mobile:p-0"
-              aria-label="应用导航"
-            >
-              <nav className="grid min-w-0 grid-cols-1 gap-1" aria-label="主导航">
+            <div slot="sidebar" className="relative z-20 flex h-full min-h-0 flex-col" aria-label="应用导航">
+              <div className="shrink-0 px-2 pt-2 pb-1 mobile:px-0 mobile:pt-0">
                 {navCollapsed ? (
                   <web-ui-tooltip portal placement="right" content={/* @wc-ignore */ 'Web UI · React'}>
                     <Link
                       to="/home"
                       data-brand-masthead=""
-                      className="demo-nav-link mb-1 flex items-center justify-center rounded-xl py-2"
+                      className="demo-nav-link flex items-center justify-center rounded-xl py-2"
                       aria-label={/* @wc-ignore */ 'Web UI · React'}
                       onClick={closeSidebar}
                     >
@@ -496,7 +494,7 @@ export function Root() {
                   <Link
                     to="/home"
                     data-brand-masthead=""
-                    className="demo-nav-link mb-1 flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-(--wui-color-text)"
+                    className="demo-nav-link flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-(--wui-color-text)"
                     onClick={closeSidebar}
                   >
                     <img src={brandLogoSrc} alt="" className="h-5 w-5 shrink-0 object-contain" />
@@ -506,61 +504,69 @@ export function Root() {
                     </span>
                   </Link>
                 )}
-                <SidebarNavLink
-                  to="/home"
-                  label="组件总览"
-                  active={isNavActive(pathname, '/home')}
-                  collapsed={navCollapsed}
-                  title={navCollapsed ? undefined : '组件总览'}
-                  onNavigate={closeSidebar}
-                />
-                <SidebarNavLink
-                  to="/getting-started"
-                  label="快速开始"
-                  active={isNavActive(pathname, '/getting-started')}
-                  collapsed={navCollapsed}
-                  title={navCollapsed ? undefined : '快速开始'}
-                  onNavigate={closeSidebar}
-                />
-                <SidebarNavLink
-                  to="/changelog"
-                  label="更新日志"
-                  active={isNavActive(pathname, '/changelog')}
-                  collapsed={navCollapsed}
-                  title={navCollapsed ? undefined : '更新日志'}
-                  onNavigate={closeSidebar}
-                />
-                {NAV_SECTIONS.map((section, index) => (
-                  <div
-                    key={section.id}
-                    role="group"
-                    aria-labelledby={`nav-section-${section.id}`}
-                    className="grid gap-1"
-                  >
-                    {navCollapsed && index > 0 ? (
-                      <div className="mx-2 my-1 h-px bg-(--wui-color-border)" aria-hidden="true" />
-                    ) : null}
-                    <h2
-                      id={`nav-section-${section.id}`}
-                      className={NAV_SECTION_TITLE_CLASS + (navCollapsed ? ' sr-only' : '')}
+              </div>
+              <OverlayScrollbarsComponent
+                ref={navSidebarRef}
+                options={appScrollbarsOptions}
+                className="min-h-0 flex-1 overflow-y-auto px-2 pt-1 pb-2 mobile:px-0 mobile:pb-0"
+              >
+                <nav className="grid min-w-0 grid-cols-1 gap-1" aria-label="主导航">
+                  <SidebarNavLink
+                    to="/home"
+                    label="组件总览"
+                    active={isNavActive(pathname, '/home')}
+                    collapsed={navCollapsed}
+                    title={navCollapsed ? undefined : '组件总览'}
+                    onNavigate={closeSidebar}
+                  />
+                  <SidebarNavLink
+                    to="/getting-started"
+                    label="快速开始"
+                    active={isNavActive(pathname, '/getting-started')}
+                    collapsed={navCollapsed}
+                    title={navCollapsed ? undefined : '快速开始'}
+                    onNavigate={closeSidebar}
+                  />
+                  <SidebarNavLink
+                    to="/changelog"
+                    label="更新日志"
+                    active={isNavActive(pathname, '/changelog')}
+                    collapsed={navCollapsed}
+                    title={navCollapsed ? undefined : '更新日志'}
+                    onNavigate={closeSidebar}
+                  />
+                  {NAV_SECTIONS.map((section, index) => (
+                    <div
+                      key={section.id}
+                      role="group"
+                      aria-labelledby={`nav-section-${section.id}`}
+                      className="grid gap-1"
                     >
-                      <NavSectionTitle id={section.id} />
-                    </h2>
-                    {section.items.map(item => (
-                      <SidebarComponentItem
-                        key={item.path}
-                        item={item}
-                        pathname={pathname}
-                        collapsed={navCollapsed}
-                        expanded={Boolean(expandedGroups[item.path])}
-                        onToggle={handleToggleGroup}
-                        onNavigate={closeSidebar}
-                      />
-                    ))}
-                  </div>
-                ))}
-              </nav>
-            </OverlayScrollbarsComponent>
+                      {navCollapsed && index > 0 ? (
+                        <div className="mx-2 my-1 h-px bg-(--wui-color-border)" aria-hidden="true" />
+                      ) : null}
+                      <h2
+                        id={`nav-section-${section.id}`}
+                        className={NAV_SECTION_TITLE_CLASS + (navCollapsed ? ' sr-only' : '')}
+                      >
+                        <NavSectionTitle id={section.id} />
+                      </h2>
+                      {section.items.map(item => (
+                        <SidebarComponentItem
+                          key={item.path}
+                          item={item}
+                          pathname={pathname}
+                          collapsed={navCollapsed}
+                          expanded={Boolean(expandedGroups[item.path])}
+                          onToggle={handleToggleGroup}
+                          onNavigate={closeSidebar}
+                        />
+                      ))}
+                    </div>
+                  ))}
+                </nav>
+              </OverlayScrollbarsComponent>
+            </div>
             {/* 正文 gutter 归 shell 所有：`web-ui-layout` 的 main 不带 padding，逐页加会漏页。 */}
             <div
               className={DOC_CONTENT_CLASS}

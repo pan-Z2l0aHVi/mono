@@ -6,7 +6,7 @@ import depsReload from '@greypan/deps-reload/vite'
 import { mdToMetaTheme, mdToMeta, type MdToMetaOptions } from '@greypan/md-to-meta/vite'
 import { devHttpsPlugin, testPorts } from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
-import { webUiOptimizeDeps } from '@greypan/web-ui/vite'
+import { webUiCodeSplittingGroups, webUiOptimizeDeps } from '@greypan/web-ui/vite'
 import tailwindcss from '@tailwindcss/vite'
 import legacy from '@vitejs/plugin-legacy'
 import vue from '@vitejs/plugin-vue'
@@ -44,6 +44,15 @@ export const mdToMetaOptions: MdToMetaOptions[] = [
 export default defineConfig({
   resolve: {
     tsconfigPaths: true
+  },
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: webUiCodeSplittingGroups()
+        }
+      }
+    }
   },
   optimizeDeps: {
     // browser 运行时需要的 `vitest > expect-type` 由 vitest 5 自己注入。`vitest` 随

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { WebUiEvent, WebUiLayout } from '@greypan/web-ui'
-import { toast } from '@greypan/web-ui'
+import { toast } from '@greypan/web-ui/components/toast'
 import { System } from '@wailsio/runtime'
 import { storeToRefs } from 'pinia'
 import { computed, onScopeDispose, ref, watch } from 'vue'

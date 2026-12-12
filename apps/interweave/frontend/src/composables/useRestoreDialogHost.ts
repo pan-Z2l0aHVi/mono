@@ -1,4 +1,4 @@
-import { toast } from '@greypan/web-ui'
+import { toast } from '@greypan/web-ui/components/toast'
 import { computed, onScopeDispose, type Ref } from 'vue'
 
 import { isEmptySource } from '@/components/library/presentation'

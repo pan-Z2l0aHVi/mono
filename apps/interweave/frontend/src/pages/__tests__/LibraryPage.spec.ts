@@ -60,8 +60,11 @@ const toastSuccess = vi.hoisted(() => vi.fn<(message: string, options: { positio
 const toastWarning = vi.hoisted(() => vi.fn<(message: string, options: { position: string }) => void>())
 const toastError = vi.hoisted(() => vi.fn<(message: string, options: { position: string }) => void>())
 
-vi.mock('@greypan/web-ui', () => ({
-  toast: { success: toastSuccess, warning: toastWarning, error: toastError },
+vi.mock('@greypan/web-ui/components/toast', () => ({
+  toast: { success: toastSuccess, warning: toastWarning, error: toastError }
+}))
+
+vi.mock('@greypan/web-ui/components/image-preview', () => ({
   imagePreview: () => {
     throw new Error('图片预览由 AddDialog 组件用例覆盖')
   }

@@ -56,6 +56,12 @@ onBeforeUnmount(() => {
   window.removeEventListener('pointerup', cancel)
   animation?.cancel()
 })
+
+defineExpose({
+  replay: () => {
+    if (lines.value) replayNextFrame(lines.value)
+  }
+})
 </script>
 
 <template>

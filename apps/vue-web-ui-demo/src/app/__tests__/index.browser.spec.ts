@@ -1,14 +1,8 @@
 import '@/assets/global.css'
 
 import { setViewport } from '@greypan/doc-demo-kit/testing/viewport'
-import {
-  toast,
-  type WebUiIcon,
-  type WebUiTheme,
-  type WebUiToast,
-  type WebUiButton,
-  type WebUiSelect
-} from '@greypan/web-ui'
+import type { WebUiIcon, WebUiTheme, WebUiToast, WebUiButton, WebUiSelect } from '@greypan/web-ui'
+import { toast } from '@greypan/web-ui/components/toast'
 import {
   lucideContrast,
   lucideLanguages,
@@ -58,7 +52,7 @@ function bannerIsOpen() {
 }
 
 function bannerCloseButton() {
-  const button = document.querySelector('[slot="banner"] web-ui-button')
+  const button = document.querySelector('[slot="banner"] web-ui-button[icon]')
   if (!button) throw new Error('banner close button not found')
   return button
 }
@@ -311,7 +305,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
         throw new Error('搜索输入框尚未出现')
     })
 
-    const outside = document.querySelector<HTMLElement>('[slot="banner"] a')
+    const outside = document.querySelector<HTMLElement>('[slot="banner"] web-ui-button:not([aria-label="关闭横幅"])')
     if (!outside) throw new Error('banner 文案未找到')
     await userEvent.click(outside)
     await vi.waitFor(() =>
@@ -466,7 +460,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     const banner = document.querySelector<HTMLElement>('[slot="banner"]')
     if (!banner) throw new Error('banner not found')
     const button = bannerCloseButton()
-    const label = banner.querySelector<HTMLElement>('a')
+    const label = banner.querySelector<HTMLElement>('web-ui-button:not([icon])')
     if (!label) throw new Error('banner label not found')
 
     // 距中线的有符号距离：靠右取按钮左边减中线，应为正；同时校验按钮与文案的垂直居中和文案居中。
@@ -956,5 +950,38 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
       firstNavLink!.getBoundingClientRect().height / 2 + paddingLeft,
       0
     )
+  })
+
+  it('侧边栏 brand 区域固定在顶部不随导航滚动', async () => {
+    await mountAppShell()
+    await setViewport(DESKTOP_VIEWPORT.width, 420)
+
+    const masthead = navRoot().querySelector<HTMLElement>('[data-brand-masthead]')
+    const viewport = navRoot().querySelector<HTMLElement>('[data-overlayscrollbars-viewport]')
+    expect(masthead).toBeTruthy()
+    expect(viewport).toBeTruthy()
+
+    expect(viewport!.contains(masthead!)).toBe(false)
+    await vi.waitFor(() => {
+      expect(viewport!.scrollHeight).toBeGreaterThan(viewport!.clientHeight)
+    })
+    const beforeTop = masthead!.getBoundingClientRect().top
+    viewport!.scrollTop = 160
+    await new Promise(resolve => requestAnimationFrame(() => resolve(null)))
+    expect(viewport!.scrollTop).toBeGreaterThan(0)
+    expect(masthead!.getBoundingClientRect().top).toBeCloseTo(beforeTop, 1)
+  })
+
+  it('banner 文案包裹在 web-ui-button ghost 变体中', async () => {
+    await mountAppShell()
+
+    const banner = document.querySelector<HTMLElement>('[slot="banner"]')
+    expect(banner).toBeTruthy()
+    expect(banner!.querySelector('a')).toBeNull()
+
+    const actionBtn = banner!.querySelector<WebUiButton>('web-ui-button:not([icon])')
+    expect(actionBtn).toBeTruthy()
+    expect(actionBtn!.getAttribute('variant')).toBe('ghost')
+    expect(actionBtn!.textContent?.trim()).toMatch(/更新日志|changelog/i)
   })
 })

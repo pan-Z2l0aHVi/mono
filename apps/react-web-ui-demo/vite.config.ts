@@ -5,6 +5,7 @@ import depsReload from '@greypan/deps-reload/vite'
 import { mdToMetaTheme, mdToMeta, type MdToMetaOptions } from '@greypan/md-to-meta/vite'
 import { devHttpsPlugin, testPorts } from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
+import { webUiCodeSplittingGroups, webUiOptimizeDeps } from '@greypan/web-ui/vite'
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import react from '@vitejs/plugin-react'
@@ -40,19 +41,25 @@ export default defineConfig({
   resolve: {
     tsconfigPaths: true
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: webUiCodeSplittingGroups()
+        }
+      }
+    }
+  },
   optimizeDeps: {
     // browser 运行时需要的 `vitest > expect-type` 由 vitest 5 自己注入。`vitest` 随
     // `vite-plus` 安装，本包不单独声明（也不要在 optimizeDeps 里补），那条链从 vite-plus
     // 的依赖位置解析。
     //
-    // 这里不必并 `webUiOptimizeDeps`：本 app 的扫描入口 `routeTree.gen.ts` 静态 import 了每个路由
-    // 模块，而路由模块对 `@greypan/web-ui` 根 barrel 的值导入（spinner / image-preview / toast 等）
-    // 会把 web-ui 的组件图连同它的裸依赖一并带进启动扫描，扫描器自己就能发现。路由或页面改由虚拟
-    // 模块加载（file-based routing、`import.meta.glob`）时扫描器跟不进去，那时才需要这份清单。
-    // 冷缓存（CI fresh clone）下 `react-dom/client` 会被 browser 运行时在中段才发现并预打包，
-    // 触发整页 reload，把已挂载的示例全部清空（"示例「基础」没有渲染"连锁失败）。
-    // 启动扫描只覆盖路由图，覆盖不到 spec 直接 import 的生成代码块，所以这里显式列出。
-    include: ['react-dom/client', 'zustand', 'zustand/react/shallow']
+    // 业务源码已改为 `@greypan/web-ui/components/*` 按需子路径导入，不再经根 barrel 带入全量
+    // web-ui 依赖图；显式纳入 `webUiOptimizeDeps` 以避免冷缓存（CI fresh clone）下 browser 测试
+    // 在中段才发现 web-ui 裸依赖并触发 Vite reload。
+    // 冷缓存下 `react-dom/client` 同理会被 spec 直接 import 的生成代码块在中段触发预打包。
+    include: ['react-dom/client', 'zustand', 'zustand/react/shallow', ...webUiOptimizeDeps]
   },
   test: {
     // Vitest 5 把默认附件目录从 `.vitest-attachments` 改成 `.vitest/attachments`；

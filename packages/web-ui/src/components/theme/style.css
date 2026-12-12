@@ -270,7 +270,7 @@
   --wui-color-info: #2563eb;
   --wui-color-backdrop: rgb(0 0 0 / 0.12);
   --wui-shadow-overlay: 2px 16px 40px rgb(0 0 0 / 0.4);
-  --wui-shadow-panel: 0 3px 9px rgb(0 0 0 / 0.27);
+  --wui-shadow-panel: 0 0 0 0.5px rgb(0 0 0 / 0.08), 0 4px 12px rgb(0 0 0 / 0.08), 0 12px 28px rgb(0 0 0 / 0.14);
   --wui-shadow-glass:
     0 0.5px 1px rgb(0 0 0 / 0.009), 0 3px 6px -1px rgb(0 0 0 / 0.011), 0 5px 12px -2px rgb(0 0 0 / 0.009),
     0 10px 24px -3px rgb(0 0 0 / 0.006);
@@ -342,7 +342,7 @@
   --wui-color-info: #64d2ff;
   --wui-color-backdrop: rgb(0 0 0 / 0.48);
   --wui-shadow-overlay: 0 18px 48px rgb(0 0 0 / 0.48);
-  --wui-shadow-panel: 0 4px 16px rgb(0 0 0 / 0.32);
+  --wui-shadow-panel: 0 0 0 0.5px rgb(0 0 0 / 0.36), 0 4px 12px rgb(0 0 0 / 0.22), 0 12px 28px rgb(0 0 0 / 0.38);
   --wui-shadow-glass: 0 12px 24px -4px rgb(0 0 0 / 0.08);
   --wui-internal-switch-thumb-shadow: 1px 2px 6px rgb(0 0 0 / 0.2);
   --wui-internal-switch-thumb-shadow-pressed: 0 2px 20px rgb(0 0 0 / 0.2);
@@ -395,7 +395,7 @@
     --wui-color-info: #64d2ff;
     --wui-color-backdrop: rgb(0 0 0 / 0.48);
     --wui-shadow-overlay: 0 18px 48px rgb(0 0 0 / 0.48);
-    --wui-shadow-panel: 0 4px 16px rgb(0 0 0 / 0.32);
+    --wui-shadow-panel: 0 0 0 0.5px rgb(0 0 0 / 0.36), 0 4px 12px rgb(0 0 0 / 0.22), 0 12px 28px rgb(0 0 0 / 0.38);
     --wui-shadow-glass: 0 12px 24px -4px rgb(0 0 0 / 0.08);
     --wui-internal-switch-thumb-shadow: 1px 2px 6px rgb(0 0 0 / 0.2);
     --wui-internal-switch-thumb-shadow-pressed: 0 2px 20px rgb(0 0 0 / 0.2);

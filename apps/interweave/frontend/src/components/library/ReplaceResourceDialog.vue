@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { WebUiDialog, WebUiEvent, WebUiInput } from '@greypan/web-ui'
-import { toast } from '@greypan/web-ui'
+import { toast } from '@greypan/web-ui/components/toast'
 import {
   lucideClipboardPaste,
   lucideFile,

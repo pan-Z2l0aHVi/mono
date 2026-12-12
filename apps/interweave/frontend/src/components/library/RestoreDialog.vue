@@ -1,12 +1,7 @@
 <script setup lang="ts">
 import appScrollbarsOptions from '@greypan/app-scrollbars'
-import {
-  imagePreview,
-  type ImagePreviewHandle,
-  type WebUiDialog,
-  type WebUiEvent,
-  type WebUiSwitch
-} from '@greypan/web-ui'
+import type { ImagePreviewHandle, WebUiDialog, WebUiEvent, WebUiSwitch } from '@greypan/web-ui'
+import { imagePreview } from '@greypan/web-ui/components/image-preview'
 import {
   akarIconsCircleCheck,
   andrsrxnCheckBadge,

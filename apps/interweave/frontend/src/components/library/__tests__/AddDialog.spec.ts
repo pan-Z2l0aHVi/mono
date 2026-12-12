@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 
 import type * as WebUiModule from '@greypan/web-ui'
-import { imagePreview, type WebUiTextarea, type WebUiButton, type WebUiDropdownItem } from '@greypan/web-ui'
+import type { WebUiTextarea, WebUiButton, WebUiDropdownItem } from '@greypan/web-ui'
+import { imagePreview } from '@greypan/web-ui/components/image-preview'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref } from 'vue'
 
@@ -21,14 +22,17 @@ const readClipboardContent = vi.hoisted(() =>
   vi.fn<() => Promise<{ text: string; html?: string; base_url?: string }>>()
 )
 
-vi.mock('@greypan/web-ui', async importOriginal => {
-  const actual = await importOriginal<typeof WebUiModule>()
+vi.mock('@greypan/web-ui/components/toast', async importOriginal => {
+  const actual = await importOriginal<{ toast: typeof WebUiModule.toast }>()
   return {
     ...actual,
-    toast: { ...actual.toast, error: toastError },
-    imagePreview: vi.fn<(options: WebUiModule.ImagePreviewOptions) => WebUiModule.ImagePreviewHandle>()
+    toast: { ...actual.toast, error: toastError }
   }
 })
+
+vi.mock('@greypan/web-ui/components/image-preview', () => ({
+  imagePreview: vi.fn<(options: WebUiModule.ImagePreviewOptions) => WebUiModule.ImagePreviewHandle>()
+}))
 
 // 浏览器预览不再由产品 mock runtime 提供剪贴板；组件用例只替换这组系统能力。
 vi.mock('@/services/library', () => ({

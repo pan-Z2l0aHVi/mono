@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { toast } from '@greypan/web-ui'
+import { toast } from '@greypan/web-ui/components/toast'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
@@ -10,8 +10,7 @@ const imagePreviewMock = vi.hoisted(() =>
     (options: { images: { src: string; alt: string }[]; index: number }) => { close: () => void; closed: Promise<void> }
   >()
 )
-vi.mock('@greypan/web-ui', async importOriginal => ({
-  ...(await importOriginal<object>()),
+vi.mock('@greypan/web-ui/components/image-preview', () => ({
   imagePreview: imagePreviewMock
 }))
 
