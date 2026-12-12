@@ -8,6 +8,7 @@ import { RouterView, useRouter } from 'vue-router'
 
 import AppNav from '@/components/AppNav.vue'
 import FileMovedConfirmDialog from '@/components/library/FileMovedConfirmDialog.vue'
+import ReplaceResourceDialog from '@/components/library/ReplaceResourceDialog.vue'
 import RouteProgressBar from '@/components/RouteProgressBar.vue'
 import SettingsDialog from '@/components/SettingsDialog.vue'
 import WindowsTitleBar from '@/components/WindowsTitleBar.vue'
@@ -20,15 +21,19 @@ import {
 import { hasEditableFocus, insertTextAtFocus, readSelectionText } from '@/composables/plainTextClipboard'
 import { createBatchDialogCollector } from '@/composables/useBatchDialogCollector'
 import { canGoBack, canGoForward } from '@/composables/useHistoryNav'
+import { useReplaceResourceHost } from '@/composables/useReplaceResourceHost'
 import { queueWindowFileDrop, queueWindowURLDrop } from '@/composables/windowFileDrop'
 import { webUiLayoutAriaLabels } from '@/i18n'
 import { createLibraryRuntime } from '@/services/library'
 import type { FileMovedEventDTO } from '@/services/library/types'
+import { userMessage } from '@/services/library/userMessage'
 import { onMenuCommand } from '@/services/menu'
 import { createMenuStateReporter, createMenuStateRuntime } from '@/services/menu/state'
 import { useLibraryStore } from '@/stores/library'
 import { useSettingsStore } from '@/stores/settings'
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, useUiStore } from '@/stores/ui'
+
+import { SourceType } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 
 const router = useRouter()
 const ui = useUiStore()
@@ -37,6 +42,7 @@ const { mobile, sidebarCollapsed, sidebarOpen, sidebarWidth, navCollapsed } = st
 const libraryStore = useLibraryStore()
 const settings = useSettingsStore()
 const libraryRuntime = createLibraryRuntime()
+const replaceHost = useReplaceResourceHost()
 
 const fileMovedCollector = createBatchDialogCollector<FileMovedEventDTO>({
   delayMs: 400,
@@ -59,17 +65,39 @@ async function handleConfirmFileMoved(selectedSourceIds: string[]) {
   const selected = new Set(selectedSourceIds)
   fileMovedBusy.value = true
   try {
+    let failedCount = 0
+    let conflictCount = 0
     for (const item of batch) {
-      if (selected.has(item.source_id)) {
-        const updated = await libraryRuntime.sources.replaceSource(item.source_id, item.new_location)
-        libraryStore.upsertResource(updated)
-      } else {
-        await libraryRuntime.sources.markSourceUnavailable?.(item.source_id)
+      try {
+        if (selected.has(item.source_id)) {
+          const result = await libraryRuntime.sources.replaceResourceSource(
+            item.source_id,
+            SourceType.SourceTypeFile,
+            item.new_location,
+            false
+          )
+          if (result.conflicts && result.conflicts.length > 0) {
+            conflictCount += 1
+            await libraryRuntime.sources.markSourceUnavailable?.(item.source_id)
+          } else if (result.resource) {
+            libraryStore.upsertResource(result.resource)
+          }
+        } else {
+          await libraryRuntime.sources.markSourceUnavailable?.(item.source_id)
+        }
+      } catch {
+        failedCount += 1
       }
     }
     fileMovedCollector.complete()
+    if (conflictCount > 0) {
+      toast.warning(`有 ${conflictCount} 项移动后的目标路径已被其他资源占用，已跳过更新`)
+    }
+    if (failedCount > 0) {
+      toast.error(`有 ${failedCount} 项原文件路径更新失败`)
+    }
   } catch (cause) {
-    toast.error('更新原文件路径失败', { message: cause instanceof Error ? cause.message : String(cause) })
+    toast.error('更新原文件路径失败', { message: userMessage(cause, '更新原文件路径失败') })
   } finally {
     fileMovedBusy.value = false
   }
@@ -372,5 +400,17 @@ watch(
     :busy="fileMovedBusy"
     @confirm="handleConfirmFileMoved"
     @cancel="handleCancelFileMoved"
+  />
+  <ReplaceResourceDialog
+    :open="replaceHost.open.value"
+    :resource="replaceHost.target.value?.resource ?? null"
+    :source="replaceHost.target.value?.source ?? null"
+    :busy="replaceHost.busy.value"
+    :conflicts="replaceHost.conflicts.value"
+    :choose-file-path="replaceHost.chooseFilePath"
+    :read-clipboard-text="replaceHost.readClipboardText"
+    @update:open="value => !value && replaceHost.closeReplaceResource()"
+    @submit="replaceHost.submitReplace"
+    @clear-conflicts="replaceHost.clearReplaceResourceConflicts"
   />
 </template>

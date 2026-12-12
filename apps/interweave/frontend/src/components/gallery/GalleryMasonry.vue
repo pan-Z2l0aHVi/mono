@@ -49,6 +49,7 @@ const emit = defineEmits<{
   delete: [resource: ResourceView]
   deleteSelected: []
   recover: [source: ResourceSourceView]
+  replaceSource: [source: ResourceSourceView]
 }>()
 
 const GAP = 16
@@ -321,6 +322,7 @@ const checkedSet = computed(() => new Set(props.checkedIds))
       @copy-location="source => runSingleContextAction(() => emit('copyLocation', source))"
       @set-wallpaper="resource => runSingleContextAction(() => emit('setWallpaper', resource))"
       @start-rename="resource => runSingleContextAction(() => emit('startRename', resource))"
+      @replace-source="source => runSingleContextAction(() => emit('replaceSource', source))"
       @recover="source => runSingleContextAction(() => emit('recover', source))"
       @edit-tags="resource => runSingleContextAction(() => emit('editTags', resource))"
       @delete="handleContextDelete"

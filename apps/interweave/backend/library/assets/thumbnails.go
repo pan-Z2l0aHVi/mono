@@ -640,16 +640,19 @@ func (t *ThumbnailStore) GetOrBuildThumbnailWithSize(ctx context.Context, source
 		}
 	}
 
+	startGen := t.currentURLGen(sourceID)
 	if higherPath, ok := t.findHighestFileCache(sourceID, info, kind, tier+1); ok {
 		sfKey := "file-down|" + sourceID + "|" + ver + "|s" + strconv.Itoa(tier)
 		data, downErr := t.awaitFuncBuild(ctx, sfKey, func() ([]byte, error) {
 			return t.downsampleCachedFile(higherPath, tier)
 		})
 		if downErr == nil {
-			if writeErr := writeAtomically(target, data); writeErr != nil {
+			stale, writeErr := t.writeFileThumbIfCurrent(sourceID, startGen, target, data, 0)
+			if writeErr != nil {
 				log.Printf("interweave: thumbnail write %s failed: %v", target, writeErr)
-			} else {
-				t.recordThumbIndexed(target, 0)
+			}
+			if stale {
+				return &ThumbnailAsset{Data: data, ETag: etag}, nil
 			}
 			return t.openOrMemoryAsset(target, etag, data, false), nil
 		}
@@ -663,11 +666,14 @@ func (t *ThumbnailStore) GetOrBuildThumbnailWithSize(ctx context.Context, source
 	if err != nil {
 		return nil, err
 	}
-	if err := writeAtomically(target, data); err != nil {
-		log.Printf("interweave: thumbnail write %s failed: %v", target, err)
+	stale, writeErr := t.writeFileThumbIfCurrent(sourceID, startGen, target, data, 0)
+	if writeErr != nil {
+		log.Printf("interweave: thumbnail write %s failed: %v", target, writeErr)
 		return t.openOrMemoryAsset(target, etag, data, false), nil
 	}
-	t.recordThumbIndexed(target, 0)
+	if stale {
+		return &ThumbnailAsset{Data: data, ETag: etag}, nil
+	}
 	return t.openOrMemoryAsset(target, etag, data, false), nil
 }
 
@@ -1331,16 +1337,28 @@ func (t *ThumbnailStore) isClosed() bool {
 
 // Save 接收前端回填的本地文件缩略图（如 PreviewDrawer 机会性捕获）：
 // 严格校验为完整合法 JPEG 后按当前原文件版本落盘，并同步登记进离线索引。
+func (t *ThumbnailStore) writeFileThumbIfCurrent(sourceID string, startGen uint64, target string, data []byte, flags uint32) (stale bool, writeErr error) {
+	t.withSourceLock(sourceID, func() {
+		if t.currentURLGen(sourceID) != startGen {
+			stale = true
+			return
+		}
+		writeErr = writeAtomically(target, data)
+		if writeErr == nil {
+			t.recordThumbIndexed(target, flags)
+		}
+	})
+	return stale, writeErr
+}
+
 func (t *ThumbnailStore) Save(sourceID string, info os.FileInfo, kind storage.ResourceKind, data []byte) bool {
 	if t.isClosed() || !validateThumbnailJPEG(data) {
 		return false
 	}
+	startGen := t.currentURLGen(sourceID)
 	target := t.path(sourceID, info, kind)
-	if writeAtomically(target, data) != nil {
-		return false
-	}
-	t.recordThumbIndexed(target, ThumbFlagUserPost)
-	return true
+	stale, writeErr := t.writeFileThumbIfCurrent(sourceID, startGen, target, data, ThumbFlagUserPost)
+	return !stale && writeErr == nil
 }
 
 // SaveURL 接收前端回填的远程 URL 缩略图：
@@ -1411,6 +1429,7 @@ func (t *ThumbnailStore) SaveURLArtwork(sourceID string, location string, raw []
 	if len(raw) == 0 || sourceID == "" || t.dir == "" {
 		return false
 	}
+	startGen := t.currentURLGen(sourceID)
 	target := t.urlArtworkPath(sourceID, location)
 	if _, err := os.Stat(target); err == nil {
 		return true
@@ -1429,11 +1448,56 @@ func (t *ThumbnailStore) SaveURLArtwork(sourceID string, location string, raw []
 	if err != nil {
 		return false
 	}
-	if _, err := writeAtomicallyWithMtimeBump(target, data); err != nil {
-		return false
+	ok := false
+	t.withSourceLock(sourceID, func() {
+		if t.currentURLGen(sourceID) != startGen {
+			return
+		}
+		if t.cacheIdx != nil {
+			t.cacheIdx.RemovePendingDelete(target)
+		}
+		if _, err := writeAtomicallyWithMtimeBump(target, data); err != nil {
+			return
+		}
+		t.recordThumbIndexed(target, ThumbFlagRemote|ThumbFlagArtwork)
+		ok = true
+	})
+	return ok
+}
+
+// InvalidateSource 在 sourceID 更换位置/类型或被置空时，持细粒度锁原子推进代数与写序号、
+// 清理全部磁盘缩略图文件（Windows 占用入 pendingDeletes）、离线索引与 cacheIdx 归属，
+// 防止旧缩略图离线回退或并发在途构建/SWR 刷新回流串图。
+func (t *ThumbnailStore) InvalidateSource(sourceID string) {
+	if t == nil || sourceID == "" || t.isClosed() {
+		return
 	}
-	t.recordThumbIndexed(target, ThumbFlagRemote|ThumbFlagArtwork)
-	return true
+	t.ensureInit()
+	t.withSourceLock(sourceID, func() {
+		t.bumpURLGenLocked(sourceID)
+		t.recordLastPostSeq(sourceID, t.nextURLWriteSeq())
+		if t.dir != "" {
+			prefix := sourceID + "."
+			if entries, err := os.ReadDir(t.dir); err == nil {
+				for _, entry := range entries {
+					if entry.IsDir() {
+						continue
+					}
+					name := entry.Name()
+					if !strings.HasPrefix(name, prefix) {
+						continue
+					}
+					t.removeThumbFileOrEnqueue(filepath.Join(t.dir, name), sourceID, name)
+				}
+			}
+		}
+		t.indexMu.Lock()
+		delete(t.latestBySource, sourceID)
+		t.indexMu.Unlock()
+		if t.cacheIdx != nil {
+			_ = t.cacheIdx.DeleteSourceState(t.closeCtx, sourceID)
+		}
+	})
 }
 
 // thumbnailPruneEntry 描述一个 Source 在清理时的身份与当前版本。

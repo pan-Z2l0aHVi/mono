@@ -23,6 +23,7 @@ import {
   downloadableUrlSource,
   fileManagerIcon,
   fileManagerLabel,
+  primarySource,
   unavailableResourceSource,
   wallpaperCapableResource
 } from './presentation'
@@ -55,6 +56,7 @@ const emit = defineEmits<{
   copyLocation: [source: ResourceSourceView]
   setWallpaper: [resource: ResourceView]
   startRename: [resource: ResourceView]
+  replaceSource: [source: ResourceSourceView]
   recover: [source: ResourceSourceView]
   editTags: [resource: ResourceView]
   delete: [resource: ResourceView | null]
@@ -68,6 +70,7 @@ const copySource = computed(() => copyableSource(props.resource))
 const canCopy = computed(() => canCopyResource(props.resource))
 const downloadSource = computed(() => downloadableUrlSource(props.resource))
 const fileSource = computed(() => availableFileSource(props.resource))
+const primarySrc = computed(() => (props.resource ? primarySource(props.resource) : null))
 const unavailableSource = computed(() => (props.showRecover ? unavailableResourceSource(props.resource) : null))
 const canSetWallpaper = computed(() => Boolean(wallpaperCapableResource(props.resource)))
 </script>
@@ -123,6 +126,14 @@ const canSetWallpaper = computed(() => Boolean(wallpaperCapableResource(props.re
     <web-ui-dropdown-item v-if="resource" :disabled="isBatch" @click="!isBatch && emit('startRename', resource)">
       <web-ui-icon slot="prefix" :icon="lucidePenLine" :size="14" />
       重命名
+    </web-ui-dropdown-item>
+    <web-ui-dropdown-item
+      v-if="resource && primarySrc"
+      :disabled="isBatch"
+      @click="!isBatch && emit('replaceSource', primarySrc)"
+    >
+      <web-ui-icon slot="prefix" :icon="lucideRefreshCw" :size="14" />
+      更换资源
     </web-ui-dropdown-item>
     <web-ui-dropdown-item
       v-if="resource && !resource.available && unavailableSource"

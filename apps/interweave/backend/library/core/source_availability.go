@@ -195,6 +195,9 @@ func (s *Library) ApplyFileAvailability(ctx context.Context, sourceID string, av
 		if src.Type != storage.SourceTypeFile {
 			return ErrOnlyFileSourceRefreshable
 		}
+		if src.Location == "" {
+			return nil
+		}
 		fileLocation = src.Location
 		if src.Available == available {
 			// 幂等：既不写 updated_at 也不发事件，否则每次文件写入事件都会刷新时间戳，

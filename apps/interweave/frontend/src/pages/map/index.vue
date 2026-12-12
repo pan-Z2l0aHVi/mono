@@ -23,6 +23,7 @@ import { useMapSession, type MapSearchCandidate } from '@/components/map/mapSess
 import { hasEditableFocus } from '@/composables/plainTextClipboard'
 import { canGoBack, canGoForward } from '@/composables/useHistoryNav'
 import { useReducedMotion } from '@/composables/useReducedMotion'
+import { openReplaceResource, useReplaceResourceHost } from '@/composables/useReplaceResourceHost'
 import { useResourceActions } from '@/composables/useResourceActions'
 import { createLibraryRuntime, type LibraryRuntime, type UniverseDTO } from '@/services/library'
 import { userMessage as userErrorMessage } from '@/services/library/userMessage'
@@ -70,9 +71,23 @@ watch(reducedMotion, reduced => {
 const thumbVersion = ref(0)
 
 // ==================== 资源叠层与交互状态 ====================
+const replaceHost = useReplaceResourceHost()
 const previewResource = ref<ResourceView | null>(null)
 const previewOpen = ref(false)
 const detailResource = ref<ResourceView | null>(null)
+
+watch(
+  () => ({
+    preview: previewResource.value
+      ? (store.resources.find(item => item.id === previewResource.value?.id) ?? null)
+      : null,
+    detail: detailResource.value ? (store.resources.find(item => item.id === detailResource.value?.id) ?? null) : null
+  }),
+  ({ preview, detail }) => {
+    if (preview && preview !== previewResource.value) previewResource.value = preview
+    if (detail && detail !== detailResource.value) detailResource.value = detail
+  }
+)
 const detailOpen = ref(false)
 const detailEditingKey = ref<string | null>(null)
 const editTagsTarget = ref<ResourceView | null>(null)
@@ -577,6 +592,8 @@ const noopEditorRef = () => {}
       :resolve-default-open-with="resolveDefaultOpenWith"
       :resolve-default-open-with-icon="resolveDefaultOpenWithIcon"
       :file-manager-icon-url="fileManagerIconUrl"
+      :show-recover="false"
+      @replace-source="source => previewResource && openReplaceResource(previewResource, source)"
       @detail="openDetail"
       @show-in-file-manager="handleShowInFileManager"
       @copy="handleCopyResource"
@@ -591,10 +608,12 @@ const noopEditorRef = () => {}
       :mobile="mobile"
       :editing-name-key="detailEditingKey"
       :editor-ref="noopEditorRef"
-      :replacing-source-ids="[]"
+      :replacing-source-ids="replaceHost.replacingSourceIds.value"
       :resolve-default-open-with="resolveDefaultOpenWith"
       :resolve-default-open-with-icon="resolveDefaultOpenWithIcon"
       :file-manager-icon-url="fileManagerIconUrl"
+      :show-recover="false"
+      @replace-source="source => detailResource && openReplaceResource(detailResource, source)"
       @start-rename="detailEditingKey = DRAWER_TITLE_EDITOR_KEY"
       @rename-change="handleRenameChange"
       @cancel-rename="detailEditingKey = null"
@@ -650,6 +669,9 @@ const noopEditorRef = () => {}
         @copy-location="source => runContextAction(() => handleCopyLocation(source))"
         @set-wallpaper="res => handleSetWallpaperFromContext(res)"
         @start-rename="res => startRenameFromContext(res)"
+        @replace-source="
+          source => contextResource && runContextAction(() => openReplaceResource(contextResource!, source))
+        "
         @edit-tags="res => runContextAction(() => openEditTags(res))"
         @delete="res => res && runContextAction(() => openDeleteConfirm(res))"
       />

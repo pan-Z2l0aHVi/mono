@@ -105,6 +105,11 @@ type SourceModel struct {
 	UpdatedAt    int64      `json:"updated_at"`
 }
 
+// IsEmpty 表示该 Source 已被置空为占位来源（无外部位置）。
+func (s SourceModel) IsEmpty() bool {
+	return s.Location == ""
+}
+
 // 持久化可跨 Resource 复用的标签身份。
 // Color 不在 tags 表里：它按名称存在 tag_colors 表，由标签读取左连接带回，
 // 使「同名标签同色」成为查询即得的事实而不是调用方自己拼的映射。

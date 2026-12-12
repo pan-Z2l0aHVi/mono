@@ -215,14 +215,11 @@ func (s *Library) CreateResource(ctx context.Context, input CreateResourceInput,
 }
 
 func (s *Library) createResourceNoNotify(ctx context.Context, input CreateResourceInput, cfg createConfig) (*ResourceView, error) {
-	location, err := s.ingest.normalizeInput(input.Location, input.Kind)
+	location, outcome, err := s.prepareSourceInput(ctx, input.Location, input.Kind, cfg.origin, sourceInputOptions{
+		requireServableFile: false,
+	})
 	if err != nil {
 		return nil, err
-	}
-
-	outcome, probeErr := s.probeForOrigin(ctx, location, input.Kind, cfg.origin)
-	if probeErr != nil {
-		return nil, probeErr
 	}
 
 	defaultTitle := outcome.defaultTitle
@@ -233,15 +230,12 @@ func (s *Library) createResourceNoNotify(ctx context.Context, input CreateResour
 	var beforeTx func(tx *sql.Tx) error
 	if cfg.enforceUniqueLocation {
 		beforeTx = func(tx *sql.Tx) error {
-			existing, err := s.sources.ListSourcesByLocations(ctx, tx, input.Kind, []string{location})
+			conflicts, err := s.findConflictingSourcesTx(ctx, tx, input.Kind, location, "")
 			if err != nil {
 				return err
 			}
-			if len(existing) > 0 {
-				return &LocationConflictError{
-					ExistingResourceID: existing[0].ResourceID,
-					Location:           location,
-				}
+			if len(conflicts) > 0 {
+				return s.buildLocationConflictErrorTx(ctx, tx, location, conflicts)
 			}
 			return nil
 		}

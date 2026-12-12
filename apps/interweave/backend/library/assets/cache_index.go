@@ -587,6 +587,50 @@ ON CONFLICT(filename) DO UPDATE SET
 	return nil
 }
 
+// DeleteSourceState 原子清除指定 sourceID 在 thumb_entries、url_source_state 与热缓存 hotOrigin 中的全部归属记录。
+func (c *cacheIndex) DeleteSourceState(ctx context.Context, sourceID string) error {
+	if c == nil || sourceID == "" {
+		return nil
+	}
+	if !c.acquireCommit() {
+		return errThumbnailClosed
+	}
+	defer c.releaseCommit()
+
+	var cancel context.CancelFunc
+	ctx, cancel = fallbackWriteCtx(ctx)
+	defer cancel()
+
+	tx, err := c.writeDB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var removedBytes int64
+	_ = tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(size_bytes), 0) FROM thumb_entries WHERE source_id = ?`, sourceID).Scan(&removedBytes)
+	if _, err := tx.ExecContext(ctx, `DELETE FROM thumb_entries WHERE source_id = ?`, sourceID); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM url_source_state WHERE source_id = ?`, sourceID); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if removedBytes > 0 {
+		c.totalBytes.Add(-removedBytes)
+	}
+	c.hotMu.Lock()
+	for k := range c.hotOrigin {
+		if k.sourceID == sourceID {
+			delete(c.hotOrigin, k)
+		}
+	}
+	c.hotMu.Unlock()
+	return nil
+}
+
 // DeleteThumbEntry 按实际删除行扣减 totalBytes（调用方须先确认磁盘文件已删或不存在）。
 func (c *cacheIndex) DeleteThumbEntry(ctx context.Context, filename string) error {
 	if c == nil || filename == "" {

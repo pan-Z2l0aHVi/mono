@@ -126,12 +126,14 @@ func (t *ThumbnailStore) getRemoteFetcher() RemoteStreamFetcher {
 }
 
 func (t *ThumbnailStore) currentURLGen(sourceID string) uint64 {
+	t.ensureInit()
 	t.urlGenMu.Lock()
 	defer t.urlGenMu.Unlock()
 	return t.urlGen[sourceID]
 }
 
 func (t *ThumbnailStore) bumpURLGenLocked(sourceID string) uint64 {
+	t.ensureInit()
 	t.urlGenMu.Lock()
 	defer t.urlGenMu.Unlock()
 	if t.urlGen == nil {

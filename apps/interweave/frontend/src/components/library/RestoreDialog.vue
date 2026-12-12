@@ -56,6 +56,7 @@ const {
   prepared,
   editingUrlItem,
   urlDraft,
+  conflictPrompt,
   previews,
   pendingItems,
   readyItems,
@@ -419,6 +420,35 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
     "
     @submit="session.completeUrl($event[0] ?? '')"
   />
+  <web-ui-dialog
+    :open="conflictPrompt !== null"
+    controlled
+    no-backdrop-close
+    class="[--wui-dialog-width:420px]"
+    @open-change="!$event.detail.open && session.dismissConflictPrompt()"
+  >
+    <span slot="header">目标位置已被其他资源占用</span>
+    <div v-if="conflictPrompt" class="grid gap-2.5 text-sm leading-6 text-(--wui-color-text-secondary)">
+      <p class="m-0">
+        确认接管后，以下资源中的冲突来源将被清空或移除（仅单来源的资源会变为未关联来源占位，名称、标签与备注保留）：
+      </p>
+      <ul class="m-0 list-none rounded-xl bg-[#1b1b20]/3 p-2.5 text-xs text-(--wui-color-text) dark:bg-white/5">
+        <li
+          v-for="conflict in conflictPrompt.conflicts"
+          :key="conflict.source_id"
+          class="py-1 not-last:border-b not-last:border-(--interweave-divider)"
+        >
+          {{ conflict.resource_title || conflict.location }}
+        </li>
+      </ul>
+    </div>
+    <div slot="footer" class="flex justify-end gap-2">
+      <web-ui-button variant="secondary" :disabled="busy" @click="session.dismissConflictPrompt()">取消</web-ui-button>
+      <web-ui-button variant="primary" :loading="busy" @click="session.confirmConflictTakeover()"
+        >仍要接管</web-ui-button
+      >
+    </div>
+  </web-ui-dialog>
 </template>
 
 <style scoped>

@@ -50,6 +50,7 @@ type Handler struct {
 	thumbs                 *ThumbnailStore
 	reporter               AvailabilityReporter
 	pendingURLKindResolver func(location string) (storage.ResourceKind, bool)
+	mediaMetaReporter      func(ctx context.Context, sourceID string, location string, width int, height int, durationMs int64) error
 
 	unavailableMu     sync.Mutex
 	unavailableClosed bool
@@ -79,6 +80,11 @@ func NewHandler(sources sourceStore, query storage.Queryer, previews *PendingPre
 // SetPendingURLKindResolver 注入待预览无扩展名 URL 的探测缓存查询函数，使 servePendingThumbnail 复用 PrepareFilePreview 的探测结论。
 func (h *Handler) SetPendingURLKindResolver(resolver func(location string) (storage.ResourceKind, bool)) {
 	h.pendingURLKindResolver = resolver
+}
+
+// SetMediaMetaReporter 注入带写锁与位置漂移校验的媒体元数据回写器（core.ReportSourceMediaMeta）。
+func (h *Handler) SetMediaMetaReporter(reporter func(ctx context.Context, sourceID string, location string, width int, height int, durationMs int64) error) {
+	h.mediaMetaReporter = reporter
 }
 
 // Close 关闭回写队列并等待在途回写结束，避免应用退出时丢结论；同时关停缩略图存储，
@@ -549,6 +555,10 @@ func (h *Handler) persistImageDimensions(ctx context.Context, sourceID string, l
 	}
 	if fields&core.MetaHeight != 0 {
 		height = desc.Height
+	}
+	if h.mediaMetaReporter != nil {
+		_ = h.mediaMetaReporter(ctx, sourceID, location, width, height, 0)
+		return
 	}
 	h.persistMediaMeta(ctx, sourceID, width, height, 0)
 }

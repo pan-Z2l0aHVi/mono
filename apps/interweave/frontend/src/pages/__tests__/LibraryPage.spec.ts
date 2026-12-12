@@ -194,7 +194,7 @@ function createRuntime(overrides: RuntimeOverrides = {}): LibraryRuntime {
         throw new Error('not implemented')
       },
       refreshSource: async () => resource(),
-      replaceSource: async () => resource(),
+      replaceResourceSource: async () => ({ resource: resource(), conflicts: [], displaced_resources: [] }),
       probeOnOpen: async () => ({
         source: source(),
         resource: resource(),
@@ -760,7 +760,7 @@ describe('LibraryPage：确认弹窗退场', () => {
 })
 
 /*
- * #188：粘贴网页链接。
+ * #188：粘贴网络链接。
  *
  * OS 的剪贴板文件接口只认文件，剪贴板里是链接时返回空数组。拿不到文件时把剪贴板文本按链接再
  * 解析一次，文本不是合法 http/https 时给一句可读的错误。
@@ -1689,7 +1689,7 @@ describe('LibraryPage：拷贝资源与滚动位置记忆', () => {
     })
     const urlRes = resource({
       id: 'res-url-fail',
-      title: '网页链接',
+      title: '网络链接',
       kind: ResourceKind.ResourceKindWeb,
       sources: [
         source({

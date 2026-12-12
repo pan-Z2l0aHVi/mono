@@ -55,6 +55,7 @@ export interface UseResourceListInteractionsOptions {
   onDeleteSelected: () => void
   onDetail: (resource: ResourceView) => void
   onRecover: (source: ResourceSourceView) => void
+  onReplaceSource?: (source: ResourceSourceView) => void
 }
 
 export function useResourceListInteractions(options: UseResourceListInteractionsOptions) {
@@ -164,6 +165,9 @@ export function useResourceListInteractions(options: UseResourceListInteractions
   const handleTags = (resource: ResourceView | null) => runSingleAction(resource, options.onEditTags)
   const handleDetail = (resource: ResourceView | null) => runSingleAction(resource, options.onDetail)
   const handleRecover = (source: ResourceSourceView | null) => runSingleAction(source, options.onRecover)
+  const handleReplaceSource = (source: ResourceSourceView | null) => {
+    if (options.onReplaceSource) runSingleAction(source, options.onReplaceSource)
+  }
 
   function handleDelete(resource: ResourceView | null) {
     if (isBatchContextMenu.value) {
@@ -195,6 +199,7 @@ export function useResourceListInteractions(options: UseResourceListInteractions
     handleTags,
     handleDelete,
     handleDetail,
-    handleRecover
+    handleRecover,
+    handleReplaceSource
   }
 }

@@ -1520,6 +1520,14 @@ func (s *Library) applyInPlaceMove(
 		if err != nil {
 			return err
 		}
+		// 全局唯一约束：若目标路径已被其他资源占用，直接跳过且不删除既有 deleted_file 排除项。
+		conflicts, err := s.findConflictingSourcesTx(ctx, tx, storage.SourceTypeFile, disk.absPath, src.SourceID)
+		if err != nil {
+			return err
+		}
+		if len(conflicts) > 0 {
+			return nil
+		}
 		// 清除目标路径上的 deleted_file（以用户本地主动重命名为准），仅二次校验 dir/glob。
 		if delExcl, matched := MatchDeletedFileExclusions(exclusions, disk.relPath); matched {
 			if err := s.sync.DeleteExclusion(ctx, tx, delExcl.ID); err != nil && !errors.Is(err, storage.ErrSyncExclusionNotFound) {

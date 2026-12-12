@@ -33,9 +33,7 @@ import {
   type NameEditorRef
 } from '@/components/library/rename'
 import ResourceList from '@/components/library/ResourceList.vue'
-import { createLibraryRestoreQueue, createLibraryRestoreQueueItem } from '@/components/library/restore'
 import RestoreDialog from '@/components/library/RestoreDialog.vue'
-import { createRestoreSession } from '@/components/library/restoreSession'
 import Toolbar from '@/components/library/Toolbar.vue'
 import { createLibraryEventSync } from '@/composables/libraryEventSync'
 import {
@@ -50,6 +48,7 @@ import { selectLitEditor } from '@/composables/useEditorFocusRestore'
 import { canGoBack, canGoForward } from '@/composables/useHistoryNav'
 import { useLibrarySelection } from '@/composables/useLibrarySelection'
 import { useResourceActions } from '@/composables/useResourceActions'
+import { useRestoreDialogHost } from '@/composables/useRestoreDialogHost'
 import { pendingWindowFileDrops, pendingWindowURLDrops } from '@/composables/windowFileDrop'
 import type { LibraryQueueItem } from '@/services/library'
 import { useLibraryStore } from '@/stores/library'
@@ -129,7 +128,7 @@ const {
   updateResourceNote,
   deleteResources,
   saveTags,
-  replaceSource,
+  replaceResourceSource,
   replaceScannedFileSource,
   resolveDefaultOpenWith,
   resolveDefaultOpenWithIcon,
@@ -183,33 +182,19 @@ const importSession = createImportSession(runtime, previewLease, {
 })
 const { open: addOpen, queue, duplicatePrompt, duplicatePrompts, submitting, progress: importProgress } = importSession
 
-const restoreSession = createRestoreSession(
-  {
-    allUnavailableFiles: () =>
-      store.resources.flatMap(resource =>
-        resource.sources
-          .filter(source => source.type === 'file' && !source.available)
-          .map(source => createLibraryRestoreQueueItem(resource, source))
-      )
-  },
-  {
-    chooseFilePath: () => runtime.system.chooseFilePath(),
-    chooseDirectory: () => runtime.system.chooseDirectory(),
-    startScan: (ids, directory) => runtime.sources.startRecoveryScan(ids, directory),
-    pollScan: id => runtime.sources.pollRecoveryScan(id),
-    cancelScan: id => runtime.sources.cancelRecoveryScan(id),
-    discardScan: id => runtime.sources.discardRecoveryScan(id),
-    replaceSource: (sourceId, input) => replaceSource(sourceId, input),
-    replaceScannedFileSource: (sourceId, path, snapshot) => replaceScannedFileSource(sourceId, path, snapshot),
-    upsertResources: resources => store.upsertResources(resources),
-    lease: previewLease,
-    notifyInfo: message => toast.info(message, { position: 'top-center' }),
-    notifyError: message => toast.error(message, { position: 'top-center' }),
-    reportError
-  }
-)
-onScopeDispose(() => {
-  restoreSession.dispose()
+const {
+  restoreSession,
+  combinedReplacingSourceIds,
+  handleReplaceSource,
+  handleRecoverSource,
+  handleBatchRestore: openBatchRestore
+} = useRestoreDialogHost({
+  runtime,
+  replacingSourceIds,
+  replaceResourceSource,
+  replaceScannedFileSource,
+  reportError,
+  previewLease
 })
 
 const resourceListRef = ref<InstanceType<typeof ResourceList>>()
@@ -558,15 +543,20 @@ async function handleSaveTags(resourceId: string, tagNames: string[]) {
   }
 }
 
-function handleRecoverSource(source: ResourceSourceView) {
-  const resource = store.resources.find(item => item.sources.some(itemSource => itemSource.id === source.id))
-  if (!resource) return
-  restoreSession.openWith([createLibraryRestoreQueueItem(resource, source)])
-}
-
 function handleBatchRestore() {
   if (!canRestore.value) return
-  restoreSession.openWith(createLibraryRestoreQueue(selectedResources.value))
+  openBatchRestore(selectedResources.value)
+}
+
+function handleLocateDuplicate(resourceId: string) {
+  importSession.resolveDuplicate(false)
+  importSession.setOpen(false)
+  activeResourceId.value = resourceId
+  setDetailOpen(true)
+  const index = visibleResources.value.findIndex(item => item.id === resourceId)
+  if (index >= 0) {
+    void nextTick(() => resourceListRef.value?.focusNearest(index))
+  }
 }
 
 onMounted(() => {
@@ -680,6 +670,7 @@ onMounted(() => {
         @edit-tags="editResourceTags"
         @delete="requestDeleteResource"
         @delete-selected="requestDeleteSelected"
+        @replace-source="handleReplaceSource"
         @recover="handleRecoverSource"
         @toggle="toggleChecked"
         @set-checked="setResourceChecked"
@@ -697,7 +688,7 @@ onMounted(() => {
       :mobile="mobile"
       :editing-name-key="editingNameKey"
       :editor-ref="setNameEditorRef(DRAWER_TITLE_EDITOR_KEY)"
-      :replacing-source-ids="replacingSourceIds"
+      :replacing-source-ids="combinedReplacingSourceIds"
       :resolve-default-open-with="resolveDefaultOpenWith"
       :resolve-default-open-with-icon="resolveDefaultOpenWithIcon"
       :file-manager-icon-url="fileManagerIconUrl"
@@ -713,6 +704,7 @@ onMounted(() => {
       @edit-tags="editResourceTags"
       @delete="requestDeleteResource"
       @preview="previewResource"
+      @replace-source="handleReplaceSource"
       @recover="handleRecoverSource"
     />
     <PreviewDrawer
@@ -724,6 +716,7 @@ onMounted(() => {
       :resolve-default-open-with="resolveDefaultOpenWith"
       :resolve-default-open-with-icon="resolveDefaultOpenWithIcon"
       :file-manager-icon-url="fileManagerIconUrl"
+      @replace-source="handleReplaceSource"
       @recover="handleRecoverSource"
       @detail="openResourceDetail"
       @show-in-file-manager="showInFileManager"
@@ -763,9 +756,9 @@ onMounted(() => {
     :open="duplicatePrompts.length > 0"
     :prompt="duplicatePrompt"
     :prompts="duplicatePrompts"
-    @accept="importSession.resolveDuplicate(true)"
-    @accept-batch="importSession.resolveDuplicates($event)"
+    :can-locate="queue.length === 0"
     @cancel="importSession.resolveDuplicate(false)"
+    @locate="handleLocateDuplicate"
   />
 
   <EditTagsDialog

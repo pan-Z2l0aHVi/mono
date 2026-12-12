@@ -474,6 +474,7 @@ func classifyDomainError(err error, logf func(format string, args ...any), logLa
 		errors.Is(err, core.ErrSyncExclusionNotFound):
 		return "not_found", err.Error()
 	case errors.Is(err, core.ErrSourceLocationDrifted),
+		errors.Is(err, core.ErrDuplicateSourceOnResource),
 		errors.Is(err, core.ErrSyncRecoveryGenerationStale):
 		return "conflict", err.Error()
 	case errors.Is(err, core.ErrCannotRemoveOnlySource),
@@ -485,6 +486,8 @@ func classifyDomainError(err error, logf func(format string, args ...any), logLa
 	case errors.Is(err, core.ErrInvalidQuery),
 		errors.Is(err, core.ErrResourceTitleEmpty),
 		errors.Is(err, core.ErrConflictingTagParams),
+		errors.Is(err, core.ErrFileNotServable),
+		errors.Is(err, core.ErrEmptySourceLocation),
 		errors.Is(err, core.ErrSyncRootInvalid),
 		errors.Is(err, core.ErrSyncExclusionOutsideRoot),
 		errors.Is(err, core.ErrSyncExclusionPatternEmpty):

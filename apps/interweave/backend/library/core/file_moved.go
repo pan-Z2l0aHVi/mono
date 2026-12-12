@@ -39,7 +39,7 @@ func (s *Library) FindMovedFileCandidate(ctx context.Context, sourceID string, r
 	if err != nil {
 		return nil, false, err
 	}
-	if src.Type != storage.SourceTypeFile || !src.Available {
+	if src.Type != storage.SourceTypeFile || !src.Available || src.Location == "" {
 		return nil, false, nil
 	}
 	res, err := s.resources.Get(ctx, s.db.SqlDB(), src.ResourceID)
@@ -56,6 +56,10 @@ func (s *Library) FindMovedFileCandidate(ctx context.Context, sourceID string, r
 	}
 
 	oldClean := filepath.Clean(src.Location)
+	occupiedKeys, err := s.loadOccupiedFilePathKeys(ctx, s.db.SqlDB(), src.ID)
+	if err != nil {
+		return nil, false, err
+	}
 	matches := make(map[string]struct{})
 
 	// 第 1 层：同目录重命名 / 已监听目录间移动（实时 Create 路径直接比对指纹，受显式小预算保护）。
@@ -67,6 +71,9 @@ func (s *Library) FindMovedFileCandidate(ctx context.Context, sourceID string, r
 		}
 		candidatePath := filepath.Clean(rawPath)
 		if candidatePath == "" || candidatePath == oldClean {
+			continue
+		}
+		if _, taken := occupiedKeys[PlatformPathKey(ResolvePathForSyncComparison(candidatePath))]; taken {
 			continue
 		}
 		if matchesStoredFingerprint(l1Ctx, candidatePath, fp) {
@@ -128,6 +135,9 @@ func (s *Library) FindMovedFileCandidate(ctx context.Context, sourceID string, r
 				return filepath.SkipAll
 			}
 			if cleanPath == oldClean {
+				return nil
+			}
+			if _, taken := occupiedKeys[PlatformPathKey(ResolvePathForSyncComparison(cleanPath))]; taken {
 				return nil
 			}
 			if matchesStoredFingerprint(scanCtx, cleanPath, fp) {

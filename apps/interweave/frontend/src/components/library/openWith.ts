@@ -2,6 +2,8 @@ import { ref, watch } from 'vue'
 
 import type { ResourceView } from '@/stores/library'
 
+import { primarySource } from './presentation'
+
 /**
  * 解析并缓存资源「打开方式」默认应用的显示名与真实图标；切资源或重开抽屉时用递增序号作废陈旧响应。
  */
@@ -16,7 +18,11 @@ export function useDefaultOpenWith(
   let requestId = 0
 
   watch(
-    () => [open(), resource()?.id] as const,
+    () => {
+      const current = resource()
+      const primary = current ? primarySource(current) : null
+      return [open(), current?.id, primary?.id, primary?.type, primary?.location] as const
+    },
     ([isOpen]) => {
       const request = ++requestId
       const current = resource()

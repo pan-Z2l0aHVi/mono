@@ -242,6 +242,7 @@ export class CreateResourceBatchResultDTO {
     "index": number;
     "resource"?: ResourceDTO | null;
     "error"?: string;
+    "skipped"?: boolean;
     "cancelled"?: boolean;
 
     /** Creates a new CreateResourceBatchResultDTO instance. */
@@ -714,6 +715,42 @@ export class RecoveryScanUpdateDTO {
 }
 
 /**
+ * ReplaceSourceResultDTO 承载更换来源的结果：成功时返回更新后的资源与被强占波及的原资源，
+ * 发生位置冲突且未开启强占时返回结构化 Conflicts 供前端二次确认。
+ */
+export class ReplaceSourceResultDTO {
+    "resource"?: ResourceDTO | null;
+    "displaced_resources"?: ResourceDTO[];
+    "conflicts"?: SourceLocationConflictDTO[];
+
+    /** Creates a new ReplaceSourceResultDTO instance. */
+    constructor($$source: Partial<ReplaceSourceResultDTO> = {}) {
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ReplaceSourceResultDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ReplaceSourceResultDTO {
+        const $$createField0_0 = $$createType6;
+        const $$createField1_0 = $$createType5;
+        const $$createField2_0 = $$createType14;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("resource" in $$parsedSource) {
+            $$parsedSource["resource"] = $$createField0_0($$parsedSource["resource"]);
+        }
+        if ("displaced_resources" in $$parsedSource) {
+            $$parsedSource["displaced_resources"] = $$createField1_0($$parsedSource["displaced_resources"]);
+        }
+        if ("conflicts" in $$parsedSource) {
+            $$parsedSource["conflicts"] = $$createField2_0($$parsedSource["conflicts"]);
+        }
+        return new ReplaceSourceResultDTO($$parsedSource as Partial<ReplaceSourceResultDTO>);
+    }
+}
+
+/**
  * ResourceBatchProgressDTO 是逐项进度推送载荷；Done/Total 让前端不必自行累计。
  */
 export class ResourceBatchProgressDTO {
@@ -769,6 +806,7 @@ export enum ResourceBatchStatus {
     $zero = "",
 
     ResourceBatchStatusCreated = "created",
+    ResourceBatchStatusSkipped = "skipped",
     ResourceBatchStatusFailed = "failed",
     ResourceBatchStatusCancelled = "cancelled",
 };
@@ -834,8 +872,8 @@ export class ResourceDTO {
      * Creates a new ResourceDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): ResourceDTO {
-        const $$createField8_0 = $$createType14;
-        const $$createField9_0 = $$createType15;
+        const $$createField8_0 = $$createType16;
+        const $$createField9_0 = $$createType17;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("sources" in $$parsedSource) {
             $$parsedSource["sources"] = $$createField8_0($$parsedSource["sources"]);
@@ -1004,12 +1042,48 @@ export class SourceDTO {
      * Creates a new SourceDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): SourceDTO {
-        const $$createField9_0 = $$createType17;
+        const $$createField9_0 = $$createType19;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("metadata" in $$parsedSource) {
             $$parsedSource["metadata"] = $$createField9_0($$parsedSource["metadata"]);
         }
         return new SourceDTO($$parsedSource as Partial<SourceDTO>);
+    }
+}
+
+/**
+ * SourceLocationConflictDTO 描述更换来源或找回时与库内既有资源发生位置冲突的明细。
+ */
+export class SourceLocationConflictDTO {
+    "resource_id": string;
+    "resource_title": string;
+    "source_id": string;
+    "location": string;
+
+    /** Creates a new SourceLocationConflictDTO instance. */
+    constructor($$source: Partial<SourceLocationConflictDTO> = {}) {
+        if (!("resource_id" in $$source)) {
+            this["resource_id"] = "";
+        }
+        if (!("resource_title" in $$source)) {
+            this["resource_title"] = "";
+        }
+        if (!("source_id" in $$source)) {
+            this["source_id"] = "";
+        }
+        if (!("location" in $$source)) {
+            this["location"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SourceLocationConflictDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SourceLocationConflictDTO {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new SourceLocationConflictDTO($$parsedSource as Partial<SourceLocationConflictDTO>);
     }
 }
 
@@ -1101,7 +1175,7 @@ export class SourceProbeResultDTO {
      * Creates a new SourceProbeResultDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): SourceProbeResultDTO {
-        const $$createField0_0 = $$createType18;
+        const $$createField0_0 = $$createType20;
         const $$createField1_0 = $$createType6;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("source" in $$parsedSource) {
@@ -1442,7 +1516,7 @@ export class SyncFolderDTO {
      * Creates a new SyncFolderDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): SyncFolderDTO {
-        const $$createField8_0 = $$createType20;
+        const $$createField8_0 = $$createType22;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("exclusions" in $$parsedSource) {
             $$parsedSource["exclusions"] = $$createField8_0($$parsedSource["exclusions"]);
@@ -1523,7 +1597,7 @@ export class SyncPrescanResultDTO {
      * Creates a new SyncPrescanResultDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): SyncPrescanResultDTO {
-        const $$createField2_0 = $$createType22;
+        const $$createField2_0 = $$createType24;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("subdirs" in $$parsedSource) {
             $$parsedSource["subdirs"] = $$createField2_0($$parsedSource["subdirs"]);
@@ -1744,12 +1818,12 @@ export class UniverseDTO {
      * Creates a new UniverseDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): UniverseDTO {
-        const $$createField0_0 = $$createType24;
-        const $$createField1_0 = $$createType26;
-        const $$createField2_0 = $$createType28;
-        const $$createField3_0 = $$createType30;
-        const $$createField4_0 = $$createType32;
-        const $$createField9_0 = $$createType33;
+        const $$createField0_0 = $$createType26;
+        const $$createField1_0 = $$createType28;
+        const $$createField2_0 = $$createType30;
+        const $$createField3_0 = $$createType32;
+        const $$createField4_0 = $$createType34;
+        const $$createField9_0 = $$createType35;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("systems" in $$parsedSource) {
             $$parsedSource["systems"] = $$createField0_0($$parsedSource["systems"]);
@@ -1787,24 +1861,26 @@ const $$createType9 = $Create.Array($$createType8);
 const $$createType10 = OrbitDTO.createFrom;
 const $$createType11 = core$0.RecoveryCandidate.createFrom;
 const $$createType12 = $Create.Array($$createType11);
-const $$createType13 = SourceDTO.createFrom;
+const $$createType13 = SourceLocationConflictDTO.createFrom;
 const $$createType14 = $Create.Array($$createType13);
-const $$createType15 = $Create.Array($$createType3);
-const $$createType16 = SourceMetadataDTO.createFrom;
-const $$createType17 = $Create.Nullable($$createType16);
-const $$createType18 = $Create.Nullable($$createType13);
-const $$createType19 = SyncExclusionDTO.createFrom;
-const $$createType20 = $Create.Array($$createType19);
-const $$createType21 = SyncSubdirCountDTO.createFrom;
+const $$createType15 = SourceDTO.createFrom;
+const $$createType16 = $Create.Array($$createType15);
+const $$createType17 = $Create.Array($$createType3);
+const $$createType18 = SourceMetadataDTO.createFrom;
+const $$createType19 = $Create.Nullable($$createType18);
+const $$createType20 = $Create.Nullable($$createType15);
+const $$createType21 = SyncExclusionDTO.createFrom;
 const $$createType22 = $Create.Array($$createType21);
-const $$createType23 = StarSystemDTO.createFrom;
+const $$createType23 = SyncSubdirCountDTO.createFrom;
 const $$createType24 = $Create.Array($$createType23);
-const $$createType25 = StarDTO.createFrom;
+const $$createType25 = StarSystemDTO.createFrom;
 const $$createType26 = $Create.Array($$createType25);
-const $$createType27 = PlanetDTO.createFrom;
+const $$createType27 = StarDTO.createFrom;
 const $$createType28 = $Create.Array($$createType27);
-const $$createType29 = CometDTO.createFrom;
+const $$createType29 = PlanetDTO.createFrom;
 const $$createType30 = $Create.Array($$createType29);
-const $$createType31 = GravityLinkDTO.createFrom;
+const $$createType31 = CometDTO.createFrom;
 const $$createType32 = $Create.Array($$createType31);
-const $$createType33 = UniverseBoundsDTO.createFrom;
+const $$createType33 = GravityLinkDTO.createFrom;
+const $$createType34 = $Create.Array($$createType33);
+const $$createType35 = UniverseBoundsDTO.createFrom;

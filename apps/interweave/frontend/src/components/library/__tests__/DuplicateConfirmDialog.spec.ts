@@ -25,7 +25,12 @@ function prompt(overrides: Partial<LibraryDuplicatePrompt> = {}): LibraryDuplica
 }
 
 function mountDialog(
-  listeners: { onAccept?: () => void; onCancel?: () => void } = {},
+  listeners: {
+    onAccept?: () => void
+    onCancel?: () => void
+    onLocate?: (id: string) => void
+    canLocate?: boolean
+  } = {},
   value: LibraryDuplicatePrompt = prompt()
 ) {
   const host = document.createElement('div')
@@ -84,23 +89,18 @@ describe('DuplicateConfirmDialog', () => {
     }
   })
 
-  it('「跳过」与「仍要导入」各自回到对应裁决，且仍要导入在左、跳过在右为主按钮', async () => {
-    const onAccept = vi.fn<() => void>()
+  it('全局唯一模式下仅提供「知道了」主按钮并触发 cancel 裁决', async () => {
     const onCancel = vi.fn<() => void>()
-    const mounted = mountDialog({ onAccept, onCancel })
+    const mounted = mountDialog({ onCancel })
     try {
       await nextTick()
-      expect(mounted.host.textContent).toContain('存在多个指向同一位置的条目')
+      expect(mounted.host.textContent).toContain('已自动跳过重复导入')
       const buttons = [...mounted.host.querySelectorAll<WebUiButton>('[slot="footer"] web-ui-button')]
-      expect(buttons.map(button => button.textContent?.trim())).toEqual(['仍要导入', '跳过'])
-      expect(buttons[0]?.getAttribute('variant')).toBe('secondary')
-      expect(buttons[1]?.getAttribute('variant')).toBe('primary')
+      expect(buttons.map(button => button.textContent?.trim())).toEqual(['知道了'])
+      expect(buttons[0]?.getAttribute('variant')).toBe('primary')
 
-      footerButton(mounted.host, '跳过').click()
-      footerButton(mounted.host, '仍要导入').click()
-
+      footerButton(mounted.host, '知道了').click()
       expect(onCancel).toHaveBeenCalledOnce()
-      await vi.waitFor(() => expect(onAccept).toHaveBeenCalledOnce())
     } finally {
       mounted.close()
     }
@@ -235,8 +235,7 @@ describe('DuplicateConfirmDialog', () => {
     }
   })
 
-  it('批量重复模式支持勾选部分条目，点击「仍要导入所选」仅返回已勾选路径', async () => {
-    const onAcceptBatch = vi.fn<(locations: string[]) => void>()
+  it('批量重复模式展示所有跳过项且不提供复选框与强制导入按钮', async () => {
     const onCancel = vi.fn<() => void>()
     const host = document.createElement('div')
     document.body.append(host)
@@ -257,29 +256,34 @@ describe('DuplicateConfirmDialog', () => {
               ]
             })
           ],
-          onAcceptBatch,
           onCancel
         })
     })
     app.mount(host)
     try {
       await nextTick()
-      const checkboxes = [...host.querySelectorAll<HTMLInputElement>('web-ui-checkbox')]
-      expect(checkboxes).toHaveLength(2)
+      expect(host.querySelectorAll('web-ui-checkbox')).toHaveLength(0)
+      expect(host.querySelectorAll('li')).toHaveLength(2)
+      expect(host.textContent).toContain('/tmp/a.png')
+      expect(host.textContent).toContain('/tmp/b.png')
 
-      // 默认全选，取消勾选第二项
-      checkboxes[1]!.checked = false
-      checkboxes[1]!.dispatchEvent(new Event('change'))
-      await nextTick()
-
-      footerButton(host, '仍要导入 (1)').click()
-      await vi.waitFor(() => expect(onAcceptBatch).toHaveBeenCalledExactlyOnceWith(['/tmp/a.png']))
-
-      footerButton(host, '全部跳过').click()
+      footerButton(host, '知道了').click()
       expect(onCancel).toHaveBeenCalledOnce()
     } finally {
       app.unmount()
       host.remove()
+    }
+  })
+
+  it('单条重复且 canLocate 为 true 时展示「定位已有资源」，点击发出目标资源 ID', async () => {
+    const onLocate = vi.fn<(resourceId: string) => void>()
+    const mounted = mountDialog({ canLocate: true, onLocate })
+    try {
+      await nextTick()
+      footerButton(mounted.host, '定位已有资源').click()
+      expect(onLocate).toHaveBeenCalledWith('resource-1')
+    } finally {
+      mounted.close()
     }
   })
 })

@@ -116,11 +116,11 @@ describe('createPreviewSession', () => {
     try {
       expect(session.state.value).toEqual({
         kind: 'image',
-        mediaKey: 'src-url|https://example.com/v1.png',
+        mediaKey: 'src-url|url|0|https://example.com/v1.png',
         src: 'https://example.com/v1.png',
         status: 'loading'
       })
-      session.onMediaLoaded('src-url|https://example.com/v1.png')
+      session.onMediaLoaded('src-url|url|0|https://example.com/v1.png')
       expect(session.state.value).toMatchObject({ kind: 'image', status: 'ready' })
 
       resource.value = resourceOf(
@@ -131,12 +131,12 @@ describe('createPreviewSession', () => {
 
       expect(session.state.value).toEqual({
         kind: 'image',
-        mediaKey: 'src-url|https://example.com/v2.png',
+        mediaKey: 'src-url|url|0|https://example.com/v2.png',
         src: 'https://example.com/v2.png',
         status: 'loading'
       })
       // 迟到的旧 mediaKey 事件必须被丢弃。
-      session.onMediaLoaded('src-url|https://example.com/v1.png')
+      session.onMediaLoaded('src-url|url|0|https://example.com/v1.png')
       expect(session.state.value).toMatchObject({ kind: 'image', status: 'loading' })
     } finally {
       session.dispose()
@@ -229,11 +229,11 @@ describe('createPreviewSession', () => {
     try {
       expect(imageSession.state.value).toEqual({
         kind: 'image',
-        mediaKey: 'src-img|/resource-media/src-img|/tmp/a.png',
+        mediaKey: 'src-img|file|0|/resource-media/src-img|/tmp/a.png',
         src: '/resource-media/src-img',
         status: 'loading'
       })
-      imageSession.onMediaLoaded('src-img|/resource-media/src-img|/tmp/a.png')
+      imageSession.onMediaLoaded('src-img|file|0|/resource-media/src-img|/tmp/a.png')
       expect(imageSession.state.value).toMatchObject({ status: 'ready' })
 
       imageResource.value = resourceOf(
@@ -243,7 +243,7 @@ describe('createPreviewSession', () => {
       await nextTick()
       expect(imageSession.state.value).toEqual({
         kind: 'image',
-        mediaKey: 'src-img|/resource-media/src-img|/tmp/b.png',
+        mediaKey: 'src-img|file|0|/resource-media/src-img|/tmp/b.png',
         src: '/resource-media/src-img',
         status: 'loading'
       })
@@ -665,7 +665,7 @@ describe('createPreviewSession', () => {
     try {
       expect(session.state.value).toEqual({
         kind: 'video',
-        mediaKey: 'v1|/m/v1|/tmp/v.mp4',
+        mediaKey: 'v1|file|0|/m/v1|/tmp/v.mp4',
         src: '/m/v1',
         status: 'loading',
         portrait: false
@@ -673,14 +673,14 @@ describe('createPreviewSession', () => {
       session.onVideoMetadata('wrong-key', 100, 200)
       expect(session.state.value).toMatchObject({ portrait: false })
 
-      session.onVideoMetadata('v1|/m/v1|/tmp/v.mp4', 100, 200)
-      session.onMediaLoaded('v1|/m/v1|/tmp/v.mp4')
+      session.onVideoMetadata('v1|file|0|/m/v1|/tmp/v.mp4', 100, 200)
+      session.onMediaLoaded('v1|file|0|/m/v1|/tmp/v.mp4')
       expect(session.state.value).toMatchObject({ status: 'ready', portrait: true })
 
       session.onMediaError('wrong-key')
       expect(session.state.value).toMatchObject({ status: 'ready' })
 
-      session.onMediaError('v1|/m/v1|/tmp/v.mp4')
+      session.onMediaError('v1|file|0|/m/v1|/tmp/v.mp4')
       expect(session.state.value).toMatchObject({ status: 'failed' })
     } finally {
       session.dispose()

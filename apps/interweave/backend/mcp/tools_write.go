@@ -212,7 +212,7 @@ func registerLibraryWriteTools(
 
 	mcpSDK.AddTool(srv, &mcpSDK.Tool{
 		Name:        "library_replace_source",
-		Description: "Replace an existing source's location in-place while preserving its ID, order, and preferred status.",
+		Description: "Replace an existing source's location in-place while preserving its ID, order, and preferred status. Local files must exist and be readable; returns conflict if the normalized location is already used by another resource.",
 		Annotations: makeAnnotations("Replace Resource Source", false, true, false, true),
 	}, func(ctx context.Context, _ *mcpSDK.CallToolRequest, in ReplaceSourceInput) (*mcpSDK.CallToolResult, ResourceDetailDTO, error) {
 		sourceID := strings.TrimSpace(in.SourceID)
