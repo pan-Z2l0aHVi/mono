@@ -71,10 +71,11 @@ it('script-tests requires its own completion line', async () => {
     /^script: script test printed no completion line: silent\.test\.mjs \(expected "silent\.test\.mjs: all assertions passed" on stdout\)/
   )
 
-  // 抄来的完成行不算：文件名必须是被发现的那一个。a-copy 排在 silent 之前，并发下也按字典序先归因。
-  write(quietRoot, 'a-copy.test.mjs', "console.log('silent.test.mjs: all assertions passed')\n")
+  // 抄来的完成行不算：文件名必须是被发现的那一个。故意延迟 a-copy 让 silent 先退出，
+  // 严格证明并发乱序完成时仍按字典序先归因 a-copy。
+  write(quietRoot, 'a-copy.test.mjs', "setTimeout(() => console.log('silent.test.mjs: all assertions passed'), 120)\n")
   add(quietRoot, 'a-copy.test.mjs')
-  const multiMessage = await failure(quietRoot)
+  const multiMessage = await failure(quietRoot, defineScriptTests({ concurrency: 2 }))
   assert.match(
     multiMessage,
     /^script: script test printed no completion line: a-copy\.test\.mjs \(expected "a-copy\.test\.mjs: all assertions passed" on stdout\)/

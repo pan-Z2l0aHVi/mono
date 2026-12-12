@@ -1,8 +1,15 @@
-import fs from 'node:fs'
-import path from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import {
+  defineCatch,
+  defineRunner,
+  execAsync,
+  failureEvidence,
+  getWorkspaceRoot,
+  pnpm,
+  runConcurrent
+} from '@greypan/monorepo-kit'
 
-import { execAsync, failureEvidence, getWorkspaceRoot, pnpm, runConcurrent } from '@greypan/monorepo-kit'
+import { isMainModule } from '../../.agents/hooks/env-probe.mjs'
+import { fullCheckout } from '../policies/full-checkout.mjs'
 
 const DEFAULT_TASK_TIMEOUT_MS = 300_000
 
@@ -22,29 +29,28 @@ export function createDefaultCheckCodeTasks() {
 
 /**
  * 并行运行所有只读静态检查，等待全部子进程退出后按确定性顺序返回汇总结果。
+ * 省略 `concurrency` 时沿用 `defaultConcurrency()`（CPU 可用并行度与 4 的较小值）。
  *
  * @param {{
  *   root: string,
  *   env?: Record<string, string | undefined>,
  *   tasks?: readonly { name: string, command: string, args: readonly string[] }[],
  *   concurrency?: number,
- *   timeout?: number,
- *   runner?: typeof execAsync
+ *   timeout?: number
  * }} options
  */
 export async function runCheckCode({
   root,
   env = process.env,
   tasks = createDefaultCheckCodeTasks(),
-  concurrency = tasks.length,
-  timeout = DEFAULT_TASK_TIMEOUT_MS,
-  runner = execAsync
+  concurrency,
+  timeout = DEFAULT_TASK_TIMEOUT_MS
 }) {
   const outcomes = await runConcurrent(
     tasks,
     async task => {
       const start = performance.now()
-      const result = await runner(task.command, task.args, { cwd: root, env: { ...env }, timeout })
+      const result = await execAsync(task.command, task.args, { cwd: root, env: { ...env }, timeout })
       const durationMs = Math.round(performance.now() - start)
       return { task, result, durationMs }
     },
@@ -62,20 +68,19 @@ export async function runCheckCode({
   }
 }
 
-function isMain() {
-  if (!process.argv[1]) return false
-  try {
-    return (
-      pathToFileURL(fs.realpathSync(path.resolve(process.argv[1]))).href ===
-      pathToFileURL(fs.realpathSync(fileURLToPath(import.meta.url))).href
-    )
-  } catch {
-    return path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
-  }
-}
-
-if (isMain()) {
+if (isMainModule(import.meta.url)) {
   const root = getWorkspaceRoot(import.meta.dirname)
+  // fullCheckout 在前：稀疏检出下全仓静态检查只会覆盖 cone 内文件，必须拒绝静默变窄。
+  const checkoutVerdict = await defineRunner()
+    .use(fullCheckout)
+    .use(defineCatch())
+    .make({ root, env: process.env })
+    .run()
+  if (!checkoutVerdict.ok) {
+    process.stderr.write(`${checkoutVerdict.error}\n`)
+    process.exit(1)
+  }
+
   const verdict = await runCheckCode({ root, env: process.env })
   for (const { task, result, durationMs } of verdict.outcomes) {
     const icon = result.ok ? '✓' : '✗'

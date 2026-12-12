@@ -6,7 +6,7 @@ import type { ExecResult } from './exec'
 export interface ExecAsyncOptions {
   cwd?: string
   env?: Record<string, string | undefined>
-  /** 单个子进程超时上限（毫秒）；超时后终止子进程并在 stderr 附上明确归因。 */
+  /** 单个子进程超时上限（毫秒）；超时后终止子进程树并在 stderr 附上明确归因。 */
   timeout?: number
 }
 
@@ -18,13 +18,29 @@ export interface RunConcurrentOptions {
 const activeChildren = new Set<ChildProcess>()
 let signalHandlersAttached = false
 
+/**
+ * 容错终止子进程及其派生进程树：POSIX 下以负 PID 向整个进程组发送信号，
+ * 避免 `pnpm run ...` 或测试脚本在超时/中断时遗留孤儿孙进程。
+ */
+function terminateProcessTree(child: ChildProcess, signal: NodeJS.Signals): void {
+  if (process.platform !== 'win32' && typeof child.pid === 'number') {
+    try {
+      process.kill(-child.pid, signal)
+      return
+    } catch {
+      // 进程组可能已退出或未独立建组，回退到直接终止子进程。
+    }
+  }
+  try {
+    child.kill(signal)
+  } catch {
+    // 子进程可能已退出，忽略竞态错误。
+  }
+}
+
 function terminateActiveChildren(signal: NodeJS.Signals): void {
   for (const child of activeChildren) {
-    try {
-      child.kill(signal)
-    } catch {
-      // 子进程可能已退出，忽略竞态错误。
-    }
+    terminateProcessTree(child, signal)
   }
 }
 
@@ -59,8 +75,9 @@ export function defaultConcurrency(): number {
 }
 
 /**
- * 异步运行子进程（不经过 shell），流式收集全部 stdout/stderr（无固定 maxBuffer 截断），
- * 并在 SIGINT/SIGTERM 或单子进程超时时可靠回收子进程。
+ * 异步运行子进程，流式收集全部 stdout/stderr（无固定 maxBuffer 截断），
+ * 并在 SIGINT/SIGTERM 或单子进程超时时可靠回收整个子进程树。
+ * Windows 下对 `.cmd`/`.bat`（如 `pnpm.cmd`）启用 shell 以兼容 Node 20.12.2+ 的 CVE-2024-27980 限制。
  */
 export function execAsync(
   command: string,
@@ -68,10 +85,13 @@ export function execAsync(
   options: ExecAsyncOptions = {}
 ): Promise<ExecResult> {
   return new Promise(resolve => {
+    const isWindowsBatch = process.platform === 'win32' && /\.(?:cmd|bat)$/i.test(command)
     const child = spawn(command, [...args], {
       cwd: options.cwd,
       env: options.env,
-      stdio: ['ignore', 'pipe', 'pipe']
+      stdio: ['ignore', 'pipe', 'pipe'],
+      detached: process.platform !== 'win32',
+      shell: isWindowsBatch
     })
 
     const stdoutChunks: Buffer[] = []
@@ -104,17 +124,9 @@ export function execAsync(
     if (options.timeout && options.timeout > 0) {
       killTimer = setTimeout(() => {
         timedOut = true
-        try {
-          child.kill('SIGTERM')
-        } catch {
-          // 忽略已退出竞态。
-        }
+        terminateProcessTree(child, 'SIGTERM')
         forceKillTimer = setTimeout(() => {
-          try {
-            child.kill('SIGKILL')
-          } catch {
-            // 忽略已退出竞态。
-          }
+          terminateProcessTree(child, 'SIGKILL')
         }, 5_000)
         forceKillTimer.unref()
       }, options.timeout)
