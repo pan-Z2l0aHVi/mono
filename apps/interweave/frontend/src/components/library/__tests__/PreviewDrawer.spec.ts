@@ -2,7 +2,7 @@
 
 import type { WebUiButton, WebUiDropdown } from '@greypan/web-ui'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
-import { createApp, h, nextTick, ref, type App } from 'vue'
+import { KeepAlive, createApp, h, nextTick, ref, type App } from 'vue'
 
 import { query } from '@/__tests__/test-utils'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
@@ -498,5 +498,71 @@ describe('PreviewDrawer', () => {
     expect(audioPause).toHaveBeenCalledTimes(1)
     expect(audioLoad).toHaveBeenCalledTimes(1)
     expect(audioEl.getAttribute('src')).toBeNull()
+  })
+
+  it('KeepAlive 失活时停播媒体，重新激活后恢复 src 并响应 loadeddata', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const active = ref(true)
+    const videoRes = resourceOf(
+      fileSource({ id: 'src-ka-v1', location: '/tmp/ka.mp4', mediaUrl: '/resource-media/src-ka-v1' }),
+      ResourceKind.ResourceKindVideo
+    )
+    const app = createApp({
+      setup() {
+        return () =>
+          h(KeepAlive, null, {
+            default: () =>
+              active.value
+                ? h(PreviewDrawer, {
+                    open: true,
+                    resource: videoRes,
+                    mobile: false,
+                    openExternal: async () => {}
+                  })
+                : null
+          })
+      }
+    })
+    app.mount(host)
+    mounted.push({
+      host,
+      app,
+      setResource: async () => {},
+      setOpen: async () => {}
+    })
+    await nextTick()
+
+    const firstVideo = host.querySelector('video')!
+    expect(firstVideo.getAttribute('src')).toBe('/resource-media/src-ka-v1')
+    const pauseSpy = vi.fn<() => void>()
+    const loadSpy = vi.fn<() => void>()
+    Object.defineProperties(firstVideo, {
+      pause: { value: pauseSpy, configurable: true },
+      load: { value: loadSpy, configurable: true }
+    })
+
+    // KeepAlive 失活时立即停播并清空 src
+    active.value = false
+    await nextTick()
+    await nextTick()
+    expect(pauseSpy).toHaveBeenCalledTimes(1)
+    expect(loadSpy).toHaveBeenCalledTimes(1)
+    expect(firstVideo.getAttribute('src')).toBeNull()
+
+    // 重新激活后恢复 src，且 loadeddata 正常触发自动播放
+    active.value = true
+    await nextTick()
+    await nextTick()
+    const reactivatedVideo = host.querySelector('video')!
+    expect(reactivatedVideo.getAttribute('src')).toBe('/resource-media/src-ka-v1')
+    const playSpy = vi.fn<() => Promise<void>>(async () => {})
+    Object.defineProperties(reactivatedVideo, {
+      paused: { value: true, configurable: true },
+      play: { value: playSpy, configurable: true }
+    })
+    reactivatedVideo.dispatchEvent(new Event('loadeddata'))
+    await nextTick()
+    expect(playSpy).toHaveBeenCalledTimes(1)
   })
 })

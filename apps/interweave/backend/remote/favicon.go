@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"mime"
 	"net/http"
@@ -23,8 +24,11 @@ const (
 	faviconAcceptHeader  = "image/png,image/webp,image/jpeg,image/gif,image/x-icon,image/vnd.microsoft.icon,*/*;q=0.5"
 )
 
-// ErrFaviconNotFound 表示未能从目标网页或同源根目录获取到可解码的光栅 favicon。
+// ErrFaviconNotFound 表示未能从目标网页或同源根目录获取到可解码的光栅 favicon（确定性缺失）。
 var ErrFaviconNotFound = errors.New("remote: favicon not found")
+
+// ErrFaviconFetchTransient 表示抓取网页或候选 favicon 时遇到可恢复的瞬态传输/服务端错误（如网络错误、429、5xx）。
+var ErrFaviconFetchTransient = errors.New("remote: transient favicon fetch error")
 
 type faviconCandidate struct {
 	rawURL   string
@@ -44,21 +48,33 @@ func (f *Fetcher) FetchWebFavicon(ctx context.Context, pageURL string) ([]byte, 
 		return nil, "", ErrFaviconNotFound
 	}
 
-	candidates := f.discoverFaviconCandidates(ctx, parsedPage)
+	candidates, pageTransientErr := f.discoverFaviconCandidates(ctx, parsedPage)
+	firstTransientErr := pageTransientErr
 	for _, cand := range candidates {
 		if ctx.Err() != nil {
 			return nil, "", ctx.Err()
 		}
-		data, ok := f.fetchFaviconBytes(ctx, cand)
+		data, ok, candErr := f.fetchFaviconBytes(ctx, cand)
 		if ok {
 			return data, cand, nil
 		}
+		if candErr != nil && firstTransientErr == nil {
+			firstTransientErr = candErr
+		}
+	}
+	if firstTransientErr != nil {
+		return nil, "", fmt.Errorf("%w: %w", ErrFaviconFetchTransient, firstTransientErr)
 	}
 	return nil, "", ErrFaviconNotFound
 }
 
-func (f *Fetcher) discoverFaviconCandidates(ctx context.Context, parsedPage *url.URL) []string {
+func isTransientFaviconStatus(code int) bool {
+	return code == http.StatusRequestTimeout || code == http.StatusTooManyRequests || code >= 500
+}
+
+func (f *Fetcher) discoverFaviconCandidates(ctx context.Context, parsedPage *url.URL) ([]string, error) {
 	var ranked []faviconCandidate
+	var pageTransientErr error
 	finalURL := parsedPage
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, parsedPage.String(), nil)
@@ -67,11 +83,16 @@ func (f *Fetcher) discoverFaviconCandidates(ctx context.Context, parsedPage *url
 		req.Header.Set("Accept", acceptHeader)
 		req.Header.Set("Accept-Language", acceptLanguage)
 
-		if resp, doErr := f.client.Do(req); doErr == nil {
+		resp, doErr := f.client.Do(req)
+		if doErr != nil {
+			pageTransientErr = doErr
+		} else {
 			if resp.Request != nil && resp.Request.URL != nil {
 				finalURL = resp.Request.URL
 			}
-			if resp.StatusCode >= 200 && resp.StatusCode < 300 && isHTMLMediaType(resp.Header.Get("Content-Type")) {
+			if isTransientFaviconStatus(resp.StatusCode) {
+				pageTransientErr = fmt.Errorf("page HTTP %d", resp.StatusCode)
+			} else if resp.StatusCode >= 200 && resp.StatusCode < 300 && isHTMLMediaType(resp.Header.Get("Content-Type")) {
 				ranked = parseHTMLFaviconCandidates(io.LimitReader(resp.Body, maxFaviconHTMLBytes), finalURL)
 			}
 			_ = resp.Body.Close()
@@ -110,7 +131,7 @@ func (f *Fetcher) discoverFaviconCandidates(ctx context.Context, parsedPage *url
 	if root := originFaviconURL(parsedPage); root != "" {
 		addCandidate(root)
 	}
-	return out
+	return out, pageTransientErr
 }
 
 func parseHTMLFaviconCandidates(r io.Reader, baseURL *url.URL) []faviconCandidate {
@@ -270,10 +291,10 @@ func isHTMLMediaType(contentType string) bool {
 	return mt == "text/html" || mt == "application/xhtml+xml"
 }
 
-func (f *Fetcher) fetchFaviconBytes(ctx context.Context, iconURL string) ([]byte, bool) {
+func (f *Fetcher) fetchFaviconBytes(ctx context.Context, iconURL string) ([]byte, bool, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, iconURL, nil)
 	if err != nil {
-		return nil, false
+		return nil, false, nil
 	}
 	req.Header.Set("User-Agent", DefaultUserAgent)
 	req.Header.Set("Accept", faviconAcceptHeader)
@@ -281,30 +302,36 @@ func (f *Fetcher) fetchFaviconBytes(ctx context.Context, iconURL string) ([]byte
 
 	resp, err := f.client.Do(req)
 	if err != nil {
-		return nil, false
+		return nil, false, err
 	}
 	defer resp.Body.Close()
 
+	if isTransientFaviconStatus(resp.StatusCode) {
+		return nil, false, fmt.Errorf("icon HTTP %d", resp.StatusCode)
+	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, false
+		return nil, false, nil
 	}
 	if resp.ContentLength > maxFaviconBytes {
-		return nil, false
+		return nil, false, nil
 	}
 	ct := strings.ToLower(strings.TrimSpace(resp.Header.Get("Content-Type")))
 	if strings.Contains(ct, "text/html") || strings.Contains(ct, "image/svg") || strings.Contains(ct, "text/plain") {
-		return nil, false
+		return nil, false, nil
 	}
 
 	limited := io.LimitReader(resp.Body, maxFaviconBytes+1)
 	data, err := io.ReadAll(limited)
-	if err != nil || len(data) == 0 || len(data) > maxFaviconBytes {
-		return nil, false
+	if err != nil {
+		return nil, false, err
+	}
+	if len(data) == 0 || len(data) > maxFaviconBytes {
+		return nil, false, nil
 	}
 	if looksLikeMarkup(data) {
-		return nil, false
+		return nil, false, nil
 	}
-	return data, true
+	return data, true, nil
 }
 
 func looksLikeMarkup(data []byte) bool {

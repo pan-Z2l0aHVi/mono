@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { WebUiDrawer, WebUiEvent } from '@greypan/web-ui'
 import { lucideInfo } from '@greypan/web-ui/icons'
-import { computed, onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
+import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
 
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 
@@ -69,11 +69,11 @@ const placement = computed(() => (props.mobile ? 'bottom' : 'right'))
 const drawerRef = ref<WebUiDrawer | null>(null)
 const videoRef = ref<HTMLVideoElement | null>(null)
 const audioRef = ref<HTMLAudioElement | null>(null)
-const stoppedMediaElements = new WeakSet<HTMLMediaElement>()
+const mediaStopped = ref(false)
+const mediaActivationEpoch = ref(0)
 
 function stopMediaElement(element: HTMLMediaElement | null | undefined) {
-  if (!element || stoppedMediaElements.has(element)) return
-  stoppedMediaElements.add(element)
+  if (!element || !element.hasAttribute('src')) return
   try {
     element.pause()
   } catch {
@@ -88,6 +88,7 @@ function stopMediaElement(element: HTMLMediaElement | null | undefined) {
 }
 
 function stopActiveMedia() {
+  mediaStopped.value = true
   stopMediaElement(videoRef.value)
   stopMediaElement(audioRef.value)
 }
@@ -180,7 +181,11 @@ useVideoPreviewShortcuts({
 watch(
   () => props.open,
   open => {
-    if (!open) stopActiveMedia()
+    if (!open) {
+      stopActiveMedia()
+    } else {
+      mediaStopped.value = false
+    }
   },
   { flush: 'sync' }
 )
@@ -188,13 +193,25 @@ watch(
 watch(
   () => (state.value.kind === 'video' || state.value.kind === 'audio' ? state.value.mediaKey : null),
   (nextKey, prevKey) => {
-    if (nextKey !== prevKey) stopActiveMedia()
+    if (nextKey !== prevKey) {
+      stopActiveMedia()
+      if (nextKey && props.open) {
+        mediaStopped.value = false
+      }
+    }
   },
   { flush: 'sync' }
 )
 
 onDeactivated(() => {
   stopActiveMedia()
+})
+
+onActivated(() => {
+  if (props.open && mediaStopped.value) {
+    mediaStopped.value = false
+    mediaActivationEpoch.value += 1
+  }
 })
 
 onBeforeUnmount(() => {
@@ -215,7 +232,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
 
 function handleMediaLoaded(mediaKey: string, event: Event) {
   const element = event.target
-  if (!props.open || (element instanceof HTMLMediaElement && stoppedMediaElements.has(element))) return
+  if (!props.open || mediaStopped.value) return
   session.onMediaLoaded(mediaKey)
   if (element instanceof HTMLMediaElement && element.paused) {
     void Promise.resolve(element.play?.()).catch(() => {})
@@ -337,8 +354,8 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           <video
             v-else
             ref="videoRef"
-            :key="state.mediaKey"
-            :src="state.src || undefined"
+            :key="`${state.mediaKey}:${mediaActivationEpoch}`"
+            :src="mediaStopped ? undefined : state.src || undefined"
             :aria-label="resource.title"
             aria-keyshortcuts="Space k ArrowLeft ArrowRight j l Home End"
             tabindex="0"
@@ -392,8 +409,8 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           />
           <audio
             ref="audioRef"
-            :key="state.mediaKey"
-            :src="state.src || undefined"
+            :key="`${state.mediaKey}:${mediaActivationEpoch}`"
+            :src="mediaStopped ? undefined : state.src || undefined"
             class="w-full"
             :class="{ invisible: state.status === 'loading' }"
             controls

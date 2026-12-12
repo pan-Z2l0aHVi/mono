@@ -1199,7 +1199,9 @@ func (t *ThumbnailStore) getOrBuildRemoteWebFaviconThumbnail(
 			if flightCtx.Err() != nil {
 				return nil, flightCtx.Err()
 			}
-			t.recordRemoteNegCacheIfGenMatchesWithErr(sourceID, gen, locHash, ErrUnsupportedThumbnail)
+			if errors.Is(fetchErr, ErrUnsupportedThumbnail) || isDeterministicRemoteError(fetchErr) {
+				t.recordRemoteNegCacheIfGenMatchesWithErr(sourceID, gen, locHash, ErrUnsupportedThumbnail)
+			}
 			return nil, fetchErr
 		}
 		if len(raw) == 0 {

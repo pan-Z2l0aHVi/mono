@@ -192,8 +192,8 @@ func TestThumbnailStoreWebFaviconCacheAndNegativeCache(t *testing.T) {
 		t.Fatalf("cached calls = %d, want 1", fetcher.calls.Load())
 	}
 
-	// 3. Missing favicon writes negative cache so repeated requests don't re-fetch.
-	missFetcher := &stubWebFaviconFetcher{err: errors.New("favicon not found")}
+	// 3. Deterministic missing favicon writes negative cache so repeated requests don't re-fetch.
+	missFetcher := &stubWebFaviconFetcher{err: ErrUnsupportedThumbnail}
 	store.SetRemoteFetcher(missFetcher)
 	if _, err := store.GetOrBuildURLThumbnail(context.Background(), "src-web-miss", "https://example.com/no-icon", storage.ResourceKindWeb, 160); err == nil {
 		t.Fatalf("expected error for missing favicon")
@@ -203,5 +203,35 @@ func TestThumbnailStoreWebFaviconCacheAndNegativeCache(t *testing.T) {
 	}
 	if missFetcher.calls.Load() != 1 {
 		t.Fatalf("negative cache calls = %d, want 1", missFetcher.calls.Load())
+	}
+
+	// 4. Undecodable favicon bytes write negative cache via ErrUnsupportedThumbnail.
+	corruptFetcher := &stubWebFaviconFetcher{data: []byte("not-a-valid-image")}
+	store.SetRemoteFetcher(corruptFetcher)
+	if _, err := store.GetOrBuildURLThumbnail(context.Background(), "src-web-corrupt", "https://example.com/corrupt-icon", storage.ResourceKindWeb, 160); err == nil {
+		t.Fatalf("expected error for corrupt favicon bytes")
+	}
+	if _, err := store.GetOrBuildURLThumbnail(context.Background(), "src-web-corrupt", "https://example.com/corrupt-icon", storage.ResourceKindWeb, 160); err == nil {
+		t.Fatalf("expected cached error for corrupt favicon bytes")
+	}
+	if corruptFetcher.calls.Load() != 1 {
+		t.Fatalf("corrupt favicon negative cache calls = %d, want 1", corruptFetcher.calls.Load())
+	}
+
+	// 5. Transient fetch error does NOT write persistent negative cache; retry succeeds after recovery.
+	transientFetcher := &stubWebFaviconFetcher{err: errors.New("remote: transient favicon fetch error: 503")}
+	store.SetRemoteFetcher(transientFetcher)
+	if _, err := store.GetOrBuildURLThumbnail(context.Background(), "src-web-flaky", "https://example.com/flaky", storage.ResourceKindWeb, 160); err == nil {
+		t.Fatalf("expected error on transient failure")
+	}
+	transientFetcher.err = nil
+	transientFetcher.data = icoBytes
+	assetRecovered, err := store.GetOrBuildURLThumbnail(context.Background(), "src-web-flaky", "https://example.com/flaky", storage.ResourceKindWeb, 160)
+	if err != nil {
+		t.Fatalf("expected recovery after transient failure, got %v", err)
+	}
+	_ = assetRecovered.Close()
+	if transientFetcher.calls.Load() != 2 {
+		t.Fatalf("transient recovery calls = %d, want 2", transientFetcher.calls.Load())
 	}
 }

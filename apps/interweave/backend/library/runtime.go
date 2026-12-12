@@ -71,7 +71,11 @@ func (a remoteStreamAdapter) FetchAudioArtwork(ctx context.Context, targetURL st
 }
 
 func (a remoteStreamAdapter) FetchWebFavicon(ctx context.Context, pageURL string) ([]byte, string, error) {
-	return a.fetcher.FetchWebFavicon(ctx, pageURL)
+	data, iconURL, err := a.fetcher.FetchWebFavicon(ctx, pageURL)
+	if errors.Is(err, remote.ErrFaviconNotFound) {
+		return nil, "", assets.ErrUnsupportedThumbnail
+	}
+	return data, iconURL, err
 }
 
 type pendingPreviewAdapter struct {

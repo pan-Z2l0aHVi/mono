@@ -119,3 +119,20 @@ func TestFetchWebFaviconRejectsHTMLMasqueradingAsIcon(t *testing.T) {
 		t.Fatalf("err = %v, want ErrFaviconNotFound", err)
 	}
 }
+
+func TestFetchWebFaviconReturnsTransientErrorOn5xxAnd429(t *testing.T) {
+	for _, status := range []int{http.StatusServiceUnavailable, http.StatusTooManyRequests} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(status)
+		}))
+		fetcher := NewFetcher()
+		_, _, err := fetcher.FetchWebFavicon(context.Background(), srv.URL+"/page")
+		srv.Close()
+		if !errors.Is(err, ErrFaviconFetchTransient) {
+			t.Fatalf("status=%d err = %v, want ErrFaviconFetchTransient", status, err)
+		}
+		if errors.Is(err, ErrFaviconNotFound) {
+			t.Fatalf("status=%d err = %v, must not match ErrFaviconNotFound", status, err)
+		}
+	}
+}
