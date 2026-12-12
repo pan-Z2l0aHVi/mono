@@ -707,6 +707,10 @@ func (h *windowsHost) CloseTab(tabID string) error {
 		tab.webview.Release()
 		tab.webview = nil
 	}
+	for _, cb := range tab.handlers {
+		cb.Release()
+	}
+	tab.handlers = nil
 	if h.activeTabID == tabID {
 		h.activeTabID = ""
 	}
@@ -796,6 +800,10 @@ func (h *windowsHost) Destroy() error {
 	if h.env != nil {
 		h.env.Release()
 		h.env = nil
+	}
+	if h.envHandler != nil {
+		h.envHandler.Release()
+		h.envHandler = nil
 	}
 	return nil
 }

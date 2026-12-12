@@ -29,6 +29,7 @@ export interface WebPreviewBridge {
   dismissNotice(): Promise<BrowserSnapshot>
   setTheme(dark: boolean): Promise<void>
   windowAction(action: WindowAction): Promise<void>
+  isWindowMaximized?: () => Promise<boolean>
 }
 
 export function createEmptySnapshot(): BrowserSnapshot {

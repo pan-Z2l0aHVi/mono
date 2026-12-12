@@ -735,14 +735,20 @@ type comHandlerVtbl struct {
 }
 
 type comCallbackObj struct {
-	vtbl   *comHandlerVtbl
-	id     uintptr
-	refCnt atomic.Int32
+	vtbl       *comHandlerVtbl
+	id         uintptr
+	refCnt     atomic.Int32
+	goReleased atomic.Bool
+}
+
+type comHandlerEntry struct {
+	obj *comCallbackObj
+	fn  func(arg1, arg2 uintptr) uintptr
 }
 
 var (
 	comHandlersMu sync.RWMutex
-	comHandlers   = map[uintptr]func(arg1, arg2 uintptr) uintptr{}
+	comHandlers   = map[uintptr]comHandlerEntry{}
 	comHandlerSeq atomic.Uintptr
 
 	sharedHandlerVtbl = &comHandlerVtbl{
@@ -761,13 +767,21 @@ func newCOMCallback(fn func(arg1, arg2 uintptr) uintptr) *comCallbackObj {
 	}
 	obj.refCnt.Store(1)
 	comHandlersMu.Lock()
-	comHandlers[id] = fn
+	comHandlers[id] = comHandlerEntry{obj: obj, fn: fn}
 	comHandlersMu.Unlock()
 	return obj
 }
 
 func (o *comCallbackObj) Ptr() uintptr {
 	return uintptr(unsafe.Pointer(o))
+}
+
+// Release 释放 Go 侧持有的初始 COM 引用计数（幂等）；待 WebView2 同步或异步释放后条目自动从 comHandlers 移除。
+func (o *comCallbackObj) Release() {
+	if o == nil || !o.goReleased.CompareAndSwap(false, true) {
+		return
+	}
+	comHandlerRelease(o.Ptr())
 }
 
 func comHandlerQueryInterface(this, _riid, ppv uintptr) uintptr {
@@ -799,10 +813,10 @@ func comHandlerRelease(this uintptr) uintptr {
 func comHandlerInvoke(this, arg1, arg2 uintptr) uintptr {
 	obj := (*comCallbackObj)(ptrFromUintptr(this))
 	comHandlersMu.RLock()
-	fn := comHandlers[obj.id]
+	entry := comHandlers[obj.id]
 	comHandlersMu.RUnlock()
-	if fn == nil {
+	if entry.fn == nil {
 		return 0
 	}
-	return fn(arg1, arg2)
+	return entry.fn(arg1, arg2)
 }

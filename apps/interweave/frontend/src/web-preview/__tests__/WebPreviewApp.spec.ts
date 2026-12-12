@@ -86,7 +86,8 @@ function createStubBridge(initial: BrowserSnapshot) {
     copyText: vi.fn<WebPreviewBridge['copyText']>().mockResolvedValue(undefined),
     dismissNotice: vi.fn<WebPreviewBridge['dismissNotice']>(async () => patchSnapshot(initial, { notice: null })),
     setTheme: vi.fn<WebPreviewBridge['setTheme']>().mockResolvedValue(undefined),
-    windowAction: vi.fn<WebPreviewBridge['windowAction']>().mockResolvedValue(undefined)
+    windowAction: vi.fn<WebPreviewBridge['windowAction']>().mockResolvedValue(undefined),
+    isWindowMaximized: vi.fn<NonNullable<WebPreviewBridge['isWindowMaximized']>>().mockResolvedValue(false)
   }
   return {
     bridge,
@@ -242,12 +243,16 @@ describe('WebPreviewApp', () => {
 
       const controls = mounted.host.querySelectorAll<HTMLButtonElement>('[data-web-preview-window-controls] button')
       expect(controls).toHaveLength(3)
+      expect(controls[1]?.getAttribute('aria-label')).toBe('最大化')
+      vi.mocked(mounted.bridge.isWindowMaximized!).mockResolvedValueOnce(true)
       controls[0]?.click()
       controls[1]?.click()
       controls[2]?.click()
+      await flushUi()
       expect(mounted.bridge.windowAction).toHaveBeenNthCalledWith(1, WindowAction.WindowActionMinimize)
       expect(mounted.bridge.windowAction).toHaveBeenNthCalledWith(2, WindowAction.WindowActionToggleMaximize)
       expect(mounted.bridge.windowAction).toHaveBeenNthCalledWith(3, WindowAction.WindowActionClose)
+      expect(controls[1]?.getAttribute('aria-label')).toBe('还原')
     } finally {
       mounted.unmount()
     }

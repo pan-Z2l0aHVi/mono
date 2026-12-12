@@ -24,6 +24,8 @@ const isMac = computed(() => (typeof props.platformMac === 'boolean' ? props.pla
 
 const snapshot = ref<BrowserSnapshot>(createEmptySnapshot())
 const copiedFeedback = ref(false)
+const isMaximized = ref(false)
+let maximizedSyncVersion = 0
 let copiedTimer: ReturnType<typeof setTimeout> | null = null
 let unsubscribeState: (() => void) | null = null
 let mediaQuery: MediaQueryList | null = null
@@ -134,8 +136,21 @@ function onMinimize() {
   void bridge.windowAction(WindowAction.WindowActionMinimize)
 }
 
-function onToggleMaximize() {
-  void bridge.windowAction(WindowAction.WindowActionToggleMaximize)
+async function syncMaximizedState() {
+  if (!bridge.isWindowMaximized) return
+  const version = ++maximizedSyncVersion
+  try {
+    const next = await bridge.isWindowMaximized()
+    if (version !== maximizedSyncVersion) return
+    isMaximized.value = next
+  } catch {
+    // 浏览器预览或窗口尚未就绪时忽略查询失败
+  }
+}
+
+async function onToggleMaximize() {
+  await bridge.windowAction(WindowAction.WindowActionToggleMaximize)
+  await syncMaximizedState()
 }
 
 function onCloseWindow() {
@@ -180,13 +195,17 @@ onMounted(async () => {
     // 浏览器独立预览无 Wails 桥接时保持空态
   }
 
+  await syncMaximizedState()
+  window.addEventListener('resize', syncMaximizedState)
   window.addEventListener('keydown', handleKeydown)
 })
 
 onBeforeUnmount(() => {
+  maximizedSyncVersion++
   unsubscribeState?.()
   if (copiedTimer) clearTimeout(copiedTimer)
   mediaQuery?.removeEventListener('change', handleThemeChange)
+  window.removeEventListener('resize', syncMaximizedState)
   window.removeEventListener('keydown', handleKeydown)
 })
 
@@ -307,10 +326,18 @@ const captionButtonClass =
               type="button"
               :class="captionButtonClass"
               style="--wails-non-client-region: maximize"
-              aria-label="最大化"
+              :aria-label="isMaximized ? '还原' : '最大化'"
               @click="onToggleMaximize"
             >
-              <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
+              <svg v-if="isMaximized" width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
+                <path
+                  d="M3 3V1.5h5.5V7H7M1.5 3H7v5.5H1.5V3Z"
+                  stroke="currentColor"
+                  stroke-width="1"
+                  stroke-linejoin="miter"
+                />
+              </svg>
+              <svg v-else width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
                 <rect x="1.5" y="1.5" width="7" height="7" stroke="currentColor" stroke-width="1" />
               </svg>
             </button>

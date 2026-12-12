@@ -7,7 +7,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
-#include <math.h>
 
 extern bool goLinuxIsAllowedURL(uintptr_t hostID, const char *rawURL, bool allowAboutBlank);
 extern void goLinuxOnNavigationChanged(uintptr_t hostID, const char *tabID, const char *rawURL, bool isSecure, bool canGoBack, bool canGoForward);
@@ -23,6 +22,7 @@ typedef struct {
     GtkWindow *preview_window;
     GtkWidget *stack;
     GtkEventController *key_controller;
+    GtkEventController *esc_key_controller;
     WebKitNetworkSession *session;
     GHashTable *tabs; // char* tab_id -> WebKitWebView*
     char *active_tab_id;
@@ -387,10 +387,10 @@ void *iw_linux_host_create(
     g_signal_connect(host->key_controller, "key-pressed", G_CALLBACK(on_key_pressed), host);
     gtk_widget_add_controller(GTK_WIDGET(preview_win), host->key_controller);
 
-    GtkEventController *esc_ctrl = gtk_event_controller_key_new();
-    gtk_event_controller_set_propagation_phase(esc_ctrl, GTK_PHASE_BUBBLE);
-    g_signal_connect(esc_ctrl, "key-pressed", G_CALLBACK(on_escape_bubble), host);
-    gtk_widget_add_controller(GTK_WIDGET(preview_win), esc_ctrl);
+    host->esc_key_controller = gtk_event_controller_key_new();
+    gtk_event_controller_set_propagation_phase(host->esc_key_controller, GTK_PHASE_BUBBLE);
+    g_signal_connect(host->esc_key_controller, "key-pressed", G_CALLBACK(on_escape_bubble), host);
+    gtk_widget_add_controller(GTK_WIDGET(preview_win), host->esc_key_controller);
 
     if (iw_is_wayland_session() && main_gtk_window != NULL) {
         gtk_window_set_transient_for(preview_win, GTK_WINDOW(main_gtk_window));
@@ -581,9 +581,15 @@ void iw_linux_host_adjust_zoom(void *host_ptr, const char *tab_id, int delta) {
     }
     double next = 1.0;
     if (delta > 0) {
-        next = fmin(3.0, cur + 0.1);
+        next = cur + 0.1;
+        if (next > 3.0) {
+            next = 3.0;
+        }
     } else if (delta < 0) {
-        next = fmax(0.5, cur - 0.1);
+        next = cur - 0.1;
+        if (next < 0.5) {
+            next = 0.5;
+        }
     }
     webkit_web_view_set_zoom_level(wv, next);
 }
@@ -598,9 +604,15 @@ void iw_linux_host_destroy(void *host_ptr) {
         g_signal_handlers_disconnect_by_data(host->session, host);
         g_clear_object(&host->session);
     }
-    if (host->preview_window != NULL && host->key_controller != NULL) {
-        gtk_widget_remove_controller(GTK_WIDGET(host->preview_window), host->key_controller);
-        host->key_controller = NULL;
+    if (host->preview_window != NULL) {
+        if (host->key_controller != NULL) {
+            gtk_widget_remove_controller(GTK_WIDGET(host->preview_window), host->key_controller);
+            host->key_controller = NULL;
+        }
+        if (host->esc_key_controller != NULL) {
+            gtk_widget_remove_controller(GTK_WIDGET(host->preview_window), host->esc_key_controller);
+            host->esc_key_controller = NULL;
+        }
     }
     g_clear_pointer(&host->tabs, g_hash_table_destroy);
     g_clear_pointer(&host->active_tab_id, g_free);

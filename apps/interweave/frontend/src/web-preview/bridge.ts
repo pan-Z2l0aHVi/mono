@@ -1,4 +1,6 @@
-import { Events } from '@wailsio/runtime'
+// cspell:ignore IsMaximised
+
+import { Events, Window as WailsWindow } from '@wailsio/runtime'
 
 import * as OSService from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/service/osservice'
 import { BrowserSnapshot } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/webbrowser/models'
@@ -68,6 +70,13 @@ export function createWailsWebPreviewBridge(): WebPreviewBridge {
     },
     async windowAction(action: WindowAction) {
       await OSService.WebPreviewWindowAction(action)
+    },
+    async isWindowMaximized() {
+      try {
+        return await WailsWindow.IsMaximised()
+      } catch {
+        return false
+      }
     }
   }
 }
