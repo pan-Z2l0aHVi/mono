@@ -142,7 +142,7 @@ body {
   cursor: pointer;
 }
 :where(button):hover {
-  background: var(--wui-color-surface-control-hover, var(--wui-color-surface-control, #e4e4e7));
+  background: var(--wui-color-surface-secondary, #e4e4ec);
 }
 :where(button):focus-visible {
   outline: 2px solid var(--wui-color-focus-ring, rgb(0 102 204 / 0.35));

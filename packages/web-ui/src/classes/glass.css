@@ -5,11 +5,12 @@
 
 .wui-glass {
   /*
-   * 内部阴影变量在 glass 元素上自声明默认值，切断从祖先 glass 容器（drawer/dialog
+   * 玻璃外投影槽在 glass 元素上自声明默认值，切断从祖先 glass 容器（drawer/dialog
    * body 等声明了 overlay 阴影的元素）沿 flattened tree 继承进 slotted 内容的
-   * 通道；各组件在自身元素上的同变量配置（特异性/源顺序恒胜出）不受影响。
+   * 通道；调用方或各组件在自身元素上覆盖 `--wui-glass-shadow`（内联样式或后续规则）
+   * 即可自定义外投影而不影响内高光。
    */
-  --wui-internal-glass-shadow: var(
+  --wui-glass-shadow: var(
     --wui-shadow-glass,
     0 0.5px 1px rgb(0 0 0 / 0.009),
     0 3px 6px -1px rgb(0 0 0 / 0.011),
@@ -31,7 +32,7 @@
     inset 0 1px 0.5px color-mix(in srgb, var(--wui-color-glass-highlight, rgb(255 255 255 / 0.9)) 52%, transparent),
     inset 0 -0.5px 1px rgb(0 0 0 / 0.03),
     var(
-      --wui-internal-glass-shadow,
+      --wui-glass-shadow,
       var(
         --wui-shadow-glass,
         0 0.5px 1px rgb(0 0 0 / 0.009),

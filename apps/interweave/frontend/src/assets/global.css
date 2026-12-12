@@ -161,8 +161,8 @@ body {
  * 同一个机制（drawer/style.css 里 --wui-drawer-nested-peek-base 那条）。
  *
  * 判据用 `pointer: coarse` 而不是屏幕宽度：触屏笔记本、带笔触的平板都命中，而窄视口的桌面
- * 窗口不命中——后者有精确指针，36px 配鼠标指针是合适的。menu 行高写死 32px
- * （dropdown-item/style.css），不吃这个 token，所以项高不会被这一条带着变。
+ * 窗口不命中——后者有精确指针，36px 配鼠标指针是合适的。dropdown-item 的默认高度
+ * 同样跟随 --wui-control-size，因此触屏环境下菜单项也会同步抬到 40px。
  *
  * 验收限制：桌面 DevTools 的设备模拟不覆写 pointer 特性，本条只能在真机上确认命中。
  */
@@ -243,7 +243,7 @@ web-ui-dropdown-divider {
 @layer base {
   web-ui-dialog {
     --wui-dialog-inline-padding: 20px;
-    --wui-dialog-padding: 16px 20px 24px;
+    --wui-dialog-padding-top: 16px;
     --wui-dialog-close-top: 16px;
   }
 }

@@ -29,7 +29,7 @@
   width: var(--wui-textarea-width, 200px);
   min-width: var(--wui-control-size, 36px);
   min-height: var(--wui-control-size, 36px);
-  padding: 7.5px var(--wui-space-3, 12px);
+  padding: var(--wui-textarea-padding, 7.5px var(--wui-space-3, 12px));
   border-radius: calc(var(--wui-control-size, 36px) / 2);
 }
 

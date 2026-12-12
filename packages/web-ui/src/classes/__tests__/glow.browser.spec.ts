@@ -104,16 +104,42 @@ describe('classes/glow.css & glass.css', () => {
     }
   })
 
-  it('.wui-glass 默认 backdrop-filter 模糊半径统一为 8px', () => {
-    const removeStyle = mountWith(glassCSS)
+  it('.wui-glow 支持通过 --wui-glow-inset 与 --wui-glow-direction 自定义晕染范围与方向', () => {
+    const removeStyle = mountWith(glowCSS)
     const box = document.createElement('div')
-    box.className = 'wui-glass'
-    box.style.cssText = 'width: 120px; height: 40px;'
+    box.className = 'wui-glow wui-glow-bottom'
+    box.style.cssText =
+      'width: 200px; height: 60px; --wui-glow-inset: -10px -12px -20px -12px; --wui-glow-direction: to top;'
     document.body.append(box)
     try {
-      expect(getComputedStyle(box).backdropFilter).toContain('blur(8px)')
+      const before = getComputedStyle(box, '::before')
+      const after = getComputedStyle(box, '::after')
+      expect([before.top, before.right, before.bottom, before.left]).toEqual(['-10px', '-12px', '-20px', '-12px'])
+      expect([after.top, after.right, after.bottom, after.left]).toEqual(['-10px', '-12px', '-20px', '-12px'])
+      expect(before.backgroundImage).toContain('linear-gradient(to top,')
+      expect(after.maskImage).toContain('linear-gradient(to top,')
     } finally {
       box.remove()
+      removeStyle()
+    }
+  })
+
+  it('.wui-glass 默认 backdrop-filter 模糊半径统一为 8px，且 --wui-glass-shadow 可局部覆盖而不向后代泄漏', () => {
+    const removeStyle = mountWith(glassCSS)
+    const outer = document.createElement('div')
+    outer.className = 'wui-glass'
+    outer.style.cssText = 'width: 120px; height: 40px; --wui-glass-shadow: 0px 12px 24px rgb(1 2 3 / 0.5);'
+    const inner = document.createElement('div')
+    inner.className = 'wui-glass'
+    inner.style.cssText = 'width: 60px; height: 20px;'
+    outer.append(inner)
+    document.body.append(outer)
+    try {
+      expect(getComputedStyle(outer).backdropFilter).toContain('blur(8px)')
+      expect(getComputedStyle(outer).boxShadow).toContain('rgba(1, 2, 3, 0.5)')
+      expect(getComputedStyle(inner).boxShadow).not.toContain('rgba(1, 2, 3, 0.5)')
+    } finally {
+      outer.remove()
       removeStyle()
     }
   })

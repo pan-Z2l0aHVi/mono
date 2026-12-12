@@ -155,9 +155,3 @@ body {
 p > a > img {
   display: inline-block;
 }
-
-@media not (forced-colors: active) {
-  web-ui-theme[resolved-appearance='light'] :is(.demo-quick-link-card, .demo-pkg-card) {
-    --wui-color-glass-ring: var(--wui-color-border);
-  }
-}

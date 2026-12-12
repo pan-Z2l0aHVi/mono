@@ -530,15 +530,15 @@ describe('LibraryPage：可用性感知接线', () => {
       useLibraryStore().filterSource = SourceType.SourceTypeFile
       await nextTick()
       const filterButton = mounted.host.querySelector<WebUiButton>('web-ui-button[aria-label="筛选和排序"]')!
-      expect(filterButton.getAttribute('variant')).toBe('glass')
+      expect(filterButton.getAttribute('variant')).toBeNull()
       filterButton.click()
       await nextTick()
       expect(filterButton.getAttribute('aria-expanded')).toBe('true')
-      expect(filterButton.getAttribute('variant')).toBe('glass')
+      expect(filterButton.getAttribute('variant')).toBeNull()
       filterButton.click()
       await nextTick()
       expect(filterButton.getAttribute('aria-expanded')).toBe('false')
-      expect(filterButton.getAttribute('variant')).toBe('glass')
+      expect(filterButton.getAttribute('variant')).toBeNull()
     } finally {
       await mounted.close()
     }
@@ -556,7 +556,7 @@ describe('LibraryPage：可用性感知接线', () => {
       input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
       await nextTick()
       const filter = mounted.host.querySelector<WebUiButton>('web-ui-button[aria-label="筛选和排序"]')!
-      expect(filter.getAttribute('variant')).toBe('glass')
+      expect(filter.getAttribute('variant')).toBeNull()
       expect(mounted.host.querySelector('web-ui-input[aria-label="搜索资源"]')).not.toBeNull()
       expect(store.searchQuery).toBe('不存在的资源')
     } finally {

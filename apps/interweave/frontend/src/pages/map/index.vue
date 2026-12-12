@@ -502,7 +502,7 @@ const noopEditorRef = () => {}
       >
         <ConvergeButton slot="action" variant="primary" @click="router.push('/library')">
           <template #suffix>
-            <web-ui-icon :icon="lucideArrowRight" :size="16" />
+            <web-ui-icon :icon="lucideArrowRight" />
           </template>
           {{ goToLibraryLabel }}
         </ConvergeButton>

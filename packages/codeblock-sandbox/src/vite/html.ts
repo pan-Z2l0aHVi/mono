@@ -39,7 +39,7 @@ export function renderSandboxHtml(
     <title>${escapeHtml(options.title)}</title>
 ${extraHead}  </head>
   <body>
-    <web-ui-theme id="${SANDBOX_THEME_ELEMENT_ID}" appearance="light" motion="system" no-reveal>
+    <web-ui-theme id="${SANDBOX_THEME_ELEMENT_ID}" appearance="light" no-reveal>
       <div id="${SANDBOX_ROOT_ELEMENT_ID}"></div>
     </web-ui-theme>
     <script>

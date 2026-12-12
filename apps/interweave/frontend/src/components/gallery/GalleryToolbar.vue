@@ -172,7 +172,6 @@ function formatSourceLabel(value: SourceType) {
         class="gallery-toolbar-center pointer-events-none [&>*]:pointer-events-auto flex items-center justify-center shrink-0 min-w-0"
       >
         <web-ui-segmented
-          variant="inset"
           aria-label="媒体类型筛选"
           class="[--wui-color-surface:var(--wui-color-surface-glass)]"
           :value="selectedKind"
@@ -197,7 +196,6 @@ function formatSourceLabel(value: SourceType) {
           <web-ui-select
             v-if="!(searchOpen && mobile)"
             icon
-            variant="glass"
             portal
             aria-label="卡片宽度"
             :value="cardSize"
@@ -210,13 +208,7 @@ function formatSourceLabel(value: SourceType) {
           </web-ui-select>
 
           <web-ui-tooltip v-if="!searchOpen" content="搜索" portal>
-            <web-ui-button
-              ref="searchButtonRef"
-              icon
-              variant="glass"
-              aria-label="搜索"
-              @click="emit('update:searchOpen', true)"
-            >
+            <web-ui-button ref="searchButtonRef" icon aria-label="搜索" @click="emit('update:searchOpen', true)">
               <web-ui-icon :icon="lucideSearch" />
             </web-ui-button>
           </web-ui-tooltip>
@@ -320,12 +312,7 @@ function formatSourceLabel(value: SourceType) {
       </web-ui-select>
 
       <!-- 高级筛选抽屉入口 -->
-      <web-ui-button
-        :disabled="selectionMode"
-        variant="glass"
-        data-gallery-advanced-filter-trigger
-        @click="emit('openAdvancedFilter')"
-      >
+      <web-ui-button :disabled="selectionMode" data-gallery-advanced-filter-trigger @click="emit('openAdvancedFilter')">
         <web-ui-icon
           slot="prefix"
           :icon="keylineIconsFilter"

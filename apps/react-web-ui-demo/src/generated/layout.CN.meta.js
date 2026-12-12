@@ -286,7 +286,7 @@ const meta = [
   { label: 'p', content: "<code>web-ui-layout</code> 的 <code>header-glow</code> 使用 <code>.wui-glow-bottom</code>（默认 <code>to bottom</code>）；要改颜色，在 <code>web-ui-layout</code>、theme 或其上层任意位置覆盖 <code>--wui-glow-color</code> 即可，浅色/暗色模式自动跟随。" },
   { label: 'p', content: "色罩与模糊层统一向下探出 <code>28px</code>（<code>--wui-glow-overhang</code>），模糊按 <code>56px</code>（<code>--wui-glow-fade</code>）绝对长度衰减，头部更高时底缘强度不变。" },
   { label: 'p', content: "横向不越出头部盒，纵向尾巴自然融合头部下方 <code>28px</code> 内的内容。" },
-  { label: 'p', content: "可通过 <code>--wui-glow-overhang</code>、<code>--wui-glow-fade</code>、<code>--wui-glow-blur</code>、<code>--wui-glow-gradient</code> 与 <code>--wui-glow-gradient-direction</code> 调整；设为 <code>--wui-glow-gradient: none</code> 只保留模糊。" },
+  { label: 'p', content: "可通过 <code>--wui-glow-overhang</code>、<code>--wui-glow-fade</code>、<code>--wui-glow-blur</code>、<code>--wui-glow-inset</code>、<code>--wui-glow-direction</code>、<code>--wui-glow-gradient</code> 与 <code>--wui-glow-gradient-direction</code> 调整；设为 <code>--wui-glow-gradient: none</code> 只保留模糊。" },
   { label: 'p', content: "完整 token 表见包根 README 的 Classes 小节。" },
   { label: 'p', content: "布局层级顺序为头部（<code>10</code>）&lt; 辅助控件（<code>20</code>）&lt; 横幅（<code>30</code>）&lt; 标签栏（<code>40</code>）&lt; 侧边栏（<code>50</code>）。" },
   { label: 'p', content: "侧边栏卡片表面使用 <code>--wui-color-surface-sidebar</code>：浅色保持半透明中性分层，深色比 <code>--wui-color-page</code> 浅一级，与 <code>--wui-color-surface</code> 相同。" },

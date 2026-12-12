@@ -200,7 +200,6 @@ defineExpose({
           <web-ui-tooltip :content="motionEnabled ? '暂停公转' : '恢复公转'" portal>
             <web-ui-button
               icon
-              variant="glass"
               aria-label="公转动画"
               :aria-pressed="motionEnabled"
               data-testid="map-motion-toggle-btn"
@@ -210,29 +209,17 @@ defineExpose({
             </web-ui-button>
           </web-ui-tooltip>
           <web-ui-tooltip content="缩小" portal>
-            <web-ui-button
-              icon
-              variant="glass"
-              aria-label="缩小"
-              data-testid="map-zoom-out-btn"
-              @click="emit('zoomOut')"
-            >
+            <web-ui-button icon aria-label="缩小" data-testid="map-zoom-out-btn" @click="emit('zoomOut')">
               <web-ui-icon :icon="lucideZoomOut" />
             </web-ui-button>
           </web-ui-tooltip>
           <web-ui-tooltip content="放大" portal>
-            <web-ui-button icon variant="glass" aria-label="放大" data-testid="map-zoom-in-btn" @click="emit('zoomIn')">
+            <web-ui-button icon aria-label="放大" data-testid="map-zoom-in-btn" @click="emit('zoomIn')">
               <web-ui-icon :icon="lucideZoomIn" />
             </web-ui-button>
           </web-ui-tooltip>
           <web-ui-tooltip content="适应画布" portal>
-            <web-ui-button
-              icon
-              variant="glass"
-              aria-label="适应画布"
-              data-testid="map-fit-view-btn"
-              @click="emit('fitView')"
-            >
+            <web-ui-button icon aria-label="适应画布" data-testid="map-fit-view-btn" @click="emit('fitView')">
               <web-ui-icon :icon="materialSymbolsMotionSensorActiveRounded" />
             </web-ui-button>
           </web-ui-tooltip>
@@ -242,7 +229,6 @@ defineExpose({
           <web-ui-button
             ref="searchButtonRef"
             icon
-            variant="glass"
             aria-label="搜索标签或资源"
             data-testid="map-search-trigger"
             @click="openSearch"

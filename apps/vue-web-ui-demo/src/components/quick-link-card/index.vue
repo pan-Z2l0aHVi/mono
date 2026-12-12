@@ -38,7 +38,7 @@ function getVisual() {
   const visual = visualRef.value
   if (!visual) return null
   if (!baseShadow) {
-    baseShadow = getComputedStyle(visual).getPropertyValue('--wui-internal-glass-shadow').trim()
+    baseShadow = getComputedStyle(visual).getPropertyValue('--wui-glass-shadow').trim()
   }
   return visual
 }
