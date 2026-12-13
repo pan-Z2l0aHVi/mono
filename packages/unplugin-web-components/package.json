@@ -26,6 +26,8 @@
     "vite-plugin",
     "webpack",
     "webpack-plugin",
+    "react",
+    "vue",
     "lit",
     "tree-shaking"
   ],
