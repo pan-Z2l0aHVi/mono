@@ -12,7 +12,8 @@
   display: block;
 }
 
-:host([disabled]) {
+:host([disabled]),
+:host([data-form-disabled]) {
   cursor: not-allowed;
   opacity: 0.4;
 }

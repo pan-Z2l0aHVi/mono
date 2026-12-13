@@ -460,7 +460,6 @@ export function createMenuSession<TSurface extends MenuSurface>(
     refreshScheduled = true
     requestAnimationFrame(() => {
       refreshScheduled = false
-      pendingEnsureVisible = false
       const ensureVisible = pendingEnsureVisible
       pendingEnsureVisible = false
       if (!isOpen || !root) return
@@ -627,6 +626,7 @@ export function createMenuSession<TSurface extends MenuSurface>(
       rootHandleIsPlaceholder = false
       overlay.invalidate()
       refreshScheduled = false
+      pendingEnsureVisible = false
       rebindContentObservers()
       if (!root) {
         const shouldRestoreFocus = Boolean(manageFocusRestore && !closeOptions?.skipFocusRestore && hasFocusWithin())
@@ -703,6 +703,7 @@ export function createMenuSession<TSurface extends MenuSurface>(
       cancelPendingSubmenuFocus()
       openedWithContent = false
       refreshScheduled = false
+      pendingEnsureVisible = false
       restoreFocusTarget = undefined
       cleanupClosedMenu()
     }

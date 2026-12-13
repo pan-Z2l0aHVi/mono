@@ -544,5 +544,25 @@ describe('imagePreview 命令式 API', () => {
       await handle.closed
       cleanupElement(container)
     })
+
+    it('打开态收到外部原生 dialog close 事件不会误触发 preview-dismissed', async () => {
+      const handle = await openPreview()
+      let settled = false
+      void handle.closed.then(() => {
+        settled = true
+      })
+
+      dialogElement().dispatchEvent(new Event('close'))
+      await Promise.resolve()
+      await hostElement().updateComplete
+
+      expect(settled).toBe(false)
+      expect(isMounted()).toBe(true)
+
+      handle.close()
+      await handle.closed
+      expect(settled).toBe(true)
+      expect(isMounted()).toBe(false)
+    })
   })
 })

@@ -667,4 +667,105 @@ describe('MenuSession', () => {
 
     session.disconnect()
   })
+
+  it('打开态重复 open() 时 ensureVisible 生效并恢复面板可见态', () => {
+    const rafQueue: FrameRequestCallback[] = []
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(cb => {
+      rafQueue.push(cb)
+      return rafQueue.length
+    })
+    const host = document.createElement('div')
+    const item = document.createElement('web-ui-dropdown-item')
+    item.textContent = 'Item'
+    host.appendChild(item)
+    document.body.appendChild(host)
+
+    const rootSurface = createFakeSurface('root')
+    const session = trackSession<MenuSurface>({
+      host,
+      markerText: 'test-marker',
+      hiddenSlot: 'test-hidden',
+      isScrollLockDisabled: () => true,
+      onRequestClose: () => {},
+      closeOnLeafClick: false,
+      surface: {
+        createRoot: () => rootSurface,
+        createSubmenu: ({ level }) => createFakeSurface(`sub-${level}`),
+        positionRoot: () => {},
+        positionSubmenu: () => {},
+        disposeSurface: surface => surface.panel.remove()
+      }
+    })
+
+    session.connect()
+    session.open({ isInstant: true, takeFocus: false, suppressFocusVisible: true })
+    while (rafQueue.length > 0) rafQueue.shift()!(0)
+    expect(rootSurface.panel.dataset.wuiPresence).toBe('open')
+
+    // 模拟退场/隐藏后再次打开（走已打开分支的 scheduleRefresh({ ensureVisible: true })）
+    rootSurface.panel.dataset.wuiPresence = 'exiting'
+    rootSurface.panel.hidden = true
+    session.open({ isInstant: true, takeFocus: false, suppressFocusVisible: true })
+    while (rafQueue.length > 0) rafQueue.shift()!(0)
+    expect(rootSurface.panel.dataset.wuiPresence).toBe('open')
+    expect(rootSurface.panel.hidden).toBe(false)
+
+    session.disconnect()
+  })
+
+  it('close() 会重置尚未消费的 pendingEnsureVisible，避免下次同步误触发显隐', () => {
+    const rafQueue: FrameRequestCallback[] = []
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(cb => {
+      rafQueue.push(cb)
+      return rafQueue.length
+    })
+    const host = document.createElement('div')
+    const item = document.createElement('web-ui-dropdown-item')
+    item.textContent = 'Item'
+    host.appendChild(item)
+    document.body.appendChild(host)
+
+    let surfaceCount = 0
+    const surfaces: MenuSurface[] = []
+    const session = trackSession<MenuSurface>({
+      host,
+      markerText: 'test-marker',
+      hiddenSlot: 'test-hidden',
+      isScrollLockDisabled: () => true,
+      onRequestClose: () => {},
+      closeOnLeafClick: false,
+      surface: {
+        createRoot: () => {
+          const surface = createFakeSurface(`root-${++surfaceCount}`)
+          surfaces.push(surface)
+          return surface
+        },
+        createSubmenu: ({ level }) => createFakeSurface(`sub-${level}`),
+        positionRoot: () => {},
+        positionSubmenu: () => {},
+        disposeSurface: surface => surface.panel.remove()
+      }
+    })
+
+    session.connect()
+    session.open({ isInstant: true, takeFocus: false, suppressFocusVisible: true })
+    while (rafQueue.length > 0) rafQueue.shift()!(0)
+
+    // 排入带 ensureVisible 的刷新，但在 rAF 执行前关闭
+    session.open({ isInstant: true, takeFocus: false, suppressFocusVisible: true })
+    session.close({ isInstant: true })
+    // 清掉滞留的旧 rAF
+    while (rafQueue.length > 0) rafQueue.shift()!(0)
+
+    // 重新打开后仅做常规 syncHostState（不带 ensureVisible），不应被旧标志干扰
+    session.open({ isInstant: true, takeFocus: false, suppressFocusVisible: true })
+    while (rafQueue.length > 0) rafQueue.shift()!(0)
+    const latestSurface = surfaces[surfaces.length - 1]!
+    latestSurface.panel.dataset.wuiPresence = 'custom'
+    session.syncHostState()
+    while (rafQueue.length > 0) rafQueue.shift()!(0)
+    expect(latestSurface.panel.dataset.wuiPresence).toBe('custom')
+
+    session.disconnect()
+  })
 })

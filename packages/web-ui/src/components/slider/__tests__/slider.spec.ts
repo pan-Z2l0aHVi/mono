@@ -439,4 +439,25 @@ describe('WebUiSlider 组件', () => {
       cleanupElement(el)
     })
   })
+
+  describe('动态属性更新', () => {
+    it('动态修改 min / max / step 触发 Lit 更新并同步 ARIA 与反射属性', async () => {
+      const el = createSlider()
+      await waitForUpdate(el)
+
+      el.min = 10
+      el.max = 200
+      el.step = 5
+      await waitForUpdate(el)
+
+      const slider = queryA11y(el, '[role="slider"]')
+      expect(el.getAttribute('min')).toBe('10')
+      expect(el.getAttribute('max')).toBe('200')
+      expect(el.getAttribute('step')).toBe('5')
+      expect(slider?.getAttribute('aria-valuemin')).toBe('10')
+      expect(slider?.getAttribute('aria-valuemax')).toBe('200')
+
+      cleanupElement(el)
+    })
+  })
 })

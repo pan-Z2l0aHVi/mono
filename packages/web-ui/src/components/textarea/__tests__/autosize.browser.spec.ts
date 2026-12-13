@@ -134,4 +134,37 @@ describe('WebUiTextarea autosize 高度跟随值变化', () => {
     expect(native?.getBoundingClientRect().height ?? 0).toBeGreaterThan(20)
     wrapper.remove()
   })
+
+  it('节点移除再重新挂载后，容器宽度变化仍能触发 autosize 重算', async () => {
+    const wrapper = document.createElement('div')
+    wrapper.style.width = '400px'
+    document.body.appendChild(wrapper)
+
+    const el = document.createElement('web-ui-textarea') as HTMLElement & {
+      value: string
+      updateComplete: Promise<boolean>
+    }
+    el.setAttribute('rows', '1')
+    el.setAttribute('autosize', '')
+    el.setAttribute('full', '')
+    el.value = '一段足够长的中文文本用于在容器变窄时触发多行换行并撑高输入框高度'
+    wrapper.appendChild(el)
+    await el.updateComplete
+    await nextFrame()
+
+    // 模拟框架重排或 KeepAlive 移出再挂回
+    el.remove()
+    wrapper.appendChild(el)
+    await el.updateComplete
+    await nextFrame()
+
+    const wideHeight = el.shadowRoot!.querySelector('textarea')!.getBoundingClientRect().height
+    wrapper.style.width = '120px'
+    await nextFrame()
+    await nextFrame()
+
+    const narrowHeight = el.shadowRoot!.querySelector('textarea')!.getBoundingClientRect().height
+    expect(narrowHeight).toBeGreaterThan(wideHeight)
+    wrapper.remove()
+  })
 })

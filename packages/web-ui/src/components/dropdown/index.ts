@@ -96,7 +96,9 @@ export class WebUiDropdown extends defineOverlayDelayProps(LitElement) {
     return this._placement
   }
   set placement(v: string) {
+    const old = this._placement
     this._placement = normalizeLiteral(v, FLOATING_PLACEMENTS, 'bottom-start')
+    this.requestUpdate('placement', old)
   }
 
   private _offset = 4
@@ -106,7 +108,9 @@ export class WebUiDropdown extends defineOverlayDelayProps(LitElement) {
     return this._offset
   }
   set offset(v: number) {
+    const old = this._offset
     this._offset = normalizeNumber(v, 0, 100, 4)
+    this.requestUpdate('offset', old)
   }
 
   private readonly _surfaces = new Set<DropdownMenuSurface>()

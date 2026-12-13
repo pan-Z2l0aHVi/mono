@@ -137,7 +137,8 @@ class WebUiImagePreview extends LitElement {
     isConnected: () => this.isConnected,
     isOpen: () => this._open,
     isNoScrollLock: () => this.noScrollLock,
-    requestClose: () => this.close()
+    requestClose: () => this.close(),
+    onClosed: () => this._notifyDismissed()
   })
   private _dismissed = false
 
@@ -286,6 +287,7 @@ class WebUiImagePreview extends LitElement {
   }
 
   private _handleNativeClose = () => {
+    this._modal.handleNativeClose()
     this._notifyDismissed()
   }
 

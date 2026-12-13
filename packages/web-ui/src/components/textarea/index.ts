@@ -12,6 +12,7 @@ import { jamCloseCircleF } from '@/icons'
 import { type FieldVariant, setFieldVariant } from '@/shared/field-variant'
 import { FormAssociated, FormAssociationController, forwardInputValidity } from '@/shared/form-association'
 import { createFieldId } from '@/shared/form-association/field-id'
+import { LabelledbyController } from '@/shared/labelledby-bridge'
 import { resolveBuiltinLabel } from '@/shared/locale/builtin-labels'
 import { scrollbarStyle } from '@/shared/scrollbar'
 
@@ -57,6 +58,10 @@ export class WebUiTextarea extends FormAssociated(LitElement) {
   private _textarea: HTMLTextAreaElement | null = null
   private _resizeObserver: ResizeObserver | null = null
   private readonly _fieldId = createFieldId('web-ui-textarea')
+  private readonly _labelledby = new LabelledbyController(this, {
+    getIdRefs: () => this.ariaLabelledby,
+    getTarget: () => this._getTextarea()
+  })
 
   @property({ type: String, reflect: true })
   get value(): string {
@@ -87,6 +92,13 @@ export class WebUiTextarea extends FormAssociated(LitElement) {
     syncValidity: () => this._syncValidity(),
     reflectFormDisabled: true
   })
+
+  override connectedCallback() {
+    super.connectedCallback()
+    if (this.autosize && this._textarea) {
+      this._setupAutosize()
+    }
+  }
 
   override disconnectedCallback() {
     super.disconnectedCallback()
@@ -258,7 +270,7 @@ export class WebUiTextarea extends FormAssociated(LitElement) {
           class="wui-scroll"
           placeholder=${this.placeholder}
           name=${this.name}
-          aria-label=${ifDefined(this.ariaLabel)}
+          aria-label=${ifDefined(this._labelledby.getText() || this.ariaLabel)}
           aria-labelledby=${ifDefined(this.ariaLabelledby)}
           .rows=${this.rows}
           minlength=${ifDefined(this.minlength)}
