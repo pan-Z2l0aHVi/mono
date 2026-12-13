@@ -164,4 +164,34 @@ describe('WebUiTextarea 组件特有契约', () => {
     expect(queryA11y(el, '[aria-label="Clear"]')).toBeNull()
     cleanupElement(el)
   })
+
+  it('通过 labelledby-bridge 跨 Shadow DOM 桥接外部 aria-labelledby 文本', async () => {
+    const label = document.createElement('span')
+    label.id = 'ext-textarea-label'
+    label.textContent = '备注信息'
+    document.body.appendChild(label)
+
+    const el = createTextarea()
+    el.setAttribute('aria-labelledby', 'ext-textarea-label')
+    await waitForUpdate(el)
+
+    const native = el.shadowRoot?.querySelector('textarea')
+    expect(native?.getAttribute('aria-label')).toBe('备注信息')
+
+    cleanupElement(el)
+    label.remove()
+  })
+
+  it('formDisabledCallback 向宿主反射 data-form-disabled 属性', async () => {
+    const el = createTextarea()
+    await waitForUpdate(el)
+
+    el.formDisabledCallback(true)
+    expect(el.hasAttribute('data-form-disabled')).toBe(true)
+
+    el.formDisabledCallback(false)
+    expect(el.hasAttribute('data-form-disabled')).toBe(false)
+
+    cleanupElement(el)
+  })
 })

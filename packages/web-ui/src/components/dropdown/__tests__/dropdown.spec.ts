@@ -516,4 +516,32 @@ describe('WebUiDropdown 组件', () => {
       expect(events[1].detail).toEqual({ open: false })
     })
   })
+
+  describe('动态属性更新', () => {
+    it('动态修改 placement 触发 Lit 更新并反射属性', async () => {
+      const el = createDropdown({}, SIMPLE)
+      await waitForUpdate(el)
+      expect(el.isUpdatePending).toBe(false)
+
+      el.placement = 'top-end'
+      expect(el.isUpdatePending).toBe(true)
+      await waitForUpdate(el)
+
+      expect(el.placement).toBe('top-end')
+      expect(el.getAttribute('placement')).toBe('top-end')
+    })
+
+    it('动态修改 offset 单独触发 Lit 更新', async () => {
+      const el = createDropdown({}, SIMPLE)
+      await waitForUpdate(el)
+      expect(el.isUpdatePending).toBe(false)
+
+      el.offset = 12
+      expect(el.isUpdatePending).toBe(true)
+      await waitForUpdate(el)
+
+      expect(el.offset).toBe(12)
+      expect(el.isUpdatePending).toBe(false)
+    })
+  })
 })

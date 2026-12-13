@@ -56,7 +56,9 @@ export class WebUiSlider extends FormAssociated(LitElement) {
     return this._min
   }
   set min(v: number) {
+    const old = this._min
     this._min = normalizeNumber(v, -Infinity, Infinity, 0)
+    this.requestUpdate('min', old)
   }
 
   private _max = 100
@@ -65,7 +67,9 @@ export class WebUiSlider extends FormAssociated(LitElement) {
     return this._max
   }
   set max(v: number) {
+    const old = this._max
     this._max = normalizeNumber(v, -Infinity, Infinity, 100)
+    this.requestUpdate('max', old)
   }
 
   private _step = 1
@@ -74,7 +78,9 @@ export class WebUiSlider extends FormAssociated(LitElement) {
     return this._step
   }
   set step(v: number) {
+    const old = this._step
     this._step = normalizeNumber(v, -Infinity, Infinity, 1)
+    this.requestUpdate('step', old)
   }
 
   @state() private _dragging = false
