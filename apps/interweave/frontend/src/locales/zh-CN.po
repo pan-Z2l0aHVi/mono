@@ -523,6 +523,7 @@ msgid "最小化"
 msgstr "最小化"
 
 #: src/components/WindowsTitleBar.vue
+#: src/web-preview/WebPreviewApp.vue
 msgid "还原"
 msgstr "还原"
 
@@ -723,6 +724,8 @@ msgid "可批量导入，文件夹将自动展开"
 msgstr "可批量导入，文件夹将自动展开"
 
 #: src/components/library/AddDialog.vue
+#: src/components/library/ReplaceResourceDialog.vue
+#: src/components/library/ReplaceResourceDialog.vue
 msgid "选择文件"
 msgstr "选择文件"
 
@@ -734,45 +737,40 @@ msgstr "选择文件夹"
 msgid "待导入"
 msgstr "待导入"
 
-#. 0: `${(item.title)}`
+#. 0: `${(title)}`
 #. 0: `${(resource.title)}`
 #. 0: `${(item.resourceTitle)}`
-#: src/components/library/AddDialog.vue
+#: src/components/library/QueueResourceItem.vue
 #: src/components/library/ResourceRow.vue
 #: src/components/library/RestoreRow.vue
 msgid "预览 {0}"
 msgstr "预览 {0}"
 
-#. 0: `${(queueItemTitle(item))}`
-#: src/components/library/AddDialog.vue
+#. 0: `${(title)}`
+#: src/components/library/QueueResourceItem.vue
 msgid "修改 {0} 的名称"
 msgstr "修改 {0} 的名称"
 
-#: src/components/library/AddDialog.vue
-#: src/components/library/AddDialog.vue
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/DetailDrawer.vue
+#: src/components/library/QueueResourceItem.vue
+#: src/components/library/QueueResourceItem.vue
 #: src/components/library/ResourceContextMenuItems.vue
 msgid "重命名"
 msgstr "重命名"
 
-#: src/components/library/AddDialog.vue
-#: src/components/library/AddDialog.vue
 #: src/components/library/DetailDrawer.vue
+#: src/components/library/QueueResourceItem.vue
+#: src/components/library/QueueResourceItem.vue
 msgid "编辑标签"
 msgstr "编辑标签"
-
-#: src/components/library/AddDialog.vue
-#: src/components/library/AddDialog.vue
-msgid "移除待导入资源"
-msgstr "移除待导入资源"
 
 #: src/components/library/AddDialog.vue
 msgid "导入中"
 msgstr "导入中"
 
-#. 0: item.error ? `：${item.error}` \\: ''
-#: src/components/library/AddDialog.vue
+#. 0: error ? `：${error}` \\: ''
+#: src/components/library/QueueResourceItem.vue
 msgid "导入失败{0}"
 msgstr "导入失败{0}"
 
@@ -809,7 +807,6 @@ msgstr "资源库中已有这个文件"
 msgid "已复制"
 msgstr "已复制"
 
-#: src/components/library/DetailDrawer.vue
 #: src/components/library/DuplicateConfirmDialog.vue
 #: src/components/library/DuplicateConfirmDialog.vue
 #: src/components/library/FileMovedConfirmDialog.vue
@@ -984,11 +981,6 @@ msgid "删除资源"
 msgstr "删除资源"
 
 #: src/components/library/PreviewDrawer.vue
-#: src/components/library/PreviewDrawer.vue
-msgid "在浏览器中打开"
-msgstr "在浏览器中打开"
-
-#: src/components/library/PreviewDrawer.vue
 msgid "资源预览"
 msgstr "资源预览"
 
@@ -1045,7 +1037,6 @@ msgstr "复原"
 #: src/components/library/PreviewDrawer.vue
 #: src/components/library/PreviewDrawer.vue
 #: src/components/library/PreviewDrawer.vue
-#: src/components/library/PreviewDrawer.vue
 msgid "正在加载预览"
 msgstr "正在加载预览"
 
@@ -1061,11 +1052,6 @@ msgstr "文件可能已被移动或编码不受支持，可尝试找回或在默
 #: src/components/library/PreviewDrawer.vue
 msgid "无法读取这个文件"
 msgstr "无法读取这个文件"
-
-#. 0: `${(resource.title)}`
-#: src/components/library/PreviewDrawer.vue
-msgid "{0} 网页预览"
-msgstr "{0} 网页预览"
 
 #: src/components/library/ResourceList.vue
 #: src/pages/library/index.vue
@@ -2202,14 +2188,6 @@ msgstr "下载资源"
 msgid "下载"
 msgstr "下载"
 
-#: src/composables/useReplaceResourceHost.ts
-msgid "已更换资源"
-msgstr "已更换资源"
-
-#: src/composables/useReplaceResourceHost.ts
-msgid "更换资源失败，请重试"
-msgstr "更换资源失败，请重试"
-
 #: src/components/library/importSession.ts
 #: src/components/library/importSession.ts
 msgid "资源库中已存在同一来源，已自动跳过"
@@ -2354,7 +2332,6 @@ msgstr "已选 {0}"
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/PreviewDrawer.vue
-#: src/components/library/ReplaceResourceDialog.vue
 #: src/components/library/ResourceContextMenuItems.vue
 msgid "更换资源"
 msgstr "更换资源"
@@ -2379,7 +2356,6 @@ msgstr "资源库中已存在指向同一位置的条目，已自动跳过重复
 msgid "知道了"
 msgstr "知道了"
 
-#: src/components/library/ReplaceResourceDialog.vue
 #: src/components/library/ResourceLinkDialog.vue
 msgid "请输入有效的网络链接"
 msgstr "请输入有效的网络链接"
@@ -2389,45 +2365,12 @@ msgid "新来源类型"
 msgstr "新来源类型"
 
 #: src/components/library/ReplaceResourceDialog.vue
-msgid "请选择新的本地文件"
-msgstr "请选择新的本地文件"
-
-#. 0: source.location
-#: src/components/library/ReplaceResourceDialog.vue
-msgid "当前路径：{0}"
-msgstr "当前路径：{0}"
-
-#: src/components/library/ReplaceResourceDialog.vue
 msgid "新网络链接"
 msgstr "新网络链接"
 
 #: src/components/library/ReplaceResourceDialog.vue
-msgid "粘贴"
-msgstr "粘贴"
-
-#: src/components/library/ReplaceResourceDialog.vue
-msgid "支持 http:// 或 https:// 链接，更换后将自动刷新资源类型与预览。"
-msgstr "支持 http:// 或 https:// 链接，更换后将自动刷新资源类型与预览。"
-
-#: src/components/library/ReplaceResourceDialog.vue
-msgid "该来源已被以下资源占用"
-msgstr "该来源已被以下资源占用"
-
-#: src/components/library/ReplaceResourceDialog.vue
-msgid "确认接管后，该来源将转移到当前资源；上述原资源的对应来源会被清空（单来源）或移除（多来源）。"
-msgstr "确认接管后，该来源将转移到当前资源；上述原资源的对应来源会被清空（单来源）或移除（多来源）。"
-
-#: src/components/library/ReplaceResourceDialog.vue
 msgid "返回修改"
 msgstr "返回修改"
-
-#: src/components/library/ReplaceResourceDialog.vue
-msgid "确认接管并更换"
-msgstr "确认接管并更换"
-
-#: src/components/library/ReplaceResourceDialog.vue
-msgid "确认更换"
-msgstr "确认更换"
 
 #: src/components/library/ResourceLinkDialog.vue
 msgid "输入或粘贴新的网络链接以替换失效来源"
@@ -2542,3 +2485,123 @@ msgstr "无法加载此网页"
 #: src/web-preview/WebPreviewApp.vue
 msgid "系统浏览器打开"
 msgstr "系统浏览器打开"
+
+#: src/components/gallery/GalleryCard.vue
+#: src/components/library/ResourceRow.vue
+msgid "下载中"
+msgstr "下载中"
+
+#. 0: `${(resource.title)}`
+#. 0: `${(resource.title)}`
+#: src/components/gallery/GalleryCard.vue
+#: src/components/library/ResourceRow.vue
+msgid "正在下载 {0}"
+msgstr "正在下载 {0}"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "新本地文件路径"
+msgstr "新本地文件路径"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "确认替换"
+msgstr "确认替换"
+
+#: src/components/library/DetailDrawer.vue
+msgid "复制链接地址"
+msgstr "复制链接地址"
+
+#: src/components/library/DetailDrawer.vue
+msgid "复制文件路径"
+msgstr "复制文件路径"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "重新指定本地文件或网络链接。原有名称、标签、备注及图谱关联均会保留，可按需一并调整。"
+msgstr "重新指定本地文件或网络链接。原有名称、标签、备注及图谱关联均会保留，可按需一并调整。"
+
+#. 0: `${(title)}`
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "为「{0}」重新指定本地文件或网络链接。原有名称、标签、备注及图谱关联均会保留，可按需一并调整。"
+msgstr "为「{0}」重新指定本地文件或网络链接。原有名称、标签、备注及图谱关联均会保留，可按需一并调整。"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "请输入有效的 http:// 或 https:// 链接"
+msgstr "请输入有效的 http:// 或 https:// 链接"
+
+#. 0: source.location
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "原路径：{0}"
+msgstr "原路径：{0}"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "选择文件后，将自动识别类型并更新预览"
+msgstr "选择文件后，将自动识别类型并更新预览"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "输入或粘贴 http:// 或 https:// 链接"
+msgstr "输入或粘贴 http:// 或 https:// 链接"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "支持 http:// 与 https:// 链接，替换后自动更新类型与预览"
+msgstr "支持 http:// 与 https:// 链接，替换后自动更新类型与预览"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "清除已选来源"
+msgstr "清除已选来源"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "选择文件后将在此预览替换结果"
+msgstr "选择文件后将在此预览替换结果"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "输入有效链接后将在此预览替换结果"
+msgstr "输入有效链接后将在此预览替换结果"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "该来源已关联至其他资源"
+msgstr "该来源已关联至其他资源"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "继续替换会将该来源转移至当前资源，并从上述资源中解除关联（其名称、标签与备注不受影响）。"
+msgstr "继续替换会将该来源转移至当前资源，并从上述资源中解除关联（其名称、标签与备注不受影响）。"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "仍要替换并接管"
+msgstr "仍要替换并接管"
+
+#: src/components/library/ReplaceResourceDialog.vue
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "重新选择文件"
+msgstr "重新选择文件"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "输入或选择新的本地文件路径…"
+msgstr "输入或选择新的本地文件路径…"
+
+#: src/composables/useReplaceResourceHost.ts
+msgid "来源已替换，但名称或标签更新失败"
+msgstr "来源已替换，但名称或标签更新失败"
+
+#: src/composables/useReplaceResourceHost.ts
+msgid "已替换资源"
+msgstr "已替换资源"
+
+#: src/composables/useReplaceResourceHost.ts
+msgid "替换资源失败，请重试"
+msgstr "替换资源失败，请重试"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "替换资源"
+msgstr "替换资源"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "替换资源说明"
+msgstr "替换资源说明"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "从剪贴板粘贴"
+msgstr "从剪贴板粘贴"
+
+#: src/components/library/QueueResourceItem.vue
+#: src/components/library/QueueResourceItem.vue
+msgid "移除待导入资源"
+msgstr "移除待导入资源"

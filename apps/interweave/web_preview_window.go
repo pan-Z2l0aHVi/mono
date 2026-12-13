@@ -98,6 +98,7 @@ type webPreviewManager struct {
 	storageScopeID string
 	blockedOrigins []string
 	localeProvider func() i18n.Locale
+	invokeSync     func(func())
 	session        *webbrowser.Session
 
 	mu              sync.Mutex
@@ -141,8 +142,16 @@ func (m *webPreviewManager) currentLocale() i18n.Locale {
 	return i18n.ZhCN
 }
 
+func (m *webPreviewManager) runSyncUI(fn func()) {
+	if m.invokeSync != nil {
+		m.invokeSync(fn)
+		return
+	}
+	application.InvokeSync(fn)
+}
+
 func (m *webPreviewManager) withHostSync(fn func(host webbrowser.Host)) {
-	application.InvokeSync(func() {
+	m.runSyncUI(func() {
 		m.mu.Lock()
 		h := m.host
 		m.mu.Unlock()
@@ -153,7 +162,7 @@ func (m *webPreviewManager) withHostSync(fn func(host webbrowser.Host)) {
 }
 
 func (m *webPreviewManager) withWindowAndHostSync(fn func(win *application.WebviewWindow, host webbrowser.Host)) {
-	application.InvokeSync(func() {
+	m.runSyncUI(func() {
 		m.mu.Lock()
 		win := m.win
 		h := m.host
@@ -269,23 +278,9 @@ func (m *webPreviewManager) ensureWindowAndHostLockedUI(app *application.App, ti
 	}
 
 	// 拦截关闭事件转为隐藏保活，仅在应用退出或进入轻量模式（destroying=true）时真正放行销毁。
+	// Wails v3 的 WindowClosing 钩子运行在后台事件协程而非原生 UI 主线程，原生宿主清理必须经 runSyncUI 切回主线程。
 	win.RegisterHook(events.Common.WindowClosing, func(ev *application.WindowEvent) {
-		m.mu.Lock()
-		destroying := m.destroying
-		h := m.host
-		m.mu.Unlock()
-
-		if destroying {
-			return
-		}
-		ev.Cancel()
-		_, snap := m.session.HideAndClear()
-		if h != nil {
-			_ = h.CloseAllTabs()
-			_ = h.SetPinned(false, m.mainNativeWindow())
-		}
-		win.Hide()
-		m.emitSnapshotImmediate(snap)
+		m.handleWindowClosing(ev.Cancel)
 	})
 
 	nativeHost, hostErr := webbrowser.NewHost(webbrowser.HostConfig{
@@ -324,7 +319,7 @@ func (m *webPreviewManager) ensureWindowAndHostLockedUI(app *application.App, ti
 func (m *webPreviewManager) registerTabContextMenu(app *application.App) {
 	locale := m.currentLocale()
 	menu := app.ContextMenu.New()
-	menu.Add(i18n.T(locale, i18n.KeyWebPreviewMenuCopyLink)).OnClick(func(ctx *application.Context) {
+	menu.Add(i18n.T(locale, i18n.KeyWebPreviewMenuCopyLink)).SetAccelerator("CmdOrCtrl+L").OnClick(func(ctx *application.Context) {
 		tabID := strings.TrimSpace(ctx.ContextMenuData())
 		if tab, ok := m.session.TabByID(tabID); ok && tab.URL != "" {
 			_ = clipboard.WriteText(context.Background(), tab.URL)
@@ -335,7 +330,7 @@ func (m *webPreviewManager) registerTabContextMenu(app *application.App) {
 		_ = m.OpenTabExternal(context.Background(), tabID)
 	})
 	menu.AddSeparator()
-	menu.Add(i18n.T(locale, i18n.KeyWebPreviewMenuCloseTab)).OnClick(func(ctx *application.Context) {
+	menu.Add(i18n.T(locale, i18n.KeyWebPreviewMenuCloseTab)).SetAccelerator("CmdOrCtrl+W").OnClick(func(ctx *application.Context) {
 		tabID := strings.TrimSpace(ctx.ContextMenuData())
 		_, _ = m.CloseTab(context.Background(), tabID)
 	})
@@ -651,6 +646,30 @@ func (m *webPreviewManager) CloseIfUnpinned(ctx context.Context) error {
 		return nil
 	}
 	return m.Close(ctx)
+}
+
+func (m *webPreviewManager) handleWindowClosing(cancel func()) {
+	m.mu.Lock()
+	destroying := m.destroying
+	m.mu.Unlock()
+
+	if destroying {
+		return
+	}
+	if cancel != nil {
+		cancel()
+	}
+	_, snap := m.session.HideAndClear()
+	m.withWindowAndHostSync(func(win *application.WebviewWindow, h webbrowser.Host) {
+		if h != nil {
+			_ = h.CloseAllTabs()
+			_ = h.SetPinned(false, m.mainNativeWindow())
+		}
+		if win != nil {
+			win.Hide()
+		}
+	})
+	m.emitSnapshotImmediate(snap)
 }
 
 func (m *webPreviewManager) Close(_ context.Context) error {

@@ -187,6 +187,16 @@ describe('library presentation', () => {
 
     const custom = mkRes('', 'https://cdn.example.com/assets/9981?ext=png')
     expect(suggestedDownloadFilename(custom, custom.preferred!)).toBe('9981.png')
+
+    // 域名回退标题（.com）与版本号/清晰度（.1080p）不应被误判为文件扩展名，尾斜杠 .mp4/ 路径应补齐 .mp4
+    const domainVideo = mkRes(
+      'video.example.com',
+      'https://video.example.com/get_file/58/hash/4775000/4775540/4775540_1080p.mp4/?v-acctoken=redacted&rnd=123'
+    )
+    expect(suggestedDownloadFilename(domainVideo, domainVideo.preferred!)).toBe('video.example.com.mp4')
+
+    const dottedTitle = mkRes('clip.1080p', 'https://video.example.com/get_file/58/hash/4775540_1080p.mp4/?rnd=123')
+    expect(suggestedDownloadFilename(dottedTitle, dottedTitle.preferred!)).toBe('clip.1080p.mp4')
   })
 
   it('formatBatchTimeEstimate 低于 10 秒不提示，达到阈值按秒/分钟估算', () => {

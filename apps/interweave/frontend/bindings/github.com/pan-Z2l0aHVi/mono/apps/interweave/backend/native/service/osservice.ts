@@ -86,6 +86,13 @@ export function DismissWebPreviewNotice(): $CancellablePromise<webbrowser$0.Brow
 }
 
 /**
+ * DownloadResourceURLToPath 将远端 http/https 链接流式下载到用户指定的本地路径，并按 resourceID 推送实时下载进度。
+ */
+export function DownloadResourceURLToPath(resourceID: string, rawURL: string, destinationPath: string): $CancellablePromise<void> {
+    return $Call.ByID(381877393, resourceID, rawURL, destinationPath);
+}
+
+/**
  * DownloadURLToPath 将远端 http/https 链接流式下载到用户指定的本地路径。
  */
 export function DownloadURLToPath(rawURL: string, destinationPath: string): $CancellablePromise<void> {

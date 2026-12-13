@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatWindowsAccelerator } from '@/services/menu/tree'
+import { formatMenuAccelerator } from '@/services/menu/tree'
 
 import type { MenuItem } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/menu'
 
@@ -26,10 +26,11 @@ const emit = defineEmits<{
       <span
         v-if="item.accelerator"
         slot="suffix"
+        data-menu-shortcut
         class="ml-4 font-mono text-xs text-(--wui-color-text-secondary)"
         style="font-size: 12px"
       >
-        {{ formatWindowsAccelerator(item.accelerator) }}
+        {{ formatMenuAccelerator(item.accelerator) }}
       </span>
     </web-ui-dropdown-item>
   </template>

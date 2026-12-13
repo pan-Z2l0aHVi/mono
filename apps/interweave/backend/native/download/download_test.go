@@ -213,3 +213,96 @@ func TestURLToPathWithMeta_InfersMissingExtension(t *testing.T) {
 		}
 	})
 }
+
+func TestURLToPathWithMeta_VideoDomainDestTrailingSlashAndMagicSniff(t *testing.T) {
+	mp4Payload := append([]byte{0x00, 0x00, 0x00, 0x18, 'f', 't', 'y', 'p', 'i', 's', 'o', 'm', 0, 0, 0, 1}, make([]byte, 64)...)
+
+	t.Run("domain-like destination (.com) gets real .mp4 extension", func(t *testing.T) {
+		dir := t.TempDir()
+		dest := filepath.Join(dir, "video.example.com")
+		err := URLToPathWithMeta(
+			context.Background(),
+			"https://video.example.com/get_file/58/hash/4775000/4775540/4775540_1080p.mp4/?v-acctoken=redacted&rnd=123",
+			dest,
+			func(context.Context, string) (io.ReadCloser, Meta, error) {
+				return io.NopCloser(strings.NewReader(string(mp4Payload))), Meta{ContentType: "text/plain"}, nil
+			},
+		)
+		if err != nil {
+			t.Fatalf("URLToPathWithMeta failed: %v", err)
+		}
+		if _, err := os.Stat(dest + ".mp4"); err != nil {
+			t.Fatalf("expected .mp4 file appended to domain destination, stat err: %v", err)
+		}
+	})
+
+	t.Run("mismatched .mp4 destination corrected to actual WebM container", func(t *testing.T) {
+		dir := t.TempDir()
+		dest := filepath.Join(dir, "clip.mp4")
+		webmPayload := append([]byte{0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81, 0x01, 'w', 'e', 'b', 'm'}, make([]byte, 32)...)
+		err := URLToPathWithMeta(
+			context.Background(),
+			"https://video.example.com/get_file/clip.mp4/?rnd=1",
+			dest,
+			func(context.Context, string) (io.ReadCloser, Meta, error) {
+				return io.NopCloser(strings.NewReader(string(webmPayload))), Meta{ContentType: "application/octet-stream"}, nil
+			},
+		)
+		if err != nil {
+			t.Fatalf("URLToPathWithMeta failed: %v", err)
+		}
+		want := filepath.Join(dir, "clip.webm")
+		if _, err := os.Stat(want); err != nil {
+			t.Fatalf("expected corrected .webm file, stat err: %v", err)
+		}
+	})
+
+	t.Run("HTML error page rejected instead of saving unplayable .mp4", func(t *testing.T) {
+		dir := t.TempDir()
+		dest := filepath.Join(dir, "clip.mp4")
+		err := URLToPathWithMeta(
+			context.Background(),
+			"https://video.example.com/get_file/4775540_1080p.mp4/?v-acctoken=expired",
+			dest,
+			func(context.Context, string) (io.ReadCloser, Meta, error) {
+				return io.NopCloser(strings.NewReader("<!DOCTYPE html><html><body>Forbidden</body></html>")), Meta{ContentType: "text/html; charset=utf-8"}, nil
+			},
+		)
+		if err == nil || !strings.Contains(err.Error(), "HTML") {
+			t.Fatalf("expected HTML rejection error, got: %v", err)
+		}
+		if _, statErr := os.Stat(dest); !os.IsNotExist(statErr) {
+			t.Fatalf("unplayable HTML file must not be written to %s", dest)
+		}
+	})
+
+	t.Run("progress callback reports written and total bytes", func(t *testing.T) {
+		dir := t.TempDir()
+		dest := filepath.Join(dir, "clip.mp4")
+		var events []Progress
+		err := URLToPathWithMetaAndProgress(
+			context.Background(),
+			"https://video.example.com/clip.mp4",
+			dest,
+			func(context.Context, string) (io.ReadCloser, Meta, error) {
+				return io.NopCloser(strings.NewReader(string(mp4Payload))), Meta{
+					ContentType:   "video/mp4",
+					ContentLength: int64(len(mp4Payload)),
+				}, nil
+			},
+			func(p Progress) {
+				events = append(events, p)
+			},
+		)
+		if err != nil {
+			t.Fatalf("URLToPathWithMetaAndProgress failed: %v", err)
+		}
+		if len(events) < 2 {
+			t.Fatalf("expected at least 2 progress callbacks, got %d", len(events))
+		}
+		last := events[len(events)-1]
+		if last.BytesWritten != int64(len(mp4Payload)) || last.TotalBytes != int64(len(mp4Payload)) {
+			t.Fatalf("unexpected final progress: %+v", last)
+		}
+	})
+}

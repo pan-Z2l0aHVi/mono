@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
-import type { WebUiButton, WebUiTextarea, WebUiDropdownItem } from '@greypan/web-ui'
+import type { WebUiButton, WebUiDropdownItem, WebUiIcon, WebUiTextarea } from '@greypan/web-ui'
+import { andrsrxnTextReplace } from '@greypan/web-ui/icons'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, shallowRef } from 'vue'
 
@@ -397,8 +398,36 @@ describe('DetailDrawer', () => {
       const replaceBtn = emptyCard?.querySelector<WebUiButton>('.detail-replace-source')
       expect(replaceBtn).not.toBeNull()
       expect(replaceBtn?.textContent?.trim()).toBe('更换资源')
+      const prefixIcon = replaceBtn?.querySelector<WebUiIcon>('web-ui-icon[slot="prefix"]')
+      expect(prefixIcon?.icon).toBe(andrsrxnTextReplace)
       replaceBtn!.click()
       expect(onReplaceSource).toHaveBeenCalledExactlyOnceWith(emptySource)
+    } finally {
+      mounted.close()
+    }
+  })
+
+  it('正常来源卡片的「更换资源」ghost 按钮展示 andrsrxn:text-replace 前缀图标', async () => {
+    const fileSource: ResourceSourceView = {
+      id: 'source-file',
+      type: 'file',
+      location: '/tmp/sample.png',
+      available: true,
+      isPreferred: true,
+      orderIndex: 0,
+      mediaUrl: '/resource-media/source-file',
+      thumbnailUrl: null,
+      metadata: null
+    }
+    const resource = resourceView({ preferred: fileSource, sources: [fileSource] })
+    const mounted = mountDrawer(resource)
+    try {
+      await nextTick()
+      const replaceBtn = mounted.host.querySelector<WebUiButton>('.detail-replace-source')
+      expect(replaceBtn).not.toBeNull()
+      expect(replaceBtn?.getAttribute('variant')).toBe('ghost')
+      const prefixIcon = replaceBtn?.querySelector<WebUiIcon>('web-ui-icon[slot="prefix"]')
+      expect(prefixIcon?.icon).toBe(andrsrxnTextReplace)
     } finally {
       mounted.close()
     }

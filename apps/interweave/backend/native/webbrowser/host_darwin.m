@@ -307,8 +307,9 @@ static BOOL iwIsAttachmentDisposition(NSURLResponse *response) {
         return;
     }
     [self.tabs removeObjectForKey:tabID];
-    [wv stopLoading];
-    [wv loadHTMLString:@"" baseURL:nil];
+    if ([self.activeTabID isEqualToString:tabID]) {
+        self.activeTabID = nil;
+    }
     for (NSString *kp in iwObservedKeyPaths()) {
         @try {
             [wv removeObserver:self forKeyPath:kp context:kIWKVOContext];
@@ -317,10 +318,12 @@ static BOOL iwIsAttachmentDisposition(NSURLResponse *response) {
     }
     wv.navigationDelegate = nil;
     wv.UIDelegate = nil;
-    [wv removeFromSuperview];
-    if ([self.activeTabID isEqualToString:tabID]) {
-        self.activeTabID = nil;
+    [wv stopLoading];
+    [wv loadHTMLString:@"" baseURL:nil];
+    if (self.previewWindow != nil && self.previewWindow.firstResponder == wv) {
+        [self.previewWindow makeFirstResponder:nil];
     }
+    [wv removeFromSuperview];
 }
 
 - (void)closeAllTabs {

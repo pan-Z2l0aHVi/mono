@@ -95,18 +95,18 @@ body {
  * focus 工具类（如 focus:outline-none）无法覆盖此规则（实测：outline-offset 写了 -2px，
  * 读出来仍是页面的 2px）。如需覆盖，请在同层外（或更高优先级的非层样式）重写。
  */
-:where(#app)
-  :where(
-    a[href],
-    button,
-    input,
-    select,
-    textarea,
-    summary,
-    [tabindex]:not([tabindex='-1'], web-ui-switch),
-    [contenteditable]:not([contenteditable='false'])
-  ):focus-visible {
-  outline: var(--wui-focus-ring-width, 3px) solid var(--wui-color-focus-ring, rgb(0 136 255 / 0.4));
+:where(
+  a[href],
+  button,
+  input,
+  select,
+  textarea,
+  summary,
+  [tabindex]:not([tabindex='-1'], web-ui-switch),
+  [contenteditable]:not([contenteditable='false'])
+):focus-visible {
+  outline: var(--wui-focus-ring-width, 3px) solid
+    var(--wui-color-focus-ring, color-mix(in srgb, var(--wui-color-accent, #0088fe) 55%, transparent));
   outline-offset: 2px;
 }
 
@@ -124,12 +124,11 @@ body {
  * 这条必须与上一条同层（@layer 外）且排在其后才能压过它——两者的 :focus-visible 权重相同
  * (0,1,0)，后出现者胜。
  */
-:where(#app)
-  :where(
-    [data-resource-row][data-active]:not([data-selection-mode]),
-    [data-sync-folder-row][data-active],
-    [data-gallery-card]
-  ):focus-visible {
+:where(
+  [data-resource-row][data-active]:not([data-selection-mode]),
+  [data-sync-folder-row][data-active],
+  [data-gallery-card]
+):focus-visible {
   outline: none;
 }
 

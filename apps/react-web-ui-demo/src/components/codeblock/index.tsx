@@ -8,6 +8,7 @@ import {
   FLAVOR_LABELS,
   FLAVOR_ICONS,
   getResolvedDemo,
+  observeStickyToolbar,
   PACKAGE_MANAGER_ICONS,
   PEEK_HEIGHT,
   type CodeblockVariant,
@@ -23,7 +24,7 @@ import {
   lucideCopy
 } from '@greypan/web-ui/icons'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-react'
-import { Suspense, lazy, useEffect, useId, useState, useSyncExternalStore, type ComponentType } from 'react'
+import { Suspense, lazy, useEffect, useId, useRef, useState, useSyncExternalStore, type ComponentType } from 'react'
 
 import { PressDrawIcon } from '../press-draw-icon'
 
@@ -82,6 +83,17 @@ function Codeblock({ nodes, preview, variants, switchLabel }: CodeblockProps) {
   const snapshot = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot)
   const { flavor, expanded, active, collapsible, preview: previewNode, copy: copySnapshot } = snapshot
   const { status: copied } = copySnapshot
+  const surfaceRef = useRef<HTMLDivElement | null>(null)
+  const toolbarRef = useRef<HTMLDivElement | null>(null)
+  const [toolbarStuck, setToolbarStuck] = useState(false)
+
+  useEffect(() => {
+    if (!collapsible || !expanded || !surfaceRef.current || !toolbarRef.current) {
+      setToolbarStuck(false)
+      return
+    }
+    return observeStickyToolbar(surfaceRef.current, toolbarRef.current, setToolbarStuck)
+  }, [collapsible, expanded])
 
   const Demo = preview && previewNode?.load ? demoOf(previewNode.load) : null
 
@@ -146,6 +158,7 @@ function Codeblock({ nodes, preview, variants, switchLabel }: CodeblockProps) {
           （`--wui-space-3`），两圈曲率才贴合。
         */}
         <div
+          ref={surfaceRef}
           data-codeblock-surface
           className="wui-glass rounded-[var(--codeblock-radius)] [--wui-glass-corner-radius:var(--codeblock-radius)]"
         >
@@ -154,9 +167,14 @@ function Codeblock({ nodes, preview, variants, switchLabel }: CodeblockProps) {
             单围栏的语言标签做成同高的 36px 胶囊，两者都靠 `items-center`；横向 12px 与代码区一致。
           */}
           <div
+            ref={toolbarRef}
+            data-codeblock-toolbar
+            data-stuck={toolbarStuck ? 'true' : undefined}
             className={
               collapsible && expanded
-                ? 'sticky top-[52px] z-10 flex flex-wrap items-center justify-between gap-3 rounded-t-[var(--codeblock-radius)] bg-(--wui-color-surface-glass) p-3 backdrop-blur-[var(--wui-glass-blur,8px)]'
+                ? toolbarStuck
+                  ? 'sticky top-[52px] z-10 flex flex-wrap items-center justify-between gap-3 rounded-t-[var(--codeblock-radius)] bg-(--wui-color-surface-glass) p-3 backdrop-blur-[var(--wui-glass-blur,8px)]'
+                  : 'sticky top-[52px] z-10 flex flex-wrap items-center justify-between gap-3 rounded-t-[var(--codeblock-radius)] p-3'
                 : 'relative z-10 flex flex-wrap items-center justify-between gap-3 rounded-t-[var(--codeblock-radius)] p-3'
             }
           >

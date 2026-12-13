@@ -5,7 +5,7 @@ import { Events, Window as WailsWindow } from '@wailsio/runtime'
 import { MenuTreeChanged } from '../../../bindings/events'
 import type { Command, MenuItem } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/menu'
 import * as MenuService from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/menu/service'
-import { hasWailsRuntime } from '../runtime'
+import { formatPlatformAccelerator, hasWailsRuntime } from '../runtime'
 
 export interface MenuTreeRuntime {
   readonly isAvailable: boolean
@@ -92,21 +92,14 @@ export function executeWebViewEditRole(role: string): boolean {
   return document.execCommand(execName)
 }
 
+/** 按当前运行平台将 Go 侧 Wails 快捷键格式转为展示文案。 */
+export function formatMenuAccelerator(accelerator?: string): string {
+  return formatPlatformAccelerator(accelerator)
+}
+
 /** 将 Go 侧 Wails 快捷键格式转为 Windows 顶栏展示文案。 */
 export function formatWindowsAccelerator(accelerator?: string): string {
-  if (!accelerator) return ''
-  return accelerator
-    .split('+')
-    .map(part => {
-      const normalized = part.trim().toLowerCase()
-      if (normalized === 'cmdorctrl' || normalized === 'ctrl') return 'Ctrl'
-      if (normalized === 'optionoralt' || normalized === 'alt') return 'Alt'
-      if (normalized === 'shift') return 'Shift'
-      if (normalized === 'plus') return '+'
-      if (normalized === 'backspace') return 'Backspace'
-      return part.length === 1 ? part.toUpperCase() : part
-    })
-    .join('+')
+  return formatPlatformAccelerator(accelerator, false)
 }
 
 /**

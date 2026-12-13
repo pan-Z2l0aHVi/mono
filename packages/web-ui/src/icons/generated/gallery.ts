@@ -4,12 +4,15 @@ import type { IconifyIcon } from '@iconify/types'
 import akarIconsCheck from './akar-icons-check'
 import akarIconsCircleCheck from './akar-icons-circle-check'
 import akarIconsMoreHorizontal from './akar-icons-more-horizontal'
+import akarIconsPause from './akar-icons-pause'
 import akarIconsPlay from './akar-icons-play'
 import andrsrxnCheckBadge from './andrsrxn-check-badge'
 import andrsrxnInbox from './andrsrxn-inbox'
+import andrsrxnTextReplace from './andrsrxn-text-replace'
 import antDesignSyncOutlined from './ant-design-sync-outlined'
 import biCheck from './bi-check'
 import biCheckLg from './bi-check-lg'
+import biViewList from './bi-view-list'
 import carbonNoImage from './carbon-no-image'
 import catppuccinTypescriptReact from './catppuccin-typescript-react'
 import ciSettingsFuture from './ci-settings-future'
@@ -166,12 +169,15 @@ export const iconGallery: Record<string, IconifyIcon> = {
   akarIconsCheck,
   akarIconsCircleCheck,
   akarIconsMoreHorizontal,
+  akarIconsPause,
   akarIconsPlay,
   andrsrxnCheckBadge,
   andrsrxnInbox,
+  andrsrxnTextReplace,
   antDesignSyncOutlined,
   biCheck,
   biCheckLg,
+  biViewList,
   carbonNoImage,
   catppuccinTypescriptReact,
   ciSettingsFuture,

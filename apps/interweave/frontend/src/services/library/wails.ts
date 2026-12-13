@@ -29,6 +29,7 @@ import { hasWailsRuntime } from '../runtime'
 import {
   isPreviewRevokedEvent,
   isResourceBatchProgressEvent,
+  isDownloadProgressEvent,
   isFileMovedEvent,
   isSourceAvailabilityEvent,
   isLibraryChangedEvent,
@@ -41,6 +42,7 @@ import {
   type LibraryRuntime,
   type FilePickerOptions,
   type ResourceBatchProgressDTO,
+  type DownloadProgressEventDTO,
   type FileMovedEventDTO,
   type SourceAvailabilityEventDTO,
   type LibraryChangedEventDTO,
@@ -253,6 +255,12 @@ class WailsLibraryRuntime implements LibraryRuntime {
       return Events.On(LibrarySyncFolderChanged, event => {
         if (isSyncFolderEvent(event.data)) listener(event.data)
       })
+    },
+    onDownloadProgress: (listener: (event: DownloadProgressEventDTO) => void) => {
+      if (!this.isAvailable) return () => {}
+      return Events.On('library:download-progress', event => {
+        if (isDownloadProgressEvent(event.data)) listener(event.data)
+      })
     }
   }
 
@@ -384,8 +392,12 @@ class WailsLibraryRuntime implements LibraryRuntime {
       })
       return selected ? selected : null
     },
-    downloadURLToPath: async (url: string, destinationPath: string) => {
-      await OSService.DownloadURLToPath(url, destinationPath)
+    downloadURLToPath: async (url: string, destinationPath: string, resourceId?: string) => {
+      if (resourceId) {
+        await OSService.DownloadResourceURLToPath(resourceId, url, destinationPath)
+      } else {
+        await OSService.DownloadURLToPath(url, destinationPath)
+      }
     }
   }
 }

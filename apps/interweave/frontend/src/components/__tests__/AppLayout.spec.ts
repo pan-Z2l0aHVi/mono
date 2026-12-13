@@ -66,6 +66,7 @@ vi.mock('@/services/library', () => ({
         }
       },
       onURLsDropped: () => () => {},
+      onPreviewRevoked: () => () => {},
       onFileMoved: (
         listener: (event: {
           source_id: string

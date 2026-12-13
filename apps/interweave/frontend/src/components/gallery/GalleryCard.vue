@@ -3,12 +3,14 @@ import { lucideFilm, lucideMusic, vadivamImage, vadivamImageOff } from '@greypan
 import { computed, nextTick, ref, watch } from 'vue'
 
 import AdaptiveThumbnailSlots from '@/components/library/AdaptiveThumbnailSlots.vue'
+import { formatSize } from '@/components/library/presentation'
 import {
   getThumbnailVersion,
   isThumbnailKnownFailed,
   markThumbnailKnownCached,
   markThumbnailKnownFailed
 } from '@/components/library/thumbnailState'
+import type { ResourceDownloadProgress } from '@/composables/downloadProgress'
 import { hasEditableFocus } from '@/composables/plainTextClipboard'
 import { useAdaptiveThumbnailUrl } from '@/composables/useAdaptiveThumbnailUrl'
 import { useDelayedLoading } from '@/composables/useDelayedLoading'
@@ -29,6 +31,7 @@ const props = defineProps<{
   audioActive: boolean
   audioProgress: number
   audioCurrentTimeMs?: number
+  downloadProgress?: ResourceDownloadProgress | null
 }>()
 
 const emit = defineEmits<{
@@ -321,6 +324,14 @@ function handleVideoPlaybackChange(payload: { playing: boolean; currentTimeSec: 
   videoDurationSec.value = payload.durationSec
 }
 
+const downloadProgressLabel = computed(() => {
+  const progress = props.downloadProgress
+  if (!progress) return ''
+  if (progress.percent !== null) return `${progress.percent}%`
+  if (progress.bytesWritten > 0) return formatSize(progress.bytesWritten)
+  return '下载中'
+})
+
 const mediaBadgeClass =
   'pointer-events-none absolute top-2 right-2 flex h-5 items-center rounded-full bg-black/55 px-2 font-mono text-xs leading-none font-medium text-white/95 tabular-nums backdrop-blur-md'
 </script>
@@ -492,6 +503,28 @@ const mediaBadgeClass =
         :progress="audioProgress"
         @seek="emit('seekAudio', resource, $event)"
       />
+
+      <!-- 网络链接资源实时下载进度指示 -->
+      <div
+        v-if="downloadProgress"
+        data-gallery-download-progress
+        role="progressbar"
+        :aria-valuenow="downloadProgress.percent ?? undefined"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        :aria-label="`正在下载 ${resource.title}`"
+        class="pointer-events-none absolute inset-x-2 bottom-2 z-[7] flex items-center gap-2 rounded-full bg-black/65 px-2.5 py-1 text-[11px] leading-none font-medium text-white/95 tabular-nums backdrop-blur-md"
+      >
+        <span class="relative h-1.5 flex-1 overflow-hidden rounded-full bg-white/25">
+          <span
+            v-if="downloadProgress.percent !== null"
+            class="block h-full rounded-full bg-(--wui-color-accent) transition-[width] duration-150 ease-out"
+            :style="{ width: `${downloadProgress.percent}%` }"
+          />
+          <span v-else class="block h-full w-1/2 animate-pulse rounded-full bg-(--wui-color-accent)" />
+        </span>
+        <span class="shrink-0 font-mono">{{ downloadProgressLabel }}</span>
+      </div>
 
       <!-- 选择态全圆角 web-ui-checkbox 指示 -->
       <web-ui-checkbox

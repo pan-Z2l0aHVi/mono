@@ -1,7 +1,8 @@
 import { toast } from '@greypan/web-ui/components/toast'
-import { computed, ref } from 'vue'
+import { computed, onScopeDispose, ref } from 'vue'
 
 import { primarySource } from '@/components/library/presentation'
+import { createPreviewLease } from '@/components/library/previewLease'
 import { clearThumbnailStateForSource } from '@/components/library/thumbnailState'
 import { createLibraryRuntime, type SourceLocationConflictDTO } from '@/services/library'
 import { userMessage } from '@/services/library/userMessage'
@@ -50,8 +51,20 @@ export function resetReplaceResourceHost() {
 export function useReplaceResourceHost() {
   const runtime = createLibraryRuntime()
   const store = useLibraryStore()
+  const previewLease = createPreviewLease(runtime, { maxConcurrency: 1 })
 
-  async function submitReplace(payload: { targetType: SourceType; location: string; forceTakeover: boolean }) {
+  onScopeDispose(() => {
+    void previewLease.clear()
+    previewLease.dispose()
+  })
+
+  async function submitReplace(payload: {
+    targetType: SourceType
+    location: string
+    forceTakeover: boolean
+    title?: string
+    tags?: string[]
+  }) {
     const current = target.value
     if (!current || busy.value) return
     busy.value = true
@@ -76,11 +89,30 @@ export function useReplaceResourceHost() {
           store.upsertResource(displaced)
         }
       }
+
+      try {
+        if (payload.title && payload.title !== current.resource.title) {
+          const renamed = await runtime.resources.updateTitle(current.resource.id, payload.title)
+          if (renamed) store.upsertResource(renamed)
+        }
+        if (payload.tags) {
+          const tagged = await runtime.resources.setTags(current.resource.id, payload.tags)
+          if (tagged) store.upsertResource(tagged)
+        }
+      } catch (cause) {
+        void previewLease.clear()
+        conflicts.value = []
+        open.value = false
+        toast.warning(userMessage(cause, '来源已替换，但名称或标签更新失败'))
+        return
+      }
+
+      void previewLease.clear()
       conflicts.value = []
       open.value = false
-      toast.success('已更换资源')
+      toast.success('已替换资源')
     } catch (cause) {
-      toast.error(userMessage(cause, '更换资源失败，请重试'))
+      toast.error(userMessage(cause, '替换资源失败，请重试'))
     } finally {
       busy.value = false
     }
@@ -109,6 +141,7 @@ export function useReplaceResourceHost() {
     busy,
     conflicts,
     replacingSourceIds,
+    previewLease,
     openReplaceResource,
     closeReplaceResource,
     clearReplaceResourceConflicts,

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { WebUiEvent, WebUiInput, WebUiPopover } from '@greypan/web-ui'
 import {
-  cooliconsCirclePause,
-  cooliconsCirclePlaySharp,
+  akarIconsPause,
+  akarIconsPlay,
   lucideSearch,
   lucideZoomIn,
   lucideZoomOut,
@@ -205,7 +205,7 @@ defineExpose({
               data-testid="map-motion-toggle-btn"
               @click="emit('toggleMotion')"
             >
-              <web-ui-icon :icon="motionEnabled ? cooliconsCirclePause : cooliconsCirclePlaySharp" />
+              <web-ui-icon :icon="motionEnabled ? akarIconsPause : akarIconsPlay" />
             </web-ui-button>
           </web-ui-tooltip>
           <web-ui-tooltip content="缩小" portal>
