@@ -6,7 +6,7 @@ import path from 'node:path'
 import { SPAWN_MAX_BUFFER } from './github.mjs'
 
 export const DIRECT_ENGINE_NAME = 'direct-responses-api'
-export const DIRECT_ERROR_PREFIX = 'CODEX_DIRECT_ERROR:'
+export const DIRECT_ERROR_PREFIX = 'PR_REVIEW_DIRECT_ERROR:'
 export const DIRECT_RUNTIME_FILE = 'pr-review-runtime.json'
 export const DIRECT_ERROR_FILE = 'pr-review-engine-error.txt'
 export const DIRECT_UNUSABLE_FILE = 'pr-review-unusable-output.json'

@@ -429,14 +429,14 @@ function prependPath(bin) {
     runs: () => [{ id: 5, name: 'CI', head_sha: otherSha, pull_requests: [] }],
     runJobs: () => [
       { name: 'check', conclusion: 'success' },
-      { name: 'Codex review', conclusion: 'success' }
+      { name: 'PR review', conclusion: 'success' }
     ],
     artifacts: () => [{ name: FINDINGS_ARTIFACT }]
   }
+  // 保留对历史 <!-- codex-review-conclusion 评论标记的兼容识别
   assert.deepEqual(findPriorReviewRun({ adapter, pullNumber: 42, headSha, currentRunId: 6 }), {
     runId: '5',
-    headSha: otherSha,
-    artifactName: FINDINGS_ARTIFACT
+    headSha: otherSha
   })
   assert.equal(findPriorReviewRun({ adapter, pullNumber: 43, headSha, currentRunId: 6 }), null)
   assert.equal(
@@ -448,7 +448,7 @@ function prependPath(bin) {
     }),
     null
   )
-  // fast-check + Codex review 均成功但并行 check 单测失败时，仍可作为下一提交增量审查的基线
+  // fast-check + PR review 均成功但并行 check 单测失败时，仍可作为下一提交增量审查的基线
   assert.deepEqual(
     findPriorReviewRun({
       adapter: {
@@ -456,14 +456,14 @@ function prependPath(bin) {
         runJobs: () => [
           { name: 'fast-check', conclusion: 'success' },
           { name: 'check', conclusion: 'failure' },
-          { name: 'Codex review', conclusion: 'success' }
+          { name: 'PR review', conclusion: 'success' }
         ]
       },
       pullNumber: 42,
       headSha,
       currentRunId: 6
     }),
-    { runId: '5', headSha: otherSha, artifactName: FINDINGS_ARTIFACT }
+    { runId: '5', headSha: otherSha }
   )
   assert.equal(
     findPriorReviewRun({
@@ -1401,7 +1401,7 @@ for (const [label, value] of [
       headSha,
       currentRunId: '60'
     }),
-    { runId: '30', artifactId: 7, artifactName: FINDINGS_ARTIFACT },
+    { runId: '30', artifactId: 7 },
     'the newest successful CI run on this head wins'
   )
   assert.equal(
@@ -1414,7 +1414,7 @@ for (const [label, value] of [
     null,
     'a run without the findings artifact is not reusable'
   )
-  // 同 head 重跑时，若前次 CI 仅因 check 单测失败导致 run=failure，但 fast-check、Codex review 与 Codex review gate 均成功，应复用结论（0 token）
+  // 同 head 重跑时，若前次 CI 仅因 check 单测失败导致 run=failure，但 fast-check、PR review 与 PR review gate 均成功，应复用结论（0 token）
   assert.deepEqual(
     findReusableRun({
       adapter: {
@@ -1422,16 +1422,16 @@ for (const [label, value] of [
         runJobs: () => [
           { name: 'fast-check', conclusion: 'success' },
           { name: 'check', conclusion: 'failure' },
-          { name: 'Codex review', conclusion: 'success' },
-          { name: 'Codex review gate', conclusion: 'success' }
+          { name: 'PR review', conclusion: 'success' },
+          { name: 'PR review gate', conclusion: 'success' }
         ],
         artifacts: () => [{ name: FINDINGS_ARTIFACT, id: 9 }]
       },
       headSha,
       currentRunId: '40'
     }),
-    { runId: '35', artifactId: 9, artifactName: FINDINGS_ARTIFACT },
-    'same-head rerun must reuse findings when fast-check, Codex review, and gate passed despite check test failure'
+    { runId: '35', artifactId: 9 },
+    'same-head rerun must reuse findings when fast-check, PR review, and gate passed despite check test failure'
   )
   // gate 因 Block 发现判红但结论产物为 reviewed（派生 blocked）：仍应复用，避免标题编辑或重跑重复消耗模型调用
   assert.deepEqual(
@@ -1441,8 +1441,8 @@ for (const [label, value] of [
         runJobs: () => [
           { name: 'fast-check', conclusion: 'success' },
           { name: 'check', conclusion: 'success' },
-          { name: 'Codex review', conclusion: 'success' },
-          { name: 'Codex review gate', conclusion: 'failure' }
+          { name: 'PR review', conclusion: 'success' },
+          { name: 'PR review gate', conclusion: 'failure' }
         ],
         artifacts: () => [{ name: FINDINGS_ARTIFACT, id: 12 }],
         readArtifactMeta: () => ({ status: 'reviewed' })
@@ -1450,10 +1450,10 @@ for (const [label, value] of [
       headSha,
       currentRunId: '40'
     }),
-    { runId: '38', artifactId: 12, artifactName: FINDINGS_ARTIFACT },
+    { runId: '38', artifactId: 12 },
     'a failed run whose gate blocked on real reviewed findings must still be reused'
   )
-  // 模型瞬时错误因 continue-on-error 使 Codex review job 仍为 success，但产物 meta.status=error：不得复用
+  // 模型瞬时错误因 continue-on-error 使 PR review job 仍为 success，但产物 meta.status=error：不得复用
   assert.equal(
     findReusableRun({
       adapter: {
@@ -1461,8 +1461,8 @@ for (const [label, value] of [
         runJobs: () => [
           { name: 'fast-check', conclusion: 'success' },
           { name: 'check', conclusion: 'success' },
-          { name: 'Codex review', conclusion: 'success' },
-          { name: 'Codex review gate', conclusion: 'failure' }
+          { name: 'PR review', conclusion: 'success' },
+          { name: 'PR review gate', conclusion: 'failure' }
         ],
         artifacts: () => [{ name: FINDINGS_ARTIFACT, id: 11 }],
         readArtifactMeta: () => ({ status: 'error' })
@@ -1481,8 +1481,8 @@ for (const [label, value] of [
         runJobs: () => [
           { name: 'fast-check', conclusion: 'success' },
           { name: 'check', conclusion: 'success' },
-          { name: 'Codex review', conclusion: 'success' },
-          { name: 'Codex review gate', conclusion: 'failure' }
+          { name: 'PR review', conclusion: 'success' },
+          { name: 'PR review gate', conclusion: 'failure' }
         ],
         artifacts: () => [{ name: FINDINGS_ARTIFACT, id: 13 }],
         readArtifactMeta: () => null
@@ -1505,21 +1505,21 @@ for (const [label, value] of [
             ? [
                 { name: 'fast-check', conclusion: 'success' },
                 { name: 'check', conclusion: 'success' },
-                { name: 'Codex review', conclusion: 'success' },
-                { name: 'Codex review gate', conclusion: 'failure' }
+                { name: 'PR review', conclusion: 'success' },
+                { name: 'PR review gate', conclusion: 'failure' }
               ]
             : [
                 { name: 'fast-check', conclusion: 'success' },
                 { name: 'check', conclusion: 'failure' },
-                { name: 'Codex review', conclusion: 'success' },
-                { name: 'Codex review gate', conclusion: 'success' }
+                { name: 'PR review', conclusion: 'success' },
+                { name: 'PR review gate', conclusion: 'success' }
               ],
         artifacts: id => [{ name: FINDINGS_ARTIFACT, id: Number(id) }]
       },
       headSha,
       currentRunId: '40'
     }),
-    { runId: '35', artifactId: 35, artifactName: FINDINGS_ARTIFACT },
+    { runId: '35', artifactId: 35 },
     'a newer failed-gate run must not shadow an earlier valid reviewed run'
   )
   assert.equal(
@@ -1529,7 +1529,7 @@ for (const [label, value] of [
         runJobs: () => [
           { name: 'fast-check', conclusion: 'success' },
           { name: 'check', conclusion: 'success' },
-          { name: 'Codex review', conclusion: 'failure' }
+          { name: 'PR review', conclusion: 'failure' }
         ],
         artifacts: () => [{ name: FINDINGS_ARTIFACT, id: 10 }]
       },
@@ -1537,7 +1537,7 @@ for (const [label, value] of [
       currentRunId: '40'
     }),
     null,
-    'a failed Codex review job must not be reused'
+    'a failed PR review job must not be reused'
   )
 }
 
@@ -1648,7 +1648,7 @@ esac
     if (endpoint.includes('/actions/runs?')) return { status: 0, stdout: '{"workflow_runs":[]}' }
     if (endpoint.includes('/actions/runs/30/artifacts')) return { status: 0, stdout: '{"artifacts":[]}' }
     if (endpoint.includes('/actions/runs/30/jobs'))
-      return { status: 0, stdout: '{"jobs":[{"id":5,"name":"Codex review"},{"id":6,"name":"check"}]}' }
+      return { status: 0, stdout: '{"jobs":[{"id":5,"name":"PR review"},{"id":6,"name":"check"}]}' }
     if (endpoint.includes('/actions/jobs/5/logs'))
       return { status: 0, stdout: 'ERROR: {"error":{"message":"Upstream request failed"}}' }
     return { status: 1, stdout: '', stderr: 'HTTP 404: Not Found' }
@@ -1667,7 +1667,7 @@ esac
   assert.equal(posted.at(-1), 'repos/owner/repo/issues/54/comments')
   // 结论评论的模型 job 诊断走这两条端点：作业名与日志读法都由这里钉住，写回 job 才不会拿不到错误。
   assert.deepEqual(adapter.runJobs(30), [
-    { id: 5, name: 'Codex review' },
+    { id: 5, name: 'PR review' },
     { id: 6, name: 'check' }
   ])
   assert.match(adapter.jobLog(5), /Upstream request failed/)
@@ -3125,7 +3125,7 @@ exit 2
   // error 的四种故障码各有各的下一步，一刀切文案会把「改后台」推给只想重跑的读者。
   const guidance = code =>
     renderOf(metaOf({ status: 'error', ...(code ? { error_code: code } : {}), error: 'the review failed' }))
-  assert.match(guidance('model_failed'), /先看 `Codex review` job 里 `Review pull request` 的日志/)
+  assert.match(guidance('model_failed'), /先看 `PR review` job 里 `Review pull request` 的日志/)
   assert.match(guidance('model_failed'), /重跑整条 run/)
   assert.ok(
     !/检查 GitHub 后台的 secrets\/variables/.test(guidance('model_failed')),
@@ -3134,17 +3134,15 @@ exit 2
   assert.match(guidance('config_missing'), /检查 GitHub 后台的 secrets\/variables/)
   assert.match(guidance('artifact_missing'), /Upload review findings/)
   assert.match(guidance('artifact_missing'), /Download review findings/)
-  assert.match(guidance(''), /先看 `Codex review` job 的日志定位故障/)
+  assert.match(guidance(''), /先看 `PR review` job 的日志定位故障/)
   // 未知码不能撞上 config_missing 的文案，否则「检查后台」会变成对所有故障的默认指控。
   assert.ok(
     !/检查 GitHub 后台的 secrets\/variables/.test(guidance('weird_code')),
     'an unknown code must fall back to the generic guidance'
   )
 
-  // 模型 job 的原始错误只在 CI run 的 job 日志里；只有结构化错误才抄进评论，别的 ERROR 行留给通用指引。
-  // ANSI 包裹与 JSON 载荷取自 pr533 attempt 3 的 `Codex review` 真日志，prose 那行是为「跳过非 JSON」补的。
+  // 模型 job 的原始错误只在 CI run 的 job 日志里；优先取 PR_REVIEW_DIRECT_ERROR: 前缀，其次回退结构化 ERROR JSON。
   const gatewayLog = [
-    '2026-11-09T08:49:32.3920308Z ##[start-action display=Run codex exec;id=review.run_codex]',
     '2026-11-09T08:49:50.5440072Z \u001b[1m\u001b[31mERROR:\u001b[0m\u001b[0m running the model failed',
     '2026-11-09T08:49:50.5530375Z \u001b[1m\u001b[31mERROR:\u001b[0m\u001b[0m {"error":{"code":"server_error","message":"Upstream request failed: [invalid_request_error] This response_format type is unavailable now (request_id: 5cb0fe7f-e014-4679-a5ac-4777152d861b)"}}',
     '2026-11-09T08:49:52.1047761Z ##[endgroup]'
@@ -3154,33 +3152,15 @@ exit 2
     'Upstream request failed: [invalid_request_error] This response_format type is unavailable now (request_id: 5cb0fe7f-e014-4679-a5ac-4777152d861b)',
     'the first structured ERROR payload must win over the prose one'
   )
-  // 无结构化 JSON 时回退提取 `Run codex exec` 区间内带 codex CLI 红色 ANSI 的行首纯文本 ERROR
-  // （取自 PR #620 真实日志的 max_output_tokens 截断）；更早步骤或同步骤里工具打印的无色行首 `ERROR:`
-  // 以及行中夹带的 `ERROR:` 都不得抢先匹配。
-  const truncatedLog = [
-    '2026-11-25T04:06:10.0000000Z \u001b[1m\u001b[31mERROR:\u001b[0m earlier step error outside codex exec',
-    '2026-11-25T04:06:56.1878687Z ##[start-action display=Run codex exec;id=review.run_codex]',
-    '2026-11-25T04:10:00.0000000Z ERROR: unrelated tool stdout starting at line start',
-    '2026-11-25T04:19:45.5223455Z ModuleNotFoundError No module named PIL; note ERROR: not a CLI error line',
-    '2026-11-25T04:28:35.2009645Z \u001b[1m\u001b[31mERROR:\u001b[0m\u001b[0m Incomplete response returned, reason: max_output_tokens',
-    '2026-11-25T04:28:35.2184742Z \u001b[1m\u001b[31mERROR:\u001b[0m\u001b[0m Incomplete response returned, reason: max_output_tokens',
-    '2026-11-25T04:28:35.2412125Z ##[end-action id=review.run_codex;outcome=failure;conclusion=failure;duration_ms=1299053]',
-    '2026-11-25T04:28:36.0000000Z \u001b[1m\u001b[31mERROR:\u001b[0m trailing step error after codex exec'
-  ].join('\n')
-  assert.equal(
-    firstModelErrorLine(truncatedLog),
-    'Incomplete response returned, reason: max_output_tokens',
-    'plain-text codex CLI ERROR line must win over earlier steps and uncolored tool output'
-  )
   assert.equal(
     firstModelErrorLine('2026-11-25T04:19:45.5223455Z ERROR: uncolored tool output only'),
     '',
-    'uncolored line-start ERROR output must not be mistaken for a codex CLI error'
+    'plain non-JSON ERROR output must not be mistaken for a model error'
   )
   assert.equal(
     firstModelErrorLine('2026-11-25T04:19:45.5223455Z prose mentioning ERROR: ignored'),
     '',
-    'mid-line ERROR text must not be mistaken for a CLI error line'
+    'mid-line ERROR text must not be mistaken for a model error'
   )
   assert.equal(firstModelErrorLine(''), '')
   assert.equal(firstModelErrorLine('no errors here'), '')
@@ -3194,7 +3174,7 @@ exit 2
 
   const jobs = [
     { id: 128, name: 'check' },
-    { id: 129, name: 'Codex review' }
+    { id: 129, name: 'PR review' }
   ]
   let logReads = 0
   const logAdapter = {
@@ -3226,7 +3206,7 @@ exit 2
   assert.equal(logReads, 1, 'the degraded paths must not reach for another log')
   // 抄出来的错误必须转义，模型侧的 request_id 之外没有任何字段可信。
   const injected = readModelLegError(
-    { runJobs: () => [{ id: 7, name: 'Codex review' }], jobLog: () => 'ERROR: {"error":{"message":"<img src=x>"}}' },
+    { runJobs: () => [{ id: 7, name: 'PR review' }], jobLog: () => 'ERROR: {"error":{"message":"<img src=x>"}}' },
     '42'
   )
   const injectedBody = renderConclusion({
@@ -4167,21 +4147,10 @@ exit 2
 
 {
   // 直调 Responses API 跨 runner 诊断闭环、commandRun + validate 指标落盘与复用透传集成校验。
-  // 1. firstModelErrorLine 在无 Run codex exec 区间时兼容匹配 CODEX_DIRECT_ERROR: 兜底前缀。
+  // 1. firstModelErrorLine 优先匹配 PR_REVIEW_DIRECT_ERROR: 兜底前缀。
   assert.equal(
-    firstModelErrorLine('2026-11-26T01:02:03.000Z CODEX_DIRECT_ERROR: Responses API HTTP 502: Bad Gateway'),
+    firstModelErrorLine('2026-11-26T01:02:03.000Z PR_REVIEW_DIRECT_ERROR: Responses API HTTP 502: Bad Gateway'),
     'Responses API HTTP 502: Bad Gateway'
-  )
-  assert.equal(
-    firstModelErrorLine(
-      [
-        '2026-11-26T01:02:03.000Z CODEX_DIRECT_ERROR: outside codex exec',
-        '2026-11-26T01:02:04.000Z ##[start-action display=Run codex exec;id=review.run_codex]',
-        '2026-11-26T01:02:05.000Z ERROR: {"error":{"message":"inside codex exec"}}'
-      ].join('\n')
-    ),
-    'inside codex exec',
-    'Run codex exec structured errors must still take precedence when present'
   )
 
   // 2. conclusionRenderExtras 在 model_failed 时优先读 artifact 中持久化的 meta.model_error，避免跨 runner 断链与多余日志查询。
@@ -4189,11 +4158,11 @@ exit 2
   const spyAdapter = {
     runJobs: () => {
       logCalls += 1
-      return [{ id: 1, name: 'Codex review' }]
+      return [{ id: 1, name: 'PR review' }]
     },
     jobLog: () => {
       logCalls += 1
-      return '2026-11-26T01:02:03.000Z CODEX_DIRECT_ERROR: from job log fallback'
+      return '2026-11-26T01:02:03.000Z PR_REVIEW_DIRECT_ERROR: from job log fallback'
     }
   }
   const directFailedMeta = metaOf({
@@ -4509,12 +4478,12 @@ exit 2
     })
     assert.ok(goTestSkills.some(skill => skill.name === 'test-authoring'))
 
-    // 2.2 firstModelErrorLine 在无 Run codex exec 区间时，即便日志前后出现无关 ERROR: {...} 也优先取 CODEX_DIRECT_ERROR:
+    // 2.2 firstModelErrorLine 即便日志前后出现无关 ERROR: {...} 也优先取 PR_REVIEW_DIRECT_ERROR:
     assert.equal(
       firstModelErrorLine(
         [
           '2026-11-26T01:02:01.000Z ERROR: {"error":{"message":"unrelated earlier json error"}}',
-          '2026-11-26T01:02:02.000Z CODEX_DIRECT_ERROR: direct engine real failure',
+          '2026-11-26T01:02:02.000Z PR_REVIEW_DIRECT_ERROR: direct engine real failure',
           '2026-11-26T01:02:03.000Z ERROR: {"error":{"message":"unrelated later json error"}}'
         ].join('\n')
       ),
@@ -4609,8 +4578,8 @@ exit 2
     })
     assert.match(renderedSanitized, /输出清洗：模型答复外层带 推理标签块/)
 
-    // 2.2 commandRun 前置准备异常（如损坏 review-scope.json）：外层捕获、脱敏写 errorFile 并打印 CODEX_DIRECT_ERROR:
-    const brokenTemp = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-direct-broken-'))
+    // 2.2 commandRun 前置准备异常（如损坏 review-scope.json）：外层捕获、脱敏写 errorFile 并打印 PR_REVIEW_DIRECT_ERROR:
+    const brokenTemp = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-direct-broken-'))
     try {
       const brokenDir = path.join(brokenTemp, 'pr-review')
       fs.mkdirSync(brokenDir, { recursive: true })
@@ -4626,7 +4595,7 @@ exit 2
         }
       })
       assert.equal(brokenRun.status, 1)
-      assert.match(brokenRun.stderr, /CODEX_DIRECT_ERROR:/)
+      assert.match(brokenRun.stderr, /PR_REVIEW_DIRECT_ERROR:/)
       assert.ok(!brokenRun.stderr.includes('sk-topsecret-broken-key'))
       const persistedErr = fs.readFileSync(path.join(brokenTemp, 'pr-review-engine-error.txt'), 'utf8').trim()
       assert.ok(persistedErr.length > 0)
@@ -4678,7 +4647,7 @@ exit 2
     const gateStatus = commandGate({ runtime: gateRt, adapter: {} })
     assert.equal(gateStatus.blocking, true)
     assert.equal(gateRt.getExitCode(), 1)
-    assert.ok(gateRt.summaries.some(text => text.includes('Codex review gate')))
+    assert.ok(gateRt.summaries.some(text => text.includes('PR review gate')))
 
     const reportRt = createMemoryActionsRuntime({
       env: {
@@ -4925,19 +4894,20 @@ exit 2
   }
 }
 
-// Maintainer /codex-override 误判豁免完整回归套件
+// Maintainer /pr-review-override 误判豁免完整回归套件
 {
   const sha40 = 'a'.repeat(40)
   const other40 = 'b'.repeat(40)
 
-  // 1. parseOverrideCommand: 精确 40 位 SHA、CRLF 多行首行、去空白/零宽长度校验
-  assert.deepEqual(parseOverrideCommand(`/codex-override ${sha40} 经核实源码 L387 已拦截\r\n附注行`), {
+  // 1. parseOverrideCommand: 精确 40 位 SHA、CRLF 多行首行、去空白/零宽长度校验（不再接受旧 /codex-override）
+  assert.deepEqual(parseOverrideCommand(`/pr-review-override ${sha40} 经核实源码 L387 已拦截\r\n附注行`), {
     sha: sha40,
     reason: '经核实源码 L387 已拦截'
   })
-  assert.equal(parseOverrideCommand(`/codex-override ${sha40.slice(0, 12)} 短前缀不允许通过`), null)
-  assert.equal(parseOverrideCommand(`/codex-override ${sha40}   \u200B  太短  `), null)
-  assert.equal(parseOverrideCommand(`普通说明\n/codex-override ${sha40} 不在首行应忽略`), null)
+  assert.equal(parseOverrideCommand(`/codex-override ${sha40} 旧指令前缀已下线`), null)
+  assert.equal(parseOverrideCommand(`/pr-review-override ${sha40.slice(0, 12)} 短前缀不允许通过`), null)
+  assert.equal(parseOverrideCommand(`/pr-review-override ${sha40}   \u200B  太短  `), null)
+  assert.equal(parseOverrideCommand(`普通说明\n/pr-review-override ${sha40} 不在首行应忽略`), null)
 
   // 2. loadOverrideMaintainers: fail-closed 校验
   const tmpTrusted = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-override-maintainers-'))
@@ -4971,7 +4941,7 @@ exit 2
     {
       databaseId: 10,
       url: 'https://github.com/owner/mono/pull/798#issuecomment-10',
-      body: `/codex-override ${sha40} 第一条已核实误判依据说明`,
+      body: `/pr-review-override ${sha40} 第一条已核实误判依据说明`,
       createdAt: '2026-12-04T10:00:00Z',
       updatedAt: '2026-12-04T10:00:00Z',
       authorAssociation: 'OWNER',
@@ -4980,7 +4950,7 @@ exit 2
     {
       databaseId: 11,
       url: 'https://github.com/owner/mono/pull/798#issuecomment-11',
-      body: `/codex-override ${sha40} 机器人伪造指令应被拒绝`,
+      body: `/pr-review-override ${sha40} 机器人伪造指令应被拒绝`,
       createdAt: '2026-12-04T10:05:00Z',
       updatedAt: '2026-12-04T10:05:00Z',
       authorAssociation: 'OWNER',
@@ -4989,7 +4959,7 @@ exit 2
     {
       databaseId: 12,
       url: 'https://github.com/owner/mono/pull/798#issuecomment-12',
-      body: `/codex-override ${sha40} 第二条最新核实依据说明`,
+      body: `/pr-review-override ${sha40} 第二条最新核实依据说明`,
       createdAt: '2026-12-04T10:10:00Z',
       updatedAt: '2026-12-04T10:10:00Z',
       authorAssociation: 'OWNER',
@@ -5010,7 +4980,7 @@ exit 2
     {
       databaseId: 20,
       url: 'https://github.com/org/mono/pull/798#issuecomment-20',
-      body: `/codex-override ${sha40} 组织成员尝试直接豁免`,
+      body: `/pr-review-override ${sha40} 组织成员尝试直接豁免`,
       createdAt: '2026-12-04T10:00:00Z',
       updatedAt: '2026-12-04T10:00:00Z',
       authorAssociation: 'MEMBER',
@@ -5054,14 +5024,14 @@ exit 2
   assert.equal(
     selectLatestGateDecisionArtifact({
       artifacts: [
-        { id: 1, name: 'codex-review-findings', expired: false },
-        { id: 2, name: 'codex-gate-decision-attempt-1', expired: false },
-        { id: 3, name: 'codex-gate-decision-attempt-2', expired: false },
-        { id: 4, name: 'codex-gate-decision-attempt-4', expired: false }
+        { id: 1, name: 'pr-review-findings', expired: false },
+        { id: 2, name: 'pr-review-gate-decision-attempt-1', expired: false },
+        { id: 3, name: 'pr-review-gate-decision-attempt-2', expired: false },
+        { id: 4, name: 'pr-review-gate-decision-attempt-4', expired: false }
       ],
       runAttempt: 3
     })?.name,
-    'codex-gate-decision-attempt-2'
+    'pr-review-gate-decision-attempt-2'
   )
 
   // 5. validateGateOverrideDecision & renderConclusion: URL 正则防注入 + blocked 模板
@@ -5166,8 +5136,8 @@ exit 2
   commandResolveGateDecision({
     runtime: rtResolveFail,
     adapter: {
-      runJobs: () => [{ name: 'Codex review gate', conclusion: 'failure' }],
-      artifacts: () => [{ id: 1, name: 'codex-gate-decision-attempt-3', expired: false }]
+      runJobs: () => [{ name: 'PR review gate', conclusion: 'failure' }],
+      artifacts: () => [{ id: 1, name: 'pr-review-gate-decision-attempt-3', expired: false }]
     }
   })
   assert.equal(rtResolveFail.getOutputs().decision_artifact_name, '')
@@ -5180,14 +5150,14 @@ exit 2
   commandResolveGateDecision({
     runtime: rtResolveOk,
     adapter: {
-      runJobs: () => [{ name: 'Codex review gate', conclusion: 'success' }],
+      runJobs: () => [{ name: 'PR review gate', conclusion: 'success' }],
       artifacts: () => [
-        { id: 1, name: 'codex-gate-decision-attempt-2', expired: false },
-        { id: 2, name: 'codex-gate-decision-attempt-4', expired: false }
+        { id: 1, name: 'pr-review-gate-decision-attempt-2', expired: false },
+        { id: 2, name: 'pr-review-gate-decision-attempt-4', expired: false }
       ]
     }
   })
-  assert.equal(rtResolveOk.getOutputs().decision_artifact_name, 'codex-gate-decision-attempt-2')
+  assert.equal(rtResolveOk.getOutputs().decision_artifact_name, 'pr-review-gate-decision-attempt-2')
   // 7. 绑定审查生成时间：早于 meta.generated_at 的旧豁免不得放行重跑后的新 Block；缺失或非法 generated_at 必须 fail-closed
   assert.equal(
     evaluateOverrideComments({
@@ -5921,51 +5891,23 @@ exit 2
   }
 }
 
-// PR 1 零中断双名兼容回归：新旧产物名、新旧 job 名、新旧评论标记、新旧覆盖指令/决策产物前缀与错误日志前缀。
+// PR 2 收口回归：仅认新产物/新 job/新前缀，并保留对历史 <!-- codex-review-conclusion 评论标记的兼容识别。
 {
   const legacySha = '1234567890abcdef1234567890abcdef12345678'
   const curSha = 'fedcba0987654321fedcba0987654321fedcba09'
 
-  // 1. 双产物名：新产物 pr-review-findings 优先，缺省回退 codex-review-findings，并返回 artifactName
-  const preferNew = findReusableRun({
-    adapter: {
-      runs: () => [{ id: 101, name: 'CI', head_sha: curSha, conclusion: 'success' }],
-      artifacts: () => [
-        { id: 1, name: 'codex-review-findings' },
-        { id: 2, name: 'pr-review-findings' }
-      ]
-    },
-    headSha: curSha,
-    currentRunId: '200'
-  })
-  assert.deepEqual(preferNew, { runId: '101', artifactId: 2, artifactName: 'pr-review-findings' })
-
-  const fallbackLegacy = findReusableRun({
-    adapter: {
-      runs: () => [{ id: 102, name: 'CI', head_sha: curSha, conclusion: 'success' }],
-      artifacts: () => [{ id: 3, name: 'codex-review-findings' }]
-    },
-    headSha: curSha,
-    currentRunId: '200'
-  })
-  assert.deepEqual(fallbackLegacy, { runId: '102', artifactId: 3, artifactName: 'codex-review-findings' })
-
-  // 2. 双 job 名：PR review / PR review gate 与 Codex review / Codex review gate 均可识别
-  const reuseNewJobNames = findReusableRun({
-    adapter: {
-      runs: () => [{ id: 103, name: 'CI', head_sha: curSha, conclusion: 'failure' }],
-      runJobs: () => [
-        { name: 'fast-check', conclusion: 'success' },
-        { name: 'check', conclusion: 'failure' },
-        { name: 'PR review', conclusion: 'success' },
-        { name: 'PR review gate', conclusion: 'success' }
-      ],
-      artifacts: () => [{ id: 4, name: 'pr-review-findings' }]
-    },
-    headSha: curSha,
-    currentRunId: '200'
-  })
-  assert.deepEqual(reuseNewJobNames, { runId: '103', artifactId: 4, artifactName: 'pr-review-findings' })
+  assert.equal(
+    findReusableRun({
+      adapter: {
+        runs: () => [{ id: 102, name: 'CI', head_sha: curSha, conclusion: 'success' }],
+        artifacts: () => [{ id: 3, name: 'codex-review-findings' }]
+      },
+      headSha: curSha,
+      currentRunId: '200'
+    }),
+    null,
+    'legacy codex-review-findings artifact must no longer be reused after phase 2'
+  )
 
   const priorNewMarkerAndJob = findPriorReviewRun({
     adapter: {
@@ -5981,7 +5923,7 @@ exit 2
         { name: 'fast-check', conclusion: 'success' },
         { name: 'PR review', conclusion: 'success' }
       ],
-      artifacts: () => [{ name: 'codex-review-findings' }]
+      artifacts: () => [{ name: 'pr-review-findings' }]
     },
     pullNumber: 88,
     headSha: curSha,
@@ -5989,35 +5931,47 @@ exit 2
   })
   assert.deepEqual(priorNewMarkerAndJob, {
     runId: '104',
-    headSha: legacySha,
-    artifactName: 'codex-review-findings'
+    headSha: legacySha
   })
 
-  // 3. 双覆盖指令与双决策产物前缀
-  assert.deepEqual(parseOverrideCommand(`/pr-review-override ${curSha} 经源码核实为误判原因说明`), {
-    sha: curSha,
-    reason: '经源码核实为误判原因说明'
+  // 历史评论 marker <!-- codex-review-conclusion 仍可被识别用于增量基线回溯
+  const priorLegacyMarker = findPriorReviewRun({
+    adapter: {
+      listComments: () => [
+        {
+          user: { login: 'github-actions[bot]' },
+          body: `<!-- codex-review-conclusion sha=${legacySha} status=reviewed blocks=0 -->`
+        }
+      ],
+      pulls: () => [{ number: 88 }],
+      runs: () => [{ id: 105, name: 'CI', head_sha: legacySha, pull_requests: [] }],
+      runJobs: () => [
+        { name: 'fast-check', conclusion: 'success' },
+        { name: 'PR review', conclusion: 'success' }
+      ],
+      artifacts: () => [{ name: 'pr-review-findings' }]
+    },
+    pullNumber: 88,
+    headSha: curSha,
+    currentRunId: 200
   })
-  assert.deepEqual(parseOverrideCommand(`/codex-override ${curSha} 兼容旧覆盖指令原因说明`), {
-    sha: curSha,
-    reason: '兼容旧覆盖指令原因说明'
+  assert.deepEqual(priorLegacyMarker, {
+    runId: '105',
+    headSha: legacySha
   })
+
   assert.equal(
     selectLatestGateDecisionArtifact({
-      artifacts: [
-        { id: 1, name: 'codex-gate-decision-attempt-1', expired: false },
-        { id: 2, name: 'pr-review-gate-decision-attempt-2', expired: false }
-      ],
+      artifacts: [{ id: 1, name: 'codex-gate-decision-attempt-1', expired: false }],
       runAttempt: 2
-    })?.name,
-    'pr-review-gate-decision-attempt-2'
+    }),
+    null,
+    'legacy codex-gate-decision-attempt-* artifact must no longer be selected after phase 2'
   )
-
-  // 4. 双错误日志前缀
-  assert.equal(firstModelErrorLine('2026-12-12T01:02:03.000Z PR_REVIEW_DIRECT_ERROR: upstream 503'), 'upstream 503')
   assert.equal(
     firstModelErrorLine('2026-12-12T01:02:03.000Z CODEX_DIRECT_ERROR: legacy upstream 502'),
-    'legacy upstream 502'
+    '',
+    'legacy CODEX_DIRECT_ERROR prefix must no longer match after phase 2'
   )
 }
 

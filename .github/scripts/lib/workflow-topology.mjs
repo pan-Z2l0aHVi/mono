@@ -3,11 +3,8 @@ export const REQUIRED_CONTEXT = 'check'
 export const FAST_CHECK_JOB_NAME = 'fast-check'
 // 防雪崩忙碌判定要看的审查链 check run 名；与 ci.yml 两条 job 的 name 一致，
 // gate 升 required 后 review/gate 在途同样代表审查证据未落定。
-export const PR_REVIEW_JOB_NAME = 'Codex review'
-export const PR_REVIEW_GATE_JOB_NAME = 'Codex review gate'
-// PR 1→PR 2 切换窗口期共享双名单：确保 main 上 PR 1 脚本与 PR 2 新 job 名无缝衔接，PR 2 收口为单新名。
-export const PR_REVIEW_JOB_NAMES = Object.freeze(['PR review', 'Codex review'])
-export const PR_REVIEW_GATE_JOB_NAMES = Object.freeze(['PR review gate', 'Codex review gate'])
+export const PR_REVIEW_JOB_NAME = 'PR review'
+export const PR_REVIEW_GATE_JOB_NAME = 'PR review gate'
 
 // 允许触发 pr-auto-update-queue.yml 自动合并状态收敛的 PR workflow 路径白名单（唯一权威定义，见 ADR-0011）。
 // 使用仓库内路径而非 display name，防止 PR 分支新增同名 workflow 冒充触发源。
@@ -286,7 +283,7 @@ export function prReviewDirectEnvViolations(stepText) {
     }
   }
   for (const key of Object.keys(PR_REVIEW_DIRECT_REVIEW_ENV)) {
-    if (!seen.has(key)) violations.push({ key, found: 'missing', expected: 'declared in codex-review step env' })
+    if (!seen.has(key)) violations.push({ key, found: 'missing', expected: 'declared in pr-review step env' })
   }
   return violations
 }

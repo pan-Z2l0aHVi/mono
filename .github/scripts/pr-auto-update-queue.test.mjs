@@ -120,7 +120,7 @@ function makePr(number, overrides = {}) {
     [behindRunning.head.sha]: {
       check_runs: [
         { name: 'check', status: 'completed', conclusion: 'success' },
-        { name: 'Codex review', status: 'in_progress', conclusion: null }
+        { name: 'PR review', status: 'in_progress', conclusion: null }
       ]
     }
   })
@@ -134,9 +134,9 @@ function makePr(number, overrides = {}) {
 }
 
 {
-  // gate 升 required 后，审查链的 Codex review / Codex review gate 在途同样不抢跑：
+  // gate 升 required 后，审查链的 PR review / PR review gate 在途同样不抢跑：
   // check 已绿但 gate 还在跑时 update-branch 会取消在途审查并反复全量重跑。gate 缺席（旧 CI 定义）不视为忙碌。
-  for (const runningName of ['fast-check', 'Codex review', 'Codex review gate', 'PR review', 'PR review gate']) {
+  for (const runningName of ['fast-check', 'PR review', 'PR review gate']) {
     const reviewingHead = makePr(11, { mergeable_state: 'blocked' })
     const behindPr = makePr(10, { mergeable_state: 'behind' })
     const decision = selectNextPrToUpdate([reviewingHead, behindPr], {
@@ -162,8 +162,8 @@ function makePr(number, overrides = {}) {
     [behindPr.head.sha]: {
       check_runs: [
         { name: 'check', status: 'completed', conclusion: 'success' },
-        { name: 'Codex review', status: 'completed', conclusion: 'success' },
-        { name: 'Codex review gate', status: 'completed', conclusion: 'success' }
+        { name: 'PR review', status: 'completed', conclusion: 'success' },
+        { name: 'PR review gate', status: 'completed', conclusion: 'success' }
       ]
     }
   })
