@@ -366,20 +366,16 @@ class WailsLibraryRuntime implements LibraryRuntime {
     openExternal: async (target: string) => {
       await OSService.OpenExternal(target)
     },
-    openWebPreview: async (url: string, title?: string, resourceId?: string) => {
+    openWebPreview: async (url: string, title?: string) => {
       if (!this.isAvailable) {
         window.open(url, '_blank', 'noopener,noreferrer')
         return
       }
-      await OSService.OpenWebPreview(url, title ?? '', resourceId ?? '')
+      await OSService.OpenWebPreview(url, title ?? '')
     },
-    notifyWebPreviewFocusedResource: async (resourceId: string) => {
-      if (!this.isAvailable || !resourceId) return
-      await OSService.NotifyWebPreviewFocusedResource(resourceId)
-    },
-    closeWebPreviewIfUnpinned: async () => {
+    closeWebPreview: async () => {
       if (!this.isAvailable) return
-      await OSService.CloseWebPreviewIfUnpinned()
+      await OSService.CloseWebPreview()
     },
     setWallpaper: async (location: string, remote: boolean) => {
       await OSService.SetWallpaper(location, remote)

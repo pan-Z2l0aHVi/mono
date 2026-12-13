@@ -19,6 +19,7 @@ import {
 } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import {
   DEFAULT_TAG_CLASS,
+  fileExtension,
   fileManagerIcon,
   fileManagerLabel,
   formatDate,
@@ -206,5 +207,22 @@ describe('library presentation', () => {
     expect(formatBatchTimeEstimate(500)).toBe('预计需要约 10 秒')
     expect(formatBatchTimeEstimate(1000)).toBe('预计需要约 20 秒')
     expect(formatBatchTimeEstimate(5878)).toBe('预计需要约 2 分钟')
+  })
+
+  it('fileExtension 剥离 URL query/hash，避免把超长参数当成扩展名', () => {
+    expect(
+      fileExtension(
+        'https://cdn.example.com/media/clip.mp4?acctoken=ZMU4YJRMOTDMOTKXN2ZIZDLJNDAZM2VMOTYZN2VINGEXNWM0#t=10'
+      )
+    ).toBe('MP4')
+    expect(fileExtension('https://api.example.com/stream?file=video.mp4&acctoken=ZMU4YJRMOTDMOTKXN2ZIZDLJNDAZ')).toBe(
+      ''
+    )
+    expect(fileExtension('https://pan-z2l0ahvi.github.io/mono/react-web-ui-demo/components/dropdown')).toBe('')
+    expect(fileExtension('https://example.com')).toBe('')
+    expect(fileExtension('/Users/demo/archive/movie.mkv')).toBe('MKV')
+    expect(fileExtension('C:\\Media\\photo.webp')).toBe('WEBP')
+    expect(fileExtension('/Users/demo/.gitignore')).toBe('')
+    expect(fileExtension('/Users/demo/trailing.')).toBe('')
   })
 })

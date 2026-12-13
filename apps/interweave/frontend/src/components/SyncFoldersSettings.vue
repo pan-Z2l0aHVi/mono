@@ -470,7 +470,7 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
         <div v-if="hasRecoverySection(folder)" class="flex flex-wrap items-center justify-between gap-2" @click.stop>
           <p
             v-if="folder.last_error && folder.status !== 'active'"
-            class="m-0 min-w-0 flex-1 text-xs text-(--wui-color-danger)"
+            class="m-0 min-w-0 flex-1 wrap-anywhere text-xs text-(--wui-color-danger)"
           >
             {{ folder.last_error }}
           </p>

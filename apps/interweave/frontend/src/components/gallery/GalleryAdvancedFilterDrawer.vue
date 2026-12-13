@@ -266,7 +266,8 @@ function handleTagClick(tag: string) {
                     type="button"
                     :aria-pressed="tagAriaPressed(tag)"
                     :aria-label="tagAriaLabel(tag)"
-                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border-0 px-2.5 py-1 text-xs font-medium transition-colors"
+                    :title="tag"
+                    class="inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-full border-0 px-2.5 py-1 text-xs font-medium transition-colors"
                     :class="
                       includeTags.includes(tag)
                         ? 'bg-(--wui-color-accent) text-(--wui-color-on-accent)'
@@ -283,7 +284,7 @@ function handleTagClick(tag: string) {
                       :class="tagDotClass(tag)"
                       aria-hidden="true"
                     />
-                    <span>{{ excludeTags.includes(tag) ? `− ${tag}` : `#${tag}` }}</span>
+                    <span class="min-w-0 truncate">{{ excludeTags.includes(tag) ? `− ${tag}` : `#${tag}` }}</span>
                   </button>
                 </div>
                 <span v-else-if="allTagNames.length > 0" class="text-xs text-(--wui-color-text-secondary)">
@@ -321,7 +322,8 @@ function handleTagClick(tag: string) {
               v-for="fmt in availableFormats"
               :key="fmt"
               type="button"
-              class="cursor-pointer rounded-full border-0 px-2.5 py-1 font-mono text-xs font-medium uppercase transition-colors"
+              :title="`.${fmt}`"
+              class="min-w-0 max-w-full truncate cursor-pointer rounded-full border-0 px-2.5 py-1 font-mono text-xs font-medium uppercase transition-colors"
               :class="
                 selectedFormats.includes(fmt)
                   ? 'bg-(--wui-color-accent) text-(--wui-color-on-accent)'

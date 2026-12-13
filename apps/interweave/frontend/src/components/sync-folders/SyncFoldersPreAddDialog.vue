@@ -114,15 +114,16 @@ function confirmAddFolder() {
             <label
               v-for="sub in renderedPendingPrescan.subdirs"
               :key="sub.rel_path"
-              class="flex items-center justify-between gap-2 py-0.5 text-sm"
+              class="flex min-w-0 items-center justify-between gap-2 py-0.5 text-sm"
             >
               <web-ui-checkbox
+                class="min-w-0 flex-1"
                 :checked="!excludedSubdirPaths.has(sub.rel_path)"
                 @change="togglePreAddSubdir(sub.rel_path, $event)"
               >
-                {{ sub.name }}
+                <span class="block min-w-0 truncate" :title="sub.name">{{ sub.name }}</span>
               </web-ui-checkbox>
-              <span :class="[metadataLabelClass, 'tabular-nums']">{{ sub.file_count }} 个文件</span>
+              <span :class="[metadataLabelClass, 'shrink-0 tabular-nums']">{{ sub.file_count }} 个文件</span>
             </label>
           </div>
         </OverlayScrollbarsComponent>

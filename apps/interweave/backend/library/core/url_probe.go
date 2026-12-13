@@ -30,6 +30,11 @@ type URLHeaderProber interface {
 	GetStreamWithMeta(ctx context.Context, targetURL string) (remote.StreamResult, error)
 }
 
+// URLSPARedirectProber 是可选接口：当 URL 返回 HTTP 404 时检测其是否为静态托管 SPA 跳转页。
+type URLSPARedirectProber interface {
+	ProbeSPARedirectHTML(ctx context.Context, targetURL string) (contentType string, ok bool)
+}
+
 // PendingURLThumbnailAllowedKind 判断给定资源类型是否允许走待预览 URL 后端缩略图链路。
 func PendingURLThumbnailAllowedKind(kind storage.ResourceKind) bool {
 	return kind == storage.ResourceKindImage ||
@@ -360,8 +365,18 @@ func (p *pendingURLProber) runProbe(probeCtx context.Context, location string) (
 	res, err := p.prober.GetStreamWithMeta(probeCtx, location)
 	if err != nil {
 		var statusErr *remote.HTTPStatusError
-		if errors.As(err, &statusErr) && statusErr.StatusCode == http.StatusTooManyRequests {
-			p.record429Cooldown(host, statusErr.RetryAfter)
+		if errors.As(err, &statusErr) {
+			if statusErr.StatusCode == http.StatusTooManyRequests {
+				p.record429Cooldown(host, statusErr.RetryAfter)
+			} else if statusErr.StatusCode == http.StatusNotFound {
+				if spaProber, ok := p.prober.(URLSPARedirectProber); ok {
+					if ct, resolved := spaProber.ProbeSPARedirectHTML(probeCtx, location); resolved {
+						kind, thumbAllowed := PendingURLThumbnailKindForContentType(location, ct)
+						p.storeCache(location, kind, thumbAllowed, p.deterministicTTL)
+						return kind, thumbAllowed
+					}
+				}
+			}
 		}
 		// 仅由调用方主动取消（如关闭导入弹窗）触发的 context.Canceled 不写负缓存。
 		if !(errors.Is(err, context.Canceled) && errors.Is(probeCtx.Err(), context.Canceled)) {

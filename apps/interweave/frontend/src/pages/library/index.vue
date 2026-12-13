@@ -273,9 +273,7 @@ const {
 })
 // 标题与描述遵循同一判据，避免筛选无结果或服务未连接时出现自相矛盾的空态文案。
 useWebPreviewSync({
-  activeResourceId,
-  closeTriggers: [previewOpen, detailOpen, selectionMode],
-  containerRef: contentRef
+  closeTriggers: [previewOpen, detailOpen, selectionMode]
 })
 
 const emptyTitle = computed(() => {
@@ -353,7 +351,7 @@ function previewResource(resource: ResourceView) {
   if (webTarget) {
     previewOpen.value = false
     if (detailOpen.value) setDetailOpen(false)
-    void openWebPreview(webTarget.url, webTarget.title, resource.id)
+    void openWebPreview(webTarget.url, webTarget.title)
     return
   }
   if (previewOpen.value && detailOpen.value) {

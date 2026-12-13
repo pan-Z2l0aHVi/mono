@@ -285,7 +285,7 @@ const copyAnnouncement = () => (copied.value === 'idle' ? '' : copyLabel())
           v-if="collapsible"
           :open="expanded"
           :peek="`${PEEK_HEIGHT}px`"
-          class="rounded-b-[var(--codeblock-radius)] [--wui-collapse-peek-edge-color:transparent] [--wui-collapse-peek-edge-ratio:0.6]"
+          class="rounded-b-[var(--codeblock-radius)] [--wui-collapse-peek-edge-color:var(--wui-color-surface-glass)] [--wui-collapse-peek-edge-ratio:0.6]"
           @click="expandFromPeek()"
         >
           <OverlayScrollbarsComponent

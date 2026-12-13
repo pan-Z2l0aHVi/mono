@@ -119,7 +119,7 @@ watch(
     const src = props.source
     targetType.value = src?.type === 'url' ? SourceType.SourceTypeURL : SourceType.SourceTypeFile
     filePath.value = ''
-    urlDraft.value = src?.type === 'url' && src.location ? src.location : ''
+    urlDraft.value = ''
     titleDraft.value = props.resource?.title ?? ''
     tagsDraft.value = (props.resource?.tags ?? []).map(tag => tag.name)
     editingTitle.value = false
@@ -552,18 +552,18 @@ function handleSecondaryAction() {
 
         <div
           v-if="hasConflicts"
-          class="grid gap-2 rounded-xl border border-[#b45309]/25 bg-[#b45309]/[0.07] p-3 text-xs leading-5 dark:border-[#fcd34d]/25 dark:bg-[#fcd34d]/[0.08]"
+          class="grid min-w-0 gap-2 rounded-xl border border-[#b45309]/25 bg-[#b45309]/[0.07] p-3 text-xs leading-5 dark:border-[#fcd34d]/25 dark:bg-[#fcd34d]/[0.08]"
           role="alert"
         >
           <div class="flex items-center gap-1.5 font-medium text-[#92400e] dark:text-[#fcd34d]">
             <web-ui-icon :icon="lucideTriangleAlert" :size="15" />
             <span>该来源已关联至其他资源</span>
           </div>
-          <ul class="m-0 grid list-none gap-1 p-0 text-(--wui-color-text)">
+          <ul class="m-0 grid min-w-0 list-none gap-1 p-0 text-(--wui-color-text)">
             <li
               v-for="item in deduplicatedConflicts"
               :key="item.resourceId"
-              class="truncate font-medium"
+              class="min-w-0 truncate font-medium"
               :title="item.title"
             >
               · {{ item.title }}

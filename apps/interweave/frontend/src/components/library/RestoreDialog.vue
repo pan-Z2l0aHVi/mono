@@ -368,7 +368,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
     @open-change="!$event.detail.open && session.closeCandidates()"
   >
     <span slot="header">选择找回的文件</span>
-    <p v-if="renderedCandidateItem" class="mt-0 mb-3 text-xs text-(--wui-color-text-secondary)">
+    <p v-if="renderedCandidateItem" class="mt-0 mb-3 min-w-0 wrap-anywhere text-xs text-(--wui-color-text-secondary)">
       为「{{ renderedCandidateItem.resourceTitle }}」选择匹配的文件
     </p>
     <ul v-if="renderedCandidateItem" class="m-0 flex list-none flex-col gap-2 p-0">
@@ -397,7 +397,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
               >
             </strong>
             <span class="block wrap-anywhere text-xs text-(--wui-color-text-secondary)">{{ candidate.path }}</span>
-            <span class="block text-xs text-(--wui-color-text-secondary)"
+            <span class="block min-w-0 wrap-anywhere text-xs text-(--wui-color-text-secondary)"
               ><MonoDigits :text="formatSize(candidate.size)" whole /> ·
               <span><MonoDigits :text="formatDate(candidate.modifiedAt)" /></span>
               · {{ formatListJoin(candidate.matchReasons.map(formatMatchReason)) }}</span
@@ -436,7 +436,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
         <li
           v-for="conflict in conflictPrompt.conflicts"
           :key="conflict.source_id"
-          class="py-1 not-last:border-b not-last:border-(--interweave-divider)"
+          class="min-w-0 py-1 wrap-anywhere not-last:border-b not-last:border-(--interweave-divider)"
         >
           {{ conflict.resource_title || conflict.location }}
         </li>
