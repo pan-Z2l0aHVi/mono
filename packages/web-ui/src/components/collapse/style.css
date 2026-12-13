@@ -199,6 +199,11 @@
   z-index: 1;
 }
 
+.wui-collapse-track[data-wui-peek] .wui-collapse-inner.wui-glow::before {
+  backdrop-filter: none;
+  mask-image: none;
+}
+
 .wui-collapse-track[data-wui-peek] .wui-collapse-inner.wui-glow::after {
   mask-image: linear-gradient(
     to bottom,

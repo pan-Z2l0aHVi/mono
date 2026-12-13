@@ -247,6 +247,9 @@ describe('WebUiCollapse 组件（浏览器）', () => {
     await el.updateComplete
 
     const inner = queryInner(el)
+    const scrim = getComputedStyle(inner, '::before')
+    expect(scrim.backdropFilter, 'peek 色罩伪元素不应叠加共享 .wui-glow::before 轻模糊').toBe('none')
+    expect(scrim.maskImage, 'peek 色罩伪元素不应受共享 .wui-glow::before 径向遮罩裁剪').toBe('none')
     const overlay = getComputedStyle(inner, '::after')
     expect(overlay.content, '晕染伪元素不存在，背后画面无从模糊').not.toBe('none')
     expect(overlay.backdropFilter, '晕染层没有背景模糊').not.toBe('none')
