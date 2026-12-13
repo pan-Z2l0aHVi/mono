@@ -7,15 +7,10 @@ import { ifDefined } from 'lit/directives/if-defined.js'
 
 import glass from '@/classes/glass.css?inline'
 import { lucideMinus, lucidePlus } from '@/icons'
-import { type FieldVariant, normalizeFieldVariant, syncFieldVariantAttribute } from '@/shared/field-variant'
-import {
-  FormAssociated,
-  defineFormAssociation,
-  forwardInputValidity,
-  FormAssociationController
-} from '@/shared/form-association'
+import { type FieldVariant, setFieldVariant } from '@/shared/field-variant'
+import { FormAssociated, FormAssociationController, forwardInputValidity } from '@/shared/form-association'
 import { createFieldId } from '@/shared/form-association/field-id'
-import { defineLabelledbyBridge } from '@/shared/labelledby-bridge'
+import { LabelledbyController } from '@/shared/labelledby-bridge'
 import { resolveBuiltinLabel } from '@/shared/locale/builtin-labels'
 import { normalizeNumber } from '@/shared/normalize'
 
@@ -41,13 +36,9 @@ export class WebUiInputNumber extends FormAssociated(LitElement) {
     return this._variant
   }
   set variant(v: string) {
-    const normalized = normalizeFieldVariant(v)
-    if (this._variant !== normalized) {
-      const old = this._variant
-      this._variant = normalized
-      this.requestUpdate('variant', old)
-    }
-    syncFieldVariantAttribute(this, v, normalized)
+    setFieldVariant(this, this._variant, v, next => {
+      this._variant = next
+    })
   }
   private _variant: FieldVariant = 'glass'
   @property({ type: String, attribute: 'aria-label' }) override ariaLabel: string | null = null
@@ -94,10 +85,10 @@ export class WebUiInputNumber extends FormAssociated(LitElement) {
   private _precision = 0
   private _precisionWasSet = false
   private readonly _fieldId = createFieldId('web-ui-input-number')
-  private readonly _labelledby = defineLabelledbyBridge().make({
-    host: this,
+  // 用元素引用跨过 ShadowRoot，让浏览器按当前文本与样式计算名称；字符串回退兼容旧浏览器。
+  private readonly _labelledby = new LabelledbyController(this, {
     getIdRefs: () => this.ariaLabelledby,
-    onChange: () => this.requestUpdate()
+    getTarget: () => this.shadowRoot?.querySelector('input') ?? null
   })
 
   @property({ type: Number, reflect: true })
@@ -161,8 +152,7 @@ export class WebUiInputNumber extends FormAssociated(LitElement) {
     return this.value >= this._max
   }
 
-  private readonly _formAssociation = defineFormAssociation<number>({
-    host: this,
+  private readonly _formAssociation = new FormAssociationController<number>(this, {
     getState: () => this.value,
     setState: value => {
       this.value = value
@@ -174,32 +164,18 @@ export class WebUiInputNumber extends FormAssociated(LitElement) {
       const value = Number(state)
       if (Number.isFinite(value)) this.value = value
     },
-    syncValidity: () => this._syncValidity()
-  }).make()
-
-  private readonly _formAssociationController = new FormAssociationController(this, this._formAssociation)
+    syncValidity: () => this._syncValidity(),
+    reflectFormDisabled: true
+  })
 
   override connectedCallback() {
     super.connectedCallback()
     this.requestUpdate()
   }
 
-  override formDisabledCallback(disabled: boolean) {
-    super.formDisabledCallback(disabled)
-    this.toggleAttribute('data-form-disabled', disabled)
-  }
-
   override updated() {
-    this._labelledby.sync()
-    // 用元素引用跨过 ShadowRoot，让浏览器按当前文本与样式计算名称；字符串回退兼容旧浏览器。
-    this._labelledby.syncTarget(this.shadowRoot?.querySelector('input') ?? null)
     this._syncValidity()
     this.toggleAttribute('focused', this._focused)
-  }
-
-  override disconnectedCallback() {
-    this._labelledby.disconnect()
-    super.disconnectedCallback()
   }
 
   private _syncValidity() {

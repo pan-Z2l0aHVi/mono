@@ -10,7 +10,7 @@ import glass from '@/classes/glass.css?inline'
 import { lucideLoaderCircle } from '@/icons'
 import { installPointerFocusSuppression } from '@/shared/focus/pointer-focus'
 import { clearPressedPointerOutside, markPressedPointerOutside } from '@/shared/focus/pointer-hover'
-import { FormAssociated, defineFormAssociation, FormAssociationController } from '@/shared/form-association'
+import { FormAssociated, FormAssociationController } from '@/shared/form-association'
 import { buttonGroupContextKey, defineGroupManaged, type ButtonGroupContext } from '@/shared/group-management'
 import { normalizeLiteral } from '@/shared/normalize'
 
@@ -77,16 +77,7 @@ export class WebUiButton extends FormAssociated(LitElement) {
    * button 不贡献表单值，接 shared form-association 只为拿 ElementInternals 与原生禁用回调：
    * 禁用态由浏览器在宿主 disabled 反射时同步回报，自己镜像一份会漏掉更新时机。
    */
-  private readonly _formAssociation = defineFormAssociation<null>({
-    host: this,
-    getState: () => null,
-    setState: () => {},
-    getFormValue: () => null,
-    getFormState: () => null,
-    restoreState: () => {}
-  }).make()
-
-  private readonly _formAssociationController = new FormAssociationController(this, this._formAssociation)
+  private readonly _formAssociation = new FormAssociationController(this)
 
   private get _isDisabled(): boolean {
     return this.disabled || this.loading || this._formAssociation.isFormDisabled()

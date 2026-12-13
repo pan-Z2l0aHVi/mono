@@ -1,4 +1,5 @@
 import { definePlugin } from '@greypan/js-kit'
+import type { ReactiveController, ReactiveControllerHost } from 'lit'
 
 type LabelledbyRoot = Document | ShadowRoot
 
@@ -539,4 +540,47 @@ export function defineLabelledbyBridge() {
       disconnect
     }
   })
+}
+
+export interface LabelledbyControllerOptions {
+  readonly getIdRefs: () => string | null | undefined
+  /** 可选：宿主更新后自动调用原生 `ariaLabelledByElements` 绑定目标。 */
+  readonly getTarget?: () => Element | null
+  readonly onChange?: () => void
+}
+
+/** 把 `defineLabelledbyBridge` 接入 Lit 生命周期，组件无需手工在 connected/updated/disconnected 接线。 */
+export class LabelledbyController implements ReactiveController {
+  private readonly _bridge: LabelledbyBridgeApi
+
+  constructor(
+    host: HTMLElement & ReactiveControllerHost,
+    private readonly options: LabelledbyControllerOptions
+  ) {
+    this._bridge = defineLabelledbyBridge().make({
+      host,
+      getIdRefs: options.getIdRefs,
+      onChange: options.onChange ?? (() => host.requestUpdate())
+    })
+    host.addController(this)
+  }
+
+  hostConnected() {
+    this._bridge.sync()
+  }
+
+  hostUpdated() {
+    this._bridge.sync()
+    if (this.options.getTarget) {
+      this._bridge.syncTarget(this.options.getTarget())
+    }
+  }
+
+  hostDisconnected() {
+    this._bridge.disconnect()
+  }
+
+  getText(): string {
+    return this._bridge.getText()
+  }
 }

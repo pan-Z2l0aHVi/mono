@@ -9,9 +9,9 @@ import overlayMotion from '@/assets/overlay-motion.css?inline'
 import glass from '@/classes/glass.css?inline'
 import type { WebUiOption } from '@/components/option'
 import { type ComboboxSessionApi, defineComboboxSession } from '@/shared/combobox-session'
-import { type FieldVariant, normalizeFieldVariant, syncFieldVariantAttribute } from '@/shared/field-variant'
-import { FormAssociated, defineFormAssociation, FormAssociationController } from '@/shared/form-association'
-import { defineLabelledbyBridge } from '@/shared/labelledby-bridge'
+import { type FieldVariant, setFieldVariant } from '@/shared/field-variant'
+import { FormAssociated, FormAssociationController } from '@/shared/form-association'
+import { LabelledbyController } from '@/shared/labelledby-bridge'
 import { normalizeLiteral } from '@/shared/normalize'
 import { FLOATING_PLACEMENTS } from '@/shared/overlay/placement-props'
 import { MENU_ITEM_OVERLAY_VARIABLES, type OverlayContainer } from '@/shared/overlay/portal'
@@ -79,13 +79,9 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
     return this._variant
   }
   set variant(v: string) {
-    const normalized = normalizeFieldVariant(v)
-    if (this._variant !== normalized) {
-      const old = this._variant
-      this._variant = normalized
-      this.requestUpdate('variant', old)
-    }
-    syncFieldVariantAttribute(this, v, normalized)
+    setFieldVariant(this, this._variant, v, next => {
+      this._variant = next
+    })
   }
   private _variant: FieldVariant = 'glass'
   @property({ type: Boolean, reflect: true }) disabled = false
@@ -166,8 +162,7 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
     if (old !== value) this.requestUpdate('selectedValue', old)
   }
 
-  private readonly _formAssociation = defineFormAssociation<string>({
-    host: this,
+  private readonly _formAssociation = new FormAssociationController<string>(this, {
     initialize: () => {
       // 同步 HTML 属性中预设的 value，补全访问器模式不处理 attribute 反射。
       const attrValue = this.getAttribute('value')
@@ -182,10 +177,9 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
     restoreState: state => {
       if (typeof state === 'string') this.value = state
     },
-    syncValidity: () => this._syncValidity()
-  }).make()
-
-  private readonly _formAssociationController = new FormAssociationController(this, this._formAssociation)
+    syncValidity: () => this._syncValidity(),
+    onDisabledChange: () => this._session.syncDisabled()
+  })
 
   private get _isDisabled(): boolean {
     return this.disabled || this._formAssociation.isFormDisabled()
@@ -199,10 +193,8 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
 
   private static _nextInstanceId = 0
   private readonly _idPrefix = `web-ui-autocomplete-${++WebUiAutocomplete._nextInstanceId}`
-  private readonly _labelledby = defineLabelledbyBridge().make({
-    host: this,
-    getIdRefs: () => this.ariaLabelledby,
-    onChange: () => this.requestUpdate()
+  private readonly _labelledby = new LabelledbyController(this, {
+    getIdRefs: () => this.ariaLabelledby
   })
   private readonly _a11yOptionIds = new WeakMap<WebUiOption, string>()
   private _nextA11yOptionId = 0
@@ -387,7 +379,6 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
     // 宿主可能被上层 overlay portal 迁移（断开重连）：shadow 内的包装 div 仍在，重新绑定委托监听
     this._trigger.bind()
     this._session.connect()
-    this._labelledby.sync()
     this.addEventListener('keydown', this._onKeydown)
   }
 
@@ -420,7 +411,6 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
 
   override disconnectedCallback() {
     super.disconnectedCallback()
-    this._labelledby.disconnect()
     this._trigger.dispose()
     this.removeEventListener('keydown', this._onKeydown)
     this._session.disconnect()
@@ -452,14 +442,8 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
     this.toggleAttribute('focused', this._focused)
     this._syncOpenAttribute()
     this._session.syncInert()
-    this._labelledby.sync()
     this._syncValidity()
     this._session.syncOpenWithContent()
-  }
-
-  override formDisabledCallback(disabled: boolean) {
-    this._formAssociation.setDisabled(disabled)
-    this._session.syncDisabled()
   }
 
   private _syncValidity() {

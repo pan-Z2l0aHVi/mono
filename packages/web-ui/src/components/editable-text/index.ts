@@ -3,7 +3,7 @@ import { customElement, property, query, state } from 'lit/decorators.js'
 import { classMap } from 'lit/directives/class-map.js'
 import { ifDefined } from 'lit/directives/if-defined.js'
 
-import { FormAssociated, defineFormAssociation, FormAssociationController } from '@/shared/form-association'
+import { FormAssociated, FormAssociationController } from '@/shared/form-association'
 import { createFieldId } from '@/shared/form-association/field-id'
 import { scrollbarStyle } from '@/shared/scrollbar'
 
@@ -175,8 +175,7 @@ export class WebUiEditableText extends FormAssociated(LitElement) {
     return this.disabled || this._formAssociation.isFormDisabled()
   }
 
-  private readonly _formAssociation = defineFormAssociation<string>({
-    host: this,
+  private readonly _formAssociation = new FormAssociationController<string>(this, {
     getState: () => this._value,
     setState: value => {
       this.value = value
@@ -186,9 +185,7 @@ export class WebUiEditableText extends FormAssociated(LitElement) {
     restoreState: state => {
       if (typeof state === 'string') this.value = state
     }
-  }).make()
-
-  private readonly _formAssociationController = new FormAssociationController(this, this._formAssociation)
+  })
 
   constructor() {
     super()
