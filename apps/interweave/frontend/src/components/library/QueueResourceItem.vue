@@ -3,9 +3,7 @@ import type { WebUiEditableText, WebUiEvent } from '@greypan/web-ui'
 import { lucidePenLine, lucideTags, octiconTrash16 } from '@greypan/web-ui/icons'
 import type { ComponentPublicInstance } from 'vue'
 
-import type { ResourceSourceView, TagColor } from '@/stores/library'
-
-import type { ResourceKind } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import type { ResourceKind, ResourceSourceView, TagColor } from '@/stores/library'
 
 import { resourceDialogRowClass } from './resourceDialogStyles'
 import ResourceTag from './ResourceTag.vue'

@@ -74,10 +74,9 @@ const editTagsOpen = ref(false)
 let nameEditorEl: WebUiEditableText | null = null
 let renameButtonEl: HTMLElement | null = null
 
-const renameFocus = useEditorFocusRestore<string>({
-  isEditing: () => editingTitle.value,
-  getTarget: () => renameButtonEl,
-  restoreFocus: el => el.focus()
+useEditorFocusRestore(() => (editingTitle.value ? 'replace-preview' : null), {
+  heldFocus: () => Boolean(nameEditorEl) && document.activeElement === nameEditorEl,
+  target: () => renameButtonEl
 })
 
 watch(
@@ -160,12 +159,16 @@ const previewItem = computed(() => {
 
 const editTagsTarget = computed<LibraryQueueItem | null>(() => {
   if (!previewItem.value) return null
+  const resourceKind =
+    previewItem.value.resourceKind === 'unknown' ? ResourceKind.ResourceKindFile : previewItem.value.resourceKind
   return {
     id: props.resource?.id ?? 'replace-preview',
     kind: previewItem.value.sourceKind,
     location: previewItem.value.location,
     title: previewItem.value.title,
-    resourceKind: previewItem.value.resourceKind,
+    resourceKind,
+    previewToken: null,
+    mediaUrl: null,
     tags: [...tagsDraft.value],
     status: 'pending'
   }
@@ -197,20 +200,20 @@ function setRenameButtonRef(el: Element | ComponentPublicInstance | null) {
 function startRename() {
   if (props.busy) return
   editingTitle.value = true
-  void nextTick(() => {
-    selectLitEditor(nameEditorEl)
-  })
+  void nextTick(() => selectLitEditor(nameEditorEl, () => editingTitle.value))
 }
 
 function stopRename() {
-  if (!editingTitle.value) return
   editingTitle.value = false
-  renameFocus.restore('replace-preview')
 }
 
 function handleRenameChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
-  const next = event.detail.value.trim()
-  if (next) titleDraft.value = next
+  const editor = event.currentTarget
+  const trimmed = editor.value.trim()
+  const shown = previewItem.value?.title ?? ''
+  const nextTitle = trimmed || shown
+  if (editor.value !== nextTitle) editor.value = nextTitle
+  if (trimmed) titleDraft.value = trimmed
   stopRename()
 }
 

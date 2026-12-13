@@ -1,4 +1,4 @@
-import type { WebUiButton, WebUiTextarea, WebUiSegmented } from '@greypan/web-ui'
+import type { WebUiButton, WebUiEditableText, WebUiTextarea, WebUiSegmented } from '@greypan/web-ui'
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref } from 'vue'
@@ -139,6 +139,68 @@ describe('ReplaceResourceDialog', () => {
         targetType: SourceType.SourceTypeURL,
         location: 'https://example.com/photo.png',
         forceTakeover: false
+      })
+    } finally {
+      app.unmount()
+      host.remove()
+    }
+  })
+
+  it('预览区支持行内重命名确认与取消，并将新标题随提交一并透传', async () => {
+    const onSubmit =
+      vi.fn<(payload: { targetType: SourceType; location: string; forceTakeover: boolean; title?: string }) => void>()
+    const source = sampleSource()
+    const host = document.createElement('div')
+    document.body.append(host)
+    const app = createApp({
+      render: () =>
+        h(ReplaceResourceDialog, {
+          open: true,
+          resource: sampleResource(source),
+          source,
+          busy: false,
+          conflicts: [],
+          chooseFilePath: async () => null,
+          onSubmit
+        })
+    })
+    app.mount(host)
+    try {
+      await nextTick()
+      switchSegmented(host, SourceType.SourceTypeURL)
+      await nextTick()
+
+      const urlInput = host.querySelector<WebUiTextarea>('web-ui-textarea[aria-label="新网络链接"]')!
+      urlInput.value = 'https://example.com/renamed'
+      urlInput.dispatchEvent(new Event('input', { bubbles: true }))
+      await nextTick()
+
+      findButton(host, '重命名').click()
+      await nextTick()
+      const editor = host.querySelector<WebUiEditableText>('web-ui-editable-text')
+      expect(editor).not.toBeNull()
+
+      editor!.value = '重命名后的标题'
+      editor!.dispatchEvent(new Event('change', { bubbles: true }))
+      await nextTick()
+
+      expect(host.querySelector('web-ui-editable-text')).toBeNull()
+      expect(host.querySelector('[data-replace-preview]')?.textContent).toContain('重命名后的标题')
+
+      findButton(host, '重命名').click()
+      await nextTick()
+      host
+        .querySelector<WebUiEditableText>('web-ui-editable-text')!
+        .dispatchEvent(new Event('cancel', { bubbles: true }))
+      await nextTick()
+      expect(host.querySelector('web-ui-editable-text')).toBeNull()
+
+      findButton(host, '确认替换').click()
+      expect(onSubmit).toHaveBeenCalledExactlyOnceWith({
+        targetType: SourceType.SourceTypeURL,
+        location: 'https://example.com/renamed',
+        forceTakeover: false,
+        title: '重命名后的标题'
       })
     } finally {
       app.unmount()
