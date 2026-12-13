@@ -1,13 +1,18 @@
 import { html, LitElement, unsafeCSS } from 'lit'
 import { customElement, property, state } from 'lit/decorators.js'
 
-import { FormAssociated, defineFormAssociation, FormAssociationController } from '@/shared/form-association'
+import { FormAssociated, FormAssociationController } from '@/shared/form-association'
 import { defineGroupCoordinator, GroupController } from '@/shared/group-management'
 import { normalizeLiteral } from '@/shared/normalize'
 
 import type { WebUiRadio } from '../radio'
 import { activateRadio, focusRadio, isRadioDisabled } from '../radio/interaction'
 
+import {
+  AVAILABILITY_ATTRIBUTES,
+  AvailabilityObserverController,
+  isElementHiddenOrInert
+} from './availability-observer'
 import style from './style.css?inline'
 
 const ALLOWED_DIRECTIONS = ['horizontal', 'vertical'] as const
@@ -15,126 +20,6 @@ const RADIO_GROUP_KEYS = {
   next: ['ArrowRight', 'ArrowDown'],
   previous: ['ArrowLeft', 'ArrowUp']
 } as const
-const AVAILABILITY_ATTRIBUTES = ['hidden', 'inert', 'aria-hidden', 'style', 'class', 'open', 'popover', 'slot'] as const
-
-interface DocumentAvailabilityObserver {
-  readonly subscribers: Set<() => void>
-  readonly mediaQueries: Map<string, MediaQueryList>
-  readonly observer: MutationObserver
-  readonly view: Window
-  readonly notify: () => void
-  readonly refreshMediaQueries: () => void
-  readonly handleStylesheetLoad: (event: Event) => void
-  readonly handleTabKeydown: (event: KeyboardEvent) => void
-}
-
-const documentAvailabilityObservers = new WeakMap<Document, DocumentAvailabilityObserver>()
-
-function subscribeToDocumentAvailability(document: Document, callback: () => void): () => void {
-  const view = document.defaultView
-  if (!view) return () => {}
-
-  let state = documentAvailabilityObservers.get(document)
-  if (!state) {
-    const subscribers = new Set<() => void>()
-    const mediaQueries = new Map<string, MediaQueryList>()
-    const notify = () => subscribers.forEach(subscriber => subscriber())
-    const subscribeMediaQuery = (query: string) => {
-      const normalized = query.trim()
-      if (!normalized || normalized === 'all' || mediaQueries.has(normalized)) return
-      try {
-        const mediaQuery = view.matchMedia(normalized)
-        mediaQuery.addEventListener('change', notify)
-        mediaQueries.set(normalized, mediaQuery)
-      } catch {
-        // Invalid or unsupported media syntax cannot change computed visibility.
-      }
-    }
-    const scanRules = (rules: CSSRuleList, visited = new Set<CSSStyleSheet>()) => {
-      for (const rule of Array.from(rules)) {
-        if (rule instanceof CSSMediaRule) subscribeMediaQuery(rule.conditionText)
-        if (rule instanceof CSSImportRule && rule.styleSheet && !visited.has(rule.styleSheet)) {
-          visited.add(rule.styleSheet)
-          subscribeMediaQuery(rule.media.mediaText)
-          try {
-            scanRules(rule.styleSheet.cssRules, visited)
-          } catch {
-            // Cross-origin stylesheets may hide their rules from the current document.
-          }
-        }
-        if ('cssRules' in rule) {
-          try {
-            scanRules((rule as CSSGroupingRule).cssRules, visited)
-          } catch {
-            // Some grouping rules expose inaccessible imported rules.
-          }
-        }
-      }
-    }
-    const refreshMediaQueries = () => {
-      for (const mediaQuery of mediaQueries.values()) mediaQuery.removeEventListener('change', notify)
-      mediaQueries.clear()
-      for (const styleSheet of Array.from(document.styleSheets)) {
-        subscribeMediaQuery(styleSheet.media.mediaText)
-        try {
-          scanRules(styleSheet.cssRules, new Set([styleSheet]))
-        } catch {
-          // Cross-origin stylesheets may hide their rules from the current document.
-        }
-      }
-    }
-    const handleStylesheetLoad = (event: Event) => {
-      const target = event.target
-      if (!(target instanceof HTMLLinkElement) || !target.relList.contains('stylesheet')) return
-      refreshMediaQueries()
-      notify()
-    }
-    // CSSStyleSheet has no rule-change event. Refresh before the browser's Tab
-    // default action so CSSOM-only visibility changes cannot strand the group.
-    const handleTabKeydown = (event: KeyboardEvent) => {
-      if (event.key === 'Tab') {
-        refreshMediaQueries()
-        notify()
-      }
-    }
-    const observer = new MutationObserver(() => {
-      refreshMediaQueries()
-      notify()
-    })
-    const styleRoot = document.head ?? document.documentElement
-    observer.observe(styleRoot, { attributes: true, childList: true, characterData: true, subtree: true })
-    view.addEventListener('resize', notify)
-    document.addEventListener('load', handleStylesheetLoad, true)
-    document.addEventListener('keydown', handleTabKeydown, true)
-    state = {
-      subscribers,
-      mediaQueries,
-      observer,
-      view,
-      notify,
-      refreshMediaQueries,
-      handleStylesheetLoad,
-      handleTabKeydown
-    }
-    documentAvailabilityObservers.set(document, state)
-    refreshMediaQueries()
-  }
-
-  state.subscribers.add(callback)
-  return () => {
-    const current = documentAvailabilityObservers.get(document)
-    if (!current) return
-    current.subscribers.delete(callback)
-    if (current.subscribers.size > 0) return
-    current.observer.disconnect()
-    current.view.removeEventListener('resize', current.notify)
-    document.removeEventListener('load', current.handleStylesheetLoad, true)
-    document.removeEventListener('keydown', current.handleTabKeydown, true)
-    for (const mediaQuery of current.mediaQueries.values()) mediaQuery.removeEventListener('change', current.notify)
-    current.mediaQueries.clear()
-    documentAvailabilityObservers.delete(document)
-  }
-}
 
 @customElement('web-ui-radio-group')
 export class WebUiRadioGroup extends FormAssociated(LitElement) {
@@ -260,12 +145,11 @@ export class WebUiRadioGroup extends FormAssociated(LitElement) {
       },
       getRovingTabStop: (radio, _index, radios, value) => this._getRovingTabStop(radio, radios, value),
       handleKeyDown: event => this._handleKeyDown(event),
-      // 点击同值成员时 value 不变，仍需把选中态收到被点击的那一项
+      // 点击同值成员时 value 不变，仍需把选中态收到被点击的那一项（coord 在回调后自动 sync）
       resyncOnUnchangedValue: clicked => {
         for (const radio of this._getRadios()) {
           radio.checked = radio === clicked
         }
-        this._groupController.sync()
       },
       dispatchValueChange: () => {
         this.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
@@ -279,37 +163,14 @@ export class WebUiRadioGroup extends FormAssociated(LitElement) {
     }
   )
 
+  private readonly _availabilityObserver = new AvailabilityObserverController(this, () => this._groupController.sync())
+
   /**
    * 成员被移除后，组值若仍指向它就成了幽灵值（表单照旧提交一个不存在的 option）。
    * 剪枝条件是「曾经出现在成员里、现在消失了」——不能用「不在现存成员里就剪」，
    * 否则 v-if / 异步渲染时先于成员到达的合法组值会被误清。
    */
   private _knownMemberValues = new Set<string>()
-  private _availabilityObserver: MutationObserver | null = null
-  private _availabilityResizeObserver: ResizeObserver | null = null
-  private _availabilityToggleTargets = new Set<Element>()
-  private _availabilitySlotTargets = new Set<Element>()
-  private _unsubscribeDocumentAvailability: (() => void) | null = null
-  private readonly _handleAvailabilityToggle = () => this._groupController.sync()
-  private readonly _handleAvailabilitySlotChange = () => {
-    this._observeAvailabilityAncestors()
-    this._groupController.sync()
-  }
-
-  private _getComposedAncestors(element: Element): Element[] {
-    const ancestors: Element[] = []
-    const visited = new Set<Element>()
-    let current: Element | null = element
-
-    while (current && !visited.has(current)) {
-      visited.add(current)
-      ancestors.push(current)
-      const root = current.getRootNode()
-      current = current.assignedSlot ?? current.parentElement ?? (root instanceof ShadowRoot ? root.host : null)
-    }
-
-    return ancestors
-  }
 
   private _pruneRemovedMembers() {
     if (!this._value) return
@@ -335,8 +196,7 @@ export class WebUiRadioGroup extends FormAssociated(LitElement) {
     return this.disabled || this._formAssociation.isFormDisabled()
   }
 
-  private readonly _formAssociation = defineFormAssociation<string>({
-    host: this,
+  private readonly _formAssociation = new FormAssociationController<string>(this, {
     initialize: () => {
       const attributeValue = this.getAttribute('value')
       if (attributeValue !== null) this.value = attributeValue
@@ -350,31 +210,13 @@ export class WebUiRadioGroup extends FormAssociated(LitElement) {
     restoreState: state => {
       if (typeof state === 'string') this.value = state
     },
-    syncValidity: () => this._syncValidity()
-  }).make()
-
-  private readonly _formAssociationController = new FormAssociationController(this, this._formAssociation)
+    syncValidity: () => this._syncValidity(),
+    onDisabledChange: () => this._groupController.sync()
+  })
 
   override connectedCallback() {
     this._syncHostSemantics()
-    this._observeAvailabilityAncestors()
-    this._unsubscribeDocumentAvailability?.()
-    this._unsubscribeDocumentAvailability = subscribeToDocumentAvailability(this.ownerDocument, () =>
-      this._groupController.sync()
-    )
     super.connectedCallback()
-  }
-
-  override disconnectedCallback() {
-    this._availabilityObserver?.disconnect()
-    this._availabilityObserver = null
-    this._availabilityResizeObserver?.disconnect()
-    this._availabilityResizeObserver = null
-    this._syncAvailabilityToggleTargets([])
-    this._syncAvailabilitySlotTargets([])
-    this._unsubscribeDocumentAvailability?.()
-    this._unsubscribeDocumentAvailability = null
-    super.disconnectedCallback()
   }
 
   override updated() {
@@ -390,96 +232,7 @@ export class WebUiRadioGroup extends FormAssociated(LitElement) {
 
   private _isRadioUnavailable(radio: WebUiRadio) {
     if (isRadioDisabled(radio) || radio.matches(':disabled')) return true
-
-    const ancestors = this._getComposedAncestors(radio)
-    const isInVisibleSummary = (details: Element) => {
-      const summary = [...details.children].find(child => child.localName === 'summary')
-      return summary !== undefined && ancestors.includes(summary)
-    }
-    if (
-      ancestors.some(
-        element =>
-          element.hasAttribute('hidden') ||
-          element.hasAttribute('inert') ||
-          element.getAttribute('aria-hidden')?.toLowerCase() === 'true' ||
-          (element.localName === 'details' && !element.hasAttribute('open') && !isInVisibleSummary(element))
-      )
-    )
-      return true
-
-    const view = radio.ownerDocument.defaultView
-    if (!view) return false
-    const radioVisibility = view.getComputedStyle(radio).visibility
-    if (radioVisibility === 'hidden' || radioVisibility === 'collapse') return true
-
-    for (const element of ancestors) {
-      const style = view.getComputedStyle(element)
-      if (style.display === 'none' || style.getPropertyValue('content-visibility') === 'hidden') {
-        return true
-      }
-    }
-    return false
-  }
-
-  private _observeAvailabilityAncestors() {
-    this._availabilityObserver?.disconnect()
-    this._availabilityObserver = null
-    this._availabilityResizeObserver?.disconnect()
-    this._availabilityResizeObserver = null
-
-    const ancestors = this._getComposedAncestors(this)
-    this._syncAvailabilityToggleTargets(ancestors)
-    this._syncAvailabilitySlotTargets(ancestors)
-    if (ancestors.length === 0) return
-
-    this._availabilityObserver = new MutationObserver(records => {
-      if (records.some(record => record.attributeName === 'popover' || record.attributeName === 'slot')) {
-        this._observeAvailabilityAncestors()
-      }
-      this._groupController.sync()
-    })
-    for (const ancestor of ancestors) {
-      this._availabilityObserver.observe(ancestor, {
-        attributes: true,
-        attributeFilter: [...AVAILABILITY_ATTRIBUTES]
-      })
-    }
-
-    if (typeof ResizeObserver !== 'undefined') {
-      this._availabilityResizeObserver = new ResizeObserver(() => this._groupController.sync())
-      for (const ancestor of ancestors) this._availabilityResizeObserver.observe(ancestor)
-    }
-  }
-
-  private _syncAvailabilityToggleTargets(ancestors: readonly Element[]) {
-    for (const target of this._availabilityToggleTargets) {
-      target.removeEventListener('toggle', this._handleAvailabilityToggle)
-    }
-    this._availabilityToggleTargets.clear()
-
-    for (const ancestor of ancestors) {
-      if (!ancestor.hasAttribute('popover')) continue
-      ancestor.addEventListener('toggle', this._handleAvailabilityToggle)
-      this._availabilityToggleTargets.add(ancestor)
-    }
-  }
-
-  private _syncAvailabilitySlotTargets(ancestors: readonly Element[]) {
-    for (const target of this._availabilitySlotTargets) {
-      target.removeEventListener('slotchange', this._handleAvailabilitySlotChange)
-    }
-    this._availabilitySlotTargets.clear()
-
-    for (const ancestor of ancestors) {
-      if (ancestor.localName !== 'slot') continue
-      ancestor.addEventListener('slotchange', this._handleAvailabilitySlotChange)
-      this._availabilitySlotTargets.add(ancestor)
-    }
-  }
-
-  override formDisabledCallback(disabled: boolean) {
-    this._formAssociation.setDisabled(disabled)
-    this._groupController.sync()
+    return isElementHiddenOrInert(radio)
   }
 
   private _syncValidity() {

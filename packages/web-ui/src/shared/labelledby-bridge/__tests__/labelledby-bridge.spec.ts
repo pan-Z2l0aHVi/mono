@@ -1,8 +1,9 @@
+import { LitElement } from 'lit'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { flush } from '@/shared/test-utils'
+import { flush, waitForUpdate } from '@/shared/test-utils'
 
-import { defineLabelledbyBridge } from '../index'
+import { defineLabelledbyBridge, LabelledbyController } from '../index'
 
 describe('defineLabelledbyBridge', () => {
   const cleanups: Array<() => void> = []
@@ -212,5 +213,73 @@ describe('defineLabelledbyBridge', () => {
     label.textContent = '断开后变更'
     await flush()
     expect(onChange).toHaveBeenCalledTimes(1)
+  })
+})
+
+class LabelledbyControllerHost extends LitElement {
+  idRefs: string | undefined
+  readonly target = document.createElement('input')
+  readonly onChange = vi.fn<() => void>()
+  readonly labelledby = new LabelledbyController(this, {
+    getIdRefs: () => this.idRefs,
+    getTarget: () => this.target,
+    onChange: () => {
+      this.onChange()
+      this.requestUpdate()
+    }
+  })
+}
+
+if (!customElements.get('wui-test-labelledby-controller-host')) {
+  customElements.define('wui-test-labelledby-controller-host', LabelledbyControllerHost)
+}
+
+describe('LabelledbyController', () => {
+  const cleanups: Array<() => void> = []
+
+  afterEach(() => {
+    while (cleanups.length > 0) cleanups.pop()?.()
+  })
+
+  it('自动接管 connected/updated/disconnected 生命周期并同步原生目标引用', async () => {
+    const label = document.createElement('span')
+    label.id = 'controller-label'
+    label.textContent = '控制器标题'
+
+    const assigned = new WeakMap<Element, Element[] | null>()
+    Object.defineProperty(Element.prototype, 'ariaLabelledByElements', {
+      configurable: true,
+      get() {
+        return assigned.get(this as Element) ?? null
+      },
+      set(value: Element[] | null) {
+        assigned.set(this as Element, value)
+      }
+    })
+    cleanups.push(() => {
+      Reflect.deleteProperty(Element.prototype, 'ariaLabelledByElements')
+    })
+
+    const host = document.createElement('wui-test-labelledby-controller-host') as LabelledbyControllerHost
+    host.idRefs = label.id
+    document.body.append(label, host)
+    cleanups.push(() => {
+      host.remove()
+      label.remove()
+    })
+
+    await waitForUpdate(host)
+    expect(host.labelledby.getText()).toBe('控制器标题')
+    expect(host.target.ariaLabelledByElements).toEqual([label])
+
+    label.textContent = '更新后的标题'
+    await vi.waitFor(() => expect(host.onChange).toHaveBeenCalledTimes(1))
+    await waitForUpdate(host)
+    expect(host.labelledby.getText()).toBe('更新后的标题')
+
+    host.remove()
+    label.textContent = '卸载后变更'
+    await flush()
+    expect(host.onChange).toHaveBeenCalledTimes(1)
   })
 })

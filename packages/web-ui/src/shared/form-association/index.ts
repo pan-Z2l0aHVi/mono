@@ -14,20 +14,22 @@ interface FormAssociationHost extends HTMLElement, ReactiveControllerHost {
   isUpdatePending: boolean
 }
 
-export interface FormAssociationOptions<State> {
-  readonly host: FormAssociationHost
+export interface FormAssociationOptions<State = undefined> {
   readonly initialize?: () => void
-  readonly getState: () => State
-  readonly setState: (state: State) => void
+  readonly getState?: () => State
+  readonly setState?: (state: State) => void
   readonly copyState?: (state: State) => State
-  readonly getFormValue: () => FormSubmissionValue
-  readonly getFormState: () => FormStateValue
-  readonly restoreState: (state: FormStateValue) => void
+  readonly getFormValue?: () => FormSubmissionValue
+  readonly getFormState?: () => FormStateValue
+  readonly restoreState?: (state: FormStateValue) => void
   readonly isStateManaged?: () => boolean
   readonly syncValidity?: (internals: ElementInternals) => void
+  readonly onDisabledChange?: (disabled: boolean) => void
+  /** 仅文本输入类组件 opt-in：将表单禁用态反射到宿主 `data-form-disabled` attribute。 */
+  readonly reflectFormDisabled?: boolean
 }
 
-export interface FormAssociationLifecycle {
+interface FormAssociationLifecycle {
   connect(): void
   sync(): void
   reset(): void
@@ -36,6 +38,8 @@ export interface FormAssociationLifecycle {
   isFormDisabled(): boolean
   getInternals(): ElementInternals | undefined
 }
+
+const formLifecycles = new WeakMap<HTMLElement, FormAssociationLifecycle>()
 
 /**
  * 把原生 input 的 ValidityState 转发为 ElementInternals 的校验状态。
@@ -66,7 +70,7 @@ export function forwardInputValidity(
 /**
  * 承接原生 custom element 表单生命周期，值序列化与校验语义仍由各控件组件自己表达。
  */
-export function defineFormAssociation<State>(options: FormAssociationOptions<State>) {
+function createFormAssociationLifecycle<State>(host: FormAssociationHost, options: FormAssociationOptions<State>) {
   return definePlugin((): FormAssociationLifecycle => {
     let internals: ElementInternals | undefined
     let initialState: State | undefined
@@ -76,101 +80,115 @@ export function defineFormAssociation<State>(options: FormAssociationOptions<Sta
 
     const sync = () => {
       if (!internals) return
-      internals.setFormValue?.(options.getFormValue(), options.getFormState())
+      if (options.getFormValue || options.getFormState) {
+        internals.setFormValue?.(options.getFormValue?.() ?? null, options.getFormState?.() ?? null)
+      }
       options.syncValidity?.(internals)
     }
 
     return {
       connect() {
-        if (!internals) internals = options.host.attachInternals()
+        if (!internals) internals = host.attachInternals()
         if (!initialized) {
           options.initialize?.()
-          initialState = copyState(options.getState())
+          if (options.getState) {
+            initialState = copyState(options.getState())
+          }
           initialized = true
         }
         sync()
       },
       sync,
       reset() {
-        if (!initialized || options.isStateManaged?.()) return
+        if (!initialized || !options.getState || !options.setState || options.isStateManaged?.()) return
         options.setState(copyState(initialState as State))
         sync()
       },
       restore(state) {
-        if (options.isStateManaged?.()) return
+        if (!options.restoreState || options.isStateManaged?.()) return
         options.restoreState(state)
         sync()
       },
       setDisabled(disabled) {
         if (formDisabled === disabled) return
         formDisabled = disabled
+        if (options.reflectFormDisabled) {
+          host.toggleAttribute('data-form-disabled', disabled)
+        }
         sync()
-        if (options.host.isUpdatePending) {
+        if (host.isUpdatePending) {
           /*
            * 宿主 disabled 的反射会同步触发 formDisabledCallback，那一轮 render 已经读过旧值；
            * 而 Lit 在 isUpdatePending 为 true 时会丢掉 requestUpdate()（reactive-element 2.1.2
            * 的 requestUpdate 尾部判据），控件就会停在旧禁用态且再无渲染。等本轮更新结束再排一次。
            */
           queueMicrotask(() => {
-            options.host.requestUpdate()
+            host.requestUpdate()
             sync()
           })
-          return
+        } else {
+          host.requestUpdate()
         }
-        options.host.requestUpdate()
+        options.onDisabledChange?.(disabled)
       },
       isFormDisabled: () => formDisabled,
       getInternals: () => internals
     }
-  })
+  }).make()
 }
 
 /**
  * 表单关联元素 mixin：安装 `formAssociated` 与三个生命周期回调。
  *
- * 生命周期实现仍由 defineFormAssociation 表达；FormAssociationController
- * 在构造时把 lifecycle 注册到实例的 provider，回调经它转发。组件可继续
- * 覆写单个回调注入自己的额外逻辑（如 autocomplete 的禁用收口）。
- * 这是字段组合（mixin），不是共享基类：除回调接线外不继承任何实现。
+ * 生命周期实现收敛在 FormAssociationController 内，通过模块级 WeakMap 关联宿主实例，
+ * 不在 DOM 节点上挂载内部属性。这是字段组合（mixin），不是共享基类：除回调接线外不继承任何实现。
  */
-export interface FormAssociatedLifecycleProvider {
-  __formLifecycleProvider?: () => FormAssociationLifecycle
-}
-
 export function FormAssociated<T extends Constructor<HTMLElement>>(superClass: T) {
   class FormAssociatedElement extends superClass {
     static formAssociated = true
 
     formResetCallback(): void {
-      ;(this as FormAssociatedLifecycleProvider).__formLifecycleProvider?.().reset()
+      formLifecycles.get(this)?.reset()
     }
 
     formDisabledCallback(disabled: boolean): void {
-      ;(this as FormAssociatedLifecycleProvider).__formLifecycleProvider?.().setDisabled(disabled)
+      formLifecycles.get(this)?.setDisabled(disabled)
     }
 
     formStateRestoreCallback(state: File | FormData | string | null): void {
-      ;(this as FormAssociatedLifecycleProvider).__formLifecycleProvider?.().restore(state)
+      formLifecycles.get(this)?.restore(state)
     }
   }
   return FormAssociatedElement
 }
 
-/** 把表单生命周期插件接入宿主（回调接线经 FormAssociated mixin，无需共享基类）。 */
-export class FormAssociationController implements ReactiveController {
-  constructor(
-    private readonly host: FormAssociationHost,
-    private readonly lifecycle: FormAssociationLifecycle
-  ) {
+/** 将原生表单生命周期插件接入宿主，并通过 WeakMap 与 FormAssociated mixin 接线。 */
+export class FormAssociationController<State = undefined> implements ReactiveController {
+  private readonly _lifecycle: FormAssociationLifecycle
+
+  constructor(host: FormAssociationHost, options: FormAssociationOptions<State> = {}) {
+    this._lifecycle = createFormAssociationLifecycle(host, options)
     host.addController(this)
-    ;(host as FormAssociationHost & FormAssociatedLifecycleProvider).__formLifecycleProvider = () => lifecycle
+    formLifecycles.set(host, this._lifecycle)
   }
 
   hostConnected() {
-    this.lifecycle.connect()
+    this._lifecycle.connect()
   }
 
   hostUpdated() {
-    this.lifecycle.sync()
+    this._lifecycle.sync()
+  }
+
+  sync(): void {
+    this._lifecycle.sync()
+  }
+
+  isFormDisabled(): boolean {
+    return this._lifecycle.isFormDisabled()
+  }
+
+  getInternals(): ElementInternals | undefined {
+    return this._lifecycle.getInternals()
   }
 }

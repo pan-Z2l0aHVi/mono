@@ -6,11 +6,11 @@ import { styleMap } from 'lit/directives/style-map.js'
 
 import glass from '@/classes/glass.css?inline'
 import { installPointerFocusSuppression } from '@/shared/focus/pointer-focus'
-import { FormAssociated, defineFormAssociation, FormAssociationController } from '@/shared/form-association'
+import { FormAssociated, FormAssociationController } from '@/shared/form-association'
 import { createFieldId } from '@/shared/form-association/field-id'
 import { attachDragGesture, type DragGestureHandle } from '@/shared/gesture/drag-gesture'
 import { clamp } from '@/shared/gesture/physics'
-import { defineLabelledbyBridge } from '@/shared/labelledby-bridge'
+import { LabelledbyController } from '@/shared/labelledby-bridge'
 import { normalizeNumber } from '@/shared/normalize'
 
 import style from './style.css?inline'
@@ -32,10 +32,8 @@ export class WebUiSlider extends FormAssociated(LitElement) {
   @property({ type: String, attribute: 'aria-labelledby' }) ariaLabelledby: string | undefined
 
   private readonly _fieldId = createFieldId('web-ui-slider')
-  private readonly _labelledby = defineLabelledbyBridge().make({
-    host: this,
-    getIdRefs: () => this.ariaLabelledby,
-    onChange: () => this.requestUpdate()
+  private readonly _labelledby = new LabelledbyController(this, {
+    getIdRefs: () => this.ariaLabelledby
   })
 
   // value 使用访问器模式同步表单关联状态。
@@ -89,23 +87,12 @@ export class WebUiSlider extends FormAssociated(LitElement) {
   private _dragGestureHandle: DragGestureHandle | null = null
 
   override disconnectedCallback() {
-    this._labelledby.disconnect()
     super.disconnectedCallback()
     this._dragGestureHandle?.destroy()
     this._dragGestureHandle = null
   }
 
-  override connectedCallback() {
-    super.connectedCallback()
-    this._labelledby.sync()
-  }
-
-  override updated() {
-    this._labelledby.sync()
-  }
-
-  private readonly _formAssociation = defineFormAssociation<number>({
-    host: this,
+  private readonly _formAssociation = new FormAssociationController<number>(this, {
     initialize: () => {
       this._value = this._normalizeValue(this._value)
     },
@@ -123,9 +110,7 @@ export class WebUiSlider extends FormAssociated(LitElement) {
     syncValidity: internals => {
       if (typeof internals.setValidity === 'function') internals.setValidity({})
     }
-  }).make()
-
-  private readonly _formAssociationController = new FormAssociationController(this, this._formAssociation)
+  })
 
   private get _isDisabled(): boolean {
     return this.disabled || this._formAssociation.isFormDisabled()
