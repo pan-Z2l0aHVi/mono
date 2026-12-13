@@ -724,6 +724,8 @@ msgid "可批量导入，文件夹将自动展开"
 msgstr "Batch import supported; folders expand automatically"
 
 #: src/components/library/AddDialog.vue
+#: src/components/library/ReplaceResourceDialog.vue
+#: src/components/library/ReplaceResourceDialog.vue
 msgid "选择文件"
 msgstr "Select Files"
 
@@ -735,45 +737,40 @@ msgstr "Select Folder"
 msgid "待导入"
 msgstr "Import Queue"
 
-#. 0: `${(item.title)}`
+#. 0: `${(title)}`
 #. 0: `${(resource.title)}`
 #. 0: `${(item.resourceTitle)}`
-#: src/components/library/AddDialog.vue
+#: src/components/library/QueueResourceItem.vue
 #: src/components/library/ResourceRow.vue
 #: src/components/library/RestoreRow.vue
 msgid "预览 {0}"
 msgstr "Preview {0}"
 
-#. 0: `${(queueItemTitle(item))}`
-#: src/components/library/AddDialog.vue
+#. 0: `${(title)}`
+#: src/components/library/QueueResourceItem.vue
 msgid "修改 {0} 的名称"
 msgstr "Rename {0}"
 
-#: src/components/library/AddDialog.vue
-#: src/components/library/AddDialog.vue
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/DetailDrawer.vue
+#: src/components/library/QueueResourceItem.vue
+#: src/components/library/QueueResourceItem.vue
 #: src/components/library/ResourceContextMenuItems.vue
 msgid "重命名"
 msgstr "Rename"
 
-#: src/components/library/AddDialog.vue
-#: src/components/library/AddDialog.vue
 #: src/components/library/DetailDrawer.vue
+#: src/components/library/QueueResourceItem.vue
+#: src/components/library/QueueResourceItem.vue
 msgid "编辑标签"
 msgstr "Edit Tags"
-
-#: src/components/library/AddDialog.vue
-#: src/components/library/AddDialog.vue
-msgid "移除待导入资源"
-msgstr "Remove from import queue"
 
 #: src/components/library/AddDialog.vue
 msgid "导入中"
 msgstr "Importing"
 
-#. 0: item.error ? `：${item.error}` \\: ''
-#: src/components/library/AddDialog.vue
+#. 0: error ? `：${error}` \\: ''
+#: src/components/library/QueueResourceItem.vue
 msgid "导入失败{0}"
 msgstr "Import failed{0}"
 
@@ -810,7 +807,6 @@ msgstr "This file is already in your library"
 msgid "已复制"
 msgstr "Copied"
 
-#: src/components/library/DetailDrawer.vue
 #: src/components/library/DuplicateConfirmDialog.vue
 #: src/components/library/DuplicateConfirmDialog.vue
 #: src/components/library/FileMovedConfirmDialog.vue
@@ -984,9 +980,6 @@ msgstr "Add note"
 msgid "删除资源"
 msgstr "Delete Resource"
 
-#~ msgid "在浏览器中打开"
-#~ msgstr "Open in Browser"
-
 #: src/components/library/PreviewDrawer.vue
 msgid "资源预览"
 msgstr "Resource Preview"
@@ -1059,9 +1052,6 @@ msgstr "The file may have been moved or use an unsupported codec. Try restoring 
 #: src/components/library/PreviewDrawer.vue
 msgid "无法读取这个文件"
 msgstr "Unable to read this file"
-
-#~ msgid "{0} 网页预览"
-#~ msgstr "{0} webpage preview"
 
 #: src/components/library/ResourceList.vue
 #: src/pages/library/index.vue
@@ -2375,7 +2365,6 @@ msgstr "An item pointing to the same location already exists in the library. Dup
 msgid "知道了"
 msgstr "Got it"
 
-#: src/components/library/ReplaceResourceDialog.vue
 #: src/components/library/ResourceLinkDialog.vue
 msgid "请输入有效的网络链接"
 msgstr "Please enter a valid web link"
@@ -2385,45 +2374,12 @@ msgid "新来源类型"
 msgstr "New source type"
 
 #: src/components/library/ReplaceResourceDialog.vue
-msgid "请选择新的本地文件"
-msgstr "Select a new local file"
-
-#. 0: source.location
-#: src/components/library/ReplaceResourceDialog.vue
-msgid "当前路径：{0}"
-msgstr "Current path: {0}"
-
-#: src/components/library/ReplaceResourceDialog.vue
 msgid "新网络链接"
 msgstr "New web link"
 
 #: src/components/library/ReplaceResourceDialog.vue
-msgid "粘贴"
-msgstr "Paste"
-
-#: src/components/library/ReplaceResourceDialog.vue
-msgid "支持 http:// 或 https:// 链接，更换后将自动刷新资源类型与预览。"
-msgstr "Supports http:// or https:// links. Resource type and preview will refresh automatically after replacing."
-
-#: src/components/library/ReplaceResourceDialog.vue
-msgid "该来源已被以下资源占用"
-msgstr "This source is already used by the following resource(s)"
-
-#: src/components/library/ReplaceResourceDialog.vue
-msgid "确认接管后，该来源将转移到当前资源；上述原资源的对应来源会被清空（单来源）或移除（多来源）。"
-msgstr "After confirming takeover, this source will be moved to the current resource, and the original resource's source will be cleared (single-source) or removed (multi-source)."
-
-#: src/components/library/ReplaceResourceDialog.vue
 msgid "返回修改"
 msgstr "Back to Edit"
-
-#: src/components/library/ReplaceResourceDialog.vue
-msgid "确认接管并更换"
-msgstr "Confirm Takeover & Replace"
-
-#: src/components/library/ReplaceResourceDialog.vue
-msgid "确认更换"
-msgstr "Confirm Replace"
 
 #: src/components/library/ResourceLinkDialog.vue
 msgid "输入或粘贴新的网络链接以替换失效来源"
@@ -2550,3 +2506,90 @@ msgstr "Downloading"
 #: src/components/library/ResourceRow.vue
 msgid "正在下载 {0}"
 msgstr "Downloading {0}"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "新本地文件路径"
+msgstr "New local file path"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "确认替换"
+msgstr "Confirm Replace"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "更换资源说明"
+msgstr "About replacing resource"
+
+#: src/components/library/DetailDrawer.vue
+msgid "复制链接地址"
+msgstr "Copy link address"
+
+#: src/components/library/DetailDrawer.vue
+msgid "复制文件路径"
+msgstr "Copy file path"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "重新指定本地文件或网络链接。原有名称、标签、备注及图谱关联均会保留，可按需一并调整。"
+msgstr "Point this resource to a new local file or web link. Its name, tags, notes, and map links are preserved and can be adjusted here."
+
+#. 0: `${(title)}`
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "为「{0}」重新指定本地文件或网络链接。原有名称、标签、备注及图谱关联均会保留，可按需一并调整。"
+msgstr "Point \"{0}\" to a new local file or web link. Its name, tags, notes, and map links are preserved and can be adjusted here."
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "请输入有效的 http:// 或 https:// 链接"
+msgstr "Please enter a valid http:// or https:// link"
+
+#. 0: source.location
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "原路径：{0}"
+msgstr "Current: {0}"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "选择文件后，将自动识别类型并更新预览"
+msgstr "File type and preview update automatically"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "输入或粘贴 http:// 或 https:// 链接"
+msgstr "Enter or paste an http:// or https:// link"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "支持 http:// 与 https:// 链接，替换后自动更新类型与预览"
+msgstr "Supports http:// and https:// links; type and preview update automatically"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "清除已选来源"
+msgstr "Clear selected source"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "选择文件后将在此预览替换结果"
+msgstr "Select a file to preview the updated resource"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "输入有效链接后将在此预览替换结果"
+msgstr "Enter a valid link to preview the updated resource"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "该来源已关联至其他资源"
+msgstr "Source already linked to another resource"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "继续替换会将该来源转移至当前资源，并从上述资源中解除关联（其名称、标签与备注不受影响）。"
+msgstr "Continuing will move this source here and unlink it from the resource(s) above (their name, tags, and notes remain intact)."
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "仍要替换并接管"
+msgstr "Take Over & Replace"
+
+#: src/components/library/ReplaceResourceDialog.vue
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "重新选择文件"
+msgstr "Choose another file"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "从剪切板粘贴"
+msgstr "Paste from clipboard"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "输入或选择新的本地文件路径…"
+msgstr "Enter or choose a new local file path…"

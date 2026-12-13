@@ -5,10 +5,12 @@ import {
   akarIconsPlay,
   codiconEye,
   icOutlineContentCopy,
+  andrsrxnTextReplace,
   lucideDownload,
   lucideExternalLink,
   lucidePenLine,
   lucideRefreshCw,
+  lucideTags,
   lucideTriangleAlert
 } from '@greypan/web-ui/icons'
 import { computed, onScopeDispose, ref, watch } from 'vue'
@@ -349,8 +351,9 @@ const quickButtonClass =
                   size="24"
                   :disabled="replacingSourceIds.includes(itemSource.id)"
                   @click="emit('replaceSource', itemSource)"
-                  >更换资源</web-ui-button
                 >
+                  <web-ui-icon slot="prefix" :icon="andrsrxnTextReplace" :size="14" />更换资源
+                </web-ui-button>
               </div>
               <p class="m-0 text-xs leading-5 text-(--wui-color-text-secondary)">
                 该资源的来源已清空，可重新指定本地文件或网络链接，原有名称、标签与备注均会保留。
@@ -372,8 +375,9 @@ const quickButtonClass =
                   size="24"
                   :disabled="replacingSourceIds.includes(itemSource.id)"
                   @click="emit('replaceSource', itemSource)"
-                  >更换资源</web-ui-button
                 >
+                  <web-ui-icon slot="prefix" :icon="andrsrxnTextReplace" :size="14" />更换资源
+                </web-ui-button>
               </div>
               <div class="grid grid-cols-[minmax(0,1fr)_36px] items-center gap-x-2">
                 <small
@@ -385,7 +389,13 @@ const quickButtonClass =
                   class="justify-self-end"
                   button-class="detail-copy"
                   :copied="copiedLocation === itemSource.location"
-                  :tooltip="copiedLocation === itemSource.location ? '已复制' : '复制路径'"
+                  :tooltip="
+                    copiedLocation === itemSource.location
+                      ? '已复制'
+                      : itemSource.type === 'url'
+                        ? '复制链接地址'
+                        : '复制文件路径'
+                  "
                   :label="
                     copiedLocation === itemSource.location
                       ? `已复制 ${itemSource.location}`
@@ -445,8 +455,9 @@ const quickButtonClass =
             size="24"
             aria-label="编辑标签"
             @click="emit('editTags', renderedResource)"
-            >编辑</web-ui-button
           >
+            <web-ui-icon slot="prefix" :icon="lucideTags" :size="14" />编辑
+          </web-ui-button>
         </div>
         <p class="detail-caption mx-3.5 mt-4 mb-1.5 text-xs text-(--wui-color-text-secondary)">备注</p>
         <web-ui-textarea

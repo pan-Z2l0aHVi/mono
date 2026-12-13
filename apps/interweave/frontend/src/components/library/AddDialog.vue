@@ -7,10 +7,7 @@ import {
   andrsrxnInbox,
   lucideClipboardPaste,
   lucideFile,
-  lucideFolder,
-  lucidePenLine,
-  lucideTags,
-  octiconTrash16
+  lucideFolder
 } from '@greypan/web-ui/icons'
 import { useForm } from '@tanstack/vue-form'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
@@ -30,17 +27,15 @@ import { ResourceKind } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/app
 import { queueItemTitle } from './addQueue'
 import { doubleArrowRight, linkPlus } from './icons'
 import type { PreviewLeaseEntry } from './previewLease'
+import QueueResourceItem from './QueueResourceItem.vue'
 import type { NameEditorRef } from './rename'
 import {
   resourceDialogColumnClass,
   resourceDialogEmptyClass,
   resourceDialogQueueClass,
-  resourceDialogRowClass,
   resourceDialogScrollbarFocusClass
 } from './resourceDialogStyles'
 import ResourceLinkDialog from './ResourceLinkDialog.vue'
-import ResourceTag from './ResourceTag.vue'
-import ResourceThumbnail from './ResourceThumbnail.vue'
 
 const props = defineProps<{
   open: boolean
@@ -113,9 +108,6 @@ const keepMountedIndices = computed(() => {
   const index = props.queue.findIndex(item => item.id === editingItemId.value)
   return index >= 0 ? [index] : undefined
 })
-
-/* 静态态与编辑态共用排版，长名称在两态下保持相同换行。 */
-const queueNameClass = 'min-w-0 flex-1 wrap-anywhere text-sm font-medium leading-[1.35] text-(--wui-color-text)'
 
 /**
  * 加载中的确认按钮直接给「已导入数 / 总数」：长流程的反馈就落在按钮上，
@@ -535,132 +527,47 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
             class="m-0 list-none p-0"
           >
             <template #default="{ item, index: itemIndex }">
-              <div
+              <QueueResourceItem
                 :key="item.id"
-                data-dialog-row
-                :data-importing="item.status === 'importing' ? 'true' : undefined"
-                :class="[
-                  resourceDialogRowClass,
-                  itemIndex === queue.length - 1 ? 'after:hidden' : '',
-                  item.status === 'importing' ? 'bg-[color-mix(in_srgb,var(--wui-color-accent)_6%,transparent)]' : ''
-                ]"
+                :title="queueItemTitle(item)"
+                :location="item.location"
+                :source-kind="item.kind"
+                :resource-kind="item.resourceKind"
+                :source="queueSource(item)"
+                :media-url="itemMediaUrl(item)"
+                :thumbnail-url="itemThumbnailUrl(item)"
+                :tags="item.tags"
+                :tag-colors="props.tagColors"
+                :importing="item.status === 'importing'"
+                :failed="item.status === 'failed'"
+                :error="item.error"
+                :last="itemIndex === queue.length - 1"
+                :image-previewable="isImagePreviewItem(item)"
+                editable
+                :editing="editingItemId === item.id"
+                :actions-disabled="item.status === 'importing'"
+                :actions-hidden="item.status === 'importing'"
+                :tooltip-placement="itemIndex < 5 ? 'bottom' : 'top'"
+                :set-name-editor-ref="setNameEditorRef(item.id)"
+                :set-rename-button-ref="setRenameButtonRef(item.id)"
+                @preview-image="openImagePreview(item, $event)"
+                @start-rename="startRename(item)"
+                @rename="handleRenameChange(item, $event)"
+                @cancel-rename="stopRename"
+                @edit-tags="emit('editTags', item)"
+                @remove="emit('remove', item.id)"
               >
-                <button
-                  v-if="isImagePreviewItem(item)"
-                  data-queue-thumbnail
-                  type="button"
-                  class="grid size-10 shrink-0 cursor-zoom-in place-items-center overflow-hidden rounded-[10px] p-0 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-focus-ring)"
-                  :aria-label="`预览 ${item.title}`"
-                  aria-haspopup="dialog"
-                  @click="openImagePreview(item, $event)"
-                >
-                  <ResourceThumbnail
-                    :kind="item.resourceKind"
-                    :source="queueSource(item)"
-                    :media-url="itemMediaUrl(item)"
-                    :thumbnail-url="itemThumbnailUrl(item)"
-                  />
-                </button>
-                <ResourceThumbnail
-                  v-else
-                  data-queue-thumbnail
-                  :kind="item.resourceKind"
-                  :source="queueSource(item)"
-                  :media-url="itemMediaUrl(item)"
-                  :thumbnail-url="itemThumbnailUrl(item)"
-                />
-                <span class="grid min-w-0 flex-[1_1_auto] gap-0">
-                  <div class="flex min-w-0 items-center gap-2">
-                    <web-ui-editable-text
-                      v-if="editingItemId === item.id"
-                      :ref="setNameEditorRef(item.id)"
-                      :value="queueItemTitle(item)"
-                      :class="queueNameClass"
-                      class="caret-(--wui-color-accent) select-text"
-                      :aria-label="`修改 ${queueItemTitle(item)} 的名称`"
-                      @click.stop
-                      @change="handleRenameChange(item, $event)"
-                      @cancel="stopRename"
-                    />
-                    <span v-else :class="[queueNameClass, 'whitespace-pre-wrap']">
-                      {{ queueItemTitle(item) }}
-                    </span>
-                    <span class="relative flex shrink-0 items-center gap-1">
-                      <span
-                        class="flex shrink-0 items-center gap-1"
-                        :class="{ 'invisible pointer-events-none': item.status === 'importing' }"
-                        :aria-hidden="item.status === 'importing' ? 'true' : undefined"
-                      >
-                        <span v-if="editingItemId === item.id" class="size-6" aria-hidden="true" />
-                        <web-ui-tooltip v-else portal content="重命名" :placement="itemIndex < 5 ? 'bottom' : 'top'">
-                          <web-ui-button
-                            :ref="setRenameButtonRef(item.id)"
-                            icon
-                            variant="ghost"
-                            size="24"
-                            :disabled="item.status === 'importing'"
-                            aria-label="重命名"
-                            @click="startRename(item)"
-                          >
-                            <web-ui-icon :icon="lucidePenLine" :size="14" />
-                          </web-ui-button>
-                        </web-ui-tooltip>
-                        <web-ui-tooltip portal content="编辑标签" :placement="itemIndex < 5 ? 'bottom' : 'top'">
-                          <web-ui-button
-                            icon
-                            variant="ghost"
-                            size="24"
-                            :disabled="item.status === 'importing'"
-                            aria-label="编辑标签"
-                            @click="emit('editTags', item)"
-                          >
-                            <web-ui-icon :icon="lucideTags" :size="14" />
-                          </web-ui-button>
-                        </web-ui-tooltip>
-                        <web-ui-tooltip portal content="移除待导入资源" :placement="itemIndex < 5 ? 'bottom' : 'top'">
-                          <web-ui-button
-                            class="[--wui-button-color:var(--wui-color-danger)]"
-                            icon
-                            variant="ghost"
-                            size="24"
-                            :disabled="item.status === 'importing'"
-                            aria-label="移除待导入资源"
-                            @click="emit('remove', item.id)"
-                          >
-                            <web-ui-icon :icon="octiconTrash16" />
-                          </web-ui-button>
-                        </web-ui-tooltip>
-                      </span>
-                      <span
-                        v-if="item.status === 'importing'"
-                        role="status"
-                        class="absolute inset-y-0 right-0 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-(--wui-color-surface-secondary) px-2.5 text-xs font-medium text-(--wui-color-text-secondary)"
-                      >
-                        <web-ui-spinner :size="12" />
-                        <span>导入中</span>
-                      </span>
-                    </span>
-                  </div>
-                  <div class="flex min-w-0 flex-wrap items-center gap-1.5">
-                    <span
-                      class="min-w-0 wrap-anywhere text-xs leading-4 text-(--wui-color-text-secondary)"
-                      :title="item.location"
-                      :class="item.kind === 'url' ? 'text-(--wui-color-accent) underline' : ''"
-                    >
-                      {{ item.location }}
-                    </span>
-                    <span
-                      v-if="item.status === 'failed'"
-                      class="min-w-0 flex-[0_0_100%] wrap-anywhere text-xs leading-4 text-(--wui-color-danger)"
-                    >
-                      导入失败{{ item.error ? `：${item.error}` : '' }}
-                    </span>
-                    <div v-if="item.tags.length" class="flex min-w-0 flex-[0_0_100%] flex-wrap items-center gap-[5px]">
-                      <ResourceTag v-for="tag in item.tags" :key="tag" :name="tag" :color="props.tagColors[tag]" />
-                    </div>
-                  </div>
-                </span>
-              </div>
+                <template #actions-overlay>
+                  <span
+                    v-if="item.status === 'importing'"
+                    role="status"
+                    class="absolute inset-y-0 right-0 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-(--wui-color-surface-secondary) px-2.5 text-xs font-medium text-(--wui-color-text-secondary)"
+                  >
+                    <web-ui-spinner :size="12" />
+                    <span>导入中</span>
+                  </span>
+                </template>
+              </QueueResourceItem>
             </template>
           </Virtualizer>
         </OverlayScrollbarsComponent>

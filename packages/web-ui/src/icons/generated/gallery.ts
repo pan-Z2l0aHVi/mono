@@ -8,6 +8,7 @@ import akarIconsPause from './akar-icons-pause'
 import akarIconsPlay from './akar-icons-play'
 import andrsrxnCheckBadge from './andrsrxn-check-badge'
 import andrsrxnInbox from './andrsrxn-inbox'
+import andrsrxnTextReplace from './andrsrxn-text-replace'
 import antDesignSyncOutlined from './ant-design-sync-outlined'
 import biCheck from './bi-check'
 import biCheckLg from './bi-check-lg'
@@ -172,6 +173,7 @@ export const iconGallery: Record<string, IconifyIcon> = {
   akarIconsPlay,
   andrsrxnCheckBadge,
   andrsrxnInbox,
+  andrsrxnTextReplace,
   antDesignSyncOutlined,
   biCheck,
   biCheckLg,

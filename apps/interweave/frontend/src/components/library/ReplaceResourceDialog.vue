@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { WebUiDialog, WebUiEvent, WebUiInput } from '@greypan/web-ui'
+import type { WebUiDialog, WebUiEditableText, WebUiEvent, WebUiSegmented, WebUiTextarea } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui/components/toast'
 import {
   lucideClipboardPaste,
@@ -8,28 +8,55 @@ import {
   lucideLink,
   lucideTriangleAlert
 } from '@greypan/web-ui/icons'
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch, type ComponentPublicInstance } from 'vue'
 
-import type { SourceLocationConflictDTO } from '@/services/library'
-import type { ResourceSourceView, ResourceView } from '@/stores/library'
+import HelpTooltip from '@/components/HelpTooltip.vue'
+import { selectLitEditor, useEditorFocusRestore } from '@/composables/useEditorFocusRestore'
+import type { LibraryQueueItem, SourceLocationConflictDTO } from '@/services/library'
+import type { ResourceSourceView, ResourceView, TagColor } from '@/stores/library'
 
-import { SourceType } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import {
+  ResourceKind,
+  SourceType
+} from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 
+import EditTagsDialog from './EditTagsDialog.vue'
+import { inferResourceKindFromPath } from './presentation'
+import QueueResourceItem from './QueueResourceItem.vue'
 import { normalizeLibraryURL } from './restore'
 
-const props = defineProps<{
-  open: boolean
-  resource: ResourceView | null
-  source: ResourceSourceView | null
-  busy: boolean
-  conflicts: SourceLocationConflictDTO[]
-  chooseFilePath: () => Promise<string | null>
-  readClipboardText?: () => Promise<string>
-}>()
+const TEXTAREA_MAX_HEIGHT_3_ROWS = 63
+
+const props = withDefaults(
+  defineProps<{
+    open: boolean
+    resource: ResourceView | null
+    source: ResourceSourceView | null
+    busy: boolean
+    conflicts: SourceLocationConflictDTO[]
+    chooseFilePath: () => Promise<string | null>
+    readClipboardText?: () => Promise<string>
+    allTagNames?: string[]
+    tagColors?: Record<string, TagColor>
+  }>(),
+  {
+    readClipboardText: undefined,
+    allTagNames: () => [],
+    tagColors: () => ({})
+  }
+)
 
 const emit = defineEmits<{
   'update:open': [value: boolean]
-  submit: [payload: { targetType: SourceType; location: string; forceTakeover: boolean }]
+  submit: [
+    payload: {
+      targetType: SourceType
+      location: string
+      forceTakeover: boolean
+      title?: string
+      tags?: string[]
+    }
+  ]
   clearConflicts: []
 }>()
 
@@ -37,6 +64,19 @@ const targetType = ref<SourceType>(SourceType.SourceTypeFile)
 const filePath = ref('')
 const urlDraft = ref('')
 const pickingFile = ref(false)
+const titleDraft = ref('')
+const tagsDraft = ref<string[]>([])
+const editingTitle = ref(false)
+const editTagsOpen = ref(false)
+
+let nameEditorEl: WebUiEditableText | null = null
+let renameButtonEl: HTMLElement | null = null
+
+const renameFocus = useEditorFocusRestore<string>({
+  isEditing: () => editingTitle.value,
+  getTarget: () => renameButtonEl,
+  restoreFocus: el => el.focus()
+})
 
 watch(
   () => [props.open, props.source?.id] as const,
@@ -46,6 +86,10 @@ watch(
     targetType.value = src?.type === 'url' ? SourceType.SourceTypeURL : SourceType.SourceTypeFile
     filePath.value = ''
     urlDraft.value = src?.type === 'url' && src.location ? src.location : ''
+    titleDraft.value = props.resource?.title ?? ''
+    tagsDraft.value = (props.resource?.tags ?? []).map(tag => tag.name)
+    editingTitle.value = false
+    editTagsOpen.value = false
   },
   { immediate: true }
 )
@@ -56,6 +100,73 @@ const canSubmit = computed(() => {
   if (props.busy || pickingFile.value) return false
   if (isFileMode.value) return filePath.value.trim().length > 0
   return normalizedUrl.value !== null
+})
+
+const replaceHelpContent = computed(() => {
+  const title = titleDraft.value.trim() || props.resource?.title
+  if (!title) return '重新指定本地文件或网络链接。原有名称、标签、备注及图谱关联均会保留，可按需一并调整。'
+  return `为「${title}」重新指定本地文件或网络链接。原有名称、标签、备注及图谱关联均会保留，可按需一并调整。`
+})
+
+const mergedTagColors = computed<Record<string, TagColor>>(() => {
+  const map: Record<string, TagColor> = { ...props.tagColors }
+  for (const tag of props.resource?.tags ?? []) {
+    if (tag.color && !map[tag.name]) map[tag.name] = tag.color
+  }
+  return map
+})
+
+const mergedAllTagNames = computed(() => [...new Set([...props.allTagNames, ...tagsDraft.value])].sort())
+
+const previewItem = computed(() => {
+  const location = isFileMode.value ? filePath.value.trim() : normalizedUrl.value
+  if (!location) return null
+  const sourceKind: 'file' | 'url' = isFileMode.value ? 'file' : 'url'
+  const inferredKind =
+    sourceKind === 'file'
+      ? inferResourceKindFromPath(location)
+      : (() => {
+          try {
+            const pathname = new URL(location).pathname
+            const byExt = inferResourceKindFromPath(pathname)
+            return byExt === ResourceKind.ResourceKindFile ? ResourceKind.ResourceKindWeb : byExt
+          } catch {
+            return ResourceKind.ResourceKindWeb
+          }
+        })()
+  const source: ResourceSourceView = {
+    id: `replace-preview-${sourceKind}`,
+    type: sourceKind,
+    location,
+    available: true,
+    isPreferred: true,
+    orderIndex: 0,
+    mediaUrl: null,
+    thumbnailUrl: null,
+    metadata: null
+  }
+  return {
+    title: titleDraft.value.trim() || props.resource?.title || location,
+    location,
+    sourceKind,
+    resourceKind: inferredKind,
+    source,
+    tags: tagsDraft.value,
+    tagColors: mergedTagColors.value
+  }
+})
+
+const editTagsTarget = computed<LibraryQueueItem | null>(() => {
+  if (!previewItem.value) return null
+  return {
+    id: props.resource?.id ?? 'replace-preview',
+    kind: previewItem.value.sourceKind,
+    location: previewItem.value.location,
+    title: previewItem.value.title,
+    resourceKind: previewItem.value.resourceKind,
+    tags: [...tagsDraft.value],
+    status: 'pending'
+  }
 })
 
 const deduplicatedConflicts = computed(() => {
@@ -73,10 +184,62 @@ const deduplicatedConflicts = computed(() => {
   return list
 })
 
+function setNameEditorRef(el: Element | ComponentPublicInstance | null) {
+  nameEditorEl = el instanceof HTMLElement ? (el as WebUiEditableText) : null
+}
+
+function setRenameButtonRef(el: Element | ComponentPublicInstance | null) {
+  renameButtonEl = el instanceof HTMLElement ? el : null
+}
+
+function startRename() {
+  if (props.busy) return
+  editingTitle.value = true
+  void nextTick(() => {
+    selectLitEditor(nameEditorEl)
+  })
+}
+
+function stopRename() {
+  if (!editingTitle.value) return
+  editingTitle.value = false
+  renameFocus.restore('replace-preview')
+}
+
+function handleRenameChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
+  const next = event.detail.value.trim()
+  if (next) titleDraft.value = next
+  stopRename()
+}
+
+function handleSaveTags(_id: string, nextTags: string[]) {
+  tagsDraft.value = [...nextTags]
+  editTagsOpen.value = false
+}
+
+function handleClearSelection() {
+  if (props.busy) return
+  editingTitle.value = false
+  if (isFileMode.value) {
+    filePath.value = ''
+  } else {
+    urlDraft.value = ''
+  }
+  if (props.conflicts.length > 0) emit('clearConflicts')
+}
+
 function switchMode(next: SourceType) {
   if (props.busy || targetType.value === next) return
+  editingTitle.value = false
   targetType.value = next
   if (props.conflicts.length > 0) emit('clearConflicts')
+}
+
+function handleModeChange(event: WebUiEvent<WebUiSegmented, 'change'>) {
+  const next = event.target.value
+  if (next === SourceType.SourceTypeFile || next === SourceType.SourceTypeURL) {
+    switchMode(next)
+  }
 }
 
 async function handlePickFile() {
@@ -93,7 +256,12 @@ async function handlePickFile() {
   }
 }
 
-function handleUrlInput(event: WebUiEvent<WebUiInput, 'input'>) {
+function handleFilePathInput(event: WebUiEvent<WebUiTextarea, 'input'>) {
+  filePath.value = event.target.value
+  if (props.conflicts.length > 0) emit('clearConflicts')
+}
+
+function handleUrlInput(event: WebUiEvent<WebUiTextarea, 'input'>) {
   urlDraft.value = event.target.value
   if (props.conflicts.length > 0) emit('clearConflicts')
 }
@@ -114,16 +282,27 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
   if (!event.detail.open && !props.busy) emit('update:open', false)
 }
 
+function tagsChanged(): boolean {
+  const original = (props.resource?.tags ?? []).map(tag => tag.name)
+  if (original.length !== tagsDraft.value.length) return true
+  return original.some((name, idx) => name !== tagsDraft.value[idx])
+}
+
 function handleSubmit(forceTakeover: boolean) {
   if (!canSubmit.value) {
-    if (!isFileMode.value) toast.error('请输入有效的网络链接', { position: 'top-center' })
+    if (!isFileMode.value) toast.error('请输入有效的 http:// 或 https:// 链接', { position: 'top-center' })
     return
   }
   const location = isFileMode.value ? filePath.value.trim() : normalizedUrl.value!
+  const trimmedTitle = titleDraft.value.trim()
+  const titleOverride = trimmedTitle && trimmedTitle !== props.resource?.title ? trimmedTitle : undefined
+  const tagsOverride = tagsChanged() ? [...tagsDraft.value] : undefined
   emit('submit', {
     targetType: targetType.value,
     location,
-    forceTakeover
+    forceTakeover,
+    ...(titleOverride !== undefined ? { title: titleOverride } : {}),
+    ...(tagsOverride !== undefined ? { tags: tagsOverride } : {})
   })
 }
 </script>
@@ -136,149 +315,202 @@ function handleSubmit(forceTakeover: boolean) {
     class="[--wui-dialog-width:440px]"
     @open-change="handleOpenChange"
   >
-    <span slot="header">更换资源</span>
+    <div slot="header" class="flex items-center gap-1.5">
+      <span>更换资源</span>
+      <HelpTooltip :content="replaceHelpContent" label="更换资源说明" />
+    </div>
 
-    <div class="grid gap-3.5 text-left">
-      <p v-if="resource" class="m-0 text-sm leading-5 text-(--wui-color-text-secondary)">
-        为「<strong class="font-medium text-(--wui-color-text)">{{ resource.title }}</strong
-        >」指定新的本地文件或网络链接。资源的名称、备注、标签和图谱关系将全部保留。
-      </p>
-
-      <div
-        class="grid grid-cols-2 gap-1 rounded-xl bg-[#1b1b20]/5 p-1 dark:bg-white/6"
-        role="tablist"
+    <div data-replace-dialog-body class="flex min-h-[268px] flex-col gap-3.5 text-left">
+      <web-ui-segmented
+        class="shrink-0 self-center"
+        :value="targetType"
+        :disabled="busy"
         aria-label="新来源类型"
+        @change="handleModeChange"
       >
-        <button
-          type="button"
-          role="tab"
-          :aria-selected="isFileMode"
-          :disabled="busy"
-          class="flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-lg border-0 text-sm font-medium transition-colors"
-          :class="
-            isFileMode
-              ? 'bg-(--wui-color-surface) text-(--wui-color-text) shadow-xs'
-              : 'bg-transparent text-(--wui-color-text-secondary) hover:text-(--wui-color-text)'
-          "
-          @click="switchMode(SourceType.SourceTypeFile)"
-        >
-          <web-ui-icon :icon="lucideFile" :size="14" />
-          本地文件
-        </button>
-        <button
-          type="button"
-          role="tab"
-          :aria-selected="!isFileMode"
-          :disabled="busy"
-          class="flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-lg border-0 text-sm font-medium transition-colors"
-          :class="
-            !isFileMode
-              ? 'bg-(--wui-color-surface) text-(--wui-color-text) shadow-xs'
-              : 'bg-transparent text-(--wui-color-text-secondary) hover:text-(--wui-color-text)'
-          "
-          @click="switchMode(SourceType.SourceTypeURL)"
-        >
-          <web-ui-icon :icon="lucideLink" :size="14" />
-          网络链接
-        </button>
-      </div>
-
-      <div v-if="isFileMode" class="grid gap-2">
-        <div
-          class="flex min-h-11 items-center gap-2 rounded-xl border border-(--interweave-divider) bg-[#1b1b20]/[0.025] px-3 py-2 dark:bg-white/[0.04]"
-        >
-          <span
-            class="min-w-0 flex-1 text-xs leading-5 break-all"
-            :class="filePath ? 'text-(--wui-color-text)' : 'text-(--wui-color-text-tertiary)'"
-          >
-            {{ filePath || '请选择新的本地文件' }}
+        <web-ui-segmented-trigger :value="SourceType.SourceTypeFile">
+          <span class="inline-flex w-[calc((min(90vw,440px)_-_104px)/2)] items-center justify-center gap-1.5">
+            <web-ui-icon :icon="lucideFile" :size="14" />
+            <span>本地文件</span>
           </span>
-          <web-ui-button
-            variant="secondary"
-            size="28"
-            class="shrink-0"
-            :disabled="busy || pickingFile"
-            @click="handlePickFile"
-          >
-            <web-ui-icon slot="prefix" :icon="lucideFolderOpen" :size="14" />
-            {{ filePath ? '重新选择' : '选择文件' }}
-          </web-ui-button>
-        </div>
-        <p
-          v-if="source?.type === 'file' && source.location"
-          class="m-0 text-xs leading-4 break-all text-(--wui-color-text-tertiary)"
-        >
-          当前路径：{{ source.location }}
-        </p>
-      </div>
+        </web-ui-segmented-trigger>
+        <web-ui-segmented-trigger :value="SourceType.SourceTypeURL">
+          <span class="inline-flex w-[calc((min(90vw,440px)_-_104px)/2)] items-center justify-center gap-1.5">
+            <web-ui-icon :icon="lucideLink" :size="14" />
+            <span>网络链接</span>
+          </span>
+        </web-ui-segmented-trigger>
+      </web-ui-segmented>
 
-      <div v-else class="grid gap-2">
-        <div class="flex items-center gap-2">
-          <web-ui-input
-            class="min-w-0 flex-1"
+      <div class="flex flex-col gap-3">
+        <div v-if="isFileMode" class="grid gap-2">
+          <web-ui-textarea
+            full
+            autosize
+            :rows="1"
+            :max-height="TEXTAREA_MAX_HEIGHT_3_ROWS"
+            :value="filePath"
+            :disabled="busy || pickingFile"
+            placeholder="输入或选择新的本地文件路径…"
+            aria-label="新本地文件路径"
+            @input="handleFilePathInput"
+            @keydown.enter.prevent="handleSubmit(false)"
+          >
+            <web-ui-tooltip slot="suffix" portal :content="filePath ? '重新选择文件' : '选择文件'">
+              <web-ui-button
+                class="-my-[3.5px] -mr-2 shrink-0 [--wui-button-width:40px]"
+                icon
+                variant="secondary"
+                size="28"
+                :disabled="busy || pickingFile"
+                :aria-label="filePath ? '重新选择文件' : '选择文件'"
+                @click.stop="handlePickFile"
+              >
+                <web-ui-icon :icon="lucideFolderOpen" :size="16" />
+              </web-ui-button>
+            </web-ui-tooltip>
+          </web-ui-textarea>
+          <p
+            v-if="source?.type === 'file' && source.location"
+            class="m-0 text-xs leading-4 break-all text-(--wui-color-text-tertiary)"
+          >
+            原路径：{{ source.location }}
+          </p>
+          <p v-else class="m-0 text-xs leading-4 text-(--wui-color-text-tertiary)">
+            选择文件后，将自动识别类型并更新预览
+          </p>
+        </div>
+
+        <div v-else class="grid gap-2">
+          <web-ui-textarea
+            full
+            autosize
+            :rows="1"
+            :max-height="TEXTAREA_MAX_HEIGHT_3_ROWS"
             :value="urlDraft"
             :disabled="busy"
-            placeholder="https://example.com/resource"
+            placeholder="输入或粘贴 http:// 或 https:// 链接"
             aria-label="新网络链接"
             @input="handleUrlInput"
             @keydown.enter.prevent="handleSubmit(false)"
+          >
+            <web-ui-tooltip v-if="readClipboardText" slot="suffix" portal content="从剪切板粘贴">
+              <web-ui-button
+                class="-my-[3.5px] -mr-2 shrink-0 [--wui-button-width:40px]"
+                icon
+                variant="secondary"
+                size="28"
+                :disabled="busy"
+                aria-label="粘贴链接"
+                @click.stop="handlePasteUrl"
+              >
+                <web-ui-icon :icon="lucideClipboardPaste" :size="16" />
+              </web-ui-button>
+            </web-ui-tooltip>
+          </web-ui-textarea>
+          <p class="m-0 text-xs leading-4 text-(--wui-color-text-tertiary)">
+            支持 http:// 与 https:// 链接，替换后自动更新类型与预览
+          </p>
+        </div>
+
+        <div
+          v-if="previewItem"
+          data-replace-preview
+          class="overflow-hidden rounded-[18px] bg-white dark:bg-(--wui-color-surface-raised)"
+        >
+          <QueueResourceItem
+            :title="previewItem.title"
+            :location="previewItem.location"
+            :source-kind="previewItem.sourceKind"
+            :resource-kind="previewItem.resourceKind"
+            :source="previewItem.source"
+            :tags="previewItem.tags"
+            :tag-colors="previewItem.tagColors"
+            editable
+            :editing="editingTitle"
+            :actions-disabled="busy"
+            remove-label="清除已选来源"
+            :set-name-editor-ref="setNameEditorRef"
+            :set-rename-button-ref="setRenameButtonRef"
+            last
+            @start-rename="startRename"
+            @rename="handleRenameChange"
+            @cancel-rename="stopRename"
+            @edit-tags="editTagsOpen = true"
+            @remove="handleClearSelection"
           />
-          <web-ui-button
-            v-if="readClipboardText"
-            variant="secondary"
-            size="32"
-            class="shrink-0"
-            :disabled="busy"
-            aria-label="粘贴链接"
-            @click="handlePasteUrl"
-          >
-            <web-ui-icon slot="prefix" :icon="lucideClipboardPaste" :size="14" />
-            粘贴
-          </web-ui-button>
         </div>
-        <p class="m-0 text-xs leading-4 text-(--wui-color-text-tertiary)">
-          支持 http:// 或 https:// 链接，更换后将自动刷新资源类型与预览。
-        </p>
-      </div>
+        <div
+          v-else
+          data-replace-preview-empty
+          class="flex min-h-[64px] items-center justify-center rounded-[18px] bg-white/70 px-4 py-3 text-xs text-(--wui-color-text-tertiary) dark:bg-(--wui-color-surface-raised)/60"
+        >
+          {{ isFileMode ? '选择文件后将在此预览替换结果' : '输入有效链接后将在此预览替换结果' }}
+        </div>
 
-      <div
-        v-if="deduplicatedConflicts.length > 0"
-        class="grid gap-2 rounded-xl border border-[#b45309]/25 bg-[#b45309]/[0.07] p-3 text-xs leading-5 dark:border-[#fcd34d]/25 dark:bg-[#fcd34d]/[0.08]"
-        role="alert"
+        <div
+          v-if="deduplicatedConflicts.length > 0"
+          class="grid gap-2 rounded-xl border border-[#b45309]/25 bg-[#b45309]/[0.07] p-3 text-xs leading-5 dark:border-[#fcd34d]/25 dark:bg-[#fcd34d]/[0.08]"
+          role="alert"
+        >
+          <div class="flex items-center gap-1.5 font-medium text-[#92400e] dark:text-[#fcd34d]">
+            <web-ui-icon :icon="lucideTriangleAlert" :size="15" />
+            <span>该来源已关联至其他资源</span>
+          </div>
+          <ul class="m-0 grid list-none gap-1 p-0 text-(--wui-color-text)">
+            <li
+              v-for="item in deduplicatedConflicts"
+              :key="item.resourceId"
+              class="truncate font-medium"
+              :title="item.title"
+            >
+              · {{ item.title }}
+            </li>
+          </ul>
+          <p class="m-0 text-(--wui-color-text-secondary)">
+            继续替换会将该来源转移至当前资源，并从上述资源中解除关联（其名称、标签与备注不受影响）。
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <template v-if="deduplicatedConflicts.length > 0">
+      <web-ui-button
+        slot="footer"
+        variant="primary"
+        full
+        :loading="busy"
+        :disabled="!canSubmit"
+        @click="handleSubmit(true)"
       >
-        <div class="flex items-center gap-1.5 font-medium text-[#92400e] dark:text-[#fcd34d]">
-          <web-ui-icon :icon="lucideTriangleAlert" :size="15" />
-          <span>该来源已被以下资源占用</span>
-        </div>
-        <ul class="m-0 grid list-none gap-1 p-0 text-(--wui-color-text)">
-          <li
-            v-for="item in deduplicatedConflicts"
-            :key="item.resourceId"
-            class="truncate font-medium"
-            :title="item.title"
-          >
-            · {{ item.title }}
-          </li>
-        </ul>
-        <p class="m-0 text-(--wui-color-text-secondary)">
-          确认接管后，该来源将转移到当前资源；上述原资源的对应来源会被清空（单来源）或移除（多来源）。
-        </p>
-      </div>
-    </div>
-
-    <div slot="footer" class="flex justify-end gap-2">
-      <template v-if="deduplicatedConflicts.length > 0">
-        <web-ui-button variant="secondary" :disabled="busy" @click="emit('clearConflicts')"> 返回修改 </web-ui-button>
-        <web-ui-button variant="primary" :loading="busy" :disabled="!canSubmit" @click="handleSubmit(true)">
-          确认接管并更换
-        </web-ui-button>
-      </template>
-      <template v-else>
-        <web-ui-button variant="secondary" :disabled="busy" @click="emit('update:open', false)"> 取消 </web-ui-button>
-        <web-ui-button variant="primary" :loading="busy" :disabled="!canSubmit" @click="handleSubmit(false)">
-          确认更换
-        </web-ui-button>
-      </template>
-    </div>
+        仍要替换并接管
+      </web-ui-button>
+      <web-ui-button slot="footer" variant="secondary" full :disabled="busy" @click="emit('clearConflicts')">
+        返回修改
+      </web-ui-button>
+    </template>
+    <template v-else>
+      <web-ui-button
+        slot="footer"
+        variant="primary"
+        full
+        :loading="busy"
+        :disabled="!canSubmit"
+        @click="handleSubmit(false)"
+      >
+        确认替换
+      </web-ui-button>
+      <web-ui-button slot="footer" variant="secondary" full :disabled="busy" @click="emit('update:open', false)">
+        取消
+      </web-ui-button>
+    </template>
   </web-ui-dialog>
+  <EditTagsDialog
+    v-model:open="editTagsOpen"
+    :target="editTagsTarget"
+    :all-tag-names="mergedAllTagNames"
+    :tag-colors="mergedTagColors"
+    :busy="busy"
+    @save="handleSaveTags"
+  />
 </template>

@@ -409,6 +409,8 @@ watch(
     :conflicts="replaceHost.conflicts.value"
     :choose-file-path="replaceHost.chooseFilePath"
     :read-clipboard-text="replaceHost.readClipboardText"
+    :all-tag-names="libraryStore.allTagNames"
+    :tag-colors="libraryStore.tagColors"
     @update:open="value => !value && replaceHost.closeReplaceResource()"
     @submit="replaceHost.submitReplace"
     @clear-conflicts="replaceHost.clearReplaceResourceConflicts"

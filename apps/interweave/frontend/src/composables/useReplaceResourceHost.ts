@@ -51,7 +51,13 @@ export function useReplaceResourceHost() {
   const runtime = createLibraryRuntime()
   const store = useLibraryStore()
 
-  async function submitReplace(payload: { targetType: SourceType; location: string; forceTakeover: boolean }) {
+  async function submitReplace(payload: {
+    targetType: SourceType
+    location: string
+    forceTakeover: boolean
+    title?: string
+    tags?: string[]
+  }) {
     const current = target.value
     if (!current || busy.value) return
     busy.value = true
@@ -67,8 +73,15 @@ export function useReplaceResourceHost() {
         return
       }
       clearThumbnailStateForSource(current.source.id)
-      if (result.resource) {
-        store.upsertResource(result.resource)
+      let latestResource = result.resource
+      if (payload.title && payload.title !== current.resource.title) {
+        latestResource = await runtime.resources.updateTitle(current.resource.id, payload.title)
+      }
+      if (payload.tags) {
+        latestResource = await runtime.resources.setTags(current.resource.id, payload.tags)
+      }
+      if (latestResource) {
+        store.upsertResource(latestResource)
       }
       if (result.displaced_resources && result.displaced_resources.length > 0) {
         for (const displaced of result.displaced_resources) {
