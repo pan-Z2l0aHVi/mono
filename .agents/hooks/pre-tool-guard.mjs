@@ -199,6 +199,16 @@ function isAtWorktreeRoot(dir, worktree) {
   return resolvedDir === resolvedRoot
 }
 
+const PNPM_LEADING_VALUE_FLAGS = new Set([
+  '--loglevel',
+  '--reporter',
+  '--workspace-concurrency',
+  '--config',
+  '--store-dir',
+  '--cache-dir',
+  '--virtual-store-dir'
+])
+
 function isUnscopedPnpmTestPassthrough(args) {
   const beforeDash = []
   for (const arg of args) {
@@ -211,22 +221,32 @@ function isUnscopedPnpmTestPassthrough(args) {
       a === '-F' ||
       a === '-C' ||
       a === '--dir' ||
-      a === '-r' ||
-      a === '--recursive' ||
       a.startsWith('--filter=') ||
       a.startsWith('--dir=')
   )
   if (hasScopeFlag) return false
 
+  let idx = 0
+  while (idx < args.length && args[idx].startsWith('-')) {
+    const flag = args[idx]
+    if (flag === '--') return false
+    idx += PNPM_LEADING_VALUE_FLAGS.has(flag) ? 2 : 1
+  }
+
   let rest = null
-  if (args[0] === 'run' && args[1] === 'test') {
-    rest = args.slice(2)
-  } else if (args[0] === 'test') {
-    rest = args.slice(1)
+  if (args[idx] === 'run' && args[idx + 1] === 'test') {
+    rest = args.slice(idx + 2)
+  } else if (args[idx] === 'test') {
+    rest = args.slice(idx + 1)
   }
   if (!rest || rest.length === 0) return false
-  if (rest[0] === '--') return rest.length > 1
-  return !rest[0].startsWith('-')
+
+  for (let i = 0; i < rest.length; i += 1) {
+    const token = rest[i]
+    if (token === '--') return i + 1 < rest.length
+    if (!token.startsWith('-')) return true
+  }
+  return false
 }
 
 function hasShortNoVerifyFlag(arg) {

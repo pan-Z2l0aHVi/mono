@@ -423,6 +423,12 @@ const policy = loadPolicy()
     'pnpm test -- packages/js-kit/src/index.spec.ts',
     'pnpm run test packages/js-kit/src/index.spec.ts',
     'pnpm test packages/js-kit/src/index.spec.ts',
+    'pnpm -r test packages/web-ui/src/foo.spec.ts',
+    'pnpm --recursive run test -- packages/web-ui/src/foo.spec.ts',
+    'pnpm -w test packages/js-kit/src/index.spec.ts',
+    'pnpm --workspace-root run test -- packages/js-kit/src/index.spec.ts',
+    'pnpm --silent test packages/js-kit/src/index.spec.ts',
+    'pnpm test --reporter=verbose packages/js-kit/src/index.spec.ts',
     'mise exec -- pnpm run test -- packages/web-ui/src/foo.spec.ts'
   ]) {
     const verdict = evaluateShellCommand(blockedCmd, '/fake/wt-feat', deps)
@@ -433,13 +439,14 @@ const policy = loadPolicy()
   for (const allowedCmd of [
     'pnpm run test',
     'pnpm test',
+    'pnpm -r test',
+    'pnpm --recursive run test',
+    'pnpm test --silent',
     'mise exec -- pnpm run test',
     'pnpm --filter @greypan/web-ui test src/foo.spec.ts',
     'pnpm -F @greypan/web-ui run test -- src/foo.spec.ts',
     'pnpm -C packages/web-ui test src/foo.spec.ts',
     'pnpm --dir packages/web-ui test src/foo.spec.ts',
-    'pnpm -r test src/foo.spec.ts',
-    'pnpm --recursive run test -- src/foo.spec.ts',
     'cd packages/web-ui && pnpm test src/foo.spec.ts',
     'pnpm exec vp test run packages/web-ui/src/foo.spec.ts',
     'pnpm exec turbo test --filter=@greypan/web-ui'
