@@ -21,7 +21,7 @@
 
 ## 审查范围与编辑拦截的分工
 
-[`.claude/settings.json`](../../.claude/settings.json) 的 `permissions.deny` 与 [`.agents/hooks/policy.json`](../../.agents/hooks/policy.json) 共同守护入库生成物编辑拦截（另有 `.env` 读取拦截）；CI 自动审查与人工审查在 `git diff` 入口用 `REVIEW_EXCLUDE_PATHSPECS` 整批滤除入库生成物，两份名单覆盖的入库文件集合由 `codex-review.test.mjs` 双向强校验。被滤除路径不计入 `coverage.inspected` 或 `coverage.uncovered`；生成物正确性由 generator 重建与 `check-generated` 证明，不由审查结论证明（例外：Go gRPC bindings 目前无自动新鲜度校验，见上表）。
+[`.claude/settings.json`](../../.claude/settings.json) 的 `permissions.deny` 与 [`.agents/hooks/policy.json`](../../.agents/hooks/policy.json) 共同守护入库生成物编辑拦截（另有 `.env` 读取拦截）；CI 自动审查与人工审查在 `git diff` 入口用 `REVIEW_EXCLUDE_PATHSPECS` 整批滤除入库生成物，两份名单覆盖的入库文件集合由 `pr-review.test.mjs` 双向强校验。被滤除路径不计入 `coverage.inspected` 或 `coverage.uncovered`；生成物正确性由 generator 重建与 `check-generated` 证明，不由审查结论证明（例外：Go gRPC bindings 目前无自动新鲜度校验，见上表）。
 
 | 过滤路径                                                              | 覆盖的清单条目                                 |
 | --------------------------------------------------------------------- | ---------------------------------------------- |
@@ -33,4 +33,4 @@
 
 ## 新增生成物时
 
-同步更新以下全部位置，缺一处即漂移：本文两张表、对应 `turbo.json` inputs 与产出集合守卫、[`.claude/settings.json`](../../.claude/settings.json) 的 `permissions.deny`、[`.agents/hooks/policy.json`](../../.agents/hooks/policy.json) 的 `generatedArtifacts`、[`.gitattributes`](../../.gitattributes)（巨量 demo 目录另同步根 [`.ignore`](../../.ignore)）、`REVIEW_EXCLUDE_PATHSPECS` 与 `codex-review.test.mjs` 覆盖表，以及 [ADR-0011](../adr/0011-codex-review-gate.md) 相关口径。
+同步更新以下全部位置，缺一处即漂移：本文两张表、对应 `turbo.json` inputs 与产出集合守卫、[`.claude/settings.json`](../../.claude/settings.json) 的 `permissions.deny`、[`.agents/hooks/policy.json`](../../.agents/hooks/policy.json) 的 `generatedArtifacts`、[`.gitattributes`](../../.gitattributes)（巨量 demo 目录另同步根 [`.ignore`](../../.ignore)）、`REVIEW_EXCLUDE_PATHSPECS` 与 `pr-review.test.mjs` 覆盖表，以及 [ADR-0011](../adr/0011-codex-review-gate.md) 相关口径。

@@ -2,7 +2,6 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { readConclusion } from './codex-review.mjs'
 import { createActionsRuntime } from './lib/actions-runtime.mjs'
 import {
   DEFAULT_BASE_BRANCH,
@@ -18,11 +17,12 @@ import {
 import { createGhClient, isHttp422 } from './lib/github.mjs'
 import {
   AUTO_MERGE_TRIGGER_WORKFLOW_PATHS,
-  CODEX_GATE_JOB_NAME,
-  CODEX_REVIEW_JOB_NAME,
+  PR_REVIEW_GATE_JOB_NAMES,
+  PR_REVIEW_JOB_NAMES,
   FAST_CHECK_JOB_NAME,
   REQUIRED_CONTEXT
 } from './lib/workflow-topology.mjs'
+import { readConclusion } from './pr-review.mjs'
 
 export { AUTO_MERGE_TRIGGER_WORKFLOW_PATHS, DEFAULT_BASE_BRANCH, NO_AUTO_MERGE_LABEL, RELEASE_BRANCH, isHttp422 }
 
@@ -175,15 +175,15 @@ export function selectNextPrToUpdate(
     checkRun: resolveRequiredCheck(checkStatusBySha, pr.head.sha, checkName),
     // gate 升 required 后，审查链的 review/gate 在途同样代表该 head 的证据尚未落定：
     // 此时抢跑 update-branch 会触发 per-branch cancel-in-progress 取消在途审查，反复全量重跑。
-    reviewRun: resolveRequiredCheck(checkStatusBySha, pr.head.sha, CODEX_REVIEW_JOB_NAME),
-    gateRun: resolveRequiredCheck(checkStatusBySha, pr.head.sha, CODEX_GATE_JOB_NAME)
+    reviewRuns: PR_REVIEW_JOB_NAMES.map(name => resolveRequiredCheck(checkStatusBySha, pr.head.sha, name)),
+    gateRuns: PR_REVIEW_GATE_JOB_NAMES.map(name => resolveRequiredCheck(checkStatusBySha, pr.head.sha, name))
   }))
 
   // 只要队列中已有非 dirty 且未被排除的 PR 在跑 fast-check / required check / 审查链任一环，立即停在 noop——behind 也算：
   // update-branch 会以新 head 取代该 head，正在进行的检查或审查随之被取消、白跑一轮。等它跑完再推进。
-  for (const { pr, fastCheckRun, checkRun, reviewRun, gateRun } of entries) {
+  for (const { pr, fastCheckRun, checkRun, reviewRuns, gateRuns } of entries) {
     if (excludedNumbers.has(pr.number)) continue
-    const runningRun = [fastCheckRun, checkRun, reviewRun, gateRun].find(run =>
+    const runningRun = [fastCheckRun, checkRun, ...reviewRuns, ...gateRuns].find(run =>
       RUNNING_CHECK_STATUSES.includes(run?.status)
     )
     if (pr.mergeable_state !== 'dirty' && runningRun) {

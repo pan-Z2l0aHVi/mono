@@ -3,8 +3,11 @@ export const REQUIRED_CONTEXT = 'check'
 export const FAST_CHECK_JOB_NAME = 'fast-check'
 // 防雪崩忙碌判定要看的审查链 check run 名；与 ci.yml 两条 job 的 name 一致，
 // gate 升 required 后 review/gate 在途同样代表审查证据未落定。
-export const CODEX_REVIEW_JOB_NAME = 'Codex review'
-export const CODEX_GATE_JOB_NAME = 'Codex review gate'
+export const PR_REVIEW_JOB_NAME = 'Codex review'
+export const PR_REVIEW_GATE_JOB_NAME = 'Codex review gate'
+// PR 1→PR 2 切换窗口期共享双名单：确保 main 上 PR 1 脚本与 PR 2 新 job 名无缝衔接，PR 2 收口为单新名。
+export const PR_REVIEW_JOB_NAMES = Object.freeze(['PR review', 'Codex review'])
+export const PR_REVIEW_GATE_JOB_NAMES = Object.freeze(['PR review gate', 'Codex review gate'])
 
 // 允许触发 pr-auto-update-queue.yml 自动合并状态收敛的 PR workflow 路径白名单（唯一权威定义，见 ADR-0011）。
 // 使用仓库内路径而非 display name，防止 PR 分支新增同名 workflow 冒充触发源。
@@ -98,20 +101,20 @@ export function matchesWorkflowTriggerPaths(filePath, patterns) {
 }
 
 // 模型参数只能来自 GitHub 后台。CI 定义里的字面量或 `||` 兜底会让后台配置永远不生效。
-// `CODEX_DIRECT_REVIEW_ENV` 约束直调审查引擎 `codex-review`（step 级 env:）。
-export const CODEX_DIRECT_REVIEW_ENV = Object.freeze({
-  CODEX_REVIEW_API_KEY: 'secrets.CODEX_REVIEW_API_KEY',
-  CODEX_RESPONSES_ENDPOINT: 'vars.CODEX_RESPONSES_ENDPOINT',
-  CODEX_REVIEW_MODEL: 'vars.CODEX_REVIEW_MODEL',
-  CODEX_REVIEW_EFFORT: 'vars.CODEX_REVIEW_EFFORT',
-  CODEX_REVIEW_EXTRA_HEADERS: 'vars.CODEX_REVIEW_EXTRA_HEADERS'
+// `PR_REVIEW_DIRECT_REVIEW_ENV` 约束直调审查引擎审查步骤（step 级 env:）。
+export const PR_REVIEW_DIRECT_REVIEW_ENV = Object.freeze({
+  PR_REVIEW_API_KEY: 'secrets.PR_REVIEW_API_KEY',
+  PR_REVIEW_ENDPOINT: 'vars.PR_REVIEW_ENDPOINT',
+  PR_REVIEW_MODEL: 'vars.PR_REVIEW_MODEL',
+  PR_REVIEW_EFFORT: 'vars.PR_REVIEW_EFFORT',
+  PR_REVIEW_EXTRA_HEADERS: 'vars.PR_REVIEW_EXTRA_HEADERS'
 })
 
-export const CODEX_CONFIG_ENV = Object.freeze([
-  'CODEX_REVIEW_API_KEY',
-  'CODEX_RESPONSES_ENDPOINT',
-  'CODEX_REVIEW_MODEL',
-  'CODEX_REVIEW_EFFORT'
+export const PR_REVIEW_CONFIG_ENV = Object.freeze([
+  'PR_REVIEW_API_KEY',
+  'PR_REVIEW_ENDPOINT',
+  'PR_REVIEW_MODEL',
+  'PR_REVIEW_EFFORT'
 ])
 
 // `staged-clean` 由 `check-code` 的 `vp check` 覆盖，不在 required job 里重复执行。
@@ -270,11 +273,11 @@ export function parseWorkflow(text) {
 }
 
 /** 逐行核对直调审查步骤（step 级 env）的模型配置唯一来源；缺一行、写成字面量、加兜底或把密钥放进 vars 都算违约。 */
-export function codexDirectEnvViolations(stepText) {
+export function prReviewDirectEnvViolations(stepText) {
   const violations = []
   const seen = new Set()
   for (const line of stepText.split(/\r?\n/)) {
-    for (const [key, source] of Object.entries(CODEX_DIRECT_REVIEW_ENV)) {
+    for (const [key, source] of Object.entries(PR_REVIEW_DIRECT_REVIEW_ENV)) {
       const match = line.match(new RegExp(`^\\s+${key}:\\s*(.*)$`))
       if (!match) continue
       seen.add(key)
@@ -282,7 +285,7 @@ export function codexDirectEnvViolations(stepText) {
       if (match[1].trim() !== expected) violations.push({ key, found: match[1].trim(), expected })
     }
   }
-  for (const key of Object.keys(CODEX_DIRECT_REVIEW_ENV)) {
+  for (const key of Object.keys(PR_REVIEW_DIRECT_REVIEW_ENV)) {
     if (!seen.has(key)) violations.push({ key, found: 'missing', expected: 'declared in codex-review step env' })
   }
   return violations
@@ -324,7 +327,7 @@ export function jobEnvContextViolations(text) {
 
 // 本地 action（uses: ./...）从 job 自己的工作区解析。工作区检出到 pull_request.base.sha 时，
 // 本 PR 新建的 action 在 base 里还不存在，action 连解析都过不去——不是某一步失败，是这道门整个跑不起来。
-// 被审查的改动改不了门禁执行的脚本，靠的是 stage-codex-inputs 从 base 的对象里读脚本，而不是把整个工作区检出到 base；
+// 被审查的改动改不了门禁执行的脚本，靠的是 stage-pr-review-inputs 从 base 的对象里读脚本，而不是把整个工作区检出到 base；
 // 于是 PR job 必须显式传 base-sha：不传就从工作区（head）读，读到的正是被审查的那份改动。
 // 写回 workflow 由 workflow_run 触发，没有 PR payload，它的工作区就是默认分支，留空才是对的，所以第二个判据只看 if 里
 // 引用了 github.event.pull_request 的 job。
@@ -342,7 +345,7 @@ export function localActionBootstrapViolations(text) {
     if (step) step.action = name
   }
   const closeStep = () => {
-    if (step?.action === 'stage-codex-inputs' && !step.pinned) job.unpinnedStaging.push(step)
+    if (step?.action === 'stage-pr-review-inputs' && !step.pinned) job.unpinnedStaging.push(step)
     step = null
     inWith = false
   }
@@ -386,7 +389,7 @@ export function localActionBootstrapViolations(text) {
     const input = line.match(/^ {10}([a-z0-9-]+):\s*(.*)$/)
     if (!input) continue
     if (input[1] === 'ref' && input[2].includes('github.event.pull_request.base.sha')) job.baseCheckout = true
-    if (input[1] === 'base-sha' && step?.action === 'stage-codex-inputs') step.pinned = true
+    if (input[1] === 'base-sha' && step?.action === 'stage-pr-review-inputs') step.pinned = true
   }
   if (step) closeStep()
 
@@ -403,7 +406,7 @@ export function localActionBootstrapViolations(text) {
 
 // 需要向 GitHub 开口才要凭据，所以表里记的是命令而不是脚本：prepare 只读本地文件，run 需只读抓取同仓关联 Issue。
 const ghCommands = {
-  'codex-review.mjs': ['prior-run', 'run', 'gate', 'resolve-pull', 'report']
+  'pr-review.mjs': ['prior-run', 'run', 'gate', 'resolve-pull', 'report']
 }
 
 // gh 只认 GH_TOKEN，runner 不会替普通步骤注入 GITHUB_TOKEN：缺凭据不是「跳过这一步」，
@@ -421,7 +424,7 @@ export function ghTokenStepViolations(text) {
   }
   const close = () => {
     if (block === null) return
-    const commands = [...block.matchAll(/scripts\/(codex-[a-z-]+\.mjs)" ([a-z-]+)/g)].filter(match =>
+    const commands = [...block.matchAll(/scripts\/(pr-review\.mjs)" ([a-z-]+)/g)].filter(match =>
       ghCommands[match[1]]?.includes(match[2])
     )
     if (commands.length > 0 && !/^ {10}GH_TOKEN:/m.test(block))

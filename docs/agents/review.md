@@ -1,6 +1,6 @@
 # PR Review 纪律与自动跟进
 
-本文件定义本仓 PR review 门禁效力、对外输出契约及实施 Agent 的 PR 自动跟进与合并前核对纪律；线上审查器内部 Rubric 由 [`.github/codex/prompts/review-direct.md`](../../.github/codex/prompts/review-direct.md) 独立自治维护，运维排查与故障码见 [`.github/codex/README.md`](../../.github/codex/README.md)，权限拆分与安全不变量见 [ADR-0011](../adr/0011-codex-review-gate.md)。授权边界与 PR 自动跟进许可见 [`workflow.md`](./workflow.md#授权边界与-pr-自动跟进)。
+本文件定义本仓 PR review 门禁效力、对外输出契约及实施 Agent 的 PR 自动跟进与合并前核对纪律；线上审查器内部 Rubric 由 [`.github/pr-review/prompts/review-direct.md`](../../.github/pr-review/prompts/review-direct.md) 独立自治维护，运维排查与故障码见 [`.github/pr-review/README.md`](../../.github/pr-review/README.md)，权限拆分与安全不变量见 [ADR-0011](../adr/0011-codex-review-gate.md)。授权边界与 PR 自动跟进许可见 [`workflow.md`](./workflow.md#授权边界与-pr-自动跟进)。
 
 ## 自动审查结论的效力
 
@@ -33,4 +33,4 @@ CI 的 `fast-check` 通过后并行运行 `check` 与 `Codex review`，最终由
 
 ## 合并前核对
 
-合并前重读 PR 的 `draft`、base/head、该 head 上的 PR 触发 workflow run 快照、required `check`、前端冒烟结论（前端改动）与 `Codex review gate`（以该 head 上 PR 触发 workflow run 快照 + required `check` 与 `Codex review gate` 均绿且早于合并时刻为判据；auto-merge 路径上持久评论允许落后一个 head）。同仓非 `draft`、无 `no-auto-merge` 标签且非 `changeset-release/main` 的 PR 在 `0 Block / 0 Should fix / 0 Nit / 0 uncovered`、该 head required `check` 绿且该 head 上无未完成/未通过的 PR 触发 workflow run 时，由队列自动开启 `auto-merge` 或原子 squash 合并；队列 reconcile 因失败中断时，可通过 `gh run rerun <run-id> --failed` 重入（`workflow_dispatch` 仅推进 `advance-queue`，不执行 `reconcile`）；若已开启 `auto-merge` 后追加提交引入 `Should fix` / `Nit` / `uncovered`，`Codex review gate` 会升级严格门禁判红并在撤销 `auto-merge` 后提示重跑门禁方可人工合并。其余人工合并须经用户授权后以 squash 锁定已审 head 合并，不用 `--admin` 或无条件 `--auto`；涉及 `.github/workflows/ci.yml` 的 codex job、`.github/workflows/codex-review*.yml`、`wails-verify.yml`、`pr-auto-update-queue.yml` 或 `.github/scripts/` 可信脚本改动时，另核 [ADR-0011](../adr/0011-codex-review-gate.md) 安全不变量。
+合并前重读 PR 的 `draft`、base/head、该 head 上的 PR 触发 workflow run 快照、required `check`、前端冒烟结论（前端改动）与 `Codex review gate`（以该 head 上 PR 触发 workflow run 快照 + required `check` 与 `Codex review gate` 均绿且早于合并时刻为判据；auto-merge 路径上持久评论允许落后一个 head）。同仓非 `draft`、无 `no-auto-merge` 标签且非 `changeset-release/main` 的 PR 在 `0 Block / 0 Should fix / 0 Nit / 0 uncovered`、该 head required `check` 绿且该 head 上无未完成/未通过的 PR 触发 workflow run 时，由队列自动开启 `auto-merge` 或原子 squash 合并；队列 reconcile 因失败中断时，可通过 `gh run rerun <run-id> --failed` 重入（`workflow_dispatch` 仅推进 `advance-queue`，不执行 `reconcile`）；若已开启 `auto-merge` 后追加提交引入 `Should fix` / `Nit` / `uncovered`，`Codex review gate` 会升级严格门禁判红并在撤销 `auto-merge` 后提示重跑门禁方可人工合并。其余人工合并须经用户授权后以 squash 锁定已审 head 合并，不用 `--admin` 或无条件 `--auto`；涉及 `.github/workflows/ci.yml` 的审查 job、`.github/workflows/pr-review-report.yml`、`wails-verify.yml`、`pr-auto-update-queue.yml` 或 `.github/scripts/` 可信脚本改动时，另核 [ADR-0011](../adr/0011-codex-review-gate.md) 安全不变量。

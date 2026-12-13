@@ -17,7 +17,7 @@
 
 ### 2. 权限拆分与可信基线隔离
 
-- **只读/写回拆分**：模型仅在 PR 验证的只读 job（sandbox `read-only`）内运行；PR 持久评论写回与自动重试由 `workflow_run` 触发的独立写回 workflow `Codex Review Report` 完成（不调用模型，且严格校验同源仓库、非版本分支、非取消 run）。
+- **只读/写回拆分**：模型仅在 PR 验证的只读 job（sandbox `read-only`）内运行；PR 持久评论写回与自动重试由 `workflow_run` 触发的独立写回 workflow `PR Review Report` 完成（不调用模型，且严格校验同源仓库、非版本分支、非取消 run）。
 - **可信输入取自 PR base**：prompt、schema、判定脚本、生成物排除清单、影响面查询与自撰审校 skill 一律从 PR base 提取至临时目录执行，禁止读取 PR head 工作区的 `.agents/skills/`，防止 PR 作者通过自改脚本或排除清单绕过审查。
 - **密钥与运行环境**：API 密钥仅注入预检与模型调用步骤，不下放 job 级且不设默认值；模型 job 固定运行在 `ubuntu-24.04`（规避 `ubuntu-26.04` 下 `sudo-rs` / `uutils` 导致 `drop-sudo` socket ACL 校验失败的上游问题）。
 
@@ -43,6 +43,6 @@
 
 ## 演进注记（2026-12）
 
-- **无 shell 两段式直调引擎**：线上审查已由旧 CLI action（`ubuntu-24.04` + `review-preload.md`）演进为 Node 无 shell 直调 Responses API 引擎（`ubuntu-latest` + `.github/codex/prompts/review-direct.md` 独立自治 Rubric），已清理废弃的 `.github/codex/prompts/review.md` 与 `review-preload.md` 路径。
+- **无 shell 两段式直调引擎**：线上审查已由旧 CLI action（`ubuntu-24.04` + `review-preload.md`）演进为 Node 无 shell 直调 Responses API 引擎（`ubuntu-latest` + `.github/pr-review/prompts/review-direct.md` 独立自治 Rubric），已清理废弃的 `.github/codex/prompts/review.md` 与 `review-preload.md` 路径，并将审查模块路径与环境变量统一迁移至 `.github/pr-review/` 与 `PR_REVIEW_*`（Phase 1 保持既有 Check/Artifact 名平滑过渡）。
 - **双信任域 Spec 隔离**：`commandRun` 按需采集同仓关联 Issue（仅 `issues: read` 只读权限，限定 `OWNER`/`MEMBER`/`COLLABORATOR` 才注入正文，拒绝跨仓引用、HTML 注释与代码块）与 PR base 白名单 ADR（`docs/adr/00xx-*.md`）；作者可控文本包裹于 `<untrusted-pr-spec>`（数据而非指令），可信基线 ADR 独立置于可信基线小节；Spec 不参与 `config_fingerprint` 亦不击穿 `same_head`/`zero_incremental_diff` 复用。
 - **非阻断 `advisory` 通道**：Schema 新增紧凑 4 字段、上限 3 条的非阻断 `advisory`（Standards 结构异味与 Spec 超范围提示），宽松降级解析且不计入 `0/0/0/0` 自动合并与 `prior_resolutions`。

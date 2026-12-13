@@ -7,6 +7,7 @@ import path from 'node:path'
 
 import { readPnpmWorkspaceDirectories } from '@greypan/monorepo-kit'
 
+import { RECONCILE_ACTION_MERGED_CLEAN_PR } from '../pr-auto-update-queue.mjs'
 import {
   AUTO_RETRY_LIMIT,
   AUTO_RETRY_STATES,
@@ -14,15 +15,14 @@ import {
   autoRetryDecision,
   priorConclusionDirectory,
   resolveAutoRetryState
-} from '../codex-review.mjs'
-import { RECONCILE_ACTION_MERGED_CLEAN_PR } from '../pr-auto-update-queue.mjs'
+} from '../pr-review.mjs'
 
 import {
   AUTO_MERGE_TRIGGER_WORKFLOW_PATHS,
-  CODEX_CONFIG_ENV,
-  CODEX_DIRECT_REVIEW_ENV,
-  CODEX_GATE_JOB_NAME,
-  CODEX_REVIEW_JOB_NAME,
+  PR_REVIEW_CONFIG_ENV,
+  PR_REVIEW_DIRECT_REVIEW_ENV,
+  PR_REVIEW_GATE_JOB_NAME,
+  PR_REVIEW_JOB_NAME,
   FAST_CHECK_JOB_NAME,
   RELEASE_BRANCH,
   REQUIRED_CONTEXT,
@@ -30,7 +30,7 @@ import {
   TURBO_BUILD_NON_INPUT_EXCLUSIONS,
   WAILS_VERIFY_NON_BUILD_EXCLUSIONS,
   WAILS_VERIFY_SCOPED_WORKSPACE_PATHS,
-  codexDirectEnvViolations,
+  prReviewDirectEnvViolations,
   crossRunArtifactViolations,
   ghTokenStepViolations,
   jobEnvContextViolations,
@@ -573,23 +573,23 @@ function assertPullRequestValidationIsReadOnly(workflow) {
       ''
     ].join('\n')
   assert.deepEqual(
-    jobEnvContextViolations(jobEnvWorkflow({ key: 'CODEX_DIFF_PATH', value: '${{ runner.temp }}/pr.diff' })),
-    [{ job: 'check', key: 'CODEX_DIFF_PATH', context: 'runner' }],
+    jobEnvContextViolations(jobEnvWorkflow({ key: 'PR_REVIEW_DIFF_PATH', value: '${{ runner.temp }}/pr.diff' })),
+    [{ job: 'check', key: 'PR_REVIEW_DIFF_PATH', context: 'runner' }],
     'an uppercase job env key naming the runner context must be reported'
   )
   assert.deepEqual(
-    jobEnvContextViolations(jobEnvWorkflow({ key: 'codex_steps', value: '${{ steps.a.outputs.b }}' })),
-    [{ job: 'check', key: 'codex_steps', context: 'steps' }],
+    jobEnvContextViolations(jobEnvWorkflow({ key: 'pr_review_steps', value: '${{ steps.a.outputs.b }}' })),
+    [{ job: 'check', key: 'pr_review_steps', context: 'steps' }],
     'a lowercase job env key is just as invalid and must be reported'
   )
   assert.deepEqual(
-    jobEnvContextViolations(jobEnvWorkflow({ key: 'CODEX_ROOT', value: '${{ github.workspace }}' })),
+    jobEnvContextViolations(jobEnvWorkflow({ key: 'PR_REVIEW_ROOT', value: '${{ github.workspace }}' })),
     [],
     'the github context is available in job-level env'
   )
 
   // 本地 action 由 job 自己的工作区解析：工作区检出到 base 时，本 PR 新建的 action 在 base 里还不存在，
-  // 这道门整个跑不起来；而 stage-codex-inputs 不传 base-sha 就从 head 读脚本，读到的正是被审查的那份改动。
+  // 这道门整个跑不起来；而 stage-pr-review-inputs 不传 base-sha 就从 head 读脚本，读到的正是被审查的那份改动。
   // 两种写法都在这条 job 上真实红过，所以判据要能双向自证。
   const prLegIf = "${{ github.event.pull_request.base.ref == 'main' }}"
   const runLegIf = "${{ github.event.workflow_run.event == 'pull_request' }}"
@@ -608,14 +608,14 @@ function assertPullRequestValidationIsReadOnly(workflow) {
       '      - uses: actions/checkout@v7',
       '        with:',
       `          ref: ${ref}`,
-      '      - uses: ./.github/actions/stage-codex-inputs',
+      '      - uses: ./.github/actions/stage-pr-review-inputs',
       ...(pin ? ['        with:', `          base-sha: ${stagingPin}`] : []),
       ''
     ].join('\n')
   assert.deepEqual(localActionBootstrapViolations(stagingWorkflow({ ref: headRef, pin: true, legIf: prLegIf })), [])
   assert.deepEqual(
     localActionBootstrapViolations(stagingWorkflow({ ref: baseRef, pin: true, legIf: prLegIf })),
-    [{ job: 'gate', rule: 'base-checkout', detail: 'stage-codex-inputs' }],
+    [{ job: 'gate', rule: 'base-checkout', detail: 'stage-pr-review-inputs' }],
     'a job using a local action must not check out the pull request base'
   )
   assert.deepEqual(
@@ -636,7 +636,7 @@ function assertPullRequestValidationIsReadOnly(workflow) {
 
   // gh 只认 GH_TOKEN：runner 不会替普通步骤注入 GITHUB_TOKEN，缺凭据的判定步骤不是跳过而是非零退出。
   // 只有真正开口的命令需要凭据，所以 prepare / capture 这类只读本地文件的步骤不该被要求它。
-  const codexStep = ({ script = 'codex-review.mjs', command, token }) =>
+  const prReviewStep = ({ script = 'pr-review.mjs', command, token }) =>
     [
       'on:',
       '  pull_request:',
@@ -649,14 +649,14 @@ function assertPullRequestValidationIsReadOnly(workflow) {
       `        run: node "$RUNNER_TEMP/trusted/scripts/${script}" ${command}`,
       ''
     ].join('\n')
-  assert.deepEqual(ghTokenStepViolations(codexStep({ command: 'gate', token: true })), [])
+  assert.deepEqual(ghTokenStepViolations(prReviewStep({ command: 'gate', token: true })), [])
   assert.deepEqual(
-    ghTokenStepViolations(codexStep({ command: 'gate', token: false })),
+    ghTokenStepViolations(prReviewStep({ command: 'gate', token: false })),
     [{ job: 'gate', step: 'Apply review gate', commands: 'gate' }],
     'a step that asks gh for the live pull request head must carry a token'
   )
   assert.deepEqual(
-    ghTokenStepViolations(codexStep({ command: 'prepare', token: false })),
+    ghTokenStepViolations(prReviewStep({ command: 'prepare', token: false })),
     [],
     'a step that only reads the local worktree needs no credentials'
   )
@@ -678,7 +678,7 @@ function assertPullRequestValidationIsReadOnly(workflow) {
       '      - name: Download prior conclusion',
       '        uses: actions/download-artifact@v7',
       '        with:',
-      '          name: codex-review-findings',
+      '          name: pr-review-findings',
       ...(token ? ['          github-token: ${{ github.token }}'] : []),
       ...(runId ? ['          run-id: ${{ steps.prior.outputs.prior_run_id }}'] : []),
       '          path: /tmp/out',
@@ -701,7 +701,7 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     }
   }
   const tokenLine = '          github-token: ${{ github.token }}'
-  for (const file of ['ci.yml', 'codex-review-report.yml']) {
+  for (const file of ['ci.yml', 'pr-review-report.yml']) {
     const text = workflowText[file]
     const hits = text.split(tokenLine).length - 1
     assert.ok(hits > 0, `${file} must carry at least one cross-run download token`)
@@ -725,7 +725,7 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     const scriptDefault = priorConclusionDirectory({ RUNNER_TEMP: '/tmp/runner' })
     assert.equal(
       scriptDefault,
-      '/tmp/runner/codex-review-prior',
+      '/tmp/runner/pr-review-prior',
       'the reuse directory must stay a sibling of the conclusion directory'
     )
     assert.equal(
@@ -738,8 +738,8 @@ function assertPullRequestValidationIsReadOnly(workflow) {
   // 提示词把 review-scope.json 的位置写成结论目录的默认值。CI 若在这里覆盖目录，
   // prepare 会写到别处、模型仍读默认路径，覆盖判定直接失效；这条断言逼改动方同时更新提示词。
   assert.ok(
-    !/^\s*CODEX_REVIEW_CONCLUSION_DIR\s*:/mu.test(workflowText['ci.yml']),
-    'ci.yml may not override CODEX_REVIEW_CONCLUSION_DIR: the review prompt hardcodes the default'
+    !/^\s*PR_REVIEW_CONCLUSION_DIR\s*:/mu.test(workflowText['ci.yml']),
+    'ci.yml may not override PR_REVIEW_CONCLUSION_DIR: the review prompt hardcodes the default'
   )
 
   const pullRequestValidation = Object.entries(parsed).filter(([, workflow]) =>
@@ -779,17 +779,17 @@ function assertPullRequestValidationIsReadOnly(workflow) {
   // autofix 链路已下线，全仓不再调用 openai/codex-action，写回 workflow 不再持有 contents: write。
   {
     const ci = workflowText['ci.yml']
-    const reportText = workflowText['codex-review-report.yml']
-    const report = parsed['codex-review-report.yml']
+    const reportText = workflowText['pr-review-report.yml']
+    const report = parsed['pr-review-report.yml']
 
     assert.ok(!ci.includes('openai/codex-action'), 'ci.yml must not invoke openai/codex-action')
     assert.ok(!reportText.includes('openai/codex-action'), 'the privileged workflow must never run the model')
     assert.ok(
-      !/codex-review\.mjs["']?\s+run\b/.test(reportText),
+      !/pr-review\.mjs["']?\s+run\b/.test(reportText),
       'the privileged workflow must never invoke the direct review engine'
     )
     assert.ok(!ci.includes('codex-autofix'), 'ci.yml must not retain codex-autofix jobs or scripts')
-    assert.ok(!reportText.includes('codex-autofix'), 'codex-review-report.yml must not retain codex-autofix jobs')
+    assert.ok(!reportText.includes('codex-autofix'), 'pr-review-report.yml must not retain codex-autofix jobs')
     assert.ok(
       !ci.includes('CODEX_AUTOFIX_ENABLED') && !reportText.includes('CODEX_AUTOFIX_ENABLED'),
       'removed autofix toggle must not remain in workflows'
@@ -814,11 +814,17 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     const autoRetryStep = namedStep(reportText, retryName)
     const commentStep = namedStep(reportText, commentName)
     assert.equal(report.stepJobs[retryName], 'report-conclusion')
-    assert.deepEqual(report.stepIdsByJob['report-conclusion'], ['pull', 'findings', 'auto_retry', 'gate_decision'])
+    assert.deepEqual(report.stepIdsByJob['report-conclusion'], [
+      'pull',
+      'findings',
+      'findings_legacy',
+      'auto_retry',
+      'gate_decision'
+    ])
     assert.match(report.steps[retryName], /^success\(\)/, 'an earlier failure must not trigger a rerun')
     assert.match(
       report.steps[retryName],
-      /steps\.findings\.outcome == 'success'/,
+      /\(steps\.findings\.outcome == 'success' \|\| steps\.findings_legacy\.outcome == 'success'\)/,
       'a missing artifact is not an empty conclusion'
     )
     assert.match(report.steps[commentName], /^always\(\)/, 'the comment must still post when the retry step fails')
@@ -841,25 +847,26 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     // 用白名单等值断言，黑名单子串断言抓不到等价改写（job 级 if、run 命令里判、env 比较等）。
     assert.equal(
       report.steps[retryName],
-      "success() && steps.pull.outputs.pull_number != '' && steps.findings.outcome == 'success'",
+      "success() && steps.pull.outputs.pull_number != '' && (steps.findings.outcome == 'success' || steps.findings_legacy.outcome == 'success')",
       'the retry step must stay unconditional on attempts; the ceiling lives in the trusted script'
     )
-    assert.match(autoRetryStep, /CODEX_REVIEW_RUN_CONCLUSION: \$\{\{ github\.event\.workflow_run\.conclusion \}\}/)
+    assert.match(autoRetryStep, /PR_REVIEW_RUN_CONCLUSION: \$\{\{ github\.event\.workflow_run\.conclusion \}\}/)
     assert.match(autoRetryStep, /GH_TOKEN: \$\{\{ github\.token \}\}/)
-    assert.match(autoRetryStep, /node "\$RUNNER_TEMP\/trusted\/scripts\/codex-review\.mjs" auto-retry/)
+    assert.match(autoRetryStep, /node "\$RUNNER_TEMP\/trusted\/scripts\/pr-review\.mjs" auto-retry/)
     assert.ok(!autoRetryStep.includes('openai/codex-action'), 'the auto retry must not run the model')
     // 结论目录是同一份 meta：下载、判码与写评论三处必须指向同一个 runner.temp 路径。
-    const conclusionEnv = /CODEX_REVIEW_CONCLUSION_DIR: \$\{\{ runner\.temp \}\}\/codex-review/
+    const conclusionEnv = /PR_REVIEW_CONCLUSION_DIR: \$\{\{ runner\.temp \}\}\/pr-review/
     assert.match(autoRetryStep, conclusionEnv)
     assert.match(commentStep, conclusionEnv)
-    assert.match(namedStep(reportText, 'Download review findings'), /path: \$\{\{ runner\.temp \}\}\/codex-review/)
-    assert.match(commentStep, /CODEX_REVIEW_AUTO_RETRY_STATE: \$\{\{ steps\.auto_retry\.outputs\.state \}\}/)
+    assert.match(namedStep(reportText, 'Download review findings'), /path: \$\{\{ runner\.temp \}\}\/pr-review/)
+    assert.match(namedStep(reportText, 'Download legacy review findings'), /path: \$\{\{ runner\.temp \}\}\/pr-review/)
+    assert.match(commentStep, /PR_REVIEW_AUTO_RETRY_STATE: \$\{\{ steps\.auto_retry\.outputs\.state \}\}/)
     assert.match(
       commentStep,
-      /CODEX_REVIEW_AUTO_RETRY_OUTCOME: \$\{\{ steps\.auto_retry\.outcome \}\}/,
+      /PR_REVIEW_AUTO_RETRY_OUTCOME: \$\{\{ steps\.auto_retry\.outcome \}\}/,
       'a crashed step without an output must still be reported'
     )
-    const stateLine = commentStep.split('\n').find(line => line.includes('CODEX_REVIEW_AUTO_RETRY_STATE:'))
+    const stateLine = commentStep.split('\n').find(line => line.includes('PR_REVIEW_AUTO_RETRY_STATE:'))
     assert.ok(
       stateLine && !stateLine.includes('&&'),
       'the recovery state must not depend on expression operand semantics'
@@ -903,12 +910,12 @@ function assertPullRequestValidationIsReadOnly(workflow) {
       assert.equal(retryCase(overrides).state, 'none', `${JSON.stringify(overrides)} must not claim exhaustion`)
     }
     assert.equal(
-      resolveAutoRetryState({ CODEX_REVIEW_AUTO_RETRY_STATE: '', CODEX_REVIEW_AUTO_RETRY_OUTCOME: 'failure' }),
+      resolveAutoRetryState({ PR_REVIEW_AUTO_RETRY_STATE: '', PR_REVIEW_AUTO_RETRY_OUTCOME: 'failure' }),
       'failed',
       'the trusted script must own the recovery state resolution'
     )
     assert.equal(
-      resolveAutoRetryState({ CODEX_REVIEW_AUTO_RETRY_STATE: '', CODEX_REVIEW_AUTO_RETRY_OUTCOME: 'skipped' }),
+      resolveAutoRetryState({ PR_REVIEW_AUTO_RETRY_STATE: '', PR_REVIEW_AUTO_RETRY_OUTCOME: 'skipped' }),
       'none',
       'a skipped retry step must not report a failed retry'
     )
@@ -929,8 +936,8 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     // 队列的忙碌判定按 check run 名匹配，名字来自脚本常量；改名却不同步常量会让它静默失效
     // （找不到 run 就当不忙，update-branch 重新取消在途审查）。这里把常量钉在 ci.yml 的 job 名上。
     const jobNameBindings = {
-      'codex-review': CODEX_REVIEW_JOB_NAME,
-      'codex-gate': CODEX_GATE_JOB_NAME
+      'codex-review': PR_REVIEW_JOB_NAME,
+      'codex-gate': PR_REVIEW_GATE_JOB_NAME
     }
     const assertJobNameBindings = text => {
       const workflow = parseWorkflow(text)
@@ -1011,10 +1018,10 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     }
 
     // codex-review 使用无 shell 直调 API 两段式引擎（codex-review.mjs run），运行在 ubuntu-latest 且不含 drop-sudo。
-    const reviewStep = namedStep(ci, 'Review pull request with Codex')
-    assert.match(reviewStep, /node "\$RUNNER_TEMP\/trusted\/scripts\/codex-review\.mjs" run/)
+    const reviewStep = namedStep(ci, 'Review pull request')
+    assert.match(reviewStep, /node "\$RUNNER_TEMP\/trusted\/scripts\/pr-review\.mjs" run/)
     assert.ok(!reviewStep.includes('openai/codex-action'), 'codex-review must use the direct API engine')
-    assert.ok(!/CODEX_REVIEW_API_KEY: \$\{\{ vars\./.test(ci), 'review API key must never come from a public variable')
+    assert.ok(!/PR_REVIEW_API_KEY: \$\{\{ vars\./.test(ci), 'review API key must never come from a public variable')
 
     const LEGACY_CODEX_RUNNER = 'ubuntu-24.04'
     function assertCodexReviewRunner(text) {
@@ -1046,41 +1053,45 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     }
 
     // 端点、模型、强度、密钥与附加请求头只准从 GitHub 后台来；字面量与 || 兜底会让后台配置永远不生效。
-    assert.deepEqual([...CONFIG_ENV], [...CODEX_CONFIG_ENV], 'preflight and topology checks must share one config list')
-    assert.deepEqual(codexDirectEnvViolations(reviewStep), [])
+    assert.deepEqual(
+      [...CONFIG_ENV],
+      [...PR_REVIEW_CONFIG_ENV],
+      'preflight and topology checks must share one config list'
+    )
+    assert.deepEqual(prReviewDirectEnvViolations(reviewStep), [])
     assert.equal(
-      codexDirectEnvViolations(
-        reviewStep.replace('CODEX_REVIEW_MODEL: ${{ vars.CODEX_REVIEW_MODEL }}', "CODEX_REVIEW_MODEL: 'hardcoded'")
+      prReviewDirectEnvViolations(
+        reviewStep.replace('PR_REVIEW_MODEL: ${{ vars.PR_REVIEW_MODEL }}', "PR_REVIEW_MODEL: 'hardcoded'")
       ).length,
       1,
       'a hardcoded direct review model must be reported'
     )
     assert.equal(
-      codexDirectEnvViolations(
+      prReviewDirectEnvViolations(
         reviewStep.replace(
-          'CODEX_REVIEW_API_KEY: ${{ secrets.CODEX_REVIEW_API_KEY }}',
-          'CODEX_REVIEW_API_KEY: ${{ vars.CODEX_REVIEW_API_KEY }}'
+          'PR_REVIEW_API_KEY: ${{ secrets.PR_REVIEW_API_KEY }}',
+          'PR_REVIEW_API_KEY: ${{ vars.PR_REVIEW_API_KEY }}'
         )
       ).length,
       1,
-      'passing CODEX_REVIEW_API_KEY from vars instead of secrets must be reported'
+      'passing PR_REVIEW_API_KEY from vars instead of secrets must be reported'
     )
     assert.equal(
-      codexDirectEnvViolations(
+      prReviewDirectEnvViolations(
         reviewStep.replace(
-          'CODEX_REVIEW_EXTRA_HEADERS: ${{ vars.CODEX_REVIEW_EXTRA_HEADERS }}',
-          'CODEX_REVIEW_EXTRA_HEADERS: \'{"x-custom":"hardcoded"}\''
+          'PR_REVIEW_EXTRA_HEADERS: ${{ vars.PR_REVIEW_EXTRA_HEADERS }}',
+          'PR_REVIEW_EXTRA_HEADERS: \'{"x-custom":"hardcoded"}\''
         )
       ).length,
       1,
-      'a hardcoded CODEX_REVIEW_EXTRA_HEADERS literal must be reported'
+      'a hardcoded PR_REVIEW_EXTRA_HEADERS literal must be reported'
     )
     assert.deepEqual(
-      codexDirectEnvViolations(reviewStep.replace('CODEX_REVIEW_EFFORT: ${{ vars.CODEX_REVIEW_EFFORT }}', '')),
-      [{ key: 'CODEX_REVIEW_EFFORT', found: 'missing', expected: 'declared in codex-review step env' }],
+      prReviewDirectEnvViolations(reviewStep.replace('PR_REVIEW_EFFORT: ${{ vars.PR_REVIEW_EFFORT }}', '')),
+      [{ key: 'PR_REVIEW_EFFORT', found: 'missing', expected: 'declared in codex-review step env' }],
       'a missing direct review env key must be reported'
     )
-    for (const key of Object.keys(CODEX_DIRECT_REVIEW_ENV)) {
+    for (const key of Object.keys(PR_REVIEW_DIRECT_REVIEW_ENV)) {
       const hits = reviewStep.split('\n').filter(line => new RegExp(`^\\s+${key}:`).test(line))
       assert.equal(hits.length, 1, `${key} must be wired once in codex-review step env`)
     }
@@ -1094,19 +1105,19 @@ function assertPullRequestValidationIsReadOnly(workflow) {
         'codex-review must not carry config fallbacks'
       )
       assert.ok(
-        !/^ {6}CODEX_REVIEW_(?:API_KEY|EXTRA_HEADERS):/m.test(block),
+        !/^ {6}PR_REVIEW_(?:API_KEY|EXTRA_HEADERS):/m.test(block),
         'codex-review must not expose secrets through job-level env'
       )
-      const preflight = namedStep(block, 'Validate Codex configuration')
-      for (const name of CODEX_CONFIG_ENV) {
+      const preflight = namedStep(block, 'Validate PR review configuration')
+      for (const name of PR_REVIEW_CONFIG_ENV) {
         assert.ok(
-          preflight.includes(`${name}: \${{ ${name === 'CODEX_REVIEW_API_KEY' ? 'secrets' : 'vars'}.${name} }}`),
+          preflight.includes(`${name}: \${{ ${name === 'PR_REVIEW_API_KEY' ? 'secrets' : 'vars'}.${name} }}`),
           `codex-review preflight must receive ${name} from the GitHub backend`
         )
       }
       assert.ok(
-        preflight.includes('CODEX_REVIEW_EXTRA_HEADERS: ${{ vars.CODEX_REVIEW_EXTRA_HEADERS }}'),
-        'codex-review preflight must receive optional CODEX_REVIEW_EXTRA_HEADERS from GitHub variables for config fingerprint'
+        preflight.includes('PR_REVIEW_EXTRA_HEADERS: ${{ vars.PR_REVIEW_EXTRA_HEADERS }}'),
+        'codex-review preflight must receive optional PR_REVIEW_EXTRA_HEADERS from GitHub variables for config fingerprint'
       )
     }
     assert.match(reviewStep, /id: review/)
@@ -1114,17 +1125,17 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     assert.match(reviewStep, /continue-on-error: true/, 'the model step alone may mask its own crash')
     assert.match(
       namedStep(ci, 'Record review conclusion'),
-      /CODEX_REVIEW_STEP_OUTCOME: \$\{\{ steps\.review\.outcome \}\}/
+      /PR_REVIEW_STEP_OUTCOME: \$\{\{ steps\.review\.outcome \}\}/
     )
     const assertNotApplicableIsDerived = text =>
       assert.match(
         namedStep(text, 'Apply review gate'),
-        /CODEX_REVIEW_NOT_APPLICABLE: \$\{\{ needs\.codex-review\.result == 'skipped' && github\.event\.pull_request\.head\.repo\.full_name == github\.repository && \(github\.head_ref == 'changeset-release\/main' \|\| needs\.fast-check\.result != 'success'\) \}\}/,
+        /PR_REVIEW_NOT_APPLICABLE: \$\{\{ needs\.codex-review\.result == 'skipped' && github\.event\.pull_request\.head\.repo\.full_name == github\.repository && \(github\.head_ref == 'changeset-release\/main' \|\| needs\.fast-check\.result != 'success'\) \}\}/,
         'not-applicable must be derived from the review job result and narrowed to same-repo legitimate skips, never hardcoded'
       )
     assertNotApplicableIsDerived(ci)
     const derivedNotApplicable =
-      "CODEX_REVIEW_NOT_APPLICABLE: ${{ needs.codex-review.result == 'skipped' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'changeset-release/main' || needs.fast-check.result != 'success') }}"
+      "PR_REVIEW_NOT_APPLICABLE: ${{ needs.codex-review.result == 'skipped' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'changeset-release/main' || needs.fast-check.result != 'success') }}"
     assert.equal(
       ci.split(derivedNotApplicable).length - 1,
       1,
@@ -1144,7 +1155,7 @@ function assertPullRequestValidationIsReadOnly(workflow) {
         `dropping ${fragment.trim()} from the not-applicable narrowing must fail the assertion`
       )
     }
-    for (const pinned of ["CODEX_REVIEW_NOT_APPLICABLE: 'true'", "CODEX_REVIEW_NOT_APPLICABLE: 'false'"]) {
+    for (const pinned of ["PR_REVIEW_NOT_APPLICABLE: 'true'", "PR_REVIEW_NOT_APPLICABLE: 'false'"]) {
       assert.throws(
         () => assertNotApplicableIsDerived(ci.split(derivedNotApplicable).join(pinned)),
         /never hardcoded/,
@@ -1161,7 +1172,7 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     const assertReportIsUnconditional = text =>
       assert.match(
         namedStep(text, 'Post conclusion comment'),
-        /if: always\(\) && steps\.pull\.outputs\.pull_number != '' && steps\.findings\.outcome == 'success'/,
+        /if: always\(\) && steps\.pull\.outputs\.pull_number != '' && \(steps\.findings\.outcome == 'success' \|\| steps\.findings_legacy\.outcome == 'success'\)/,
         'the conclusion step must not depend on the probe succeeding'
       )
     assertReportIsUnconditional(reportText)
@@ -1183,7 +1194,7 @@ function assertPullRequestValidationIsReadOnly(workflow) {
       'a probe-gated conclusion step must be rejected by the assertion itself'
     )
     {
-      const guard = parsed['codex-review-report.yml'].jobs['report-conclusion'].if
+      const guard = parsed['pr-review-report.yml'].jobs['report-conclusion'].if
       assert.match(guard, /workflow_run\.conclusion != 'cancelled'/)
       assert.match(guard, /head_branch != 'changeset-release\/main'/)
     }
@@ -1192,7 +1203,7 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     const skippedReport = namedStep(reportText, 'Explain the skipped report')
     assert.match(
       skippedReport,
-      /if: always\(\) && .*steps\.findings\.outcome != 'success'/,
+      /if: always\(\) && .*steps\.findings\.outcome != 'success' && steps\.findings_legacy\.outcome != 'success'/,
       'the no-artifact path must be explained on the run page'
     )
     assert.match(
@@ -1229,17 +1240,17 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     )
 
     for (const [, reference] of `${ci}\n${reportText}`.matchAll(/\/trusted\/([^\s"']+)/g)) {
-      assert.ok(/^(?:codex|scripts|\.claude)\//.test(reference), `unexpected trusted path ${reference}`)
+      assert.ok(/^(?:pr-review|scripts|\.claude)\//.test(reference), `unexpected trusted path ${reference}`)
     }
     const staged = fs
-      .readFileSync(path.join(repoRoot, '.github/actions/stage-codex-inputs/action.yml'), 'utf8')
+      .readFileSync(path.join(repoRoot, '.github/actions/stage-pr-review-inputs/action.yml'), 'utf8')
       .match(/for tracked in[\s\S]*?; do/)[0]
     const trustedPrefix = reference =>
-      reference.startsWith('codex/') || reference.startsWith('scripts/') ? `.github/${reference}` : reference
+      reference.startsWith('pr-review/') || reference.startsWith('scripts/') ? `.github/${reference}` : reference
     for (const [, reference] of `${ci}\n${reportText}`.matchAll(/\/trusted\/([^\s"']+)/g)) {
       assert.ok(
         staged.includes(trustedPrefix(reference)),
-        `workflows read ${reference} but stage-codex-inputs does not stage it`
+        `workflows read ${reference} but stage-pr-review-inputs does not stage it`
       )
     }
 
@@ -1259,7 +1270,7 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     // 直调两段式审查单轮上限 10 分钟（配合 120s 流式空闲超时防僵死），45 分钟兜住两轮各重试 1 次（4×10 分钟）及 setup/落结论开销。
     assert.match(workflowJob(ci, 'codex-review'), /timeout-minutes: 45/)
     assert.match(workflowJob(ci, 'codex-gate'), /timeout-minutes: 10/, 'the gate does no model work and stays short')
-    assert.match(workflowJob(ci, 'codex-review'), /uses: \.\/\.github\/actions\/stage-codex-inputs/)
+    assert.match(workflowJob(ci, 'codex-review'), /uses: \.\/\.github\/actions\/stage-pr-review-inputs/)
     assert.ok(
       !/persist-credentials: 'true'|git push/.test(workflowJob(ci, 'codex-review')),
       'the review leg must stay write-free'
@@ -1291,7 +1302,7 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     const incrementalStep = namedStep(ci, 'Prepare incremental review')
     assert.match(
       incrementalStep,
-      /CODEX_REVIEW_PRIOR_RUN_ID: \$\{\{ steps\.prior\.outputs\.prior_run_id \}\}/,
+      /PR_REVIEW_PRIOR_RUN_ID: \$\{\{ steps\.prior\.outputs\.prior_run_id \}\}/,
       'prepare-incremental needs prior_run_id so zero-diff reuse records reused_from'
     )
     assert.match(
@@ -1306,47 +1317,43 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     )
     assert.match(
       namedStep(ci, 'Record review conclusion'),
-      /CODEX_REVIEW_PRIOR_RUN_ID: \$\{\{ steps\.prior\.outputs\.prior_run_id \}\}/
+      /PR_REVIEW_PRIOR_RUN_ID: \$\{\{ steps\.prior\.outputs\.prior_run_id \}\}/
     )
 
-    // B1 预注入：Prepare review range 必须在 stage-codex-inputs 之后、Review pull request with Codex 之前运行，
+    // B1 预注入：Prepare review range 必须在 stage-pr-review-inputs 之后、Review pull request with Codex 之前运行，
     // 且模型步骤读取的 prompt-file 必须与 trustedPromptPath() 同源，否则 prepare 注入到 staged prompt 的内容不会被模型读到。
     const reviewJobText = workflowJob(ci, 'codex-review')
-    const stageIndex = reviewJobText.indexOf('uses: ./.github/actions/stage-codex-inputs')
+    const stageIndex = reviewJobText.indexOf('uses: ./.github/actions/stage-pr-review-inputs')
     const prepareIndex = reviewJobText.indexOf('- name: Prepare review range')
-    const execIndex = reviewJobText.indexOf('- name: Review pull request with Codex')
+    const execIndex = reviewJobText.indexOf('- name: Review pull request')
     assert.ok(
       stageIndex !== -1 && prepareIndex > stageIndex && execIndex > prepareIndex,
-      'Prepare review range must run after stage-codex-inputs and before Review pull request with Codex'
+      'Prepare review range must run after stage-pr-review-inputs and before Review pull request'
     )
     assert.match(
       namedStep(reviewJobText, 'Prepare review range'),
-      /node "\$RUNNER_TEMP\/trusted\/scripts\/codex-review\.mjs" prepare/
+      /node "\$RUNNER_TEMP\/trusted\/scripts\/pr-review\.mjs" prepare/
     )
-    // 直调引擎的可信 prompt / turn1 schema 必须存在并由 stage-codex-inputs 固定到 PR base。
+    // 直调引擎的可信 prompt / turn1 schema 必须存在并由 stage-pr-review-inputs 固定到 PR base。
     const stageActionText = fs.readFileSync(
-      path.join(repoRoot, '.github/actions/stage-codex-inputs/action.yml'),
+      path.join(repoRoot, '.github/actions/stage-pr-review-inputs/action.yml'),
       'utf8'
     )
     assert.ok(
-      stageActionText.includes('.github/codex/prompts/review-direct.md') &&
-        stageActionText.includes('.github/codex/schemas/review-turn1.schema.json') &&
-        stageActionText.includes('.github/scripts/lib/codex-direct-review.mjs'),
-      'stage-codex-inputs must pin direct review prompt, turn1 schema, and engine library'
+      stageActionText.includes('.github/pr-review/prompts/review-direct.md') &&
+        stageActionText.includes('.github/pr-review/schemas/review-turn1.schema.json') &&
+        stageActionText.includes('.github/scripts/lib/pr-direct-review.mjs'),
+      'stage-pr-review-inputs must pin direct review prompt, turn1 schema, and engine library'
     )
     assert.ok(
-      fs.existsSync(path.join(repoRoot, '.github/codex/prompts/review-direct.md')) &&
-        fs.existsSync(path.join(repoRoot, '.github/codex/schemas/review-turn1.schema.json')),
+      fs.existsSync(path.join(repoRoot, '.github/pr-review/prompts/review-direct.md')) &&
+        fs.existsSync(path.join(repoRoot, '.github/pr-review/schemas/review-turn1.schema.json')),
       'direct review prompt and turn1 schema must exist in repository'
     )
     assert.equal(
-      fs.existsSync(path.join(repoRoot, '.github/codex/prompts/review.md')),
+      fs.existsSync(path.join(repoRoot, '.github/pr-review/prompts/review.md')),
       false,
       'legacy CLI review.md prompt must be removed'
-    )
-    assert.ok(
-      stageActionText.includes('git cat-file -e "$source_ref:.github/codex/prompts/review.md"'),
-      'stage-codex-inputs must conditionally extract legacy review.md only when present in PR base'
     )
     assert.match(
       reviewJobText,
@@ -1368,8 +1375,8 @@ function assertPullRequestValidationIsReadOnly(workflow) {
       assert.ok(!/^\s*pull_request_target:/mu.test(wfContent), `${wfName} must not use pull_request_target trigger`)
     }
     assert.ok(
-      !/PR_QUEUE_APP_/u.test(workflowText['codex-review-report.yml']),
-      'codex-review-report.yml must never reference PR_QUEUE_APP_* secrets'
+      !/PR_QUEUE_APP_/u.test(workflowText['pr-review-report.yml']),
+      'pr-review-report.yml must never reference PR_QUEUE_APP_* secrets'
     )
 
     // Layer 2A 自动合并状态收敛与单头自动推进队列：双 job 并发隔离、双 token 职责分离、默认分支 checkout、SHA 钉死的 App token。
@@ -1474,6 +1481,15 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     assert.match(reconcileStepText, /PR_QUEUE_TRIGGER_PATH: \$\{\{ github\.event\.workflow_run\.path \}\}/)
     assert.match(reconcileStepText, /PR_QUEUE_TRIGGER_RUN_ID: \$\{\{ github\.event\.workflow_run\.id \}\}/)
     assert.match(reconcileStepText, /PR_QUEUE_TRIGGER_CONCLUSION: \$\{\{ github\.event\.workflow_run\.conclusion \}\}/)
+    // PR 1 双名产物兼容：reconcile-auto-merge 必须先查 pr-review-findings 再兜底 codex-review-findings
+    assert.match(
+      namedStep(reconcileJobText, 'Download review findings'),
+      /name: pr-review-findings[\s\S]*?path: \$\{\{ runner\.temp \}\}\/pr-review/
+    )
+    assert.match(
+      namedStep(reconcileJobText, 'Download legacy review findings'),
+      /name: codex-review-findings[\s\S]*?path: \$\{\{ runner\.temp \}\}\/pr-review/
+    )
 
     const queueJob = queue.jobs['advance-queue']
     assert.ok(queueJob, 'advance-queue job must exist')
@@ -2400,12 +2416,12 @@ for (const file of ['wails-verify.yml', 'wails-release.yml']) {
 }
 
 // 静态 import 闭包校验：codex-review.mjs 在 $RUNNER_TEMP/trusted/scripts 下执行，
-// 它传递引用的全部本地 ./lib/*.mjs（以及其它相对脚本模块）必须全部登记在 stage-codex-inputs/action.yml 中，
+// 它传递引用的全部本地 ./lib/*.mjs（以及其它相对脚本模块）必须全部登记在 stage-pr-review-inputs/action.yml 中，
 // 防止新增共享 helper 后在 PR 门禁中出现 ERR_MODULE_NOT_FOUND。
 {
-  const actionYml = fs.readFileSync(path.join(repoRoot, '.github/actions/stage-codex-inputs/action.yml'), 'utf8')
+  const actionYml = fs.readFileSync(path.join(repoRoot, '.github/actions/stage-pr-review-inputs/action.yml'), 'utf8')
   const trackedMatch = actionYml.match(/for tracked in([\s\S]*?); do/u)
-  assert.ok(trackedMatch, 'stage-codex-inputs/action.yml must declare a tracked file list')
+  assert.ok(trackedMatch, 'stage-pr-review-inputs/action.yml must declare a tracked file list')
   const trackedSet = new Set(
     trackedMatch[1]
       .split(/\s+/u)
@@ -2458,17 +2474,17 @@ for (const file of ['wails-verify.yml', 'wails-release.yml']) {
     return visited
   }
 
-  for (const entry of ['.github/scripts/codex-review.mjs']) {
+  for (const entry of ['.github/scripts/pr-review.mjs']) {
     for (const dep of collectRelativeImports(entry)) {
       assert.ok(
         trackedSet.has(dep),
-        `${entry} transitively imports ${dep}, but .github/actions/stage-codex-inputs/action.yml does not stage it`
+        `${entry} transitively imports ${dep}, but .github/actions/stage-pr-review-inputs/action.yml does not stage it`
       )
     }
   }
   assert.ok(
     trackedSet.has('.github/scripts/lib/actions-runtime.mjs'),
-    'stage-codex-inputs/action.yml must stage .github/scripts/lib/actions-runtime.mjs'
+    'stage-pr-review-inputs/action.yml must stage .github/scripts/lib/actions-runtime.mjs'
   )
 }
 

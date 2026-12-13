@@ -170,7 +170,7 @@ for (const [severity, label] of [
     }).code,
     'ci_not_success'
   )
-  // Optional workflowConclusion omitted (codex-gate phase)
+  // Optional workflowConclusion omitted (review gate phase)
   assert.equal(
     evaluateAutoMergeEligibility({
       conclusion: makeConclusion(),

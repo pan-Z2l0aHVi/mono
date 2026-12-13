@@ -1,6 +1,6 @@
 {
   "type": "object",
-  "description": "A read-only Codex review conclusion for one pull request head snapshot.",
+  "description": "A read-only PR review conclusion for one pull request head snapshot.",
   "additionalProperties": false,
   "required": ["coverage", "prior_resolutions", "findings", "advisory", "summary"],
   "properties": {
