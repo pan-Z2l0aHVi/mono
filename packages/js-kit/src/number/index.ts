@@ -6,7 +6,8 @@
  */
 export function clamp(val: number, min: number, max: number): number {
   if (min > max) [min, max] = [max, min]
-  return Math.max(min, Math.min(val, max))
+  const result = Math.max(min, Math.min(val, max))
+  return result === 0 ? 0 : result
 }
 
 /**

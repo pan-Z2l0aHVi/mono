@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vite-plus/test'
+import { describe, expect, expectTypeOf, it } from 'vite-plus/test'
 
-import { andThen, err, isErr, isOk, ok, to, unwrap } from '../rust'
+import { andThen, err, isErr, isOk, ok, to, unwrap, type Result } from '../rust'
 
 describe('Result 工具函数（Rust 风格）测试', () => {
   it('ok() / err() 产出的判别联合可由 isOk / isErr 分流', () => {
@@ -72,5 +72,16 @@ describe('andThen 组合（Ok 载荷续跑，Err 短路）', () => {
 
     expect(syncNext).toEqual({ ok: false, error: 'seen data' })
     expect(asyncNext).toEqual({ ok: true, value: 'data!' })
+  })
+
+  it('两步使用不同错误类型时自动推导为 E1 | E2，且兼容显式三泛型写法', async () => {
+    const step1 = ok(1) as Result<number, 'E1'>
+    const combined = await andThen(step1, value => (value > 0 ? err(404 as const) : ok('done')))
+    expectTypeOf(combined).toEqualTypeOf<Result<string, 'E1' | 404>>()
+    expect(combined).toEqual({ ok: false, error: 404 })
+
+    const explicitThreeArgs = await andThen<number, string, 'SAME'>(ok(2), value => ok(`#${value}`))
+    expectTypeOf(explicitThreeArgs).toEqualTypeOf<Result<string, 'SAME'>>()
+    expect(explicitThreeArgs).toEqual({ ok: true, value: '#2' })
   })
 })

@@ -176,4 +176,67 @@ describe('defineControllableInterval 测试', () => {
     expect(cb).toHaveBeenCalledTimes(2)
     timer.stop()
   })
+
+  it('连续两次 pause 保留第一次计算出的剩余时间，不会按完整周期重算', () => {
+    const cb = vi.fn<() => void>()
+    const timer = defineControllableInterval({ callback: cb, interval: 1000 }).make()
+
+    timer.start()
+    vi.advanceTimersByTime(800)
+    timer.pause() // 剩余 200ms
+
+    timer.resume()
+    vi.advanceTimersByTime(100)
+    timer.pause() // 剩余 100ms（若误用 interval 1000 计算会变成 900ms）
+
+    timer.resume()
+    vi.advanceTimersByTime(99)
+    expect(cb).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(cb).toHaveBeenCalledTimes(1)
+
+    timer.stop()
+  })
+
+  it('回调内部调 pause 后暂停生效，resume 回落到完整周期', () => {
+    const cb = vi.fn<() => void>()
+    const timer = defineControllableInterval({ callback: cb, interval: 1000 }).make()
+    cb.mockImplementationOnce(() => timer.pause())
+
+    timer.start()
+    vi.advanceTimersByTime(1000)
+    expect(cb).toHaveBeenCalledTimes(1)
+
+    vi.advanceTimersByTime(5000)
+    expect(cb).toHaveBeenCalledTimes(1)
+
+    timer.resume()
+    vi.advanceTimersByTime(999)
+    expect(cb).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(1)
+    expect(cb).toHaveBeenCalledTimes(2)
+
+    timer.stop()
+  })
+
+  it('回调内部 stop 后再 start 正常续期且不双调度', () => {
+    const cb = vi.fn<() => void>()
+    const timer = defineControllableInterval({ callback: cb, interval: 1000 }).make()
+    cb.mockImplementationOnce(() => {
+      timer.stop()
+      timer.start()
+    })
+
+    timer.start()
+    vi.advanceTimersByTime(1000)
+    expect(cb).toHaveBeenCalledTimes(1)
+
+    vi.advanceTimersByTime(1000)
+    expect(cb).toHaveBeenCalledTimes(2)
+
+    vi.advanceTimersByTime(1000)
+    expect(cb).toHaveBeenCalledTimes(3)
+
+    timer.stop()
+  })
 })

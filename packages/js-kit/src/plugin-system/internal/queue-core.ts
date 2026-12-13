@@ -187,6 +187,10 @@ export function createQueueCore<T>(options: QueueCoreOptions<T>): QueueControlle
 
   function startDrain() {
     if (isInitialDrainPending || isPaused || isPersistenceBlocked || isDraining) return
+    if (consumerInvocationDepth > 0) {
+      scheduleDrain()
+      return
+    }
     void drain()
   }
 
@@ -262,7 +266,6 @@ export function createQueueCore<T>(options: QueueCoreOptions<T>): QueueControlle
     if (entry.status !== 'pending' && !(allowFailed && entry.status === 'failed')) return undefined
 
     entry.status = 'inFlight'
-    const attemptVersion = retryVersion
     const { operation, settle } = createOperation(entry)
 
     if (options.mode === 'consume') {
@@ -300,11 +303,15 @@ export function createQueueCore<T>(options: QueueCoreOptions<T>): QueueControlle
     try {
       result = invokeConsumer(entry.data)
     } catch (error) {
-      markFailed(entry, attemptVersion)
+      // 同步消费期间调用的 resume() 不应让同一次同步失败立即重排，避免自旋重试。
+      markFailed(entry, retryVersion)
       settle({ persistenceError: NO_PERSISTENCE_ERROR })
       notifyConsumeError(error, entry.data)
       return operation
     }
+
+    // 仅在 invokeConsumer 返回后捕获版本，保证只有异步在途期间的 resume() 会触发自动重排。
+    const attemptVersion = retryVersion
 
     // 确认队列等待 fulfilled；rejection 只影响当前条目，不阻塞后续条目。
     void Promise.resolve(result).then(

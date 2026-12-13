@@ -265,4 +265,24 @@ describe('defineQueue', () => {
 
     expect(() => instance.enqueue(1)).toThrow('onPersist 必须是不可重入的同步提交函数')
   })
+
+  it('onConsume 同步 enqueue 不会在当前回调返回前重入消费', async () => {
+    const events: string[] = []
+    const holder: { instance?: QueueController<number> } = {}
+    const instance = defineQueue<number>({
+      onConsume: item => {
+        events.push(`start:${item}`)
+        if (item === 1) {
+          holder.instance?.enqueue(2)
+        }
+        events.push(`end:${item}`)
+      }
+    }).make()
+    holder.instance = instance
+
+    instance.enqueue(1)
+    await afterDispatchTurn()
+
+    expect(events).toEqual(['start:1', 'end:1', 'start:2', 'end:2'])
+  })
 })
