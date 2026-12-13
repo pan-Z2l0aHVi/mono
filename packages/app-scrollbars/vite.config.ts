@@ -1,7 +1,11 @@
 import type { UserConfig } from 'vite-plus'
 
+const isVerbose = Boolean(process.env.CI || process.env.MONO_VERBOSE_LOGS)
+
 export default {
   pack: {
+    logLevel: isVerbose ? 'info' : 'warn',
+    report: isVerbose,
     dts: true,
     tsconfig: './tsconfig.app.json',
     // 样式由入口模块 `import './style.css'` 带入：保留这行 import，消费方导入本包就会拿到样式，
@@ -9,5 +13,9 @@ export default {
     css: {
       inject: true
     }
+  },
+  test: {
+    reporters: isVerbose ? ['default'] : ['agent'],
+    silent: isVerbose ? false : 'passed-only'
   }
 } satisfies UserConfig

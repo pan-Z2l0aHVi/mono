@@ -29,6 +29,10 @@
 
 **反作弊红线**：禁止为让失败检查变绿而擅自调大任何 timeout、等待上限或重试上限；确需调整必须先查明根因并凭实测耗时证据取得用户授权。
 
+## 工具接入纪律
+
+- **MCP 评估原则**：优先采用 CLI + Skill（沿用 `gh`、`ctx7`、`agent-browser`、[`repo-query.mjs`](../../skills/monorepo-change-impact/repo-query.mjs) 模式）；确需新增 MCP 时，逐项评估其固定 Schema 上下文开销与高频不可替代价值后再接入。
+
 ## Git 提交与 Hooks
 
 - **scope 规则**：`commitlint` 类型/字数/语言规则以 [`commitlint.config.js`](../../commitlint.config.js) 为准。scope 标识受影响 workspace（跨包用逗号分隔）；嵌套 workspace 归最近祖先（如 `apps/interweave/frontend` 用 `interweave`）；根非包改动（`scripts/`、根配置、CI、指令文档）用 `root`。

@@ -3,7 +3,7 @@
 ## 新 Worktree 准备与稀疏隔离
 
 - **初始化**：进入新 worktree 后按需依次运行 `mise install`、`mise exec -- pnpm install --frozen-lockfile`、`mise exec -- pnpm run build`（缺上游 `dist` 时 `vp check` 会把跨包 import 报成假 `TS2307`）。仅改文档且不跑代码检查时可省后两步。
-- **默认全树**：靠根 [`.ignore`](../../.ignore)、路径前缀检索与 `turbo --filter` 收窄视野；`packages/` 与根级目录永不稀疏。确需物理隔离兄弟 `apps/*` 时按需调用 [`.agents/skills/apps-sparse-checkout/SKILL.md`](../../.agents/skills/apps-sparse-checkout/SKILL.md)。
+- **默认全树与稀疏红线**：靠根 [`.ignore`](../../.ignore)、路径前缀检索与 `turbo --filter` 收窄视野；`packages/` 与根级目录永不稀疏。仅当全部改动严格收敛在单一 `apps/<dir-name>` 时由用户手动显式开启 [`.agents/skills/apps-sparse-checkout/SKILL.md`](../../.agents/skills/apps-sparse-checkout/SKILL.md)（Agent 不得自主开启）；稀疏态无法执行全仓门禁脚本，提交推送前必须先运行 `--restore`。
 
 ## mise exec、缓存与排障
 

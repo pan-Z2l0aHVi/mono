@@ -2,11 +2,15 @@ import { resolve } from 'node:path'
 
 import type { UserConfig } from 'vite-plus'
 
+const isVerbose = Boolean(process.env.CI || process.env.MONO_VERBOSE_LOGS)
+
 export default {
   resolve: {
     tsconfigPaths: true
   },
   pack: {
+    logLevel: isVerbose ? 'info' : 'warn',
+    report: isVerbose,
     entry: {
       index: resolve(import.meta.dirname, 'src/index.ts'),
       // 键写成 `vite/index`：unbundle 下产物落点由键决定（写成 `vite` 会得到 `dist/vite.js`），
@@ -25,6 +29,8 @@ export default {
     tsconfig: './tsconfig.node.json'
   },
   test: {
+    reporters: isVerbose ? ['default'] : ['agent'],
+    silent: isVerbose ? false : 'passed-only',
     // git 夹具（git-hooks-status / changeset-required）每个用例都要 spawn
     // 几十次 git 子进程，默认逐用例 5s 超时；与同包其它文件并行时会因 CPU 抢占超时，
     // 串行执行换取稳定。
