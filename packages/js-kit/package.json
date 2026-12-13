@@ -3,10 +3,32 @@
   "version": "3.3.0",
   "description": "JavaScript utility functions",
   "license": "MIT",
+  "author": {
+    "name": "grey",
+    "email": "qq1350210100@gmail.com",
+    "url": "https://github.com/pan-Z2l0aHVi"
+  },
+  "homepage": "https://pan-z2l0ahvi.github.io/mono/dev-kit-demo/js-kit/getting-started",
+  "bugs": {
+    "url": "https://github.com/pan-Z2l0aHVi/mono/issues"
+  },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/pan-Z2l0aHVi/mono.git"
+    "url": "git+https://github.com/pan-Z2l0aHVi/mono.git",
+    "directory": "packages/js-kit"
   },
+  "keywords": [
+    "javascript",
+    "typescript",
+    "utilities",
+    "utils",
+    "plugin-system",
+    "result",
+    "functional",
+    "type-utilities",
+    "esm",
+    "tree-shakable"
+  ],
   "type": "module",
   "files": [
     "dist"

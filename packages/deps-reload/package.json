@@ -3,10 +3,32 @@
   "version": "1.4.3",
   "description": "A Plugin that watches dist folder for changes and reloads the page",
   "license": "MIT",
+  "author": {
+    "name": "grey",
+    "email": "qq1350210100@gmail.com",
+    "url": "https://github.com/pan-Z2l0aHVi"
+  },
+  "homepage": "https://pan-z2l0ahvi.github.io/mono/dev-kit-demo/deps-reload/getting-started",
+  "bugs": {
+    "url": "https://github.com/pan-Z2l0aHVi/mono/issues"
+  },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/pan-Z2l0aHVi/mono.git"
+    "url": "git+https://github.com/pan-Z2l0aHVi/mono.git",
+    "directory": "packages/deps-reload"
   },
+  "keywords": [
+    "unplugin",
+    "vite",
+    "vite-plugin",
+    "webpack",
+    "webpack-plugin",
+    "monorepo",
+    "hmr",
+    "live-reload",
+    "dev-server",
+    "watch"
+  ],
   "type": "module",
   "files": [
     "dist"
