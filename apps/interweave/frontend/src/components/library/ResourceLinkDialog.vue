@@ -167,7 +167,7 @@ function submit() {
           </web-ui-button>
         </web-ui-tooltip>
       </web-ui-textarea>
-      <div v-if="mode === 'add' && (candidates.length || invalid.length)" class="grid gap-1.5">
+      <div v-if="mode === 'add' && (candidates.length || invalid.length)" class="grid min-w-0 gap-1.5">
         <p class="m-0 text-xs leading-4 text-(--wui-color-text-secondary)">
           <MonoDigits :text="recognizedSummary" /><span v-if="duplicates"><MonoDigits :text="dedupedSummary" /></span
           ><span v-if="invalid.length" class="text-(--wui-color-danger)"><MonoDigits :text="invalidSummary" /></span>
@@ -214,11 +214,11 @@ function submit() {
             </template>
           </Virtualizer>
         </OverlayScrollbarsComponent>
-        <ul v-if="invalid.length" class="m-0 grid list-none gap-0.5 p-0">
+        <ul v-if="invalid.length" class="m-0 grid min-w-0 list-none gap-0.5 p-0">
           <li
             v-for="raw in invalid.slice(0, 3)"
             :key="raw"
-            class="truncate font-mono text-xs text-(--wui-color-danger)"
+            class="min-w-0 truncate font-mono text-xs text-(--wui-color-danger)"
             :title="raw"
           >
             无法识别：{{ raw }}

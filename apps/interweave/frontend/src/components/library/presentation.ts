@@ -320,9 +320,17 @@ export function fileManagerLabel() {
 }
 
 export function fileExtension(location: string) {
-  const fileTitle = location.split(/[\\/]/).at(-1) ?? location
+  let target = location
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(location)) {
+    try {
+      target = new URL(location).pathname
+    } catch {
+      target = location.split(/[?#]/, 1)[0] ?? location
+    }
+  }
+  const fileTitle = target.split(/[\\/]/).at(-1) ?? target
   const dot = fileTitle.lastIndexOf('.')
-  return dot > 0 ? fileTitle.slice(dot + 1).toUpperCase() : ''
+  return dot > 0 && dot < fileTitle.length - 1 ? fileTitle.slice(dot + 1).toUpperCase() : ''
 }
 
 export function primarySource(resource: ResourceView) {

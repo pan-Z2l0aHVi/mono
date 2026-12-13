@@ -1,159 +1,120 @@
 package main
 
 import (
-	"slices"
 	"sync/atomic"
 	"testing"
-	"unsafe"
 
-	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/webbrowser"
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/i18n"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
-func TestWebPreviewWindowOptionsForPlatforms(t *testing.T) {
-	macOpts := webPreviewWindowOptionsFor("darwin", "Docs", 960, 680, 360, 320, true)
-	if macOpts.Frameless {
-		t.Fatalf("darwin preview window must use MacTitleBarHiddenInset, not Frameless")
-	}
-	if macOpts.Mac.TitleBar != application.MacTitleBarHiddenInset {
-		t.Fatalf("darwin TitleBar = %v, want MacTitleBarHiddenInset", macOpts.Mac.TitleBar)
-	}
-	if macOpts.URL != "/web-preview" || macOpts.Name != webPreviewWindowName {
-		t.Fatalf("unexpected mac URL/Name: %q / %q", macOpts.URL, macOpts.Name)
-	}
+func TestComputeWebPreviewBounds(t *testing.T) {
+	t.Run("normal parent insets 40px on all sides", func(t *testing.T) {
+		b := computeWebPreviewBounds(100, 50, 1200, 800)
+		if !b.positioned {
+			t.Fatal("expected positioned=true")
+		}
+		if b.x != 140 || b.y != 90 || b.width != 1120 || b.height != 720 {
+			t.Fatalf("unexpected bounds: %+v", b)
+		}
+	})
 
-	winOpts := webPreviewWindowOptionsFor("windows", "Docs", 960, 680, 360, 320, false)
-	if !winOpts.Frameless || !winOpts.Windows.NonClientRegionSupport {
-		t.Fatalf("windows preview window must enable Frameless + NonClientRegionSupport")
-	}
+	t.Run("small parent clamps to min size without exceeding parent", func(t *testing.T) {
+		b := computeWebPreviewBounds(10, 20, 400, 300)
+		if !b.positioned {
+			t.Fatal("expected positioned=true")
+		}
+		if b.width != webPreviewMinWidth || b.height != 300 {
+			t.Fatalf("unexpected size: %dx%d", b.width, b.height)
+		}
+		if b.x != 30 || b.y != 20 {
+			t.Fatalf("unexpected position: (%d,%d)", b.x, b.y)
+		}
+	})
 
-	linuxOpts := webPreviewWindowOptionsFor("linux", "Docs", 960, 680, 360, 320, true)
-	if !linuxOpts.Frameless || linuxOpts.UseApplicationMenu {
-		t.Fatalf("linux preview window must enable Frameless and disable application menu")
+	t.Run("missing parent falls back to centered default", func(t *testing.T) {
+		b := computeWebPreviewBounds(0, 0, 0, 0)
+		if b.positioned {
+			t.Fatal("expected positioned=false")
+		}
+		if b.width != webPreviewDefaultWidth || b.height != webPreviewDefaultHeight {
+			t.Fatalf("unexpected fallback size: %dx%d", b.width, b.height)
+		}
+	})
+}
+
+func TestFormatWebPreviewTitle(t *testing.T) {
+	if got := formatWebPreviewTitle("GitHub", true, i18n.ZhCN); got != "加载中… · GitHub" {
+		t.Fatalf("unexpected zh loading title: %q", got)
+	}
+	if got := formatWebPreviewTitle("GitHub", true, i18n.En); got != "Loading… · GitHub" {
+		t.Fatalf("unexpected en loading title: %q", got)
+	}
+	if got := formatWebPreviewTitle("GitHub", false, i18n.ZhCN); got != "GitHub" {
+		t.Fatalf("unexpected loaded title: %q", got)
 	}
 }
 
-func TestActiveTabHasVisibleContent(t *testing.T) {
-	snap := webbrowser.BrowserSnapshot{
-		Visible:     true,
-		ActiveTabID: "tab-1",
-		Tabs: []webbrowser.TabState{
-			{ID: "tab-1", Status: webbrowser.TabStatusReady},
-		},
+func TestWebPreviewWindowOptionsUsesNativeTitleBar(t *testing.T) {
+	bounds := webPreviewBounds{x: 120, y: 80, width: 960, height: 680, positioned: true}
+	opts := webPreviewWindowOptions("https://example.com/", "加载中… · Example", bounds, nil)
+	if opts.Name != webPreviewWindowName {
+		t.Fatalf("unexpected name: %q", opts.Name)
 	}
-	if !activeTabHasVisibleContent(snap) {
-		t.Fatalf("expected ready tab content visible")
+	if opts.URL != "https://example.com/" {
+		t.Fatalf("unexpected url: %q", opts.URL)
+	}
+	if opts.Frameless {
+		t.Fatal("expected native titlebar (Frameless=false)")
+	}
+	if opts.InitialPosition != application.WindowXY || opts.X != 120 || opts.Y != 80 {
+		t.Fatalf("unexpected initial position: %+v", opts)
 	}
 
-	snap.Tabs[0].Status = webbrowser.TabStatusError
-	if activeTabHasVisibleContent(snap) {
-		t.Fatalf("expected error tab to hide native child container and expose Chrome error page")
-	}
-
-	snap.Visible = false
-	snap.Tabs[0].Status = webbrowser.TabStatusReady
-	if activeTabHasVisibleContent(snap) {
-		t.Fatalf("expected hidden window to report content not visible")
+	centered := webPreviewWindowOptions("https://example.com/", "Example", webPreviewBounds{width: 960, height: 680}, nil)
+	if centered.InitialPosition != application.WindowCentered {
+		t.Fatalf("expected WindowCentered fallback, got %v", centered.InitialPosition)
 	}
 }
 
-func TestCollectBlockedPreviewOrigins(t *testing.T) {
-	got := collectBlockedPreviewOrigins(
-		"/media/source/s1",
-		"http://127.0.0.1:45678/media/source/s1",
-		"HTTP://127.0.0.1:45678/other",
-		"http://localhost:9245/",
-		"not-a-url",
-		"",
-	)
-	want := []string{
-		"http://127.0.0.1:45678",
-		"http://localhost:9245",
-	}
-	if !slices.Equal(got, want) {
-		t.Fatalf("collectBlockedPreviewOrigins = %v, want %v", got, want)
-	}
-}
-
-type threadCheckingPreviewHost struct {
-	onUIThread     *atomic.Bool
-	closeAllCalled bool
-	setPinnedFalse bool
-	violation      string
-}
-
-func (h *threadCheckingPreviewHost) checkUI(op string) {
-	if !h.onUIThread.Load() && h.violation == "" {
-		h.violation = op + " called off UI thread"
-	}
-}
-
-func (h *threadCheckingPreviewHost) SyncBoundsToParent(unsafe.Pointer, int, int, int) (bool, error) {
-	return false, nil
-}
-func (h *threadCheckingPreviewHost) SetPinned(pinned bool, _ unsafe.Pointer) error {
-	h.checkUI("SetPinned")
-	if !pinned {
-		h.setPinnedFalse = true
-	}
-	return nil
-}
-func (h *threadCheckingPreviewHost) SetDarkAppearance(bool) error   { return nil }
-func (h *threadCheckingPreviewHost) SetContentVisible(bool) error   { return nil }
-func (h *threadCheckingPreviewHost) CreateTab(string, string) error { return nil }
-func (h *threadCheckingPreviewHost) ActivateTab(string) error       { return nil }
-func (h *threadCheckingPreviewHost) CloseTab(string) error          { return nil }
-func (h *threadCheckingPreviewHost) CloseAllTabs() error {
-	h.checkUI("CloseAllTabs")
-	h.closeAllCalled = true
-	return nil
-}
-func (h *threadCheckingPreviewHost) Navigate(string, string) error { return nil }
-func (h *threadCheckingPreviewHost) GoBack(string) error           { return nil }
-func (h *threadCheckingPreviewHost) GoForward(string) error        { return nil }
-func (h *threadCheckingPreviewHost) Reload(string) error           { return nil }
-func (h *threadCheckingPreviewHost) Stop(string) error             { return nil }
-func (h *threadCheckingPreviewHost) AdjustZoom(string, int) error  { return nil }
-func (h *threadCheckingPreviewHost) Destroy() error                { return nil }
-
-func TestWebPreviewWindowClosingDispatchesHostTeardownOnUIThread(t *testing.T) {
+func TestWebPreviewManagerLoadingStateTransitions(t *testing.T) {
 	var appPtr atomic.Pointer[application.App]
 	var winPtr atomic.Pointer[windowSlot]
-	mgr := newWebPreviewManager(&appPtr, &winPtr, t.TempDir(), "test.scope", nil, nil)
+	locale := i18n.ZhCN
+	mgr := newWebPreviewManager(&appPtr, &winPtr, func() i18n.Locale { return locale })
 
-	var onUIThread atomic.Bool
-	mgr.invokeSync = func(fn func()) {
-		onUIThread.Store(true)
-		defer onUIThread.Store(false)
-		fn()
-	}
-	host := &threadCheckingPreviewHost{onUIThread: &onUIThread}
-	mgr.host = host
-	mgr.session.Open("https://example.com", "Example", "res-1")
+	fakeWin := &application.WebviewWindow{}
+	mgr.mu.Lock()
+	mgr.current = fakeWin
+	mgr.currentURL = "https://example.com/a"
+	mgr.baseTitle = "Interweave Docs"
+	mgr.loading = true
+	mgr.mu.Unlock()
 
-	cancelled := false
-	// Simulate Wails WindowClosing hook firing on a background goroutine (onUIThread == false).
-	mgr.handleWindowClosing(func() { cancelled = true })
-
-	if !cancelled {
-		t.Fatalf("expected WindowClosing to cancel native close when not destroying")
+	if title, ok := mgr.setLoadingState(fakeWin, true); ok || title != "" {
+		t.Fatalf("duplicate loading=true should be no-op, got (%q, %v)", title, ok)
 	}
-	if host.violation != "" {
-		t.Fatalf("native host teardown violated UI thread contract: %s", host.violation)
+	if title, ok := mgr.setLoadingState(fakeWin, false); !ok || title != "Interweave Docs" {
+		t.Fatalf("expected loaded title, got (%q, %v)", title, ok)
 	}
-	if !host.closeAllCalled || !host.setPinnedFalse {
-		t.Fatalf("expected CloseAllTabs and SetPinned(false) to be invoked, got closeAll=%v setPinnedFalse=%v", host.closeAllCalled, host.setPinnedFalse)
+	// 已加载完成的相同 URL 再次打开时仅更新标题并聚焦，不重复导航或误置加载态
+	if win, title, nav := mgr.prepareReuseDecision("https://example.com/a", "Interweave Docs Renamed"); win != fakeWin || nav || title != "Interweave Docs Renamed" {
+		t.Fatalf("same-URL reopen should skip navigation and stay non-loading, got (%v, %q, %v)", win, title, nav)
 	}
-	if snap := mgr.session.Snapshot(); snap.Visible || len(snap.Tabs) != 0 {
-		t.Fatalf("expected session hidden and cleared, got %+v", snap)
+	// 切换到不同 URL 时进入加载态并触发导航
+	if win, title, nav := mgr.prepareReuseDecision("https://example.com/b", "Page B"); win != fakeWin || !nav || title != "加载中… · Page B" {
+		t.Fatalf("new-URL reopen should navigate with loading title, got (%v, %q, %v)", win, title, nav)
 	}
-
-	// When destroying=true, WindowClosing must pass through without cancelling or calling invokeSync.
-	mgr.destroying = true
-	cancelled = false
-	host.closeAllCalled = false
-	mgr.handleWindowClosing(func() { cancelled = true })
-	if cancelled || host.closeAllCalled {
-		t.Fatalf("expected destroying WindowClosing to pass through without cancel or teardown")
+	locale = i18n.En
+	if title, ok := mgr.setLoadingState(fakeWin, false); !ok || title != "Page B" {
+		t.Fatalf("expected loaded title, got (%q, %v)", title, ok)
+	}
+	if title, ok := mgr.setLoadingState(fakeWin, true); !ok || title != "Loading… · Page B" {
+		t.Fatalf("expected en loading title on in-page navigation, got (%q, %v)", title, ok)
+	}
+	// 忽略已过期窗口实例的事件
+	otherWin := &application.WebviewWindow{}
+	if title, ok := mgr.setLoadingState(otherWin, false); ok || title != "" {
+		t.Fatalf("stale window should be ignored, got (%q, %v)", title, ok)
 	}
 }

@@ -92,7 +92,9 @@ const previewedImage = computed(() => {
           pending ? item.location : location
         }}</span></span
       >
-      <span v-if="!pending && matchReasons.length" class="text-xs text-(--wui-color-text-secondary)"
+      <span
+        v-if="!pending && matchReasons.length"
+        class="min-w-0 wrap-anywhere text-xs text-(--wui-color-text-secondary)"
         >匹配依据：{{ formattedMatchReasons }}</span
       >
       <button

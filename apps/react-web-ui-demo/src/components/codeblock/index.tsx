@@ -285,7 +285,7 @@ function Codeblock({ nodes, preview, variants, switchLabel }: CodeblockProps) {
             <web-ui-collapse
               open={expanded}
               peek={`${PEEK_HEIGHT}px`}
-              className="rounded-b-[var(--codeblock-radius)] [--wui-collapse-peek-edge-color:transparent] [--wui-collapse-peek-edge-ratio:0.6]"
+              className="rounded-b-[var(--codeblock-radius)] [--wui-collapse-peek-edge-color:var(--wui-color-surface-glass)] [--wui-collapse-peek-edge-ratio:0.6]"
               onClick={() => {
                 if (expanded) return
                 controller.toggleExpanded()

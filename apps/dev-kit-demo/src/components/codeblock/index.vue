@@ -241,7 +241,7 @@ const reloadAnnouncement = () => (reloadStatus.value === 'idle' ? '' : reloadLab
                   :aria-label="reloadLabel()"
                   @click="reloadSandbox()"
                 >
-                  <PressDrawIcon ref="reloadIconRef">
+                  <PressDrawIcon ref="reloadIconRef" manual>
                     <web-ui-icon
                       v-if="reloadStatus === 'reloaded'"
                       :icon="akarIconsCircleCheck"
@@ -278,7 +278,7 @@ const reloadAnnouncement = () => (reloadStatus.value === 'idle' ? '' : reloadLab
           v-if="collapsible"
           :open="expanded"
           :peek="`${PEEK_HEIGHT}px`"
-          class="rounded-b-[var(--codeblock-radius)] [--wui-collapse-peek-edge-color:transparent] [--wui-collapse-peek-edge-ratio:0.6]"
+          class="rounded-b-[var(--codeblock-radius)] [--wui-collapse-peek-edge-color:var(--wui-color-surface-glass)] [--wui-collapse-peek-edge-ratio:0.6]"
           @click="expandFromPeek()"
         >
           <OverlayScrollbarsComponent

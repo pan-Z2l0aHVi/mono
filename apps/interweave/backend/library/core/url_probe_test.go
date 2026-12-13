@@ -529,3 +529,36 @@ func TestPendingURLProberCleansUpHostSemaphoresAfterCompletion(t *testing.T) {
 		t.Fatalf("expected hostSems to be cleaned up after completion, got %d entries", remaining)
 	}
 }
+
+type stubSPARedirectProber struct {
+	stubURLHeaderProber
+	spaFn func(ctx context.Context, targetURL string) (string, bool)
+}
+
+func (s *stubSPARedirectProber) ProbeSPARedirectHTML(ctx context.Context, targetURL string) (string, bool) {
+	return s.spaFn(ctx, targetURL)
+}
+
+func TestPendingURLProberResolvesSPA404Redirect(t *testing.T) {
+	prober := newPendingURLProber(&stubSPARedirectProber{
+		stubURLHeaderProber: stubURLHeaderProber{
+			fn: func(_ context.Context, targetURL string) (remote.StreamResult, error) {
+				return remote.StreamResult{}, &remote.HTTPStatusError{
+					URL:        targetURL,
+					StatusCode: http.StatusNotFound,
+				}
+			},
+		},
+		spaFn: func(_ context.Context, _ string) (string, bool) {
+			return "text/html; charset=utf-8", true
+		},
+	})
+	target := "https://pan-z2l0ahvi.github.io/mono/react-web-ui-demo/components/dropdown"
+	kind, ok := prober.Probe(context.Background(), target)
+	if !ok || kind != storage.ResourceKindWeb {
+		t.Fatalf("Probe(%q) = (%q, %v), want (web, true)", target, kind, ok)
+	}
+	if cachedKind, hit := prober.Lookup(target); !hit || cachedKind != storage.ResourceKindWeb {
+		t.Fatalf("Lookup(%q) = (%q, %v), want (web, true)", target, cachedKind, hit)
+	}
+}

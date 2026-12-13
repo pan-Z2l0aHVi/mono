@@ -1,6 +1,17 @@
 <script setup lang="ts">
 import type { WebUiIcon, WebUiSvgDrawLines } from '@greypan/web-ui'
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+
+const props = withDefaults(
+  defineProps<{
+    /**
+     * 异步反馈场景（如沙箱重载）：click 当下不重绘旧图标，仅保留按压缩放手感，
+     * 待外部状态切换后调用暴露的 `replay()` 统一播放弹起与描边，避免旧图标闪烁。
+     */
+    manual?: boolean
+  }>(),
+  { manual: false }
+)
 
 const lines = ref<WebUiSvgDrawLines | null>(null)
 let trigger: Element | null = null
@@ -15,22 +26,7 @@ function press() {
 function cancel() {
   if (lines.value) lines.value.style.transform = ''
 }
-/*
- * 点击可能同时换掉 light DOM 里的 icon。replay 收集的是当下的几何，必须等宿主提交之后再跑：
- * 同一次点击里先排队的 microtask 可能还早于框架的提交，会画在即将被替换的旧 icon 上。
- * 下一帧再收集，新 icon 已经挂上；`updateComplete` 等它自己的 shadow SVG 就位。
- */
-function replayNextFrame(el: WebUiSvgDrawLines) {
-  requestAnimationFrame(() => {
-    void (async () => {
-      await Promise.all([...el.querySelectorAll<WebUiIcon>('web-ui-icon')].map(icon => icon.updateComplete))
-      if (el.isConnected) void el.replay()
-    })()
-  })
-}
-function release() {
-  const el = lines.value
-  if (!el) return
+function playScaleBounce(el: WebUiSvgDrawLines) {
   const current = getComputedStyle(el).transform
   el.style.transform = ''
   if (!reduced()) {
@@ -40,6 +36,37 @@ function release() {
       { duration: 420, easing: 'cubic-bezier(.23,1,.32,1)' }
     )
   }
+}
+async function replayWhenReady(el: WebUiSvgDrawLines) {
+  if (!el.isConnected) return
+  await Promise.all([...el.querySelectorAll<WebUiIcon>('web-ui-icon')].map(icon => icon.updateComplete))
+  if (el.isConnected) void el.replay()
+}
+/*
+ * 点击可能同时换掉 light DOM 里的 icon。replay 收集的是当下的几何，必须等宿主提交之后再跑：
+ * 同一次点击里先排队的 microtask 可能还早于框架的提交，会画在即将被替换的旧 icon 上。
+ * 下一帧再收集，新 icon 已经挂上；`updateComplete` 等它自己的 shadow SVG 就位。
+ */
+function replayNextFrame(el: WebUiSvgDrawLines) {
+  requestAnimationFrame(() => {
+    void replayWhenReady(el)
+  })
+}
+/*
+ * 手动触发模式在宿主改完响应式状态后立刻调用：经 `nextTick()` + `updateComplete` 在浏览器首帧绘制前
+ * 同步启动描边动画，避免新图标先闪一帧完整描边再从头重绘。
+ */
+function replayBeforePaint(el: WebUiSvgDrawLines) {
+  void (async () => {
+    await nextTick()
+    await replayWhenReady(el)
+  })()
+}
+function release() {
+  if (props.manual) return
+  const el = lines.value
+  if (!el) return
+  playScaleBounce(el)
   replayNextFrame(el)
 }
 onMounted(() => {
@@ -59,7 +86,10 @@ onBeforeUnmount(() => {
 
 defineExpose({
   replay: () => {
-    if (lines.value) replayNextFrame(lines.value)
+    const el = lines.value
+    if (!el) return
+    playScaleBounce(el)
+    replayBeforePaint(el)
   }
 })
 </script>

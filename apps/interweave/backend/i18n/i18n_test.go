@@ -187,6 +187,7 @@ func TestBundleKeysParityAndTemplates(t *testing.T) {
 		"Total":      "10.0 MB",
 		"Percent":    12,
 		"Path":       "/tmp/interweave.dmg",
+		"Title":      "Interweave",
 	}
 	for _, loc := range SupportedLocales {
 		localizer := NewLocalizer(loc)

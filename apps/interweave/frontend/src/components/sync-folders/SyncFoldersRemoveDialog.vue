@@ -76,7 +76,7 @@ function confirmRemoveFolder() {
     <span slot="header">移除同步文件夹</span>
 
     <div v-if="renderedRemovingFolder" class="flex flex-col gap-3.5">
-      <p class="m-0 text-sm text-(--wui-color-text-secondary)">
+      <p class="m-0 min-w-0 wrap-anywhere text-sm text-(--wui-color-text-secondary)">
         移除后将停止监听「{{
           folderDisplayName(renderedRemovingFolder.root_path)
         }}」。默认保留已同步的资源，且不会删除本地文件。

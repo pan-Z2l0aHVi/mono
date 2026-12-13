@@ -94,6 +94,10 @@ func (f *Fetcher) discoverFaviconCandidates(ctx context.Context, parsedPage *url
 				pageTransientErr = fmt.Errorf("page HTTP %d", resp.StatusCode)
 			} else if resp.StatusCode >= 200 && resp.StatusCode < 300 && isHTMLMediaType(resp.Header.Get("Content-Type")) {
 				ranked = parseHTMLFaviconCandidates(io.LimitReader(resp.Body, maxFaviconHTMLBytes), finalURL)
+			} else if spaResp, spaURL, ok := f.resolveSPARedirectFromResponse(ctx, resp, finalURL); ok {
+				finalURL = spaURL
+				ranked = parseHTMLFaviconCandidates(io.LimitReader(spaResp.Body, maxFaviconHTMLBytes), finalURL)
+				_ = spaResp.Body.Close()
 			}
 			_ = resp.Body.Close()
 		}

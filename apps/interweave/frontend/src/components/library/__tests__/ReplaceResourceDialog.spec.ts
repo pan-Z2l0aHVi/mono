@@ -324,6 +324,44 @@ describe('ReplaceResourceDialog', () => {
     }
   })
 
+  it('替换网络链接来源时不把旧资源链接回填到表单，提交按钮保持禁用直到输入新链接', async () => {
+    const onSubmit = vi.fn<(payload: { targetType: SourceType; location: string; forceTakeover: boolean }) => void>()
+    const source = sampleSource({
+      type: 'url',
+      location: 'https://old.example.com/original-page'
+    })
+    const host = document.createElement('div')
+    document.body.append(host)
+    const app = createApp({
+      render: () =>
+        h(ReplaceResourceDialog, {
+          open: true,
+          resource: sampleResource(source),
+          source,
+          busy: false,
+          conflicts: [],
+          chooseFilePath: async () => null,
+          onSubmit
+        })
+    })
+    app.mount(host)
+    try {
+      await nextTick()
+      const segmented = host.querySelector<WebUiSegmented>('web-ui-segmented[aria-label="新来源类型"]')
+      expect(segmented?.value).toBe(SourceType.SourceTypeURL)
+
+      const urlInput = host.querySelector<WebUiTextarea>('web-ui-textarea[aria-label="新网络链接"]')
+      expect(urlInput).not.toBeNull()
+      expect(urlInput?.value).toBe('')
+      expect(host.querySelector('[data-replace-preview]')).toBeNull()
+      expect(host.querySelector('[data-replace-preview-empty]')).not.toBeNull()
+      expect(findButton(host, '确认替换').disabled).toBe(true)
+    } finally {
+      app.unmount()
+      host.remove()
+    }
+  })
+
   it('userMessage 准确映射后端 ErrFileNotServable 与 ErrEmptySourceLocation 哨兵文案', () => {
     expect(userMessage(new Error('file does not exist or is not readable'), 'fallback')).toBe(
       '所选本地文件不存在或无法读取'

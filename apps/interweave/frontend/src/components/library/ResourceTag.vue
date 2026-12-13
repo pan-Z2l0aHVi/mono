@@ -19,10 +19,10 @@ const removeAriaLabel = computed(() => `移除标签 ${props.name}`)
 
 <template>
   <span
-    class="inline-flex h-[18px] min-w-[18px] items-center rounded-full px-2 text-xs leading-none whitespace-nowrap"
+    class="inline-flex h-[18px] min-w-0 max-w-full items-center rounded-full px-2 text-xs leading-none whitespace-nowrap"
     :class="[tagClass(color), closable ? 'pr-0' : '']"
   >
-    {{ name }}
+    <span class="min-w-0 truncate" :title="name">{{ name }}</span>
     <web-ui-button
       v-if="closable"
       class="shrink-0 [--wui-button-color:currentColor]"

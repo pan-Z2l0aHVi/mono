@@ -294,14 +294,17 @@ describe('WebUiCollapse 组件（浏览器）', () => {
     await pollUntil(() => queryTrack(el).dataset.wuiSettled === 'open', 'peek collapse did not settle open')
 
     const inner = queryInner(el)
-    expect(getComputedStyle(inner).maskImage).toBe('none')
+    const mask = el.shadowRoot!.querySelector<HTMLElement>('.wui-collapse-mask')!
+    expect(getComputedStyle(mask).maskImage).toBe('none')
     expect(getComputedStyle(inner, '::before').display).toBe('none')
     expect(getComputedStyle(inner, '::after').display).toBe('none')
 
     el.open = false
     await el.updateComplete
     await pollUntil(() => !queryTrack(el).dataset.wuiPresence, 'peek collapse did not settle closed')
-    expect(getComputedStyle(inner).maskImage).toMatch(/^linear-gradient/)
+    expect(getComputedStyle(mask).maskImage).toMatch(/^linear-gradient/)
+    expect(getComputedStyle(inner).maskImage).toBe('none')
+    expect(getComputedStyle(inner, '::before').display).not.toBe('none')
     expect(getComputedStyle(inner, '::after').display).not.toBe('none')
   })
 

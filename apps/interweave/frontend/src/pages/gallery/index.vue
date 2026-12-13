@@ -153,9 +153,7 @@ function handleMediaMetaObserved(sourceId: string, width: number, height: number
 }
 
 useWebPreviewSync({
-  activeResourceId,
-  closeTriggers: [previewOpen, detailOpen, selectionMode],
-  containerRef: contentRef
+  closeTriggers: [previewOpen, detailOpen, selectionMode]
 })
 
 watch(previewOpen, open => {
@@ -220,7 +218,7 @@ function openPreview(resource: ResourceView) {
   const webTarget = resolveWebPreviewTarget(resource)
   if (webTarget) {
     previewOpen.value = false
-    void openWebPreview(webTarget.url, webTarget.title, resource.id)
+    void openWebPreview(webTarget.url, webTarget.title)
     return
   }
   previewOpen.value = true

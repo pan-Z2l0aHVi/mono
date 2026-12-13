@@ -337,22 +337,24 @@ function formatSourceLabel(value: SourceType) {
           v-for="tag in includeTags"
           :key="`inc-${tag}`"
           type="button"
-          class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs bg-[color-mix(in_srgb,var(--wui-color-accent)_16%,transparent)] text-(--wui-color-text) hover:opacity-80 cursor-pointer border-0"
+          :title="`包含 #${tag}`"
+          class="inline-flex min-w-0 max-w-60 items-center gap-1 px-2.5 py-0.5 rounded-full text-xs bg-[color-mix(in_srgb,var(--wui-color-accent)_16%,transparent)] text-(--wui-color-text) hover:opacity-80 cursor-pointer border-0"
           @click="emit('toggleIncludeTag', tag)"
         >
-          <span>包含 #{{ tag }}</span>
-          <span aria-hidden="true">×</span>
+          <span class="min-w-0 truncate">包含 #{{ tag }}</span>
+          <span class="shrink-0" aria-hidden="true">×</span>
         </button>
 
         <button
           v-for="tag in excludeTags"
           :key="`exc-${tag}`"
           type="button"
-          class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs bg-[color-mix(in_srgb,var(--wui-color-danger)_16%,transparent)] text-(--wui-color-text) hover:opacity-80 cursor-pointer border-0"
+          :title="`排除 #${tag}`"
+          class="inline-flex min-w-0 max-w-60 items-center gap-1 px-2.5 py-0.5 rounded-full text-xs bg-[color-mix(in_srgb,var(--wui-color-danger)_16%,transparent)] text-(--wui-color-text) hover:opacity-80 cursor-pointer border-0"
           @click="emit('toggleExcludeTag', tag)"
         >
-          <span>排除 #{{ tag }}</span>
-          <span aria-hidden="true">×</span>
+          <span class="min-w-0 truncate">排除 #{{ tag }}</span>
+          <span class="shrink-0" aria-hidden="true">×</span>
         </button>
 
         <button
@@ -369,21 +371,23 @@ function formatSourceLabel(value: SourceType) {
           v-for="fmt in selectedFormats"
           :key="`fmt-${fmt}`"
           type="button"
-          class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs uppercase bg-(--wui-color-surface-control) text-(--wui-color-text) hover:opacity-80 cursor-pointer border-0"
+          :title="`.${fmt}`"
+          class="inline-flex min-w-0 max-w-40 items-center gap-1 px-2.5 py-0.5 rounded-full text-xs uppercase bg-(--wui-color-surface-control) text-(--wui-color-text) hover:opacity-80 cursor-pointer border-0"
           @click="emit('toggleFormat', fmt)"
         >
-          <span>.{{ fmt }}</span>
-          <span aria-hidden="true">×</span>
+          <span class="min-w-0 truncate">.{{ fmt }}</span>
+          <span class="shrink-0" aria-hidden="true">×</span>
         </button>
 
         <button
           v-if="searchQuery.trim()"
           type="button"
-          class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs bg-(--wui-color-surface-control) text-(--wui-color-text) hover:opacity-80 cursor-pointer border-0"
+          :title="`关键词: ${searchQuery.trim()}`"
+          class="inline-flex min-w-0 max-w-60 items-center gap-1 px-2.5 py-0.5 rounded-full text-xs bg-(--wui-color-surface-control) text-(--wui-color-text) hover:opacity-80 cursor-pointer border-0"
           @click="emit('update:searchQuery', '')"
         >
-          <span>关键词: {{ searchQuery.trim() }}</span>
-          <span aria-hidden="true">×</span>
+          <span class="min-w-0 truncate">关键词: {{ searchQuery.trim() }}</span>
+          <span class="shrink-0" aria-hidden="true">×</span>
         </button>
 
         <button
