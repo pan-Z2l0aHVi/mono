@@ -34,6 +34,24 @@ func newGitHubPagesSPAServer(t *testing.T) *httptest.Server {
     </script>
   </body>
 </html>`
+	plainRedirect404HTML := `<!doctype html>
+<html>
+  <head><title>404 Not Found</title></head>
+  <body>
+    <h1>Page Missing</h1>
+    <script>
+      setTimeout(function () {
+        var from = location.pathname
+        location.replace('/plain-site/?from=' + encodeURIComponent(from))
+      }, 3000)
+    </script>
+  </body>
+</html>`
+	plainSiteHomeHTML := `<!doctype html>
+<html>
+  <head><title>Plain Static Site</title></head>
+  <body><h1>Welcome</h1><p>Not a SPA.</p></body>
+</html>`
 	spaEntryHTML := `<!doctype html>
 <html lang="zh-CN">
   <head>
@@ -41,6 +59,7 @@ func newGitHubPagesSPAServer(t *testing.T) *httptest.Server {
     <link rel="icon" type="image/png" href="/mono/react-web-ui-demo/bo-transparent.png" />
     <link rel="apple-touch-icon" href="/mono/react-web-ui-demo/bo-transparent.png" />
     <title>Web UI (React)</title>
+    <script type="module" src="/mono/react-web-ui-demo/assets/index.js"></script>
   </head>
   <body><div id="root"></div></body>
 </html>`
@@ -55,6 +74,14 @@ func newGitHubPagesSPAServer(t *testing.T) *httptest.Server {
 			w.Header().Set("Content-Type", "image/png")
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write(iconPNG)
+		case "/plain-site/":
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(plainSiteHomeHTML))
+		case "/plain-site/missing/page":
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(plainRedirect404HTML))
 		case "/plain-404":
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.WriteHeader(http.StatusNotFound)
@@ -123,6 +150,7 @@ func TestFetchURLDoesNotRescueReal404OrMedia404(t *testing.T) {
 	fetcher := NewFetcher()
 	for _, path := range []string{
 		"/plain-404",
+		"/plain-site/missing/page",
 		"/mono/nonexistent-app/foo",
 		"/mono/react-web-ui-demo/analytics-404",
 		"/mono/react-web-ui-demo/missing.png",

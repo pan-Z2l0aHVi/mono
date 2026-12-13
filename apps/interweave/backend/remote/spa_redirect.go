@@ -31,7 +31,21 @@ var (
 		".woff": {}, ".woff2": {}, ".ttf": {}, ".otf": {}, ".eot": {},
 		".txt": {}, ".csv": {}, ".md": {},
 	}
+	spaMountRootIDs = map[string]struct{}{
+		"root":      {},
+		"app":       {},
+		"__next":    {},
+		"__nuxt":    {},
+		"svelte":    {},
+		"gatsby":    {},
+		"___gatsby": {},
+	}
 )
+
+type replayReadCloser struct {
+	io.Reader
+	io.Closer
+}
 
 func hasNonHTMLFileExtension(u *url.URL) bool {
 	if u == nil {
@@ -55,6 +69,13 @@ func parseMetaRefreshTarget(content string) string {
 	return strings.TrimSpace(target)
 }
 
+func scriptReferencesRouteState(lower string) bool {
+	return strings.Contains(lower, "location.pathname") ||
+		strings.Contains(lower, "location.search") ||
+		strings.Contains(lower, "location.hash") ||
+		strings.Contains(lower, "sessionstorage")
+}
+
 func scriptContainsClientRedirect(script string) (staticTarget string, isJSRedirect bool) {
 	lower := strings.ToLower(script)
 	if !strings.Contains(lower, "location") {
@@ -67,16 +88,70 @@ func scriptContainsClientRedirect(script string) (staticTarget string, isJSRedir
 		if afterIdx >= 0 {
 			rest := strings.TrimSpace(script[afterIdx+len(m[0]):])
 			if !strings.HasPrefix(rest, "+") {
-				return candidate, true
+				return candidate, scriptReferencesRouteState(lower)
 			}
 		}
 	}
-	if strings.Contains(lower, "location.replace(") ||
+	hasRedirectAction := strings.Contains(lower, "location.replace(") ||
 		strings.Contains(lower, "location.assign(") ||
-		jsRedirectAssignRe.MatchString(script) {
+		jsRedirectAssignRe.MatchString(script)
+	if hasRedirectAction && scriptReferencesRouteState(lower) {
 		return "", true
 	}
 	return "", false
+}
+
+// looksLikeSPAEntryHTML 校验祖先目录返回的 2xx HTML 是否具备 SPA 应用入口 shell 特征
+// （包含脚本加载，且包含常见前端挂载容器、ESM 模块入口脚本或 history.replaceState 路由恢复逻辑），
+// 避免普通非 SPA 站点的首页被误判为 404 子路径的 SPA 入口。
+func looksLikeSPAEntryHTML(body []byte) bool {
+	if len(body) == 0 {
+		return false
+	}
+	z := html.NewTokenizer(bytes.NewReader(body))
+	hasScript := false
+	hasModuleScript := false
+	hasMountRoot := false
+	hasHistoryRestore := false
+	inScript := false
+
+	for {
+		tt := z.Next()
+		switch tt {
+		case html.ErrorToken:
+			return hasScript && (hasModuleScript || hasMountRoot || hasHistoryRestore)
+		case html.StartTagToken, html.SelfClosingTagToken:
+			tok := z.Token()
+			tag := strings.ToLower(tok.Data)
+			if tag == "script" {
+				hasScript = true
+				if tt == html.StartTagToken {
+					inScript = true
+				}
+				for _, attr := range tok.Attr {
+					if strings.EqualFold(attr.Key, "type") && strings.EqualFold(strings.TrimSpace(attr.Val), "module") {
+						hasModuleScript = true
+					}
+				}
+			} else {
+				for _, attr := range tok.Attr {
+					if strings.EqualFold(attr.Key, "id") {
+						if _, ok := spaMountRootIDs[strings.ToLower(strings.TrimSpace(attr.Val))]; ok {
+							hasMountRoot = true
+						}
+					}
+				}
+			}
+		case html.TextToken:
+			if inScript && strings.Contains(strings.ToLower(string(z.Text())), "history.replacestate") {
+				hasHistoryRestore = true
+			}
+		case html.EndTagToken:
+			if strings.EqualFold(string(z.Token().Data), "script") {
+				inScript = false
+			}
+		}
+	}
 }
 
 // detectClientRedirect404 检测 404 HTML 是否为静态托管 SPA 的客户端跳转桩页
@@ -124,7 +199,7 @@ func detectClientRedirect404(body []byte) (staticTarget string, isJSRedirect boo
 			if strings.EqualFold(string(z.Token().Data), "script") && inScript {
 				inScript = false
 				if target, jsRedirect := scriptContainsClientRedirect(scriptBuf.String()); target != "" {
-					return target, true
+					return target, jsRedirect
 				} else if jsRedirect {
 					isJSRedirect = true
 				}
@@ -187,7 +262,7 @@ func (f *Fetcher) doHTMLGet(ctx context.Context, target string) (*http.Response,
 	return resp, finalURL, true
 }
 
-func (f *Fetcher) fetchHTMLPage(ctx context.Context, target string) (*http.Response, *url.URL, bool) {
+func (f *Fetcher) fetchHTMLPage(ctx context.Context, target string, requireSPAShell bool) (*http.Response, *url.URL, bool) {
 	resp, finalURL, ok := f.doHTMLGet(ctx, target)
 	if !ok {
 		return nil, nil, false
@@ -195,6 +270,17 @@ func (f *Fetcher) fetchHTMLPage(ctx context.Context, target string) (*http.Respo
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 || !isHTMLMediaType(resp.Header.Get("Content-Type")) {
 		_ = resp.Body.Close()
 		return nil, nil, false
+	}
+	if requireSPAShell {
+		head, _ := io.ReadAll(io.LimitReader(resp.Body, maxSPARedirectHTMLBytes))
+		if !looksLikeSPAEntryHTML(head) {
+			_ = resp.Body.Close()
+			return nil, nil, false
+		}
+		resp.Body = replayReadCloser{
+			Reader: io.MultiReader(bytes.NewReader(head), resp.Body),
+			Closer: resp.Body,
+		}
 	}
 	return resp, finalURL, true
 }
@@ -215,7 +301,7 @@ func (f *Fetcher) resolveSPARedirectFromResponse(ctx context.Context, resp *http
 }
 
 // resolveSPARedirectPage 在目标网页返回 404 HTML 且包含客户端跳转脚本 / meta refresh 时，
-// 尝试解析静态跳转目标或逐级回溯祖先目录寻找 SPA 入口页（2xx text/html）。
+// 尝试解析静态跳转目标或逐级回溯祖先目录寻找 SPA 入口页（2xx text/html 且具备 SPA shell 特征）。
 // 调用方负责关闭返回的 *http.Response.Body。
 func (f *Fetcher) resolveSPARedirectPage(ctx context.Context, parsedPage *url.URL, body404 []byte) (*http.Response, *url.URL, bool) {
 	if f == nil || f.client == nil || parsedPage == nil || hasNonHTMLFileExtension(parsedPage) {
@@ -224,7 +310,7 @@ func (f *Fetcher) resolveSPARedirectPage(ctx context.Context, parsedPage *url.UR
 	staticTarget, isJSRedirect := detectClientRedirect404(body404)
 	if staticTarget != "" {
 		if resolved := resolveHTTPURL(parsedPage, staticTarget); resolved != "" && resolved != parsedPage.String() {
-			if resp, finalURL, ok := f.fetchHTMLPage(ctx, resolved); ok {
+			if resp, finalURL, ok := f.fetchHTMLPage(ctx, resolved, true); ok {
 				return resp, finalURL, true
 			}
 		}
@@ -236,7 +322,7 @@ func (f *Fetcher) resolveSPARedirectPage(ctx context.Context, parsedPage *url.UR
 		if ctx.Err() != nil {
 			return nil, nil, false
 		}
-		if resp, finalURL, ok := f.fetchHTMLPage(ctx, ancestor.String()); ok {
+		if resp, finalURL, ok := f.fetchHTMLPage(ctx, ancestor.String(), true); ok {
 			return resp, finalURL, true
 		}
 	}
