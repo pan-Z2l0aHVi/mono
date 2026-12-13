@@ -117,7 +117,6 @@ export interface ComboboxSessionHost {
 export interface ComboboxSessionApi {
   readonly nav: ComboboxNavigation
   getIsOpen(): boolean
-  getOpenValue(): boolean
   getOptions(): WebUiOption[]
   getActiveIndex(): number
   getPortal(): OverlayPortal | undefined

@@ -26,8 +26,8 @@ import type {
  * 1. option 注册表与四事件监听配对（defineOptionRegistry）
  * 2. 游标导航状态机（createComboboxNavigation，作为内部接缝保留）
  * 3. open-overlay 实例与帧事务（invalidate / scheduleFrame / suspend / resume）
- * 4. anchored-panel 定位与本地/portal 切换
- * 5. trigger-controller 手势路由 + 本地/portal panel keepAlive
+ * 4. anchored-panel 定位、portal 生命周期与本地/portal keepAlive
+ * 5. trigger-controller 手势路由
  * 6. scroll-lock 租约配对
  * 7. 空内容门控（openedWithContent / syncOpenWithContent）
  * 8. disabled 自动收口（syncDisabled）与 isInert 仲裁同步（不写 DOM inert 属性，仅作用于仲裁 handle）
@@ -35,21 +35,17 @@ import type {
 export const defineComboboxSession = () =>
   definePlugin<ComboboxSessionApi, ComboboxSessionHost>(host => {
     let isOpen = false
-    let openValue = false
     /** 本次打开会话是否见过内容；程序式空开不得被后续渲染立即关掉。 */
     let openedWithContent = false
     let options: WebUiOption[] = []
-    let portal: OverlayPortal | undefined
     let portalContent: HTMLElement | undefined
-    let localPanelKeepAliveDisposer: (() => void) | undefined
-    let portalKeepAliveDisposer: (() => void) | undefined
 
     const scrollLock = defineScrollLockLease().make()
 
     const optionRegistry = defineOptionRegistry().make({
       element: host.element,
       idPrefix: host.idPrefix,
-      getPortal: () => portal,
+      getPortal: () => panel.getPortal(),
       getPortalContent: () => portalContent,
       isOpen: () => host.isPortal() && isOpen,
       getMigratableNodes: () => host.portal.getMigratableNodes(),
@@ -93,20 +89,6 @@ export const defineComboboxSession = () =>
       panel.getHandle()?.setInert(host.isInert?.() ?? false)
     }
 
-    const bindLocalPanelKeepAlive = () => {
-      localPanelKeepAliveDisposer?.()
-      localPanelKeepAliveDisposer = undefined
-      const localPanel = host.getLocalPanel()
-      if (localPanel) localPanelKeepAliveDisposer = triggerController.bindPanelKeepAlive(localPanel)
-    }
-
-    const disposeKeepAlives = () => {
-      localPanelKeepAliveDisposer?.()
-      localPanelKeepAliveDisposer = undefined
-      portalKeepAliveDisposer?.()
-      portalKeepAliveDisposer = undefined
-    }
-
     const createPortal = (): OverlayPortal => {
       const nextPortal = defineOverlayPortal().make({
         container: host.portal.getContainer(),
@@ -115,11 +97,8 @@ export const defineComboboxSession = () =>
         className: host.portal.className,
         onContentChange: () => optionRegistry.scheduleRefresh()
       })
-      portal = nextPortal
       applyOverlayVariables(nextPortal.panel, host.element, [...host.portal.overlayVariables])
       host.portal.setupPanel?.(nextPortal.panel)
-      portalKeepAliveDisposer?.()
-      portalKeepAliveDisposer = triggerController.bindPanelKeepAlive(nextPortal.panel)
       const scroll = document.createElement('div')
       scroll.className = host.portal.scrollClassName
       const content = document.createElement('div')
@@ -152,7 +131,11 @@ export const defineComboboxSession = () =>
       isPortal: () => host.isPortal(),
       createPortal,
       openOverlay: overlay,
-      arbitration: () => triggerController.arbitration()
+      arbitration: () => triggerController.arbitration(),
+      bindKeepAlive: target => triggerController.bindPanelKeepAlive(target),
+      onPortalDispose: () => {
+        portalContent = undefined
+      }
     })
 
     const triggerController = defineTriggerController({
@@ -184,10 +167,6 @@ export const defineComboboxSession = () =>
       const closed = await panel.close(() => isOpen, !hasOverlayContent())
       if (closed) {
         host.onAfterOverlayClose?.()
-        portalKeepAliveDisposer?.()
-        portalKeepAliveDisposer = undefined
-        portal = undefined
-        portalContent = undefined
       }
     }
 
@@ -207,7 +186,6 @@ export const defineComboboxSession = () =>
 
       openedWithContent = hasContent
       isOpen = true
-      openValue = true
       host.onOpenStateChange?.(true)
       if (notify) dispatchOpenChangeEvent(host.element as unknown as LitElement, true)
       host.onOpen?.(isKeyboardNavigation)
@@ -232,7 +210,6 @@ export const defineComboboxSession = () =>
       host.onBeforeClose?.()
       overlay.invalidate()
       isOpen = false
-      openValue = false
       openedWithContent = false
       host.onOpenStateChange?.(false)
       if (notify) dispatchOpenChangeEvent(host.element as unknown as LitElement, false)
@@ -246,10 +223,6 @@ export const defineComboboxSession = () =>
 
     const reconfigure = () => {
       overlay.invalidate()
-      portalKeepAliveDisposer?.()
-      portalKeepAliveDisposer = undefined
-      portal = undefined
-      portalContent = undefined
       panel.reconfigure(isOpen)
       host.onAfterReconfigure?.()
       syncInert()
@@ -291,10 +264,9 @@ export const defineComboboxSession = () =>
     return {
       nav,
       getIsOpen: () => isOpen,
-      getOpenValue: () => openValue,
       getOptions: () => options,
       getActiveIndex: () => nav.activeIndex,
-      getPortal: () => portal,
+      getPortal: () => panel.getPortal(),
       getPortalContent: () => portalContent,
       getPanel: () => panel.getPanel(),
       show: opts => triggerController.show(opts),
@@ -308,23 +280,20 @@ export const defineComboboxSession = () =>
         overlay.resume()
         optionRegistry.bindHost()
         triggerController.connect()
-        bindLocalPanelKeepAlive()
+        panel.bindLocalKeepAlive()
       },
       disconnect() {
         overlay.suspend()
         optionRegistry.dispose()
         triggerController.disconnect()
-        disposeKeepAlives()
         close()
         optionRegistry.unbindAll(options)
         options = []
-        portal = undefined
-        portalContent = undefined
         panel.dispose()
         scrollLock.release()
       },
       firstUpdated() {
-        bindLocalPanelKeepAlive()
+        panel.bindLocalKeepAlive()
         requestAnimationFrame(() => {
           if (host.element.isConnected) optionRegistry.scheduleRefresh()
         })
