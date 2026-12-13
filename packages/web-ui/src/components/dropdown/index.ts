@@ -12,10 +12,14 @@ import {
 import { normalizeLiteral, normalizeNumber } from '@/shared/normalize'
 import { dispatchOpenChangeEvent } from '@/shared/open-state'
 import { defineOverlay, type OverlayApi } from '@/shared/overlay/overlay'
-import { FLOATING_PLACEMENTS } from '@/shared/overlay/placement-props'
+import {
+  FLOATING_PLACEMENTS,
+  defineOverlayDelayProps,
+  hasTriggerGesture,
+  isTriggerNone,
+  normalizeTriggerSet
+} from '@/shared/overlay/overlay-props'
 import { defineTriggerController } from '@/shared/overlay/trigger-controller'
-import { defineOverlayDelayProps } from '@/shared/overlay/trigger-delay-props'
-import { hasTriggerGesture, isTriggerNone, normalizeTriggerSet } from '@/shared/overlay/trigger-props'
 
 import style from './style.css?inline'
 

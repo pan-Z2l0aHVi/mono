@@ -11,7 +11,7 @@ function at<T extends Event>(event: T, timeStamp: number): T {
   Object.defineProperty(event, 'timeStamp', { value: timeStamp })
   return event
 }
-import { clamp, dampOverscroll, normalizeProgress, snapToNearest } from '../physics'
+import { clamp, dampOverscroll, getLayoutScale, isPointInRect, normalizeProgress, snapToNearest } from '../physics'
 
 afterEach(() => document.body.replaceChildren())
 describe('shared/gesture physics', () => {
@@ -436,5 +436,36 @@ describe('shared/gesture attachDragGesture', () => {
 
     handle.destroy()
     el.remove()
+  })
+})
+
+describe('getLayoutScale', () => {
+  it('按可视盒尺寸与 offsetWidth/offsetHeight 比值返回缩放比', () => {
+    const el = document.createElement('div')
+    Object.defineProperty(el, 'offsetWidth', { value: 200, configurable: true })
+    Object.defineProperty(el, 'offsetHeight', { value: 100, configurable: true })
+    expect(getLayoutScale(el, { width: 100, height: 150 })).toEqual({ x: 0.5, y: 1.5 })
+  })
+
+  it('offsetWidth/offsetHeight 为 0 时安全回退为 1', () => {
+    const el = document.createElement('div')
+    expect(getLayoutScale(el, { width: 0, height: 0 })).toEqual({ x: 1, y: 1 })
+  })
+})
+
+describe('isPointInRect', () => {
+  const rect = { left: 10, right: 50, top: 20, bottom: 60 }
+
+  it('点落在矩形内部或四条边上时返回 true', () => {
+    expect(isPointInRect({ x: 30, y: 40 }, rect)).toBe(true)
+    expect(isPointInRect({ x: 10, y: 20 }, rect)).toBe(true)
+    expect(isPointInRect({ x: 50, y: 60 }, rect)).toBe(true)
+  })
+
+  it('点落在矩形外任一侧时返回 false', () => {
+    expect(isPointInRect({ x: 9.9, y: 40 }, rect)).toBe(false)
+    expect(isPointInRect({ x: 50.1, y: 40 }, rect)).toBe(false)
+    expect(isPointInRect({ x: 30, y: 19.9 }, rect)).toBe(false)
+    expect(isPointInRect({ x: 30, y: 60.1 }, rect)).toBe(false)
   })
 })

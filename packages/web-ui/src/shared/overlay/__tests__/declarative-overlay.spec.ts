@@ -3,8 +3,8 @@ import type { LitElement } from 'lit'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { defineDeclarativeOverlay } from '../declarative-overlay'
+import type { OverlayDelayHost } from '../overlay-props'
 import { defineOverlayPortal } from '../portal'
-import type { OverlayDelayHost } from '../trigger-delay-props'
 
 const activeHarnesses: Array<{ cleanup: () => void }> = []
 

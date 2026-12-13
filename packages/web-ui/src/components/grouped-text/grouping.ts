@@ -1,4 +1,4 @@
-import { clusterEnds } from '@/components/middle-ellipsis/truncate'
+import { clusterEnds } from '@/shared/text'
 
 /**
  * 「组块」的切分：决定组间间隙落在原文的哪些位置，不改变文本本身。

@@ -21,6 +21,7 @@ interface ModalRoot {
 }
 const modalRoots = new WeakMap<HTMLDialogElement, Map<HTMLElement, ModalRoot>>()
 const modalRootsByContainer = new WeakMap<HTMLElement, ModalRoot>()
+const activeModalDialogs = new Set<HTMLDialogElement>()
 
 let pendingBatch: Array<{ id: string; options: ToastInstanceOptions; root: HTMLElement }> | undefined
 let isBatchScheduled = false
@@ -88,9 +89,11 @@ function modalRoot(dialog: HTMLDialogElement, fallback: HTMLElement): HTMLElemen
       scheme?.removeEventListener('change', syncTheme)
       window.removeEventListener('resize', syncTheme)
       rootMap.delete(fallback)
+      if (rootMap.size === 0) activeModalDialogs.delete(dialog)
       host.remove()
     }
   }
+  activeModalDialogs.add(dialog)
   rootMap.set(fallback, entry)
   modalRootsByContainer.set(root, entry)
   return root
@@ -102,11 +105,26 @@ function currentRoot(fallback: HTMLElement): HTMLElement {
   return modal ? modalRoot(modal, source) : source
 }
 
-subscribeModalLayer(() => {
+function disposeStaleModalRoots(topModal: HTMLDialogElement | undefined) {
+  for (const dialog of Array.from(activeModalDialogs)) {
+    if (dialog === topModal && dialog.isConnected) continue
+    const roots = modalRoots.get(dialog)
+    if (!roots) {
+      activeModalDialogs.delete(dialog)
+      continue
+    }
+    for (const entry of Array.from(roots.values())) {
+      if (entry.root.children.length === 0 || !dialog.isConnected) entry.dispose()
+    }
+  }
+}
+
+subscribeModalLayer(topModal => {
   for (const [el, fallback] of automaticRoots) {
     const root = currentRoot(fallback)
     if (el.parentElement?.parentElement !== root) relocateToast(el, el.position, root)
   }
+  disposeStaleModalRoots(topModal)
 })
 
 function ensureContainer(position: ToastPosition, root: HTMLElement): HTMLElement {
@@ -212,14 +230,7 @@ function applyPatch(el: WebUiToast, options: ToastInstanceOptions) {
   if (options.position !== undefined && options.position !== el.position) relocateToast(el, options.position)
 }
 
-function relocateToast(el: WebUiToast, position: ToastPosition, destination?: HTMLElement) {
-  const prev = el.parentElement
-  const root = destination ?? prev?.parentElement
-  if (!root) return
-  const next = ensureContainer(position, root)
-
-  if (next === prev) return
-
+function relocateTo(el: WebUiToast, next: HTMLElement) {
   const movable = next as MaybeMoveBefore
   if (el.isConnected && next.isConnected && typeof movable.moveBefore === 'function') {
     // 不摘出节点，disconnected/connected 都不触发：计时、焦点与动画状态原样保留。
@@ -229,6 +240,17 @@ function relocateToast(el: WebUiToast, position: ToastPosition, destination?: HT
     next.appendChild(el)
     el.resumeAutoClose()
   }
+}
+
+function relocateToast(el: WebUiToast, position: ToastPosition, destination?: HTMLElement) {
+  const prev = el.parentElement
+  const root = destination ?? prev?.parentElement
+  if (!root) return
+  const next = ensureContainer(position, root)
+
+  if (next === prev) return
+
+  relocateTo(el, next)
 
   el.position = position
   pruneContainer(prev)
@@ -387,6 +409,13 @@ toast._reset = () => {
     pruneContainer(container)
   }
   toastContainers.clear()
+  for (const dialog of Array.from(activeModalDialogs)) {
+    const roots = modalRoots.get(dialog)
+    if (roots) {
+      for (const entry of Array.from(roots.values())) entry.dispose()
+    }
+    activeModalDialogs.delete(dialog)
+  }
 }
 
 export { toast }

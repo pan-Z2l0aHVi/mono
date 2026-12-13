@@ -7,7 +7,7 @@ import glass from '@/classes/glass.css?inline'
 import { installPointerFocusSuppression } from '@/shared/focus/pointer-focus'
 import { FormAssociated, FormAssociationController } from '@/shared/form-association'
 import { attachDragGesture, type DragGestureHandle } from '@/shared/gesture/drag-gesture'
-import { clamp, snapToNearest } from '@/shared/gesture/physics'
+import { clamp, isPointInRect, snapToNearest } from '@/shared/gesture/physics'
 import { defineGroupCoordinator, GroupController } from '@/shared/group-management'
 import { normalizeLiteral } from '@/shared/normalize'
 import { parseDuration } from '@/shared/theme/duration'
@@ -300,11 +300,7 @@ export class WebUiSegmented extends FormAssociated(LitElement) {
     if (!activeTrigger || activeTrigger.disabled) return
 
     const activeTriggerRect = activeTrigger.getBoundingClientRect()
-    const isPressedOnActive =
-      e.clientX >= activeTriggerRect.left &&
-      e.clientX <= activeTriggerRect.right &&
-      e.clientY >= activeTriggerRect.top &&
-      e.clientY <= activeTriggerRect.bottom
+    const isPressedOnActive = isPointInRect({ x: e.clientX, y: e.clientY }, activeTriggerRect)
 
     if (!isPressedOnActive) return
 

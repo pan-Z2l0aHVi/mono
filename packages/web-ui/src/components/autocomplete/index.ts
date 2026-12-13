@@ -11,12 +11,16 @@ import type { WebUiOption } from '@/components/option'
 import { type ComboboxSessionApi, defineComboboxSession } from '@/shared/combobox-session'
 import { type FieldVariant, setFieldVariant } from '@/shared/field-variant'
 import { FormAssociated, FormAssociationController } from '@/shared/form-association'
+import { getLayoutScale } from '@/shared/gesture/physics'
 import { LabelledbyController } from '@/shared/labelledby-bridge'
 import { normalizeLiteral } from '@/shared/normalize'
-import { FLOATING_PLACEMENTS } from '@/shared/overlay/placement-props'
+import {
+  FLOATING_PLACEMENTS,
+  defineOverlayDelayProps,
+  isTriggerNone,
+  normalizeTriggerSet
+} from '@/shared/overlay/overlay-props'
 import { MENU_ITEM_OVERLAY_VARIABLES, type OverlayContainer } from '@/shared/overlay/portal'
-import { defineOverlayDelayProps } from '@/shared/overlay/trigger-delay-props'
-import { isTriggerNone, normalizeTriggerSet } from '@/shared/overlay/trigger-props'
 import { scrollbarStyle } from '@/shared/scrollbar'
 
 import { defineComboboxTrigger } from './combobox-trigger'
@@ -624,7 +628,7 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
     const optionRect = activeOption.getBoundingClientRect()
     const scrollRect = scroll.getBoundingClientRect()
     // Overlay 入场时会 scale；把视口中的溢出量换算回 scrollTop 使用的未缩放坐标。
-    const scaleY = scroll.offsetHeight ? scrollRect.height / scroll.offsetHeight : 1
+    const scaleY = getLayoutScale(scroll, scrollRect).y
     if (!scaleY) return
 
     const visibleTop = scrollRect.top + scroll.clientTop * scaleY

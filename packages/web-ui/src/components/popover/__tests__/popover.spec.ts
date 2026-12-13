@@ -8,7 +8,7 @@ import { cleanupElement, contractReflection, query, queryA11y, waitForFrame, wai
 import type { WebUiPopover } from '..'
 
 /**
- * `defineOverlayDelayProps` 的私有默认（shared/overlay/trigger-delay-props.ts：show 200 /
+ * `defineOverlayDelayProps` 的私有默认（shared/overlay/overlay-props.ts：show 200 /
  * hide 100），同时经组件属性面公开为 `el.showDelay` / `el.hideDelay`。这里命名镜像替代散落的
  * 裸 200/100；「窗口中段」的推进取默认的一半，默认值变化时语义不漂移。
  */

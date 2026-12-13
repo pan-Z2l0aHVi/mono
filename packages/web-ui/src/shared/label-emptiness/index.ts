@@ -11,55 +11,12 @@
  */
 import type { LitElement, ReactiveController, ReactiveControllerHost } from 'lit'
 
-interface Watched {
-  readonly notify: (empty: boolean) => void
-  empty: boolean
-}
-
-const watched = new WeakMap<Element, Watched>()
-let observer: ResizeObserver | undefined
-
-/**
- * 全模块共用一个 ResizeObserver：一个列表里可能有上百个选择控件，逐实例建观察者要给每个控件单独排
- * 一次尺寸回调。没有 ResizeObserver 的环境（jsdom）没有布局可测，直接不接。
- */
-function getObserver(): ResizeObserver | null {
-  if (typeof ResizeObserver === 'undefined') return null
-  if (observer) return observer
-
-  observer = new ResizeObserver(entries => {
-    for (const entry of entries) {
-      const target = watched.get(entry.target)
-      if (!target) continue
-
-      const empty = entry.contentRect.width === 0
-      if (target.empty === empty) continue
-
-      target.empty = empty
-      target.notify(empty)
-    }
-  })
-
-  return observer
-}
-
-function watch(target: Element, notify: (empty: boolean) => void) {
-  const shared = getObserver()
-  if (!shared) return
-
-  // 初值跟宿主的默认状态一致：非空。首帧的真实尺寸由 observe() 的初始回调报上来。
-  watched.set(target, { notify, empty: false })
-  shared.observe(target)
-}
-
-function unwatch(target: Element) {
-  watched.delete(target)
-  observer?.unobserve(target)
-}
+import { observeResize } from '@/shared/resize-observer'
 
 /** 把 label 盒子的空 / 非空变化报给宿主；断开重连后重新接上观察。 */
 export class LabelEmptinessController implements ReactiveController {
   private target: Element | undefined
+  private unobserve: (() => void) | undefined
 
   constructor(
     private readonly host: ReactiveControllerHost & LitElement,
@@ -83,7 +40,8 @@ export class LabelEmptinessController implements ReactiveController {
   }
 
   hostDisconnected() {
-    if (this.target) unwatch(this.target)
+    this.unobserve?.()
+    this.unobserve = undefined
     this.target = undefined
   }
 
@@ -94,6 +52,13 @@ export class LabelEmptinessController implements ReactiveController {
     if (!target) return
 
     this.target = target
-    watch(target, this.notify)
+    // 初值跟宿主的默认状态一致：非空。首帧的真实尺寸由 observe() 的初始回调报上来。
+    let lastEmpty = false
+    this.unobserve = observeResize(target, entry => {
+      const empty = entry.contentRect.width === 0
+      if (lastEmpty === empty) return
+      lastEmpty = empty
+      this.notify(empty)
+    })
   }
 }

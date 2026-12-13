@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import type { WebUiOption } from '@/components/option'
 import { defineComboboxSession } from '@/shared/combobox-session'
-import type { OverlayDelayHost } from '@/shared/overlay/trigger-delay-props'
+import type { OverlayDelayHost } from '@/shared/overlay/overlay-props'
 import { waitForUpdate } from '@/shared/test-utils'
 
 const activeHarnesses: Array<{ cleanup: () => void }> = []
