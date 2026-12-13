@@ -520,7 +520,7 @@ export class WebUiCollapse extends LitElement {
       <div class="wui-collapse-content">
         <div class=${classMap(trackClass)}>
           <div class=${classMap({ 'wui-collapse-inner': true, 'wui-glow': this._peeks })}>
-            <slot name="content"></slot>
+            <div class="wui-collapse-mask"><slot name="content"></slot></div>
           </div>
         </div>
       </div>

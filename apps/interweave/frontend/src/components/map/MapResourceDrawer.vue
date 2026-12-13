@@ -107,12 +107,13 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
               v-for="tag in cooccurringTags"
               :key="tag.tag_id"
               type="button"
-              class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border-0 px-2.5 py-1 text-xs font-medium transition-opacity hover:opacity-85"
+              :title="tag.name"
+              class="inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-lg border-0 px-2.5 py-1 text-xs font-medium transition-opacity hover:opacity-85"
               :class="tagClass(tag.color)"
               @click="emit('switchTag', tag.tag_id)"
             >
-              <span>{{ tag.name }}</span>
-              <span class="opacity-65 tabular-nums">{{ tag.resource_count }}</span>
+              <span class="min-w-0 truncate">{{ tag.name }}</span>
+              <span class="shrink-0 opacity-65 tabular-nums">{{ tag.resource_count }}</span>
             </button>
           </div>
         </div>

@@ -1155,4 +1155,25 @@ describe('WebUiLayout 组件（浏览器）', () => {
       expect(mobileSvg.getBoundingClientRect().width).toBe(desktopWidth)
     })
   })
+
+  describe('header-glow 渐进羽化', () => {
+    it('开启 header-glow 时渲染外缘羽化层并在关闭时卸载', async () => {
+      const layout = createLayout()
+      await layout.updateComplete
+      expect(layout.shadowRoot?.querySelector('.header-glow-feather')).toBeNull()
+
+      layout.headerGlow = true
+      await layout.updateComplete
+      const feather = layout.shadowRoot?.querySelector<HTMLElement>('.header-glow-feather')
+      expect(feather).not.toBeNull()
+      const style = getComputedStyle(feather!)
+      expect(style.pointerEvents).toBe('none')
+      expect(style.backdropFilter).toContain('blur(')
+      expect(style.maskImage).toContain('linear-gradient(')
+
+      layout.headerGlow = false
+      await layout.updateComplete
+      expect(layout.shadowRoot?.querySelector('.header-glow-feather')).toBeNull()
+    })
+  })
 })

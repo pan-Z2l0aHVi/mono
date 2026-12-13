@@ -148,7 +148,20 @@
  * 跟随裁剪边缘移动（实测：mask 字符串恒定，容器高度变化时渐变带跟着走）。
  * 渐变长度由活动长度变量控制，其过渡见上方说明。
  */
-.wui-collapse-track[data-wui-peek] .wui-collapse-inner {
+.wui-collapse-mask {
+  overflow: hidden;
+
+  min-width: 0;
+  max-width: inherit;
+  min-height: 0;
+  max-height: inherit;
+}
+
+.wui-collapse-track[data-wui-settled] .wui-collapse-mask {
+  overflow: visible;
+}
+
+.wui-collapse-track[data-wui-peek] .wui-collapse-mask {
   mask-image: linear-gradient(
     to bottom,
     black 0%,
@@ -195,7 +208,7 @@
   );
 }
 
-.wui-collapse-track[data-wui-peek].is-horizontal .wui-collapse-inner {
+.wui-collapse-track[data-wui-peek].is-horizontal .wui-collapse-mask {
   mask-image: linear-gradient(
     to right,
     black 0%,
@@ -228,7 +241,7 @@
  * 显式撤掉 mask-image 与晕染伪元素，避免展开内容上长期残留无用的遮罩与 backdrop-filter 合成层。
  * 收起动画启动时 _beginCollapse() 会先移除 data-wui-settled 并同步回流，渐隐淡入不受影响。
  */
-.wui-collapse-track[data-wui-peek][data-wui-settled] .wui-collapse-inner {
+.wui-collapse-track[data-wui-peek][data-wui-settled] .wui-collapse-mask {
   mask-image: none;
 }
 

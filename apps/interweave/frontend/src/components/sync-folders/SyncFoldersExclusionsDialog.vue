@@ -450,7 +450,7 @@ async function handleClearDeletedFiles() {
   >
     <span slot="header">移除排除项</span>
 
-    <p v-if="renderedRemovingExclusion" class="m-0 text-sm text-(--wui-color-text-secondary)">
+    <p v-if="renderedRemovingExclusion" class="m-0 min-w-0 wrap-anywhere text-sm text-(--wui-color-text-secondary)">
       移除后，「{{
         renderedRemovingExclusion.kind === 'glob'
           ? `规则：${renderedRemovingExclusion.pattern}`

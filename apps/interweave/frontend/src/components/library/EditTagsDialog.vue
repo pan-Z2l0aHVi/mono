@@ -122,8 +122,8 @@ function removeTag(tag: string) {
   >
     <span slot="header">标签</span>
 
-    <div class="grid gap-4">
-      <div class="grid gap-1.5">
+    <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
+      <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5">
         <span class="text-sm font-medium text-(--wui-color-text-secondary)">添加标签</span>
         <web-ui-autocomplete
           ref="autocompleteField"
@@ -163,13 +163,13 @@ function removeTag(tag: string) {
         </web-ui-autocomplete>
       </div>
 
-      <div class="grid gap-2">
+      <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
         <span class="text-sm font-medium text-(--wui-color-text-secondary)">{{
           hasChanges ? '未保存标签' : '当前标签'
         }}</span>
         <div
           v-if="draft.length"
-          class="flex min-h-10 flex-wrap items-center gap-1.5 rounded-[18px] bg-white px-3 py-1.5 dark:bg-(--wui-color-surface-raised)"
+          class="flex min-h-10 min-w-0 flex-wrap items-center gap-1.5 rounded-[18px] bg-white px-3 py-1.5 dark:bg-(--wui-color-surface-raised)"
         >
           <ResourceTag
             v-for="tag in draft"

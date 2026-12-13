@@ -559,10 +559,10 @@ const captionButtonClass =
       <div
         v-if="isError && activeTab?.error"
         data-web-preview-error
-        class="flex max-w-md flex-col items-center gap-3 text-center"
+        class="flex w-full max-w-md min-w-0 flex-col items-center gap-3 text-center"
       >
         <h2 class="text-base font-semibold text-neutral-900 dark:text-neutral-100">无法加载此网页</h2>
-        <p class="text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
+        <p class="max-w-full wrap-anywhere text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
           {{ activeTab.error.message }}
         </p>
         <p

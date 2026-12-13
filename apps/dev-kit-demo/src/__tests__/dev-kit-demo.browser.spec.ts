@@ -573,6 +573,15 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
       requestAnimationFrame(sample)
 
       const reloadBtn = await waitFor(() => codeblock.querySelector<HTMLElement>('[data-reload-sandbox]'))
+      const reloadDrawLines = reloadBtn.querySelector<HTMLElement & { replay: () => Promise<void> }>(
+        'web-ui-svg-draw-lines'
+      )!
+      const replayLabels: (string | null)[] = []
+      const origReplay = reloadDrawLines.replay.bind(reloadDrawLines)
+      reloadDrawLines.replay = () => {
+        replayLabels.push(reloadBtn.getAttribute('aria-label'))
+        return origReplay()
+      }
       reloadBtn.click()
 
       const nextFrame = await waitFor(() => {
@@ -604,6 +613,9 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
         reloadBtn.querySelector('web-ui-icon')?.classList.contains('text-(--wui-color-success)'),
         '重载成功后应展示绿色成功对勾图标'
       ).toBe(true)
+      expect(replayLabels, '点击重载时不应在旧刷新图标上提前触发描边重绘，仅在切到成功对勾后重绘一次').toEqual([
+        '已重载'
+      ])
     } finally {
       cleanup()
     }

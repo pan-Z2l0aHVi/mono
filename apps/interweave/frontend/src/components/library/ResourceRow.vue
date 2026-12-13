@@ -124,7 +124,7 @@ function handleNameChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
     （W3C APG 要求动态加载的集合补这两个属性）。
   -->
   <div
-    class="group relative flex items-center gap-3 px-4 mobile:px-2 py-3 transition-[background-color] duration-(--wui-duration-press)"
+    class="group relative flex w-full min-w-0 items-center gap-3 px-4 mobile:px-2 py-3 transition-[background-color] duration-(--wui-duration-press)"
     :class="[
       rowRadiusClass,
       checked
@@ -236,7 +236,9 @@ function handleNameChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
         </span>
         <template v-if="source && fileExtension(source.location)">
           <span aria-hidden="true" class="text-(--wui-color-text-tertiary)">·</span>
-          <span>{{ fileExtension(source.location) }}</span>
+          <span class="max-w-24 truncate" :title="fileExtension(source.location)">{{
+            fileExtension(source.location)
+          }}</span>
         </template>
         <template v-if="size">
           <span aria-hidden="true" class="text-(--wui-color-text-tertiary)">·</span>
@@ -274,7 +276,7 @@ function handleNameChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
       <MonoDigits :text="downloadProgressLabel" whole class="min-w-[3ch] text-right text-[11px] leading-none" />
     </div>
 
-    <div v-if="resource.tags.length" class="flex max-w-[25%] flex-wrap justify-end gap-1.5">
+    <div v-if="resource.tags.length" class="flex min-w-0 max-w-[25%] flex-wrap justify-end gap-1.5">
       <ResourceTag v-for="tag in resource.tags" :key="tag.id" :name="tag.name" :color="tag.color" />
     </div>
   </div>

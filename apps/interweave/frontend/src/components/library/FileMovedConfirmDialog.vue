@@ -114,12 +114,12 @@ function handleConfirm() {
     </span>
 
     <template v-if="singleItem">
-      <p class="m-0 text-sm leading-6 text-(--wui-color-text-secondary)">
+      <p class="m-0 min-w-0 wrap-anywhere text-sm leading-6 text-(--wui-color-text-secondary)">
         「{{ singleItem.resource_title }}」的原文件位置已变更。更新路径后可继续使用，取消后该资源将立即失效。
       </p>
 
-      <div class="mt-3 grid gap-2 rounded-xl bg-[#1b1b20]/3 p-3 dark:bg-white/5">
-        <div class="grid gap-0.5">
+      <div class="mt-3 grid min-w-0 gap-2 rounded-xl bg-[#1b1b20]/3 p-3 dark:bg-white/5">
+        <div class="grid min-w-0 gap-0.5">
           <span class="text-xs font-medium text-(--wui-color-text-secondary)">原路径</span>
           <span
             class="flex min-w-0 items-center gap-1 text-xs leading-5 text-(--wui-color-text-secondary)"
@@ -141,7 +141,7 @@ function handleConfirm() {
             <span class="min-w-0 truncate">{{ singleItem.old_location }}</span>
           </span>
         </div>
-        <div class="grid gap-0.5 border-t border-(--interweave-divider) pt-2">
+        <div class="grid min-w-0 gap-0.5 border-t border-(--interweave-divider) pt-2">
           <span class="flex items-center gap-1 text-xs font-medium text-(--wui-color-accent)">
             <web-ui-icon :icon="lucideArrowRight" :size="12" />
             新路径

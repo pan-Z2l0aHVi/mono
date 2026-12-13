@@ -45,8 +45,8 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
     @open-change="handleOpenChange"
     @closed="emit('closed')"
   >
-    <div slot="header">{{ busy && busyTitle ? busyTitle : title }}</div>
-    <p class="m-0 text-sm leading-6 text-(--wui-color-text-secondary)">
+    <div slot="header" class="min-w-0 wrap-anywhere">{{ busy && busyTitle ? busyTitle : title }}</div>
+    <p class="m-0 min-w-0 wrap-anywhere text-sm leading-6 text-(--wui-color-text-secondary)">
       <MonoDigits :text="message" />
     </p>
     <div slot="footer" class="flex gap-3">
