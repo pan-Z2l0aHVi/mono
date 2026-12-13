@@ -2,7 +2,7 @@
 name: CI
 
 # main push（环境/依赖/词典/Wails 构建配置路径变动）、每 4 天 schedule 与 workflow_dispatch(warm_only=true) 预热默认分支三端基线缓存；
-# pull_request 先进入 fast-check 验证静态/构建与仓库规则，通过后并行运行 check 与 Codex review，标题更新也触发检查。
+# pull_request 先进入 fast-check 验证静态/构建与仓库规则，通过后并行运行 check 与 PR review，标题更新也触发检查。
 # strict 只要求 PR 分支跟上 base；squash 会创建新提交，不能据此断言合并提交与先前测试对象完全相同。
 # trunk 全量复检走 workflow_dispatch（默认 warm_only=false）。
 on:
@@ -210,7 +210,7 @@ jobs:
     runs-on: ubuntu-latest
     # On pushes, schedules, and warm_only dispatches only warm the default-branch cache.
     # For PRs and full dispatches, run fast-check first so build/lint/typecheck/policies fail fast
-    # and unlock parallel test (`check`) + `codex-review` without wasting model tokens on broken PRs.
+    # and unlock parallel test (`check`) + `pr-review` without wasting model tokens on broken PRs.
     if: ${{ github.event_name != 'push' && github.event_name != 'schedule' && !(github.event_name == 'workflow_dispatch' && inputs.warm_only) && !cancelled() }}
     timeout-minutes: 15
 
@@ -440,12 +440,12 @@ jobs:
           cd apps/analytics-server
           go test -race -count=1 -p 1 ./internal/repository/... ./internal/worker/...
 
-  # Codex 审查 job 全部只读：模型在这里跑，写回（评论）只在 pr-review-report.yml 发生。
+  # PR 审查 job 全部只读：模型在这里跑，写回（评论）只在 pr-review-report.yml 发生。
   # 两条 job 分开是因为 ci.yml 的 permissions 不变量要求 PR 验证不持有任何写权限。
-  codex-review:
-    name: Codex review
+  pr-review:
+    name: PR review
     needs: fast-check
-    # 审查 job 保留版本分支排除；codex-gate 的判据自 2026-11-23 起分道（见其 if 注释）。
+    # 审查 job 保留版本分支排除；pr-review-gate 的判据自 2026-11-23 起分道（见其 if 注释）。
     if: ${{ !cancelled() && needs.fast-check.result == 'success' && github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'changeset-release/main' }}
     # 模型步骤自己带 continue-on-error；job 级不再吞掉预检、落结论与上传的失败。
     # 审查 job 使用 Node 直调 API 两段式引擎（无外部 CLI action / drop-sudo），直接运行在 ubuntu-latest。
@@ -507,11 +507,11 @@ jobs:
         run: node "$RUNNER_TEMP/trusted/scripts/pr-review.mjs" prior-run
 
       - name: Download prior conclusion
-        if: steps.prior.outputs.prior_run_id != '' && steps.prior.outputs.prior_artifact_name != ''
+        if: steps.prior.outputs.prior_run_id != ''
         continue-on-error: true
         uses: actions/download-artifact@v7
         with:
-          name: ${{ steps.prior.outputs.prior_artifact_name }}
+          name: pr-review-findings
           # 复用的是另一个 run 的 artifact，v7 必须显式给 token 才会用 run-id。
           github-token: ${{ github.token }}
           run-id: ${{ steps.prior.outputs.prior_run_id }}
@@ -567,13 +567,13 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: codex-review-findings
+          name: pr-review-findings
           path: ${{ runner.temp }}/pr-review
           # --failed 重跑审查 job 时会在同一 run 内再传一次同名产物，不覆盖会撞 409。
           overwrite: true
 
       # 模型可能在打开任何改动文件之前就交出 schema 允许的空对象（findings 与 inspected 全空）。
-      # 那时 run_codex 与 validate 都是 success，只有 gate 判红，--failed 就只会重跑 gate、
+      # 那时 review 与 validate 都是 success，只有 gate 判红，--failed 就只会重跑 gate、
       # 拿同一份空壳 artifact 再红一次。这一步让审查 job 一起变红，好让 --failed 重跑模型 job。
       # 脚本从工作区（PR head）读取，改动提出它的 PR 上即生效；它只判红、不判绿，结论仍由
       # 取自 PR base 的 trusted validate / gate 裁决，作者改它换不来绿色。
@@ -587,9 +587,9 @@ jobs:
           PR_REVIEW_SCOPE_PATH: ${{ runner.temp }}/pr-review/review-scope.json
         run: node .github/scripts/check-review-output.mjs
 
-  codex-gate:
-    name: Codex review gate
-    needs: [fast-check, check, codex-review]
+  pr-review-gate:
+    name: PR review gate
+    needs: [fast-check, check, pr-review]
     # 门禁只判已有结论，不跑模型；fast-check、check 或 review 谁失败都不该让它缺席。
     # gate 是 required check（ruleset main protection），自 2026-11-23 起不再排除任何 PR：
     # GitHub 会为被 if 跳过的 job 上报 skipped check run，而 required 把 skipped 计为通过——
@@ -628,7 +628,7 @@ jobs:
         continue-on-error: true
         uses: actions/download-artifact@v7
         with:
-          name: codex-review-findings
+          name: pr-review-findings
           path: ${{ runner.temp }}/pr-review
 
       - name: Apply review gate
@@ -644,14 +644,14 @@ jobs:
           # 以及 fast-check 未成功（review 的 needs 不满足；合并已由 fail-closed 判红的 required check 拦住）。
           # 同仓条件是整条表达式的前提：fork 的 review 必然 skip，若不先排除 fork，只要 fast-check 未成功
           # 就连 fork 也拿到绿 gate——skipped 的 required check 会被 GitHub 计为通过，那正是 fail-open。
-          PR_REVIEW_NOT_APPLICABLE: ${{ needs.codex-review.result == 'skipped' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'changeset-release/main' || needs.fast-check.result != 'success') }}
+          PR_REVIEW_NOT_APPLICABLE: ${{ needs.pr-review.result == 'skipped' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'changeset-release/main' || needs.fast-check.result != 'success') }}
         run: node "$RUNNER_TEMP/trusted/scripts/pr-review.mjs" gate
 
       - name: Upload gate override decision
         if: steps.gate.outputs.gate_overridden == 'true'
         uses: actions/upload-artifact@v6
         with:
-          name: codex-gate-decision-attempt-${{ github.run_attempt }}
+          name: pr-review-gate-decision-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/pr-review-gate-decision/decision.json
           if-no-files-found: error
           retention-days: 14

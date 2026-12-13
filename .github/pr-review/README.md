@@ -27,7 +27,7 @@ grep -n "AUTO_RETRY_ERROR_CODES\|coverage\|attempt" .github/scripts/pr-review.mj
 ## 排查顺序
 
 1. 先看 CI run 的 job 日志，定位失败 step 与原始错误。
-2. 再看 `codex-review-findings` 产物是否存在，`review-scope.json` 与结论 JSON 能否解析。
+2. 再看 `pr-review-findings` 产物是否存在，`review-scope.json` 与结论 JSON 能否解析。
 3. 核对 `coverage` 是否满足 schema 与命中要求，以及 `attempt` 是否已用尽恢复额度。
 4. 最后看写回 job：评论 API 权限、产物下载 token 与评论是否已存在。
 
@@ -57,7 +57,7 @@ grep -n "AUTO_RETRY_ERROR_CODES\|coverage\|attempt" .github/scripts/pr-review.mj
 
 改动相关文件时，必须同时核对下面两条，它们与脚本和测试一起构成同步断言：
 
-1. `codex-review` 使用无 shell 直调 API 引擎并在 `ubuntu-latest` 运行，全仓不再调用 `openai/codex-action` 或固定 `ubuntu-24.04`。
+1. `pr-review` 使用无 shell 直调 API 引擎并在 `ubuntu-latest` 运行，全仓不再调用 `openai/codex-action` 或固定 `ubuntu-24.04`。
 2. `.github/pr-review/prompts/review-direct.md` 为独立自治的线上审查 Rubric 模块，不再要求与 `docs/agents/review.md` 手工双边同步，但必须严格遵守对外输出契约（`Block` / `Should fix` / `Nit`、`advisory`、`coverage`、`prior_resolutions`、`summary`）。
 
 本手册只做导航，不新增门禁。

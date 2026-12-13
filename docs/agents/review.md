@@ -4,7 +4,7 @@
 
 ## 自动审查结论的效力
 
-CI 的 `fast-check` 通过后并行运行 `check` 与 `Codex review`，最终由 `Codex review gate` 收口，按对外输出契约（`Block` / `Should fix` / `Nit`、`coverage`、`prior_resolutions`、`advisory`、`summary`）产出结论并写回 PR 持久评论。是否列为 required 以仓库 ruleset 为准（`gh api repos/<owner>/<repo>/rulesets`）。
+CI 的 `fast-check` 通过后并行运行 `check` 与 `PR review`，最终由 `PR review gate` 收口，按对外输出契约（`Block` / `Should fix` / `Nit`、`coverage`、`prior_resolutions`、`advisory`、`summary`）产出结论并写回 PR 持久评论。是否列为 required 以仓库 ruleset 为准（`gh api repos/<owner>/<repo>/rulesets`）。
 
 - **结论绑定 head**：`reviewed` 仅覆盖对应 head SHA；head 变更后旧结论过期，`stale`、`unreviewed`、`error`、`not_applicable` 均不代表已审。`reviewed` + `Block > 0`（评论状态 `blocked`）、`error`、`unreviewed` 均判红。
 - **结论即 review**：存在可审源码改动、生成物已核对、`coverage.uncovered` 为空、reviewed SHA 等于当前 head、`Block == 0` 且 required `check` 绿时，PR review 完成，无需人工逐行重看。
@@ -22,7 +22,7 @@ CI 的 `fast-check` 通过后并行运行 `check` 与 `Codex review`，最终由
 
 - **三档定义**：`Block`（阻断合并：运行失败、回归、契约破坏、安全/权限漏洞、竞态/泄漏、假绿）、`Should fix`（偏离明确需求/规范、边界遗漏、测试或文档失步）、`Nit`（非阻断微调）。每条须带文件行、影响与证据。
 - **提 PR 后自动跟进与处置闭环**：
-  1. 创建 PR 后自动跟进 CI workflow 与 `Codex review gate` 状态，直至检查与审查结论产出。
+  1. 创建 PR 后自动跟进 CI workflow 与 `PR review gate` 状态，直至检查与审查结论产出。
   2. CI workflow 失败，或审查结果中出现 `Block` / `Should fix` 问题（`Nit` 与 `advisory` 不单独触发重推，仅可随同轮修复顺手处理）时，逐条回到当前代码、测试与规范进行**独立核实与分析**（不盲从也不忽略）：
      - **核实属实**：在当前 PR 分支根因修复、跑通受影响验证与推送前检查后再次常规推送（非 force-push），继续跟进新一轮 workflow 与审查；若修复触及 [`workflow.md`](./workflow.md#授权边界与-pr-自动跟进) 中的需逐次授权高风险边界，先暂停请示用户；
      - **误判或无需修改**：在 PR 中补充 comment，写明对应 finding、核实依据（源码/配置/规范路径）与不修改理由；若被判定为误判的属于 `Block` 级发现（导致 required gate 保持红灯），补充 comment 后停止自动循环并上报证据交用户决断。
@@ -33,4 +33,4 @@ CI 的 `fast-check` 通过后并行运行 `check` 与 `Codex review`，最终由
 
 ## 合并前核对
 
-合并前重读 PR 的 `draft`、base/head、该 head 上的 PR 触发 workflow run 快照、required `check`、前端冒烟结论（前端改动）与 `Codex review gate`（以该 head 上 PR 触发 workflow run 快照 + required `check` 与 `Codex review gate` 均绿且早于合并时刻为判据；auto-merge 路径上持久评论允许落后一个 head）。同仓非 `draft`、无 `no-auto-merge` 标签且非 `changeset-release/main` 的 PR 在 `0 Block / 0 Should fix / 0 Nit / 0 uncovered`、该 head required `check` 绿且该 head 上无未完成/未通过的 PR 触发 workflow run 时，由队列自动开启 `auto-merge` 或原子 squash 合并；队列 reconcile 因失败中断时，可通过 `gh run rerun <run-id> --failed` 重入（`workflow_dispatch` 仅推进 `advance-queue`，不执行 `reconcile`）；若已开启 `auto-merge` 后追加提交引入 `Should fix` / `Nit` / `uncovered`，`Codex review gate` 会升级严格门禁判红并在撤销 `auto-merge` 后提示重跑门禁方可人工合并。其余人工合并须经用户授权后以 squash 锁定已审 head 合并，不用 `--admin` 或无条件 `--auto`；涉及 `.github/workflows/ci.yml` 的审查 job、`.github/workflows/pr-review-report.yml`、`wails-verify.yml`、`pr-auto-update-queue.yml` 或 `.github/scripts/` 可信脚本改动时，另核 [ADR-0011](../adr/0011-codex-review-gate.md) 安全不变量。
+合并前重读 PR 的 `draft`、base/head、该 head 上的 PR 触发 workflow run 快照、required `check`、前端冒烟结论（前端改动）与 `PR review gate`（以该 head 上 PR 触发 workflow run 快照 + required `check` 与 `PR review gate` 均绿且早于合并时刻为判据；auto-merge 路径上持久评论允许落后一个 head）。同仓非 `draft`、无 `no-auto-merge` 标签且非 `changeset-release/main` 的 PR 在 `0 Block / 0 Should fix / 0 Nit / 0 uncovered`、该 head required `check` 绿且该 head 上无未完成/未通过的 PR 触发 workflow run 时，由队列自动开启 `auto-merge` 或原子 squash 合并；队列 reconcile 因失败中断时，可通过 `gh run rerun <run-id> --failed` 重入（`workflow_dispatch` 仅推进 `advance-queue`，不执行 `reconcile`）；若已开启 `auto-merge` 后追加提交引入 `Should fix` / `Nit` / `uncovered`，`PR review gate` 会升级严格门禁判红并在撤销 `auto-merge` 后提示重跑门禁方可人工合并。其余人工合并须经用户授权后以 squash 锁定已审 head 合并，不用 `--admin` 或无条件 `--auto`；涉及 `.github/workflows/ci.yml` 的审查 job、`.github/workflows/pr-review-report.yml`、`wails-verify.yml`、`pr-auto-update-queue.yml` 或 `.github/scripts/` 可信脚本改动时，另核 [ADR-0011](../adr/0011-codex-review-gate.md) 安全不变量。

@@ -19,15 +19,18 @@ import {
   runDirectReview,
   sanitizeDirectError
 } from './lib/pr-direct-review.mjs'
-import * as topology from './lib/workflow-topology.mjs'
-
-const { FAST_CHECK_JOB_NAME, RELEASE_BRANCH, REQUIRED_CONTEXT } = topology
+import {
+  FAST_CHECK_JOB_NAME,
+  PR_REVIEW_CONFIG_ENV,
+  PR_REVIEW_GATE_JOB_NAME,
+  PR_REVIEW_JOB_NAME,
+  RELEASE_BRANCH,
+  REQUIRED_CONTEXT
+} from './lib/workflow-topology.mjs'
 
 const BASE_BRANCH = 'main'
 
 export const FINDINGS_ARTIFACT = 'pr-review-findings'
-export const LEGACY_FINDINGS_ARTIFACT = 'codex-review-findings'
-const FINDINGS_ARTIFACT_NAMES = Object.freeze([FINDINGS_ARTIFACT, LEGACY_FINDINGS_ARTIFACT])
 export const CONCLUSION_MARKER = 'pr-review-conclusion'
 export const LEGACY_CONCLUSION_MARKER = 'codex-review-conclusion'
 const CONCLUSION_MARKERS = Object.freeze([CONCLUSION_MARKER, LEGACY_CONCLUSION_MARKER])
@@ -49,9 +52,7 @@ export const REPO_QUERY_TIMEOUT_MS = 10_000
 export const REPO_QUERY_MAX_PATHS = 200
 
 // 顺序即诊断输出顺序，与 CI 拓扑断言共用同一份名单。密钥只判「有没有」，值从不写进快照、日志或 PR 评论。
-export const CONFIG_ENV =
-  topology.PR_REVIEW_CONFIG_ENV ??
-  Object.freeze(['PR_REVIEW_API_KEY', 'PR_REVIEW_ENDPOINT', 'PR_REVIEW_MODEL', 'PR_REVIEW_EFFORT'])
+export const CONFIG_ENV = PR_REVIEW_CONFIG_ENV
 
 // 入库生成物整批滤出审查输入：它们由 generator 完整重建，没有需要人判断的改动，既不需要 diff
 // 也不需要逐行 review，留在 pr.diff 与 changed_paths 里只会淹没真实源码、吃掉大 PR 的审查预算。
@@ -83,11 +84,8 @@ const TRAJECTORY_PREFIX = '- 状态轨迹：'
 const TRAJECTORY_CODE_PATTERN = /^[A-Za-z0-9_-]{1,40}$/u
 
 // 模型 job 的原始错误只在 CI run 的 job 日志里；写回 job 读它来做分流指引，job 名与 ci.yml 的 `name:` 一致。
-const REVIEW_JOB_NAME = topology.PR_REVIEW_JOB_NAME ?? topology.CODEX_REVIEW_JOB_NAME
-const GATE_JOB_NAME = topology.PR_REVIEW_GATE_JOB_NAME ?? topology.CODEX_GATE_JOB_NAME
-const REVIEW_JOB_NAMES = topology.PR_REVIEW_JOB_NAMES ?? Object.freeze(['PR review', topology.CODEX_REVIEW_JOB_NAME])
-const GATE_JOB_NAMES =
-  topology.PR_REVIEW_GATE_JOB_NAMES ?? Object.freeze(['PR review gate', topology.CODEX_GATE_JOB_NAME])
+const REVIEW_JOB_NAME = PR_REVIEW_JOB_NAME
+const GATE_JOB_NAME = PR_REVIEW_GATE_JOB_NAME
 // 日志里的 `ERROR:` 被颜色码包住（`ESC[1mESC[31mERROR:`），不先剥掉就找不到 JSON 载荷。
 // 匹配对象就是 ESC 控制字符本身，这里的 no-control-regex 告警是误报。
 // eslint-disable-next-line no-control-regex
@@ -772,72 +770,42 @@ export function trajectoryEntries({ previousBody = '', verdict, code = '', autoR
   return [...previous, entry].slice(-TRAJECTORY_LIMIT)
 }
 
-const RUN_CODEX_START_MARKER = '##[start-action display=Run codex exec;id=review.run_codex]'
-const RUN_CODEX_END_MARKER = '##[end-action id=review.run_codex;'
-// 纯文本回退只认 codex CLI 自己发出的红色 ANSI `ERROR:` 前缀（如 `ESC[1mESC[31mERROR:ESC[0m`），
-// 避免把模型执行的工具输出打印的无色行首 `ERROR:` 误报为模型错误。
-const CODEX_PLAIN_ERROR_LINE =
-  // eslint-disable-next-line no-control-regex
-  /^(?:\d{4}-\d{2}-\d{2}T\S+\s+)?(?:\u001b\[[0-9;]*m)*\u001b\[(?:[0-9;]*;)?31mERROR:\u001b\[0m/u
-const PLAIN_MODEL_ERROR_LINE = /^(?:\d{4}-\d{2}-\d{2}T\S+\s+)?ERROR:\s*(.+)$/u
-const DIRECT_ENGINE_ERROR_LINE =
-  /^(?:\d{4}-\d{2}-\d{2}T\S+\s+)?(?:PR_REVIEW_DIRECT_ERROR:|CODEX_DIRECT_ERROR:)\s*(.+)$/u
-
-function sliceCodexExecLog(log) {
-  const start = log.indexOf(RUN_CODEX_START_MARKER)
-  if (start === -1) return log
-  const afterStart = log.slice(start + RUN_CODEX_START_MARKER.length)
-  const end = afterStart.indexOf(RUN_CODEX_END_MARKER)
-  return end === -1 ? afterStart : afterStart.slice(0, end)
-}
+const DIRECT_ENGINE_ERROR_LINE = /^(?:\d{4}-\d{2}-\d{2}T\S+\s+)?PR_REVIEW_DIRECT_ERROR:\s*(.+)$/u
 
 /**
- * 从审查 job 日志里取第一条模型错误。
- * 若日志含 `Run codex exec` 区间，先截取该区间优先取结构化 JSON 的 `error.message`，
- * 无结构化 JSON 时再回退取带 codex CLI 红色 ANSI 标记的行首纯文本 `ERROR:`；
- * 若日志不含 `Run codex exec` 区间（直调引擎路径），同时兼容匹配 `CODEX_DIRECT_ERROR:` 前缀行作为未及落盘时的兜底通道。
+ * 从审查 job 日志里取第一条模型错误：
+ * 优先匹配直调引擎输出的 `PR_REVIEW_DIRECT_ERROR:` 前缀行，其次回退解析结构化 `ERROR: {...}` JSON 中的 `error.message`。
  */
 export function firstModelErrorLine(log) {
   if (typeof log !== 'string' || log === '') return ''
-  const hasCodexExecSection = log.includes(RUN_CODEX_START_MARKER)
-  const lines = sliceCodexExecLog(log).split('\n')
-  if (!hasCodexExecSection) {
-    for (const rawLine of lines) {
-      const line = rawLine.replace(ANSI_PATTERN, '')
-      const directMatch = DIRECT_ENGINE_ERROR_LINE.exec(line.trim())
-      if (directMatch?.[1]?.trim()) return oneLine(directMatch[1].trim())
-    }
+  const lines = log.split('\n')
+  for (const rawLine of lines) {
+    const line = rawLine.replace(ANSI_PATTERN, '')
+    const directMatch = DIRECT_ENGINE_ERROR_LINE.exec(line.trim())
+    if (directMatch?.[1]?.trim()) return oneLine(directMatch[1].trim())
   }
-  let plainFallback = ''
   for (const rawLine of lines) {
     const line = rawLine.replace(ANSI_PATTERN, '')
     const index = line.indexOf('ERROR:')
     if (index === -1) continue
     const payload = line.slice(index + 'ERROR:'.length).trim()
-    if (payload === '') continue
-    if (payload.startsWith('{')) {
-      let message
-      try {
-        message = JSON.parse(payload)?.error?.message
-      } catch {
-        continue
-      }
-      if (typeof message === 'string' && message.trim() !== '') return oneLine(message.replace(ANSI_PATTERN, ''))
+    if (!payload.startsWith('{')) continue
+    let message
+    try {
+      message = JSON.parse(payload)?.error?.message
+    } catch {
       continue
     }
-    if (plainFallback === '' && CODEX_PLAIN_ERROR_LINE.test(rawLine.trimStart())) {
-      const plain = PLAIN_MODEL_ERROR_LINE.exec(line.trim())?.[1]?.trim() ?? ''
-      if (plain !== '') plainFallback = oneLine(plain)
-    }
+    if (typeof message === 'string' && message.trim() !== '') return oneLine(message.replace(ANSI_PATTERN, ''))
   }
-  return plainFallback
+  return ''
 }
 
 /** 尽力取模型 job 日志里的错误：拿不到 job、日志读失败或没有结构化错误都只降级，不能让诊断辅助判红写回 job。 */
 export function readModelLegError(adapter, runId) {
   if (typeof runId !== 'string' || !/^\d+$/u.test(runId)) return ''
   try {
-    const jobId = adapter.runJobs(runId).find(job => REVIEW_JOB_NAMES.includes(job?.name))?.id
+    const jobId = adapter.runJobs(runId).find(job => job?.name === REVIEW_JOB_NAME)?.id
     return jobId === undefined ? '' : firstModelErrorLine(adapter.jobLog(jobId))
   } catch {
     return ''
@@ -1048,10 +1016,8 @@ export function renderConclusion({
   return lines.join('\n')
 }
 
-export const OVERRIDE_COMMAND_PATTERN = /^\/(?:pr-review|codex)-override\s+([0-9a-f]{40})\s+(.+)$/iu
+export const OVERRIDE_COMMAND_PATTERN = /^\/pr-review-override\s+([0-9a-f]{40})\s+(.+)$/iu
 export const OVERRIDE_DECISION_PREFIX = 'pr-review-gate-decision-attempt-'
-export const LEGACY_OVERRIDE_DECISION_PREFIX = 'codex-gate-decision-attempt-'
-const OVERRIDE_DECISION_PREFIXES = Object.freeze([OVERRIDE_DECISION_PREFIX, LEGACY_OVERRIDE_DECISION_PREFIX])
 export const OVERRIDE_DECISION_FILE = 'decision.json'
 export const OVERRIDE_MAX_COMMENT_PAGES = 10
 export const OVERRIDE_MIN_REASON_LENGTH = 10
@@ -1061,7 +1027,7 @@ function isPositiveSafeInt(value) {
   return Number.isSafeInteger(value) && value > 0
 }
 
-/** 解析单条评论首行的 `/pr-review-override <40位head_sha> <理由>`（兼容旧 `/codex-override`）指令。 */
+/** 解析单条评论首行的 `/pr-review-override <40位head_sha> <理由>` 指令。 */
 export function parseOverrideCommand(body) {
   if (typeof body !== 'string' || body === '') return null
   const firstLine = body.replace(/\r\n/gu, '\n').split('\n')[0].trimEnd()
@@ -1213,9 +1179,8 @@ export function selectLatestGateDecisionArtifact({ artifacts = [], runAttempt })
   for (const item of artifacts) {
     if (!item || item.expired) continue
     const name = String(item.name ?? '')
-    const matchedPrefix = OVERRIDE_DECISION_PREFIXES.find(prefix => name.startsWith(prefix))
-    if (!matchedPrefix) continue
-    const suffix = name.slice(matchedPrefix.length)
+    if (!name.startsWith(OVERRIDE_DECISION_PREFIX)) continue
+    const suffix = name.slice(OVERRIDE_DECISION_PREFIX.length)
     if (!/^\d+$/u.test(suffix)) continue
     const attempt = Number.parseInt(suffix, 10)
     if (Number.isInteger(maxAttempt) && maxAttempt > 0 && attempt > maxAttempt) continue
@@ -1325,19 +1290,10 @@ export function createGhReviewAdapter({ repository, spawn = spawnSync, cwd = pro
   }
 }
 
-/** 校验一次 CI run 是否具备可信审查前置（fast-check 或历史单段 check）且 Codex review 成功。 */
-function findFindingsArtifact(artifacts) {
-  if (!Array.isArray(artifacts)) return null
-  for (const targetName of FINDINGS_ARTIFACT_NAMES) {
-    const found = artifacts.find(item => item?.name === targetName)
-    if (found) return found
-  }
-  return null
-}
-
+/** 校验一次 CI run 是否具备可信审查前置（fast-check 或历史单段 check）且 PR review 成功。 */
 function hasPassedReviewPrecheckAndModel(jobs) {
   if (!Array.isArray(jobs)) return false
-  const reviewOk = jobs.some(job => REVIEW_JOB_NAMES.includes(job?.name) && job?.conclusion === 'success')
+  const reviewOk = jobs.some(job => job?.name === REVIEW_JOB_NAME && job?.conclusion === 'success')
   const precheckOk = jobs.some(
     job => (job?.name === FAST_CHECK_JOB_NAME || job?.name === REQUIRED_CONTEXT) && job?.conclusion === 'success'
   )
@@ -1363,18 +1319,18 @@ export function findReusableRun({ adapter, headSha, currentRunId }) {
       if (typeof adapter.runJobs !== 'function') continue
       const jobs = adapter.runJobs(entry.id)
       if (!hasPassedReviewPrecheckAndModel(jobs)) continue
-      gatePassed = jobs.some(job => GATE_JOB_NAMES.includes(job?.name) && job?.conclusion === 'success')
+      gatePassed = jobs.some(job => job?.name === GATE_JOB_NAME && job?.conclusion === 'success')
     }
-    const artifact = findFindingsArtifact(adapter.artifacts(entry.id))
+    const artifact = (adapter.artifacts(entry.id) ?? []).find(item => item?.name === FINDINGS_ARTIFACT)
     if (!artifact) continue
     if (!gatePassed) {
       // gate 未通过时可能是正常 Block 发现（meta.status === 'reviewed'）或 continue-on-error 模型异常（error/unreviewed）：
       // 仅当产物本身记录为 reviewed 时复用，排除 error/unreviewed 与不可读产物。
       if (typeof adapter.readArtifactMeta !== 'function') continue
-      const meta = adapter.readArtifactMeta(entry.id, artifact.name)
+      const meta = adapter.readArtifactMeta(entry.id, FINDINGS_ARTIFACT)
       if (meta?.status !== 'reviewed') continue
     }
-    return { runId: String(entry.id), artifactId: artifact.id, artifactName: artifact.name }
+    return { runId: String(entry.id), artifactId: artifact.id }
   }
   return null
 }
@@ -1400,8 +1356,8 @@ export function findPriorReviewRun({ adapter, pullNumber, headSha, currentRunId 
     for (const entry of runs) {
       const jobs = adapter.runJobs(entry.id)
       if (!hasPassedReviewPrecheckAndModel(jobs)) continue
-      const priorArtifact = findFindingsArtifact(adapter.artifacts(entry.id))
-      if (priorArtifact) return { runId: String(entry.id), headSha: priorHead, artifactName: priorArtifact.name }
+      const hasArtifact = (adapter.artifacts(entry.id) ?? []).some(item => item?.name === FINDINGS_ARTIFACT)
+      if (hasArtifact) return { runId: String(entry.id), headSha: priorHead }
     }
   }
   return null
@@ -2684,8 +2640,7 @@ export function commandPriorRun({ runtime, env, adapter } = {}) {
       })
   rt.writeOutputs({
     prior_run_id: reuse?.runId ?? incremental?.runId ?? '',
-    prior_head_sha: incremental?.headSha ?? '',
-    prior_artifact_name: reuse?.artifactName ?? incremental?.artifactName ?? ''
+    prior_head_sha: incremental?.headSha ?? ''
   })
   rt.log(reuse ? `earlier conclusion available in run ${reuse.runId}` : 'no earlier conclusion for this head')
 }
@@ -3470,13 +3425,13 @@ export function commandVerifyNoAutomerge({ runtime, env, adapter } = {}) {
   return { ok: true }
 }
 
-/** 写回侧前置核查：仅当当前 CI run 中 Codex review gate 结论为 success 时，定位最新有效决策 artifact 名称。 */
+/** 写回侧前置核查：仅当当前 CI run 中 PR review gate 结论为 success 时，定位最新有效决策 artifact 名称。 */
 export function commandResolveGateDecision({ runtime, env, adapter } = {}) {
   const rt = resolveRuntime(runtime, env)
   const required = rt.requireEnv(['GITHUB_REPOSITORY', 'WORKFLOW_RUN_ID'])
   const gh = adapter ?? createGhReviewAdapter({ repository: required.GITHUB_REPOSITORY, cwd: rt.cwd, env: rt.env })
   const jobs = gh.runJobs(required.WORKFLOW_RUN_ID) ?? []
-  const gateJob = jobs.find(job => GATE_JOB_NAMES.includes(job?.name))
+  const gateJob = jobs.find(job => job?.name === GATE_JOB_NAME)
   if (!gateJob || gateJob.conclusion !== 'success') {
     rt.writeOutputs({ decision_artifact_name: '' })
     rt.log(`resolve-gate-decision: ${GATE_JOB_NAME} conclusion is ${gateJob?.conclusion ?? 'missing'}; skipping`)

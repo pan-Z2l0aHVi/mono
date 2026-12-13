@@ -12,7 +12,7 @@
 
 - 独立任务 worktree 内的只读调查、以及非破坏性本地构建、测试、lint、类型检查与源码修复闭环。
 - 清理系统临时目录内容，以及回收归属已确认由本任务启动的浏览器进程与本地 dev server。
-- **PR 自动跟进闭环**：PR 创建后，agent 应主动持续跟进 GitHub Actions workflow 状态与 PR 审查结果（如 `Codex review gate` 与评论）；一旦 CI workflow 失败或审查发现产出，逐条核实与分析：
+- **PR 自动跟进闭环**：PR 创建后，agent 应主动持续跟进 GitHub Actions workflow 状态与 PR 审查结果（如 `PR review gate` 与评论）；一旦 CI workflow 失败或审查发现产出，逐条核实与分析：
   - **核实属实（CI 失败、或 `Block` / `Should fix` 审查问题）**：在当前 PR 分支根因修复、本地复验通过后直接提交并常规推送（非 force-push），继续跟进新一轮 workflow 与审查直至收敛；若修复触及下方「需逐次用户明确授权」的高风险边界（如变更依赖、CI workflow、调大 timeout 等），仍须先暂停取得用户明确授权；
   - **误判或无需修改**：在 PR 中直接补充 comment 说明核实依据、代码位置或规范出处，并标明不修改理由（若误判项属 `Block` 级导致 required gate 保持红灯，补充 comment 后停止自动循环并上报证据交用户决断）。
   - 该闭环仍受 [`review.md`](./review.md) 的三轮复审封顶与确定性验证先行纪律约束。
