@@ -1,6 +1,6 @@
 {
   "name": "@greypan/codeblock-sandbox",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Framework-agnostic same-origin iframe codeblock sandbox: core protocol, host SDK, client runtime, and Vite plugin",
   "license": "MIT",
   "repository": {

@@ -1,5 +1,11 @@
 # @greypan/deps-reload
 
+## 1.4.3
+
+### Patch Changes
+
+- 0024151: Split README install blocks into separate `npm`, `pnpm`, `bun`, and `yarn` fences for segmented switcher rendering.
+
 ## 1.4.2
 
 ### Patch Changes
