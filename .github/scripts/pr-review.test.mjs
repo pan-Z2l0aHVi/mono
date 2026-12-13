@@ -1265,7 +1265,7 @@ for (const [label, value] of [
 
 {
   // commandAutoRetry 是编排层：所有异常路径都必须写出 state=failed，且不能把异常抛给 main。
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-auto-retry-'))
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-auto-retry-'))
   const outputPath = path.join(tmp, 'output')
   const summaryPath = path.join(tmp, 'summary')
   const conclusionDir = path.join(tmp, 'conclusion')
@@ -1581,7 +1581,7 @@ for (const [label, value] of [
 
 {
   // resolve-pull 输出 pull_number + pull_state：写回 job 用 state 把 checkout/apply 限在 open PR 上。
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-review-resolve-'))
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-resolve-'))
   const bin = path.join(directory, 'bin')
   fs.mkdirSync(bin)
   const pullsPath = path.join(directory, 'pulls.json')
@@ -1751,14 +1751,14 @@ esac
   assert.equal(conclusion.meta.head_sha, headSha)
   assert.equal(conclusion.meta.summary, '改动整体可用。')
   assert.equal(conclusion.findings.counts.Block, 1)
-  assert.equal(readConclusion(fs.mkdtempSync(path.join(os.tmpdir(), 'codex-review-empty-'))), null)
+  assert.equal(readConclusion(fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-empty-'))), null)
   fs.writeFileSync(path.join(directory, 'review-findings.json'), 'oops')
   assert.throws(() => readConclusion(directory), /not valid JSON/)
   fs.rmSync(directory, { recursive: true, force: true })
 }
 
 function tempConclusion(conclusion, meta) {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-review-conclusion-'))
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-conclusion-'))
   writeFixtures(directory, conclusion, meta)
   return directory
 }
@@ -1791,7 +1791,7 @@ function runCli(command, { env = {}, conclusionDir }) {
 }
 
 {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-review-gate-'))
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-gate-'))
 
   const missing = runCli('gate', { env: { PR_REVIEW_LIVE_HEAD_SHA: headSha }, conclusionDir: directory })
   assert.equal(missing.result.status, 1, 'a missing conclusion is an error, never a silent green gate')
@@ -1823,7 +1823,7 @@ function runCli(command, { env = {}, conclusionDir }) {
 }
 
 {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-review-validate-'))
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-validate-'))
   const runnerTemp = path.join(directory, 'runner-temp')
   const conclusionDir = path.join(directory, 'conclusion')
   fs.mkdirSync(runnerTemp, { recursive: true })
@@ -1920,7 +1920,7 @@ function runCli(command, { env = {}, conclusionDir }) {
 
 {
   // preflight 是配置缺失的第一道也是唯一一道写 error 结论的地方。
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-review-preflight-'))
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-preflight-'))
   const ready = runCli('preflight', { env: configuredEnv, conclusionDir: directory })
   assert.equal(ready.result.status, 0, ready.result.stderr)
   assert.equal(ready.outputs.configured, 'true')
@@ -1951,7 +1951,7 @@ function runCli(command, { env = {}, conclusionDir }) {
 }
 
 {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-review-reuse-'))
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-reuse-'))
   // 上一轮 artifact 解在独立目录：它与本轮结论目录各有自己的 review-scope.json。
   const priorDirectory = `${directory}-prior`
   const reuseEnv = {
@@ -2061,7 +2061,7 @@ function runCli(command, { env = {}, conclusionDir }) {
 {
   // 上一轮 artifact 带着上一轮的 scope：它不能覆盖本轮 prepare 写的范围，
   // 否则覆盖判定会拿一份对不上当前 diff 的 changed_paths，旧产物反而更容易变绿。
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-review-scope-'))
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-scope-'))
   const priorDirectory = `${directory}-prior`
   writeConfig(directory)
   const currentScope = {
@@ -2128,7 +2128,7 @@ function runCli(command, { env = {}, conclusionDir }) {
 
 {
   // 端到端：把 gh 换成受控替身，分别让读评论、写评论、非权限调用失败。
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-review-report-'))
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-report-'))
   const bin = path.join(directory, 'bin')
   fs.mkdirSync(bin)
   const fakeGh = path.join(bin, 'gh')
@@ -2198,7 +2198,7 @@ esac
 
 {
   // §9.3 #5 & #6: gate 允许 GITHUB_REF fallback，report 禁止 fallback 且显式 PR 覆盖 ambient ref。
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-review-pull-precedence-'))
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-pull-precedence-'))
   const bin = path.join(directory, 'bin')
   const callsPath = path.join(directory, 'gh-calls')
   fs.mkdirSync(bin)
@@ -2325,7 +2325,7 @@ exit 2
 
 {
   // 生成产物必须在 diff 入口就剔掉，而不是指望模型自己忽略；嵌套与根级 generated/ 都要覆盖。
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-review-scope-'))
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-scope-'))
   const git = args => run('git', ['-C', directory, ...args], { env: testEnv() })
   const commit = message =>
     git(['-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', 'commit', '-q', '-m', message])
@@ -2715,7 +2715,7 @@ exit 2
 
   // 集合断言挡不住 glob 写错：把每条 deny 的样例路径与一个手写源码文件做成真实 diff，
   // 确认只有源码留在 changed_paths 里。
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-review-deny-'))
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-deny-'))
   try {
     const git = args => run('git', ['-C', directory, ...args], { env: testEnv() })
     const commit = message =>
@@ -2775,7 +2775,7 @@ exit 2
 
 {
   // 端到端：没有 findings 又没交覆盖清单 → unreviewed + missing_coverage，门必须变红。
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-review-coverage-'))
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-coverage-'))
   writeConfig(directory)
   const runValidate = () =>
     runCli('validate', {
@@ -3041,7 +3041,7 @@ exit 2
 {
   // commandPrepare（P0 瘦身后）：只写 pr.diff 与含 routed_skills 的 review-scope.json，
   // 不再生成 review-preload.md、不再写 preloaded_paths/preload_bytes/preload_path，也不重复跑 repo-query。
-  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-review-prepare-'))
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-prepare-'))
   try {
     const outputFile = path.join(tempRoot, 'github-output.txt')
     fs.writeFileSync(outputFile, '')
@@ -3639,7 +3639,7 @@ exit 2
 
 {
   // runRepoImpactQuery 真实执行与超时/缺失降级 + commandPrepare routed_skills（含 empty_diff 场景）。
-  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-review-impact-'))
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-impact-'))
   try {
     const repoRoot = path.resolve(import.meta.dirname, '../..')
     const stagedQuery = trustedRepoQueryPath({ RUNNER_TEMP: tempRoot })
@@ -3732,7 +3732,7 @@ exit 2
 {
   // Layer 1 加固：可信 prompt/schema 哈希纳入 config.fingerprint，缺失时 fail-closed 不参与复用；
   // 零增量短路复用在 Block === 0 与 Block > 0 时均原样保留结论并区分文案，非零净增量与异常基线回退。
-  const trustedRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-trusted-fingerprint-'))
+  const trustedRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-trusted-fingerprint-'))
   try {
     const directPromptFile = path.join(trustedRoot, 'pr-review/prompts/review-direct.md')
     const schemaFile = path.join(trustedRoot, 'pr-review/schemas/review-findings.schema.json')
@@ -3773,7 +3773,7 @@ exit 2
 
     fs.writeFileSync(turn1SchemaFile, '{"type":"object","turn1":1}\n')
     const headerInspect = inspectConfig(
-      { ...configuredEnv, PR_REVIEW_EXTRA_HEADERS: '{"x-opencode-session":"codex-{{run_id}}"}' },
+      { ...configuredEnv, PR_REVIEW_EXTRA_HEADERS: '{"x-opencode-session":"pr-review-{{run_id}}"}' },
       { trustedRoot }
     )
     assert.notEqual(
@@ -3818,8 +3818,8 @@ exit 2
   }
 
   // 真实 Git 仓库端到端验证零增量短路复用 5 个核心场景。
-  const repoDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-zero-diff-repo-'))
-  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-zero-diff-run-'))
+  const repoDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-zero-diff-repo-'))
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-zero-diff-run-'))
   const git = (...args) => {
     const result = spawnSync('git', args, { cwd: repoDir, encoding: 'utf8', env: testEnv() })
     if (result.status !== 0) throw new Error(result.stderr)
@@ -4004,7 +4004,7 @@ exit 2
       /- 复用：主干同步后净增量为 0（三方合并无冲突），沿用 run `8801` 的审查结论（含原有 Block 判定），未再调用模型/
     )
 
-    // 场景 ②：纯 Update branch 零净增量复用（Block > 0，含历史增量 lineage）→ 统一 review_start_sha=prior.meta.head_sha，原样保留 Block，codex-gate 仍判红
+    // 场景 ②：纯 Update branch 零净增量复用（Block > 0，含历史增量 lineage）→ 统一 review_start_sha=prior.meta.head_sha，原样保留 Block，pr-review-gate 仍判红
     writePriorRun({
       findingsPayload: {
         summary: '存在阻断缺陷。',
@@ -4205,7 +4205,7 @@ exit 2
   assert.equal(logCalls, 2)
 
   // 3. commandRun + validate 端到端集成（正常 reviewed、model_failed 诊断落盘、复用透传）
-  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-direct-validate-'))
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-direct-validate-'))
   try {
     const conclusionDir = path.join(tempRoot, 'pr-review')
     fs.mkdirSync(conclusionDir, { recursive: true })
@@ -4610,7 +4610,7 @@ exit 2
 
 // 进程内 ActionsRuntime 注入测试：直接验证 commandPreflight / commandResolvePull / commandPriorRun / commandGate / commandReport。
 {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-review-mem-'))
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-mem-'))
   try {
     const preflightRt = createMemoryActionsRuntime({ env: { RUNNER_TEMP: temp } })
     commandPreflight({ runtime: preflightRt })
@@ -4671,7 +4671,7 @@ exit 2
 
     // 已合并 PR 且结论 head_sha 与最终合入 head 一致时，允许完成最后一次评论更新（修复 auto-merge 竞态漏写回）。
     const mergedHeadSha = 'c'.repeat(40)
-    const mergedDir = path.join(temp, 'codex-review-merged')
+    const mergedDir = path.join(temp, 'pr-review-merged')
     fs.mkdirSync(mergedDir, { recursive: true })
     writeFixtures(
       mergedDir,
@@ -4746,7 +4746,7 @@ exit 2
 
 // 严格 auto-merge 门禁、评论区只读自动合并资格摘要、以及复用产物字段契约测试
 {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-strict-auto-merge-'))
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-strict-auto-merge-'))
   try {
     const headSha = 'e'.repeat(40)
     const dir = path.join(temp, 'conclusion')
@@ -4793,7 +4793,7 @@ exit 2
       ...overrides
     })
 
-    // 1. 已开 auto-merge 且存在 Nit 时，codex-gate 必须升级为严格门禁判红阻断抢跑合并
+    // 1. 已开 auto-merge 且存在 Nit 时，pr-review-gate 必须升级为严格门禁判红阻断抢跑合并
     const strictGateRt = createMemoryActionsRuntime({
       env: {
         GITHUB_REPOSITORY: 'owner/mono',
@@ -4910,7 +4910,7 @@ exit 2
   assert.equal(parseOverrideCommand(`普通说明\n/pr-review-override ${sha40} 不在首行应忽略`), null)
 
   // 2. loadOverrideMaintainers: fail-closed 校验
-  const tmpTrusted = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-override-maintainers-'))
+  const tmpTrusted = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-override-maintainers-'))
   try {
     fs.mkdirSync(path.join(tmpTrusted, 'pr-review'), { recursive: true })
     assert.equal(loadOverrideMaintainers(tmpTrusted), null)
@@ -5199,13 +5199,13 @@ exit 2
   )
 
   // 8. commandGate & commandReport 端到端集成测试
-  const tmpE2e = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-gate-e2e-'))
+  const tmpE2e = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-gate-e2e-'))
   try {
     const conclusionDir = path.join(tmpE2e, 'review')
     const decisionDir = path.join(tmpE2e, 'decision')
     const trustedDir = path.join(tmpE2e, 'trusted')
     fs.mkdirSync(conclusionDir, { recursive: true })
-    fs.mkdirSync(path.join(trustedDir, 'codex'), { recursive: true })
+    fs.mkdirSync(path.join(trustedDir, 'pr-review'), { recursive: true })
     const findingPayload = {
       summary: 'Block found',
       coverage: { inspected: ['src/a.ts'], uncovered: [] },
@@ -5682,10 +5682,10 @@ exit 2
 
 {
   // P1：commandRun 落盘 review-spec.json 并在失败时脱敏 GH_TOKEN。
-  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-review-run-spec-'))
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-run-spec-'))
   try {
     const conclusionDir = path.join(tempRoot, 'pr-review')
-    const trustedDir = path.join(tempRoot, 'trusted/codex')
+    const trustedDir = path.join(tempRoot, 'trusted/pr-review')
     fs.mkdirSync(conclusionDir, { recursive: true })
     fs.mkdirSync(path.join(trustedDir, 'prompts'), { recursive: true })
     fs.mkdirSync(path.join(trustedDir, 'schemas'), { recursive: true })
@@ -5768,11 +5768,11 @@ exit 2
   // 安全回归测试（防篡改负向测试）：commandRun 经 readTrustedSkillBody 注入 SKILL.md 时，
   // 必须仅从 $RUNNER_TEMP/trusted/skills 读取 PR base 基线副本，绝不读取 PR head 工作区的
   // skills/*/SKILL.md、.agents/skills/* 或 .agents/skills-vendored/*，且不出现 $skill-name。
-  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-review-trusted-skill-'))
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-trusted-skill-'))
   try {
     const headRepoDir = path.join(tempRoot, 'head-repo')
     const conclusionDir = path.join(tempRoot, 'pr-review')
-    const trustedDir = path.join(tempRoot, 'trusted/codex')
+    const trustedDir = path.join(tempRoot, 'trusted/pr-review')
     const trustedSkillDir = path.join(tempRoot, 'trusted/skills/test-authoring')
     fs.mkdirSync(conclusionDir, { recursive: true })
     fs.mkdirSync(path.join(trustedDir, 'prompts'), { recursive: true })

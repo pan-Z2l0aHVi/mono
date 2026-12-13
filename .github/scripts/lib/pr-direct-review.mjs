@@ -2163,12 +2163,26 @@ export async function runDirectReview({
 
   const ghTokenSecret = typeof env.GH_TOKEN === 'string' && env.GH_TOKEN.trim() !== '' ? [env.GH_TOKEN.trim()] : []
   let extraHeaders = {}
+  let extraHeaderLog = ''
   try {
     const runId = (env.GITHUB_RUN_ID ?? '').trim() || randomUUID()
     const headShaValue = (scope?.head_sha ?? range?.headSha ?? env.PR_REVIEW_HEAD_SHA ?? '').trim()
+    const headerVariables = { run_id: runId, head_sha: headShaValue }
     extraHeaders = parseExtraHeaders(env.PR_REVIEW_EXTRA_HEADERS, {
-      variables: { run_id: runId, head_sha: headShaValue }
+      variables: headerVariables
     })
+    const extraHeaderKeys = Object.keys(extraHeaders)
+    if (extraHeaderKeys.length > 0) {
+      const rawExtra = String(env.PR_REVIEW_EXTRA_HEADERS ?? '')
+      const expandedTokens = Object.entries(headerVariables)
+        .filter(([token, value]) => value !== '' && rawExtra.includes(`{{${token}}}`))
+        .map(([token]) => token)
+      const hasUnresolvedPlaceholder = Object.values(extraHeaders).some(value => /\{\{[^}]+\}\}/u.test(value))
+      extraHeaderLog =
+        `[pr-review-direct] extra headers loaded: keys=${extraHeaderKeys.join(',')}` +
+        (expandedTokens.length > 0 ? `, expanded=${expandedTokens.join(',')}` : '') +
+        (hasUnresolvedPlaceholder ? ', unresolved_placeholders=true' : '')
+    }
   } catch (failure) {
     return {
       ok: false,
@@ -2311,6 +2325,7 @@ export async function runDirectReview({
 
   // Turn 1
   runtime.turns = 1
+  if (extraHeaderLog) emitLog(extraHeaderLog)
   emitLog(
     `[pr-review-direct] packet ready: ${packet.preloadedFilesCount} files (${packet.preloadBytes} bytes, truncated=${packet.truncatedFilesCount})`
   )
