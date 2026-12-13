@@ -45,7 +45,7 @@ export function defineControllableInterval(options: Options) {
       // 否则运行中或暂停中手动 tick 后再 resume 会留下旧 timeout 双触发。
       if (timerId !== null) globalThis.clearTimeout(timerId)
       currentDelay = delay
-      lastStartTime = Date.now()
+      lastStartTime = globalThis.Date.now()
       timerId = globalThis.setTimeout(() => {
         timerId = null
         callback()
@@ -75,7 +75,7 @@ export function defineControllableInterval(options: Options) {
       if (timerId !== null) {
         globalThis.clearTimeout(timerId)
         timerId = null
-        const diff = Date.now() - lastStartTime
+        const diff = globalThis.Date.now() - lastStartTime
         remainingTime = Math.max(0, Math.min(currentDelay, currentDelay - diff))
       } else {
         // 回调同步执行期间调用 pause()，下一周期按完整 interval 恢复。

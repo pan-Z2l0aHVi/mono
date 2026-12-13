@@ -12,11 +12,11 @@ type Overwrite<Base extends object, Override extends object> =
 type SubtractProvided<Required extends object, Provided extends object> =
   HasIndexSignature<Provided> extends true ? Required : Omit<Required, keyof Provided>
 
-type CompatibleKeys<Left extends object, Right extends object> = {
+type IncompatibleKeys<Left extends object, Right extends object> = {
   [K in keyof Left & keyof Right]: Left[K] extends Right[K] ? never : K
 }[keyof Left & keyof Right]
 
-type MutuallyCompatibleKeys<Left extends object, Right extends object> = {
+type MutuallyIncompatibleKeys<Left extends object, Right extends object> = {
   [K in keyof Left & keyof Right]: [Left[K]] extends [never]
     ? never
     : [Right[K]] extends [never]
@@ -27,9 +27,9 @@ type MutuallyCompatibleKeys<Left extends object, Right extends object> = {
 }[keyof Left & keyof Right]
 
 type CheckUseCompatibility<C extends object, D extends object, U extends object, E extends object> = [
-  CompatibleKeys<C, E>
+  IncompatibleKeys<C, E>
 ] extends [never]
-  ? [MutuallyCompatibleKeys<D, SubtractProvided<E, C>>] extends [never]
+  ? [MutuallyIncompatibleKeys<D, SubtractProvided<E, C>>] extends [never]
     ? Plugin<U, E>
     : never
   : never
