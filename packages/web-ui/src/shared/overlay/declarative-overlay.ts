@@ -93,13 +93,10 @@ export function defineDeclarativeOverlay() {
     let pendingNotify: boolean | undefined
     /** 本次打开会话是否见过内容；程序式空开不得被后续渲染立即关掉。 */
     let openedWithContent = false
-    let portal: OverlayPortal | undefined
-    let panelKeepAliveDisposers: (() => void)[] = []
-    let portalKeepAliveDisposer: (() => void) | undefined
 
     const applyOpen = (instant: boolean, notify: boolean, automatic: boolean) => {
       if (openValue) return
-      const hasContent = hasOverlayContent(portal)
+      const hasContent = hasOverlayContent(panel.getPortal())
       if (automatic && !hasContent) return
       openedWithContent = hasContent
       shouldOpenInstantly = instant
@@ -131,47 +128,30 @@ export function defineDeclarativeOverlay() {
       isConnected: () => host.isConnected
     })
 
-    const createPortalInternal = (): OverlayPortal => {
-      const nextPortal = createPortal()
-      portal = nextPortal
-      if (keepAliveOnPanel) {
-        portalKeepAliveDisposer?.()
-        portalKeepAliveDisposer = triggerController.bindPanelKeepAlive(nextPortal.panel)
-      }
-      return nextPortal
-    }
-
     const panel = defineAnchoredPanel().make({
       getAnchor,
       getLocalPanel,
       getPositioning,
       isPortal,
-      createPortal: createPortalInternal,
+      createPortal,
       openOverlay: overlay,
-      arbitration: () => triggerController.arbitration()
+      arbitration: () => triggerController.arbitration(),
+      bindKeepAlive: keepAliveOnPanel ? target => triggerController.bindPanelKeepAlive(target) : undefined
     })
-
-    const bindLocalPanelKeepAlive = () => {
-      if (!keepAliveOnPanel) return
-      const localPanel = getLocalPanel()
-      if (localPanel) panelKeepAliveDisposers.push(triggerController.bindPanelKeepAlive(localPanel))
-    }
 
     const openOverlay = (isInstant = false) => {
       panel.open(isInstant)
-      onAfterOverlayOpen?.(portal)
+      onAfterOverlayOpen?.(panel.getPortal())
     }
 
     const closeOverlay = async () => {
       onBeforeCloseOverlay?.()
-      await panel.close(() => openValue, !hasOverlayContent(portal))
+      await panel.close(() => openValue, !hasOverlayContent(panel.getPortal()))
     }
 
     const reconfigureOverlay = () => {
       // portal 变更也会登记 rAF；宿主卸载后不得再通过 reconfigure 重建 panel。
       if (!host.isConnected) return
-      portalKeepAliveDisposer?.()
-      portalKeepAliveDisposer = undefined
       panel.reconfigure(openValue)
       if (openValue && onAfterReconfigureOpen) {
         overlay.scheduleFrame(onAfterReconfigureOpen)
@@ -183,7 +163,7 @@ export function defineDeclarativeOverlay() {
         openedWithContent = false
         return
       }
-      if (hasOverlayContent(portal)) {
+      if (hasOverlayContent(panel.getPortal())) {
         openedWithContent = true
         return
       }
@@ -194,7 +174,7 @@ export function defineDeclarativeOverlay() {
     return {
       getOpen: () => openValue,
       getPanel: () => panel.getPanel(),
-      getPortal: () => portal,
+      getPortal: () => panel.getPortal(),
       scheduleFrame: callback => overlay.scheduleFrame(callback),
       show: opts => triggerController.show(opts),
       hide: opts => triggerController.hide(opts),
@@ -206,10 +186,10 @@ export function defineDeclarativeOverlay() {
       connect: () => {
         overlay.resume()
         triggerController.connect()
-        bindLocalPanelKeepAlive()
+        panel.bindLocalKeepAlive()
       },
       firstUpdated: () => {
-        bindLocalPanelKeepAlive()
+        panel.bindLocalKeepAlive()
         if (!openValue) return
         const isInstant = shouldOpenInstantly
         shouldOpenInstantly = true
@@ -231,7 +211,7 @@ export function defineDeclarativeOverlay() {
           overlay.invalidate()
           overlay.scheduleFrame(reconfigureOverlay)
         } else if (changed.has('placement') || changed.has('offset')) {
-          requestAnimationFrame(() => panel.updatePosition())
+          panel.scheduleUpdatePosition()
         }
 
         if (changed.has('open')) {
@@ -259,12 +239,8 @@ export function defineDeclarativeOverlay() {
       syncOpenWithContent,
       disconnect: () => {
         triggerController.disconnect()
-        // 停止帧调度；撤销登记由 panel.dispose() 完成（handle 归它持有）。
+        // 停止帧调度；撤销登记与 keep-alive 清理由 panel.dispose() 统一完成。
         overlay.suspend()
-        for (const dispose of panelKeepAliveDisposers) dispose()
-        panelKeepAliveDisposers = []
-        portalKeepAliveDisposer?.()
-        portalKeepAliveDisposer = undefined
         panel.dispose()
       }
     }

@@ -1,7 +1,9 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { defineModalDialog } from '../modal-dialog'
+import { waitForFrame } from '@/shared/test-utils'
+
+import { defineModalDialog, type ModalDialogApi } from '../modal-dialog'
 
 const activeModals: Array<{ disconnect: () => void }> = []
 
@@ -16,7 +18,7 @@ function createModalHarness(options: { noScrollLock?: boolean; inert?: boolean }
   const host = document.createElement('div')
   const shadow = host.attachShadow({ mode: 'open' })
   const dialog = document.createElement('dialog')
-  // jsdom 缺少 showModal / close，与 native-dialog-presence.spec.ts 同一桩写法
+  // jsdom 缺少 showModal / close，局部按实例打桩，不装全局 shim
   dialog.showModal = vi.fn<() => void>(() => {
     dialog.setAttribute('open', '')
   })
@@ -61,6 +63,15 @@ function createModalHarness(options: { noScrollLock?: boolean; inert?: boolean }
       inert = next
     }
   }
+}
+
+// 复刻消费方接线：transitionend 交给 handleTransitionEnd 判定本轮关闭是否收尾。
+// 判据取 dialog.open ——「退出过渡播完才真正离开 top layer」是这一层存在的全部理由。
+function settleCloseTransition(dialog: HTMLDialogElement, modal: ModalDialogApi): void {
+  dialog.addEventListener('transitionend', event => modal.handleTransitionEnd(event), { once: true })
+  const event = new Event('transitionend')
+  Object.defineProperty(event, 'propertyName', { value: 'transform' })
+  dialog.dispatchEvent(event)
 }
 
 describe('shared/overlay modal-dialog', () => {
@@ -142,5 +153,127 @@ describe('shared/overlay modal-dialog', () => {
     // 关闭态下收到的 close 事件：返回 true 内部消化
     h.setOpen(false)
     expect(h.modal.handleNativeClose()).toBe(true)
+  })
+
+  // 以下 7 条迁自原 native-dialog-presence.spec.ts
+  describe('native dialog presence 生命周期', () => {
+    it('收尾关闭时回调 onClosed，重开再关各一次', async () => {
+      const h = createModalHarness()
+
+      h.setOpen(true)
+      h.modal.syncPresence(true)
+      await waitForFrame()
+      h.setOpen(false)
+      h.modal.syncPresence(false)
+      expect(h.onClosed).not.toHaveBeenCalled()
+      settleCloseTransition(h.dialog, h.modal)
+      expect(h.onClosed).toHaveBeenCalledTimes(1)
+
+      h.setOpen(true)
+      h.modal.syncPresence(true)
+      await waitForFrame()
+      h.setOpen(false)
+      h.modal.syncPresence(false)
+      settleCloseTransition(h.dialog, h.modal)
+      expect(h.onClosed).toHaveBeenCalledTimes(2)
+    })
+
+    it('reconcile 的关闭收敛不再回调 onClosed（宿主已知 open=false）', () => {
+      const h = createModalHarness()
+      h.setOpen(true)
+      h.modal.syncPresence(true)
+      expect(h.dialog.open).toBe(true)
+
+      h.setOpen(false)
+      h.modal.connect()
+
+      expect(h.dialog.open).toBe(false)
+      expect(h.onClosed).not.toHaveBeenCalled()
+    })
+
+    it('syncPresence(true) 使原生 dialog 进入 open 状态', () => {
+      const h = createModalHarness()
+      h.setOpen(true)
+
+      h.modal.syncPresence(true)
+
+      expect(h.dialog.open).toBe(true)
+    })
+
+    it('syncPresence(false) 不立刻离开 top layer，过渡收尾后才关闭，且该关闭被判定为自身排队的', async () => {
+      const h = createModalHarness()
+      h.setOpen(true)
+      h.modal.syncPresence(true)
+      await waitForFrame()
+
+      h.setOpen(false)
+      h.modal.syncPresence(false)
+
+      // 退出过渡期间 dialog 必须留在 top layer，否则 backdrop 先消失、panel 还在原地。
+      expect(h.dialog.open).toBe(true)
+
+      settleCloseTransition(h.dialog, h.modal)
+
+      expect(h.dialog.open).toBe(false)
+      // 切回 open=true 验证返回 true 确实来自 selfClosePending 消费，而非 !ctx.isOpen() 兜底
+      h.setOpen(true)
+      expect(h.modal.handleNativeClose()).toBe(true)
+      expect(h.modal.handleNativeClose()).toBe(false)
+    })
+
+    it('打开首帧前立刻关闭：dialog 仍留在 top layer，直到退出过渡收尾才关闭', async () => {
+      const h = createModalHarness()
+
+      h.setOpen(true)
+      h.modal.syncPresence(true)
+      h.setOpen(false)
+      h.modal.syncPresence(false)
+
+      // 尚未建立可见态就进入关闭：在收尾前必须仍然为 true。
+      expect(h.dialog.open).toBe(true)
+
+      await waitForFrame()
+      await waitForFrame()
+      expect(h.dialog.open).toBe(true)
+
+      settleCloseTransition(h.dialog, h.modal)
+      expect(h.dialog.open).toBe(false)
+    })
+
+    it('外部 dialog.close() 被判定为真实外部关闭，交给消费方恢复状态', async () => {
+      const h = createModalHarness()
+      h.setOpen(true)
+      h.modal.syncPresence(true)
+      await waitForFrame()
+
+      h.dialog.close()
+      expect(h.dialog.open).toBe(false)
+
+      // 返回 false 表示「不是本模块排队的」，消费方必须据此恢复 open。
+      expect(h.modal.handleNativeClose()).toBe(false)
+      h.modal.disconnect()
+    })
+
+    it('自身排队的 close 只被消费一次：快速重开后过期事件不会误关刚重开的 dialog', async () => {
+      const h = createModalHarness()
+      h.setOpen(true)
+      h.modal.syncPresence(true)
+      await waitForFrame()
+
+      // 关闭走完收尾 → 原生 close 事件在「路上」。
+      h.setOpen(false)
+      h.modal.syncPresence(false)
+      settleCloseTransition(h.dialog, h.modal)
+      expect(h.dialog.open).toBe(false)
+
+      // 原生 close 是异步任务（queue a task），可能落在重开之后才到达。
+      h.setOpen(true)
+      h.modal.syncPresence(true)
+      expect(h.dialog.open).toBe(true)
+
+      // 过期事件：识别为本模块排队的，调用方据此跳过外部关闭处理，不会把刚重开的 dialog 关掉。
+      expect(h.modal.handleNativeClose()).toBe(true)
+      expect(h.dialog.open).toBe(true)
+    })
   })
 })

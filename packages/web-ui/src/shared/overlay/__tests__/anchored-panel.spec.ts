@@ -8,7 +8,7 @@ import { defineOpenOverlay, type OpenOverlay } from '../open-overlay'
  *
  * jsdom 不计算 CSS transition，`hideOverlayPresence` 会立刻 resolve；这里给 panel 写一条
  * inline transition-duration，让退场真的进入等待，再用合成 transitionend 收尾——与
- * native-dialog-presence.spec.ts 同一手法。
+ * modal-dialog.spec.ts 同一手法。
  */
 
 const EXIT_DURATION = '160ms'
@@ -166,5 +166,146 @@ describe('anchored panel 的退场第三态', () => {
 
     expect(event.defaultPrevented).toBe(true)
     expect(requestClose).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('anchored panel 深化能力（portal / keepAlive / 可取消定位 rAF / onPortalDispose）', () => {
+  it('portal 模式下 getPortal / bindKeepAlive / onPortalDispose 在 open、close、reconfigure、dispose 中保持一致', async () => {
+    const host = document.createElement('div')
+    const anchor = document.createElement('div')
+    const localPanel = document.createElement('div')
+    document.body.append(host, anchor, localPanel)
+
+    const localCleanup = vi.fn<() => void>()
+    const portalCleanups: Array<ReturnType<typeof vi.fn<() => void>>> = []
+    const bindKeepAlive = vi.fn<(el: HTMLElement) => () => void>(el => {
+      if (el === localPanel) return localCleanup
+      const fn = vi.fn<() => void>()
+      portalCleanups.push(fn)
+      return fn
+    })
+    const onPortalDispose = vi.fn<() => void>()
+    const restoreContent = vi.fn<() => void>()
+    const remove = vi.fn<() => void>()
+
+    const openOverlay: OpenOverlay = defineOpenOverlay().make({
+      requestClose: vi.fn<() => void>(),
+      isConnected: () => host.isConnected
+    })
+
+    let portalIndex = 0
+    const api = defineAnchoredPanel().make({
+      getAnchor: () => anchor,
+      getLocalPanel: () => localPanel,
+      getPositioning: () => ({}),
+      isPortal: () => true,
+      createPortal: () => {
+        portalIndex += 1
+        const portalPanel = document.createElement('div')
+        portalPanel.dataset.portalIndex = String(portalIndex)
+        document.body.append(portalPanel)
+        return {
+          root: document.body,
+          panel: portalPanel,
+          moveContent: () => {},
+          appendContent: () => {},
+          removeContent: () => {},
+          restoreContent,
+          remove: () => {
+            remove()
+            portalPanel.remove()
+          }
+        }
+      },
+      openOverlay,
+      bindKeepAlive,
+      onPortalDispose
+    })
+
+    // 多次 bindLocalKeepAlive 会先清理旧监听，不泄漏
+    api.bindLocalKeepAlive()
+    api.bindLocalKeepAlive()
+    expect(localCleanup).toHaveBeenCalledTimes(1)
+
+    // open 创建 portal 并绑定 portal keepAlive
+    expect(api.getPortal()).toBeUndefined()
+    api.open(true)
+    expect(api.getPortal()).toBeDefined()
+    expect(portalCleanups).toHaveLength(1)
+
+    // reconfigure 销毁旧 portal、触发 onPortalDispose、清理旧 portal keepAlive，但不清 local keepAlive
+    api.reconfigure(true)
+    expect(portalCleanups[0]).toHaveBeenCalledTimes(1)
+    expect(onPortalDispose).toHaveBeenCalledTimes(1)
+    expect(localCleanup).toHaveBeenCalledTimes(1)
+    expect(api.getPortal()?.panel.dataset.portalIndex).toBe('2')
+    expect(portalCleanups).toHaveLength(2)
+
+    // close 完成后销毁 portal、清理 portal keepAlive、触发 onPortalDispose
+    expect(await api.close(() => false, true)).toBe(true)
+    expect(api.getPortal()).toBeUndefined()
+    expect(portalCleanups[1]).toHaveBeenCalledTimes(1)
+    expect(onPortalDispose).toHaveBeenCalledTimes(2)
+
+    // dispose 清理 local keepAlive
+    api.dispose()
+    expect(localCleanup).toHaveBeenCalledTimes(2)
+  })
+
+  it('scheduleUpdatePosition 合并同帧多次调度，并在 close / dispose 时取消挂起 rAF', () => {
+    const rafQueue = new Map<number, FrameRequestCallback>()
+    let nextId = 1
+    const rafSpy = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation(cb => {
+      const id = nextId++
+      rafQueue.set(id, cb)
+      return id
+    })
+    const cancelSpy = vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(id => {
+      rafQueue.delete(id)
+    })
+
+    const getPositioning = vi.fn<() => { placement: 'bottom' }>(() => ({ placement: 'bottom' }))
+    const host = document.createElement('div')
+    const anchor = document.createElement('div')
+    const localPanel = document.createElement('div')
+    document.body.append(host, anchor, localPanel)
+
+    const openOverlay: OpenOverlay = defineOpenOverlay().make({
+      requestClose: vi.fn<() => void>(),
+      isConnected: () => host.isConnected
+    })
+    const api = defineAnchoredPanel().make({
+      getAnchor: () => anchor,
+      getLocalPanel: () => localPanel,
+      getPositioning,
+      isPortal: () => false,
+      createPortal: () => {
+        throw new Error('not used')
+      },
+      openOverlay
+    })
+
+    api.open(true)
+    getPositioning.mockClear()
+
+    api.scheduleUpdatePosition()
+    api.scheduleUpdatePosition()
+    expect(rafSpy).toHaveBeenCalledTimes(2)
+    expect(cancelSpy).toHaveBeenCalledTimes(1)
+    expect(rafQueue.size).toBe(1)
+
+    // 执行合并后的单次 rAF
+    for (const cb of rafQueue.values()) cb(16)
+    rafQueue.clear()
+    expect(getPositioning).toHaveBeenCalledTimes(1)
+
+    // 挂起期间 dispose 必须取消 rAF
+    api.scheduleUpdatePosition()
+    expect(rafQueue.size).toBe(1)
+    api.dispose()
+    expect(rafQueue.size).toBe(0)
+
+    rafSpy.mockRestore()
+    cancelSpy.mockRestore()
   })
 })

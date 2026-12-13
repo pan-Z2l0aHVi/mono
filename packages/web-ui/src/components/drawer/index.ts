@@ -525,6 +525,7 @@ export class WebUiDrawer extends LitElement {
    * remount-reconcile 的「打开态被移出文档再接回」两例立刻转红。
    */
   private handleCancel(e: Event) {
+    if (e.target !== e.currentTarget) return
     // 保留 top layer 直到 CSS 过渡结束，避免原生关闭跳过退出动画。
     e.preventDefault()
     this._closeFromUser()

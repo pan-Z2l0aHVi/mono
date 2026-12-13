@@ -166,13 +166,11 @@ describe('shared/combobox-session', () => {
 
       h.session.open()
       expect(h.session.getIsOpen()).toBe(true)
-      expect(h.session.getOpenValue()).toBe(true)
       expect(events).toEqual([true])
       expect(h.spies.onAfterOverlayOpen).toHaveBeenCalledTimes(1)
 
       h.session.close()
       expect(h.session.getIsOpen()).toBe(false)
-      expect(h.session.getOpenValue()).toBe(false)
       expect(events).toEqual([true, false])
 
       // 声明式写入静默，不派发 open-change
@@ -308,7 +306,6 @@ describe('shared/combobox-session', () => {
       h.setDisabled(true)
       h.session.syncDisabled()
       expect(h.session.getIsOpen()).toBe(false)
-      expect(h.session.getOpenValue()).toBe(false)
       expect(h.session.getActiveIndex()).toBe(-1)
       expect(events).toEqual([true, false])
 
