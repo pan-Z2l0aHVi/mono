@@ -2188,14 +2188,6 @@ msgstr "下载资源"
 msgid "下载"
 msgstr "下载"
 
-#: src/composables/useReplaceResourceHost.ts
-msgid "已更换资源"
-msgstr "已更换资源"
-
-#: src/composables/useReplaceResourceHost.ts
-msgid "更换资源失败，请重试"
-msgstr "更换资源失败，请重试"
-
 #: src/components/library/importSession.ts
 #: src/components/library/importSession.ts
 msgid "资源库中已存在同一来源，已自动跳过"
@@ -2340,7 +2332,6 @@ msgstr "已选 {0}"
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/PreviewDrawer.vue
-#: src/components/library/ReplaceResourceDialog.vue
 #: src/components/library/ResourceContextMenuItems.vue
 msgid "更换资源"
 msgstr "更换资源"
@@ -2515,10 +2506,6 @@ msgstr "新本地文件路径"
 msgid "确认替换"
 msgstr "确认替换"
 
-#: src/components/library/ReplaceResourceDialog.vue
-msgid "更换资源说明"
-msgstr "更换资源说明"
-
 #: src/components/library/DetailDrawer.vue
 msgid "复制链接地址"
 msgstr "复制链接地址"
@@ -2587,9 +2574,34 @@ msgid "重新选择文件"
 msgstr "重新选择文件"
 
 #: src/components/library/ReplaceResourceDialog.vue
-msgid "从剪切板粘贴"
-msgstr "从剪切板粘贴"
-
-#: src/components/library/ReplaceResourceDialog.vue
 msgid "输入或选择新的本地文件路径…"
 msgstr "输入或选择新的本地文件路径…"
+
+#: src/composables/useReplaceResourceHost.ts
+msgid "来源已替换，但名称或标签更新失败"
+msgstr "来源已替换，但名称或标签更新失败"
+
+#: src/composables/useReplaceResourceHost.ts
+msgid "已替换资源"
+msgstr "已替换资源"
+
+#: src/composables/useReplaceResourceHost.ts
+msgid "替换资源失败，请重试"
+msgstr "替换资源失败，请重试"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "替换资源"
+msgstr "替换资源"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "替换资源说明"
+msgstr "替换资源说明"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "从剪贴板粘贴"
+msgstr "从剪贴板粘贴"
+
+#: src/components/library/QueueResourceItem.vue
+#: src/components/library/QueueResourceItem.vue
+msgid "移除待导入资源"
+msgstr "移除待导入资源"

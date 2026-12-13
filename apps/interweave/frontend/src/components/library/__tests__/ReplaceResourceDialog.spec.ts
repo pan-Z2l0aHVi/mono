@@ -63,7 +63,7 @@ function switchSegmented(host: HTMLElement, value: SourceType) {
 afterEach(() => vi.restoreAllMocks())
 
 describe('ReplaceResourceDialog', () => {
-  it('统一使用 web-ui-segmented / web-ui-textarea / 固定高度容器及上下堆叠的 full footer 按钮', async () => {
+  it('统一使用 web-ui-segmented / web-ui-textarea / 容器查询最小高度及上下堆叠的 full footer 按钮', async () => {
     const onSubmit = vi.fn<(payload: { targetType: SourceType; location: string; forceTakeover: boolean }) => void>()
     const source = sampleSource()
     const host = document.createElement('div')
@@ -83,11 +83,12 @@ describe('ReplaceResourceDialog', () => {
     app.mount(host)
     try {
       await nextTick()
-      const helpBtn = host.querySelector<WebUiButton>('web-ui-button[aria-label="更换资源说明"]')
+      const helpBtn = host.querySelector<WebUiButton>('web-ui-button[aria-label="替换资源说明"]')
       expect(helpBtn).not.toBeNull()
 
       const body = host.querySelector<HTMLElement>('[data-replace-dialog-body]')
       expect(body).not.toBeNull()
+      expect(body?.className).toContain('@container')
       expect(body?.className).toContain('min-h-[268px]')
       expect(host.querySelector('[data-replace-preview-empty]')).not.toBeNull()
 
@@ -112,13 +113,23 @@ describe('ReplaceResourceDialog', () => {
       await nextTick()
 
       const urlInput = host.querySelector<WebUiTextarea>('web-ui-textarea[aria-label="新网络链接"]')!
-      urlInput.value = 'https://example.com/new-page'
+      urlInput.value = 'https://example.com/report.pdf'
       urlInput.dispatchEvent(new Event('input', { bubbles: true }))
       await nextTick()
 
+      const previewWrap = host.querySelector<HTMLElement>('[data-replace-preview]')
+      expect(previewWrap?.dataset.previewKind).toBe(ResourceKind.ResourceKindWeb)
+
+      urlInput.value = 'https://example.com/photo.png'
+      urlInput.dispatchEvent(new Event('input', { bubbles: true }))
+      await nextTick()
+      expect(host.querySelector<HTMLElement>('[data-replace-preview]')?.dataset.previewKind).toBe(
+        ResourceKind.ResourceKindImage
+      )
+
       const preview = host.querySelector('[data-replace-preview] [data-dialog-row]')
       expect(preview?.textContent).toContain('演示资源')
-      expect(preview?.textContent).toContain('https://example.com/new-page')
+      expect(preview?.textContent).toContain('https://example.com/photo.png')
       expect(preview?.querySelector('web-ui-button[aria-label="重命名"]')).not.toBeNull()
       expect(preview?.querySelector('web-ui-button[aria-label="编辑标签"]')).not.toBeNull()
       expect(preview?.querySelector('web-ui-button[aria-label="清除已选来源"]')).not.toBeNull()
@@ -126,7 +137,7 @@ describe('ReplaceResourceDialog', () => {
       findButton(host, '确认替换').click()
       expect(onSubmit).toHaveBeenCalledExactlyOnceWith({
         targetType: SourceType.SourceTypeURL,
-        location: 'https://example.com/new-page',
+        location: 'https://example.com/photo.png',
         forceTakeover: false
       })
     } finally {

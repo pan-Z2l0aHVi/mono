@@ -2188,14 +2188,6 @@ msgstr "Download resource"
 msgid "下载"
 msgstr "Download"
 
-#: src/composables/useReplaceResourceHost.ts
-msgid "已更换资源"
-msgstr "Resource replaced"
-
-#: src/composables/useReplaceResourceHost.ts
-msgid "更换资源失败，请重试"
-msgstr "Failed to replace resource, please try again"
-
 #: src/components/library/importSession.ts
 #: src/components/library/importSession.ts
 msgid "资源库中已存在同一来源，已自动跳过"
@@ -2340,7 +2332,6 @@ msgstr "{0} selected"
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/PreviewDrawer.vue
-#: src/components/library/ReplaceResourceDialog.vue
 #: src/components/library/ResourceContextMenuItems.vue
 msgid "更换资源"
 msgstr "Replace Resource"
@@ -2515,10 +2506,6 @@ msgstr "New local file path"
 msgid "确认替换"
 msgstr "Confirm Replace"
 
-#: src/components/library/ReplaceResourceDialog.vue
-msgid "更换资源说明"
-msgstr "About replacing resource"
-
 #: src/components/library/DetailDrawer.vue
 msgid "复制链接地址"
 msgstr "Copy link address"
@@ -2587,9 +2574,34 @@ msgid "重新选择文件"
 msgstr "Choose another file"
 
 #: src/components/library/ReplaceResourceDialog.vue
-msgid "从剪切板粘贴"
-msgstr "Paste from clipboard"
-
-#: src/components/library/ReplaceResourceDialog.vue
 msgid "输入或选择新的本地文件路径…"
 msgstr "Enter or choose a new local file path…"
+
+#: src/composables/useReplaceResourceHost.ts
+msgid "来源已替换，但名称或标签更新失败"
+msgstr "Source replaced, but updating title or tags failed"
+
+#: src/composables/useReplaceResourceHost.ts
+msgid "已替换资源"
+msgstr "Resource replaced"
+
+#: src/composables/useReplaceResourceHost.ts
+msgid "替换资源失败，请重试"
+msgstr "Failed to replace resource, please try again"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "替换资源"
+msgstr "Replace resource"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "替换资源说明"
+msgstr "About replacing resources"
+
+#: src/components/library/ReplaceResourceDialog.vue
+msgid "从剪贴板粘贴"
+msgstr "Paste from clipboard"
+
+#: src/components/library/QueueResourceItem.vue
+#: src/components/library/QueueResourceItem.vue
+msgid "移除待导入资源"
+msgstr "Remove pending resource"

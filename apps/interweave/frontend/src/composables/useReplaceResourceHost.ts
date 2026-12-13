@@ -73,15 +73,8 @@ export function useReplaceResourceHost() {
         return
       }
       clearThumbnailStateForSource(current.source.id)
-      let latestResource = result.resource
-      if (payload.title && payload.title !== current.resource.title) {
-        latestResource = await runtime.resources.updateTitle(current.resource.id, payload.title)
-      }
-      if (payload.tags) {
-        latestResource = await runtime.resources.setTags(current.resource.id, payload.tags)
-      }
-      if (latestResource) {
-        store.upsertResource(latestResource)
+      if (result.resource) {
+        store.upsertResource(result.resource)
       }
       if (result.displaced_resources && result.displaced_resources.length > 0) {
         for (const displaced of result.displaced_resources) {
@@ -89,11 +82,28 @@ export function useReplaceResourceHost() {
           store.upsertResource(displaced)
         }
       }
+
+      try {
+        if (payload.title && payload.title !== current.resource.title) {
+          const renamed = await runtime.resources.updateTitle(current.resource.id, payload.title)
+          if (renamed) store.upsertResource(renamed)
+        }
+        if (payload.tags) {
+          const tagged = await runtime.resources.setTags(current.resource.id, payload.tags)
+          if (tagged) store.upsertResource(tagged)
+        }
+      } catch (cause) {
+        conflicts.value = []
+        open.value = false
+        toast.warning(userMessage(cause, '来源已替换，但名称或标签更新失败'))
+        return
+      }
+
       conflicts.value = []
       open.value = false
-      toast.success('已更换资源')
+      toast.success('已替换资源')
     } catch (cause) {
-      toast.error(userMessage(cause, '更换资源失败，请重试'))
+      toast.error(userMessage(cause, '替换资源失败，请重试'))
     } finally {
       busy.value = false
     }

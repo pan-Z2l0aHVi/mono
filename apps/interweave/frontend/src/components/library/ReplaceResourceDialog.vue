@@ -26,6 +26,8 @@ import QueueResourceItem from './QueueResourceItem.vue'
 import { normalizeLibraryURL } from './restore'
 
 const TEXTAREA_MAX_HEIGHT_3_ROWS = 63
+const segmentedTriggerLabelClass = 'inline-flex w-[calc((100cqi_-_56px)/2)] items-center justify-center gap-1.5'
+const suffixActionButtonClass = '-my-[3.5px] -mr-2 shrink-0 [--wui-button-width:40px]'
 
 const props = withDefaults(
   defineProps<{
@@ -127,9 +129,9 @@ const previewItem = computed(() => {
       ? inferResourceKindFromPath(location)
       : (() => {
           try {
-            const pathname = new URL(location).pathname
-            const byExt = inferResourceKindFromPath(pathname)
-            return byExt === ResourceKind.ResourceKindFile ? ResourceKind.ResourceKindWeb : byExt
+            return inferResourceKindFromPath(new URL(location).pathname) === ResourceKind.ResourceKindImage
+              ? ResourceKind.ResourceKindImage
+              : ResourceKind.ResourceKindWeb
           } catch {
             return ResourceKind.ResourceKindWeb
           }
@@ -316,11 +318,11 @@ function handleSubmit(forceTakeover: boolean) {
     @open-change="handleOpenChange"
   >
     <div slot="header" class="flex items-center gap-1.5">
-      <span>更换资源</span>
-      <HelpTooltip :content="replaceHelpContent" label="更换资源说明" />
+      <span>替换资源</span>
+      <HelpTooltip :content="replaceHelpContent" label="替换资源说明" />
     </div>
 
-    <div data-replace-dialog-body class="flex min-h-[268px] flex-col gap-3.5 text-left">
+    <div data-replace-dialog-body class="@container flex min-h-[268px] flex-col gap-3.5 text-left">
       <web-ui-segmented
         class="shrink-0 self-center"
         :value="targetType"
@@ -329,13 +331,13 @@ function handleSubmit(forceTakeover: boolean) {
         @change="handleModeChange"
       >
         <web-ui-segmented-trigger :value="SourceType.SourceTypeFile">
-          <span class="inline-flex w-[calc((min(90vw,440px)_-_104px)/2)] items-center justify-center gap-1.5">
+          <span :class="segmentedTriggerLabelClass">
             <web-ui-icon :icon="lucideFile" :size="14" />
             <span>本地文件</span>
           </span>
         </web-ui-segmented-trigger>
         <web-ui-segmented-trigger :value="SourceType.SourceTypeURL">
-          <span class="inline-flex w-[calc((min(90vw,440px)_-_104px)/2)] items-center justify-center gap-1.5">
+          <span :class="segmentedTriggerLabelClass">
             <web-ui-icon :icon="lucideLink" :size="14" />
             <span>网络链接</span>
           </span>
@@ -358,7 +360,7 @@ function handleSubmit(forceTakeover: boolean) {
           >
             <web-ui-tooltip slot="suffix" portal :content="filePath ? '重新选择文件' : '选择文件'">
               <web-ui-button
-                class="-my-[3.5px] -mr-2 shrink-0 [--wui-button-width:40px]"
+                :class="suffixActionButtonClass"
                 icon
                 variant="secondary"
                 size="28"
@@ -394,9 +396,9 @@ function handleSubmit(forceTakeover: boolean) {
             @input="handleUrlInput"
             @keydown.enter.prevent="handleSubmit(false)"
           >
-            <web-ui-tooltip v-if="readClipboardText" slot="suffix" portal content="从剪切板粘贴">
+            <web-ui-tooltip v-if="readClipboardText" slot="suffix" portal content="从剪贴板粘贴">
               <web-ui-button
-                class="-my-[3.5px] -mr-2 shrink-0 [--wui-button-width:40px]"
+                :class="suffixActionButtonClass"
                 icon
                 variant="secondary"
                 size="28"
@@ -416,6 +418,7 @@ function handleSubmit(forceTakeover: boolean) {
         <div
           v-if="previewItem"
           data-replace-preview
+          :data-preview-kind="previewItem.resourceKind"
           class="overflow-hidden rounded-[18px] bg-white dark:bg-(--wui-color-surface-raised)"
         >
           <QueueResourceItem

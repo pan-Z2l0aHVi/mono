@@ -55,7 +55,7 @@ withDefaults(
     actionsDisabled: false,
     actionsHidden: false,
     tooltipPlacement: 'bottom',
-    removeLabel: '移除待导入资源',
+    removeLabel: undefined,
     setNameEditorRef: undefined,
     setRenameButtonRef: undefined
   }
@@ -104,70 +104,66 @@ const nameClass = 'min-w-0 flex-1 wrap-anywhere text-sm font-medium leading-[1.3
     />
     <span class="grid min-w-0 flex-[1_1_auto] gap-0">
       <div class="flex min-w-0 items-center gap-2">
-        <slot name="title" :name-class="nameClass">
-          <web-ui-editable-text
-            v-if="editable && editing"
-            :ref="setNameEditorRef"
-            :value="title"
-            :class="nameClass"
-            class="caret-(--wui-color-accent) select-text"
-            :aria-label="`修改 ${title} 的名称`"
-            @click.stop
-            @change="emit('rename', $event)"
-            @cancel="emit('cancelRename')"
-          />
-          <span v-else :class="[nameClass, 'whitespace-pre-wrap']">{{ title }}</span>
-        </slot>
-        <slot name="actions">
-          <span v-if="editable" class="relative flex shrink-0 items-center gap-1">
-            <span
-              class="flex shrink-0 items-center gap-1"
-              :class="{ 'invisible pointer-events-none': actionsHidden }"
-              :aria-hidden="actionsHidden ? 'true' : undefined"
-            >
-              <span v-if="editing" class="size-6" aria-hidden="true" />
-              <web-ui-tooltip v-else portal content="重命名" :placement="tooltipPlacement">
-                <web-ui-button
-                  :ref="setRenameButtonRef"
-                  icon
-                  variant="ghost"
-                  size="24"
-                  :disabled="actionsDisabled"
-                  aria-label="重命名"
-                  @click="emit('startRename')"
-                >
-                  <web-ui-icon :icon="lucidePenLine" :size="14" />
-                </web-ui-button>
-              </web-ui-tooltip>
-              <web-ui-tooltip portal content="编辑标签" :placement="tooltipPlacement">
-                <web-ui-button
-                  icon
-                  variant="ghost"
-                  size="24"
-                  :disabled="actionsDisabled"
-                  aria-label="编辑标签"
-                  @click="emit('editTags')"
-                >
-                  <web-ui-icon :icon="lucideTags" :size="14" />
-                </web-ui-button>
-              </web-ui-tooltip>
-              <web-ui-tooltip portal :content="removeLabel" :placement="tooltipPlacement">
-                <web-ui-button
-                  class="[--wui-button-color:var(--wui-color-danger)]"
-                  icon
-                  variant="ghost"
-                  size="24"
-                  :disabled="actionsDisabled"
-                  :aria-label="removeLabel"
-                  @click="emit('remove')"
-                >
-                  <web-ui-icon :icon="octiconTrash16" />
-                </web-ui-button>
-              </web-ui-tooltip>
-            </span>
-            <slot name="actions-overlay" />
+        <web-ui-editable-text
+          v-if="editable && editing"
+          :ref="setNameEditorRef"
+          :value="title"
+          :class="nameClass"
+          class="caret-(--wui-color-accent) select-text"
+          :aria-label="`修改 ${title} 的名称`"
+          @click.stop
+          @change="emit('rename', $event)"
+          @cancel="emit('cancelRename')"
+        />
+        <span v-else :class="[nameClass, 'whitespace-pre-wrap']">{{ title }}</span>
+        <span v-if="editable" class="relative flex shrink-0 items-center gap-1">
+          <span
+            class="flex shrink-0 items-center gap-1"
+            :class="{ 'invisible pointer-events-none': actionsHidden }"
+            :aria-hidden="actionsHidden ? 'true' : undefined"
+          >
+            <span v-if="editing" class="size-6" aria-hidden="true" />
+            <web-ui-tooltip v-else portal content="重命名" :placement="tooltipPlacement">
+              <web-ui-button
+                :ref="setRenameButtonRef"
+                icon
+                variant="ghost"
+                size="24"
+                :disabled="actionsDisabled"
+                aria-label="重命名"
+                @click="emit('startRename')"
+              >
+                <web-ui-icon :icon="lucidePenLine" :size="14" />
+              </web-ui-button>
+            </web-ui-tooltip>
+            <web-ui-tooltip portal content="编辑标签" :placement="tooltipPlacement">
+              <web-ui-button
+                icon
+                variant="ghost"
+                size="24"
+                :disabled="actionsDisabled"
+                aria-label="编辑标签"
+                @click="emit('editTags')"
+              >
+                <web-ui-icon :icon="lucideTags" :size="14" />
+              </web-ui-button>
+            </web-ui-tooltip>
+            <web-ui-tooltip portal :content="removeLabel ?? '移除待导入资源'" :placement="tooltipPlacement">
+              <web-ui-button
+                class="[--wui-button-color:var(--wui-color-danger)]"
+                icon
+                variant="ghost"
+                size="24"
+                :disabled="actionsDisabled"
+                :aria-label="removeLabel ?? '移除待导入资源'"
+                @click="emit('remove')"
+              >
+                <web-ui-icon :icon="octiconTrash16" />
+              </web-ui-button>
+            </web-ui-tooltip>
           </span>
-        </slot>
+          <slot name="actions-overlay" />
+        </span>
       </div>
       <div class="flex min-w-0 flex-wrap items-center gap-1.5">
         <span
