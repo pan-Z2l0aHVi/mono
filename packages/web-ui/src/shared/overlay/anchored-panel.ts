@@ -21,14 +21,20 @@ export interface AnchoredPanelOptions {
   openOverlay: OpenOverlay
   /** 本 panel 与 Escape 仲裁的关系。tooltip / 程序式 overlay 传 `none`；缺省 `escape`。 */
   arbitration?: OverlayArbitration | (() => OverlayArbitration)
+  /** 可选：为 local panel 与 portal panel 绑定 hover keep-alive 监听，返回清理函数。 */
+  bindKeepAlive?: (panel: HTMLElement) => () => void
+  /** 可选：portal 销毁（close 收尾、reconfigure、dispose）时触发，供调用方清理附属引用（如 portalContent）。 */
+  onPortalDispose?: () => void
 }
 
 /**
- * 管理锚定 panel 的本地/Portal 容器、定位器和可中断 presence。
+ * 管理锚定 panel 的本地/Portal 容器、keep-alive 监听、定位器（含可取消定位 rAF）和可中断 presence。
  * 内容迁移与交互语义由各组件保留，避免把不同组件的 public contract 混入此模块。
  */
 export interface AnchoredPanelApi {
   getPanel(): HTMLElement | null
+  /** 当前活跃的 portal 实例；非 portal 模式或已销毁时返回 `undefined`。 */
+  getPortal(): OverlayPortal | undefined
   /**
    * 当前在场会话的 handle；没有任何在场会话时为 `null`。
    * 查询（`contains` / `containsEvent` / `hasFocusWithin`）与 `setInert` 都走它，
@@ -36,6 +42,8 @@ export interface AnchoredPanelApi {
    * 退场等待期间仍是同一个 handle（暂缓仲裁），动画播完或重新 `open()` 才换人。
    */
   getHandle(): OpenOverlayHandle | null
+  /** 为当前 local panel 绑定 keep-alive（若已绑定先清理旧监听，防止重复绑定）。 */
+  bindLocalKeepAlive(): void
   open(isInstant?: boolean): void
   /** trigger 在开启期间改写时，把当前会话的仲裁身份同步到最新。 */
   syncArbitration(): void
@@ -45,6 +53,8 @@ export interface AnchoredPanelApi {
    */
   close(isStillOpen: () => boolean, isInstant?: boolean): Promise<boolean>
   updatePosition(): void
+  /** 在下一动画帧更新定位；重复调度合并为单次，且会在 close / reconfigure / dispose 时自动取消。 */
+  scheduleUpdatePosition(): void
   reconfigure(isOpen: boolean): void
   dispose(): void
 }
@@ -54,28 +64,62 @@ export const defineAnchoredPanel = () =>
     let overlay: OverlayApi | undefined
     let portal: OverlayPortal | undefined
     let handle: OpenOverlayHandle | null = null
+    let localKeepAliveDisposer: (() => void) | undefined
+    let portalKeepAliveDisposer: (() => void) | undefined
+    let positionFrame: number | undefined
 
     const getPanel = () => portal?.panel ?? ctx.getLocalPanel()
 
     const resolveArbitration = (): OverlayArbitration =>
       typeof ctx.arbitration === 'function' ? ctx.arbitration() : (ctx.arbitration ?? 'escape')
 
+    const cancelPositionFrame = () => {
+      if (positionFrame === undefined) return
+      cancelAnimationFrame(positionFrame)
+      positionFrame = undefined
+    }
+
     const releaseHandle = () => {
       handle?.release()
       handle = null
     }
 
+    const disposePortalKeepAlive = () => {
+      portalKeepAliveDisposer?.()
+      portalKeepAliveDisposer = undefined
+    }
+
+    const disposeLocalKeepAlive = () => {
+      localKeepAliveDisposer?.()
+      localKeepAliveDisposer = undefined
+    }
+
+    const bindLocalKeepAlive = () => {
+      disposeLocalKeepAlive()
+      if (!ctx.bindKeepAlive) return
+      const localPanel = ctx.getLocalPanel()
+      if (localPanel) localKeepAliveDisposer = ctx.bindKeepAlive(localPanel)
+    }
+
     const disposePortal = () => {
+      disposePortalKeepAlive()
       if (!portal) return
       portal.restoreContent()
       portal.remove()
       portal = undefined
       overlay = undefined
+      ctx.onPortalDispose?.()
     }
 
     const getOrCreatePanel = (): HTMLElement | null => {
       if (!ctx.isPortal()) return ctx.getLocalPanel()
-      portal ??= ctx.createPortal()
+      if (!portal) {
+        portal = ctx.createPortal()
+        if (ctx.bindKeepAlive) {
+          disposePortalKeepAlive()
+          portalKeepAliveDisposer = ctx.bindKeepAlive(portal.panel)
+        }
+      }
       return portal.panel
     }
 
@@ -89,6 +133,7 @@ export const defineAnchoredPanel = () =>
     }
 
     const open = (isInstant = false) => {
+      cancelPositionFrame()
       const anchor = ctx.getAnchor()
       if (!anchor) return
       const panel = getOrCreatePanel()
@@ -103,11 +148,22 @@ export const defineAnchoredPanel = () =>
       showOverlayPresence(panel, { isInstant })
     }
 
-    const dispose = () => {
+    const teardownOverlayAndPortal = () => {
+      cancelPositionFrame()
       overlay?.dispose()
       overlay = undefined
       releaseHandle()
       disposePortal()
+    }
+
+    const dispose = () => {
+      teardownOverlayAndPortal()
+      disposeLocalKeepAlive()
+    }
+
+    const updatePosition = () => {
+      cancelPositionFrame()
+      overlay?.update(ctx.getPositioning())
     }
 
     return {
@@ -115,10 +171,15 @@ export const defineAnchoredPanel = () =>
         return getPanel()
       },
 
+      getPortal() {
+        return portal
+      },
+
       getHandle() {
         return handle
       },
 
+      bindLocalKeepAlive,
       open,
 
       syncArbitration() {
@@ -148,6 +209,7 @@ export const defineAnchoredPanel = () =>
          * 回写 open=false 后由随后的 close() 正常收尾）。登记仍然不撤，「宿主认为开着
          * 就不掉出仲裁」的 #138 语义不变。
          */
+        cancelPositionFrame()
         handle?.deferArbitration()
         overlay?.close()
         const panel = getPanel()
@@ -161,13 +223,19 @@ export const defineAnchoredPanel = () =>
         return true
       },
 
-      updatePosition() {
-        overlay?.update(ctx.getPositioning())
+      updatePosition,
+
+      scheduleUpdatePosition() {
+        cancelPositionFrame()
+        positionFrame = requestAnimationFrame(() => {
+          positionFrame = undefined
+          overlay?.update(ctx.getPositioning())
+        })
       },
 
       reconfigure(isOpen) {
         const shouldAnimate = getPanel()?.dataset.wuiPresence === 'entering'
-        dispose()
+        teardownOverlayAndPortal()
         if (isOpen) open(!shouldAnimate)
       },
 

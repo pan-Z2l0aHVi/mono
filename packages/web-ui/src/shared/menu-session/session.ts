@@ -2,20 +2,12 @@ import { defineOpenOverlay, type OpenOverlayHandle } from '@/shared/overlay/open
 import { hideOverlayPresence, showOverlayPresence } from '@/shared/overlay/presence'
 import { defineScrollLockLease } from '@/shared/scroll-lock/scroll-lock'
 
-import {
-  createClosingSubmenuStack,
-  createMenuHoverBinder,
-  createMenuOutsideClickGuard,
-  getEnabledMenuLevelItems,
-  getFocusedMenuItemFromPanels,
-  handleMenuKeyboard,
-  type MenuHoverDelegate,
-  type MenuKeyboardDelegate
-} from './interactions'
+import { createMenuOutsideClickGuard, getFocusedMenuItemFromPanels } from './interactions'
 import {
   captureFrameworkAnchors,
   findFocusedMenuItem,
   focusMenuItem,
+  getEnabledMenuItems,
   getMenuChildren,
   getMenuItemFromEvent,
   getMovableMenuSubtrees,
@@ -43,6 +35,8 @@ interface SubmenuEntry<TSurface extends MenuSurface> {
   level: number
   handle?: OpenOverlayHandle
 }
+
+const SUBMENU_HOVER_DELAY = 200
 
 export function getDeepActiveElement(): HTMLElement | undefined {
   let active: Element | null = document.activeElement
@@ -90,6 +84,8 @@ export function createMenuSession<TSurface extends MenuSurface>(
   let focusGeneration = 0
   let submenuFocusGeneration = 0
   let pendingSubmenuFocusRafId: number | null = null
+  let hoverOpenTimer: ReturnType<typeof setTimeout> | undefined
+  let hoverCleanupFns: (() => void)[] = []
 
   function cancelPendingSubmenuFocus() {
     submenuFocusGeneration += 1
@@ -99,6 +95,7 @@ export function createMenuSession<TSurface extends MenuSurface>(
     }
   }
   const submenus: SubmenuEntry<TSurface>[] = []
+  const closingSubmenus = new Map<HTMLElement, SubmenuEntry<TSurface>>()
   const level0ItemAnchors: MenuItemAnchors = new Map()
   const scrollLock = defineScrollLockLease().make()
 
@@ -109,63 +106,136 @@ export function createMenuSession<TSurface extends MenuSurface>(
 
   const outsideClickGuard = createMenuOutsideClickGuard(host, node => rootHandle?.contains(node) ?? false)
 
-  const closingSubmenus = createClosingSubmenuStack<SubmenuEntry<TSurface>>({
-    getPanel: entry => entry.surface.panel,
-    restoreItems: (entry, parentItem) => restoreSubmenuItems(entry.surface, parentItem),
-    dispose: entry => {
-      entry.handle?.release()
-      detachPanelListeners(entry.surface.panel)
-      surfaceAdapter.disposeSurface(entry.surface, entry.level)
-      rebindContentObservers()
-    }
-  })
+  function disposeClosingSubmenu(entry: SubmenuEntry<TSurface>) {
+    entry.handle?.release()
+    detachPanelListeners(entry.surface.panel)
+    surfaceAdapter.disposeSurface(entry.surface, entry.level)
+    rebindContentObservers()
+  }
 
-  const hoverDelegate: MenuHoverDelegate = {
-    getOpenDepth: () => submenus.length,
-    getLevelItems: level => getLevelItems(level),
-    getActiveItem: level => submenus[level]?.parentItem,
-    isSubmenuItem: item => item.hasAttribute('submenu'),
-    openSubmenu: item => openSubmenu(item, false),
-    closeFrom: level => {
-      closeSubmenusFrom(level, false)
-      hoverBinder.bind()
+  function closeSubmenuAsync(parentItem: HTMLElement, entry: SubmenuEntry<TSurface>) {
+    closingSubmenus.set(parentItem, entry)
+    void (async () => {
+      if (!(await hideOverlayPresence(entry.surface.panel))) return
+      if (closingSubmenus.get(parentItem) !== entry) return
+
+      closingSubmenus.delete(parentItem)
+      restoreSubmenuItems(entry.surface, parentItem)
+      disposeClosingSubmenu(entry)
+    })()
+  }
+
+  function restoreClosingSubmenus() {
+    closingSubmenus.forEach((entry, parentItem) => {
+      restoreSubmenuItems(entry.surface, parentItem)
+      disposeClosingSubmenu(entry)
+    })
+    closingSubmenus.clear()
+  }
+
+  function bindHoverListeners() {
+    hoverCleanupFns.forEach(fn => fn())
+    hoverCleanupFns = []
+
+    const depth = submenus.length
+    for (let level = 0; level <= depth + 1; level++) {
+      const items = getLevelItems(level)
+      if (!items.length) continue
+      items.forEach(item => {
+        if (!item.matches(MENU_ITEM_SELECTOR) || item.hasAttribute('disabled')) return
+        const handler = (event: PointerEvent) => {
+          if (event.pointerType === 'touch') return
+          clearTimeout(hoverOpenTimer)
+          if (item.hasAttribute('submenu')) {
+            if (submenus[level]?.parentItem !== item) {
+              hoverOpenTimer = setTimeout(() => openSubmenu(item, false), SUBMENU_HOVER_DELAY)
+            }
+          } else if (submenus.length > level) {
+            closeSubmenusFrom(level, false)
+            bindHoverListeners()
+          }
+        }
+        item.addEventListener('pointerenter', handler, { passive: true })
+        hoverCleanupFns.push(() => item.removeEventListener('pointerenter', handler))
+      })
     }
   }
-  const hoverBinder = createMenuHoverBinder(hoverDelegate, MENU_ITEM_SELECTOR)
 
-  const keyboardDelegate: MenuKeyboardDelegate = {
-    getFocusedItem: event =>
-      getFocusedMenuItemFromPanels(
-        event,
-        [root?.content, ...submenus.map(entry => entry.surface.content)],
-        MENU_ITEM_SELECTOR
-      ),
-    getLevelOf: item => getItemLevel(item),
-    getEnabledItems: level => getEnabledMenuLevelItems(getLevelSurface(level)?.content),
-    isSubmenuItem: item => item.hasAttribute('submenu'),
-    openSubmenuInstant: item => openSubmenu(item, true),
-    scheduleSubmenuFocus: (parentItem, nextLevel) => {
-      cancelPendingSubmenuFocus()
-      const gen = submenuFocusGeneration
-      const isCurrent = () =>
-        gen === submenuFocusGeneration && isOpen && submenus[nextLevel - 1]?.parentItem === parentItem
+  function disposeHoverListeners() {
+    clearTimeout(hoverOpenTimer)
+    hoverOpenTimer = undefined
+    hoverCleanupFns.forEach(fn => fn())
+    hoverCleanupFns = []
+  }
+
+  function getEnabledLevelItems(level: number): HTMLElement[] {
+    const content = getLevelSurface(level)?.content
+    return content ? getEnabledMenuItems(content) : []
+  }
+
+  function scheduleSubmenuFocus(parentItem: HTMLElement, nextLevel: number) {
+    cancelPendingSubmenuFocus()
+    const gen = submenuFocusGeneration
+    const isCurrent = () =>
+      gen === submenuFocusGeneration && isOpen && submenus[nextLevel - 1]?.parentItem === parentItem
+    pendingSubmenuFocusRafId = requestAnimationFrame(() => {
+      pendingSubmenuFocusRafId = null
+      if (!isCurrent()) return
       pendingSubmenuFocusRafId = requestAnimationFrame(() => {
         pendingSubmenuFocusRafId = null
         if (!isCurrent()) return
-        pendingSubmenuFocusRafId = requestAnimationFrame(() => {
-          pendingSubmenuFocusRafId = null
-          if (!isCurrent()) return
-          focusMenuItem(getEnabledMenuLevelItems(getLevelSurface(nextLevel)?.content)[0])
-        })
+        focusMenuItem(getEnabledLevelItems(nextLevel)[0])
       })
-    },
-    closeToParent: level => {
-      const parent = submenus[level - 1]?.parentItem
-      closeSubmenusFrom(level - 1, false)
-      hoverBinder.bind()
-      return parent
-    },
-    closeDeepestOrAll: () => closeDeepestOrAll()
+    })
+  }
+
+  function handleKeyboardNavigation(e: KeyboardEvent) {
+    const focused = getFocusedMenuItemFromPanels(
+      e,
+      [root?.content, ...submenus.map(entry => entry.surface.content)],
+      MENU_ITEM_SELECTOR
+    )
+    const level = focused ? getItemLevel(focused) : undefined
+    if (level === undefined) return
+    const items = getEnabledLevelItems(level)
+    const currentIndex = focused ? items.indexOf(focused) : -1
+
+    switch (e.key) {
+      case 'ArrowDown':
+        focusMenuItem(items[(currentIndex + 1 + items.length) % items.length])
+        break
+      case 'ArrowUp':
+        focusMenuItem(items[(currentIndex - 1 + items.length) % items.length])
+        break
+      case 'Home':
+        focusMenuItem(items[0])
+        break
+      case 'End':
+        focusMenuItem(items.at(-1))
+        break
+      case 'ArrowRight':
+        if (focused?.hasAttribute('submenu')) {
+          openSubmenu(focused, true)
+          scheduleSubmenuFocus(focused, level + 1)
+        }
+        break
+      case 'ArrowLeft':
+        if (level > 0) {
+          const parent = submenus[level - 1]?.parentItem
+          closeSubmenusFrom(level - 1, false)
+          bindHoverListeners()
+          focusMenuItem(parent)
+        }
+        break
+      case 'Enter':
+      case ' ':
+        focused?.click()
+        break
+      default:
+        return
+    }
+    e.preventDefault()
+    e.stopPropagation()
   }
 
   const contentObserver = new MutationObserver(() => {
@@ -220,7 +290,7 @@ export function createMenuSession<TSurface extends MenuSurface>(
     for (const entry of submenus) {
       entry.handle = rootHandle.adopt(entry.surface.panel)
     }
-    for (const entry of closingSubmenus.closing()) {
+    for (const entry of closingSubmenus.values()) {
       entry.handle = rootHandle.adopt(entry.surface.panel)
     }
     return rootHandle
@@ -242,7 +312,7 @@ export function createMenuSession<TSurface extends MenuSurface>(
 
   function onPanelKeydown(event: KeyboardEvent) {
     if (!isOpen || event.key === 'Tab') return
-    handleMenuKeyboard(keyboardDelegate, event)
+    handleKeyboardNavigation(event)
   }
 
   function attachPanelListeners(panel: HTMLElement) {
@@ -278,8 +348,9 @@ export function createMenuSession<TSurface extends MenuSurface>(
 
     closeSubmenusFrom(parentLevel, false)
 
-    const reused = closingSubmenus.take(item)
+    const reused = closingSubmenus.get(item)
     if (reused) {
+      closingSubmenus.delete(item)
       reused.level = parentLevel + 1
       reused.handle?.release()
       reused.handle = ensureRootHandle().adopt(reused.surface.panel)
@@ -288,7 +359,7 @@ export function createMenuSession<TSurface extends MenuSurface>(
       surfaceAdapter.positionSubmenu(reused.surface, item, reused.level, { isInstant })
       showOverlayPresence(reused.surface.panel, { isInstant })
       rebindContentObservers()
-      hoverBinder.bind()
+      bindHoverListeners()
       return
     }
 
@@ -313,7 +384,7 @@ export function createMenuSession<TSurface extends MenuSurface>(
     surfaceAdapter.positionSubmenu(created, item, level, { isInstant })
     showOverlayPresence(created.panel, { isInstant })
     rebindContentObservers()
-    hoverBinder.bind()
+    bindHoverListeners()
   }
 
   function closeSubmenusFrom(indexFrom: number, isInstant: boolean) {
@@ -327,7 +398,7 @@ export function createMenuSession<TSurface extends MenuSurface>(
         detachPanelListeners(entry.surface.panel)
         surfaceAdapter.disposeSurface(entry.surface, entry.level)
       } else {
-        closingSubmenus.closeAsync(entry.parentItem, entry)
+        closeSubmenuAsync(entry.parentItem, entry)
       }
     }
     submenus.length = indexFrom
@@ -340,7 +411,7 @@ export function createMenuSession<TSurface extends MenuSurface>(
       const parent = submenus[lastIndex]?.parentItem
       closeSubmenusFrom(lastIndex, false)
       focusMenuItem(parent)
-      hoverBinder.bind()
+      bindHoverListeners()
     } else {
       onRequestClose('escape')
     }
@@ -396,7 +467,7 @@ export function createMenuSession<TSurface extends MenuSurface>(
       reconcileContent()
       surfaceAdapter.positionRoot(root, { isInstant: pendingRefreshInstant })
       if (ensureVisible) showOverlayPresence(root.panel, { isInstant: pendingRefreshInstant })
-      hoverBinder.bind()
+      bindHoverListeners()
       checkCloseWhenEmptied()
     })
   }
@@ -408,7 +479,7 @@ export function createMenuSession<TSurface extends MenuSurface>(
     targetFocusGeneration: number
   ) {
     if (focusGeneration !== targetFocusGeneration || !isOpen || !root) return
-    const firstItem = getEnabledMenuLevelItems(root.content)[0]
+    const firstItem = getEnabledMenuItems(root.content)[0]
     if (!firstItem) return
     focusMenuItem(firstItem, { suppressFocusVisible })
     if (attempt + 1 >= maxAttempts) return
@@ -428,7 +499,7 @@ export function createMenuSession<TSurface extends MenuSurface>(
 
   function cleanupClosedMenu() {
     closeSubmenusFrom(0, true)
-    closingSubmenus.restoreAll()
+    restoreClosingSubmenus()
     if (root) {
       returnManagedMenuItemsToSlot(host, root.content, level0ItemAnchors)
       if (resetTabStopsOnCleanup) resetMenuTabStops()
@@ -462,7 +533,7 @@ export function createMenuSession<TSurface extends MenuSurface>(
     const panels = [
       root?.panel,
       ...submenus.map(entry => entry.surface.panel),
-      ...closingSubmenus.closing().map(entry => entry.surface.panel)
+      ...[...closingSubmenus.values()].map(entry => entry.surface.panel)
     ]
     return panels.some(panel => Boolean(panel?.matches(':focus-within')))
   }
@@ -481,7 +552,7 @@ export function createMenuSession<TSurface extends MenuSurface>(
       cancelPendingSubmenuFocus()
       if (isOpen && root) {
         closeSubmenusFrom(0, true)
-        closingSubmenus.restoreAll()
+        restoreClosingSubmenus()
         syncScrollLock()
         if (!rootHandle || rootHandleIsPlaceholder) {
           claimRoot(root.panel)
@@ -521,7 +592,7 @@ export function createMenuSession<TSurface extends MenuSurface>(
         reconcileContent()
         surfaceAdapter.positionRoot(root, { isInstant: openOptions.isInstant })
         showOverlayPresence(root.panel, { isInstant: openOptions.isInstant })
-        hoverBinder.bind()
+        bindHoverListeners()
         checkCloseWhenEmptied()
 
         if (openOptions.takeFocus) {
@@ -541,7 +612,7 @@ export function createMenuSession<TSurface extends MenuSurface>(
 
     close(closeOptions?: MenuCloseOptions) {
       const hasActiveState =
-        isOpen || Boolean(root) || Boolean(rootHandle) || submenus.length > 0 || closingSubmenus.closing().length > 0
+        isOpen || Boolean(root) || Boolean(rootHandle) || submenus.length > 0 || closingSubmenus.size > 0
       if (!hasActiveState) return
 
       lifecycleGeneration += 1
@@ -582,7 +653,7 @@ export function createMenuSession<TSurface extends MenuSurface>(
 
     handleKeydown(event: KeyboardEvent) {
       if (!isOpen || event.key === 'Tab') return
-      handleMenuKeyboard(keyboardDelegate, event)
+      handleKeyboardNavigation(event)
     },
 
     isEventInside(event: Event, insideOptions?: MenuEventInsideOptions): boolean {
@@ -620,7 +691,7 @@ export function createMenuSession<TSurface extends MenuSurface>(
         document.removeEventListener('touchmove', onBackgroundScroll, true)
       }
       outsideClickGuard.dispose()
-      hoverBinder.dispose()
+      disposeHoverListeners()
       overlay.suspend()
       scrollLock.release()
       rootHandle?.release()

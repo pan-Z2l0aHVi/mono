@@ -22,7 +22,7 @@ if (!HTMLDialogElement.prototype.close) {
 }
 
 /*
- * drawer 关闭兜底窗口（shared/overlay/native-dialog-presence.ts 的
+ * drawer 关闭兜底窗口（shared/overlay/modal-dialog.ts 的
  * `getTransitionDuration(dialog) + 80`），环境口径不同：
  * - 真浏览器：退出过渡 --wui-duration-drawer-exit 默认 240ms → 窗口 320ms；
  * - jsdom：读不到阴影样式表，getTransitionDuration 落到 presence.ts 的
@@ -502,6 +502,23 @@ describe('WebUiDrawer 关闭生命周期', () => {
     expect(el.open).toBe(false)
 
     vi.useRealTimers()
+    cleanupElement(el)
+  })
+
+  it('子元素冒泡上来的 cancel 事件不触发 preventDefault 也不关闭 drawer', async () => {
+    const el = createDrawer()
+    const input = document.createElement('input')
+    input.type = 'file'
+    el.append(input)
+    el.open = true
+    await waitForUpdate(el)
+
+    const event = new Event('cancel', { bubbles: true, cancelable: true, composed: true })
+    input.dispatchEvent(event)
+    await waitForUpdate(el)
+
+    expect(event.defaultPrevented).toBe(false)
+    expect(el.open).toBe(true)
     cleanupElement(el)
   })
 })

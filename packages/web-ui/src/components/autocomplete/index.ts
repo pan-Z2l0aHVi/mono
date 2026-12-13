@@ -335,7 +335,7 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
   /** 声明式开关：静默变更，不派发 `open-change`。 */
   @property({ type: Boolean })
   get open(): boolean {
-    return this._session.getOpenValue()
+    return this._session.getIsOpen()
   }
   set open(v: boolean) {
     this._session.applyDeclarativeOpen(Boolean(v))
