@@ -1,5 +1,21 @@
 # @greypan/web-ui
 
+## 16.4.1
+
+### Patch Changes
+
+- bfb12c0: Restore the `wui-glow` solid gradient layer on collapse overlays and soften `web-ui-layout` `header-glow` edge blending.
+- b8dd477: Complete npm package metadata (`keywords`, `homepage`, `bugs`, `author`, and `repository.directory`) to improve discoverability on npm.
+- fe7cc14: Consolidate form association into a single `FormAssociationController` backed by a module-private `WeakMap`, add `setFieldVariant` and `LabelledbyController`, remove redundant `sync()` calls in `radio-group` and `segmented`, and extract `radio-group`'s availability observer into a sibling module.
+- 6b4f679: Fold native dialog presence management into `modal-dialog`, guard `drawer` against bubbled child `cancel` events, deepen `defineAnchoredPanel` to own portal references, keep-alive listeners, and cancellable position updates, remove redundant `openValue` from `combobox-session`, and inline single-adapter wrappers in `menu-session`.
+- Updated dependencies [b8dd477]
+- Updated dependencies [f113d53]
+- Updated dependencies [8c4d1cf]
+- Updated dependencies [b8dd477]
+- Updated dependencies [f113d53]
+  - @greypan/browser-kit@4.0.0
+  - @greypan/js-kit@4.0.0
+
 ## 16.4.0
 
 ### Minor Changes

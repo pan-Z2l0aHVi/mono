@@ -1,5 +1,14 @@
 # @greypan/unplugin-web-components
 
+## 1.5.4
+
+### Patch Changes
+
+- b8dd477: Complete npm package metadata (`keywords`, `homepage`, `bugs`, `author`, and `repository.directory`) to improve discoverability on npm.
+- Updated dependencies [b8dd477]
+- Updated dependencies [f113d53]
+  - @greypan/js-kit@4.0.0
+
 ## 1.5.3
 
 ### Patch Changes

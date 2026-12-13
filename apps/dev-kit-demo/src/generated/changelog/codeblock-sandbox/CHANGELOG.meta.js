@@ -4,8 +4,53 @@
 
 const meta = [
   { label: 'h1', id: 'section-1', content: "@greypan/codeblock-sandbox" },
-  { label: 'h2', id: 'section-2', content: "1.1.0" },
-  { label: 'h3', id: 'section-3', content: "Minor Changes" },
+  { label: 'h2', id: 'section-2', content: "2.0.0" },
+  { label: 'h3', id: 'section-3', content: "Major Changes" },
+  {
+    label: 'ul',
+    children: [
+    {
+      label: 'li',
+      children: [
+      { label: 'p', content: "f113d53: Tighten the public <code>SandboxHostPlugin</code> and <code>SandboxClientPlugin</code> type contracts returned by sandbox plugin factories (<code>withHostConsoleBridge</code>, <code>withLoadTimeout</code>, <code>withAutoHeight</code>, <code>withClientConsoleBridge</code>)." },
+      {
+        label: 'ul',
+        children: [
+        { label: 'li', content: "Composing plugins with <code>.use()</code> now enforces capability compatibility, subtracts satisfied requirements, and models overridden members with last-wins types instead of intersections." },
+        { label: 'li', content: "Calling <code>.make()</code> directly on a plugin with required context capabilities now requires passing the matching host or client context argument." }
+        ]
+      }
+      ]
+    }
+    ]
+  },
+  { label: 'h3', id: 'section-4', content: "Patch Changes" },
+  {
+    label: 'ul',
+    children: [
+    { label: 'li', content: "b8dd477: Complete npm package metadata (<code>keywords</code>, <code>homepage</code>, <code>bugs</code>, <code>author</code>, and <code>repository.directory</code>) to improve discoverability on npm." },
+    { label: 'li', content: "Updated dependencies [b8dd477]" },
+    { label: 'li', content: "Updated dependencies [f113d53]" },
+    { label: 'li', content: "Updated dependencies [bfb12c0]" },
+    { label: 'li', content: "Updated dependencies [b8dd477]" },
+    { label: 'li', content: "Updated dependencies [fe7cc14]" },
+    {
+      label: 'li',
+      children: [
+      { label: 'p', content: "Updated dependencies [6b4f679]" },
+      {
+        label: 'ul',
+        children: [
+        { label: 'li', content: "@greypan/js-kit@4.0.0" },
+        { label: 'li', content: "@greypan/web-ui@16.4.1" }
+        ]
+      }
+      ]
+    }
+    ]
+  },
+  { label: 'h2', id: 'section-5', content: "1.1.0" },
+  { label: 'h3', id: 'section-6', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
@@ -13,7 +58,7 @@ const meta = [
     { label: 'li', content: "7c645f2: Mount <code>&lt;web-ui-theme></code> internally in the sandbox guest client, sync its <code>appearance</code> attribute with host theme changes, and derive base guest control styles from <code>--wui-*</code> design tokens. Adds <code>@greypan/web-ui</code> as a runtime dependency and requires <code>lit</code> as a peerDependency to back the <code>&lt;web-ui-theme></code> custom element." }
     ]
   },
-  { label: 'h3', id: 'section-4', content: "Patch Changes" },
+  { label: 'h3', id: 'section-7', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -41,8 +86,8 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-5', content: "1.0.0" },
-  { label: 'h3', id: 'section-6', content: "Major Changes" },
+  { label: 'h2', id: 'section-8', content: "1.0.0" },
+  { label: 'h3', id: 'section-9', content: "Major Changes" },
   {
     label: 'ul',
     children: [

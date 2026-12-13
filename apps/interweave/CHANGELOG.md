@@ -1,5 +1,11 @@
 # @greypan/interweave
 
+## 0.1.1
+
+### Patch Changes
+
+- bfb12c0: Fix static SPA 404 redirect probing for metadata and favicons, prevent long-text overflow across variable text views, stop prefilling old resource in ReplaceResourceDialog, and simplify web preview to a single reusable native Wails window with full cleanup of legacy multi-tab browser code.
+
 ## 0.1.0
 
 ### Minor Changes

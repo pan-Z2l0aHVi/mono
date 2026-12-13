@@ -1,5 +1,26 @@
 # @greypan/codeblock-sandbox
 
+## 2.0.0
+
+### Major Changes
+
+- f113d53: Tighten the public `SandboxHostPlugin` and `SandboxClientPlugin` type contracts returned by sandbox plugin factories (`withHostConsoleBridge`, `withLoadTimeout`, `withAutoHeight`, `withClientConsoleBridge`).
+  
+  - Composing plugins with `.use()` now enforces capability compatibility, subtracts satisfied requirements, and models overridden members with last-wins types instead of intersections.
+  - Calling `.make()` directly on a plugin with required context capabilities now requires passing the matching host or client context argument.
+
+### Patch Changes
+
+- b8dd477: Complete npm package metadata (`keywords`, `homepage`, `bugs`, `author`, and `repository.directory`) to improve discoverability on npm.
+- Updated dependencies [b8dd477]
+- Updated dependencies [f113d53]
+- Updated dependencies [bfb12c0]
+- Updated dependencies [b8dd477]
+- Updated dependencies [fe7cc14]
+- Updated dependencies [6b4f679]
+  - @greypan/js-kit@4.0.0
+  - @greypan/web-ui@16.4.1
+
 ## 1.1.0
 
 ### Minor Changes
