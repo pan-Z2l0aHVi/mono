@@ -714,11 +714,23 @@ describe('MenuSession', () => {
   })
 
   it('close() 会重置尚未消费的 pendingEnsureVisible，避免下次同步误触发显隐', () => {
-    const rafQueue: FrameRequestCallback[] = []
+    let nextRafId = 0
+    const rafQueue = new Map<number, FrameRequestCallback>()
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation(cb => {
-      rafQueue.push(cb)
-      return rafQueue.length
+      const id = ++nextRafId
+      rafQueue.set(id, cb)
+      return id
     })
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(id => {
+      rafQueue.delete(id)
+    })
+    const flushRaf = () => {
+      while (rafQueue.size > 0) {
+        const [id, cb] = rafQueue.entries().next().value!
+        rafQueue.delete(id)
+        cb(0)
+      }
+    }
     const host = document.createElement('div')
     const item = document.createElement('web-ui-dropdown-item')
     item.textContent = 'Item'
@@ -731,6 +743,7 @@ describe('MenuSession', () => {
       host,
       markerText: 'test-marker',
       hiddenSlot: 'test-hidden',
+      createRootTiming: 'sync',
       isScrollLockDisabled: () => true,
       onRequestClose: () => {},
       closeOnLeafClick: false,
@@ -749,21 +762,18 @@ describe('MenuSession', () => {
 
     session.connect()
     session.open({ isInstant: true, takeFocus: false, suppressFocusVisible: true })
-    while (rafQueue.length > 0) rafQueue.shift()!(0)
+    flushRaf()
 
-    // 排入带 ensureVisible 的刷新，但在 rAF 执行前关闭
+    // 排入带 ensureVisible 的刷新，但在 rAF 执行前关闭并在同一帧内重新打开
     session.open({ isInstant: true, takeFocus: false, suppressFocusVisible: true })
     session.close({ isInstant: true })
-    // 清掉滞留的旧 rAF
-    while (rafQueue.length > 0) rafQueue.shift()!(0)
-
-    // 重新打开后仅做常规 syncHostState（不带 ensureVisible），不应被旧标志干扰
     session.open({ isInstant: true, takeFocus: false, suppressFocusVisible: true })
-    while (rafQueue.length > 0) rafQueue.shift()!(0)
     const latestSurface = surfaces[surfaces.length - 1]!
     latestSurface.panel.dataset.wuiPresence = 'custom'
-    session.syncHostState()
-    while (rafQueue.length > 0) rafQueue.shift()!(0)
+    // 仅消费关闭前排入的那一条旧 rAF：pendingEnsureVisible 已被 close() 清零，不应回写 presence
+    const [staleId, staleCb] = rafQueue.entries().next().value!
+    rafQueue.delete(staleId)
+    staleCb(0)
     expect(latestSurface.panel.dataset.wuiPresence).toBe('custom')
 
     session.disconnect()

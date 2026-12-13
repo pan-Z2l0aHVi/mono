@@ -158,12 +158,12 @@ describe('WebUiTextarea autosize 高度跟随值变化', () => {
     await el.updateComplete
     await nextFrame()
 
-    const wideHeight = el.shadowRoot!.querySelector('textarea')!.getBoundingClientRect().height
+    const wideHeight = query(el.shadowRoot, 'textarea').getBoundingClientRect().height
     wrapper.style.width = '120px'
     await nextFrame()
     await nextFrame()
 
-    const narrowHeight = el.shadowRoot!.querySelector('textarea')!.getBoundingClientRect().height
+    const narrowHeight = query(el.shadowRoot, 'textarea').getBoundingClientRect().height
     expect(narrowHeight).toBeGreaterThan(wideHeight)
     wrapper.remove()
   })
