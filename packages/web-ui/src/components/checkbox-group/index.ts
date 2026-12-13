@@ -1,7 +1,7 @@
 import { html, LitElement, unsafeCSS } from 'lit'
 import { customElement, property, state } from 'lit/decorators.js'
 
-import { FormAssociated, defineFormAssociation, FormAssociationController } from '@/shared/form-association'
+import { FormAssociated, FormAssociationController } from '@/shared/form-association'
 import { defineGroupCoordinator, GroupController } from '@/shared/group-management'
 import { normalizeLiteral } from '@/shared/normalize'
 
@@ -92,8 +92,7 @@ export class WebUiCheckboxGroup extends FormAssociated(LitElement) {
     return this.disabled || this._formAssociation.isFormDisabled()
   }
 
-  private readonly _formAssociation = defineFormAssociation<string[]>({
-    host: this,
+  private readonly _formAssociation = new FormAssociationController<string[]>(this, {
     initialize: () => {
       const attributeValue = this.getAttribute('value')
       if (attributeValue !== null) this.value = attributeValue.split(',').filter(Boolean)
@@ -119,15 +118,9 @@ export class WebUiCheckboxGroup extends FormAssociated(LitElement) {
         // 忽略无法解析的历史表单状态。
       }
     },
-    syncValidity: () => this._syncValidity()
-  }).make()
-
-  private readonly _formAssociationController = new FormAssociationController(this, this._formAssociation)
-
-  override formDisabledCallback(disabled: boolean) {
-    this._formAssociation.setDisabled(disabled)
-    this._groupController.sync()
-  }
+    syncValidity: () => this._syncValidity(),
+    onDisabledChange: () => this._groupController.sync()
+  })
 
   private _syncValidity() {
     const internals = this._formAssociation.getInternals()

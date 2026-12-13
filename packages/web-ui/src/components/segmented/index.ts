@@ -5,7 +5,7 @@ import { ifDefined } from 'lit/directives/if-defined.js'
 
 import glass from '@/classes/glass.css?inline'
 import { installPointerFocusSuppression } from '@/shared/focus/pointer-focus'
-import { FormAssociated, defineFormAssociation, FormAssociationController } from '@/shared/form-association'
+import { FormAssociated, FormAssociationController } from '@/shared/form-association'
 import { attachDragGesture, type DragGestureHandle } from '@/shared/gesture/drag-gesture'
 import { clamp, snapToNearest } from '@/shared/gesture/physics'
 import { defineGroupCoordinator, GroupController } from '@/shared/group-management'
@@ -161,7 +161,6 @@ export class WebUiSegmented extends FormAssociated(LitElement) {
         for (const trigger of this.querySelectorAll<WebUiSegmentedTrigger>('web-ui-segmented-trigger')) {
           trigger.checked = trigger === selected
         }
-        this._groupController.sync()
         requestAnimationFrame(() => void this._updateIndicator())
       },
       dispatchValueChange: () => {
@@ -476,8 +475,7 @@ export class WebUiSegmented extends FormAssociated(LitElement) {
     if (next !== current || !next.checked) option.click()
   }
 
-  private readonly _formAssociation = defineFormAssociation<string>({
-    host: this,
+  private readonly _formAssociation = new FormAssociationController<string>(this, {
     initialize: () => {
       const attrValue = this.getAttribute('value')
       if (attrValue !== null && this._value === '') this._value = attrValue
@@ -490,15 +488,9 @@ export class WebUiSegmented extends FormAssociated(LitElement) {
     getFormState: () => this._value,
     restoreState: state => {
       if (typeof state === 'string') this.value = state
-    }
-  }).make()
-
-  private readonly _formAssociationController = new FormAssociationController(this, this._formAssociation)
-
-  override formDisabledCallback(disabled: boolean) {
-    this._formAssociation.setDisabled(disabled)
-    this._groupController.sync()
-  }
+    },
+    onDisabledChange: () => this._groupController.sync()
+  })
 
   override render() {
     return html`

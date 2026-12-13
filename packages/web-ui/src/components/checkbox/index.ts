@@ -10,7 +10,7 @@ import selectionControl from '@/assets/selection-control.css?inline'
 import type { WebUiSvgDrawLines } from '@/components/svg-draw-lines'
 import { codexCheck } from '@/icons'
 import { installPointerFocusSuppression } from '@/shared/focus/pointer-focus'
-import { FormAssociated, defineFormAssociation, FormAssociationController } from '@/shared/form-association'
+import { FormAssociated, FormAssociationController } from '@/shared/form-association'
 import { defineGroupManaged, selectionGroupContextKey, type SelectionGroupContext } from '@/shared/group-management'
 import { LabelEmptinessController } from '@/shared/label-emptiness'
 import { parseDuration } from '@/shared/theme/duration'
@@ -71,8 +71,7 @@ export class WebUiCheckbox extends FormAssociated(LitElement) {
     return this._groupManagement.getContext() !== undefined
   }
 
-  private readonly _formAssociation = defineFormAssociation<boolean>({
-    host: this,
+  private readonly _formAssociation = new FormAssociationController<boolean>(this, {
     initialize: () => {
       if (this.hasAttribute('checked')) this._checked = true
     },
@@ -87,9 +86,7 @@ export class WebUiCheckbox extends FormAssociated(LitElement) {
     },
     isStateManaged: () => this._isManagedByGroup,
     syncValidity: () => this._syncValidity()
-  }).make()
-
-  private readonly _formAssociationController = new FormAssociationController(this, this._formAssociation)
+  })
 
   private readonly _labelEmptiness = new LabelEmptinessController(this, '.wui-checkbox-label', empty => {
     this._labelEmpty = empty

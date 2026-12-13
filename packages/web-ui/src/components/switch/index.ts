@@ -8,7 +8,7 @@ import { styleMap } from 'lit/directives/style-map.js'
 import glass from '@/classes/glass.css?inline'
 import { lucideLoaderCircle } from '@/icons'
 import { installPointerFocusSuppression } from '@/shared/focus/pointer-focus'
-import { FormAssociated, defineFormAssociation, FormAssociationController } from '@/shared/form-association'
+import { FormAssociated, FormAssociationController } from '@/shared/form-association'
 import { attachDragGesture, type DragGestureHandle } from '@/shared/gesture/drag-gesture'
 import { clamp, normalizeProgress } from '@/shared/gesture/physics'
 import { LabelEmptinessController } from '@/shared/label-emptiness'
@@ -102,8 +102,7 @@ export class WebUiSwitch extends FormAssociated(LitElement) {
     return this.disabled || this._formAssociation.isFormDisabled()
   }
 
-  private readonly _formAssociation = defineFormAssociation<boolean>({
-    host: this,
+  private readonly _formAssociation = new FormAssociationController<boolean>(this, {
     initialize: () => {
       if (this.hasAttribute('checked')) this._checked = true
     },
@@ -117,9 +116,7 @@ export class WebUiSwitch extends FormAssociated(LitElement) {
       if (typeof state === 'string') this.checked = state === 'true'
     },
     syncValidity: () => this._syncValidity()
-  }).make()
-
-  private readonly _formAssociationController = new FormAssociationController(this, this._formAssociation)
+  })
 
   private readonly _labelEmptiness = new LabelEmptinessController(this, '.wui-switch-label', empty => {
     this._labelEmpty = empty

@@ -4,7 +4,7 @@ import { classMap } from 'lit/directives/class-map.js'
 
 import selectionControl from '@/assets/selection-control.css?inline'
 import { installPointerFocusSuppression } from '@/shared/focus/pointer-focus'
-import { FormAssociated, defineFormAssociation, FormAssociationController } from '@/shared/form-association'
+import { FormAssociated, FormAssociationController } from '@/shared/form-association'
 import {
   defineGroupManaged,
   GROUP_MEMBER_DISABLED_CHANGE_EVENT,
@@ -65,8 +65,7 @@ export class WebUiRadio extends FormAssociated(LitElement) {
     return this._groupManagement.getContext()?.rovingTabStop === true
   }
 
-  private readonly _formAssociation = defineFormAssociation<boolean>({
-    host: this,
+  private readonly _formAssociation = new FormAssociationController<boolean>(this, {
     initialize: () => {
       if (this.hasAttribute('checked')) this._checked = true
     },
@@ -81,9 +80,7 @@ export class WebUiRadio extends FormAssociated(LitElement) {
     },
     isStateManaged: () => this._isManagedByGroup,
     syncValidity: () => this._syncValidity()
-  }).make()
-
-  private readonly _formAssociationController = new FormAssociationController(this, this._formAssociation)
+  })
 
   override focus(options?: FocusOptions): void {
     if (this._isDisabled) return

@@ -9,13 +9,8 @@ import { styleMap } from 'lit/directives/style-map.js'
 
 import glass from '@/classes/glass.css?inline'
 import { jamCloseCircleF } from '@/icons'
-import { type FieldVariant, normalizeFieldVariant, syncFieldVariantAttribute } from '@/shared/field-variant'
-import {
-  FormAssociated,
-  defineFormAssociation,
-  forwardInputValidity,
-  FormAssociationController
-} from '@/shared/form-association'
+import { type FieldVariant, setFieldVariant } from '@/shared/field-variant'
+import { FormAssociated, FormAssociationController, forwardInputValidity } from '@/shared/form-association'
 import { createFieldId } from '@/shared/form-association/field-id'
 import { resolveBuiltinLabel } from '@/shared/locale/builtin-labels'
 import { scrollbarStyle } from '@/shared/scrollbar'
@@ -40,13 +35,9 @@ export class WebUiTextarea extends FormAssociated(LitElement) {
     return this._variant
   }
   set variant(v: string) {
-    const normalized = normalizeFieldVariant(v)
-    if (this._variant !== normalized) {
-      const old = this._variant
-      this._variant = normalized
-      this.requestUpdate('variant', old)
-    }
-    syncFieldVariantAttribute(this, v, normalized)
+    setFieldVariant(this, this._variant, v, next => {
+      this._variant = next
+    })
   }
   private _variant: FieldVariant = 'glass'
   @property({ type: Number, reflect: true }) rows = 3
@@ -83,8 +74,7 @@ export class WebUiTextarea extends FormAssociated(LitElement) {
     return this.disabled || this._formAssociation.isFormDisabled()
   }
 
-  private readonly _formAssociation = defineFormAssociation<string>({
-    host: this,
+  private readonly _formAssociation = new FormAssociationController<string>(this, {
     getState: () => this._value,
     setState: value => {
       this.value = value
@@ -94,10 +84,9 @@ export class WebUiTextarea extends FormAssociated(LitElement) {
     restoreState: state => {
       if (typeof state === 'string') this.value = state
     },
-    syncValidity: () => this._syncValidity()
-  }).make()
-
-  private readonly _formAssociationController = new FormAssociationController(this, this._formAssociation)
+    syncValidity: () => this._syncValidity(),
+    reflectFormDisabled: true
+  })
 
   override disconnectedCallback() {
     super.disconnectedCallback()
