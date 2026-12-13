@@ -77,6 +77,7 @@
 ## 覆盖度诚实与输出契约
 
 - 整份答复必须是纯 JSON：第一个字符是 `{`，最后一个字符是 `}`，不要输出推理标签块、markdown 代码围栏或任何额外文字。
+- **输出语言（简体中文）**：所有自然语言说明字段（`summary`、`findings[].problem`、`findings[].suggestion`、`advisory[].note`、`prior_resolutions[].evidence` 以及 `coverage.uncovered` 中的原因说明）**必须统一使用简体中文**，无论 PR 标题/正文、diff、代码注释或历史 finding 是英文还是中文（代码标识符、文件路径、命令行、报错原文与专有名词保持原样）。
 - `summary` 用一到两句概括本次改动内容与总体结论，非空，描述的是代码本身而非你的审查过程。
 - `coverage.inspected`：
   - **凡载荷中已提供「完整 diff」且你实际审查过的 `changed_paths` 文件，必须将其原始相对路径写入 `coverage.inspected`**（diff 非空时，`findings` 与 `coverage.inspected` 不得同时为空，否则会被 `missing_coverage` 判红作废）；

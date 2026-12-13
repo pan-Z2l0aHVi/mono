@@ -19,7 +19,7 @@
         },
         "uncovered": {
           "type": "array",
-          "description": "Changed areas you could not judge, each written as path or path:line followed by the reason. An empty array claims every changed hunk was reviewed. A non-empty array is a valid way to close a large review and does not void the conclusion, provided inspected reflects files actually read, but every entry must be rechecked by a human.",
+          "description": "Changed areas you could not judge, each written as path or path:line followed by the reason. An empty array claims every changed hunk was reviewed. A non-empty array is a valid way to close a large review and does not void the conclusion, provided inspected reflects files actually read, but every entry must be rechecked by a human. Write in Simplified Chinese (keep code identifiers, paths, and literals as-is).",
           "items": {
             "type": "string"
           }
@@ -34,9 +34,16 @@
         "additionalProperties": false,
         "required": ["index", "resolved", "evidence"],
         "properties": {
-          "index": { "type": "integer" },
-          "resolved": { "type": "boolean" },
-          "evidence": { "type": "string" }
+          "index": {
+            "type": "integer"
+          },
+          "resolved": {
+            "type": "boolean"
+          },
+          "evidence": {
+            "type": "string",
+            "description": "Non-empty explanation proving whether the prior finding is resolved. Write in Simplified Chinese (keep code identifiers, paths, and literals as-is)."
+          }
         }
       }
     },
@@ -63,11 +70,11 @@
           },
           "problem": {
             "type": "string",
-            "description": "The concrete defect or risk, stated as observable behaviour rather than preference."
+            "description": "The concrete defect or risk, stated as observable behaviour rather than preference. Write in Simplified Chinese (keep code identifiers, paths, and literals as-is)."
           },
           "suggestion": {
             "type": "string",
-            "description": "The smallest change that removes the problem."
+            "description": "The smallest change that removes the problem. Write in Simplified Chinese (keep code identifiers, paths, and literals as-is)."
           }
         }
       }
@@ -95,14 +102,14 @@
           },
           "note": {
             "type": "string",
-            "description": "Concise, concrete non-blocking observation and optional refactoring or scope note."
+            "description": "Concise, concrete non-blocking observation and optional refactoring or scope note. Write in Simplified Chinese (keep code identifiers, paths, and literals as-is)."
           }
         }
       }
     },
     "summary": {
       "type": "string",
-      "description": "One or two sentences that state what the change does and the overall conclusion."
+      "description": "One or two sentences that state what the change does and the overall conclusion. Write in Simplified Chinese (keep code identifiers, paths, and literals as-is)."
     }
   }
 }

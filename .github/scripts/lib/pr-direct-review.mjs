@@ -2451,7 +2451,7 @@ export async function runDirectReview({
       role: 'user',
       content:
         `${contextResult.markdown}\n\n` +
-        '现在进入 Turn 2 终审阶段：请结合上方主载荷与本批代查结果，直接输出符合最终结论 Schema 的纯 JSON（不得再请求补充上下文）。'
+        '现在进入 Turn 2 终审阶段：请结合上方主载荷与本批代查结果，直接输出符合最终结论 Schema 的纯 JSON（不得再请求补充上下文，所有自然语言说明字段均须使用简体中文）。'
     }
   ]
 

@@ -2127,6 +2127,55 @@ const jsonResponse = (payload, status = 200) => ({
   assert.match(directPrompt, /ignore/)
   assert.match(directPrompt, /@greypan\/interweave-frontend[\s\S]*@greypan\/interweave/)
 
+  // 3.5b review-direct.md 与双 Schema 必须显式约束所有自然语言输出字段统一使用简体中文，防止英文 PR/增量复审语言漂移
+  assert.match(directPrompt, /输出语言（简体中文）/)
+  assert.match(directPrompt, /必须统一使用简体中文/)
+  for (const field of [
+    'summary',
+    'findings[].problem',
+    'findings[].suggestion',
+    'advisory[].note',
+    'prior_resolutions[].evidence',
+    'coverage.uncovered'
+  ]) {
+    assert.ok(directPrompt.includes(field), `review-direct.md must constrain output language for ${field}`)
+  }
+  for (const [label, schemaObj] of [
+    ['final', finalSchema],
+    ['turn1', turn1Schema]
+  ]) {
+    assert.match(
+      schemaObj.properties.summary.description,
+      /Simplified Chinese/,
+      `${label} summary must specify Simplified Chinese`
+    )
+    assert.match(
+      schemaObj.properties.coverage.properties.uncovered.description,
+      /Simplified Chinese/,
+      `${label} uncovered must specify Simplified Chinese`
+    )
+    assert.match(
+      schemaObj.properties.prior_resolutions.items.properties.evidence.description,
+      /Simplified Chinese/,
+      `${label} evidence must specify Simplified Chinese`
+    )
+    assert.match(
+      schemaObj.properties.findings.items.properties.problem.description,
+      /Simplified Chinese/,
+      `${label} problem must specify Simplified Chinese`
+    )
+    assert.match(
+      schemaObj.properties.findings.items.properties.suggestion.description,
+      /Simplified Chinese/,
+      `${label} suggestion must specify Simplified Chinese`
+    )
+    assert.match(
+      schemaObj.properties.advisory.items.properties.note.description,
+      /Simplified Chinese/,
+      `${label} note must specify Simplified Chinese`
+    )
+  }
+
   // 3.6 流式空闲超时与单轮硬上限默认预算校验
   assert.equal(DIRECT_HTTP_TIMEOUT_MS, 600_000)
   assert.equal(DIRECT_STREAM_IDLE_TIMEOUT_MS, 120_000)
