@@ -11,10 +11,10 @@ import glass from '@/classes/glass.css?inline'
 import glow from '@/classes/glow.css?inline'
 import selection from '@/classes/selection.css?inline'
 import { iconmindSidebarOutlineRegular } from '@/icons'
-import { attachDragGesture, clamp, type DragGestureHandle } from '@/shared/gesture'
 import { resolveBuiltinLabelSet } from '@/shared/locale/builtin-labels'
 import { defineVisibleAreaTracker, VisibleAreaController } from '@/shared/visible-area'
 
+import { SidebarResizer } from './sidebar-resizer'
 import style from './style.css?inline'
 
 /**
@@ -171,173 +171,36 @@ export class WebUiLayout extends LitElement {
     this._emitSidebarOpenChange(e.detail.open)
   }
 
-  private _resizeGesture: DragGestureHandle | null = null
-  private _resizeStartWidth = 0
-  private _lastResizeAria: { min: number; max: number; now: number } | null = null
   // 拖拽中的临时宽度；由 render 的 styleMap 统一写入，避免与 Lit 样式管理竞争。
   @state() private _resizeWidth: string | null = null
 
-  private _parsePx(value: string, fallback: number): number {
-    const parsed = Number.parseFloat(value)
-    return Number.isFinite(parsed) ? parsed : fallback
-  }
-
-  private _resolveSidebarMinWidth(): number {
-    return this.sidebarMinWidth
-      ? this._parsePx(this.sidebarMinWidth, this._parsePx(this.collapsedWidth, 68))
-      : this._parsePx(this.collapsedWidth, 68)
-  }
-
-  private _resolveSidebarMaxWidth(): number {
-    // 组件内置硬上限：Sidebar 最多占视口一半（无需调用方设置）。
-    // 调用方 sidebar-max-width 在该上限内生效，防止拖拽占据整个视口。
-    const halfViewport = Math.floor(window.innerWidth / 2)
-    const configured = this.sidebarMaxWidth ? this._parsePx(this.sidebarMaxWidth, halfViewport) : halfViewport
-    const upper = Math.min(configured, halfViewport)
-    return Math.max(upper, this._resolveSidebarMinWidth())
-  }
-
-  private _resolveResizeAria(): { min: number; max: number; now: number } {
-    const min = Math.round(this._resolveSidebarMinWidth())
-    const max = Math.max(min, Math.round(this._resolveSidebarMaxWidth()))
-
-    let rawNow: number
-    if (this._resizeWidth !== null) {
-      rawNow = this._parsePx(this._resizeWidth, min)
-    } else {
-      const pxMatch = /^\s*(\d+(?:\.\d+)?)px\s*$/i.exec(this.sidebarWidth)
-      if (pxMatch) {
-        rawNow = Number.parseFloat(pxMatch[1]!)
-      } else {
-        const aside = this.renderRoot.querySelector('aside')
-        rawNow = aside
-          ? this._parsePx(window.getComputedStyle(aside).width, min)
-          : this._parsePx(this.sidebarWidth, min)
-      }
+  private readonly _sidebarResizer = new SidebarResizer({
+    host: this,
+    getAside: () => this.renderRoot.querySelector('aside'),
+    onResizeWidthChange: width => {
+      this._resizeWidth = width
+    },
+    onWidthCommit: width => {
+      this.dispatchEvent(
+        new CustomEvent('sidebar-width-change', {
+          detail: { width },
+          bubbles: true,
+          composed: true
+        })
+      )
     }
-
-    const now = Math.round(clamp(rawNow, min, max))
-    return { min, max, now }
-  }
-
-  private _syncResizeAria() {
-    if (!this.sidebarResizable || this.sidebarCollapsed || this.mobile) return
-    const next = this._resolveResizeAria()
-    if (
-      this._lastResizeAria &&
-      this._lastResizeAria.min === next.min &&
-      this._lastResizeAria.max === next.max &&
-      this._lastResizeAria.now === next.now
-    ) {
-      return
-    }
-    this.requestUpdate()
-  }
+  })
 
   private _handleResizeFocus() {
-    this._syncResizeAria()
-  }
-
-  private _isResizing(): boolean {
-    return this._resizeGesture?.isDragging() ?? false
+    this._sidebarResizer.handleFocus()
   }
 
   private _handleResizePointerDown(e: PointerEvent) {
-    if (!this.sidebarResizable || this.sidebarCollapsed || this.mobile || this._isResizing()) return
-    // jsdom 等环境的 PointerEvent 可能缺失 isPrimary，仅在明确为 false（多点触控副指针）时拒绝。
-    if (Object.is(e.isPrimary, false)) return
-
-    const aside = this.renderRoot.querySelector('aside')
-    if (!aside) return
-
-    this._syncResizeAria()
-
-    // 拖拽起点以 computed width 为准，保证零位移松手不会派发陈旧宽度。
-    this._resizeStartWidth = this._parsePx(window.getComputedStyle(aside).width, this._parsePx(this.sidebarWidth, 240))
-    this._resizeWidth = null
-    aside.classList.add('is-resizing')
-
-    this._resizeGesture = attachDragGesture(e, {
-      axis: 'x',
-      onMove: info => {
-        // 向右拖增宽、向左拖收窄（handle 在右缘）；钳制在 [min, max] 与视口内。
-        const next = this._resizeStartWidth + info.deltaX
-        const clamped = clamp(next, this._resolveSidebarMinWidth(), this._resolveSidebarMaxWidth())
-        this._resizeWidth = `${Math.round(clamped)}px`
-      },
-      onEnd: () => {
-        // 零位移松手（点击而非拖拽）不视为调宽动作：按 cancel 语义静默收尾。
-        if (this._resizeWidth === null) {
-          this._resetActiveResize()
-          return
-        }
-        const width = this._resizeWidth
-        this._resetActiveResize()
-        // 受控契约：松手派发请求并交还 prop 管辖，由 Consumer 回写 sidebar-width。
-        this.dispatchEvent(
-          new CustomEvent('sidebar-width-change', {
-            detail: { width },
-            bubbles: true,
-            composed: true
-          })
-        )
-      },
-      onCancel: () => {
-        this._resetActiveResize()
-      }
-    })
+    this._sidebarResizer.handlePointerDown(e)
   }
 
-  // 终结进行中的拖拽：清手势状态、移除跟手 class，宽度过渡回 prop 管辖，不派发事件。
-  // pointer cancel、跨越移动端断点和切入 no-sidebar 时共用此收尾。
-  private _resetActiveResize() {
-    this._resizeGesture?.destroy()
-    this._resizeGesture = null
-    this.renderRoot.querySelector('aside')?.classList.remove('is-resizing')
-    this._resizeWidth = null
-  }
-
-  // 键盘调宽（WAI-ARIA splitter 模式）：方向键步进 16px（Shift 加速 64px），
-  // Home/End 直接到 min/max；每次有效按键立即派发 `sidebar-width-change` 交由
-  // 调用方受控回写与持久化，不滞留未提交的临时宽度。
   private _handleResizeKeydown(e: KeyboardEvent) {
-    if (!this.sidebarResizable || this.sidebarCollapsed || this.mobile || this._isResizing()) return
-
-    this._syncResizeAria()
-    const min = this._resolveSidebarMinWidth()
-    const max = this._resolveSidebarMaxWidth()
-    const aside = this.renderRoot.querySelector('aside')
-    // 优先读取受控像素 prop，避免连续按键时读到 CSS width 过渡动画中间值；
-    // 非 px 表达式（如百分比/clamp）回退到 computed width。
-    const pxMatch = /^\s*(\d+(?:\.\d+)?)px\s*$/i.exec(this.sidebarWidth)
-    const current = pxMatch
-      ? Number.parseFloat(pxMatch[1])
-      : this._parsePx(aside ? window.getComputedStyle(aside).width : this.sidebarWidth, min)
-    const step = e.shiftKey ? 64 : 16
-    let next: number
-
-    switch (e.key) {
-      case 'ArrowLeft':
-        next = clamp(current - step, min, max)
-        break
-      case 'ArrowRight':
-        next = clamp(current + step, min, max)
-        break
-      case 'Home':
-        next = min
-        break
-      case 'End':
-        next = max
-        break
-      default:
-        return
-    }
-    e.preventDefault()
-    const rounded = Math.round(next)
-    if (rounded === Math.round(current)) return
-    this.dispatchEvent(
-      new CustomEvent('sidebar-width-change', { detail: { width: `${rounded}px` }, bubbles: true, composed: true })
-    )
+    this._sidebarResizer.handleKeydown(e)
   }
 
   override connectedCallback() {
@@ -349,12 +212,12 @@ export class WebUiLayout extends LitElement {
 
   override disconnectedCallback() {
     super.disconnectedCallback()
-    this._resetActiveResize()
+    this._sidebarResizer.reset()
   }
 
   override firstUpdated() {
     this._syncBannerPresence()
-    this._syncResizeAria()
+    this._sidebarResizer.syncAria()
   }
 
   private _onBannerSlotChange() {
@@ -381,7 +244,7 @@ export class WebUiLayout extends LitElement {
   protected override willUpdate(changed: PropertyValues) {
     super.willUpdate(changed)
     if ((changed.has('noSidebar') && this.noSidebar) || (changed.has('mobile') && this.mobile))
-      this._resetActiveResize()
+      this._sidebarResizer.reset()
   }
 
   override render() {
@@ -444,8 +307,8 @@ export class WebUiLayout extends LitElement {
       </div>
     `
 
-    const resizeAria = this.sidebarResizable && !this.sidebarCollapsed ? this._resolveResizeAria() : null
-    this._lastResizeAria = resizeAria
+    const resizeAria = this.sidebarResizable && !this.sidebarCollapsed ? this._sidebarResizer.resolveAria() : null
+    this._sidebarResizer.recordRenderedAria(resizeAria)
 
     const desktopLayout = html`
       <div class="layout-body">

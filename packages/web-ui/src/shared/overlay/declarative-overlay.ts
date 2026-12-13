@@ -6,9 +6,9 @@ import { dispatchOpenChangeEvent } from '@/shared/open-state'
 import { defineAnchoredPanel } from './anchored-panel'
 import { defineOpenOverlay } from './open-overlay'
 import type { OverlayOptions } from './overlay'
+import type { OverlayDelayHost } from './overlay-props'
 import type { OverlayPortal } from './portal'
 import { defineTriggerController } from './trigger-controller'
-import type { OverlayDelayHost } from './trigger-delay-props'
 
 export interface DeclarativeOverlayOptions {
   host: LitElement & OverlayDelayHost

@@ -14,6 +14,7 @@ import { FormAssociated, FormAssociationController, forwardInputValidity } from 
 import { createFieldId } from '@/shared/form-association/field-id'
 import { LabelledbyController } from '@/shared/labelledby-bridge'
 import { resolveBuiltinLabel } from '@/shared/locale/builtin-labels'
+import { observeResize } from '@/shared/resize-observer'
 import { scrollbarStyle } from '@/shared/scrollbar'
 
 import style from './style.css?inline'
@@ -56,7 +57,7 @@ export class WebUiTextarea extends FormAssociated(LitElement) {
   @state() private _hasSuffix = false
 
   private _textarea: HTMLTextAreaElement | null = null
-  private _resizeObserver: ResizeObserver | null = null
+  private _unobserveResize: (() => void) | null = null
   private readonly _fieldId = createFieldId('web-ui-textarea')
   private readonly _labelledby = new LabelledbyController(this, {
     getIdRefs: () => this.ariaLabelledby,
@@ -157,20 +158,17 @@ export class WebUiTextarea extends FormAssociated(LitElement) {
 
   private _setupAutosize() {
     this._teardownAutosize()
-    if (typeof ResizeObserver === 'undefined') {
-      this._autosize()
-      return
+    if (this._textarea) {
+      this._unobserveResize = observeResize(this._textarea, () => {
+        this._autosize()
+      })
     }
-    this._resizeObserver = new ResizeObserver(() => {
-      this._autosize()
-    })
-    if (this._textarea) this._resizeObserver.observe(this._textarea)
     this._autosize()
   }
 
   private _teardownAutosize(resetHeight = false) {
-    this._resizeObserver?.disconnect()
-    this._resizeObserver = null
+    this._unobserveResize?.()
+    this._unobserveResize = null
     if (resetHeight) this._textarea?.style.removeProperty('height')
   }
 

@@ -1,8 +1,8 @@
 import type { Placement } from '@floating-ui/dom'
 
 import type { WebUiOption } from '@/components/option'
+import type { OverlayDelayHost } from '@/shared/overlay/overlay-props'
 import type { OverlayContainer, OverlayPortal } from '@/shared/overlay/portal'
-import type { OverlayDelayHost } from '@/shared/overlay/trigger-delay-props'
 
 import type { ComboboxNavigation } from './navigation'
 
