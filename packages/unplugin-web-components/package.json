@@ -3,10 +3,34 @@
   "version": "1.5.3",
   "description": "Unplugin for web components auto-import",
   "license": "MIT",
+  "author": {
+    "name": "grey",
+    "email": "qq1350210100@gmail.com",
+    "url": "https://github.com/pan-Z2l0aHVi"
+  },
+  "homepage": "https://pan-z2l0ahvi.github.io/mono/dev-kit-demo/unplugin-web-components/getting-started",
+  "bugs": {
+    "url": "https://github.com/pan-Z2l0aHVi/mono/issues"
+  },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/pan-Z2l0aHVi/mono.git"
+    "url": "git+https://github.com/pan-Z2l0aHVi/mono.git",
+    "directory": "packages/unplugin-web-components"
   },
+  "keywords": [
+    "unplugin",
+    "web-components",
+    "custom-elements",
+    "auto-import",
+    "vite",
+    "vite-plugin",
+    "webpack",
+    "webpack-plugin",
+    "react",
+    "vue",
+    "lit",
+    "tree-shaking"
+  ],
   "type": "module",
   "files": [
     "dist"

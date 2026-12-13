@@ -3,9 +3,19 @@
   "version": "1.1.0",
   "description": "Framework-agnostic same-origin iframe codeblock sandbox: core protocol, host SDK, client runtime, and Vite plugin",
   "license": "MIT",
+  "author": {
+    "name": "grey",
+    "email": "qq1350210100@gmail.com",
+    "url": "https://github.com/pan-Z2l0aHVi"
+  },
+  "homepage": "https://pan-z2l0ahvi.github.io/mono/dev-kit-demo/codeblock-sandbox/getting-started",
+  "bugs": {
+    "url": "https://github.com/pan-Z2l0aHVi/mono/issues"
+  },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/pan-Z2l0aHVi/mono.git"
+    "url": "git+https://github.com/pan-Z2l0aHVi/mono.git",
+    "directory": "packages/codeblock-sandbox"
   },
   "keywords": [
     "sandbox",
@@ -13,7 +23,11 @@
     "codeblock",
     "vite",
     "vite-plugin",
-    "docs"
+    "docs",
+    "playground",
+    "live-demo",
+    "typescript",
+    "esm"
   ],
   "type": "module",
   "files": [

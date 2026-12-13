@@ -3,10 +3,33 @@
   "version": "3.1.3",
   "description": "Browser utility functions",
   "license": "MIT",
+  "author": {
+    "name": "grey",
+    "email": "qq1350210100@gmail.com",
+    "url": "https://github.com/pan-Z2l0aHVi"
+  },
+  "homepage": "https://pan-z2l0ahvi.github.io/mono/dev-kit-demo/browser-kit/getting-started",
+  "bugs": {
+    "url": "https://github.com/pan-Z2l0aHVi/mono/issues"
+  },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/pan-Z2l0aHVi/mono.git"
+    "url": "git+https://github.com/pan-Z2l0aHVi/mono.git",
+    "directory": "packages/browser-kit"
   },
+  "keywords": [
+    "browser",
+    "dom",
+    "storage",
+    "localstorage",
+    "telemetry",
+    "tracker",
+    "clipboard",
+    "history",
+    "typescript",
+    "utilities",
+    "esm"
+  ],
   "type": "module",
   "files": [
     "dist"

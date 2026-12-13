@@ -3,10 +3,33 @@
   "version": "16.4.0",
   "description": "Lit-based web components for React, Vue, and vanilla JS",
   "license": "MIT",
+  "author": {
+    "name": "grey",
+    "email": "qq1350210100@gmail.com",
+    "url": "https://github.com/pan-Z2l0aHVi"
+  },
+  "homepage": "https://pan-z2l0ahvi.github.io/mono/react-web-ui-demo",
+  "bugs": {
+    "url": "https://github.com/pan-Z2l0aHVi/mono/issues"
+  },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/pan-Z2l0aHVi/mono.git"
+    "url": "git+https://github.com/pan-Z2l0aHVi/mono.git",
+    "directory": "packages/web-ui"
   },
+  "keywords": [
+    "web-components",
+    "lit",
+    "custom-elements",
+    "ui",
+    "ui-components",
+    "component-library",
+    "design-system",
+    "react",
+    "vue",
+    "typescript",
+    "vite"
+  ],
   "type": "module",
   "files": [
     "dist"
