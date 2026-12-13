@@ -6,12 +6,11 @@
 
 `defineTracker` 返回 `@greypan/js-kit` 的插件构建器。通过 `.use()` 逐层叠加插件，最后调用 `.make()` 生成实例。
 
-每个插件只声明自己依赖的能力切片（`track`、`flush`、`pause`、`resume`、`stop`），因此**注册顺序有明确要求**：
+插件通过核心的受控内部钩子接入，因此 **`.use()` 注册顺序完全无关**：
 
-1. 以 `defineTracker(options)` 为起点，提供基础的 `track()`、`flush()`、`pause()`、`resume()` 与 `localStorage` 持久化。
-2. 需要批量聚合时，紧接着注册 `defineBatchTrack()`。它会覆写 `track()` 与 `flush()`，让上游调用进入批量缓冲，且 `flush()` 会先冲刷批量定时器再冲刷核心队列。
-3. 把 `defineOfflineRestore()`、`defineLastWords()`、`definePageErrors()` 注册在 `defineBatchTrack()` 之后。这样页面退出时 `defineLastWords()` 会先清空批量缓冲，而 `definePageErrors()` 捕获的异常也会进入批量通道。
-4. 销毁实例时调用 `tracker.stop()`。所有注册了全局监听的插件都会把清理逻辑自动串联到 `stop()` 中，与注册顺序无关。
+1. 以 `defineTracker(options)` 为起点，提供基础的 `track()`、`flush()`、`pause()`、`resume()`、`stop(options?)` 与 `localStorage` 持久化。
+2. 按任意顺序组合 `defineBatchTrack()`、`defineOfflineRestore()`、`defineLastWords()`、`definePageErrors()`。无论注册先后，`defineLastWords()` 都会先清空批量缓冲再冲刷核心队列，`definePageErrors()` 捕获的异常也都会进入批量通道。
+3. 销毁实例时调用 `tracker.stop()`，可同步取消批量定时器、释放全部监听器、暂停队列并将缓冲数据安全落盘（零网络请求）；如需在停止前发送完积压数据，调用 `await tracker.stop({ flush: true })`。
 
 ## 推荐完整组合
 
@@ -75,7 +74,7 @@ const tracker = defineTracker({
     definePageErrors({
       maxErrors: 20,
       dedupeWindowMs: 5_000,
-      metadata: () => ({ route: location.pathname })
+      metadata: () => ({ app: 'web', route: location.pathname })
     })
   )
   .make()
@@ -91,13 +90,14 @@ tracker.stop()
 核心队列插件。默认把待发送数据持久化到 `localStorage`（键名为 `tracker:queue:<persistenceKey>`），并通过 `beaconTransport` 发送。
 
 - **默认传输（`beaconTransport`）。** 优先调用 `navigator.sendBeacon(url, JSON.stringify(data))`；浏览器拒绝排队时降级为 `fetch(url, { method: 'POST', keepalive: true, mode: 'no-cors', body })`。两条通道均以 `text/plain` 发送 JSON 字符串，避免跨域预检。
-- **`transform` 必须幂等。** `defineBatchTrack` 估算体积时会调用一次 `transform`，实际发送前还会再调用一次。不要在 `transform` 中修改原对象，也不要生成随调用变化的随机值。
+- **`transform` 必须幂等。** 不要在 `transform` 中修改原对象，也不要生成随调用变化的随机值。
 - **受限存储降级。** 当 `localStorage` 抛出 `SecurityError` 或配额错误时，Tracker 会降级为内存模式继续工作，不会让 `track()` 抛错。
+- **三态生命周期 `stop(options?)`。** 默认 `stop()` 同步取消批量定时器、释放监听器、暂停队列并将未发送缓冲落盘后冻结持久化（不发网络请求）；`await stop({ flush: true })` 会先冲刷并等待发送完成后再暂停并冻结持久化。
 
 | 参数                 | 类型                                      | 默认值            | 说明                                                   |
 | -------------------- | ----------------------------------------- | ----------------- | ------------------------------------------------------ |
 | `url`                | `string`                                  | 必填              | `beaconTransport` 默认使用的上报地址                   |
-| `transform`          | `(data: object) => object`                | 原样返回          | 发送与体积估算前执行的幂等载荷变换                     |
+| `transform`          | `(data: object) => object`                | 原样返回          | 发送前执行的幂等载荷变换                               |
 | `transport`          | `(item: object) => Promise<void> \| void` | `beaconTransport` | 自定义单条传输函数；reject 时保留条目等待重试          |
 | `persistenceKey`     | `string`                                  | `options.url`     | 持久化键后缀，用于隔离同源下的多个 Tracker             |
 | `disablePersistence` | `boolean`                                 | `false`           | 为 `true` 时关闭 `localStorage` 持久化，仅使用内存队列 |
@@ -107,13 +107,17 @@ tracker.stop()
 把多次 `track(data, batchDelay?)` 调用按时间窗口聚合为数组后统一发送。
 
 - 即使窗口内只有一条数据，也会包装为单元素数组（`object[]`），保证后端接收结构一致。
-- 当单批体积超过 `maxBatchKB` 时，递归二分拆分成多个批次。单条本身超出上限时无法继续拆分，按原样尽力发送。
-- 单次调用传入 `batchDelay <= 0`（如 `tracker.track(data, 0)`）可绕过批量窗口直接发送。
+- 采用单次遍历预序列化，自动隔离循环引用/`BigInt` 等脏条目（通过 `onDrop` 通知，不连累同批合法事件），并按 `maxBatchSize` 与 `maxBatchKB` 线性切分。
+- 单条本身超出 `maxBatchKB` 时默认仍按原样尽力发送；可传入 `dropOversized: true` 显式丢弃并触发 `onDrop`。
+- 单次调用传入 `batchDelay <= 0`（如 `tracker.track(data, 0)`）可绕过批量窗口直接发送裸对象。
 
-| 参数                | 类型     | 默认值 | 说明                                                                  |
-| ------------------- | -------- | ------ | --------------------------------------------------------------------- |
-| `defaultBatchDelay` | `number` | `500`  | 默认批量等待窗口（毫秒）                                              |
-| `maxBatchKB`        | `number` | `64`   | 单批体积目标上限（KB，对应 `sendBeacon` / `keepalive` 的 64 KB 限制） |
+| 参数                | 类型                                                                      | 默认值      | 说明                                                                  |
+| ------------------- | ------------------------------------------------------------------------- | ----------- | --------------------------------------------------------------------- |
+| `defaultBatchDelay` | `number`                                                                  | `500`       | 默认批量等待窗口（毫秒）                                              |
+| `maxBatchKB`        | `number`                                                                  | `64`        | 单批体积目标上限（KB，对应 `sendBeacon` / `keepalive` 的 64 KB 限制） |
+| `maxBatchSize`      | `number`                                                                  | `2000`      | 单批最大条数                                                          |
+| `dropOversized`     | `boolean`                                                                 | `false`     | 单条超出 `maxBatchKB` 时是否丢弃而非尽力发送                          |
+| `onDrop`            | `(item: object, reason: 'unserializable' \| 'oversized', error?) => void` | `undefined` | 条目被丢弃时的回调                                                    |
 
 ### 离线恢复插件：defineOfflineRestore
 
@@ -125,30 +129,32 @@ tracker.stop()
 
 ### 页面错误采集插件：definePageErrors
 
-监听 `window` 的 `error` 与 `unhandledrejection` 事件，并复用当前组合后的 `ctx.track()` 上报。不采集静态资源加载失败、`console.error` 或已被框架捕获的错误。
+监听 `window` 的 `error` 与 `unhandledrejection` 事件，并复用当前组合后的 `ctx.track()` 上报。内置同步重入保护，不采集静态资源加载失败、`console.error` 或已被框架捕获的错误。
 
-| 参数               | 类型                       | 默认值      | 说明                                          |
-| ------------------ | -------------------------- | ----------- | --------------------------------------------- |
-| `maxErrors`        | `number`                   | `20`        | 单次页面生命周期内最多上报的错误条数          |
-| `dedupeWindowMs`   | `number`                   | `5000`      | 相同错误签名的去重时间窗口（`<= 0` 关闭去重） |
-| `maxMessageLength` | `number`                   | `1000`      | `error.message` 的最大截断长度                |
-| `maxStackLength`   | `number`                   | `8000`      | `error.stack` 的最大截断长度                  |
-| `metadata`         | `object \| (() => object)` | `undefined` | 每次上报附带的额外上下文；不会覆盖标准字段    |
+| 参数               | 类型                       | 默认值      | 说明                                                           |
+| ------------------ | -------------------------- | ----------- | -------------------------------------------------------------- |
+| `maxErrors`        | `number`                   | `20`        | 单次页面生命周期内最多上报的错误条数                           |
+| `dedupeWindowMs`   | `number`                   | `5000`      | 相同错误签名的去重时间窗口（`<= 0` 关闭去重）                  |
+| `maxMessageLength` | `number`                   | `1000`      | `error.message` 的最大截断长度                                 |
+| `maxStackLength`   | `number`                   | `8000`      | `error.stack` 的最大截断长度                                   |
+| `metadata`         | `object \| (() => object)` | `undefined` | 每次上报扁平合入 `payload` 的额外上下文；不会覆盖 `error` 字段 |
 
-上报的页面错误载荷结构如下：
+上报的页面错误载荷遵循 `{ event, timestamp, payload }` 统一信封结构：
 
 ```ts
-type PageErrorPayload = {
+type PageErrorEvent = {
   event: 'page_error'
   timestamp: number
-  error: {
-    category: 'uncaught' | 'unhandled_rejection'
-    message: string
-    filename?: string
-    lineno?: number
-    colno?: number
-    stack?: string
+  payload: {
+    error: {
+      category: 'uncaught' | 'unhandled_rejection'
+      message: string
+      filename?: string
+      lineno?: number
+      colno?: number
+      stack?: string
+    }
+    [key: string]: unknown
   }
-  metadata?: object
 }
 ```

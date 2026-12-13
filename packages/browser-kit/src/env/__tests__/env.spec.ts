@@ -1,6 +1,56 @@
 import { describe, expect, it } from 'vite-plus/test'
 
 import { env } from '..'
+import { createEnv, type EnvHost } from '../detect'
+
+function makeBrowserHost(overrides: {
+  userAgent?: string
+  platform?: string
+  vendor?: string
+  maxTouchPoints?: number
+  ontouchstart?: unknown
+  inIframe?: boolean
+  throwOnTop?: boolean
+  standalone?: boolean
+  omitMatchMedia?: boolean
+}): EnvHost {
+  const nav = {
+    userAgent: overrides.userAgent ?? '',
+    platform: overrides.platform ?? '',
+    vendor: overrides.vendor ?? '',
+    maxTouchPoints: overrides.maxTouchPoints ?? 0
+  }
+
+  const win: NonNullable<EnvHost['window']> & { ontouchstart?: unknown } = {
+    navigator: nav
+  }
+  win.self = win
+  if (overrides.throwOnTop) {
+    Object.defineProperty(win, 'top', {
+      get() {
+        throw new DOMException('Blocked a frame with origin', 'SecurityError')
+      }
+    })
+  } else {
+    win.top = overrides.inIframe ? {} : win
+  }
+
+  if (!overrides.omitMatchMedia) {
+    win.matchMedia = (query: string) => ({
+      matches: Boolean(overrides.standalone) && /display-mode:\s*standalone/.test(query)
+    })
+  }
+
+  if ('ontouchstart' in overrides) {
+    win.ontouchstart = overrides.ontouchstart
+  }
+
+  return {
+    window: win,
+    document: {},
+    navigator: nav
+  }
+}
 
 describe('env 测试', () => {
   it('浏览器环境下 isBrowser 为真、isSsr 为假，两者互补', () => {
@@ -8,24 +58,13 @@ describe('env 测试', () => {
     expect(env.isSsr).toBe(false)
   })
 
-  /*
-   * 这对值被布局分支直接消费：同时为真会让两套布局同时生效，同时为假会一套都没有。
-   *
-   * 判据不写成 `expect(env.isMobile).toBe(!env.isDesktop)`：源码里 `isDesktop` 就是 `!isMobile`
-   * （index.ts:44-46），那条式子对任意 UA 恒成立，改坏移动判定也红不了。而 env 在模块作用域
-   * 快照 ua（见下面那条用例），运行中改写 navigator.userAgent 也拿不到第二个实例，于是这里
-   * 改为按本包 browser-mode 环境（桌面 Chromium）应该走的那一侧，把两个取值各判一次：移动
-   * 判定把测试 UA 认成移动设备、或 `isDesktop` 不等于移动判定的反面，都会在这里变红。
-   */
   it('桌面 Chromium 环境走桌面分支：isMobile 假、isDesktop 真', () => {
-    // 环境前提：这条用例判的是「桌面 UA 落桌面分支」，runner 一旦换成移动 UA 就该先在这里说清楚
     expect(navigator.userAgent).toMatch(/Chrome\/\d+/)
     expect(env.isMobile).toBe(false)
     expect(env.isDesktop).toBe(true)
   })
 
   it('getter 被解构后仍能求值，不依赖 this', () => {
-    // 消费方常写 `const { isMobile } = env`；getter 一旦改写成 this.xxx 就会在解构处抛错
     const { isDesktop, isWebview, isIos, isPWA } = env
     expect(typeof isDesktop).toBe('boolean')
     expect(typeof isWebview).toBe('boolean')
@@ -34,9 +73,6 @@ describe('env 测试', () => {
   })
 
   it('UA 派生的判断在模块加载时快照，之后改 userAgent 不影响结果', () => {
-    // env 在模块作用域捕获一次 ua 并据此定义全部 getter。改写 userAgent 之后
-    // isWeChat 仍按加载时的 UA 求值——这是快照语义，不是缺陷（同一页面生命周期内
-    // UA 不会变）。若改成实时读取，这条断言会红，且页面行为会在运行中漂移。
     const before = env.isWeChat
     const original = navigator.userAgent
 
@@ -50,9 +86,6 @@ describe('env 测试', () => {
   })
 
   it('isPWA 按当前 display-mode 实时求值', () => {
-    // 与 UA 快照不同，display-mode 用 matchMedia 实时查询，返回值本来就该跟着媒体查询走。
-    // 注入 matches 可翻转的 matchMedia stub，两次读取断言翻转生效：实现若像 ua 那样在
-    // 模块加载时快照 matches，stub 翻转后第二次读取仍是旧值，这里就会红。
     const original = window.matchMedia
     let standalone = false
     window.matchMedia = ((query: string) => ({
@@ -67,5 +100,102 @@ describe('env 测试', () => {
     } finally {
       window.matchMedia = original
     }
+  })
+
+  describe('createEnv 全平台与 SSR 矩阵', () => {
+    it('SSR 宿主（无 window/document/navigator，模拟 Node 20）全部 17 项安全求值不抛错', () => {
+      const ssr = createEnv({})
+      expect(ssr.isBrowser).toBe(false)
+      expect(ssr.isSsr).toBe(true)
+      expect(ssr.isDesktop).toBe(true)
+      expect(ssr.isMobile).toBe(false)
+      expect(ssr.isAndroid).toBe(false)
+      expect(ssr.isIos).toBe(false)
+      expect(ssr.isIpadOs).toBe(false)
+      expect(ssr.isWeChat).toBe(false)
+      expect(ssr.isAlipay).toBe(false)
+      expect(ssr.isDingTalk).toBe(false)
+      expect(ssr.isIframe).toBe(false)
+      expect(ssr.isPWA).toBe(false)
+      expect(ssr.isWebview).toBe(false)
+      expect(ssr.isTouchSupported).toBe(false)
+      expect(ssr.isChrome).toBe(false)
+      expect(ssr.isSafari).toBe(false)
+      expect(ssr.isFirefox).toBe(false)
+    })
+
+    it('准确识别 Android / iOS / iPadOS（含 MacIntel + maxTouchPoints > 1）', () => {
+      const android = createEnv(
+        makeBrowserHost({
+          userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36',
+          vendor: 'Google Inc.'
+        })
+      )
+      expect(android.isAndroid).toBe(true)
+      expect(android.isIos).toBe(false)
+      expect(android.isMobile).toBe(true)
+      expect(android.isDesktop).toBe(false)
+      expect(android.isChrome).toBe(true)
+      expect(android.isSafari).toBe(false)
+
+      const iphone = createEnv(
+        makeBrowserHost({
+          userAgent:
+            'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1',
+          vendor: 'Apple Computer, Inc.'
+        })
+      )
+      expect(iphone.isIos).toBe(true)
+      expect(iphone.isIpadOs).toBe(false)
+      expect(iphone.isSafari).toBe(true)
+      expect(iphone.isChrome).toBe(false)
+
+      const ipadDesktopUa = createEnv(
+        makeBrowserHost({
+          userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15',
+          platform: 'MacIntel',
+          maxTouchPoints: 5,
+          vendor: 'Apple Computer, Inc.'
+        })
+      )
+      expect(ipadDesktopUa.isIpadOs).toBe(true)
+      expect(ipadDesktopUa.isTouchSupported).toBe(true)
+    })
+
+    it('准确识别微信、支付宝、钉钉、WebView 与 Firefox', () => {
+      const wechat = createEnv(
+        makeBrowserHost({
+          userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) AppleWebKit/605.1.15 Mobile/15E148 MicroMessenger/8.0.40'
+        })
+      )
+      expect(wechat.isWeChat).toBe(true)
+      expect(wechat.isWebview).toBe(true)
+      expect(wechat.isAlipay).toBe(false)
+
+      const alipay = createEnv(makeBrowserHost({ userAgent: 'Mozilla/5.0 (Linux; Android 13; wv) AlipayClient/10.5' }))
+      expect(alipay.isAlipay).toBe(true)
+      expect(alipay.isWebview).toBe(true)
+
+      const dingtalk = createEnv(makeBrowserHost({ userAgent: 'Mozilla/5.0 DingTalk/7.0' }))
+      expect(dingtalk.isDingTalk).toBe(true)
+
+      const firefox = createEnv(
+        makeBrowserHost({ userAgent: 'Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0' })
+      )
+      expect(firefox.isFirefox).toBe(true)
+      expect(firefox.isChrome).toBe(false)
+    })
+
+    it('isIframe 处理同源、非 iframe 与跨域 SecurityError（返回 true）', () => {
+      expect(createEnv(makeBrowserHost({ inIframe: false })).isIframe).toBe(false)
+      expect(createEnv(makeBrowserHost({ inIframe: true })).isIframe).toBe(true)
+      expect(createEnv(makeBrowserHost({ throwOnTop: true })).isIframe).toBe(true)
+    })
+
+    it('isPWA 在缺失 window.matchMedia 时安全返回 false，且支持 ontouchstart 实时检测', () => {
+      const noMatchMedia = createEnv(makeBrowserHost({ omitMatchMedia: true, ontouchstart: null }))
+      expect(noMatchMedia.isPWA).toBe(false)
+      expect(noMatchMedia.isTouchSupported).toBe(true)
+    })
   })
 })

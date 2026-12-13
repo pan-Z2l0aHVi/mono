@@ -17,7 +17,7 @@ const tracker = defineTracker({
     definePageErrors({
       maxErrors: 20,
       dedupeWindowMs: 5_000,
-      metadata: () => ({ route: location.pathname })
+      metadata: () => ({ app: 'web', route: location.pathname })
     })
   )
   .make()

@@ -19,7 +19,6 @@ describe('tracker 插件监听器生命周期', () => {
       resume: vi.fn<() => void>(),
       flush: vi.fn<() => void>(),
       track: vi.fn<(data: object) => void>(),
-      computeDataSize: () => 0,
       stop: vi.fn<() => void>()
     }
     const base = definePlugin(() => ctx)

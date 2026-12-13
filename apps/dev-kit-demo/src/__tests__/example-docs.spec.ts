@@ -160,7 +160,7 @@ describe('docs frontmatter 与扩展名文档契约', () => {
     const targets = [
       path.join(jsKitDocsDir, 'plugin-system.md'),
       path.join(jsKitDocsDir, 'plugin-system.CN.md'),
-      ...['dom', 'env', 'file', 'history-nav', 'shortcut', 'storage', 'tracker'].flatMap(name => [
+      ...['dom', 'env', 'file', 'history-nav', 'storage', 'tracker'].flatMap(name => [
         path.join(browserKitDocsDir, `${name}.md`),
         path.join(browserKitDocsDir, `${name}.CN.md`)
       ])

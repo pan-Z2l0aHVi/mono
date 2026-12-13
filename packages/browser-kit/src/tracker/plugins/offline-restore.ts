@@ -6,16 +6,13 @@
 
 import { definePlugin, safeCall } from '@greypan/js-kit'
 
-import { on } from '@/shortcut'
-
 import type { PauseCapability } from '../capabilities'
-
-import { composeStop, type StopCapability } from './lifecycle'
+import { registerStop } from '../internal'
 
 export function defineOfflineRestore() {
-  return definePlugin((ctx: PauseCapability & Partial<StopCapability>) => {
+  return definePlugin((ctx: PauseCapability & Partial<{ stop(): void }>) => {
     // SSR / 非浏览器环境无 navigator 与 window，插件空转，避免 ReferenceError
-    if (typeof window === 'undefined') return { stop: composeStop(ctx.stop?.bind(ctx), () => {}) }
+    if (typeof window === 'undefined') return registerStop(ctx, () => {})
 
     if (!navigator.onLine) {
       ctx.pause()
@@ -24,9 +21,8 @@ export function defineOfflineRestore() {
     const controller = new AbortController()
     const { signal } = controller
 
-    on(window, 'offline', () => ctx.pause(), { signal })
-    on(
-      window,
+    window.addEventListener('offline', () => ctx.pause(), { signal })
+    window.addEventListener(
       'online',
       () =>
         safeCall(() => ctx.resume(), {
@@ -37,6 +33,6 @@ export function defineOfflineRestore() {
       { signal }
     )
 
-    return { stop: composeStop(ctx.stop?.bind(ctx), () => controller.abort()) }
+    return registerStop(ctx, () => controller.abort())
   })
 }

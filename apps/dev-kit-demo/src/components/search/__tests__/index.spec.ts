@@ -3,15 +3,15 @@ import type { WebUiInput } from '@greypan/web-ui'
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { nextTick } from 'vue'
-import { createMemoryHistory, createRouter } from 'vue-router'
+import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-router'
 import { routes } from 'vue-router/auto-routes'
 
 import Search from '../index.vue'
 
-async function mountOpenSearch() {
+async function mountOpenSearch(extraRoutes: RouteRecordRaw[] = []) {
   const router = createRouter({
     history: createMemoryHistory(),
-    routes
+    routes: [...routes, ...extraRoutes]
   })
   await router.push('/home')
   await router.isReady()
@@ -43,7 +43,13 @@ describe('dev-kit-demo 全局搜索', () => {
   })
 
   it('同名结果按包名分组展示，并高亮命中的文字片段 (#733)', async () => {
-    const { wrapper, root } = await mountOpenSearch()
+    const { wrapper, root } = await mountOpenSearch([
+      {
+        path: '/browser-kit/shortcut',
+        component: { template: '<div />' },
+        meta: { nav: { section: 'browser-kit', order: 80, label: 'shortcut' }, search: {} }
+      }
+    ])
     unmountCurrent = () => wrapper.unmount()
     await typeQuery(root, 'short')
 

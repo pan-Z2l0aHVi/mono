@@ -7,11 +7,8 @@
 
 import { definePlugin, safeCall } from '@greypan/js-kit'
 
-import { on } from '@/shortcut'
-
 import type { TrackCapability } from '../capabilities'
-
-import { composeStop, type StopCapability } from './lifecycle'
+import { registerStop } from '../internal'
 
 export type PageErrorCategory = 'uncaught' | 'unhandled_rejection'
 
@@ -24,11 +21,15 @@ export interface PageErrorDetail {
   stack?: string
 }
 
+export interface PageErrorPayload {
+  error: PageErrorDetail
+  [key: string]: unknown
+}
+
 export interface PageErrorEvent {
   event: 'page_error'
   timestamp: number
-  error: PageErrorDetail
-  metadata?: object
+  payload: PageErrorPayload
 }
 
 export type PageErrorMetadata = object | (() => object)
@@ -42,7 +43,7 @@ export interface PageErrorsOptions {
   maxMessageLength?: number
   /** stack 字符串的最大长度。 */
   maxStackLength?: number
-  /** 每次上报时求值的增强信息；不参与错误风暴保护的标准字段。 */
+  /** 每次上报时求值的增强信息；扁平合入 payload，不覆盖 error 或顶层标准字段。 */
   metadata?: PageErrorMetadata
 }
 
@@ -72,13 +73,13 @@ function rejectionMessage(reason: unknown): string {
   }
 }
 
-function resolveMetadata(options: PageErrorsOptions): object | undefined {
+function resolveMetadata(options: PageErrorsOptions): Record<string, unknown> | undefined {
   try {
     const metadata = options.metadata
     const value = typeof metadata === 'function' ? metadata() : metadata
     if (!isObject(value)) return undefined
     // 浅拷贝返回值，避免调用方后续修改对象影响已入队的错误事件。
-    return { ...value }
+    return { ...(value as Record<string, unknown>) }
   } catch {
     // metadata 是增强信息，失败时保留错误本体。
     return undefined
@@ -86,9 +87,9 @@ function resolveMetadata(options: PageErrorsOptions): object | undefined {
 }
 
 export function definePageErrors(options: PageErrorsOptions = {}) {
-  return definePlugin((ctx: TrackCapability & Partial<StopCapability>) => {
+  return definePlugin((ctx: TrackCapability & Partial<{ stop(): void }>) => {
     // SSR / 非浏览器环境没有全局错误事件；保持 stop() 契约一致，便于调用方无条件释放。
-    if (typeof window === 'undefined') return { stop: composeStop(ctx.stop?.bind(ctx), () => {}) }
+    if (typeof window === 'undefined') return registerStop(ctx, () => {})
 
     // 不展开 options：metadata 可能是 throwing getter，插件初始化不能因此失败。
     const config: typeof DEFAULT_OPTIONS = {
@@ -101,6 +102,7 @@ export function definePageErrors(options: PageErrorsOptions = {}) {
     const { signal } = controller
     const signatures = new Map<string, number>()
     let reportedCount = 0
+    let isReporting = false
 
     function pruneExpiredSignatures(timestamp: number) {
       if (config.dedupeWindowMs <= 0) return
@@ -120,26 +122,34 @@ export function definePageErrors(options: PageErrorsOptions = {}) {
     }
 
     function report(detail: PageErrorDetail, signature: string) {
-      const timestamp = Date.now()
-      pruneExpiredSignatures(timestamp)
-      if (!canReport(signature, timestamp)) return
+      // 同步重入保护：避免上报链路自身触发同步 error 事件导致递归风暴。
+      if (isReporting) return
+      isReporting = true
+      try {
+        const timestamp = Date.now()
+        pruneExpiredSignatures(timestamp)
+        if (!canReport(signature, timestamp)) return
 
-      if (config.dedupeWindowMs > 0) signatures.set(signature, timestamp)
-      reportedCount += 1
-      const payload: PageErrorEvent = {
-        event: 'page_error',
-        timestamp,
-        error: detail
+        if (config.dedupeWindowMs > 0) signatures.set(signature, timestamp)
+        reportedCount += 1
+        const metadata = resolveMetadata(options)
+        const eventPayload: PageErrorEvent = {
+          event: 'page_error',
+          timestamp,
+          payload: {
+            ...metadata,
+            error: detail
+          }
+        }
+
+        // track 的入队路径不应因异常产生新的全局错误；错误上报保持 best-effort。
+        safeCall(() => ctx.track(eventPayload))
+      } finally {
+        isReporting = false
       }
-      const metadata = resolveMetadata(options)
-      if (metadata) payload.metadata = metadata
-
-      // track 的入队路径不应因异常产生新的全局错误；错误上报保持 best-effort。
-      safeCall(() => ctx.track(payload))
     }
 
-    on(
-      window,
+    window.addEventListener(
       'error',
       event => {
         const source = event.error instanceof Error ? event.error : undefined
@@ -160,8 +170,7 @@ export function definePageErrors(options: PageErrorsOptions = {}) {
       { signal }
     )
 
-    on(
-      window,
+    window.addEventListener(
       'unhandledrejection',
       event => {
         const source = event.reason instanceof Error ? event.reason : undefined
@@ -176,8 +185,6 @@ export function definePageErrors(options: PageErrorsOptions = {}) {
       { signal }
     )
 
-    return {
-      stop: composeStop(ctx.stop?.bind(ctx), () => controller.abort())
-    }
+    return registerStop(ctx, () => controller.abort())
   })
 }

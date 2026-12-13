@@ -54,8 +54,8 @@ const meta = [
       label: 'tr',
       children: [
       { label: 'td', content: "<code>@greypan/browser-kit/storage</code>" },
-      { label: 'td', content: "<code>defineLocal</code>, <code>defineSession</code>, <code>local</code>, <code>session</code>" },
-      { label: 'td', content: "Namespaced <code>localStorage</code> / <code>sessionStorage</code> with TTL, quota cleanup, and cross-tab <code>watch()</code>" },
+      { label: 'td', content: "<code>defineStorage</code>, <code>defineLocal</code>, <code>defineSession</code>, <code>local</code>, <code>session</code>" },
+      { label: 'td', content: "Composable <code>localStorage</code> / <code>sessionStorage</code> with TTL, quota cleanup, and cross-tab <code>watch()</code>" },
       { label: 'td', content: "<a href=\"./docs/storage.md\"><code>docs/storage.md</code></a>" }
       ]
     },
@@ -112,15 +112,6 @@ const meta = [
       { label: 'td', content: "Read-only same-document navigation stack (<code>canGoBack</code>, <code>canGoForward</code>, <code>entries()</code>)" },
       { label: 'td', content: "<a href=\"./docs/history-nav.md\"><code>docs/history-nav.md</code></a>" }
       ]
-    },
-    {
-      label: 'tr',
-      children: [
-      { label: 'td', content: "<code>@greypan/browser-kit/shortcut</code>" },
-      { label: 'td', content: "<code>on</code>, <code>off</code>" },
-      { label: 'td', content: "Typed <code>addEventListener</code> / <code>removeEventListener</code> wrappers for <code>Window</code> and <code>Document</code>" },
-      { label: 'td', content: "<a href=\"./docs/shortcut.md\"><code>docs/shortcut.md</code></a>" }
-      ]
     }
     ]
   },
@@ -128,8 +119,8 @@ const meta = [
   {
     label: 'ul',
     children: [
-    { label: 'li', content: "<strong>SSR behavior</strong>: <code>dom</code> helpers return <code>0</code> / <code>{ width: 0, height: 0 }</code>, <code>defineHistoryNav()</code> returns a no-op instance, <code>env.isSsr</code> / <code>env.isBrowser</code> report the environment, <code>storage</code> reads/writes degrade without throwing, and tracker lifecycle plugins (<code>defineLastWords</code>, <code>defineOfflineRestore</code>, <code>definePageErrors</code>) no-op while keeping <code>stop()</code>. Browser-only operations (<code>file</code>, <code>copy</code>, <code>shortcut</code>, <code>storage.watch()</code>, and <code>navigator</code>-dependent <code>env</code> getters such as <code>isIpadOs</code>, <code>isChrome</code>, <code>isSafari</code>) require a browser environment." },
-    { label: 'li', content: "<strong>Restricted storage &amp; quota</strong>: In private browsing or sandboxed iframes where <code>localStorage</code> / <code>sessionStorage</code> throws <code>SecurityError</code>, <code>storage.set()</code> returns <code>false</code> and <code>storage.get()</code> returns the default value. On <code>QuotaExceededError</code>, <code>storage.set()</code> purges expired keys in the namespace via <code>clearUseless()</code> and retries once. <code>defineTracker()</code> falls back to an in-memory outbox if persistence fails (at-least-once delivery semantics)." },
+    { label: 'li', content: "<strong>SSR behavior</strong>: <code>dom</code> helpers return <code>0</code> / <code>{ width: 0, height: 0 }</code>, <code>defineHistoryNav()</code> returns a no-op instance, all <code>env</code> getters read safely without throwing even when <code>navigator</code> is undefined (<code>env.isSsr</code> and <code>env.isDesktop</code> return <code>true</code>, all other flags return <code>false</code>), <code>storage</code> reads/writes/<code>watch()</code> degrade without throwing, and tracker lifecycle plugins (<code>defineLastWords</code>, <code>defineOfflineRestore</code>, <code>definePageErrors</code>) no-op while keeping <code>stop()</code>. Browser-only operations (<code>file</code>, <code>copy</code>) require a browser environment." },
+    { label: 'li', content: "<strong>Restricted storage &amp; quota</strong>: In private browsing or sandboxed iframes where <code>localStorage</code> / <code>sessionStorage</code> throws <code>SecurityError</code>, <code>storage.set()</code> returns <code>false</code> and <code>storage.get()</code> returns the default value. On <code>QuotaExceededError</code>, <code>storage.set()</code> automatically purges expired keys in the namespace and retries once. <code>defineTracker()</code> falls back to an in-memory outbox if persistence fails (at-least-once delivery semantics)." },
     { label: 'li', content: "<strong>Cross-tab <code>storage.watch()</code></strong>: Native <code>storage</code> events only fire in other tabs on the same origin, never in the tab that called <code>set()</code>. Use <code>BroadcastChannel</code> or application state for same-tab notifications." },
     { label: 'li', content: "<strong>Tracker transport &amp; CORS</strong>: The default transport tries <code>navigator.sendBeacon()</code> first and falls back to <code>fetch(url, { method: 'POST', keepalive: true, mode: 'no-cors' })</code>. Both send a JSON string as <code>text/plain</code> to avoid CORS preflight requests. Pass a custom <code>transport</code> option to <code>defineTracker()</code> to replace it." },
     { label: 'li', content: "<strong>Multiple trackers on one origin</strong>: Pass a distinct <code>persistenceKey</code> to each <code>defineTracker()</code> call so their <code>localStorage</code> outbox keys (<code>tracker:queue:&lt;persistenceKey></code>) do not collide." },

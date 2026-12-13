@@ -6,12 +6,11 @@
 
 `defineTracker` returns a plugin builder from `@greypan/js-kit`. Chain `.use()` calls to layer behavior on top of the core outbox, then call `.make()` to create the runtime instance.
 
-Each plugin declares only the capabilities it needs (`track`, `flush`, `pause`, `resume`, `stop`), so **registration order matters**:
+Plugins connect to the core through controlled internal hooks, so **`.use()` registration order does not matter**:
 
-1. Start with `defineTracker(options)`. It provides core `track()`, `flush()`, `pause()`, `resume()`, and `localStorage` persistence.
-2. Register `defineBatchTrack()` next if you want batching. It replaces `track()` and `flush()` so callers buffer events and `flush()` drains both the batch timer and the core outbox.
-3. Register `defineOfflineRestore()`, `defineLastWords()`, and `definePageErrors()` after `defineBatchTrack()`. That way `defineLastWords()` flushes the batch buffer before the page unloads, and `definePageErrors()` sends captured errors through the batched `track()` method.
-4. Call `tracker.stop()` during teardown. Every plugin that attaches global listeners composes its cleanup into `stop()`, regardless of plugin order.
+1. Start with `defineTracker(options)`. It provides core `track()`, `flush()`, `pause()`, `resume()`, `stop(options?)`, and `localStorage` persistence.
+2. Attach any combination of `defineBatchTrack()`, `defineOfflineRestore()`, `defineLastWords()`, and `definePageErrors()` in any order. `defineLastWords()` always flushes both the batch buffer and core outbox, and `definePageErrors()` always routes captured errors through the batched pipeline when `defineBatchTrack()` is attached.
+3. Call `tracker.stop()` during teardown to cancel timers, release listeners, pause the outbox, and persist any buffered batch items without network requests. Call `await tracker.stop({ flush: true })` to flush pending items before stopping.
 
 ## Recommended full setup
 
@@ -75,7 +74,7 @@ const tracker = defineTracker({
     definePageErrors({
       maxErrors: 20,
       dedupeWindowMs: 5_000,
-      metadata: () => ({ route: location.pathname })
+      metadata: () => ({ app: 'web', route: location.pathname })
     })
   )
   .make()
@@ -91,29 +90,34 @@ tracker.stop()
 Core outbox plugin. By default it persists queued items to `localStorage` under `tracker:queue:<persistenceKey>` and delivers each item with `beaconTransport`.
 
 - **Default transport (`beaconTransport`).** Calls `navigator.sendBeacon(url, JSON.stringify(data))` first. If the browser rejects the beacon, it falls back to `fetch(url, { method: 'POST', keepalive: true, mode: 'no-cors', body })`. Both send a string body as `text/plain` so cross-origin endpoints do not trigger a CORS preflight.
-- **`transform` must be idempotent.** `defineBatchTrack` calls `transform` once while estimating byte size and `defineTracker` calls it again before sending. Avoid mutating input objects or generating fresh random IDs inside `transform`.
+- **`transform` must be idempotent.** Avoid mutating input objects or generating fresh random IDs inside `transform`.
 - **Restricted storage fallback.** If `localStorage` throws `SecurityError` or quota errors, the tracker switches to memory-only mode instead of failing `track()`.
+- **Lifecycle `stop(options?)`.** Default `stop()` synchronously cancels batch timers, releases listeners, pauses the queue, and freezes persistence after persisting buffered items (zero network requests). `await stop({ flush: true })` flushes buffered and queued items before pausing and freezing persistence.
 
-| Option               | Type                                      | Default           | Description                                                    |
-| -------------------- | ----------------------------------------- | ----------------- | -------------------------------------------------------------- |
-| `url`                | `string`                                  | Required          | Collector endpoint URL used by `beaconTransport`               |
-| `transform`          | `(data: object) => object`                | Identity          | Pure payload transform applied before size estimation and send |
-| `transport`          | `(item: object) => Promise<void> \| void` | `beaconTransport` | Custom delivery function; reject to retain the item for retry  |
-| `persistenceKey`     | `string`                                  | `options.url`     | Stable `localStorage` key suffix to isolate multiple trackers  |
-| `disablePersistence` | `boolean`                                 | `false`           | Keep the outbox in memory only                                 |
+| Option               | Type                                      | Default           | Description                                                   |
+| -------------------- | ----------------------------------------- | ----------------- | ------------------------------------------------------------- |
+| `url`                | `string`                                  | Required          | Collector endpoint URL used by `beaconTransport`              |
+| `transform`          | `(data: object) => object`                | Identity          | Pure payload transform applied before send                    |
+| `transport`          | `(item: object) => Promise<void> \| void` | `beaconTransport` | Custom delivery function; reject to retain the item for retry |
+| `persistenceKey`     | `string`                                  | `options.url`     | Stable `localStorage` key suffix to isolate multiple trackers |
+| `disablePersistence` | `boolean`                                 | `false`           | Keep the outbox in memory only                                |
 
 ### Batching plugin: defineBatchTrack
 
 Aggregates calls to `track(data, batchDelay?)` into arrays and sends them as a single payload after `batchDelay` ms.
 
-- Always sends an array (`object[]`) to the core tracker, even for a single item, so your collector receives one consistent shape.
-- When a batch exceeds `maxBatchKB`, it splits the array in half recursively until each chunk fits. A single item larger than `maxBatchKB` is still sent as-is on a best-effort basis.
-- Pass `batchDelay <= 0` on a specific `track(data, 0)` call to skip batching and send immediately.
+- Always sends an array (`object[]`) to the core tracker for batched items, even for a single item, so your collector receives one consistent shape.
+- Pre-serializes items in $O(N)$ to isolate unserializable entries (`Circular` / `BigInt`) via `onDrop` without losing valid sibling events, and chunks linearly by both `maxBatchSize` and `maxBatchKB`.
+- A single item larger than `maxBatchKB` is still sent best-effort by default; set `dropOversized: true` to drop it and trigger `onDrop`.
+- Pass `batchDelay <= 0` on a specific `track(data, 0)` call to skip batching and send the bare object immediately.
 
-| Option              | Type     | Default | Description                                                                         |
-| ------------------- | -------- | ------- | ----------------------------------------------------------------------------------- |
-| `defaultBatchDelay` | `number` | `500`   | Wait window in milliseconds before flushing a batch                                 |
-| `maxBatchKB`        | `number` | `64`    | Target payload cap per chunk in KB (matches `sendBeacon` / `keepalive` 64 KB limit) |
+| Option              | Type                                                                      | Default     | Description                                                                         |
+| ------------------- | ------------------------------------------------------------------------- | ----------- | ----------------------------------------------------------------------------------- |
+| `defaultBatchDelay` | `number`                                                                  | `500`       | Wait window in milliseconds before flushing a batch                                 |
+| `maxBatchKB`        | `number`                                                                  | `64`        | Target payload cap per chunk in KB (matches `sendBeacon` / `keepalive` 64 KB limit) |
+| `maxBatchSize`      | `number`                                                                  | `2000`      | Maximum number of items per batch chunk                                             |
+| `dropOversized`     | `boolean`                                                                 | `false`     | Drop single items exceeding `maxBatchKB` instead of best-effort delivery            |
+| `onDrop`            | `(item: object, reason: 'unserializable' \| 'oversized', error?) => void` | `undefined` | Callback invoked when an item is dropped                                            |
 
 ### Offline restore plugin: defineOfflineRestore
 
@@ -125,30 +129,32 @@ Listens to `beforeunload`, `pagehide`, and `document` `visibilitychange` (`hidde
 
 ### Page error plugin: definePageErrors
 
-Captures uncaught `window` `error` events and `unhandledrejection` events and forwards them through `ctx.track()`. It does not intercept resource load failures, `console.error`, or framework-handled errors.
+Captures uncaught `window` `error` events and `unhandledrejection` events and forwards them through `ctx.track()`. It includes a synchronous re-entrancy guard and does not intercept resource load failures, `console.error`, or framework-handled errors.
 
-| Option             | Type                       | Default     | Description                                                               |
-| ------------------ | -------------------------- | ----------- | ------------------------------------------------------------------------- |
-| `maxErrors`        | `number`                   | `20`        | Maximum errors reported during the page lifetime                          |
-| `dedupeWindowMs`   | `number`                   | `5000`      | Suppress identical error signatures within this window (`<= 0` disables)  |
-| `maxMessageLength` | `number`                   | `1000`      | Maximum character length for `error.message`                              |
-| `maxStackLength`   | `number`                   | `8000`      | Maximum character length for `error.stack`                                |
-| `metadata`         | `object \| (() => object)` | `undefined` | Extra context attached under `metadata`; never overwrites standard fields |
+| Option             | Type                       | Default     | Description                                                                        |
+| ------------------ | -------------------------- | ----------- | ---------------------------------------------------------------------------------- |
+| `maxErrors`        | `number`                   | `20`        | Maximum errors reported during the page lifetime                                   |
+| `dedupeWindowMs`   | `number`                   | `5000`      | Suppress identical error signatures within this window (`<= 0` disables)           |
+| `maxMessageLength` | `number`                   | `1000`      | Maximum character length for `error.message`                                       |
+| `maxStackLength`   | `number`                   | `8000`      | Maximum character length for `error.stack`                                         |
+| `metadata`         | `object \| (() => object)` | `undefined` | Extra context merged flat into `payload`; never overwrites `payload.error` or root |
 
-Reported error events use this shape:
+Reported error events align with the analytics envelope `{ event, timestamp, payload }`:
 
 ```ts
-type PageErrorPayload = {
+type PageErrorEvent = {
   event: 'page_error'
   timestamp: number
-  error: {
-    category: 'uncaught' | 'unhandled_rejection'
-    message: string
-    filename?: string
-    lineno?: number
-    colno?: number
-    stack?: string
+  payload: {
+    error: {
+      category: 'uncaught' | 'unhandled_rejection'
+      message: string
+      filename?: string
+      lineno?: number
+      colno?: number
+      stack?: string
+    }
+    [key: string]: unknown
   }
-  metadata?: object
 }
 ```

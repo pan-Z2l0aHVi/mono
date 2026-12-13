@@ -101,13 +101,6 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
-    '/browser-kit/shortcut': RouteRecordInfo<
-      '/browser-kit/shortcut',
-      '/browser-kit/shortcut',
-      Record<never, never>,
-      Record<never, never>,
-      | never
-    >,
     '/browser-kit/storage': RouteRecordInfo<
       '/browser-kit/storage',
       '/browser-kit/storage',
@@ -413,14 +406,6 @@ declare module 'vue-router/auto-routes' {
     'src/pages/browser-kit/history-nav.vue': {
       routes:
         | '/browser-kit/history-nav'
-      views:
-        | never
-      pathParamNames:
-        | never
-    }
-    'src/pages/browser-kit/shortcut.vue': {
-      routes:
-        | '/browser-kit/shortcut'
       views:
         | never
       pathParamNames:

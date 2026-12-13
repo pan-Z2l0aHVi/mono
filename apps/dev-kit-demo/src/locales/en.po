@@ -274,14 +274,6 @@ msgid "同文档导航拦截与前进后退状态管理"
 msgstr "Same-document navigation guards and history state"
 
 #: src/pages/home/index.vue
-msgid "事件监听便捷绑定与解绑工具"
-msgstr "Ergonomic event listener attach and detach helpers"
-
-#: src/pages/home/index.vue
-msgid "8 个模块"
-msgstr "8 modules"
-
-#: src/pages/home/index.vue
 msgid "面向现代 TypeScript 与浏览器的零框架依赖工具集"
 msgstr "Framework-free toolkits for modern TypeScript and browsers"
 
@@ -382,10 +374,6 @@ msgstr "File · browser-kit"
 msgid "历史导航状态 · browser-kit"
 msgstr "History Nav · browser-kit"
 
-#: src/pages/browser-kit/shortcut.vue
-msgid "事件简写 · browser-kit"
-msgstr "Event Shortcut · browser-kit"
-
 #: src/pages/browser-kit/storage.vue
 msgid "存储 · browser-kit"
 msgstr "Storage · browser-kit"
@@ -421,3 +409,7 @@ msgstr "Reloaded"
 #: src/components/codeblock/index.vue
 msgid "重载失败"
 msgstr "Reload failed"
+
+#: src/pages/home/index.vue
+msgid "7 个模块"
+msgstr "7 modules"

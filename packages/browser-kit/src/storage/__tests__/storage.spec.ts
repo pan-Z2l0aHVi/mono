@@ -1,6 +1,8 @@
+import { definePlugin } from '@greypan/js-kit'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { defineLocal, defineSession } from '..'
+import { defineLocal, defineSession, defineStorage } from '..'
+import { createStorageCore, type StorageLike } from '../core'
 
 const NS = 'mfe'
 
@@ -14,6 +16,30 @@ function failFirstSetWithQuota() {
     throw new DOMException('QuotaExceededError', 'QuotaExceededError')
   })
   return spy
+}
+
+function createMemoryStorage(): StorageLike {
+  const map = new Map<string, string>()
+  return {
+    get length() {
+      return map.size
+    },
+    key(index: number) {
+      return Array.from(map.keys())[index] ?? null
+    },
+    getItem(key: string) {
+      return map.has(key) ? (map.get(key) as string) : null
+    },
+    setItem(key: string, value: string) {
+      map.set(key, String(value))
+    },
+    removeItem(key: string) {
+      map.delete(key)
+    },
+    clear() {
+      map.clear()
+    }
+  }
 }
 
 describe('storage 测试', () => {
@@ -31,7 +57,7 @@ describe('storage 测试', () => {
   })
 
   describe('基础存取', () => {
-    it('各类值往返后与写入时一致', () => {
+    it('各类值往返后与写入时一致，且 has(null) 返回 true', () => {
       const cases = [
         { key: 'obj', val: { a: 1 } },
         { key: 'arr', val: [1, 2] },
@@ -43,6 +69,7 @@ describe('storage 测试', () => {
 
       for (const { key, val } of cases) {
         expect(local.set(key, val)).toBe(true)
+        expect(local.has(key)).toBe(true)
         expect(local.get(key)).toEqual(val)
       }
     })
@@ -60,13 +87,37 @@ describe('storage 测试', () => {
       expect(local.get('non-existent')).toBeNull()
     })
 
-    it('set / has / remove 的返回值反映底层是否真的生效', () => {
-      // 调用方（tracker 持久化）靠返回值判断要不要降级，只断言「不抛错」挡不住
-      // 一个永远返回 true 的空实现
+    it('set / has / remove 的返回值反映底层是否真的生效，且不再公开 clearUseless', () => {
       expect(local.set('k', 'v')).toBe(true)
       expect(local.has('k')).toBe(true)
       expect(local.remove('k')).toBe(true)
       expect(local.has('k')).toBe(false)
+      expect('clearUseless' in local).toBe(false)
+    })
+
+    it('不可序列化值（循环引用 / BigInt）保持同步抛错契约', () => {
+      const circular: Record<string, unknown> = {}
+      circular.self = circular
+      expect(() => local.set('circular', circular)).toThrow(TypeError)
+      expect(() => local.set('bigint', 1n)).toThrow(TypeError)
+    })
+  })
+
+  describe('深核心插件扩展（defineStorage）', () => {
+    it('支持通过 defineStorage(...).use(...) 组合自定义插件扩展', () => {
+      const defineJsonCount = () =>
+        definePlugin((ctx: { get: <T>(key: string) => T | null; set: <T>(key: string, val: T) => boolean }) => ({
+          increment(key: string) {
+            const next = (ctx.get<number>(key) ?? 0) + 1
+            ctx.set(key, next)
+            return next
+          }
+        }))
+
+      const counterStore = defineStorage('local', { namespace: 'plugin-ext' }).use(defineJsonCount()).make()
+      expect(counterStore.increment('hits')).toBe(1)
+      expect(counterStore.increment('hits')).toBe(2)
+      expect(counterStore.get<number>('hits')).toBe(2)
     })
   })
 
@@ -92,8 +143,6 @@ describe('storage 测试', () => {
 
       session.set('key', { a: 1 })
       expect(session.get('key')).toEqual({ a: 1 })
-
-      // 隔离是会话存储的意义：关掉 tab 后 localStorage 里的东西不该留下
       expect(localStorage.getItem('session-ns:key')).toBeNull()
     })
 
@@ -110,7 +159,6 @@ describe('storage 测试', () => {
     })
 
     it('无命名空间的实例 clear() 清空整个存储', () => {
-      // 与带命名空间的行为刻意不同：默认实例代表「整站存储」，调用方默认它就是全量的
       const unscoped = defineLocal()
       unscoped.set('data', 1)
       localStorage.setItem('unrelated', '1')
@@ -119,10 +167,26 @@ describe('storage 测试', () => {
 
       expect(localStorage.getItem('unrelated')).toBeNull()
     })
+
+    it('在标准 Map 内存 Storage 上 clear 与过期回收同样生效（不依赖 Reflect.ownKeys）', () => {
+      vi.useFakeTimers()
+      const mem = createMemoryStorage()
+      const s = createStorageCore(mem, 'mem-ns', null)
+      s.set('a', 1, 100)
+      s.set('b', 2)
+      mem.setItem('other:x', 'keep')
+
+      vi.advanceTimersByTime(200)
+      expect(s.has('a')).toBe(false)
+      expect(mem.getItem('mem-ns:a')).toBeNull()
+
+      s.clear()
+      expect(s.has('b')).toBe(false)
+      expect(mem.getItem('other:x')).toBe('keep')
+    })
   })
 
   describe('有效期 (TTL)', () => {
-    // 只有 TTL 用例需要可控时钟；收窄作用域，避免把假时钟带给不相关用例。
     beforeEach(() => vi.useFakeTimers())
 
     it('未到期正常读取，到期后返回默认值并清理底层条目', () => {
@@ -133,42 +197,38 @@ describe('storage 测试', () => {
 
       vi.advanceTimersByTime(1)
       expect(local.get('temp')).toBe(null)
-      // 过期条目必须被清掉，否则配额一直涨
       expect(localStorage.getItem(`${NS}:temp`)).toBeNull()
     })
 
-    it('ttl 为 0 表示立即过期', () => {
+    it('ttl 为 0 表示立即过期（含 Date.now() === 0 边界）', () => {
+      vi.setSystemTime(0)
       local.set('zero_ttl', 'data', 0)
       expect(local.get('zero_ttl')).toBe(null)
+      expect(local.has('zero_ttl')).toBe(false)
     })
 
-    it('过期的 key 不会让 has() 误报为存在', () => {
+    it('过期的 key 不会让 has() 误报为存在且会惰性清理', () => {
       local.set('temp', 'data', 1000)
       vi.advanceTimersByTime(1001)
 
       expect(local.has('temp')).toBe(false)
+      expect(localStorage.getItem(`${NS}:temp`)).toBeNull()
     })
   })
 
   describe('与外部数据共存', () => {
     it('非 JSON 字符串按原文返回，不做隐式解析', () => {
       localStorage.setItem(`${NS}:raw`, 'legacy_string')
-
-      // 兼容契约：外部或旧版本直接写入的裸值原样读出（JSON.parse 失败即回退原文）
       expect(local.get('raw')).toBe('legacy_string')
     })
 
     it('合法 JSON 但缺少本库信封时返回原始字符串，而不是解析后的对象', () => {
-      // 这条最容易在重构中被「顺手修好」：一旦改成隐式 JSON.parse，
-      // 外部写入的对象会静默变成实例，调用方的相等判断随之失效
       localStorage.setItem(`${NS}:plain_json`, JSON.stringify({ a: 1 }))
-
       expect(local.get('plain_json')).toBe('{"a":1}')
     })
   })
 
   describe('异常处理', () => {
-    // 配额重试路径要先让条目过期，同样需要可控时钟。
     beforeEach(() => vi.useFakeTimers())
 
     it('配额溢出时清理过期条目后重试写入', () => {
@@ -179,11 +239,8 @@ describe('storage 测试', () => {
       const setItemSpy = failFirstSetWithQuota()
 
       expect(local.set('after_overflow', 'value')).toBe(true)
-
-      // 重试路径要真的写进去，否则数据在配额溢出时静默丢失
       expect(setItemSpy).toHaveBeenCalledTimes(2)
       expect(local.get('after_overflow')).toBe('value')
-      // 清理只针对过期条目，未过期的必须留下
       expect(localStorage.getItem(`${NS}:keep`)).not.toBeNull()
       expect(localStorage.getItem(`${NS}:expired`)).toBeNull()
     })
@@ -206,8 +263,6 @@ describe('storage 测试', () => {
         throw new DOMException('The operation is insecure.', 'SecurityError')
       })
 
-      // 隐私模式与无 allow-same-origin 的沙箱 iframe 会走到这里；
-      // 抛错会连带打断调用方（tracker 持久化正是这种调用方）
       expect(() => local.get('blocked-key', 'def')).not.toThrow()
       expect(local.get('blocked-key', 'def')).toBe('def')
     })
@@ -220,20 +275,20 @@ describe('storage 测试', () => {
         throw new DOMException('The operation is insecure.', 'SecurityError')
       })
 
-      // 返回 false 是「降级到内存模式」的信号，调用方据此决定要不要告警
       expect(local.set('blocked-key', 'value')).toBe(false)
       expect(local.remove('blocked-key')).toBe(false)
     })
 
-    it('获取 Storage 对象本身被禁时也降级而非抛错', () => {
+    it('获取 Storage 对象本身被禁时也降级而非抛错，且 watch 返回幂等 noop', () => {
       vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
         throw new DOMException('The operation is insecure.', 'SecurityError')
       })
 
-      // 这条发生在实例创建期：抛错的话连 defineLocal 都用不了
       const blocked = defineLocal('blocked-object')
       expect(() => blocked.get('blocked-key', 'def')).not.toThrow()
       expect(blocked.get('blocked-key', 'def')).toBe('def')
+      const unwatch = blocked.watch('blocked-key', vi.fn())
+      expect(() => unwatch()).not.toThrow()
     })
 
     it('clear 在存储被禁时不抛错', () => {
@@ -246,24 +301,35 @@ describe('storage 测试', () => {
   })
 
   describe('watch 监听', () => {
-    const dispatchStorage = (key: string, newValue: unknown, oldValue?: unknown) => {
+    const cleanups: Array<() => void> = []
+    afterEach(() => {
+      for (const unwatch of cleanups.splice(0)) unwatch()
+    })
+
+    const watchTracked = <T>(key: string, cb: (next: T | null, prev: T | null) => void) => {
+      const unwatch = local.watch<T>(key, cb)
+      cleanups.push(unwatch)
+      return unwatch
+    }
+
+    const dispatchStorage = (key: string, newValue: unknown, oldValue?: unknown, storageArea?: Storage | null) => {
       window.dispatchEvent(
         new StorageEvent('storage', {
           key: `${NS}:${key}`,
           newValue: typeof newValue === 'string' ? newValue : JSON.stringify(newValue),
-          oldValue: typeof oldValue === 'string' ? oldValue : oldValue === undefined ? null : JSON.stringify(oldValue)
+          oldValue: typeof oldValue === 'string' ? oldValue : oldValue === undefined ? null : JSON.stringify(oldValue),
+          ...(storageArea !== undefined ? { storageArea } : {})
         })
       )
     }
 
     it('把 storage 事件解包成本库的值变化传给回调', () => {
       const callback = vi.fn<(newValue: unknown, oldValue: unknown) => void>()
-      const unwatch = local.watch('msg', callback)
+      const unwatch = watchTracked('msg', callback)
 
       dispatchStorage('msg', pkg('new'), pkg('old'))
       expect(callback).toHaveBeenCalledWith('new', 'old')
 
-      // unwatch 必须真的摘掉监听，否则多页同步场景会重复回调
       unwatch()
       dispatchStorage('msg', pkg('again'), pkg('new'))
       expect(callback).toHaveBeenCalledTimes(1)
@@ -271,26 +337,36 @@ describe('storage 测试', () => {
 
     it('过期的新旧值都归一为 null', () => {
       const callback = vi.fn<(newValue: unknown, oldValue: unknown) => void>()
-      local.watch('expired', callback)
+      watchTracked('expired', callback)
 
       dispatchStorage('expired', pkg('stale', -1000), pkg('older', -1000))
-
-      // 跨页同步时不该把已过期的值推给订阅方，那等于复活一份陈旧数据
       expect(callback).toHaveBeenCalledWith(null, null)
     })
 
-    it('忽略不匹配 key 的事件', () => {
+    it('忽略不匹配 key 的事件与 key === null 的清空事件', () => {
       const callback = vi.fn<(newValue: unknown, oldValue: unknown) => void>()
-      local.watch('target', callback)
+      watchTracked('target', callback)
 
       dispatchStorage('other', pkg('x'))
+      window.dispatchEvent(new StorageEvent('storage', { key: null, storageArea: window.localStorage }))
 
       expect(callback).not.toHaveBeenCalled()
     })
 
+    it('忽略来自不同 storageArea 的串扰事件（如 sessionStorage 不触发 local.watch）', () => {
+      const callback = vi.fn<(newValue: unknown, oldValue: unknown) => void>()
+      watchTracked('cross', callback)
+
+      dispatchStorage('cross', pkg('from-session'), undefined, window.sessionStorage)
+      expect(callback).not.toHaveBeenCalled()
+
+      dispatchStorage('cross', pkg('from-local'), undefined, window.localStorage)
+      expect(callback).toHaveBeenCalledWith('from-local', null)
+    })
+
     it('删除事件（newValue 为 null）解包成 null 而非字符串 "null"', () => {
       const callback = vi.fn<(newValue: unknown, oldValue: unknown) => void>()
-      local.watch('removed', callback)
+      watchTracked('removed', callback)
 
       window.dispatchEvent(
         new StorageEvent('storage', {
