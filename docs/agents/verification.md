@@ -17,6 +17,7 @@
 - **仓库脚本测试**：`*.test.mjs` 由 `pnpm run test-scripts` 执行，不在 `pnpm run test` 内；未跟踪的新脚本测试在实施期直接用 `node <路径>` 运行。
 - **CI 虚拟光标隔离**：无头浏览器虚拟光标默认停在视口左上角，易触发隐藏 overlay 的 phantom hover；不模拟真实指针的 `*.browser.spec.ts` 须隔离 `pointer-events`。
 - **网格列数基线**：文档 demo 的网格列数由各自浏览器 spec 钉住，守护 Tailwind v4 自定义变体排序陷阱。
+- **测试静默与全量调试**：本地 `vp test` 默认启用 `agent` reporter 与 `silent: 'passed-only'`（完整保留 `error`、`warning` 与 `skipped` 用例统计），CI 自动切回全量 `default` reporter；本地需恢复全量日志时，经 Turbo 传 `MONO_VERBOSE_LOGS=1 pnpm exec turbo test --force --filter=@greypan/<name>`，单文件直跑传 `MONO_VERBOSE_LOGS=1 pnpm exec vp test run <路径>`。
 
 ## 前端冒烟门
 

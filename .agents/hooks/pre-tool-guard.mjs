@@ -22,7 +22,8 @@ const HOOKS_DIR = import.meta.dirname ?? path.dirname(fileURLToPath(import.meta.
 const POLICY_PATH = path.join(HOOKS_DIR, 'policy.json')
 const CASE_INSENSITIVE_FS = process.platform === 'win32' || process.platform === 'darwin'
 
-const FAST_PATH_REGEX = /\b(?:git|vp|npm|gh|tee|HUSKY|VP_GIT_HOOKS|VITE_GIT_HOOKS|hooksPath)\b|commit\.sh|--no-verify|>/
+const FAST_PATH_REGEX =
+  /\b(?:git|vp|npm|pnpm|gh|tee|HUSKY|VP_GIT_HOOKS|VITE_GIT_HOOKS|hooksPath)\b|commit\.sh|--no-verify|>/
 const MAX_SHELL_RECURSION_DEPTH = 2
 const WRITE_TOOL_NAMES = new Set(['Edit', 'Write', 'MultiEdit', 'apply_patch', 'write_file', 'edit_file'])
 const SHELL_TOOL_NAMES = new Set(['Bash', 'exec_command', 'run_command'])
@@ -188,6 +189,66 @@ export function extractWriteToolPaths(toolName, toolInput) {
   return [...new Set(paths)]
 }
 
+function isAtWorktreeRoot(dir, worktree) {
+  if (!worktree?.toplevel) return false
+  const resolvedDir = resolveRealPath(path.resolve(dir))
+  const resolvedRoot = resolveRealPath(path.resolve(worktree.toplevel))
+  if (CASE_INSENSITIVE_FS) {
+    return resolvedDir.toLowerCase() === resolvedRoot.toLowerCase()
+  }
+  return resolvedDir === resolvedRoot
+}
+
+const PNPM_LEADING_VALUE_FLAGS = new Set([
+  '--loglevel',
+  '--reporter',
+  '--workspace-concurrency',
+  '--config',
+  '--store-dir',
+  '--cache-dir',
+  '--virtual-store-dir'
+])
+
+function isUnscopedPnpmTestPassthrough(args) {
+  const beforeDash = []
+  for (const arg of args) {
+    if (arg === '--') break
+    beforeDash.push(arg)
+  }
+  const hasScopeFlag = beforeDash.some(
+    a =>
+      a === '--filter' ||
+      a === '-F' ||
+      a === '-C' ||
+      a === '--dir' ||
+      a.startsWith('--filter=') ||
+      a.startsWith('--dir=')
+  )
+  if (hasScopeFlag) return false
+
+  let idx = 0
+  while (idx < args.length && args[idx].startsWith('-')) {
+    const flag = args[idx]
+    if (flag === '--') return false
+    idx += PNPM_LEADING_VALUE_FLAGS.has(flag) ? 2 : 1
+  }
+
+  let rest = null
+  if (args[idx] === 'run' && args[idx + 1] === 'test') {
+    rest = args.slice(idx + 2)
+  } else if (args[idx] === 'test') {
+    rest = args.slice(idx + 1)
+  }
+  if (!rest || rest.length === 0) return false
+
+  for (let i = 0; i < rest.length; i += 1) {
+    const token = rest[i]
+    if (token === '--') return i + 1 < rest.length
+    if (!token.startsWith('-')) return true
+  }
+  return false
+}
+
 function hasShortNoVerifyFlag(arg) {
   return /^-[A-Za-z]*n[A-Za-z]*$/.test(arg)
 }
@@ -296,6 +357,17 @@ export function evaluateShellCommand(commandText, cwd, deps = {}) {
         return {
           blocked: true,
           reason: '禁止直接执行 npm publish；发布请走仓库受控发布流程并取得用户明确授权。'
+        }
+      }
+
+      if (cmdName === 'pnpm' && !dirUnknown && isUnscopedPnpmTestPassthrough(args)) {
+        const wt = getWorktree(currentDir)
+        if (isAtWorktreeRoot(currentDir, wt)) {
+          return {
+            blocked: true,
+            reason:
+              '禁止执行 "pnpm run test -- <路径>"（参数会透传给所有 workspace 导致无关包报错返工）；单文件测试请运行 "pnpm exec vp test run <路径>"，单包测试请运行 "pnpm exec turbo test --filter=@greypan/<name>"。'
+          }
         }
       }
 

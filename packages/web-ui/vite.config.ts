@@ -6,6 +6,8 @@ import { playwright } from 'vite-plus/test/browser-playwright'
 
 import { generateIcons } from './scripts/generate-icons'
 
+const isVerbose = Boolean(process.env.CI || process.env.MONO_VERBOSE_LOGS)
+
 export default defineConfig({
   resolve: {
     tsconfigPaths: true
@@ -19,6 +21,8 @@ export default defineConfig({
     testPorts({ project: 'web-ui-forced-colors', testName: 'browser-forced-colors' })
   ],
   pack: {
+    logLevel: isVerbose ? 'info' : 'warn',
+    report: isVerbose,
     entry: {
       'components/index': resolve(import.meta.dirname, 'src/components/index.ts'),
       'shared/expanding-field': resolve(import.meta.dirname, 'src/shared/expanding-field.ts'),
@@ -67,6 +71,8 @@ export default defineConfig({
     ]
   },
   test: {
+    reporters: isVerbose ? ['default'] : ['agent'],
+    silent: isVerbose ? false : 'passed-only',
     // 仓库把测试证据路径固定为 `.vitest-attachments`（`.gitignore` 与 docs/agents
     // 登记的就是它）；Vitest 5 的默认目录是 `.vitest/attachments`，这里显式钉住。
     attachmentsDir: '.vitest-attachments',

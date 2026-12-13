@@ -413,4 +413,58 @@ const policy = loadPolicy()
   )
 }
 
+// 8. 拦截根 pnpm run test / pnpm test 透传路径参数，放行裸调用与包级定向调用
+{
+  const fakeWorktree = { toplevel: '/fake/wt-feat', gitCommonDir: '/fake/mono/.git', isMainWorktree: false }
+  const deps = { policy, env: {}, inspectGitWorktree: () => fakeWorktree }
+
+  for (const blockedCmd of [
+    'pnpm run test -- packages/web-ui/src/components/button/__tests__/button.spec.ts',
+    'pnpm test -- packages/js-kit/src/index.spec.ts',
+    'pnpm run test packages/js-kit/src/index.spec.ts',
+    'pnpm test packages/js-kit/src/index.spec.ts',
+    'pnpm -r test packages/web-ui/src/foo.spec.ts',
+    'pnpm --recursive run test -- packages/web-ui/src/foo.spec.ts',
+    'pnpm -w test packages/js-kit/src/index.spec.ts',
+    'pnpm --workspace-root run test -- packages/js-kit/src/index.spec.ts',
+    'pnpm --silent test packages/js-kit/src/index.spec.ts',
+    'pnpm test --reporter=verbose packages/js-kit/src/index.spec.ts',
+    'mise exec -- pnpm run test -- packages/web-ui/src/foo.spec.ts'
+  ]) {
+    const verdict = evaluateShellCommand(blockedCmd, '/fake/wt-feat', deps)
+    assert.equal(verdict.blocked, true, `expected blocked: ${blockedCmd}`)
+    assert.match(verdict.reason, /pnpm exec vp test run/)
+  }
+
+  for (const allowedCmd of [
+    'pnpm run test',
+    'pnpm test',
+    'pnpm -r test',
+    'pnpm --recursive run test',
+    'pnpm test --silent',
+    'mise exec -- pnpm run test',
+    'pnpm --filter @greypan/web-ui test src/foo.spec.ts',
+    'pnpm -F @greypan/web-ui run test -- src/foo.spec.ts',
+    'pnpm -C packages/web-ui test src/foo.spec.ts',
+    'pnpm --dir packages/web-ui test src/foo.spec.ts',
+    'cd packages/web-ui && pnpm test src/foo.spec.ts',
+    'pnpm exec vp test run packages/web-ui/src/foo.spec.ts',
+    'pnpm exec turbo test --filter=@greypan/web-ui'
+  ]) {
+    const verdict = evaluateShellCommand(allowedCmd, '/fake/wt-feat', deps)
+    assert.equal(verdict.blocked, false, `expected allowed: ${allowedCmd}`)
+  }
+
+  // 子包目录直接执行 pnpm test <file> 应放行；切回仓根后仍拦截
+  assert.equal(evaluateShellCommand('pnpm test src/foo.spec.ts', '/fake/wt-feat/packages/web-ui', deps).blocked, false)
+  assert.equal(
+    evaluateShellCommand(
+      'cd packages/web-ui && cd ../.. && pnpm test packages/web-ui/src/foo.spec.ts',
+      '/fake/wt-feat',
+      deps
+    ).blocked,
+    true
+  )
+}
+
 console.log('.agents/hooks/pre-tool-guard.test.mjs: all assertions passed')

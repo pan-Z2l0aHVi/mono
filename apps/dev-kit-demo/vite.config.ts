@@ -72,7 +72,10 @@ export const mdToMetaOptions: MdToMetaOptions[] = [
   }
 ]
 
+const isVerbose = Boolean(process.env.CI || process.env.MONO_VERBOSE_LOGS)
+
 export default defineConfig({
+  logLevel: isVerbose ? 'info' : 'warn',
   resolve: {
     tsconfigPaths: true
   },
@@ -80,6 +83,7 @@ export default defineConfig({
     include: [...webUiOptimizeDeps, 'pinia']
   },
   build: {
+    reportCompressedSize: isVerbose,
     rolldownOptions: {
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url))
@@ -92,6 +96,8 @@ export default defineConfig({
     }
   },
   test: {
+    reporters: isVerbose ? ['default'] : ['agent'],
+    silent: isVerbose ? false : 'passed-only',
     attachmentsDir: '.vitest-attachments',
     projects: [
       {

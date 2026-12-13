@@ -1,5 +1,7 @@
-# 窄口径根 .ignore：仅排除巨量文档生成物目录与二进制测试证据目录；
-# icon、bindings、CHANGELOG、lockfile 与单文件声明不在此列，仍参与常规检查与检索。
+# 窄口径根 .ignore：排除巨量文档生成物、二进制测试证据、外部 vendored 指南语料与锁文件；
+# icon、bindings、CHANGELOG 与单文件声明保留在默认检索面内，确保跨包引用不遗漏。
 apps/*/src/generated/**
 **/__screenshots__/**
 **/.vitest-attachments/**
+.agents/skills-vendored/**
+pnpm-lock.yaml

@@ -1,8 +1,15 @@
 import type { UserConfig } from 'vite-plus'
 
+const isVerbose = Boolean(process.env.CI || process.env.MONO_VERBOSE_LOGS)
+const packLog = {
+  logLevel: isVerbose ? 'info' : 'warn',
+  report: isVerbose
+} as const
+
 export default {
   pack: [
     {
+      ...packLog,
       entry: {
         index: 'src/index.ts',
         core: 'src/core/index.ts',
@@ -12,11 +19,16 @@ export default {
       tsconfig: './tsconfig.app.json'
     },
     {
+      ...packLog,
       entry: {
         vite: 'src/vite/index.ts'
       },
       dts: true,
       tsconfig: './tsconfig.node.json'
     }
-  ]
+  ],
+  test: {
+    reporters: isVerbose ? ['default'] : ['agent'],
+    silent: isVerbose ? false : 'passed-only'
+  }
 } satisfies UserConfig

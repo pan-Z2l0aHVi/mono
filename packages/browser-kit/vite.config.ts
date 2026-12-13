@@ -31,6 +31,8 @@ function mswServiceWorker(): Plugin {
   }
 }
 
+const isVerbose = Boolean(process.env.CI || process.env.MONO_VERBOSE_LOGS)
+
 export default defineConfig({
   resolve: {
     tsconfigPaths: true
@@ -40,6 +42,8 @@ export default defineConfig({
   // host 与 strictPort 由它一起给出；分槽与偏移的理由见 docs/agents/build.md 的「浏览器测试端口与本地 HTTPS」。
   plugins: [mswServiceWorker(), testPorts({ project: 'browser-kit' })],
   pack: {
+    logLevel: isVerbose ? 'info' : 'warn',
+    report: isVerbose,
     entry: {
       index: resolve(import.meta.dirname, 'src/index.ts'),
       // 这两个子目录只有纯转发的 barrel，`unbundle` 会把它们拍平进叶子模块，不产
@@ -64,6 +68,8 @@ export default defineConfig({
     tsconfig: './tsconfig.app.json'
   },
   test: {
+    reporters: isVerbose ? ['default'] : ['agent'],
+    silent: isVerbose ? false : 'passed-only',
     // 仓库把测试证据路径固定为 `.vitest-attachments`（`.gitignore` 与 docs/agents
     // 登记的就是它）；Vitest 5 的默认目录是 `.vitest/attachments`，这里显式钉住。
     attachmentsDir: '.vitest-attachments',

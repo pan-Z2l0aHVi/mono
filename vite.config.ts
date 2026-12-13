@@ -1,5 +1,7 @@
 import type { UserConfig } from 'vite-plus'
 
+const isVerbose = Boolean(process.env.CI || process.env.MONO_VERBOSE_LOGS)
+
 export default {
   lint: {
     jsPlugins: [
@@ -387,5 +389,9 @@ export default {
     '*': 'vp check --fix --no-error-on-unmatched-pattern',
     '*.{js,ts,jsx,tsx,mjs,cjs,html,vue,css,less,scss,go}':
       'pnpm exec cspell --cache --cache-strategy content --no-progress --no-must-find-files'
+  },
+  test: {
+    reporters: isVerbose ? ['default'] : ['agent'],
+    silent: isVerbose ? false : 'passed-only'
   }
 } satisfies UserConfig

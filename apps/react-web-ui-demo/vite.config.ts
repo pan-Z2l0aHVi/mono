@@ -37,11 +37,15 @@ export const mdToMetaOptions: MdToMetaOptions[] = [
   }
 ]
 
+const isVerbose = Boolean(process.env.CI || process.env.MONO_VERBOSE_LOGS)
+
 export default defineConfig({
+  logLevel: isVerbose ? 'info' : 'warn',
   resolve: {
     tsconfigPaths: true
   },
   build: {
+    reportCompressedSize: isVerbose,
     rolldownOptions: {
       output: {
         codeSplitting: {
@@ -62,6 +66,8 @@ export default defineConfig({
     include: ['react-dom/client', 'zustand', 'zustand/react/shallow', ...webUiOptimizeDeps]
   },
   test: {
+    reporters: isVerbose ? ['default'] : ['agent'],
+    silent: isVerbose ? false : 'passed-only',
     // Vitest 5 把默认附件目录从 `.vitest-attachments` 改成 `.vitest/attachments`；
     // 仓库在 `.gitignore` 与 docs/agents 里把测试证据路径固定为前者，这里跟着钉住。
     attachmentsDir: '.vitest-attachments',

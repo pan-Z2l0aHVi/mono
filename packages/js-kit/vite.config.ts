@@ -2,11 +2,15 @@ import { resolve } from 'node:path'
 
 import type { UserConfig } from 'vite-plus'
 
+const isVerbose = Boolean(process.env.CI || process.env.MONO_VERBOSE_LOGS)
+
 export default {
   resolve: {
     tsconfigPaths: true
   },
   pack: {
+    logLevel: isVerbose ? 'info' : 'warn',
+    report: isVerbose,
     entry: {
       index: resolve(import.meta.dirname, 'src/index.ts'),
       // 这三个子目录只有纯转发的 barrel，`unbundle` 会把它们拍平进叶子模块，不产
@@ -28,5 +32,9 @@ export default {
       sourcemap: true
     },
     tsconfig: './tsconfig.app.json'
+  },
+  test: {
+    reporters: isVerbose ? ['default'] : ['agent'],
+    silent: isVerbose ? false : 'passed-only'
   }
 } satisfies UserConfig
