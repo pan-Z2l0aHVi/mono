@@ -3,6 +3,7 @@ import type { WebUiButton, WebUiEditableText, WebUiTextarea, WebUiSegmented } fr
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref } from 'vue'
 
+import type { LibraryRuntime } from '@/services/library'
 import { userMessage } from '@/services/library/userMessage'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 
@@ -11,6 +12,7 @@ import {
   ResourceKind,
   SourceType
 } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import { createPreviewLease } from '../previewLease'
 import ReplaceResourceDialog from '../ReplaceResourceDialog.vue'
 
 function sampleSource(overrides: Partial<ResourceSourceView> = {}): ResourceSourceView {
@@ -142,6 +144,54 @@ describe('ReplaceResourceDialog', () => {
       })
     } finally {
       app.unmount()
+      host.remove()
+    }
+  })
+
+  it('接入 previewLease 时展示后端真实缩略图与点击预览按钮，并在清除选择时释放授权', async () => {
+    const prepareFilePreview = vi.fn<LibraryRuntime['resources']['prepareFilePreview']>(async () => ({
+      kind: ResourceKind.ResourceKindImage,
+      token: 'tok-preview-1',
+      media_url: '/preview/tok-preview-1',
+      thumbnail_url: '/preview/tok-preview-1/thumb'
+    }))
+    const releaseFilePreview = vi.fn<LibraryRuntime['resources']['releaseFilePreview']>(async () => undefined)
+    const lease = createPreviewLease(
+      {
+        isAvailable: true,
+        resources: { prepareFilePreview, releaseFilePreview } as unknown as LibraryRuntime['resources'],
+        events: { onPreviewRevoked: () => () => undefined } as unknown as LibraryRuntime['events']
+      },
+      { maxConcurrency: 1 }
+    )
+    const source = sampleSource()
+    const host = document.createElement('div')
+    document.body.append(host)
+    const app = createApp({
+      render: () =>
+        h(ReplaceResourceDialog, {
+          open: true,
+          resource: sampleResource(source),
+          source,
+          busy: false,
+          conflicts: [],
+          chooseFilePath: async () => '/tmp/new-cover.png',
+          previewLease: lease,
+          onSubmit: () => undefined
+        })
+    })
+    app.mount(host)
+    try {
+      await nextTick()
+      findButton(host, '选择文件').click()
+      await vi.waitFor(() => expect(prepareFilePreview).toHaveBeenCalledWith('/tmp/new-cover.png'))
+      await vi.waitFor(() => expect(host.querySelector('button[data-queue-thumbnail]')).not.toBeNull())
+
+      findButton(host, '清除已选来源').click()
+      await vi.waitFor(() => expect(releaseFilePreview).toHaveBeenCalledWith('tok-preview-1'))
+    } finally {
+      app.unmount()
+      lease.dispose()
       host.remove()
     }
   })

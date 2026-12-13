@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import type { WebUiDialog, WebUiEditableText, WebUiEvent, WebUiSegmented, WebUiTextarea } from '@greypan/web-ui'
+import type {
+  ImagePreviewHandle,
+  WebUiDialog,
+  WebUiEditableText,
+  WebUiEvent,
+  WebUiSegmented,
+  WebUiTextarea
+} from '@greypan/web-ui'
+import { imagePreview } from '@greypan/web-ui/components/image-preview'
 import { toast } from '@greypan/web-ui/components/toast'
 import {
   lucideClipboardPaste,
@@ -8,7 +16,7 @@ import {
   lucideLink,
   lucideTriangleAlert
 } from '@greypan/web-ui/icons'
-import { computed, nextTick, ref, watch, type ComponentPublicInstance } from 'vue'
+import { computed, nextTick, onScopeDispose, ref, watch, type ComponentPublicInstance } from 'vue'
 
 import HelpTooltip from '@/components/HelpTooltip.vue'
 import { selectLitEditor, useEditorFocusRestore } from '@/composables/useEditorFocusRestore'
@@ -22,10 +30,13 @@ import {
 
 import EditTagsDialog from './EditTagsDialog.vue'
 import { inferResourceKindFromPath } from './presentation'
+import type { PreviewLease } from './previewLease'
 import QueueResourceItem from './QueueResourceItem.vue'
 import { normalizeLibraryURL } from './restore'
 
 const TEXTAREA_MAX_HEIGHT_3_ROWS = 63
+const PREVIEW_LEASE_KEY = 'replace-preview'
+const PREVIEW_PREPARE_DEBOUNCE_MS = 180
 const segmentedTriggerLabelClass = 'inline-flex w-[calc((100cqi_-_56px)/2)] items-center justify-center gap-1.5'
 const suffixActionButtonClass = '-my-[3.5px] -mr-2 shrink-0 [--wui-button-width:40px]'
 
@@ -38,11 +49,13 @@ const props = withDefaults(
     conflicts: SourceLocationConflictDTO[]
     chooseFilePath: () => Promise<string | null>
     readClipboardText?: () => Promise<string>
+    previewLease?: PreviewLease
     allTagNames?: string[]
     tagColors?: Record<string, TagColor>
   }>(),
   {
     readClipboardText: undefined,
+    previewLease: undefined,
     allTagNames: () => [],
     tagColors: () => ({})
   }
@@ -73,16 +86,36 @@ const editTagsOpen = ref(false)
 
 let nameEditorEl: WebUiEditableText | null = null
 let renameButtonEl: HTMLElement | null = null
+let pendingImagePreview: ImagePreviewHandle | null = null
+let previewPrepareTimer: ReturnType<typeof setTimeout> | null = null
 
-useEditorFocusRestore(() => (editingTitle.value ? 'replace-preview' : null), {
+useEditorFocusRestore(() => (editingTitle.value ? PREVIEW_LEASE_KEY : null), {
   heldFocus: () => Boolean(nameEditorEl) && document.activeElement === nameEditorEl,
   target: () => renameButtonEl
 })
 
+function clearPreviewTimer() {
+  if (previewPrepareTimer !== null) {
+    clearTimeout(previewPrepareTimer)
+    previewPrepareTimer = null
+  }
+}
+
+function closePendingImagePreview() {
+  const handle = pendingImagePreview
+  pendingImagePreview = null
+  handle?.close()
+}
+
 watch(
   () => [props.open, props.source?.id] as const,
   ([isOpen]) => {
-    if (!isOpen) return
+    if (!isOpen) {
+      clearPreviewTimer()
+      closePendingImagePreview()
+      void props.previewLease?.clear()
+      return
+    }
     const src = props.source
     targetType.value = src?.type === 'url' ? SourceType.SourceTypeURL : SourceType.SourceTypeFile
     filePath.value = ''
@@ -97,6 +130,34 @@ watch(
 
 const isFileMode = computed(() => targetType.value === SourceType.SourceTypeFile)
 const normalizedUrl = computed(() => normalizeLibraryURL(urlDraft.value))
+const activeLocation = computed(() => (isFileMode.value ? filePath.value.trim() : normalizedUrl.value) || null)
+
+watch(
+  [() => props.open, activeLocation],
+  ([isOpen, location]) => {
+    clearPreviewTimer()
+    if (!props.previewLease) return
+    if (!isOpen || !location) {
+      void props.previewLease.revoke(PREVIEW_LEASE_KEY)
+      return
+    }
+    const currentEntry = props.previewLease.entries.value[PREVIEW_LEASE_KEY]
+    if (currentEntry?.path === location) return
+    const lease = props.previewLease
+    previewPrepareTimer = setTimeout(() => {
+      previewPrepareTimer = null
+      void lease.prepare(PREVIEW_LEASE_KEY, location, () => props.open && activeLocation.value === location)
+    }, PREVIEW_PREPARE_DEBOUNCE_MS)
+  },
+  { immediate: true }
+)
+
+onScopeDispose(() => {
+  clearPreviewTimer()
+  closePendingImagePreview()
+  void props.previewLease?.clear()
+})
+
 const canSubmit = computed(() => {
   if (props.busy || pickingFile.value) return false
   if (isFileMode.value) return filePath.value.trim().length > 0
@@ -120,10 +181,12 @@ const mergedTagColors = computed<Record<string, TagColor>>(() => {
 const mergedAllTagNames = computed(() => [...new Set([...props.allTagNames, ...tagsDraft.value])].sort())
 
 const previewItem = computed(() => {
-  const location = isFileMode.value ? filePath.value.trim() : normalizedUrl.value
+  const location = activeLocation.value
   if (!location) return null
   const sourceKind: 'file' | 'url' = isFileMode.value ? 'file' : 'url'
-  const inferredKind =
+  const rawLeased = props.previewLease?.entries.value[PREVIEW_LEASE_KEY]
+  const leased = rawLeased && rawLeased.path === location ? rawLeased : null
+  const fallbackKind =
     sourceKind === 'file'
       ? inferResourceKindFromPath(location)
       : (() => {
@@ -135,6 +198,9 @@ const previewItem = computed(() => {
             return ResourceKind.ResourceKindWeb
           }
         })()
+  const resourceKind = leased?.kind ?? fallbackKind
+  const mediaUrl = leased?.mediaUrl ?? null
+  const thumbnailUrl = leased?.thumbnailUrl ?? null
   const source: ResourceSourceView = {
     id: `replace-preview-${sourceKind}`,
     type: sourceKind,
@@ -142,16 +208,19 @@ const previewItem = computed(() => {
     available: true,
     isPreferred: true,
     orderIndex: 0,
-    mediaUrl: null,
-    thumbnailUrl: null,
+    mediaUrl,
+    thumbnailUrl,
     metadata: null
   }
   return {
     title: titleDraft.value.trim() || props.resource?.title || location,
     location,
     sourceKind,
-    resourceKind: inferredKind,
+    resourceKind,
     source,
+    mediaUrl,
+    thumbnailUrl,
+    imagePreviewable: resourceKind === ResourceKind.ResourceKindImage && Boolean(mediaUrl),
     tags: tagsDraft.value,
     tagColors: mergedTagColors.value
   }
@@ -162,13 +231,14 @@ const editTagsTarget = computed<LibraryQueueItem | null>(() => {
   const resourceKind =
     previewItem.value.resourceKind === 'unknown' ? ResourceKind.ResourceKindFile : previewItem.value.resourceKind
   return {
-    id: props.resource?.id ?? 'replace-preview',
+    id: props.resource?.id ?? PREVIEW_LEASE_KEY,
     kind: previewItem.value.sourceKind,
     location: previewItem.value.location,
     title: previewItem.value.title,
     resourceKind,
     previewToken: null,
-    mediaUrl: null,
+    mediaUrl: previewItem.value.mediaUrl,
+    thumbnailUrl: previewItem.value.thumbnailUrl,
     tags: [...tagsDraft.value],
     status: 'pending'
   }
@@ -189,12 +259,29 @@ const deduplicatedConflicts = computed(() => {
   return list
 })
 
+const hasConflicts = computed(() => deduplicatedConflicts.value.length > 0)
+
 function setNameEditorRef(el: Element | ComponentPublicInstance | null) {
   nameEditorEl = el instanceof HTMLElement ? (el as WebUiEditableText) : null
 }
 
 function setRenameButtonRef(el: Element | ComponentPublicInstance | null) {
   renameButtonEl = el instanceof HTMLElement ? el : null
+}
+
+function openImagePreview(event: MouseEvent) {
+  const item = previewItem.value
+  if (!item?.imagePreviewable || !item.mediaUrl) return
+  closePendingImagePreview()
+  const handle = imagePreview({
+    images: [{ src: item.mediaUrl, alt: item.title }],
+    index: 0,
+    target: event.currentTarget instanceof Element ? event.currentTarget : undefined
+  })
+  pendingImagePreview = handle
+  void handle.closed.then(() => {
+    if (pendingImagePreview === handle) pendingImagePreview = null
+  })
 }
 
 function startRename() {
@@ -309,6 +396,11 @@ function handleSubmit(forceTakeover: boolean) {
     ...(titleOverride !== undefined ? { title: titleOverride } : {}),
     ...(tagsOverride !== undefined ? { tags: tagsOverride } : {})
   })
+}
+
+function handleSecondaryAction() {
+  if (hasConflicts.value) emit('clearConflicts')
+  else emit('update:open', false)
 }
 </script>
 
@@ -430,6 +522,9 @@ function handleSubmit(forceTakeover: boolean) {
             :source-kind="previewItem.sourceKind"
             :resource-kind="previewItem.resourceKind"
             :source="previewItem.source"
+            :media-url="previewItem.mediaUrl"
+            :thumbnail-url="previewItem.thumbnailUrl"
+            :image-previewable="previewItem.imagePreviewable"
             :tags="previewItem.tags"
             :tag-colors="previewItem.tagColors"
             editable
@@ -439,6 +534,7 @@ function handleSubmit(forceTakeover: boolean) {
             :set-name-editor-ref="setNameEditorRef"
             :set-rename-button-ref="setRenameButtonRef"
             last
+            @preview-image="openImagePreview"
             @start-rename="startRename"
             @rename="handleRenameChange"
             @cancel-rename="stopRename"
@@ -455,7 +551,7 @@ function handleSubmit(forceTakeover: boolean) {
         </div>
 
         <div
-          v-if="deduplicatedConflicts.length > 0"
+          v-if="hasConflicts"
           class="grid gap-2 rounded-xl border border-[#b45309]/25 bg-[#b45309]/[0.07] p-3 text-xs leading-5 dark:border-[#fcd34d]/25 dark:bg-[#fcd34d]/[0.08]"
           role="alert"
         >
@@ -480,36 +576,19 @@ function handleSubmit(forceTakeover: boolean) {
       </div>
     </div>
 
-    <template v-if="deduplicatedConflicts.length > 0">
-      <web-ui-button
-        slot="footer"
-        variant="primary"
-        full
-        :loading="busy"
-        :disabled="!canSubmit"
-        @click="handleSubmit(true)"
-      >
-        仍要替换并接管
-      </web-ui-button>
-      <web-ui-button slot="footer" variant="secondary" full :disabled="busy" @click="emit('clearConflicts')">
-        返回修改
-      </web-ui-button>
-    </template>
-    <template v-else>
-      <web-ui-button
-        slot="footer"
-        variant="primary"
-        full
-        :loading="busy"
-        :disabled="!canSubmit"
-        @click="handleSubmit(false)"
-      >
-        确认替换
-      </web-ui-button>
-      <web-ui-button slot="footer" variant="secondary" full :disabled="busy" @click="emit('update:open', false)">
-        取消
-      </web-ui-button>
-    </template>
+    <web-ui-button
+      slot="footer"
+      variant="primary"
+      full
+      :loading="busy"
+      :disabled="!canSubmit"
+      @click="handleSubmit(hasConflicts)"
+    >
+      {{ hasConflicts ? '仍要替换并接管' : '确认替换' }}
+    </web-ui-button>
+    <web-ui-button slot="footer" variant="secondary" full :disabled="busy" @click="handleSecondaryAction">
+      {{ hasConflicts ? '返回修改' : '取消' }}
+    </web-ui-button>
   </web-ui-dialog>
   <EditTagsDialog
     v-model:open="editTagsOpen"
