@@ -256,10 +256,10 @@ describe('defineAckQueue', () => {
   it('onConsume 同步调用 enqueue 不会在 flush 期间并行启动第二条 drain', async () => {
     const events: string[] = []
     const holder: { queue?: ReturnType<ReturnType<typeof defineAckQueue<number>>['make']> } = {}
-    // 使用 initialItems 且立即调用 flush()：此时 paused=false、isDraining=false，
-    // 若无 consumerInvocationDepth 保护，onConsume 内 enqueue(2) 会同步拉起第二条 drain 造成重入。
+    // pause -> enqueue(1) -> resume() 后在同一 tick 调用 flush()：
+    // 此时 isInitialDrainPending=false、paused=false、isDraining=false，
+    // 若无 consumerInvocationDepth 保护，onConsume 内 enqueue(2) 会同步拉起 drain 造成重入。
     const queue = defineAckQueue<number>({
-      initialItems: [1],
       onConsume: item => {
         events.push(`start:${item}`)
         if (item === 1) {
@@ -270,6 +270,9 @@ describe('defineAckQueue', () => {
     }).make()
     holder.queue = queue
 
+    queue.pause()
+    queue.enqueue(1)
+    queue.resume()
     await queue.flush()
     await afterDispatchTurn()
 

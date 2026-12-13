@@ -269,8 +269,9 @@ describe('defineQueue', () => {
   it('onConsume 同步 enqueue 不会在 flush 期间于当前回调返回前重入消费', async () => {
     const events: string[] = []
     const holder: { instance?: QueueController<number> } = {}
+    // pause -> enqueue(1) -> resume() 后在同一 tick 调用 flush()：
+    // 此时 isInitialDrainPending=false、paused=false、isDraining=false，直接命中 consumerInvocationDepth 守卫。
     const instance = defineQueue<number>({
-      initialItems: [1],
       onConsume: item => {
         events.push(`start:${item}`)
         if (item === 1) {
@@ -281,6 +282,9 @@ describe('defineQueue', () => {
     }).make()
     holder.instance = instance
 
+    instance.pause()
+    instance.enqueue(1)
+    instance.resume()
     await instance.flush()
     await afterDispatchTurn()
 
