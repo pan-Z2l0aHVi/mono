@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vite-plus/test'
 
-import { definePlugin, type PluginMade } from '../core'
+import { definePlugin, type Plugin, type PluginMade } from '../core'
 
 describe('definePlugin 测试', () => {
   const localStorageMock = (() => {
@@ -131,6 +131,90 @@ describe('definePlugin 测试', () => {
 
       // 恢复发生在工厂函数执行期：漏掉这一步会让用户每次刷新都丢掉上次的状态
       expect(store.get('a')).toBe(999)
+    })
+  })
+
+  describe('类型约束', () => {
+    it('依赖已被前置插件满足时，make() 不再要求外部传参', () => {
+      const base = definePlugin(() => ({ a: 1 }))
+      const consumer = definePlugin((ctx: { a: number }) => ({ doubled: ctx.a * 2 }))
+
+      const made = base.use(consumer).make()
+      expect(made).toEqual({ a: 1, doubled: 2 })
+      expectTypeOf(made.a).toEqualTypeOf<number>()
+      expectTypeOf(made.doubled).toEqualTypeOf<number>()
+    })
+
+    it('未满足依赖时，make() 要求传入 ctx；可选依赖或无依赖时可省略', () => {
+      const needsA = definePlugin((ctx: { a: number }) => ({ doubled: ctx.a * 2 }))
+      const optionalA = definePlugin((ctx: { a?: number }) => ({ value: ctx.a ?? 0 }))
+      const noDeps = definePlugin(() => ({ ok: true }))
+
+      const checkMissingCtx = () => {
+        // @ts-expect-error 缺少必需依赖 { a: number }
+        return needsA.make()
+      }
+      expect(typeof checkMissingCtx).toBe('function')
+
+      expect(needsA.make({ a: 3 })).toEqual({ a: 3, doubled: 6 })
+      expect(optionalA.make()).toEqual({ value: 0 })
+      expect(optionalA.make({ a: 4 })).toEqual({ a: 4, value: 4 })
+      expect(noDeps.make()).toEqual({ ok: true })
+    })
+
+    it('last-wins 覆盖在 .use()、make() 与 PluginMade<T> 上保持一致', () => {
+      const base = definePlugin(() => ({ id: 'a', value: 1 }))
+      const override = definePlugin(() => ({ value: 'one' }))
+
+      const composed = base.use(override)
+      const instance = composed.make()
+      expectTypeOf(instance.value).toEqualTypeOf<string>()
+      expectTypeOf(instance.id).toEqualTypeOf<string>()
+      expectTypeOf<PluginMade<typeof composed>['value']>().toEqualTypeOf<string>()
+
+      const fromMake = override.make({ value: 123, extra: true })
+      expectTypeOf(fromMake.value).toEqualTypeOf<string>()
+      expectTypeOf(fromMake.extra).toEqualTypeOf<boolean>()
+      expect(fromMake).toEqual({ value: 'one', extra: true })
+    })
+
+    it('前置提供与后置依赖类型冲突，或前后外部依赖冲突时在 .use() 报错', () => {
+      const providesNumber = definePlugin(() => ({ a: 1 }))
+      const expectsString = definePlugin((ctx: { a: string }) => ({ len: ctx.a.length }))
+
+      const checkProvideConflict = () => {
+        // @ts-expect-error C['a'] (number) 不满足 E['a'] (string)
+        return providesNumber.use(expectsString)
+      }
+
+      const needsNum = definePlugin((ctx: { x: number }) => ({ n: ctx.x }))
+      const needsStr = definePlugin((ctx: { x: string }) => ({ s: ctx.x }))
+
+      const checkDepsConflict = () => {
+        // @ts-expect-error D['x'] (number) 与 E['x'] (string) 互斥
+        return needsNum.use(needsStr)
+      }
+
+      expect(typeof checkProvideConflict).toBe('function')
+      expect(typeof checkDepsConflict).toBe('function')
+    })
+
+    it('索引签名不会把 Omit 折叠成空对象，且兼容通用 Plugin<object, Ctx> 约束', () => {
+      const dictProvider = definePlugin((): Record<string, number> => ({ a: 1 }))
+      const needsKeys = definePlugin((ctx: { a: number; b: number }) => ({ sum: ctx.a + ctx.b }))
+
+      const composed = dictProvider.use(needsKeys)
+      const checkStillNeedsKeys = () => {
+        // @ts-expect-error dictProvider 含索引签名，不能免除 needsKeys 的具名依赖
+        return composed.make()
+      }
+      expect(typeof checkStillNeedsKeys).toBe('function')
+
+      const made = composed.make({ a: 2, b: 3 })
+      expect(made.sum).toBe(4)
+
+      const acceptGeneric = <Ctx extends object>(p: Plugin<object, Ctx>, ctx: Ctx) => p.make(ctx)
+      expect(acceptGeneric(needsKeys, { a: 2, b: 3 })).toEqual({ a: 2, b: 3, sum: 5 })
     })
   })
 })

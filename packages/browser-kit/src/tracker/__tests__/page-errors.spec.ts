@@ -20,8 +20,8 @@ describe('definePageErrors 测试', () => {
   let transport: ReturnType<typeof createTransportStub>['transport']
   const trackers: Array<{ stop(): void }> = []
 
-  function makeTracker(tracker: ReturnType<typeof defineTracker>) {
-    const made = tracker.make<{ stop(): void }>()
+  function makeTracker<T extends { stop(): void }>(tracker: { make(): T }) {
+    const made = tracker.make()
     trackers.push(made)
     return made
   }

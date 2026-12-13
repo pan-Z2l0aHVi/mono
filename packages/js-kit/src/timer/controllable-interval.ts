@@ -31,20 +31,23 @@ interface Options {
 export function defineControllableInterval(options: Options) {
   return definePlugin(() => {
     const { callback, interval } = options
-    let timerId: ReturnType<typeof setTimeout> | null = null
+    let timerId: ReturnType<typeof globalThis.setTimeout> | null = null
     let isPaused = false
     // 重复调度链是否仍然活着。`isPaused` 只表达暂停，stop() 会把它复位成 false，
     // 所以回调内部调 stop() 时单看 isPaused 会误判成「恢复中，继续续期」而让定时器复活。
     let isRunning = false
-    let remainingTime = 0
+    let remainingTime: number | null = null
+    let currentDelay = interval
     let lastStartTime = 0
 
     function schedule(delay: number) {
       // 单一调度 timer id：start/resume/手动 tick 共用它，设置前先清理旧 timer id，
       // 否则运行中或暂停中手动 tick 后再 resume 会留下旧 timeout 双触发。
-      if (timerId) clearTimeout(timerId)
-      lastStartTime = Date.now()
-      timerId = setTimeout(() => {
+      if (timerId !== null) globalThis.clearTimeout(timerId)
+      currentDelay = delay
+      lastStartTime = globalThis.Date.now()
+      timerId = globalThis.setTimeout(() => {
+        timerId = null
         callback()
         // callback() 内的 stop() 会先清掉 isRunning，这里再续期前必须回查它，
         // 否则 stop() 之后仍会重新 setTimeout。
@@ -60,36 +63,43 @@ export function defineControllableInterval(options: Options) {
     }
 
     function start() {
-      if (timerId || isPaused) return
+      if (timerId !== null || isPaused) return
 
       tick(interval)
     }
 
     function pause() {
-      if (isPaused || !timerId) return
+      if (isPaused || (timerId === null && !isRunning)) return
 
       isPaused = true
-      clearTimeout(timerId)
-      timerId = null
-
-      const diff = Date.now() - lastStartTime
-      remainingTime = Math.max(0, interval - diff)
+      if (timerId !== null) {
+        globalThis.clearTimeout(timerId)
+        timerId = null
+        const diff = globalThis.Date.now() - lastStartTime
+        remainingTime = Math.max(0, Math.min(currentDelay, currentDelay - diff))
+      } else {
+        // 回调同步执行期间调用 pause()，下一周期按完整 interval 恢复。
+        remainingTime = interval
+      }
     }
 
     function resume() {
       if (!isPaused) return
 
       isPaused = false
-      tick(remainingTime || interval)
+      const delay = remainingTime ?? interval
+      remainingTime = null
+      tick(delay)
     }
 
     function stop() {
-      if (timerId) clearTimeout(timerId)
+      if (timerId !== null) globalThis.clearTimeout(timerId)
 
       timerId = null
       isPaused = false
       isRunning = false
-      remainingTime = 0
+      remainingTime = null
+      currentDelay = interval
     }
 
     return {

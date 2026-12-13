@@ -13,7 +13,7 @@ export function defineBatchEmitter<S>(options?: Options<S>) {
     const config = { onFlushed: () => {}, ...options }
     let queue: S[] = []
     let resolves: Resolve<S>[] = []
-    let timerId: ReturnType<typeof setTimeout> | null = null
+    let timerId: ReturnType<typeof globalThis.setTimeout> | null = null
 
     /**
      * 批量发出，延迟执行
@@ -28,7 +28,7 @@ export function defineBatchEmitter<S>(options?: Options<S>) {
         resolves.push(resolve)
 
         if (queue.push(data) === 1) {
-          timerId = setTimeout(flush, batchingDelay)
+          timerId = globalThis.setTimeout(flush, batchingDelay)
         }
       })
     }
@@ -45,8 +45,8 @@ export function defineBatchEmitter<S>(options?: Options<S>) {
       const currentResolves = [...resolves]
       queue = []
       resolves = []
-      if (timerId) {
-        clearTimeout(timerId)
+      if (timerId !== null) {
+        globalThis.clearTimeout(timerId)
         timerId = null
       }
 

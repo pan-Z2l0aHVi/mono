@@ -252,4 +252,76 @@ describe('defineAckQueue', () => {
     await queue.flush()
     expect(onConsumeError).toHaveBeenCalledTimes(2)
   })
+
+  it('onConsume 同步调用 enqueue 不会在 flush 期间并行启动第二条 drain', async () => {
+    const events: string[] = []
+    const holder: { queue?: ReturnType<ReturnType<typeof defineAckQueue<number>>['make']> } = {}
+    // 使用 initialItems 且立即调用 flush()：此时 paused=false、isDraining=false，
+    // 若无 consumerInvocationDepth 保护，onConsume 内 enqueue(2) 会同步拉起第二条 drain 造成重入。
+    const queue = defineAckQueue<number>({
+      initialItems: [1],
+      onConsume: item => {
+        events.push(`start:${item}`)
+        if (item === 1) {
+          holder.queue?.enqueue(2)
+        }
+        events.push(`end:${item}`)
+      }
+    }).make()
+    holder.queue = queue
+
+    await queue.flush()
+    await afterDispatchTurn()
+
+    expect(events).toEqual(['start:1', 'end:1', 'start:2', 'end:2'])
+  })
+
+  it('onConsume 同步调用 resume 后再失败，不会触发无限 microtask 重试自旋', async () => {
+    let attempts = 0
+    const holder: { queue?: ReturnType<ReturnType<typeof defineAckQueue<number>>['make']> } = {}
+    const queue = defineAckQueue<number>({
+      onConsume: () => {
+        attempts += 1
+        holder.queue?.resume()
+        if (attempts === 1) {
+          throw new Error('sync boom')
+        }
+        return Promise.reject(new Error('async boom'))
+      }
+    }).make()
+    holder.queue = queue
+
+    queue.enqueue(1)
+    await afterDispatchTurn()
+    expect(attempts).toBe(1)
+
+    // 手动 resume 一次触发第二次（async rejection），仍不会自旋
+    queue.resume()
+    await afterDispatchTurn()
+    expect(attempts).toBe(2)
+  })
+
+  it('异步 in-flight 期间外部调用 resume，失败后仍会按重试契约重试一次', async () => {
+    let attempts = 0
+    let rejectFirst!: (reason?: unknown) => void
+    const first = new Promise<void>((_resolve, reject) => {
+      rejectFirst = reject
+    })
+
+    const queue = defineAckQueue<number>({
+      onConsume: () => {
+        attempts += 1
+        if (attempts === 1) return first
+      }
+    }).make()
+
+    queue.enqueue(1)
+    await afterDispatchTurn()
+    expect(attempts).toBe(1)
+
+    queue.resume()
+    rejectFirst(new Error('temporary'))
+    await afterDispatchTurn()
+    expect(attempts).toBe(2)
+  })
 })

@@ -1,8 +1,16 @@
-import { describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { defineBatchEmitter } from '..'
 
 describe('BatchEmitter 测试', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('delay <= 0 时跳过等待，立即以单元素批次 resolve', async () => {
     const batchEmitter = defineBatchEmitter<string>().make()
     const { batchEmit } = batchEmitter
@@ -13,7 +21,9 @@ describe('BatchEmitter 测试', () => {
     // 每个 emit 的返回值就是调用方拿到的「本次上报内容」，批次切分错误会直接丢事件
     const batchEmitter = defineBatchEmitter<string>().make()
     const { batchEmit } = batchEmitter
-    const results = await Promise.all([batchEmit('a', 10), batchEmit('b', 10), batchEmit('c', 10)])
+    const pending = Promise.all([batchEmit('a', 10), batchEmit('b', 10), batchEmit('c', 10)])
+    vi.advanceTimersByTime(10)
+    const results = await pending
 
     for (const result of results) {
       expect(result).toEqual(['a', 'b', 'c'])

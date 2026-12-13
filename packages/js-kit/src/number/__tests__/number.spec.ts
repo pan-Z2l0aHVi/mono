@@ -23,6 +23,12 @@ describe('number 测试', () => {
       expect(clamp(-1, 10, 0)).toBe(0)
       expect(clamp(15, 10, 0)).toBe(10)
     })
+
+    it('负零结果归一化为 +0', () => {
+      expect(Object.is(clamp(-0, -10, 10), 0)).toBe(true)
+      expect(Object.is(clamp(5, -0, -0), 0)).toBe(true)
+      expect(Object.is(clamp(-5, -0, 10), 0)).toBe(true)
+    })
   })
 })
 
