@@ -19,7 +19,6 @@ describe('tracker 插件监听器生命周期', () => {
       resume: vi.fn<() => void>(),
       flush: vi.fn<() => void>(),
       track: vi.fn<(data: object) => void>(),
-      computeDataSize: () => 0,
       stop: vi.fn<() => void>()
     }
     const base = definePlugin(() => ctx)
@@ -27,7 +26,7 @@ describe('tracker 插件监听器生命周期', () => {
       ? base.use(definePageErrors()).use(defineLastWords()).use(defineOfflineRestore())
       : base.use(defineOfflineRestore()).use(defineLastWords()).use(definePageErrors())
     const tracker = plugin.make()
-    cleanups.push(tracker.stop)
+    cleanups.push(() => tracker.stop())
     const dispatch = (message: string) => {
       window.dispatchEvent(new Event('offline'))
       window.dispatchEvent(new Event('online'))
@@ -58,7 +57,10 @@ describe('tracker 插件监听器生命周期', () => {
     const second = { pause: vi.fn<() => void>(), resume: vi.fn<() => void>() }
     const a = defineOfflineRestore().make(first)
     const b = defineOfflineRestore().make(second)
-    cleanups.push(a.stop, b.stop)
+    cleanups.push(
+      () => a.stop(),
+      () => b.stop()
+    )
     a.stop()
     window.dispatchEvent(new Event('online'))
     expect(first.resume).not.toHaveBeenCalled()

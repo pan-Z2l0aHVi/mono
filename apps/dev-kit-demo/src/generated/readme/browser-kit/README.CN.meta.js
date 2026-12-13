@@ -54,8 +54,8 @@ const meta = [
       label: 'tr',
       children: [
       { label: 'td', content: "<code>@greypan/browser-kit/storage</code>" },
-      { label: 'td', content: "<code>defineLocal</code>、<code>defineSession</code>、<code>local</code>、<code>session</code>" },
-      { label: 'td', content: "带命名空间、TTL 过期、配额清理与跨标签页 <code>watch()</code> 的 <code>localStorage</code> / <code>sessionStorage</code>" },
+      { label: 'td', content: "<code>defineStorage</code>、<code>defineLocal</code>、<code>defineSession</code>、<code>local</code>、<code>session</code>" },
+      { label: 'td', content: "可扩展的 <code>localStorage</code> / <code>sessionStorage</code>：命名空间、TTL 过期、配额清理与跨标签页 <code>watch()</code>" },
       { label: 'td', content: "<a href=\"./docs/storage.CN.md\"><code>docs/storage.CN.md</code></a>" }
       ]
     },
@@ -112,15 +112,6 @@ const meta = [
       { label: 'td', content: "只读同文档导航栈跟踪（<code>canGoBack</code>、<code>canGoForward</code>、<code>entries()</code>）" },
       { label: 'td', content: "<a href=\"./docs/history-nav.CN.md\"><code>docs/history-nav.CN.md</code></a>" }
       ]
-    },
-    {
-      label: 'tr',
-      children: [
-      { label: 'td', content: "<code>@greypan/browser-kit/shortcut</code>" },
-      { label: 'td', content: "<code>on</code>、<code>off</code>" },
-      { label: 'td', content: "面向 <code>Window</code> 与 <code>Document</code> 的强类型 <code>addEventListener</code> / <code>removeEventListener</code> 简写" },
-      { label: 'td', content: "<a href=\"./docs/shortcut.CN.md\"><code>docs/shortcut.CN.md</code></a>" }
-      ]
     }
     ]
   },
@@ -128,8 +119,8 @@ const meta = [
   {
     label: 'ul',
     children: [
-    { label: 'li', content: "<strong>SSR 行为</strong>：<code>dom</code> 工具函数返回 <code>0</code> / <code>{ width: 0, height: 0 }</code>，<code>defineHistoryNav()</code> 返回空操作实例，<code>env.isSsr</code> / <code>env.isBrowser</code> 正常识别运行环境，<code>storage</code> 读写静默降级不抛错，Tracker 生命周期插件（<code>defineLastWords</code>、<code>defineOfflineRestore</code>、<code>definePageErrors</code>）空转并保留 <code>stop()</code> 契约。其余纯浏览器操作（<code>file</code>、<code>copy</code>、<code>shortcut</code>、<code>storage.watch()</code> 以及依赖 <code>navigator</code> 的 <code>env</code> 属性如 <code>isIpadOs</code>、<code>isChrome</code>、<code>isSafari</code>）需在浏览器端调用。" },
-    { label: 'li', content: "<strong>受限存储与配额</strong>：在隐私模式或沙箱 iframe 中访问 <code>localStorage</code> / <code>sessionStorage</code> 抛出 <code>SecurityError</code> 时，<code>storage.set()</code> 返回 <code>false</code>，<code>storage.get()</code> 返回默认值。遇到 <code>QuotaExceededError</code> 时，<code>storage.set()</code> 会通过 <code>clearUseless()</code> 清理当前命名空间内的过期键并重试一次。<code>defineTracker()</code> 在持久化失败时降级为内存队列（at-least-once 语义）。" },
+    { label: 'li', content: "<strong>SSR 行为</strong>：<code>dom</code> 工具函数返回 <code>0</code> / <code>{ width: 0, height: 0 }</code>，<code>defineHistoryNav()</code> 返回空操作实例，所有 <code>env</code> 属性在无 <code>window</code>/<code>navigator</code> 时均安全可读不抛错（<code>env.isSsr</code> 与 <code>env.isDesktop</code> 返回 <code>true</code>，其余标志返回 <code>false</code>），<code>storage</code> 读写与 <code>watch()</code> 静默降级不抛错，Tracker 生命周期插件（<code>defineLastWords</code>、<code>defineOfflineRestore</code>、<code>definePageErrors</code>）空转并保留 <code>stop()</code> 契约。其余纯浏览器操作（<code>file</code>、<code>copy</code>）需在浏览器端调用。" },
+    { label: 'li', content: "<strong>受限存储与配额</strong>：在隐私模式或沙箱 iframe 中访问 <code>localStorage</code> / <code>sessionStorage</code> 抛出 <code>SecurityError</code> 时，<code>storage.set()</code> 返回 <code>false</code>，<code>storage.get()</code> 返回默认值。遇到 <code>QuotaExceededError</code> 时，<code>storage.set()</code> 会自动清理当前命名空间内的过期键并重试一次。<code>defineTracker()</code> 在持久化失败时降级为内存队列（at-least-once 语义）。" },
     { label: 'li', content: "<strong><code>storage.watch()</code> 仅触发于跨标签页</strong>：浏览器原生 <code>storage</code> 事件只在同源其他标签页触发，不会在当前调用 <code>set()</code> 的标签页触发。同标签页通知请改用 <code>BroadcastChannel</code> 或应用状态。" },
     { label: 'li', content: "<strong>Tracker 传输与跨域</strong>：内置默认传输优先调用 <code>navigator.sendBeacon()</code>，被拒收或异常时降级到 <code>fetch(url, { method: 'POST', keepalive: true, mode: 'no-cors' })</code>。两条路径均以 <code>text/plain</code> 发送 JSON 字符串以避免跨域预检；如需替换，可在 <code>defineTracker()</code> 中传入自定义 <code>transport</code>。" },
     { label: 'li', content: "<strong>同源多 Tracker 隔离</strong>：同一页面存在多个 Tracker 实例时，请为每个实例传入不同的 <code>persistenceKey</code>，避免共用同一个 <code>localStorage</code> 队列键（<code>tracker:queue:&lt;persistenceKey></code>）。" },

@@ -2,14 +2,14 @@ import { defineAckQueue, definePlugin } from '@greypan/js-kit'
 
 import { defineLocal } from '@/storage'
 
+import { registerTrackerInternals, type FlushHandler, type TrackHandler } from './internal'
 import { beaconTransport } from './transport'
 
 interface Options {
   url: string
   /**
-   * 载荷变换。注意它会在一次上报生命周期里被应用多次：批量分片估算体积
-   * （computeDataSize）与实际传输（onConsume）各一次，因此必须可重复
-   * 应用（幂等）且不依赖调用时序。
+   * 载荷变换。在传输前对即将发送的载荷执行变换；若与 batch-track 组合，
+   * 仅会在分片体积估算与实际发送时对整批载荷调用，应保持幂等且无副作用。
    */
   transform?: (data: object) => object
   /**
@@ -31,6 +31,8 @@ interface Config {
   persistenceKey: string
 }
 
+type LifecycleState = 'active' | 'stopping' | 'stopped'
+
 const DEFAULT_OPTIONS = {
   transform: (data: object): object => data,
   disablePersistence: false
@@ -46,7 +48,8 @@ function isTrackData(value: unknown): value is object {
 }
 
 /**
- * Tracker core。它只负责单条传输和待传输 outbox；批量、离线和退出时 flush 由上层插件组合。
+ * Tracker core。它负责单条传输、待传输 outbox、受控插件钩子与三态生命周期；
+ * 批量、离线、退出冲刷与页面错误收集由上层插件按任意顺序组合。
  */
 export function defineTracker(options: Options) {
   return definePlugin(() => {
@@ -61,7 +64,11 @@ export function defineTracker(options: Options) {
     const storage = defineLocal('tracker')
     const storageKey = `queue:${config.persistenceKey}`
     let persistenceEnabled = !config.disablePersistence
+    let persistenceFrozen = false
     let hasReportedPersistenceFallback = false
+    let lifecycle: LifecycleState = 'active'
+    let stopFlushPromise: Promise<void> | undefined
+    const stopCallbacks: Array<() => void> = []
 
     function warnTracker(message: string, error?: unknown) {
       try {
@@ -89,7 +96,7 @@ export function defineTracker(options: Options) {
      * 可能再次恢复同一条目，这是可接受的 at-least-once 风险。
      */
     function persistSnapshot(items: readonly object[]): void {
-      if (!persistenceEnabled) return
+      if (!persistenceEnabled || persistenceFrozen) return
 
       try {
         const persisted = items.length > 0 ? storage.set(storageKey, items) : storage.remove(storageKey)
@@ -167,23 +174,116 @@ export function defineTracker(options: Options) {
       }
     }
 
-    function track(data: object) {
-      if (!data) return
+    function rawTrack(data: object | object[]) {
+      if (lifecycle === 'stopped' || !data) return
       queue.enqueue(cloneTrackData(data))
     }
 
-    // 返回序列化后的字节数，而非 UTF-16 字符数——sendBeacon/keepalive 的
-    // 大小上限按字节计，字符数在中文/emoji 载荷下会低估实际体积。
-    function computeDataSize(data: object) {
-      return new Blob([JSON.stringify(config.transform(data))]).size
+    function rawFlush() {
+      return queue.flush()
     }
 
+    let trackHandler: TrackHandler = rawTrack
+    let flushHandler: FlushHandler = rawFlush
+
+    function track(data: object | object[]) {
+      if (lifecycle !== 'active' || !data) return
+      trackHandler(data)
+    }
+
+    function flush() {
+      if (lifecycle !== 'active') return
+      return flushHandler()
+    }
+
+    function pause() {
+      if (lifecycle !== 'active') return
+      queue.pause()
+    }
+
+    function resume() {
+      if (lifecycle !== 'active') return
+      return queue.resume()
+    }
+
+    function runStopCallbacks() {
+      for (const cleanup of stopCallbacks.splice(0)) {
+        try {
+          cleanup()
+        } catch {
+          // 单个插件清理异常不能阻断其余监听器释放。
+        }
+      }
+    }
+
+    function stop(): void
+    function stop(options: { flush: true }): Promise<void>
+    function stop(options?: { flush?: false }): void
+    function stop(options?: { flush?: boolean }): void | Promise<void> {
+      const shouldFlush = options?.flush === true
+
+      if (lifecycle !== 'active') {
+        if (shouldFlush) return stopFlushPromise ?? Promise.resolve()
+        return
+      }
+
+      lifecycle = 'stopping'
+
+      if (!shouldFlush) {
+        // 默认 stop() 先暂停 queue，再触发 onStop（如 batchEmitter.flush()）：
+        // 缓冲数据同步落入已暂停的 AckQueue 并持久化，零网络请求。
+        queue.pause()
+        try {
+          runStopCallbacks()
+        } finally {
+          lifecycle = 'stopped'
+          persistenceFrozen = true
+        }
+        return
+      }
+
+      runStopCallbacks()
+      stopFlushPromise = Promise.resolve(queue.flush()).finally(() => {
+        queue.pause()
+        lifecycle = 'stopped'
+        persistenceFrozen = true
+      })
+      return stopFlushPromise
+    }
+
+    registerTrackerInternals(pause, {
+      transform: config.transform,
+      dispatchTrack(data, batchDelay) {
+        if (lifecycle !== 'active' || !data) return
+        trackHandler(data, batchDelay)
+      },
+      wrapTrack(wrapper) {
+        const next = trackHandler
+        trackHandler = wrapper(next)
+      },
+      wrapFlush(wrapper) {
+        const next = flushHandler
+        flushHandler = wrapper(next)
+      },
+      onStop(cleanup) {
+        if (lifecycle !== 'active') {
+          try {
+            cleanup()
+          } catch {
+            // noop
+          }
+          return
+        }
+        stopCallbacks.push(cleanup)
+      }
+    })
+
     return {
-      computeDataSize,
       track,
-      flush: () => queue.flush(),
-      pause: () => queue.pause(),
-      resume: () => queue.resume()
+      flush,
+      pause,
+      resume,
+      stop
     }
   })
 }

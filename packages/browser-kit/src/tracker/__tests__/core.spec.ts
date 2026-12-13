@@ -440,3 +440,50 @@ describe('defineTracker 测试', () => {
     })
   })
 })
+
+describe('defineTracker stop() 生命周期', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    localStorage.clear()
+  })
+
+  it('默认 stop() 暂停队列并冻结持久化，后续 track/flush/resume 静默空转', async () => {
+    const storage = defineLocal('tracker')
+    const { transport } = createTransportStub()
+    const tracker = defineTracker({ url: 'https://example.com', persistenceKey: 'core-stop', transport }).make()
+
+    tracker.pause()
+    tracker.track({ event: 'before-stop' })
+    expect(storage.get('queue:core-stop')).toEqual([{ event: 'before-stop' }])
+
+    expect(tracker.stop()).toBeUndefined()
+    // 幂等
+    expect(tracker.stop()).toBeUndefined()
+
+    tracker.track({ event: 'after-stop' })
+    tracker.resume()
+    await tracker.flush()
+    await afterDispatchTurn()
+
+    expect(transport).not.toHaveBeenCalled()
+    expect(storage.get('queue:core-stop')).toEqual([{ event: 'before-stop' }])
+  })
+
+  it('stop({ flush: true }) 等待发完后暂停并冻结持久化', async () => {
+    const storage = defineLocal('tracker')
+    const { transport } = createTransportStub()
+    const tracker = defineTracker({ url: 'https://example.com', persistenceKey: 'core-stop-flush', transport }).make()
+
+    tracker.pause()
+    tracker.track({ event: 'flush-before-stop' })
+
+    await tracker.stop({ flush: true })
+
+    expect(transport).toHaveBeenCalledTimes(1)
+    expect(storage.get('queue:core-stop-flush')).toBeNull()
+
+    tracker.track({ event: 'ignored-after-stop' })
+    await afterDispatchTurn()
+    expect(transport).toHaveBeenCalledTimes(1)
+  })
+})

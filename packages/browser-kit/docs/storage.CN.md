@@ -1,6 +1,6 @@
 # 存储
 
-`defineLocal(namespace?)` 与 `defineSession(namespace?)` 创建带命名空间隔离的 `localStorage` / `sessionStorage` 实例，支持 TTL 过期、配额溢出清理、受限存储静默降级，以及跨标签页 `watch()`。`local` 与 `session` 为无前缀默认实例。
+`defineStorage(type, options?)` 是基于 `definePlugin` 的可扩展存储核心工厂。`defineLocal(namespace?)` 与 `defineSession(namespace?)` 为零配置缓存预设，内置命名空间隔离、TTL 过期、配额溢出自动清理、受限存储静默降级以及跨标签页 `watch()`。`local` 与 `session` 为无前缀默认实例。
 
 ## 带命名空间与 TTL 的存储
 
@@ -56,14 +56,14 @@ document.body.append(
 
 ## API
 
-| 方法                            | 签名                                                                             | 说明                                                 |
-| ------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `defineLocal` / `defineSession` | `(namespace?: string) => StorageInst`                                            | 按命名空间返回缓存单例                               |
-| `local` / `session`             | `StorageInst`                                                                    | 无命名空间前缀的默认实例                             |
-| `set`                           | `<T>(key: string, val: T, ttl?: number) => boolean`                              | 写入数据与可选毫秒级 TTL；受限存储降级时返回 `false` |
-| `get`                           | `<T>(key: string, def?: T \| null) => T \| null`                                 | 读取数据，不存在或过期时返回 `def`                   |
-| `has`                           | `(key: string) => boolean`                                                       | 检查键是否存在且未过期                               |
-| `remove`                        | `(key: string) => boolean`                                                       | 删除指定键                                           |
-| `clearUseless`                  | `() => void`                                                                     | 清理当前命名空间下已过期的键                         |
-| `clear`                         | `() => void`                                                                     | 清空当前命名空间（无前缀时清空整个存储）             |
-| `watch`                         | `<T>(key: string, cb: (next: T \| null, prev: T \| null) => void) => () => void` | 监听跨标签页 `storage` 变更                          |
+| 方法                            | 签名                                                                             | 说明                                                          |
+| ------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `defineStorage`                 | `(type: 'local' \| 'session', options?: StorageOptions) => Plugin<StorageInst>`  | 可组合的存储插件工厂（支持 `.use(...)` 扩展与 `.make()`）     |
+| `defineLocal` / `defineSession` | `(namespace?: string) => StorageInst`                                            | 按命名空间返回缓存单例预设                                    |
+| `local` / `session`             | `StorageInst`                                                                    | 无命名空间前缀的默认实例                                      |
+| `set`                           | `<T>(key: string, val: T, ttl?: number) => boolean`                              | 写入数据与可选毫秒级 TTL；受限或配额满降级时返回 `false`      |
+| `get`                           | `<T>(key: string, def?: T \| null) => T \| null`                                 | 读取数据，不存在或过期时返回 `def`                            |
+| `has`                           | `(key: string) => boolean`                                                       | 检查键是否存在且未过期（包含显式存入的 `null`）               |
+| `remove`                        | `(key: string) => boolean`                                                       | 删除指定键                                                    |
+| `clear`                         | `() => void`                                                                     | 清空当前命名空间（无前缀时清空整个存储）                      |
+| `watch`                         | `<T>(key: string, cb: (next: T \| null, prev: T \| null) => void) => () => void` | 监听跨标签页 `storage` 变更（SSR 或受限存储下安全返回空函数） |

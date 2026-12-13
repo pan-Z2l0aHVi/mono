@@ -274,14 +274,6 @@ msgid "同文档导航拦截与前进后退状态管理"
 msgstr "同文档导航拦截与前进后退状态管理"
 
 #: src/pages/home/index.vue
-msgid "事件监听便捷绑定与解绑工具"
-msgstr "事件监听便捷绑定与解绑工具"
-
-#: src/pages/home/index.vue
-msgid "8 个模块"
-msgstr "8 个模块"
-
-#: src/pages/home/index.vue
 msgid "面向现代 TypeScript 与浏览器的零框架依赖工具集"
 msgstr "面向现代 TypeScript 与浏览器的零框架依赖工具集"
 
@@ -382,10 +374,6 @@ msgstr "文件工具 · browser-kit"
 msgid "历史导航状态 · browser-kit"
 msgstr "历史导航状态 · browser-kit"
 
-#: src/pages/browser-kit/shortcut.vue
-msgid "事件简写 · browser-kit"
-msgstr "事件简写 · browser-kit"
-
 #: src/pages/browser-kit/storage.vue
 msgid "存储 · browser-kit"
 msgstr "存储 · browser-kit"
@@ -421,3 +409,7 @@ msgstr "已重载"
 #: src/components/codeblock/index.vue
 msgid "重载失败"
 msgstr "重载失败"
+
+#: src/pages/home/index.vue
+msgid "7 个模块"
+msgstr "7 个模块"

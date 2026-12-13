@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
+import { defineLocal } from '@/storage'
+
 import { defineTracker } from '../core'
 import { defineBatchTrack } from '../plugins/batch-track'
 
-import { expectAfterDispatch } from './dispatch-turn'
+import { afterDispatchTurn, expectAfterDispatch } from './dispatch-turn'
 
 /** 记录条目的 fake transport。批量断言只看 transport 收到什么，不关心怎么发出去。 */
 function createTransportStub() {
@@ -40,7 +42,6 @@ describe('defineBatchTrack 测试', () => {
     tracker.track({ event: 'click' })
     tracker.track({ event: 'view' })
 
-    // 延迟未到之前不得发送：合并是这个插件存在的全部意义
     expect(transport).not.toHaveBeenCalled()
 
     vi.advanceTimersByTime(200)
@@ -58,7 +59,6 @@ describe('defineBatchTrack 测试', () => {
     vi.advanceTimersByTime(200)
     await expectAfterDispatch(() => transport.mock.calls.length === 1)
 
-    // 始终发数组：后端按一种格式解析，混发对象会让服务端分支漏掉单条事件
     expect(transport.mock.calls[0][0]).toEqual([{ event: 'single' }])
   })
 
@@ -97,7 +97,6 @@ describe('defineBatchTrack 测试', () => {
     tracker.track({ event: 'queued' })
     await tracker.flush()
 
-    // 页面卸载时窗口永远不会到，flush 是唯一能把数据发出去的路径
     expect(transport.mock.calls[0][0]).toEqual([{ event: 'queued' }])
   })
 
@@ -115,10 +114,7 @@ describe('defineBatchTrack 测试', () => {
     expect(transport.mock.calls[0][0]).toHaveLength(3)
   })
 
-  it('超过 maxBatchKB 时二分分片，且分片后条目一条不少', async () => {
-    // maxBatchKB 压到 4（≈4KB），用每条 ~600 字节的 padding 让 20 条累计超过阈值：
-    // 分片正确性与条目总量无关，用尽量少的数据触发即可：用 2000 条会在 CI 高负载下撞默认
-    // 15s 超时（实测 18.4s），靠加超时参数续命不是修法。
+  it('超过 maxBatchKB 时线性分片，且分片后条目一条不少', async () => {
     const tracker = defineTracker({ url: 'https://example.com', transport })
       .use(defineBatchTrack({ defaultBatchDelay: 200, maxBatchKB: 4 }))
       .make()
@@ -132,8 +128,6 @@ describe('defineBatchTrack 测试', () => {
     vi.advanceTimersByTime(200)
     await expectAfterDispatch(() => deliveredCount(transport) >= totalCount)
 
-    // 分片数 > 1 且累计条数守恒：sendBeacon 有 64KB 上限，
-    // 静默截断会让用户行为数据静默丢失且不可见
     expect(transport.mock.calls.length).toBeGreaterThan(1)
     expect(deliveredCount(transport)).toBe(totalCount)
     for (const call of transport.mock.calls) {
@@ -141,37 +135,136 @@ describe('defineBatchTrack 测试', () => {
     }
   })
 
-  it('单条数据超过 maxBatchKB 时照发，不无限递归', async () => {
+  it('按 maxBatchSize 限制单批条数', async () => {
     const tracker = defineTracker({ url: 'https://example.com', transport })
+      .use(defineBatchTrack({ defaultBatchDelay: 200, maxBatchSize: 3 }))
+      .make()
+
+    for (let i = 0; i < 7; i++) {
+      tracker.track({ event: 'e', i })
+    }
+
+    vi.advanceTimersByTime(200)
+    await expectAfterDispatch(() => transport.mock.calls.length === 3)
+
+    expect((transport.mock.calls[0][0] as unknown[]).length).toBe(3)
+    expect((transport.mock.calls[1][0] as unknown[]).length).toBe(3)
+    expect((transport.mock.calls[2][0] as unknown[]).length).toBe(1)
+  })
+
+  it('隔离循环引用与 BigInt 脏条目并触发 onDrop，同批合法事件不受影响', async () => {
+    const onDrop = vi.fn<(item: object, reason: string, error?: unknown) => void>()
+    const tracker = defineTracker({ url: 'https://example.com', transport })
+      .use(defineBatchTrack({ defaultBatchDelay: 200, onDrop }))
+      .make()
+
+    const circular: Record<string, unknown> = { event: 'bad-circular' }
+    circular.self = circular
+    const big = { event: 'bad-bigint', value: 1n }
+
+    tracker.track({ event: 'good-1' })
+    tracker.track(circular)
+    tracker.track(big)
+    tracker.track({ event: 'good-2' })
+
+    vi.advanceTimersByTime(200)
+    await expectAfterDispatch(() => transport.mock.calls.length === 1)
+
+    expect(transport.mock.calls[0][0]).toEqual([{ event: 'good-1' }, { event: 'good-2' }])
+    expect(onDrop).toHaveBeenCalledTimes(2)
+    expect(onDrop.mock.calls[0][1]).toBe('unserializable')
+    expect(onDrop.mock.calls[1][1]).toBe('unserializable')
+  })
+
+  it('默认单条超过 maxBatchKB 仍 best-effort 发送；开启 dropOversized 后丢弃并回调 onDrop', async () => {
+    const bestEffort = defineTracker({ url: 'https://example.com', transport })
       .use(defineBatchTrack({ defaultBatchDelay: 200, maxBatchKB: 0.0001 }))
       .make()
 
-    tracker.track({ event: 'oversized', padding: 'x'.repeat(500) })
+    bestEffort.track({ event: 'oversized', padding: 'x'.repeat(500) })
+    vi.advanceTimersByTime(200)
+    await expectAfterDispatch(() => transport.mock.calls.length === 1)
+    expect(transport.mock.calls[0][0]).toEqual([{ event: 'oversized', padding: 'x'.repeat(500) }])
+
+    transport.mockClear()
+    const onDrop = vi.fn<(item: object, reason: string, error?: unknown) => void>()
+    const strict = defineTracker({ url: 'https://example.com', transport })
+      .use(defineBatchTrack({ defaultBatchDelay: 200, maxBatchKB: 0.05, dropOversized: true, onDrop }))
+      .make()
+
+    strict.track({ event: 'ok' })
+    strict.track({ event: 'too-big', padding: 'x'.repeat(500) })
     vi.advanceTimersByTime(200)
     await expectAfterDispatch(() => transport.mock.calls.length === 1)
 
-    // 单条无法再切分；best-effort 投递优于丢事件或栈溢出
-    expect(transport.mock.calls[0][0]).toEqual([{ event: 'oversized', padding: 'x'.repeat(500) }])
+    expect(transport.mock.calls[0][0]).toEqual([{ event: 'ok' }])
+    expect(onDrop).toHaveBeenCalledTimes(1)
+    expect(onDrop.mock.calls[0][1]).toBe('oversized')
   })
 
-  it('transform 在批量通道之下生效，作用于整批载荷', async () => {
+  it('transform 在批量通道之下生效，且信封超限时自动二分', async () => {
+    const transform = vi.fn<(data: object) => object>((data: object) => ({ batch: data, extra: 'e'.repeat(100) }))
     const tracker = defineTracker({
       url: 'https://example.com',
       transport,
-      // 显式把输入收进 `batch` 字段：transform 若被逐条调用，batch 就是对象而不是数组，
-      // 下面的断言立刻红。不写 `{ ...data }`——那会把数组展开成数字键对象，
-      // 期望值需要读者自己模拟展开语义才能看懂，等于把偶然编码钉成契约。
-      transform: (data: object) => ({ batch: data, extra: true })
+      transform
     })
-      .use(defineBatchTrack({ defaultBatchDelay: 200 }))
+      .use(defineBatchTrack({ defaultBatchDelay: 200, maxBatchKB: 0.2 }))
       .make()
 
-    tracker.track({ event: 'click' })
+    tracker.track({ event: 'click-1', p: 'a'.repeat(40) })
+    tracker.track({ event: 'click-2', p: 'b'.repeat(40) })
     vi.advanceTimersByTime(200)
-    await expectAfterDispatch(() => transport.mock.calls.length === 1)
+    await expectAfterDispatch(() => transport.mock.calls.length === 2)
 
-    // transform 拿到的输入是 batch-track 合并后的数组（不是逐条）：core 的
-    // onConsume 只在最终载荷上跑一次 transform。
-    expect(transport.mock.calls[0][0]).toEqual({ batch: [{ event: 'click' }], extra: true })
+    expect(transport.mock.calls[0][0]).toEqual({
+      batch: [{ event: 'click-1', p: 'a'.repeat(40) }],
+      extra: 'e'.repeat(100)
+    })
+    expect(transport.mock.calls[1][0]).toEqual({
+      batch: [{ event: 'click-2', p: 'b'.repeat(40) }],
+      extra: 'e'.repeat(100)
+    })
+  })
+
+  it('默认 stop() 同步取消定时器并将批量缓冲落盘至已暂停队列（零网络请求）', async () => {
+    const storage = defineLocal('tracker')
+    const tracker = defineTracker({
+      url: 'https://example.com',
+      persistenceKey: 'batch-stop-default',
+      transport
+    })
+      .use(defineBatchTrack({ defaultBatchDelay: 5000 }))
+      .make()
+
+    tracker.track({ event: 'buffered-1' })
+    tracker.track({ event: 'buffered-2' })
+
+    const result = tracker.stop()
+    expect(result).toBeUndefined()
+
+    vi.advanceTimersByTime(10_000)
+    await afterDispatchTurn()
+
+    expect(transport).not.toHaveBeenCalled()
+    expect(storage.get('queue:batch-stop-default')).toEqual([[{ event: 'buffered-1' }, { event: 'buffered-2' }]])
+  })
+
+  it('stop({ flush: true }) 冲刷批量缓冲并等待网络发送完成', async () => {
+    const storage = defineLocal('tracker')
+    const tracker = defineTracker({
+      url: 'https://example.com',
+      persistenceKey: 'batch-stop-flush',
+      transport
+    })
+      .use(defineBatchTrack({ defaultBatchDelay: 5000 }))
+      .make()
+
+    tracker.track({ event: 'flush-me' })
+    await tracker.stop({ flush: true })
+
+    expect(transport).toHaveBeenCalledTimes(1)
+    expect(transport.mock.calls[0][0]).toEqual([{ event: 'flush-me' }])
+    expect(storage.get('queue:batch-stop-flush')).toBeNull()
   })
 })

@@ -1,6 +1,6 @@
 # Storage
 
-`defineLocal(namespace?)` and `defineSession(namespace?)` create namespaced `localStorage` and `sessionStorage` helpers with TTL expiration, quota cleanup, graceful degradation on restricted storage, and cross-tab `watch()`. `local` and `session` are default unprefixed instances.
+`defineStorage(type, options?)` is the composable storage plugin factory built with `definePlugin`. `defineLocal(namespace?)` and `defineSession(namespace?)` are cached zero-config presets with TTL expiration, automatic quota cleanup, graceful degradation on restricted storage, and cross-tab `watch()`. `local` and `session` are default unprefixed instances.
 
 ## Namespaced storage with TTL
 
@@ -56,14 +56,14 @@ document.body.append(
 
 ## API
 
-| Method                          | Signature                                                                        | Description                                                                  |
-| ------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `defineLocal` / `defineSession` | `(namespace?: string) => StorageInst`                                            | Return a cached singleton storage instance for the given namespace           |
-| `local` / `session`             | `StorageInst`                                                                    | Default instances without a namespace prefix                                 |
-| `set`                           | `<T>(key: string, val: T, ttl?: number) => boolean`                              | Store a value with optional TTL in ms; returns `false` on restricted storage |
-| `get`                           | `<T>(key: string, def?: T \| null) => T \| null`                                 | Read value or return `def` when missing/expired                              |
-| `has`                           | `(key: string) => boolean`                                                       | Check whether a non-expired value exists                                     |
-| `remove`                        | `(key: string) => boolean`                                                       | Remove a single key                                                          |
-| `clearUseless`                  | `() => void`                                                                     | Sweep expired keys within the current namespace                              |
-| `clear`                         | `() => void`                                                                     | Clear all keys in the current namespace (or entire store when unprefixed)    |
-| `watch`                         | `<T>(key: string, cb: (next: T \| null, prev: T \| null) => void) => () => void` | Listen for cross-tab `storage` events on the key                             |
+| Method                          | Signature                                                                        | Description                                                                        |
+| ------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `defineStorage`                 | `(type: 'local' \| 'session', options?: StorageOptions) => Plugin<StorageInst>`  | Composable storage plugin builder (`.use(...)` / `.make()`)                        |
+| `defineLocal` / `defineSession` | `(namespace?: string) => StorageInst`                                            | Return a cached singleton storage preset for the given namespace                   |
+| `local` / `session`             | `StorageInst`                                                                    | Default instances without a namespace prefix                                       |
+| `set`                           | `<T>(key: string, val: T, ttl?: number) => boolean`                              | Store a value with optional TTL in ms; returns `false` on restricted/full storage  |
+| `get`                           | `<T>(key: string, def?: T \| null) => T \| null`                                 | Read value or return `def` when missing/expired                                    |
+| `has`                           | `(key: string) => boolean`                                                       | Check whether a non-expired value exists (including stored `null`)                 |
+| `remove`                        | `(key: string) => boolean`                                                       | Remove a single key                                                                |
+| `clear`                         | `() => void`                                                                     | Clear all keys in the current namespace (or entire store when unprefixed)          |
+| `watch`                         | `<T>(key: string, cb: (next: T \| null, prev: T \| null) => void) => () => void` | Listen for cross-tab `storage` events on the key (no-op in SSR/restricted storage) |

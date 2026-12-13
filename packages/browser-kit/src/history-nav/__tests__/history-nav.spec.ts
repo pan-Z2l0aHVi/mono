@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { defineHistoryNav, type HistoryNav } from '..'
+import { cloneState, createHistoryStack, type HistorySnapshot, jsonSafe } from '../stack'
 
 const NS = 'history-nav-test'
 
@@ -21,7 +22,6 @@ describe('history-nav 测试', () => {
 
   beforeEach(() => {
     nav?.dispose()
-    // 回到无 hash 的基准 URL，否则上一个用例的历史残留会污染下一个用例的条目数
     window.history.replaceState(null, '', window.location.pathname + window.location.search)
     sessionStorage.clear()
     nav = defineHistoryNav({ namespace: NS })
@@ -29,6 +29,7 @@ describe('history-nav 测试', () => {
 
   afterEach(() => {
     nav?.dispose()
+    vi.restoreAllMocks()
   })
 
   it('初始栈只有一个当前条目且双向都不可走', () => {
@@ -79,7 +80,6 @@ describe('history-nav 测试', () => {
   })
 
   it('重复 push 同一 URL 仍产生独立 entry', () => {
-    // 真实场景是「连点两次同一个 tab」：按 URL 判重会让第二次点击无法后退回去
     window.history.pushState({}, '', '#/dup')
     window.history.pushState({}, '', '#/dup')
     const entries = nav.entries()
@@ -126,14 +126,12 @@ describe('history-nav 测试', () => {
     window.location.hash = '#/typed'
     await popped
 
-    // 用户从外部链接跳进来时走的就是这条路径，不该与程序化 push 有差别
     expect(nav.entries()).toHaveLength(2)
     expect(nav.currentEntry?.url).toContain('#/typed')
     expect(nav.canGoBack).toBe(true)
   })
 
   it('一次 fragment 导航只派发一条 currententrychange', async () => {
-    // 规范引擎一次跳转同时派发 popstate 与 hashchange：不去重就会重复上报两次
     const changes: string[] = []
     nav.onCurrentEntryChange(e => changes.push(e.navigationType))
 
@@ -157,7 +155,6 @@ describe('history-nav 测试', () => {
     nav.dispose()
     const nav2 = defineHistoryNav({ namespace: NS })
 
-    // 刷新页面后用户仍要能后退回原页面；恢复失败等于刷新即丢历史
     expect(nav2.entries()).toHaveLength(3)
     expect(nav2.currentEntry?.url).toContain('#/p2')
     expect(nav2.canGoBack).toBe(true)
@@ -165,22 +162,127 @@ describe('history-nav 测试', () => {
     nav2.dispose()
   })
 
-  it('dispose 还原原生 history 方法', () => {
+  it('dispose 还原原生 history 方法，且支持恢复安装前的第三方自有 patch', () => {
     nav.dispose()
-    const originalPush = window.history.pushState
-    const originalReplace = window.history.replaceState
+    const protoPush = window.history.pushState
+    const priorPatch = vi.fn<History['pushState']>(function (this: History, ...args: Parameters<History['pushState']>) {
+      return protoPush.apply(this, args)
+    })
+    window.history.pushState = priorPatch as History['pushState']
 
-    nav = defineHistoryNav({ namespace: NS })
-    expect(window.history.pushState).not.toBe(originalPush)
+    try {
+      nav = defineHistoryNav({ namespace: NS })
+      expect(window.history.pushState).not.toBe(priorPatch)
 
-    // 不还原就会在多次挂载后叠一层层包装，事件重复派发且无法卸载
-    nav.dispose()
-    expect(window.history.pushState).toBe(originalPush)
-    expect(window.history.replaceState).toBe(originalReplace)
+      nav.dispose()
+      // 必须还原到安装前的第三方 patch，而不是 delete 回原型方法
+      expect(window.history.pushState).toBe(priorPatch)
+    } finally {
+      delete (window.history as unknown as Record<string, unknown>).pushState
+    }
   })
 
-  it('单例：忽略 namespace，重复定义返回同一实例', () => {
-    expect(defineHistoryNav({ namespace: 'other' })).toBe(nav)
+  it('链式 monkey-patch：下游第三方在 history-nav 之后 patch 时，dispose 不覆盖下游且退化为纯透传', () => {
+    const downstreamCalls: string[] = []
+    const navWrappedPush = window.history.pushState
+    const downstreamPush: History['pushState'] = function (this: History, data, unused, url) {
+      downstreamCalls.push(String(url ?? ''))
+      return navWrappedPush.apply(this, [data, unused, url])
+    }
+    window.history.pushState = downstreamPush
+
+    try {
+      const listener = vi.fn<() => void>()
+      nav.onCurrentEntryChange(listener)
+
+      nav.dispose()
+      // 严禁覆写下游 patch
+      expect(window.history.pushState).toBe(downstreamPush)
+
+      // 再次调用 pushState：下游仍正常工作、不会抛 Illegal invocation，已销毁实例不再记录
+      window.history.pushState({}, '', '#/after-dispose')
+      expect(downstreamCalls).toEqual(['#/after-dispose'])
+      expect(listener).not.toHaveBeenCalled()
+    } finally {
+      delete (window.history as unknown as Record<string, unknown>).pushState
+    }
+  })
+
+  it('单例：无参调用静默返回同一实例，显式传入不同 namespace 时告警并返回同一实例', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
     expect(defineHistoryNav()).toBe(nav)
+    expect(warnSpy).not.toHaveBeenCalled()
+
+    expect(defineHistoryNav({ namespace: NS })).toBe(nav)
+    expect(warnSpy).not.toHaveBeenCalled()
+
+    expect(defineHistoryNav({ namespace: 'other' })).toBe(nav)
+    expect(warnSpy).toHaveBeenCalledTimes(1)
+  })
+
+  describe('createHistoryStack 纯状态机边界', () => {
+    it('hydrate 在快照 URL 不匹配时回退为单条目初始栈', () => {
+      const persisted: HistorySnapshot[] = []
+      const stack = createHistoryStack({
+        initialUrl: 'https://example.com/current',
+        initialState: { fresh: true },
+        getCurrentState: () => ({ fresh: true }),
+        readSnapshot: () => ({
+          stack: [{ id: '1', key: 'k1', url: 'https://example.com/stale', state: null }],
+          index: 0
+        }),
+        writeSnapshot: s => persisted.push(s)
+      })
+
+      expect(stack.entries()).toHaveLength(1)
+      expect(stack.currentEntry?.url).toBe('https://example.com/current')
+      expect(persisted).toHaveLength(0)
+    })
+
+    it('空栈 replace 退化为 push，jsonSafe 过滤不可序列化值，cloneState 双失败返回原引用', () => {
+      let currentState: unknown = null
+      const snapshots: HistorySnapshot[] = []
+      const stack = createHistoryStack({
+        initialUrl: 'https://example.com/',
+        initialState: null,
+        getCurrentState: () => currentState,
+        readSnapshot: () => null,
+        writeSnapshot: s => snapshots.push(s)
+      })
+
+      stack.reset()
+      const circular: Record<string, unknown> = {}
+      circular.self = circular
+      currentState = circular
+
+      stack.replace('https://example.com/recovered', circular)
+      expect(stack.entries()).toHaveLength(1)
+      expect(stack.currentEntry?.url).toBe('https://example.com/recovered')
+      expect(snapshots[snapshots.length - 1]?.stack[0].state).toBeUndefined()
+      expect(jsonSafe(circular)).toBeUndefined()
+      const nonCloneable = { fn: () => {}, big: 1n }
+      expect(cloneState(nonCloneable)).toBe(nonCloneable)
+    })
+
+    it('traverse 对相同 URL 返回 null，对未知 URL 截断前进分支并追加', () => {
+      const stack = createHistoryStack({
+        initialUrl: 'https://example.com/1',
+        initialState: null,
+        getCurrentState: () => null,
+        readSnapshot: () => null,
+        writeSnapshot: () => {}
+      })
+
+      stack.push('https://example.com/2', null)
+      stack.push('https://example.com/3', null)
+      expect(stack.traverse('https://example.com/3', null)).toBeNull()
+      expect(stack.traverse('https://example.com/1', null)).toBe('traverse')
+      expect(stack.canGoForward).toBe(true)
+
+      expect(stack.traverse('https://example.com/external', null)).toBe('push')
+      expect(stack.entries().map(e => e.url)).toEqual(['https://example.com/1', 'https://example.com/external'])
+      expect(stack.canGoForward).toBe(false)
+    })
   })
 })

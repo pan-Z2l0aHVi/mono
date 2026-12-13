@@ -73,8 +73,7 @@ const moduleGroups: ModuleGroup[] = [
       { path: '/browser-kit/dom', label: 'dom', desc: () => '视口尺寸、滚动位置与基础 DOM 查询' },
       { path: '/browser-kit/file', label: 'file', desc: () => 'Base64 校验解析与浏览器文件下载' },
       { path: '/browser-kit/copy', label: 'copy', desc: () => '文本与 Blob 剪贴板写入及降级兜底' },
-      { path: '/browser-kit/history-nav', label: 'history-nav', desc: () => '同文档导航拦截与前进后退状态管理' },
-      { path: '/browser-kit/shortcut', label: 'shortcut', desc: () => '事件监听便捷绑定与解绑工具' }
+      { path: '/browser-kit/history-nav', label: 'history-nav', desc: () => '同文档导航拦截与前进后退状态管理' }
     ]
   }
 ]
@@ -159,7 +158,7 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
                 <h3 class="min-w-0 break-words text-sm font-semibold text-(--wui-color-text)">
                   @greypan/<wbr />browser-kit
                 </h3>
-                <span class="text-xs text-(--wui-color-text-tertiary)">8 个模块</span>
+                <span class="text-xs text-(--wui-color-text-tertiary)">7 个模块</span>
               </div>
               <p class="text-sm leading-relaxed text-(--wui-color-text-secondary)">
                 浏览器运行时工具集：带 TTL 的命名空间存储、可组合埋点、环境检测、文件下载、剪贴板与历史导航。

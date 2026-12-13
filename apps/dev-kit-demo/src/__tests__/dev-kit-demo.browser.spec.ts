@@ -87,8 +87,7 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
         '/browser-kit/dom',
         '/browser-kit/file',
         '/browser-kit/copy',
-        '/browser-kit/history-nav',
-        '/browser-kit/shortcut'
+        '/browser-kit/history-nav'
       ]
       const cards = Array.from(moduleSection.querySelectorAll<HTMLAnchorElement>('a.demo-quick-link-card'))
       expect(moduleSection.textContent).toContain('@greypan/js-kit')
@@ -365,9 +364,6 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
       await router.push('/js-kit/shortcut')
       await waitFor(() => (document.title === 'shortcut · js-kit · Dev Kit' ? true : null))
 
-      await router.push('/browser-kit/shortcut')
-      await waitFor(() => (document.title === '事件简写 · browser-kit · Dev Kit' ? true : null))
-
       await router.push('/browser-kit/tracker')
       await waitFor(() => (host.textContent?.includes('埋点上报') ? true : null))
 
@@ -376,8 +372,8 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
         host.textContent?.includes('Tracker') && !host.textContent?.includes('埋点上报') ? true : null
       )
 
-      await router.push('/browser-kit/shortcut')
-      await waitFor(() => (document.title === 'Event Shortcut · browser-kit · Dev Kit' ? true : null))
+      await router.push('/browser-kit/storage')
+      await waitFor(() => (document.title === 'Storage · browser-kit · Dev Kit' ? true : null))
 
       await router.push('/home')
       await waitFor(() => (document.title === 'Overview · Dev Kit' ? true : null))
