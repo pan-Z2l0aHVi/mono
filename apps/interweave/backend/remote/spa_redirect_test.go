@@ -49,7 +49,10 @@ func newGitHubPagesSPAServer(t *testing.T) *httptest.Server {
 </html>`
 	plainSiteHomeHTML := `<!doctype html>
 <html>
-  <head><title>Plain Static Site</title></head>
+  <head>
+    <title>Plain Static Site</title>
+    <script src="/plain-site/analytics.js"></script>
+  </head>
   <body><h1>Welcome</h1><p>Not a SPA.</p></body>
 </html>`
 	spaEntryHTML := `<!doctype html>

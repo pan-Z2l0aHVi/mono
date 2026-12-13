@@ -71,6 +71,7 @@ func parseMetaRefreshTarget(content string) string {
 
 func scriptReferencesRouteState(lower string) bool {
 	return strings.Contains(lower, "location.pathname") ||
+		strings.Contains(lower, "location.href") ||
 		strings.Contains(lower, "location.search") ||
 		strings.Contains(lower, "location.hash") ||
 		strings.Contains(lower, "sessionstorage")
