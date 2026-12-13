@@ -1,3 +1,5 @@
+import type { StopCapability } from './capabilities'
+
 export type TrackHandler = (data: object | object[], batchDelay?: number) => void
 export type FlushHandler = () => void | Promise<void>
 
@@ -23,28 +25,46 @@ export function getTrackerInternals(ctx: unknown): TrackerInternals | undefined 
   return internalsMap.get(pauseHandle as () => void)
 }
 
-function composeStandaloneStop(previous: (() => void) | undefined, dispose: () => void): () => void {
+type PreviousStop = (options?: { flush?: boolean }) => void | Promise<void>
+
+function composeStandaloneStop(previous: PreviousStop | undefined, dispose: () => void): StopCapability['stop'] {
   let stopped = false
-  return () => {
-    if (stopped) return
+
+  function stop(): void
+  function stop(options: { flush: true }): Promise<void>
+  function stop(options?: { flush?: false }): void
+  function stop(options?: { flush?: boolean }): void | Promise<void> {
+    const shouldFlush = options?.flush === true
+    if (stopped) {
+      return shouldFlush ? Promise.resolve() : undefined
+    }
     stopped = true
+
+    let previousResult: void | Promise<void>
     try {
       dispose()
     } finally {
-      previous?.()
+      previousResult = previous?.(options)
+    }
+
+    if (shouldFlush) {
+      return Promise.resolve(previousResult)
     }
   }
+
+  return stop
 }
 
 /**
  * 向 Tracker core 注册清理回调；若插件通过 `.make(customCtx)` 独立实例化，
- * 则回落到组合式 `stop()`，且绝不覆盖 `core` 带重载签名的 `stop(options?)`。
+ * 则回落到组合式 `stop()`，且在 `definePlugin` 的 `Overwrite` 类型合并下保留
+ * `StopCapability` 的 `stop(options?)` 重载签名。
  */
-export function registerStop(ctx: Partial<{ stop(): void }>, dispose: () => void): { stop(): void } {
+export function registerStop(ctx: Partial<{ stop(): void }>, dispose: () => void): StopCapability {
   const internals = getTrackerInternals(ctx)
   if (internals) {
     internals.onStop(dispose)
-    return {} as { stop(): void }
+    return {} as StopCapability
   }
-  return { stop: composeStandaloneStop(ctx.stop?.bind(ctx), dispose) }
+  return { stop: composeStandaloneStop(ctx.stop?.bind(ctx) as PreviousStop | undefined, dispose) }
 }
