@@ -37,6 +37,11 @@ function playScaleBounce(el: WebUiSvgDrawLines) {
     )
   }
 }
+async function replayWhenReady(el: WebUiSvgDrawLines) {
+  if (!el.isConnected) return
+  await Promise.all([...el.querySelectorAll<WebUiIcon>('web-ui-icon')].map(icon => icon.updateComplete))
+  if (el.isConnected) void el.replay()
+}
 /*
  * 点击可能同时换掉 light DOM 里的 icon。replay 收集的是当下的几何，必须等宿主提交之后再跑：
  * 同一次点击里先排队的 microtask 可能还早于框架的提交，会画在即将被替换的旧 icon 上。
@@ -44,10 +49,7 @@ function playScaleBounce(el: WebUiSvgDrawLines) {
  */
 function replayNextFrame(el: WebUiSvgDrawLines) {
   requestAnimationFrame(() => {
-    void (async () => {
-      await Promise.all([...el.querySelectorAll<WebUiIcon>('web-ui-icon')].map(icon => icon.updateComplete))
-      if (el.isConnected) void el.replay()
-    })()
+    void replayWhenReady(el)
   })
 }
 /*
@@ -57,9 +59,7 @@ function replayNextFrame(el: WebUiSvgDrawLines) {
 function replayBeforePaint(el: WebUiSvgDrawLines) {
   void (async () => {
     await nextTick()
-    if (!el.isConnected) return
-    await Promise.all([...el.querySelectorAll<WebUiIcon>('web-ui-icon')].map(icon => icon.updateComplete))
-    if (el.isConnected) void el.replay()
+    await replayWhenReady(el)
   })()
 }
 function release() {

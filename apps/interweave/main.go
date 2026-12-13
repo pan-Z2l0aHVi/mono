@@ -291,16 +291,9 @@ func run() error {
 	var windowController atomic.Pointer[windowSlot]
 	var appController atomic.Pointer[application.App]
 
-	blockedPreviewOrigins := collectBlockedPreviewOrigins(
-		rt.MediaURLBuilder().SourceMediaURL("_"),
-		os.Getenv("FRONTEND_DEVSERVER_URL"),
-	)
 	webPreviews := newWebPreviewManager(
 		&appController,
 		&windowController,
-		dir,
-		singleInstanceUniqueID(),
-		blockedPreviewOrigins,
 		settingsService.ResolvedLocale,
 	)
 	osService := nativeService.NewOSService(
@@ -432,7 +425,10 @@ func run() error {
 
 	windows := newWindowSlot(app, mainWindowOptions())
 	windowController.Store(windows)
-	drainAndQuit := func() { dockPresence.quitAfterDrain(app.Quit) }
+	drainAndQuit := func() {
+		webPreviews.Destroy()
+		dockPresence.quitAfterDrain(app.Quit)
+	}
 	tray := newWailsTrayAdapter(app, func() {
 		next := !settingsService.CurrentSettings().MCPEnabled
 		if _, err := settingsService.UpdateSettings(context.Background(), settings.SettingsPatch{
@@ -543,7 +539,6 @@ func run() error {
 	})
 	settingsService.SetEmitter(func(snapshot settings.Snapshot) {
 		emitToCurrentWindow(windows, settings.SettingsChangedEventName, snapshot)
-		webPreviews.EmitSettingsChanged(snapshot)
 	})
 
 	app.Event.OnApplicationEvent(events.Common.ApplicationOpenedWithFile, func(event *application.ApplicationEvent) {

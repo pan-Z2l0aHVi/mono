@@ -97,21 +97,14 @@ func (f *Fetcher) FetchURL(ctx context.Context, targetURL string) (*URLMetadata,
 			}
 			return meta, ReachabilityAvailable, nil
 		case http.StatusNotFound:
-			if isHTMLMediaType(resp.Header.Get("Content-Type")) {
-				pageURL := req.URL
-				if resp.Request != nil && resp.Request.URL != nil {
-					pageURL = resp.Request.URL
+			if spaResp, spaURL, ok := f.resolveSPARedirectFromResponse(ctx, resp, req.URL); ok {
+				defer spaResp.Body.Close()
+				meta := &URLMetadata{
+					EmbedBlocked: isEmbedBlocked(spaResp.Header),
+					ContentType:  mediaTypeOf(spaResp.Header.Get("Content-Type")),
 				}
-				snippet, _ := io.ReadAll(io.LimitReader(resp.Body, maxSPARedirectHTMLBytes))
-				if spaResp, spaURL, ok := f.resolveSPARedirectPage(ctx, pageURL, snippet); ok {
-					defer spaResp.Body.Close()
-					meta := &URLMetadata{
-						EmbedBlocked: isEmbedBlocked(spaResp.Header),
-						ContentType:  mediaTypeOf(spaResp.Header.Get("Content-Type")),
-					}
-					parseHTMLMetadata(io.LimitReader(spaResp.Body, 1024*1024), spaURL.String(), meta)
-					return meta, ReachabilityAvailable, nil
-				}
+				parseHTMLMetadata(io.LimitReader(spaResp.Body, 1024*1024), spaURL.String(), meta)
+				return meta, ReachabilityAvailable, nil
 			}
 			return nil, ReachabilityUnavailable, nil
 		default:

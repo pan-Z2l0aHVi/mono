@@ -223,7 +223,6 @@ function handleOpenInLibrary(tagName: string) {
 
 // ==================== 资源操作（复用资源库叠层抽屉与弹窗） ====================
 useWebPreviewSync({
-  activeResourceId: selectedResourceId,
   closeTriggers: [previewOpen, detailOpen]
 })
 
@@ -233,7 +232,7 @@ function openPreview(resource: ResourceView) {
   if (webTarget) {
     previewOpen.value = false
     detailOpen.value = false
-    void openWebPreview(webTarget.url, webTarget.title, resource.id)
+    void openWebPreview(webTarget.url, webTarget.title)
     return
   }
   previewResource.value = resource

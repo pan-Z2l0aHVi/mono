@@ -24,6 +24,16 @@ func newGitHubPagesSPAServer(t *testing.T) *httptest.Server {
     document.write('<h1>404</h1><p><a href="/mono/">Go home</a></p>')
   }
 </script>`
+	analytics404HTML := `<!doctype html>
+<html>
+  <head><title>404 Not Found</title></head>
+  <body>
+    <h1>404 Not Found</h1>
+    <script>
+      window.__analytics = { url: location.href, same: window.location == 'https://example.com/' }
+    </script>
+  </body>
+</html>`
 	spaEntryHTML := `<!doctype html>
 <html lang="zh-CN">
   <head>
@@ -49,6 +59,10 @@ func newGitHubPagesSPAServer(t *testing.T) *httptest.Server {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.WriteHeader(http.StatusNotFound)
 			_, _ = w.Write([]byte("<!doctype html><html><body><h1>404 Not Found</h1></body></html>"))
+		case "/mono/react-web-ui-demo/analytics-404":
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(analytics404HTML))
 		case "/mono/react-web-ui-demo/missing.png":
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.WriteHeader(http.StatusNotFound)
@@ -110,6 +124,7 @@ func TestFetchURLDoesNotRescueReal404OrMedia404(t *testing.T) {
 	for _, path := range []string{
 		"/plain-404",
 		"/mono/nonexistent-app/foo",
+		"/mono/react-web-ui-demo/analytics-404",
 		"/mono/react-web-ui-demo/missing.png",
 	} {
 		t.Run(path, func(t *testing.T) {

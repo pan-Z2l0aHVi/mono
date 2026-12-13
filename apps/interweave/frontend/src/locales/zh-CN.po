@@ -518,17 +518,14 @@ msgid "窗口控制"
 msgstr "窗口控制"
 
 #: src/components/WindowsTitleBar.vue
-#: src/web-preview/WebPreviewApp.vue
 msgid "最小化"
 msgstr "最小化"
 
 #: src/components/WindowsTitleBar.vue
-#: src/web-preview/WebPreviewApp.vue
 msgid "还原"
 msgstr "还原"
 
 #: src/components/WindowsTitleBar.vue
-#: src/web-preview/WebPreviewApp.vue
 msgid "最大化"
 msgstr "最大化"
 
@@ -1375,13 +1372,11 @@ msgstr "页面导航"
 
 #: src/components/PageHistoryNav.vue
 #: src/components/PageHistoryNav.vue
-#: src/web-preview/WebPreviewApp.vue
 msgid "后退"
 msgstr "后退"
 
 #: src/components/PageHistoryNav.vue
 #: src/components/PageHistoryNav.vue
-#: src/web-preview/WebPreviewApp.vue
 msgid "前进"
 msgstr "前进"
 
@@ -1532,7 +1527,6 @@ msgid "重试启动 MCP 服务"
 msgstr "重试启动 MCP 服务"
 
 #: src/components/SettingsDialog.vue
-#: src/web-preview/WebPreviewApp.vue
 msgid "重试"
 msgstr "重试"
 
@@ -2005,12 +1999,16 @@ msgstr "高级筛选{0}"
 msgid "仅未打标"
 msgstr "仅未打标"
 
+#. 0: `${(tag)}`
 #. 0: tag
+#: src/components/gallery/GalleryToolbar.vue
 #: src/components/gallery/GalleryToolbar.vue
 msgid "包含 #{0}"
 msgstr "包含 #{0}"
 
+#. 0: `${(tag)}`
 #. 0: tag
+#: src/components/gallery/GalleryToolbar.vue
 #: src/components/gallery/GalleryToolbar.vue
 msgid "排除 #{0}"
 msgstr "排除 #{0}"
@@ -2020,7 +2018,9 @@ msgstr "排除 #{0}"
 msgid "来源: {0}"
 msgstr "来源: {0}"
 
+#. 0: `${(searchQuery.trim())}`
 #. 0: searchQuery.trim()
+#: src/components/gallery/GalleryToolbar.vue
 #: src/components/gallery/GalleryToolbar.vue
 msgid "关键词: {0}"
 msgstr "关键词: {0}"
@@ -2400,91 +2400,6 @@ msgstr "确认接管后，以下资源中的冲突来源将被清空或移除（
 #: src/components/library/RestoreDialog.vue
 msgid "仍要接管"
 msgstr "仍要接管"
-
-#: src/web-preview/WebPreviewApp.vue
-msgid "标签页"
-msgstr "标签页"
-
-#: src/web-preview/WebPreviewApp.vue
-msgid "网页预览"
-msgstr "网页预览"
-
-#: src/web-preview/WebPreviewApp.vue
-msgid "关闭标签页"
-msgstr "关闭标签页"
-
-#: src/web-preview/WebPreviewApp.vue
-msgid "已固定（切换列表项不会自动关闭）"
-msgstr "已固定（切换列表项不会自动关闭）"
-
-#: src/web-preview/WebPreviewApp.vue
-msgid "固定窗口（避免切换列表项时自动关闭）"
-msgstr "固定窗口（避免切换列表项时自动关闭）"
-
-#: src/web-preview/WebPreviewApp.vue
-msgid "已固定"
-msgstr "已固定"
-
-#: src/web-preview/WebPreviewApp.vue
-msgid "固定"
-msgstr "固定"
-
-#: src/web-preview/WebPreviewApp.vue
-msgid "关闭窗口"
-msgstr "关闭窗口"
-
-#: src/web-preview/WebPreviewApp.vue
-msgid "停止加载"
-msgstr "停止加载"
-
-#: src/web-preview/WebPreviewApp.vue
-msgid "刷新"
-msgstr "刷新"
-
-#. 0: snapshot.notice.message ? `（${snapshot.notice.message}）` \\: ''
-#: src/web-preview/WebPreviewApp.vue
-msgid "预览窗不支持直接下载{0}"
-msgstr "预览窗不支持直接下载{0}"
-
-#: src/web-preview/WebPreviewApp.vue
-#: src/web-preview/WebPreviewApp.vue
-msgid "外部打开"
-msgstr "外部打开"
-
-#: src/web-preview/WebPreviewApp.vue
-#: src/web-preview/WebPreviewApp.vue
-msgid "关闭提示"
-msgstr "关闭提示"
-
-#. 0: snapshot.notice.message ? `（${snapshot.notice.message}）` \\: ''
-#: src/web-preview/WebPreviewApp.vue
-msgid "标签页已达上限，已自动关闭最早标签{0}"
-msgstr "标签页已达上限，已自动关闭最早标签{0}"
-
-#: src/web-preview/WebPreviewApp.vue
-msgid "点击复制当前链接"
-msgstr "点击复制当前链接"
-
-#: src/web-preview/WebPreviewApp.vue
-msgid "已复制链接"
-msgstr "已复制链接"
-
-#: src/web-preview/WebPreviewApp.vue
-#: src/web-preview/WebPreviewApp.vue
-msgid "复制链接"
-msgstr "复制链接"
-
-#: src/web-preview/WebPreviewApp.vue
-msgid "在系统浏览器中打开"
-msgstr "在系统浏览器中打开"
-
-#: src/web-preview/WebPreviewApp.vue
-msgid "无法加载此网页"
-msgstr "无法加载此网页"
-
-#: src/web-preview/WebPreviewApp.vue
-msgid "系统浏览器打开"
-msgstr "系统浏览器打开"
 
 #: src/components/gallery/GalleryCard.vue
 #: src/components/library/ResourceRow.vue

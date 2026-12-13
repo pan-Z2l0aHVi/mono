@@ -254,10 +254,10 @@ export function useResourceActions(injectedRuntime?: LibraryRuntime, options?: R
     }
   }
 
-  async function openWebPreview(url: string, title?: string, resourceId?: string): Promise<void> {
+  async function openWebPreview(url: string, title?: string): Promise<void> {
     try {
       if (runtime.system.openWebPreview) {
-        await runtime.system.openWebPreview(url, title, resourceId)
+        await runtime.system.openWebPreview(url, title)
       } else {
         await runtime.system.openExternal(url)
       }

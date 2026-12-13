@@ -9,84 +9,72 @@ import type { LibraryRuntime } from '@/services/library'
 import { useWebPreviewSync } from '../useWebPreviewSync'
 
 describe('useWebPreviewSync', () => {
-  it('资源焦点切换通知后端、开抽屉与切换路由关闭未 Pin 预览窗、点击空白处不关闭', async () => {
-    const notifyWebPreviewFocusedResource = vi.fn<(resourceId: string) => Promise<void>>().mockResolvedValue(undefined)
-    const closeWebPreviewIfUnpinned = vi.fn<() => Promise<void>>().mockResolvedValue(undefined)
+  it('打开抽屉、进入多选或切换路由时关闭预览窗，关闭抽屉时不重复触发', async () => {
+    const closeWebPreview = vi.fn<() => Promise<void>>().mockResolvedValue(undefined)
 
     const runtime = fromPartial<LibraryRuntime>({
       system: {
-        notifyWebPreviewFocusedResource,
-        closeWebPreviewIfUnpinned
+        closeWebPreview
       }
     })
 
-    const activeResourceId = ref<string | null>('res-1')
+    const previewOpen = ref(false)
     const detailOpen = ref(false)
-    const containerRef = ref<HTMLElement | null>(null)
+    const selectionMode = ref(false)
     const attachWebPreviewSync = useWebPreviewSync
 
     const Page = defineComponent({
       setup() {
         attachWebPreviewSync({
-          activeResourceId,
-          closeTriggers: [detailOpen],
-          containerRef,
+          closeTriggers: [previewOpen, detailOpen, selectionMode],
           runtime
         })
-        return () =>
-          h('div', { ref: containerRef }, [
-            h('div', { 'data-blank': 'true', tabindex: 0 }, 'blank'),
-            h('button', { 'data-resource-id': 'res-2', type: 'button' }, 'row 2')
-          ])
+        return () => h('div', 'library')
       }
     })
 
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [
-        { path: '/', component: Page },
-        { path: '/other', component: { render: () => h('div', 'other') } }
+        { path: '/library', component: Page },
+        { path: '/settings', component: defineComponent({ render: () => h('div', 'settings') }) }
       ]
     })
-    await router.push('/')
+
+    await router.push('/library')
     await router.isReady()
 
     const host = document.createElement('div')
     document.body.appendChild(host)
-    const app = createApp({
-      render: () => h(RouterView)
-    })
+    const app = createApp(defineComponent({ render: () => h(RouterView) }))
     app.use(router)
     app.mount(host)
-    await nextTick()
 
-    // 1. 点击/聚焦空白处不触发任何通知
-    host.querySelector<HTMLElement>('[data-blank]')?.focus()
-    await nextTick()
-    expect(notifyWebPreviewFocusedResource).not.toHaveBeenCalled()
-    expect(closeWebPreviewIfUnpinned).not.toHaveBeenCalled()
+    try {
+      expect(closeWebPreview).not.toHaveBeenCalled()
 
-    // 2. 聚焦到另一个带 data-resource-id 的列表项触发焦点通知
-    host.querySelector<HTMLElement>('[data-resource-id="res-2"]')?.focus()
-    await nextTick()
-    expect(notifyWebPreviewFocusedResource).toHaveBeenCalledWith('res-2')
+      previewOpen.value = true
+      await nextTick()
+      expect(closeWebPreview).toHaveBeenCalledTimes(1)
 
-    // 3. activeResourceId 变更通知后端
-    activeResourceId.value = 'res-3'
-    await nextTick()
-    expect(notifyWebPreviewFocusedResource).toHaveBeenCalledWith('res-3')
+      previewOpen.value = false
+      await nextTick()
+      expect(closeWebPreview).toHaveBeenCalledTimes(1)
 
-    // 4. 打开详情抽屉关闭未 Pin 预览窗
-    detailOpen.value = true
-    await nextTick()
-    expect(closeWebPreviewIfUnpinned).toHaveBeenCalledTimes(1)
+      detailOpen.value = true
+      await nextTick()
+      expect(closeWebPreview).toHaveBeenCalledTimes(2)
 
-    // 5. 路由离开也关闭未 Pin 预览窗
-    await router.push('/other')
-    await nextTick()
-    expect(closeWebPreviewIfUnpinned).toHaveBeenCalledTimes(2)
+      selectionMode.value = true
+      await nextTick()
+      expect(closeWebPreview).toHaveBeenCalledTimes(3)
 
-    app.unmount()
-    host.remove()
+      await router.push('/settings')
+      await nextTick()
+      expect(closeWebPreview).toHaveBeenCalledTimes(4)
+    } finally {
+      app.unmount()
+      host.remove()
+    }
   })
 })

@@ -20,6 +20,7 @@ const (
 
 var (
 	staticJSRedirectRe = regexp.MustCompile(`(?i)(?:window\.)?location(?:\.href\s*=|\.(?:replace|assign)\s*\()\s*['"]([^'"]+)['"]`)
+	jsRedirectAssignRe = regexp.MustCompile(`(?i)(?:window\.)?location(?:\.href)?\s*=[^=]`)
 	nonHTMLAssetExts   = map[string]struct{}{
 		".png": {}, ".jpg": {}, ".jpeg": {}, ".webp": {}, ".gif": {}, ".bmp": {}, ".avif": {}, ".svg": {}, ".ico": {},
 		".mp4": {}, ".webm": {}, ".mov": {}, ".mkv": {}, ".m4v": {}, ".avi": {},
@@ -72,8 +73,7 @@ func scriptContainsClientRedirect(script string) (staticTarget string, isJSRedir
 	}
 	if strings.Contains(lower, "location.replace(") ||
 		strings.Contains(lower, "location.assign(") ||
-		strings.Contains(lower, "location.href") ||
-		strings.Contains(lower, "window.location") && (strings.Contains(lower, ".replace(") || strings.Contains(lower, ".assign(") || strings.Contains(lower, "=")) {
+		jsRedirectAssignRe.MatchString(script) {
 		return "", true
 	}
 	return "", false
@@ -167,7 +167,7 @@ func ancestorDirectoryURLs(parsed *url.URL, maxDepth int) []*url.URL {
 	return out
 }
 
-func (f *Fetcher) fetchHTMLPage(ctx context.Context, target string) (*http.Response, *url.URL, bool) {
+func (f *Fetcher) doHTMLGet(ctx context.Context, target string) (*http.Response, *url.URL, bool) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {
 		return nil, nil, false
@@ -180,15 +180,38 @@ func (f *Fetcher) fetchHTMLPage(ctx context.Context, target string) (*http.Respo
 	if err != nil {
 		return nil, nil, false
 	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 || !isHTMLMediaType(resp.Header.Get("Content-Type")) {
-		_ = resp.Body.Close()
-		return nil, nil, false
-	}
 	finalURL := req.URL
 	if resp.Request != nil && resp.Request.URL != nil {
 		finalURL = resp.Request.URL
 	}
 	return resp, finalURL, true
+}
+
+func (f *Fetcher) fetchHTMLPage(ctx context.Context, target string) (*http.Response, *url.URL, bool) {
+	resp, finalURL, ok := f.doHTMLGet(ctx, target)
+	if !ok {
+		return nil, nil, false
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 || !isHTMLMediaType(resp.Header.Get("Content-Type")) {
+		_ = resp.Body.Close()
+		return nil, nil, false
+	}
+	return resp, finalURL, true
+}
+
+// resolveSPARedirectFromResponse 从 HTTP 404 的 HTML 响应中读取前段片段，
+// 若其为客户端跳转桩页则尝试解析到最终 2xx HTML 入口页。
+// 调用方负责关闭返回的 *http.Response.Body；入参 resp.Body 仍由调用方负责关闭。
+func (f *Fetcher) resolveSPARedirectFromResponse(ctx context.Context, resp *http.Response, fallbackURL *url.URL) (*http.Response, *url.URL, bool) {
+	if resp == nil || resp.StatusCode != http.StatusNotFound || !isHTMLMediaType(resp.Header.Get("Content-Type")) {
+		return nil, nil, false
+	}
+	pageURL := fallbackURL
+	if resp.Request != nil && resp.Request.URL != nil {
+		pageURL = resp.Request.URL
+	}
+	snippet, _ := io.ReadAll(io.LimitReader(resp.Body, maxSPARedirectHTMLBytes))
+	return f.resolveSPARedirectPage(ctx, pageURL, snippet)
 }
 
 // resolveSPARedirectPage 在目标网页返回 404 HTML 且包含客户端跳转脚本 / meta refresh 时，
@@ -234,30 +257,13 @@ func (f *Fetcher) ProbeSPARedirectHTML(ctx context.Context, targetURL string) (s
 		return "", false
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, parsedPage.String(), nil)
-	if err != nil {
+	resp, finalURL, ok := f.doHTMLGet(ctx, parsedPage.String())
+	if !ok {
 		return "", false
 	}
-	req.Header.Set("User-Agent", DefaultUserAgent)
-	req.Header.Set("Accept", acceptHeader)
-	req.Header.Set("Accept-Language", acceptLanguage)
+	defer resp.Body.Close()
 
-	resp, err := f.client.Do(req)
-	if err != nil {
-		return "", false
-	}
-	finalURL := parsedPage
-	if resp.Request != nil && resp.Request.URL != nil {
-		finalURL = resp.Request.URL
-	}
-	if resp.StatusCode != http.StatusNotFound || !isHTMLMediaType(resp.Header.Get("Content-Type")) {
-		_ = resp.Body.Close()
-		return "", false
-	}
-	snippet, _ := io.ReadAll(io.LimitReader(resp.Body, maxSPARedirectHTMLBytes))
-	_ = resp.Body.Close()
-
-	spaResp, _, ok := f.resolveSPARedirectPage(ctx, finalURL, snippet)
+	spaResp, _, ok := f.resolveSPARedirectFromResponse(ctx, resp, finalURL)
 	if !ok {
 		return "", false
 	}
