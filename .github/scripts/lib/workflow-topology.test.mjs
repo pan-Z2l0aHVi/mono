@@ -775,7 +775,7 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     }
   }
 
-  // Codex 审查门：模型只在 ci.yml 的只读 job 里跑，评论写回与单次空壳自动重跑在 codex-review-report.yml；
+  // PR 审查门：模型只在 ci.yml 的只读 job 里跑，评论写回与单次空壳自动重跑在 pr-review-report.yml；
   // autofix 链路已下线，全仓不再调用 openai/codex-action，写回 workflow 不再持有 contents: write。
   {
     const ci = workflowText['ci.yml']
@@ -1099,22 +1099,22 @@ function assertPullRequestValidationIsReadOnly(workflow) {
         .join('\n')
       assert.ok(
         !/\|\||claude-|effort: 'high'|codex-version: '\d/.test(block),
-        'codex-review must not carry config fallbacks'
+        'pr-review must not carry config fallbacks'
       )
       assert.ok(
         !/^ {6}PR_REVIEW_(?:API_KEY|EXTRA_HEADERS):/m.test(block),
-        'codex-review must not expose secrets through job-level env'
+        'pr-review must not expose secrets through job-level env'
       )
       const preflight = namedStep(block, 'Validate PR review configuration')
       for (const name of PR_REVIEW_CONFIG_ENV) {
         assert.ok(
           preflight.includes(`${name}: \${{ ${name === 'PR_REVIEW_API_KEY' ? 'secrets' : 'vars'}.${name} }}`),
-          `codex-review preflight must receive ${name} from the GitHub backend`
+          `pr-review preflight must receive ${name} from the GitHub backend`
         )
       }
       assert.ok(
         preflight.includes('PR_REVIEW_EXTRA_HEADERS: ${{ vars.PR_REVIEW_EXTRA_HEADERS }}'),
-        'codex-review preflight must receive optional PR_REVIEW_EXTRA_HEADERS from GitHub variables for config fingerprint'
+        'pr-review preflight must receive optional PR_REVIEW_EXTRA_HEADERS from GitHub variables for config fingerprint'
       )
     }
     assert.match(reviewStep, /id: review/)
@@ -1359,7 +1359,7 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     assert.match(
       reviewJobText,
       /permissions:[\s\S]*?issues: read/,
-      'codex-review job must declare read-only issues: read permission for same-repo spec lookup'
+      'pr-review job must declare read-only issues: read permission for same-repo spec lookup'
     )
     assert.ok(
       !/GH_TOKEN:/u.test(namedStep(reviewJobText, 'Prepare review range')),
@@ -1368,7 +1368,7 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     assert.match(
       reviewStep,
       /GH_TOKEN: \$\{\{ github\.token \}\}/,
-      'Review pull request with Codex (run) step must receive step-level GH_TOKEN'
+      'Review pull request (run) step must receive step-level GH_TOKEN'
     )
 
     // 全仓零 pull_request_target（2026-12-02 起公共仓默认拦截）与单高权入口不变量。
@@ -2415,7 +2415,7 @@ for (const file of ['wails-verify.yml', 'wails-release.yml']) {
   )
 }
 
-// 静态 import 闭包校验：codex-review.mjs 在 $RUNNER_TEMP/trusted/scripts 下执行，
+// 静态 import 闭包校验：pr-review.mjs 在 $RUNNER_TEMP/trusted/scripts 下执行，
 // 它传递引用的全部本地 ./lib/*.mjs（以及其它相对脚本模块）必须全部登记在 stage-pr-review-inputs/action.yml 中，
 // 防止新增共享 helper 后在 PR 门禁中出现 ERR_MODULE_NOT_FOUND。
 {

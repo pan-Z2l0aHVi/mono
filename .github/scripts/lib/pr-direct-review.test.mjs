@@ -1134,6 +1134,115 @@ const jsonResponse = (payload, status = 200) => ({
   assert.equal(malformedResult.ok, false)
   assert.equal(malformedResult.kind, 'model_failed')
   assert.match(malformedResult.errorMessage, /PR_REVIEW_EXTRA_HEADERS/)
+
+  // 合法 PR_REVIEW_EXTRA_HEADERS：透传展开后的 Header，且仅记录键名与占位符展开状态（绝不泄露值）
+  const headerLogs = []
+  let observedHeaders = null
+  const validExtraResult = await runDirectReview({
+    env: {
+      GITHUB_RUN_ID: '49060518711',
+      PR_REVIEW_API_KEY: 'sk-test-key',
+      PR_REVIEW_ENDPOINT: 'https://gateway.example/v1',
+      PR_REVIEW_MODEL: 'deepseek-flash',
+      PR_REVIEW_EXTRA_HEADERS: JSON.stringify({
+        'x-opencode-session': 'pr-review-{{run_id}}-{{head_sha}}',
+        'x-secret-tenant': 'super-secret-tenant-token'
+      })
+    },
+    range: {
+      baseSha,
+      headSha,
+      mergeBaseSha: baseSha,
+      diff: makeDiff(sampleFile, ['+const a = 1']),
+      changedPaths: [sampleFile]
+    },
+    scope: {
+      base_sha: baseSha,
+      head_sha: headSha,
+      merge_base_sha: baseSha,
+      empty_diff: false,
+      changed_paths: [sampleFile]
+    },
+    promptText: directPrompt,
+    turn1Schema,
+    finalSchema,
+    helpers: sharedHelpers,
+    log: line => headerLogs.push(line),
+    fetchImpl: async (_url, init) => {
+      observedHeaders = init.headers
+      return jsonResponse({
+        output_text: JSON.stringify({
+          action: 'final',
+          context_requests: [],
+          coverage: { inspected: [sampleFile], uncovered: [] },
+          prior_resolutions: [],
+          findings: [],
+          summary: 'LGTM'
+        }),
+        usage: { input_tokens: 100, output_tokens: 20, total_tokens: 120 }
+      })
+    }
+  })
+  assert.equal(validExtraResult.ok, true)
+  assert.equal(observedHeaders['x-opencode-session'], `pr-review-49060518711-${headSha}`)
+  assert.equal(observedHeaders['x-secret-tenant'], 'super-secret-tenant-token')
+  const extraLogLine = headerLogs.find(line => line.includes('extra headers loaded:'))
+  assert.equal(
+    extraLogLine,
+    '[pr-review-direct] extra headers loaded: keys=x-opencode-session,x-secret-tenant, expanded=run_id,head_sha'
+  )
+  assert.ok(
+    headerLogs.every(line => !line.includes('super-secret-tenant-token') && !line.includes('49060518711')),
+    'extra header observability log must never leak header values'
+  )
+
+  // 未展开的未知占位符在日志中标记 unresolved_placeholders=true（同样不泄露值）
+  const unresolvedLogs = []
+  const unresolvedResult = await runDirectReview({
+    env: {
+      GITHUB_RUN_ID: '49060518711',
+      PR_REVIEW_API_KEY: 'sk-test-key',
+      PR_REVIEW_ENDPOINT: 'https://gateway.example/v1',
+      PR_REVIEW_MODEL: 'deepseek-flash',
+      PR_REVIEW_EXTRA_HEADERS: JSON.stringify({ 'x-opencode-session': 'pr-review-{{runId}}' })
+    },
+    range: {
+      baseSha,
+      headSha,
+      mergeBaseSha: baseSha,
+      diff: makeDiff(sampleFile, ['+const a = 1']),
+      changedPaths: [sampleFile]
+    },
+    scope: {
+      base_sha: baseSha,
+      head_sha: headSha,
+      merge_base_sha: baseSha,
+      empty_diff: false,
+      changed_paths: [sampleFile]
+    },
+    promptText: directPrompt,
+    turn1Schema,
+    finalSchema,
+    helpers: sharedHelpers,
+    log: line => unresolvedLogs.push(line),
+    fetchImpl: async () =>
+      jsonResponse({
+        output_text: JSON.stringify({
+          action: 'final',
+          context_requests: [],
+          coverage: { inspected: [sampleFile], uncovered: [] },
+          prior_resolutions: [],
+          findings: [],
+          summary: 'LGTM'
+        }),
+        usage: { input_tokens: 100, output_tokens: 20, total_tokens: 120 }
+      })
+  })
+  assert.equal(unresolvedResult.ok, true)
+  assert.equal(
+    unresolvedLogs.find(line => line.includes('extra headers loaded:')),
+    '[pr-review-direct] extra headers loaded: keys=x-opencode-session, unresolved_placeholders=true'
+  )
 }
 
 // 11. /chat/completions 端点自动识别、流式 SSE 与非流式解析、finish_reason=length 截断及 400 自动降级兼容
