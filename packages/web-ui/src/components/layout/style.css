@@ -207,6 +207,11 @@ header.wui-glow.wui-glow-bottom {
   --wui-internal-glow-default-fade: 88px;
 }
 
+header.wui-glow.wui-glow-bottom ::slotted(*) {
+  --wui-internal-glow-default-overhang: initial;
+  --wui-internal-glow-default-fade: initial;
+}
+
 /*
  * 移动端 Toggle 属于组件自身，不随 Consumer 的 header 内边距缩进。四个方向各有一个偏移 token：
  * 左、上默认 8px，让它脱离视口边缘；右、下默认 0。Consumer 按自己的头部内边距对齐。
