@@ -28,6 +28,25 @@ import type {
 const SPIRAL_ARMS = 3
 const SPIRAL_R0 = 320
 const SPIRAL_K = 0.34
+export const SPIRAL_BAND_WORLD_WIDTH = 150
+export const SPIRAL_MIN_T = -1.4
+
+export interface SpiralStrokeMetrics {
+  bandWorldWidth: number
+  lineWorldWidth: number
+  dashWorld: [number, number]
+  minT: number
+}
+
+export function computeSpiralStrokeMetrics(zoom: number): SpiralStrokeMetrics {
+  const clampedZoom = Math.max(0.25, zoom)
+  return {
+    bandWorldWidth: SPIRAL_BAND_WORLD_WIDTH,
+    lineWorldWidth: 1.5 / clampedZoom,
+    dashWorld: [14 / clampedZoom, 12 / clampedZoom],
+    minT: SPIRAL_MIN_T
+  }
+}
 const TRANSITION_DURATION_SEC = 0.4
 const FOCUS_FADE_DURATION_SEC = 0.3
 
@@ -76,7 +95,7 @@ function emptyUniverse(): RenderUniverse {
     gravityLinks: [],
     systemsEnvelopeRadius: 0,
     maxSpiralT: 4.2,
-    galacticAngularSpeed: 0.008,
+    galacticAngularSpeed: -0.008,
     totalResourceCount: 0,
     bounds: { minX: 0, maxX: 0, minY: 0, maxY: 0 },
     topologyHash: ''
@@ -674,39 +693,33 @@ export const defineMapCanvasRenderer = () =>
       ctx.translate(width * 0.5 - cam.x * z, height * 0.5 - cam.y * z)
       ctx.scale(z, z)
 
-      // 1. 银河三旋臂光带与虚线流线（矢量少量采样点，不建巨型离屏图）
+      // 1. 银河三旋臂光带与虚线流线（世界坐标等比随缩放收缩，起点收束于银心空腔外避免中心重叠）
       if (uni.systems.length > 0) {
         const rot = orbitalTime * uni.galacticAngularSpeed
         const maxT = Math.min(uni.maxSpiralT, Math.log((uni.systemsEnvelopeRadius + 180) / SPIRAL_R0) / SPIRAL_K)
+        const spiralMetrics = computeSpiralStrokeMetrics(z)
+        const tSpan = maxT - spiralMetrics.minT
         ctx.save()
         ctx.lineCap = 'round'
         for (let arm = 0; arm < SPIRAL_ARMS; arm++) {
           const baseAng = (arm * 2 * Math.PI) / SPIRAL_ARMS + rot
-          ctx.strokeStyle = palette.swirlBand
-          ctx.lineWidth = Math.max(120, 260 * (0.35 / Math.max(0.15, z)))
           ctx.beginPath()
           for (let i = 0; i <= 72; i++) {
-            const t = -2.0 + (i / 72) * (maxT + 2.0)
+            const t = spiralMetrics.minT + (i / 72) * tSpan
             const r = SPIRAL_R0 * Math.exp(SPIRAL_K * t)
             const x = Math.cos(baseAng + t) * r
             const y = Math.sin(baseAng + t) * r
             if (i === 0) ctx.moveTo(x, y)
             else ctx.lineTo(x, y)
           }
+
+          ctx.strokeStyle = palette.swirlBand
+          ctx.lineWidth = spiralMetrics.bandWorldWidth
           ctx.stroke()
 
           ctx.strokeStyle = palette.swirlLine
-          ctx.lineWidth = 1.5 / Math.max(0.16, z)
-          ctx.setLineDash([14 / Math.max(0.18, z), 12 / Math.max(0.18, z)])
-          ctx.beginPath()
-          for (let i = 0; i <= 72; i++) {
-            const t = -2.4 + (i / 72) * (maxT + 2.4)
-            const r = SPIRAL_R0 * Math.exp(SPIRAL_K * t)
-            const x = Math.cos(baseAng + t) * r
-            const y = Math.sin(baseAng + t) * r
-            if (i === 0) ctx.moveTo(x, y)
-            else ctx.lineTo(x, y)
-          }
+          ctx.lineWidth = spiralMetrics.lineWorldWidth
+          ctx.setLineDash(spiralMetrics.dashWorld)
           ctx.stroke()
           ctx.setLineDash([])
         }

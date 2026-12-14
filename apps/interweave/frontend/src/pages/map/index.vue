@@ -505,8 +505,7 @@ const noopEditorRef = () => {}
     class="relative w-full overflow-hidden"
     :style="{
       marginTop: `-${headerHeight}px`,
-      height: 'var(--wui-layout-viewport-height, 100dvh)',
-      '--map-header-height': `${headerHeight}px`
+      height: 'var(--wui-layout-viewport-height, 100dvh)'
     }"
   >
     <div
@@ -554,10 +553,9 @@ const noopEditorRef = () => {}
         @contextmenu-resource="handleCanvasContextMenuResource"
       />
 
-      <!-- 双层同心椭圆渐进景深 + 顶部轻融色（严格锁定 z-index: 5，低于 MapCanvas z-10 悬浮胶囊） -->
+      <!-- 双层同心椭圆渐进景深（严格锁定 z-index: 5，低于 MapCanvas z-10 悬浮胶囊） -->
       <div aria-hidden="true" class="map-dof-layer map-dof-inner" />
       <div aria-hidden="true" class="map-dof-layer map-dof-outer" />
-      <div aria-hidden="true" class="map-dof-top-scrim" />
     </template>
 
     <!-- 资源探索抽屉 -->
@@ -683,7 +681,7 @@ const noopEditorRef = () => {}
 
 <style scoped>
 /*
- * 图谱周围渐进景深：双层同心椭圆反相遮罩 + 顶栏轻量融色托底。
+ * 图谱周围渐进景深：双层同心椭圆反相遮罩。
  * 锁定 z-index: 5（低于 MapCanvas z-10 聚焦胶囊与悬停提示条）。
  */
 .map-dof-layer {
@@ -712,24 +710,5 @@ const noopEditorRef = () => {}
   mask-image: radial-gradient(ellipse 74% 70% at 50% 52%, transparent 74%, rgb(0 0 0 / 0.72) 90%, black 100%);
   mask-repeat: no-repeat;
   mask-size: 100% 100%;
-}
-
-.map-dof-top-scrim {
-  pointer-events: none;
-
-  position: absolute;
-  z-index: 5;
-  top: 0;
-  right: 0;
-  left: 0;
-
-  height: calc(var(--map-header-height, 60px) + 40px);
-
-  background: linear-gradient(
-    to bottom,
-    color-mix(in srgb, var(--wui-color-page) 86%, transparent) 0%,
-    color-mix(in srgb, var(--wui-color-page) 40%, transparent) 55%,
-    transparent 100%
-  );
 }
 </style>

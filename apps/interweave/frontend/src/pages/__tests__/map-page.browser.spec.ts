@@ -104,8 +104,8 @@ function makeUniverse(overrides?: Partial<UniverseDTO>): UniverseDTO {
         radius: 12,
         orbit_radius: 420,
         initial_angle: 0,
-        angular_speed: 0.005,
-        tail_angle: -1.2
+        angular_speed: -0.005,
+        tail_angle: Math.PI * 0.22
       }
     ],
     gravity_links: [
@@ -118,7 +118,7 @@ function makeUniverse(overrides?: Partial<UniverseDTO>): UniverseDTO {
     ],
     systems_envelope_radius: 280,
     max_spiral_t: 4.2,
-    galactic_angular_speed: 0.008,
+    galactic_angular_speed: -0.008,
     total_resource_count: 2,
     bounds: { min_x: -500, max_x: 500, min_y: -500, max_y: 500 },
     topology_hash: 'topology-1',
@@ -318,6 +318,9 @@ describe('map page (universe view)', () => {
 
     expect(ctx.runtime.map!.getUniverse).toHaveBeenCalledTimes(1)
     expect(document.querySelector('[data-testid="map-canvas"]')).toBeTruthy()
+    expect(document.querySelector('.map-dof-inner')).toBeTruthy()
+    expect(document.querySelector('.map-dof-outer')).toBeTruthy()
+    expect(document.querySelector('.map-dof-top-scrim')).toBeNull()
     expect(document.querySelector('[data-testid="map-nav-back-btn"]')).toBeTruthy()
     expect(document.querySelector('[data-testid="map-nav-forward-btn"]')).toBeTruthy()
 

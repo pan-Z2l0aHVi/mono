@@ -93,8 +93,8 @@ function makeUniverse(): RenderUniverse {
         radius: 12,
         orbitRadius: 600,
         initialAngle: 0,
-        angularSpeed: 0.005,
-        tailAngle: -Math.PI * 0.38
+        angularSpeed: -0.005,
+        tailAngle: Math.PI * 0.22
       }
     ],
     gravityLinks: [
@@ -108,7 +108,7 @@ function makeUniverse(): RenderUniverse {
     ],
     systemsEnvelopeRadius: 340,
     maxSpiralT: 4.2,
-    galacticAngularSpeed: 0.008,
+    galacticAngularSpeed: -0.008,
     totalResourceCount: 2,
     bounds: { minX: -700, maxX: 700, minY: -700, maxY: 700 },
     topologyHash: 'hash-1'
@@ -159,6 +159,6 @@ describe('map/engine/hitTest', () => {
 
     const c0 = pos0.comets.get('res-comet')!
     const c1 = pos1.comets.get('res-comet')!
-    expect(c1.y).toBeGreaterThan(c0.y)
+    expect(c1.y).toBeLessThan(c0.y)
   })
 })

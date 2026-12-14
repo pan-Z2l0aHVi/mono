@@ -157,8 +157,7 @@ const (
 	numSpiralArms        = 3
 	spiralR0             = 320.0
 	spiralK              = 0.34
-	galacticAngularSpeed = 0.008
-	cometAngularSpeed    = 0.0055
+	galacticAngularSpeed = -0.008
 )
 
 var goldenAngle = math.Pi * (3 - math.Sqrt(5))
@@ -378,19 +377,84 @@ func clampFloat(v, lo, hi float64) float64 {
 	return v
 }
 
-func keplerAngularSpeed(semiMajor, refA, baseSpeed, minSpeed, maxSpeed float64) float64 {
-	if semiMajor <= 0 {
-		return minSpeed
-	}
-	raw := baseSpeed * math.Pow(refA/semiMajor, 1.5)
-	return clampFloat(raw, minSpeed, maxSpeed)
+type orbitSpeedProfile struct {
+	refA         float64
+	baseSpeed    float64
+	minBaseSpeed float64
+	maxOmega     float64
+	maxLinearV   float64
 }
 
-// planetSpeedJitter 基于资源 ID 生成确定性的公转速度差异倍率 [0.60, 1.50]，
-// 避免同半径或触发钳制下限的行星以完全相同的角速度同步公转。
+var (
+	sTypeOrbitSpeed = orbitSpeedProfile{
+		refA:         120.0,
+		baseSpeed:    0.075,
+		minBaseSpeed: 0.008,
+		maxOmega:     0.16,
+		maxLinearV:   28.0,
+	}
+	pTypeOrbitSpeed = orbitSpeedProfile{
+		refA:         260.0,
+		baseSpeed:    0.042,
+		minBaseSpeed: 0.004,
+		maxOmega:     0.060,
+		maxLinearV:   24.0,
+	}
+)
+
+func keplerBaseSpeed(semiMajor float64, profile orbitSpeedProfile) float64 {
+	if semiMajor <= 0 {
+		return profile.minBaseSpeed
+	}
+	raw := profile.baseSpeed * math.Pow(profile.refA/semiMajor, 1.15)
+	if raw < profile.minBaseSpeed {
+		return profile.minBaseSpeed
+	}
+	return raw
+}
+
+// planetSpeedJitter 基于资源 ID 生成确定性的三档非均匀公转速度差异倍率：
+// 慢档 30% [0.35, 0.60]、中档 40% [0.85, 1.35]、快档 30% [1.75, 2.40]，
+// 拉开相邻轨道转速层次并避免大量行星堆叠在均值附近。
 func planetSpeedJitter(resourceID string) float64 {
 	unit := float64(fnv32a(resourceID+":orbit-speed")) / float64(math.MaxUint32)
-	return 0.60 + 0.90*unit
+	switch {
+	case unit < 0.30:
+		return 0.35 + (unit/0.30)*0.25
+	case unit < 0.70:
+		return 0.85 + ((unit-0.30)/0.40)*0.50
+	default:
+		return 1.75 + ((unit-0.70)/0.30)*0.65
+	}
+}
+
+// spinDirection 基于稳定拓扑标识确定性分配原行星盘主旋向（+1 顺时针 / -1 逆时针）。
+func spinDirection(seed string) float64 {
+	if fnv32a(seed)%2 == 0 {
+		return 1.0
+	}
+	return -1.0
+}
+
+// planetIsRetrograde 基于独立盐值以约 10% 概率判定捕获逆行天体。
+func planetIsRetrograde(resourceID string) bool {
+	return float64(fnv32a(resourceID+":orbit-retrograde"))/float64(math.MaxUint32) < 0.10
+}
+
+// planetAngularSpeed 组合开普勒基速保底、三档分层倍率与角速度/线速度双上限，
+// 并结合原行星盘主旋向与捕获逆行判定输出带符号角速度。
+func planetAngularSpeed(semiMajor float64, profile orbitSpeedProfile, resourceID string, mainSpin float64) float64 {
+	base := keplerBaseSpeed(semiMajor, profile)
+	upper := profile.maxOmega
+	if semiMajor > 0 {
+		upper = math.Min(profile.maxOmega, profile.maxLinearV/semiMajor)
+	}
+	speed := math.Max(1e-4, math.Min(base*planetSpeedJitter(resourceID), upper))
+	dir := mainSpin
+	if planetIsRetrograde(resourceID) {
+		dir = -dir
+	}
+	return speed * dir
 }
 
 func compareResourceOrder(a, b ResourceInput) bool {
@@ -518,6 +582,7 @@ func ComputeUniverse(ctx context.Context, input UniverseInput) (*UniverseLayout,
 		maxExtent := minEnv
 		cosR := math.Cos(sw.tiltAngle)
 		sinR := math.Sin(sw.tiltAngle)
+		starSpin := spinDirection(sw.tagID + ":star-spin")
 		sw.sPlanets = make([]PlanetLayout, 0, len(sw.exclusivePlanets))
 		for k, res := range sw.exclusivePlanets {
 			a := baseA + float64(k)*orbitStep
@@ -542,7 +607,7 @@ func ComputeUniverse(ctx context.Context, input UniverseInput) (*UniverseLayout,
 					FocusShift:   fShift,
 					Rotation:     sw.tiltAngle,
 					InitialPhase: theta,
-					AngularSpeed: keplerAngularSpeed(a, 120.0, 0.055, 0.006, 0.08) * planetSpeedJitter(res.ResourceID),
+					AngularSpeed: planetAngularSpeed(a, sTypeOrbitSpeed, res.ResourceID, starSpin),
 				},
 			})
 			extent := a*(1.0+focusEcc) + planetRadius + 30.0
@@ -810,6 +875,7 @@ func ComputeUniverse(ctx context.Context, input UniverseInput) (*UniverseLayout,
 		baseA := minB / pAspect
 		maxExtent := innerCoreR
 
+		systemSpin := spinDirection(sys.minTagID + ":system-spin")
 		sys.pPlanets = make([]PlanetLayout, 0, len(sys.shared))
 		for k, res := range sys.shared {
 			a := baseA + float64(k)*pOrbitStep
@@ -835,7 +901,7 @@ func ComputeUniverse(ctx context.Context, input UniverseInput) (*UniverseLayout,
 					FocusShift:   0,
 					Rotation:     majorTilt,
 					InitialPhase: theta,
-					AngularSpeed: keplerAngularSpeed(a, 260.0, 0.032, 0.004, 0.045) * planetSpeedJitter(res.ResourceID),
+					AngularSpeed: planetAngularSpeed(a, pTypeOrbitSpeed, res.ResourceID, systemSpin),
 				},
 			})
 			ext := a + sharedPlanetRadius + 34.0
@@ -995,6 +1061,7 @@ func ComputeUniverse(ctx context.Context, input UniverseInput) (*UniverseLayout,
 		if ring%2 == 1 {
 			phase += math.Pi / float64(take)
 		}
+		ringSpeed := -clampFloat(0.0065*math.Pow(cometInnerR/r, 1.15), 0.0022, 0.0065)
 		for k := 0; k < take; k++ {
 			c := cometResources[idx+k]
 			h := fnv32a(c.ResourceID)
@@ -1009,8 +1076,8 @@ func ComputeUniverse(ctx context.Context, input UniverseInput) (*UniverseLayout,
 				Radius:       cometRadius,
 				OrbitRadius:  rad,
 				InitialAngle: ang,
-				AngularSpeed: cometAngularSpeed,
-				TailAngle:    ang - math.Pi*0.38,
+				AngularSpeed: ringSpeed,
+				TailAngle:    ang + math.Pi*0.22,
 			})
 			if ext := rad + cometRadius + 36.0; ext > cometOuterR {
 				cometOuterR = ext
