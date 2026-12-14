@@ -14,10 +14,10 @@ func TestIsWindowsCloudPlaceholderAttrs(t *testing.T) {
 	}{
 		{name: "normal archive file", attrs: 0x00000020, want: false},
 		{name: "readonly hidden", attrs: 0x00000001 | 0x00000002, want: false},
-		{name: "offline", attrs: winAttrOffline, want: true},
-		{name: "recall on open", attrs: winAttrRecallOnOpen, want: true},
-		{name: "recall on data access", attrs: winAttrRecallOnDataAccess, want: true},
-		{name: "archive plus recall on data access", attrs: 0x00000020 | winAttrRecallOnDataAccess, want: true},
+		{name: "offline", attrs: 0x00001000, want: true},
+		{name: "recall on open", attrs: 0x00040000, want: true},
+		{name: "recall on data access", attrs: 0x00400000, want: true},
+		{name: "archive plus recall on data access", attrs: 0x00000020 | 0x00400000, want: true},
 	}
 	for _, tc := range cases {
 		if got := isWindowsCloudPlaceholderAttrs(tc.attrs); got != tc.want {

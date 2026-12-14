@@ -55,7 +55,12 @@ func waitDoneWithTimeout(done <-chan struct{}, timeout time.Duration, label stri
 
 var hashBufs = sync.Pool{New: func() any { return make([]byte, 128*1024) }}
 
+var errCloudPlaceholder = errors.New("cloud placeholder file")
+
 func hashFile(ctx context.Context, path string) (string, error) {
+	if info, err := os.Stat(path); err == nil && IsCloudPlaceholder(info) {
+		return "", errCloudPlaceholder
+	}
 	f, err := os.Open(path)
 	if err != nil {
 		return "", err
@@ -174,7 +179,8 @@ func (r *FingerprintRecorder) runHashJobs(ctx context.Context, done chan struct{
 	}
 }
 
-// Stop 取消在途单文件哈希、丢弃待执行任务并等待后台协程退出（幂等）。
+// Stop 取消在途单文件哈希、丢弃待执行任务，并最多等待 stopTimeout（默认 2s）；
+// 超时后记录日志并返回（不保证卡在内核态读盘的后台协程已退出），调用方在超时路径上需容忍迟到的关闭态 DB 错误（幂等）。
 func (r *FingerprintRecorder) Stop() {
 	r.mu.Lock()
 	if r.stopped {
@@ -493,7 +499,8 @@ func (r *HashBackfillRunner) Trigger() {
 	}
 }
 
-// Stop 取消在途哈希并等待后台协程完全退出（由 Runtime.Close 在 db.Close 前调用）。
+// Stop 取消在途回填并最多等待 stopTimeout（默认 2s）；
+// 超时后记录日志并返回（不保证卡在内核态读盘的后台协程已退出），调用方在超时路径上需容忍迟到的关闭态 DB 错误（由 Runtime.Close 在 db.Close 前调用）。
 func (r *HashBackfillRunner) Stop() {
 	r.mu.Lock()
 	if r.stopped {
