@@ -21,7 +21,7 @@
 - **外部化**：真打包的包用正则同时外部化 `@greypan/*`（含子路径）与 Node 内置模块；按源码树产出的包加 `external` 正则无实际效果。
 - **共享 `tsconfig`**：修改 [`packages/tsconfig/`](../../packages/tsconfig/) 共享 profile 会影响所有继承方（`pre-push` 会自动升级全量校验）。
 - **React vs Vue 应用类型检查不对称**：根 [`vite.config.ts`](../../vite.config.ts) 开启了 `vp check` 的 `typeAware: true, typeCheck: true`，已完整覆盖纯 `.ts`/`.tsx` 应用（如 `apps/react-web-ui-demo`）的类型检查，因此其 `build` 脚本只跑 `vp build`，无需额外 `tsc -b`；Vue 应用（`apps/vue-web-ui-demo`、`apps/dev-kit-demo`、`apps/interweave/frontend`）的 `.vue` SFC 模板不在 `vp check` 类型检查范围内，故在 `build` 前显式串联 `vue-tsc --build`。
-- **浏览器目标**：消费方 manifest 的 `browserslist` 是声明事实源——`@greypan/web-ui`、`@greypan/browser-kit`、`@greypan/react-web-ui-demo`、`@greypan/vue-web-ui-demo`、`@greypan/dev-kit-demo`、`@greypan/interweave-frontend`；纯 Node 包不纳入。`@greypan/web-ui` 的 [`vite.config.ts`](../../packages/web-ui/vite.config.ts) `pack.target` 是构建投影（产物实际生效的是它），改目标时两处必须同提交同步。查目标读 manifest，不在此处复制版本号。
+- **浏览器目标**：消费方 manifest 的 `browserslist` 是声明事实源——`@greypan/web-ui`、`@greypan/browser-kit`、`@greypan/react-web-ui-demo`、`@greypan/vue-web-ui-demo`、`@greypan/dev-kit-demo`、`@greypan/interweave-frontend`；纯 Node 包不纳入。`@greypan/web-ui`（[`packages/web-ui/vite.config.ts`](../../packages/web-ui/vite.config.ts)）与 `@greypan/browser-kit`（[`packages/browser-kit/vite.config.ts`](../../packages/browser-kit/vite.config.ts)）的 `pack.target` 是构建投影（产物实际生效的是它们），改目标时必须与各 manifest 的 `browserslist` 同提交同步。查目标读 manifest，不在此处复制版本号。
 
 ## 浏览器测试端口与本地 HTTPS
 
@@ -38,6 +38,6 @@
 
 ## Lint 与格式化盲区
 
-- 非交互环境运行 `check-code` / `fix-code` 传 `CI=true` 关闭 vp 提示；pre-commit 只判定不改写。
+- 非交互环境运行 `check-code` / `fix-code` 传 `CI=true` 关闭 vp 提示；`.vite-hooks/pre-commit` 先运行 `vp staged --no-concurrent` 对暂存文件自动修复格式化/lint 并校验 `cspell`，随后运行的 `check-pre-commit` 只判定不改写（详见 [`workflow.md`](./workflow.md#git-提交与-hooks)）。
 - **Vue 模板盲区**：oxlint 与 shadcn 规则不解析 `.vue` 模板（仅覆盖 `<script>` 块），模板内 class 与内联样式无 JS lint 覆盖；不要把 `.vue` 加进 `lint.ignorePatterns`（会连 `<script>` 一起丢掉）。
 - `packages/web-ui` 组件样式为原生 CSS，由 LightningCSS 转译嵌套，优先写原生嵌套。
