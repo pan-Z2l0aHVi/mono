@@ -1474,7 +1474,7 @@ const open = ref(false)
 
 Closing waits for the exit transition to finish. Unless `no-escape-close` is set, Escape closes the drawer; `no-backdrop-close` only controls backdrop clicks. With `no-escape-close`, the drawer still owns the key press, so Escape does not fall through to an overlay underneath. Toggle it while a pending action has disabled the cancel button, so the keyboard cannot bypass that state.
 
-> Vue dynamic binding gotcha: In Vue templates, do not bind multi-word boolean attributes with `:no-escape-close="cond"`, `:no-backdrop-close="cond"`, or `:drag-handle-only="cond"` directly. Vue serializes `false` into `="false"`, which Lit parses as `true` because the attribute is present. Use DOM property binding (`.noEscapeClose="cond"`, `.noBackdropClose="cond"`, `.dragHandleOnly="cond"`) or omit on false (`:no-escape-close="cond || undefined"`).
+> Vue dynamic binding gotcha: In Vue templates, do not bind multi-word boolean attributes (`:no-escape-close="cond"`, `:no-backdrop-close="cond"`, `:drag-handle-only="cond"`) or native-colliding boolean attributes (`:draggable="cond"`) directly. Vue skips `shouldSetAsProp` for custom kebab-case attributes and hardcodes `draggable` to `false` there, so `patchAttr` serializes `false` into `="false"`, which Lit parses as `true`. Use DOM property binding (`.noEscapeClose="cond"`, `.noBackdropClose="cond"`, `.dragHandleOnly="cond"`, `.draggable="cond"`) or omit on false (`:no-escape-close="cond || undefined"`).
 
 With `closable` enabled, the built-in close button sits in the top-right corner of the header, `16px` from the top and `16px` from the right by default, and does not stretch with the content.
 

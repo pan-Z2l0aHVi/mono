@@ -322,7 +322,7 @@ const meta = [
   {
     label: 'blockquote',
     children: [
-    { label: 'p', content: "Vue 动态绑定注意：在 Vue 模板中不要直接写 <code>:no-escape-close=\"cond\"</code>、<code>:no-backdrop-close=\"cond\"</code> 或 <code>:drag-handle-only=\"cond\"</code>。Vue 会把 <code>false</code> 序列化成 <code>=\"false\"</code> 字符串，而 Lit 遵循 HTML 布尔属性契约——只要 attribute 存在即视为 <code>true</code>。请改用 DOM property 绑定（<code>.noEscapeClose=\"cond\"</code>、<code>.noBackdropClose=\"cond\"</code>、<code>.dragHandleOnly=\"cond\"</code>），或 <code>:no-escape-close=\"cond || undefined\"</code>。" }
+    { label: 'p', content: "Vue 动态绑定注意：在 Vue 模板中不要直接写 <code>:no-escape-close=\"cond\"</code>、<code>:no-backdrop-close=\"cond\"</code>、<code>:drag-handle-only=\"cond\"</code>，也不要写 <code>:draggable=\"cond\"</code>（<code>draggable</code> 与 HTML 原生枚举属性重名，被 Vue <code>shouldSetAsProp</code> 硬编码跳过）。这些绑定在 <code>false</code> 时都会被序列化成 <code>=\"false\"</code> 字符串，而 Lit 遵循 HTML 布尔属性契约——只要 attribute 存在即视为 <code>true</code>。请改用 DOM property 绑定（<code>.noEscapeClose=\"cond\"</code>、<code>.noBackdropClose=\"cond\"</code>、<code>.dragHandleOnly=\"cond\"</code>、<code>.draggable=\"cond\"</code>），或 <code>:attr=\"cond || undefined\"</code>。" }
     ]
   },
   { label: 'p', content: "启用 <code>closable</code> 时，内置关闭按钮固定在头部右上角，默认距顶部和右侧各 <code>16px</code>，不会随内容拉伸。" },

@@ -1406,7 +1406,7 @@ const open = ref(false)
 
 关闭时等待退场过渡播放完。未设置 `no-escape-close` 时 Escape 会关闭抽屉；`no-backdrop-close` 仅控制遮罩点击。设置 `no-escape-close` 后抽屉仍占有这次按键，Escape 不会落到下层浮层。进行中的操作禁用了取消按钮时，可同步开启它，避免键盘绕过该状态。
 
-> Vue 动态绑定注意：在 Vue 模板中不要直接写 `:no-escape-close="cond"`、`:no-backdrop-close="cond"` 或 `:drag-handle-only="cond"`。Vue 会把 `false` 序列化成 `="false"` 字符串，而 Lit 遵循 HTML 布尔属性契约——只要 attribute 存在即视为 `true`。请改用 DOM property 绑定（`.noEscapeClose="cond"`、`.noBackdropClose="cond"`、`.dragHandleOnly="cond"`），或 `:no-escape-close="cond || undefined"`。
+> Vue 动态绑定注意：在 Vue 模板中不要直接写 `:no-escape-close="cond"`、`:no-backdrop-close="cond"`、`:drag-handle-only="cond"`，也不要写 `:draggable="cond"`（`draggable` 与 HTML 原生枚举属性重名，被 Vue `shouldSetAsProp` 硬编码跳过）。这些绑定在 `false` 时都会被序列化成 `="false"` 字符串，而 Lit 遵循 HTML 布尔属性契约——只要 attribute 存在即视为 `true`。请改用 DOM property 绑定（`.noEscapeClose="cond"`、`.noBackdropClose="cond"`、`.dragHandleOnly="cond"`、`.draggable="cond"`），或 `:attr="cond || undefined"`。
 
 启用 `closable` 时，内置关闭按钮固定在头部右上角，默认距顶部和右侧各 `16px`，不会随内容拉伸。
 

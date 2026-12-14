@@ -185,6 +185,10 @@ export class WebUiDrawer extends LitElement {
    * 启用拖拽关闭：打开态在 drawer 内缘渲染 drag bar（灰色胶囊 + 加宽 drag zone），
    * 指针拖拽实时跟手，松手按位移与甩动速度判定关闭或弹回。
    * 关闭态基于原生 dialog 无可见渲染物，因此不支持从关闭态拖拽打开。
+   *
+   * 注意：`draggable` 与 HTML 原生枚举属性重名，Vue `shouldSetAsProp` 会硬编码跳过它并走
+   * `patchAttr`（把 `false` 写入 `"false"`，被 Lit 解析为 `true`）。Vue 模板动态绑定请用
+   * `.draggable="cond"` 或 `:draggable="cond || undefined"`。
    */
   @property({ type: Boolean, reflect: true }) override draggable = false
 

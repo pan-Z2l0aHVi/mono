@@ -334,7 +334,7 @@ watch(
   -->
   <web-ui-layout
     .ariaLabels="webUiLayoutAriaLabels()"
-    :header-glow="!isMapRoute"
+    .headerGlow="!isMapRoute"
     sidebar-collapsible
     sidebarResizable
     :sidebarMinWidth="sidebarMinWidthCss"
