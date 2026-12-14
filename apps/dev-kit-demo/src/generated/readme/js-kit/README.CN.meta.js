@@ -56,7 +56,7 @@ const meta = [
       { label: 'td', content: "<a href=\"./docs/plugin-system.CN.md\"><code>plugin-system</code></a>" },
       { label: 'td', content: "<code>@greypan/js-kit/plugin-system</code>" },
       { label: 'td', content: "可组合插件构建器、批量发射器、待消费队列与确认队列" },
-      { label: 'td', content: "<code>definePlugin</code>、<code>defineBatchEmitter</code>、<code>defineQueue</code>、<code>defineAckQueue</code>、<code>Plugin</code>、<code>PluginMade</code>、<code>QueueOptions</code>、<code>QueueController</code>" }
+      { label: 'td', content: "<code>definePlugin</code>、<code>defineBatchEmitter</code>、<code>defineQueue</code>、<code>defineAckQueue</code>、<code>Plugin</code>、<code>PluginMade</code>、<code>BatchEmitterOptions</code>、<code>BatchEmitterController</code>、<code>QueueOptions</code>、<code>QueueController</code>" }
       ]
     },
     {

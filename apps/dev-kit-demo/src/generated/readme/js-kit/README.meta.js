@@ -56,7 +56,7 @@ const meta = [
       { label: 'td', content: "<a href=\"./docs/plugin-system.md\"><code>plugin-system</code></a>" },
       { label: 'td', content: "<code>@greypan/js-kit/plugin-system</code>" },
       { label: 'td', content: "Composable plugin builder, batching emitter, fire-and-forget &amp; ack queues" },
-      { label: 'td', content: "<code>definePlugin</code>, <code>defineBatchEmitter</code>, <code>defineQueue</code>, <code>defineAckQueue</code>, <code>Plugin</code>, <code>PluginMade</code>, <code>QueueOptions</code>, <code>QueueController</code>" }
+      { label: 'td', content: "<code>definePlugin</code>, <code>defineBatchEmitter</code>, <code>defineQueue</code>, <code>defineAckQueue</code>, <code>Plugin</code>, <code>PluginMade</code>, <code>BatchEmitterOptions</code>, <code>BatchEmitterController</code>, <code>QueueOptions</code>, <code>QueueController</code>" }
       ]
     },
     {
