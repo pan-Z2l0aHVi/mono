@@ -581,6 +581,7 @@ const timezones = [
 | --------------------------- | ------------------------------------------------------------------------------ | ----------------------------------- |
 | `--wui-menu-max-height`     | Shared maximum height for menu scroll containers (`dropdown`, `context-menu`)  | `280px`                             |
 | `--wui-dropdown-max-height` | Maximum height of the dropdown scroll area (overrides `--wui-menu-max-height`) | `var(--wui-menu-max-height, 280px)` |
+| `--wui-overlay-min-width`   | Minimum panel width (cascades to nested submenus when set on the host)         | `200px`                             |
 
 ### Behavior
 

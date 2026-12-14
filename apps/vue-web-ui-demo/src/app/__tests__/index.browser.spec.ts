@@ -229,8 +229,12 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
 
   afterEach(async () => {
     toast.clear()
+    document.querySelectorAll('[data-wui-overlay-root]').forEach(node => node.remove())
     wrapper?.unmount()
     wrapper = null
+    localStorage.removeItem('theme-accent')
+    document.documentElement.style.removeProperty('--wui-color-accent')
+    document.documentElement.style.removeProperty('--wui-color-on-accent')
     await setViewport(DESKTOP_VIEWPORT.width, DESKTOP_VIEWPORT.height)
   })
 
@@ -597,8 +601,10 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
 
     const selects = [...document.querySelectorAll<WebUiSelect>('web-ui-select')]
     expect(selects).toHaveLength(3)
+    const accent = document.querySelector<WebUiButton>('web-ui-button[aria-label="Global accent"]')!
     const search = document.querySelector<WebUiButton>('web-ui-button[aria-label="Search"]')!
-    for (const control of [search, ...selects]) {
+    expect(accent).toBeTruthy()
+    for (const control of [search, accent, ...selects]) {
       const bounds = control.getBoundingClientRect()
       expect(bounds.width).toBeGreaterThan(0)
       expect(bounds.left).toBeGreaterThanOrEqual(0)
@@ -984,5 +990,69 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     expect(actionBtn).toBeTruthy()
     expect(actionBtn!.getAttribute('variant')).toBe('ghost')
     expect(actionBtn!.textContent?.trim()).toMatch(/更新日志|changelog/i)
+  })
+
+  it('顶栏强调色选择器支持选色落盘、默认蓝回退原生主题与 4x2 键盘导航', async () => {
+    await mountAppShell()
+
+    const theme = document.querySelector<HTMLElement & { getOverlayRoot: () => ShadowRoot | null }>('web-ui-theme')!
+    const trigger = document.querySelector<WebUiButton>('web-ui-button[aria-label="Global accent"]')!
+    const search = document.querySelector<WebUiButton>('web-ui-button[aria-label="Search"]')!
+    expect(trigger).toBeTruthy()
+    const triggerRect = trigger.getBoundingClientRect()
+    const searchRect = search.getBoundingClientRect()
+    const triggerDotRect = trigger.querySelector<HTMLElement>('[aria-hidden="true"]')!.getBoundingClientRect()
+    expect(triggerRect.top + triggerRect.height / 2).toBeCloseTo(searchRect.top + searchRect.height / 2, 1)
+    expect(triggerDotRect.top + triggerDotRect.height / 2).toBeCloseTo(triggerRect.top + triggerRect.height / 2, 1)
+
+    await userEvent.click(trigger)
+    const grid = await vi.waitFor(() => {
+      const el = theme.getOverlayRoot()?.querySelector<HTMLElement>('[data-accent-grid]')
+      if (!el) throw new Error('强调色网格尚未迁入 overlay root')
+      return el
+    })
+    const swatches = Array.from(grid.querySelectorAll<HTMLElement>('[data-accent-swatch]'))
+    expect(swatches).toHaveLength(8)
+    for (const swatch of swatches) {
+      const rect = swatch.getBoundingClientRect()
+      expect(rect.width).toBeCloseTo(rect.height, 1)
+      expect(rect.width).toBeGreaterThanOrEqual(16)
+    }
+    const yellowItem = grid.querySelector<HTMLElement>('web-ui-dropdown-item[data-accent="#ffbe00"]')!
+    expect(yellowItem).toBeTruthy()
+
+    await userEvent.click(yellowItem)
+    await vi.waitFor(() => {
+      expect(theme.style.getPropertyValue('--wui-color-accent')).toBe('#ffbe00')
+      expect(theme.style.getPropertyValue('--wui-color-on-accent')).toBe('#000000')
+      expect(document.documentElement.style.getPropertyValue('--wui-color-accent')).toBe('#ffbe00')
+      expect(JSON.parse(localStorage.getItem('theme-accent') ?? 'null')?.v).toBe('#ffbe00')
+    })
+
+    await userEvent.click(trigger)
+    const openGrid = await vi.waitFor(() => {
+      const el = theme.getOverlayRoot()?.querySelector<HTMLElement>('[data-accent-grid]')
+      if (!el) throw new Error('强调色网格尚未重新打开')
+      return el
+    })
+    const items = Array.from(openGrid.querySelectorAll<HTMLElement>('web-ui-dropdown-item'))
+    expect(items).toHaveLength(8)
+
+    await userEvent.keyboard('{ArrowRight}')
+    await vi.waitFor(() => {
+      expect(items[1]!.hasAttribute('data-wui-menu-focus-suppressed')).toBe(false)
+      expect(items[1]!.shadowRoot?.activeElement).toBeTruthy()
+    })
+
+    await userEvent.keyboard('{ArrowDown}')
+    await vi.waitFor(() => {
+      expect(items[5]!.shadowRoot?.activeElement).toBeTruthy()
+    })
+
+    await userEvent.click(items[0]!)
+    await vi.waitFor(() => {
+      expect(theme.style.getPropertyValue('--wui-color-accent')).toBe('')
+      expect(document.documentElement.style.getPropertyValue('--wui-color-accent')).toBe('')
+    })
   })
 })

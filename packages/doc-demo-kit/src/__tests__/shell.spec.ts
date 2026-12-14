@@ -9,7 +9,9 @@ import {
 } from '../app-shell/state'
 import {
   DEFAULT_SIDEBAR_WIDTH_PX,
+  DEFAULT_THEME_ACCENT,
   SIDEBAR_WIDTH_STORAGE_KEY,
+  THEME_ACCENT_STORAGE_KEY,
   THEME_APPEARANCE_STORAGE_KEY,
   THEME_MOTION_STORAGE_KEY
 } from '../app-shell/theme'
@@ -51,15 +53,28 @@ function widthEvent(detail: { width: string }) {
 }
 
 describe('shell 状态机：持久化', () => {
-  it('appearance / motion / width 提交时经 browser-kit 的 local 落盘，重建后读回', () => {
+  it('appearance / motion / accent / width 提交时经 browser-kit 的 local 落盘，重建后读回', () => {
     const first = createAppShellState()
     first.setAppearance('dark')
     first.setMotion('reduced')
+    first.setAccent(' #FFBE00 ')
     first.setSidebarWidth('320px')
-    expect(first.getSnapshot()).toMatchObject({ appearance: 'dark', motion: 'reduced', sidebarWidth: '320px' })
+    expect(first.getSnapshot()).toMatchObject({
+      appearance: 'dark',
+      motion: 'reduced',
+      accent: '#ffbe00',
+      onAccent: '#000000',
+      sidebarWidth: '320px'
+    })
 
     const second = createAppShellState()
-    expect(second.getSnapshot()).toMatchObject({ appearance: 'dark', motion: 'reduced', sidebarWidth: '320px' })
+    expect(second.getSnapshot()).toMatchObject({
+      appearance: 'dark',
+      motion: 'reduced',
+      accent: '#ffbe00',
+      onAccent: '#000000',
+      sidebarWidth: '320px'
+    })
   })
 
   it('读取兼容 React 旧版的 JSON 字串编码，提交后改写为统一编码', () => {
@@ -96,18 +111,22 @@ describe('shell 状态机：持久化', () => {
 })
 
 describe('shell 状态机：校验', () => {
-  it('非法 appearance / motion / width 静默忽略，不落盘', () => {
+  it('非法 appearance / motion / accent / width 静默忽略，不落盘', () => {
     const state = createAppShellState()
     state.setAppearance('Light')
     state.setMotion('none')
+    state.setAccent('#123456')
     state.setSidebarWidth('240')
     expect(state.getSnapshot()).toMatchObject({
       appearance: 'system',
       motion: 'system',
+      accent: DEFAULT_THEME_ACCENT,
+      onAccent: '#ffffff',
       sidebarWidth: DEFAULT_SIDEBAR_WIDTH_PX
     })
     expect(localStorage.getItem(THEME_APPEARANCE_STORAGE_KEY)).toBeNull()
     expect(localStorage.getItem(THEME_MOTION_STORAGE_KEY)).toBeNull()
+    expect(localStorage.getItem(THEME_ACCENT_STORAGE_KEY)).toBeNull()
     expect(localStorage.getItem(SIDEBAR_WIDTH_STORAGE_KEY)).toBeNull()
   })
 })

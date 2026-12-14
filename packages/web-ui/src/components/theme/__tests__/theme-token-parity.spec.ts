@@ -17,7 +17,7 @@ const packageRoot = fileURLToPath(new URL('../../../../', here))
 const themeCss = fs.readFileSync(`${packageRoot}src/components/theme/style.css`, 'utf8')
 
 function normalize(value: string): string {
-  return value.replace(/\s+/g, ' ').trim().replace(/;\s*$/, '')
+  return value.replace(/\s+/g, ' ').replace(/\(\s+/g, '(').replace(/\s+\)/g, ')').trim().replace(/;\s*$/, '')
 }
 
 /** 从 selector 首次出现的位置开始，按括号配平截取块体。 */

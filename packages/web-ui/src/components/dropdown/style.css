@@ -6,7 +6,11 @@
 
 :host {
   user-select: none;
-  display: inline-block;
+  display: inline-flex;
+}
+
+.dropdown-trigger {
+  display: inline-flex;
 }
 
 :host([disabled]) {
@@ -15,6 +19,5 @@
 
   & .dropdown-trigger {
     cursor: not-allowed;
-    display: inline-flex;
   }
 }

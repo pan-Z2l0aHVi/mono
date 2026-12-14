@@ -1,8 +1,13 @@
 export {
   contentEndGutter,
   createAppShellState,
+  DEFAULT_THEME_ACCENT,
   DOC_CONTENT_CLASS,
+  findDropdownItemFromEvent,
+  navigateDropdownGridKeydown,
+  onAccentFor,
   scrollActiveSidebarLink,
+  THEME_ACCENT_PRESETS,
   type AppShellState,
   type AppShellStateSnapshot,
   type OverlayScrollbarsElementsLike,
@@ -10,6 +15,9 @@ export {
   type ScrollActiveSidebarLinkOptions,
   type SidebarScrollBlock,
   type SidebarScrollContainer,
+  type ThemeAccent,
+  type ThemeAccentId,
+  type ThemeAccentPreset,
   type ThemeAppearance,
   type ThemeMotion
 } from './app-shell'

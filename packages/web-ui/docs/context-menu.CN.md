@@ -380,6 +380,7 @@ const actions = [
 | `--wui-context-menu-safe-area-bottom` | 触屏菜单需要避开的底部内边距                                   | `env(safe-area-inset-bottom, 0px)`  |
 | `--wui-menu-max-height`               | 菜单滚动区域共享最大高度（适用于 `dropdown` / `context-menu`） | `280px`                             |
 | `--wui-context-menu-max-height`       | 上下文菜单滚动区域最大高度（覆盖 `--wui-menu-max-height`）     | `var(--wui-menu-max-height, 280px)` |
+| `--wui-overlay-min-width`             | 面板最小宽度（设在宿主上时会级联作用于嵌套子菜单）             | `200px`                             |
 
 ### 行为说明
 

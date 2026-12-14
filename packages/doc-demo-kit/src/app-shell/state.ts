@@ -2,17 +2,26 @@ import { local } from '@greypan/browser-kit'
 
 import {
   DEFAULT_SIDEBAR_WIDTH_PX,
+  DEFAULT_THEME_ACCENT,
   isSidebarWidth,
   isThemeAppearance,
   isThemeMotion,
+  normalizeThemeAccent,
+  onAccentFor,
   SIDEBAR_WIDTH_STORAGE_KEY,
+  THEME_ACCENT_PRESETS,
+  THEME_ACCENT_STORAGE_KEY,
   THEME_APPEARANCE_STORAGE_KEY,
   THEME_MOTION_STORAGE_KEY,
+  type ThemeAccent,
+  type ThemeAccentId,
+  type ThemeAccentPreset,
   type ThemeAppearance,
   type ThemeMotion
 } from './theme'
 
-export type { ThemeAppearance, ThemeMotion }
+export { DEFAULT_THEME_ACCENT, onAccentFor, THEME_ACCENT_PRESETS }
+export type { ThemeAccent, ThemeAccentId, ThemeAccentPreset, ThemeAppearance, ThemeMotion }
 
 /** 移动端 drawer 的宽度：shell 状态统一派生，两端不再各写一份字面量。 */
 export const MOBILE_SIDEBAR_WIDTH = 'min(320px, 80vw)'
@@ -20,6 +29,8 @@ export const MOBILE_SIDEBAR_WIDTH = 'min(320px, 80vw)'
 export interface AppShellStateSnapshot {
   appearance: ThemeAppearance
   motion: ThemeMotion
+  accent: ThemeAccent
+  onAccent: '#ffffff' | '#000000'
   sidebarCollapsed: boolean
   sidebarOpen: boolean
   sidebarWidth: string
@@ -41,6 +52,8 @@ export interface AppShellState {
   /** select 的 change 值原样进来：合法才提交并持久化，非法静默忽略（受控宿主保持已提交值）。 */
   setAppearance: (value: unknown) => void
   setMotion: (value: unknown) => void
+  /** 强调色切换与单页持久化（归一化后校验白名单，非法静默忽略）。 */
+  setAccent: (value: unknown) => void
   /** 拖拽调宽的受控回写 + 持久化；只接受 `px` 长度（判据见 theme 的校验用例）。 */
   setSidebarWidth: (value: unknown) => void
   setSidebarCollapsed: (collapsed: boolean) => void
@@ -80,7 +93,7 @@ function readStoredValue(key: string): unknown {
   }
 }
 
-/** 创建 shell 状态机：appearance / motion / sidebar 的持久化、校验、事件过滤与派生都在这一份实现里。 */
+/** 创建 shell 状态机：appearance / motion / accent / sidebar 的持久化、校验、事件过滤与派生都在这一份实现里。 */
 export function createAppShellState(): AppShellState {
   function readValidated<T>(key: string, validate: (value: unknown) => value is T, fallback: T): T {
     const value = readStoredValue(key)
@@ -89,6 +102,7 @@ export function createAppShellState(): AppShellState {
 
   let appearance = readValidated(THEME_APPEARANCE_STORAGE_KEY, isThemeAppearance, 'system' as const)
   let motion = readValidated(THEME_MOTION_STORAGE_KEY, isThemeMotion, 'system' as const)
+  let accent: ThemeAccent = normalizeThemeAccent(readStoredValue(THEME_ACCENT_STORAGE_KEY)) ?? DEFAULT_THEME_ACCENT
   let sidebarCollapsed = false
   let sidebarOpen = false
   let searchOpen = false
@@ -102,6 +116,8 @@ export function createAppShellState(): AppShellState {
     snapshot = Object.freeze({
       appearance,
       motion,
+      accent,
+      onAccent: onAccentFor(accent),
       sidebarCollapsed,
       sidebarOpen,
       sidebarWidth: mobile ? MOBILE_SIDEBAR_WIDTH : desktopSidebarWidth,
@@ -132,6 +148,14 @@ export function createAppShellState(): AppShellState {
     if (!isThemeMotion(value) || value === motion) return
     motion = value
     persist(THEME_MOTION_STORAGE_KEY, value)
+    publish()
+  }
+
+  function setAccent(value: unknown) {
+    const normalized = normalizeThemeAccent(value)
+    if (!normalized || normalized === accent) return
+    accent = normalized
+    persist(THEME_ACCENT_STORAGE_KEY, normalized)
     publish()
   }
 
@@ -192,6 +216,7 @@ export function createAppShellState(): AppShellState {
     },
     setAppearance,
     setMotion,
+    setAccent,
     setSidebarWidth,
     setSidebarCollapsed,
     setSidebarOpen,

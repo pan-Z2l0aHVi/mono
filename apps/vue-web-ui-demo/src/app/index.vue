@@ -2,6 +2,7 @@
 import appScrollbarsOptions from '@greypan/app-scrollbars'
 import {
   contentEndGutter,
+  DEFAULT_THEME_ACCENT,
   DOC_CONTENT_CLASS,
   isComponentGroupActive,
   isNavActive,
@@ -36,6 +37,7 @@ import Search from '@/components/search/index.vue'
 import { bootDegraded, currentLocale, loadDemoLocale, localePending } from '@/i18n/locale'
 import { useUiStore } from '@/stores/ui'
 
+import AccentPicker from './accent-picker.vue'
 import RouteProgressBar from './route-progress-bar.vue'
 import SidebarComponentItem from './sidebar-component-item.vue'
 import SidebarNavLink from './sidebar-nav-link.vue'
@@ -62,6 +64,8 @@ const {
   mobile: isMobileSidebarViewport,
   appearance: themeAppearance,
   motion: themeMotion,
+  accent: themeAccent,
+  onAccent: themeOnAccent,
   sidebarCollapsed,
   sidebarOpen,
   sidebarWidth,
@@ -84,6 +88,34 @@ function updateThemeAppearance(event: WebUiEvent<WebUiSelect, 'change'>) {
 function updateThemeMotion(event: WebUiEvent<WebUiSelect, 'change'>) {
   ui.setMotion(event.currentTarget.value)
 }
+
+const themeAccentStyle = computed(() => {
+  if (themeAccent.value === DEFAULT_THEME_ACCENT) return undefined
+  return {
+    '--wui-color-accent': themeAccent.value,
+    '--wui-color-on-accent': themeOnAccent.value
+  }
+})
+
+watch(
+  [themeAccent, themeOnAccent],
+  ([accent, onAccent]) => {
+    const rootStyle = document.documentElement.style
+    if (accent === DEFAULT_THEME_ACCENT) {
+      rootStyle.removeProperty('--wui-color-accent')
+      rootStyle.removeProperty('--wui-color-on-accent')
+    } else {
+      rootStyle.setProperty('--wui-color-accent', accent)
+      rootStyle.setProperty('--wui-color-on-accent', onAccent)
+    }
+  },
+  { immediate: true }
+)
+
+onScopeDispose(() => {
+  document.documentElement.style.removeProperty('--wui-color-accent')
+  document.documentElement.style.removeProperty('--wui-color-on-accent')
+})
 
 /** 导航后收起移动端 drawer；回写经 shell 状态机，模板里的快照是只读派生。 */
 function closeSidebar() {
@@ -181,7 +213,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <web-ui-theme :appearance="themeAppearance" :motion="themeMotion">
+  <web-ui-theme :appearance="themeAppearance" :motion="themeMotion" :style="themeAccentStyle">
     <div class="min-h-screen bg-(--wui-color-page) text-(--wui-color-text)">
       <RouteProgressBar />
       <!--
@@ -237,9 +269,13 @@ onUnmounted(() => {
           class="flex h-full w-full items-center justify-end gap-2 px-4 py-2 mobile:w-[calc(100vw-60px)] mobile:gap-1.5 mobile:px-2 mobile:py-2"
         >
           <!-- 搜索框与同级控件同属一个搜索上下文容器：按在簇里时不收起搜索框。 -->
-          <div ref="controlsRef" class="flex min-w-0 items-center gap-2 mobile:gap-1.5">
+          <div ref="controlsRef" class="flex min-w-0 items-center gap-2 mobile:gap-1">
             <div
-              :class="searchOpen ? 'flex items-center gap-2 mobile:hidden' : 'flex items-center gap-2 mobile:gap-1.5'"
+              :class="
+                searchOpen
+                  ? 'flex items-center gap-2 mobile:hidden'
+                  : 'flex items-center gap-2 mobile:gap-1 mobile:[--wui-space-3:5px] mobile:[--wui-space-2:2px]'
+              "
             >
               <web-ui-select icon :value="themeMotion" aria-label="全局动效" @change="updateThemeMotion">
                 <web-ui-icon
@@ -288,6 +324,7 @@ onUnmounted(() => {
                 <web-ui-option value="zh-CN" :label="ZH_LABEL">{{ ZH_LABEL }}</web-ui-option>
                 <web-ui-option value="en" :label="EN_LABEL">{{ EN_LABEL }}</web-ui-option>
               </web-ui-select>
+              <AccentPicker :value="themeAccent" @change="ui.setAccent" />
               <span v-if="localePending" class="sr-only" role="status">正在加载语言</span>
             </div>
             <Search :open="searchOpen" :controls="controlsRef" @update:open="ui.setSearchOpen" />

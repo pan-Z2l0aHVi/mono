@@ -668,8 +668,26 @@ const meta = [
       children: [
       { label: 'td', content: "<code>--wui-color-surface-secondary</code>" },
       { label: 'td', content: "Secondary 变体控件表面" },
-      { label: 'td', content: "<code>#eeeef4</code>" },
-      { label: 'td', content: "<code>#3a3a3c</code>" }
+      { label: 'td', content: "<code>#ebebf2</code>" },
+      { label: 'td', content: "<code>#343438</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-color-surface-secondary-hover</code>" },
+      { label: 'td', content: "Secondary 变体控件悬停背景" },
+      { label: 'td', content: "<code>color-mix(... text 4%, surface-secondary)</code>" },
+      { label: 'td', content: "<code>color-mix(... text 6%, surface-secondary)</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-color-surface-secondary-active</code>" },
+      { label: 'td', content: "Secondary 变体控件按下背景" },
+      { label: 'td', content: "<code>color-mix(... text 10%, surface-secondary)</code>" },
+      { label: 'td', content: "<code>color-mix(... text 15%, surface-secondary)</code>" }
       ]
     },
     {
@@ -704,7 +722,7 @@ const meta = [
       children: [
       { label: 'td', content: "<code>--wui-color-surface-glass-hover</code>" },
       { label: 'td', content: "玻璃完整悬停背景" },
-      { label: 'td', content: "<code>color-mix(... text 6%, surface-glass)</code>" },
+      { label: 'td', content: "<code>color-mix(... text 4%, surface-glass)</code>" },
       { label: 'td', content: "<code>color-mix(... text 6%, surface-glass)</code>" }
       ]
     },
@@ -713,7 +731,7 @@ const meta = [
       children: [
       { label: 'td', content: "<code>--wui-color-surface-glass-active</code>" },
       { label: 'td', content: "玻璃完整按下背景" },
-      { label: 'td', content: "<code>color-mix(... text 15%, surface-glass)</code>" },
+      { label: 'td', content: "<code>color-mix(... text 10%, surface-glass)</code>" },
       { label: 'td', content: "<code>color-mix(... text 15%, surface-glass)</code>" }
       ]
     },
@@ -731,7 +749,7 @@ const meta = [
       children: [
       { label: 'td', content: "<code>--wui-color-surface-sidebar</code>" },
       { label: 'td', content: "侧边栏面板表面" },
-      { label: 'td', content: "<code>rgb(241 241 246 / 0.82)</code>" },
+      { label: 'td', content: "<code>rgb(247 248 252 / 0.82)</code>" },
       { label: 'td', content: "<code>rgb(44 44 46 / 0.8)</code>" }
       ]
     },
@@ -812,7 +830,7 @@ const meta = [
       children: [
       { label: 'td', content: "<code>--wui-color-state-layer-hover</code>" },
       { label: 'td', content: "透明悬停层" },
-      { label: 'td', content: "<code>color-mix(in srgb, var(--wui-color-text) 6%, transparent)</code>" },
+      { label: 'td', content: "<code>color-mix(in srgb, var(--wui-color-text) 4%, transparent)</code>" },
       { label: 'td', content: "<code>color-mix(in srgb, var(--wui-color-text) 6%, transparent)</code>" }
       ]
     },
@@ -821,7 +839,7 @@ const meta = [
       children: [
       { label: 'td', content: "<code>--wui-color-state-layer-active</code>" },
       { label: 'td', content: "透明按下层" },
-      { label: 'td', content: "<code>color-mix(in srgb, var(--wui-color-text) 15%, transparent)</code>" },
+      { label: 'td', content: "<code>color-mix(in srgb, var(--wui-color-text) 10%, transparent)</code>" },
       { label: 'td', content: "<code>color-mix(in srgb, var(--wui-color-text) 15%, transparent)</code>" }
       ]
     },

@@ -14,6 +14,7 @@ export interface UiStore extends AppShellStateSnapshot {
   bindViewport: () => () => void
   setAppearance: (value: unknown) => void
   setMotion: (value: unknown) => void
+  setAccent: (value: unknown) => void
   closeSidebar: () => void
   setSearchOpen: (open: boolean) => void
   openSearch: () => void
@@ -70,6 +71,7 @@ export const useUiStore = create<UiStore>()(set => {
 
     setAppearance: value => shell.setAppearance(value),
     setMotion: value => shell.setMotion(value),
+    setAccent: value => shell.setAccent(value),
     closeSidebar: () => shell.setSidebarOpen(false),
     setSearchOpen: open => shell.setSearchOpen(open),
     openSearch: () => shell.setSearchOpen(true),

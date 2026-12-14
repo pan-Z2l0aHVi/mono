@@ -468,7 +468,6 @@ msgid "左"
 msgstr "左"
 
 #: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
 msgid "中"
 msgstr "中"
 
@@ -867,14 +866,6 @@ msgid "水平折叠"
 msgstr "水平折叠"
 
 #: src/components/components-overview/index.tsx
-msgid "上"
-msgstr "上"
-
-#: src/components/components-overview/index.tsx
-msgid "下"
-msgstr "下"
-
-#: src/components/components-overview/index.tsx
 msgid "纵向滑块"
 msgstr "纵向滑块"
 
@@ -909,3 +900,83 @@ msgstr "点击按钮即可平滑展开全部内容。"
 #: src/components/components-overview/index.tsx
 msgid "Peek 折叠"
 msgstr "Peek 折叠"
+
+#: src/components/root/accent-picker.tsx
+msgid "蓝色（当前已选）"
+msgstr "蓝色（当前已选）"
+
+#: src/components/root/accent-picker.tsx
+msgid "蓝色"
+msgstr "蓝色"
+
+#: src/components/root/accent-picker.tsx
+msgid "紫色（当前已选）"
+msgstr "紫色（当前已选）"
+
+#: src/components/root/accent-picker.tsx
+msgid "紫色"
+msgstr "紫色"
+
+#: src/components/root/accent-picker.tsx
+msgid "粉色（当前已选）"
+msgstr "粉色（当前已选）"
+
+#: src/components/root/accent-picker.tsx
+msgid "粉色"
+msgstr "粉色"
+
+#: src/components/root/accent-picker.tsx
+msgid "红色（当前已选）"
+msgstr "红色（当前已选）"
+
+#: src/components/root/accent-picker.tsx
+msgid "红色"
+msgstr "红色"
+
+#: src/components/root/accent-picker.tsx
+msgid "橙色（当前已选）"
+msgstr "橙色（当前已选）"
+
+#: src/components/root/accent-picker.tsx
+msgid "橙色"
+msgstr "橙色"
+
+#: src/components/root/accent-picker.tsx
+msgid "黄色（当前已选）"
+msgstr "黄色（当前已选）"
+
+#: src/components/root/accent-picker.tsx
+msgid "黄色"
+msgstr "黄色"
+
+#: src/components/root/accent-picker.tsx
+msgid "绿色（当前已选）"
+msgstr "绿色（当前已选）"
+
+#: src/components/root/accent-picker.tsx
+msgid "绿色"
+msgstr "绿色"
+
+#: src/components/root/accent-picker.tsx
+msgid "灰色（当前已选）"
+msgstr "灰色（当前已选）"
+
+#: src/components/root/accent-picker.tsx
+msgid "灰色"
+msgstr "灰色"
+
+#: src/components/root/accent-picker.tsx
+msgid "全局强调色"
+msgstr "全局强调色"
+
+#: src/components/components-overview/index.tsx
+msgid "放大"
+msgstr "放大"
+
+#: src/components/components-overview/index.tsx
+msgid "缩小"
+msgstr "缩小"
+
+#: src/components/components-overview/index.tsx
+msgid "重置"
+msgstr "重置"

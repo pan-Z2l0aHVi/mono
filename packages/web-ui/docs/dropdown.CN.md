@@ -581,6 +581,7 @@ const timezones = [
 | --------------------------- | -------------------------------------------------------------- | ----------------------------------- |
 | `--wui-menu-max-height`     | 菜单滚动区域共享最大高度（适用于 `dropdown` / `context-menu`） | `280px`                             |
 | `--wui-dropdown-max-height` | 下拉菜单滚动区域最大高度（覆盖 `--wui-menu-max-height`）       | `var(--wui-menu-max-height, 280px)` |
+| `--wui-overlay-min-width`   | 面板最小宽度（设在宿主上时会级联作用于嵌套子菜单）             | `200px`                             |
 
 ### 行为说明
 

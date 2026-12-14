@@ -88,6 +88,9 @@ describe('应用外壳接线 smoke', () => {
   afterEach(() => {
     wrapper?.unmount()
     wrapper = null
+    localStorage.removeItem('theme-accent')
+    document.documentElement.style.removeProperty('--wui-color-accent')
+    document.documentElement.style.removeProperty('--wui-color-on-accent')
     vi.unstubAllGlobals()
   })
 

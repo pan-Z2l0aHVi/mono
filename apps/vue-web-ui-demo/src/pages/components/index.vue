@@ -26,8 +26,10 @@ import {
   lucideHeart,
   lucideImage,
   lucideInfo,
+  lucideMinus,
   lucidePencil,
   lucidePlus,
+  lucideRotateCcw,
   lucideSearch,
   lucideSettings,
   lucideSparkles,
@@ -417,9 +419,15 @@ function replaySvgLines() {
 
     <!-- Vertical-axis band: vertical ButtonGroup, Slider, RadioGroup, CheckboxGroup, Collapse peek, Empty -->
     <web-ui-button-group direction="vertical">
-      <web-ui-button>上</web-ui-button>
-      <web-ui-button>中</web-ui-button>
-      <web-ui-button>下</web-ui-button>
+      <web-ui-button icon aria-label="放大">
+        <web-ui-icon :icon="lucidePlus"></web-ui-icon>
+      </web-ui-button>
+      <web-ui-button icon aria-label="缩小">
+        <web-ui-icon :icon="lucideMinus"></web-ui-icon>
+      </web-ui-button>
+      <web-ui-button icon aria-label="重置">
+        <web-ui-icon :icon="lucideRotateCcw"></web-ui-icon>
+      </web-ui-button>
     </web-ui-button-group>
 
     <web-ui-slider
@@ -477,18 +485,18 @@ function replaySvgLines() {
     ></web-ui-middle-ellipsis>
 
     <!-- SVGDrawLines -->
-    <button
-      type="button"
+    <web-ui-button
+      icon
       data-overview-component="svg-draw-lines"
       aria-label="重播线条动画"
-      class="inline-flex cursor-pointer items-center justify-center rounded-xl border border-(--wui-color-border) bg-transparent p-2 text-(--wui-color-accent)"
+      class="[--wui-button-color:var(--wui-color-accent)]"
       @click="replaySvgLines"
     >
       <web-ui-svg-draw-lines ref="svgLinesRef" :duration="900">
         <svg
           viewBox="0 0 24 24"
-          width="28"
-          height="28"
+          width="18"
+          height="18"
           fill="none"
           stroke="currentColor"
           stroke-width="2"
@@ -498,7 +506,7 @@ function replaySvgLines() {
           <path d="M4 12 L10 18 L20 6"></path>
         </svg>
       </web-ui-svg-draw-lines>
-    </button>
+    </web-ui-button>
 
     <!-- Avatar (circle image / initials / square fallback) -->
     <web-ui-avatar data-overview-component="avatar" :src="AVATAR_SVG" alt="Grey" :size="36"></web-ui-avatar>

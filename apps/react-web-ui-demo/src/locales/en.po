@@ -468,7 +468,6 @@ msgid "左"
 msgstr "Left"
 
 #: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
 msgid "中"
 msgstr "Center"
 
@@ -867,14 +866,6 @@ msgid "水平折叠"
 msgstr "Horizontal Collapse"
 
 #: src/components/components-overview/index.tsx
-msgid "上"
-msgstr "Top"
-
-#: src/components/components-overview/index.tsx
-msgid "下"
-msgstr "Bottom"
-
-#: src/components/components-overview/index.tsx
 msgid "纵向滑块"
 msgstr "Vertical slider"
 
@@ -909,3 +900,83 @@ msgstr "click the button to smoothly expand all content."
 #: src/components/components-overview/index.tsx
 msgid "Peek 折叠"
 msgstr "Peek Collapse"
+
+#: src/components/root/accent-picker.tsx
+msgid "蓝色（当前已选）"
+msgstr "Blue (selected)"
+
+#: src/components/root/accent-picker.tsx
+msgid "蓝色"
+msgstr "Blue"
+
+#: src/components/root/accent-picker.tsx
+msgid "紫色（当前已选）"
+msgstr "Purple (selected)"
+
+#: src/components/root/accent-picker.tsx
+msgid "紫色"
+msgstr "Purple"
+
+#: src/components/root/accent-picker.tsx
+msgid "粉色（当前已选）"
+msgstr "Pink (selected)"
+
+#: src/components/root/accent-picker.tsx
+msgid "粉色"
+msgstr "Pink"
+
+#: src/components/root/accent-picker.tsx
+msgid "红色（当前已选）"
+msgstr "Red (selected)"
+
+#: src/components/root/accent-picker.tsx
+msgid "红色"
+msgstr "Red"
+
+#: src/components/root/accent-picker.tsx
+msgid "橙色（当前已选）"
+msgstr "Orange (selected)"
+
+#: src/components/root/accent-picker.tsx
+msgid "橙色"
+msgstr "Orange"
+
+#: src/components/root/accent-picker.tsx
+msgid "黄色（当前已选）"
+msgstr "Yellow (selected)"
+
+#: src/components/root/accent-picker.tsx
+msgid "黄色"
+msgstr "Yellow"
+
+#: src/components/root/accent-picker.tsx
+msgid "绿色（当前已选）"
+msgstr "Green (selected)"
+
+#: src/components/root/accent-picker.tsx
+msgid "绿色"
+msgstr "Green"
+
+#: src/components/root/accent-picker.tsx
+msgid "灰色（当前已选）"
+msgstr "Gray (selected)"
+
+#: src/components/root/accent-picker.tsx
+msgid "灰色"
+msgstr "Gray"
+
+#: src/components/root/accent-picker.tsx
+msgid "全局强调色"
+msgstr "Global accent"
+
+#: src/components/components-overview/index.tsx
+msgid "放大"
+msgstr "Zoom in"
+
+#: src/components/components-overview/index.tsx
+msgid "缩小"
+msgstr "Zoom out"
+
+#: src/components/components-overview/index.tsx
+msgid "重置"
+msgstr "Reset"
