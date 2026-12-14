@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import type { WebUiAutocomplete, WebUiButton } from '@greypan/web-ui'
+import type { WebUiAutocomplete, WebUiButton, WebUiDialog } from '@greypan/web-ui'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
@@ -162,6 +162,44 @@ describe('EditTagsDialog', () => {
       expect(save).not.toHaveBeenCalled()
     } finally {
       mounted.close()
+    }
+  })
+
+  it('busy 期间禁止 Escape 关闭并忽略关闭请求，空闲时恢复', async () => {
+    const busy = ref(true)
+    const close = vi.fn<(open: boolean) => void>()
+    const host = document.createElement('div')
+    document.body.append(host)
+    const app = createApp({
+      setup: () => () =>
+        h(EditTagsDialog, {
+          open: true,
+          target: TARGET,
+          allTagNames: ['设计'],
+          tagColors: {},
+          busy: busy.value,
+          onSave: () => {},
+          'onUpdate:open': close
+        })
+    })
+    app.mount(host)
+    try {
+      await nextTick()
+      const dialog = host.querySelector<WebUiDialog>('web-ui-dialog')!
+      expect(dialog.noEscapeClose).toBe(true)
+      dialog.dispatchEvent(new CustomEvent('open-change', { detail: { open: false } }))
+      await nextTick()
+      expect(close).not.toHaveBeenCalled()
+
+      busy.value = false
+      await nextTick()
+      expect(dialog.noEscapeClose).toBe(false)
+      dialog.dispatchEvent(new CustomEvent('open-change', { detail: { open: false } }))
+      await nextTick()
+      expect(close).toHaveBeenCalledWith(false)
+    } finally {
+      app.unmount()
+      host.remove()
     }
   })
 })

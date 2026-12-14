@@ -1,4 +1,4 @@
-import type { WebUiButton, WebUiEditableText, WebUiTextarea, WebUiSegmented } from '@greypan/web-ui'
+import type { WebUiButton, WebUiDialog, WebUiEditableText, WebUiSegmented, WebUiTextarea } from '@greypan/web-ui'
 import { fromPartial } from '@total-typescript/shoehorn'
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -368,5 +368,46 @@ describe('ReplaceResourceDialog', () => {
       '所选本地文件不存在或无法读取'
     )
     expect(userMessage(new Error('source has no location'), 'fallback')).toBe('当前来源地址为空，请先更换资源')
+  })
+
+  it('busy 期间禁止 Escape 与遮罩关闭并忽略关闭请求，空闲时恢复', async () => {
+    const busy = ref(true)
+    const host = document.createElement('div')
+    document.body.append(host)
+    const source = sampleSource()
+    const onOpenChange = vi.fn<(open: boolean) => void>()
+    const app = createApp({
+      setup: () => () =>
+        h(ReplaceResourceDialog, {
+          open: true,
+          resource: sampleResource(source),
+          source,
+          busy: busy.value,
+          conflicts: [],
+          chooseFilePath: async () => null,
+          'onUpdate:open': onOpenChange
+        })
+    })
+    app.mount(host)
+    try {
+      await nextTick()
+      const dialog = host.querySelector<WebUiDialog>('web-ui-dialog')!
+      expect(dialog.noEscapeClose).toBe(true)
+      expect(dialog.noBackdropClose).toBe(true)
+      dialog.dispatchEvent(new CustomEvent('open-change', { detail: { open: false } }))
+      await nextTick()
+      expect(onOpenChange).not.toHaveBeenCalled()
+
+      busy.value = false
+      await nextTick()
+      expect(dialog.noEscapeClose).toBe(false)
+      expect(dialog.noBackdropClose).toBe(false)
+      dialog.dispatchEvent(new CustomEvent('open-change', { detail: { open: false } }))
+      await nextTick()
+      expect(onOpenChange).toHaveBeenCalledWith(false)
+    } finally {
+      app.unmount()
+      host.remove()
+    }
   })
 })

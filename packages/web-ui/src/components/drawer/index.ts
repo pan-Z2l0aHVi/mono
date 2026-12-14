@@ -123,6 +123,11 @@ export class WebUiDrawer extends LitElement {
   @property({ type: Boolean, reflect: true }) open = false
   @property({ type: Boolean, reflect: true, attribute: 'no-scroll-lock' }) noScrollLock = false
   @property({ type: Boolean, reflect: true, attribute: 'no-backdrop-close' }) noBackdropClose = false
+  /**
+   * 禁止 Escape（及原生 cancel）关闭 drawer。drawer 仍是 Escape 仲裁候选：按键被吞掉、
+   * 不落到下层 overlay，只是不走关闭入口。backdrop、关闭 button 与拖拽关闭不受影响。
+   */
+  @property({ type: Boolean, reflect: true, attribute: 'no-escape-close' }) noEscapeClose = false
 
   /**
    * Controlled 模式下，Escape、backdrop、关闭 button 和拖拽关闭只派发 `open-change` 请求，
@@ -270,10 +275,14 @@ export class WebUiDrawer extends LitElement {
     getAxis: () => getPlacementDragAxis(this._placement),
     getSign: () => -getPlacementCloseSign(this._placement)
   })
+  private _isEscapeInert(dragging = this._drag.isDragging()): boolean {
+    return this.noEscapeClose || dragging
+  }
+
   /*
    * 模态对话框编排层（presence + open-overlay 仲裁 + scroll-lock + 活选区清理）。
-   * 拖拽进行中不响应 Escape，但**仍是候选**：仲裁者照旧吞掉按键并压掉原生 cancel，
-   * 只是不走关闭入口。关闭入口只有这一个执行者。
+   * 拖拽进行中或 `no-escape-close` 时不响应 Escape，但**仍是候选**：仲裁者照旧吞掉按键
+   * 并压掉原生 cancel，只是不走关闭入口。关闭入口只有这一个执行者。
    */
   private readonly _modal = defineModalDialog().make({
     host: this,
@@ -282,7 +291,7 @@ export class WebUiDrawer extends LitElement {
     isConnected: () => this.isConnected,
     isOpen: () => this.open,
     isNoScrollLock: () => this.noScrollLock,
-    isInert: () => this._drag.isDragging(),
+    isInert: () => this._isEscapeInert(),
     requestClose: () => this._closeFromUser()
   })
 
@@ -296,7 +305,8 @@ export class WebUiDrawer extends LitElement {
     isFullable: () => this.fullable,
     isControlled: () => this.controlled,
     onDragStateChange: dragging => {
-      this._modal.setInert(dragging)
+      // 手势结束不能顺手清掉 no-escape-close 的惰性态。
+      this._modal.setInert(this._isEscapeInert(dragging))
     },
     onRequestClose: () => {
       this._closeFromUser()
@@ -420,6 +430,7 @@ export class WebUiDrawer extends LitElement {
       }
     }
     if (props.has('open') || props.has('noScrollLock')) this._modal.syncScrollLock()
+    if (props.has('noEscapeClose')) this._modal.syncInert()
     // pageShift 与 open 同一条同步：打开期间关掉该属性要立刻把已经让开的页面收回来，
     // 只盯 open 会留下一层没人负责的位移。
     if (props.has('open') || props.has('pageShift')) this._syncPageShift()
@@ -484,8 +495,8 @@ export class WebUiDrawer extends LitElement {
      * 若事件传播路径在本层 dialog 之前已存在其他 <dialog>，说明该事件来自子层，本层忽略。
      */
     if (isNestedDialogEvent(e)) return
-    // 拖拽进行中忽略 ESC，避免手势与关闭管线竞争。
-    if (this._drag.isDragging()) {
+    // no-escape-close 或拖拽进行中忽略 ESC（后者避免手势与关闭管线竞争）。
+    if (this._isEscapeInert()) {
       e.preventDefault()
       return
     }
@@ -528,6 +539,7 @@ export class WebUiDrawer extends LitElement {
     if (e.target !== e.currentTarget) return
     // 保留 top layer 直到 CSS 过渡结束，避免原生关闭跳过退出动画。
     e.preventDefault()
+    if (this.noEscapeClose) return
     this._closeFromUser()
   }
 

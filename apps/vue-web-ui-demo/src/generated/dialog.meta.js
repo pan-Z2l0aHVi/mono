@@ -250,6 +250,12 @@ const meta = [
   { label: 'p', content: "The <code>footer</code> only owns direction, gap, alignment, and padding; it does not override child styles. It stacks vertically by default, each button still sized by its own content and centered within the row. A button that should fill the action area opts in with <code>full</code>. With <code>footer-orientation=\"horizontal\"</code>, actions share one row, the gap is fixed to the global <code>--wui-space-3</code>, and the row is centered by default." },
   { label: 'p', content: "Under <code>headless</code> the whole card is one scrolling layer. The <code>header</code>, content area, and <code>footer</code> are not rendered, and <code>heading</code> stops applying." },
   { label: 'p', content: "Unless <code>no-escape-close</code> is set, Escape closes the dialog; unless <code>no-backdrop-close</code> is set, clicking the backdrop closes it. With <code>controlled</code> enabled, both only dispatch a close request and do not close by themselves." },
+  {
+    label: 'blockquote',
+    children: [
+    { label: 'p', content: "Vue dynamic binding gotcha: In Vue templates, do not bind multi-word boolean attributes with <code>:no-escape-close=\"cond\"</code> or <code>:no-backdrop-close=\"cond\"</code> directly. Vue's <code>patchAttr</code> only removes native HTML boolean attributes on <code>false</code> and serializes custom attributes as <code>no-escape-close=\"false\"</code>, which Lit parses as <code>true</code> because the attribute is present. Use DOM property binding (<code>.noEscapeClose=\"cond\"</code>, <code>.noBackdropClose=\"cond\"</code>) or omit on false (<code>:no-escape-close=\"cond || undefined\"</code>)." }
+    ]
+  },
   { label: 'p', content: "With <code>closable</code> enabled, both the default and <code>headless</code> modes render the built-in close button. It uses the same closing path as Escape and backdrop clicks (<code>controlled</code> applies to it too)." },
   { label: 'p', content: "The close button sits in the card's top-right corner, and the offsets to the top and right edges are controlled by <code>--wui-dialog-close-top</code> / <code>--wui-dialog-close-right</code> (both <code>20px</code> by default)." },
   { label: 'p', content: "In default mode the heading bar leaves room for the button, so long content does not run under it." },

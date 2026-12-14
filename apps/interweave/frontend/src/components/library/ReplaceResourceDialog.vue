@@ -408,7 +408,8 @@ function handleSecondaryAction() {
   <web-ui-dialog
     :open="open"
     controlled
-    :no-backdrop-close="busy || conflicts.length > 0"
+    .noBackdropClose="busy || conflicts.length > 0"
+    .noEscapeClose="busy"
     class="[--wui-dialog-width:440px]"
     @open-change="handleOpenChange"
   >

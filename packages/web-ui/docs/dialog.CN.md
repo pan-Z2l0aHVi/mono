@@ -467,6 +467,8 @@ const open = ref(false)
 
 未设置 `no-escape-close` 时，Escape 会关闭对话框；未设置 `no-backdrop-close` 时，点击遮罩会关闭。启用 `controlled` 后，两者都只派发关闭请求，不会自行关闭。
 
+> Vue 动态绑定注意：在 Vue 模板中不要直接写 `:no-escape-close="cond"` 或 `:no-backdrop-close="cond"`。Vue 的 `patchAttr` 只对原生 HTML 布尔属性在 `false` 时移除 attribute，对自定义多词属性会把 `false` 序列化成 `no-escape-close="false"` 字符串，而 Lit 遵循 HTML 布尔属性契约——只要 attribute 存在即视为 `true`。请改用 DOM property 绑定（`.noEscapeClose="cond"`、`.noBackdropClose="cond"`），或 `:no-escape-close="cond || undefined"`。
+
 关闭完成后会再派发一次 `closed`（`CustomEvent<void>`）。它在视觉退场结束、原生 `<dialog>` 离开 top layer 之后到达，供宿主做关闭后的收尾（恢复焦点、清空内容）；`controlled` 下同样在调用方回写 `open=false` 并播完退场后派发。它不替代 `open-change`：后者表达请求与状态，`closed` 只表示「已经关完」。
 
 启用 `closable` 后，默认模式和 `headless` 模式都会渲染内置关闭按钮。它和 Escape、遮罩点击使用同一条关闭路径（`controlled` 对它同样生效）。

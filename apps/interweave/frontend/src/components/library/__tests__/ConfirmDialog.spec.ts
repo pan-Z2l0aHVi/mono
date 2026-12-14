@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { WebUiDialog } from '@greypan/web-ui'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
@@ -60,10 +61,19 @@ describe('ConfirmDialog：busy 期间的关闭请求', () => {
     expect(dialog.cancelCount()).toBe(1)
   })
 
-  it('未声明停止文案的 busy 流程维持原语义（关闭请求照常当取消）', async () => {
+  it('未声明停止文案的 busy 流程：取消按钮禁用，关闭请求也不当作取消', async () => {
     const dialog = mountDialog({ busy: true })
     await dialog.requestClose()
-    expect(dialog.cancelCount()).toBe(1)
+    expect(dialog.cancelCount()).toBe(0)
+  })
+
+  it('busy 期间禁止 Escape 关闭，空闲时恢复', async () => {
+    const busyDialog = mountDialog({ busy: true })
+    const busyStopDialog = mountDialog({ busy: true, busyCancelLabel: '停止' })
+    const idleDialog = mountDialog()
+    expect(busyDialog.host.querySelector<WebUiDialog>('web-ui-dialog')!.noEscapeClose).toBe(true)
+    expect(busyStopDialog.host.querySelector<WebUiDialog>('web-ui-dialog')!.noEscapeClose).toBe(true)
+    expect(idleDialog.host.querySelector<WebUiDialog>('web-ui-dialog')!.noEscapeClose).toBe(false)
   })
 
   it('声明 busyTitle 时，busy 期间标题切换为正在扫描，空闲时保持原标题', () => {

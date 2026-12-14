@@ -477,6 +477,8 @@ Under `headless` the whole card is one scrolling layer. The `header`, content ar
 
 Unless `no-escape-close` is set, Escape closes the dialog; unless `no-backdrop-close` is set, clicking the backdrop closes it. With `controlled` enabled, both only dispatch a close request and do not close by themselves.
 
+> Vue dynamic binding gotcha: In Vue templates, do not bind multi-word boolean attributes with `:no-escape-close="cond"` or `:no-backdrop-close="cond"` directly. Vue's `patchAttr` only removes native HTML boolean attributes on `false` and serializes custom attributes as `no-escape-close="false"`, which Lit parses as `true` because the attribute is present. Use DOM property binding (`.noEscapeClose="cond"`, `.noBackdropClose="cond"`) or omit on false (`:no-escape-close="cond || undefined"`).
+
 With `closable` enabled, both the default and `headless` modes render the built-in close button. It uses the same closing path as Escape and backdrop clicks (`controlled` applies to it too).
 
 The close button sits in the card's top-right corner, and the offsets to the top and right edges are controlled by `--wui-dialog-close-top` / `--wui-dialog-close-right` (both `20px` by default).

@@ -119,6 +119,15 @@ const meta = [
     {
       label: 'tr',
       children: [
+      { label: 'td', content: "<code>no-escape-close</code>" },
+      { label: 'td', content: "Prevents closing with the Escape key (and the native <code>cancel</code> request). The backdrop, close button, and drag-to-close are unaffected." },
+      { label: 'td', content: "<code>boolean</code>" },
+      { label: 'td', content: "<code>false</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
       { label: 'td', content: "<code>no-backdrop-close</code>" },
       { label: 'td', content: "Prevents closing on a backdrop click." },
       { label: 'td', content: "<code>boolean</code>" },
@@ -309,7 +318,13 @@ const meta = [
   },
   { label: 'h3', id: 'section-26', content: "Behavior" },
   { label: 'p', content: "<code>headless</code> keeps the native dialog, backdrop, placement animation, Escape / backdrop closing behavior, and scroll lock, but renders no built-in glass surface, header, close button, or footer. Your app is responsible for fully defining the styles of the default slot content and must provide <code>aria-dialog-label</code> so that the native dialog has an accessible name." },
-  { label: 'p', content: "Closing waits for the exit transition to finish. Escape always closes; <code>no-backdrop-close</code> only controls backdrop clicks." },
+  { label: 'p', content: "Closing waits for the exit transition to finish. Unless <code>no-escape-close</code> is set, Escape closes the drawer; <code>no-backdrop-close</code> only controls backdrop clicks. With <code>no-escape-close</code>, the drawer still owns the key press, so Escape does not fall through to an overlay underneath. Toggle it while a pending action has disabled the cancel button, so the keyboard cannot bypass that state." },
+  {
+    label: 'blockquote',
+    children: [
+    { label: 'p', content: "Vue dynamic binding gotcha: In Vue templates, do not bind multi-word boolean attributes with <code>:no-escape-close=\"cond\"</code>, <code>:no-backdrop-close=\"cond\"</code>, or <code>:drag-handle-only=\"cond\"</code> directly. Vue serializes <code>false</code> into <code>=\"false\"</code>, which Lit parses as <code>true</code> because the attribute is present. Use DOM property binding (<code>.noEscapeClose=\"cond\"</code>, <code>.noBackdropClose=\"cond\"</code>, <code>.dragHandleOnly=\"cond\"</code>) or omit on false (<code>:no-escape-close=\"cond || undefined\"</code>)." }
+    ]
+  },
   { label: 'p', content: "With <code>closable</code> enabled, the built-in close button sits in the top-right corner of the header, <code>16px</code> from the top and <code>16px</code> from the right by default, and does not stretch with the content." },
   { label: 'p', content: "The top offset uses <code>--wui-space-4</code> and defaults to <code>16px</code>, matching the header padding. The right offset is fixed at <code>16px</code> and measures the distance from the button to the panel's right edge, which differs from the header's horizontal padding (<code>20px</code>)." },
   { label: 'p', content: "<code>--wui-drawer-nested-peek-base</code> is the base distance each layer exposes when stacked: <code>43.2px</code> on desktop and <code>28.8px</code> on narrow viewports by default. Setting it on the host or any ancestor changes both at once and applies at any viewport width." },

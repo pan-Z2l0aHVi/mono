@@ -104,6 +104,7 @@ function handleConfirm() {
     :open="open"
     controlled
     no-backdrop-close
+    .noEscapeClose="busy"
     class="[--wui-dialog-width:460px]"
     @open-change="handleOpenChange"
   >
