@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"mime"
+	"net"
 	"net/http"
 	"net/url"
 	"path"
@@ -67,6 +68,10 @@ type Fetcher struct {
 	proxy  ProxyFunc
 	// faviconFallbackBuilders 仅用于测试注入第三方 favicon 兜底服务；为 nil 时使用默认公开兜底列表。
 	faviconFallbackBuilders []func(host string) string
+	// faviconLookupIP 仅用于测试注入 DNS 解析；为 nil 时使用 net.DefaultResolver.LookupIPAddr。
+	faviconLookupIP func(ctx context.Context, host string) ([]net.IPAddr, error)
+	// faviconPlaceholderHashes 仅用于测试注入第三方默认占位图摘要集合；为 nil 时使用默认摘要表。
+	faviconPlaceholderHashes map[string]struct{}
 }
 
 // 以一次请求判断入口可达性；展示信息缺失不应否定可达性。

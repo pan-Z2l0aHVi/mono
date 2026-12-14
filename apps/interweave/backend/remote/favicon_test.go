@@ -9,6 +9,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -18,6 +19,10 @@ import (
 func sha256HexForTest(b []byte) string {
 	s := sha256.Sum256(b)
 	return hex.EncodeToString(s[:])
+}
+
+func publicLookupIPForTest(_ context.Context, _ string) ([]net.IPAddr, error) {
+	return []net.IPAddr{{IP: net.ParseIP("93.184.216.34")}}, nil
 }
 
 func makeSmallPNG(t *testing.T, c color.RGBA) []byte {
@@ -188,6 +193,7 @@ func TestFetchWebFaviconFallsBackToThirdPartyOnCloudflare403(t *testing.T) {
 			func(host string) string { return fallbackSrv.URL + "/first?host=" + host },
 			func(host string) string { return fallbackSrv.URL + "/second?host=" + host },
 		},
+		faviconLookupIP: publicLookupIPForTest,
 	}
 
 	data, iconURL, err := fetcher.FetchWebFavicon(context.Background(), "https://www.npmjs.com/package/@greypan/codeblock-sandbox?activeTab=versions")
@@ -205,8 +211,6 @@ func TestFetchWebFaviconFallsBackToThirdPartyOnCloudflare403(t *testing.T) {
 func TestFetchWebFaviconSkipsThirdPartyDefaultPlaceholder(t *testing.T) {
 	placeholder := []byte("synthetic-third-party-default-globe")
 	sum := sha256HexForTest(placeholder)
-	thirdPartyDefaultFaviconSHA256[sum] = struct{}{}
-	t.Cleanup(func() { delete(thirdPartyDefaultFaviconSHA256, sum) })
 
 	realPNG := makeSmallPNG(t, color.RGBA{R: 12, G: 160, B: 90, A: 255})
 	fallbackSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -242,6 +246,8 @@ func TestFetchWebFaviconSkipsThirdPartyDefaultPlaceholder(t *testing.T) {
 			func(string) string { return fallbackSrv.URL + "/placeholder" },
 			func(string) string { return fallbackSrv.URL + "/real" },
 		},
+		faviconLookupIP:          publicLookupIPForTest,
+		faviconPlaceholderHashes: map[string]struct{}{sum: {}},
 	}
 
 	data, iconURL, err := fetcher.FetchWebFavicon(context.Background(), "https://blocked.example.com/page")
@@ -280,6 +286,7 @@ func TestFetchWebFaviconPreservesTransientErrorForPublicHostWhenFallbackFails(t 
 			faviconFallbackBuilders: []func(host string) string{
 				func(host string) string { return "https://fallback.test/" + host },
 			},
+			faviconLookupIP: publicLookupIPForTest,
 		}
 		_, _, err := fetcher.FetchWebFavicon(context.Background(), "https://transient.npmjs.com/page")
 		if !errors.Is(err, ErrFaviconFetchTransient) {
@@ -307,6 +314,16 @@ func TestFetchWebFaviconDoesNotLeakPrivateOrLocalHostsToThirdParty(t *testing.T)
 				return "https://fallback.invalid/" + host
 			},
 		},
+		faviconLookupIP: func(_ context.Context, host string) ([]net.IPAddr, error) {
+			switch host {
+			case "wiki.company.com":
+				return []net.IPAddr{{IP: net.ParseIP("10.0.0.8")}}, nil
+			case "127.0.0.1.nip.io":
+				return []net.IPAddr{{IP: net.ParseIP("127.0.0.1")}}, nil
+			default:
+				return []net.IPAddr{{IP: net.ParseIP("93.184.216.34")}}, nil
+			}
+		},
 	}
 
 	privateURLs := []string{
@@ -320,6 +337,10 @@ func TestFetchWebFaviconDoesNotLeakPrivateOrLocalHostsToThirdParty(t *testing.T)
 		"http://router.lan/admin",
 		"http://media.home/library",
 		"https://wiki.corp/docs",
+		"https://wiki.corp.example.com/page",
+		"https://git.internal.company.com/repo",
+		"https://wiki.company.com/page",
+		"https://127.0.0.1.nip.io/app",
 	}
 	for _, raw := range privateURLs {
 		_, _, err := fetcher.FetchWebFavicon(context.Background(), raw)

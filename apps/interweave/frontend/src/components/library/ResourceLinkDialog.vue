@@ -120,7 +120,7 @@ function handleInput(event: Event) {
   const target = (event.currentTarget ?? event.target) as WebUiTextarea | null
   if (!target) return
   const next = target.value
-  if (next === draft.value && !clipboardHTML.value && !clipboardBaseURL.value && !dismissed.value.size) return
+  if (next === draft.value) return
   draft.value = next
   // 手动编辑后文本成为唯一事实来源，旧的剪贴板 HTML 与已删除项都作废。
   resetClipboardState()
