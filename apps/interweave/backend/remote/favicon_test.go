@@ -256,6 +256,38 @@ func TestFetchWebFaviconSkipsThirdPartyDefaultPlaceholder(t *testing.T) {
 	}
 }
 
+func TestFetchWebFaviconPreservesTransientErrorForPublicHostWhenFallbackFails(t *testing.T) {
+	for _, status := range []int{http.StatusServiceUnavailable, http.StatusTooManyRequests} {
+		fetcher := &Fetcher{
+			client: &http.Client{
+				Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+					if req.URL.Hostname() == "transient.npmjs.com" {
+						return &http.Response{
+							StatusCode: status,
+							Header:     make(http.Header),
+							Body:       http.NoBody,
+							Request:    req,
+						}, nil
+					}
+					return &http.Response{
+						StatusCode: http.StatusNotFound,
+						Header:     make(http.Header),
+						Body:       http.NoBody,
+						Request:    req,
+					}, nil
+				}),
+			},
+			faviconFallbackBuilders: []func(host string) string{
+				func(host string) string { return "https://fallback.test/" + host },
+			},
+		}
+		_, _, err := fetcher.FetchWebFavicon(context.Background(), "https://transient.npmjs.com/page")
+		if !errors.Is(err, ErrFaviconFetchTransient) {
+			t.Fatalf("status=%d err = %v, want ErrFaviconFetchTransient", status, err)
+		}
+	}
+}
+
 func TestFetchWebFaviconDoesNotLeakPrivateOrLocalHostsToThirdParty(t *testing.T) {
 	called := false
 	fetcher := &Fetcher{
@@ -284,6 +316,10 @@ func TestFetchWebFaviconDoesNotLeakPrivateOrLocalHostsToThirdParty(t *testing.T)
 		"http://intranet/docs",
 		"http://printer.local/status",
 		"https://service.internal/health",
+		"http://nas.home.arpa/files",
+		"http://router.lan/admin",
+		"http://media.home/library",
+		"https://wiki.corp/docs",
 	}
 	for _, raw := range privateURLs {
 		_, _, err := fetcher.FetchWebFavicon(context.Background(), raw)

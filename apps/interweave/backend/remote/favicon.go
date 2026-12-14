@@ -60,7 +60,12 @@ type faviconCandidate struct {
 }
 
 // FetchWebFavicon 从目标网页发现并抓取最适合做缩略图的光栅 favicon（PNG/JPEG/GIF/WebP/ICO）。
-// 优先按 HTML <link> 声明（apple-touch-icon > 大尺寸光栅 icon > .ico）尝试，最后回退同源 /favicon.ico。
+// 抓取顺序：
+//  1. 按目标网页 HTML <link> 声明（apple-touch-icon > 大尺寸光栅 icon > .ico）尝试；
+//  2. 回退同源 /favicon.ico；
+//  3. 前两步均未命中时，仅对公网域名（排除 localhost、IP 字面量及 .local/.internal/.home.arpa/.lan 等私有保留后缀）
+//     将主机名发往第三方公开 favicon 缓存服务（默认 Google S2、DuckDuckGo）兜底并过滤已知默认地球占位图；
+//     此时返回的 iconURL 为第三方服务地址。若所有尝试均失败且此前遇到过 5xx/429/网络瞬态错误，返回 ErrFaviconFetchTransient。
 func (f *Fetcher) FetchWebFavicon(ctx context.Context, pageURL string) ([]byte, string, error) {
 	if f == nil || f.client == nil {
 		return nil, "", ErrFaviconNotFound
@@ -214,7 +219,10 @@ func isPublicFaviconHost(host string) bool {
 	if _, err := netip.ParseAddr(host); err == nil {
 		return false
 	}
-	for _, suffix := range []string{".localhost", ".local", ".internal", ".invalid", ".test", ".example"} {
+	for _, suffix := range []string{
+		".localhost", ".local", ".internal", ".invalid", ".test", ".example",
+		".home.arpa", ".lan", ".home", ".corp",
+	} {
 		if strings.HasSuffix(host, suffix) {
 			return false
 		}

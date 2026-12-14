@@ -127,7 +127,9 @@ function handleInput(event: Event) {
   if (props.mode === 'add') scheduleParsedDraft()
 }
 function handleKeydown(event: KeyboardEvent) {
-  if (event.isComposing || event.key !== 'Enter') return
+  // 仅响应输入框自身的 Enter（shadow 内 <textarea> 会 retarget 到宿主 currentTarget），
+  // 避免 slot="suffix" 粘贴按钮上按 Enter 冒泡后误触发提交。
+  if (event.isComposing || event.key !== 'Enter' || event.target !== event.currentTarget) return
   if (props.mode === 'restore') {
     event.preventDefault()
     submit()

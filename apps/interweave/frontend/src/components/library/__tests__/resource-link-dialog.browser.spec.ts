@@ -31,6 +31,12 @@ function createThemedHost() {
   return host
 }
 
+function mustQuery<T extends Element>(root: ParentNode | null | undefined, selector: string): T {
+  const found = root?.querySelector<T>(selector)
+  if (!found) throw new Error(`Expected element matching selector: ${selector}`)
+  return found
+}
+
 describe('ResourceLinkDialog / ReplaceResourceDialog 交互与布局回归', () => {
   it('导入链接弹窗支持键入点击提交、Enter 正常换行以及 Ctrl/Cmd+Enter 快捷提交', async () => {
     const onAddUrl = vi.fn<(urls: string[]) => void>()
@@ -53,23 +59,27 @@ describe('ResourceLinkDialog / ReplaceResourceDialog 交互与布局回归', () 
     app.mount(host)
     await settleFrame()
 
-    const openLinkBtn = host.querySelector<HTMLElement>('web-ui-button[aria-label="导入链接"]')!
+    const openLinkBtn = mustQuery<HTMLElement>(host, 'web-ui-button[aria-label="导入链接"]')
     await userEvent.click(openLinkBtn)
     await settleFrame()
 
-    const textareaHost = host.querySelector<HTMLElement & { value: string; shadowRoot: ShadowRoot }>(
+    const textareaHost = mustQuery<HTMLElement & { value: string; shadowRoot: ShadowRoot | null }>(
+      host,
       'web-ui-textarea[aria-label="新链接"]'
-    )!
-    const nativeTextarea = textareaHost.shadowRoot!.querySelector('textarea')!
+    )
+    const nativeTextarea = mustQuery<HTMLTextAreaElement>(textareaHost.shadowRoot, 'textarea')
     await userEvent.click(nativeTextarea)
     await userEvent.type(nativeTextarea, 'https://www.npmjs.com/package/@greypan/codeblock-sandbox?activeTab=versions')
     await settleFrame()
 
-    const dialogs = host.querySelectorAll('web-ui-dialog')
-    const linkDialog = dialogs[1]!
+    const linkDialog = [...host.querySelectorAll<HTMLElement>('web-ui-dialog')].find(dialog =>
+      dialog.textContent?.includes('导入链接')
+    )
+    if (!linkDialog) throw new Error('Expected link import dialog containing "导入链接"')
     const submitBtn = [...linkDialog.querySelectorAll<HTMLElement>('web-ui-button')].find(b =>
       b.textContent?.includes('添加')
-    )!
+    )
+    if (!submitBtn) throw new Error('Expected submit button containing "添加"')
     await vi.waitFor(() => expect(submitBtn.hasAttribute('disabled')).toBe(false), { timeout: 2000 })
     await userEvent.click(submitBtn)
     await vi.waitFor(() => expect(onAddUrl).toHaveBeenCalledTimes(1), { timeout: 2000 })
@@ -137,8 +147,8 @@ describe('ResourceLinkDialog / ReplaceResourceDialog 交互与布局回归', () 
     app.mount(host)
     await settleFrame()
 
-    const body = host.querySelector<HTMLElement>('[data-replace-dialog-body]')!
-    const emptyPreview = host.querySelector<HTMLElement>('[data-replace-preview-empty]')!
+    const body = mustQuery<HTMLElement>(host, '[data-replace-dialog-body]')
+    const emptyPreview = mustQuery<HTMLElement>(host, '[data-replace-preview-empty]')
     const bodyRect = body.getBoundingClientRect()
     const emptyRect = emptyPreview.getBoundingClientRect()
 
@@ -148,8 +158,8 @@ describe('ResourceLinkDialog / ReplaceResourceDialog 交互与布局回归', () 
 
     // 字号层级校验：正文 >= 14px，说明文本 >= 12px，且正文 > 说明文本
     const bodyFontSize = Number.parseFloat(getComputedStyle(document.body).fontSize)
-    const emptyPrompt = emptyPreview.querySelector<HTMLElement>('span:last-child')!
-    const caption = host.querySelector<HTMLElement>('[data-replace-dialog-body] p')!
+    const emptyPrompt = mustQuery<HTMLElement>(emptyPreview, 'span:last-child')
+    const caption = mustQuery<HTMLElement>(host, '[data-replace-dialog-body] p')
     const promptSize = Number.parseFloat(getComputedStyle(emptyPrompt).fontSize)
     const captionSize = Number.parseFloat(getComputedStyle(caption).fontSize)
     expect(captionSize).toBeGreaterThanOrEqual(12)
