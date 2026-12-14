@@ -133,6 +133,7 @@ export default defineConfig({
     mdToMeta(mdToMetaOptions),
     codeblockSandbox({ clientEntry: '/src/sandbox-client.ts' }),
     vueRouter({
+      caseSensitive: false,
       importMode: filepath => (/[/\\]pages[/\\]home(?:[/\\]|$)/.test(filepath) ? 'sync' : 'async')
     }),
     vue({
