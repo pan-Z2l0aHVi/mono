@@ -469,7 +469,7 @@ func TestComputeUniverse_PlanetAngularSpeedsHaveRandomVariation(t *testing.T) {
 	var (
 		hasPos, hasNeg        bool
 		hugePrograde, hugeRet = 0, 0
-		hugeMainSpin          = spinDirection("tag-huge:star-spin")
+		hugeMainSpin          = 1.0 // FNV-1a("tag-huge:star-spin") = 0x0a775884 (even)
 		minAll, maxAll        = math.MaxFloat64, 0.0
 		minP, maxP            = math.MaxFloat64, 0.0
 		pCount                = 0
@@ -689,16 +689,23 @@ func TestComputeUniverse_MultiStarCoreRotationAndKeplerInvariants(t *testing.T) 
 			t.Fatalf("multi-star system %d CoreAngularSpeed=%f out of [%f, %f]", sys.ID, sys.CoreAngularSpeed, coreMinAngularSpeed, coreMaxAngularSpeed)
 		}
 
-		// 验证多星系统主旋向与最小 tagID 的系统盘旋向一致
+		// 验证多星系统主旋向与独立计算的预期系统盘旋向一致
 		minTagID := sys.StarIDs[0]
 		for _, tid := range sys.StarIDs[1:] {
 			if tid < minTagID {
 				minTagID = tid
 			}
 		}
-		wantSpin := spinDirection(minTagID + ":system-spin")
+		expectedSpinByMinTag := map[string]float64{
+			"tag-canvas": 1.0, // FNV-1a("tag-canvas:system-spin") = 0x98029b60 (even)
+			"tag-go":     1.0, // FNV-1a("tag-go:system-spin") = 0xe1db1b5e (even)
+		}
+		wantSpin, ok := expectedSpinByMinTag[minTagID]
+		if !ok {
+			t.Fatalf("unexpected multi-star minTagID %q in fixture", minTagID)
+		}
 		if sys.CoreAngularSpeed*wantSpin <= 0 {
-			t.Fatalf("multi-star system %d CoreAngularSpeed=%f does not match systemSpin=%f", sys.ID, sys.CoreAngularSpeed, wantSpin)
+			t.Fatalf("multi-star system %d CoreAngularSpeed=%f does not match expected spin=%f", sys.ID, sys.CoreAngularSpeed, wantSpin)
 		}
 
 		// 验证任意时刻多星刚体互绕：恒星间距恒定且包络严格保持在 P 型内边界与系统包络内
@@ -736,6 +743,20 @@ func TestComputeUniverse_MultiStarCoreRotationAndKeplerInvariants(t *testing.T) 
 	}
 	if multiCount < 2 || singleCount < 2 {
 		t.Fatalf("expected >=2 multi-star and >=2 single-star systems, got multi=%d single=%d", multiCount, singleCount)
+	}
+
+	// 验证负旋向多星系统（FNV-1a("tag-a:system-spin") = 0x3152d7ab, odd -> -1.0），防止旋向退化为恒正
+	negRes, err := ComputeUniverse(context.Background(), UniverseInput{
+		Stars: []StarInput{{TagID: "tag-a"}, {TagID: "tag-b"}},
+		Resources: []ResourceInput{
+			{ResourceID: "ab-1", CreatedAt: 100, TagIDs: []string{"tag-a", "tag-b"}},
+		},
+	})
+	if err != nil {
+		t.Fatalf("ComputeUniverse(negSpin) failed: %v", err)
+	}
+	if len(negRes.Systems) != 1 || negRes.Systems[0].CoreAngularSpeed >= 0 {
+		t.Fatalf("expected negative CoreAngularSpeed for tag-a multi-star system, got %+v", negRes.Systems)
 	}
 
 	// 验证星核越大互绕角速度单调不增
