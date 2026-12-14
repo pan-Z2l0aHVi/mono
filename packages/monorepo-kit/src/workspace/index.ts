@@ -5,6 +5,11 @@ export { definePackageContract } from './package-contract'
 export { defineReadmeLocales, type ReadmeLocalesOptions } from './readme-locales'
 export { defineThemeTokenParity, type ThemeTokenParityOptions } from './theme-token-parity'
 export {
+  defineVueWebComponentBoolProps,
+  type UnsafeVueWebComponentBoolBinding,
+  type VueWebComponentBoolPropsOptions
+} from './vue-web-component-bool-props'
+export {
   defineWorkspace,
   listPnpmWorkspaceManifests,
   readPnpmWorkspaceDirectories,
