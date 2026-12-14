@@ -3,26 +3,50 @@ package remote
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"mime"
+	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"path"
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"golang.org/x/net/html"
 )
 
 const (
-	maxFaviconHTMLBytes  = 512 * 1024
-	maxFaviconBytes      = 2 * 1024 * 1024
-	maxFaviconCandidates = 4
-	faviconAcceptHeader  = "image/png,image/webp,image/jpeg,image/gif,image/x-icon,image/vnd.microsoft.icon,*/*;q=0.5"
+	maxFaviconHTMLBytes     = 512 * 1024
+	maxFaviconBytes         = 2 * 1024 * 1024
+	maxFaviconCandidates    = 4
+	faviconFallbackTimeout  = 3 * time.Second
+	faviconDNSLookupTimeout = 1 * time.Second
+	faviconAcceptHeader     = "image/png,image/webp,image/jpeg,image/gif,image/x-icon,image/vnd.microsoft.icon,*/*;q=0.5"
 )
+
+var defaultFaviconFallbackBuilders = []func(host string) string{
+	func(host string) string {
+		return "https://www.google.com/s2/favicons?domain=" + url.QueryEscape(host) + "&sz=128"
+	},
+	func(host string) string {
+		return "https://icons.duckduckgo.com/ip3/" + url.PathEscape(host) + ".ico"
+	},
+}
+
+// thirdPartyDefaultFaviconSHA256 记录第三方 favicon 服务在域名无图标时返回的默认地球占位图摘要。
+// 虽然多数情况下上游会配合 HTTP 404 或空响应体，但经代理或边缘缓存时偶有 HTTP 200 返回默认图，
+// 在此做二次兜底过滤，避免覆盖应用自身的 fallback 图标（同时不误杀 16x16 的真实站点图标）。
+var thirdPartyDefaultFaviconSHA256 = map[string]struct{}{
+	"59bfe9bc385ad69f50793ce4a53397316d7a875a7148a63c16df9b674c6cda64": {}, // Google S2 default globe PNG
+	"e5db88ea2322863ca17817b99d60006c625a31cff0dad49cf05d3c6d16a75c17": {}, // DuckDuckGo ip3 default globe PNG
+}
 
 // ErrFaviconNotFound 表示未能从目标网页或同源根目录获取到可解码的光栅 favicon（确定性缺失）。
 var ErrFaviconNotFound = errors.New("remote: favicon not found")
@@ -38,7 +62,13 @@ type faviconCandidate struct {
 }
 
 // FetchWebFavicon 从目标网页发现并抓取最适合做缩略图的光栅 favicon（PNG/JPEG/GIF/WebP/ICO）。
-// 优先按 HTML <link> 声明（apple-touch-icon > 大尺寸光栅 icon > .ico）尝试，最后回退同源 /favicon.ico。
+// 抓取顺序：
+//  1. 按目标网页 HTML <link> 声明（apple-touch-icon > 大尺寸光栅 icon > .ico）尝试；
+//  2. 回退同源 /favicon.ico；
+//  3. 前两步均未命中时，仅对公网域名（排除 localhost、IP 字面量、.local/.internal/.home.arpa/.lan/.corp 等私有后缀/标签，
+//     以及本机 DNS 解析落入私网/环回/保留段的域名）将主机名发往第三方公开 favicon 缓存服务（默认 Google S2、DuckDuckGo）
+//     兜底并过滤已知默认地球占位图；此时返回的 iconURL 为第三方服务地址。若所有尝试均失败且此前遇到过 5xx/429/网络瞬态错误，
+//     返回 ErrFaviconFetchTransient。
 func (f *Fetcher) FetchWebFavicon(ctx context.Context, pageURL string) ([]byte, string, error) {
 	if f == nil || f.client == nil {
 		return nil, "", ErrFaviconNotFound
@@ -48,7 +78,7 @@ func (f *Fetcher) FetchWebFavicon(ctx context.Context, pageURL string) ([]byte, 
 		return nil, "", ErrFaviconNotFound
 	}
 
-	candidates, pageTransientErr := f.discoverFaviconCandidates(ctx, parsedPage)
+	candidates, finalURL, pageTransientErr := f.discoverFaviconCandidates(ctx, parsedPage)
 	firstTransientErr := pageTransientErr
 	for _, cand := range candidates {
 		if ctx.Err() != nil {
@@ -62,6 +92,23 @@ func (f *Fetcher) FetchWebFavicon(ctx context.Context, pageURL string) ([]byte, 
 			firstTransientErr = candErr
 		}
 	}
+
+	// 直连网页与同源 /favicon.ico 均未命中时（例如 Cloudflare 403 challenge 拦截了 npmjs.com），
+	// 仅对公网域名回退公开 favicon 缓存服务，绝不把 localhost、内网域名或 IP 发往第三方。
+	if fallbackHost := f.pickPublicFaviconHost(ctx, finalURL, parsedPage); fallbackHost != "" {
+		for _, fallbackURL := range f.faviconFallbackURLs(fallbackHost) {
+			if ctx.Err() != nil {
+				return nil, "", ctx.Err()
+			}
+			subCtx, cancel := context.WithTimeout(ctx, faviconFallbackTimeout)
+			data, ok, _ := f.fetchFaviconBytes(subCtx, fallbackURL)
+			cancel()
+			if ok && !f.isThirdPartyDefaultFavicon(data) {
+				return data, fallbackURL, nil
+			}
+		}
+	}
+
 	if firstTransientErr != nil {
 		return nil, "", fmt.Errorf("%w: %w", ErrFaviconFetchTransient, firstTransientErr)
 	}
@@ -72,7 +119,7 @@ func isTransientFaviconStatus(code int) bool {
 	return code == http.StatusRequestTimeout || code == http.StatusTooManyRequests || code >= 500
 }
 
-func (f *Fetcher) discoverFaviconCandidates(ctx context.Context, parsedPage *url.URL) ([]string, error) {
+func (f *Fetcher) discoverFaviconCandidates(ctx context.Context, parsedPage *url.URL) ([]string, *url.URL, error) {
 	var ranked []faviconCandidate
 	var pageTransientErr error
 	finalURL := parsedPage
@@ -135,7 +182,86 @@ func (f *Fetcher) discoverFaviconCandidates(ctx context.Context, parsedPage *url
 	if root := originFaviconURL(parsedPage); root != "" {
 		addCandidate(root)
 	}
-	return out, pageTransientErr
+	return out, finalURL, pageTransientErr
+}
+
+func (f *Fetcher) faviconFallbackURLs(host string) []string {
+	builders := f.faviconFallbackBuilders
+	if builders == nil {
+		builders = defaultFaviconFallbackBuilders
+	}
+	out := make([]string, 0, len(builders))
+	for _, build := range builders {
+		if build == nil {
+			continue
+		}
+		if u := strings.TrimSpace(build(host)); u != "" {
+			out = append(out, u)
+		}
+	}
+	return out
+}
+
+func (f *Fetcher) pickPublicFaviconHost(ctx context.Context, urls ...*url.URL) string {
+	for _, u := range urls {
+		if u == nil {
+			continue
+		}
+		h := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(u.Hostname()), "."))
+		if !isPublicFaviconHost(h) {
+			continue
+		}
+		if f.resolvesToNonPublicIP(ctx, h) {
+			continue
+		}
+		return h
+	}
+	return ""
+}
+
+func (f *Fetcher) resolvesToNonPublicIP(ctx context.Context, host string) bool {
+	lookup := f.faviconLookupIP
+	if lookup == nil {
+		lookup = net.DefaultResolver.LookupIPAddr
+	}
+	dnsCtx, cancel := context.WithTimeout(ctx, faviconDNSLookupTimeout)
+	defer cancel()
+	addrs, err := lookup(dnsCtx, host)
+	if err != nil || len(addrs) == 0 {
+		// 系统代理环境下本机 DNS 可能无法解析外网域名；解析失败时不误杀，回退到字面量校验。
+		return false
+	}
+	for _, addr := range addrs {
+		if ValidatePublicIP(addr.IP) != nil {
+			return true
+		}
+	}
+	return false
+}
+
+func isPublicFaviconHost(host string) bool {
+	if host == "" || !strings.Contains(host, ".") {
+		return false
+	}
+	if _, err := netip.ParseAddr(host); err == nil {
+		return false
+	}
+	for _, suffix := range []string{
+		".localhost", ".local", ".internal", ".invalid", ".test", ".example",
+		".home.arpa", ".lan", ".home", ".corp", ".intranet",
+	} {
+		if strings.HasSuffix(host, suffix) {
+			return false
+		}
+	}
+	for _, label := range []string{
+		".corp.", ".internal.", ".lan.", ".local.", ".home.", ".intranet.",
+	} {
+		if strings.Contains(host, label) {
+			return false
+		}
+	}
+	return true
 }
 
 func parseHTMLFaviconCandidates(r io.Reader, baseURL *url.URL) []faviconCandidate {
@@ -336,6 +462,16 @@ func (f *Fetcher) fetchFaviconBytes(ctx context.Context, iconURL string) ([]byte
 		return nil, false, nil
 	}
 	return data, true, nil
+}
+
+func (f *Fetcher) isThirdPartyDefaultFavicon(data []byte) bool {
+	hashes := f.faviconPlaceholderHashes
+	if hashes == nil {
+		hashes = thirdPartyDefaultFaviconSHA256
+	}
+	sum := sha256.Sum256(data)
+	_, ok := hashes[hex.EncodeToString(sum[:])]
+	return ok
 }
 
 func looksLikeMarkup(data []byte) bool {

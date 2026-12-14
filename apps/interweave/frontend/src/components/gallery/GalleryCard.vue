@@ -513,7 +513,7 @@ const mediaBadgeClass =
         aria-valuemin="0"
         aria-valuemax="100"
         :aria-label="`正在下载 ${resource.title}`"
-        class="pointer-events-none absolute inset-x-2 bottom-2 z-[7] flex items-center gap-2 rounded-full bg-black/65 px-2.5 py-1 text-[11px] leading-none font-medium text-white/95 tabular-nums backdrop-blur-md"
+        class="pointer-events-none absolute inset-x-2 bottom-2 z-[7] flex items-center gap-2 rounded-full bg-black/65 px-2.5 py-1 text-xs leading-none font-medium text-white/95 tabular-nums backdrop-blur-md"
       >
         <span class="relative h-1.5 flex-1 overflow-hidden rounded-full bg-white/25">
           <span

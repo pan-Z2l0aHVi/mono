@@ -3,15 +3,27 @@ package remote
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"image"
 	"image/color"
 	"image/png"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 )
+
+func sha256HexForTest(b []byte) string {
+	s := sha256.Sum256(b)
+	return hex.EncodeToString(s[:])
+}
+
+func publicLookupIPForTest(_ context.Context, _ string) ([]net.IPAddr, error) {
+	return []net.IPAddr{{IP: net.ParseIP("93.184.216.34")}}, nil
+}
 
 func makeSmallPNG(t *testing.T, c color.RGBA) []byte {
 	t.Helper()
@@ -133,6 +145,210 @@ func TestFetchWebFaviconReturnsTransientErrorOn5xxAnd429(t *testing.T) {
 		}
 		if errors.Is(err, ErrFaviconNotFound) {
 			t.Fatalf("status=%d err = %v, must not match ErrFaviconNotFound", status, err)
+		}
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (fn roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
+	return fn(req)
+}
+
+func TestFetchWebFaviconFallsBackToThirdPartyOnCloudflare403(t *testing.T) {
+	npmPNG := makeSmallPNG(t, color.RGBA{R: 203, G: 56, B: 55, A: 255})
+
+	fallbackSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/first":
+			w.WriteHeader(http.StatusServiceUnavailable)
+		case "/second":
+			if got := r.URL.Query().Get("host"); got != "www.npmjs.com" {
+				t.Errorf("fallback host = %q, want www.npmjs.com", got)
+			}
+			w.Header().Set("Content-Type", "image/png")
+			_, _ = w.Write(npmPNG)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer fallbackSrv.Close()
+
+	baseTransport := fallbackSrv.Client().Transport
+	fetcher := &Fetcher{
+		client: &http.Client{
+			Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+				if req.URL.Hostname() == "www.npmjs.com" {
+					return &http.Response{
+						StatusCode: http.StatusForbidden,
+						Header:     http.Header{"Content-Type": []string{"text/html; charset=UTF-8"}},
+						Body:       http.NoBody,
+						Request:    req,
+					}, nil
+				}
+				return baseTransport.RoundTrip(req)
+			}),
+		},
+		faviconFallbackBuilders: []func(host string) string{
+			func(host string) string { return fallbackSrv.URL + "/first?host=" + host },
+			func(host string) string { return fallbackSrv.URL + "/second?host=" + host },
+		},
+		faviconLookupIP: publicLookupIPForTest,
+	}
+
+	data, iconURL, err := fetcher.FetchWebFavicon(context.Background(), "https://www.npmjs.com/package/@greypan/codeblock-sandbox?activeTab=versions")
+	if err != nil {
+		t.Fatalf("FetchWebFavicon: %v", err)
+	}
+	if !strings.Contains(iconURL, "/second?host=www.npmjs.com") {
+		t.Fatalf("iconURL = %q, want second fallback URL", iconURL)
+	}
+	if !bytes.Equal(data, npmPNG) {
+		t.Fatalf("returned bytes do not match fallback PNG")
+	}
+}
+
+func TestFetchWebFaviconSkipsThirdPartyDefaultPlaceholder(t *testing.T) {
+	placeholder := []byte("synthetic-third-party-default-globe")
+	sum := sha256HexForTest(placeholder)
+
+	realPNG := makeSmallPNG(t, color.RGBA{R: 12, G: 160, B: 90, A: 255})
+	fallbackSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/placeholder":
+			w.Header().Set("Content-Type", "image/png")
+			_, _ = w.Write(placeholder)
+		case "/real":
+			w.Header().Set("Content-Type", "image/png")
+			_, _ = w.Write(realPNG)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer fallbackSrv.Close()
+
+	baseTransport := fallbackSrv.Client().Transport
+	fetcher := &Fetcher{
+		client: &http.Client{
+			Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+				if req.URL.Hostname() == "blocked.example.com" {
+					return &http.Response{
+						StatusCode: http.StatusForbidden,
+						Header:     http.Header{"Content-Type": []string{"text/html"}},
+						Body:       http.NoBody,
+						Request:    req,
+					}, nil
+				}
+				return baseTransport.RoundTrip(req)
+			}),
+		},
+		faviconFallbackBuilders: []func(host string) string{
+			func(string) string { return fallbackSrv.URL + "/placeholder" },
+			func(string) string { return fallbackSrv.URL + "/real" },
+		},
+		faviconLookupIP:          publicLookupIPForTest,
+		faviconPlaceholderHashes: map[string]struct{}{sum: {}},
+	}
+
+	data, iconURL, err := fetcher.FetchWebFavicon(context.Background(), "https://blocked.example.com/page")
+	if err != nil {
+		t.Fatalf("FetchWebFavicon: %v", err)
+	}
+	if !strings.HasSuffix(iconURL, "/real") {
+		t.Fatalf("iconURL = %q, want /real after skipping placeholder", iconURL)
+	}
+	if !bytes.Equal(data, realPNG) {
+		t.Fatalf("returned bytes do not match realPNG")
+	}
+}
+
+func TestFetchWebFaviconPreservesTransientErrorForPublicHostWhenFallbackFails(t *testing.T) {
+	for _, status := range []int{http.StatusServiceUnavailable, http.StatusTooManyRequests} {
+		fetcher := &Fetcher{
+			client: &http.Client{
+				Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+					if req.URL.Hostname() == "transient.npmjs.com" {
+						return &http.Response{
+							StatusCode: status,
+							Header:     make(http.Header),
+							Body:       http.NoBody,
+							Request:    req,
+						}, nil
+					}
+					return &http.Response{
+						StatusCode: http.StatusNotFound,
+						Header:     make(http.Header),
+						Body:       http.NoBody,
+						Request:    req,
+					}, nil
+				}),
+			},
+			faviconFallbackBuilders: []func(host string) string{
+				func(host string) string { return "https://fallback.test/" + host },
+			},
+			faviconLookupIP: publicLookupIPForTest,
+		}
+		_, _, err := fetcher.FetchWebFavicon(context.Background(), "https://transient.npmjs.com/page")
+		if !errors.Is(err, ErrFaviconFetchTransient) {
+			t.Fatalf("status=%d err = %v, want ErrFaviconFetchTransient", status, err)
+		}
+	}
+}
+
+func TestFetchWebFaviconDoesNotLeakPrivateOrLocalHostsToThirdParty(t *testing.T) {
+	called := false
+	fetcher := &Fetcher{
+		client: &http.Client{
+			Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+				return &http.Response{
+					StatusCode: http.StatusNotFound,
+					Header:     make(http.Header),
+					Body:       http.NoBody,
+					Request:    req,
+				}, nil
+			}),
+		},
+		faviconFallbackBuilders: []func(host string) string{
+			func(host string) string {
+				called = true
+				return "https://fallback.invalid/" + host
+			},
+		},
+		faviconLookupIP: func(_ context.Context, host string) ([]net.IPAddr, error) {
+			switch host {
+			case "wiki.company.com":
+				return []net.IPAddr{{IP: net.ParseIP("10.0.0.8")}}, nil
+			case "127.0.0.1.nip.io":
+				return []net.IPAddr{{IP: net.ParseIP("127.0.0.1")}}, nil
+			default:
+				return []net.IPAddr{{IP: net.ParseIP("93.184.216.34")}}, nil
+			}
+		},
+	}
+
+	privateURLs := []string{
+		"http://localhost:3000/app",
+		"http://127.0.0.1:8080/page",
+		"http://192.168.1.20/dashboard",
+		"http://intranet/docs",
+		"http://printer.local/status",
+		"https://service.internal/health",
+		"http://nas.home.arpa/files",
+		"http://router.lan/admin",
+		"http://media.home/library",
+		"https://wiki.corp/docs",
+		"https://wiki.corp.example.com/page",
+		"https://git.internal.company.com/repo",
+		"https://wiki.company.com/page",
+		"https://127.0.0.1.nip.io/app",
+	}
+	for _, raw := range privateURLs {
+		_, _, err := fetcher.FetchWebFavicon(context.Background(), raw)
+		if !errors.Is(err, ErrFaviconNotFound) {
+			t.Fatalf("url=%q err=%v, want ErrFaviconNotFound", raw, err)
+		}
+		if called {
+			t.Fatalf("third-party fallback must not be called for non-public host %q", raw)
 		}
 	}
 }
