@@ -1,4 +1,3 @@
-/* oxlint-disable react-hooks/rules-of-hooks */
 // @vitest-environment jsdom
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'

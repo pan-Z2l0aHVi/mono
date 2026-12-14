@@ -15,7 +15,14 @@ const WAILS_BINDINGS_TEST = 'apps/interweave/scripts/generate-bindings.test.mjs'
 
 const SCRIPT_TEST_PREFIXES = ['scripts/', '.github/', '.vite-hooks/', '.agents/hooks/', 'skills/']
 
-const ROOT_FULL_MODE_FILES = new Set(['vite.config.ts', 'turbo.json', 'pnpm-workspace.yaml', 'cspell.json'])
+const ROOT_FULL_MODE_FILES = new Set([
+  'vite.config.ts',
+  'turbo.json',
+  'pnpm-workspace.yaml',
+  'cspell.json',
+  '.stylelintrc.json',
+  '.stylelintignore'
+])
 
 function runCmd(cmd, args, options = {}) {
   return spawnSync(cmd, args, {
@@ -368,7 +375,6 @@ export function classifyChangedFiles(changedFiles, cwd, base, head) {
     if (ROOT_FULL_MODE_FILES.has(file)) return true
     if (/^tsconfig(?:\.[^/]+)?\.json$/.test(file)) return true
     if (file.startsWith('packages/tsconfig/')) return true
-    if (file.startsWith('stylelint.config.')) return true
     if (file === 'package.json') return rootPackageJsonNeedsFullMode(cwd, base, head)
     return false
   })

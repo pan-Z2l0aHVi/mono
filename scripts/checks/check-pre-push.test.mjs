@@ -83,6 +83,12 @@ const ZERO_SHA = '0000000000000000000000000000000000000000'
   const cspellConfig = classifyChangedFiles(['cspell.json'], repoRoot, 'HEAD', 'HEAD')
   assert.equal(cspellConfig.touchesRootFullConfig, true)
 
+  const stylelintConfig = classifyChangedFiles(['.stylelintrc.json'], repoRoot, 'HEAD', 'HEAD')
+  assert.equal(stylelintConfig.touchesRootFullConfig, true)
+
+  const stylelintIgnore = classifyChangedFiles(['.stylelintignore'], repoRoot, 'HEAD', 'HEAD')
+  assert.equal(stylelintIgnore.touchesRootFullConfig, true)
+
   const lockfileOnly = classifyChangedFiles(['pnpm-lock.yaml'], repoRoot, 'HEAD', 'HEAD')
   assert.equal(lockfileOnly.touchesRootFullConfig, false)
 

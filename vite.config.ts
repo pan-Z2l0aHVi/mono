@@ -23,7 +23,7 @@ export default {
       'apps/interweave/frontend/bindings/**',
       // demo 生成物：meta 是给 Rollup 的静态投影，code 文件是 markdown 围栏的逐字节副本。
       // 两者都不能被 lint / format 改写——改写就破坏「围栏字节 = 落盘文件 = 页面文本」的一致；
-      // 只收窄到这两个 demo 的 output，不顺手豁免其它包里的生成物（如 web-ui 的 icons/generated）。
+      // 只收窄到这三个 demo 的 output，不顺手豁免其它包里的生成物（如 web-ui 的 icons/generated）。
       'apps/*/src/generated/**',
       // skill 实体目录及其 `agents` / `claude` 软链面与 `fmt.ignorePatterns` 保持一致：
       // 内容是同步进来的第三方与自撰 skill（含 `skills-lock.json` 登记项），不由本仓改写。
@@ -74,7 +74,7 @@ export default {
           'no-nonoctal-decimal-escape': 'error',
           'no-obj-calls': 'error',
           'no-prototype-builtins': 'error',
-          'no-redeclare': 'off',
+          'no-redeclare': 'error',
           'no-regex-spaces': 'error',
           // `== null` 是同时匹配 null 与 undefined 的惯用写法，交给 `smart` 放行；
           // 其余比较一律要求严格相等。
@@ -99,7 +99,8 @@ export default {
           'no-with': 'error',
           'require-yield': 'error',
           'use-isnan': 'error',
-          'valid-typeof': 'error'
+          'valid-typeof': 'error',
+          'unicorn/no-anonymous-default-export': 'error'
         },
         env: {
           browser: true,
@@ -114,8 +115,6 @@ export default {
           '@typescript-eslint/no-explicit-any': 'warn',
           '@typescript-eslint/no-unsafe-declaration-merging': 'warn',
 
-          'no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrors: 'none' }],
-          'no-redeclare': 'error',
           'constructor-super': 'off',
           'getter-return': 'off',
           'no-class-assign': 'off',
@@ -177,86 +176,10 @@ export default {
           'vue/valid-define-props': 'error',
           'vue/no-multiple-slot-args': 'warn',
           'vue/no-required-prop-with-default': 'warn'
-        },
-        globals: {
-          Component: 'writable',
-          ComponentPublicInstance: 'writable',
-          ComputedRef: 'writable',
-          DirectiveBinding: 'writable',
-          EffectScope: 'writable',
-          ExtractDefaultPropTypes: 'writable',
-          ExtractPropTypes: 'writable',
-          ExtractPublicPropTypes: 'writable',
-          InjectionKey: 'writable',
-          MaybeRef: 'writable',
-          MaybeRefOrGetter: 'writable',
-          PropType: 'writable',
-          Ref: 'writable',
-          ShallowRef: 'writable',
-          Slot: 'writable',
-          Slots: 'writable',
-          VNode: 'writable',
-          WritableComputedRef: 'writable',
-          computed: 'writable',
-          createApp: 'writable',
-          customRef: 'writable',
-          defineAsyncComponent: 'writable',
-          defineComponent: 'writable',
-          effectScope: 'writable',
-          getCurrentInstance: 'writable',
-          getCurrentScope: 'writable',
-          getCurrentWatcher: 'writable',
-          inject: 'writable',
-          isProxy: 'writable',
-          isReactive: 'writable',
-          isReadonly: 'writable',
-          isRef: 'writable',
-          isShallow: 'writable',
-          markRaw: 'writable',
-          nextTick: 'writable',
-          onActivated: 'writable',
-          onBeforeMount: 'writable',
-          onBeforeUnmount: 'writable',
-          onBeforeUpdate: 'writable',
-          onDeactivated: 'writable',
-          onErrorCaptured: 'writable',
-          onMounted: 'writable',
-          onRenderTracked: 'writable',
-          onRenderTriggered: 'writable',
-          onScopeDispose: 'writable',
-          onServerPrefetch: 'writable',
-          onUnmounted: 'writable',
-          onUpdated: 'writable',
-          onWatcherCleanup: 'writable',
-          provide: 'writable',
-          reactive: 'writable',
-          readonly: 'writable',
-          ref: 'writable',
-          resolveComponent: 'writable',
-          shallowReactive: 'writable',
-          shallowReadonly: 'writable',
-          shallowRef: 'writable',
-          toRaw: 'writable',
-          toRef: 'writable',
-          toRefs: 'writable',
-          toValue: 'writable',
-          triggerRef: 'writable',
-          unref: 'writable',
-          useAttrs: 'writable',
-          useCssModule: 'writable',
-          useCssVars: 'writable',
-          useId: 'writable',
-          useModel: 'writable',
-          useSlots: 'writable',
-          useTemplateRef: 'writable',
-          watch: 'writable',
-          watchEffect: 'writable',
-          watchPostEffect: 'writable',
-          watchSyncEffect: 'writable'
         }
       },
       {
-        files: ['**/*.{js,jsx,ts,tsx}'],
+        files: ['apps/react-web-ui-demo/**/*.{js,jsx,ts,tsx}', '**/*.{jsx,tsx}'],
         plugins: ['react'],
         rules: {
           'react/display-name': 'off',
@@ -279,8 +202,7 @@ export default {
           'react/require-render-return': 'error',
           'react/rules-of-hooks': 'error',
           'react/exhaustive-deps': 'warn',
-          'react/only-export-components': 'off',
-          'unicorn/no-anonymous-default-export': 'error'
+          'react/only-export-components': 'off'
         }
       },
       {
@@ -371,9 +293,9 @@ export default {
       '**/typed-router.d.ts',
       'apps/interweave/frontend/bindings/**',
       // meta 模块按节点一行铺开、长正文不满足 printWidth；theme.css 由生成器排版；code 文件
-      // 是围栏原文的逐字节副本，格式化会破坏它与页面 `<pre>` 的一致性。都只收窄到两个 demo 的 output。
+      // 是围栏原文的逐字节副本，格式化会破坏它与页面 `<pre>` 的一致性。都只收窄到三个 demo 的 output。
       'apps/*/src/generated/**',
-      '**/.agents/skills/**', // skill 软链面（第三方与仓库自编写）不参与格式检查
+      '.agents/skills/**', // skill 软链面（第三方与仓库自编写）不参与格式检查
       'skills/**', // 自撰写 skill 与依赖镜像的实体目录（GitHub 发现面），同上
       '.agents/skills-vendored/**', // 非依赖第三方 skill 的实体目录，同上
       '**/CHANGELOG.md' // changesets 生成的 changelog，不参与格式检查
