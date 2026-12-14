@@ -125,8 +125,15 @@ describe('WebUiAutocomplete 组件（浏览器）', () => {
     }
 
     const base = await openPortalOption({})
-    expect(query<HTMLElement>(base.option.shadowRoot, '.option-label').offsetHeight).toBe(36)
-    expect(getComputedStyle(base.panel).borderRadius).toBe('22px')
+    const probe = document.createElement('div')
+    probe.style.cssText = 'height: var(--wui-control-size); border-radius: var(--wui-radius-menu);'
+    base.theme.append(probe)
+    const expectedControlHeight = probe.offsetHeight
+    const expectedMenuRadius = getComputedStyle(probe).borderRadius
+    probe.remove()
+    expect(expectedControlHeight).toBeGreaterThan(0)
+    expect(query<HTMLElement>(base.option.shadowRoot, '.option-label').offsetHeight).toBe(expectedControlHeight)
+    expect(getComputedStyle(base.panel).borderRadius).toBe(expectedMenuRadius)
     base.theme.remove()
 
     const sized = await openPortalOption({ '--wui-control-size': '40px' })

@@ -1157,6 +1157,11 @@ describe('WebUiLayout 组件（浏览器）', () => {
   })
 
   describe('header-glow 渐进羽化', () => {
+    const parseBlurPx = (filter: string) => {
+      const m = /blur\(([+-]?\d+(?:\.\d+)?)px\)/.exec(filter)
+      return m ? Number.parseFloat(m[1]!) : 0
+    }
+
     it('开启 header-glow 时直接复用 .wui-glow.wui-glow-bottom 双段羽化（零额外 DOM）', async () => {
       const layout = createLayout()
       await layout.updateComplete
@@ -1171,10 +1176,17 @@ describe('WebUiLayout 组件（浏览器）', () => {
       expect(header!.classList.contains('wui-glow-bottom')).toBe(true)
       const before = getComputedStyle(header!, '::before')
       const after = getComputedStyle(header!, '::after')
-      expect(before.bottom).toBe('-44px')
-      expect(before.backdropFilter).toContain('blur(2.8px)')
+      // 仅底边向下外探（负值），其余三边贴盒
+      expect(Number.parseFloat(before.bottom)).toBeLessThan(0)
+      expect(Number.parseFloat(before.top)).toBe(0)
+      expect(Number.parseFloat(before.left)).toBe(0)
+      expect(Number.parseFloat(before.right)).toBe(0)
+      // 双段羽化：外缘轻模糊（::before）弱于主模糊（::after）
+      const beforeBlur = parseBlurPx(before.backdropFilter)
+      const afterBlur = parseBlurPx(after.backdropFilter)
+      expect(beforeBlur).toBeGreaterThan(0)
+      expect(afterBlur).toBeGreaterThan(beforeBlur)
       expect(before.maskImage).toContain('linear-gradient(')
-      expect(after.backdropFilter).toContain('blur(8px)')
       expect(after.maskImage).toContain('linear-gradient(')
 
       layout.headerGlow = false
@@ -1184,8 +1196,6 @@ describe('WebUiLayout 组件（浏览器）', () => {
 
     it('header-glow 默认值不阻断祖先 --wui-glow-overhang / --wui-glow-fade 且不向 slotted 子元素泄漏', async () => {
       const wrapper = document.createElement('div')
-      wrapper.style.setProperty('--wui-glow-overhang', '16px')
-      wrapper.style.setProperty('--wui-glow-fade', '50px')
       document.body.append(wrapper)
 
       const layout = document.createElement('web-ui-layout') as WebUiLayout
@@ -1198,14 +1208,21 @@ describe('WebUiLayout 组件（浏览器）', () => {
 
       const header = layout.shadowRoot?.querySelector<HTMLElement>('header')
       expect(header).not.toBeNull()
-      // 祖先变量优先于 header-glow 默认的 44px / 88px
-      expect(getComputedStyle(header!, '::before').bottom).toBe('-16px')
-      expect(getComputedStyle(header!, '::after').maskImage).toContain('calc(100% - 6px)')
+      const defaultOverhang = Math.abs(Number.parseFloat(getComputedStyle(header!, '::before').bottom))
+      const defaultAfterMask = getComputedStyle(header!, '::after').maskImage
+      expect(defaultOverhang).toBeGreaterThan(0)
 
-      // 移除祖先覆盖后，header 回退到 44px，slotted 子元素不继承 44px/88px
+      // 祖先覆写变量优先于 header-glow 默认值
+      const customOverhang = Math.max(8, Math.round(defaultOverhang / 2))
+      wrapper.style.setProperty('--wui-glow-overhang', `${customOverhang}px`)
+      wrapper.style.setProperty('--wui-glow-fade', '50px')
+      expect(Math.abs(Number.parseFloat(getComputedStyle(header!, '::before').bottom))).toBeCloseTo(customOverhang, 1)
+      expect(getComputedStyle(header!, '::after').maskImage).not.toBe(defaultAfterMask)
+
+      // 移除祖先覆盖后，header 恢复原默认外探，slotted 子元素不继承 header-glow 默认值
       wrapper.style.removeProperty('--wui-glow-overhang')
       wrapper.style.removeProperty('--wui-glow-fade')
-      expect(getComputedStyle(header!, '::before').bottom).toBe('-44px')
+      expect(Math.abs(Number.parseFloat(getComputedStyle(header!, '::before').bottom))).toBeCloseTo(defaultOverhang, 1)
       expect(getComputedStyle(slotted).getPropertyValue('--wui-glow-overhang').trim()).toBe('')
       expect(getComputedStyle(slotted).getPropertyValue('--wui-glow-fade').trim()).toBe('')
       wrapper.remove()

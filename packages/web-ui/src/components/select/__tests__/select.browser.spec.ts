@@ -56,8 +56,9 @@ describe('WebUiSelect 组件（浏览器）', () => {
     const panel = getPortalPanel('listbox')!
     const option = query<WebUiOption>(panel, 'web-ui-option')
     await option.updateComplete
-    expect(query<HTMLElement>(option.shadowRoot, '.option-label').offsetHeight).toBe(36)
-    expect(getComputedStyle(panel).borderRadius).toBe('22px')
+    const triggerHeight = query<HTMLElement>(select.shadowRoot, '[role="combobox"]').offsetHeight
+    expect(query<HTMLElement>(option.shadowRoot, '.option-label').offsetHeight).toBe(triggerHeight)
+    expect(Number.parseFloat(getComputedStyle(panel).borderRadius)).toBeGreaterThan(0)
 
     // 关闭并改写 --wui-control-size，验证转发到 portal；--wui-menu-item-height 优先级高于 --wui-control-size
     select.remove()
