@@ -15,7 +15,7 @@
     ]
   },
   "scripts": {
-    "test": "vp test run --config ../../vite.config.ts",
+    "test": "vp test run",
     "link:pi": "node ./scripts/link-pi.mjs"
   },
   "devDependencies": {
