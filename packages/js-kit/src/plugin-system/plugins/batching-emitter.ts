@@ -1,15 +1,20 @@
 import { safeCall } from '@/shortcut'
 
-import { definePlugin } from '../core'
+import { definePlugin, type Plugin } from '../core'
 
 type Resolve<S> = (queue: S[]) => void
 
-interface Options<S> {
+export interface BatchEmitterOptions<S> {
   onFlushed?: (queue: S[]) => void | Promise<void>
 }
 
-export function defineBatchEmitter<S>(options?: Options<S>) {
-  return definePlugin(() => {
+export interface BatchEmitterController<S> {
+  batchEmit(data: S, batchingDelay?: number): Promise<S[]>
+  flush(): void
+}
+
+export function defineBatchEmitter<S>(options?: BatchEmitterOptions<S>): Plugin<BatchEmitterController<S>, object> {
+  return definePlugin<BatchEmitterController<S>, object>(() => {
     const config = { onFlushed: () => {}, ...options }
     let queue: S[] = []
     let resolves: Resolve<S>[] = []
