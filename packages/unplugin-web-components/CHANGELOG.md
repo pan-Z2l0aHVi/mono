@@ -1,5 +1,12 @@
 # @greypan/unplugin-web-components
 
+## 1.5.5
+
+### Patch Changes
+
+- Updated dependencies [e057c53]
+  - @greypan/js-kit@5.0.0
+
 ## 1.5.4
 
 ### Patch Changes

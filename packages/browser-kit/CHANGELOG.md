@@ -1,5 +1,12 @@
 # @greypan/browser-kit
 
+## 4.0.1
+
+### Patch Changes
+
+- Updated dependencies [e057c53]
+  - @greypan/js-kit@5.0.0
+
 ## 4.0.0
 
 ### Major Changes

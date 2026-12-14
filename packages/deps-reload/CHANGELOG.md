@@ -1,5 +1,12 @@
 # @greypan/deps-reload
 
+## 1.4.5
+
+### Patch Changes
+
+- Updated dependencies [e057c53]
+  - @greypan/js-kit@5.0.0
+
 ## 1.4.4
 
 ### Patch Changes
