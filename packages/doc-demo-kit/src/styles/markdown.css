@@ -80,3 +80,18 @@ web-ui-theme[resolved-appearance='dark'] .mdm-markdown .mdm-heading-mark {
   font-size: 14px;
   font-weight: 600;
 }
+
+/*
+ * 代码卡展开/收起过渡期间高度逐帧变化，整张卡片的 backdrop-filter 与 ::before 的
+ * mask-composite 会迫使浏览器每帧重绘全卡片离屏合成层导致掉帧；过渡期间暂停模糊并改用
+ * 轻量 1px border 承接外框轮廓（避免描边环闪跳），落稳态后自动恢复完整玻璃材质。
+ */
+[data-codeblock-surface].wui-glass:has(web-ui-collapse[data-wui-transitioning]) {
+  backdrop-filter: none;
+}
+
+[data-codeblock-surface].wui-glass:has(web-ui-collapse[data-wui-transitioning])::before {
+  border: 1px solid var(--wui-color-glass-ring, rgb(0 0 0 / 0.05));
+  background: none;
+  mask: none;
+}

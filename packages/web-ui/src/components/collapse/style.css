@@ -14,6 +14,18 @@
 }
 
 /*
+ * 宿主声明的圆角（如代码卡给 <web-ui-collapse> 挂 rounded-b-[...]）沿 Shadow DOM 链路
+ * 透传到内层裁剪盒与 peek 晕染伪元素（glow.css 的 ::before/::after 已声明 border-radius: inherit），
+ * 防止折叠态模糊层与色罩保持 0px 直角并从圆角外框底角溢出。
+ */
+.wui-collapse-content,
+.wui-collapse-track,
+.wui-collapse-inner,
+.wui-collapse-mask {
+  border-radius: inherit;
+}
+
+/*
  * grid 0fr↔1fr 高度动画：
  * track 行高在 0fr（收起）与 1fr（展开）间过渡，内容高度自适应、零 JS 测量；
  * inner 的 min-height/min-width 归零是 track 能收缩到 0 的必要条件，

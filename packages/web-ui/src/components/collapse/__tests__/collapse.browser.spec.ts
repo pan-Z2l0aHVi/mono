@@ -298,7 +298,7 @@ describe('WebUiCollapse 组件（浏览器）', () => {
     await pollUntil(() => queryTrack(el).dataset.wuiSettled === 'open', 'peek collapse did not settle open')
 
     const inner = queryInner(el)
-    const mask = el.shadowRoot!.querySelector<HTMLElement>('.wui-collapse-mask')!
+    const mask = query<HTMLElement>(el.shadowRoot, '.wui-collapse-mask')
     expect(getComputedStyle(mask).maskImage).toBe('none')
     expect(getComputedStyle(inner, '::before').display).toBe('none')
     expect(getComputedStyle(inner, '::after').display).toBe('none')
@@ -328,6 +328,63 @@ describe('WebUiCollapse 组件（浏览器）', () => {
     expect(getComputedStyle(inner, '::after').maskImage).toMatch(/^linear-gradient\(to left/)
   })
 
+  // 回归：.wui-collapse-mask 带 overflow:hidden 且 max-height/max-width:inherit，
+  // _measureContentSize 若误读 inner 的 scroll 尺寸会被裁成 peek 长度，导致 from===to 触发不了
+  // 过渡、卡住约 280ms 后由兜底定时器瞬移到全尺寸。
+  async function measurePeekExpand(axis: 'vertical' | 'horizontal') {
+    const horizontal = axis === 'horizontal'
+    const el = document.createElement('web-ui-collapse')
+    el.horizontal = horizontal
+    el.peek = horizontal ? '120px' : '128px'
+    const contentStyle = horizontal ? 'height: 80px; width: 600px' : 'height: 600px'
+    el.innerHTML = `<button class="trigger">Trigger</button><div slot="content"><div style="${contentStyle}">Content</div></div>`
+    document.body.append(el)
+    await el.updateComplete
+
+    const inner = queryInner(el)
+    const measure = () => (horizontal ? inner.getBoundingClientRect().width : inner.getBoundingClientRect().height)
+    const property = horizontal ? 'max-width' : 'max-height'
+    const peekSize = measure()
+
+    const samples: number[] = []
+    let rafId = 0
+    const sample = () => {
+      samples.push(measure())
+      rafId = requestAnimationFrame(sample)
+    }
+    rafId = requestAnimationFrame(sample)
+    try {
+      el.open = true
+      await el.updateComplete
+
+      const hasTransition = inner
+        .getAnimations()
+        .some(anim => anim instanceof CSSTransition && anim.transitionProperty === property)
+
+      await pollUntil(() => queryTrack(el).dataset.wuiSettled === 'open', `${axis} peek collapse did not settle open`)
+
+      const fullSize = measure()
+      const hasIntermediate = samples.some(s => s > peekSize + 1 && s < fullSize - 1)
+      return { hasTransition, peekSize, fullSize, hasIntermediate }
+    } finally {
+      cancelAnimationFrame(rafId)
+    }
+  }
+
+  it('垂直 peek 展开启动真实 max-height 过渡并经过中间高度，不卡顿瞬移', async () => {
+    const { hasTransition, peekSize, fullSize, hasIntermediate } = await measurePeekExpand('vertical')
+    expect(hasTransition, '垂直 peek 展开应触发 max-height 过渡').toBe(true)
+    expect(fullSize).toBeGreaterThan(peekSize)
+    expect(hasIntermediate, '垂直 peek 展开过程应经过严格介于 peek 与全高之间的中间帧').toBe(true)
+  })
+
+  it('水平 peek 展开启动真实 max-width 过渡并经过中间宽度，不卡顿瞬移', async () => {
+    const { hasTransition, peekSize, fullSize, hasIntermediate } = await measurePeekExpand('horizontal')
+    expect(hasTransition, '水平 peek 展开应触发 max-width 过渡').toBe(true)
+    expect(fullSize).toBeGreaterThan(peekSize)
+    expect(hasIntermediate, '水平 peek 展开过程应经过严格介于 peek 与全宽之间的中间帧').toBe(true)
+  })
+
   it('水平 peek 只裁剪宽度并保留内容自然高度', async () => {
     const el = document.createElement('web-ui-collapse')
     el.horizontal = true
@@ -340,6 +397,65 @@ describe('WebUiCollapse 组件（浏览器）', () => {
     const rect = queryInner(el).getBoundingClientRect()
     expect(rect.width).toBeCloseTo(60, 1)
     expect(rect.height).toBeCloseTo(200, 1)
+  })
+
+  it('peek 过渡期间在宿主挂 data-wui-transitioning，落稳态与内容不足 peek 时不滞留', async () => {
+    const el = document.createElement('web-ui-collapse')
+    el.peek = '128px'
+    el.innerHTML =
+      '<button class="trigger">Trigger</button><div slot="content"><div style="height: 600px">Content</div></div>'
+    document.body.append(el)
+    await el.updateComplete
+
+    expect(el.hasAttribute('data-wui-transitioning')).toBe(false)
+
+    el.open = true
+    await el.updateComplete
+    expect(el.hasAttribute('data-wui-transitioning')).toBe(true)
+    await pollUntil(() => queryTrack(el).dataset.wuiSettled === 'open', 'peek collapse did not settle open')
+    expect(el.hasAttribute('data-wui-transitioning')).toBe(false)
+
+    el.open = false
+    await el.updateComplete
+    expect(el.hasAttribute('data-wui-transitioning')).toBe(true)
+    await pollUntil(() => !queryTrack(el).dataset.wuiPresence, 'peek collapse did not settle closed')
+    expect(el.hasAttribute('data-wui-transitioning')).toBe(false)
+
+    // 内容不足 peek 时无尺寸过渡：展开应立即落稳态，不得滞留 data-wui-transitioning 等待兜底超时。
+    const shortEl = document.createElement('web-ui-collapse')
+    shortEl.peek = '128px'
+    shortEl.innerHTML =
+      '<button class="trigger">Trigger</button><div slot="content"><div style="height: 48px">Short</div></div>'
+    document.body.append(shortEl)
+    await shortEl.updateComplete
+
+    shortEl.open = true
+    await shortEl.updateComplete
+    expect(queryTrack(shortEl).dataset.wuiSettled).toBe('open')
+    expect(shortEl.hasAttribute('data-wui-transitioning')).toBe(false)
+  })
+
+  // 回归：宿主设置底部圆角（如代码卡 rounded-b-[var(--codeblock-radius)]）时，Shadow DOM 内层
+  // 必须沿链路继承 border-radius，否则 peek 态 .wui-collapse-inner 及晕染伪元素保持 0px 直角并溢出卡片圆角。
+  it('宿主圆角透传到内层与 peek 晕染伪元素，折叠态底角不溢出成直角', async () => {
+    const el = document.createElement('web-ui-collapse')
+    el.peek = '128px'
+    el.style.borderBottomLeftRadius = '30px'
+    el.style.borderBottomRightRadius = '30px'
+    el.innerHTML =
+      '<button class="trigger">Trigger</button><div slot="content"><div style="height: 600px">Content</div></div>'
+    document.body.append(el)
+    await el.updateComplete
+
+    const hostStyle = getComputedStyle(el)
+    const inner = queryInner(el)
+    const mask = query<HTMLElement>(el.shadowRoot, '.wui-collapse-mask')
+
+    expect(getComputedStyle(inner).borderBottomLeftRadius).toBe(hostStyle.borderBottomLeftRadius)
+    expect(getComputedStyle(inner).borderBottomRightRadius).toBe(hostStyle.borderBottomRightRadius)
+    expect(getComputedStyle(inner, '::before').borderBottomLeftRadius).toBe(hostStyle.borderBottomLeftRadius)
+    expect(getComputedStyle(inner, '::after').borderBottomLeftRadius).toBe(hostStyle.borderBottomLeftRadius)
+    expect(getComputedStyle(mask).borderBottomLeftRadius).toBe(hostStyle.borderBottomLeftRadius)
   })
 
   // 首帧没有 before-change 样式可过渡；这里证明它不会启动一条动画（而不是等它跑完）。

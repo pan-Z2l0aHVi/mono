@@ -72,6 +72,9 @@
   content: '';
 
   position: absolute;
+
+  /* 置于常规流子节点（含带 backdrop-filter 的 collapse peek 晕染层）之上，避免 1px 外框描边环被内部模糊层糊掉。 */
+  z-index: 1;
   inset: 0;
 
   padding: 1px;
