@@ -16,7 +16,7 @@ import {
 import type { WebUiTooltip } from '..'
 
 /**
- * `defineOverlayDelayProps` 的私有默认（shared/overlay/trigger-delay-props.ts：show 200 /
+ * `defineOverlayDelayProps` 的私有默认（shared/overlay/overlay-props.ts：show 200 /
  * hide 100），同时经组件属性面公开为 `el.showDelay` / `el.hideDelay`。这里命名镜像替代散落的
  * 裸 200/100；能直接读属性的地方优先读属性（见「指针进入/离开」的步进用例）。
  */

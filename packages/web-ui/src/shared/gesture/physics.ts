@@ -55,3 +55,30 @@ export function dampOverscroll(delta: number): number {
   if (delta >= 0) return delta
   return Math.sign(delta) * Math.abs(delta) ** 0.5
 }
+
+/**
+ * 计算元素在当前 CSS 变换下的布局缩放比（可视盒尺寸 / 布局盒尺寸）。
+ *
+ * 用于把视口坐标下的增量（如 `getBoundingClientRect()` 差值）换算回未缩放的布局坐标
+ * （如 `scrollTop`、`left`）。`offsetWidth` / `offsetHeight` 为 0 时（如 jsdom 或未布局元素）
+ * 回退到 `1`，避免除以 0。
+ */
+export function getLayoutScale(
+  el: HTMLElement,
+  rect: Pick<DOMRectReadOnly, 'width' | 'height'> = el.getBoundingClientRect()
+): { x: number; y: number } {
+  return {
+    x: el.offsetWidth ? rect.width / el.offsetWidth : 1,
+    y: el.offsetHeight ? rect.height / el.offsetHeight : 1
+  }
+}
+
+/**
+ * 判断二维点（如指针视口坐标）是否落在给定矩形闭区间内。
+ */
+export function isPointInRect(
+  point: { readonly x: number; readonly y: number },
+  rect: Pick<DOMRectReadOnly, 'left' | 'right' | 'top' | 'bottom'>
+): boolean {
+  return point.x >= rect.left && point.x <= rect.right && point.y >= rect.top && point.y <= rect.bottom
+}

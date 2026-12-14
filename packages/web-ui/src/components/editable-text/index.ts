@@ -5,6 +5,7 @@ import { ifDefined } from 'lit/directives/if-defined.js'
 
 import { FormAssociated, FormAssociationController } from '@/shared/form-association'
 import { createFieldId } from '@/shared/form-association/field-id'
+import { observeResize } from '@/shared/resize-observer'
 import { scrollbarStyle } from '@/shared/scrollbar'
 
 import style from './style.css?inline'
@@ -168,7 +169,7 @@ export class WebUiEditableText extends FormAssociated(LitElement) {
   private _editBase = ''
   private _pendingCaret: number | null = null
   private _refocusing = false
-  private _resizeObserver: ResizeObserver | null = null
+  private _unobserveResize: (() => void) | null = null
   private readonly _fieldId = createFieldId('web-ui-editable-text')
 
   private get _isDisabled(): boolean {
@@ -434,19 +435,13 @@ export class WebUiEditableText extends FormAssociated(LitElement) {
 
   private _setupAutosize() {
     this._teardownAutosize()
-    // jsdom 等无 ResizeObserver 的环境退化为按渲染 autosize，够用且不抛错
-    if (typeof ResizeObserver === 'undefined') {
-      this._autosizeEditor()
-      return
-    }
-    this._resizeObserver = new ResizeObserver(() => this._autosizeEditor())
-    this._resizeObserver.observe(this)
+    this._unobserveResize = observeResize(this, () => this._autosizeEditor())
     this._autosizeEditor()
   }
 
   private _teardownAutosize() {
-    this._resizeObserver?.disconnect()
-    this._resizeObserver = null
+    this._unobserveResize?.()
+    this._unobserveResize = null
     this._editor?.style.removeProperty('height')
   }
 

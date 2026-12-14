@@ -9,7 +9,7 @@ import { installPointerFocusSuppression } from '@/shared/focus/pointer-focus'
 import { FormAssociated, FormAssociationController } from '@/shared/form-association'
 import { createFieldId } from '@/shared/form-association/field-id'
 import { attachDragGesture, type DragGestureHandle } from '@/shared/gesture/drag-gesture'
-import { clamp } from '@/shared/gesture/physics'
+import { clamp, isPointInRect } from '@/shared/gesture/physics'
 import { LabelledbyController } from '@/shared/labelledby-bridge'
 import { normalizeNumber } from '@/shared/normalize'
 
@@ -255,12 +255,7 @@ export class WebUiSlider extends FormAssociated(LitElement) {
     const thumb = this.renderRoot.querySelector<HTMLElement>('.wui-slider-thumb')
     if (!thumb) return false
     const rect = thumb.getBoundingClientRect()
-    return (
-      event.clientX >= rect.left &&
-      event.clientX <= rect.right &&
-      event.clientY >= rect.top &&
-      event.clientY <= rect.bottom
-    )
+    return isPointInRect({ x: event.clientX, y: event.clientY }, rect)
   }
 
   private _handleKeyDown(event: KeyboardEvent) {

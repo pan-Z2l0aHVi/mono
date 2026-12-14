@@ -18,10 +18,10 @@
  * `requestOpen` / `requestClose` 把来源、是否 instant 与是否派发 `open-change` 交给宿主。
  * 声明式写入（直接赋值 `open`）走 `applyDeclarativeOpen`：静默、不派发事件。
  */
-import { hasTriggerGesture, isTriggerNone, type OverlayTriggerGesture } from '@/shared/overlay/trigger-props'
+import { hasTriggerGesture, isTriggerNone, type OverlayTriggerGesture } from '@/shared/overlay/overlay-props'
 
 import type { OpenOverlayHandle, OverlayArbitration } from './open-overlay'
-import type { OverlayDelayHost } from './trigger-delay-props'
+import type { OverlayDelayHost } from './overlay-props'
 
 export type TriggerOpenSource =
   | OverlayTriggerGesture

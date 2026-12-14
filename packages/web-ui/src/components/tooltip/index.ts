@@ -8,10 +8,8 @@ import { findFocusTarget } from '@/shared/focus/tabbable'
 import { normalizeLiteral, normalizeNumber } from '@/shared/normalize'
 import { hasOverlayContent } from '@/shared/overlay/content-presence'
 import { defineDeclarativeOverlay, type DeclarativeOverlayApi } from '@/shared/overlay/declarative-overlay'
-import { FLOATING_PLACEMENTS } from '@/shared/overlay/placement-props'
+import { FLOATING_PLACEMENTS, defineOverlayDelayProps, normalizeTriggerSet } from '@/shared/overlay/overlay-props'
 import { defineOverlayPortal, type OverlayContainer, type OverlayPortal } from '@/shared/overlay/portal'
-import { defineOverlayDelayProps } from '@/shared/overlay/trigger-delay-props'
-import { normalizeTriggerSet } from '@/shared/overlay/trigger-props'
 
 import style from './style.css?inline'
 

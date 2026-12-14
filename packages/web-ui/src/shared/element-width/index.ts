@@ -11,57 +11,14 @@
  */
 import type { LitElement, ReactiveController, ReactiveControllerHost } from 'lit'
 
+import { observeInlineSize } from '@/shared/resize-observer'
+
 type WidthHost = ReactiveControllerHost & LitElement
-
-interface Watched {
-  readonly notify: (width: number) => void
-  width: number
-}
-
-const watched = new WeakMap<Element, Watched>()
-let observer: ResizeObserver | undefined
-
-/**
- * 全模块共用一个 ResizeObserver：一张表里可能有成百上千个这样的单元格，逐实例建观察者要
- * 给每个单元格单独排一次尺寸回调。没有 ResizeObserver 的环境（jsdom）没有布局可测，直接不接。
- */
-function getObserver(): ResizeObserver | null {
-  if (typeof ResizeObserver === 'undefined') return null
-  if (observer) return observer
-
-  observer = new ResizeObserver(entries => {
-    for (const entry of entries) {
-      const target = watched.get(entry.target)
-      if (!target) continue
-
-      const width = entry.contentRect.width
-      if (target.width === width) continue
-
-      target.width = width
-      target.notify(width)
-    }
-  })
-
-  return observer
-}
-
-function watch(target: Element, notify: (width: number) => void) {
-  const shared = getObserver()
-  if (!shared) return
-
-  // 初值取 -1 而不是 0：0 是一个合法的宽度（`display: none` 就是 0），用它当初值会把
-  // 「宽度真的是 0」与「还没量过」混成同一种状态，而这两种状态的处置相反——前者必须跳过。
-  watched.set(target, { notify, width: -1 })
-  shared.observe(target, { box: 'content-box' })
-}
-
-function unwatch(target: Element) {
-  watched.delete(target)
-  observer?.unobserve(target)
-}
 
 /** 把宿主内容盒的行内尺寸变化报给宿主。 */
 export class ElementWidthController implements ReactiveController {
+  private unobserve: (() => void) | undefined
+
   constructor(
     private readonly host: WidthHost,
     private readonly notify: (width: number) => void
@@ -75,10 +32,12 @@ export class ElementWidthController implements ReactiveController {
    * 文档再放回去之后宽度就再也不会更新。
    */
   hostConnected() {
-    watch(this.host, this.notify)
+    this.unobserve?.()
+    this.unobserve = observeInlineSize(this.host, this.notify, { box: 'content-box' })
   }
 
   hostDisconnected() {
-    unwatch(this.host)
+    this.unobserve?.()
+    this.unobserve = undefined
   }
 }

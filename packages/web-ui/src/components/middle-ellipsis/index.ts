@@ -4,6 +4,7 @@ import { ifDefined } from 'lit/directives/if-defined.js'
 
 import { ElementWidthController } from '@/shared/element-width'
 import { normalizeNumber } from '@/shared/normalize'
+import { observeResize } from '@/shared/resize-observer'
 
 import style from './style.css?inline'
 import { DEFAULT_MARKER, truncateMiddle, type WidthProbe } from './truncate'
@@ -37,12 +38,12 @@ const WIDTH_EPSILON = 0.5
 
 interface MeasurementTarget {
   readonly notify: () => void
+  readonly unobserve: () => void
   text: string | null
   width: number
 }
 
 const measurementTargets = new WeakMap<Element, MeasurementTarget>()
-let measurementObserver: ResizeObserver | undefined
 const fontMetricSubscribers = new Set<() => void>()
 let observedFontSet: FontFaceSet | undefined
 
@@ -70,52 +71,48 @@ function unobserveFontMetrics(notify: () => void): void {
 }
 
 /** Observe the full-text probe so font metric changes can refit without a host resize. */
-function getMeasurementObserver(): ResizeObserver | null {
-  if (typeof ResizeObserver === 'undefined') return null
-  if (measurementObserver) return measurementObserver
-
-  measurementObserver = new ResizeObserver(entries => {
-    for (const entry of entries) {
-      const target = measurementTargets.get(entry.target)
-      if (!target) continue
-
-      const text = entry.target.textContent
-      const width = entry.contentRect.width
-      if (target.text !== text) {
-        target.text = text
-        target.width = width
-        continue
-      }
-
-      if (target.width < 0) {
-        target.width = width
-        continue
-      }
-
-      if (target.width === width) continue
-      target.width = width
-      target.notify()
-    }
-  })
-
-  return measurementObserver
-}
-
 function observeMeasurement(target: Element, notify: () => void): void {
-  measurementTargets.set(target, { notify, text: target.textContent, width: -1 })
+  unobserveMeasurement(target)
   observeFontMetrics(notify)
 
-  const observer = getMeasurementObserver()
-  if (!observer) return
+  const state: { notify: () => void; unobserve: () => void; text: string | null; width: number } = {
+    notify,
+    text: target.textContent,
+    width: -1,
+    unobserve: () => {}
+  }
+  const unobserve = observeResize(
+    target,
+    entry => {
+      const text = entry.target.textContent
+      const width = entry.contentRect.width
+      if (state.text !== text) {
+        state.text = text
+        state.width = width
+        return
+      }
 
-  observer.observe(target, { box: 'content-box' })
+      if (state.width < 0) {
+        state.width = width
+        return
+      }
+
+      if (state.width === width) return
+      state.width = width
+      state.notify()
+    },
+    { box: 'content-box' }
+  )
+  state.unobserve = unobserve
+  measurementTargets.set(target, state)
 }
 
 function unobserveMeasurement(target: Element): void {
   const observation = measurementTargets.get(target)
-  if (observation) unobserveFontMetrics(observation.notify)
+  if (!observation) return
+  unobserveFontMetrics(observation.notify)
+  observation.unobserve()
   measurementTargets.delete(target)
-  measurementObserver?.unobserve(target)
 }
 
 function updateMeasurementText(target: Element, text: string): void {

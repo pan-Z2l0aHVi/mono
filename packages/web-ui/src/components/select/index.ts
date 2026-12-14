@@ -15,10 +15,13 @@ import { type FieldVariant, setFieldVariant } from '@/shared/field-variant'
 import { installPointerFocusSuppression } from '@/shared/focus/pointer-focus'
 import { FormAssociated, FormAssociationController } from '@/shared/form-association'
 import { normalizeLiteral } from '@/shared/normalize'
-import { FLOATING_PLACEMENTS } from '@/shared/overlay/placement-props'
+import {
+  FLOATING_PLACEMENTS,
+  defineOverlayDelayProps,
+  isTriggerNone,
+  normalizeTriggerSet
+} from '@/shared/overlay/overlay-props'
 import { MENU_ITEM_OVERLAY_VARIABLES, type OverlayContainer } from '@/shared/overlay/portal'
-import { defineOverlayDelayProps } from '@/shared/overlay/trigger-delay-props'
-import { isTriggerNone, normalizeTriggerSet } from '@/shared/overlay/trigger-props'
 import { scrollbarStyle } from '@/shared/scrollbar'
 
 import style from './style.css?inline'

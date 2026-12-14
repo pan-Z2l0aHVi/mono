@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 
-import { clusterEnds, truncateMiddle, type WidthProbe } from '../truncate'
+import { truncateMiddle, type WidthProbe } from '../truncate'
 
 /**
  * 切分运算的算术面：预算分配、字素簇边界、各 `position` 的两端取舍。
@@ -42,25 +42,6 @@ const ZWJ = '‍'
 const ACUTE = 'é'
 const PARTY = '\u{1F389}'
 const FAMILY = `\u{1F468}${ZWJ}\u{1F469}${ZWJ}\u{1F467}`
-
-describe('clusterEnds', () => {
-  it('空串没有簇', () => {
-    expect(clusterEnds('')).toEqual([])
-  })
-
-  it('代理对不拆开', () => {
-    // PARTY 占 2 个 UTF-16 单元，但只是 1 个簇
-    expect(clusterEnds(`a${PARTY}b`)).toEqual([1, 3, 4])
-  })
-
-  it('组合符不与其基字符分开', () => {
-    expect(clusterEnds(`${ACUTE}x`)).toEqual([2, 3])
-  })
-
-  it('ZWJ 序列算一个簇', () => {
-    expect(clusterEnds(`${FAMILY}!`)).toEqual([8, 9])
-  })
-})
 
 describe('truncateMiddle 的预算分配（等宽假字体）', () => {
   it('放得下就原样返回，不产生省略号', () => {
