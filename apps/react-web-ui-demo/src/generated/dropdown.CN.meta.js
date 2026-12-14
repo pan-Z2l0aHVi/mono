@@ -248,6 +248,14 @@ const meta = [
       { label: 'td', content: "下拉菜单滚动区域最大高度（覆盖 <code>--wui-menu-max-height</code>）" },
       { label: 'td', content: "<code>var(--wui-menu-max-height, 280px)</code>" }
       ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-overlay-min-width</code>" },
+      { label: 'td', content: "面板最小宽度（设在宿主上时会级联作用于嵌套子菜单）" },
+      { label: 'td', content: "<code>200px</code>" }
+      ]
     }
     ]
   },

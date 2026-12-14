@@ -34,6 +34,7 @@ export function createMenuPortalOverlay(className: string, target?: Element, scr
   panel.dataset.wuiPresence = 'entering'
   if (target)
     applyOverlayVariables(panel, target, [
+      '--wui-overlay-min-width',
       ...MENU_ITEM_OVERLAY_VARIABLES,
       '--wui-dropdown-item-height',
       '--wui-menu-max-height',

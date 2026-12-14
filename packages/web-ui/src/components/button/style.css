@@ -12,11 +12,11 @@
   --wui-button-bg: transparent;
   --wui-button-bg-hover: var(
     --wui-color-surface-glass-hover,
-    color-mix(in srgb, var(--wui-color-text, #1b1b20) 6%, var(--wui-color-surface-glass, rgb(250 250 253 / 0.34)))
+    color-mix(in srgb, var(--wui-color-text, #1b1b20) 4%, var(--wui-color-surface-glass, rgb(250 250 253 / 0.34)))
   );
   --wui-button-bg-active: var(
     --wui-color-surface-glass-active,
-    color-mix(in srgb, var(--wui-color-text, #1b1b20) 15%, var(--wui-color-surface-glass, rgb(250 250 253 / 0.34)))
+    color-mix(in srgb, var(--wui-color-text, #1b1b20) 10%, var(--wui-color-surface-glass, rgb(250 250 253 / 0.34)))
   );
   position: relative;
 
@@ -110,9 +110,15 @@ button:active:not(:disabled, [data-pointer-outside]) {
 
 :host([variant='secondary']) {
   --wui-button-color: var(--wui-color-text, #1b1b20);
-  --wui-button-bg: var(--wui-color-surface-secondary, #e4e4ec);
-  --wui-button-bg-hover: color-mix(in srgb, var(--wui-color-text, #1b1b20) 6%, var(--wui-button-bg, #e4e4ec));
-  --wui-button-bg-active: color-mix(in srgb, var(--wui-color-text, #1b1b20) 15%, var(--wui-button-bg, #e4e4ec));
+  --wui-button-bg: var(--wui-color-surface-secondary, #ebebf2);
+  --wui-button-bg-hover: var(
+    --wui-color-surface-secondary-hover,
+    color-mix(in srgb, var(--wui-color-text, #1b1b20) 4%, var(--wui-color-surface-secondary, #ebebf2))
+  );
+  --wui-button-bg-active: var(
+    --wui-color-surface-secondary-active,
+    color-mix(in srgb, var(--wui-color-text, #1b1b20) 10%, var(--wui-color-surface-secondary, #ebebf2))
+  );
 }
 
 :host([variant='ghost']) {
@@ -120,11 +126,11 @@ button:active:not(:disabled, [data-pointer-outside]) {
   --wui-button-bg: transparent;
   --wui-button-bg-hover: var(
     --wui-color-state-layer-hover,
-    color-mix(in srgb, var(--wui-color-text, #1b1b20) 6%, transparent)
+    color-mix(in srgb, var(--wui-color-text, #1b1b20) 4%, transparent)
   );
   --wui-button-bg-active: var(
     --wui-color-state-layer-active,
-    color-mix(in srgb, var(--wui-color-text, #1b1b20) 15%, transparent)
+    color-mix(in srgb, var(--wui-color-text, #1b1b20) 10%, transparent)
   );
 }
 
@@ -157,11 +163,11 @@ button.is-grouped {
   --wui-button-bg: transparent;
   --wui-button-bg-hover: var(
     --wui-color-state-layer-hover,
-    color-mix(in srgb, var(--wui-color-text, #1b1b20) 6%, transparent)
+    color-mix(in srgb, var(--wui-color-text, #1b1b20) 4%, transparent)
   );
   --wui-button-bg-active: var(
     --wui-color-state-layer-active,
-    color-mix(in srgb, var(--wui-color-text, #1b1b20) 15%, transparent)
+    color-mix(in srgb, var(--wui-color-text, #1b1b20) 10%, transparent)
   );
 }
 

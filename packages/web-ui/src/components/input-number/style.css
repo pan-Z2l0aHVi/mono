@@ -8,21 +8,20 @@
   --wui-internal-num-btn-bg: transparent;
   --wui-internal-num-btn-bg-hover: var(
     --wui-color-state-layer-hover,
-    color-mix(in srgb, var(--wui-color-text, #1b1b20) 6%, transparent)
+    color-mix(in srgb, var(--wui-color-text, #1b1b20) 4%, transparent)
   );
   --wui-internal-num-btn-bg-active: var(
     --wui-color-state-layer-active,
-    color-mix(in srgb, var(--wui-color-text, #1b1b20) 15%, transparent)
+    color-mix(in srgb, var(--wui-color-text, #1b1b20) 10%, transparent)
   );
   display: inline-block;
 }
 
 :host([variant='secondary']) {
-  --wui-internal-input-number-secondary-bg: var(--wui-color-surface-secondary, #e4e4ec);
-  --wui-internal-num-btn-bg: color-mix(
-    in srgb,
-    var(--wui-color-text, #1b1b20) 6%,
-    var(--wui-internal-input-number-secondary-bg)
+  --wui-internal-input-number-secondary-bg: var(--wui-color-surface-secondary, #ebebf2);
+  --wui-internal-num-btn-bg: var(
+    --wui-color-surface-secondary-hover,
+    color-mix(in srgb, var(--wui-color-text, #1b1b20) 4%, var(--wui-color-surface-secondary, #ebebf2))
   );
   --wui-internal-num-btn-bg-hover: color-mix(
     in srgb,

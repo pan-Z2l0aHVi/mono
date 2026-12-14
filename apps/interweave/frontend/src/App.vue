@@ -8,7 +8,7 @@ import AppLayout from '@/components/AppLayout.vue'
 import { useStartupRevealSuppression } from '@/composables/useStartupRevealSuppression'
 import { applyLocale, localeReady } from '@/i18n'
 import { hasWailsRuntime } from '@/services/runtime'
-import { createSettingsRuntime } from '@/services/settings'
+import { createSettingsRuntime, PLACEHOLDER_SNAPSHOT } from '@/services/settings'
 import { onAccentFor, useSettingsStore } from '@/stores/settings'
 
 const settings = useSettingsStore()
@@ -63,10 +63,14 @@ onMounted(() => {
  * 强调色背景的前景色由 Go 在快照里按对比度算好下发（presets[].onAccent），前端只查表：
  * 对比度规则是与 macOS 色板绑定的产品事实，不该在前端再实现一遍。
  */
-const themeStyle = computed(() => ({
-  '--wui-color-accent': settings.accent,
-  '--wui-color-on-accent': onAccentFor(settings.accent, settings.presets)
-}))
+const themeStyle = computed(() => {
+  // 默认蓝交回 web-ui-theme 自身分档（浅色 #0088fe / 深色 #0a84ff），非默认色才显式覆写。
+  if (settings.accent === PLACEHOLDER_SNAPSHOT.accent) return undefined
+  return {
+    '--wui-color-accent': settings.accent,
+    '--wui-color-on-accent': onAccentFor(settings.accent, settings.presets)
+  }
+})
 
 /*
  * 界面缩放的档位由 Go 拥有（菜单改档、设置面板选档都走 settings service），窗口缩放只能经

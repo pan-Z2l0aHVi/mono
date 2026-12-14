@@ -1,6 +1,7 @@
 import appScrollbarsOptions from '@greypan/app-scrollbars'
 import {
   contentEndGutter,
+  DEFAULT_THEME_ACCENT,
   DOC_CONTENT_CLASS,
   isComponentGroupActive,
   isNavActive,
@@ -43,6 +44,7 @@ import { useUiStore } from '@/stores/ui'
 
 import { Search } from '../search'
 
+import { AccentPicker } from './accent-picker'
 import { RootErrorFallback } from './root-error-fallback'
 
 // 语种名按该语言自己的写法给出，两版都不译：误切到读不懂的界面语言时，靠「简体中文」四个字
@@ -216,6 +218,8 @@ export function Root() {
     mobile: isMobileSidebar,
     appearance: themeAppearance,
     motion: themeMotion,
+    accent: themeAccent,
+    onAccent: themeOnAccent,
     sidebarCollapsed,
     sidebarOpen,
     sidebarWidth,
@@ -223,6 +227,7 @@ export function Root() {
     searchOpen,
     setAppearance,
     setMotion,
+    setAccent,
     closeSidebar,
     setSearchOpen,
     applyLayoutEvent
@@ -231,6 +236,8 @@ export function Root() {
       mobile: s.mobile,
       appearance: s.appearance,
       motion: s.motion,
+      accent: s.accent,
+      onAccent: s.onAccent,
       sidebarCollapsed: s.sidebarCollapsed,
       sidebarOpen: s.sidebarOpen,
       sidebarWidth: s.sidebarWidth,
@@ -238,6 +245,7 @@ export function Root() {
       searchOpen: s.searchOpen,
       setAppearance: s.setAppearance,
       setMotion: s.setMotion,
+      setAccent: s.setAccent,
       closeSidebar: s.closeSidebar,
       setSearchOpen: s.setSearchOpen,
       applyLayoutEvent: s.applyLayoutEvent
@@ -349,9 +357,33 @@ export function Root() {
   const resolvedTitle = `${baseTitle} · Web UI (React)`
   const brandLogoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
 
+  const themeAccentStyle: CSSProperties | undefined =
+    themeAccent === DEFAULT_THEME_ACCENT
+      ? undefined
+      : ({
+          '--wui-color-accent': themeAccent,
+          '--wui-color-on-accent': themeOnAccent
+        } as CSSProperties)
+
+  // 同步到 document.documentElement，覆盖挂载在 document.body 的 fallback overlay；默认蓝保留 web-ui-theme 原生分档。
+  useLayoutEffect(() => {
+    const rootStyle = document.documentElement.style
+    if (themeAccent === DEFAULT_THEME_ACCENT) {
+      rootStyle.removeProperty('--wui-color-accent')
+      rootStyle.removeProperty('--wui-color-on-accent')
+    } else {
+      rootStyle.setProperty('--wui-color-accent', themeAccent)
+      rootStyle.setProperty('--wui-color-on-accent', themeOnAccent)
+    }
+    return () => {
+      rootStyle.removeProperty('--wui-color-accent')
+      rootStyle.removeProperty('--wui-color-on-accent')
+    }
+  }, [themeAccent, themeOnAccent])
+
   return (
     <ErrorBoundary FallbackComponent={RootErrorFallback}>
-      <web-ui-theme appearance={themeAppearance} motion={themeMotion}>
+      <web-ui-theme appearance={themeAppearance} motion={themeMotion} style={themeAccentStyle}>
         <div className="min-h-screen bg-(--wui-color-page) text-(--wui-color-text)">
           <title>{resolvedTitle}</title>
           <web-ui-layout
@@ -400,10 +432,12 @@ export function Root() {
               slot="header"
               className="flex h-full w-full items-center justify-end gap-2 px-4 py-2 mobile:w-[calc(100vw-60px)] mobile:gap-1.5 mobile:px-2 mobile:py-2"
             >
-              <div ref={controlsRef} className="flex min-w-0 items-center gap-2 mobile:gap-1.5">
+              <div ref={controlsRef} className="flex min-w-0 items-center gap-2 mobile:gap-1">
                 <div
                   className={
-                    searchOpen ? 'flex items-center gap-2 mobile:hidden' : 'flex items-center gap-2 mobile:gap-1.5'
+                    searchOpen
+                      ? 'flex items-center gap-2 mobile:hidden'
+                      : 'flex items-center gap-2 mobile:gap-1 mobile:[--wui-space-3:5px] mobile:[--wui-space-2:2px]'
                   }
                 >
                   <web-ui-select icon value={themeMotion} aria-label="全局动效" onChange={updateThemeMotion}>
@@ -473,6 +507,7 @@ export function Root() {
                       {EN_LABEL}
                     </web-ui-option>
                   </web-ui-select>
+                  <AccentPicker value={themeAccent} onChange={setAccent} />
                   <span className="sr-only" role="status">
                     {localePending ? '正在切换语言' : ''}
                   </span>

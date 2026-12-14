@@ -38,7 +38,7 @@
      连同自身边缘一起模糊进采样图——均匀深底上全透明 indicator 与相邻 track 仅差 +0.5 阶
      （42.8 vs 42.3）、本体不可感知，条纹底实测 indicator 内部灰度 std 1.89（背景渗透）。
      track 改实色后同一采样 std 归零，弧线与两条横线随磨砂边界一同消失，look3/4/5 为
-     压制这些采样痕迹引入的按压态特判（inset 高光淡出、环半隐、6% tint）全部移除。 */
+     压制这些采样痕迹引入的按压态特判（inset 高光淡出、环半隐、hover tint）全部移除。 */
   background-color: var(--wui-color-surface, #fff);
   backdrop-filter: none;
 

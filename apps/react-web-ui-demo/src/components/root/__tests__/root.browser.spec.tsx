@@ -185,7 +185,10 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     localStorage.removeItem('locale')
     localStorage.removeItem('theme-appearance')
     localStorage.removeItem('theme-motion')
+    localStorage.removeItem('theme-accent')
     localStorage.removeItem('sidebar-width')
+    document.documentElement.style.removeProperty('--wui-color-accent')
+    document.documentElement.style.removeProperty('--wui-color-on-accent')
     await changeViewport(DESKTOP_VIEWPORT)
     resetUiStore()
   })
@@ -463,7 +466,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     await changeViewport({ width: 320, height: 700 })
     await settleViewport(true)
 
-    const controls = ['全局动效', '全局主题', '全局语言', '搜索'].map(label => {
+    const controls = ['全局动效', '全局主题', '全局语言', '全局强调色', '搜索'].map(label => {
       const control = document.querySelector<HTMLElement>(`[aria-label="${label}"]`)
       if (!control) throw new Error(`missing global control: ${label}`)
       return control.getBoundingClientRect()
@@ -987,5 +990,84 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     expect(actionBtn).toBeTruthy()
     expect(actionBtn!.getAttribute('variant')).toBe('ghost')
     expect(actionBtn!.textContent?.trim()).toContain('更新日志')
+  })
+
+  it('顶栏强调色选择器支持选色落盘、默认蓝回退原生主题与 4x2 键盘导航', async () => {
+    await mountAppShell()
+
+    const theme = document.querySelector<HTMLElement & { getOverlayRoot: () => ShadowRoot | null }>('web-ui-theme')!
+    const trigger = document.querySelector<WebUiButton>('web-ui-button[aria-label="全局强调色"]')!
+    const search = document.querySelector<WebUiButton>('web-ui-button[aria-label="搜索"]')!
+    expect(trigger).toBeTruthy()
+    const triggerRect = trigger.getBoundingClientRect()
+    const searchRect = search.getBoundingClientRect()
+    const triggerDotRect = trigger.querySelector<HTMLElement>('[aria-hidden="true"]')!.getBoundingClientRect()
+    expect(triggerRect.top + triggerRect.height / 2).toBeCloseTo(searchRect.top + searchRect.height / 2, 1)
+    expect(triggerDotRect.top + triggerDotRect.height / 2).toBeCloseTo(triggerRect.top + triggerRect.height / 2, 1)
+
+    // 打开面板并验证 Portal ShadowRoot 内的 4x2 网格原生 click 生效（React 19 不受 retargeting 阻塞）
+    await act(async () => {
+      await userEvent.click(trigger)
+    })
+    const grid = await waitFor(() => {
+      const el = theme.getOverlayRoot()?.querySelector<HTMLElement>('[data-accent-grid]')
+      if (!el) throw new Error('强调色网格尚未迁入 overlay root')
+      return el
+    })
+    const swatches = Array.from(grid.querySelectorAll<HTMLElement>('.accent-swatch'))
+    expect(swatches).toHaveLength(8)
+    for (const swatch of swatches) {
+      const rect = swatch.getBoundingClientRect()
+      expect(rect.width).toBeCloseTo(rect.height, 1)
+      expect(rect.width).toBeGreaterThanOrEqual(16)
+    }
+    const yellowItem = grid.querySelector<HTMLElement>('web-ui-dropdown-item[data-accent="#ffbe00"]')!
+    expect(yellowItem).toBeTruthy()
+
+    await act(async () => {
+      await userEvent.click(yellowItem)
+    })
+    await waitFor(() => {
+      expect(theme.style.getPropertyValue('--wui-color-accent')).toBe('#ffbe00')
+      expect(theme.style.getPropertyValue('--wui-color-on-accent')).toBe('#000000')
+      expect(document.documentElement.style.getPropertyValue('--wui-color-accent')).toBe('#ffbe00')
+      expect(JSON.parse(localStorage.getItem('theme-accent') ?? 'null')?.v).toBe('#ffbe00')
+    })
+
+    // 重新打开后测试 4x2 网格方向键导航（ArrowRight / ArrowDown）与清除 focus-suppressed
+    await act(async () => {
+      await userEvent.click(trigger)
+    })
+    const openGrid = await waitFor(() => {
+      const el = theme.getOverlayRoot()?.querySelector<HTMLElement>('[data-accent-grid]')
+      if (!el) throw new Error('强调色网格尚未重新打开')
+      return el
+    })
+    const items = Array.from(openGrid.querySelectorAll<HTMLElement>('web-ui-dropdown-item'))
+    expect(items).toHaveLength(8)
+
+    await act(async () => {
+      await userEvent.keyboard('{ArrowRight}')
+    })
+    await waitFor(() => {
+      expect(items[1]!.hasAttribute('data-wui-menu-focus-suppressed')).toBe(false)
+      expect(items[1]!.shadowRoot?.activeElement).toBeTruthy()
+    })
+
+    await act(async () => {
+      await userEvent.keyboard('{ArrowDown}')
+    })
+    await waitFor(() => {
+      expect(items[5]!.shadowRoot?.activeElement).toBeTruthy()
+    })
+
+    // 切回默认蓝后移除内联覆写，恢复 web-ui-theme 原生亮/暗分档
+    await act(async () => {
+      await userEvent.click(items[0]!)
+    })
+    await waitFor(() => {
+      expect(theme.style.getPropertyValue('--wui-color-accent')).toBe('')
+      expect(document.documentElement.style.getPropertyValue('--wui-color-accent')).toBe('')
+    })
   })
 })

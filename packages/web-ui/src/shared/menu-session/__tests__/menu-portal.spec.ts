@@ -29,4 +29,17 @@ describe('menu Portal 容器', () => {
 
     expect(root.contains(panel), 'panel 应挂在 theme 自己的 overlay root 内').toBe(true)
   })
+
+  it('将宿主上的 --wui-overlay-min-width 透传到对应 panel 且不影响未覆写的兄弟实例', () => {
+    const compactHost = document.createElement('div')
+    compactHost.style.setProperty('--wui-overlay-min-width', '0px')
+    const defaultHost = document.createElement('div')
+    document.body.append(compactHost, defaultHost)
+
+    const compact = createMenuPortalOverlay('dropdown', compactHost)
+    const fallback = createMenuPortalOverlay('dropdown', defaultHost)
+
+    expect(compact.panel.style.getPropertyValue('--wui-overlay-min-width')).toBe('0px')
+    expect(fallback.panel.style.getPropertyValue('--wui-overlay-min-width')).toBe('')
+  })
 })

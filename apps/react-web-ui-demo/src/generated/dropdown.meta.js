@@ -248,6 +248,14 @@ const meta = [
       { label: 'td', content: "Maximum height of the dropdown scroll area (overrides <code>--wui-menu-max-height</code>)" },
       { label: 'td', content: "<code>var(--wui-menu-max-height, 280px)</code>" }
       ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-overlay-min-width</code>" },
+      { label: 'td', content: "Minimum panel width (cascades to nested submenus when set on the host)" },
+      { label: 'td', content: "<code>200px</code>" }
+      ]
     }
     ]
   },

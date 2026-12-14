@@ -7,11 +7,11 @@
 :host {
   --wui-segmented-trigger-bg-hover: var(
     --wui-color-state-layer-hover,
-    color-mix(in srgb, var(--wui-color-text, #1b1b20) 6%, transparent)
+    color-mix(in srgb, var(--wui-color-text, #1b1b20) 4%, transparent)
   );
   --wui-segmented-trigger-bg-active: var(
     --wui-color-state-layer-active,
-    color-mix(in srgb, var(--wui-color-text, #1b1b20) 15%, transparent)
+    color-mix(in srgb, var(--wui-color-text, #1b1b20) 10%, transparent)
   );
   touch-action: none;
   display: inline-block;
@@ -56,7 +56,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   /* state layer 只服务未选中项：选中项的按压/悬停反馈由玻璃 indicator（indicator）承载，
-     已选中项再叠一层 6%/15% 灰底会盖在透明玻璃 indicator 之上（trigger z-index: 1 >
+     已选中项再叠一层 state layer 灰底会盖在透明玻璃 indicator 之上（trigger z-index: 1 >
      indicator z-index: 0），按住已 option 到拖拽结束前 :active 一直不撤，整段手势都是
      「灰底蒙在玻璃上」——即 #150「灰底在 indicator 层」要消除的残留。 */
   .wui-segmented-trigger:hover:not(.is-checked, .is-disabled, [data-pointer-outside]) {
