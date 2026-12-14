@@ -433,6 +433,13 @@ describe('WebUiCollapse 组件（浏览器）', () => {
     await shortEl.updateComplete
     expect(queryTrack(shortEl).dataset.wuiSettled).toBe('open')
     expect(shortEl.hasAttribute('data-wui-transitioning')).toBe(false)
+
+    // 内容小于 peek（48px < 128px）时收起也不会产生可见收缩，同样必须直接落关闭稳态、不挂 transitioning
+    shortEl.open = false
+    await shortEl.updateComplete
+    expect(queryTrack(shortEl).dataset.wuiPresence).toBeUndefined()
+    expect(shortEl.hasAttribute('data-wui-transitioning')).toBe(false)
+    expect(queryInner(shortEl).style.maxHeight).toBe('')
   })
 
   // 回归：宿主设置底部圆角（如代码卡 rounded-b-[var(--codeblock-radius)]）时，Shadow DOM 内层
