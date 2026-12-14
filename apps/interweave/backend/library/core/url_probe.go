@@ -366,15 +366,24 @@ func (p *pendingURLProber) runProbe(probeCtx context.Context, location string) (
 	if err != nil {
 		var statusErr *remote.HTTPStatusError
 		if errors.As(err, &statusErr) {
-			if statusErr.StatusCode == http.StatusTooManyRequests {
+			switch statusErr.StatusCode {
+			case http.StatusTooManyRequests:
 				p.record429Cooldown(host, statusErr.RetryAfter)
-			} else if statusErr.StatusCode == http.StatusNotFound {
+			case http.StatusNotFound:
 				if spaProber, ok := p.prober.(URLSPARedirectProber); ok {
 					if ct, resolved := spaProber.ProbeSPARedirectHTML(probeCtx, location); resolved {
 						kind, thumbAllowed := PendingURLThumbnailKindForContentType(location, ct)
 						p.storeCache(location, kind, thumbAllowed, p.deterministicTTL)
 						return kind, thumbAllowed
 					}
+				}
+			case http.StatusUnauthorized, http.StatusForbidden, http.StatusMethodNotAllowed, http.StatusTeapot:
+				// 401/403/405/418 返回 HTML 时多为登录门控或 WAF/Cloudflare challenge（如 npmjs.com），
+				// 与已导入资源库保持一致，开放待导入网页 favicon 缩略图链路（由 FetchWebFavicon 兜底抓取）。
+				if isHTMLContentType(statusErr.ContentType) {
+					kind, thumbAllowed := PendingURLThumbnailKindForContentType(location, statusErr.ContentType)
+					p.storeCache(location, kind, thumbAllowed, p.deterministicTTL)
+					return kind, thumbAllowed
 				}
 			}
 		}

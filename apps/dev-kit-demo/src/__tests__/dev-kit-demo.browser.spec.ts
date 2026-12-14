@@ -491,6 +491,52 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
     }
   })
 
+  it('侧边栏折叠时顶部 brand 水平居中', async () => {
+    const { host, cleanup } = await mountAppAt('/home')
+    try {
+      await setViewport(1280, 800)
+      const layout = await waitFor(() => host.querySelector<WebUiLayout>('web-ui-layout'))
+      const sidebar = await waitFor(() => host.querySelector<HTMLElement>('[slot="sidebar"]'))
+      layout.sidebarCollapsed = true
+      layout.dispatchEvent(new CustomEvent('sidebar-collapsed-change', { detail: { collapsed: true } }))
+
+      const masthead = await waitFor(() => {
+        const el = sidebar.querySelector<HTMLElement>('[data-brand-masthead]')
+        return el?.closest('web-ui-tooltip') ? el : null
+      })
+      const firstLink = await waitFor(() => {
+        const el = sidebar.querySelector<HTMLAnchorElement>('a:not([data-brand-masthead])')
+        return el?.closest('web-ui-tooltip') ? el : null
+      })
+      const logo = await waitFor(() => masthead.querySelector<HTMLImageElement>('img'))
+
+      await waitFor(() => {
+        const navRect = sidebar.getBoundingClientRect()
+        const linkRect = firstLink.getBoundingClientRect()
+        const navCenterX = navRect.left + navRect.width / 2
+        const linkCenterX = linkRect.left + linkRect.width / 2
+        return Math.abs(linkCenterX - navCenterX) <= 1 ? true : null
+      })
+
+      const navRect = sidebar.getBoundingClientRect()
+      const linkRect = firstLink.getBoundingClientRect()
+      const mastheadRect = masthead.getBoundingClientRect()
+      const logoRect = logo.getBoundingClientRect()
+
+      const navCenterX = navRect.left + navRect.width / 2
+      const linkCenterX = linkRect.left + linkRect.width / 2
+      const mastheadCenterX = mastheadRect.left + mastheadRect.width / 2
+      const logoCenterX = logoRect.left + logoRect.width / 2
+
+      expect(mastheadRect.width).toBeCloseTo(linkRect.width, 0)
+      expect(Math.abs(mastheadCenterX - navCenterX)).toBeLessThanOrEqual(1)
+      expect(Math.abs(logoCenterX - navCenterX)).toBeLessThanOrEqual(1)
+      expect(Math.abs(logoCenterX - linkCenterX)).toBeLessThanOrEqual(1)
+    } finally {
+      cleanup()
+    }
+  })
+
   it('侧边栏 brand 区域固定在顶部不随导航滚动，且 banner 文案使用 ghost button', async () => {
     const { host, cleanup } = await mountAppAt('/home')
     try {

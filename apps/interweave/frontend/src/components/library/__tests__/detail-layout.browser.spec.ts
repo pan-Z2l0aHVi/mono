@@ -70,8 +70,89 @@ describe('资源详情抽屉', () => {
       const preview = [...host.querySelectorAll('button')].find(element => element.textContent?.includes('预览'))!
       const open = host.querySelector<HTMLElement>('web-ui-dropdown button[slot="trigger"]')!
       expect(open.getBoundingClientRect().left).toBeGreaterThan(preview.getBoundingClientRect().right)
+      const quickBar = host.querySelector<HTMLElement>('.detail-quick')!
+      expect(getComputedStyle(quickBar).display).toBe('flex')
+      const copy = [...host.querySelectorAll('button')].find(element => element.textContent?.includes('拷贝'))!
+      const previewRect = preview.getBoundingClientRect()
+      const openRect = open.getBoundingClientRect()
+      const copyRect = copy.getBoundingClientRect()
+      expect(Math.abs(openRect.width - previewRect.width)).toBeLessThanOrEqual(1)
+      expect(Math.abs(copyRect.width - previewRect.width)).toBeLessThanOrEqual(1)
+      const gap1 = openRect.left - previewRect.right
+      const gap2 = copyRect.left - openRect.right
+      expect(Math.abs(gap1 - gap2)).toBeLessThanOrEqual(1)
       const deleteGroup = host.querySelector<HTMLElement>('.detail-delete')!
       expect(getComputedStyle(deleteGroup).overflow).not.toBe('hidden')
+    } finally {
+      app.unmount()
+      host.remove()
+    }
+  })
+
+  it('网络链接三按钮（预览/打开/下载）与不可用单按钮均通过 flex 均匀占满整行', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const source = {
+      id: 's-web',
+      type: 'url' as const,
+      location: 'https://example.com',
+      available: true,
+      isPreferred: true,
+      orderIndex: 0,
+      mediaUrl: null,
+      thumbnailUrl: null,
+      metadata: null
+    }
+    const app = createApp({
+      render: () =>
+        h(DetailDrawer, {
+          open: true,
+          mobile: false,
+          editingNameKey: null,
+          editorRef: () => () => {},
+          replacingSourceIds: [],
+          resolveDefaultOpenWith: async () => '',
+          resolveDefaultOpenWithIcon: () => Promise.resolve(null),
+          fileManagerIconUrl: null,
+          resource: {
+            id: 'r-web',
+            title: '网页',
+            note: '',
+            createdAt: 0,
+            updatedAt: 0,
+            sources: [source],
+            preferred: source,
+            tags: [],
+            tagNames: [],
+            available: true,
+            kind: ResourceKind.ResourceKindWeb,
+            sizeBytes: null
+          }
+        })
+    })
+    try {
+      app.mount(host)
+      await nextTick()
+      const drawer = host.querySelector('web-ui-drawer')!
+      const panel = query<HTMLDialogElement>(drawer.shadowRoot, 'dialog')
+      for (let frame = 0; !panel.open && frame < 300; frame++)
+        await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+      expect(panel.open).toBe(true)
+
+      const quickBar = host.querySelector<HTMLElement>('.detail-quick')!
+      const preview = [...host.querySelectorAll('button')].find(element => element.textContent?.includes('预览'))!
+      const open = host.querySelector<HTMLElement>('web-ui-dropdown button[slot="trigger"]')!
+      const download = [...host.querySelectorAll('button')].find(element => element.textContent?.includes('下载'))!
+
+      const barRect = quickBar.getBoundingClientRect()
+      const previewRect = preview.getBoundingClientRect()
+      const openRect = open.getBoundingClientRect()
+      const downloadRect = download.getBoundingClientRect()
+
+      expect(Math.abs(openRect.width - previewRect.width)).toBeLessThanOrEqual(1)
+      expect(Math.abs(downloadRect.width - previewRect.width)).toBeLessThanOrEqual(1)
+      expect(Math.abs(previewRect.left - barRect.left)).toBeLessThanOrEqual(1)
+      expect(Math.abs(downloadRect.right - barRect.right)).toBeLessThanOrEqual(1)
     } finally {
       app.unmount()
       host.remove()
