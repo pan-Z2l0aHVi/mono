@@ -67,7 +67,9 @@ registerPeekEdgeActive()
  * - 默认：content 容器 `hidden`（display:none，脱离渲染与可访问性树）；
  * - `keep-mounted`：inner `inert`（保留在 0fr track 内，滚动位置与布局可测量）；
  * - `peek`：inner `inert`，track 停在固定长度的裁剪窗口，只露出内容头部；
- * - 动画进行中：inner `inert` + track pointer-events 禁用，结束后进入对应稳态。
+ * - 动画进行中：inner `inert` + track pointer-events 禁用，宿主同时挂载对外可观察
+ *   的 `data-wui-transitioning` 属性（仅在真实过渡运行时存在，结束后移除），
+ *   便于外部容器（如 `.wui-glass` 卡片）在尺寸过渡期间暂停高开销合成效果。
  *
  * `peek` 与展开态之间是固定长度与内容自适应高度的过渡，CSS 无法插值；这两个
  * 方向的动画改为读出像素后以显式长度写入 track，落稳态时清除内联值交回 CSS 规则。
@@ -136,7 +138,7 @@ export class WebUiCollapse extends LitElement {
 
   override disconnectedCallback() {
     super.disconnectedCallback()
-    this._clearExitTimer()
+    this._resetTransition()
     this._restoreTriggerSnapshot()
   }
 
@@ -261,7 +263,7 @@ export class WebUiCollapse extends LitElement {
 
   private _applyOpenSteadyState() {
     this._generation++
-    this._clearExitTimer()
+    this._resetTransition()
     const container = this._contentContainer()
     const track = this._contentTrack()
     if (container) container.hidden = false
@@ -273,7 +275,7 @@ export class WebUiCollapse extends LitElement {
 
   private _applyClosedSteadyState() {
     this._generation++
-    this._clearExitTimer()
+    this._resetTransition()
     const container = this._contentContainer()
     const track = this._contentTrack()
     if (track) delete track.dataset.wuiPresence
@@ -305,8 +307,9 @@ export class WebUiCollapse extends LitElement {
 
     if (this._peeks) {
       const inner = this._contentInner()
-      // 无过渡时长（reduced motion、jsdom）或无 inner 时不做测量，直接落展开稳态。
-      if (!inner || getTransitionDuration(inner, 0) === 0) {
+      const mask = this._contentMask()
+      // 无过渡时长（reduced motion、jsdom）或关键结构节点缺失时不做测量，直接落展开稳态。
+      if (!inner || !mask || getTransitionDuration(inner, 0) === 0) {
         this._applyOpenSteadyState()
         return
       }
@@ -314,10 +317,14 @@ export class WebUiCollapse extends LitElement {
        * peek 的裁剪长度是固定值，展开目标是内容自适应高度，两者无法由 CSS 插值，
        * 动画必须由两个显式长度驱动：起点是当前露出的长度，目标是内容完整尺寸。
        * 起点要在同任务内先写入并提交回流，否则过渡会退化成跳变（实测分帧写入
-       * 反而完全不参与插值判定）；目标读 inner 的 scroll 尺寸，不写探针样式。
+       * 反而完全不参与插值判定）；目标读 mask 的 scroll 尺寸，不写探针样式。
        */
       const from = this._measureInnerSize(inner)
-      const to = this._measureContentSize(inner)
+      const to = this._measureContentSize(mask)
+      if (to <= from) {
+        this._applyOpenSteadyState()
+        return
+      }
       this._setInnerClamp(inner, `${from}px`)
       void this._measureInnerSize(inner)
       track.dataset.wuiPresence = 'open'
@@ -364,7 +371,16 @@ export class WebUiCollapse extends LitElement {
       void this._measureInnerSize(inner)
       track.dataset.wuiPresence = 'closing'
       this._setInnerClamp(inner, `${this.peek}`)
-      this._awaitTransition(inner, generation, () => this._settle(false), [this._clampProperty()])
+      const clampProperty = this._clampProperty()
+      // 内容高度恰好等于 peek 时不会产生尺寸过渡，直接落关闭稳态，避免干等兜底定时器。
+      if (
+        typeof inner.getAnimations === 'function' &&
+        !inner.getAnimations().some(anim => anim instanceof CSSTransition && anim.transitionProperty === clampProperty)
+      ) {
+        this._applyClosedSteadyState()
+        return
+      }
+      this._awaitTransition(inner, generation, () => this._settle(false), [clampProperty])
       return
     }
 
@@ -375,7 +391,7 @@ export class WebUiCollapse extends LitElement {
   // 关闭稳态：keep-mounted → 内容保留在 0fr track 内并 inert；peek → 保留在裁剪
   // 窗口内并 inert；默认 → 容器 hidden。
   private _settle(open: boolean) {
-    this._clearExitTimer()
+    this._resetTransition()
     const track = this._contentTrack()
     this._setSettled(open)
     // peek 过渡以显式长度写入 inner：落稳态一律清除，交回 CSS 稳态规则（长度声明）。
@@ -407,6 +423,8 @@ export class WebUiCollapse extends LitElement {
       if (generation === this._generation) onDone()
       return
     }
+
+    this._setTransitioning(true)
 
     let settled = false
     const finish = () => {
@@ -461,12 +479,13 @@ export class WebUiCollapse extends LitElement {
   }
 
   /*
-   * 内容在动画轴上的完整尺寸（px）：裁剪只作用在 inner 的 max-height/max-width 上，
-   * 被测内容的布局盒子仍是完整尺寸，故读 scroll 尺寸即可，不写任何样式——写样式
-   * 会被 grid 过渡机制当作过渡起点读取，必须避开。
+   * 内容在动画轴上的完整尺寸（px）：`.wui-collapse-mask` 设了 `overflow: hidden` 且
+   * `max-height/max-width: inherit`，溢出发生在其内部而非 `inner` 上（`inner.scroll*`
+   * 只读到被裁后的 mask 盒尺寸，导致 `from === to` 无法启动过渡），故必须读 mask
+   * 的 scroll 尺寸，不写任何样式——写样式会被 grid 过渡机制当作过渡起点读取，必须避开。
    */
-  private _measureContentSize(inner: HTMLElement): number {
-    return this.horizontal ? inner.scrollWidth : inner.scrollHeight
+  private _measureContentSize(mask: HTMLElement): number {
+    return this.horizontal ? mask.scrollWidth : mask.scrollHeight
   }
 
   private _setInnerClamp(inner: HTMLElement, size: string) {
@@ -492,12 +511,25 @@ export class WebUiCollapse extends LitElement {
     else delete track.dataset.wuiSettled
   }
 
+  private _resetTransition() {
+    this._clearExitTimer()
+    this._setTransitioning(false)
+  }
+
+  private _setTransitioning(transitioning: boolean) {
+    this.toggleAttribute('data-wui-transitioning', transitioning)
+  }
+
   private _setInnerInert(inert: boolean) {
     this._contentInner()?.toggleAttribute('inert', inert)
   }
 
   private _contentInner(): HTMLElement | null {
     return this.shadowRoot?.querySelector<HTMLElement>('.wui-collapse-inner') ?? null
+  }
+
+  private _contentMask(): HTMLElement | null {
+    return this.shadowRoot?.querySelector<HTMLElement>('.wui-collapse-mask') ?? null
   }
 
   private _contentContainer(): HTMLElement | null {
