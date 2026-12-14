@@ -15,19 +15,19 @@ English | [简体中文](./README.CN.md)
 ## Install
 
 ```npm
-npm install @greypan/unplugin-web-components
+npm install -D @greypan/unplugin-web-components
 ```
 
 ```pnpm
-pnpm add @greypan/unplugin-web-components
+pnpm add -D @greypan/unplugin-web-components
 ```
 
 ```bun
-bun add @greypan/unplugin-web-components
+bun add -D @greypan/unplugin-web-components
 ```
 
 ```yarn
-yarn add @greypan/unplugin-web-components
+yarn add -D @greypan/unplugin-web-components
 ```
 
 ## Quick start
@@ -37,6 +37,7 @@ yarn add @greypan/unplugin-web-components
 ```ts
 // vite.config.ts
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
+import { defineConfig } from 'vite'
 
 export default defineConfig({
   plugins: [
@@ -106,3 +107,7 @@ Only `/vite` and `/webpack` subpath exports are published:
 
 - [Module Transforms](./docs/module-transforms.md) — Vue SFC & React JSX/TSX injection, directive prologues, and import modes
 - [HTML Injection](./docs/html-injection.md) — Vite `transformIndexHtml` rules, ignored regions, and boundaries
+
+## License
+
+MIT

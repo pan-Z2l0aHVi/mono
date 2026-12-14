@@ -21,7 +21,7 @@ const meta = [
   { label: 'codeblock', content: "<pre class=\"shiki shiki-themes github-light github-dark mdm-code\" style=\"--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e\" tabindex=\"0\"><code><span class=\"line\"><span class=\"line-number\">1</span><span style=\"--shiki-light:#6F42C1;--shiki-dark:#B392F0\">pnpm</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> add</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> @greypan/web-ui</span></span></code></pre>", lang: "pnpm", path: './codeblock/885b499678ab.pnpm' },
   { label: 'codeblock', content: "<pre class=\"shiki shiki-themes github-light github-dark mdm-code\" style=\"--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e\" tabindex=\"0\"><code><span class=\"line\"><span class=\"line-number\">1</span><span style=\"--shiki-light:#6F42C1;--shiki-dark:#B392F0\">bun</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> add</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> @greypan/web-ui</span></span></code></pre>", lang: "bun", path: './codeblock/029c417e59f8.bun' },
   { label: 'codeblock', content: "<pre class=\"shiki shiki-themes github-light github-dark mdm-code\" style=\"--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e\" tabindex=\"0\"><code><span class=\"line\"><span class=\"line-number\">1</span><span style=\"--shiki-light:#6F42C1;--shiki-dark:#B392F0\">yarn</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> add</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> @greypan/web-ui</span></span></code></pre>", lang: "yarn", path: './codeblock/bb32e7318fdf.yarn' },
-  { label: 'p', content: "<code>lit</code>（Lit 3，见 <code>package.json</code> 的 <code>peerDependencies</code>）是必需的 peer dependency。如果项目尚未安装，请同时安装 <code>lit</code>。<code>@greypan/web-ui</code> 基于 Lit 3 与 ES2021 构建，运行环境需要支持 Custom Elements v1 与 Shadow DOM v1（<code>Chrome >= 111</code>、<code>Edge >= 111</code>、<code>Safari >= 16.4</code>、<code>Firefox >= 128</code>）。" },
+  { label: 'p', content: "<code>lit</code>（Lit 3，见 <code>package.json</code> 的 <code>peerDependencies</code>）是必需的 peer dependency。如果项目尚未安装，请同时安装 <code>lit</code>。<code>@greypan/web-ui</code> 基于 Lit 3 与 ES2021 构建，运行环境需要支持 Custom Elements v1 与 Shadow DOM v1（<code>Chrome >= 111</code>、<code>Edge >= 111</code>、<code>Safari / iOS >= 16.4</code>、<code>Firefox >= 128</code>）。" },
   { label: 'p', content: "推荐升级到最新版本的 React 或 Vue，因为新版框架对 Web Component 的原生支持更好。React 19 与 Vue 3.5 及以上版本可直接绑定 custom element 的属性与事件，并匹配本包内置的 TypeScript 类型定义；React 16.8 到 18 与 Vue 3.0 到 3.4 也可通过 wrapper、<code>ref</code> 绑定或 <code>.prop</code> 修饰符接入。" },
   { label: 'h2', id: 'section-4', content: "如何使用" },
   { label: 'p', content: "组件是原生 custom element。使用标签前，先导入组件模块完成注册。可以在应用入口注册全部组件：" },
@@ -153,7 +153,106 @@ const meta = [
   { label: 'codeblock', content: "<pre class=\"shiki shiki-themes github-light github-dark mdm-code\" style=\"--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e\" tabindex=\"0\"><code><span class=\"line\"><span class=\"line-number\">1</span><span style=\"--shiki-light:#6F42C1;--shiki-dark:#B392F0\">bun</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> add</span><span style=\"--shiki-light:#005CC5;--shiki-dark:#79B8FF\"> -D</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> @greypan/unplugin-web-components</span></span></code></pre>", lang: "bun", path: './codeblock/96e376410027.bun' },
   { label: 'codeblock', content: "<pre class=\"shiki shiki-themes github-light github-dark mdm-code\" style=\"--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e\" tabindex=\"0\"><code><span class=\"line\"><span class=\"line-number\">1</span><span style=\"--shiki-light:#6F42C1;--shiki-dark:#B392F0\">yarn</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> add</span><span style=\"--shiki-light:#005CC5;--shiki-dark:#79B8FF\"> -D</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> @greypan/unplugin-web-components</span></span></code></pre>", lang: "yarn", path: './codeblock/894c18b8f858.yarn' },
   { label: 'codeblock', content: "<pre class=\"shiki shiki-themes github-light github-dark mdm-code\" style=\"--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e\" tabindex=\"0\"><code><span class=\"line\"><span class=\"line-number\">1</span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">import</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\"> unpluginWebComponents </span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">from</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> '@greypan/unplugin-web-components/vite'</span></span>\n<span class=\"line\"><span class=\"line-number\">2</span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">import</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\"> { webUiOptimizeDeps } </span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">from</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> '@greypan/web-ui/vite'</span></span>\n<span class=\"line\"><span class=\"line-number\">3</span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">import</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\"> vue </span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">from</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> '@vitejs/plugin-vue'</span></span>\n<span class=\"line\"><span class=\"line-number\">4</span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">import</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\"> { defineConfig } </span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">from</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> 'vite'</span></span>\n<span class=\"line\"><span class=\"line-number\">5</span></span>\n<span class=\"line\"><span class=\"line-number\">6</span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">export</span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\"> default</span><span style=\"--shiki-light:#6F42C1;--shiki-dark:#B392F0\"> defineConfig</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\">({</span></span>\n<span class=\"line\"><span class=\"line-number\">7</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\">  optimizeDeps: { include: [</span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">...</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\">webUiOptimizeDeps] },</span></span>\n<span class=\"line\"><span class=\"line-number\">8</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\">  plugins: [</span></span>\n<span class=\"line\"><span class=\"line-number\">9</span><span style=\"--shiki-light:#6F42C1;--shiki-dark:#B392F0\">    vue</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\">({ template: { compilerOptions: { </span><span style=\"--shiki-light:#6F42C1;--shiki-dark:#B392F0\">isCustomElement</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\">: </span><span style=\"--shiki-light:#E36209;--shiki-dark:#FFAB70\">tag</span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\"> =></span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\"> tag.</span><span style=\"--shiki-light:#6F42C1;--shiki-dark:#B392F0\">startsWith</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\">(</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\">'web-ui-'</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\">) } } }),</span></span>\n<span class=\"line\"><span class=\"line-number\">10</span><span style=\"--shiki-light:#6F42C1;--shiki-dark:#B392F0\">    unpluginWebComponents</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\">({ tagPrefix: </span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\">'web-ui'</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\">, packageName: </span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\">'@greypan/web-ui'</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\">, sideEffects: </span><span style=\"--shiki-light:#005CC5;--shiki-dark:#79B8FF\">true</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\"> })</span></span>\n<span class=\"line\"><span class=\"line-number\">11</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\">  ]</span></span>\n<span class=\"line\"><span class=\"line-number\">12</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\">})</span></span></code></pre>", lang: "ts", path: './codeblock/1e961df90364.ts' },
-  { label: 'p', content: "组件的属性、事件及完整示例见对应文档，例如 <a href=\"./docs/button.CN.md\">Button</a> 和 <a href=\"./docs/input.CN.md\">Input</a>。" }
+  { label: 'p', content: "组件的属性、事件及完整示例见对应文档，例如 <a href=\"./docs/button.CN.md\">Button</a> 和 <a href=\"./docs/input.CN.md\">Input</a>。" },
+  { label: 'h2', id: 'section-14', content: "Classes" },
+  { label: 'p', content: "在应用入口引入一次 <code>@greypan/web-ui/classes.css</code>，即可在任意容器上使用共享样式工具类：" },
+  { label: 'codeblock', content: "<pre class=\"shiki shiki-themes github-light github-dark mdm-code\" style=\"--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e\" tabindex=\"0\"><code><span class=\"line\"><span class=\"line-number\">1</span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">import</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> '@greypan/web-ui/classes.css'</span></span></code></pre>", lang: "ts", path: './codeblock/e9245c891471.ts' },
+  {
+    label: 'ul',
+    children: [
+    { label: 'li', content: "<strong><code>.wui-glass</code></strong>：毛玻璃表面样式，自带背景模糊、饱和度增强与内高光描边；可通过 <code>--wui-glass-blur</code>（<code>8px</code>）、<code>--wui-glass-saturation</code>（<code>160%</code>）、<code>--wui-glass-brightness</code>（<code>1.06</code>）与 <code>--wui-glass-shadow</code> 调整。" },
+    { label: 'li', content: "<strong><code>.wui-glow</code></strong>：纯 CSS 双段渐进羽化晕染背景层。单独使用 <code>.wui-glow</code> 为中心径向扩散，搭配 <code>.wui-glow-bottom</code>、<code>.wui-glow-top</code>、<code>.wui-glow-left</code> 或 <code>.wui-glow-right</code> 可沿对应边缘单向扩散。" },
+    { label: 'li', content: "<strong><code>.wui-no-select</code> / <code>.wui-selectable</code></strong>：零特异性（<code>:where()</code>）选中控制类，成对声明 <code>user-select</code> 与 <code>-webkit-touch-callout</code>，便于在禁用控件区选中的同时允许子级正文恢复复制。" }
+    ]
+  },
+  { label: 'h3', id: 'section-15', content: "Glow Token 表" },
+  {
+    label: 'table',
+    children: [
+    {
+      label: 'tr',
+      children: [
+      { label: 'th', content: "Token" },
+      { label: 'th', content: "说明" },
+      { label: 'th', content: "默认值" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-glow-gradient</code>" },
+      { label: 'td', content: "完整 <code>background-image</code> 值；设为 <code>none</code> 仅保留双段模糊" },
+      { label: 'td', content: "径向或方向色罩渐变" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-glow-direction</code>" },
+      { label: 'td', content: "方向修饰类下色罩与模糊遮罩共用的渐变方向" },
+      { label: 'td', content: "修饰类默认值（<code>to bottom</code> / <code>to top</code> / <code>to right</code> / <code>to left</code>）" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-glow-gradient-direction</code>" },
+      { label: 'td', content: "仅覆盖色罩 <code>linear-gradient</code> 的方向（优先级高于 <code>--wui-glow-direction</code>）" },
+      { label: 'td', content: "<code>--wui-glow-direction</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-glow-inset</code>" },
+      { label: 'td', content: "晕染层相对宿主盒子的 <code>inset</code>" },
+      { label: 'td', content: "按 <code>--wui-glow-overhang</code> 向外探出" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-glow-color</code>" },
+      { label: 'td', content: "色罩渐变起点色" },
+      { label: 'td', content: "<code>--wui-color-page</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-glow-blur</code>" },
+      { label: 'td', content: "<code>backdrop-filter</code> 主模糊半径（外缘轻模糊按 <code>0.35×</code> 跟随）；设为 <code>0px</code> 关闭模糊" },
+      { label: 'td', content: "<code>8px</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-glow-overhang</code>" },
+      { label: 'td', content: "晕染层向盒外探出的距离" },
+      { label: 'td', content: "<code>28px</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-glow-fade</code>" },
+      { label: 'td', content: "方向模式下模糊从全强度衰减至 0 的总长度（应不小于 <code>--wui-glow-overhang</code>）" },
+      { label: 'td', content: "<code>56px</code>" }
+      ]
+    }
+    ]
+  },
+  { label: 'h2', id: 'section-16', content: "其他导出入口" },
+  {
+    label: 'ul',
+    children: [
+    { label: 'li', content: "<strong><code>@greypan/web-ui/icons</code></strong>：导出内置图标定义与 <code>iconGallery</code> 元数据，供 <code>&lt;web-ui-icon></code> 使用。" },
+    { label: 'li', content: "<strong><code>@greypan/web-ui/expanding-field</code></strong>：导出 <code>bindExpandingField</code>，用于协调工具条展开式搜索框或筛选框的收起与焦点归还。" }
+    ]
+  },
+  { label: 'h2', id: 'section-17', content: "License" },
+  { label: 'p', content: "MIT" }
 ]
 
 export default meta

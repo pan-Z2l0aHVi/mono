@@ -8,7 +8,7 @@ const meta = [
   {
     label: 'blockquote',
     children: [
-    { label: 'p', content: "零框架依赖的浏览器工具库，提供命名空间存储、可组合埋点上报、环境检测、DOM 指标、文件处理、剪贴板、DOM 事件封装与同文档历史导航跟踪。" }
+    { label: 'p', content: "零框架依赖的浏览器工具库，提供命名空间存储、可组合埋点上报、环境检测、DOM 指标、文件处理、剪贴板与同文档历史导航跟踪。" }
     ]
   },
   { label: 'p', content: "<a href=\"./README.md\">English</a> | 简体中文" },

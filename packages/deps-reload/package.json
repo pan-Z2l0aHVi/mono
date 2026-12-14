@@ -41,7 +41,8 @@
     "./webpack": {
       "types": "./dist/webpack.d.mts",
       "import": "./dist/webpack.mjs"
-    }
+    },
+    "./package.json": "./package.json"
   },
   "sideEffects": false,
   "publishConfig": {
@@ -53,7 +54,7 @@
     "test": "vp test run"
   },
   "dependencies": {
-    "@greypan/js-kit": "workspace:*",
+    "@greypan/js-kit": "workspace:^",
     "unplugin": "catalog:"
   },
   "devDependencies": {
@@ -64,8 +65,8 @@
     "webpack": "catalog:"
   },
   "peerDependencies": {
-    "vite": "catalog:",
-    "webpack": "catalog:"
+    "vite": ">=6.0.0",
+    "webpack": "^5.0.0"
   },
   "peerDependenciesMeta": {
     "vite": {

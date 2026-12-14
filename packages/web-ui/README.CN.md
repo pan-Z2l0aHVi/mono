@@ -35,7 +35,7 @@ bun add @greypan/web-ui
 yarn add @greypan/web-ui
 ```
 
-`lit`（Lit 3，见 `package.json` 的 `peerDependencies`）是必需的 peer dependency。如果项目尚未安装，请同时安装 `lit`。`@greypan/web-ui` 基于 Lit 3 与 ES2021 构建，运行环境需要支持 Custom Elements v1 与 Shadow DOM v1（`Chrome >= 111`、`Edge >= 111`、`Safari >= 16.4`、`Firefox >= 128`）。
+`lit`（Lit 3，见 `package.json` 的 `peerDependencies`）是必需的 peer dependency。如果项目尚未安装，请同时安装 `lit`。`@greypan/web-ui` 基于 Lit 3 与 ES2021 构建，运行环境需要支持 Custom Elements v1 与 Shadow DOM v1（`Chrome >= 111`、`Edge >= 111`、`Safari / iOS >= 16.4`、`Firefox >= 128`）。
 
 推荐升级到最新版本的 React 或 Vue，因为新版框架对 Web Component 的原生支持更好。React 19 与 Vue 3.5 及以上版本可直接绑定 custom element 的属性与事件，并匹配本包内置的 TypeScript 类型定义；React 16.8 到 18 与 Vue 3.0 到 3.4 也可通过 wrapper、`ref` 绑定或 `.prop` 修饰符接入。
 
@@ -306,3 +306,37 @@ export default defineConfig({
 ```
 
 组件的属性、事件及完整示例见对应文档，例如 [Button](./docs/button.CN.md) 和 [Input](./docs/input.CN.md)。
+
+## Classes
+
+在应用入口引入一次 `@greypan/web-ui/classes.css`，即可在任意容器上使用共享样式工具类：
+
+```ts
+import '@greypan/web-ui/classes.css'
+```
+
+- **`.wui-glass`**：毛玻璃表面样式，自带背景模糊、饱和度增强与内高光描边；可通过 `--wui-glass-blur`（`8px`）、`--wui-glass-saturation`（`160%`）、`--wui-glass-brightness`（`1.06`）与 `--wui-glass-shadow` 调整。
+- **`.wui-glow`**：纯 CSS 双段渐进羽化晕染背景层。单独使用 `.wui-glow` 为中心径向扩散，搭配 `.wui-glow-bottom`、`.wui-glow-top`、`.wui-glow-left` 或 `.wui-glow-right` 可沿对应边缘单向扩散。
+- **`.wui-no-select` / `.wui-selectable`**：零特异性（`:where()`）选中控制类，成对声明 `user-select` 与 `-webkit-touch-callout`，便于在禁用控件区选中的同时允许子级正文恢复复制。
+
+### Glow Token 表
+
+| Token                           | 说明                                                                           | 默认值                                                          |
+| ------------------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| `--wui-glow-gradient`           | 完整 `background-image` 值；设为 `none` 仅保留双段模糊                         | 径向或方向色罩渐变                                              |
+| `--wui-glow-direction`          | 方向修饰类下色罩与模糊遮罩共用的渐变方向                                       | 修饰类默认值（`to bottom` / `to top` / `to right` / `to left`） |
+| `--wui-glow-gradient-direction` | 仅覆盖色罩 `linear-gradient` 的方向（优先级高于 `--wui-glow-direction`）       | `--wui-glow-direction`                                          |
+| `--wui-glow-inset`              | 晕染层相对宿主盒子的 `inset`                                                   | 按 `--wui-glow-overhang` 向外探出                               |
+| `--wui-glow-color`              | 色罩渐变起点色                                                                 | `--wui-color-page`                                              |
+| `--wui-glow-blur`               | `backdrop-filter` 主模糊半径（外缘轻模糊按 `0.35×` 跟随）；设为 `0px` 关闭模糊 | `8px`                                                           |
+| `--wui-glow-overhang`           | 晕染层向盒外探出的距离                                                         | `28px`                                                          |
+| `--wui-glow-fade`               | 方向模式下模糊从全强度衰减至 0 的总长度（应不小于 `--wui-glow-overhang`）      | `56px`                                                          |
+
+## 其他导出入口
+
+- **`@greypan/web-ui/icons`**：导出内置图标定义与 `iconGallery` 元数据，供 `<web-ui-icon>` 使用。
+- **`@greypan/web-ui/expanding-field`**：导出 `bindExpandingField`，用于协调工具条展开式搜索框或筛选框的收起与焦点归还。
+
+## License
+
+MIT

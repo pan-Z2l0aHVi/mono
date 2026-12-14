@@ -8,7 +8,7 @@ const meta = [
   {
     label: 'blockquote',
     children: [
-    { label: 'p', content: "Framework-free browser utilities for namespaced storage, composable telemetry tracking, environment detection, DOM metrics, file handling, clipboard, DOM events, and same-document history navigation." }
+    { label: 'p', content: "Framework-free browser utilities for namespaced storage, composable telemetry tracking, environment detection, DOM metrics, file handling, clipboard, and same-document history navigation." }
     ]
   },
   { label: 'p', content: "English | <a href=\"./README.CN.md\">简体中文</a>" },
