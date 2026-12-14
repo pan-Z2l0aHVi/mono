@@ -3,6 +3,7 @@ package nativethumb
 import (
 	"context"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -23,6 +24,7 @@ type nativeWorkerPool struct {
 	closed  bool
 	jobs    chan nativeWorkerJob
 	wg      sync.WaitGroup
+	active  atomic.Int32
 }
 
 type nativeWorkerJob struct {
@@ -54,12 +56,14 @@ func (p *nativeWorkerPool) ensureWorker() {
 		return
 	}
 	p.started++
+	p.active.Add(1)
 	p.wg.Add(1)
 	go p.runWorker()
 }
 
 func (p *nativeWorkerPool) runWorker() {
 	defer p.wg.Done()
+	defer p.active.Add(-1)
 	if p.onInit != nil {
 		if cleanup := p.onInit(); cleanup != nil {
 			defer cleanup()
@@ -144,20 +148,18 @@ func (p *nativeWorkerPool) Close(drainTimeout time.Duration) bool {
 	close(p.jobs)
 	p.mu.Unlock()
 
+	if p.active.Load() == 0 {
+		return true
+	}
+	if drainTimeout <= 0 {
+		return false
+	}
+
 	drained := make(chan struct{})
 	go func() {
 		p.wg.Wait()
 		close(drained)
 	}()
-
-	if drainTimeout <= 0 {
-		select {
-		case <-drained:
-			return true
-		default:
-			return false
-		}
-	}
 	timer := time.NewTimer(drainTimeout)
 	defer timer.Stop()
 	select {

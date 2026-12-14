@@ -65,6 +65,10 @@ func TestNativeWorkerPoolCloseDrainsWithinBudgetAndRejectsNew(t *testing.T) {
 }
 
 func TestNativeWorkerPoolCloseZeroTimeoutDoesNotBlock(t *testing.T) {
+	if drained := newNativeWorkerPool(1, nil).Close(0); !drained {
+		t.Fatal("expected Close(0) on idle pool with no active workers to return true")
+	}
+
 	block := make(chan struct{})
 	pool := newNativeWorkerPool(1, nil)
 

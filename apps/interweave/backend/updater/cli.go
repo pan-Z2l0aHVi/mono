@@ -41,22 +41,33 @@ type WatchdogRelaunchArgs struct {
 	DoneFile     string
 }
 
+func matchSubcommand(args []string) (string, bool) {
+	if len(args) < 2 {
+		return "", false
+	}
+	switch args[1] {
+	case SubcommandApplyUpdate, SubcommandWatchdogRelaunch:
+		return args[1], true
+	default:
+		return "", false
+	}
+}
+
 // IsSubcommand 判断命令行参数是否指向更新器内部自举/守望子命令。
 func IsSubcommand(args []string) bool {
-	if len(args) < 2 {
-		return false
-	}
-	return args[1] == SubcommandApplyUpdate || args[1] == SubcommandWatchdogRelaunch
+	_, ok := matchSubcommand(args)
+	return ok
 }
 
 // HandleSubcommand 在 main() 最顶部检查 os.Args[1] 是否为更新器内部子命令。
 // 若命中，执行对应逻辑并返回 (true, exitCode)，调用方应立即 os.Exit(exitCode)；
 // 若未命中，返回 (false, 0) 继续正常启动 Wails 桌面应用。
 func HandleSubcommand(args []string) (handled bool, exitCode int) {
-	if len(args) < 2 {
+	cmd, ok := matchSubcommand(args)
+	if !ok {
 		return false, 0
 	}
-	switch args[1] {
+	switch cmd {
 	case SubcommandApplyUpdate:
 		parsed, err := parseApplyUpdateArgs(args[2:])
 		if err != nil {

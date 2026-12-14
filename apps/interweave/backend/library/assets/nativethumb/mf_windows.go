@@ -126,13 +126,17 @@ var (
 )
 
 var (
-	mfInitMu  sync.Mutex
-	mfStarted bool
+	mfInitMu       sync.Mutex
+	mfStarted      bool
+	mfShuttingDown bool
 )
 
 func ensureMFStarted() error {
 	mfInitMu.Lock()
 	defer mfInitMu.Unlock()
+	if mfShuttingDown {
+		return ErrClosed
+	}
 	if mfStarted {
 		return nil
 	}
@@ -155,15 +159,21 @@ func shutdownMFIfStarted(timeout time.Duration) {
 		return
 	}
 	mfInitMu.Lock()
-	if !mfStarted {
+	if !mfStarted || mfShuttingDown {
 		mfInitMu.Unlock()
 		return
 	}
 	mfStarted = false
+	mfShuttingDown = true
 	mfInitMu.Unlock()
 	done := make(chan struct{})
 	go func() {
-		defer close(done)
+		defer func() {
+			mfInitMu.Lock()
+			mfShuttingDown = false
+			mfInitMu.Unlock()
+			close(done)
+		}()
 		runtime.LockOSThread()
 		defer runtime.UnlockOSThread()
 		usedRo := false
