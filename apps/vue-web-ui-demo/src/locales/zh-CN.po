@@ -461,13 +461,11 @@ msgid "危险按钮"
 msgstr "危险按钮"
 
 #: src/pages/components/index.vue
-msgid "玻璃按钮"
-msgstr "玻璃按钮"
-
-#: src/pages/components/index.vue
 msgid "加载中"
 msgstr "加载中"
 
+#: src/pages/components/index.vue
+#: src/pages/components/index.vue
 #: src/pages/components/index.vue
 #: src/pages/components/index.vue
 #: src/pages/components/index.vue
@@ -482,6 +480,7 @@ msgstr "新增"
 msgid "左"
 msgstr "左"
 
+#: src/pages/components/index.vue
 #: src/pages/components/index.vue
 msgid "中"
 msgstr "中"
@@ -565,10 +564,6 @@ msgstr "周"
 #: src/pages/components/index.vue
 msgid "月"
 msgstr "月"
-
-#: src/pages/components/index.vue
-msgid "折叠面板"
-msgstr "折叠面板"
 
 #: src/pages/components/index.vue
 msgid "可展开内容区域"
@@ -684,10 +679,126 @@ msgstr "抖动"
 msgid "进度 35%"
 msgstr "进度 35%"
 
-#: src/pages/components/index.vue
-msgid "进度 82%"
-msgstr "进度 82%"
-
 #: src/pages/home/index.vue
 msgid "查看全部组件"
 msgstr "查看全部组件"
+
+#: src/pages/components/index.vue
+msgid "默认按钮"
+msgstr "默认按钮"
+
+#: src/pages/components/index.vue
+msgid "幽灵输入"
+msgstr "幽灵输入"
+
+#: src/pages/components/index.vue
+msgid "次要多行"
+msgstr "次要多行"
+
+#: src/pages/components/index.vue
+msgid "幽灵多行"
+msgstr "幽灵多行"
+
+#: src/pages/components/index.vue
+msgid "次要选择"
+msgstr "次要选择"
+
+#: src/pages/components/index.vue
+msgid "幽灵选择"
+msgstr "幽灵选择"
+
+#: src/pages/components/index.vue
+msgid "次要联想"
+msgstr "次要联想"
+
+#: src/pages/components/index.vue
+msgid "次要自动补全"
+msgstr "次要自动补全"
+
+#: src/pages/components/index.vue
+msgid "幽灵联想"
+msgstr "幽灵联想"
+
+#: src/pages/components/index.vue
+msgid "幽灵自动补全"
+msgstr "幽灵自动补全"
+
+#: src/pages/components/index.vue
+msgid "视图切换"
+msgstr "视图切换"
+
+#: src/pages/components/index.vue
+msgid "列表"
+msgstr "列表"
+
+#: src/pages/components/index.vue
+msgid "网格"
+msgstr "网格"
+
+#: src/pages/components/index.vue
+msgid "画廊"
+msgstr "画廊"
+
+#: src/pages/components/index.vue
+msgid "进度 68%"
+msgstr "进度 68%"
+
+#: src/pages/components/index.vue
+msgid "运动进度 82%"
+msgstr "运动进度 82%"
+
+#: src/pages/components/index.vue
+msgid "普通折叠"
+msgstr "普通折叠"
+
+#: src/pages/components/index.vue
+msgid "水平折叠"
+msgstr "水平折叠"
+
+#: src/pages/components/index.vue
+msgid "水平方向展开与右边缘渐隐预览"
+msgstr "水平方向展开与右边缘渐隐预览"
+
+#: src/pages/components/index.vue
+msgid "上"
+msgstr "上"
+
+#: src/pages/components/index.vue
+msgid "下"
+msgstr "下"
+
+#: src/pages/components/index.vue
+msgid "纵向滑块"
+msgstr "纵向滑块"
+
+#: src/pages/components/index.vue
+msgid "纵向 A"
+msgstr "纵向 A"
+
+#: src/pages/components/index.vue
+msgid "纵向 B"
+msgstr "纵向 B"
+
+#: src/pages/components/index.vue
+msgid "纵选 A"
+msgstr "纵选 A"
+
+#: src/pages/components/index.vue
+msgid "纵选 B"
+msgstr "纵选 B"
+
+#: src/pages/components/index.vue
+msgid "Peek 折叠"
+msgstr "Peek 折叠"
+
+#: src/pages/components/index.vue
+msgid "收起时保留部分可见高度，"
+msgstr "收起时保留部分可见高度，"
+
+#: src/pages/components/index.vue
+msgid "底部叠加渐隐羽化提示，"
+msgstr "底部叠加渐隐羽化提示，"
+
+#: src/pages/components/index.vue
+msgid "点击按钮即可平滑展开全部内容。"
+msgstr "点击按钮即可平滑展开全部内容。"

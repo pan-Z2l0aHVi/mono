@@ -1,8 +1,10 @@
 import type {
   WebUiButton,
+  WebUiCheckboxGroup,
   WebUiEditableText,
   WebUiInput,
   WebUiInputNumber,
+  WebUiRadioGroup,
   WebUiSegmented,
   WebUiSelect,
   WebUiSlider,
@@ -50,8 +52,16 @@ export function ComponentsOverview() {
   const [selectValue, setSelectValue] = useState('react')
   const [switchChecked, setSwitchChecked] = useState(true)
   const [sliderValue, setSliderValue] = useState(40)
+  const [verticalSliderValue, setVerticalSliderValue] = useState(65)
+  const [radioValue, setRadioValue] = useState('a')
+  const [verticalRadioValue, setVerticalRadioValue] = useState('va')
+  const [checkboxValue, setCheckboxValue] = useState<string[]>(['a'])
+  const [verticalCheckboxValue, setVerticalCheckboxValue] = useState<string[]>(['va'])
   const [segmentedValue, setSegmentedValue] = useState('day')
+  const [segmentedRaisedValue, setSegmentedRaisedValue] = useState('list')
   const [collapseOpen, setCollapseOpen] = useState(false)
+  const [collapsePeekOpen, setCollapsePeekOpen] = useState(false)
+  const [collapseHorizontalOpen, setCollapseHorizontalOpen] = useState(false)
   const [editableValue, setEditableValue] = useState<string | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -60,28 +70,28 @@ export function ComponentsOverview() {
   const shakeButtonRef = useRef<WebUiButton | null>(null)
 
   return (
-    <div data-testid="components-overview" aria-label="组件总览" className="mt-6 flex flex-wrap items-center gap-4">
-      {/* Button & ButtonGroup */}
-      <web-ui-button data-overview-component="button" variant="primary">
-        主要按钮
-      </web-ui-button>
+    <section
+      data-testid="components-overview"
+      aria-label="组件总览"
+      className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-4 pb-10"
+    >
+      {/* Button (all 5 variants + states) & ButtonGroup (horizontal) */}
+      <web-ui-button data-overview-component="button">默认按钮</web-ui-button>
+      <web-ui-button variant="primary">主要按钮</web-ui-button>
       <web-ui-button variant="secondary">次要按钮</web-ui-button>
       <web-ui-button variant="ghost">幽灵按钮</web-ui-button>
       <web-ui-button variant="danger">危险按钮</web-ui-button>
-      <web-ui-button variant="glass">玻璃按钮</web-ui-button>
       <web-ui-button variant="primary" loading>
         加载中
       </web-ui-button>
-      <web-ui-button variant="secondary" disabled>
-        禁用
-      </web-ui-button>
-      <web-ui-button variant="secondary" icon aria-label="新增">
+      <web-ui-button disabled>禁用</web-ui-button>
+      <web-ui-button icon aria-label="新增">
         <web-ui-icon icon={lucidePlus}></web-ui-icon>
       </web-ui-button>
       <web-ui-button-group>
-        <web-ui-button variant="secondary">左</web-ui-button>
-        <web-ui-button variant="secondary">中</web-ui-button>
-        <web-ui-button variant="secondary">右</web-ui-button>
+        <web-ui-button>左</web-ui-button>
+        <web-ui-button>中</web-ui-button>
+        <web-ui-button>右</web-ui-button>
       </web-ui-button-group>
 
       {/* Icon */}
@@ -94,10 +104,10 @@ export function ComponentsOverview() {
       <web-ui-icon icon={lucideHeart} size={20}></web-ui-icon>
       <web-ui-icon icon={lucideSettings} size={24}></web-ui-icon>
 
-      {/* Input */}
+      {/* Input (glass / secondary / ghost + disabled) */}
       <web-ui-input
         data-overview-component="input"
-        className="w-48"
+        className="[--wui-input-width:192px]"
         placeholder="输入文本"
         clearable
         value={inputValue}
@@ -105,20 +115,33 @@ export function ComponentsOverview() {
       >
         <web-ui-icon slot="prefix" icon={lucideSearch} size={16}></web-ui-icon>
       </web-ui-input>
-      <web-ui-input className="w-40" variant="secondary" value="只读示例" readonly></web-ui-input>
-      <web-ui-input className="w-40" variant="ghost" value="禁用输入" disabled></web-ui-input>
+      <web-ui-input className="[--wui-input-width:168px]" variant="secondary" value="次要输入" readonly></web-ui-input>
+      <web-ui-input className="[--wui-input-width:160px]" variant="ghost" placeholder="幽灵输入"></web-ui-input>
+      <web-ui-input className="[--wui-input-width:160px]" value="禁用输入" disabled></web-ui-input>
 
-      {/* Textarea */}
+      {/* Textarea (glass / secondary / ghost + disabled) */}
       <web-ui-textarea
         data-overview-component="textarea"
-        className="w-56"
+        className="[--wui-textarea-width:200px]"
         rows={2}
         placeholder="多行输入"
         clearable
       ></web-ui-textarea>
-      <web-ui-textarea className="w-48" rows={2} value="禁用多行" disabled></web-ui-textarea>
+      <web-ui-textarea
+        className="[--wui-textarea-width:184px]"
+        variant="secondary"
+        rows={2}
+        placeholder="次要多行"
+      ></web-ui-textarea>
+      <web-ui-textarea
+        className="[--wui-textarea-width:176px]"
+        variant="ghost"
+        rows={2}
+        placeholder="幽灵多行"
+      ></web-ui-textarea>
+      <web-ui-textarea className="[--wui-textarea-width:176px]" rows={2} value="禁用多行" disabled></web-ui-textarea>
 
-      {/* InputNumber */}
+      {/* InputNumber (glass / secondary / ghost + disabled) */}
       <web-ui-input-number
         data-overview-component="input-number"
         value={numberValue}
@@ -126,12 +149,14 @@ export function ComponentsOverview() {
         max={20}
         onChange={(event: React.ChangeEvent<WebUiInputNumber>) => setNumberValue(event.currentTarget.value)}
       ></web-ui-input-number>
+      <web-ui-input-number variant="secondary" value={8} min={0} max={20}></web-ui-input-number>
+      <web-ui-input-number variant="ghost" value={12} min={0} max={20}></web-ui-input-number>
       <web-ui-input-number value={10} disabled></web-ui-input-number>
 
-      {/* Select & Option */}
+      {/* Select & Option (glass / secondary / ghost + disabled) */}
       <web-ui-select
         data-overview-component="select"
-        className="w-40"
+        className="[--wui-input-width:156px]"
         value={selectValue}
         aria-label="选择框架"
         onChange={(event: React.ChangeEvent<WebUiSelect>) => setSelectValue(event.currentTarget.value)}
@@ -146,16 +171,38 @@ export function ComponentsOverview() {
           Lit
         </web-ui-option>
       </web-ui-select>
-      <web-ui-select className="w-36" value="lit" disabled aria-label="禁用选择">
+      <web-ui-select className="[--wui-input-width:148px]" variant="secondary" value="vue" aria-label="次要选择">
+        <web-ui-option value="react" label="React">
+          React
+        </web-ui-option>
+        <web-ui-option value="vue" label="Vue">
+          Vue
+        </web-ui-option>
+        <web-ui-option value="lit" label="Lit">
+          Lit
+        </web-ui-option>
+      </web-ui-select>
+      <web-ui-select className="[--wui-input-width:140px]" variant="ghost" value="lit" aria-label="幽灵选择">
+        <web-ui-option value="react" label="React">
+          React
+        </web-ui-option>
+        <web-ui-option value="vue" label="Vue">
+          Vue
+        </web-ui-option>
+        <web-ui-option value="lit" label="Lit">
+          Lit
+        </web-ui-option>
+      </web-ui-select>
+      <web-ui-select className="[--wui-input-width:140px]" value="lit" disabled aria-label="禁用选择">
         <web-ui-option value="lit" label="Lit">
           Lit
         </web-ui-option>
       </web-ui-select>
 
-      {/* Autocomplete */}
+      {/* Autocomplete (glass / secondary / ghost) */}
       <web-ui-autocomplete
         data-overview-component="autocomplete"
-        className="w-44"
+        className="[--wui-input-width:184px]"
         placeholder="输入联想"
         aria-label="自动补全"
       >
@@ -164,6 +211,32 @@ export function ComponentsOverview() {
         </web-ui-option>
         <web-ui-option value="Tailwind CSS" label="Tailwind CSS">
           Tailwind CSS
+        </web-ui-option>
+        <web-ui-option value="Turborepo" label="Turborepo">
+          Turborepo
+        </web-ui-option>
+      </web-ui-autocomplete>
+      <web-ui-autocomplete
+        className="[--wui-input-width:176px]"
+        variant="secondary"
+        placeholder="次要联想"
+        aria-label="次要自动补全"
+      >
+        <web-ui-option value="TypeScript" label="TypeScript">
+          TypeScript
+        </web-ui-option>
+        <web-ui-option value="Tailwind CSS" label="Tailwind CSS">
+          Tailwind CSS
+        </web-ui-option>
+      </web-ui-autocomplete>
+      <web-ui-autocomplete
+        className="[--wui-input-width:168px]"
+        variant="ghost"
+        placeholder="幽灵联想"
+        aria-label="幽灵自动补全"
+      >
+        <web-ui-option value="TypeScript" label="TypeScript">
+          TypeScript
         </web-ui-option>
         <web-ui-option value="Turborepo" label="Turborepo">
           Turborepo
@@ -180,7 +253,7 @@ export function ComponentsOverview() {
       <web-ui-switch aria-label="关闭开关"></web-ui-switch>
       <web-ui-switch checked disabled aria-label="禁用开关"></web-ui-switch>
 
-      {/* Slider */}
+      {/* Slider (horizontal) */}
       <web-ui-slider
         data-overview-component="slider"
         className="w-40"
@@ -192,29 +265,37 @@ export function ComponentsOverview() {
       ></web-ui-slider>
       <web-ui-slider className="w-32" value={70} disabled aria-label="禁用滑块"></web-ui-slider>
 
-      {/* Radio & RadioGroup */}
-      <web-ui-radio-group data-overview-component="radio" name="overview-radio" direction="horizontal">
-        <web-ui-radio value="a" checked>
-          选项 A
-        </web-ui-radio>
+      {/* Radio & RadioGroup (horizontal) */}
+      <web-ui-radio-group
+        data-overview-component="radio"
+        name="overview-radio"
+        direction="horizontal"
+        value={radioValue}
+        onChange={(event: React.ChangeEvent<WebUiRadioGroup>) => setRadioValue(event.currentTarget.value)}
+      >
+        <web-ui-radio value="a">选项 A</web-ui-radio>
         <web-ui-radio value="b">选项 B</web-ui-radio>
         <web-ui-radio value="c" disabled>
           禁用
         </web-ui-radio>
       </web-ui-radio-group>
 
-      {/* Checkbox & CheckboxGroup */}
-      <web-ui-checkbox-group data-overview-component="checkbox" name="overview-checkbox" direction="horizontal">
-        <web-ui-checkbox value="a" checked>
-          已选
-        </web-ui-checkbox>
+      {/* Checkbox & CheckboxGroup (horizontal) */}
+      <web-ui-checkbox-group
+        data-overview-component="checkbox"
+        name="overview-checkbox"
+        direction="horizontal"
+        value={checkboxValue}
+        onChange={(event: React.ChangeEvent<WebUiCheckboxGroup>) => setCheckboxValue(event.currentTarget.value)}
+      >
+        <web-ui-checkbox value="a">已选</web-ui-checkbox>
         <web-ui-checkbox value="b">未选</web-ui-checkbox>
         <web-ui-checkbox value="c" disabled>
           禁用
         </web-ui-checkbox>
       </web-ui-checkbox-group>
 
-      {/* Segmented & SegmentedTrigger */}
+      {/* Segmented & SegmentedTrigger (inset + raised) */}
       <web-ui-segmented
         data-overview-component="segmented"
         aria-label="周期切换"
@@ -225,19 +306,41 @@ export function ComponentsOverview() {
         <web-ui-segmented-trigger value="week">周</web-ui-segmented-trigger>
         <web-ui-segmented-trigger value="month">月</web-ui-segmented-trigger>
       </web-ui-segmented>
+      <web-ui-segmented
+        variant="raised"
+        aria-label="视图切换"
+        value={segmentedRaisedValue}
+        onInput={(event: React.FormEvent<WebUiSegmented>) => setSegmentedRaisedValue(event.currentTarget.value)}
+      >
+        <web-ui-segmented-trigger value="list">列表</web-ui-segmented-trigger>
+        <web-ui-segmented-trigger value="grid">网格</web-ui-segmented-trigger>
+        <web-ui-segmented-trigger value="gallery">画廊</web-ui-segmented-trigger>
+      </web-ui-segmented>
 
-      {/* Collapse */}
+      {/* Collapse (normal + horizontal peek) */}
       <web-ui-collapse
         data-overview-component="collapse"
-        className="w-52"
+        className="w-36"
         open={collapseOpen}
         onopen-change={(event: CustomEvent<{ open: boolean }>) => setCollapseOpen(event.detail.open)}
       >
-        <web-ui-button variant="secondary" full>
-          折叠面板
-        </web-ui-button>
+        <web-ui-button full>普通折叠</web-ui-button>
         <div slot="content" className="px-3 py-2 text-sm text-(--wui-color-text-secondary)">
           可展开内容区域
+        </div>
+      </web-ui-collapse>
+      <web-ui-collapse
+        horizontal
+        peek="88px"
+        className="flex max-w-full items-center gap-2"
+        open={collapseHorizontalOpen}
+        onopen-change={(event: CustomEvent<{ open: boolean }>) => setCollapseHorizontalOpen(event.detail.open)}
+      >
+        <web-ui-button className="flex-none">水平折叠</web-ui-button>
+        <div slot="content" className="min-w-0">
+          <div className="w-52 px-2 py-1 text-sm whitespace-nowrap text-(--wui-color-text-secondary)">
+            水平方向展开与右边缘渐隐预览
+          </div>
         </div>
       </web-ui-collapse>
 
@@ -249,9 +352,6 @@ export function ComponentsOverview() {
         onChange={(event: React.ChangeEvent<WebUiEditableText>) => setEditableValue(event.currentTarget.value)}
       ></web-ui-editable-text>
 
-      {/* Empty */}
-      <web-ui-empty data-overview-component="empty" title="暂无数据"></web-ui-empty>
-
       {/* GroupedText */}
       <web-ui-grouped-text
         data-overview-component="grouped-text"
@@ -260,10 +360,73 @@ export function ComponentsOverview() {
         groups="card"
       ></web-ui-grouped-text>
 
+      {/* Vertical-axis band: vertical ButtonGroup, Slider, RadioGroup, CheckboxGroup, Collapse peek, Empty */}
+      <web-ui-button-group direction="vertical">
+        <web-ui-button>上</web-ui-button>
+        <web-ui-button>中</web-ui-button>
+        <web-ui-button>下</web-ui-button>
+      </web-ui-button-group>
+
+      <web-ui-slider
+        vertical
+        className="[--wui-slider-vertical-height:92px]"
+        value={verticalSliderValue}
+        min={0}
+        max={100}
+        aria-label="纵向滑块"
+        onInput={(event: React.FormEvent<WebUiSlider>) => setVerticalSliderValue(event.currentTarget.value)}
+      ></web-ui-slider>
+
+      <web-ui-radio-group
+        name="overview-radio-vertical"
+        direction="vertical"
+        value={verticalRadioValue}
+        onChange={(event: React.ChangeEvent<WebUiRadioGroup>) => setVerticalRadioValue(event.currentTarget.value)}
+      >
+        <web-ui-radio value="va">纵向 A</web-ui-radio>
+        <web-ui-radio value="vb">纵向 B</web-ui-radio>
+        <web-ui-radio value="vc" disabled>
+          禁用
+        </web-ui-radio>
+      </web-ui-radio-group>
+
+      <web-ui-checkbox-group
+        name="overview-checkbox-vertical"
+        direction="vertical"
+        value={verticalCheckboxValue}
+        onChange={(event: React.ChangeEvent<WebUiCheckboxGroup>) => setVerticalCheckboxValue(event.currentTarget.value)}
+      >
+        <web-ui-checkbox value="va">纵选 A</web-ui-checkbox>
+        <web-ui-checkbox value="vb">纵选 B</web-ui-checkbox>
+        <web-ui-checkbox value="vc" disabled>
+          禁用
+        </web-ui-checkbox>
+      </web-ui-checkbox-group>
+
+      <web-ui-collapse
+        peek="56px"
+        className="w-44"
+        open={collapsePeekOpen}
+        onopen-change={(event: CustomEvent<{ open: boolean }>) => setCollapsePeekOpen(event.detail.open)}
+      >
+        <web-ui-button full>Peek 折叠</web-ui-button>
+        <div slot="content" className="space-y-1 px-3 py-2 text-xs leading-relaxed text-(--wui-color-text-secondary)">
+          <p className="m-0">收起时保留部分可见高度，</p>
+          <p className="m-0">底部叠加渐隐羽化提示，</p>
+          <p className="m-0">点击按钮即可平滑展开全部内容。</p>
+        </div>
+      </web-ui-collapse>
+
+      <web-ui-empty
+        data-overview-component="empty"
+        className="[--wui-empty-icon-size:28px] [--wui-empty-min-height:auto] [--wui-empty-padding:8px_12px]"
+        title="暂无数据"
+      ></web-ui-empty>
+
       {/* MiddleEllipsis */}
       <web-ui-middle-ellipsis
         data-overview-component="middle-ellipsis"
-        className="w-44 text-sm"
+        className="w-48 text-sm"
         text={ELLIPSIS_TEXT}
       ></web-ui-middle-ellipsis>
 
@@ -291,23 +454,24 @@ export function ComponentsOverview() {
         </web-ui-svg-draw-lines>
       </button>
 
-      {/* Avatar */}
+      {/* Avatar (circle image / initials / square fallback) */}
       <web-ui-avatar data-overview-component="avatar" src={AVATAR_SVG} alt="Grey" size={36}></web-ui-avatar>
-      <web-ui-avatar alt="Web UI" size={36}></web-ui-avatar>
+      <web-ui-avatar name="Grey Pan" size={36}></web-ui-avatar>
+      <web-ui-avatar shape="square" alt="Web UI" size={36}></web-ui-avatar>
 
       {/* Badge */}
-      <web-ui-badge data-overview-component="badge" count={5}>
-        <web-ui-button variant="secondary">消息</web-ui-button>
+      <web-ui-badge data-overview-component="badge" className="mr-2" count={5}>
+        <web-ui-button>消息</web-ui-button>
       </web-ui-badge>
-      <web-ui-badge count={99}>
+      <web-ui-badge className="mr-2" count={99}>
         <web-ui-icon icon={lucideBell} size={22}></web-ui-icon>
       </web-ui-badge>
-      <web-ui-badge dot>
+      <web-ui-badge className="mr-1" dot>
         <web-ui-avatar src={AVATAR_SVG} alt="Grey" size={32}></web-ui-avatar>
       </web-ui-badge>
 
       {/* Dialog */}
-      <web-ui-button data-testid="overview-dialog-trigger" variant="secondary" onClick={() => setDialogOpen(true)}>
+      <web-ui-button data-testid="overview-dialog-trigger" onClick={() => setDialogOpen(true)}>
         对话框
       </web-ui-button>
       <web-ui-dialog
@@ -317,7 +481,7 @@ export function ComponentsOverview() {
         onopen-change={(event: CustomEvent<{ open: boolean }>) => setDialogOpen(event.detail.open)}
       >
         <p className="m-0 text-sm">这是一条用于视觉与交互自检的对话框示例。</p>
-        <web-ui-button slot="footer" full variant="secondary" onClick={() => setDialogOpen(false)}>
+        <web-ui-button slot="footer" full onClick={() => setDialogOpen(false)}>
           取消
         </web-ui-button>
         <web-ui-button slot="footer" full variant="primary" onClick={() => setDialogOpen(false)}>
@@ -326,9 +490,7 @@ export function ComponentsOverview() {
       </web-ui-dialog>
 
       {/* Drawer */}
-      <web-ui-button variant="secondary" onClick={() => setDrawerOpen(true)}>
-        抽屉
-      </web-ui-button>
+      <web-ui-button onClick={() => setDrawerOpen(true)}>抽屉</web-ui-button>
       <web-ui-drawer
         data-overview-component="drawer"
         open={drawerOpen}
@@ -337,14 +499,14 @@ export function ComponentsOverview() {
         onopen-change={(event: CustomEvent<{ open: boolean }>) => setDrawerOpen(event.detail.open)}
       >
         <p className="m-0 text-sm">侧滑抽屉内容区域。</p>
-        <web-ui-button slot="footer" full variant="secondary" onClick={() => setDrawerOpen(false)}>
+        <web-ui-button slot="footer" full onClick={() => setDrawerOpen(false)}>
           关闭
         </web-ui-button>
       </web-ui-drawer>
 
       {/* Tooltip */}
       <web-ui-tooltip data-overview-component="tooltip" content="悬停文字提示" portal>
-        <web-ui-button variant="secondary">
+        <web-ui-button>
           <web-ui-icon slot="prefix" icon={lucideInfo} size={15}></web-ui-icon>
           <span>提示</span>
         </web-ui-button>
@@ -352,17 +514,13 @@ export function ComponentsOverview() {
 
       {/* Popover */}
       <web-ui-popover data-overview-component="popover">
-        <web-ui-button slot="trigger" variant="secondary">
-          弹出层
-        </web-ui-button>
+        <web-ui-button slot="trigger">弹出层</web-ui-button>
         <div className="text-sm">轻量富内容弹出层</div>
       </web-ui-popover>
 
       {/* Dropdown + DropdownHeader / DropdownItem / DropdownDivider */}
       <web-ui-dropdown data-overview-component="dropdown">
-        <web-ui-button slot="trigger" variant="secondary">
-          下拉菜单
-        </web-ui-button>
+        <web-ui-button slot="trigger">下拉菜单</web-ui-button>
         <web-ui-dropdown-header>操作</web-ui-dropdown-header>
         <web-ui-dropdown-item>
           <web-ui-icon slot="prefix" icon={lucidePencil} size={14}></web-ui-icon>
@@ -398,7 +556,6 @@ export function ComponentsOverview() {
       {/* Toast */}
       <web-ui-button
         data-overview-component="toast"
-        variant="secondary"
         onClick={() => toast.success('操作成功', { message: '全局通知已触发' })}
       >
         <web-ui-icon slot="prefix" icon={lucideCheck} size={15}></web-ui-icon>
@@ -406,11 +563,7 @@ export function ComponentsOverview() {
       </web-ui-button>
 
       {/* ImagePreview */}
-      <web-ui-button
-        data-overview-component="image-preview"
-        variant="secondary"
-        onClick={() => imagePreview({ images: PREVIEW_IMAGES })}
-      >
+      <web-ui-button data-overview-component="image-preview" onClick={() => imagePreview({ images: PREVIEW_IMAGES })}>
         <web-ui-icon slot="prefix" icon={lucideImage} size={15}></web-ui-icon>
         <span>图片预览</span>
       </web-ui-button>
@@ -419,7 +572,6 @@ export function ComponentsOverview() {
       <web-ui-button
         ref={shakeButtonRef}
         data-overview-component="shake"
-        variant="secondary"
         onClick={() => shake(shakeButtonRef.current ?? undefined)}
       >
         抖动
@@ -430,14 +582,15 @@ export function ComponentsOverview() {
       <web-ui-spinner size={24}></web-ui-spinner>
       <web-ui-spinner size={32}></web-ui-spinner>
 
-      {/* Progress */}
+      {/* Progress (default / show-value / sport) */}
       <web-ui-progress
         data-overview-component="progress"
         className="w-36"
         value={35}
         aria-label="进度 35%"
       ></web-ui-progress>
-      <web-ui-progress className="w-36" value={82} aria-label="进度 82%"></web-ui-progress>
-    </div>
+      <web-ui-progress className="w-40" value={68} show-value aria-label="进度 68%"></web-ui-progress>
+      <web-ui-progress className="w-36" value={82} sport aria-label="运动进度 82%"></web-ui-progress>
+    </section>
   )
 }
