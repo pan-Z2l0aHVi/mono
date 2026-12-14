@@ -32,12 +32,14 @@ msgstr "Failed to save settings"
 msgid "导入失败"
 msgstr "Import failed"
 
+#: src/components/gallery/GalleryToolbar.vue
 #: src/components/library/Toolbar.vue
 #: src/components/library/Toolbar.vue
 #: src/components/library/presentation.ts
 msgid "图像"
 msgstr "Image"
 
+#: src/components/gallery/GalleryToolbar.vue
 #: src/components/library/Toolbar.vue
 #: src/components/library/Toolbar.vue
 #: src/components/library/presentation.ts
@@ -83,6 +85,7 @@ msgstr "Other"
 #: src/components/gallery/GalleryToolbar.vue
 #: src/components/gallery/GalleryToolbar.vue
 #: src/components/gallery/GalleryToolbar.vue
+#: src/components/library/ReplaceResourceDialog.vue
 #: src/components/library/ReplaceResourceDialog.vue
 #: src/components/library/Toolbar.vue
 #: src/components/library/Toolbar.vue
@@ -1448,16 +1451,19 @@ msgstr "Filter by Tags"
 msgid "排序"
 msgstr "Sort"
 
+#: src/components/gallery/GalleryToolbar.vue
 #: src/components/library/Toolbar.vue
 #: src/components/library/Toolbar.vue
 msgid "导入时间"
 msgstr "Date Added"
 
+#: src/components/gallery/GalleryToolbar.vue
 #: src/components/library/Toolbar.vue
 #: src/components/library/Toolbar.vue
 msgid "更新时间"
 msgstr "Date Updated"
 
+#: src/components/gallery/GalleryToolbar.vue
 #: src/components/library/Toolbar.vue
 #: src/components/library/Toolbar.vue
 msgid "名称"
@@ -1942,6 +1948,7 @@ msgstr "Selected files or folders will be skipped during automatic sync without 
 #: src/components/gallery/GalleryToolbar.vue
 #: src/components/gallery/GalleryToolbar.vue
 #: src/components/library/ReplaceResourceDialog.vue
+#: src/components/library/ReplaceResourceDialog.vue
 #: src/components/library/Toolbar.vue
 #: src/components/library/Toolbar.vue
 #: src/components/library/presentation.ts
@@ -2266,6 +2273,7 @@ msgid "来源筛选"
 msgstr "Filter by Source"
 
 #: src/components/gallery/GalleryAdvancedFilterDrawer.vue
+#: src/components/gallery/GalleryToolbar.vue
 msgid "全部"
 msgstr "All"
 
@@ -2520,3 +2528,11 @@ msgstr "Paste from clipboard"
 #: src/components/library/QueueResourceItem.vue
 msgid "移除待导入资源"
 msgstr "Remove pending resource"
+
+#: src/components/gallery/GalleryToolbar.vue
+msgid "音频"
+msgstr "Audio"
+
+#: src/components/gallery/GalleryToolbar.vue
+msgid "文件大小"
+msgstr "File Size"

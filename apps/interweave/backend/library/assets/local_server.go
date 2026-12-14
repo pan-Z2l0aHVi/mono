@@ -236,8 +236,9 @@ func isAllowedLocalOrigin(origin string, isProduction bool) bool {
 	host := strings.ToLower(u.Hostname())
 	port := u.Port()
 
-	// Wails Windows WebView2 生产与开发都运行在 http://wails.localhost（或 https）。
-	if (scheme == "http" || scheme == "https") && host == "wails.localhost" && port == "" {
+	// Wails Windows WebView2 运行在 http://wails.localhost（或 https）；
+	// Linux WebKitGTK 运行在 wails://wails.localhost。
+	if (scheme == "http" || scheme == "https" || scheme == "wails") && host == "wails.localhost" && port == "" {
 		return true
 	}
 	if !isProduction && scheme == "http" && (host == "localhost" || host == "127.0.0.1") {
