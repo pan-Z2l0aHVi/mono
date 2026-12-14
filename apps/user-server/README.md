@@ -23,7 +23,7 @@
    ```bash
    cp apps/user-server/.env.example apps/user-server/.env
    set -a && source apps/user-server/.env && set +a
-   pnpm exec turbo run dev --filter=@greypan/user-server
+   pnpm run dev:user-server
    ```
 
 ## 测试与 Proto 生成

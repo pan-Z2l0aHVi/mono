@@ -8,8 +8,10 @@
         "$TURBO_DEFAULT$",
         "!**/*.md",
         "!**/*.spec.ts",
+        "!**/*.spec.tsx",
         "!**/*.spec.mjs",
         "!**/*.test.ts",
+        "!**/*.test.tsx",
         "!**/*.test.mjs",
         "!**/__tests__/**",
         "$TURBO_ROOT$/packages/js-kit/docs/**",
@@ -70,9 +72,7 @@
         "$TURBO_ROOT$/packages/unplugin-web-components/README*.md",
         "$TURBO_ROOT$/packages/codeblock-sandbox/docs/**",
         "$TURBO_ROOT$/packages/codeblock-sandbox/CHANGELOG.md",
-        "$TURBO_ROOT$/packages/codeblock-sandbox/README*.md",
-        "$TURBO_ROOT$/packages/monorepo-kit/src/exec/shell-i18n-catalog.ts",
-        "$TURBO_ROOT$/packages/monorepo-kit/src/exec/exec.ts"
+        "$TURBO_ROOT$/packages/codeblock-sandbox/README*.md"
       ]
     }
   }
