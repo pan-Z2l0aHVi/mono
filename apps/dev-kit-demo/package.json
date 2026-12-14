@@ -17,6 +17,7 @@
     "@greypan/codeblock-sandbox": "workspace:*",
     "@greypan/doc-demo-kit": "workspace:*",
     "@greypan/js-kit": "workspace:*",
+    "@greypan/md-to-meta": "workspace:*",
     "@greypan/route-progress": "workspace:*",
     "@greypan/web-ui": "workspace:*",
     "@unhead/vue": "catalog:",
@@ -30,7 +31,6 @@
   },
   "devDependencies": {
     "@greypan/deps-reload": "workspace:*",
-    "@greypan/md-to-meta": "workspace:*",
     "@greypan/monorepo-kit": "workspace:*",
     "@greypan/tsconfig": "workspace:*",
     "@greypan/unplugin-web-components": "workspace:*",
