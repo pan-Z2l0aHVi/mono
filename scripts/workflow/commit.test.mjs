@@ -8,7 +8,11 @@ const repoRoot = path.resolve(import.meta.dirname, '../..')
 const commitScript = path.join(repoRoot, 'scripts', 'workflow', 'commit.sh')
 const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'greypan-commit-fixture-'))
 
-const baseEnv = { ...process.env }
+const baseEnv = {
+  ...process.env,
+  GIT_CONFIG_GLOBAL: os.devNull,
+  GIT_CONFIG_NOSYSTEM: '1'
+}
 for (const name of ['HUSKY', 'VP_GIT_HOOKS', 'VITE_GIT_HOOKS']) {
   delete baseEnv[name]
 }
