@@ -3,18 +3,9 @@ import type { Plugin } from '../core'
 type IsAny<T> = 0 extends 1 & T ? true : false
 
 type BuiltinOpaque =
-  | EventTarget
   | Date
   | RegExp
   | Error
-  | URL
-  | URLSearchParams
-  | Headers
-  | Request
-  | Response
-  | Blob
-  | AbortController
-  | AbortSignal
   | ReadonlyMap<unknown, unknown>
   | ReadonlySet<unknown>
   | WeakMap<object, unknown>
@@ -22,6 +13,7 @@ type BuiltinOpaque =
   | PromiseLike<unknown>
   | ArrayBufferView
   | ArrayBuffer
+  | { readonly addEventListener: (...args: never[]) => unknown }
 
 type OpaqueType = ((...args: never[]) => unknown) | (abstract new (...args: never[]) => unknown) | BuiltinOpaque
 
