@@ -12,8 +12,10 @@
         "!docs/**",
         "!**/*.md",
         "!**/*.spec.ts",
+        "!**/*.spec.tsx",
         "!**/*.spec.mjs",
         "!**/*.test.ts",
+        "!**/*.test.tsx",
         "!**/*.test.mjs",
         "!**/__tests__/**",
         "!**/*_test.go"
@@ -29,8 +31,10 @@
         "!docs/**",
         "!**/*.md",
         "!**/*.spec.ts",
+        "!**/*.spec.tsx",
         "!**/*.spec.mjs",
         "!**/*.test.ts",
+        "!**/*.test.tsx",
         "!**/*.test.mjs",
         "!**/__tests__/**"
       ]
