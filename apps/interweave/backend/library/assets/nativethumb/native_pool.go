@@ -133,6 +133,7 @@ func (p *nativeWorkerPool) enqueue(ctx context.Context, jobs chan nativeWorkerJo
 }
 
 // Close 停止接收新任务并在 drainTimeout 内等待已启动 worker 退出。
+// drainTimeout <= 0 表示关闭预算已耗尽，仅做非阻塞检查并立即返回，避免反向退化为无限等待。
 func (p *nativeWorkerPool) Close(drainTimeout time.Duration) bool {
 	p.mu.Lock()
 	if p.closed {
@@ -150,8 +151,12 @@ func (p *nativeWorkerPool) Close(drainTimeout time.Duration) bool {
 	}()
 
 	if drainTimeout <= 0 {
-		<-drained
-		return true
+		select {
+		case <-drained:
+			return true
+		default:
+			return false
+		}
 	}
 	timer := time.NewTimer(drainTimeout)
 	defer timer.Stop()

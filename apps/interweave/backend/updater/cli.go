@@ -4,7 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"os"
+	"log"
 	"strings"
 )
 
@@ -41,6 +41,14 @@ type WatchdogRelaunchArgs struct {
 	DoneFile     string
 }
 
+// IsSubcommand 判断命令行参数是否指向更新器内部自举/守望子命令。
+func IsSubcommand(args []string) bool {
+	if len(args) < 2 {
+		return false
+	}
+	return args[1] == SubcommandApplyUpdate || args[1] == SubcommandWatchdogRelaunch
+}
+
 // HandleSubcommand 在 main() 最顶部检查 os.Args[1] 是否为更新器内部子命令。
 // 若命中，执行对应逻辑并返回 (true, exitCode)，调用方应立即 os.Exit(exitCode)；
 // 若未命中，返回 (false, 0) 继续正常启动 Wails 桌面应用。
@@ -52,22 +60,22 @@ func HandleSubcommand(args []string) (handled bool, exitCode int) {
 	case SubcommandApplyUpdate:
 		parsed, err := parseApplyUpdateArgs(args[2:])
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "interweave updater: %v\n", err)
+			log.Printf("interweave updater: %v", err)
 			return true, 2
 		}
 		if err := runApplyUpdate(parsed); err != nil {
-			fmt.Fprintf(os.Stderr, "interweave updater: apply failed: %v\n", err)
+			log.Printf("interweave updater: apply failed: %v", err)
 			return true, 1
 		}
 		return true, 0
 	case SubcommandWatchdogRelaunch:
 		parsed, err := parseWatchdogRelaunchArgs(args[2:])
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "interweave updater: %v\n", err)
+			log.Printf("interweave updater: %v", err)
 			return true, 2
 		}
 		if err := runWatchdogRelaunch(parsed); err != nil {
-			fmt.Fprintf(os.Stderr, "interweave updater: relaunch failed: %v\n", err)
+			log.Printf("interweave updater: relaunch failed: %v", err)
 			return true, 1
 		}
 		return true, 0

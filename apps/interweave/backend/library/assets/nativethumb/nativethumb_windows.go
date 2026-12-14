@@ -25,6 +25,8 @@ const (
 	biRGB               = 0
 	// windowsNativePoolSize 与 assets 侧默认视频/缩略图并发预算（remoteVideoConcurrency=2）保持一致。
 	windowsNativePoolSize = 2
+	// maxMFShutdownTimeout 为 MFShutdown 设置严格上限，防止残留 COM/MF 工作队列阻塞 Wails 主 UI 线程。
+	maxMFShutdownTimeout = 500 * time.Millisecond
 )
 
 var (
@@ -176,6 +178,8 @@ func getWindowsMTAPool() *nativeWorkerPool {
 }
 
 func closePlatform(drainTimeout time.Duration) {
+	deadline := time.Now().Add(drainTimeout)
+
 	winPoolMu.Lock()
 	sta := winSTAPool
 	mta := winMTAPool
@@ -201,9 +205,16 @@ func closePlatform(drainTimeout time.Duration) {
 	}
 	wg.Wait()
 
-	// 仅在全部 MTA worker 正常退出后才调用 MFShutdown，防止仍在途的 Media Foundation 调用崩溃。
+	// 仅在全部 MTA worker 正常退出且仍有剩余关闭预算时才调用 MFShutdown，
+	// 并在严格上限内有界等待，防止 MFShutdown 内部死等拖死主 UI 线程。
 	if mtaDrained {
-		shutdownMFIfStarted()
+		remaining := time.Until(deadline)
+		if remaining > maxMFShutdownTimeout {
+			remaining = maxMFShutdownTimeout
+		}
+		if remaining > 0 {
+			shutdownMFIfStarted(remaining)
+		}
 	}
 }
 
