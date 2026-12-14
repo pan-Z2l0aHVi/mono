@@ -1,8 +1,5 @@
 {
   "extends": "@greypan/tsconfig/dom.json",
-  "exclude": ["src/highlight/node.ts"],
-  "include": ["src/contract.ts", "src/markdown.ts", "src/highlight/**/*", "src/browser/**/*"],
-  "compilerOptions": {
-    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo"
-  }
+  "exclude": ["src/**/__tests__/**/*", "src/highlight/node.ts"],
+  "include": ["src/contract.ts", "src/markdown.ts", "src/highlight/**/*", "src/browser/**/*"]
 }

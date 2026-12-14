@@ -48,7 +48,6 @@ catalog:
   '@testing-library/react': ^16.3.2
   # 测试专用：把 `as` / `as unknown as` 换成 fromPartial / fromAny，部分数据也能类型检查。
   '@total-typescript/shoehorn': ^0.1.2
-  '@tsconfig/node24': ^24.0.6
   '@types/jsdom': ^30.0.0
   '@types/node': ^26.6.11
   '@types/react': ^19.3.3

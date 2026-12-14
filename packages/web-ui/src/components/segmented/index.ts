@@ -125,7 +125,7 @@ export class WebUiSegmented extends FormAssociated(LitElement) {
     this._resizeObserver?.disconnect()
     this._dragGestureHandle?.destroy()
     this._dragGestureHandle = null
-    clearTimeout(this._settleTimer)
+    window.clearTimeout(this._settleTimer)
     this._settleTimer = undefined
   }
 
@@ -266,7 +266,7 @@ export class WebUiSegmented extends FormAssociated(LitElement) {
     const flight = {}
     this._settleFlight = flight
     const request = ++this._settleRequest
-    clearTimeout(this._settleTimer)
+    window.clearTimeout(this._settleTimer)
 
     const duration = triggerDuration(this)
     if (duration === 0) {
@@ -280,7 +280,7 @@ export class WebUiSegmented extends FormAssociated(LitElement) {
 
     // 已经在飞行中 → 这一趟是落定，保持落定态；否则是正常起一段过渡，先退出落定态。
     this._settling = wasFlying
-    this._settleTimer = setTimeout(() => {
+    this._settleTimer = window.setTimeout(() => {
       this._settleTimer = undefined
       // 世代号校验：窗口被后续改值重开过，旧回调不得清掉新一轮的落定态。
       if (this._settleRequest !== request || this._settleFlight !== flight) return

@@ -1,8 +1,5 @@
 {
   "extends": "@greypan/tsconfig/dom.json",
-  "exclude": ["src/**/__tests__/*", "src/vite/**/*"],
-  "include": ["src/**/*"],
-  "compilerOptions": {
-    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo"
-  }
+  "exclude": ["src/**/__tests__/**/*", "src/vite/**/*"],
+  "include": ["src/**/*"]
 }

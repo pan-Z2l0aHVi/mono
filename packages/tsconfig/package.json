@@ -8,8 +8,7 @@
     "url": "git+https://github.com/pan-Z2l0aHVi/mono.git"
   },
   "dependencies": {
-    "@vue/tsconfig": "catalog:",
-    "@tsconfig/node24": "catalog:"
+    "@vue/tsconfig": "catalog:"
   },
   "private": true
 }
