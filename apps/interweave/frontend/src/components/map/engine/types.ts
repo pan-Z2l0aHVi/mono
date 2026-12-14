@@ -46,6 +46,7 @@ export interface RenderStarSystem {
   orbitRadius: number
   initialAngle: number
   angularSpeed: number
+  coreAngularSpeed: number
   boundingRadius: number
   starIds: readonly string[]
 }
@@ -145,6 +146,7 @@ export interface WorldPoint {
 export interface EvaluatedSystemPos {
   x: number
   y: number
+  coreAngle: number
 }
 
 export interface EvaluatedCometPos {

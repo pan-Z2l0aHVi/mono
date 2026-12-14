@@ -1277,6 +1277,7 @@ export class StarSystemDTO {
     "orbit_radius": number;
     "initial_angle": number;
     "angular_speed": number;
+    "core_angular_speed": number;
     "bounding_radius": number;
     "star_ids": string[];
 
@@ -1309,6 +1310,9 @@ export class StarSystemDTO {
         if (!("angular_speed" in $$source)) {
             this["angular_speed"] = 0;
         }
+        if (!("core_angular_speed" in $$source)) {
+            this["core_angular_speed"] = 0;
+        }
         if (!("bounding_radius" in $$source)) {
             this["bounding_radius"] = 0;
         }
@@ -1323,10 +1327,10 @@ export class StarSystemDTO {
      * Creates a new StarSystemDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): StarSystemDTO {
-        const $$createField10_0 = $$createType7;
+        const $$createField11_0 = $$createType7;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("star_ids" in $$parsedSource) {
-            $$parsedSource["star_ids"] = $$createField10_0($$parsedSource["star_ids"]);
+            $$parsedSource["star_ids"] = $$createField11_0($$parsedSource["star_ids"]);
         }
         return new StarSystemDTO($$parsedSource as Partial<StarSystemDTO>);
     }

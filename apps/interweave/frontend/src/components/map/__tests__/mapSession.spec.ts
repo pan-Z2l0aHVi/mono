@@ -23,6 +23,7 @@ function makeUniverse(overrides?: Partial<UniverseDTO>): UniverseDTO {
         orbit_radius: 100,
         initial_angle: 0,
         angular_speed: -0.008,
+        core_angular_speed: 0.02,
         bounding_radius: 260,
         star_ids: ['tag-a', 'tag-b']
       }

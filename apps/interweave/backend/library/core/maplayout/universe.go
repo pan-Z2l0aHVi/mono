@@ -100,17 +100,18 @@ type GravityLinkLayout struct {
 
 // StarSystemLayout 是单个星系（连通分量）在银河三旋臂上的锚点与包络参数。
 type StarSystemLayout struct {
-	ID             int
-	MultiStar      bool
-	ArmIndex       int
-	SpiralT        float64
-	CenterX        float64
-	CenterY        float64
-	OrbitRadius    float64
-	InitialAngle   float64
-	AngularSpeed   float64
-	BoundingRadius float64
-	StarIDs        []string
+	ID               int
+	MultiStar        bool
+	ArmIndex         int
+	SpiralT          float64
+	CenterX          float64
+	CenterY          float64
+	OrbitRadius      float64
+	InitialAngle     float64
+	AngularSpeed     float64
+	CoreAngularSpeed float64
+	BoundingRadius   float64
+	StarIDs          []string
 }
 
 // UniverseBounds 是包含全部星系与深空外环彗星的全宇宙世界包围盒。
@@ -158,6 +159,8 @@ const (
 	spiralR0             = 320.0
 	spiralK              = 0.34
 	galacticAngularSpeed = -0.008
+	coreMinAngularSpeed  = 0.005
+	coreMaxAngularSpeed  = 0.032
 )
 
 var goldenAngle = math.Pi * (3 - math.Sqrt(5))
@@ -428,6 +431,16 @@ func planetSpeedJitter(resourceID string) float64 {
 	}
 }
 
+// coreMutualAngularSpeed 按多星核包络半径与星系主旋向计算低速稳定的质心互绕角速度。
+// 星核半径越大角速度越慢，并钳制在 [0.005, 0.032] rad/s 内，避免小双星过快或大星团静止。
+func coreMutualAngularSpeed(innerCoreR float64, systemSpin float64) float64 {
+	if innerCoreR <= 0 {
+		return coreMinAngularSpeed * systemSpin
+	}
+	speed := clampFloat(0.024*math.Pow(320.0/innerCoreR, 1.15), coreMinAngularSpeed, coreMaxAngularSpeed)
+	return speed * systemSpin
+}
+
 // spinDirection 基于稳定拓扑标识确定性分配原行星盘主旋向（+1 顺时针 / -1 逆时针）。
 func spinDirection(seed string) float64 {
 	if fnv32a(seed)%2 == 0 {
@@ -672,18 +685,19 @@ func ComputeUniverse(ctx context.Context, input UniverseInput) (*UniverseLayout,
 	}
 
 	type systemWork struct {
-		id        int
-		minTagID  string
-		multiStar bool
-		stars     []*starWork
-		shared    []ResourceInput
-		pPlanets  []PlanetLayout
-		links     []GravityLinkLayout
-		armIndex  int
-		spiralT   float64
-		centerX   float64
-		centerY   float64
-		boundingR float64
+		id               int
+		minTagID         string
+		multiStar        bool
+		stars            []*starWork
+		shared           []ResourceInput
+		pPlanets         []PlanetLayout
+		links            []GravityLinkLayout
+		armIndex         int
+		spiralT          float64
+		centerX          float64
+		centerY          float64
+		coreAngularSpeed float64
+		boundingR        float64
 	}
 
 	compRoots := make([]int, 0, len(compStarsMap))
@@ -876,6 +890,7 @@ func ComputeUniverse(ctx context.Context, input UniverseInput) (*UniverseLayout,
 		maxExtent := innerCoreR
 
 		systemSpin := spinDirection(sys.minTagID + ":system-spin")
+		sys.coreAngularSpeed = coreMutualAngularSpeed(innerCoreR, systemSpin)
 		sys.pPlanets = make([]PlanetLayout, 0, len(sys.shared))
 		for k, res := range sys.shared {
 			a := baseA + float64(k)*pOrbitStep
@@ -1024,17 +1039,18 @@ func ComputeUniverse(ctx context.Context, input UniverseInput) (*UniverseLayout,
 			out.GravityLinks = append(out.GravityLinks, gl)
 		}
 		out.Systems = append(out.Systems, StarSystemLayout{
-			ID:             sys.id,
-			MultiStar:      sys.multiStar,
-			ArmIndex:       sys.armIndex,
-			SpiralT:        sys.spiralT,
-			CenterX:        sys.centerX,
-			CenterY:        sys.centerY,
-			OrbitRadius:    math.Hypot(sys.centerX, sys.centerY),
-			InitialAngle:   math.Atan2(sys.centerY, sys.centerX),
-			AngularSpeed:   galacticAngularSpeed,
-			BoundingRadius: sys.boundingR,
-			StarIDs:        starIDs,
+			ID:               sys.id,
+			MultiStar:        sys.multiStar,
+			ArmIndex:         sys.armIndex,
+			SpiralT:          sys.spiralT,
+			CenterX:          sys.centerX,
+			CenterY:          sys.centerY,
+			OrbitRadius:      math.Hypot(sys.centerX, sys.centerY),
+			InitialAngle:     math.Atan2(sys.centerY, sys.centerX),
+			AngularSpeed:     galacticAngularSpeed,
+			CoreAngularSpeed: sys.coreAngularSpeed,
+			BoundingRadius:   sys.boundingR,
+			StarIDs:          starIDs,
 		})
 	}
 

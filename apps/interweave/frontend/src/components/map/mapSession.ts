@@ -94,6 +94,7 @@ export function toRenderUniverse(dto: UniverseDTO | null): RenderUniverse {
       orbitRadius: sys.orbit_radius,
       initialAngle: sys.initial_angle,
       angularSpeed: sys.angular_speed,
+      coreAngularSpeed: sys.core_angular_speed,
       boundingRadius: sys.bounding_radius,
       starIds: sys.star_ids
     })),

@@ -86,6 +86,9 @@ func TestMapServiceUniverseBridgeAndLocalPage(t *testing.T) {
 	if len(uni.Systems) != 1 || !uni.Systems[0].MultiStar {
 		t.Fatalf("expected 1 multi-star system, got %+v", uni.Systems)
 	}
+	if uni.Systems[0].CoreAngularSpeed == 0 {
+		t.Fatalf("expected non-zero core_angular_speed for multi-star system, got %+v", uni.Systems[0])
+	}
 	if len(uni.Stars) != 2 || len(uni.GravityLinks) != 1 {
 		t.Fatalf("unexpected stars/links: stars=%d links=%d", len(uni.Stars), len(uni.GravityLinks))
 	}
