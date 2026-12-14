@@ -134,7 +134,10 @@ if [ "$HOOKS_DISABLED" = false ]; then
       *) HOOKS_DIR="$PWD/$HOOKS_DIR" ;;
     esac
     if [ -d "$HOOKS_DIR" ]; then
-      HOOKS_DIR=$(CDPATH= cd -P "$HOOKS_DIR" 2>/dev/null && pwd -P) || true
+      RESOLVED_HOOKS_DIR=$(CDPATH= cd -P "$HOOKS_DIR" 2>/dev/null && pwd -P || true)
+      if [ -n "$RESOLVED_HOOKS_DIR" ]; then
+        HOOKS_DIR="$RESOLVED_HOOKS_DIR"
+      fi
     fi
     MISSING_HOOKS=""
     for h in "$REPO_ROOT/.vite-hooks"/*; do
