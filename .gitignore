@@ -73,7 +73,7 @@ lib/
 esm/
 # turbo.json 的 build.outputs 为 dist/**、bin/**
 bin/
-# Wails 的 build/ 是入库的打包源（Taskfile / 平台模板 / 图标），见第 12 节放行
+# Wails 的 build/ 是入库的打包源（Taskfile / 平台模板 / 图标），见第 13 节放行
 build/
 .next/
 .nuxt/
@@ -97,7 +97,7 @@ temp/
 .stylelintcache
 .cspellcache
 .prettiercache
-.husky/_/
+.vite-hooks/_/
 
 # -----------------------------------------------------------------------------
 # 8. 测试产物
@@ -133,6 +133,8 @@ apps/interweave/frontend/src/locales/main.loader.js
 apps/interweave/frontend/src/locales/ts.loader.server.js
 apps/interweave/frontend/src/locales/data.js
 apps/interweave/frontend/src/locales/plural.js
+# Wails 更新资源时写入的临时 bindings
+.bindings-tmp-*/
 # 仓库根不应存在 src/，偶被外部工具误建
 /src
 
@@ -174,13 +176,12 @@ apps/interweave/frontend/src/locales/plural.js
 
 # Pi（策略同 Claude Code：忽略本地态）
 # `.pi` 由 Pi 自行管理，仓库不跟踪。
-.pi/*
-.pi
+.pi/
 
 # 其余 Agent（本地态与规则目录；共享指令统一放 .agents/ 与 AGENTS.md）
-.gemini/*
-.opencode/*
-.continue/*
+.gemini/
+.opencode/
+.continue/
 .aider*/
 .cursor/
 .windsurf/
@@ -215,7 +216,9 @@ apps/interweave/frontend/src/locales/plural.js
 # -----------------------------------------------------------------------------
 # 调研记录、方案草稿按任务写在系统临时目录或任务工作区，用完即弃；
 # 入库的材料只保留有权威归属的 ADR、docs/agents 与组件文档。
-docs/research/
+docs/research/*
+# ADR-0018 引用的 HTTP API 规范调研依据特例放行
+!docs/research/api-design-http-status-vs-business-code.md
 
 # -----------------------------------------------------------------------------
 # 13. 仓库特定放行（入库的生成物）
@@ -223,6 +226,3 @@ docs/research/
 # Wails 打包资源必须保留，抵消第 6 节的 `build/`
 !apps/interweave/build/
 !apps/interweave/build/**
-
-# Wails 更新资源时写入的临时 bindings
-.bindings-tmp-*/

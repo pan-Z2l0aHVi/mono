@@ -19,15 +19,42 @@ set -euo pipefail
 BODY_LINES=()
 DRY_RUN=false
 
+usage() {
+  echo "用法: bash scripts/workflow/commit.sh <type> <scope> <subject> [-b \"body\"] [--dry]"
+  echo ""
+  echo "示例:"
+  echo "  bash scripts/workflow/commit.sh feat js-kit \"add url parser utility\""
+  echo "  bash scripts/workflow/commit.sh fix web-ui,js-kit \"resolve hydration mismatch\" -b \"Fix race condition in SSR\""
+  echo ""
+  echo "type 以 commitlint.config.js 为准；scope 建议来自其 cz-git prompt，支持逗号分隔多 scope"
+}
+
+fail_usage() {
+  echo "❌ 错误: $1" >&2
+  echo "" >&2
+  usage >&2
+  exit 1
+}
+
 parse_args() {
   while [ $# -gt 0 ]; do
     case "$1" in
       -b)
+        if [ $# -lt 2 ]; then
+          fail_usage "-b 选项缺少参数值"
+        fi
         shift
         BODY_LINES+=("$1")
         ;;
       --dry)
         DRY_RUN=true
+        ;;
+      -h | --help)
+        usage
+        exit 0
+        ;;
+      -*)
+        fail_usage "未知选项 '$1'"
         ;;
       *)
         if [ -z "${TYPE:-}" ]; then
@@ -36,6 +63,8 @@ parse_args() {
           SCOPE="$1"
         elif [ -z "${SUBJECT:-}" ]; then
           SUBJECT="$1"
+        else
+          fail_usage "多余的位置参数 '$1'"
         fi
         ;;
     esac
@@ -46,13 +75,7 @@ parse_args() {
 parse_args "$@"
 
 if [ -z "${TYPE:-}" ] || [ -z "${SCOPE:-}" ] || [ -z "${SUBJECT:-}" ]; then
-  echo "用法: bash scripts/workflow/commit.sh <type> <scope> <subject> [-b \"body\"] [--dry]" >&2
-  echo "" >&2
-  echo "示例:" >&2
-  echo "  bash scripts/workflow/commit.sh feat js-kit \"add url parser utility\"" >&2
-  echo "  bash scripts/workflow/commit.sh fix web-ui,js-kit \"resolve hydration mismatch\" -b \"Fix race condition in SSR\"" >&2
-  echo "" >&2
-  echo "type 以 commitlint.config.js 为准；scope 建议来自其 cz-git prompt，支持逗号分隔多 scope" >&2
+  usage >&2
   exit 1
 fi
 
@@ -94,21 +117,38 @@ fi
 
 # ── Git hook dispatcher 就绪守卫 ──
 # 新 worktree 在尚未运行 install-git-hooks.mjs 前，.vite-hooks/_ 缺失会导致 Git 静默跳过全部 hook。
-HOOKS_DIR=$(git rev-parse --git-path hooks 2>/dev/null || true)
-REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || true)
-if [ -n "$HOOKS_DIR" ] && [ -n "$REPO_ROOT" ] && [ -d "$REPO_ROOT/.vite-hooks" ]; then
-  MISSING_HOOKS=""
-  for h in "$REPO_ROOT/.vite-hooks"/*; do
-    [ -f "$h" ] || continue
-    name=$(basename "$h")
-    if [ ! -x "$HOOKS_DIR/$name" ]; then
-      MISSING_HOOKS="${MISSING_HOOKS:+$MISSING_HOOKS, }$name"
+# 与 install-git-hooks.mjs / git-hooks-status.ts 对齐三种显式关闭语义，避免本地关闭 hooks 后死锁。
+HOOKS_DISABLED=false
+if [ "${HUSKY-}" = "0" ] || [ "${VP_GIT_HOOKS-}" = "0" ] || [ "${VITE_GIT_HOOKS-}" = "0" ]; then
+  HOOKS_DISABLED=true
+elif [ "$(git config --bool --get vp.hooks.disabled 2>/dev/null || true)" = "true" ]; then
+  HOOKS_DISABLED=true
+fi
+
+if [ "$HOOKS_DISABLED" = false ]; then
+  HOOKS_DIR=$(git rev-parse --git-path hooks 2>/dev/null || true)
+  REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || true)
+  if [ -n "$HOOKS_DIR" ] && [ "$HOOKS_DIR" != "/dev/null" ] && [ -n "$REPO_ROOT" ] && [ -d "$REPO_ROOT/.vite-hooks" ]; then
+    case "$HOOKS_DIR" in
+      /* | [A-Za-z]:/* | [A-Za-z]:\\*) ;;
+      *) HOOKS_DIR="$PWD/$HOOKS_DIR" ;;
+    esac
+    if [ -d "$HOOKS_DIR" ]; then
+      HOOKS_DIR=$(CDPATH= cd -P "$HOOKS_DIR" 2>/dev/null && pwd -P) || true
     fi
-  done
-  if [ -n "$MISSING_HOOKS" ]; then
-    echo "❌ 当前 worktree 缺少可执行 Git hook dispatcher（$MISSING_HOOKS），已阻断提交防止门禁失效。" >&2
-    echo "   请先运行: node scripts/maintenance/install-git-hooks.mjs" >&2
-    exit 2
+    MISSING_HOOKS=""
+    for h in "$REPO_ROOT/.vite-hooks"/*; do
+      [ -f "$h" ] || continue
+      name=$(basename "$h")
+      if [ ! -x "$HOOKS_DIR/$name" ]; then
+        MISSING_HOOKS="${MISSING_HOOKS:+$MISSING_HOOKS, }$name"
+      fi
+    done
+    if [ -n "$MISSING_HOOKS" ]; then
+      echo "❌ 当前 worktree 缺少可执行 Git hook dispatcher（$MISSING_HOOKS），已阻断提交防止门禁失效。" >&2
+      echo "   请先运行: node scripts/maintenance/install-git-hooks.mjs" >&2
+      exit 2
+    fi
   fi
 fi
 
