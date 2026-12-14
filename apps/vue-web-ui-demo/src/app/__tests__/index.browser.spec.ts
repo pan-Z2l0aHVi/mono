@@ -653,8 +653,9 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     ]
     expect(restoredLinks.map(link => link.querySelector('span')?.textContent?.trim() ?? '')).toEqual(expandedLabels)
     expect(restoredLinks.every(link => link.closest('web-ui-tooltip') === null)).toBe(true)
-    expect(restoredLinks.slice(3).every(link => !link.hasAttribute('title'))).toBe(true)
-    expect(restoredLinks.slice(0, 3).map(link => link.getAttribute('title'))).toEqual([
+    expect(restoredLinks.slice(4).every(link => !link.hasAttribute('title'))).toBe(true)
+    expect(restoredLinks.slice(0, 4).map(link => link.getAttribute('title'))).toEqual([
+      'Home',
       'Components',
       'Getting Started',
       'Changelog'

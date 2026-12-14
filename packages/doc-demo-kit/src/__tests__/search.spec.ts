@@ -2,7 +2,13 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { createSearchController, searchNavigation } from '../search'
-import { NAV_SECTIONS, WEB_UI_SEARCH_ITEMS, WEB_UI_SHELL_PAGES } from '../web-ui-catalog'
+import {
+  COMPONENTS_OVERVIEW_EXCLUDED_SLUGS,
+  COMPONENTS_OVERVIEW_ITEMS,
+  NAV_SECTIONS,
+  WEB_UI_SEARCH_ITEMS,
+  WEB_UI_SHELL_PAGES
+} from '../web-ui-catalog'
 
 const pages = [{ path: '/getting-started', zh: '快速开始', en: 'Getting Started' }]
 
@@ -35,9 +41,23 @@ describe('导航搜索', () => {
   })
 
   it('WEB_UI_SEARCH_ITEMS 包含壳页全集', () => {
-    expect(searchNavigation('组件总览', WEB_UI_SEARCH_ITEMS).map(item => item.path)).toContain('/home')
+    expect(searchNavigation('首页', WEB_UI_SEARCH_ITEMS).map(item => item.path)).toContain('/home')
+    expect(searchNavigation('组件总览', WEB_UI_SEARCH_ITEMS).map(item => item.path)).toContain('/components')
     expect(searchNavigation('Changelog', WEB_UI_SEARCH_ITEMS).map(item => item.path)).toContain('/changelog')
-    expect(WEB_UI_SHELL_PAGES.map(item => item.path)).toEqual(['/home', '/getting-started', '/changelog'])
+    expect(WEB_UI_SHELL_PAGES.map(item => item.path)).toEqual([
+      '/home',
+      '/components',
+      '/getting-started',
+      '/changelog'
+    ])
+  })
+
+  it('COMPONENTS_OVERVIEW_ITEMS 排除布局壳组件并覆盖其余全部主组件', () => {
+    const allSlugs = NAV_SECTIONS.flatMap(section => section.items.map(item => item.path.replace('/components/', '')))
+    const overviewSlugs = COMPONENTS_OVERVIEW_ITEMS.map(item => item.slug)
+    expect(COMPONENTS_OVERVIEW_EXCLUDED_SLUGS).toEqual(['layout', 'theme', 'back-top'])
+    expect(overviewSlugs).toEqual(allSlugs.filter(slug => !COMPONENTS_OVERVIEW_EXCLUDED_SLUGS.includes(slug)))
+    expect(overviewSlugs.length).toBe(31)
   })
 
   it('仅收录 8 个唯一子组件规范路径，搜索 Option 不重复且包含另一父组件关键词', () => {

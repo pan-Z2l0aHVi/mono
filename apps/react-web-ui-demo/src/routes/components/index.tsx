@@ -1,10 +1,8 @@
-import { createFileRoute, redirect } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
+
+import { ComponentsOverview } from '@/components/components-overview'
 
 export const Route = createFileRoute('/components/')({
-  beforeLoad: () => {
-    throw redirect({
-      to: '/components/$component',
-      params: { component: 'button' }
-    })
-  }
+  staticData: { title: 'Components' },
+  component: ComponentsOverview
 })

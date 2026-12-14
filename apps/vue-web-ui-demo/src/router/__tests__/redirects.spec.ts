@@ -32,8 +32,6 @@ describe('file-based 路由非叶子目录契约与重定向', () => {
 
   it.each([
     ['/', '/home'],
-    ['/components', '/components/button'],
-    ['/components/', '/components/button'],
     ['/components/button-group', '/components/button/button-group'],
     ['/components/checkbox-group', '/components/checkbox/checkbox-group'],
     ['/components/radio-group', '/components/radio/radio-group'],
@@ -52,5 +50,18 @@ describe('file-based 路由非叶子目录契约与重定向', () => {
     await router.push(from)
     await router.isReady()
     expect(router.currentRoute.value.fullPath).toBe(expected)
+  })
+
+  it.each(['/components', '/components/'])('访问 %s 直接渲染组件总览页而不重定向', async from => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes
+    })
+    installRouteGuards(router, routeProgress)
+
+    await router.push(from)
+    await router.isReady()
+    expect(router.currentRoute.value.fullPath).toBe(from)
+    expect(router.currentRoute.value.meta.title).toBe('Components')
   })
 })

@@ -339,9 +339,13 @@ export function Root() {
   const baseTitle =
     routeTitle === 'Home'
       ? locale === 'en'
-        ? 'Components'
-        : '组件总览'
-      : (routeTitle ?? (locale === 'en' ? 'Page Not Found' : '页面未找到'))
+        ? 'Home'
+        : '首页'
+      : routeTitle === 'Components'
+        ? locale === 'en'
+          ? 'Components'
+          : '组件总览'
+        : (routeTitle ?? (locale === 'en' ? 'Page Not Found' : '页面未找到'))
   const resolvedTitle = `${baseTitle} · Web UI (React)`
   const brandLogoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
 
@@ -513,8 +517,16 @@ export function Root() {
                 <nav className="grid min-w-0 grid-cols-1 gap-1" aria-label="主导航">
                   <SidebarNavLink
                     to="/home"
-                    label="组件总览"
+                    label="首页"
                     active={isNavActive(pathname, '/home')}
+                    collapsed={navCollapsed}
+                    title={navCollapsed ? undefined : '首页'}
+                    onNavigate={closeSidebar}
+                  />
+                  <SidebarNavLink
+                    to="/components"
+                    label="组件总览"
+                    active={isNavActive(pathname, '/components')}
                     collapsed={navCollapsed}
                     title={navCollapsed ? undefined : '组件总览'}
                     onNavigate={closeSidebar}

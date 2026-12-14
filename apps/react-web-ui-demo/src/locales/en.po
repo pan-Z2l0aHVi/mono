@@ -210,6 +210,7 @@ msgstr "Display"
 msgid "反馈"
 msgstr "Feedback"
 
+#: src/components/components-overview/index.tsx
 #: src/components/root/index.tsx
 #: src/components/root/index.tsx
 #: src/components/root/index.tsx
@@ -410,25 +411,15 @@ msgid "线性任务完成度指示"
 msgstr "Linear task completion indicator"
 
 #: src/routes/home/-component.tsx
-msgid "全部组件"
-msgstr "All components"
-
-#: src/routes/home/-component.tsx
 msgid "精选组件"
 msgstr "Featured components"
 
-#: src/routes/home/-component.tsx
-msgid "收起"
-msgstr "Collapse"
-
-#: src/routes/home/-component.tsx
-msgid "查看全部 34 个组件"
-msgstr "View all 34 components"
-
+#: src/components/root/index.tsx
 #: src/components/root/index.tsx
 msgid "Home"
 msgstr "Home"
 
+#: src/components/root/index.tsx
 #: src/components/root/index.tsx
 msgid "Components"
 msgstr "Components"
@@ -457,3 +448,325 @@ msgstr "Core interactions, layout & theming"
 #: src/routes/home/-component.tsx
 msgid "基于 Web Components 的跨框架 UI 组件库 · React 19 交互示例与文档"
 msgstr "Cross-framework UI library built on Web Components · React 19 demos & docs"
+
+#: src/components/root/index.tsx
+#: src/components/root/index.tsx
+#: src/components/root/index.tsx
+msgid "首页"
+msgstr "Home"
+
+#: src/components/components-overview/index.tsx
+msgid "点击就地编辑"
+msgstr "Click to edit inline"
+
+#: src/components/components-overview/index.tsx
+msgid "新增"
+msgstr "Add"
+
+#: src/components/components-overview/index.tsx
+msgid "左"
+msgstr "Left"
+
+#: src/components/components-overview/index.tsx
+msgid "中"
+msgstr "Center"
+
+#: src/components/components-overview/index.tsx
+msgid "右"
+msgstr "Right"
+
+#: src/components/components-overview/index.tsx
+msgid "输入文本"
+msgstr "Enter text"
+
+#: src/components/components-overview/index.tsx
+msgid "只读示例"
+msgstr "Read-only sample"
+
+#: src/components/components-overview/index.tsx
+msgid "禁用输入"
+msgstr "Disabled input"
+
+#: src/components/components-overview/index.tsx
+msgid "多行输入"
+msgstr "Multiline text"
+
+#: src/components/components-overview/index.tsx
+msgid "禁用多行"
+msgstr "Disabled textarea"
+
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+msgid "React"
+msgstr "React"
+
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+msgid "Vue"
+msgstr "Vue"
+
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+msgid "Lit"
+msgstr "Lit"
+
+#: src/components/components-overview/index.tsx
+msgid "选择框架"
+msgstr "Select framework"
+
+#: src/components/components-overview/index.tsx
+msgid "禁用选择"
+msgstr "Disabled select"
+
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+msgid "TypeScript"
+msgstr "TypeScript"
+
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+msgid "Tailwind CSS"
+msgstr "Tailwind CSS"
+
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+msgid "Turborepo"
+msgstr "Turborepo"
+
+#: src/components/components-overview/index.tsx
+msgid "输入联想"
+msgstr "Type to search"
+
+#: src/components/components-overview/index.tsx
+msgid "自动补全"
+msgstr "Autocomplete"
+
+#: src/components/components-overview/index.tsx
+msgid "启用开关"
+msgstr "Enabled switch"
+
+#: src/components/components-overview/index.tsx
+msgid "关闭开关"
+msgstr "Unchecked switch"
+
+#: src/components/components-overview/index.tsx
+msgid "禁用开关"
+msgstr "Disabled switch"
+
+#: src/components/components-overview/index.tsx
+msgid "数值滑块"
+msgstr "Value slider"
+
+#: src/components/components-overview/index.tsx
+msgid "禁用滑块"
+msgstr "Disabled slider"
+
+#: src/components/components-overview/index.tsx
+msgid "选项 A"
+msgstr "Option A"
+
+#: src/components/components-overview/index.tsx
+msgid "选项 B"
+msgstr "Option B"
+
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+msgid "禁用"
+msgstr "Disabled"
+
+#: src/components/components-overview/index.tsx
+msgid "已选"
+msgstr "Checked"
+
+#: src/components/components-overview/index.tsx
+msgid "未选"
+msgstr "Unchecked"
+
+#: src/components/components-overview/index.tsx
+msgid "日"
+msgstr "Day"
+
+#: src/components/components-overview/index.tsx
+msgid "周"
+msgstr "Week"
+
+#: src/components/components-overview/index.tsx
+msgid "月"
+msgstr "Month"
+
+#: src/components/components-overview/index.tsx
+msgid "周期切换"
+msgstr "Switch period"
+
+#: src/components/components-overview/index.tsx
+msgid "折叠面板"
+msgstr "Collapse"
+
+#: src/components/components-overview/index.tsx
+msgid "可展开内容区域"
+msgstr "Expandable content area"
+
+#: src/components/components-overview/index.tsx
+msgid "可编辑文本"
+msgstr "Editable text"
+
+#: src/components/components-overview/index.tsx
+msgid "暂无数据"
+msgstr "No data"
+
+#: src/components/components-overview/index.tsx
+msgid "重播线条动画"
+msgstr "Replay line animation"
+
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+msgid "Grey"
+msgstr "Grey"
+
+#: src/components/components-overview/index.tsx
+msgid "Web UI"
+msgstr "Web UI"
+
+#: src/components/components-overview/index.tsx
+msgid "消息"
+msgstr "Messages"
+
+#: src/components/components-overview/index.tsx
+msgid "这是一条用于视觉与交互自检的对话框示例。"
+msgstr "Sample dialog for visual and interaction verification."
+
+#: src/components/components-overview/index.tsx
+msgid "取消"
+msgstr "Cancel"
+
+#: src/components/components-overview/index.tsx
+msgid "确认"
+msgstr "Confirm"
+
+#: src/components/components-overview/index.tsx
+msgid "确认操作"
+msgstr "Confirm action"
+
+#: src/components/components-overview/index.tsx
+msgid "侧滑抽屉内容区域。"
+msgstr "Slide-over drawer content area."
+
+#: src/components/components-overview/index.tsx
+msgid "关闭"
+msgstr "Close"
+
+#: src/components/components-overview/index.tsx
+msgid "抽屉面板"
+msgstr "Drawer panel"
+
+#: src/components/components-overview/index.tsx
+msgid "悬停文字提示"
+msgstr "Hover tooltip text"
+
+#: src/components/components-overview/index.tsx
+msgid "弹出层"
+msgstr "Popover"
+
+#: src/components/components-overview/index.tsx
+msgid "轻量富内容弹出层"
+msgstr "Lightweight rich-content popover"
+
+#: src/components/components-overview/index.tsx
+msgid "下拉菜单"
+msgstr "Dropdown"
+
+#: src/components/components-overview/index.tsx
+msgid "操作"
+msgstr "Actions"
+
+#: src/components/components-overview/index.tsx
+msgid "右键菜单区域"
+msgstr "Right-click menu area"
+
+#: src/components/components-overview/index.tsx
+msgid "操作成功"
+msgstr "Action succeeded"
+
+#: src/components/components-overview/index.tsx
+msgid "全局通知已触发"
+msgstr "Global toast triggered"
+
+#: src/components/components-overview/index.tsx
+msgid "进度 35%"
+msgstr "Progress 35%"
+
+#: src/components/components-overview/index.tsx
+msgid "进度 82%"
+msgstr "Progress 82%"
+
+#: src/components/components-overview/index.tsx
+msgid "主要按钮"
+msgstr "Primary"
+
+#: src/components/components-overview/index.tsx
+msgid "次要按钮"
+msgstr "Secondary"
+
+#: src/components/components-overview/index.tsx
+msgid "幽灵按钮"
+msgstr "Ghost"
+
+#: src/components/components-overview/index.tsx
+msgid "危险按钮"
+msgstr "Danger"
+
+#: src/components/components-overview/index.tsx
+msgid "玻璃按钮"
+msgstr "Glass"
+
+#: src/components/components-overview/index.tsx
+msgid "加载中"
+msgstr "Loading"
+
+#: src/components/components-overview/index.tsx
+msgid "对话框"
+msgstr "Dialog"
+
+#: src/components/components-overview/index.tsx
+msgid "抽屉"
+msgstr "Drawer"
+
+#: src/components/components-overview/index.tsx
+msgid "抖动"
+msgstr "Shake"
+
+#: src/routes/home/-component.tsx
+msgid "查看全部组件"
+msgstr "View all components"
+
+#: src/components/components-overview/index.tsx
+msgid "提示"
+msgstr "Tooltip"
+
+#: src/components/components-overview/index.tsx
+msgid "编辑"
+msgstr "Edit"
+
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+msgid "复制"
+msgstr "Copy"
+
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+msgid "删除"
+msgstr "Delete"
+
+#: src/components/components-overview/index.tsx
+msgid "通知"
+msgstr "Toast"
+
+#: src/components/components-overview/index.tsx
+msgid "图片预览"
+msgstr "Image Preview"

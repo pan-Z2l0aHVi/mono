@@ -254,9 +254,20 @@ export function routeExampleDocs(pathname: string): readonly string[] {
   return subdoc ? [subdoc.doc] : []
 }
 
-/** `web-ui` 文档站壳页（首页 / 快速开始 / 更新日志）的搜索条目。 */
+/** 聚合页排除的页面级/布局壳组件（非原子控件）。 */
+export const COMPONENTS_OVERVIEW_EXCLUDED_SLUGS: readonly string[] = Object.freeze(['layout', 'theme', 'back-top'])
+
+const OVERVIEW_EXCLUDED_SET = new Set<string>(COMPONENTS_OVERVIEW_EXCLUDED_SLUGS)
+
+/** `/components` 视觉矩阵聚合页应覆盖的全部原子控件条目（按 `NAV_SECTIONS` 顺序派生，排除布局/壳组件）。 */
+export const COMPONENTS_OVERVIEW_ITEMS: readonly ComponentRouteEntry[] = Object.freeze(
+  Array.from(COMPONENT_ROUTES_BY_SLUG.values()).filter(entry => !OVERVIEW_EXCLUDED_SET.has(entry.slug))
+)
+
+/** `web-ui` 文档站壳页（首页 / 组件总览 / 快速开始 / 更新日志）的搜索条目。 */
 export const WEB_UI_SHELL_PAGES: readonly SearchItem[] = Object.freeze([
-  { path: '/home', zh: '组件总览', en: 'Components' },
+  { path: '/home', zh: '首页', en: 'Home' },
+  { path: '/components', zh: '组件总览', en: 'Components', keywords: 'overview gallery visual lab' },
   { path: '/getting-started', zh: '快速开始', en: 'Getting Started', keywords: 'quick start' },
   { path: '/changelog', zh: '更新日志', en: 'Changelog' }
 ])
