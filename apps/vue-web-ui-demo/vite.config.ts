@@ -8,7 +8,6 @@ import { devHttpsPlugin, testPorts } from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
 import { webUiCodeSplittingGroups, webUiOptimizeDeps } from '@greypan/web-ui/vite'
 import tailwindcss from '@tailwindcss/vite'
-import legacy from '@vitejs/plugin-legacy'
 import vue from '@vitejs/plugin-vue'
 import autoImport from 'unplugin-auto-import/vite'
 import { defineConfig, searchForWorkspaceRoot } from 'vite-plus'
@@ -187,12 +186,7 @@ export default defineConfig({
     tailwindcss(),
     // dev/preview 用本机 mkcert 证书提供 HTTPS；测试档在证书存在时沿用同一份配置，
     // CI 没有本机证书时才回退 HTTP。准备步骤见 docs/agents/environment.md。
-    devHttpsPlugin({ certDir: devCertDir }),
-    legacy({
-      modernTargets: ['Chrome >=111', 'Edge >=111', 'Safari >=16.4', 'iOS >=16.4', 'Firefox >=128'],
-      renderLegacyChunks: false,
-      modernPolyfills: true
-    })
+    devHttpsPlugin({ certDir: devCertDir })
   ],
   base: process.env.GITHUB_BASE_PATH || '/',
   css: {

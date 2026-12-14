@@ -10,7 +10,6 @@ import { devHttpsPlugin, testPorts } from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
 import { webUiCodeSplittingGroups, webUiOptimizeDeps } from '@greypan/web-ui/vite'
 import tailwindcss from '@tailwindcss/vite'
-import legacy from '@vitejs/plugin-legacy'
 import vue from '@vitejs/plugin-vue'
 import autoImport from 'unplugin-auto-import/vite'
 import { defineConfig, searchForWorkspaceRoot } from 'vite-plus'
@@ -193,12 +192,7 @@ export default defineConfig({
       }
     ]),
     tailwindcss(),
-    devHttpsPlugin({ certDir: devCertDir }),
-    legacy({
-      modernTargets: ['Chrome >=111', 'Edge >=111', 'Safari >=16.4', 'iOS >=16.4', 'Firefox >=128'],
-      renderLegacyChunks: false,
-      modernPolyfills: true
-    })
+    devHttpsPlugin({ certDir: devCertDir })
   ],
   base: process.env.GITHUB_BASE_PATH || '/',
   css: {

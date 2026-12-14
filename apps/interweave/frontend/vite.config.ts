@@ -7,7 +7,6 @@ import { testPorts } from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
 import { webUiOptimizeDeps } from '@greypan/web-ui/vite'
 import tailwindcss from '@tailwindcss/vite'
-import legacy from '@vitejs/plugin-legacy'
 import vue from '@vitejs/plugin-vue'
 import wails from '@wailsio/runtime/plugins/vite'
 import autoImport from 'unplugin-auto-import/vite'
@@ -162,12 +161,7 @@ export default defineConfig({
       { name: '@greypan/js-kit', path: '../../../packages/js-kit' },
       { name: '@greypan/browser-kit', path: '../../../packages/browser-kit' }
     ]),
-    tailwindcss(),
-    legacy({
-      modernTargets: ['Chrome >=111', 'Edge >=111', 'Safari >=16.4', 'iOS >=16.4', 'Firefox >=128'],
-      renderLegacyChunks: false,
-      modernPolyfills: true
-    })
+    tailwindcss()
   ],
   css: {
     transformer: 'lightningcss'
