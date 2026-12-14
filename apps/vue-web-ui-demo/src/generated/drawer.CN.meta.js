@@ -119,6 +119,15 @@ const meta = [
     {
       label: 'tr',
       children: [
+      { label: 'td', content: "<code>no-escape-close</code>" },
+      { label: 'td', content: "禁止通过 Escape（及原生 <code>cancel</code> 请求）关闭；遮罩、关闭按钮与拖拽关闭不受影响。" },
+      { label: 'td', content: "<code>boolean</code>" },
+      { label: 'td', content: "<code>false</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
       { label: 'td', content: "<code>no-backdrop-close</code>" },
       { label: 'td', content: "禁止点击遮罩关闭。" },
       { label: 'td', content: "<code>boolean</code>" },
@@ -309,7 +318,13 @@ const meta = [
   },
   { label: 'h3', id: 'section-26', content: "行为说明" },
   { label: 'p', content: "<code>headless</code> 保留原生 dialog、遮罩、placement 动画、Escape/遮罩关闭行为和滚动锁定，但不渲染内置 glass 主体、头部、关闭按钮或页脚。调用方负责完整定义默认插槽内容的样式，并且必须提供 <code>aria-dialog-label</code>，确保原生 dialog 有可访问名称。" },
-  { label: 'p', content: "关闭时等待退场过渡播放完。Escape 始终可以关闭；<code>no-backdrop-close</code> 仅控制遮罩点击。" },
+  { label: 'p', content: "关闭时等待退场过渡播放完。未设置 <code>no-escape-close</code> 时 Escape 会关闭抽屉；<code>no-backdrop-close</code> 仅控制遮罩点击。设置 <code>no-escape-close</code> 后抽屉仍占有这次按键，Escape 不会落到下层浮层。进行中的操作禁用了取消按钮时，可同步开启它，避免键盘绕过该状态。" },
+  {
+    label: 'blockquote',
+    children: [
+    { label: 'p', content: "Vue 动态绑定注意：在 Vue 模板中不要直接写 <code>:no-escape-close=\"cond\"</code>、<code>:no-backdrop-close=\"cond\"</code>、<code>:drag-handle-only=\"cond\"</code>，也不要写 <code>:draggable=\"cond\"</code>（<code>draggable</code> 与 HTML 原生枚举属性重名，被 Vue <code>shouldSetAsProp</code> 硬编码跳过）。这些绑定在 <code>false</code> 时都会被序列化成 <code>=\"false\"</code> 字符串，而 Lit 遵循 HTML 布尔属性契约——只要 attribute 存在即视为 <code>true</code>。请改用 DOM property 绑定（<code>.noEscapeClose=\"cond\"</code>、<code>.noBackdropClose=\"cond\"</code>、<code>.dragHandleOnly=\"cond\"</code>、<code>.draggable=\"cond\"</code>），或 <code>:attr=\"cond || undefined\"</code>。" }
+    ]
+  },
   { label: 'p', content: "启用 <code>closable</code> 时，内置关闭按钮固定在头部右上角，默认距顶部和右侧各 <code>16px</code>，不会随内容拉伸。" },
   { label: 'p', content: "顶部偏移使用 <code>--wui-space-4</code>，默认 <code>16px</code>，与头部的内边距一致；右侧偏移固定 <code>16px</code>，表示按钮到面板右边缘的距离，和头部的水平内边距（<code>20px</code>）不同。" },
   { label: 'p', content: "<code>--wui-drawer-nested-peek-base</code> 是嵌套堆叠时每层露出的基准距离：桌面端默认 <code>43.2px</code>，窄视口默认 <code>28.8px</code>。在宿主或任意祖先上覆盖它即可同时改变两者，在任何视口宽度下都生效。" },

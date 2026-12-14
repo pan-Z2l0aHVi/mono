@@ -29,9 +29,9 @@ const emit = defineEmits<{
 function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
   if (event.target !== event.currentTarget) return
   if (event.detail.open) return
-  // 长流程进行中只认显式点「停止」：Escape/关闭请求不当作停止，
-  // 否则一次误触就会静默作废整批入队，而界面上看不到任何停止动作。
-  if (props.busy && props.busyCancelLabel) return
+  // busy 期间 Escape 已由 no-escape-close 拦下；这里兼做兆底：短流程取消按钮禁用，
+  // 长流程只认显式点「停止」，关闭请求都不当作取消，避免误触静默作废整批入队。
+  if (props.busy) return
   emit('cancel')
 }
 </script>
@@ -41,6 +41,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
     :open="open"
     controlled
     no-backdrop-close
+    .noEscapeClose="busy"
     :class="compact ? '[--wui-dialog-width:320px]' : undefined"
     @open-change="handleOpenChange"
     @closed="emit('closed')"

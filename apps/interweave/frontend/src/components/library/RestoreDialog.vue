@@ -141,6 +141,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
     :open="open"
     controlled
     no-backdrop-close
+    .noEscapeClose="!canClose"
     footer-orientation="horizontal"
     :style="{
       '--wui-dialog-footer-justify': mobile ? undefined : 'flex-end',
@@ -424,8 +425,9 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
     :open="conflictPrompt !== null"
     controlled
     no-backdrop-close
+    .noEscapeClose="busy"
     class="[--wui-dialog-width:420px]"
-    @open-change="!$event.detail.open && session.dismissConflictPrompt()"
+    @open-change="!$event.detail.open && !busy && session.dismissConflictPrompt()"
   >
     <span slot="header">目标位置已被其他资源占用</span>
     <div v-if="conflictPrompt" class="grid gap-2.5 text-sm leading-6 text-(--wui-color-text-secondary)">

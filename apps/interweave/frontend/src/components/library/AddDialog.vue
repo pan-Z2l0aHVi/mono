@@ -164,6 +164,7 @@ watch(
 
 function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
   if (event.target !== event.currentTarget) return
+  if (!event.detail.open && props.busy) return
   emit('update:open', event.detail.open)
 }
 
@@ -307,6 +308,7 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
     :open="open"
     controlled
     no-backdrop-close
+    .noEscapeClose="busy"
     footer-orientation="horizontal"
     :style="{
       '--wui-dialog-footer-justify': mobile ? undefined : 'flex-end',

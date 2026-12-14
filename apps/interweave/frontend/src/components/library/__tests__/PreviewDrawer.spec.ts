@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import type { WebUiButton, WebUiDropdown } from '@greypan/web-ui'
+import type { WebUiButton, WebUiDrawer, WebUiDropdown } from '@greypan/web-ui'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { KeepAlive, createApp, h, nextTick, ref, type App } from 'vue'
 
@@ -564,5 +564,12 @@ describe('PreviewDrawer', () => {
     reactivatedVideo.dispatchEvent(new Event('loadeddata'))
     await nextTick()
     expect(playSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('桌面端启用 dragHandleOnly，移动端关闭以允许整条边缘拖拽', async () => {
+    const desktop = await mountDrawer(null, { mobile: false })
+    const mobile = await mountDrawer(null, { mobile: true })
+    expect(desktop.host.querySelector<WebUiDrawer>('web-ui-drawer')!.dragHandleOnly).toBe(true)
+    expect(mobile.host.querySelector<WebUiDrawer>('web-ui-drawer')!.dragHandleOnly).toBe(false)
   })
 })

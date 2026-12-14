@@ -132,4 +132,36 @@ describe('FileMovedConfirmDialog', () => {
       host.remove()
     }
   })
+
+  it('busy 期间禁止 Escape 关闭，空闲时恢复', async () => {
+    const busy = ref(true)
+    const onCancel = vi.fn<() => void>()
+    const host = document.createElement('div')
+    document.body.append(host)
+    const app = createApp({
+      setup: () => () =>
+        h(FileMovedConfirmDialog, {
+          open: true,
+          items: [movedEvent()],
+          busy: busy.value,
+          onCancel
+        })
+    })
+    app.mount(host)
+    try {
+      await nextTick()
+      const dialog = host.querySelector<WebUiDialog>('web-ui-dialog')!
+      expect(dialog.noEscapeClose).toBe(true)
+      dialog.dispatchEvent(new CustomEvent('open-change', { detail: { open: false } }))
+      await nextTick()
+      expect(onCancel).not.toHaveBeenCalled()
+
+      busy.value = false
+      await nextTick()
+      expect(dialog.noEscapeClose).toBe(false)
+    } finally {
+      app.unmount()
+      host.remove()
+    }
+  })
 })

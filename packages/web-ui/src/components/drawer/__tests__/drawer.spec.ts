@@ -582,6 +582,76 @@ describe('WebUiDrawer Escape 与 backdrop', () => {
     vi.useRealTimers()
     cleanupElement(el)
   })
+
+  it('no-escape-close 按 Boolean 语义双向同步', async () => {
+    const el = createDrawer()
+
+    el.noEscapeClose = true
+    await waitForUpdate(el)
+    expect(el.hasAttribute('no-escape-close')).toBe(true)
+
+    el.noEscapeClose = false
+    await waitForUpdate(el)
+    expect(el.hasAttribute('no-escape-close')).toBe(false)
+
+    el.setAttribute('no-escape-close', 'false')
+    await waitForUpdate(el)
+    expect(el.noEscapeClose).toBe(true)
+    cleanupElement(el)
+  })
+
+  it('no-escape-close：Escape 与原生 cancel 都不关闭、也不派发 open-change；backdrop 仍关闭', async () => {
+    const el = createDrawer()
+    el.controlled = true
+    el.noEscapeClose = true
+    el.open = true
+    await waitForUpdate(el)
+    const dialog = query<HTMLDialogElement>(el.shadowRoot, 'dialog')
+    const events = openChangeEvents(el)
+
+    const keydown = dispatchEscapeKey(dialog)
+    await waitForUpdate(el)
+    expect(keydown.defaultPrevented).toBe(true)
+
+    // 非 composed 的 keydown 到不了 document 上的仲裁者，只能由组件自身的 keydown 兜底拦下。
+    const localKeydown = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    dialog.dispatchEvent(localKeydown)
+    await waitForUpdate(el)
+    expect(localKeydown.defaultPrevented).toBe(true)
+
+    // cancel 仍须 preventDefault：否则 UA 会原生关掉 dialog，绕开组件状态。
+    const cancel = new Event('cancel', { cancelable: true })
+    expect(dialog.dispatchEvent(cancel)).toBe(false)
+    await waitForUpdate(el)
+
+    expect(events).toHaveLength(0)
+    expect(el.open).toBe(true)
+
+    // 只挡 Escape：backdrop 这条出口照常发出关闭请求。
+    clickBackdrop(dialog)
+    await waitForUpdate(el)
+    expect(events.map(event => event.detail.open)).toEqual([false])
+    cleanupElement(el)
+  })
+
+  it('no-escape-close 运行时摘除后 Escape 恢复关闭', async () => {
+    const el = createDrawer()
+    el.noEscapeClose = true
+    el.open = true
+    await waitForUpdate(el)
+    const dialog = query<HTMLDialogElement>(el.shadowRoot, 'dialog')
+
+    dispatchEscapeKey(dialog)
+    await waitForUpdate(el)
+    expect(el.open).toBe(true)
+
+    el.noEscapeClose = false
+    await waitForUpdate(el)
+    dispatchEscapeKey(dialog)
+    await waitForUpdate(el)
+    expect(el.open).toBe(false)
+    cleanupElement(el)
+  })
 })
 
 /*
@@ -762,6 +832,35 @@ describe('WebUiDrawer 拖拽关闭', () => {
     await waitForUpdate(el)
     expect(events).toHaveLength(1)
     expect(el.open).toBe(false)
+
+    vi.useRealTimers()
+    cleanupElement(el)
+  })
+
+  it('no-escape-close：拖拽手势结束后 Escape 仍被禁止', async () => {
+    vi.useFakeTimers()
+    const el = createDrawer()
+    el.draggable = true
+    el.noEscapeClose = true
+    el.open = true
+    await waitForUpdate(el)
+    await vi.advanceTimersByTimeAsync(16)
+
+    const dragZone = getDragZone(el)
+    const events = openChangeEvents(el)
+    dragZone.dispatchEvent(
+      new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, isPrimary: true, clientX: 300 })
+    )
+    await waitForUpdate(el)
+    dragZone.dispatchEvent(
+      new PointerEvent('pointerup', { bubbles: true, pointerId: 1, isPrimary: true, clientX: 300 })
+    )
+    await waitForUpdate(el)
+
+    dispatchEscapeKey(query<HTMLDialogElement>(el.shadowRoot, 'dialog'))
+    await waitForUpdate(el)
+    expect(events).toHaveLength(0)
+    expect(el.open).toBe(true)
 
     vi.useRealTimers()
     cleanupElement(el)

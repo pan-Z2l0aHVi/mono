@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import type * as WebUiModule from '@greypan/web-ui'
-import type { WebUiTextarea, WebUiButton, WebUiDropdownItem } from '@greypan/web-ui'
+import type { WebUiButton, WebUiDialog, WebUiDropdownItem, WebUiTextarea } from '@greypan/web-ui'
 import { imagePreview } from '@greypan/web-ui/components/image-preview'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref } from 'vue'
@@ -82,6 +82,7 @@ function mountDialog(
     onPickFilesOnly?: () => void
     onPickDirectories?: () => void
     onClosed?: () => void
+    'onUpdate:open'?: (open: boolean) => void
   } = {},
   options: {
     mobile?: boolean
@@ -677,6 +678,29 @@ describe('AddDialog', () => {
       expect(tooltips.every(tooltip => tooltip.hasAttribute('portal'))).toBe(true)
     } finally {
       mounted.close()
+    }
+  })
+
+  it('busy 期间禁止 Escape 关闭并忽略关闭请求，空闲时恢复', async () => {
+    const busyClose = vi.fn<(open: boolean) => void>()
+    const busy = mountDialog([queueItem()], { 'onUpdate:open': busyClose }, { busy: true })
+    const idleClose = vi.fn<(open: boolean) => void>()
+    const idle = mountDialog([queueItem()], { 'onUpdate:open': idleClose }, { busy: false })
+    try {
+      const busyDialog = busy.host.querySelector<WebUiDialog>('web-ui-dialog')!
+      expect(busyDialog.noEscapeClose).toBe(true)
+      busyDialog.dispatchEvent(new CustomEvent('open-change', { detail: { open: false } }))
+      await nextTick()
+      expect(busyClose).not.toHaveBeenCalled()
+
+      const idleDialog = idle.host.querySelector<WebUiDialog>('web-ui-dialog')!
+      expect(idleDialog.noEscapeClose).toBe(false)
+      idleDialog.dispatchEvent(new CustomEvent('open-change', { detail: { open: false } }))
+      await nextTick()
+      expect(idleClose).toHaveBeenCalledWith(false)
+    } finally {
+      busy.close()
+      idle.close()
     }
   })
 

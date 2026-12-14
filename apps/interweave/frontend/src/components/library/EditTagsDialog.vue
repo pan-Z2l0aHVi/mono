@@ -74,6 +74,7 @@ watch(
 
 function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
   if (event.target !== event.currentTarget) return
+  if (!event.detail.open && props.busy) return
   emit('update:open', event.detail.open)
 }
 
@@ -117,6 +118,7 @@ function removeTag(tag: string) {
     :open="open"
     controlled
     no-backdrop-close
+    .noEscapeClose="busy"
     class="mobile:[--wui-dialog-desc-gap:22px] mobile:[--wui-dialog-footer-gap:12px] [--wui-dialog-width:320px]"
     @open-change="handleOpenChange"
   >

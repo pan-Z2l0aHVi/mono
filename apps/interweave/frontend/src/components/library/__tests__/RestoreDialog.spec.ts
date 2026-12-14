@@ -14,7 +14,7 @@ vi.mock('@greypan/web-ui/components/image-preview', () => ({
   imagePreview: imagePreviewMock
 }))
 
-import type { WebUiButton, WebUiTextarea } from '@greypan/web-ui'
+import type { WebUiButton, WebUiDialog, WebUiTextarea } from '@greypan/web-ui'
 
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import type { LibraryRuntime } from '../../../services/library'
@@ -463,6 +463,46 @@ describe('RestoreDialog', () => {
       app.unmount()
       expect(close).toHaveBeenCalledTimes(1)
     } finally {
+      dispose()
+      host.remove()
+    }
+  })
+
+  it('busy 或扫描停止期间禁止 Escape 关闭，空闲时恢复', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const { session, dispose } = createTestRestoreSession({ queue: [items[0]!] })
+    const onOpenChange = vi.fn<(open: boolean) => void>()
+    const app = createApp({
+      render: () =>
+        h(RestoreDialog, {
+          open: session.open.value,
+          mobile: false,
+          session,
+          'onUpdate:open': onOpenChange
+        })
+    })
+    app.mount(host)
+    try {
+      await nextTick()
+      const dialog = host.querySelector<WebUiDialog>('web-ui-dialog')!
+      expect(dialog.noEscapeClose).toBe(false)
+
+      session.busy.value = true
+      await nextTick()
+      expect(dialog.noEscapeClose).toBe(true)
+      dialog.dispatchEvent(new CustomEvent('open-change', { detail: { open: false } }))
+      await nextTick()
+      expect(onOpenChange).not.toHaveBeenCalled()
+
+      session.busy.value = false
+      await nextTick()
+      expect(dialog.noEscapeClose).toBe(false)
+      dialog.dispatchEvent(new CustomEvent('open-change', { detail: { open: false } }))
+      await nextTick()
+      expect(onOpenChange).toHaveBeenCalledWith(false)
+    } finally {
+      app.unmount()
       dispose()
       host.remove()
     }
