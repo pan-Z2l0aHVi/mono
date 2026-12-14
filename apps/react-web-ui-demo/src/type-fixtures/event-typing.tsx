@@ -1,9 +1,9 @@
 import type { WebUiDialog, WebUiEventName, WebUiSegmented, WebUiSwitch } from '@greypan/web-ui'
-import { useRef, useState } from 'react'
+import { type CSSProperties, type JSX, useRef, useState } from 'react'
 
-// React 事件类型回归护栏：锁定「宿主化 $events + HTMLAttributes」类型契约的关键场景，
+// React 事件与样式类型回归护栏：锁定「宿主化 $events + HTMLAttributes + WebUiCSSProperties」类型契约的关键场景，
 // 随每次 `vp check`（oxlint 类型感知）被检查。
-// 正向断言验证精确推导；`@ts-expect-error` 负向断言验证未知属性/事件/别名被拒绝。
+// 正向断言验证精确推导；`@ts-expect-error` 负向断言验证未知属性/事件/别名/非 `--wui-*` 样式键被拒绝。
 function consume(..._values: unknown[]): void {}
 
 export function EventTypingFixture() {
@@ -18,6 +18,24 @@ export function EventTypingFixture() {
   // @ts-expect-error web-ui-dialog 未声明 invalid-event
   const invalidDialogEventName: WebUiEventName<WebUiDialog> = 'invalid-event'
   consume(invalidDialogEventName)
+
+  // `style` 属性类型端到端锚定到 JSX.IntrinsicElements，支持标准 CSSProperties 与 `--wui-*` 自定义属性。
+  type BadgeStyle = JSX.IntrinsicElements['web-ui-badge']['style']
+  const plainStyle: CSSProperties = { color: 'red' }
+  const assignablePlainStyle: BadgeStyle = plainStyle
+  const assignableWuiStringStyle: BadgeStyle = { '--wui-badge-size': '24px', color: 'red' }
+  const assignableWuiNumberStyle: BadgeStyle = { '--wui-badge-size': 24 }
+  // @ts-expect-error 非 --wui-* 自定义属性不应被 WebUiCSSProperties 放行
+  const invalidCustomVarStyle: BadgeStyle = { '--other-var': '1px' }
+  // @ts-expect-error --wui-* 自定义属性值仅允许 string | number | undefined，不接受 boolean
+  const invalidWuiValueStyle: BadgeStyle = { '--wui-badge-size': true }
+  consume(
+    assignablePlainStyle,
+    assignableWuiStringStyle,
+    assignableWuiNumberStyle,
+    invalidCustomVarStyle,
+    invalidWuiValueStyle
+  )
 
   return (
     <>

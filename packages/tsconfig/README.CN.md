@@ -6,16 +6,18 @@
 
 ## 配置
 
-| 配置         | 适用场景                                      | 继承                               |
-| ------------ | --------------------------------------------- | ---------------------------------- |
-| `base.json`  | 其他配置共用的基础设置。                      | -                                  |
-| `core.json`  | 不依赖 DOM 和 Node.js API 的库，例如 js-kit。 | `./base.json`                      |
-| `node.json`  | Node.js 包和 `tsconfig.node.json` 文件。      | `@tsconfig/node24` + `./base.json` |
-| `dom.json`   | 浏览器包，例如 browser-kit 和 web-ui。        | `./base.json`                      |
-| `react.json` | React 应用。                                  | `./dom.json`                       |
-| `vue.json`   | Vue 应用，包括 Interweave 前端。              | `@vue/tsconfig` + `./dom.json`     |
+| 配置         | 适用场景                                             | 继承                           |
+| ------------ | ---------------------------------------------------- | ------------------------------ |
+| `base.json`  | 其他配置共用的基础设置（`ESNext`）。                 | -                              |
+| `core.json`  | 不依赖 DOM 和 Node.js API 的库，例如 js-kit。        | `./base.json`                  |
+| `node.json`  | Node.js 包和 `tsconfig.node.json` 文件（`ES2023`）。 | `./base.json`                  |
+| `dom.json`   | 浏览器包，例如 browser-kit 和 web-ui。               | `./base.json`                  |
+| `react.json` | React 应用。                                         | `./dom.json`                   |
+| `vue.json`   | Vue 应用，包括 Interweave 前端。                     | `@vue/tsconfig` + `./dom.json` |
 
 `core.json` 启用了 `noUncheckedIndexedAccess`。数组或字典索引的结果会被推断为可能是 `undefined`，使用前需要处理不存在的情况。
+
+`node.json` 将 `target` 与 `lib` 钉在 `ES2023`，以对齐声明了 `engines.node >= 20.11.0` 的库包兼容下限。
 
 ## 内部使用
 
@@ -37,5 +39,5 @@ base.json
 ├── node.json
 └── dom.json
     ├── react.json
-    └── vue.json
+    └── vue.json（+ @vue/tsconfig/tsconfig.dom.json）
 ```

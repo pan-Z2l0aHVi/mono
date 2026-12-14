@@ -76,7 +76,7 @@ export class WebUiSpinner extends LitElement {
     if (!current) return
 
     if (current._timer) {
-      clearTimeout(current._timer)
+      window.clearTimeout(current._timer)
       current._timer = undefined
     }
     current._closeDialog()
@@ -90,7 +90,7 @@ export class WebUiSpinner extends LitElement {
   /** @internal */
   _imperative = false
   /** @internal */
-  _timer?: ReturnType<typeof setTimeout>
+  _timer?: number
 
   override connectedCallback() {
     super.connectedCallback()
@@ -115,7 +115,7 @@ export class WebUiSpinner extends LitElement {
       const timer = this._timer
       queueMicrotask(() => {
         if (this.isConnected || this._timer !== timer) return
-        clearTimeout(timer)
+        window.clearTimeout(timer)
         this._timer = undefined
       })
     }

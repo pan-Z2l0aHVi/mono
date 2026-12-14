@@ -80,7 +80,7 @@ try {
     .split('\n')
     .filter(line => /^import \w+ from '\.\//.test(line))
     .map(line => line.slice(line.indexOf("'") + 1, -1))
-  assert.deepEqual(importLines, [...importLines].sort())
+  assert.deepEqual(importLines, ['./bare-dot', './test-house', './test-plain'])
   assert.match(
     gallery,
     /export const iconGallery: Record<string, IconifyIcon> = \{\n {2}testHouse,\n {2}testPlain,\n {2}bareDot\n\}/

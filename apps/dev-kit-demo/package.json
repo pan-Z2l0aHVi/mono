@@ -41,7 +41,6 @@
     "@vitejs/plugin-vue": "catalog:",
     "@vue/test-utils": "catalog:",
     "tailwindcss": "catalog:",
-    "typescript": "catalog:",
     "unplugin-auto-import": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:",

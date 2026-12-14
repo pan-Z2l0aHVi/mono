@@ -37,6 +37,7 @@
   },
   "devDependencies": {
     "@greypan/monorepo-kit": "workspace:*",
+    "@greypan/tsconfig": "workspace:*",
     "@changesets/cli": "catalog:",
     "@commitlint/cli": "catalog:",
     "@commitlint/config-conventional": "catalog:",

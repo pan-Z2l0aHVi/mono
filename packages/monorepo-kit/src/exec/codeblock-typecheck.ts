@@ -16,8 +16,8 @@ const { andThen, err, ok } = rust
 // 逐个 app 检查，口径与「每个片段都是独立模块」一致：`moduleDetection: force` 防止无 import
 // 的文件退化成共享 script 作用域，DOM + Node 类型覆盖浏览器 API 与 `process` 这类配置片段。
 //
-// tsc 的路径从 app 的 `package.json` 解析，用的是各 app 自己声明的 TypeScript；不把 tsc 作为
-// 本包依赖，避免版本漂移与额外安装面。
+// tsc 的路径从 app 目录向上解析（经 Node 父目录查找命中仓库根 `package.json` 声明的 `typescript`）；
+// 不把 tsc 作为本包依赖，避免版本漂移与额外安装面。
 const SNIPPET_TSC_ARGS = [
   // TypeScript 6 在命令行显式给文件时拒绝加载 cwd 的 tsconfig.json；这里的编译口径完全由本文件持有。
   '--ignoreConfig',

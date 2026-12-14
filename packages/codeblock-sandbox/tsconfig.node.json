@@ -1,7 +1,5 @@
 {
   "extends": "@greypan/tsconfig/node.json",
-  "include": ["vite.config.*", "src/vite/**/*"],
-  "compilerOptions": {
-    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.node.tsbuildinfo"
-  }
+  "exclude": ["src/**/__tests__/**/*"],
+  "include": ["vite.config.*", "src/vite/**/*"]
 }

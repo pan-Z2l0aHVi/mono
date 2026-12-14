@@ -326,9 +326,6 @@ catalogs:
     '@total-typescript/shoehorn':
       specifier: ^0.1.2
       version: 0.1.2
-    '@tsconfig/node24':
-      specifier: ^24.0.6
-      version: 24.0.6
     '@types/jsdom':
       specifier: ^30.0.0
       version: 30.0.0
@@ -554,6 +551,9 @@ importers:
       '@greypan/monorepo-kit':
         specifier: workspace:*
         version: link:packages/monorepo-kit
+      '@greypan/tsconfig':
+        specifier: workspace:*
+        version: link:packages/tsconfig
       '@shadcn/lint':
         specifier: 'catalog:'
         version: 0.2.5
@@ -710,9 +710,6 @@ importers:
       tailwindcss:
         specifier: 'catalog:'
         version: 4.3.5
-      typescript:
-        specifier: 'catalog:'
-        version: 6.0.3
       unplugin-auto-import:
         specifier: 'catalog:'
         version: 21.1.0(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.30(typescript@6.0.3))(@vue/language-core@3.3.13)(jiti@2.7.0)(terser@5.51.2)(tsrs@7.1.0-beta.tsrs7)(typescript@6.0.3)(vue-tsc@3.3.13(typescript@6.0.3))(yaml@2.9.1))(@vueuse/core@15.0.0(vue@3.5.47(typescript@6.0.3)))(oxc-parser@0.148.0)(rollup@4.65.1)(webpack@5.112.2(lightningcss@1.33.0)(postcss@8.5.32))
@@ -1276,9 +1273,6 @@ importers:
 
   packages/tsconfig:
     dependencies:
-      '@tsconfig/node24':
-        specifier: 'catalog:'
-        version: 24.0.6
       '@vue/tsconfig':
         specifier: 'catalog:'
         version: 0.9.1(typescript@6.0.3)(vue@3.5.44(typescript@6.0.3))
@@ -3681,9 +3675,6 @@ packages:
   '@total-typescript/shoehorn@0.1.2':
     resolution: {integrity: sha512-p7nNZbOZIofpDNyP0u1BctFbjxD44Qc+oO5jufgQdFdGIXJLc33QRloJpq7k5T59CTgLWfQSUxsuqLcmeurYRw==}
 
-  '@tsconfig/node24@24.0.6':
-    resolution: {integrity: sha512-/SK4JuydRQLGSCq7+hbiQ8fdAVR4Suv5EcBvkIAG3zo3GbXQvGoSclz4olL12Ar4OpH8gwGYJ67P4wwQqBRxKw==}
-
   '@tsrs/darwin-arm64@7.1.0-beta.tsrs7':
     resolution: {integrity: sha512-ReFWTefHpdpfeTr788cd8eQNZiwOingJhhFWRzdy2564NUz100F0hGUUFrJZr0dpGJ6ASML+YbGE6pU0KxyDrw==}
     engines: {node: '>=16.20.0'}
@@ -5052,6 +5043,7 @@ packages:
   glob@13.0.7:
     resolution: {integrity: sha512-wfsFgXQ8A3SEI9XGf7Nl3Y9l7ffSrGh7SUCT7vU/2CzYPep9kjxAn1S40F9OPKxAMGCVl7HtNlJhrCJUeUq83g==}
     engines: {node: 18 || 20 || >=22}
+    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
 
   glob@15.0.0:
     resolution: {integrity: sha512-tiRK5MxAsWTadBLU7T3r2hanLM785BdqH9cfQ9wSTQNU+yULR5gTNiHjB1jpp88qIbX1U+rdrCUXhNv9A2G91g==}
@@ -8993,8 +8985,6 @@ snapshots:
       '@testing-library/dom': 10.4.2
 
   '@total-typescript/shoehorn@0.1.2': {}
-
-  '@tsconfig/node24@24.0.6': {}
 
   '@tsrs/darwin-arm64@7.1.0-beta.tsrs7':
     optional: true
