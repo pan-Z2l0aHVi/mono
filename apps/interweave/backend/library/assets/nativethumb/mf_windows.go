@@ -7,9 +7,11 @@ package nativethumb
 import (
 	"context"
 	"image"
+	"log"
 	"runtime"
 	"sync"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -124,13 +126,17 @@ var (
 )
 
 var (
-	mfInitMu  sync.Mutex
-	mfStarted bool
+	mfInitMu       sync.Mutex
+	mfStarted      bool
+	mfShuttingDown bool
 )
 
 func ensureMFStarted() error {
 	mfInitMu.Lock()
 	defer mfInitMu.Unlock()
+	if mfShuttingDown {
+		return ErrClosed
+	}
 	if mfStarted {
 		return nil
 	}
@@ -148,19 +154,26 @@ func ensureMFStarted() error {
 // shutdownMFIfStarted 仅在 MTA 工作池完全排空后由 closePlatform 调用。
 // Media Foundation 要求 MFShutdown 在已初始化 COM apartment（与 MFStartup 同为 MTA）的线程执行，
 // 因此在独立锁定的 OS 线程上完成 MTA 初始化后再调用 MFShutdown 并配对反初始化，避免污染调用方线程。
-func shutdownMFIfStarted() {
+func shutdownMFIfStarted(timeout time.Duration) {
+	if timeout <= 0 || procMFShutdown.Find() != nil {
+		return
+	}
 	mfInitMu.Lock()
-	defer mfInitMu.Unlock()
-	if !mfStarted {
+	if !mfStarted || mfShuttingDown {
+		mfInitMu.Unlock()
 		return
 	}
 	mfStarted = false
-	if procMFShutdown.Find() != nil {
-		return
-	}
+	mfShuttingDown = true
+	mfInitMu.Unlock()
 	done := make(chan struct{})
 	go func() {
-		defer close(done)
+		defer func() {
+			mfInitMu.Lock()
+			mfShuttingDown = false
+			mfInitMu.Unlock()
+			close(done)
+		}()
 		runtime.LockOSThread()
 		defer runtime.UnlockOSThread()
 		usedRo := false
@@ -189,7 +202,13 @@ func shutdownMFIfStarted() {
 		}()
 		_, _, _ = procMFShutdown.Call()
 	}()
-	<-done
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+	select {
+	case <-done:
+	case <-timer.C:
+		log.Printf("interweave: MFShutdown timed out after %s; proceeding with exit", timeout)
+	}
 }
 
 type iMFAttributesVtbl struct {

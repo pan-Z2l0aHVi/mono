@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"sync"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -53,7 +54,9 @@ const (
 	btnOpenReleases  int32 = 1004
 	btnOK            int32 = 1005
 
-	swRestore = 9
+	wmClose            uint32 = 0x0010
+	swRestore                 = 9
+	closeDialogTimeout        = 500 * time.Millisecond
 )
 
 var (
@@ -125,14 +128,20 @@ func (u *windowsTaskDialogUI) Focus() {
 	}
 }
 
+func dismissDialog(hwnd uintptr) {
+	if hwnd == 0 {
+		return
+	}
+	_, _, _ = procPostMessageW.Call(hwnd, uintptr(tdmClickButton), uintptr(idCancel), 0)
+	_, _, _ = procPostMessageW.Call(hwnd, uintptr(wmClose), 0, 0)
+}
+
 func (u *windowsTaskDialogUI) Hide() {
 	u.mu.Lock()
 	u.wantClose = true
 	hwnd := u.hwnd
 	u.mu.Unlock()
-	if hwnd != 0 {
-		_, _, _ = procPostMessageW.Call(hwnd, uintptr(tdmClickButton), uintptr(idCancel), 0)
-	}
+	dismissDialog(hwnd)
 }
 
 func (u *windowsTaskDialogUI) Close() {
@@ -143,11 +152,14 @@ func (u *windowsTaskDialogUI) Close() {
 	running := u.running
 	u.mu.Unlock()
 
-	if hwnd != 0 {
-		_, _, _ = procPostMessageW.Call(hwnd, uintptr(tdmClickButton), uintptr(idCancel), 0)
-	}
+	dismissDialog(hwnd)
 	if running && done != nil {
-		<-done
+		timer := time.NewTimer(closeDialogTimeout)
+		defer timer.Stop()
+		select {
+		case <-done:
+		case <-timer.C:
+		}
 	}
 }
 
@@ -208,7 +220,7 @@ func (u *windowsTaskDialogUI) dialogCallback(hwnd uintptr, msg uint32, wParam ui
 		u.mu.Lock()
 		if u.wantClose {
 			u.mu.Unlock()
-			_, _, _ = procSendMessageW.Call(hwnd, uintptr(tdmClickButton), uintptr(idCancel), 0)
+			dismissDialog(hwnd)
 			return 0
 		}
 		latest := u.latest

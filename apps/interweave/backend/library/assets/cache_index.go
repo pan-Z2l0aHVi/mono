@@ -163,7 +163,12 @@ type cacheIndex struct {
 }
 
 func sqliteDSN(path string, readOnly bool, busyTimeoutMs int) string {
-	u := url.URL{Scheme: "file", Path: filepath.ToSlash(path)}
+	slashPath := filepath.ToSlash(path)
+	if len(slashPath) >= 2 && slashPath[1] == ':' &&
+		((slashPath[0] >= 'A' && slashPath[0] <= 'Z') || (slashPath[0] >= 'a' && slashPath[0] <= 'z')) {
+		slashPath = "/" + strings.ReplaceAll(slashPath, "\\", "/")
+	}
+	u := url.URL{Scheme: "file", Path: slashPath}
 	q := url.Values{}
 	q.Add("_pragma", fmt.Sprintf("busy_timeout(%d)", busyTimeoutMs))
 	if readOnly {

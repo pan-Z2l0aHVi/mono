@@ -386,6 +386,18 @@ func (r *Runtime) Start(ctx context.Context) {
 	}
 }
 
+func runCloseStage(stage string, fn func()) {
+	start := time.Now()
+	watchdog := time.AfterFunc(2*time.Second, func() {
+		log.Printf("interweave: library close stage %q still running after 2s", stage)
+	})
+	defer watchdog.Stop()
+	fn()
+	if elapsed := time.Since(start); elapsed >= 500*time.Millisecond {
+		log.Printf("interweave: library close stage %q finished in %s", stage, elapsed.Round(time.Millisecond))
+	}
+}
+
 // Close 幂等且有序地排空并释放资源库全部后台协程与数据库连接：
 // localServer → media/thumbs → watcher & syncCoordinator → hashBackfill → core.ShutdownRecoveryScans() → db.Close()。
 func (r *Runtime) Close() error {
@@ -396,21 +408,21 @@ func (r *Runtime) Close() error {
 
 		// 先等待在途 Start 退出（若 Start 正在初始化），再按序排空。
 		if r.watcher != nil {
-			r.watcher.Stop()
+			runCloseStage("watcher.Stop", r.watcher.Stop)
 		}
 		if r.syncCoordinator != nil {
-			r.syncCoordinator.Stop()
+			runCloseStage("syncCoordinator.Stop", r.syncCoordinator.Stop)
 		}
-		r.startWg.Wait()
+		runCloseStage("startWg.Wait", r.startWg.Wait)
 
 		// 先停媒体元数据回填，避免缩略图缓存关闭后仍写盘。
-		r.core.StopMediaMetaBackfill()
+		runCloseStage("core.StopMediaMetaBackfill", r.core.StopMediaMetaBackfill)
 
 		// 排空本地流式媒体服务连接、媒体 404 队列与缩略图构建/清理，并撤销全部 pending 预览授权。
 		if r.localServer != nil {
-			r.localServer.Close()
+			runCloseStage("localServer.Close", r.localServer.Close)
 		}
-		r.media.Close()
+		runCloseStage("media.Close", r.media.Close)
 		r.previews.Clear()
 
 		// 再次确保 watcher 与 syncCoordinator 已停止，随后排空独立哈希回填与找回扫描。
@@ -420,11 +432,13 @@ func (r *Runtime) Close() error {
 		if r.syncCoordinator != nil {
 			r.syncCoordinator.Stop()
 		}
-		r.core.StopHashBackfill()
-		r.core.ShutdownRecoveryScans()
+		runCloseStage("core.StopHashBackfill", r.core.StopHashBackfill)
+		runCloseStage("core.ShutdownRecoveryScans", r.core.ShutdownRecoveryScans)
 
 		// 最后关闭数据库。
-		r.closeErr = r.db.Close()
+		runCloseStage("db.Close", func() {
+			r.closeErr = r.db.Close()
+		})
 	})
 	return r.closeErr
 }

@@ -63,3 +63,31 @@ func TestNativeWorkerPoolCloseDrainsWithinBudgetAndRejectsNew(t *testing.T) {
 		t.Fatalf("expected 1 started worker job, got %d", started.Load())
 	}
 }
+
+func TestNativeWorkerPoolCloseZeroTimeoutDoesNotBlock(t *testing.T) {
+	if drained := newNativeWorkerPool(1, nil).Close(0); !drained {
+		t.Fatal("expected Close(0) on idle pool with no active workers to return true")
+	}
+
+	block := make(chan struct{})
+	pool := newNativeWorkerPool(1, nil)
+
+	reqCtx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	_, err := pool.Submit(reqCtx, func() ([]byte, error) {
+		<-block
+		return []byte("late"), nil
+	})
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("expected deadline exceeded, got %v", err)
+	}
+
+	start := time.Now()
+	if drained := pool.Close(0); drained {
+		t.Fatal("expected Close(0) to report not drained while worker is blocked")
+	}
+	if elapsed := time.Since(start); elapsed > 200*time.Millisecond {
+		t.Fatalf("Close(0) blocked unexpectedly: %v", elapsed)
+	}
+	close(block)
+}
