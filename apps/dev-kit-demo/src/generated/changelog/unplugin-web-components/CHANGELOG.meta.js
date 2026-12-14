@@ -4,8 +4,27 @@
 
 const meta = [
   { label: 'h1', id: 'section-1', content: "@greypan/unplugin-web-components" },
-  { label: 'h2', id: 'section-2', content: "1.5.4" },
+  { label: 'h2', id: 'section-2', content: "1.5.5" },
   { label: 'h3', id: 'section-3', content: "Patch Changes" },
+  {
+    label: 'ul',
+    children: [
+    {
+      label: 'li',
+      children: [
+      { label: 'p', content: "Updated dependencies [e057c53]" },
+      {
+        label: 'ul',
+        children: [
+        { label: 'li', content: "@greypan/js-kit@5.0.0" }
+        ]
+      }
+      ]
+    }
+    ]
+  },
+  { label: 'h2', id: 'section-4', content: "1.5.4" },
+  { label: 'h3', id: 'section-5', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -25,16 +44,16 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-4', content: "1.5.3" },
-  { label: 'h3', id: 'section-5', content: "Patch Changes" },
+  { label: 'h2', id: 'section-6', content: "1.5.3" },
+  { label: 'h3', id: 'section-7', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "0024151: Split README install blocks into separate <code>npm</code>, <code>pnpm</code>, <code>bun</code>, and <code>yarn</code> fences for segmented switcher rendering." }
     ]
   },
-  { label: 'h2', id: 'section-6', content: "1.5.2" },
-  { label: 'h3', id: 'section-7', content: "Patch Changes" },
+  { label: 'h2', id: 'section-8', content: "1.5.2" },
+  { label: 'h3', id: 'section-9', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -52,8 +71,8 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-8', content: "1.5.1" },
-  { label: 'h3', id: 'section-9', content: "Patch Changes" },
+  { label: 'h2', id: 'section-10', content: "1.5.1" },
+  { label: 'h3', id: 'section-11', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -71,15 +90,15 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-10', content: "1.5.0" },
-  { label: 'h3', id: 'section-11', content: "Minor Changes" },
+  { label: 'h2', id: 'section-12', content: "1.5.0" },
+  { label: 'h3', id: 'section-13', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "9787a15: Remove <code>\"./package.json\"</code> from the package <code>exports</code> map." }
     ]
   },
-  { label: 'h3', id: 'section-12', content: "Patch Changes" },
+  { label: 'h3', id: 'section-14', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -97,8 +116,8 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-13', content: "1.4.4" },
-  { label: 'h3', id: 'section-14', content: "Patch Changes" },
+  { label: 'h2', id: 'section-15', content: "1.4.4" },
+  { label: 'h3', id: 'section-16', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -117,8 +136,8 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-15', content: "1.4.3" },
-  { label: 'h3', id: 'section-16', content: "Patch Changes" },
+  { label: 'h2', id: 'section-17', content: "1.4.3" },
+  { label: 'h3', id: 'section-18', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -136,8 +155,8 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-17', content: "1.4.2" },
-  { label: 'h3', id: 'section-18', content: "Patch Changes" },
+  { label: 'h2', id: 'section-19', content: "1.4.2" },
+  { label: 'h3', id: 'section-20', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -155,8 +174,8 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-19', content: "1.4.0" },
-  { label: 'h3', id: 'section-20', content: "Minor Changes" },
+  { label: 'h2', id: 'section-21', content: "1.4.0" },
+  { label: 'h3', id: 'section-22', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
@@ -164,8 +183,8 @@ const meta = [
     { label: 'li', content: "28a8dc5: Fix React directive prologue handling (preserving full module-top directive prologues) and Vue <code>&lt;script></code> / <code>&lt;script setup></code> injection boundaries (skipping <code>&lt;script setup src></code>). Clarify that only <code>/vite</code> and <code>/webpack</code> entries are published, with HTML injection exclusive to Vite." }
     ]
   },
-  { label: 'h2', id: 'section-21', content: "1.3.2" },
-  { label: 'h3', id: 'section-22', content: "Patch Changes" },
+  { label: 'h2', id: 'section-23', content: "1.3.2" },
+  { label: 'h3', id: 'section-24', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -184,8 +203,8 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-23', content: "1.2.4" },
-  { label: 'h3', id: 'section-24', content: "Patch Changes" },
+  { label: 'h2', id: 'section-25', content: "1.2.4" },
+  { label: 'h3', id: 'section-26', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -204,15 +223,15 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-25', content: "1.1.0" },
-  { label: 'h3', id: 'section-26', content: "Minor Changes" },
+  { label: 'h2', id: 'section-27', content: "1.1.0" },
+  { label: 'h3', id: 'section-28', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "4dfde81: Complete package dependency declarations and fix missing dependencies." }
     ]
   },
-  { label: 'h3', id: 'section-27', content: "Patch Changes" },
+  { label: 'h3', id: 'section-29', content: "Patch Changes" },
   {
     label: 'ul',
     children: [

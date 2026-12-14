@@ -1,5 +1,26 @@
 # @greypan/web-ui
 
+## 16.5.0
+
+### Minor Changes
+
+- b12ea6b: Add `no-escape-close` to `<web-ui-drawer>`. When set, Escape and the native `cancel` request no longer close the drawer, and the key press still stays with the drawer instead of reaching overlays underneath. Backdrop clicks, the close button, and drag-to-close keep working. Turning the attribute off at runtime brings Escape closing back right away.
+
+### Patch Changes
+
+- f19aa91: Fix `web-ui-collapse` peek expansion freezing and teleporting by measuring `.wui-collapse-mask` scroll dimensions instead of the clamped inner container, skip no-op peek transitions when content fits within `peek`, inherit host `border-radius` down to internal clip/glow layers so collapsed peek corners do not bleed square edges, raise `.wui-glass::before` to `z-index: 1` so inner `backdrop-filter` layers do not blur the outer glass ring, and expose `data-wui-transitioning` on the host while a collapse transition is running.
+- 4ec6b6c: Skip no-op peek collapse transitions when content is shorter than `peek` so `web-ui-collapse` settles immediately without toggling `data-wui-transitioning`.
+- d0554cf: Move dual-stage progressive blur feathering into the shared `.wui-glow` utility class across radial and all four directional modifiers, and reuse it directly in `web-ui-layout` and `web-ui-collapse` without extra DOM or custom mask overrides.
+- 46a7ce7: Tune light-mode sidebar, secondary, and state-layer surface tokens while preserving dark-mode hover/active weights, add semantic `--wui-color-surface-secondary-hover/active` tokens, and forward `--wui-overlay-min-width` to menu portals.
+  
+  - Use `display: inline-flex` on `<web-ui-dropdown>` host and `.dropdown-trigger` so trigger buttons align vertically with sibling controls.
+- a5b073c: Add `WebUiCSSProperties` to `@greypan/web-ui/types/react` so `--wui-*` CSS custom properties are accepted on custom element `style` props while preserving standard `React.CSSProperties` assignability, and standardize internal browser timer handles in `web-ui-segmented` and `web-ui-spinner` to `window.setTimeout` / `window.clearTimeout` with `number` IDs.
+- 462baa5: Fix menu-session `pendingEnsureVisible` reset, reactive updates for dropdown/slider setters, textarea autosize remount and `aria-labelledby`/`data-form-disabled` handling, and image-preview modal close settlement.
+- 52c3b69: Consolidate shared internal modules to remove duplication: move `clusterEnds` to `shared/text`, merge overlay property helpers into `shared/overlay/overlay-props`, introduce a box-partitioned shared `ResizeObserver` pool and migrate six size observers, clean up `toast` modal-layer lifecycle tracking, split `layout` sidebar resizing into a sibling module, and extract `getLayoutScale` and `isPointInRect` into `shared/gesture/physics`.
+- Updated dependencies [e057c53]
+  - @greypan/js-kit@5.0.0
+  - @greypan/browser-kit@4.0.1
+
 ## 16.4.1
 
 ### Patch Changes

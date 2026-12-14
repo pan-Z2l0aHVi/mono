@@ -4,8 +4,38 @@
 
 const meta = [
   { label: 'h1', id: 'section-1', content: "@greypan/codeblock-sandbox" },
-  { label: 'h2', id: 'section-2', content: "2.0.0" },
-  { label: 'h3', id: 'section-3', content: "Major Changes" },
+  { label: 'h2', id: 'section-2', content: "2.0.1" },
+  { label: 'h3', id: 'section-3', content: "Patch Changes" },
+  {
+    label: 'ul',
+    children: [
+    { label: 'li', content: "e057c53: Use an internal <code>SandboxPluginLike&lt;Ctx></code> interface for heterogeneous make-only plugin arrays in host and client builders while keeping public plugin types and runtime behavior unchanged." },
+    { label: 'li', content: "46a7ce7: Align <code>--wui-color-surface-secondary</code> fallback color with the updated <code>@greypan/web-ui</code> light-mode token (<code>#ebebf2</code>)." },
+    { label: 'li', content: "Updated dependencies [e057c53]" },
+    { label: 'li', content: "Updated dependencies [f19aa91]" },
+    { label: 'li', content: "Updated dependencies [4ec6b6c]" },
+    { label: 'li', content: "Updated dependencies [b12ea6b]" },
+    { label: 'li', content: "Updated dependencies [d0554cf]" },
+    { label: 'li', content: "Updated dependencies [46a7ce7]" },
+    { label: 'li', content: "Updated dependencies [a5b073c]" },
+    { label: 'li', content: "Updated dependencies [462baa5]" },
+    {
+      label: 'li',
+      children: [
+      { label: 'p', content: "Updated dependencies [52c3b69]" },
+      {
+        label: 'ul',
+        children: [
+        { label: 'li', content: "@greypan/js-kit@5.0.0" },
+        { label: 'li', content: "@greypan/web-ui@16.5.0" }
+        ]
+      }
+      ]
+    }
+    ]
+  },
+  { label: 'h2', id: 'section-4', content: "2.0.0" },
+  { label: 'h3', id: 'section-5', content: "Major Changes" },
   {
     label: 'ul',
     children: [
@@ -24,7 +54,7 @@ const meta = [
     }
     ]
   },
-  { label: 'h3', id: 'section-4', content: "Patch Changes" },
+  { label: 'h3', id: 'section-6', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -49,8 +79,8 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-5', content: "1.1.0" },
-  { label: 'h3', id: 'section-6', content: "Minor Changes" },
+  { label: 'h2', id: 'section-7', content: "1.1.0" },
+  { label: 'h3', id: 'section-8', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
@@ -58,7 +88,7 @@ const meta = [
     { label: 'li', content: "7c645f2: Mount <code>&lt;web-ui-theme></code> internally in the sandbox guest client, sync its <code>appearance</code> attribute with host theme changes, and derive base guest control styles from <code>--wui-*</code> design tokens. Adds <code>@greypan/web-ui</code> as a runtime dependency and requires <code>lit</code> as a peerDependency to back the <code>&lt;web-ui-theme></code> custom element." }
     ]
   },
-  { label: 'h3', id: 'section-7', content: "Patch Changes" },
+  { label: 'h3', id: 'section-9', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -86,8 +116,8 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-8', content: "1.0.0" },
-  { label: 'h3', id: 'section-9', content: "Major Changes" },
+  { label: 'h2', id: 'section-10', content: "1.0.0" },
+  { label: 'h3', id: 'section-11', content: "Major Changes" },
   {
     label: 'ul',
     children: [

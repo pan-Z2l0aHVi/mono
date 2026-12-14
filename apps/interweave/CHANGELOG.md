@@ -1,5 +1,20 @@
 # @greypan/interweave
 
+## 0.1.2
+
+### Patch Changes
+
+- b12ea6b: While a dialog action is in progress and its cancel button is disabled (for example "确认导入", "确认找回", updating tags, replacing a resource, or confirming a moved file), pressing Escape no longer closes the dialog or cancels the pending flow.
+- 8c502a9: Improve web resource favicon fetching, link import interactions, replace dialog layout, and typography scale:
+  
+  - Add public-host third-party favicon fallback (Google S2 and DuckDuckGo) with default placeholder filtering when direct page or `/favicon.ico` fetches are blocked (e.g. Cloudflare challenges), without leaking localhost or private hosts.
+  - Fix link import dialog input/submit handling, add unified 80ms input debouncing, allow `Enter` for newlines with `Cmd/Ctrl+Enter` to submit, and align the paste button with the secondary pill style.
+  - Redesign the replace resource dialog empty preview to fill remaining vertical space and unify the detail drawer's replace action icon.
+  - Enforce a 12px minimum font size, 14px body text, and larger heading hierarchy across Interweave views.
+- 453a599: Align the `/map` universe view with astrophysical cosmology and visual clarity: match trailing spiral arm rotation (`-0.008 rad/s`), stagger planetary orbital speeds with protoplanetary disk spin directions and ~10% retrograde capture, differentiate outer comet rings with differential rotation and physical tail angles, scale spiral arm glow bands proportionally with zoom, remove the redundant top depth scrim, add multi-star barycenter mutual rotation (`core_angular_speed`), and apply Kepler's 2nd law orbital velocity variation on eccentric S-type ellipses.
+- 89cd483: Fix Windows quit and install-and-restart hangs by bounding `nativeWorkerPool.Close(<=0)`, `MFShutdown`, and Windows TaskDialog dismissal waits, logging updater subcommand errors and slow shutdown stages to `interweave.log`, and normalizing Windows drive-letter `cache.db` SQLite URIs (`file:///C:/...`).
+- cdcc8b3: Remove `@vitejs/plugin-legacy` from the frontend build to drop the unused `polyfills-*.js` chunk (~21.5 KB gzip) and reduce production bundling time.
+
 ## 0.1.1
 
 ### Patch Changes
