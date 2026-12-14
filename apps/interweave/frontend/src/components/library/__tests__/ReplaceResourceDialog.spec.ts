@@ -1,4 +1,5 @@
 import type { WebUiButton, WebUiEditableText, WebUiTextarea, WebUiSegmented } from '@greypan/web-ui'
+import { fromPartial } from '@total-typescript/shoehorn'
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref } from 'vue'
@@ -159,8 +160,8 @@ describe('ReplaceResourceDialog', () => {
     const lease = createPreviewLease(
       {
         isAvailable: true,
-        resources: { prepareFilePreview, releaseFilePreview } as unknown as LibraryRuntime['resources'],
-        events: { onPreviewRevoked: () => () => undefined } as unknown as LibraryRuntime['events']
+        resources: fromPartial({ prepareFilePreview, releaseFilePreview }),
+        events: fromPartial({ onPreviewRevoked: () => () => undefined })
       },
       { maxConcurrency: 1 }
     )

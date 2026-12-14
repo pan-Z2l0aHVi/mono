@@ -1,3 +1,4 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import { createPinia, disposePinia, setActivePinia, type Pinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
@@ -25,7 +26,7 @@ function installMatchMedia(initialMatches: boolean): MockMediaQuery {
     emit(next: boolean) {
       mql.matches = next
       for (const listener of listeners) {
-        listener({ matches: next } as MediaQueryListEvent)
+        listener(fromPartial({ matches: next }))
       }
     }
   }

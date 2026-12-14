@@ -1,5 +1,6 @@
-// @vitest-environment jsdom
 import { definePlugin } from '@greypan/js-kit'
+// @vitest-environment jsdom
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import {
@@ -13,11 +14,11 @@ import {
 function createFakeFrame() {
   const posted: Array<{ message: unknown; origin: string }> = []
   const listeners = new Map<string, Set<EventListener>>()
-  const fakeWindow = {
+  const fakeWindow = fromPartial<Window>({
     postMessage: (message: unknown, origin: string) => {
       posted.push({ message, origin })
     }
-  } as unknown as Window
+  })
 
   const frame = {
     contentWindow: fakeWindow,
@@ -44,7 +45,7 @@ function createFakeFrame() {
   }
 
   return {
-    frame: frame as unknown as HTMLIFrameElement,
+    frame: fromAny<HTMLIFrameElement, unknown>(frame),
     raw: frame,
     window: fakeWindow,
     posted

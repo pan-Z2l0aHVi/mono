@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import type { Plugin, ResolvedConfig, ViteDevServer } from 'vite'
 import { describe, expect, it, vi } from 'vite-plus/test'
 
@@ -15,7 +16,7 @@ function unwrapHook<F extends (...args: never[]) => unknown>(hook: F | { handler
 }
 
 async function callConfigResolved(plugin: Plugin, root: string) {
-  await unwrapHook(plugin.configResolved, 'configResolved').call({} as never, { root } as ResolvedConfig)
+  await unwrapHook(plugin.configResolved, 'configResolved').call({} as never, fromPartial<ResolvedConfig>({ root }))
 }
 
 async function callBuildStart(plugin: Plugin) {
@@ -113,10 +114,10 @@ describe('mdToMeta 数组配置', () => {
     const watcher = Object.assign(new EventEmitter(), {
       add: vi.fn<(paths: string | readonly string[]) => void>()
     })
-    const server = {
+    const server = fromAny<ViteDevServer, unknown>({
       watcher,
       config: { logger: { error: vi.fn<(msg: string) => void>() } }
-    } as unknown as ViteDevServer
+    })
 
     const plugin = mdToMeta(options)
     await callConfigResolved(plugin, root)
