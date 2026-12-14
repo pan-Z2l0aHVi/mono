@@ -273,7 +273,7 @@ function handleNameChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
         />
         <span v-else class="block h-full w-1/2 animate-pulse rounded-full bg-(--wui-color-accent)" />
       </span>
-      <MonoDigits :text="downloadProgressLabel" whole class="min-w-[3ch] text-right text-[11px] leading-none" />
+      <MonoDigits :text="downloadProgressLabel" whole class="min-w-[3ch] text-right text-xs leading-none" />
     </div>
 
     <div v-if="resource.tags.length" class="flex min-w-0 max-w-[25%] flex-wrap justify-end gap-1.5">

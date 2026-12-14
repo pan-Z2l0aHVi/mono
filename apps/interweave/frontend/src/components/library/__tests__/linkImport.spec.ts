@@ -89,4 +89,11 @@ describe('link import extraction', () => {
     expect(result.candidates).toEqual([])
     expect(result.invalid).toEqual(['/only-path'])
   })
+
+  it('支持无协议的 localhost 与 IPv4 地址并默认补 http://', () => {
+    expect(urlsOf('调试地址 localhost:3000/api 和 127.0.0.1:8080/health')).toEqual([
+      'http://localhost:3000/api',
+      'http://127.0.0.1:8080/health'
+    ])
+  })
 })

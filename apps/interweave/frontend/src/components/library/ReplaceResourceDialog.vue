@@ -439,7 +439,7 @@ function handleSecondaryAction() {
         </web-ui-segmented-trigger>
       </web-ui-segmented>
 
-      <div class="flex flex-col gap-3">
+      <div class="flex min-h-0 flex-1 flex-col gap-3">
         <div v-if="isFileMode" class="grid gap-2">
           <web-ui-textarea
             full
@@ -514,40 +514,58 @@ function handleSecondaryAction() {
           v-if="previewItem"
           data-replace-preview
           :data-preview-kind="previewItem.resourceKind"
-          class="overflow-hidden rounded-[18px] bg-white dark:bg-(--wui-color-surface-raised)"
+          class="overflow-hidden rounded-[18px] border border-black/[0.06] bg-white dark:border-white/[0.08] dark:bg-(--wui-color-surface-raised)"
         >
-          <QueueResourceItem
-            :title="previewItem.title"
-            :location="previewItem.location"
-            :source-kind="previewItem.sourceKind"
-            :resource-kind="previewItem.resourceKind"
-            :source="previewItem.source"
-            :media-url="previewItem.mediaUrl"
-            :thumbnail-url="previewItem.thumbnailUrl"
-            :image-previewable="previewItem.imagePreviewable"
-            :tags="previewItem.tags"
-            :tag-colors="previewItem.tagColors"
-            editable
-            :editing="editingTitle"
-            :actions-disabled="busy"
-            remove-label="清除已选来源"
-            :set-name-editor-ref="setNameEditorRef"
-            :set-rename-button-ref="setRenameButtonRef"
-            last
-            @preview-image="openImagePreview"
-            @start-rename="startRename"
-            @rename="handleRenameChange"
-            @cancel-rename="stopRename"
-            @edit-tags="editTagsOpen = true"
-            @remove="handleClearSelection"
-          />
+          <div
+            class="flex items-center justify-between gap-2 border-b border-(--interweave-divider) px-4 py-2 text-xs text-(--wui-color-text-secondary)"
+          >
+            <span class="inline-flex items-center gap-1.5 font-medium">
+              <web-ui-icon :icon="isFileMode ? lucideFile : lucideLink" :size="13" />
+              <span>{{ isFileMode ? '本地文件' : '网络链接' }}</span>
+            </span>
+          </div>
+          <div>
+            <QueueResourceItem
+              :title="previewItem.title"
+              :location="previewItem.location"
+              :source-kind="previewItem.sourceKind"
+              :resource-kind="previewItem.resourceKind"
+              :source="previewItem.source"
+              :media-url="previewItem.mediaUrl"
+              :thumbnail-url="previewItem.thumbnailUrl"
+              :image-previewable="previewItem.imagePreviewable"
+              :tags="previewItem.tags"
+              :tag-colors="previewItem.tagColors"
+              editable
+              :editing="editingTitle"
+              :actions-disabled="busy"
+              remove-label="清除已选来源"
+              :set-name-editor-ref="setNameEditorRef"
+              :set-rename-button-ref="setRenameButtonRef"
+              last
+              @preview-image="openImagePreview"
+              @start-rename="startRename"
+              @rename="handleRenameChange"
+              @cancel-rename="stopRename"
+              @edit-tags="editTagsOpen = true"
+              @remove="handleClearSelection"
+            />
+          </div>
         </div>
         <div
           v-else
           data-replace-preview-empty
-          class="flex min-h-[64px] items-center justify-center rounded-[18px] bg-white/70 px-4 py-3 text-xs text-(--wui-color-text-tertiary) dark:bg-(--wui-color-surface-raised)/60"
+          class="flex min-h-[120px] flex-1 flex-col items-center justify-center gap-2.5 rounded-[18px] border border-dashed border-black/10 bg-white/70 px-5 py-5 text-center dark:border-white/12 dark:bg-(--wui-color-surface-raised)/60"
         >
-          {{ isFileMode ? '选择文件后将在此预览替换结果' : '输入有效链接后将在此预览替换结果' }}
+          <span
+            class="grid size-10 place-items-center rounded-full bg-black/[0.04] text-(--wui-color-text-tertiary) dark:bg-white/[0.06]"
+            aria-hidden="true"
+          >
+            <web-ui-icon :icon="isFileMode ? lucideFile : lucideLink" :size="18" />
+          </span>
+          <span class="text-sm font-medium text-(--wui-color-text-secondary)">
+            {{ isFileMode ? '选择文件后将在此预览替换结果' : '输入有效链接后将在此预览替换结果' }}
+          </span>
         </div>
 
         <div
