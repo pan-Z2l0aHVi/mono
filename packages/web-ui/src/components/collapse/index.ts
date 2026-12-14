@@ -372,13 +372,21 @@ export class WebUiCollapse extends LitElement {
       track.dataset.wuiPresence = 'closing'
       this._setInnerClamp(inner, `${this.peek}`)
       const clampProperty = this._clampProperty()
-      // 内容高度恰好等于 peek 时不会产生尺寸过渡，直接落关闭稳态，避免干等兜底定时器。
-      if (
-        typeof inner.getAnimations === 'function' &&
-        !inner.getAnimations().some(anim => anim instanceof CSSTransition && anim.transitionProperty === clampProperty)
-      ) {
-        this._applyClosedSteadyState()
-        return
+      // 内容尺寸等于或小于 peek 时不会产生可见收缩：
+      // - 恰好等于 peek：浏览器不启动裁剪属性过渡（clampAnim 缺失）；
+      // - 小于 peek：max-height/max-width 反而从内容尺寸涨向 peek（targetSize >= from），盒子尺寸毫无变化。
+      // 两种情况都直接落关闭稳态，避免干等过渡并误挂 data-wui-transitioning。
+      if (typeof inner.getAnimations === 'function') {
+        const clampAnim = inner
+          .getAnimations()
+          .find(
+            (anim): anim is CSSTransition => anim instanceof CSSTransition && anim.transitionProperty === clampProperty
+          )
+        const targetSize = clampAnim ? this._readTransitionTargetSize(clampAnim, clampProperty) : Number.NaN
+        if (!clampAnim || targetSize >= from) {
+          this._applyClosedSteadyState()
+          return
+        }
       }
       this._awaitTransition(inner, generation, () => this._settle(false), [clampProperty])
       return
@@ -472,6 +480,14 @@ export class WebUiCollapse extends LitElement {
 
   private _clampProperty(): 'max-height' | 'max-width' {
     return this.horizontal ? 'max-width' : 'max-height'
+  }
+
+  private _readTransitionTargetSize(anim: CSSTransition, clampProperty: 'max-height' | 'max-width'): number {
+    if (!(anim.effect instanceof KeyframeEffect)) return Number.NaN
+    const key = clampProperty === 'max-width' ? 'maxWidth' : 'maxHeight'
+    const raw = anim.effect.getKeyframes().at(-1)?.[key]
+    if (typeof raw !== 'string' || !raw.endsWith('px')) return Number.NaN
+    return Number.parseFloat(raw)
   }
 
   private _measureInnerSize(inner: HTMLElement): number {
