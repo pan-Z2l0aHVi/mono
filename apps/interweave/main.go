@@ -219,12 +219,33 @@ func linuxOptions() application.LinuxOptions {
 }
 
 func main() {
-	// 在初始化 Wails 应用与单实例锁之前优先分流更新器的内部自举/守望子命令。
-	if handled, code := updater.HandleSubcommand(os.Args); handled {
+	// 在初始化 Wails 应用与单实例锁之前优先分流更新器的内部自举/守望子命令；
+	// 先挂载文件日志，避免 Windows -H windowsgui 无控制台时丢失自举错误。
+	if updater.IsSubcommand(os.Args) {
+		var closeLog func()
+		if dir, err := dataDir(); err == nil {
+			closeLog = setupFileLogging(dir)
+		}
+		_, code := updater.HandleSubcommand(os.Args)
+		if closeLog != nil {
+			closeLog()
+		}
 		os.Exit(code)
 	}
 	if err := run(); err != nil {
 		log.Fatal(err)
+	}
+}
+
+func runShutdownStage(stage string, fn func()) {
+	start := time.Now()
+	watchdog := time.AfterFunc(2*time.Second, func() {
+		log.Printf("interweave: shutdown stage %q still running after 2s", stage)
+	})
+	defer watchdog.Stop()
+	fn()
+	if elapsed := time.Since(start); elapsed >= 500*time.Millisecond {
+		log.Printf("interweave: shutdown stage %q finished in %s", stage, elapsed.Round(time.Millisecond))
 	}
 }
 
@@ -615,15 +636,17 @@ func run() error {
 		mcpServer.Reconcile(initialSettings.MCPEnabled, initialSettings.MCPPort)
 	}
 	app.OnShutdown(func() {
-		webPreviews.Destroy()
-		updaterCtrl.Shutdown()
+		runShutdownStage("webPreviews.Destroy", webPreviews.Destroy)
+		runShutdownStage("updaterCtrl.Shutdown", updaterCtrl.Shutdown)
 		if mcpServer != nil {
-			mcpServer.Close()
+			runShutdownStage("mcpServer.Close", mcpServer.Close)
 		}
-		if err := rt.Close(); err != nil {
-			log.Printf("interweave: close library runtime failed: %v", err)
-		}
-		dockPresence.shutdown()
+		runShutdownStage("rt.Close", func() {
+			if err := rt.Close(); err != nil {
+				log.Printf("interweave: close library runtime failed: %v", err)
+			}
+		})
+		runShutdownStage("dockPresence.shutdown", func() { _ = dockPresence.shutdown() })
 	})
 
 	return app.Run()

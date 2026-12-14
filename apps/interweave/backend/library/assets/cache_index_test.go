@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -566,5 +567,23 @@ func TestClearRemoteNegIfVersionChanged(t *testing.T) {
 	errState, _ = idx.GetURLRemoteState(swrErrHash)
 	if errState.BackoffSec != 0 || errState.NextCheckAt != 0 {
 		t.Fatalf("expected upgrade to reset SWR error backoff, got %+v", errState)
+	}
+}
+
+func TestSQLiteDSNWindowsDrivePath(t *testing.T) {
+	winDSN := sqliteDSN(`C:\Users\grey\AppData\Local\interweave\thumbnails\cache.db`, false, 5000)
+	if !strings.HasPrefix(winDSN, "file:///C:/Users/grey/AppData/Local/interweave/thumbnails/cache.db?") {
+		t.Fatalf("unexpected Windows DSN: %q", winDSN)
+	}
+	if strings.Contains(winDSN, `\`) {
+		t.Fatalf("Windows DSN must not contain backslashes: %q", winDSN)
+	}
+	if strings.HasPrefix(winDSN, "file:C:") || strings.HasPrefix(winDSN, "file://C:") {
+		t.Fatalf("Windows DSN must not treat drive letter as URI authority: %q", winDSN)
+	}
+
+	unixDSN := sqliteDSN("/tmp/interweave/cache.db", true, 5000)
+	if !strings.HasPrefix(unixDSN, "file:///tmp/interweave/cache.db?") {
+		t.Fatalf("unexpected Unix DSN: %q", unixDSN)
 	}
 }

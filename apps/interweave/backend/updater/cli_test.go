@@ -65,3 +65,21 @@ func TestHandleSubcommandPassthrough(t *testing.T) {
 		t.Fatalf("expected passthrough for unknown flag, got (%v, %d)", handled, code)
 	}
 }
+
+func TestIsSubcommand(t *testing.T) {
+	cases := []struct {
+		args []string
+		want bool
+	}{
+		{args: nil, want: false},
+		{args: []string{"interweave"}, want: false},
+		{args: []string{"interweave", "--other"}, want: false},
+		{args: []string{"interweave", SubcommandApplyUpdate, "--pid=1"}, want: true},
+		{args: []string{"interweave", SubcommandWatchdogRelaunch, "--old-pid=1"}, want: true},
+	}
+	for _, tc := range cases {
+		if got := IsSubcommand(tc.args); got != tc.want {
+			t.Fatalf("IsSubcommand(%v) = %v, want %v", tc.args, got, tc.want)
+		}
+	}
+}
