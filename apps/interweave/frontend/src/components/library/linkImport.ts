@@ -26,7 +26,7 @@ export interface LinkImportResult {
  * 若不排除 CJK，`和b` 会被并进上一条 URL 的路径里。
  */
 const CANDIDATE_PATTERN =
-  /(?<![\w])https?:\/\/[^\s<>"'`，。；：！？、（）【】《》\u3000-\u303f\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff]+|(?<![\w./@-])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?::\d{1,5})?(?:[/?#][^\s<>"'`，。；：！？、（）【】《》\u3000-\u303f\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff]*)?/gi
+  /(?<![\w])https?:\/\/[^\s<>"'`，。；：！？、（）【】《》\u3000-\u303f\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff]+|(?<![\w./@-])(?:(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}|localhost|(?:\d{1,3}\.){3}\d{1,3})(?::\d{1,5})?(?:[/?#][^\s<>"'`，。；：！？、（）【】《》\u3000-\u303f\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff]*)?/gi
 
 /** 句末与包裹标点：扫描时可留在候选里，规范化时剥掉。 */
 const TRAILING_PUNCTUATION = /[.,;:!?，。；：！？、…"'”’》」』】〕]+$/
@@ -132,7 +132,10 @@ function looksLikeFileName(candidate: string): boolean {
 export function normalizeImportURL(raw: string): string | null {
   const trimmed = stripTrailingPunctuation(raw.trim())
   if (!trimmed) return null
-  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
+  const isLocalHostOrIP = /^(?:localhost|(?:\d{1,3}\.){3}\d{1,3})(?:[:/?#]|$)/i.test(trimmed)
+  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)
+    ? trimmed
+    : `${isLocalHostOrIP ? 'http' : 'https'}://${trimmed}`
   try {
     const parsed = new URL(withScheme)
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null

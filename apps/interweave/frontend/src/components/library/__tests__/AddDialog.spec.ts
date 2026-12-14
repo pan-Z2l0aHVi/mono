@@ -266,8 +266,8 @@ describe('AddDialog', () => {
 
       textarea.value = '看看 https://example.com/a 和 example.com/b'
       textarea.dispatchEvent(new Event('input', { bubbles: true }))
-      await nextTick()
-      buttonByText(mounted.host, '添加 2 条链接').click()
+      const confirmButton = await vi.waitFor(() => buttonByText(mounted.host, '添加 2 条链接'))
+      confirmButton.click()
       await vi.waitFor(() => expect(addUrl).toHaveBeenCalledOnce())
       expect(addUrl).toHaveBeenCalledWith(['https://example.com/a', 'https://example.com/b'])
 
@@ -303,6 +303,26 @@ describe('AddDialog', () => {
       expect(readClipboardContent).toHaveBeenCalledTimes(2)
       // HTML 锚点与相对链接在粘贴时一并进入预览：文本一条 + 锚点一条。
       await vi.waitFor(() => expect(buttonByText(mounted.host, '添加 2 条链接')).toBeTruthy())
+    } finally {
+      mounted.close()
+    }
+  })
+
+  it('剪贴板仅包含 HTML 锚点且纯文本为空时，导入链接弹窗仍可直接提交', async () => {
+    readClipboardContent.mockResolvedValueOnce({
+      text: '',
+      html: '<a href="https://www.npmjs.com/package/@greypan/codeblock-sandbox">codeblock-sandbox</a>'
+    })
+    const addUrl = vi.fn<(urls: string[]) => void>()
+    const mounted = mountDialog([], { onAddUrl: addUrl })
+    try {
+      button(mounted.host, '导入链接').click()
+      await nextTick()
+      button(mounted.host, '粘贴链接').click()
+      await vi.waitFor(() => expect(buttonByText(mounted.host, '添加 1 条链接')).toBeTruthy())
+      buttonByText(mounted.host, '添加 1 条链接').click()
+      await vi.waitFor(() => expect(addUrl).toHaveBeenCalledOnce())
+      expect(addUrl).toHaveBeenCalledWith(['https://www.npmjs.com/package/@greypan/codeblock-sandbox'])
     } finally {
       mounted.close()
     }

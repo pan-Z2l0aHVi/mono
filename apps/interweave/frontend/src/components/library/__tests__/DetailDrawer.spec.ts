@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import type { WebUiButton, WebUiDropdownItem, WebUiIcon, WebUiTextarea } from '@greypan/web-ui'
-import { andrsrxnTextReplace } from '@greypan/web-ui/icons'
+import { lucideRefreshCw } from '@greypan/web-ui/icons'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, shallowRef } from 'vue'
 
@@ -399,7 +399,7 @@ describe('DetailDrawer', () => {
       expect(replaceBtn).not.toBeNull()
       expect(replaceBtn?.textContent?.trim()).toBe('更换资源')
       const prefixIcon = replaceBtn?.querySelector<WebUiIcon>('web-ui-icon[slot="prefix"]')
-      expect(prefixIcon?.icon).toBe(andrsrxnTextReplace)
+      expect(prefixIcon?.icon).toBe(lucideRefreshCw)
       replaceBtn!.click()
       expect(onReplaceSource).toHaveBeenCalledExactlyOnceWith(emptySource)
     } finally {
@@ -407,7 +407,7 @@ describe('DetailDrawer', () => {
     }
   })
 
-  it('正常来源卡片的「更换资源」ghost 按钮展示 andrsrxn:text-replace 前缀图标', async () => {
+  it('正常来源卡片的「更换资源」ghost 按钮展示 lucide:refresh-cw 前缀图标', async () => {
     const fileSource: ResourceSourceView = {
       id: 'source-file',
       type: 'file',
@@ -427,7 +427,7 @@ describe('DetailDrawer', () => {
       expect(replaceBtn).not.toBeNull()
       expect(replaceBtn?.getAttribute('variant')).toBe('ghost')
       const prefixIcon = replaceBtn?.querySelector<WebUiIcon>('web-ui-icon[slot="prefix"]')
-      expect(prefixIcon?.icon).toBe(andrsrxnTextReplace)
+      expect(prefixIcon?.icon).toBe(lucideRefreshCw)
     } finally {
       mounted.close()
     }

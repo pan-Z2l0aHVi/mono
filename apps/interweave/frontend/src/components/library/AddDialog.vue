@@ -417,7 +417,7 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
                   />
                 </g>
               </svg>
-              <span class="text-[16px] font-semibold leading-[1.4] text-(--wui-color-text) mobile:text-readout">
+              <span class="text-base font-semibold leading-[1.4] text-(--wui-color-text) mobile:text-sm">
                 拖入文件或文件夹，或点按选择
               </span>
               <span slot="description" class="grid gap-0.5 text-xs leading-[1.4] text-(--wui-color-text-secondary)">
@@ -465,7 +465,7 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
                 />
               </g>
             </svg>
-            <span class="text-[16px] font-semibold leading-[1.4] text-(--wui-color-text) mobile:text-readout">
+            <span class="text-base font-semibold leading-[1.4] text-(--wui-color-text) mobile:text-sm">
               拖入文件或文件夹，或点按选择
             </span>
             <!--
@@ -492,7 +492,7 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
         <div class="flex h-7 min-w-0 items-center justify-between gap-2">
           <h3
             id="library-add-queue-title"
-            class="m-0 flex items-center gap-1.5 text-sm leading-6 font-semibold text-(--wui-color-text)"
+            class="m-0 flex items-center gap-1.5 text-base leading-6 font-semibold text-(--wui-color-text)"
           >
             待导入
           </h3>
@@ -575,7 +575,7 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
         <div v-else :class="resourceDialogEmptyClass">
           <web-ui-empty class="[--wui-empty-min-height:0] [--wui-empty-padding:0] [--wui-empty-icon-size:40px]">
             <web-ui-icon slot="icon" :icon="andrsrxnInbox" :size="40" />
-            <span class="text-[16px] font-semibold leading-[1.4] text-(--wui-color-text) mobile:text-readout">
+            <span class="text-base font-semibold leading-[1.4] text-(--wui-color-text) mobile:text-sm">
               暂无待导入资源
             </span>
             <span slot="description" class="grid gap-0.5 text-xs leading-[1.4] text-(--wui-color-text-secondary)">

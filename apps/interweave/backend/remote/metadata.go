@@ -65,6 +65,8 @@ const (
 type Fetcher struct {
 	client *http.Client
 	proxy  ProxyFunc
+	// faviconFallbackBuilders 仅用于测试注入第三方 favicon 兜底服务；为 nil 时使用默认公开兜底列表。
+	faviconFallbackBuilders []func(host string) string
 }
 
 // 以一次请求判断入口可达性；展示信息缺失不应否定可达性。

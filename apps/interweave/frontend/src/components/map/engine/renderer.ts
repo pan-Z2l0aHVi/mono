@@ -1101,7 +1101,7 @@ export const defineMapCanvasRenderer = () =>
       renderCtx.textAlign = 'center'
       renderCtx.textBaseline = 'middle'
 
-      const starFs = lod === 'macro' ? 11.5 : 12.5
+      const starFs = lod === 'macro' ? 12 : 13
       const drawStarLabel = (s: RenderStar, force: boolean) => {
         const p = pos.stars.get(s.id)
         if (!p) return
@@ -1126,11 +1126,11 @@ export const defineMapCanvasRenderer = () =>
       const drawResourceLabel = (wx: number, wy: number, wr: number, title: string, color: string, force: boolean) => {
         const pt = worldToScreen({ x: wx, y: wy }, cam, viewport)
         if (pt.x < -60 || pt.x > width + 60 || pt.y < -30 || pt.y > height + 30) return
-        renderCtx.font = '500 10.5px -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif'
+        renderCtx.font = '500 12px -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif'
         const short = truncateLabel(title, 10)
         const tw = renderCtx.measureText(short).width
         const bw = tw + 8
-        const bh = 16
+        const bh = 18
         const screenR = wr * z
 
         // 严格按「正下方 → 正上方」双位探测，均冲突则隐藏

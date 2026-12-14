@@ -71,7 +71,9 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
   >
     <div slot="header" class="flex w-full min-w-0 items-center justify-between gap-2">
       <template v-if="mode?.kind === 'tag'">
-        <span class="min-w-0 truncate text-base font-semibold text-(--wui-color-text)">
+        <span
+          class="min-w-0 truncate text-title leading-[var(--wui-line-height-tight,1.2)] font-semibold text-(--wui-color-text)"
+        >
           {{ mode.tagName }}
         </span>
         <web-ui-tooltip content="在资源库中查看">
@@ -87,7 +89,9 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
       </template>
 
       <template v-else-if="mode?.kind === 'bridge'">
-        <span class="min-w-0 truncate text-base font-semibold text-(--wui-color-text)">
+        <span
+          class="min-w-0 truncate text-title leading-[var(--wui-line-height-tight,1.2)] font-semibold text-(--wui-color-text)"
+        >
           {{ mode.tagAName }} × {{ mode.tagBName }}
         </span>
       </template>

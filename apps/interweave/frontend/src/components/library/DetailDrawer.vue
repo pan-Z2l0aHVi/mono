@@ -5,7 +5,6 @@ import {
   akarIconsPlay,
   codiconEye,
   icOutlineContentCopy,
-  andrsrxnTextReplace,
   lucideDownload,
   lucideExternalLink,
   lucidePenLine,
@@ -352,7 +351,7 @@ const quickButtonClass =
                   :disabled="replacingSourceIds.includes(itemSource.id)"
                   @click="emit('replaceSource', itemSource)"
                 >
-                  <web-ui-icon slot="prefix" :icon="andrsrxnTextReplace" :size="14" />更换资源
+                  <web-ui-icon slot="prefix" :icon="lucideRefreshCw" :size="14" />更换资源
                 </web-ui-button>
               </div>
               <p class="m-0 text-xs leading-5 text-(--wui-color-text-secondary)">
@@ -376,7 +375,7 @@ const quickButtonClass =
                   :disabled="replacingSourceIds.includes(itemSource.id)"
                   @click="emit('replaceSource', itemSource)"
                 >
-                  <web-ui-icon slot="prefix" :icon="andrsrxnTextReplace" :size="14" />更换资源
+                  <web-ui-icon slot="prefix" :icon="lucideRefreshCw" :size="14" />更换资源
                 </web-ui-button>
               </div>
               <div class="grid grid-cols-[minmax(0,1fr)_36px] items-center gap-x-2">
