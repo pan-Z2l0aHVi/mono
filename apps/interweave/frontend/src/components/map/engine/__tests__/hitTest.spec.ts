@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import type { ResourceKind, TagColor } from '@/stores/library'
 
 import { hitTestUniverse } from '../hitTest'
-import { evaluateUniversePositions } from '../kinematics'
+import { evaluateUniversePositions, resolveTargetWorldPosition } from '../kinematics'
 import type { RenderUniverse } from '../types'
 
 function makeUniverse(): RenderUniverse {
@@ -19,6 +19,7 @@ function makeUniverse(): RenderUniverse {
         orbitRadius: 100,
         initialAngle: 0,
         angularSpeed: 0.01,
+        coreAngularSpeed: 0.02,
         boundingRadius: 240,
         starIds: ['star-a', 'star-b']
       }
@@ -93,8 +94,8 @@ function makeUniverse(): RenderUniverse {
         radius: 12,
         orbitRadius: 600,
         initialAngle: 0,
-        angularSpeed: 0.005,
-        tailAngle: -Math.PI * 0.38
+        angularSpeed: -0.005,
+        tailAngle: Math.PI * 0.22
       }
     ],
     gravityLinks: [
@@ -108,7 +109,7 @@ function makeUniverse(): RenderUniverse {
     ],
     systemsEnvelopeRadius: 340,
     maxSpiralT: 4.2,
-    galacticAngularSpeed: 0.008,
+    galacticAngularSpeed: -0.008,
     totalResourceCount: 2,
     bounds: { minX: -700, maxX: 700, minY: -700, maxY: 700 },
     topologyHash: 'hash-1'
@@ -159,6 +160,30 @@ describe('map/engine/hitTest', () => {
 
     const c0 = pos0.comets.get('res-comet')!
     const c1 = pos1.comets.get('res-comet')!
-    expect(c1.y).toBeGreaterThan(c0.y)
+    expect(c1.y).toBeLessThan(c0.y)
+  })
+
+  it('多星核绕质心互绕后，恒星、S 型行星、引力线命中与焦点追踪坐标保持一致', () => {
+    const uni = makeUniverse()
+    const t = Math.PI / (2 * 0.02) // 星核旋转 90°
+    const pos = evaluateUniversePositions(uni, t)
+
+    const starAPos = resolveTargetWorldPosition({ kind: 'star', id: 'star-a' }, pos)!
+    const starBPos = resolveTargetWorldPosition({ kind: 'star', id: 'star-b' }, pos)!
+    const planetPos = resolveTargetWorldPosition({ kind: 'planet', id: 'res-1' }, pos)!
+    const linkMid = resolveTargetWorldPosition(
+      { kind: 'gravityLink', id: 'star-a::star-b', sourceId: 'star-a', targetId: 'star-b' },
+      pos
+    )!
+
+    expect(hitTestUniverse(starAPos, uni, pos, 1)).toEqual({ kind: 'star', id: 'star-a' })
+    expect(hitTestUniverse(starBPos, uni, pos, 1)).toEqual({ kind: 'star', id: 'star-b' })
+    expect(hitTestUniverse(planetPos, uni, pos, 1)).toEqual({ kind: 'planet', id: 'res-1' })
+    expect(hitTestUniverse(linkMid, uni, pos, 1)).toEqual({
+      kind: 'gravityLink',
+      id: 'star-a::star-b',
+      sourceId: 'star-a',
+      targetId: 'star-b'
+    })
   })
 })

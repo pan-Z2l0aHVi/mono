@@ -74,7 +74,7 @@ function emptyUniverseDTO(): UniverseDTO {
     gravity_links: [],
     systems_envelope_radius: 0,
     max_spiral_t: 4.2,
-    galactic_angular_speed: 0.008,
+    galactic_angular_speed: -0.008,
     total_resource_count: 0,
     bounds: { min_x: 0, max_x: 0, min_y: 0, max_y: 0 },
     topology_hash: ''
@@ -94,6 +94,7 @@ export function toRenderUniverse(dto: UniverseDTO | null): RenderUniverse {
       orbitRadius: sys.orbit_radius,
       initialAngle: sys.initial_angle,
       angularSpeed: sys.angular_speed,
+      coreAngularSpeed: sys.core_angular_speed,
       boundingRadius: sys.bounding_radius,
       starIds: sys.star_ids
     })),

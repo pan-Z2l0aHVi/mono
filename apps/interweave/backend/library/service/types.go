@@ -361,17 +361,18 @@ type GravityLinkDTO struct {
 
 // StarSystemDTO 表示银河三旋臂上的单个星系（引力连通分量）锚点与包络参数。
 type StarSystemDTO struct {
-	ID             int      `json:"id"`
-	MultiStar      bool     `json:"multi_star"`
-	ArmIndex       int      `json:"arm_index"`
-	SpiralT        float64  `json:"spiral_t"`
-	CenterX        float64  `json:"center_x"`
-	CenterY        float64  `json:"center_y"`
-	OrbitRadius    float64  `json:"orbit_radius"`
-	InitialAngle   float64  `json:"initial_angle"`
-	AngularSpeed   float64  `json:"angular_speed"`
-	BoundingRadius float64  `json:"bounding_radius"`
-	StarIDs        []string `json:"star_ids"`
+	ID               int      `json:"id"`
+	MultiStar        bool     `json:"multi_star"`
+	ArmIndex         int      `json:"arm_index"`
+	SpiralT          float64  `json:"spiral_t"`
+	CenterX          float64  `json:"center_x"`
+	CenterY          float64  `json:"center_y"`
+	OrbitRadius      float64  `json:"orbit_radius"`
+	InitialAngle     float64  `json:"initial_angle"`
+	AngularSpeed     float64  `json:"angular_speed"`
+	CoreAngularSpeed float64  `json:"core_angular_speed"`
+	BoundingRadius   float64  `json:"bounding_radius"`
+	StarIDs          []string `json:"star_ids"`
 }
 
 // UniverseBoundsDTO 表示包含全部星系与 360° 深空外环彗星的全宇宙世界包围盒。

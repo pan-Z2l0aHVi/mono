@@ -63,17 +63,18 @@ func (s *MapService) GetUniverse(ctx context.Context) (*UniverseDTO, error) {
 	systems := make([]StarSystemDTO, len(layoutRes.Systems))
 	for i, sys := range layoutRes.Systems {
 		systems[i] = StarSystemDTO{
-			ID:             sys.ID,
-			MultiStar:      sys.MultiStar,
-			ArmIndex:       sys.ArmIndex,
-			SpiralT:        sys.SpiralT,
-			CenterX:        sys.CenterX,
-			CenterY:        sys.CenterY,
-			OrbitRadius:    sys.OrbitRadius,
-			InitialAngle:   sys.InitialAngle,
-			AngularSpeed:   sys.AngularSpeed,
-			BoundingRadius: sys.BoundingRadius,
-			StarIDs:        nonNilStrings(sys.StarIDs),
+			ID:               sys.ID,
+			MultiStar:        sys.MultiStar,
+			ArmIndex:         sys.ArmIndex,
+			SpiralT:          sys.SpiralT,
+			CenterX:          sys.CenterX,
+			CenterY:          sys.CenterY,
+			OrbitRadius:      sys.OrbitRadius,
+			InitialAngle:     sys.InitialAngle,
+			AngularSpeed:     sys.AngularSpeed,
+			CoreAngularSpeed: sys.CoreAngularSpeed,
+			BoundingRadius:   sys.BoundingRadius,
+			StarIDs:          nonNilStrings(sys.StarIDs),
 		}
 	}
 

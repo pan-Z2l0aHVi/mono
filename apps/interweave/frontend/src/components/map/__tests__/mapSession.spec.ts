@@ -22,7 +22,8 @@ function makeUniverse(overrides?: Partial<UniverseDTO>): UniverseDTO {
         center_y: 0,
         orbit_radius: 100,
         initial_angle: 0,
-        angular_speed: 0.008,
+        angular_speed: -0.008,
+        core_angular_speed: 0.02,
         bounding_radius: 260,
         star_ids: ['tag-a', 'tag-b']
       }
@@ -97,8 +98,8 @@ function makeUniverse(overrides?: Partial<UniverseDTO>): UniverseDTO {
         radius: 12,
         orbit_radius: 600,
         initial_angle: 0,
-        angular_speed: 0.0055,
-        tail_angle: -1.2
+        angular_speed: -0.0055,
+        tail_angle: Math.PI * 0.22
       }
     ],
     gravity_links: [
@@ -111,7 +112,7 @@ function makeUniverse(overrides?: Partial<UniverseDTO>): UniverseDTO {
     ],
     systems_envelope_radius: 360,
     max_spiral_t: 4.2,
-    galactic_angular_speed: 0.008,
+    galactic_angular_speed: -0.008,
     total_resource_count: 2,
     bounds: { min_x: -700, max_x: 700, min_y: -700, max_y: 700 },
     topology_hash: 'topology-1',

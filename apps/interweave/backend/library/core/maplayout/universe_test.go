@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"sort"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -237,7 +238,11 @@ func TestComputeUniverse_ZeroOverlapAndInvariants(t *testing.T) {
 		y  float64
 		r  float64
 	}
-	for _, tSec := range []float64{0, 17.5, 142.0, 999.0} {
+	sysByID := make(map[int]StarSystemLayout, len(res.Systems))
+	for _, sys := range res.Systems {
+		sysByID[sys.ID] = sys
+	}
+	for _, tSec := range []float64{0, 17.5, 142.0, 999.0, 5000.0} {
 		bodies := make([]body, 0, len(res.Stars)+len(res.Planets)+len(res.Comets))
 		starPos := make(map[string][2]float64, len(res.Stars))
 		sysPos := make(map[int][2]float64, len(res.Systems))
@@ -250,12 +255,20 @@ func TestComputeUniverse_ZeroOverlapAndInvariants(t *testing.T) {
 		}
 		for _, s := range res.Stars {
 			sc := sysPos[s.SystemID]
-			sx, sy := sc[0]+s.LocalX, sc[1]+s.LocalY
+			rx, ry := rotate2D(s.LocalX, s.LocalY, sysByID[s.SystemID].CoreAngularSpeed*tSec)
+			sx, sy := sc[0]+rx, sc[1]+ry
 			starPos[s.TagID] = [2]float64{sx, sy}
 			bodies = append(bodies, body{id: s.TagID, x: sx, y: sy, r: s.Radius})
 		}
 		for _, p := range res.Planets {
-			theta := p.Orbit.InitialPhase + p.Orbit.AngularSpeed*tSec
+			var theta float64
+			if p.Orbit.Kind == OrbitKindExclusive && p.Orbit.SemiMajor > 0 && math.Abs(p.Orbit.FocusShift) > 1e-6 {
+				e := p.Orbit.FocusShift / p.Orbit.SemiMajor
+				m0 := p.Orbit.InitialPhase + e*math.Sin(p.Orbit.InitialPhase)
+				theta = solveKeplerEccentricAnomalyForTest(m0+p.Orbit.AngularSpeed*tSec, e)
+			} else {
+				theta = p.Orbit.InitialPhase + p.Orbit.AngularSpeed*tSec
+			}
 			ex := p.Orbit.FocusShift + math.Cos(theta)*p.Orbit.SemiMajor
 			ey := math.Sin(theta) * p.Orbit.SemiMinor
 			cosR, sinR := math.Cos(p.Orbit.Rotation), math.Sin(p.Orbit.Rotation)
@@ -452,15 +465,302 @@ func TestComputeUniverse_PlanetAngularSpeedsHaveRandomVariation(t *testing.T) {
 		t.Fatalf("ComputeUniverse failed: %v", err)
 	}
 
-	uniqueSpeeds := make(map[float64]struct{}, len(res.Planets))
+	uniqueAbsSpeeds := make(map[float64]struct{}, len(res.Planets))
+	var (
+		hasPos, hasNeg        bool
+		hugePrograde, hugeRet = 0, 0
+		hugeMainSpin          = 1.0 // FNV-1a("tag-huge:star-spin") = 0x0a775884 (even)
+		minAll, maxAll        = math.MaxFloat64, 0.0
+		minP, maxP            = math.MaxFloat64, 0.0
+		pCount                = 0
+	)
 	for _, p := range res.Planets {
-		if p.Orbit.AngularSpeed <= 0 {
-			t.Fatalf("planet %s expected positive angular speed, got %f", p.ResourceID, p.Orbit.AngularSpeed)
+		w := p.Orbit.AngularSpeed
+		absW := math.Abs(w)
+		if absW < 1e-4 {
+			t.Fatalf("planet %s angular speed magnitude too small: %f", p.ResourceID, w)
 		}
-		uniqueSpeeds[p.Orbit.AngularSpeed] = struct{}{}
+		if w > 0 {
+			hasPos = true
+		} else {
+			hasNeg = true
+		}
+		if absW < minAll {
+			minAll = absW
+		}
+		if absW > maxAll {
+			maxAll = absW
+		}
+		linV := absW * p.Orbit.SemiMajor
+		if p.Orbit.Kind == OrbitKindExclusive {
+			if absW > 0.16+1e-6 || linV > 28.0+1e-6 {
+				t.Fatalf("S-type planet %s exceeded cap: |w|=%f linV=%f (a=%f)", p.ResourceID, absW, linV, p.Orbit.SemiMajor)
+			}
+			if len(p.StarIDs) == 1 && p.StarIDs[0] == "tag-huge" {
+				if w*hugeMainSpin > 0 {
+					hugePrograde++
+				} else {
+					hugeRet++
+				}
+			}
+		} else {
+			pCount++
+			if absW < minP {
+				minP = absW
+			}
+			if absW > maxP {
+				maxP = absW
+			}
+			if absW > 0.060+1e-6 || linV > 24.0+1e-6 {
+				t.Fatalf("P-type planet %s exceeded cap: |w|=%f linV=%f (a=%f)", p.ResourceID, absW, linV, p.Orbit.SemiMajor)
+			}
+		}
+		uniqueAbsSpeeds[absW] = struct{}{}
 	}
-	// 98 颗行星在加入确定性速度差异倍率后，绝不应出现大量行星因轨道钳制而共享同一角速度
-	if len(uniqueSpeeds) < len(res.Planets)-2 {
-		t.Fatalf("expected diverse planet angular speeds, got %d unique out of %d planets", len(uniqueSpeeds), len(res.Planets))
+	if !hasPos || !hasNeg {
+		t.Fatalf("expected both prograde/retrograde (positive and negative) orbital directions, hasPos=%v hasNeg=%v", hasPos, hasNeg)
+	}
+	// 98 颗行星在加入确定性三档速度差异倍率后，绝不应出现大量行星因轨道钳制而共享同一角速度
+	if len(uniqueAbsSpeeds) < len(res.Planets)-2 {
+		t.Fatalf("expected diverse planet angular speeds, got %d unique out of %d planets", len(uniqueAbsSpeeds), len(res.Planets))
+	}
+	if maxAll/minAll < 3.5 {
+		t.Fatalf("expected strong overall speed spread >= 3.5x, got %.2fx (min=%f max=%f)", maxAll/minAll, minAll, maxAll)
+	}
+	// 单盘内（tag-huge 40 颗 S 型行星）需同时体现“多数顺盘 + 少数捕获逆行”
+	if hugePrograde <= hugeRet || hugeRet == 0 {
+		t.Fatalf("expected tag-huge disk to have majority prograde and minority retrograde, got prograde=%d retrograde=%d", hugePrograde, hugeRet)
+	}
+	if pCount < 2 {
+		t.Fatalf("expected >= 2 P-type planets in rich fixture, got %d", pCount)
+	}
+	if maxP/minP < 3.5 {
+		t.Fatalf("expected strong P-type speed spread >= 3.5x, got %.2fx (min=%f max=%f)", maxP/minP, minP, maxP)
+	}
+}
+
+func TestComputeUniverse_CosmologyRotationAndMultiRingComets(t *testing.T) {
+	rich, err := ComputeUniverse(context.Background(), buildRichUniverseInput())
+	if err != nil {
+		t.Fatalf("ComputeUniverse(rich) failed: %v", err)
+	}
+	if rich.GalacticAngularSpeed >= 0 {
+		t.Fatalf("expected negative (trailing spiral) galactic angular speed, got %f", rich.GalacticAngularSpeed)
+	}
+	for _, sys := range rich.Systems {
+		if sys.AngularSpeed != rich.GalacticAngularSpeed {
+			t.Fatalf("system %d angular speed %f != galactic %f", sys.ID, sys.AngularSpeed, rich.GalacticAngularSpeed)
+		}
+	}
+
+	// 专用纯彗星夹具：90 颗无标签资源触发 >= 3 环，验证逐环较差自转、尾迹朝向与长时零重叠
+	cometRes := make([]ResourceInput, 90)
+	for i := range cometRes {
+		cometRes[i] = ResourceInput{
+			ResourceID: fmt.Sprintf("comet-%03d", i+1),
+			CreatedAt:  int64(1700000000 + i),
+		}
+	}
+	res, err := ComputeUniverse(context.Background(), UniverseInput{Resources: cometRes})
+	if err != nil {
+		t.Fatalf("ComputeUniverse(comets) failed: %v", err)
+	}
+	if len(res.Comets) != 90 {
+		t.Fatalf("expected 90 comets, got %d", len(res.Comets))
+	}
+
+	cometInnerR := res.SystemsEnvelopeRadius + cometBeltMargin
+	ringSpeed := make(map[int]float64)
+	for _, c := range res.Comets {
+		if c.AngularSpeed >= 0 {
+			t.Fatalf("comet %s expected negative angular speed (matching galaxy), got %f", c.ResourceID, c.AngularSpeed)
+		}
+		wantTail := c.InitialAngle + math.Pi*0.22
+		if math.Abs(c.TailAngle-wantTail) > 1e-9 {
+			t.Fatalf("comet %s tailAngle=%f, want %f", c.ResourceID, c.TailAngle, wantTail)
+		}
+		ringIdx := int(math.Round((c.OrbitRadius - cometInnerR) / cometRingStep))
+		if prev, ok := ringSpeed[ringIdx]; ok {
+			if prev != c.AngularSpeed {
+				t.Fatalf("comets on same ring %d must share angular speed (%f != %f)", ringIdx, prev, c.AngularSpeed)
+			}
+		} else {
+			ringSpeed[ringIdx] = c.AngularSpeed
+		}
+	}
+
+	rings := make([]int, 0, len(ringSpeed))
+	for r := range ringSpeed {
+		rings = append(rings, r)
+	}
+	sort.Ints(rings)
+	if len(rings) < 3 {
+		t.Fatalf("expected >= 3 comet rings, got %d (%v)", len(rings), rings)
+	}
+	for i := 1; i < len(rings); i++ {
+		if math.Abs(ringSpeed[rings[i]]) >= math.Abs(ringSpeed[rings[i-1]]) {
+			t.Fatalf("expected outer comet ring %d (|w|=%f) slower than inner ring %d (|w|=%f)",
+				rings[i], math.Abs(ringSpeed[rings[i]]), rings[i-1], math.Abs(ringSpeed[rings[i-1]]))
+		}
+	}
+
+	// 长时（含 t=5000 跨环超车）零重叠与包围盒不变式
+	for _, tSec := range []float64{0, 17.5, 142.0, 999.0, 5000.0} {
+		xs := make([]float64, len(res.Comets))
+		ys := make([]float64, len(res.Comets))
+		for i, c := range res.Comets {
+			ang := c.InitialAngle + c.AngularSpeed*tSec
+			xs[i] = math.Cos(ang) * c.OrbitRadius
+			ys[i] = math.Sin(ang) * c.OrbitRadius
+			if xs[i]-c.Radius < res.Bounds.MinX || xs[i]+c.Radius > res.Bounds.MaxX ||
+				ys[i]-c.Radius < res.Bounds.MinY || ys[i]+c.Radius > res.Bounds.MaxY {
+				t.Fatalf("t=%.1f comet %s out of bounds", tSec, c.ResourceID)
+			}
+		}
+		for i := 0; i < len(res.Comets); i++ {
+			for j := i + 1; j < len(res.Comets); j++ {
+				d := math.Hypot(xs[i]-xs[j], ys[i]-ys[j])
+				if d < res.Comets[i].Radius+res.Comets[j].Radius-0.5 {
+					t.Fatalf("t=%.1f overlap between comets %s and %s: dist=%.2f", tSec, res.Comets[i].ResourceID, res.Comets[j].ResourceID, d)
+				}
+			}
+		}
+	}
+}
+
+func rotate2D(x, y, ang float64) (float64, float64) {
+	if ang == 0 {
+		return x, y
+	}
+	cosA, sinA := math.Cos(ang), math.Sin(ang)
+	return x*cosA - y*sinA, x*sinA + y*cosA
+}
+
+func solveKeplerEccentricAnomalyForTest(meanAnomaly, ecc float64) float64 {
+	if ecc == 0 {
+		return meanAnomaly
+	}
+	e := clampFloat(ecc, -0.95, 0.95)
+	twoPi := 2 * math.Pi
+	m := meanAnomaly - twoPi*math.Round(meanAnomaly/twoPi)
+	E := m
+	for i := 0; i < 4; i++ {
+		f := E + e*math.Sin(E) - m
+		fp := 1 + e*math.Cos(E)
+		E -= f / fp
+	}
+	return E
+}
+
+func TestComputeUniverse_MultiStarCoreRotationAndKeplerInvariants(t *testing.T) {
+	rich, err := ComputeUniverse(context.Background(), buildRichUniverseInput())
+	if err != nil {
+		t.Fatalf("ComputeUniverse(rich) failed: %v", err)
+	}
+
+	starByID := make(map[string]StarLayout, len(rich.Stars))
+	for _, s := range rich.Stars {
+		starByID[s.TagID] = s
+	}
+	minPInnerBySys := make(map[int]float64)
+	for _, p := range rich.Planets {
+		if p.Orbit.Kind != OrbitKindShared {
+			continue
+		}
+		inner := p.Orbit.SemiMinor - p.Radius
+		if prev, ok := minPInnerBySys[p.SystemID]; !ok || inner < prev {
+			minPInnerBySys[p.SystemID] = inner
+		}
+	}
+
+	multiCount := 0
+	singleCount := 0
+	for _, sys := range rich.Systems {
+		if !sys.MultiStar {
+			singleCount++
+			if sys.CoreAngularSpeed != 0 {
+				t.Fatalf("single-star system %d expected CoreAngularSpeed=0, got %f", sys.ID, sys.CoreAngularSpeed)
+			}
+			continue
+		}
+		multiCount++
+		absW := math.Abs(sys.CoreAngularSpeed)
+		if absW < coreMinAngularSpeed-1e-9 || absW > coreMaxAngularSpeed+1e-9 {
+			t.Fatalf("multi-star system %d CoreAngularSpeed=%f out of [%f, %f]", sys.ID, sys.CoreAngularSpeed, coreMinAngularSpeed, coreMaxAngularSpeed)
+		}
+
+		// 验证多星系统主旋向与独立计算的预期系统盘旋向一致
+		minTagID := sys.StarIDs[0]
+		for _, tid := range sys.StarIDs[1:] {
+			if tid < minTagID {
+				minTagID = tid
+			}
+		}
+		expectedSpinByMinTag := map[string]float64{
+			"tag-canvas": 1.0, // FNV-1a("tag-canvas:system-spin") = 0x98029b60 (even)
+			"tag-go":     1.0, // FNV-1a("tag-go:system-spin") = 0xe1db1b5e (even)
+		}
+		wantSpin, ok := expectedSpinByMinTag[minTagID]
+		if !ok {
+			t.Fatalf("unexpected multi-star minTagID %q in fixture", minTagID)
+		}
+		if sys.CoreAngularSpeed*wantSpin <= 0 {
+			t.Fatalf("multi-star system %d CoreAngularSpeed=%f does not match expected spin=%f", sys.ID, sys.CoreAngularSpeed, wantSpin)
+		}
+
+		// 验证任意时刻多星刚体互绕：恒星间距恒定且包络严格保持在 P 型内边界与系统包络内
+		pInner, hasP := minPInnerBySys[sys.ID]
+		for _, tSec := range []float64{12.5, 137.0, 2500.0} {
+			ang := sys.CoreAngularSpeed * tSec
+			for _, sid := range sys.StarIDs {
+				st := starByID[sid]
+				rx, ry := rotate2D(st.LocalX, st.LocalY, ang)
+				extent := math.Hypot(rx, ry) + st.EnvelopeRadius
+				if extent > sys.BoundingRadius+1e-6 {
+					t.Fatalf("system %d star %s rotated extent %.3f exceeds BoundingRadius %.3f at t=%.1f", sys.ID, sid, extent, sys.BoundingRadius, tSec)
+				}
+				if hasP && extent >= pInner {
+					t.Fatalf("system %d star %s rotated extent %.3f violates P-type inner boundary %.3f at t=%.1f", sys.ID, sid, extent, pInner, tSec)
+				}
+			}
+		}
+		for i := 0; i < len(sys.StarIDs); i++ {
+			for j := i + 1; j < len(sys.StarIDs); j++ {
+				sa := starByID[sys.StarIDs[i]]
+				sb := starByID[sys.StarIDs[j]]
+				d0 := math.Hypot(sa.LocalX-sb.LocalX, sa.LocalY-sb.LocalY)
+				for _, tSec := range []float64{12.5, 137.0, 2500.0} {
+					ang := sys.CoreAngularSpeed * tSec
+					ax, ay := rotate2D(sa.LocalX, sa.LocalY, ang)
+					bx, by := rotate2D(sb.LocalX, sb.LocalY, ang)
+					dt := math.Hypot(ax-bx, ay-by)
+					if math.Abs(dt-d0) > 1e-9 {
+						t.Fatalf("system %d stars %s-%s distance drifted at t=%.1f: %.9f vs %.9f", sys.ID, sa.TagID, sb.TagID, tSec, dt, d0)
+					}
+				}
+			}
+		}
+	}
+	if multiCount < 2 || singleCount < 2 {
+		t.Fatalf("expected >=2 multi-star and >=2 single-star systems, got multi=%d single=%d", multiCount, singleCount)
+	}
+
+	// 验证负旋向多星系统（FNV-1a("tag-a:system-spin") = 0x3152d7ab, odd -> -1.0），防止旋向退化为恒正
+	negRes, err := ComputeUniverse(context.Background(), UniverseInput{
+		Stars: []StarInput{{TagID: "tag-a"}, {TagID: "tag-b"}},
+		Resources: []ResourceInput{
+			{ResourceID: "ab-1", CreatedAt: 100, TagIDs: []string{"tag-a", "tag-b"}},
+		},
+	})
+	if err != nil {
+		t.Fatalf("ComputeUniverse(negSpin) failed: %v", err)
+	}
+	if len(negRes.Systems) != 1 || negRes.Systems[0].CoreAngularSpeed >= 0 {
+		t.Fatalf("expected negative CoreAngularSpeed for tag-a multi-star system, got %+v", negRes.Systems)
+	}
+
+	// 验证星核越大互绕角速度单调不增
+	if math.Abs(coreMutualAngularSpeed(600, 1)) >= math.Abs(coreMutualAngularSpeed(300, 1)) {
+		t.Fatalf("expected larger innerCoreR to rotate slower than smaller innerCoreR")
 	}
 }

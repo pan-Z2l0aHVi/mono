@@ -11,38 +11,72 @@ import type {
   WorldPoint
 } from './types'
 
+const TWO_PI = Math.PI * 2
+const MAX_KEPLER_ECCENTRICITY = 0.95
+
 /**
- * 纯三角函数求值单个星系中心在公转时钟 t（秒）下的世界坐标。
+ * 4 步 Newton 迭代 求解偏心椭圆开普勒方程（宿主恒星位于焦点原点、椭圆中心偏移 +focusShift）：
+ * 满足 M = E + e·sin(E)（等价于以近星点 E=π 为零点的标准开普勒方程 M' = E' - e·sin(E')）。
+ * 在近星点（E=π）加速、远星点（E=0）减速，同时保证与 renderer 椭圆参数方程严格贴合。
+ */
+export function solveKeplerEccentricAnomaly(meanAnomaly: number, eccentricity: number): number {
+  if (eccentricity === 0) return meanAnomaly
+  const e = Math.max(-MAX_KEPLER_ECCENTRICITY, Math.min(MAX_KEPLER_ECCENTRICITY, eccentricity))
+  const m = meanAnomaly - TWO_PI * Math.round(meanAnomaly / TWO_PI)
+  let E = m
+  for (let i = 0; i < 4; i++) {
+    const f = E + e * Math.sin(E) - m
+    const fp = 1 + e * Math.cos(E)
+    E -= f / fp
+  }
+  return E
+}
+
+/**
+ * 纯三角函数求值单个星系中心在公转时钟 t（秒）下的世界坐标及多星核质心互绕角。
  * 以静态中心 (centerX, centerY) 为唯一权威，推导极坐标半径与起始角以保证 t=0 与 t>0 连续无跳变。
  */
 export function evaluateSystemPosition(sys: RenderStarSystem, t: number): EvaluatedSystemPos {
+  const coreAngle = sys.coreAngularSpeed * t
   if (sys.angularSpeed === 0) {
-    return { x: sys.centerX, y: sys.centerY }
+    return { x: sys.centerX, y: sys.centerY, coreAngle }
   }
   const radius = Math.hypot(sys.centerX, sys.centerY)
   if (radius === 0) {
-    return { x: sys.centerX, y: sys.centerY }
+    return { x: sys.centerX, y: sys.centerY, coreAngle }
   }
   const angle = Math.atan2(sys.centerY, sys.centerX) + sys.angularSpeed * t
   return {
     x: Math.cos(angle) * radius,
-    y: Math.sin(angle) * radius
+    y: Math.sin(angle) * radius,
+    coreAngle
   }
 }
 
 /**
- * 恒星随所属星系中心刚体平移，保持多星核零重叠几何关系不变。
+ * 恒星随所属星系中心刚体平移，并在多星系统中绕星系质心按 coreAngle 刚体互绕，
+ * 保持多星核零重叠几何关系与 P 型内边界不变。
  */
 export function evaluateStarPosition(star: RenderStar, systemPos: EvaluatedSystemPos | undefined): WorldPoint {
   if (!systemPos) return { x: star.x, y: star.y }
+  if (systemPos.coreAngle === 0 || (star.localX === 0 && star.localY === 0)) {
+    return {
+      x: systemPos.x + star.localX,
+      y: systemPos.y + star.localY
+    }
+  }
+  const cosC = Math.cos(systemPos.coreAngle)
+  const sinC = Math.sin(systemPos.coreAngle)
   return {
-    x: systemPos.x + star.localX,
-    y: systemPos.y + star.localY
+    x: systemPos.x + star.localX * cosC - star.localY * sinC,
+    y: systemPos.y + star.localX * sinC + star.localY * cosC
   }
 }
 
 /**
- * 纯三角函数求值单颗行星（S 型专属或 P 型环多星）在公转时钟 t 下的世界坐标。
+ * 求值单颗行星（S 型专属或 P 型环多星）在公转时钟 t 下的世界坐标。
+ * S 型偏心椭圆轨道使用 4 步 Newton 迭代 开普勒方程求值（近星点加速、远星点减速，t=0 初始相位严格一致）；
+ * P 型环多星轨道保持匀速公转。
  */
 export function evaluatePlanetPosition(
   planet: RenderPlanet,
@@ -51,13 +85,13 @@ export function evaluatePlanetPosition(
   systemPosMap: ReadonlyMap<number, EvaluatedSystemPos>
 ): WorldPoint {
   const { orbit } = planet
-  const theta = orbit.initialPhase + orbit.angularSpeed * t
   const cosR = Math.cos(orbit.rotation)
   const sinR = Math.sin(orbit.rotation)
 
   if (orbit.kind === 'shared') {
     const center = systemPosMap.get(planet.systemId)
     if (!center) return { x: planet.x, y: planet.y }
+    const theta = orbit.initialPhase + orbit.angularSpeed * t
     const ex = Math.cos(theta) * orbit.semiMajor
     const ey = Math.sin(theta) * orbit.semiMinor
     return {
@@ -69,6 +103,15 @@ export function evaluatePlanetPosition(
   const parentStarId = planet.starIds[0]
   const anchor = parentStarId ? starPosMap.get(parentStarId) : undefined
   if (!anchor) return { x: planet.x, y: planet.y }
+
+  let theta: number
+  if (t !== 0 && orbit.semiMajor > 0 && Math.abs(orbit.focusShift) > 1e-6) {
+    const ecc = orbit.focusShift / orbit.semiMajor
+    const m0 = orbit.initialPhase + ecc * Math.sin(orbit.initialPhase)
+    theta = solveKeplerEccentricAnomaly(m0 + orbit.angularSpeed * t, ecc)
+  } else {
+    theta = orbit.initialPhase + orbit.angularSpeed * t
+  }
 
   const ex = orbit.focusShift + Math.cos(theta) * orbit.semiMajor
   const ey = Math.sin(theta) * orbit.semiMinor
