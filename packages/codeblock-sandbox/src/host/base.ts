@@ -12,7 +12,7 @@ import {
   type SandboxStatus,
   type SandboxTheme
 } from '../core'
-import { composeSandboxPlugins, runCleanupsLifo } from '../core/plugin-utils'
+import { composeSandboxPlugins, runCleanupsLifo, type SandboxPluginLike } from '../core/plugin-utils'
 
 export interface SandboxSnapshot {
   readonly reloadKey: number
@@ -321,7 +321,9 @@ export function defineSandboxHost(options: SandboxHostBaseOptions): SandboxHostB
     }
   }
 
-  const buildWithPlugins = <Ext extends object>(plugins: readonly SandboxHostPlugin[]): SandboxHostBuilder<Ext> => ({
+  const buildWithPlugins = <Ext extends object>(
+    plugins: readonly SandboxPluginLike<HostPluginContext>[]
+  ): SandboxHostBuilder<Ext> => ({
     use: <Next extends object>(plugin: SandboxHostPlugin<Next>): SandboxHostBuilder<Ext & Next> =>
       buildWithPlugins<Ext & Next>([...plugins, plugin]),
     make: (): SandboxHost & Ext => {

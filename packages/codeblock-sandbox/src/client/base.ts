@@ -11,7 +11,7 @@ import {
   type SandboxHostMessage,
   type SandboxTheme
 } from '../core'
-import { composeSandboxPlugins, runCleanupsLifo } from '../core/plugin-utils'
+import { composeSandboxPlugins, runCleanupsLifo, type SandboxPluginLike } from '../core/plugin-utils'
 
 export type SandboxManifest = Readonly<Record<string, () => Promise<unknown>>>
 
@@ -522,7 +522,7 @@ export function defineSandboxClient(
   }
 
   const buildWithPlugins = <Ext extends object>(
-    plugins: readonly SandboxClientPlugin[]
+    plugins: readonly SandboxPluginLike<ClientPluginContext>[]
   ): SandboxClientBuilder<Ext> => ({
     use: <Next extends object>(plugin: SandboxClientPlugin<Next>): SandboxClientBuilder<Ext & Next> =>
       buildWithPlugins<Ext & Next>([...plugins, plugin]),

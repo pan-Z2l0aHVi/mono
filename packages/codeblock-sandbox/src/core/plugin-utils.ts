@@ -1,4 +1,6 @@
-import type { Plugin } from '@greypan/js-kit'
+export interface SandboxPluginLike<Ctx extends object> {
+  make(ctx: Ctx): object
+}
 
 export function runCleanupsLifo(cleanups: Array<() => void>): void {
   const snapshot = [...cleanups]
@@ -16,7 +18,7 @@ export interface ComposePluginsOptions<Ctx extends object> {
   readonly label: string
   readonly pluginContext: Ctx
   readonly coreKeys: ReadonlySet<string>
-  readonly plugins: readonly Plugin<object, Ctx>[]
+  readonly plugins: readonly SandboxPluginLike<Ctx>[]
 }
 
 /**
