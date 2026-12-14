@@ -10,7 +10,8 @@ import {
   lucideSparkles,
   tablerBrandTypescript
 } from '@greypan/web-ui/icons'
-import { Fragment, useState } from 'react'
+import { useNavigate } from '@tanstack/react-router'
+import { Fragment } from 'react'
 
 import Codeblock from '@/components/codeblock'
 import QuickLinkCard from '@/components/quick-link-card'
@@ -55,7 +56,7 @@ const FEATURED_COMPONENT_PATHS = new Set([
 ])
 
 function Home() {
-  const [showAll, setShowAll] = useState(false)
+  const navigate = useNavigate()
 
   /*
    * 标题与描述在组件体内求值，而不是放在模块级常量里：wuchale 的译文随当前语种变化，
@@ -120,37 +121,27 @@ function Home() {
       desc: componentDescriptions[item.path] ?? (() => item.zhName)
     }))
 
-  const quickLinkGroups = showAll
-    ? NAV_SECTIONS.map(section => {
-        const meta = sectionMeta[section.id]
-        return {
-          id: section.id,
-          title: meta.title,
-          description: meta.description,
-          links: mapLinks(section.items)
-        }
-      })
-    : [
-        {
-          id: 'core',
-          title: coreGroupMeta.title,
-          description: coreGroupMeta.description,
-          links: mapLinks(
-            NAV_SECTIONS.filter(section => section.id === 'general' || section.id === 'layout').flatMap(section =>
-              section.items.filter(item => FEATURED_COMPONENT_PATHS.has(item.path))
-            )
-          )
-        },
-        ...NAV_SECTIONS.filter(section => section.id !== 'general' && section.id !== 'layout').map(section => {
-          const meta = sectionMeta[section.id]
-          return {
-            id: section.id,
-            title: meta.title,
-            description: meta.description,
-            links: mapLinks(section.items.filter(item => FEATURED_COMPONENT_PATHS.has(item.path)))
-          }
-        })
-      ]
+  const quickLinkGroups = [
+    {
+      id: 'core',
+      title: coreGroupMeta.title,
+      description: coreGroupMeta.description,
+      links: mapLinks(
+        NAV_SECTIONS.filter(section => section.id === 'general' || section.id === 'layout').flatMap(section =>
+          section.items.filter(item => FEATURED_COMPONENT_PATHS.has(item.path))
+        )
+      )
+    },
+    ...NAV_SECTIONS.filter(section => section.id !== 'general' && section.id !== 'layout').map(section => {
+      const meta = sectionMeta[section.id]
+      return {
+        id: section.id,
+        title: meta.title,
+        description: meta.description,
+        links: mapLinks(section.items.filter(item => FEATURED_COMPONENT_PATHS.has(item.path)))
+      }
+    })
+  ]
 
   // 能力项与卡片文案同一理由：在渲染体内求值，wuchale runtime 才是组件的依赖。
   const features = [
@@ -199,7 +190,7 @@ function Home() {
             <web-ui-icon icon={lucideLayoutGrid}></web-ui-icon>
             <span>快速预览</span>
           </div>
-          <span className="text-xs text-(--wui-color-text-tertiary)">{showAll ? '全部组件' : '精选组件'}</span>
+          <span className="text-xs text-(--wui-color-text-tertiary)">精选组件</span>
         </div>
 
         <div data-testid="home-quick-links-grid" className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-6">
@@ -218,8 +209,8 @@ function Home() {
         </div>
 
         <div className="mt-10 flex justify-center">
-          <web-ui-button variant="secondary" onClick={() => setShowAll(prev => !prev)}>
-            {showAll ? '收起' : '查看全部 34 个组件'}
+          <web-ui-button variant="secondary" onClick={() => void navigate({ to: '/components' })}>
+            查看全部组件
           </web-ui-button>
         </div>
       </div>

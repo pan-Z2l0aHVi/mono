@@ -33,8 +33,6 @@ describe('file-based 路由非叶子目录契约与重定向', () => {
 
   it.each([
     ['/', '/home'],
-    ['/components', '/components/button'],
-    ['/components/', '/components/button'],
     ['/components/button-group', '/components/button/button-group'],
     ['/components/checkbox-group', '/components/checkbox/checkbox-group'],
     ['/components/radio-group', '/components/radio/radio-group'],
@@ -75,5 +73,15 @@ describe('file-based 路由非叶子目录契约与重定向', () => {
     expect(invalidSubMatch?.context).not.toHaveProperty('subdoc')
     render(createElement(LocaleProvider, null, createElement(RouterProvider, { router: invalidRouter })))
     expect(await screen.findByText('404')).toBeTruthy()
+  })
+
+  it.each(['/components', '/components/'])('访问 %s 直接渲染组件总览页而不重定向', async from => {
+    const router = createRouter({
+      routeTree,
+      history: createMemoryHistory({ initialEntries: [from] })
+    })
+    await router.load()
+    expect(router.state.location.pathname).toBe(from)
+    expect(router.state.matches.some(m => m.routeId === '/components/')).toBe(true)
   })
 })
