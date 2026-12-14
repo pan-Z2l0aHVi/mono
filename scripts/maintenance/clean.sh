@@ -157,6 +157,7 @@ remove_all() {
 
 # 使用 find 替代 globstar，兼容性更好且更精确
 # Wails 的 build 目录包含 Taskfile、平台模板和打包资源，必须保留。
+# wuchale 仅清理 `.wuchale` 编译目录，不碰 `*.loader.js`（apps/interweave/frontend/src/locales/ts.loader.js 已入库）。
 # .git 一并 prune：它在 find 的遍历开销里占比最大（worktree 下 .git 是文件，主仓下是对象库），
 # 而且绝不该把对象库里的目录名当产物删掉。
 echo "🧹 清理构建产物与开发缓存..."
@@ -165,8 +166,9 @@ collect < <(
     -path "./apps/interweave/build" -prune -o \
     -name ".git" -prune -o \
     \( -type d \( -name "dist" -o -name "dist-ssr" -o -name "dev-dist" -o -name "build" \
-    -o -name "out" -o -name "coverage" -o -name ".turbo" -o -name ".vite" \
-    -o -name ".cache" -o -name ".temp" -o -name ".storage" \) \
+    -o -name "bin" -o -name "out" -o -name "coverage" -o -name ".turbo" -o -name ".vite" \
+    -o -name ".cache" -o -name ".temp" -o -name ".storage" -o -name ".tanstack" \
+    -o -name ".wuchale" -o -name ".bindings-tmp-*" -o -name ".vitest-attachments" \) \
     -o -type f \( -name "*.tsbuildinfo" -o -name ".eslintcache" -o -name ".stylelintcache" \
     -o -name ".cspellcache" -o -name ".prettiercache" \) \) \
     -not -path "*/node_modules/*" \
