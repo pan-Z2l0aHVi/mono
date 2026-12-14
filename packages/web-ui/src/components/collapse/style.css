@@ -173,39 +173,25 @@
 }
 
 /*
- * peek 末端晕染走共享 .wui-glow（src/classes/glow.css）：
- * ::before 铺渐变，::after 叠真实模糊。两层默认位于内容之下，这里提升到 z-index: 1
- * —— peek 的末端要盖住并虚化内容，而不是垫在内容背后。
- *
- * 渐变方向从裁剪边缘指向内容：垂直 peek 是 to top，水平 peek 是 to left。
- * 带子长度复用活动长度变量，所以开合动画期间跟着裁剪边缘一起过渡；活动长度为 0
- * （展开态）时渐变的两个色标都塌缩到 0px，整层透明，不会把展开后的内容盖住。
+ * peek 末端晕染直接复用共享 .wui-glow 与方向修饰类（src/classes/glow.css）：
+ * 垂直模式挂 .wui-glow-top（to top），水平模式挂 .wui-glow-left（to left）。
+ * 通过 --wui-glow-inset 将两层伪元素收束在裁剪末端 --wui-collapse-peek-edge-active
+ * 带子内，并提升到 z-index: 1 盖在内容上方；带子长度由 peek 尺寸按比例动态推导，
+ * 开合动画期间随活动长度收缩至 0px，无需覆写任何自定义渐变或遮罩。
  *
  * --wui-collapse-peek-edge-active 必须以 inherits: true 注册（见 index.ts）：
  * 继承为 false 时伪元素读到 initialValue 0px，两层晕染会静默消失。
  */
 .wui-collapse-track[data-wui-peek] .wui-collapse-inner.wui-glow {
+  --wui-glow-color: var(--wui-collapse-peek-edge-color, var(--wui-color-page, #fff));
   --wui-glow-blur: var(--wui-collapse-peek-edge-blur, 8px);
-  --wui-glow-overhang: 0px;
-  --wui-glow-gradient: linear-gradient(
-    to top,
-    var(--wui-collapse-peek-edge-color, var(--wui-color-page, #fff)) 0,
-    transparent var(--wui-collapse-peek-edge-active, 0px)
-  );
+  --wui-glow-fade: var(--wui-collapse-peek-edge-active, 0px);
+  --wui-glow-inset: max(0px, 100% - var(--wui-collapse-peek-edge-active, 0px)) 0 0 0;
 }
 
 .wui-collapse-track[data-wui-peek] .wui-collapse-inner.wui-glow::before,
 .wui-collapse-track[data-wui-peek] .wui-collapse-inner.wui-glow::after {
   z-index: 1;
-}
-
-.wui-collapse-track[data-wui-peek] .wui-collapse-inner.wui-glow::after {
-  mask-image: linear-gradient(
-    to bottom,
-    transparent calc(100% - var(--wui-collapse-peek-edge-active, 0px)),
-    black calc(100% - var(--wui-collapse-peek-edge-active, 0px) * 0.35),
-    transparent 100%
-  );
 }
 
 .wui-collapse-track[data-wui-peek].is-horizontal .wui-collapse-mask {
@@ -220,20 +206,7 @@
 }
 
 .wui-collapse-track[data-wui-peek].is-horizontal .wui-collapse-inner.wui-glow {
-  --wui-glow-gradient: linear-gradient(
-    to left,
-    var(--wui-collapse-peek-edge-color, var(--wui-color-page, #fff)) 0,
-    transparent var(--wui-collapse-peek-edge-active, 0px)
-  );
-}
-
-.wui-collapse-track[data-wui-peek].is-horizontal .wui-collapse-inner.wui-glow::after {
-  mask-image: linear-gradient(
-    to right,
-    transparent calc(100% - var(--wui-collapse-peek-edge-active, 0px)),
-    black calc(100% - var(--wui-collapse-peek-edge-active, 0px) * 0.35),
-    transparent 100%
-  );
+  --wui-glow-inset: 0 0 0 max(0px, 100% - var(--wui-collapse-peek-edge-active, 0px));
 }
 
 /*

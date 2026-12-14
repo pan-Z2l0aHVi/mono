@@ -499,13 +499,13 @@ const open = ref(false)
 
 晕染来自共享的 `.wui-glow` 与 `.wui-glow-bottom` 样式（`@greypan/web-ui/classes.css`），同一套工具类也能直接用在任意容器上：单独使用 `.wui-glow` 时从中心向四周径向扩散，搭配 `.wui-glow-bottom` / `.wui-glow-top` / `.wui-glow-left` / `.wui-glow-right` 时沿对应方向单边外探扩散。
 
-晕染由多段缓动色罩与单层多段缓动遮罩的真实背景模糊（默认 `8px`）叠加而成，从 `--wui-color-page` 平滑过渡到全透明，边缘视觉交融且无分割痕。
+晕染采用纯 CSS 双段渐进羽化：主模糊层（默认 `8px`）在抵达外缘前提前归零，外缘由多段缓动色罩与 `0.35×` 轻模糊过渡层平滑接管至全透明，从 `--wui-color-page` 自然过渡到正文且无分割痕。
 
 `web-ui-layout` 的 `header-glow` 使用 `.wui-glow-bottom`（默认 `to bottom`）；要改颜色，在 `web-ui-layout`、theme 或其上层任意位置覆盖 `--wui-glow-color` 即可，浅色/暗色模式自动跟随。
 
-色罩与模糊层统一向下探出 `28px`（`--wui-glow-overhang`），模糊按 `56px`（`--wui-glow-fade`）绝对长度衰减，头部更高时底缘强度不变。
+`header-glow` 默认向下探出 `44px`（`--wui-glow-overhang`），模糊按 `88px`（`--wui-glow-fade`）绝对长度衰减（通用 `.wui-glow` 默认分别为 `28px` 与 `56px`），头部更高时底缘强度不变，且可在祖先或宿主上覆盖且不会向插槽内容泄漏。
 
-横向不越出头部盒，纵向尾巴自然融合头部下方 `28px` 内的内容。
+横向不越出头部盒，纵向尾巴自然融合头部下方 `44px` 内的内容。
 
 可通过 `--wui-glow-overhang`、`--wui-glow-fade`、`--wui-glow-blur`、`--wui-glow-inset`、`--wui-glow-direction`、`--wui-glow-gradient` 与 `--wui-glow-gradient-direction` 调整；设为 `--wui-glow-gradient: none` 只保留模糊。
 

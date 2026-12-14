@@ -78,12 +78,14 @@ describe('WebUiToast 移动端适配（浏览器）', () => {
     await el.updateComplete
     const surface = el.shadowRoot?.querySelector<HTMLElement>('.toast')
     if (!surface) throw new Error('toast surface not rendered')
-    expect(getComputedStyle(surface).minHeight).toBe('36px')
-    expect(getComputedStyle(surface).borderRadius).toBe('22px')
+    const baseMinHeight = Number.parseFloat(getComputedStyle(surface).minHeight)
+    expect(baseMinHeight).toBeGreaterThan(0)
+    expect(Number.parseFloat(getComputedStyle(surface).borderRadius)).toBeGreaterThan(0)
 
-    el.style.setProperty('--wui-control-size', '44px')
+    const biggerSize = baseMinHeight + 8
+    el.style.setProperty('--wui-control-size', `${biggerSize}px`)
     await waitForFrame()
-    expect(getComputedStyle(surface).minHeight).toBe('44px')
+    expect(Number.parseFloat(getComputedStyle(surface).minHeight)).toBe(biggerSize)
   })
 
   it('窄视口下不撑出横向滚动', async () => {

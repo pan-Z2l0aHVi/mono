@@ -247,6 +247,10 @@ describe('WebUiCollapse 组件（浏览器）', () => {
     await el.updateComplete
 
     const inner = queryInner(el)
+    expect(inner.classList.contains('wui-glow-top'), '垂直 peek 应复用 .wui-glow-top 方向修饰类').toBe(true)
+    const scrim = getComputedStyle(inner, '::before')
+    expect(scrim.backdropFilter, 'peek 外缘轻模糊层应复用共享 .wui-glow::before 双段羽化').toContain('blur(')
+    expect(scrim.maskImage, 'peek 外缘遮罩应沿 to top 方向衰减').toContain('linear-gradient(to top,')
     const overlay = getComputedStyle(inner, '::after')
     expect(overlay.content, '晕染伪元素不存在，背后画面无从模糊').not.toBe('none')
     expect(overlay.backdropFilter, '晕染层没有背景模糊').not.toBe('none')
@@ -308,8 +312,8 @@ describe('WebUiCollapse 组件（浏览器）', () => {
     expect(getComputedStyle(inner, '::after').display).not.toBe('none')
   })
 
-  // 水平方向的晕染带在右缘：方向错了模糊就压在错误的一侧。
-  it('水平 peek：晕染层的渐变方向是 to right', async () => {
+  // 水平方向的晕染带在右缘，复用 .wui-glow-left 从右向左渐隐：方向错了模糊就压在错误的一侧。
+  it('水平 peek：复用 .wui-glow-left，晕染层渐变方向是 to left', async () => {
     const el = document.createElement('web-ui-collapse')
     el.horizontal = true
     el.peek = '200px'
@@ -318,7 +322,10 @@ describe('WebUiCollapse 组件（浏览器）', () => {
     document.body.append(el)
     await el.updateComplete
 
-    expect(getComputedStyle(queryInner(el), '::after').maskImage).toMatch(/^linear-gradient\(to right/)
+    const inner = queryInner(el)
+    expect(inner.classList.contains('wui-glow-left')).toBe(true)
+    expect(getComputedStyle(inner, '::before').maskImage).toMatch(/^linear-gradient\(to left/)
+    expect(getComputedStyle(inner, '::after').maskImage).toMatch(/^linear-gradient\(to left/)
   })
 
   it('水平 peek 只裁剪宽度并保留内容自然高度', async () => {

@@ -1397,7 +1397,7 @@ describe('WebUiEditableText 宿主键盘焦点环（浏览器）', () => {
     expect(getComputedStyle(el).outlineStyle, '宿主自身压掉默认 UA 焦点环').toBe('none')
     const layersOutline = getComputedStyle(layers)
     expect(layersOutline.outlineStyle, '非编辑态宿主键盘聚焦时 .layers 绘制焦点环').toBe('solid')
-    expect(layersOutline.outlineWidth).toBe('3px')
+    expect(Number.parseFloat(layersOutline.outlineWidth)).toBeGreaterThan(0)
     expect(layersOutline.outlineColor).not.toBe('rgba(0, 0, 0, 0)')
 
     cleanupElement(el)

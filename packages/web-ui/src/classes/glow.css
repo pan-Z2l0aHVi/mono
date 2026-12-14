@@ -2,9 +2,14 @@
  * 通用晕染层
  * ==========
  *
- * 给任意有盒子尺寸的容器加一层装饰性背景：::before 画多段缓动色罩，::after 叠单层
- * 真实模糊（backdrop-filter）配多段缓动遮罩。两层都放在 z-index: -1，内容与插槽
- * 始终位于其上方；单层模糊替代多层堆叠，在零分割感的前提下最小化 GPU 合成带宽开销。
+ * 给任意有盒子尺寸的容器加一层双段渐进羽化的装饰性背景：
+ * - ::before 同时绘制多段缓动色罩与外缘轻模糊过渡层（0.35× 模糊半径，完整延续至 100% 归零）；
+ * - ::after 叠主模糊层（1× 模糊半径），在抵达外缘前提前平滑归零，避免高半径模糊直接撞边
+ *   或与锐利正文叠加产生可见分割痕。
+ *
+ * 两层都放在 z-index: -1，内容与插槽始终位于其上方；纯 CSS 双伪元素实现，无需额外 DOM。
+ * 注意：因色罩与外缘轻模糊共用 `::before`，自定义 `--wui-glow-gradient` 或
+ * `--wui-glow-gradient-direction` 同样会受 `::before` 沿 `--wui-glow-direction` 的遮罩衰减。
  *
  * 用法是给容器加 `.wui-glow`，并从 `@greypan/web-ui/classes.css` 引入本文件（该文件
  * 同时导出 `.wui-glass`）。组件内部需要同一效果时（如 `header-glow`、collapse peek）
@@ -28,12 +33,12 @@
  *
  * 参数
  * ----
- * - `--wui-glow-gradient`：完整 background-image 值；设 `none` 即只保留模糊。
+ * - `--wui-glow-gradient`：完整 background-image 值；设 `none` 即只保留双段模糊。
  * - `--wui-glow-direction`：方向修饰类下色罩与模糊遮罩共用的渐变方向（默认由修饰类设为 `to bottom` / `to top` / `to right` / `to left`）。
  * - `--wui-glow-gradient-direction`：仅覆盖色罩 `linear-gradient` 的方向（优先级高于 `--wui-glow-direction`）。
  * - `--wui-glow-inset`：晕染层相对宿主的 `inset`（默认四周外探 `--wui-glow-overhang`，方向修饰类改为单边外探）。
  * - `--wui-glow-color`：渐变起点色，默认跟随页面底色 `--wui-color-page`。
- * - `--wui-glow-blur`：`backdrop-filter` 的模糊半径，默认 `8px`；设 `0px` 关闭模糊。
+ * - `--wui-glow-blur`：`backdrop-filter` 主模糊半径，默认 `8px`（外缘轻模糊按 0.35× 跟随）；设 `0px` 关闭模糊。
  * - `--wui-glow-overhang`：晕染层向盒外探出的距离，默认 `28px`。
  * - `--wui-glow-fade`：方向模式下从全强度到 0 的模糊衰减总长度，默认 `56px`，应不小于 overhang。
  *
@@ -46,6 +51,15 @@
 }
 
 .wui-glow {
+  /*
+   * 局部私有解析层：集中承接公共变量与组件级默认回退（如 header-glow 通过
+   * `--wui-internal-glow-default-overhang` / `--wui-internal-glow-default-fade` 仅在 Shadow DOM 内定制默认值，
+   * 既不阻断祖先传入的公共变量，也不向 slotted 后代泄漏）。
+   */
+  --wui-internal-glow-color: var(--wui-glow-color, var(--wui-color-page, #fff));
+  --wui-internal-glow-overhang: var(--wui-glow-overhang, var(--wui-internal-glow-default-overhang, 28px));
+  --wui-internal-glow-fade: var(--wui-glow-fade, var(--wui-internal-glow-default-fade, 56px));
+
   isolation: isolate;
 }
 
@@ -56,9 +70,12 @@
 
   position: absolute;
   z-index: -1;
-  inset: var(--wui-glow-inset, calc(-1 * var(--wui-glow-overhang, 28px)));
+  inset: var(--wui-glow-inset, calc(-1 * var(--wui-internal-glow-overhang)));
 
   border-radius: inherit;
+
+  mask-repeat: no-repeat;
+  mask-size: 100% 100%;
 }
 
 .wui-glow::before {
@@ -66,13 +83,24 @@
     --wui-glow-gradient,
     radial-gradient(
       closest-side,
-      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 78%, transparent) 0%,
-      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 50%, transparent) 32%,
-      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 24%, transparent) 58%,
-      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 8%, transparent) 78%,
-      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 2%, transparent) 91%,
+      color-mix(in srgb, var(--wui-internal-glow-color) 78%, transparent) 0%,
+      color-mix(in srgb, var(--wui-internal-glow-color) 52%, transparent) 32%,
+      color-mix(in srgb, var(--wui-internal-glow-color) 30%, transparent) 58%,
+      color-mix(in srgb, var(--wui-internal-glow-color) 18%, transparent) 78%,
+      color-mix(in srgb, var(--wui-internal-glow-color) 12%, transparent) 91%,
       transparent 100%
     )
+  );
+  backdrop-filter: blur(calc(var(--wui-glow-blur, 8px) * 0.35));
+  mask-image: radial-gradient(
+    closest-side,
+    black 0%,
+    black 46%,
+    rgb(0 0 0 / 0.78) 66%,
+    rgb(0 0 0 / 0.42) 80%,
+    rgb(0 0 0 / 0.14) 91%,
+    rgb(0 0 0 / 0.03) 96%,
+    transparent 100%
   );
 }
 
@@ -81,34 +109,32 @@
   mask-image: radial-gradient(
     closest-side,
     black 0%,
-    black 34%,
-    rgb(0 0 0 / 0.72) 56%,
-    rgb(0 0 0 / 0.34) 76%,
-    rgb(0 0 0 / 0.1) 90%,
-    transparent 100%
+    black 32%,
+    rgb(0 0 0 / 0.7) 52%,
+    rgb(0 0 0 / 0.32) 70%,
+    rgb(0 0 0 / 0.08) 83%,
+    transparent 92%
   );
-  mask-repeat: no-repeat;
-  mask-size: 100% 100%;
 }
 
 .wui-glow-bottom {
   --wui-glow-direction: to bottom;
-  --wui-glow-inset: 0 0 calc(-1 * var(--wui-glow-overhang, 28px));
+  --wui-glow-inset: 0 0 calc(-1 * var(--wui-internal-glow-overhang));
 }
 
 .wui-glow-top {
   --wui-glow-direction: to top;
-  --wui-glow-inset: calc(-1 * var(--wui-glow-overhang, 28px)) 0 0;
+  --wui-glow-inset: calc(-1 * var(--wui-internal-glow-overhang)) 0 0;
 }
 
 .wui-glow-right {
   --wui-glow-direction: to right;
-  --wui-glow-inset: 0 calc(-1 * var(--wui-glow-overhang, 28px)) 0 0;
+  --wui-glow-inset: 0 calc(-1 * var(--wui-internal-glow-overhang)) 0 0;
 }
 
 .wui-glow-left {
   --wui-glow-direction: to left;
-  --wui-glow-inset: 0 0 0 calc(-1 * var(--wui-glow-overhang, 28px));
+  --wui-glow-inset: 0 0 0 calc(-1 * var(--wui-internal-glow-overhang));
 }
 
 .wui-glow:is(.wui-glow-bottom, .wui-glow-top, .wui-glow-right, .wui-glow-left)::before {
@@ -116,13 +142,23 @@
     --wui-glow-gradient,
     linear-gradient(
       var(--wui-glow-gradient-direction, var(--wui-glow-direction)),
-      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 78%, transparent) 0%,
-      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 50%, transparent) 30%,
-      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 24%, transparent) 55%,
-      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 8%, transparent) 76%,
-      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 2%, transparent) 90%,
+      color-mix(in srgb, var(--wui-internal-glow-color) 80%, transparent) 0%,
+      color-mix(in srgb, var(--wui-internal-glow-color) 56%, transparent) 30%,
+      color-mix(in srgb, var(--wui-internal-glow-color) 32%, transparent) 55%,
+      color-mix(in srgb, var(--wui-internal-glow-color) 18%, transparent) 76%,
+      color-mix(in srgb, var(--wui-internal-glow-color) 10%, transparent) 90%,
       transparent 100%
     )
+  );
+  mask-image: linear-gradient(
+    var(--wui-glow-direction),
+    black 0%,
+    black calc(100% - var(--wui-internal-glow-fade)),
+    rgb(0 0 0 / 0.8) calc(100% - var(--wui-internal-glow-fade) * 0.65),
+    rgb(0 0 0 / 0.44) calc(100% - var(--wui-internal-glow-fade) * 0.38),
+    rgb(0 0 0 / 0.14) calc(100% - var(--wui-internal-glow-fade) * 0.16),
+    rgb(0 0 0 / 0.03) calc(100% - var(--wui-internal-glow-fade) * 0.06),
+    transparent 100%
   );
 }
 
@@ -130,10 +166,10 @@
   mask-image: linear-gradient(
     var(--wui-glow-direction),
     black 0%,
-    black calc(100% - var(--wui-glow-fade, 56px)),
-    rgb(0 0 0 / 0.72) calc(100% - var(--wui-glow-fade, 56px) * 0.72),
-    rgb(0 0 0 / 0.34) calc(100% - var(--wui-glow-fade, 56px) * 0.45),
-    rgb(0 0 0 / 0.1) calc(100% - var(--wui-glow-fade, 56px) * 0.2),
-    transparent 100%
+    black calc(100% - var(--wui-internal-glow-fade)),
+    rgb(0 0 0 / 0.68) calc(100% - var(--wui-internal-glow-fade) * 0.72),
+    rgb(0 0 0 / 0.32) calc(100% - var(--wui-internal-glow-fade) * 0.46),
+    rgb(0 0 0 / 0.08) calc(100% - var(--wui-internal-glow-fade) * 0.24),
+    transparent calc(100% - var(--wui-internal-glow-fade) * 0.12)
   );
 }

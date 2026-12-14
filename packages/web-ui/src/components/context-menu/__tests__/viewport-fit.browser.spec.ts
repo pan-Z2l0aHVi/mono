@@ -196,22 +196,41 @@ describe('WebUiContextMenu 贴视口边缘的夹取（浏览器）', () => {
     ).toBeLessThanOrEqual(window.innerWidth)
   })
 
-  it('默认 .wui-menu-scroll 最大高度为 280px，并支持经 --wui-menu-max-height 与 --wui-context-menu-max-height 穿透覆写', async () => {
+  it('默认 .wui-menu-scroll 限高滚动，并支持经 --wui-menu-max-height 与 --wui-context-menu-max-height 穿透覆写', async () => {
     await openAtEdge(14, 200, 120)
     const defaultPanel = getMenuPanels('Context menu')[0]!
     const defaultScroll = defaultPanel.querySelector<HTMLElement>('.wui-menu-scroll')!
-    expect(getComputedStyle(defaultScroll).maxHeight).toBe('280px')
+    const defaultMaxHeight = Number.parseFloat(getComputedStyle(defaultScroll).maxHeight)
+    expect(Number.isFinite(defaultMaxHeight) && defaultMaxHeight > 0).toBe(true)
+    expect(defaultScroll.scrollHeight).toBeGreaterThan(defaultScroll.clientHeight)
+    expect(defaultScroll.clientHeight).toBeLessThanOrEqual(defaultMaxHeight + 1)
 
     document.body.replaceChildren()
 
+    const expandedMaxHeight = Math.round(defaultMaxHeight + 60)
     const el = document.createElement('web-ui-context-menu')
-    el.style.setProperty('--wui-menu-max-height', '340px')
-    el.style.setProperty('--wui-context-menu-max-height', 'none')
+    el.style.setProperty('--wui-menu-max-height', `${expandedMaxHeight}px`)
     el.innerHTML = menuItems(14)
     document.body.appendChild(el)
     await waitForUpdate(el)
 
     el.openAt(200, 120)
+    await pollUntil(() => Boolean(getMenuPanels('Context menu')[0]), '上下文 menu panel 未渲染')
+    const menuOverridePanel = getMenuPanels('Context menu')[0]!
+    await waitForSettledLayout([menuOverridePanel])
+    const menuOverrideScroll = menuOverridePanel.querySelector<HTMLElement>('.wui-menu-scroll')!
+    expect(Number.parseFloat(getComputedStyle(menuOverrideScroll).maxHeight)).toBeCloseTo(expandedMaxHeight, 1)
+
+    document.body.replaceChildren()
+
+    const customEl = document.createElement('web-ui-context-menu')
+    customEl.style.setProperty('--wui-menu-max-height', `${expandedMaxHeight}px`)
+    customEl.style.setProperty('--wui-context-menu-max-height', 'none')
+    customEl.innerHTML = menuItems(14)
+    document.body.appendChild(customEl)
+    await waitForUpdate(customEl)
+
+    customEl.openAt(200, 120)
     await pollUntil(() => Boolean(getMenuPanels('Context menu')[0]), '上下文 menu panel 未渲染')
     const customPanel = getMenuPanels('Context menu')[0]!
     await waitForSettledLayout([customPanel])

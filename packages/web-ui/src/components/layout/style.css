@@ -198,69 +198,18 @@ header {
 }
 
 /*
- * header-glow 双段渐进羽化：
- * 单层 backdrop-filter: blur(8px) 仅靠 mask-image 淡出透明度时，半透明区会把
- * 8px 模糊光晕与 100% 锐利正文直接叠加，在高对比标题（如 H1）下缘形成可见分割线。
- * 这里拉长外探区并拆成两段：
- * 1. ::after（主模糊层，8px）在 92% 之前就平滑归零，避免强模糊直撞底边；
- * 2. .header-glow-feather（外缘轻模糊过渡层，35% 半径）接管中下段过渡并平滑淡到 0，
- *    让视觉从强模糊 → 轻模糊 → 锐利正文连续交融，消除水平分割痕。
+ * header-glow 直接复用共享 .wui-glow.wui-glow-bottom（src/classes/glow.css）的双段渐进羽化，
+ * 通过私有默认变量仅在 Shadow DOM 内部抬高默认外探与衰减区间：既不阻断祖先传入的
+ * --wui-glow-overhang / --wui-glow-fade，也不向 slotted 后代泄漏。
  */
-header.wui-glow.wui-glow-bottom::before,
-header.wui-glow.wui-glow-bottom::after {
-  inset: var(--wui-glow-inset, 0 0 calc(-1 * var(--wui-glow-overhang, 44px)) 0);
+header.wui-glow.wui-glow-bottom {
+  --wui-internal-glow-default-overhang: 44px;
+  --wui-internal-glow-default-fade: 88px;
 }
 
-header.wui-glow.wui-glow-bottom::before {
-  background: var(
-    --wui-glow-gradient,
-    linear-gradient(
-      var(--wui-glow-gradient-direction, var(--wui-glow-direction, to bottom)),
-      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 82%, transparent) 0%,
-      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 68%, transparent) 22%,
-      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 44%, transparent) 44%,
-      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 20%, transparent) 66%,
-      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 6%, transparent) 83%,
-      color-mix(in srgb, var(--wui-glow-color, var(--wui-color-page, #fff)) 1%, transparent) 94%,
-      transparent 100%
-    )
-  );
-}
-
-header.wui-glow.wui-glow-bottom::after {
-  mask-image: linear-gradient(
-    var(--wui-glow-direction, to bottom),
-    black 0%,
-    rgb(0 0 0 / 0.92) 24%,
-    rgb(0 0 0 / 0.68) 46%,
-    rgb(0 0 0 / 0.34) 66%,
-    rgb(0 0 0 / 0.1) 82%,
-    transparent 94%
-  );
-}
-
-.header-glow-feather {
-  pointer-events: none;
-
-  position: absolute;
-  z-index: -1;
-  inset: var(--wui-glow-inset, 0 0 calc(-1 * var(--wui-glow-overhang, 44px)) 0);
-
-  border-radius: inherit;
-
-  backdrop-filter: blur(calc(var(--wui-glow-blur, 8px) * 0.35));
-
-  mask-image: linear-gradient(
-    var(--wui-glow-direction, to bottom),
-    transparent 28%,
-    rgb(0 0 0 / 0.55) 56%,
-    rgb(0 0 0 / 0.72) 72%,
-    rgb(0 0 0 / 0.32) 86%,
-    rgb(0 0 0 / 0.06) 95%,
-    transparent 100%
-  );
-  mask-repeat: no-repeat;
-  mask-size: 100% 100%;
+header.wui-glow.wui-glow-bottom ::slotted(*) {
+  --wui-internal-glow-default-overhang: initial;
+  --wui-internal-glow-default-fade: initial;
 }
 
 /*

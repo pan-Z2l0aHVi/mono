@@ -519,7 +519,14 @@ export class WebUiCollapse extends LitElement {
       <div class="wui-collapse-trigger-wrapper" @slotchange=${this._onTriggerSlotChange}><slot></slot></div>
       <div class="wui-collapse-content">
         <div class=${classMap(trackClass)}>
-          <div class=${classMap({ 'wui-collapse-inner': true, 'wui-glow': this._peeks })}>
+          <div
+            class=${classMap({
+              'wui-collapse-inner': true,
+              'wui-glow': this._peeks,
+              'wui-glow-top': this._peeks && !this.horizontal,
+              'wui-glow-left': this._peeks && this.horizontal
+            })}
+          >
             <div class="wui-collapse-mask"><slot name="content"></slot></div>
           </div>
         </div>

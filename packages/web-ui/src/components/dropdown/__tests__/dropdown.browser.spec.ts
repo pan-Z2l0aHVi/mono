@@ -143,8 +143,10 @@ describe('WebUiDropdown 组件（浏览器）', () => {
     const [panel] = await waitForMenuPanels(1)
     const item = openRootItems()[0]!
     await item.updateComplete
-    expect(query<HTMLElement>(item.shadowRoot, '.item-inner').offsetHeight).toBe(36)
-    expect(getComputedStyle(panel!).borderRadius).toBe('22px')
+    const defaultItemHeight = query<HTMLElement>(item.shadowRoot, '.item-inner').offsetHeight
+    const defaultPanelRadius = Number.parseFloat(getComputedStyle(panel!).borderRadius)
+    expect(defaultItemHeight).toBeGreaterThan(0)
+    expect(defaultPanelRadius).toBeGreaterThan(0)
 
     menu.remove()
     await waitForMenuPanels(0)

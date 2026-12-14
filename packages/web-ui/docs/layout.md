@@ -521,13 +521,13 @@ The mobile Toggle sits inline in the header row as the glass variant. Each side 
 
 The glow comes from the shared `.wui-glow` and `.wui-glow-bottom` classes (`@greypan/web-ui/classes.css`), so the same utility classes work on any container — use `.wui-glow` alone for radial center-outward diffusion, or pair it with `.wui-glow-bottom`, `.wui-glow-top`, `.wui-glow-left`, or `.wui-glow-right` for directional edge glow.
 
-The glow layers a single eased `backdrop-filter` blur (`8px` by default) over a multi-stop eased color scrim from `--wui-color-page` to fully transparent so the edge blends seamlessly with no visible cutoff line.
+The glow uses pure-CSS dual-stage progressive feathering: the primary `backdrop-filter` blur (`8px` by default) fades to zero before reaching the outer edge, while a multi-stop eased color scrim paired with a `0.35×` outer blur feather transitions smoothly from `--wui-color-page` to fully transparent with no visible cutoff line.
 
 In `web-ui-layout`, `header-glow` uses `.wui-glow-bottom` (`to bottom`); to change the color, override `--wui-glow-color` on `web-ui-layout`, the theme, or any ancestor, and light/dark mode follows automatically.
 
-Both the color scrim and blur layer extend `28px` downward (`--wui-glow-overhang`), with a `56px` absolute blur fade (`--wui-glow-fade`) so the bottom-edge strength stays consistent on taller headers.
+`header-glow` defaults to extending `44px` downward (`--wui-glow-overhang`) with an `88px` absolute blur fade (`--wui-glow-fade`) (shared `.wui-glow` defaults are `28px` and `56px`), keeping the bottom-edge strength consistent on taller headers while remaining overridable from any ancestor or host without leaking to slotted content.
 
-It never extends horizontally beyond the header box, while the vertical tail blends content within `28px` below the header.
+It never extends horizontally beyond the header box, while the vertical tail blends content within `44px` below the header.
 
 It can be tuned through `--wui-glow-overhang`, `--wui-glow-fade`, `--wui-glow-blur`, `--wui-glow-inset`, `--wui-glow-direction`, `--wui-glow-gradient`, and `--wui-glow-gradient-direction`; setting `--wui-glow-gradient: none` keeps only the blur.
 

@@ -47,11 +47,18 @@ describe('WebUiTextarea variant（浏览器）', () => {
     try {
       await waitForUpdate(el)
       const inner = query<HTMLElement>(el.shadowRoot, '.wui-textarea-inner')
-      expect(getComputedStyle(inner).borderRadius).toBe('18px')
+      const probe = document.createElement('div')
+      probe.style.height = 'var(--wui-control-size)'
+      theme.append(probe)
+      const baseControlSize = probe.offsetHeight
+      probe.remove()
+      const baseRadius = Number.parseFloat(getComputedStyle(inner).borderRadius)
+      expect(baseRadius).toBeCloseTo(baseControlSize / 2, 1)
 
-      el.style.setProperty('--wui-control-size', '40px')
+      const nextControlSize = baseControlSize + 4
+      el.style.setProperty('--wui-control-size', `${nextControlSize}px`)
       await waitForUpdate(el)
-      expect(getComputedStyle(inner).borderRadius).toBe('20px')
+      expect(Number.parseFloat(getComputedStyle(inner).borderRadius)).toBeCloseTo(nextControlSize / 2, 1)
     } finally {
       cleanupElement(el)
       theme.remove()
