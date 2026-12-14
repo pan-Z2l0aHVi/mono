@@ -101,7 +101,8 @@ const brandLogoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
 
 useHead({
   title: () => {
-    if (route.meta.title === 'Home') return currentLocale.value === 'en' ? 'Components' : '组件总览'
+    if (route.meta.title === 'Home') return currentLocale.value === 'en' ? 'Home' : '首页'
+    if (route.meta.title === 'Components') return currentLocale.value === 'en' ? 'Components' : '组件总览'
     if (route.meta.title) return route.meta.title
     const slug =
       'component' in route.params && typeof route.params.component === 'string' ? route.params.component : undefined
@@ -325,8 +326,17 @@ onUnmounted(() => {
             <nav class="grid min-w-0 grid-cols-1 gap-1" aria-label="主导航">
               <SidebarNavLink
                 to="/home"
-                label="组件总览"
+                label="首页"
                 :active="isNavActive(route.path, '/home')"
+                :collapsed="navCollapsed"
+                :item-class="NAV_ITEM_CLASS"
+                :title="navCollapsed ? undefined : '首页'"
+                @navigate="closeSidebar"
+              />
+              <SidebarNavLink
+                to="/components"
+                label="组件总览"
+                :active="isNavActive(route.path, '/components')"
                 :collapsed="navCollapsed"
                 :item-class="NAV_ITEM_CLASS"
                 :title="navCollapsed ? undefined : '组件总览'"

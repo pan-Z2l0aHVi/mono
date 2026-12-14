@@ -11,7 +11,8 @@ import {
   lucideSparkles,
   tablerBrandTypescript
 } from '@greypan/web-ui/icons'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
+import { useRouter } from 'vue-router'
 
 import Codeblock from '@/components/codeblock/index.vue'
 import QuickLinkCard from '@/components/quick-link-card/index.vue'
@@ -55,7 +56,7 @@ const FEATURED_COMPONENT_PATHS = new Set([
   '/components/toast'
 ])
 
-const showAll = ref(false)
+const router = useRouter()
 
 // 标题与描述延迟到渲染期求值：wuchale 的译文随当前语种变化，模块初始化的常量不会跟着更新。
 const sectionMeta: Record<NavSectionId, { title: () => string; description: () => string }> = {
@@ -116,18 +117,6 @@ const mapLinks = (items: (typeof NAV_SECTIONS)[number]['items']) =>
   }))
 
 const quickLinkGroups = computed(() => {
-  if (showAll.value) {
-    return NAV_SECTIONS.map(section => {
-      const meta = sectionMeta[section.id]
-      return {
-        id: section.id,
-        title: meta.title,
-        description: meta.description,
-        links: mapLinks(section.items)
-      }
-    })
-  }
-
   const coreItems = NAV_SECTIONS.filter(section => section.id === 'general' || section.id === 'layout').flatMap(
     section => section.items.filter(item => FEATURED_COMPONENT_PATHS.has(item.path))
   )
@@ -210,7 +199,7 @@ const logoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
           <web-ui-icon :icon="lucideLayoutGrid"></web-ui-icon>
           <span>快速预览</span>
         </div>
-        <span class="text-xs text-(--wui-color-text-tertiary)">{{ showAll ? '全部组件' : '精选组件' }}</span>
+        <span class="text-xs text-(--wui-color-text-tertiary)">精选组件</span>
       </div>
 
       <div data-testid="home-quick-links-grid" class="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-6">
@@ -231,9 +220,7 @@ const logoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
       </div>
 
       <div class="mt-10 flex justify-center">
-        <web-ui-button variant="secondary" @click="showAll = !showAll">
-          {{ showAll ? '收起' : '查看全部 34 个组件' }}
-        </web-ui-button>
+        <web-ui-button variant="secondary" @click="router.push('/components')">查看全部组件</web-ui-button>
       </div>
     </div>
   </div>

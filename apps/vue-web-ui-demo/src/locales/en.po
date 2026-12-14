@@ -201,6 +201,7 @@ msgstr "Feedback"
 #: src/app/index.vue
 #: src/app/index.vue
 #: src/app/index.vue
+#: src/pages/components/index.vue
 msgid "组件总览"
 msgstr "Components"
 
@@ -410,20 +411,8 @@ msgid "线性任务完成度指示"
 msgstr "Linear task completion indicator"
 
 #: src/pages/home/index.vue
-msgid "全部组件"
-msgstr "All components"
-
-#: src/pages/home/index.vue
 msgid "精选组件"
 msgstr "Featured components"
-
-#: src/pages/home/index.vue
-msgid "收起"
-msgstr "Collapse"
-
-#: src/pages/home/index.vue
-msgid "查看全部 34 个组件"
-msgstr "View all 34 components"
 
 #: src/app/index.vue
 msgid "Web UI Vue 3 · 查看更新日志 →"
@@ -440,3 +429,265 @@ msgstr "Core interactions, layout & theming"
 #: src/pages/home/index.vue
 msgid "基于 Web Components 的跨框架 UI 组件库 · Vue 3 交互示例与文档"
 msgstr "Cross-framework UI library built on Web Components · Vue 3 demos & docs"
+
+#: src/app/index.vue
+#: src/app/index.vue
+#: src/app/index.vue
+msgid "首页"
+msgstr "Home"
+
+#: src/pages/components/index.vue
+msgid "操作成功"
+msgstr "Action succeeded"
+
+#: src/pages/components/index.vue
+msgid "全局通知已触发"
+msgstr "Global toast triggered"
+
+#: src/pages/components/index.vue
+msgid "主要按钮"
+msgstr "Primary"
+
+#: src/pages/components/index.vue
+msgid "次要按钮"
+msgstr "Secondary"
+
+#: src/pages/components/index.vue
+msgid "幽灵按钮"
+msgstr "Ghost"
+
+#: src/pages/components/index.vue
+msgid "危险按钮"
+msgstr "Danger"
+
+#: src/pages/components/index.vue
+msgid "玻璃按钮"
+msgstr "Glass"
+
+#: src/pages/components/index.vue
+msgid "加载中"
+msgstr "Loading"
+
+#: src/pages/components/index.vue
+#: src/pages/components/index.vue
+#: src/pages/components/index.vue
+msgid "禁用"
+msgstr "Disabled"
+
+#: src/pages/components/index.vue
+msgid "新增"
+msgstr "Add"
+
+#: src/pages/components/index.vue
+msgid "左"
+msgstr "Left"
+
+#: src/pages/components/index.vue
+msgid "中"
+msgstr "Center"
+
+#: src/pages/components/index.vue
+msgid "右"
+msgstr "Right"
+
+#: src/pages/components/index.vue
+msgid "输入文本"
+msgstr "Enter text"
+
+#: src/pages/components/index.vue
+msgid "多行输入"
+msgstr "Multiline text"
+
+#: src/pages/components/index.vue
+msgid "选择框架"
+msgstr "Select framework"
+
+#: src/pages/components/index.vue
+msgid "禁用选择"
+msgstr "Disabled select"
+
+#: src/pages/components/index.vue
+msgid "输入联想"
+msgstr "Type to search"
+
+#: src/pages/components/index.vue
+msgid "自动补全"
+msgstr "Autocomplete"
+
+#: src/pages/components/index.vue
+msgid "启用开关"
+msgstr "Enabled switch"
+
+#: src/pages/components/index.vue
+msgid "关闭开关"
+msgstr "Unchecked switch"
+
+#: src/pages/components/index.vue
+msgid "禁用开关"
+msgstr "Disabled switch"
+
+#: src/pages/components/index.vue
+msgid "数值滑块"
+msgstr "Value slider"
+
+#: src/pages/components/index.vue
+msgid "禁用滑块"
+msgstr "Disabled slider"
+
+#: src/pages/components/index.vue
+msgid "选项 A"
+msgstr "Option A"
+
+#: src/pages/components/index.vue
+msgid "选项 B"
+msgstr "Option B"
+
+#: src/pages/components/index.vue
+msgid "已选"
+msgstr "Checked"
+
+#: src/pages/components/index.vue
+msgid "未选"
+msgstr "Unchecked"
+
+#: src/pages/components/index.vue
+msgid "周期切换"
+msgstr "Switch period"
+
+#: src/pages/components/index.vue
+msgid "日"
+msgstr "Day"
+
+#: src/pages/components/index.vue
+msgid "周"
+msgstr "Week"
+
+#: src/pages/components/index.vue
+msgid "月"
+msgstr "Month"
+
+#: src/pages/components/index.vue
+msgid "折叠面板"
+msgstr "Collapse"
+
+#: src/pages/components/index.vue
+msgid "可展开内容区域"
+msgstr "Expandable content area"
+
+#: src/pages/components/index.vue
+msgid "可编辑文本"
+msgstr "Editable text"
+
+#: src/pages/components/index.vue
+msgid "暂无数据"
+msgstr "No data"
+
+#: src/pages/components/index.vue
+msgid "重播线条动画"
+msgstr "Replay line animation"
+
+#: src/pages/components/index.vue
+msgid "消息"
+msgstr "Messages"
+
+#: src/pages/components/index.vue
+msgid "对话框"
+msgstr "Dialog"
+
+#: src/pages/components/index.vue
+msgid "确认操作"
+msgstr "Confirm action"
+
+#: src/pages/components/index.vue
+msgid "这是一条用于视觉与交互自检的对话框示例。"
+msgstr "Sample dialog for visual and interaction verification."
+
+#: src/pages/components/index.vue
+msgid "取消"
+msgstr "Cancel"
+
+#: src/pages/components/index.vue
+msgid "确认"
+msgstr "Confirm"
+
+#: src/pages/components/index.vue
+msgid "抽屉"
+msgstr "Drawer"
+
+#: src/pages/components/index.vue
+msgid "抽屉面板"
+msgstr "Drawer panel"
+
+#: src/pages/components/index.vue
+msgid "侧滑抽屉内容区域。"
+msgstr "Slide-over drawer content area."
+
+#: src/pages/components/index.vue
+msgid "关闭"
+msgstr "Close"
+
+#: src/pages/components/index.vue
+msgid "悬停文字提示"
+msgstr "Hover tooltip text"
+
+#: src/pages/components/index.vue
+msgid "提示"
+msgstr "Tooltip"
+
+#: src/pages/components/index.vue
+msgid "弹出层"
+msgstr "Popover"
+
+#: src/pages/components/index.vue
+msgid "轻量富内容弹出层"
+msgstr "Lightweight rich-content popover"
+
+#: src/pages/components/index.vue
+msgid "下拉菜单"
+msgstr "Dropdown"
+
+#: src/pages/components/index.vue
+msgid "操作"
+msgstr "Actions"
+
+#: src/pages/components/index.vue
+msgid "编辑"
+msgstr "Edit"
+
+#: src/pages/components/index.vue
+#: src/pages/components/index.vue
+msgid "复制"
+msgstr "Copy"
+
+#: src/pages/components/index.vue
+#: src/pages/components/index.vue
+msgid "删除"
+msgstr "Delete"
+
+#: src/pages/components/index.vue
+msgid "右键菜单区域"
+msgstr "Right-click menu area"
+
+#: src/pages/components/index.vue
+msgid "通知"
+msgstr "Toast"
+
+#: src/pages/components/index.vue
+msgid "图片预览"
+msgstr "Image Preview"
+
+#: src/pages/components/index.vue
+msgid "抖动"
+msgstr "Shake"
+
+#: src/pages/components/index.vue
+msgid "进度 35%"
+msgstr "Progress 35%"
+
+#: src/pages/components/index.vue
+msgid "进度 82%"
+msgstr "Progress 82%"
+
+#: src/pages/home/index.vue
+msgid "查看全部组件"
+msgstr "View all components"

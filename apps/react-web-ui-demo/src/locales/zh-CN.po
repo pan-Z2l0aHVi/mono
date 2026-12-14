@@ -210,6 +210,7 @@ msgstr "展示"
 msgid "反馈"
 msgstr "反馈"
 
+#: src/components/components-overview/index.tsx
 #: src/components/root/index.tsx
 #: src/components/root/index.tsx
 #: src/components/root/index.tsx
@@ -410,25 +411,15 @@ msgid "线性任务完成度指示"
 msgstr "线性任务完成度指示"
 
 #: src/routes/home/-component.tsx
-msgid "全部组件"
-msgstr "全部组件"
-
-#: src/routes/home/-component.tsx
 msgid "精选组件"
 msgstr "精选组件"
 
-#: src/routes/home/-component.tsx
-msgid "收起"
-msgstr "收起"
-
-#: src/routes/home/-component.tsx
-msgid "查看全部 34 个组件"
-msgstr "查看全部 34 个组件"
-
+#: src/components/root/index.tsx
 #: src/components/root/index.tsx
 msgid "Home"
 msgstr "Home"
 
+#: src/components/root/index.tsx
 #: src/components/root/index.tsx
 msgid "Components"
 msgstr "Components"
@@ -457,3 +448,325 @@ msgstr "基础交互、布局与主题"
 #: src/routes/home/-component.tsx
 msgid "基于 Web Components 的跨框架 UI 组件库 · React 19 交互示例与文档"
 msgstr "基于 Web Components 的跨框架 UI 组件库 · React 19 交互示例与文档"
+
+#: src/components/root/index.tsx
+#: src/components/root/index.tsx
+#: src/components/root/index.tsx
+msgid "首页"
+msgstr "首页"
+
+#: src/components/components-overview/index.tsx
+msgid "点击就地编辑"
+msgstr "点击就地编辑"
+
+#: src/components/components-overview/index.tsx
+msgid "新增"
+msgstr "新增"
+
+#: src/components/components-overview/index.tsx
+msgid "左"
+msgstr "左"
+
+#: src/components/components-overview/index.tsx
+msgid "中"
+msgstr "中"
+
+#: src/components/components-overview/index.tsx
+msgid "右"
+msgstr "右"
+
+#: src/components/components-overview/index.tsx
+msgid "输入文本"
+msgstr "输入文本"
+
+#: src/components/components-overview/index.tsx
+msgid "只读示例"
+msgstr "只读示例"
+
+#: src/components/components-overview/index.tsx
+msgid "禁用输入"
+msgstr "禁用输入"
+
+#: src/components/components-overview/index.tsx
+msgid "多行输入"
+msgstr "多行输入"
+
+#: src/components/components-overview/index.tsx
+msgid "禁用多行"
+msgstr "禁用多行"
+
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+msgid "React"
+msgstr "React"
+
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+msgid "Vue"
+msgstr "Vue"
+
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+msgid "Lit"
+msgstr "Lit"
+
+#: src/components/components-overview/index.tsx
+msgid "选择框架"
+msgstr "选择框架"
+
+#: src/components/components-overview/index.tsx
+msgid "禁用选择"
+msgstr "禁用选择"
+
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+msgid "TypeScript"
+msgstr "TypeScript"
+
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+msgid "Tailwind CSS"
+msgstr "Tailwind CSS"
+
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+msgid "Turborepo"
+msgstr "Turborepo"
+
+#: src/components/components-overview/index.tsx
+msgid "输入联想"
+msgstr "输入联想"
+
+#: src/components/components-overview/index.tsx
+msgid "自动补全"
+msgstr "自动补全"
+
+#: src/components/components-overview/index.tsx
+msgid "启用开关"
+msgstr "启用开关"
+
+#: src/components/components-overview/index.tsx
+msgid "关闭开关"
+msgstr "关闭开关"
+
+#: src/components/components-overview/index.tsx
+msgid "禁用开关"
+msgstr "禁用开关"
+
+#: src/components/components-overview/index.tsx
+msgid "数值滑块"
+msgstr "数值滑块"
+
+#: src/components/components-overview/index.tsx
+msgid "禁用滑块"
+msgstr "禁用滑块"
+
+#: src/components/components-overview/index.tsx
+msgid "选项 A"
+msgstr "选项 A"
+
+#: src/components/components-overview/index.tsx
+msgid "选项 B"
+msgstr "选项 B"
+
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+msgid "禁用"
+msgstr "禁用"
+
+#: src/components/components-overview/index.tsx
+msgid "已选"
+msgstr "已选"
+
+#: src/components/components-overview/index.tsx
+msgid "未选"
+msgstr "未选"
+
+#: src/components/components-overview/index.tsx
+msgid "日"
+msgstr "日"
+
+#: src/components/components-overview/index.tsx
+msgid "周"
+msgstr "周"
+
+#: src/components/components-overview/index.tsx
+msgid "月"
+msgstr "月"
+
+#: src/components/components-overview/index.tsx
+msgid "周期切换"
+msgstr "周期切换"
+
+#: src/components/components-overview/index.tsx
+msgid "折叠面板"
+msgstr "折叠面板"
+
+#: src/components/components-overview/index.tsx
+msgid "可展开内容区域"
+msgstr "可展开内容区域"
+
+#: src/components/components-overview/index.tsx
+msgid "可编辑文本"
+msgstr "可编辑文本"
+
+#: src/components/components-overview/index.tsx
+msgid "暂无数据"
+msgstr "暂无数据"
+
+#: src/components/components-overview/index.tsx
+msgid "重播线条动画"
+msgstr "重播线条动画"
+
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+msgid "Grey"
+msgstr "Grey"
+
+#: src/components/components-overview/index.tsx
+msgid "Web UI"
+msgstr "Web UI"
+
+#: src/components/components-overview/index.tsx
+msgid "消息"
+msgstr "消息"
+
+#: src/components/components-overview/index.tsx
+msgid "这是一条用于视觉与交互自检的对话框示例。"
+msgstr "这是一条用于视觉与交互自检的对话框示例。"
+
+#: src/components/components-overview/index.tsx
+msgid "取消"
+msgstr "取消"
+
+#: src/components/components-overview/index.tsx
+msgid "确认"
+msgstr "确认"
+
+#: src/components/components-overview/index.tsx
+msgid "确认操作"
+msgstr "确认操作"
+
+#: src/components/components-overview/index.tsx
+msgid "侧滑抽屉内容区域。"
+msgstr "侧滑抽屉内容区域。"
+
+#: src/components/components-overview/index.tsx
+msgid "关闭"
+msgstr "关闭"
+
+#: src/components/components-overview/index.tsx
+msgid "抽屉面板"
+msgstr "抽屉面板"
+
+#: src/components/components-overview/index.tsx
+msgid "悬停文字提示"
+msgstr "悬停文字提示"
+
+#: src/components/components-overview/index.tsx
+msgid "弹出层"
+msgstr "弹出层"
+
+#: src/components/components-overview/index.tsx
+msgid "轻量富内容弹出层"
+msgstr "轻量富内容弹出层"
+
+#: src/components/components-overview/index.tsx
+msgid "下拉菜单"
+msgstr "下拉菜单"
+
+#: src/components/components-overview/index.tsx
+msgid "操作"
+msgstr "操作"
+
+#: src/components/components-overview/index.tsx
+msgid "右键菜单区域"
+msgstr "右键菜单区域"
+
+#: src/components/components-overview/index.tsx
+msgid "操作成功"
+msgstr "操作成功"
+
+#: src/components/components-overview/index.tsx
+msgid "全局通知已触发"
+msgstr "全局通知已触发"
+
+#: src/components/components-overview/index.tsx
+msgid "进度 35%"
+msgstr "进度 35%"
+
+#: src/components/components-overview/index.tsx
+msgid "进度 82%"
+msgstr "进度 82%"
+
+#: src/components/components-overview/index.tsx
+msgid "主要按钮"
+msgstr "主要按钮"
+
+#: src/components/components-overview/index.tsx
+msgid "次要按钮"
+msgstr "次要按钮"
+
+#: src/components/components-overview/index.tsx
+msgid "幽灵按钮"
+msgstr "幽灵按钮"
+
+#: src/components/components-overview/index.tsx
+msgid "危险按钮"
+msgstr "危险按钮"
+
+#: src/components/components-overview/index.tsx
+msgid "玻璃按钮"
+msgstr "玻璃按钮"
+
+#: src/components/components-overview/index.tsx
+msgid "加载中"
+msgstr "加载中"
+
+#: src/components/components-overview/index.tsx
+msgid "对话框"
+msgstr "对话框"
+
+#: src/components/components-overview/index.tsx
+msgid "抽屉"
+msgstr "抽屉"
+
+#: src/components/components-overview/index.tsx
+msgid "抖动"
+msgstr "抖动"
+
+#: src/routes/home/-component.tsx
+msgid "查看全部组件"
+msgstr "查看全部组件"
+
+#: src/components/components-overview/index.tsx
+msgid "提示"
+msgstr "提示"
+
+#: src/components/components-overview/index.tsx
+msgid "编辑"
+msgstr "编辑"
+
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+msgid "复制"
+msgstr "复制"
+
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+msgid "删除"
+msgstr "删除"
+
+#: src/components/components-overview/index.tsx
+msgid "通知"
+msgstr "通知"
+
+#: src/components/components-overview/index.tsx
+msgid "图片预览"
+msgstr "图片预览"
