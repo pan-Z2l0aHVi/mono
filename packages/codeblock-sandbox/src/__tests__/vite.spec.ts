@@ -1,16 +1,17 @@
 import { renderMetaModule } from '@greypan/md-to-meta/node'
+import { fromPartial } from '@total-typescript/shoehorn'
 import type { ResolvedConfig, Rollup } from 'vite'
 import { describe, expect, it } from 'vite-plus/test'
 
 import codeblockSandbox, { extractSandboxEntriesFromMetaSource, SANDBOX_MANIFEST_ID } from '../vite'
 
 function createResolvedConfig(overrides: Partial<ResolvedConfig> = {}): ResolvedConfig {
-  return {
+  return fromPartial<ResolvedConfig>({
     root: '/tmp/fake-project',
     base: '/',
     command: 'build',
     ...overrides
-  } as ResolvedConfig
+  })
 }
 
 describe('extractSandboxEntriesFromMetaSource', () => {
@@ -138,12 +139,12 @@ describe('codeblockSandbox', () => {
     })
 
     const bundle: Rollup.OutputBundle = {
-      'assets/codeblock-sandbox.js': {
+      'assets/codeblock-sandbox.js': fromPartial<Rollup.OutputChunk>({
         type: 'chunk',
         fileName: 'assets/codeblock-sandbox.js',
         imports: [],
         viteMetadata: { importedCss: new Set(['assets/codeblock-sandbox.css']) }
-      } as unknown as Rollup.OutputChunk
+      })
     }
 
     const generateBundle = plugin.generateBundle as (

@@ -1,4 +1,4 @@
-import { fromAny } from '@total-typescript/shoehorn'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 // cspell:words puis
 import { describe, expect, it, vi } from 'vite-plus/test'
 import type * as Vue from 'vue'
@@ -42,7 +42,7 @@ describe('Vue 脚本消息能力', () => {
     }
     const comp = component(result.compiled, ['{1} puis {0}.'])
     const render = fromAny<(context: Record<string, unknown>, cache: unknown[]) => Vue.VNode, unknown>(
-      comp.setup!({}, { expose() {} } as Vue.SetupContext)
+      comp.setup!({}, fromPartial({ expose() {} }))
     )
     expect(render({ first, second }, []).children).toBe('end puis Ada.')
     expect(calls).toEqual(['first', 'second'])
@@ -57,7 +57,7 @@ describe('Vue 脚本消息能力', () => {
     const plural = vi.fn<(n: number, choices: string[], language: string) => string>(() => 'localized quantity')
     const comp = component(result.compiled, [['Un article', '# articles', '# articles']], 'fr', undefined, plural)
     const render = fromAny<(context: Record<string, unknown>, cache: unknown[]) => Vue.VNode, unknown>(
-      comp.setup!({}, { expose() {} } as Vue.SetupContext)
+      comp.setup!({}, fromPartial({ expose() {} }))
     )
     expect(render({}, []).children).toBe('localized quantity')
     expect(plural).toHaveBeenCalledWith(2, ['Un article', '# articles', '# articles'], 'fr')

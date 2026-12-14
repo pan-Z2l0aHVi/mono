@@ -71,6 +71,7 @@
   "devDependencies": {
     "@greypan/md-to-meta": "workspace:*",
     "@greypan/tsconfig": "workspace:*",
+    "@total-typescript/shoehorn": "catalog:",
     "lit": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"

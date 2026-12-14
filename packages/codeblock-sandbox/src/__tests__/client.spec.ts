@@ -1,5 +1,6 @@
-// @vitest-environment jsdom
 import { definePlugin } from '@greypan/js-kit'
+// @vitest-environment jsdom
+import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { type ClientPluginContext, defineSandboxClient, mountSandboxClient, type SandboxClientHandle } from '../client'
@@ -20,9 +21,11 @@ describe('client/core & mountSandboxClient', () => {
   it('快照 URL 参数免疫 pushState，且延迟至 loader/execute 完成后再发送 ready（loading 期 sync 不提前回发 ready）', async () => {
     window.history.replaceState({}, '', '/__codeblock-sandbox.html?id=js-kit%2Fdemo1&theme=dark&instance=sb-99')
     const sent: Array<{ type: string; instance: string }> = []
-    vi.spyOn(window, 'parent', 'get').mockReturnValue({
-      postMessage: (msg: { type: string; instance: string }) => sent.push(msg)
-    } as unknown as Window)
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(
+      fromPartial({
+        postMessage: (msg: { type: string; instance: string }) => sent.push(msg)
+      })
+    )
 
     let resolveLoader!: () => void
     const loaderPromise = new Promise<void>(resolve => {
@@ -81,9 +84,11 @@ describe('client/core & mountSandboxClient', () => {
   it('防御 manifest 原型链穿透（?id=toString 报 unknown module）', async () => {
     window.history.replaceState({}, '', '/__codeblock-sandbox.html?id=toString&theme=light&instance=sb-100')
     const sent: unknown[] = []
-    vi.spyOn(window, 'parent', 'get').mockReturnValue({
-      postMessage: (msg: unknown) => sent.push(msg)
-    } as unknown as Window)
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(
+      fromPartial({
+        postMessage: (msg: unknown) => sent.push(msg)
+      })
+    )
 
     const handle = await mountSandboxClient({}, { renderDefaultError: false })
     handles.push(handle)
@@ -119,9 +124,11 @@ describe('client/core & mountSandboxClient', () => {
       '/__codeblock-sandbox.html?id=custom%2Fdemo&theme=light&instance=sb-101&mode=compact'
     )
     const sent: Array<{ type: string; message?: string }> = []
-    vi.spyOn(window, 'parent', 'get').mockReturnValue({
-      postMessage: (msg: { type: string; message?: string }) => sent.push(msg)
-    } as unknown as Window)
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(
+      fromPartial({
+        postMessage: (msg: { type: string; message?: string }) => sent.push(msg)
+      })
+    )
 
     const root = document.createElement('div')
     document.body.append(root)
@@ -169,9 +176,11 @@ describe('client/core & mountSandboxClient', () => {
     // 1. URL 带 console=1 自动协商激活
     window.history.replaceState({}, '', '/__codeblock-sandbox.html?id=demo&theme=light&instance=sb-102&console=1')
     const sent: Array<{ type: string; entry?: { level: string; args: string[] } }> = []
-    vi.spyOn(window, 'parent', 'get').mockReturnValue({
-      postMessage: (msg: { type: string; entry?: { level: string; args: string[] } }) => sent.push(msg)
-    } as unknown as Window)
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(
+      fromPartial({
+        postMessage: (msg: { type: string; entry?: { level: string; args: string[] } }) => sent.push(msg)
+      })
+    )
 
     const handle = await mountSandboxClient({
       demo: async () => {
@@ -217,9 +226,11 @@ describe('client/core & mountSandboxClient', () => {
 
   it('defineSandboxClient 支持自定义 definePlugin 组合与 LIFO 清理', async () => {
     window.history.replaceState({}, '', '/__codeblock-sandbox.html?id=demo&theme=light&instance=sb-103')
-    vi.spyOn(window, 'parent', 'get').mockReturnValue({
-      postMessage: () => {}
-    } as unknown as Window)
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(
+      fromPartial({
+        postMessage: () => {}
+      })
+    )
 
     const cleanups: string[] = []
     const withTag = definePlugin<{ tag: () => string }, ClientPluginContext>(ctx => {
@@ -265,9 +276,11 @@ describe('client/core & mountSandboxClient', () => {
 
   it('自定义 mountElement 在 injectBaseStyle 启用时保留内边距标记并在 dispose 时清理', async () => {
     window.history.replaceState({}, '', '/__codeblock-sandbox.html?id=demo&theme=dark&instance=sb-104')
-    vi.spyOn(window, 'parent', 'get').mockReturnValue({
-      postMessage: () => {}
-    } as unknown as Window)
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(
+      fromPartial({
+        postMessage: () => {}
+      })
+    )
 
     // 情况 1：mountElement 外层无 web-ui-theme
     const customMount = document.createElement('div')
@@ -306,9 +319,11 @@ describe('client/core & mountSandboxClient', () => {
   })
   it('默认引入 web-ui-theme 并在复用预置 <web-ui-theme> 时保留且在 dispose 后还原原有属性', async () => {
     window.history.replaceState({}, '', '/__codeblock-sandbox.html?id=demo&theme=dark&instance=sb-105')
-    vi.spyOn(window, 'parent', 'get').mockReturnValue({
-      postMessage: () => {}
-    } as unknown as Window)
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(
+      fromPartial({
+        postMessage: () => {}
+      })
+    )
 
     expect(customElements.get('web-ui-theme')).toBeDefined()
 
@@ -335,9 +350,11 @@ describe('client/core & mountSandboxClient', () => {
   })
   it('injectBaseStyle: false 无预置容器且未开启 wrapBodyContent 时保持 container 为 document.body', async () => {
     window.history.replaceState({}, '', '/__codeblock-sandbox.html?id=demo&theme=light&instance=sb-105b')
-    vi.spyOn(window, 'parent', 'get').mockReturnValue({
-      postMessage: () => {}
-    } as unknown as Window)
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(
+      fromPartial({
+        postMessage: () => {}
+      })
+    )
 
     let mountedContainer: HTMLElement | null = null
     const handle = await mountSandboxClient(
@@ -360,9 +377,11 @@ describe('client/core & mountSandboxClient', () => {
   })
   it('injectBaseStyle: false 仍同步预置 <web-ui-theme> 并将异步 body 追加归拢到根节点', async () => {
     window.history.replaceState({}, '', '/__codeblock-sandbox.html?id=demo&theme=dark&instance=sb-106')
-    vi.spyOn(window, 'parent', 'get').mockReturnValue({
-      postMessage: () => {}
-    } as unknown as Window)
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(
+      fromPartial({
+        postMessage: () => {}
+      })
+    )
 
     const preTheme = document.createElement('web-ui-theme')
     preTheme.id = 'codeblock-sandbox-theme'

@@ -1,7 +1,7 @@
 import path, { resolve } from 'node:path'
 
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
-import type { UnpluginContextMeta, UnpluginOptions } from 'unplugin'
+import type { UnpluginOptions } from 'unplugin'
 import type { HmrContext, ViteDevServer } from 'vite-plus'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import type { Compilation, Compiler } from 'webpack'
@@ -289,7 +289,7 @@ describe('开发服务器生命周期', () => {
 
 describe('Webpack 监听依赖登记', () => {
   const collectContextDependencies = (deps: Dep[]) => {
-    const plugin = depsReloadFactory(deps, {} as UnpluginContextMeta) as UnpluginOptions
+    const plugin = depsReloadFactory(deps, fromPartial({})) as UnpluginOptions
     let handler: ((compilation: Compilation) => void) | undefined
     const compiler = fromAny<Compiler, unknown>({
       hooks: {
