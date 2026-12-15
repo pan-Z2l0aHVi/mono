@@ -25,20 +25,22 @@
 ## 安装
 
 ```npm
-npm install @greypan/codeblock-sandbox
+npm install @greypan/codeblock-sandbox lit
 ```
 
 ```pnpm
-pnpm add @greypan/codeblock-sandbox
+pnpm add @greypan/codeblock-sandbox lit
 ```
 
 ```bun
-bun add @greypan/codeblock-sandbox
+bun add @greypan/codeblock-sandbox lit
 ```
 
 ```yarn
-yarn add @greypan/codeblock-sandbox
+yarn add @greypan/codeblock-sandbox lit
 ```
+
+`lit`（`^3.0.0`）为必需的 peer dependency；使用 `@greypan/codeblock-sandbox/vite` 时，`vite`（`>= 5.0.0`）为可选的 peer dependency。
 
 ## 快速开始
 
@@ -129,3 +131,7 @@ host.ping()
 - [Host SDK](./docs/host.CN.md) — `createSandboxHost`、一体化 `attach`、`withLoadTimeout` 与 `withHostConsoleBridge`
 - [Client 运行时](./docs/client.CN.md) — `mountSandboxClient`、延迟 `ready` 握手与 `withClientConsoleBridge`
 - [Vite 插件](./docs/vite.CN.md) — 自定义 `entries`、`*.meta.js` 扫描与 `clientEntry` 路径规范化
+
+## License
+
+MIT

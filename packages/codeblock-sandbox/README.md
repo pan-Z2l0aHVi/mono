@@ -25,20 +25,22 @@ English | [简体中文](./README.CN.md)
 ## Install
 
 ```npm
-npm install @greypan/codeblock-sandbox
+npm install @greypan/codeblock-sandbox lit
 ```
 
 ```pnpm
-pnpm add @greypan/codeblock-sandbox
+pnpm add @greypan/codeblock-sandbox lit
 ```
 
 ```bun
-bun add @greypan/codeblock-sandbox
+bun add @greypan/codeblock-sandbox lit
 ```
 
 ```yarn
-yarn add @greypan/codeblock-sandbox
+yarn add @greypan/codeblock-sandbox lit
 ```
+
+`lit` (`^3.0.0`) is a required peer dependency. `vite` (`>= 5.0.0`) is an optional peer dependency when using `@greypan/codeblock-sandbox/vite`.
 
 ## Quick start
 
@@ -129,3 +131,7 @@ host.ping()
 - [Host SDK](./docs/host.md) — `createSandboxHost`, single-call `attach`, `withLoadTimeout`, and `withHostConsoleBridge`
 - [Client Runtime](./docs/client.md) — `mountSandboxClient`, deferred `ready` handshake, and `withClientConsoleBridge`
 - [Vite Plugin](./docs/vite.md) — Custom `entries`, `*.meta.js` scanning, and `clientEntry` normalization
+
+## License
+
+MIT

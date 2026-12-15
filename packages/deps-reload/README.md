@@ -15,28 +15,31 @@ English | [简体中文](./README.CN.md)
 ## Install
 
 ```npm
-npm install @greypan/deps-reload
+npm install -D @greypan/deps-reload
 ```
 
 ```pnpm
-pnpm add @greypan/deps-reload
+pnpm add -D @greypan/deps-reload
 ```
 
 ```bun
-bun add @greypan/deps-reload
+bun add -D @greypan/deps-reload
 ```
 
 ```yarn
-yarn add @greypan/deps-reload
+yarn add -D @greypan/deps-reload
 ```
 
 ## Quick start
 
 ### Vite
 
+Requires Vite `>= 6.0.0` (uses the Environment API `hotUpdate` hook and `server.environments`).
+
 ```ts
 // vite.config.ts
 import depsReload from '@greypan/deps-reload/vite'
+import { defineConfig } from 'vite'
 
 export default defineConfig({
   plugins: [
@@ -105,3 +108,7 @@ Matching notes:
 
 - [Vite](./docs/vite.md) — Module graph invalidation, debounce behavior, and monorepo `fs.allow`
 - [Webpack](./docs/webpack.md) — `contextDependencies`, Dev Server settings, and Vite differences
+
+## License
+
+MIT

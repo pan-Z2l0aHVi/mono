@@ -15,28 +15,31 @@
 ## 安装
 
 ```npm
-npm install @greypan/deps-reload
+npm install -D @greypan/deps-reload
 ```
 
 ```pnpm
-pnpm add @greypan/deps-reload
+pnpm add -D @greypan/deps-reload
 ```
 
 ```bun
-bun add @greypan/deps-reload
+bun add -D @greypan/deps-reload
 ```
 
 ```yarn
-yarn add @greypan/deps-reload
+yarn add -D @greypan/deps-reload
 ```
 
 ## 快速开始
 
 ### Vite
 
+需要 Vite `>= 6.0.0`（依赖 Environment API 的 `hotUpdate` 钩子与 `server.environments`）。
+
 ```ts
 // vite.config.ts
 import depsReload from '@greypan/deps-reload/vite'
+import { defineConfig } from 'vite'
 
 export default defineConfig({
   plugins: [
@@ -105,3 +108,7 @@ Webpack 插件会把每个产物目录加入 `compilation.contextDependencies`�
 
 - [Vite](./docs/vite.CN.md) — 模块图失效、防抖刷新机制与 monorepo `fs.allow`
 - [Webpack](./docs/webpack.CN.md) — `contextDependencies`、Dev Server 配置与 Vite 差异
+
+## License
+
+MIT

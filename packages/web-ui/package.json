@@ -35,9 +35,7 @@
     "dist"
   ],
   "sideEffects": [
-    "./src/components/**",
     "./dist/components/**",
-    "./src/classes/**",
     "./dist/classes/**"
   ],
   "exports": {
@@ -62,7 +60,8 @@
     "./vite": {
       "types": "./dist/vite/index.d.ts",
       "import": "./dist/vite/index.js"
-    }
+    },
+    "./package.json": "./package.json"
   },
   "publishConfig": {
     "access": "public",
@@ -76,8 +75,8 @@
   },
   "dependencies": {
     "@floating-ui/dom": "catalog:",
-    "@greypan/browser-kit": "workspace:*",
-    "@greypan/js-kit": "workspace:*",
+    "@greypan/browser-kit": "workspace:^",
+    "@greypan/js-kit": "workspace:^",
     "@iconify/types": "catalog:",
     "@lit/context": "catalog:"
   },
@@ -133,7 +132,7 @@
   },
   "peerDependencies": {
     "@types/react": ">=19",
-    "lit": "catalog:",
+    "lit": "^3.0.0",
     "vue": ">=3.5"
   },
   "peerDependenciesMeta": {

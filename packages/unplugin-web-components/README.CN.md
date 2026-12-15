@@ -15,19 +15,19 @@
 ## 安装
 
 ```npm
-npm install @greypan/unplugin-web-components
+npm install -D @greypan/unplugin-web-components
 ```
 
 ```pnpm
-pnpm add @greypan/unplugin-web-components
+pnpm add -D @greypan/unplugin-web-components
 ```
 
 ```bun
-bun add @greypan/unplugin-web-components
+bun add -D @greypan/unplugin-web-components
 ```
 
 ```yarn
-yarn add @greypan/unplugin-web-components
+yarn add -D @greypan/unplugin-web-components
 ```
 
 ## 快速开始
@@ -37,6 +37,7 @@ yarn add @greypan/unplugin-web-components
 ```ts
 // vite.config.ts
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
+import { defineConfig } from 'vite'
 
 export default defineConfig({
   plugins: [
@@ -106,3 +107,7 @@ function App() {
 
 - [模块转换](./docs/module-transforms.CN.md) — Vue SFC 与 React JSX/TSX 注入、指令序言保留与导入模式
 - [HTML 注入](./docs/html-injection.CN.md) — Vite `transformIndexHtml` 注入规则、忽略区域与边界说明
+
+## License
+
+MIT

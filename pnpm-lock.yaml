@@ -1035,7 +1035,7 @@ importers:
   packages/browser-kit:
     dependencies:
       '@greypan/js-kit':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../js-kit
       copy-to-clipboard:
         specifier: 'catalog:'
@@ -1066,10 +1066,10 @@ importers:
   packages/codeblock-sandbox:
     dependencies:
       '@greypan/js-kit':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../js-kit
       '@greypan/web-ui':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../web-ui
       vite:
         specifier: npm:@voidzero-dev/vite-plus-core@8.4.0
@@ -1094,7 +1094,7 @@ importers:
   packages/deps-reload:
     dependencies:
       '@greypan/js-kit':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../js-kit
       unplugin:
         specifier: 'catalog:'
@@ -1268,7 +1268,7 @@ importers:
   packages/unplugin-web-components:
     dependencies:
       '@greypan/js-kit':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../js-kit
       change-case:
         specifier: 'catalog:'
@@ -1299,10 +1299,10 @@ importers:
         specifier: 'catalog:'
         version: 1.8.0
       '@greypan/browser-kit':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../browser-kit
       '@greypan/js-kit':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../js-kit
       '@iconify/types':
         specifier: 'catalog:'

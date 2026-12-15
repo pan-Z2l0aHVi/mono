@@ -36,7 +36,10 @@ export default defineConfig({
       'types/vue': resolve(import.meta.dirname, 'src/types/vue.ts')
     },
     // 产物保持与源码树一一对应：`./components/*` 这类通配导出依赖这个目录结构。
+    // 关闭构建期 treeshake，避免 `package.json` 仅声明 `./dist/**` 的 `sideEffects` 时，
+    // Rolldown 在 unbundle 模式下把纯 re-export barrel（如 `components/toast/index.ts`）折叠掉。
     unbundle: true,
+    treeshake: false,
     root: resolve(import.meta.dirname, 'src'),
     platform: 'browser',
     // `platform: 'browser'` 已经让默认值等于 `false`，这里仍然显式写出：扩展名是 exports
