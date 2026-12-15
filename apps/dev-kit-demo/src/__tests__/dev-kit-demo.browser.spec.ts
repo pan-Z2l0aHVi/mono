@@ -666,4 +666,75 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
       cleanup()
     }
   })
+
+  it('侧边栏折叠与展开时 brand 图标位置保持不变且仅隐藏文案', async () => {
+    const { host, cleanup } = await mountAppAt('/home')
+    try {
+      await setViewport(1280, 800)
+      const layout = await waitFor(() => host.querySelector<WebUiLayout>('web-ui-layout'))
+      const aside = await waitFor(() => layout.shadowRoot?.querySelector<HTMLElement>('aside') ?? null)
+      const sidebar = await waitFor(() => host.querySelector<HTMLElement>('[slot="sidebar"]'))
+      const masthead = await waitFor(() => sidebar.querySelector<HTMLElement>('[data-brand-masthead]'))
+      const logo = await waitFor(() => masthead.querySelector<HTMLImageElement>('img'))
+
+      const expandedWidth = parseFloat(layout.sidebarWidth || '240')
+      const collapsedWidth = parseFloat(layout.collapsedWidth || '60')
+      await waitFor(() =>
+        aside.getAnimations().length === 0 && Math.abs(aside.getBoundingClientRect().width - expandedWidth) <= 0.5
+          ? true
+          : null
+      )
+      expect(masthead.textContent?.trim()).toContain('Dev Kit')
+      const expandedRect = logo.getBoundingClientRect()
+
+      const runToggleAndAssertStable = async (collapsed: boolean) => {
+        const targetWidth = collapsed ? collapsedWidth : expandedWidth
+        const samples: Array<{ left: number; top: number }> = []
+        let rafId = 0
+        let active = true
+        const sampleFrame = () => {
+          if (!active) return
+          const currentLogo = sidebar.querySelector<HTMLImageElement>('[data-brand-masthead] img')
+          if (currentLogo) {
+            const rect = currentLogo.getBoundingClientRect()
+            samples.push({ left: rect.left, top: rect.top })
+          }
+          rafId = requestAnimationFrame(sampleFrame)
+        }
+        rafId = requestAnimationFrame(sampleFrame)
+        try {
+          layout.sidebarCollapsed = collapsed
+          layout.dispatchEvent(new CustomEvent('sidebar-collapsed-change', { detail: { collapsed } }))
+          await waitFor(() =>
+            aside.getAnimations().length === 0 && Math.abs(aside.getBoundingClientRect().width - targetWidth) <= 0.5
+              ? true
+              : null
+          )
+        } finally {
+          active = false
+          cancelAnimationFrame(rafId)
+        }
+
+        const settledMasthead = await waitFor(() => sidebar.querySelector<HTMLElement>('[data-brand-masthead]'))
+        const settledLogo = await waitFor(() => settledMasthead.querySelector<HTMLImageElement>('img'))
+        const settledRect = settledLogo.getBoundingClientRect()
+        samples.push({ left: settledRect.left, top: settledRect.top })
+
+        expect(samples.length).toBeGreaterThan(0)
+        for (const sample of samples) {
+          expect(Math.abs(sample.left - expandedRect.left)).toBeLessThanOrEqual(1)
+          expect(Math.abs(sample.top - expandedRect.top)).toBeLessThanOrEqual(1)
+        }
+        return settledMasthead
+      }
+
+      const collapsedMasthead = await runToggleAndAssertStable(true)
+      expect(collapsedMasthead.textContent?.trim()).toBe('')
+
+      const reExpandedMasthead = await runToggleAndAssertStable(false)
+      expect(reExpandedMasthead.textContent?.trim()).toContain('Dev Kit')
+    } finally {
+      cleanup()
+    }
+  })
 })
