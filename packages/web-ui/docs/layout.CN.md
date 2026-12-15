@@ -598,7 +598,7 @@ const open = ref(false)
 - 键盘操作（WAI-ARIA splitter 模式）：聚焦后用 ←/→ 以 16px 步进调整（Shift 加速到 64px），Home/End 跳到 min/max，每次有效按键立即以 `sidebar-width-change` 请求提交。键盘焦点只用那条垂直线标示，不画焦点环。
 - 移动端抽屉始终通过其内置 `draggable` 抽屉支持拖拽关闭，并启用 `page-shift`。打开时整页朝抽屉的进场方向（向右）移动 `10vw`，拖拽期间页面不跟手，关闭后归位。
 
-### 悬浮侧边栏
+### 悬浮侧边栏行为
 
 桌面端开启 `sidebar-overlay`（且 `mobile` 与 `no-sidebar` 均为 `false`）时，侧边栏脱离常规分栏流并悬浮于布局主体左侧，默认内容插槽铺满整行并延伸至侧边栏下方。
 

@@ -285,7 +285,7 @@ const meta = [
     { label: 'li', content: "The mobile Drawer always supports drag-to-close through its built-in <code>draggable</code> drawer, and enables <code>page-shift</code>. Opening it slides the page toward the Drawer's entry direction (to the right) by <code>10vw</code>, the page does not follow the drag, and closing restores it." }
     ]
   },
-  { label: 'h3', id: 'section-17', content: "Floating sidebar" },
+  { label: 'h3', id: 'section-17', content: "Floating sidebar behavior" },
   { label: 'p', content: "When <code>sidebar-overlay</code> is enabled on desktop (with <code>mobile</code> and <code>no-sidebar</code> both <code>false</code>), the sidebar leaves normal flow and floats over the left edge of the layout body, letting the default content slot span the full width behind it." },
   {
     label: 'ul',

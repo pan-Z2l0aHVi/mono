@@ -285,7 +285,7 @@ const meta = [
     { label: 'li', content: "移动端抽屉始终通过其内置 <code>draggable</code> 抽屉支持拖拽关闭，并启用 <code>page-shift</code>。打开时整页朝抽屉的进场方向（向右）移动 <code>10vw</code>，拖拽期间页面不跟手，关闭后归位。" }
     ]
   },
-  { label: 'h3', id: 'section-17', content: "悬浮侧边栏" },
+  { label: 'h3', id: 'section-17', content: "悬浮侧边栏行为" },
   { label: 'p', content: "桌面端开启 <code>sidebar-overlay</code>（且 <code>mobile</code> 与 <code>no-sidebar</code> 均为 <code>false</code>）时，侧边栏脱离常规分栏流并悬浮于布局主体左侧，默认内容插槽铺满整行并延伸至侧边栏下方。" },
   {
     label: 'ul',

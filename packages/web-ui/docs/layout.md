@@ -622,7 +622,7 @@ After enabling `sidebar-resizable`, a resize handle appears on the right edge of
 - Keyboard operation (WAI-ARIA splitter pattern): after focusing, use ←/→ to step by 16px (Shift accelerates to 64px) and Home/End to jump to min/max; each effective key press immediately dispatches `sidebar-width-change`. Keyboard focus is indicated only by the vertical line; no focus ring is drawn.
 - The mobile Drawer always supports drag-to-close through its built-in `draggable` drawer, and enables `page-shift`. Opening it slides the page toward the Drawer's entry direction (to the right) by `10vw`, the page does not follow the drag, and closing restores it.
 
-### Floating sidebar
+### Floating sidebar behavior
 
 When `sidebar-overlay` is enabled on desktop (with `mobile` and `no-sidebar` both `false`), the sidebar leaves normal flow and floats over the left edge of the layout body, letting the default content slot span the full width behind it.
 
