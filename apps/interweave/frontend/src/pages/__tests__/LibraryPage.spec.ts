@@ -26,7 +26,12 @@ import {
 } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import { stubLayout } from '../../components/library/__tests__/virtualLayout'
 import { MENU_FOCUS_SEARCH_EVENT, MENU_IMPORT_FROM_LINK_EVENT } from '../../composables/menuActions'
-import { queueWindowFileDrop, queueWindowURLDrop } from '../../composables/windowFileDrop'
+import {
+  pendingWindowFileDrops,
+  pendingWindowURLDrops,
+  queueWindowFileDrop,
+  queueWindowURLDrop
+} from '../../composables/windowFileDrop'
 import type { LibraryRuntime, SourceAvailabilityEventDTO } from '../../services/library'
 import { useLibraryStore } from '../../stores/library'
 import { useUiStore } from '../../stores/ui'
@@ -113,6 +118,21 @@ vi.mock('@greypan/web-ui/components/drawer', () => {
   }
   customElements.define('web-ui-drawer', WebUiDrawer)
   return { WebUiDrawer }
+})
+
+// 页面测试不验证提示浮层与 SVG 图标的 shadow DOM；避免批量队列渲染时在 jsdom 反复构造 Lit 实例。
+vi.mock('@greypan/web-ui/components/tooltip', () => {
+  class WebUiTooltip extends HTMLElement {
+    open = false
+  }
+  customElements.define('web-ui-tooltip', WebUiTooltip)
+  return { WebUiTooltip }
+})
+
+vi.mock('@greypan/web-ui/components/icon', () => {
+  class WebUiIcon extends HTMLElement {}
+  customElements.define('web-ui-icon', WebUiIcon)
+  return { WebUiIcon }
 })
 
 function source(overrides: Partial<SourceDTO> = {}): SourceDTO {
@@ -296,6 +316,20 @@ vi.mock('vue-router', () => ({
 }))
 
 const mountedPages = new Set<() => void>()
+
+afterEach(() => {
+  const errors: unknown[] = []
+  for (const close of mountedPages) {
+    try {
+      close()
+    } catch (error) {
+      errors.push(error)
+    }
+  }
+  pendingWindowFileDrops.value = []
+  pendingWindowURLDrops.value = []
+  if (errors.length) throw new AggregateError(errors, 'LibraryPage fixture cleanup failed')
+})
 
 async function mountPage(mark: (stage: string) => void = () => {}, piniaInstance = createPinia()) {
   // 页面里的资源列表是虚拟滚动的，jsdom 没有布局时它算不出窗口、一行都不渲染。见
@@ -966,6 +1000,30 @@ describe('LibraryPage：统一导入入口', () => {
     await flush()
   }
 
+  /** 按开关挂起 `findLocationMatches` 以观察入队进度比值，并在断言后一次性放行剩余项。 */
+  function createLookupGate(initiallyGated = false) {
+    const pending: Array<() => void> = []
+    let gated = initiallyGated
+    return {
+      findLocationMatches: async () => {
+        if (!gated) return []
+        return new Promise<never[]>(resolve => pending.push(() => resolve([])))
+      },
+      enable: () => {
+        gated = true
+      },
+      releaseNext: () => {
+        const next = pending.shift()
+        if (!next) throw new Error('lookup gate 队列为空')
+        next()
+      },
+      releaseAll: () => {
+        gated = false
+        while (pending.length) pending.shift()!()
+      }
+    }
+  }
+
   it('未超阈值时展开结果直接入队，不弹确认', async () => {
     const expandImportEntries = vi.fn<LibraryRuntime['resources']['expandImportEntries']>(async () => ({
       files: ['/tmp/imports/a.png', '/tmp/imports/sub/b.md'],
@@ -996,12 +1054,12 @@ describe('LibraryPage：统一导入入口', () => {
   it('超过阈值先弹确认；确认按钮忙时展示进度比值，整批入队后关闭', async () => {
     const files = Array.from({ length: 21 }, (_, index) => `/tmp/imports/file-${index}.png`)
     // 用重复检查的 gate 控制入队链节奏：确认弹窗的忙按钮应显示实时比值。
-    const gates: Array<() => void> = []
+    const lookupGate = createLookupGate(true)
     runtimeStub.current = createRuntime({
       system: { chooseFilePaths: async () => ['/tmp/imports'] },
       resources: {
         expandImportEntries: async () => ({ files, folders: 1 }),
-        findLocationMatches: async () => new Promise(resolve => gates.push(() => resolve([])))
+        findLocationMatches: lookupGate.findLocationMatches
       }
     })
     const mounted = await mountPage()
@@ -1020,17 +1078,13 @@ describe('LibraryPage：统一导入入口', () => {
       // 链上第一项停在重复检查 gate：忙按钮显示 0 / 21。
       expect(dialog.textContent).toContain('0 / 21')
 
-      gates.shift()!()
+      lookupGate.releaseNext()
       await flush()
       expect(dialog.textContent).toContain('1 / 21')
 
-      // 逐个放行剩余项，链走完即弹窗关闭、整批入队。
-      while (gates.length) {
-        gates.shift()!()
-        await flush()
-      }
-      await flush()
-      expect(dialogOpen(dialog)).toBe(false)
+      // 放行在途与剩余项，链走完即弹窗关闭、整批入队。
+      lookupGate.releaseAll()
+      await vi.waitFor(() => expect(dialogOpen(dialog)).toBe(false))
       expect(addDialog(mounted.host).textContent).toContain('21 项')
       expect(queueItems(mounted.host).length).toBeGreaterThan(0)
       expect(queueItems(mounted.host).length).toBeLessThan(21)
@@ -1088,18 +1142,14 @@ describe('LibraryPage：统一导入入口', () => {
   it('排队批次确认后从 0 起算进度，不复用上一批的已处理数', async () => {
     const first = Array.from({ length: 21 }, (_, index) => `/tmp/batch-a/file-${index}.png`)
     const second = Array.from({ length: 25 }, (_, index) => `/tmp/batch-b/file-${index}.png`)
-    const gates: Array<() => void> = []
-    let gateLookups = false
+    const lookupGate = createLookupGate(false)
     runtimeStub.current = createRuntime({
       resources: {
         expandImportEntries: vi
           .fn<LibraryRuntime['resources']['expandImportEntries']>()
           .mockResolvedValueOnce({ files: first, folders: 0 })
           .mockResolvedValueOnce({ files: second, folders: 0 }),
-        findLocationMatches: async () => {
-          if (!gateLookups) return []
-          return new Promise(resolve => gates.push(() => resolve([])))
-        }
+        findLocationMatches: lookupGate.findLocationMatches
       }
     })
     const mounted = await mountPage()
@@ -1117,17 +1167,14 @@ describe('LibraryPage：统一导入入口', () => {
 
       // 第二批确认后的第一帧就应是本批的 0 / 25：链的起点重置晚于这次渲染，
       // 不先重置就会拿上一批的 21 配本批的 25。
-      gateLookups = true
+      lookupGate.enable()
       button(dialog, '导入 25 个文件').click()
       await nextTick()
       expect(dialog.textContent).toContain('0 / 25')
       expect(dialog.textContent).not.toContain('21 / 25')
-      await flush()
 
-      while (gates.length) {
-        gates.shift()!()
-        await flush()
-      }
+      lookupGate.releaseAll()
+      await vi.waitFor(() => expect(dialogOpen(dialog)).toBe(false))
     } finally {
       await mounted.close()
     }

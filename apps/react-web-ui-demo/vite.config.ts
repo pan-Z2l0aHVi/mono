@@ -37,7 +37,8 @@ export const mdToMetaOptions: MdToMetaOptions[] = [
   }
 ]
 
-const isVerbose = Boolean(process.env.CI || process.env.MONO_VERBOSE_LOGS)
+const isCI = Boolean(process.env.CI)
+const isVerbose = Boolean(isCI || process.env.MONO_VERBOSE_LOGS)
 
 export default defineConfig({
   logLevel: isVerbose ? 'info' : 'warn',
@@ -63,11 +64,25 @@ export default defineConfig({
     // web-ui 依赖图；显式纳入 `webUiOptimizeDeps` 以避免冷缓存（CI fresh clone）下 browser 测试
     // 在中段才发现 web-ui 裸依赖并触发 Vite reload。
     // 冷缓存下 `react-dom/client` 同理会被 spec 直接 import 的生成代码块在中段触发预打包。
-    include: ['react-dom/client', 'zustand', 'zustand/react/shallow', ...webUiOptimizeDeps]
+    include: [
+      'react',
+      'react-dom/client',
+      '@tanstack/react-router',
+      '@testing-library/react',
+      'overlayscrollbars',
+      'overlayscrollbars-react',
+      'react-error-boundary',
+      'wuchale',
+      'zustand',
+      'zustand/react/shallow',
+      ...webUiOptimizeDeps
+    ]
   },
   test: {
     reporters: isVerbose ? ['default'] : ['agent'],
     silent: isVerbose ? false : 'passed-only',
+    maxWorkers: isCI ? 2 : undefined,
+    env: { CI: process.env.CI ?? '' },
     // Vitest 5 把默认附件目录从 `.vitest-attachments` 改成 `.vitest/attachments`；
     // 仓库在 `.gitignore` 与 docs/agents 里把测试证据路径固定为前者，这里跟着钉住。
     attachmentsDir: '.vitest-attachments',

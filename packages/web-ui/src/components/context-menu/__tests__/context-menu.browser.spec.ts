@@ -589,7 +589,9 @@ describe('WebUiContextMenu 组件（浏览器）', () => {
     expect(itemScrim?.matches(':modal')).toBe(true)
 
     getMenuPanels('Context menu')[0]!.querySelector('web-ui-dropdown-item')!.click()
-    await waitForFrame()
+    // close() 在同一次调用里同步决定是否提前出顶层；用 updateComplete 而不是 waitForFrame，
+    // 避免高负载 CI 上单帧耗时跨过整个退场动画导致 scrim 已摘除的假红。
+    await itemMenu.updateComplete
     expect(itemScrim?.matches(':modal'), 'menu item 点击后 scrim 应立刻出顶层').toBe(false)
     // 出顶层不等于摘除：panel 还要走完退场动画，否则视觉上会「啪」地消失。
     expect(itemScrim?.isConnected).toBe(true)
@@ -608,7 +610,7 @@ describe('WebUiContextMenu 组件（浏览器）', () => {
     expect(escScrim?.matches(':modal')).toBe(true)
 
     dispatchEscape()
-    await waitForFrame()
+    await escMenu.updateComplete
     expect(escScrim?.matches(':modal'), 'Escape 关闭应保留 dialog 默认效果，撑到退场结束').toBe(true)
     await waitForItemsReturned(escMenu, 1)
     expect(escScrim?.isConnected).toBe(false)
@@ -647,7 +649,7 @@ describe('WebUiContextMenu 组件（浏览器）', () => {
     expect(scrim?.matches(':modal'), 'menu 还开着，scrim 仍在 top layer').toBe(true)
 
     dispatchEscape()
-    await waitForFrame()
+    await menu.updateComplete
     expect(menu.isOpen).toBe(false)
     expect(scrim?.matches(':modal'), '那一次点击不得让随后的 Escape 也提前出顶层').toBe(true)
     await waitForItemsReturned(menu, 1)

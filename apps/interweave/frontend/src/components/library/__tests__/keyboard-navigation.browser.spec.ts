@@ -89,10 +89,24 @@ function openMenuLabels(): string[] {
     .filter(Boolean)
 }
 
-async function holdSpace(durationMs: number) {
+async function focusElement(element: HTMLElement, reason: string) {
+  await waitFor(() => {
+    element.focus()
+    return document.activeElement === element
+  }, reason)
+}
+
+async function tapSpace() {
+  await userEvent.keyboard('[Space]')
+}
+
+async function holdSpaceUntilMenu(expectedLabel: string, reason: string) {
   await userEvent.keyboard('[Space>]')
-  await new Promise(resolve => setTimeout(resolve, durationMs))
-  await userEvent.keyboard('[/Space]')
+  try {
+    await waitFor(() => menuPanels().length === 1 && openMenuLabels().includes(expectedLabel), reason)
+  } finally {
+    await userEvent.keyboard('[/Space]')
+  }
 }
 
 const cleanups: (() => void)[] = []
@@ -177,8 +191,8 @@ describe('Interweave 纯键盘全路径交互（真实浏览器）', () => {
     const container = host.querySelector<HTMLElement>('[role="list"]')!
 
     // 1. 焦点停在列表容器时，短按 Space 只进入首行，不打开菜单也不开预览
-    container.focus()
-    await holdSpace(80)
+    await focusElement(container, '列表容器获得焦点')
+    await tapSpace()
     await waitFor(
       () => document.activeElement === host.querySelectorAll('[data-resource-row]')[0],
       '短按 Space 进入首行'
@@ -187,9 +201,8 @@ describe('Interweave 纯键盘全路径交互（真实浏览器）', () => {
     expect(previewOpen.value).toBe(false)
 
     // 2. 焦点回到列表容器并长按 Space (>500ms)，激活首行并打开首行完整菜单
-    container.focus()
-    await holdSpace(620)
-    await waitFor(() => menuPanels().length === 1, '容器长按 Space 打开右键菜单')
+    await focusElement(container, '列表容器重新获得焦点')
+    await holdSpaceUntilMenu('详情', '容器长按 Space 打开右键菜单')
     expect(activeId.value).toBe('r1')
     expect(openMenuLabels()).toContain('详情')
     expect(openMenuLabels()).toContain('打开方式')
@@ -215,8 +228,7 @@ describe('Interweave 纯键盘全路径交互（真实浏览器）', () => {
       () => document.activeElement === host.querySelectorAll('[data-resource-row]')[1],
       'ArrowDown 移到第二行'
     )
-    await holdSpace(620)
-    await waitFor(() => menuPanels().length === 1, '在行上长按 Space 打开右键菜单')
+    await holdSpaceUntilMenu('找回资源', '在行上长按 Space 打开右键菜单')
     expect(openMenuLabels()).toContain('找回资源')
     expect(openMenuLabels()).not.toContain('标签')
     expect(previewOpen.value, '长按 Space 开菜单不得误触预览').toBe(false)
@@ -224,7 +236,7 @@ describe('Interweave 纯键盘全路径交互（真实浏览器）', () => {
     await waitFor(() => menuPanels().length === 0, 'Escape 关闭第二行菜单')
 
     // 5. 在行上短按 Space 触发预览，Escape 关闭预览后焦点保留在当前行
-    await holdSpace(80)
+    await tapSpace()
     await waitFor(() => previewOpen.value, '短按 Space 打开预览 drawer')
     await userEvent.keyboard('{Escape}')
     await waitFor(() => !previewOpen.value, 'Escape 关闭预览 drawer')

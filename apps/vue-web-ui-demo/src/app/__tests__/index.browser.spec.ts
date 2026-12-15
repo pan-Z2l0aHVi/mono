@@ -258,6 +258,9 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     expect(document.querySelector('[aria-label="Search results"] a[href="/components/input"]')).toBeTruthy()
     expect(document.querySelector('[aria-label="Search results"] web-ui-empty')).toBeNull()
     await userEvent.fill(input, '输入框')
+    const popover = document.querySelector('web-ui-popover')!
+    await vi.waitFor(() => expect(popover.open).toBe(true))
+    await popover.updateComplete
     await userEvent.keyboard('{Enter}')
     expect(document.activeElement?.tagName).toBe('WEB-UI-INPUT')
     await userEvent.keyboard('{ArrowDown}')
@@ -265,6 +268,8 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     await vi.waitFor(() => expect(document.activeElement).toBe(link))
     await userEvent.keyboard('{Escape}')
     expect(document.activeElement?.tagName).toBe('WEB-UI-INPUT')
+    await vi.waitFor(() => expect(popover.open).toBe(false))
+    await popover.updateComplete
     await userEvent.keyboard('{ArrowDown}')
     await vi.waitFor(() => expect(document.activeElement).toBe(link))
     await userEvent.keyboard('{Escape}')

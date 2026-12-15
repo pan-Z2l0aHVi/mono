@@ -118,7 +118,10 @@ describe('ResourceList 右键重命名的焦点落点（真实输入）', () => 
     // virtua 的窗口尺寸由 ResizeObserver 首帧交付后才算得出来，单次 nextTick 时行还没渲染。
     await waitFor(() => host.querySelector('[data-resource-row]') !== null, '列表渲染出一行')
     const row = host.querySelector<HTMLElement>('[data-resource-row]')!
-    row.focus()
+    await waitFor(() => {
+      row.focus()
+      return document.activeElement === row
+    }, '右键前焦点在行上')
     expect(document.activeElement, '右键前焦点在行上').toBe(row)
 
     await userEvent.click(row!, { button: 'right' })
