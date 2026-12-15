@@ -346,29 +346,31 @@ describe('WebUiCollapse 组件（浏览器）', () => {
     const property = horizontal ? 'max-width' : 'max-height'
     const peekSize = measure()
 
-    const samples: number[] = []
-    let rafId = 0
-    const sample = () => {
-      samples.push(measure())
-      rafId = requestAnimationFrame(sample)
+    el.open = true
+    await el.updateComplete
+
+    const transition = inner
+      .getAnimations()
+      .find((anim): anim is CSSTransition => anim instanceof CSSTransition && anim.transitionProperty === property)
+    const hasTransition = Boolean(transition)
+    // 通过 Web Animations API 把真实 CSSTransition 拨到中点采样布局尺寸，既验证了真实插值
+    // 中间态，又不依赖 rAF 回调在 CI 掉帧时恰好落进 200ms 过渡窗口。
+    let midSize: number | null = null
+    if (transition) {
+      const duration = Number(transition.effect?.getComputedTiming().duration ?? 0)
+      if (duration > 0) {
+        transition.pause()
+        transition.currentTime = duration / 2
+        midSize = measure()
+        transition.play()
+      }
     }
-    rafId = requestAnimationFrame(sample)
-    try {
-      el.open = true
-      await el.updateComplete
 
-      const hasTransition = inner
-        .getAnimations()
-        .some(anim => anim instanceof CSSTransition && anim.transitionProperty === property)
+    await pollUntil(() => queryTrack(el).dataset.wuiSettled === 'open', `${axis} peek collapse did not settle open`)
 
-      await pollUntil(() => queryTrack(el).dataset.wuiSettled === 'open', `${axis} peek collapse did not settle open`)
-
-      const fullSize = measure()
-      const hasIntermediate = samples.some(s => s > peekSize + 1 && s < fullSize - 1)
-      return { hasTransition, peekSize, fullSize, hasIntermediate }
-    } finally {
-      cancelAnimationFrame(rafId)
-    }
+    const fullSize = measure()
+    const hasIntermediate = midSize !== null && midSize > peekSize + 1 && midSize < fullSize - 1
+    return { hasTransition, peekSize, fullSize, hasIntermediate }
   }
 
   it('垂直 peek 展开启动真实 max-height 过渡并经过中间高度，不卡顿瞬移', async () => {

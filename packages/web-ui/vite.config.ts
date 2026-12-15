@@ -6,11 +6,32 @@ import { playwright } from 'vite-plus/test/browser-playwright'
 
 import { generateIcons } from './scripts/generate-icons'
 
-const isVerbose = Boolean(process.env.CI || process.env.MONO_VERBOSE_LOGS)
+const isCI = Boolean(process.env.CI)
+const isVerbose = Boolean(isCI || process.env.MONO_VERBOSE_LOGS)
 
 export default defineConfig({
   resolve: {
     tsconfigPaths: true
+  },
+  optimizeDeps: {
+    // 浏览器测试的 4 个 project 不经统一入口加载，冷缓存下容易在用例中途发现依赖并触发 Vite
+    // re-optimize + reload；这里显式列出运行时、框架适配测试与 Playwright 上下文依赖。
+    include: [
+      'lit',
+      'lit/decorators.js',
+      'lit/directives/class-map.js',
+      'lit/directives/if-defined.js',
+      'lit/directives/repeat.js',
+      'lit/directives/style-map.js',
+      'lit/directives/unsafe-svg.js',
+      '@floating-ui/dom',
+      '@lit/context',
+      'react',
+      'react-dom/client',
+      'vue/dist/vue.esm-bundler.js',
+      '@total-typescript/shoehorn',
+      'vite-plus/test/browser-playwright/context'
+    ]
   },
   // 四个 browser project 同时跑，各自占一段端口；host 与 strictPort 由 testPorts() 一起给出，
   // 端口分配与偏移的规则见 docs/agents/build.md 的「浏览器测试端口与本地 HTTPS」。
@@ -76,6 +97,12 @@ export default defineConfig({
   test: {
     reporters: isVerbose ? ['default'] : ['agent'],
     silent: isVerbose ? false : 'passed-only',
+    // CI 以 turbo --concurrency=2 跑在 4 vCPU 上；限制单包 worker 上限为 2（2 × 2 = 4），
+    // 避免多 project 并发 Chromium + jsdom 把宿主 CPU 过载，拉长定时与 IPC 延迟。
+    maxWorkers: isCI ? 2 : undefined,
+    // browser runtime 没有 process.env；顶层 test.env 经 extends: true 透传到全部 project 的
+    // import.meta.env，供需要在 CI 区分环境的 spec 统一读取。
+    env: { CI: process.env.CI ?? '' },
     // 仓库把测试证据路径固定为 `.vitest-attachments`（`.gitignore` 与 docs/agents
     // 登记的就是它）；Vitest 5 的默认目录是 `.vitest/attachments`，这里显式钉住。
     attachmentsDir: '.vitest-attachments',
@@ -108,9 +135,6 @@ export default defineConfig({
             'src/components/toast/__tests__/toast-mobile.browser.spec.ts',
             'src/assets/__tests__/scrollbar-mobile.browser.spec.ts'
           ],
-          // browser runtime 没有 process.env；test.env 在这里映射到 import.meta.env，
-          // 供需要在 CI 放宽等待预算的 spec 判断环境。
-          env: { CI: process.env.CI ?? '' },
           browser: {
             enabled: true,
             headless: true,
@@ -139,7 +163,6 @@ export default defineConfig({
             'src/components/context-menu/__tests__/long-press.browser.spec.ts',
             'src/components/toast/__tests__/toast-mobile.browser.spec.ts'
           ],
-          env: { CI: process.env.CI ?? '' },
           browser: {
             enabled: true,
             headless: true,

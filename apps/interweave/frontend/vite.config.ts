@@ -26,7 +26,8 @@ const externalRuntimeDeps = Object.keys(pkg.dependencies ?? {}).filter(
   name => !name.startsWith('@greypan/') && name !== '@wailsio/runtime'
 )
 
-const isVerbose = Boolean(process.env.CI || process.env.MONO_VERBOSE_LOGS)
+const isCI = Boolean(process.env.CI)
+const isVerbose = Boolean(isCI || process.env.MONO_VERBOSE_LOGS)
 
 export default defineConfig({
   logLevel: isVerbose ? 'info' : 'warn',
@@ -50,12 +51,17 @@ export default defineConfig({
       '@greypan/md-to-meta > @shikijs/transformers',
       // 资源长按的 browser spec 经它拿 CDP 会话派发真实触控（镜像 web-ui 的 realTouchPress）。
       // 冷缓存下同样会在用例中途触发 re-optimize + reload，把 spec 的收集直接打断。
-      'vite-plus/test/browser-playwright/context'
+      'vite-plus/test/browser-playwright/context',
+      '@total-typescript/shoehorn'
     ]
   },
   test: {
     reporters: isVerbose ? ['default'] : ['agent'],
     silent: isVerbose ? false : 'passed-only',
+    // CI 以 turbo --concurrency=2 跑在 4 vCPU 上；限制单包 worker 上限为 2（2 × 2 = 4），
+    // 避免多 project 并发 Chromium + jsdom 过载导致重负载 jsdom/browser 用例超时或 IPC 抖动。
+    maxWorkers: isCI ? 2 : undefined,
+    env: { CI: process.env.CI ?? '' },
     // Vitest 5 把默认附件目录从 `.vitest-attachments` 改成 `.vitest/attachments`；
     // 仓库在 `.gitignore` 与 docs/agents 里把测试证据路径固定为前者，这里跟着钉住。
     attachmentsDir: '.vitest-attachments',
