@@ -157,8 +157,9 @@ aside.is-resizing .sidebar-resize-handle::before {
   opacity: 1;
 }
 
-/* 拖拽中禁用宽度过渡，保证实时跟手。 */
-aside.is-resizing {
+/* 拖拽中或切换 overlay 瞬态窗口内禁用宽度过渡，保证实时跟手且不与 header 错拍。 */
+aside.is-resizing,
+.layout-body.no-overlay-transition aside {
   transition: none;
 }
 

@@ -1445,5 +1445,23 @@ describe('WebUiLayout 组件（浏览器）', () => {
       await waitForFrame()
       expect(aside.getBoundingClientRect().height).toBeGreaterThan(initialHeight)
     })
+
+    it('在抑过渡窗口内断连重连后清除 no-overlay-transition，不永久锁死过渡', async () => {
+      await setViewport(DESKTOP_VIEWPORT.width, DESKTOP_VIEWPORT.height)
+      const layout = createOverlayLayout()
+      await layout.updateComplete
+
+      layout.sidebarOverlay = true
+      await layout.updateComplete
+      const body = layout.shadowRoot!.querySelector<HTMLElement>('.layout-body')!
+      expect(body.classList.contains('no-overlay-transition')).toBe(true)
+
+      const parent = layout.parentElement!
+      layout.remove()
+      parent.append(layout)
+      await layout.updateComplete
+
+      expect(body.classList.contains('no-overlay-transition')).toBe(false)
+    })
   })
 })

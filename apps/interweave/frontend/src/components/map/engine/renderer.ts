@@ -6,7 +6,14 @@ import {
   selectThumbnailSizeTier
 } from '@/components/library/thumbnail'
 
-import { applyLeftInsetToCameraX, computeMinZoom, normalizeLeftInset, resolveLodTier, worldToScreen } from './camera'
+import {
+  applyLeftInsetToCameraX,
+  computeMinZoom,
+  DEFAULT_FIT_PADDING,
+  normalizeLeftInset,
+  resolveLodTier,
+  worldToScreen
+} from './camera'
 import { evaluateUniversePositions, resolveTargetWorldPosition } from './kinematics'
 import { getKindColorSpec, getNodeColorSpec, MAP_PALETTES } from './palette'
 import { easeOutCubic, stepLinearProgress, stepSpring, type SpringState } from './spring'
@@ -386,7 +393,7 @@ export const defineMapCanvasRenderer = () =>
     }
 
     function getMinZoom(): number {
-      return computeMinZoom(state.universe.bounds, viewport, 72, leftInset)
+      return computeMinZoom(state.universe.bounds, viewport, DEFAULT_FIT_PADDING, leftInset)
     }
 
     function getPositions(): EvaluatedUniversePositions {

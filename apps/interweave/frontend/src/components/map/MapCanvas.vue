@@ -5,6 +5,7 @@ import { MonoDigits } from '@/components/mono-digits'
 
 import {
   computeFitViewCamera,
+  DEFAULT_FIT_PADDING,
   computeTieredFlyToCamera,
   hitTestUniverse,
   defineMapCanvasRenderer,
@@ -219,7 +220,12 @@ watch(
 
 function fitView(animate = true) {
   if (!renderer) return
-  const target = computeFitViewCamera(props.universe.bounds, renderer.getViewport(), 72, props.leftInset ?? 0)
+  const target = computeFitViewCamera(
+    props.universe.bounds,
+    renderer.getViewport(),
+    DEFAULT_FIT_PADDING,
+    props.leftInset ?? 0
+  )
   if (animate) renderer.animateCameraTo(target)
   else renderer.setCameraImmediate(target)
 }

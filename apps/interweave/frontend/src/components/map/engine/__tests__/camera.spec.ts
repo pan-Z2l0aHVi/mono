@@ -8,6 +8,7 @@ import {
   computeFitViewCamera,
   computeMinZoom,
   computeTieredFlyToCamera,
+  DEFAULT_FIT_PADDING,
   MAX_ZOOM,
   normalizeLeftInset,
   resolveLodTier,
@@ -119,16 +120,18 @@ describe('map/engine/camera', () => {
     const bounds = { minX: -1200, maxX: 1200, minY: -400, maxY: 400 }
     const vp = { width: 1200, height: 800 }
     const camDefault = computeFitViewCamera(bounds, vp)
-    const camZero = computeFitViewCamera(bounds, vp, 72, 0)
+    const camZero = computeFitViewCamera(bounds, vp, DEFAULT_FIT_PADDING, 0)
     expect(camZero).toEqual(camDefault)
 
     const leftInset = 240
-    const camInset = computeFitViewCamera(bounds, vp, 72, leftInset)
+    const camInset = computeFitViewCamera(bounds, vp, DEFAULT_FIT_PADDING, leftInset)
     expect(camInset.zoom).toBeLessThan(camDefault.zoom)
 
     const centerScreen = worldToScreen({ x: 0, y: 0 }, camInset, vp)
     expect(centerScreen.x).toBeCloseTo(leftInset + (vp.width - leftInset) * 0.5, 5)
-    expect(computeMinZoom(bounds, vp, 72, leftInset)).toBeLessThanOrEqual(computeMinZoom(bounds, vp, 72, 0))
+    expect(computeMinZoom(bounds, vp, DEFAULT_FIT_PADDING, leftInset)).toBeLessThanOrEqual(
+      computeMinZoom(bounds, vp, DEFAULT_FIT_PADDING, 0)
+    )
   })
 
   it('computeTieredFlyToCamera 在 leftInset > 0 时将目标对齐到未遮挡区域水平中心', () => {

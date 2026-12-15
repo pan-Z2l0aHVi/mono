@@ -3,6 +3,7 @@ import type { CelestialBodyKind, CameraState, LodTier, UniverseBounds, ViewportS
 export const BASE_MIN_ZOOM = 0.22
 export const ABSOLUTE_MIN_ZOOM = 0.025
 export const MAX_ZOOM = 2.8
+export const DEFAULT_FIT_PADDING = 72
 
 export const LOD_MACRO_THRESHOLD = 0.22
 export const LOD_MICRO_THRESHOLD = 0.72
@@ -83,7 +84,7 @@ export function applyLeftInsetToCameraX(worldX: number, zoom: number, leftInset 
 export function computeFitViewCamera(
   bounds: UniverseBounds,
   viewport: ViewportSize,
-  padding = 72,
+  padding = DEFAULT_FIT_PADDING,
   leftInset = 0
 ): CameraState {
   const spanX = bounds.maxX - bounds.minX
@@ -108,7 +109,12 @@ export function computeFitViewCamera(
 /**
  * 动态 MIN_ZOOM：随全宇宙包围盒缩放，保证首屏 fitView 完整框住全宇宙并留出约 15% 缩小余量。
  */
-export function computeMinZoom(bounds: UniverseBounds, viewport: ViewportSize, padding = 72, leftInset = 0): number {
+export function computeMinZoom(
+  bounds: UniverseBounds,
+  viewport: ViewportSize,
+  padding = DEFAULT_FIT_PADDING,
+  leftInset = 0
+): number {
   const fit = computeFitViewCamera(bounds, viewport, padding, leftInset)
   return Math.max(ABSOLUTE_MIN_ZOOM, Math.min(BASE_MIN_ZOOM, fit.zoom * 0.85))
 }

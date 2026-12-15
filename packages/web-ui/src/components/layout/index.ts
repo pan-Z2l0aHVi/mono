@@ -242,8 +242,9 @@ export class WebUiLayout extends LitElement {
 
   override disconnectedCallback() {
     super.disconnectedCallback()
-    this._cancelSuppressOverlayTransition()
     this._sidebarResizer.reset()
+    this._cancelSuppressOverlayTransition()
+    this._suppressOverlayTransition = false
   }
 
   private _cancelSuppressOverlayTransition() {

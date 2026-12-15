@@ -521,7 +521,7 @@ const noopEditorRef = () => {}
 
     <div
       v-else-if="hasLoadedOnce && totalResourceCount === 0"
-      class="grid h-full place-items-center p-8 pl-[calc(var(--wui-layout-sidebar-inset,0px)+2rem)] mobile:p-4 mobile:pl-[calc(var(--wui-layout-sidebar-inset,0px)+1rem)]"
+      class="grid h-full place-items-center p-8 pl-[calc(var(--wui-layout-sidebar-inset,0px)+32px)] mobile:p-4 mobile:pl-[calc(var(--wui-layout-sidebar-inset,0px)+16px)]"
       :style="{ paddingTop: `${headerHeight}px` }"
     >
       <web-ui-empty
@@ -689,6 +689,8 @@ const noopEditorRef = () => {}
  * 锁定 z-index: 5（低于 MapCanvas z-10 聚焦胶囊与悬停提示条）。
  */
 .map-dof-layer {
+  --map-dof-origin: calc(50% + var(--wui-layout-sidebar-inset, 0px) / 2) 52%;
+
   pointer-events: none;
   position: absolute;
   z-index: 5;
@@ -698,7 +700,7 @@ const noopEditorRef = () => {}
 .map-dof-inner {
   backdrop-filter: blur(6px);
   mask-image: radial-gradient(
-    ellipse 66% 62% at calc(50% + var(--wui-layout-sidebar-inset, 0px) / 2) 52%,
+    ellipse 66% 62% at var(--map-dof-origin),
     transparent 56%,
     rgb(0 0 0 / 0.6) 76%,
     black 84%
@@ -709,7 +711,7 @@ const noopEditorRef = () => {}
 
 .map-dof-outer {
   background: radial-gradient(
-    ellipse 76% 72% at calc(50% + var(--wui-layout-sidebar-inset, 0px) / 2) 52%,
+    ellipse 76% 72% at var(--map-dof-origin),
     transparent 62%,
     color-mix(in srgb, var(--wui-color-page) 42%, transparent) 86%,
     color-mix(in srgb, var(--wui-color-page) 84%, transparent) 100%
@@ -717,7 +719,7 @@ const noopEditorRef = () => {}
   backdrop-filter: blur(18px);
 
   mask-image: radial-gradient(
-    ellipse 74% 70% at calc(50% + var(--wui-layout-sidebar-inset, 0px) / 2) 52%,
+    ellipse 74% 70% at var(--map-dof-origin),
     transparent 74%,
     rgb(0 0 0 / 0.72) 90%,
     black 100%
