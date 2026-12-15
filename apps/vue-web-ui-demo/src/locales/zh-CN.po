@@ -824,14 +824,6 @@ msgid "保存更改"
 msgstr "保存更改"
 
 #: src/pages/components/index.vue
-msgid "详情面板"
-msgstr "详情面板"
-
-#: src/pages/components/index.vue
-msgid "支持拖拽调整尺寸或滑动关闭，双击边缘可切换全屏。"
-msgstr "支持拖拽调整尺寸或滑动关闭，双击边缘可切换全屏。"
-
-#: src/pages/components/index.vue
 msgid "悬停查看补充说明"
 msgstr "悬停查看补充说明"
 
@@ -861,18 +853,9 @@ msgid "打开"
 msgstr "打开"
 
 #: src/pages/components/index.vue
-msgid "快速查看"
-msgstr "快速查看"
-
-#: src/pages/components/index.vue
-msgid "编辑"
-msgstr "编辑"
-
-#: src/pages/components/index.vue
 msgid "复制"
 msgstr "复制"
 
-#: src/pages/components/index.vue
 #: src/pages/components/index.vue
 msgid "粘贴"
 msgstr "粘贴"
@@ -900,10 +883,6 @@ msgid "移到废纸篓"
 msgstr "移到废纸篓"
 
 #: src/pages/components/index.vue
-msgid "显示简介"
-msgstr "显示简介"
-
-#: src/pages/components/index.vue
 msgid "重命名"
 msgstr "重命名"
 
@@ -922,3 +901,21 @@ msgstr "设为星标"
 #: src/pages/components/index.vue
 msgid "下载"
 msgstr "下载"
+
+#. 0: `${(index + 1)}`
+#: src/pages/components/index.vue
+msgid "详情面板 · 第 {0} 层"
+msgstr "详情面板 · 第 {0} 层"
+
+#: src/pages/components/index.vue
+msgid "支持拖拽调整尺寸或滑动关闭，双击边缘可切换全屏；继续点击下方按钮可预览多层叠放效果。"
+msgstr "支持拖拽调整尺寸或滑动关闭，双击边缘可切换全屏；继续点击下方按钮可预览多层叠放效果。"
+
+#: src/pages/components/index.vue
+msgid "已达最大叠放层数（第 8 层），可拖拽或点击遮罩逐层关闭。"
+msgstr "已达最大叠放层数（第 8 层），可拖拽或点击遮罩逐层关闭。"
+
+#. 0: `${(index + 2)}`
+#: src/pages/components/index.vue
+msgid "打开第 {0} 层"
+msgstr "打开第 {0} 层"

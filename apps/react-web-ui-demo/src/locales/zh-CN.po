@@ -697,10 +697,6 @@ msgid "提示"
 msgstr "提示"
 
 #: src/components/components-overview/index.tsx
-msgid "编辑"
-msgstr "编辑"
-
-#: src/components/components-overview/index.tsx
 msgid "复制"
 msgstr "复制"
 
@@ -931,14 +927,6 @@ msgid "确认保存更改？"
 msgstr "确认保存更改？"
 
 #: src/components/components-overview/index.tsx
-msgid "支持拖拽调整尺寸或滑动关闭，双击边缘可切换全屏。"
-msgstr "支持拖拽调整尺寸或滑动关闭，双击边缘可切换全屏。"
-
-#: src/components/components-overview/index.tsx
-msgid "详情面板"
-msgstr "详情面板"
-
-#: src/components/components-overview/index.tsx
 msgid "悬停查看补充说明"
 msgstr "悬停查看补充说明"
 
@@ -957,28 +945,14 @@ msgid "⌘O"
 msgstr "⌘O"
 
 #: src/components/components-overview/index.tsx
-msgid "快速查看"
-msgstr "快速查看"
-
-#: src/components/components-overview/index.tsx
-msgid "Space"
-msgstr "Space"
-
-#: src/components/components-overview/index.tsx
-msgid "⌘E"
-msgstr "⌘E"
-
-#: src/components/components-overview/index.tsx
 #: src/components/components-overview/index.tsx
 msgid "⌘C"
 msgstr "⌘C"
 
 #: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
 msgid "粘贴"
 msgstr "粘贴"
 
-#: src/components/components-overview/index.tsx
 #: src/components/components-overview/index.tsx
 msgid "⌘V"
 msgstr "⌘V"
@@ -1008,14 +982,6 @@ msgstr "移到废纸篓"
 #: src/components/components-overview/index.tsx
 msgid "文档操作"
 msgstr "文档操作"
-
-#: src/components/components-overview/index.tsx
-msgid "显示简介"
-msgstr "显示简介"
-
-#: src/components/components-overview/index.tsx
-msgid "⌘I"
-msgstr "⌘I"
 
 #: src/components/components-overview/index.tsx
 msgid "重命名"
@@ -1050,9 +1016,19 @@ msgid "最新设置已同步生效"
 msgstr "最新设置已同步生效"
 
 #: src/components/components-overview/index.tsx
-msgid "抖动按钮"
-msgstr "抖动按钮"
+msgid "支持拖拽调整尺寸或滑动关闭，双击边缘可切换全屏；继续点击下方按钮可预览多层叠放效果。"
+msgstr "支持拖拽调整尺寸或滑动关闭，双击边缘可切换全屏；继续点击下方按钮可预览多层叠放效果。"
 
 #: src/components/components-overview/index.tsx
-msgid "抖动页面"
-msgstr "抖动页面"
+msgid "已达最大叠放层数（第 8 层），可拖拽或点击遮罩逐层关闭。"
+msgstr "已达最大叠放层数（第 8 层），可拖拽或点击遮罩逐层关闭。"
+
+#. 0: layer + 1
+#: src/components/components-overview/index.tsx
+msgid "打开第 {0} 层"
+msgstr "打开第 {0} 层"
+
+#. 0: layer
+#: src/components/components-overview/index.tsx
+msgid "详情面板 · 第 {0} 层"
+msgstr "详情面板 · 第 {0} 层"

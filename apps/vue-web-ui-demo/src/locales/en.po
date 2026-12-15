@@ -824,14 +824,6 @@ msgid "保存更改"
 msgstr "Save changes"
 
 #: src/pages/components/index.vue
-msgid "详情面板"
-msgstr "Detail panel"
-
-#: src/pages/components/index.vue
-msgid "支持拖拽调整尺寸或滑动关闭，双击边缘可切换全屏。"
-msgstr "Drag to resize or dismiss, or double-click the edge for full view."
-
-#: src/pages/components/index.vue
 msgid "悬停查看补充说明"
 msgstr "Hover for quick context"
 
@@ -861,18 +853,9 @@ msgid "打开"
 msgstr "Open"
 
 #: src/pages/components/index.vue
-msgid "快速查看"
-msgstr "Quick Look"
-
-#: src/pages/components/index.vue
-msgid "编辑"
-msgstr "Edit"
-
-#: src/pages/components/index.vue
 msgid "复制"
 msgstr "Copy"
 
-#: src/pages/components/index.vue
 #: src/pages/components/index.vue
 msgid "粘贴"
 msgstr "Paste"
@@ -900,10 +883,6 @@ msgid "移到废纸篓"
 msgstr "Move to Trash"
 
 #: src/pages/components/index.vue
-msgid "显示简介"
-msgstr "Get Info"
-
-#: src/pages/components/index.vue
 msgid "重命名"
 msgstr "Rename"
 
@@ -922,3 +901,21 @@ msgstr "Star"
 #: src/pages/components/index.vue
 msgid "下载"
 msgstr "Download"
+
+#. 0: `${(index + 1)}`
+#: src/pages/components/index.vue
+msgid "详情面板 · 第 {0} 层"
+msgstr "Detail panel · Layer {0}"
+
+#: src/pages/components/index.vue
+msgid "支持拖拽调整尺寸或滑动关闭，双击边缘可切换全屏；继续点击下方按钮可预览多层叠放效果。"
+msgstr "Drag to resize or swipe to dismiss, double-click the edge for fullscreen, or use the button below to stack another layer."
+
+#: src/pages/components/index.vue
+msgid "已达最大叠放层数（第 8 层），可拖拽或点击遮罩逐层关闭。"
+msgstr "Maximum stack depth reached (layer 8). Drag or click the backdrop to dismiss layer by layer."
+
+#. 0: `${(index + 2)}`
+#: src/pages/components/index.vue
+msgid "打开第 {0} 层"
+msgstr "Open layer {0}"

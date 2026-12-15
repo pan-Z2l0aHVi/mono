@@ -100,13 +100,28 @@ describe('Vue /components 组件总览浏览器冒烟', () => {
     const dialogFooterButtons = Array.from(dialog.querySelectorAll('web-ui-button[slot="footer"]'))
     expect(dialogFooterButtons.map(btn => btn.getAttribute('variant'))).toEqual(['primary', 'secondary'])
 
-    // Drawer 属性与桌面端方向（right、draggable、fullable、无 footer 关闭按钮、无 closable）
-    const drawer = query<WebUiDrawer>(container, 'web-ui-drawer')
+    // Drawer 8 层嵌套配置与桌面端方向（right、draggable、fullable、无 closable、1~7 层有 secondary full 按钮、第 8 层无）
+    const drawers = Array.from(container.querySelectorAll<WebUiDrawer>('web-ui-drawer'))
+    expect(drawers.length).toBe(8)
+    const drawer = drawers[0]
     expect(drawer.draggable).toBe(true)
     expect(drawer.fullable).toBe(true)
     expect(drawer.closable).toBe(false)
     expect(drawer.placement).toBe('right')
-    expect(drawer.querySelector('[slot="footer"]')).toBeNull()
+    const drawerNextBtn = query<HTMLElement>(drawer, 'web-ui-button[slot="footer"]')
+    expect(drawerNextBtn.getAttribute('variant')).toBe('secondary')
+    expect(drawerNextBtn.hasAttribute('full')).toBe(true)
+    expect(drawers[drawers.length - 1].querySelector('[slot="footer"]')).toBeNull()
+
+    // 点击抽屉触发器并连续打开第 2 层
+    const drawerTrigger = query<HTMLElement>(container, '[data-testid="overview-drawer-trigger"]')
+    await userEvent.click(drawerTrigger)
+    await expect.poll(() => drawers[0].open).toBe(true)
+    await userEvent.click(drawerNextBtn)
+    await expect.poll(() => drawers[1].open).toBe(true)
+    drawers[1].open = false
+    drawers[0].open = false
+    await expect.poll(() => drawers[0].open).toBe(false)
 
     // Empty 同时具备标题与描述、SVGDrawLines 为 ghost 图标按钮、Shake 具备页面抖动按钮
     const empty = query<HTMLElement>(container, 'web-ui-empty')
