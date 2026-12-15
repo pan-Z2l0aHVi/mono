@@ -231,12 +231,58 @@ func TestComputeUniverse_ZeroOverlapAndInvariants(t *testing.T) {
 		}
 	}
 
-	// 3. 在 t=0 及未来任意公转时刻，全宇宙所有天体零重叠且均落入 Bounds 内。
+	// 3. 验证轨道重合特性：S 型与 P 型均存在多行星共享同一椭圆轨道，且同轨行星共享相同角速度。
+	type orbitGroupKey struct {
+		kind     OrbitKind
+		owner    string
+		semiMaj  int64
+		semiMin  int64
+		focus    int64
+		rotation int64
+	}
+	orbitGroups := make(map[orbitGroupKey][]PlanetLayout)
+	for _, p := range res.Planets {
+		owner := fmt.Sprintf("sys:%d", p.SystemID)
+		if p.Orbit.Kind == OrbitKindExclusive && len(p.StarIDs) > 0 {
+			owner = "star:" + p.StarIDs[0]
+		}
+		key := orbitGroupKey{
+			kind:     p.Orbit.Kind,
+			owner:    owner,
+			semiMaj:  int64(math.Round(p.Orbit.SemiMajor * 100)),
+			semiMin:  int64(math.Round(p.Orbit.SemiMinor * 100)),
+			focus:    int64(math.Round(p.Orbit.FocusShift * 100)),
+			rotation: int64(math.Round(p.Orbit.Rotation * 10000)),
+		}
+		orbitGroups[key] = append(orbitGroups[key], p)
+	}
+	hasCoOrbitalS, hasCoOrbitalP := false, false
+	for key, group := range orbitGroups {
+		if len(group) >= 2 {
+			if key.kind == OrbitKindExclusive {
+				hasCoOrbitalS = true
+			} else {
+				hasCoOrbitalP = true
+			}
+			for _, p := range group[1:] {
+				if p.Orbit.AngularSpeed != group[0].Orbit.AngularSpeed {
+					t.Fatalf("co-orbital planets %s and %s must share angular speed: %f != %f",
+						group[0].ResourceID, p.ResourceID, group[0].Orbit.AngularSpeed, p.Orbit.AngularSpeed)
+				}
+			}
+		}
+	}
+	if !hasCoOrbitalS || !hasCoOrbitalP {
+		t.Fatalf("expected coinciding orbits for both S-type and P-type planets, got S=%v P=%v", hasCoOrbitalS, hasCoOrbitalP)
+	}
+
+	// 4. 在 t=0 及未来任意公转时刻，全宇宙所有天体按可视外缘半径（含微观加粗外环色带与恒星柔晕）保持至少 minBodyClearance 净空且落入 Bounds 内。
 	type body struct {
-		id string
-		x  float64
-		y  float64
-		r  float64
+		id   string
+		x    float64
+		y    float64
+		r    float64
+		visR float64
 	}
 	sysByID := make(map[int]StarSystemLayout, len(res.Systems))
 	for _, sys := range res.Systems {
@@ -258,7 +304,7 @@ func TestComputeUniverse_ZeroOverlapAndInvariants(t *testing.T) {
 			rx, ry := rotate2D(s.LocalX, s.LocalY, sysByID[s.SystemID].CoreAngularSpeed*tSec)
 			sx, sy := sc[0]+rx, sc[1]+ry
 			starPos[s.TagID] = [2]float64{sx, sy}
-			bodies = append(bodies, body{id: s.TagID, x: sx, y: sy, r: s.Radius})
+			bodies = append(bodies, body{id: s.TagID, x: sx, y: sy, r: s.Radius, visR: s.Radius * starVisualHaloFactor})
 		}
 		for _, p := range res.Planets {
 			var theta float64
@@ -280,24 +326,29 @@ func TestComputeUniverse_ZeroOverlapAndInvariants(t *testing.T) {
 				origin = sysPos[p.SystemID]
 			}
 			px, py := origin[0]+lx, origin[1]+ly
-			bodies = append(bodies, body{id: p.ResourceID, x: px, y: py, r: p.Radius})
+			visR := planetVisualRadius
+			if p.Shared {
+				visR = sharedPlanetVisualRadius
+			}
+			bodies = append(bodies, body{id: p.ResourceID, x: px, y: py, r: p.Radius, visR: visR})
 		}
 		for _, c := range res.Comets {
 			ang := c.InitialAngle + c.AngularSpeed*tSec
 			cx, cy := math.Cos(ang)*c.OrbitRadius, math.Sin(ang)*c.OrbitRadius
-			bodies = append(bodies, body{id: c.ResourceID, x: cx, y: cy, r: c.Radius})
+			bodies = append(bodies, body{id: c.ResourceID, x: cx, y: cy, r: c.Radius, visR: cometVisualRadius})
 		}
 
 		for i := 0; i < len(bodies); i++ {
 			b := bodies[i]
-			if b.x-b.r < res.Bounds.MinX || b.x+b.r > res.Bounds.MaxX || b.y-b.r < res.Bounds.MinY || b.y+b.r > res.Bounds.MaxY {
-				t.Fatalf("t=%.1f body %s (%f,%f r=%f) out of bounds %+v", tSec, b.id, b.x, b.y, b.r, res.Bounds)
+			if b.x-b.visR < res.Bounds.MinX || b.x+b.visR > res.Bounds.MaxX || b.y-b.visR < res.Bounds.MinY || b.y+b.visR > res.Bounds.MaxY {
+				t.Fatalf("t=%.1f body %s (%f,%f visR=%f) out of bounds %+v", tSec, b.id, b.x, b.y, b.visR, res.Bounds)
 			}
 			for j := i + 1; j < len(bodies); j++ {
 				d := math.Hypot(bodies[i].x-bodies[j].x, bodies[i].y-bodies[j].y)
-				if d < bodies[i].r+bodies[j].r-0.5 {
-					t.Fatalf("t=%.1f overlap between %s and %s: dist=%.2f < r1+r2=%.2f",
-						tSec, bodies[i].id, bodies[j].id, d, bodies[i].r+bodies[j].r)
+				minSafe := bodies[i].visR + bodies[j].visR + minBodyClearance - 0.5
+				if d < minSafe {
+					t.Fatalf("t=%.1f insufficient clearance between %s and %s: dist=%.2f < visR1+visR2+clearance=%.2f",
+						tSec, bodies[i].id, bodies[j].id, d, minSafe)
 				}
 			}
 		}
@@ -466,6 +517,7 @@ func TestComputeUniverse_PlanetAngularSpeedsHaveRandomVariation(t *testing.T) {
 	}
 
 	uniqueAbsSpeeds := make(map[float64]struct{}, len(res.Planets))
+	distinctOrbits := make(map[string]struct{}, len(res.Planets))
 	var (
 		hasPos, hasNeg        bool
 		hugePrograde, hugeRet = 0, 0
@@ -516,13 +568,21 @@ func TestComputeUniverse_PlanetAngularSpeedsHaveRandomVariation(t *testing.T) {
 			}
 		}
 		uniqueAbsSpeeds[absW] = struct{}{}
+		owner := fmt.Sprintf("sys:%d", p.SystemID)
+		if p.Orbit.Kind == OrbitKindExclusive && len(p.StarIDs) > 0 {
+			owner = "star:" + p.StarIDs[0]
+		}
+		distinctOrbits[fmt.Sprintf("%s:%s:%.2f:%.2f:%.2f:%.4f", p.Orbit.Kind, owner, p.Orbit.SemiMajor, p.Orbit.SemiMinor, p.Orbit.FocusShift, p.Orbit.Rotation)] = struct{}{}
 	}
 	if !hasPos || !hasNeg {
 		t.Fatalf("expected both prograde/retrograde (positive and negative) orbital directions, hasPos=%v hasNeg=%v", hasPos, hasNeg)
 	}
-	// 98 颗行星在加入确定性三档速度差异倍率后，绝不应出现大量行星因轨道钳制而共享同一角速度
-	if len(uniqueAbsSpeeds) < len(res.Planets)-2 {
-		t.Fatalf("expected diverse planet angular speeds, got %d unique out of %d planets", len(uniqueAbsSpeeds), len(res.Planets))
+	// 允许同轨多行星共享角速度，但所有独立轨道环仍需保持丰富的三档速度差异
+	if len(distinctOrbits) >= len(res.Planets) {
+		t.Fatalf("expected co-orbital packing to reduce distinct orbits below planet count (%d vs %d)", len(distinctOrbits), len(res.Planets))
+	}
+	if len(uniqueAbsSpeeds) < len(distinctOrbits)-2 {
+		t.Fatalf("expected diverse angular speeds across distinct orbits, got %d unique out of %d orbits", len(uniqueAbsSpeeds), len(distinctOrbits))
 	}
 	if maxAll/minAll < 3.5 {
 		t.Fatalf("expected strong overall speed spread >= 3.5x, got %.2fx (min=%f max=%f)", maxAll/minAll, minAll, maxAll)
