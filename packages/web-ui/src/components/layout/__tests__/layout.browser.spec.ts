@@ -1292,10 +1292,10 @@ describe('WebUiLayout 组件（浏览器）', () => {
       await waitForFrame()
 
       const layoutRect = layout.getBoundingClientRect()
-      const aside = layout.shadowRoot!.querySelector<HTMLElement>('aside')!
-      const main = layout.shadowRoot!.querySelector<HTMLElement>('main')!
-      const header = layout.shadowRoot!.querySelector<HTMLElement>('header')!
-      const footer = layout.shadowRoot!.querySelector<HTMLElement>('footer')!
+      const aside = query(layout.shadowRoot, 'aside')
+      const main = query(layout.shadowRoot, 'main')
+      const header = query(layout.shadowRoot, 'header')
+      const footer = query(layout.shadowRoot, 'footer')
 
       const asideRect = aside.getBoundingClientRect()
       const mainRect = main.getBoundingClientRect()
@@ -1336,9 +1336,9 @@ describe('WebUiLayout 组件（浏览器）', () => {
       await layout.updateComplete
       await waitForFrame()
 
-      const header = layout.shadowRoot!.querySelector<HTMLElement>('header')!
-      const aside = layout.shadowRoot!.querySelector<HTMLElement>('aside')!
-      const body = layout.shadowRoot!.querySelector<HTMLElement>('.layout-body')!
+      const header = query(layout.shadowRoot, 'header')
+      const aside = query(layout.shadowRoot, 'aside')
+      const body = query(layout.shadowRoot, '.layout-body')
 
       // 500px > 50vw(400px)：aside 与 header 左边距均被钳制到 400px
       expect(aside.getBoundingClientRect().width).toBeCloseTo(400, 0)
@@ -1348,7 +1348,7 @@ describe('WebUiLayout 组件（浏览器）', () => {
       layout.sidebarWidth = '240px'
       await layout.updateComplete
       await waitForAnimationsToFinish(aside)
-      const handle = layout.shadowRoot!.querySelector<HTMLElement>('.sidebar-resize-handle')!
+      const handle = query(layout.shadowRoot, '.sidebar-resize-handle')
       handle.dispatchEvent(
         new PointerEvent('pointerdown', { clientX: 0, pointerId: 1, isPrimary: true, bubbles: true })
       )
@@ -1394,8 +1394,8 @@ describe('WebUiLayout 组件（浏览器）', () => {
       // 动态开启 sidebar-overlay：触发双帧抑过渡
       layout.sidebarOverlay = true
       await layout.updateComplete
-      const body = layout.shadowRoot!.querySelector<HTMLElement>('.layout-body')!
-      const header = layout.shadowRoot!.querySelector<HTMLElement>('header')!
+      const body = query(layout.shadowRoot, '.layout-body')
+      const header = query(layout.shadowRoot, 'header')
       expect(body.classList.contains('no-overlay-transition')).toBe(true)
       expect(getComputedStyle(header).transitionDuration).toBe('0s')
       await waitForFrame()
@@ -1411,9 +1411,7 @@ describe('WebUiLayout 组件（浏览器）', () => {
       // 从 mobile 切回桌面：再次触发抑过渡，避免 header 单独滑跳
       layout.mobile = false
       await layout.updateComplete
-      expect(
-        layout.shadowRoot!.querySelector<HTMLElement>('.layout-body')!.classList.contains('no-overlay-transition')
-      ).toBe(true)
+      expect(query(layout.shadowRoot, '.layout-body').classList.contains('no-overlay-transition')).toBe(true)
       await waitForFrame()
       await waitForFrame()
       await layout.updateComplete
@@ -1436,7 +1434,7 @@ describe('WebUiLayout 组件（浏览器）', () => {
       await waitForFrame()
       await waitForFrame()
 
-      const aside = layout.shadowRoot!.querySelector<HTMLElement>('aside')!
+      const aside = query(layout.shadowRoot, 'aside')
       const initialHeight = aside.getBoundingClientRect().height
       expect(initialHeight).toBeLessThan(600)
 
@@ -1453,7 +1451,7 @@ describe('WebUiLayout 组件（浏览器）', () => {
 
       layout.sidebarOverlay = true
       await layout.updateComplete
-      const body = layout.shadowRoot!.querySelector<HTMLElement>('.layout-body')!
+      const body = query(layout.shadowRoot, '.layout-body')
       expect(body.classList.contains('no-overlay-transition')).toBe(true)
 
       const parent = layout.parentElement!
