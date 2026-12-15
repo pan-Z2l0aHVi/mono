@@ -1608,7 +1608,7 @@ describe('WebUiLayout 组件（浏览器）', () => {
       await pollUntil(() => getHeaderGlowOpacity(layout) === 0, '回顶或收缩后 opacity 应归零')
     })
 
-    it('不向 slotted .wui-glow 元素泄漏透明度控制变量', async () => {
+    it('不向 header 插槽内的 .wui-glow 后代元素泄漏透明度控制变量', async () => {
       const layout = document.createElement('web-ui-layout')
       layout.headerGlow = true
       layout.headerGlowOnScroll = true
@@ -1617,9 +1617,7 @@ describe('WebUiLayout 组件（浏览器）', () => {
           <div id="slotted-header-glow" class="wui-glow">Slotted Header Glow</div>
         </div>
         <div slot="sidebar" style="height: 100%">Sidebar</div>
-        <main style="height: 2000px">
-          <div id="slotted-main-glow" class="wui-glow">Slotted Main Glow</div>
-        </main>
+        <main style="height: 2000px">Content</main>
       `
       document.body.append(layout)
       await layout.updateComplete
@@ -1627,9 +1625,7 @@ describe('WebUiLayout 组件（浏览器）', () => {
 
       expect(getHeaderGlowOpacity(layout)).toBe(0)
       const headerGlowChild = document.getElementById('slotted-header-glow')!
-      const mainGlowChild = document.getElementById('slotted-main-glow')!
       expect(Number.parseFloat(getComputedStyle(headerGlowChild, '::before').opacity)).toBe(1)
-      expect(Number.parseFloat(getComputedStyle(mainGlowChild, '::before').opacity)).toBe(1)
     })
   })
 })

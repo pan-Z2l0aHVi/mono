@@ -695,7 +695,8 @@ describe('GalleryPage 浏览器冒烟测试', () => {
 
     const tallSpacer = document.createElement('div')
     tallSpacer.style.height = '1200px'
-    host.querySelector('main')?.append(tallSpacer)
+    const mainEl = query<HTMLElement>(host, 'main')
+    mainEl.append(tallSpacer)
     try {
       window.scrollTo(0, 40)
       await waitFor(

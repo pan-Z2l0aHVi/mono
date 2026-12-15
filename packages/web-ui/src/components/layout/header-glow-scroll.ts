@@ -89,10 +89,8 @@ export class HeaderGlowScrollController implements ReactiveController {
       return
     }
 
-    const nextContainer = findScrollContainer(this._host)
     const headerChanged = this._header !== header
     const mainChanged = this._main !== main
-    const containerChanged = this._scrollContainer !== nextContainer
     const becameActive = !this._active
 
     if (headerChanged && this._header) {
@@ -103,9 +101,9 @@ export class HeaderGlowScrollController implements ReactiveController {
     this._header = header
     this._main = main
 
-    if (becameActive || headerChanged || mainChanged || containerChanged || !this._listenersBound) {
+    if (becameActive || headerChanged || mainChanged || !this._listenersBound) {
       this._teardown(false)
-      this._scrollContainer = nextContainer
+      this._scrollContainer = findScrollContainer(this._host)
       this._bindObserversAndListeners()
       this._lastApplied = null
       this._applyOpacity(true)

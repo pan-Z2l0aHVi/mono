@@ -286,10 +286,12 @@ func runApplyUpdate(args ApplyUpdateArgs) error {
 
 // CleanupStaleBackup 在 Windows 正常启动时异步清理与当前可执行文件同目录的遗留 .bak/.new 文件。
 // 覆盖旧版本升级到当前版本时旧版未能自删 .bak 的场景。
-func cleanupBackupFiles(exePath string, bakTimeout time.Duration) {
+func cleanupBackupFiles(exePath string, bakTimeout time.Duration, includeStaged bool) {
 	exePath = filepath.Clean(exePath)
 	removeBackupIfSafe(exePath+".bak", bakTimeout)
-	removeBackupIfSafe(exePath+".new", 2*time.Second)
+	if includeStaged {
+		removeBackupIfSafe(exePath+".new", 2*time.Second)
+	}
 }
 
 func CleanupStaleBackup() {
@@ -297,7 +299,7 @@ func CleanupStaleBackup() {
 	if err != nil {
 		return
 	}
-	cleanupBackupFiles(exePath, 8*time.Second)
+	cleanupBackupFiles(exePath, 8*time.Second, false)
 }
 
 func runCleanupBackup(args CleanupBackupArgs) error {
@@ -308,7 +310,7 @@ func runCleanupBackup(args CleanupBackupArgs) error {
 	if err != nil {
 		return err
 	}
-	cleanupBackupFiles(exePath, 15*time.Second)
+	cleanupBackupFiles(exePath, 15*time.Second, true)
 	return nil
 }
 
