@@ -278,12 +278,13 @@ async function handleClearDeletedFiles() {
         </web-ui-segmented-trigger>
       </web-ui-segmented>
       <div v-if="exclusionsTab === 'manual'" class="flex min-h-0 flex-1 flex-col">
-        <div class="mx-3.5 mb-1.5 flex shrink-0 items-center gap-1">
-          <span class="text-xs text-(--wui-color-text-secondary)">已排除的文件和文件夹</span>
+        <div class="mx-3.5 mb-1.5 flex shrink-0 items-center">
           <HelpTooltip
             content="选中的文件或文件夹将跳过自动同步，不会删除本地文件；未编辑的自动同步资源会从资源库中移除，已手动编辑的资源将保留。隐藏文件与临时文件默认自动忽略。"
             label="排除列表说明"
-          />
+          >
+            <span class="text-xs text-(--wui-color-text-secondary)">已排除的文件和文件夹</span>
+          </HelpTooltip>
         </div>
 
         <div
@@ -345,12 +346,13 @@ async function handleClearDeletedFiles() {
       </div>
 
       <div v-else class="flex min-h-0 flex-1 flex-col">
-        <div class="mx-3.5 mb-1.5 flex shrink-0 items-center gap-1">
-          <span class="text-xs text-(--wui-color-text-secondary)">在资源库中移除的同步文件</span>
+        <div class="mx-3.5 mb-1.5 flex shrink-0 items-center">
           <HelpTooltip
             content="在资源库中移除自动同步导入的文件后，系统会记录在此，避免下次再次自动导回；点击「恢复同步」可重新纳入。"
             label="已移除文件说明"
-          />
+          >
+            <span class="text-xs text-(--wui-color-text-secondary)">在资源库中移除的同步文件</span>
+          </HelpTooltip>
         </div>
 
         <div

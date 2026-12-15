@@ -333,13 +333,12 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
               </div>
 
               <div :class="settingsRowClass">
-                <div class="flex min-w-0 items-center gap-1">
+                <HelpTooltip
+                  content="在 macOS 和 Windows 开机登录后自动启动应用；若已开启「关闭时最小化到托盘」，将以轻量模式在托盘后台启动，不打开主窗口"
+                  label="开机自启说明"
+                >
                   <span class="text-sm text-(--wui-color-text)">开机自启</span>
-                  <HelpTooltip
-                    content="在 macOS 和 Windows 开机登录后自动启动应用；若已开启「关闭时最小化到托盘」，将以轻量模式在托盘后台启动，不打开主窗口"
-                    label="开机自启说明"
-                  />
-                </div>
+                </HelpTooltip>
                 <web-ui-switch :checked="autoLaunch" aria-label="开机自启" @change="handleAutoLaunchChange" />
               </div>
             </div>
@@ -347,13 +346,12 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
             <p :class="settingsCaptionClass">网络</p>
             <div :class="settingsGroupClass">
               <div :class="settingsRowClass">
-                <div class="flex min-w-0 items-center gap-1">
+                <HelpTooltip
+                  content="每次启动应用时在后台检查是否有新版本，发现新版本时自动弹出更新提示"
+                  label="自动检查更新说明"
+                >
                   <span class="text-sm text-(--wui-color-text)">自动检查更新</span>
-                  <HelpTooltip
-                    content="每次启动应用时在后台检查是否有新版本，发现新版本时自动弹出更新提示"
-                    label="自动检查更新说明"
-                  />
-                </div>
+                </HelpTooltip>
                 <web-ui-switch
                   :checked="autoCheckUpdates"
                   aria-label="自动检查更新"
@@ -365,13 +363,12 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
             <p :class="settingsCaptionClass">MCP 服务</p>
             <div :class="settingsGroupClass">
               <div :class="settingsRowClass">
-                <div class="flex min-w-0 items-center gap-1">
+                <HelpTooltip
+                  content="允许外部 AI 客户端通过本地 MCP 协议连接本 APP。仅建议在受信任的环境开启"
+                  label="启用 MCP 服务说明"
+                >
                   <span class="text-sm text-(--wui-color-text)">启用 MCP 服务</span>
-                  <HelpTooltip
-                    content="允许外部 AI 客户端通过本地 MCP 协议连接本 APP。仅建议在受信任的环境开启"
-                    label="启用 MCP 服务说明"
-                  />
-                </div>
+                </HelpTooltip>
                 <web-ui-switch :checked="mcpEnabled" aria-label="启用 MCP 服务" @change="handleMCPEnabledChange" />
               </div>
 
