@@ -35,7 +35,7 @@ bun add @greypan/web-ui
 yarn add @greypan/web-ui
 ```
 
-`lit` (Lit 3, see `peerDependencies` in `package.json`) is a required peer dependency. Install it too if your project does not already have it. `@greypan/web-ui` builds on Lit 3 and ES2021, so your target browsers must support Custom Elements v1 and Shadow DOM v1 (`Chrome >= 111`, `Edge >= 111`, `Safari >= 16.4`, `Firefox >= 128`).
+`lit` (Lit 3, see `peerDependencies` in `package.json`) is a required peer dependency. Install it too if your project does not already have it. `@greypan/web-ui` builds on Lit 3 and ES2021, so your target browsers must support Custom Elements v1 and Shadow DOM v1 (`Chrome >= 111`, `Edge >= 111`, `Safari / iOS >= 16.4`, `Firefox >= 128`).
 
 We recommend upgrading to the latest React or Vue version for the best Web Component support. React 19 and Vue 3.5 or later bind custom element properties and events directly and include full TypeScript support in this package. React 16.8 to 18 and Vue 3.0 to 3.4 also work through wrappers, `ref` bindings, or `.prop` modifiers.
 
@@ -306,3 +306,37 @@ export default defineConfig({
 ```
 
 For properties, events, and complete examples, see the component documentation, such as [Button](./docs/button.md) and [Input](./docs/input.md).
+
+## Classes
+
+Import `@greypan/web-ui/classes.css` once in your application entry to use the shared utility classes on any container:
+
+```ts
+import '@greypan/web-ui/classes.css'
+```
+
+- **`.wui-glass`**: Frosted glass surface with backdrop blur, saturation, and subtle border highlight. Customize via `--wui-glass-blur` (`8px`), `--wui-glass-saturation` (`160%`), `--wui-glass-brightness` (`1.06`), and `--wui-glass-shadow`.
+- **`.wui-glow`**: Pure-CSS dual-stage progressive blur and scrim backdrop behind a container. Use `.wui-glow` alone for radial center-outward diffusion, or pair with `.wui-glow-bottom`, `.wui-glow-top`, `.wui-glow-left`, or `.wui-glow-right` for directional edge glow.
+- **`.wui-no-select` / `.wui-selectable`**: Zero-specificity (`:where()`) selection utilities pairing `user-select` with `-webkit-touch-callout` so interactive chrome stays non-selectable while nested content text can opt back into selection.
+
+### Glow tokens
+
+| Token                           | Description                                                                                               | Default                                                            |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `--wui-glow-gradient`           | Full `background-image` value; set `none` to keep only the dual-stage blur                                | Radial or directional scrim                                        |
+| `--wui-glow-direction`          | Shared gradient and blur-mask direction for directional modifiers                                         | Modifier default (`to bottom` / `to top` / `to right` / `to left`) |
+| `--wui-glow-gradient-direction` | Overrides only the color scrim `linear-gradient` direction (takes precedence over `--wui-glow-direction`) | `--wui-glow-direction`                                             |
+| `--wui-glow-inset`              | Inset of the glow layer relative to the host box                                                          | Outward by `--wui-glow-overhang`                                   |
+| `--wui-glow-color`              | Starting color of the scrim                                                                               | `--wui-color-page`                                                 |
+| `--wui-glow-blur`               | Primary `backdrop-filter` blur radius (outer feather follows at `0.35x`); set `0px` to disable blur       | `8px`                                                              |
+| `--wui-glow-overhang`           | Distance the glow extends outside the host box                                                            | `28px`                                                             |
+| `--wui-glow-fade`               | Total blur fade length in directional mode (should be `>= --wui-glow-overhang`)                           | `56px`                                                             |
+
+## Additional exports
+
+- **`@greypan/web-ui/icons`**: Named built-in icon definitions and `iconGallery` metadata for use with `<web-ui-icon>`.
+- **`@greypan/web-ui/expanding-field`**: Exports `bindExpandingField` for coordinating expand/collapse and focus teardown on toolbar search or filter fields.
+
+## License
+
+MIT

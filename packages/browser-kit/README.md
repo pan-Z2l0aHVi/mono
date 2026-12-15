@@ -6,7 +6,7 @@
 [![CI](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml/badge.svg)](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/npm/l/@greypan/browser-kit)](https://www.npmjs.com/package/@greypan/browser-kit)
 
-> Framework-free browser utilities for namespaced storage, composable telemetry tracking, environment detection, DOM metrics, file handling, clipboard, DOM events, and same-document history navigation.
+> Framework-free browser utilities for namespaced storage, composable telemetry tracking, environment detection, DOM metrics, file handling, clipboard, and same-document history navigation.
 
 English | [简体中文](./README.CN.md)
 

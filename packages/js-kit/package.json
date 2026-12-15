@@ -46,7 +46,11 @@
     "./rust": {
       "types": "./dist/paradigm/rust.d.ts",
       "import": "./dist/paradigm/rust.js"
-    }
+    },
+    "./utility-types": {
+      "types": "./dist/utility-types/index.d.ts"
+    },
+    "./package.json": "./package.json"
   },
   "publishConfig": {
     "access": "public",

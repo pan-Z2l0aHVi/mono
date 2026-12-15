@@ -21,7 +21,7 @@ const meta = [
   { label: 'codeblock', content: "<pre class=\"shiki shiki-themes github-light github-dark mdm-code\" style=\"--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e\" tabindex=\"0\"><code><span class=\"line\"><span class=\"line-number\">1</span><span style=\"--shiki-light:#6F42C1;--shiki-dark:#B392F0\">pnpm</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> add</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> @greypan/web-ui</span></span></code></pre>", lang: "pnpm", path: './codeblock/885b499678ab.pnpm' },
   { label: 'codeblock', content: "<pre class=\"shiki shiki-themes github-light github-dark mdm-code\" style=\"--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e\" tabindex=\"0\"><code><span class=\"line\"><span class=\"line-number\">1</span><span style=\"--shiki-light:#6F42C1;--shiki-dark:#B392F0\">bun</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> add</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> @greypan/web-ui</span></span></code></pre>", lang: "bun", path: './codeblock/029c417e59f8.bun' },
   { label: 'codeblock', content: "<pre class=\"shiki shiki-themes github-light github-dark mdm-code\" style=\"--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e\" tabindex=\"0\"><code><span class=\"line\"><span class=\"line-number\">1</span><span style=\"--shiki-light:#6F42C1;--shiki-dark:#B392F0\">yarn</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> add</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> @greypan/web-ui</span></span></code></pre>", lang: "yarn", path: './codeblock/bb32e7318fdf.yarn' },
-  { label: 'p', content: "<code>lit</code> (Lit 3, see <code>peerDependencies</code> in <code>package.json</code>) is a required peer dependency. Install it too if your project does not already have it. <code>@greypan/web-ui</code> builds on Lit 3 and ES2021, so your target browsers must support Custom Elements v1 and Shadow DOM v1 (<code>Chrome >= 111</code>, <code>Edge >= 111</code>, <code>Safari >= 16.4</code>, <code>Firefox >= 128</code>)." },
+  { label: 'p', content: "<code>lit</code> (Lit 3, see <code>peerDependencies</code> in <code>package.json</code>) is a required peer dependency. Install it too if your project does not already have it. <code>@greypan/web-ui</code> builds on Lit 3 and ES2021, so your target browsers must support Custom Elements v1 and Shadow DOM v1 (<code>Chrome >= 111</code>, <code>Edge >= 111</code>, <code>Safari / iOS >= 16.4</code>, <code>Firefox >= 128</code>)." },
   { label: 'p', content: "We recommend upgrading to the latest React or Vue version for the best Web Component support. React 19 and Vue 3.5 or later bind custom element properties and events directly and include full TypeScript support in this package. React 16.8 to 18 and Vue 3.0 to 3.4 also work through wrappers, <code>ref</code> bindings, or <code>.prop</code> modifiers." },
   { label: 'h2', id: 'section-4', content: "Usage" },
   { label: 'p', content: "Components are native custom elements. Import their modules to register them before using their tags. To register all components, import the package in your application entry point:" },
@@ -153,7 +153,106 @@ const meta = [
   { label: 'codeblock', content: "<pre class=\"shiki shiki-themes github-light github-dark mdm-code\" style=\"--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e\" tabindex=\"0\"><code><span class=\"line\"><span class=\"line-number\">1</span><span style=\"--shiki-light:#6F42C1;--shiki-dark:#B392F0\">bun</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> add</span><span style=\"--shiki-light:#005CC5;--shiki-dark:#79B8FF\"> -D</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> @greypan/unplugin-web-components</span></span></code></pre>", lang: "bun", path: './codeblock/96e376410027.bun' },
   { label: 'codeblock', content: "<pre class=\"shiki shiki-themes github-light github-dark mdm-code\" style=\"--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e\" tabindex=\"0\"><code><span class=\"line\"><span class=\"line-number\">1</span><span style=\"--shiki-light:#6F42C1;--shiki-dark:#B392F0\">yarn</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> add</span><span style=\"--shiki-light:#005CC5;--shiki-dark:#79B8FF\"> -D</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> @greypan/unplugin-web-components</span></span></code></pre>", lang: "yarn", path: './codeblock/894c18b8f858.yarn' },
   { label: 'codeblock', content: "<pre class=\"shiki shiki-themes github-light github-dark mdm-code\" style=\"--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e\" tabindex=\"0\"><code><span class=\"line\"><span class=\"line-number\">1</span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">import</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\"> unpluginWebComponents </span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">from</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> '@greypan/unplugin-web-components/vite'</span></span>\n<span class=\"line\"><span class=\"line-number\">2</span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">import</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\"> { webUiOptimizeDeps } </span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">from</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> '@greypan/web-ui/vite'</span></span>\n<span class=\"line\"><span class=\"line-number\">3</span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">import</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\"> vue </span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">from</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> '@vitejs/plugin-vue'</span></span>\n<span class=\"line\"><span class=\"line-number\">4</span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">import</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\"> { defineConfig } </span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">from</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> 'vite'</span></span>\n<span class=\"line\"><span class=\"line-number\">5</span></span>\n<span class=\"line\"><span class=\"line-number\">6</span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">export</span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\"> default</span><span style=\"--shiki-light:#6F42C1;--shiki-dark:#B392F0\"> defineConfig</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\">({</span></span>\n<span class=\"line\"><span class=\"line-number\">7</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\">  optimizeDeps: { include: [</span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">...</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\">webUiOptimizeDeps] },</span></span>\n<span class=\"line\"><span class=\"line-number\">8</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\">  plugins: [</span></span>\n<span class=\"line\"><span class=\"line-number\">9</span><span style=\"--shiki-light:#6F42C1;--shiki-dark:#B392F0\">    vue</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\">({ template: { compilerOptions: { </span><span style=\"--shiki-light:#6F42C1;--shiki-dark:#B392F0\">isCustomElement</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\">: </span><span style=\"--shiki-light:#E36209;--shiki-dark:#FFAB70\">tag</span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\"> =></span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\"> tag.</span><span style=\"--shiki-light:#6F42C1;--shiki-dark:#B392F0\">startsWith</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\">(</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\">'web-ui-'</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\">) } } }),</span></span>\n<span class=\"line\"><span class=\"line-number\">10</span><span style=\"--shiki-light:#6F42C1;--shiki-dark:#B392F0\">    unpluginWebComponents</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\">({ tagPrefix: </span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\">'web-ui'</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\">, packageName: </span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\">'@greypan/web-ui'</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\">, sideEffects: </span><span style=\"--shiki-light:#005CC5;--shiki-dark:#79B8FF\">true</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\"> })</span></span>\n<span class=\"line\"><span class=\"line-number\">11</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\">  ]</span></span>\n<span class=\"line\"><span class=\"line-number\">12</span><span style=\"--shiki-light:#24292E;--shiki-dark:#E1E4E8\">})</span></span></code></pre>", lang: "ts", path: './codeblock/1e961df90364.ts' },
-  { label: 'p', content: "For properties, events, and complete examples, see the component documentation, such as <a href=\"./docs/button.md\">Button</a> and <a href=\"./docs/input.md\">Input</a>." }
+  { label: 'p', content: "For properties, events, and complete examples, see the component documentation, such as <a href=\"./docs/button.md\">Button</a> and <a href=\"./docs/input.md\">Input</a>." },
+  { label: 'h2', id: 'section-14', content: "Classes" },
+  { label: 'p', content: "Import <code>@greypan/web-ui/classes.css</code> once in your application entry to use the shared utility classes on any container:" },
+  { label: 'codeblock', content: "<pre class=\"shiki shiki-themes github-light github-dark mdm-code\" style=\"--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e\" tabindex=\"0\"><code><span class=\"line\"><span class=\"line-number\">1</span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">import</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> '@greypan/web-ui/classes.css'</span></span></code></pre>", lang: "ts", path: './codeblock/e9245c891471.ts' },
+  {
+    label: 'ul',
+    children: [
+    { label: 'li', content: "<strong><code>.wui-glass</code></strong>: Frosted glass surface with backdrop blur, saturation, and subtle border highlight. Customize via <code>--wui-glass-blur</code> (<code>8px</code>), <code>--wui-glass-saturation</code> (<code>160%</code>), <code>--wui-glass-brightness</code> (<code>1.06</code>), and <code>--wui-glass-shadow</code>." },
+    { label: 'li', content: "<strong><code>.wui-glow</code></strong>: Pure-CSS dual-stage progressive blur and scrim backdrop behind a container. Use <code>.wui-glow</code> alone for radial center-outward diffusion, or pair with <code>.wui-glow-bottom</code>, <code>.wui-glow-top</code>, <code>.wui-glow-left</code>, or <code>.wui-glow-right</code> for directional edge glow." },
+    { label: 'li', content: "<strong><code>.wui-no-select</code> / <code>.wui-selectable</code></strong>: Zero-specificity (<code>:where()</code>) selection utilities pairing <code>user-select</code> with <code>-webkit-touch-callout</code> so interactive chrome stays non-selectable while nested content text can opt back into selection." }
+    ]
+  },
+  { label: 'h3', id: 'section-15', content: "Glow tokens" },
+  {
+    label: 'table',
+    children: [
+    {
+      label: 'tr',
+      children: [
+      { label: 'th', content: "Token" },
+      { label: 'th', content: "Description" },
+      { label: 'th', content: "Default" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-glow-gradient</code>" },
+      { label: 'td', content: "Full <code>background-image</code> value; set <code>none</code> to keep only the dual-stage blur" },
+      { label: 'td', content: "Radial or directional scrim" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-glow-direction</code>" },
+      { label: 'td', content: "Shared gradient and blur-mask direction for directional modifiers" },
+      { label: 'td', content: "Modifier default (<code>to bottom</code> / <code>to top</code> / <code>to right</code> / <code>to left</code>)" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-glow-gradient-direction</code>" },
+      { label: 'td', content: "Overrides only the color scrim <code>linear-gradient</code> direction (takes precedence over <code>--wui-glow-direction</code>)" },
+      { label: 'td', content: "<code>--wui-glow-direction</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-glow-inset</code>" },
+      { label: 'td', content: "Inset of the glow layer relative to the host box" },
+      { label: 'td', content: "Outward by <code>--wui-glow-overhang</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-glow-color</code>" },
+      { label: 'td', content: "Starting color of the scrim" },
+      { label: 'td', content: "<code>--wui-color-page</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-glow-blur</code>" },
+      { label: 'td', content: "Primary <code>backdrop-filter</code> blur radius (outer feather follows at <code>0.35x</code>); set <code>0px</code> to disable blur" },
+      { label: 'td', content: "<code>8px</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-glow-overhang</code>" },
+      { label: 'td', content: "Distance the glow extends outside the host box" },
+      { label: 'td', content: "<code>28px</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-glow-fade</code>" },
+      { label: 'td', content: "Total blur fade length in directional mode (should be <code>>= --wui-glow-overhang</code>)" },
+      { label: 'td', content: "<code>56px</code>" }
+      ]
+    }
+    ]
+  },
+  { label: 'h2', id: 'section-16', content: "Additional exports" },
+  {
+    label: 'ul',
+    children: [
+    { label: 'li', content: "<strong><code>@greypan/web-ui/icons</code></strong>: Named built-in icon definitions and <code>iconGallery</code> metadata for use with <code>&lt;web-ui-icon></code>." },
+    { label: 'li', content: "<strong><code>@greypan/web-ui/expanding-field</code></strong>: Exports <code>bindExpandingField</code> for coordinating expand/collapse and focus teardown on toolbar search or filter fields." }
+    ]
+  },
+  { label: 'h2', id: 'section-17', content: "License" },
+  { label: 'p', content: "MIT" }
 ]
 
 export default meta

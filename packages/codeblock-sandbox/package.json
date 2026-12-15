@@ -49,11 +49,11 @@
     "./vite": {
       "types": "./dist/vite.d.mts",
       "import": "./dist/vite.mjs"
-    }
+    },
+    "./package.json": "./package.json"
   },
   "sideEffects": [
-    "./dist/*.mjs",
-    "./src/client/**"
+    "./dist/client.mjs"
   ],
   "publishConfig": {
     "access": "public",
@@ -65,8 +65,8 @@
     "dev": "vp pack --watch --clean=false"
   },
   "dependencies": {
-    "@greypan/js-kit": "workspace:*",
-    "@greypan/web-ui": "workspace:*"
+    "@greypan/js-kit": "workspace:^",
+    "@greypan/web-ui": "workspace:^"
   },
   "devDependencies": {
     "@greypan/md-to-meta": "workspace:*",
@@ -77,8 +77,8 @@
     "vite-plus": "catalog:"
   },
   "peerDependencies": {
-    "lit": "catalog:",
-    "vite": "catalog:"
+    "lit": "^3.0.0",
+    "vite": ">=5.0.0"
   },
   "peerDependenciesMeta": {
     "vite": {

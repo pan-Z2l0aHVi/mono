@@ -2,7 +2,7 @@ import { resolve, sep } from 'node:path'
 
 import { debounce } from '@greypan/js-kit'
 import type { UnpluginFactory } from 'unplugin'
-import type { ViteDevServer } from 'vite-plus'
+import type { ViteDevServer } from 'vite'
 import type { Compiler } from 'webpack'
 
 const DEFAULT_OUTPUT_DIR = 'dist'

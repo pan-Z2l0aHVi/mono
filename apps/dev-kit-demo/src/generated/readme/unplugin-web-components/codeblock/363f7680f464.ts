@@ -1,5 +1,6 @@
 // vite.config.ts
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
+import { defineConfig } from 'vite'
 
 export default defineConfig({
   plugins: [

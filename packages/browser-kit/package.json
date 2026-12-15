@@ -43,7 +43,8 @@
     "./*": {
       "types": "./dist/*/index.d.ts",
       "import": "./dist/*/index.js"
-    }
+    },
+    "./package.json": "./package.json"
   },
   "publishConfig": {
     "access": "public",
@@ -55,7 +56,7 @@
     "dev": "vp pack --watch --clean=false"
   },
   "dependencies": {
-    "@greypan/js-kit": "workspace:*",
+    "@greypan/js-kit": "workspace:^",
     "copy-to-clipboard": "catalog:",
     "nanoid": "catalog:"
   },
