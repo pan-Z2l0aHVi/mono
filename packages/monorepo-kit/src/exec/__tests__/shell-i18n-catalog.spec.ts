@@ -2,10 +2,11 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 import { it } from 'vite-plus/test'
 
-import { defineShellI18nCatalog, parsePo } from '../shell-i18n-catalog'
+import { defineShellI18nCatalog, extractionConfigSource, parsePo } from '../shell-i18n-catalog'
 
 // `app`、语种与 PO 目录都是装配期参数，测试自带一份；两端应用的真实取值写在各自的 `catalog.spec.ts`。
 // 链里会 spawn pnpm 跑 wuchale 抽取，env 显式给一份不依赖开发者 shell 的副本。
@@ -142,5 +143,126 @@ it('options drive locales and the PO directory', async () => {
     assert.match(await failure(check, root), /^i18n: ja 语料有 1 条空译文/)
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+// #, fuzzy 标记表示未人工确认的译文，门禁必须拒绝，避免半成品译文上线。
+it('parsePo and catalog check reject fuzzy entries', async () => {
+  const fuzzyPo = `${header}#, fuzzy, c-format\n${entry('已复制', 'Copied')}`
+  const parsed = parsePo(fuzzyPo)
+  assert.deepEqual(parsed.fuzzy, ['已复制'])
+
+  const root = fixture([['已复制', 'Copied']])
+  fs.writeFileSync(path.join(root, 'apps', 'react-web-ui-demo', 'src', 'locales', 'en.po'), fuzzyPo)
+  try {
+    assert.match(await failure(reactCatalog, root), /^i18n: 语料里有 1 条待确认（fuzzy）译文/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+// 占位符与富文本标签校验：拦截缺失/多余/标签错配，同时放行语序重排与复数单数省略 {0}。
+it('placeholder and rich-tag mismatch fails while reordering and singular omission pass', async () => {
+  const root = fixture([['共 {0} 项，来自 <0>{1}</0>', 'Total {0} items']])
+  try {
+    assert.match(await failure(reactCatalog, root), /^i18n: en 语料有 1 条译文占位符或富文本标签与源文不一致/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+
+  // 语序重排与复数单数形式省略 {0} 均合法：不应触发占位符报错（仅因无 wuchale.config.js 停在后续抽取步）。
+  const okRoot = fixture([['{0} 个文件在 <0>{1}</0>', 'In <0>{1}</0>: {0} files']])
+  const locales = path.join(okRoot, 'apps', 'react-web-ui-demo', 'src', 'locales')
+  fs.appendFileSync(
+    path.join(locales, 'zh-CN.po'),
+    pluralEntry('{0} 个文件', '{0} 个文件', ['{0} 个文件', '{0} 个文件'])
+  )
+  fs.appendFileSync(path.join(locales, 'en.po'), pluralEntry('{0} 个文件', '{0} 个文件', ['One file', '{0} files']))
+  try {
+    const error = await failure(reactCatalog, okRoot)
+    assert.doesNotMatch(error, /占位符或富文本标签/)
+  } finally {
+    fs.rmSync(okRoot, { recursive: true, force: true })
+  }
+})
+
+// extractionConfigSource 生成 file:// URL 与多 adapter 遍历逻辑，兼容 string / string[] / object 三种 files 写法。
+it('extractionConfigSource uses file URLs and normalizes adapter.files shorthands', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'shell-i18n-config-'))
+  try {
+    const wuchaleDist = path.join(root, 'node_modules', 'wuchale', 'dist')
+    fs.mkdirSync(wuchaleDist, { recursive: true })
+    fs.writeFileSync(
+      path.join(wuchaleDist, 'index.js'),
+      'export const pofile = opts => ({ kind: "pofile", ...opts })\n'
+    )
+    fs.writeFileSync(
+      path.join(root, 'wuchale.config.js'),
+      `export default {
+  adapters: {
+    str: { files: 'src/**/*.vue' },
+    arr: { files: ['./src/**/*.ts', 'src/**/*.tsx'] },
+    obj: { files: { include: 'src/**/*.js', ignore: ['src/**/*.spec.js'] } }
+  }
+}\n`
+    )
+    const outDir = path.join(root, 'out')
+    const source = extractionConfigSource(root, outDir)
+    assert.match(source, /import base from "file:\/\//)
+    assert.match(source, /import \{ pofile \} from "file:\/\//)
+    assert.match(source, /Object\.entries\(base\.adapters \?\? \{\}\)/)
+
+    const configFile = path.join(root, 'generated.mjs')
+    fs.writeFileSync(configFile, source)
+    const loaded = (await import(pathToFileURL(configFile).href)).default
+    const rootPosix = root.replaceAll('\\', '/')
+    assert.deepEqual(loaded.adapters.str.files, { include: [`${rootPosix}/src/**/*.vue`], ignore: [] })
+    assert.deepEqual(loaded.adapters.arr.files, {
+      include: [`${rootPosix}/src/**/*.ts`, `${rootPosix}/src/**/*.tsx`],
+      ignore: []
+    })
+    assert.deepEqual(loaded.adapters.obj.files, {
+      include: [`${rootPosix}/src/**/*.js`],
+      ignore: [`${rootPosix}/src/**/*.spec.js`]
+    })
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+// 无空行分隔的相邻条目出现 #, fuzzy 时，只标记下一条而非误伤上一条。
+it('parsePo attaches #, fuzzy to the following entry even without a blank line', () => {
+  const po = `${header}msgid "旧条目"\nmsgstr "Old"\n#, fuzzy\nmsgid "新条目"\nmsgstr "New"\n`
+  const parsed = parsePo(po)
+  assert.deepEqual(parsed.fuzzy, ['新条目'])
+})
+
+// 复数单数仅允许省略 {0}，漏掉 {1}、重复 {0} 或 nplurals=1 漏掉 {0} 均应拦截。
+it('plural placeholder check rejects missing {1}, duplicated {0}, and nplurals=1 omission', async () => {
+  const cases: Array<{ zh: string; en: string }> = [
+    {
+      zh: `${header}${pluralEntry('{0} 个文件在 {1}', '{0} 个文件在 {1}', ['{0} 个文件在 {1}', '{0} 个文件在 {1}'])}`,
+      en: `${header}${pluralEntry('{0} 个文件在 {1}', '{0} 个文件在 {1}', ['One file', '{0} files in {1}'])}`
+    },
+    {
+      zh: `${header}${pluralEntry('{0} 个文件', '{0} 个文件', ['{0} 个文件', '{0} 个文件'])}`,
+      en: `${header}${pluralEntry('{0} 个文件', '{0} 个文件', ['{0} {0} file', '{0} files'])}`
+    },
+    {
+      zh: `${header.replace('nplurals=2; plural=(n != 1);', 'nplurals=1; plural=0;')}${pluralEntry('{0} 个文件', '{0} 个文件', ['{0} 个文件'])}`,
+      en: `${header.replace('nplurals=2; plural=(n != 1);', 'nplurals=1; plural=0;')}${pluralEntry('{0} 个文件', '{0} 个文件', ['Some files'])}`
+    }
+  ]
+
+  for (const { zh, en } of cases) {
+    const root = fixture([])
+    const locales = path.join(root, 'apps', 'react-web-ui-demo', 'src', 'locales')
+    fs.writeFileSync(path.join(locales, 'zh-CN.po'), zh)
+    fs.writeFileSync(path.join(locales, 'en.po'), en)
+    try {
+      assert.match(await failure(reactCatalog, root), /^i18n: en 语料有 1 条译文占位符或富文本标签与源文不一致/)
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+    }
   }
 })

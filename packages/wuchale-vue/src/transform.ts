@@ -126,6 +126,7 @@ const deniedAttributes = new Set([
   'popovertargetaction'
 ])
 const ignoredElements = new Set(['script', 'style', 'code', 'pre', 'textarea'])
+const rawContentDirectives = new Set(['html', 'text'])
 
 // 显式登记优先于 denylist，让消费者能放开组件上同名的数据属性。
 function isTranslatableAttribute(name: string, tag: string, componentAttributes: Record<string, string[]>) {
@@ -445,18 +446,53 @@ export function transformVue(
     }
   }
 
+  const isTranslatableText = (raw: string, path: Scope[]): boolean => {
+    const { body } = textParts(raw)
+    if (!body) return false
+    return heuristic({ body, path, placeholders: [], type: 'message' }, filename) === 'message'
+  }
+  const containsTranslatableContent = (node: TemplateChildNode, parents: Scope[]): boolean => {
+    if (node.type === NodeTypes.TEXT) return isTranslatableText(node.content, parents)
+    if (node.type !== NodeTypes.ELEMENT) return false
+    const path: Scope[] = [...parents, { type: 'element', name: node.tag }]
+    for (const prop of node.props) {
+      if (
+        prop.type === NodeTypes.ATTRIBUTE &&
+        isTranslatableAttribute(prop.name, node.tag, componentAttributes) &&
+        prop.value &&
+        isTranslatableText(prop.value.content, [...path, { type: 'attribute', name: prop.name }])
+      ) {
+        return true
+      }
+      if (
+        prop.type === NodeTypes.DIRECTIVE &&
+        rawContentDirectives.has(prop.name) &&
+        prop.exp?.type === NodeTypes.SIMPLE_EXPRESSION
+      ) {
+        const rawExp = prop.exp.content.trim()
+        const quoted = rawExp.match(/^(['"`])([\s\S]*)\1$/)
+        if (quoted && isTranslatableText(quoted[2], path)) return true
+      }
+    }
+    return node.children.some(child => containsTranslatableContent(child, path))
+  }
+
   const visit = (node: TemplateChildNode, parents: Scope[]) => {
     if (node.type !== NodeTypes.ELEMENT) return
     if (
       hasVPre(node, content) ||
       ignoredElements.has(node.tag) ||
-      node.props.some(prop => prop.type === NodeTypes.DIRECTIVE && ['html', 'text'].includes(prop.name))
+      node.props.some(prop => prop.type === NodeTypes.DIRECTIVE && rawContentDirectives.has(prop.name))
     ) {
-      report('unsupported-template', '跳过 v-pre、原始内容或保留空白的元素。', node.loc)
+      if (containsTranslatableContent(node, parents)) {
+        report('unsupported-template', '跳过 v-pre、原始内容或保留空白的元素。', node.loc)
+      }
       return
     }
     if (node.ns !== 0) {
-      report('unsupported-template', '非 HTML 元素暂不转换。', node.loc)
+      if (containsTranslatableContent(node, parents)) {
+        report('unsupported-template', '非 HTML 元素暂不转换。', node.loc)
+      }
       return
     }
     const path: Scope[] = [...parents, { type: 'element', name: node.tag }]
@@ -513,7 +549,7 @@ export function transformVue(
       )
       if (!sentence) {
         properties(node, path)
-        if (!hasText) {
+        if (!compactFlow.some(child => child.type === NodeTypes.TEXT && isTranslatableText(child.content, path))) {
           visitFlowChildren(compactFlow, path)
           return
         }

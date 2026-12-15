@@ -415,25 +415,6 @@ msgid "精选组件"
 msgstr "Featured components"
 
 #: src/components/root/index.tsx
-#: src/components/root/index.tsx
-msgid "Home"
-msgstr "Home"
-
-#: src/components/root/index.tsx
-#: src/components/root/index.tsx
-msgid "Components"
-msgstr "Components"
-
-#: src/components/root/index.tsx
-msgid "Page Not Found"
-msgstr "Page Not Found"
-
-#. 0: baseTitle
-#: src/components/root/index.tsx
-msgid "{0} · Web UI (React)"
-msgstr "{0} · Web UI (React)"
-
-#: src/components/root/index.tsx
 msgid "Web UI React 19 · 查看更新日志 →"
 msgstr "Web UI for React 19 · View changelog →"
 
@@ -480,71 +461,12 @@ msgid "禁用多行"
 msgstr "Disabled textarea"
 
 #: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-msgid "React"
-msgstr "React"
-
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-msgid "Vue"
-msgstr "Vue"
-
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-msgid "Lit"
-msgstr "Lit"
-
-#: src/components/components-overview/index.tsx
 msgid "选择框架"
 msgstr "Select framework"
 
 #: src/components/components-overview/index.tsx
 msgid "禁用选择"
 msgstr "Disabled select"
-
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-msgid "TypeScript"
-msgstr "TypeScript"
-
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-msgid "Tailwind CSS"
-msgstr "Tailwind CSS"
-
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-msgid "Turborepo"
-msgstr "Turborepo"
 
 #: src/components/components-overview/index.tsx
 #: src/components/components-overview/index.tsx
@@ -618,15 +540,6 @@ msgstr "Editable text"
 #: src/components/components-overview/index.tsx
 msgid "重播线条动画"
 msgstr "Replay line animation"
-
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-msgid "Grey"
-msgstr "Grey"
-
-#: src/components/components-overview/index.tsx
-msgid "Web UI"
-msgstr "Web UI"
 
 #: src/components/components-overview/index.tsx
 msgid "消息"
@@ -745,10 +658,6 @@ msgstr "Gallery"
 #: src/components/components-overview/index.tsx
 msgid "视图切换"
 msgstr "View switcher"
-
-#: src/components/components-overview/index.tsx
-msgid "Grey Pan"
-msgstr "Grey Pan"
 
 #: src/components/components-overview/index.tsx
 msgid "进度 68%"
@@ -928,22 +837,8 @@ msgid "打开"
 msgstr "Open"
 
 #: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-msgid "⌘O"
-msgstr "⌘O"
-
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-msgid "⌘C"
-msgstr "⌘C"
-
-#: src/components/components-overview/index.tsx
 msgid "粘贴"
 msgstr "Paste"
-
-#: src/components/components-overview/index.tsx
-msgid "⌘V"
-msgstr "⌘V"
 
 #: src/components/components-overview/index.tsx
 #: src/components/components-overview/index.tsx
