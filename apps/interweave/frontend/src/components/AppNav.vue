@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ciSettingsFuture, lucideGalleryVerticalEnd, vadivamGalaxy, withiconsShapes } from '@greypan/web-ui/icons'
+import { ciSettingsFuture, lucideGalleryVerticalEnd, lucideGraphStar, withiconsShapes } from '@greypan/web-ui/icons'
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -25,7 +25,7 @@ const navItems = computed(
     [
       { key: 'library', label: '资源库', path: '/library', icon: withiconsShapes },
       { key: 'gallery', label: '相册', path: '/gallery', icon: lucideGalleryVerticalEnd },
-      { key: 'map', label: '图谱', path: '/map', icon: vadivamGalaxy }
+      { key: 'map', label: '图谱', path: '/map', icon: lucideGraphStar }
     ] as const
 )
 

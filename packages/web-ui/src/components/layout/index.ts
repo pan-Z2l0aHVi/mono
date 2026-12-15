@@ -113,6 +113,17 @@ export class WebUiLayout extends LitElement {
   @property({ type: Boolean, attribute: 'mobile-header-full-width', reflect: true })
   mobileHeaderFullWidth = false
 
+  /**
+   * 桌面端悬浮侧边栏模式（仅在桌面端且未设置 `no-sidebar` 时生效）。
+   *
+   * 开启后，侧边栏脱离主文档流悬浮于主内容区上方，`main` 铺满全宽（适合地图、画板、全出血媒体视图）；
+   * `header` 与 `footer` 自动通过 `margin-left` 避让侧边栏宽度，并通过只读 CSS 变量
+   * `--wui-layout-sidebar-inset` 向外部子树暴露当前侵入宽度（非生效态恒为 `0px`）。
+   * 移动端仍由 `web-ui-drawer` 承接，`no-sidebar` 置位时不生效。
+   */
+  @property({ type: Boolean, attribute: 'sidebar-overlay', reflect: true })
+  sidebarOverlay = false
+
   /** 内置无障碍名的成组覆盖；未提供的 key 回退内置英文文案（见 ADR-0003）。 */
   @property({ attribute: false }) ariaLabels?: LayoutAriaLabels
 
@@ -174,11 +185,30 @@ export class WebUiLayout extends LitElement {
   // 拖拽中的临时宽度；由 render 的 styleMap 统一写入，避免与 Lit 样式管理竞争。
   @state() private _resizeWidth: string | null = null
 
+  // 拖拽调宽状态与模式切换瞬态抑过渡标记；同步挂到 .layout-body 供 header/footer 消费。
+  @state() private _isResizing = false
+  @state() private _suppressOverlayTransition = false
+
+  private _hasComputedOverlayState = false
+  private _wasOverlayActive = false
+  private _sidebarInsetCss = '0px'
+  private _overlayTransitionRaf1: number | null = null
+  private _overlayTransitionRaf2: number | null = null
+
   private readonly _sidebarResizer = new SidebarResizer({
     host: this,
     getAside: () => this.renderRoot.querySelector('aside'),
     onResizeWidthChange: width => {
       this._resizeWidth = width
+    },
+    onResizingChange: resizing => {
+      const wasResizing = this._isResizing
+      this._isResizing = resizing
+      // 拖拽释放瞬间由受控宿主（Vue/React 等）异步回写 sidebarWidth；
+      // 跨帧抑制 header/footer 过渡，避免回写落地前出现向旧宽度的回弹闪动。
+      if (wasResizing && !resizing && this._wasOverlayActive) {
+        this._triggerSuppressOverlayTransition()
+      }
     },
     onWidthCommit: width => {
       this.dispatchEvent(
@@ -213,6 +243,32 @@ export class WebUiLayout extends LitElement {
   override disconnectedCallback() {
     super.disconnectedCallback()
     this._sidebarResizer.reset()
+    this._cancelSuppressOverlayTransition()
+    this._suppressOverlayTransition = false
+  }
+
+  private _cancelSuppressOverlayTransition() {
+    if (this._overlayTransitionRaf1 !== null) {
+      cancelAnimationFrame(this._overlayTransitionRaf1)
+      this._overlayTransitionRaf1 = null
+    }
+    if (this._overlayTransitionRaf2 !== null) {
+      cancelAnimationFrame(this._overlayTransitionRaf2)
+      this._overlayTransitionRaf2 = null
+    }
+  }
+
+  private _triggerSuppressOverlayTransition() {
+    this._cancelSuppressOverlayTransition()
+    this._suppressOverlayTransition = true
+    // 双帧 rAF 确保带 .no-overlay-transition 的一帧先完成样式提交与绘制，再恢复过渡。
+    this._overlayTransitionRaf1 = requestAnimationFrame(() => {
+      this._overlayTransitionRaf1 = null
+      this._overlayTransitionRaf2 = requestAnimationFrame(() => {
+        this._overlayTransitionRaf2 = null
+        this._suppressOverlayTransition = false
+      })
+    })
   }
 
   override firstUpdated() {
@@ -245,6 +301,26 @@ export class WebUiLayout extends LitElement {
     super.willUpdate(changed)
     if ((changed.has('noSidebar') && this.noSidebar) || (changed.has('mobile') && this.mobile))
       this._sidebarResizer.reset()
+
+    const isOverlayActive = this.sidebarOverlay && !this.mobile && !this.noSidebar
+    if (this._hasComputedOverlayState && this._wasOverlayActive !== isOverlayActive) {
+      this._triggerSuppressOverlayTransition()
+    }
+    this._wasOverlayActive = isOverlayActive
+    this._hasComputedOverlayState = true
+
+    const inset = isOverlayActive
+      ? (() => {
+          const raw = (this._resizeWidth ?? (this.sidebarCollapsed ? this.collapsedWidth : this.sidebarWidth)).trim()
+          const fallback = this.sidebarCollapsed ? '60px' : '240px'
+          return `min(50vw, ${raw || fallback})`
+        })()
+      : '0px'
+
+    if (this._sidebarInsetCss !== inset || !this.style.getPropertyValue('--wui-layout-sidebar-inset')) {
+      this._sidebarInsetCss = inset
+      this.style.setProperty('--wui-layout-sidebar-inset', inset)
+    }
   }
 
   override render() {
@@ -310,7 +386,16 @@ export class WebUiLayout extends LitElement {
     this._sidebarResizer.recordRenderedAria(resizeAria)
 
     const desktopLayout = html`
-      <div class="layout-body">
+      <div
+        class="${classMap({
+          'layout-body': true,
+          'is-resizing': this._isResizing,
+          'no-overlay-transition': this._suppressOverlayTransition
+        })}"
+        style="${styleMap({
+          '--wui-internal-layout-sidebar-inset': this._sidebarInsetCss
+        })}"
+      >
         <div class="sidebar-wrapper">
           <aside
             class="${classMap({

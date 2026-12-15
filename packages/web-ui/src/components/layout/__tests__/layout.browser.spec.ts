@@ -1257,4 +1257,209 @@ describe('WebUiLayout 组件（浏览器）', () => {
       wrapper.remove()
     })
   })
+  describe('sidebar-overlay（桌面悬浮侧边栏）', () => {
+    function createOverlayLayout(
+      slots: {
+        banner?: string
+        header?: string
+        tabbar?: string
+        content?: string
+      } = {}
+    ): WebUiLayout {
+      const layout = document.createElement('web-ui-layout')
+      layout.innerHTML = `
+        ${slots.banner ? `<div slot="banner">${slots.banner}</div>` : ''}
+        <div slot="header">${slots.header ?? '<div style="height:48px">Header</div>'}</div>
+        <div slot="sidebar" style="height:100%">Sidebar</div>
+        ${slots.content ?? '<div id="bleed-canvas" style="width:100%;height:100vh">Canvas</div>'}
+        ${slots.tabbar ? `<div slot="tabbar">${slots.tabbar}</div>` : ''}
+      `
+      document.body.append(layout)
+      return layout
+    }
+
+    it('开启后 main 全出血铺满宽度，header/footer 用 margin-left 避让，且外圈 8px 缝隙点击穿透到 main', async () => {
+      await setViewport(DESKTOP_VIEWPORT.width, DESKTOP_VIEWPORT.height)
+      const layout = createOverlayLayout({
+        content: '<div id="bleed-canvas" style="margin-top:-48px;width:100%;height:100vh">canvas</div>',
+        header: '<div style="height:48px">header</div>',
+        tabbar: '<div style="height:40px">tabbar</div>'
+      })
+      layout.sidebarOverlay = true
+      layout.headerGlow = true
+      layout.sidebarWidth = '240px'
+      await layout.updateComplete
+      await waitForFrame()
+
+      const layoutRect = layout.getBoundingClientRect()
+      const aside = query(layout.shadowRoot, 'aside')
+      const main = query(layout.shadowRoot, 'main')
+      const header = query(layout.shadowRoot, 'header')
+      const footer = query(layout.shadowRoot, 'footer')
+
+      const asideRect = aside.getBoundingClientRect()
+      const mainRect = main.getBoundingClientRect()
+      const headerRect = header.getBoundingClientRect()
+      const footerRect = footer.getBoundingClientRect()
+
+      // main 铺满整个 layout 宽度并与 aside 重叠
+      expect(mainRect.left).toBeCloseTo(layoutRect.left, 0)
+      expect(mainRect.width).toBeCloseTo(layoutRect.width, 0)
+      expect(asideRect.width).toBeCloseTo(240, 0)
+
+      // header 与 footer 从侧边栏右缘起算（margin-left 避让，不覆盖 [0, inset]）
+      expect(headerRect.left).toBeCloseTo(asideRect.right, 0)
+      expect(footerRect.left).toBeCloseTo(asideRect.right, 0)
+
+      // 公开只读输出变量与 50vw 钳制
+      expect(layout.style.getPropertyValue('--wui-layout-sidebar-inset').trim()).toBe('min(50vw, 240px)')
+
+      // 侧边栏外圈左上角 4px 处（在 8px padding 缝隙内，且处于 headerHeight 范围内）应穿透命中底层 main 内容
+      const hitAtOuterGap = document.elementFromPoint(layoutRect.left + 4, layoutRect.top + 4)
+      expect(hitAtOuterGap?.id).toBe('bleed-canvas')
+
+      // 卡片本体内部仍正常接收指针事件，不穿透
+      const hitAtPanel = document.elementFromPoint(layoutRect.left + 40, layoutRect.top + 40)
+      expect(hitAtPanel?.id).not.toBe('bleed-canvas')
+    })
+
+    it('折叠、拖拽调宽与 50vw 钳制同步更新 header/footer 避让，且拖拽期与模式翻转均无过渡滞后', async () => {
+      await setViewport(800, 600)
+      const layout = createOverlayLayout({
+        content: '<div style="height:600px">canvas</div>',
+        header: '<div style="height:48px">header</div>'
+      })
+      layout.sidebarOverlay = true
+      layout.sidebarResizable = true
+      layout.sidebarWidth = '500px'
+      layout.collapsedWidth = '60px'
+      await layout.updateComplete
+      await waitForFrame()
+
+      const header = query(layout.shadowRoot, 'header')
+      const aside = query(layout.shadowRoot, 'aside')
+      const body = query(layout.shadowRoot, '.layout-body')
+
+      // 500px > 50vw(400px)：aside 与 header 左边距均被钳制到 400px
+      expect(aside.getBoundingClientRect().width).toBeCloseTo(400, 0)
+      expect(header.getBoundingClientRect().left).toBeCloseTo(400, 0)
+
+      // 拖拽期间 .layout-body.is-resizing 禁用 header 过渡并实时同步 inset
+      layout.sidebarWidth = '240px'
+      await layout.updateComplete
+      await waitForAnimationsToFinish(aside)
+      const handle = query(layout.shadowRoot, '.sidebar-resize-handle')
+      handle.dispatchEvent(
+        new PointerEvent('pointerdown', { clientX: 0, pointerId: 1, isPrimary: true, bubbles: true })
+      )
+      await layout.updateComplete
+      expect(body.classList.contains('is-resizing')).toBe(true)
+      expect(getComputedStyle(header).transitionDuration).toBe('0s')
+
+      handle.dispatchEvent(
+        new PointerEvent('pointermove', { clientX: 60, pointerId: 1, isPrimary: true, bubbles: true })
+      )
+      await layout.updateComplete
+      expect(layout.style.getPropertyValue('--wui-layout-sidebar-inset').trim()).toBe('min(50vw, 300px)')
+
+      handle.dispatchEvent(new PointerEvent('pointerup', { clientX: 60, pointerId: 1, isPrimary: true, bubbles: true }))
+      await layout.updateComplete
+      // 释放瞬间仍由双帧抑过渡保护，避免受控异步回写期间产生回弹过渡
+      expect(body.classList.contains('no-overlay-transition')).toBe(true)
+      expect(getComputedStyle(header).transitionDuration).toBe('0s')
+      await waitForFrame()
+      await waitForFrame()
+      await layout.updateComplete
+      expect(body.classList.contains('no-overlay-transition')).toBe(false)
+
+      // 折叠后 inset 切换为 collapsedWidth
+      layout.sidebarCollapsed = true
+      await layout.updateComplete
+      expect(layout.style.getPropertyValue('--wui-layout-sidebar-inset').trim()).toBe('min(50vw, 60px)')
+    })
+
+    it('mobile、no-sidebar 与动态翻转 sidebar-overlay 正确短路并双帧抑制过渡跳动', async () => {
+      await setViewport(DESKTOP_VIEWPORT.width, DESKTOP_VIEWPORT.height)
+      const layout = createOverlayLayout({
+        content: '<div style="height:600px">canvas</div>',
+        header: '<div style="height:48px">header</div>'
+      })
+      layout.sidebarWidth = '240px'
+      await layout.updateComplete
+      await waitForFrame()
+
+      // 非 overlay 时 inset 恒为 0px
+      expect(layout.style.getPropertyValue('--wui-layout-sidebar-inset').trim()).toBe('0px')
+
+      // 动态开启 sidebar-overlay：触发双帧抑过渡
+      layout.sidebarOverlay = true
+      await layout.updateComplete
+      const body = query(layout.shadowRoot, '.layout-body')
+      const header = query(layout.shadowRoot, 'header')
+      expect(body.classList.contains('no-overlay-transition')).toBe(true)
+      expect(getComputedStyle(header).transitionDuration).toBe('0s')
+      await waitForFrame()
+      await waitForFrame()
+      await layout.updateComplete
+      expect(body.classList.contains('no-overlay-transition')).toBe(false)
+
+      // 切到 mobile：inset 归零，原有 Drawer 正常
+      layout.mobile = true
+      await layout.updateComplete
+      expect(layout.style.getPropertyValue('--wui-layout-sidebar-inset').trim()).toBe('0px')
+
+      // 从 mobile 切回桌面：再次触发抑过渡，避免 header 单独滑跳
+      layout.mobile = false
+      await layout.updateComplete
+      expect(query(layout.shadowRoot, '.layout-body').classList.contains('no-overlay-transition')).toBe(true)
+      await waitForFrame()
+      await waitForFrame()
+      await layout.updateComplete
+
+      // no-sidebar 短路：inset 归零
+      layout.noSidebar = true
+      await layout.updateComplete
+      expect(layout.style.getPropertyValue('--wui-layout-sidebar-inset').trim()).toBe('0px')
+    })
+
+    it('存在 banner 时保持 sticky 缩高联动，不遮挡 banner', async () => {
+      await setViewport(DESKTOP_VIEWPORT.width, 600)
+      const layout = createOverlayLayout({
+        banner: '<div style="height:80px">banner</div>',
+        content: '<div style="height:1600px">tall content</div>',
+        header: '<div style="height:48px">header</div>'
+      })
+      layout.sidebarOverlay = true
+      await layout.updateComplete
+      await waitForFrame()
+      await waitForFrame()
+
+      const aside = query(layout.shadowRoot, 'aside')
+      const initialHeight = aside.getBoundingClientRect().height
+      expect(initialHeight).toBeLessThan(600)
+
+      await scrollWindowTo(200)
+      await waitForFrame()
+      await waitForFrame()
+      expect(aside.getBoundingClientRect().height).toBeGreaterThan(initialHeight)
+    })
+
+    it('在抑过渡窗口内断连重连后清除 no-overlay-transition，不永久锁死过渡', async () => {
+      await setViewport(DESKTOP_VIEWPORT.width, DESKTOP_VIEWPORT.height)
+      const layout = createOverlayLayout()
+      await layout.updateComplete
+
+      layout.sidebarOverlay = true
+      await layout.updateComplete
+      const body = query(layout.shadowRoot, '.layout-body')
+      expect(body.classList.contains('no-overlay-transition')).toBe(true)
+
+      const parent = layout.parentElement!
+      layout.remove()
+      parent.append(layout)
+      await layout.updateComplete
+
+      expect(body.classList.contains('no-overlay-transition')).toBe(false)
+    })
+  })
 })

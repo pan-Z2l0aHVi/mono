@@ -15,7 +15,7 @@ import type { WebUiEvent, WebUiLayout, WebUiSelect } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui/components/toast'
 import {
   icOutlineMotionPhotosOff,
-  lucideContrast,
+  lucideSunMoon,
   lucideLanguages,
   lucideMoon,
   lucideSun,
@@ -303,7 +303,7 @@ onUnmounted(() => {
                 <web-ui-icon
                   slot="trigger"
                   :icon="
-                    themeAppearance === 'light' ? lucideSun : themeAppearance === 'dark' ? lucideMoon : lucideContrast
+                    themeAppearance === 'light' ? lucideSun : themeAppearance === 'dark' ? lucideMoon : lucideSunMoon
                   "
                   :size="18"
                 ></web-ui-icon>

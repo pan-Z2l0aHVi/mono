@@ -4,7 +4,7 @@ import { setViewport } from '@greypan/doc-demo-kit/testing/viewport'
 import type { WebUiIcon, WebUiTheme, WebUiToast, WebUiButton, WebUiSelect } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui/components/toast'
 import {
-  lucideContrast,
+  lucideSunMoon,
   lucideLanguages,
   lucideMoon,
   lucideSun,
@@ -582,7 +582,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     await pick('Global motion', 'system')
     expect(iconOf('Global motion')?.icon).toBe(materialSymbolsMotionPhotosAutoOutlineRounded)
 
-    expect(iconOf('Global theme')?.icon).toBe(lucideContrast)
+    expect(iconOf('Global theme')?.icon).toBe(lucideSunMoon)
     expect(iconOf('Global language')?.icon).toBe(lucideLanguages)
 
     await pick('Global theme', 'dark')
@@ -592,7 +592,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     expect(iconOf('Global theme')?.icon).toBe(lucideSun)
 
     await pick('Global theme', 'system')
-    expect(iconOf('Global theme')?.icon).toBe(lucideContrast)
+    expect(iconOf('Global theme')?.icon).toBe(lucideSunMoon)
   })
 
   it('320px 下搜索和全局选择器留在视口内，page 不产生横向滚动', async () => {

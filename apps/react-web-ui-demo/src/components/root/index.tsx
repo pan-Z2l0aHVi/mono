@@ -21,7 +21,7 @@ import { toast } from '@greypan/web-ui/components/toast'
 import {
   icOutlineMotionPhotosOff,
   lucideChevronRight,
-  lucideContrast,
+  lucideSunMoon,
   lucideLanguages,
   lucideMoon,
   lucideSun,
@@ -476,7 +476,7 @@ export function Root() {
                           ? lucideSun
                           : themeAppearance === 'dark'
                             ? lucideMoon
-                            : lucideContrast
+                            : lucideSunMoon
                       }
                       size={18}
                     ></web-ui-icon>

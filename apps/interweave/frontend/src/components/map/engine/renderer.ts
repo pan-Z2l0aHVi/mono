@@ -6,7 +6,14 @@ import {
   selectThumbnailSizeTier
 } from '@/components/library/thumbnail'
 
-import { computeMinZoom, resolveLodTier, worldToScreen } from './camera'
+import {
+  applyLeftInsetToCameraX,
+  computeMinZoom,
+  DEFAULT_FIT_PADDING,
+  normalizeLeftInset,
+  resolveLodTier,
+  worldToScreen
+} from './camera'
 import { evaluateUniversePositions, resolveTargetWorldPosition } from './kinematics'
 import { getKindColorSpec, getNodeColorSpec, MAP_PALETTES } from './palette'
 import { easeOutCubic, stepLinearProgress, stepSpring, type SpringState } from './spring'
@@ -104,6 +111,7 @@ export interface MapCanvasRendererApi {
   setTheme: (theme: MapTheme) => void
   setState: (next: UniverseVisualState) => void
   resize: (width: number, height: number, dpr?: number) => void
+  setLeftInset: (px: number) => void
   getCamera: () => CameraState
   getViewport: () => ViewportSize
   getMinZoom: () => number
@@ -228,6 +236,7 @@ export const defineMapCanvasRenderer = () =>
 
     let theme: MapTheme = options.theme
     let viewport: ViewportSize = { width: 0, height: 0 }
+    let leftInset = 0
     let dpr = 1
     let camera: CameraState = { x: 0, y: 0, zoom: 0.5 }
     let currentLod: LodTier = 'meso'
@@ -376,8 +385,15 @@ export const defineMapCanvasRenderer = () =>
       return { ...viewport }
     }
 
+    function setLeftInset(px: number): void {
+      const next = normalizeLeftInset(px)
+      if (next === leftInset) return
+      leftInset = next
+      requestFrame()
+    }
+
     function getMinZoom(): number {
-      return computeMinZoom(state.universe.bounds, viewport)
+      return computeMinZoom(state.universe.bounds, viewport, DEFAULT_FIT_PADDING, leftInset)
     }
 
     function getPositions(): EvaluatedUniversePositions {
@@ -514,7 +530,7 @@ export const defineMapCanvasRenderer = () =>
         if (flyToTrackTarget) {
           const liveTarget = resolveTargetWorldPosition(flyToTrackTarget, lastPositions)
           if (liveTarget) {
-            cameraSprings.x.target = liveTarget.x
+            cameraSprings.x.target = applyLeftInsetToCameraX(liveTarget.x, cameraSprings.zoom.target, leftInset)
             cameraSprings.y.target = liveTarget.y
           }
         }
@@ -1454,6 +1470,7 @@ export const defineMapCanvasRenderer = () =>
       setTheme,
       setState,
       resize,
+      setLeftInset,
       getCamera,
       getViewport,
       getMinZoom,

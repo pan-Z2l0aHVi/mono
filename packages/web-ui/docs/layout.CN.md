@@ -2,7 +2,7 @@
 
 [English](./layout.md) | 简体中文
 
-响应式页面布局：可选全宽横幅、桌面端可折叠侧边栏，应用将 `mobile` 设为 `true` 时使用抽屉。设置 `no-sidebar` 可去掉整块侧边栏，只保留内容布局。页面本身滚动；横幅滚出后，桌面端侧边栏和头部固定在视口内。
+响应式页面布局：可选全宽横幅、桌面端可折叠侧边栏，应用将 `mobile` 设为 `true` 时使用抽屉。设置 `no-sidebar` 可去掉整块侧边栏，只保留内容布局；设置 `sidebar-overlay` 可让桌面端侧边栏悬浮在全幅内容（如地图、画布、媒体视图）之上，并自动偏移 `header` 与 `footer`。页面本身滚动；横幅滚出后，桌面端侧边栏和头部固定在视口内。
 
 ## 示例
 
@@ -342,6 +342,148 @@ const open = ref(false)
 </script>
 ```
 
+### 悬浮侧边栏
+
+开启 `sidebar-overlay` 后，桌面端侧边栏悬浮于全幅内容列之上，不再切分独立侧栏轨道，消除侧边栏外边距与内容背景之间的视觉割裂。侧边栏外围留白保持点击穿透（`pointer-events: none`），同时 `header` 与 `footer` 自动按当前侧边栏宽度向右避让。
+
+组件会在宿主上维护只读 CSS 变量 `--wui-layout-sidebar-inset`，供内容子树继承以做视觉居中或控件避让。在 `mobile` 或 `no-sidebar` 模式下，`sidebar-overlay` 不生效且 `--wui-layout-sidebar-inset` 恒为 `0px`。
+
+```tsx
+import { useState } from 'react'
+
+export default function Demo() {
+  const [overlay, setOverlay] = useState(true)
+  const [collapsed, setCollapsed] = useState(false)
+  const [width, setWidth] = useState('220px')
+  const [open, setOpen] = useState(false)
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="h-[420px] overflow-auto rounded-lg border border-(--wui-color-border) [--wui-layout-viewport-height:420px]">
+        <web-ui-layout
+          header-glow
+          sidebar-collapsible
+          sidebar-resizable
+          sidebar-min-width="160px"
+          sidebar-max-width="320px"
+          sidebarOverlay={overlay}
+          sidebarCollapsed={collapsed}
+          sidebarWidth={width}
+          sidebarOpen={open}
+          onsidebar-collapsed-change={event => setCollapsed(event.detail.collapsed)}
+          onsidebar-width-change={event => setWidth(event.detail.width)}
+          onsidebar-open-change={event => setOpen(event.detail.open)}
+        >
+          <div slot="header" className="flex items-center justify-between px-4 py-2 text-sm font-medium">
+            <span>头部（自动避让）</span>
+            <span className="text-xs text-(--wui-color-text-secondary)">
+              {overlay ? 'sidebar-overlay' : '标准分栏'}
+            </span>
+          </div>
+          <nav slot="sidebar" className="flex h-full min-h-0 flex-col gap-1 overflow-y-auto p-2">
+            <span className="truncate rounded-md p-2 text-sm">画布</span>
+            <span className="truncate rounded-md p-2 text-sm">图层</span>
+            <span className="truncate rounded-md p-2 text-sm">节点</span>
+          </nav>
+          <div
+            className="flex min-h-[380px] items-center justify-center p-6"
+            style={{
+              paddingLeft: 'calc(var(--wui-layout-sidebar-inset, 0px) + 24px)',
+              backgroundImage:
+                'radial-gradient(circle at 20% 25%, color-mix(in srgb, var(--wui-color-accent) 22%, transparent), transparent 55%), radial-gradient(color-mix(in srgb, var(--wui-color-border) 80%, transparent) 1px, transparent 1px)',
+              backgroundSize: '100% 100%, 20px 20px'
+            }}
+          >
+            <div className="max-w-xs rounded-xl border border-(--wui-color-border) bg-(--wui-color-surface)/90 p-4 text-center shadow-sm backdrop-blur-md">
+              <p className="m-0 text-sm font-medium">全幅内容画布</p>
+              <p className="mt-1 mb-0 text-xs text-(--wui-color-text-secondary)">
+                背景无缝铺至悬浮侧边栏下方，卡片通过 <code>--wui-layout-sidebar-inset</code> 在未遮挡区域内保持居中。
+              </p>
+            </div>
+          </div>
+        </web-ui-layout>
+      </div>
+      <div className="flex flex-wrap items-center gap-3 text-sm text-(--wui-color-text-secondary)">
+        <web-ui-button onClick={() => setOverlay(prev => !prev)}>
+          {overlay ? '关闭 sidebar-overlay' : '开启 sidebar-overlay'}
+        </web-ui-button>
+        <span>
+          sidebar-overlay：{overlay ? 'true' : 'false'} · 宽度：{collapsed ? '60px' : width}
+        </span>
+      </div>
+    </div>
+  )
+}
+```
+
+```vue
+<template>
+  <div class="flex flex-col gap-3">
+    <div
+      class="h-[420px] overflow-auto rounded-lg border border-(--wui-color-border) [--wui-layout-viewport-height:420px]"
+    >
+      <web-ui-layout
+        header-glow
+        sidebar-collapsible
+        sidebar-resizable
+        sidebar-min-width="160px"
+        sidebar-max-width="320px"
+        :sidebarOverlay="overlay"
+        :sidebarCollapsed="collapsed"
+        :sidebarWidth="width"
+        :sidebarOpen="open"
+        @sidebar-collapsed-change="collapsed = $event.detail.collapsed"
+        @sidebar-width-change="width = $event.detail.width"
+        @sidebar-open-change="open = $event.detail.open"
+      >
+        <div slot="header" class="flex items-center justify-between px-4 py-2 text-sm font-medium">
+          <span>头部（自动避让）</span>
+          <span class="text-xs text-(--wui-color-text-secondary)">{{ overlay ? 'sidebar-overlay' : '标准分栏' }}</span>
+        </div>
+        <nav slot="sidebar" class="flex h-full min-h-0 flex-col gap-1 overflow-y-auto p-2">
+          <span class="truncate rounded-md p-2 text-sm">画布</span>
+          <span class="truncate rounded-md p-2 text-sm">图层</span>
+          <span class="truncate rounded-md p-2 text-sm">节点</span>
+        </nav>
+        <div
+          class="flex min-h-[380px] items-center justify-center p-6"
+          :style="{
+            paddingLeft: 'calc(var(--wui-layout-sidebar-inset, 0px) + 24px)',
+            backgroundImage:
+              'radial-gradient(circle at 20% 25%, color-mix(in srgb, var(--wui-color-accent) 22%, transparent), transparent 55%), radial-gradient(color-mix(in srgb, var(--wui-color-border) 80%, transparent) 1px, transparent 1px)',
+            backgroundSize: '100% 100%, 20px 20px'
+          }"
+        >
+          <div
+            class="max-w-xs rounded-xl border border-(--wui-color-border) bg-(--wui-color-surface)/90 p-4 text-center shadow-sm backdrop-blur-md"
+          >
+            <p class="m-0 text-sm font-medium">全幅内容画布</p>
+            <p class="mt-1 mb-0 text-xs text-(--wui-color-text-secondary)">
+              背景无缝铺至悬浮侧边栏下方，卡片通过 <code>--wui-layout-sidebar-inset</code> 在未遮挡区域内保持居中。
+            </p>
+          </div>
+        </div>
+      </web-ui-layout>
+    </div>
+    <div class="flex flex-wrap items-center gap-3 text-sm text-(--wui-color-text-secondary)">
+      <web-ui-button @click="overlay = !overlay">
+        {{ overlay ? '关闭 sidebar-overlay' : '开启 sidebar-overlay' }}
+      </web-ui-button>
+      <span>sidebar-overlay：{{ overlay ? 'true' : 'false' }} · 宽度：{{ collapsed ? '60px' : width }}</span>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+
+const overlay = ref(true)
+const collapsed = ref(false)
+const width = ref('220px')
+const open = ref(false)
+</script>
+```
+
 ### 移动端 drawer
 
 `mobile` 由应用控制。设置为 `true` 时侧边栏使用 drawer，应用可按视口或自己的布局策略决定该值。示例装进限高容器，只展示移动端开关与内容区，避免整屏占用。
@@ -397,6 +539,7 @@ const open = ref(false)
 | 名称                       | 说明                                                                                                                                                               | 类型               | 默认值    |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------ | --------- |
 | `no-sidebar`               | 不渲染任何侧边栏结构：桌面端 aside、收起按钮与宽度调整 handle，移动端头部开关与抽屉；`sidebar` 插槽内容随之不渲染。                                                | `boolean`          | `false`   |
+| `sidebar-overlay`          | 桌面端让侧边栏悬浮于全幅内容列之上，并自动将 `header` 与 `footer` 向右偏移当前侧边栏宽度。在 `mobile` 或 `no-sidebar` 下不生效。                                   | `boolean`          | `false`   |
 | `sidebar-collapsible`      | 渲染桌面端收起 / 展开按钮。未声明时不渲染按钮，也不会因点击产生 `sidebar-collapsed-change` 请求；桌面宽度仍由 `sidebar-collapsed` 控制，移动端抽屉的开关不受影响。 | `boolean`          | `false`   |
 | `sidebar-collapsed`        | 桌面端侧边栏的受控收起状态；只收窄桌面端，不影响移动端抽屉。                                                                                                       | `boolean`          | `false`   |
 | `sidebar-open`             | 移动端侧边栏抽屉受控打开状态。                                                                                                                                     | `boolean`          | `false`   |
@@ -455,6 +598,15 @@ const open = ref(false)
 - 键盘操作（WAI-ARIA splitter 模式）：聚焦后用 ←/→ 以 16px 步进调整（Shift 加速到 64px），Home/End 跳到 min/max，每次有效按键立即以 `sidebar-width-change` 请求提交。键盘焦点只用那条垂直线标示，不画焦点环。
 - 移动端抽屉始终通过其内置 `draggable` 抽屉支持拖拽关闭，并启用 `page-shift`。打开时整页朝抽屉的进场方向（向右）移动 `10vw`，拖拽期间页面不跟手，关闭后归位。
 
+### 悬浮侧边栏行为
+
+桌面端开启 `sidebar-overlay`（且 `mobile` 与 `no-sidebar` 均为 `false`）时，侧边栏脱离常规分栏流并悬浮于布局主体左侧，默认内容插槽铺满整行并延伸至侧边栏下方。
+
+- 侧边栏卡片外围的留白间隙保持 `pointer-events: none`，鼠标点击与画布拖拽可直接穿透到底层内容；侧边栏卡片本身与调宽 handle 保持正常交互。
+- `header` 与 `footer` 自动应用 `margin-left: var(--wui-layout-sidebar-inset)`，使头部控件与 `header-glow` 对齐在未被侧边栏遮挡的区域内。
+- 拖拽调宽与切换 `sidebar-overlay` 模式期间会临时关闭过渡动画，避免位置跳动或双重缓动。
+- 内容区可在 CSS 中直接继承 `--wui-layout-sidebar-inset`，使空状态、浮层或视觉中心避开悬浮侧边栏。
+
 ### 行为说明
 
 `web-ui-layout` 只约束侧边栏卡片的可用空间并管理桌面端的收起 / 展开按钮，不创建桌面端侧边栏的滚动容器。
@@ -511,7 +663,7 @@ const open = ref(false)
 
 完整 token 表见包根 README 的 Classes 小节。
 
-布局层级顺序为头部（`10`）< 辅助控件（`20`）< 横幅（`30`）< 标签栏（`40`）< 侧边栏（`50`）。
+布局层级顺序为头部（`100`，`--wui-layer-header`）< 辅助控件（`200`，`--wui-layer-auxiliary`）< 横幅（`300`，`--wui-layer-banner`）< 标签栏（`400`，`--wui-layer-tabbar`）< 侧边栏（`500`，`--wui-layer-sidebar`）。
 
 侧边栏卡片表面使用 `--wui-color-surface-sidebar`：浅色保持半透明中性分层，深色比 `--wui-color-page` 浅一级，与 `--wui-color-surface` 相同。
 
@@ -533,3 +685,9 @@ const open = ref(false)
 | `--wui-layout-mobile-toggle-bottom`    | 移动端头部开关的下边距                                                  | `0`                      |
 | `--wui-layout-mobile-toggle-left`      | 移动端头部开关的左缩进                                                  | `8px`                    |
 | `--wui-layout-sidebar-toggle-width`    | 桌面端侧边栏收起按钮的宽度，下限为 `--wui-control-size`（36px）         | `36px`                   |
+
+### 只读 CSS 自定义属性
+
+| 名称                         | 说明                                                                                                                                                                                                           |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--wui-layout-sidebar-inset` | 桌面端 `sidebar-overlay` 生效时由组件维护的侧边栏水平侵入宽度（`min(50vw, <当前侧栏宽>)`），供子树继承用于避让或视觉居中。未开启 `sidebar-overlay`、处于 `mobile` 或 `no-sidebar` 时恒为 `0px`。请勿手动覆写。 |
