@@ -142,10 +142,16 @@ func (s *MapService) GetUniverse(ctx context.Context) (*UniverseDTO, error) {
 			X:            cm.X,
 			Y:            cm.Y,
 			Radius:       cm.Radius,
-			OrbitRadius:  cm.OrbitRadius,
-			InitialAngle: cm.InitialAngle,
-			AngularSpeed: cm.AngularSpeed,
 			TailAngle:    cm.TailAngle,
+			Orbit: OrbitDTO{
+				Kind:         string(cm.Orbit.Kind),
+				SemiMajor:    cm.Orbit.SemiMajor,
+				SemiMinor:    cm.Orbit.SemiMinor,
+				FocusShift:   cm.Orbit.FocusShift,
+				Rotation:     cm.Orbit.Rotation,
+				InitialPhase: cm.Orbit.InitialPhase,
+				AngularSpeed: cm.Orbit.AngularSpeed,
+			},
 		}
 	}
 

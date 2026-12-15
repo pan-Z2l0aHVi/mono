@@ -164,6 +164,18 @@ function updateOverlays(camera: CameraState, viewport: ViewportSize, positions: 
   }
 }
 
+function isTargetAliveInUniverse(target: UniverseHitTarget | null, uni: RenderUniverse): boolean {
+  if (!target) return false
+  if (target.kind === 'star') return uni.stars.some(s => s.id === target.id)
+  if (target.kind === 'planet') return uni.planets.some(p => p.id === target.id)
+  if (target.kind === 'comet') return uni.comets.some(c => c.id === target.id)
+  return (
+    uni.gravityLinks.some(l => l.id === target.id) &&
+    uni.stars.some(s => s.id === target.sourceId) &&
+    uni.stars.some(s => s.id === target.targetId)
+  )
+}
+
 function syncRendererState() {
   if (!renderer) return
   renderer.setState({
@@ -188,6 +200,10 @@ watch(
     hoveredTarget
   ],
   () => {
+    if (hoveredTarget.value && !isTargetAliveInUniverse(hoveredTarget.value, props.universe)) {
+      hoveredTarget.value = null
+      if (!isPanning) cursorStyle.value = 'grab'
+    }
     syncRendererState()
     const total = props.universe.totalResourceCount
     const becameNonEmpty = prevTotalResources === 0 && total > 0
@@ -269,12 +285,15 @@ function targetKeyOf(target: UniverseHitTarget | null): string {
   return `${target.kind}:${target.id}`
 }
 
-function hitTestAt(pt: { x: number; y: number }): UniverseHitTarget | null {
+function hitTestAt(
+  pt: { x: number; y: number },
+  preferredTarget: UniverseHitTarget | null = null
+): UniverseHitTarget | null {
   if (!renderer) return null
   const cam = renderer.getCamera()
   const vp = renderer.getViewport()
   const world = screenToWorld(pt, cam, vp)
-  return hitTestUniverse(world, props.universe, renderer.getPositions(), cam.zoom)
+  return hitTestUniverse(world, props.universe, renderer.getPositions(), cam.zoom, preferredTarget)
 }
 
 function handlePointerDown(event: PointerEvent) {
@@ -283,7 +302,7 @@ function handlePointerDown(event: PointerEvent) {
   activePointerId = event.pointerId
   downScreen = pt
   lastScreen = pt
-  downTarget = hitTestAt(pt)
+  downTarget = hitTestAt(pt, hoveredTarget.value)
   didMoveBeyondThreshold = false
   isPanning = false
   renderer.cancelCameraAnimation()
@@ -317,8 +336,8 @@ function handlePointerMove(event: PointerEvent) {
     return
   }
 
-  // 空闲悬停命中检测（悬停任意天体或引力线时自动暂停公转防漂移；目标未变化时跳过写入避免重复重算/重绘）
-  const hit = hitTestAt(pt)
+  // 空闲悬停命中检测（局部悬停暂停对应层级公转防漂移；目标未变化时跳过写入避免重复重算/重绘）
+  const hit = hitTestAt(pt, hoveredTarget.value)
   if (targetKeyOf(hit) !== targetKeyOf(hoveredTarget.value)) {
     hoveredTarget.value = hit
   }
@@ -390,7 +409,7 @@ function handlePointerLeave() {
 
 function handleContextMenu(event: MouseEvent) {
   const pt = getScreenPoint(event)
-  const hit = hitTestAt(pt)
+  const hit = hitTestAt(pt, hoveredTarget.value)
   if (hit && (hit.kind === 'planet' || hit.kind === 'comet')) {
     event.preventDefault()
     event.stopPropagation()

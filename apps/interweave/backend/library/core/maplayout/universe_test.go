@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"sort"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -311,7 +310,7 @@ func TestComputeUniverse_ZeroOverlapAndInvariants(t *testing.T) {
 			if p.Orbit.Kind == OrbitKindExclusive && p.Orbit.SemiMajor > 0 && math.Abs(p.Orbit.FocusShift) > 1e-6 {
 				e := p.Orbit.FocusShift / p.Orbit.SemiMajor
 				m0 := p.Orbit.InitialPhase + e*math.Sin(p.Orbit.InitialPhase)
-				theta = solveKeplerEccentricAnomalyForTest(m0+p.Orbit.AngularSpeed*tSec, e)
+				theta = solveKeplerEccentricAnomaly(m0+p.Orbit.AngularSpeed*tSec, e)
 			} else {
 				theta = p.Orbit.InitialPhase + p.Orbit.AngularSpeed*tSec
 			}
@@ -332,12 +331,7 @@ func TestComputeUniverse_ZeroOverlapAndInvariants(t *testing.T) {
 			}
 			bodies = append(bodies, body{id: p.ResourceID, x: px, y: py, r: p.Radius, visR: visR})
 		}
-		for _, c := range res.Comets {
-			ang := c.InitialAngle + c.AngularSpeed*tSec
-			cx, cy := math.Cos(ang)*c.OrbitRadius, math.Sin(ang)*c.OrbitRadius
-			bodies = append(bodies, body{id: c.ResourceID, x: cx, y: cy, r: c.Radius, visR: cometVisualRadius})
-		}
-
+		// 恒星与 S/P 行星全时刻严格零碰撞且不越界
 		for i := 0; i < len(bodies); i++ {
 			b := bodies[i]
 			if b.x-b.visR < res.Bounds.MinX || b.x+b.visR > res.Bounds.MaxX || b.y-b.visR < res.Bounds.MinY || b.y+b.visR > res.Bounds.MaxY {
@@ -349,6 +343,41 @@ func TestComputeUniverse_ZeroOverlapAndInvariants(t *testing.T) {
 				if d < minSafe {
 					t.Fatalf("t=%.1f insufficient clearance between %s and %s: dist=%.2f < visR1+visR2+clearance=%.2f",
 						tSec, bodies[i].id, bodies[j].id, d, minSafe)
+				}
+			}
+		}
+
+		// 彗星：全时刻落入全宇宙包围盒；t=0 静态画面与全部恒星、S/P 行星及其他彗星保持最小净空
+		cometBodies := make([]body, 0, len(res.Comets))
+		for _, c := range res.Comets {
+			e := c.Orbit.FocusShift / c.Orbit.SemiMajor
+			m0 := c.Orbit.InitialPhase + e*math.Sin(c.Orbit.InitialPhase)
+			theta := solveKeplerEccentricAnomaly(m0+c.Orbit.AngularSpeed*tSec, e)
+			ex := c.Orbit.FocusShift + math.Cos(theta)*c.Orbit.SemiMajor
+			ey := math.Sin(theta) * c.Orbit.SemiMinor
+			cosR, sinR := math.Cos(c.Orbit.Rotation), math.Sin(c.Orbit.Rotation)
+			cx, cy := ex*cosR-ey*sinR, ex*sinR+ey*cosR
+			if cx-cometVisualRadius < res.Bounds.MinX || cx+cometVisualRadius > res.Bounds.MaxX ||
+				cy-cometVisualRadius < res.Bounds.MinY || cy+cometVisualRadius > res.Bounds.MaxY {
+				t.Fatalf("t=%.1f comet %s (%f,%f) out of bounds %+v", tSec, c.ResourceID, cx, cy, res.Bounds)
+			}
+			cometBodies = append(cometBodies, body{id: c.ResourceID, x: cx, y: cy, r: c.Radius, visR: cometVisualRadius})
+		}
+		if tSec == 0 {
+			for i, cb := range cometBodies {
+				for _, ob := range bodies {
+					d := math.Hypot(cb.x-ob.x, cb.y-ob.y)
+					minSafe := cb.visR + ob.visR + minBodyClearance - 0.5
+					if d < minSafe {
+						t.Fatalf("t=0 comet %s overlaps %s: dist=%.2f < %.2f", cb.id, ob.id, d, minSafe)
+					}
+				}
+				for j := i + 1; j < len(cometBodies); j++ {
+					d := math.Hypot(cb.x-cometBodies[j].x, cb.y-cometBodies[j].y)
+					minSafe := cb.visR + cometBodies[j].visR + minBodyClearance - 0.5
+					if d < minSafe {
+						t.Fatalf("t=0 comet %s overlaps comet %s: dist=%.2f < %.2f", cb.id, cometBodies[j].id, d, minSafe)
+					}
 				}
 			}
 		}
@@ -545,7 +574,7 @@ func TestComputeUniverse_PlanetAngularSpeedsHaveRandomVariation(t *testing.T) {
 		}
 		linV := absW * p.Orbit.SemiMajor
 		if p.Orbit.Kind == OrbitKindExclusive {
-			if absW > 0.16+1e-6 || linV > 28.0+1e-6 {
+			if absW > sTypeOrbitSpeed.maxOmega+1e-6 || linV > sTypeOrbitSpeed.maxLinearV+1e-6 {
 				t.Fatalf("S-type planet %s exceeded cap: |w|=%f linV=%f (a=%f)", p.ResourceID, absW, linV, p.Orbit.SemiMajor)
 			}
 			if len(p.StarIDs) == 1 && p.StarIDs[0] == "tag-huge" {
@@ -563,7 +592,7 @@ func TestComputeUniverse_PlanetAngularSpeedsHaveRandomVariation(t *testing.T) {
 			if absW > maxP {
 				maxP = absW
 			}
-			if absW > 0.060+1e-6 || linV > 24.0+1e-6 {
+			if absW > pTypeOrbitSpeed.maxOmega+1e-6 || linV > pTypeOrbitSpeed.maxLinearV+1e-6 {
 				t.Fatalf("P-type planet %s exceeded cap: |w|=%f linV=%f (a=%f)", p.ResourceID, absW, linV, p.Orbit.SemiMajor)
 			}
 		}
@@ -584,6 +613,9 @@ func TestComputeUniverse_PlanetAngularSpeedsHaveRandomVariation(t *testing.T) {
 	if len(uniqueAbsSpeeds) < len(distinctOrbits)-2 {
 		t.Fatalf("expected diverse angular speeds across distinct orbits, got %d unique out of %d orbits", len(uniqueAbsSpeeds), len(distinctOrbits))
 	}
+	if maxAll <= math.Abs(res.GalacticAngularSpeed)*10 {
+		t.Fatalf("expected planets to orbit significantly faster than slow galactic rotation, got maxPlanet=%f galactic=%f", maxAll, res.GalacticAngularSpeed)
+	}
 	if maxAll/minAll < 3.5 {
 		t.Fatalf("expected strong overall speed spread >= 3.5x, got %.2fx (min=%f max=%f)", maxAll/minAll, minAll, maxAll)
 	}
@@ -599,7 +631,7 @@ func TestComputeUniverse_PlanetAngularSpeedsHaveRandomVariation(t *testing.T) {
 	}
 }
 
-func TestComputeUniverse_CosmologyRotationAndMultiRingComets(t *testing.T) {
+func TestComputeUniverse_CosmologyRotationAndEllipticalComets(t *testing.T) {
 	rich, err := ComputeUniverse(context.Background(), buildRichUniverseInput())
 	if err != nil {
 		t.Fatalf("ComputeUniverse(rich) failed: %v", err)
@@ -613,7 +645,76 @@ func TestComputeUniverse_CosmologyRotationAndMultiRingComets(t *testing.T) {
 		}
 	}
 
-	// 专用纯彗星夹具：90 颗无标签资源触发 >= 3 环，验证逐环较差自转、尾迹朝向与长时零重叠
+	// 验证高偏心率 e=0.72 下生产开普勒求解器残差 < 1e-12
+	for step := -64; step <= 64; step++ {
+		m := (float64(step) / 64.0) * math.Pi
+		E := solveKeplerEccentricAnomaly(m, cometMaxEcc)
+		wrappedM := m - 2*math.Pi*math.Round(m/(2*math.Pi))
+		residual := math.Abs(E + cometMaxEcc*math.Sin(E) - wrappedM)
+		if residual >= 1e-12 {
+			t.Fatalf("kepler residual too large at e=%.2f m=%.4f: %e", cometMaxEcc, m, residual)
+		}
+	}
+
+	// 验证富星系宇宙下彗星大椭圆、近星点线速度封顶、包围盒混合封顶与错落分布
+	cometHasPos, cometHasNeg := false, false
+	rotBuckets := make(map[int]struct{})
+	maxBound := math.Max(math.Abs(rich.Bounds.MinX), math.Abs(rich.Bounds.MaxX))
+	maxAllowedBound := rich.SystemsEnvelopeRadius + cometMaxExtraMargin + cometMaxCountExtraMargin + cometRadius + 80.0
+	if maxBound > maxAllowedBound+1e-6 {
+		t.Fatalf("universe bounds inflated beyond hybrid cap: maxBound=%.2f > %.2f (env=%.2f)", maxBound, maxAllowedBound, rich.SystemsEnvelopeRadius)
+	}
+	for _, c := range rich.Comets {
+		if c.Orbit.Kind != OrbitKindComet || c.Orbit.SemiMajor <= 0 || c.Orbit.SemiMinor <= 0 {
+			t.Fatalf("invalid comet orbit: %+v", c)
+		}
+		e := c.Orbit.FocusShift / c.Orbit.SemiMajor
+		if e < cometFloorEcc-1e-6 || e > cometMaxEcc+1e-6 {
+			t.Fatalf("comet %s eccentricity out of range: %.4f", c.ResourceID, e)
+		}
+		rPeri := c.Orbit.SemiMajor * (1 - e)
+		if rPeri >= rich.SystemsEnvelopeRadius {
+			t.Fatalf("comet %s perihelion %.2f expected to dip inside systems envelope %.2f", c.ResourceID, rPeri, rich.SystemsEnvelopeRadius)
+		}
+		periLinearV := c.Orbit.SemiMajor * math.Abs(c.Orbit.AngularSpeed) * math.Sqrt((1+e)/(1-e))
+		if periLinearV > cometMaxPeriLinearV+1e-6 {
+			t.Fatalf("comet %s perihelion linear speed %.2f exceeded cap %.2f", c.ResourceID, periLinearV, cometMaxPeriLinearV)
+		}
+		if c.Orbit.AngularSpeed > 0 {
+			cometHasPos = true
+		} else if c.Orbit.AngularSpeed < 0 {
+			cometHasNeg = true
+		}
+		rotBuckets[int(math.Floor(c.Orbit.Rotation/(math.Pi/6)))] = struct{}{}
+
+		// t=0 坐标与切线彗尾角严格匹配开普勒椭圆方程
+		cosR, sinR := math.Cos(c.Orbit.Rotation), math.Sin(c.Orbit.Rotation)
+		ex := c.Orbit.FocusShift + math.Cos(c.Orbit.InitialPhase)*c.Orbit.SemiMajor
+		ey := math.Sin(c.Orbit.InitialPhase) * c.Orbit.SemiMinor
+		wantX, wantY := ex*cosR-ey*sinR, ex*sinR+ey*cosR
+		if math.Hypot(c.X-wantX, c.Y-wantY) > 1e-6 {
+			t.Fatalf("comet %s initial (%.4f,%.4f) != ellipse (%.4f,%.4f)", c.ResourceID, c.X, c.Y, wantX, wantY)
+		}
+		dir := 1.0
+		if c.Orbit.AngularSpeed < 0 {
+			dir = -1.0
+		}
+		vxLocal := -c.Orbit.SemiMajor * math.Sin(c.Orbit.InitialPhase) * dir
+		vyLocal := c.Orbit.SemiMinor * math.Cos(c.Orbit.InitialPhase) * dir
+		vxW, vyW := vxLocal*cosR-vyLocal*sinR, vxLocal*sinR+vyLocal*cosR
+		wantTail := math.Atan2(-vyW, -vxW)
+		if math.Abs(c.TailAngle-wantTail) > 1e-9 {
+			t.Fatalf("comet %s tailAngle=%.6f != tangent opposite %.6f", c.ResourceID, c.TailAngle, wantTail)
+		}
+	}
+	if !cometHasPos || !cometHasNeg {
+		t.Fatalf("expected comets to have both prograde and retrograde directions")
+	}
+	if len(rotBuckets) < 8 {
+		t.Fatalf("expected comets to spread across >= 8 angular sectors, got %d", len(rotBuckets))
+	}
+
+	// 纯彗星退化边界：90 颗无标签资源无恒星，验证不退化、全时刻在包围盒内且 t=0 错落有致
 	cometRes := make([]ResourceInput, 90)
 	for i := range cometRes {
 		cometRes[i] = ResourceInput{
@@ -623,66 +724,23 @@ func TestComputeUniverse_CosmologyRotationAndMultiRingComets(t *testing.T) {
 	}
 	res, err := ComputeUniverse(context.Background(), UniverseInput{Resources: cometRes})
 	if err != nil {
-		t.Fatalf("ComputeUniverse(comets) failed: %v", err)
+		t.Fatalf("ComputeUniverse(comets-only) failed: %v", err)
 	}
 	if len(res.Comets) != 90 {
 		t.Fatalf("expected 90 comets, got %d", len(res.Comets))
 	}
-
-	cometInnerR := res.SystemsEnvelopeRadius + cometBeltMargin
-	ringSpeed := make(map[int]float64)
-	for _, c := range res.Comets {
-		if c.AngularSpeed >= 0 {
-			t.Fatalf("comet %s expected negative angular speed (matching galaxy), got %f", c.ResourceID, c.AngularSpeed)
-		}
-		wantTail := c.InitialAngle + math.Pi*0.22
-		if math.Abs(c.TailAngle-wantTail) > 1e-9 {
-			t.Fatalf("comet %s tailAngle=%f, want %f", c.ResourceID, c.TailAngle, wantTail)
-		}
-		ringIdx := int(math.Round((c.OrbitRadius - cometInnerR) / cometRingStep))
-		if prev, ok := ringSpeed[ringIdx]; ok {
-			if prev != c.AngularSpeed {
-				t.Fatalf("comets on same ring %d must share angular speed (%f != %f)", ringIdx, prev, c.AngularSpeed)
-			}
-		} else {
-			ringSpeed[ringIdx] = c.AngularSpeed
-		}
-	}
-
-	rings := make([]int, 0, len(ringSpeed))
-	for r := range ringSpeed {
-		rings = append(rings, r)
-	}
-	sort.Ints(rings)
-	if len(rings) < 3 {
-		t.Fatalf("expected >= 3 comet rings, got %d (%v)", len(rings), rings)
-	}
-	for i := 1; i < len(rings); i++ {
-		if math.Abs(ringSpeed[rings[i]]) >= math.Abs(ringSpeed[rings[i-1]]) {
-			t.Fatalf("expected outer comet ring %d (|w|=%f) slower than inner ring %d (|w|=%f)",
-				rings[i], math.Abs(ringSpeed[rings[i]]), rings[i-1], math.Abs(ringSpeed[rings[i-1]]))
-		}
-	}
-
-	// 长时（含 t=5000 跨环超车）零重叠与包围盒不变式
-	for _, tSec := range []float64{0, 17.5, 142.0, 999.0, 5000.0} {
-		xs := make([]float64, len(res.Comets))
-		ys := make([]float64, len(res.Comets))
-		for i, c := range res.Comets {
-			ang := c.InitialAngle + c.AngularSpeed*tSec
-			xs[i] = math.Cos(ang) * c.OrbitRadius
-			ys[i] = math.Sin(ang) * c.OrbitRadius
-			if xs[i]-c.Radius < res.Bounds.MinX || xs[i]+c.Radius > res.Bounds.MaxX ||
-				ys[i]-c.Radius < res.Bounds.MinY || ys[i]+c.Radius > res.Bounds.MaxY {
-				t.Fatalf("t=%.1f comet %s out of bounds", tSec, c.ResourceID)
-			}
-		}
-		for i := 0; i < len(res.Comets); i++ {
-			for j := i + 1; j < len(res.Comets); j++ {
-				d := math.Hypot(xs[i]-xs[j], ys[i]-ys[j])
-				if d < res.Comets[i].Radius+res.Comets[j].Radius-0.5 {
-					t.Fatalf("t=%.1f overlap between comets %s and %s: dist=%.2f", tSec, res.Comets[i].ResourceID, res.Comets[j].ResourceID, d)
-				}
+	for _, tSec := range []float64{0, 17.5, 142.0, 999.0} {
+		for _, c := range res.Comets {
+			e := c.Orbit.FocusShift / c.Orbit.SemiMajor
+			m0 := c.Orbit.InitialPhase + e*math.Sin(c.Orbit.InitialPhase)
+			theta := solveKeplerEccentricAnomaly(m0+c.Orbit.AngularSpeed*tSec, e)
+			ex := c.Orbit.FocusShift + math.Cos(theta)*c.Orbit.SemiMajor
+			ey := math.Sin(theta) * c.Orbit.SemiMinor
+			cosR, sinR := math.Cos(c.Orbit.Rotation), math.Sin(c.Orbit.Rotation)
+			x, y := ex*cosR-ey*sinR, ex*sinR+ey*cosR
+			if x-c.Radius < res.Bounds.MinX || x+c.Radius > res.Bounds.MaxX ||
+				y-c.Radius < res.Bounds.MinY || y+c.Radius > res.Bounds.MaxY {
+				t.Fatalf("comets-only t=%.1f comet %s out of bounds", tSec, c.ResourceID)
 			}
 		}
 	}
@@ -694,22 +752,6 @@ func rotate2D(x, y, ang float64) (float64, float64) {
 	}
 	cosA, sinA := math.Cos(ang), math.Sin(ang)
 	return x*cosA - y*sinA, x*sinA + y*cosA
-}
-
-func solveKeplerEccentricAnomalyForTest(meanAnomaly, ecc float64) float64 {
-	if ecc == 0 {
-		return meanAnomaly
-	}
-	e := clampFloat(ecc, -0.95, 0.95)
-	twoPi := 2 * math.Pi
-	m := meanAnomaly - twoPi*math.Round(meanAnomaly/twoPi)
-	E := m
-	for i := 0; i < 4; i++ {
-		f := E + e*math.Sin(E) - m
-		fp := 1 + e*math.Cos(E)
-		E -= f / fp
-	}
-	return E
 }
 
 func TestComputeUniverse_MultiStarCoreRotationAndKeplerInvariants(t *testing.T) {

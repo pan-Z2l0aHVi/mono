@@ -335,7 +335,7 @@ type PlanetDTO struct {
 	Orbit        OrbitDTO     `json:"orbit"`
 }
 
-// CometDTO 表示无标签资源在深空外环中的唯一彗星；仅携带渲染、悬停与搜索最小字段。
+// CometDTO 表示无标签资源沿跨星系高偏心大椭圆轨道飞行的唯一彗星；仅携带渲染、悬停与搜索最小字段。
 type CometDTO struct {
 	ResourceID   string       `json:"resource_id"`
 	Title        string       `json:"title"`
@@ -345,10 +345,8 @@ type CometDTO struct {
 	X            float64      `json:"x"`
 	Y            float64      `json:"y"`
 	Radius       float64      `json:"radius"`
-	OrbitRadius  float64      `json:"orbit_radius"`
-	InitialAngle float64      `json:"initial_angle"`
-	AngularSpeed float64      `json:"angular_speed"`
 	TailAngle    float64      `json:"tail_angle"`
+	Orbit        OrbitDTO     `json:"orbit"`
 }
 
 // GravityLinkDTO 表示恒星间因共享至少 1 颗行星而产生的共现引力线。

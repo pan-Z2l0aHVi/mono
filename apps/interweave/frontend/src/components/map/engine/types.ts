@@ -6,7 +6,9 @@ export type LodTier = 'macro' | 'meso' | 'micro'
 
 export type CelestialBodyKind = 'star' | 'planet' | 'comet'
 
-export type OrbitKind = 'exclusive' | 'shared'
+export type PlanetOrbitKind = 'exclusive' | 'shared'
+
+export type OrbitKind = PlanetOrbitKind | 'comet'
 
 export interface UniverseBounds {
   minX: number
@@ -26,8 +28,8 @@ export interface ViewportSize {
   height: number
 }
 
-export interface RenderOrbit {
-  kind: OrbitKind
+export interface RenderOrbit<K extends OrbitKind = OrbitKind> {
+  kind: K
   semiMajor: number
   semiMinor: number
   focusShift: number
@@ -80,7 +82,7 @@ export interface RenderPlanet {
   x: number
   y: number
   radius: number
-  orbit: RenderOrbit
+  orbit: RenderOrbit<PlanetOrbitKind>
 }
 
 export interface RenderComet {
@@ -92,10 +94,8 @@ export interface RenderComet {
   x: number
   y: number
   radius: number
-  orbitRadius: number
-  initialAngle: number
-  angularSpeed: number
   tailAngle: number
+  orbit: RenderOrbit<'comet'>
 }
 
 export interface RenderGravityLink {
@@ -160,4 +160,12 @@ export interface EvaluatedUniversePositions {
   stars: Map<string, WorldPoint>
   planets: Map<string, WorldPoint>
   comets: Map<string, EvaluatedCometPos>
+}
+
+export interface UniverseClockState {
+  masterTime: number
+  galacticPauseOffset: number
+  systemCorePauseOffsets?: ReadonlyMap<string, number>
+  planetOrbitPauseOffsets?: ReadonlyMap<string, number>
+  cometPauseOffsets?: ReadonlyMap<string, number>
 }

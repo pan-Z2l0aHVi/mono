@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import type { ResourceKind, TagColor } from '@/stores/library'
 
-import { evaluateUniversePositions, solveKeplerEccentricAnomaly } from '../kinematics'
+import {
+  evaluateCometPosition,
+  evaluateUniversePositions,
+  planetOrbitKey,
+  solveKeplerEccentricAnomaly,
+  systemClockKey
+} from '../kinematics'
 import type { RenderUniverse } from '../types'
 
 function makeCosmologyUniverse(): RenderUniverse {
@@ -166,7 +172,7 @@ describe('map/engine/kinematics', () => {
   it('solveKeplerEccentricAnomaly 在大时间戳与多偏心率下残差收敛至 1e-12 内', () => {
     expect(solveKeplerEccentricAnomaly(1.234, 0)).toBe(1.234)
     const twoPi = Math.PI * 2
-    for (const ecc of [0.16, 0.45]) {
+    for (const ecc of [0.16, 0.45, 0.72]) {
       for (const m of [-3.1, -0.4, 0, 1.7, Math.PI, 456.78]) {
         const E = solveKeplerEccentricAnomaly(m, ecc)
         const mNorm = m - twoPi * Math.round(m / twoPi)
@@ -266,5 +272,135 @@ describe('map/engine/kinematics', () => {
     const pTheta = pPlanet.orbit.initialPhase + pPlanet.orbit.angularSpeed * t
     expect(pT.x - sys1T.x).toBeCloseTo(Math.cos(pTheta) * pPlanet.orbit.semiMajor, 9)
     expect(pT.y - sys1T.y).toBeCloseTo(Math.sin(pTheta) * pPlanet.orbit.semiMinor, 9)
+  })
+
+  it('高偏心跨星系彗星满足开普勒椭圆贴合、近银心加速、反切线彗尾与退化防 NaN', () => {
+    const a = 900
+    const ecc = 0.68
+    const b = a * Math.sqrt(1 - ecc * ecc)
+    const focusShift = a * ecc
+    const rotation = 0.65
+    const initialPhase = 1.1
+    const cosR = Math.cos(rotation)
+    const sinR = Math.sin(rotation)
+    const ex0 = focusShift + Math.cos(initialPhase) * a
+    const ey0 = Math.sin(initialPhase) * b
+
+    const comet: RenderUniverse['comets'][number] = {
+      id: 'comet-1',
+      title: 'Halley',
+      kind: 'file' as ResourceKind,
+      thumbnailUrl: '',
+      available: true,
+      x: ex0 * cosR - ey0 * sinR,
+      y: ex0 * sinR + ey0 * cosR,
+      radius: 12,
+      orbit: {
+        kind: 'comet',
+        semiMajor: a,
+        semiMinor: b,
+        focusShift,
+        rotation,
+        initialPhase,
+        angularSpeed: 0.04
+      },
+      tailAngle: 0
+    }
+
+    // t=0 连续性
+    const c0 = evaluateCometPosition(comet, 0)
+    expect(c0.x).toBeCloseTo(comet.x, 9)
+    expect(c0.y).toBeCloseTo(comet.y, 9)
+
+    // 任意时刻严格落在以 (0,0) 为焦点的椭圆方程上
+    for (const t of [0, 2.5, 18.0, 120.0]) {
+      const c = evaluateCometPosition(comet, t)
+      const lx = c.x * cosR + c.y * sinR
+      const ly = -c.x * sinR + c.y * cosR
+      const ellipseVal = ((lx - focusShift) / a) ** 2 + (ly / b) ** 2
+      expect(ellipseVal).toBeCloseTo(1, 9)
+    }
+
+    // 彗尾严格指向瞬时速度反切线方向
+    const tSample = 14.2
+    const eps = 1e-4
+    const pBefore = evaluateCometPosition(comet, tSample - eps)
+    const pMid = evaluateCometPosition(comet, tSample)
+    const pAfter = evaluateCometPosition(comet, tSample + eps)
+    const vx = (pAfter.x - pBefore.x) / (2 * eps)
+    const vy = (pAfter.y - pBefore.y) / (2 * eps)
+    const expectedTail = Math.atan2(-vy, -vx)
+    const angleDiff = Math.abs(
+      Math.atan2(Math.sin(pMid.tailAngle - expectedTail), Math.cos(pMid.tailAngle - expectedTail))
+    )
+    expect(angleDiff).toBeLessThan(1e-4)
+
+    // 近银心点 (E=π) 线速度严格大于远银心点 (E=0)
+    const speedAtPhase = (phase: number) => {
+      const probe = { ...comet, orbit: { ...comet.orbit, initialPhase: phase } }
+      const pA = evaluateCometPosition(probe, 0)
+      const pB = evaluateCometPosition(probe, 0.02)
+      return Math.hypot(pB.x - pA.x, pB.y - pA.y) / 0.02
+    }
+    expect(speedAtPhase(Math.PI)).toBeGreaterThan(speedAtPhase(0))
+
+    // semiMajor <= 0 退化保护不产生 NaN
+    const degenerate = { ...comet, x: 123, y: -45, tailAngle: 0.9, orbit: { ...comet.orbit, semiMajor: 0 } }
+    const degPos = evaluateCometPosition(degenerate, 10)
+    expect(Number.isFinite(degPos.x)).toBe(true)
+    expect(Number.isFinite(degPos.y)).toBe(true)
+    expect(degPos).toEqual({ x: 123, y: -45, tailAngle: 0.9 })
+  })
+
+  it('UniverseClockState 支持各层级独立暂停偏移而不互相干扰', () => {
+    const uni = makeCosmologyUniverse()
+    uni.comets = [
+      {
+        id: 'comet-a',
+        title: 'Comet A',
+        kind: 'file' as ResourceKind,
+        thumbnailUrl: '',
+        available: true,
+        x: 600,
+        y: 0,
+        radius: 12,
+        orbit: {
+          kind: 'comet',
+          semiMajor: 400,
+          semiMinor: 280,
+          focusShift: 200,
+          rotation: 0,
+          initialPhase: 0,
+          angularSpeed: 0.05
+        },
+        tailAngle: 0
+      }
+    ]
+    const sys1Key = systemClockKey(uni.systems[0])
+    const sPlanetKey = planetOrbitKey(uni.planets[0], sys1Key)
+
+    const base0 = evaluateUniversePositions(uni, 0)
+    const pausedS = evaluateUniversePositions(uni, {
+      masterTime: 5,
+      galacticPauseOffset: 5,
+      systemCorePauseOffsets: new Map([[sys1Key, 5]]),
+      planetOrbitPauseOffsets: new Map([[sPlanetKey, 5]]),
+      cometPauseOffsets: new Map()
+    })
+
+    // 银心、sys1 核与 s-planet 均被冻结在 t=0 位置
+    expect(pausedS.systems.get(1)!.x).toBeCloseTo(base0.systems.get(1)!.x, 9)
+    expect(pausedS.stars.get('star-a')!.x).toBeCloseTo(base0.stars.get('star-a')!.x, 9)
+    expect(pausedS.planets.get('s-planet')!.x).toBeCloseTo(base0.planets.get('s-planet')!.x, 9)
+
+    // p-planet 与 comet-a 仍以 t=5 正常演进
+    const free5 = evaluateUniversePositions(uni, 5)
+    expect(pausedS.comets.get('comet-a')!.x).toBeCloseTo(free5.comets.get('comet-a')!.x, 9)
+    expect(
+      Math.hypot(
+        pausedS.planets.get('p-planet')!.x - base0.planets.get('p-planet')!.x,
+        pausedS.planets.get('p-planet')!.y - base0.planets.get('p-planet')!.y
+      )
+    ).toBeGreaterThan(1)
   })
 })

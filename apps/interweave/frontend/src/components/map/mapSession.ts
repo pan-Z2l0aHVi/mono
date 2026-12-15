@@ -145,10 +145,16 @@ export function toRenderUniverse(dto: UniverseDTO | null): RenderUniverse {
       x: cm.x,
       y: cm.y,
       radius: cm.radius,
-      orbitRadius: cm.orbit_radius,
-      initialAngle: cm.initial_angle,
-      angularSpeed: cm.angular_speed,
-      tailAngle: cm.tail_angle
+      tailAngle: cm.tail_angle,
+      orbit: {
+        kind: 'comet' as const,
+        semiMajor: cm.orbit.semi_major,
+        semiMinor: cm.orbit.semi_minor,
+        focusShift: cm.orbit.focus_shift,
+        rotation: cm.orbit.rotation,
+        initialPhase: cm.orbit.initial_phase,
+        angularSpeed: cm.orbit.angular_speed
+      }
     })),
     gravityLinks: src.gravity_links.map(gl => ({
       id: `${gl.source_tag_id}::${gl.target_tag_id}`,
