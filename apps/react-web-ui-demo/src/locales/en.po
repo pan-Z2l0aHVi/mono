@@ -559,9 +559,6 @@ msgid "Turborepo"
 msgstr "Turborepo"
 
 #: src/components/components-overview/index.tsx
-msgid "输入联想"
-msgstr "Type to search"
-
 #: src/components/components-overview/index.tsx
 msgid "自动补全"
 msgstr "Autocomplete"
@@ -627,16 +624,8 @@ msgid "周期切换"
 msgstr "Switch period"
 
 #: src/components/components-overview/index.tsx
-msgid "可展开内容区域"
-msgstr "Expandable content area"
-
-#: src/components/components-overview/index.tsx
 msgid "可编辑文本"
 msgstr "Editable text"
-
-#: src/components/components-overview/index.tsx
-msgid "暂无数据"
-msgstr "No data"
 
 #: src/components/components-overview/index.tsx
 msgid "重播线条动画"
@@ -656,64 +645,16 @@ msgid "消息"
 msgstr "Messages"
 
 #: src/components/components-overview/index.tsx
-msgid "这是一条用于视觉与交互自检的对话框示例。"
-msgstr "Sample dialog for visual and interaction verification."
-
-#: src/components/components-overview/index.tsx
 msgid "取消"
 msgstr "Cancel"
-
-#: src/components/components-overview/index.tsx
-msgid "确认"
-msgstr "Confirm"
-
-#: src/components/components-overview/index.tsx
-msgid "确认操作"
-msgstr "Confirm action"
-
-#: src/components/components-overview/index.tsx
-msgid "侧滑抽屉内容区域。"
-msgstr "Slide-over drawer content area."
-
-#: src/components/components-overview/index.tsx
-msgid "关闭"
-msgstr "Close"
-
-#: src/components/components-overview/index.tsx
-msgid "抽屉面板"
-msgstr "Drawer panel"
-
-#: src/components/components-overview/index.tsx
-msgid "悬停文字提示"
-msgstr "Hover tooltip text"
 
 #: src/components/components-overview/index.tsx
 msgid "弹出层"
 msgstr "Popover"
 
 #: src/components/components-overview/index.tsx
-msgid "轻量富内容弹出层"
-msgstr "Lightweight rich-content popover"
-
-#: src/components/components-overview/index.tsx
 msgid "下拉菜单"
 msgstr "Dropdown"
-
-#: src/components/components-overview/index.tsx
-msgid "操作"
-msgstr "Actions"
-
-#: src/components/components-overview/index.tsx
-msgid "右键菜单区域"
-msgstr "Right-click menu area"
-
-#: src/components/components-overview/index.tsx
-msgid "操作成功"
-msgstr "Action succeeded"
-
-#: src/components/components-overview/index.tsx
-msgid "全局通知已触发"
-msgstr "Global toast triggered"
 
 #: src/components/components-overview/index.tsx
 msgid "进度 35%"
@@ -747,10 +688,6 @@ msgstr "Dialog"
 msgid "抽屉"
 msgstr "Drawer"
 
-#: src/components/components-overview/index.tsx
-msgid "抖动"
-msgstr "Shake"
-
 #: src/routes/home/-component.tsx
 msgid "查看全部组件"
 msgstr "View all components"
@@ -764,14 +701,8 @@ msgid "编辑"
 msgstr "Edit"
 
 #: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
 msgid "复制"
 msgstr "Copy"
-
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-msgid "删除"
-msgstr "Delete"
 
 #: src/components/components-overview/index.tsx
 msgid "通知"
@@ -806,17 +737,11 @@ msgid "幽灵选择"
 msgstr "Ghost select"
 
 #: src/components/components-overview/index.tsx
-msgid "次要联想"
-msgstr "Secondary search"
-
 #: src/components/components-overview/index.tsx
 msgid "次要自动补全"
 msgstr "Secondary autocomplete"
 
 #: src/components/components-overview/index.tsx
-msgid "幽灵联想"
-msgstr "Ghost search"
-
 #: src/components/components-overview/index.tsx
 msgid "幽灵自动补全"
 msgstr "Ghost autocomplete"
@@ -854,48 +779,12 @@ msgid "默认按钮"
 msgstr "Default"
 
 #: src/components/components-overview/index.tsx
-msgid "普通折叠"
-msgstr "Default Collapse"
-
-#: src/components/components-overview/index.tsx
-msgid "水平方向展开与右边缘渐隐预览"
-msgstr "Horizontal expand with right-edge fade peek"
-
-#: src/components/components-overview/index.tsx
 msgid "水平折叠"
 msgstr "Horizontal Collapse"
 
 #: src/components/components-overview/index.tsx
 msgid "纵向滑块"
 msgstr "Vertical slider"
-
-#: src/components/components-overview/index.tsx
-msgid "纵向 A"
-msgstr "Vertical A"
-
-#: src/components/components-overview/index.tsx
-msgid "纵向 B"
-msgstr "Vertical B"
-
-#: src/components/components-overview/index.tsx
-msgid "纵选 A"
-msgstr "Check A"
-
-#: src/components/components-overview/index.tsx
-msgid "纵选 B"
-msgstr "Check B"
-
-#: src/components/components-overview/index.tsx
-msgid "收起时保留部分可见高度，"
-msgstr "Keeps a visible height when collapsed,"
-
-#: src/components/components-overview/index.tsx
-msgid "底部叠加渐隐羽化提示，"
-msgstr "with a subtle bottom fade cue,"
-
-#: src/components/components-overview/index.tsx
-msgid "点击按钮即可平滑展开全部内容。"
-msgstr "click the button to smoothly expand all content."
 
 #: src/components/components-overview/index.tsx
 msgid "Peek 折叠"
@@ -980,3 +869,190 @@ msgstr "Zoom out"
 #: src/components/components-overview/index.tsx
 msgid "重置"
 msgstr "Reset"
+
+#: src/components/components-overview/index.tsx
+msgid "刻度滑块"
+msgstr "Marked slider"
+
+#: src/components/components-overview/index.tsx
+msgid "垂直折叠"
+msgstr "Vertical collapse"
+
+#: src/components/components-overview/index.tsx
+msgid "点击按钮平滑展开或收起内容区域。"
+msgstr "Click to smoothly expand or collapse this content."
+
+#: src/components/components-overview/index.tsx
+msgid "沿水平方向展开，收起时在右边缘渐隐提示。"
+msgstr "Expands horizontally with a subtle right-edge fade when collapsed."
+
+#: src/components/components-overview/index.tsx
+msgid "方案 A"
+msgstr "Option A"
+
+#: src/components/components-overview/index.tsx
+msgid "方案 B"
+msgstr "Option B"
+
+#: src/components/components-overview/index.tsx
+msgid "项目 A"
+msgstr "Item A"
+
+#: src/components/components-overview/index.tsx
+msgid "项目 B"
+msgstr "Item B"
+
+#: src/components/components-overview/index.tsx
+msgid "收起时保留预览高度并叠加底部羽化，"
+msgstr "Keeps a preview height with a bottom fade when collapsed;"
+
+#: src/components/components-overview/index.tsx
+msgid "点击即可平滑展开全部内容。"
+msgstr "click to expand smoothly."
+
+#: src/components/components-overview/index.tsx
+msgid "暂无内容"
+msgstr "Nothing here yet"
+
+#: src/components/components-overview/index.tsx
+msgid "尝试调整筛选条件，或稍后再试。"
+msgstr "Try adjusting your filters or check back later."
+
+#: src/components/components-overview/index.tsx
+msgid "确认后将立即应用本次修改，之后仍可随时调整。"
+msgstr "Changes take effect immediately and can be adjusted anytime."
+
+#: src/components/components-overview/index.tsx
+msgid "保存更改"
+msgstr "Save changes"
+
+#: src/components/components-overview/index.tsx
+msgid "确认保存更改？"
+msgstr "Save these changes?"
+
+#: src/components/components-overview/index.tsx
+msgid "支持拖拽调整尺寸或滑动关闭，双击边缘可切换全屏。"
+msgstr "Drag to resize or dismiss, or double-click the edge for full view."
+
+#: src/components/components-overview/index.tsx
+msgid "详情面板"
+msgstr "Detail panel"
+
+#: src/components/components-overview/index.tsx
+msgid "悬停查看补充说明"
+msgstr "Hover for quick context"
+
+#: src/components/components-overview/index.tsx
+msgid "可承载说明或快捷操作的轻量浮层。"
+msgstr "Lightweight floating panel for details or quick actions."
+
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+msgid "打开"
+msgstr "Open"
+
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+msgid "⌘O"
+msgstr "⌘O"
+
+#: src/components/components-overview/index.tsx
+msgid "快速查看"
+msgstr "Quick Look"
+
+#: src/components/components-overview/index.tsx
+msgid "Space"
+msgstr "Space"
+
+#: src/components/components-overview/index.tsx
+msgid "⌘E"
+msgstr "⌘E"
+
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+msgid "⌘C"
+msgstr "⌘C"
+
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+msgid "粘贴"
+msgstr "Paste"
+
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+msgid "⌘V"
+msgstr "⌘V"
+
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+msgid "拷贝链接"
+msgstr "Copy Link"
+
+#: src/components/components-overview/index.tsx
+msgid "邮件发送"
+msgstr "Mail"
+
+#: src/components/components-overview/index.tsx
+msgid "下载副本"
+msgstr "Download Copy"
+
+#: src/components/components-overview/index.tsx
+msgid "共享"
+msgstr "Share"
+
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+msgid "移到废纸篓"
+msgstr "Move to Trash"
+
+#: src/components/components-overview/index.tsx
+msgid "文档操作"
+msgstr "Document"
+
+#: src/components/components-overview/index.tsx
+msgid "显示简介"
+msgstr "Get Info"
+
+#: src/components/components-overview/index.tsx
+msgid "⌘I"
+msgstr "⌘I"
+
+#: src/components/components-overview/index.tsx
+msgid "重命名"
+msgstr "Rename"
+
+#: src/components/components-overview/index.tsx
+msgid "拷贝"
+msgstr "Copy"
+
+#: src/components/components-overview/index.tsx
+msgid "设为星标"
+msgstr "Star"
+
+#: src/components/components-overview/index.tsx
+msgid "下载"
+msgstr "Download"
+
+#: src/components/components-overview/index.tsx
+msgid "更多操作"
+msgstr "More Actions"
+
+#: src/components/components-overview/index.tsx
+msgid "在此右键打开菜单"
+msgstr "Right-click here"
+
+#: src/components/components-overview/index.tsx
+msgid "已保存更改"
+msgstr "Changes saved"
+
+#: src/components/components-overview/index.tsx
+msgid "最新设置已同步生效"
+msgstr "Your latest settings are now active."
+
+#: src/components/components-overview/index.tsx
+msgid "抖动按钮"
+msgstr "Shake button"
+
+#: src/components/components-overview/index.tsx
+msgid "抖动页面"
+msgstr "Shake page"
