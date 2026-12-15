@@ -2,7 +2,7 @@ import '@/assets/global.css'
 
 import { setViewport } from '@greypan/doc-demo-kit/testing/viewport'
 import { COMPONENTS_OVERVIEW_ITEMS } from '@greypan/doc-demo-kit/web-ui-catalog'
-import type { WebUiCheckbox, WebUiDialog, WebUiRadio, WebUiTheme } from '@greypan/web-ui'
+import type { WebUiCheckbox, WebUiDialog, WebUiDrawer, WebUiRadio, WebUiTheme } from '@greypan/web-ui'
 import { createHead } from '@unhead/vue/client'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
@@ -18,6 +18,22 @@ import { loadDemoLocale } from '@/i18n/locale'
 import { installRouteGuards } from '@/router/guards'
 import { routeProgress } from '@/router/progress'
 import { useUiStore } from '@/stores/ui'
+
+type PreviewHost = HTMLElement & {
+  swipe: boolean
+  closable: boolean
+  indicator: boolean
+  toolbar: boolean
+  nav: boolean
+}
+
+function findImagePreview(): PreviewHost | null {
+  const theme = document.querySelector('web-ui-theme')
+  return (
+    (theme?.shadowRoot?.querySelector('web-ui-image-preview') as PreviewHost | null) ??
+    (document.querySelector('web-ui-image-preview') as PreviewHost | null)
+  )
+}
 
 let activeWrapper: VueWrapper | null = null
 
@@ -40,6 +56,7 @@ function assertNoControlShadowOverflow(container: HTMLElement) {
 
 describe('Vue /components 组件总览浏览器冒烟', () => {
   afterEach(async () => {
+    findImagePreview()?.remove()
     activeWrapper?.unmount()
     activeWrapper = null
     localStorage.clear()
@@ -78,18 +95,80 @@ describe('Vue /components 组件总览浏览器冒烟', () => {
     await expect.poll(() => query<WebUiRadio>(container, 'web-ui-radio').checked).toBe(true)
     await expect.poll(() => query<WebUiCheckbox>(container, 'web-ui-checkbox').checked).toBe(true)
 
+    // Dialog 底部按钮序（保存更改 primary 在上，取消 secondary 在下）
+    const dialog = query<WebUiDialog>(container, 'web-ui-dialog')
+    const dialogFooterButtons = Array.from(dialog.querySelectorAll('web-ui-button[slot="footer"]'))
+    expect(dialogFooterButtons.map(btn => btn.getAttribute('variant'))).toEqual(['primary', 'secondary'])
+
+    // Drawer 8 层嵌套配置与桌面端方向（right、draggable、fullable、无 closable、1~7 层有 secondary full 按钮、第 8 层无）
+    const drawers = Array.from(container.querySelectorAll<WebUiDrawer>('web-ui-drawer'))
+    expect(drawers.length).toBe(8)
+    const drawer = drawers[0]
+    expect(drawer.draggable).toBe(true)
+    expect(drawer.fullable).toBe(true)
+    expect(drawer.closable).toBe(false)
+    expect(drawer.placement).toBe('right')
+    const drawerNextBtn = query<HTMLElement>(drawer, 'web-ui-button[slot="footer"]')
+    expect(drawerNextBtn.getAttribute('variant')).toBe('secondary')
+    expect(drawerNextBtn.hasAttribute('full')).toBe(true)
+    expect(drawers[drawers.length - 1].querySelector('[slot="footer"]')).toBeNull()
+
+    // 点击抽屉触发器并连续打开第 2 层
+    const drawerTrigger = query<HTMLElement>(container, '[data-testid="overview-drawer-trigger"]')
+    await userEvent.click(drawerTrigger)
+    await expect.poll(() => drawers[0].open).toBe(true)
+    await userEvent.click(drawerNextBtn)
+    await expect.poll(() => drawers[1].open).toBe(true)
+    await userEvent.keyboard('{Escape}')
+    await expect.poll(() => drawers[1].open).toBe(false)
+    await userEvent.keyboard('{Escape}')
+    await expect.poll(() => drawers[0].open).toBe(false)
+
+    // Empty 同时具备标题与描述、SVGDrawLines 为 ghost 图标按钮、Shake 具备页面抖动按钮
+    const empty = query<HTMLElement>(container, 'web-ui-empty')
+    expect(empty.getAttribute('title')).toBeTruthy()
+    expect(empty.getAttribute('description')).toBeTruthy()
+    expect(query<HTMLElement>(container, '[data-overview-component="svg-draw-lines"]').getAttribute('variant')).toBe(
+      'ghost'
+    )
+    expect(container.querySelector('[data-testid="overview-shake-page"]')).not.toBeNull()
+
     const ui = useUiStore(pinia)
     ui.setAppearance('dark')
     await expect.poll(() => query<WebUiTheme>(document, 'web-ui-theme').appearance).toBe('dark')
 
-    // 在无浮层锁滚动的状态下先校验移动端零横向溢出与控件无内部溢出
+    // 移动端视口：无横向溢出、抽屉自动切为 bottom 弹出
     await setViewport(390, 844)
     expect(window.innerWidth).toBe(390)
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
     assertNoControlShadowOverflow(container)
+    await expect.poll(() => drawer.placement).toBe('bottom')
 
+    // 移动端点击图片预览：开启 swipe / closable / indicator，不开启 toolbar / nav
+    const previewTrigger = query<HTMLElement>(container, '[data-overview-component="image-preview"]')
+    await userEvent.click(previewTrigger)
+    await expect.poll(() => findImagePreview()).not.toBeNull()
+    const mobilePreview = findImagePreview()!
+    expect(mobilePreview.swipe).toBe(true)
+    expect(mobilePreview.closable).toBe(true)
+    expect(mobilePreview.indicator).toBe(true)
+    expect(mobilePreview.toolbar).toBe(false)
+    expect(mobilePreview.nav).toBe(false)
+    mobilePreview.remove()
+
+    // 切回桌面视口：抽屉回到 right、图片预览开启 toolbar / closable / nav / indicator、对话框可打开
     await setViewport(1280, 900)
-    const dialog = query<WebUiDialog>(container, 'web-ui-dialog')
+    await expect.poll(() => drawer.placement).toBe('right')
+    await userEvent.click(previewTrigger)
+    await expect.poll(() => findImagePreview()).not.toBeNull()
+    const desktopPreview = findImagePreview()!
+    expect(desktopPreview.toolbar).toBe(true)
+    expect(desktopPreview.closable).toBe(true)
+    expect(desktopPreview.nav).toBe(true)
+    expect(desktopPreview.indicator).toBe(true)
+    expect(desktopPreview.swipe).toBe(false)
+    desktopPreview.remove()
+
     const dialogTrigger = query<HTMLElement>(container, '[data-testid="overview-dialog-trigger"]')
     await userEvent.click(dialogTrigger)
     await expect.poll(() => dialog.open).toBe(true)
