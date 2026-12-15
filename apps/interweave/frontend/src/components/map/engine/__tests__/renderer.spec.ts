@@ -770,16 +770,16 @@ describe('map/engine/renderer', () => {
           thumbVersion: 0
         })
         renderer.animateCameraTo({ x: 500, y: 500, zoom: 1.0 }, { kind: 'comet', id: 'cm-z' })
-        // 先推进 2.2s（超过 0.85s 追踪上限并留足弹簧收敛时间），全程保持 motionEnabled=true
+        // 先推进 3.2s（远超 0.85s 追踪上限，使弹簧彻底收敛至静止态），全程保持 motionEnabled=true
         let now = 100
-        for (let i = 0; i < 55; i++) {
+        for (let i = 0; i < 80; i++) {
           now += 40
           queuedFrames.shift()?.(now)
         }
         const camSettled = renderer.getCamera()
         const cometAtSettled = { ...renderer.getPositions().comets.get('cm-z')! }
 
-        // 再推进 2.0s：彗星继续沿椭圆轨道高速远离，但相机坐标与缩放必须完全保持静止
+        // 再推进 2.0s：彗星继续沿椭圆轨道高速远离，但相机坐标与缩放必须保持完全一致
         for (let i = 0; i < 50; i++) {
           now += 40
           queuedFrames.shift()?.(now)
@@ -787,7 +787,7 @@ describe('map/engine/renderer', () => {
         const camLater = renderer.getCamera()
         const cometLater = renderer.getPositions().comets.get('cm-z')!
 
-        expect(camSettled.zoom).toBeCloseTo(1.0, 2)
+        expect(camSettled.zoom).toBeCloseTo(1.0, 4)
         expect(camLater.x).toBeCloseTo(camSettled.x, 4)
         expect(camLater.y).toBeCloseTo(camSettled.y, 4)
         expect(camLater.zoom).toBeCloseTo(camSettled.zoom, 4)
