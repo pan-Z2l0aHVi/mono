@@ -333,7 +333,13 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
 
         <label :class="filterLabelClass">
           <!-- 默认 trigger 在组件 shadow 内，light DOM 无法注入 prefix slot；改用 trigger slot 自带 input。 -->
-          <web-ui-autocomplete portal :value="filterTag" :disabled="selectionMode" @input="handleTagInput">
+          <web-ui-autocomplete
+            portal
+            trigger="click focus"
+            :value="filterTag"
+            :disabled="selectionMode"
+            @input="handleTagInput"
+          >
             <web-ui-input
               slot="trigger"
               :value="filterTag"

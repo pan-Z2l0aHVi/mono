@@ -376,12 +376,13 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
 
 <template>
   <div ref="rootRef" class="flex flex-1 flex-col">
-    <div class="mx-3.5 mt-1 mb-1.5 flex items-center gap-1">
-      <span class="text-xs text-(--wui-color-text-secondary)">自动同步文件夹</span>
+    <div class="mx-3.5 mt-1 mb-1.5 flex items-center">
       <HelpTooltip
         content="单向监听本地目录变化，不会修改本地文件；目录不可用时会自动暂停，原路径恢复后自动继续同步。"
         label="自动同步文件夹说明"
-      />
+      >
+        <span class="text-xs text-(--wui-color-text-secondary)">自动同步文件夹</span>
+      </HelpTooltip>
     </div>
 
     <div

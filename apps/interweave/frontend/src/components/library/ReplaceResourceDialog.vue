@@ -413,9 +413,10 @@ function handleSecondaryAction() {
     class="[--wui-dialog-width:440px]"
     @open-change="handleOpenChange"
   >
-    <div slot="header" class="flex items-center gap-1.5">
-      <span>替换资源</span>
-      <HelpTooltip :content="replaceHelpContent" label="替换资源说明" />
+    <div slot="header" class="flex items-center">
+      <HelpTooltip :content="replaceHelpContent" label="替换资源说明">
+        <span>替换资源</span>
+      </HelpTooltip>
     </div>
 
     <div data-replace-dialog-body class="@container flex min-h-[268px] flex-col gap-3.5 text-left">
