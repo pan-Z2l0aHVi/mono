@@ -4289,7 +4289,10 @@ exit 2
       }
     })
     assert.equal(validateOk.status, 0, validateOk.stderr)
-    assert.match(validateOk.stderr, /pr-review metrics: engine=direct-responses-api calls=1 turns=1/)
+    assert.match(
+      validateOk.stderr,
+      /pr-review metrics: engine=direct-responses-api calls=1 turns=1.*cached=n\/a downgraded=0/
+    )
     const reviewedMeta = JSON.parse(fs.readFileSync(path.join(conclusionDir, 'review-meta.json'), 'utf8'))
     assert.equal(reviewedMeta.status, 'reviewed')
     assert.equal(reviewedMeta.engine, 'direct-responses-api')
@@ -5973,6 +5976,140 @@ exit 2
     '',
     'legacy CODEX_DIRECT_ERROR prefix must no longer match after phase 2'
   )
+}
+
+// ── P0.1 / P0.2: renderConclusion 超时降档标注与 pr-review metrics / Step Summary 展示 ──
+{
+  const baseFindings = {
+    summary: 'Clean change.',
+    findings: [],
+    counts: { Block: 0, 'Should Fix': 0, Nit: 0 },
+    coverage: { inspected: ['src/a.ts'], uncovered: [] }
+  }
+  const baseConclusion = deriveConclusion(baseFindings)
+  const downgradedBody = renderConclusion({
+    headSha,
+    conclusion: baseConclusion,
+    findings: baseFindings,
+    meta: { model: 'deepseek-v4.1-flash', effort: 'high', effort_downgraded: 1 }
+  })
+  assert.match(downgradedBody, /- 模型：`deepseek-v4\.1-flash`（effort `high`，超时降档）/)
+
+  const normalBody = renderConclusion({
+    headSha,
+    conclusion: baseConclusion,
+    findings: baseFindings,
+    meta: { model: 'deepseek-v4.1-flash', effort: 'high', effort_downgraded: 0 }
+  })
+  assert.match(normalBody, /- 模型：`deepseek-v4\.1-flash`（effort `high`）/)
+  assert.doesNotMatch(normalBody, /超时降档/)
+
+  // commandValidate 端到端：effort_downgraded=1 时 review-meta.json 保留原始 effort/config_fingerprint，
+  // 完整透传逐 Turn 与缓存指标，并在 stderr 与 GITHUB_STEP_SUMMARY 渲染降档与缓存详情。
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-downgrade-validate-'))
+  try {
+    const conclusionDir = path.join(tempRoot, 'pr-review')
+    fs.mkdirSync(conclusionDir, { recursive: true })
+    const summaryFile = path.join(tempRoot, 'summary.md')
+    fs.writeFileSync(summaryFile, '')
+    fs.writeFileSync(
+      path.join(tempRoot, CONFIG_FILE),
+      JSON.stringify({
+        endpoint: 'https://gateway.example/v1',
+        model: 'deepseek-v4.1-flash',
+        effort: 'high',
+        version: '0.169.0',
+        key_present: true,
+        fingerprint: configFingerprint
+      })
+    )
+    fs.writeFileSync(
+      path.join(conclusionDir, 'review-scope.json'),
+      JSON.stringify({
+        base_sha: otherSha,
+        head_sha: headSha,
+        merge_base_sha: otherSha,
+        diff_bytes: 120,
+        empty_diff: false,
+        changed_paths: ['src/a.ts'],
+        excluded_pathspecs: REVIEW_EXCLUDE_PATHSPECS
+      })
+    )
+    fs.writeFileSync(
+      path.join(tempRoot, 'pr-review-final-message.json'),
+      JSON.stringify({
+        findings: [],
+        coverage: { inspected: ['src/a.ts'], uncovered: [] },
+        prior_resolutions: [],
+        summary: 'Clean change.'
+      })
+    )
+    fs.writeFileSync(
+      directRuntimePath({ RUNNER_TEMP: tempRoot }),
+      JSON.stringify({
+        engine: 'direct-responses-api',
+        api_calls: 3,
+        turns: 2,
+        context_requests: 4,
+        retry_count: 1,
+        duration_ms: 597000,
+        turn1_duration_ms: 412000,
+        turn2_duration_ms: 185000,
+        input_tokens: 45000,
+        output_tokens: 12000,
+        total_tokens: 57000,
+        cached_tokens: 22000,
+        turn2_input_tokens: 28000,
+        turn2_cached_tokens: 19500,
+        effort_downgraded: 1,
+        direct_preloaded_files: 1,
+        direct_preload_bytes: 120,
+        direct_truncated_files: 0,
+        advisory_count: 0
+      })
+    )
+
+    const validateDowngraded = spawnSync(process.execPath, [scriptPath, 'validate'], {
+      encoding: 'utf8',
+      env: {
+        ...testEnv(),
+        RUNNER_TEMP: tempRoot,
+        PR_REVIEW_BASE_SHA: otherSha,
+        PR_REVIEW_HEAD_SHA: headSha,
+        GITHUB_STEP_SUMMARY: summaryFile
+      }
+    })
+    assert.equal(validateDowngraded.status, 0, validateDowngraded.stderr)
+    assert.match(
+      validateDowngraded.stderr,
+      /pr-review metrics: engine=direct-responses-api calls=3 turns=2 ctx=4 retries=1 duration_ms=597000 tokens=57000 direct_preloaded=1 direct_truncated=0 advisory=0 uncovered=0 cached=22000 downgraded=1/
+    )
+
+    const meta = JSON.parse(fs.readFileSync(path.join(conclusionDir, 'review-meta.json'), 'utf8'))
+    assert.equal(meta.status, 'reviewed')
+    assert.equal(meta.effort, 'high', 'effort_downgraded must not overwrite raw backend effort in review-meta.json')
+    assert.equal(
+      meta.config_fingerprint,
+      configFingerprint,
+      'effort_downgraded must not alter config_fingerprint in review-meta.json'
+    )
+    assert.equal(meta.effort_downgraded, 1)
+    assert.equal(meta.turn1_duration_ms, 412000)
+    assert.equal(meta.turn2_duration_ms, 185000)
+    assert.equal(meta.cached_tokens, 22000)
+    assert.equal(meta.turn2_input_tokens, 28000)
+    assert.equal(meta.turn2_cached_tokens, 19500)
+
+    const summary = fs.readFileSync(summaryFile, 'utf8')
+    assert.match(summary, /Engine: `direct-responses-api` \(timeout effort downgrade applied\)/)
+    assert.match(summary, /Duration: `597000 ms` \(turn1 `412000 ms`, turn2 `185000 ms`\)/)
+    assert.match(
+      summary,
+      /Tokens: input `45000` · cached `22000` · output `12000` · total `57000` · turn2 cache `19500\/28000`/
+    )
+  } finally {
+    fs.rmSync(tempRoot, { recursive: true, force: true })
+  }
 }
 
 console.log('.github/scripts/pr-review.test.mjs: all assertions passed')
