@@ -284,8 +284,7 @@ func runApplyUpdate(args ApplyUpdateArgs) error {
 	return nil
 }
 
-// CleanupStaleBackup 在 Windows 正常启动时异步清理与当前可执行文件同目录的遗留 .bak/.new 文件。
-// 覆盖旧版本升级到当前版本时旧版未能自删 .bak 的场景。
+// cleanupBackupFiles 清理与当前可执行文件同目录的遗留 .bak 文件，并在 includeStaged 为 true 时清理 .new 暂存文件。
 func cleanupBackupFiles(exePath string, bakTimeout time.Duration, includeStaged bool) {
 	exePath = filepath.Clean(exePath)
 	removeBackupIfSafe(exePath+".bak", bakTimeout)
@@ -294,6 +293,8 @@ func cleanupBackupFiles(exePath string, bakTimeout time.Duration, includeStaged 
 	}
 }
 
+// CleanupStaleBackup 在 Windows 正常启动时异步清理同目录遗留的 .bak 文件（不清理在途 .new 暂存文件）。
+// 覆盖旧版本升级到当前版本时旧版未能自删 .bak 的场景。
 func CleanupStaleBackup() {
 	exePath, err := os.Executable()
 	if err != nil {
@@ -302,6 +303,7 @@ func CleanupStaleBackup() {
 	cleanupBackupFiles(exePath, 8*time.Second, false)
 }
 
+// runCleanupBackup 由 --cleanup-backup 子进程调用，等待主进程退出后同时清理遗留 .bak 与 .new 文件。
 func runCleanupBackup(args CleanupBackupArgs) error {
 	if args.WaitPID > 0 {
 		_ = waitProcessExit(args.WaitPID, 15*time.Second)
