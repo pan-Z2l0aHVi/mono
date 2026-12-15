@@ -110,8 +110,9 @@ describe('React /components 组件总览浏览器冒烟', () => {
     await expect.poll(() => drawers[0].open).toBe(true)
     await userEvent.click(drawerNextBtn)
     await expect.poll(() => drawers[1].open).toBe(true)
-    drawers[1].open = false
-    drawers[0].open = false
+    await userEvent.keyboard('{Escape}')
+    await expect.poll(() => drawers[1].open).toBe(false)
+    await userEvent.keyboard('{Escape}')
     await expect.poll(() => drawers[0].open).toBe(false)
 
     // Empty 同时具备标题与描述、SVGDrawLines 为 ghost 图标按钮、Shake 具备页面抖动按钮

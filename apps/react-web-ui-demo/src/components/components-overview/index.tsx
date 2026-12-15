@@ -718,10 +718,10 @@ export function ComponentsOverview() {
         data-overview-component="shake"
         onClick={() => shake(shakeButtonRef.current ?? undefined)}
       >
-        抖动按钮
+        <span>抖动按钮</span>
       </web-ui-button>
       <web-ui-button data-testid="overview-shake-page" onClick={() => shake()}>
-        抖动页面
+        <span>抖动页面</span>
       </web-ui-button>
     </section>
   )

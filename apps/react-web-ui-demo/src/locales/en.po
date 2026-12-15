@@ -1028,3 +1028,11 @@ msgstr "Back"
 #: src/components/components-overview/index.tsx
 msgid "前进"
 msgstr "Forward"
+
+#: src/components/components-overview/index.tsx
+msgid "抖动按钮"
+msgstr "Shake button"
+
+#: src/components/components-overview/index.tsx
+msgid "抖动页面"
+msgstr "Shake page"
