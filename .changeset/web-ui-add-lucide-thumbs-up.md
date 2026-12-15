@@ -1,5 +1,5 @@
 ---
-'@greypan/web-ui': minor
+'@greypan/web-ui': patch
 ---
 
-Add `lucideThumbsUp` (`lucide:thumbs-up`) to `@greypan/web-ui/icons`.
+Add built-in `lucideThumbsUp` (`lucide:thumbs-up`) icon export.
