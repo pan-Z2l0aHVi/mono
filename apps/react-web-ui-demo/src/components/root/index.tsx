@@ -345,15 +345,7 @@ export function Root() {
   const updateSidebarWidth = (event: CustomEvent<{ width: string }>) => applyLayoutEvent(event)
 
   const baseTitle =
-    routeTitle === 'Home'
-      ? locale === 'en'
-        ? 'Home'
-        : '首页'
-      : routeTitle === 'Components'
-        ? locale === 'en'
-          ? 'Components'
-          : '组件总览'
-        : (routeTitle ?? (locale === 'en' ? 'Page Not Found' : '页面未找到'))
+    routeTitle === 'Home' ? '首页' : routeTitle === 'Components' ? '组件总览' : (routeTitle ?? '页面未找到')
   const resolvedTitle = `${baseTitle} · Web UI (React)`
   const brandLogoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
 
