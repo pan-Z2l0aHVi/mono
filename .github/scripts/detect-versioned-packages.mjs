@@ -9,6 +9,7 @@ const baseSha = execFileSync('git', ['rev-parse', `${mergeSha}^1`], { encoding: 
 // 删除（D）依旧跳过：当前树里已经没有它；新增（A）视为首次发布，不读 base。
 const changedManifests = execFileSync(
   'git',
+  // cspell:ignore AMRC
   ['diff', '--name-status', '--find-renames', '--diff-filter=AMRC', baseSha, mergeSha, '--', 'packages'],
   { encoding: 'utf8' }
 )
@@ -33,11 +34,15 @@ for (const { status, manifestPath, previousPath } of changedManifests) {
       throw new Error(`无法读取 base 版本 ${previousPath}: ${String(error.stderr || error.message)}`)
     }
   }
-  // 发布身份由 (name, version) 决定，不由目录决定：改名（R/C）若换了 npm 名字就必须发，那个名字在
-  // registry 上从来没有产物；纯目录搬迁（名字与版本都没变）没有任何新东西，硬发只会凭空造一个 GitHub release。
+  // 发布身份由 (name, version) 与公开状态共同决定，不由目录决定：改名（R/C）若换了 npm 名字、
+  // 或原本为 private: true 的包首次转为公开（即便版本未变），registry 上都没有产物，必须发；
+  // 纯目录搬迁（原本已公开且名字与版本都没变）没有任何新东西，硬发只会凭空造一个 GitHub release。
   if (
     !current.private &&
-    (previous === null || current.name !== previous.name || current.version !== previous.version)
+    (previous === null ||
+      previous.private === true ||
+      current.name !== previous.name ||
+      current.version !== previous.version)
   ) {
     releases.push({
       name: current.name,

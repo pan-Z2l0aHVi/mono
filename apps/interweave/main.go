@@ -294,7 +294,7 @@ func run() error {
 	rt, err := library.NewRuntime(library.RuntimeOptions{
 		DataDir:                dir,
 		Fetcher:                fetcher,
-		EnableLocalMediaServer: runtime.GOOS == "windows",
+		EnableLocalMediaServer: runtime.GOOS == "windows" || runtime.GOOS == "linux",
 		IsProduction:           isProductionBuild,
 		AppVersion:             version,
 	})

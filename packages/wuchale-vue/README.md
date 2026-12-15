@@ -103,7 +103,7 @@ function quantity(count) {
 
 富文本会提取成 `Read <0>this guide</0> now.`，译文可以移动节点占位符。支持原生内联元素、链接、简单组件和普通插值。同一个父节点内重排会保留组件状态。
 
-为了保持求值顺序，插值和动态绑定混用、多个占位节点的动态绑定，以及组件默认 slot 内的插值会整句跳过。scoped slot、`v-if`/`v-for`、Transition、KeepAlive、Teleport、Suspense 等结构也会跳过并警告。
+为了保持求值顺序，插值和动态绑定混用、多个占位节点的动态绑定，以及组件默认 slot 内的插值会整句跳过。富文本内部子节点上的 scoped slot、`v-if`/`v-for`，以及 Transition、KeepAlive、Teleport、Suspense 等结构也会跳过并警告（宿主根元素自身可携带 `v-if`/`v-else`/`v-for`）。
 
 ## 开发时更新
 

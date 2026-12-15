@@ -75,6 +75,11 @@ export function isWindowsPlatform(): boolean {
   return wailsPlatformOS() === 'windows'
 }
 
+/** 统一判断当前运行平台是否为 Linux。 */
+export function isLinuxPlatform(): boolean {
+  return wailsPlatformOS() === 'linux'
+}
+
 /**
  * 当前平台原生文件对话框是否支持在单个面板内同时混选文件与文件夹。
  * 仅 macOS（NSOpenPanel）支持混选；Windows（IFileOpenDialog）与 Linux（GTK4 FileChooser）

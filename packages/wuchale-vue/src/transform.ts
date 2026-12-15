@@ -1,10 +1,16 @@
 // cspell:words txts
-import { NodeTypes, type ElementNode, type SourceLocation, type TemplateChildNode } from '@vue/compiler-dom'
+import {
+  NodeTypes,
+  type ElementNode,
+  type InterpolationNode,
+  type SourceLocation,
+  type TemplateChildNode
+} from '@vue/compiler-dom'
 import { babelParse, MagicString, parse } from '@vue/compiler-sfc'
 import { getKey, type HeuristicFunc, type Scope, type Text, type TransformCtx, type TransformOutput } from 'wuchale'
 
-import { richMessage, richRuntime } from './rich'
-import { visitStrings } from './script'
+import { richMessage, richRuntime, type InterpolationInfo } from './rich'
+import { collectScriptEdits, type ScriptEdit } from './script'
 
 import type { VueDiagnostic } from './index'
 
@@ -128,7 +134,17 @@ function isTranslatableAttribute(name: string, tag: string, componentAttributes:
   return !deniedAttributes.has(lower) && !lower.startsWith('data-') && !lower.startsWith('v-')
 }
 
-type Edit = { start: number; end: number; replacement: string }
+// 仅剥离指向父容器具名插槽的节点（<template v-slot/#name> 或静态 slot="..." 属性），
+// 不剥离普通组件自身携带的 v-slot（如 <ChildComp v-slot="{ x }">）。
+function isSlotChild(child: TemplateChildNode): boolean {
+  if (child.type !== NodeTypes.ELEMENT) return false
+  if (child.tag === 'template') {
+    return child.props.some(prop => prop.type === NodeTypes.DIRECTIVE && prop.name === 'slot')
+  }
+  return child.props.some(prop => prop.type === NodeTypes.ATTRIBUTE && prop.name === 'slot')
+}
+
+type Edit = ScriptEdit
 
 function textParts(content: string) {
   const body = content.trim()
@@ -300,28 +316,20 @@ export function transformVue(
     }
     return { start: position(start), end: position(end), source: content.slice(start, end) }
   }
-  const strings = (source: string, offset: number, expression: boolean, parents: Scope[], destination = edits) => {
-    const pending: Edit[] = []
+  const collect = (source: string, offset: number, expression: boolean, parents: Scope[]): Edit[] => {
     try {
-      visitStrings(
+      return collectScriptEdits(
         source,
         scriptSetup?.lang === 'ts',
         expression,
-        (body, start, end, scopes, args = [], pluralCall) => {
+        (body, start, end, scopes, placeholders, args = [], pluralCall) => {
           const loc = location(offset + start, offset + end)
-          const id = message(
-            body,
-            [...parents, ...scopes],
-            loc,
-            args.map((arg, i) => [String(i), arg])
-          )
-          if (id != null) {
-            if (pluralCall) usesPlural = true
-            const replacement = pluralCall
-              ? `${pluralCall.callee}(${pluralCall.count}, ${plural}(${id}), ${locale}())`
-              : `${runtime}(${id}${args.length ? `, [${args.join(', ')}]` : ''})`
-            pending.push({ start: loc.start.offset, end: loc.end.offset, replacement })
-          }
+          const id = message(body, [...parents, ...scopes], loc, placeholders ?? args.map((arg, i) => [String(i), arg]))
+          if (id == null) return null
+          if (pluralCall) usesPlural = true
+          return pluralCall
+            ? `${pluralCall.callee}(${pluralCall.count}, ${plural}(${id}), ${locale}())`
+            : `${runtime}(${id}${args.length ? `, [${args.join(', ')}]` : ''})`
         },
         (start, end) =>
           report(
@@ -331,14 +339,30 @@ export function transformVue(
           ),
         expression ? templatePluralNames : []
       )
-      destination.push(...pending)
     } catch (error) {
       report(
         'parse-error',
         error instanceof Error ? error.message : String(error),
         location(offset, offset + source.length)
       )
+      return []
     }
+  }
+  const strings = (source: string, offset: number, expression: boolean, parents: Scope[], destination = edits) => {
+    for (const edit of collect(source, offset, expression, parents)) {
+      destination.push({ start: offset + edit.start, end: offset + edit.end, replacement: edit.replacement })
+    }
+  }
+  const rewriteExpression = (source: string, offset: number, parents: Scope[]): string => {
+    const localEdits = collect(source, offset, true, parents)
+    if (!localEdits.length) return source
+    const ms = new MagicString(source)
+    for (const edit of localEdits) ms.overwrite(edit.start, edit.end, edit.replacement)
+    return ms.toString()
+  }
+  const visitInterpolation = (item: InterpolationInfo, path: Scope[], destination = edits) => {
+    if (item.raw === item.source) strings(item.raw, item.start, true, path, destination)
+    else report('unsupported-template', '编码的插值表达式保留原文。', item.loc)
   }
   if (scriptSetup) strings(scriptSetup.content, scriptSetup.loc.start.offset, false, [])
 
@@ -395,6 +419,32 @@ export function transformVue(
     }
   }
 
+  const extendPath = (base: Scope[], tags: string[]): Scope[] => [
+    ...base,
+    ...tags.map(name => ({ type: 'element' as const, name }))
+  ]
+  const visitInterpolationNode = (child: InterpolationNode, path: Scope[]) => {
+    if (child.content.type === NodeTypes.SIMPLE_EXPRESSION) {
+      visitInterpolation(
+        {
+          raw: child.content.content,
+          source: child.content.loc.source,
+          start: child.content.loc.start.offset,
+          loc: child.loc
+        },
+        path
+      )
+    } else {
+      report('unsupported-template', '不支持的插值表达式；保留原文。', child.loc)
+    }
+  }
+  const visitFlowChildren = (nodes: TemplateChildNode[], path: Scope[]) => {
+    for (const child of nodes) {
+      if (child.type === NodeTypes.INTERPOLATION) visitInterpolationNode(child, path)
+      else if (child.type === NodeTypes.ELEMENT) visit(child, path)
+    }
+  }
+
   const visit = (node: TemplateChildNode, parents: Scope[]) => {
     if (node.type !== NodeTypes.ELEMENT) return
     if (
@@ -409,36 +459,98 @@ export function transformVue(
       report('unsupported-template', '非 HTML 元素暂不转换。', node.loc)
       return
     }
-    const nonEmpty = node.children.filter(child => child.type !== NodeTypes.TEXT || child.content.trim())
-    const hasInterpolation = nonEmpty.some(child => child.type === NodeTypes.INTERPOLATION)
-    const hasText = nonEmpty.some(child => child.type === NodeTypes.TEXT)
-    const textOnly = node.children.every(
+    const path: Scope[] = [...parents, { type: 'element', name: node.tag }]
+    const slotChildren: TemplateChildNode[] = []
+    const flowChildren: TemplateChildNode[] = []
+    for (const child of node.children) {
+      if (isSlotChild(child)) slotChildren.push(child)
+      else flowChildren.push(child)
+    }
+    const meaningfulFlow = flowChildren.filter(
+      child => child.type !== NodeTypes.COMMENT && (child.type !== NodeTypes.TEXT || child.content.trim())
+    )
+    if (!meaningfulFlow.length) {
+      properties(node, path)
+      for (const slot of slotChildren) visit(slot, path)
+      return
+    }
+    const firstIdx = flowChildren.indexOf(meaningfulFlow[0])
+    const lastIdx = flowChildren.lastIndexOf(meaningfulFlow[meaningfulFlow.length - 1])
+    const compactFlow = flowChildren.slice(firstIdx, lastIdx + 1)
+    const flowStart = compactFlow[0].loc.start.offset
+    const flowEnd = compactFlow[compactFlow.length - 1].loc.end.offset
+    const flowContiguous = !slotChildren.some(
+      slot => slot.loc.start.offset < flowEnd && slot.loc.end.offset > flowStart
+    )
+
+    const hasInterpolation = meaningfulFlow.some(child => child.type === NodeTypes.INTERPOLATION)
+    const hasText = meaningfulFlow.some(child => child.type === NodeTypes.TEXT)
+    const textOnly = meaningfulFlow.every(
       child => child.type === NodeTypes.TEXT || child.type === NodeTypes.INTERPOLATION
     )
-    const decorationOnly = node.children.every(
+    const decorationOnly = meaningfulFlow.every(
       child => child.type === NodeTypes.TEXT || (child.type === NodeTypes.ELEMENT && child.children.length === 0)
     )
-    const mixed = (hasText || hasInterpolation) && !textOnly && !decorationOnly
-    const path: Scope[] = [...parents, { type: 'element', name: node.tag }]
+    const hasNonEmptyElement = meaningfulFlow.some(
+      child => child.type === NodeTypes.ELEMENT && child.children.length > 0
+    )
+    const mixed = (hasText && !textOnly && !decorationOnly) || (!hasText && hasInterpolation && hasNonEmptyElement)
+
+    // 分支 A：具名插槽交错夹在默认流内部，无法安全单区间覆写。
+    if (!flowContiguous && (mixed || hasText)) {
+      properties(node, path)
+      report('unsupported-template', '具名插槽与默认流内容交错；保留默认流原文。', node.loc)
+      for (const slot of slotChildren) visit(slot, path)
+      if (!hasText) visitFlowChildren(compactFlow, path)
+      return
+    }
+
+    // 分支 B：富文本候选。
     if (mixed) {
-      const sentence = richMessage(node, content, display, richContent, richChildren, child => hasVPre(child, content))
+      for (const slot of slotChildren) visit(slot, path)
+      const sentence = richMessage(node, compactFlow, content, richContent, richChildren, child =>
+        hasVPre(child, content)
+      )
       if (!sentence) {
-        report('unsupported-template', '富文本包含不支持的结构、指令或保留内容；保留整个元素。', node.loc)
+        properties(node, path)
+        if (!hasText) {
+          visitFlowChildren(compactFlow, path)
+          return
+        }
+        report('unsupported-template', '富文本包含不支持的结构、指令或保留内容；保留默认流原文。', node.loc)
         return
       }
       const parts = textParts(sentence.body)
       const id = message(parts.body, path, node.loc, sentence.placeholders, true)
-      if (id == null) return
+      if (id == null) {
+        properties(node, path)
+        if (!hasText) {
+          visitFlowChildren(compactFlow, path)
+          return
+        }
+        for (const arg of sentence.args) {
+          visitInterpolation(arg, extendPath(path, arg.path))
+        }
+        for (const slot of sentence.slots) {
+          properties(slot.node, extendPath(path, slot.path))
+        }
+        return
+      }
       usesRich = true
       usesDisplay ||= sentence.args.length > 0
       const attribute = (value: string) => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
-      const args = attribute(`[${sentence.args.join(', ')}]`)
+      const compiledArgs = sentence.args.map(arg => {
+        const argPath = extendPath(path, arg.path)
+        const expr = arg.raw === arg.source ? rewriteExpression(arg.raw, arg.start, argPath) : arg.raw
+        return `${display}((${expr}))`
+      })
+      const args = attribute(`[${compiledArgs.join(', ')}]`)
       const fallback = attribute(JSON.stringify(sentence.fallback))
       properties(node, path)
       const slots = sentence.slots
         .map(slot => {
           const local: Edit[] = []
-          properties(slot.node, [...path, ...slot.path.map(name => ({ type: 'element' as const, name }))], local)
+          properties(slot.node, extendPath(path, slot.path), local)
           const original = new MagicString(slot.original)
           for (const edit of local)
             original.overwrite(
@@ -450,36 +562,40 @@ export function transformVue(
         })
         .join('')
       edits.push({
-        start: node.children[0].loc.start.offset,
-        end: node.children[node.children.length - 1].loc.end.offset,
+        start: flowStart,
+        end: flowEnd,
         replacement: `${parts.leading}<${rich} :message="${composite}(${id})" :args="${args}" :parents="${JSON.stringify(sentence.parents)}" :fallback="${fallback}">${slots}</${rich}>${parts.trailing}`
       })
       return
     }
+
+    // 分支 C：非富文本。
     properties(node, path)
+    for (const slot of slotChildren) visit(slot, path)
     if (hasInterpolation) {
       if (!hasText) {
-        for (const child of node.children) {
-          if (child.type === NodeTypes.INTERPOLATION && child.content.type === NodeTypes.SIMPLE_EXPRESSION) {
-            if (child.content.content === child.content.loc.source)
-              strings(child.content.content, child.content.loc.start.offset, true, path)
-            else report('unsupported-template', '编码的插值表达式保留原文。', child.loc)
-          }
-        }
+        visitFlowChildren(compactFlow, path)
         return
       }
+      // 两阶段提交：先校验收集并判定外层消息，避免早退留下孤儿 txts。
       const placeholders: Text['placeholders'] = []
-      const args: string[] = []
+      const items: InterpolationInfo[] = []
       let body = ''
-      for (const child of node.children) {
+      for (const child of compactFlow) {
+        if (child.type === NodeTypes.COMMENT) continue
         if (child.type === NodeTypes.TEXT) {
           if (!literalAllowed(child.content, child.loc)) return
           body += child.content
         } else if (child.type === NodeTypes.INTERPOLATION && child.content.type === NodeTypes.SIMPLE_EXPRESSION) {
-          const i = args.length
+          const i = items.length
+          items.push({
+            raw: child.content.content,
+            source: child.content.loc.source,
+            start: child.content.loc.start.offset,
+            loc: child.loc
+          })
           placeholders.push([String(i), child.content.content])
           body += `{${i}}`
-          args.push(`${display}((${child.content.loc.source}))`)
         } else {
           report('unsupported-template', '不支持的插值表达式；保留整句。', child.loc)
           return
@@ -487,16 +603,24 @@ export function transformVue(
       }
       const parts = textParts(body)
       const id = message(parts.body, path, node.loc, placeholders)
-      if (id == null) return
+      if (id == null) {
+        for (const item of items) visitInterpolation(item, path)
+        return
+      }
       usesDisplay = true
+      const args = items.map(item => {
+        const expr = item.raw === item.source ? rewriteExpression(item.raw, item.start, path) : item.source
+        return `${display}((${expr}))`
+      })
       edits.push({
-        start: node.children[0].loc.start.offset,
-        end: node.children[node.children.length - 1].loc.end.offset,
+        start: flowStart,
+        end: flowEnd,
         replacement: `${parts.leading}{{ ${runtime}(${id}, [${args.join(', ')}]) }}${parts.trailing}`
       })
       return
     }
-    for (const child of node.children) {
+    for (const child of compactFlow) {
+      if (child.type === NodeTypes.COMMENT) continue
       if (child.type === NodeTypes.TEXT && child.content.trim()) {
         const { body, leading, trailing } = textParts(child.content)
         const id = message(body, path, child.loc)
@@ -507,13 +631,6 @@ export function transformVue(
           replacement: `${leading}{{ ${runtime}(${id}) }}${trailing}`
         })
       } else {
-        if (
-          child.type === NodeTypes.INTERPOLATION &&
-          child.content.type === NodeTypes.SIMPLE_EXPRESSION &&
-          child.content.content === child.content.loc.source
-        ) {
-          strings(child.content.content, child.content.loc.start.offset, true, path)
-        }
         visit(child, path)
       }
     }
@@ -521,6 +638,8 @@ export function transformVue(
   for (const child of template.ast.children) {
     if (child.type === NodeTypes.TEXT && child.content.trim()) {
       report('unsupported-template', 'template 顶层文本暂不转换。', child.loc)
+    } else if (child.type === NodeTypes.INTERPOLATION) {
+      visitInterpolationNode(child, [])
     } else visit(child, [])
   }
   if (!txts.length) return unchanged()

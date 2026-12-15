@@ -7,7 +7,7 @@ import { computed, onMounted, onScopeDispose, watch } from 'vue'
 import AppLayout from '@/components/AppLayout.vue'
 import { useStartupRevealSuppression } from '@/composables/useStartupRevealSuppression'
 import { applyLocale, localeReady } from '@/i18n'
-import { hasWailsRuntime } from '@/services/runtime'
+import { hasWailsRuntime, isLinuxPlatform } from '@/services/runtime'
 import { createSettingsRuntime, PLACEHOLDER_SNAPSHOT } from '@/services/settings'
 import { onAccentFor, useSettingsStore } from '@/stores/settings'
 
@@ -89,11 +89,12 @@ watch(
 
 <template>
   <!-- no-reveal 以「存在/移除」表达压制：`|| undefined` 不能省，直接绑 suppressed 会把
-       false 序列化成 "false" 而恒真。理由见 theme 组件的 noReveal 注释。 -->
+       false 序列化成 "false" 而恒真。Linux WebKitGTK + GTK4 下 document.startViewTransition
+       会触发底层 SIGSEGV，因此在 Linux 桌面端常驻压制圆形揭示动画。 -->
   <web-ui-theme
     :appearance="settings.appearance"
     :motion="settings.reducedMotion ? 'reduced' : 'system'"
-    :no-reveal="suppressed || undefined"
+    :no-reveal="suppressed || isLinuxPlatform() || undefined"
     :style="themeStyle"
   >
     <AppLayout />
