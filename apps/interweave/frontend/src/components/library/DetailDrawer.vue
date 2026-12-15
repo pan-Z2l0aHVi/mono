@@ -185,7 +185,7 @@ function copyLocation(location: string) {
 }
 
 const quickButtonClass =
-  'detail-quick-button grid h-16 w-full flex-1 cursor-pointer box-border content-center justify-items-center gap-[3px] rounded-[18px] border-0 bg-(--wui-color-surface) p-2 text-(--wui-color-accent) [font:inherit] disabled:cursor-default disabled:opacity-40 enabled:hover:bg-[color-mix(in_srgb,var(--wui-color-text)_5%,var(--wui-color-surface))] enabled:active:bg-[color-mix(in_srgb,var(--wui-color-text)_10%,var(--wui-color-surface))]'
+  'detail-quick-button grid h-16 min-w-0 w-full flex-1 cursor-pointer box-border content-center justify-items-center gap-[3px] rounded-[18px] border-0 bg-(--wui-color-surface) py-2 text-(--wui-color-accent) [font:inherit] disabled:cursor-default disabled:opacity-40 enabled:hover:bg-[color-mix(in_srgb,var(--wui-color-text)_5%,var(--wui-color-surface))] enabled:active:bg-[color-mix(in_srgb,var(--wui-color-text)_10%,var(--wui-color-surface))]'
 </script>
 
 <template>
@@ -247,7 +247,7 @@ const quickButtonClass =
             </web-ui-button>
           </div>
         </div>
-        <div class="detail-quick mb-3 grid grid-cols-3 gap-2.5">
+        <div class="detail-quick mb-3 flex gap-2.5">
           <template v-if="renderedResource.available">
             <button type="button" :class="quickButtonClass" @click="emit('preview', renderedResource)">
               <span class="grid size-[22px] place-items-center" aria-hidden="true">
@@ -260,7 +260,7 @@ const quickButtonClass =
               </span>
               <span>预览</span>
             </button>
-            <web-ui-dropdown ref="openWithDropdownRef" class="detail-quick-dropdown min-w-0">
+            <web-ui-dropdown ref="openWithDropdownRef" class="detail-quick-dropdown min-w-0 flex-1">
               <button slot="trigger" type="button" :class="quickButtonClass">
                 <span class="grid size-[22px] place-items-center" aria-hidden="true">
                   <web-ui-icon :icon="arrowUpRight" :size="17" />
@@ -304,7 +304,7 @@ const quickButtonClass =
           <button
             v-else-if="allSourcesEmpty || showRecover === false"
             type="button"
-            :class="[quickButtonClass, 'col-span-full']"
+            :class="quickButtonClass"
             :disabled="!primaryResourceSource || replacingSourceIds.includes(primaryResourceSource?.id ?? '')"
             @click="replacePrimarySource"
           >
@@ -316,7 +316,7 @@ const quickButtonClass =
           <button
             v-else
             type="button"
-            :class="[quickButtonClass, 'col-span-full']"
+            :class="quickButtonClass"
             :disabled="!unavailableSource || replacingSourceIds.includes(unavailableSource?.id ?? '')"
             @click="restoreResource"
           >

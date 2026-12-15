@@ -1582,3 +1582,38 @@ describe('WebUiDropdown 在已打开原生 dialog 内（top layer）', () => {
     expect(getMenuPanels()).toHaveLength(0)
   })
 })
+
+describe('WebUiDropdown trigger 宽度跟随 host 拉伸', () => {
+  it('host 被 flex 容器拉伸时，trigger 槽位元素撑满 host 宽度', async () => {
+    const row = document.createElement('div')
+    row.style.display = 'flex'
+    row.style.width = '300px'
+    row.style.gap = '10px'
+
+    const sibling = document.createElement('button')
+    sibling.type = 'button'
+    sibling.textContent = 'Sibling'
+    sibling.style.flex = '1'
+    sibling.style.minWidth = '0'
+    sibling.style.padding = '0'
+    sibling.style.border = '0'
+
+    const menu = document.createElement('web-ui-dropdown')
+    menu.style.flex = '1'
+    menu.style.minWidth = '0'
+    menu.innerHTML =
+      '<button slot="trigger" type="button" style="width: 100%">Open</button><web-ui-dropdown-item>Default</web-ui-dropdown-item>'
+
+    row.append(sibling, menu)
+    document.body.append(row)
+    await menu.updateComplete
+
+    const trigger = menu.querySelector<HTMLButtonElement>('button[slot="trigger"]')!
+    const siblingRect = sibling.getBoundingClientRect()
+    const menuRect = menu.getBoundingClientRect()
+    const triggerRect = trigger.getBoundingClientRect()
+
+    expect(Math.abs(triggerRect.width - menuRect.width)).toBeLessThanOrEqual(1)
+    expect(Math.abs(triggerRect.width - siblingRect.width)).toBeLessThanOrEqual(1)
+  })
+})

@@ -98,7 +98,7 @@ describe('代码卡布局（浏览器）', () => {
     expect(surface?.classList.contains('wui-glass')).toBe(true)
     const surfaceStyle = getComputedStyle(surface!)
     expect(surfaceStyle.borderTopWidth).toBe('0px')
-    expect(surfaceStyle.backdropFilter).not.toBe('none')
+    expect(surfaceStyle.backdropFilter).toBe('none')
     const toolbar = card.querySelector<HTMLElement>('[data-codeblock-toolbar]')
     expect(toolbar).not.toBeNull()
     const toolbarStyle = getComputedStyle(toolbar!)
@@ -111,7 +111,7 @@ describe('代码卡布局（浏览器）', () => {
     expect(tooltips.every(el => el.hasAttribute('portal'))).toBe(true)
   })
 
-  it('展开与收起过渡期间暂停代码卡离屏合成并以轻边框承接轮廓，落稳态后恢复完整玻璃材质', async () => {
+  it('代码卡稳态与展开/收起过渡全程保持无外层 backdrop-filter 与一致玻璃描边环，不发生材质切换闪烁', async () => {
     await setViewport(1280, VIEWPORT_HEIGHT)
     await mountExampleDoc('autocomplete')
 
@@ -121,38 +121,37 @@ describe('代码卡布局（浏览器）', () => {
     const toggle = card?.querySelector<HTMLElement>('[data-toggle-code]')
     if (!card || !surface || !collapse || !toggle) throw new Error('collapsible codeblock not found')
 
-    const expectGlassCompositing = (paused: boolean) => {
+    const expectConsistentSurface = (transitioning: boolean) => {
       const surfaceStyle = getComputedStyle(surface)
       const ringStyle = getComputedStyle(surface, '::before')
-      expect(collapse.hasAttribute('data-wui-transitioning')).toBe(paused)
-      expect(surfaceStyle.backdropFilter === 'none').toBe(paused)
-      expect(ringStyle.maskImage === 'none').toBe(paused)
-      expect(ringStyle.borderTopWidth).toBe(paused ? '1px' : '0px')
+      expect(collapse.hasAttribute('data-wui-transitioning')).toBe(transitioning)
+      expect(surfaceStyle.backdropFilter).toBe('none')
+      expect(ringStyle.maskImage).not.toBe('none')
+      expect(Number(ringStyle.zIndex)).toBeGreaterThan(0)
     }
 
-    // 收起稳态：完整玻璃材质，且 1px 描边环位于常规流折叠内容之上，不被 peek 晕染层模糊。
-    expectGlassCompositing(false)
-    expect(Number(getComputedStyle(surface, '::before').zIndex)).toBeGreaterThan(0)
+    // 收起稳态
+    expectConsistentSurface(false)
 
-    // 展开过渡期间暂停离屏合成，落稳态后恢复。
+    // 展开过渡与落稳态
     toggle.click()
     await vi.waitFor(() => {
-      expectGlassCompositing(true)
+      expectConsistentSurface(true)
     })
     await vi.waitFor(() => {
       if (!collapseSettled(card)) throw new Error('collapse did not settle open')
     })
-    expectGlassCompositing(false)
+    expectConsistentSurface(false)
 
-    // 收起过渡期间再次暂停离屏合成，落关闭稳态后恢复。
+    // 收起过渡与落关闭稳态
     toggle.click()
     await vi.waitFor(() => {
-      expectGlassCompositing(true)
+      expectConsistentSurface(true)
     })
     await vi.waitFor(() => {
       const track = collapse.shadowRoot?.querySelector<HTMLElement>('.wui-collapse-track')
       if (track?.dataset.wuiPresence) throw new Error('collapse did not settle closed')
     })
-    expectGlassCompositing(false)
+    expectConsistentSurface(false)
   })
 })
