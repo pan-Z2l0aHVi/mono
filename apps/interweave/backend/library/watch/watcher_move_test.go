@@ -2,6 +2,7 @@ package watch
 
 import (
 	"context"
+	"os"
 	"sync"
 	"testing"
 	"time"
@@ -268,4 +269,61 @@ func TestWatcherWatchedDirRenameSchedulesProbesForContainedSources(t *testing.T)
 		time.Sleep(15 * time.Millisecond)
 	}
 	t.Fatalf("expected src-in-dir marked unavailable after parent dir rename, got %v", sink.unavailableIDs())
+}
+
+type missingDirFSEvents struct {
+	noopFSEvents
+}
+
+func (m *missingDirFSEvents) Add(string) error { return os.ErrNotExist }
+
+func TestWatcherStartWithMissingDirDoesNotTriggerMoveFollow(t *testing.T) {
+	origNewFS := newFSWatcher
+	origProbe := probeFileServability
+	origDebounce := probeDebounce
+	t.Cleanup(func() {
+		newFSWatcher = origNewFS
+		probeFileServability = origProbe
+		probeDebounce = origDebounce
+	})
+
+	fakeFS := &missingDirFSEvents{noopFSEvents{events: make(chan fsnotify.Event), errs: make(chan error)}}
+	newFSWatcher = func() (fsEvents, error) { return fakeFS, nil }
+	probeDebounce = 10 * time.Millisecond
+	probeFileServability = func(string) (core.FileServability, *int64) {
+		return core.FileDefinitelyUnavailable, nil
+	}
+
+	sink := &stubMoveSink{
+		locations: map[string]string{
+			"src-offline-dir": "/tmp/offline-removed-dir/doc.pdf",
+		},
+	}
+	gate := NewAvailabilityGate(sink)
+	w, err := NewWatcher(gate)
+	if err != nil {
+		t.Fatalf("NewWatcher: %v", err)
+	}
+
+	followCh := make(chan string, 1)
+	w.SetMoveFollower(stubMoveFollower{
+		fn: func(_ context.Context, sourceID string, _ []string) (bool, error) {
+			followCh <- sourceID
+			return true, nil
+		},
+	})
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	if err := w.Start(ctx); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	defer w.Stop()
+
+	// 启动期目录已不存在时，不应排入探测或调用 MoveFollower（交由 ReconcileAvailabilityOnce 直接标失效）。
+	select {
+	case id := <-followCh:
+		t.Fatalf("unexpected MoveFollower call during startup for %s", id)
+	case <-time.After(80 * time.Millisecond):
+	}
 }

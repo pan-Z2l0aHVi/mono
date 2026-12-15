@@ -1185,7 +1185,7 @@ func (s *Library) ReconcileSyncFolder(ctx context.Context, folderID string, opts
 	// 6.5 运行期对账时，同步目录内非排除范围的手动资源（manual=true）若原路径消失，
 	// 优先基于本次未配对新增路径静默跟随（防产生重复自动同步资源），否则直接标记为已失效。
 	if !opts.IsInitialScan {
-		unmatchedNew = s.reconcileManualSourcesInFolder(ctx, folder, exclusions, linked, unmatchedNew, &result)
+		unmatchedNew = s.reconcileManualSourcesInFolder(ctx, folder, exclusions, linked, unmatchedNew, true, &result)
 	}
 
 	// 7. 批量入库未配对新增项（校验 deleted_file 与库内任意既有 file Source 查重）
@@ -1246,9 +1246,9 @@ func (s *Library) ReconcileSyncFolder(ctx context.Context, folderID string, opts
 		}
 	}
 
-	// 9. 若启用了手动资源只读自愈，对同步目录非排除范围内的 manual=true 资源执行只读探测
-	if opts.IncludeManualHealth {
-		s.probeManualSourcesInFolder(ctx, folder, exclusions)
+	// 9. 初始扫描启用了手动资源只读自愈时，对同步目录非排除范围内的 manual=true 资源执行只读探测（不触发移动跟随）
+	if opts.IncludeManualHealth && opts.IsInitialScan {
+		_ = s.reconcileManualSourcesInFolder(ctx, folder, exclusions, linked, nil, false, nil)
 	}
 
 	// 10. 更新目录状态为 active 并清除熔断快照
@@ -1578,6 +1578,7 @@ func (s *Library) reconcileManualSourcesInFolder(
 	exclusions []storage.SyncExclusionModel,
 	linked []storage.SyncLinkedSource,
 	unmatchedNew []diskEntry,
+	followMoves bool,
 	result *ReconcileResult,
 ) []diskEntry {
 	allSources, err := s.sources.ListFileSources(ctx, s.db.SqlDB())
@@ -1606,74 +1607,45 @@ func (s *Library) reconcileManualSourcesInFolder(
 		case FileServable:
 			if !src.Available {
 				s.reportSyncAvailability(ctx, src.ID, true)
-				result.UpdatedIDs = append(result.UpdatedIDs, src.ResourceID)
+				if result != nil {
+					result.UpdatedIDs = append(result.UpdatedIDs, src.ResourceID)
+				}
 			}
 		case FileDefinitelyUnavailable:
 			if !src.Available {
 				continue
 			}
-			recentCreates := make([]string, 0, len(remaining))
-			for _, disk := range remaining {
-				recentCreates = append(recentCreates, disk.absPath)
-			}
-			followed, followErr := s.FollowMovedFile(ctx, src.ID, recentCreates)
-			if followErr == nil && followed {
-				if updated, getErr := s.sources.Get(ctx, s.db.SqlDB(), src.ID); getErr == nil {
-					matchedKey := PlatformPathKey(ResolvePathForSyncComparison(updated.Location))
-					filtered := remaining[:0]
-					for _, disk := range remaining {
-						if PlatformPathKey(ResolvePathForSyncComparison(disk.absPath)) == matchedKey {
-							continue
-						}
-						filtered = append(filtered, disk)
-					}
-					remaining = filtered
+			if followMoves {
+				recentCreates := make([]string, 0, len(remaining))
+				for _, disk := range remaining {
+					recentCreates = append(recentCreates, disk.absPath)
 				}
-				result.UpdatedIDs = append(result.UpdatedIDs, src.ResourceID)
-				continue
+				followed, followErr := s.FollowMovedFile(ctx, src.ID, recentCreates)
+				if followErr == nil && followed {
+					if updated, getErr := s.sources.Get(ctx, s.db.SqlDB(), src.ID); getErr == nil {
+						matchedKey := PlatformPathKey(ResolvePathForSyncComparison(updated.Location))
+						filtered := remaining[:0]
+						for _, disk := range remaining {
+							if PlatformPathKey(ResolvePathForSyncComparison(disk.absPath)) == matchedKey {
+								continue
+							}
+							filtered = append(filtered, disk)
+						}
+						remaining = filtered
+					}
+					if result != nil {
+						result.UpdatedIDs = append(result.UpdatedIDs, src.ResourceID)
+					}
+					continue
+				}
 			}
 			s.reportSyncAvailability(ctx, src.ID, false)
-			result.UpdatedIDs = append(result.UpdatedIDs, src.ResourceID)
+			if result != nil {
+				result.UpdatedIDs = append(result.UpdatedIDs, src.ResourceID)
+			}
 		}
 	}
 	return remaining
-}
-
-func (s *Library) probeManualSourcesInFolder(ctx context.Context, folder storage.SyncFolderModel, exclusions []storage.SyncExclusionModel) {
-	allSources, err := s.sources.ListFileSources(ctx, s.db.SqlDB())
-	if err != nil {
-		return
-	}
-	linked, err := s.sync.ListLinkedSourcesByFolder(ctx, s.db.SqlDB(), folder.ID)
-	if err != nil {
-		return
-	}
-	linkedSet := make(map[string]bool, len(linked))
-	for _, item := range linked {
-		linkedSet[item.SourceID] = true
-	}
-	for _, src := range allSources {
-		if ctx.Err() != nil {
-			return
-		}
-		if linkedSet[src.ID] {
-			continue
-		}
-		rel, ok := SyncRelativePath(folder.RootPath, src.Location)
-		if !ok {
-			continue
-		}
-		// dir 排除子树交还给 watch.Watcher，同步引擎不越界探测。
-		if matchDirOnlyExclusions(exclusions, rel) {
-			continue
-		}
-		verdict, _ := ProbeFileServability(src.Location)
-		if verdict == FileServable && !src.Available {
-			s.reportSyncAvailability(ctx, src.ID, true)
-		} else if verdict == FileDefinitelyUnavailable && src.Available {
-			s.reportSyncAvailability(ctx, src.ID, false)
-		}
-	}
 }
 
 func matchDirOnlyExclusions(exclusions []storage.SyncExclusionModel, relPath string) bool {

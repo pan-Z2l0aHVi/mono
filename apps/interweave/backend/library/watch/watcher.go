@@ -171,7 +171,8 @@ func (w *Watcher) Start(ctx context.Context) error {
 	w.wg.Add(4)
 	w.mu.Unlock()
 
-	if err := w.SyncSources(runCtx); err != nil {
+	// 启动初始对账不排入缺失目录探测，避免与 ReconcileAvailabilityOnce 竞态触发离线移动跟随。
+	if err := w.syncSources(runCtx, false); err != nil {
 		w.mu.Lock()
 		w.runCancel = nil
 		w.mu.Unlock()
@@ -204,6 +205,10 @@ func (w *Watcher) Start(ctx context.Context) error {
 // 从 DB 读出全部文件入口位置，算出目标目录集，与当前监听列表求差，只对差集增删。
 // 幂等，可重复调用。
 func (w *Watcher) SyncSources(ctx context.Context) error {
+	return w.syncSources(ctx, true)
+}
+
+func (w *Watcher) syncSources(ctx context.Context, scheduleMissingProbes bool) error {
 	locations, err := w.gate.ListFileSourceLocations(ctx)
 	if err != nil {
 		return err
@@ -265,7 +270,7 @@ func (w *Watcher) SyncSources(ctx context.Context) error {
 	started := w.runCancel != nil
 	w.mu.Unlock()
 
-	if started {
+	if scheduleMissingProbes && started {
 		for _, loc := range missingDirLocations {
 			w.scheduleProbe(loc)
 		}
