@@ -1,3 +1,5 @@
+import { resolveLodTier } from './camera'
+import { computeMicroPlanetRingMetrics } from './renderer'
 import type { EvaluatedUniversePositions, RenderUniverse, UniverseHitTarget, WorldPoint } from './types'
 
 function pointToSegmentDistance(p: WorldPoint, a: WorldPoint, b: WorldPoint): number {
@@ -42,12 +44,19 @@ export function hitTestUniverse(
     return { kind: 'star', id: bestStar.id }
   }
 
-  // 2. 行星（专属与共享）
+  // 2. 行星（专属与共享；微观缩放下复用渲染外环度量，将加粗外环色带纳入命中热区）
+  const isMicro = resolveLodTier(safeZoom, null) === 'micro'
   let bestPlanet: { id: string; dist: number } | null = null
   for (const planet of universe.planets) {
     const pos = positions.planets.get(planet.id)
     if (!pos) continue
-    const hitRadius = Math.max(planet.radius + 3 / safeZoom, 8 / safeZoom)
+    const visualRadius = isMicro
+      ? (() => {
+          const ring = computeMicroPlanetRingMetrics(planet.radius, planet.shared && planet.starIds.length >= 2, false)
+          return ring.thumbnailRadius + ring.ringWidth
+        })()
+      : planet.radius
+    const hitRadius = Math.max(visualRadius + 3 / safeZoom, 8 / safeZoom)
     const dist = Math.hypot(worldPoint.x - pos.x, worldPoint.y - pos.y)
     if (dist <= hitRadius && (!bestPlanet || dist < bestPlanet.dist)) {
       bestPlanet = { id: planet.id, dist }
