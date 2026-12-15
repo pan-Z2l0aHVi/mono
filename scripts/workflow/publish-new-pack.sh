@@ -2,7 +2,7 @@
 # scripts/workflow/publish-new-pack.sh — 新增子包的首次发版（直接发布 1.0.0）
 #
 # 用法:
-#   bash scripts/workflow/publish-new-pack.sh <package-name>
+#   bash scripts/workflow/publish-new-pack.sh <package-dir-name>
 #
 # 示例:
 #   bash scripts/workflow/publish-new-pack.sh my-new-kit
@@ -14,58 +14,91 @@ set -euo pipefail
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
 NC='\033[0m'
 
-if [ $# -lt 1 ]; then
-  echo "用法: bash scripts/workflow/publish-new-pack.sh <package-name>" >&2
+if [ $# -ne 1 ]; then
+  printf '用法: bash scripts/workflow/publish-new-pack.sh <package-dir-name>\n' >&2
   exit 1
 fi
 
-PKG_NAME="$1"
-PKG_DIR="packages/$PKG_NAME"
+PKG_DIR_NAME="$1"
+
+case "$PKG_DIR_NAME" in
+  '' | '.' | */* | *\\* | *..* | @* | -* | *[[:space:]]*)
+    printf '%b❌ 非法包目录名: %s（请传 packages/ 下的单级目录名）%b\n' "$RED" "$PKG_DIR_NAME" "$NC" >&2
+    exit 1
+    ;;
+esac
+
+REPO_ROOT=$(git rev-parse --show-toplevel | tr -d '\r')
+cd "$REPO_ROOT"
+
+PKG_DIR="packages/$PKG_DIR_NAME"
 
 if [ ! -d "$PKG_DIR" ]; then
-  echo -e "${RED}❌ 包目录不存在: $PKG_DIR${NC}" >&2
+  printf '%b❌ 包目录不存在: %s%b\n' "$RED" "$PKG_DIR" "$NC" >&2
   exit 1
 fi
 
 PACKAGE_JSON="$PKG_DIR/package.json"
 
 if [ ! -f "$PACKAGE_JSON" ]; then
-  echo -e "${RED}❌ package.json 不存在: $PACKAGE_JSON${NC}" >&2
+  printf '%b❌ package.json 不存在: %s%b\n' "$RED" "$PACKAGE_JSON" "$NC" >&2
   exit 1
 fi
 
-PKG_VERSION=$(mise x -- pnpm --dir "$PKG_DIR" pkg get version)
+pkg_get() {
+  mise x -- pnpm --dir "$PKG_DIR" pkg get "$1" | tr -d '\r'
+}
+
+PKG_FULL_NAME=$(pkg_get name)
+PKG_VERSION=$(pkg_get version)
+PKG_PRIVATE=$(pkg_get private)
+PKG_ACCESS=$(pkg_get publishConfig.access)
+
+if [ -z "$PKG_FULL_NAME" ]; then
+  printf '%b❌ 无法读取 %s 的 name%b\n' "$RED" "$PACKAGE_JSON" "$NC" >&2
+  exit 1
+fi
+
+if [ "$PKG_PRIVATE" = "true" ]; then
+  printf '%b❌ 私有包（private: true）禁止首次发布: %s%b\n' "$RED" "$PKG_FULL_NAME" "$NC" >&2
+  exit 1
+fi
+
+if [ "$PKG_ACCESS" != "public" ]; then
+  printf '%b❌ 公开包必须声明 publishConfig.access=public，当前: %s%b\n' "$RED" "${PKG_ACCESS:-<empty>}" "$NC" >&2
+  exit 1
+fi
 
 if [ -z "$PKG_VERSION" ]; then
-  echo -e "${RED}❌ 无法读取 $PACKAGE_JSON 的 version${NC}" >&2
+  printf '%b❌ 无法读取 %s 的 version%b\n' "$RED" "$PACKAGE_JSON" "$NC" >&2
   exit 1
 fi
 
 if [ "$PKG_VERSION" != "1.0.0" ]; then
-  echo -e "${RED}❌ 版本号必须是 1.0.0，当前: $PKG_VERSION${NC}" >&2
-  echo "   新包首次发版固定为 1.0.0" >&2
+  printf '%b❌ 版本号必须是 1.0.0，当前: %s%b\n' "$RED" "$PKG_VERSION" "$NC" >&2
+  printf '   新包首次发版固定为 1.0.0\n' >&2
   exit 1
 fi
 
-echo -e "${GREEN}📦 首次发布 @greypan/$PKG_NAME@1.0.0${NC}"
+printf '%b📦 首次发布 %s@1.0.0%b\n' "$GREEN" "$PKG_FULL_NAME" "$NC"
 
-echo "→ 构建..."
-mise x -- pnpm build
+printf '→ 构建公开包...\n'
+mise x -- pnpm exec turbo build --filter='./packages/*'
 
-echo "→ 发布..."
-cd "$PKG_DIR"
-mise x -- npm publish --registry https://registry.npmjs.org/
-cd -
+printf '→ 校验发布包契约...\n'
+mise x -- pnpm run check-pack
 
-echo ""
-echo -e "${GREEN}✅ @greypan/$PKG_NAME@1.0.0 发布成功！${NC}"
-echo ""
-echo "🔐 接下来去 npmjs.com → @greypan/$PKG_NAME → Settings → Trusted Publisher 配置："
-echo "   Organization: pan-Z2l0aHVi"
-echo "   Repository:   mono"
-echo "   Workflow:     npm-publish.yml"
-echo ""
-echo "   配好之后，后续版本通过 Changeset 生成并合并版本 PR 后自动发布。"
+printf '→ 发布...\n'
+mise x -- pnpm --dir "$PKG_DIR" publish --registry https://registry.npmjs.org/ --access public --no-git-checks
+
+printf '\n'
+printf '%b✅ %s@1.0.0 发布成功！%b\n' "$GREEN" "$PKG_FULL_NAME" "$NC"
+printf '\n'
+printf '🔐 接下来去 npmjs.com → %s → Settings → Trusted Publisher 配置：\n' "$PKG_FULL_NAME"
+printf '   Organization: pan-Z2l0aHVi\n'
+printf '   Repository:   mono\n'
+printf '   Workflow:     npm-publish.yml\n'
+printf '\n'
+printf '   配好之后，后续版本通过 Changeset 生成并合并版本 PR 后自动发布。\n'

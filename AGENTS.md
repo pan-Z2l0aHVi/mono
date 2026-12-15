@@ -35,6 +35,8 @@ pnpm + Turborepo monorepo：发布 `@greypan/*` 工具包与 Lit Web Components�
 | 工作流、授权边界、提交规范、PR 自动跟进与审查、发布 | [workflow.md](docs/agents/workflow.md)、[review.md](docs/agents/review.md)、[release.md](docs/agents/release.md) |
 | Worktree 初始化、mise/缓存、依赖放置与脚本/根命令规范 | [environment.md](docs/agents/environment.md)、[scripts-and-commands.md](docs/agents/scripts-and-commands.md) |
 
+若上下文经过压缩，触发对应场景时重新读取对应文档原文，以完整细则为准。
+
 作用域规则（Claude Code 按 `paths:` 自动注入，Codex 按需读取）：[ui-style.md](.agents/rules/ui-style.md)、[docs-style.md](.agents/rules/docs-style.md)。
 
 架构地图：[ARCHITECTURE.md](ARCHITECTURE.md)；按需物理隔离 `apps/*` 见 [apps-sparse-checkout](.agents/skills/apps-sparse-checkout/SKILL.md)。

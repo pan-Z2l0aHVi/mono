@@ -29,4 +29,4 @@ mkcert -cert-file ~/.config/greypan/dev-certs/localhost.pem -key-file ~/.config/
 
 - 变更依赖或 pnpm 策略须按 [`workflow.md`](./workflow.md#授权边界与-pr-自动跟进) 取得用户授权。
 - **放置位置**：共享工具链/构建插件/测试基建放根 `devDependencies`；框架专属测试与类型工具放所属包 `devDependencies`；运行时依赖放所属包 `dependencies`；消费者提供的依赖同时放 `peerDependencies` 与 `devDependencies`（可选 peer 标 `peerDependenciesMeta.optional: true`）。
-- **版本与配置**：统一用 `catalog:` 管理版本；跨发布流依赖（如 Wails Go 与 npm runtime）锁定到经验证的同一版本；pnpm 依赖策略统一写在 [`pnpm-workspace.yaml`](../../pnpm-workspace.yaml)，`.npmrc` 只放 auth 与 registry，应用级 `.npmrc` 无效。
+- **版本与配置**：统一用 `catalog:` 管理版本；公开包面向消费者的 `peerDependencies` 声明显式 semver 范围（不走 `catalog:`），公开包间的内部 `dependencies` / `optionalDependencies` 使用 `workspace:^`；跨发布流依赖（如 Wails Go 与 npm runtime）锁定到经验证的同一版本；pnpm 依赖策略统一写在 [`pnpm-workspace.yaml`](../../pnpm-workspace.yaml)，`.npmrc` 只放 auth 与 registry，应用级 `.npmrc` 无效。

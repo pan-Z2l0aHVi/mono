@@ -6,7 +6,7 @@ import path from 'node:path'
 
 // 这条测试钉的是发布检测的判据：git 默认开启改名检测，所以包目录改名在 `--name-status` 里是 `R`，
 // 只挑 A/M 会整笔丢掉它 —— 换了 npm 名字的包永远不会被发布，而 CI 全绿。判据收在
-// (name, version) 身份上：名字变了要发，纯目录搬迁不发。删除与私有包同样要在清单里保持沉默而不是炸。
+// (name, version) 与公开状态上：名字变了或私有转公开都要发，纯目录搬迁不发。删除与私有包保持沉默而不是炸。
 // 测试与被测脚本同址；执行端是根 `test-scripts` 的全仓 glob（`*.test.mjs`）。
 const script = path.join(import.meta.dirname, 'detect-versioned-packages.mjs')
 const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'greypan-detect-versioned-'))
@@ -117,6 +117,11 @@ try {
   writePackage('packages/public-to-private', '@greypan/public-to-private', '1.0.1', { isPrivate: true })
   commit('public to private')
   assert.deepEqual(detect(), [])
+
+  // 6c. 原本为私有的包转为公开且版本不变：首次进入 npm 发布清单。
+  writePackage('packages/private-pkg', '@greypan/private-pkg', '2.0.0', { isPrivate: false })
+  commit('private to public without version bump')
+  assert.deepEqual(detect(), [{ name: '@greypan/private-pkg', version: '2.0.0', directory: 'packages/private-pkg' }])
 
   // 7. 删除包：跳过而不是把 base 读失败当成错误抛出。
   git('rm', '-r', '--cached', 'packages/fresh')
