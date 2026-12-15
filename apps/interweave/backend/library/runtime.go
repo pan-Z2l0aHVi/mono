@@ -223,6 +223,7 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 		log.Printf("interweave: file watch unavailable, availability relies on manual refresh: %v", watchErr)
 	} else {
 		coreLib.SetIndexSync(watcher)
+		watcher.SetMoveFollower(coreLib)
 	}
 
 	var thumbs *assets.ThumbnailStore
@@ -332,19 +333,6 @@ func (r *Runtime) SetAvailabilityEmitter(emit watch.Emitter) {
 	r.gate.SetEmitter(emit)
 }
 
-// SetFileMovedEmitter 晚绑定运行期文件移动候选事件出口，须在 Start 之前调用。
-func (r *Runtime) SetFileMovedEmitter(emit watch.MoveEmitter) {
-	if r.watcher != nil {
-		r.watcher.SetMoveHandler(r.core, emit)
-	}
-}
-
-// ReportFileAvailability 经 AvailabilityGate 写入文件来源可用性并推送翻转事件。
-func (r *Runtime) ReportFileAvailability(ctx context.Context, sourceID string, available bool) error {
-	_, err := r.gate.Report(ctx, sourceID, available)
-	return err
-}
-
 // SetLibraryChangedHandler 晚绑定资源/来源/标签写事务提交后的粗粒度变更事件出口。
 func (r *Runtime) SetLibraryChangedHandler(fn func(core.LibraryChangeEvent)) {
 	r.core.SetLibraryChangedHandler(fn)
@@ -383,6 +371,13 @@ func (r *Runtime) Start(ctx context.Context) {
 		if err := r.watcher.Start(ctx); err != nil {
 			log.Printf("interweave: failed to start file watch: %v", err)
 		}
+	}
+	if r.gate != nil {
+		r.startWg.Add(1)
+		go func() {
+			defer r.startWg.Done()
+			r.gate.ReconcileAvailabilityOnce(ctx)
+		}()
 	}
 }
 

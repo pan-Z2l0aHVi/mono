@@ -1,6 +1,7 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vite-plus/test'
 
+import { computeBodySpinAngularSpeed } from '../kinematics'
 import { MAP_PALETTES } from '../palette'
 import {
   computeMicroPlanetRingMetrics,
@@ -793,6 +794,91 @@ describe('map/engine/renderer', () => {
         expect(camLater.zoom).toBeCloseTo(camSettled.zoom, 4)
         expect(Math.hypot(cometLater.x - cometAtSettled.x, cometLater.y - cometAtSettled.y)).toBeGreaterThan(20)
         expect(Math.hypot(cometLater.x - camLater.x, cometLater.y - camLater.y)).toBeGreaterThan(15)
+      } finally {
+        renderer?.destroy()
+      }
+    })
+  })
+  it('微观与中观绘制时按行星与彗星各自的 spinAngle 旋转本体，暂停时自转角冻结', () => {
+    withMockRaf(queuedFrames => {
+      let renderer: MapCanvasRendererApi | null = null
+      try {
+        const base = createSampleUniverse()
+        const uni: RenderUniverse = {
+          ...base,
+          comets: [
+            {
+              id: 'cm-spin',
+              title: 'Spinning Comet',
+              kind: 'image' as PlanetKind,
+              thumbnailUrl: '',
+              available: true,
+              x: 420,
+              y: 120,
+              radius: 12,
+              tailAngle: 0.25,
+              orbit: {
+                kind: 'comet',
+                semiMajor: 420,
+                semiMinor: 300,
+                focusShift: 120,
+                rotation: 0,
+                initialPhase: 0,
+                angularSpeed: 0.05
+              }
+            }
+          ]
+        }
+
+        const { canvas, ctx } = createMockCanvas()
+        renderer = defineMapCanvasRenderer().make({ canvas, theme: 'light' })
+        renderer.resize(1200, 800, 1)
+        renderer.setCameraImmediate({ x: 240, y: 80, zoom: 1.0 })
+        renderer.setState({
+          universe: uni,
+          focusedTarget: null,
+          hoveredTarget: null,
+          searchPreviewIds: new Set(),
+          motionEnabled: true,
+          pausedByOverlay: false,
+          thumbVersion: 0
+        })
+
+        queuedFrames.shift()?.(16)
+        queuedFrames.shift()?.(66)
+        const posAfter = renderer.getPositions()
+        const pl0Spin = posAfter.planets.get('pl-shared')!.spinAngle
+        const pl1Spin = posAfter.planets.get('pl-gamma')!.spinAngle
+        const cmSpin = posAfter.comets.get('cm-spin')!.spinAngle
+
+        const pl0Speed = computeBodySpinAngularSpeed('pl-shared', 'planet')
+        const pl1Speed = computeBodySpinAngularSpeed('pl-gamma', 'planet')
+        const cmSpeed = computeBodySpinAngularSpeed('cm-spin', 'comet')
+        expect(Math.sign(pl0Spin)).toBe(Math.sign(pl0Speed))
+        expect(Math.sign(pl1Spin)).toBe(Math.sign(pl1Speed))
+        expect(Math.sign(cmSpin)).toBe(Math.sign(cmSpeed))
+
+        const rotatedAngles = (ctx.rotate as ReturnType<typeof vi.fn>).mock.calls.map(c => c[0] as number)
+        expect(rotatedAngles.some(a => Math.abs(a - pl0Spin) < 1e-6)).toBe(true)
+        expect(rotatedAngles.some(a => Math.abs(a - pl1Spin) < 1e-6)).toBe(true)
+        expect(rotatedAngles.some(a => Math.abs(a - cmSpin) < 1e-6)).toBe(true)
+
+        // 悬停彗星后，该彗星自转角冻结，行星继续按各自方向自转
+        renderer.setState({
+          universe: uni,
+          focusedTarget: null,
+          hoveredTarget: { kind: 'comet', id: 'cm-spin' },
+          searchPreviewIds: new Set(),
+          motionEnabled: true,
+          pausedByOverlay: false,
+          thumbVersion: 0
+        })
+        queuedFrames.shift()?.(116)
+        const posHovered = renderer.getPositions()
+        expect(posHovered.comets.get('cm-spin')!.spinAngle).toBeCloseTo(cmSpin, 9)
+        const pl0SpinNext = posHovered.planets.get('pl-shared')!.spinAngle
+        expect(Math.abs(pl0SpinNext)).toBeGreaterThan(Math.abs(pl0Spin))
+        expect(Math.sign(pl0SpinNext - pl0Spin)).toBe(Math.sign(pl0Speed))
       } finally {
         renderer?.destroy()
       }

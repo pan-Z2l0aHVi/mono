@@ -12,9 +12,11 @@ import (
 )
 
 type stubMoveSink struct {
-	mu          sync.Mutex
-	locations   map[string]string // sourceID -> location
-	unavailable []string
+	mu           sync.Mutex
+	locations    map[string]string // sourceID -> location
+	initialAvail map[string]bool   // 可选：sourceID -> 初始 available（缺省视为 true）
+	unavailable  []string
+	available    []string
 }
 
 func (s *stubMoveSink) ApplyFileAvailability(_ context.Context, sourceID string, available bool) (*core.AvailabilityChange, error) {
@@ -22,6 +24,8 @@ func (s *stubMoveSink) ApplyFileAvailability(_ context.Context, sourceID string,
 	defer s.mu.Unlock()
 	if !available {
 		s.unavailable = append(s.unavailable, sourceID)
+	} else {
+		s.available = append(s.available, sourceID)
 	}
 	return &core.AvailabilityChange{SourceID: sourceID, Available: available}, nil
 }
@@ -46,7 +50,13 @@ func (s *stubMoveSink) FileSourceIDsByLocations(_ context.Context, locations []s
 	var refs []core.SourceLocationRef
 	for id, loc := range s.locations {
 		if want[loc] {
-			refs = append(refs, core.SourceLocationRef{ID: id, Location: loc})
+			avail := true
+			if s.initialAvail != nil {
+				if v, ok := s.initialAvail[id]; ok {
+					avail = v
+				}
+			}
+			refs = append(refs, core.SourceLocationRef{ID: id, Location: loc, Available: avail})
 		}
 	}
 	return refs, nil
@@ -58,12 +68,12 @@ func (s *stubMoveSink) unavailableIDs() []string {
 	return append([]string(nil), s.unavailable...)
 }
 
-type stubMoveDetector struct {
-	fn func(ctx context.Context, sourceID string, recentCreates []string) (*core.FileMovedCandidate, bool, error)
+type stubMoveFollower struct {
+	fn func(ctx context.Context, sourceID string, recentCreates []string) (bool, error)
 }
 
-func (d stubMoveDetector) FindMovedFileCandidate(ctx context.Context, sourceID string, recentCreates []string) (*core.FileMovedCandidate, bool, error) {
-	return d.fn(ctx, sourceID, recentCreates)
+func (f stubMoveFollower) FollowMovedFile(ctx context.Context, sourceID string, recentCreates []string) (bool, error) {
+	return f.fn(ctx, sourceID, recentCreates)
 }
 
 type noopFSEvents struct {
@@ -78,14 +88,12 @@ func (n *noopFSEvents) EventChan() <-chan fsnotify.Event { return n.events }
 func (n *noopFSEvents) ErrorChan() <-chan error          { return n.errs }
 func (n *noopFSEvents) Close() error                     { return nil }
 
-func TestWatcherMoveCheckIsAsyncAndFallsBackOnTimeout(t *testing.T) {
+func TestWatcherSilentFollowIsAsyncAndMarksUnavailableWhenNotFound(t *testing.T) {
 	origNewFS := newFSWatcher
 	origProbe := probeFileServability
-	origTimeout := moveConfirmTimeout
 	t.Cleanup(func() {
 		newFSWatcher = origNewFS
 		probeFileServability = origProbe
-		moveConfirmTimeout = origTimeout
 	})
 
 	newFSWatcher = func() (fsEvents, error) {
@@ -94,11 +102,11 @@ func TestWatcherMoveCheckIsAsyncAndFallsBackOnTimeout(t *testing.T) {
 	probeFileServability = func(string) (core.FileServability, *int64) {
 		return core.FileDefinitelyUnavailable, nil
 	}
-	moveConfirmTimeout = 80 * time.Millisecond
 
 	sink := &stubMoveSink{
 		locations: map[string]string{
-			"src-moved": "/tmp/old.mp3",
+			"src-moved":   "/tmp/old.mp3",
+			"src-missing": "/tmp/gone.mp3",
 		},
 	}
 	gate := NewAvailabilityGate(sink)
@@ -107,28 +115,22 @@ func TestWatcherMoveCheckIsAsyncAndFallsBackOnTimeout(t *testing.T) {
 		t.Fatalf("NewWatcher: %v", err)
 	}
 
-	blockDetect := make(chan struct{})
+	blockFollow := make(chan struct{})
 	var releaseOnce sync.Once
-	releaseDetect := func() { releaseOnce.Do(func() { close(blockDetect) }) }
-	t.Cleanup(releaseDetect)
-	emitted := make(chan core.FileMovedCandidate, 1)
-	w.SetMoveHandler(stubMoveDetector{
-		fn: func(ctx context.Context, sourceID string, _ []string) (*core.FileMovedCandidate, bool, error) {
+	releaseFollow := func() { releaseOnce.Do(func() { close(blockFollow) }) }
+	t.Cleanup(releaseFollow)
+
+	followedDone := make(chan string, 2)
+	w.SetMoveFollower(stubMoveFollower{
+		fn: func(ctx context.Context, sourceID string, _ []string) (bool, error) {
 			select {
-			case <-blockDetect:
+			case <-blockFollow:
 			case <-ctx.Done():
-				return nil, false, ctx.Err()
+				return false, ctx.Err()
 			}
-			return &core.FileMovedCandidate{
-				SourceID:      sourceID,
-				ResourceID:    "res-1",
-				ResourceTitle: "Demo",
-				OldLocation:   "/tmp/old.mp3",
-				NewLocation:   "/tmp/new.mp3",
-			}, true, nil
+			defer func() { followedDone <- sourceID }()
+			return sourceID == "src-moved", nil
 		},
-	}, func(c core.FileMovedCandidate) {
-		emitted <- c
 	})
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -138,40 +140,132 @@ func TestWatcherMoveCheckIsAsyncAndFallsBackOnTimeout(t *testing.T) {
 	}
 	defer w.Stop()
 
-	// 两次确认触发不可用分支，applyBatch 不应被阻塞在慢检测器上。
+	// 两次确认触发不可用分支，applyBatch 不应被阻塞在慢跟随器上。
 	w.confirmUnavailable("/tmp/old.mp3")
+	w.confirmUnavailable("/tmp/gone.mp3")
 	doneBatch := make(chan struct{})
 	go func() {
-		w.applyBatch(ctx, []string{"/tmp/old.mp3"})
+		w.applyBatch(ctx, []string{"/tmp/old.mp3", "/tmp/gone.mp3"})
 		close(doneBatch)
 	}()
 
 	select {
 	case <-doneBatch:
 	case <-time.After(200 * time.Millisecond):
-		t.Fatal("applyBatch blocked on slow MoveDetector")
+		t.Fatal("applyBatch blocked on slow MoveFollower")
 	}
 
-	// 放行检测器，验证事件发出且未立即置失效，随后超时自动兜底置失效。
-	releaseDetect()
-	select {
-	case got := <-emitted:
-		if got.SourceID != "src-moved" || got.NewLocation != "/tmp/new.mp3" {
-			t.Fatalf("unexpected candidate: %+v", got)
+	releaseFollow()
+	for range 2 {
+		select {
+		case <-followedDone:
+		case <-time.After(500 * time.Millisecond):
+			t.Fatal("expected MoveFollower to process both sources")
 		}
-	case <-time.After(500 * time.Millisecond):
-		t.Fatal("expected FileMovedCandidate to be emitted")
-	}
-	if ids := sink.unavailableIDs(); len(ids) != 0 {
-		t.Fatalf("expected source to stay available before fallback timeout, got %v", ids)
 	}
 
+	// 静默跟随成功的 src-moved 保持可用；找不到的 src-missing 立即置为已失效。
 	deadline := time.Now().Add(500 * time.Millisecond)
 	for time.Now().Before(deadline) {
-		if ids := sink.unavailableIDs(); len(ids) == 1 && ids[0] == "src-moved" {
+		ids := sink.unavailableIDs()
+		if len(ids) == 1 && ids[0] == "src-missing" {
 			return
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	t.Fatalf("expected server-side fallback to mark src-moved unavailable, got %v", sink.unavailableIDs())
+	t.Fatalf("expected only src-missing to be marked unavailable, got %v", sink.unavailableIDs())
+}
+
+func TestGateReconcileAvailabilityOnceMarksMissingAndSkipsUnchanged(t *testing.T) {
+	origProbe := probeFileServability
+	t.Cleanup(func() {
+		probeFileServability = origProbe
+	})
+
+	probeFileServability = func(path string) (core.FileServability, *int64) {
+		if path == "/tmp/missing-offline.txt" {
+			return core.FileDefinitelyUnavailable, nil
+		}
+		return core.FileServable, nil
+	}
+
+	sink := &stubMoveSink{
+		locations: map[string]string{
+			"src-offline-missing": "/tmp/missing-offline.txt",
+			"src-already-present": "/tmp/present.txt",
+			"src-restored":        "/tmp/restored.txt",
+		},
+		initialAvail: map[string]bool{
+			"src-offline-missing": true,
+			"src-already-present": true,
+			"src-restored":        false,
+		},
+	}
+	gate := NewAvailabilityGate(sink)
+	gate.ReconcileAvailabilityOnce(context.Background())
+
+	ids := sink.unavailableIDs()
+	if len(ids) != 1 || ids[0] != "src-offline-missing" {
+		t.Fatalf("expected src-offline-missing marked unavailable on startup, got %v", ids)
+	}
+	sink.mu.Lock()
+	availCalls := append([]string(nil), sink.available...)
+	sink.mu.Unlock()
+	if len(availCalls) != 1 || availCalls[0] != "src-restored" {
+		t.Fatalf("expected only src-restored to flip true (skipping already-available), got %v", availCalls)
+	}
+}
+
+func TestWatcherWatchedDirRenameSchedulesProbesForContainedSources(t *testing.T) {
+	origNewFS := newFSWatcher
+	origProbe := probeFileServability
+	origDebounce := probeDebounce
+	t.Cleanup(func() {
+		newFSWatcher = origNewFS
+		probeFileServability = origProbe
+		probeDebounce = origDebounce
+	})
+
+	fakeFS := &noopFSEvents{events: make(chan fsnotify.Event, 4), errs: make(chan error)}
+	newFSWatcher = func() (fsEvents, error) { return fakeFS, nil }
+	probeDebounce = 10 * time.Millisecond
+	probeFileServability = func(string) (core.FileServability, *int64) {
+		return core.FileDefinitelyUnavailable, nil
+	}
+
+	sink := &stubMoveSink{
+		locations: map[string]string{
+			"src-in-dir": "/tmp/watched-parent/photo.png",
+		},
+	}
+	gate := NewAvailabilityGate(sink)
+	w, err := NewWatcher(gate)
+	if err != nil {
+		t.Fatalf("NewWatcher: %v", err)
+	}
+	w.SetMoveFollower(stubMoveFollower{
+		fn: func(context.Context, string, []string) (bool, error) {
+			return false, nil
+		},
+	})
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	if err := w.Start(ctx); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	defer w.Stop()
+
+	// 被监听父目录自身被改名，目录下已追踪文件应被排入探测并最终标记失效。
+	fakeFS.events <- fsnotify.Event{Name: "/tmp/watched-parent", Op: fsnotify.Rename}
+
+	deadline := time.Now().Add(800 * time.Millisecond)
+	for time.Now().Before(deadline) {
+		ids := sink.unavailableIDs()
+		if len(ids) == 1 && ids[0] == "src-in-dir" {
+			return
+		}
+		time.Sleep(15 * time.Millisecond)
+	}
+	t.Fatalf("expected src-in-dir marked unavailable after parent dir rename, got %v", sink.unavailableIDs())
 }

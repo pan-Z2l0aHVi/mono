@@ -422,15 +422,12 @@ export const defineMapCanvasRenderer = () =>
         }
       }
       for (const pl of uni.planets) {
-        if (
-          pl.orbit.angularSpeed !== 0 &&
-          planetOrbitKey(pl, sysClockKeyById.get(pl.systemId)) !== scope.pausedPlanetOrbitKey
-        ) {
+        if (planetOrbitKey(pl, sysClockKeyById.get(pl.systemId)) !== scope.pausedPlanetOrbitKey) {
           return true
         }
       }
       for (const cm of uni.comets) {
-        if (cm.orbit.angularSpeed !== 0 && cm.id !== scope.pausedCometId) {
+        if (cm.id !== scope.pausedCometId) {
           return true
         }
       }
@@ -1215,7 +1212,7 @@ export const defineMapCanvasRenderer = () =>
           ctx.save()
           ctx.globalAlpha = hl.hasActive && !isHl && !isSearch ? FOCUS_DIM_ALPHAS.body : 0.94
           const drawR = Math.max(pl.radius, MACRO_MIN_PIE_SCREEN_RADIUS / z)
-          drawPlanetPieDisc(ctx, p.x, p.y, drawR, pl.starIds, starById, 1.4 / z)
+          drawPlanetPieDisc(ctx, p.x, p.y, drawR, pl.starIds, starById, 1.4 / z, p.spinAngle)
           if (isSearch) {
             ctx.strokeStyle = palette.searchRing
             ctx.lineWidth = 2.2 / Math.max(0.25, z)
@@ -1257,7 +1254,18 @@ export const defineMapCanvasRenderer = () =>
           ctx.stroke()
           ctx.restore()
 
-          drawResourceDisc(ctx, p.x, p.y, cm.radius, cm.kind, cm.thumbnailUrl, cm.available, lod)
+          drawResourceDisc(
+            ctx,
+            p.x,
+            p.y,
+            cm.radius,
+            cm.kind,
+            cm.thumbnailUrl,
+            cm.available,
+            lod,
+            cm.radius + 2.0,
+            p.spinAngle
+          )
 
           ctx.strokeStyle = isSearch ? palette.searchRing : palette.cometRim
           ctx.lineWidth = isHl || isSearch ? 2.6 : 1.9
@@ -1282,7 +1290,7 @@ export const defineMapCanvasRenderer = () =>
           ctx.globalAlpha = hl.hasActive && !isHl && !isSearch ? FOCUS_DIM_ALPHAS.body : 1
 
           if (lod !== 'micro') {
-            drawPlanetPieDisc(ctx, p.x, p.y, pl.radius, pl.starIds, starById, 2.0)
+            drawPlanetPieDisc(ctx, p.x, p.y, pl.radius, pl.starIds, starById, 2.0, p.spinAngle)
 
             if (isSearch) {
               ctx.strokeStyle = palette.searchRing
@@ -1302,7 +1310,8 @@ export const defineMapCanvasRenderer = () =>
               pl.thumbnailUrl,
               pl.available,
               lod,
-              ring.outerCutoutRadius
+              ring.outerCutoutRadius,
+              p.spinAngle
             )
 
             if (pl.shared && pl.starIds.length >= 2) {
@@ -1313,8 +1322,8 @@ export const defineMapCanvasRenderer = () =>
               for (let i = 0; i < pl.starIds.length; i++) {
                 const st = starById.get(pl.starIds[i])
                 const spec = getNodeColorSpec(theme, st?.color)
-                const startA = -Math.PI * 0.5 + i * stepA
-                const endA = -Math.PI * 0.5 + (i + 1) * stepA + seamOverlap
+                const startA = -Math.PI * 0.5 + p.spinAngle + i * stepA
+                const endA = -Math.PI * 0.5 + p.spinAngle + (i + 1) * stepA + seamOverlap
                 ctx.strokeStyle = spec.fill
                 ctx.beginPath()
                 ctx.arc(p.x, p.y, ring.ringRadius, startA, endA)
@@ -1397,6 +1406,29 @@ export const defineMapCanvasRenderer = () =>
       ctx.restore()
     }
 
+    function drawSpinSurfaceDetail(
+      renderCtx: CanvasRenderingContext2D,
+      x: number,
+      y: number,
+      r: number,
+      spinAngle: number
+    ): void {
+      if (r * camera.zoom < 4) return
+      // 轻扁平绘本风地表细节（高光弧斑 + 小陨石坑点），随星体自转同步旋转
+      renderCtx.save()
+      renderCtx.translate(x, y)
+      renderCtx.rotate(spinAngle)
+      renderCtx.fillStyle = 'rgba(255, 255, 255, 0.28)'
+      renderCtx.beginPath()
+      renderCtx.arc(r * 0.34, -r * 0.22, r * 0.22, 0, Math.PI * 2)
+      renderCtx.fill()
+      renderCtx.fillStyle = 'rgba(0, 0, 0, 0.12)'
+      renderCtx.beginPath()
+      renderCtx.arc(-r * 0.3, r * 0.28, r * 0.15, 0, Math.PI * 2)
+      renderCtx.fill()
+      renderCtx.restore()
+    }
+
     function drawPlanetPieDisc(
       renderCtx: CanvasRenderingContext2D,
       x: number,
@@ -1404,7 +1436,8 @@ export const defineMapCanvasRenderer = () =>
       r: number,
       starIds: readonly string[],
       starById: ReadonlyMap<string, RenderStar>,
-      cutoutPad: number
+      cutoutPad: number,
+      spinAngle = 0
     ): void {
       const palette = MAP_PALETTES[theme]
       renderCtx.fillStyle = palette.rimCutout
@@ -1419,6 +1452,7 @@ export const defineMapCanvasRenderer = () =>
         renderCtx.beginPath()
         renderCtx.arc(x, y, r, 0, Math.PI * 2)
         renderCtx.fill()
+        drawSpinSurfaceDetail(renderCtx, x, y, r, spinAngle)
         return
       }
 
@@ -1426,7 +1460,7 @@ export const defineMapCanvasRenderer = () =>
       for (let i = 0; i < starIds.length; i++) {
         const st = starById.get(starIds[i])
         const spec = getNodeColorSpec(theme, st?.color)
-        const startA = -Math.PI * 0.5 + i * stepA
+        const startA = -Math.PI * 0.5 + spinAngle + i * stepA
         const endA = startA + stepA
         renderCtx.fillStyle = spec.fill
         renderCtx.beginPath()
@@ -1441,7 +1475,7 @@ export const defineMapCanvasRenderer = () =>
       renderCtx.lineWidth = Math.max(1.2, r * 0.1)
       renderCtx.beginPath()
       for (let i = 0; i < starIds.length; i++) {
-        const ang = -Math.PI * 0.5 + i * stepA
+        const ang = -Math.PI * 0.5 + spinAngle + i * stepA
         renderCtx.moveTo(x, y)
         renderCtx.lineTo(x + Math.cos(ang) * (r + 0.5), y + Math.sin(ang) * (r + 0.5))
       }
@@ -1457,7 +1491,8 @@ export const defineMapCanvasRenderer = () =>
       thumbnailUrl: string,
       available: boolean,
       lod: LodTier,
-      cutoutRadius = r + 2.0
+      cutoutRadius = r + 2.0,
+      spinAngle = 0
     ): void {
       const palette = MAP_PALETTES[theme]
       // 背景挖空外边，保持轨道线与圆盘之间的清晰呼吸感
@@ -1469,18 +1504,20 @@ export const defineMapCanvasRenderer = () =>
       const thumb = lod === 'micro' && thumbnailUrl ? getOrRequestThumbnail(thumbnailUrl, r * 2 * camera.zoom) : null
       if (thumb && thumb.naturalWidth > 0 && thumb.naturalHeight > 0) {
         renderCtx.save()
+        renderCtx.translate(x, y)
         renderCtx.beginPath()
-        renderCtx.arc(x, y, r, 0, Math.PI * 2)
+        renderCtx.arc(0, 0, r, 0, Math.PI * 2)
         renderCtx.clip()
+        if (spinAngle !== 0) renderCtx.rotate(spinAngle)
         const iw = thumb.naturalWidth
         const ih = thumb.naturalHeight
         const scale = Math.max((r * 2) / iw, (r * 2) / ih)
         const dw = iw * scale
         const dh = ih * scale
-        renderCtx.drawImage(thumb, x - dw * 0.5, y - dh * 0.5, dw, dh)
+        renderCtx.drawImage(thumb, -dw * 0.5, -dh * 0.5, dw, dh)
         if (!available) {
           renderCtx.fillStyle = 'rgba(0, 0, 0, 0.42)'
-          renderCtx.fillRect(x - r, y - r, r * 2, r * 2)
+          renderCtx.fillRect(-r, -r, r * 2, r * 2)
         }
         renderCtx.restore()
         return
@@ -1493,7 +1530,13 @@ export const defineMapCanvasRenderer = () =>
       renderCtx.fill()
 
       if (lod === 'micro' || r * camera.zoom >= 10) {
-        drawKindGlyph(renderCtx, kind, x, y, r, kindSpec.fg)
+        renderCtx.save()
+        renderCtx.translate(x, y)
+        if (spinAngle !== 0) renderCtx.rotate(spinAngle)
+        drawKindGlyph(renderCtx, kind, 0, 0, r, kindSpec.fg)
+        renderCtx.restore()
+      } else {
+        drawSpinSurfaceDetail(renderCtx, x, y, r, spinAngle)
       }
     }
 

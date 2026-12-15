@@ -559,7 +559,7 @@ func TestWatcherIgnoresChmodAndWatchedDirEvents(t *testing.T) {
 		}
 
 		fs.events <- fsnotify.Event{Name: file, Op: fsnotify.Chmod}
-		fs.events <- fsnotify.Event{Name: directory, Op: fsnotify.Remove}
+		fs.events <- fsnotify.Event{Name: directory, Op: fsnotify.Write}
 		advanceProbeWindow()
 		if got := sink.batchCount(); got != 0 {
 			t.Fatalf("expected 0 completed probes/batches, got %d", got)

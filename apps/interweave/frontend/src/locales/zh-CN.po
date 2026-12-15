@@ -607,7 +607,6 @@ msgstr "{0} 个文件"
 #: src/components/library/AddDialog.vue
 #: src/components/library/ConfirmDialog.vue
 #: src/components/library/EditTagsDialog.vue
-#: src/components/library/FileMovedConfirmDialog.vue
 #: src/components/library/ReplaceResourceDialog.vue
 #: src/components/library/ResourceLinkDialog.vue
 #: src/components/library/RestoreDialog.vue
@@ -804,41 +803,29 @@ msgstr "资源库中已有这个文件"
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/DuplicateConfirmDialog.vue
 #: src/components/library/DuplicateConfirmDialog.vue
-#: src/components/library/FileMovedConfirmDialog.vue
-#: src/components/library/FileMovedConfirmDialog.vue
 msgid "已复制"
 msgstr "已复制"
 
 #: src/components/library/DuplicateConfirmDialog.vue
 #: src/components/library/DuplicateConfirmDialog.vue
-#: src/components/library/FileMovedConfirmDialog.vue
-#: src/components/library/FileMovedConfirmDialog.vue
 msgid "复制路径"
 msgstr "复制路径"
 
 #. 0: itemSource.location
 #. 0: item.location
 #. 0: match.location
-#. 0: singleItem.old_location
-#. 0: singleItem.new_location
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/DuplicateConfirmDialog.vue
 #: src/components/library/DuplicateConfirmDialog.vue
-#: src/components/library/FileMovedConfirmDialog.vue
-#: src/components/library/FileMovedConfirmDialog.vue
 msgid "已复制 {0}"
 msgstr "已复制 {0}"
 
 #. 0: itemSource.location
 #. 0: item.location
 #. 0: match.location
-#. 0: singleItem.old_location
-#. 0: singleItem.new_location
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/DuplicateConfirmDialog.vue
 #: src/components/library/DuplicateConfirmDialog.vue
-#: src/components/library/FileMovedConfirmDialog.vue
-#: src/components/library/FileMovedConfirmDialog.vue
 msgid "复制 {0}"
 msgstr "复制 {0}"
 
@@ -1738,59 +1725,6 @@ msgstr "移除此文件夹"
 msgid "资源库中已有 {0} 个重复项"
 msgstr "资源库中已有 {0} 个重复项"
 
-#. 0: activeItems.length
-#: src/components/library/FileMovedConfirmDialog.vue
-msgid "{0} 个原文件已移动"
-msgstr "{0} 个原文件已移动"
-
-#: src/components/library/FileMovedConfirmDialog.vue
-msgid "原文件已移动"
-msgstr "原文件已移动"
-
-#. 0: singleItem.resource_title
-#: src/components/library/FileMovedConfirmDialog.vue
-msgid "「{0}」的原文件位置已变更。更新路径后可继续使用，取消后该资源将立即失效。"
-msgstr "「{0}」的原文件位置已变更。更新路径后可继续使用，取消后该资源将立即失效。"
-
-#: src/components/library/FileMovedConfirmDialog.vue
-msgid "原路径"
-msgstr "原路径"
-
-#: src/components/library/FileMovedConfirmDialog.vue
-msgid "新路径"
-msgstr "新路径"
-
-#: src/components/library/FileMovedConfirmDialog.vue
-msgid "以下资源的原文件位置已变更。确认更新后将继续保持可用，未更新的条目将立即失效。"
-msgstr "以下资源的原文件位置已变更。确认更新后将继续保持可用，未更新的条目将立即失效。"
-
-#. 0: item.resource_title
-#: src/components/library/FileMovedConfirmDialog.vue
-msgid "更新 {0} 的原文件路径"
-msgstr "更新 {0} 的原文件路径"
-
-#: src/components/library/FileMovedConfirmDialog.vue
-msgid "全部取消"
-msgstr "全部取消"
-
-#. 0: selectedCount
-#: src/components/library/FileMovedConfirmDialog.vue
-msgid "更新路径 ({0})"
-msgstr "更新路径 ({0})"
-
-#: src/components/library/FileMovedConfirmDialog.vue
-msgid "更新路径"
-msgstr "更新路径"
-
-#: src/components/AppLayout.vue
-#: src/components/AppLayout.vue
-msgid "更新原文件路径失败"
-msgstr "更新原文件路径失败"
-
-#: src/components/AppLayout.vue
-msgid "更新资源状态失败"
-msgstr "更新资源状态失败"
-
 #: src/components/AppNav.vue
 msgid "图谱"
 msgstr "图谱"
@@ -2228,16 +2162,6 @@ msgstr "当前来源地址为空，请先更换资源"
 #: src/services/library/userMessage.ts
 msgid "该位置已被资源库中的其他资源占用"
 msgstr "该位置已被资源库中的其他资源占用"
-
-#. 0: conflictCount
-#: src/components/AppLayout.vue
-msgid "有 {0} 项移动后的目标路径已被其他资源占用，已跳过更新"
-msgstr "有 {0} 项移动后的目标路径已被其他资源占用，已跳过更新"
-
-#. 0: failedCount
-#: src/components/AppLayout.vue
-msgid "有 {0} 项原文件路径更新失败"
-msgstr "有 {0} 项原文件路径更新失败"
 
 #. 0: props.includeTags.length
 #: src/components/gallery/GalleryAdvancedFilterDrawer.vue

@@ -19,46 +19,37 @@ const (
 	movedFileTargetedMaxVisitedFile = 4096
 )
 
-// FileMovedCandidate 描述运行期监听捕获到的「手动添加资源原文件已移动」事件载荷。
-// 同步文件夹托管资源（Manual == false）不产出该候选，继续由 syncwatch 静默对账。
-type FileMovedCandidate struct {
-	SourceID      string
-	ResourceID    string
-	ResourceTitle string
-	OldLocation   string
-	NewLocation   string
-}
-
-// FindMovedFileCandidate 采用双层检测为即将失效的文件 Source 定位移动后的唯一新路径：
+// FindMovedFileCandidate 采用双层检测为即将失效的手动文件 Source 定位移动后的唯一新路径：
 //  1. 实时层：优先检查 recentCreates（已监听目录内刚收到的 Create 事件路径）；
 //  2. 定向扫描层：若移出到未监听目录，在短预算内对原目录父级及常见用户目录做轻量指纹扫描。
 //
 // 仅对手动添加的普通文件资源（Manual == true && Available == true）生效；必须唯一命中才返回 found=true。
-func (s *Library) FindMovedFileCandidate(ctx context.Context, sourceID string, recentCreates []string) (*FileMovedCandidate, bool, error) {
+// 同步文件夹托管资源（Manual == false）继续由 syncwatch 静默对账。
+func (s *Library) FindMovedFileCandidate(ctx context.Context, sourceID string, recentCreates []string) (string, bool, error) {
 	src, err := s.sources.Get(ctx, s.db.SqlDB(), sourceID)
 	if err != nil {
-		return nil, false, err
+		return "", false, err
 	}
 	if src.Type != storage.SourceTypeFile || !src.Available || src.Location == "" {
-		return nil, false, nil
+		return "", false, nil
 	}
 	res, err := s.resources.Get(ctx, s.db.SqlDB(), src.ResourceID)
 	if err != nil {
-		return nil, false, err
+		return "", false, err
 	}
 	if !res.Manual {
-		return nil, false, nil
+		return "", false, nil
 	}
 
 	fp, err := s.ingest.fingerprints.Get(ctx, sourceID)
 	if err != nil || (fp.Identity == "" && fp.Hash == "") {
-		return nil, false, nil
+		return "", false, nil
 	}
 
 	oldClean := filepath.Clean(src.Location)
 	occupiedKeys, err := s.loadOccupiedFilePathKeys(ctx, s.db.SqlDB(), src.ID)
 	if err != nil {
-		return nil, false, err
+		return "", false, err
 	}
 	matches := make(map[string]struct{})
 
@@ -83,17 +74,11 @@ func (s *Library) FindMovedFileCandidate(ctx context.Context, sourceID string, r
 
 	if len(matches) == 1 {
 		for newLoc := range matches {
-			return &FileMovedCandidate{
-				SourceID:      src.ID,
-				ResourceID:    res.ID,
-				ResourceTitle: res.Title,
-				OldLocation:   src.Location,
-				NewLocation:   newLoc,
-			}, true, nil
+			return newLoc, true, nil
 		}
 	}
 	if len(matches) > 1 {
-		return nil, false, nil
+		return "", false, nil
 	}
 
 	// 第 2 层：移出到未监听目录时的轻量定向指纹扫描（严格限定深度、文件数与超时预算）。
@@ -151,18 +136,30 @@ func (s *Library) FindMovedFileCandidate(ctx context.Context, sourceID string, r
 	}
 
 	if len(matches) != 1 {
-		return nil, false, nil
+		return "", false, nil
 	}
 	for newLoc := range matches {
-		return &FileMovedCandidate{
-			SourceID:      src.ID,
-			ResourceID:    res.ID,
-			ResourceTitle: res.Title,
-			OldLocation:   src.Location,
-			NewLocation:   newLoc,
-		}, true, nil
+		return newLoc, true, nil
 	}
-	return nil, false, nil
+	return "", false, nil
+}
+
+// FollowMovedFile 在运行期（前台或后台托盘）检测到手动文件原路径消失时，定位唯一新路径并静默跟随更新：
+// 仅当目标路径可服务且无重复来源占用时更新成功并返回 true；否则返回 false，由调用方标记为已失效。
+func (s *Library) FollowMovedFile(ctx context.Context, sourceID string, recentCreates []string) (bool, error) {
+	newLocation, found, err := s.FindMovedFileCandidate(ctx, sourceID, recentCreates)
+	if err != nil || !found || newLocation == "" {
+		return false, err
+	}
+	_, err = s.ReplaceSourceWithOptions(ctx, sourceID, newLocation, ReplaceSourceOptions{
+		TargetType:          storage.SourceTypeFile,
+		RequireServableFile: true,
+		ForceTakeover:       false,
+	}, WithOrigin(MutationOriginSync))
+	if err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 func matchesStoredFingerprint(ctx context.Context, path string, target fileFingerprint) bool {

@@ -7,7 +7,6 @@ import { computed, onScopeDispose, ref, watch } from 'vue'
 import { RouterView, useRouter } from 'vue-router'
 
 import AppNav from '@/components/AppNav.vue'
-import FileMovedConfirmDialog from '@/components/library/FileMovedConfirmDialog.vue'
 import ReplaceResourceDialog from '@/components/library/ReplaceResourceDialog.vue'
 import RouteProgressBar from '@/components/RouteProgressBar.vue'
 import SettingsDialog from '@/components/SettingsDialog.vue'
@@ -19,21 +18,16 @@ import {
   MENU_IMPORT_FROM_LINK_EVENT
 } from '@/composables/menuActions'
 import { hasEditableFocus, insertTextAtFocus, readSelectionText } from '@/composables/plainTextClipboard'
-import { createBatchDialogCollector } from '@/composables/useBatchDialogCollector'
 import { canGoBack, canGoForward } from '@/composables/useHistoryNav'
 import { useReplaceResourceHost } from '@/composables/useReplaceResourceHost'
 import { queueWindowFileDrop, queueWindowURLDrop } from '@/composables/windowFileDrop'
 import { webUiLayoutAriaLabels } from '@/i18n'
 import { createLibraryRuntime } from '@/services/library'
-import type { FileMovedEventDTO } from '@/services/library/types'
-import { userMessage } from '@/services/library/userMessage'
 import { onMenuCommand } from '@/services/menu'
 import { createMenuStateReporter, createMenuStateRuntime } from '@/services/menu/state'
 import { useLibraryStore } from '@/stores/library'
 import { useSettingsStore } from '@/stores/settings'
 import { SIDEBAR_COLLAPSED_WIDTH, SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, useUiStore } from '@/stores/ui'
-
-import { SourceType } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 
 const router = useRouter()
 const ui = useUiStore()
@@ -44,80 +38,6 @@ const settings = useSettingsStore()
 const libraryRuntime = createLibraryRuntime()
 const replaceHost = useReplaceResourceHost()
 
-const fileMovedCollector = createBatchDialogCollector<FileMovedEventDTO>({
-  delayMs: 400,
-  getKey: item => item.source_id
-})
-const fileMovedOpen = fileMovedCollector.open
-const fileMovedItems = fileMovedCollector.activeBatch
-const fileMovedBusy = ref(false)
-const stopFileMovedListener = libraryRuntime.events.onFileMoved?.(event => {
-  fileMovedCollector.push(event)
-})
-
-async function handleConfirmFileMoved(selectedSourceIds: string[]) {
-  if (fileMovedBusy.value) return
-  const batch = [...fileMovedItems.value]
-  if (!batch.length) {
-    fileMovedCollector.complete()
-    return
-  }
-  const selected = new Set(selectedSourceIds)
-  fileMovedBusy.value = true
-  try {
-    let failedCount = 0
-    let conflictCount = 0
-    for (const item of batch) {
-      try {
-        if (selected.has(item.source_id)) {
-          const result = await libraryRuntime.sources.replaceResourceSource(
-            item.source_id,
-            SourceType.SourceTypeFile,
-            item.new_location,
-            false
-          )
-          if (result.conflicts && result.conflicts.length > 0) {
-            conflictCount += 1
-            await libraryRuntime.sources.markSourceUnavailable?.(item.source_id)
-          } else if (result.resource) {
-            libraryStore.upsertResource(result.resource)
-          }
-        } else {
-          await libraryRuntime.sources.markSourceUnavailable?.(item.source_id)
-        }
-      } catch {
-        failedCount += 1
-      }
-    }
-    fileMovedCollector.complete()
-    if (conflictCount > 0) {
-      toast.warning(`有 ${conflictCount} 项移动后的目标路径已被其他资源占用，已跳过更新`)
-    }
-    if (failedCount > 0) {
-      toast.error(`有 ${failedCount} 项原文件路径更新失败`)
-    }
-  } catch (cause) {
-    toast.error('更新原文件路径失败', { message: userMessage(cause, '更新原文件路径失败') })
-  } finally {
-    fileMovedBusy.value = false
-  }
-}
-
-async function handleCancelFileMoved() {
-  if (fileMovedBusy.value) return
-  const batch = [...fileMovedItems.value]
-  fileMovedBusy.value = true
-  try {
-    for (const item of batch) {
-      await libraryRuntime.sources.markSourceUnavailable?.(item.source_id)
-    }
-    fileMovedCollector.complete()
-  } catch (cause) {
-    toast.error('更新资源状态失败', { message: cause instanceof Error ? cause.message : String(cause) })
-  } finally {
-    fileMovedBusy.value = false
-  }
-}
 const stopWindowFileDrop = libraryRuntime.events.onFilesDropped(paths => {
   if (!paths.length) return
   queueWindowFileDrop(paths)
@@ -129,8 +49,6 @@ const stopWindowURLDrop = libraryRuntime.events.onURLsDropped(urls => {
   if (router.currentRoute.value.path !== '/library') void router.push('/library')
 })
 onScopeDispose(() => {
-  stopFileMovedListener?.()
-  fileMovedCollector.clear()
   stopWindowFileDrop()
   stopWindowURLDrop()
 })
@@ -396,13 +314,6 @@ watch(
     提升进 top layer 后不被侧边栏的 overflow 与任何祖先 transform 困住。
   -->
   <SettingsDialog :open="settingsOpen" @update:open="settingsOpen = $event" />
-  <FileMovedConfirmDialog
-    :open="fileMovedOpen"
-    :items="fileMovedItems"
-    :busy="fileMovedBusy"
-    @confirm="handleConfirmFileMoved"
-    @cancel="handleCancelFileMoved"
-  />
   <ReplaceResourceDialog
     :open="replaceHost.open.value"
     :resource="replaceHost.target.value?.resource ?? null"

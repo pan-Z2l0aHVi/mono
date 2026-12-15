@@ -1182,6 +1182,12 @@ func (s *Library) ReconcileSyncFolder(ctx context.Context, folderID string, opts
 		}
 	}
 
+	// 6.5 运行期对账时，同步目录内非排除范围的手动资源（manual=true）若原路径消失，
+	// 优先基于本次未配对新增路径静默跟随（防产生重复自动同步资源），否则直接标记为已失效。
+	if !opts.IsInitialScan {
+		unmatchedNew = s.reconcileManualSourcesInFolder(ctx, folder, exclusions, linked, unmatchedNew, &result)
+	}
+
 	// 7. 批量入库未配对新增项（校验 deleted_file 与库内任意既有 file Source 查重）
 	if len(unmatchedNew) > 0 {
 		existingKeys, err := s.existingFileSourceKeySet(ctx, s.db.SqlDB())
@@ -1564,6 +1570,73 @@ func (s *Library) applyInPlaceMove(
 		s.reportSyncAvailability(ctx, src.SourceID, true)
 	}
 	return moved, err
+}
+
+func (s *Library) reconcileManualSourcesInFolder(
+	ctx context.Context,
+	folder storage.SyncFolderModel,
+	exclusions []storage.SyncExclusionModel,
+	linked []storage.SyncLinkedSource,
+	unmatchedNew []diskEntry,
+	result *ReconcileResult,
+) []diskEntry {
+	allSources, err := s.sources.ListFileSources(ctx, s.db.SqlDB())
+	if err != nil {
+		return unmatchedNew
+	}
+	linkedSet := make(map[string]bool, len(linked))
+	for _, item := range linked {
+		linkedSet[item.SourceID] = true
+	}
+
+	remaining := unmatchedNew
+	for _, src := range allSources {
+		if ctx.Err() != nil {
+			return remaining
+		}
+		if linkedSet[src.ID] {
+			continue
+		}
+		rel, ok := SyncRelativePath(folder.RootPath, src.Location)
+		if !ok || matchDirOnlyExclusions(exclusions, rel) {
+			continue
+		}
+		verdict, _ := ProbeFileServability(src.Location)
+		switch verdict {
+		case FileServable:
+			if !src.Available {
+				s.reportSyncAvailability(ctx, src.ID, true)
+				result.UpdatedIDs = append(result.UpdatedIDs, src.ResourceID)
+			}
+		case FileDefinitelyUnavailable:
+			if !src.Available {
+				continue
+			}
+			recentCreates := make([]string, 0, len(remaining))
+			for _, disk := range remaining {
+				recentCreates = append(recentCreates, disk.absPath)
+			}
+			followed, followErr := s.FollowMovedFile(ctx, src.ID, recentCreates)
+			if followErr == nil && followed {
+				if updated, getErr := s.sources.Get(ctx, s.db.SqlDB(), src.ID); getErr == nil {
+					matchedKey := PlatformPathKey(ResolvePathForSyncComparison(updated.Location))
+					filtered := remaining[:0]
+					for _, disk := range remaining {
+						if PlatformPathKey(ResolvePathForSyncComparison(disk.absPath)) == matchedKey {
+							continue
+						}
+						filtered = append(filtered, disk)
+					}
+					remaining = filtered
+				}
+				result.UpdatedIDs = append(result.UpdatedIDs, src.ResourceID)
+				continue
+			}
+			s.reportSyncAvailability(ctx, src.ID, false)
+			result.UpdatedIDs = append(result.UpdatedIDs, src.ResourceID)
+		}
+	}
+	return remaining
 }
 
 func (s *Library) probeManualSourcesInFolder(ctx context.Context, folder storage.SyncFolderModel, exclusions []storage.SyncExclusionModel) {
