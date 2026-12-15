@@ -4,7 +4,7 @@ import { setViewport } from '@greypan/doc-demo-kit/testing/viewport'
 import type { WebUiIcon, WebUiToast, WebUiButton, WebUiInput, WebUiSelect } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui/components/toast'
 import {
-  lucideContrast,
+  lucideSunMoon,
   lucideMoon,
   lucideSun,
   materialSymbolsMotionPhotosAutoOutlineRounded,
@@ -513,7 +513,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     await pick('Global motion', 'system')
     expect(iconOf('Global motion')?.icon).toBe(materialSymbolsMotionPhotosAutoOutlineRounded)
 
-    expect(iconOf('Global theme')?.icon).toBe(lucideContrast)
+    expect(iconOf('Global theme')?.icon).toBe(lucideSunMoon)
 
     await pick('Global theme', 'dark')
     expect(iconOf('Global theme')?.icon).toBe(lucideMoon)
@@ -522,7 +522,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     expect(iconOf('Global theme')?.icon).toBe(lucideSun)
 
     await pick('Global theme', 'system')
-    expect(iconOf('Global theme')?.icon).toBe(lucideContrast)
+    expect(iconOf('Global theme')?.icon).toBe(lucideSunMoon)
   })
 
   it('挂载时已有 toast，banner 和 header 保持原高度且 toast 贴视口定位', async () => {
