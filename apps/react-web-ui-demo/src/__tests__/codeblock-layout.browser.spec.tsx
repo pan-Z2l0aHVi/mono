@@ -108,7 +108,7 @@ describe('代码卡布局（浏览器）', () => {
     expect(surface?.classList.contains('wui-glass')).toBe(true)
     const surfaceStyle = getComputedStyle(surface!)
     expect(surfaceStyle.borderTopWidth).toBe('0px')
-    expect(surfaceStyle.backdropFilter).not.toBe('none')
+    expect(surfaceStyle.backdropFilter).toBe('none')
     const toolbar = card.querySelector<HTMLElement>('[data-codeblock-toolbar]')
     expect(toolbar).not.toBeNull()
     const toolbarStyle = getComputedStyle(toolbar!)

@@ -331,12 +331,15 @@ onUnmounted(() => {
           </div>
         </div>
         <div slot="sidebar" class="relative z-20 flex h-full min-h-0 flex-col" aria-label="应用导航">
-          <div class="shrink-0 px-2 pt-2 pb-1 mobile:px-0 mobile:pt-0">
+          <div
+            class="shrink-0 px-2 pt-2 pb-1 mobile:px-0 mobile:pt-0"
+            :class="navCollapsed ? 'flex justify-center' : undefined"
+          >
             <web-ui-tooltip v-if="navCollapsed" portal placement="right" content="Web UI · Vue">
               <RouterLink
                 to="/home"
                 data-brand-masthead
-                class="demo-nav-link flex items-center justify-center rounded-xl py-2"
+                class="demo-nav-link flex w-9 items-center justify-center rounded-xl py-2"
                 aria-label="Web UI · Vue"
                 @click="closeSidebar"
               >

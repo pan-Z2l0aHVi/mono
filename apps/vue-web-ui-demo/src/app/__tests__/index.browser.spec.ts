@@ -959,6 +959,42 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     )
   })
 
+  it('侧边栏折叠时顶部 brand 水平居中', async () => {
+    await mountAppShell()
+    await setViewport(DESKTOP_VIEWPORT.width, DESKTOP_VIEWPORT.height)
+    await requestCollapse(true)
+
+    const firstLink = navRoot().querySelector<HTMLAnchorElement>('a:not([data-brand-masthead])')!
+    const masthead = navRoot().querySelector<HTMLElement>('[data-brand-masthead]')!
+    const logo = masthead.querySelector<HTMLImageElement>('img')!
+    expect(firstLink).toBeTruthy()
+    expect(masthead).toBeTruthy()
+    expect(logo).toBeTruthy()
+
+    await vi.waitFor(() => {
+      const navRect = navRoot().getBoundingClientRect()
+      const linkRect = firstLink.getBoundingClientRect()
+      const navCenterX = navRect.left + navRect.width / 2
+      const linkCenterX = linkRect.left + linkRect.width / 2
+      expect(Math.abs(linkCenterX - navCenterX)).toBeLessThanOrEqual(1)
+    })
+
+    const navRect = navRoot().getBoundingClientRect()
+    const linkRect = firstLink.getBoundingClientRect()
+    const mastheadRect = masthead.getBoundingClientRect()
+    const logoRect = logo.getBoundingClientRect()
+
+    const navCenterX = navRect.left + navRect.width / 2
+    const linkCenterX = linkRect.left + linkRect.width / 2
+    const mastheadCenterX = mastheadRect.left + mastheadRect.width / 2
+    const logoCenterX = logoRect.left + logoRect.width / 2
+
+    expect(mastheadRect.width).toBeCloseTo(linkRect.width, 0)
+    expect(Math.abs(mastheadCenterX - navCenterX)).toBeLessThanOrEqual(1)
+    expect(Math.abs(logoCenterX - navCenterX)).toBeLessThanOrEqual(1)
+    expect(Math.abs(logoCenterX - linkCenterX)).toBeLessThanOrEqual(1)
+  })
+
   it('侧边栏 brand 区域固定在顶部不随导航滚动', async () => {
     await mountAppShell()
     await setViewport(DESKTOP_VIEWPORT.width, 420)

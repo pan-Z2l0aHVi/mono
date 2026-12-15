@@ -562,3 +562,57 @@ func TestPendingURLProberResolvesSPA404Redirect(t *testing.T) {
 		t.Fatalf("Lookup(%q) = (%q, %v), want (web, true)", target, cachedKind, hit)
 	}
 }
+
+func TestPrepareFilePreviewAllowsWebThumbnailOnWAFOrAuthHTMLChallenge(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/package/@greypan/codeblock-sandbox":
+			w.Header().Set("Content-Type", "text/html; charset=UTF-8")
+			w.Header().Set("cf-mitigated", "challenge")
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte("<html><title>Just a moment...</title></html>"))
+		case "/private-page":
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = w.Write([]byte("<html><title>Sign in</title></html>"))
+		case "/api/forbidden":
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte(`{"error":"forbidden"}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	lib := NewLibrary(nil, remote.NewFetcher())
+	lib.SetPendingPreviews(newStubPreviewStore())
+
+	// 403 Cloudflare challenge (HTML) 与 401 登录门控网页应允许进入待导入 favicon 缩略图链路
+	for _, rawPath := range []string{
+		"/package/@greypan/codeblock-sandbox?activeTab=versions",
+		"/private-page",
+	} {
+		target := srv.URL + rawPath
+		res, err := lib.PrepareFilePreviewContext(context.Background(), target)
+		if err != nil {
+			t.Fatalf("PrepareFilePreviewContext(%s) error: %v", rawPath, err)
+		}
+		if res.Kind != storage.ResourceKindWeb || res.Token == "" || res.ThumbnailURL == "" {
+			t.Fatalf("PrepareFilePreviewContext(%s) = %+v, want web with pending thumbnail token/url", rawPath, res)
+		}
+		probedKind, ok := lib.LookupProbedURLKind(res.Location)
+		if !ok || probedKind != storage.ResourceKindWeb {
+			t.Fatalf("LookupProbedURLKind(%s) = (%q, %v), want (web, true)", rawPath, probedKind, ok)
+		}
+	}
+
+	// 非 HTML 的 403 API 响应不开放网页缩略图
+	apiRes, err := lib.PrepareFilePreviewContext(context.Background(), srv.URL+"/api/forbidden")
+	if err != nil {
+		t.Fatalf("PrepareFilePreviewContext(/api/forbidden) error: %v", err)
+	}
+	if apiRes.Kind != storage.ResourceKindWeb || apiRes.ThumbnailURL != "" {
+		t.Fatalf("403 JSON API = %+v, want web without thumbnail", apiRes)
+	}
+}
