@@ -121,6 +121,15 @@ const meta = [
     {
       label: 'tr',
       children: [
+      { label: 'td', content: "<code>header-glow-on-scroll</code>" },
+      { label: 'td', content: "Fades <code>header-glow</code> in as content scrolls underneath <code>header</code> (staying transparent at rest so top cards are not washed out); only takes effect when <code>header-glow</code> is also <code>true</code>." },
+      { label: 'td', content: "<code>boolean</code>" },
+      { label: 'td', content: "<code>false</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
       { label: 'td', content: "<code>ariaLabels</code>" },
       { label: 'td', content: "Grouped overrides for the built-in accessible names (sidebar collapse/expand, resize, open navigation menu, main navigation) (property); keys without a value use the built-in English copy, and sidebar-related keys are not rendered under <code>no-sidebar</code>." },
       { label: 'td', content: "<code>LayoutAriaLabels</code>" },
@@ -311,7 +320,8 @@ const meta = [
   { label: 'p', content: "In <code>web-ui-layout</code>, <code>header-glow</code> uses <code>.wui-glow-bottom</code> (<code>to bottom</code>); to change the color, override <code>--wui-glow-color</code> on <code>web-ui-layout</code>, the theme, or any ancestor, and light/dark mode follows automatically." },
   { label: 'p', content: "<code>header-glow</code> defaults to extending <code>44px</code> downward (<code>--wui-glow-overhang</code>) with an <code>88px</code> absolute blur fade (<code>--wui-glow-fade</code>) (shared <code>.wui-glow</code> defaults are <code>28px</code> and <code>56px</code>), keeping the bottom-edge strength consistent on taller headers while remaining overridable from any ancestor or host without leaking to slotted content." },
   { label: 'p', content: "It never extends horizontally beyond the header box, while the vertical tail blends content within <code>44px</code> below the header." },
-  { label: 'p', content: "It can be tuned through <code>--wui-glow-overhang</code>, <code>--wui-glow-fade</code>, <code>--wui-glow-blur</code>, <code>--wui-glow-inset</code>, <code>--wui-glow-direction</code>, <code>--wui-glow-gradient</code>, and <code>--wui-glow-gradient-direction</code>; setting <code>--wui-glow-gradient: none</code> keeps only the blur." },
+  { label: 'p', content: "It can be tuned through <code>--wui-glow-overhang</code>, <code>--wui-glow-fade</code>, <code>--wui-glow-blur</code>, <code>--wui-glow-inset</code>, <code>--wui-glow-direction</code>, <code>--wui-glow-gradient</code>, <code>--wui-glow-gradient-direction</code>, and <code>--wui-glow-opacity</code>; setting <code>--wui-glow-gradient: none</code> keeps only the blur." },
+  { label: 'p', content: "When <code>header-glow-on-scroll</code> is set alongside <code>header-glow</code>, <code>web-ui-layout</code> starts the glow transparent (<code>opacity: 0</code>) and ramps it smoothly to <code>1</code> as <code>main</code> overlaps underneath <code>header</code> (over the first <code>16px</code>), preventing initial top-row content washout while keeping compact spacing." },
   { label: 'p', content: "See the Classes section of the package README for the full token table." },
   { label: 'p', content: "The layout stacking order is Header (<code>100</code>, <code>--wui-layer-header</code>) &lt; Auxiliary (<code>200</code>, <code>--wui-layer-auxiliary</code>) &lt; Banner (<code>300</code>, <code>--wui-layer-banner</code>) &lt; Tabbar (<code>400</code>, <code>--wui-layer-tabbar</code>) &lt; Sidebar (<code>500</code>, <code>--wui-layer-sidebar</code>)." },
   { label: 'p', content: "The sidebar card surface uses <code>--wui-color-surface-sidebar</code>: light keeps a translucent neutral layer, while dark is one step lighter than <code>--wui-color-page</code>, the same as <code>--wui-color-surface</code>." },

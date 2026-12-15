@@ -55,6 +55,25 @@ func TestParseWatchdogRelaunchArgs(t *testing.T) {
 	}
 }
 
+func TestParseCleanupBackupArgs(t *testing.T) {
+	got, err := parseCleanupBackupArgs([]string{"--wait-pid=9876"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got.WaitPID != 9876 {
+		t.Fatalf("unexpected parsed cleanup args: %+v", got)
+	}
+
+	gotEmpty, err := parseCleanupBackupArgs(nil)
+	if err != nil || gotEmpty.WaitPID != 0 {
+		t.Fatalf("expected zero WaitPID for empty args, got %+v err=%v", gotEmpty, err)
+	}
+
+	if _, err := parseCleanupBackupArgs([]string{"--wait-pid=-1"}); err == nil {
+		t.Fatal("expected error for negative --wait-pid")
+	}
+}
+
 func TestHandleSubcommandPassthrough(t *testing.T) {
 	handled, code := HandleSubcommand([]string{"interweave"})
 	if handled || code != 0 {
@@ -76,6 +95,7 @@ func TestIsSubcommand(t *testing.T) {
 		{args: []string{"interweave", "--other"}, want: false},
 		{args: []string{"interweave", SubcommandApplyUpdate, "--pid=1"}, want: true},
 		{args: []string{"interweave", SubcommandWatchdogRelaunch, "--old-pid=1"}, want: true},
+		{args: []string{"interweave", SubcommandCleanupBackup, "--wait-pid=1"}, want: true},
 	}
 	for _, tc := range cases {
 		if got := IsSubcommand(tc.args); got != tc.want {

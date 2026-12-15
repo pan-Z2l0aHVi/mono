@@ -14,6 +14,8 @@ const (
 	SubcommandApplyUpdate = "--apply-update"
 	// SubcommandWatchdogRelaunch 是普通用户态脱离父进程组的重启守望子命令。
 	SubcommandWatchdogRelaunch = "--watchdog-relaunch"
+	// SubcommandCleanupBackup 是 Windows 更新完成后由已校验新版 exe 执行的 .bak 延迟清理子命令。
+	SubcommandCleanupBackup = "--cleanup-backup"
 )
 
 // ApplyUpdateArgs 描述 --apply-update 子命令的严格命令行参数。
@@ -41,12 +43,17 @@ type WatchdogRelaunchArgs struct {
 	DoneFile     string
 }
 
+// CleanupBackupArgs 描述 --cleanup-backup 子命令的参数（仅清理当前可执行文件同路径的 .bak/.new）。
+type CleanupBackupArgs struct {
+	WaitPID int
+}
+
 func matchSubcommand(args []string) (string, bool) {
 	if len(args) < 2 {
 		return "", false
 	}
 	switch args[1] {
-	case SubcommandApplyUpdate, SubcommandWatchdogRelaunch:
+	case SubcommandApplyUpdate, SubcommandWatchdogRelaunch, SubcommandCleanupBackup:
 		return args[1], true
 	default:
 		return "", false
@@ -87,6 +94,17 @@ func HandleSubcommand(args []string) (handled bool, exitCode int) {
 		}
 		if err := runWatchdogRelaunch(parsed); err != nil {
 			log.Printf("interweave updater: relaunch failed: %v", err)
+			return true, 1
+		}
+		return true, 0
+	case SubcommandCleanupBackup:
+		parsed, err := parseCleanupBackupArgs(args[2:])
+		if err != nil {
+			log.Printf("interweave updater: %v", err)
+			return true, 2
+		}
+		if err := runCleanupBackup(parsed); err != nil {
+			log.Printf("interweave updater: cleanup backup failed: %v", err)
 			return true, 1
 		}
 		return true, 0
@@ -142,6 +160,20 @@ func parseWatchdogRelaunchArgs(raw []string) (WatchdogRelaunchArgs, error) {
 	a.ExpectedHash = strings.ToLower(strings.TrimSpace(a.ExpectedHash))
 	if a.ExpectedHash != "" && len(a.ExpectedHash) != 64 {
 		return WatchdogRelaunchArgs{}, fmt.Errorf("invalid --sha256 digest")
+	}
+	return a, nil
+}
+
+func parseCleanupBackupArgs(raw []string) (CleanupBackupArgs, error) {
+	fs := flag.NewFlagSet(SubcommandCleanupBackup, flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	var a CleanupBackupArgs
+	fs.IntVar(&a.WaitPID, "wait-pid", 0, "apply-update helper pid to wait for before removing backup")
+	if err := fs.Parse(raw); err != nil {
+		return CleanupBackupArgs{}, err
+	}
+	if a.WaitPID < 0 {
+		return CleanupBackupArgs{}, fmt.Errorf("invalid --wait-pid: %d", a.WaitPID)
 	}
 	return a, nil
 }

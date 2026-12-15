@@ -14,6 +14,7 @@ import { iconmindSidebarOutlineRegular } from '@/icons'
 import { resolveBuiltinLabelSet } from '@/shared/locale/builtin-labels'
 import { defineVisibleAreaTracker, VisibleAreaController } from '@/shared/visible-area'
 
+import { HeaderGlowScrollController } from './header-glow-scroll'
 import { SidebarResizer } from './sidebar-resizer'
 import style from './style.css?inline'
 
@@ -109,6 +110,10 @@ export class WebUiLayout extends LitElement {
   @property({ type: Boolean, attribute: 'header-glow', reflect: true })
   headerGlow = false
 
+  /** 仅在内容滚入 header 下方时渐显 header-glow；未滚动到顶或回顶时透明，避免首屏发白遮挡。 */
+  @property({ type: Boolean, attribute: 'header-glow-on-scroll', reflect: true })
+  headerGlowOnScroll = false
+
   /** 移动端 header 占满宽度，消费方为悬浮的侧栏开关预留首行空间。 */
   @property({ type: Boolean, attribute: 'mobile-header-full-width', reflect: true })
   mobileHeaderFullWidth = false
@@ -147,6 +152,7 @@ export class WebUiLayout extends LitElement {
   }).make()
 
   private readonly _visibleBannerController = new VisibleAreaController(this, this._visibleBanner)
+  private readonly _headerGlowScroll = new HeaderGlowScrollController(this)
 
   private _toggleSidebar() {
     if (this.mobile) {
@@ -274,6 +280,15 @@ export class WebUiLayout extends LitElement {
   override firstUpdated() {
     this._syncBannerPresence()
     this._sidebarResizer.syncAria()
+  }
+
+  protected override updated(changed: PropertyValues) {
+    super.updated(changed)
+    this._headerGlowScroll.sync({
+      active: this.headerGlow && this.headerGlowOnScroll,
+      header: this.renderRoot.querySelector('header'),
+      main: this.renderRoot.querySelector('main')
+    })
   }
 
   private _onBannerSlotChange() {

@@ -240,6 +240,14 @@ const meta = [
       { label: 'td', content: "Total blur fade length in directional mode (should be <code>>= --wui-glow-overhang</code>)" },
       { label: 'td', content: "<code>56px</code>" }
       ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-glow-opacity</code>" },
+      { label: 'td', content: "Overall opacity of the glow layer" },
+      { label: 'td', content: "<code>1</code>" }
+      ]
     }
     ]
   },

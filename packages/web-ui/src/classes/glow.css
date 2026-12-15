@@ -41,6 +41,7 @@
  * - `--wui-glow-blur`：`backdrop-filter` 主模糊半径，默认 `8px`（外缘轻模糊按 0.35× 跟随）；设 `0px` 关闭模糊。
  * - `--wui-glow-overhang`：晕染层向盒外探出的距离，默认 `28px`。
  * - `--wui-glow-fade`：方向模式下从全强度到 0 的模糊衰减总长度，默认 `56px`，应不小于 overhang。
+ * - `--wui-glow-opacity`：晕染层整体透明度，默认 `1`（由外部或组件私有默认回退控制）。
  *
  * 端点用裸 `transparent`（即 rgb(0 0 0 / 0)）而不是与起点色做 color-mix：后者按
  * 预乘 alpha 混色会得到完全不透明的原色，终点没有羽化。裸 transparent 在渐变插值
@@ -59,6 +60,7 @@
   --wui-internal-glow-color: var(--wui-glow-color, var(--wui-color-page, #fff));
   --wui-internal-glow-overhang: var(--wui-glow-overhang, var(--wui-internal-glow-default-overhang, 28px));
   --wui-internal-glow-fade: var(--wui-glow-fade, var(--wui-internal-glow-default-fade, 56px));
+  --wui-internal-glow-opacity: var(--wui-glow-opacity, var(--wui-internal-glow-default-opacity, 1));
 
   isolation: isolate;
 }
@@ -73,6 +75,8 @@
   inset: var(--wui-glow-inset, calc(-1 * var(--wui-internal-glow-overhang)));
 
   border-radius: inherit;
+
+  opacity: var(--wui-internal-glow-opacity);
 
   mask-repeat: no-repeat;
   mask-size: 100% 100%;

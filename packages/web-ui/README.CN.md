@@ -331,6 +331,7 @@ import '@greypan/web-ui/classes.css'
 | `--wui-glow-blur`               | `backdrop-filter` 主模糊半径（外缘轻模糊按 `0.35×` 跟随）；设为 `0px` 关闭模糊 | `8px`                                                           |
 | `--wui-glow-overhang`           | 晕染层向盒外探出的距离                                                         | `28px`                                                          |
 | `--wui-glow-fade`               | 方向模式下模糊从全强度衰减至 0 的总长度（应不小于 `--wui-glow-overhang`）      | `56px`                                                          |
+| `--wui-glow-opacity`            | 晕染层整体透明度                                                               | `1`                                                             |
 
 ## 其他导出入口
 

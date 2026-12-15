@@ -22,13 +22,14 @@ import (
 )
 
 const (
-	driveCDROM            = 5
-	driveRemote           = 4
-	fileReadOnlyVolume    = 0x00080000
-	fileAttrReparsePoint  = 0x00000400
-	seeMaskNoCloseProcess = 0x00000040
-	swHide                = 0
-	errorCancelled        = 1223
+	driveCDROM               = 5
+	driveRemote              = 4
+	fileReadOnlyVolume       = 0x00080000
+	fileAttrReparsePoint     = 0x00000400
+	seeMaskNoCloseProcess    = 0x00000040
+	swHide                   = 0
+	errorCancelled           = 1223
+	moveFileDelayUntilReboot = 0x00000004
 )
 
 type shellExecuteInfoW struct {
@@ -257,16 +258,89 @@ func runApplyUpdate(args ApplyUpdateArgs) error {
 		return fmt.Errorf("swap new exe into place: %w", err)
 	}
 
-	// 5. 在同一提权事务内立即删除 .bak，避免普通用户态无权清理。
-	_ = removeWithRetry(bakPath)
-
-	// 6. 通知普通用户态 watchdog 替换成功。
+	// 5. 立即通知普通用户态 watchdog 替换成功，让其拉起新版本并尽快退出以释放旧 exe（.bak）映像锁。
 	if args.DoneEvent != "" {
 		if err := signalNamedEvent(args.DoneEvent); err != nil {
 			return fmt.Errorf("signal update completion event: %w", err)
 		}
 	}
+
+	// 6. Windows 上当前 apply-update 进程与 watchdog 仍以旧 exe 映像（即 .bak）运行，
+	// 直接 os.Remove 通常会因映像占用返回 ERROR_ACCESS_DENIED。
+	// 若立即删除失败，则注册重启兜底删除，并拉起已校验的新版 targetPath --cleanup-backup
+	// （继承当前权限且不占用 .bak）在旧进程退出后立即清除 .bak。
+	if err := os.Remove(bakPath); err != nil && !os.IsNotExist(err) {
+		scheduleDeleteOnReboot(bakPath)
+		cleanupCmd := exec.Command(
+			targetPath,
+			SubcommandCleanupBackup,
+			"--wait-pid="+strconv.Itoa(os.Getpid()),
+		)
+		cleanupCmd.SysProcAttr = &syscall.SysProcAttr{
+			CreationFlags: windows.CREATE_NEW_PROCESS_GROUP | windows.DETACHED_PROCESS,
+		}
+		_ = cleanupCmd.Start()
+	}
 	return nil
+}
+
+// cleanupBackupFiles 清理与当前可执行文件同目录的遗留 .bak 文件，并在 includeStaged 为 true 时清理 .new 暂存文件。
+func cleanupBackupFiles(exePath string, bakTimeout time.Duration, includeStaged bool) {
+	exePath = filepath.Clean(exePath)
+	removeBackupIfSafe(exePath+".bak", bakTimeout)
+	if includeStaged {
+		removeBackupIfSafe(exePath+".new", 2*time.Second)
+	}
+}
+
+// CleanupStaleBackup 在 Windows 正常启动时异步清理同目录遗留的 .bak 文件（不清理在途 .new 暂存文件）。
+// 覆盖旧版本升级到当前版本时旧版未能自删 .bak 的场景。
+func CleanupStaleBackup() {
+	exePath, err := os.Executable()
+	if err != nil {
+		return
+	}
+	cleanupBackupFiles(exePath, 8*time.Second, false)
+}
+
+// runCleanupBackup 由 --cleanup-backup 子进程调用，等待主进程退出后同时清理遗留 .bak 与 .new 文件。
+func runCleanupBackup(args CleanupBackupArgs) error {
+	if args.WaitPID > 0 {
+		_ = waitProcessExit(args.WaitPID, 15*time.Second)
+	}
+	exePath, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	cleanupBackupFiles(exePath, 15*time.Second, true)
+	return nil
+}
+
+func removeBackupIfSafe(path string, timeout time.Duration) {
+	if _, err := os.Lstat(path); os.IsNotExist(err) {
+		return
+	}
+	if isReparsePoint(path) || isReparsePoint(filepath.Dir(path)) {
+		return
+	}
+	deadline := time.Now().Add(timeout)
+	for {
+		if err := os.Remove(path); err == nil || os.IsNotExist(err) {
+			return
+		}
+		if time.Now().After(deadline) {
+			return
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+}
+
+func scheduleDeleteOnReboot(path string) {
+	ptr, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		return
+	}
+	_ = windows.MoveFileEx(ptr, nil, moveFileDelayUntilReboot)
 }
 
 func runWatchdogRelaunch(args WatchdogRelaunchArgs) error {
@@ -435,23 +509,6 @@ func renameWithRetry(oldPath, newPath string) error {
 	var lastErr error
 	for attempt := 0; attempt < 8; attempt++ {
 		if err := os.Rename(oldPath, newPath); err == nil {
-			return nil
-		} else {
-			lastErr = err
-		}
-		time.Sleep(delay)
-		if delay < time.Second {
-			delay *= 2
-		}
-	}
-	return lastErr
-}
-
-func removeWithRetry(path string) error {
-	delay := 100 * time.Millisecond
-	var lastErr error
-	for attempt := 0; attempt < 6; attempt++ {
-		if err := os.Remove(path); err == nil || os.IsNotExist(err) {
 			return nil
 		} else {
 			lastErr = err
