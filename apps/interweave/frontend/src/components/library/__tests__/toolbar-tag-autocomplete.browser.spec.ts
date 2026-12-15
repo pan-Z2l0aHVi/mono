@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { page, userEvent } from 'vite-plus/test/browser'
 import { createApp, h, nextTick, ref } from 'vue'
 
+import { query } from '@/__tests__/test-utils'
+
 import type { SortOption } from '../../../stores/library'
 import Toolbar from '../Toolbar.vue'
 
@@ -80,13 +82,13 @@ async function mountToolbar(initialFilterOpen = true) {
   await nextTick()
 
   async function queryControls() {
-    const autocomplete = host.querySelector<WebUiAutocomplete>('web-ui-autocomplete')!
-    const input = autocomplete.querySelector<WebUiInput>('web-ui-input')!
-    const firstSelect = host.querySelector<WebUiSelect>('web-ui-select')!
+    const autocomplete = query<WebUiAutocomplete>(host, 'web-ui-autocomplete')
+    const input = query<WebUiInput>(autocomplete, 'web-ui-input')
+    const firstSelect = query<WebUiSelect>(host, 'web-ui-select')
     await autocomplete.updateComplete
     await input.updateComplete
     await firstSelect.updateComplete
-    const nativeInput = input.shadowRoot!.querySelector<HTMLInputElement>('input')!
+    const nativeInput = query<HTMLInputElement>(input.shadowRoot, 'input')
     return { autocomplete, input, nativeInput, firstSelect }
   }
 
@@ -135,7 +137,7 @@ describe('Toolbar 标签筛选 autocomplete blur 收起（真实浏览器）', (
 
   it('点击候选项可正常回填标签并收起，点击外部空白区或同级 select 也可正常收起', async () => {
     const { host, filterTag, blankArea, queryControls } = await mountToolbar(false)
-    const filterBtn = host.querySelector<WebUiButton>('web-ui-button[aria-label="筛选和排序"]')!
+    const filterBtn = query<WebUiButton>(host, 'web-ui-button[aria-label="筛选和排序"]')
     await userEvent.click(filterBtn)
     await nextTick()
     await settleFrames(8)

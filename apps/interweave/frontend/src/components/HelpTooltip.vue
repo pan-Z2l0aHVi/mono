@@ -8,6 +8,7 @@ defineProps<{
 </script>
 
 <template>
+  <!-- 脱离文档流定位在锚点右侧（约 26px）；调用方祖先容器需避免横向裁剪并预留右侧空间。 -->
   <span class="relative inline-flex max-w-full min-w-0 items-center">
     <slot />
     <web-ui-tooltip
