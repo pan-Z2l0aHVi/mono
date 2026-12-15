@@ -64,7 +64,7 @@ func (s *OSService) OpenWebPreview(ctx context.Context, targetURL string, title 
 	return ctrl.Open(ctx, normalized, resolvedTitle)
 }
 
-// CloseWebPreview 真正关闭并销毁当前网页预览窗口。
+// CloseWebPreview 收起当前网页预览（宿主可隐藏复用并按空闲策略延迟回收）。
 func (s *OSService) CloseWebPreview(ctx context.Context) error {
 	ctrl, err := s.requireWebPreview()
 	if err != nil {

@@ -15,7 +15,7 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
- * CloseWebPreview 真正关闭并销毁当前网页预览窗口。
+ * CloseWebPreview 收起当前网页预览（宿主可隐藏复用并按空闲策略延迟回收）。
  */
 export function CloseWebPreview(): $CancellablePromise<void> {
     return $Call.ByID(1957671888);

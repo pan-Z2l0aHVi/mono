@@ -447,7 +447,7 @@ func run() error {
 	windows := newWindowSlot(app, mainWindowOptions())
 	windowController.Store(windows)
 	drainAndQuit := func() {
-		webPreviews.Destroy()
+		webPreviews.ShutdownOnUI()
 		dockPresence.quitAfterDrain(app.Quit)
 	}
 	tray := newWailsTrayAdapter(app, func() {
@@ -553,7 +553,7 @@ func run() error {
 			if next.Locale != lastLocalePref {
 				lastLocalePref = next.Locale
 				i18n.SyncPlatformAppLocale(i18n.Preference(next.Locale))
-				webPreviews.RefreshLocale()
+				webPreviews.RefreshLocaleOnUI()
 			}
 			desktopShell.SyncSettings()
 		})
@@ -636,7 +636,7 @@ func run() error {
 		mcpServer.Reconcile(initialSettings.MCPEnabled, initialSettings.MCPPort)
 	}
 	app.OnShutdown(func() {
-		runShutdownStage("webPreviews.Destroy", webPreviews.Destroy)
+		runShutdownStage("webPreviews.Shutdown", webPreviews.ShutdownOnUI)
 		runShutdownStage("updaterCtrl.Shutdown", updaterCtrl.Shutdown)
 		if mcpServer != nil {
 			runShutdownStage("mcpServer.Close", mcpServer.Close)
