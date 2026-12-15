@@ -1,5 +1,15 @@
 # @greypan/interweave
 
+## 0.1.3
+
+### Patch Changes
+
+- 89028a1: Fix Linux theme transition crashes and local media streaming playback, and complete missing English translations across gallery views, resource context menu actions, and sync folder confirmation dialogs.
+- aaa0ae8: Render the `/map` universe view full-bleed beneath a floating desktop sidebar with camera, depth-of-field, overlay, loading, and empty-state centering aligned to the unobstructed viewport, and update the `/map` navigation icon to `lucide:graph-star`.
+- f944b0e: Refine Interweave `/map` visual hierarchy and collision-free orbital layout: hide permanent labels below zoom `0.28` (with smooth `0.28–0.42` fade-in), render parent-star pie-chart planet discs at macro/meso zoom and flush 2× thickened seamless outer color bands around slightly reduced thumbnails at micro zoom, apply stronger spotlight dimming to unrelated elements during hover/focus, and introduce co-orbital multi-planet packing with rendered-boundary clearance guarantees across all orbital times.
+- 42e2af0: Allow pending URL imports returning HTML bot-challenge or auth-gated responses (HTTP 401/403/405/418) to enter the web favicon thumbnail pipeline, and switch the resource detail drawer action bar to an equal-width flex layout.
+- 888cf67: Skip Windows cloud-only placeholder files (`FILE_ATTRIBUTE_OFFLINE`, `FILE_ATTRIBUTE_RECALL_ON_OPEN`, `FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS`) during background media metadata probing and fingerprint hashing so Interweave does not trigger unsolicited iCloud/OneDrive auto-downloads, and bound `HashBackfillRunner.Stop()` / `FingerprintRecorder.Stop()` waits to prevent stalled OS file I/O from freezing app quit or update restart.
+
 ## 0.1.2
 
 ### Patch Changes

@@ -1,5 +1,16 @@
 # @greypan/browser-kit
 
+## 4.1.0
+
+### Minor Changes
+
+- a670267: Export `./package.json` subpath, switch internal `@greypan/js-kit` dependency to a caret range (`workspace:^`), include the MIT `LICENSE` file in published tarballs, and remove stale DOM events wording from READMEs.
+
+### Patch Changes
+
+- Updated dependencies [a670267]
+  - @greypan/js-kit@5.1.0
+
 ## 4.0.1
 
 ### Patch Changes

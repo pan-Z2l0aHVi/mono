@@ -1,5 +1,22 @@
 # @greypan/web-ui
 
+## 16.6.0
+
+### Minor Changes
+
+- aaa0ae8: Add desktop `sidebar-overlay` support to `web-ui-layout` so the sidebar can float over full-bleed content with automatic `header` / `footer` offset and a read-only `--wui-layout-sidebar-inset` CSS custom property, and add `lucideSunMoon` (`lucide:sun-moon`) and `lucideGraphStar` (`lucide:graph-star`) icon exports.
+- a670267: Export `./package.json` subpath, declare semver `lit` peer dependency (`^3.0.0`), switch internal dependencies to caret ranges (`workspace:^`), drop `./src/**` entries from `sideEffects`, include the MIT `LICENSE` file in published tarballs, and document utility classes, `./icons`, `./expanding-field`, and `iOS >= 16.4` support in READMEs.
+
+### Patch Changes
+
+- d7a2a9d: Add built-in `lucideThumbsUp` (`lucide:thumbs-up`) icon export.
+- 42e2af0: Fix a horizontal band seam on rounded `<web-ui-collapse peek>` overlays in macOS Chromium by keeping `.wui-collapse-inner` at `overflow: visible` in peek mode so `.wui-collapse-mask` handles clipping without breaking `backdrop-filter` `mask-image` compositing.
+- 42e2af0: Allow `web-ui-dropdown`'s internal trigger wrapper to stretch to the host width when the host is sized or expanded inside flex or grid layouts.
+- Updated dependencies [a670267]
+- Updated dependencies [a670267]
+  - @greypan/browser-kit@4.1.0
+  - @greypan/js-kit@5.1.0
+
 ## 16.5.0
 
 ### Minor Changes
