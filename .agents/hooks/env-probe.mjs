@@ -158,7 +158,16 @@ export function isMainModule(metaUrl) {
 }
 
 export function isContextDocPath(file) {
-  return file.endsWith('.md') || file.startsWith('docs/') || file.startsWith('.agents/') || file === 'AGENTS.md'
+  return (
+    file.endsWith('.md') ||
+    file.startsWith('docs/') ||
+    file.startsWith('.agents/') ||
+    file === 'AGENTS.md' ||
+    file === 'skills-lock.json' ||
+    file.startsWith('skills/') ||
+    file.startsWith('.claude/') ||
+    file === 'commitlint.config.js'
+  )
 }
 
 export function findNearestExistingDir(targetPath) {

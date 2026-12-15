@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
+import { isContextDocPath } from './env-probe.mjs'
 import { buildReadinessWarnings, formatAntigravitySessionStartOutput } from './session-ready-check.mjs'
 
 // 1. Session ready check is non-blocking (always exit 0) even outside a git repo
@@ -85,6 +86,24 @@ import { buildReadinessWarnings, formatAntigravitySessionStartOutput } from './s
   assert.equal(out.injectSteps.length, 1)
   assert.match(out.injectSteps[0].systemMessage.systemMessage, /\[mono-ready-check\]/)
   assert.match(out.injectSteps[0].systemMessage.systemMessage, /warn-a/)
+}
+
+// 5. isContextDocPath covers context-corpus inputs without pulling in unrelated paths
+{
+  for (const covered of [
+    'AGENTS.md',
+    'docs/agents/workflow.md',
+    '.agents/rules/docs-style.md',
+    'skills-lock.json',
+    'skills/monorepo-change-impact/repo-query.mjs',
+    '.claude/settings.json',
+    'commitlint.config.js'
+  ]) {
+    assert.equal(isContextDocPath(covered), true, `expected context doc path: ${covered}`)
+  }
+  for (const uncovered of ['.codex/config.toml', 'packages/js-kit/src/index.ts', 'package.json']) {
+    assert.equal(isContextDocPath(uncovered), false, `expected non-context path: ${uncovered}`)
+  }
 }
 
 console.log('.agents/hooks/session-ready-check.test.mjs: all assertions passed')
