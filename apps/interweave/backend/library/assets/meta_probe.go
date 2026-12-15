@@ -20,6 +20,9 @@ func ProbeFileMediaMeta(ctx context.Context, path string, kind storage.ResourceK
 		return core.MediaProbe{}, false
 	}
 
+	if statInfo, err := os.Stat(path); err != nil || core.IsCloudPlaceholder(statInfo) {
+		return core.MediaProbe{}, false
+	}
 	f, err := os.Open(path)
 	if err != nil {
 		return core.MediaProbe{}, false

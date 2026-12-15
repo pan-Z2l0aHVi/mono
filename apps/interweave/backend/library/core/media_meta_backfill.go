@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"database/sql"
+	"os"
 	"sync"
 	"time"
 
@@ -130,6 +131,10 @@ func (s *Library) BackfillMissingMediaMeta(ctx context.Context) {
 
 				switch item.source.Type {
 				case storage.SourceTypeFile:
+					if info, err := os.Stat(item.source.Location); err == nil && IsCloudPlaceholder(info) {
+						cancel()
+						continue
+					}
 					if s.ingest.mediaProber != nil {
 						if probe, ok := s.ingest.mediaProber.ProbeFileMediaMeta(probeCtx, item.source.Location, item.kind); ok {
 							meta := filterMediaMeta(probe.Meta, item.fields)

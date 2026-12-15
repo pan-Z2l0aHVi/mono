@@ -12,6 +12,7 @@ import (
 	"os"
 	"runtime"
 	"sync"
+	"time"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
 )
@@ -34,9 +35,32 @@ func withHash(state fileFingerprint, hash string) fileFingerprint {
 
 // 哈希读缓冲池：128KB 在 read() 系统调用次数与常驻内存之间取平衡。
 // 恢复扫描（≤ 4 worker）与回填（≤ 2 worker）可并发，全池峰值约 6 × 128KB ≈ 768KB。
+const defaultBackfillStopTimeout = 2 * time.Second
+
+func waitDoneWithTimeout(done <-chan struct{}, timeout time.Duration, label string) {
+	if done == nil {
+		return
+	}
+	if timeout <= 0 {
+		timeout = defaultBackfillStopTimeout
+	}
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+	select {
+	case <-done:
+	case <-timer.C:
+		log.Printf("interweave: %s timed out after %s; proceeding with exit", label, timeout)
+	}
+}
+
 var hashBufs = sync.Pool{New: func() any { return make([]byte, 128*1024) }}
 
+var errCloudPlaceholder = errors.New("cloud placeholder file")
+
 func hashFile(ctx context.Context, path string) (string, error) {
+	if info, err := os.Stat(path); err == nil && IsCloudPlaceholder(info) {
+		return "", errCloudPlaceholder
+	}
 	f, err := os.Open(path)
 	if err != nil {
 		return "", err
@@ -73,14 +97,15 @@ type pendingHashJob struct {
 }
 
 type FingerprintRecorder struct {
-	db      *storage.DB
-	store   storage.FingerprintStore
-	mu      sync.Mutex
-	running bool
-	stopped bool
-	jobs    map[string]pendingHashJob
-	cancel  context.CancelFunc
-	done    chan struct{}
+	db          *storage.DB
+	store       storage.FingerprintStore
+	mu          sync.Mutex
+	running     bool
+	stopped     bool
+	jobs        map[string]pendingHashJob
+	cancel      context.CancelFunc
+	done        chan struct{}
+	stopTimeout time.Duration
 }
 
 func newFingerprintRecorder(db *storage.DB) *FingerprintRecorder {
@@ -103,6 +128,9 @@ func (r *FingerprintRecorder) Record(sourceID, location string) {
 	})
 	if err != nil {
 		log.Printf("interweave: fingerprint attributes: %v", err)
+		return
+	}
+	if IsCloudPlaceholder(info) {
 		return
 	}
 	r.enqueueHash(pendingHashJob{sourceID: sourceID, location: location, state: state})
@@ -151,28 +179,27 @@ func (r *FingerprintRecorder) runHashJobs(ctx context.Context, done chan struct{
 	}
 }
 
-// Stop 取消在途单文件哈希、丢弃待执行任务并等待后台协程退出（幂等）。
+// Stop 取消在途单文件哈希、丢弃待执行任务，并最多等待 stopTimeout（默认 2s）；
+// 超时后记录日志并返回（不保证卡在内核态读盘的后台协程已退出），调用方在超时路径上需容忍迟到的关闭态 DB 错误（幂等）。
 func (r *FingerprintRecorder) Stop() {
 	r.mu.Lock()
 	if r.stopped {
 		done := r.done
+		timeout := r.stopTimeout
 		r.mu.Unlock()
-		if done != nil {
-			<-done
-		}
+		waitDoneWithTimeout(done, timeout, "fingerprint recorder stop")
 		return
 	}
 	r.stopped = true
 	clear(r.jobs)
 	cancel := r.cancel
 	done := r.done
+	timeout := r.stopTimeout
 	r.mu.Unlock()
 	if cancel != nil {
 		cancel()
 	}
-	if done != nil {
-		<-done
-	}
+	waitDoneWithTimeout(done, timeout, "fingerprint recorder stop")
 }
 
 // hashIfStillCurrent 只在记录仍对应 state 且尚无 hash 时计算并写入；
@@ -256,7 +283,7 @@ func (r *FingerprintRecorder) Backfill(ctx context.Context) {
 			continue
 		}
 		info, err := os.Stat(src.Location)
-		if ClassifyFileStat(err, info) != FileServable {
+		if ClassifyFileStat(err, info) != FileServable || IsCloudPlaceholder(info) {
 			continue
 		}
 		state := fingerprintInfo(src.Location, info)
@@ -324,7 +351,7 @@ func (r *FingerprintRecorder) BackfillMissingHashes(ctx context.Context) {
 			return
 		}
 		info, err := os.Stat(c.Location)
-		if ClassifyFileStat(err, info) != FileServable {
+		if ClassifyFileStat(err, info) != FileServable || IsCloudPlaceholder(info) {
 			continue
 		}
 		state := fingerprintInfo(c.Location, info)
@@ -412,13 +439,14 @@ func (r *FingerprintRecorder) runBackfillTasks(ctx context.Context, tasks []back
 // HashBackfillRunner 以独立可取消的低优先级后台协程串行运行增量哈希回填：
 // 既不阻塞同步目录对账，也不与单文件即时哈希队列互相阻塞。
 type HashBackfillRunner struct {
-	runFn   func(context.Context)
-	mu      sync.Mutex
-	started bool
-	stopped bool
-	wake    chan struct{}
-	cancel  context.CancelFunc
-	done    chan struct{}
+	runFn       func(context.Context)
+	mu          sync.Mutex
+	started     bool
+	stopped     bool
+	wake        chan struct{}
+	cancel      context.CancelFunc
+	done        chan struct{}
+	stopTimeout time.Duration
 }
 
 func NewHashBackfillRunner(runFn func(context.Context)) *HashBackfillRunner {
@@ -471,7 +499,8 @@ func (r *HashBackfillRunner) Trigger() {
 	}
 }
 
-// Stop 取消在途哈希并等待后台协程完全退出（由 Runtime.Close 在 db.Close 前调用）。
+// Stop 取消在途回填并最多等待 stopTimeout（默认 2s）；
+// 超时后记录日志并返回（不保证卡在内核态读盘的后台协程已退出），调用方在超时路径上需容忍迟到的关闭态 DB 错误（由 Runtime.Close 在 db.Close 前调用）。
 func (r *HashBackfillRunner) Stop() {
 	r.mu.Lock()
 	if r.stopped {
@@ -481,11 +510,10 @@ func (r *HashBackfillRunner) Stop() {
 	r.stopped = true
 	cancel := r.cancel
 	done := r.done
+	timeout := r.stopTimeout
 	r.mu.Unlock()
 	if cancel != nil {
 		cancel()
 	}
-	if done != nil {
-		<-done
-	}
+	waitDoneWithTimeout(done, timeout, "backfill runner stop")
 }
