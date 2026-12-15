@@ -24,9 +24,9 @@ export function tokenizeShellCommands(commandText) {
       current.push({ value: token, quoted: tokenQuoted, envAssignment })
       token = ''
       tokenQuoted = false
-      seenUnquotedEq = false
-      quotedOrEscapedBeforeEq = false
     }
+    seenUnquotedEq = false
+    quotedOrEscapedBeforeEq = false
   }
 
   const pushCommand = () => {
@@ -183,6 +183,7 @@ export function tokenizeShellCommands(commandText) {
     }
 
     if (!inSingle && !inDouble) {
+      escaping = false
       pushCommand()
       if (pendingHeredocs.length > 0) {
         activeHeredoc = pendingHeredocs.shift()
@@ -196,6 +197,23 @@ export function tokenizeShellCommands(commandText) {
   pushCommand()
   return commands
 }
+
+const PNPM_WRAPPER_VALUE_FLAGS = new Set([
+  '-F',
+  '--filter',
+  '-C',
+  '--dir',
+  '--loglevel',
+  '--reporter',
+  '--workspace-concurrency',
+  '--config',
+  '--store-dir',
+  '--cache-dir',
+  '--virtual-store-dir'
+])
+
+const NPX_VALUE_FLAGS = new Set(['-p', '--package', '--cache', '--userconfig', '--registry'])
+const PNPM_DLX_VALUE_FLAGS = new Set(['-p', '--package'])
 
 export function unwrapCommandTokens(tokens) {
   const envAssignments = []
@@ -220,6 +238,51 @@ export function unwrapCommandTokens(tokens) {
       if (sep !== -1) {
         idx = sep + 1
         continue
+      }
+    }
+    if (base === 'npx') {
+      let nextIdx = idx + 1
+      let aborted = false
+      while (nextIdx < tokens.length && tokens[nextIdx].value.startsWith('-')) {
+        const flag = tokens[nextIdx].value
+        if (flag === '--') {
+          nextIdx += 1
+          break
+        }
+        if (flag === '-c' || flag === '--call') {
+          aborted = true
+          break
+        }
+        nextIdx += NPX_VALUE_FLAGS.has(flag) ? 2 : 1
+      }
+      if (!aborted && nextIdx < tokens.length) {
+        idx = nextIdx
+        continue
+      }
+    }
+    if (base === 'pnpm') {
+      let nextIdx = idx + 1
+      while (nextIdx < tokens.length && tokens[nextIdx].value.startsWith('-')) {
+        const flag = tokens[nextIdx].value
+        if (flag === '--') break
+        nextIdx += PNPM_WRAPPER_VALUE_FLAGS.has(flag) ? 2 : 1
+      }
+      const sub = tokens[nextIdx]?.value
+      if (sub === 'exec' || sub === 'dlx') {
+        let innerIdx = nextIdx + 1
+        const subValueFlags = sub === 'dlx' ? PNPM_DLX_VALUE_FLAGS : null
+        while (innerIdx < tokens.length && tokens[innerIdx].value.startsWith('-')) {
+          const flag = tokens[innerIdx].value
+          if (flag === '--') {
+            innerIdx += 1
+            break
+          }
+          innerIdx += subValueFlags?.has(flag) ? 2 : 1
+        }
+        if (innerIdx < tokens.length) {
+          idx = innerIdx
+          continue
+        }
       }
     }
     break

@@ -226,7 +226,7 @@ function isUnscopedPnpmTestPassthrough(args) {
   )
   if (hasScopeFlag) return false
 
-  const idx = skipPnpmLeadingFlags(args, PNPM_LEADING_VALUE_FLAGS)
+  const idx = skipLeadingFlags(args, PNPM_LEADING_VALUE_FLAGS)
   if (idx < 0) return false
 
   let rest = null
@@ -246,8 +246,18 @@ function isUnscopedPnpmTestPassthrough(args) {
 }
 
 const PNPM_PUBLISH_LEADING_VALUE_FLAGS = new Set(['-F', '--filter', '-C', '--dir', ...PNPM_LEADING_VALUE_FLAGS])
+const NPM_PUBLISH_LEADING_VALUE_FLAGS = new Set([
+  '--prefix',
+  '-C',
+  '--workspace',
+  '-w',
+  '--userconfig',
+  '--cache',
+  '--registry',
+  '--loglevel'
+])
 
-function skipPnpmLeadingFlags(args, valueFlags) {
+function skipLeadingFlags(args, valueFlags) {
   let idx = 0
   while (idx < args.length && args[idx].startsWith('-')) {
     const flag = args[idx]
@@ -257,8 +267,8 @@ function skipPnpmLeadingFlags(args, valueFlags) {
   return idx
 }
 
-function isBlockedPnpmPublish(args) {
-  const idx = skipPnpmLeadingFlags(args, PNPM_PUBLISH_LEADING_VALUE_FLAGS)
+function isBlockedPublish(args, valueFlags) {
+  const idx = skipLeadingFlags(args, valueFlags)
   if (idx < 0 || args[idx] !== 'publish') return false
   for (let i = 0; i < args.length; i += 1) {
     const token = args[i]
@@ -399,14 +409,14 @@ export function evaluateShellCommand(commandText, cwd, deps = {}) {
         }
       }
 
-      if (cmdName === 'npm' && args[0] === 'publish') {
+      if (cmdName === 'npm' && isBlockedPublish(args, NPM_PUBLISH_LEADING_VALUE_FLAGS)) {
         return {
           blocked: true,
-          reason: '禁止直接执行 npm publish；发布请走仓库受控发布流程并取得用户明确授权。'
+          reason: '禁止直接执行 npm publish；发布请走仓库受控发布流程并取得用户明确授权（演练可使用 --dry-run）。'
         }
       }
 
-      if (cmdName === 'pnpm' && isBlockedPnpmPublish(args)) {
+      if (cmdName === 'pnpm' && isBlockedPublish(args, PNPM_PUBLISH_LEADING_VALUE_FLAGS)) {
         return {
           blocked: true,
           reason: '禁止直接执行 pnpm publish；发布请走仓库受控发布流程并取得用户明确授权（演练可使用 --dry-run）。'

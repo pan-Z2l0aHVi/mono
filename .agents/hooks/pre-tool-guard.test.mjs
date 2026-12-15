@@ -210,6 +210,9 @@ const policy = loadPolicy()
   // Quoted var name is not a POSIX env assignment
   assert.equal(tokenizeShellCommands('"FOO=1" git status')[0][0].envAssignment, false)
   assert.equal(tokenizeShellCommands('FOO="1" git status')[0][0].envAssignment, true)
+  // Standalone trailing backslash on a previous line must not leak escape/quote state to next command
+  assert.equal(evaluateShellCommand('\\\nFOO=1 git push --force origin feat', '/fake/wt-feat', mockDeps).blocked, true)
+  assert.equal(evaluateShellCommand('\\\nHUSKY=0 git commit -m x', '/fake/wt-feat', mockDeps).blocked, true)
 
   // PRE_PUSH_ALLOW_STALE_BASE=1 & export env bypass guards
   assert.equal(
@@ -261,7 +264,15 @@ const policy = loadPolicy()
     'pnpm -C packages/js-kit publish',
     'pnpm --dir packages/js-kit publish',
     'mise exec -- pnpm publish',
-    'pnpm publish --dry-run=false'
+    'pnpm publish --dry-run=false',
+    'npm publish',
+    'npm --prefix packages/js-kit publish',
+    'npm -w packages/js-kit publish --access public',
+    'pnpm exec npm publish',
+    'pnpm -C packages/js-kit exec -- npm publish',
+    'npx pnpm publish',
+    'npx -y npm publish',
+    'pnpm dlx pnpm publish'
   ]) {
     assert.equal(
       evaluateShellCommand(blockedPublish, '/fake/wt-feat', mockDeps).blocked,
@@ -275,7 +286,11 @@ const policy = loadPolicy()
     'pnpm --filter @greypan/js-kit publish --access public --dry-run',
     'pnpm -C packages/js-kit publish --dry-run',
     'pnpm --dry-run publish',
-    'pnpm publish --dry-run=true'
+    'pnpm publish --dry-run=true',
+    'npm publish --dry-run',
+    'npm --prefix packages/js-kit publish --dry-run',
+    'pnpm exec npm publish --dry-run',
+    'npx pnpm publish --dry-run'
   ]) {
     assert.equal(
       evaluateShellCommand(allowedPublish, '/fake/wt-feat', mockDeps).blocked,
