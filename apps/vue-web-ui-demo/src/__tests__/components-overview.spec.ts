@@ -4,6 +4,7 @@ import {
   COMPONENTS_OVERVIEW_ITEMS
 } from '@greypan/doc-demo-kit/web-ui-catalog'
 import { mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import ComponentsOverview from '@/pages/components/index.vue'
@@ -19,7 +20,13 @@ describe('Vue 组件总览聚合页覆盖契约', () => {
   })
 
   it('覆盖 COMPONENTS_OVERVIEW_ITEMS 全部 31 个原子组件与 8 个子组件，且不包含被排除的布局壳组件', () => {
-    wrapper = mount(ComponentsOverview)
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    wrapper = mount(ComponentsOverview, {
+      global: {
+        plugins: [pinia]
+      }
+    })
     const root = wrapper.get('[data-testid="components-overview"]').element
 
     const renderedSlugs = Array.from(root.querySelectorAll('[data-overview-component]')).map(el =>

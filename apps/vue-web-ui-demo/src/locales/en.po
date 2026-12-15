@@ -437,14 +437,6 @@ msgid "首页"
 msgstr "Home"
 
 #: src/pages/components/index.vue
-msgid "操作成功"
-msgstr "Action succeeded"
-
-#: src/pages/components/index.vue
-msgid "全局通知已触发"
-msgstr "Global toast triggered"
-
-#: src/pages/components/index.vue
 msgid "主要按钮"
 msgstr "Primary"
 
@@ -477,18 +469,6 @@ msgid "新增"
 msgstr "Add"
 
 #: src/pages/components/index.vue
-msgid "左"
-msgstr "Left"
-
-#: src/pages/components/index.vue
-msgid "中"
-msgstr "Center"
-
-#: src/pages/components/index.vue
-msgid "右"
-msgstr "Right"
-
-#: src/pages/components/index.vue
 msgid "输入文本"
 msgstr "Enter text"
 
@@ -505,9 +485,6 @@ msgid "禁用选择"
 msgstr "Disabled select"
 
 #: src/pages/components/index.vue
-msgid "输入联想"
-msgstr "Type to search"
-
 #: src/pages/components/index.vue
 msgid "自动补全"
 msgstr "Autocomplete"
@@ -565,16 +542,8 @@ msgid "月"
 msgstr "Month"
 
 #: src/pages/components/index.vue
-msgid "可展开内容区域"
-msgstr "Expandable content area"
-
-#: src/pages/components/index.vue
 msgid "可编辑文本"
 msgstr "Editable text"
-
-#: src/pages/components/index.vue
-msgid "暂无数据"
-msgstr "No data"
 
 #: src/pages/components/index.vue
 msgid "重播线条动画"
@@ -589,40 +558,12 @@ msgid "对话框"
 msgstr "Dialog"
 
 #: src/pages/components/index.vue
-msgid "确认操作"
-msgstr "Confirm action"
-
-#: src/pages/components/index.vue
-msgid "这是一条用于视觉与交互自检的对话框示例。"
-msgstr "Sample dialog for visual and interaction verification."
-
-#: src/pages/components/index.vue
 msgid "取消"
 msgstr "Cancel"
 
 #: src/pages/components/index.vue
-msgid "确认"
-msgstr "Confirm"
-
-#: src/pages/components/index.vue
 msgid "抽屉"
 msgstr "Drawer"
-
-#: src/pages/components/index.vue
-msgid "抽屉面板"
-msgstr "Drawer panel"
-
-#: src/pages/components/index.vue
-msgid "侧滑抽屉内容区域。"
-msgstr "Slide-over drawer content area."
-
-#: src/pages/components/index.vue
-msgid "关闭"
-msgstr "Close"
-
-#: src/pages/components/index.vue
-msgid "悬停文字提示"
-msgstr "Hover tooltip text"
 
 #: src/pages/components/index.vue
 msgid "提示"
@@ -633,34 +574,8 @@ msgid "弹出层"
 msgstr "Popover"
 
 #: src/pages/components/index.vue
-msgid "轻量富内容弹出层"
-msgstr "Lightweight rich-content popover"
-
-#: src/pages/components/index.vue
 msgid "下拉菜单"
 msgstr "Dropdown"
-
-#: src/pages/components/index.vue
-msgid "操作"
-msgstr "Actions"
-
-#: src/pages/components/index.vue
-msgid "编辑"
-msgstr "Edit"
-
-#: src/pages/components/index.vue
-#: src/pages/components/index.vue
-msgid "复制"
-msgstr "Copy"
-
-#: src/pages/components/index.vue
-#: src/pages/components/index.vue
-msgid "删除"
-msgstr "Delete"
-
-#: src/pages/components/index.vue
-msgid "右键菜单区域"
-msgstr "Right-click menu area"
 
 #: src/pages/components/index.vue
 msgid "通知"
@@ -669,10 +584,6 @@ msgstr "Toast"
 #: src/pages/components/index.vue
 msgid "图片预览"
 msgstr "Image Preview"
-
-#: src/pages/components/index.vue
-msgid "抖动"
-msgstr "Shake"
 
 #: src/pages/components/index.vue
 msgid "进度 35%"
@@ -707,17 +618,11 @@ msgid "幽灵选择"
 msgstr "Ghost select"
 
 #: src/pages/components/index.vue
-msgid "次要联想"
-msgstr "Secondary search"
-
 #: src/pages/components/index.vue
 msgid "次要自动补全"
 msgstr "Secondary autocomplete"
 
 #: src/pages/components/index.vue
-msgid "幽灵联想"
-msgstr "Ghost search"
-
 #: src/pages/components/index.vue
 msgid "幽灵自动补全"
 msgstr "Ghost autocomplete"
@@ -747,52 +652,16 @@ msgid "运动进度 82%"
 msgstr "Sport progress 82%"
 
 #: src/pages/components/index.vue
-msgid "普通折叠"
-msgstr "Default Collapse"
-
-#: src/pages/components/index.vue
 msgid "水平折叠"
 msgstr "Horizontal Collapse"
-
-#: src/pages/components/index.vue
-msgid "水平方向展开与右边缘渐隐预览"
-msgstr "Horizontal expand with right-edge fade peek"
 
 #: src/pages/components/index.vue
 msgid "纵向滑块"
 msgstr "Vertical slider"
 
 #: src/pages/components/index.vue
-msgid "纵向 A"
-msgstr "Vertical A"
-
-#: src/pages/components/index.vue
-msgid "纵向 B"
-msgstr "Vertical B"
-
-#: src/pages/components/index.vue
-msgid "纵选 A"
-msgstr "Check A"
-
-#: src/pages/components/index.vue
-msgid "纵选 B"
-msgstr "Check B"
-
-#: src/pages/components/index.vue
 msgid "Peek 折叠"
 msgstr "Peek Collapse"
-
-#: src/pages/components/index.vue
-msgid "收起时保留部分可见高度，"
-msgstr "Keeps a visible height when collapsed,"
-
-#: src/pages/components/index.vue
-msgid "底部叠加渐隐羽化提示，"
-msgstr "with a subtle bottom fade cue,"
-
-#: src/pages/components/index.vue
-msgid "点击按钮即可平滑展开全部内容。"
-msgstr "click the button to smoothly expand all content."
 
 #: src/app/accent-picker.vue
 msgid "蓝色（当前已选）"
@@ -873,3 +742,176 @@ msgstr "Zoom out"
 #: src/pages/components/index.vue
 msgid "重置"
 msgstr "Reset"
+
+#: src/pages/components/index.vue
+msgid "已保存更改"
+msgstr "Changes saved"
+
+#: src/pages/components/index.vue
+msgid "最新设置已同步生效"
+msgstr "Your latest settings are now active."
+
+#: src/pages/components/index.vue
+msgid "刻度滑块"
+msgstr "Marked slider"
+
+#: src/pages/components/index.vue
+msgid "垂直折叠"
+msgstr "Vertical collapse"
+
+#: src/pages/components/index.vue
+msgid "点击按钮平滑展开或收起内容区域。"
+msgstr "Click to smoothly expand or collapse this content."
+
+#: src/pages/components/index.vue
+msgid "沿水平方向展开，收起时在右边缘渐隐提示。"
+msgstr "Expands horizontally with a subtle right-edge fade when collapsed."
+
+#: src/pages/components/index.vue
+msgid "方案 A"
+msgstr "Option A"
+
+#: src/pages/components/index.vue
+msgid "方案 B"
+msgstr "Option B"
+
+#: src/pages/components/index.vue
+msgid "项目 A"
+msgstr "Item A"
+
+#: src/pages/components/index.vue
+msgid "项目 B"
+msgstr "Item B"
+
+#: src/pages/components/index.vue
+msgid "收起时保留预览高度并叠加底部羽化，"
+msgstr "Keeps a preview height with a bottom fade when collapsed;"
+
+#: src/pages/components/index.vue
+msgid "点击即可平滑展开全部内容。"
+msgstr "click to expand smoothly."
+
+#: src/pages/components/index.vue
+msgid "暂无内容"
+msgstr "Nothing here yet"
+
+#: src/pages/components/index.vue
+msgid "尝试调整筛选条件，或稍后再试。"
+msgstr "Try adjusting your filters or check back later."
+
+#: src/pages/components/index.vue
+msgid "确认保存更改？"
+msgstr "Save these changes?"
+
+#: src/pages/components/index.vue
+msgid "确认后将立即应用本次修改，之后仍可随时调整。"
+msgstr "Changes take effect immediately and can be adjusted anytime."
+
+#: src/pages/components/index.vue
+msgid "保存更改"
+msgstr "Save changes"
+
+#: src/pages/components/index.vue
+msgid "悬停查看补充说明"
+msgstr "Hover for quick context"
+
+#: src/pages/components/index.vue
+msgid "可承载说明或快捷操作的轻量浮层。"
+msgstr "Lightweight floating panel for details or quick actions."
+
+#: src/pages/components/index.vue
+msgid "文档操作"
+msgstr "Document"
+
+#: src/pages/components/index.vue
+msgid "在此右键打开菜单"
+msgstr "Right-click here"
+
+#: src/pages/components/index.vue
+msgid "抖动按钮"
+msgstr "Shake button"
+
+#: src/pages/components/index.vue
+msgid "抖动页面"
+msgstr "Shake page"
+
+#: src/pages/components/index.vue
+#: src/pages/components/index.vue
+msgid "打开"
+msgstr "Open"
+
+#: src/pages/components/index.vue
+msgid "复制"
+msgstr "Copy"
+
+#: src/pages/components/index.vue
+msgid "粘贴"
+msgstr "Paste"
+
+#: src/pages/components/index.vue
+msgid "共享"
+msgstr "Share"
+
+#: src/pages/components/index.vue
+#: src/pages/components/index.vue
+msgid "拷贝链接"
+msgstr "Copy Link"
+
+#: src/pages/components/index.vue
+msgid "邮件发送"
+msgstr "Mail"
+
+#: src/pages/components/index.vue
+msgid "下载副本"
+msgstr "Download Copy"
+
+#: src/pages/components/index.vue
+#: src/pages/components/index.vue
+msgid "移到废纸篓"
+msgstr "Move to Trash"
+
+#: src/pages/components/index.vue
+msgid "重命名"
+msgstr "Rename"
+
+#: src/pages/components/index.vue
+msgid "拷贝"
+msgstr "Copy"
+
+#: src/pages/components/index.vue
+msgid "更多操作"
+msgstr "More Actions"
+
+#: src/pages/components/index.vue
+msgid "设为星标"
+msgstr "Star"
+
+#: src/pages/components/index.vue
+msgid "下载"
+msgstr "Download"
+
+#. 0: `${(index + 1)}`
+#: src/pages/components/index.vue
+msgid "详情面板 · 第 {0} 层"
+msgstr "Detail panel · Layer {0}"
+
+#: src/pages/components/index.vue
+msgid "支持拖拽调整尺寸或滑动关闭，双击边缘可切换全屏；继续点击下方按钮可预览多层叠放效果。"
+msgstr "Drag to resize or swipe to dismiss, double-click the edge for fullscreen, or use the button below to stack another layer."
+
+#: src/pages/components/index.vue
+msgid "已达最大叠放层数（第 8 层），可拖拽或点击遮罩逐层关闭。"
+msgstr "Maximum stack depth reached (layer 8). Drag or click the backdrop to dismiss layer by layer."
+
+#. 0: `${(index + 2)}`
+#: src/pages/components/index.vue
+msgid "打开第 {0} 层"
+msgstr "Open layer {0}"
+
+#: src/pages/components/index.vue
+msgid "后退"
+msgstr "Back"
+
+#: src/pages/components/index.vue
+msgid "前进"
+msgstr "Forward"

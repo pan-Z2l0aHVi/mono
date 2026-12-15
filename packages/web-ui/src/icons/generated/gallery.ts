@@ -129,6 +129,7 @@ import lucideSun from './lucide-sun'
 import lucideSunMoon from './lucide-sun-moon'
 import lucideTag from './lucide-tag'
 import lucideTags from './lucide-tags'
+import lucideThumbsUp from './lucide-thumbs-up'
 import lucideTrash2 from './lucide-trash-2'
 import lucideTriangleAlert from './lucide-triangle-alert'
 import lucideUndo2 from './lucide-undo-2'
@@ -296,6 +297,7 @@ export const iconGallery: Record<string, IconifyIcon> = {
   lucideSunMoon,
   lucideTag,
   lucideTags,
+  lucideThumbsUp,
   lucideTrash2,
   lucideTriangleAlert,
   lucideUndo2,
