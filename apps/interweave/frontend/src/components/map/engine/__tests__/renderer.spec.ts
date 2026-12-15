@@ -215,7 +215,36 @@ function createMockCanvas() {
     getContext: vi.fn<() => typeof ctx>(() => ctx)
   })
 
-  return { canvas, ctx, drawnTexts, strokeCalls }
+  const drawLog: Array<{ op: string; style: string; r?: number }> = []
+  const origArc = ctx.arc
+  ctx.arc = vi.fn<(...args: unknown[]) => void>((...args: unknown[]) => {
+    drawLog.push({ op: 'arc', style: String(ctx.fillStyle || ctx.strokeStyle), r: Number(args[2] ?? 0) })
+    return origArc(...(args as []))
+  })
+  const origEllipse = ctx.ellipse
+  ctx.ellipse = vi.fn<(...args: unknown[]) => void>((...args: unknown[]) => {
+    drawLog.push({ op: 'ellipse', style: String(ctx.strokeStyle), r: Number(args[2] ?? 0) })
+    return origEllipse(...(args as []))
+  })
+
+  return { canvas, ctx, drawnTexts, strokeCalls, drawLog }
+}
+
+function withMockRaf(fn: (queuedFrames: FrameRequestCallback[]) => void): void {
+  const queuedFrames: FrameRequestCallback[] = []
+  const origRaf = globalThis.requestAnimationFrame
+  const origCancel = globalThis.cancelAnimationFrame
+  globalThis.requestAnimationFrame = vi.fn<(cb: FrameRequestCallback) => number>(cb => {
+    queuedFrames.push(cb)
+    return queuedFrames.length
+  })
+  globalThis.cancelAnimationFrame = vi.fn<(id: number) => void>()
+  try {
+    fn(queuedFrames)
+  } finally {
+    globalThis.requestAnimationFrame = origRaf
+    globalThis.cancelAnimationFrame = origCancel
+  }
 }
 
 describe('map/engine/renderer', () => {
@@ -288,115 +317,485 @@ describe('map/engine/renderer', () => {
   })
 
   it('缩小至阈值以下时不常显恒星文字，hover 聚焦时仅渲染聚焦与关联节点文字并隐藏无关文字', () => {
-    const queuedFrames: FrameRequestCallback[] = []
-    const origRaf = globalThis.requestAnimationFrame
-    const origCancel = globalThis.cancelAnimationFrame
-    globalThis.requestAnimationFrame = vi.fn<(cb: FrameRequestCallback) => number>((cb: FrameRequestCallback) => {
-      queuedFrames.push(cb)
-      return queuedFrames.length
+    withMockRaf(queuedFrames => {
+      let renderer: MapCanvasRendererApi | null = null
+      try {
+        const { canvas, drawnTexts } = createMockCanvas()
+        renderer = defineMapCanvasRenderer().make({ canvas, theme: 'light' })
+        renderer.resize(1200, 800, 1)
+        renderer.setCameraImmediate({ x: 180, y: 0, zoom: 0.2 })
+        renderer.setState({
+          universe: createSampleUniverse(),
+          focusedTarget: null,
+          hoveredTarget: null,
+          searchPreviewIds: new Set(),
+          motionEnabled: false,
+          pausedByOverlay: false,
+          thumbVersion: 0
+        })
+        queuedFrames.shift()?.(16)
+        expect(drawnTexts).toHaveLength(0)
+
+        // 悬停 star-a 时仅显示 Alpha 及其引力关联的 Beta，不显示无关的 Gamma
+        drawnTexts.length = 0
+        renderer.setState({
+          universe: createSampleUniverse(),
+          focusedTarget: null,
+          hoveredTarget: { kind: 'star', id: 'star-a' },
+          searchPreviewIds: new Set(),
+          motionEnabled: false,
+          pausedByOverlay: false,
+          thumbVersion: 0
+        })
+        queuedFrames.shift()?.(32)
+
+        expect(drawnTexts.some(t => t.startsWith('Alpha'))).toBe(true)
+        expect(drawnTexts.some(t => t.startsWith('Beta'))).toBe(true)
+        expect(drawnTexts.some(t => t.startsWith('Gamma'))).toBe(false)
+      } finally {
+        renderer?.destroy()
+      }
     })
-    globalThis.cancelAnimationFrame = vi.fn<(id: number) => void>()
-
-    let renderer: MapCanvasRendererApi | null = null
-    try {
-      const { canvas, drawnTexts } = createMockCanvas()
-      renderer = defineMapCanvasRenderer().make({ canvas, theme: 'light' })
-      renderer.resize(1200, 800, 1)
-      renderer.setCameraImmediate({ x: 180, y: 0, zoom: 0.2 })
-      renderer.setState({
-        universe: createSampleUniverse(),
-        focusedTarget: null,
-        hoveredTarget: null,
-        searchPreviewIds: new Set(),
-        motionEnabled: false,
-        pausedByOverlay: false,
-        thumbVersion: 0
-      })
-      queuedFrames.shift()?.(16)
-      expect(drawnTexts).toHaveLength(0)
-
-      // 悬停 star-a 时仅显示 Alpha 及其引力关联的 Beta，不显示无关的 Gamma
-      drawnTexts.length = 0
-      renderer.setState({
-        universe: createSampleUniverse(),
-        focusedTarget: null,
-        hoveredTarget: { kind: 'star', id: 'star-a' },
-        searchPreviewIds: new Set(),
-        motionEnabled: false,
-        pausedByOverlay: false,
-        thumbVersion: 0
-      })
-      queuedFrames.shift()?.(32)
-
-      expect(drawnTexts.some(t => t.startsWith('Alpha'))).toBe(true)
-      expect(drawnTexts.some(t => t.startsWith('Beta'))).toBe(true)
-      expect(drawnTexts.some(t => t.startsWith('Gamma'))).toBe(false)
-    } finally {
-      renderer?.destroy()
-      globalThis.requestAnimationFrame = origRaf
-      globalThis.cancelAnimationFrame = origCancel
-    }
   })
 
   it('微观共享行星外环色带直接相连不绘制白色径向切缝，且重合轨道去重避免叠色描边', () => {
-    const queuedFrames: FrameRequestCallback[] = []
-    const origRaf = globalThis.requestAnimationFrame
-    const origCancel = globalThis.cancelAnimationFrame
-    globalThis.requestAnimationFrame = vi.fn<(cb: FrameRequestCallback) => number>((cb: FrameRequestCallback) => {
-      queuedFrames.push(cb)
-      return queuedFrames.length
-    })
-    globalThis.cancelAnimationFrame = vi.fn<(id: number) => void>()
+    withMockRaf(queuedFrames => {
+      let renderer: MapCanvasRendererApi | null = null
+      try {
+        const base = createSampleUniverse()
+        // 增加一颗与 pl-shared 轨道完全重合的共享行星
+        const uni: RenderUniverse = {
+          ...base,
+          planets: [
+            ...base.planets,
+            {
+              ...base.planets[0],
+              id: 'pl-shared-co',
+              title: 'Co-Orbital Shared World',
+              orbit: { ...base.planets[0].orbit, initialPhase: -Math.PI * 0.5 }
+            }
+          ]
+        }
 
-    let renderer: MapCanvasRendererApi | null = null
-    try {
-      const base = createSampleUniverse()
-      // 增加一颗与 pl-shared 轨道完全重合的共享行星
-      const uni: RenderUniverse = {
-        ...base,
-        planets: [
-          ...base.planets,
-          {
-            ...base.planets[0],
-            id: 'pl-shared-co',
-            title: 'Co-Orbital Shared World',
-            orbit: { ...base.planets[0].orbit, initialPhase: -Math.PI * 0.5 }
-          }
-        ]
+        const { canvas, ctx, strokeCalls } = createMockCanvas()
+        renderer = defineMapCanvasRenderer().make({ canvas, theme: 'light' })
+        renderer.resize(1200, 800, 1)
+        renderer.setCameraImmediate({ x: 0, y: 0, zoom: 1.4 })
+        renderer.setState({
+          universe: uni,
+          focusedTarget: null,
+          hoveredTarget: null,
+          searchPreviewIds: new Set(),
+          motionEnabled: false,
+          pausedByOverlay: false,
+          thumbVersion: 0
+        })
+        queuedFrames.shift()?.(16)
+
+        // 微观外环色带描边后不应紧跟 rimCutout 颜色的径向白缝切割
+        const ringMetrics = computeMicroPlanetRingMetrics(uni.planets[0].radius, true, false)
+        const firstRingIdx = strokeCalls.findIndex(c => Math.abs(c.lineWidth - ringMetrics.ringWidth) < 1e-6)
+        expect(firstRingIdx).toBeGreaterThanOrEqual(0)
+        const afterRingStrokes = strokeCalls.slice(firstRingIdx + 1)
+        expect(
+          afterRingStrokes.some(
+            c => c.strokeStyle === MAP_PALETTES.light.rimCutout && Math.abs(c.lineWidth - 1.8) < 1e-6
+          )
+        ).toBe(false)
+        // 两段共享星色外环应连续绘制
+        expect(strokeCalls[firstRingIdx + 1]?.lineWidth).toBeCloseTo(ringMetrics.ringWidth, 5)
+
+        // 两颗重合 P 型轨道行星只应合并绘制 1 条 P 型椭圆轨道（加上 pl-gamma 的 1 条 S 型轨共 2 次 ellipse）
+        expect(ctx.ellipse).toHaveBeenCalledTimes(2)
+      } finally {
+        renderer?.destroy()
+      }
+    })
+  })
+
+  it('局部悬停暂停矩阵：hover 恒星/引力线/行星/彗星仅冻结对应层级及同轨兄弟行星，其余天体继续公转', () => {
+    withMockRaf(queuedFrames => {
+      const makeRichUniverse = (): RenderUniverse => {
+        const base = createSampleUniverse()
+        return {
+          ...base,
+          systems: [
+            { ...base.systems[0], centerX: 200, centerY: 0, orbitRadius: 200, coreAngularSpeed: 0.03 },
+            { ...base.systems[1], coreAngularSpeed: 0.02 }
+          ],
+          planets: [
+            base.planets[0],
+            {
+              ...base.planets[0],
+              id: 'pl-shared-sibling',
+              title: 'Co-Orbital Sibling',
+              orbit: { ...base.planets[0].orbit, initialPhase: -Math.PI * 0.5 }
+            },
+            base.planets[1]
+          ],
+          comets: [
+            {
+              id: 'cm-1',
+              title: 'Comet One',
+              kind: 'file' as PlanetKind,
+              thumbnailUrl: '',
+              available: true,
+              x: 600,
+              y: 0,
+              radius: 12,
+              orbit: {
+                kind: 'comet',
+                semiMajor: 400,
+                semiMinor: 280,
+                focusShift: 200,
+                rotation: 0,
+                initialPhase: 0,
+                angularSpeed: 0.06
+              },
+              tailAngle: 0
+            },
+            {
+              id: 'cm-2',
+              title: 'Comet Two',
+              kind: 'file' as PlanetKind,
+              thumbnailUrl: '',
+              available: true,
+              x: -600,
+              y: 0,
+              radius: 12,
+              orbit: {
+                kind: 'comet',
+                semiMajor: 400,
+                semiMinor: 280,
+                focusShift: 200,
+                rotation: Math.PI,
+                initialPhase: 0,
+                angularSpeed: 0.06
+              },
+              tailAngle: 0
+            }
+          ],
+          totalResourceCount: 5
+        }
       }
 
-      const { canvas, ctx, strokeCalls } = createMockCanvas()
-      renderer = defineMapCanvasRenderer().make({ canvas, theme: 'light' })
-      renderer.resize(1200, 800, 1)
-      renderer.setCameraImmediate({ x: 0, y: 0, zoom: 1.4 })
-      renderer.setState({
-        universe: uni,
-        focusedTarget: null,
-        hoveredTarget: null,
-        searchPreviewIds: new Set(),
-        motionEnabled: false,
-        pausedByOverlay: false,
-        thumbVersion: 0
-      })
-      queuedFrames.shift()?.(16)
+      let renderer: MapCanvasRendererApi | null = null
+      try {
+        const uni = makeRichUniverse()
+        const { canvas } = createMockCanvas()
+        renderer = defineMapCanvasRenderer().make({ canvas, theme: 'light' })
+        renderer.resize(1200, 800, 1)
+        renderer.setCameraImmediate({ x: 0, y: 0, zoom: 0.5 })
 
-      // 微观外环色带描边后不应紧跟 rimCutout 颜色的径向白缝切割
-      const ringMetrics = computeMicroPlanetRingMetrics(uni.planets[0].radius, true, false)
-      const firstRingIdx = strokeCalls.findIndex(c => Math.abs(c.lineWidth - ringMetrics.ringWidth) < 1e-6)
-      expect(firstRingIdx).toBeGreaterThanOrEqual(0)
-      const afterRingStrokes = strokeCalls.slice(firstRingIdx + 1)
-      expect(
-        afterRingStrokes.some(c => c.strokeStyle === MAP_PALETTES.light.rimCutout && Math.abs(c.lineWidth - 1.8) < 1e-6)
-      ).toBe(false)
-      // 两段共享星色外环应连续绘制
-      expect(strokeCalls[firstRingIdx + 1]?.lineWidth).toBeCloseTo(ringMetrics.ringWidth, 5)
+        const stepFrames = (count: number, startMs: number) => {
+          for (let i = 0; i < count; i++) {
+            queuedFrames.shift()?.(startMs + i * 40)
+          }
+        }
 
-      // 两颗重合 P 型轨道行星只应合并绘制 1 条 P 型椭圆轨道（加上 pl-gamma 的 1 条 S 型轨共 2 次 ellipse）
-      expect(ctx.ellipse).toHaveBeenCalledTimes(2)
-    } finally {
-      renderer?.destroy()
-      globalThis.requestAnimationFrame = origRaf
-      globalThis.cancelAnimationFrame = origCancel
-    }
+        // 1. Hover 恒星 star-a：冻结所有星系绕银心 + sys1 核自转；行星与彗星继续运动
+        renderer.setState({
+          universe: uni,
+          focusedTarget: null,
+          hoveredTarget: { kind: 'star', id: 'star-a' },
+          searchPreviewIds: new Set(),
+          motionEnabled: true,
+          pausedByOverlay: false,
+          thumbVersion: 0
+        })
+        stepFrames(1, 100)
+        const sBefore = structuredClone(renderer.getPositions())
+        stepFrames(10, 140)
+        const sAfter = renderer.getPositions()
+
+        expect(sAfter.stars.get('star-a')!.x).toBeCloseTo(sBefore.stars.get('star-a')!.x, 6)
+        expect(sAfter.systems.get(1)!.coreAngle).toBeCloseTo(sBefore.systems.get(1)!.coreAngle, 6)
+        expect(sAfter.systems.get(2)!.x).toBeCloseTo(sBefore.systems.get(2)!.x, 6)
+        // 其他星系 coreAngle、行星、彗星均继续推进
+        expect(sAfter.systems.get(2)!.coreAngle).toBeGreaterThan(sBefore.systems.get(2)!.coreAngle)
+        expect(
+          Math.hypot(
+            sAfter.planets.get('pl-shared')!.x - sBefore.planets.get('pl-shared')!.x,
+            sAfter.planets.get('pl-shared')!.y - sBefore.planets.get('pl-shared')!.y
+          )
+        ).toBeGreaterThan(0.1)
+        expect(
+          Math.hypot(
+            sAfter.comets.get('cm-1')!.x - sBefore.comets.get('cm-1')!.x,
+            sAfter.comets.get('cm-1')!.y - sBefore.comets.get('cm-1')!.y
+          )
+        ).toBeGreaterThan(0.1)
+
+        // 2. Hover 行星 pl-shared：冻结银河、sys1 核、pl-shared 及其同轨兄弟 pl-shared-sibling；pl-gamma 与彗星继续运动
+        renderer.setState({
+          universe: uni,
+          focusedTarget: null,
+          hoveredTarget: { kind: 'planet', id: 'pl-shared' },
+          searchPreviewIds: new Set(),
+          motionEnabled: true,
+          pausedByOverlay: false,
+          thumbVersion: 0
+        })
+        stepFrames(1, 600)
+        const pBefore = structuredClone(renderer.getPositions())
+        stepFrames(10, 640)
+        const pAfter = renderer.getPositions()
+
+        expect(pAfter.planets.get('pl-shared')!.x).toBeCloseTo(pBefore.planets.get('pl-shared')!.x, 6)
+        expect(pAfter.planets.get('pl-shared-sibling')!.x).toBeCloseTo(pBefore.planets.get('pl-shared-sibling')!.x, 6)
+        expect(pAfter.stars.get('star-a')!.x).toBeCloseTo(pBefore.stars.get('star-a')!.x, 6)
+        expect(
+          Math.hypot(
+            pAfter.planets.get('pl-gamma')!.x - pBefore.planets.get('pl-gamma')!.x,
+            pAfter.planets.get('pl-gamma')!.y - pBefore.planets.get('pl-gamma')!.y
+          )
+        ).toBeGreaterThan(0.1)
+        expect(
+          Math.hypot(
+            pAfter.comets.get('cm-1')!.x - pBefore.comets.get('cm-1')!.x,
+            pAfter.comets.get('cm-1')!.y - pBefore.comets.get('cm-1')!.y
+          )
+        ).toBeGreaterThan(0.1)
+
+        // 3. Hover 彗星 cm-1：仅冻结 cm-1，恒星、行星、cm-2 继续运动
+        renderer.setState({
+          universe: uni,
+          focusedTarget: null,
+          hoveredTarget: { kind: 'comet', id: 'cm-1' },
+          searchPreviewIds: new Set(),
+          motionEnabled: true,
+          pausedByOverlay: false,
+          thumbVersion: 0
+        })
+        stepFrames(1, 1100)
+        const cBefore = structuredClone(renderer.getPositions())
+        stepFrames(10, 1140)
+        const cAfter = renderer.getPositions()
+
+        expect(cAfter.comets.get('cm-1')!.x).toBeCloseTo(cBefore.comets.get('cm-1')!.x, 6)
+        expect(cAfter.comets.get('cm-1')!.y).toBeCloseTo(cBefore.comets.get('cm-1')!.y, 6)
+        expect(
+          Math.hypot(
+            cAfter.comets.get('cm-2')!.x - cBefore.comets.get('cm-2')!.x,
+            cAfter.comets.get('cm-2')!.y - cBefore.comets.get('cm-2')!.y
+          )
+        ).toBeGreaterThan(0.1)
+        expect(
+          Math.hypot(
+            cAfter.systems.get(1)!.x - cBefore.systems.get(1)!.x,
+            cAfter.systems.get(1)!.y - cBefore.systems.get(1)!.y
+          )
+        ).toBeGreaterThan(0.1)
+
+        // 4. 拓扑变更在累积 pauseOffsets 下首帧零跳变
+        const beforeTopoStarA = { ...renderer.getPositions().stars.get('star-a')! }
+        const nextUni: RenderUniverse = {
+          ...uni,
+          topologyHash: 'test-hash-2',
+          stars: uni.stars.map(s => (s.id === 'star-a' ? { ...s, localX: s.localX + 120 } : s))
+        }
+        renderer.setState({
+          universe: nextUni,
+          focusedTarget: null,
+          hoveredTarget: null,
+          searchPreviewIds: new Set(),
+          motionEnabled: false,
+          pausedByOverlay: false,
+          thumbVersion: 0
+        })
+        const afterTopoStarA = renderer.getPositions().stars.get('star-a')!
+        expect(afterTopoStarA.x).toBeCloseTo(beforeTopoStarA.x, 4)
+        expect(afterTopoStarA.y).toBeCloseTo(beforeTopoStarA.y, 4)
+      } finally {
+        renderer?.destroy()
+      }
+    })
+  })
+
+  it('彗星轨道仅在 hover/focus 彗星时显现（含宏观 LOD 与彗星离屏），且全冻结单彗星自动停帧回落 0% CPU', () => {
+    withMockRaf(queuedFrames => {
+      let renderer: MapCanvasRendererApi | null = null
+      try {
+        const soloCometUni = fromPartial<RenderUniverse>({
+          systems: [],
+          stars: [],
+          planets: [],
+          comets: [
+            {
+              id: 'cm-far',
+              title: 'Far Comet',
+              kind: 'file' as PlanetKind,
+              thumbnailUrl: '',
+              available: true,
+              x: 5000,
+              y: 0,
+              radius: 12,
+              orbit: {
+                kind: 'comet',
+                semiMajor: 1000,
+                semiMinor: 700,
+                focusShift: 714,
+                rotation: 0,
+                initialPhase: 0,
+                angularSpeed: 0.05
+              },
+              tailAngle: 0
+            }
+          ],
+          gravityLinks: [],
+          systemsEnvelopeRadius: 0,
+          maxSpiralT: 4.2,
+          galacticAngularSpeed: -0.008,
+          totalResourceCount: 1,
+          bounds: { minX: -1200, maxX: 1800, minY: -900, maxY: 900 },
+          topologyHash: 'solo-comet'
+        })
+
+        const { canvas, ctx } = createMockCanvas()
+        renderer = defineMapCanvasRenderer().make({ canvas, theme: 'light' })
+        renderer.resize(1200, 800, 1)
+        // 宏观 LOD 且视口在原点，彗星位于 (1714, 0) 但在极近视口外也应能画轨道
+        renderer.setCameraImmediate({ x: -3000, y: 0, zoom: 0.15 })
+        renderer.setState({
+          universe: soloCometUni,
+          focusedTarget: null,
+          hoveredTarget: null,
+          searchPreviewIds: new Set(),
+          motionEnabled: false,
+          pausedByOverlay: false,
+          thumbVersion: 0
+        })
+        queuedFrames.shift()?.(16)
+        expect(ctx.ellipse).toHaveBeenCalledTimes(0)
+
+        // 悬停该离屏彗星：即使宏观 LOD + 彗星本体离屏，轨道依然绘制
+        renderer.setState({
+          universe: soloCometUni,
+          focusedTarget: null,
+          hoveredTarget: { kind: 'comet', id: 'cm-far' },
+          searchPreviewIds: new Set(),
+          motionEnabled: true,
+          pausedByOverlay: false,
+          thumbVersion: 0
+        })
+        queuedFrames.shift()?.(32)
+        expect(ctx.ellipse).toHaveBeenCalledTimes(1)
+        // 单彗星宇宙悬停该唯一彗星后无任何未暂停运动，停帧回落 0% CPU
+        expect(renderer.isRunning()).toBe(false)
+      } finally {
+        renderer?.destroy()
+      }
+    })
+  })
+
+  it('悬停/聚焦提权彗星在行星之后绘制，且飞镜追踪在 0.85s 后仅释放追踪目标并由弹簧平滑收敛', () => {
+    withMockRaf(queuedFrames => {
+      let renderer: MapCanvasRendererApi | null = null
+      try {
+        const base = createSampleUniverse()
+        const uni: RenderUniverse = {
+          ...base,
+          comets: [
+            {
+              id: 'cm-z',
+              title: 'Z Comet',
+              kind: 'file' as PlanetKind,
+              thumbnailUrl: '',
+              available: true,
+              x: 100,
+              y: 0,
+              radius: 12,
+              orbit: {
+                kind: 'comet',
+                semiMajor: 60,
+                semiMinor: 40,
+                focusShift: 40,
+                rotation: 0,
+                initialPhase: 0,
+                angularSpeed: 0.4
+              },
+              tailAngle: 0
+            }
+          ],
+          totalResourceCount: 3
+        }
+        const { canvas, drawLog } = createMockCanvas()
+        renderer = defineMapCanvasRenderer().make({ canvas, theme: 'light' })
+        renderer.resize(1200, 800, 1)
+        renderer.setCameraImmediate({ x: 0, y: 0, zoom: 0.5 })
+
+        // 1. 普通态：彗星 (r=12) 先于行星 (r=16) 绘制
+        renderer.setState({
+          universe: uni,
+          focusedTarget: null,
+          hoveredTarget: null,
+          searchPreviewIds: new Set(),
+          motionEnabled: false,
+          pausedByOverlay: false,
+          thumbVersion: 0
+        })
+        drawLog.length = 0
+        queuedFrames.shift()?.(16)
+        const normalCometIdx = drawLog.findIndex(e => e.op === 'arc' && e.r === 12)
+        const normalPlanetIdx = drawLog.findIndex(e => e.op === 'arc' && e.r === 16)
+        expect(normalCometIdx).toBeGreaterThanOrEqual(0)
+        expect(normalPlanetIdx).toBeGreaterThan(normalCometIdx)
+
+        // 2. 悬停彗星态：提权彗星 (r=12) 在行星 (r=16) 之后绘制
+        renderer.setState({
+          universe: uni,
+          focusedTarget: null,
+          hoveredTarget: { kind: 'comet', id: 'cm-z' },
+          searchPreviewIds: new Set(),
+          motionEnabled: false,
+          pausedByOverlay: false,
+          thumbVersion: 0
+        })
+        drawLog.length = 0
+        queuedFrames.shift()?.(32)
+        const promotedCometIdx = drawLog.findIndex(e => e.op === 'arc' && e.r === 12)
+        const promotedPlanetIdx = drawLog.findIndex(e => e.op === 'arc' && e.r === 16)
+        expect(promotedPlanetIdx).toBeGreaterThanOrEqual(0)
+        expect(promotedCometIdx).toBeGreaterThan(promotedPlanetIdx)
+
+        // 3. 飞镜追踪高速运动天体：保持 motionEnabled=true，0.85s 后仅释放 flyToTrackTarget，
+        // 弹簧平滑收敛到释放时刻目标，不再随继续高速运动的彗星无限追逐
+        renderer.setState({
+          universe: uni,
+          focusedTarget: { kind: 'comet', id: 'cm-z' },
+          hoveredTarget: null,
+          searchPreviewIds: new Set(),
+          motionEnabled: true,
+          pausedByOverlay: false,
+          thumbVersion: 0
+        })
+        renderer.animateCameraTo({ x: 500, y: 500, zoom: 1.0 }, { kind: 'comet', id: 'cm-z' })
+        // 先推进 3.2s（远超 0.85s 追踪上限，使弹簧彻底收敛至静止态），全程保持 motionEnabled=true
+        let now = 100
+        for (let i = 0; i < 80; i++) {
+          now += 40
+          queuedFrames.shift()?.(now)
+        }
+        const camSettled = renderer.getCamera()
+        const cometAtSettled = { ...renderer.getPositions().comets.get('cm-z')! }
+
+        // 再推进 2.0s：彗星继续沿椭圆轨道高速远离，但相机坐标与缩放必须保持完全一致
+        for (let i = 0; i < 50; i++) {
+          now += 40
+          queuedFrames.shift()?.(now)
+        }
+        const camLater = renderer.getCamera()
+        const cometLater = renderer.getPositions().comets.get('cm-z')!
+
+        expect(camSettled.zoom).toBeCloseTo(1.0, 4)
+        expect(camLater.x).toBeCloseTo(camSettled.x, 4)
+        expect(camLater.y).toBeCloseTo(camSettled.y, 4)
+        expect(camLater.zoom).toBeCloseTo(camSettled.zoom, 4)
+        expect(Math.hypot(cometLater.x - cometAtSettled.x, cometLater.y - cometAtSettled.y)).toBeGreaterThan(20)
+        expect(Math.hypot(cometLater.x - camLater.x, cometLater.y - camLater.y)).toBeGreaterThan(15)
+      } finally {
+        renderer?.destroy()
+      }
+    })
   })
 })

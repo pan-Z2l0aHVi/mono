@@ -92,10 +92,16 @@ function makeUniverse(): RenderUniverse {
         x: 600,
         y: 0,
         radius: 12,
-        orbitRadius: 600,
-        initialAngle: 0,
-        angularSpeed: -0.005,
-        tailAngle: Math.PI * 0.22
+        orbit: {
+          kind: 'comet',
+          semiMajor: 400,
+          semiMinor: 280,
+          focusShift: 200,
+          rotation: 0,
+          initialPhase: 0,
+          angularSpeed: -0.02
+        },
+        tailAngle: Math.PI * 0.5
       }
     ],
     gravityLinks: [
@@ -192,5 +198,72 @@ describe('map/engine/hitTest', () => {
     const pos = evaluateUniversePositions(uni, 0)
     // 行星位于 (60, 0)，标称半径 13，微观外环外缘约 19.52；点击 (60, 18) 应命中行星
     expect(hitTestUniverse({ x: 60, y: 18 }, uni, pos, 1.4)).toEqual({ kind: 'planet', id: 'res-1' })
+  })
+
+  it('preferredTarget 悬停彗星抗掠过行星抢占，但恒星仍可抢占', () => {
+    const uni = makeUniverse()
+    // 将彗星放到与行星 (60, 0) 完全重合的位置
+    uni.comets[0].x = 60
+    uni.comets[0].y = 0
+    uni.comets[0].orbit = {
+      kind: 'comet',
+      semiMajor: 40,
+      semiMinor: 30,
+      focusShift: 20,
+      rotation: 0,
+      initialPhase: 0,
+      angularSpeed: -0.02
+    }
+    const pos = evaluateUniversePositions(uni, 0)
+
+    // 无 preferredTarget 时行星优先于彗星
+    expect(hitTestUniverse({ x: 60, y: 0 }, uni, pos, 1)).toEqual({ kind: 'planet', id: 'res-1' })
+    // 悬停彗星作为 preferredTarget 且指针仍在彗星热区内时，掠过行星不得抢占
+    expect(hitTestUniverse({ x: 60, y: 0 }, uni, pos, 1, { kind: 'comet', id: 'res-comet' })).toEqual({
+      kind: 'comet',
+      id: 'res-comet'
+    })
+
+    // 若彗星与恒星 (0, 0) 重合，恒星仍优先于 preferredTarget 彗星
+    uni.comets[0].x = 0
+    uni.comets[0].orbit.semiMajor = 0
+    const posAtStar = evaluateUniversePositions(uni, 0)
+    expect(hitTestUniverse({ x: 0, y: 0 }, uni, posAtStar, 1, { kind: 'comet', id: 'res-comet' })).toEqual({
+      kind: 'star',
+      id: 'star-a'
+    })
+  })
+
+  it('宏观低缩放下相邻恒星/行星热区重叠时仍按最近距离切换，不发生粘滞锁死', () => {
+    const base = makeUniverse()
+    const uni: RenderUniverse = {
+      ...base,
+      planets: [
+        ...base.planets,
+        {
+          ...base.planets[0],
+          id: 'res-2',
+          title: 'Adjacent Planet',
+          x: 110,
+          y: 0,
+          orbit: { ...base.planets[0].orbit, semiMajor: 110 }
+        }
+      ]
+    }
+    const pos = evaluateUniversePositions(uni, 0)
+
+    // zoom=0.05 时恒星最小热区 12/0.05=240，star-a(0,0) 与 star-b(200,0) 热区重叠；
+    // 即使 preferredTarget 为 star-a，指针移到 star-b 中心仍应切到 star-b
+    expect(hitTestUniverse({ x: 200, y: 0 }, uni, pos, 0.05, { kind: 'star', id: 'star-a' })).toEqual({
+      kind: 'star',
+      id: 'star-b'
+    })
+
+    // zoom=0.15 时行星最小热区 8/0.15≈53.3，res-1(60,0) 与 res-2(110,0) 热区重叠（距恒星均在热区外）；
+    // 指针移到 res-2 中心时应切到 res-2
+    expect(hitTestUniverse({ x: 110, y: 0 }, uni, pos, 0.25, { kind: 'planet', id: 'res-1' })).toEqual({
+      kind: 'planet',
+      id: 'res-2'
+    })
   })
 })

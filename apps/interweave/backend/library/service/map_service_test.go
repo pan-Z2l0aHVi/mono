@@ -106,6 +106,9 @@ func TestMapServiceUniverseBridgeAndLocalPage(t *testing.T) {
 	if uni.Comets[0].ResourceID != r4.Resource.ID || uni.Comets[0].Title == "" || uni.Comets[0].ThumbnailURL != "" {
 		t.Fatalf("unexpected comet dto: %+v", uni.Comets[0])
 	}
+	if uni.Comets[0].Orbit.Kind != "comet" || uni.Comets[0].Orbit.SemiMajor <= 0 || uni.Comets[0].Orbit.SemiMinor <= 0 || uni.Comets[0].Orbit.AngularSpeed == 0 {
+		t.Fatalf("unexpected comet orbit dto: %+v", uni.Comets[0].Orbit)
+	}
 	versionedThumb := false
 	for _, planet := range uni.Planets {
 		if planet.ResourceID == r1.Resource.ID {

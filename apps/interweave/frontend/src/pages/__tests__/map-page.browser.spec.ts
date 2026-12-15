@@ -9,6 +9,7 @@ import { createApp, defineComponent, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 
 import type { LibraryChangedEventDTO, LibraryRuntime, LocalMapDTO, UniverseDTO } from '@/services/library'
+import { useUiStore } from '@/stores/ui'
 
 import MapPage from '../map/index.vue'
 
@@ -103,10 +104,16 @@ function makeUniverse(overrides?: Partial<UniverseDTO>): UniverseDTO {
         x: 420,
         y: 0,
         radius: 12,
-        orbit_radius: 420,
-        initial_angle: 0,
-        angular_speed: -0.005,
-        tail_angle: Math.PI * 0.22
+        orbit: {
+          kind: 'comet',
+          semi_major: 280,
+          semi_minor: 200,
+          focus_shift: 140,
+          rotation: 0,
+          initial_phase: 0,
+          angular_speed: -0.02
+        },
+        tail_angle: Math.PI * 0.5
       }
     ],
     gravity_links: [
@@ -286,7 +293,8 @@ async function mountMapPage(initialUniverse?: UniverseDTO) {
         h('div', { style: 'height: 800px; display: flex; flex-direction: column;' }, [h(RouterView)])
       ])
   })
-  app.use(createPinia())
+  const pinia = createPinia()
+  app.use(pinia)
   app.use(router)
   app.mount(host)
   await nextTick()
@@ -295,6 +303,7 @@ async function mountMapPage(initialUniverse?: UniverseDTO) {
   return {
     host,
     app,
+    pinia,
     router,
     runtime,
     emitLibraryChanged,
@@ -394,5 +403,73 @@ describe('map page (universe view)', () => {
     expect(document.querySelector('[data-testid="map-canvas"]')).toBeNull()
     const emptyEl = document.querySelector('web-ui-empty')
     expect(emptyEl?.getAttribute('title')).toBe('星系图谱还是空的')
+  })
+
+  it('悬停彗星后若数据刷新移除该彗星，自动清理失效 hoveredTarget 与悬浮提示', async () => {
+    const initial = makeUniverse({
+      comets: [
+        {
+          resource_id: 'res-comet',
+          title: '未整理草图',
+          kind: 'image' as NonNullable<ResourceKind>,
+          thumbnail_url: '',
+          available: true,
+          x: 0,
+          y: 0,
+          radius: 18,
+          orbit: {
+            kind: 'comet',
+            semi_major: 0,
+            semi_minor: 0,
+            focus_shift: 0,
+            rotation: 0,
+            initial_phase: 0,
+            angular_speed: 0
+          },
+          tail_angle: 0
+        }
+      ],
+      systems: [],
+      stars: [],
+      planets: [],
+      gravity_links: [],
+      total_resource_count: 1,
+      bounds: { min_x: -200, max_x: 200, min_y: -200, max_y: 200 }
+    })
+    const ctx = await mountMapPage(initial)
+    cleanups.push(ctx.cleanup)
+
+    const canvas = document.querySelector<HTMLCanvasElement>('[data-testid="map-canvas"]')
+    expect(canvas).toBeTruthy()
+    const rect = canvas!.getBoundingClientRect()
+    // 彗星位于世界坐标 (0, 0)，fitView 会按左侧边栏 inset 偏移画布视觉中心
+    const ui = useUiStore(ctx.pinia)
+    const leftInset = ui.mobile ? 0 : ui.desktopSidebarWidthPx
+    const cometClientX = rect.left + leftInset + (rect.width - leftInset) * 0.5
+    const cometClientY = rect.top + rect.height * 0.5
+    canvas!.dispatchEvent(
+      new PointerEvent('pointermove', {
+        bubbles: true,
+        clientX: cometClientX,
+        clientY: cometClientY,
+        pointerId: 1
+      })
+    )
+    await nextTick()
+    await waitFrames(2)
+    const tooltip = document.querySelector<HTMLElement>('[data-testid="map-hover-tooltip"]')
+    expect(tooltip).toBeTruthy()
+    expect(tooltip!.textContent?.trim()).toBe('未整理草图')
+    expect(canvas!.style.cursor).toBe('pointer')
+
+    // 刷新数据移除该彗星（保留另一颗行星使画布维持非空）
+    const nextUni = makeUniverse({ comets: [], total_resource_count: 1, topology_hash: 'topology-2' })
+    vi.mocked(ctx.runtime.map!.getUniverse).mockResolvedValueOnce(nextUni)
+    ctx.emitLibraryChanged({ scope: 'resource', resource_ids: ['res-comet'], origin: 'mcp' })
+
+    await vi.waitFor(() => {
+      expect(tooltip!.textContent?.trim()).toBe('')
+      expect(canvas!.style.cursor).toBe('grab')
+    })
   })
 })

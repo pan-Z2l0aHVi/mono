@@ -14,7 +14,7 @@ import {
   resolveLodTier,
   worldToScreen
 } from './camera'
-import { evaluateUniversePositions, resolveTargetWorldPosition } from './kinematics'
+import { evaluateUniversePositions, planetOrbitKey, resolveTargetWorldPosition, systemClockKey } from './kinematics'
 import { getKindColorSpec, getNodeColorSpec, MAP_PALETTES } from './palette'
 import { easeOutCubic, stepLinearProgress, stepSpring, type SpringState } from './spring'
 import type {
@@ -26,7 +26,9 @@ import type {
   RenderPlanet,
   RenderStar,
   RenderUniverse,
+  UniverseClockState,
   UniverseFocusTarget,
+  UniverseHitTarget,
   UniverseVisualState,
   ViewportSize,
   WorldPoint
@@ -100,6 +102,7 @@ export function computeMicroPlanetRingMetrics(
 
 const TRANSITION_DURATION_SEC = 0.4
 const FOCUS_FADE_DURATION_SEC = 0.3
+const FLY_TO_TRACK_MAX_SEC = 0.85
 
 export interface MapRendererOptions {
   canvas: HTMLCanvasElement
@@ -226,7 +229,7 @@ function drawKindGlyph(ctx: CanvasRenderingContext2D, kind: string, x: number, y
  * 星系图自研 Canvas 2D 渲染引擎：
  * - 三档绝对 zoom LOD（< 0.22 / 0.22–0.72 / ≥ 0.72，±0.02 迟滞）
  * - 两级视锥裁剪（整星系外包络粗剔除 → 个体天体细剔除）与同样式路径合批
- * - 双态 rAF + Dirty Flag 调度：静止/悬停/隐藏/叠层打开且无瞬态动画时彻底停帧回落 0% CPU
+ * - 双态 rAF + Dirty Flag 调度：静止/全冻结/隐藏/叠层打开且无瞬态动画时彻底停帧回落 0% CPU
  * - 简单 URL 索引 Map 微观缩略图缓存 + 正下方→正上方固定优先级屏幕空间标签避让
  */
 export const defineMapCanvasRenderer = () =>
@@ -251,7 +254,27 @@ export const defineMapCanvasRenderer = () =>
       thumbVersion: 0
     }
 
-    let orbitalTime = 0
+    interface HoverPauseScope {
+      pauseGalactic: boolean
+      pausedSystemCoreKey: string | null
+      pausedPlanetOrbitKey: string | null
+      pausedCometId: string | null
+    }
+
+    let masterTime = 0
+    let galacticPauseOffset = 0
+    const systemCorePauseOffsets = new Map<string, number>()
+    const planetOrbitPauseOffsets = new Map<string, number>()
+    const cometPauseOffsets = new Map<string, number>()
+    let sysClockKeyById = new Map<number, string>()
+    let hoverPauseScope: HoverPauseScope = {
+      pauseGalactic: false,
+      pausedSystemCoreKey: null,
+      pausedPlanetOrbitKey: null,
+      pausedCometId: null
+    }
+    let hasUnpausedMotion = false
+
     let lastPositions: EvaluatedUniversePositions = {
       systems: new Map(),
       stars: new Map(),
@@ -262,6 +285,7 @@ export const defineMapCanvasRenderer = () =>
     // 瞬态动画状态
     let cameraSprings: { x: SpringState; y: SpringState; zoom: SpringState } | null = null
     let flyToTrackTarget: UniverseFocusTarget | null = null
+    let flyToElapsedSec = 0
     let focusProgress = 1
     let lastFocusKey = ''
 
@@ -301,6 +325,141 @@ export const defineMapCanvasRenderer = () =>
       requestFrame()
     }
 
+    function buildClockState(): UniverseClockState {
+      return {
+        masterTime,
+        galacticPauseOffset,
+        systemCorePauseOffsets,
+        planetOrbitPauseOffsets,
+        cometPauseOffsets
+      }
+    }
+
+    function buildSystemClockKeyMap(uni: RenderUniverse): Map<number, string> {
+      const map = new Map<number, string>()
+      for (const s of uni.systems) {
+        map.set(s.id, systemClockKey(s))
+      }
+      return map
+    }
+
+    function resolveHoverPauseScope(uni: RenderUniverse, hovered: UniverseHitTarget | null): HoverPauseScope {
+      if (!hovered) {
+        return {
+          pauseGalactic: false,
+          pausedSystemCoreKey: null,
+          pausedPlanetOrbitKey: null,
+          pausedCometId: null
+        }
+      }
+      if (hovered.kind === 'star') {
+        const star = uni.stars.find(s => s.id === hovered.id)
+        if (!star) {
+          return { pauseGalactic: false, pausedSystemCoreKey: null, pausedPlanetOrbitKey: null, pausedCometId: null }
+        }
+        return {
+          pauseGalactic: true,
+          pausedSystemCoreKey: sysClockKeyById.get(star.systemId) ?? null,
+          pausedPlanetOrbitKey: null,
+          pausedCometId: null
+        }
+      }
+      if (hovered.kind === 'gravityLink') {
+        const link = uni.gravityLinks.find(l => l.id === hovered.id)
+        let sysKey: string | null = null
+        if (link) {
+          sysKey = sysClockKeyById.get(link.systemId) ?? null
+        } else {
+          const endpoint = uni.stars.find(s => s.id === hovered.sourceId || s.id === hovered.targetId)
+          if (!endpoint) {
+            return { pauseGalactic: false, pausedSystemCoreKey: null, pausedPlanetOrbitKey: null, pausedCometId: null }
+          }
+          sysKey = sysClockKeyById.get(endpoint.systemId) ?? null
+        }
+        return {
+          pauseGalactic: true,
+          pausedSystemCoreKey: sysKey,
+          pausedPlanetOrbitKey: null,
+          pausedCometId: null
+        }
+      }
+      if (hovered.kind === 'planet') {
+        const pl = uni.planets.find(p => p.id === hovered.id)
+        if (!pl) {
+          return { pauseGalactic: false, pausedSystemCoreKey: null, pausedPlanetOrbitKey: null, pausedCometId: null }
+        }
+        const sysKey = sysClockKeyById.get(pl.systemId) ?? null
+        return {
+          pauseGalactic: true,
+          pausedSystemCoreKey: sysKey,
+          pausedPlanetOrbitKey: planetOrbitKey(pl, sysKey ?? undefined),
+          pausedCometId: null
+        }
+      }
+      if (!uni.comets.some(c => c.id === hovered.id)) {
+        return { pauseGalactic: false, pausedSystemCoreKey: null, pausedPlanetOrbitKey: null, pausedCometId: null }
+      }
+      return {
+        pauseGalactic: false,
+        pausedSystemCoreKey: null,
+        pausedPlanetOrbitKey: null,
+        pausedCometId: hovered.id
+      }
+    }
+
+    function computeHasUnpausedMotion(uni: RenderUniverse, scope: HoverPauseScope): boolean {
+      if (
+        !scope.pauseGalactic &&
+        uni.systems.length > 0 &&
+        (uni.galacticAngularSpeed !== 0 || uni.systems.some(s => s.angularSpeed !== 0))
+      ) {
+        return true
+      }
+      for (const s of uni.systems) {
+        const key = sysClockKeyById.get(s.id) ?? systemClockKey(s)
+        if (s.coreAngularSpeed !== 0 && key !== scope.pausedSystemCoreKey) {
+          return true
+        }
+      }
+      for (const pl of uni.planets) {
+        if (
+          pl.orbit.angularSpeed !== 0 &&
+          planetOrbitKey(pl, sysClockKeyById.get(pl.systemId)) !== scope.pausedPlanetOrbitKey
+        ) {
+          return true
+        }
+      }
+      for (const cm of uni.comets) {
+        if (cm.orbit.angularSpeed !== 0 && cm.id !== scope.pausedCometId) {
+          return true
+        }
+      }
+      return false
+    }
+
+    function prunePauseOffsets(uni: RenderUniverse, nextSysKeyById: ReadonlyMap<number, string>): void {
+      const validSysKeys = new Set<string>(nextSysKeyById.values())
+      for (const key of systemCorePauseOffsets.keys()) {
+        if (!validSysKeys.has(key)) systemCorePauseOffsets.delete(key)
+      }
+
+      const validOrbitKeys = new Set<string>()
+      for (const pl of uni.planets) {
+        validOrbitKeys.add(planetOrbitKey(pl, nextSysKeyById.get(pl.systemId)))
+      }
+      for (const key of planetOrbitPauseOffsets.keys()) {
+        if (!validOrbitKeys.has(key)) planetOrbitPauseOffsets.delete(key)
+      }
+
+      const validCometIds = new Set<string>()
+      for (const cm of uni.comets) {
+        validCometIds.add(cm.id)
+      }
+      for (const id of cometPauseOffsets.keys()) {
+        if (!validCometIds.has(id)) cometPauseOffsets.delete(id)
+      }
+    }
+
     function setState(next: UniverseVisualState): void {
       const prevUniverse = state.universe
       const nextUniverse = next.universe
@@ -314,6 +473,8 @@ export const defineMapCanvasRenderer = () =>
         thumbTierByBase.clear()
       }
 
+      const nextSysKeyById = nextUniverse !== prevUniverse ? buildSystemClockKeyMap(nextUniverse) : sysClockKeyById
+
       // 拓扑哈希变更且非首次空态载入：记录每个存续天体（含彗星↔行星流转）的初始位移差用于 ~400ms 平滑过渡
       if (
         prevUniverse.topologyHash &&
@@ -322,8 +483,9 @@ export const defineMapCanvasRenderer = () =>
         prevUniverse.totalResourceCount > 0 &&
         nextUniverse.totalResourceCount > 0
       ) {
-        const prevPos = evaluateUniversePositions(prevUniverse, orbitalTime, computeActiveTransitionOffsets())
-        const nextPos = evaluateUniversePositions(nextUniverse, orbitalTime)
+        const prevPos = evaluateUniversePositions(prevUniverse, buildClockState(), computeActiveTransitionOffsets())
+        prunePauseOffsets(nextUniverse, nextSysKeyById)
+        const nextPos = evaluateUniversePositions(nextUniverse, buildClockState())
         const deltas = new Map<string, WorldPoint>()
 
         for (const [starId, np] of nextPos.stars) {
@@ -347,6 +509,8 @@ export const defineMapCanvasRenderer = () =>
 
         transitionDeltas = deltas
         transitionProgress = deltas.size > 0 ? 0 : 1
+      } else if (prevUniverse.topologyHash !== nextUniverse.topologyHash) {
+        prunePauseOffsets(nextUniverse, nextSysKeyById)
       }
 
       const nextFocusKey = focusTargetKey(next.focusedTarget)
@@ -355,7 +519,10 @@ export const defineMapCanvasRenderer = () =>
         focusProgress = nextFocusKey ? 0 : 1
       }
 
+      sysClockKeyById = nextSysKeyById
       state = next
+      hoverPauseScope = resolveHoverPauseScope(state.universe, state.hoveredTarget)
+      hasUnpausedMotion = computeHasUnpausedMotion(state.universe, hoverPauseScope)
       recomputePositions()
       requestFrame()
     }
@@ -401,7 +568,7 @@ export const defineMapCanvasRenderer = () =>
     }
 
     function getOrbitalTime(): number {
-      return orbitalTime
+      return masterTime
     }
 
     function getTargetWorldPosition(target: UniverseFocusTarget): WorldPoint | null {
@@ -411,6 +578,7 @@ export const defineMapCanvasRenderer = () =>
     function setCameraImmediate(target: CameraState): void {
       cameraSprings = null
       flyToTrackTarget = null
+      flyToElapsedSec = 0
       camera = { ...target }
       currentLod = resolveLodTier(camera.zoom, currentLod)
       requestFrame()
@@ -418,6 +586,7 @@ export const defineMapCanvasRenderer = () =>
 
     function animateCameraTo(target: CameraState, trackTarget: UniverseFocusTarget | null = null): void {
       flyToTrackTarget = trackTarget
+      flyToElapsedSec = 0
       cameraSprings = {
         x: { value: camera.x, target: target.x, velocity: cameraSprings?.x.velocity ?? 0 },
         y: { value: camera.y, target: target.y, velocity: cameraSprings?.y.velocity ?? 0 },
@@ -429,6 +598,7 @@ export const defineMapCanvasRenderer = () =>
     function cancelCameraAnimation(): void {
       cameraSprings = null
       flyToTrackTarget = null
+      flyToElapsedSec = 0
     }
 
     function isRunning(): boolean {
@@ -463,9 +633,9 @@ export const defineMapCanvasRenderer = () =>
       return (
         state.motionEnabled &&
         !state.pausedByOverlay &&
-        state.hoveredTarget === null &&
         !documentHidden &&
-        state.universe.totalResourceCount > 0
+        state.universe.totalResourceCount > 0 &&
+        hasUnpausedMotion
       )
     }
 
@@ -485,7 +655,7 @@ export const defineMapCanvasRenderer = () =>
     }
 
     function recomputePositions(): void {
-      lastPositions = evaluateUniversePositions(state.universe, orbitalTime, computeActiveTransitionOffsets())
+      lastPositions = evaluateUniversePositions(state.universe, buildClockState(), computeActiveTransitionOffsets())
     }
 
     const tick = (now: number) => {
@@ -497,9 +667,30 @@ export const defineMapCanvasRenderer = () =>
 
       let needsAnotherFrame = false
 
-      // 1. 连续公转时钟（仅运动态且未悬停/隐藏/叠层打开时推进）
+      // 1. 连续公转主时钟 + 局部悬停稀疏 pauseOffsets 推进
       if (isOrbitalClockActive()) {
-        orbitalTime += dtSec
+        masterTime += dtSec
+        if (hoverPauseScope.pauseGalactic) {
+          galacticPauseOffset += dtSec
+        }
+        if (hoverPauseScope.pausedSystemCoreKey) {
+          systemCorePauseOffsets.set(
+            hoverPauseScope.pausedSystemCoreKey,
+            (systemCorePauseOffsets.get(hoverPauseScope.pausedSystemCoreKey) ?? 0) + dtSec
+          )
+        }
+        if (hoverPauseScope.pausedPlanetOrbitKey) {
+          planetOrbitPauseOffsets.set(
+            hoverPauseScope.pausedPlanetOrbitKey,
+            (planetOrbitPauseOffsets.get(hoverPauseScope.pausedPlanetOrbitKey) ?? 0) + dtSec
+          )
+        }
+        if (hoverPauseScope.pausedCometId) {
+          cometPauseOffsets.set(
+            hoverPauseScope.pausedCometId,
+            (cometPauseOffsets.get(hoverPauseScope.pausedCometId) ?? 0) + dtSec
+          )
+        }
         dirty = true
         needsAnotherFrame = true
       }
@@ -525,13 +716,18 @@ export const defineMapCanvasRenderer = () =>
       // 重算实时天体坐标（供动态飞镜跟踪与本帧绘制共用）
       recomputePositions()
 
-      // 4. 相机飞镜/缩放弹簧（飞镜期间动态追踪运动中的天体目标）
+      // 4. 相机飞镜/缩放弹簧（飞镜期间动态追踪运动中的天体目标，0.85s 后释放追踪仅保留弹簧平滑收敛）
       if (cameraSprings) {
         if (flyToTrackTarget) {
-          const liveTarget = resolveTargetWorldPosition(flyToTrackTarget, lastPositions)
-          if (liveTarget) {
-            cameraSprings.x.target = applyLeftInsetToCameraX(liveTarget.x, cameraSprings.zoom.target, leftInset)
-            cameraSprings.y.target = liveTarget.y
+          flyToElapsedSec += dtSec
+          if (flyToElapsedSec >= FLY_TO_TRACK_MAX_SEC) {
+            flyToTrackTarget = null
+          } else {
+            const liveTarget = resolveTargetWorldPosition(flyToTrackTarget, lastPositions)
+            if (liveTarget) {
+              cameraSprings.x.target = applyLeftInsetToCameraX(liveTarget.x, cameraSprings.zoom.target, leftInset)
+              cameraSprings.y.target = liveTarget.y
+            }
           }
         }
         const ax = stepSpring(cameraSprings.x, dtSec, 220, 26, 0.25)
@@ -549,6 +745,7 @@ export const defineMapCanvasRenderer = () =>
         } else {
           cameraSprings = null
           flyToTrackTarget = null
+          flyToElapsedSec = 0
         }
       }
 
@@ -609,6 +806,7 @@ export const defineMapCanvasRenderer = () =>
       const highlightedComets = new Set<string>()
       const highlightedLinks = new Set<string>()
       const highlightedOrbits = new Set<string>()
+      const highlightedCometOrbits = new Set<string>()
       const forcedLabelIds = new Set<string>(searchPreviewIds)
 
       if (focusedTarget) forcedLabelIds.add(focusedTarget.id)
@@ -622,6 +820,7 @@ export const defineMapCanvasRenderer = () =>
           highlightedComets,
           highlightedLinks,
           highlightedOrbits,
+          highlightedCometOrbits,
           forcedLabelIds
         }
       }
@@ -666,6 +865,7 @@ export const defineMapCanvasRenderer = () =>
         }
       } else if (active.kind === 'comet') {
         highlightedComets.add(active.id)
+        highlightedCometOrbits.add(active.id)
       }
 
       return {
@@ -675,6 +875,7 @@ export const defineMapCanvasRenderer = () =>
         highlightedComets,
         highlightedLinks,
         highlightedOrbits,
+        highlightedCometOrbits,
         forcedLabelIds
       }
     }
@@ -755,7 +956,7 @@ export const defineMapCanvasRenderer = () =>
 
       // 1. 银河三旋臂光带与虚线流线（世界坐标等比随缩放收缩，起点收束于银心空腔外避免中心重叠）
       if (uni.systems.length > 0) {
-        const rot = orbitalTime * uni.galacticAngularSpeed
+        const rot = (masterTime - galacticPauseOffset) * uni.galacticAngularSpeed
         const maxT = Math.min(uni.maxSpiralT, Math.log((uni.systemsEnvelopeRadius + 180) / SPIRAL_R0) / SPIRAL_K)
         const spiralMetrics = computeSpiralStrokeMetrics(z)
         const tSpan = maxT - spiralMetrics.minT
@@ -787,12 +988,32 @@ export const defineMapCanvasRenderer = () =>
         ctx.restore()
       }
 
+      // 1.5 高亮彗星大椭圆轨道（仅 hover/focus 彗星时在全 LOD 显现，直接查 uni.comets 避免彗星离屏时轨道消失）
+      if (hl.highlightedCometOrbits.size > 0) {
+        ctx.save()
+        const zoomScale = Math.max(0.25, z)
+        ctx.strokeStyle = palette.orbitHighlight
+        ctx.globalAlpha = 0.55 + 0.45 * focusAlpha
+        ctx.lineWidth = 1.6 / zoomScale
+        ctx.setLineDash([8 / zoomScale, 6 / zoomScale])
+        for (const cm of uni.comets) {
+          if (!hl.highlightedCometOrbits.has(cm.id)) continue
+          if (cm.orbit.semiMajor <= 0 || cm.orbit.semiMinor <= 0) continue
+          const cosR = Math.cos(cm.orbit.rotation)
+          const sinR = Math.sin(cm.orbit.rotation)
+          const cx = cm.orbit.focusShift * cosR
+          const cy = cm.orbit.focusShift * sinR
+          ctx.beginPath()
+          ctx.ellipse(cx, cy, cm.orbit.semiMajor, cm.orbit.semiMinor, cm.orbit.rotation, 0, Math.PI * 2)
+          ctx.stroke()
+        }
+        ctx.setLineDash([])
+        ctx.restore()
+      }
+
       // 2. S 型专属椭圆轨道（中观/微观可见，同样式合批并对重合轨道去重避免叠色发黑）
       if (lod !== 'macro') {
-        const orbitGeomKey = (pl: RenderPlanet): string =>
-          pl.shared
-            ? `P:${pl.systemId}:${pl.orbit.semiMajor.toFixed(2)}:${pl.orbit.semiMinor.toFixed(2)}:${pl.orbit.rotation.toFixed(4)}`
-            : `S:${pl.starIds[0] ?? ''}:${pl.orbit.semiMajor.toFixed(2)}:${pl.orbit.semiMinor.toFixed(2)}:${pl.orbit.focusShift.toFixed(2)}:${pl.orbit.rotation.toFixed(4)}`
+        const orbitGeomKey = (pl: RenderPlanet): string => planetOrbitKey(pl, sysClockKeyById.get(pl.systemId))
 
         const highlightedOrbitKeys = new Set<string>()
         if (hl.highlightedOrbits.size > 0) {
@@ -925,8 +1146,66 @@ export const defineMapCanvasRenderer = () =>
       }
       ctx.restore()
 
-      // 5. 彗星与行星绘制
+      // 5. 彗星与行星绘制（三档 LOD 统一层级：普通彗星 → 行星 → 悬停/聚焦提权彗星 → 恒星）
+      const normalComets: RenderComet[] = []
+      const promotedComets: RenderComet[] = []
+      for (const cm of visibleComets) {
+        if (hl.highlightedComets.has(cm.id)) promotedComets.push(cm)
+        else normalComets.push(cm)
+      }
+
       if (lod === 'macro') {
+        // 宏观彗星：按 ResourceKind 分组合批绘制纯色微点（屏幕直径 < 1.5px 跳过，聚焦/搜索豁免）
+        const drawMacroCometBatch = (comets: readonly RenderComet[]) => {
+          if (comets.length === 0) return
+          const activeCometsByColor = new Map<string, Array<{ x: number; y: number; r: number }>>()
+          const dimmedCometsByColor = new Map<string, Array<{ x: number; y: number; r: number }>>()
+          const pushCometDot = (
+            map: Map<string, Array<{ x: number; y: number; r: number }>>,
+            fill: string,
+            x: number,
+            y: number,
+            r: number
+          ) => {
+            let bucket = map.get(fill)
+            if (!bucket) {
+              bucket = []
+              map.set(fill, bucket)
+            }
+            bucket.push({ x, y, r })
+          }
+          for (const cm of comets) {
+            const isHl = hl.highlightedComets.has(cm.id)
+            const isSearch = state.searchPreviewIds.has(cm.id)
+            if (cm.radius * 2 * z < 1.5 && !isHl && !isSearch) continue
+            const p = pos.comets.get(cm.id)
+            if (!p) continue
+            const spec = getKindColorSpec(theme, cm.kind)
+            const drawR = Math.max(cm.radius, 1.8 / z)
+            const targetMap = hl.hasActive && !isHl && !isSearch ? dimmedCometsByColor : activeCometsByColor
+            pushCometDot(targetMap, spec.fill, p.x, p.y, drawR)
+          }
+          const flushCometDots = (map: Map<string, Array<{ x: number; y: number; r: number }>>, alpha: number) => {
+            if (map.size === 0) return
+            ctx.save()
+            ctx.globalAlpha = alpha
+            for (const [fill, pts] of map) {
+              ctx.fillStyle = fill
+              ctx.beginPath()
+              for (const pt of pts) {
+                ctx.moveTo(pt.x + pt.r, pt.y)
+                ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2)
+              }
+              ctx.fill()
+            }
+            ctx.restore()
+          }
+          flushCometDots(dimmedCometsByColor, FOCUS_DIM_ALPHAS.body)
+          flushCometDots(activeCometsByColor, 0.78)
+        }
+
+        drawMacroCometBatch(normalComets)
+
         // 宏观 LOD：行星按公转父星绘制蛋糕图切分色盘（含径向切缝线），保证远景归属一目了然
         for (const pl of visiblePlanets) {
           const p = pos.planets.get(pl.id)
@@ -946,56 +1225,12 @@ export const defineMapCanvasRenderer = () =>
           }
           ctx.restore()
         }
-        // 宏观彗星：按 ResourceKind 分组合批绘制纯色微点（屏幕直径 < 1.5px 跳过，聚焦/搜索豁免）
-        const activeCometsByColor = new Map<string, Array<{ x: number; y: number; r: number }>>()
-        const dimmedCometsByColor = new Map<string, Array<{ x: number; y: number; r: number }>>()
-        const pushCometDot = (
-          map: Map<string, Array<{ x: number; y: number; r: number }>>,
-          fill: string,
-          x: number,
-          y: number,
-          r: number
-        ) => {
-          let bucket = map.get(fill)
-          if (!bucket) {
-            bucket = []
-            map.set(fill, bucket)
-          }
-          bucket.push({ x, y, r })
-        }
-        for (const cm of visibleComets) {
-          const isHl = hl.highlightedComets.has(cm.id)
-          const isSearch = state.searchPreviewIds.has(cm.id)
-          if (cm.radius * 2 * z < 1.5 && !isHl && !isSearch) continue
-          const p = pos.comets.get(cm.id)
-          if (!p) continue
-          const spec = getKindColorSpec(theme, cm.kind)
-          const drawR = Math.max(cm.radius, 1.8 / z)
-          const targetMap = hl.hasActive && !isHl && !isSearch ? dimmedCometsByColor : activeCometsByColor
-          pushCometDot(targetMap, spec.fill, p.x, p.y, drawR)
-        }
-        const flushCometDots = (map: Map<string, Array<{ x: number; y: number; r: number }>>, alpha: number) => {
-          if (map.size === 0) return
-          ctx.save()
-          ctx.globalAlpha = alpha
-          for (const [fill, pts] of map) {
-            ctx.fillStyle = fill
-            ctx.beginPath()
-            for (const pt of pts) {
-              ctx.moveTo(pt.x + pt.r, pt.y)
-              ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2)
-            }
-            ctx.fill()
-          }
-          ctx.restore()
-        }
-        flushCometDots(dimmedCometsByColor, FOCUS_DIM_ALPHAS.body)
-        flushCometDots(activeCometsByColor, 0.78)
+
+        drawMacroCometBatch(promotedComets)
       } else {
-        // 中观 / 微观：绘制彗星（含三道平行速度线彗尾）
-        for (const cm of visibleComets) {
+        const drawMesoMicroComet = (cm: RenderComet) => {
           const p = pos.comets.get(cm.id)
-          if (!p) continue
+          if (!p) return
           const isHl = hl.highlightedComets.has(cm.id)
           const isSearch = state.searchPreviewIds.has(cm.id)
           ctx.save()
@@ -1030,6 +1265,11 @@ export const defineMapCanvasRenderer = () =>
           ctx.arc(p.x, p.y, cm.radius + 0.5, 0, Math.PI * 2)
           ctx.stroke()
           ctx.restore()
+        }
+
+        // 中观 / 微观：先绘制普通彗星
+        for (const cm of normalComets) {
+          drawMesoMicroComet(cm)
         }
 
         // 中观：按公转父星绘制蛋糕图切分色盘；微观：保留中间缩略图 + 无缝紧贴加粗外环色带
@@ -1099,6 +1339,11 @@ export const defineMapCanvasRenderer = () =>
             }
           }
           ctx.restore()
+        }
+
+        // 悬停或聚焦的彗星提权至行星之上（仍低于恒星）
+        for (const cm of promotedComets) {
+          drawMesoMicroComet(cm)
         }
       }
 

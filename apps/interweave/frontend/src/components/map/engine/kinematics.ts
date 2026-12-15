@@ -7,25 +7,29 @@ import type {
   RenderStar,
   RenderStarSystem,
   RenderUniverse,
+  UniverseClockState,
   UniverseFocusTarget,
   WorldPoint
 } from './types'
 
 const TWO_PI = Math.PI * 2
 const MAX_KEPLER_ECCENTRICITY = 0.95
+const MAX_KEPLER_ITERATIONS = 8
+const KEPLER_TOLERANCE = 1e-12
 
 /**
- * 4 步 Newton 迭代 求解偏心椭圆开普勒方程（宿主恒星位于焦点原点、椭圆中心偏移 +focusShift）：
+ * 最多 8 步 Newton 迭代（|f| < 1e-12 早停）求解偏心椭圆开普勒方程（宿主恒星或银心位于焦点原点、椭圆中心偏移 +focusShift）：
  * 满足 M = E + e·sin(E)（等价于以近星点 E=π 为零点的标准开普勒方程 M' = E' - e·sin(E')）。
- * 在近星点（E=π）加速、远星点（E=0）减速，同时保证与 renderer 椭圆参数方程严格贴合。
+ * 在近星点（E=π）加速、远星点（E=0）减速，确保高达 e=0.72 的高偏心彗星与 renderer 椭圆严格贴合。
  */
 export function solveKeplerEccentricAnomaly(meanAnomaly: number, eccentricity: number): number {
   if (eccentricity === 0) return meanAnomaly
   const e = Math.max(-MAX_KEPLER_ECCENTRICITY, Math.min(MAX_KEPLER_ECCENTRICITY, eccentricity))
   const m = meanAnomaly - TWO_PI * Math.round(meanAnomaly / TWO_PI)
   let E = m
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < MAX_KEPLER_ITERATIONS; i++) {
     const f = E + e * Math.sin(E) - m
+    if (Math.abs(f) < KEPLER_TOLERANCE) break
     const fp = 1 + e * Math.cos(E)
     E -= f / fp
   }
@@ -33,11 +37,40 @@ export function solveKeplerEccentricAnomaly(meanAnomaly: number, eccentricity: n
 }
 
 /**
- * 纯三角函数求值单个星系中心在公转时钟 t（秒）下的世界坐标及多星核质心互绕角。
+ * 稳定星系拓扑时钟键：取星系内字典序最小 starId，免疫拓扑变更后整数 system.id 重排。
+ */
+export function systemClockKey(sys: RenderStarSystem): string {
+  if (sys.starIds.length === 0) return `sys:${sys.id}`
+  let minId = sys.starIds[0]!
+  for (let i = 1; i < sys.starIds.length; i++) {
+    const candidate = sys.starIds[i]!
+    if (candidate < minId) minId = candidate
+  }
+  return minId
+}
+
+/**
+ * 行星同轨唯一键（单一真源）：供 renderer 轨道去重与局部悬停防追尾时钟槽位共同复用。
+ * S 型按父恒星 + 轨道几何生成；P 型按星系稳定时钟键 + 轨道几何生成。
+ */
+export function planetOrbitKey(planet: RenderPlanet, sysClockKey?: string): string {
+  if (planet.shared) {
+    const owner = sysClockKey ?? `sys:${planet.systemId}`
+    return `P:${owner}:${planet.orbit.semiMajor.toFixed(2)}:${planet.orbit.semiMinor.toFixed(2)}:${planet.orbit.rotation.toFixed(4)}`
+  }
+  return `S:${planet.starIds[0] ?? ''}:${planet.orbit.semiMajor.toFixed(2)}:${planet.orbit.semiMinor.toFixed(2)}:${planet.orbit.focusShift.toFixed(2)}:${planet.orbit.rotation.toFixed(4)}`
+}
+
+/**
+ * 纯三角函数求值单个星系中心在银河公转时钟 galacticTime（秒）下的世界坐标及多星核质心互绕角（coreTime）。
  * 以静态中心 (centerX, centerY) 为唯一权威，推导极坐标半径与起始角以保证 t=0 与 t>0 连续无跳变。
  */
-export function evaluateSystemPosition(sys: RenderStarSystem, t: number): EvaluatedSystemPos {
-  const coreAngle = sys.coreAngularSpeed * t
+export function evaluateSystemPosition(
+  sys: RenderStarSystem,
+  galacticTime: number,
+  coreTime: number = galacticTime
+): EvaluatedSystemPos {
+  const coreAngle = sys.coreAngularSpeed * coreTime
   if (sys.angularSpeed === 0) {
     return { x: sys.centerX, y: sys.centerY, coreAngle }
   }
@@ -45,7 +78,7 @@ export function evaluateSystemPosition(sys: RenderStarSystem, t: number): Evalua
   if (radius === 0) {
     return { x: sys.centerX, y: sys.centerY, coreAngle }
   }
-  const angle = Math.atan2(sys.centerY, sys.centerX) + sys.angularSpeed * t
+  const angle = Math.atan2(sys.centerY, sys.centerX) + sys.angularSpeed * galacticTime
   return {
     x: Math.cos(angle) * radius,
     y: Math.sin(angle) * radius,
@@ -75,7 +108,7 @@ export function evaluateStarPosition(star: RenderStar, systemPos: EvaluatedSyste
 
 /**
  * 求值单颗行星（S 型专属或 P 型环多星）在公转时钟 t 下的世界坐标。
- * S 型偏心椭圆轨道使用 4 步 Newton 迭代 开普勒方程求值（近星点加速、远星点减速，t=0 初始相位严格一致）；
+ * S 型偏心椭圆轨道使用开普勒方程求值（近星点加速、远星点减速，t=0 初始相位严格一致）；
  * P 型环多星轨道保持匀速公转。
  */
 export function evaluatePlanetPosition(
@@ -122,35 +155,76 @@ export function evaluatePlanetPosition(
 }
 
 /**
- * 纯三角函数求值单颗深空外环彗星在公转时钟 t 下的世界坐标与速度线彗尾角度。
- * 同样以静态坐标 (x, y) 与初始 tailAngle 为权威，按角位移增量连续旋转。
+ * 求值单颗跨星系高偏心彗星在公转时钟 t 下的世界坐标与实时速度反切线彗尾角度。
+ * 以中心黑洞 (0,0) 为焦点；orbit.semiMajor <= 0 时回退静态坐标防 NaN。
  */
 export function evaluateCometPosition(comet: RenderComet, t: number): EvaluatedCometPos {
-  const radius = Math.hypot(comet.x, comet.y)
-  if (comet.angularSpeed === 0 || radius === 0) {
+  const { orbit } = comet
+  if (orbit.semiMajor <= 0 || orbit.semiMinor <= 0) {
     return { x: comet.x, y: comet.y, tailAngle: comet.tailAngle }
   }
-  const delta = comet.angularSpeed * t
-  const ang = Math.atan2(comet.y, comet.x) + delta
+
+  const ecc = orbit.focusShift / orbit.semiMajor
+  let theta: number
+  if (t !== 0 && orbit.angularSpeed !== 0 && Math.abs(ecc) > 1e-6) {
+    const m0 = orbit.initialPhase + ecc * Math.sin(orbit.initialPhase)
+    theta = solveKeplerEccentricAnomaly(m0 + orbit.angularSpeed * t, ecc)
+  } else {
+    theta = orbit.initialPhase + orbit.angularSpeed * t
+  }
+
+  const cosR = Math.cos(orbit.rotation)
+  const sinR = Math.sin(orbit.rotation)
+  const ex = orbit.focusShift + Math.cos(theta) * orbit.semiMajor
+  const ey = Math.sin(theta) * orbit.semiMinor
+  const x = ex * cosR - ey * sinR
+  const y = ex * sinR + ey * cosR
+
+  if (orbit.angularSpeed === 0) {
+    return { x, y, tailAngle: comet.tailAngle }
+  }
+
+  const dir = orbit.angularSpeed > 0 ? 1 : -1
+  const vxLocal = -orbit.semiMajor * Math.sin(theta) * dir
+  const vyLocal = orbit.semiMinor * Math.cos(theta) * dir
+  const vxWorld = vxLocal * cosR - vyLocal * sinR
+  const vyWorld = vxLocal * sinR + vyLocal * cosR
+
   return {
-    x: Math.cos(ang) * radius,
-    y: Math.sin(ang) * radius,
-    tailAngle: comet.tailAngle + delta
+    x,
+    y,
+    tailAngle: Math.atan2(-vyWorld, -vxWorld)
   }
 }
 
 /**
  * 一次性求值当前帧全宇宙全部星系、恒星、行星与彗星的实时世界坐标。
- * 可传入过渡位移映射（~400ms 拓扑变更衰减弹簧）叠加到目标实体上。
+ * 兼容标量时间 t 或分层局部暂停时钟 UniverseClockState，并可叠加拓扑变更过渡位移。
  */
 export function evaluateUniversePositions(
   universe: RenderUniverse,
-  t: number,
+  clocks: number | UniverseClockState,
   transitionOffsets?: ReadonlyMap<string, WorldPoint>
 ): EvaluatedUniversePositions {
+  const isScalar = typeof clocks === 'number'
+  const masterTime = isScalar ? clocks : clocks.masterTime
+  const galacticTime = isScalar ? clocks : masterTime - clocks.galacticPauseOffset
+  const hasCoreOffsets = !isScalar && (clocks.systemCorePauseOffsets?.size ?? 0) > 0
+  const hasPlanetOffsets = !isScalar && (clocks.planetOrbitPauseOffsets?.size ?? 0) > 0
+  const hasCometOffsets = !isScalar && (clocks.cometPauseOffsets?.size ?? 0) > 0
+
   const systems = new Map<number, EvaluatedSystemPos>()
+  const sysKeyById = hasCoreOffsets || hasPlanetOffsets ? new Map<number, string>() : null
   for (const sys of universe.systems) {
-    systems.set(sys.id, evaluateSystemPosition(sys, t))
+    let coreTime = masterTime
+    if (sysKeyById) {
+      const sk = systemClockKey(sys)
+      sysKeyById.set(sys.id, sk)
+      if (hasCoreOffsets) {
+        coreTime = masterTime - (clocks.systemCorePauseOffsets!.get(sk) ?? 0)
+      }
+    }
+    systems.set(sys.id, evaluateSystemPosition(sys, galacticTime, coreTime))
   }
 
   const stars = new Map<string, WorldPoint>()
@@ -162,14 +236,19 @@ export function evaluateUniversePositions(
 
   const planets = new Map<string, WorldPoint>()
   for (const planet of universe.planets) {
-    const pos = evaluatePlanetPosition(planet, t, stars, systems)
+    const pTime = hasPlanetOffsets
+      ? masterTime -
+        (clocks.planetOrbitPauseOffsets!.get(planetOrbitKey(planet, sysKeyById?.get(planet.systemId))) ?? 0)
+      : masterTime
+    const pos = evaluatePlanetPosition(planet, pTime, stars, systems)
     const off = transitionOffsets?.get(`res:${planet.id}`)
     planets.set(planet.id, off ? { x: pos.x + off.x, y: pos.y + off.y } : pos)
   }
 
   const comets = new Map<string, EvaluatedCometPos>()
   for (const comet of universe.comets) {
-    const pos = evaluateCometPosition(comet, t)
+    const cTime = hasCometOffsets ? masterTime - (clocks.cometPauseOffsets!.get(comet.id) ?? 0) : masterTime
+    const pos = evaluateCometPosition(comet, cTime)
     const off = transitionOffsets?.get(`res:${comet.id}`)
     comets.set(comet.id, off ? { x: pos.x + off.x, y: pos.y + off.y, tailAngle: pos.tailAngle } : pos)
   }

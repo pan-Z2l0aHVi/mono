@@ -96,10 +96,16 @@ function makeUniverse(overrides?: Partial<UniverseDTO>): UniverseDTO {
         x: 600,
         y: 0,
         radius: 12,
-        orbit_radius: 600,
-        initial_angle: 0,
-        angular_speed: -0.0055,
-        tail_angle: Math.PI * 0.22
+        orbit: {
+          kind: 'comet',
+          semi_major: 400,
+          semi_minor: 280,
+          focus_shift: 200,
+          rotation: 0,
+          initial_phase: 0,
+          angular_speed: -0.02
+        },
+        tail_angle: Math.PI * 0.5
       }
     ],
     gravity_links: [
