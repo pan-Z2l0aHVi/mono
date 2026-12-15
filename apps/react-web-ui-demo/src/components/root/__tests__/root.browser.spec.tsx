@@ -964,6 +964,71 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     )
   })
 
+  it('侧边栏折叠与展开时 brand 图标位置保持不变且仅隐藏文案', async () => {
+    await setViewport(DESKTOP_VIEWPORT.width, DESKTOP_VIEWPORT.height)
+    await mountAppShell()
+
+    const layout = layoutRoot()
+    const aside = layout.shadowRoot?.querySelector<HTMLElement>('aside')
+    if (!aside) throw new Error('layout aside not found')
+    const masthead = navRoot().querySelector<HTMLElement>('[data-brand-masthead]')!
+    const logo = masthead.querySelector<HTMLImageElement>('img')!
+    const expandedWidth = parseFloat(layout.sidebarWidth || '240')
+    const collapsedWidth = parseFloat(layout.collapsedWidth || '60')
+
+    await vi.waitFor(() => {
+      expect(aside.getAnimations().length).toBe(0)
+      expect(Math.abs(aside.getBoundingClientRect().width - expandedWidth)).toBeLessThanOrEqual(0.5)
+    })
+    expect(masthead.textContent?.trim()).toContain('Web UI')
+    const expandedRect = logo.getBoundingClientRect()
+
+    const runToggleAndAssertStable = async (collapsed: boolean) => {
+      const targetWidth = collapsed ? collapsedWidth : expandedWidth
+      const samples: Array<{ left: number; top: number }> = []
+      let rafId = 0
+      let active = true
+      const sampleFrame = () => {
+        if (!active) return
+        const currentLogo = navRoot().querySelector<HTMLImageElement>('[data-brand-masthead] img')
+        if (currentLogo) {
+          const rect = currentLogo.getBoundingClientRect()
+          samples.push({ left: rect.left, top: rect.top })
+        }
+        rafId = requestAnimationFrame(sampleFrame)
+      }
+      rafId = requestAnimationFrame(sampleFrame)
+      try {
+        await requestCollapse(collapsed)
+        await vi.waitFor(() => {
+          expect(aside.getAnimations().length).toBe(0)
+          expect(Math.abs(aside.getBoundingClientRect().width - targetWidth)).toBeLessThanOrEqual(0.5)
+        })
+      } finally {
+        active = false
+        cancelAnimationFrame(rafId)
+      }
+
+      const settledMasthead = navRoot().querySelector<HTMLElement>('[data-brand-masthead]')!
+      const settledLogo = settledMasthead.querySelector<HTMLImageElement>('img')!
+      const settledRect = settledLogo.getBoundingClientRect()
+      samples.push({ left: settledRect.left, top: settledRect.top })
+
+      expect(samples.length).toBeGreaterThan(0)
+      for (const sample of samples) {
+        expect(Math.abs(sample.left - expandedRect.left)).toBeLessThanOrEqual(1)
+        expect(Math.abs(sample.top - expandedRect.top)).toBeLessThanOrEqual(1)
+      }
+      return settledMasthead
+    }
+
+    const collapsedMasthead = await runToggleAndAssertStable(true)
+    expect(collapsedMasthead.textContent?.trim()).toBe('')
+
+    const reExpandedMasthead = await runToggleAndAssertStable(false)
+    expect(reExpandedMasthead.textContent?.trim()).toContain('Web UI')
+  })
+
   it('侧边栏折叠时顶部 brand 水平居中', async () => {
     await setViewport(DESKTOP_VIEWPORT.width, DESKTOP_VIEWPORT.height)
     await mountAppShell()

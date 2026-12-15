@@ -298,7 +298,7 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
 
       <OverlayScrollbarsComponent
         :options="appScrollbarsOptions"
-        class="min-h-0 flex-1 overflow-y-auto [--app-scrollbar-padding-axis:12px]"
+        class="-mx-1.5 min-h-0 flex-1 overflow-y-auto [--app-scrollbar-padding-axis:12px]"
       >
         <div class="flex min-h-full flex-col p-1.5">
           <!-- 通用：「语言」放在首位，其下为托盘行为与可折叠的本地 MCP 服务配置。 -->
