@@ -61,31 +61,55 @@ export function screenToWorld(
 }
 
 /**
+ * 将左侧悬浮侧边栏水平侵入宽度归一为非负有限像素值。
+ */
+export function normalizeLeftInset(px?: number): number {
+  return typeof px === 'number' && Number.isFinite(px) && px > 0 ? px : 0
+}
+
+/**
+ * 将目标世界 X 坐标按左侧悬浮遮挡宽度偏移为相机 X，使目标落在未遮挡区域水平中心
+ * `leftInset + (viewport.width - leftInset) / 2`。
+ */
+export function applyLeftInsetToCameraX(worldX: number, zoom: number, leftInset = 0): number {
+  const inset = normalizeLeftInset(leftInset)
+  if (inset <= 0 || !Number.isFinite(zoom) || zoom <= 0) return worldX
+  return worldX - (inset * 0.5) / zoom
+}
+
+/**
  * 以全宇宙包围盒（含外环彗星）计算适应视口的 fitView 相机。
  */
-export function computeFitViewCamera(bounds: UniverseBounds, viewport: ViewportSize, padding = 72): CameraState {
+export function computeFitViewCamera(
+  bounds: UniverseBounds,
+  viewport: ViewportSize,
+  padding = 72,
+  leftInset = 0
+): CameraState {
   const spanX = bounds.maxX - bounds.minX
   const spanY = bounds.maxY - bounds.minY
   if (spanX <= 0 || spanY <= 0 || viewport.width <= 0 || viewport.height <= 0) {
     return { x: 0, y: 0, zoom: 0.5 }
   }
 
-  const availW = Math.max(120, viewport.width - padding * 2)
+  const inset = normalizeLeftInset(leftInset)
+  const availW = Math.max(120, viewport.width - inset - padding * 2)
   const availH = Math.max(120, viewport.height - padding * 2)
   const rawZoom = Math.min(availW / spanX, availH / spanY)
+  const zoom = clampZoom(Math.min(rawZoom, 1.1), ABSOLUTE_MIN_ZOOM)
 
   return {
-    x: (bounds.minX + bounds.maxX) * 0.5,
+    x: applyLeftInsetToCameraX((bounds.minX + bounds.maxX) * 0.5, zoom, inset),
     y: (bounds.minY + bounds.maxY) * 0.5,
-    zoom: clampZoom(Math.min(rawZoom, 1.1), ABSOLUTE_MIN_ZOOM)
+    zoom
   }
 }
 
 /**
  * 动态 MIN_ZOOM：随全宇宙包围盒缩放，保证首屏 fitView 完整框住全宇宙并留出约 15% 缩小余量。
  */
-export function computeMinZoom(bounds: UniverseBounds, viewport: ViewportSize, padding = 72): number {
-  const fit = computeFitViewCamera(bounds, viewport, padding)
+export function computeMinZoom(bounds: UniverseBounds, viewport: ViewportSize, padding = 72, leftInset = 0): number {
+  const fit = computeFitViewCamera(bounds, viewport, padding, leftInset)
   return Math.max(ABSOLUTE_MIN_ZOOM, Math.min(BASE_MIN_ZOOM, fit.zoom * 0.85))
 }
 
@@ -98,16 +122,17 @@ export function computeTieredFlyToCamera(
   target: { x: number; y: number },
   kind: CelestialBodyKind | 'gravityLink',
   currentZoom: number,
-  minZoom = ABSOLUTE_MIN_ZOOM
+  minZoom = ABSOLUTE_MIN_ZOOM,
+  leftInset = 0
 ): CameraState {
   if (kind === 'planet' || kind === 'comet') {
     const zoom = clampZoom(Math.max(currentZoom, 1.05), minZoom)
-    return { x: target.x, y: target.y, zoom }
+    return { x: applyLeftInsetToCameraX(target.x, zoom, leftInset), y: target.y, zoom }
   }
   const desired = kind === 'star' ? 0.52 : 0.46
   const zoom =
     currentZoom >= 0.36 && currentZoom <= 0.68 ? clampZoom(currentZoom, minZoom) : clampZoom(desired, minZoom)
-  return { x: target.x, y: target.y, zoom }
+  return { x: applyLeftInsetToCameraX(target.x, zoom, leftInset), y: target.y, zoom }
 }
 
 /**

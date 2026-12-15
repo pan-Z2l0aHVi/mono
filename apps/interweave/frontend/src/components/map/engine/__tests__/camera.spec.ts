@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import {
   ABSOLUTE_MIN_ZOOM,
+  applyLeftInsetToCameraX,
   BASE_MIN_ZOOM,
   clampZoom,
   computeFitViewCamera,
   computeMinZoom,
   computeTieredFlyToCamera,
   MAX_ZOOM,
+  normalizeLeftInset,
   resolveLodTier,
   screenToWorld,
   worldToScreen,
@@ -95,5 +97,51 @@ describe('map/engine/camera', () => {
 
     const cometCam = computeTieredFlyToCamera({ x: 1800, y: 0 }, 'comet', 0.15)
     expect(cometCam.zoom).toBeGreaterThanOrEqual(0.72)
+  })
+
+  it('normalizeLeftInset 与 applyLeftInsetToCameraX 将目标投影到未遮挡区域水平中心', () => {
+    expect(normalizeLeftInset(undefined)).toBe(0)
+    expect(normalizeLeftInset(-40)).toBe(0)
+    expect(normalizeLeftInset(Number.NaN)).toBe(0)
+    expect(normalizeLeftInset(240)).toBe(240)
+
+    const vp = { width: 1200, height: 800 }
+    const leftInset = 240
+    const worldTarget = { x: 180, y: -60 }
+    const zoom = 0.8
+    const cam = { x: applyLeftInsetToCameraX(worldTarget.x, zoom, leftInset), y: worldTarget.y, zoom }
+    const screen = worldToScreen(worldTarget, cam, vp)
+    expect(screen.x).toBeCloseTo(leftInset + (vp.width - leftInset) * 0.5, 5)
+    expect(screen.y).toBeCloseTo(vp.height * 0.5, 5)
+  })
+
+  it('computeFitViewCamera 与 computeMinZoom 在 leftInset > 0 时将星系框在未遮挡区域内并保持 0 值等价', () => {
+    const bounds = { minX: -1200, maxX: 1200, minY: -400, maxY: 400 }
+    const vp = { width: 1200, height: 800 }
+    const camDefault = computeFitViewCamera(bounds, vp)
+    const camZero = computeFitViewCamera(bounds, vp, 72, 0)
+    expect(camZero).toEqual(camDefault)
+
+    const leftInset = 240
+    const camInset = computeFitViewCamera(bounds, vp, 72, leftInset)
+    expect(camInset.zoom).toBeLessThan(camDefault.zoom)
+
+    const centerScreen = worldToScreen({ x: 0, y: 0 }, camInset, vp)
+    expect(centerScreen.x).toBeCloseTo(leftInset + (vp.width - leftInset) * 0.5, 5)
+    expect(computeMinZoom(bounds, vp, 72, leftInset)).toBeLessThanOrEqual(computeMinZoom(bounds, vp, 72, 0))
+  })
+
+  it('computeTieredFlyToCamera 在 leftInset > 0 时将目标对齐到未遮挡区域水平中心', () => {
+    const vp = { width: 1200, height: 800 }
+    const leftInset = 240
+    const target = { x: 300, y: -150 }
+
+    const starCam = computeTieredFlyToCamera(target, 'star', 0.12, ABSOLUTE_MIN_ZOOM, leftInset)
+    const starScreen = worldToScreen(target, starCam, vp)
+    expect(starScreen.x).toBeCloseTo(leftInset + (vp.width - leftInset) * 0.5, 5)
+
+    const planetCam = computeTieredFlyToCamera(target, 'planet', 0.3, ABSOLUTE_MIN_ZOOM, leftInset)
+    const planetScreen = worldToScreen(target, planetCam, vp)
+    expect(planetScreen.x).toBeCloseTo(leftInset + (vp.width - leftInset) * 0.5, 5)
   })
 })

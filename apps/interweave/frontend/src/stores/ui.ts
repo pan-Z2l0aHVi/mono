@@ -16,6 +16,7 @@ import { computed, onScopeDispose, readonly, ref } from 'vue'
 export const SIDEBAR_MIN_WIDTH = 160
 export const SIDEBAR_MAX_WIDTH = 320
 export const SIDEBAR_DEFAULT_WIDTH = 240
+export const SIDEBAR_COLLAPSED_WIDTH = 60
 export const MOBILE_SIDEBAR_WIDTH = 'min(320px, 80vw)'
 
 export const LAYOUT_STORAGE_NAMESPACE = 'interweave:layout'
@@ -149,6 +150,7 @@ export const useUiStore = defineStore('ui', () => {
     sidebarCollapsed: readonly(sidebarCollapsed),
     sidebarOpen: readonly(sidebarOpen),
     sidebarWidth,
+    desktopSidebarWidthPx: readonly(desktopSidebarWidthPx),
     navCollapsed,
     libraryFilterOpen: readonly(libraryFilterOpen),
     bindViewport,

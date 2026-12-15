@@ -8,6 +8,7 @@ import {
   computeTieredFlyToCamera,
   hitTestUniverse,
   defineMapCanvasRenderer,
+  normalizeLeftInset,
   resolveTargetWorldPosition,
   screenToWorld,
   worldToScreen,
@@ -34,6 +35,7 @@ const props = defineProps<{
   pausedByOverlay: boolean
   thumbVersion?: number
   topInset?: number
+  leftInset?: number
 }>()
 
 const emit = defineEmits<{
@@ -127,6 +129,7 @@ function resolveBodyRadius(target: UniverseFocusTarget): number {
 function updateOverlays(camera: CameraState, viewport: ViewportSize, positions: EvaluatedUniversePositions) {
   if (viewport.width <= 0 || viewport.height <= 0) return
   const minY = Math.max(28, (props.topInset ?? 0) + 16)
+  const inset = normalizeLeftInset(props.leftInset)
 
   const pill = pillRef.value
   if (pill && props.focusedTarget) {
@@ -135,7 +138,9 @@ function updateOverlays(camera: CameraState, viewport: ViewportSize, positions: 
       const screen = worldToScreen(anchor, camera, viewport)
       const bodyR = resolveBodyRadius(props.focusedTarget)
       const offsetY = -(Math.max(bodyR * camera.zoom, 10) + 28)
-      const clampedX = Math.max(84, Math.min(viewport.width - 84, screen.x))
+      const minPillX = inset + 84
+      const maxPillX = Math.max(minPillX, viewport.width - 84)
+      const clampedX = Math.max(minPillX, Math.min(maxPillX, screen.x))
       const clampedY = Math.max(minY, Math.min(viewport.height - 64, screen.y + offsetY))
       pill.style.transform = `translate3d(${Math.round(clampedX)}px, ${Math.round(clampedY)}px, 0) translate(-50%, -50%)`
     }
@@ -149,7 +154,9 @@ function updateOverlays(camera: CameraState, viewport: ViewportSize, positions: 
       const screen = worldToScreen(anchor, camera, viewport)
       const bodyR = resolveBodyRadius(h)
       const offsetY = -(Math.max(bodyR * camera.zoom, 8) + 24)
-      const clampedX = Math.max(80, Math.min(viewport.width - 80, screen.x))
+      const minTipX = inset + 80
+      const maxTipX = Math.max(minTipX, viewport.width - 80)
+      const clampedX = Math.max(minTipX, Math.min(maxTipX, screen.x))
       const clampedY = Math.max(minY, Math.min(viewport.height - 40, screen.y + offsetY))
       tip.style.transform = `translate3d(${Math.round(clampedX)}px, ${Math.round(clampedY)}px, 0) translate(-50%, -50%)`
     }
@@ -196,9 +203,23 @@ watch(
   { flush: 'post' }
 )
 
+watch(
+  () => props.leftInset,
+  val => {
+    renderer?.setLeftInset(val ?? 0)
+  }
+)
+
+watch(
+  () => props.topInset,
+  () => {
+    renderer?.requestFrame()
+  }
+)
+
 function fitView(animate = true) {
   if (!renderer) return
-  const target = computeFitViewCamera(props.universe.bounds, renderer.getViewport())
+  const target = computeFitViewCamera(props.universe.bounds, renderer.getViewport(), 72, props.leftInset ?? 0)
   if (animate) renderer.animateCameraTo(target)
   else renderer.setCameraImmediate(target)
 }
@@ -207,17 +228,24 @@ function flyToTarget(target: UniverseFocusTarget) {
   if (!renderer) return
   const worldPos = renderer.getTargetWorldPosition(target)
   if (!worldPos) return
-  const camTarget = computeTieredFlyToCamera(worldPos, target.kind, renderer.getCamera().zoom, renderer.getMinZoom())
+  const camTarget = computeTieredFlyToCamera(
+    worldPos,
+    target.kind,
+    renderer.getCamera().zoom,
+    renderer.getMinZoom(),
+    props.leftInset ?? 0
+  )
   renderer.animateCameraTo(camTarget, target)
 }
 
 function zoomBy(factor: number) {
   if (!renderer) return
   const vp = renderer.getViewport()
+  const inset = normalizeLeftInset(props.leftInset)
   const next = zoomAtScreenPoint(
     renderer.getCamera(),
     vp,
-    { x: vp.width / 2, y: vp.height / 2 },
+    { x: inset + (vp.width - inset) * 0.5, y: vp.height * 0.5 },
     factor,
     renderer.getMinZoom()
   )
@@ -415,6 +443,7 @@ onMounted(() => {
     onFrame: (cam, vp, positions) => updateOverlays(cam, vp, positions)
   })
 
+  renderer.setLeftInset(props.leftInset ?? 0)
   const rect = container.getBoundingClientRect()
   renderer.resize(rect.width, rect.height)
   syncRendererState()

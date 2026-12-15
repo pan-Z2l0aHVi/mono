@@ -25,6 +25,7 @@
 
 /* 参考 book-fe：正文区域负责撑高 sidebar 的 relative wrapper。 */
 .layout-body {
+  position: relative;
   display: flex;
   flex: 1;
 }
@@ -260,12 +261,53 @@ footer {
   min-width: 0;
 }
 
+/*
+ * 桌面端悬浮侧边栏（sidebar-overlay）：
+ * - .sidebar-wrapper 脱离文档流浮在 .layout-content 之上，aside 保持 sticky 以保留 banner 联动与 sticky-top；
+ * - wrapper 与 aside 透明区点击穿透，仅卡片本体与拖拽条接收指针事件；
+ * - header 与 footer 用 margin-left 避让，确保 [0, inset] 区域不拦截点击、header-glow 不向侧边栏后漏光；
+ * - 全部禁过渡规则挂在同一 :host(...) 前缀下，确保特异性不低于 (0,4,1)。
+ */
+:host([sidebar-overlay]:not([mobile], [no-sidebar])) .sidebar-wrapper {
+  pointer-events: none;
+  position: absolute;
+  z-index: var(--wui-layer-sidebar, 500);
+  inset: 0 auto 0 0;
+}
+
+:host([sidebar-overlay]:not([mobile], [no-sidebar])) aside {
+  pointer-events: none;
+}
+
+:host([sidebar-overlay]:not([mobile], [no-sidebar])) .aside-panel,
+:host([sidebar-overlay]:not([mobile], [no-sidebar])) .sidebar-resize-handle {
+  pointer-events: auto;
+}
+
+:host([sidebar-overlay]:not([mobile], [no-sidebar])) header,
+:host([sidebar-overlay]:not([mobile], [no-sidebar])) footer {
+  margin-left: var(--wui-internal-layout-sidebar-inset, 0);
+  transition: margin-left var(--wui-duration-layout, 200ms) var(--wui-ease-enter, cubic-bezier(0.23, 1, 0.32, 1));
+}
+
+:host([sidebar-overlay]:not([mobile], [no-sidebar])) .layout-body.is-resizing header,
+:host([sidebar-overlay]:not([mobile], [no-sidebar])) .layout-body.is-resizing footer,
+:host([sidebar-overlay]:not([mobile], [no-sidebar])) .layout-body.no-overlay-transition header,
+:host([sidebar-overlay]:not([mobile], [no-sidebar])) .layout-body.no-overlay-transition footer {
+  transition: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   aside {
     transition: none;
   }
 
   .sidebar-resize-handle::before {
+    transition: none;
+  }
+
+  :host([sidebar-overlay]:not([mobile], [no-sidebar])) header,
+  :host([sidebar-overlay]:not([mobile], [no-sidebar])) footer {
     transition: none;
   }
 }

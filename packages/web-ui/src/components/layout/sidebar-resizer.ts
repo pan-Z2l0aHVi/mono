@@ -21,6 +21,7 @@ export interface SidebarResizerOptions {
   readonly host: SidebarResizeHostState
   getAside(): HTMLElement | null
   onResizeWidthChange(width: string | null): void
+  onResizingChange?(resizing: boolean): void
   onWidthCommit(width: string): void
 }
 
@@ -39,6 +40,7 @@ export class SidebarResizer {
   private _gesture: DragGestureHandle | null = null
   private _startWidth = 0
   private _activeWidth: string | null = null
+  private _isResizing = false
   private _lastAria: SidebarResizeAria | null = null
 
   constructor(private readonly _options: SidebarResizerOptions) {}
@@ -132,6 +134,7 @@ export class SidebarResizer {
     // 拖拽起点以 computed width 为准，保证零位移松手不会派发陈旧宽度。
     this._startWidth = parsePx(window.getComputedStyle(aside).width, parsePx(this._options.host.sidebarWidth, 240))
     this._setActiveWidth(null)
+    this._setResizing(true)
     aside.classList.add('is-resizing')
 
     this._gesture = attachDragGesture(e, {
@@ -212,7 +215,14 @@ export class SidebarResizer {
     this._gesture?.destroy()
     this._gesture = null
     this._options.getAside()?.classList.remove('is-resizing')
+    this._setResizing(false)
     this._setActiveWidth(null)
+  }
+
+  private _setResizing(resizing: boolean): void {
+    if (this._isResizing === resizing) return
+    this._isResizing = resizing
+    this._options.onResizingChange?.(resizing)
   }
 
   private _setActiveWidth(width: string | null): void {

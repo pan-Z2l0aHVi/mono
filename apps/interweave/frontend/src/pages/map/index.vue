@@ -30,7 +30,7 @@ import { createLibraryRuntime, type LibraryRuntime, type UniverseDTO } from '@/s
 import { userMessage as userErrorMessage } from '@/services/library/userMessage'
 import { isPrimaryModifier } from '@/services/runtime'
 import { toResourceView, useLibraryStore, type ResourceView, type TagColor } from '@/stores/library'
-import { useUiStore } from '@/stores/ui'
+import { SIDEBAR_COLLAPSED_WIDTH, useUiStore } from '@/stores/ui'
 
 const goToLibraryLabel = computed(() => '前往资源库导入')
 
@@ -40,7 +40,10 @@ const props = defineProps<{
 
 const router = useRouter()
 const store = useLibraryStore()
-const { mobile } = storeToRefs(useUiStore())
+const { mobile, sidebarCollapsed, desktopSidebarWidthPx } = storeToRefs(useUiStore())
+const leftInsetPx = computed(() =>
+  mobile.value ? 0 : sidebarCollapsed.value ? SIDEBAR_COLLAPSED_WIDTH : desktopSidebarWidthPx.value
+)
 const rt = props.runtime ?? createLibraryRuntime()
 const actions = useResourceActions(rt)
 const {
@@ -511,14 +514,14 @@ const noopEditorRef = () => {}
     <div
       v-if="loading && !hasLoadedOnce"
       class="grid h-full place-items-center"
-      :style="{ paddingTop: `${headerHeight}px` }"
+      :style="{ paddingTop: `${headerHeight}px`, paddingLeft: 'var(--wui-layout-sidebar-inset, 0px)' }"
     >
       <span class="text-sm text-(--wui-color-text-secondary)">正在构建星系图谱…</span>
     </div>
 
     <div
       v-else-if="hasLoadedOnce && totalResourceCount === 0"
-      class="grid h-full place-items-center p-8 mobile:p-4"
+      class="grid h-full place-items-center p-8 pl-[calc(var(--wui-layout-sidebar-inset,0px)+2rem)] mobile:p-4 mobile:pl-[calc(var(--wui-layout-sidebar-inset,0px)+1rem)]"
       :style="{ paddingTop: `${headerHeight}px` }"
     >
       <web-ui-empty
@@ -545,6 +548,7 @@ const noopEditorRef = () => {}
         :paused-by-overlay="hasAnyModalOpen"
         :thumb-version="thumbVersion"
         :top-inset="headerHeight"
+        :left-inset="leftInsetPx"
         @focus-target="focusTarget($event)"
         @clear-focus="clearFocus()"
         @open-star-drawer="openStarDrawer"
@@ -693,21 +697,31 @@ const noopEditorRef = () => {}
 
 .map-dof-inner {
   backdrop-filter: blur(6px);
-  mask-image: radial-gradient(ellipse 66% 62% at 50% 52%, transparent 56%, rgb(0 0 0 / 0.6) 76%, black 84%);
+  mask-image: radial-gradient(
+    ellipse 66% 62% at calc(50% + var(--wui-layout-sidebar-inset, 0px) / 2) 52%,
+    transparent 56%,
+    rgb(0 0 0 / 0.6) 76%,
+    black 84%
+  );
   mask-repeat: no-repeat;
   mask-size: 100% 100%;
 }
 
 .map-dof-outer {
   background: radial-gradient(
-    ellipse 76% 72% at 50% 52%,
+    ellipse 76% 72% at calc(50% + var(--wui-layout-sidebar-inset, 0px) / 2) 52%,
     transparent 62%,
     color-mix(in srgb, var(--wui-color-page) 42%, transparent) 86%,
     color-mix(in srgb, var(--wui-color-page) 84%, transparent) 100%
   );
   backdrop-filter: blur(18px);
 
-  mask-image: radial-gradient(ellipse 74% 70% at 50% 52%, transparent 74%, rgb(0 0 0 / 0.72) 90%, black 100%);
+  mask-image: radial-gradient(
+    ellipse 74% 70% at calc(50% + var(--wui-layout-sidebar-inset, 0px) / 2) 52%,
+    transparent 74%,
+    rgb(0 0 0 / 0.72) 90%,
+    black 100%
+  );
   mask-repeat: no-repeat;
   mask-size: 100% 100%;
 }

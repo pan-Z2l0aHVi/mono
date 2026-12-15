@@ -2,7 +2,7 @@
 
 English | [简体中文](./layout.CN.md)
 
-Responsive page layout with an optional full-width banner, a collapsible sidebar on desktop, and a drawer when the application sets `mobile` to `true`. Set `no-sidebar` to drop the entire sidebar and keep the content-only layout. The page itself scrolls; once the banner scrolls out, the desktop sidebar and header stay fixed within the viewport.
+Responsive page layout with an optional full-width banner, a collapsible sidebar on desktop, and a drawer when the application sets `mobile` to `true`. Set `no-sidebar` to drop the entire sidebar and keep the content-only layout, or set `sidebar-overlay` to float the desktop sidebar over full-bleed content (such as maps, canvases, or media views) while automatically offsetting `header` and `footer`. The page itself scrolls; once the banner scrolls out, the desktop sidebar and header stay fixed within the viewport.
 
 ## Samples
 
@@ -364,6 +364,150 @@ const open = ref(false)
 </script>
 ```
 
+### Floating sidebar
+
+With `sidebar-overlay` enabled, the desktop sidebar floats over a full-bleed content column instead of reserving a separate side track, eliminating visual seams along the sidebar's outer padding. Outer padding gaps remain click-through (`pointer-events: none`), while `header` and `footer` automatically offset right by the active sidebar width.
+
+The component exposes `--wui-layout-sidebar-inset` on the host so slotted content can inherit the active intrusion width (for example, to visually center an overlay or keep controls clear of the sidebar). In `mobile` or `no-sidebar` mode, `sidebar-overlay` has no effect and `--wui-layout-sidebar-inset` resolves to `0px`.
+
+```tsx
+import { useState } from 'react'
+
+export default function Demo() {
+  const [overlay, setOverlay] = useState(true)
+  const [collapsed, setCollapsed] = useState(false)
+  const [width, setWidth] = useState('220px')
+  const [open, setOpen] = useState(false)
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="h-[420px] overflow-auto rounded-lg border border-(--wui-color-border) [--wui-layout-viewport-height:420px]">
+        <web-ui-layout
+          header-glow
+          sidebar-collapsible
+          sidebar-resizable
+          sidebar-min-width="160px"
+          sidebar-max-width="320px"
+          sidebarOverlay={overlay}
+          sidebarCollapsed={collapsed}
+          sidebarWidth={width}
+          sidebarOpen={open}
+          onsidebar-collapsed-change={event => setCollapsed(event.detail.collapsed)}
+          onsidebar-width-change={event => setWidth(event.detail.width)}
+          onsidebar-open-change={event => setOpen(event.detail.open)}
+        >
+          <div slot="header" className="flex items-center justify-between px-4 py-2 text-sm font-medium">
+            <span>Header (auto-offset)</span>
+            <span className="text-xs text-(--wui-color-text-secondary)">
+              {overlay ? 'sidebar-overlay' : 'standard'}
+            </span>
+          </div>
+          <nav slot="sidebar" className="flex h-full min-h-0 flex-col gap-1 overflow-y-auto p-2">
+            <span className="truncate rounded-md p-2 text-sm">Canvas</span>
+            <span className="truncate rounded-md p-2 text-sm">Layers</span>
+            <span className="truncate rounded-md p-2 text-sm">Nodes</span>
+          </nav>
+          <div
+            className="flex min-h-[380px] items-center justify-center p-6"
+            style={{
+              paddingLeft: 'calc(var(--wui-layout-sidebar-inset, 0px) + 24px)',
+              backgroundImage:
+                'radial-gradient(circle at 20% 25%, color-mix(in srgb, var(--wui-color-accent) 22%, transparent), transparent 55%), radial-gradient(color-mix(in srgb, var(--wui-color-border) 80%, transparent) 1px, transparent 1px)',
+              backgroundSize: '100% 100%, 20px 20px'
+            }}
+          >
+            <div className="max-w-xs rounded-xl border border-(--wui-color-border) bg-(--wui-color-surface)/90 p-4 text-center shadow-sm backdrop-blur-md">
+              <p className="m-0 text-sm font-medium">Full-bleed canvas</p>
+              <p className="mt-1 mb-0 text-xs text-(--wui-color-text-secondary)">
+                The background extends behind the floating sidebar, while this card centers in the unobstructed area via{' '}
+                <code>--wui-layout-sidebar-inset</code>.
+              </p>
+            </div>
+          </div>
+        </web-ui-layout>
+      </div>
+      <div className="flex flex-wrap items-center gap-3 text-sm text-(--wui-color-text-secondary)">
+        <web-ui-button onClick={() => setOverlay(prev => !prev)}>
+          {overlay ? 'Disable sidebar-overlay' : 'Enable sidebar-overlay'}
+        </web-ui-button>
+        <span>
+          sidebar-overlay: {overlay ? 'true' : 'false'} · width: {collapsed ? '60px' : width}
+        </span>
+      </div>
+    </div>
+  )
+}
+```
+
+```vue
+<template>
+  <div class="flex flex-col gap-3">
+    <div
+      class="h-[420px] overflow-auto rounded-lg border border-(--wui-color-border) [--wui-layout-viewport-height:420px]"
+    >
+      <web-ui-layout
+        header-glow
+        sidebar-collapsible
+        sidebar-resizable
+        sidebar-min-width="160px"
+        sidebar-max-width="320px"
+        :sidebarOverlay="overlay"
+        :sidebarCollapsed="collapsed"
+        :sidebarWidth="width"
+        :sidebarOpen="open"
+        @sidebar-collapsed-change="collapsed = $event.detail.collapsed"
+        @sidebar-width-change="width = $event.detail.width"
+        @sidebar-open-change="open = $event.detail.open"
+      >
+        <div slot="header" class="flex items-center justify-between px-4 py-2 text-sm font-medium">
+          <span>Header (auto-offset)</span>
+          <span class="text-xs text-(--wui-color-text-secondary)">{{ overlay ? 'sidebar-overlay' : 'standard' }}</span>
+        </div>
+        <nav slot="sidebar" class="flex h-full min-h-0 flex-col gap-1 overflow-y-auto p-2">
+          <span class="truncate rounded-md p-2 text-sm">Canvas</span>
+          <span class="truncate rounded-md p-2 text-sm">Layers</span>
+          <span class="truncate rounded-md p-2 text-sm">Nodes</span>
+        </nav>
+        <div
+          class="flex min-h-[380px] items-center justify-center p-6"
+          :style="{
+            paddingLeft: 'calc(var(--wui-layout-sidebar-inset, 0px) + 24px)',
+            backgroundImage:
+              'radial-gradient(circle at 20% 25%, color-mix(in srgb, var(--wui-color-accent) 22%, transparent), transparent 55%), radial-gradient(color-mix(in srgb, var(--wui-color-border) 80%, transparent) 1px, transparent 1px)',
+            backgroundSize: '100% 100%, 20px 20px'
+          }"
+        >
+          <div
+            class="max-w-xs rounded-xl border border-(--wui-color-border) bg-(--wui-color-surface)/90 p-4 text-center shadow-sm backdrop-blur-md"
+          >
+            <p class="m-0 text-sm font-medium">Full-bleed canvas</p>
+            <p class="mt-1 mb-0 text-xs text-(--wui-color-text-secondary)">
+              The background extends behind the floating sidebar, while this card centers in the unobstructed area via
+              <code>--wui-layout-sidebar-inset</code>.
+            </p>
+          </div>
+        </div>
+      </web-ui-layout>
+    </div>
+    <div class="flex flex-wrap items-center gap-3 text-sm text-(--wui-color-text-secondary)">
+      <web-ui-button @click="overlay = !overlay">
+        {{ overlay ? 'Disable sidebar-overlay' : 'Enable sidebar-overlay' }}
+      </web-ui-button>
+      <span>sidebar-overlay: {{ overlay ? 'true' : 'false' }} · width: {{ collapsed ? '60px' : width }}</span>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+
+const overlay = ref(true)
+const collapsed = ref(false)
+const width = ref('220px')
+const open = ref(false)
+</script>
+```
+
 ### Mobile drawer
 
 The application controls `mobile`. When it is `true`, the sidebar uses a drawer. The application can choose the value based on its viewport or its own layout policy. The sample is placed in a height-constrained container so it shows only the mobile toggle and content area instead of taking over the full screen.
@@ -419,6 +563,7 @@ const open = ref(false)
 | Name                       | Description                                                                                                                                                                                                                                                | Type               | Default   |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | --------- |
 | `no-sidebar`               | Renders no sidebar structure: desktop aside, collapse toggle and resize handle, mobile header toggle and drawer; the `sidebar` slot is not rendered.                                                                                                       | `boolean`          | `false`   |
+| `sidebar-overlay`          | Floats the desktop sidebar above the full-bleed content column while automatically offsetting `header` and `footer` by the active sidebar width. Has no effect when `mobile` or `no-sidebar` is set.                                                       | `boolean`          | `false`   |
 | `sidebar-collapsible`      | Renders the desktop collapse / expand toggle. Without it no Toggle is rendered and no `sidebar-collapsed-change` request is produced by clicking; the desktop width is still driven by `sidebar-collapsed`, and the mobile drawer Toggle is unaffected.    | `boolean`          | `false`   |
 | `sidebar-collapsed`        | Controlled collapsed state of the desktop sidebar; it only narrows the desktop side and does not affect the mobile Drawer.                                                                                                                                 | `boolean`          | `false`   |
 | `sidebar-open`             | Controlled open state of the mobile sidebar Drawer.                                                                                                                                                                                                        | `boolean`          | `false`   |
@@ -477,6 +622,15 @@ After enabling `sidebar-resizable`, a resize handle appears on the right edge of
 - Keyboard operation (WAI-ARIA splitter pattern): after focusing, use ←/→ to step by 16px (Shift accelerates to 64px) and Home/End to jump to min/max; each effective key press immediately dispatches `sidebar-width-change`. Keyboard focus is indicated only by the vertical line; no focus ring is drawn.
 - The mobile Drawer always supports drag-to-close through its built-in `draggable` drawer, and enables `page-shift`. Opening it slides the page toward the Drawer's entry direction (to the right) by `10vw`, the page does not follow the drag, and closing restores it.
 
+### Floating sidebar
+
+When `sidebar-overlay` is enabled on desktop (with `mobile` and `no-sidebar` both `false`), the sidebar leaves normal flow and floats over the left edge of the layout body, letting the default content slot span the full width behind it.
+
+- Outer padding gaps around the sidebar card use `pointer-events: none` so clicks and drags pass through to the underlying content, while the sidebar card and resize handle remain interactive.
+- `header` and `footer` automatically shift right with `margin-left: var(--wui-layout-sidebar-inset)` so controls and `header-glow` stay aligned to the unobstructed region.
+- Transitions on the sidebar and `header` / `footer` offsets are suppressed during drag-resizing and when toggling `sidebar-overlay`, preventing jitter or double animation.
+- Slotted content can read `--wui-layout-sidebar-inset` directly in CSS to keep overlays, empty states, or visual centers clear of the floating sidebar.
+
 ### Behavior
 
 `web-ui-layout` only constrains the space available to the sidebar card and manages the desktop Toggle; it does not create a scrollport for the desktop sidebar.
@@ -533,7 +687,7 @@ It can be tuned through `--wui-glow-overhang`, `--wui-glow-fade`, `--wui-glow-bl
 
 See the Classes section of the package README for the full token table.
 
-The layout stacking order is Header (`10`) < Auxiliary (`20`) < Banner (`30`) < Tabbar (`40`) < Sidebar (`50`).
+The layout stacking order is Header (`100`, `--wui-layer-header`) < Auxiliary (`200`, `--wui-layer-auxiliary`) < Banner (`300`, `--wui-layer-banner`) < Tabbar (`400`, `--wui-layer-tabbar`) < Sidebar (`500`, `--wui-layer-sidebar`).
 
 The sidebar card surface uses `--wui-color-surface-sidebar`: light keeps a translucent neutral layer, while dark is one step lighter than `--wui-color-page`, the same as `--wui-color-surface`.
 
@@ -555,3 +709,9 @@ It is independent of `--wui-color-surface-overlay`, which dialog, drawer, and to
 | `--wui-layout-mobile-toggle-bottom`    | Bottom margin of the mobile header Toggle                                                                    | `0`                     |
 | `--wui-layout-mobile-toggle-left`      | Left inset of the mobile header Toggle                                                                       | `8px`                   |
 | `--wui-layout-sidebar-toggle-width`    | Width of the desktop sidebar collapse toggle; the lower bound is `--wui-control-size` (36px)                 | `36px`                  |
+
+### Read-only CSS Custom Properties
+
+| Name                         | Description                                                                                                                                                                                                                                                      |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--wui-layout-sidebar-inset` | Horizontal intrusion width of the floating desktop sidebar (`min(50vw, <active width>)`), maintained by the component for subtree inheritance. Always `0px` when `sidebar-overlay` is off, `mobile` is `true`, or `no-sidebar` is set. Do not override manually. |

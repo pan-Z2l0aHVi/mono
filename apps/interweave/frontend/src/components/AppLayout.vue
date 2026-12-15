@@ -31,7 +31,7 @@ import { onMenuCommand } from '@/services/menu'
 import { createMenuStateReporter, createMenuStateRuntime } from '@/services/menu/state'
 import { useLibraryStore } from '@/stores/library'
 import { useSettingsStore } from '@/stores/settings'
-import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, useUiStore } from '@/stores/ui'
+import { SIDEBAR_COLLAPSED_WIDTH, SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, useUiStore } from '@/stores/ui'
 
 import { SourceType } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 
@@ -145,7 +145,7 @@ const isMac = System.IsMac()
 const isWindows = System.IsWindows()
 
 /** 与 web-ui-layout 的 collapsedWidth 一致：收窄后 aside 的宽度，拖动条与它同宽。 */
-const COLLAPSED_SIDEBAR_WIDTH = '60px'
+const COLLAPSED_SIDEBAR_WIDTH = `${SIDEBAR_COLLAPSED_WIDTH}px`
 
 /*
  * macOS 侧边栏与红绿灯的关系随展开/收起切换：
@@ -335,6 +335,8 @@ watch(
   <web-ui-layout
     .ariaLabels="webUiLayoutAriaLabels()"
     .headerGlow="!isMapRoute"
+    .sidebarOverlay="isMapRoute"
+    :collapsedWidth="COLLAPSED_SIDEBAR_WIDTH"
     sidebar-collapsible
     sidebarResizable
     :sidebarMinWidth="sidebarMinWidthCss"
