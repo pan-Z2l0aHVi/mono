@@ -41,9 +41,10 @@ type StreamResult struct {
 
 // HTTPStatusError 表示远端返回了非 2xx/3xx 的 HTTP 状态码，供调用方区分确定性失败（如 404/410）与瞬时故障。
 type HTTPStatusError struct {
-	URL        string
-	StatusCode int
-	RetryAfter time.Duration
+	URL         string
+	StatusCode  int
+	ContentType string
+	RetryAfter  time.Duration
 }
 
 func (e *HTTPStatusError) Error() string {
@@ -201,9 +202,10 @@ func (f *Fetcher) doDownloadStreamRequest(ctx context.Context, client *http.Clie
 		}
 		resp.Body.Close()
 		return StreamResult{}, &HTTPStatusError{
-			URL:        targetURL,
-			StatusCode: resp.StatusCode,
-			RetryAfter: retryAfter,
+			URL:         targetURL,
+			StatusCode:  resp.StatusCode,
+			ContentType: resp.Header.Get("Content-Type"),
+			RetryAfter:  retryAfter,
 		}
 	}
 	return StreamResult{
@@ -269,9 +271,10 @@ func (f *Fetcher) doStreamRequest(
 		}
 		resp.Body.Close()
 		return StreamResult{}, &HTTPStatusError{
-			URL:        targetURL,
-			StatusCode: resp.StatusCode,
-			RetryAfter: retryAfter,
+			URL:         targetURL,
+			StatusCode:  resp.StatusCode,
+			ContentType: resp.Header.Get("Content-Type"),
+			RetryAfter:  retryAfter,
 		}
 	}
 	return StreamResult{

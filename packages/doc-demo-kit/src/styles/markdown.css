@@ -82,16 +82,11 @@ web-ui-theme[resolved-appearance='dark'] .mdm-markdown .mdm-heading-mark {
 }
 
 /*
- * 代码卡展开/收起过渡期间高度逐帧变化，整张卡片的 backdrop-filter 与 ::before 的
- * mask-composite 会迫使浏览器每帧重绘全卡片离屏合成层导致掉帧；过渡期间暂停模糊并改用
- * 轻量 1px border 承接外框轮廓（避免描边环闪跳），落稳态后自动恢复完整玻璃材质。
+ * 文档流代码卡铺在纯色 --wui-color-page 页面底上，外层 .wui-glass 的 backdrop-filter
+ * 既无背板折射增益，又会在展开/收起过渡降级时引起 Backdrop Root 切换与描边环闪烁。
+ * 稳态与过渡态统一关闭外层 backdrop-filter，保留玻璃底色、内外投影与 ::before 描边环，
+ * 兼顾动画零离屏模糊重绘与起止零闪烁。
  */
-[data-codeblock-surface].wui-glass:has(web-ui-collapse[data-wui-transitioning]) {
+[data-codeblock-surface].wui-glass {
   backdrop-filter: none;
-}
-
-[data-codeblock-surface].wui-glass:has(web-ui-collapse[data-wui-transitioning])::before {
-  border: 1px solid var(--wui-color-glass-ring, rgb(0 0 0 / 0.05));
-  background: none;
-  mask: none;
 }

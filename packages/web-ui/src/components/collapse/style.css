@@ -199,6 +199,15 @@
   --wui-glow-blur: var(--wui-collapse-peek-edge-blur, 8px);
   --wui-glow-fade: var(--wui-collapse-peek-edge-active, 0px);
   --wui-glow-inset: max(0px, 100% - var(--wui-collapse-peek-edge-active, 0px)) 0 0 0;
+
+  /*
+   * peek 态内容裁剪已由子层 `.wui-collapse-mask`（overflow: hidden + max-height/max-width: inherit）
+   * 承担，且晕染伪元素通过 max(0px, ...) 收束在盒内并各自继承圆角；若 inner 继续保留
+   * overflow: hidden，与宿主透传的非零 border-radius 叠加会触发 macOS Chromium 合成器缺陷
+   *（Chromium #40778541、Chromium #331753416），导致 ::before/::after 上 backdrop-filter 的
+   * mask-image 失效，在晕染带顶边形成整宽度的水平色带断层。
+   */
+  overflow: visible;
 }
 
 .wui-collapse-track[data-wui-peek] .wui-collapse-inner.wui-glow::before,

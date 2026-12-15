@@ -491,6 +491,52 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
     }
   })
 
+  it('侧边栏折叠时顶部 brand 水平居中', async () => {
+    const { host, cleanup } = await mountAppAt('/home')
+    try {
+      await setViewport(1280, 800)
+      const layout = await waitFor(() => host.querySelector<WebUiLayout>('web-ui-layout'))
+      const sidebar = await waitFor(() => host.querySelector<HTMLElement>('[slot="sidebar"]'))
+      layout.sidebarCollapsed = true
+      layout.dispatchEvent(new CustomEvent('sidebar-collapsed-change', { detail: { collapsed: true } }))
+
+      const masthead = await waitFor(() => {
+        const el = sidebar.querySelector<HTMLElement>('[data-brand-masthead]')
+        return el?.closest('web-ui-tooltip') ? el : null
+      })
+      const firstLink = await waitFor(() => {
+        const el = sidebar.querySelector<HTMLAnchorElement>('a:not([data-brand-masthead])')
+        return el?.closest('web-ui-tooltip') ? el : null
+      })
+      const logo = await waitFor(() => masthead.querySelector<HTMLImageElement>('img'))
+
+      await waitFor(() => {
+        const navRect = sidebar.getBoundingClientRect()
+        const linkRect = firstLink.getBoundingClientRect()
+        const navCenterX = navRect.left + navRect.width / 2
+        const linkCenterX = linkRect.left + linkRect.width / 2
+        return Math.abs(linkCenterX - navCenterX) <= 1 ? true : null
+      })
+
+      const navRect = sidebar.getBoundingClientRect()
+      const linkRect = firstLink.getBoundingClientRect()
+      const mastheadRect = masthead.getBoundingClientRect()
+      const logoRect = logo.getBoundingClientRect()
+
+      const navCenterX = navRect.left + navRect.width / 2
+      const linkCenterX = linkRect.left + linkRect.width / 2
+      const mastheadCenterX = mastheadRect.left + mastheadRect.width / 2
+      const logoCenterX = logoRect.left + logoRect.width / 2
+
+      expect(mastheadRect.width).toBeCloseTo(linkRect.width, 0)
+      expect(Math.abs(mastheadCenterX - navCenterX)).toBeLessThanOrEqual(1)
+      expect(Math.abs(logoCenterX - navCenterX)).toBeLessThanOrEqual(1)
+      expect(Math.abs(logoCenterX - linkCenterX)).toBeLessThanOrEqual(1)
+    } finally {
+      cleanup()
+    }
+  })
+
   it('侧边栏 brand 区域固定在顶部不随导航滚动，且 banner 文案使用 ghost button', async () => {
     const { host, cleanup } = await mountAppAt('/home')
     try {
@@ -605,7 +651,7 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
       expect(surface?.classList.contains('wui-glass'), '代码块卡片应启用 wui-glass').toBe(true)
       const surfaceStyle = getComputedStyle(surface!)
       expect(surfaceStyle.borderTopWidth, '代码块卡片不应有实体边框').toBe('0px')
-      expect(surfaceStyle.backdropFilter, '代码块卡片应生效玻璃模糊').not.toBe('none')
+      expect(surfaceStyle.backdropFilter, '文档流代码卡关闭外层 backdrop-filter 避免过渡闪烁').toBe('none')
       expect(getComputedStyle(nextFrame).borderTopWidth, '沙箱 iframe 不应有边框').toBe('0px')
       expect(reloadBtn.querySelector('web-ui-svg-draw-lines'), '重载按钮应复用 PressDrawIcon 动效').toBeTruthy()
       await waitFor(() => (reloadBtn.getAttribute('aria-label') === '已重载' ? true : null))

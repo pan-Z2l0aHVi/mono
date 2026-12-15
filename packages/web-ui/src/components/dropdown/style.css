@@ -11,6 +11,9 @@
 
 .dropdown-trigger {
   display: inline-flex;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
 }
 
 :host([disabled]) {

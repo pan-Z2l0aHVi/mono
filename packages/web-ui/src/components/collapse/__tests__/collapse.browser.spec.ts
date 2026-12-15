@@ -465,6 +465,29 @@ describe('WebUiCollapse 组件（浏览器）', () => {
     expect(getComputedStyle(mask).borderBottomLeftRadius).toBe(hostStyle.borderBottomLeftRadius)
   })
 
+  // 回归（macOS Chromium Chromium #40778541）：peek 晕染伪元素带 backdrop-filter + mask-image，
+  // 宿主同时带非零圆角时，若其父级 .wui-collapse-inner 保持 overflow: hidden，macOS 合成器会
+  // 使 backdrop-filter 的 mask-image 失效并在晕染带顶边形成水平断层。裁剪由 .wui-collapse-mask
+  // 承担，inner 在 peek 态必须保持 overflow: visible，且内容仍被裁剪在 peek 尺寸内。
+  it('peek 态圆角透传时 inner 保持 overflow: visible 避免破坏 backdrop-filter 遮罩，裁剪由 mask 承担', async () => {
+    const el = document.createElement('web-ui-collapse')
+    el.peek = '128px'
+    el.style.borderBottomLeftRadius = '30px'
+    el.style.borderBottomRightRadius = '30px'
+    el.innerHTML =
+      '<button class="trigger">Trigger</button><div slot="content"><div style="height: 600px">Content</div></div>'
+    document.body.append(el)
+    await el.updateComplete
+
+    const inner = queryInner(el)
+    const mask = query<HTMLElement>(el.shadowRoot, '.wui-collapse-mask')
+
+    expect(getComputedStyle(inner).overflow, 'peek 态 inner 不得叠加 overflow: hidden 与圆角').toBe('visible')
+    expect(getComputedStyle(mask).overflow, '内容裁剪应由 .wui-collapse-mask 承担').toBe('hidden')
+    expect(inner.getBoundingClientRect().height).toBeLessThan(200)
+    expect(mask.getBoundingClientRect().height).toBeCloseTo(inner.getBoundingClientRect().height, 1)
+  })
+
   // 首帧没有 before-change 样式可过渡；这里证明它不会启动一条动画（而不是等它跑完）。
   it('初始带 open attribute 直接落稳态，不播放展开过渡', async () => {
     const el = document.createElement('web-ui-collapse')
