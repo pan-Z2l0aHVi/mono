@@ -1,5 +1,13 @@
 # @greypan/interweave
 
+## 0.1.4
+
+### Patch Changes
+
+- fbe9609: Speed up S-type and P-type planet orbits in the universe map while keeping galactic and multi-star core rotation slow, replace circular outer-belt comets with staggered high-eccentricity black-hole-focused elliptical orbits whose guide tracks appear only on hover or focus, and switch hover pause from global freezing to hierarchical partial pause so unaffected planets, systems, and comets keep orbiting.
+- 16c5858: Align settings dialog cards flush with the segmented tab edges in `SettingsDialog`.
+- d581c71: Close the library tag filter autocomplete popover on initial blur and position `HelpTooltip` buttons out of layout flow so they do not expand parent containers.
+
 ## 0.1.3
 
 ### Patch Changes
