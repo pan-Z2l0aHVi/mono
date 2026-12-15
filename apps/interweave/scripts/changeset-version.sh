@@ -35,6 +35,7 @@ dev_kit_changelog=0
 git diff --quiet -- \
   packages/js-kit/CHANGELOG.md \
   packages/browser-kit/CHANGELOG.md \
+  packages/codeblock-sandbox/CHANGELOG.md \
   packages/deps-reload/CHANGELOG.md \
   packages/unplugin-web-components/CHANGELOG.md || dev_kit_changelog=$?
 

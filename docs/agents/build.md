@@ -5,7 +5,7 @@
 ## 命令与上游依赖
 
 - **走 Turbo 保证 `^build`**：构建或测试可构建包用 `pnpm exec turbo <task> --filter=@greypan/<name>`；裸 `pnpm --filter` 会绕过上游 `dist` 构建，易读到旧产物。包内非 turbo 脚本才直接用 `pnpm --filter`。
-- **发布产物核验**：修改公开包的 `exports`、`files` 或构建输出后运行 `pnpm run check-pack`。
+- **发布产物核验**：修改公开包的 `exports`、`files`、`sideEffects`、依赖、`license` 或构建输出后运行 `pnpm run check-pack`（执行真实 `pnpm pack` tarball 契约校验）。
 - **构建静默与本地全量调试**：本地构建默认以 `warn` 级别静默 `info` 资产清单（保留全部 `warning` 与 `error`），CI 自动全量输出；本地需查看完整产物体积表时，经 Turbo 传 `MONO_VERBOSE_LOGS=1 pnpm exec turbo build --force --filter=@greypan/<name>`（`MONO_VERBOSE_LOGS` 不入 `globalEnv`，热缓存须加 `--force`），单包直跑传 `MONO_VERBOSE_LOGS=1`。
 
 ## Demo 开发与并发
