@@ -214,3 +214,57 @@ it('支持 <template> 顶层插值节点提取', async () => {
     app.unmount()
   }
 })
+
+it('纯图形 <svg>、无静态文案的 <pre>/<code>/v-html 静默跳过，含可翻译文案时仍输出诊断', async () => {
+  const silentSource = `<script setup>const code = 'x'; const html = '<b/>'</script><template>
+    <div>
+      <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M0 0h24v24H0z" /></svg>
+      <pre>{{ code }}</pre>
+      <code>{{ code }}</code>
+      <div v-html="html" />
+    </div>
+  </template>`
+  const silentResult = await transform(silentSource)
+  expect(silentResult.bodies).toEqual([])
+  expect(silentResult.warn).not.toHaveBeenCalled()
+
+  const svgTextResult = await transform(
+    `<script setup>const x = 1</script><template><svg aria-label="Close icon"><path d="M0 0" /></svg></template>`
+  )
+  expect(svgTextResult.warn).toHaveBeenCalledWith(expect.objectContaining({ code: 'unsupported-template' }))
+
+  const preTextResult = await transform(
+    `<script setup>const x = 1</script><template><div v-pre>Hello world!</div></template>`
+  )
+  expect(preTextResult.warn).toHaveBeenCalledWith(expect.objectContaining({ code: 'unsupported-template' }))
+})
+
+it('富文本回退且仅含纯标点分隔符时静默跳过外层告警，并继续提取同级插值内文案', async () => {
+  const source = `<script setup>const ok = true; const cls = 'mono'</script><template>
+    <span><strong :class="cls">{{ ok ? 'Ready' : 'Idle' }}</strong> · {{ ok ? 'Done' : 'Pending' }}</span>
+  </template>`
+  const result = await transform(source)
+  expect(result.bodies).toEqual(['Ready', 'Idle', 'Done', 'Pending'])
+  expect(result.warn).not.toHaveBeenCalled()
+})
+
+it('v-text / v-html 携带静态字面量文案时仍输出 unsupported-template 诊断', async () => {
+  const vTextResult = await transform(
+    `<script setup>const x = 1</script><template><div v-text="'Hello world!'" /></template>`
+  )
+  expect(vTextResult.warn).toHaveBeenCalledWith(expect.objectContaining({ code: 'unsupported-template' }))
+
+  const vHtmlResult = await transform(
+    `<script setup>const x = 1</script><template><div v-html="'<b>Hello world!</b>'" /></template>`
+  )
+  expect(vHtmlResult.warn).toHaveBeenCalledWith(expect.objectContaining({ code: 'unsupported-template' }))
+})
+
+it('富文本回退且直接文本仅为纯标点时，即使子元素含静态文本也继续下钻提取且不告警', async () => {
+  const source = `<script setup>const count = 2; const cls = 'mono'</script><template>
+    <span><strong :class="cls">Ready</strong> · {{ count }}</span>
+  </template>`
+  const result = await transform(source)
+  expect(result.bodies).toEqual(['Ready'])
+  expect(result.warn).not.toHaveBeenCalled()
+})

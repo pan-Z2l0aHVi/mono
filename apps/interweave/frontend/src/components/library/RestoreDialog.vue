@@ -274,24 +274,24 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
           class="scan-stats flex shrink-0 gap-4 text-xs text-(--wui-color-text-secondary)"
           :class="{ 'mt-2': mobile }"
         >
-          <span class="grid gap-0.5 whitespace-nowrap"
-            ><strong class="text-sm text-(--wui-color-text)" :class="MONO_DIGITS_CLASS">{{
+          <span class="grid gap-0.5 whitespace-nowrap">
+            <strong class="text-sm text-(--wui-color-text)" :class="MONO_DIGITS_CLASS">{{
               formatLocalizedNumber(scanProgress?.checked ?? 0)
-            }}</strong
-            >已检查</span
-          >
-          <span class="grid gap-0.5 whitespace-nowrap"
-            ><strong class="text-sm text-(--wui-color-text)" :class="MONO_DIGITS_CLASS">{{
+            }}</strong>
+            <span>已检查</span>
+          </span>
+          <span class="grid gap-0.5 whitespace-nowrap">
+            <strong class="text-sm text-(--wui-color-text)" :class="MONO_DIGITS_CLASS">{{
               scanProgress?.skipped ?? 0
-            }}</strong
-            >已跳过</span
-          >
-          <span class="grid gap-0.5 whitespace-nowrap"
-            ><strong class="text-sm text-(--wui-color-accent)" :class="MONO_DIGITS_CLASS">{{
+            }}</strong>
+            <span>已跳过</span>
+          </span>
+          <span class="grid gap-0.5 whitespace-nowrap">
+            <strong class="text-sm text-(--wui-color-accent)" :class="MONO_DIGITS_CLASS">{{
               Object.values(candidates).filter(items => items.length).length
-            }}</strong
-            >已找到</span
-          >
+            }}</strong>
+            <span>已找到</span>
+          </span>
         </div>
       </div>
     </div>

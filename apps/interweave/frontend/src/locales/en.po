@@ -1240,6 +1240,7 @@ msgstr "Pending Restore"
 
 #: src/components/library/RestoreDialog.vue
 #: src/components/library/RestoreDialog.vue
+#: src/components/library/RestoreDialog.vue
 msgid "已找到"
 msgstr "Found"
 
@@ -2475,3 +2476,11 @@ msgstr "This folder contains many files and is expected to sync <0>{0}</0> files
 #: src/components/sync-folders/SyncFoldersPreAddDialog.vue
 msgid "该目录包含较多文件，预计将同步 <0>{0}</0> 个文件，确认后将开始同步。"
 msgstr "This folder contains many files and is expected to sync <0>{0}</0> files. Syncing will begin once confirmed."
+
+#: src/components/library/RestoreDialog.vue
+msgid "已检查"
+msgstr "Checked"
+
+#: src/components/library/RestoreDialog.vue
+msgid "已跳过"
+msgstr "Skipped"
