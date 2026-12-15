@@ -10,56 +10,84 @@ import { query } from '@/__tests__/test-utils'
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import DetailDrawer from '../DetailDrawer.vue'
 
+interface MountOptions {
+  sourceType: 'file' | 'url'
+  location: string
+  available: boolean
+  kind: ResourceKind
+  title: string
+  sizeBytes: number | null
+}
+
+async function mountDetailDrawer(options: MountOptions) {
+  const host = document.createElement('div')
+  document.body.append(host)
+  const source = {
+    id: `s-${options.sourceType}-${options.available ? 'ok' : 'missing'}`,
+    type: options.sourceType,
+    location: options.location,
+    available: options.available,
+    isPreferred: true,
+    orderIndex: 0,
+    mediaUrl: null,
+    thumbnailUrl: null,
+    metadata: null
+  }
+  const app = createApp({
+    render: () =>
+      h(DetailDrawer, {
+        open: true,
+        mobile: false,
+        editingNameKey: null,
+        editorRef: () => () => {},
+        replacingSourceIds: [],
+        resolveDefaultOpenWith: async () => '',
+        resolveDefaultOpenWithIcon: () => Promise.resolve(null),
+        fileManagerIconUrl: null,
+        resource: {
+          id: `r-${options.sourceType}-${options.available ? 'ok' : 'missing'}`,
+          title: options.title,
+          note: '',
+          createdAt: 0,
+          updatedAt: 0,
+          sources: [source],
+          preferred: source,
+          tags: [],
+          tagNames: [],
+          available: options.available,
+          kind: options.kind,
+          sizeBytes: options.sizeBytes
+        }
+      })
+  })
+  app.mount(host)
+  await nextTick()
+  const drawer = host.querySelector('web-ui-drawer')!
+  const panel = query<HTMLDialogElement>(drawer.shadowRoot, 'dialog')
+  for (let frame = 0; !panel.open && frame < 300; frame++)
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+  expect(panel.open).toBe(true)
+
+  return {
+    host,
+    cleanup: () => {
+      app.unmount()
+      host.remove()
+    }
+  }
+}
+
 describe('资源详情抽屉', () => {
   it('无标签时提示和编辑按钮同处标签区域，主要操作并列显示', async () => {
-    const host = document.createElement('div')
-    document.body.append(host)
-    const source = {
-      id: 's',
-      type: 'file' as const,
+    const { host, cleanup } = await mountDetailDrawer({
+      sourceType: 'file',
       location: '/tmp/example.png',
       available: true,
-      isPreferred: true,
-      orderIndex: 0,
-      mediaUrl: null,
-      thumbnailUrl: null,
-      metadata: null
-    }
-    const app = createApp({
-      render: () =>
-        h(DetailDrawer, {
-          open: true,
-          mobile: false,
-          editingNameKey: null,
-          editorRef: () => () => {},
-          replacingSourceIds: [],
-          resolveDefaultOpenWith: async () => '',
-          resolveDefaultOpenWithIcon: () => Promise.resolve(null),
-          fileManagerIconUrl: null,
-          resource: {
-            id: 'r',
-            title: '图片',
-            note: '',
-            createdAt: 0,
-            updatedAt: 0,
-            sources: [source],
-            preferred: source,
-            tags: [],
-            tagNames: [],
-            available: true,
-            kind: ResourceKind.ResourceKindImage,
-            sizeBytes: 1024
-          }
-        })
+      kind: ResourceKind.ResourceKindImage,
+      title: '图片',
+      sizeBytes: 1024
     })
     try {
-      app.mount(host)
-      await nextTick()
-      const drawer = host.querySelector('web-ui-drawer')!
-      const panel = query<HTMLDialogElement>(drawer.shadowRoot, 'dialog')
-      for (let frame = 0; !panel.open && frame < 300; frame++)
-        await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
-      expect(panel.open).toBe(true)
       const empty = [...host.querySelectorAll('span')].find(element => element.textContent === '暂未添加标签')!
       const edit = host.querySelector<WebUiButton>('web-ui-button[aria-label="编辑标签"]')!
       const a = empty.getBoundingClientRect()
@@ -84,65 +112,28 @@ describe('资源详情抽屉', () => {
       const deleteGroup = host.querySelector<HTMLElement>('.detail-delete')!
       expect(getComputedStyle(deleteGroup).overflow).not.toBe('hidden')
     } finally {
-      app.unmount()
-      host.remove()
+      cleanup()
     }
   })
 
   it('网络链接三按钮（预览/打开/下载）与不可用单按钮均通过 flex 均匀占满整行', async () => {
-    const host = document.createElement('div')
-    document.body.append(host)
-    const source = {
-      id: 's-web',
-      type: 'url' as const,
+    const webCase = await mountDetailDrawer({
+      sourceType: 'url',
       location: 'https://example.com',
       available: true,
-      isPreferred: true,
-      orderIndex: 0,
-      mediaUrl: null,
-      thumbnailUrl: null,
-      metadata: null
-    }
-    const app = createApp({
-      render: () =>
-        h(DetailDrawer, {
-          open: true,
-          mobile: false,
-          editingNameKey: null,
-          editorRef: () => () => {},
-          replacingSourceIds: [],
-          resolveDefaultOpenWith: async () => '',
-          resolveDefaultOpenWithIcon: () => Promise.resolve(null),
-          fileManagerIconUrl: null,
-          resource: {
-            id: 'r-web',
-            title: '网页',
-            note: '',
-            createdAt: 0,
-            updatedAt: 0,
-            sources: [source],
-            preferred: source,
-            tags: [],
-            tagNames: [],
-            available: true,
-            kind: ResourceKind.ResourceKindWeb,
-            sizeBytes: null
-          }
-        })
+      kind: ResourceKind.ResourceKindWeb,
+      title: '网页',
+      sizeBytes: null
     })
     try {
-      app.mount(host)
-      await nextTick()
-      const drawer = host.querySelector('web-ui-drawer')!
-      const panel = query<HTMLDialogElement>(drawer.shadowRoot, 'dialog')
-      for (let frame = 0; !panel.open && frame < 300; frame++)
-        await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
-      expect(panel.open).toBe(true)
-
-      const quickBar = host.querySelector<HTMLElement>('.detail-quick')!
-      const preview = [...host.querySelectorAll('button')].find(element => element.textContent?.includes('预览'))!
-      const open = host.querySelector<HTMLElement>('web-ui-dropdown button[slot="trigger"]')!
-      const download = [...host.querySelectorAll('button')].find(element => element.textContent?.includes('下载'))!
+      const quickBar = webCase.host.querySelector<HTMLElement>('.detail-quick')!
+      const preview = [...webCase.host.querySelectorAll('button')].find(element =>
+        element.textContent?.includes('预览')
+      )!
+      const open = webCase.host.querySelector<HTMLElement>('web-ui-dropdown button[slot="trigger"]')!
+      const download = [...webCase.host.querySelectorAll('button')].find(element =>
+        element.textContent?.includes('下载')
+      )!
 
       const barRect = quickBar.getBoundingClientRect()
       const previewRect = preview.getBoundingClientRect()
@@ -154,8 +145,28 @@ describe('资源详情抽屉', () => {
       expect(Math.abs(previewRect.left - barRect.left)).toBeLessThanOrEqual(1)
       expect(Math.abs(downloadRect.right - barRect.right)).toBeLessThanOrEqual(1)
     } finally {
-      app.unmount()
-      host.remove()
+      webCase.cleanup()
+    }
+
+    const unavailableCase = await mountDetailDrawer({
+      sourceType: 'file',
+      location: '/tmp/missing.png',
+      available: false,
+      kind: ResourceKind.ResourceKindImage,
+      title: '失效图片',
+      sizeBytes: null
+    })
+    try {
+      const quickBar = unavailableCase.host.querySelector<HTMLElement>('.detail-quick')!
+      const actionButton = quickBar.querySelector<HTMLButtonElement>('.detail-quick-button')!
+      const barRect = quickBar.getBoundingClientRect()
+      const btnRect = actionButton.getBoundingClientRect()
+
+      expect(Math.abs(btnRect.width - barRect.width)).toBeLessThanOrEqual(1)
+      expect(Math.abs(btnRect.left - barRect.left)).toBeLessThanOrEqual(1)
+      expect(Math.abs(btnRect.right - barRect.right)).toBeLessThanOrEqual(1)
+    } finally {
+      unavailableCase.cleanup()
     }
   })
 })
