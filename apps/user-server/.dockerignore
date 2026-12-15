@@ -10,10 +10,12 @@ coverage.*
 compose.yaml
 package.json
 
-# VCS and editor artifacts
+# VCS, cache, and build artifacts
 .git
 .gitignore
 .DS_Store
 *.log
+bin/
+.turbo/
 tmp/
 dist/

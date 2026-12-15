@@ -1920,7 +1920,8 @@ function workspaceDependencies(manifest) {
     'apps/user-server/AGENTS.md',
     'apps/analytics-server/CHANGELOG.md',
     'apps/user-server/internal/auth/service_test.go',
-    'apps/analytics-server/cmd/server/main_test.go'
+    'apps/analytics-server/cmd/server/main_test.go',
+    'deploy/README.md'
   ]) {
     assert.equal(
       matchesWorkflowTriggerPaths(ignoredBackendFile, backendTrigger.paths),
@@ -1932,6 +1933,10 @@ function workspaceDependencies(manifest) {
     'apps/user-server/cmd/server/main.go',
     'apps/analytics-server/Dockerfile',
     'apps/user-server/go.mod',
+    'deploy/compose.yaml',
+    'deploy/.env.example',
+    'deploy/Caddyfile',
+    'deploy/caddy/Dockerfile',
     '.mise.toml'
   ]) {
     assert.equal(
@@ -1940,10 +1945,26 @@ function workspaceDependencies(manifest) {
       `build-affecting backend file ${requiredBackendFile} must still trigger backend-verify.yml`
     )
   }
+  const backendResolveJob = workflowJob(workflowText['backend-verify.yml'], 'resolve')
   assert.match(
-    workflowJob(workflowText['backend-verify.yml'], 'resolve'),
+    backendResolveJob,
     /grep -Evq '\(\\.md\|_test\\.go\)\$'/,
     'backend-verify.yml resolve job must exclude .md and _test.go when selecting per-service builds'
+  )
+  assert.match(
+    backendResolveJob,
+    /docker compose --env-file deploy\/\.env\.example -f deploy\/compose\.yaml config -q/,
+    'backend-verify.yml resolve job must validate deploy/compose.yaml with deploy/.env.example'
+  )
+  assert.match(
+    backendResolveJob,
+    /lookup_service_meta/,
+    'backend-verify.yml resolve job must verify service registration in deploy/scripts/deploy-remote.sh'
+  )
+  assert.match(
+    workflowJob(workflowText['backend-verify.yml'], 'verify-caddy'),
+    /caddy validate --config \/etc\/caddy\/Caddyfile --adapter caddyfile/,
+    'backend-verify.yml verify-caddy job must validate deploy/Caddyfile inside the built Caddy image'
   )
   for (const serviceDir of fs
     .readdirSync(path.join(repoRoot, 'apps'), { withFileTypes: true })
@@ -1954,6 +1975,8 @@ function workspaceDependencies(manifest) {
     const lines = dockerignore.split(/\r?\n/).map(line => line.trim())
     assert.ok(lines.includes('**/*.md'), `apps/${serviceDir}/.dockerignore must exclude **/*.md`)
     assert.ok(lines.includes('**/*_test.go'), `apps/${serviceDir}/.dockerignore must exclude **/*_test.go`)
+    assert.ok(lines.includes('bin/'), `apps/${serviceDir}/.dockerignore must exclude bin/`)
+    assert.ok(lines.includes('.turbo/'), `apps/${serviceDir}/.dockerignore must exclude .turbo/`)
   }
 }
 

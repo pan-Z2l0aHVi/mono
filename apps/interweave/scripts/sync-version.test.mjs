@@ -27,6 +27,7 @@ const tokenSites = {
     /assemblyIdentity type="win32" name="com\.greypan\.interweave" version="([^"]+)"/dg
   ],
   'build/windows/info.json': [/"file_version":\s*"([^"]+)"/dg, /"ProductVersion":\s*"([^"]+)"/dg],
+  'build/windows/nsis/wails_tools.nsh': [/^[ \t]*!define[ \t]+INFO_PRODUCTVERSION[ \t]+"([^"]+)"\r?$/dgm],
   'build/linux/nfpm/nfpm.yaml': [/^version:\s*['"]([^'"]+)['"]$/dgm]
 }
 
@@ -129,11 +130,20 @@ try {
     )
   }
 
-  // 幂等：config 已与 package.json 相等时只校验，不得报错也不得改字节。
+  // 幂等：config 已与 package.json 相等且所有产物已对齐时，二次运行不得报错也不得改字节。
   const plistBefore = fs.readFileSync(path.join(fixture, 'build/darwin/Info.plist'), 'utf8')
   assert.equal(runScript(), '', 'a second run must stay silent')
   assert.equal(fs.readFileSync(path.join(fixture, 'build/darwin/Info.plist'), 'utf8'), plistBefore)
   assert.equal(runScript('--check'), '', '--check must pass right after a write')
+
+  // 自愈：config.yml 已与 package.json 相等、但单个派生文件发生漂移时，写路径必须就地修复而非短路报错。
+  const nshPath = path.join(fixture, 'build/windows/nsis/wails_tools.nsh')
+  const configBeforeHeal = fs.readFileSync(path.join(fixture, 'build/config.yml'), 'utf8')
+  fs.writeFileSync(nshPath, fs.readFileSync(nshPath, 'utf8').replace('"0.1.0"', '"0.0.0"'))
+  assert.match(failMessage('--check'), /wails_tools\.nsh/, '--check must detect drifted wails_tools.nsh')
+  assert.equal(runScript(), '', 'write path must heal drifted generated assets even when config.yml matches')
+  assert.equal(fs.readFileSync(path.join(fixture, 'build/config.yml'), 'utf8'), configBeforeHeal)
+  assert.equal(runScript('--check'), '', '--check must pass after healing drifted asset')
 
   // 长度不同的 bump（0.0.0 → 10.0.0）：token 下标若跨 site 复用，这里会写漏或写坏。
   makeFixtureApp('10.0.0')
@@ -142,6 +152,12 @@ try {
     'build/windows/info.json',
     fs.readFileSync(path.join(appRoot, 'build/windows/info.json'), 'utf8'),
     fs.readFileSync(path.join(fixture, 'build/windows/info.json'), 'utf8'),
+    '10.0.0'
+  )
+  assertVersionTokensAreTheOnlyChange(
+    'build/windows/nsis/wails_tools.nsh',
+    fs.readFileSync(path.join(appRoot, 'build/windows/nsis/wails_tools.nsh'), 'utf8'),
+    fs.readFileSync(path.join(fixture, 'build/windows/nsis/wails_tools.nsh'), 'utf8'),
     '10.0.0'
   )
   assertVersionTokensAreTheOnlyChange(
@@ -182,11 +198,7 @@ try {
     '--check must reject a duplicated token site'
   )
 
-  // 写路径本身也要拒绝：把 package.json 推到 config.yml 之前，writer 才会走到产物 site。
-  const fixturePackagePath = path.join(fixture, 'package.json')
-  const fixturePackage = JSON.parse(fs.readFileSync(fixturePackagePath, 'utf8'))
-  fixturePackage.version = '12.0.0'
-  fs.writeFileSync(fixturePackagePath, `${JSON.stringify(fixturePackage, null, 2)}\n`)
+  // 写路径在 config.yml 已匹配时同样会进入产物写回，因此也会拒绝重复 token。
   assert.match(failMessage(), /matched 2 version tokens/, 'the write path must reject a duplicated token site')
 
   // Linux nfpm.yaml 重复顶层 version 键同样必须拒绝。
