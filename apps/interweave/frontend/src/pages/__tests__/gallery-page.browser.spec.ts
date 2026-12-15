@@ -177,7 +177,10 @@ async function mountGallery(runtime: LibraryRuntime, viewport: [number, number] 
 
   const GalleryTestRoot = defineComponent(function GalleryTestRoot() {
     onScopeDispose(useUiStore().bindViewport())
-    return () => h('web-ui-theme', { appearance: 'light' }, [h('web-ui-layout', { headerGlow: true }, [h(RouterView)])])
+    return () =>
+      h('web-ui-theme', { appearance: 'light' }, [
+        h('web-ui-layout', { headerGlow: true, headerGlowOnScroll: true }, [h(RouterView)])
+      ])
   })
   const app = createApp(GalleryTestRoot)
   const pinia = createPinia()
@@ -683,6 +686,31 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     expect(layoutHeader.classList.contains('wui-glow-bottom')).toBe(true)
     expect(getComputedStyle(layoutHeader, '::after').backdropFilter).toContain('blur(8px)')
     expect(layoutHeader.querySelectorAll('.header-glow-layer').length).toBe(0)
+    // 保持紧凑顶部留白，且初始未滚动时 header-glow 保持透明不发白遮挡首行卡片；滚动后渐显、回顶归零
+    const headerBottom = layoutHeader.getBoundingClientRect().bottom
+    const glowOverhang =
+      Number.parseFloat(getComputedStyle(layoutHeader).getPropertyValue('--wui-internal-glow-overhang')) || 44
+    expect(firstCard.getBoundingClientRect().top - headerBottom).toBeLessThan(glowOverhang)
+    expect(Number.parseFloat(getComputedStyle(layoutHeader, '::before').opacity)).toBe(0)
+
+    const tallSpacer = document.createElement('div')
+    tallSpacer.style.height = '1200px'
+    host.querySelector('main')?.append(tallSpacer)
+    try {
+      window.scrollTo(0, 40)
+      await waitFor(
+        () => Number.parseFloat(getComputedStyle(layoutHeader, '::before').opacity) === 1,
+        '滚动后 header-glow 渐显至 1'
+      )
+      window.scrollTo(0, 0)
+      await waitFor(
+        () => Number.parseFloat(getComputedStyle(layoutHeader, '::before').opacity) === 0,
+        '回顶后 header-glow 恢复透明'
+      )
+    } finally {
+      tallSpacer.remove()
+      window.scrollTo(0, 0)
+    }
 
     // 音频卡片播放时右上角常驻展示「当前进度 / 总时长」
     let mockAudioPlayed = false

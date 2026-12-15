@@ -1462,4 +1462,174 @@ describe('WebUiLayout 组件（浏览器）', () => {
       expect(body.classList.contains('no-overlay-transition')).toBe(false)
     })
   })
+
+  describe('header-glow-on-scroll 滚动渐显', () => {
+    function getHeaderGlowOpacity(layout: WebUiLayout): number {
+      const header = query<HTMLElement>(layout.shadowRoot, 'header')
+      return Number.parseFloat(getComputedStyle(header, '::before').opacity)
+    }
+
+    it('未开启 header-glow-on-scroll 时保持默认值 1（向后兼容）', async () => {
+      const layout = createLayout()
+      layout.headerGlow = true
+      await layout.updateComplete
+
+      expect(getHeaderGlowOpacity(layout)).toBe(1)
+    })
+
+    it('顶部静止为 0，滚入 header 下方时单调递增至 1，回顶后归 0', async () => {
+      const layout = createLayout()
+      layout.headerGlow = true
+      layout.headerGlowOnScroll = true
+      await layout.updateComplete
+      await waitForFrame()
+
+      expect(getHeaderGlowOpacity(layout)).toBe(0)
+
+      await scrollWindowTo(8)
+      await pollUntil(
+        () => getHeaderGlowOpacity(layout) > 0 && getHeaderGlowOpacity(layout) < 1,
+        '滚中 opacity 应介于 0 和 1 之间'
+      )
+      const midOpacity = getHeaderGlowOpacity(layout)
+
+      await scrollWindowTo(20)
+      await pollUntil(() => getHeaderGlowOpacity(layout) === 1, '滚动 >=16px 后 opacity 应达到 1')
+      expect(midOpacity).toBeLessThan(1)
+
+      await scrollWindowTo(0)
+      await pollUntil(() => getHeaderGlowOpacity(layout) === 0, '回顶或收缩后 opacity 应归零')
+    })
+
+    it('内容高度收缩使浏览器将 scrollY 夹回 0 时自动归零', async () => {
+      const layout = createLayout()
+      layout.headerGlow = true
+      layout.headerGlowOnScroll = true
+      await layout.updateComplete
+
+      await scrollWindowTo(40)
+      await pollUntil(() => getHeaderGlowOpacity(layout) === 1, '滚动 >=16px 后 opacity 应达到 1')
+
+      const mainEl = layout.querySelector('main')!
+      mainEl.style.height = '120px'
+      await pollUntil(() => getHeaderGlowOpacity(layout) === 0, '回顶或收缩后 opacity 应归零')
+      expect(getHeaderGlowOpacity(layout)).toBe(0)
+    })
+
+    it('局部 overflow-auto 容器可正常驱动，且容器拉高消除滚动后归零', async () => {
+      const container = document.createElement('div')
+      container.style.cssText = 'height: 360px; overflow-y: auto; --wui-layout-viewport-height: 360px;'
+      const layout = document.createElement('web-ui-layout')
+      layout.headerGlow = true
+      layout.headerGlowOnScroll = true
+      layout.innerHTML = `
+        <header slot="header" style="height: 48px">Header</header>
+        <div slot="sidebar" style="height: 100%">Sidebar</div>
+        <main style="height: 600px">Content</main>
+      `
+      container.append(layout)
+      document.body.append(container)
+      await layout.updateComplete
+      await waitForFrame()
+
+      expect(getHeaderGlowOpacity(layout)).toBe(0)
+
+      container.scrollTop = 24
+      await pollUntil(() => getHeaderGlowOpacity(layout) === 1, '滚动 >=16px 后 opacity 应达到 1')
+
+      container.style.height = '900px'
+      container.style.setProperty('--wui-layout-viewport-height', '900px')
+      await pollUntil(() => getHeaderGlowOpacity(layout) === 0, '回顶或收缩后 opacity 应归零')
+    })
+
+    it('document.documentElement 设置 overflow-y: scroll 时仍归一化到 window 响应滚动', async () => {
+      const prevOverflow = document.documentElement.style.overflowY
+      document.documentElement.style.overflowY = 'scroll'
+      try {
+        const layout = createLayout()
+        layout.headerGlow = true
+        layout.headerGlowOnScroll = true
+        await layout.updateComplete
+        await waitForFrame()
+
+        expect(getHeaderGlowOpacity(layout)).toBe(0)
+        await scrollWindowTo(24)
+        await pollUntil(() => getHeaderGlowOpacity(layout) === 1, '滚动 >=16px 后 opacity 应达到 1')
+      } finally {
+        document.documentElement.style.overflowY = prevOverflow
+      }
+    })
+
+    it('存在 slot="banner" 且 header 尚未吸顶重叠时不提前点亮，滚过 banner 后再渐显', async () => {
+      const layout = document.createElement('web-ui-layout')
+      layout.headerGlow = true
+      layout.headerGlowOnScroll = true
+      layout.innerHTML = `
+        <div slot="banner" style="height: 100px">Banner</div>
+        <header slot="header" style="height: 48px">Header</header>
+        <div slot="sidebar" style="height: 100%">Sidebar</div>
+        <main style="height: 2000px">Content</main>
+      `
+      document.body.append(layout)
+      await layout.updateComplete
+      await waitForFrame()
+
+      // 滚到 banner 内（60px < 100px），header 尚未与 main 重叠
+      await scrollWindowTo(60)
+      const headerEl = query<HTMLElement>(layout.shadowRoot, 'header')
+      const mainEl = query<HTMLElement>(layout.shadowRoot, 'main')
+      expect(headerEl.getBoundingClientRect().bottom).toBeLessThanOrEqual(mainEl.getBoundingClientRect().top)
+      expect(getHeaderGlowOpacity(layout)).toBe(0)
+
+      // 越过 banner（100px + 24px）后，main 滚入 header 下方
+      await scrollWindowTo(124)
+      await pollUntil(() => getHeaderGlowOpacity(layout) === 1, '滚动 >=16px 后 opacity 应达到 1')
+    })
+
+    it('动态切换 mobile 与 noSidebar 重建 DOM 后仍保持正确透明度与收缩归零', async () => {
+      const layout = createLayout()
+      layout.headerGlow = true
+      layout.headerGlowOnScroll = true
+      await layout.updateComplete
+
+      await scrollWindowTo(24)
+      await pollUntil(() => getHeaderGlowOpacity(layout) === 1, '滚动 >=16px 后 opacity 应达到 1')
+
+      layout.mobile = true
+      await layout.updateComplete
+      expect(getHeaderGlowOpacity(layout)).toBe(1)
+
+      layout.noSidebar = true
+      await layout.updateComplete
+      expect(getHeaderGlowOpacity(layout)).toBe(1)
+
+      const mainEl = layout.querySelector('main')!
+      mainEl.style.height = '100px'
+      await pollUntil(() => getHeaderGlowOpacity(layout) === 0, '回顶或收缩后 opacity 应归零')
+    })
+
+    it('不向 slotted .wui-glow 元素泄漏透明度控制变量', async () => {
+      const layout = document.createElement('web-ui-layout')
+      layout.headerGlow = true
+      layout.headerGlowOnScroll = true
+      layout.innerHTML = `
+        <div slot="header">
+          <div id="slotted-header-glow" class="wui-glow">Slotted Header Glow</div>
+        </div>
+        <div slot="sidebar" style="height: 100%">Sidebar</div>
+        <main style="height: 2000px">
+          <div id="slotted-main-glow" class="wui-glow">Slotted Main Glow</div>
+        </main>
+      `
+      document.body.append(layout)
+      await layout.updateComplete
+      await waitForFrame()
+
+      expect(getHeaderGlowOpacity(layout)).toBe(0)
+      const headerGlowChild = document.getElementById('slotted-header-glow')!
+      const mainGlowChild = document.getElementById('slotted-main-glow')!
+      expect(Number.parseFloat(getComputedStyle(headerGlowChild, '::before').opacity)).toBe(1)
+      expect(Number.parseFloat(getComputedStyle(mainGlowChild, '::before').opacity)).toBe(1)
+    })
+  })
 })

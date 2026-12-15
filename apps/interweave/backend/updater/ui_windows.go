@@ -72,19 +72,20 @@ var (
 )
 
 type windowsTaskDialogUI struct {
-	mu           sync.Mutex
-	handler      func(UIEvent)
-	latest       UISnapshot
-	rendered     UISnapshot
-	hasSnapshot  bool
-	wantClose    bool
-	running      bool
-	hwnd         uintptr
-	doneCh       chan struct{}
-	callbackPtr  uintptr
-	pinnedBufs   [][]uint16
-	pinnedBytes  [][]byte
-	activeDialog *windowsTaskDialogUI
+	mu            sync.Mutex
+	handler       func(UIEvent)
+	latest        UISnapshot
+	rendered      UISnapshot
+	hasSnapshot   bool
+	wantClose     bool
+	running       bool
+	hwnd          uintptr
+	doneCh        chan struct{}
+	callbackPtr   uintptr
+	pinnedBufs    [][]uint16
+	pinnedBytes   [][]byte
+	progressState taskDialogProgressState
+	activeDialog  *windowsTaskDialogUI
 }
 
 // NewPlatformUI 返回 Windows 原生 TaskDialogIndirect 更新弹窗适配器。
@@ -205,15 +206,15 @@ func (u *windowsTaskDialogUI) runDialogThread() {
 
 func (u *windowsTaskDialogUI) dialogCallback(hwnd uintptr, msg uint32, wParam uintptr, lParam uintptr, refData uintptr) uintptr {
 	switch msg {
-	case tdnDialogConstructed, tdnCreated:
+	case tdnDialogConstructed:
+		u.mu.Lock()
+		u.hwnd = hwnd
+		u.mu.Unlock()
+	case tdnCreated, tdnNavigated:
 		u.mu.Lock()
 		u.hwnd = hwnd
 		snap := u.rendered
-		u.mu.Unlock()
-		u.applyProgressToDialog(hwnd, snap)
-	case tdnNavigated:
-		u.mu.Lock()
-		snap := u.rendered
+		u.progressState.reset()
 		u.mu.Unlock()
 		u.applyProgressToDialog(hwnd, snap)
 	case tdnTimer:
@@ -225,7 +226,7 @@ func (u *windowsTaskDialogUI) dialogCallback(hwnd uintptr, msg uint32, wParam ui
 		}
 		latest := u.latest
 		prev := u.rendered
-		if !u.hasSnapshot || (latest.SessionID == prev.SessionID && latest.State == prev.State && latest.ProgressPercent == prev.ProgressPercent && latest.Message == prev.Message) {
+		if !u.hasSnapshot || (latest.SessionID == prev.SessionID && latest.State == prev.State && latest.Indeterminate == prev.Indeterminate && latest.ProgressPercent == prev.ProgressPercent && latest.Message == prev.Message) {
 			u.mu.Unlock()
 			return 0
 		}
@@ -245,8 +246,10 @@ func (u *windowsTaskDialogUI) dialogCallback(hwnd uintptr, msg uint32, wParam ui
 			runtime.KeepAlive(rawBytes)
 		} else {
 			u.applyProgressToDialog(hwnd, latest)
-			if contentUTF16, err := windows.UTF16PtrFromString(buildWindowsContent(latest)); err == nil {
-				_, _, _ = procSendMessageW.Call(hwnd, uintptr(tdmUpdateElementText), uintptr(tdeContent), uintptr(unsafe.Pointer(contentUTF16)))
+			if buildWindowsContent(latest) != buildWindowsContent(prev) {
+				if contentUTF16, err := windows.UTF16PtrFromString(buildWindowsContent(latest)); err == nil {
+					_, _, _ = procSendMessageW.Call(hwnd, uintptr(tdmUpdateElementText), uintptr(tdeContent), uintptr(unsafe.Pointer(contentUTF16)))
+				}
 			}
 		}
 	case tdnHyperlinkClicked:
@@ -287,17 +290,26 @@ func (u *windowsTaskDialogUI) dialogCallback(hwnd uintptr, msg uint32, wParam ui
 }
 
 func (u *windowsTaskDialogUI) applyProgressToDialog(hwnd uintptr, snap UISnapshot) {
-	if snap.State != StateChecking && snap.State != StateDownloading && snap.State != StateInstalling {
-		return
+	u.mu.Lock()
+	ops := u.progressState.plan(snap)
+	u.mu.Unlock()
+
+	if ops.setMarqueeMode {
+		flag := uintptr(0)
+		if ops.marqueeMode {
+			flag = 1
+		}
+		_, _, _ = procSendMessageW.Call(hwnd, uintptr(tdmSetMarqueeProgressBar), flag, 0)
 	}
-	if snap.Indeterminate {
-		_, _, _ = procSendMessageW.Call(hwnd, uintptr(tdmSetMarqueeProgressBar), 1, 0)
+	if ops.startMarquee {
 		_, _, _ = procSendMessageW.Call(hwnd, uintptr(tdmSetProgressBarMarquee), 1, 30)
-		return
 	}
-	_, _, _ = procSendMessageW.Call(hwnd, uintptr(tdmSetMarqueeProgressBar), 0, 0)
-	_, _, _ = procSendMessageW.Call(hwnd, uintptr(tdmSetProgressBarRange), 0, uintptr(100<<16))
-	_, _, _ = procSendMessageW.Call(hwnd, uintptr(tdmSetProgressBarPos), uintptr(snap.ProgressPercent), 0)
+	if ops.setRange {
+		_, _, _ = procSendMessageW.Call(hwnd, uintptr(tdmSetProgressBarRange), 0, uintptr(100<<16))
+	}
+	if ops.setPos {
+		_, _, _ = procSendMessageW.Call(hwnd, uintptr(tdmSetProgressBarPos), uintptr(ops.pos), 0)
+	}
 }
 
 func (u *windowsTaskDialogUI) emitEvent(kind UIEventKind) {

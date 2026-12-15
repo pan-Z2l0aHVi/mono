@@ -331,6 +331,7 @@ import '@greypan/web-ui/classes.css'
 | `--wui-glow-blur`               | Primary `backdrop-filter` blur radius (outer feather follows at `0.35x`); set `0px` to disable blur       | `8px`                                                              |
 | `--wui-glow-overhang`           | Distance the glow extends outside the host box                                                            | `28px`                                                             |
 | `--wui-glow-fade`               | Total blur fade length in directional mode (should be `>= --wui-glow-overhang`)                           | `56px`                                                             |
+| `--wui-glow-opacity`            | Overall opacity of the glow layer                                                                         | `1`                                                                |
 
 ## Additional exports
 

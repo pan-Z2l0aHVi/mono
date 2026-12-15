@@ -501,6 +501,7 @@ func run() error {
 		QuitApp:      requestAppQuit,
 		Locale:       settingsService.ResolvedLocale,
 	})
+	go updater.CleanupStaleBackup()
 	if rt.AppVersionChanged() {
 		go updaterCtrl.CleanupAllStaleCache()
 	} else {

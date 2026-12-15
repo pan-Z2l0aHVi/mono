@@ -212,6 +212,16 @@ header.wui-glow.wui-glow-bottom {
 header.wui-glow.wui-glow-bottom ::slotted(*) {
   --wui-internal-glow-default-overhang: initial;
   --wui-internal-glow-default-fade: initial;
+  --wui-internal-glow-default-opacity: initial;
+}
+
+:host([header-glow-on-scroll]) header.wui-glow.wui-glow-bottom {
+  --wui-internal-glow-default-opacity: 0;
+}
+
+:host([header-glow-on-scroll]) header.wui-glow.wui-glow-bottom::before,
+:host([header-glow-on-scroll]) header.wui-glow.wui-glow-bottom::after {
+  will-change: opacity;
 }
 
 /*
