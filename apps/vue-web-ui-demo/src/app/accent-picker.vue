@@ -89,7 +89,8 @@ function onGridKeydown(event: KeyboardEvent) {
             width: '16px',
             height: '16px',
             borderRadius: '9999px',
-            backgroundColor: 'var(--wui-color-accent)',
+            border: '4px solid var(--wui-color-accent)',
+            boxSizing: 'border-box',
             flexShrink: '0'
           }"
         />
