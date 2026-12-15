@@ -883,6 +883,7 @@ msgstr "更新标签"
 
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/PreviewMoreMenu.vue
+#: src/components/library/ResourceContextMenuItems.vue
 msgid "系统默认应用"
 msgstr "系统默认应用"
 
@@ -909,6 +910,7 @@ msgstr "打开"
 
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/PreviewMoreMenu.vue
+#: src/components/library/ResourceContextMenuItems.vue
 msgid "拷贝"
 msgstr "拷贝"
 
@@ -1059,6 +1061,7 @@ msgid "暂时无法打开资源库"
 msgstr "暂时无法打开资源库"
 
 #: src/components/library/PreviewMoreMenu.vue
+#: src/components/library/ResourceContextMenuItems.vue
 msgid "打开方式"
 msgstr "打开方式"
 
