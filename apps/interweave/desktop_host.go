@@ -96,6 +96,9 @@ func (h *wailsDesktopHost) ShowWindow() {
 }
 
 func (h *wailsDesktopHost) HideWindow() {
+	if h.webPreviews != nil {
+		h.webPreviews.DestroyOnUI()
+	}
 	if h.windows != nil {
 		h.windows.Hide()
 	}
@@ -103,7 +106,7 @@ func (h *wailsDesktopHost) HideWindow() {
 
 func (h *wailsDesktopHost) DestroyWindow(windowID uint64) {
 	if h.webPreviews != nil {
-		h.webPreviews.Destroy()
+		h.webPreviews.DestroyOnUI()
 	}
 	if h.windows != nil {
 		h.windows.Destroy(windowID)
