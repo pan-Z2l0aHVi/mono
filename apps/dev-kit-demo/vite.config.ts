@@ -71,7 +71,8 @@ export const mdToMetaOptions: MdToMetaOptions[] = [
   }
 ]
 
-const isVerbose = Boolean(process.env.CI || process.env.MONO_VERBOSE_LOGS)
+const isCI = Boolean(process.env.CI)
+const isVerbose = Boolean(isCI || process.env.MONO_VERBOSE_LOGS)
 
 export default defineConfig({
   logLevel: isVerbose ? 'info' : 'warn',
@@ -79,7 +80,17 @@ export default defineConfig({
     tsconfigPaths: true
   },
   optimizeDeps: {
-    include: [...webUiOptimizeDeps, 'pinia']
+    include: [
+      ...webUiOptimizeDeps,
+      'pinia',
+      'vue',
+      'vue-router',
+      '@unhead/vue/client',
+      '@vue/test-utils',
+      'overlayscrollbars',
+      'overlayscrollbars-vue',
+      'wuchale'
+    ]
   },
   build: {
     reportCompressedSize: isVerbose,
@@ -97,6 +108,8 @@ export default defineConfig({
   test: {
     reporters: isVerbose ? ['default'] : ['agent'],
     silent: isVerbose ? false : 'passed-only',
+    maxWorkers: isCI ? 2 : undefined,
+    env: { CI: process.env.CI ?? '' },
     attachmentsDir: '.vitest-attachments',
     projects: [
       {

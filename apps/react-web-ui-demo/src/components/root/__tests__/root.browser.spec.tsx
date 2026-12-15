@@ -222,7 +222,9 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     await act(async () => {
       await userEvent.fill(input, '输入框')
     })
-    await waitFor(() => expect(document.querySelector('web-ui-popover')?.open).toBe(true))
+    const popover = document.querySelector('web-ui-popover')!
+    await waitFor(() => expect(popover.open).toBe(true))
+    await popover.updateComplete
     await act(async () => {
       await userEvent.keyboard('{Enter}')
     })
@@ -236,7 +238,8 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
       await userEvent.keyboard('{Escape}')
     })
     expect(document.activeElement?.tagName).toBe('WEB-UI-INPUT')
-    await waitFor(() => expect(document.querySelector('web-ui-popover')?.open).toBe(false))
+    await waitFor(() => expect(popover.open).toBe(false))
+    await popover.updateComplete
     await act(async () => {
       await userEvent.keyboard('{ArrowDown}')
     })

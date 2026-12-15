@@ -37,6 +37,9 @@ export default defineConfig({
   resolve: {
     tsconfigPaths: true
   },
+  optimizeDeps: {
+    include: ['copy-to-clipboard', 'nanoid', 'msw', 'msw/browser', '@total-typescript/shoehorn']
+  },
   // 浏览器 spec 与 dev server 都走这里的 Vite 插件；构建见 `pack`。
   // testPorts() 通过零配置确定性哈希把本包的测试端口段写进下面的 `test.api`，
   // host 与 strictPort 由它一起给出；分槽与偏移的理由见 docs/agents/build.md 的「浏览器测试端口与本地 HTTPS」。
@@ -69,6 +72,7 @@ export default defineConfig({
   test: {
     reporters: isVerbose ? ['default'] : ['agent'],
     silent: isVerbose ? false : 'passed-only',
+    env: { CI: process.env.CI ?? '' },
     // 仓库把测试证据路径固定为 `.vitest-attachments`（`.gitignore` 与 docs/agents
     // 登记的就是它）；Vitest 5 的默认目录是 `.vitest/attachments`，这里显式钉住。
     attachmentsDir: '.vitest-attachments',

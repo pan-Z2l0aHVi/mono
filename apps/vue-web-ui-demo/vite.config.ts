@@ -40,7 +40,8 @@ export const mdToMetaOptions: MdToMetaOptions[] = [
   }
 ]
 
-const isVerbose = Boolean(process.env.CI || process.env.MONO_VERBOSE_LOGS)
+const isCI = Boolean(process.env.CI)
+const isVerbose = Boolean(isCI || process.env.MONO_VERBOSE_LOGS)
 
 export default defineConfig({
   logLevel: isVerbose ? 'info' : 'warn',
@@ -76,11 +77,23 @@ export default defineConfig({
     // 机制（下面是解释，不是本文件验证过的判据）：重打包让页面同时存在两份 Vue runtime，dev 模式下
     // 冻结的 `EMPTY_OBJ` 两边不是同一个对象，`i.refs === EMPTY_OBJ` 认不出对面那份，转而往对面那份
     // 冻结对象上 `defineProperty`，带模板 ref 的示例整块挂不上。
-    include: ['pinia', ...webUiOptimizeDeps]
+    include: [
+      'pinia',
+      'vue',
+      'vue-router',
+      '@unhead/vue/client',
+      '@vue/test-utils',
+      'overlayscrollbars',
+      'overlayscrollbars-vue',
+      'wuchale',
+      ...webUiOptimizeDeps
+    ]
   },
   test: {
     reporters: isVerbose ? ['default'] : ['agent'],
     silent: isVerbose ? false : 'passed-only',
+    maxWorkers: isCI ? 2 : undefined,
+    env: { CI: process.env.CI ?? '' },
     // Vitest 5 把默认附件目录从 `.vitest-attachments` 改成 `.vitest/attachments`；
     // 仓库在 `.gitignore` 与 docs/agents 里把测试证据路径固定为前者，这里跟着钉住。
     attachmentsDir: '.vitest-attachments',
