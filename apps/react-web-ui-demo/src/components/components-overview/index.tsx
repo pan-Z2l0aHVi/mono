@@ -18,6 +18,7 @@ import {
   lucideBell,
   lucideCheck,
   lucideChevronDown,
+  lucideChevronLeft,
   lucideChevronRight,
   lucideClipboardPaste,
   lucideCopy,
@@ -120,19 +121,16 @@ export function ComponentsOverview() {
         <web-ui-icon icon={lucidePlus}></web-ui-icon>
       </web-ui-button>
       <web-ui-button-group>
-        <web-ui-button>左</web-ui-button>
-        <web-ui-button>中</web-ui-button>
-        <web-ui-button>右</web-ui-button>
+        <web-ui-button icon aria-label="后退">
+          <web-ui-icon icon={lucideChevronLeft}></web-ui-icon>
+        </web-ui-button>
+        <web-ui-button icon aria-label="前进">
+          <web-ui-icon icon={lucideChevronRight}></web-ui-icon>
+        </web-ui-button>
       </web-ui-button-group>
 
-      <web-ui-icon
-        data-overview-component="icon"
-        icon={lucideStar}
-        size={20}
-        className="text-(--wui-color-accent)"
-      ></web-ui-icon>
-      <web-ui-icon icon={lucideHeart} size={20}></web-ui-icon>
-      <web-ui-icon icon={lucideThumbsUp} size={20}></web-ui-icon>
+      <web-ui-icon data-overview-component="icon" icon={lucideThumbsUp} size={20}></web-ui-icon>
+      <web-ui-icon icon={lucideHeart} size={20} className="text-pink-500"></web-ui-icon>
       <web-ui-button
         icon
         variant="ghost"

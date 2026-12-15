@@ -464,18 +464,6 @@ msgid "新增"
 msgstr "新增"
 
 #: src/components/components-overview/index.tsx
-msgid "左"
-msgstr "左"
-
-#: src/components/components-overview/index.tsx
-msgid "中"
-msgstr "中"
-
-#: src/components/components-overview/index.tsx
-msgid "右"
-msgstr "右"
-
-#: src/components/components-overview/index.tsx
 msgid "输入文本"
 msgstr "输入文本"
 
@@ -1032,3 +1020,11 @@ msgstr "打开第 {0} 层"
 #: src/components/components-overview/index.tsx
 msgid "详情面板 · 第 {0} 层"
 msgstr "详情面板 · 第 {0} 层"
+
+#: src/components/components-overview/index.tsx
+msgid "后退"
+msgstr "后退"
+
+#: src/components/components-overview/index.tsx
+msgid "前进"
+msgstr "前进"

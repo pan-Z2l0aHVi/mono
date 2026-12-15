@@ -469,18 +469,6 @@ msgid "新增"
 msgstr "Add"
 
 #: src/pages/components/index.vue
-msgid "左"
-msgstr "Left"
-
-#: src/pages/components/index.vue
-msgid "中"
-msgstr "Center"
-
-#: src/pages/components/index.vue
-msgid "右"
-msgstr "Right"
-
-#: src/pages/components/index.vue
 msgid "输入文本"
 msgstr "Enter text"
 
@@ -919,3 +907,11 @@ msgstr "Maximum stack depth reached (layer 8). Drag or click the backdrop to dis
 #: src/pages/components/index.vue
 msgid "打开第 {0} 层"
 msgstr "Open layer {0}"
+
+#: src/pages/components/index.vue
+msgid "后退"
+msgstr "Back"
+
+#: src/pages/components/index.vue
+msgid "前进"
+msgstr "Forward"
