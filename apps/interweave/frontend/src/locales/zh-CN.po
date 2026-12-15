@@ -32,12 +32,14 @@ msgstr "保存设置失败"
 msgid "导入失败"
 msgstr "导入失败"
 
+#: src/components/gallery/GalleryToolbar.vue
 #: src/components/library/Toolbar.vue
 #: src/components/library/Toolbar.vue
 #: src/components/library/presentation.ts
 msgid "图像"
 msgstr "图像"
 
+#: src/components/gallery/GalleryToolbar.vue
 #: src/components/library/Toolbar.vue
 #: src/components/library/Toolbar.vue
 #: src/components/library/presentation.ts
@@ -83,6 +85,7 @@ msgstr "其他"
 #: src/components/gallery/GalleryToolbar.vue
 #: src/components/gallery/GalleryToolbar.vue
 #: src/components/gallery/GalleryToolbar.vue
+#: src/components/library/ReplaceResourceDialog.vue
 #: src/components/library/ReplaceResourceDialog.vue
 #: src/components/library/Toolbar.vue
 #: src/components/library/Toolbar.vue
@@ -495,7 +498,7 @@ msgstr "主题模式"
 msgid "颜色"
 msgstr "颜色"
 
-#. 0: `${(preset.label)}`
+#. 0: preset.label
 #: src/components/SettingsDialog.vue
 msgid "强调色 {0}"
 msgstr "强调色 {0}"
@@ -533,7 +536,7 @@ msgstr "最大化"
 msgid "关闭"
 msgstr "关闭"
 
-#. 0: `${(progress.done)}`; 1: `${(progress.total)}`
+#. 0: progress.done; 1: progress.total
 #: src/components/SyncFoldersSettings.vue
 msgid "正在同步（{0}/{1}）"
 msgstr "正在同步（{0}/{1}）"
@@ -546,7 +549,7 @@ msgstr "正在同步…"
 msgid "已暂停同步"
 msgstr "已暂停同步"
 
-#. 0: `${(folder.breaker_missing_count)}`
+#. 0: folder.breaker_missing_count
 #: src/components/SyncFoldersSettings.vue
 msgid "检测到大量文件缺失（{0} 项）"
 msgstr "检测到大量文件缺失（{0} 项）"
@@ -555,7 +558,7 @@ msgstr "检测到大量文件缺失（{0} 项）"
 msgid "已降级为定期同步"
 msgstr "已降级为定期同步"
 
-#. 0: `${(folder.synced_count)}`
+#. 0: folder.synced_count
 #: src/components/SyncFoldersSettings.vue
 msgid "已同步 {0} 项"
 msgstr "已同步 {0} 项"
@@ -573,12 +576,12 @@ msgstr "添加同步文件夹"
 msgid "尚未添加同步文件夹"
 msgstr "尚未添加同步文件夹"
 
-#. 0: `${(folderDisplayName(folder.root_path))}`
+#. 0: folderDisplayName(folder.root_path)
 #: src/components/SyncFoldersSettings.vue
 msgid "管理 {0} 过滤规则"
 msgstr "管理 {0} 过滤规则"
 
-#. 0: `${(folderDisplayName(folder.root_path))}`
+#. 0: folderDisplayName(folder.root_path)
 #: src/components/SyncFoldersSettings.vue
 msgid "启用同步 {0}"
 msgstr "启用同步 {0}"
@@ -627,8 +630,10 @@ msgstr "开始同步"
 msgid "过滤规则"
 msgstr "过滤规则"
 
-#. 0: `${(item.pattern)}`
-#. 0: `${(item.pattern)}`
+#. 0: item.pattern
+#. 0: item.pattern
+#. 0: renderedRemovingExclusion.pattern
+#: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 #: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 #: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 msgid "规则：{0}"
@@ -665,10 +670,10 @@ msgstr "同时移除此目录自动导入且未编辑的资源"
 msgid "移除"
 msgstr "移除"
 
-#. 0: `${(props.totalCount)}`
-#. 0: `${(props.queue.length)}`
-#. 0: `${(count)}`
-#. 0: `${(total)}`
+#. 0: props.totalCount
+#. 0: props.queue.length
+#. 0: count
+#. 0: total
 #: src/components/gallery/GalleryAdvancedFilterDrawer.vue
 #: src/components/library/AddDialog.vue
 #: src/components/library/RestoreDialog.vue
@@ -734,16 +739,16 @@ msgstr "选择文件夹"
 msgid "待导入"
 msgstr "待导入"
 
-#. 0: `${(title)}`
-#. 0: `${(resource.title)}`
-#. 0: `${(item.resourceTitle)}`
+#. 0: title
+#. 0: resource.title
+#. 0: item.resourceTitle
 #: src/components/library/QueueResourceItem.vue
 #: src/components/library/ResourceRow.vue
 #: src/components/library/RestoreRow.vue
 msgid "预览 {0}"
 msgstr "预览 {0}"
 
-#. 0: `${(title)}`
+#. 0: title
 #: src/components/library/QueueResourceItem.vue
 msgid "修改 {0} 的名称"
 msgstr "修改 {0} 的名称"
@@ -811,11 +816,11 @@ msgstr "已复制"
 msgid "复制路径"
 msgstr "复制路径"
 
-#. 0: `${(itemSource.location)}`
-#. 0: `${(item.location)}`
-#. 0: `${(match.location)}`
-#. 0: `${(singleItem.old_location)}`
-#. 0: `${(singleItem.new_location)}`
+#. 0: itemSource.location
+#. 0: item.location
+#. 0: match.location
+#. 0: singleItem.old_location
+#. 0: singleItem.new_location
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/DuplicateConfirmDialog.vue
 #: src/components/library/DuplicateConfirmDialog.vue
@@ -824,11 +829,11 @@ msgstr "复制路径"
 msgid "已复制 {0}"
 msgstr "已复制 {0}"
 
-#. 0: `${(itemSource.location)}`
-#. 0: `${(item.location)}`
-#. 0: `${(match.location)}`
-#. 0: `${(singleItem.old_location)}`
-#. 0: `${(singleItem.new_location)}`
+#. 0: itemSource.location
+#. 0: item.location
+#. 0: match.location
+#. 0: singleItem.old_location
+#. 0: singleItem.new_location
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/DuplicateConfirmDialog.vue
 #: src/components/library/DuplicateConfirmDialog.vue
@@ -880,6 +885,7 @@ msgstr "更新标签"
 
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/PreviewMoreMenu.vue
+#: src/components/library/ResourceContextMenuItems.vue
 msgid "系统默认应用"
 msgstr "系统默认应用"
 
@@ -888,8 +894,8 @@ msgstr "系统默认应用"
 msgid "资源详情"
 msgstr "资源详情"
 
-#. 0: `${(renderedResource.title)}`
-#. 0: `${(resource.title)}`
+#. 0: renderedResource.title
+#. 0: resource.title
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/ResourceRow.vue
 msgid "修改 {0} 的标题"
@@ -906,6 +912,7 @@ msgstr "打开"
 
 #: src/components/library/DetailDrawer.vue
 #: src/components/library/PreviewMoreMenu.vue
+#: src/components/library/ResourceContextMenuItems.vue
 msgid "拷贝"
 msgstr "拷贝"
 
@@ -1056,6 +1063,7 @@ msgid "暂时无法打开资源库"
 msgstr "暂时无法打开资源库"
 
 #: src/components/library/PreviewMoreMenu.vue
+#: src/components/library/ResourceContextMenuItems.vue
 msgid "打开方式"
 msgstr "打开方式"
 
@@ -1087,12 +1095,12 @@ msgstr "删除"
 msgid " 个来源"
 msgstr " 个来源"
 
-#. 0: `${(resource.title)}`
+#. 0: resource.title
 #: src/components/library/ResourceRow.vue
 msgid "选择「{0}」"
 msgstr "选择「{0}」"
 
-#. 0: `${(props.name)}`
+#. 0: props.name
 #: src/components/library/ResourceTag.vue
 msgid "移除标签 {0}"
 msgstr "移除标签 {0}"
@@ -1109,7 +1117,7 @@ msgstr "粘贴一段文字即可提取其中的全部链接，每行一条也可
 msgid "https://example.com/page 或其他包含链接的文字"
 msgstr "https://example.com/page 或其他包含链接的文字"
 
-#. 0: `${(candidates.value.length)}`
+#. 0: candidates.value.length
 #: src/components/library/ResourceLinkDialog.vue
 msgid "添加 {0} 条链接"
 msgstr "添加 {0} 条链接"
@@ -1126,7 +1134,7 @@ msgstr "更新链接"
 msgid "识别到 1 条链接"
 msgstr "识别到 1 条链接"
 
-#. 0: `${(candidates.value.length)}`
+#. 0: candidates.value.length
 #: src/components/library/ResourceLinkDialog.vue
 msgid "识别到 {0} 条链接"
 msgstr "识别到 {0} 条链接"
@@ -1135,12 +1143,12 @@ msgstr "识别到 {0} 条链接"
 msgid " · 已去重 1 条"
 msgstr " · 已去重 1 条"
 
-#. 0: `${(duplicates.value)}`
+#. 0: duplicates.value
 #: src/components/library/ResourceLinkDialog.vue
 msgid " · 已去重 {0} 条"
 msgstr " · 已去重 {0} 条"
 
-#. 0: `${(invalid.value.length)}`
+#. 0: invalid.value.length
 #: src/components/library/ResourceLinkDialog.vue
 msgid " · {0} 条无法识别"
 msgstr " · {0} 条无法识别"
@@ -1162,7 +1170,7 @@ msgstr "新链接"
 msgid "粘贴链接"
 msgstr "粘贴链接"
 
-#. 0: `${(item.url)}`
+#. 0: item.url
 #: src/components/library/ResourceLinkDialog.vue
 msgid "移除 {0}"
 msgstr "移除 {0}"
@@ -1184,12 +1192,12 @@ msgstr "原链接："
 msgid "原位置："
 msgstr "原位置："
 
-#. 0: `${(props.candidateCount)}`
+#. 0: props.candidateCount
 #: src/components/library/RestoreRow.vue
 msgid "共 {0} 个候选，选择文件"
 msgstr "共 {0} 个候选，选择文件"
 
-#. 0: `${(props.candidateCount)}`
+#. 0: props.candidateCount
 #: src/components/library/RestoreRow.vue
 msgid "共 {0} 个候选，切换文件"
 msgstr "共 {0} 个候选，切换文件"
@@ -1202,12 +1210,12 @@ msgstr "手动选取"
 msgid "撤回"
 msgstr "撤回"
 
-#. 0: `${(props.item.resourceTitle)}`
+#. 0: props.item.resourceTitle
 #: src/components/library/RestoreRow.vue
 msgid "手动选择 {0}"
 msgstr "手动选择 {0}"
 
-#. 0: `${(props.item.resourceTitle)}`
+#. 0: props.item.resourceTitle
 #: src/components/library/RestoreRow.vue
 msgid "撤回 {0}"
 msgstr "撤回 {0}"
@@ -1233,7 +1241,7 @@ msgstr "停止扫描"
 msgid "选择要查找的位置，包含其中所有子文件夹"
 msgstr "选择要查找的位置，包含其中所有子文件夹"
 
-#. 0: `${(otherUnavailableFiles.value.length)}`
+#. 0: otherUnavailableFiles.value.length
 #: src/components/library/RestoreDialog.vue
 msgid "同时查找其他 {0} 条失效文件"
 msgstr "同时查找其他 {0} 条失效文件"
@@ -1356,12 +1364,12 @@ msgstr "已设为桌面壁纸"
 msgid "无法设置桌面壁纸，请稍后重试"
 msgstr "无法设置桌面壁纸，请稍后重试"
 
-#. 0: `${(resource.title)}`
+#. 0: resource.title
 #: src/pages/library/index.vue
 msgid "删除「{0}」后无法恢复。"
 msgstr "删除「{0}」后无法恢复。"
 
-#. 0: `${(ids.length)}`
+#. 0: ids.length
 #: src/pages/library/index.vue
 msgid "删除选中的 {0} 个资源后无法恢复。"
 msgstr "删除选中的 {0} 个资源后无法恢复。"
@@ -1448,16 +1456,19 @@ msgstr "按标签筛选"
 msgid "排序"
 msgstr "排序"
 
+#: src/components/gallery/GalleryToolbar.vue
 #: src/components/library/Toolbar.vue
 #: src/components/library/Toolbar.vue
 msgid "导入时间"
 msgstr "导入时间"
 
+#: src/components/gallery/GalleryToolbar.vue
 #: src/components/library/Toolbar.vue
 #: src/components/library/Toolbar.vue
 msgid "更新时间"
 msgstr "更新时间"
 
+#: src/components/gallery/GalleryToolbar.vue
 #: src/components/library/Toolbar.vue
 #: src/components/library/Toolbar.vue
 msgid "名称"
@@ -1579,12 +1590,12 @@ msgstr "同步文件夹操作"
 msgid "通用"
 msgstr "通用"
 
-#. 0: `${(focusedStar.value.resourceCount)}`
+#. 0: focusedStar.value.resourceCount
 #: src/components/map/MapCanvas.vue
 msgid "查看 {0} 项资源"
 msgstr "查看 {0} 项资源"
 
-#. 0: `${(focusedGravityLink.value.weight)}`
+#. 0: focusedGravityLink.value.weight
 #: src/components/map/MapCanvas.vue
 msgid "查看 {0} 项共同资源"
 msgstr "查看 {0} 项共同资源"
@@ -1614,12 +1625,12 @@ msgstr "图谱关联资源列表"
 msgid "加载资源列表失败"
 msgstr "加载资源列表失败"
 
-#. 0: `${(deleteTarget.title)}`
+#. 0: deleteTarget.title
 #: src/pages/map/index.vue
 msgid "确定删除「{0}」吗？此操作无法撤销。"
 msgstr "确定删除「{0}」吗？此操作无法撤销。"
 
-#. 0: `${(res.skipped_outside_count)}`
+#. 0: res.skipped_outside_count
 #: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 msgid "已跳过 {0} 项不在当前同步文件夹内的路径"
 msgstr "已跳过 {0} 项不在当前同步文件夹内的路径"
@@ -1640,7 +1651,7 @@ msgstr "选择要排除的文件"
 msgid "过滤规则分区"
 msgstr "过滤规则分区"
 
-#. 0: `${(item.pattern)}`
+#. 0: item.pattern
 #: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 msgid "移除排除项 {0}"
 msgstr "移除排除项 {0}"
@@ -1687,7 +1698,7 @@ msgstr "移除排除项"
 msgid "移除后，「{0}」将重新参与自动同步。"
 msgstr "移除后，「{0}」将重新参与自动同步。"
 
-#. 0: `${(defaultOpenWithName.value)}`
+#. 0: defaultOpenWithName.value
 #: src/components/library/PreviewDrawer.vue
 msgid "使用 {0} 打开"
 msgstr "使用 {0} 打开"
@@ -1700,7 +1711,7 @@ msgstr "在系统默认应用中打开"
 msgid "更多操作"
 msgstr "更多操作"
 
-#. 0: `${(res.skipped_missing_count)}`
+#. 0: res.skipped_missing_count
 #: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 msgid "已跳过 {0} 项不存在或无法读取的路径"
 msgstr "已跳过 {0} 项不存在或无法读取的路径"
@@ -1713,7 +1724,7 @@ msgstr "共同资源"
 msgid "关联资源"
 msgstr "关联资源"
 
-#. 0: `${(folderDisplayName(folder.root_path))}`
+#. 0: folderDisplayName(folder.root_path)
 #: src/components/SyncFoldersSettings.vue
 msgid "移除不可用的同步文件夹 {0}"
 msgstr "移除不可用的同步文件夹 {0}"
@@ -1722,12 +1733,12 @@ msgstr "移除不可用的同步文件夹 {0}"
 msgid "移除此文件夹"
 msgstr "移除此文件夹"
 
-#. 0: `${(activePrompts.length)}`
+#. 0: activePrompts.length
 #: src/components/library/DuplicateConfirmDialog.vue
 msgid "资源库中已有 {0} 个重复项"
 msgstr "资源库中已有 {0} 个重复项"
 
-#. 0: `${(activeItems.length)}`
+#. 0: activeItems.length
 #: src/components/library/FileMovedConfirmDialog.vue
 msgid "{0} 个原文件已移动"
 msgstr "{0} 个原文件已移动"
@@ -1753,7 +1764,7 @@ msgstr "新路径"
 msgid "以下资源的原文件位置已变更。确认更新后将继续保持可用，未更新的条目将立即失效。"
 msgstr "以下资源的原文件位置已变更。确认更新后将继续保持可用，未更新的条目将立即失效。"
 
-#. 0: `${(item.resource_title)}`
+#. 0: item.resource_title
 #: src/components/library/FileMovedConfirmDialog.vue
 msgid "更新 {0} 的原文件路径"
 msgstr "更新 {0} 的原文件路径"
@@ -1762,7 +1773,7 @@ msgstr "更新 {0} 的原文件路径"
 msgid "全部取消"
 msgstr "全部取消"
 
-#. 0: `${(selectedCount)}`
+#. 0: selectedCount
 #: src/components/library/FileMovedConfirmDialog.vue
 msgid "更新路径 ({0})"
 msgstr "更新路径 ({0})"
@@ -1812,7 +1823,7 @@ msgstr "前往资源库导入"
 msgid "排除列表"
 msgstr "排除列表"
 
-#. 0: `${(deletedFileExclusions.length)}`
+#. 0: deletedFileExclusions.length
 #: src/components/sync-folders/SyncFoldersExclusionsDialog.vue
 msgid "已移除（{0}）"
 msgstr "已移除（{0}）"
@@ -1924,12 +1935,12 @@ msgstr "加载星系图谱失败"
 msgid "相册"
 msgstr "相册"
 
-#. 0: `${(title)}`
+#. 0: title
 #: src/components/gallery/GalleryCardAudioControls.vue
 msgid "暂停 {0}"
 msgstr "暂停 {0}"
 
-#. 0: `${(title)}`
+#. 0: title
 #: src/components/gallery/GalleryCardAudioControls.vue
 msgid "播放 {0}"
 msgstr "播放 {0}"
@@ -1941,6 +1952,7 @@ msgstr "选中的文件或文件夹将跳过自动同步，不会删除本地文
 #: src/components/gallery/GalleryToolbar.vue
 #: src/components/gallery/GalleryToolbar.vue
 #: src/components/gallery/GalleryToolbar.vue
+#: src/components/library/ReplaceResourceDialog.vue
 #: src/components/library/ReplaceResourceDialog.vue
 #: src/components/library/Toolbar.vue
 #: src/components/library/Toolbar.vue
@@ -1999,14 +2011,14 @@ msgstr "高级筛选{0}"
 msgid "仅未打标"
 msgstr "仅未打标"
 
-#. 0: `${(tag)}`
+#. 0: tag
 #. 0: tag
 #: src/components/gallery/GalleryToolbar.vue
 #: src/components/gallery/GalleryToolbar.vue
 msgid "包含 #{0}"
 msgstr "包含 #{0}"
 
-#. 0: `${(tag)}`
+#. 0: tag
 #. 0: tag
 #: src/components/gallery/GalleryToolbar.vue
 #: src/components/gallery/GalleryToolbar.vue
@@ -2018,7 +2030,7 @@ msgstr "排除 #{0}"
 msgid "来源: {0}"
 msgstr "来源: {0}"
 
-#. 0: `${(searchQuery.trim())}`
+#. 0: searchQuery.trim()
 #. 0: searchQuery.trim()
 #: src/components/gallery/GalleryToolbar.vue
 #: src/components/gallery/GalleryToolbar.vue
@@ -2074,7 +2086,7 @@ msgstr "共享"
 msgid "未找到匹配的标签或资源"
 msgstr "未找到匹配的标签或资源"
 
-#. 0: `${(resource.title)}`
+#. 0: resource.title
 #: src/pages/gallery/index.vue
 msgid "移除「{0}」？"
 msgstr "移除「{0}」？"
@@ -2088,7 +2100,7 @@ msgstr "正在移除…"
 msgid "仅从资源库移除记录，不会删除本地原文件。"
 msgstr "仅从资源库移除记录，不会删除本地原文件。"
 
-#. 0: `${(targets.length)}`
+#. 0: targets.length
 #: src/pages/gallery/index.vue
 msgid "移除选中的 {0} 项媒体？"
 msgstr "移除选中的 {0} 项媒体？"
@@ -2217,42 +2229,42 @@ msgstr "当前来源地址为空，请先更换资源"
 msgid "该位置已被资源库中的其他资源占用"
 msgstr "该位置已被资源库中的其他资源占用"
 
-#. 0: `${(conflictCount)}`
+#. 0: conflictCount
 #: src/components/AppLayout.vue
 msgid "有 {0} 项移动后的目标路径已被其他资源占用，已跳过更新"
 msgstr "有 {0} 项移动后的目标路径已被其他资源占用，已跳过更新"
 
-#. 0: `${(failedCount)}`
+#. 0: failedCount
 #: src/components/AppLayout.vue
 msgid "有 {0} 项原文件路径更新失败"
 msgstr "有 {0} 项原文件路径更新失败"
 
-#. 0: `${(props.includeTags.length)}`
+#. 0: props.includeTags.length
 #: src/components/gallery/GalleryAdvancedFilterDrawer.vue
 msgid "包含 {0}"
 msgstr "包含 {0}"
 
-#. 0: `${(props.excludeTags.length)}`
+#. 0: props.excludeTags.length
 #: src/components/gallery/GalleryAdvancedFilterDrawer.vue
 msgid "排除 {0}"
 msgstr "排除 {0}"
 
-#. 0: `${(props.matchedCount)}`; 1: `${(props.totalCount)}`
+#. 0: props.matchedCount; 1: props.totalCount
 #: src/components/gallery/GalleryAdvancedFilterDrawer.vue
 msgid "{0} / {1} 项"
 msgstr "{0} / {1} 项"
 
-#. 0: `${(tag)}`
+#. 0: tag
 #: src/components/gallery/GalleryAdvancedFilterDrawer.vue
 msgid "标签 {0}（已包含）"
 msgstr "标签 {0}（已包含）"
 
-#. 0: `${(tag)}`
+#. 0: tag
 #: src/components/gallery/GalleryAdvancedFilterDrawer.vue
 msgid "标签 {0}（已排除）"
 msgstr "标签 {0}（已排除）"
 
-#. 0: `${(tag)}`
+#. 0: tag
 #: src/components/gallery/GalleryAdvancedFilterDrawer.vue
 msgid "标签 {0}（未选中）"
 msgstr "标签 {0}（未选中）"
@@ -2266,6 +2278,7 @@ msgid "来源筛选"
 msgstr "来源筛选"
 
 #: src/components/gallery/GalleryAdvancedFilterDrawer.vue
+#: src/components/gallery/GalleryToolbar.vue
 msgid "全部"
 msgstr "全部"
 
@@ -2323,7 +2336,7 @@ msgstr "切换上方「包含 / 排除」后点选标签"
 msgid "右键点击标签可快速切换排除"
 msgstr "右键点击标签可快速切换排除"
 
-#. 0: `${(selectedFormats.length)}`
+#. 0: selectedFormats.length
 #: src/components/gallery/GalleryAdvancedFilterDrawer.vue
 msgid "已选 {0}"
 msgstr "已选 {0}"
@@ -2406,8 +2419,8 @@ msgstr "仍要接管"
 msgid "下载中"
 msgstr "下载中"
 
-#. 0: `${(resource.title)}`
-#. 0: `${(resource.title)}`
+#. 0: resource.title
+#. 0: resource.title
 #: src/components/gallery/GalleryCard.vue
 #: src/components/library/ResourceRow.vue
 msgid "正在下载 {0}"
@@ -2433,7 +2446,7 @@ msgstr "复制文件路径"
 msgid "重新指定本地文件或网络链接。原有名称、标签、备注及图谱关联均会保留，可按需一并调整。"
 msgstr "重新指定本地文件或网络链接。原有名称、标签、备注及图谱关联均会保留，可按需一并调整。"
 
-#. 0: `${(title)}`
+#. 0: title
 #: src/components/library/ReplaceResourceDialog.vue
 msgid "为「{0}」重新指定本地文件或网络链接。原有名称、标签、备注及图谱关联均会保留，可按需一并调整。"
 msgstr "为「{0}」重新指定本地文件或网络链接。原有名称、标签、备注及图谱关联均会保留，可按需一并调整。"
@@ -2520,3 +2533,21 @@ msgstr "从剪贴板粘贴"
 #: src/components/library/QueueResourceItem.vue
 msgid "移除待导入资源"
 msgstr "移除待导入资源"
+
+#: src/components/gallery/GalleryToolbar.vue
+msgid "音频"
+msgstr "音频"
+
+#: src/components/gallery/GalleryToolbar.vue
+msgid "文件大小"
+msgstr "文件大小"
+
+#. 0: estimatedImportCount
+#: src/components/sync-folders/SyncFoldersPreAddDialog.vue
+msgid "该目录包含较多文件，预计将同步 <0>{0}</0> 个文件。你可以在开始前先排除不需要的子目录。"
+msgstr "该目录包含较多文件，预计将同步 <0>{0}</0> 个文件。你可以在开始前先排除不需要的子目录。"
+
+#. 0: estimatedImportCount
+#: src/components/sync-folders/SyncFoldersPreAddDialog.vue
+msgid "该目录包含较多文件，预计将同步 <0>{0}</0> 个文件，确认后将开始同步。"
+msgstr "该目录包含较多文件，预计将同步 <0>{0}</0> 个文件，确认后将开始同步。"
