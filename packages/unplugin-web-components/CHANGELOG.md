@@ -1,5 +1,16 @@
 # @greypan/unplugin-web-components
 
+## 1.6.0
+
+### Minor Changes
+
+- a670267: Export `./package.json` subpath, declare semver `peerDependencies` (`vite: >=5.0.0`, `webpack: ^5.0.0`) instead of workspace catalog aliases, switch internal `@greypan/js-kit` dependency to a caret range (`workspace:^`), include the MIT `LICENSE` file in published tarballs, and update README install commands and Vite examples.
+
+### Patch Changes
+
+- Updated dependencies [a670267]
+  - @greypan/js-kit@5.1.0
+
 ## 1.5.5
 
 ### Patch Changes

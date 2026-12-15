@@ -1,5 +1,11 @@
 # @greypan/js-kit
 
+## 5.1.0
+
+### Minor Changes
+
+- a670267: Add explicit `./utility-types` type-only export and `./package.json` subpath export, and include the MIT `LICENSE` file in published tarballs.
+
 ## 5.0.0
 
 ### Major Changes

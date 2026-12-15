@@ -1,5 +1,22 @@
 # @greypan/codeblock-sandbox
 
+## 2.1.0
+
+### Minor Changes
+
+- a670267: Export `./package.json` subpath, declare semver `peerDependencies` (`lit: ^3.0.0`, `vite: >=5.0.0`) instead of workspace catalog aliases, switch internal dependencies to caret ranges (`workspace:^`), narrow `sideEffects` to `["./dist/client.mjs"]`, include the MIT `LICENSE` file in published tarballs, and document `lit` installation in READMEs.
+
+### Patch Changes
+
+- Updated dependencies [a670267]
+- Updated dependencies [d7a2a9d]
+- Updated dependencies [42e2af0]
+- Updated dependencies [42e2af0]
+- Updated dependencies [aaa0ae8]
+- Updated dependencies [a670267]
+  - @greypan/js-kit@5.1.0
+  - @greypan/web-ui@16.6.0
+
 ## 2.0.1
 
 ### Patch Changes
