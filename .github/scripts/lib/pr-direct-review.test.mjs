@@ -28,6 +28,7 @@ import {
   buildDirectReviewPacket,
   callResponsesApi,
   classifyDirectPathRisk,
+  downgradeEffort,
   executeContextRequests,
   extractResponseText,
   isExcludedGeneratedPath,
@@ -945,7 +946,12 @@ const jsonResponse = (payload, status = 200) => ({
   })
   assert.equal(sentBody.stream, true, 'callResponsesApi must enable stream=true by default')
   assert.equal(streamResult.text, '{"ok":true}')
-  assert.deepEqual(streamResult.usage, { input_tokens: 500, output_tokens: 120, total_tokens: 620 })
+  assert.deepEqual(streamResult.usage, {
+    input_tokens: 500,
+    output_tokens: 120,
+    total_tokens: 620,
+    cached_tokens: null
+  })
   assert.ok(progressHits.some(item => item.reasoningChars > 0 && item.outputChars === 0))
   assert.ok(progressHits.some(item => item.outputChars > 0))
 
@@ -1303,7 +1309,12 @@ const jsonResponse = (payload, status = 200) => ({
   assert.equal(chatSent.reasoning_effort, 'high')
   assert.deepEqual(chatSent.stream_options, { include_usage: true })
   assert.equal(chatSseResult.text, '{"ok":true}')
-  assert.deepEqual(chatSseResult.usage, { input_tokens: 420, output_tokens: 80, total_tokens: 500 })
+  assert.deepEqual(chatSseResult.usage, {
+    input_tokens: 420,
+    output_tokens: 80,
+    total_tokens: 500,
+    cached_tokens: null
+  })
   assert.ok(chatProgress.some(item => item.reasoningChars > 0))
   assert.ok(chatProgress.some(item => item.outputChars > 0))
 
@@ -2472,6 +2483,444 @@ const jsonResponse = (payload, status = 200) => ({
   assert.equal(turn1WithAdvisory.kind, 'reviewed')
   assert.equal(turn1WithAdvisory.runtime.advisory_count, 2)
   assert.equal(JSON.parse(turn1WithAdvisory.rawOutput).advisory.length, 2)
+}
+
+// ── P0.1 / P0.2 / P1.1: 600s 总超时降档 + 逐 Turn 可观测性 + 基础设施路径提权 ──
+{
+  // P0.1: downgradeEffort 单调阶梯（max -> high -> medium，其余保持原值）
+  assert.equal(downgradeEffort('max'), 'high')
+  assert.equal(downgradeEffort('MAX'), 'high')
+  assert.equal(downgradeEffort(' high '), 'medium')
+  assert.equal(downgradeEffort('medium'), 'medium')
+  assert.equal(downgradeEffort('low'), 'low')
+  assert.equal(downgradeEffort('custom'), 'custom')
+  assert.equal(downgradeEffort(''), '')
+  assert.equal(downgradeEffort(undefined), '')
+
+  const waitForAbort = signal =>
+    new Promise((_resolve, reject) => {
+      const keepAlive = setTimeout(() => {}, 10_000)
+      const onAbort = () => {
+        clearTimeout(keepAlive)
+        reject(signal.reason)
+      }
+      if (signal.aborted) {
+        onAbort()
+        return
+      }
+      signal.addEventListener('abort', onAbort, { once: true })
+    })
+
+  // P0.1: non-SSE response.text() 总超时携带 timeoutKind='total'
+  await assert.rejects(
+    () =>
+      callResponsesApi({
+        endpoint: 'https://api.deepseek.com',
+        apiKey: 'sk-text-timeout',
+        model: 'deepseek-flash',
+        effort: 'high',
+        input: [{ role: 'user', content: 'review' }],
+        schemaName: 'test_text_timeout',
+        schema: finalSchema,
+        timeoutMs: 35,
+        idleTimeoutMs: 5_000,
+        fetchImpl: async (_url, init) => ({
+          ok: true,
+          status: 200,
+          headers: { get: name => (name.toLowerCase() === 'content-type' ? 'application/json' : null) },
+          text: () => waitForAbort(init.signal)
+        })
+      }),
+    err => err.retryable === true && err.timeoutKind === 'total'
+  )
+
+  const sampleFile = 'packages/web-ui/src/button.ts'
+  const baseRunArgs = {
+    range: {
+      baseSha,
+      headSha,
+      mergeBaseSha: baseSha,
+      diff: makeDiff(sampleFile, ['+export const downgraded = 1']),
+      changedPaths: [sampleFile]
+    },
+    scope: {
+      base_sha: baseSha,
+      head_sha: headSha,
+      merge_base_sha: baseSha,
+      empty_diff: false,
+      changed_paths: [sampleFile]
+    },
+    promptText: directPrompt,
+    turn1Schema,
+    finalSchema,
+    helpers: sharedHelpers,
+    sleepImpl: async () => {}
+  }
+
+  // P0.1: fetchImpl 总超时（timeoutKind='total'）触发 high -> medium 降档，且不注入伪造 assistant 占位消息
+  const totalTimeoutBodies = []
+  const totalTimeoutLogs = []
+  const totalTimeoutRes = await runDirectReview({
+    ...baseRunArgs,
+    env: {
+      PR_REVIEW_API_KEY: 'sk-total-timeout',
+      PR_REVIEW_ENDPOINT: 'https://api.deepseek.com',
+      PR_REVIEW_MODEL: 'deepseek-flash',
+      PR_REVIEW_EFFORT: 'high'
+    },
+    limits: { httpTimeoutMs: 35, streamIdleTimeoutMs: 5_000, retryBackoffMs: 0 },
+    log: line => totalTimeoutLogs.push(line),
+    fetchImpl: async (_url, init) => {
+      const body = JSON.parse(init.body)
+      totalTimeoutBodies.push(body)
+      if (totalTimeoutBodies.length === 1) {
+        return waitForAbort(init.signal)
+      }
+      return jsonResponse({
+        status: 'completed',
+        output_text: JSON.stringify({
+          action: 'final',
+          context_requests: [],
+          findings: [],
+          coverage: { inspected: [sampleFile], uncovered: [] },
+          prior_resolutions: [],
+          summary: 'ok after total timeout downgrade'
+        }),
+        usage: {
+          input_tokens: 1000,
+          output_tokens: 100,
+          total_tokens: 1100,
+          input_tokens_details: { cached_tokens: 400 }
+        }
+      })
+    }
+  })
+  assert.equal(totalTimeoutRes.kind, 'reviewed')
+  assert.equal(totalTimeoutBodies.length, 2)
+  assert.equal(totalTimeoutBodies[0].reasoning.effort, 'high')
+  assert.equal(totalTimeoutBodies[1].reasoning.effort, 'medium')
+  assert.equal(
+    totalTimeoutBodies[1].input.length,
+    totalTimeoutBodies[0].input.length,
+    'total timeout retry must not inject a fake assistant placeholder message'
+  )
+  assert.equal(totalTimeoutRes.runtime.effort_downgraded, 1)
+  assert.equal(totalTimeoutRes.runtime.retry_count, 1)
+  assert.equal(totalTimeoutRes.runtime.cached_tokens, 400)
+  assert.equal(totalTimeoutRes.runtime.turn2_duration_ms, 0)
+  assert.equal(totalTimeoutRes.runtime.turn2_input_tokens, null)
+  assert.equal(totalTimeoutRes.runtime.turn2_cached_tokens, null)
+  assert.ok(totalTimeoutLogs.some(line => line.includes('total-timeout->effort=medium')))
+  assert.ok(totalTimeoutLogs.some(line => line.includes('effort=medium, input=1000, cached=400, tokens=1100')))
+
+  // P0.1: idle 超时（120s）不降档，保持原 effort 且 effort_downgraded=0
+  const idleTimeoutBodies = []
+  const idleTimeoutLogs = []
+  const idleTimeoutRes = await runDirectReview({
+    ...baseRunArgs,
+    env: {
+      PR_REVIEW_API_KEY: 'sk-idle-timeout',
+      PR_REVIEW_ENDPOINT: 'https://api.deepseek.com',
+      PR_REVIEW_MODEL: 'deepseek-flash',
+      PR_REVIEW_EFFORT: 'high'
+    },
+    limits: { httpTimeoutMs: 5_000, streamIdleTimeoutMs: 35, retryBackoffMs: 0 },
+    log: line => idleTimeoutLogs.push(line),
+    fetchImpl: async (_url, init) => {
+      const body = JSON.parse(init.body)
+      idleTimeoutBodies.push(body)
+      if (idleTimeoutBodies.length === 1) {
+        return waitForAbort(init.signal)
+      }
+      return jsonResponse({
+        status: 'completed',
+        output_text: JSON.stringify({
+          action: 'final',
+          context_requests: [],
+          findings: [],
+          coverage: { inspected: [sampleFile], uncovered: [] },
+          prior_resolutions: [],
+          summary: 'ok after idle timeout'
+        }),
+        usage: { input_tokens: 500, output_tokens: 50, total_tokens: 550 }
+      })
+    }
+  })
+  assert.equal(idleTimeoutRes.kind, 'reviewed')
+  assert.equal(idleTimeoutBodies[0].reasoning.effort, 'high')
+  assert.equal(idleTimeoutBodies[1].reasoning.effort, 'high')
+  assert.equal(idleTimeoutRes.runtime.effort_downgraded, 0)
+  assert.ok(idleTimeoutLogs.some(line => line.includes('retrying (idle-timeout)')))
+
+  // P0.1: effort='medium' 总超时重试不再降档且 effort_downgraded=0
+  const mediumBodies = []
+  const mediumRes = await runDirectReview({
+    ...baseRunArgs,
+    env: {
+      PR_REVIEW_API_KEY: 'sk-medium-timeout',
+      PR_REVIEW_ENDPOINT: 'https://api.deepseek.com',
+      PR_REVIEW_MODEL: 'deepseek-flash',
+      PR_REVIEW_EFFORT: 'medium'
+    },
+    limits: { httpTimeoutMs: 35, streamIdleTimeoutMs: 5_000, retryBackoffMs: 0 },
+    log: () => {},
+    fetchImpl: async (_url, init) => {
+      const body = JSON.parse(init.body)
+      mediumBodies.push(body)
+      if (mediumBodies.length === 1) {
+        return waitForAbort(init.signal)
+      }
+      return jsonResponse({
+        status: 'completed',
+        output_text: JSON.stringify({
+          action: 'final',
+          context_requests: [],
+          findings: [],
+          coverage: { inspected: [sampleFile], uncovered: [] },
+          prior_resolutions: [],
+          summary: 'ok medium'
+        }),
+        usage: { input_tokens: 500, output_tokens: 50, total_tokens: 550 }
+      })
+    }
+  })
+  assert.equal(mediumRes.kind, 'reviewed')
+  assert.equal(mediumBodies[0].reasoning.effort, 'medium')
+  assert.equal(mediumBodies[1].reasoning.effort, 'medium')
+  assert.equal(mediumRes.runtime.effort_downgraded, 0)
+
+  // P0.1 + P0.2: SSE 流总超时降档 -> Turn 1 fetch_context -> Turn 2 恢复原 effort='high' + Turn 2 契约重试保留首次 Turn 2 usage
+  const sseRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-direct-turn2-'))
+  try {
+    fs.mkdirSync(path.join(sseRepo, 'packages/web-ui/src'), { recursive: true })
+    fs.writeFileSync(path.join(sseRepo, sampleFile), 'export const downgraded = 1\n', 'utf8')
+    const sseBodies = []
+    const sseLogs = []
+    const sseRes = await runDirectReview({
+      ...baseRunArgs,
+      repoRoot: sseRepo,
+      env: {
+        PR_REVIEW_API_KEY: 'sk-sse-total',
+        PR_REVIEW_ENDPOINT: 'https://api.deepseek.com',
+        PR_REVIEW_MODEL: 'deepseek-flash',
+        PR_REVIEW_EFFORT: 'high'
+      },
+      limits: { httpTimeoutMs: 45, streamIdleTimeoutMs: 5_000, retryBackoffMs: 0 },
+      log: line => sseLogs.push(line),
+      fetchImpl: async (_url, init) => {
+        const body = JSON.parse(init.body)
+        sseBodies.push(body)
+        // Call 1: Turn 1 SSE 流中途触发总超时
+        if (sseBodies.length === 1) {
+          return {
+            ok: true,
+            status: 200,
+            headers: { get: name => (name.toLowerCase() === 'content-type' ? 'text/event-stream' : null) },
+            body: {
+              async *[Symbol.asyncIterator]() {
+                yield Buffer.from(
+                  'event: response.created\ndata: {"type":"response.created","response":{"id":"r-stalled"}}\n\n'
+                )
+                await waitForAbort(init.signal)
+              }
+            }
+          }
+        }
+        // Call 2: Turn 1 降档为 medium 后返回 fetch_context
+        if (sseBodies.length === 2) {
+          return jsonResponse({
+            status: 'completed',
+            output_text: JSON.stringify({
+              action: 'fetch_context',
+              context_requests: [
+                { type: 'read_file', path: sampleFile, reason: 'check implementation' },
+                { type: 'read_file', path: 'packages/web-ui/src/missing.ts', reason: 'missing file' }
+              ],
+              findings: [],
+              coverage: { inspected: [], uncovered: [] },
+              prior_resolutions: [],
+              summary: 'need file'
+            }),
+            usage: {
+              input_tokens: 1000,
+              output_tokens: 100,
+              total_tokens: 1100,
+              input_tokens_details: { cached_tokens: 200 }
+            }
+          })
+        }
+        // Call 3: Turn 2 首次调用（必须恢复原 effort='high'），返回非法 JSON 触发契约重试
+        if (sseBodies.length === 3) {
+          return jsonResponse({
+            status: 'completed',
+            output_text: '{invalid-json',
+            usage: {
+              input_tokens: 2500,
+              output_tokens: 150,
+              total_tokens: 2650,
+              input_tokens_details: { cached_tokens: 1800 }
+            }
+          })
+        }
+        // Call 4: Turn 2 契约重试成功，cached_tokens 更高，但不应覆盖 turn2_input_tokens / turn2_cached_tokens
+        return jsonResponse({
+          status: 'completed',
+          output_text: JSON.stringify({
+            findings: [],
+            coverage: { inspected: [sampleFile], uncovered: [] },
+            prior_resolutions: [],
+            summary: 'ok turn 2'
+          }),
+          usage: {
+            input_tokens: 2700,
+            output_tokens: 120,
+            total_tokens: 2820,
+            input_tokens_details: { cached_tokens: 2400 }
+          }
+        })
+      }
+    })
+    assert.equal(sseRes.kind, 'reviewed')
+    assert.equal(sseBodies.length, 4)
+    assert.equal(sseBodies[0].reasoning.effort, 'high')
+    assert.equal(sseBodies[1].reasoning.effort, 'medium')
+    assert.equal(sseBodies[2].reasoning.effort, 'high', 'Turn 2 must start with original config effort')
+    assert.equal(sseBodies[3].reasoning.effort, 'high')
+    assert.equal(sseRes.runtime.effort_downgraded, 1)
+    assert.equal(sseRes.runtime.turns, 2)
+    assert.equal(sseRes.runtime.cached_tokens, 200 + 1800 + 2400)
+    assert.equal(sseRes.runtime.turn2_input_tokens, 2500)
+    assert.equal(sseRes.runtime.turn2_cached_tokens, 1800)
+    assert.ok(Number.isInteger(sseRes.runtime.turn1_duration_ms) && sseRes.runtime.turn1_duration_ms >= 0)
+    assert.ok(Number.isInteger(sseRes.runtime.turn2_duration_ms) && sseRes.runtime.turn2_duration_ms >= 0)
+    assert.ok(
+      sseLogs.some(line => line.includes('read_file=2, git_diff=0, git_grep=0, failed=1, truncated=0, empty_match=0')),
+      'context lookup summary log must include structured breakdown counts'
+    )
+  } finally {
+    fs.rmSync(sseRepo, { recursive: true, force: true })
+  }
+
+  // P0.2: Chat Completions prompt_tokens_details.cached_tokens 与 prompt_cache_hit_tokens 兼容提取
+  const promptDetailsRes = await callResponsesApi({
+    endpoint: 'https://api.deepseek.com/v1/chat/completions',
+    apiKey: 'sk-cache-chat',
+    model: 'deepseek-chat',
+    input: [{ role: 'user', content: 'hi' }],
+    schemaName: 'test_cache_chat',
+    schema: finalSchema,
+    fetchImpl: async () =>
+      jsonResponse({
+        choices: [{ message: { content: '{"ok":true}' }, finish_reason: 'stop' }],
+        usage: {
+          prompt_tokens: 800,
+          completion_tokens: 100,
+          total_tokens: 900,
+          prompt_tokens_details: { cached_tokens: 600 }
+        }
+      })
+  })
+  assert.equal(promptDetailsRes.usage.cached_tokens, 600)
+
+  const deepseekCacheRes = await callResponsesApi({
+    endpoint: 'https://api.deepseek.com/v1/chat/completions',
+    apiKey: 'sk-cache-ds',
+    model: 'deepseek-chat',
+    input: [{ role: 'user', content: 'hi' }],
+    schemaName: 'test_cache_ds',
+    schema: finalSchema,
+    fetchImpl: async () =>
+      jsonResponse({
+        choices: [{ message: { content: '{"ok":true}' }, finish_reason: 'stop' }],
+        usage: {
+          prompt_tokens: 800,
+          completion_tokens: 100,
+          total_tokens: 900,
+          prompt_cache_hit_tokens: 550
+        }
+      })
+  })
+  assert.equal(deepseekCacheRes.usage.cached_tokens, 550)
+
+  // P0.2: pickDirectRuntimeMetrics 保留新增 nullable token 字段与整型指标
+  const pickedNew = pickDirectRuntimeMetrics({
+    engine: DIRECT_ENGINE_NAME,
+    turn1_duration_ms: 1200,
+    turn2_duration_ms: 0,
+    cached_tokens: null,
+    turn2_input_tokens: null,
+    turn2_cached_tokens: 300,
+    effort_downgraded: 1
+  })
+  assert.deepEqual(pickedNew, {
+    engine: DIRECT_ENGINE_NAME,
+    turn1_duration_ms: 1200,
+    turn2_duration_ms: 0,
+    cached_tokens: null,
+    turn2_input_tokens: null,
+    turn2_cached_tokens: 300,
+    effort_downgraded: 1
+  })
+
+  // P1.1: classifyDirectPathRisk 对 deploy/** 与锚定 Dockerfile 提权，同时保留 doc/policy/test 分类
+  for (const infraPath of [
+    'deploy/compose.yaml',
+    'deploy/scripts/deploy-remote.sh',
+    'deploy/caddy/Dockerfile',
+    'apps/user-server/Dockerfile',
+    'Dockerfile',
+    'Dockerfile.prod',
+    'apps/analytics-server/app.Dockerfile'
+  ]) {
+    const risk = classifyDirectPathRisk(infraPath)
+    assert.equal(risk.rank, 0, `expected rank 0 for ${infraPath}`)
+    assert.equal(risk.category, 'contract-or-infra', `expected contract-or-infra for ${infraPath}`)
+  }
+  assert.equal(classifyDirectPathRisk('docs/Dockerfile-guide.md').rank, 5)
+  assert.equal(classifyDirectPathRisk('deploy/README.md').rank, 5)
+  assert.equal(classifyDirectPathRisk('deploy/AGENTS.md').rank, 4)
+  assert.equal(classifyDirectPathRisk('deploy/AGENTS.md').category, 'policy-or-adr')
+  assert.equal(classifyDirectPathRisk('deploy/scripts/verify.test.mjs').rank, 4)
+  assert.equal(classifyDirectPathRisk('deploy/scripts/verify.test.mjs').category, 'test')
+  assert.equal(classifyDirectPathRisk('deploy/app_test.go').category, 'test')
+
+  // P1.1 + P0.2: DEFAULT_GREP_ROOTS 默认包含 deploy/ 且 executeContextRequests 透出 truncated/emptyMatch
+  const grepRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-direct-deploy-grep-'))
+  try {
+    const git = (...args) => {
+      const r = spawnSync('git', args, { cwd: grepRepo, encoding: 'utf8' })
+      if (r.status !== 0) throw new Error(r.stderr)
+      return r.stdout
+    }
+    git('init')
+    fs.mkdirSync(path.join(grepRepo, 'deploy'), { recursive: true })
+    fs.mkdirSync(path.join(grepRepo, 'packages/a'), { recursive: true })
+    fs.writeFileSync(path.join(grepRepo, 'deploy/compose.yaml'), 'image: caddy-verify-token\n', 'utf8')
+    fs.writeFileSync(path.join(grepRepo, 'packages/a/big.txt'), 'line\n'.repeat(200), 'utf8')
+    git('add', '.')
+    git('-c', 'user.name=Test', '-c', 'user.email=t@e.test', 'commit', '-m', 'init')
+
+    const ctx = executeContextRequests(
+      [
+        { type: 'git_grep', path: '', query: 'caddy-verify-token', reason: 'find in deploy' },
+        { type: 'git_grep', path: '', query: 'never-exists-xyz', reason: 'empty grep' },
+        { type: 'read_file', path: 'packages/a/big.txt', reason: 'truncated read' }
+      ],
+      {
+        repoRoot: grepRepo,
+        limits: { perItemBytes: 120, totalBytes: 4096 }
+      }
+    )
+    assert.equal(ctx.results[0].ok, true)
+    assert.equal(ctx.results[0].emptyMatch, false)
+    assert.match(ctx.markdown, /deploy\/compose\.yaml:1:image: caddy-verify-token/)
+    assert.equal(ctx.results[1].ok, true)
+    assert.equal(ctx.results[1].emptyMatch, true)
+    assert.equal(ctx.results[2].ok, true)
+    assert.equal(ctx.results[2].truncated, true)
+  } finally {
+    fs.rmSync(grepRepo, { recursive: true, force: true })
+  }
 }
 
 console.log('.github/scripts/lib/pr-direct-review.test.mjs: all assertions passed')

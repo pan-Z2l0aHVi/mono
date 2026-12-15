@@ -34,7 +34,7 @@ export const DIRECT_TURN_RETRY_LIMIT = 1
 export const DIRECT_RETRY_BACKOFF_MS = 3_000
 export const DIRECT_PROGRESS_INTERVAL_MS = 10_000
 
-const DEFAULT_GREP_ROOTS = Object.freeze(['packages', 'apps', 'scripts', '.github'])
+const DEFAULT_GREP_ROOTS = Object.freeze(['packages', 'apps', 'scripts', '.github', 'deploy'])
 const SHA_PATTERN = /^[0-9a-f]{40,64}$/iu
 const SENSITIVE_ENV_PATH_PATTERN = /(?:^|\/)\.env(?:\.[^/]+)?$/iu
 // eslint-disable-next-line no-control-regex
@@ -55,9 +55,15 @@ export const DIRECT_RUNTIME_METRIC_KEYS = Object.freeze([
   'context_requests',
   'retry_count',
   'duration_ms',
+  'turn1_duration_ms',
+  'turn2_duration_ms',
   'input_tokens',
   'output_tokens',
   'total_tokens',
+  'cached_tokens',
+  'turn2_input_tokens',
+  'turn2_cached_tokens',
+  'effort_downgraded',
   'direct_preloaded_files',
   'direct_preload_bytes',
   'direct_truncated_files',
@@ -92,7 +98,10 @@ export function classifyDirectPathRisk(filePath) {
       /^(?:\.agents|skills)\/.*\.(?:mjs|cjs|js|ts|sh)$/u.test(normalized) ||
       /(?:^|\/)(?:package\.json|turbo\.json|tsconfig(?:\.[^/]+)?\.json|vite\.config\.[^/]+)$/u.test(normalized) ||
       /^(?:pnpm-(?:lock|workspace)\.yaml|\.mise\.toml)$/u.test(normalized) ||
-      /^packages\/[^/]+\/(?:src\/)?index\.[^/]+$/u.test(normalized))
+      /^packages\/[^/]+\/(?:src\/)?index\.[^/]+$/u.test(normalized) ||
+      (!isDocOrStyle &&
+        (normalized.startsWith('deploy/') ||
+          /(?:^|\/)(?:Dockerfile(?:\.[^/]+)?|[^/]+\.Dockerfile)$/u.test(normalized))))
   ) {
     return { rank: 0, tier: 'high', category: 'contract-or-infra' }
   }
@@ -276,7 +285,14 @@ export function parseExtraHeaders(rawJson, { variables = {} } = {}) {
 export function pickDirectRuntimeMetrics(source) {
   if (!source || typeof source !== 'object' || Array.isArray(source)) return {}
   const picked = {}
-  const nullableTokenKeys = new Set(['input_tokens', 'output_tokens', 'total_tokens'])
+  const nullableTokenKeys = new Set([
+    'input_tokens',
+    'output_tokens',
+    'total_tokens',
+    'cached_tokens',
+    'turn2_input_tokens',
+    'turn2_cached_tokens'
+  ])
   for (const key of DIRECT_RUNTIME_METRIC_KEYS) {
     if (!(key in source)) continue
     const value = source[key]
@@ -1134,7 +1150,7 @@ function executeSingleGitGrep(
     return { ok: false, body: `git grep 执行失败：${result.error.message}`, bytes: 0 }
   }
   if (result.status === 1 && String(result.stderr ?? '').trim() === '') {
-    return { ok: true, header: `字面量 \`${query}\` 命中 0 条`, body: '（无匹配结果）', bytes: 0 }
+    return { ok: true, header: `字面量 \`${query}\` 命中 0 条`, body: '（无匹配结果）', bytes: 0, emptyMatch: true }
   }
   if (result.status !== 0) {
     return { ok: false, body: `git grep 退出 ${result.status}：${String(result.stderr ?? '').trim()}`, bytes: 0 }
@@ -1147,7 +1163,7 @@ function executeSingleGitGrep(
       return validateRelativePathPolicy(filePart).ok
     })
   if (matchedLines.length === 0) {
-    return { ok: true, header: `字面量 \`${query}\` 命中 0 条`, body: '（无匹配结果）', bytes: 0 }
+    return { ok: true, header: `字面量 \`${query}\` 命中 0 条`, body: '（无匹配结果）', bytes: 0, emptyMatch: true }
   }
   const limited = matchedLines.slice(0, CONTEXT_GREP_MAX_MATCHES)
   // 与 read_file / git_diff 保持同一隔离口径：测试文件命中行按路径包裹 <untrusted-test-content>，防夹具提示注入。
@@ -1234,7 +1250,15 @@ export function executeContextRequests(
     const req = toRun[index]
     const label = `#${index + 1} \`${req.type}\` ${req.path ? `\`${req.path}\`` : '(default roots)'}${req.query ? ` query=\`${req.query}\`` : ''}`
     if (remainingBytes <= 0) {
-      results.push({ index, type: req.type, path: req.path, ok: false, skipped: true })
+      results.push({
+        index,
+        type: req.type,
+        path: req.path,
+        ok: false,
+        skipped: true,
+        truncated: false,
+        emptyMatch: false
+      })
       lines.push(`### ${label}`, '', `已达到 ${totalBudgetLabel} 总回填字节上限，本条跳过。`, '')
       continue
     }
@@ -1266,7 +1290,15 @@ export function executeContextRequests(
     }
     remainingBytes = Math.max(0, remainingBytes - outcome.bytes)
     totalBytes += outcome.bytes
-    results.push({ index, type: req.type, path: req.path, ok: outcome.ok, bytes: outcome.bytes })
+    results.push({
+      index,
+      type: req.type,
+      path: req.path,
+      ok: outcome.ok,
+      bytes: outcome.bytes,
+      truncated: Boolean(outcome.truncated),
+      emptyMatch: Boolean(outcome.emptyMatch)
+    })
 
     lines.push(`### ${label}`)
     if (req.reason) lines.push(`- 请求目的：${req.reason}`)
@@ -1362,14 +1394,23 @@ export function extractResponseText(data) {
 function extractUsage(data) {
   const usage = data?.usage
   if (!usage || typeof usage !== 'object') {
-    return { input_tokens: null, output_tokens: null, total_tokens: null }
+    return { input_tokens: null, output_tokens: null, total_tokens: null, cached_tokens: null }
   }
   const toInt = value => (typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null)
   const inputTokens = toInt(usage.input_tokens) ?? toInt(usage.prompt_tokens)
   const outputTokens = toInt(usage.output_tokens) ?? toInt(usage.completion_tokens)
   const totalTokens =
     toInt(usage.total_tokens) ?? (inputTokens !== null && outputTokens !== null ? inputTokens + outputTokens : null)
-  return { input_tokens: inputTokens, output_tokens: outputTokens, total_tokens: totalTokens }
+  const cachedTokens =
+    toInt(usage.input_tokens_details?.cached_tokens) ??
+    toInt(usage.prompt_tokens_details?.cached_tokens) ??
+    toInt(usage.prompt_cache_hit_tokens)
+  return {
+    input_tokens: inputTokens,
+    output_tokens: outputTokens,
+    total_tokens: totalTokens,
+    cached_tokens: cachedTokens
+  }
 }
 
 function accumulateUsage(total, delta) {
@@ -1380,7 +1421,8 @@ function accumulateUsage(total, delta) {
   return {
     input_tokens: add(total.input_tokens, delta.input_tokens),
     output_tokens: add(total.output_tokens, delta.output_tokens),
-    total_tokens: add(total.total_tokens, delta.total_tokens)
+    total_tokens: add(total.total_tokens, delta.total_tokens),
+    cached_tokens: add(total.cached_tokens ?? null, delta.cached_tokens ?? null)
   }
 }
 
@@ -1407,7 +1449,7 @@ function createSseResponseConsumer({ apiKey, extraSecrets = [], onProgress }) {
   let reasoningChars = 0
   let outputChars = 0
   let completedResponse = null
-  let streamUsage = { input_tokens: null, output_tokens: null, total_tokens: null }
+  let streamUsage = { input_tokens: null, output_tokens: null, total_tokens: null, cached_tokens: null }
   let incompleteReason = ''
   let failedMessage = ''
   let failedRetryable = false
@@ -1437,7 +1479,12 @@ function createSseResponseConsumer({ apiKey, extraSecrets = [], onProgress }) {
     }
     if (event?.usage && typeof event.usage === 'object') {
       const extracted = extractUsage(event)
-      if (extracted.input_tokens !== null || extracted.output_tokens !== null || extracted.total_tokens !== null) {
+      if (
+        extracted.input_tokens !== null ||
+        extracted.output_tokens !== null ||
+        extracted.total_tokens !== null ||
+        extracted.cached_tokens !== null
+      ) {
         streamUsage = extracted
       }
     }
@@ -1582,6 +1629,20 @@ export function parseResponsesSsePayload(rawText, { apiKey = '', extraSecrets = 
   return consumer.finalize()
 }
 
+/**
+ * 600s 总超时重试时的单调降档阶梯（只降不升：max -> high -> medium；其余保持原值）。
+ *
+ * @param {string} effort 原始或当前生效的 effort 字符串。
+ * @returns {string}
+ */
+export function downgradeEffort(effort) {
+  const trimmed = String(effort ?? '').trim()
+  const lower = trimmed.toLowerCase()
+  if (lower === 'max') return 'high'
+  if (lower === 'high') return 'medium'
+  return trimmed
+}
+
 function createRequestTimeoutGuard(timeoutMs, idleTimeoutMs) {
   const controller = new AbortController()
   const hasTotalTimeout = Number.isFinite(timeoutMs) && timeoutMs > 0
@@ -1590,6 +1651,7 @@ function createRequestTimeoutGuard(timeoutMs, idleTimeoutMs) {
   let totalTimer = null
   let idleTimer = null
   let cleared = false
+  let timeoutKind = null
 
   const clear = () => {
     cleared = true
@@ -1603,8 +1665,9 @@ function createRequestTimeoutGuard(timeoutMs, idleTimeoutMs) {
     }
   }
 
-  const abortWith = message => {
+  const abortWith = (message, kind) => {
     if (controller.signal.aborted) return
+    timeoutKind = kind
     clear()
     controller.abort(new DOMException(message, 'TimeoutError'))
   }
@@ -1613,14 +1676,14 @@ function createRequestTimeoutGuard(timeoutMs, idleTimeoutMs) {
     if (!hasIdleTimeout || cleared || controller.signal.aborted) return
     if (idleTimer !== null) clearTimeout(idleTimer)
     idleTimer = setTimeout(() => {
-      abortWith(`Responses API stream idle timeout after ${idleTimeoutMs}ms`)
+      abortWith(`Responses API stream idle timeout after ${idleTimeoutMs}ms`, 'idle')
     }, idleTimeoutMs)
     if (typeof idleTimer.unref === 'function') idleTimer.unref()
   }
 
   if (hasTotalTimeout) {
     totalTimer = setTimeout(() => {
-      abortWith(`Responses API request exceeded total timeout of ${timeoutMs}ms`)
+      abortWith(`Responses API request exceeded total timeout of ${timeoutMs}ms`, 'total')
     }, timeoutMs)
     if (typeof totalTimer.unref === 'function') totalTimer.unref()
   }
@@ -1629,7 +1692,8 @@ function createRequestTimeoutGuard(timeoutMs, idleTimeoutMs) {
   return {
     signal: controller.signal,
     touch: resetIdleTimer,
-    clear
+    clear,
+    getTimeoutKind: () => timeoutKind
   }
 }
 
@@ -1850,9 +1914,11 @@ export async function callResponsesApi({
       })
       timeoutGuard.touch()
     } catch (failure) {
+      const kind = timeoutGuard.getTimeoutKind()
       timeoutGuard.clear()
       const error = new Error(`Responses API network error: ${sanitizeDirectError(failure, apiKey, 500, extraSecrets)}`)
       error.retryable = true
+      if (kind) error.timeoutKind = kind
       throw error
     }
 
@@ -1919,6 +1985,10 @@ export async function callResponsesApi({
         signal: timeoutGuard.signal,
         onChunk: () => timeoutGuard.touch()
       })
+    } catch (failure) {
+      const kind = timeoutGuard.getTimeoutKind()
+      if (kind && failure && typeof failure === 'object') failure.timeoutKind = kind
+      throw failure
     } finally {
       timeoutGuard.clear()
     }
@@ -1928,10 +1998,12 @@ export async function callResponsesApi({
   try {
     rawBody = await response.text()
   } catch (failure) {
+    const kind = timeoutGuard.getTimeoutKind()
     const error = new Error(
       `Responses API response read error: ${sanitizeDirectError(failure, apiKey, 500, extraSecrets)}`
     )
     error.retryable = true
+    if (kind) error.timeoutKind = kind
     throw error
   } finally {
     timeoutGuard.clear()
@@ -2129,9 +2201,15 @@ export async function runDirectReview({
     context_requests: 0,
     retry_count: 0,
     duration_ms: 0,
+    turn1_duration_ms: 0,
+    turn2_duration_ms: 0,
     input_tokens: null,
     output_tokens: null,
     total_tokens: null,
+    cached_tokens: null,
+    turn2_input_tokens: null,
+    turn2_cached_tokens: null,
+    effort_downgraded: 0,
     direct_preloaded_files: 0,
     direct_preload_bytes: 0,
     direct_truncated_files: 0,
@@ -2157,7 +2235,12 @@ export async function runDirectReview({
       kind: 'reviewed',
       rawOutput: emptyPayload,
       errorMessage: '',
-      runtime: finalizeRuntime(baseRuntime, { input_tokens: 0, output_tokens: 0, total_tokens: 0 })
+      runtime: finalizeRuntime(baseRuntime, {
+        input_tokens: 0,
+        output_tokens: 0,
+        total_tokens: 0,
+        cached_tokens: 0
+      })
     }
   }
 
@@ -2189,7 +2272,12 @@ export async function runDirectReview({
       kind: 'model_failed',
       rawOutput: null,
       errorMessage: sanitizeDirectError(failure, apiKey, 500, ghTokenSecret),
-      runtime: finalizeRuntime(baseRuntime, { input_tokens: null, output_tokens: null, total_tokens: null })
+      runtime: finalizeRuntime(baseRuntime, {
+        input_tokens: null,
+        output_tokens: null,
+        total_tokens: null,
+        cached_tokens: null
+      })
     }
   }
   const extraHeaderSecrets = [...Object.values(extraHeaders), ...ghTokenSecret]
@@ -2215,112 +2303,144 @@ export async function runDirectReview({
     direct_preload_bytes: packet.preloadBytes,
     direct_truncated_files: packet.truncatedFilesCount
   }
-  let usage = { input_tokens: null, output_tokens: null, total_tokens: null }
+  let usage = { input_tokens: null, output_tokens: null, total_tokens: null, cached_tokens: null }
   let lastRawOutput = null
   let lastContractError = ''
 
   const resolvedProtocol = endpoint ? resolveEndpointSpec(endpoint).protocol : 'responses'
-  const invokeWithCorrection = async ({ turnLabel, baseMessages, schemaName, schema, evaluator }) => {
+  const invokeWithCorrection = async ({ turnNumber, turnLabel, baseMessages, schemaName, schema, evaluator }) => {
+    const turnStartedAt = nowImpl()
     let attempts = 0
+    let activeEffort = effort
     let correctionNote = ''
     let attemptRawOutput = ''
-    while (attempts <= retryLimit) {
-      const assistantHistory = attemptRawOutput
-        ? defaultTruncateUtf8ByLines(attemptRawOutput, 4096).text
-        : '(truncated or empty response)'
-      const messages = correctionNote
-        ? [
-            ...baseMessages,
-            { role: 'assistant', content: assistantHistory || '(truncated or empty response)' },
-            { role: 'user', content: correctionNote }
-          ]
-        : baseMessages
-      // 每次发起请求前清零本轮局部输出，杜绝上一轮或 Turn 1 输出跨轮污染。
-      attemptRawOutput = ''
-      const callStartedAt = nowImpl()
-      let lastProgressAt = callStartedAt
-      runtime.api_calls += 1
-      emitLog(
-        `[pr-review-direct] ${turnLabel} attempt ${attempts + 1} -> ${model || 'unknown'} (protocol=${resolvedProtocol}, effort=${effort || 'default'}, stream=true)`
-      )
-      let response
-      try {
-        response = await callResponsesApi({
-          endpoint,
-          apiKey,
-          model,
-          effort,
-          maxOutputTokens,
-          extraHeaders,
-          input: messages,
-          schemaName,
-          schema,
-          stream: true,
-          timeoutMs,
-          idleTimeoutMs,
-          onProgress: ({ reasoningChars, outputChars }) => {
-            const now = nowImpl()
-            if (now - lastProgressAt >= progressIntervalMs) {
-              lastProgressAt = now
-              const elapsedSec = Math.round((now - callStartedAt) / 1000)
-              emitLog(
-                `[pr-review-direct] ${turnLabel} streaming... ${elapsedSec}s (reasoning=${reasoningChars} chars, output=${outputChars} chars)`
-              )
+    let turn2UsageCaptured = false
+    try {
+      while (attempts <= retryLimit) {
+        const assistantHistory = attemptRawOutput
+          ? defaultTruncateUtf8ByLines(attemptRawOutput, 4096).text
+          : '(truncated or empty response)'
+        const messages = correctionNote
+          ? [
+              ...baseMessages,
+              { role: 'assistant', content: assistantHistory || '(truncated or empty response)' },
+              { role: 'user', content: correctionNote }
+            ]
+          : baseMessages
+        // 每次发起请求前清零本轮局部输出，杜绝上一轮或 Turn 1 输出跨轮污染。
+        attemptRawOutput = ''
+        const callStartedAt = nowImpl()
+        let lastProgressAt = callStartedAt
+        runtime.api_calls += 1
+        emitLog(
+          `[pr-review-direct] ${turnLabel} attempt ${attempts + 1} -> ${model || 'unknown'} (protocol=${resolvedProtocol}, effort=${activeEffort || 'default'}, stream=true)`
+        )
+        let response
+        try {
+          response = await callResponsesApi({
+            endpoint,
+            apiKey,
+            model,
+            effort: activeEffort,
+            maxOutputTokens,
+            extraHeaders,
+            input: messages,
+            schemaName,
+            schema,
+            stream: true,
+            timeoutMs,
+            idleTimeoutMs,
+            onProgress: ({ reasoningChars, outputChars }) => {
+              const now = nowImpl()
+              if (now - lastProgressAt >= progressIntervalMs) {
+                lastProgressAt = now
+                const elapsedSec = Math.round((now - callStartedAt) / 1000)
+                emitLog(
+                  `[pr-review-direct] ${turnLabel} streaming... ${elapsedSec}s (reasoning=${reasoningChars} chars, output=${outputChars} chars)`
+                )
+              }
+            },
+            fetchImpl
+          })
+        } catch (failure) {
+          const cleaned = sanitizeDirectError(failure, apiKey, 500, extraHeaderSecrets)
+          const elapsedMs = Math.max(0, Math.round(nowImpl() - callStartedAt))
+          emitLog(`[pr-review-direct] ${turnLabel} failed in ${elapsedMs}ms: ${cleaned}`)
+          if (failure?.retryable && attempts < retryLimit) {
+            attempts += 1
+            runtime.retry_count += 1
+            const isTotalTimeout = failure?.timeoutKind === 'total'
+            let retryTag = failure.incomplete ? 'incomplete' : 'transient'
+            if (isTotalTimeout) {
+              const nextEffort = downgradeEffort(activeEffort)
+              if (nextEffort !== activeEffort) {
+                activeEffort = nextEffort
+                runtime.effort_downgraded = 1
+                retryTag = `total-timeout->effort=${activeEffort || 'default'}`
+              } else {
+                retryTag = 'total-timeout'
+              }
+            } else if (failure?.timeoutKind === 'idle') {
+              retryTag = 'idle-timeout'
             }
-          },
-          fetchImpl
-        })
-      } catch (failure) {
-        const cleaned = sanitizeDirectError(failure, apiKey, 500, extraHeaderSecrets)
-        const elapsedMs = Math.max(0, Math.round(nowImpl() - callStartedAt))
-        emitLog(`[pr-review-direct] ${turnLabel} failed in ${elapsedMs}ms: ${cleaned}`)
-        if (failure?.retryable && attempts < retryLimit) {
+            emitLog(`[pr-review-direct] ${turnLabel} retrying (${retryTag})`)
+            if (!failure.incomplete && backoffMs > 0) await sleepImpl(backoffMs)
+            correctionNote = failure.incomplete
+              ? '上一次输出因长度限制被截断（max_output_tokens）。请保持结论简洁，仅报告确凿缺陷并完整闭合 JSON。'
+              : ''
+            continue
+          }
+          return { fatal: true, errorMessage: cleaned }
+        }
+
+        const callElapsedMs = Math.max(0, Math.round(nowImpl() - callStartedAt))
+        usage = accumulateUsage(usage, response.usage)
+        if (
+          turnNumber === 2 &&
+          !turn2UsageCaptured &&
+          (response.usage.input_tokens !== null || response.usage.cached_tokens !== null)
+        ) {
+          turn2UsageCaptured = true
+          runtime.turn2_input_tokens = response.usage.input_tokens
+          runtime.turn2_cached_tokens = response.usage.cached_tokens ?? null
+        }
+        lastRawOutput = response.text
+        const evaluated = evaluator(response.text)
+        emitLog(
+          `[pr-review-direct] ${turnLabel} response in ${callElapsedMs}ms (effort=${activeEffort || 'default'}, input=${response.usage.input_tokens ?? 'n/a'}, cached=${response.usage.cached_tokens ?? 'n/a'}, tokens=${response.usage.total_tokens ?? 'n/a'}, valid=${evaluated.ok}${evaluated.action ? `, action=${evaluated.action}` : ''})`
+        )
+        if (evaluated.ok) {
+          return { fatal: false, passed: true, ...evaluated }
+        }
+
+        attemptRawOutput = response.text
+        lastContractError = evaluated.reason
+        if (attempts < retryLimit) {
           attempts += 1
           runtime.retry_count += 1
-          emitLog(`[pr-review-direct] ${turnLabel} retrying (${failure.incomplete ? 'incomplete' : 'transient'})`)
-          if (!failure.incomplete && backoffMs > 0) await sleepImpl(backoffMs)
-          correctionNote = failure.incomplete
-            ? '上一次输出因长度限制被截断（max_output_tokens）。请保持结论简洁，仅报告确凿缺陷并完整闭合 JSON。'
-            : ''
+          emitLog(`[pr-review-direct] ${turnLabel} contract retry: ${evaluated.reason}`)
+          correctionNote =
+            `你上一次的输出未通过契约校验：${evaluated.reason}。` +
+            '请修正并严格输出符合 Schema 的纯 JSON（diff 非空且载荷已提供完整 diff 时，coverage.inspected 必须列出你实际审阅过的 changed_paths 原始相对路径）。'
           continue
         }
-        return { fatal: true, errorMessage: cleaned }
+        return {
+          fatal: false,
+          passed: false,
+          code: evaluated.code ?? 'unusable_output',
+          reason: evaluated.reason,
+          rawOutput: evaluated.rawOutput ?? response.text,
+          ...(Array.isArray(evaluated.sanitizedSteps) && evaluated.sanitizedSteps.length > 0
+            ? { sanitizedSteps: evaluated.sanitizedSteps }
+            : {})
+        }
       }
-
-      const callElapsedMs = Math.max(0, Math.round(nowImpl() - callStartedAt))
-      usage = accumulateUsage(usage, response.usage)
-      lastRawOutput = response.text
-      const evaluated = evaluator(response.text)
-      emitLog(
-        `[pr-review-direct] ${turnLabel} response in ${callElapsedMs}ms (tokens=${response.usage.total_tokens ?? 'n/a'}, valid=${evaluated.ok}${evaluated.action ? `, action=${evaluated.action}` : ''})`
-      )
-      if (evaluated.ok) {
-        return { fatal: false, passed: true, ...evaluated }
-      }
-
-      attemptRawOutput = response.text
-      lastContractError = evaluated.reason
-      if (attempts < retryLimit) {
-        attempts += 1
-        runtime.retry_count += 1
-        emitLog(`[pr-review-direct] ${turnLabel} contract retry: ${evaluated.reason}`)
-        correctionNote =
-          `你上一次的输出未通过契约校验：${evaluated.reason}。` +
-          '请修正并严格输出符合 Schema 的纯 JSON（diff 非空且载荷已提供完整 diff 时，coverage.inspected 必须列出你实际审阅过的 changed_paths 原始相对路径）。'
-        continue
-      }
-      return {
-        fatal: false,
-        passed: false,
-        code: evaluated.code ?? 'unusable_output',
-        reason: evaluated.reason,
-        rawOutput: evaluated.rawOutput ?? response.text,
-        ...(Array.isArray(evaluated.sanitizedSteps) && evaluated.sanitizedSteps.length > 0
-          ? { sanitizedSteps: evaluated.sanitizedSteps }
-          : {})
-      }
+      return { fatal: true, errorMessage: 'direct review exhausted retries unexpectedly' }
+    } finally {
+      const turnDurationMs = Math.max(0, Math.round(nowImpl() - turnStartedAt))
+      if (turnNumber === 1) runtime.turn1_duration_ms = turnDurationMs
+      else if (turnNumber === 2) runtime.turn2_duration_ms = turnDurationMs
     }
-    return { fatal: true, errorMessage: 'direct review exhausted retries unexpectedly' }
   }
 
   // Turn 1
@@ -2335,6 +2455,7 @@ export async function runDirectReview({
   ]
 
   const turn1Result = await invokeWithCorrection({
+    turnNumber: 1,
     turnLabel: 'Turn 1',
     baseMessages: turn1Messages,
     schemaName: 'pr_review_turn1',
@@ -2437,8 +2558,15 @@ export async function runDirectReview({
     helpers
   })
   const lookupElapsedMs = Math.max(0, Math.round(nowImpl() - lookupStartedAt))
+  const ctxStats = { read_file: 0, git_diff: 0, git_grep: 0, failed: 0, truncated: 0, empty_match: 0 }
+  for (const item of contextResult.results) {
+    if (item.type in ctxStats) ctxStats[item.type] += 1
+    if (!item.ok) ctxStats.failed += 1
+    if (item.truncated) ctxStats.truncated += 1
+    if (item.emptyMatch) ctxStats.empty_match += 1
+  }
   emitLog(
-    `[pr-review-direct] context lookups done in ${lookupElapsedMs}ms (executed=${contextResult.executedCount}, dropped=${contextResult.droppedCount}, bytes=${contextResult.totalBytes})`
+    `[pr-review-direct] context lookups done in ${lookupElapsedMs}ms (executed=${contextResult.executedCount}, dropped=${contextResult.droppedCount}, bytes=${contextResult.totalBytes}, read_file=${ctxStats.read_file}, git_diff=${ctxStats.git_diff}, git_grep=${ctxStats.git_grep}, failed=${ctxStats.failed}, truncated=${ctxStats.truncated}, empty_match=${ctxStats.empty_match})`
   )
   runtime.context_requests = contextResult.executedCount
   runtime.turns = 2
@@ -2456,6 +2584,7 @@ export async function runDirectReview({
   ]
 
   const turn2Result = await invokeWithCorrection({
+    turnNumber: 2,
     turnLabel: 'Turn 2',
     baseMessages: turn2Messages,
     schemaName: 'pr_review_findings',

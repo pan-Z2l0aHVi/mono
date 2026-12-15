@@ -906,7 +906,10 @@ export function renderConclusion({
       )
     }
   }
-  if (meta?.model) lines.push(`- 模型：\`${meta.model}\`（effort \`${meta.effort || 'default'}\`）`)
+  if (meta?.model) {
+    const downgradeNote = meta?.effort_downgraded === 1 ? '，超时降档' : ''
+    lines.push(`- 模型：\`${meta.model}\`（effort \`${meta.effort || 'default'}\`${downgradeNote}）`)
+  }
   // 清洗只剥包装层，JSON 本体与结构校验都没变；写出来是为了让「结论来自一份原样不是 JSON 的答复」
   // 留在可见处，读者不必翻 artifact 才知道这一次发生过什么。
   if (Array.isArray(meta?.output_sanitized) && meta.output_sanitized.length > 0) {
@@ -2369,14 +2372,24 @@ function logDirectRuntimeSummary(metrics, uncoveredCount, runtime = createAction
     `advisory=${metrics.advisory_count ?? 0}`
   ]
   if (Number.isInteger(uncoveredCount)) parts.push(`uncovered=${uncoveredCount}`)
+  parts.push(`cached=${metrics.cached_tokens ?? 'n/a'}`)
+  parts.push(`downgraded=${metrics.effort_downgraded ?? 0}`)
   runtime.error(`pr-review metrics: ${parts.join(' ')}`)
+  const turnDurations =
+    Number.isInteger(metrics.turn1_duration_ms) || Number.isInteger(metrics.turn2_duration_ms)
+      ? ` (turn1 \`${metrics.turn1_duration_ms ?? 0} ms\`, turn2 \`${metrics.turn2_duration_ms ?? 0} ms\`)`
+      : ''
+  const turn2CacheSummary =
+    metrics.turn2_input_tokens !== undefined && metrics.turn2_input_tokens !== null
+      ? ` · turn2 cache \`${metrics.turn2_cached_tokens ?? 'n/a'}/${metrics.turn2_input_tokens}\``
+      : ''
   runtime.appendSummary([
     '## PR review direct runtime',
     '',
-    `- Engine: \`${metrics.engine}\``,
+    `- Engine: \`${metrics.engine}\`${metrics.effort_downgraded === 1 ? ' (timeout effort downgrade applied)' : ''}`,
     `- API calls: \`${metrics.api_calls ?? 0}\` (turns \`${metrics.turns ?? 0}\`, context lookups \`${metrics.context_requests ?? 0}\`, retries \`${metrics.retry_count ?? 0}\`)`,
-    `- Duration: \`${metrics.duration_ms ?? 0} ms\``,
-    `- Tokens: input \`${metrics.input_tokens ?? 'n/a'}\` · output \`${metrics.output_tokens ?? 'n/a'}\` · total \`${metrics.total_tokens ?? 'n/a'}\``,
+    `- Duration: \`${metrics.duration_ms ?? 0} ms\`${turnDurations}`,
+    `- Tokens: input \`${metrics.input_tokens ?? 'n/a'}\` · cached \`${metrics.cached_tokens ?? 'n/a'}\` · output \`${metrics.output_tokens ?? 'n/a'}\` · total \`${metrics.total_tokens ?? 'n/a'}\`${turn2CacheSummary}`,
     `- Direct packet: \`${metrics.direct_preloaded_files ?? 0}\` files (\`${metrics.direct_preload_bytes ?? 0}\` bytes, truncated \`${metrics.direct_truncated_files ?? 0}\`)${Number.isInteger(uncoveredCount) ? ` · uncovered \`${uncoveredCount}\`` : ''}`
   ])
 }
