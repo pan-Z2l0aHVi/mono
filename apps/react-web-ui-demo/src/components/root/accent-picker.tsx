@@ -130,7 +130,7 @@ export function AccentPicker({ value, onChange }: AccentPickerProps) {
         className="[--wui-button-px:12px] mobile:[--wui-button-px:5px]"
       >
         <span className="flex items-center gap-2 mobile:gap-0.5">
-          <span aria-hidden="true" className="size-4 shrink-0 rounded-full bg-(--wui-color-accent)" />
+          <span aria-hidden="true" className="size-4 shrink-0 rounded-full border-4 border-(--wui-color-accent)" />
           <web-ui-icon
             icon={lucideChevronDown}
             size={16}

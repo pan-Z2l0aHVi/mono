@@ -22,20 +22,32 @@ import { toast } from '@greypan/web-ui/components/toast'
 import {
   lucideBell,
   lucideCheck,
+  lucideChevronDown,
+  lucideChevronLeft,
+  lucideChevronRight,
+  lucideClipboardPaste,
   lucideCopy,
+  lucideDownload,
+  lucideExternalLink,
+  lucideFolderOpen,
   lucideHeart,
   lucideImage,
   lucideInfo,
+  lucideLink,
+  lucideMail,
   lucideMinus,
   lucidePencil,
   lucidePlus,
   lucideRotateCcw,
   lucideSearch,
-  lucideSettings,
-  lucideSparkles,
+  lucideStar,
+  lucideTag,
+  lucideThumbsUp,
   lucideTrash2
 } from '@greypan/web-ui/icons'
 import { ref } from 'vue'
+
+import { useUiStore } from '@/stores/ui'
 
 definePage({
   meta: { title: 'Components' }
@@ -56,12 +68,18 @@ const PREVIEW_IMAGES = [
 
 const GROUPED_CARD_VALUE = '6222021234567890'
 const ELLIPSIS_TEXT = 'very-long-component-filename-2026.tsx'
+const SLIDER_MARK_LABELS = ['0%', '25%', '50%', '75%', '100%'] as const
+const MAX_DRAWER_LAYERS = 8
+const DRAWER_LAYER_INDICES = Array.from({ length: MAX_DRAWER_LAYERS }, (_, index) => index)
+
+const ui = useUiStore()
 
 const inputValue = ref('')
 const numberValue = ref(5)
 const selectValue = ref('vue')
 const switchChecked = ref(true)
 const sliderValue = ref(40)
+const markedSliderValue = ref(50)
 const verticalSliderValue = ref(65)
 const radioValue = ref('a')
 const verticalRadioValue = ref('va')
@@ -74,10 +92,14 @@ const collapsePeekOpen = ref(false)
 const collapseHorizontalOpen = ref(false)
 const editableValue = ref<string | null>(null)
 const dialogOpen = ref(false)
-const drawerOpen = ref(false)
+const drawerLayers = ref<boolean[]>(Array(MAX_DRAWER_LAYERS).fill(false))
 
 const svgLinesRef = ref<WebUiSvgDrawLines | null>(null)
 const shakeButtonRef = ref<WebUiButton | null>(null)
+
+function setDrawerLayer(index: number, open: boolean) {
+  drawerLayers.value = drawerLayers.value.map((value, current) => (current === index ? open : value))
+}
 
 function onInputChange(event: WebUiEvent<WebUiInput, 'input'>) {
   inputValue.value = event.currentTarget.value
@@ -97,6 +119,10 @@ function onSwitchChange(event: WebUiEvent<WebUiSwitch, 'change'>) {
 
 function onSliderInput(event: WebUiEvent<WebUiSlider, 'input'>) {
   sliderValue.value = event.currentTarget.value
+}
+
+function onMarkedSliderInput(event: WebUiEvent<WebUiSlider, 'input'>) {
+  markedSliderValue.value = event.currentTarget.value
 }
 
 function onVerticalSliderInput(event: WebUiEvent<WebUiSlider, 'input'>) {
@@ -147,20 +173,28 @@ function onDialogOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
   dialogOpen.value = event.detail.open
 }
 
-function onDrawerOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
-  drawerOpen.value = event.detail.open
+function onDrawerLayerOpenChange(index: number, event: WebUiEvent<WebUiDrawer, 'open-change'>) {
+  setDrawerLayer(index, event.detail.open)
 }
 
 function triggerToast() {
-  toast.success('操作成功', { message: '全局通知已触发' })
+  toast.success('已保存更改', { message: '最新设置已同步生效' })
 }
 
 function triggerPreview() {
-  imagePreview({ images: PREVIEW_IMAGES })
+  if (ui.mobile) {
+    imagePreview({ images: PREVIEW_IMAGES, swipe: true, closable: true, indicator: true })
+  } else {
+    imagePreview({ images: PREVIEW_IMAGES, toolbar: true, closable: true, nav: true, indicator: true })
+  }
 }
 
-function triggerShake() {
+function triggerShakeButton() {
   shake(shakeButtonRef.value ?? undefined)
+}
+
+function triggerShakePage() {
+  shake()
 }
 
 function replaySvgLines() {
@@ -174,7 +208,7 @@ function replaySvgLines() {
     aria-label="组件总览"
     class="mt-6 flex flex-wrap items-center gap-x-5 gap-y-4 pb-10"
   >
-    <!-- Button (all 5 variants + states) & ButtonGroup (horizontal) -->
+    <!-- 1. Actions & Icons: Button, ButtonGroup, Icon, SVGDrawLines -->
     <web-ui-button data-overview-component="button">默认按钮</web-ui-button>
     <web-ui-button variant="primary">主要按钮</web-ui-button>
     <web-ui-button variant="secondary">次要按钮</web-ui-button>
@@ -186,22 +220,31 @@ function replaySvgLines() {
       <web-ui-icon :icon="lucidePlus"></web-ui-icon>
     </web-ui-button>
     <web-ui-button-group>
-      <web-ui-button>左</web-ui-button>
-      <web-ui-button>中</web-ui-button>
-      <web-ui-button>右</web-ui-button>
+      <web-ui-button icon aria-label="后退">
+        <web-ui-icon :icon="lucideChevronLeft"></web-ui-icon>
+      </web-ui-button>
+      <web-ui-button icon aria-label="前进">
+        <web-ui-icon :icon="lucideChevronRight"></web-ui-icon>
+      </web-ui-button>
     </web-ui-button-group>
 
-    <!-- Icon -->
-    <web-ui-icon
-      data-overview-component="icon"
-      :icon="lucideSparkles"
-      :size="20"
-      class="text-(--wui-color-accent)"
-    ></web-ui-icon>
-    <web-ui-icon :icon="lucideHeart" :size="20"></web-ui-icon>
-    <web-ui-icon :icon="lucideSettings" :size="24"></web-ui-icon>
+    <web-ui-icon data-overview-component="icon" :icon="lucideThumbsUp" :size="20"></web-ui-icon>
+    <web-ui-icon :icon="lucideHeart" :size="20" class="text-pink-500"></web-ui-icon>
+    <web-ui-button
+      icon
+      variant="ghost"
+      data-overview-component="svg-draw-lines"
+      aria-label="重播线条动画"
+      class="[--wui-button-color:var(--wui-color-accent)]"
+      @pointerenter="replaySvgLines"
+      @click="replaySvgLines"
+    >
+      <web-ui-svg-draw-lines ref="svgLinesRef" :duration="900">
+        <web-ui-icon :icon="lucideStar" :size="20"></web-ui-icon>
+      </web-ui-svg-draw-lines>
+    </web-ui-button>
 
-    <!-- Input (glass / secondary / ghost + disabled) -->
+    <!-- 2. Text, Numeric & Selection Inputs: Input, Textarea, InputNumber, Select, Autocomplete -->
     <web-ui-input
       data-overview-component="input"
       class="[--wui-input-width:192px]"
@@ -216,7 +259,6 @@ function replaySvgLines() {
     <web-ui-input class="[--wui-input-width:160px]" variant="ghost" placeholder="幽灵输入"></web-ui-input>
     <web-ui-input class="[--wui-input-width:160px]" value="禁用输入" disabled></web-ui-input>
 
-    <!-- Textarea (glass / secondary / ghost + disabled) -->
     <web-ui-textarea
       data-overview-component="textarea"
       class="[--wui-textarea-width:200px]"
@@ -238,7 +280,6 @@ function replaySvgLines() {
     ></web-ui-textarea>
     <web-ui-textarea class="[--wui-textarea-width:176px]" :rows="2" value="禁用多行" disabled></web-ui-textarea>
 
-    <!-- InputNumber (glass / secondary / ghost + disabled) -->
     <web-ui-input-number
       data-overview-component="input-number"
       :value="numberValue"
@@ -250,7 +291,6 @@ function replaySvgLines() {
     <web-ui-input-number variant="ghost" :value="12" :min="0" :max="20"></web-ui-input-number>
     <web-ui-input-number :value="10" disabled></web-ui-input-number>
 
-    <!-- Select & Option (glass / secondary / ghost + disabled) -->
     <web-ui-select
       data-overview-component="select"
       class="[--wui-input-width:156px]"
@@ -276,11 +316,10 @@ function replaySvgLines() {
       <web-ui-option value="lit" label="Lit">Lit</web-ui-option>
     </web-ui-select>
 
-    <!-- Autocomplete (glass / secondary / ghost) -->
     <web-ui-autocomplete
       data-overview-component="autocomplete"
       class="[--wui-input-width:184px]"
-      placeholder="输入联想"
+      placeholder="自动补全"
       aria-label="自动补全"
     >
       <web-ui-option value="TypeScript" label="TypeScript">TypeScript</web-ui-option>
@@ -290,7 +329,7 @@ function replaySvgLines() {
     <web-ui-autocomplete
       class="[--wui-input-width:176px]"
       variant="secondary"
-      placeholder="次要联想"
+      placeholder="次要自动补全"
       aria-label="次要自动补全"
     >
       <web-ui-option value="TypeScript" label="TypeScript">TypeScript</web-ui-option>
@@ -299,14 +338,14 @@ function replaySvgLines() {
     <web-ui-autocomplete
       class="[--wui-input-width:168px]"
       variant="ghost"
-      placeholder="幽灵联想"
+      placeholder="幽灵自动补全"
       aria-label="幽灵自动补全"
     >
       <web-ui-option value="TypeScript" label="TypeScript">TypeScript</web-ui-option>
       <web-ui-option value="Turborepo" label="Turborepo">Turborepo</web-ui-option>
     </web-ui-autocomplete>
 
-    <!-- Switch -->
+    <!-- 3. Toggles, Sliders & Choice Controls: Switch, Slider, Radio, Checkbox, Segmented -->
     <web-ui-switch
       data-overview-component="switch"
       :checked="switchChecked"
@@ -316,19 +355,32 @@ function replaySvgLines() {
     <web-ui-switch aria-label="关闭开关"></web-ui-switch>
     <web-ui-switch checked disabled aria-label="禁用开关"></web-ui-switch>
 
-    <!-- Slider (horizontal) -->
     <web-ui-slider
       data-overview-component="slider"
-      class="w-40"
+      class="w-56 max-w-full"
       :value="sliderValue"
       :min="0"
       :max="100"
       aria-label="数值滑块"
       @input="onSliderInput"
     ></web-ui-slider>
-    <web-ui-slider class="w-32" :value="70" disabled aria-label="禁用滑块"></web-ui-slider>
+    <div class="flex w-60 max-w-full flex-col gap-1.5">
+      <web-ui-slider
+        class="w-full"
+        :value="markedSliderValue"
+        :min="0"
+        :max="100"
+        :step="25"
+        marks
+        aria-label="刻度滑块"
+        @input="onMarkedSliderInput"
+      ></web-ui-slider>
+      <div class="flex justify-between text-[11px] tabular-nums text-(--wui-color-text-secondary)">
+        <span v-for="label in SLIDER_MARK_LABELS" :key="label">{{ label }}</span>
+      </div>
+    </div>
+    <web-ui-slider class="w-44 max-w-full" :value="70" disabled aria-label="禁用滑块"></web-ui-slider>
 
-    <!-- Radio & RadioGroup (horizontal) -->
     <web-ui-radio-group
       data-overview-component="radio"
       name="overview-radio"
@@ -341,7 +393,6 @@ function replaySvgLines() {
       <web-ui-radio value="c" disabled>禁用</web-ui-radio>
     </web-ui-radio-group>
 
-    <!-- Checkbox & CheckboxGroup (horizontal) -->
     <web-ui-checkbox-group
       data-overview-component="checkbox"
       name="overview-checkbox"
@@ -354,7 +405,6 @@ function replaySvgLines() {
       <web-ui-checkbox value="c" disabled>禁用</web-ui-checkbox>
     </web-ui-checkbox-group>
 
-    <!-- Segmented & SegmentedTrigger (inset + raised) -->
     <web-ui-segmented
       data-overview-component="segmented"
       aria-label="周期切换"
@@ -376,15 +426,26 @@ function replaySvgLines() {
       <web-ui-segmented-trigger value="gallery">画廊</web-ui-segmented-trigger>
     </web-ui-segmented>
 
-    <!-- Collapse (normal + horizontal peek) -->
+    <!-- 4. Collapse Variants (vertical / horizontal / peek) -->
     <web-ui-collapse
       data-overview-component="collapse"
-      class="w-36"
+      class="w-40"
       :open="collapseOpen"
       @open-change="onCollapseOpenChange"
     >
-      <web-ui-button full>普通折叠</web-ui-button>
-      <div slot="content" class="px-3 py-2 text-sm text-(--wui-color-text-secondary)">可展开内容区域</div>
+      <web-ui-button full>
+        <span>垂直折叠</span>
+        <web-ui-icon
+          slot="suffix"
+          :icon="lucideChevronDown"
+          :size="14"
+          class="transition-transform duration-200"
+          :class="{ 'rotate-180': collapseOpen }"
+        ></web-ui-icon>
+      </web-ui-button>
+      <div slot="content" class="px-3 py-2 text-sm text-(--wui-color-text-secondary)">
+        点击按钮平滑展开或收起内容区域。
+      </div>
     </web-ui-collapse>
     <web-ui-collapse
       horizontal
@@ -393,31 +454,40 @@ function replaySvgLines() {
       :open="collapseHorizontalOpen"
       @open-change="onCollapseHorizontalOpenChange"
     >
-      <web-ui-button class="flex-none">水平折叠</web-ui-button>
+      <web-ui-button class="flex-none">
+        <span>水平折叠</span>
+        <web-ui-icon
+          slot="suffix"
+          :icon="lucideChevronRight"
+          :size="14"
+          class="transition-transform duration-200"
+          :class="{ 'rotate-180': collapseHorizontalOpen }"
+        ></web-ui-icon>
+      </web-ui-button>
       <div slot="content" class="min-w-0">
-        <div class="w-52 px-2 py-1 text-sm whitespace-nowrap text-(--wui-color-text-secondary)">
-          水平方向展开与右边缘渐隐预览
+        <div class="w-56 px-2 py-1 text-sm whitespace-nowrap text-(--wui-color-text-secondary)">
+          沿水平方向展开，收起时在右边缘渐隐提示。
         </div>
       </div>
     </web-ui-collapse>
+    <web-ui-collapse peek="56px" class="w-44" :open="collapsePeekOpen" @open-change="onCollapsePeekOpenChange">
+      <web-ui-button full>
+        <span>Peek 折叠</span>
+        <web-ui-icon
+          slot="suffix"
+          :icon="lucideChevronDown"
+          :size="14"
+          class="transition-transform duration-200"
+          :class="{ 'rotate-180': collapsePeekOpen }"
+        ></web-ui-icon>
+      </web-ui-button>
+      <div slot="content" class="space-y-1 px-3 py-2 text-xs leading-relaxed text-(--wui-color-text-secondary)">
+        <p class="m-0">收起时保留预览高度并叠加底部羽化，</p>
+        <p class="m-0">点击即可平滑展开全部内容。</p>
+      </div>
+    </web-ui-collapse>
 
-    <!-- EditableText -->
-    <web-ui-editable-text
-      data-overview-component="editable-text"
-      :value="editableValue ?? '点击就地编辑'"
-      aria-label="可编辑文本"
-      @change="onEditableChange"
-    ></web-ui-editable-text>
-
-    <!-- GroupedText -->
-    <web-ui-grouped-text
-      data-overview-component="grouped-text"
-      class="font-mono text-sm"
-      :value="GROUPED_CARD_VALUE"
-      groups="card"
-    ></web-ui-grouped-text>
-
-    <!-- Vertical-axis band: vertical ButtonGroup, Slider, RadioGroup, CheckboxGroup, Collapse peek, Empty -->
+    <!-- 5. Vertical-Axis Controls & Empty -->
     <web-ui-button-group direction="vertical">
       <web-ui-button icon aria-label="放大">
         <web-ui-icon :icon="lucidePlus"></web-ui-icon>
@@ -446,8 +516,8 @@ function replaySvgLines() {
       :value="verticalRadioValue"
       @change="onVerticalRadioChange"
     >
-      <web-ui-radio value="va">纵向 A</web-ui-radio>
-      <web-ui-radio value="vb">纵向 B</web-ui-radio>
+      <web-ui-radio value="va">方案 A</web-ui-radio>
+      <web-ui-radio value="vb">方案 B</web-ui-radio>
       <web-ui-radio value="vc" disabled>禁用</web-ui-radio>
     </web-ui-radio-group>
 
@@ -457,63 +527,43 @@ function replaySvgLines() {
       :value="verticalCheckboxValue"
       @change="onVerticalCheckboxChange"
     >
-      <web-ui-checkbox value="va">纵选 A</web-ui-checkbox>
-      <web-ui-checkbox value="vb">纵选 B</web-ui-checkbox>
+      <web-ui-checkbox value="va">项目 A</web-ui-checkbox>
+      <web-ui-checkbox value="vb">项目 B</web-ui-checkbox>
       <web-ui-checkbox value="vc" disabled>禁用</web-ui-checkbox>
     </web-ui-checkbox-group>
 
-    <web-ui-collapse peek="56px" class="w-44" :open="collapsePeekOpen" @open-change="onCollapsePeekOpenChange">
-      <web-ui-button full>Peek 折叠</web-ui-button>
-      <div slot="content" class="space-y-1 px-3 py-2 text-xs leading-relaxed text-(--wui-color-text-secondary)">
-        <p class="m-0">收起时保留部分可见高度，</p>
-        <p class="m-0">底部叠加渐隐羽化提示，</p>
-        <p class="m-0">点击按钮即可平滑展开全部内容。</p>
-      </div>
-    </web-ui-collapse>
-
     <web-ui-empty
       data-overview-component="empty"
-      class="[--wui-empty-icon-size:28px] [--wui-empty-min-height:auto] [--wui-empty-padding:8px_12px]"
-      title="暂无数据"
+      class="[--wui-empty-icon-size:36px] [--wui-empty-min-height:auto] [--wui-empty-padding:12px_16px]"
+      title="暂无内容"
+      description="尝试调整筛选条件，或稍后再试。"
     ></web-ui-empty>
 
-    <!-- MiddleEllipsis -->
+    <!-- 6. Text Display, Identity & Progress Indicators: EditableText, GroupedText, MiddleEllipsis, Avatar, Badge, Spinner, Progress -->
+    <web-ui-editable-text
+      data-overview-component="editable-text"
+      :value="editableValue ?? '点击就地编辑'"
+      aria-label="可编辑文本"
+      @change="onEditableChange"
+    ></web-ui-editable-text>
+
+    <web-ui-grouped-text
+      data-overview-component="grouped-text"
+      class="font-mono text-sm"
+      :value="GROUPED_CARD_VALUE"
+      groups="card"
+    ></web-ui-grouped-text>
+
     <web-ui-middle-ellipsis
       data-overview-component="middle-ellipsis"
       class="w-48 text-sm"
       :text="ELLIPSIS_TEXT"
     ></web-ui-middle-ellipsis>
 
-    <!-- SVGDrawLines -->
-    <web-ui-button
-      icon
-      data-overview-component="svg-draw-lines"
-      aria-label="重播线条动画"
-      class="[--wui-button-color:var(--wui-color-accent)]"
-      @click="replaySvgLines"
-    >
-      <web-ui-svg-draw-lines ref="svgLinesRef" :duration="900">
-        <svg
-          viewBox="0 0 24 24"
-          width="18"
-          height="18"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <path d="M4 12 L10 18 L20 6"></path>
-        </svg>
-      </web-ui-svg-draw-lines>
-    </web-ui-button>
-
-    <!-- Avatar (circle image / initials / square fallback) -->
     <web-ui-avatar data-overview-component="avatar" :src="AVATAR_SVG" alt="Grey" :size="36"></web-ui-avatar>
     <web-ui-avatar name="Grey Pan" :size="36"></web-ui-avatar>
     <web-ui-avatar shape="square" alt="Web UI" :size="36"></web-ui-avatar>
 
-    <!-- Badge -->
     <web-ui-badge data-overview-component="badge" class="mr-2" :count="5">
       <web-ui-button>消息</web-ui-button>
     </web-ui-badge>
@@ -524,104 +574,10 @@ function replaySvgLines() {
       <web-ui-avatar :src="AVATAR_SVG" alt="Grey" :size="32"></web-ui-avatar>
     </web-ui-badge>
 
-    <!-- Dialog -->
-    <web-ui-button data-testid="overview-dialog-trigger" @click="dialogOpen = true">对话框</web-ui-button>
-    <web-ui-dialog
-      data-overview-component="dialog"
-      :open="dialogOpen"
-      heading="确认操作"
-      @open-change="onDialogOpenChange"
-    >
-      <p class="m-0 text-sm">这是一条用于视觉与交互自检的对话框示例。</p>
-      <web-ui-button slot="footer" full @click="dialogOpen = false">取消</web-ui-button>
-      <web-ui-button slot="footer" full variant="primary" @click="dialogOpen = false">确认</web-ui-button>
-    </web-ui-dialog>
-
-    <!-- Drawer -->
-    <web-ui-button @click="drawerOpen = true">抽屉</web-ui-button>
-    <web-ui-drawer
-      data-overview-component="drawer"
-      :open="drawerOpen"
-      placement="right"
-      heading="抽屉面板"
-      @open-change="onDrawerOpenChange"
-    >
-      <p class="m-0 text-sm">侧滑抽屉内容区域。</p>
-      <web-ui-button slot="footer" full @click="drawerOpen = false">关闭</web-ui-button>
-    </web-ui-drawer>
-
-    <!-- Tooltip -->
-    <web-ui-tooltip data-overview-component="tooltip" content="悬停文字提示" portal>
-      <web-ui-button>
-        <web-ui-icon slot="prefix" :icon="lucideInfo" :size="15"></web-ui-icon>
-        提示
-      </web-ui-button>
-    </web-ui-tooltip>
-
-    <!-- Popover -->
-    <web-ui-popover data-overview-component="popover">
-      <web-ui-button slot="trigger">弹出层</web-ui-button>
-      <div class="text-sm">轻量富内容弹出层</div>
-    </web-ui-popover>
-
-    <!-- Dropdown + DropdownHeader / DropdownItem / DropdownDivider -->
-    <web-ui-dropdown data-overview-component="dropdown">
-      <web-ui-button slot="trigger">下拉菜单</web-ui-button>
-      <web-ui-dropdown-header>操作</web-ui-dropdown-header>
-      <web-ui-dropdown-item>
-        <web-ui-icon slot="prefix" :icon="lucidePencil" :size="14"></web-ui-icon>
-        编辑
-      </web-ui-dropdown-item>
-      <web-ui-dropdown-item>
-        <web-ui-icon slot="prefix" :icon="lucideCopy" :size="14"></web-ui-icon>
-        复制
-      </web-ui-dropdown-item>
-      <web-ui-dropdown-divider></web-ui-dropdown-divider>
-      <web-ui-dropdown-item>
-        <web-ui-icon slot="prefix" :icon="lucideTrash2" :size="14"></web-ui-icon>
-        删除
-      </web-ui-dropdown-item>
-    </web-ui-dropdown>
-
-    <!-- ContextMenu -->
-    <web-ui-context-menu data-overview-component="context-menu">
-      <div
-        class="flex h-9 items-center rounded-xl border border-dashed border-(--wui-color-border) px-3 text-sm text-(--wui-color-text-secondary)"
-      >
-        右键菜单区域
-      </div>
-      <web-ui-dropdown-item>
-        <web-ui-icon slot="prefix" :icon="lucideCopy" :size="14"></web-ui-icon>
-        复制
-      </web-ui-dropdown-item>
-      <web-ui-dropdown-divider></web-ui-dropdown-divider>
-      <web-ui-dropdown-item>
-        <web-ui-icon slot="prefix" :icon="lucideTrash2" :size="14"></web-ui-icon>
-        删除
-      </web-ui-dropdown-item>
-    </web-ui-context-menu>
-
-    <!-- Toast -->
-    <web-ui-button data-overview-component="toast" @click="triggerToast">
-      <web-ui-icon slot="prefix" :icon="lucideCheck" :size="15"></web-ui-icon>
-      通知
-    </web-ui-button>
-
-    <!-- ImagePreview -->
-    <web-ui-button data-overview-component="image-preview" @click="triggerPreview">
-      <web-ui-icon slot="prefix" :icon="lucideImage" :size="15"></web-ui-icon>
-      图片预览
-    </web-ui-button>
-
-    <!-- Shake -->
-    <web-ui-button ref="shakeButtonRef" data-overview-component="shake" @click="triggerShake">抖动</web-ui-button>
-
-    <!-- Spinner -->
     <web-ui-spinner data-overview-component="spinner" :size="16"></web-ui-spinner>
     <web-ui-spinner :size="24"></web-ui-spinner>
     <web-ui-spinner :size="32"></web-ui-spinner>
 
-    <!-- Progress (default / show-value / sport) -->
     <web-ui-progress
       data-overview-component="progress"
       class="w-36"
@@ -630,5 +586,163 @@ function replaySvgLines() {
     ></web-ui-progress>
     <web-ui-progress class="w-40" :value="68" show-value aria-label="进度 68%"></web-ui-progress>
     <web-ui-progress class="w-36" :value="82" sport aria-label="运动进度 82%"></web-ui-progress>
+
+    <!-- 7. Overlays, Menus & Interactive Feedback: Dialog, Drawer (up to 8 layers), Tooltip, Popover, Dropdown, ContextMenu, Toast, ImagePreview, Shake -->
+    <web-ui-button data-testid="overview-dialog-trigger" @click="dialogOpen = true">对话框</web-ui-button>
+    <web-ui-dialog
+      data-overview-component="dialog"
+      :open="dialogOpen"
+      heading="确认保存更改？"
+      @open-change="onDialogOpenChange"
+    >
+      <p class="m-0 text-sm">确认后将立即应用本次修改，之后仍可随时调整。</p>
+      <web-ui-button slot="footer" full variant="primary" @click="dialogOpen = false">保存更改</web-ui-button>
+      <web-ui-button slot="footer" full variant="secondary" @click="dialogOpen = false">取消</web-ui-button>
+    </web-ui-dialog>
+
+    <web-ui-button data-testid="overview-drawer-trigger" @click="setDrawerLayer(0, true)">抽屉</web-ui-button>
+    <web-ui-drawer
+      v-for="index in DRAWER_LAYER_INDICES"
+      :key="index"
+      :data-overview-component="index === 0 ? 'drawer' : undefined"
+      :data-drawer-layer="index + 1"
+      :open="drawerLayers[index]"
+      :placement="ui.mobile ? 'bottom' : 'right'"
+      draggable
+      fullable
+      :heading="`详情面板 · 第 ${index + 1} 层`"
+      @open-change="onDrawerLayerOpenChange(index, $event)"
+    >
+      <p class="m-0 text-sm">
+        {{
+          index + 1 < MAX_DRAWER_LAYERS
+            ? '支持拖拽调整尺寸或滑动关闭，双击边缘可切换全屏；继续点击下方按钮可预览多层叠放效果。'
+            : '已达最大叠放层数（第 8 层），可拖拽或点击遮罩逐层关闭。'
+        }}
+      </p>
+      <web-ui-button
+        v-if="index + 1 < MAX_DRAWER_LAYERS"
+        slot="footer"
+        variant="secondary"
+        full
+        @click="setDrawerLayer(index + 1, true)"
+      >
+        {{ `打开第 ${index + 2} 层` }}
+      </web-ui-button>
+    </web-ui-drawer>
+
+    <web-ui-tooltip data-overview-component="tooltip" content="悬停查看补充说明" portal>
+      <web-ui-button>
+        <web-ui-icon slot="prefix" :icon="lucideInfo" :size="15"></web-ui-icon>
+        提示
+      </web-ui-button>
+    </web-ui-tooltip>
+
+    <web-ui-popover data-overview-component="popover">
+      <web-ui-button slot="trigger">弹出层</web-ui-button>
+      <div class="text-sm">可承载说明或快捷操作的轻量浮层。</div>
+    </web-ui-popover>
+
+    <web-ui-dropdown data-overview-component="dropdown">
+      <web-ui-button slot="trigger">下拉菜单</web-ui-button>
+      <web-ui-dropdown-header>文档操作</web-ui-dropdown-header>
+      <web-ui-dropdown-item value="open">
+        <web-ui-icon slot="prefix" :icon="lucideFolderOpen" :size="14"></web-ui-icon>
+        <span>打开</span>
+        <span slot="suffix" class="opacity-45">⌘O</span>
+      </web-ui-dropdown-item>
+      <web-ui-dropdown-item value="copy">
+        <web-ui-icon slot="prefix" :icon="lucideCopy" :size="14"></web-ui-icon>
+        <span>复制</span>
+        <span slot="suffix" class="opacity-45">⌘C</span>
+      </web-ui-dropdown-item>
+      <web-ui-dropdown-item value="paste" disabled>
+        <web-ui-icon slot="prefix" :icon="lucideClipboardPaste" :size="14"></web-ui-icon>
+        <span>粘贴</span>
+        <span slot="suffix" class="opacity-45">⌘V</span>
+      </web-ui-dropdown-item>
+      <web-ui-dropdown-item submenu>
+        <web-ui-icon slot="prefix" :icon="lucideExternalLink" :size="14"></web-ui-icon>
+        <span>共享</span>
+        <web-ui-dropdown-item value="copy-link">
+          <web-ui-icon slot="prefix" :icon="lucideLink" :size="14"></web-ui-icon>
+          <span>拷贝链接</span>
+        </web-ui-dropdown-item>
+        <web-ui-dropdown-item value="mail">
+          <web-ui-icon slot="prefix" :icon="lucideMail" :size="14"></web-ui-icon>
+          <span>邮件发送</span>
+        </web-ui-dropdown-item>
+        <web-ui-dropdown-item value="download-copy">
+          <web-ui-icon slot="prefix" :icon="lucideDownload" :size="14"></web-ui-icon>
+          <span>下载副本</span>
+        </web-ui-dropdown-item>
+      </web-ui-dropdown-item>
+      <web-ui-dropdown-divider></web-ui-dropdown-divider>
+      <web-ui-dropdown-item value="trash" style="color: var(--wui-color-danger)">
+        <web-ui-icon slot="prefix" :icon="lucideTrash2" :size="14"></web-ui-icon>
+        <span>移到废纸篓</span>
+        <span slot="suffix" class="opacity-55">⌘⌫</span>
+      </web-ui-dropdown-item>
+    </web-ui-dropdown>
+
+    <web-ui-context-menu data-overview-component="context-menu">
+      <div
+        class="flex h-9 items-center rounded-xl border border-dashed border-(--wui-color-border) px-3 text-sm text-(--wui-color-text-secondary)"
+      >
+        在此右键打开菜单
+      </div>
+      <web-ui-dropdown-item value="open">
+        <web-ui-icon slot="prefix" :icon="lucideFolderOpen" :size="14"></web-ui-icon>
+        <span>打开</span>
+        <span slot="suffix" class="opacity-45">⌘O</span>
+      </web-ui-dropdown-item>
+      <web-ui-dropdown-item value="rename">
+        <web-ui-icon slot="prefix" :icon="lucidePencil" :size="14"></web-ui-icon>
+        <span>重命名</span>
+        <span slot="suffix" class="opacity-45">↩</span>
+      </web-ui-dropdown-item>
+      <web-ui-dropdown-item value="copy">
+        <web-ui-icon slot="prefix" :icon="lucideCopy" :size="14"></web-ui-icon>
+        <span>拷贝</span>
+        <span slot="suffix" class="opacity-45">⌘C</span>
+      </web-ui-dropdown-item>
+      <web-ui-dropdown-item submenu>
+        <web-ui-icon slot="prefix" :icon="lucideTag" :size="14"></web-ui-icon>
+        <span>更多操作</span>
+        <web-ui-dropdown-item value="star">
+          <web-ui-icon slot="prefix" :icon="lucideStar" :size="14"></web-ui-icon>
+          <span>设为星标</span>
+        </web-ui-dropdown-item>
+        <web-ui-dropdown-item value="copy-link">
+          <web-ui-icon slot="prefix" :icon="lucideLink" :size="14"></web-ui-icon>
+          <span>拷贝链接</span>
+        </web-ui-dropdown-item>
+        <web-ui-dropdown-item value="download">
+          <web-ui-icon slot="prefix" :icon="lucideDownload" :size="14"></web-ui-icon>
+          <span>下载</span>
+        </web-ui-dropdown-item>
+      </web-ui-dropdown-item>
+      <web-ui-dropdown-divider></web-ui-dropdown-divider>
+      <web-ui-dropdown-item value="trash" style="color: var(--wui-color-danger)">
+        <web-ui-icon slot="prefix" :icon="lucideTrash2" :size="14"></web-ui-icon>
+        <span>移到废纸篓</span>
+        <span slot="suffix" class="opacity-55">⌘⌫</span>
+      </web-ui-dropdown-item>
+    </web-ui-context-menu>
+
+    <web-ui-button data-overview-component="toast" @click="triggerToast">
+      <web-ui-icon slot="prefix" :icon="lucideCheck" :size="15"></web-ui-icon>
+      通知
+    </web-ui-button>
+
+    <web-ui-button data-overview-component="image-preview" @click="triggerPreview">
+      <web-ui-icon slot="prefix" :icon="lucideImage" :size="15"></web-ui-icon>
+      图片预览
+    </web-ui-button>
+
+    <web-ui-button ref="shakeButtonRef" data-overview-component="shake" @click="triggerShakeButton">
+      抖动按钮
+    </web-ui-button>
+    <web-ui-button data-testid="overview-shake-page" @click="triggerShakePage">抖动页面</web-ui-button>
   </section>
 </template>

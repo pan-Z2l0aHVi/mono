@@ -464,18 +464,6 @@ msgid "新增"
 msgstr "新增"
 
 #: src/components/components-overview/index.tsx
-msgid "左"
-msgstr "左"
-
-#: src/components/components-overview/index.tsx
-msgid "中"
-msgstr "中"
-
-#: src/components/components-overview/index.tsx
-msgid "右"
-msgstr "右"
-
-#: src/components/components-overview/index.tsx
 msgid "输入文本"
 msgstr "输入文本"
 
@@ -559,9 +547,6 @@ msgid "Turborepo"
 msgstr "Turborepo"
 
 #: src/components/components-overview/index.tsx
-msgid "输入联想"
-msgstr "输入联想"
-
 #: src/components/components-overview/index.tsx
 msgid "自动补全"
 msgstr "自动补全"
@@ -627,16 +612,8 @@ msgid "周期切换"
 msgstr "周期切换"
 
 #: src/components/components-overview/index.tsx
-msgid "可展开内容区域"
-msgstr "可展开内容区域"
-
-#: src/components/components-overview/index.tsx
 msgid "可编辑文本"
 msgstr "可编辑文本"
-
-#: src/components/components-overview/index.tsx
-msgid "暂无数据"
-msgstr "暂无数据"
 
 #: src/components/components-overview/index.tsx
 msgid "重播线条动画"
@@ -656,64 +633,16 @@ msgid "消息"
 msgstr "消息"
 
 #: src/components/components-overview/index.tsx
-msgid "这是一条用于视觉与交互自检的对话框示例。"
-msgstr "这是一条用于视觉与交互自检的对话框示例。"
-
-#: src/components/components-overview/index.tsx
 msgid "取消"
 msgstr "取消"
-
-#: src/components/components-overview/index.tsx
-msgid "确认"
-msgstr "确认"
-
-#: src/components/components-overview/index.tsx
-msgid "确认操作"
-msgstr "确认操作"
-
-#: src/components/components-overview/index.tsx
-msgid "侧滑抽屉内容区域。"
-msgstr "侧滑抽屉内容区域。"
-
-#: src/components/components-overview/index.tsx
-msgid "关闭"
-msgstr "关闭"
-
-#: src/components/components-overview/index.tsx
-msgid "抽屉面板"
-msgstr "抽屉面板"
-
-#: src/components/components-overview/index.tsx
-msgid "悬停文字提示"
-msgstr "悬停文字提示"
 
 #: src/components/components-overview/index.tsx
 msgid "弹出层"
 msgstr "弹出层"
 
 #: src/components/components-overview/index.tsx
-msgid "轻量富内容弹出层"
-msgstr "轻量富内容弹出层"
-
-#: src/components/components-overview/index.tsx
 msgid "下拉菜单"
 msgstr "下拉菜单"
-
-#: src/components/components-overview/index.tsx
-msgid "操作"
-msgstr "操作"
-
-#: src/components/components-overview/index.tsx
-msgid "右键菜单区域"
-msgstr "右键菜单区域"
-
-#: src/components/components-overview/index.tsx
-msgid "操作成功"
-msgstr "操作成功"
-
-#: src/components/components-overview/index.tsx
-msgid "全局通知已触发"
-msgstr "全局通知已触发"
 
 #: src/components/components-overview/index.tsx
 msgid "进度 35%"
@@ -747,10 +676,6 @@ msgstr "对话框"
 msgid "抽屉"
 msgstr "抽屉"
 
-#: src/components/components-overview/index.tsx
-msgid "抖动"
-msgstr "抖动"
-
 #: src/routes/home/-component.tsx
 msgid "查看全部组件"
 msgstr "查看全部组件"
@@ -760,18 +685,8 @@ msgid "提示"
 msgstr "提示"
 
 #: src/components/components-overview/index.tsx
-msgid "编辑"
-msgstr "编辑"
-
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
 msgid "复制"
 msgstr "复制"
-
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-msgid "删除"
-msgstr "删除"
 
 #: src/components/components-overview/index.tsx
 msgid "通知"
@@ -806,17 +721,11 @@ msgid "幽灵选择"
 msgstr "幽灵选择"
 
 #: src/components/components-overview/index.tsx
-msgid "次要联想"
-msgstr "次要联想"
-
 #: src/components/components-overview/index.tsx
 msgid "次要自动补全"
 msgstr "次要自动补全"
 
 #: src/components/components-overview/index.tsx
-msgid "幽灵联想"
-msgstr "幽灵联想"
-
 #: src/components/components-overview/index.tsx
 msgid "幽灵自动补全"
 msgstr "幽灵自动补全"
@@ -854,48 +763,12 @@ msgid "默认按钮"
 msgstr "默认按钮"
 
 #: src/components/components-overview/index.tsx
-msgid "普通折叠"
-msgstr "普通折叠"
-
-#: src/components/components-overview/index.tsx
-msgid "水平方向展开与右边缘渐隐预览"
-msgstr "水平方向展开与右边缘渐隐预览"
-
-#: src/components/components-overview/index.tsx
 msgid "水平折叠"
 msgstr "水平折叠"
 
 #: src/components/components-overview/index.tsx
 msgid "纵向滑块"
 msgstr "纵向滑块"
-
-#: src/components/components-overview/index.tsx
-msgid "纵向 A"
-msgstr "纵向 A"
-
-#: src/components/components-overview/index.tsx
-msgid "纵向 B"
-msgstr "纵向 B"
-
-#: src/components/components-overview/index.tsx
-msgid "纵选 A"
-msgstr "纵选 A"
-
-#: src/components/components-overview/index.tsx
-msgid "纵选 B"
-msgstr "纵选 B"
-
-#: src/components/components-overview/index.tsx
-msgid "收起时保留部分可见高度，"
-msgstr "收起时保留部分可见高度，"
-
-#: src/components/components-overview/index.tsx
-msgid "底部叠加渐隐羽化提示，"
-msgstr "底部叠加渐隐羽化提示，"
-
-#: src/components/components-overview/index.tsx
-msgid "点击按钮即可平滑展开全部内容。"
-msgstr "点击按钮即可平滑展开全部内容。"
 
 #: src/components/components-overview/index.tsx
 msgid "Peek 折叠"
@@ -980,3 +853,186 @@ msgstr "缩小"
 #: src/components/components-overview/index.tsx
 msgid "重置"
 msgstr "重置"
+
+#: src/components/components-overview/index.tsx
+msgid "刻度滑块"
+msgstr "刻度滑块"
+
+#: src/components/components-overview/index.tsx
+msgid "垂直折叠"
+msgstr "垂直折叠"
+
+#: src/components/components-overview/index.tsx
+msgid "点击按钮平滑展开或收起内容区域。"
+msgstr "点击按钮平滑展开或收起内容区域。"
+
+#: src/components/components-overview/index.tsx
+msgid "沿水平方向展开，收起时在右边缘渐隐提示。"
+msgstr "沿水平方向展开，收起时在右边缘渐隐提示。"
+
+#: src/components/components-overview/index.tsx
+msgid "方案 A"
+msgstr "方案 A"
+
+#: src/components/components-overview/index.tsx
+msgid "方案 B"
+msgstr "方案 B"
+
+#: src/components/components-overview/index.tsx
+msgid "项目 A"
+msgstr "项目 A"
+
+#: src/components/components-overview/index.tsx
+msgid "项目 B"
+msgstr "项目 B"
+
+#: src/components/components-overview/index.tsx
+msgid "收起时保留预览高度并叠加底部羽化，"
+msgstr "收起时保留预览高度并叠加底部羽化，"
+
+#: src/components/components-overview/index.tsx
+msgid "点击即可平滑展开全部内容。"
+msgstr "点击即可平滑展开全部内容。"
+
+#: src/components/components-overview/index.tsx
+msgid "暂无内容"
+msgstr "暂无内容"
+
+#: src/components/components-overview/index.tsx
+msgid "尝试调整筛选条件，或稍后再试。"
+msgstr "尝试调整筛选条件，或稍后再试。"
+
+#: src/components/components-overview/index.tsx
+msgid "确认后将立即应用本次修改，之后仍可随时调整。"
+msgstr "确认后将立即应用本次修改，之后仍可随时调整。"
+
+#: src/components/components-overview/index.tsx
+msgid "保存更改"
+msgstr "保存更改"
+
+#: src/components/components-overview/index.tsx
+msgid "确认保存更改？"
+msgstr "确认保存更改？"
+
+#: src/components/components-overview/index.tsx
+msgid "悬停查看补充说明"
+msgstr "悬停查看补充说明"
+
+#: src/components/components-overview/index.tsx
+msgid "可承载说明或快捷操作的轻量浮层。"
+msgstr "可承载说明或快捷操作的轻量浮层。"
+
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+msgid "打开"
+msgstr "打开"
+
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+msgid "⌘O"
+msgstr "⌘O"
+
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+msgid "⌘C"
+msgstr "⌘C"
+
+#: src/components/components-overview/index.tsx
+msgid "粘贴"
+msgstr "粘贴"
+
+#: src/components/components-overview/index.tsx
+msgid "⌘V"
+msgstr "⌘V"
+
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+msgid "拷贝链接"
+msgstr "拷贝链接"
+
+#: src/components/components-overview/index.tsx
+msgid "邮件发送"
+msgstr "邮件发送"
+
+#: src/components/components-overview/index.tsx
+msgid "下载副本"
+msgstr "下载副本"
+
+#: src/components/components-overview/index.tsx
+msgid "共享"
+msgstr "共享"
+
+#: src/components/components-overview/index.tsx
+#: src/components/components-overview/index.tsx
+msgid "移到废纸篓"
+msgstr "移到废纸篓"
+
+#: src/components/components-overview/index.tsx
+msgid "文档操作"
+msgstr "文档操作"
+
+#: src/components/components-overview/index.tsx
+msgid "重命名"
+msgstr "重命名"
+
+#: src/components/components-overview/index.tsx
+msgid "拷贝"
+msgstr "拷贝"
+
+#: src/components/components-overview/index.tsx
+msgid "设为星标"
+msgstr "设为星标"
+
+#: src/components/components-overview/index.tsx
+msgid "下载"
+msgstr "下载"
+
+#: src/components/components-overview/index.tsx
+msgid "更多操作"
+msgstr "更多操作"
+
+#: src/components/components-overview/index.tsx
+msgid "在此右键打开菜单"
+msgstr "在此右键打开菜单"
+
+#: src/components/components-overview/index.tsx
+msgid "已保存更改"
+msgstr "已保存更改"
+
+#: src/components/components-overview/index.tsx
+msgid "最新设置已同步生效"
+msgstr "最新设置已同步生效"
+
+#: src/components/components-overview/index.tsx
+msgid "支持拖拽调整尺寸或滑动关闭，双击边缘可切换全屏；继续点击下方按钮可预览多层叠放效果。"
+msgstr "支持拖拽调整尺寸或滑动关闭，双击边缘可切换全屏；继续点击下方按钮可预览多层叠放效果。"
+
+#: src/components/components-overview/index.tsx
+msgid "已达最大叠放层数（第 8 层），可拖拽或点击遮罩逐层关闭。"
+msgstr "已达最大叠放层数（第 8 层），可拖拽或点击遮罩逐层关闭。"
+
+#. 0: layer + 1
+#: src/components/components-overview/index.tsx
+msgid "打开第 {0} 层"
+msgstr "打开第 {0} 层"
+
+#. 0: layer
+#: src/components/components-overview/index.tsx
+msgid "详情面板 · 第 {0} 层"
+msgstr "详情面板 · 第 {0} 层"
+
+#: src/components/components-overview/index.tsx
+msgid "后退"
+msgstr "后退"
+
+#: src/components/components-overview/index.tsx
+msgid "前进"
+msgstr "前进"
+
+#: src/components/components-overview/index.tsx
+msgid "抖动按钮"
+msgstr "抖动按钮"
+
+#: src/components/components-overview/index.tsx
+msgid "抖动页面"
+msgstr "抖动页面"
