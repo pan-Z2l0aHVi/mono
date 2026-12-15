@@ -516,17 +516,13 @@ export function Root() {
               </div>
             </div>
             <div slot="sidebar" className="relative z-20 flex h-full min-h-0 flex-col" aria-label="应用导航">
-              <div
-                className={
-                  'shrink-0 px-2 pt-2 pb-1 mobile:px-0 mobile:pt-0' + (navCollapsed ? ' flex justify-center' : '')
-                }
-              >
+              <div className="shrink-0 px-2 pt-2 pb-1 mobile:px-0 mobile:pt-0">
                 {navCollapsed ? (
                   <web-ui-tooltip portal placement="right" content={/* @wc-ignore */ 'Web UI · React'}>
                     <Link
                       to="/home"
                       data-brand-masthead=""
-                      className="demo-nav-link flex w-9 items-center justify-center rounded-xl py-2"
+                      className="demo-nav-link flex w-9 items-center rounded-xl px-2 py-2"
                       aria-label={/* @wc-ignore */ 'Web UI · React'}
                       onClick={closeSidebar}
                     >
@@ -537,7 +533,7 @@ export function Root() {
                   <Link
                     to="/home"
                     data-brand-masthead=""
-                    className="demo-nav-link flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-(--wui-color-text)"
+                    className="demo-nav-link flex items-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold text-(--wui-color-text)"
                     onClick={closeSidebar}
                   >
                     <img src={brandLogoSrc} alt="" className="h-5 w-5 shrink-0 object-contain" />
