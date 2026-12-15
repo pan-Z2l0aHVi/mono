@@ -240,7 +240,7 @@ function relinkAgentSurface(repoRoot) {
   for (const name of names) {
     const linkPath = join(agentsSkillsDir, name)
     const expectedTarget = symlinkTargetFor(name, repoRoot)
-    const expectedReal = join(repoRoot, expectedTarget)
+    const expectedReal = join(agentsSkillsDir, expectedTarget)
     const isCorrect = (() => {
       try {
         return lstatSync(linkPath).isSymbolicLink() && realpathSync(linkPath) === realpathSync(expectedReal)

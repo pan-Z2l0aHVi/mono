@@ -550,11 +550,70 @@ export const defineContextCorpus = (options: ContextCorpusOptions): Chain =>
             for (const file of [...adrDocuments].sort(byCodeUnit)) {
               if (!inboundTargets.has(file)) addError(`${relative(file)}: no inbound link from the instruction surface`)
             }
+            function isNonEmptyYamlPathEntry(raw: string): boolean {
+              const withoutComment = raw.replace(/\s+#.*$/, '').trim()
+              if (withoutComment.length === 0 || withoutComment === 'null' || withoutComment === '~') return false
+              const unquoted = withoutComment.replace(/^['"]|['"]$/g, '').trim()
+              return unquoted.length > 0
+            }
+
+            function validateRulePathsFrontmatter(file: string): void {
+              const source = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n')
+              if (!source.startsWith('---\n')) {
+                addError(`${relative(file)}: rule file requires YAML frontmatter with non-empty paths`)
+                return
+              }
+              const closing = source.indexOf('\n---', 3)
+              if (closing < 0 || (source[closing + 4] !== '\n' && closing + 4 !== source.length)) {
+                addError(`${relative(file)}: unterminated YAML frontmatter`)
+                return
+              }
+              const missingPathsError = `${relative(file)}: rule frontmatter requires non-empty paths`
+              const lines = source.slice(4, closing).split('\n')
+              const pathsIdx = lines.findIndex(line => /^paths:\s*(?:#.*)?$|^paths:\s+\S/.test(line))
+              if (pathsIdx < 0) {
+                addError(missingPathsError)
+                return
+              }
+              const rawValue = lines[pathsIdx]
+                .slice('paths:'.length)
+                .replace(/\s+#.*$/, '')
+                .trim()
+              if (rawValue.length > 0) {
+                if (rawValue.startsWith('[')) {
+                  const inner = rawValue.endsWith(']') ? rawValue.slice(1, -1).trim() : ''
+                  const items = inner.length > 0 ? inner.split(',') : []
+                  if (items.length === 0 || !items.every(isNonEmptyYamlPathEntry)) {
+                    addError(missingPathsError)
+                  }
+                  return
+                }
+                if (!isNonEmptyYamlPathEntry(rawValue)) {
+                  addError(missingPathsError)
+                }
+                return
+              }
+              const listItems: string[] = []
+              for (let i = pathsIdx + 1; i < lines.length; i += 1) {
+                const line = lines[i]
+                if (/^\s*(?:#.*)?$/.test(line)) continue
+                if (/^\s*-\s+/.test(line)) {
+                  listItems.push(line.replace(/^\s*-\s+/, ''))
+                  continue
+                }
+                break
+              }
+              if (listItems.length === 0 || !listItems.every(isNonEmptyYamlPathEntry)) {
+                addError(missingPathsError)
+              }
+            }
+
             // rules 文件的加载路径同样钉在「必须有入站链接」上：路由那一行被删掉后，断链、锚点、出处检查都不会变红，
-            // 文件会静默变成孤岛，所以单列一条断言。
+            // 文件会静默变成孤岛；同时强制携带非空 paths frontmatter，确保按路径条件加载。
             for (const file of walk(options.rules, candidate => candidate.endsWith('.md')).sort()) {
               if (!rulesLoadPaths.has(fs.realpathSync(file)))
                 addError(`${relative(file)}: no inbound link from the instruction surface`)
+              validateRulePathsFrontmatter(file)
             }
 
             // 根命令存在性：文档里写的根命令必须在 package.json scripts 里真的存在，否则读者照抄必然失败。

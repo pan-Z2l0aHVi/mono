@@ -9,6 +9,8 @@ export function tokenizeShellCommands(commandText) {
   let current = []
   let token = ''
   let tokenQuoted = false
+  let seenUnquotedEq = false
+  let quotedOrEscapedBeforeEq = false
   let inSingle = false
   let inDouble = false
   let escaping = false
@@ -18,10 +20,13 @@ export function tokenizeShellCommands(commandText) {
 
   const pushToken = () => {
     if (token.length > 0 || tokenQuoted) {
-      current.push({ value: token, quoted: tokenQuoted })
+      const envAssignment = seenUnquotedEq && !quotedOrEscapedBeforeEq && /^[A-Za-z_][A-Za-z0-9_]*=/.test(token)
+      current.push({ value: token, quoted: tokenQuoted, envAssignment })
       token = ''
       tokenQuoted = false
     }
+    seenUnquotedEq = false
+    quotedOrEscapedBeforeEq = false
   }
 
   const pushCommand = () => {
@@ -76,15 +81,18 @@ export function tokenizeShellCommands(commandText) {
       }
 
       if (ch === '\\') {
+        if (!seenUnquotedEq) quotedOrEscapedBeforeEq = true
         escaping = true
         continue
       }
       if (ch === "'") {
+        if (!seenUnquotedEq) quotedOrEscapedBeforeEq = true
         inSingle = true
         tokenQuoted = true
         continue
       }
       if (ch === '"') {
+        if (!seenUnquotedEq) quotedOrEscapedBeforeEq = true
         inDouble = true
         tokenQuoted = true
         continue
@@ -147,6 +155,8 @@ export function tokenizeShellCommands(commandText) {
         if (token.length > 0 && !tokenQuoted && /^\d+$/.test(token)) {
           current.push({ value: `${token}${redirectOp}`, quoted: false, isRedirect: true })
           token = ''
+          seenUnquotedEq = false
+          quotedOrEscapedBeforeEq = false
         } else {
           pushToken()
           current.push({ value: redirectOp, quoted: false, isRedirect: true })
@@ -166,10 +176,14 @@ export function tokenizeShellCommands(commandText) {
         pushToken()
         continue
       }
+      if (ch === '=' && !seenUnquotedEq) {
+        seenUnquotedEq = true
+      }
       token += ch
     }
 
     if (!inSingle && !inDouble) {
+      escaping = false
       pushCommand()
       if (pendingHeredocs.length > 0) {
         activeHeredoc = pendingHeredocs.shift()
@@ -184,13 +198,31 @@ export function tokenizeShellCommands(commandText) {
   return commands
 }
 
+const PNPM_WRAPPER_VALUE_FLAGS = new Set([
+  '-F',
+  '--filter',
+  '-C',
+  '--dir',
+  '--loglevel',
+  '--reporter',
+  '--workspace-concurrency',
+  '--config',
+  '--store-dir',
+  '--cache-dir',
+  '--virtual-store-dir'
+])
+
+const NPX_VALUE_FLAGS = new Set(['-p', '--package', '--cache', '--userconfig', '--registry'])
+const PNPM_DLX_VALUE_FLAGS = new Set(['-p', '--package'])
+
 export function unwrapCommandTokens(tokens) {
   const envAssignments = []
   let idx = 0
 
   while (idx < tokens.length) {
     const t = tokens[idx]
-    if (!t.quoted && /^[A-Za-z_][A-Za-z0-9_]*=/.test(t.value)) {
+    const isEnvAssignment = t.envAssignment ?? (!t.quoted && /^[A-Za-z_][A-Za-z0-9_]*=/.test(t.value))
+    if (isEnvAssignment) {
       envAssignments.push(t.value)
       idx += 1
       continue
@@ -206,6 +238,51 @@ export function unwrapCommandTokens(tokens) {
       if (sep !== -1) {
         idx = sep + 1
         continue
+      }
+    }
+    if (base === 'npx') {
+      let nextIdx = idx + 1
+      let aborted = false
+      while (nextIdx < tokens.length && tokens[nextIdx].value.startsWith('-')) {
+        const flag = tokens[nextIdx].value
+        if (flag === '--') {
+          nextIdx += 1
+          break
+        }
+        if (flag === '-c' || flag === '--call') {
+          aborted = true
+          break
+        }
+        nextIdx += NPX_VALUE_FLAGS.has(flag) ? 2 : 1
+      }
+      if (!aborted && nextIdx < tokens.length) {
+        idx = nextIdx
+        continue
+      }
+    }
+    if (base === 'pnpm') {
+      let nextIdx = idx + 1
+      while (nextIdx < tokens.length && tokens[nextIdx].value.startsWith('-')) {
+        const flag = tokens[nextIdx].value
+        if (flag === '--') break
+        nextIdx += PNPM_WRAPPER_VALUE_FLAGS.has(flag) ? 2 : 1
+      }
+      const sub = tokens[nextIdx]?.value
+      if (sub === 'exec' || sub === 'dlx') {
+        let innerIdx = nextIdx + 1
+        const subValueFlags = sub === 'dlx' ? PNPM_DLX_VALUE_FLAGS : null
+        while (innerIdx < tokens.length && tokens[innerIdx].value.startsWith('-')) {
+          const flag = tokens[innerIdx].value
+          if (flag === '--') {
+            innerIdx += 1
+            break
+          }
+          innerIdx += subValueFlags?.has(flag) ? 2 : 1
+        }
+        if (innerIdx < tokens.length) {
+          idx = innerIdx
+          continue
+        }
       }
     }
     break

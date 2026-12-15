@@ -23,7 +23,7 @@ const POLICY_PATH = path.join(HOOKS_DIR, 'policy.json')
 const CASE_INSENSITIVE_FS = process.platform === 'win32' || process.platform === 'darwin'
 
 const FAST_PATH_REGEX =
-  /\b(?:git|vp|npm|pnpm|gh|tee|HUSKY|VP_GIT_HOOKS|VITE_GIT_HOOKS|hooksPath)\b|commit\.sh|--no-verify|>/
+  /\b(?:git|vp|npm|pnpm|gh|tee|export|HUSKY|VP_GIT_HOOKS|VITE_GIT_HOOKS|PRE_PUSH_ALLOW_STALE_BASE|hooksPath)\b|commit\.sh|--no-verify|>/
 const MAX_SHELL_RECURSION_DEPTH = 2
 const WRITE_TOOL_NAMES = new Set(['Edit', 'Write', 'MultiEdit', 'apply_patch', 'write_file', 'edit_file'])
 const SHELL_TOOL_NAMES = new Set(['Bash', 'exec_command', 'run_command'])
@@ -226,12 +226,8 @@ function isUnscopedPnpmTestPassthrough(args) {
   )
   if (hasScopeFlag) return false
 
-  let idx = 0
-  while (idx < args.length && args[idx].startsWith('-')) {
-    const flag = args[idx]
-    if (flag === '--') return false
-    idx += PNPM_LEADING_VALUE_FLAGS.has(flag) ? 2 : 1
-  }
+  const idx = skipLeadingFlags(args, PNPM_LEADING_VALUE_FLAGS)
+  if (idx < 0) return false
 
   let rest = null
   if (args[idx] === 'run' && args[idx + 1] === 'test') {
@@ -247,6 +243,56 @@ function isUnscopedPnpmTestPassthrough(args) {
     if (!token.startsWith('-')) return true
   }
   return false
+}
+
+const PNPM_PUBLISH_LEADING_VALUE_FLAGS = new Set(['-F', '--filter', '-C', '--dir', ...PNPM_LEADING_VALUE_FLAGS])
+const NPM_PUBLISH_LEADING_VALUE_FLAGS = new Set([
+  '--prefix',
+  '-C',
+  '--workspace',
+  '-w',
+  '--userconfig',
+  '--cache',
+  '--registry',
+  '--loglevel'
+])
+
+function skipLeadingFlags(args, valueFlags) {
+  let idx = 0
+  while (idx < args.length && args[idx].startsWith('-')) {
+    const flag = args[idx]
+    if (flag === '--') return -1
+    idx += valueFlags.has(flag) ? 2 : 1
+  }
+  return idx
+}
+
+function isBlockedPublish(args, valueFlags) {
+  const idx = skipLeadingFlags(args, valueFlags)
+  if (idx < 0 || args[idx] !== 'publish') return false
+  for (let i = 0; i < args.length; i += 1) {
+    const token = args[i]
+    if (token === '--') break
+    if (token === '--dry-run' || token === '--dry-run=true') return false
+  }
+  return true
+}
+
+function checkBlockedEnvAssignment(assign) {
+  if (/^(?:HUSKY|VP_GIT_HOOKS|VITE_GIT_HOOKS)=0$/.test(assign)) {
+    return {
+      blocked: true,
+      reason: `禁止通过环境变量 "${assign}" 绕过 Git hooks 检查。`
+    }
+  }
+  if (/^PRE_PUSH_ALLOW_STALE_BASE=1$/.test(assign)) {
+    return {
+      blocked: true,
+      reason:
+        '禁止 Agent 启用 PRE_PUSH_ALLOW_STALE_BASE=1 绕过推送前基线新鲜度守卫；若为已授权的 stacked PR / hotfix / backport，请由用户在终端手动执行 git push。'
+    }
+  }
+  return null
 }
 
 function hasShortNoVerifyFlag(arg) {
@@ -284,12 +330,8 @@ export function evaluateShellCommand(commandText, cwd, deps = {}) {
       const { envAssignments, cmdTokens } = unwrapCommandTokens(rawTokens)
 
       for (const assign of envAssignments) {
-        if (/^(?:HUSKY|VP_GIT_HOOKS|VITE_GIT_HOOKS)=0$/.test(assign)) {
-          return {
-            blocked: true,
-            reason: `禁止通过环境变量 "${assign}" 绕过 Git hooks 检查。`
-          }
-        }
+        const verdict = checkBlockedEnvAssignment(assign)
+        if (verdict) return verdict
       }
 
       const writeTargets = extractShellWriteTargets(rawTokens, cmdTokens)
@@ -332,6 +374,20 @@ export function evaluateShellCommand(commandText, cwd, deps = {}) {
         continue
       }
 
+      if (cmdName === 'export') {
+        let stopFlags = false
+        for (const arg of args) {
+          if (!stopFlags && arg === '--') {
+            stopFlags = true
+            continue
+          }
+          if (!stopFlags && arg.startsWith('-')) continue
+          const verdict = checkBlockedEnvAssignment(arg)
+          if (verdict) return verdict
+        }
+        continue
+      }
+
       const isCommitScript =
         rawCmd.endsWith('scripts/workflow/commit.sh') ||
         ((cmdName === 'bash' || cmdName === 'sh') && args.some(a => a.endsWith('scripts/workflow/commit.sh')))
@@ -353,10 +409,17 @@ export function evaluateShellCommand(commandText, cwd, deps = {}) {
         }
       }
 
-      if (cmdName === 'npm' && args[0] === 'publish') {
+      if (cmdName === 'npm' && isBlockedPublish(args, NPM_PUBLISH_LEADING_VALUE_FLAGS)) {
         return {
           blocked: true,
-          reason: '禁止直接执行 npm publish；发布请走仓库受控发布流程并取得用户明确授权。'
+          reason: '禁止直接执行 npm publish；发布请走仓库受控发布流程并取得用户明确授权（演练可使用 --dry-run）。'
+        }
+      }
+
+      if (cmdName === 'pnpm' && isBlockedPublish(args, PNPM_PUBLISH_LEADING_VALUE_FLAGS)) {
+        return {
+          blocked: true,
+          reason: '禁止直接执行 pnpm publish；发布请走仓库受控发布流程并取得用户明确授权（演练可使用 --dry-run）。'
         }
       }
 

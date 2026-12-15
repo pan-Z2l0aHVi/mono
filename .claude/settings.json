@@ -18,7 +18,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node .agents/hooks/session-ready-check.mjs"
+            "command": "node \"$(git rev-parse --show-toplevel)/.agents/hooks/session-ready-check.mjs\"",
+            "timeout": 10
           }
         ]
       }
@@ -29,7 +30,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node .agents/hooks/pre-tool-guard.mjs"
+            "command": "node \"$(git rev-parse --show-toplevel)/.agents/hooks/pre-tool-guard.mjs\"",
+            "timeout": 10
           }
         ]
       }
