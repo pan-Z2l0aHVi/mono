@@ -76,19 +76,19 @@ const advancedFilterCount = computed(
     props.includeTags.length + props.excludeTags.length + (props.untaggedOnly ? 1 : 0) + props.selectedFormats.length
 )
 
-const kindOptions: Array<{ value: GalleryKindTab; label: string }> = [
+const kindOptions = computed<Array<{ value: GalleryKindTab; label: string }>>(() => [
   { value: 'all', label: '全部' },
   { value: 'image', label: '图像' },
   { value: 'video', label: '视频' },
   { value: 'audio', label: '音频' }
-]
+])
 
-const sortOptions: Array<{ value: GallerySortOption; label: string }> = [
+const sortOptions = computed<Array<{ value: GallerySortOption; label: string }>>(() => [
   { value: 'createdAt', label: '导入时间' },
   { value: 'updatedAt', label: '更新时间' },
   { value: 'name', label: '名称' },
   { value: 'sizeBytes', label: '文件大小' }
-]
+])
 
 const sortTriggerIcon = computed(() => {
   if (props.sort === 'name') return tablerSortAscendingLetters

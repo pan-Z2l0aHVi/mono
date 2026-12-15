@@ -64,8 +64,9 @@ const emit = defineEmits<{
 }>()
 
 const isBatch = computed(() => props.batchCount > 0)
-const openWithMenuLabel = '打开方式'
-const defaultOpenWithAppLabel = '系统默认应用'
+const openWithMenuLabel = computed(() => '打开方式')
+const defaultOpenWithAppLabel = computed(() => '系统默认应用')
+const copyMenuLabel = computed(() => '拷贝')
 const deleteMenuLabel = computed(() => (isBatch.value ? '批量删除' : '删除'))
 const copySource = computed(() => copyableSource(props.resource))
 const canCopy = computed(() => canCopyResource(props.resource))
@@ -104,7 +105,7 @@ const canSetWallpaper = computed(() => Boolean(wallpaperCapableResource(props.re
     </web-ui-dropdown-item>
     <web-ui-dropdown-item v-if="canCopy" :disabled="isBatch" @click="!isBatch && emit('copy', resource!)">
       <web-ui-icon slot="prefix" :icon="icOutlineContentCopy" :size="14" />
-      拷贝
+      {{ copyMenuLabel }}
       <span
         v-if="copyShortcutHint"
         slot="suffix"

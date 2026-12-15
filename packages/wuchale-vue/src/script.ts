@@ -1,5 +1,7 @@
-import { babelParse } from '@vue/compiler-sfc'
-import type { Scope } from 'wuchale'
+import { babelParse, MagicString } from '@vue/compiler-sfc'
+import type { Scope, Text } from 'wuchale'
+
+export type ScriptEdit = { start: number; end: number; replacement: string }
 
 interface Node {
   type: string
@@ -12,21 +14,22 @@ function node(value: unknown): value is Node {
 }
 
 /** 仅处理可重新执行的函数/模板表达式；跳过 setup 快照、协议比较、类型和宏参数。 */
-export function visitStrings(
+export function collectScriptEdits(
   source: string,
   typescript: boolean,
   expression: boolean,
-  replace: (
+  tryReplace: (
     body: string | string[],
     start: number,
     end: number,
     path: Scope[],
+    placeholders?: Text['placeholders'],
     args?: string[],
     plural?: { callee: string; count: string }
-  ) => void,
+  ) => string | null,
   unsupported: (start: number, end: number) => void,
   templatePluralNames: Iterable<string> = []
-) {
+): ScriptEdit[] {
   const ast = babelParse(expression ? `(${source})` : source, {
     sourceType: 'module',
     plugins: typescript ? ['typescript'] : []
@@ -99,6 +102,8 @@ export function visitStrings(
     'Reflect.defineProperty',
     'Reflect.getOwnPropertyDescriptor'
   ])
+  const editStack: ScriptEdit[][] = [[]]
+  const currentEdits = () => editStack[editStack.length - 1]
   const visit = (value: unknown, path: Scope[], active: boolean) => {
     if (Array.isArray(value)) {
       for (const child of value) visit(child, path, active)
@@ -133,6 +138,8 @@ export function visitStrings(
         if (!active) return
         const args = Array.isArray(value.arguments) ? value.arguments : []
         const choices = args[1]
+        const start = (value.start ?? 0) - shift
+        const end = (value.end ?? 0) - shift
         if (
           pluralImports.has(name) &&
           args.length === 2 &&
@@ -144,15 +151,17 @@ export function visitStrings(
           choices.elements.length > 0 &&
           choices.elements.every(item => node(item) && item.type === 'StringLiteral')
         ) {
-          replace(
+          const replacement = tryReplace(
             choices.elements.map(item => String((item as Node).value)),
-            (value.start ?? 0) - shift,
-            (value.end ?? 0) - shift,
+            start,
+            end,
             path,
+            [],
             [],
             { callee: slice(value.callee), count: slice(args[0]) }
           )
-        } else unsupported((value.start ?? 0) - shift, (value.end ?? 0) - shift)
+          if (replacement != null) currentEdits().push({ start, end, replacement })
+        } else unsupported(start, end)
         return
       }
     }
@@ -161,7 +170,10 @@ export function visitStrings(
       path = [...path, { type: 'function', name: slice(value.id) || slice(value.key) }]
     }
     if (value.type === 'StringLiteral' && active && typeof value.value === 'string') {
-      replace(value.value, (value.start ?? 0) - shift, (value.end ?? 0) - shift, path)
+      const start = (value.start ?? 0) - shift
+      const end = (value.end ?? 0) - shift
+      const replacement = tryReplace(value.value, start, end, path)
+      if (replacement != null) currentEdits().push({ start, end, replacement })
       return
     }
     if (value.type === 'TemplateLiteral' && active) {
@@ -172,14 +184,41 @@ export function visitStrings(
           ? quasi.value.cooked
           : null
       )
+      const start = (value.start ?? 0) - shift
+      const end = (value.end ?? 0) - shift
       if (cooked.some(part => typeof part !== 'string' || /\{\d+\}|<\/?\d+\/?>/.test(part))) {
-        unsupported((value.start ?? 0) - shift, (value.end ?? 0) - shift)
+        unsupported(start, end)
         return
       }
+      const perExprEdits: ScriptEdit[][] = []
+      for (const expr of expressions) {
+        const bucket: ScriptEdit[] = []
+        editStack.push(bucket)
+        visit(expr, path, true)
+        editStack.pop()
+        perExprEdits.push(bucket)
+      }
       const body = cooked.map((part, i) => `${String(part)}${i < expressions.length ? `{${i}}` : ''}`).join('')
+      const placeholders: Text['placeholders'] = expressions.map((expr, i) => [String(i), slice(expr)])
       // 单独的模板插值保留 JavaScript 的 ToString 语义，包括 Symbol 抛错和逐项转换时机。
-      const args = expressions.map(expr => '`' + '${(' + slice(expr) + ')}' + '`')
-      replace(body, (value.start ?? 0) - shift, (value.end ?? 0) - shift, path, args)
+      const args = expressions.map((expr, i) => {
+        const rawExpr = slice(expr)
+        const exprEdits = perExprEdits[i]
+        let rewritten = rawExpr
+        if (exprEdits.length && node(expr)) {
+          const exprStart = (expr.start ?? 0) - shift
+          const ms = new MagicString(rawExpr)
+          for (const edit of exprEdits) ms.overwrite(edit.start - exprStart, edit.end - exprStart, edit.replacement)
+          rewritten = ms.toString()
+        }
+        return '`' + '${(' + rewritten + ')}' + '`'
+      })
+      const replacement = tryReplace(body, start, end, path, placeholders, args)
+      if (replacement != null) {
+        currentEdits().push({ start, end, replacement })
+      } else {
+        for (const exprEdits of perExprEdits) currentEdits().push(...exprEdits)
+      }
       return
     }
     for (const [key, child] of Object.entries(value)) {
@@ -195,4 +234,5 @@ export function visitStrings(
     }
   }
   visit(ast, [], expression)
+  return editStack[0]
 }

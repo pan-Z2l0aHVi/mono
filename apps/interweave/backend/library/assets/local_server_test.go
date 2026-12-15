@@ -95,6 +95,21 @@ func TestLocalServerTokenAndCORS(t *testing.T) {
 		t.Fatalf("expected Vary: Origin on 404, got %q", got)
 	}
 
+	// 2b. Linux WebKitGTK production Origin (wails://wails.localhost) -> 200
+	reqLinux, _ := http.NewRequest(http.MethodGet, srv.URLBuilder().SourceMediaURL("src-1"), nil)
+	reqLinux.Header.Set("Origin", "wails://wails.localhost")
+	respLinux, err := client.Do(reqLinux)
+	if err != nil {
+		t.Fatalf("linux origin GET failed: %v", err)
+	}
+	respLinux.Body.Close()
+	if respLinux.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 for wails://wails.localhost, got %d", respLinux.StatusCode)
+	}
+	if got := respLinux.Header.Get("Access-Control-Allow-Origin"); got != "wails://wails.localhost" {
+		t.Fatalf("unexpected Access-Control-Allow-Origin for linux: %q", got)
+	}
+
 	// 3. Disallowed origins in production (including port bypass and prefix bypass) -> 403
 	for _, badOrigin := range []string{
 		"http://wails.localhost:8080",
