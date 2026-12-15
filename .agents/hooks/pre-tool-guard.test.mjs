@@ -28,6 +28,17 @@ const policy = loadPolicy()
     [...claudeEditDenies].sort((a, b) => a.localeCompare(b)),
     'policy.json generatedArtifacts must stay in sync with .claude/settings.json permissions.deny'
   )
+  // Claude Code hooks must resolve repo root dynamically and set explicit timeout
+  for (const event of ['SessionStart', 'PreToolUse']) {
+    const hookEntry = settings.hooks[event]?.[0]?.hooks?.[0]
+    assert.ok(hookEntry, `.claude/settings.json must define hooks.${event}`)
+    assert.match(
+      hookEntry.command,
+      /git rev-parse --show-toplevel/,
+      `.claude/settings.json hooks.${event} must resolve repo root via git rev-parse --show-toplevel`
+    )
+    assert.equal(hookEntry.timeout, 10, `.claude/settings.json hooks.${event} must set timeout: 10`)
+  }
 }
 
 // 2. Protected path classification (generated, sensitive, exceptions, guardSelf, traversal, escaped dot)
@@ -93,6 +104,13 @@ const policy = loadPolicy()
   )
   assert.equal(
     classifyProtectedPath('.git/hooks/pre-push', repoRoot, fakeWorktree, policy, {
+      MONO_ALLOW_GUARD_EDIT: '1'
+    }).blocked,
+    false
+  )
+  assert.equal(classifyProtectedPath('.codex/config.toml', repoRoot, fakeWorktree, policy, {}).blocked, true)
+  assert.equal(
+    classifyProtectedPath('.codex/config.toml', repoRoot, fakeWorktree, policy, {
       MONO_ALLOW_GUARD_EDIT: '1'
     }).blocked,
     false
@@ -179,6 +197,93 @@ const policy = loadPolicy()
     true
   )
   assert.equal(evaluateShellCommand('VP_GIT_HOOKS=0 git push origin feat', '/fake/wt-feat', mockDeps).blocked, true)
+  // Quoted RHS env-var assignments must still unwrap and trigger downstream guards
+  assert.equal(evaluateShellCommand('FOO="1" git push --force origin feat', '/fake/wt-feat', mockDeps).blocked, true)
+  assert.equal(evaluateShellCommand('FOO="" git push --force origin feat', '/fake/wt-feat', mockDeps).blocked, true)
+  assert.equal(evaluateShellCommand('HUSKY="0" git commit -m x', '/fake/wt-feat', mockDeps).blocked, true)
+  assert.equal(evaluateShellCommand("VP_GIT_HOOKS='0' git push origin feat", '/fake/wt-feat', mockDeps).blocked, true)
+  assert.equal(
+    evaluateShellCommand('env FOO="1" git push --force origin feat', '/fake/wt-feat', mockDeps).blocked,
+    true
+  )
+  assert.equal(evaluateShellCommand('FOO="a=b" git push --force origin feat', '/fake/wt-feat', mockDeps).blocked, true)
+  // Quoted var name is not a POSIX env assignment
+  assert.equal(tokenizeShellCommands('"FOO=1" git status')[0][0].envAssignment, false)
+  assert.equal(tokenizeShellCommands('FOO="1" git status')[0][0].envAssignment, true)
+
+  // PRE_PUSH_ALLOW_STALE_BASE=1 & export env bypass guards
+  assert.equal(
+    evaluateShellCommand('PRE_PUSH_ALLOW_STALE_BASE=1 git push origin feat', '/fake/wt-feat', mockDeps).blocked,
+    true
+  )
+  assert.equal(
+    evaluateShellCommand('PRE_PUSH_ALLOW_STALE_BASE="1" git push origin feat', '/fake/wt-feat', mockDeps).blocked,
+    true
+  )
+  assert.equal(
+    evaluateShellCommand('env PRE_PUSH_ALLOW_STALE_BASE=1 git push origin feat', '/fake/wt-feat', mockDeps).blocked,
+    true
+  )
+  assert.equal(
+    evaluateShellCommand('PRE_PUSH_ALLOW_STALE_BASE=0 git push origin feat', '/fake/wt-feat', mockDeps).blocked,
+    false
+  )
+  for (const blockedExport of [
+    'export HUSKY=0',
+    'export HUSKY="0"',
+    "export VP_GIT_HOOKS='0'",
+    'export VITE_GIT_HOOKS=0',
+    'export PRE_PUSH_ALLOW_STALE_BASE=1',
+    'export FOO=1 HUSKY=0',
+    'export -- PRE_PUSH_ALLOW_STALE_BASE=1',
+    'export HUSKY=0 && git push origin feat'
+  ]) {
+    assert.equal(
+      evaluateShellCommand(blockedExport, '/fake/wt-feat', mockDeps).blocked,
+      true,
+      `expected blocked: ${blockedExport}`
+    )
+  }
+  for (const allowedExport of ['echo "export HUSKY=0"', 'export FOO=bar', 'export -p', 'export HUSKY=1']) {
+    assert.equal(
+      evaluateShellCommand(allowedExport, '/fake/wt-feat', mockDeps).blocked,
+      false,
+      `expected allowed: ${allowedExport}`
+    )
+  }
+
+  // pnpm publish guard (allow --dry-run)
+  for (const blockedPublish of [
+    'pnpm publish',
+    'pnpm publish --access public',
+    'pnpm -F @greypan/js-kit publish',
+    'pnpm --filter @greypan/js-kit publish --no-git-checks',
+    'pnpm -C packages/js-kit publish',
+    'pnpm --dir packages/js-kit publish',
+    'mise exec -- pnpm publish',
+    'pnpm publish --dry-run=false'
+  ]) {
+    assert.equal(
+      evaluateShellCommand(blockedPublish, '/fake/wt-feat', mockDeps).blocked,
+      true,
+      `expected blocked: ${blockedPublish}`
+    )
+  }
+  for (const allowedPublish of [
+    'pnpm publish --dry-run',
+    'pnpm -F @greypan/js-kit publish --dry-run',
+    'pnpm --filter @greypan/js-kit publish --access public --dry-run',
+    'pnpm -C packages/js-kit publish --dry-run',
+    'pnpm --dry-run publish',
+    'pnpm publish --dry-run=true'
+  ]) {
+    assert.equal(
+      evaluateShellCommand(allowedPublish, '/fake/wt-feat', mockDeps).blocked,
+      false,
+      `expected allowed: ${allowedPublish}`
+    )
+  }
+
   assert.equal(evaluateShellCommand('git -c "core.hooksPath=/dev/null" push', '/fake/wt-feat', mockDeps).blocked, true)
   assert.equal(evaluateShellCommand('git push -n origin feat', '/fake/wt-feat', mockDeps).blocked, false)
   assert.equal(evaluateShellCommand('git push --no-verify origin feat', '/fake/wt-feat', mockDeps).blocked, true)

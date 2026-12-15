@@ -9,6 +9,8 @@ export function tokenizeShellCommands(commandText) {
   let current = []
   let token = ''
   let tokenQuoted = false
+  let seenUnquotedEq = false
+  let quotedOrEscapedBeforeEq = false
   let inSingle = false
   let inDouble = false
   let escaping = false
@@ -18,9 +20,12 @@ export function tokenizeShellCommands(commandText) {
 
   const pushToken = () => {
     if (token.length > 0 || tokenQuoted) {
-      current.push({ value: token, quoted: tokenQuoted })
+      const envAssignment = seenUnquotedEq && !quotedOrEscapedBeforeEq && /^[A-Za-z_][A-Za-z0-9_]*=/.test(token)
+      current.push({ value: token, quoted: tokenQuoted, envAssignment })
       token = ''
       tokenQuoted = false
+      seenUnquotedEq = false
+      quotedOrEscapedBeforeEq = false
     }
   }
 
@@ -76,15 +81,18 @@ export function tokenizeShellCommands(commandText) {
       }
 
       if (ch === '\\') {
+        if (!seenUnquotedEq) quotedOrEscapedBeforeEq = true
         escaping = true
         continue
       }
       if (ch === "'") {
+        if (!seenUnquotedEq) quotedOrEscapedBeforeEq = true
         inSingle = true
         tokenQuoted = true
         continue
       }
       if (ch === '"') {
+        if (!seenUnquotedEq) quotedOrEscapedBeforeEq = true
         inDouble = true
         tokenQuoted = true
         continue
@@ -147,6 +155,8 @@ export function tokenizeShellCommands(commandText) {
         if (token.length > 0 && !tokenQuoted && /^\d+$/.test(token)) {
           current.push({ value: `${token}${redirectOp}`, quoted: false, isRedirect: true })
           token = ''
+          seenUnquotedEq = false
+          quotedOrEscapedBeforeEq = false
         } else {
           pushToken()
           current.push({ value: redirectOp, quoted: false, isRedirect: true })
@@ -165,6 +175,9 @@ export function tokenizeShellCommands(commandText) {
       if (/\s/.test(ch)) {
         pushToken()
         continue
+      }
+      if (ch === '=' && !seenUnquotedEq) {
+        seenUnquotedEq = true
       }
       token += ch
     }
@@ -190,7 +203,8 @@ export function unwrapCommandTokens(tokens) {
 
   while (idx < tokens.length) {
     const t = tokens[idx]
-    if (!t.quoted && /^[A-Za-z_][A-Za-z0-9_]*=/.test(t.value)) {
+    const isEnvAssignment = t.envAssignment ?? (!t.quoted && /^[A-Za-z_][A-Za-z0-9_]*=/.test(t.value))
+    if (isEnvAssignment) {
       envAssignments.push(t.value)
       idx += 1
       continue

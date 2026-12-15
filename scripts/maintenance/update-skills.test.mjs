@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import {
   cpSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -232,6 +233,12 @@ const lockAfter = {
   }
 }
 
+const inoBefore = {
+  demo: lstatSync(join(fixtureAgentsSkillsDir, 'demo')).ino,
+  dep: lstatSync(join(fixtureAgentsSkillsDir, 'dep')).ino,
+  plain: lstatSync(join(fixtureAgentsSkillsDir, 'plain')).ino
+}
+
 const changed = reconcileUpdatedSkills({
   repoRoot: fixtureRoot,
   tmpAgentsSkillsDir: join(workspace, '.agents', 'skills'),
@@ -241,6 +248,10 @@ const changed = reconcileUpdatedSkills({
 
 // 只有变更项被收割。
 assert.deepEqual(changed, ['dep'])
+// 已指向正确目标的软链不被无谓删除重建（inode 稳定）。
+assert.equal(lstatSync(join(fixtureAgentsSkillsDir, 'demo')).ino, inoBefore.demo)
+assert.equal(lstatSync(join(fixtureAgentsSkillsDir, 'dep')).ino, inoBefore.dep)
+assert.equal(lstatSync(join(fixtureAgentsSkillsDir, 'plain')).ino, inoBefore.plain)
 // 镜像内容更新、软链仍解析到真实家。
 assert.equal(readFileSync(join(fixtureSkillsDir, 'dep', 'SKILL.md'), 'utf8').includes('updated body'), true)
 assert.equal(realpathSync(join(fixtureAgentsSkillsDir, 'dep')), realpathSync(join(fixtureSkillsDir, 'dep')))

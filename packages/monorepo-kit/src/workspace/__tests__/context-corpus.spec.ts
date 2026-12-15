@@ -277,6 +277,45 @@ it('requires both corpus-status marker and non-authoritative banner for referenc
   )
 })
 
+it('requires non-empty paths YAML frontmatter on rule files', async () => {
+  const makeRuleFixture = (ruleContent: string): string => {
+    const root = makeFixture()
+    write(
+      root,
+      'AGENTS.md',
+      '# 入口\n\n[workflow](docs/agents/workflow.md)\n\n[a](docs/agents/a.md)\n\n[rule](.agents/rules/sample.md)\n'
+    )
+    write(root, '.agents/rules/sample.md', ruleContent)
+    return root
+  }
+
+  for (const valid of [
+    '---\npaths:\n  - "**/*.md"\n---\n\n# rule\n',
+    '---\r\npaths:\r\n  - "**/*.md"\r\n---\r\n\r\n# rule\r\n',
+    '---\npaths: ["**/*.ts", "**/*.vue"]\n---\n\n# rule\n',
+    '---\npaths: "**/*.css"\n---\n\n# rule\n'
+  ]) {
+    assert.ok((await run(contextCorpus, makeRuleFixture(valid))).ok)
+  }
+
+  for (const invalid of [
+    '# rule without frontmatter\n',
+    '---\npaths:\n  - "**/*.md"\n# unterminated\n',
+    '---\nname: sample\n---\n\n# missing paths\n',
+    '---\npaths:\n---\n\n# empty multiline paths\n',
+    '---\npaths: []\n---\n\n# empty inline array\n',
+    '---\npaths: [""]\n---\n\n# blank inline entry\n',
+    '---\npaths: ""\n---\n\n# blank scalar\n',
+    '---\npaths: null\n---\n\n# yaml null\n',
+    '---\npaths: ~\n---\n\n# yaml tilde null\n',
+    '---\npaths: ["**/*.md", ""]\n---\n\n# mixed blank inline item\n',
+    '---\npaths:\n  - "**/*.md"\n  - ""\n---\n\n# mixed blank multiline item\n',
+    '---\n---\n\n# empty frontmatter\n'
+  ]) {
+    assert.match(await failure(contextCorpus, makeRuleFixture(invalid)), /^md:[\s\S]*\.agents\/rules\/sample\.md:/)
+  }
+})
+
 afterAll(() => {
   fs.rmSync(tempRoot, { recursive: true, force: true })
 })
