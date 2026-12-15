@@ -2614,8 +2614,10 @@ const jsonResponse = (payload, status = 200) => ({
   assert.ok(totalTimeoutLogs.some(line => line.includes('effort=medium, input=1000, cached=400, tokens=1100')))
 
   // P0.1: idle 超时（120s）不降档，保持原 effort 且 effort_downgraded=0
+  // createRequestTimeoutGuard 构造时即调用 resetIdleTimer()，因此在 fetchImpl 挂起阶段即按 35ms 触发 idle 超时（不会等到 5000ms 总超时）
   const idleTimeoutBodies = []
   const idleTimeoutLogs = []
+  const idleStartedAt = Date.now()
   const idleTimeoutRes = await runDirectReview({
     ...baseRunArgs,
     env: {
@@ -2651,6 +2653,10 @@ const jsonResponse = (payload, status = 200) => ({
   assert.equal(idleTimeoutBodies[1].reasoning.effort, 'high')
   assert.equal(idleTimeoutRes.runtime.effort_downgraded, 0)
   assert.ok(idleTimeoutLogs.some(line => line.includes('retrying (idle-timeout)')))
+  assert.ok(
+    Date.now() - idleStartedAt < 2_000,
+    'idle timeout must fire at 35ms without waiting for 5000ms total timeout'
+  )
 
   // P0.1: effort='medium' 总超时重试不再降档且 effort_downgraded=0
   const mediumBodies = []
@@ -2794,7 +2800,9 @@ const jsonResponse = (payload, status = 200) => ({
     assert.ok(Number.isInteger(sseRes.runtime.turn1_duration_ms) && sseRes.runtime.turn1_duration_ms >= 0)
     assert.ok(Number.isInteger(sseRes.runtime.turn2_duration_ms) && sseRes.runtime.turn2_duration_ms >= 0)
     assert.ok(
-      sseLogs.some(line => line.includes('read_file=2, git_diff=0, git_grep=0, failed=1, truncated=0, empty_match=0')),
+      sseLogs.some(line =>
+        line.includes('read_file=2, git_diff=0, git_grep=0, failed=1, skipped=0, truncated=0, empty_match=0')
+      ),
       'context lookup summary log must include structured breakdown counts'
     )
   } finally {

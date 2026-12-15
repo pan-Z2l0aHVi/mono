@@ -2558,15 +2558,16 @@ export async function runDirectReview({
     helpers
   })
   const lookupElapsedMs = Math.max(0, Math.round(nowImpl() - lookupStartedAt))
-  const ctxStats = { read_file: 0, git_diff: 0, git_grep: 0, failed: 0, truncated: 0, empty_match: 0 }
+  const ctxStats = { read_file: 0, git_diff: 0, git_grep: 0, failed: 0, skipped: 0, truncated: 0, empty_match: 0 }
   for (const item of contextResult.results) {
     if (item.type in ctxStats) ctxStats[item.type] += 1
-    if (!item.ok) ctxStats.failed += 1
+    if (item.skipped) ctxStats.skipped += 1
+    else if (!item.ok) ctxStats.failed += 1
     if (item.truncated) ctxStats.truncated += 1
     if (item.emptyMatch) ctxStats.empty_match += 1
   }
   emitLog(
-    `[pr-review-direct] context lookups done in ${lookupElapsedMs}ms (executed=${contextResult.executedCount}, dropped=${contextResult.droppedCount}, bytes=${contextResult.totalBytes}, read_file=${ctxStats.read_file}, git_diff=${ctxStats.git_diff}, git_grep=${ctxStats.git_grep}, failed=${ctxStats.failed}, truncated=${ctxStats.truncated}, empty_match=${ctxStats.empty_match})`
+    `[pr-review-direct] context lookups done in ${lookupElapsedMs}ms (executed=${contextResult.executedCount}, dropped=${contextResult.droppedCount}, bytes=${contextResult.totalBytes}, read_file=${ctxStats.read_file}, git_diff=${ctxStats.git_diff}, git_grep=${ctxStats.git_grep}, failed=${ctxStats.failed}, skipped=${ctxStats.skipped}, truncated=${ctxStats.truncated}, empty_match=${ctxStats.empty_match})`
   )
   runtime.context_requests = contextResult.executedCount
   runtime.turns = 2
