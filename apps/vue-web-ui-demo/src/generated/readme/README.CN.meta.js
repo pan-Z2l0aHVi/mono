@@ -240,6 +240,14 @@ const meta = [
       { label: 'td', content: "方向模式下模糊从全强度衰减至 0 的总长度（应不小于 <code>--wui-glow-overhang</code>）" },
       { label: 'td', content: "<code>56px</code>" }
       ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-glow-opacity</code>" },
+      { label: 'td', content: "晕染层整体透明度" },
+      { label: 'td', content: "<code>1</code>" }
+      ]
     }
     ]
   },
