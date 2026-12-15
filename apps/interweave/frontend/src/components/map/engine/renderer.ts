@@ -47,6 +47,50 @@ export function computeSpiralStrokeMetrics(zoom: number): SpiralStrokeMetrics {
     minT: SPIRAL_MIN_T
   }
 }
+
+export const LABEL_HIDE_BELOW_ZOOM = 0.28
+export const LABEL_FULL_AT_ZOOM = 0.42
+export const MACRO_MIN_PIE_SCREEN_RADIUS = 3.6
+
+export const FOCUS_DIM_ALPHAS = {
+  body: 0.1,
+  orbit: 0.07,
+  gravity: 0.07,
+  spiral: 0.22,
+  label: 0
+} as const
+
+export interface MicroPlanetRingMetrics {
+  thumbnailRadius: number
+  ringWidth: number
+  ringRadius: number
+  outerCutoutRadius: number
+}
+
+/**
+ * 缩放常显文字透明度：低于 LABEL_HIDE_BELOW_ZOOM 隐藏，在 [0.28, 0.42] 区间线性渐显，避免临界突变。
+ */
+export function computePermanentLabelAlpha(zoom: number): number {
+  if (zoom <= LABEL_HIDE_BELOW_ZOOM) return 0
+  if (zoom >= LABEL_FULL_AT_ZOOM) return 1
+  return (zoom - LABEL_HIDE_BELOW_ZOOM) / (LABEL_FULL_AT_ZOOM - LABEL_HIDE_BELOW_ZOOM)
+}
+
+/**
+ * 微观大图下行星缩略图（略微缩小）+ 无缝紧贴加粗外环色带几何参数（内外均不留白缝）。
+ */
+export function computeMicroPlanetRingMetrics(
+  radius: number,
+  shared: boolean,
+  emphasized: boolean
+): MicroPlanetRingMetrics {
+  const thumbnailRadius = radius * 0.84
+  const ringWidth = shared ? (emphasized ? 9.6 : 8.4) : emphasized ? 8.4 : 7.2
+  const ringRadius = thumbnailRadius + ringWidth * 0.5
+  const outerCutoutRadius = thumbnailRadius + ringWidth + 2.0
+  return { thumbnailRadius, ringWidth, ringRadius, outerCutoutRadius }
+}
+
 const TRANSITION_DURATION_SEC = 0.4
 const FOCUS_FADE_DURATION_SEC = 0.3
 
@@ -668,7 +712,7 @@ export const defineMapCanvasRenderer = () =>
         if (!visibleSystemIds.has(pl.systemId)) continue
         const p = pos.planets.get(pl.id)
         if (!p) continue
-        const pad = pl.radius + 24 / z
+        const pad = pl.radius + 14 + 24 / z
         if (p.x + pad >= viewMinX && p.x - pad <= viewMaxX && p.y + pad >= viewMinY && p.y - pad <= viewMaxY) {
           visiblePlanets.push(pl)
         }
@@ -700,6 +744,7 @@ export const defineMapCanvasRenderer = () =>
         const spiralMetrics = computeSpiralStrokeMetrics(z)
         const tSpan = maxT - spiralMetrics.minT
         ctx.save()
+        if (hl.hasActive) ctx.globalAlpha = FOCUS_DIM_ALPHAS.spiral
         ctx.lineCap = 'round'
         for (let arm = 0; arm < SPIRAL_ARMS; arm++) {
           const baseAng = (arm * 2 * Math.PI) / SPIRAL_ARMS + rot
@@ -726,14 +771,33 @@ export const defineMapCanvasRenderer = () =>
         ctx.restore()
       }
 
-      // 2. S 型专属椭圆轨道（中观/微观可见，同样式合批）
+      // 2. S 型专属椭圆轨道（中观/微观可见，同样式合批并对重合轨道去重避免叠色发黑）
       if (lod !== 'macro') {
+        const orbitGeomKey = (pl: RenderPlanet): string =>
+          pl.shared
+            ? `P:${pl.systemId}:${pl.orbit.semiMajor.toFixed(2)}:${pl.orbit.semiMinor.toFixed(2)}:${pl.orbit.rotation.toFixed(4)}`
+            : `S:${pl.starIds[0] ?? ''}:${pl.orbit.semiMajor.toFixed(2)}:${pl.orbit.semiMinor.toFixed(2)}:${pl.orbit.focusShift.toFixed(2)}:${pl.orbit.rotation.toFixed(4)}`
+
+        const highlightedOrbitKeys = new Set<string>()
+        if (hl.highlightedOrbits.size > 0) {
+          for (const pl of uni.planets) {
+            if (hl.highlightedOrbits.has(pl.id)) {
+              highlightedOrbitKeys.add(orbitGeomKey(pl))
+            }
+          }
+        }
+
         ctx.save()
+        if (hl.hasActive) ctx.globalAlpha = FOCUS_DIM_ALPHAS.orbit
         ctx.strokeStyle = palette.orbitLine
         ctx.lineWidth = 1.0 / Math.max(0.45, Math.sqrt(z))
         ctx.beginPath()
+        const drawnSOrbits = new Set<string>()
         for (const pl of uni.planets) {
-          if (pl.shared || !visibleSystemIds.has(pl.systemId) || hl.highlightedOrbits.has(pl.id)) continue
+          if (pl.shared || !visibleSystemIds.has(pl.systemId)) continue
+          const key = orbitGeomKey(pl)
+          if (highlightedOrbitKeys.has(key) || drawnSOrbits.has(key)) continue
+          drawnSOrbits.add(key)
           const starId = pl.starIds[0]
           const sp = starId ? pos.stars.get(starId) : undefined
           if (!sp) continue
@@ -746,13 +810,17 @@ export const defineMapCanvasRenderer = () =>
         }
         ctx.stroke()
 
-        // 3. P 型环多星虚线大椭圆轨道（同样式合批）
+        // 3. P 型环多星虚线大椭圆轨道（同样式合批并去重）
         ctx.strokeStyle = palette.pOrbitLine
         ctx.lineWidth = 1.15 / Math.max(0.45, Math.sqrt(z))
         ctx.setLineDash([6, 5])
         ctx.beginPath()
+        const drawnPOrbits = new Set<string>()
         for (const pl of uni.planets) {
-          if (!pl.shared || !visibleSystemIds.has(pl.systemId) || hl.highlightedOrbits.has(pl.id)) continue
+          if (!pl.shared || !visibleSystemIds.has(pl.systemId)) continue
+          const key = orbitGeomKey(pl)
+          if (highlightedOrbitKeys.has(key) || drawnPOrbits.has(key)) continue
+          drawnPOrbits.add(key)
           const sp = pos.systems.get(pl.systemId)
           if (!sp) continue
           const cosR = Math.cos(pl.orbit.rotation)
@@ -763,13 +831,17 @@ export const defineMapCanvasRenderer = () =>
         ctx.stroke()
         ctx.setLineDash([])
 
-        // 高亮轨道单独置顶
+        // 高亮轨道单独置顶（重合轨道去重）
         if (hl.highlightedOrbits.size > 0) {
           ctx.strokeStyle = palette.orbitHighlight
           ctx.globalAlpha = 0.55 + 0.45 * focusAlpha
           ctx.lineWidth = 1.7 / Math.max(0.45, Math.sqrt(z))
+          const drawnHlOrbits = new Set<string>()
           for (const pl of uni.planets) {
             if (!hl.highlightedOrbits.has(pl.id)) continue
+            const key = orbitGeomKey(pl)
+            if (drawnHlOrbits.has(key)) continue
+            drawnHlOrbits.add(key)
             const cosR = Math.cos(pl.orbit.rotation)
             const sinR = Math.sin(pl.orbit.rotation)
             ctx.beginPath()
@@ -806,6 +878,7 @@ export const defineMapCanvasRenderer = () =>
       const idleLinkWidth =
         (lod === 'macro' ? 2.4 : 1.8) / (lod === 'macro' ? Math.max(0.18, z) : Math.max(0.55, Math.sqrt(z)))
       ctx.strokeStyle = hl.hasActive ? palette.gravityDim : lod === 'macro' ? palette.gravityMacro : palette.gravityMeso
+      if (hl.hasActive) ctx.globalAlpha = FOCUS_DIM_ALPHAS.gravity
       ctx.lineWidth = idleLinkWidth
       ctx.beginPath()
       for (const link of uni.gravityLinks) {
@@ -838,46 +911,70 @@ export const defineMapCanvasRenderer = () =>
 
       // 5. 彗星与行星绘制
       if (lod === 'macro') {
-        // 宏观 LOD：按 ResourceKind 分组合批绘制纯色微点，屏幕直径 < 1.5px 跳过
-        const dotsByColor = new Map<string, Array<{ x: number; y: number; r: number }>>()
-        const pushDot = (fill: string, x: number, y: number, r: number) => {
-          let bucket = dotsByColor.get(fill)
+        // 宏观 LOD：行星按公转父星绘制蛋糕图切分色盘（含径向切缝线），保证远景归属一目了然
+        for (const pl of visiblePlanets) {
+          const p = pos.planets.get(pl.id)
+          if (!p) continue
+          const isHl = hl.highlightedPlanets.has(pl.id)
+          const isSearch = state.searchPreviewIds.has(pl.id)
+          ctx.save()
+          ctx.globalAlpha = hl.hasActive && !isHl && !isSearch ? FOCUS_DIM_ALPHAS.body : 0.94
+          const drawR = Math.max(pl.radius, MACRO_MIN_PIE_SCREEN_RADIUS / z)
+          drawPlanetPieDisc(ctx, p.x, p.y, drawR, pl.starIds, starById, 1.4 / z)
+          if (isSearch) {
+            ctx.strokeStyle = palette.searchRing
+            ctx.lineWidth = 2.2 / Math.max(0.25, z)
+            ctx.beginPath()
+            ctx.arc(p.x, p.y, drawR + 4 / Math.max(0.25, z), 0, Math.PI * 2)
+            ctx.stroke()
+          }
+          ctx.restore()
+        }
+        // 宏观彗星：按 ResourceKind 分组合批绘制纯色微点（屏幕直径 < 1.5px 跳过，聚焦/搜索豁免）
+        const activeCometsByColor = new Map<string, Array<{ x: number; y: number; r: number }>>()
+        const dimmedCometsByColor = new Map<string, Array<{ x: number; y: number; r: number }>>()
+        const pushCometDot = (
+          map: Map<string, Array<{ x: number; y: number; r: number }>>,
+          fill: string,
+          x: number,
+          y: number,
+          r: number
+        ) => {
+          let bucket = map.get(fill)
           if (!bucket) {
             bucket = []
-            dotsByColor.set(fill, bucket)
+            map.set(fill, bucket)
           }
           bucket.push({ x, y, r })
         }
-        for (const pl of visiblePlanets) {
-          if (pl.radius * 2 * z < 1.5 && !hl.highlightedPlanets.has(pl.id) && !state.searchPreviewIds.has(pl.id)) {
-            continue
-          }
-          const p = pos.planets.get(pl.id)
-          if (!p) continue
-          const spec = getKindColorSpec(theme, pl.kind)
-          pushDot(spec.fill, p.x, p.y, Math.max(pl.radius, 1.8 / z))
-        }
         for (const cm of visibleComets) {
-          if (cm.radius * 2 * z < 1.5 && !hl.highlightedComets.has(cm.id) && !state.searchPreviewIds.has(cm.id)) {
-            continue
-          }
+          const isHl = hl.highlightedComets.has(cm.id)
+          const isSearch = state.searchPreviewIds.has(cm.id)
+          if (cm.radius * 2 * z < 1.5 && !isHl && !isSearch) continue
           const p = pos.comets.get(cm.id)
           if (!p) continue
           const spec = getKindColorSpec(theme, cm.kind)
-          pushDot(spec.fill, p.x, p.y, Math.max(cm.radius, 1.8 / z))
+          const drawR = Math.max(cm.radius, 1.8 / z)
+          const targetMap = hl.hasActive && !isHl && !isSearch ? dimmedCometsByColor : activeCometsByColor
+          pushCometDot(targetMap, spec.fill, p.x, p.y, drawR)
         }
-        ctx.save()
-        ctx.globalAlpha = hl.hasActive ? 0.32 : 0.78
-        for (const [fill, pts] of dotsByColor) {
-          ctx.fillStyle = fill
-          ctx.beginPath()
-          for (const pt of pts) {
-            ctx.moveTo(pt.x + pt.r, pt.y)
-            ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2)
+        const flushCometDots = (map: Map<string, Array<{ x: number; y: number; r: number }>>, alpha: number) => {
+          if (map.size === 0) return
+          ctx.save()
+          ctx.globalAlpha = alpha
+          for (const [fill, pts] of map) {
+            ctx.fillStyle = fill
+            ctx.beginPath()
+            for (const pt of pts) {
+              ctx.moveTo(pt.x + pt.r, pt.y)
+              ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2)
+            }
+            ctx.fill()
           }
-          ctx.fill()
+          ctx.restore()
         }
-        ctx.restore()
+        flushCometDots(dimmedCometsByColor, FOCUS_DIM_ALPHAS.body)
+        flushCometDots(activeCometsByColor, 0.78)
       } else {
         // 中观 / 微观：绘制彗星（含三道平行速度线彗尾）
         for (const cm of visibleComets) {
@@ -886,7 +983,7 @@ export const defineMapCanvasRenderer = () =>
           const isHl = hl.highlightedComets.has(cm.id)
           const isSearch = state.searchPreviewIds.has(cm.id)
           ctx.save()
-          ctx.globalAlpha = hl.hasActive && !isHl && !isSearch ? 0.34 : 1
+          ctx.globalAlpha = hl.hasActive && !isHl && !isSearch ? FOCUS_DIM_ALPHAS.body : 1
 
           // 三道极细平行速度线彗尾
           ctx.save()
@@ -919,44 +1016,71 @@ export const defineMapCanvasRenderer = () =>
           ctx.restore()
         }
 
-        // 中观 / 微观：绘制行星（单星单色环 / 共享行星多父星分段彩色环）
+        // 中观：按公转父星绘制蛋糕图切分色盘；微观：保留中间缩略图 + 无缝紧贴加粗外环色带
         for (const pl of visiblePlanets) {
           const p = pos.planets.get(pl.id)
           if (!p) continue
           const isHl = hl.highlightedPlanets.has(pl.id)
           const isSearch = state.searchPreviewIds.has(pl.id)
           ctx.save()
-          ctx.globalAlpha = hl.hasActive && !isHl && !isSearch ? 0.3 : 1
+          ctx.globalAlpha = hl.hasActive && !isHl && !isSearch ? FOCUS_DIM_ALPHAS.body : 1
 
-          drawResourceDisc(ctx, p.x, p.y, pl.radius, pl.kind, pl.thumbnailUrl, pl.available, lod)
+          if (lod !== 'micro') {
+            drawPlanetPieDisc(ctx, p.x, p.y, pl.radius, pl.starIds, starById, 2.0)
 
-          if (pl.shared && pl.starIds.length >= 2) {
-            const stepA = (Math.PI * 2) / pl.starIds.length
-            ctx.lineWidth = isHl || isSearch ? 3.4 : 2.8
-            for (let i = 0; i < pl.starIds.length; i++) {
-              const st = starById.get(pl.starIds[i])
-              const spec = getNodeColorSpec(theme, st?.color)
-              ctx.strokeStyle = spec.fill
+            if (isSearch) {
+              ctx.strokeStyle = palette.searchRing
+              ctx.lineWidth = 2.2 / Math.max(0.5, z)
               ctx.beginPath()
-              ctx.arc(p.x, p.y, pl.radius + 0.7, -Math.PI * 0.5 + i * stepA, -Math.PI * 0.5 + (i + 1) * stepA)
+              ctx.arc(p.x, p.y, pl.radius + 5 / Math.max(0.5, z), 0, Math.PI * 2)
               ctx.stroke()
             }
           } else {
-            const st = pl.starIds[0] ? starById.get(pl.starIds[0]) : undefined
-            const spec = getNodeColorSpec(theme, st?.color)
-            ctx.strokeStyle = isSearch ? palette.searchRing : spec.stroke
-            ctx.lineWidth = isHl || isSearch ? 2.8 : 2.0
-            ctx.beginPath()
-            ctx.arc(p.x, p.y, pl.radius + 0.5, 0, Math.PI * 2)
-            ctx.stroke()
-          }
+            const ring = computeMicroPlanetRingMetrics(pl.radius, pl.shared && pl.starIds.length >= 2, isHl || isSearch)
+            drawResourceDisc(
+              ctx,
+              p.x,
+              p.y,
+              ring.thumbnailRadius + 0.45,
+              pl.kind,
+              pl.thumbnailUrl,
+              pl.available,
+              lod,
+              ring.outerCutoutRadius
+            )
 
-          if (isSearch) {
-            ctx.strokeStyle = palette.searchRing
-            ctx.lineWidth = 2.2 / Math.max(0.5, z)
-            ctx.beginPath()
-            ctx.arc(p.x, p.y, pl.radius + 5 / Math.max(0.5, z), 0, Math.PI * 2)
-            ctx.stroke()
+            if (pl.shared && pl.starIds.length >= 2) {
+              const stepA = (Math.PI * 2) / pl.starIds.length
+              const seamOverlap = 0.008
+              ctx.lineWidth = ring.ringWidth
+              ctx.lineCap = 'butt'
+              for (let i = 0; i < pl.starIds.length; i++) {
+                const st = starById.get(pl.starIds[i])
+                const spec = getNodeColorSpec(theme, st?.color)
+                const startA = -Math.PI * 0.5 + i * stepA
+                const endA = -Math.PI * 0.5 + (i + 1) * stepA + seamOverlap
+                ctx.strokeStyle = spec.fill
+                ctx.beginPath()
+                ctx.arc(p.x, p.y, ring.ringRadius, startA, endA)
+                ctx.stroke()
+              }
+            } else {
+              const st = pl.starIds[0] ? starById.get(pl.starIds[0]) : undefined
+              const spec = getNodeColorSpec(theme, st?.color)
+              ctx.strokeStyle = isSearch ? palette.searchRing : spec.fill
+              ctx.lineWidth = ring.ringWidth
+              ctx.beginPath()
+              ctx.arc(p.x, p.y, ring.ringRadius, 0, Math.PI * 2)
+              ctx.stroke()
+            }
+
+            if (isSearch) {
+              ctx.strokeStyle = palette.searchRing
+              ctx.lineWidth = 2.2 / Math.max(0.5, z)
+              ctx.beginPath()
+              ctx.arc(p.x, p.y, ring.outerCutoutRadius + 3.5 / Math.max(0.5, z), 0, Math.PI * 2)
+              ctx.stroke()
+            }
           }
           ctx.restore()
         }
@@ -972,7 +1096,7 @@ export const defineMapCanvasRenderer = () =>
         const r = s.radius
 
         ctx.save()
-        ctx.globalAlpha = hl.hasActive && !isHl && !isSearch ? 0.34 : 1
+        ctx.globalAlpha = hl.hasActive && !isHl && !isSearch ? FOCUS_DIM_ALPHAS.body : 1
 
         // 柔晕外环
         ctx.fillStyle = spec.fillSoft
@@ -1007,9 +1131,60 @@ export const defineMapCanvasRenderer = () =>
       ctx.restore() // 退出世界变换，进入屏幕空间标签绘制
 
       // 7. 屏幕空间标签碰撞避让（固定优先级 + 正下方→正上方双位探测）
-      drawLabels(ctx, visibleStars, visiblePlanets, visibleComets, pos, hl.forcedLabelIds, lod)
+      drawLabels(ctx, visibleStars, visiblePlanets, visibleComets, pos, hl, lod)
 
       ctx.restore()
+    }
+
+    function drawPlanetPieDisc(
+      renderCtx: CanvasRenderingContext2D,
+      x: number,
+      y: number,
+      r: number,
+      starIds: readonly string[],
+      starById: ReadonlyMap<string, RenderStar>,
+      cutoutPad: number
+    ): void {
+      const palette = MAP_PALETTES[theme]
+      renderCtx.fillStyle = palette.rimCutout
+      renderCtx.beginPath()
+      renderCtx.arc(x, y, r + cutoutPad, 0, Math.PI * 2)
+      renderCtx.fill()
+
+      if (starIds.length <= 1) {
+        const st = starIds[0] ? starById.get(starIds[0]) : undefined
+        const spec = getNodeColorSpec(theme, st?.color)
+        renderCtx.fillStyle = spec.fill
+        renderCtx.beginPath()
+        renderCtx.arc(x, y, r, 0, Math.PI * 2)
+        renderCtx.fill()
+        return
+      }
+
+      const stepA = (Math.PI * 2) / starIds.length
+      for (let i = 0; i < starIds.length; i++) {
+        const st = starById.get(starIds[i])
+        const spec = getNodeColorSpec(theme, st?.color)
+        const startA = -Math.PI * 0.5 + i * stepA
+        const endA = startA + stepA
+        renderCtx.fillStyle = spec.fill
+        renderCtx.beginPath()
+        renderCtx.moveTo(x, y)
+        renderCtx.arc(x, y, r, startA, endA)
+        renderCtx.closePath()
+        renderCtx.fill()
+      }
+
+      // 径向切缝线，保持多星蛋糕图扇区清晰分明
+      renderCtx.strokeStyle = palette.rimCutout
+      renderCtx.lineWidth = Math.max(1.2, r * 0.1)
+      renderCtx.beginPath()
+      for (let i = 0; i < starIds.length; i++) {
+        const ang = -Math.PI * 0.5 + i * stepA
+        renderCtx.moveTo(x, y)
+        renderCtx.lineTo(x + Math.cos(ang) * (r + 0.5), y + Math.sin(ang) * (r + 0.5))
+      }
+      renderCtx.stroke()
     }
 
     function drawResourceDisc(
@@ -1020,13 +1195,14 @@ export const defineMapCanvasRenderer = () =>
       kind: string,
       thumbnailUrl: string,
       available: boolean,
-      lod: LodTier
+      lod: LodTier,
+      cutoutRadius = r + 2.0
     ): void {
       const palette = MAP_PALETTES[theme]
       // 背景挖空外边，保持轨道线与圆盘之间的清晰呼吸感
       renderCtx.fillStyle = palette.rimCutout
       renderCtx.beginPath()
-      renderCtx.arc(x, y, r + 2.0, 0, Math.PI * 2)
+      renderCtx.arc(x, y, cutoutRadius, 0, Math.PI * 2)
       renderCtx.fill()
 
       const thumb = lod === 'micro' && thumbnailUrl ? getOrRequestThumbnail(thumbnailUrl, r * 2 * camera.zoom) : null
@@ -1066,9 +1242,10 @@ export const defineMapCanvasRenderer = () =>
       visiblePlanets: readonly RenderPlanet[],
       visibleComets: readonly RenderComet[],
       pos: EvaluatedUniversePositions,
-      forcedIds: ReadonlySet<string>,
+      hl: ReturnType<typeof buildHighlightSets>,
       lod: LodTier
     ): void {
+      const forcedIds = hl.forcedLabelIds
       const { width, height } = viewport
       const palette = MAP_PALETTES[theme]
       const cam = camera
@@ -1088,7 +1265,8 @@ export const defineMapCanvasRenderer = () =>
           const p = pos.planets.get(pl.id)
           if (!p) continue
           const pt = worldToScreen(p, cam, viewport)
-          const sr = pl.radius * z
+          const ring = computeMicroPlanetRingMetrics(pl.radius, pl.shared && pl.starIds.length >= 2, false)
+          const sr = ring.outerCutoutRadius * z
           placedBoxes.push({ x: pt.x - sr, y: pt.y - sr, w: sr * 2, h: sr * 2 })
         }
         for (const cm of visibleComets) {
@@ -1175,7 +1353,12 @@ export const defineMapCanvasRenderer = () =>
       for (const pl of visiblePlanets) {
         if (!forcedIds.has(pl.id)) continue
         const p = pos.planets.get(pl.id)
-        if (p) drawResourceLabel(p.x, p.y, pl.radius, pl.title, palette.planetLabel, true)
+        if (!p) continue
+        const labelR =
+          lod === 'micro'
+            ? computeMicroPlanetRingMetrics(pl.radius, pl.shared && pl.starIds.length >= 2, true).outerCutoutRadius
+            : pl.radius
+        drawResourceLabel(p.x, p.y, labelR, pl.title, palette.planetLabel, true)
       }
       for (const cm of visibleComets) {
         if (!forcedIds.has(cm.id)) continue
@@ -1183,21 +1366,62 @@ export const defineMapCanvasRenderer = () =>
         if (p) drawResourceLabel(p.x, p.y, cm.radius, cm.title, palette.cometLabel, true)
       }
 
-      // 优先级 2：恒星名称（宏观仅显示 topPriority 主星）
+      // 常显文字随缩放平滑渐隐（zoom <= 0.28 隐藏，0.28–0.42 线性渐显）；hover/focus 时隐藏无关标签
+      const basePermAlpha = computePermanentLabelAlpha(z)
+
+      // 优先级 2：恒星名称（聚焦/悬停关联恒星始终高亮，无关恒星在聚焦时隐藏）
       for (const s of visibleStars) {
         if (forcedIds.has(s.id)) continue
-        if (lod === 'macro' && !s.topPriority) continue
+        const isRelated = hl.hasActive && hl.highlightedStars.has(s.id)
+        if (isRelated) {
+          drawStarLabel(s, false)
+          continue
+        }
+        const alpha = hl.hasActive ? basePermAlpha * FOCUS_DIM_ALPHAS.label : basePermAlpha
+        if (alpha <= 0.01) continue
+        renderCtx.save()
+        renderCtx.globalAlpha = alpha
         drawStarLabel(s, false)
+        renderCtx.restore()
       }
 
       // 优先级 3–5（仅微观 LOD）：共享行星 → 专属行星 → 彗星（同级按 id 稳定序）
       if (lod === 'micro') {
+        const drawResourceIfVisible = (
+          wx: number,
+          wy: number,
+          wr: number,
+          title: string,
+          color: string,
+          isHl: boolean
+        ) => {
+          const alpha = hl.hasActive && !isHl ? basePermAlpha * FOCUS_DIM_ALPHAS.label : basePermAlpha
+          if (alpha <= 0.01) return
+          renderCtx.save()
+          renderCtx.globalAlpha = alpha
+          drawResourceLabel(wx, wy, wr, title, color, false)
+          renderCtx.restore()
+        }
+
         const sharedPlanets = visiblePlanets
           .filter(p => p.shared && !forcedIds.has(p.id))
           .sort((a, b) => a.id.localeCompare(b.id))
         for (const pl of sharedPlanets) {
           const p = pos.planets.get(pl.id)
-          if (p) drawResourceLabel(p.x, p.y, pl.radius, pl.title, palette.planetLabel, false)
+          if (!p) continue
+          const ring = computeMicroPlanetRingMetrics(
+            pl.radius,
+            pl.starIds.length >= 2,
+            hl.highlightedPlanets.has(pl.id)
+          )
+          drawResourceIfVisible(
+            p.x,
+            p.y,
+            ring.outerCutoutRadius,
+            pl.title,
+            palette.planetLabel,
+            hl.highlightedPlanets.has(pl.id)
+          )
         }
 
         const exclusivePlanets = visiblePlanets
@@ -1205,13 +1429,23 @@ export const defineMapCanvasRenderer = () =>
           .sort((a, b) => a.id.localeCompare(b.id))
         for (const pl of exclusivePlanets) {
           const p = pos.planets.get(pl.id)
-          if (p) drawResourceLabel(p.x, p.y, pl.radius, pl.title, palette.planetLabel, false)
+          if (!p) continue
+          const ring = computeMicroPlanetRingMetrics(pl.radius, false, hl.highlightedPlanets.has(pl.id))
+          drawResourceIfVisible(
+            p.x,
+            p.y,
+            ring.outerCutoutRadius,
+            pl.title,
+            palette.planetLabel,
+            hl.highlightedPlanets.has(pl.id)
+          )
         }
 
         const comets = visibleComets.filter(c => !forcedIds.has(c.id)).sort((a, b) => a.id.localeCompare(b.id))
         for (const cm of comets) {
           const p = pos.comets.get(cm.id)
-          if (p) drawResourceLabel(p.x, p.y, cm.radius, cm.title, palette.cometLabel, false)
+          if (p)
+            drawResourceIfVisible(p.x, p.y, cm.radius, cm.title, palette.cometLabel, hl.highlightedComets.has(cm.id))
         }
       }
     }

@@ -137,30 +137,37 @@ type UniverseLayout struct {
 }
 
 const (
-	starMinRadius        = 22.0
-	starMaxRadius        = 32.0
-	planetRadius         = 13.0
-	sharedPlanetRadius   = 14.0
-	cometRadius          = 12.0
-	labelSafeBand        = 28.0
-	ellipseAspect        = 0.72
-	focusEcc             = 0.16
-	orbitStep            = 44.0
-	pOrbitStep           = 42.0
-	pAspect              = 0.78
-	innerCorridor        = 46.0
-	systemGap            = 145.0
-	singleStarGap        = 220.0
-	galacticCoreVoid     = 210.0
-	cometBeltMargin      = 260.0
-	cometRingStep        = 115.0
-	cometMinArc          = 120.0
-	numSpiralArms        = 3
-	spiralR0             = 320.0
-	spiralK              = 0.34
-	galacticAngularSpeed = -0.008
-	coreMinAngularSpeed  = 0.005
-	coreMaxAngularSpeed  = 0.032
+	starMinRadius            = 22.0
+	starMaxRadius            = 32.0
+	starVisualHaloFactor     = 1.28
+	planetRadius             = 13.0
+	sharedPlanetRadius       = 14.0
+	planetVisualRadius       = 22.0 // 含微观加粗外环色带与外缘挖空
+	sharedPlanetVisualRadius = 24.0 // 含微观共享行星加粗外环色带与外缘挖空
+	cometRadius              = 12.0
+	cometVisualRadius        = 15.0
+	minBodyClearance         = 18.0 // 任意两天体可视外缘间保底净空距离
+	sCoOrbitalMinDist        = 2*planetVisualRadius + minBodyClearance + 14.0
+	pCoOrbitalMinDist        = 2*sharedPlanetVisualRadius + minBodyClearance + 16.0
+	labelSafeBand            = 28.0
+	ellipseAspect            = 0.72
+	focusEcc                 = 0.16
+	orbitStep                = 92.0 // 相邻 S 型轨道最小间距 >= 0.70*92 = 64.4 > 2*22+18
+	pOrbitStep               = 88.0 // 相邻 P 型轨道最小间距 >= 0.78*88 = 68.64 > 2*24+18
+	pAspect                  = 0.78
+	innerCorridor            = 48.0
+	systemGap                = 145.0
+	singleStarGap            = 220.0
+	galacticCoreVoid         = 210.0
+	cometBeltMargin          = 260.0
+	cometRingStep            = 115.0
+	cometMinArc              = 120.0
+	numSpiralArms            = 3
+	spiralR0                 = 320.0
+	spiralK                  = 0.34
+	galacticAngularSpeed     = -0.008
+	coreMinAngularSpeed      = 0.005
+	coreMaxAngularSpeed      = 0.032
 )
 
 var goldenAngle = math.Pi * (3 - math.Sqrt(5))
@@ -470,6 +477,59 @@ func planetAngularSpeed(semiMajor float64, profile orbitSpeedProfile, resourceID
 	return speed * dir
 }
 
+// solveKeplerEccentricAnomaly 使用 4 步 Newton 迭代求解 M = E + e·sin(E)，与前端 kinematics.ts 保持一致。
+func solveKeplerEccentricAnomaly(meanAnomaly, ecc float64) float64 {
+	if ecc == 0 {
+		return meanAnomaly
+	}
+	twoPi := 2 * math.Pi
+	m := meanAnomaly - twoPi*math.Round(meanAnomaly/twoPi)
+	E := m
+	for i := 0; i < 4; i++ {
+		f := E + ecc*math.Sin(E) - m
+		fp := 1 + ecc*math.Cos(E)
+		E -= f / fp
+	}
+	return E
+}
+
+// maxCoOrbitalCount 精确求取椭圆轨上等平近点角/等相位间隔排布时，
+// 保证任意时刻（含 S 型远星点减速段；P 型传 ecc=0 退化为匀速）相邻共轨行星弦长 >= minDist 的最大容量。
+func maxCoOrbitalCount(a, b, ecc, minDist float64) int {
+	if a <= 0 || b <= 0 || minDist <= 0 {
+		return 1
+	}
+	perimeter := math.Pi * (3*(a+b) - math.Sqrt((3*a+b)*(a+3*b)))
+	upper := int(math.Floor(perimeter / minDist))
+	if upper < 1 {
+		return 1
+	}
+	const samples = 64
+	best := 1
+	for n := 2; n <= upper; n++ {
+		deltaM := (2 * math.Pi) / float64(n)
+		ok := true
+		for s := 0; s < samples; s++ {
+			m1 := (float64(s) * 2 * math.Pi) / float64(samples)
+			m2 := m1 + deltaM
+			e1 := solveKeplerEccentricAnomaly(m1, ecc)
+			e2 := solveKeplerEccentricAnomaly(m2, ecc)
+			dx := a * (math.Cos(e2) - math.Cos(e1))
+			dy := b * (math.Sin(e2) - math.Sin(e1))
+			if math.Hypot(dx, dy) < minDist {
+				ok = false
+				break
+			}
+		}
+		if ok {
+			best = n
+		} else {
+			break
+		}
+	}
+	return best
+}
+
 func compareResourceOrder(a, b ResourceInput) bool {
 	if a.CreatedAt != b.CreatedAt {
 		return a.CreatedAt < b.CreatedAt
@@ -581,52 +641,79 @@ func ComputeUniverse(ctx context.Context, input UniverseInput) (*UniverseLayout,
 		}
 	}
 
-	// 3. 为每颗恒星排布 S 型专属椭圆轨道（1 行星 1 轨，按 CreatedAt ASC, ResourceID ASC 确定性排序）。
+	// 3. 为每颗恒星排布 S 型专属椭圆轨道（允许同轨多行星重合轨道，同轨同速等平近点角防碰撞，按 CreatedAt ASC, ResourceID ASC 确定性排序）。
 	for _, sw := range stars {
 		sort.Slice(sw.exclusivePlanets, func(i, j int) bool {
 			return compareResourceOrder(sw.exclusivePlanets[i], sw.exclusivePlanets[j])
 		})
-		minEnv := sw.radius + labelSafeBand + 26.0
+		starVisR := sw.radius * starVisualHaloFactor
+		minEnv := starVisR + labelSafeBand + 20.0
 		if len(sw.exclusivePlanets) == 0 {
 			sw.envRadius = minEnv
 			continue
 		}
-		baseA := (sw.radius + labelSafeBand + planetRadius + 28.0) / (1.0 - focusEcc)
+		baseA := (starVisR + labelSafeBand + planetVisualRadius + minBodyClearance) / (1.0 - focusEcc)
 		maxExtent := minEnv
 		cosR := math.Cos(sw.tiltAngle)
 		sinR := math.Sin(sw.tiltAngle)
 		starSpin := spinDirection(sw.tagID + ":star-spin")
 		sw.sPlanets = make([]PlanetLayout, 0, len(sw.exclusivePlanets))
-		for k, res := range sw.exclusivePlanets {
-			a := baseA + float64(k)*orbitStep
+
+		for idx, ringIdx := 0, 0; idx < len(sw.exclusivePlanets); ringIdx++ {
+			a := baseA + float64(ringIdx)*orbitStep
 			b := a * ellipseAspect
 			fShift := a * focusEcc
-			theta := -math.Pi*0.35 + float64(k)*goldenAngle*1.15
-			ex := fShift + math.Cos(theta)*a
-			ey := math.Sin(theta) * b
-			localX := ex*cosR - ey*sinR
-			localY := ex*sinR + ey*cosR
-			sw.sPlanets = append(sw.sPlanets, PlanetLayout{
-				ResourceID: res.ResourceID,
-				StarIDs:    []string{sw.tagID},
-				Shared:     false,
-				X:          localX,
-				Y:          localY,
-				Radius:     planetRadius,
-				Orbit: OrbitParams{
-					Kind:         OrbitKindExclusive,
-					SemiMajor:    a,
-					SemiMinor:    b,
-					FocusShift:   fShift,
-					Rotation:     sw.tiltAngle,
-					InitialPhase: theta,
-					AngularSpeed: planetAngularSpeed(a, sTypeOrbitSpeed, res.ResourceID, starSpin),
-				},
-			})
-			extent := a*(1.0+focusEcc) + planetRadius + 30.0
+			safeCap := maxCoOrbitalCount(a, b, focusEcc, sCoOrbitalMinDist)
+			desiredCap := 2 + ringIdx
+			capOnRing := safeCap
+			if desiredCap < capOnRing {
+				capOnRing = desiredCap
+			}
+			if capOnRing < 1 {
+				capOnRing = 1
+			}
+			take := len(sw.exclusivePlanets) - idx
+			if take > capOnRing {
+				take = capOnRing
+			}
+
+			// 同轨行星共享同一角速度与均匀平近点角间隔，保证任意时刻都不相撞
+			ringSeed := sw.exclusivePlanets[idx].ResourceID
+			ringSpeed := planetAngularSpeed(a, sTypeOrbitSpeed, ringSeed, starSpin)
+			baseM := -math.Pi*0.35 + float64(ringIdx)*goldenAngle*1.15
+			deltaM := (2 * math.Pi) / float64(take)
+
+			for slot := 0; slot < take; slot++ {
+				res := sw.exclusivePlanets[idx+slot]
+				m0 := baseM + float64(slot)*deltaM
+				theta := solveKeplerEccentricAnomaly(m0, focusEcc)
+				ex := fShift + math.Cos(theta)*a
+				ey := math.Sin(theta) * b
+				localX := ex*cosR - ey*sinR
+				localY := ex*sinR + ey*cosR
+				sw.sPlanets = append(sw.sPlanets, PlanetLayout{
+					ResourceID: res.ResourceID,
+					StarIDs:    []string{sw.tagID},
+					Shared:     false,
+					X:          localX,
+					Y:          localY,
+					Radius:     planetRadius,
+					Orbit: OrbitParams{
+						Kind:         OrbitKindExclusive,
+						SemiMajor:    a,
+						SemiMinor:    b,
+						FocusShift:   fShift,
+						Rotation:     sw.tiltAngle,
+						InitialPhase: theta,
+						AngularSpeed: ringSpeed,
+					},
+				})
+			}
+			extent := a*(1.0+focusEcc) + planetVisualRadius + 24.0
 			if extent > maxExtent {
 				maxExtent = extent
 			}
+			idx += take
 		}
 		sw.envRadius = maxExtent
 	}
@@ -871,7 +958,7 @@ func ComputeUniverse(ctx context.Context, input UniverseInput) (*UniverseLayout,
 			}
 		}
 
-		// P 型环多星大椭圆轨道（1 共享行星 1 轨，按归属恒星数 ASC、CreatedAt ASC、ResourceID ASC 确定性排序）。
+		// P 型环多星大椭圆轨道（允许同轨多共享行星重合轨道，同轨同速等相位防碰撞，按归属恒星数 ASC、CreatedAt ASC、ResourceID ASC 确定性排序）。
 		sort.Slice(sys.shared, func(i, j int) bool {
 			if len(sys.shared[i].TagIDs) != len(sys.shared[j].TagIDs) {
 				return len(sys.shared[i].TagIDs) < len(sys.shared[j].TagIDs)
@@ -885,44 +972,67 @@ func ComputeUniverse(ctx context.Context, input UniverseInput) (*UniverseLayout,
 		}
 		cosT := math.Cos(majorTilt)
 		sinT := math.Sin(majorTilt)
-		minB := innerCoreR + sharedPlanetRadius + 38.0
+		minB := innerCoreR + sharedPlanetVisualRadius + minBodyClearance + 24.0
 		baseA := minB / pAspect
 		maxExtent := innerCoreR
 
 		systemSpin := spinDirection(sys.minTagID + ":system-spin")
 		sys.coreAngularSpeed = coreMutualAngularSpeed(innerCoreR, systemSpin)
 		sys.pPlanets = make([]PlanetLayout, 0, len(sys.shared))
-		for k, res := range sys.shared {
-			a := baseA + float64(k)*pOrbitStep
+		for idx, ringIdx := 0, 0; idx < len(sys.shared); ringIdx++ {
+			a := baseA + float64(ringIdx)*pOrbitStep
 			b := a * pAspect
-			theta := -math.Pi*0.42 + float64(k)*goldenAngle*1.18
-			ex := math.Cos(theta) * a
-			ey := math.Sin(theta) * b
-			px := ex*cosT - ey*sinT
-			py := ex*sinT + ey*cosT
-			starIDs := make([]string, len(res.TagIDs))
-			copy(starIDs, res.TagIDs)
-			sys.pPlanets = append(sys.pPlanets, PlanetLayout{
-				ResourceID: res.ResourceID,
-				StarIDs:    starIDs,
-				Shared:     true,
-				X:          px,
-				Y:          py,
-				Radius:     sharedPlanetRadius,
-				Orbit: OrbitParams{
-					Kind:         OrbitKindShared,
-					SemiMajor:    a,
-					SemiMinor:    b,
-					FocusShift:   0,
-					Rotation:     majorTilt,
-					InitialPhase: theta,
-					AngularSpeed: planetAngularSpeed(a, pTypeOrbitSpeed, res.ResourceID, systemSpin),
-				},
-			})
-			ext := a + sharedPlanetRadius + 34.0
+			safeCap := maxCoOrbitalCount(a, b, 0, pCoOrbitalMinDist)
+			desiredCap := 3 + ringIdx
+			capOnRing := safeCap
+			if desiredCap < capOnRing {
+				capOnRing = desiredCap
+			}
+			if capOnRing < 1 {
+				capOnRing = 1
+			}
+			take := len(sys.shared) - idx
+			if take > capOnRing {
+				take = capOnRing
+			}
+
+			ringSeed := sys.shared[idx].ResourceID
+			ringSpeed := planetAngularSpeed(a, pTypeOrbitSpeed, ringSeed, systemSpin)
+			baseTheta := -math.Pi*0.42 + float64(ringIdx)*goldenAngle*1.18
+			deltaTheta := (2 * math.Pi) / float64(take)
+
+			for slot := 0; slot < take; slot++ {
+				res := sys.shared[idx+slot]
+				theta := baseTheta + float64(slot)*deltaTheta
+				ex := math.Cos(theta) * a
+				ey := math.Sin(theta) * b
+				px := ex*cosT - ey*sinT
+				py := ex*sinT + ey*cosT
+				starIDs := make([]string, len(res.TagIDs))
+				copy(starIDs, res.TagIDs)
+				sys.pPlanets = append(sys.pPlanets, PlanetLayout{
+					ResourceID: res.ResourceID,
+					StarIDs:    starIDs,
+					Shared:     true,
+					X:          px,
+					Y:          py,
+					Radius:     sharedPlanetRadius,
+					Orbit: OrbitParams{
+						Kind:         OrbitKindShared,
+						SemiMajor:    a,
+						SemiMinor:    b,
+						FocusShift:   0,
+						Rotation:     majorTilt,
+						InitialPhase: theta,
+						AngularSpeed: ringSpeed,
+					},
+				})
+			}
+			ext := a + sharedPlanetVisualRadius + 28.0
 			if ext > maxExtent {
 				maxExtent = ext
 			}
+			idx += take
 		}
 		sys.boundingR = maxExtent
 	}
