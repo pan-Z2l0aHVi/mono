@@ -63,6 +63,64 @@ function resourceOf(preferred: ResourceSourceView, kind: ResourceKind): Resource
   }
 }
 
+interface MediaStubOptions {
+  paused?: boolean
+  ended?: boolean
+  duration?: number
+  currentTime?: number
+  volume?: number
+  muted?: boolean
+}
+
+function stubMediaElement(element: HTMLMediaElement, initial: MediaStubOptions = {}) {
+  const state = {
+    paused: initial.paused ?? false,
+    ended: initial.ended ?? false,
+    duration: initial.duration ?? 100,
+    currentTime: initial.currentTime ?? 0,
+    volume: initial.volume ?? 1,
+    muted: initial.muted ?? false
+  }
+  const play = vi.fn<() => Promise<void>>(() => {
+    state.paused = false
+    return Promise.resolve()
+  })
+  const pause = vi.fn<() => void>(() => {
+    state.paused = true
+  })
+  const load = vi.fn<() => void>()
+  Object.defineProperties(element, {
+    paused: { get: () => state.paused, configurable: true },
+    ended: { get: () => state.ended, configurable: true },
+    duration: { get: () => state.duration, configurable: true },
+    currentTime: {
+      get: () => state.currentTime,
+      set: (value: number) => {
+        state.currentTime = value
+      },
+      configurable: true
+    },
+    volume: {
+      get: () => state.volume,
+      set: (value: number) => {
+        state.volume = value
+      },
+      configurable: true
+    },
+    muted: {
+      get: () => state.muted,
+      set: (value: boolean) => {
+        state.muted = value
+      },
+      configurable: true
+    },
+    play: { value: play, configurable: true },
+    pause: { value: pause, configurable: true },
+    load: { value: load, configurable: true }
+  })
+  return { state, play, pause, load }
+}
+
 async function mountDrawer(initial: ResourceView | null, options: MountOptions = {}): Promise<Mounted> {
   const host = document.createElement('div')
   document.body.append(host)
@@ -251,29 +309,7 @@ describe('PreviewDrawer', () => {
     expect(video.getAttribute('aria-label')).toBe('预览目标')
     expect(video.getAttribute('aria-keyshortcuts')).toContain('Space')
 
-    let paused = false
-    let currentTime = 20
-    const play = vi.fn<() => Promise<void>>(() => {
-      paused = false
-      return Promise.resolve()
-    })
-    const pause = vi.fn<() => void>(() => {
-      paused = true
-    })
-    Object.defineProperties(video, {
-      paused: { get: () => paused, configurable: true },
-      ended: { get: () => false, configurable: true },
-      duration: { get: () => 100, configurable: true },
-      currentTime: {
-        get: () => currentTime,
-        set: (value: number) => {
-          currentTime = value
-        },
-        configurable: true
-      },
-      play: { value: play, configurable: true },
-      pause: { value: pause, configurable: true }
-    })
+    const { state: videoState, play, pause } = stubMediaElement(video, { duration: 100, currentTime: 20 })
 
     const focusSpy = vi.spyOn(video, 'focus')
     video.dispatchEvent(new Event('loadeddata'))
@@ -293,27 +329,27 @@ describe('PreviewDrawer', () => {
 
     // 左右方向键 ±5s，j/l ±10s，Home/End 跳到首尾且自动钳位
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
-    expect(currentTime).toBe(25)
+    expect(videoState.currentTime).toBe(25)
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }))
-    expect(currentTime).toBe(20)
+    expect(videoState.currentTime).toBe(20)
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'l', bubbles: true, cancelable: true }))
-    expect(currentTime).toBe(30)
+    expect(videoState.currentTime).toBe(30)
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true, cancelable: true }))
-    expect(currentTime).toBe(20)
+    expect(videoState.currentTime).toBe(20)
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }))
-    expect(currentTime).toBe(0)
+    expect(videoState.currentTime).toBe(0)
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }))
-    expect(currentTime).toBe(0)
+    expect(videoState.currentTime).toBe(0)
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }))
-    expect(currentTime).toBe(100)
+    expect(videoState.currentTime).toBe(100)
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
-    expect(currentTime).toBe(100)
+    expect(videoState.currentTime).toBe(100)
 
     // 组合键不拦截
     window.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'ArrowLeft', ctrlKey: true, bubbles: true, cancelable: true })
     )
-    expect(currentTime).toBe(100)
+    expect(videoState.currentTime).toBe(100)
 
     // 焦点在按钮上时不拦截 Space
     const btn = document.createElement('button')
@@ -331,6 +367,73 @@ describe('PreviewDrawer', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', bubbles: true, cancelable: true }))
     expect(pause).toHaveBeenCalledTimes(pauseCallsAfterClose)
     expect(play).toHaveBeenCalledTimes(playCallsAfterClose)
+  })
+
+  it('音频预览打开后自动聚焦外层容器，并支持播放暂停、进度跳转、音量调节与静音快捷键', async () => {
+    const { host, setOpen } = await mountDrawer(
+      resourceOf(fileSource({ location: '/tmp/track.mp3' }), ResourceKind.ResourceKindAudio)
+    )
+    const card = host.querySelector<HTMLElement>('[data-audio-focus-card]')!
+    const audio = host.querySelector('audio')!
+    expect(card).toBeTruthy()
+    expect(card.getAttribute('tabindex')).toBe('0')
+    expect(card.getAttribute('aria-label')).toBe('预览目标')
+    expect(card.getAttribute('aria-keyshortcuts')).toContain('ArrowUp')
+    expect(card.getAttribute('aria-keyshortcuts')).toContain('m')
+
+    const {
+      state: audioState,
+      play,
+      pause
+    } = stubMediaElement(audio, {
+      duration: 90,
+      currentTime: 15,
+      volume: 0.5,
+      muted: false
+    })
+
+    const focusSpy = vi.spyOn(card, 'focus')
+    audio.dispatchEvent(new Event('loadeddata'))
+    await nextTick()
+    await nextTick()
+    expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true })
+
+    // Space / k 播放暂停
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true }))
+    expect(pause).toHaveBeenCalledTimes(1)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', bubbles: true, cancelable: true }))
+    expect(play).toHaveBeenCalledTimes(1)
+
+    // 进度跳转 ±5s / ±10s / Home / End
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+    expect(audioState.currentTime).toBe(20)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }))
+    expect(audioState.currentTime).toBe(15)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'l', bubbles: true, cancelable: true }))
+    expect(audioState.currentTime).toBe(25)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true, cancelable: true }))
+    expect(audioState.currentTime).toBe(15)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }))
+    expect(audioState.currentTime).toBe(0)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }))
+    expect(audioState.currentTime).toBe(90)
+
+    // m 静音切换，ArrowUp 增音量并自动解除静音，ArrowDown 降音量
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', bubbles: true, cancelable: true }))
+    expect(audioState.muted).toBe(true)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', repeat: true, bubbles: true, cancelable: true }))
+    expect(audioState.muted).toBe(true)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }))
+    expect(audioState.volume).toBeCloseTo(0.55, 5)
+    expect(audioState.muted).toBe(false)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
+    expect(audioState.volume).toBeCloseTo(0.5, 5)
+
+    // 关闭 drawer 后不再响应快捷键
+    await setOpen(false)
+    const pauseCallsAfterClose = pause.mock.calls.length
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true }))
+    expect(pause).toHaveBeenCalledTimes(pauseCallsAfterClose)
   })
 
   it('暂不支持应用内预览的空态展示默认应用打开按钮，并按需渲染右下角 more 菜单', async () => {
@@ -469,12 +572,7 @@ describe('PreviewDrawer', () => {
     )
     const { host, setResource, setOpen } = await mountDrawer(firstVideo)
     const videoEl = host.querySelector('video')!
-    const videoPause = vi.fn<() => void>()
-    const videoLoad = vi.fn<() => void>()
-    Object.defineProperties(videoEl, {
-      pause: { value: videoPause, configurable: true },
-      load: { value: videoLoad, configurable: true }
-    })
+    const { pause: videoPause, load: videoLoad } = stubMediaElement(videoEl)
 
     // 切换资源到音频时立即停止旧视频
     const audioRes = resourceOf(
@@ -488,12 +586,7 @@ describe('PreviewDrawer', () => {
 
     // 关闭抽屉时立即停止音频
     const audioEl = host.querySelector('audio')!
-    const audioPause = vi.fn<() => void>()
-    const audioLoad = vi.fn<() => void>()
-    Object.defineProperties(audioEl, {
-      pause: { value: audioPause, configurable: true },
-      load: { value: audioLoad, configurable: true }
-    })
+    const { pause: audioPause, load: audioLoad } = stubMediaElement(audioEl)
     await setOpen(false)
     expect(audioPause).toHaveBeenCalledTimes(1)
     expect(audioLoad).toHaveBeenCalledTimes(1)
@@ -535,12 +628,7 @@ describe('PreviewDrawer', () => {
 
     const firstVideo = host.querySelector('video')!
     expect(firstVideo.getAttribute('src')).toBe('/resource-media/src-ka-v1')
-    const pauseSpy = vi.fn<() => void>()
-    const loadSpy = vi.fn<() => void>()
-    Object.defineProperties(firstVideo, {
-      pause: { value: pauseSpy, configurable: true },
-      load: { value: loadSpy, configurable: true }
-    })
+    const { pause: pauseSpy, load: loadSpy } = stubMediaElement(firstVideo)
 
     // KeepAlive 失活时立即停播并清空 src
     active.value = false
@@ -556,11 +644,7 @@ describe('PreviewDrawer', () => {
     await nextTick()
     const reactivatedVideo = host.querySelector('video')!
     expect(reactivatedVideo.getAttribute('src')).toBe('/resource-media/src-ka-v1')
-    const playSpy = vi.fn<() => Promise<void>>(async () => {})
-    Object.defineProperties(reactivatedVideo, {
-      paused: { value: true, configurable: true },
-      play: { value: playSpy, configurable: true }
-    })
+    const { play: playSpy } = stubMediaElement(reactivatedVideo, { paused: true })
     reactivatedVideo.dispatchEvent(new Event('loadeddata'))
     await nextTick()
     expect(playSpy).toHaveBeenCalledTimes(1)
