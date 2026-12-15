@@ -5,10 +5,22 @@ import {
   isMemberExpression,
   NodeTypes,
   type ElementNode,
+  type SourceLocation,
   type TemplateChildNode
 } from '@vue/compiler-dom'
 import type { Text } from 'wuchale'
 import { compileTranslation } from 'wuchale/compiler'
+
+export type InterpolationInfo = {
+  raw: string
+  source: string
+  start: number
+  loc: SourceLocation
+}
+
+export type RichArg = InterpolationInfo & {
+  path: string[]
+}
 
 const inline = new Set([
   'a',
@@ -36,15 +48,17 @@ const structural = new Set(['if', 'else', 'else-if', 'for', 'slot', 'html', 'tex
 /** 原节点保留为 slot 工厂，译文仅持有文本、插值与节点编号。 */
 export function richMessage(
   root: ElementNode,
+  compactFlow: TemplateChildNode[],
   source: string,
-  display: string,
   content: string,
   children: string,
   hasVPre: (node: ElementNode) => boolean
 ) {
   const expressionContext = createTransformContext(createRoot([]), { expressionPlugins: ['typescript'] })
+  const childrenOf = (node: ElementNode) => (node === root ? compactFlow : node.children)
   const hasInterpolation = (node: TemplateChildNode): boolean =>
-    node.type === NodeTypes.INTERPOLATION || (node.type === NodeTypes.ELEMENT && node.children.some(hasInterpolation))
+    node.type === NodeTypes.INTERPOLATION ||
+    (node.type === NodeTypes.ELEMENT && childrenOf(node).some(hasInterpolation))
   const bindings = (node: TemplateChildNode): number =>
     node.type === NodeTypes.ELEMENT
       ? node.props.filter(prop => {
@@ -52,17 +66,19 @@ export function richMessage(
           if (prop.arg && (prop.arg.type !== NodeTypes.SIMPLE_EXPRESSION || !prop.arg.isStatic)) return true
           if (prop.name === 'on' && prop.arg) return prop.exp != null && isMemberExpression(prop.exp, expressionContext)
           return prop.exp != null
-        }).length + node.children.reduce((count, child) => count + bindings(child), 0)
+        }).length + childrenOf(node).reduce((count, child) => count + bindings(child), 0)
       : 0
-  const bindingCount = root.children.reduce((count, child) => count + bindings(child), 0)
+  const bindingCount = compactFlow.reduce((count, child) => count + bindings(child), 0)
   // Slot 工厂在译文顺序下执行；不提升与绑定交错的插值，也不改变多个绑定的相对求值顺序。
-  if (bindingCount > 1 || (bindingCount > 0 && hasInterpolation(root))) return null
+  if (bindingCount > 1 || (bindingCount > 0 && compactFlow.some(hasInterpolation))) return null
   function supported(node: TemplateChildNode): boolean {
+    if (node.type === NodeTypes.COMMENT) return true
     if (node.type === NodeTypes.TEXT) return !/\{\d+\}|<\/?\d+\/?>/.test(node.content)
     if (node.type === NodeTypes.INTERPOLATION) return node.content.type === NodeTypes.SIMPLE_EXPRESSION
     if (node.type !== NodeTypes.ELEMENT || node.ns !== 0) return false
     if (builtins.has(node.tag.replaceAll('-', '').toLowerCase())) return false
-    if (node.props.some(prop => prop.type === NodeTypes.DIRECTIVE && structural.has(prop.name))) return false
+    if (node !== root && node.props.some(prop => prop.type === NodeTypes.DIRECTIVE && structural.has(prop.name)))
+      return false
     if (
       node !== root &&
       !(inline.has(node.tag) || (node.tagType === ElementTypes.COMPONENT && node.tag !== 'component'))
@@ -72,13 +88,13 @@ export function richMessage(
     // 组件可以不调用或多次调用默认 slot，不能提前求值其中的表达式。
     if (
       node.tagType === ElementTypes.COMPONENT &&
-      node.children.some(child => hasInterpolation(child) || bindings(child) > 0)
+      childrenOf(node).some(child => hasInterpolation(child) || bindings(child) > 0)
     )
       return false
-    return node.children.every(supported)
+    return childrenOf(node).every(supported)
   }
   if (!supported(root)) return null
-  const args: string[] = []
+  const args: RichArg[] = []
   const placeholders: Text['placeholders'] = []
   const slots: { id: number; node: ElementNode; original: string; path: string[] }[] = []
   let tag = 0
@@ -87,7 +103,13 @@ export function richMessage(
     if (node.type === NodeTypes.TEXT) return node.content
     if (node.type === NodeTypes.INTERPOLATION && node.content.type === NodeTypes.SIMPLE_EXPRESSION) {
       const id = args.length
-      args.push(`${display}((${node.content.content}))`)
+      args.push({
+        raw: node.content.content,
+        source: node.content.loc.source,
+        start: node.content.loc.start.offset,
+        loc: node.loc,
+        path
+      })
       placeholders.push([String(id), node.content.content])
       return `{${id}}`
     }
@@ -108,7 +130,7 @@ export function richMessage(
     slots.push({ id, node, original, path })
     return body ? `<${id}>${body}</${id}>` : `<${id}/>`
   }
-  const body = root.children.map(child => walk(child)).join('')
+  const body = compactFlow.map(child => walk(child)).join('')
   return { body, fallback: compileTranslation(body.trim()), parents, args, placeholders, slots }
 }
 

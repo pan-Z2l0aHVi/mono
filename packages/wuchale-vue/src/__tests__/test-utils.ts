@@ -4,15 +4,18 @@ import { compileFunction } from 'node:vm'
 import { compileScript, parse } from '@vue/compiler-sfc'
 import { expect, vi } from 'vite-plus/test'
 import * as Vue from 'vue'
-import { IndexTracker } from 'wuchale'
+import { IndexTracker, type HeuristicFunc } from 'wuchale'
 import { compileTranslation } from 'wuchale/compiler'
 import toRuntime from 'wuchale/runtime'
 
 import { adapter, type VueDiagnostic } from '../index'
 
-export async function transform(source: string) {
+export async function transform(source: string, options?: { heuristic?: HeuristicFunc }) {
   const warn = vi.fn<(diagnostic: VueDiagnostic) => void>()
-  const result = await adapter({ onWarn: warn }).transform({
+  const result = await adapter({
+    onWarn: warn,
+    ...(options?.heuristic ? { heuristic: options.heuristic } : {})
+  }).transform({
     content: source,
     filename: 'src/Capability.vue',
     index: new IndexTracker(true),
@@ -23,7 +26,7 @@ export async function transform(source: string) {
   const parsed = parse(code)
   expect(parsed.errors).toEqual([])
   const compiled = compileScript(parsed.descriptor, { id: 'capability', inlineTemplate: true })
-  return { bodies: result.txts.map(text => text.body), code, compiled, warn }
+  return { txts: result.txts, bodies: result.txts.map(text => text.body), code, compiled, warn }
 }
 
 export function component(
